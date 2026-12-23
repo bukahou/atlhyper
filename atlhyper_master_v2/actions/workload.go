@@ -24,7 +24,9 @@ type workload struct {
 	createdAt time.Time
 	// generation 对象的 metadata.generation（下发写指令时填进期望，Agent 写之前比对）：旧版 Agent 不带时为 0
 	generation int64
-	template   *cluster.PodTemplate
+	// observedGeneration 控制器处理到的代数：比 generation 旧时，下面几个计数还是改动之前的
+	observedGeneration int64
+	template           *cluster.PodTemplate
 	// replicas 设的副本数；DaemonSet 没有（每个合适的节点一个，不能扩缩）
 	replicas *int32
 	// want 应有几个；available / updated / unavailable 与 Deployment 状态里的同名字段同一个意思
@@ -33,6 +35,8 @@ type workload struct {
 	strategy *cluster.DeploymentStrategy
 	// labels / annotations 认它归不归 Argo 管
 	labels, annotations map[string]string
+	// managers 谁写过它、各管着哪几个会被方案改的字段（旧版 Agent 不报字段）
+	managers []cluster.FieldManager
 }
 
 // findWorkload 快照里的这个对象；不在时为 nil
@@ -48,8 +52,8 @@ func findWorkload(snap *cluster.ClusterSnapshot, kind, ns, name string) *workloa
 				if d.Spec.Replicas != nil {
 					r = *d.Spec.Replicas
 				}
-				return &workload{kind: kind, namespace: ns, name: name, uid: d.Summary.UID, createdAt: d.Summary.CreatedAt, generation: d.Summary.Generation, template: &d.Template, replicas: &r, strategy: d.Spec.Strategy,
-					labels: d.Labels, annotations: d.Annotations,
+				return &workload{kind: kind, namespace: ns, name: name, uid: d.Summary.UID, createdAt: d.Summary.CreatedAt, generation: d.Summary.Generation, observedGeneration: d.Status.ObservedGeneration, template: &d.Template, replicas: &r, strategy: d.Spec.Strategy,
+					labels: d.Labels, annotations: d.Annotations, managers: d.FieldManagers,
 					want: d.Summary.Replicas, available: d.Summary.Available, updated: d.Summary.Updated, unavailable: d.Summary.Unavailable}
 			}
 		}
@@ -61,15 +65,15 @@ func findWorkload(snap *cluster.ClusterSnapshot, kind, ns, name string) *workloa
 					r = *s.Spec.Replicas
 				}
 				// StatefulSet 的状态里没有「不可用」：按换到新模板且可用的个数判
-				return &workload{kind: kind, namespace: ns, name: name, uid: s.Summary.UID, createdAt: s.Summary.CreatedAt, generation: s.Summary.Generation, template: &s.Template, replicas: &r,
-					labels: s.Labels, annotations: s.Annotations, want: r, available: s.Summary.Available, updated: s.Summary.Updated}
+				return &workload{kind: kind, namespace: ns, name: name, uid: s.Summary.UID, createdAt: s.Summary.CreatedAt, generation: s.Summary.Generation, observedGeneration: s.Status.ObservedGeneration, template: &s.Template, replicas: &r,
+					labels: s.Labels, annotations: s.Annotations, managers: s.FieldManagers, want: r, available: s.Summary.Available, updated: s.Summary.Updated}
 			}
 		}
 	case "DaemonSet":
 		for i := range snap.DaemonSets {
 			if d := &snap.DaemonSets[i]; d.Summary.Namespace == ns && d.Summary.Name == name {
-				return &workload{kind: kind, namespace: ns, name: name, uid: d.Summary.UID, createdAt: d.Summary.CreatedAt, generation: d.Summary.Generation, template: &d.Template,
-					labels: d.Labels, annotations: d.Annotations, want: d.Summary.DesiredNumberScheduled, available: d.Summary.NumberAvailable,
+				return &workload{kind: kind, namespace: ns, name: name, uid: d.Summary.UID, createdAt: d.Summary.CreatedAt, generation: d.Summary.Generation, observedGeneration: d.Status.ObservedGeneration, template: &d.Template,
+					labels: d.Labels, annotations: d.Annotations, managers: d.FieldManagers, want: d.Summary.DesiredNumberScheduled, available: d.Summary.NumberAvailable,
 					updated: d.Summary.UpdatedNumberScheduled, unavailable: d.Summary.NumberUnavailable}
 			}
 		}

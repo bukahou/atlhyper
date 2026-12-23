@@ -42,8 +42,14 @@ func (r *recordingAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest
 }
 
 type recordingPlanSink struct {
-	proposed   []int64
-	superseded []string
+	proposed    []int64
+	forApproval []int64
+	superseded  []string
+}
+
+func (s *recordingPlanSink) ProposeForApproval(_ context.Context, _, _ string, reportID int64, _ []model.InvestigationProposal) error {
+	s.forApproval = append(s.forApproval, reportID)
+	return nil
 }
 
 func (s *recordingPlanSink) ProposeFromReport(_ context.Context, _, _ string, reportID int64, _ []model.InvestigationProposal) error {
@@ -108,13 +114,17 @@ func TestAnalysis_NoteOnlyInUserMessage(t *testing.T) {
 // 进行中的状态带着谁发起、带了什么说明
 func TestAnalysisJob_CarriesRequesterAndNote(t *testing.T) {
 	jobs := newAnalysisJobs(time.Now)
-	if !jobs.start(AnalysisRequest{IncidentID: "inc-1", RequestedBy: "alice", Note: "说明"}) {
+	if jobs.start(AnalysisRequest{IncidentID: "inc-1", RequestedBy: "alice", Note: "说明"}, 0) == nil {
 		t.Fatal("应启动")
 	}
 	if j, _ := jobs.get("inc-1"); j.RequestedBy != "alice" || j.Note != "说明" {
 		t.Errorf("进行中的状态：%+v", j)
 	}
-	if jobs.start(AnalysisRequest{IncidentID: "inc-1", Note: "再点一次"}) {
+	if jobs.start(AnalysisRequest{IncidentID: "inc-1", Note: "再点一次"}, 0) != nil {
 		t.Error("正在查时不再起")
 	}
+}
+
+func (h *historyReportRepo) CreateIfIncident(ctx context.Context, rep *database.AIReport, _ database.IncidentMark) (bool, error) {
+	return true, h.Create(ctx, rep)
 }

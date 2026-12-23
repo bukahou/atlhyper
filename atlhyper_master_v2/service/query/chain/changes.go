@@ -92,6 +92,7 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 	}
 	switch lastDeploy := pickDeployBeforeOnset(candidates); {
 	case lastDeploy != nil:
+		c.Brief.Suspect = suspectOf(lastDeploy, onset)
 		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesDeployBeforeOnset, map[string]any{
 			"namespace": lastDeploy.item.Entity.Namespace, "name": lastDeploy.item.Entity.Name, "at": lastDeploy.item.At,
 			"minutes": int(onset.Sub(lastDeploy.at).Minutes()),
@@ -144,7 +145,8 @@ func isDeploy(it model.ChangeItem) bool {
 	return false
 }
 
-// RelatedKeys 与这起事件有关的对象（变更对象键）：事件的主体；故障链各环的对象，以及 Pod 的属主链、服务背后的工作负载（按快照认）；节点
+// RelatedKeys 与这起事件有关的对象（变更对象键）：事件的主体；故障链各环的对象，以及 Pod 的属主链与所在的节点、
+// 服务背后的工作负载与它的 Pod 所在的节点（重启、封锁、网卡断开记在节点上；按快照认）；节点
 func RelatedKeys(c *model.IncidentChain, subject string, snap *cluster.ClusterSnapshot) map[string]bool {
 	out := map[string]bool{}
 	if subject != "" {
@@ -174,6 +176,11 @@ func RelatedKeys(c *model.IncidentChain, subject string, snap *cluster.ClusterSn
 			if snap != nil && e.Namespace != "" {
 				t := resolveService(snap, e.Namespace, e.Name, e.Environment)
 				workload(t.K8sNamespace, t.Kind, t.Workload) // 工作负载在落点的 K8s 命名空间里
+				for _, p := range t.Pods {
+					if p.Summary.NodeName != "" && !p.IsFinished() {
+						out[aiops.EntityKey("", "node", p.Summary.NodeName)] = true
+					}
+				}
 			}
 		case "node":
 			out[aiops.EntityKey("", "node", e.Name)] = true

@@ -19,7 +19,7 @@ import { useScrollToHash } from "@/ui/hooks/useScrollToHash";
 import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
 import { Card, CardBody, Empty } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
-import { LockedAction } from "@/ui/states/Locked";
+import { LockedAction, NeedText } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
 /** 卡的锚点（服务清单的接入体检一览点进来带 #conformance） */
@@ -176,7 +176,7 @@ function Unrecognized({ view: v }: { view: ConformanceView }) {
   const u = v.unrecognized;
   const u18 = c.unrecognized;
   let body;
-  if (u.hidden) body = <p className="mut">{fill(u18.hidden, { count: u.count })}</p>;
+  if (u.hidden) body = <p className="mut"><NeedText need="traces.read" text={u18.hidden} values={{ count: u.count }} /></p>;
   else if (u.names.length === 0) body = <p className="mut">{u18.none}</p>;
   else
     body = (

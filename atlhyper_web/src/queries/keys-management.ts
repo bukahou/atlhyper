@@ -1,8 +1,7 @@
 /**
  * 查询键工厂 —— 管理与设置（用户 / 审计 / 指令历史 / 集群注册表 / AI 设置 / 通知 / GitHub）
  *
- * 约定同 keys.ts。这些页面在没有权限时整页显示演示数据，演示数据由页面直接取，不经过查询，
- * 所以大多数键里不带 mode；只有带数据源开关的 GitHub 带 mode。
+ * 约定同 keys.ts。
  */
 import type { NotifyAlertListParams, NotifyDeliveryListParams } from "@/api/notify";
 import type { NotifySilenceState } from "@/types/notify";
@@ -56,7 +55,6 @@ export const aiSettingsKeys = {
   /** 后台调查与复盘的写作语言 */
   writingLanguage: () => ["ai-settings", "writing-language"] as const,
   /** AI 对话是否可用（有没有给 chat 角色分配 Provider） */
-  chatReadiness: () => ["ai-settings", "chat-readiness"] as const,
   /** 某个角色的全部调用记录（不分页数）。只用来按前缀匹配 */
   usageReports: (role: string) => ["ai-settings", "usage-reports", { role }] as const,
 };

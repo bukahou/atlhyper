@@ -9,37 +9,39 @@
  */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import type { ActionPlan } from "@/api/plans";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
-import { approvePlanMutation, keepPlanMutation } from "@/queries/plans";
+import { approvePlanMutation, keepPlanMutation, withdrawPlanMutation } from "@/queries/plans";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { changeText } from "@/ui/incidents/plan-text";
-import { criteriaLines, criteriaNotes, watchText } from "./criteria-text";
+import { criteriaLines, criteriaNotes, planUnmet, unmetText, watchText } from "./criteria-text";
 import { PlanArgo } from "./PlanArgo";
 import { hpaLead } from "./hpa-text";
 import { CaptureResult, CaptureWhat } from "./PlanCapture";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
+import { PlanFacts } from "./PlanFacts";
 import { PlanImpact } from "./PlanImpact";
-import { confirmRevertText, planNote } from "./plan-note";
+import { afterRollbackText, confirmRevertText, planNote, receiptNotes, recoveredAfterTakenText } from "./plan-note";
 import { planGapsNote } from "./gaps-text";
+import { planFailureText as failureText } from "./failure-text";
+import { planAnchor } from "./plan-anchor";
+import { PreviousUnverified } from "./PreviousUnverified";
+import { VerifyAction, VerifyWhy } from "./PlanVerify";
+import { verificationText } from "./plan-note";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
-import { LockedAction } from "@/ui/states/Locked";
+import { LockedAction, NeedText } from "@/ui/states/Locked";
 
 const STATUS_TONE: Record<string, Tone> = { succeeded: "ok", failed: "crit", rollback_failed: "crit", rolled_back: "warn", rolling_back: "warn", watching: "", executing: "" };
 // 四步进度里走到了第几步（0 起）；结束的状态走完
 const STEP_OF: Record<string, number> = { proposed: 1, executing: 2, watching: 3 };
 const CAPTURE_STEP_OF: Record<string, number> = { proposed: 1, executing: 2 };
-
-function failureText(err: unknown, errors: Record<string, string>, fallback: string): string {
-  const code = isAxiosError(err) ? err.response?.data?.code : undefined;
-  return (typeof code === "string" && errors[code]) || fallback;
-}
+// 没有执行就结束的：不写达标条件与进度
+const NOT_EXECUTED = new Set(["kept", "expired", "withdrawn"]);
 
 export function PlanList({ plans }: { plans: ActionPlan[] }) {
   const { t } = useI18n();
@@ -48,6 +50,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
   const now = useNow(60_000);
   const approve = useMutation(approvePlanMutation());
   const keep = useMutation(keepPlanMutation());
+  const withdraw = useMutation(withdrawPlanMutation());
   const [confirming, setConfirming] = useState<ActionPlan | null>(null);
   const operate = can("cluster.operate");
   const phrase = usePhraseText();
@@ -59,7 +62,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
     const steps = capture ? [s.steps.proposed, s.steps.approve, s.steps.capture] : [s.steps.proposed, s.steps.approve, s.steps.execute, watchText(p, s)];
     const status = (capture && s.captureStatus[p.status]) || s.status[p.status] || p.status;
     return (
-      <div key={p.id} className="plan">
+      <div key={p.id} id={planAnchor(p.id)} className="plan">
         <div className="plan-hd">
           <b>{p.title || changeText(p.change, s.change, kinds)}</b>
           <Tag tone={STATUS_TONE[p.status] ?? ""}>{status}</Tag>
@@ -67,7 +70,12 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         {p.title && <p className="plan-change mono">{changeText(p.change, s.change, kinds)}</p>}
         {p.rationale && <p className="mut2">{p.rationale}</p>}
         {p.reason && <p className="mut2">{phrase(p.reason)}</p>}
-        {p.reasonHidden && <p className="xs mut2">{s.reasonHidden}</p>}
+        {p.evidence?.map((e, i) => (
+          <p key={i} className="sm mut2">
+            {fill(s.evidence, { statement: e.statement, basis: e.basis })}
+          </p>
+        ))}
+        {p.reasonHidden && <p className="xs mut2"><NeedText need="ai.analyze" text={s.reasonHidden} /></p>}
         {p.changeGone && <p className="sm warn">{s.changeGone}</p>}
         {capture && p.status === "proposed" && <CaptureWhat plan={p} />}
         {capture && <CaptureResult plan={p} />}
@@ -78,7 +86,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           </div>
         )}
         {p.status === "proposed" && p.impact && <PlanImpact impact={p.impact} />}
-        {!capture && p.status !== "kept" && p.status !== "expired" && (
+        {!capture && !NOT_EXECUTED.has(p.status) && (
           <details className="xs mut2">
             <summary>{fill(s.criteriaTitle, { watch: watchText(p, s) })}</summary>
             <ul>
@@ -91,6 +99,24 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
             ))}
           </details>
         )}
+        <PlanFacts facts={p.facts} />
+        {(() => {
+          const unmet = unmetText(planUnmet(p), s);
+          return unmet ? <p className="sm warn">{unmet}</p> : null;
+        })()}
+        {(() => {
+          const after = afterRollbackText(p, s);
+          return after ? <p className={`sm ${after.tone}`}>{after.text}</p> : null;
+        })()}
+        <VerifyWhy plan={p} />
+        {verificationText(p, s, now) && <p className="sm">{verificationText(p, s, now)}</p>}
+        <PreviousUnverified plan={p} now={now} />
+        {receiptNotes(p, s).map((note, i) => (
+          <p key={i} className={p.needsVerification ? "sm warn" : "xs mut2"}>
+            {note}
+          </p>
+        ))}
+        {recoveredAfterTakenText(p, s) && <p className="sm warn">{recoveredAfterTakenText(p, s)}</p>}
         {(() => {
           const note = planNote(p, s, now);
           return note ? <p className="xs mut2">{note}</p> : null;
@@ -99,7 +125,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           const gaps = planGapsNote(p, s.gaps);
           return gaps ? <p className={p.status === "proposed" ? "xs warn" : "xs mut2"}>{gaps}</p> : null;
         })()}
-        {p.status !== "kept" && p.status !== "expired" && (
+        {!NOT_EXECUTED.has(p.status) && (
           <ol className="flow4">
             {steps.map((label, i) => (
               <li key={i} className={i < at ? "done" : i === at ? "now" : undefined}>
@@ -111,6 +137,24 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         <div className="row wrap plan-ft">
           {p.createdAt && <span className="mut2">{fill(s.createdAt, { time: shortDateTime(p.createdAt, now) })}</span>}
           {p.approvedAt && <span className="mut2">{p.approvedBy ? fill(s.approvedBy, { who: p.approvedBy, time: shortDateTime(p.approvedAt, now) }) : fill(s.approvedAt, { time: shortDateTime(p.approvedAt, now) })}</span>}
+          <VerifyAction plan={p} />
+          {p.withdrawable &&
+            (operate ? (
+              <Btn
+                small
+                disabled={withdraw.isPending}
+                onClick={() =>
+                  withdraw.mutate(p.id, {
+                    onSuccess: () => toast(s.withdrawn),
+                    onError: (e) => toast.error(failureText(e, s.errors, s.failed)),
+                  })
+                }
+              >
+                {s.withdraw}
+              </Btn>
+            ) : (
+              <LockedAction need="cluster.operate">{s.withdraw}</LockedAction>
+            ))}
           {p.status === "proposed" &&
             (operate ? (
               <>
@@ -162,6 +206,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           <p>
             <b>{s.confirmWhat}</b>：{changeText(confirming.change, s.change, kinds)}
           </p>
+          <PreviousUnverified plan={confirming} now={now} />
           {confirming.gaps.length > 0 && <p className="warn">{planGapsNote(confirming, s.gaps)}</p>}
           {confirming.change.kind === "capture_profile" && <CaptureWhat plan={confirming} />}
           {confirming.argo && <PlanArgo argo={confirming.argo} />}

@@ -87,7 +87,7 @@ const (
 
 // ArgoOwner 对象归哪个 Argo 应用管：tracking-id 注解（"<应用>:<组>/<类型>:<命名空间>/<名字>"，应用不在 Argo 自己的命名空间时
 // 应用写成 "<命名空间>_<应用>"）优先；没有注解时看实例标签，且要有同名的应用。不归 Argo 管时返回 nil；
-// 归 Argo 管、但快照里没有这个应用（Agent 读不到应用）时返回只有名字的 ArgoApp，known = false
+// 归 Argo 管、但快照里没有这个应用（Agent 读不到应用），或几个命名空间里有同名的应用、分不清是哪一个时，返回只有名字的 ArgoApp，known = false
 func (s *ClusterSnapshot) ArgoOwner(annotations, labels map[string]string) (app *ArgoApp, known bool) {
 	if id := annotations[ArgoTrackingAnnotation]; id != "" {
 		name, _, _ := strings.Cut(id, ":")
@@ -95,25 +95,33 @@ func (s *ClusterSnapshot) ArgoOwner(annotations, labels map[string]string) (app 
 		if n, a, ok := strings.Cut(name, "_"); ok {
 			ns, name = n, a
 		}
-		if found := s.findArgoApp(ns, name); found != nil {
-			return found, true
+		if found := s.argoAppsNamed(ns, name); len(found) == 1 {
+			return found[0], true
 		}
 		return &ArgoApp{Namespace: ns, Name: name}, false
 	}
 	if name := labels[ArgoInstanceLabel]; name != "" {
-		if found := s.findArgoApp("", name); found != nil {
-			return found, true
+		switch found := s.argoAppsNamed("", name); len(found) {
+		case 0:
+		case 1:
+			return found[0], true
+		default:
+			return &ArgoApp{Name: name}, false
 		}
 	}
 	return nil, false
 }
 
-// findArgoApp 按名字找应用（ns 为空时不限命名空间）
-func (s *ClusterSnapshot) findArgoApp(ns, name string) *ArgoApp {
+// argoAppsNamed 叫这个名字的应用（ns 为空时不限命名空间）
+func (s *ClusterSnapshot) argoAppsNamed(ns, name string) []*ArgoApp {
+	var out []*ArgoApp
 	for i := range s.ArgoApps {
 		if a := &s.ArgoApps[i]; a.Name == name && (ns == "" || a.Namespace == ns) {
-			return a
+			out = append(out, a)
 		}
 	}
-	return nil
+	return out
 }
+
+// ArgoAppsCollected 这份快照里的 Argo 应用是这一轮采到的（沿用上一次的或采集失败留空的，同步策略可能已经变了）
+func (s *ClusterSnapshot) ArgoAppsCollected() bool { return s.collected(StaleKindArgoApps) }

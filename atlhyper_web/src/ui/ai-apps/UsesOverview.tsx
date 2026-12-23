@@ -10,7 +10,6 @@ import { compactNumber } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Stat } from "@/ui/primitives/layout";
 import { ChartCard } from "@/ui/charts/TimeChart";
-import { InsightView } from "@/ui/insight/InsightLine";
 import { useGenAIText } from "./text";
 
 /** 每天的图按用途上色（用途超过 8 种时后端已合成「其它」） */
@@ -46,8 +45,6 @@ export function UsesOverview({ uses }: { uses: GenAIUses }) {
   const dailyLayers: Layer[] = daily.series.map((ser, k) => ({ key: `s${k}`, label: fullLabelOf(ser.use), color: SERIES_COLORS[k % SERIES_COLORS.length] }));
   return (
     <>
-      {/* 那句结论与「看这一次」由后端给 */}
-      <InsightView insight={uses.insight} />
       <Stat label={a.stats.calls} value={s.calls} unit={a.stats.callsUnit} note={fill(a.stats.callsNote, { services: s.services, uses: s.uses })} />
       <Stat label={a.stats.tokens} value={compactNumber(s.tokens.total)} note={a.stats.tokensNote} />
       <Stat label={a.stats.heaviest} value={heavy ? compactNumber(heavy.tokens) : "—"} unit={heavy ? "token" : undefined} note={heavy ? fullLabelOf(heavy.use) : a.stats.heaviestNone} />

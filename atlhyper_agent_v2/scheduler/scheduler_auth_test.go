@@ -62,7 +62,7 @@ func TestPollAndExecuteCommands_IdentityRejected(t *testing.T) {
 	s.ctx, s.cancel = context.WithCancel(context.Background())
 	defer s.cancel()
 
-	hasCommands, err := s.pollAndExecuteCommands("ops")
+	hasCommands, err := s.pollAndExecuteCommands("ops", s.masterGw.PollCommands)
 
 	if hasCommands || !errors.Is(err, gateway.ErrMasterRejectedIdentity) {
 		t.Errorf("got (%v, %v), want (false, ErrMasterRejectedIdentity)", hasCommands, err)

@@ -10,7 +10,7 @@ import (
 
 // 路由映射表为空时走 fallback。此时域名必须取 DisplayName —— Agent 侧的
 // RouteRepository 已经从 HTTPRoute 解析出真实域名并填在这里，
-// 用 ServiceKey 会让页面显示 "geass-v3/geass-gateway" 而不是 "geass-api.bukahou.com"。
+// 用 ServiceKey 会让页面显示 "shop/gateway" 而不是 "shop-api.example.com"。
 func TestFallbackDomainName(t *testing.T) {
 	cases := []struct {
 		name string
@@ -19,13 +19,13 @@ func TestFallbackDomainName(t *testing.T) {
 	}{
 		{
 			"有真实域名时用域名",
-			slomodel.IngressSLO{ServiceKey: "geass-v3/geass-gateway", DisplayName: "geass-api.bukahou.com"},
-			"geass-api.bukahou.com",
+			slomodel.IngressSLO{ServiceKey: "shop/gateway", DisplayName: "shop-api.example.com"},
+			"shop-api.example.com",
 		},
 		{
 			"没有域名时退回 ServiceKey",
-			slomodel.IngressSLO{ServiceKey: "akasha/akasha", DisplayName: ""},
-			"akasha/akasha",
+			slomodel.IngressSLO{ServiceKey: "auth/auth", DisplayName: ""},
+			"auth/auth",
 		},
 		{
 			"DisplayName 等于 ServiceKey（未解析）时也是 ServiceKey",
@@ -50,15 +50,15 @@ func TestFallbackDomainName(t *testing.T) {
 // 但 SLO 趋势 / 错误预算消耗 / 延迟分布三处都是「暂无数据」）。
 func TestServiceKeysForDomain(t *testing.T) {
 	ingress := []slomodel.IngressSLO{
-		{ServiceKey: "geass-v3/geass-gateway", DisplayName: "geass-api.bukahou.com"},
-		{ServiceKey: "atlhyper/atlhyper-web", DisplayName: "bukahou.com"},
-		{ServiceKey: "akasha/akasha", DisplayName: "akasha.bukahou.com"},
+		{ServiceKey: "shop/gateway", DisplayName: "shop-api.example.com"},
+		{ServiceKey: "atlhyper/atlhyper-web", DisplayName: "example.com"},
+		{ServiceKey: "auth/auth", DisplayName: "auth.example.com"},
 	}
 
 	t.Run("按真实域名反查到 serviceKey", func(t *testing.T) {
-		got := ServiceKeysForDomain("geass-api.bukahou.com", ingress, nil)
-		if len(got) != 1 || !got["geass-v3/geass-gateway"] {
-			t.Errorf("= %v，期望 {geass-v3/geass-gateway}", got)
+		got := ServiceKeysForDomain("shop-api.example.com", ingress, nil)
+		if len(got) != 1 || !got["shop/gateway"] {
+			t.Errorf("= %v，期望 {shop/gateway}", got)
 		}
 	})
 
@@ -66,7 +66,7 @@ func TestServiceKeysForDomain(t *testing.T) {
 		mappings := []*model.SLORouteMapping{
 			{ServiceKey: "ns-a/svc-a"}, {ServiceKey: "ns-b/svc-b"},
 		}
-		got := ServiceKeysForDomain("geass-api.bukahou.com", ingress, mappings)
+		got := ServiceKeysForDomain("shop-api.example.com", ingress, mappings)
 		if len(got) != 2 || !got["ns-a/svc-a"] || !got["ns-b/svc-b"] {
 			t.Errorf("= %v，期望映射表里的两个", got)
 		}
@@ -74,8 +74,8 @@ func TestServiceKeysForDomain(t *testing.T) {
 
 	t.Run("传的本来就是 serviceKey 时原样返回", func(t *testing.T) {
 		// V1 端点与旧链接仍可能直接传 serviceKey
-		got := ServiceKeysForDomain("geass-v3/geass-gateway", ingress, nil)
-		if len(got) != 1 || !got["geass-v3/geass-gateway"] {
+		got := ServiceKeysForDomain("shop/gateway", ingress, nil)
+		if len(got) != 1 || !got["shop/gateway"] {
 			t.Errorf("= %v", got)
 		}
 	})
@@ -107,11 +107,11 @@ func TestServiceKeysForDomain(t *testing.T) {
 // 查 24h 窗口就该用 24h 窗口的服务列表。
 func TestIngressForLookup_PrefersWindow(t *testing.T) {
 	windowed := []slomodel.IngressSLO{
-		{ServiceKey: "geass-v3/geass-gateway", DisplayName: "geass-api.bukahou.com"},
-		{ServiceKey: "akasha/akasha", DisplayName: "akasha.bukahou.com"},
+		{ServiceKey: "shop/gateway", DisplayName: "shop-api.example.com"},
+		{ServiceKey: "auth/auth", DisplayName: "auth.example.com"},
 	}
 	recent := []slomodel.IngressSLO{
-		{ServiceKey: "atlhyper/atlhyper-web", DisplayName: "bukahou.com"},
+		{ServiceKey: "atlhyper/atlhyper-web", DisplayName: "example.com"},
 	}
 
 	t.Run("窗口有数据时用窗口的", func(t *testing.T) {
@@ -119,8 +119,8 @@ func TestIngressForLookup_PrefersWindow(t *testing.T) {
 		if len(got) != 2 {
 			t.Fatalf("= %d 条，期望用窗口里的 2 条", len(got))
 		}
-		keys := ServiceKeysForDomain("geass-api.bukahou.com", got, nil)
-		if !keys["geass-v3/geass-gateway"] {
+		keys := ServiceKeysForDomain("shop-api.example.com", got, nil)
+		if !keys["shop/gateway"] {
 			t.Errorf("低流量服务应能反查到: %v", keys)
 		}
 	})

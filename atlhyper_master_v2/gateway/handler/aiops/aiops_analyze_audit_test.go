@@ -25,7 +25,7 @@ func TestAnalyzeHandler_RecordsAuditTarget(t *testing.T) {
 	h := newTriggerHandler(&fakeTrigger{running: map[string]bool{}, jobs: map[string]enricher.AnalysisJob{}})
 	repo := &capturingAudit{records: make(chan *database.AuditLog, 1)}
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/v2/aiops/ai/analyze", middleware.Audit(repo, middleware.AuditConfig{Action: "execute", Resource: "ai_analysis"})(h.AnalyzeHandler))
+	mux.HandleFunc("POST /api/v2/aiops/ai/analyze", middleware.NewAuditRecorder(repo, "").Record(middleware.AuditConfig{Action: "execute", Resource: "ai_analysis"})(h.AnalyzeHandler))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v2/aiops/ai/analyze", strings.NewReader(`{"incidentId":"inc-7"}`)))
 	if rec.Code != http.StatusOK {

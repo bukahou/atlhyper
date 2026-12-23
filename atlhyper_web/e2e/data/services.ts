@@ -1,0 +1,124 @@
+/** 服务：列表、依赖图、详情各页签、接入体检 */
+import type { Handlers, Schemas } from "../support/routes";
+import { checkoutRelease, image } from "./changes";
+import { ago, DAY, HOUR, lastHour, MINUTE, NOW, rise, timeline, wave } from "./time";
+
+type Row = Schemas["ServiceRow"];
+
+const service = (name: string, rps: number, p95Ms: number, errorPct: number, code: string, tone: Schemas["ViewStatus"]["tone"], over: Partial<Row> = {}): Row => ({
+  environment: "prod", distinguishBy: "", incidentId: "", alsoServices: [], name, namespace: "shop", traced: true, rps, errorPct, p50Ms: p95Ms * 0.4, p95Ms, p99Ms: p95Ms * 1.6,
+  k8s: { namespace: "shop", kind: "Deployment", workload: name, basis: "pod" }, pods: { ready: 3, total: 3 }, series: { rps: wave(30, rps, rps * 0.1), p95Ms: code === "slow" ? rise(30, 230, p95Ms, 10) : wave(30, p95Ms, p95Ms * 0.1) }, status: { tone, code }, ...over,
+});
+
+export const services: Row[] = [
+  service("checkout", 42.5, 1240, 2.31, "slow", "crit", { incidentId: "inc-1001" }),
+  service("web", 128.4, 690, 1.12, "affected", "warn"),
+  service("catalog", 82.5, 96, 0.08, "ok", "ok"),
+  service("cart", 31.2, 48, 0.02, "ok", "ok"),
+  service("recommendation-engine-worker", 6.4, 310, 0, "ok", "ok"),
+];
+
+const untraced = service("legacy-mailer", 0, 0, 0, "unknown", "unknown", { traced: false, environment: "", series: { rps: [], p95Ms: [] }, pods: { ready: 1, total: 1 }, alsoServices: ["legacy-mailer-metrics"] });
+
+const range = (metric: string, unit: Schemas["MetricRange"]["unit"], baseline: number, low: number, high: number): Schemas["MetricRange"] => ({ metric, unit, baseline, low, high, learning: false, samples: 400, learnAfter: 100 });
+
+const call = (name: string, type: "service" | "database", timeSharePct: number, p95Ms: number, over: Partial<Schemas["ServiceCall"]> = {}): Schemas["ServiceCall"] => ({ name, namespace: type === "database" ? "data" : "shop", type, rps: 40, avgMs: p95Ms / 2, errorPct: 0.4, p95Ms, timeSharePct, basis: "caller", calleeCalls: null, calleeErrorPct: null, calleeP95Ms: null, mismatch: "", ...over });
+
+export const event = (reason: string, kind: string, namespace: string, name: string, severity: Schemas["EventLog"]["severity"], message: string, minutesAgo: number): Schemas["EventLog"] => ({
+  category: "", clusterId: "demo", count: 3, eventTime: ago(minutesAgo * MINUTE), kind, message, name, namespace, node: "node-2", reason, severity, source: "kubelet", time: ago((minutesAgo + 10) * MINUTE),
+});
+
+const steps = Array.from({ length: 30 }, (_, i) => ago((29 - i) * 2 * MINUTE));
+
+export const checkoutDetail: Schemas["ServiceDetailView"] = {
+  environments: [{ name: "prod", current: true }, { name: "staging", current: false }], environmentRequired: false, viaK8sService: null, seenInTraces: true, window: lastHour, calleesUnresolved: { peers: 0, calls: 0, errorPct: 0 }, callsTruncated: false, entryHosts: ["shop.example.com"],
+  ranges: [range("apm_rps", "rps", 41, 30, 55), range("apm_error_rate", "pct", 0.3, 0, 0.9), range("apm_p99_latency", "ms", 410, 240, 305)],
+  usage: { cpu: { pod: "checkout-7d9f8b6c5-x2k4j", pct: 38.2 }, memory: { pod: "checkout-7d9f8b6c5-x2k4j", pct: 71.4 }, tightPct: 85 },
+  abnormal: [{ metric: "apm_p99_latency", unit: "ms", current: 1984, baseline: 410 }, { metric: "apm_error_rate", unit: "pct", current: 2.31, baseline: 0.3 }],
+  latencyTarget: { host: "shop.example.com", p95Ms: 300 }, service: services[0],
+  workload: {
+    kind: "deployment", name: "checkout", entity: "shop/deployment/checkout", ready: 3, desired: 3, configMaps: ["checkout-config"], envCount: 14,
+    containers: [{ name: "checkout", image: image("checkout", "3.5.6-abc1234"), cpuRequest: "250m", cpuLimit: "1", memoryRequest: "256Mi", memoryLimit: "512Mi", envFromSecrets: ["checkout-secrets"], envs: [{ name: "ORDERS_DB_HOST", value: "orders-db.data.svc.cluster.local" }, { name: "PAYMENT_API_KEY", valueFrom: "secret:checkout-secrets/payment-api-key" }, { name: "LOG_LEVEL", value: "info" }] }],
+  },
+  series: { stepSeconds: 120, at: steps, rps: wave(30, 42, 4), errorPct: rise(30, 0.3, 2.3, 10), p50Ms: rise(30, 90, 480, 10), p95Ms: rise(30, 230, 1200, 10), p99Ms: rise(30, 280, 1950, 10), p99Band: range("apm_p99_latency", "ms", 280, 240, 305) },
+  operations: [
+    { name: "POST /api/v1/orders/{orderId}/payments", rps: 21.3, errorPct: 4.6, p50Ms: 620, p95Ms: 1310, p99Ms: 2100 },
+    { name: "GET /api/v1/orders/{orderId}", rps: 18.8, errorPct: 0.1, p50Ms: 38, p95Ms: 92, p99Ms: 160 },
+    { name: "GET /healthz", rps: 2.4, errorPct: 0, p50Ms: 1, p95Ms: 2, p99Ms: 4 },
+  ],
+  callers: [call("web", "service", 100, 1240)], callees: [call("orders-db", "database", 71, 980), call("cart", "service", 9, 48)],
+  events: [event("BackOff", "Pod", "shop", "checkout-7d9f8b6c5-x2k4j", "warning", "Back-off restarting failed container checkout in pod checkout-7d9f8b6c5-x2k4j", 12)],
+};
+
+const node = (id: string, kind: Schemas["ServiceMapView"]["nodes"][number]["kind"], tier: Schemas["ServiceMapView"]["nodes"][number]["tier"], depth: number, tone: Schemas["ViewStatus"]["tone"], code: string, over: object = {}): Schemas["ServiceMapView"]["nodes"][number] => ({
+  id, kind, tier, depth, name: id, namespace: kind === "database" ? "data" : "shop", environment: "prod", distinguishBy: "", nodeNames: ["node-1", "node-2"], incidentId: "", rps: 40, errorPct: 0.3, p95Ms: 120, status: { tone, code }, ...over,
+});
+const edge = (source: string, target: string, tone: Schemas["ViewStatus"]["tone"], over: object = {}): Schemas["ServiceMapView"]["edges"][number] => ({ source, target, rps: 30, timeSharePct: 20, tone, onIncidentPath: false, idle: false, ...over });
+
+const summary: Schemas["ConformanceSummary"] = { present: 9, legacy: 2, missing: 3, notApplicable: 2 };
+const conformanceBase = { limits: { intervalMinutes: 10, keysLimit: 200, unrecognizedLimit: 50 }, status: "ok" as const, checkedAt: ago(4 * MINUTE), window: { minutes: 60 }, convention: "1.38.0" };
+const check = (key: Schemas["ConformanceKey"], group: Schemas["ConformanceItem"]["group"], grade: Schemas["ConformanceGrade"], over: Partial<Schemas["ConformanceItem"]> = {}): Schemas["ConformanceItem"] => ({ key, group, state: grade === "ok" ? "present" : grade, grade, seen: grade === "ok" ? [key] : [], wanted: grade === "ok" ? [] : [key], affects: [], notes: [], ...over });
+
+const runtimeSeries = (base: number, swing: number) => { const v = wave(60, base, swing); return timeline(60, MINUTE, (i) => v[i]); };
+
+const gib = 1024 ** 3;
+
+/** Pod / 工作负载的用量曲线 */
+const usageSeries = (metric: string): Schemas["PodSeriesView"] => {
+  const memory = metric === "memory";
+  const limit = memory ? gib / 2 : 1;
+  const values = memory ? rise(60, 0.44, 0.71, 20) : wave(60, 0.31, 0.06);
+  return {
+    metric: memory ? "memory" : "cpu", unit: memory ? "bytes" : "cores", limit, request: limit / 4, stepSeconds: 60, freshness: { lastAt: NOW, stale: false },
+    points: values.map((ratio, i) => ({ at: ago((59 - i) * MINUTE), value: ratio * limit, max: ratio * limit * 1.1, limitRatio: Math.round(ratio * 1000) / 10, maxLimitRatio: Math.round(ratio * 1100) / 10, pods: 3 })),
+  };
+};
+
+const profileSummary: Schemas["ProfileSummary"] = { id: "prof-1", kind: "goroutine", environment: "prod", pod: "checkout-7d9f8b6c5-x2k4j", seconds: 0, capturedAt: ago(25 * MINUTE), requestedBy: { kind: "user", name: "admin", planId: "" }, total: { value: 412, unit: "goroutines" }, note: { code: "profile.top_own", params: { function: "orders.(*Repository).ListOrderHistory", pct: 74.2 } }, sizeBytes: 48211 };
+
+export const servicesData = {
+  "GET /api/v2/observe/services": { window: lastHour, seriesStepSeconds: 120, items: services, untraced: [untraced], facets: { namespaces: [{ name: "shop", count: 6 }], environments: [{ name: "prod", count: 5 }] } },
+  "GET /api/v2/observe/services/map": {
+    window: lastHour, entryWindowSeconds: 5 * MINUTE, idleAfterSeconds: DAY, hosts: [{ node: "node-1", serviceIds: ["web", "catalog"], troubled: 1 }, { node: "node-2", serviceIds: ["checkout"], troubled: 1 }],
+    nodes: [node("shop.example.com", "entry", "entry", 0, "crit", "errors_over_target"), node("web", "service", "edge", 0, "warn", "affected"), node("checkout", "service", "app", 0, "crit", "slow", { incidentId: "inc-1001" }), node("catalog", "service", "app", 0, "ok", "ok"), node("recommendation-engine-worker", "service", "app", 1, "ok", "ok"), node("orders-db", "database", "data", 0, "ok", "ok")],
+    edges: [edge("shop.example.com", "web", "crit", { onIncidentPath: true }), edge("web", "checkout", "crit", { onIncidentPath: true }), edge("web", "catalog", "ok"), edge("catalog", "recommendation-engine-worker", "ok", { idle: true, rps: 0 }), edge("checkout", "orders-db", "warn")],
+  },
+  "GET /api/v2/observe/services/{namespace}/{name}": checkoutDetail,
+  "GET /api/v2/observe/services/{namespace}/{name}/releases": {
+    workload: "shop/deployment/checkout", sideMinutes: 30, verdictMinRequests: 100, verdictMinMinutes: 5,
+    releases: [{ at: checkoutRelease.at, change: checkoutRelease, compare: { status: "ok", before: { from: ago(82 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 74210, errorPct: 0.3, p95Ms: 230, p99Ms: 410 }, after: { from: ago(52 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 71004, errorPct: 2.2, p95Ms: 1180, p99Ms: 1950 }, verdict: { status: "worse", metrics: [{ metric: "p99Ms", after: 1950, high: 520, worse: true }, { metric: "errorPct", after: 2.2, high: 0.9, worse: true }] } } }],
+  },
+  "GET /api/v2/observe/services/{namespace}/{name}/conformance": {
+    ...conformanceBase, service: { namespace: "shop", name: "checkout", environment: "prod" }, environments: ["prod"], summary, truncated: false,
+    items: [
+      check("service.name", "resource", "ok"), check("service.version", "resource", "ok", { source: "app" }),
+      check("deployment.environment.name", "resource", "legacy", { seen: ["deployment.environment"], affects: ["environment_split"] }),
+      check("http", "spans", "ok"), check("db", "spans", "legacy", { seen: ["db.statement"], wanted: ["db.query.text"], affects: ["slow_queries"] }),
+      check("exception", "errors", "missing", { wanted: ["exception.type", "exception.stacktrace"], affects: ["error_type", "stacktrace", "code_location"] }),
+      check("logs", "logs", "ok"), check("messaging", "spans", "not_applicable", { wanted: [], notes: [{ code: "no_messaging", basis: "semconv" }] }),
+    ],
+    unrecognized: { hidden: false, count: 1, names: [{ name: "app.customer.tier", reason: "custom" }], truncated: false },
+  },
+  "GET /api/v2/observe/conformance": {
+    ...conformanceBase,
+    rows: [
+      { namespace: "shop", name: "checkout", environment: "prod", summary, missing: ["exception", "messaging", "runtime"], legacy: ["db", "deployment.environment.name"], unrecognized: 1 },
+      { namespace: "shop", name: "recommendation-engine-worker", environment: "prod", summary: { present: 5, legacy: 4, missing: 6, notApplicable: 1 }, missing: ["exception", "db", "http", "peer", "logs", "runtime"], legacy: ["service.version", "rpc", "k8s", "code_source"], unrecognized: 7 },
+    ],
+    keys: [{ key: "exception", missing: 2, legacy: 0 }, { key: "db", missing: 1, legacy: 1 }],
+  },
+  "GET /api/v2/observe/runtime/{namespace}/{service}": {
+    truncatedFrom: null, insight: { scope: "runtime", tone: "ok", headline: { code: "runtime.ok", params: {} }, detail: [{ code: "runtime.goroutines", params: { count: 410 } }, { code: "runtime.pools_ok", params: {} }], actions: [] },
+    instrumented: true, reason: "", language: "go", pods: { reporting: 3, total: 3 }, stepSeconds: 60, from: ago(HOUR), to: NOW, goroutines: runtimeSeries(410, 30), heapBytes: runtimeSeries(182000000, 9000000), goroutinesBand: range("runtime_goroutines", "count", 400, 300, 520), heapBytesBand: null, gcPauseP99Ms: 0.42, gcPauseSeries: runtimeSeries(0.4, 0.1),
+    pools: [{ name: "orders", used: 14, max: 20, pending: 0, waitP95Ms: 1.2, state: "ok", usedSeries: runtimeSeries(14, 3), pendingSeries: runtimeSeries(0, 0) }], anomalies: [], metrics: ["go.goroutine.count", "db.client.connection.count"],
+  },
+  "GET /api/v2/profiles": { items: [profileSummary] },
+  "GET /api/v2/profiles/{id}": {
+    ...profileSummary, namespace: "shop", service: "checkout", top: [{ label: { code: "", raw: "orders.(*Repository).ListOrderHistory" }, value: 306, class: "own" }, { label: { code: "profile.idle_conns", raw: "net/http.(*persistConn).readLoop" }, value: 64, class: "blocked" }],
+    tree: { name: "root", value: 412, class: "root", children: [{ name: "net/http.(*conn).serve", value: 348, class: "lib", children: [{ name: "orders.(*Repository).ListOrderHistory", value: 306, class: "own", children: [] }] }, { name: "net/http.(*persistConn).readLoop", value: 64, class: "blocked", children: [] }] },
+  },
+  "GET /api/v2/observe/metrics/pods/{namespace}/{name}/series": ({ query }) => usageSeries(query.get("metric") ?? ""),
+  "GET /api/v2/observe/metrics/workloads/{namespace}/{kind}/{name}/series": ({ query }) => usageSeries(query.get("metric") ?? ""),
+  "GET /api/v2/profiles/targets": { instrumented: true, reason: "", pods: [{ name: "checkout-7d9f8b6c5-x2k4j", ready: true }], kinds: ["cpu", "heap", "goroutine"], cpuSeconds: [10, 30], portName: "pprof" },
+  "GET /api/v2/code/changes": { repo: "example-org/checkout", revision: "0000000000000000000000000000000000000001", revisionBasis: "image", method: "release", reason: "", from: ago(6 * HOUR), to: ago(52 * MINUTE), releases: [], commits: [{ sha: "0000000000000000000000000000000000000001", title: "Read the order history when authorizing a payment", author: "alice", at: ago(5 * HOUR), url: "https://github.com/example-org/checkout/commit/1" }] },
+} satisfies Handlers;

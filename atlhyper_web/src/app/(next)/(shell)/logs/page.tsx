@@ -34,10 +34,11 @@ import { apmServiceSeriesQuery } from "@/queries/observe-apm";
 import { Sparkline } from "@/ui/charts/Sparkline";
 import { fill } from "@/ui/format/template";
 import { useInitialParam } from "@/ui/hooks/useInitialParam";
-import { viewErrorCode } from "@/lib/view-error";
+import { viewErrorCode, notFetched } from "@/lib/view-error";
 import { LogList } from "./_parts/LogList";
 import { AskButton } from "@/ui/ask/AskButton";
 import { activePin, keptPin, listSpan, logListView, moreAfterPinStep, pauseStep, pinScope, type LogPin, type PauseStep } from "@/ui/logs/log-pause";
+import { useLockText } from "@/ui/hooks/useLockText";
 
 const PAGE = 50;
 
@@ -48,7 +49,7 @@ export default function LogsPage() {
   const { clusterId } = useCurrentCluster();
   const can = useCan();
   const ready = useSessionReady();
-  const { range, fixed: pageRange } = usePageRange(t.ui.time.fixedRangeLock);
+  const { range, fixed: pageRange } = usePageRange();
   const nowMs = useNow(60_000).getTime();
   const withDate = crossesDays(...uiRangeWindow(range, nowMs));
   const [draft, setDraft] = useState("");
@@ -62,6 +63,8 @@ export default function LogsPage() {
   const [env, setEnv] = useState<string | null>(null);
   // 按关键词数日志等于在读正文：没有 logs.read 时不带关键词（后端同样会拒）
   const canSearch = can("logs.read");
+  const searchLock = useLockText("logs.read", "do");
+  const searchLabel = canSearch || !ready ? s.search : fill(s.searchLocked, { need: searchLock.need });
   const conditions = {
     ...(search && canSearch ? { search } : {}),
     ...(level ? { severities: [LEVEL_PARAM[level]] } : {}),
@@ -147,8 +150,8 @@ export default function LogsPage() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && reset(() => setSearch(draft.trim()))}
-            placeholder={canSearch || !ready ? s.search : s.searchLocked}
-            aria-label={canSearch || !ready ? s.search : s.searchLocked}
+            placeholder={searchLabel}
+            aria-label={searchLabel}
             disabled={!canSearch}
             autoComplete="off"
           />
@@ -167,6 +170,7 @@ export default function LogsPage() {
       <LogHistogram query={histogram} after={<CompareRow service={service} custom={!rangeParams.since} noTraces={compareOn && viewErrorCode(compare.error) === "not_found"} p95={compareOn ? compare.data?.map((p) => p.p95Ms) : undefined} />} />
       <LogFacets
         histogram={histogram.data}
+        failed={histogram.isError ? (notFetched(histogram) ? t.ui.states.loadFailed : t.ui.states.noSnapshotShort) : ""}
         level={level}
         service={service}
         namespace={namespace}
@@ -177,7 +181,7 @@ export default function LogsPage() {
         onEnv={(v) => reset(() => setEnv(v))}
         onServiceEnv={(svc, v) => reset(() => { setService(svc); setEnv(v); })}
       />
-      <LogList query={list} paused={view.pausedAt} waiting={view.waiting} onPause={() => void pause()} onMore={onMore} onResume={() => setPinned(null)} withDate={withDate} />
+      <LogList query={list} paused={view.pausedAt} waiting={view.waiting} onPause={() => void pause()} onMore={onMore} onResume={() => setPinned(null)} withDate={withDate} onClearFilters={filtered ? () => reset(() => { setSearch(""); setDraft(""); setLevel(""); setService(""); setNamespace(""); setEnv(null); }) : undefined} />
     </main>
   );
 }

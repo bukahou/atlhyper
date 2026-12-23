@@ -11,11 +11,29 @@ import (
 
 // 调查的状态
 const (
-	InvestigationRunning = "running" // 正在查（带已完成的步骤为空，前端显示进行中）
+	InvestigationRunning = "running" // 正在查，或排着队等着查（queuedBehind > 0）
 	InvestigationDone    = "done"
 	InvestigationFailed  = "failed" // 带 errorCode
 	InvestigationNone    = "none"   // 还没查过（AI 没开、事件没到触发严重度、额度用完等，额度用完时带 budgetSkip）
 )
+
+// 原因查到哪一步（事件详情的 investigationState）：found / unclear 由结论的把握定（ConclusionOf）
+const (
+	InvestigationStateNone    = InvestigationNone
+	InvestigationStateRunning = InvestigationRunning
+	InvestigationStateFailed  = InvestigationFailed
+	InvestigationStateFound   = "found"   // 查清了
+	InvestigationStateUnclear = "unclear" // 查完了但没查清：把握低于 InvestigationWhyMinConfidence
+)
+
+// ConclusionOf 查完的一次算不算查清：把握到 InvestigationWhyMinConfidence（与证据栏「为什么」同一个门槛）；
+// 旧的文字报告没有把握这一项，按查清算
+func ConclusionOf(structured bool, confidence float64) string {
+	if structured && confidence < InvestigationWhyMinConfidence {
+		return InvestigationStateUnclear
+	}
+	return InvestigationStateFound
+}
 
 // InvestigationFindings 结构化结论
 type InvestigationFindings struct {
@@ -29,6 +47,12 @@ type InvestigationFindings struct {
 	InvestigationCodeColumns
 	// CodeOrigin 新引入还是旧问题：⛔ 不由模型填，交报告时由后端把这一次调查里后端定位的判断原样存进来
 	CodeOrigin *InvestigationCodeOrigin `json:"codeOrigin,omitempty"`
+}
+
+// WellFounded 有依据、把握高：有证实了的判断，对根因的把握不低于 PlanAutoMinConfidence。
+// 方案自动执行的「动作有依据」与自动深度分析沿用上一份结论用同一个判断
+func (f InvestigationFindings) WellFounded() bool {
+	return len(f.Confirmed) > 0 && f.Confidence >= PlanAutoMinConfidence
 }
 
 // InvestigationCodeColumns 报告里的代码位置与修改建议两栏（模型另用一个工具交，后端核对后并进报告；JSON 里与结论的其他栏平级）
@@ -152,13 +176,23 @@ type IncidentInvestigation struct {
 	// BudgetSkip status = none 时：自动调查因深度分析的额度用完没有调用（时间线里记的最近那一条：哪个用途、每天 / 每月、哪一项、
 	// 什么时候恢复）；其余为 null
 	BudgetSkip *budget.Exhaustion `json:"budgetSkip"`
+	// QueuedBehind status = running 时：还没开始、在排队——自动调查同时最多查这么多起，等前面的查完（人点一次就马上查）；已经开始与其余为 0
+	QueuedBehind int `json:"queuedBehind"`
 	// GroupJoinedAfter 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（没有自动重查或重查没做成时页面标「可能过时」）；其余为 0
 	GroupJoinedAfter int `json:"groupJoinedAfter"`
 	// AdviceStatus 这份结论里的建议（含方案）现在还适不适用（Advice* 常量）：current = 照常；recovered / closed / earlier_round =
-	// 建议是 startedAt 那时写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用。没有结论（还没查、正在查、没查完）时为空串
+	// 建议按 evidenceAt 那时的情况写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用。没有结论（还没查、正在查、没查完）时为空串
 	AdviceStatus string `json:"adviceStatus"`
+	// Conclusion status = done 时查清了没有（InvestigationState* 的 found / unclear）；其余为空串
+	Conclusion string `json:"conclusion"`
+	// Moments status = done 时来龙去脉的几个时刻：事件自己的（同详情的 moments），定位到代码时前面加上写那几行的提交与上线；其余为空数组
+	Moments []aiops.IncidentMoment `json:"moments"`
 	// AdviceChangedAt adviceStatus 不是 current 时：事件从什么时候起不在写建议时的阶段（进入恢复观察 / 关闭 / 这一轮开始）；其余为空串
 	AdviceChangedAt string `json:"adviceChangedAt"`
+	// EvidenceAt status = done 时：这份结论按几点的情况查的（开始取证据的时刻，RFC 3339）；其余为空串。adviceStatus 按它对照，不按写完的时刻
+	EvidenceAt string `json:"evidenceAt"`
+	// Outdated 查的时候事件已变了（ReportOutdated*）：没有据此作废或建方案；没变为空串
+	Outdated string `json:"outdated"`
 }
 
 // 调查结论里的建议现在还适不适用（IncidentInvestigation.AdviceStatus）
@@ -167,6 +201,12 @@ const (
 	AdviceRecovered    = "recovered"
 	AdviceClosed       = "closed"
 	AdviceEarlierRound = "earlier_round"
+)
+
+// 调查跑着的时候事件变了：报告存下时事件已不是取证据那时的样子（IncidentInvestigation.Outdated）。结论照看，没有据此作废或建方案
+const (
+	ReportOutdatedRecovered = "recovered" // 那之后事件恢复了（进入恢复观察或已关闭）
+	ReportOutdatedRecurred  = "recurred"  // 那之后又开始了新的一轮
 )
 
 // InvestigationFailure 没查完的那一次（从事件时间线里 investigation_failed 那一条读，重启不丢）
@@ -206,6 +246,7 @@ type InvestigationHistoryItem struct {
 	RootCause   string  `json:"rootCause"`
 	Confidence  float64 `json:"confidence"` // 0–1；旧的文字报告为 0
 	Structured  bool    `json:"structured"`
+	Outdated    string  `json:"outdated"` // 查的时候事件已变了（ReportOutdated*）；没变为空串
 }
 
 // InvestigationStep 调查的一步（调了哪个工具、看到了什么的摘要）

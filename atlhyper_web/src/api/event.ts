@@ -7,6 +7,7 @@
 import { get } from "./request";
 import type { components, operations } from "@/types/api.gen";
 import type { EventOverview } from "@/types/cluster";
+import { listField } from "@/lib/unreadable";
 
 // ============================================================
 // 查询参数类型
@@ -60,7 +61,7 @@ export async function getEventOverview(
   return {
     ...response,
     data: {
-      data: { cards: response.data.cards, rows: response.data.events || [], total: response.data.total, collection: response.data.collection } satisfies EventOverview,
+      data: { cards: response.data.cards, rows: listField(response.data.events), total: response.data.total, collection: response.data.collection } satisfies EventOverview,
     },
   };
 }

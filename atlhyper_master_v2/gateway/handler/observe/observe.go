@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/genai"
@@ -68,6 +69,12 @@ func NewObserveHandler(svc ObserveOps, querySvc ObserveQuery) *ObserveHandler {
 		genai:    genai.NewGenAIService(queries),
 	}
 }
+
+// ShareQueries 改用全 Master 共用的查询执行器：别的模块（故障链、错误、探测）查过的同一份不再查一次；只在装配时调
+func (h *ObserveHandler) ShareQueries(r *agentquery.Runner) { h.queries.runner = r }
+
+// SetOwnAITools 接上 AtlHyper 自己的 AI 工具清单与不在链路里的记录（「AI 应用」页按工具那一栏）
+func (h *ObserveHandler) SetOwnAITools(own genai.OwnTools) { h.genai.SetOwn(own) }
 
 // ================================================================
 // 统一执行方法

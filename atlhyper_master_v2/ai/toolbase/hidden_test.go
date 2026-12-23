@@ -89,7 +89,7 @@ func TestInvokeHidesTestToolNamespacesFromAI(t *testing.T) {
 
 // MCP（外部客户端，用户自己用的）不过滤；名单为空时各通道都看得到
 func TestInvokeKeepsTestToolNamespacesForMCPAndEmptyList(t *testing.T) {
-	mcp := Caller{Actor: Actor{Kind: ActorServiceAccount, UserID: 9, Name: "haro", Level: 1}, Channel: ChannelMCP, Allow: allowAll}
+	mcp := Caller{Actor: Actor{Kind: ActorServiceAccount, UserID: 9, Name: "chatbot", Level: 1}, Channel: ChannelMCP, Allow: allowAll}
 	res, err := hiddenBase(t, testHidden).Invoke(context.Background(), mcp, Call{Name: "lookup", Params: `{}`})
 	if err != nil || res.ForModel != hiddenListResult {
 		t.Fatalf("MCP 应原样拿到：%v %s", err, res.ForModel)
@@ -174,7 +174,7 @@ func TestInvokeDropsTestToolAnnotations(t *testing.T) {
 			t.Errorf("%s：去掉的注解计入字段：%+v", ch, res.Narrowed)
 		}
 	}
-	mcp := Caller{Actor: Actor{Kind: ActorServiceAccount, UserID: 9, Name: "haro", Level: 1}, Channel: ChannelMCP, Allow: allowAll}
+	mcp := Caller{Actor: Actor{Kind: ActorServiceAccount, UserID: 9, Name: "chatbot", Level: 1}, Channel: ChannelMCP, Allow: allowAll}
 	if res, err := b.Invoke(context.Background(), mcp, Call{Name: "lookup", Params: `{}`}); err != nil || res.ForModel != annotatedResult {
 		t.Fatalf("MCP 应原样拿到：%v", err)
 	}

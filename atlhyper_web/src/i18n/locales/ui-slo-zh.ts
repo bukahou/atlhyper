@@ -30,6 +30,7 @@ export const sloZh = {
   table: {
     title: "对外入口",
     hint: "{count} 个 · 点一行看下面的详情",
+    quiet: "另外 {n} 个在目标窗口（{target}）里没有请求",
     entry: "入口",
     bars: "最近 7 天",
     bars24h: "最近 24 小时",
@@ -75,7 +76,7 @@ export const sloZh = {
     label5xx: "5xx 服务出错",
     label4xx: "4xx 请求有误",
     unit: "{n} 个",
-    summary: "这段时间共 {n} 个 5xx，最多的一段是 {range}：{count} 个（占 {pct}%）。点一根柱子看那一段。",
+    summary: "这段时间共 {n} 个 5xx，最多的一段是 {range}：{count} 个（占 {pct}%）。点一根柱子（或停在图上按左右键）看那一段。",
     none5xx: "这段时间没有 5xx。",
     note4xx: "4xx 是调用方的问题（参数不对、没登录、要的东西不存在），不算进错误预算；这段时间共 {n} 个。",
     none4xx: "这段时间也没有 4xx。",

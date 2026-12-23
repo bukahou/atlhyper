@@ -25,12 +25,14 @@ type Store struct {
 	// 复发日志（见 recurrence.go）；nil = 不记
 	journal database.RecurrenceJournal
 
-	// 写入的重试队列（见 write_queue.go）
+	// 写入的重试队列（见 write_queue.go）。writeMu 谁在写：排队、执行、发出都拿着它，写库期间一直不放；
+	// stateMu 只护下面几项的读写，拿着它不写库。先拿 writeMu 再拿 stateMu
 	writeMu    sync.Mutex
+	stateMu    sync.Mutex
 	pending    []queuedStep
-	retryAfter time.Time        // 上次暂时性失败后，到这个时刻之前不再尝试写库
 	now        func() time.Time // 可替换的时钟，测试用
 	metrics    writeMetrics     // 见 write_metrics.go
+	retryAfter time.Time        // 上次暂时性失败后，到这个时刻之前不再尝试写库；只在拿着 writeMu 时读写
 }
 
 // NewStore 创建事件存储
@@ -38,18 +40,27 @@ func NewStore(repo database.AIOpsIncidentRepository) *Store {
 	return &Store{repo: repo, now: time.Now}
 }
 
-// GetIncident 获取事件详情
-func (s *Store) GetIncident(ctx context.Context, incidentID string) *aiops.IncidentDetail {
+// GetIncident 获取事件详情：没有这起事件为 nil, nil。
+// 成员、时间线、证据有一样读不出就整个返回错误：恢复没有、活动多久、影响几个都从它们算，缺一样就会说错
+func (s *Store) GetIncident(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error) {
 	inc, err := s.repo.GetByID(ctx, incidentID)
-	if err != nil || inc == nil {
-		return nil
+	if err != nil {
+		return nil, fmt.Errorf("读事件 %s: %w", incidentID, err)
 	}
-
-	entities, _ := s.repo.GetEntities(ctx, incidentID)
-	timeline, _ := s.repo.GetTimeline(ctx, incidentID)
+	if inc == nil {
+		return nil, nil
+	}
+	entities, err := s.repo.GetEntities(ctx, incidentID)
+	if err != nil {
+		return nil, fmt.Errorf("读事件 %s 的成员: %w", incidentID, err)
+	}
+	timeline, err := s.repo.GetTimeline(ctx, incidentID)
+	if err != nil {
+		return nil, fmt.Errorf("读事件 %s 的时间线: %w", incidentID, err)
+	}
 	signals, err := s.repo.GetSignals(ctx, incidentID)
 	if err != nil {
-		log.Warn("读取事件证据失败", "id", incidentID, "err", err)
+		return nil, fmt.Errorf("读事件 %s 的证据: %w", incidentID, err)
 	}
 
 	detail := &aiops.IncidentDetail{
@@ -79,7 +90,7 @@ func (s *Store) GetIncident(ctx context.Context, incidentID string) *aiops.Incid
 	if inc.CoGroupID != "" {
 		detail.CoGroup = s.coGroupOf(ctx, inc.ID, inc.CoGroupID, s.coGroupRows(ctx, inc.CoGroupID), true)
 	}
-	return detail
+	return detail, nil
 }
 
 // withNeighbors 恢复后稳定够久又出问题时前后另开的那一起：这一起接在谁后面（库里记的前一起）、后面另开了谁（按前一起反查）。

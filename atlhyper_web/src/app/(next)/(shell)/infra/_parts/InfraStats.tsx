@@ -17,7 +17,7 @@ export function InfraStats({ query }: { query: UseQueryResult<InfraSummary> }) {
   const { t } = useI18n();
   const s = t.ui.infra.stats;
   const d = query.data;
-  if (!d) return <PendingStats labels={[s.cpu, s.memory, s.disk, s.pods]} failed={query.isError} />;
+  if (!d) return <PendingStats labels={[s.cpu, s.memory, s.disk, s.pods]} error={query.error} />;
   return (
     <>
       <Stat label={s.cpu} value={pct(d.avgCpuPct)} unit="%" note={fill(s.cpuNote, { cores: d.capacity.cpuCores, pct: pct(d.requested.cpuPct) })} />

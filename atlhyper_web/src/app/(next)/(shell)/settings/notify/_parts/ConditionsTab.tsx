@@ -35,7 +35,7 @@ export function ConditionsTab({ mode, onEdit, onDelete }: { mode: Mode; onEdit: 
   return (
     <>
       {real ? (
-        <QueryBlock query={list}>{(l) => <ConditionsView list={l} real onEdit={onEdit} onDelete={onDelete} />}</QueryBlock>
+        <QueryBlock query={list} requireCluster>{(l) => <ConditionsView list={l} real onEdit={onEdit} onDelete={onDelete} />}</QueryBlock>
       ) : (
         <ConditionsView list={MOCK_CONDITIONS} real={false} onEdit={onEdit} onDelete={onDelete} />
       )}

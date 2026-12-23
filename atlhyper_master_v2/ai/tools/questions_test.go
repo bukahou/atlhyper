@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 首页与提问页推荐的问题、以及常问的几类问题：每道题要用到的事实，工具都给得出，且与页面取的是同一个值
@@ -163,6 +165,25 @@ func TestQuestion8_TightestNode(t *testing.T) {
 	}
 	if strings.Contains(overview, `"usage"`) || strings.Contains(overview, `"peakStats"`) {
 		t.Errorf("概览不再给另一个出处的节点用量：%s", overview)
+	}
+}
+
+// 「节点的网络断过没有」：网卡断开与节点页同一份；没有数据给 null，不给 0 次
+func TestQueryNodes_NIC(t *testing.T) {
+	f := newQuestionFixture()
+	at := time.Date(2026, 12, 20, 0, 51, 0, 0, time.UTC)
+	f.nodes[0].NIC = model.NodeNICView{State: model.NICDropped, Tone: model.ToneWarn, WindowHours: 24, Drops: 2,
+		NICs: []model.NICView{{Name: "eno1", State: model.NICDropped, Drops: 2, LastDropAt: &at}}}
+	f.nodes[1].NIC = model.NodeNICView{State: model.NICUnknown, Tone: model.ToneUnknown, NICs: []model.NICView{{Name: "eno1", State: model.NICUnknown}}}
+	got := askTool(t, f, "query_nodes", `{}`, allowAll)
+	if pathOf(got, "nodes", 0, "nic", "state") != "dropped" || pathOf(got, "nodes", 0, "nic", "drops") != float64(2) || pathOf(got, "nodes", 0, "nic", "windowHours") != float64(24) {
+		t.Errorf("断过两次：%v", pathOf(got, "nodes", 0, "nic"))
+	}
+	if pathOf(got, "nodes", 0, "nic", "nics", 0, "name") != "eno1" || pathOf(got, "nodes", 0, "nic", "nics", 0, "lastDropAt") == nil {
+		t.Errorf("哪块、最近一次：%v", pathOf(got, "nodes", 0, "nic", "nics"))
+	}
+	if pathOf(got, "nodes", 1, "nic", "state") != "unknown" || pathOf(got, "nodes", 1, "nic", "drops") != nil || pathOf(got, "nodes", 1, "nic", "nics", 0, "drops") != nil {
+		t.Errorf("没有数据是不知道，不给 0：%v", pathOf(got, "nodes", 1, "nic"))
 	}
 }
 

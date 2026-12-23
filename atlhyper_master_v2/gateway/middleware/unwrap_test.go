@@ -20,7 +20,7 @@ func TestResponseWrappers_SupportWriteDeadline(t *testing.T) {
 	inner := func(w http.ResponseWriter, _ *http.Request) {
 		result <- http.NewResponseController(w).SetWriteDeadline(time.Now().Add(time.Minute))
 	}
-	h := Logging(Audit(nopAudit{}, AuditConfig{Action: "x", Resource: "y"})(inner))
+	h := Logging(NewAuditRecorder(nopAudit{}, "").Record(AuditConfig{Action: "x", Resource: "y"})(inner))
 	srv := httptest.NewServer(h)
 	defer srv.Close()
 

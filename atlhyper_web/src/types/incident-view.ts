@@ -127,7 +127,18 @@ export type IncidentTimelineKind =
   | "plan_failed"
   | "plan_rolled_back"
   | "plan_rollback_failed"
-  /** 白名单里的方案没有自动执行：自动执行要的几项没齐（缺的几项在 plan.gaps），方案留在待批准 */
+  | "plan_rollback_recovered"
+  | "plan_rollback_not_recovered"
+  | "plan_rollback_unjudged"
+  /** 批准之后、指令被 Agent 取走之前撤回了（谁撤的在 actor；AtlHyper 自己撤的 plan.auto 为真，为什么在 plan.code） */
+  | "plan_withdrawn"
+  /** 批准之后事件已经恢复，指令当时已被取走，照常执行 */
+  | "plan_recovered_after_taken"
+  /** 方案下结论之后才到的执行回执（成没成在 plan.code） */
+  | "plan_receipt"
+  /** 有人核实了待核实的方案（谁在 actor，生效了没有在 plan.code，写的那句话在 note） */
+  | "plan_verified"
+  /** 白名单里的方案没有自动执行：原因在 plan.code；自动执行要的几项没齐时没有代码，缺的几项在 plan.gaps */
   | "plan_auto_held"
   /** 复发了、但没有重新自动调查（原因与上次的时刻在 skip） */
   | "investigation_skipped"
@@ -192,6 +203,10 @@ export interface IncidentTimelinePlan {
   auto: boolean;
   /** plan_approved：批准那一刻缺的几项（人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行（后端给码） */
   gaps: PlanNeedGap[];
+  /** plan_failed：对象被谁接管了、所以停下；没有为 null */
+  takenOver: components["schemas"]["PlanTakenOver"] | null;
+  /** 这一步说的那条指令执行没有、凭什么知道的（后端给码）；没有为空串 */
+  execution: components["schemas"]["PlanFacts"]["execution"];
 }
 
 /** 方案执行前缺的一项（码由后端给） */

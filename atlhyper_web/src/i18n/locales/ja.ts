@@ -14,6 +14,7 @@ export const ja: Translations = {
     notFound: "対象のオブジェクトが見つかりません（削除された可能性があります）",
     targetReplaced: "対象は削除され同じ名前で作り直されており、送信時の対象ではないため、Agent は実行していません",
     targetChanged: "送信後に対象の設定が変更されたため、Agent は実行していません",
+    writeUnverified: "書き込めたかどうか確認できません。再書き込みはしていません。クラスターで確認してください",
     failed: "Agent での照会に失敗しました。しばらくしてから再試行してください",
   },
   roles: {
@@ -138,12 +139,12 @@ export const ja: Translations = {
     unregisterConfirmMessage: "クラスタ「{name}」の登録を削除します。トークンも無効になりますが、このクラスタの履歴データ（イベント、コマンド履歴、SLO など）は保持されます。続行しますか？",
   },
   serviceAccounts: {
-    pageDescription: "MCP クライアント（haro など）用のアカウント。ログインはできず、アクセストークンで MCP エンドポイントを呼び出す。見られる範囲はレベルで決まる",
+    pageDescription: "MCP クライアント（チャットボットなど）用のアカウント。ログインはできず、アクセストークンで MCP エンドポイントを呼び出す。見られる範囲はレベルで決まる",
     demoHint: "サンプルデータを表示しています。実際のサービスアカウントの閲覧と管理には Admin 権限が必要です。",
     createAccount: "サービスアカウントを作成",
     create: "作成",
     empty: "サービスアカウントはまだありません",
-    emptyHint: "サービスアカウントを作成してトークンを発行し、呼び出し側（haro の Secret など）に設定してください。",
+    emptyHint: "サービスアカウントを作成してトークンを発行し、呼び出し側（チャットボットの Secret など）に設定してください。",
     name: "アカウント名",
     displayName: "表示名",
     role: "レベル",
@@ -181,7 +182,7 @@ export const ja: Translations = {
     saving: "保存中...",
     issueTitle: "アクセストークンを発行",
     issueFor: "サービスアカウント",
-    tokenNameHint: "用途を記入（例：haro-prod）、{max} 文字以内",
+    tokenNameHint: "用途を記入（例：chatbot-prod）、{max} 文字以内",
     expiry: "有効期間",
     expiryNever: "無期限",
     expiryDays: "日数",
@@ -190,7 +191,7 @@ export const ja: Translations = {
     tokenDialogTitle: "アクセストークン",
     tokenOnceWarning: "トークンは今回しか表示されません。閉じると二度と確認できません。今すぐコピーして安全に保管してください。",
     tokenUsageHint:
-      "呼び出し側（haro の Secret など）に設定し、MCP エンドポイントへのリクエストに Authorization: Bearer <トークン> を付けてください。MCP エンドポイント専用で、Web へのログインには使えません。紛失した場合は失効させて再発行してください。",
+      "呼び出し側（チャットボットの Secret など）に設定し、MCP エンドポイントへのリクエストに Authorization: Bearer <トークン> を付けてください。MCP エンドポイント専用で、Web へのログインには使えません。紛失した場合は失効させて再発行してください。",
     copyToken: "トークンをコピー",
     tokenCopied: "クリップボードにコピーしました",
     tokenCopyFailed: "コピーに失敗しました。トークンを手動で選択してコピーしてください",
@@ -258,6 +259,7 @@ export const ja: Translations = {
     },
     outcomeFailed: "コマンドの実行に失敗しました：{error}",
     outcomeStillRunning: "コマンドはまだ実行中です。しばらくしてから更新して結果を確認してください",
+    outcomeUnknown: "このコマンドが実行されたか確認できません。クラスターで確認してください",
   },
   aiSettingsPage: {
     saveFailed: "保存に失敗しました",

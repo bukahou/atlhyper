@@ -15,12 +15,16 @@ const (
 	ActivityPlanFailed         ActivityKind = "plan_failed"          // 下发失败，或没达标又改不回去
 	ActivityPlanRolledBack     ActivityKind = "plan_rolled_back"     // 没达标，已改回原值
 	ActivityPlanRollbackFailed ActivityKind = "plan_rollback_failed" // 没达标，改回去也失败了
+	// 改回去之后再盯一段的结果；恢复了的不另发（事件恢复时有自己的通知）
+	ActivityPlanRollbackNotRecovered ActivityKind = "plan_rollback_not_recovered" // 改回后还没恢复
+	ActivityPlanRollbackUnjudged     ActivityKind = "plan_rollback_unjudged"      // 改回后没法判断恢复没有
 )
 
 // ActivityKinds 全部种类（通知的送达记录、前端文案按它核对）
 var ActivityKinds = []ActivityKind{
 	ActivityClaimed, ActivityHandedOff, ActivityReleased, ActivityPlanAuto,
 	ActivityPlanSucceeded, ActivityPlanFailed, ActivityPlanRolledBack, ActivityPlanRollbackFailed,
+	ActivityPlanRollbackNotRecovered, ActivityPlanRollbackUnjudged,
 }
 
 // IncidentActivity 一起事件上发生的一步处理。字段都是结构化的，要写成句子的地方（通知）自己写
@@ -41,6 +45,10 @@ type PlanActivity struct {
 	Target string // 对象，如 shop/deployment/api
 	Code   string // 结果的说明代码（如 criteria_not_met、command_failed）；没有为空
 	Change string // 改动类型（model.Change*；抓剖析的通知按它写）；没有为空
+	// TakenOver 对象被谁接管了、所以停下；没有为 nil
+	TakenOver *PlanTakenOver
+	// Execution 这一步说的那条指令执行没有、凭什么知道的（model.PlanExec*）；抓剖析与读不到时为空
+	Execution string
 }
 
 // ActivityListener 订阅事件处理的每一步（通知模块）。回调只入队、立即返回

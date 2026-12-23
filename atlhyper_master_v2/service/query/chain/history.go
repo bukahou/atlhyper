@@ -2,6 +2,7 @@ package chain
 
 import (
 	"context"
+	"math"
 	"sort"
 	"sync"
 	"time"
@@ -157,6 +158,7 @@ func WithHistory(ctx context.Context, c *model.IncidentChain, detail *aiops.Inci
 	wg.Wait()
 	stats.Elapsed = time.Since(started)
 
+	abnormalEnd := abnormalEndOf(detail, to)
 	fill := func(l *model.ChainLane, metric *model.ChainMetric, points []point, err error) {
 		switch {
 		case err != nil:
@@ -183,20 +185,38 @@ func WithHistory(ctx context.Context, c *model.IncidentChain, detail *aiops.Inci
 		case "ingress":
 			key := slo.ServiceKey(l.Entity.Namespace, l.Entity.Name)
 			var pts []point
+			during := abnormalFrom(l, times, detail)
 			for _, p := range ingress {
 				if p.ServiceKey == key {
 					pts = append(pts, point{p.Timestamp, p.ErrorRate})
+					if !p.Timestamp.Before(during) && p.Timestamp.Before(abnormalEnd) {
+						countRequests(l, p.TotalRequests, p.TotalErrors)
+					}
 				}
 			}
 			fill(l, &model.ChainMetric{Key: model.ChainMetricIngressErrorRate, Unit: "percent"}, pts, ingressErr)
 		case "service":
+			metric := &model.ChainMetric{Key: model.ChainMetricServiceP95, Unit: "ms"}
+			if l.DrawErrorRate {
+				metric = &model.ChainMetric{Key: model.ChainMetricServiceErrorRate, Unit: "percent"}
+			}
 			var pts []point
+			during := abnormalFrom(l, times, detail)
 			if s := services[i]; s != nil {
 				for _, p := range s.Points {
-					pts = append(pts, point{p.Timestamp, p.P95Ms})
+					total := int64(math.Round(p.RPS * step.Seconds()))
+					switch {
+					case !l.DrawErrorRate:
+						pts = append(pts, point{p.Timestamp, p.P95Ms})
+					case total > 0 || p.ErrorCount > 0: // 没有请求的一格说不上错误率
+						pts = append(pts, point{p.Timestamp, (1 - p.SuccessRate) * 100})
+					}
+					if !p.Timestamp.Before(during) && p.Timestamp.Before(abnormalEnd) {
+						countRequests(l, max(total, p.ErrorCount), p.ErrorCount)
+					}
 				}
 			}
-			fill(l, &model.ChainMetric{Key: model.ChainMetricServiceP95, Unit: "ms"}, pts, serviceErr[i])
+			fill(l, metric, pts, serviceErr[i])
 		case "dependency":
 			if edgeAsked == 0 {
 				l.Reason = model.ChainReasonNoSeries

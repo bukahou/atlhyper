@@ -15,13 +15,12 @@ export const servicesZh = {
   tableTitle: "全部服务",
   sortHint: "按影响排序",
   seriesStep: "曲线每点 {step}",
+  asOf: "数据截至 {time}",
   empty: "这段时间没有服务端的链路数据。",
-  noMatch: "这个命名空间里没有服务。",
   untraced: {
     title: "没有链路数据的服务",
     aside: "{count} 个 · 能看 Pod、运行时、剖析和 K8s 信息",
     empty: "没有。集群里带选择器的 Service 都有链路数据。",
-    noMatch: "这个命名空间里没有。",
     tag: "没有链路数据",
     // 有链路数据，只是所选时段里没有请求
     idleTag: "这段时间没有请求",
@@ -30,7 +29,7 @@ export const servicesZh = {
   },
   // 环境（deployment.environment.name）：取值原样显示；没报环境的写「未标环境」
   env: {
-    all: "全部环境",
+    any: "全部",
     unlabeled: "未标环境",
     switchLabel: "环境",
     // 同名的服务靠命名空间与环境都分不开时（后端给 both）两样一起标
@@ -56,6 +55,7 @@ export const servicesZh = {
     legend: { ok: "正常", warn: "受波及", crit: "出问题", idle: "虚线：最近 {span}没有调用，不再沿它传风险、归到源头或算被连带", hint: "点一个方块看它的详情" },
     empty: "这段时间没有拓扑数据。",
     aria: "服务依赖图",
+    randomDb: "{system}（随机库名 {short}）",
     side: { open: "打开服务详情", none: "没有。", entryNote: "入口的状态：最近 {span}这个域名的错误率与 P95 对它的 SLO 目标。" },
     hosts: { show: "显示所在节点", hide: "收起所在节点", hint: "按所在的 K8s 节点归组；点节点名，图上标出它上面的服务", none: "对不上 K8s Service 的服务没有节点信息。", troubled: "{n} 个有异常", open: "节点详情" },
   },
@@ -67,7 +67,9 @@ export const servicesZh = {
       line: "现在 {now}，平时 {usual}",
       range: "平时在 {low} – {high}",
       rangeBelow: "平时不到 {v}",
-      rangesTitle: "其余指标平时的范围",
+      rangesShow: "看 {n} 项指标平时的范围",
+      rangesShowRest: "看其余 {n} 项指标平时的范围",
+      rangesHide: "收起平时的范围",
       learning: "还在学平时的样子（{n} / {of} 个点）",
       metrics: {
         runtime_goroutines: "协程 / 线程数",
@@ -153,6 +155,7 @@ export const servicesZh = {
     operations: { title: "接口", count: "{count} 个 · 按 P95 从慢到快", top: "最慢的 {count} 个", all: "全部接口", empty: "这段时间没有接口数据。" },
     events: { title: "K8s 事件", all: "全部 K8s 事件", empty: "现在没有这个服务的事件。", noWorkload: "认不出这个服务的工作负载，没法取它的事件。" },
     changes: "最近的变更",
+    changesWindow: "最近 30 天",
     noTraces: "这个服务没有链路数据，请求量、错误率、延迟三张图都是空的。接上 OpenTelemetry 之后才有。",
     noRequests: "这段时间里这个服务没有请求，请求量、错误率、延迟三张图都是空的。换一段时间再看。",
     // 下面的 Pod 资源这段时间有数据时接在 noTraces / noRequests 后面

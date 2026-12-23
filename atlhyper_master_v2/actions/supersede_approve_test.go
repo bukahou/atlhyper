@@ -26,7 +26,7 @@ func (h *harness) proposeFrom(t *testing.T, reportID int64) *model.ActionPlan {
 	if err := h.svc.ProposeFromReport(context.Background(), "c1", "inc-1", reportID, []model.InvestigationProposal{{Title: "调大内存", Change: memChange("1Gi")}}); err != nil {
 		t.Fatal(err)
 	}
-	list, err := h.svc.List(context.Background(), "c1", "inc-1")
+	list, err := plansIn(h.svc, context.Background(), "c1", "inc-1")
 	if err != nil || len(list) == 0 {
 		t.Fatalf("建方案：%v", err)
 	}
@@ -97,7 +97,7 @@ func TestAuto_SupersededAtApprovalNotExecuted(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.svc.wg.Wait()
-	list, _ := h.svc.List(context.Background(), "c1", "inc-1")
+	list, _ := plansIn(h.svc, context.Background(), "c1", "inc-1")
 	if len(list) != 1 || list[0].Status != model.PlanExpired || lastCode(list[0]) != model.PlanCodeSuperseded || len(h.cmds.reqs) != 0 {
 		t.Fatalf("没执行、方案作废：%+v 指令 %d", list, len(h.cmds.reqs))
 	}
@@ -115,5 +115,24 @@ func TestSupersede_LateOlderDoesNotExpireNewer(t *testing.T) {
 	}
 	if got := h.get(t, p.ID); got.Status != model.PlanProposed {
 		t.Errorf("按报告 7 作废不动报告 8 的方案：%s", got.Status)
+	}
+}
+
+// 更新的那份调查查的时候事件已变了样子（只存了报告、没动方案）：不算取代，原来的方案照样批得了、不缺「调查是最新的」
+func TestApprove_OutdatedNewerReportDoesNotSupersede(t *testing.T) {
+	h := newHarness(t)
+	p := h.proposeFrom(t, h.saveReport(t, "inc-1", aiops.InvestigationRoleAnalysis))
+	late := &database.AIReport{IncidentID: "inc-1", ClusterID: "c1", Role: aiops.InvestigationRoleAnalysis, Trigger: "manual", CreatedAt: h.clock, Outdated: model.ReportOutdatedRecovered}
+	if err := h.db.AIReport.Create(context.Background(), late); err != nil {
+		t.Fatal(err)
+	}
+	h.svc.SetIncidentRouting(IncidentRouting{Reports: h.db.AIReport})
+	for _, g := range h.get(t, p.ID).Gaps {
+		if g.Need == model.PlanNeedLatestReport {
+			t.Errorf("不缺这一项：%+v", g)
+		}
+	}
+	if got := h.approveAndWait(t, p.ID); got.Status != model.PlanWatching {
+		t.Errorf("照样批准执行：%s", got.Status)
 	}
 }

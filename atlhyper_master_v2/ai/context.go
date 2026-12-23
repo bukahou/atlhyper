@@ -29,34 +29,29 @@ func NewContextManager(contextWindow int) *ContextManager {
 	}
 }
 
-// FitMessages 裁剪消息列表以适应上下文窗口。
+// FitRequest 裁剪这次请求的消息以适应上下文窗口，返回是否裁了。系统提示词与工具定义都占窗口，一并算进去。
 // 以「一问一答」为单位（一条用户消息 + 其后的助手 / 工具消息）从最旧的整轮丢起：
 // ⛔ 不把工具调用与它的结果拆开（拆开后 Claude 等提供商拒收孤立的工具结果）。
-// 最新的一轮总是保留（哪怕单独就超了，交给提供商报错，也不拆）。
-// 返回: 裁剪后的消息列表 + 是否发生了裁剪
-func (cm *ContextManager) FitMessages(systemPrompt string, messages []llm.Message) ([]llm.Message, bool) {
-	if cm.contextWindow <= 0 {
-		return messages, false
+// question 是这次提问的下标：从它起是正在进行的这一轮，总是整轮保留（哪怕单独就超了，交给提供商报错，也不拆）
+func (cm *ContextManager) FitRequest(req *llm.Request, question int) bool {
+	if cm.contextWindow <= 0 || question <= 0 || question >= len(req.Messages) {
+		return false
 	}
-	budget := cm.contextWindow - cm.outputReserve - estimateTokens(systemPrompt)
-	starts := turnStarts(len(messages), func(i int) string { return messages[i].Role })
-	keepFrom := starts[len(starts)-1]
-	for i := len(starts) - 1; i >= 0; i-- {
-		end := len(messages)
-		if i+1 < len(starts) {
-			end = starts[i+1]
-		}
-		cost := 0
+	messages := req.Messages
+	budget := cm.contextWindow - cm.outputReserve - estimateRequestTokens(&llm.Request{SystemPrompt: req.SystemPrompt, Tools: req.Tools, Messages: messages[question:]})
+	keepFrom := question
+	starts := turnStarts(question, func(i int) string { return messages[i].Role })
+	for i, end := len(starts)-1, question; i >= 0; i-- {
 		for j := starts[i]; j < end; j++ {
-			cost += estimateMessageTokens(&messages[j])
+			budget -= estimateMessageTokens(&messages[j])
 		}
-		if budget-cost < 0 && i < len(starts)-1 {
+		if budget < 0 {
 			break
 		}
-		budget -= cost
-		keepFrom = starts[i]
+		keepFrom, end = starts[i], starts[i]
 	}
-	return messages[keepFrom:], keepFrom > 0
+	req.Messages = messages[keepFrom:]
+	return keepFrom > 0
 }
 
 // turnStarts 每一轮的起点下标（一轮从一条用户消息开始；开头若不是用户消息，自成一轮）。n 为 0 时返回 [0]
@@ -114,4 +109,26 @@ func toolResultMaxLen(contextWindow int) int {
 		return 8000
 	}
 	return 32000
+}
+
+// inputBudget 已知上下文窗口时一次请求的输入能用多少 token：与对话同一个留给输出的比例（20%，至少 1000）
+func inputBudget(contextWindow int) int {
+	return contextWindow - NewContextManager(contextWindow).outputReserve
+}
+
+// estimateRequestTokens 一次请求的输入估多少 token：系统提示词、全部消息、工具定义（名字、说明、参数结构）
+func estimateRequestTokens(req *llm.Request) int {
+	n := estimateTokens(req.SystemPrompt)
+	for i := range req.Messages {
+		n += estimateMessageTokens(&req.Messages[i])
+	}
+	for _, td := range req.Tools {
+		n += estimateTokens(td.Name) + estimateTokens(td.Description) + estimateTokens(string(td.Parameters)) + 10
+	}
+	return n
+}
+
+// overInputBudget 已知窗口且这次请求估出来放不下；窗口未知（0）时不限
+func overInputBudget(contextWindow int, req *llm.Request) bool {
+	return contextWindow > 0 && estimateRequestTokens(req) > inputBudget(contextWindow)
 }

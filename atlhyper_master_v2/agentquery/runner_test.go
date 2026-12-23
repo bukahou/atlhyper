@@ -6,12 +6,18 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/common/logger/loggertest"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
 )
 
@@ -159,5 +165,64 @@ func TestFailureOf(t *testing.T) {
 		if got := FailureOf(c.err); got != c.want {
 			t.Errorf("%v：%s，want %s", c.err, got, c.want)
 		}
+	}
+}
+
+// gatedRunner 放行之前一直等着，记下发了几条
+type gatedRunner struct {
+	calls atomic.Int32
+	open  chan struct{}
+}
+
+func (g *gatedRunner) ExecuteCommandSync(context.Context, *model.CreateCommandRequest, time.Duration) (*command.Result, error) {
+	g.calls.Add(1)
+	<-g.open
+	return &command.Result{Success: true, Output: `[]`}, nil
+}
+
+// 几个人同时要同一份：只有真去查的那一次下面有 Agent 的各段，别的标明是共用的、链到那一次；共用过一小段时间的结果不记段
+func TestRun_SpansShowWhoAsked(t *testing.T) {
+	rec := tracetest.NewSpanRecorder()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec))
+	tracer = tp.Tracer("test")
+	t.Cleanup(func() { tracer = otel.Tracer("AtlHyper/agentquery") })
+	g := &gatedRunner{open: make(chan struct{})}
+	r := NewAgentQueryRunner(g)
+	q := command.QueryTracesParams{SubAction: command.TraceTopology, TimeWindow: command.TimeWindow{Since: "60m"}}
+	var wg sync.WaitGroup
+	for range 3 {
+		wg.Go(func() {
+			if _, err := r.Run(context.Background(), "c1", command.ActionQueryTraces, q, time.Minute); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	time.Sleep(50 * time.Millisecond)
+	close(g.open)
+	wg.Wait()
+	if _, err := r.Run(context.Background(), "c1", command.ActionQueryTraces, q, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if g.calls.Load() != 1 {
+		t.Errorf("发了 %d 条指令", g.calls.Load())
+	}
+	asked, shared := 0, 0
+	for _, s := range rec.Ended() {
+		if s.Name() != "query query_traces.get_topology" {
+			t.Errorf("段名 %q", s.Name())
+		}
+		for _, a := range s.Attributes() {
+			if a.Key == apm.AtlHyperAttrQueryShared && a.Value.AsBool() {
+				shared++
+				if len(s.Links()) != 1 {
+					t.Error("共用的应链到真去查的那一次")
+				}
+			} else if a.Key == apm.AtlHyperAttrQueryShared {
+				asked++
+			}
+		}
+	}
+	if asked != 1 || shared != 2 || len(rec.Ended()) != 3 {
+		t.Errorf("真去查的 %d 段、共用的 %d 段、一共 %d 段", asked, shared, len(rec.Ended()))
 	}
 }

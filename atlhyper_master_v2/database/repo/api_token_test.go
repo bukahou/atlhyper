@@ -32,7 +32,7 @@ func issueToken(t *testing.T, db *database.DB, userID int64, tokenHash string) *
 func TestAPIToken_CreateAndGetByHash(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-	account := createServiceAccount(t, db, "haro", 0)
+	account := createServiceAccount(t, db, "chatbot", 0)
 	expiresAt := tokenTestTime.Add(90 * 24 * time.Hour)
 
 	token := &database.APIToken{
@@ -69,7 +69,7 @@ func TestAPIToken_CreateAndGetByHash(t *testing.T) {
 func TestAPIToken_LimitCountsUnrevokedTokensPerAccount(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-	account := createServiceAccount(t, db, "haro", 0)
+	account := createServiceAccount(t, db, "chatbot", 0)
 	other := createServiceAccount(t, db, "other", 0)
 	const limit = 3
 
@@ -119,7 +119,7 @@ func TestAPIToken_CreateForUnknownAccount(t *testing.T) {
 func TestAPIToken_Revoke(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-	account := createServiceAccount(t, db, "haro", 0)
+	account := createServiceAccount(t, db, "chatbot", 0)
 	other := createServiceAccount(t, db, "other", 0)
 	token := issueToken(t, db, account.ID, "hash-1")
 
@@ -151,7 +151,7 @@ func TestAPIToken_Revoke(t *testing.T) {
 func TestAPIToken_Touch(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-	account := createServiceAccount(t, db, "haro", 0)
+	account := createServiceAccount(t, db, "chatbot", 0)
 	token := issueToken(t, db, account.ID, "hash-1")
 
 	usedAt := tokenTestTime.Add(5 * time.Minute)
@@ -168,7 +168,7 @@ func TestAPIToken_Touch(t *testing.T) {
 func TestAPIToken_List(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-	first := createServiceAccount(t, db, "haro", 0)
+	first := createServiceAccount(t, db, "chatbot", 0)
 	second := createServiceAccount(t, db, "other", 0)
 	older := issueToken(t, db, first.ID, "hash-1")
 	newer := issueToken(t, db, first.ID, "hash-2")

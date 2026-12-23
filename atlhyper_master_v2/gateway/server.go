@@ -7,23 +7,27 @@
 package gateway
 
 import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"time"
+
 	"AtlHyper/atlhyper_master_v2/actions"
+	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/codechanges"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/entrypath"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
+	"AtlHyper/atlhyper_master_v2/genai"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/profiles"
 	"AtlHyper/atlhyper_master_v2/telemetry"
-	"context"
-	"fmt"
-	"net/http"
-	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/auth/oidc"
@@ -68,10 +72,13 @@ type Server struct {
 	incidentFlow       incidentflow.Owners
 	podMetrics         podmetrics.PodMetrics
 	conformanceRecheck handler.ConformanceRechecker
+	agentQueries       *agentquery.Runner
 	auditRetention     time.Duration
 	// conversationRetention AI 对话多久没再提问就删
 	conversationRetention time.Duration
+	ownAITools            genai.OwnTools
 	httpServer            *http.Server
+	router                *Router
 }
 
 // Config Server 配置
@@ -103,11 +110,15 @@ type Config struct {
 	Postmortems     postmortem.Postmortems  // 可选，nil 表示复盘没有接上
 	IncidentFlow    incidentflow.Owners     // 可选，nil 表示事件处理流程没有接上
 	PodMetrics      podmetrics.PodMetrics   // 可选，nil 表示 Pod 的资源曲线没有接上
+	// AgentQueries 全 Master 共用的查询执行器（相同的查询只查一次）；nil = 可观测各页自己用一个
+	AgentQueries *agentquery.Runner
 	// ConformanceRecheck 可选，nil 表示接入体检的立刻重查没有接上
 	ConformanceRecheck handler.ConformanceRechecker
 	AuditRetention     time.Duration // 审计记录保留多久（审计页照着说；<= 0 表示不清理）
 	// ConversationRetention AI 对话多久没再提问就删（提问页照着说；<= 0 表示不清理）
 	ConversationRetention time.Duration
+	// OwnAITools AtlHyper 自己的 AI 工具清单与不在链路里的记录（「AI 应用」页按工具那一栏；零值 = 只有链路里见过的）
+	OwnAITools genai.OwnTools
 }
 
 // untracedPaths 网关不记段的路径：存活 / 就绪探针（每几秒一次、没有信息量）；AI 对话（流式响应，一次几十秒到几分钟，
@@ -144,9 +155,11 @@ func NewServer(cfg Config) *Server {
 		incidentFlow:       cfg.IncidentFlow,
 		podMetrics:         cfg.PodMetrics,
 		conformanceRecheck: cfg.ConformanceRecheck,
+		agentQueries:       cfg.AgentQueries,
 		auditRetention:     cfg.AuditRetention,
 
 		conversationRetention: cfg.ConversationRetention,
+		ownAITools:            cfg.OwnAITools,
 	}
 }
 
@@ -154,6 +167,7 @@ func NewServer(cfg Config) *Server {
 func (s *Server) Start() error {
 	// 使用 Router 统一管理路由（见 routes.go）
 	router := NewRouter(s.service, s.database, s.aiService, s.analyzeTrigger, s.ghClient, s.sessions)
+	s.router = router
 	router.SetOIDC(s.oidc)
 	router.SetNotifyTester(s.notifyTester)
 	router.SetPlanner(s.planner)
@@ -174,8 +188,10 @@ func (s *Server) Start() error {
 	router.SetIncidentFlow(s.incidentFlow)
 	router.SetPodMetrics(s.podMetrics)
 	router.SetConformanceRecheck(s.conformanceRecheck)
+	router.SetAgentQueries(s.agentQueries)
 	router.SetAuditRetention(s.auditRetention)
 	router.SetConversationRetention(s.conversationRetention)
+	router.SetOwnAITools(s.ownAITools)
 
 	s.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.port),
@@ -193,12 +209,24 @@ func (s *Server) Start() error {
 	return nil
 }
 
-// Stop 停止 Server
+// 停止时的上限：等进行中的请求、再等它们的审计写完（关库在这之后）
+const (
+	shutdownTimeout   = 5 * time.Second
+	auditDrainTimeout = 5 * time.Second
+)
+
+// Stop 停止 Server：先不再收请求、等进行中的收尾，再等审计写完；都有上限
 func (s *Server) Stop() error {
-	if s.httpServer != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		return s.httpServer.Shutdown(ctx)
+	if s.httpServer == nil {
+		return nil
 	}
-	return nil
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	shutdownErr := s.httpServer.Shutdown(ctx)
+	drainCtx, cancelDrain := context.WithTimeout(context.Background(), auditDrainTimeout)
+	defer cancelDrain()
+	if err := s.router.audits.Drain(drainCtx); err != nil {
+		return errors.Join(shutdownErr, fmt.Errorf("还有审计没写完，不再等: %w", err))
+	}
+	return shutdownErr
 }

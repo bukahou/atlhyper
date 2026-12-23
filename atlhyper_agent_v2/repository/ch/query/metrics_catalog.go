@@ -12,7 +12,7 @@
 //	根因都是两端各自演进、没有单一对齐点。
 //
 // 维护规则（由 metrics_catalog_test.go 强制）：
-//   - metrics.go / summary.go 的 SQL 每引用一个新 node_* 指标，必须同步加进本清单
+//   - metrics*.go / summary.go 的 SQL 每引用一个新 node_* 指标，必须同步加进本清单
 //   - 清单里的每一项必须在 SQL 中被实际使用（不允许"预留"）
 //   - 改完清单后重新生成 keep regex 更新 collector.yaml
 //
@@ -67,6 +67,7 @@ var NodeExporterMetrics = []string{
 
 	// ── netdev / netclass ──
 	"node_network_up",
+	"node_network_carrier_changes_total", // 断开、连回各加 1，开机清零：增量 = 断过几次（nic_carrier.go）
 	"node_network_speed_bytes",
 	"node_network_mtu_bytes",
 	"node_network_receive_bytes_total",

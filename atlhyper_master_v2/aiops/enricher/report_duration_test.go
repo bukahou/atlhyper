@@ -90,3 +90,7 @@ func TestTriggerAnalysis_RecordsTriggerSource(t *testing.T) {
 		}
 	}
 }
+
+func (c *captureReportRepo) CreateIfIncident(ctx context.Context, rep *database.AIReport, _ database.IncidentMark) (bool, error) {
+	return true, c.Create(ctx, rep)
+}

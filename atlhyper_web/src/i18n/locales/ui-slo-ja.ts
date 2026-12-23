@@ -26,6 +26,7 @@ export const sloJa: typeof sloZh = {
   table: {
     title: "外部向けの入口",
     hint: "{count} 個 · 行をクリックすると下に詳細を表示",
+    quiet: "ほか {n} 個は目標期間（{target}）内にリクエストがありません",
     entry: "入口",
     bars: "直近 7 日",
     bars24h: "直近 24 時間",
@@ -69,7 +70,7 @@ export const sloJa: typeof sloZh = {
     label5xx: "5xx サーバーエラー",
     label4xx: "4xx リクエスト不正",
     unit: "{n} 件",
-    summary: "この期間の 5xx は計 {n} 件。最も多いのは {range}：{count} 件（{pct}%）。棒をクリックするとその区間を表示します。",
+    summary: "この期間の 5xx は計 {n} 件。最も多いのは {range}：{count} 件（{pct}%）。棒をクリックするか、グラフ上で左右キーを押すとその区間を表示します。",
     none5xx: "この期間に 5xx はありません。",
     note4xx: "4xx は呼び出し側の問題（パラメータの誤り、未ログイン、存在しないものへのリクエストなど）で、エラーバジェットには数えません。この期間は計 {n} 件。",
     none4xx: "この期間に 4xx もありません。",

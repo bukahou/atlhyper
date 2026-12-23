@@ -16,6 +16,7 @@ import { Icon } from "@/ui/primitives/icons";
 import { Card, Empty, Kv } from "@/ui/primitives/layout";
 import { ResourceActions } from "@/ui/resources/ops/ResourceActions";
 import { paths } from "@/ui/paths";
+import { NeedText } from "@/ui/states/Locked";
 
 export function ServiceConfig({ detail }: { detail: ServiceDetailView }) {
   const { t } = useI18n();
@@ -63,7 +64,7 @@ export function ServiceConfig({ detail }: { detail: ServiceDetailView }) {
         <span key={e.name} className="mut2">{fill(d.envFrom, { ref: e.valueFrom })}</span>
       ) : e.valueHidden ? (
         <span key={e.name} className="mut2">
-          <Icon name="lock" /> {d.envHidden}
+          <Icon name="lock" /> <NeedText need="workload.env.read" text={d.envHidden} />
         </span>
       ) : (
         <span key={e.name} className="mono">{e.value ?? ""}</span>

@@ -1,7 +1,7 @@
 /**
- * 一条变更 → 抽屉里的两行字（粗体那行 + 补充）。只做文案映射与拼接，判断都在后端。
+ * 一条变更 → 改了什么、补充、来源的字。只做文案映射与拼接，判断都在后端。
  */
-import type { ChangeItem } from "@/api/changes";
+import type { ChangeItem, ChangeRow } from "@/api/changes";
 import type { resourcesZh } from "@/i18n/locales/ui-resources-zh";
 import { fill } from "@/ui/format/template";
 
@@ -37,22 +37,64 @@ export function originText(item: ChangeItem, s: Text): string {
   return fill(c.originLabel, { origin: text });
 }
 
+interface ChangeParts {
+  title: string;
+  /** 换了哪个镜像（完整地址） */
+  images: string[];
+  /** 其余的补充 */
+  notes: string[];
+  /** 来源那一行；没有时为空串 */
+  origin: string;
+}
+
+/** 全部写开：标题 + 每一条补充（镜像在前、来源在最后） */
 export function changeText(item: ChangeItem, s: Text): { title: string; sub: string[] } {
+  const p = changeParts(item, s);
+  return { title: p.title, sub: [...p.images, ...p.notes, p.origin].filter(Boolean) };
+}
+
+/** 一行里写的：对象、改了什么（换到哪一版）、补充、来源的简称 */
+export function changeLine(row: ChangeRow, s: Text): { entity: string; title: string; notes: string; origin: string } {
+  const c = s.change;
+  const item = row.items[0];
+  const origin = item.origin === "none" ? "" : (c.origin[item.origin] ?? "");
+  const versioned = (v: { from: string; to: string }) => (v.from ? fill(c.rolloutVersion, v) : fill(c.rolloutTo, v));
+  if (row.release) return { entity: row.release.app, title: versioned(row.release.version), notes: row.release.components.join(c.listSeparator), origin };
+  const p = changeParts(item, s);
+  return {
+    entity: changeEntityLabel(item),
+    title: item.version ? versioned(item.version) : p.title,
+    notes: (item.version ? p.notes : [...p.images, ...p.notes]).join(" · "),
+    origin: item.actor && SELF_EVIDENT_ORIGIN.has(item.kind) ? fill(s.drawer.by, { actor: item.actor }) : origin,
+  };
+}
+
+/** 对象那一段：命名空间/名字；不分对象的设置（AI 档位等）标题里已经说了是哪一类，不写 */
+export function changeEntityLabel(item: ChangeItem): string {
+  if (item.entity.kind === "setting") return "";
+  return item.entity.namespace ? `${item.entity.namespace}/${item.entity.name}` : item.entity.name;
+}
+
+/** 单独的一条（故障链、发布前后）→ 列表的一行 */
+export const singleRow = (item: ChangeItem): ChangeRow => ({ id: item.id, at: item.at, items: [item] });
+
+function changeParts(item: ChangeItem, s: Text): ChangeParts {
   const c = s.change;
   const d = item.detail;
+  const images: string[] = [];
   const sub: string[] = [];
   let title: string;
   switch (item.kind) {
     case "rollout":
       title = c.rollout;
       if (d.restarted) sub.push(c.restarted);
-      for (const img of d.images ?? []) sub.push(fill(c.image, { container: img.container, from: img.from, to: img.to }));
+      for (const img of d.images ?? []) images.push(fill(c.image, { container: img.container, from: img.from, to: img.to }));
       if (d.resourcesChanged) sub.push(c.resources);
       if (d.envCount) sub.push(fill(c.env, { from: d.envCount.from, to: d.envCount.to }));
       if (d.envChanged) sub.push(c.envChanged);
       for (const p of d.parts ?? []) sub.push(c.part[p] ?? p);
       // 后端没认出改了什么（包括更早记下的发布）：写明镜像没变，不留空
-      if (sub.length === 0) sub.push(c.otherSettings);
+      if (sub.length === 0 && images.length === 0) sub.push(c.otherSettings);
       break;
     case "scale": {
       // HPA 调的写在标题里；其余是谁做的在来源那一行
@@ -74,6 +116,13 @@ export function changeText(item: ChangeItem, s: Text): { title: string; sub: str
       if (d.kernel) sub.push(fill(c.kernelChanged, { from: d.kernel.from, to: d.kernel.to }));
       else if (d.kernelVersion) sub.push(fill(c.kernelSame, { version: d.kernelVersion }));
       break;
+    case "node_nic_down": {
+      title = c.node_nic_down;
+      const tpl = d.loose ? c.nicDropLoose : d.spanSeconds ? c.nicDropsSpan : c.nicDrops;
+      sub.push(fill(tpl, { nic: d.nic ?? "", times: d.times ?? 0, span: durationText(d.spanSeconds, s) }));
+      if (d.down) sub.push(c.nicStillDown);
+      break;
+    }
     case "command":
       title = fill(c.command, { action: (d.action && c.commandAction[d.action]) || d.action || "" });
       if (d.status) sub.push(c.commandStatus[d.status] ?? d.status);
@@ -105,8 +154,6 @@ export function changeText(item: ChangeItem, s: Text): { title: string; sub: str
     default:
       title = c[item.kind];
   }
-  const origin = originText(item, s);
-  if (origin) sub.push(origin);
-  else if (item.actor) sub.push(fill(s.drawer.by, { actor: item.actor }));
-  return { title, sub };
+  const origin = originText(item, s) || (item.actor ? fill(s.drawer.by, { actor: item.actor }) : "");
+  return { title, images, notes: sub, origin };
 }

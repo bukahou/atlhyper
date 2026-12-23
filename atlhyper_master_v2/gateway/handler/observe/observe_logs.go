@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -184,7 +185,8 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(minutes))
+	ctx, age := agentquery.TrackAge(r.Context())
+	raw, err := h.queries.run(ctx, clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(minutes))
 	if err != nil {
 		writeQueryError(w, err)
 		return
@@ -203,9 +205,10 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		view.Environments = []logmodel.EnvironmentCount{} // 旧版 Agent 不带：没有环境选项
 	}
 	view.Services = model.LogServiceFacetsOf(view.HistogramResult.Services)
-	view.Window = dataWindowOf(params.TimeWindow, time.Now())
+	asOf := age.Or(time.Now()) // 这份结果是几点查的
+	view.Window = dataWindowOf(params.TimeWindow, asOf)
 	if params.Since == "" && params.StartTime == "" {
-		view.Window = model.WindowLast(minutes, time.Now()) // 都没给：默认的 15 分钟
+		view.Window = model.WindowLast(minutes, asOf) // 都没给：默认的 15 分钟
 	}
 	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": view})
 }

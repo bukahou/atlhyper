@@ -34,13 +34,13 @@ func createHuman(t *testing.T, db *database.DB, name string) *database.User {
 func TestServiceAccount_CreateAndGet(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-	created := createServiceAccount(t, db, "haro", 1)
+	created := createServiceAccount(t, db, "chatbot", 1)
 
 	got, err := db.ServiceAccount.GetByID(ctx, created.ID)
 	if err != nil || got == nil {
 		t.Fatalf("GetByID = %v, %v", got, err)
 	}
-	if got.Username != "haro" || got.DisplayName != "haro 显示名" || got.Role != 1 || got.Status != database.UserStatusActive ||
+	if got.Username != "chatbot" || got.DisplayName != "chatbot 显示名" || got.Role != 1 || got.Status != database.UserStatusActive ||
 		got.Kind != database.UserKindService || got.CreatedAt.IsZero() {
 		t.Errorf("取回的服务账号不对：%+v", got)
 	}
@@ -54,7 +54,7 @@ func TestServiceAccount_CreateAndGet(t *testing.T) {
 func TestServiceAccount_CannotPasswordLogin(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-	created := createServiceAccount(t, db, "haro", 0)
+	created := createServiceAccount(t, db, "chatbot", 0)
 
 	stored, _ := db.User.GetByID(ctx, created.ID)
 	if stored.PasswordHash != database.ServiceAccountPasswordHash {
@@ -65,7 +65,7 @@ func TestServiceAccount_CannotPasswordLogin(t *testing.T) {
 			t.Errorf("占位值不应与任何口令相符：%q", password)
 		}
 	}
-	if user, err := db.User.GetByUsernameForPasswordLogin(ctx, "haro"); err != nil || user != nil {
+	if user, err := db.User.GetByUsernameForPasswordLogin(ctx, "chatbot"); err != nil || user != nil {
 		t.Errorf("密码登录应查不到服务账号：%+v, %v", user, err)
 	}
 }
@@ -74,9 +74,9 @@ func TestServiceAccount_NameMustBeUniqueAcrossKinds(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
 	createHuman(t, db, "alice")
-	createServiceAccount(t, db, "haro", 0)
+	createServiceAccount(t, db, "chatbot", 0)
 
-	for _, name := range []string{"alice", "haro"} {
+	for _, name := range []string{"alice", "chatbot"} {
 		err := db.ServiceAccount.Create(ctx, &database.User{Username: name, Status: database.UserStatusActive})
 		if !errors.Is(err, database.ErrUsernameTaken) {
 			t.Errorf("%s：err = %v, want ErrUsernameTaken", name, err)
@@ -90,13 +90,13 @@ func TestServiceAccount_ListsAreSeparatedByKind(t *testing.T) {
 	ctx := context.Background()
 	createHuman(t, db, "alice")
 	createServiceAccount(t, db, "zeta-bot", 0)
-	createServiceAccount(t, db, "haro", 2)
+	createServiceAccount(t, db, "chatbot", 2)
 
 	accounts, err := db.ServiceAccount.List(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(accounts) != 2 || accounts[0].Username != "haro" || accounts[1].Username != "zeta-bot" {
+	if len(accounts) != 2 || accounts[0].Username != "chatbot" || accounts[1].Username != "zeta-bot" {
 		t.Errorf("服务账号列表应按账号名排序、只含服务账号：%+v", accounts)
 	}
 
@@ -120,14 +120,14 @@ func TestServiceAccount_GetByIDIgnoresHumans(t *testing.T) {
 func TestServiceAccount_Update(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-	account := createServiceAccount(t, db, "haro", 0)
+	account := createServiceAccount(t, db, "chatbot", 0)
 
-	account.DisplayName, account.Role, account.Status = "Haro 语音助手", 2, database.UserStatusDisabled
+	account.DisplayName, account.Role, account.Status = "Chatbot 语音助手", 2, database.UserStatusDisabled
 	if err := db.ServiceAccount.Update(ctx, account); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := db.ServiceAccount.GetByID(ctx, account.ID)
-	if got.DisplayName != "Haro 语音助手" || got.Role != 2 || got.Status != database.UserStatusDisabled || got.Username != "haro" {
+	if got.DisplayName != "Chatbot 语音助手" || got.Role != 2 || got.Status != database.UserStatusDisabled || got.Username != "chatbot" {
 		t.Errorf("修改后的服务账号不对：%+v", got)
 	}
 
@@ -147,7 +147,7 @@ func TestServiceAccount_Update(t *testing.T) {
 func TestServiceAccount_DeleteCascadesTokens(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-	account := createServiceAccount(t, db, "haro", 0)
+	account := createServiceAccount(t, db, "chatbot", 0)
 	issueToken(t, db, account.ID, "hash-1")
 
 	if err := db.ServiceAccount.Delete(ctx, account.ID); err != nil {
@@ -176,7 +176,7 @@ func TestServiceAccount_DeleteCascadesTokens(t *testing.T) {
 func TestUserWrites_OnlyAffectHumans(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-	account := createServiceAccount(t, db, "haro", 1)
+	account := createServiceAccount(t, db, "chatbot", 1)
 
 	if err := db.User.Update(ctx, &database.User{ID: account.ID, Role: 3, Status: database.UserStatusActive}); err != nil {
 		t.Fatal(err)

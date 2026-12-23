@@ -165,9 +165,18 @@ func TestBrief_SharedAxis(t *testing.T) {
 
 // 没有事件但有异常实体（还没到开事件）：标题不能说「一切正常」，语气是提醒
 func TestBrief_CalmWithAnomalies(t *testing.T) {
-	b := briefOf(&model.IncidentsOverview{}, nil, nil, &aiops.ClusterRisk{TotalEntities: 121, AnomalyCount: 3}, &model.OverviewSignals{}, nil, briefNow)
+	named := []*aiops.EntityRisk{{EntityType: "service", Namespace: "shop", Name: "checkout"}, {EntityType: "ingress", Namespace: "shop", Name: "web-80"}}
+	sig := &model.OverviewSignals{EntryHosts: map[string]string{slo.ServiceKey("shop", "web-80"): "shop.example.com"}}
+	b := briefOf(&model.IncidentsOverview{}, nil, nil, &aiops.ClusterRisk{TotalEntities: 121, AnomalyCount: 3, Anomalies: named}, sig, nil, briefNow)
 	if b.Title.Code != CodeBriefCalmAnomalies || b.Title.Params["count"] != 3 || b.Tone != model.ToneWarn {
 		t.Errorf("有异常还没成事件：%+v %s", b.Title, b.Tone)
+	}
+	// 写出是哪几个，入口给域名；没列出来的给个数
+	if a := b.Anomalies; a == nil || a.More != 1 || len(a.Items) != 2 || a.Items[0].Name != "checkout" || a.Items[1].Host != "shop.example.com" {
+		t.Errorf("点名的对象：%+v", b.Anomalies)
+	}
+	if calm := briefOf(&model.IncidentsOverview{}, nil, nil, &aiops.ClusterRisk{TotalEntities: 121}, &model.OverviewSignals{}, nil, briefNow); calm.Anomalies != nil {
+		t.Errorf("没有异常时不点名：%+v", calm.Anomalies)
 	}
 	// 徽章与标题同一个判断：不说「一切正常」
 	if b.Pill != model.BriefPillWatch {

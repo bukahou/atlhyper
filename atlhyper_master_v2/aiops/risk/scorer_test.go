@@ -4,6 +4,7 @@ package risk
 
 import (
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -405,6 +406,28 @@ func TestAggregate_BasicClusterRisk(t *testing.T) {
 	// anomalyCount 统计 rLocal > 0 的实体
 	if clusterRisk.AnomalyCount != 2 {
 		t.Errorf("expected 2 anomalies, got %d", clusterRisk.AnomalyCount)
+	}
+}
+
+// 点名的异常实体：只有自己有异常信号的（被传到风险的不算），风险高的在前、一样高的按实体键，最多 AnomaliesNamed 个
+func TestAggregate_NamesAnomalies(t *testing.T) {
+	entityRisks, finalRisks := map[string]*aiops.EntityRisk{}, map[string]float64{}
+	add := func(key string, local, final float64) {
+		entityRisks[key] = &aiops.EntityRisk{EntityKey: key, RLocal: local, RFinal: final}
+		finalRisks[key] = final
+	}
+	add("shop/service/affected", 0, 0.9)
+	add("shop/pod/b", 0.2, 0.4)
+	add("shop/pod/a", 0.2, 0.4)
+	add("shop/service/api", 0.6, 0.8)
+	add("shop/pod/c", 0.1, 0.1)
+	got := Aggregate("test", entityRisks, finalRisks, nil, DefaultRiskConfig(), time.Now().Unix())
+	keys := []string{}
+	for _, a := range got.Anomalies {
+		keys = append(keys, a.EntityKey)
+	}
+	if want := []string{"shop/service/api", "shop/pod/a", "shop/pod/b"}; !slices.Equal(keys, want) || got.AnomalyCount != 4 {
+		t.Errorf("点名 %v，共 %d 个", keys, got.AnomalyCount)
 	}
 }
 

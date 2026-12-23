@@ -79,16 +79,16 @@ func (e *Enricher) skipGrouped(ctx context.Context, incidentID, groupID string) 
 }
 
 // readCoGroup 这一起所在的组（含它自己，按开立先后）；不在组里或读不到为 nil
-func (e *Enricher) readCoGroup(ctx context.Context, inc *database.AIOpsIncident) []*database.AIOpsIncident {
+func (e *Enricher) readCoGroup(ctx context.Context, inc *database.AIOpsIncident) (rows []*database.AIOpsIncident, failed bool) {
 	if inc.CoGroupID == "" {
-		return nil
+		return nil, false
 	}
 	rows, err := e.incidentRepo.ListCoGroup(ctx, inc.CoGroupID)
 	if err != nil {
-		log.Warn("读同时发生的一组失败，上下文里没有这一节", "incident", inc.ID, "group", inc.CoGroupID, "err", err)
-		return nil
+		log.Warn("读同时发生的一组失败，上下文写明没读到", "incident", inc.ID, "group", inc.CoGroupID, "err", err)
+		return nil, true
 	}
-	return rows
+	return rows, false
 }
 
 // describeCoGroup 上下文里「归成一组的几起事件」一节（同一时刻一起触发的；同一组副本先后出同样的事见 describeReplicaGroup）：这条检测在哪几个对象上一起触发（对象与各自的检测目标）、

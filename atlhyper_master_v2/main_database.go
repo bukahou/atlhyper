@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 
+	"AtlHyper/atlhyper_master_v2/backup"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
@@ -17,6 +19,9 @@ import (
 func openMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 	dialect := sqlite.NewDialect()
 	dbPath := resolveDBPath(cfg.Database.Path)
+	if err := refuseUnfinishedRestore(dbPath); err != nil {
+		return nil, "", err
+	}
 	db, err := database.NewDatabase(database.Config{
 		Type: cfg.Database.Type,
 		Path: dbPath,
@@ -30,6 +35,21 @@ func openMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 	}
 	log.Info("数据库初始化完成", "type", cfg.Database.Type)
 	return db, dbPath, nil
+}
+
+// refuseUnfinishedRestore 上次还原换到一半（被断电或强行杀掉）时启动失败：
+// 这时原来的库可能已经挪走、备份还没放上来，照常打开会在原位建一个空库
+func refuseUnfinishedRestore(dbPath string) error {
+	unfinished, err := backup.UnfinishedRestore(dbPath)
+	if err != nil {
+		log.Warn("没能查看有没有换到一半的还原", "dir", filepath.Dir(dbPath), "err", err)
+		return nil
+	}
+	if unfinished == "" {
+		return nil
+	}
+	return fmt.Errorf("上次还原换到一半：原来的库在 %s。再跑一次 restore（会先退回去再重新还原），之后再启动主控",
+		filepath.Join(filepath.Dir(dbPath), unfinished))
 }
 
 // prepareStoredSecrets 设置加密密钥并注入仓库，再把旧密钥加密的（及历史明文的）凭据改用当前密钥重新加密

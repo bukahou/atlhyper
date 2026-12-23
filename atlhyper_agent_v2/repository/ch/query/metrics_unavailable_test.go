@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	"AtlHyper/atlhyper_agent_v2/sdk"
+
 	"AtlHyper/model_v3/metrics"
 
 	_ "modernc.org/sqlite"
@@ -19,7 +21,7 @@ import (
 // 背景（2026-08-29 压测缺陷 ①）：9 路 fill* 查询里只有 fillSystemInfo
 // 上抛错误，其余 8 路遇错静默 return —— 结构体保持零值，前端把 0 当
 // 真实测量渲染成「CPU 0.0%」，用户据此误判「树莓派宕机了」。
-// 同类事故 2026-08-24 已发生过一次（见 metrics.go 内注释）。
+// 同类事故 2026-08-24 已发生过一次（见 metrics_node.go 内注释）。
 //
 // 契约：查询失败的 section 必须出现在 NodeMetrics.Unavailable 里；
 // 部分失败不得丢弃整个节点。
@@ -39,10 +41,10 @@ func newFailingCHClient(t *testing.T) *failingCHClient {
 	return &failingCHClient{db: db}
 }
 
-func (f *failingCHClient) Query(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
+func (f *failingCHClient) Query(ctx context.Context, q string, args ...any) (sdk.Rows, error) {
 	return nil, errors.New("simulated: context deadline exceeded")
 }
-func (f *failingCHClient) QueryRow(ctx context.Context, q string, args ...any) *sql.Row {
+func (f *failingCHClient) QueryRow(ctx context.Context, q string, args ...any) sdk.Row {
 	return f.db.QueryRow("SELECT 1 WHERE 1=0") // Scan → ErrNoRows
 }
 func (f *failingCHClient) Ping(ctx context.Context) error { return nil }

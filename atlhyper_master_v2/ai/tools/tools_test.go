@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -15,11 +16,14 @@ import (
 )
 
 type recordingRunner struct {
+	mu     sync.Mutex // 一次工具调用可能同时发几条
 	reqs   []*model.CreateCommandRequest
 	result *command.Result
 }
 
 func (r *recordingRunner) ExecuteCommandSync(_ context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.reqs = append(r.reqs, req)
 	if r.result != nil {
 		return r.result, nil

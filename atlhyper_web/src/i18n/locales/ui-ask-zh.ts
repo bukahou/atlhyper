@@ -113,7 +113,8 @@ export const askZh = {
   recentMeta: "{time} · {n} 条消息",
   noRecent: "还没有调查过。",
   autoDelete: "{n} 天没有再提问的对话会自动删除。",
-  notReady: "AI 还没配置好（没给对话分配模型），先到设置里配置。",
+  notReady: "还不能提问：没有给对话分配模型。",
+  notReadyAskAdmin: "请管理员到设置里分配。",
   settings: "去设置",
   suggestions: [
     { icon: "alert", q: "现在有什么需要我注意的？", sub: "看风险最高的实体和进行中的事件" },
@@ -136,6 +137,7 @@ export const askZh = {
   thread: {
     meta: "{time} · 查了 {n} 处数据",
     metaNoTools: "{time}",
+    questionRedacted: "这句话里有 {n} 处像密码或密钥，交给 AI 之前换成了占位。这里显示的是你的原话",
     steps: "查了 {n} 处数据",
     running: "正在查…",
     failed: "执行失败",
@@ -168,6 +170,7 @@ export const askZh = {
     refPod: "{status} · 重启 {n} 次",
     refReady: "{n} / {of}",
     youCan: "你还可以",
+    plansUnread: "有没有等你批准的方案没读到，去事件页看。",
     actions: { review_plan: "看方案并批准", view_chain: "看故障链", scale: "调副本数 · {ref}" } as Record<string, string>,
   },
 };

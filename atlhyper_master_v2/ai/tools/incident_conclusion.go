@@ -27,6 +27,11 @@ func readInvestigation(ctx context.Context, d Deps, incidentID string) *model.In
 	return invest
 }
 
+// conclusionFieldText 查事件的工具里结论时效几项的说明
+const conclusionFieldText = "结论带 evidenceAt（按几点的情况查的）、adviceStatus（对事件现在的样子还适不适用：current 适用；recovered / closed 那之后事件已恢复 / 已关闭；" +
+	"earlier_round 那之后又开始了新的一轮，是上一轮的结论，不能当成这一轮的原因）、adviceChangedAt（从什么时候起变的）、outdated（查的时候事件就已变了：recovered 恢复了 / recurred 又开始了新的一轮，没有据此给方案；空串为没变）。" +
+	"不是 current 的要写明是几点的情况，不要当成现在的结论。"
+
 // conclusionOf 列表里的结论：状态、时间、根因与把握、总结；之后又查了一次没查完的带 lastFailure。还没查、正在查、查失败时只给状态
 func conclusionOf(ctx context.Context, d Deps, incidentID string) map[string]any {
 	invest := readInvestigation(ctx, d, incidentID)
@@ -38,6 +43,11 @@ func conclusionOf(ctx context.Context, d Deps, incidentID string) map[string]any
 
 func conclusionSummary(invest *model.IncidentInvestigation) map[string]any {
 	out := map[string]any{"status": invest.Status, "at": invest.StartedAt}
+	if invest.Status == model.InvestigationDone {
+		// 这份结论按几点的情况查的、对事件现在的样子还适不适用（与事件页同一个判断）
+		out["reportId"], out["evidenceAt"], out["adviceStatus"], out["adviceChangedAt"], out["outdated"] =
+			invest.ReportID, invest.EvidenceAt, invest.AdviceStatus, invest.AdviceChangedAt, invest.Outdated
+	}
 	if f := invest.Findings; f.RootCause.Statement != "" {
 		out["rootCause"] = f.RootCause.Statement
 		out["confidencePct"] = int(math.Round(f.Confidence * 100))

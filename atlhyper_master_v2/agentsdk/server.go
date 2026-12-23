@@ -24,13 +24,17 @@ var log = logger.Module("AgentSDK")
 
 // Server AgentSDK HTTP Server
 type Server struct {
-	port       int
-	timeout    time.Duration
-	bus        mq.Consumer
-	processor  processor.Processor
-	cmdRepo    database.CommandHistoryRepository
-	cmdTTL     time.Duration // 指令有效期，0 表示用默认值
-	httpServer *http.Server
+	port      int
+	timeout   time.Duration
+	bus       mq.Consumer
+	processor processor.Processor
+	cmdRepo   database.CommandHistoryRepository
+	gate      DeliveryGate
+	// noteReceipt 方案已有结论之后才到的回执怎么补记
+	noteReceipt database.PlanReceiptRule
+	cmdTTL      time.Duration // 指令有效期，0 表示用默认值
+	parallel    ParallelReads // 只读指令同时跑几条
+	httpServer  *http.Server
 
 	authMode         AuthMode
 	clusters         ClusterDirectory
@@ -41,7 +45,8 @@ type Server struct {
 	protocolStatus   *ProtocolStatusTracker
 	minProtocol      int // 接受的最低代理协议版本；0 用 MinAgentProtocol
 
-	// 执行结果写不进历史时的后台重试：随 Stop 结束
+	// 执行结果写不进历史时的后台重试：随 Stop 结束；unstored 是还没存下的结论
+	unstored           unstoredResults
 	life               context.Context
 	stopLife           context.CancelFunc
 	persistRetries     sync.WaitGroup
@@ -65,8 +70,14 @@ type Config struct {
 	Port           int
 	CommandTimeout time.Duration
 	Bus            mq.Consumer
-	Processor      processor.Processor
-	CmdRepo        database.CommandHistoryRepository
+	// Parallel 只读指令最多同时跑几条
+	Parallel  ParallelReads
+	Processor processor.Processor
+	CmdRepo   database.CommandHistoryRepository
+	// Gate 会改集群的指令交给 Agent 之前再核对一次（可选；nil = 不核对）
+	Gate DeliveryGate
+	// NoteReceipt 方案已有结论之后才到的回执要不要补记进方案与事件时间线（可选；nil = 只记指令历史）
+	NoteReceipt database.PlanReceiptRule
 
 	// AuthMode 认证模式；空值按 enforce（见 authModeOrEnforce），关闭必须显式给 off
 	AuthMode AuthMode
@@ -97,6 +108,9 @@ func NewServer(cfg Config) *Server {
 		bus:              cfg.Bus,
 		processor:        cfg.Processor,
 		cmdRepo:          cfg.CmdRepo,
+		parallel:         cfg.Parallel,
+		gate:             cfg.Gate,
+		noteReceipt:      cfg.NoteReceipt,
 		authMode:         authModeOrEnforce(cfg.AuthMode),
 		clusters:         cfg.Clusters,
 		warnings:         newWarnLimiter(unauthenticatedWarnWindow, time.Now),
@@ -127,11 +141,14 @@ func (s *Server) routes() http.Handler {
 	return telemetry.HTTPServer(mux, untracedAgentPaths...)
 }
 
+// Handler 全部入口（Start 用的同一个）：测试不占端口就能按 Agent 的样子走一遍
+func (s *Server) Handler() http.Handler { return s.routes() }
+
 // Start 启动 Server
 func (s *Server) Start() error {
 	s.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.port),
-		Handler:           s.routes(),
+		Handler:           s.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      s.timeout + 10*time.Second, // 长轮询需要更长的写超时

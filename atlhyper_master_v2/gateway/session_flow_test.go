@@ -243,18 +243,29 @@ func TestSessionFlow_LogoutAuditsOnlyEndedSession(t *testing.T) {
 	}
 }
 
-// 预检不放行防跨站的请求头：跨源页面带不上它，刷新与退出就发不出去（这层防护靠的就是这一点）
-func TestCORS_DoesNotAllowSessionHeader(t *testing.T) {
+// 不对别的站开放：响应里没有任何跨域放行头，预检也不放行（刷新与退出要带自定义请求头，跨源页面发不出去靠的就是这一点）
+func TestGateway_NoCrossOriginAccess(t *testing.T) {
 	f := newSessionFlow(t)
-	req := httptest.NewRequest(http.MethodOptions, "/api/v2/auth/session/refresh", nil)
-	req.Header.Set("Origin", "https://evil.example.com")
-	req.Header.Set("Access-Control-Request-Method", http.MethodPost)
-	req.Header.Set("Access-Control-Request-Headers", strings.ToLower(handler.SessionRequestHeader))
-	rec := f.do(req)
-	if allowed := strings.ToLower(rec.Header().Get("Access-Control-Allow-Headers")); strings.Contains(allowed, strings.ToLower(handler.SessionRequestHeader)) || strings.Contains(allowed, "*") {
-		t.Errorf("预检放行了 %q", allowed)
+	fromElsewhere := func(method, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		req.Header.Set("Origin", "https://other.example.com")
+		req.Header.Set("Access-Control-Request-Method", http.MethodPost)
+		req.Header.Set("Access-Control-Request-Headers", strings.ToLower(handler.SessionRequestHeader))
+		return f.do(req)
 	}
-	if rec.Header().Get("Access-Control-Allow-Credentials") == "true" {
-		t.Error("跨源请求不得带凭据")
+	me := fromElsewhere(http.MethodGet, "/api/v2/auth/me")
+	if me.Code != http.StatusOK {
+		t.Fatalf("对照：不经跨域的读照常：%d", me.Code)
+	}
+	preflight := fromElsewhere(http.MethodOptions, "/api/v2/auth/session/refresh")
+	if preflight.Code/100 == 2 {
+		t.Errorf("预检不应通过：%d", preflight.Code)
+	}
+	for what, rec := range map[string]*httptest.ResponseRecorder{"读": me, "预检": preflight} {
+		for name := range rec.Header() {
+			if strings.HasPrefix(name, "Access-Control-") {
+				t.Errorf("%s的响应带了 %s：%q", what, name, rec.Header().Get(name))
+			}
+		}
 	}
 }

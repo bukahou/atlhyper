@@ -26,6 +26,15 @@ func (r *settleFaultRepo) Transition(ctx context.Context, row *database.ActionPl
 	return r.ActionPlanRepository.Transition(ctx, row, from, step)
 }
 
+// Conclude 写成结束状态时走这一条，故障相同
+func (r *settleFaultRepo) Conclude(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, rule database.PlanReceiptRule) (bool, error) {
+	if from == r.from && row.Status != from && r.failed < r.failures {
+		r.failed++
+		return false, errors.New("结果写不进")
+	}
+	return r.ActionPlanRepository.Conclude(ctx, row, from, step, rule)
+}
+
 // 已经知道的执行结果写库出错：留着原指令号、步骤与时刻只补写，不重新执行；库恢复后在预期的前一个状态仍成立时写入
 func TestPlan_KnownResultOnlyRewritten(t *testing.T) {
 	for _, name := range []string{"scale_accepted", "restart_not_issued", "rollback_done"} {
@@ -51,7 +60,7 @@ func TestPlan_KnownResultOnlyRewritten(t *testing.T) {
 			repo := &settleFaultRepo{ActionPlanRepository: h.svc.repo, from: from, failures: 2}
 			h.svc.repo = repo
 			if name == "rollback_done" {
-				h.svc.tick()
+				tickAndSettle(h.svc)
 			} else {
 				_, err := h.svc.Approve(context.Background(), p.ID, model.PlanActor{Name: "alice"})
 				if name == "restart_not_issued" && !errors.Is(err, model.ErrPlanResultPending) {
@@ -68,7 +77,7 @@ func TestPlan_KnownResultOnlyRewritten(t *testing.T) {
 			resultAt := h.clock
 			for round := 1; round <= 2; round++ {
 				h.clock = h.clock.Add(30 * time.Second)
-				h.svc.tick()
+				tickAndSettle(h.svc)
 				h.svc.wg.Wait()
 				got := h.get(t, p.ID)
 				if h.issued() != sent || repo.failed != 2 {
@@ -112,7 +121,7 @@ func TestPlan_KnownResultDroppedWhenStateMoved(t *testing.T) {
 	h.svc.wg.Wait()
 	h.planInState(t, p.ID, model.PlanExecuting, model.PlanFailed) // 别处写成了失败
 	h.svc.repo = base
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	got := h.get(t, p.ID)
 	if got.Status != model.PlanFailed || h.issued() != 1 || h.svc.isRunning(p.ID) {
 		t.Errorf("以库里的为准：%s 下发 %d 次 占着=%v", got.Status, h.issued(), h.svc.isRunning(p.ID))

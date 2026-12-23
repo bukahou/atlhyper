@@ -6,6 +6,7 @@ import * as observeApi from "@/api/observe-apm";
 import type { TraceTimeRangeQuery } from "@/api/observe-apm";
 import type { TimeRangeParams } from "@/lib/time-range";
 import type { CorrelationSubject, TraceFilter } from "@/types/observe-query";
+import { withFields } from "@/lib/unreadable";
 
 /** 「最近 15 分钟」：快照覆盖的默认窗口，也是没有相对范围时趋势图退回的窗口 */
 const DEFAULT_RECENT_WINDOW = "15m";
@@ -58,7 +59,7 @@ export async function queryTraces(
 
 /** 链路详情（内容级数据，需要 traces.read）。后端没有返回内容时为 null */
 export async function getTraceDetail(clusterId: string, traceId: string, signal?: AbortSignal): Promise<TraceDetailView | null> {
-  return (await observeApi.getTraceDetail(clusterId, traceId, signal)).data.data || null;
+  return withFields((await observeApi.getTraceDetail(clusterId, traceId, signal)).data, "data").data || null;
 }
 
 /** 服务的时序趋势（scope 限定命名空间与环境）。端点只支持「最近 N 分钟」，所以只用相对范围；绝对范围时退回默认窗口 */
@@ -92,7 +93,7 @@ export async function getCorrelations(
     },
     signal,
   );
-  return response.data.data || null;
+  return withFields(response.data, "data").data || null;
 }
 
 // ============================================================

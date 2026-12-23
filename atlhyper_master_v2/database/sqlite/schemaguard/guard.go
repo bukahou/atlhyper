@@ -7,6 +7,8 @@ package schemaguard
 import (
 	"context"
 	"fmt"
+	"io/fs"
+	"path"
 
 	"github.com/pressly/goose/v3"
 
@@ -33,4 +35,25 @@ func RefuseNewerThanCode(ctx context.Context, provider *goose.Provider, dbName s
 	}
 	log.Info("表结构版本核对通过", "database", dbName, "databaseVersion", dbVersion, "codeVersion", codeVersion)
 	return nil
+}
+
+// NewestMigration 迁移目录里最新的编号：不开库就知道这版代码认得的最新表结构版本。
+// 编号由 goose 从文件名解析，与它执行迁移时同一个规则
+func NewestMigration(migrations fs.FS) (int64, error) {
+	files, err := fs.Glob(migrations, "*.sql")
+	if err != nil {
+		return 0, err
+	}
+	var newest int64
+	for _, file := range files {
+		version, err := goose.NumericComponent(path.Base(file))
+		if err != nil {
+			return 0, fmt.Errorf("迁移文件 %s: %w", file, err)
+		}
+		newest = max(newest, version)
+	}
+	if newest == 0 {
+		return 0, fmt.Errorf("没有表结构迁移")
+	}
+	return newest, nil
 }

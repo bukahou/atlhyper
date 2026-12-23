@@ -20,11 +20,11 @@ import (
 	"io"
 
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/model_v3/command"
 
 	corev1 "k8s.io/api/core/v1"
 	discoveryv1 "k8s.io/api/discovery/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
 )
 
 // =============================================================================
@@ -46,14 +46,6 @@ func (c *Client) ListPods(ctx context.Context, namespace string, opts sdk.ListOp
 
 func (c *Client) GetPod(ctx context.Context, namespace, name string) (*corev1.Pod, error) {
 	return c.clientset.CoreV1().Pods(namespace).Get(ctx, name, metav1.GetOptions{})
-}
-
-func (c *Client) DeletePod(ctx context.Context, namespace, name string, opts sdk.DeleteOptions) error {
-	deleteOpts := metav1.DeleteOptions{}
-	if opts.GracePeriodSeconds != nil {
-		deleteOpts.GracePeriodSeconds = opts.GracePeriodSeconds
-	}
-	return c.clientset.CoreV1().Pods(namespace).Delete(ctx, name, deleteOpts)
 }
 
 // GetPodLogs 获取 Pod 日志
@@ -108,22 +100,14 @@ func (c *Client) GetNode(ctx context.Context, name string) (*corev1.Node, error)
 	return c.clientset.CoreV1().Nodes().Get(ctx, name, metav1.GetOptions{})
 }
 
-// CordonNode 封锁节点
-//
-// 通过设置 Unschedulable=true 阻止新 Pod 调度到该节点
-func (c *Client) CordonNode(ctx context.Context, name string) error {
-	patchData := []byte(`{"spec":{"unschedulable":true}}`)
-	_, err := c.clientset.CoreV1().Nodes().Patch(ctx, name, types.StrategicMergePatchType, patchData, metav1.PatchOptions{})
-	return err
+// CordonNode 封锁节点：通过设置 Unschedulable=true 阻止新 Pod 调度到该节点
+func (c *Client) CordonNode(ctx context.Context, name string, guard command.WriteGuard) error {
+	return c.writeNodeSchedulable(ctx, name, guard, true)
 }
 
-// UncordonNode 解封节点
-//
-// 通过设置 Unschedulable=false 允许新 Pod 调度到该节点
-func (c *Client) UncordonNode(ctx context.Context, name string) error {
-	patchData := []byte(`{"spec":{"unschedulable":false}}`)
-	_, err := c.clientset.CoreV1().Nodes().Patch(ctx, name, types.StrategicMergePatchType, patchData, metav1.PatchOptions{})
-	return err
+// UncordonNode 解封节点：通过设置 Unschedulable=false 允许新 Pod 调度到该节点
+func (c *Client) UncordonNode(ctx context.Context, name string, guard command.WriteGuard) error {
+	return c.writeNodeSchedulable(ctx, name, guard, false)
 }
 
 // =============================================================================

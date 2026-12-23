@@ -81,14 +81,14 @@ func TestCoGroups_SameReleaseFromStateMachine(t *testing.T) {
 			t.Errorf("代表是最早开立的，组员带发布的规则：%+v", m)
 		}
 	}
-	d := e.GetIncidentDetail(ctx, "inc-svc-5")
+	d, _ := e.GetIncidentDetail(ctx, "inc-svc-5")
 	if d == nil || d.CoGroup == nil || d.CoGroup.ID != "inc-svc-1" || d.CoGroup.Kind != model.CoGroupKindRelease ||
 		d.CoGroup.WindowSeconds != model.ReleaseGroupWindowSeconds || d.CoGroup.Size != 7 ||
 		d.CoGroup.Release == nil || *d.CoGroup.Release != (aiops.SyncedRelease{Origin: "argocd", App: "shop", Revision: "abc1234"}) {
 		t.Fatalf("详情里的组带种类与是哪一次发布：%+v", d.CoGroup)
 	}
 	for _, id := range []string{"inc-other-1", "inc-other-2", "inc-late", "inc-plain"} {
-		if other := e.GetIncidentDetail(ctx, id); other == nil || other.CoGroup != nil {
+		if other, _ := e.GetIncidentDetail(ctx, id); other == nil || other.CoGroup != nil {
 			t.Errorf("%s 不归组：%+v", id, other)
 		}
 	}
@@ -135,7 +135,7 @@ func TestCoGroups_ReleaseRepresentativeClosesFirst(t *testing.T) {
 	if h := e.CoGroupHold("inc-2"); h.GroupID != "inc-1" || h.Kind != model.CoGroupKindRelease {
 		t.Errorf("别的那一起仍在组里：%+v", h)
 	}
-	d := e.GetIncidentDetail(ctx, "inc-2")
+	d, _ := e.GetIncidentDetail(ctx, "inc-2")
 	if d == nil || d.State != aiops.StateWarning || d.ResolvedAt != nil || d.CoGroup == nil || d.CoGroup.Size != 2 {
 		t.Errorf("别的那一起照旧进行：%+v", d)
 	}
@@ -156,7 +156,7 @@ func TestCoGroups_ExistingReplicaGroupUnchanged(t *testing.T) {
 	restarted.coGroups = cogroup.NewTracker()
 	restarted.releases = fakeReleases{}
 	restarted.reloadCoGroups()
-	d := restarted.GetIncidentDetail(ctx, "inc-2")
+	d, _ := restarted.GetIncidentDetail(ctx, "inc-2")
 	if d == nil || d.CoGroup == nil || d.CoGroup.Kind != model.CoGroupKindReplicas || d.CoGroup.WindowSeconds != model.ReplicaGroupWindowSeconds || d.CoGroup.Release != nil {
 		t.Fatalf("已有的副本组读出来照旧：%+v", d.CoGroup)
 	}

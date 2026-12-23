@@ -36,7 +36,7 @@ func (h *OverviewBriefHandler) Brief(w http.ResponseWriter, r *http.Request) {
 	out, err := h.briefs.Brief(r.Context(), clusterID, time.Now().In(loc), withInvestigation)
 	switch {
 	case errors.Is(err, insight.ErrNotReady):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有数据")
+		WriteViewError(w, http.StatusNotFound, CodeNoSnapshot, "这个集群还没有数据")
 	case err != nil:
 		WriteInternalError(w, "生成简报失败", err)
 	default:

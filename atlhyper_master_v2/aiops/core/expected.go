@@ -151,7 +151,8 @@ func (e *engine) ExpectedState(incidentID string) (isExpected, closable bool) {
 	return ok, inc.closable
 }
 
-// trackExpected 按一次变化更新登记，并给计划内事件的变化带上标记。落库与发给订阅者之前调用
+// trackExpected 按一次变化更新登记，并给计划内事件的变化带上标记。落库与发给订阅者之前调用；
+// 状态机的变化在它还拿着这个集群的锁时调（登记与条目同时变，之后的检查关闭读到的是新的）：只改内存
 func (e *engine) trackExpected(t *aiops.IncidentTransition) {
 	switch t.Kind {
 	case aiops.TransitionCreated:
@@ -227,8 +228,8 @@ func (e *engine) reviewExpectedDetected(clusterID string, risks map[string]*aiop
 	closable := false
 	for _, id := range ids {
 		subject := open[id]
-		entry, ok := e.sm.EntryCopy(clusterID, subject)
-		if !ok || entry.IncidentID != id {
+		entry := e.sm.GetEntry(clusterID, subject)
+		if entry == nil || entry.IncidentID != id {
 			continue
 		}
 		risk := risks[subject]
@@ -254,7 +255,7 @@ func (e *engine) reviewExpectedDetected(clusterID string, risks map[string]*aiop
 		closable = closable || (r.Verdict == aiops.InterruptionClosable && entry.CurrentState == aiops.StateRecovery)
 	}
 	if closable {
-		e.sm.CheckRecoveryToStable(e.bgCtx) // 确认恢复、来源说能关的当场关，不等下一次定期检查
+		e.sm.CloseRecovered(e.bgCtx, clusterID) // 确认恢复、来源说能关的当场关，不等下一次定期检查
 	}
 }
 

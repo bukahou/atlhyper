@@ -23,11 +23,14 @@ import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { delayLabel, durationLabel } from "@/ui/incidents/format";
 import { setAskDraft } from "@/ui/ask/pending";
+import { memberHref } from "@/ui/incidents/links";
 import { useChainLanes } from "@/ui/incidents/useChainLanes";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { Btn, Pill, Skeleton, UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { paths } from "@/ui/paths";
+import { LoadFailed } from "@/ui/states/LoadFailed";
+import { useLockText } from "@/ui/hooks/useLockText";
 
 const TONE = { ok: "ok", warn: "warn", crit: "crit" } as const;
 
@@ -63,7 +66,7 @@ function HeroChain({ incidentId }: { incidentId: string }) {
           <div className="empty">{c.empty}</div>
         )
       ) : chain.isError ? (
-        <div className="empty">{t.ui.states.loadFailed}</div>
+        <LoadFailed query={chain} />
       ) : (
         <Skeleton width="100%" />
       )}
@@ -94,6 +97,13 @@ function HeroP95({ brief }: { brief: OverviewBrief }) {
   );
 }
 
+/** 点名的对象：服务到服务详情，其余同事件成员的去处；没有页面的只写名字 */
+function EntityLink({ entity: e }: { entity: NonNullable<OverviewBrief["anomalies"]>["items"][number] }) {
+  const href = e.type === "service" && e.namespace ? paths.service(e.namespace, e.name) : memberHref(e.type, e.namespace, e.name, e.host);
+  const label = e.host ?? (e.namespace && e.type !== "node" ? `${e.namespace}/${e.name}` : e.name);
+  return href ? <UiLink href={href}>{label}</UiLink> : <span>{label}</span>;
+}
+
 export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>; tz: string }) {
   const { t } = useI18n();
   const h = t.ui.home;
@@ -101,6 +111,7 @@ export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>;
   const now = useNow(60_000);
   const router = useRouter();
   const can = useCan();
+  const askLock = useLockText("ai.chat", "do");
   const down = useConnectionStore((st) => st.down);
   // 总览的提问框：带着问题去提问页（与下面的建议问题同一个流程）
   const ask = (q: string) => {
@@ -111,7 +122,7 @@ export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>;
   if (!b) {
     return (
       <section className="hero c12">
-        <div className="hero-l">{query.isPending ? <Skeleton width="60%" /> : <p className="hero-p">{down ? t.ui.states.connection.title : viewErrorCode(query.error) === "no_snapshot" ? h.unavailable : t.ui.states.loadFailed}</p>}</div>
+        <div className="hero-l">{query.isPending ? <Skeleton width="60%" /> : <p className="hero-p">{!down && viewErrorCode(query.error) === "no_snapshot" ? h.unavailable : <LoadFailed query={query} line what={h.loadFailed} />}</p>}</div>
       </section>
     );
   }
@@ -146,6 +157,14 @@ export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>;
           {pill}
         </Pill>
         <h1>{text(b.title)}</h1>
+        {b.anomalies && (
+          <p className="hero-who">
+            {b.anomalies.items.map((e) => (
+              <EntityLink key={`${e.type}/${e.namespace}/${e.name}`} entity={e} />
+            ))}
+            {b.anomalies.more > 0 && <span>{fill(h.anomaliesMore, { n: b.anomalies.more })}</span>}
+          </p>
+        )}
         {b.body.length > 0 && <p className="hero-p">{b.body.map(text).join("")}</p>}
         {b.unavailable.length > 0 && <p className="mut2">{fill(h.partial, { parts: b.unavailable.map((x) => h.parts[x] ?? x).join("、") })}</p>}
         <div className="hero-act">
@@ -165,7 +184,7 @@ export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>;
       </div>
       <div className="hero-r">{incident && b.incidentId ? <HeroChain incidentId={b.incidentId} /> : <HeroP95 brief={b} />}</div>
       <div className="hero-ask">
-        <AskBox placeholder={can("ai.chat") ? h.askPlaceholder : h.askLocked} disabled={!can("ai.chat")} onSend={ask} />
+        <AskBox placeholder={can("ai.chat") ? h.askPlaceholder : fill(h.askLocked, { need: askLock.need })} disabled={!can("ai.chat")} onSend={ask} />
         <div className="chips">
           {b.suggestions.map((s) => (
             <UiLink key={s.code} className="chip" href={paths.ask()} onClick={() => setAskDraft(text(s))}>

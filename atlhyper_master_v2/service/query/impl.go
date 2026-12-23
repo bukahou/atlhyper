@@ -2,7 +2,7 @@
 // Query 层的对外唯一入口与内部组合。
 //
 // 对外：NewQueryService(deps) 返回 *QueryService，满足 service.Query（Facade，调用方只认它）。
-// 对内：按功能域拆成 11 个小服务，各自只持有用到的依赖；*QueryService 嵌入它们，方法经嵌入提升。
+// 对内：按功能域拆成小服务（见下面 QueryService 嵌入的那几个），各自只持有用到的依赖；*QueryService 嵌入它们，方法经嵌入提升。
 // 新增功能域 = 新增一个小服务 + 在这里嵌入一行，调用方不用改。
 //
 // 各功能域的实现文件:
@@ -10,7 +10,7 @@
 //	K8sQuery              k8s.go
 //	OTelQuery             otel.go、metrics_hardware.go、node_detail.go、node_levels.go、infra_summary.go、overview_signals.go、observe_freshness.go
 //	SLOQuery              slo.go
-//	AIOpsQuery            aiops.go、aiops_incident_view.go
+//	AIOpsQuery            aiops.go、aiops_*.go
 //	OverviewQuery         overview.go
 //	AdminQuery            admin.go
 //	GitHubQuery           github.go
@@ -135,6 +135,7 @@ type ErrorGroupNamer interface {
 // incidentPlanLister 挂在事件上的方案（database.ActionPlanRepository 满足）
 type incidentPlanLister interface {
 	List(ctx context.Context, q database.ActionPlanQuery) ([]*database.ActionPlan, error)
+	Steps(ctx context.Context, planID string) ([]database.ActionPlanStep, error)
 }
 
 // planGetter 按编号取一个方案（database.ActionPlanRepository 满足）

@@ -9,7 +9,8 @@ import { MOCK_NOTIFY_DELIVERIES } from "@/mock/notify";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Btn, Chip, Dot, UiLink } from "@/ui/primitives/basic";
+import { Btn, Dot, UiLink } from "@/ui/primitives/basic";
+import { FilterBar } from "@/ui/primitives/FilterBar";
 import { Card } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
@@ -29,18 +30,27 @@ export function DeliveriesTab({ mode }: { mode: Mode }) {
   const [offset, setOffset] = useState(0);
   const page = useQuery(notifyDeliveriesQuery({ status, limit: PAGE, offset }, real));
   const filters = (
-    <div className="chips" style={{ padding: "0 16px 8px" }}>
-      <Chip on={status === ""} onClick={() => { setStatus(""); setOffset(0); }}>{n.allStatuses}</Chip>
-      {NOTIFY_DELIVERY_STATUSES.map((s) => (
-        <Chip key={s} on={status === s} onClick={() => { setStatus(s); setOffset(0); }}>{n.statusLabel[s]}</Chip>
-      ))}
-    </div>
+    <FilterBar
+      className="in-card"
+      groups={[
+        {
+          key: "status",
+          label: t.ui.states.statusLabel,
+          value: status,
+          options: [{ value: "", label: n.allStatuses }, ...NOTIFY_DELIVERY_STATUSES.map((s) => ({ value: s, label: n.statusLabel[s] }))],
+          onChange: (v) => {
+            setStatus(v as typeof status);
+            setOffset(0);
+          },
+        },
+      ]}
+    />
   );
   if (!real) return <Card title={u.sent} aside={<span>{u.sentAside}</span>}><List items={MOCK_NOTIFY_DELIVERIES} /></Card>;
   return (
     <Card title={u.sent} aside={<span>{u.sentAside}</span>}>
       {filters}
-      <QueryBlock query={page} isEmpty={(d) => d.items.length === 0} empty={n.empty}>
+      <QueryBlock query={page} isEmpty={(d) => d.items.length === 0} empty={n.empty} onClearFilters={status ? () => { setStatus(""); setOffset(0); } : undefined}>
         {(d) => (
           <>
             <List items={d.items} withMessage />

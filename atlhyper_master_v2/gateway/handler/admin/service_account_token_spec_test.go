@@ -36,17 +36,17 @@ func TestServiceAccountRequestRules_AgreeWithSpec(t *testing.T) {
 		name, displayName string
 		role              int
 	}{
-		{"haro", "", 0},
-		{"h-1", "Haro", 2},
+		{"chatbot", "", 0},
+		{"h-1", "Chatbot", 2},
 		{longName, strings.Repeat("语", 64), 1},
 		{longName + "c", "", 0},
 		{"ab", "", 0},
-		{"1haro", "", 0},
-		{"Haro", "", 0},
-		{"haro_x", "", 0},
-		{"haro", strings.Repeat("语", 65), 0},
-		{"haro", "", 3},
-		{"haro", "", -1},
+		{"1chatbot", "", 0},
+		{"Chatbot", "", 0},
+		{"chatbot_x", "", 0},
+		{"chatbot", strings.Repeat("语", 65), 0},
+		{"chatbot", "", 3},
+		{"chatbot", "", -1},
 	}
 	for _, c := range createCases {
 		body := fmt.Sprintf(`{"name":%q,"displayName":%q,"role":%d}`, c.name, c.displayName, c.role)

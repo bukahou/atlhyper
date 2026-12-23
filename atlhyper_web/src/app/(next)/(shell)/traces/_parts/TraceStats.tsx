@@ -16,7 +16,7 @@ export function TraceStats({ query }: { query: UseQueryResult<TraceOverview> }) 
   const s = t.ui.traces.stats;
   const units = t.ui.services.units;
   const o = query.data;
-  if (!o) return <PendingStats labels={[s.requests, s.error, s.p95, s.slowest]} failed={query.isError} />;
+  if (!o) return <PendingStats labels={[s.requests, s.error, s.p95, s.slowest]} error={query.error} />;
   const note = o ? fill(s.window, { service: o.service }) : "";
   const p95 = o ? msText(o.p95Ms, units) : "—";
   const [p95Value, ...p95Unit] = p95.split(" ");

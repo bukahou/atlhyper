@@ -193,7 +193,7 @@ func TestExpected_DetectedAfterNormalIncident(t *testing.T) {
 					t.Errorf("新的一起每次变化都带标记：%s", tr.Kind)
 				}
 			}
-			if old := p.GetIncidentDetail(p.bgCtx, first.ID); old.State != aiops.StateStable || old.IsExpected() {
+			if old, _ := p.GetIncidentDetail(p.bgCtx, first.ID); old.State != aiops.StateStable || old.IsExpected() {
 				t.Errorf("旧的一起按已恢复关闭、仍是正常故障：%s", old.State)
 			}
 		})

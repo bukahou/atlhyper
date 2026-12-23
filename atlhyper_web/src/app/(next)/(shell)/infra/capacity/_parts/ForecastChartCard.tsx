@@ -6,7 +6,7 @@
  */
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { CapacityForecast, CapacityForecastDetail } from "@/api/capacity";
+import type { CapacityForecast, CapacityForecastDetail, CapacityForecastList } from "@/api/capacity";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
@@ -17,33 +17,32 @@ import { forecastLabel, forecastSub, jumpsText } from "@/ui/capacity/capacity-te
 import { ForecastChart } from "@/ui/charts/ForecastChart";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { LockedAction } from "@/ui/states/Locked";
+import { LoadFailed } from "@/ui/states/LoadFailed";
+import type { UseQueryResult } from "@tanstack/react-query";
 
 /** loading：列表还没取到；pending：这一项的详情还在取；failed / detailFailed：列表 / 详情没取到 */
 export function ForecastChartCard({
   item,
-  detail,
+  list,
+  detail: detailQuery,
   loading,
-  pending,
-  failed = false,
-  detailFailed = false,
 }: {
   item: CapacityForecast | undefined;
-  detail: CapacityForecastDetail | undefined;
+  list: UseQueryResult<CapacityForecastList>;
+  detail: UseQueryResult<CapacityForecastDetail>;
   loading: boolean;
-  pending: boolean;
-  failed?: boolean;
-  detailFailed?: boolean;
 }) {
+  const detail = detailQuery.data;
   const { t } = useI18n();
   const s = t.ui.capacity;
   const c = s.chart;
   const can = useCan();
   const { clusterId } = useCurrentCluster();
   const refresh = useMutation(refreshCapacityForecastMutation(clusterId));
-  if (failed) {
+  if (list.isError && !list.data) {
     return (
       <section className="card cc c7">
-        <div className="empty">{t.ui.states.loadFailed}</div>
+        <LoadFailed query={list} />
       </section>
     );
   }
@@ -98,12 +97,12 @@ export function ForecastChartCard({
           <LockedAction need="capacity.refresh">{c.refresh}</LockedAction>
         )}
       </div>
-      {pending ? (
+      {detailQuery.isPending ? (
         <div className="chart" style={{ height: 230 }}>
           <Skeleton width="100%" />
         </div>
       ) : !detail ? (
-        <div className="empty">{detailFailed ? t.ui.states.loadFailed : c.empty}</div>
+        <LoadFailed query={detailQuery} />
       ) : (
         <ForecastChart
           history={detail.history}

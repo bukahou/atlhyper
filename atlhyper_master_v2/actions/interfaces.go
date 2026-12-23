@@ -22,14 +22,24 @@ type Planner interface {
 	// ProposeFromReport 把分析报告里带类型化改动的建议建成待批准的方案；改动不合格或建不出的（如回到上一次的镜像定不出镜像）
 	// 只跳过那一条并记日志，别的照建
 	ProposeFromReport(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
+	// ProposeForApproval 同 ProposeFromReport，但一律留在待批准：白名单里的也不自己执行，原因记进事件时间线。
+	// 用在依据是事件恢复之前查的、又出问题后才补建的方案
+	ProposeForApproval(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
 	// SupersedeProposals 事件有了新的调查结论（reportID）：更早报告里还待批准的方案作废（superseded）；已批准的不动
 	SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error
 	// Approve 批准并执行（同一对象上已有方案在执行或观察时返回 model.ErrPlanTargetBusy；集群最新快照里找不到改动的对象或容器时
-	// 返回 model.ErrPlanTargetMissing，核对不了时照旧执行；来源的调查已被更新的调查取代时方案作废、返回 model.ErrPlanSuperseded）。
+	// 返回 model.ErrPlanTargetMissing，核对不了时照旧执行；来源的调查已被更新的调查取代时方案作废、返回 model.ErrPlanSuperseded；
+	// 核对之后、写入批准的那一刻挂的事件刚关闭时方案作废、返回 model.ErrPlanExpired，刚恢复或又复发时返回 model.ErrPlanIncidentRecovered / ErrPlanIncidentChanged）。
 	// 自动执行要的几项缺了也照常执行，缺的几项记在返回方案的 ApprovalGaps 里。返回的方案里「执行中」那一步带着下发的指令编号
 	Approve(ctx context.Context, id string, actor model.PlanActor) (*model.ActionPlan, error)
 	// Keep 只要方案，不执行
 	Keep(ctx context.Context, id, actor string) (*model.ActionPlan, error)
+	// Withdraw 撤回批准了、指令还没被 Agent 取走的方案：指令不再交出去，方案结束为已撤回。
+	// 已被取走时返回 model.ErrPlanCommandTaken（照常执行与观察）；不在执行中的返回 model.ErrPlanState
+	Withdraw(ctx context.Context, id, actor string) (*model.ActionPlan, error)
+	// Verify 有人核实了待核实的方案：写下实际生效了没有与看到了什么，结论不改，进事件时间线；同一对象从此放开。
+	// 内容不合格返回 model.ErrPlanVerifyInvalid；没有待核实、还没结束或刚被别人核实过返回 model.ErrPlanNotToVerify
+	Verify(ctx context.Context, id, actor string, req model.PlanVerifyRequest) (*model.ActionPlan, error)
 	// ProposeChange 按给定的改动建一个待批准的方案（同一对象上已有同一来源、还没结束的时返回它）
 	ProposeChange(ctx context.Context, clusterID, source string, change model.PlanChange, actor string) (*model.ActionPlan, error)
 	// ProposeProfile 规则建一个「抓一次剖析」的方案挂到事件上（2 档以上才建；同一起事件同一个服务只建一次，已有时返回它；
@@ -39,7 +49,17 @@ type Planner interface {
 	// 核对不了时 Skipped 不为空，快照读不到时返回错误
 	CheckTarget(clusterID string, c model.PlanChange) (model.ChangeTargetCheck, error)
 	Get(ctx context.Context, id string) (*model.ActionPlan, error)
-	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
+	// ListPlans 一起事件的方案（incidentID 空 = 整个集群）：没结束的全给，已结束的最多 finished 份（没给的几份另写明），
+	// 另带同一对象上一起事件留下、没有自动改回的
+	ListPlans(ctx context.Context, clusterID, incidentID string, finished int) (*model.PlanListing, error)
+	// ListUnverified 这个集群里待核实、已结束的方案（不论挂没挂事件），新的在前
+	ListUnverified(ctx context.Context, clusterID string) ([]*model.ActionPlan, error)
+	// HasProposed 这起事件有没有待批准的方案
+	HasProposed(ctx context.Context, clusterID, incidentID string) (bool, error)
+	// OpenByTarget 某个来源还没结束的方案：改的对象（实体键）→ 方案编号。与 ProposeChange 去重同一判法：再提一次就会用它的那些
+	OpenByTarget(ctx context.Context, clusterID, source string) (map[string]string, error)
+	// ListSourcePlans 同 ListPlans，按来源取（容量页列从它生成的方案）；没有上一起留下的一项
+	ListSourcePlans(ctx context.Context, clusterID, source string, finished int) (*model.PlanListing, error)
 }
 
 // ProfileCapturer 抓剖析的方案用的剖析服务（profiles.Service 满足）
@@ -56,6 +76,8 @@ type ProfileCapturer interface {
 type CommandRunner interface {
 	CreateCommand(ctx context.Context, req *model.CreateCommandRequest) (*model.CreateCommandResponse, error)
 	WaitCommandResult(ctx context.Context, cmdID string, timeout time.Duration) (*command.Result, error)
+	// WithdrawCommand 指令历史里已记为撤回的：从队列里拿掉、唤醒等结果的一方（mq.ErrWithdrawn）
+	WithdrawCommand(cmdID string)
 }
 
 // CommandRecords 按指令号查指令历史（database.CommandHistoryRepository 满足）：结果没回来的重启核对后来有没有回执，
@@ -95,6 +117,7 @@ type IncidentRouting struct {
 // IncidentTimeline 方案的批准、执行与结果记进挂的那起事件的时间线（database.AIOpsIncidentRepository 满足）
 type IncidentTimeline interface {
 	AddTimeline(ctx context.Context, entry *database.AIOpsIncidentTimeline) error
+	GetTimeline(ctx context.Context, incidentID string) ([]*database.AIOpsIncidentTimeline, error)
 }
 
 // PlanPolicy 档位决定的两件事：要不要把分析的改动建议建成方案、哪些方案不等批准直接执行

@@ -10,7 +10,7 @@ import { calledByText, laneNameText, linkedLaneText, localRootText } from "./cha
 const clock = (iso: string) => iso.slice(11, 16);
 const base: ChainLane = {
   key: "lane-shop/pod/web-1", type: "pod", entity: { key: "shop/pod/web-1", kind: "pod", namespace: "shop", name: "web-1", present: true },
-  metric: null, values: [], onsetIndex: null, delayFromRootSeconds: null, role: "context", marks: [], current: null, note: "no_signal", status: "ok", reason: "", linked: null,
+  metric: null, values: [], onsetIndex: null, delayFromRootSeconds: null, role: "context", marks: [], current: null, note: "no_signal", status: "ok", reason: "", peak: null, health: "quiet", linked: null,
 };
 const linked = { incidentId: "", state: "", severity: "", startedAt: null, comparedBy: "" as const, via: "", viaName: "", viaEnvironment: "", edge: "", source: "", failedCalls: null, peakErrorPct: null, more: 0 };
 

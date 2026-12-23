@@ -29,6 +29,13 @@ type chainStub struct {
 	lane string
 	// access 证据接口交下去的调用人权限
 	access model.EvidenceAccess
+	// detail 时间线取自它（故障链接口）
+	detail    *aiops.IncidentDetail
+	detailErr error
+}
+
+func (s *chainStub) GetAIOpsIncidentDetail(context.Context, string) (*aiops.IncidentDetail, error) {
+	return s.detail, s.detailErr
 }
 
 func (s *chainStub) GetIncidentInvestigation(_ context.Context, id string, _ func(string) bool) (*model.IncidentInvestigation, error) {
@@ -54,12 +61,19 @@ func TestIncidentChain_Responses(t *testing.T) {
 	lane.Type, lane.Role, lane.Status, lane.Reason = "service", model.ChainRoleRoot, "ok", ""
 	lane.Metric.Key, lane.Metric.Unit = "service.p95", "ms"
 	lane.Marks[0].Kind = "backoff"
+	lane.Health, lane.Peak.Unit, lane.Peak.At = model.ChainHealthProblem, "ms", "2026-11-30T05:00:00Z"
+	full.Brief.Line.Unit, full.Brief.Line.Basis, full.Brief.Suspect.At = "percent", model.ChainLineBuiltin, "2026-11-30T04:58:00Z"
+	full.Brief.Impact = []model.Phrase{model.NewPhrase("incident.impact_requests", map[string]any{"count": 418, "pct": 18.0})}
+	full.Brief.Known = []model.Phrase{model.NewPhrase("incident.known_deploy_plain", map[string]any{"name": "checkout", "at": "2026-11-30T04:58:00Z"})}
+	detail := &aiops.IncidentDetail{}
+	contract.Fill(&detail.TimelineView)
+	specTimeline(detail.TimelineView)
 	lane.Note, lane.Current.At = model.ChainNoteOnset, "2026-11-30T05:00:00Z"
 	linkedAt := "2026-11-30T05:00:00Z"
 	lane.Linked.StartedAt = &linkedAt // 拓扑归并带出来的行才有 linked（这里只核对形状）
 	lane.Linked.ComparedBy = model.ChainComparedByOpening
 	ch := &full.Changes[0]
-	ch.Kind, ch.At, ch.Detail, ch.Source, ch.Entity.Kind = "rollout", "2026-11-30T05:00:00Z", json.RawMessage(`{"images":[{"container":"app","from":"a:1","to":"a:2"}],"resourcesChanged":true,"envChanged":true,"restarted":true,"envCount":{"from":1,"to":2},"replicas":{"from":1,"to":2},"scaledBy":"manual","hpa":"web-hpa","kind":"configmap","job":"j-1","result":"succeeded","durationSeconds":30,"kernel":{"from":"6.8.0-1","to":"6.8.0-2"},"kernelVersion":"6.8.0-2","container":"app","from":"a:1","to":"a:2","template":"a:1","restored":false,"action":"scale","status":"success","commandId":"cmd-1","planId":"plan-1","change":"scale","parts":["probes"],"client":"kubectl-edit","clients":["helm"],"argoApp":"shop","argoRevision":"abc1234","argoAutomated":true,"setting":"probe","op":"update","host":"shop.example.com","conditionId":"c","conditionName":"n","detector":"d","fields":[{"key":"path","from":null,"to":"/"}],"usualAtRelease":{"web":[{"metric":"p99Ms","high":400,"learning":false}]}}`), "k8s", "deployment"
+	ch.Kind, ch.At, ch.Detail, ch.Source, ch.Entity.Kind = "rollout", "2026-11-30T05:00:00Z", json.RawMessage(`{"images":[{"container":"app","from":"a:1","to":"a:2"}],"resourcesChanged":true,"envChanged":true,"restarted":true,"envCount":{"from":1,"to":2},"replicas":{"from":1,"to":2},"scaledBy":"manual","hpa":"web-hpa","kind":"configmap","job":"j-1","result":"succeeded","durationSeconds":30,"kernel":{"from":"6.8.0-1","to":"6.8.0-2"},"nic":"eno1","times":3,"spanSeconds":600,"loose":true,"down":true,"kernelVersion":"6.8.0-2","container":"app","from":"a:1","to":"a:2","template":"a:1","restored":false,"action":"scale","status":"success","commandId":"cmd-1","planId":"plan-1","change":"scale","parts":["probes"],"client":"kubectl-edit","clients":["helm"],"argoApp":"shop","argoRevision":"abc1234","argoAutomated":true,"setting":"probe","op":"update","host":"shop.example.com","conditionId":"c","conditionName":"n","detector":"d","fields":[{"key":"path","from":null,"to":"/"}],"usualAtRelease":{"web":[{"metric":"p99Ms","high":400,"learning":false}]}}`), "k8s", "deployment"
 	ch.Origin = "argocd"
 	related := model.NewPhrase("changes.related_entry_declared_note", map[string]any{"note": "公网流量先经过它"}) // 入口路径上的组件才有
 	ch.Related = &related
@@ -76,14 +90,15 @@ func TestIncidentChain_Responses(t *testing.T) {
 		stub *chainStub
 		code int
 	}{
-		"成功":     {&chainStub{out: &full}, http.StatusOK},
+		"成功":     {&chainStub{out: &full, detail: detail}, http.StatusOK},
 		"没有这起事件": {&chainStub{err: model.ErrIncidentNotFound}, http.StatusNotFound},
 		"读取失败":   {&chainStub{err: errors.New("db down")}, http.StatusInternalServerError},
+		"时间线读不到": {&chainStub{out: &full, detailErr: errors.New("db down")}, http.StatusInternalServerError},
 	} {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /api/v2/aiops/incidents/{id}/chain", NewAIOpsIncidentHandler(c.stub).Chain)
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-7/chain", nil))
+		mux.ServeHTTP(rec, asOperator(httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-7/chain", nil)))
 		if rec.Code != c.code {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
 		}
@@ -174,7 +189,8 @@ func TestInvestigation_Responses(t *testing.T) {
 		LastFailure: &model.InvestigationFailure{ErrorCode: "ai_budget_exhausted", StartedAt: "2026-11-30T06:00:00Z", RequestedBy: "bob", Note: "看一下 DNS",
 			RejectedParts: []string{"change"}, ReportRejections: 1, Rejections: rejectedPoints},
 		// 形状核对用：done 时实际为空数组，各处只在 failed 且各步不在时给
-		Rejections: rejectedPoints, RejectedAt: model.RejectedAtList}
+		Rejections: rejectedPoints, RejectedAt: model.RejectedAtList,
+		Conclusion: model.InvestigationStateFound, Moments: []aiops.IncidentMoment{{Kind: aiops.MomentChanged, At: time.Date(2026, 11, 30, 4, 0, 0, 0, time.UTC), Ref: "2222222", URL: "https://github.com/example-org/example-repo/commit/2222222"}}}
 	// 交的报告都被退回：失败也带各步（交上去的改动与退回的各处）、退回次数与不合格的栏
 	rejected := &model.IncidentInvestigation{Status: model.InvestigationFailed, ErrorCode: "ai_report_rejected", StartedAt: "2026-12-04T13:21:00Z",
 		Findings:  model.InvestigationFindings{Confirmed: []model.InvestigationPoint{}, RuledOut: []model.InvestigationPoint{}, Open: []model.InvestigationPoint{}},
@@ -182,12 +198,12 @@ func TestInvestigation_Responses(t *testing.T) {
 		Steps: []model.InvestigationStep{{Round: 7, Tool: "submit_report", Summary: "执行失败",
 			Changes:    []model.InvestigationSubmittedChange{{Proposal: 0, Change: `{"kind":"set_resources","limits":{"memory":"64MiB"}}`}},
 			Rejections: []model.InvestigationRejection{{Field: "proposals[0].change.limits.memory", Category: "invalid_value", Detail: "写成 \"64MiB\"……"}}}},
-		ReportRejections: 6, RejectedParts: []string{"change", "confirmed", "structure"}, Rejections: []aiops.InvestigationRejectedPoint{}, RejectedAt: model.RejectedAtSteps}
+		ReportRejections: 6, RejectedParts: []string{"change", "confirmed", "structure"}, Rejections: []aiops.InvestigationRejectedPoint{}, RejectedAt: model.RejectedAtSteps, Moments: []aiops.IncidentMoment{}}
 	// 还没查过：自动调查因额度用完没调用，带上哪一项
 	skipped := &model.IncidentInvestigation{Status: model.InvestigationNone,
 		Findings:  model.InvestigationFindings{Confirmed: []model.InvestigationPoint{}, RuledOut: []model.InvestigationPoint{}, Open: []model.InvestigationPoint{}},
 		Proposals: []model.InvestigationProposal{}, Steps: []model.InvestigationStep{}, History: []model.InvestigationHistoryItem{}, RejectedParts: []string{}, NoteMaxLength: 500,
-		Rejections: []aiops.InvestigationRejectedPoint{},
+		Rejections: []aiops.InvestigationRejectedPoint{}, Moments: []aiops.IncidentMoment{},
 		BudgetSkip: &budget.Exhaustion{Role: "analysis", Period: budget.PeriodDaily, Limit: budget.LimitCalls, ResetsAt: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)}}
 	for name, c := range map[string]struct {
 		stub *chainStub

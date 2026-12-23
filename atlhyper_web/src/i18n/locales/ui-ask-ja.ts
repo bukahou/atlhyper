@@ -111,7 +111,8 @@ export const askJa: typeof askZh = {
   recentMeta: "{time} · メッセージ {n} 件",
   noRecent: "まだ調査していません。",
   autoDelete: "{n} 日間質問のない会話は自動的に削除されます。",
-  notReady: "AI がまだ設定されていません（対話にモデルが割り当てられていません）。先に設定してください。",
+  notReady: "まだ質問できません：対話にモデルが割り当てられていません。",
+  notReadyAskAdmin: "管理者に設定で割り当ててもらってください。",
   settings: "設定へ",
   suggestions: [
     { icon: "alert", q: "いま注意すべきことは？", sub: "リスクの高いエンティティと進行中のインシデントを見る" },
@@ -134,6 +135,7 @@ export const askJa: typeof askZh = {
   thread: {
     meta: "{time} · {n} か所のデータを確認",
     metaNoTools: "{time}",
+    questionRedacted: "この質問にはパスワードやキーらしき箇所が {n} か所あり、AI に渡す前に伏せました。ここには入力どおりに表示しています",
     steps: "{n} か所のデータを確認",
     running: "調査中…",
     failed: "実行に失敗",
@@ -164,6 +166,7 @@ export const askJa: typeof askZh = {
     refPod: "{status} · 再起動 {n} 回",
     refReady: "{n} / {of}",
     youCan: "次にできること",
+    plansUnread: "承認待ちのプランがあるかどうかを読み込めませんでした。インシデントのページで確認してください。",
     actions: { review_plan: "プランを確認して承認", view_chain: "障害チェーンを見る", scale: "レプリカ数を変更 · {ref}" },
   },
 };

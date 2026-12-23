@@ -104,7 +104,7 @@ func TestPlan_ProposeFromReportSkipsUnbuildable(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("一条建不出不影响整份报告：%v", err)
 	}
-	list, err := h.svc.List(ctx, "c1", "inc-1")
+	list, err := plansIn(h.svc, ctx, "c1", "inc-1")
 	if err != nil || len(list) != 1 || list[0].Change.Kind != model.ChangeRestart || list[0].Title != "重启 db" {
 		t.Fatalf("回滚 exporter 跳过、重启 db 照建：%+v %v", list, err)
 	}

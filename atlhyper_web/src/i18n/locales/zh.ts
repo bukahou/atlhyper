@@ -14,6 +14,7 @@ export const zh: Translations = {
     notFound: "要查的对象不存在（可能已被删除）",
     targetReplaced: "对象已被删掉、又建了同名的，不是下发时的那一个，Agent 没有执行",
     targetChanged: "对象的设定在下发之后被改过，Agent 没有执行",
+    writeUnverified: "没法确认写没写上，没有再写，请到集群里看一眼",
     failed: "Agent 执行查询失败，请稍后重试",
   },
   roles: {
@@ -138,12 +139,12 @@ export const zh: Translations = {
     unregisterConfirmMessage: "将删除集群「{name}」的登记。它的令牌随之失效；该集群的历史数据（事件、指令历史、SLO 等）会保留。确定继续吗？",
   },
   serviceAccounts: {
-    pageDescription: "给 MCP 客户端（如 haro）用的账号：不能登录，凭访问令牌调用 MCP 入口，能看到什么由等级决定",
+    pageDescription: "给 MCP 客户端（如聊天机器人）用的账号：不能登录，凭访问令牌调用 MCP 入口，能看到什么由等级决定",
     demoHint: "当前展示的是示例数据。需要 Admin 权限才能查看与管理真实的服务账号。",
     createAccount: "新建服务账号",
     create: "新建",
     empty: "还没有服务账号",
-    emptyHint: "新建一个服务账号并签发令牌，再把令牌配进调用方（如 haro 的 Secret）。",
+    emptyHint: "新建一个服务账号并签发令牌，再把令牌配进调用方（如聊天机器人的 Secret）。",
     name: "账号名",
     displayName: "显示名",
     role: "等级",
@@ -181,7 +182,7 @@ export const zh: Translations = {
     saving: "保存中...",
     issueTitle: "签发访问令牌",
     issueFor: "服务账号",
-    tokenNameHint: "写明用途，如 haro-prod；不超过 {max} 个字",
+    tokenNameHint: "写明用途，如 chatbot-prod；不超过 {max} 个字",
     expiry: "有效期",
     expiryNever: "不过期",
     expiryDays: "天数",
@@ -190,7 +191,7 @@ export const zh: Translations = {
     tokenDialogTitle: "访问令牌",
     tokenOnceWarning: "令牌只显示这一次，关闭后无法再查看。请现在复制并妥善保存。",
     tokenUsageHint:
-      "把它配进调用方（如 haro 的 Secret），请求 MCP 入口时带上 Authorization: Bearer <令牌>。它只能用于 MCP 入口，不能登录网页。如果丢失，吊销后重新签发。",
+      "把它配进调用方（如聊天机器人的 Secret），请求 MCP 入口时带上 Authorization: Bearer <令牌>。它只能用于 MCP 入口，不能登录网页。如果丢失，吊销后重新签发。",
     copyToken: "复制令牌",
     tokenCopied: "已复制到剪贴板",
     tokenCopyFailed: "复制失败，请手动选中令牌复制",
@@ -258,6 +259,7 @@ export const zh: Translations = {
     },
     outcomeFailed: "指令执行失败：{error}",
     outcomeStillRunning: "指令仍在执行，稍后刷新查看结果",
+    outcomeUnknown: "没法确认这条指令执行没执行，请到集群里看一眼",
   },
   aiSettingsPage: {
     saveFailed: "保存失败",

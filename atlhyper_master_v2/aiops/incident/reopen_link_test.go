@@ -29,7 +29,7 @@ func TestApplyTransition_ReopenLinksBothWays(t *testing.T) {
 		tr.IncidentID, tr.PreviousIncidentID, tr.EpisodeStartedAt = "inc-2", "inc-1", newStart
 	}), risk)
 
-	old := s.GetIncident(ctx, "inc-1")
+	old, _ := s.GetIncident(ctx, "inc-1")
 	if old.State != aiops.StateStable || old.CloseReason != aiops.CloseReasonRecovered || old.ResolvedAt == nil || !old.ResolvedAt.Equal(opened) ||
 		old.DurationS != int64(7*time.Minute/time.Second) {
 		t.Errorf("旧的一起按已恢复关闭、异常时长仍是那 7 分钟：%+v", old.Incident)
@@ -49,7 +49,7 @@ func TestApplyTransition_ReopenLinksBothWays(t *testing.T) {
 		t.Errorf("旧的一起指到后一起：prev=%+v next=%+v", old.Previous, old.Next)
 	}
 
-	nw := s.GetIncident(ctx, "inc-2")
+	nw, _ := s.GetIncident(ctx, "inc-2")
 	if nw.Next != nil || nw.Previous == nil || nw.Previous.ID != "inc-1" || !nw.Previous.StartedAt.Equal(t0) ||
 		nw.Previous.EndedAt == nil || !nw.Previous.EndedAt.Equal(recovered) || nw.Previous.GapSeconds == nil || *nw.Previous.GapSeconds != int64(4*time.Hour/time.Second) {
 		t.Errorf("新的一起指到前一起：prev=%+v next=%+v", nw.Previous, nw.Next)

@@ -17,8 +17,8 @@ var holdOpened = time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)
 // fakeDetails 事件详情（与事件页同一份）：按事件号给
 type fakeDetails map[string]*aiops.IncidentDetail
 
-func (f fakeDetails) GetIncidentDetail(_ context.Context, id string) *aiops.IncidentDetail {
-	return f[id]
+func (f fakeDetails) GetIncidentDetail(_ context.Context, id string) (*aiops.IncidentDetail, error) {
+	return f[id], nil
 }
 
 // holdDetail 到点时的样子：clearing = 风险已回落在确认中；activeSeconds 累计异常
@@ -239,7 +239,7 @@ func TestAnalysisHold_ResumedAfterRestart(t *testing.T) {
 
 	h.clock = holdOpened.Add(50 * time.Second) // 开立后 50 秒重启
 	h.e.bgTrigger = h.bt
-	h.e.resumeDueAnalyses(ctx, mustRecent(t, h.db), holdOpened.Add(-time.Minute), map[string]bool{})
+	h.e.resumeDueAnalyses(ctx, mustRecent(t, h.db), h.clock, map[string]bool{})
 	if len(h.due) != 1 || h.due[0].IncidentID != "inc-r" || h.waits[0] != 70*time.Second {
 		t.Fatalf("只重新排 inc-r、按开立时刻还要等 70 秒：%v %v", h.due, h.waits)
 	}

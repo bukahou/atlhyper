@@ -4,6 +4,7 @@ package sqlite
 
 import (
 	"database/sql"
+	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -11,28 +12,43 @@ import (
 
 type aiReportDialect struct{}
 
-func (d *aiReportDialect) Insert(r *database.AIReport) (string, []any) {
-	query := `INSERT INTO ai_reports
+// insertAIReport 写一行（列与 aiReportValues 同一个次序），后面接 VALUES 或 SELECT
+const (
+	insertAIReport = `INSERT INTO ai_reports
 		(incident_id, cluster_id, role, trigger,
 		 summary, root_cause_analysis, recommendations, similar_incidents,
 		 investigation_steps, evidence_chain, findings, proposals, requested_by, note,
 		 incident_severity, incident_members,
 		 provider_name, model, input_tokens, output_tokens, duration_ms,
-		 created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-	args := []any{
+		 evidence_at, outdated, created_at)`
+	aiReportPlaceholders = `?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`
+)
+
+func aiReportValues(r *database.AIReport) []any {
+	return []any{
 		nullString(r.IncidentID), r.ClusterID, r.Role, r.Trigger,
 		r.Summary, r.RootCauseAnalysis, r.Recommendations, r.SimilarIncidents,
 		r.InvestigationSteps, r.EvidenceChain, r.Findings, r.Proposals, r.RequestedBy, r.Note,
 		r.IncidentSeverity, r.IncidentMembers,
 		r.ProviderName, r.Model, r.InputTokens, r.OutputTokens, r.DurationMs,
-		utcStamp(r.CreatedAt),
+		optStamp(r.EvidenceAt), r.Outdated, utcStamp(r.CreatedAt),
 	}
-	return query, args
 }
 
+func (d *aiReportDialect) Insert(r *database.AIReport) (string, []any) {
+	return insertAIReport + ` VALUES (` + aiReportPlaceholders + `)`, aiReportValues(r)
+}
+
+func (d *aiReportDialect) InsertIfIncident(r *database.AIReport, mark database.IncidentMark) (string, []any) {
+	return insertAIReport + ` SELECT ` + aiReportPlaceholders + ` WHERE EXISTS (SELECT 1 FROM aiops_incidents WHERE id = ? AND state = ? AND recurrence = ?)`,
+		append(aiReportValues(r), mark.ID, mark.State, mark.Recurrence)
+}
+
+// newestReportFirst 新的在前：同一秒的按编号（与 database.AIReport.NewerThan 同一个次序）
+const newestReportFirst = ` ORDER BY created_at DESC, id DESC`
+
 func (d *aiReportDialect) SelectByIncident(incidentID string) (string, []any) {
-	return selectAIReportColumns + ` FROM ai_reports WHERE incident_id = ? ORDER BY created_at DESC`, []any{incidentID}
+	return selectAIReportColumns + ` FROM ai_reports WHERE incident_id = ?` + newestReportFirst, []any{incidentID}
 }
 
 func (d *aiReportDialect) SelectByID(id int64) (string, []any) {
@@ -41,10 +57,10 @@ func (d *aiReportDialect) SelectByID(id int64) (string, []any) {
 
 func (d *aiReportDialect) SelectByCluster(clusterID, role string, limit int) (string, []any) {
 	if role != "" {
-		return selectAIReportColumns + ` FROM ai_reports WHERE cluster_id = ? AND role = ? ORDER BY created_at DESC LIMIT ?`,
+		return selectAIReportColumns + ` FROM ai_reports WHERE cluster_id = ? AND role = ?` + newestReportFirst + ` LIMIT ?`,
 			[]any{clusterID, role, limit}
 	}
-	return selectAIReportColumns + ` FROM ai_reports WHERE cluster_id = ? ORDER BY created_at DESC LIMIT ?`,
+	return selectAIReportColumns + ` FROM ai_reports WHERE cluster_id = ?` + newestReportFirst + ` LIMIT ?`,
 		[]any{clusterID, limit}
 }
 
@@ -101,6 +117,10 @@ func (d *aiReportDialect) UpdateInvestigationSteps(id int64, steps string) (stri
 	return `UPDATE ai_reports SET investigation_steps = ? WHERE id = ?`, []any{steps, id}
 }
 
+func (d *aiReportDialect) ClearOutdated(id int64, from string) (string, []any) {
+	return `UPDATE ai_reports SET outdated = '' WHERE id = ? AND outdated = ?`, []any{id, from}
+}
+
 func (d *aiReportDialect) ReplaceTrigger(id int64, from, to string) (string, []any) {
 	return `UPDATE ai_reports SET trigger = ? WHERE id = ? AND trigger = ?`, []any{to, id, from}
 }
@@ -108,7 +128,7 @@ func (d *aiReportDialect) ReplaceTrigger(id int64, from, to string) (string, []a
 func (d *aiReportDialect) ScanRow(rows *sql.Rows) (*database.AIReport, error) {
 	r := &database.AIReport{}
 	var incidentID sql.NullString
-	var createdAt string
+	var evidenceAt, createdAt string
 	var summary, rootCause, recommendations, similar sql.NullString
 	var steps, evidence sql.NullString
 	var providerName, model sql.NullString
@@ -118,7 +138,7 @@ func (d *aiReportDialect) ScanRow(rows *sql.Rows) (*database.AIReport, error) {
 		&steps, &evidence, &r.Findings, &r.Proposals, &r.RequestedBy, &r.Note,
 		&r.IncidentSeverity, &r.IncidentMembers,
 		&providerName, &model, &r.InputTokens, &r.OutputTokens, &r.DurationMs,
-		&createdAt)
+		&evidenceAt, &r.Outdated, &createdAt)
 	if err != nil {
 		return nil, err
 	}
@@ -151,6 +171,9 @@ func (d *aiReportDialect) ScanRow(rows *sql.Rows) (*database.AIReport, error) {
 		r.Model = model.String
 	}
 	r.CreatedAt, _ = time.Parse(time.RFC3339, createdAt)
+	if r.EvidenceAt, err = parseOptionalStamp(evidenceAt); err != nil {
+		return nil, fmt.Errorf("ai_reports.evidence_at: %w", err)
+	}
 
 	return r, nil
 }
@@ -161,7 +184,7 @@ const selectAIReportColumns = `SELECT id, incident_id, cluster_id, role, trigger
 	investigation_steps, evidence_chain, findings, proposals, requested_by, note,
 	incident_severity, incident_members,
 	provider_name, model, input_tokens, output_tokens, duration_ms,
-	created_at`
+	evidence_at, outdated, created_at`
 
 // nullString 将空字符串转为 sql.NullString
 func nullString(s string) sql.NullString {

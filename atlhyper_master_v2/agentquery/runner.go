@@ -1,6 +1,6 @@
 // Package agentquery 经指令通道向 Agent 做只读查询（ClickHouse 里的数据只有 Agent 查得到）。
-// 页面查询有短缓存；同时到达的相同查询只发一条指令、共享结果；失败不缓存。
-// 给不在网关里、又要按需取 Agent 数据的模块用（如故障链、回答里的引用）。
+// 同时到达的相同查询只发一条指令、共享结果；之后一小段时间里再来的用同一份（多久由调用方按数据变化的快慢给），失败不留。
+// 全 Master 共用一个 Runner（装配时给各模块），不同页面、不同的人要同一份时也只查一次。
 package agentquery
 
 import (
@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/sync/singleflight"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -42,8 +43,15 @@ type CommandRunner interface {
 	ExecuteCommandSync(ctx context.Context, req *model.CreateCommandRequest, timeout time.Duration) (*command.Result, error)
 }
 
+// answer 一次查询的结果
+type answer struct {
+	data json.RawMessage
+	at   time.Time         // 几点查的：发出指令之前的时刻（结果不会比它更早）
+	span trace.SpanContext // 真去查的那一次记的段
+}
+
 type cacheEntry struct {
-	data      json.RawMessage
+	answer
 	expiresAt time.Time
 }
 
@@ -62,29 +70,34 @@ func NewAgentQueryRunner(cmds CommandRunner) *Runner {
 	return &Runner{cmds: cmds, now: time.Now, cache: map[string]cacheEntry{}}
 }
 
-// Run 执行查询，返回 Agent 给的 JSON。ttl 为 0 时不缓存。
+// Run 执行查询，返回 Agent 给的 JSON。ttl 为 0 时不缓存。结果是几点查的见 TrackAge。
 // 指令本身不随某一个调用方的取消而取消（结果是几个调用方共享的，上限是 queryTimeout）；
 // 调用方的期限到了就不再等，返回 ctx 的错误
 func (r *Runner) Run(ctx context.Context, clusterID, action string, q command.QueryParams, ttl time.Duration) (json.RawMessage, error) {
 	if err := q.Validate(); err != nil {
 		return nil, fmt.Errorf("%w：%v", ErrInvalidQuery, err)
 	}
-	params := q.ToParams()
+	params := sameInstantSameText(q.ToParams())
 	b, _ := json.Marshal(params) // 由结构体转来的 map，编码不会失败
 	sum := sha256.Sum256(b)
 	key := fmt.Sprintf("%s:%s:%x", clusterID, action, sum[:12])
-	if data, ok := r.cached(key); ok {
-		return data, nil
+	if a, ok := r.cached(key); ok {
+		noteAge(ctx, a.at)
+		return a.data, nil
 	}
+	ctx, span := startQuerySpan(ctx, action, params)
+	asked := false // 这一次真的发了指令（不是等别人发的那一条）
 	done := r.group.DoChan(key, func() (any, error) {
-		if data, ok := r.cached(key); ok {
-			return data, nil
+		if a, ok := r.cached(key); ok {
+			return a, nil
 		}
+		asked = true
+		a := answer{at: r.now(), span: span.SpanContext()}
 		res, err := r.cmds.ExecuteCommandSync(context.WithoutCancel(ctx), &model.CreateCommandRequest{
 			ClusterID: clusterID, Action: action, Params: params, Source: command.SourceWeb,
 		}, queryTimeout)
 		if err != nil {
-			return nil, err
+			return a, err
 		}
 		if !res.Success {
 			code := res.Code
@@ -92,23 +105,39 @@ func (r *Runner) Run(ctx context.Context, clusterID, action string, q command.Qu
 				code = command.CodeFailed
 			}
 			log.Warn("Agent 查询失败", "cluster", clusterID, "action", action, "command", res.CommandID, "code", code, logger.KeyAgentError, res.Error)
-			return nil, &AgentError{Code: code}
+			return a, &AgentError{Code: code}
 		}
-		data := json.RawMessage(res.Output)
+		a.data = json.RawMessage(res.Output)
 		if ttl > 0 {
-			r.store(key, data, ttl)
+			r.store(key, a, ttl)
 		}
-		return data, nil
+		return a, nil
 	})
 	select {
 	case res := <-done:
+		a := res.Val.(answer)
+		endQuerySpan(span, asked, a.span, res.Err)
 		if res.Err != nil {
 			return nil, res.Err
 		}
-		return res.Val.(json.RawMessage), nil
+		noteAge(ctx, a.at)
+		return a.data, nil
 	case <-ctx.Done():
+		endQuerySpan(span, true, trace.SpanContext{}, ctx.Err())
 		return nil, ctx.Err()
 	}
+}
+
+// sameInstantSameText 起止时刻统一写法：页面与结论接口写同一个时刻的方式不同（带不带毫秒、时区），不统一就成了两条查询
+func sameInstantSameText(params map[string]any) map[string]any {
+	for _, k := range []string{"start_time", "end_time"} {
+		if s, ok := params[k].(string); ok {
+			if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
+				params[k] = t.UTC().Format(time.RFC3339Nano)
+			}
+		}
+	}
+	return params
 }
 
 // RunInto 同 Run，结果解析进 out
@@ -123,18 +152,18 @@ func (r *Runner) RunInto(ctx context.Context, clusterID, action string, q comman
 	return nil
 }
 
-func (r *Runner) cached(key string) (json.RawMessage, bool) {
+func (r *Runner) cached(key string) (answer, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	e, ok := r.cache[key]
 	if !ok || r.now().After(e.expiresAt) {
-		return nil, false
+		return answer{}, false
 	}
-	return e.data, true
+	return e.answer, true
 }
 
 // store 满了先清掉过期的，还满就整个清空（缓存只为挡住短时间内的重复查询）
-func (r *Runner) store(key string, data json.RawMessage, ttl time.Duration) {
+func (r *Runner) store(key string, a answer, ttl time.Duration) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := r.now()
@@ -148,7 +177,7 @@ func (r *Runner) store(key string, data json.RawMessage, ttl time.Duration) {
 			r.cache = map[string]cacheEntry{}
 		}
 	}
-	r.cache[key] = cacheEntry{data: data, expiresAt: now.Add(ttl)}
+	r.cache[key] = cacheEntry{answer: a, expiresAt: now.Add(ttl)}
 }
 
 // ResultCode Agent 给的失败类别（command 的结果代码）

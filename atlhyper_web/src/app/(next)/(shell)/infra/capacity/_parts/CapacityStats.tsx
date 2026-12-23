@@ -12,11 +12,11 @@ import { forecastLabel } from "@/ui/capacity/capacity-text";
 import { Stat } from "@/ui/primitives/layout";
 import { PendingStats } from "@/ui/states/PendingStats";
 
-export function CapacityStats({ list, failed = false }: { list: CapacityForecastList | undefined; failed?: boolean }) {
+export function CapacityStats({ list, error }: { list: CapacityForecastList | undefined; error?: unknown }) {
   const { t } = useI18n();
   const s = t.ui.capacity;
   const st = s.stats;
-  if (!list) return <PendingStats labels={[st.first, st.requested, st.over, st.under]} failed={failed} />;
+  if (!list) return <PendingStats labels={[st.first, st.requested, st.over, st.under]} error={error} />;
   const sum = list.summary;
   const firstItem = sum.first ? list.items.find((it) => it.key === sum.first!.key) : undefined;
   const firstName = firstItem ? forecastLabel(firstItem, s) : undefined;
@@ -56,7 +56,7 @@ export function CapacityStats({ list, failed = false }: { list: CapacityForecast
             label={st.under}
             value={sum.underRequested.count}
             unit={st.underUnit}
-            note={sum.underRequested.count > 0 ? sum.underRequested.items.map((w) => w.label).join(" · ") : st.underNone}
+            note={sum.underRequested.count > 0 ? fill(st.underNote, { names: sum.underRequested.items.map((w) => w.label).join(st.nameSeparator) }) : st.underNone}
             tone={sum.underRequested.count > 0 ? "warn" : undefined}
           />
         </>

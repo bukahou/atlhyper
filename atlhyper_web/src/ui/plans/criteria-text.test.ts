@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ActionPlan } from "@/api/plans";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
-import { criteriaLines, criteriaNotes, watchText } from "./criteria-text";
+import { criteriaLines, criteriaNotes, planUnmet, unmetText, watchText } from "./criteria-text";
 
 type Criterion = ActionPlan["criteria"][number];
 const c = (over: Partial<Criterion>): Criterion => ({ metric: "workload.available", entityKey: "data/deployment/db", op: "gte", value: 1, source: "default", service: "", baseline: 0, minSamples: 0, ...over });
@@ -45,5 +45,34 @@ describe("watchText", () => {
   it("按后端给的起算方式写「盯 N 分钟」", () => {
     expect(watchText(plan({}), incidentsZh.plans)).toBe("执行后盯 10 分钟");
     expect(watchText(plan({ watchFrom: "rollout_done" }), incidentsZh.plans)).toBe("滚动完成后盯 10 分钟");
+  });
+});
+
+describe("unmetText", () => {
+  type Unmet = ActionPlan["steps"][number]["unmet"][number];
+  const u = (over: Partial<Unmet>): Unmet => ({ metric: "service.p99_ms", entityKey: "shop/service/checkout", service: "checkout", op: "lte", value: 260, actual: 2000, samples: 500, outcome: "not_met", ...over });
+  const step = (status: string, unmet: Unmet[]) => ({ at: "2026-12-01T00:00:00Z", status, actor: "atlhyper", commandId: "", code: "" as const, unmet, note: "", takenOver: null });
+
+  it("几个服务各判各的：写清是哪个服务、读到多少、要多少；没法判的写原因，中日文都有", () => {
+    const list = [
+      u({}),
+      u({ metric: "service.error_rate", service: "payment", value: 0.016, actual: 0.2 }),
+      u({ service: "cart", actual: 90, samples: 5, outcome: "too_few" }),
+      u({ service: "stock", actual: null, samples: 0, outcome: "no_data" }),
+      u({ metric: "workload.available", service: "", value: 1, actual: 0.5 }),
+      u({ metric: "workload.oom_kills", service: "", value: 0, actual: 0, outcome: "partial" }),
+    ];
+    const zh = unmetText(list, incidentsZh.plans);
+    expect(zh).toBe("没算达标的：checkout 的 P99 延迟 2000 毫秒（要 ≤ 260 毫秒）、payment 的错误率 20%（要 ≤ 1.6%）、cart 的 P99 延迟没法判（只有 5 个请求）、stock 的 P99 延迟读不到、可用副本只有期望的 50%、内存超限记录看不全。");
+    const ja = unmetText(list, incidentsJa.plans);
+    for (const name of ["checkout", "payment", "cart", "stock"]) expect(ja).toContain(name);
+    expect(ja).not.toMatch(/[{}]/);
+    expect(unmetText([], incidentsZh.plans)).toBe("");
+  });
+
+  it("取下结论的那一步", () => {
+    const p = plan({ steps: [step("watching", []), step("rolling_back", [u({})]), step("rolled_back", [])] });
+    expect(planUnmet(p)).toHaveLength(1);
+    expect(planUnmet(plan({ steps: [step("succeeded", [])] }))).toEqual([]);
   });
 });

@@ -18,6 +18,7 @@ type CodeLocate interface {
 	Snippet(ctx context.Context, t codelocate.CodeTarget, path string, line, before, after int) (*codelocate.CodeRead[model.CodeSnippet], error)
 	CommitDetail(ctx context.Context, t codelocate.CodeTarget, sha string) (*codelocate.CodeRead[model.CodeCommitDetail], error)
 	PathHistory(ctx context.Context, t codelocate.CodeTarget, path string, limit int) (*codelocate.CodeRead[model.CodePathHistory], error)
+	FixLines(ctx context.Context, fixes []model.InvestigationCodeFix) codelocate.FixRead
 }
 
 // CodeLocateHandler 都要 code.read（1 级）；调用栈与样例另按 traces.read 判。私有仓库的片段与提交改动每次记审计（只记仓库、提交、路径与行，⛔ 不记代码）

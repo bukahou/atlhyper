@@ -21,7 +21,7 @@ import (
 )
 
 // userHandlerOnRealDB 用户管理 handler 接真实的 SQLite 与服务层（与 master.go 的装配方式一致），
-// 库里有一个人的管理员 ops 与一个服务账号 haro
+// 库里有一个人的管理员 ops 与一个服务账号 chatbot
 func userHandlerOnRealDB(t *testing.T) (*UserHandler, *database.DB, int64) {
 	t.Helper()
 	db := sqlitetest.Open(t)
@@ -39,7 +39,7 @@ func userHandlerOnRealDB(t *testing.T) (*UserHandler, *database.DB, int64) {
 		t.Fatal(err)
 	}
 	role := 1
-	accountID, err := svc.CreateServiceAccount(ctx, &model.CreateServiceAccountRequest{Name: "haro", Role: &role})
+	accountID, err := svc.CreateServiceAccount(ctx, &model.CreateServiceAccountRequest{Name: "chatbot", Role: &role})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestUserHandler_ServiceAccountsAreNotUsers(t *testing.T) {
 func TestUserHandler_PasswordLoginRejectsServiceAccount(t *testing.T) {
 	h, _, _ := userHandlerOnRealDB(t)
 	for _, password := range []string{database.ServiceAccountPasswordHash, "placeholder-not-a-real-password"} {
-		body := fmt.Sprintf(`{"username":"haro","password":%q}`, password)
+		body := fmt.Sprintf(`{"username":"chatbot","password":%q}`, password)
 		if rec := post(h.Login, body); rec.Code != http.StatusUnauthorized {
 			t.Errorf("服务账号登录：status = %d, want 401（%s）", rec.Code, rec.Body)
 		}
@@ -97,7 +97,7 @@ func TestUserHandler_PasswordLoginRejectsServiceAccount(t *testing.T) {
 // 新建用户时账号名与服务账号重复也算重名
 func TestUserHandler_RegisterRejectsServiceAccountName(t *testing.T) {
 	h, _, _ := userHandlerOnRealDB(t)
-	if rec := post(h.Register, `{"username":"haro","password":"placeholder-not-real"}`); rec.Code != http.StatusConflict {
+	if rec := post(h.Register, `{"username":"chatbot","password":"placeholder-not-real"}`); rec.Code != http.StatusConflict {
 		t.Errorf("status = %d, want 409（%s）", rec.Code, rec.Body)
 	}
 }

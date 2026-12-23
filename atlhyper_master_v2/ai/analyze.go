@@ -1,6 +1,5 @@
 // atlhyper_master_v2/ai/analyze.go
-// 通用多轮 Tool Calling 循环（非交互式，后台执行）
-// 从 aiops/ai/analysis.go 提取的通用逻辑
+// 调查：一次深度分析或复盘起草从请求到结果（工具循环在 tool_loop.go，调查自己的部分在 analyze_loop.go）
 package ai
 
 import (
@@ -146,6 +145,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		finish = &def
 		tools = append(tools, def)
 	}
+	viaBase := s.toolExecutor(caller, req.ClusterID)
 	exec := func(ctx context.Context, tc *llm.ToolCall) (toolOutput, error) {
 		// 交报告的工具方向是模型 → 服务端、不读数据：不经底座，直接调
 		if req.Finish != nil && tc.Name == req.Finish.Name() {
@@ -167,11 +167,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 			}
 			return finishOutput(out), err
 		}
-		res, err := s.invokeTool(ctx, caller, req.ClusterID, tc)
-		if err != nil {
-			return toolOutput{}, err
-		}
-		return toolOutput{Text: res.ForModel, Record: res.Record, Access: res.Access, Label: res.Label, Keep: res.Keep, Redactions: res.Redactions, Narrowed: res.Narrowed}, nil
+		return viaBase(ctx, tc)
 	}
 	out, err := runToolLoop(ctx, llmClient, exec, loopParams{
 		SystemPrompt: systemPrompt,
@@ -185,9 +181,13 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		OnStep:        req.OnStep,
 		ContextWindow: roleCfg.ContextWindow,
 	})
-	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, llm.Usage{InputTokens: out.InputTokens, OutputTokens: out.OutputTokens, CacheReadInputTokens: out.CacheReadTokens}) // 失败与中止也记
+	s.charge(ctx, role, roleCfg.ProviderID, out.Rounds, out.Usage) // 失败与中止也记
 	agent.end(err)
 	if err != nil {
+		if ctx.Err() != nil { // 被取消或整体超时：不是提供商的问题
+			log.Info("分析被中止", "cluster", req.ClusterID, "err", ctx.Err())
+			return nil, err
+		}
 		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
 		return nil, err
 	}

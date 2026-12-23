@@ -2,6 +2,7 @@
  * AIOps API
  */
 
+import { listField, UnreadableResponse } from "@/lib/unreadable";
 import { get, post } from "./request";
 import type { IncidentDetailGrouping, IncidentListGrouping } from "@/types/incident-grouping";
 import type { IncidentDetailView } from "@/types/incident-view";
@@ -149,9 +150,11 @@ export interface Incident extends IncidentListGrouping {
   /** 处理人版本（后端给）：认领 / 转交 / 放手时原样带回去，期间别人改过处理人时后端回 409 owner_changed。旧版主控不给 */
   ownerVersion?: number;
   /** 处理人一栏显示哪种（后端判）：有人认领 / 进行中没人认领 / 没人认领、按方案恢复 / 没人认领就恢复了 / 计划内的中断不需要认领 */
-  ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed" | "not_needed";
-  /** ownerStatus = plan_recovered 时：几份方案达标、哪些人批准的（看不到操作人时为空）、有没有 AtlHyper 自己执行的；其余为 null */
-  planRecovery?: { plans: number; approvedBy: string[]; auto: boolean } | null;
+  ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "plan_unclear" | "self_recovered" | "lost_closed" | "not_needed";
+  /** 这起事件上几份方案的执行结果待核实 */
+  plansToVerify: number;
+  /** ownerStatus = plan_recovered / plan_unclear 时：几份方案达标、哪些人批准的（看不到操作人时为空）、有没有 AtlHyper 自己执行的；其余为 null */
+  planRecovery?: { plans: number; approvedBy: string[]; auto: boolean; unclear: number } | null;
   /** 进行中、没人认领时：第一条通知发出去多少秒了；不适用或还没发出过通知为 null。旧版主控不给 */
   waitingSeconds?: number | null;
   /** detected = 系统自己发现；condition = 用户定的告警条件过线（conditionName 为空 = 条件已删除）；
@@ -228,6 +231,12 @@ export interface IncidentDetail extends Omit<Incident, "root" | "impacted">, Inc
   impacted: IncidentDetailGrouping["impacted"];
   entities: IncidentEntity[];
   timeline: IncidentTimeline[];
+  /** 计划内的发布背后的那次发布；不是发布、没查到为 null。旧版主控不给（下面两项同） */
+  expectedRelease?: import("@/types/api.gen").components["schemas"]["IncidentRelease"] | null;
+  /** 来龙去脉的几个时刻 */
+  moments?: import("@/types/api.gen").components["schemas"]["IncidentMoment"][];
+  /** 原因查到哪一步（不含结论，谁都能看） */
+  investigationState?: import("@/types/api.gen").components["schemas"]["AIOpsIncidentDetail"]["investigationState"];
   /** 告警条件开的事件：条件盯的对象（调用别人出的错，被调的路径按权限由后端裁）；不是条件开的为 null。旧版主控不给 */
   conditionTarget?: ConditionTargetView | null;
 }
@@ -374,7 +383,7 @@ export interface IncidentPage {
 
 export async function getIncidentPage({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<IncidentPage> {
   const resp = (await get<{ data: Incident[]; total: number; counts?: IncidentCounts; expectedCount?: number; latestExpected?: IncidentPage["latestExpected"] }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
-  return { incidents: resp?.data ?? [], total: resp?.total ?? 0, counts: resp?.counts, expectedCount: resp?.expectedCount ?? 0, latestExpected: resp?.latestExpected ?? null };
+  return { incidents: listField(resp?.data), total: resp?.total ?? 0, counts: resp?.counts, expectedCount: resp?.expectedCount ?? 0, latestExpected: resp?.latestExpected ?? null };
 }
 
 // 历史事件模式（G2 接线，2026-08-29）：同一实体过去反复出的事件归组。
@@ -389,7 +398,8 @@ export interface IncidentPattern {
 }
 
 export async function getIncidentDetail(id: string, signal?: AbortSignal): Promise<IncidentDetail> {
-  return (await get<IncidentDetail>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}`, undefined, signal)).data;
+  const { data } = await get<IncidentDetail>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}`, undefined, signal);
+  return { ...data, moments: data.moments ?? [] }; // 换版那一会儿旧版主控没有这一项
 }
 
 export async function getIncidentStats(cluster: string, period = "7d", signal?: AbortSignal): Promise<IncidentStats> {
@@ -417,7 +427,10 @@ export type IncidentChain = import("@/types/api.gen").components["schemas"]["Inc
 export type ChainLane = import("@/types/api.gen").components["schemas"]["ChainLane"];
 
 export async function getIncidentChain(id: string, signal?: AbortSignal): Promise<IncidentChain> {
-  return (await get<IncidentChain>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/chain`, undefined, signal)).data;
+  const { data } = await get<IncidentChain>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/chain`, undefined, signal);
+  // 换版那一会儿旧版主控的故障链没有归纳与时间线：算没取到，等它换完自动重取
+  if (!data.brief || !data.timeline) throw new UnreadableResponse("incident chain has no brief or timeline");
+  return data;
 }
 
 /** 故障链一环的证据（几节原始证据 + 一句判断） */
@@ -429,12 +442,20 @@ export async function getLaneEvidence(id: string, lane: string, signal?: AbortSi
 }
 
 /** 事件最近一次调查（ai.analyze） */
+export type CodeFixView = import("@/types/api.gen").components["schemas"]["CodeFixView"];
+
+/** 调查结论里的代码修改建议，对着线上那个提交的原文写成「− / +」 */
+export async function getIncidentCodeFixes(id: string, signal?: AbortSignal): Promise<{ items: CodeFixView[] }> {
+  return (await get<{ items: CodeFixView[] }>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/code-fixes`, undefined, signal)).data;
+}
+
 export type IncidentInvestigation = import("@/types/api.gen").components["schemas"]["IncidentInvestigation"];
 export type InvestigationPoint = import("@/types/api.gen").components["schemas"]["InvestigationPoint"];
 export type InvestigationHistoryItem = import("@/types/api.gen").components["schemas"]["InvestigationHistoryItem"];
 
 export async function getIncidentInvestigation(id: string, signal?: AbortSignal): Promise<IncidentInvestigation> {
-  return (await get<IncidentInvestigation>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/investigation`, undefined, signal)).data;
+  const { data } = await get<IncidentInvestigation>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/investigation`, undefined, signal);
+  return { ...data, moments: data.moments ?? [], queuedBehind: data.queuedBehind ?? 0 }; // 换版那一会儿旧版主控没有这两项
 }
 
 /** 事件的处理人（A3） */

@@ -119,6 +119,42 @@ func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery)
 	return out, nil
 }
 
+// changeRowsSlack 取几行时先多取几条：同一次发布的几个组件合成一行后仍够数
+const changeRowsSlack = 40
+
+// ListChangeRows 变更列表的行（同一次发布的几个组件合成一行）；offset 与 limit 都按行数。
+// 每次都从时间窗里最新的一条合起，同一个时间窗往前翻页时一次发布不会被切成两行
+func (q *ChangeQuery) ListChangeRows(ctx context.Context, in model.ChangeListQuery) (*model.ChangeRowsResponse, error) {
+	want := in.Offset + in.Limit
+	flat := in
+	flat.Offset = 0
+	for flat.Limit = want + changeRowsSlack; ; flat.Limit *= 2 {
+		res, err := q.ListChanges(ctx, flat)
+		if err != nil {
+			return nil, err
+		}
+		rows := changes.ReleaseRows(res.Items)
+		if res.NextOffset != nil && !rowsSettled(rows, want, res.Items) {
+			continue
+		}
+		out := &model.ChangeRowsResponse{Rows: rows[min(in.Offset, len(rows)):min(want, len(rows))], Total: res.Total, Filters: res.Filters}
+		if len(rows) > want {
+			out.NextOffset = &want
+		}
+		return out, nil
+	}
+}
+
+// rowsSettled 前 want 行不会再变：后面还有别的行，且取到的已经早过最后那一行还可能并进来的时间
+func rowsSettled(rows []model.ChangeRow, want int, items []model.ChangeItem) bool {
+	if len(rows) <= want {
+		return false
+	}
+	last, err1 := time.Parse(time.RFC3339, rows[want-1].At)
+	oldest, err2 := time.Parse(time.RFC3339, items[len(items)-1].At)
+	return err1 != nil || err2 != nil || last.Sub(oldest) > changes.ReleaseWithin
+}
+
 // commandItems 写指令；方案下发的（方案那一路已经记了执行与改回）与已认作某条变更来源的（那条变更就是它）不再另列
 func (q *ChangeQuery) commandItems(ctx context.Context, in model.ChangeListQuery, fetch int, names map[int64]string) ([]model.ChangeItem, int64, error) {
 	opts := database.CommandQueryOpts{ClusterID: in.ClusterID, Actions: command.WriteActions(), Since: in.From, Until: in.To, Limit: fetch,
@@ -228,14 +264,18 @@ func (q *ChangeQuery) planItems(ctx context.Context, in model.ChangeListQuery, s
 		item := model.ChangeItem{At: database.Stamp(st.At), Entity: changeEntity(st.TargetKey), Detail: detail, Source: changes.SourceAtlHyper, Origin: changes.OriginAtlHyper}
 		switch st.Status {
 		case model.PlanWatching:
-			if st.Code == model.PlanCodeRolloutDone {
-				continue // 滚动完成那一步状态也是观察中：方案执行按执行完成那一步记
+			if model.PlanWatchMarker(st.Code) {
+				continue // 标记步（滚动完成、等控制器）状态也是观察中：方案执行按执行完成那一步记
 			}
 			item.ID, item.Kind = "plan:"+st.PlanID+":executed", changes.KindPlanExecuted
 			if in.WithActor {
 				item.Actor = st.ApprovedBy
 			}
 		case model.PlanRolledBack:
+			if st.Code != "" {
+				total--
+				continue // 改回之后接着看的那几步状态也是已改回：改回只按改回去完成那一步记
+			}
 			item.ID, item.Kind = "plan:"+st.PlanID+":rolled_back", changes.KindPlanRolledBack
 		default:
 			continue
@@ -285,6 +325,9 @@ func eventItem(e database.ChangeEvent, withActor bool) model.ChangeItem {
 	}
 	if !json.Valid(item.Detail) {
 		item.Detail = json.RawMessage("{}")
+	}
+	if item.Kind == changes.KindRollout {
+		item.Version = changes.VersionOf(item.Detail)
 	}
 	if withActor {
 		item.Actor = e.Actor

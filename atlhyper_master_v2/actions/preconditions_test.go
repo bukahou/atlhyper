@@ -16,8 +16,8 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// goodFindings 有证实了的判断、把握 0.9 的结构化结论：自动执行的依据够
-const goodFindings = `{"summary":"s","rootCause":{"statement":"r"},"confirmed":[{"statement":"内存超限","basis":"最近 1 小时重启 3 次"}],"ruledOut":[],"open":[],"confidence":0.9}`
+// goodFindings 有证实了的判断（db、web 各一条，对得到改的对象）、把握 0.9 的结构化结论：自动执行的依据够
+const goodFindings = `{"summary":"s","rootCause":{"statement":"r"},"confirmed":[{"statement":"内存超限","basis":"最近 1 小时重启 3 次","entityKey":"data/deployment/db","key":"oom-kill"},{"statement":"连接池卡住","basis":"最近 1 小时没有新连接","entityKey":"data/deployment/web","key":"stuck-pool"}],"ruledOut":[],"open":[],"confidence":0.9}`
 
 // scaleAllowlist 3 档、白名单里有 data 命名空间 Deployment 的调副本与重启，一份报告最多自己执行一条
 func scaleAllowlist() PlanPolicy {
@@ -211,7 +211,7 @@ func TestAuto_HeldDoesNotUseQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.svc.wg.Wait()
-	list, _ := h.svc.List(context.Background(), "c1", "inc-1")
+	list, _ := plansIn(h.svc, context.Background(), "c1", "inc-1")
 	status := map[string]string{}
 	for _, p := range list {
 		status[p.Title] = p.Status

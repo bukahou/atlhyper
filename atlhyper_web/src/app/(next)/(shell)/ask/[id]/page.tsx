@@ -17,7 +17,7 @@ import { useChatStream } from "@/hooks/useChatStream";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { useAuthStore } from "@/store/authStore";
-import { aiChatReadinessQuery, conversationListQuery, conversationMessagesQuery, deleteConversationMutation } from "@/queries/ai-chat";
+import { conversationListQuery, conversationMessagesQuery, deleteConversationMutation } from "@/queries/ai-chat";
 import { AnswerFigure } from "@/ui/ask/AnswerFigure";
 import { AnswerActions, RefsAside } from "@/ui/ask/AnswerRefs";
 import { AskBox } from "@/ui/ask/AskBox";
@@ -33,6 +33,7 @@ import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { AccessPending } from "@/ui/states/Connection";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 import { Locked, LockedAction } from "@/ui/states/Locked";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
@@ -51,6 +52,7 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
           </span>
         )}
         {first ? <h1>{turn.question}</h1> : <h2 className="th-follow">{turn.question}</h2>}
+        {turn.questionRedacted > 0 && <p className="xs mut2">{fill(s.questionRedacted, { n: turn.questionRedacted })}</p>}
         <p className="th-meta">{turn.steps.length > 0 ? fill(s.meta, { time: shortDateTime(turn.at, now), n: turn.steps.length }) : fill(s.metaNoTools, { time: shortDateTime(turn.at, now) })}</p>
       </div>
       {turn.steps.length > 0 && (
@@ -113,10 +115,10 @@ export default function AskThreadPage() {
   const ready = useSessionReady();
   const accessFailed = useAuthStore((st) => st.meFailures > 0);
   const canChat = can("ai.chat");
-  const readiness = useQuery(aiChatReadinessQuery(canChat));
-  const chatReady = canChat && readiness.data?.chatReady === true;
-  const history = useQuery(conversationMessagesQuery(convId, chatReady));
-  const list = useQuery(conversationListQuery(chatReady));
+  const history = useQuery(conversationMessagesQuery(convId, canChat));
+  const list = useQuery(conversationListQuery(canChat));
+  // 只有后端说了没分配模型才不给问；列表没取到时照常给问
+  const notReady = list.data?.chatReady === false;
   const { clusterId } = useCurrentCluster();
   const { stream, sendAndStream, stopStreaming } = useChatStream(clusterId);
   const title = list.data?.conversations.find((c) => c.id === convId)?.title ?? s.crumb;
@@ -130,7 +132,7 @@ export default function AskThreadPage() {
   const turns = turnsOf(messages);
   if (mine && mine.messagesWhileStreaming && turns.length > 0) {
     const last = turns[turns.length - 1];
-    turns[turns.length - 1] = { ...liveTurn(last.question, last.at, mine.segments), key: last.key };
+    turns[turns.length - 1] = { ...liveTurn(last, mine.segments), key: last.key };
   }
   // 出错按后端给的码出当前语言的说明（不显示后端那句中文兜底）
   const errorSeg = mine?.segments.find((x) => x.type === "error");
@@ -147,11 +149,11 @@ export default function AskThreadPage() {
   // 从新建调查页带过来的问题：消息历史取到后发一次
   const sent = useRef(false);
   useEffect(() => {
-    if (sent.current || convId === null || !chatReady || !history.isSuccess) return;
+    if (sent.current || convId === null || !canChat || !history.isSuccess) return;
     sent.current = true;
     const q = takePendingQuestion(String(convId));
     if (q) sendAndStream(convId, q, history.data ?? []);
-  }, [convId, chatReady, history.isSuccess, history.data, sendAndStream]);
+  }, [convId, canChat, history.isSuccess, history.data, sendAndStream]);
 
   if (!ready) {
     return (
@@ -186,7 +188,11 @@ export default function AskThreadPage() {
           </div>
         )}
         {convId === null || (history.isSuccess && turns.length === 0 && !mine) ? (
-          history.isPending ? <Skeleton width="60%" /> : <div className="empty">{s.thread.notFound}</div>
+          <div className="empty">{s.thread.notFound}</div>
+        ) : history.isPending ? (
+          <Skeleton width="60%" />
+        ) : !history.data && turns.length === 0 ? (
+          <div className="card"><LoadFailed query={history} /></div>
         ) : (
           turns.map((turn, i) => <Turn key={turn.key} turn={turn} first={i === 0} live={!!mine?.streaming && i === turns.length - 1} />)
         )}
@@ -198,12 +204,13 @@ export default function AskThreadPage() {
         {mine?.stats && !mine.streaming && (
           <p className="th-meta">{fill(s.thread.usage, { rounds: mine.stats.rounds, tools: mine.stats.totalToolCalls, tokens: mine.stats.inputTokens + mine.stats.outputTokens })}</p>
         )}
-        {convId !== null && (
+        {/* 历史没取到时不给接着问：问了会接在看不见的上文后面 */}
+        {convId !== null && !history.isError && (
           <AskBox
             className="float"
-            placeholder={s.followUp}
+            placeholder={notReady ? s.notReady : s.followUp}
             busy={!!mine?.streaming}
-            disabled={!chatReady}
+            disabled={notReady || history.isPending}
             onSend={(q) => sendAndStream(convId, q, history.data ?? [])}
             onStop={stopStreaming}
           />

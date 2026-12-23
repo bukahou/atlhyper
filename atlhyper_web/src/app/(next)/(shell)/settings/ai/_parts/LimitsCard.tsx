@@ -33,6 +33,8 @@ export function LimitsCard({ autonomy, canWrite, onEditAllowlist }: { autonomy: 
           <dd>{fill(l.roundsValue, { rounds: lim.maxRounds, tools: lim.maxToolsPerRound })}</dd>
           <dt>{l.timeout}</dt>
           <dd>{fill(l.timeoutValue, { n: lim.toolTimeoutSeconds })}</dd>
+          <dt>{l.parallel}</dt>
+          <dd>{fill(l.parallelValue, { n: lim.maxAutoInvestigations })}</dd>
           <dt>{l.chat}</dt>
           <dd>{lim.chatMinLevel === 0 ? l.chatAll : fill(l.chatValue, { level })}</dd>
           <dt>{l.targets}</dt>

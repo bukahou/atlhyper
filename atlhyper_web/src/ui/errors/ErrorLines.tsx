@@ -10,6 +10,7 @@ import type { CodeTarget } from "@/api/code";
 import { useI18n } from "@/i18n/context";
 import { codeSnippetQuery } from "@/queries/code";
 import { messageIndent } from "./detail";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 /** 出错的那一行前后各几行 */
 const AROUND = 5;
@@ -22,7 +23,7 @@ export function ErrorLines({ clusterId, target, path, line, exact, message }: { 
   if (!s || s.withheld) {
     return (
       <>
-        <p className="ed-note">{q.isPending ? x.loading : s?.withheld ? x.withheld : x.failed}</p>
+        <p className="ed-note">{q.isPending ? x.loading : s?.withheld ? x.withheld : <LoadFailed query={q} line what={x.failed} />}</p>
         {message && <p className="ed-msg">{message}</p>}
       </>
     );

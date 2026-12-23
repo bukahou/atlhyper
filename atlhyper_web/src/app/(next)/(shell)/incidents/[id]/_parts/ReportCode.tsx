@@ -1,15 +1,13 @@
 "use client";
 
 /**
- * 调查报告里的代码三栏：
+ * 调查报告里的代码位置与新旧判断（修改建议在主卡，见 FixSection）：
  * - 代码位置：「路径:起–止 @短提交」链到那几行、角色、说明与依据；有 code.read 时可以点开看那几行（只读这个服务的代码来源）
  * - 新引入还是旧问题：交报告时后端存下的判断与三个时刻；有 code.read 与 traces.read 时再取现在的判断，结论不同时标「报告之后又有变化」
- * - 代码修改建议：标题、理由、位置链接、建议的写法（标明建议、未编译未测试，带复制）
- * 以前的报告没有这三栏：一栏也不画。
+ * 以前的报告没有这两栏：一栏也不画。
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
 import type { IncidentInvestigation } from "@/api/aiops";
 import type { CodeTarget } from "@/api/code";
 import { useCan } from "@/hooks/useCan";
@@ -27,7 +25,6 @@ import { Locked } from "@/ui/states/Locked";
 type Findings = IncidentInvestigation["findings"];
 type Origin = NonNullable<Findings["codeOrigin"]>;
 type Location = NonNullable<Findings["codeLocations"]>[number];
-type Fix = NonNullable<Findings["codeFixes"]>[number];
 
 /** 代码位置的写法：路径:起–止 @短提交 */
 function useAt() {
@@ -45,12 +42,10 @@ function targetOf(origin: Origin | undefined, repo: string, revision?: string): 
 
 export function ReportCode({ f }: { f: Findings }) {
   const locations = f.codeLocations ?? [];
-  const fixes = f.codeFixes ?? [];
   return (
     <>
       {locations.length > 0 && <Locations items={locations} origin={f.codeOrigin} />}
       {f.codeOrigin && <ReportOrigin o={f.codeOrigin} />}
-      {fixes.length > 0 && <Fixes items={fixes} />}
     </>
   );
 }
@@ -119,40 +114,6 @@ function ReportOrigin({ o }: { o: Origin }) {
         </p>
       )}
       <OriginMoments o={o.origin} />
-    </section>
-  );
-}
-
-function Fixes({ items }: { items: Fix[] }) {
-  const { t } = useI18n();
-  const x = t.ui.codeLocate.report;
-  const at = useAt();
-  const copy = (text: string) =>
-    navigator.clipboard.writeText(text).then(
-      () => toast.success(x.copied),
-      () => toast.error(x.copyFailed),
-    );
-  return (
-    <section className="inv-next">
-      <h3>{x.fixes}</h3>
-      <ol>
-        {items.map((f) => (
-          <li key={f.key}>
-            <b>{f.title}</b>
-            <small>{f.rationale}</small>
-            <a className="mono xs" href={f.url} target="_blank" rel="noreferrer">{at(f)}</a>
-            {f.suggestion && (
-              <>
-                <span className="row wrap xs mut2">
-                  {x.suggestion}
-                  <Btn small onClick={() => copy(f.suggestion ?? "")}>{x.copy}</Btn>
-                </span>
-                <pre className="inv-suggest">{f.suggestion}</pre>
-              </>
-            )}
-          </li>
-        ))}
-      </ol>
     </section>
   );
 }

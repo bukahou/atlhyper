@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
@@ -59,7 +60,9 @@ type memConvRepo struct {
 func (memConvRepo) GetByID(_ context.Context, id int64) (*database.AIConversation, error) {
 	return &database.AIConversation{ID: id}, nil
 }
-func (memConvRepo) Update(context.Context, *database.AIConversation) error { return nil }
+func (memConvRepo) RecordActivity(context.Context, int64, database.AIConversationUsage, time.Time) error {
+	return nil
+}
 
 func runChatLoop(t *testing.T, rounds ...[]*llm.Chunk) ([]*ChatChunk, *usageProviderRepo, *memMsgRepo) {
 	t.Helper()

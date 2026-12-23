@@ -189,30 +189,39 @@ func TestChatStream_RefusalIsError(t *testing.T) {
 	}
 }
 
-func TestChatStream_TruncatedToolUseIsError(t *testing.T) {
-	api := &fakeMessagesAPI{events: []string{
-		messageStart(10, 0, 0),
-		`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_01","name":"get_pods","input":{}}}`,
-		`{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"namespace\":\"def"}}`,
-		`{"type":"content_block_stop","index":0}`,
-		messageDelta("max_tokens", 32000, ""),
-		messageStop,
-	}}
-	ch, err := newTestClient(t, api).ChatStream(context.Background(), &llm.Request{
-		Messages: []llm.Message{{Role: "user", Content: "q"}},
-		Tools:    []llm.ToolDefinition{{Name: "get_pods"}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	chunks := drain(t, ch)
-	for _, c := range chunks {
-		if c.Type == llm.ChunkToolCall {
-			t.Errorf("截断的工具调用参数不完整，不应执行: %+v", c.ToolCall)
-		}
-	}
-	if last := chunks[len(chunks)-1]; last.Type != llm.ChunkError {
-		t.Errorf("输出到上限且含工具调用时应报错: %+v", last)
+// 写到一半被截断（到了输出上限，或上下文窗口满了）：参数是半截的，调用不交出去；按「被截断」正常收尾，不算调用失败
+func TestChatStream_TruncatedToolUseIsDropped(t *testing.T) {
+	for _, stop := range []string{"max_tokens", "model_context_window_exceeded"} {
+		t.Run(stop, func(t *testing.T) {
+			api := &fakeMessagesAPI{events: []string{
+				messageStart(10, 0, 0),
+				`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_01","name":"get_pods","input":{}}}`,
+				`{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"namespace\":\"def"}}`,
+				`{"type":"content_block_stop","index":0}`,
+				messageDelta(stop, 32000, ""),
+				messageStop,
+			}}
+			ch, err := newTestClient(t, api).ChatStream(context.Background(), &llm.Request{
+				Messages: []llm.Message{{Role: "user", Content: "q"}},
+				Tools:    []llm.ToolDefinition{{Name: "get_pods"}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			chunks := drain(t, ch)
+			for _, c := range chunks {
+				if c.Type == llm.ChunkToolCall {
+					t.Errorf("截断的工具调用参数不完整，不应交出去: %+v", c.ToolCall)
+				}
+			}
+			last := chunks[len(chunks)-1]
+			if last.Type != llm.ChunkDone || last.FinishReason != llm.FinishLength {
+				t.Fatalf("应以「被截断」收尾: %+v", last)
+			}
+			if last.Usage == nil || last.Usage.OutputTokens != 32000 {
+				t.Errorf("用量应照样带回: %+v", last.Usage)
+			}
+		})
 	}
 }
 

@@ -150,11 +150,11 @@ func (q *AIOpsQuery) moreEvidence(ctx context.Context, ev *model.LaneEvidence, c
 			warn("runtime", err)
 		}
 		ev.Sections = append(ev.Sections, chain.RuntimeSection(data, err), q.latestProfile(ctx, clusterID, lane, access))
-		if sec, ok := q.incidentProfile(ctx, c.IncidentID, lane, access); ok {
+		if sec, ok := q.incidentProfile(ctx, clusterID, c.IncidentID, lane, access); ok {
 			ev.Sections = append(ev.Sections, sec)
 		}
 	case "service":
-		if sec, ok := q.incidentProfile(ctx, c.IncidentID, lane, access); ok {
+		if sec, ok := q.incidentProfile(ctx, clusterID, c.IncidentID, lane, access); ok {
 			ev.Sections = append(ev.Sections, sec)
 		}
 	case "dependency":
@@ -212,25 +212,28 @@ func (q *AIOpsQuery) latestProfile(ctx context.Context, clusterID string, lane *
 	return chain.ProfileSection(&list.Items[0], nil, true)
 }
 
-// incidentProfile 服务 / 运行时一环：这起事件为这个服务抓的剖析（抓剖析的方案抓到的最近一次）；没有这样的方案时不出这一节。
+// incidentProfile 服务 / 运行时一环：这起事件为这个服务（同一集群、服务命名空间与环境）抓的剖析（抓剖析的方案抓到的最近一次）；没有这样的方案时不出这一节。
 // 函数名属内容级：没有 profiles.read 时只给锁住的标题
-func (q *AIOpsQuery) incidentProfile(ctx context.Context, incidentID string, lane *model.ChainLane, access model.EvidenceAccess) (model.EvidenceSection, bool) {
+func (q *AIOpsQuery) incidentProfile(ctx context.Context, clusterID, incidentID string, lane *model.ChainLane, access model.EvidenceAccess) (model.EvidenceSection, bool) {
 	if q.plans == nil || q.evidence.PlanProfiles == nil {
 		return model.EvidenceSection{}, false
 	}
-	rows, err := q.plans.List(ctx, database.ActionPlanQuery{IncidentIDs: []string{incidentID}, Statuses: []string{model.PlanSucceeded}})
+	rows, err := q.plans.List(ctx, database.ActionPlanQuery{ClusterID: clusterID, IncidentIDs: []string{incidentID}, Statuses: []string{model.PlanSucceeded}})
 	if err != nil {
 		chainLog.Warn("取证据失败，这一节写查询出错", "what", "incident_profile_plans", "lane", lane.Entity.Key, "err", err)
 		return chain.IncidentProfileSection(nil, err, true), true
 	}
-	var latest *database.ActionPlan // 同一服务抓过几次（复发后另建不了，但保险起见）取最近完成的
+	// 同一服务抓过几次（复发后另建不了，但保险起见）取最近完成的；记了环境的优先于没记的
+	var latest *database.ActionPlan
+	var latestExact bool
 	for _, r := range rows {
 		var change model.PlanChange
 		if r.Source != model.PlanSourceProfileSuggestion || json.Unmarshal([]byte(r.ChangeJSON), &change) != nil {
 			continue
 		}
-		if change.Target.Namespace == lane.Entity.Namespace && change.Service == lane.Entity.Name && (latest == nil || r.UpdatedAt.After(latest.UpdatedAt)) {
-			latest = r
+		ours, exact := profilesLane(change, lane.Entity)
+		if ours && (latest == nil || (exact && !latestExact) || (exact == latestExact && r.UpdatedAt.After(latest.UpdatedAt))) {
+			latest, latestExact = r, exact
 		}
 	}
 	if latest == nil {
@@ -245,6 +248,22 @@ func (q *AIOpsQuery) incidentProfile(ctx context.Context, incidentID string, lan
 		chainLog.Warn("取证据失败，这一节写查询出错", "what", "incident_profile", "lane", lane.Entity.Key, "err", err)
 	}
 	return chain.IncidentProfileSection(p, err, true), true
+}
+
+// profilesLane 抓剖析的改动抓的是不是这一行的服务：按服务自己的命名空间与环境认（⛔ 不按 K8s 命名空间，两者可以不同）；
+// 行没带环境时不分环境，改动没记环境（改版前建的）时算、但 exact 为假（有记了环境的那一份时用那一份）
+func profilesLane(c model.PlanChange, lane model.ChainEntity) (ours, exact bool) {
+	ns, env := c.ProfileService()
+	if c.Service != lane.Name || ns != lane.Namespace {
+		return false, false
+	}
+	switch {
+	case lane.Environment == "":
+		return true, true
+	case env == nil:
+		return true, false
+	}
+	return *env == lane.Environment, true
 }
 
 // dependencyEvidence 依赖一环：慢的调用（数据库语句按调用方取、服务接口按下游取）、调用方在最早起点前后的日志（要 logs.read）

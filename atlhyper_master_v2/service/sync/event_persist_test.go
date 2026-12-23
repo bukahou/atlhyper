@@ -198,3 +198,46 @@ func TestSync_SkipsTestToolEventSources(t *testing.T) {
 		t.Fatalf("名单为空时都落库：%+v", repo2.batches)
 	}
 }
+
+// slowEventRepo 集群 slow 的写入卡住，等 release
+type slowEventRepo struct {
+	database.ClusterEventRepository
+	entered, release chan struct{}
+}
+
+func (f *slowEventRepo) UpsertBatch(_ context.Context, events []*database.ClusterEvent) error {
+	if events[0].ClusterID == "slow" {
+		close(f.entered)
+		<-f.release
+	}
+	return nil
+}
+
+// 一个集群的事件写库卡住时，别的集群照常写
+func TestSync_SlowClusterDoesNotBlockOthers(t *testing.T) {
+	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	repo := &slowEventRepo{entered: make(chan struct{}), release: make(chan struct{})}
+	svc := NewEventPersistService(store, repo, EventPersistConfig{})
+	events := []cluster.Event{backOffEvent("nginx.1", 3, time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC), "back-off")}
+	for _, id := range []string{"slow", "c1"} {
+		if err := store.SetSnapshot(id, &cluster.ClusterSnapshot{ClusterID: id, Events: events}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, second := make(chan error, 1), make(chan error, 1)
+	go func() { first <- svc.Sync("slow") }()
+	<-repo.entered
+	go func() { second <- svc.Sync("c1") }()
+	select {
+	case err := <-second:
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Error("别的集群等住了")
+	}
+	close(repo.release)
+	if err := <-first; err != nil {
+		t.Error(err)
+	}
+}

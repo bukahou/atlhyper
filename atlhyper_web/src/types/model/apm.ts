@@ -1,9 +1,10 @@
 /**
- * APM 数据模型 — 对齐 model_v3/apm/trace.go
+ * APM 数据模型 — 对齐 model_v3/apm（trace.go / service.go / topology.go / series.go）
  *
  * 数据源: ClickHouse otel_traces 表
  * JSON tag 统一 camelCase，前端直接使用后端字段名。
  */
+import type { components } from "@/types/api.gen";
 
 // ============================================================
 // Span — otel_traces 行的领域模型
@@ -115,6 +116,9 @@ export interface TraceSummary {
   timestamp: string; // ISO 8601
 }
 
+/** 瀑布图里连着重复的几段（后端找好） */
+export type SpanRun = components["schemas"]["APMTraceDetailView"]["repeats"][number];
+
 // ============================================================
 // TraceDetail — 完整 Trace（瀑布图）
 // ============================================================
@@ -129,6 +133,8 @@ export interface TraceDetail {
 
 /** 链路详情页：加上失败与否、默认选中的一段（判法只在后端） */
 export interface TraceDetailView extends TraceDetail {
+  /** 连着重复的同一种操作：页面合成一行 */
+  repeats: SpanRun[];
   hasError: boolean;
   focusSpanId: string;
 }

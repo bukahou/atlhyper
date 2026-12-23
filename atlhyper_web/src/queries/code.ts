@@ -19,6 +19,7 @@ import {
 import type { TimeRangeParams } from "@/lib/time-range";
 import { codeSourceKeys } from "./keys";
 import { REFRESH } from "./refresh";
+import { withFields } from "@/lib/unreadable";
 
 export function codeChangesQuery(clusterId: string, p: CodeChangesParams, enabled = true) {
   return queryOptions({
@@ -72,7 +73,7 @@ export function unregisterCodeSourceMutation() {
 export function errorCodeQuery(clusterId: string, fingerprint: string, range: TimeRangeParams, enabled = true) {
   return queryOptions({
     queryKey: ["error-code", clusterId, fingerprint, range],
-    queryFn: ({ signal }) => getErrorCode(clusterId, fingerprint, range, signal),
+    queryFn: async ({ signal }) => withFields(await getErrorCode(clusterId, fingerprint, range, signal), "headline", "origin", "frames"),
     staleTime: REFRESH.slow,
     enabled: enabled && clusterId !== "" && fingerprint !== "",
   });
@@ -82,7 +83,7 @@ export function errorCodeQuery(clusterId: string, fingerprint: string, range: Ti
 export function codeSnippetQuery(clusterId: string, t: CodeTarget, path: string, line: number, around: number, enabled = true) {
   return queryOptions({
     queryKey: ["code-snippet", clusterId, t, path, line, around],
-    queryFn: ({ signal }) => getCodeSnippet(clusterId, t, path, line, around, signal),
+    queryFn: async ({ signal }) => withFields(await getCodeSnippet(clusterId, t, path, line, around, signal), "lines"),
     staleTime: Infinity,
     enabled: enabled && clusterId !== "" && path !== "" && line > 0,
   });

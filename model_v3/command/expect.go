@@ -6,7 +6,8 @@ type TargetExpect struct {
 	// UID 对象的 UID（同名删掉重建后不同）
 	UID string `json:"uid,omitempty"`
 	// Generation 对象的 metadata.generation（只在设定变化时加一，状态变化不加；HPA 改副本数也算设定变化）。
-	// ⛔ 不用 resourceVersion：它随每次状态更新变，拿它比会把正常的写指令误拒
+	// ⛔ 不带 resourceVersion：它随每次状态更新变，主控拿快照里的来比会把正常的写指令误拒。执行方自己读到、紧接着写的那一次才用它
+	// （见 Agent 的 guardedPatch）
 	Generation *int64 `json:"generation,omitempty"`
 }
 

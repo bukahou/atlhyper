@@ -48,7 +48,7 @@ func newMergeEngineOn(t *testing.T, incidentRepo database.AIOpsIncidentRepositor
 		anomalyCache:  make(map[string][]*aiops.AnomalyResult),
 		bgCtx:         context.Background(),
 	}
-	m.sm = statemachine.NewStateMachine(m.engine, incident.NewIncidentID)
+	m.sm = statemachine.NewStateMachine(smTransitions{m.engine}, incident.NewIncidentID)
 	m.sm.SetClock(func() time.Time { return m.clock })
 	m.SubscribeTransitions(func(tr aiops.IncidentTransition) {
 		if tr.Kind == aiops.TransitionCreated {

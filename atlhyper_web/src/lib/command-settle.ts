@@ -8,8 +8,8 @@
 import type { CommandStatus } from "@/api/commands";
 
 export interface CommandOutcome {
-  /** 终态；waited = 超过等待上限仍未结束（指令可能还在执行） */
-  status: "success" | "failed" | "timeout" | "waited";
+  /** 终态；unknown = 没法确认执行没执行（可能已经生效）；waited = 超过等待上限仍未结束（指令可能还在执行） */
+  status: "success" | "failed" | "timeout" | "unknown" | "waited";
   /** 失败类别（Agent 回报的 Result.Code）；⛔ 不带原始错误文字 */
   code?: string;
 }
@@ -23,7 +23,7 @@ interface WaitOptions {
   now?: () => number;
 }
 
-const TERMINAL = new Set<CommandStatus["status"]>(["success", "failed", "timeout"]);
+const TERMINAL = new Set<CommandStatus["status"]>(["success", "failed", "timeout", "unknown"]);
 
 function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -65,6 +65,8 @@ export async function waitForCommand(
 interface OutcomeTexts {
   outcomeFailed: string;
   outcomeStillRunning: string;
+  /** 没法确认执行没执行 */
+  outcomeUnknown: string;
   statuses: { failed: string; timeout: string };
   /** 失败类别 → 说明（与审计详情同一份） */
   failCodes: Record<string, string>;
@@ -77,6 +79,8 @@ export function commandOutcomeMessage(outcome: CommandOutcome, texts: OutcomeTex
       return null;
     case "waited":
       return texts.outcomeStillRunning;
+    case "unknown": // 可能已经生效：⛔ 不说「执行失败」
+      return (outcome.code && texts.failCodes[outcome.code]) || texts.outcomeUnknown;
     default:
       return texts.outcomeFailed.replace("{error}", (outcome.code && texts.failCodes[outcome.code]) || texts.statuses[outcome.status]);
   }

@@ -38,6 +38,14 @@ const (
 	CodePlanExpired ViewErrorCode = "plan_expired"
 	// CodePlanSuperseded 批准时方案来源的调查已被更新的调查取代：方案已作废，没有执行
 	CodePlanSuperseded ViewErrorCode = "plan_superseded"
+	// CodePlanIncidentRecovered 批准的那一刻方案挂的事件刚恢复：没有执行，方案留在待批准
+	CodePlanIncidentRecovered ViewErrorCode = "plan_incident_recovered"
+	// CodePlanIncidentChanged 批准的那一刻方案挂的事件刚又复发（状态变了）：没有执行，方案留在待批准
+	CodePlanIncidentChanged ViewErrorCode = "plan_incident_changed"
+	// CodePlanCommandTaken 要撤回时指令已被 Agent 取走：撤不掉，照常执行与观察
+	CodePlanCommandTaken ViewErrorCode = "plan_command_taken"
+	// CodePlanNotToVerify 要核实的方案现在不用核实：没有待核实、还没结束，或刚被别人核实过
+	CodePlanNotToVerify ViewErrorCode = "plan_not_to_verify"
 	// CodeTargetBusy 同一个对象上已经有方案在执行或观察
 	CodeTargetBusy ViewErrorCode = "target_busy"
 	// CodeArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，改动要去 git 里改
@@ -56,6 +64,8 @@ const (
 	CodePlanResultPending ViewErrorCode = "plan_result_pending"
 	// CodePostmortemState 事件还没恢复，或复盘已确认
 	CodePostmortemState ViewErrorCode = "postmortem_state"
+	// CodePostmortemEdited 现在的稿有人写过或改过，重新起草要先确认
+	CodePostmortemEdited ViewErrorCode = "postmortem_edited"
 	// CodeDrafting 这起事件的复盘正在起草
 	CodeDrafting ViewErrorCode = "drafting"
 	// CodeInternal 服务端出错（原因只进日志）

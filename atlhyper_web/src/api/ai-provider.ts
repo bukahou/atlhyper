@@ -51,21 +51,6 @@ export type AIRole = RoleBudget["role"];
 /** 改预算的请求体（只改给了的字段；fallbackProviderId 不给 = 不变，null = 清除）；类型由 api/openapi.yaml 生成 */
 export type BudgetUpdateRequest = components["schemas"]["AIRoleBudgetUpdate"];
 
-export interface AIReportItem {
-  id: number;
-  incidentId: string;
-  clusterId: string;
-  role: string;
-  trigger: string;
-  summary: string;
-  providerName: string;
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-  durationMs: number;
-  createdAt: string;
-}
-
 // ============================================================
 // API Functions
 // ============================================================
@@ -88,11 +73,6 @@ export function updateProvider(id: number, data: ProviderUpdateRequest) {
 // プロバイダー削除
 export function deleteProvider(id: number) {
   return del<{ status: string }>(`/api/v2/ai/providers/${id}`);
-}
-
-// AI 設定取得
-export function getAISettings(signal?: AbortSignal) {
-  return get<AISettings>("/api/v2/ai/settings", undefined, signal);
 }
 
 // 角色分配

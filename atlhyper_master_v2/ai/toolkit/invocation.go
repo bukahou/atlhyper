@@ -30,6 +30,7 @@ type Invocation struct {
 
 	mu         sync.Mutex
 	commandIDs []string
+	included   []string
 	narrowed   command.Narrowing
 }
 
@@ -58,6 +59,22 @@ func (i *Invocation) CommandIDs() []string {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	return slices.Clone(i.commandIDs)
+}
+
+// RecordIncluded 记下这次的结果除命中的用法之外还带了哪一类内容（用法的稳定键，如容器日志；审计写出来）
+func (i *Invocation) RecordIncluded(label string) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if !slices.Contains(i.included, label) {
+		i.included = append(i.included, label)
+	}
+}
+
+// Included 这次的结果另带了哪几类内容
+func (i *Invocation) Included() []string {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return slices.Clone(i.included)
 }
 
 // RecordNarrowed 记下这次调用的结果按名单去掉了什么（经 Agent 的结果：Agent 报的与 Master 再收窄的合计）

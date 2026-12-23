@@ -6,7 +6,8 @@ import { podReasonsZh } from "./pod-reasons";
 export const infraZh = {
   crumb: "基础设施",
   title: "基础设施",
-  desc: "节点的资源和硬件，以及集群里所有的 K8s 资源。",
+  nodesTitle: "节点",
+  nodesDesc: "每台节点的资源和硬件，用量按命名空间分。",
   tabs: {
     nodes: "节点",
     capacity: "容量",
@@ -18,6 +19,7 @@ export const infraZh = {
     events: "K8s 事件",
   },
   // 页签合计旁的「数不全」：这个页签里有不是这一轮采到的类（哪几类由后端给）
+  groupsFailed: "K8s 资源的分类没取到",
   tabGaps: {
     mark: "数不全",
     title: "数不全：{kinds}",
@@ -42,16 +44,32 @@ export const infraZh = {
     title: "节点",
     allOnline: "{total} 个 · 都在线",
     someOffline: "{total} 个 · {online} 个在线",
-    cols: { node: "节点", role: "角色", cpu: "CPU", memory: "内存", disk: "磁盘", temp: "CPU 温度", pods: "Pod", status: "状态" },
+    cols: { node: "节点", role: "角色", cpu: "CPU", memory: "内存", disk: "磁盘", temp: "CPU 温度", nic: "网卡", pods: "Pod", status: "状态" },
     roles: { "control-plane": "控制面", worker: "工作节点" } as Record<string, string>,
     status: { memory_tight: "内存吃紧", disk: "磁盘", ok: "正常", unknown: "没有读数" } as Record<string, string>,
     empty: "还没有节点的指标。",
     noReading: "—",
   },
+  // 物理网卡最近断过没有（状态、次数、时刻由后端给）：节点表的一格（tags）与节点页网络那一块的一句（lines）
+  nic: {
+    tags: { dropped: "断过 {n} 次", down: "断着", steady: "没断过", unlinked: "没连上", unknown: "不知道" },
+    window: "最近 {hours} 小时",
+    since: "{at} 起",
+    partial: "（更早的没有数据）",
+    between: "{from} 到 {to} 之间",
+    lines: {
+      dropped: "{span}断过 {n} 次，最近一次 {at}",
+      down: "{at} 断开，还没连回来；{span}断过 {n} 次",
+      steady: "{span}没断过",
+      unlinked: "没连上，{span}没变过",
+      unknown: "断没断过不知道：没有网卡断开的数据",
+    },
+    mark: "{nic} 断了 {n} 次",
+  },
   hardware: {
     title: "硬件健康",
     aside: "{checks} 项检查 · {count} 项要注意",
-    asideAllGood: "{checks} 项检查 · 都正常",
+    allGood: "硬件都正常（查了 {checks} 项：磁盘、温度、供电、风扇、降频）",
     cols: { node: "节点", part: "部件", symptom: "现象", status: "" },
     parts: { disk_await: "磁盘", cpu_temp: "CPU 温度", disk_temp: "磁盘温度", other_temp: "温度", undervolt: "供电", fan: "风扇", cpu_freq: "CPU 频率" } as Record<string, string>,
     symptoms: {
@@ -93,6 +111,7 @@ export const infraZh = {
       diskIOLvm: "这块盘是 LVM 卷，暂时取不到读写（读写计数记在卷的内核设备名上，对不上这块盘）。",
       network: "网络",
       networkSub: "主网卡，收 + 发",
+      networkMarks: "竖线是网卡断开的时刻",
       temp: "温度",
       tempSub: "CPU 传感器里最热的一个（与节点表同一个）",
       tempAvg: "每格的平均",

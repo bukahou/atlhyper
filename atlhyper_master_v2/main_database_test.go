@@ -3,6 +3,8 @@ package atlhyper_master_v2
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -188,5 +190,30 @@ func TestOpenMainDatabase_DiscardUndecryptableWithFingerprint(t *testing.T) {
 	}
 	if !strings.Contains(local.String(), "outcome=matched") || !strings.Contains(local.String(), "可以去掉这个设置") || strings.Contains(local.String(), "清掉了") {
 		t.Errorf("核对通过、什么都不清，提醒去掉开关：%s", local.String())
+	}
+}
+
+// 上次还原换到一半：启动失败并说清怎么办，⛔ 不在原位建一个空库
+func TestOpenMainDatabase_RefusesUnfinishedRestore(t *testing.T) {
+	dir := t.TempDir()
+	unfinished := filepath.Join(dir, "before-restore-20261201T000000Z.unfinished")
+	if err := os.Mkdir(unfinished, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "master.db")
+	_, err := openMainDBForTest(t, mainDBConfig(path, mainDBKeyA))
+	if err == nil || !strings.Contains(err.Error(), unfinished) {
+		t.Fatalf("应启动失败并写出原来的库在哪：%v", err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("不该建库（err=%v）", err)
+	}
+
+	// 做完的还原留下的目录不影响启动
+	if err := os.Rename(unfinished, strings.TrimSuffix(unfinished, ".unfinished")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := openMainDBForTest(t, mainDBConfig(path, mainDBKeyA)); err != nil {
+		t.Errorf("还原做完之后应照常启动：%v", err)
 	}
 }

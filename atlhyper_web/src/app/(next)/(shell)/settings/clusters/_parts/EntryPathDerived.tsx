@@ -23,7 +23,8 @@ export function EntryPathDerived({ derived }: { derived: EntryPathView["derived"
             <b className="mono">{fill(e.gateway, { namespace: g.namespace, name: g.name })}</b>
             {g.className && <span className="mut2"> · {fill(e.gatewayClass, { name: g.className })}</span>}
           </p>
-          <p className="xs mut">{fill(e.gatewayRoutes, { n: g.routes.length, hosts: g.hosts.join(", ") })}</p>
+          <p className="xs mut">{fill(e.gatewayRoutes, { n: g.routes.length, hosts: g.hosts.length })}</p>
+          <HostList hosts={g.hosts} />
           <p className={g.workload ? "xs" : "xs mut2"}>
             {g.workload ? fill(e.gatewayWorkload, { kind: g.workload.kind, namespace: g.workload.namespace, name: g.workload.name }) : (e.workloadUnknown[g.workloadUnknown] ?? g.workloadUnknown)}
           </p>
@@ -31,12 +32,26 @@ export function EntryPathDerived({ derived }: { derived: EntryPathView["derived"
       ))}
       {derived.ingresses.length > 0 && <p className="xs mut2">{e.ingressHint}</p>}
       {derived.ingresses.map((ing) => (
-        <p key={`${ing.namespace}/${ing.name}`} className="sm">
-          <span className="mono">{fill(e.ingress, { namespace: ing.namespace, name: ing.name })}</span>
-          {ing.className && <span className="mut2"> · {fill(e.ingressClass, { name: ing.className })}</span>}
-          <span className="mut"> · {ing.hosts.join(", ")}</span>
-        </p>
+        <div key={`${ing.namespace}/${ing.name}`}>
+          <p className="sm">
+            <span className="mono">{fill(e.ingress, { namespace: ing.namespace, name: ing.name })}</span>
+            {ing.className && <span className="mut2"> · {fill(e.ingressClass, { name: ing.className })}</span>}
+          </p>
+          <HostList hosts={ing.hosts} />
+        </div>
       ))}
     </div>
+  );
+}
+
+/** 域名一个一格，按宽度排成几列 */
+function HostList({ hosts }: { hosts: string[] }) {
+  if (hosts.length === 0) return null;
+  return (
+    <ul className="hosts">
+      {hosts.map((h) => (
+        <li key={h}>{h}</li>
+      ))}
+    </ul>
   );
 }

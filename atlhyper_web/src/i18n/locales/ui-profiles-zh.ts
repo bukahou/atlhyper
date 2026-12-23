@@ -26,6 +26,7 @@ export const profilesZh = {
     "profile.top_own": "占得最多的是自己的代码 {function}（{pct}%）。",
     "profile.top_lib": "占得最多的是库里的 {function}（{pct}%），自己的代码不是大头。",
   } as Record<string, string>,
+  listFailed: "抓过的剖析没取到",
   noneYet: "这个服务还没抓过剖析。",
   // 没有看剖析的权限时结论那一行：{lock} =「要『查看者』权限才能看」
   lockedLine: "剖析的结论与火焰图里有函数名和代码结构，{lock}。",

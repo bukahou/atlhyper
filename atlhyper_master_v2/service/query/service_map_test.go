@@ -321,3 +321,21 @@ func TestGetServiceMap_EntryWindow(t *testing.T) {
 		}
 	}
 }
+
+// 库名是程序随机起的数据库另给写得明白的一份（系统、编号的前几位）；库名正常的不给
+func TestServiceMap_RandomDatabase(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{APMTopology: &apm.Topology{Nodes: []apm.TopologyNode{
+		{Id: "h2:0a1b2c3d-0000-4000-8000-000000000001", Name: "h2:0a1b2c3d-0000-4000-8000-000000000001", Type: "database"},
+		{Id: "mysql:orders", Name: "mysql:orders", Type: "database"},
+	}}}}
+	got := map[string]*model.RandomDatabase{}
+	for _, n := range serviceMap(snap, nil, nil).Nodes {
+		got[n.Name] = n.RandomDatabase
+	}
+	if r := got["h2:0a1b2c3d-0000-4000-8000-000000000001"]; r == nil || r.System != "h2" || r.Short != "0a1b2c3d" {
+		t.Errorf("随机库名：%+v", r)
+	}
+	if got["mysql:orders"] != nil {
+		t.Errorf("正常的库名不另给：%+v", got["mysql:orders"])
+	}
+}

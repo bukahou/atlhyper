@@ -24,7 +24,7 @@ func auditedTarget(t *testing.T, resource, pattern, method, path, body string, h
 	t.Helper()
 	repo := &capturingAudit{records: make(chan *database.AuditLog, 1)}
 	mux := http.NewServeMux()
-	mux.HandleFunc(pattern, middleware.Audit(repo, middleware.AuditConfig{Action: "create", Resource: resource})(h))
+	mux.HandleFunc(pattern, middleware.NewAuditRecorder(repo, "").Record(middleware.AuditConfig{Action: "create", Resource: resource})(h))
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Username: "ops-admin", Level: middleware.RoleAdmin}))
 	rec := httptest.NewRecorder()
@@ -60,7 +60,7 @@ func TestSettingsCreate_RecordsAuditTarget(t *testing.T) {
 		{"静默", "notify_silence", "POST /api/v2/notify/silences", "/api/v2/notify/silences",
 			`{"clusterId":"prod","endsAt":"2026-11-15T12:00:00Z","comment":"数据库升级"}`, nh.CreateSilence, "1"},
 		{"服务账号", "service_account", "POST /api/v2/admin/service-accounts", "/api/v2/admin/service-accounts",
-			`{"name":"haro","displayName":"Haro","role":0}`, sa.Create, "41"},
+			`{"name":"chatbot","displayName":"Chatbot","role":0}`, sa.Create, "41"},
 		{"模型服务", "ai_provider", "POST /api/v2/ai/providers", "/api/v2/ai/providers",
 			`{"name":"p","provider":"openai","apiKey":"sk-abcd1234efgh5678","model":"gpt-4o"}`, providers.ProvidersHandler, "1"},
 		{"集群", "cluster", "POST /api/v2/admin/clusters", "/api/v2/admin/clusters",

@@ -13,7 +13,7 @@ import (
 )
 
 // 非重启的改动下结论时（达标、没达标要改回）记下改动生效是靠什么确认的：有 Agent 的执行回执（当场、或迟到写进指令历史）为 receipt；
-// 结果没回来、只凭对象现值是方案设的值为 current_value。判断本身仍按现值（B138）；对照：现值不是方案的值时照旧记「别处改过」、不记确认方式
+// 结果没回来、只凭对象现值是方案设的值为 current_value。达标仍按现值判；没达标而没有回执的不改回去（见 verify_test.go）；对照：现值不是方案的值时照旧记「别处改过」、不记确认方式
 func TestPlan_ConfirmedByReceiptOrCurrentValue(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -27,7 +27,7 @@ func TestPlan_ConfirmedByReceiptOrCurrentValue(t *testing.T) {
 		{"有回执、达标", nil, "", func() (int32, string) { return 2, "1Gi" }, model.PlanSucceeded, model.PlanCodeCriteriaMet, model.PlanConfirmedByReceipt},
 		{"结果没回来、现值对上、达标", fmt.Errorf("wait: %w", mq.ErrWaitTimeout), "", func() (int32, string) { return 2, "1Gi" }, model.PlanSucceeded, model.PlanCodeCriteriaMet, model.PlanConfirmedByCurrentValue},
 		{"结果没回来、迟到的回执成功、达标", fmt.Errorf("wait: %w", mq.ErrWaitTimeout), command.StatusSuccess, func() (int32, string) { return 2, "1Gi" }, model.PlanSucceeded, model.PlanCodeCriteriaMet, model.PlanConfirmedByReceipt},
-		{"结果没回来、现值对上、没达标改回", fmt.Errorf("wait: %w", mq.ErrWaitTimeout), "", func() (int32, string) { return 1, "1Gi" }, model.PlanRolledBack, "", model.PlanConfirmedByCurrentValue},
+		{"结果没回来、现值对上、没达标：不改回", fmt.Errorf("wait: %w", mq.ErrWaitTimeout), "", func() (int32, string) { return 1, "1Gi" }, model.PlanFailed, model.PlanCodeResultUnverified, ""},
 		{"有回执、没达标改回", nil, "", func() (int32, string) { return 1, "1Gi" }, model.PlanRolledBack, "", model.PlanConfirmedByReceipt},
 		{"对照：现值已被改成别的", fmt.Errorf("wait: %w", mq.ErrWaitTimeout), "", func() (int32, string) { return 2, "2Gi" }, model.PlanFailed, model.PlanCodeChangedElsewhere, ""},
 	} {
@@ -44,7 +44,7 @@ func TestPlan_ConfirmedByReceiptOrCurrentValue(t *testing.T) {
 			h.clock = h.clock.Add(11 * time.Minute)
 			available, limit := tc.after()
 			h.setSnap(takenAt(deploySnap(available, limit), h.clock, false))
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			h.svc.wg.Wait()
 			got := h.get(t, p.ID)
 			code := ""

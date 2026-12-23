@@ -90,7 +90,7 @@ func redactionSum(t *testing.T, reader *sdkmetric.ManualReader, channel string) 
 
 // 对话与 MCP 两个通道：交出去的是占位、计数 2（正文、属性各一条），审计行带计数，内存指标 +2
 func TestInvokeScrubsEgressOnChatAndMCP(t *testing.T) {
-	mcp := Caller{Actor: Actor{Kind: ActorServiceAccount, UserID: 9, Name: "haro", Level: 1}, Channel: ChannelMCP, Allow: allowAll, Via: ViaToken(3)}
+	mcp := Caller{Actor: Actor{Kind: ActorServiceAccount, UserID: 9, Name: "chatbot", Level: 1}, Channel: ChannelMCP, Allow: allowAll, Via: ViaToken(3)}
 	for _, c := range []Caller{chatAlice, mcp} {
 		audit, reader := &memAudit{}, sdkmetric.NewManualReader()
 		b := newLeakBase(t, audit, reader)

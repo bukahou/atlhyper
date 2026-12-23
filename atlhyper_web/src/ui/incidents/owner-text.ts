@@ -14,6 +14,8 @@ export interface OwnerCopy {
   notNeeded: string;
   planRecovered: string;
   planRecoveredHidden: string;
+  /** 恢复了，有达标的方案，但说不清是不是它的作用 */
+  planUnclear: string;
   atlhyper: string;
   namesSep: string;
 }
@@ -24,6 +26,7 @@ export function recoveredText(status: Incident["ownerStatus"], rec: Incident["pl
     const names = [...rec.approvedBy, ...(rec.auto ? [copy.atlhyper] : [])];
     return names.length > 0 ? fill(copy.planRecovered, { names: names.join(copy.namesSep), n: rec.plans }) : fill(copy.planRecoveredHidden, { n: rec.plans });
   }
+  if (status === "plan_unclear" && rec) return fill(copy.planUnclear, { n: rec.plans });
   if (status === "lost_closed") return copy.lostClosed;
   if (status === "not_needed") return copy.notNeeded;
   return status === "self_recovered" ? copy.selfRecovered : copy.none;
@@ -37,9 +40,10 @@ export function planTimelineText(
   someone: string,
 ): string | null {
   if (!x.plan) return null;
-  const key = x.kind === "plan_approved" && x.plan.auto ? "plan_approved_auto" : x.kind;
+  const key = x.plan.auto && copy[`${x.kind}_auto`] ? `${x.kind}_auto` : x.kind;
   // 抓剖析（只读）没有观察、没有达标：有它自己的说法时用它
-  const template = (x.plan.change === "capture_profile" && copy[`${key}_capture`]) || copy[key];
+  // 有没有执行回执分开写：没有回执的不写成执行完成
+  const template = (x.plan.change === "capture_profile" && copy[`${key}_capture`]) || copy[`${key}_${x.plan.execution}`] || copy[key];
   if (!template) return null;
   return fill(template, { actor: x.actor || someone, change: changes[x.plan.change] ?? x.plan.change, object: `${x.plan.namespace}/${x.plan.name}` });
 }

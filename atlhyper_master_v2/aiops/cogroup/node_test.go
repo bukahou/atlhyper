@@ -16,7 +16,7 @@ func TestNode_AnchorIsRepresentativeWhateverTheOrder(t *testing.T) {
 	tr := NewTracker()
 	tr.SetExclude(func(string, string) bool { return true }) // 已挂到因果源头下的也归进节点组
 	t0 := time.Date(2026, 12, 9, 9, 3, 34, 0, time.UTC)
-	if c := tr.Observe(nodeOpened("inc-pod-a", "geass/deployment/a", t0)); c != nil {
+	if c := tr.Observe(nodeOpened("inc-pod-a", "shop/deployment/a", t0)); c != nil {
 		t.Fatalf("节点那一起还没来，先不成组：%+v", c)
 	}
 	if h := tr.Hold("inc-pod-a"); h.GroupID != "" || !h.Until.Equal(t0.Add(time.Duration(model.NodeGroupWaitSeconds)*time.Second)) {
@@ -33,7 +33,7 @@ func TestNode_AnchorIsRepresentativeWhateverTheOrder(t *testing.T) {
 	if h := tr.Hold("inc-pod-a"); h.GroupID != "inc-node" || h.Representative {
 		t.Errorf("组员不查：%+v", h)
 	}
-	c = tr.Observe(nodeOpened("inc-svc", "haro/service/c", t0.Add(90*time.Second)))
+	c = tr.Observe(nodeOpened("inc-svc", "chat/service/c", t0.Add(90*time.Second)))
 	if c == nil || c.GroupID != "inc-node" || len(c.Assigned) != 1 {
 		t.Errorf("之后开立的加入：%+v", c)
 	}

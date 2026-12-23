@@ -25,6 +25,7 @@ export function InvestigationHistory({ history }: { history: IncidentInvestigati
             </span>
             <b>{h.rootCause}</b>
             {h.structured ? <span className="xs mut2"> · {fill(s.confidence, { pct: Math.round(h.confidence * 100) })}</span> : <span className="xs mut2"> · {s.historyLegacy}</span>}
+            {h.outdated && <span className="xs mut2"> · {s.historyOutdated[h.outdated]}</span>}
             {h.note && <small>{fill(s.historyNote, { note: h.note })}</small>}
           </li>
         ))}

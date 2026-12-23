@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adviceNote, adviceWrittenAt, otherAdviceMode, type AdviceTexts } from "./advice";
+import { adviceNote, adviceWrittenAt, conclusionNote, type AdviceTexts } from "./advice";
 
 const texts: AdviceTexts = {
   writtenAt: "{time} 写的",
@@ -27,19 +27,25 @@ describe("adviceNote", () => {
     expect(adviceWrittenAt({ startedAt: "2026-12-08T02:20:00Z" }, texts, fmt)).toBe("<2026-12-08T02:20:00Z> 写的");
     expect(adviceWrittenAt({ startedAt: "" }, texts, fmt)).toBe("");
   });
+
+  it("按取证据的时刻写，不按写完的时刻", () => {
+    const x = { startedAt: "2026-12-08T02:31:00Z", evidenceAt: "2026-12-08T02:20:00Z", adviceStatus: "closed" as const };
+    expect(adviceNote(x, texts, fmt)).toBe("这是 <2026-12-08T02:20:00Z> 时的建议；事件之后已关闭");
+  });
 });
 
-describe("otherAdviceMode", () => {
-  const p = (change: boolean) => ({ change: change ? {} : null });
-  it("调查结论已出：建议已在调查卡的「下一步」里逐条列出，这里只留一句指过去的话", () => {
-    expect(otherAdviceMode({ status: "done", proposals: [p(false), p(true)] })).toBe("pointer");
+describe("conclusionNote", () => {
+  const asOf = { recovered: "{time} 没查完就恢复了", recurred: "{time} 没查完就又一轮", earlier_round: "上一轮 {time}，{since} 起新的一轮" };
+  const x = { startedAt: "2026-12-08T02:31:00Z", evidenceAt: "2026-12-08T02:20:00Z", adviceChangedAt: "2026-12-08T02:29:00Z" };
+
+  it("查的时候就变了的先说这个，再说是不是上一轮的", () => {
+    expect(conclusionNote({ ...x, outdated: "recovered", adviceStatus: "recovered" }, asOf, fmt)).toBe("<2026-12-08T02:20:00Z> 没查完就恢复了");
+    expect(conclusionNote({ ...x, outdated: "recurred", adviceStatus: "earlier_round" }, asOf, fmt)).toBe("<2026-12-08T02:20:00Z> 没查完就又一轮");
+    expect(conclusionNote({ ...x, outdated: "", adviceStatus: "earlier_round" }, asOf, fmt)).toBe("上一轮 <2026-12-08T02:20:00Z>，<2026-12-08T02:29:00Z> 起新的一轮");
   });
-  it("结论没出（进行中、失败、没调查）时照旧逐条列", () => {
-    expect(otherAdviceMode({ status: "running", proposals: [p(false)] })).toBe("list");
-    expect(otherAdviceMode({ status: "failed", proposals: [p(false)] })).toBe("list");
-  });
-  it("没有没法直接执行的建议：什么都不出", () => {
-    expect(otherAdviceMode({ status: "done", proposals: [p(true)] })).toBe("none");
-    expect(otherAdviceMode(undefined)).toBe("none");
+
+  it("还是这一轮、查完之后才恢复的不说", () => {
+    expect(conclusionNote({ ...x, outdated: "", adviceStatus: "current" }, asOf, fmt)).toBe("");
+    expect(conclusionNote({ ...x, outdated: "", adviceStatus: "recovered" }, asOf, fmt)).toBe("");
   });
 });

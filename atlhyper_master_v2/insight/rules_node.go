@@ -43,6 +43,8 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 	cutoff := now.Add(-RecentTerminationWindow)
 	restarting := mostRestartedRecently(pods, cutoff)
 
+	nic := nicPhrase(node.NIC)
+
 	switch node.Status.Code {
 	case model.NodeStatusMemoryTight:
 		out.Tone = node.Status.Tone
@@ -62,9 +64,16 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 		out.Headline = model.NewPhrase(CodeNodeNoReading, nil)
 	default:
 		out.Headline = model.NewPhrase(CodeNodeOK, nil)
+		if nic != nil { // 断过网卡时不说「一切正常」
+			out.Headline, nic = *nic, nil
+			out.Tone = model.ToneWarn
+		}
 		out.Detail = append(out.Detail, model.NewPhrase(CodeNodeUsage, map[string]any{"cpuPct": round1(node.CPU.UsagePct), "memoryPct": round1(node.Memory.UsagePct)}))
 	}
 
+	if nic != nil {
+		out.Detail = append(out.Detail, *nic)
+	}
 	if restarting != nil {
 		out.Detail = append(out.Detail, restarting.phrase(CodeNodePodRestartedAt, CodeNodePodRestarting))
 		// 其余的分两种说（只数没结束的 Pod，与节点表的 Pod 数同一口径）：近期也重启过几个、近期没重启过几个
@@ -107,4 +116,25 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 		out.Detail = append(out.Detail, model.NewPhrase(CodeNodeHardwareOK, nil))
 	}
 	return out
+}
+
+// nicPhrase 网卡断着、最近断过时的一句（点名最近断的那块）；没断过、不知道时为 nil
+func nicPhrase(v model.NodeNICView) *model.Phrase {
+	var last *model.NICView
+	for i := range v.NICs {
+		n := &v.NICs[i]
+		if n.State == v.State && n.LastDropAt != nil && (last == nil || n.LastDropAt.After(*last.LastDropAt)) {
+			last = n
+		}
+	}
+	if last == nil {
+		return nil
+	}
+	params := map[string]any{"nic": last.Name, "lastAt": last.LastDropAt.UTC().Format(time.RFC3339)}
+	code := CodeNodeNICDown
+	if v.State == model.NICDropped {
+		code, params["count"] = CodeNodeNICDropped, last.Drops
+	}
+	p := model.NewPhrase(code, params)
+	return &p
 }

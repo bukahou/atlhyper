@@ -225,6 +225,7 @@ type NodeMetricsView struct {
 	FinishedPods int              `json:"finishedPods"` // 这个节点上已结束的 Pod（Succeeded / Failed，K8s 还没清掉）
 	Series       *NodeUsageSeries `json:"series"`       // 最近 1 小时每分钟一点；没有时序时为 null
 	Status       ViewStatus       `json:"status"`       // code：memory_tight / disk / ok / unknown
+	NIC          NodeNICView      `json:"nic"`          // 物理网卡最近断过没有
 }
 
 // NodeUsageSeries 节点 CPU 与内存的使用率时序（百分比，按时间先后）

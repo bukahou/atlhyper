@@ -16,6 +16,7 @@ import {
 } from "@/api/cluster-registry";
 import { adminKeys } from "./keys";
 import { REFRESH } from "./refresh";
+import { listField } from "@/lib/unreadable";
 
 /** 让注册表重新取数。不等它取完：写操作已经成功，按钮不必为了刷新继续转圈 */
 function invalidateRegistry(client: QueryClient): void {
@@ -32,7 +33,7 @@ function invalidateRegistry(client: QueryClient): void {
 export function clusterRegistryQuery(canManageClusters: boolean) {
   return queryOptions({
     queryKey: adminKeys.clusterRegistry(),
-    queryFn: async ({ signal }) => (await getClusterRegistry(signal)).data.data ?? [],
+    queryFn: async ({ signal }) => listField((await getClusterRegistry(signal)).data.data),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: canManageClusters,

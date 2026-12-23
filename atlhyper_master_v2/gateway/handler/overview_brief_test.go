@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -49,7 +50,8 @@ func TestOverviewBrief_Responses(t *testing.T) {
 	full := &model.OverviewBrief{State: model.BriefStateIncident, Pill: model.BriefPillIncident, Since: &since, GeneratedAt: "2026-11-30T05:32:00Z", Basis: []string{"metrics"},
 		Tone: model.ToneCrit, Title: model.NewPhrase(insight.CodeBriefIncidentPlain, map[string]any{"subject": "checkout"}), Body: []model.Phrase{phrase},
 		IncidentID: &id, Suggestions: []model.Phrase{model.NewPhrase(insight.CodeAskHowToFix, nil)}, Minutes: []string{"2026-11-30T05:31:00Z", "2026-11-30T05:32:00Z"},
-		KPIs: []model.BriefKPI{{Key: "rps", Value: &v, Unit: "rps", Tone: model.ToneOK, Note: phrase, Series: []*float64{&v, nil}}}, Unavailable: []string{model.BriefPartRisk}}
+		KPIs: []model.BriefKPI{{Key: "rps", Value: &v, Unit: "rps", Tone: model.ToneOK, Note: phrase, Series: []*float64{&v, nil}}}, Unavailable: []string{model.BriefPartRisk},
+		Anomalies: &model.BriefAnomalies{Items: []model.BriefEntity{{Type: "ingress", Namespace: "shop", Name: "web-80", Host: "shop.example.com"}}, More: 2}}
 	for name, c := range map[string]struct {
 		query string
 		b     *fakeBriefer
@@ -84,5 +86,18 @@ func TestOverviewBrief_InvestigationByPermission(t *testing.T) {
 		if b.withInvestigation != c.want {
 			t.Errorf("level %d：%v", c.level, b.withInvestigation)
 		}
+	}
+}
+
+// 集群还没有数据时给 no_snapshot（与别的接口一样）：页面据此写「还没有数据」，不写成没取到
+func TestOverviewBrief_NotReadyCode(t *testing.T) {
+	rec := httptest.NewRecorder()
+	NewOverviewBriefHandler(&fakeBriefer{err: insight.ErrNotReady}).Brief(rec, httptest.NewRequest(http.MethodGet, "/api/v2/overview/brief?cluster_id=c1", nil))
+	var body ViewError
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if rec.Code != http.StatusNotFound || body.Code != CodeNoSnapshot {
+		t.Errorf("%d %+v", rec.Code, body)
 	}
 }

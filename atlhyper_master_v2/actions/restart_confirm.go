@@ -16,9 +16,12 @@ import (
 //
 // 都没有（结果没回来、主控重启后接着观察、指令历史查不到或查出错）时为 false
 func (s *PlanService) restartConfirmed(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) bool {
-	if s.hasReceipt(plan) {
-		return true
-	}
+	got, _ := s.hasReceipt(plan)
+	return got || restartSeen(plan, snap)
+}
+
+// restartSeen 对象名下这一轮采到的 Pod 里有建于下发之后的
+func restartSeen(plan *model.ActionPlan, snap *cluster.ClusterSnapshot) bool {
 	if issuedAt := lastIssueAt(plan); !issuedAt.IsZero() && snap != nil && snap.OwnedPodsCollected(plan.Change.Target.Kind) {
 		pods, _ := serviceresolve.Of(snap).PodsOwnedBy(plan.Change.Target.Namespace, plan.Change.Target.Kind, plan.Change.Target.Name)
 		for _, p := range pods {
@@ -30,12 +33,29 @@ func (s *PlanService) restartConfirmed(plan *model.ActionPlan, snap *cluster.Clu
 	return false
 }
 
-// hasReceipt 这次改动有没有 Agent 的执行回执：进观察那一步是带指令号的执行成功，或指令历史里之后记了成功（迟到的回执）
-func (s *PlanService) hasReceipt(plan *model.ActionPlan) bool {
+// hasReceipt 这次改动有没有 Agent 的执行回执：进观察那一步是带指令号的执行成功，或指令历史里之后记了成功（迟到的回执）。
+// 没查到、而查历史出过错时一并返回错误（说不上有没有）
+func (s *PlanService) hasReceipt(plan *model.ActionPlan) (bool, error) {
 	if watchEntryCode(plan) == "" && watchEntryCommand(plan) != "" {
-		return true
+		return true, nil
 	}
 	return s.anyCommandSucceeded(plan)
+}
+
+// lateFailure 进观察时没有执行回执的方案，那条指令后来在历史里记了失败、或其实没交给过 Agent：返回指令号与该记的说明代码；没有时 code 为空串
+func (s *PlanService) lateFailure(plan *model.ActionPlan) (cmdID, code string) {
+	if watchEntryCode(plan) == "" {
+		return "", "" // 等到成功的回执才进的观察
+	}
+	cmdID, _ = lastIssued(plan)
+	prev, failCode := s.previousOutcome(plan.ID, cmdID)
+	switch prev {
+	case prevFailed:
+		return cmdID, failCode
+	case prevNotTaken:
+		return cmdID, model.PlanCodeNotDelivered
+	}
+	return "", ""
 }
 
 // confirmedBy 非重启的改动下结论时（达标、没达标要改回），改动生效靠什么确认的：现值是方案设的值、有执行回执为 receipt，
@@ -47,13 +67,13 @@ func (s *PlanService) confirmedBy(plan *model.ActionPlan, snap *cluster.ClusterS
 	if match, known := currentMatches(snap, plan.Change); !known || !match {
 		return ""
 	}
-	if s.hasReceipt(plan) {
+	if got, _ := s.hasReceipt(plan); got {
 		return model.PlanConfirmedByReceipt
 	}
 	return model.PlanConfirmedByCurrentValue
 }
 
-// watchEntryCode / watchEntryCommand 最后一次进入观察那一步（滚动完成那一步不算）的说明代码与指令号
+// watchEntryCode / watchEntryCommand 最后一次进入观察那一步（标记步不算）的说明代码与指令号
 func watchEntryCode(plan *model.ActionPlan) string {
 	if st := watchEntryStep(plan); st != nil {
 		return st.Code
@@ -70,7 +90,7 @@ func watchEntryCommand(plan *model.ActionPlan) string {
 
 func watchEntryStep(plan *model.ActionPlan) *model.PlanStep {
 	for i := len(plan.Steps) - 1; i >= 0; i-- {
-		if st := &plan.Steps[i]; st.Status == model.PlanWatching && st.Code != model.PlanCodeRolloutDone {
+		if st := &plan.Steps[i]; st.Status == model.PlanWatching && !model.PlanWatchMarker(st.Code) {
 			return st
 		}
 	}
@@ -90,11 +110,13 @@ func lastIssueAt(plan *model.ActionPlan) time.Time {
 	return at
 }
 
-// anyCommandSucceeded 这个方案步骤里记过的指令，指令历史里有没有哪条记了成功；没接上指令历史、查不到、查出错都按没有算
-func (s *PlanService) anyCommandSucceeded(plan *model.ActionPlan) bool {
+// anyCommandSucceeded 这个方案步骤里记过的指令，指令历史里有没有哪条记了成功；没接上指令历史、查不到的按没有算，
+// 没找到成功的、又有查出错的一并返回错误
+func (s *PlanService) anyCommandSucceeded(plan *model.ActionPlan) (bool, error) {
 	if s.records == nil {
-		return false
+		return false, nil
 	}
+	var failed error
 	ctx, cancel := context.WithTimeout(s.ctx, 10*time.Second)
 	defer cancel()
 	seen := map[string]bool{}
@@ -105,12 +127,13 @@ func (s *PlanService) anyCommandSucceeded(plan *model.ActionPlan) bool {
 		seen[st.CommandID] = true
 		row, err := s.records.GetByCommandID(ctx, st.CommandID)
 		if err != nil {
-			log.Warn("查指令历史失败，按没有回执算", "plan", plan.ID, "command", st.CommandID, "err", err)
+			log.Warn("查指令历史失败", "plan", plan.ID, "command", st.CommandID, "err", err)
+			failed = err
 			continue
 		}
 		if row != nil && row.Status == command.StatusSuccess {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, failed
 }

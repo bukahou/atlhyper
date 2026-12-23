@@ -29,7 +29,7 @@ func TestAudit_DeniedRequestBodyIsNotRead(t *testing.T) {
 	repo := &recordingAuditRepo{records: make(chan *database.AuditLog, 1)}
 	read := false
 	body := &trackingReader{Reader: strings.NewReader(`{"name":"x"}`), onRead: func() { read = true }}
-	h := Audit(repo, AuditConfig{Action: "update", Resource: "user"})(func(w http.ResponseWriter, _ *http.Request) {
+	h := NewAuditRecorder(repo, "").Record(AuditConfig{Action: "update", Resource: "user"})(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 	})
 	req := httptest.NewRequest(http.MethodPost, "/api/v2/user/update-role", io.NopCloser(body))
@@ -50,7 +50,7 @@ func TestAudit_DeniedRequestBodyIsNotRead(t *testing.T) {
 // 处理函数读了多少就记多少（脱敏后）
 func TestAudit_RecordsBodyTheHandlerRead(t *testing.T) {
 	repo := &recordingAuditRepo{records: make(chan *database.AuditLog, 1)}
-	h := Audit(repo, AuditConfig{Action: "update", Resource: "user"})(func(w http.ResponseWriter, r *http.Request) {
+	h := NewAuditRecorder(repo, "").Record(AuditConfig{Action: "update", Resource: "user"})(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.ReadAll(r.Body)
 		w.WriteHeader(http.StatusOK)
 	})
@@ -66,7 +66,7 @@ func TestAudit_RecordsBodyTheHandlerRead(t *testing.T) {
 // 读进来的请求体超过记录上限：不记内容（截断的 JSON 没法可靠脱敏）
 func TestAudit_OversizedBodyNotRecorded(t *testing.T) {
 	repo := &recordingAuditRepo{records: make(chan *database.AuditLog, 1)}
-	h := Audit(repo, AuditConfig{Action: "update", Resource: "x"})(func(w http.ResponseWriter, r *http.Request) {
+	h := NewAuditRecorder(repo, "").Record(AuditConfig{Action: "update", Resource: "x"})(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.ReadAll(r.Body)
 		w.WriteHeader(http.StatusOK)
 	})
@@ -81,7 +81,7 @@ func TestAudit_OversizedBodyNotRecorded(t *testing.T) {
 
 func TestAudit_UsesConfiguredClientIPHeader(t *testing.T) {
 	repo := &recordingAuditRepo{records: make(chan *database.AuditLog, 1)}
-	h := AuditWithClientIP(repo, AuditConfig{Action: "login", Resource: "user"}, "CF-Connecting-IP")(func(w http.ResponseWriter, _ *http.Request) {
+	h := NewAuditRecorder(repo, "CF-Connecting-IP").Record(AuditConfig{Action: "login", Resource: "user"})(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
 	req := httptest.NewRequest(http.MethodPost, "/x", nil)
@@ -153,7 +153,7 @@ func TestAudit_RecordsCommandIDFromHandler(t *testing.T) {
 	}{{"下发了指令", "cmd-7"}, {"没有指令", ""}} {
 		t.Run(c.name, func(t *testing.T) {
 			repo := &recordingAuditRepo{records: make(chan *database.AuditLog, 1)}
-			h := Audit(repo, AuditConfig{Action: "execute", Resource: "deployment"})(func(w http.ResponseWriter, r *http.Request) {
+			h := NewAuditRecorder(repo, "").Record(AuditConfig{Action: "execute", Resource: "deployment"})(func(w http.ResponseWriter, r *http.Request) {
 				if c.id != "" {
 					RecordCommandID(r.Context(), c.id)
 				}
@@ -181,7 +181,7 @@ func TestAudit_HandlerOutcomeFailureOn2xx(t *testing.T) {
 	}{{"200 但没成", http.StatusOK, ""}, {"500", http.StatusInternalServerError, http.StatusText(http.StatusInternalServerError)}} {
 		t.Run(c.name, func(t *testing.T) {
 			repo := &recordingAuditRepo{records: make(chan *database.AuditLog, 1)}
-			h := Audit(repo, AuditConfig{Action: "approve", Resource: "plan"})(func(w http.ResponseWriter, r *http.Request) {
+			h := NewAuditRecorder(repo, "").Record(AuditConfig{Action: "approve", Resource: "plan"})(func(w http.ResponseWriter, r *http.Request) {
 				RecordAuditOutcome(r.Context(), false)
 				w.WriteHeader(c.status)
 			})

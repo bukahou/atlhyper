@@ -41,7 +41,7 @@ ARG COMMIT=
 RUN go build -ldflags="-s -w -X AtlHyper/common/buildinfo.version=${VERSION} -X AtlHyper/common/buildinfo.commit=${COMMIT}" -o atlhyper-agent ./cmd/atlhyper_agent_v2/main.go
 
 # -----------------------------------------------------------------------------
-# Stage 2: Runtime (使用 scratch 最小镜像)
+# Stage 2: Runtime
 # -----------------------------------------------------------------------------
 FROM alpine:3.19
 

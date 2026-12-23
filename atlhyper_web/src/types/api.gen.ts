@@ -135,7 +135,7 @@ export interface paths {
         };
         /**
          * 变更时间线（快照比对发现的变更、方案的执行与改回、AtlHyper 下发的写指令、AtlHyper 自己的设置修改，最新的在前）
-         * @description 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串。设置的修改（setting_changed）：谁改的、改前改后的值（detail.fields）、 自定告警条件的名字（detail.conditionName）只给有 audit.read 的人。不给时间窗时取最近 24 小时；带 entity 时取整个保留期（30 天）。 翻页：时间窗固定，按 nextOffset 往前取
+         * @description 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串。设置的修改（setting_changed）：谁改的、改前改后的值（detail.fields）、 自定告警条件的名字（detail.conditionName）只给有 audit.read 的人。不给时间窗时取最近 24 小时；带 entity 时取整个保留期（30 天）。 同一次发布的几个组件合成一行；offset 与 limit 按行数。翻页：时间窗固定，按 nextOffset 往前取
          */
         get: operations["listChanges"];
         put?: never;
@@ -277,6 +277,40 @@ export interface paths {
         put?: never;
         /** 只要方案，不执行 */
         post: operations["keepPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/plans/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 有人去集群里核实过待核实的方案：写下实际生效了没有与看到了什么。原结论不改，进审计与事件时间线；核实之后同一对象才放开自动执行 */
+        post: operations["verifyPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/plans/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 撤回批准了、指令还没被 Agent 取走的方案（与取走竞争同一条指令历史，只有一个会成；撤掉后方案结束为 withdrawn） */
+        post: operations["withdrawPlan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1072,23 +1106,6 @@ export interface paths {
         put?: never;
         /** 加一个模型（密钥加密存库，响应只给掩码） */
         post: operations["createAIProvider"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/ai/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** AI 设置：是否已有模型负责对话 */
-        get: operations["getAISettings"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2131,6 +2148,23 @@ export interface paths {
         };
         /** 一起事件的故障链（成员一环一行、共用时间轴，各自的序列、开始出问题的时刻、比源头晚多久） */
         get: operations["getIncidentChain"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/aiops/incidents/{id}/code-fixes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 最近那份调查结论里的代码修改建议，对着它按的那个提交的原文写成「− / +」；对不上、读不到原文时写明原因，只给建议的写法（原文另要 code.read） */
+        get: operations["getIncidentCodeFixes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3719,10 +3753,10 @@ export interface components {
             /** @description 这次操作下发的指令；展开时用它取 /api/v2/commands/{id}。没有下发指令时不出现 */
             commandId?: string;
             /**
-             * @description 下发的指令的执行状态（列表的「结果」按它显示；「只看失败」包括指令失败、超时或结果未知的）。unknown = 结果未知：指令已交给 Agent（或主控重启前没确认有没有交出），执行结果没记下来，可能已经执行。没有下发指令时不出现
+             * @description 下发的指令的执行状态（列表的「结果」按它显示；「只看失败」包括指令失败、超时、已撤回或结果未知的）。revoked = 已撤回：Agent 取走之前撤掉的，没有执行。unknown = 结果未知：指令已交给 Agent（或主控重启前没确认有没有交出），执行结果没记下来，可能已经执行。没有下发指令时不出现
              * @enum {string}
              */
-            commandStatus?: "pending" | "running" | "success" | "failed" | "timeout" | "unknown";
+            commandStatus?: "pending" | "running" | "success" | "failed" | "timeout" | "unknown" | "revoked";
             /** @description 集群操作是哪一种（scale 调副本数 / restart 重启 / image 换镜像 / cordon / uncordon / logs 读日志 / data 读内容，取自操作接口路径的最后一段）；别的记录不出现 */
             operation?: string;
             /** @description AI / MCP 的工具调用：哪个工具（如 query_cluster）；别的记录不出现 */
@@ -3939,29 +3973,56 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired";
         /** @enum {string} */
-        ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
+        ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "node_nic_down" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
-         * @description 谁做的：atlhyper（AtlHyper 下发的指令、方案，或在 AtlHyper 里改的设置）/ argocd（Argo CD 同步：对象归的应用在这段时间同步过，或字段管理者是 Argo）/ restart（滚动重启：Pod 模板里只有重启注解变了，不是 AtlHyper 做的）/ hpa（HPA 自动伸缩）/ manual（kubectl 等交互式客户端，按字段管理者认）/ schedule（定时任务起的 Job 与它跑完）/ unknown（认不出，含早于记来源的记录）/ none（作业的开始与结束：既不是定时任务起的、也认不出是手动建的；不写来源，不在筛选的可选项里）。 作业是手动建的（Job 的字段管理者是 kubectl 等）时为 manual，detail.client 是那个客户端
+         * @description 谁做的：atlhyper（AtlHyper 下发的指令、方案，或在 AtlHyper 里改的设置）/ argocd（Argo CD 同步：对象归的应用在这段时间同步过，或字段管理者是 Argo）/ restart（滚动重启：Pod 模板里只有重启注解变了，不是 AtlHyper 做的）/ hpa（HPA 自动伸缩）/ manual（kubectl 等交互式客户端，按字段管理者认）/ schedule（定时任务起的 Job 与它跑完）/ unknown（认不出，含早于记来源的记录）/ none（作业的开始与结束：既不是定时任务起的、也认不出是手动建的；节点的网卡断开；不写来源，不在筛选的可选项里）。 作业是手动建的（Job 的字段管理者是 kubectl 等）时为 manual，detail.client 是那个客户端
          * @enum {string}
          */
         ChangeOrigin: "atlhyper" | "argocd" | "restart" | "hpa" | "manual" | "schedule" | "unknown" | "none";
-        ChangeListResponse: {
+        ChangeRowsResponse: {
             window: components["schemas"]["DataWindow"];
             /** @description 可以筛的种类与来源（页面的可选项） */
             filters: {
                 kinds: components["schemas"]["ChangeKind"][];
                 origins: components["schemas"]["ChangeOrigin"][];
             };
-            items: components["schemas"]["ChangeItem"][];
+            /** @description 最新的在前，最多 limit 行；同一次发布的几个组件合成一行 */
+            rows: components["schemas"]["ChangeRow"][];
             /**
              * Format: int64
-             * @description 时间窗内满足条件的总条数（可能多于 items）
+             * @description 时间窗内满足条件的变更共多少条（合成一行的按条数算，所以可能多于行数）
              */
             total: number;
-            /** @description 还有更早的：同一个时间窗、用这个 offset 取下一页；没有了为 null */
+            /** @description 还有更早的：同一个时间窗、用这个 offset（按行数）取下一页；没有了为 null */
             nextOffset: number | null;
+        };
+        /** @description 变更列表的一行：一条变更，或同一次发布的几个组件 */
+        ChangeRow: {
+            id: string;
+            /**
+             * Format: date-time
+             * @description 几个组件时是最晚的那个
+             */
+            at: string;
+            /** @description 几个组件时最晚的在前 */
+            items: components["schemas"]["ChangeItem"][];
+            release?: components["schemas"]["ChangeRelease"];
+        };
+        /** @description 几个组件合成一行时才有：同一个应用的几个组件 10 分钟内换到同一个版本 */
+        ChangeRelease: {
+            /** @description Argo 应用；不是 Argo 同步的是命名空间 */
+            app: string;
+            version: components["schemas"]["ChangeVersion"];
+            /** @description 工作负载的名字，几个共有的开头不写（shop-web、shop-api → web、api） */
+            components: string[];
+        };
+        /** @description 换镜像的前后两版：标签（两版都带提交号时去掉共有的开头，如 dev-2d63177 → 2d63177），没有标签时是摘要的前 12 位 */
+        ChangeVersion: {
+            /** @description 几个组件从不同的版本换过来时为空串 */
+            from: string;
+            to: string;
         };
         ChangeItem: {
             id: string;
@@ -3970,6 +4031,8 @@ export interface components {
             kind: components["schemas"]["ChangeKind"];
             entity: components["schemas"]["ChangeEntity"];
             detail: components["schemas"]["ChangeDetail"];
+            /** @description 只在 rollout：换了镜像时的前后两版；没换镜像、只换了镜像仓库时不给 */
+            version?: components["schemas"]["ChangeVersion"];
             /** @description 操作人（经 AtlHyper 下发的人、Argo 手动同步时 Argo 记下的发起人；设置的修改要 audit.read）；认不出、或调用方无权看时为空串 */
             actor: string;
             /**
@@ -4039,6 +4102,19 @@ export interface components {
             };
             /** @description node_rebooted：内核没变时的当前版本（旧版 Agent 不报开机编号、只能按内核认重启时也可能没有） */
             kernelVersion?: string;
+            /** @description node_nic_down：哪块网卡（只有物理网卡） */
+            nic?: string;
+            /** @description node_nic_down：断开几次（同一块网卡反复断开时几分钟合成一条） */
+            times?: number;
+            /**
+             * Format: int64
+             * @description node_nic_down：从这条的时刻到最后一次看到断开的那次采样隔了多久（秒）；只有一次采样时不给
+             */
+            spanSeconds?: number;
+            /** @description node_nic_down：断开前后两次采样隔得久（多半是断着时采不到这台节点），断开的时刻只知道在 spanSeconds 这一段里 */
+            loose?: boolean;
+            /** @description node_nic_down：记下时还没连回来 */
+            down?: boolean;
             /** @description pod_image_changed：哪个容器 */
             container?: string;
             /** @description pod_image_changed：之前的镜像；空串 = 没见过之前的（主控启动时只知道与模板不一致） */
@@ -4511,7 +4587,7 @@ export interface components {
              * @description 对应的变化；repeat = 重复提醒；reoccurring = 恢复后不久又触发（这一轮反复的第 2 次起，至多每隔一段发一条）；其余是事件处理过程中的说明
              * @enum {string}
              */
-            kind: "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "repeat" | "reoccurring" | "owner_claimed" | "owner_handed_off" | "owner_released" | "plan_auto_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed";
+            kind: "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "repeat" | "reoccurring" | "owner_claimed" | "owner_handed_off" | "owner_released" | "plan_auto_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_rollback_not_recovered" | "plan_rollback_unjudged";
             /** @enum {string} */
             status: "pending" | "success" | "failed" | "abandoned" | "no-receiver";
             attempts: number;
@@ -4633,11 +4709,11 @@ export interface components {
             /** @description 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root） */
             coGroup: components["schemas"]["AIOpsIncidentCoGroup"] | null;
             /**
-             * @description 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复 / not_needed 计划内的中断、没人认领：不需要认领，转成正常故障后照平时的规则）；没接处理流程时不给
+             * @description 处理人一栏显示哪种（claimed 有人认领 / awaiting 转交给了某人、对方还没点「我来处理」（已指派，等待接手）/ unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（知道改动执行过、指标达标，事件在那之后恢复）/ plan_unclear 没人认领、恢复了，有达标的方案但说不清是不是它的作用（没有执行回执，或执行完之前就已经恢复）/ self_recovered 没人认领、也没有达标的方案就恢复了 / lost_closed 没人认领、因失联关闭——关闭不等于恢复 / not_needed 计划内的中断、没人认领：不需要认领，转成正常故障后照平时的规则）；没接处理流程时不给
              * @enum {string}
              */
-            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed" | "not_needed";
-            /** @description ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null */
+            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "plan_unclear" | "self_recovered" | "lost_closed" | "not_needed";
+            /** @description ownerStatus = plan_recovered 或 plan_unclear 时：几份方案达标、谁批准的；其余为 null */
             planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             /**
@@ -4645,6 +4721,8 @@ export interface components {
              * @description 处理人版本：认领、转交、接手、放手各前进一次；认领 / 转交 / 放手的请求带上看到的这个数，期间别人改过处理人时回 409 owner_changed。从没改过处理人（含改版前的事件）、没接处理流程时为 0
              */
             ownerVersion: number;
+            /** @description 这起事件上几份方案的执行结果待核实（要有人去集群里看过；核实之前同一对象不再自动执行）；没有为 0 */
+            plansToVerify: number;
             waitingSeconds: number | null;
         };
         /** @description 告警条件盯的对象（事件详情、深度分析与复盘的上下文、AI 的事件工具同一份） */
@@ -4796,6 +4874,15 @@ export interface components {
             closeAt: string | null;
         };
         AIOpsIncidentDetail: {
+            /** @description 计划内的发布背后的那次发布；不是发布、没查到为 null */
+            expectedRelease: components["schemas"]["IncidentRelease"] | null;
+            /** @description 来龙去脉的几个时刻，早的在前 */
+            moments: components["schemas"]["IncidentMoment"][];
+            /**
+             * @description 原因查到哪一步（只说查没查清，不含结论）：none = 没查过；failed = 没查完；found = 查清了；unclear = 查完了但把握不够
+             * @enum {string}
+             */
+            investigationState: "none" | "running" | "failed" | "found" | "unclear";
             /** @description 被连带对象到了上限、有新对象没记上时为上限 N（页面写「只记了前 N 个」）；没到上限为 null */
             impactsLimit: number | null;
             /** @description 被这一起连带、自己没开事件的对象（调用它失败的服务、5xx 的入口、探测失败的域名；门槛：失败至少 5 次且错误率至少 1%，域名连续失败至少 2 次）。 记在源头（或没有归到别人下面的那一起）下，按首次先后；事件进行期间每轮更新，进入恢复观察后不再更新 */
@@ -4935,8 +5022,8 @@ export interface components {
              * @description 处理人一栏显示哪种；没接处理流程时不给
              * @enum {string}
              */
-            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "self_recovered" | "lost_closed" | "not_needed";
-            /** @description ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null */
+            ownerStatus?: "claimed" | "awaiting" | "unclaimed" | "plan_recovered" | "plan_unclear" | "self_recovered" | "lost_closed" | "not_needed";
+            /** @description ownerStatus = plan_recovered 或 plan_unclear 时：几份方案达标、谁批准的；其余为 null */
             planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             /**
@@ -4944,6 +5031,8 @@ export interface components {
              * @description 处理人版本：认领、转交、接手、放手各前进一次；认领 / 转交 / 放手的请求带上看到的这个数，期间别人改过处理人时回 409 owner_changed。从没改过处理人（含改版前的事件）、没接处理流程时为 0
              */
             ownerVersion: number;
+            /** @description 这起事件上几份方案的执行结果待核实（要有人去集群里看过；核实之前同一对象不再自动执行）；没有为 0 */
+            plansToVerify: number;
             waitingSeconds: number | null;
             entities: components["schemas"]["AIOpsIncidentEntity"][];
             timeline: components["schemas"]["AIOpsIncidentTimeline"][];
@@ -5119,6 +5208,8 @@ export interface components {
             detail: string;
         };
         AIOpsIncidentPlanRecovery: {
+            /** @description 其中几份说不清是不是它让事件恢复的（plans 里已含） */
+            unclear: number;
             /** @description 达标的方案几份 */
             plans: number;
             /** @description 哪些人批准的（按批准先后去重）；看的人不能看操作人时为空 */
@@ -5129,14 +5220,21 @@ export interface components {
         /** @description 方案执行前缺的一项（自动执行要齐的几项） */
         PlanNeedGap: {
             /**
-             * @description fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；sequenced_agent 集群的快照带序号（不带序号的旧版 Agent 晚到的旧快照会盖掉新的）；target_uid 改的对象带 UID（旧版 Agent 不带，是不是同一个对象只能按创建时间核对，同一秒删掉重建的认不出）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
+             * @description fresh_data 目标数据是新的（快照不太旧、对象那一类这一轮采到了，调副本还要 HPA 一类采到了）；sequenced_agent 集群的快照带序号（不带序号的旧版 Agent 晚到的旧快照会盖掉新的）；target_uid 改的对象带 UID（旧版 Agent 不带，是不是同一个对象只能按创建时间核对，同一秒删掉重建的认不出）；owner_known 认得准对象归不归 Argo CD 管（读不到应用、应用这一轮没采到、几个应用同名分不清时缺，按归它管）；previous_verified 同一对象上一次的执行结果已核实（没有待核实的方案）；incident_open 事件仍需处理（没关、没进恢复观察）；evidence 调查报告有依据（结构化、有证实了的判断、把握不低于 0.8）；change_evidence 这条改动指得到依据：报告里有一条证实了的判断说的就是它改的对象（它名下的 Pod、它背后的服务也算），整份报告都没依据时只说 evidence；latest_report 调查报告仍是那起事件最新的深度分析；authorized 执行那一刻仍是自己动手档、白名单仍含这一类（只对自动执行）
              * @enum {string}
              */
-            need: "fresh_data" | "sequenced_agent" | "target_uid" | "incident_open" | "evidence" | "latest_report" | "authorized";
+            need: "fresh_data" | "sequenced_agent" | "target_uid" | "owner_known" | "previous_verified" | "incident_open" | "evidence" | "change_evidence" | "latest_report" | "authorized";
             /** @description 核对不了（读不到、读库出错），按缺算 */
             unverified: boolean;
         };
         AIOpsIncidentTimelinePlan: {
+            /**
+             * @description 这一步说的那条指令执行没有、凭什么知道的（取值同 PlanFacts.execution；plan_rolled_back、plan_rollback_failed 说的是改回去那条）；别的条目、抓剖析与改版前的为空串
+             * @enum {string}
+             */
+            execution: "" | "pending" | "confirmed" | "observed" | "current_value" | "unknown" | "conflicting" | "not_executed" | "verified" | "verified_not";
+            /** @description plan_failed：对象被谁接管了、所以停下交给人；没有为 null */
+            takenOver: components["schemas"]["PlanTakenOver"] | null;
             id: string;
             /** @enum {string} */
             change: "scale" | "update_image" | "restart" | "set_resources" | "rollback_image" | "capture_profile";
@@ -5144,9 +5242,9 @@ export interface components {
             namespace: string;
             /** @description 改动的对象的名字 */
             name: string;
-            /** @description 结果的说明代码（如 criteria_met、command_failed）；没有为空串 */
+            /** @description 结果的说明代码（如 criteria_met、command_failed）；没有为空串。plan_auto_held 时是没有自动执行的原因：quota_used 一份报告的名额已经给了另一条（那一条没执行成的也算）、before_recovery 依据是事件恢复之前查的、又出问题后才补建、hpa_managed / argo_managed 归它们管会被改回、target_busy 同一对象上已有方案、target_missing 找不到对象或容器、target_replaced 对象被删掉重建、superseded 来源的调查被取代而作废、expired 事件已关闭而作废、plan_state 刚被别人批准或作废、error 核对或写入时出错；要的几项没齐时为空串、看 gaps。同一起事件里同一对象、同一种改动、同一个原因只记一条 */
             code: string;
-            /** @description plan_approved：AtlHyper 按白名单自己执行的（不是人批准的） */
+            /** @description plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）；plan_withdrawn：下发的理由不在了、AtlHyper 自己撤回的（不是人点的） */
             auto: boolean;
             /** @description plan_approved：批准那一刻缺的几项（人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行。别的条目与改版前批准的为空数组 */
             gaps: components["schemas"]["PlanNeedGap"][];
@@ -5154,7 +5252,7 @@ export interface components {
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "severity_capped" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed" | "expected_overdue";
+            kind: "created" | "escalated" | "severity_raised" | "severity_capped" | "risk_cleared" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "accepted" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_rollback_recovered" | "plan_rollback_not_recovered" | "plan_rollback_unjudged" | "plan_withdrawn" | "plan_recovered_after_taken" | "plan_receipt" | "plan_verified" | "plan_auto_held" | "investigation_skipped" | "followed_by" | "investigation_failed" | "expected_overdue";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -5304,11 +5402,11 @@ export interface components {
         };
         InvestigationSkip: {
             /**
-             * @description expected = 这一起是计划内的中断，不自动调查，转成正常故障后照平时的规则（可手动调查）；quick_recovery = 自动深度分析从开立起先等了 waitSeconds，到时风险已回落、累计异常 activeSeconds 不到 limitSeconds（很快自己恢复，与复盘同一个口径），没有自动做深度分析（摘要照常；可手动深入调查）；weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
+             * @description queue_* = 自动深度分析排过队（同时查的起数有上限），轮到时已不该查、没有开始也没有调模型（可手动深入调查）：queue_auto_off 档位已是「只看」、queue_not_due 自动触发的条件已不满足（改成手动、不在定时窗口、严重度门槛改了）、queue_closed 事件已关闭；fresh_conclusion = 上一份深度分析（lastAt，把握 confidencePct）还新、在同一轮里、把握高，之后没有新的信号种类、新的受影响对象与新的变更，这次触发（trigger）沿用它、没有再自动做一遍（摘要照常；可手动深入调查；同一起、同一种触发只记一条）；expected = 这一起是计划内的中断，不自动调查，转成正常故障后照平时的规则（可手动调查）；quick_recovery = 自动深度分析从开立起先等了 waitSeconds，到时风险已回落、累计异常 activeSeconds 不到 limitSeconds（很快自己恢复，与复盘同一个口径），没有自动做深度分析（摘要照常；可手动深入调查）；weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
              * @enum {string}
              */
-            reason: "interval" | "daily_cap" | "grouped" | "budget" | "test_tool" | "same_trigger" | "linked" | "weak_signal" | "quick_recovery" | "expected";
-            /** @description 上次自动调查的时刻（UTC 的 RFC 3339） */
+            reason: "interval" | "daily_cap" | "grouped" | "budget" | "test_tool" | "same_trigger" | "linked" | "weak_signal" | "quick_recovery" | "expected" | "fresh_conclusion" | "queue_auto_off" | "queue_not_due" | "queue_closed";
+            /** @description 上次自动调查的时刻（UTC 的 RFC 3339）；reason = fresh_conclusion 时是沿用的那份结论的时刻 */
             lastAt: string;
             /** @description 24 小时内已自动调查几次 */
             runs: number;
@@ -5333,10 +5431,14 @@ export interface components {
             /** @description reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复 */
             budget?: components["schemas"]["AIBudgetExhaustion"];
             /**
-             * @description reason = same_trigger：被挡下的是哪一种触发（incident_created = 开立，state_escalated = 升级，severity_raised = 严重度升档后第一次够到深度分析的门槛）
+             * @description reason = same_trigger / fresh_conclusion：被挡下的是哪一种触发（incident_created = 开立，state_escalated = 升级，severity_raised = 严重度升档后第一次够到深度分析的门槛）
              * @enum {string}
              */
             trigger?: "incident_created" | "state_escalated" | "severity_raised";
+            /** @description reason = fresh_conclusion：沿用的那份结论对根因的把握（百分数） */
+            confidencePct?: number;
+            /** @description reason = fresh_conclusion：沿用的那份结论那一次用了多少 token（输入 + 输出）；没记下时不给 */
+            lastTokens?: number;
             /** @description reason = linked：归到的源头（调查与复盘在它那里） */
             rootIncidentId?: string;
             /** @description reason = quick_recovery：自动深度分析从开立起等了多久（秒，业务参数，后端给） */
@@ -5612,6 +5714,7 @@ export interface components {
              * @enum {string}
              */
             windowNote: "" | "rounded" | "custom";
+            /** @description 要紧的在前：没达标的、达标的（各按错误预算剩得少的在前）、这一轮没采到的、目标窗口里没有请求的 */
             domains: components["schemas"]["SLOV2DomainSLOResponseV2"][];
             summary: components["schemas"]["SLOV2SLOSummary"];
             windowOptions: number[];
@@ -6201,6 +6304,13 @@ export interface components {
             actions: components["schemas"]["InsightAction"][];
         };
         IncidentInvestigation: {
+            /**
+             * @description status = done 时查清了没有：unclear = 对根因的把握不到 70%；旧的文字报告按 found；其余为空串
+             * @enum {string}
+             */
+            conclusion: "" | "found" | "unclear";
+            /** @description status = done 时来龙去脉的几个时刻，早的在前：事件自己的（同详情的 moments），定位到代码时另有写那几行的提交、上线与第一次出现；其余为空数组 */
+            moments: components["schemas"]["IncidentMoment"][];
             /** @enum {string} */
             status: "running" | "done" | "failed" | "none";
             /** @description status = failed 时的错误分类（AIErrorCode），其余为空串 */
@@ -6262,15 +6372,24 @@ export interface components {
             reportRejections: number;
             /** @description 最后一次被退回时不合格的栏（去重、按出现的先后；structure = 结构不合、分不出栏）；其余为空数组 */
             rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "codeLocations" | "codeFixes" | "structure")[];
+            /** @description status = running 时：还没开始、在排队 —— 自动调查同时最多查这么多起，等前面的查完（人点一次就马上查）；已经开始与其余为 0 */
+            queuedBehind: number;
             /** @description 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（之后没有自动重查、或重查没做成时页面标「这份结论可能过时」）；其余为 0 */
             groupJoinedAfter: number;
             /**
-             * @description 这份结论里的建议（含方案）现在还适不适用：current 照常；recovered / closed / earlier_round = 建议是 startedAt 那时写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用（页面按码写说法）。没有结论（还没查、正在查、没查完）时为空串
+             * @description 这份结论里的建议（含方案）现在还适不适用：current 照常；recovered / closed / earlier_round = 建议按 evidenceAt 那时的情况写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用（页面按码写说法）。没有结论（还没查、正在查、没查完）时为空串
              * @enum {string}
              */
             adviceStatus: "current" | "recovered" | "closed" | "earlier_round" | "";
             /** @description adviceStatus 不是 current 时，事件从什么时候起不在写建议时的阶段（进入恢复观察 / 关闭 / 这一轮开始，RFC 3339）；其余为空串 */
             adviceChangedAt: string;
+            /** @description status = done 时，这份结论按几点的情况查的（开始取证据的时刻，RFC 3339；startedAt 是写完的时刻），adviceStatus 按它对照；其余为空串 */
+            evidenceAt: string;
+            /**
+             * @description 查的时候事件已变了：recovered 恢复了、recurred 又开始了新的一轮。结论照看，没有据此作废别的方案或建新方案；没变为空串
+             * @enum {string}
+             */
+            outdated: "" | "recovered" | "recurred";
             /** @description 在显示的这份结论之后又查了一次、没查完（只在 status = done 时可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null。与事件时间线里 investigation_failed 那一条同一出处（重启不丢） */
             lastFailure: {
                 errorCode: components["schemas"]["AIErrorCode"];
@@ -6315,6 +6434,11 @@ export interface components {
             resetsAt: string;
         };
         InvestigationHistoryItem: {
+            /**
+             * @description 那一次查的时候事件已变了（同 IncidentInvestigation.outdated）
+             * @enum {string}
+             */
+            outdated: "" | "recovered" | "recurred";
             /** Format: int64 */
             reportId: number;
             /** @description 报告时刻（RFC 3339） */
@@ -6423,9 +6547,56 @@ export interface components {
             }[];
         };
         PlanList: {
+            /** @description 没结束的全都在（排在前面），其后是最近结束的几份 */
             plans: components["schemas"]["ActionPlan"][];
+            /** @description 更早结束、没有列出来的几份 */
+            finishedOmitted: number;
+            /** @description 同一对象上一起事件（incidentId）留下的方案：没达标，但那起事件已结束、又另开了这一起，所以没有自动改回 （changeGone 为真的后来又被别处改过）；只在按事件查时有 */
+            leftover: components["schemas"]["ActionPlan"][];
         };
         ActionPlan: {
+            facts: components["schemas"]["PlanFacts"];
+            /** @description 调查给的方案，那份报告里证实了的判断有哪几条说的就是这条改动的对象（建方案时对好的）；空数组 = 一条都没有，不自动执行、人批准照常。不是调查给的、改版前建的、当时没读到报告的、看的人没有查看 AI 分析的权限时为 null */
+            evidence: {
+                /** @description 那条判断在报告里的标识；以前的报告没有，为空串 */
+                key: string;
+                statement: string;
+                basis: string;
+                entityKey: string;
+            }[] | null;
+            /**
+             * @description 待核实（没有为空串，有人核实之后清空）：receipt_contradicts 下结论之后才到的执行回执与结论相反；conflicting_receipts 同一条指令先后回报了相反的结果；result_unknown 改动的指令没有执行回执、方案没算达标（没达标或没法判，看结论那一步）；rollback_unknown 改回去的指令没有执行回执、对象现在也不是原值。不改原结论、不重新执行，有人去集群里看过之前同一对象不再自动执行（人批准不拦）
+             * @enum {string}
+             */
+            needsVerification: "" | "receipt_contradicts" | "conflicting_receipts" | "result_unknown" | "rollback_unknown";
+            /**
+             * @description 待核实的是改动那条指令，还是改回去那条；没有待核实为空串
+             * @enum {string}
+             */
+            verifyAbout: "" | "change" | "rollback";
+            /** @description 现在能不能点「我核实过了」（待核实、方案已结束） */
+            verifiable: boolean;
+            /** @description 核实时写的那句话最多几个字；不能核实时为 0 */
+            verifyNoteMax: number;
+            /** @description 待批准的方案：同一对象上一次（几次）执行结果还没核实的方案，批准前给人看；没有与其余状态为空数组 */
+            previousUnverified: {
+                planId: string;
+                /** @description 挂在哪起事件上；不挂事件（容量页、手动建的）为空串 */
+                incidentId: string;
+                /** @enum {string} */
+                source: "investigation" | "capacity" | "manual" | "profile_suggestion";
+                /** Format: date-time */
+                endedAt: string;
+                /** @enum {string} */
+                reason: "receipt_contradicts" | "conflicting_receipts" | "result_unknown" | "rollback_unknown";
+            }[];
+            /** @description 现在能不能撤回：执行中、指令还没被 Agent 取走。取走之后撤不掉 */
+            withdrawable: boolean;
+            /**
+             * @description 改回去之后按与观察期同一套条件、同样长再盯一段的结果（状态仍是 rolled_back，不挡同一对象上别的方案，也不再动对象）。watching：还在盯；recovered：恢复了；not_recovered：还没恢复（哪几条没达标在那一步的 unmet）；unjudged：没法判，原因在那一步的 code。没改回过、升级前就已改回的为空串
+             * @enum {string}
+             */
+            afterRollback: "" | "watching" | "recovered" | "not_recovered" | "unjudged";
             /**
              * @description 非重启的改动下结论（达标、没达标要改回）时，改动生效是靠什么确认的。receipt：Agent 回报执行成功；current_value：没有执行回执，只凭对象现值是方案设的值（可能是别处改成了同样的值）。还没下结论、重启与抓剖析、别处改过、改版前下的结论为空串
              * @enum {string}
@@ -6497,8 +6668,11 @@ export interface components {
              * @enum {string}
              */
             irreversibleReason: "" | "restart" | "unset_before" | "target_missing" | "target_unverified" | "read_only";
-            /** @enum {string} */
-            status: "proposed" | "executing" | "watching" | "succeeded" | "failed" | "rolling_back" | "rolled_back" | "rollback_failed" | "kept" | "expired";
+            /**
+             * @description withdrawn = 批准之后、指令被 Agent 取走之前撤回了（谁撤的、为什么见最后一步），集群没有改动
+             * @enum {string}
+             */
+            status: "proposed" | "executing" | "watching" | "succeeded" | "failed" | "rolling_back" | "rolled_back" | "rollback_failed" | "kept" | "expired" | "withdrawn";
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -6509,16 +6683,22 @@ export interface components {
             /** @description 待批准、不挂在事件上的方案到这个时刻还没人批准就作废（RFC 3339，UTC）；挂在事件上的随事件关闭作废，其余状态为空串 */
             expiresAt: string;
             steps: {
+                /** @description 对象被别处接管、因此停下的那一步：是谁、什么时候；其余的步为 null */
+                takenOver: components["schemas"]["PlanTakenOver"] | null;
+                /** @description 人写的一句话（核实时看到了什么，code 为 verified_effective / verified_not_effective 的那一步）；其余的步、看不到操作人时为空串 */
+                note: string;
+                /** @description 下结论的那一步，哪几条成功条件没达标或没法判、当时读到多少。一个改动关联几个服务时各判各的，都达标才算达标，按这里写清是哪个服务；其余的步与改版前的为空数组 */
+                unmet: components["schemas"]["PlanCriterionResult"][];
                 /** Format: date-time */
                 at: string;
                 status: string;
                 actor: string;
                 commandId: string;
                 /**
-                 * @description 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。changed_elsewhere 也用于接手时对象已被改成既非方案设的值、也非原值。target_replaced：方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认），现在的不是方案当初看的那一个——接手、观察、改回去都不下发、不改回，记失败等人看。Agent 写之前自己读对象核对出 UID 不是下发时期望的，同样记 target_replaced。target_changed：Agent 写之前自己读对象核对出对象的设定在下发之后被改过（generation 不是下发前核对用的快照里的），没有执行（改回去时没有改回），记失败等人看。
+                 * @description 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。incident_reopened：没达标，但方案挂的事件已关闭、同一个对象又另开了一起，改回会动到新事件正在看的对象，没有自动改回，等人看。changed_elsewhere：方案改的字段又被别处写过（哪怕写回了同样的值），当场停下、不改回，是谁在 takenOver；也用于接手时对象已被改成既非方案设的值、也非原值。target_replaced：方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认），现在的不是方案当初看的那一个——接手、观察、改回去都不下发、不改回，记失败等人看。Agent 写之前自己读对象核对出 UID 不是下发时期望的，同样记 target_replaced。target_changed：Agent 写之前自己读对象核对出对象的设定在下发之后被改过（generation 不是下发前核对用的快照里的），没有执行（改回去时没有改回），记失败等人看。awaiting_controller：K8s 的控制器还没处理到这次改动（对象的 generation 比 observedGeneration 新），副本与就绪数还是改动之前的，先不判，状态仍是观察中。controller_caught_up：处理到了，从这一刻起重新盯满观察期。controller_behind：到观察期结束（含顺延）仍没处理到，说不上有没有效，记失败、不改回；旧版 Agent 不报 generation 时分不出，照旧判。rollback_recovered / rollback_not_recovered：改回去之后又盯了一段，恢复了 / 还没恢复（状态仍是 rolled_back）；没法判的用原因本身的代码（too_few_requests、no_data、changed_elsewhere 等）。指令被 Agent 取走之前撤回的（状态 withdrawn）：withdrawn 人点了撤回；incident_recovered 批准后事件恢复或关闭了；auto_disabled 自己执行的方案，自动执行被关掉或白名单不再包括它。recovered_after_taken：批准之后、执行完之前事件已经恢复，但指令当时已被取走、照常执行（标记步，状态不变）。late_success / late_failure：方案下结论之后才收到改动那条指令的执行回执（late_rollback_*：改回去那条），只补记，状态与结论不变；conflicting_receipts：同一条指令先后回报了相反的结果，以先存下的为准。container_gone：对象还在、要改的容器不在了（改名或删掉），对象变了、没法判，没有改回。result_unverified：没达标，但改动的指令没有执行回执（或两份回执相反），不知道是没执行还是执行了没用，没有自动改回，待核实。previous_unverified：自己执行的方案，指令还没被取走时同一对象上一次的执行结果变成了待核实，撤回。verified_effective / verified_not_effective：有人核实过，实际生效了 / 没生效（状态与结论不变）。
                  * @enum {string}
                  */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests" | "pods_rebuilt" | "restart_unconfirmed" | "resume_unverified" | "resume_managed" | "rollback_managed" | "target_replaced" | "target_changed" | "profile_captured" | "profile_unreached" | "no_profile_target";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "not_issued" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "awaiting_controller" | "controller_caught_up" | "controller_behind" | "too_few_requests" | "pods_rebuilt" | "restart_unconfirmed" | "resume_unverified" | "resume_managed" | "rollback_managed" | "incident_reopened" | "target_replaced" | "target_changed" | "profile_captured" | "profile_unreached" | "no_profile_target" | "rollback_recovered" | "rollback_not_recovered" | "withdrawn" | "incident_recovered" | "auto_disabled" | "recovered_after_taken" | "late_success" | "late_failure" | "late_rollback_success" | "late_rollback_failure" | "conflicting_receipts" | "container_gone" | "result_unverified" | "previous_unverified" | "verified_effective" | "verified_not_effective";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;
@@ -6543,6 +6723,29 @@ export interface components {
                 /** @description 剖析过了 30 天保留期已删 */
                 expired: boolean;
             } | null;
+        };
+        PlanCriterionResult: {
+            /** @enum {string} */
+            metric: "workload.available" | "workload.restarts" | "workload.oom_kills" | "service.p99_ms" | "service.error_rate";
+            entityKey: string;
+            /** @description 服务指标对的链路服务名；其余为空串 */
+            service: string;
+            /** @enum {string} */
+            op: "eq" | "lte" | "gte";
+            /** @description 阈值；service.p99_ms 是毫秒，service.error_rate 是 0–1 */
+            value: number;
+            /** @description 读到的数（单位同 value）；读不到为 null */
+            actual: number | null;
+            /**
+             * Format: int64
+             * @description 判定窗口里的请求数（服务指标用）；其余、读不到时为 0
+             */
+            samples: number;
+            /**
+             * @description not_met：读到了、没达标；no_data：期满了还读不到；partial：只看得到一部分（滚动完成之后 Pod 又重建过）；too_few：判定窗口里请求太少
+             * @enum {string}
+             */
+            outcome: "not_met" | "no_data" | "partial" | "too_few";
         };
         PostmortemSections: {
             summary: string;
@@ -6575,6 +6778,10 @@ export interface components {
             /** @description reason = short_self_recovered：累计异常不到多少秒算很快（业务参数，后端给）；其余原因为 0（没有门槛） */
             limitSeconds: number;
         };
+        PostmortemDraftRequest: {
+            /** @description 现在的稿有人写过或改过时，确认用新稿换掉整篇正文 */
+            replaceEdited?: boolean;
+        };
         Postmortem: {
             /** @description 复盘是 AtlHyper 自己标的「不需要」（status = skipped）：原因码与当时按的门槛；人标的、其余状态为 null。仍可以起草（起草后为 null） */
             autoSkipped: components["schemas"]["PostmortemAutoSkip"] | null;
@@ -6587,8 +6794,12 @@ export interface components {
             groupKind: "" | "simultaneous" | "replicas" | "node" | "release";
             /** @description 这一起按依赖路径归到了源头下（与事件的 rootIncidentId 同一份，解除了也算）：复盘在源头那一起（事件号），只自动起草源头的；其余为空串 */
             linkedTo: string;
-            /** @description 起草之后又有了新的调查结论，稿子可能过时（只对待确认的稿） */
+            /** @description 起草之后又有了新的调查或又复发了，稿子可能过时（只对待确认的稿） */
             draftStale: boolean;
+            /** @description 过时的原因（从草稿取材料的时刻算，可以两样都有）；没过时为空数组 */
+            draftStaleBy: ("new_investigation" | "recurred")[];
+            /** @description 现在的正文有人写过或改过：重新起草要带 replaceEdited（会换掉整篇正文） */
+            edited: boolean;
             incidentId: string;
             clusterId: string;
             /** @enum {string} */
@@ -6614,7 +6825,15 @@ export interface components {
             actionItems: components["schemas"]["PostmortemActionItem"][];
             draftedBy: {
                 model: string;
+                /** @description 起草完的时刻 */
                 at: string;
+                /** @description 按几点的情况写的（开始取材料的时刻；改版前起草的没记，与 at 相同） */
+                evidenceAt: string;
+                /**
+                 * Format: int64
+                 * @description 依据哪一份调查报告；起草时还没有调查、或改版前起草的为 0
+                 */
+                reportId: number;
             } | null;
             drafting: boolean;
             /** @description 上一次起草失败的原因代码（与 AI 接口同一套 ai_*），没有为空串 */
@@ -7464,6 +7683,7 @@ export interface components {
         };
         CapacityUnderRequested: {
             count: number;
+            /** @description 最要紧的两个（count 是全部的个数，全部在 /capacity/rightsizing 里） */
             items: components["schemas"]["CapacityListedWorkload"][];
         };
         /** @description 列给人看的工作负载（顺序由后端排好） */
@@ -7534,6 +7754,8 @@ export interface components {
             planable: boolean;
             /** @description 已有从容量页生成、还没结束的方案（待批准、执行、观察、改回去中）；没有 commands.read 的一律 false */
             planOpen: boolean;
+            /** @description 那一份方案的编号；没有、或没有 commands.read 时为空串 */
+            openPlanId: string;
             /** @description 实际用量从最早到最晚的读数跨了多少小时 */
             dataHours: number;
             /** @description 某项资源申请多了、但证明不了实际用量首末之间一直有读数（按整点小时，CPU 与内存各算各的），没给调低申请的建议、只给估算（estimate）， 也不能生成方案；没有这种情况为 null */
@@ -7989,7 +8211,78 @@ export interface components {
             /** @description 当前筛的就是这一项 */
             selected: boolean;
         };
+        /** @description 「按工具」一栏：每个工具在这段时间里用得怎样。数取自汇总已经查到的那一份链路，经 MCP 的调用取自审计 */
+        GenAITools: {
+            /** @description 用得多的在前；AtlHyper 现在的工具没被用过的也列（calls 为 0），筛了别的服务时不列 */
+            items: components["schemas"]["GenAIToolItem"][];
+            /**
+             * @description 链路里的工具明细有没有：none = 最近 7 天没有 AtlHyper 自己调大模型的链路，对话与调查里调了几次不知道；agent_outdated = Agent 是旧版、不带每次工具的明细，同样是不知道，不是没调过
+             * @enum {string}
+             */
+            traces: "ok" | "none" | "agent_outdated";
+            /** @description 经 MCP 的调用算进来了；筛了别的服务或某个模型时不算 */
+            mcpCounted: boolean;
+            /** @description 该算进来而审计没读到：MCP 那部分不知道，不是没有 */
+            mcpUnavailable: boolean;
+            /** @description 这段时间里自动深度分析沿用上一份结论、没有再做的；筛了别的服务或模型、没读到时为 null */
+            reusedConclusions: components["schemas"]["GenAIReusedConclusions"] | null;
+        };
+        GenAIReusedConclusions: {
+            /** @description 沿用了几次 */
+            count: number;
+            /**
+             * Format: int64
+             * @description 按各自上一份用了多少 token 合计，约等于少花的（没记下用量的不算）
+             */
+            tokens: number;
+        };
+        GenAIToolItem: {
+            name: string;
+            /** @description 哪个服务的工具（AtlHyper 自己的为它在链路里的服务名） */
+            service: string;
+            namespace: string;
+            environment: string;
+            /**
+             * @description current = AtlHyper 现在给 AI 用的工具；report = AtlHyper 交报告用的（不是查东西的工具）；other = 别的服务的工具，或 AtlHyper 已经去掉、改了名的
+             * @enum {string}
+             */
+            kind: "current" | "report" | "other";
+            /** @description 现在开放给 MCP */
+            mcp: boolean;
+            calls: number;
+            /** @description 按失败类别（多的在前） */
+            errors: components["schemas"]["GenAIToolErrorCount"][];
+            errorCount: number;
+            /** @description 没调过时为 null */
+            p50Ms: number | null;
+            p95Ms: number | null;
+            /**
+             * Format: int64
+             * @description 成功的几次交给模型的结果平均多少个字符；没记下大小时为 null（没调过、别的服务、旧版主控记的）
+             */
+            avgResultChars: number | null;
+            /** @description 哪种用途调了几次（多的在前）；use.key 为 mcp 的是外部 AI 客户端经 MCP 调的 */
+            uses: components["schemas"]["GenAIToolUseCount"][];
+            /** @description 每次调查平均调几次 = 调查里调的次数 ÷ investigations；这段时间没有调查时为 null；经 MCP 调的不算 */
+            perInvestigation: number | null;
+            /** @description 这个服务会调工具的那几种用途这段时间一共几次（从不调工具的，如摘要，不算） */
+            investigations: number;
+            /** @description 其中几次用到了这个工具 */
+            usedIn: number;
+        };
+        GenAIToolErrorCount: {
+            /** @description 失败类别（与一步的 errorType 同一套，如 invalid_params、not_found、timeout、tool_error、unavailable） */
+            code: string;
+            count: number;
+            /** @description 没执行、把原因退回给模型改了再来（设计里的一步，不是工具坏了） */
+            returned: boolean;
+        };
+        GenAIToolUseCount: {
+            use: components["schemas"]["GenAIUse"];
+            calls: number;
+        };
         GenAIUses: {
+            tools: components["schemas"]["GenAITools"];
             /** @description 筛选下拉：这段时间调过的服务（按命名空间 + 服务分，次数多的在前，不受筛选影响） */
             services: components["schemas"]["GenAIFilterOption"][];
             /** @description 筛选下拉：用到的模型 */
@@ -8265,6 +8558,8 @@ export interface components {
             reinvestigateAfterSeconds: number;
             /** @description 同一起事件 24 小时内最多自动调查几次（一次 = 后台分析与它带出的深度分析） */
             autoInvestigationsPerDay: number;
+            /** @description 自动深度调查同时最多几起，超出的排队（人点的不排队、不占名额） */
+            maxAutoInvestigations: number;
         };
         /** @description 工具超时等限制见 /api/v2/ai/autonomy 的 limits（只认部署配置，页面不能改） */
         AISettings: {
@@ -8378,6 +8673,8 @@ export interface components {
             conversations: components["schemas"]["AIConversation"][];
             /** @description 多少天没再提问的对话会自动删除（取 MASTER_AI_CONVERSATION_RETENTION 的实际值，不足一天按一天）；0 = 不清理 */
             retentionDays: number;
+            /** @description 有没有给对话分配模型；没有时提不了问（额度用完不算，提问时会说） */
+            chatReady: boolean;
         };
         AIConversation: {
             id: number;
@@ -8424,6 +8721,14 @@ export interface components {
              * @enum {string}
              */
             diskIOUnavailable?: "lvm_volume";
+            /** @description 这一段里物理网卡断开过的时刻（变更记录里的 node_nic_down），按时间先后；网络曲线上的标记 */
+            nicDrops: {
+                /** Format: date-time */
+                at: string;
+                nic: string;
+                /** @description 断开几次（反复断开时几分钟合成一条） */
+                times: number;
+            }[];
         };
         NMTimeSeriesPoint: {
             timestamp: string;
@@ -8533,7 +8838,7 @@ export interface components {
             commandId: string;
             clusterId?: string;
             /** @enum {string} */
-            status: "pending" | "running" | "success" | "failed" | "timeout" | "unknown";
+            status: "pending" | "running" | "success" | "failed" | "timeout" | "unknown" | "revoked";
             result?: components["schemas"]["CmdResult"];
             /** @description 下发者：页面上的操作为 user:<用户 id>；AI 读集群时为 <通道>:<经由>:<谁>，如 chat:conv:<对话编号>:user:<用户 id>、 analysis:incident:<事件编号>:user:<用户 id>（手动发起的深度分析，复盘为 postmortem:…）、analysis:incident:<事件编号>:system（自动触发）、 mcp:token:<令牌编号>:service_account:<服务账号 id>；早于记下发者的历史为空串 */
             issuer: string;
@@ -8564,6 +8869,8 @@ export interface components {
         AIChatAction: {
             /** @enum {string} */
             code: "review_plan" | "view_chain" | "scale";
+            /** @description 这起事件有没有等批准的方案没查出来（读库失败）：code 是 view_chain 时不能当成没有方案 */
+            plansUnread: boolean;
             target: {
                 kind: string;
                 /** @description 事件编号；scale 为 namespace/name 的 Deployment */
@@ -8599,6 +8906,8 @@ export interface components {
             /** @enum {string} */
             role: "user" | "assistant" | "tool";
             content: string;
+            /** @description role = user 时：content 是原话，交给 AI 时其中这么多处疑似凭据换成了占位；没换时没有这一项 */
+            redacted?: number;
             toolCalls?: components["schemas"]["AIChatToolCall"][];
             toolResult?: components["schemas"]["AIChatToolResult"];
             figure?: components["schemas"]["AIChatFigure"];
@@ -8709,6 +9018,17 @@ export interface components {
             spans: components["schemas"]["APMSpan"][];
             /** @description 有任一段出错（与链路列表的 hasError 同一判法） */
             hasError: boolean;
+            /** @description spans 里连着重复的同一种操作（同一个上级、同一个服务、同一种操作、语句只有值不同；至少连着 3 段，带下级的、出错的不算），页面合成一行 */
+            repeats: {
+                firstSpanId: string;
+                /** @description 从第一段起连着的几段（spans 的顺序） */
+                count: number;
+                /** @description 第一段从整条链路开始过了多久（毫秒） */
+                offsetMs: number;
+                /** @description 从第一段开始到最后结束的那段结束（毫秒） */
+                elapsedMs: number;
+                slowestMs: number;
+            }[];
             /** @description 默认选中的一段：第一段出错的，没有出错的选根；没有段为空串 */
             focusSpanId: string;
         };
@@ -8797,6 +9117,50 @@ export interface components {
         AutonomyUpdate: {
             level: number;
             allowlist?: components["schemas"]["AutonomyRule"][];
+        };
+        /** @description 三件事分开说，不互相代替：指令执行没有、指标达标没有、事件的恢复能不能算它的作用。没执行过的、只读的都为空串 */
+        PlanFacts: {
+            /**
+             * @description 改动的指令。confirmed Agent 回报执行成功；observed 没有回执、但看到了下发之后新起的 Pod（重启）；current_value 没有回执、只看到对象现值与它要设的相同（可能是别处改成的）；unknown 没有回执、不知道执行没有；conflicting 两份相反的回执；not_executed 没有执行；verified / verified_not 有人核实过，实际生效了 / 没生效
+             * @enum {string}
+             */
+            execution: "" | "pending" | "confirmed" | "observed" | "current_value" | "unknown" | "conflicting" | "not_executed" | "verified" | "verified_not";
+            /**
+             * @description 指标。waiting 还在观察；met 达标；not_met 没达标；unjudged 没法判
+             * @enum {string}
+             */
+            criteria: "" | "waiting" | "met" | "not_met" | "unjudged";
+            /**
+             * @description 改回去的指令，取值同 execution；没改回去过为空串
+             * @enum {string}
+             */
+            rollback: "" | "pending" | "confirmed" | "observed" | "current_value" | "unknown" | "conflicting" | "not_executed" | "verified" | "verified_not";
+            /**
+             * @description 挂的事件。not_yet 还没恢复；before_change 改动执行完之前就恢复了，不是它的作用；after_change 知道改动执行过、指标也达标，事件在那之后恢复，可以算它的作用；unclear 恢复了但说不清。不挂事件、没执行、读不到事件时为空串
+             * @enum {string}
+             */
+            recovery: "" | "not_yet" | "before_change" | "after_change" | "unclear";
+        };
+        /** @description 方案的对象被谁、在什么时候接管了 */
+        PlanTakenOver: {
+            /**
+             * @description writer 别的客户端改过同一个字段；command AtlHyper 另一条指令改过同一个字段；replaced 对象被删掉重建；hpa 归这个 HPA 管；argo 归这个 Argo 应用管（开了自动同步或自动纠偏）；argo_unknown 归这个 Argo 应用管、同步策略认不准，按归它管
+             * @enum {string}
+             */
+            kind: "writer" | "command" | "replaced" | "hpa" | "argo" | "argo_unknown";
+            /** @description 是谁：客户端名（对象的 managedFields 里记的）、指令号、HPA 或 Argo 应用名；对象被重建的为空串 */
+            by: string;
+            /** @description 什么时候（RFC 3339，UTC）；HPA 与 Argo 不知道从什么时候起管的，为空串 */
+            at: string;
+        };
+        PlanVerifyRequest: {
+            /**
+             * @description effective 实际生效了；not_effective 实际没生效
+             * @enum {string}
+             */
+            outcome: "effective" | "not_effective";
+            /** @description 看到了什么，一句话 */
+            note: string;
         };
         PlanCreateRequest: {
             clusterId: string;
@@ -8951,6 +9315,8 @@ export interface components {
             tone: "ok" | "warn" | "crit";
             title: components["schemas"]["InsightPhrase"];
             body: components["schemas"]["InsightPhrase"][];
+            /** @description 只在标题是 brief.calm_anomalies 时：是哪几个对象 */
+            anomalies?: components["schemas"]["BriefAnomalies"];
             /** @description 有事件时指向最早那起进行中的事件 */
             incidentId: string | null;
             /** @description 建议的问题（点了等于在提问框里问这句） */
@@ -8960,6 +9326,20 @@ export interface components {
             kpis: components["schemas"]["BriefKPI"][];
             /** @description 这份简报里读不到的部分（其余照出）；都读到为空数组。slo = 入口达标情况（与 SLO 页同一份汇总） */
             unavailable: ("signals" | "incidents" | "risk" | "incident_detail" | "investigation" | "slo")[];
+        };
+        /** @description 有异常信号、还没到开事件的对象 */
+        BriefAnomalies: {
+            /** @description 风险最高的几个（最多 3 个，最高的在前） */
+            items: {
+                /** @description service / pod / node / ingress 等 */
+                type: string;
+                namespace: string;
+                name: string;
+                /** @description 入口对应的域名；对不上时不给 */
+                host?: string;
+            }[];
+            /** @description 没列出来的还有几个 */
+            more: number;
         };
         BriefKPI: {
             /** @enum {string} */
@@ -8975,7 +9355,110 @@ export interface components {
             /** @description 与 minutes 一一对应，缺的为 null */
             series: (number | null)[];
         };
+        /** @description 来龙去脉里的一个时刻 */
+        IncidentMoment: {
+            /**
+             * @description changed = 写出错那几行的提交；live = 那次改动随发布上线；first_seen = 这种错误第一次出现（与这一起的开始不是同一刻时）；release = 计划内的发布开始； started = 出问题；reopened = 恢复之后又出问题；overdue = 计划内的中断转成正常故障；recovered = 恢复（拿不到服务恢复的时刻时是风险回落）；closed = 确认恢复、关闭
+             * @enum {string}
+             */
+            kind: "changed" | "live" | "first_seen" | "release" | "started" | "reopened" | "overdue" | "recovered" | "closed";
+            /** Format: date-time */
+            at: string;
+            /** @description 只知道不晚于这一刻（早于能查到的记录） */
+            notAfter: boolean;
+            /** @description changed：提交的短号；其余为空串 */
+            ref: string;
+            /** @description changed：提交在代码托管上的页面；其余为空串 */
+            url: string;
+        };
+        /** @description 计划内中断背后的那次发布 */
+        IncidentRelease: {
+            /** Format: date-time */
+            at: string;
+            /** @description 换镜像之前的标签；不是换镜像、镜像没有标签为空串 */
+            from: string;
+            to: string;
+        };
+        /** @description 事件页第一屏要的归纳 */
+        ChainBrief: {
+            /** @description 侧卡画哪一环（ChainLane.key）：出问题的那一环；没有能画的（从外面打不开的事件：外部一行画的是打开要多久，看不出打不开）为空串 */
+            focusLane: string;
+            /** @description 那一环同一个指标的告警线；这个指标上没有线、或看的人没有权限看条件的阈值时为 null */
+            line: components["schemas"]["ChainLine"] | null;
+            /** @description 影响（失败了几个请求、时延最高多少、从外面打开失败几次），按要紧程度排；取不到为空数组 */
+            impact: components["schemas"]["InsightPhrase"][];
+            /** @description 到现在知道的（指标从多少变到多少、开始前不久有没有发布）；都没有为空数组 */
+            known: components["schemas"]["InsightPhrase"][];
+            /** @description 开始之前不久的那次发布（不想等调查时先看它）；没有为 null */
+            suspect: components["schemas"]["ChainSuspect"] | null;
+        };
+        ChainLine: {
+            value: number;
+            /** @enum {string} */
+            unit: "ms" | "percent" | "bytes" | "count";
+            /**
+             * @description condition = 告警条件设的线；builtin = 系统自己判异常的固定门槛
+             * @enum {string}
+             */
+            basis: "condition" | "builtin";
+        };
+        ChainSuspect: {
+            /** @description 变更对象键 namespace/type/name */
+            key: string;
+            namespace: string;
+            name: string;
+            /** Format: date-time */
+            at: string;
+            /** @description 比源头开始出问题早多久 */
+            beforeSeconds: number;
+            /** @description 换镜像之前的标签；不是换镜像、镜像没有标签为空串 */
+            from: string;
+            to: string;
+        };
+        /** @description 时间线的一条：事件自己的变化，或有关的一次变更（另一项为 null） */
+        IncidentTimelineEntry: {
+            /** Format: date-time */
+            at: string;
+            event: components["schemas"]["AIOpsIncidentTimelineItem"] | null;
+            change: components["schemas"]["ChangeItem"] | null;
+        };
+        CodeFixList: {
+            items: components["schemas"]["CodeFixView"][];
+        };
+        /** @description 一条代码修改建议，连同对着原文写出的改动 */
+        CodeFixView: {
+            key: string;
+            repo: string;
+            path: string;
+            startLine: number;
+            endLine: number;
+            title: string;
+            rationale: string;
+            /** @description 建议的写法（没编译也没测试）；没有时不给 */
+            suggestion?: string;
+            /** @description 行号按的哪个提交 */
+            revision?: string;
+            /** @description 这几行在代码托管上的页面 */
+            url?: string;
+            /** @description 原文与建议按行排在一起（前后各带几行原文）；写不成时为空数组 */
+            lines: components["schemas"]["CodeFixLine"][];
+            /**
+             * @description 为什么没有 lines。no_suggestion = 建议只有文字；not_aligned = 写法与原文对不上；unreadable = 原文读不到或没有权限看；有 lines 时为空串
+             * @enum {string}
+             */
+            noDiff: "" | "no_suggestion" | "not_aligned" | "unreadable";
+        };
+        CodeFixLine: {
+            /** @enum {string} */
+            op: "same" | "del" | "add";
+            /** @description same、del 是原文的行号；add 是改完之后的行号 */
+            line: number;
+            text: string;
+        };
         IncidentChain: {
+            brief: components["schemas"]["ChainBrief"];
+            /** @description 事件自己的变化与 changes 按时间排在一起，早的在前（按看的人的权限裁过） */
+            timeline: components["schemas"]["IncidentTimelineEntry"][];
             /** @description 复发过的事件：时间轴是这一轮（从第 firstEpisode 段到最后一段），各段的起止；没复发过为 null */
             round: components["schemas"]["ChainRound"] | null;
             /** @description 时间轴起点之前，开始（复发过的是这一轮的起点）前多久之内的变更也列出来（与这起事件有关的进 changes，无关的进 otherChanges；都带 beforeStartSeconds） */
@@ -9081,6 +9564,19 @@ export interface components {
             stepSeconds: number;
         };
         ChainLane: {
+            /** @description 起点前一格到现在（没有起点的是整条时间轴）最高的点；没有曲线时为 null */
+            peak: {
+                value: number;
+                /** @enum {string} */
+                unit: "ms" | "percent" | "bytes" | "count";
+                /** Format: date-time */
+                at: string;
+            } | null;
+            /**
+             * @description problem = 有异常信号、被终止过，或是归并带出来的（源头、受影响、被连带）；quiet = 取到了曲线、没发现异常；unknown = 没有异常信号、曲线也没取到，说不准
+             * @enum {string}
+             */
+            health: "problem" | "quiet" | "unknown";
             key: string;
             /**
              * @description dependency = 事件里的服务调用的下游（服务或数据库，不是事件成员，没有起点，曲线只供对照）； linked_root / impacted 行是那一起的根因实体的类型（logs、host 只出现在这两种行）；more = 合成的「另有 N 起 / 个」一行（没有对象，不能点开）
@@ -9182,10 +9678,10 @@ export interface components {
         };
         ChainMetric: {
             /**
-             * @description pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95（调用方记的出站段为准；旧版 Agent 时为被调方记的）；call.error_rate 为被连带的服务调那个对象失败的比例（百分数，调用一侧的记录）
+             * @description service.error_rate 为错误率异常的服务请求失败的比例（百分数），其余服务画 service.p95；pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95（调用方记的出站段为准；旧版 Agent 时为被调方记的）；call.error_rate 为被连带的服务调那个对象失败的比例（百分数，调用一侧的记录）
              * @enum {string}
              */
-            key: "external.total_ms" | "ingress.error_rate" | "service.p95" | "runtime.goroutines" | "runtime.heap_bytes" | "db.pool.used" | "dependency.p95" | "node.memory" | "pod.memory_limit" | "pod.memory" | "call.error_rate";
+            key: "external.total_ms" | "ingress.error_rate" | "service.p95" | "service.error_rate" | "runtime.goroutines" | "runtime.heap_bytes" | "db.pool.used" | "dependency.p95" | "node.memory" | "pod.memory_limit" | "pod.memory" | "call.error_rate";
             /** @enum {string} */
             unit: "ms" | "percent" | "bytes" | "count";
         };
@@ -9313,6 +9809,7 @@ export interface components {
             }[];
         };
         ServiceListView: {
+            /** @description 数与曲线取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻 */
             window: components["schemas"]["DataWindow"];
             /** @description 每行迷你曲线每点覆盖多长（秒）；曲线与列表同一个时间窗，每点是那一桶里的请求 */
             seriesStepSeconds: number;
@@ -9400,6 +9897,8 @@ export interface components {
             pct: number;
         };
         ServiceDetailView: {
+            /** @description 链路那几部分（统计、曲线、接口、上下游）取的哪段时间；终点是数据的时刻 */
+            window: components["schemas"]["DataWindow"];
             /** @description 同一个命名空间与服务名在所选时段里有数据的环境（按名字排，未标环境排最后；请求里指定了、但这段时间没有数据的也列上） */
             environments: {
                 /** @description 空串 = 未标环境 */
@@ -9501,6 +10000,8 @@ export interface components {
             events: components["schemas"]["EventLog"][];
         };
         ServiceMapView: {
+            /** @description 图上的数取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻 */
+            window: components["schemas"]["DataWindow"];
             /** @description 入口（kind 为 entry）的状态按最近多长一段的错误率与 P95 判（秒），入口的说明用 */
             entryWindowSeconds: number;
             /** @description 服务之间的调用多久没见到算最近没调用（秒；与 AIOps 保留调用关系的查询窗口同一个数），图例用 */
@@ -9523,6 +10024,12 @@ export interface components {
                 distinguishBy: "" | "environment" | "namespace" | "both";
                 /** @description 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算；没有业务服务调用它的为 1），最多 4 列；其余层为 0 */
                 depth: number;
+                /** @description 数据库的库名是程序随机起的（一个 UUID，嵌入式数据库的内存库常这样）时给，页面用它写成看得懂的名字；其余不给 */
+                randomDatabase?: {
+                    system: string;
+                    /** @description 编号的前 8 位 */
+                    short: string;
+                };
                 /** @description 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组 */
                 nodeNames: string[];
                 /** @description 它是某起进行中事件的源头时为那起事件的编号，否则为空串 */
@@ -10810,7 +11317,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.pod_restarted_at" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.pod_restarted_at" | "node.others_restarted" | "node.others_ok" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_oom_earlier" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_slow" | "resource.job_near_incident" | "resource.cronjob_ok" | "resource.cronjob_last_failed" | "resource.cronjob_suspended" | "resource.status" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.no_requests" | "service.env_required" | "service.time_in" | "service.time_in_minor" | "service.pods_not_ready" | "service.slowest_op" | "service.vs_usual" | "service.cpu_tight" | "service.memory_tight" | "service.usage_ok" | "service.cpu_ok" | "service.memory_ok" | "map.trouble" | "map.ok" | "map.calls_failing" | "map.entries_over_target" | "map.busiest" | "services.none" | "map.none" | "services.root" | "map.root" | "map.root_path" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.calm_lost" | "incidents.calm_recovering" | "incidents.quiet_week" | "incidents.mttr" | "incidents.recurring" | "incidents.clearing" | "incidents.member" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.calm" | "brief.calm_plain" | "brief.calm_anomalies" | "brief.calm_ingress" | "brief.incident_members" | "brief.incident_more" | "brief.incident_clearing" | "brief.incident_plain" | "brief.incident_group" | "brief.incident_cogroup" | "brief.incident_restarts" | "brief.incident_root" | "brief.incident_signal" | "brief.ingress_status" | "brief.incident_investigation" | "brief.incident_investigation_earlier" | "brief.incidents_unknown" | "brief.quiet_week" | "brief.recent_incidents" | "brief.recent_incidents_lost" | "brief.recent_incidents_recovering" | "brief.tightest_node" | "kpi.down" | "kpi.zero_now" | "kpi.no_data" | "kpi.pulled_by" | "kpi.risk_top" | "kpi.risk_up" | "kpi.risk_down" | "kpi.steady" | "kpi.up" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "evidence.pod_deletion" | "evidence.pod_terminating" | "evidence.pod_image" | "evidence.pod_image_drift" | "evidence.pod_being_deleted" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.last_termination_earlier" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "runtime.pool_saturated" | "runtime.saturated_since" | "runtime.pool_busy" | "runtime.ok" | "runtime.goroutines" | "runtime.pools_ok" | "runtime.pools_none" | "aiapps.none" | "aiapps.not_instrumented" | "aiapps.total" | "aiapps.errors" | "aiapps.ok" | "aiapps.truncated" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.no_signal" | "why.investigation_root" | "why.investigation_confirmed" | "why.investigation_ruled_out" | "why.investigation_open" | "why.dependency" | "why.before_root" | "why.external_reachable" | "why.external_no_data" | "why.external_first" | "evidence.query_failed" | "evidence.no_data" | "evidence.at" | "evidence.probe_attempts" | "evidence.probe_window" | "evidence.probe_ok" | "evidence.probe_bad_status" | "evidence.probe_error" | "evidence.probe_dns" | "evidence.dns_ok" | "evidence.dns_failed" | "evidence.cert" | "evidence.cert_days" | "evidence.cert_renewing" | "evidence.cert_none" | "evidence.probe_phases" | "evidence.status_split" | "evidence.error_operations" | "evidence.ingress_errors_not_in_service" | "evidence.error_operation" | "evidence.no_errors" | "evidence.runtime_peak" | "evidence.profile_latest" | "evidence.profile" | "evidence.profile_none" | "evidence.profile_for_incident" | "evidence.profile_stack" | "plan.reason.slow_cpu_low" | "plan.reason.slow_cpu_low_no_usual" | "evidence.slow_calls" | "evidence.db_call" | "evidence.op_call" | "evidence.logs_at_onset" | "evidence.log_line" | "evidence.log_at" | "evidence.pod_memory" | "evidence.memory_at_kill" | "evidence.memory_usage" | "evidence.memory_suggest" | "evidence.memory_no_estimate" | "evidence.memory_no_series" | "evidence.hardware" | "kv.phase_dns" | "kv.phase_connect" | "kv.phase_tls" | "kv.phase_ttfb" | "kv.phase_total" | "kv.status" | "kv.goroutines" | "kv.heap" | "kv.pool_used" | "kv.pool_max" | "kv.pool_pending" | "kv.gc_pause_p99" | "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib" | "evidence.dependency_now" | "kv.callee_error_rate" | "kv.callee_p95" | "evidence.callee_no_record" | "evidence.call_not_reached" | "evidence.call_response_lost" | "evidence.call_basis_callee" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "changes.owner_unrecorded" | "changes.related_entry_declared" | "changes.related_entry_declared_note" | "changes.related_entry_gateway" | "changes.related_entry_gateway_workload" | "changes.related_entry_route" | "slo.none" | "slo.ok" | "slo.no_traffic" | "slo.quiet_domains" | "slo.not_collected" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.exhaust" | "slo.cert_expiring" | "slo.budget_exhausted" | "slo.domain_none" | "slo.domain_not_collected" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_budget_exhausted" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "slo.domain_errors_from" | "capacity.none" | "capacity.nothing_soon" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.first_disk" | "capacity.full_disk" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.back" | "errors.rising" | "errors.calm" | "errors.top" | "errors.client";
+        InsightCode: "incident.impact_requests" | "incident.impact_requests_at" | "incident.impact_latency" | "incident.impact_probe" | "incident.known_error_rate" | "incident.known_error_rate_at" | "incident.known_latency" | "incident.known_latency_at" | "incident.known_deploy" | "incident.known_deploy_plain" | "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.pod_restarted_at" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.pod_restarted_at" | "node.others_restarted" | "node.others_ok" | "node.nic_dropped" | "node.nic_down" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_oom_earlier" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_slow" | "resource.job_near_incident" | "resource.cronjob_ok" | "resource.cronjob_last_failed" | "resource.cronjob_suspended" | "resource.status" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.no_requests" | "service.env_required" | "service.time_in" | "service.time_in_minor" | "service.pods_not_ready" | "service.slowest_op" | "service.vs_usual" | "service.cpu_tight" | "service.memory_tight" | "service.usage_ok" | "service.cpu_ok" | "service.memory_ok" | "map.trouble" | "map.ok" | "map.calls_failing" | "map.entries_over_target" | "map.busiest" | "services.none" | "map.none" | "services.root" | "map.root" | "map.root_path" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.calm_lost" | "incidents.calm_recovering" | "incidents.quiet_week" | "incidents.mttr" | "incidents.recurring" | "incidents.clearing" | "incidents.member" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.calm" | "brief.calm_plain" | "brief.calm_anomalies" | "brief.calm_ingress" | "brief.incident_members" | "brief.incident_more" | "brief.incident_clearing" | "brief.incident_plain" | "brief.incident_group" | "brief.incident_cogroup" | "brief.incident_restarts" | "brief.incident_root" | "brief.incident_signal" | "brief.ingress_status" | "brief.incident_investigation" | "brief.incident_investigation_earlier" | "brief.incidents_unknown" | "brief.quiet_week" | "brief.recent_incidents" | "brief.recent_incidents_lost" | "brief.recent_incidents_recovering" | "brief.tightest_node" | "kpi.down" | "kpi.zero_now" | "kpi.no_data" | "kpi.pulled_by" | "kpi.risk_top" | "kpi.risk_up" | "kpi.risk_down" | "kpi.steady" | "kpi.up" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "evidence.pod_deletion" | "evidence.pod_terminating" | "evidence.pod_image" | "evidence.pod_image_drift" | "evidence.pod_being_deleted" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.last_termination_earlier" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "runtime.pool_saturated" | "runtime.saturated_since" | "runtime.pool_busy" | "runtime.ok" | "runtime.goroutines" | "runtime.pools_ok" | "runtime.pools_none" | "aiapps.none" | "aiapps.not_instrumented" | "aiapps.total" | "aiapps.errors" | "aiapps.ok" | "aiapps.truncated" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.node_nic_dropped" | "why.no_signal" | "why.investigation_root" | "why.investigation_confirmed" | "why.investigation_ruled_out" | "why.investigation_open" | "why.dependency" | "why.before_root" | "why.external_reachable" | "why.external_no_data" | "why.external_first" | "evidence.query_failed" | "evidence.no_data" | "evidence.at" | "evidence.probe_attempts" | "evidence.probe_window" | "evidence.probe_ok" | "evidence.probe_bad_status" | "evidence.probe_error" | "evidence.probe_dns" | "evidence.dns_ok" | "evidence.dns_failed" | "evidence.cert" | "evidence.cert_days" | "evidence.cert_renewing" | "evidence.cert_none" | "evidence.probe_phases" | "evidence.status_split" | "evidence.error_operations" | "evidence.ingress_errors_not_in_service" | "evidence.error_operation" | "evidence.no_errors" | "evidence.runtime_peak" | "evidence.profile_latest" | "evidence.profile" | "evidence.profile_none" | "evidence.profile_for_incident" | "evidence.profile_stack" | "plan.reason.slow_cpu_low" | "plan.reason.slow_cpu_low_no_usual" | "evidence.slow_calls" | "evidence.db_call" | "evidence.op_call" | "evidence.logs_at_onset" | "evidence.log_line" | "evidence.log_at" | "evidence.pod_memory" | "evidence.memory_at_kill" | "evidence.memory_usage" | "evidence.memory_suggest" | "evidence.memory_no_estimate" | "evidence.memory_no_series" | "evidence.hardware" | "evidence.nic" | "evidence.nic_dropped" | "evidence.nic_down" | "evidence.nic_ok" | "evidence.nic_unknown" | "kv.phase_dns" | "kv.phase_connect" | "kv.phase_tls" | "kv.phase_ttfb" | "kv.phase_total" | "kv.status" | "kv.goroutines" | "kv.heap" | "kv.pool_used" | "kv.pool_max" | "kv.pool_pending" | "kv.gc_pause_p99" | "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib" | "evidence.dependency_now" | "kv.callee_error_rate" | "kv.callee_p95" | "evidence.callee_no_record" | "evidence.call_not_reached" | "evidence.call_response_lost" | "evidence.call_basis_callee" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "changes.owner_unrecorded" | "changes.related_entry_declared" | "changes.related_entry_declared_note" | "changes.related_entry_gateway" | "changes.related_entry_gateway_workload" | "changes.related_entry_route" | "slo.none" | "slo.ok" | "slo.no_traffic" | "slo.quiet_domains" | "slo.not_collected" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.exhaust" | "slo.cert_expiring" | "slo.budget_exhausted" | "slo.domain_none" | "slo.domain_not_collected" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_budget_exhausted" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "slo.domain_errors_from" | "capacity.none" | "capacity.nothing_soon" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.first_disk" | "capacity.full_disk" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.back" | "errors.rising" | "errors.calm" | "errors.top" | "errors.client";
         InsightAction: {
             /** @enum {string} */
             code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service" | "view_incident" | "view_slo" | "view_error" | "view_ai_call";
@@ -11082,10 +11589,10 @@ export interface components {
             data: components["schemas"]["APMCorrelationResult"];
         };
         /**
-         * @description 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行
+         * @description 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行。write_unverified：写请求没等到答复、回读确认不了（或对象上记着更晚的指令），分不清写没写上，没有再写
          * @enum {string}
          */
-        ObserveFailureCode: "not_configured" | "invalid_params" | "timeout" | "unavailable" | "rejected" | "forbidden" | "not_found" | "target_replaced" | "target_changed" | "failed";
+        ObserveFailureCode: "not_configured" | "invalid_params" | "timeout" | "unavailable" | "rejected" | "forbidden" | "not_found" | "target_replaced" | "target_changed" | "write_unverified" | "failed";
         /** @description 观测查询失败的响应：通用说明 + 失败类别 */
         ObserveFailureResponse: {
             /** @description 通用说明（兜底；界面按 code 出提示） */
@@ -11512,8 +12019,79 @@ export interface components {
             /** @description 最近 1 小时每分钟一点；没有时序时为 null */
             series: components["schemas"]["NodeUsageSeries"] | null;
             status: components["schemas"]["ViewStatus"];
+            nic: components["schemas"]["NodeNICView"];
+        };
+        /**
+         * @description 一块物理网卡最近一段时间断过没有：down（断开后还没连回来）/ dropped（断过，现在连着）/ steady（没断过）/ unlinked（整段时间都没连上：没在用的网卡）/ unknown（没有数据：⛔ 不当成没断过）
+         * @enum {string}
+         */
+        NICState: "down" | "dropped" | "steady" | "unlinked" | "unknown";
+        /** @description 节点的物理网卡最近断过没有（按内核载波变化计数的增量算；重启让计数清零，不算断线） */
+        NodeNICView: {
+            /** @description 各网卡里最要紧的一种（没在用的网卡不算；全都没连上时为 unlinked） */
+            state: components["schemas"]["NICState"];
+            /** @enum {string} */
+            tone: "ok" | "warn" | "unknown";
+            /** @description 看最近多少小时；没有数据时为 0 */
+            windowHours: number;
+            /** @description 各网卡断开的次数合计 */
+            drops: number;
+            /** @description 各物理网卡（虚拟接口不列）：在用的在前 */
+            nics: components["schemas"]["NICView"][];
+        };
+        NICView: {
+            name: string;
+            state: components["schemas"]["NICState"];
+            drops: number;
+            /**
+             * Format: date-time
+             * @description 最近一次断开的时刻（断着时就是从什么时候起断的）；没断过、不知道为 null
+             */
+            lastDropAt: string | null;
+            /**
+             * Format: date-time
+             * @description 断着时采不到这台节点，断开的时刻只知道在 lastDropAt 与它之间；够准时为 null
+             */
+            lastDropBefore: string | null;
+            /**
+             * Format: date-time
+             * @description 数据盖不住整段时，从什么时候起有数（更早的不知道）；盖得住为 null
+             */
+            countedFrom: string | null;
+        };
+        /** @description 一块物理网卡最近一段时间里断过几次（原始记录；页面用 NodeNICView） */
+        NetworkCarrier: {
+            /** Format: int64 */
+            windowSeconds: number;
+            /**
+             * Format: date-time
+             * @description 从什么时候起有数
+             */
+            from: string;
+            drops: number;
+            /**
+             * Format: date-time
+             * @description 断开后还没连回来：从什么时候起；连着时不给
+             */
+            downSince?: string;
+            /** @description 最近的几次断开，新的在后，最多 50 条 */
+            recent?: {
+                /**
+                 * Format: date-time
+                 * @description 第一次看到计数增加的那次采样
+                 */
+                at: string;
+                /**
+                 * Format: date-time
+                 * @description 它前一次采样；断开的时刻在两者之间
+                 */
+                after: string;
+                times: number;
+            }[];
         };
         NodeNetwork: {
+            /** @description 最近一段时间断过几次；没有这一项 = 不知道（⛔ 不当成没断过），虚拟接口不给 */
+            carrier?: components["schemas"]["NetworkCarrier"];
             interface: string;
             mtu: number;
             /** Format: double */
@@ -12133,7 +12711,7 @@ export interface operations {
                 namespace?: string;
                 /** @description 只看这些来源，逗号分隔（ChangeOrigin） */
                 origins?: string;
-                /** @description 跳过最新的多少条（同一个时间窗往前翻页） */
+                /** @description 跳过最新的多少行（同一个时间窗往前翻页） */
                 offset?: number;
                 /** @description 只看这些种类，逗号分隔（ChangeKind） */
                 kinds?: string;
@@ -12151,7 +12729,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChangeListResponse"];
+                    "application/json": components["schemas"]["ChangeRowsResponse"];
                 };
             };
             /** @description 参数不对 */
@@ -12341,6 +12919,8 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 /** @description 只看这起事件的方案 */
                 incident_id?: string;
+                /** @description true = 只看这个集群里待核实、已结束的方案（不论挂没挂事件；incident_id 不看），finishedOmitted 为 0、leftover 为空 */
+                needs_verification?: boolean;
             };
             header?: never;
             path?: never;
@@ -12490,7 +13070,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、方案来源的调查已被更新的调查取代（plan_superseded：批准时在同一个事务里核对，方案当场作废、没有执行）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed），或集群最新快照里找不到改动的对象或容器、没有执行（target_missing：与交报告时同一套核对；这一类工作负载这一轮没采到、集群还没有快照时核对不了，照旧执行），或改的对象已被删掉、又建了同名的（target_replaced：建方案时记下对象的 UID，旧版 Agent 不带 UID 时按创建时间认，改版前的方案按对象是不是建于方案之后认）；方案都留在待批准 */
+            /** @description 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、方案来源的调查已被更新的调查取代（plan_superseded：批准时在同一个事务里核对，方案当场作废、没有执行）、核对之后写入批准的那一刻挂的事件刚恢复（plan_incident_recovered）或刚又复发（plan_incident_changed）、没有执行（方案留在待批准，看过现在的情况可以再批准；刚关闭的按 plan_expired）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed），或集群最新快照里找不到改动的对象或容器、没有执行（target_missing：与交报告时同一套核对；这一类工作负载这一轮没采到、集群还没有快照时核对不了，照旧执行），或改的对象已被删掉、又建了同名的（target_replaced：建方案时记下对象的 UID，旧版 Agent 不带 UID 时按创建时间认，改版前的方案按对象是不是建于方案之后认）；方案都留在待批准 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12550,6 +13130,110 @@ export interface operations {
                 };
             };
             /** @description 状态不对（plan_state） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    verifyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 方案编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description 记下了 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionPlan"];
+                };
+            };
+            /** @description 编号不对，或内容不合格（没选生效没有、没写那句话、太长） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这个方案 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 现在不用核实（plan_not_to_verify）：没有待核实、还没结束，或刚被别人核实过 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    withdrawPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 方案编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已撤回，指令没有执行 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionPlan"];
+                };
+            };
+            /** @description 编号不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这个方案 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 指令已被 Agent 取走、撤不掉，照常执行与观察（plan_command_taken），或方案不在执行中（plan_state） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15077,35 +15761,6 @@ export interface operations {
             };
         };
     };
-    getAISettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AISettings"];
-                };
-            };
-            /** @description 读取失败 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
     listAIRoleBudgets: {
         parameters: {
             query?: never;
@@ -15783,7 +16438,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PostmortemDraftRequest"];
+            };
+        };
         responses: {
             /** @description 成功 */
             200: {
@@ -15812,7 +16471,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 事件还没恢复、复盘已确认（postmortem_state），或正在起草（drafting） */
+            /** @description 事件还没恢复、复盘已确认（postmortem_state），正在起草（drafting），或现在的稿有人改过、没带 replaceEdited（postmortem_edited） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17260,6 +17919,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listPVs: {
@@ -17286,6 +17954,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -17318,6 +17995,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listNetworkPolicies: {
@@ -17346,6 +18032,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -17378,6 +18073,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listHTTPRoutes: {
@@ -17406,6 +18110,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -17438,6 +18151,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listResourceQuotas: {
@@ -17466,6 +18188,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -17498,6 +18229,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listK8sServiceAccounts: {
@@ -17528,6 +18268,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listConfigMaps: {
@@ -17556,6 +18305,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -17590,6 +18348,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listSecrets: {
@@ -17618,6 +18385,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -17740,6 +18516,38 @@ export interface operations {
             };
             /** @description 没有这起事件 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getIncidentCodeFixes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 事件编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（没有调查结论、或结论里没有代码修改建议时为空数组） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeFixList"];
+                };
+            };
+            /** @description 编号不对 */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19461,6 +20269,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listStatefulSets: {
@@ -19489,6 +20306,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -19521,6 +20347,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listJobs: {
@@ -19551,6 +20386,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     listCronJobs: {
@@ -19579,6 +20423,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -19613,6 +20466,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -20488,6 +21350,15 @@ export interface operations {
                         total: number;
                         collection: components["schemas"]["K8sListCollection"];
                     };
+                };
+            };
+            /** @description 集群还没有上报数据（code 为 no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };

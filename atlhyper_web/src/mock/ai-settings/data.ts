@@ -1,7 +1,7 @@
 /**
  * AI 设置页的演示数据（无 ai.settings.read 权限时整页展示，均为虚构）
  */
-import type { AIReportItem, ProviderListResponse, RoleBudget, RoleOverview } from "@/api/ai-provider";
+import type { ProviderListResponse, RoleBudget, RoleOverview } from "@/api/ai-provider";
 import type { AIWritingLanguage } from "@/api/ai-writing-language";
 import type { AIAutonomy } from "@/api/ai-autonomy";
 
@@ -93,58 +93,6 @@ export const mockBudgets: RoleBudget[] = [
     scheduleEndTime: "06:00",
     fallbackProviderId: null,
     provider: null,
-  },
-];
-
-// Mock: 调用历史
-export const mockAIReports: AIReportItem[] = [
-  {
-    id: 1, incidentId: "INC-2026-0312-001", clusterId: "demo-cluster", role: "background",
-    trigger: "metric_anomaly", summary: "Node node-2 CPU 使用率が95%を超え、Pod のメモリ不足が検出されました",
-    providerName: "Gemini 本番", model: "gemini-2.0-flash",
-    inputTokens: 12345, outputTokens: 3456, durationMs: 4200, createdAt: "2026-03-12T18:30:00Z",
-  },
-  {
-    id: 2, incidentId: "INC-2026-0312-002", clusterId: "demo-cluster", role: "background",
-    trigger: "pod_restart", summary: "geass-auth Pod が5分以内に3回再起動、CrashLoopBackOff 状態",
-    providerName: "Gemini 本番", model: "gemini-2.0-flash",
-    inputTokens: 8900, outputTokens: 2100, durationMs: 3100, createdAt: "2026-03-12T17:45:00Z",
-  },
-  {
-    id: 3, incidentId: "", clusterId: "demo-cluster", role: "chat",
-    trigger: "manual", summary: "ユーザーが geass-media の高レイテンシについて質問",
-    providerName: "Gemini 本番", model: "gemini-2.0-flash",
-    inputTokens: 5600, outputTokens: 1800, durationMs: 2800, createdAt: "2026-03-12T16:20:00Z",
-  },
-  {
-    id: 4, incidentId: "INC-2026-0311-005", clusterId: "demo-cluster", role: "background",
-    trigger: "slo_breach", summary: "geass-gateway の SLO 目標 99.9% に対して可用性が 99.2% に低下",
-    providerName: "Gemini 本番", model: "gemini-2.0-flash",
-    inputTokens: 15678, outputTokens: 4567, durationMs: 5600, createdAt: "2026-03-11T23:10:00Z",
-  },
-  {
-    id: 5, incidentId: "", clusterId: "demo-cluster", role: "chat",
-    trigger: "manual", summary: "クラスター全体のリソース使用状況の分析を依頼",
-    providerName: "Gemini 本番", model: "gemini-2.0-flash",
-    inputTokens: 23456, outputTokens: 6789, durationMs: 8200, createdAt: "2026-03-11T14:30:00Z",
-  },
-  {
-    id: 6, incidentId: "INC-2026-0311-003", clusterId: "demo-cluster", role: "background",
-    trigger: "metric_anomaly", summary: "node-4 ノードのディスク使用率が90%超過、NFS マウントポイントの空き容量不足",
-    providerName: "Gemini 本番", model: "gemini-2.0-flash",
-    inputTokens: 9876, outputTokens: 2345, durationMs: 3400, createdAt: "2026-03-11T08:15:00Z",
-  },
-  {
-    id: 7, incidentId: "INC-2026-0310-001", clusterId: "demo-cluster", role: "background",
-    trigger: "pod_oom", summary: "atlhyper-master Pod が OOMKilled、メモリリミット 512Mi に対して 498Mi 使用",
-    providerName: "Gemini 本番", model: "gemini-2.0-flash",
-    inputTokens: 11234, outputTokens: 3456, durationMs: 4100, createdAt: "2026-03-10T22:45:00Z",
-  },
-  {
-    id: 8, incidentId: "", clusterId: "demo-cluster", role: "chat",
-    trigger: "manual", summary: "Elasticsearch のインデックスサイズ最適化について相談",
-    providerName: "Gemini 本番", model: "gemini-2.0-flash",
-    inputTokens: 18900, outputTokens: 5600, durationMs: 7300, createdAt: "2026-03-10T15:00:00Z",
   },
 ];
 
@@ -247,7 +195,7 @@ export const mockAutonomy: AIAutonomy = {
     { change: "restart", targetKinds: ["Deployment", "StatefulSet", "DaemonSet"] },
     { change: "scale", targetKinds: ["Deployment", "StatefulSet"] },
   ],
-  limits: { maxRounds: 8, maxToolsPerRound: 5, toolTimeoutSeconds: 30, chatMinLevel: 1, maxTargetsPerRun: 1, watchMinutes: 10, reinvestigateAfterSeconds: 21600, autoInvestigationsPerDay: 3 },
+  limits: { maxRounds: 8, maxToolsPerRound: 5, toolTimeoutSeconds: 30, chatMinLevel: 1, maxTargetsPerRun: 1, watchMinutes: 10, reinvestigateAfterSeconds: 21600, autoInvestigationsPerDay: 3, maxAutoInvestigations: 3 },
   updatedAt: "",
   updatedBy: "",
 };

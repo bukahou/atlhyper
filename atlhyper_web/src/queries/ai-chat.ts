@@ -1,5 +1,5 @@
 /**
- * AI 对话页的取数描述（对话列表、消息历史、AI 是否可用）
+ * AI 对话页的取数描述（对话列表、消息历史）
  *
  * 流式对话本身（SSE）不走查询：它是一条持续输出的连接，不是「取一份数据」，
  * 保留在 hooks/useChatStream.ts 里直接调接口。
@@ -8,26 +8,16 @@
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { createConversation, deleteConversation, getConversations, getMessages, type ConversationList } from "@/api/ai";
-import { getAISettings } from "@/api/ai-provider";
 import type { Conversation } from "@/types/ai-chat";
 import { fill } from "@/ui/format/template";
-import { aiChatKeys, aiSettingsKeys } from "./keys";
+import { aiChatKeys } from "./keys";
 
-/** AI 对话是否可用（有没有给 chat 角色分配 Provider）。取不到 = AI 没有配置 */
-export function aiChatReadinessQuery(canChat: boolean) {
-  return queryOptions({
-    queryKey: aiSettingsKeys.chatReadiness(),
-    queryFn: async ({ signal }) => (await getAISettings(signal)).data,
-    enabled: canChat,
-  });
-}
-
-/** 对话列表（连同多少天没再提问的对话会自动删除）。chatReady 为假（没有权限、或 AI 还不可用）时不取 */
-export function conversationListQuery(chatReady: boolean) {
+/** 对话列表，连同有没有给对话分配模型（chatReady）、多少天没再提问的对话会自动删除 */
+export function conversationListQuery(canChat: boolean) {
   return queryOptions({
     queryKey: aiChatKeys.conversations(),
     queryFn: async ({ signal }): Promise<ConversationList> => (await getConversations(undefined, undefined, signal)).data,
-    enabled: chatReady,
+    enabled: canChat,
   });
 }
 
@@ -42,11 +32,11 @@ function updateList(list: ConversationList | undefined, edit: (conversations: Co
 }
 
 /** 某个对话的消息历史。conversationId 为 null 表示没有选中对话 */
-export function conversationMessagesQuery(conversationId: number | null, chatReady: boolean) {
+export function conversationMessagesQuery(conversationId: number | null, canChat: boolean) {
   return queryOptions({
     queryKey: aiChatKeys.messages(conversationId ?? 0),
     queryFn: async ({ signal }) => (conversationId === null ? [] : ((await getMessages(conversationId, signal)).data ?? [])),
-    enabled: chatReady && conversationId !== null,
+    enabled: canChat && conversationId !== null,
   });
 }
 

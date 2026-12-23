@@ -22,7 +22,7 @@ import { usePageRange } from "@/ui/hooks/usePageRange";
 import { useNow } from "@/ui/hooks/useNow";
 import { crossesDays } from "@/ui/format/time";
 import { FixedRangeBar } from "@/ui/shell/FixedRangeBar";
-import { Chip } from "@/ui/primitives/basic";
+import { FilterBar, useEnvFilter } from "@/ui/primitives/FilterBar";
 import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -32,6 +32,8 @@ import { TraceCompare } from "./_parts/TraceCompare";
 import { TraceStats } from "./_parts/TraceStats";
 import { useInitialParam } from "@/ui/hooks/useInitialParam";
 import { TraceTable } from "@/ui/traces/TraceTable";
+import { BlockBoundary } from "@/ui/states/BlockBoundary";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 const DURATIONS = ["", "100", "500", "1000"] as const;
 /** 散点与清单最多取几条（按耗时倒序，取满时散点上写明只画了最慢的这些） */
@@ -45,7 +47,7 @@ export default function TracesPage() {
   const { clusterId } = useCurrentCluster();
   const can = useCan();
   const ready = useSessionReady();
-  const { range, fixed } = usePageRange(t.ui.time.fixedRangeLock);
+  const { range, fixed } = usePageRange();
   const params = uiRangeParams(range);
   const nowMs = useNow(60_000).getTime();
   const withDate = crossesDays(...uiRangeWindow(range, nowMs));
@@ -61,49 +63,28 @@ export default function TracesPage() {
   const insight = useQuery(insightQuery("traces", clusterId, picked, true, params, envFilter));
   const traces = useQuery(apmTracesQuery(clusterId, { service, ...envFilter, sort: "duration_desc", limit: SLOWEST, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && service !== ""));
   const compare = useQuery(apmCorrelationsQuery(clusterId, { serviceName: service, ...envFilter, correlationMode: "latency" }, params, ready && can("traces.read") && service !== ""));
-  const envFacets = overview.data?.environments ?? [];
-  const se = t.ui.services.env;
+  const envFilterGroup = useEnvFilter(overview.data?.environments ?? [], env, (v) => {
+    setEnv(v);
+    setPicked("");
+  });
   // 这段时间没有带链路的服务：下面几块的查询都不发，直接显示空状态（否则一直停在加载）
   const noService = overview.data !== undefined && service === "";
+  // 汇总没取到、又没指定服务：不知道看哪个服务，下面几块跟着写没取到（否则一直停在加载）
+  const blocked = overview.isError && service === "";
   const units = t.ui.services.units;
   return (
     <main className="content">
-      <PageHeader
-        className="c12"
-        title={s.title}
-        desc={s.desc}
-        actions={
-          <span className="row wrap">
-            <label className="sm mut2">
-              {s.filters.service}{" "}
-              <select className="input" style={{ width: "auto", display: "inline-block" }} value={service} onChange={(e) => setPicked(e.target.value)} aria-label={s.filters.service}>
-                {(overview.data?.services ?? (service ? [service] : [])).map((name) => (
-                  <option key={name} value={name}>{name}</option>
-                ))}
-              </select>
-            </label>
-            {envFacets.length > 1 && (
-              <span className="row wrap" role="group" aria-label={se.switchLabel}>
-                <Chip on={env === null} onClick={() => setEnv(null)}>
-                  {se.all}
-                </Chip>
-                {envFacets.map((f) => (
-                  <Chip key={`env:${f.name}`} on={env === f.name} onClick={() => { setEnv(env === f.name ? null : f.name); setPicked(""); }}>
-                    {f.name || se.unlabeled} <b>{f.count}</b>
-                  </Chip>
-                ))}
-              </span>
-            )}
-            {DURATIONS.map((d) => (
-              <Chip key={d} on={minMs === d} onClick={() => setMinMs(d)}>
-                {d ? s.filters.over[d] : `${s.filters.duration}：${s.filters.any}`}
-              </Chip>
-            ))}
-          </span>
-        }
-      />
+      <PageHeader className="c12" title={s.title} desc={s.desc} />
       {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.traces(picked || undefined)} />}
       <InsightLine query={insight} />
+      <FilterBar
+        groups={[
+          // 总要选中一个服务：没有「不筛」这一项
+          { key: "service", label: s.filters.service, value: service, options: (overview.data?.services ?? (service ? [service] : [])).map((name) => ({ value: name, label: name })), onChange: setPicked, as: "select" },
+          envFilterGroup,
+          { key: "duration", label: s.filters.duration, value: minMs, options: DURATIONS.map((d) => ({ value: d, label: d ? s.filters.over[d] : s.filters.any })), onChange: (v) => setMinMs(v as (typeof DURATIONS)[number]) },
+        ]}
+      />
       {overview.isError && !overview.data ? (
         <Card className="c12">
           <QueryBlock query={overview} requireCluster>{() => null}</QueryBlock>
@@ -113,7 +94,7 @@ export default function TracesPage() {
           <Empty>{s.overviewEmpty}</Empty>
         </Card>
       ) : (
-        <TraceStats query={overview} />
+        <BlockBoundary card="c12"><TraceStats query={overview} /></BlockBoundary>
       )}
       {minMs && <p className="c12 sm mut2">{fill(s.filters.scope, { over: s.filters.over[minMs] })}</p>}
       {!can("traces.read") ? (
@@ -133,7 +114,7 @@ export default function TracesPage() {
                 <span><i className="crit" />{s.scatter.error}</span>
               </div>
             </div>
-            {noService ? <Empty>{s.list.empty}</Empty> : <QueryBlock signal="traces" query={traces} requireCluster>
+            {noService ? <Empty>{s.list.empty}</Empty> : blocked ? <LoadFailed query={overview} /> : <QueryBlock signal="traces" query={traces} requireCluster>
               {(d) => (
                 <Scatter
                   points={d.traces.map((x) => ({ key: x.traceId, t: Date.parse(x.timestamp), v: x.durationMs, bad: x.hasError }))}
@@ -145,9 +126,9 @@ export default function TracesPage() {
               )}
             </QueryBlock>}
           </section>
-          <TraceCompare query={compare} noService={noService} />
+          <TraceCompare query={compare} noService={noService} blockedBy={blocked ? overview : undefined} />
           <Card title={s.list.title} aside={<span>{s.list.hint}</span>} className="c12">
-            {noService ? <Empty>{s.list.empty}</Empty> : <QueryBlock signal="traces" query={traces} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.list.empty}>
+            {noService ? <Empty>{s.list.empty}</Empty> : blocked ? <LoadFailed query={overview} /> : <QueryBlock signal="traces" query={traces} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.list.empty} onClearFilters={minMs ? () => setMinMs("") : undefined}>
               {(d) => <TraceTable traces={d.traces} withDate={withDate} />}
             </QueryBlock>}
           </Card>

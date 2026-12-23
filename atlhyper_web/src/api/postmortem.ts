@@ -21,6 +21,7 @@ export async function updatePostmortem(id: string, update: PostmortemUpdate): Pr
 
 export type PostmortemAction = "draft" | "confirm" | "skip";
 
-export async function postmortemAction(id: string, action: PostmortemAction): Promise<Postmortem> {
-  return (await post<Postmortem>(`${base(id)}/${action}`, {})).data;
+/** replaceEdited：现在的稿有人改过时，确认用新稿换掉（只对起草有用） */
+export async function postmortemAction(id: string, action: PostmortemAction, replaceEdited = false): Promise<Postmortem> {
+  return (await post<Postmortem>(`${base(id)}/${action}`, replaceEdited ? { replaceEdited } : {})).data;
 }

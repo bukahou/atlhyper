@@ -36,7 +36,11 @@ func (q *AIOpsQuery) traceEvidence(ctx context.Context, ev *model.LaneEvidence, 
 	if lane.Linked != nil && lane.Linked.IncidentID != "" { // 源头 / 受影响那一行：看那一起的信号与错误
 		incidentID = lane.Linked.IncidentID
 	}
-	detail := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	detail, err := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	if err != nil {
+		chainLog.Warn("读事件详情失败，链路证据只看最慢的请求", "incident", incidentID, "lane", lane.Entity.Key, "err", err)
+		return
+	}
 	if detail == nil {
 		return
 	}

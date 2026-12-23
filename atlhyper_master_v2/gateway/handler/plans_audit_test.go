@@ -29,7 +29,7 @@ func approveAudited(t *testing.T, plan *model.ActionPlan) (*httptest.ResponseRec
 	repo := &planAuditRepo{records: make(chan *database.AuditLog, 1)}
 	h := NewPlansHandler(&fakePlanner{plan: plan})
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.Audit(repo, middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
+	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.NewAuditRecorder(repo, "").Record(middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/approve", nil))
 	select {
@@ -65,7 +65,7 @@ func TestPlans_ApproveNotIssuedAuditedAsFailure(t *testing.T) {
 func TestPlans_ApproveIssuedAuditedWithCommand(t *testing.T) {
 	plan := fullPlan()
 	plan.Status = model.PlanExecuting
-	plan.Steps = []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-8"}}
+	plan.Steps = []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-8", Unmet: []model.PlanCriterionResult{}}}
 	_, l := approveAudited(t, plan)
 	if !l.Success || l.CommandID != "cmd-8" {
 		t.Errorf("下发了：审计记成功、带指令号，实际 success=%v commandId=%q", l.Success, l.CommandID)
@@ -77,7 +77,7 @@ func TestPlans_ApproveResultPendingRecordedAsFailure(t *testing.T) {
 	repo := &planAuditRepo{records: make(chan *database.AuditLog, 1)}
 	h := NewPlansHandler(&fakePlanner{err: fmt.Errorf("%w: 入队失败", model.ErrPlanResultPending)})
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.Audit(repo, middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
+	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.NewAuditRecorder(repo, "").Record(middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/approve", nil))
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"code":"plan_result_pending"`) {
@@ -98,7 +98,7 @@ func TestPlans_ApproveResultPendingRecordedAsFailure(t *testing.T) {
 func TestPlans_ApproveRecordsGapsInAudit(t *testing.T) {
 	plan := fullPlan()
 	plan.Status = model.PlanExecuting
-	plan.Steps = []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-8"}}
+	plan.Steps = []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-8", Unmet: []model.PlanCriterionResult{}}}
 	plan.ApprovalGaps = []model.PlanNeedGap{{Need: model.PlanNeedFreshData}, {Need: model.PlanNeedEvidence, Unverified: true}}
 	rec, l := approveAudited(t, plan)
 	if rec.Code != http.StatusOK || !l.Success {
@@ -122,7 +122,7 @@ func TestPlans_ApproveSupersededConflict(t *testing.T) {
 	repo := &planAuditRepo{records: make(chan *database.AuditLog, 1)}
 	h := NewPlansHandler(&fakePlanner{err: model.ErrPlanSuperseded})
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.Audit(repo, middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
+	mux.HandleFunc("POST /api/v2/plans/{id}/approve", middleware.NewAuditRecorder(repo, "").Record(middleware.AuditConfig{Action: "approve", Resource: "plan"})(h.Approve))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/approve", nil))
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"code":"plan_superseded"`) {

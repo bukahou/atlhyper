@@ -158,7 +158,7 @@ func serviceWindow(ctx context.Context, d Deps, clusterID string, p queryService
 	if d.Commands == nil {
 		return nil, "", errNotWired("指令通道")
 	}
-	win, err = apmwindow.Fetch(ctx, aiQuerier{d: d}, clusterID, *w, ttl, true)
+	win, err = apmwindow.Fetch(ctx, aiQuerier{d: d}, clusterID, *w, ttl, apmwindow.Parts{Topology: true, Operations: true})
 	if err != nil {
 		return nil, "", fmt.Errorf("按时间窗查服务统计失败: %w", err)
 	}

@@ -30,7 +30,7 @@ func serviceHarness(t *testing.T, stats *apm.APMService) (*harness, *fakeService
 
 func (h *harness) tickAt(at time.Time) {
 	h.clock = at
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	h.svc.wg.Wait()
 }
 

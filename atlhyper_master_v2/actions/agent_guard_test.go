@@ -37,7 +37,7 @@ func TestPlan_AgentGuardCodes(t *testing.T) {
 			h.cmds.mu.Lock()
 			h.cmds.fail, h.cmds.failCode = true, tc.failCode
 			h.cmds.mu.Unlock()
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			wantStatus := model.PlanFailed
 			if tc.wantCode == model.PlanCodeCommandFailed {
 				wantStatus = model.PlanRollbackFailed
@@ -54,7 +54,7 @@ func TestPlan_AgentGuardCodes(t *testing.T) {
 func TestPlan_IssueCarriesExpect(t *testing.T) {
 	created := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	withGen := func(s *cluster.ClusterSnapshot, gen int64) *cluster.ClusterSnapshot {
-		s.Deployments[0].Summary.Generation = gen
+		s.Deployments[0].Summary.Generation, s.Deployments[0].Status.ObservedGeneration = gen, gen
 		return s
 	}
 	t.Run("执行：带方案的 UID 与批准时快照的 generation", func(t *testing.T) {
@@ -74,7 +74,7 @@ func TestPlan_IssueCarriesExpect(t *testing.T) {
 		p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
 		h.setSnap(withGen(identified(deploySnap(1, "1Gi"), uidOld, created), 5)) // 没达标：要改回 512Mi
 		h.clock = h.clock.Add(11 * time.Minute)
-		h.svc.tick()
+		tickAndSettle(h.svc)
 		if got := h.get(t, p.ID); got.Status != model.PlanRolledBack {
 			t.Fatalf("前置：改回去了：%s", got.Status)
 		}
@@ -123,7 +123,7 @@ func TestPlan_AdoptUsesAgentGuardCode(t *testing.T) {
 			records := h.orphanExecuting(t, p.ID, command.StatusFailed)
 			records.rows[prevCmd].Result = tc.stored
 			h.setSnap(takenAt(deploySnap(2, "512Mi"), h.clock, false))
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			h.svc.wg.Wait()
 			if got := h.get(t, p.ID); got.Status != model.PlanFailed || lastCode(got) != tc.wantCode || h.issued() != 0 {
 				t.Errorf("%s %q 下发 %d，期望 failed / %s", got.Status, lastCode(got), h.issued(), tc.wantCode)
@@ -137,7 +137,7 @@ func TestPlan_AdoptUsesAgentGuardCode(t *testing.T) {
 			records.rows[rollbackCmd].Result = tc.stored
 			next, _ := h.restartedService(t, records)
 			h.setSnap(takenAt(memSnap(1, "1Gi")(), h.clock, false))
-			next.tick()
+			tickAndSettle(next)
 			next.wg.Wait()
 			got, err := next.Get(context.Background(), p.ID)
 			if err != nil {

@@ -124,6 +124,8 @@ type NodeNetwork struct {
 	TxErrPerSec   float64 `json:"txErrPerSec"`
 	RxDropPerSec  float64 `json:"rxDropPerSec"`
 	TxDropPerSec  float64 `json:"txDropPerSec"`
+	// Carrier 最近一段时间断过几次；nil = 不知道（见 NetworkCarrier），虚拟接口不给
+	Carrier *NetworkCarrier `json:"carrier,omitempty"`
 }
 
 type NodeTemperature struct {

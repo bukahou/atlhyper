@@ -21,6 +21,7 @@ import {
 import { getCommandStatus } from "@/api/commands";
 import { adminKeys, type AuditPageFilter } from "./keys";
 import { REFRESH } from "./refresh";
+import { listField } from "@/lib/unreadable";
 
 /** 权限表（后端唯一权限源）。不随时间变化，不轮询 */
 export function permissionTableQuery() {
@@ -39,7 +40,7 @@ export function permissionTableQuery() {
 export function userListQuery(canManageUsers: boolean) {
   return queryOptions({
     queryKey: adminKeys.users(),
-    queryFn: async ({ signal }) => (await getUserList(signal)).data.data ?? [],
+    queryFn: async ({ signal }) => listField((await getUserList(signal)).data.data),
     enabled: canManageUsers,
   });
 }
@@ -98,7 +99,7 @@ export function auditPageQuery(filter: AuditPageFilter, canReadAudit: boolean) {
     queryKey: adminKeys.auditPage(filter),
     queryFn: async ({ signal }) => {
       const page = (await getAuditLogs(filter, signal)).data;
-      return { items: page.data ?? [], total: page.total, retentionDays: page.retentionDays };
+      return { items: listField(page.data), total: page.total, retentionDays: page.retentionDays };
     },
     placeholderData: (previous) => previous,
     enabled: canReadAudit,

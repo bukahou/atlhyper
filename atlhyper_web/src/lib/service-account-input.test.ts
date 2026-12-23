@@ -11,7 +11,7 @@ import {
 } from "./service-account-input";
 
 describe("serviceAccountNameProblem", () => {
-  it.each(["haro", "abc", "haro-prod-2", "a" + "b".repeat(SERVICE_ACCOUNT_NAME_MAX_LENGTH - 1)])("接受 %s", (name) => {
+  it.each(["chatbot", "abc", "chatbot-prod-2", "a" + "b".repeat(SERVICE_ACCOUNT_NAME_MAX_LENGTH - 1)])("接受 %s", (name) => {
     expect(serviceAccountNameProblem(name)).toBeNull();
   });
 
@@ -21,13 +21,13 @@ describe("serviceAccountNameProblem", () => {
     expect(serviceAccountNameProblem("a".repeat(SERVICE_ACCOUNT_NAME_MAX_LENGTH + 1))).toBe("nameLength");
   });
 
-  it.each(["1haro", "-haro", "Haro", "haro_prod", "haro.prod", "haro prod", "语音助手"])("拒绝 %s", (name) => {
+  it.each(["1chatbot", "-chatbot", "Chatbot", "chatbot_prod", "chatbot.prod", "chatbot prod", "语音助手"])("拒绝 %s", (name) => {
     expect(serviceAccountNameProblem(name)).toBe("nameCharset");
   });
 
   it("不替用户改写：前后带空白直接判不合规", () => {
-    expect(serviceAccountNameProblem(" haro")).toBe("nameCharset");
-    expect(serviceAccountNameProblem("haro\n")).toBe("nameCharset");
+    expect(serviceAccountNameProblem(" chatbot")).toBe("nameCharset");
+    expect(serviceAccountNameProblem("chatbot\n")).toBe("nameCharset");
   });
 });
 

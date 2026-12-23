@@ -95,7 +95,7 @@ type ErrorGroupNamer interface {
 
 // ChatChunk SSE 流式响应块
 type ChatChunk struct {
-	Type string `json:"type"` // text / tool_call / tool_result / figure / refs / notice / done / error
+	Type string `json:"type"` // question / text / tool_call / tool_result / figure / refs / notice / done / error
 	// Round 第几次调模型（从 1 开始）；text / tool_call / tool_result / notice 都带，前端按它分轮，⛔ 不按文字顺序猜
 	Round   int    `json:"round,omitempty"`
 	Content string `json:"content,omitempty"` // 文本内容 / 工具结果 / 错误说明（给人看的兜底文案）
@@ -114,7 +114,7 @@ type ChatChunk struct {
 	ErrorKind string `json:"errorKind,omitempty"`
 	// Withheld tool_result：这一步没交给 AI（没有执行）的原因、哪一类数据、到资源页哪个对象去看；页面按它出文案
 	Withheld *toolbase.Withheld `json:"withheld,omitempty"`
-	// Redacted tool_result：交给 AI 之前兜底换成占位的疑似凭据处数；没换时不给
+	// Redacted 交给 AI 之前换成占位的疑似凭据处数：tool_result 是这次结果里的，question 是提问的话里的（第一段，换过才发）；没换时不给
 	Redacted int `json:"redacted,omitempty"`
 	// Narrowed tool_result：结果按共用名单去掉了什么（日志属性、对象字段、系统命名空间的行）；什么也没去掉时不给
 	Narrowed *command.Narrowing `json:"narrowed,omitempty"`
@@ -165,7 +165,9 @@ type Message struct {
 	ConversationID int64  `json:"conversationId"`
 	Role           string `json:"role"` // user / assistant / tool
 	// Content user / assistant 的正文；tool 消息为空（结果在 ToolResult）
-	Content    string             `json:"content"`
+	Content string `json:"content"`
+	// Redacted user 消息：正文是原话，交给 AI 时其中几处疑似凭据换成了占位；没换时不给
+	Redacted   int                `json:"redacted,omitempty"`
 	ToolCalls  []MessageToolCall  `json:"toolCalls,omitempty"`  // assistant 发起的工具调用（一条带调用的 assistant 消息 = 一轮）
 	ToolResult *MessageToolResult `json:"toolResult,omitempty"` // tool 消息：按 callId 对应到调用
 	// Figure tool 消息带的图（show_figure 的结果，当时取的数据，回看时不重新取）

@@ -41,6 +41,8 @@ type OverviewBrief struct {
 	Tone        Tone     `json:"tone"`
 	Title       Phrase   `json:"title"`
 	Body        []Phrase `json:"body"`
+	// Anomalies 标题说「有几个对象有异常信号」时是哪几个；其余时候没有
+	Anomalies *BriefAnomalies `json:"anomalies,omitempty"`
 	// IncidentID 有事件时指向最早那起进行中的事件，否则为 null
 	IncidentID  *string  `json:"incidentId"`
 	Suggestions []Phrase `json:"suggestions"`
@@ -51,6 +53,20 @@ type OverviewBrief struct {
 	Window DataWindow `json:"window"`
 	// Unavailable 读不到的部分（见 BriefPart*），按读的先后；都读到为空数组
 	Unavailable []string `json:"unavailable"`
+}
+
+// BriefAnomalies 有异常信号、还没到开事件的对象：点名风险最高的几个，其余给个数
+type BriefAnomalies struct {
+	Items []BriefEntity `json:"items"`
+	More  int           `json:"more"`
+}
+
+// BriefEntity 简报里点得过去的对象
+type BriefEntity struct {
+	Type      string `json:"type"` // service / pod / node / ingress …
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+	Host      string `json:"host,omitempty"` // 入口对应的域名；对不上时没有
 }
 
 // BriefKPI 四个数之一：请求量 / 错误率 / P95 延迟 / 风险分
@@ -79,6 +95,8 @@ type OverviewSignals struct {
 	P95Ms    []*float64
 	// Ingresses 各入口最近的请求量与 P95
 	Ingresses []IngressNow
+	// EntryHosts 入口的 service key → 对应的域名（对不上的不在里面）
+	EntryHosts map[string]string
 	// Tightest 内存用得最多的节点；没有节点指标为 nil
 	Tightest *NodeUsage
 	Basis    []string

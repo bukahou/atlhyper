@@ -24,12 +24,29 @@ func (f *fakePlanner) SupersedeProposals(context.Context, string, string, int64)
 func (f *fakePlanner) ProposeProfile(context.Context, string, string, model.PlanChange, model.Phrase) (*model.ActionPlan, error) {
 	return nil, nil
 }
+func (f *fakePlanner) ProposeForApproval(context.Context, string, string, int64, []model.InvestigationProposal) error {
+	return nil
+}
 func (f *fakePlanner) ProposeFromReport(context.Context, string, string, int64, []model.InvestigationProposal) error {
 	return nil
 }
 func (f *fakePlanner) Approve(_ context.Context, _ string, actor model.PlanActor) (*model.ActionPlan, error) {
 	f.actor = actor.Name
 	return f.plan, f.err
+}
+func (f *fakePlanner) Withdraw(_ context.Context, _ string, actor string) (*model.ActionPlan, error) {
+	f.actor = actor
+	return f.plan, f.err
+}
+func (f *fakePlanner) Verify(_ context.Context, _ string, actor string, req model.PlanVerifyRequest) (*model.ActionPlan, error) {
+	f.actor = actor
+	if _, _, err := req.StepCode(); err != nil {
+		return nil, err
+	}
+	return f.plan, f.err
+}
+func (f *fakePlanner) ListUnverified(context.Context, string) ([]*model.ActionPlan, error) {
+	return []*model.ActionPlan{f.plan}, f.err
 }
 func (f *fakePlanner) Keep(_ context.Context, _ string, actor string) (*model.ActionPlan, error) {
 	f.actor = actor
@@ -39,8 +56,17 @@ func (f *fakePlanner) CheckTarget(string, model.PlanChange) (model.ChangeTargetC
 	return model.ChangeTargetCheck{}, nil
 }
 func (f *fakePlanner) Get(context.Context, string) (*model.ActionPlan, error) { return f.plan, f.err }
-func (f *fakePlanner) List(context.Context, string, string) ([]*model.ActionPlan, error) {
-	return []*model.ActionPlan{f.plan, capturePlan()}, f.err
+func (f *fakePlanner) ListPlans(context.Context, string, string, int) (*model.PlanListing, error) {
+	left := *f.plan
+	left.ID, left.IncidentID, left.Status = "plan-left", "inc-0", model.PlanFailed
+	return &model.PlanListing{Plans: []*model.ActionPlan{f.plan, capturePlan()}, FinishedOmitted: 3, Leftover: []*model.ActionPlan{&left}}, f.err
+}
+func (f *fakePlanner) HasProposed(context.Context, string, string) (bool, error) { return false, nil }
+func (f *fakePlanner) OpenByTarget(context.Context, string, string) (map[string]string, error) {
+	return nil, nil
+}
+func (f *fakePlanner) ListSourcePlans(context.Context, string, string, int) (*model.PlanListing, error) {
+	return nil, nil
 }
 
 func fullPlan() *model.ActionPlan {
@@ -63,9 +89,12 @@ func fullPlan() *model.ActionPlan {
 			Room:     []model.PlanNodeRoom{{Node: "n1", CPUFreeMilli: 500, MemoryFreeBytes: 1 << 29, Fits: 0}},
 			Short:    []string{"n1"},
 			Warnings: []model.Phrase{model.NewPhrase(model.PlanLimitBelowRequest, map[string]any{"key": "memory", "request": "2Gi", "limit": "1Gi"})}},
-		Steps:        []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanWatching, Actor: "atlhyper", CommandID: "cmd-1", Code: "criteria_met"}},
-		Gaps:         []model.PlanNeedGap{{Need: model.PlanNeedLatestReport, Unverified: true}}, // 只核对形状（待批准的才有）
-		ApprovalGaps: []model.PlanNeedGap{{Need: model.PlanNeedFreshData}, {Need: model.PlanNeedEvidence, Unverified: true}}}
+		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanWatching, Actor: "atlhyper", CommandID: "cmd-1", Code: "criteria_met", TakenOver: &model.PlanTakenOver{Kind: model.PlanTakenByWriter, By: "kubectl-edit", At: "2026-12-01T05:01:00Z"},
+			Unmet: []model.PlanCriterionResult{{Metric: model.CriterionServiceP99, EntityKey: "shop/service/checkout", Service: "checkout", Op: "lte", Value: 260, Actual: &slowP99, Samples: 500, Outcome: model.PlanUnmetNotMet}}}},
+		Evidence:           []model.PlanEvidence{{Key: "oom-kill", Statement: "内存超限", Basis: "最近 1 小时重启 3 次", EntityKey: "data/deployment/db"}},
+		PreviousUnverified: []model.PlanUnverified{{PlanID: "plan-old", IncidentID: "inc-0", Source: model.PlanSourceInvestigation, EndedAt: "2026-12-01T00:00:00Z", Reason: model.PlanVerifyResultUnknown}},
+		Gaps:               []model.PlanNeedGap{{Need: model.PlanNeedLatestReport, Unverified: true}}, // 只核对形状（待批准的才有）
+		ApprovalGaps:       []model.PlanNeedGap{{Need: model.PlanNeedFreshData}, {Need: model.PlanNeedEvidence, Unverified: true}}}
 }
 
 // capturePlan 抓剖析的方案（规则建的、抓到了）：契约核对覆盖理由与结果
@@ -79,8 +108,9 @@ func capturePlan() *model.ActionPlan {
 		Result: &model.PlanProfileResult{ProfileID: "prof-1", CapturedAt: "2026-12-01T05:01:00Z", Kind: "cpu", Pod: "checkout-7d9f-x2k8p",
 			Namespace: "shop", Service: "checkout", Environment: strPtr("prod"),
 			Note: &model.ProfileNote{Code: "profile.blocked_on_db", Params: map[string]any{"count": 16}}},
-		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanSucceeded, Actor: "atlhyper", CommandID: "cmd-2", Code: model.PlanCodeProfileCaptured}},
-		Gaps:  []model.PlanNeedGap{{Need: model.PlanNeedIncidentOpen}}}
+		Steps:              []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanSucceeded, Actor: "atlhyper", CommandID: "cmd-2", Code: model.PlanCodeProfileCaptured, Unmet: []model.PlanCriterionResult{}}},
+		PreviousUnverified: []model.PlanUnverified{},
+		Gaps:               []model.PlanNeedGap{{Need: model.PlanNeedIncidentOpen}}}
 }
 
 // captureOnly 只有抓剖析的方案才有的字段（原值里从来没有；别的方案的响应里也没有）
@@ -96,6 +126,15 @@ func captureOnly(prefix string, change bool) []string {
 	if change {
 		out = append(out, prefix+"reason.code", prefix+"reason.params", prefix+"result.profileId", prefix+"result.capturedAt", prefix+"result.kind",
 			prefix+"result.pod", prefix+"result.namespace", prefix+"result.service", prefix+"result.environment", prefix+"result.note", prefix+"result.note.code", prefix+"result.note.params", prefix+"result.locked", prefix+"result.expired")
+	}
+	return out
+}
+
+// evidenceHidden 调用方没有查看 AI 分析的权限时，依据与标题、理由一样不给
+func evidenceHidden(prefix string) []string {
+	out := []string{}
+	for _, f := range []string{"key", "statement", "basis", "entityKey"} {
+		out = append(out, prefix+"evidence[]."+f)
 	}
 	return out
 }
@@ -118,7 +157,10 @@ func TestPlans_Responses(t *testing.T) {
 		t.Fatalf("列表：%d %s", rec.Code, rec.Body)
 	}
 	// 请求没带登录主体（没有 profiles.read）：抓剖析的结论锁住，没有 note 的内容
-	contract.AssertResponse(t, http.MethodGet, "/api/v2/plans", http.StatusOK, rec.Body.Bytes(), append(captureOnly("plans[].", false), "plans[].result.note.code", "plans[].result.note.params")...)
+	absent := append(captureOnly("plans[].", false), "plans[].result.note.code", "plans[].result.note.params")
+	absent = append(absent, captureOnly("leftover[].", true)...) // 上一起留下的都是动过对象的，没有抓剖析的字段
+	absent = append(append(absent, evidenceHidden("plans[].")...), evidenceHidden("leftover[].")...)
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/plans", http.StatusOK, rec.Body.Bytes(), absent...)
 	if !strings.Contains(rec.Body.String(), `"note":null,"locked":true`) {
 		t.Errorf("没有 profiles.read 时结论锁住：%s", rec.Body)
 	}
@@ -126,7 +168,7 @@ func TestPlans_Responses(t *testing.T) {
 	if rec.Code != http.StatusOK || ok.actor != "unknown" {
 		t.Fatalf("批准：%d %s actor=%q", rec.Code, rec.Body, ok.actor)
 	}
-	contract.AssertResponse(t, http.MethodPost, "/api/v2/plans/{id}/approve", http.StatusOK, rec.Body.Bytes(), captureOnly("", true)...)
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/plans/{id}/approve", http.StatusOK, rec.Body.Bytes(), append(captureOnly("", true), evidenceHidden("")...)...)
 
 	for name, c := range map[string]struct {
 		p      *fakePlanner
@@ -251,3 +293,57 @@ func TestPlans_Create(t *testing.T) {
 }
 
 func strPtr(s string) *string { return &s }
+
+// slowP99 测试数据里没达标的那条条件读到的数
+var slowP99 = 2000.0
+
+// 撤回：操作人取自登录主体；指令已被取走时 409 plan_command_taken
+func TestPlansHandler_Withdraw(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		code int
+		want string
+	}{{nil, http.StatusOK, ""}, {model.ErrPlanCommandTaken, http.StatusConflict, string(CodePlanCommandTaken)}, {model.ErrPlanState, http.StatusConflict, string(CodePlanState)}} {
+		planner := &fakePlanner{plan: &model.ActionPlan{ID: "plan-1", Status: model.PlanWithdrawn}, err: tc.err}
+		req := httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/withdraw", nil)
+		req.SetPathValue("id", "plan-1")
+		rec := httptest.NewRecorder()
+		NewPlansHandler(planner).Withdraw(rec, req)
+		if rec.Code != tc.code || !strings.Contains(rec.Body.String(), tc.want) || planner.actor == "" {
+			t.Errorf("%v：%d %s（操作人 %q）", tc.err, rec.Code, rec.Body, planner.actor)
+		}
+	}
+}
+
+// 核实：核实的人取自登录主体；内容不合格 400、现在不用核实 409；列表能只要待核实的
+func TestPlansHandler_Verify(t *testing.T) {
+	good := `{"outcome":"effective","note":"上限已是 1Gi"}`
+	for name, tc := range map[string]struct {
+		body string
+		err  error
+		code int
+		want string
+	}{
+		"收下":     {good, nil, http.StatusOK, "plan-1"},
+		"不用核实":   {good, model.ErrPlanNotToVerify, http.StatusConflict, string(CodePlanNotToVerify)},
+		"没写那句话":  {`{"outcome":"effective","note":""}`, nil, http.StatusBadRequest, string(CodeInvalidParams)},
+		"认不出的结论": {`{"outcome":"maybe","note":"x"}`, nil, http.StatusBadRequest, string(CodeInvalidParams)},
+		"多出的字段":  {`{"outcome":"effective","note":"x","actor":"eve"}`, nil, http.StatusBadRequest, string(CodeInvalidParams)},
+	} {
+		planner := &fakePlanner{plan: &model.ActionPlan{ID: "plan-1", Status: model.PlanFailed}, err: tc.err}
+		req := httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/verify", strings.NewReader(tc.body))
+		req.SetPathValue("id", "plan-1")
+		rec := httptest.NewRecorder()
+		NewPlansHandler(planner).Verify(rec, req)
+		if rec.Code != tc.code || !strings.Contains(rec.Body.String(), tc.want) {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
+	}
+	for query, code := range map[string]int{"needs_verification=true": http.StatusOK, "needs_verification=maybe": http.StatusBadRequest} {
+		rec := httptest.NewRecorder()
+		NewPlansHandler(&fakePlanner{plan: &model.ActionPlan{ID: "plan-1"}}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/plans?cluster_id=c1&"+query, nil))
+		if rec.Code != code || (code == http.StatusOK && strings.Contains(rec.Body.String(), "plan-left")) {
+			t.Errorf("%s：%d %s", query, rec.Code, rec.Body)
+		}
+	}
+}

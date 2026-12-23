@@ -3,7 +3,7 @@
  *
  * 键的形状固定为 [域, 资源, 范围]。页面不手写键，一律用这里的工厂：
  * - clusterId 进键：切换集群即切换缓存，旧集群的数据不会显示在新集群下
- * - mode 进键：真实数据与演示数据永不共用缓存
+ * - 演示数据不经过查询（页面直接取 mock/），所以键里不分真实与演示
  */
 import type { CorrelationSubject, LogHistogramParams, LogQueryParams, TraceFilter } from "@/types/observe-query";
 import type { TimeRangeParams } from "@/lib/time-range";

@@ -125,7 +125,9 @@ func TestSeverityCap_OnCreateAndNextIncident(t *testing.T) {
 	}
 	first := f.handler.transitions[0].IncidentID
 
-	f.entryOf(capWorkload).IncidentID, f.entryOf(capWorkload).CurrentState = "", aiops.StateHealthy // 前一起已关闭
+	closed := f.entryOf(capWorkload) // 前一起已关闭
+	closed.IncidentID, closed.CurrentState = "", aiops.StateHealthy
+	f.sm.RestoreEntry(closed)
 	f.hold(raisedHold, servingRisk(capWorkload, 1.0, replicas(3, 3, 3)))
 	if n := f.handler.count(aiops.TransitionSeverityCapped); n != 2 {
 		t.Fatalf("另开的一起要重新记：%d", n)

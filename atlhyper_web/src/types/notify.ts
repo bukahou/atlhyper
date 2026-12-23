@@ -84,7 +84,9 @@ type NotifyNoticeKind =
   | "plan_succeeded"
   | "plan_failed"
   | "plan_rolled_back"
-  | "plan_rollback_failed";
+  | "plan_rollback_failed"
+  | "plan_rollback_not_recovered"
+  | "plan_rollback_unjudged";
 
 /** 一条送达记录对应的变化；repeat = 重复提醒；说明类消息的指纹是 notice:<编号> */
 export type NotifyDeliveryKind = NotifyAlertKind | "repeat" | NotifyNoticeKind;

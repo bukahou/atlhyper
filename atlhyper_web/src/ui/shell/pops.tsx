@@ -19,9 +19,7 @@ import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
 import { silentServicesText } from "./fresh-text";
 import { useNow } from "@/ui/hooks/useNow";
-import { customRangeValue, uiRangeStore, uiRangeWindow, useUiRange } from "@/ui/hooks/useUiRange";
-import { usePathname } from "next/navigation";
-import { incidentDetailQuery } from "@/queries/aiops";
+import { customRangeValue, startsBeforeRetention, uiRangeStore, uiRangeWindow, useUiRangeValue } from "@/ui/hooks/useUiRange";
 import { useUiTheme } from "@/ui/theme";
 import { Dot, Seg, UiLink } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";
@@ -128,17 +126,10 @@ const toLocalInput = (d: Date) => {
 };
 
 
-/** 在事件页时取这个事件（地址 /incidents/{id}；其它页为空串） */
-function useCurrentIncidentId(): string {
-  const pathname = usePathname() ?? "";
-  const m = /^\/incidents\/([^/]+)\/?$/.exec(pathname);
-  return m ? decodeURIComponent(m[1]) : "";
-}
-
 export function RangePop({ anchor, onClose }: PopProps) {
   const { t } = useI18n();
   const s = t.ui.pops;
-  const [range] = useUiRange();
+  const [range] = useUiRangeValue();
   // 打开时先填顶栏现在的时间窗
   const [to, setTo] = useState(() => toLocalInput(new Date(uiRangeWindow(range, Date.now())[1])));
   const [from, setFrom] = useState(() => toLocalInput(new Date(uiRangeWindow(range, Date.now())[0])));
@@ -148,20 +139,12 @@ export function RangePop({ anchor, onClose }: PopProps) {
     setFrom(toLocalInput(new Date(a - days * 86400_000)));
     setTo(toLocalInput(new Date(b - days * 86400_000)));
   };
-  // 「事发前后 30 分钟」：只在事件页出现，取这个事件的开始时间（详情页已取过，走缓存）
-  const incidentId = useCurrentIncidentId();
-  const incident = useQuery(incidentDetailQuery(incidentId));
-  const startedAt = incident.data?.startedAt;
-  const around = (iso: string) => {
-    const at = Date.parse(iso);
-    setFrom(toLocalInput(new Date(at - 1800_000)));
-    setTo(toLocalInput(new Date(at + 1800_000)));
-  };
   const valid = from !== "" && to !== "" && new Date(from) < new Date(to);
   // 开始早于数据还留着的最早时间（后端给）：说清楚前面一截会是空的
   const { clusterId } = useCurrentCluster();
+  const now = useNow(60_000);
   const earliestAt = useQuery(signalFreshnessQuery(clusterId)).data?.earliestAt;
-  const beforeRetention = valid && earliestAt != null && new Date(from).getTime() < Date.parse(earliestAt);
+  const beforeRetention = valid && startsBeforeRetention({ kind: "custom", from: new Date(from).toISOString(), to: new Date(to).toISOString() }, earliestAt, now.getTime());
   return (
     <Popover anchor={anchor} onClose={onClose}>
       <h3>{s.rangeTitle}</h3>
@@ -170,11 +153,10 @@ export function RangePop({ anchor, onClose }: PopProps) {
         <Field label={s.rangeTo}><input className="input" type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
       </div>
       <div className="chips">
-        {startedAt && <button type="button" className="chip" onClick={() => around(startedAt)}>{s.rangeAroundIncident}</button>}
         <button type="button" className="chip" onClick={() => shift(1)}>{s.rangeYesterday}</button>
         <button type="button" className="chip" onClick={() => shift(7)}>{s.rangeLastWeek}</button>
       </div>
-      {beforeRetention && earliestAt && <p className="xs mut2">{fill(s.rangeBeforeRetention, { time: shortDateTime(earliestAt, new Date()) })}</p>}
+      {beforeRetention && earliestAt && <p className="xs mut2">{fill(s.rangeBeforeRetention, { time: shortDateTime(earliestAt, now) })}</p>}
       <button
         type="button"
         className="btn sm primary"

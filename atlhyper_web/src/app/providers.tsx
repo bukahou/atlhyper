@@ -4,10 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
+import { useFullTextOnHover } from "@/ui/hooks/useFullTextOnHover";
 import { useSessionExpiry } from "@/hooks/useSessionExpiry";
 import { paths } from "@/ui/paths";
 import { I18nProvider, useI18n } from "@/i18n/context";
 import { useSessionBootstrap } from "@/hooks/useSessionBootstrap";
+import { useUnreadableRecovery } from "@/hooks/useUnreadableRecovery";
 import { createQueryClient } from "@/queries/client";
 import { UiThemeProvider, useUiTheme } from "@/ui/theme";
 
@@ -43,6 +45,12 @@ function SessionExpiryNotice() {
   return null;
 }
 
+/** 收到的内容和这一版网页对不上时的恢复 */
+function UnreadableRecovery() {
+  useUnreadableRecovery();
+  return null;
+}
+
 function ThemedToaster() {
   const { theme } = useUiTheme();
   return <Toaster theme={theme} position="bottom-center" toastOptions={{ className: "ui-toast" }} />;
@@ -50,6 +58,7 @@ function ThemedToaster() {
 
 export function NextProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(createQueryClient);
+  useFullTextOnHover();
   return (
     <QueryClientProvider client={queryClient}>
       <SessionBootstrap />
@@ -58,6 +67,7 @@ export function NextProviders({ children }: { children: React.ReactNode }) {
           <HtmlLang />
           <ThemedToaster />
           <SessionExpiryNotice />
+          <UnreadableRecovery />
           {children}
         </I18nProvider>
       </UiThemeProvider>

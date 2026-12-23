@@ -52,6 +52,8 @@ export const tracesJa: typeof tracesZh = {
     ask: "AtlHyper に聞く",
     waterfall: "各スパンの所要時間",
     waterfallSub: "インデントは呼び出し関係。スパンをクリックすると詳細を表示",
+    repeat: "× {n}、最も遅いもの {slowest}",
+    repeatHide: "この {n} 件をまとめる",
     oldAgent: "このクラスターの Agent は古いバージョンのため階層がなく、時刻順に並べています。",
     selected: "選択したスパン",
     fields: { operation: "操作", spanName: "スパン名", kind: "種類", service: "サービス", peer: "呼び出し先", rpc: "RPC", start: "開始", startText: "リクエスト開始から {ms}", duration: "所要時間", status: "結果", statusCode: "ステータスコード {code}", db: "データベース", statement: "クエリ", http: "HTTP", error: "エラー", statusMessage: "ステータスメッセージ", errorSource: "例外の出どころ", stacktrace: "コールスタック" },

@@ -47,12 +47,18 @@ func EvidenceWithRecorded(lane *model.ChainLane, snap *cluster.ClusterSnapshot, 
 				if sec := podImageDrift(snap, pod); sec != nil {
 					out.Sections = append(out.Sections, *sec)
 				}
+				// 所在节点的网卡这段时间断过才列：没断过、不知道时在节点那一环看
+				if sec, dropped := nicSection(snap, pod.Summary.NodeName, window); dropped {
+					out.Sections = append(out.Sections, sec)
+				}
 			}
 		case "node":
 			if node := findNode(snap, lane.Entity.Name); node != nil {
 				h := nodeHealthOf(snap, node)
+				nic, dropped := nicSection(snap, node.Summary.Name, window)
+				h.nicDropped = dropped
 				nodeOK = &h
-				out.Sections = append(out.Sections, h.conditions, h.pods)
+				out.Sections = append(out.Sections, h.conditions, h.pods, nic)
 			}
 		case "service":
 			if s := serviceNow(snap, lane.Entity.Namespace, lane.Entity.Name); s != nil {
@@ -242,6 +248,8 @@ type nodeHealth struct {
 	pressured  bool
 	podsTotal  int
 	podsOK     int
+	// nicDropped 这段时间网卡断过：⛔ 不能按「没有压力、Pod 都正常」排除它
+	nicDropped bool
 }
 
 var pressureTypes = map[string]bool{"MemoryPressure": true, "DiskPressure": true, "PIDPressure": true}

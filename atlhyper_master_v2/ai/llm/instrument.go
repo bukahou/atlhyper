@@ -79,16 +79,16 @@ func (c *tracedClient) relay(ctx context.Context, span trace.Span, in <-chan *Ch
 	defer close(out)
 	first := true // 第一块回答（文字或工具调用）到达时记一个段事件：首个 token 时间
 	calledTools := false
+	// canceled 被打断的也记账：适配层收到取消后会留下带已知用量的一块再关通道
+	canceled := func() {
+		usage := DrainUsage(in, drainAfterCancel)
+		endFailed(span, ctx.Err(), usage)
+		leaveCanceled(ctx, out, usage)
+	}
 	for {
 		select {
 		case <-ctx.Done():
-			// 被打断的也记账：适配层收到取消后会留下带已知用量的一块再关通道
-			usage := DrainUsage(in, drainAfterCancel)
-			endFailed(span, ctx.Err(), usage)
-			select {
-			case out <- &Chunk{Type: ChunkError, Error: ctx.Err(), Usage: usage}:
-			default:
-			}
+			canceled()
 			return
 		case chunk, ok := <-in:
 			if !ok {
@@ -128,8 +128,8 @@ func (c *tracedClient) relay(ctx context.Context, span trace.Span, in <-chan *Ch
 				span.AddEvent(apm.AtlHyperEventFirstChunk)
 				first = false
 			}
-			if !SendChunk(ctx, out, chunk) {
-				endFailed(span, ctx.Err(), nil)
+			if !offerChunk(ctx, out, chunk) {
+				canceled()
 				return
 			}
 		}

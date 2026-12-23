@@ -16,7 +16,7 @@ import (
 
 // IncidentDetailReader 事件详情，与事件页同一份（进行中、风险已回落在确认的带 Clearing，累计异常只算到回落）；aiops.Engine 满足
 type IncidentDetailReader interface {
-	GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail
+	GetIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
 }
 
 // SetIncidentDetails 接上事件详情：自动深度分析到点时据此判断很快自己恢复（不接时不等，开立后马上判断）
@@ -96,14 +96,19 @@ func (bt *backgroundTrigger) runDueAnalysis(evt triggerEvent) {
 func (bt *backgroundTrigger) analysisAtDue(evt triggerEvent, req AnalysisRequest) bool {
 	ctx, cancel := context.WithTimeout(bt.lifetime(), 10*time.Second)
 	defer cancel()
-	d := bt.enricher.details.GetIncidentDetail(ctx, evt.IncidentID)
-	if d == nil {
-		log.Warn("读不到事件详情，自动深度分析照常判断（不看是否很快自己恢复）", "incident", evt.IncidentID)
+	return bt.maybeTriggerAnalysisReq(bt.withDetail(ctx, evt, req))
+}
+
+// withDetail 带上事件现在的详情，严重度取现在的峰值；读不到时照原样、不看是否很快自己恢复
+func (bt *backgroundTrigger) withDetail(ctx context.Context, evt triggerEvent, req AnalysisRequest) (triggerEvent, AnalysisRequest) {
+	d, err := bt.enricher.details.GetIncidentDetail(ctx, evt.IncidentID)
+	if err != nil || d == nil {
+		log.Warn("读不到事件详情，自动深度分析照常判断（不看是否很快自己恢复）", "incident", evt.IncidentID, "err", err)
 	} else if d.Severity != "" {
 		evt.Severity = d.Severity
 	}
 	req.heldDetail = d
-	return bt.maybeTriggerAnalysisReq(evt, req)
+	return evt, req
 }
 
 // quickRecoveredAtDue 到点时这起事件风险已回落（还在进行、在确认中），且够得上很快自己恢复：不带出深度分析，时间线记一条。

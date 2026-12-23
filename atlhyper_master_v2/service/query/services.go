@@ -8,7 +8,6 @@ import (
 	"math"
 	"sort"
 	"strings"
-	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/datahub"
@@ -42,6 +41,7 @@ func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, w
 	if err != nil || snap == nil {
 		return nil, err
 	}
+	window := apmDataWindow(snap, win)
 	snap = withAPMWindow(snap, win)
 	if snap.OTel == nil {
 		snap = &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{}}
@@ -55,10 +55,7 @@ func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, w
 		}
 	}
 	view := serviceListView(snap, risks, activeIncidentRoots(ctx, q.aiopsEngine, clusterID), env)
-	view.Window = model.WindowLast(int(apm.SnapshotWindow/time.Minute), time.Now()) // 没给时间窗：快照的最近 15 分钟
-	if win != nil && win.Range != nil {
-		view.Window = *win.Range
-	}
+	view.Window = window
 	return view, nil
 }
 

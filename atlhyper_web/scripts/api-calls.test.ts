@@ -185,7 +185,8 @@ describe("extractApiCalls", () => {
     expect(filter("/w/src/api/pod.test.ts")).toBeNull();
     expect(filter("/w/src/mock/audit/data.ts")).toBeNull();
     expect(filter("/w/src/types/api.gen.ts")).toBeNull();
-    expect(filter("/w/src/middleware.ts")).toBeNull();
+    expect(filter("/w/src/lib/backend-proxy.ts")).toBeNull();
+    expect(filter("/w/src/app/api/v2/[...path]/route.ts")).toBeNull();
     expect(filter("/w/scripts/api-calls.mjs")).toBeNull();
   });
 });

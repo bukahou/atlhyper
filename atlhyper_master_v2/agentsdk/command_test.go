@@ -3,6 +3,7 @@ package agentsdk
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -27,6 +28,15 @@ func (b *fakeBus) WaitCommand(context.Context, string, string, time.Duration) (*
 	b.queue = b.queue[1:]
 	return cmd, nil
 }
+
+func (b *fakeBus) ReturnCommand(_, _ string, cmd *command.Command) error {
+	b.queue = append([]*command.Command{cmd}, b.queue...)
+	return nil
+}
+
+func (b *fakeBus) WithdrawCommand(string) {}
+
+func (b *fakeBus) Tracked(string) (string, bool) { return command.ActionRestart, true }
 
 func (b *fakeBus) AckCommand(_, cmdID string, result *command.Result) (*command.Result, error) {
 	if b.acked == nil {
@@ -56,7 +66,7 @@ func TestHandleCommands_ExpiredCommandIsNotDelivered(t *testing.T) {
 	stale := &command.Command{ID: "stale", Action: command.ActionRestart, CreatedAt: now.Add(-3 * time.Hour)}
 	fresh := &command.Command{ID: "fresh", Action: command.ActionRestart, CreatedAt: now.Add(-2 * time.Second)}
 	bus := &fakeBus{queue: []*command.Command{stale, fresh}}
-	repo := &fakeCmdRepo{row: &database.CommandHistory{CommandID: "stale", Action: command.ActionRestart, CreatedAt: stale.CreatedAt}}
+	repo := &fakeCmdRepo{row: &database.CommandHistory{CommandID: "stale", Action: command.ActionRestart, CreatedAt: stale.CreatedAt}, known: []string{"fresh"}}
 	s := &Server{bus: bus, cmdRepo: repo, timeout: time.Second}
 
 	resp := pollCommands(t, s)
@@ -120,6 +130,38 @@ func TestHandleResult_KeepsFailureCode(t *testing.T) {
 		got := bus.acked["cmd-1"]
 		if rec.Code != http.StatusOK || got == nil || got.Code != c.want || got.ExecTime != 5*time.Millisecond {
 			t.Errorf("回报 %q：%d %+v", c.sent, rec.Code, got)
+		}
+	}
+}
+
+// 来取指令的连接已经断了：取出来的（含不留痕的查询）放回队列，不白白丢掉
+func TestHandleCommands_DisconnectedPollReturnsCommand(t *testing.T) {
+	bus := &fakeBus{queue: []*command.Command{{ID: "q", Action: command.ActionQueryLogs, Source: command.SourceWeb, CreatedAt: time.Now()}}}
+	s := &Server{bus: bus, timeout: time.Second}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	rec := httptest.NewRecorder()
+	s.handleCommands(rec, httptest.NewRequest(http.MethodGet, "/agent/commands?cluster_id=c1&topic=ops", nil).WithContext(ctx))
+	if len(bus.queue) != 1 || rec.Body.Len() != 0 {
+		t.Errorf("应放回队列：队列 %d 条，响应 %q", len(bus.queue), rec.Body)
+	}
+}
+
+type brokenGate struct{}
+
+func (brokenGate) AllowDelivery(context.Context, string) (bool, error) {
+	return false, errors.New("database is locked")
+}
+
+// 核对不了还该不该下发时：会改集群的不交、留在队列；只读的照常交
+func TestHandleCommands_GateErrorHoldsOnlyWrites(t *testing.T) {
+	for action, delivered := range map[string]bool{command.ActionRestart: false, command.ActionGetLogs: true} {
+		bus := &fakeBus{queue: []*command.Command{{ID: "c", Action: action, Source: command.SourceWeb, CreatedAt: time.Now()}}}
+		s := &Server{bus: bus, cmdRepo: &fakeCmdRepo{known: []string{"c"}}, gate: brokenGate{}, timeout: time.Second}
+		rec := httptest.NewRecorder()
+		s.handleCommands(rec, httptest.NewRequest(http.MethodGet, "/agent/commands?cluster_id=c1&topic=ops", nil))
+		if (rec.Code == http.StatusOK) != delivered || (len(bus.queue) == 0) != delivered {
+			t.Errorf("%s：%d，队列 %d 条", action, rec.Code, len(bus.queue))
 		}
 	}
 }

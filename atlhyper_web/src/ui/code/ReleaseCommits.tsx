@@ -12,12 +12,13 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { codeChangesQuery } from "@/queries/code";
 import { Btn } from "@/ui/primitives/basic";
 import { CommitList } from "./CodeChangesList";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
-export function ReleaseCommits({ workload, at }: { workload: string; at: string }) {
+export function ReleaseCommits({ workload, at, defaultOpen = false }: { workload: string; at: string; /** 一开始就列出来（从那一行上点进来的） */ defaultOpen?: boolean }) {
   const { t } = useI18n();
   const x = t.ui.code;
   const can = useCan()("code.read");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const { clusterId } = useCurrentCluster();
   const t0 = Date.parse(at);
   const params = { workload, from: new Date(t0 - 1000).toISOString(), to: new Date(t0 + 1000).toISOString(), releaseOnly: true };
@@ -30,7 +31,7 @@ export function ReleaseCommits({ workload, at }: { workload: string; at: string 
       </Btn>
     );
   const d = q.data;
-  if (q.isError) return <p className="xs mut2">{x.failed}</p>;
+  if (q.isError) return <p className="xs mut2"><LoadFailed query={q} line what={x.failed} /></p>;
   if (!d) return <p className="xs mut2">{x.loading}</p>;
   if (d.method === "none") return <p className="xs mut2">{x.reasons[d.reason] ?? x.failed}</p>;
   const commits = d.releases.flatMap((r) => r.commits);

@@ -11,15 +11,16 @@ import { fill } from "@/ui/format/template";
 import { Meter } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { LoadFailed, type FailedQuery } from "@/ui/states/LoadFailed";
 
 /** noService：这段时间没有带链路的服务，不查、直接显示空状态（否则查询一直不发，卡在加载） */
-export function TraceCompare({ query, noService }: { query: UseQueryResult<CorrelationResult | null>; noService?: boolean }) {
+export function TraceCompare({ query, noService, blockedBy }: { query: UseQueryResult<CorrelationResult | null>; noService?: boolean; /** 不知道该看哪个服务时：没取到的那一份 */ blockedBy?: FailedQuery }) {
   const { t } = useI18n();
   const s = t.ui.traces.compare;
   const d = query.data;
   return (
     <Card title={s.title} aside={d ? <span>{fill(s.counts, { slow: d.foregroundCount, all: d.backgroundCount })}</span> : undefined} className="c5" pad>
-      {noService ? <Empty>{s.empty}</Empty> : <QueryBlock query={query} requireCluster isEmpty={(x) => !x || x.items.length === 0} empty={s.empty}>
+      {noService ? <Empty>{s.empty}</Empty> : blockedBy ? <LoadFailed query={blockedBy} /> : <QueryBlock query={query} requireCluster isEmpty={(x) => !x || x.items.length === 0} empty={s.empty}>
         {(x) => x && (
           <>
             <div className="legend" style={{ marginBottom: 8 }}>

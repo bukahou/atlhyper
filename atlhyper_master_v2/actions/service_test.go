@@ -43,6 +43,8 @@ func (f *fakeCmds) CreateCommand(_ context.Context, req *model.CreateCommandRequ
 	return &model.CreateCommandResponse{CommandID: req.CommandID, Status: "pending"}, nil
 }
 
+func (f *fakeCmds) WithdrawCommand(string) {}
+
 func (f *fakeCmds) WaitCommandResult(ctx context.Context, cmdID string, _ time.Duration) (*command.Result, error) {
 	f.mu.Lock()
 	f.waited++
@@ -141,6 +143,12 @@ type harness struct {
 	clock     time.Time
 }
 
+// tickAndSettle 跑一轮观察，等这一轮在后台等结果的都有了结论
+func tickAndSettle(s *PlanService) {
+	s.tick()
+	s.wg.Wait()
+}
+
 func newHarness(t *testing.T) *harness {
 	db := dbForTest(t)
 	h := &harness{cmds: &fakeCmds{}, snaps: &fakeSnaps{snap: deploySnap(2, "512Mi")}, policy: &fakePolicy{p: PlanPolicy{Propose: true}},
@@ -165,7 +173,7 @@ func (h *harness) propose(t *testing.T, c *model.PlanChange) *model.ActionPlan {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	list, err := h.svc.List(ctx, "c1", "inc-1")
+	list, err := plansIn(h.svc, ctx, "c1", "inc-1")
 	if err != nil || len(list) == 0 {
 		t.Fatalf("建方案：%v %v", list, err)
 	}
@@ -185,7 +193,7 @@ func (h *harness) approveAndWait(t *testing.T, id string) *model.ActionPlan {
 func TestPlan_ProposeOnlyValidChanges(t *testing.T) {
 	h := newHarness(t)
 	p := h.propose(t, memChange("1Gi"))
-	list, _ := h.svc.List(context.Background(), "c1", "inc-1")
+	list, _ := plansIn(h.svc, context.Background(), "c1", "inc-1")
 	if len(list) != 1 || p.Status != model.PlanProposed || p.Source != "investigation" || p.ReportID != 7 || len(p.Criteria) != 2 || p.WatchSeconds != 600 || !p.Reversible {
 		t.Errorf("只建合格的那一条：%d 条，%+v", len(list), p)
 	}
@@ -234,12 +242,12 @@ func TestPlan_ApproveWatchSucceed(t *testing.T) {
 	h.snaps.mu.Unlock()
 	// 观察期没到不判
 	h.clock = h.clock.Add(5 * time.Minute)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if p, _ := h.svc.Get(context.Background(), p.ID); p.Status != model.PlanWatching {
 		t.Errorf("观察期没到：%s", p.Status)
 	}
 	h.clock = h.clock.Add(6 * time.Minute)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	p, _ = h.svc.Get(context.Background(), p.ID)
 	if p.Status != model.PlanSucceeded || p.Steps[len(p.Steps)-1].Code != model.PlanCodeCriteriaMet {
 		t.Errorf("达标：%+v", p)
@@ -260,7 +268,7 @@ func TestPlan_NotMetRollsBack(t *testing.T) {
 	h.snaps.snap = deploySnap(1, "1Gi") // 只有一个副本可用
 	h.snaps.mu.Unlock()
 	h.clock = h.clock.Add(11 * time.Minute)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	p, _ = h.svc.Get(context.Background(), p.ID)
 	if p.Status != model.PlanRolledBack {
 		t.Fatalf("没达标要改回去：%+v", p)
@@ -300,7 +308,7 @@ func TestPlan_CommandFailedAndKeepAndRestart(t *testing.T) {
 	h.snaps.snap = deploySnap(0, "512Mi")
 	h.snaps.mu.Unlock()
 	h.clock = h.clock.Add(11 * time.Minute)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if r, _ = h.svc.Get(context.Background(), r.ID); r.Status != model.PlanFailed {
 		t.Errorf("重启没达标：%s", r.Status)
 	}
@@ -333,7 +341,7 @@ func TestPlan_Level1DoesNotPropose(t *testing.T) {
 	if err := h.svc.ProposeFromReport(context.Background(), "c1", "inc-1", 7, []model.InvestigationProposal{{Title: "调大内存", Change: memChange("1Gi")}}); err != nil {
 		t.Fatal(err)
 	}
-	if list, _ := h.svc.List(context.Background(), "c1", "inc-1"); len(list) != 0 {
+	if list, _ := plansIn(h.svc, context.Background(), "c1", "inc-1"); len(list) != 0 {
 		t.Errorf("1 档不建方案，实际 %d 条", len(list))
 	}
 }
@@ -416,7 +424,7 @@ func TestPlan_Level3AtMostOnePerReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.svc.wg.Wait()
-	list, _ := h.svc.List(context.Background(), "c1", "inc-1")
+	list, _ := plansIn(h.svc, context.Background(), "c1", "inc-1")
 	running := 0
 	for _, p := range list {
 		if p.Status != model.PlanProposed {
@@ -447,7 +455,7 @@ func TestPlan_SucceededThenChangedBack(t *testing.T) {
 	h.snaps.snap = deploySnap(2, "1Gi")
 	h.snaps.mu.Unlock()
 	h.clock = h.clock.Add(11 * time.Minute)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if p, _ = h.svc.Get(context.Background(), p.ID); p.Status != model.PlanSucceeded || p.ChangeGone {
 		t.Fatalf("达标且改动还在：%s gone=%v", p.Status, p.ChangeGone)
 	}

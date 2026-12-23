@@ -85,8 +85,23 @@ func (f *fakePlans) ProposeChange(_ context.Context, clusterID, source string, c
 	f.got = &c
 	return &model.ActionPlan{ID: "plan-1", ClusterID: clusterID, Source: source, Change: c, Status: model.PlanProposed}, nil
 }
-func (f *fakePlans) List(context.Context, string, string) ([]*model.ActionPlan, error) {
-	return f.plans, nil
+func (f *fakePlans) ListSourcePlans(_ context.Context, _, source string, _ int) (*model.PlanListing, error) {
+	out := &model.PlanListing{}
+	for _, p := range f.plans {
+		if p.Source == source {
+			out.Plans = append(out.Plans, p)
+		}
+	}
+	return out, nil
+}
+func (f *fakePlans) OpenByTarget(_ context.Context, _, source string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, p := range f.plans {
+		if p.Source == source && model.PlanIsOpen(p.Status) {
+			out[p.Change.EntityKey()] = p.ID
+		}
+	}
+	return out, nil
 }
 
 func capacitySnapshot() *cluster.ClusterSnapshot {
@@ -173,7 +188,7 @@ func TestRefreshAndRead(t *testing.T) {
 		t.Error("容量页的方案已结束、调查的方案不算：没有进行中的方案")
 	}
 	plans.plans = append(plans.plans, &model.ActionPlan{ID: "p-cap2", Source: model.PlanSourceCapacity, Status: model.PlanWatching, Change: catalog})
-	if rs, _ = s.Rightsizing(ctx, "c1"); !rs.Items[0].PlanOpen {
+	if rs, _ = s.Rightsizing(ctx, "c1"); !rs.Items[0].PlanOpen || rs.Items[0].OpenPlanID != "p-cap2" {
 		t.Error("容量页生成、还在观察的方案：planOpen")
 	}
 	plans.plans = plans.plans[:2]
@@ -275,7 +290,7 @@ func TestForecasts_ComparedCount(t *testing.T) {
 	}
 }
 
-// 「申请不够的」列出的名字由后端给成显示形式：命名空间/名字（两个命名空间里同名的分得开）；同一命名空间里同名的不同类型再带上类型；顺序同 rightsizing 表
+// 「申请不够的」写个数与最要紧的两个；名字由后端给成显示形式：命名空间/名字（两个命名空间里同名的分得开）；顺序同 rightsizing 表
 func TestForecasts_UnderRequestedLabels(t *testing.T) {
 	s, _ := newTestService(&fakeAgent{}, nil)
 	ctx := context.Background()
@@ -300,7 +315,8 @@ func TestForecasts_UnderRequestedLabels(t *testing.T) {
 	for _, it := range list.Summary.UnderRequested.Items {
 		got = append(got, it.Label)
 	}
-	want := []string{"shop/agent", "shop-dev/agent", "data/deployment/cache", "data/statefulset/cache"}
+	// 个数是全部的，名字只给最要紧的两个（名单在 rightsizing 表里）
+	want := []string{"shop/agent", "shop-dev/agent"}
 	if list.Summary.UnderRequested.Count != 4 || !slices.Equal(got, want) {
 		t.Errorf("显示名 got %q want %q（count %d）", got, want, list.Summary.UnderRequested.Count)
 	}

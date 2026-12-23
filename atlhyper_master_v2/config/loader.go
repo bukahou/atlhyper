@@ -48,6 +48,16 @@ func Load() (AppConfig, error) {
 	return cfg, nil
 }
 
+// LoadDatabase 只读数据库这一组配置（备份与还原命令用）：不要求主控启动时必填的密钥等，
+// 临时起一个容器还原时不用带上它们
+func LoadDatabase() (DatabaseConfig, error) {
+	cfg, err := env.ParseAs[DatabaseConfig]()
+	if err != nil {
+		return DatabaseConfig{}, withEnvKeys(err)
+	}
+	return cfg, nil
+}
+
 // LoadConfig 加载配置到 GlobalConfig；配置无效时记日志并退出（启动入口用）
 func LoadConfig() {
 	cfg, err := Load()
@@ -90,6 +100,14 @@ func (c AppConfig) validate() error {
 	}
 	if c.AI.ToolTimeout <= 0 {
 		errs = append(errs, fmt.Errorf("MASTER_AI_TOOL_TIMEOUT: 须大于 0（工具等结果的上限）"))
+	}
+	if c.AI.MaxAutoInvestigations <= 0 {
+		errs = append(errs, fmt.Errorf("MASTER_AI_MAX_AUTO_INVESTIGATIONS: 须大于 0（自动调查同时最多几起）"))
+	}
+	for key, n := range map[string]int{"MASTER_AGENT_PARALLEL_PAGE_QUERIES": c.AgentReads.PageQueries, "MASTER_AGENT_PARALLEL_AI_QUERIES": c.AgentReads.AIQueries} {
+		if n < 1 || n > maxAgentReads {
+			errs = append(errs, fmt.Errorf("%s: 须在 1 到 %d 之间（只读指令同时跑几条）", key, maxAgentReads))
+		}
 	}
 	errs = append(errs, c.Session.validate()...)
 	errs = append(errs, c.MCP.validateOAuth()...)

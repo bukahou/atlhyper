@@ -10,7 +10,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// Chain GET /api/v2/aiops/incidents/{id}/chain：一起事件的故障链（一环一行，共用时间轴）
+// Chain GET /api/v2/aiops/incidents/{id}/chain：一起事件的故障链（一环一行，共用时间轴）、第一屏要的归纳、
+// 事件与变更排在一起的时间线。时间线按看的人的权限裁（与详情同一套）；告警条件设的线只给能看条件阈值的人
 func (h *AIOpsIncidentHandler) Chain(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if id == "" || len(id) > 128 {
@@ -24,6 +25,15 @@ func (h *AIOpsIncidentHandler) Chain(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		handler.WriteInternalError(w, "读取故障链失败", err)
 	default:
+		detail, err := h.svc.GetAIOpsIncidentDetail(r.Context(), id)
+		if err != nil || detail == nil {
+			handler.WriteInternalError(w, "读取事件的时间线失败", err)
+			return
+		}
+		if !handler.CanSeeConditionSpecifics(r) {
+			out = out.WithoutConditionLine()
+		}
+		out.Timeline = model.IncidentTimelineOf(detailFor(r, detail).TimelineView, out.Changes)
 		handler.WriteJSON(w, http.StatusOK, out)
 	}
 }

@@ -28,7 +28,7 @@ var linkT0 = time.Date(2026, 1, 1, 12, 40, 0, 0, time.UTC)
 func linkEngine(t *testing.T, repo database.AIOpsIncidentRepository) *engine {
 	t.Helper()
 	e := &engine{incidentStore: incident.NewStore(repo), corr: correlator.NewCorrelator(), bgCtx: context.Background()}
-	e.sm = statemachine.NewStateMachine(e, incident.NewIncidentID)
+	e.sm = statemachine.NewStateMachine(smTransitions{e}, incident.NewIncidentID)
 	g := aiops.NewDependencyGraph(linkCluster)
 	g.AddNode(entrySubject, "ingress", "shop", "gateway", nil)
 	g.AddNode("shop/service/gateway", "service", "shop", "gateway", nil)

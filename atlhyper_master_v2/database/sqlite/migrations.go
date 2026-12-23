@@ -43,6 +43,11 @@ func readSchemaVersion(ctx context.Context, db *sql.DB) (int64, error) {
 	return provider.GetDBVersion(ctx)
 }
 
+// CodeSchemaVersion 这版代码认得的主库最新表结构版本
+func CodeSchemaVersion() (int64, error) {
+	return schemaguard.NewestMigration(schema.FS)
+}
+
 func migrate(db *sql.DB) error {
 	ctx := context.Background()
 	provider, err := newMigrationProvider(db)

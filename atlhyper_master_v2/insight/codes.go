@@ -55,6 +55,8 @@ const (
 	CodeNodePodRestartedAt  = "node.pod_restarted_at" // {pod, at, restarts}：同上，at 为上一次重启（容器上一次结束）的时刻
 	CodeNodeOthersOK        = "node.others_ok"        // {count, span}：其余在 span 秒内没重启过的 Pod 个数（不含已结束的）
 	CodeNodeOthersRestarted = "node.others_restarted" // {count, span}：除点名的那个外在 span 秒内也重启过的 Pod 个数（不含已结束的）
+	CodeNodeNICDropped      = "node.nic_dropped"      // {nic, count, lastAt}：网卡最近断过，现在连着（点名最近断的那块）
+	CodeNodeNICDown         = "node.nic_down"         // {nic, lastAt}：网卡断开后还没连回来
 	CodeNodeHardware        = "node.hardware"         // {part}
 	CodeNodeHardwareOK      = "node.hardware_ok"      // {}
 
@@ -250,6 +252,8 @@ const (
 	CodeWhyExternalNone = "why.external_no_data"   // {}：没有这个域名的探测结果
 	// CodeWhyExternalFirst 外部一环 {leadSeconds}：外部探测比集群里最早出问题的一环（源头）早这么久先发现；外部是从外面看到的症状，不是链上的一环
 	CodeWhyExternalFirst = "why.external_first"
+	// CodeWhyNodeNICDropped 节点的网卡这段时间断过：不能按「没有压力、Pod 都正常」排除 {}
+	CodeWhyNodeNICDropped = "why.node_nic_dropped"
 	// 证据补全：各环新增的节（标题、条目、kv 名称）
 	CodeEvidenceQueryFailed     = "evidence.query_failed"     // {}：这一节的数没取到（查询出错）
 	CodeEvidenceNoData          = "evidence.no_data"          // {}：这段时间没有数据
@@ -299,6 +303,11 @@ const (
 	CodeEvidenceMemorySuggest       = "evidence.memory_suggest"     // {container, toBytes}
 	CodeEvidenceMemoryNoEstimate    = "evidence.memory_no_estimate" // {}
 	CodeEvidenceMemoryNoSeries      = "evidence.memory_no_series"   // {}
+	CodeEvidenceNIC                 = "evidence.nic"                // {node}：节点的网卡这段时间断过没有
+	CodeEvidenceNICDropped          = "evidence.nic_dropped"        // {nic, count, lastAt}
+	CodeEvidenceNICDown             = "evidence.nic_down"           // {nic, count, lastAt}：断开后还没连回来
+	CodeEvidenceNICOK               = "evidence.nic_ok"             // {}
+	CodeEvidenceNICUnknown          = "evidence.nic_unknown"        // {}：没有数据，或数据盖不住这一段
 	CodeEvidenceHardware            = "evidence.hardware"           // 节点：硬件检查（条目用 node.hardware / node.hardware_ok）
 	CodeKVPhaseDNS                  = "kv.phase_dns"
 	CodeKVPhaseConnect              = "kv.phase_connect"
@@ -435,14 +444,30 @@ const (
 	CodeAIAppsTruncated       = "aiapps.truncated"        // {calls}
 )
 
+// 事件页第一屏：影响与到现在知道的（故障链的 brief）
+const (
+	CodeIncidentImpactRequests   = "incident.impact_requests"     // {count, pct}：出问题期间失败了几个请求、占多少
+	CodeIncidentImpactRequestsAt = "incident.impact_requests_at"  // {name, count, pct}：同上，是哪一个服务或入口
+	CodeIncidentImpactLatency    = "incident.impact_latency"      // {toMs, fromMs}：P95 最高多少、之前多少
+	CodeIncidentImpactProbe      = "incident.impact_probe"        // {host, count}：从外面打开失败了几次
+	CodeIncidentKnownErrorRate   = "incident.known_error_rate"    // {fromPct, toPct, at}：错误率从多少升到多少、几点开始
+	CodeIncidentKnownErrorRateAt = "incident.known_error_rate_at" // {toPct, at}：不知道之前多少
+	CodeIncidentKnownLatency     = "incident.known_latency"       // {fromMs, toMs, at}
+	CodeIncidentKnownLatencyAt   = "incident.known_latency_at"    // {toMs, at}
+	CodeIncidentKnownDeploy      = "incident.known_deploy"        // {name, to, at}：开始前不久发布过哪一版
+	CodeIncidentKnownDeployPlain = "incident.known_deploy_plain"  // {name, at}：同上，不是换镜像或镜像没有标签
+)
+
 // AllCodes 全部句子代码（核对规格用）
 func AllCodes() []string {
 	return []string{
+		CodeIncidentImpactRequests, CodeIncidentImpactRequestsAt, CodeIncidentImpactLatency, CodeIncidentImpactProbe,
+		CodeIncidentKnownErrorRate, CodeIncidentKnownErrorRateAt, CodeIncidentKnownLatency, CodeIncidentKnownLatencyAt, CodeIncidentKnownDeploy, CodeIncidentKnownDeployPlain,
 		CodeInfraOffline, CodeInfraMemoryTight, CodeInfraDisk, CodeInfraOK,
 		CodeInfraNodeMemory, CodeInfraNodeDisk, CodeInfraPodRestarting, CodeInfraPodRestartedAt, CodeInfraUsage,
 		CodeInfraHardware, CodeInfraHardwareMore, CodeInfraNodesNoData,
 		CodeNodeMemoryTight, CodeNodePressureFrom, CodeNodeDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage,
-		CodeNodePodRestarting, CodeNodePodRestartedAt, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeHardware, CodeNodeHardwareOK,
+		CodeNodePodRestarting, CodeNodePodRestartedAt, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeNICDropped, CodeNodeNICDown, CodeNodeHardware, CodeNodeHardwareOK,
 		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodOOMEarlier, CodeResourcePodCrashLoop,
 		CodeResourcePodPending, CodeResourcePodNotReady, CodeResourcePodRestarted, CodeResourceWorkloadStopped,
 		CodeResourceWorkloadUpdating, CodeResourceWorkloadDown, CodeResourceWorkloadDegraded, CodeResourceJobFailed,
@@ -466,7 +491,7 @@ func AllCodes() []string {
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
 		CodeEvidencePodDeletion, CodeEvidencePodTerminating, CodeEvidencePodBeingDeleted, CodeEvidencePodImage, CodeEvidencePodImageDrift,
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVLastTerminationEarlier, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
-		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
+		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNodeNICDropped, CodeWhyNoSignal,
 		CodeWhyInvestigationRoot, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency,
 		CodeWhyBeforeRoot, CodeWhyExternalOK, CodeWhyExternalNone, CodeWhyExternalFirst,
 		CodeEvidenceQueryFailed, CodeEvidenceNoData, CodeEvidenceAt,
@@ -478,6 +503,7 @@ func AllCodes() []string {
 		CodeEvidenceSlowCalls, CodeEvidenceDBCall, CodeEvidenceOpCall, CodeEvidenceLogsAtOnset, CodeEvidenceLogLine, CodeEvidenceLogAt,
 		CodeEvidencePodMemory, CodeEvidenceMemoryAtKill, CodeEvidenceMemoryUsage, CodeEvidenceMemorySuggest, CodeEvidenceMemoryNoEstimate,
 		CodeEvidenceMemoryNoSeries, CodeEvidenceHardware,
+		CodeEvidenceNIC, CodeEvidenceNICDropped, CodeEvidenceNICDown, CodeEvidenceNICOK, CodeEvidenceNICUnknown,
 		CodeKVPhaseDNS, CodeKVPhaseConnect, CodeKVPhaseTLS, CodeKVPhaseTTFB, CodeKVPhaseTotal, CodeKVStatus,
 		CodeKVGoroutines, CodeKVHeap, CodeKVPoolUsed, CodeKVPoolMax, CodeKVPoolPending, CodeKVGCPauseP99,
 		// 证据里剖析那一条的结论与剖析页同一套代码

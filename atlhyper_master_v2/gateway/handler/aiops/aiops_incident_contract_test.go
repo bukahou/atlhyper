@@ -75,35 +75,12 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	for i := range detail.Evidence {
 		detail.Evidence[i].Signal = "restarts"
 	}
-	for i := range detail.TimelineView {
-		detail.TimelineView[i].Kind = "claimed"
-		if d := detail.TimelineView[i].Detector; d != nil {
-			d.Key = "cert_expiring"
-		}
-		if p := detail.TimelineView[i].Plan; p != nil {
-			p.Change = "set_resources"
-			for j := range p.Gaps {
-				p.Gaps[j].Need = "fresh_data"
-			}
-		}
-		if x := detail.TimelineView[i].Expected; x != nil {
-			x.Kind, x.Reason = aiops.ExpectedKindRollout, aiops.OverdueStillDown
-		}
-		if sk := detail.TimelineView[i].Skip; sk != nil {
-			sk.Reason, sk.Scope, sk.GroupKind, sk.Trigger = aiops.InvestigationSkipDailyCap, aiops.InvestigationScopeSubject, "replicas", "state_escalated"
-			if sk.Budget != nil {
-				sk.Budget.Period, sk.Budget.Limit = "daily", "calls"
-			}
-		}
-		if c := detail.TimelineView[i].Cap; c != nil {
-			c.Reason, c.RiskSeverity, c.Ceiling = aiops.SeverityCapOldVersionServing, "critical", "high"
-		}
-		if f := detail.TimelineView[i].Failure; f != nil {
-			f.Role, f.Trigger, f.RejectedParts, f.ErrorCode = aiops.InvestigationRoleAnalysis, "manual", []string{"change"}, "ai_report_rejected"
-			f.Rejections = []aiops.InvestigationRejectedPoint{{Round: 1, Field: "summary", Section: "summary", Category: "too_long", Detail: "x"}}
-		}
-	}
+	specTimeline(detail.TimelineView)
 	detail.RecurRule = aiops.RecurRuleSame
+	detail.InvestigationState = model.InvestigationStateFound
+	for i := range detail.Moments {
+		detail.Moments[i].Kind = aiops.MomentStarted
+	}
 	detail.ImpactsStatus, detail.ImpactsUnchecked = aiops.ImpactsStatusOK, []string{aiops.ImpactSourceProbe}
 	for i := range detail.Impacts {
 		detail.Impacts[i].Kind, detail.Impacts[i].Edge, detail.Impacts[i].Source = "service", "calls", aiops.ImpactSourceCallerEdge
@@ -138,5 +115,39 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 			t.Fatalf("%s：%d %s", c.path, rec.Code, rec.Body)
 		}
 		contract.AssertResponse(t, http.MethodGet, c.path, http.StatusOK, rec.Body.Bytes())
+	}
+}
+
+// specTimeline contract.Fill 填出来的时间线里，枚举字段换成规格里的取值（详情与故障链的时间线共用）
+func specTimeline(view []aiops.IncidentTimelineItem) {
+	for i := range view {
+		view[i].Kind = "claimed"
+		if d := view[i].Detector; d != nil {
+			d.Key = "cert_expiring"
+		}
+		if p := view[i].Plan; p != nil {
+			p.TakenOver = &aiops.PlanTakenOver{Kind: model.PlanTakenByWriter, By: "kubectl-edit", At: "2026-12-01T05:01:00Z"}
+			p.Execution = model.PlanExecConfirmed
+			p.Change = "set_resources"
+			for j := range p.Gaps {
+				p.Gaps[j].Need = "fresh_data"
+			}
+		}
+		if x := view[i].Expected; x != nil {
+			x.Kind, x.Reason = aiops.ExpectedKindRollout, aiops.OverdueStillDown
+		}
+		if sk := view[i].Skip; sk != nil {
+			sk.Reason, sk.Scope, sk.GroupKind, sk.Trigger = aiops.InvestigationSkipDailyCap, aiops.InvestigationScopeSubject, "replicas", "state_escalated"
+			if sk.Budget != nil {
+				sk.Budget.Period, sk.Budget.Limit = "daily", "calls"
+			}
+		}
+		if c := view[i].Cap; c != nil {
+			c.Reason, c.RiskSeverity, c.Ceiling = aiops.SeverityCapOldVersionServing, "critical", "high"
+		}
+		if f := view[i].Failure; f != nil {
+			f.Role, f.Trigger, f.RejectedParts, f.ErrorCode = aiops.InvestigationRoleAnalysis, "manual", []string{"change"}, "ai_report_rejected"
+			f.Rejections = []aiops.InvestigationRejectedPoint{{Round: 1, Field: "summary", Section: "summary", Category: "too_long", Detail: "x"}}
+		}
 	}
 }

@@ -1,7 +1,7 @@
 /**
  * 查询键工厂 —— AIOps（风险 / 依赖图 / 事件 / AI 报告）与 AI 对话
  *
- * 约定同 keys.ts。AIOps 没有演示数据，键里不带 mode；
+ * 约定同 keys.ts。
  * 事件详情、AI 报告按 ID 取数，ID 全局唯一，键里不带集群。
  */
 
@@ -34,6 +34,7 @@ export const aiopsKeys = {
   postmortem: (incidentId: string) => ["aiops", "postmortem", { incidentId }] as const,
   incidentChain: (incidentId: string) => ["aiops", "incident-chain", { incidentId }] as const,
   laneEvidence: (incidentId: string, lane: string) => ["aiops", "lane-evidence", { incidentId, lane }] as const,
+  codeFixes: (incidentId: string, reportId: number) => [...aiopsKeys.all, "code-fixes", { incidentId, reportId }] as const,
   investigation: (incidentId: string) => ["aiops", "investigation", { incidentId }] as const,
   assignable: () => ["aiops", "assignable"] as const,
   incidentPage: (clusterId: string, limit: number, filter: string, expected: string) => ["aiops", "incident-page", { clusterId, limit, filter, expected }] as const,

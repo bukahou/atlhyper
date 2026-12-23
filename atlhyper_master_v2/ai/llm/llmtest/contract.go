@@ -25,6 +25,7 @@ func RunContract(t *testing.T, a Adapter) {
 	t.Run("文本_分段按序到达并以完成收尾", func(t *testing.T) { checkTextReply(t, a) })
 	t.Run("工具调用_参数分多段到达", func(t *testing.T) { checkFragmentedToolCall(t, a) })
 	t.Run("工具调用_参数一次到达", func(t *testing.T) { checkWholeToolCall(t, a) })
+	t.Run("工具调用_自己编的ID不重复", func(t *testing.T) { checkGeneratedCallIDs(t, a) })
 	t.Run("HTTP401_认证类", func(t *testing.T) { checkHTTPError(t, a, http.StatusUnauthorized, llm.ErrKindAuth) })
 	t.Run("HTTP429_限流类", func(t *testing.T) { checkHTTPError(t, a, http.StatusTooManyRequests, llm.ErrKindRateLimited) })
 	t.Run("响应体在结束标志前结束_未完成", func(t *testing.T) { checkTruncated(t, a) })
@@ -78,6 +79,29 @@ func checkWholeToolCall(t *testing.T, a Adapter) {
 		Usage:    llm.Usage{InputTokens: 260, OutputTokens: 12},
 	}
 	checkCompleted(t, a, reply)
+}
+
+// 2c. 线上格式没有调用 ID 的，适配层编的 ID 跨轮次也不重复：页面、库里的历史都按它把结果配到调用上
+func checkGeneratedCallIDs(t *testing.T, a Adapter) {
+	if a.ToolCallIDOnWire {
+		t.Skip("不适用：线上格式带调用 ID")
+	}
+	reply := Reply{
+		ToolCall: &ToolCallReply{Name: "get_events", ArgFragments: []string{`{"limit":20}`}},
+		Finished: true,
+		Usage:    llm.Usage{InputTokens: 10, OutputTokens: 2},
+	}
+	seen := map[string]bool{}
+	for range 2 {
+		res, err := readAll(t, a, reply)
+		if err != nil || len(res.ToolCalls) != 1 {
+			t.Fatalf("读回答：%v，%d 个调用", err, len(res.ToolCalls))
+		}
+		if id := res.ToolCalls[0].ID; id == "" || seen[id] {
+			t.Errorf("两轮的调用 ID 重复或为空：%q", id)
+		}
+		seen[res.ToolCalls[0].ID] = true
+	}
 }
 
 func checkCompleted(t *testing.T, a Adapter, reply Reply) {

@@ -162,7 +162,7 @@ func TestNoAuditForS0InChat(t *testing.T) {
 	if len(audit.rows) != 0 {
 		t.Errorf("形状档不记审计，实际 %d 行", len(audit.rows))
 	}
-	mcp := Caller{Actor: Actor{Kind: ActorServiceAccount, UserID: 9, Name: "haro", Level: 0}, Channel: ChannelMCP, Allow: allowAll, Via: ViaToken(3),
+	mcp := Caller{Actor: Actor{Kind: ActorServiceAccount, UserID: 9, Name: "chatbot", Level: 0}, Channel: ChannelMCP, Allow: allowAll, Via: ViaToken(3),
 		Origin: Origin{IP: "203.0.113.5", UserAgent: "mcp-client"}}
 	if _, err := b.Invoke(context.Background(), mcp, Call{ClusterID: "c1", Name: "read", Params: `{"action":"shape"}`}); err != nil {
 		t.Fatal(err)
@@ -220,7 +220,7 @@ func TestCommandIssuerPerChannel(t *testing.T) {
 		{"手动深度分析", Caller{Actor: UserActor(5, "bob", 2), Channel: ChannelAnalysis, Via: ViaIncident("inc-1")}, "analysis:incident:inc-1:user:5", 5, "ai"},
 		{"手动复盘", Caller{Actor: UserActor(5, "bob", 2), Channel: ChannelPostmortem, Via: ViaIncident("inc-1")}, "postmortem:incident:inc-1:user:5", 5, "ai"},
 		{"自动深度分析", Caller{Actor: SystemActor(2), Channel: ChannelAnalysis, Via: ViaIncident("inc-2")}, "analysis:incident:inc-2:system", 0, "ai"},
-		{"MCP", Caller{Actor: Actor{Kind: ActorServiceAccount, UserID: 9, Name: "haro"}, Channel: ChannelMCP, Via: ViaToken(3)}, "mcp:token:3:service_account:9", 9, "mcp"},
+		{"MCP", Caller{Actor: Actor{Kind: ActorServiceAccount, UserID: 9, Name: "chatbot"}, Channel: ChannelMCP, Via: ViaToken(3)}, "mcp:token:3:service_account:9", 9, "mcp"},
 	}
 	for _, c := range cases {
 		audit, seen := &memAudit{}, []*toolkit.Invocation{}

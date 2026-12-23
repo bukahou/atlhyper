@@ -43,6 +43,7 @@ describe("commandOutcomeMessage", () => {
   const texts = {
     outcomeFailed: "failed: {error}",
     outcomeStillRunning: "still running",
+    outcomeUnknown: "cannot confirm",
     statuses: { failed: "Failed", timeout: "Timed out" },
     failCodes: { forbidden: "no permission", failed: "execution failed" },
   };
@@ -60,6 +61,8 @@ describe("commandOutcomeMessage", () => {
 
   it("没有原因时用状态名，⛔ 不留空", () => {
     expect(commandOutcomeMessage({ status: "timeout" }, texts)).toBe("failed: Timed out");
+    // 可能已经生效：不说执行失败
+    expect(commandOutcomeMessage({ status: "unknown", code: "write_unverified" }, texts)).toBe("cannot confirm");
   });
 
   it("等到上限仍未结束：提示稍后查看", () => {

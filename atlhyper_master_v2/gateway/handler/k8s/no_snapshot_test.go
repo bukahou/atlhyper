@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/model_v3/cluster"
 )
@@ -18,7 +19,7 @@ func (noSnapshotStub) GetSnapshot(context.Context, string) (*cluster.ClusterSnap
 	return nil, nil
 }
 
-// 集群还没上报快照时，清单不说「这一类还没有对象」，而是 404 + no_snapshot
+// 集群还没上报快照时，清单不说「这一类还没有对象」，而是 404 + no_snapshot（规格里写着）
 func TestK8sLists_NoSnapshot(t *testing.T) {
 	s := noSnapshotStub{}
 	for path, h := range map[string]http.HandlerFunc{
@@ -36,5 +37,6 @@ func TestK8sLists_NoSnapshot(t *testing.T) {
 		if rec.Code != http.StatusNotFound || got.Code != "no_snapshot" {
 			t.Errorf("%s：%d %s", path, rec.Code, rec.Body)
 		}
+		contract.AssertValid(t, http.MethodGet, "/api/v2/"+path, rec.Code, rec.Body.Bytes())
 	}
 }

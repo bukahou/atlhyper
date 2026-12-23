@@ -22,6 +22,7 @@ package gateway
 import (
 	"context"
 
+	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/probe"
@@ -52,14 +53,30 @@ type MasterGateway interface {
 	//
 	// 使用长轮询方式，Master 会 hold 请求直到有指令或超时。
 	// 204 No Content 表示无指令。
-	// topic: "ops" 或 "ai"，分别对应系统操作和 AI 查询队列。
+	// topic: agentproto.TopicOps 或 TopicAI，分别对应系统操作和 AI 查询；这个话题里排着的都取，按先后一条一条给。
 	//
 	// HTTP: GET /agent/commands?cluster_id=xxx&topic=yyy
 	PollCommands(ctx context.Context, topic string) ([]command.Command, error)
 
+	// PollWrites 同 PollCommands，但不要只读的指令（它们由 PollReads 取）；旧版 Master 分不开，仍都给
+	//
+	// HTTP: GET /agent/commands?cluster_id=xxx&topic=yyy&reads=separate
+	PollWrites(ctx context.Context, topic string) ([]command.Command, error)
+
+	// PollReads 只取这个话题里的只读指令（长轮询），连同最多同时跑几条。Master 是旧版时返回 ErrReadsUnsupported
+	//
+	// HTTP: GET /agent/commands?cluster_id=xxx&topic=yyy-reads
+	PollReads(ctx context.Context, topic string) (*agentproto.CommandResponse, error)
+
+	// CheckReads 只问 Master 能不能把只读指令分开取、最多同时几条：立刻返回，不取指令。旧版时返回 ErrReadsUnsupported
+	//
+	// HTTP: GET /agent/commands?cluster_id=xxx&topic=yyy-reads&check=1
+	CheckReads(ctx context.Context, topic string) (maxParallel int, err error)
+
 	// ReportResult 上报指令执行结果到 Master
 	//
-	// 每执行完一个指令，立即上报结果。
+	// 每执行完一个指令，立即上报结果。返回 nil = Master 已存下；
+	// 返回错误时用 ResultRefusedForGood 判断以后还可不可能收下（旧版 Master 没存下也回 200，由它自己重试）。
 	//
 	// HTTP: POST /agent/result
 	ReportResult(ctx context.Context, result *command.Result) error

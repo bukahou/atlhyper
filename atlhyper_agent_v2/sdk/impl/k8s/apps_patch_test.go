@@ -8,7 +8,7 @@ import (
 
 // 镜像字段里即使带引号和花括号，生成的 patch 也只改那一个容器的 image，不会多出别的字段
 func TestImagePatch_ContentStaysAValue(t *testing.T) {
-	raw, err := imagePatch("app", `nginx","securityContext":{"privileged":true},"x":"`)
+	raw, err := json.Marshal(imagePatch("app", `nginx","securityContext":{"privileged":true},"x":"`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestImagePatch_ContentStaysAValue(t *testing.T) {
 }
 
 func TestRestartPatch(t *testing.T) {
-	raw, err := restartPatch(time.Date(2026, 11, 19, 1, 2, 3, 0, time.UTC))
+	raw, err := json.Marshal(restartPatch(time.Date(2026, 11, 19, 1, 2, 3, 0, time.UTC)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestRestartPatch(t *testing.T) {
 
 // resources 补丁只含给出的项，按容器名合并；取值只会是 JSON 字符串
 func TestResourcesPatch(t *testing.T) {
-	raw, err := resourcesPatch("postgres", nil, map[string]string{"memory": `1Gi","x":"y`})
+	raw, err := json.Marshal(resourcesPatch("postgres", nil, map[string]string{"memory": `1Gi","x":"y`}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -21,7 +21,7 @@ func row(trace, service, agent, entry string, at time.Time, rounds int, in, cach
 }
 
 func TestBuildUses(t *testing.T) {
-	failed := row("t3", "haro", "", "POST /ask", t0.Add(3*time.Hour), 1, 100, 0, 10, 400)
+	failed := row("t3", "chatbot", "", "POST /ask", t0.Add(3*time.Hour), 1, 100, 0, 10, 400)
 	failed.Failed, failed.ErrorTypes = true, []string{"429"}
 	list := &apm.GenAICallList{Calls: []apm.GenAICallRow{
 		row("t1", "atlhyper-controller", apm.GenAIAgentInvestigate, "invoke_agent atlhyper.investigate", t0.Add(time.Hour), 3, 5000, 4000, 300, 18000),
@@ -50,9 +50,9 @@ func TestBuildUses(t *testing.T) {
 	if inv.RoundsAvg != 2.5 || inv.TokensPerCall != 4250 || inv.P95Ms != 18000 || inv.Last.TraceID != "t2" {
 		t.Errorf("调查这一行：%+v", inv)
 	}
-	haro := u.Items[1]
-	if haro.Use.Key != "POST /ask" || haro.Use.Entry != "POST /ask" || haro.ErrorPct != 100 || haro.Reasons[0].Code != model.GenAIReasonRateLimited {
-		t.Errorf("没有 agent 名时用最外层那一段当用途；状态码 429 归为限流：%+v", haro)
+	chatbot := u.Items[1]
+	if chatbot.Use.Key != "POST /ask" || chatbot.Use.Entry != "POST /ask" || chatbot.ErrorPct != 100 || chatbot.Reasons[0].Code != model.GenAIReasonRateLimited {
+		t.Errorf("没有 agent 名时用最外层那一段当用途；状态码 429 归为限流：%+v", chatbot)
 	}
 	if len(u.ErrorReasons) != 1 || u.ErrorReasons[0].Count != 1 {
 		t.Errorf("出错原因：%+v", u.ErrorReasons)
@@ -66,8 +66,8 @@ func TestBuildUses(t *testing.T) {
 	if len(u.Services) != 2 || u.Services[0].Name != "atlhyper-controller" || u.Services[0].Calls != 2 {
 		t.Errorf("服务下拉：%+v", u.Services)
 	}
-	only := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Service: "haro"}, time.UTC)
-	if only.Summary.Calls != 1 || len(only.Services) != 2 || only.Insight.Headline.Params["service"] != "haro" {
+	only := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Service: "chatbot"}, time.UTC)
+	if only.Summary.Calls != 1 || len(only.Services) != 2 || only.Insight.Headline.Params["service"] != "chatbot" {
 		t.Errorf("按服务筛：%+v %+v", only.Summary, only.Services)
 	}
 	if none := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Model: "no-such-model"}, time.UTC); none.Summary.Calls != 0 || none.Insight.Headline.Code != "aiapps.none" {
@@ -316,12 +316,12 @@ func TestBuildUses_Instrumented(t *testing.T) {
 	if none.Instrumented || none.Reason != model.GenAINoSpans || none.Insight.Headline.Code != "aiapps.not_instrumented" {
 		t.Errorf("没接入：%v %q %s", none.Instrumented, none.Reason, none.Insight.Headline.Code)
 	}
-	daily := []apm.GenAIDailyUsage{{Day: t0.AddDate(0, 0, -2), Service: "haro", Namespace: "ns", EntrySpan: "POST /ask", Calls: 1, Tokens: 10}}
+	daily := []apm.GenAIDailyUsage{{Day: t0.AddDate(0, 0, -2), Service: "chatbot", Namespace: "ns", EntrySpan: "POST /ask", Calls: 1, Tokens: 10}}
 	quiet := BuildUses(&apm.GenAICallList{}, daily, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{}, time.UTC)
 	if !quiet.Instrumented || quiet.Reason != "" || quiet.Insight.Headline.Code != "aiapps.none" {
 		t.Errorf("接入了、这段时间没调用：%v %q %s", quiet.Instrumented, quiet.Reason, quiet.Insight.Headline.Code)
 	}
-	list := &apm.GenAICallList{Calls: []apm.GenAICallRow{row("t1", "haro", "", "POST /ask", t0.Add(time.Hour), 1, 10, 0, 1, 10)}}
+	list := &apm.GenAICallList{Calls: []apm.GenAICallRow{row("t1", "chatbot", "", "POST /ask", t0.Add(time.Hour), 1, 10, 0, 1, 10)}}
 	if busy := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{}, time.UTC); !busy.Instrumented || busy.Reason != "" {
 		t.Errorf("这段时间有调用：%v %q", busy.Instrumented, busy.Reason)
 	}
