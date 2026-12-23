@@ -73,6 +73,8 @@ type engine struct {
 	linkSubscribers []func(aiops.IncidentLink)
 	// external 引擎外（告警条件、自带检测）开的、还在进行的事件：归并的另一类候选（只能挂到别人下面）
 	external externalActive
+	// logWriters 集群的错误日志是谁写的：归并时集群日志那一起挂到它们下面（log_writers.go）
+	logWriters logWriters
 
 	// 被连带的对象：各事件已记的、取到过的证据类别；探测结果的来源（nil = 域名那一类记成没取到）；变化的订阅者
 	impacts           *impact.Tracker
@@ -215,6 +217,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 	e.amounts.observe(clusterID, otel, e.clockNow())
 	worse := e.observeSustained(clusterID, snap, graph, targets, telemetry, keepOpen)
 	e.cacheAnomalies(clusterID, results, worse)
+	e.logWriters.observe(clusterID, otel, results, e.clockNow())
 	if len(results) > 0 || e.watchesPlatform(snap) {
 		anomalyCount := 0
 		for _, r := range results {

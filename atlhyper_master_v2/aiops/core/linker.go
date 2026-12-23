@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/atlhyper_master_v2/aiops/grouping"
 )
@@ -88,14 +87,16 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 	if graph == nil {
 		return nil
 	}
-	// 集群级的错误日志激增：经这一轮错误日志明显变多的服务走到源头（只加在归并用的这一份图上）
-	graph = correlator.WithLogSources(graph, baseline.ElevatedLogServices(e.cachedAnomalies(clusterID)))
+	// 集群级的错误日志激增：经写这些日志的服务走到源头（只加在归并用的这一份图上）
+	entries := e.sm.ActiveIncidents(clusterID)
+	graph = correlator.WithLogSources(graph, e.logSourcesOf(clusterID, entries))
 	members := subjectMembers(graph, subjects)
-	candidates := linkCandidates(e.sm.ActiveIncidents(clusterID), members, now)
+	candidates := linkCandidates(entries, members, now)
 	candidates = append(candidates, externalCandidates(e.external.list(clusterID), members)...)
 	// 计划内的中断不当源头、也不挂到别人下面：别的对象的故障挂过去就跟着不通知、不调查了。被连带的对象照常记
 	unplanned := slices.DeleteFunc(slices.Clone(candidates), func(c grouping.Candidate) bool { return e.expected.has(c.IncidentID) })
 	grouped := grouping.Group(unplanned, graph)
+	e.links.holdLinks(clusterID, grouped, unplanned)
 	round := &linkRound{graph: graph, candidates: candidates, links: grouped}
 	changes := e.links.diff(clusterID, grouped, now)
 	subjectOf := make(map[string]string, len(candidates))
