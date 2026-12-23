@@ -65,7 +65,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   { zh: "依据 / 证据", en: "evidence" },
   { zh: "建议", en: "suggestion", also: ["suggest"] },
   { zh: "方案", en: "plan", avoid: ["proposal"], strict: true },
-  { zh: "批准", en: "approve", also: ["approval", "approved"], strict: true },
+  { zh: "批准", en: "approve", also: ["approval", "approved"], except: ["批准后动手"], strict: true },
   { zh: "撤回（方案）", en: "withdraw" },
   { zh: "改回（去）", en: "revert", note: "方案没达标时恢复原值；镜像回到上一版写 roll back" },
   { zh: "回到上一次的镜像", en: "roll back to the previous image" },

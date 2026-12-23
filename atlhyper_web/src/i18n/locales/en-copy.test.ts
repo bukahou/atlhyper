@@ -43,7 +43,8 @@ describe("英文文案", () => {
   });
 
   it("没有漏翻的中文，也没有中文标点", () => {
-    expect(bad((text) => /[　-〿぀-ヿ㐀-䶿一-鿿＀-￯]/.test(text))).toEqual([]);
+    const nativeName = /^ui\.ai\.writing\.names\./; // 语言自己的名字，各写各的
+    expect(bad((text, key) => !nativeName.test(key) && /[　-〿぀-ヿ㐀-䶿一-鿿＀-￯]/.test(text))).toEqual([]);
   });
 
   it("中文有字的地方英文也有字", () => {
@@ -72,6 +73,8 @@ describe("英文文案", () => {
       "ui.incidents.plans.minSamples",
       "ui.platform.words.platform.network.broken_more", // 一台的另有 broken
     ]);
-    expect(bad((text, key) => /\(s\)|\(es\)/.test(text) || (counted.test(text) && !alwaysMany.has(key)))).toEqual([]);
+    // 归成一组的至少两起
+    const grouped = /^ui\.notify\.titles\.cogroup_/;
+    expect(bad((text, key) => /\(s\)|\(es\)/.test(text) || (counted.test(text) && !alwaysMany.has(key) && !grouped.test(key)))).toEqual([]);
   });
 });

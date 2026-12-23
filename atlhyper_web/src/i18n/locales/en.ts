@@ -4,14 +4,16 @@
  */
 import type { Translations } from "@/types/i18n";
 import { enIncidentDetail, enIncidentGrouping } from "./incident-en";
+import { enNotifications } from "./notify-en";
+import { settingsGroupsEn } from "./settings-en";
 import { uiEn } from "./ui-en";
 
 /** 还没有英文的几组（都是设置页的） */
-export const PENDING_EN = ["roles", "clusterRegistry", "serviceAccounts", "notifications"] as const satisfies readonly (keyof Translations)[];
+export const PENDING_EN = [] as const satisfies readonly (keyof Translations)[];
 
 type AiErrorKey = Extract<keyof Translations["aiops"]["ai"], `error${string}`> | "analysisFailed" | "analysisInterrupted" | "budgetExhausted" | "budgetPeriods";
 
-type WrittenEn = Pick<Translations, "observeFailure" | "aiSettingsPage" | "aiChatPage" | "githubPage"> & {
+type WrittenEn = Pick<Translations, "observeFailure" | "roles" | "clusterRegistry" | "serviceAccounts" | "notifications" | "aiSettingsPage" | "aiChatPage" | "githubPage"> & {
   commands: Pick<Translations["commands"], "statuses" | "outcomeFailed" | "outcomeStillRunning" | "outcomeUnknown">;
   aiops: Pick<Translations["aiops"], "severityLevel" | "detail" | "grouping"> & { ai: Pick<Translations["aiops"]["ai"], AiErrorKey> };
   ui: typeof uiEn;
@@ -31,6 +33,8 @@ export const en: WrittenEn = {
     writeUnverified: "Can’t confirm whether the change was written, and it wasn’t written again. Check in the cluster.",
     failed: "The Agent’s query failed. Try again later.",
   },
+  ...settingsGroupsEn,
+  notifications: enNotifications,
   commands: {
     statuses: {
       pending: "Waiting",

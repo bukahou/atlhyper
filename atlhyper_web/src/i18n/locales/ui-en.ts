@@ -38,9 +38,17 @@ import { capacityEn } from "./ui-capacity-en";
 import { aiAppsEn } from "./ui-aiapps-en";
 import { maintenanceEn } from "./ui-maintenance-en";
 import { askEn } from "./ui-ask-en";
+import { notifyEn } from "./ui-notify-en";
+import { aiEn } from "./ui-ai-en";
+import { membersEn } from "./ui-members-en";
+import { clustersEn } from "./ui-clusters-en";
+import { githubEn } from "./ui-github-en";
+import { auditEn } from "./ui-audit-en";
+import { aboutEn } from "./ui-about-en";
+import { kitEn } from "./ui-kit-en";
 
 /** 还没有英文的几组 */
-export const PENDING_UI_EN = ["notify", "ai", "members", "clusters", "github", "audit", "about", "kit"] as const satisfies readonly (keyof UiTranslations)[];
+export const PENDING_UI_EN = [] as const satisfies readonly (keyof UiTranslations)[];
 
 export const uiEn: Omit<UiTranslations, (typeof PENDING_UI_EN)[number]> = {
   ...commonGroupsEn,
@@ -73,4 +81,12 @@ export const uiEn: Omit<UiTranslations, (typeof PENDING_UI_EN)[number]> = {
   aiApps: aiAppsEn,
   maintenance: maintenanceEn,
   ask: askEn,
+  notify: notifyEn,
+  ai: aiEn,
+  members: membersEn,
+  clusters: clustersEn,
+  github: githubEn,
+  audit: auditEn,
+  about: aboutEn,
+  kit: kitEn,
 };

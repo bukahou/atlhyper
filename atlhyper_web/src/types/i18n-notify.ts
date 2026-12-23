@@ -8,7 +8,6 @@ import type { NotifyWriteFailure } from "@/lib/notify-failure";
 import type { NotifyRuleProblem } from "@/lib/notify-rule-input";
 import type { NotifySilenceProblem } from "@/lib/notify-silence-input";
 import type {
-  NotifyAlertSource,
   NotifyDeliveryKind,
   NotifyDeliveryStatus,
   NotifySeverity,
@@ -220,7 +219,6 @@ interface NotifyPolicyTabTranslations {
 
 export interface NotificationsTranslations {
   severity: Record<NotifySeverity, string>;
-  source: Record<NotifyAlertSource, string>;
   /** 告警 / 送达记录对应的变化 */
   kind: Record<NotifyDeliveryKind, string>;
   /** 写操作失败的提示，按失败原因 */

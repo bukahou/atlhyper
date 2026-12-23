@@ -82,7 +82,7 @@ export const aiAppsEn: typeof aiAppsZh = {
     },
   },
   kinds: {
-    "atlhyper.investigate": "Investigation (question)",
+    "atlhyper.investigate": "Investigation (questions)",
     "atlhyper.incident_analysis": "Deep analysis",
     "atlhyper.postmortem": "Postmortem draft",
     "atlhyper.background": "Incident summary",

@@ -3,7 +3,6 @@ import type { NotificationsTranslations } from "@/types/i18n-notify";
 /** 通知设置页（六个页签）的日文文案 */
 export const jaNotifications: NotificationsTranslations = {
   severity: { low: "低", medium: "中", high: "高", critical: "重大" },
-  source: { incident: "AIOps インシデント", heartbeat: "Agent ハートビート", telemetry: "監視データ", k8s_event: "K8s イベント", probe: "外部確認" },
   kind: {
     firing: "発生",
     escalated: "エスカレーション",
