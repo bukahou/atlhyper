@@ -4,6 +4,7 @@ import { zhNotifications } from "@/i18n/locales/notify-zh";
 import { jaNotifications } from "@/i18n/locales/notify-ja";
 import { uiZh } from "@/i18n/locales/ui-zh";
 import { uiJa } from "@/i18n/locales/ui-ja";
+import { uiEn } from "@/i18n/locales/ui-en";
 
 const titles = { probe_unreachable: "{host} 从外面打不开" };
 
@@ -51,6 +52,10 @@ describe("deliveryTitleText · 什么问题与方案", () => {
     const d = { alertTitle: "x", title: { code: "cogroup_node" as const, params: { count: "39", targets: "节点 node-a, ns-01/app-01 …", node: "node-a" } } };
     expect(deliveryTitleText(d, uiZh.notify.titles, params, extras)).toBe("节点 node-a 不就绪或重启：39 起事件归成一组（节点 node-a, ns-01/app-01 …）");
     expect(deliveryTitleText(d, uiJa.notify.titles, params, extras)).toContain("ノード node-a");
+  });
+  it("一组里的对象带实体键时按界面语言写；域名原样，没列完的末尾写 …", () => {
+    const d = { alertTitle: "x", title: { code: "cogroup_node" as const, params: { count: "39", targets: "节点 node-a, 服务 shop/api …", targetKeys: "_cluster/node/node-a,shop/service/api,shop.example.com", node: "node-a" } } };
+    expect(deliveryTitleText(d, uiEn.notify.titles, { type: uiEn.incidents.subjectType }, extras)).toBe("Node node-a is not ready or restarted: 39 incidents in one group (Node node-a, Service shop/api, shop.example.com …)");
   });
   it("告警条件的：写条件名", () => {
     const d = { alertTitle: "x", title: { code: "incident_condition" as const, params: { type: "deployment", target: "shop/api", condition: "示例条件" } } };

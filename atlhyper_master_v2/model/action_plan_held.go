@@ -13,6 +13,8 @@ const (
 	PlanHeldExpired        = "expired"         // 事件已关闭，方案作废
 	PlanHeldMoved          = "plan_state"      // 方案刚被别人批准或作废了
 	PlanHeldError          = "error"           // 核对或写入时出错
+	// PlanHeldResultPending 指令没能下发，失败暂时写不进库、之后补记：只写进审计，不进事件时间线
+	PlanHeldResultPending = "plan_result_pending"
 )
 
 // PlanHeldReasons 全部原因（规格的枚举与页面的说法按它）

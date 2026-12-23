@@ -47,7 +47,7 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) (
 	}
 	if gaps := heldGaps(err); gaps != nil {
 		log.Info("白名单里的方案没有自动执行：要的几项没齐，留在待批准", "plan", plan.ID, "gaps", gapsJSON(gaps))
-		entry.StatusCode, entry.ErrorMessage, entry.PlanGapsJSON = 409, err.Error(), gapsJSON(gaps)
+		entry.StatusCode, entry.PlanGapsJSON = 409, gapsJSON(gaps) // 缺哪几项已经写在 PlanGapsJSON
 		s.recordAutoHeld(context.WithoutCancel(ctx), plan, start, "", gaps)
 		if aerr := s.audit.Create(context.WithoutCancel(ctx), entry); aerr != nil {
 			log.Error("写没有自动执行的审计失败", "plan", plan.ID, "err", aerr)
@@ -71,11 +71,11 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) (
 	switch {
 	case errors.Is(err, model.ErrPlanResultPending):
 		log.Warn("白名单里的方案没能下发，记失败暂时写不进库，之后补记", "plan", plan.ID, "err", err)
-		entry.StatusCode, entry.ErrorMessage = 503, err.Error()
+		entry.StatusCode, entry.ErrorMessage = 503, model.PlanHeldResultPending
 	case err != nil:
 		s.recordAutoHeld(context.WithoutCancel(ctx), plan, start, heldCodeOf(err), nil)
 		log.Warn("白名单里的方案没能自己执行，留在待批准", "plan", plan.ID, "err", err)
-		entry.StatusCode, entry.ErrorMessage = 409, err.Error()
+		entry.StatusCode, entry.ErrorMessage = 409, heldCodeOf(err) // 页面按代码写成话；原文在上面那条日志里
 		if !isApproveConflict(err) {
 			entry.StatusCode = 500
 		}

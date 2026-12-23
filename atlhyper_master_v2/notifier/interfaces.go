@@ -40,6 +40,13 @@ var (
 	ErrReceiverNotFound = errors.New("接收人不存在")
 	// ErrReceiverConfigIncomplete 接收人的配置缺少必填项（含配置解密失败的情况）
 	ErrReceiverConfigIncomplete = channel.ErrReceiverConfigIncomplete
+	// 缺的是哪一样（都属于 ErrReceiverConfigIncomplete）
+	ErrSMTPNotConfigured = channel.ErrSMTPNotConfigured
+	ErrWebhookMissing    = channel.ErrWebhookMissing
+	ErrRecipientsMissing = channel.ErrRecipientsMissing
 	// ErrUnsupportedReceiverType 没有对应发送器的接收人类型
 	ErrUnsupportedReceiverType = channel.ErrUnsupportedReceiverType
 )
+
+// SendErrorKindOf 测试发送失败的类别（channel.SendError*）
+func SendErrorKindOf(err error) string { return channel.ErrorKindOf(err) }

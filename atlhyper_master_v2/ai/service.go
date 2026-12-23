@@ -254,10 +254,10 @@ func (s *aiServiceImpl) recordProviderError(ctx context.Context, providerID int6
 }
 
 // markProviderError 把 Provider 标成出错（前端 AI 设置页可见），调用处已记过日志时用它。
-// 只记错误码对应的通用说明，⛔ 不暴露内部 URL / IP / 响应体。
+// 只记错误码（页面按码写成各自的语言），⛔ 不暴露内部 URL / IP / 响应体。
 // 用不随请求取消的 ctx：请求被取消、超时之后状态照样要写进库
 func (s *aiServiceImpl) markProviderError(ctx context.Context, providerID int64, code string) {
-	if err := s.providerRepo.UpdateStatus(context.WithoutCancel(ctx), providerID, database.AIProviderStatusError, errorSummary(code)); err != nil {
+	if err := s.providerRepo.UpdateStatus(context.WithoutCancel(ctx), providerID, database.AIProviderStatusError, code); err != nil {
 		log.Warn("更新 Provider 错误状态失败", "provider", providerID, "err", err)
 	}
 }

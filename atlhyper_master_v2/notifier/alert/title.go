@@ -14,7 +14,8 @@ const (
 	TitleProbeUnreachable  = "probe_unreachable" // {host}
 	TitleCertExpiring      = "cert_expiring"     // {host}
 	TitleK8sEvent          = "k8s_event"         // {kind} {resource} {reason}
-	// 同一时刻一起出问题的一组合成的那一条：{count} 几起，{targets} 前几个对象（逗号分隔，多于几个时末尾是 …）；条件的另带 {condition}
+	// 同一时刻一起出问题的一组合成的那一条：{count} 几起，{targets} 前几个对象（逗号分隔，多于几个时末尾是 …），
+	// {targetKeys} 同样几个对象的实体键（域名原样，逗号分隔），界面按它写成各自的语言；条件的另带 {condition}
 	TitleCoGroupProbeUnreachable = "cogroup_probe_unreachable"
 	TitleCoGroupCertExpiring     = "cogroup_cert_expiring"
 	TitleCoGroupCondition        = "cogroup_condition"
@@ -70,7 +71,10 @@ func TitlePhraseOf(a Alert) (string, map[string]string) {
 
 // coGroupTitle 一组合成的那一条的标题：哪一项检测、几起、前几个对象
 func coGroupTitle(a Alert, check string) (string, map[string]string) {
-	params := map[string]string{"count": a.Details[DetailCoGroupSize], "targets": a.Details[DetailCoGroupTargets]}
+	params := map[string]string{"count": a.Details[DetailCoGroupSize], "targets": a.Details[DetailCoGroupTargets], "targetKeys": a.Details[DetailCoGroupTargetKeys]}
+	if params["targetKeys"] == "" { // 加这一项之前落库的
+		delete(params, "targetKeys")
+	}
 	switch check {
 	case ProbeCheckUnreachable:
 		return TitleCoGroupProbeUnreachable, params
