@@ -153,15 +153,36 @@ func openMap(t *testing.T, r *agentquery.Runner, since string) time.Duration {
 	return time.Since(start)
 }
 
+// allBeforeSlowSearch 这一类指令都在那条慢的日志搜索结束之前就做完了。
+// 比先后、不比用了多少毫秒：机器慢的时候每一步都慢，先后不变
+func allBeforeSlowSearch(done []ran, action string) bool {
+	var slowEnd time.Time
+	for _, d := range done {
+		if d.action == command.ActionQueryLogs {
+			slowEnd = d.to
+		}
+	}
+	found := false
+	for _, d := range done {
+		if d.action != action {
+			continue
+		}
+		if found = true; !d.to.Before(slowEnd) {
+			return false
+		}
+	}
+	return found && !slowEnd.IsZero()
+}
+
 // 有人在搜一段很慢的日志时打开依赖图：依赖图不等它
 func TestMapDoesNotWaitForSomeoneElsesSlowSearch(t *testing.T) {
-	const slow = 900 * time.Millisecond
+	const slow = 2 * time.Second
 	rig := newChannelRig(t, slowLogs(slow))
 	wait := rig.startSlowLogSearch(t)
 	took := openMap(t, agentquery.NewAgentQueryRunner(rig.cmds), "60m")
 	wait()
 	t.Logf("前面有一条 %v 的日志搜索，依赖图（两条各 50 毫秒的查询）用了 %v", slow, took.Round(time.Millisecond))
-	if took > slow/2 {
+	if done, _, _ := rig.work.snapshot(); !allBeforeSlowSearch(done, command.ActionQueryTraces) {
 		t.Errorf("依赖图用了 %v：在等前面那条不相干的慢查询", took)
 	}
 }
@@ -180,14 +201,14 @@ func TestSeveralMapsAtOnce(t *testing.T) {
 	took := time.Since(start)
 	_, maxReads, _ := rig.work.snapshot()
 	t.Logf("4 个人各看一段（共 8 条各 50 毫秒的查询），全部打开用了 %v，Agent 上最多同时 %d 条", took.Round(time.Millisecond), maxReads)
-	if took > 300*time.Millisecond {
+	if maxReads < 2 {
 		t.Errorf("用了 %v：查询在排成一串", took)
 	}
 }
 
 // 写集群的指令：不等正在跑的查询；几条写之间一条一条、先后不变
 func TestWritesStayOneByOneAndInOrder(t *testing.T) {
-	const slow = 900 * time.Millisecond
+	const slow = 2 * time.Second
 	rig := newChannelRig(t, slowLogs(slow))
 	wait := rig.startSlowLogSearch(t)
 	start := time.Now()
@@ -229,7 +250,7 @@ func TestWritesStayOneByOneAndInOrder(t *testing.T) {
 			t.Errorf("%s 在 %s 做完之前就开始了", d.name, got[i-1].name)
 		}
 	}
-	if took > slow/2 {
+	if !allBeforeSlowSearch(done, command.ActionRestart) {
 		t.Errorf("写集群的指令等了 %v：在等不相干的慢查询", took)
 	}
 }

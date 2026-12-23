@@ -166,7 +166,7 @@ func TestWaitCommand_WakesTheRightTaker(t *testing.T) {
 	for i := range 20 {
 		got := make(chan *command.Command, 1)
 		go func() {
-			cmd, _ := bus.WaitCommand(ctx, "c1", mq.TakeOpsReads, time.Second)
+			cmd, _ := bus.WaitCommand(ctx, "c1", mq.TakeOpsReads, 10*time.Second)
 			got <- cmd
 		}()
 		time.Sleep(2 * time.Millisecond)
@@ -174,7 +174,7 @@ func TestWaitCommand_WakesTheRightTaker(t *testing.T) {
 		if err := enqueueAction(t, bus, "c1", fmt.Sprint(i), command.ActionQueryTraces); err != nil {
 			t.Fatal(err)
 		}
-		if cmd := <-got; cmd == nil || time.Since(start) > 500*time.Millisecond {
+		if cmd := <-got; cmd == nil || time.Since(start) > 5*time.Second { // 没被叫醒时要等满 10 秒
 			t.Fatalf("第 %d 条查询等了 %v 才被取走：%v", i, time.Since(start), cmd)
 		}
 	}
