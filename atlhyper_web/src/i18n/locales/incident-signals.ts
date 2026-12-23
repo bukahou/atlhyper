@@ -1,5 +1,5 @@
 /**
- * 事件证据的信号类型 → 叫法（signalName）与接在对象后面的说法（signalPhrase），中日文
+ * 事件证据的信号类型 → 叫法（signalName）与接在对象后面的说法（signalPhrase），中日英三种语言
  */
 import type { IncidentSignal } from "@/types/incident-view";
 
@@ -89,4 +89,48 @@ export const signalPhraseJa: Record<IncidentSignal, string> = {
   etcd: "etcd が異常",
   cluster_dns: "クラスタ DNS が異常",
   other: "指標の異常",
+};
+
+export const signalNameEn: Record<IncidentSignal, string> = {
+  container_crash: "Container crash",
+  workload_unavailable: "Workload unavailable",
+  k8s_event: "Kubernetes event",
+  restarts: "Unusual restarts",
+  not_ready: "Container not ready",
+  resource: "Unusual resource usage",
+  node_pressure: "Node pressure",
+  apm_errors: "Higher trace error rate",
+  apm_latency: "Higher trace latency",
+  log_errors: "Spike in error logs",
+  alert_condition: "Alert condition",
+  runtime: "Runtime problem",
+  job_failed: "Job failed",
+  node_down: "Node not ready / rebooted",
+  pod_network: "Pod network down",
+  disk_slow: "Very slow disk writes",
+  etcd: "etcd problem",
+  cluster_dns: "Cluster DNS problem",
+  other: "Other unusual metric",
+};
+
+export const signalPhraseEn: Record<IncidentSignal, string> = {
+  container_crash: "container crash",
+  workload_unavailable: "unavailable",
+  k8s_event: "Kubernetes events",
+  restarts: "unusual restarts",
+  not_ready: "container not ready",
+  resource: "unusual resource usage",
+  node_pressure: "node pressure",
+  apm_errors: "higher trace error rate",
+  apm_latency: "higher trace latency",
+  log_errors: "spike in error logs",
+  alert_condition: "alert condition met",
+  runtime: "runtime problem",
+  job_failed: "Job failed",
+  node_down: "not ready or rebooted",
+  pod_network: "Pod network down",
+  disk_slow: "very slow disk writes",
+  etcd: "etcd problem",
+  cluster_dns: "cluster DNS problem",
+  other: "unusual metric",
 };

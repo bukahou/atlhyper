@@ -34,3 +34,20 @@ export const platformReasonsJa: Record<string, string> = {
   dns_on_bad_node: "応答しない Pod がこのノード上にある",
   api_beyond_break: "ほかのノードの API server にも接続できない",
 };
+
+export const platformReasonsEn: Record<string, string> = {
+  pods_unreachable: "the node is reachable but its Pods aren’t",
+  node_isolated: "can’t reach other nodes",
+  write_slow: "writes slowed down",
+  write_stalled: "writes almost stopped",
+  etcd_failed: "no answer",
+  etcd_slow: "very slow answers",
+  api_unreachable: "can’t reach the API server",
+  api_unhealthy: "the API server has a problem, not etcd",
+  dns_one_pod: "some Pods don’t answer correctly",
+  dns_all: "none of the Pods answer correctly",
+  dns_slow: "very slow answers",
+  dns_service: "the Service address doesn’t answer",
+  dns_on_bad_node: "the Pod that doesn’t answer is on this node",
+  api_beyond_break: "the API server on other nodes can’t be reached either",
+};
