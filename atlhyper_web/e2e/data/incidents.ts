@@ -254,7 +254,7 @@ export const incidentsData = {
     tz: "Asia/Tokyo", active: 1, activeList: [{ id: ACTIVE_INCIDENT, subjectName: "checkout", clearing: false, rootIncidentId: "", rootSubjectName: "" }], activeFirst: { id: ACTIVE_INCIDENT, subjectName: "checkout", severity: "critical" },
     activeLead: { id: ACTIVE_INCIDENT, subjectName: "checkout", severity: "critical", via: "self", impacted: 1, impactedActive: 1, coGroupOthers: 0 },
     last7d: 4, last7dSevere: 3, expectedLast7d: 1, severeFrom: "high", mttrSeconds: 1240, mttrPrevWeekSeconds: 1800, activeMeanSeconds: 1100, activeMeanPrevWeekSeconds: 1500, mttr: recovery, mttrPrevWeek: recovery, lastResolvedAt: ago(3 * DAY),
-    recurring: [{ entityKey: "shop/service/checkout", name: "checkout", count: 3 }], daily: days.map((day, i) => ({ day, warning: i % 5 === 0 ? 1 : 0, critical: i % 11 === 0 ? 1 : 0 })),
+    recurring: [{ entityKey: "shop/ingress/checkout", type: "ingress", namespace: "shop", name: "checkout", count: 5 }, { entityKey: "shop/deployment/checkout", type: "deployment", namespace: "shop", name: "checkout", count: 3 }], daily: days.map((day, i) => ({ day, warning: i % 5 === 0 ? 1 : 0, critical: i % 11 === 0 ? 1 : 0 })),
   },
   "GET /api/v2/aiops/incidents/{id}": ({ params }) => (params.id === plannedIncident.id ? plannedDetail : incidentDetail),
   "GET /api/v2/aiops/incidents/{id}/chain": ({ params }) => (params.id === plannedIncident.id ? { ...chain, incidentId: plannedIncident.id, lanes: [], timeline: [], changes: [], changeSummary: [], brief: { focusLane: "", line: null, impact: [], known: [], suspect: null } } : chain),

@@ -114,7 +114,7 @@ export default function IncidentsPage() {
               <div key={r.entityKey} className="inc">
                 <Dot tone="warn" />
                 <b>{r.name}</b>
-                <span>{fill(s.recurring.times, { n: r.count })}</span>
+                <span>{[r.type && (s.subjectType[r.type] ?? r.type), r.namespace, fill(s.recurring.times, { n: r.count })].filter(Boolean).join(" · ")}</span>
               </div>
             ))
           }

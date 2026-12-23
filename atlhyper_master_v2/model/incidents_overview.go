@@ -86,9 +86,12 @@ type ActiveIncidentRef struct {
 	RootSubjectName string `json:"rootSubjectName"`
 }
 
-// SubjectCount 一个实体与它的次数
+// SubjectCount 一个实体与它的次数。Type、Namespace 与事件列表的主体同一种写法：同名的入口、服务与工作负载靠它们分开；
+// 集群级的 Namespace 为空串
 type SubjectCount struct {
 	EntityKey string `json:"entityKey"`
+	Type      string `json:"type"`
+	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
 	Count     int    `json:"count"`
 }

@@ -20,6 +20,14 @@ test("计划内的事件不混在故障里，点「计划内」看得到、写�
   await expect(planned.getByText(plannedIncident.expected!.label)).toBeVisible();
 });
 
+test("反复出现的：同名的入口与工作负载写出类型，分得开", async ({ page, app, t }) => {
+  await app.open(paths.incidents());
+  const { recurring, subjectType } = t.ui.incidents;
+  const card = page.locator(".card", { has: page.getByRole("heading", { name: new RegExp(`^${recurring.title}`) }) });
+  await expect(card.getByText(`${subjectType.ingress} · shop · `, { exact: false })).toHaveCount(1);
+  await expect(card.getByText(`${subjectType.deployment} · shop · `, { exact: false })).toHaveCount(1);
+});
+
 test("「接下来做什么」的序号和标题在同一行", async ({ page, app }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));
   for (const title of ["Roll back checkout to 3.5.5", "Raise the memory limit of orders-db"]) {

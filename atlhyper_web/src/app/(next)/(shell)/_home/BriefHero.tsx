@@ -92,7 +92,13 @@ function HeroP95({ brief }: { brief: OverviewBrief }) {
           </div>
         )}
       </div>
-      <TimeChart points={points} format={(v) => msText(v, t.ui.services.units)} label={h.p95.title} empty={fill(h.p95.empty, { window: windowText(brief.window, h.win) })} />
+      <TimeChart
+        points={points}
+        format={(v) => msText(v, t.ui.services.units)}
+        label={h.p95.title}
+        // 有现在的数、没有曲线：主控刚启动，曲线从启动后开始记
+        empty={p95?.value != null ? h.p95.filling : fill(h.p95.empty, { window: windowText(brief.window, h.win) })}
+      />
     </>
   );
 }

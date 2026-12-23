@@ -20290,10 +20290,16 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [entityKey, name, count]
+            required: [entityKey, type, namespace, name, count]
             properties:
               entityKey:
                 type: string
+              type:
+                type: string
+                description: 主体的类型（deployment / service / ingress / node 等），与事件的 subjectType 同一种写法
+              namespace:
+                type: string
+                description: 命名空间；集群级的为空串
               name:
                 type: string
               count:
