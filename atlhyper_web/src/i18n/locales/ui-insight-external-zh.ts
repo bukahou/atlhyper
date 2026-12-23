@@ -12,5 +12,6 @@ export const externalCodesZh = {
   "evidence.probe_bad_status": "收到了回应，但状态码 {status} 不算打得开",
   "evidence.probe_error": "没打开：{errorType}",
   "evidence.probe_dns": "域名解析",
+  "evidence.cert_plain_http": "没有证书（这个入口只开了 http）",
   "evidence.probe_phases": "最近一次花在哪",
 };

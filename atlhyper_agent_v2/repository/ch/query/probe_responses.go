@@ -108,6 +108,37 @@ func (r *probeRepository) FirstOpened(ctx context.Context, clusterID string, rng
 	return out, nil
 }
 
+func buildProbeOpenedOverHTTPSQuery(where string) string {
+	return fmt.Sprintf(`
+		SELECT DISTINCT Attributes['%[1]s'] AS host
+		FROM otel_metrics_gauge
+		WHERE %[2]s AND Attributes['%[3]s'] = '' AND Attributes['%[4]s'] != '%[5]s'
+		LIMIT %[6]d`,
+		ProbeAttrHost, where, ProbeAttrErrorType, ProbeAttrScheme, probe.SchemeHTTP, probeRowLimit)
+}
+
+// OpenedOverHTTPS 见 ProbeQueryRepository
+func (r *probeRepository) OpenedOverHTTPS(ctx context.Context, clusterID string, since time.Duration) ([]string, error) {
+	where, args := probeWhere(ProbeMetricStatus, clusterID, since)
+	rows, err := r.client.Query(ctx, buildProbeOpenedOverHTTPSQuery(where), args...)
+	if err != nil {
+		return nil, fmt.Errorf("query hosts opened over https: %w", err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var host string
+		if err := rows.Scan(&host); err != nil {
+			return nil, fmt.Errorf("scan host opened over https: %w", err) // 少一个就会把有 TLS 的入口当成没有
+		}
+		out = append(out, host)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read hosts opened over https: %w", err)
+	}
+	return out, nil
+}
+
 // buildProbeResponsesQuery 收到回应的探测按域名、状态码类别计数（不分集群）
 func buildProbeResponsesQuery(where string) string {
 	return fmt.Sprintf(`

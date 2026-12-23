@@ -145,6 +145,12 @@ const (
 	ErrorOther   = "other"
 )
 
+// 用哪种方式打开的
+const (
+	SchemeHTTPS = "https"
+	SchemeHTTP  = "http" // 只开了 80 端口、没有 TLS 的入口
+)
+
 // Phases 一次探测四段各用了多久（毫秒）；没走到的段为 0
 type Phases struct {
 	DNS     float64 `json:"dns"`
@@ -159,6 +165,8 @@ type Attempt struct {
 	Path       string `json:"path"`
 	StatusCode int    `json:"statusCode"` // 没收到回应为 0
 	ErrorType  string `json:"errorType"`  // 收到回应为空串
+	// Scheme 用哪种方式打开的；空 = https（改版前的 Agent 只打 https、不带这一项）
+	Scheme string `json:"scheme,omitempty"`
 	// HeadersKnown 这次记下了回应头（收到回应、且是改版后的 Agent 探测的）；为 false 时下面两项不知道，不是「回应里没有」。
 	// 改版前的 Agent 不带这三项（读出来为零值）；改版前的主控忽略它们
 	HeadersKnown bool   `json:"headersKnown,omitempty"`

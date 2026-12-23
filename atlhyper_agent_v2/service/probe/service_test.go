@@ -11,13 +11,13 @@ import (
 )
 
 func TestComposeTargets(t *testing.T) {
-	hosts := map[string][]string{
-		"shop.example.com":   {"shop/web"},
-		"API.example.com":    {"shop/api"},
-		"*.example.com":      {"shop/web"},
-		"10.0.0.1":           nil,
-		"bad_host.example":   nil,
-		"static.example.com": nil, // 没有后端也打
+	hosts := map[string]bool{
+		"shop.example.com":   false,
+		"API.example.com":    false,
+		"*.example.com":      false,
+		"10.0.0.1":           false,
+		"bad_host.example":   false,
+		"static.example.com": true,
 	}
 	configured := []probe.Target{
 		{Host: "api.example.com", Path: "/healthz", Expect: probe.Expect2xx3xx, IntervalSeconds: 60, FailAfter: 5},
@@ -34,8 +34,8 @@ func TestComposeTargets(t *testing.T) {
 	if got[1].Host != "shop.example.com" || got[1].Path != "/" {
 		t.Errorf("配置不合格的用默认：%+v", got[1])
 	}
-	if got[2].Host != "static.example.com" {
-		t.Errorf("没有后端的域名也打：%+v", got[2])
+	if got[2].Host != "static.example.com" || !got[2].NoTLS || got[1].NoTLS {
+		t.Errorf("路由里看不到 TLS 的带着标记：%+v", got)
 	}
 }
 
@@ -51,11 +51,11 @@ func TestValidHost(t *testing.T) {
 }
 
 type fakeHosts struct {
-	hosts map[string][]string
+	hosts map[string]bool
 	err   error
 }
 
-func (f *fakeHosts) GetHostBackends(context.Context) (map[string][]string, error) {
+func (f *fakeHosts) ProbeHosts(context.Context) (map[string]bool, error) {
 	return f.hosts, f.err
 }
 
@@ -73,11 +73,11 @@ type fakeProber struct {
 	calls []string
 }
 
-func (f *fakeProber) Probe(_ context.Context, host, path string) Result {
+func (f *fakeProber) Probe(_ context.Context, scheme, host, path string) Result {
 	f.mu.Lock()
-	f.calls = append(f.calls, host+path)
+	f.calls = append(f.calls, scheme+"://"+host+path)
 	f.mu.Unlock()
-	return Result{Host: host, Path: path, StatusCode: 200}
+	return Result{Host: host, Scheme: scheme, Path: path, StatusCode: 200, Secured: scheme == probe.SchemeHTTPS}
 }
 
 type fakeEmitter struct {
@@ -92,10 +92,10 @@ func (f *fakeEmitter) Emit(_ context.Context, rs []Result) error {
 func (f *fakeEmitter) Shutdown(context.Context) error { return nil }
 
 func TestProbeService(t *testing.T) {
-	hosts := &fakeHosts{hosts: map[string][]string{"a.example.com": nil, "b.example.com": nil}}
+	hosts := &fakeHosts{hosts: map[string]bool{"a.example.com": false, "b.example.com": false}}
 	cfg := &fakeConfig{targets: []probe.Target{{Host: "b.example.com", Path: "/x", Expect: probe.Expect2xx, IntervalSeconds: 60, FailAfter: 3}}}
 	pr, em := &fakeProber{}, &fakeEmitter{}
-	s := NewProbeService(hosts, cfg, pr, em).(*probeService)
+	s := NewProbeService(Deps{ClusterID: "c1", Hosts: hosts, Config: cfg, Prober: pr, Emitter: em}).(*probeService)
 	ctx := context.Background()
 	s.RefreshTargets(ctx)
 
@@ -120,7 +120,7 @@ func TestProbeService(t *testing.T) {
 		t.Errorf("沿用上一次的配置：%+v", s.targets)
 	}
 	// 路由里没了的域名不再打
-	hosts.hosts = map[string][]string{"a.example.com": nil}
+	hosts.hosts = map[string]bool{"a.example.com": false}
 	s.RefreshTargets(ctx)
 	if len(s.targets) != 1 || len(s.next) != 1 {
 		t.Errorf("路由里没了就不打：%+v %+v", s.targets, s.next)

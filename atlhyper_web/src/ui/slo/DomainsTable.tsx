@@ -90,7 +90,7 @@ export function DomainsTable({
                   {budgetLeftText(d.errorBudgetRemaining, s.budgetExhausted)}
                 </MeterValue>
               ),
-            status: <Tag tone={d.status === "healthy" ? "" : tone}>{s.status[d.status] ?? d.status}</Tag>,
+            status: <Tag tone={d.status === "healthy" ? "" : tone}>{m && d.partialData?.enough === false ? s.tooEarly : (s.status[d.status] ?? d.status)}</Tag>,
           },
         };
       })}

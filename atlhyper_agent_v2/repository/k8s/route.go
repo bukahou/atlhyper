@@ -3,6 +3,7 @@ package k8s
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/repository"
@@ -41,6 +42,21 @@ func (r *routeRepository) GetHostBackends(ctx context.Context) (map[string][]str
 		return nil, err
 	}
 	return BuildHostBackends(entries), nil
+}
+
+// ProbeHosts 见 RouteRepository。Gateway 只在有 HTTPRoute 时读；没有读权限、读失败都算分不清
+func (r *routeRepository) ProbeHosts(ctx context.Context) (map[string]bool, error) {
+	entries, err := r.entries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var gateways []cluster.Gateway
+	if slices.ContainsFunc(entries, func(e RouteEntry) bool { return len(e.Parents) > 0 }) {
+		if gateways, _, err = r.ListGateways(ctx); err != nil {
+			gatewayLog.Warn("读 Gateway 失败，这一次分不清哪些域名没有 TLS，照旧按 https 探测", "err", err)
+		}
+	}
+	return PlainHTTPHosts(entries, gateways), nil
 }
 
 // ListHTTPRoutes 集群里的 HTTPRoute 对象（资源页列出）；没装 Gateway API 时为空
