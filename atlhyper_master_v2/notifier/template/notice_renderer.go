@@ -45,7 +45,7 @@ func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now t
 	}
 	add(label.Subject, head)
 	add(label.Note, n.Detail(alert.NoticeDetailNote))
-	add(label.Plan, n.Detail(alert.NoticeDetailPlanTitle))
+	add(label.Plan, planTitle(c, n))
 	add(label.PlanTarget, aiops.DescribeEntityIn(c, n.Detail(alert.NoticeDetailPlanTarget)))
 	add(label.At, r.formatTime(n.CreatedAt))
 
@@ -126,11 +126,22 @@ func takenOverText(c *wording.Copy, n *alert.Notice) string {
 
 // planRef 说明里提到方案的写法：「标题」，知道改动类型时再带上（同一起事件几份方案的结果才分得开）
 func planRef(c *wording.Copy, n *alert.Notice) string {
-	title, change := n.Detail(alert.NoticeDetailPlanTitle), n.Detail(alert.NoticeDetailPlanChange)
+	title, change := planTitle(c, n), n.Detail(alert.NoticeDetailPlanChange)
 	if change == "" {
 		return wording.Fill(c.Notice.PlanRef, "title", title)
 	}
 	return wording.Fill(c.Notice.PlanRefChange, "title", title, "change", model.PlanChangeLabelIn(c, change))
+}
+
+// planTitle 方案叫什么：有标题用标题，规则建的（没有标题）写改动的叫法；不是方案的说明为空串
+func planTitle(c *wording.Copy, n *alert.Notice) string {
+	if title := n.Detail(alert.NoticeDetailPlanTitle); title != "" {
+		return title
+	}
+	if change := n.Detail(alert.NoticeDetailPlanChange); change != "" {
+		return model.PlanChangeLabelIn(c, change)
+	}
+	return ""
 }
 
 // NoticeKindText 说明种类的说法；没登记的照原码

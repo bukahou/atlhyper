@@ -111,3 +111,16 @@ func TestNoticeSentenceNamesPlanChange(t *testing.T) {
 		t.Errorf("已改回: %s", got)
 	}
 }
+
+// 规则建的方案没有标题：通知里写改动的叫法，哪种语言都用那种语言的
+func TestNoticeSentence_PlanWithoutTitle(t *testing.T) {
+	n := &alert.Notice{Kind: aiops.ActivityPlanAuto, Details: map[string]string{alert.NoticeDetailPlanChange: model.ChangeCaptureProfile}}
+	for lang, want := range map[wording.Language]string{
+		wording.Chinese: "AtlHyper 按白名单自己执行了方案「抓协程剖析」（抓协程剖析）（只读，不改任何东西）",
+		wording.English: "AtlHyper ran plan “Capture profile” (Capture profile) on its own, as the allowlist permits (read-only, nothing is changed)",
+	} {
+		if got := NoticeSentence(wording.Of(lang), n); got != want {
+			t.Errorf("%s：%s", lang, got)
+		}
+	}
+}

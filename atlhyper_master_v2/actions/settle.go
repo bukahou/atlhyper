@@ -144,7 +144,7 @@ func (s *PlanService) writeStep(ctx context.Context, id, from string, step datab
 	s.recordTimelineWith(ctx, row, step.At, step.Status, "", step.Code, stepFacts{extra: extra, execution: execution})
 	if kind, notify := activityKindOf(row, step.Status, step.Code); notify {
 		change := changeKindOf(row)
-		s.publish(kind, row.IncidentID, step.Actor, aiops.PlanActivity{ID: row.ID, Title: planNoticeTitle(row, change), Target: row.TargetKey, Code: step.Code, Change: change, TakenOver: extra.TakenOver, Execution: execution})
+		s.publish(kind, row.IncidentID, step.Actor, aiops.PlanActivity{ID: row.ID, Title: row.Title, Target: row.TargetKey, Code: step.Code, Change: change, TakenOver: extra.TakenOver, Execution: execution})
 	}
 	return true, nil
 }

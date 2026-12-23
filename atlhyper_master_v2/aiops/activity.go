@@ -41,7 +41,7 @@ type IncidentActivity struct {
 // PlanActivity 方案那几种的内容
 type PlanActivity struct {
 	ID     string
-	Title  string
+	Title  string // 规则建的没有标题，为空：通知里写改动的叫法
 	Target string // 对象，如 shop/deployment/api
 	Code   string // 结果的说明代码（如 criteria_not_met、command_failed）；没有为空
 	Change string // 改动类型（model.Change*；抓剖析的通知按它写）；没有为空

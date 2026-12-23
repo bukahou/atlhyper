@@ -56,12 +56,8 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) (
 	}
 	if err == nil {
 		entry.PlanGapsJSON = gapsJSON(approved.ApprovalGaps)
-		title := approved.Title
-		if title == "" {
-			title = model.PlanChangeLabel(approved.Change.Kind)
-		}
 		s.publish(aiops.ActivityPlanAuto, approved.IncidentID, actorSystem,
-			aiops.PlanActivity{ID: approved.ID, Title: title, Target: approved.Change.EntityKey(), Change: approved.Change.Kind})
+			aiops.PlanActivity{ID: approved.ID, Title: approved.Title, Target: approved.Change.EntityKey(), Change: approved.Change.Kind})
 		entry.CommandID = executingCommand(approved) // 与人批准时网关记的一样：审计带上下发的指令
 		if approved.NotIssued() {
 			// 指令没能下发：指令历史里没有这条指令，与网关一样记失败、不带指令号
