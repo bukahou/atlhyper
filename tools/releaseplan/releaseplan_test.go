@@ -288,3 +288,53 @@ func TestWorkflowUsesScripts(t *testing.T) {
 		t.Error("release-tag 没有推 GHCR 的权限")
 	}
 }
+
+// 出正式镜像之前跑全套：main 要 full，full 时竞态检测与浏览器测试真的在跑；不给 full 的调用方也按全套
+func TestWorkflowMainRunsEverything(t *testing.T) {
+	read := func(name string) string {
+		raw, err := os.ReadFile("../../.github/workflows/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	var release struct {
+		Jobs map[string]struct {
+			Uses string         `json:"uses"`
+			With map[string]any `json:"with"`
+		} `json:"jobs"`
+	}
+	if err := yaml.Unmarshal([]byte(read("release.yml")), &release); err != nil {
+		t.Fatal(err)
+	}
+	if test := release.Jobs["test"]; test.Uses != "./.github/workflows/test.yml" || test.With["full"] != "${{ github.ref == 'refs/heads/main' }}" {
+		t.Errorf("release.yml 的 test 没有在 main 上要全套：%+v", test)
+	}
+	raw := read("test.yml")
+	var gate struct {
+		Env  map[string]string `json:"env"`
+		Jobs map[string]struct {
+			Steps []struct {
+				If  string `json:"if"`
+				Run string `json:"run"`
+			} `json:"steps"`
+		} `json:"jobs"`
+	}
+	if err := yaml.Unmarshal([]byte(raw), &gate); err != nil {
+		t.Fatal(err)
+	}
+	if gate.Env["FULL"] != "${{ github.event_name != 'push' || inputs.full == true }}" || !strings.Contains(raw, "default: true") {
+		t.Errorf("test.yml 的 FULL 变了：%q", gate.Env["FULL"])
+	}
+	for job, run := range map[string]string{"go": "go test -race", "web": "npx playwright test"} {
+		found := false
+		for _, step := range gate.Jobs[job].Steps {
+			if strings.HasPrefix(step.Run, run) {
+				found = step.If == "env.FULL == 'true'"
+			}
+		}
+		if !found {
+			t.Errorf("全套里没有跑「%s」", run)
+		}
+	}
+}
