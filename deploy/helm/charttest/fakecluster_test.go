@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
@@ -23,6 +24,32 @@ type fakeCluster struct {
 	forbidSecrets bool
 }
 
+// discovered 假 API 说自己有哪些种类
+var discovered = []metav1.APIResourceList{
+	{GroupVersion: "v1", APIResources: []metav1.APIResource{
+		clusterKind("namespaces", "Namespace"), namespacedKind("secrets", "Secret"), namespacedKind("persistentvolumeclaims", "PersistentVolumeClaim"),
+		namespacedKind("configmaps", "ConfigMap"), namespacedKind("services", "Service"), namespacedKind("serviceaccounts", "ServiceAccount"),
+	}},
+	{GroupVersion: "apps/v1", APIResources: []metav1.APIResource{
+		namespacedKind("deployments", "Deployment"), namespacedKind("statefulsets", "StatefulSet"), namespacedKind("daemonsets", "DaemonSet"),
+	}},
+	{GroupVersion: "rbac.authorization.k8s.io/v1", APIResources: []metav1.APIResource{
+		clusterKind("clusterroles", "ClusterRole"), clusterKind("clusterrolebindings", "ClusterRoleBinding"),
+	}},
+	{GroupVersion: "networking.k8s.io/v1", APIResources: []metav1.APIResource{namespacedKind("networkpolicies", "NetworkPolicy"), namespacedKind("ingresses", "Ingress")}},
+	{GroupVersion: "gateway.networking.k8s.io/v1", APIResources: []metav1.APIResource{namespacedKind("httproutes", "HTTPRoute")}},
+}
+
+func namespacedKind(plural, kind string) metav1.APIResource {
+	return metav1.APIResource{Name: plural, Kind: kind, Namespaced: true, Verbs: metav1.Verbs{"get", "list", "create"}}
+}
+
+func clusterKind(plural, kind string) metav1.APIResource {
+	r := namespacedKind(plural, kind)
+	r.Namespaced = false
+	return r
+}
+
 func newFakeCluster(t *testing.T) *fakeCluster {
 	t.Helper()
 	c := &fakeCluster{}
@@ -32,12 +59,20 @@ func newFakeCluster(t *testing.T) *fakeCluster {
 	}
 	answer("/version", map[string]string{"major": "1", "minor": "33", "gitVersion": "v1.33.1"})
 	answer("/api", metav1.APIVersions{TypeMeta: metav1.TypeMeta{Kind: "APIVersions"}, Versions: []string{"v1"}})
-	answer("/apis", metav1.APIGroupList{TypeMeta: metav1.TypeMeta{Kind: "APIGroupList", APIVersion: "v1"}})
-	answer("/api/v1", metav1.APIResourceList{TypeMeta: metav1.TypeMeta{Kind: "APIResourceList", APIVersion: "v1"}, GroupVersion: "v1", APIResources: []metav1.APIResource{
-		{Name: "namespaces", Kind: "Namespace", Verbs: metav1.Verbs{"get", "list"}},
-		{Name: "secrets", Kind: "Secret", Namespaced: true, Verbs: metav1.Verbs{"get", "list"}},
-		{Name: "persistentvolumeclaims", Kind: "PersistentVolumeClaim", Namespaced: true, Verbs: metav1.Verbs{"get", "list"}},
-	}})
+	// 较新的 helm 渲染时也会认一遍各种对象、看有没有同名的（install 一直如此）：安装包用到的种类都要列出来
+	groups := metav1.APIGroupList{TypeMeta: metav1.TypeMeta{Kind: "APIGroupList", APIVersion: "v1"}}
+	for _, l := range discovered {
+		l.TypeMeta = metav1.TypeMeta{Kind: "APIResourceList", APIVersion: "v1"}
+		group, version, grouped := strings.Cut(l.GroupVersion, "/")
+		if !grouped {
+			answer("/api/"+l.GroupVersion, l)
+			continue
+		}
+		v := metav1.GroupVersionForDiscovery{GroupVersion: l.GroupVersion, Version: version}
+		groups.Groups = append(groups.Groups, metav1.APIGroup{Name: group, Versions: []metav1.GroupVersionForDiscovery{v}, PreferredVersion: v})
+		answer("/apis/"+l.GroupVersion, l)
+	}
+	answer("/apis", groups)
 	answer("/api/v1/namespaces/kube-system", corev1.Namespace{TypeMeta: metav1.TypeMeta{Kind: "Namespace", APIVersion: "v1"}, ObjectMeta: metav1.ObjectMeta{Name: "kube-system"}})
 	mux.HandleFunc("GET /api/v1/namespaces/"+releaseNS+"/secrets/{name}", func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -61,9 +96,15 @@ func newFakeCluster(t *testing.T) *fakeCluster {
 	return c
 }
 
+// leftBehind 上一次安装留下的对象带着 helm 写的归属；没有的话 helm 不肯接手
+func leftBehind(name string) metav1.ObjectMeta {
+	return metav1.ObjectMeta{Name: name, Namespace: releaseNS, Labels: map[string]string{"app.kubernetes.io/managed-by": "Helm"},
+		Annotations: map[string]string{"meta.helm.sh/release-name": releaseName, "meta.helm.sh/release-namespace": releaseNS}}
+}
+
 // withSecret 集群里已经有这个安装的 Secret
 func (c *fakeCluster) withSecret(name string, data map[string]string) *fakeCluster {
-	c.secret = &corev1.Secret{TypeMeta: metav1.TypeMeta{Kind: "Secret", APIVersion: "v1"}, ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: releaseNS}, Data: map[string][]byte{}}
+	c.secret = &corev1.Secret{TypeMeta: metav1.TypeMeta{Kind: "Secret", APIVersion: "v1"}, ObjectMeta: leftBehind(name), Data: map[string][]byte{}}
 	for k, v := range data {
 		c.secret.Data[k] = []byte(v)
 	}
@@ -71,7 +112,7 @@ func (c *fakeCluster) withSecret(name string, data map[string]string) *fakeClust
 }
 
 func (c *fakeCluster) withClaim(name string) *fakeCluster {
-	c.claim = &corev1.PersistentVolumeClaim{TypeMeta: metav1.TypeMeta{Kind: "PersistentVolumeClaim", APIVersion: "v1"}, ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: releaseNS}}
+	c.claim = &corev1.PersistentVolumeClaim{TypeMeta: metav1.TypeMeta{Kind: "PersistentVolumeClaim", APIVersion: "v1"}, ObjectMeta: leftBehind(name)}
 	return c
 }
 
