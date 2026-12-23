@@ -21,7 +21,7 @@ var changeScenes = []detectionScenario{
 		},
 	},
 	{
-		name: "每晚十点的批处理让延迟翻倍半小时", group: groupNormal, startHour: 20 + 2.0/3, usual: 49*time.Hour + 15*time.Minute, // 平时里已经有过两个晚上
+		name: "每晚十点的批处理让延迟翻倍半小时", group: groupNormal, startHour: 20 + 2.0/3, usual: 25*time.Hour + 15*time.Minute, // 平时里已经有过一个晚上
 		world: func(w *sceneWorld) {
 			w.keep("catalog", "orders")
 			w.app("catalog").slower = func(now time.Time) float64 {
