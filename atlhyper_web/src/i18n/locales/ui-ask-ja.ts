@@ -138,7 +138,6 @@ export const askJa: typeof askZh = {
     meta: "{time} · {n} か所のデータを確認",
     metaNoTools: "{time}",
     questionRedacted: "この質問にはパスワードやキーらしき箇所が {n} か所あり、AI に渡す前に伏せました。ここには入力どおりに表示しています",
-    steps: "{n} か所のデータを確認",
     running: "調査中…",
     failed: "実行に失敗",
     failedKinds: { not_found: "対象が存在しない", invalid_params: "パラメーターが不正", permission_denied: "権限がない" } as Record<string, string>,

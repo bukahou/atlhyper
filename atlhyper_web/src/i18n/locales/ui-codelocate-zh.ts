@@ -91,7 +91,6 @@ export const codeLocateZh = {
     locations: "代码位置",
     origin: "新引入还是旧问题",
     originAside: "交报告时后端的判断（不是模型写的）",
-    fixes: "代码修改建议",
     role: { error_site: "出错的地方", caller: "调用方", cause: "真正的原因所在", config: "配置" } satisfies Table<Schemas["InvestigationCodeLocation"]["role"]>,
     at: "{path}:{from}–{to} @ {short}",
     atLine: "{path}:{from} @ {short}",
@@ -99,10 +98,6 @@ export const codeLocateZh = {
     hideLines: "收起",
     locatedAt: "{service} 的一种错误 · 后端定位于 {at}",
     changed: "报告之后又有变化：现在的判断是「{verdict}」",
-    suggestion: "建议的写法（建议，未编译未测试）",
-    copy: "复制",
-    copied: "已复制",
-    copyFailed: "复制失败",
   },
   commit: { loading: "正在读这个提交……", failed: "这个提交没读到", files: "{shown} / {total} 个文件", filesClipped: "{shown} 个文件（GitHub 只给了一部分）", patchClipped: "（改动太长，只给了前面的）", withheld: "凭据类文件，不给改动" },
   history: {

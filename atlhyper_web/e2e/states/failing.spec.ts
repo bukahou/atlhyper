@@ -11,6 +11,7 @@ import { conversations } from "../data/session";
 import { HOST } from "../data/slo";
 import { TRACE_ID } from "../data/telemetry";
 import { defaultData } from "../data";
+import { skipRetryWait } from "../support/retry";
 import { Broken, Failure, OtherVersion, type RouteKey } from "../support/routes";
 import { expect, test } from "../support/test";
 
@@ -47,13 +48,7 @@ const PAGES: { name: string; path: string; /** 整页都靠它：坏了没有别
   { name: "设置：通知策略", path: paths.notify("policy") },
 ];
 
-test.beforeEach(async ({ page }) => {
-  // 失败的读请求一秒后再试一次；用例里不等这一秒
-  await page.addInitScript(() => {
-    const wait = window.setTimeout.bind(window);
-    window.setTimeout = ((run: TimerHandler, ms?: number, ...args: unknown[]) => wait(run, ms === 1000 ? 0 : ms, ...args)) as typeof window.setTimeout;
-  });
-});
+test.beforeEach(({ page }) => skipRetryWait(page));
 
 test.afterEach(({ consoleErrors }) => {
   // 失败的请求、读不了的内容浏览器都会写进控制台，正是这里要造的

@@ -348,7 +348,7 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .rl:first-child{border-top:0} .rl .ic{color:var(--fg3);width:14px;height:14px} .rl b{font-weight:500} .rl span{text-decoration:line-through;text-decoration-color:var(--fg4)}
 .tys{display:grid;gap:12px}
 .ty{display:flex;align-items:baseline;justify-content:space-between;gap:16px;border-top:1px solid var(--line);padding-top:10px}
-.ty:first-child{border-top:0;padding-top:0} .ty small{color:var(--fg3);font-size:12px;white-space:nowrap}
+.ty:first-child{border-top:0;padding-top:0} .ty small{color:var(--fg3);font-size:12px;white-space:nowrap} :root:lang(en) .ty{flex-wrap:wrap}
 .kits{display:grid;gap:18px}
 .kits h3,.stx h3{font:500 11.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.04em;margin-bottom:8px}
 .sts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}

@@ -77,17 +77,14 @@ export const uiZh = {
     login: "登录",
     sessionExpired: "登录已过期，需要的内容已上锁。重新登录后回到这一页。",
     working: "正在处理…",
-    saved: "已保存",
     enabled: "已启用",
     disabled: "已停用",
-    none: "没有",
     unknown: "未知",
-    all: "全部",
     failedPrefix: "没成功：",
     auditNote: "这次操作会记进审计：谁、什么时候、对哪个对象。",
   },
   /** 组件里把几段话连起来用的标点：名字之间、短句之间、句末、两句之间、「名：值」、括号补充 */
-  join: { list: "、", clause: "；", stop: "。", sentence: "", colon: "：", paren: "（{text}）" },
+  join: { list: "、", comma: "，", clause: "；", stop: "。", sentence: "", colon: "：", paren: "（{text}）" },
   time: {
     ago: { justNow: "刚刚", seconds: "{n} 秒前", minutes: "{n} 分钟前", hours: "{n} 小时前", days: "{n} 天前" },
     span: { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" },

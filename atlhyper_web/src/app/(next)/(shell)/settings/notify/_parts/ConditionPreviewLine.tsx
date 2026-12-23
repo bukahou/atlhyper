@@ -37,7 +37,7 @@ export function ConditionPreviewLine({ input }: { input: ConditionInput }) {
     body = (
       <p>
         <b>{r.dataFrom ? fill(p.someSince, { at: shortDateTime(r.dataFrom, new Date()), n: r.fireCount }) : fill(p.some, { days: r.daysBack, n: r.fireCount })}</b>
-        {recent.map((f) => fill(p.fire, { time: shortDateTime(f.at, new Date()), d: span(f.durationSeconds) })).join("、")}
+        {recent.map((f) => fill(p.fire, { time: shortDateTime(f.at, new Date()), d: span(f.durationSeconds) })).join(t.ui.join.list)}
         {r.fireCount > SHOWN && ` ${fill(p.more, { n: r.fireCount - SHOWN })}`} {fill(p.step, { step: span(r.stepSeconds) })}
       </p>
     );

@@ -42,14 +42,14 @@ function PolicyForm({ saved, receivers, real }: { saved: NotifyPolicy; receivers
     if (problems.length > 0) return;
     save.mutate(policyWithNumbers(form, numbers), {
       onSuccess: () => toast(p.savedToast),
-      onError: (e) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors)}`),
+      onError: (e) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors, t.ui.join.paren)}`),
     });
   };
   const sw = (key: "incidentAlertsEnabled" | "notifyResolved" | "k8sEventAlertsEnabled") => (
     <Switch on={form[key]} label={p[key]} onChange={real ? (v) => setForm({ ...form, [key]: v }) : undefined} />
   );
   const num = (field: NotifyPolicyNumberField) => (
-    <span className="row">
+    <span className="row" style={{ flex: "none" }}>
       <input className="input" style={{ width: 110 }} inputMode="numeric" disabled={!real} value={numbers[field]} onChange={(e) => setNumbers({ ...numbers, [field]: e.target.value })} aria-label={p[field]} />
       {field !== "warningFlapThreshold" && <span className="xs mut2">{n.seconds}</span>}
     </span>
@@ -103,7 +103,7 @@ function PolicyForm({ saved, receivers, real }: { saved: NotifyPolicy; receivers
         </div>
       </Card>
       {touched && problems.length > 0 && (
-        <Note tone="crit">{problems.map((f) => `${p[f]}：${fill(n.rangeError, NOTIFY_POLICY_RANGES[f])}`).join("；")}</Note>
+        <Note tone="crit">{problems.map((f) => `${p[f]}${t.ui.join.colon}${fill(n.rangeError, NOTIFY_POLICY_RANGES[f])}`).join(t.ui.join.clause)}</Note>
       )}
       <div className="row">
         {real ? (

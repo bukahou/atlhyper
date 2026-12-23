@@ -55,7 +55,7 @@ export default function SloPage() {
       <PageHeader
         className="c12"
         title={s.title}
-        desc={`${s.desc}${window ? ` ${basis}${fill(s.window, { window: windowName })}${note}` : ""}`}
+        desc={`${s.desc}${window ? ` ${basis}${t.ui.join.sentence}${fill(s.window, { window: windowName })}${note}` : ""}`}
       />
       <InsightLine query={insight} />
       <BlockBoundary card="c12"><SloStats summary={query.data?.summary} error={query.error} /></BlockBoundary>

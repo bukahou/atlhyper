@@ -2,6 +2,7 @@
  * 通知设置页写操作失败的归类（纯函数）
  */
 import { isAxiosError } from "axios";
+import { fill } from "@/ui/format/template";
 
 /** 写操作失败的原因，页面据此选提示语 */
 export type NotifyWriteFailure = "conflict" | "notFound" | "invalidInput" | "sendFailed" | "unknown";
@@ -47,9 +48,9 @@ export function notifyFailureReason(error: unknown): string {
  *
  * 409（被谁引用 / 名称重复）、400（哪一项不合规）、502（为什么发不出去）的具体原因只有后端知道。
  */
-export function notifyFailureText(error: unknown, messages: Record<NotifyWriteFailure, string>): string {
+export function notifyFailureText(error: unknown, messages: Record<NotifyWriteFailure, string>, paren: string): string {
   const failure = notifyWriteFailure(error);
   const reason = notifyFailureReason(error);
   const reasonIsInformative = failure === "conflict" || failure === "invalidInput" || failure === "sendFailed";
-  return reasonIsInformative && reason !== "" ? `${messages[failure]}（${reason}）` : messages[failure];
+  return reasonIsInformative && reason !== "" ? messages[failure] + fill(paren, { text: reason }) : messages[failure];
 }

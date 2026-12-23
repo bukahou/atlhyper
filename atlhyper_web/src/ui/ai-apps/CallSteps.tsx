@@ -22,7 +22,7 @@ export function stepLabel(step: GenAIStep, t: ReturnType<typeof useGenAIText>): 
   // 工具那一步失败时把原因写在这一步上（退回给模型的也写，标明是退回）
   if (step.kind === "tool" && step.failed) {
     const why = c.toolError[step.errorType] ?? (step.errorType || t.reason(step.reason || "other"));
-    return `${step.name} · ${step.returned ? `${c.selected.returned}：${why}` : why}`;
+    return `${step.name} · ${step.returned ? `${c.selected.returned}${t.join.colon}${why}` : why}`;
   }
   return step.name;
 }
@@ -85,7 +85,7 @@ export function UsualCard({ call }: { call: GenAICall }) {
             <span>{u.rounds}</span>
             <strong>
               {call.rounds}
-              <small>{u.roundsUnit}</small>
+              <small>{fill(u.roundsUnit, { n: call.rounds })}</small>
             </strong>
             <p>{fill(u.usualRounds, { n: usual.rounds })}</p>
           </div>

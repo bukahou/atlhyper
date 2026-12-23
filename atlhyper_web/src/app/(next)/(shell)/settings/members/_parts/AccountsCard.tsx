@@ -28,7 +28,7 @@ export function AccountsCard({ accounts, maxLevel, maxActiveTokens, real, ...h }
   return (
     <Card title={m.accounts} aside={<span>{fill(m.accountsAside, { level: `${maxLevel} · ${names[maxLevel]}` })}</span>}>
       {accounts.length === 0 ? (
-        <div className="empty">{s.empty}。{s.emptyHint}</div>
+        <div className="empty">{s.empty}{t.ui.join.stop + t.ui.join.sentence}{s.emptyHint}</div>
       ) : (
         <div className="sa">
           {accounts.map((a) => {

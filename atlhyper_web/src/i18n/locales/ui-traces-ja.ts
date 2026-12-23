@@ -48,7 +48,6 @@ export const tracesJa: typeof tracesZh = {
   },
   detail: {
     meta: "{time} · 合計 {duration} · {services} サービスを経由、{spans} スパン",
-    traceLogs: "このリクエストのログ",
     ask: "AtlHyper に聞く",
     waterfall: "各スパンの所要時間",
     waterfallSub: "インデントは呼び出し関係。スパンをクリックすると詳細を表示",
@@ -56,7 +55,7 @@ export const tracesJa: typeof tracesZh = {
     repeatHide: "この {n} 件をまとめる",
     oldAgent: "このクラスターの Agent は古いバージョンのため階層がなく、時刻順に並べています。",
     selected: "選択したスパン",
-    fields: { operation: "操作", spanName: "スパン名", kind: "種類", service: "サービス", peer: "呼び出し先", rpc: "RPC", start: "開始", startText: "リクエスト開始から {ms}", duration: "所要時間", status: "結果", statusCode: "ステータスコード {code}", db: "データベース", statement: "クエリ", http: "HTTP", error: "エラー", statusMessage: "ステータスメッセージ", errorSource: "例外の出どころ", stacktrace: "コールスタック" },
+    fields: { operation: "操作", spanName: "スパン名", kind: "種類", service: "サービス", peer: "呼び出し先", rpc: "RPC", start: "開始", startText: "リクエスト開始から {ms}", duration: "所要時間", status: "結果", statusCode: "ステータスコード {code}", db: "データベース", http: "HTTP", error: "エラー", statusMessage: "ステータスメッセージ", errorSource: "例外の出どころ", stacktrace: "コールスタック" },
     errorSources: { span_event: "span イベント", log_record: "このスパンのログレコード", status_message: "ステータスのみ", trace_log: "同じトレースのログ（参考）" },
     errorSourceService: "{source} · {service}",
     kinds: { Server: "リクエスト処理", Client: "外部呼び出し", Internal: "内部処理", Producer: "メッセージ送信", Consumer: "メッセージ受信" },

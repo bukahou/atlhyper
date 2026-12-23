@@ -10,7 +10,6 @@ import type { IncidentRecurRule, IncidentSignal, IncidentTimelineKind } from "./
 type Schemas = components["schemas"];
 
 export interface IncidentDetailTranslations {
-  clusterLabel: string;
 
   // 结论
   ongoingFor: string;
@@ -94,8 +93,6 @@ export interface IncidentDetailTranslations {
     conditionSeverity: string;
     /** 自带检测开的事件：同上，写检测的严重度：{severity} */
     detectorSeverity: string;
-    /** 顶上那句结论前的「出事时：」（结论说的是出事时的样子） */
-    then: string;
     /** 现在的状态那一段：{items} */
     now: string;
     /** 「现在」后面几项之间的分隔 */
@@ -128,17 +125,6 @@ export interface IncidentDetailTranslations {
   evidenceLegacy: string;
   evidenceNone: string;
 
-  // 下一步
-  nextStepsTitle: string;
-  viewSubject: string;
-  /** 主体的对象已删除时，「查看 …」按钮旁的说明 */
-  subjectGone: string;
-  viewPods: string;
-  viewNodePods: string;
-  relatedEvents: string;
-  containerLogs: string;
-  aiAnalysis: string;
-
   // 成员
   membersTitle: string;
   colName: string;
@@ -146,19 +132,12 @@ export interface IncidentDetailTranslations {
   colRestarts: string;
   colRisk: string;
   leadBadge: string;
-  leadBadgeHint: string;
   memberGone: string;
   /** 成员 Pod 在事件开始之后才建：{time} 创建时刻 */
   memberCreatedAfterStart: string;
   /** 成员状态（后端给的代码）→ 话；没列到的显示原值（K8s 的叫法） */
   memberStatus: Record<string, string>;
   noMembers: string;
-
-  // 时间线
-  timelineTitle: string;
-  timelineSummary: string;
-  timelineExpand: string;
-  timelineCollapse: string;
   timelineKind: Record<IncidentTimelineKind, string>;
   timelineUnknownKind: string;
   /** note 且 reason = unreadable：这一条结构化记录读不出来（后端不给原文） */
@@ -180,18 +159,12 @@ export interface IncidentDetailTranslations {
   timelineInvestigationFailed: { auto: string; manual: string };
   /** followed_by：{stable} 恢复后稳定了多久、{within} 多久之内算同一起；{view} 是看后一起的链接文字 */
   timelineFollowedBy: string;
-  /** recovery_started 且原因是对象已删除时的文案 */
-  timelineRecoverySubjectDeleted: string;
   timelineSeverityRaisedTo: string;
   /** severity_capped：按原因码（old_version_serving / replicas_available）；{risk} 按风险本来该到的档、{ceiling} 封在哪一档、{available} / {desired} 副本数 */
   timelineSeverityCapped: Record<Schemas["SeverityCap"]["reason"], string>;
   timelineSeverity: string;
   timelineRisk: string;
   timelineAnomalyMerged: string;
-  timelineEmpty: string;
-
-  // 底部
-  historyTitle: string;
 }
 
 /**

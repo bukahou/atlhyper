@@ -45,6 +45,7 @@ export const sloJa: typeof sloZh = {
     observed: "{scope}の値は観測できた {included} 個のバックエンドだけのものです（本来は {expected} 個）。入口全体が正常とは言えません —— {missing}。",
     partial: "{scope}の値は {included} 個のバックエンドで集計しています（本来は {expected} 個、残りはこの間リクエストなし）—— {missing}。",
     missing: "{service}：{reason}",
+    sep: "；",
     reasons: {
       zero_traffic: "サンプルはあるがリクエストなし",
       no_samples: "この間サンプルが一つもない（未収集）",

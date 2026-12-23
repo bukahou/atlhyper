@@ -10,7 +10,7 @@ export const logsEn: typeof logsZh = {
   search: "Search logs, press Enter",
   searchLocked: "Searching needs {need}",
   ask: "Let AtlHyper search",
-  filters: { level: "Level", service: "Service", all: "All", clear: "Clear filters", namespace: "Namespace", chip: "{label}: {value}", searchChip: "“{q}”" },
+  filters: { level: "Level", service: "Service", namespace: "Namespace", chip: "{label}: {value}", searchChip: "“{q}”" },
   chart: { title: "Logs over time", sub: "Stacked by level", subUntil: "Stacked by level · up to {to}", empty: "No logs in this time range.", unit: "", oldAgent: "This cluster’s Agent is an older version and doesn’t count logs by level." },
   levels: { error: "Error", warn: "Warning", info: "Info", other: "Other" },
   compare: {
@@ -32,6 +32,5 @@ export const logsEn: typeof logsZh = {
     resume: "Back to latest",
     capped: "You can go back {max} logs at most. For older ones, narrow the time range or add filters.",
   },
-  fields: { service: "Service", time: "Time", timeUtc: "Time (original, UTC)", scope: "Source", trace: "Request", attributes: "Attributes", resource: "Resource" },
-  count: "{n}",
+  fields: { service: "Service", time: "Time", timeUtc: "Time (original, UTC)", scope: "Source", trace: "Request", attributes: "Attributes" },
 };

@@ -33,7 +33,7 @@ export function IssueTokenModal({ account, maxExpiresInDays, defaultExpiresInDay
     return (
       <TokenOnceModal
         title={t.ui.members.tokenOnceTitle}
-        subject={<>{`${s.issueFor}：`}<span className="mono">{account.name}</span></>}
+        subject={<>{s.issueFor + t.ui.join.colon}<span className="mono">{account.name}</span></>}
         token={token}
         usage={s.tokenUsageHint}
         onClose={onClose}
@@ -50,7 +50,7 @@ export function IssueTokenModal({ account, maxExpiresInDays, defaultExpiresInDay
   };
   return (
     <Modal title={s.issueTitle} onClose={onClose} footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={s.issueToken} pending={issue.isPending} />}>
-      <p className="sm mut">{`${s.issueFor}：`}<span className="mono">{account.name}</span></p>
+      <p className="sm mut">{s.issueFor + t.ui.join.colon}<span className="mono">{account.name}</span></p>
       <Field label={s.tokenName} hint={fill(s.tokenNameHint, { max: API_TOKEN_NAME_MAX_CHARS })}>
         <input className="input" value={name} maxLength={API_TOKEN_NAME_MAX_CHARS} onChange={(e) => setName(e.target.value)} />
       </Field>

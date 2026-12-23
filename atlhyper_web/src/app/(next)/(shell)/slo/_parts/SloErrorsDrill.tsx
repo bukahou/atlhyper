@@ -62,7 +62,7 @@ export function SloErrorsDrill({ bucket, backends }: { bucket: SLOErrorBucket; b
         </div>
       ))}
       {drill.errorClass === "client" && traced.length > 0 && <p className="xs mut2">{e.clientMismatch}</p>}
-      {untraced.length > 0 && <p className="xs mut2">{fill(e.noTraces, { services: untraced.map((b) => b.service).join("、") })}</p>}
+      {untraced.length > 0 && <p className="xs mut2">{fill(e.noTraces, { services: untraced.map((b) => b.service).join(t.ui.join.list) })}</p>}
     </div>
   );
 }

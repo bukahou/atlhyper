@@ -29,7 +29,7 @@ export function AuditDetail({ log, real }: { log: AuditLogItem; real: boolean })
     const label = a.commandStatus[status.status];
     const took = status.startedAt && status.finishedAt ? fill(d.took, { status: label, time: duration(Date.parse(status.finishedAt) - Date.parse(status.startedAt)) }) : label;
     const reason = status.result && !status.result.success ? (a.failCodes as Record<string, string>)[status.result.code ?? "failed"] ?? a.failCodes.failed : "";
-    const rows: [string, React.ReactNode][] = [[d.command, reason ? `${took}。${reason}` : took]];
+    const rows: [string, React.ReactNode][] = [[d.command, reason ? `${took}${t.ui.join.stop}${t.ui.join.sentence}${reason}` : took]];
     if (status.clusterId) rows.push([d.target, fill(d.clusterAgent, { cluster: status.clusterId })]);
     return rows;
   };

@@ -24,13 +24,14 @@ export function CapacityStats({ list, error }: { list: CapacityForecastList | un
   const firstName = firstItem ? forecastLabel(firstItem, s) : undefined;
   const firstAlready = firstItem?.eta.state === "already";
 
+  const firstDays = Math.max(1, Math.round(sum.first?.days ?? 0));
   return (
     <>
       {sum.first && firstItem ? (
         firstAlready ? (
           <Stat label={st.first} value={st.firstAlready} note={firstName} tone="crit" />
         ) : (
-          <Stat label={st.first} value={Math.max(1, Math.round(sum.first.days))} unit={st.firstUnit} note={firstName} tone={firstItem.tone === "crit" ? "crit" : firstItem.tone === "warn" ? "warn" : undefined} />
+          <Stat label={st.first} value={firstDays} unit={fill(st.firstUnit, { n: firstDays })} note={firstName} tone={firstItem.tone === "crit" ? "crit" : firstItem.tone === "warn" ? "warn" : undefined} />
         )
       ) : (
         <Stat label={st.first} value={list.computedAt ? st.firstNone : "—"} note={list.computedAt ? st.firstNoneNote : st.noData} />

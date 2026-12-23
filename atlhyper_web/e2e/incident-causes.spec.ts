@@ -1,4 +1,5 @@
 /** 事件详情第一屏的原因：直接原因与根本原因两行，各种查到哪一步都写得清楚；以前的报告整段显示 */
+import { LANGUAGES } from "@/i18n/language-preference";
 import type { Locator, Page } from "@playwright/test";
 import { ACTIVE_INCIDENT, halfInvestigation, incidentDetail, investigation, oldInvestigation, unclearInvestigation } from "./data/incidents";
 import { insightsData } from "./data/insights";
@@ -127,7 +128,7 @@ test.describe("没有读结论的权限", () => {
   });
 });
 
-for (const language of ["zh", "ja"] as const) {
+for (const language of LANGUAGES) {
   test.describe(`手机（${language}）`, () => {
     test.use({ viewport: { width: 400, height: 860 }, language });
 

@@ -30,7 +30,7 @@ export function SilenceModal({ onClose }: { onClose: () => void }) {
         toast(n.createdToast);
         onClose();
       },
-      onError: (e) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, t.notifications.errors)}`),
+      onError: (e) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, t.notifications.errors, t.ui.join.paren)}`),
     });
   };
   return (
@@ -62,7 +62,7 @@ export function SilenceModal({ onClose }: { onClose: () => void }) {
       </Field>
       <p className="sm mut">{n.heartbeatHint}</p>
       {everything && <Note tone="warn">{n.allAlertsWarning}</Note>}
-      {touched && problems.length > 0 && <Note tone="crit">{problems.map((p) => n.problems[p]).join("；")}</Note>}
+      {touched && problems.length > 0 && <Note tone="crit">{problems.map((p) => n.problems[p]).join(t.ui.join.clause)}</Note>}
       <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );

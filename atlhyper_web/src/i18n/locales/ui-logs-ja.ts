@@ -10,7 +10,7 @@ export const logsJa: typeof logsZh = {
   search: "キーワードで検索（Enter で確定）",
   searchLocked: "キーワード検索には{need}が必要です",
   ask: "AtlHyper に探してもらう",
-  filters: { level: "レベル", service: "サービス", all: "すべて", clear: "絞り込みを解除", namespace: "名前空間", chip: "{label}：{value}", searchChip: "“{q}”" },
+  filters: { level: "レベル", service: "サービス", namespace: "名前空間", chip: "{label}：{value}", searchChip: "“{q}”" },
   chart: { title: "時間帯ごとのログ件数", sub: "レベル別に積み上げ", subUntil: "レベル別に積み上げ · {to} まで", empty: "この時間範囲にログはありません。", unit: "件", oldAgent: "このクラスターの Agent は古いバージョンのため、レベル別の集計がありません。" },
   levels: { error: "エラー", warn: "警告", info: "情報", other: "その他" },
   compare: {
@@ -32,6 +32,5 @@ export const logsJa: typeof logsZh = {
     resume: "最新に戻る",
     capped: "さかのぼれるのは {max} 件までです。それより前は時間範囲を狭めるか絞り込んでください。",
   },
-  fields: { service: "サービス", time: "時刻", timeUtc: "時刻（UTC 原文）", scope: "発生元", trace: "属するリクエスト", attributes: "フィールド", resource: "リソース" },
-  count: "{n} 件",
+  fields: { service: "サービス", time: "時刻", timeUtc: "時刻（UTC 原文）", scope: "発生元", trace: "属するリクエスト", attributes: "フィールド" },
 };

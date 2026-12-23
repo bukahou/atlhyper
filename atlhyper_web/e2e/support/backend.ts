@@ -20,6 +20,8 @@ export interface ReceivedCall {
 export class FakeBackend {
   readonly problems: string[] = [];
   readonly calls: ReceivedCall[] = [];
+  /** 回过的内容（JSON 原文连在一起）：查页面上的字是不是数据里本来就有的 */
+  sent = "";
   /** 对话里答什么 */
   answerText = "Checkout slowed down after release 3.5.6.";
   /** 对话答到一半主控停了：只收到前面那一段，没有结束的标志，之后的请求也都连不上 */
@@ -108,6 +110,7 @@ export class FakeBackend {
     if (reply instanceof OtherVersion) return route.fulfill({ status: successStatusOf(matched), json: reply.body });
     const [status, content] = reply instanceof Failure ? [reply.status, reply.body] : [successStatusOf(matched), this.trim(matched.key as RouteKey, reply)];
     this.note(`${matched.key} 的回应`, checkResponse(matched, status, content));
+    this.sent += JSON.stringify(content) ?? "";
     return content === undefined ? route.fulfill({ status }) : route.fulfill({ status, json: content });
   }
 

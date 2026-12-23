@@ -25,11 +25,11 @@ export function getConversations(limit = 20, offset = 0, signal?: AbortSignal) {
   return get<ConversationList>("/api/v2/ai/conversations", { limit, offset }, signal);
 }
 
-/** 创建对话 */
-export function createConversation(clusterId: string, title?: string) {
+/** 创建对话；标题就是问的那句话 */
+export function createConversation(clusterId: string, title: string) {
   return post<Conversation>("/api/v2/ai/conversations", {
     clusterId: clusterId,
-    title: title || "新对话",
+    title,
   });
 }
 

@@ -14,6 +14,7 @@ export function useGenAIText() {
   };
   return {
     a,
+    join: t.ui.join,
     labelOf,
     /** 服务 · 环境 · 用途（与用途表同一个写法） */
     fullLabelOf: (u: GenAIUse) => fullUseLabel(u, labelOf(u), a.otherUse),
