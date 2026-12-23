@@ -12,7 +12,7 @@ import (
 // judgeContract 每种来源都要满足的约定；新增一种来源时在它自己的测试里再调一次 runJudgeContract
 type judgeContract struct {
 	judge  Source
-	broken Source // 同一种来源，但它要读的数据读不出来
+	broken Source // 同一种来源，但它要读的数据读不出来；nil = 它只看内存，没有读不出来这回事
 	// planned 计划内的一次中断（还断着、没到截止时刻）；unplanned 同一个对象、不在计划内的时刻断的
 	planned, unplanned aiops.InterruptionQuery
 }
@@ -31,7 +31,9 @@ func runJudgeContract(t *testing.T, c judgeContract) {
 	if got, err := c.judge.Expect(ctx, c.unplanned); got != nil || err != nil {
 		t.Errorf("不在计划内的不该认，得到 %+v, %v", got, err)
 	}
-	if got, err := c.broken.Expect(ctx, c.planned); got != nil || err == nil {
+	if c.broken == nil {
+		c.broken = c.judge
+	} else if got, err := c.broken.Expect(ctx, c.planned); got != nil || err == nil {
 		t.Errorf("数据读不出来时要返回错误、不能认成计划内，得到 %+v, %v", got, err)
 	}
 

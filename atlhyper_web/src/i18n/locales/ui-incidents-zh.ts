@@ -268,7 +268,7 @@ export const incidentsZh = {
       rollback_image: "把 {target} 的 {container} 回到上一次的镜像 {image}",
       rollback_pending: "把 {target} 的 {container} 回到上一次的镜像",
       capture_profile: "抓一次 {service} 的{kind}剖析",
-      item: "{part}{key}改成 {value}",
+      item: "{part}{key}改成 {value}", itemSep: "、",
       parts: { requests: "请求", limits: "上限" } as Record<string, string>,
       keys: { cpu: " CPU ", memory: "内存" } as Record<string, string>,
     },
@@ -318,7 +318,7 @@ export const incidentsZh = {
       "service.p99_ms": "{service} 的 P99 延迟回到平时范围以内（≤ {v} 毫秒，平时约 {base} 毫秒）",
       "service.error_rate": "{service} 的错误率回到平时范围以内（≤ {v}，平时约 {base}）",
     } as Record<string, string>,
-    minSamples: "判定窗口里请求少于 {n} 个时记「数据不够」，不改回",
+    minSamples: "判定窗口里请求少于 {n} 个时记「数据不够」，不改回", criteriaSep: "、",
     // 下结论时没达标（或没法判）的条件：几个服务各判各的，写清是哪个
     unmet: {
       lead: "没算达标的：{list}。",
@@ -495,7 +495,7 @@ export const incidentsZh = {
     draftingToast: "开始起草",
     failed: "没成功",
     errors: { postmortem_state: "事件还没恢复，或复盘已经确认", drafting: "正在起草，等它完成", invalid_params: "内容不合格：检查长度和条数", not_found: "复盘没有接上" } as Record<string, string>,
-    md: { title: "复盘：{subject}", incident: "事件 {id}，{severity}，{started} 开始", times: "四个时间", drafted: "由 {model} 起草" },
+    md: { title: "复盘：{subject}", incident: "事件 {id}，{severity}，{started} 开始", times: "四个时间", drafted: "由 {model} 起草", line: "{label}：{value}", note: "（{text}）", owner: "（{label}：{name}）" },
   },
   owner: {
     label: "处理人",

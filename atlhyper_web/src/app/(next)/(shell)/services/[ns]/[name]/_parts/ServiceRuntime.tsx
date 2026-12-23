@@ -169,7 +169,7 @@ function SourceCard({ data: d }: { data: ServiceRuntime }) {
             ...(d.truncatedFrom ? [[s.truncated, fill(s.truncatedValue, { at: shortDateTime(d.truncatedFrom, new Date()) })] as [string, string]] : []),
             [s.language, s.languages[d.language] ?? d.language],
             [s.pods, d.pods.total > 0 ? fill(s.podsValue, { reporting: d.pods.reporting, total: d.pods.total }) : fill(s.podsValueNoTotal, { reporting: d.pods.reporting })],
-            [s.metrics, d.metrics.map((m) => s.names[m] ?? m).join("、")],
+            [s.metrics, d.metrics.map((m) => s.names[m] ?? m).join(t.ui.join.list)],
           ]}
         />
       </CardBody>

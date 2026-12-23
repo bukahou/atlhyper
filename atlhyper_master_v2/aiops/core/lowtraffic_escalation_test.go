@@ -119,9 +119,9 @@ func TestLowTraffic_NewFailureAfterOpenEscalates(t *testing.T) {
 		read func(i int) windowReading
 		want []string
 	}{
-		"每分钟一个失败（与改之前同一时刻）":     {lowTrafficCases["每分钟一个失败"], []string{"created@2m10s", "escalated@8m10s"}},
-		"第 6 分钟又失败一次（与改之前同一时刻）": {failsAgainAt(6), []string{"created@2m10s", "escalated@8m10s"}},
-		"第 10 分钟才又失败一次":         {failsAgainAt(10), []string{"created@2m10s", "escalated@10m10s"}},
+		"每分钟一个失败（第 2 分钟凑满三个才起算）": {lowTrafficCases["每分钟一个失败"], []string{"created@4m10s", "escalated@10m10s"}},
+		"第 6 分钟又失败一次（与改之前同一时刻）":  {failsAgainAt(6), []string{"created@2m10s", "escalated@8m10s"}},
+		"第 10 分钟才又失败一次":          {failsAgainAt(10), []string{"created@2m10s", "escalated@10m10s"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if changes := runWindow(t, 90, tc.read, nil); !slices.Equal(changes, tc.want) {

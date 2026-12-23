@@ -1,6 +1,8 @@
 /**
  * 数字的显示写法（只做显示）：大数写成 1.2K / 3.4M / 5B，小于一千原样带千分位。
  */
+import { fillCount } from "./template";
+
 const UNITS: [number, string][] = [
   [1e9, "B"],
   [1e6, "M"],
@@ -47,15 +49,15 @@ export function rpsTiny(rps: number): boolean {
 
 /** 毫秒：不到 1 秒写「286 毫秒」，有但不到 1 毫秒写「<1 毫秒」（不写成 0），否则「1.82 秒」（单位文字由调用方按语言给） */
 export function msText(ms: number, u: { ms: string; s: string }): string {
-  if (msTiny(ms)) return u.ms.replace("{n}", `<${MS_STEP}`);
-  if (ms < 1000) return u.ms.replace("{n}", String(Math.round(ms)));
-  return u.s.replace("{n}", String(Number((ms / 1000).toFixed(ms < 10000 ? 2 : 1))));
+  if (msTiny(ms)) return fillCount(u.ms, `<${MS_STEP}`);
+  if (ms < 1000) return fillCount(u.ms, Math.round(ms));
+  return fillCount(u.s, Number((ms / 1000).toFixed(ms < 10000 ? 2 : 1)));
 }
 
 /** 每秒请求数：小于 10 保留一位小数，有请求但不到 0.1 写「<0.1」（不写成 0，免得看成没有流量），大数写成 1.2K */
 export function rpsText(rps: number, perSec: string): string {
   const n = rpsTiny(rps) ? `<${RPS_STEP}` : rps >= 1000 ? compactNumber(rps) : rps < 10 ? String(Number(rps.toFixed(1))) : String(Math.round(rps));
-  return perSec.replace("{n}", n);
+  return fillCount(perSec, n);
 }
 
 /** 毫核 → 核数（文案里带「核」）：不到 1 核保留三位，否则两位，去掉多余的 0 */

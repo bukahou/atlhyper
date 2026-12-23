@@ -17,6 +17,11 @@ func HeartbeatFingerprint(clusterID string) string {
 	return string(SourceHeartbeat) + ":" + clusterID
 }
 
+// TelemetryGapFingerprint 监控数据断了的告警的指纹：一个集群一条
+func TelemetryGapFingerprint(clusterID string) string {
+	return string(SourceTelemetry) + ":" + clusterID
+}
+
 // K8sEventFingerprint K8s Warning 事件告警的指纹：同一资源的同一 Reason 一条
 func K8sEventFingerprint(clusterID, kind, namespace, name, reason string) string {
 	return string(SourceK8sEvent) + ":" + clusterID + ":" + kind + "/" + namespace + "/" + name + ":" + reason

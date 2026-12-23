@@ -28,7 +28,7 @@ export function UntracedServicesTable({ rows }: { rows: ServiceRow[] }) {
           name: (
             <span className="stack">
               <b>{r.name}</b>
-              {r.alsoServices.length > 0 && <small className="mut2">{fill(s.untraced.also, { names: r.alsoServices.join("、") })}</small>}
+              {r.alsoServices.length > 0 && <small className="mut2">{fill(s.untraced.also, { names: r.alsoServices.join(t.ui.join.list) })}</small>}
             </span>
           ),
           namespace: <span className="mut2">{r.namespace}</span>,

@@ -83,6 +83,8 @@ export const statesZh = {
     countReused: "上次的",
     // {base}：上面几句；{reason}：下面的原因
     withReason: "{base}。{reason}",
+    // 空状态的说法后面补上是哪一次采到的（{base}：那一类自己的空状态，{note}：上面几句）
+    emptyWithNote: "{base}（{note}）",
     reasons: {
       no_permission: "Agent 没有读这一类的权限",
       agent_silent: "Agent 太久没有上报",

@@ -87,6 +87,8 @@ export const uiJa: UiTranslations = {
     failedPrefix: "失敗しました：",
     auditNote: "この操作は監査に記録されます（誰が・いつ・どの対象に）。",
   },
+  /** 组件里把几段话连起来用的标点：名字之间、短句之间、句末、两句之间、「名：值」、括号补充 */
+  join: { list: "、", clause: "；", stop: "。", sentence: "", colon: "：", paren: "（{text}）" },
   time: {
     ago: { justNow: "たった今", seconds: "{n} 秒前", minutes: "{n} 分前", hours: "{n} 時間前", days: "{n} 日前" },
     span: { minutes: "{n} 分", hours: "{n} 時間", days: "{n} 日" },

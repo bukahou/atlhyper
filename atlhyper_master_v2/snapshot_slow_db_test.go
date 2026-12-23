@@ -47,7 +47,7 @@ func TestSnapshotSlowDB_ResponsesAndPagesStayFast(t *testing.T) {
 	clock := start
 	store := datahub.NewStore(datahub.Config{EventRetention: 30 * time.Minute, HeartbeatExpire: 45 * time.Second, SnapshotRetention: 15 * time.Minute})
 	engine := aiopscore.NewEngine(aiopscore.EngineConfig{Store: store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline, IncidentRepo: incidents, SLORepo: db.SLO,
-		Expected: expected.NewWindowJudge(slowWindows{db.MaintenanceWindows, 150 * time.Millisecond}), Now: func() time.Time { return clock }})
+		Expected: expected.Judges{expected.NewWindowJudge(slowWindows{db.MaintenanceWindows, 150 * time.Millisecond})}, Now: func() time.Time { return clock }})
 	var mu sync.Mutex
 	handled := map[string]time.Time{} // 集群 → 最近一份处理完的时刻
 	proc := processor.NewProcessor(processor.Config{Store: store, OnSnapshotReceived: func(clusterID string) {

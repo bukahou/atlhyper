@@ -8,13 +8,14 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
-// 计划内的中断：事先就知道会断的（策略只能停旧起新的发布、人设好的维护时段）。照样记成事件，但不通知、不自动调查、不算进统计；
+// 计划内的中断：事先就知道会断的（策略只能停旧起新的发布、人设好的维护时段、先封锁再下线的节点）。照样记成事件，但不通知、不自动调查、不算进统计；
 // 到点没恢复就转成正常故障。判断在 aiops/expected，引擎记着哪几起是计划内的
 
 // 计划内的中断从哪来
 const (
 	ExpectedKindRollout = "rollout" // 发布时注定的中断
 	ExpectedKindWindow  = "window"  // 维护时段
+	ExpectedKindCordon  = "cordon"  // 先封锁再下线的节点
 )
 
 // 事件列表按计划内的中断筛选（IncidentQueryOpts.Expected）
@@ -26,8 +27,8 @@ const (
 // ExpectedInterruption 一起计划内的中断
 type ExpectedInterruption struct {
 	Kind  string
-	Ref   string // 来源自己认的编号（发布：哪几个工作负载；维护时段：时段编号）；只有写它的来源读
-	Label string // 给人看的名字（发布：工作负载名；维护时段：时段名）
+	Ref   string // 来源自己认的编号（发布：哪几个工作负载；维护时段：时段编号；节点：节点名）；只有写它的来源读
+	Label string // 给人看的名字（发布：工作负载名；维护时段：时段名；节点：节点名）
 	// Until 到这一刻还没恢复就转成正常故障
 	Until time.Time
 }
@@ -85,6 +86,7 @@ const (
 	OverdueOtherSignal   = "other_signal"   // 同一个对象又出了别的问题（错误率、延迟、资源……）
 	OverdueCannotTell    = "cannot_tell"    // 到点了，读不到数据、认不出有没有恢复
 	OverdueWindowEnded   = "window_ended"   // 维护时段结束时还断着
+	OverdueNodeNotBack   = "node_not_back"  // 封锁着下线的节点满 15 分钟还没回来
 )
 
 // InterruptionReview 复查的结论
@@ -116,12 +118,16 @@ var overdueReasonText = map[string]string{
 	OverdueOtherSignal:   "同一个对象又出了别的问题",
 	OverdueCannotTell:    "到点了，读不到数据，确认不了有没有恢复",
 	OverdueWindowEnded:   "维护时段结束时还没恢复",
+	OverdueNodeNotBack:   "节点下线满 15 分钟还没回来",
 }
 
-// ExpectedCauseText 原来算哪一种计划内：正在发布 checkout / 维护时段「每周重启路由器」
+// ExpectedCauseText 原来算哪一种计划内：正在发布 checkout / 维护时段「每周重启路由器」 / 节点 node-3 先封锁再下线
 func ExpectedCauseText(kind, label string) string {
-	if kind == ExpectedKindWindow {
+	switch kind {
+	case ExpectedKindWindow:
 		return "维护时段「" + label + "」"
+	case ExpectedKindCordon:
+		return "节点 " + label + " 先封锁再下线"
 	}
 	return "正在发布 " + label
 }

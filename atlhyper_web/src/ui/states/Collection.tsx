@@ -7,6 +7,7 @@
 import type { ReactNode } from "react";
 import type { ListCollection } from "@/api/list-collection";
 import { useI18n } from "@/i18n/context";
+import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { Icon } from "@/ui/primitives/icons";
 import { collectionView, countView, type CollectionView } from "./collection";
@@ -17,9 +18,9 @@ export function useCollectionView(c: ListCollection | undefined): CollectionView
 }
 
 /** 空状态的说法：没采到时用那一句；沿用上次且为空时在原说法后补上是哪一次采到的 */
-export function collectionEmpty(view: CollectionView, base: ReactNode): ReactNode {
+export function collectionEmpty(view: CollectionView, base: ReactNode, emptyWithNote: string): ReactNode {
   if (view.empty) return view.empty;
-  if (view.note && typeof base === "string") return `${base}（${view.note}）`;
+  if (view.note && typeof base === "string") return fill(emptyWithNote, { base, note: view.note });
   return base;
 }
 

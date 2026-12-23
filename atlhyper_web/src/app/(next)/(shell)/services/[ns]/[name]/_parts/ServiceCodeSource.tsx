@@ -78,7 +78,7 @@ function SourceBody({ d }: { d: ServiceCodeSourceDetail }) {
             key: `${p.k8sNamespace}/${p.pod}`,
             cells: {
               pod: <span className="mono">{p.k8sNamespace}/{p.pod}</span>,
-              container: <span title={c.containerBasis[p.containerBasis]}>{p.container || p.containers.join("、")}<span className="xs mut2"> · {c.containerBasis[p.containerBasis]}</span></span>,
+              container: <span title={c.containerBasis[p.containerBasis]}>{p.container || p.containers.join(t.ui.join.list)}<span className="xs mut2"> · {c.containerBasis[p.containerBasis]}</span></span>,
               revision: <span className="mono">{p.revision ? p.revision.slice(0, 7) : "—"}{p.revisionBasis && <span className="xs mut2"> · {c.basis[p.revisionBasis]}</span>}</span>,
               meta: <span className="xs">{c.imageMeta[p.imageMeta]}</span>,
             },
@@ -86,7 +86,7 @@ function SourceBody({ d }: { d: ServiceCodeSourceDetail }) {
         />
       )}
       <p className="xs mut2">{c.card.evidence}</p>
-      <Kv rows={d.evidence.map((e) => [c.evidenceKind[e.kind], <span key={e.kind}>{c.evidenceStatus[e.status]}{[...e.repos, ...e.revisions].length > 0 && <span className="mono xs"> · {[...e.repos, ...e.revisions].join("、")}</span>}</span>])} />
+      <Kv rows={d.evidence.map((e) => [c.evidenceKind[e.kind], <span key={e.kind}>{c.evidenceStatus[e.status]}{[...e.repos, ...e.revisions].length > 0 && <span className="mono xs"> · {[...e.repos, ...e.revisions].join(t.ui.join.list)}</span>}</span>])} />
       {d.history.length > 0 && (
         <>
           <p className="xs mut2">{c.card.history}</p>

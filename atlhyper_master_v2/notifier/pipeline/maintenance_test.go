@@ -59,6 +59,33 @@ func TestMaintenance_HeartbeatHeldUntilWindowEnds(t *testing.T) {
 	}
 }
 
+// 监控数据在维护时段里才断的：与集群失联一样先不发；Agent 已经失联时也不为它多发一条
+func TestTelemetryGap_HeldLikeHeartbeat(t *testing.T) {
+	gap := alert.Alert{Fingerprint: alert.TelemetryGapFingerprint("prod"), Source: alert.SourceTelemetry, ClusterID: "prod", Severity: alert.SeverityHigh,
+		Status: alert.StatusFiring, Kind: alert.KindFiring, Title: "监控数据断了"}
+	h := newHarness(t)
+	h.addReceiver("值班频道")
+	h.addWindow("", -time.Minute, time.Hour)
+	h.submit(gap)
+	h.advance(groupWait)
+	h.wantSent(0)
+	if stored := h.storedAlert("telemetry:prod"); stored.SuppressedBy != SuppressedByMaintenanceWindow {
+		t.Errorf("时段里才断的先压着：%+v", stored)
+	}
+
+	h = newHarness(t)
+	h.addReceiver("值班频道")
+	h.submit(heartbeatAlert("prod"))
+	h.advance(groupWait)
+	h.wantSent(1)
+	h.submit(gap)
+	h.advance(groupWait)
+	h.wantSent(1) // 还是失联那一条
+	if stored := h.storedAlert("telemetry:prod"); stored.SuppressedBy != SuppressedByClusterOffline {
+		t.Errorf("Agent 失联着：失联那一条已经说了，%+v", stored)
+	}
+}
+
 // 时段开始前就失联的不受影响：照常通知，时段里的重复提醒也照发
 func TestMaintenance_HeartbeatLostBeforeWindow(t *testing.T) {
 	h := newHarness(t)

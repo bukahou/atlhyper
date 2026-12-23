@@ -106,6 +106,8 @@ export const errorsZh = {
       // 真正的时刻早于记着的
       momentsBefore: { changed: "这几行最后的改动", live: "那时已经在运行", first_seen: "第一次出错（实际更早）", episode: "这一回开始" } satisfies Record<Moment, string>,
       functionOnly: "只知道是这个函数，不知道是哪一行。",
+      /** 说不清新旧时，几条理由之间的分隔 */
+      reasonSep: "；",
     },
     // 没定位到具体哪一行：为什么没有、怎么才能有（后端给码）
     miss: {
@@ -120,6 +122,9 @@ export const errorsZh = {
         retry_later: "GitHub 暂时读不了（限流或出错）。",
         "": "",
       } satisfies Record<Headline["fix"], string>,
+      /** 没有上面那几句可用时，把后端给的几条理由连成一句 */
+      reasons: "{list}。",
+      reasonSep: "；",
       how: {
         record_exception: "想定位到行：让应用把异常记进链路（OpenTelemetry 的 exception 事件，带上 exception.stacktrace）。",
         stack_format: "想定位到行：exception.stacktrace 用语言运行时原样的写法（Go、Java、Python、Node 都认得）。",

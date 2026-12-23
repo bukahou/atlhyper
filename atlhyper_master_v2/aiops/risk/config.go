@@ -80,6 +80,9 @@ func DefaultRiskConfig() *RiskConfig {
 			"job": {
 				"job_failed": {Weight: 0.30, Channel: ChannelDeterministic},
 			},
+			"cronjob": { // 失败的 Job 已被清理时落在定时任务上
+				"job_failed": {Weight: 0.30, Channel: ChannelDeterministic},
+			},
 			"ingress": {
 				"error_rate":  {Weight: 0.50, Channel: ChannelStatistical},
 				"avg_latency": {Weight: 0.50, Channel: ChannelStatistical},

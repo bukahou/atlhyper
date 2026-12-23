@@ -24,6 +24,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/platformhealth"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
+	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/testtools"
@@ -54,6 +55,8 @@ type engine struct {
 
 	// 各集群最近一次带了 OTel 的快照：整份 OTel 没带时据它分「以前有、这一轮没采到」与「没接 OTel」
 	otelSeen otelPresence
+	// telemetry 监控数据断没断（通知那一侧读同一份）；nil = 不判
+	telemetry *telemetrygap.Memory
 
 	// 事件变化的订阅者（Start 之前注册，之后只读）
 	transitionSubscribers []func(aiops.IncidentTransition)
@@ -132,6 +135,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 
 	// 获取 OTel 数据（直接从 snap.OTel 读取，非 Ring Buffer）
 	otel := snap.OTel
+	telemetry := e.telemetry.Observe(clusterID, snap, e.clockNow())
 
 	// K8s Service 名与链路里的服务名不同时，K8s Service 的实体并到链路名的实体上（规则见 ClusterSnapshot.TracedName）；
 	// 没带 OTel 的快照里没有链路名，这一轮按 K8s 名。只因读了主控记下的落点才变的合并，K8s Service 原来的键上
@@ -157,10 +161,10 @@ func (e *engine) OnSnapshot(clusterID string) {
 
 	// 2. 清理已不存在于快照中的实体基线状态（防止滚动更新后旧 Pod 状态残留）。
 	// 快照没带 OTel（Agent 刚启动、第一份还没查完 ClickHouse 等）时，服务、入口、日志的实体都不在活跃集合里，
-	// 不能据此判定它们消失：这一轮只判 K8s 来的 Pod 与节点
+	// 不能据此判定它们消失：这一轮只判 K8s 来的 Pod 与节点。监控数据断着（采集器停了）时窗口走空，同样不能当成它们消失
 	activeKeys := extractActiveEntityKeys(snap, otel, names)
 	var judged func(entityKey string) bool
-	if otel == nil {
+	if otel == nil || telemetry.Broken {
 		judged = isK8sOnlyEntity
 	}
 	if removed := e.stateManager.CleanupStaleEntities(clusterID, activeKeys, judged); removed > 0 {
@@ -189,6 +193,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 	if !e.detectorOn(model.DetectorJobFailed) {
 		deterministicResults = withoutMetric(deterministicResults, baseline.JobFailedMetric, keepOpen)
 	}
+	deterministicResults = append(deterministicResults, e.heldCronFailures(clusterID, snap, detectAt.Unix())...)
 	// Enhanced: OTel 确定性异常（APM 高错误率/高延迟、日志错误尖峰）
 	// otel==nil 时函数内部直接 return nil，不影响 Basic 层
 	otelDeterministic := baseline.ExtractOTelDeterministicAnomalies(otel)
@@ -231,7 +236,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 
 		// 4. 状态机评估（以主体为单位）；出事的节点直接给风险（不经评分，免得传给节点上所有的 Pod）
 		if e.sm != nil {
-			ev := e.roundEvidence(clusterID, snap, graph, results, rerank)
+			ev := e.roundEvidence(clusterID, snap, telemetry, graph, results, rerank)
 			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), ev, e.observeNodeDowns(clusterID, snap, e.clockNow()))
 		}
 	}

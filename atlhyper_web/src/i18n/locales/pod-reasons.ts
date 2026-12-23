@@ -48,3 +48,26 @@ export const podReasonsJa: Record<string, string> = {
   RecentCrash: "直前にクラッシュして再起動",
   NotReady: "準備できていない",
 };
+
+export const podReasonsEn: Record<string, string> = {
+  CrashLoopBackOff: "keeps crashing",
+  OOMKilled: "OOM killed",
+  ImagePullBackOff: "can’t pull the image",
+  ErrImagePull: "can’t pull the image",
+  InvalidImageName: "invalid image name",
+  CreateContainerConfigError: "invalid configuration",
+  CreateContainerError: "can’t create the container",
+  RunContainerError: "can’t start the container",
+  ContainerCannotRun: "can’t start the container",
+  StartError: "failed to start",
+  ContainerCreating: "being created",
+  PodInitializing: "initializing",
+  Error: "exited with an error",
+  Completed: "completed",
+  DeadlineExceeded: "stopped after its deadline",
+  Evicted: "evicted",
+  ContainerStatusUnknown: "status unknown",
+  Terminating: "Pod is being deleted",
+  RecentCrash: "crashed recently, restarted",
+  NotReady: "not ready",
+};

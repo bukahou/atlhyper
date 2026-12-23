@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -307,16 +308,16 @@ func TestEvidenceGap_OTelNeverSeenIsNotAGap(t *testing.T) {
 	var seen otelPresence
 	snap := mergeSnap("")
 	snap.OTel = nil
-	if gaps := sourceGaps(snap, seen.observe("c1", snap, time.Now())); len(gaps) != 0 {
+	if gaps := sourceGaps(snap, seen.observe("c1", snap, time.Now()), telemetrygap.State{}); len(gaps) != 0 {
 		t.Fatalf("从没带过 OTel 不算断：%v", gaps)
 	}
 	withOTel := mergeSnap("")
 	seen.observe("c1", withOTel, time.Now())
-	gaps := sourceGaps(snap, seen.observe("c1", snap, time.Now()))
+	gaps := sourceGaps(snap, seen.observe("c1", snap, time.Now()), telemetrygap.State{})
 	if g, ok := gaps[aiops.SourceAPMServices]; !ok || g.State != aiops.EvidenceNotCollected || g.LastSuccessAt == nil {
 		t.Fatalf("带过之后没带应算没采到、带最后可信时间：%+v", gaps)
 	}
-	if gaps := sourceGaps(snap, seen.observe("c2", snap, time.Now())); len(gaps) != 0 {
+	if gaps := sourceGaps(snap, seen.observe("c2", snap, time.Now()), telemetrygap.State{}); len(gaps) != 0 {
 		t.Fatalf("各集群各记：%v", gaps)
 	}
 }

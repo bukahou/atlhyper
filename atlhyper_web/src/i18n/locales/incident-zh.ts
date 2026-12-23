@@ -19,7 +19,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     lineNoTime: "这一项证据不足：「{source}」{state}",
     note: "采集恢复前，这起事件停在当前状态（不开立、不升级、不认回落、不按删除收尾），告警可能比平时晚",
     sources: {
-      pods: "Pod 列表", replicasets: "ReplicaSet 列表", events: "K8s 事件", jobs: "Job 列表", nodes: "节点列表",
+      pods: "Pod 列表", replicasets: "ReplicaSet 列表", events: "K8s 事件", jobs: "Job 列表", cronjobs: "CronJob 列表", nodes: "节点列表",
       services: "Service 列表", ingresses: "Ingress 列表", apm_services: "服务统计", logs: "日志概要", runtime: "运行时",
       node_metrics: "节点指标", ingress_slo: "入口 SLO",
     },
@@ -79,6 +79,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     detectorSeverity: "自带检测的严重度：{severity}（这类事件按检测定级，不打风险分）",
     then: "出事时：",
     now: "现在：{items}",
+    sep: "，",
   },
 
   evidenceTitle: "关键证据",

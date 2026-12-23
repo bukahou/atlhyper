@@ -20,7 +20,7 @@ const clock = (iso: string) => {
 };
 
 /** 核数：不到 1 核写毫核（K8s 的写法），否则保留两位 */
-const coresText = (v: number, unit: string) => (v < 1 ? `${Math.round(v * 1000)}m` : `${Math.round(v * 100) / 100} ${unit}`);
+const coresText = (v: number, cores: string) => (v < 1 ? `${Math.round(v * 1000)}m` : fill(cores, { n: Math.round(v * 100) / 100 }));
 
 export function PodSeriesCard({ query, metric, scope, className }: { query: UseQueryResult<PodSeriesView>; metric: PodSeriesMetric; scope: PodSeriesScope; className?: string }) {
   const { t } = useI18n();

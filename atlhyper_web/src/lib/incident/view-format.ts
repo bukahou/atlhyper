@@ -7,12 +7,13 @@
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import type { components } from "@/types/api.gen";
 import type { IncidentImpact, IncidentSignal } from "@/types/incident-view";
+import { pickPlural } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { activeDurationText, durationLabel, type DurationUnits } from "@/ui/incidents/format";
 
-/** 把模板里的 {key} 换成对应的值；没提供的占位原样保留，方便发现漏填 */
+/** 把模板里的 {key} 换成对应的值（单复数「{n|one|other}」与 fill 同一套）；没提供的占位原样保留，方便发现漏填 */
 export function fillTemplate(template: string, values: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (placeholder, key: string) =>
+  return pickPlural(template, values).replace(/\{(\w+)\}/g, (placeholder, key: string) =>
     key in values ? String(values[key]) : placeholder,
   );
 }
@@ -156,7 +157,7 @@ export function impactItems(impact: IncidentImpact, peak: string, texts: Inciden
 export function impactLine(impact: IncidentImpact, peak: string, texts: IncidentDetailTranslations): string {
   const items = impactItems(impact, peak, texts);
   const whole = items.pop() ?? "";
-  const now = items.length > 0 ? fillTemplate(texts.impact.now, { items: items.join("，") }) : "";
+  const now = items.length > 0 ? fillTemplate(texts.impact.now, { items: items.join(texts.impact.sep) }) : "";
   // 整起事件的那一项放在「现在」前面，免得读成现在的风险
   return [whole, now].filter(Boolean).join(" · ");
 }

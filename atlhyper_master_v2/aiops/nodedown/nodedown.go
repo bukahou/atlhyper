@@ -38,6 +38,8 @@ type Episode struct {
 	BackAt time.Time
 	// Reboot 这一段里节点重启过（变更记录器比出来的）；没看到重启为 nil
 	Reboot *aiops.NodeReboot
+	// Cordoned 开始不就绪（或重启）的那一刻它封锁着：人在维护它。之后解封、之后才封锁都不改
+	Cordoned bool
 	// noticed 这里知道它回来（或重启过）的时刻：主控自己晚起来、过了一阵才比出重启时，从知道起再算 settle
 	noticed time.Time
 }
@@ -85,6 +87,8 @@ type Tracker struct {
 	handled map[string]map[string]time.Time
 	// ended 集群 → 节点 → 刚算完的那一段与算完的时刻：归组还要认它一阵（重启后才慢慢出问题的对象也归到节点下）
 	ended map[string]map[string]endedEpisode
+	// cordoned 集群 → 节点 → 最近一次看到它封锁着的时刻
+	cordoned map[string]map[string]time.Time
 }
 
 type endedEpisode struct {
@@ -94,7 +98,8 @@ type endedEpisode struct {
 
 // NewTracker 创建一个空的 Tracker
 func NewTracker() *Tracker {
-	return &Tracker{episodes: map[string]map[string]*Episode{}, handled: map[string]map[string]time.Time{}, ended: map[string]map[string]endedEpisode{}}
+	return &Tracker{episodes: map[string]map[string]*Episode{}, handled: map[string]map[string]time.Time{}, ended: map[string]map[string]endedEpisode{},
+		cordoned: map[string]map[string]time.Time{}}
 }
 
 // Observe 按这一份快照与最近的重启更新这个集群各节点，返回这一轮还算「出事」的（按节点名排）。
@@ -107,7 +112,7 @@ func (t *Tracker) Observe(clusterID string, snap *cluster.ClusterSnapshot, reboo
 	if t.handled[clusterID] == nil {
 		t.handled[clusterID] = map[string]time.Time{}
 	}
-	handled := t.handled[clusterID]
+	handled, cordoned := t.handled[clusterID], t.seeCordoned(clusterID, snap, now)
 	rebootOf := map[string]aiops.NodeReboot{}
 	for _, rb := range reboots {
 		if last, ok := rebootOf[rb.Node]; !ok || rb.At.After(last.At) {
@@ -121,7 +126,7 @@ func (t *Tracker) Observe(clusterID string, snap *cluster.ClusterSnapshot, reboo
 		ready, changedAt := readyOf(n, now)
 		if !ready {
 			if ep == nil || !ep.BackAt.IsZero() {
-				ep = &Episode{Node: name, Since: changedAt}
+				ep = &Episode{Node: name, Since: changedAt, Cordoned: cordonedAt(cordoned[name], changedAt)}
 			}
 		} else if ep != nil && ep.BackAt.IsZero() {
 			ep.BackAt, ep.noticed = changedAt, now
@@ -129,7 +134,7 @@ func (t *Tracker) Observe(clusterID string, snap *cluster.ClusterSnapshot, reboo
 		if rb, ok := rebootOf[name]; ok && !handled[name].Equal(rb.At) && now.Sub(rb.At) <= lateReboot {
 			handled[name] = rb.At
 			if ep == nil {
-				ep = &Episode{Node: name, Since: rb.At, BackAt: rb.At}
+				ep = &Episode{Node: name, Since: rb.At, BackAt: rb.At, Cordoned: cordonedAt(cordoned[name], rb.At)}
 			} else if !ep.BackAt.IsZero() && ep.BackAt.Before(rb.At) {
 				ep.BackAt = rb.At
 			}

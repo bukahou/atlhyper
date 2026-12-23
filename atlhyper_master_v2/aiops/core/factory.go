@@ -3,6 +3,7 @@
 package core
 
 import (
+	"slices"
 	"time"
 
 	"go.opentelemetry.io/otel/metric"
@@ -22,6 +23,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/platformhealth"
+	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/model_v3/testtools"
 )
 
@@ -43,8 +45,10 @@ type EngineConfig struct {
 	Platform platformhealth.Watcher
 	// Releases 变更记录里工作负载的发布（同一次发布带出的几起归成一组）；nil = 不按发布归组
 	Releases Releases
-	// Expected 判断一起中断是不是计划内的；nil = 一律按正常故障
-	Expected expected.Judge
+	// Expected 判断一起中断是不是计划内的；先封锁再下线的节点由引擎自己判，总是在内
+	Expected expected.Judges
+	// Telemetry 监控数据断没断的判断（通知模块读同一份）；nil = 不判
+	Telemetry *telemetrygap.Memory
 	// TestTools 测试工具名单：来源命中名单前缀的 K8s 事件不记进事件（与 K8s 事件落库同一份）；空 = 都记
 	TestTools testtools.List
 	// RecurrenceJournal 复发日志（主库旁边另一个 SQLite 文件）：复发写进主库之前先记下，停机时没写成的下次启动补写；nil = 不记
@@ -66,6 +70,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		incStore.ExportMetrics(cfg.Meter)
 	}
 
+	nodeDowns := nodedown.NewTracker()
 	e := &engine{
 		store:         cfg.Store,
 		corr:          correlator.NewCorrelator(),
@@ -81,12 +86,13 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		impacts:       impact.NewTracker(),
 		k8sEvents:     k8sevents.NewTracker(),
 		testTools:     cfg.TestTools,
-		nodeDowns:     nodedown.NewTracker(),
+		nodeDowns:     nodeDowns,
+		telemetry:     cfg.Telemetry,
 		crashes:       baseline.NewCrashMemory(),
 		reboots:       cfg.NodeReboots,
 		platform:      cfg.Platform,
 		releases:      cfg.Releases,
-		expected:      expectedIncidents{judge: cfg.Expected},
+		expected:      expectedIncidents{judge: append(slices.Clone(cfg.Expected), expected.NewCordonJudge(nodeDowns))},
 		flushInterval: cfg.FlushInterval,
 	}
 

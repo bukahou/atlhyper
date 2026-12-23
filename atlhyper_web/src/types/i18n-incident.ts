@@ -98,6 +98,8 @@ export interface IncidentDetailTranslations {
     then: string;
     /** 现在的状态那一段：{items} */
     now: string;
+    /** 「现在」后面几项之间的分隔 */
+    sep: string;
   };
 
   // 关键证据
