@@ -272,7 +272,7 @@ Nothing is exposed outside the cluster by default. To publish the web UI, use `i
 | `telemetry.enabled` | `true` | `false` installs only the Master, the web UI and the Agent: resources, incidents, changes and operations work; traces, logs, metrics and SLO are not available |
 | `agent.rbac.readOnly` | `false` | `true` lets the Agent only read: restart, scale, update image, set resources, delete Pod and cordon are refused |
 | `secrets.existingSecret` | - | Use your own Secret instead of generated keys |
-| `clickhouse.enabled`, `clickhouse.externalEndpoint` | `true`, - | Use an existing ClickHouse (`host:9000`, without TLS; one database per cluster) |
+| `clickhouse.enabled`, `clickhouse.externalEndpoint`, `clickhouse.externalPassword` | `true`, -, - | Use an existing ClickHouse (`host:9000`, without TLS; one database per cluster). The password is required |
 | `nodeExporter.enabled`, `nodeExporter.existingService` | `true`, - | Turn it off when the cluster already runs node_exporter (both use port 9100 of the node) and name its Service |
 | `collector.scrape.ciliumEnvoy` | `false` | Ingress metrics for SLO; only the Cilium Gateway API is supported so far |
 | `controller.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as sign-in through OpenID Connect |

@@ -272,7 +272,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 | `telemetry.enabled` | `true` | `false` にすると Master、Web UI、Agent だけをインストールします。リソース、インシデント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO はありません |
 | `agent.rbac.readOnly` | `false` | `true` にすると Agent は読み取りだけになります。再起動、スケール、イメージ更新、リソース変更、Pod 削除、cordon は拒否されます |
 | `secrets.existingSecret` | - | キーを生成せず、自分の Secret を使います |
-| `clickhouse.enabled`、`clickhouse.externalEndpoint` | `true`、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース） |
+| `clickhouse.enabled`、`clickhouse.externalEndpoint`、`clickhouse.externalPassword` | `true`、-、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース）。パスワードは必須です |
 | `nodeExporter.enabled`、`nodeExporter.existingService` | `true`、- | すでに node_exporter があるクラスターでは無効にし（どちらもノードの 9100 番ポートを使います）、その Service を指定します |
 | `collector.scrape.ciliumEnvoy` | `false` | SLO 用の入口メトリクス。現在は Cilium の Gateway API だけに対応しています |
 | `controller.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（OpenID Connect でのサインインなど） |

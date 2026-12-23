@@ -271,7 +271,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 ht
 | `telemetry.enabled` | `true` | `false` 只装主控、网页、Agent：资源、事件、变更和操作可用；没有链路、日志、指标和 SLO |
 | `agent.rbac.readOnly` | `false` | `true` 时 Agent 只能读：重启、扩缩容、换镜像、改资源、删 Pod、封锁节点都会被拒绝 |
 | `secrets.existingSecret` | - | 用自己的 Secret，不生成密钥 |
-| `clickhouse.enabled`、`clickhouse.externalEndpoint` | `true`、- | 接已有的 ClickHouse（`host:9000`，不带 TLS；一个集群一个库） |
+| `clickhouse.enabled`、`clickhouse.externalEndpoint`、`clickhouse.externalPassword` | `true`、-、- | 接已有的 ClickHouse（`host:9000`，不带 TLS；一个集群一个库），必须给密码 |
 | `nodeExporter.enabled`、`nodeExporter.existingService` | `true`、- | 集群里已有 node_exporter 时关掉（都要用节点的 9100 端口），并写明它的 Service |
 | `collector.scrape.ciliumEnvoy` | `false` | SLO 用的入口指标；目前只支持 Cilium 的 Gateway API |
 | `controller.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如用 OpenID Connect 登录 |

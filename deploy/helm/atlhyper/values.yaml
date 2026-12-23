@@ -85,7 +85,8 @@ clickhouse:
   # One ClickHouse database holds the data of one cluster: do not share it between clusters.
   externalEndpoint: ""
   externalUsername: default
-  # Stored in the generated Secret; with secrets.existingSecret put it there as CLICKHOUSE_PASSWORD. Letters and digits only.
+  # Required with externalEndpoint. Stored in the generated Secret; with secrets.existingSecret put it there as CLICKHOUSE_PASSWORD instead.
+  # Letters and digits only.
   externalPassword: ""
   # The Collector creates the database and its tables.
   database: atlhyper
