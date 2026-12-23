@@ -12,8 +12,6 @@ import (
 const (
 	// settleAfterRollout 发布完成后多久之内出的问题还算这次发布带的；满这么久还断着就转成正常故障
 	settleAfterRollout = 2 * time.Minute
-	// defaultProgressDeadline 发布的期限没写时 K8s 的默认值；StatefulSet / DaemonSet 没有这一项，用同一个
-	defaultProgressDeadline = 10 * time.Minute
 	// defaultTerminationGrace 停止宽限期没写时 K8s 的默认值
 	defaultTerminationGrace = 30 * time.Second
 	// recordLag 变更记录的时刻比模板真正变化晚多少：一个快照间隔，加上重启后第一份快照到的时间
@@ -99,10 +97,7 @@ func deploymentWindow(snap *cluster.ClusterSnapshot, d *cluster.Deployment, reco
 	if !cluster.GenerationObserved(d.Summary.Generation, d.Status.ObservedGeneration) {
 		return nil, aiops.ErrInterruptionNotReady // 控制器还没看到这次改动：旧的还没开始停
 	}
-	deadline := defaultProgressDeadline
-	if s := d.Spec.ProgressDeadlineSeconds; s != nil && *s > 0 {
-		deadline = time.Duration(*s) * time.Second
-	}
+	deadline := d.ProgressDeadline()
 	owned, _ := serviceresolve.Of(snap).PodsOwnedBy(d.Summary.Namespace, "Deployment", d.Summary.Name)
 	if allScaledDown(snap, d) {
 		// 旧的正在停、新的还没建：这时 Progressing 写的还是上一次发布，只能看正在删除的旧 Pod
@@ -157,13 +152,13 @@ func soleReplicaWindow(snap *cluster.ClusterSnapshot, ref serviceresolve.Workloa
 		}
 	}
 	if start, ok := earliestDeletion(pods); ok {
-		return &rolloutWindow{start: start, deadline: start.Add(defaultProgressDeadline)}, nil
+		return &rolloutWindow{start: start, deadline: start.Add(cluster.DefaultProgressDeadline)}, nil
 	}
 	if len(pods) != 1 {
 		return nil, aiops.ErrInterruptionNotReady
 	}
 	start := pods[0].Summary.CreatedAt.Add(-terminationGrace(pods))
-	return &rolloutWindow{start: start, completed: lastReady(pods), deadline: start.Add(defaultProgressDeadline)}, nil
+	return &rolloutWindow{start: start, completed: lastReady(pods), deadline: start.Add(cluster.DefaultProgressDeadline)}, nil
 }
 
 // replacesSoleReplica 只有一个副本、控制器自己换 Pod、换的时候不先多起一个：换版本时一定会断
