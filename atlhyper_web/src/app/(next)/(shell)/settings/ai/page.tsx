@@ -12,6 +12,7 @@ import type { AIAutonomy } from "@/api/ai-autonomy";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { aiAutonomyQuery, aiBudgetsQuery, aiProvidersQuery, aiWritingLanguageQuery, deleteAIProviderMutation, updateAIAutonomyMutation, updateAIWritingLanguageMutation } from "@/queries/ai-settings";
+import { demoDataIn } from "@/mock/demo-names";
 import { mockAutonomy, mockBudgets, mockProviderList, mockWritingLanguage } from "@/mock/ai-settings";
 import { fill } from "@/ui/format/template";
 import { Btn } from "@/ui/primitives/basic";
@@ -39,7 +40,7 @@ type Dialog =
   | { kind: "allowlist"; level: number; autonomy: AIAutonomy };
 
 export default function AISettingsPage() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const a = t.ui.ai;
   const can = useCan();
   const mode = useSettingsMode("ai");
@@ -93,7 +94,7 @@ export default function AISettingsPage() {
           <ProviderCards providers={list.providers} models={list.models} canWrite={canWrite} onEdit={(p) => setDialog({ kind: "provider", editing: p })} onDelete={(p) => setDialog({ kind: "deleteProvider", target: p })} />
         </div>
       </Card>
-      {real ? <QueryBlock query={budgets}>{usage}</QueryBlock> : usage(mockBudgets)}
+      {real ? <QueryBlock query={budgets}>{usage}</QueryBlock> : usage(demoDataIn(language, mockBudgets))}
       {real ? <QueryBlock query={autonomy}>{autonomyCards}</QueryBlock> : autonomyCards(mockAutonomy)}
       {real ? <QueryBlock query={writing}>{writingCard}</QueryBlock> : writingCard(mockWritingLanguage)}
       {dialog?.kind === "provider" && <ProviderModal editing={dialog.editing} models={list.models} defaultProvider={list.defaultProvider} onClose={close} />}
@@ -106,7 +107,7 @@ export default function AISettingsPage() {
       {real ? (
         <QueryBlock query={providers}>{body}</QueryBlock>
       ) : (
-        body(mockProviderList)
+        body(demoDataIn(language, mockProviderList))
       )}
       {dialog?.kind === "allowlist" && <AllowlistModal autonomy={dialog.autonomy} level={dialog.level} onClose={close} />}
       {dialog?.kind === "level" && (
