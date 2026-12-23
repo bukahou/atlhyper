@@ -31,6 +31,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/codelocate/imagemeta"
 	"AtlHyper/atlhyper_master_v2/codelocate/live"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
+	"AtlHyper/atlhyper_master_v2/hourstats"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"context"
 	"fmt"
@@ -118,6 +119,7 @@ type Master struct {
 	postmortems   *postmortem.Service
 	capacity      *capacity.Service
 	errorGroups   *errorgroups.Service
+	hourStats     *hourstats.Service
 	telemetry     *telemetry.Provider
 
 	// 链路服务名与 Deployment 的对应（Master 记下并存库），快照进 DataHub 之前补进去
@@ -277,7 +279,9 @@ func NewMaster() (*Master, error) {
 	entryPaths := entrypath.NewEntryPathService(db.EntryComponents, store, db.Cluster)
 
 	// 6.3 Pod 的资源曲线（C2）：经 Agent 取 kubelet 统计；服务详情、故障链的 Pod 一环、回答里的 Pod 卡片共用
-	agentQueries := agentquery.NewAgentQueryRunner(cmdOps)
+	// 长时间范围的链路统计与日志条数由按整点存下的小时合出来，存着的不够用时照旧整段现查
+	hourStats := hourstats.NewHourStatsService(db.HourStats, cmdOps, store)
+	agentQueries := agentquery.NewAgentQueryRunner(hourStats)
 	probeSvc.ShareQueries(agentQueries)
 	podMetrics := podmetrics.NewPodMetricsService(agentQueries, store)
 
@@ -554,7 +558,7 @@ func NewMaster() (*Master, error) {
 		EntryPaths:  entryPaths,
 		Clusters:    svc,
 		Overview:    svc,
-		Commands:    cmdOps,
+		Commands:    hourStats, // 按时间窗查服务统计时与服务页同一份数；其余原样下发
 		ToolTimeout: cfg.AI.ToolTimeout,
 		AIOps:       aiopsEngine,
 		SummarizeIncident: func(ctx context.Context, incidentID string) (any, error) {
@@ -744,6 +748,7 @@ func NewMaster() (*Master, error) {
 		postmortems:   postmortems,
 		capacity:      capacitySvc,
 		errorGroups:   errorGroups,
+		hourStats:     hourStats,
 		telemetry:     tel,
 
 		serviceWorkloads: serviceWorkloads,
@@ -765,6 +770,7 @@ func NewMaster() (*Master, error) {
 			// 对话从最后一次提问算：还在用的对话不会因为建得早被删
 			{name: "AI 对话", keep: cfg.Database.AIConversationRetention, purge: db.AIConversation.DeleteInactiveBefore},
 			{name: "变更记录", keep: changes.Keep, purge: db.ChangeEvents.DeleteBefore},
+			{name: "按小时的统计", keep: hourstats.Keep, purge: hourStats.DeleteBefore},
 			{name: "剖析结果", keep: profiles.Retention, purge: db.Profile.DeleteBefore},
 			{name: "工作负载的版本历史", keep: live.HistoryRetention, purge: db.CodeLocate.DeleteWorkloadRevisionsSeenBefore},
 			// 已结束（退出、作废、过期）的登录会话，连同它的刷新令牌
