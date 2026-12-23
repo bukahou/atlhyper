@@ -183,3 +183,66 @@ func TestCollector_ResourceAttributesForAgent(t *testing.T) {
 		t.Errorf("没有标上 %s", apm.ResAttrK8sCluster.Name)
 	}
 }
+
+func rulesOf(job component, section, action string) (rules []map[string]any) {
+	list, _ := job[section].([]any)
+	for _, rule := range list {
+		if r := rule.(map[string]any); r["action"] == action {
+			rules = append(rules, r)
+		}
+	}
+	return rules
+}
+
+// 没在用的 nbd 设备不收（内核模块一加载就是 16 个）；别的盘不受影响。要排在白名单前面，两条都是整串匹配
+func TestCollector_IdleNbdDevicesDropped(t *testing.T) {
+	job := collectorOf(t, mustRender(t, variants(t)["full"])).scrapeJob("node-exporter")
+	dropped := func(series string) bool {
+		for _, r := range rulesOf(job, "metric_relabel_configs", "drop") {
+			if fmt.Sprint(r["source_labels"]) == "[__name__ device]" && regexp.MustCompile("^(?:"+r["regex"].(string)+")$").MatchString(series) {
+				return true
+			}
+		}
+		return false
+	}
+	for series, want := range map[string]bool{
+		"node_disk_written_bytes_total;nbd0": true, "node_disk_flush_requests_total;nbd15": true, "node_disk_written_bytes_total;sda": false,
+		"node_disk_flush_requests_total;nvme0n1": false, "node_network_receive_bytes_total;eth0": false, "node_filesystem_size_bytes;/dev/nbd0": false,
+	} {
+		if dropped(series) != want {
+			t.Errorf("%s 丢弃 = %v，应为 %v", series, !want, want)
+		}
+	}
+	if rules := job["metric_relabel_configs"].([]any); rules[len(rules)-1].(map[string]any)["action"] != "keep" {
+		t.Error("白名单要排在最后")
+	}
+}
+
+// 丢包：默认不抓；打开后任务名、指标名、节点标签与 Agent 查的一致，只抓 cilium 代理声明的那个端口。没有别的抓取任务时也接得上流水线
+func TestCollector_PacketDropsMatchAgent(t *testing.T) {
+	job, metric, nodeLabel := query.PacketDropScrape()
+	if c := collectorOf(t, mustRender(t, variants(t)["full"])); c.scrapeJob(job) != nil {
+		t.Error("默认不该抓丢包")
+	}
+	c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t), set: []string{"collector.scrape.ciliumDrops=true", "nodeExporter.enabled=false"}}))
+	scrape := c.scrapeJob(job)
+	if scrape == nil {
+		t.Fatalf("没有任务 %s", job)
+	}
+	if !slices.Contains(c.Service.Pipelines["metrics"].Receivers, "prometheus") {
+		t.Errorf("没有接进指标的流水线：%v", c.Service.Pipelines["metrics"].Receivers)
+	}
+	if keep := rulesOf(scrape, "metric_relabel_configs", "keep"); len(keep) != 1 || keep[0]["regex"] != metric {
+		t.Errorf("只留 %s：%v", metric, keep)
+	}
+	if keep := rulesOf(scrape, "relabel_configs", "keep"); len(keep) != 1 || keep[0]["regex"] != "cilium;hubble-metrics" ||
+		fmt.Sprint(keep[0]["source_labels"]) != "[__meta_kubernetes_pod_label_k8s_app __meta_kubernetes_pod_container_port_name]" {
+		t.Errorf("找的是 cilium 代理的 hubble-metrics 端口：%v", keep)
+	}
+	if rules := fmt.Sprint(scrape["relabel_configs"]); !strings.Contains(rules, "source_labels:[__meta_kubernetes_pod_node_name] target_label:"+nodeLabel) {
+		t.Errorf("要带上节点名：%s", rules)
+	}
+	if scrape["scrape_interval"] != "60s" {
+		t.Errorf("一分钟一次就够：%v", scrape["scrape_interval"])
+	}
+}

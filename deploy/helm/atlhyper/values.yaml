@@ -112,6 +112,8 @@ collector:
     kubelet: true
     # Ingress metrics for SLO, from the Envoy of the Cilium Gateway API. Other gateways are not supported yet: the SLO page then has no ingress data.
     ciliumEnvoy: false
+    # Packets dropped on each node and why, from Cilium's Hubble (its "drop" metric must be on). Shown with node and ingress incidents.
+    ciliumDrops: false
   resources:
     requests: { cpu: 200m, memory: 512Mi }
     limits: { cpu: "3", memory: 3Gi }

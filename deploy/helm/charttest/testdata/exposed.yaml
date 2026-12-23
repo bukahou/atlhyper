@@ -56,6 +56,10 @@ data:
                 - source_labels: [__name__, device]
                   regex: 'node_network_.*;(lxc.*|cilium_.*|veth.*|docker.*|flannel.*|cali.*|tunl.*|vxlan.*|lo)'
                   action: drop
+                # nbd 设备：内核模块一加载就是 16 个、多半没在用，每个都有全套磁盘指标
+                - source_labels: [__name__, device]
+                  regex: 'node_disk_.*;nbd[0-9]+'
+                  action: drop
                 # 只留 Agent 查的那些。⛔ 不手改：由 repository/ch/query 的 NodeExporterKeepRegex() 生成，
                 # 对不上时 deploy/helm/charttest 的测试失败
                 - source_labels: [__name__]
@@ -520,7 +524,7 @@ spec:
         app.kubernetes.io/instance: atlhyper
         app.kubernetes.io/component: otel-collector
       annotations:
-        checksum/config: 65a89712f0a3d546d614373035565f7873e0fe4b5e6e381d493fa3ae30890461
+        checksum/config: 32f19b292130def70a3a004efb318f9c5abc8eafc418042f4f2464ef3668e159
     spec:
       serviceAccountName: atlhyper-otel-collector
       

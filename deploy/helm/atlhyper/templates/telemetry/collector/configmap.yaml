@@ -15,7 +15,8 @@ data:
           grpc: { endpoint: 0.0.0.0:4317 }
           http: { endpoint: 0.0.0.0:4318 }
       {{- $nodeExporter := include "atlhyper.nodeExporterService" . | fromYaml }}
-      {{- if or $nodeExporter .Values.collector.scrape.ciliumEnvoy }}
+      {{- $prometheus := or $nodeExporter .Values.collector.scrape.ciliumEnvoy .Values.collector.scrape.ciliumDrops }}
+      {{- if $prometheus }}
       prometheus:
         config:
           scrape_configs:
@@ -40,6 +41,10 @@ data:
                 # 容器的虚拟网卡：每个 Pod 一块、数量随 Pod 涨，页面只看物理网卡
                 - source_labels: [__name__, device]
                   regex: 'node_network_.*;(lxc.*|cilium_.*|veth.*|docker.*|flannel.*|cali.*|tunl.*|vxlan.*|lo)'
+                  action: drop
+                # nbd 设备：内核模块一加载就是 16 个、多半没在用，每个都有全套磁盘指标
+                - source_labels: [__name__, device]
+                  regex: 'node_disk_.*;nbd[0-9]+'
                   action: drop
                 # 只留 Agent 查的那些。⛔ 不手改：由 repository/ch/query 的 NodeExporterKeepRegex() 生成，
                 # 对不上时 deploy/helm/charttest 的测试失败
@@ -71,6 +76,25 @@ data:
                 # 只要业务的后端，不要 Envoy 自己的管理连接
                 - source_labels: [envoy_cluster_name]
                   regex: 'ingress/cilium-gateway-.*'
+                  action: keep
+            {{- end }}
+            {{- if .Values.collector.scrape.ciliumDrops }}
+            # 丢包：每台节点上 cilium 代理自己数的（要开着 Hubble 的 drop 指标）。同一个端口上别的指标都不要。
+            # ⛔ 任务名与 node 标签不能改：Agent 按它们认，见 repository/ch/query/packet_drops_catalog.go
+            - job_name: hubble-drop
+              scrape_interval: 60s
+              kubernetes_sd_configs:
+                - role: pod
+                  namespaces: { names: [kube-system] }
+              relabel_configs:
+                - source_labels: [__meta_kubernetes_pod_label_k8s_app, __meta_kubernetes_pod_container_port_name]
+                  regex: cilium;hubble-metrics
+                  action: keep
+                - source_labels: [__meta_kubernetes_pod_node_name]
+                  target_label: node
+              metric_relabel_configs:
+                - source_labels: [__name__]
+                  regex: hubble_drop_total
                   action: keep
             {{- end }}
       {{- end }}
@@ -215,7 +239,7 @@ data:
           processors: [memory_limiter, k8sattributes, resource, batch]
           exporters: [clickhouse]
         metrics:
-          receivers: [otlp{{ if or $nodeExporter .Values.collector.scrape.ciliumEnvoy }}, prometheus{{ end }}]
+          receivers: [otlp{{ if $prometheus }}, prometheus{{ end }}]
           processors: [memory_limiter, k8sattributes, transform/restore_instance{{ if .Values.collector.scrape.ciliumEnvoy }}, transform/ingress_normalize{{ end }}, batch/metrics, resource]
           exporters: [clickhouse]
         {{- if .Values.collector.scrape.kubelet }}
