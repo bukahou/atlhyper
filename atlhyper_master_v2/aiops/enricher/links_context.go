@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/ai/untrusted"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/grouping"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
@@ -140,7 +141,7 @@ func headlineForModel(evidence []aiops.IncidentEvidence) string {
 	}
 	for _, ev := range evidence {
 		if ev.Signal == h.Signal && ev.Reason == h.Reason {
-			if detail := strings.TrimSpace(ev.ForModel().Detail); detail != "" {
+			if detail := untrusted.Line(ev.ForModel().Detail); detail != "" {
 				text += "：" + truncate.Runes(detail, maxLinkedDetailRunes, "…")
 			}
 			break

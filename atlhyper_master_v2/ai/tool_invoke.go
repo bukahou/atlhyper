@@ -69,6 +69,8 @@ type toolOutput struct {
 	// Redactions 交给 AI 之前兜底换掉的计数；Narrowed 按名单去掉了什么
 	Redactions []scrub.Count
 	Narrowed   command.Narrowing
+	// Receipt 交报告的回执（成功与退回的原因都是我们自己写的话），不是查来的内容
+	Receipt bool
 	// Result 底座交回的原样（对话要它的图、引用与存库的那一份）；不经底座的（交报告）与没成功的为 nil
 	Result *toolbase.Result
 }
@@ -84,5 +86,5 @@ func toolOutputOf(res *toolbase.Result) toolOutput {
 
 // finishOutput 交报告的工具的结果：形状档、不要权限、照存
 func finishOutput(text string) toolOutput {
-	return toolOutput{Text: text, Access: toolkit.Access{Sensitivity: toolkit.S0Shape}, Keep: toolbase.Retention{Store: true}}
+	return toolOutput{Text: text, Receipt: true, Access: toolkit.Access{Sensitivity: toolkit.S0Shape}, Keep: toolbase.Retention{Store: true}}
 }

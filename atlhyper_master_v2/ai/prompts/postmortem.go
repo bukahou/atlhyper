@@ -31,7 +31,7 @@ const postmortemSystem = `你是 AtlHyper 的复盘起草助手。事件已经�
 // BuildPostmortemPrompt 复盘起草的系统提示词（数值与交稿工具的名字从代码的常量渲染；prompts 不依赖 enricher，由调用方传）。
 // 「查代码」一段按这一次实际提供的工具清单（offered）点名
 func BuildPostmortemPrompt(maxItems, maxCallsPerRound int, finishTool string, code CodeReading, offered func(name string) bool) string {
-	return Security + "\n\n" + fmt.Sprintf(postmortemSystem, maxItems, maxCallsPerRound, finishTool) + "\n\n" + code.Render(offered) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
+	return Security + "\n\n" + ExternalText + "\n\n" + fmt.Sprintf(postmortemSystem, maxItems, maxCallsPerRound, finishTool) + "\n\n" + code.Render(offered) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
 }
 
 // PostmortemTimes 四个时间（秒）；nil = 算不出。LostClosedAt 非空：事件因失联而关闭（已写成给模型的时刻），不算恢复。
@@ -84,7 +84,7 @@ func BuildPostmortemUserPrompt(ctx *IncidentPromptContext, times PostmortemTimes
 	if findings == "" {
 		b.WriteString("这起事件没有调查结论。\n")
 	} else {
-		b.WriteString(strings.TrimRight(findings, "\n") + "\n")
+		b.WriteString(external("调查结论", findings) + "\n")
 	}
 	return b.String()
 }

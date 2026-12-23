@@ -8,6 +8,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
+	"AtlHyper/atlhyper_master_v2/ai/untrusted"
 )
 
 // EgressRedactionsMetric 出口兜底遮挡的计数（属性 channel、kind、tool）；经 Master 已有的指标导出
@@ -58,7 +59,7 @@ func (e egressCounter) record(ctx context.Context, channel Channel, tool string,
 var promptEgress = newEgressCounter(nil)
 
 // ScrubPrompt 交给外部模型的提示词（深度分析、复盘起草、后台摘要的用户消息，续聊回放的历史结果）过一遍兜底：
-// 换掉的只计数（指标、日志），⛔ 不改变调用流程
+// 看不见的字符换成占位，疑似凭据换掉的只计数（指标、日志），⛔ 不改变调用流程
 func ScrubPrompt(ctx context.Context, channel Channel, source, text string) string {
 	out, _ := ScrubPromptCounted(ctx, channel, source, text)
 	return out
@@ -66,7 +67,7 @@ func ScrubPrompt(ctx context.Context, channel Channel, source, text string) stri
 
 // ScrubPromptCounted 同 ScrubPrompt，另返回换了几处（要告诉写这段话的人时用）
 func ScrubPromptCounted(ctx context.Context, channel Channel, source, text string) (string, int) {
-	out, counts := scrub.Text(text)
+	out, counts := scrub.Text(untrusted.HideInvisible(text))
 	promptEgress.record(ctx, channel, source, counts)
 	return out, scrub.Total(counts)
 }
@@ -82,8 +83,8 @@ func (e *egressError) Unwrap() error { return e.cause }
 
 // scrubError 执行失败的说明过兜底；没有要换的原样返回
 func scrubError(err error) (error, []scrub.Count) {
-	msg, counts := scrub.Text(err.Error())
-	if len(counts) == 0 {
+	msg, counts := outgoing(err.Error())
+	if msg == err.Error() {
 		return err, nil
 	}
 	return &egressError{msg: msg, cause: err}, counts
