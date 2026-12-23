@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"math/rand/v2"
 	"slices"
 	"time"
 
@@ -78,7 +79,7 @@ func (w *sceneWorld) lag(a *sceneApp, at time.Time) float64 {
 }
 
 // uneven 各个请求不一样慢的时候怎么掷：有一个副本慢，或调用的服务慢了要多等；都没有时为 nil
-func (w *sceneWorld) uneven(a *sceneApp, at time.Time, alive int) func() (times, plus float64) {
+func (w *sceneWorld) uneven(rng *rand.Rand, a *sceneApp, at time.Time, alive int) func() (times, plus float64) {
 	slow, waits := a.oneSlow.at(at, 1), map[string]float64{}
 	if a.waits {
 		for name := range a.calls {
@@ -93,12 +94,12 @@ func (w *sceneWorld) uneven(a *sceneApp, at time.Time, alive int) func() (times,
 	callees := slices.Sorted(maps.Keys(waits))
 	return func() (times, plus float64) {
 		times = 1
-		if slow != 1 && w.rng.Float64()*float64(alive) < 1 {
+		if slow != 1 && rng.Float64()*float64(alive) < 1 {
 			times = slow
 		}
 		for _, name := range callees {
-			if w.rng.Float64() < a.calls[name] {
-				plus += waits[name] * math.Exp(0.4*w.rng.NormFloat64())
+			if rng.Float64() < a.calls[name] {
+				plus += waits[name] * math.Exp(0.4*rng.NormFloat64())
 			}
 		}
 		return times, plus
@@ -182,8 +183,11 @@ func (w *sceneWorld) annotate(d *cluster.Deployment, a *sceneApp, now time.Time)
 	} else {
 		condition("Available", "False", "MinimumReplicasUnavailable", moved)
 	}
+	if d.Summary.Updated >= int32(a.want) && d.Summary.Available >= int32(a.want) {
+		a.rolledOut = a.rev + 1
+	}
 	switch {
-	case d.Summary.Updated >= int32(a.want) && d.Summary.Available >= int32(a.want):
+	case a.rolledOut == a.rev+1: // 这个版本换完过一次：之后副本再坏，K8s 也不会改说发布没有进展
 		condition("Progressing", "True", "NewReplicaSetAvailable", moved)
 	case now.Sub(moved) > 10*time.Minute:
 		condition("Progressing", "False", "ProgressDeadlineExceeded", moved.Add(10*time.Minute))

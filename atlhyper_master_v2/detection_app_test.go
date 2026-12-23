@@ -75,6 +75,8 @@ type sceneApp struct {
 	// argoApp 由 Argo CD 的哪个应用管；syncedAt 最近一次同步的时刻
 	argoApp  string
 	syncedAt time.Time
+	// rolledOut 换完过的最新一个版本（第几个，从 1 数）
+	rolledOut int
 
 	born    time.Time
 	rev     int
