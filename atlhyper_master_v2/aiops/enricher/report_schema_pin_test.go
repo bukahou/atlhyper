@@ -11,7 +11,7 @@ import (
 // 交报告工具（strict）的参数结构：现在的一份，与真调过的两份
 const (
 	submitReportSchemaFile = "testdata/submit_report_schema.json"
-	// submitReportAcceptedFile 真模型收下过的（原因还是一句话的那一版）；submitReportRejectedFile 真模型以「编出的语法太大」拒掉的
+	// submitReportAcceptedFile 真模型收下过的最近一版（原因分成直接原因与根本原因）；submitReportRejectedFile 真模型以「编出的语法太大」拒掉的
 	submitReportAcceptedFile = "testdata/submit_report_schema_accepted.json"
 	submitReportRejectedFile = "testdata/submit_report_schema_rejected.json"
 )
@@ -90,7 +90,7 @@ func grammarSizeOf(t *testing.T, raw json.RawMessage) grammarSize {
 func TestReportTool_GrammarHeadroom(t *testing.T) {
 	now := grammarSizeOf(t, newReportTool(&reportBox{}, "", nil, reportCode{}).Definition().Parameters)
 	accepted, rejected := grammarSizeOf(t, readSchema(t, submitReportAcceptedFile)), grammarSizeOf(t, readSchema(t, submitReportRejectedFile))
-	if want := (grammarSize{nodes: 44, optional: 15, union: 6}); accepted != want {
+	if want := (grammarSize{nodes: 50, optional: 14, union: 2}); accepted != want {
 		t.Fatalf("收下过的那一版量出来是 %+v，要 %+v：量法或文件不对", accepted, want)
 	}
 	if want := (grammarSize{nodes: 64, optional: 17, union: 2}); rejected != want {
