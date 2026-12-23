@@ -36,8 +36,8 @@ func NewIncidentSource(submitter AlertSubmitter) *IncidentSource {
 // 「要不要产生告警」取决于通知策略（开关、反复阈值），读库与判断都推迟到管道的协程里做。
 // 队列满时这次变化被丢弃、不会补发：管道计数并限频记日志，这里另记一条写明哪种变化、哪一起事件
 func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
-	if transition.Kind == aiops.TransitionCreated {
-		return // 建事件永远不产生告警，不必占队列
+	if transition.Kind == aiops.TransitionCreated && !memoryKilledFirst(transition) {
+		return // 建事件不产生告警（内存撑满被终止的第一次除外），不必占队列
 	}
 	if transition.Expected != nil {
 		return // 计划内的中断不通知（升级、恢复、关闭都不发）；转成正常故障的那次变化不带这个标记
@@ -55,6 +55,7 @@ func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 
 // IncidentAlert 按当前策略把一次事件变化变成告警；第二个返回值为假表示这次变化不产生告警。
 //
+//	没升级，容器内存撑满被终止、24 小时里的第一次   → 触发（多半马上又起来了，等不到升级）；进入恢复观察时结束，不发恢复通知：那一条里已经写了起来没有
 //	escalated（进入事件中）                         → 触发
 //	expected_overdue，且事件处于事件中              → 触发（计划内的中断转成正常故障；只到警告的与平时一样，升级时才通知）
 //	severity_raised，且事件处于事件中               → 升级
@@ -75,6 +76,12 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		return alert.Alert{}, false
 	}
 	peakRisk := riskPercent(transition.PeakRisk)
+	if memoryKilledFirst(transition) {
+		return openingAlert(transition, policy, alert.KindFiring, transition.MemoryKill.Words())
+	}
+	if k := transition.MemoryKill; k != nil && k.Told && transition.Kind != aiops.TransitionRecoveryStarted {
+		return alert.Alert{}, false // 这一起已经告诉过，之后只是别的副本也被终止了一次、都起来了
+	}
 	switch transition.Kind {
 	case aiops.TransitionExpectedOverdue:
 		if transition.ToState != aiops.StateIncident || transition.Overdue == nil {
@@ -127,6 +134,9 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 			fmt.Sprintf("近 24 小时内反复 %d 次，未达事件级别", transition.Occurrences24h))
 
 	case aiops.TransitionRecoveryStarted:
+		if k := transition.MemoryKill; k != nil && k.Told {
+			return closingAlert(transition, "没有再出现，进入恢复观察", true), true
+		}
 		if !transition.ReachedIncident {
 			return alert.Alert{}, false
 		}
@@ -155,6 +165,11 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 	default:
 		return alert.Alert{}, false
 	}
+}
+
+// memoryKilledFirst 容器内存撑满被终止、还没升级、24 小时里的第一次
+func memoryKilledFirst(t aiops.IncidentTransition) bool {
+	return t.MemoryKill != nil && t.MemoryKill.First && t.Expected == nil
 }
 
 // openingAlert 一条「在持续」的告警；事件告警被策略关掉时不产生

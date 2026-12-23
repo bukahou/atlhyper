@@ -60,6 +60,8 @@ type engine struct {
 	telemetry *telemetrygap.Memory
 	sustained *sustained.Tracker // 各服务比平时差、一直没好的（sustained.go）；nil = 不判
 	amounts   windowAmounts      // 入口与日志最近一阵的合计：看是不是在好转（easing.go）
+	// memoryKills 各工作负载上一次因为内存撑满被终止告诉人是什么时候（memory_kill.go）
+	memoryKills memoryKills
 
 	// 事件变化的订阅者（Start 之前注册，之后只读）
 	transitionSubscribers []func(aiops.IncidentTransition)

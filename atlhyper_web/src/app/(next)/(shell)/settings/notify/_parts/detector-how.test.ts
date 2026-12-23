@@ -71,7 +71,7 @@ describe("detectorHow", () => {
       params: { reasons: ["RecentCrash"], recentCrashSeconds: 600, recentCrashStableSeconds: 300, recentCrashRepeatSeconds: 1800 },
     };
     expect(detectorHow(d, uiZh.notify)).toBe(
-      "容器出现以下任一情况：10 分钟内崩溃过（之后重新就绪、一直就绪满 5 分钟的，提前不算；这次之前 30 分钟内已经崩过的不提前）",
+      "容器出现以下任一情况：10 分钟内崩溃过（之后重新就绪、一直就绪满 5 分钟的，提前不算；这次之前 30 分钟内已经崩过的不提前）；因内存超限被终止的，只有一次、马上又起来了也通知一条，同一个工作负载 24 小时里又来的不每次都发",
     );
     expect(detectorHow(d, uiJa.notify)).toContain(
       "10 分以内にクラッシュした（その後 Ready に戻って 5 分続いたら、その時点で対象外。ただし、その前 30 分以内にもクラッシュしていた場合は早めに外さない）",

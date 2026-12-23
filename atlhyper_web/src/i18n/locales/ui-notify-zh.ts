@@ -38,7 +38,7 @@ export const notifyZh = {
       how: {
         baseline: "每个服务、Pod、节点的每项指标，和它自己最近约 {window} 次采样的平均水平比，偏离超过 {sigma} 倍标准差就算异常；波动很小时，标准差至少按平时值的 {floorPct}% 算（错误率至少 {errorFloor} 个百分点，累计重启次数不设下限）；新出现的对象先学 {warmup} 次采样再判",
         sustained: "一个服务和前 {days} 天的同一时刻、和变差之前的几小时都比，两边都差出很多，并且一直没好。错误率：到 {errorPct}% 以上、是平时的 {errorTimes} 倍；延迟：P95 是平时的 {latencyTimes} 倍、多出 {slower}以上（请求也涨了的，倍数跟着放宽）；错误日志：是平时的 {logTimes} 倍；这三种要一直这样满 {hold}，并且攒下的比平时一整个小时的还多，错误率过了 {many}% 的满 {holdMany}。请求：平时一直有人来、现在满 {none}一个都没有，或满 {hold}只剩不到 {left}%。请求少的服务要看得更久；被别的服务拖慢、拖错的只报源头。回到平时附近才算好",
-        container: "容器出现以下任一情况：{reasons}",
+        container: "容器出现以下任一情况：{reasons}；因内存超限被终止的，只有一次、马上又起来了也通知一条，同一个工作负载 24 小时里又来的不每次都发",
         rollout_stuck: "一次发布过了期限还没完成：期限取工作负载自己写的 progressDeadlineSeconds，没写的按 {d}没有新的 Pod 起来算。StatefulSet、DaemonSet 没有这一项，同样按 {d}。到了就通知一次，旧版本还在接请求时最高到「中」；暂停的发布、缩到 0 的不算",
         job_failed: "K8s 判定 Job 失败（重试次数用完、超过运行时限等）后 {d}内算，之后留在历史里的不算；定时任务建的 Job，事件开在它的定时任务上，一直算到这个定时任务下一次成功（暂停或删掉的，照独立的 Job 算）",
         agent_offline: "Agent 超过 {d}没有上报心跳：Agent 停了，或它所在的那台节点和主控之间不通",

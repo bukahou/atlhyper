@@ -14,6 +14,7 @@ import (
 
 // Start 启动引擎
 func (e *engine) Start(ctx context.Context) error {
+	e.memoryKills.from = e.clockNow()
 	// 1. 从数据库恢复基线状态
 	if err := e.stateManager.LoadFromDB(ctx); err != nil {
 		log.Warn("加载基线状态失败", "err", err)
