@@ -113,8 +113,9 @@ func sameSpanLog(evidence []traceErrorLog, spanID string) *traceErrorLog {
 	return nil
 }
 
-// logExceptionCondition 带异常属性的日志（exception.type 或 exception.message）：只看属性，⛔ 不看日志正文
-var logExceptionCondition = "(LogAttributes[" + sqlString(apm.AttrExceptionType) + "] != '' OR LogAttributes[" + sqlString(apm.AttrExceptionMessage) + "] != '')"
+// logExceptionCondition 带异常属性的日志（exception.type 或 exception.message）：只看属性，⛔ 不看日志正文。先按键整块跳过（hasKey）
+var logExceptionCondition = "(" + hasKey("LogAttributes", apm.AttrExceptionType) + " OR " + hasKey("LogAttributes", apm.AttrExceptionMessage) + ") AND " +
+	"(LogAttributes[" + sqlString(apm.AttrExceptionType) + "] != '' OR LogAttributes[" + sqlString(apm.AttrExceptionMessage) + "] != '')"
 
 // traceErrorLogsQuery 一条 trace 里带异常的日志：WARN 及以上（logExceptionLevelCondition）、带 exception.*（logExceptionCondition），
 // 按链路的时间段（traceWindow）裁剪

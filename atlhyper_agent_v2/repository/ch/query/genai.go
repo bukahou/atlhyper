@@ -49,6 +49,10 @@ func NewGenAIQueryRepository(client sdk.ClickHouseClient) repository.GenAIQueryR
 // spanAttr SpanAttributes 里某个约定属性（键都是 apm 里登记的常量，不来自请求）
 func spanAttr(key string) string { return "SpanAttributes['" + key + "']" }
 
+// hasKey 属性里有没有这个键。与「取值不为空」一起写：单写后者时 ClickHouse 要读出每一行的整份属性才知道有没有，
+// 先问键的话按跳数索引（mapKeys 的 bloom_filter）整块跳过没有这个键的数据
+func hasKey(column, key string) string { return "mapContains(" + column + ", " + sqlString(key) + ")" }
+
 // inferenceOpsSQL 问模型的操作列表（IN 里用）
 func inferenceOpsSQL() string {
 	quoted := make([]string, len(apm.GenAIInferenceOps))
@@ -76,7 +80,7 @@ func genaiWindows(since time.Duration, start, end string) (inner []string, inner
 // 外层对这些链路里的全部段按（链路, 服务）聚合 —— 用途要取这个服务最早的那一段（可能不是大模型段）
 func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 	inner, innerArgs, outer, outerArgs := genaiWindows(opts.Since, opts.StartTime, opts.EndTime)
-	inner = append(inner, spanAttr(apm.GenAIAttrOperationName)+" != ''")
+	inner = append(inner, hasKey("SpanAttributes", apm.GenAIAttrOperationName), spanAttr(apm.GenAIAttrOperationName)+" != ''")
 	if opts.Service != "" {
 		inner = append(inner, "ServiceName = ?")
 		innerArgs = append(innerArgs, opts.Service)

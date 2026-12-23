@@ -203,3 +203,17 @@ func TestLogHours(t *testing.T) {
 		t.Errorf("查的表：%v", client.queries)
 	}
 }
+
+// 找「有没有这个属性」的条件先问键：ClickHouse 按跳数索引整块跳过没有的，不必读出每一行的整份属性
+func TestHasKeyBeforeValue(t *testing.T) {
+	calls, _ := buildGenAICallsQuery(repository.GenAIQueryOptions{Since: 7 * 24 * time.Hour})
+	logs, _ := errorLogsSubquery("", nil, []timeRange{{testHour, testHour.Add(time.Hour)}})
+	for name, c := range map[string]struct{ query, must string }{
+		"调用大模型的段": {calls, "mapContains(SpanAttributes, 'gen_ai.operation.name') AND SpanAttributes['gen_ai.operation.name'] != ''"},
+		"带异常的日志":  {logs, "(mapContains(LogAttributes, 'exception.type') OR mapContains(LogAttributes, 'exception.message')) AND (LogAttributes['exception.type'] != ''"},
+	} {
+		if !strings.Contains(c.query, c.must) {
+			t.Errorf("%s 缺 %q：%s", name, c.must, c.query)
+		}
+	}
+}
