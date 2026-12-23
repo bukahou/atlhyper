@@ -11,6 +11,7 @@ const units = { s: "{n} 秒", m: "{n} 分钟", hm: "{h} 小时 {m} 分", h: "{h}
 describe("主卡是哪一种", () => {
   it.each([
     ["查清了", { expected: null, investigationState: "found" }, true, "found"],
+    ["只查清了直接原因", { expected: null, investigationState: "partial" }, true, "partial"],
     ["没查清", { expected: null, investigationState: "unclear" }, true, "unclear"],
     ["正在查", { expected: null, investigationState: "running" }, true, "running"],
     ["没查过", { expected: null, investigationState: "none" }, true, "none"],
@@ -28,6 +29,9 @@ describe("主卡是哪一种", () => {
     expect(investigationStateOf(undefined, undefined)).toBe("none");
     expect(investigationStateOf({ status: "running", conclusion: "" }, "none")).toBe("running");
     expect(investigationStateOf({ status: "done", conclusion: "unclear" }, "none")).toBe("unclear");
+    expect(investigationStateOf({ status: "done", conclusion: "partial" }, "found")).toBe("partial");
+    expect(isTall("partial")).toBe(true);
+    for (const w of [incidentPageZh, incidentPageJa]) for (const s of ["none", "running", "failed", "found", "partial", "unclear"] as const) expect(w.locked.title[s], s).toBeTruthy();
     expect(investigationStateOf({ status: "failed", conclusion: "" }, "found")).toBe("failed");
   });
 

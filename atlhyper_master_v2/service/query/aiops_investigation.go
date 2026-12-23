@@ -179,6 +179,10 @@ func withHistory(out *model.IncidentInvestigation, earlier []*database.AIReport)
 				return nil, fmt.Errorf("报告 %d 的结论: %w", r.ID, err)
 			}
 			item.RootCause, item.Confidence, item.Structured = f.RootCause.Statement, f.Confidence, true
+			if f.Causes != nil {
+				lead := f.Causes.Lead()
+				item.Lead = &lead
+			}
 		}
 		out.History = append(out.History, item)
 	}
@@ -228,7 +232,7 @@ func investigationOf(r *database.AIReport, view stepView) (*model.IncidentInvest
 		return nil, fmt.Errorf("报告 %d 的调查步骤: %w", r.ID, err)
 	}
 	out.Steps = steps
-	out.Conclusion = model.ConclusionOf(out.Structured, out.Findings.Confidence)
+	out.Conclusion = out.Findings.Conclusion(out.Structured)
 	return out, nil
 }
 

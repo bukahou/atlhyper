@@ -169,6 +169,8 @@ export const errorsJa: typeof errorsZh = {
       incident: "{subject} のインシデント、{state}",
       investigation: { hidden: "", none: "AtlHyper はまだ調べていません", running: "AtlHyper が調べています", done: "AtlHyper が調査済み：確度 {pct}%", failed: "AtlHyper の調査は途中で終わりました" },
       doneFix: "AtlHyper が調査済み：確度 {pct}%、直し方あり",
+      partial: "AtlHyper が直接の原因を特定（確度 {pct}%）。根本原因はまだ不明",
+      partialFix: "AtlHyper が直接の原因を特定（確度 {pct}%）。根本原因はまだ不明、直し方あり",
     },
     path: {
       title: "どこから呼ばれたか",

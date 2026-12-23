@@ -6,6 +6,7 @@ export const incidentPageJa: IncidentPageTranslations = {
   span: { live: "{at} から、{d} 経過", ended: "{at} から {d} 続いた", unknownEnd: "{at} から、いつ終わったかは不明" },
   main: {
     found: "AtlHyper が原因を突き止めました",
+    partial: "AtlHyper が直接の原因を突き止めました",
     unclear: "AtlHyper は原因を特定できていません",
     legacy: "AtlHyper が調査済み",
     planned: "計画内の中断です。障害ではありません",
@@ -33,6 +34,14 @@ export const incidentPageJa: IncidentPageTranslations = {
     noRollback: "原因が分かるまで、いきなりのロールバックは勧めません",
     rerunLead: "手がかりが見つかったら、補足を添えてもう一度調査できます",
   },
+  cause: {
+    direct: "直接の原因",
+    root: "根本原因",
+    unclear: "まだ不明",
+    likely: "最も可能性が高いもの：{s}",
+    gap: "足りない情報",
+    lead: { root: "根本原因：{s}", direct: "直接の原因：{s}（根本原因はまだ不明）", unclear: "未特定。最も可能性が高いもの：{s}", gap: "未特定。足りない情報：{s}" },
+  },
   moments: {
     changed: "この行を書いたコミット",
     live: "リリースで本番へ",
@@ -59,7 +68,7 @@ export const incidentPageJa: IncidentPageTranslations = {
   },
   next: { title: "次にやること", plans: "AtlHyper が実行できる変更", plansDone: "実施したこと", omitted: "ほかに、以前に終了したプランが {n} 件あります。", leftover: "前のインシデントで残った変更", leftoverHint: "未達でしたが、このインシデントが新しく始まったため、自動では戻していません", leftoverFrom: "前のインシデントを見る" },
   locked: {
-    title: { found: "原因は判明しています。見るにはより高い権限が必要です", unclear: "原因はまだ特定できていません。調査内容を見るにはより高い権限が必要です", running: "AtlHyper が原因を調査中です。調査内容を見るにはより高い権限が必要です", failed: "原因はまだ特定できていません。調査の状況を見るにはより高い権限が必要です", none: "原因はまだ調査していません" },
+    title: { found: "原因は判明しています。見るにはより高い権限が必要です", partial: "直接の原因は判明していますが、根本原因はまだ不明です。調査内容を見るにはより高い権限が必要です", unclear: "原因はまだ特定できていません。調査内容を見るにはより高い権限が必要です", running: "AtlHyper が原因を調査中です。調査内容を見るにはより高い権限が必要です", failed: "原因はまだ特定できていません。調査の状況を見るにはより高い権限が必要です", none: "原因はまだ調査していません" },
     body: "いま見られるのは、いつ起きたか、どこに影響したか、回復したかです。",
     sep: "。",
   },

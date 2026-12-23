@@ -63,12 +63,11 @@ type linkedIncident struct {
 	headline string
 }
 
-// rootFinding 源头最近一次调查的根因那一句，与按几点的情况查的、那之后源头变了没有（asOfNote）；unread 没读到
+// rootFinding 源头最近一次调查的原因与把握（写好的一句），与按几点的情况查的、那之后源头变了没有（asOfNote）；unread 没读到
 type rootFinding struct {
-	statement  string
-	confidence float64
-	asOf       string
-	unread     bool
+	cause  string
+	asOf   string
+	unread bool
 }
 
 // incidentLinks 这起事件的归并关系：归到的源头（受影响的一起才有）与源头的调查结论，归到它下面的受影响事件（源头才有）
@@ -173,7 +172,7 @@ func (e *Enricher) rootFindingOf(ctx context.Context, root *database.AIOpsIncide
 	if err := json.Unmarshal([]byte(r.Findings), &f); err != nil || f.RootCause.Statement == "" {
 		return nil
 	}
-	return &rootFinding{statement: f.RootCause.Statement, confidence: f.Confidence, asOf: asOfNote(r, root, timeline, e.location)}
+	return &rootFinding{cause: causeForModel(f), asOf: asOfNote(r, root, timeline, e.location)}
 }
 
 // structured 交了结构化结论的报告（旧的文字报告没有）
@@ -243,7 +242,7 @@ func describeLinks(l *incidentLinks, loc *time.Location) string {
 		case f.unread:
 			b.WriteString("源头的调查结论没读到（读库失败），不能据此说源头还没查过。\n")
 		default:
-			fmt.Fprintf(&b, "源头的调查结论（%s）：%s（把握 %.0f%%）\n", f.asOf, f.statement, f.confidence*100)
+			fmt.Fprintf(&b, "源头的调查结论（%s）：%s\n", f.asOf, f.cause)
 		}
 	}
 	if l.rootUnread != "" {

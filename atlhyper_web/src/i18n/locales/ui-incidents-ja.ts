@@ -1,8 +1,8 @@
 /**
  * インシデント（一覧と 1 件）の日本語文言。形は ui-incidents-zh.ts と同じ。
  */
+import { causePartsJa } from "./ui-cause-ja";
 import type { incidentsZh } from "./ui-incidents-zh";
-
 export const incidentsJa: typeof incidentsZh = {
   crumb: "インシデント",
   title: "インシデント",
@@ -104,7 +104,7 @@ export const incidentsJa: typeof incidentsZh = {
     partsSep: "、",
     parts: {
       summary: "要約",
-      rootCause: "根本原因",
+      ...causePartsJa,
       confirmed: "確認済み",
       ruledOut: "除外",
       open: "未確定",

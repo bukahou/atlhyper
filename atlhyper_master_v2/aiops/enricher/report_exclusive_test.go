@@ -20,9 +20,9 @@ func conflictReport(keyed bool) string {
 		}
 		return p + `}`
 	}
-	return `{"summary": "入口不可用", "rootCause": {"statement": "shop/gateway 没有可用的 Pod"},
+	return `{"summary": "入口不可用", "causes": {"direct": {"statement": "shop/gateway 没有可用的 Pod", "entityKey": "", "confidence": 0.9}, "root": {"statement": "", "entityKey": "", "confidence": 0.2}, "gap": "不知道 Pod 为什么起不来"},
   "confirmed": [` + point("gateway-all-failing") + `], "ruledOut": [` + point("gateway-all-failing") + `], "open": [],
-  "proposals": [], "confidence": 0.6}`
+  "proposals": []}`
 }
 
 // 同一个判断不能既证实又排除：标识相同时退回后出现的那一处（按结构，⛔ 不比对正文）；没有标识的也收不下
@@ -58,8 +58,8 @@ func TestReportTool_DistinctKeysAccepted(t *testing.T) {
 	if _, err := newReportTool(box, "", nil, reportCode{}).Call(context.Background(), "cluster-a", allowAll, []byte(raw)); err != nil || box.take() == nil {
 		t.Fatalf("标识不同要收下：%v", err)
 	}
-	dup := `{"summary": "s", "rootCause": {"statement": "r"}, "confirmed": [
-  {"statement": "a", "basis": "b", "key": "k1"}, {"statement": "c", "basis": "d", "key": "k1"}], "ruledOut": [], "open": [], "proposals": [], "confidence": 0.5}`
+	dup := `{"summary": "s", "causes": {"direct": {"statement": "r", "entityKey": "", "confidence": 0.9}, "root": {"statement": "s", "entityKey": "", "confidence": 0.8}, "gap": ""}, "confirmed": [
+  {"statement": "a", "basis": "b", "key": "k1"}, {"statement": "c", "basis": "d", "key": "k1"}], "ruledOut": [], "open": [], "proposals": []}`
 	if _, err := newReportTool(&reportBox{}, "", nil, reportCode{}).Call(context.Background(), "cluster-a", allowAll, []byte(dup)); !errors.Is(err, toolkit.ErrInvalidParams) {
 		t.Errorf("同一栏里同一个标识写两条要退回：%v", err)
 	}

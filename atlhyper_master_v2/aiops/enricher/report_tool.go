@@ -46,6 +46,7 @@ type report struct {
 
 // reportBox 收下一次分析交的报告（同一次分析里交成功一次就收尾），以及交报告之前另交的代码两栏（最后收下的那一份）
 type reportBox struct {
+	lang string // 报告用哪种语言写（拼原因那一段话用；空 = 默认）
 	mu   sync.Mutex
 	got  *report
 	code model.InvestigationCodeColumns
@@ -64,12 +65,13 @@ func (b *reportBox) keepCode(c model.InvestigationCodeColumns) {
 	b.code = c
 }
 
-// keep 收下报告：并进交报告之前收下的代码两栏（没交为空）与后端定位的新旧判断
+// keep 收下报告：并进交报告之前收下的代码两栏（没交为空）与后端定位的新旧判断，补上由两样原因定的几项
 func (b *reportBox) keep(r *report, origin *model.InvestigationCodeOrigin) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	r.InvestigationCodeColumns = b.code
 	r.CodeOrigin = origin
+	r.fillFromCauses(b.lang)
 	b.got = r
 }
 
@@ -78,17 +80,16 @@ var findingLists = []string{"confirmed", "ruledOut", "open"}
 
 // 报告的各栏（退回的每一处属于哪一栏；页面按它说哪一栏不合格）
 const (
-	SectionSummary    = "summary"
-	SectionRootCause  = "rootCause"
-	SectionConfirmed  = "confirmed"
-	SectionRuledOut   = "ruledOut"
-	SectionOpen       = "open"
-	SectionConfidence = "confidence"
-	SectionProposals  = "proposals"        // 建议的条数、标题、理由
-	SectionChange     = "change"           // 建议里能直接执行的改动
-	SectionCodeLocs   = fieldCodeLocations // 代码位置
-	SectionCodeFixes  = fieldCodeFixes     // 代码修改建议
-	SectionStructure  = "structure"        // 结构不合（schema 校验没过，分不出哪一栏）
+	SectionSummary   = "summary"
+	SectionRootCause = "rootCause" // 根本原因；以前的报告里是整个根因
+	SectionConfirmed = "confirmed"
+	SectionRuledOut  = "ruledOut"
+	SectionOpen      = "open"
+	SectionProposals = "proposals"        // 建议的条数、标题、理由
+	SectionChange    = "change"           // 建议里能直接执行的改动
+	SectionCodeLocs  = fieldCodeLocations // 代码位置
+	SectionCodeFixes = fieldCodeFixes     // 代码修改建议
+	SectionStructure = "structure"        // 结构不合（schema 校验没过，分不出哪一栏）
 )
 
 // newReportTool 只给这一次分析用的交报告工具；交成功的报告放进 box（并进交报告之前收下的代码两栏）。
@@ -111,9 +112,10 @@ func newReportTool(box *reportBox, incidentID string, targets TargetChecker, cod
 				delete(s.Properties, field)
 			}
 			text(s, "summary", maxBasis)
-			text(s.Properties["rootCause"], "statement", maxStatement)
+			refineCauses(s)
 			for _, field := range findingLists {
 				arr := s.Properties[field]
+				arrayOnly(arr)
 				arr.Description += fmt.Sprintf("（最多 %d 条；没有就交空数组）", maxFindings)
 				text(arr.Items, "statement", maxStatement)
 				text(arr.Items, "basis", maxBasis)
@@ -121,10 +123,10 @@ func newReportTool(box *reportBox, incidentID string, targets TargetChecker, cod
 				arr.Items.Required = append(arr.Items.Required, "key")
 			}
 			props := s.Properties["proposals"]
+			arrayOnly(props)
 			props.Description += fmt.Sprintf("（最多 %d 条；没有就交空数组）", maxProposals)
 			text(props.Items, "title", maxStatement)
 			text(props.Items, "rationale", maxBasis)
-			s.Properties["confidence"].Description += "（0 到 1 之间的小数）"
 			if change := props.Items.Properties["change"]; change != nil {
 				changeKinds := make([]any, len(model.ReportChangeKinds))
 				for i, k := range model.ReportChangeKinds {
@@ -219,7 +221,7 @@ func checkReport(r *report, clusterID string, targets reportTargets) error {
 	l := &issueList{toolNames: targets.toolNames}
 	add, text := l.add, l.text
 	text(SectionSummary, "summary", r.Summary, maxBasis)
-	text(SectionRootCause, "rootCause.statement", r.RootCause.Statement, maxStatement)
+	checkCauses(l, r.Causes)
 	firstAt := map[string]string{} // 判断的标识 → 第一次出现的位置
 	for i, list := range [][]model.InvestigationPoint{r.Confirmed, r.RuledOut, r.Open} {
 		field := findingLists[i]
@@ -243,9 +245,6 @@ func checkReport(r *report, clusterID string, targets reportTargets) error {
 				firstAt[key] = at
 			}
 		}
-	}
-	if r.Confidence < 0 || r.Confidence > 1 {
-		add(SectionConfidence, "confidence", toolkit.IssueOutOfRange, "要在 0 到 1 之间", strconv.FormatFloat(r.Confidence, 'g', -1, 64))
 	}
 	if len(r.Proposals) > maxProposals {
 		add(SectionProposals, "proposals", toolkit.IssueTooMany, fmt.Sprintf("最多 %d 条（有 %d 条）", maxProposals, len(r.Proposals)), strconv.Itoa(len(r.Proposals)))

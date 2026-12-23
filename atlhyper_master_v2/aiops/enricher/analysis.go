@@ -146,10 +146,10 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		}
 		userPrompt += prompts.BuildReinvestigationNote(req.RequestedBy, req.Note, prev)
 	}
-	userPrompt = e.forModel(userPrompt + e.writingLanguageLine(ctx))
+	box := &reportBox{lang: e.writingLanguage(ctx)}
+	userPrompt = e.forModel(userPrompt + prompts.WritingLanguageLine(box.lang))
 
 	// 3. 调用 ai.AIService.Analyze（多轮 Tool Calling；模型调用 submit_report 交报告即收尾）
-	box := &reportBox{}
 	run, code := e.reportCodeFor(ev)
 	result, err := e.aiService.Analyze(ctx, &ai.AnalyzeRequest{
 		ClusterID:  incident.ClusterID,
@@ -291,7 +291,7 @@ func (e *Enricher) previousConclusion(ctx context.Context, ev *incidentEvidence)
 	if r == nil {
 		return nil, nil
 	}
-	prev := &prompts.PreviousConclusion{At: asOfNote(r, ev.incident, ev.timeline, e.location), RootCause: r.RootCauseAnalysis, Confidence: -1}
+	prev := &prompts.PreviousConclusion{At: asOfNote(r, ev.incident, ev.timeline, e.location), Cause: "根因：" + r.RootCauseAnalysis}
 	if r.Findings == "" {
 		return prev, nil
 	}
@@ -299,7 +299,7 @@ func (e *Enricher) previousConclusion(ctx context.Context, ev *incidentEvidence)
 	if err := json.Unmarshal([]byte(r.Findings), &f); err != nil {
 		return nil, fmt.Errorf("报告 %d 的结论: %w", r.ID, err)
 	}
-	prev.RootCause, prev.Confidence = f.RootCause.Statement, f.Confidence
+	prev.Cause = causeLineForModel(f)
 	for _, p := range f.Open {
 		prev.Open = append(prev.Open, p.Statement)
 	}

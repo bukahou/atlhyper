@@ -18,6 +18,8 @@ func TestErrorIncident(t *testing.T) {
 		return reportsOf{list: []*database.AIReport{{ID: 7, Role: "analysis", CreatedAt: at, Findings: findings, Proposals: proposals}}}
 	}
 	const root = `{"summary":"s","rootCause":{"statement":"r"},"confirmed":[],"ruledOut":[],"open":[],"confidence":0.9`
+	const twoCauses = `{"summary":"s","causes":{"direct":{"statement":"a","entityKey":"","confidence":0.9,"clear":true},"root":{"statement":"","entityKey":"","confidence":0.3,"clear":false},"gap":"g"},` +
+		`"rootCause":{"statement":"a b"},"confirmed":[],"ruledOut":[],"open":[],"confidence":0.3}`
 	cases := []struct {
 		name    string
 		reports reportsOf
@@ -28,6 +30,8 @@ func TestErrorIncident(t *testing.T) {
 		{"还没查过", reportsOf{}, true, model.ErrorIncidentView{Investigation: "none"}},
 		{"查完，有方案", report(root+"}", `[{"title":"改","rationale":"r"}]`), true, model.ErrorIncidentView{Investigation: "done", ConfidencePct: 90, HasFix: true}},
 		{"查完，只有代码修改建议", report(root+`,"codeFixes":[{"key":"k","path":"a.go"}]}`, `[]`), true, model.ErrorIncidentView{Investigation: "done", ConfidencePct: 90, HasFix: true}},
+		{"查完，只查清了直接原因", report(twoCauses, `[]`), true, model.ErrorIncidentView{Investigation: "done", ConfidencePct: 30, CauseKind: "direct", CausePct: 90}},
+		{"没有读结论的权限：查清了哪一样也不给", report(twoCauses, `[]`), false, model.ErrorIncidentView{Investigation: "hidden"}},
 		{"查完，没有改法", report(root+"}", `[]`), true, model.ErrorIncidentView{Investigation: "done", ConfidencePct: 90}},
 	}
 	for _, c := range cases {

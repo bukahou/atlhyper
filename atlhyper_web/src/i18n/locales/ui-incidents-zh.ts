@@ -3,7 +3,7 @@
  */
 import type { components } from "@/types/api.gen";
 import type { ViewErrorCode } from "@/lib/view-error";
-
+import { causePartsZh } from "./ui-cause-zh";
 type Schemas = components["schemas"];
 
 export const incidentsZh = {
@@ -113,7 +113,7 @@ export const incidentsZh = {
     // 报告的各栏（后端给的栏名，前端只翻成话）
     parts: {
       summary: "总结",
-      rootCause: "根因",
+      ...causePartsZh,
       confirmed: "证实了",
       ruledOut: "排除了",
       open: "还不确定",

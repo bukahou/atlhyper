@@ -72,8 +72,8 @@ func TestCodeFindings_AcceptsAndFills(t *testing.T) {
 	code.origin = origin
 	box := &reportBox{}
 	// 交报告的参数里没有新旧判断与代码两栏：写了按结构不合退回
-	withOrigin := strings.Replace(goodReport, `"confidence": 0.8`, `"confidence": 0.8, "codeOrigin": {"fingerprint": "ffffffffffffffff", "origin": {"verdict": "preexisting"}}`, 1)
-	withCode := strings.Replace(goodReport, `"confidence": 0.8`, `"confidence": 0.8, "codeLocations": [`+goodLocation+`], "codeFixes": []`, 1)
+	withOrigin := strings.Replace(goodReport, `"open": []`, `"open": [], "codeOrigin": {"fingerprint": "ffffffffffffffff", "origin": {"verdict": "preexisting"}}`, 1)
+	withCode := strings.Replace(goodReport, `"open": []`, `"open": [], "codeLocations": [`+goodLocation+`], "codeFixes": []`, 1)
 	for name, raw := range map[string]string{"新旧判断": withOrigin, "代码两栏": withCode} {
 		if _, err := newReportTool(box, "", nil, code).Call(context.Background(), "c1", allowAll, []byte(raw)); !errors.Is(err, toolkit.ErrInvalidParams) {
 			t.Errorf("交报告时写了%s：%v", name, err)
