@@ -129,34 +129,34 @@ func (s *TelemetryGapSource) check() {
 }
 
 func telemetryGapAlert(clusterID string, state telemetrygap.State) alert.Alert {
-	how, summary := alert.TelemetryGapNoData, "没有新的监控数据进来"
+	how, summary := alert.TelemetryGapNoData, alert.SummaryTelemetryNoData
 	if state.QueryFailed {
-		how, summary = alert.TelemetryGapQueryFailed, "监控数据查不出来"
+		how, summary = alert.TelemetryGapQueryFailed, alert.SummaryTelemetryFailed
 	}
-	return alert.Alert{
+	a := alert.Alert{
 		Fingerprint: alert.TelemetryGapFingerprint(clusterID),
 		Source:      alert.SourceTelemetry,
 		ClusterID:   clusterID,
 		Severity:    alert.SeverityHigh,
 		Status:      alert.StatusFiring,
 		Kind:        alert.KindFiring,
-		Title:       "监控数据断了",
-		Summary:     summary,
 		Details:     map[string]string{alert.DetailTelemetryGap: how},
 		StartsAt:    state.LastDataAt,
 	}
+	a.Say(alert.SummaryFacts{Code: summary})
+	return a.Named()
 }
 
 func telemetryBackAlert(clusterID string, at time.Time) alert.Alert {
-	return alert.Alert{
+	a := alert.Alert{
 		Fingerprint: alert.TelemetryGapFingerprint(clusterID),
 		Source:      alert.SourceTelemetry,
 		ClusterID:   clusterID,
 		Severity:    alert.SeverityHigh,
 		Status:      alert.StatusResolved,
 		Kind:        alert.KindResolved,
-		Title:       "监控数据断了",
-		Summary:     "监控数据又有了",
 		EndsAt:      &at,
 	}
+	a.Say(alert.SummaryFacts{Code: alert.SummaryTelemetryBack})
+	return a.Named()
 }

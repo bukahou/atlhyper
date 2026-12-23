@@ -44,7 +44,11 @@ func TestWritingLanguageFollowsSetting(t *testing.T) {
 	if !strings.HasSuffix(ja.UserPrompt, "用日本語写，技术术语、对象名与命令保留原文。") || !strings.Contains(zh.UserPrompt, "用中文写") {
 		t.Errorf("深度分析的语言行：\n%s\n---\n%s", ja.UserPrompt[len(ja.UserPrompt)-120:], zh.UserPrompt[len(zh.UserPrompt)-120:])
 	}
-	if ja.SystemPrompt != zh.SystemPrompt {
+	en := analysis(fixedLanguage{lang: "en"})
+	if !strings.HasSuffix(en.UserPrompt, "用English写，技术术语、对象名与命令保留原文。") {
+		t.Errorf("深度分析没有要求用英文写：\n%s", en.UserPrompt[len(en.UserPrompt)-120:])
+	}
+	if ja.SystemPrompt != zh.SystemPrompt || en.SystemPrompt != zh.SystemPrompt {
 		t.Error("系统提示词随语言变了")
 	}
 	if failed := analysis(fixedLanguage{err: context.DeadlineExceeded}); !strings.Contains(failed.UserPrompt, "用中文写") {

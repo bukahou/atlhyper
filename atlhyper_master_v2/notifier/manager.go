@@ -32,6 +32,8 @@ type Config struct {
 	PublicURL string
 	// Location 通知里时间的显示时区（由 MASTER_TIMEZONE 解析而来）；nil = UTC
 	Location *time.Location
+	// Language 此刻用哪种语言写（后台写作语言的设置）；nil = 默认语言
+	Language template.LanguageSource
 
 	HeartbeatCheckInterval time.Duration // 心跳检测间隔；0 = 30 秒
 	HeartbeatOfflineAfter  time.Duration // 心跳多久没更新算离线；0 = 60 秒
@@ -77,7 +79,7 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 	if location == nil {
 		location = time.UTC
 	}
-	renderer, err := template.NewAlertRenderer(publicURL, location)
+	renderer, err := template.NewAlertRenderer(publicURL, location, cfg.Language)
 	if err != nil {
 		return nil, err
 	}

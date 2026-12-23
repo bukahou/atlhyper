@@ -2,6 +2,6 @@
 {{range .Items}}
 - {{.Head}}
   {{.Brief}}{{if .Link}}
-  事件详情: {{.Link}}{{end}}
+  {{$.LinkLabel}}: {{.Link}}{{end}}
 {{end}}{{if .Omitted}}
-另有 {{.Omitted}} 条未列出{{end}}
+{{.Omitted}}{{end}}

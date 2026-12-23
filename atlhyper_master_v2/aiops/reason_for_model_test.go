@@ -4,12 +4,13 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // 交给模型的原因码：K8s 自己的原因名原样，AtlHyper 自己的码写「说法（原码）」；给人的说法不变（阳性对照）
 func TestReasonForModel_KeepsK8sNamesAndExplainsOwnCodes(t *testing.T) {
 	own := map[string]bool{"RecentCrash": true, "NotReady": true, aiops.ReasonPodTerminating: true}
-	for code, human := range aiops.ContainerReasonWords() {
+	for code, human := range aiops.ContainerReasonWords(wording.Chinese) {
 		for _, signal := range []string{aiops.SignalContainerCrash, aiops.SignalNotReady} {
 			want := code
 			if own[code] {

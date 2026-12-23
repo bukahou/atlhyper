@@ -3,40 +3,27 @@
 // 读的人（与把它写进正文的模型）看到的是「节点 node-1」「容器异常」「运行在」，不是实体键与代码名
 package aiops
 
-// entityTypeLabel 实体类型的叫法
-var entityTypeLabel = map[string]string{
-	"pod":         "Pod",
-	"node":        "节点",
-	"service":     "服务",
-	"ingress":     "入口",
-	"deployment":  "Deployment",
-	"statefulset": "StatefulSet",
-	"daemonset":   "DaemonSet",
-	"job":         "Job",
-	"cronjob":     "CronJob",
-	"configmap":   "ConfigMap",
-	"secret":      "Secret",
-	// 变更时间线里设置的修改关联的对象
-	"host":            "对外域名",
-	"alert_condition": "告警条件",
-	"detector":        "自带检测",
-	"setting":         "设置",
-}
+import "AtlHyper/atlhyper_master_v2/wording"
 
 // IsKnownEntityType 实体键里的类型是不是 AtlHyper 认得的那几种（K8s 内置的工作负载、配置与 AtlHyper 自己的对象）；
 // 不是的多半是自定义资源
 func IsKnownEntityType(entityType string) bool {
-	_, ok := entityTypeLabel[entityType]
+	_, ok := wording.Of(wording.Default).Words.EntityTypes[entityType]
 	return ok
 }
 
 // DescribeEntity 实体键 → 「类型 命名空间/名字」（节点等集群级对象不带命名空间）；不是实体键时原样返回
 func DescribeEntity(entityKey string) string {
+	return DescribeEntityIn(wording.Of(wording.Default), entityKey)
+}
+
+// DescribeEntityIn 同 DescribeEntity，用一种语言写
+func DescribeEntityIn(c *wording.Copy, entityKey string) string {
 	ns, typ, name := SplitEntityKey(entityKey)
 	if typ == "" {
 		return entityKey
 	}
-	label, ok := entityTypeLabel[typ]
+	label, ok := c.Words.EntityTypes[typ]
 	if !ok {
 		label = typ
 	}

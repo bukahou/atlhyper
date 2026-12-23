@@ -129,32 +129,32 @@ func heartbeatOfflineAlert(agent agentmodel.AgentInfo, now time.Time) alert.Aler
 	if !agent.LastHeartbeat.IsZero() {
 		details[alert.DetailLastHeartbeat] = agent.LastHeartbeat.UTC().Format(time.RFC3339)
 	}
-	return alert.Alert{
+	a := alert.Alert{
 		Fingerprint: alert.HeartbeatFingerprint(agent.ClusterID),
 		Source:      alert.SourceHeartbeat,
 		ClusterID:   agent.ClusterID,
 		Severity:    alert.SeverityCritical,
 		Status:      alert.StatusFiring,
 		Kind:        alert.KindFiring,
-		Title:       "Agent 离线",
-		Summary:     "Agent 心跳超时，可能已离线或网络异常",
 		Details:     details,
 		StartsAt:    now,
 	}
+	a.Say(alert.SummaryFacts{Code: alert.SummaryAgentOffline})
+	return a.Named()
 }
 
 func heartbeatRecoveredAlert(clusterID string, now time.Time) alert.Alert {
-	return alert.Alert{
+	a := alert.Alert{
 		Fingerprint: alert.HeartbeatFingerprint(clusterID),
 		Source:      alert.SourceHeartbeat,
 		ClusterID:   clusterID,
 		Severity:    alert.SeverityCritical,
 		Status:      alert.StatusResolved,
 		Kind:        alert.KindResolved,
-		Title:       "Agent 离线",
-		Summary:     "Agent 心跳已恢复",
 		EndsAt:      &now,
 	}
+	a.Say(alert.SummaryFacts{Code: alert.SummaryAgentBack})
+	return a.Named()
 }
 
 // runPeriodically 立即跑一次，之后按间隔跑，直到 stopCh 关闭；退出时关闭 done

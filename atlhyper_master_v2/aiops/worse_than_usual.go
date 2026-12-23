@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/wording"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -79,11 +80,8 @@ func ParseWorseThanUsual(stored string) *WorseThanUsual {
 	return u
 }
 
-var usualUnitWords = map[UsualUnit][2]string{ // 是哪一项、数后面的单位
-	UsualMs: {"P95", " 毫秒"}, UsualPercent: {"错误率", "%"}, UsualPerMinute: {"每分钟请求数", " 个"}, UsualPer5Min: {"5 分钟的错误日志", " 条"},
-}
-
-func (u *WorseThanUsual) amount(v float64) string {
+// number 一个数写成几位：零与不小于 10 的写整数，错误率不到 1% 写两位，其余写一位
+func (u *WorseThanUsual) number(v float64) string {
 	digits := 0
 	switch size := math.Abs(v); {
 	case size == 0:
@@ -96,29 +94,34 @@ func (u *WorseThanUsual) amount(v float64) string {
 	if strings.Contains(n, ".") {
 		n = strings.TrimRight(strings.TrimRight(n, "0"), ".")
 	}
-	return n + usualUnitWords[u.Unit][1]
+	return n
 }
 
 // Words 几个数写成话：「P95 480 毫秒，平时：前 7 天这个时候最高 240 毫秒，变差之前的几小时 230 毫秒」
-func (u *WorseThanUsual) Words() string {
-	what, extreme := usualUnitWords[u.Unit][0], "最高"
-	if u.Unit == UsualPerMinute {
-		extreme = "至少"
-	}
+func (u *WorseThanUsual) Words() string { return u.WordsIn(wording.Of(wording.Default)) }
+
+// WordsIn 同 Words，用一种语言写
+func (u *WorseThanUsual) WordsIn(c *wording.Copy) string {
+	t, unit := &c.Summary, string(u.Unit)
 	if u.Now == nil {
-		return what + "比平时差"
+		return wording.Fill(t.WorseOnly, "item", t.WorseItem[unit])
 	}
+	amount := func(v float64) string { return wording.Fill(t.WorseAmount[unit], "v", u.number(v)) }
 	var usual []string
 	if u.SameTime != nil {
-		usual = append(usual, fmt.Sprintf("前 %d 天这个时候%s %s", u.Days, extreme, u.amount(*u.SameTime)))
+		extreme := t.WorseHighest
+		if u.Unit == UsualPerMinute {
+			extreme = t.WorseLowest
+		}
+		usual = append(usual, wording.Fill(extreme, "days", u.Days, "v", amount(*u.SameTime)))
 	}
 	if u.Earlier != nil {
-		usual = append(usual, "变差之前的几小时 "+u.amount(*u.Earlier))
+		usual = append(usual, wording.Fill(t.WorseEarlier, "v", amount(*u.Earlier)))
 	}
-	return what + " " + u.amount(*u.Now) + "，平时：" + strings.Join(usual, "，")
+	return wording.Fill(t.WorseThan, "now", wording.Fill(t.WorseNow[unit], "v", u.number(*u.Now)), "usual", strings.Join(usual, t.WorseSep))
 }
 
-// LastingWords 几个数，与到 at 为止有多久了
-func (u *WorseThanUsual) LastingWords(at time.Time) string {
-	return fmt.Sprintf("%s；已经 %s，还没好", u.Words(), spanWords(at.Sub(u.Since)))
+// LastingWordsIn 几个数，与到 at 为止有多久了
+func (u *WorseThanUsual) LastingWordsIn(c *wording.Copy, at time.Time) string {
+	return wording.Fill(c.Summary.WorseLasting, "worse", u.WordsIn(c), "span", spanWords(c, at.Sub(u.Since)))
 }

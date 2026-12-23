@@ -2,6 +2,7 @@ package model
 
 import (
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // PlanTakenOver 对象被谁、在什么时候接管了（定义在 aiops：事件时间线里方案那几条也带它）
@@ -21,28 +22,23 @@ const (
 // PlanTakenKinds 全部几种（规格的枚举与它一致）
 var PlanTakenKinds = []string{PlanTakenByWriter, PlanTakenByCommand, PlanTakenByReplaced, PlanTakenByHPA, PlanTakenByArgo, PlanTakenByArgoUnknown}
 
-// PlanTakenOverText 写成一句（给模型看、写进通知）；at 是已写成当地时刻的 At，不知道时为空串。nil 为空串
+// PlanTakenOverText 写成一句（给模型看）；at 是已写成当地时刻的 At，不知道时为空串。nil 为空串
 func PlanTakenOverText(t *PlanTakenOver, at string) string {
+	return PlanTakenOverTextIn(wording.Of(wording.Default), t, at)
+}
+
+// PlanTakenOverTextIn 同 PlanTakenOverText，用一种语言写（通知）
+func PlanTakenOverTextIn(c *wording.Copy, t *PlanTakenOver, at string) string {
 	if t == nil {
 		return ""
 	}
+	text, ok := c.Words.PlanTakenOver[t.Kind]
+	if !ok {
+		return c.Words.PlanTakenOverElse
+	}
 	when := ""
 	if at != "" {
-		when = "在 " + at + " "
+		when = wording.Fill(c.Words.PlanTakenOverWhen, "at", at)
 	}
-	switch t.Kind {
-	case PlanTakenByWriter:
-		return t.By + " " + when + "改过同一个字段"
-	case PlanTakenByCommand:
-		return "AtlHyper 的另一条指令 " + t.By + " " + when + "改过同一个字段"
-	case PlanTakenByReplaced:
-		return "对象" + when + "被删掉重建"
-	case PlanTakenByHPA:
-		return "归 HPA " + t.By + " 管"
-	case PlanTakenByArgo:
-		return "归 Argo 应用 " + t.By + " 管（自动同步或自动纠偏）"
-	case PlanTakenByArgoUnknown:
-		return "归 Argo 应用 " + t.By + " 管，同步策略认不准，按归它管"
-	}
-	return "接管的原因未登记"
+	return wording.Fill(text, "by", t.By, "when", when)
 }

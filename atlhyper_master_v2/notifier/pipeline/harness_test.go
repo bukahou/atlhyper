@@ -161,7 +161,7 @@ func newHarness(t *testing.T) *harness {
 }
 
 func (h *harness) newPipeline() *AlertPipeline {
-	renderer, err := template.NewAlertRenderer("", nil)
+	renderer, err := template.NewAlertRenderer("", nil, nil)
 	if err != nil {
 		h.t.Fatal(err)
 	}

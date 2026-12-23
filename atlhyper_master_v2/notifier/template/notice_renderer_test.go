@@ -9,16 +9,20 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
+
+// zh 中文的文案
+var zh = wording.Of(wording.Chinese)
 
 // 每种说明都有自己的句子与中文说法（新加一种而忘了写，这里会失败）
 func TestNoticeTextCoversEveryKind(t *testing.T) {
 	for _, kind := range aiops.ActivityKinds {
 		n := &alert.Notice{Kind: kind, Details: map[string]string{alert.NoticeDetailActor: "Alice", alert.NoticeDetailTo: "Bob", alert.NoticeDetailPlanTitle: "调大内存"}}
-		if sentence := NoticeSentence(n); sentence == string(kind) || sentence == "" {
+		if sentence := NoticeSentence(zh, n); sentence == string(kind) || sentence == "" {
 			t.Errorf("%s 没有句子", kind)
 		}
-		if text := NoticeKindText(kind); text == string(kind) {
+		if text := NoticeKindText(zh, kind); text == string(kind) {
 			t.Errorf("%s 没有中文说法", kind)
 		}
 	}
@@ -27,22 +31,22 @@ func TestNoticeTextCoversEveryKind(t *testing.T) {
 // 方案失败分两种：下发就失败，与观察期满没达标又改不回去
 func TestNoticeSentencePlanFailed(t *testing.T) {
 	n := &alert.Notice{Kind: aiops.ActivityPlanFailed, Details: map[string]string{alert.NoticeDetailPlanTitle: "重启", alert.NoticeDetailPlanCode: model.PlanCodeCommandFailed}}
-	if got := NoticeSentence(n); got != "方案「重启」下发失败" {
+	if got := NoticeSentence(zh, n); got != "方案「重启」下发失败" {
 		t.Errorf("下发失败: %s", got)
 	}
 	n.Details[alert.NoticeDetailPlanCode] = model.PlanCodeCriteriaNotMet
-	if got := NoticeSentence(n); !strings.Contains(got, "没达标") || !strings.Contains(got, "改不回去") {
+	if got := NoticeSentence(zh, n); !strings.Contains(got, "没达标") || !strings.Contains(got, "改不回去") {
 		t.Errorf("没达标: %s", got)
 	}
 	n.Details[alert.NoticeDetailPlanCode] = model.PlanCodeTooFewRequests
-	if got := NoticeSentence(n); !strings.Contains(got, "请求太少") || strings.Contains(got, "没达标") {
+	if got := NoticeSentence(zh, n); !strings.Contains(got, "请求太少") || strings.Contains(got, "没达标") {
 		t.Errorf("数据不够不是没达标: %s", got)
 	}
 }
 
 // 发往 Slack 时人名与留言里的控制字符被转义；配了对外地址时带事件链接
 func TestRenderNoticeSlack(t *testing.T) {
-	r, err := NewAlertRenderer("https://atlhyper.example.com", nil)
+	r, err := NewAlertRenderer("https://atlhyper.example.com", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +68,7 @@ func TestRenderNoticeSlack(t *testing.T) {
 
 // 说明类消息正文里的主体与方案改的对象写成「类型 命名空间/名字」，不出实体键
 func TestRenderNotice_BodyEntitiesDescribed(t *testing.T) {
-	r, err := NewAlertRenderer("", nil)
+	r, err := NewAlertRenderer("", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,20 +94,20 @@ func TestRenderNotice_BodyEntitiesDescribed(t *testing.T) {
 // 同一起事件几份方案的结果：标题那句带上改动类型，分得开
 func TestNoticeSentenceNamesPlanChange(t *testing.T) {
 	n := &alert.Notice{Kind: aiops.ActivityPlanSucceeded, Details: map[string]string{alert.NoticeDetailPlanTitle: "调大内存", alert.NoticeDetailPlanChange: model.ChangeSetResources}}
-	if got := NoticeSentence(n); got != "方案「调大内存」（改 CPU / 内存）观察期满，指标达标" {
+	if got := NoticeSentence(zh, n); got != "方案「调大内存」（改 CPU / 内存）观察期满，指标达标" {
 		t.Errorf("达标: %s", got)
 	}
 	n.Details[alert.NoticeDetailPlanChange] = model.ChangeScale
-	if got := NoticeSentence(n); got != "方案「调大内存」（调副本数）观察期满，指标达标" {
+	if got := NoticeSentence(zh, n); got != "方案「调大内存」（调副本数）观察期满，指标达标" {
 		t.Errorf("调副本数: %s", got)
 	}
 	// 指标达标与指令执行没有分开说：没有回执的不写成执行完成
 	n.Details[alert.NoticeDetailPlanExecution] = model.PlanExecCurrentValue
-	if got := NoticeSentence(n); !strings.Contains(got, "指标达标；指令：没有执行回执") {
+	if got := NoticeSentence(zh, n); !strings.Contains(got, "指标达标；指令：没有执行回执") {
 		t.Errorf("没有回执: %s", got)
 	}
 	n.Kind, n.Details[alert.NoticeDetailPlanExecution] = aiops.ActivityPlanRolledBack, model.PlanExecConfirmed
-	if got := NoticeSentence(n); !strings.Contains(got, "已改回原值；改回去的指令：Agent 回报执行成功") {
+	if got := NoticeSentence(zh, n); !strings.Contains(got, "已改回原值；改回去的指令：Agent 回报执行成功") {
 		t.Errorf("已改回: %s", got)
 	}
 }

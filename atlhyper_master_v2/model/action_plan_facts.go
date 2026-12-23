@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // PlanFacts 三件事分开说，⛔ 不互相代替：指令执行没有（凭什么知道的）、指标达标没有、事件的恢复能不能算它的作用。
@@ -182,17 +183,6 @@ func (p *ActionPlan) recoveryState(r aiops.IncidentRecovery, changedAt time.Time
 
 // 三件事写成短句（给模型看；页面按码取中日文）
 var (
-	planExecTexts = map[string]string{
-		PlanExecPending:      "还没有结果",
-		PlanExecConfirmed:    "Agent 回报执行成功",
-		PlanExecObserved:     "没有执行回执，但看到了下发之后新起的 Pod",
-		PlanExecCurrentValue: "没有执行回执，只看到对象现值与它要设的相同（也可能是别处改成了同样的值）",
-		PlanExecUnknown:      "没有执行回执，不知道执行没有",
-		PlanExecConflicting:  "收到两份相反的回执，不知道执行没有",
-		PlanExecNotExecuted:  "没有执行",
-		PlanExecVerified:     "有人核实过，实际生效了",
-		PlanExecVerifiedNot:  "有人核实过，实际没生效",
-	}
 	planCriteriaTexts = map[string]string{
 		PlanCriteriaWaiting:  "还在观察",
 		PlanCriteriaMet:      "达标",
@@ -207,19 +197,22 @@ var (
 	}
 )
 
-// PlanExecText 一条指令执行没有的说法
-func PlanExecText(state string) string { return planExecTexts[state] }
+// PlanExecText 一条指令执行没有的说法（给模型看）；没有这个状态为空串
+func PlanExecText(state string) string { return PlanExecTextIn(wording.Of(wording.Default), state) }
+
+// PlanExecTextIn 同 PlanExecText，用一种语言写
+func PlanExecTextIn(c *wording.Copy, state string) string { return c.Words.PlanExecutions[state] }
 
 // Text 三件事写成一行；没执行过的为空串
 func (f PlanFacts) Text() string {
 	if f.Execution == "" {
 		return ""
 	}
-	out := "指令：" + planExecTexts[f.Execution]
+	out := "指令：" + PlanExecText(f.Execution)
 	if t := planCriteriaTexts[f.Criteria]; t != "" {
 		out += "；指标：" + t
 	}
-	if t := planExecTexts[f.Rollback]; t != "" {
+	if t := PlanExecText(f.Rollback); t != "" {
 		out += "；改回去的指令：" + t
 	}
 	if t := planRecoveryTexts[f.Recovery]; t != "" {

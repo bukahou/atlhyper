@@ -37,7 +37,7 @@ func heartbeatItem() Item {
 
 func mustRenderer(t *testing.T, publicURL string) *AlertRenderer {
 	t.Helper()
-	renderer, err := NewAlertRenderer(publicURL, nil)
+	renderer, err := NewAlertRenderer(publicURL, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestFormatDuration(t *testing.T) {
 		{-time.Minute, "不到 1 分钟"},
 	}
 	for _, c := range cases {
-		if got := formatDuration(c.d); got != c.want {
+		if got := formatDuration(zh, c.d); got != c.want {
 			t.Errorf("formatDuration(%v) = %q，期望 %q", c.d, got, c.want)
 		}
 	}
@@ -251,7 +251,7 @@ func TestAlertRenderer_DisplayTimezone(t *testing.T) {
 	if err != nil {
 		t.Skip("运行环境没有时区库")
 	}
-	renderer, err := NewAlertRenderer("", tokyo)
+	renderer, err := NewAlertRenderer("", tokyo, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -101,11 +101,12 @@ func (r *report) fillFromCauses(lang string) {
 }
 
 // causeWords 把两样原因拼成一段话用的说法，按写作语言（prompts.WritingLanguages 里的都要有）
-type causeWords struct{ direct, directUnclear, root, rootUnclear, likely, gap string }
+type causeWords struct{ direct, directUnclear, root, rootUnclear, likely, gap, stop string }
 
 var causeWordsByLanguage = map[string]causeWords{
-	"zh": {direct: "直接原因：", directUnclear: "直接原因还不确定", root: "根本原因：", rootUnclear: "根本原因还不确定", likely: "（最可能：%s）", gap: "还差："},
-	"ja": {direct: "直接の原因：", directUnclear: "直接の原因はまだ不明", root: "根本原因：", rootUnclear: "根本原因はまだ不明", likely: "（最も可能性が高いもの：%s）", gap: "足りない情報："},
+	"zh": {direct: "直接原因：", directUnclear: "直接原因还不确定", root: "根本原因：", rootUnclear: "根本原因还不确定", likely: "（最可能：%s）", gap: "还差：", stop: "。"},
+	"ja": {direct: "直接の原因：", directUnclear: "直接の原因はまだ不明", root: "根本原因：", rootUnclear: "根本原因はまだ不明", likely: "（最も可能性が高いもの：%s）", gap: "足りない情報：", stop: "。"},
+	"en": {direct: "Direct cause: ", directUnclear: "Direct cause still uncertain", root: "Root cause: ", rootUnclear: "Root cause still uncertain", likely: " (most likely: %s)", gap: "Still missing: ", stop: ". "},
 }
 
 // combinedCause 两样原因写成一段话：存进 rootCause 与旧的根因列，给只认一段话的地方（对外接口、旧的列、再次调查时带的结论）。
@@ -129,7 +130,7 @@ func combinedCause(c model.InvestigationCauses, lang string) string {
 	if gap := trimSentence(c.Gap); gap != "" {
 		parts = append(parts, w.gap+gap)
 	}
-	return strings.Join(parts, "。") + "。"
+	return strings.TrimSpace(strings.Join(parts, w.stop) + w.stop)
 }
 
 // trimSentence 去掉首尾空白与句末的句号（拼接时统一加）

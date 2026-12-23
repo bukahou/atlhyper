@@ -1,8 +1,10 @@
 package atlhyper_master_v2
 
 import (
+	"context"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/writinglang"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -11,10 +13,11 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // notifierConfig 通知模块的配置：告警来源读哪里、自带检测里只发告警的几项开没开
-func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine, store datahub.Store, detectors *detector.SwitchService, telemetry *telemetrygap.Memory, location *time.Location) notifier.Config {
+func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine, store datahub.Store, detectors *detector.SwitchService, telemetry *telemetrygap.Memory, location *time.Location, language *writinglang.Settings) notifier.Config {
 	return notifier.Config{
 		Repos:                  notifyPipelineRepos(db, engine),
 		SMTP:                   db.NotifySMTP,
@@ -22,6 +25,7 @@ func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine,
 		Agents:                 store,
 		PublicURL:              cfg.Server.PublicURL,
 		Location:               location,
+		Language:               func() wording.Language { return backgroundLanguage(language) },
 		HeartbeatCheckInterval: cfg.DataHub.HeartbeatExpire / 2,
 		HeartbeatOfflineAfter:  cfg.DataHub.HeartbeatExpire,
 		HeartbeatEnabled:       func() bool { return detectors.Enabled(model.DetectorAgentOffline) },
@@ -29,4 +33,14 @@ func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine,
 		TelemetryGapEnabled:    func() bool { return detectors.Enabled(model.DetectorTelemetryGap) },
 		K8sEventCheckInterval:  cfg.EventAlert.CheckInterval,
 	}
+}
+
+// writingLanguageTimeout 读后台写作语言的时限：通知在管道的协程里写，等不起
+const writingLanguageTimeout = 5 * time.Second
+
+// backgroundLanguage 此刻的后台写作语言；读不到按默认语言
+func backgroundLanguage(settings *writinglang.Settings) wording.Language {
+	ctx, cancel := context.WithTimeout(context.Background(), writingLanguageTimeout)
+	defer cancel()
+	return settings.Language(ctx)
 }

@@ -36,7 +36,7 @@ func headerValue(t *testing.T, message, name string) string {
 func TestBuildMailMessage_SubjectEncodedPerRFC2047(t *testing.T) {
 	notifier := NewEmailNotifier(testEmailConfig("smtp.example.com", 587))
 	subject := "[prod] 高 · shop/deployment/api · 风险持续偏高"
-	message := notifier.buildMailMessage(subject, "第一行\n第二行", time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC))
+	message := notifier.buildMailMessage(&Message{Subject: subject, Body: "第一行\n第二行", Language: "ja"}, time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC))
 
 	head, body, found := strings.Cut(message, "\r\n\r\n")
 	if !found {
@@ -59,6 +59,9 @@ func TestBuildMailMessage_SubjectEncodedPerRFC2047(t *testing.T) {
 	if headerValue(t, message, "To") != "a@example.com, b@example.com" || headerValue(t, message, "From") != "ops@example.com" {
 		t.Errorf("收发件人头不对：\n%s", head)
 	}
+	if headerValue(t, message, "Content-Language") != "ja" {
+		t.Errorf("正文的语言没有写进头部：\n%s", head)
+	}
 	if headerValue(t, message, "Content-Transfer-Encoding") != "base64" {
 		t.Errorf("正文应按 base64 传输：\n%s", head)
 	}
@@ -76,7 +79,7 @@ func TestBuildMailMessage_SubjectEncodedPerRFC2047(t *testing.T) {
 // 主题里的换行不能变成新的邮件头
 func TestBuildMailMessage_SubjectCannotInjectHeaders(t *testing.T) {
 	notifier := NewEmailNotifier(testEmailConfig("smtp.example.com", 587))
-	message := notifier.buildMailMessage("标题\r\nBcc: attacker@example.com", "正文", time.Now())
+	message := notifier.buildMailMessage(&Message{Subject: "标题\r\nBcc: attacker@example.com", Body: "正文"}, time.Now())
 	head, _, _ := strings.Cut(message, "\r\n\r\n")
 	for _, line := range strings.Split(head, "\r\n") {
 		if strings.HasPrefix(strings.ToLower(line), "bcc:") {
@@ -88,7 +91,7 @@ func TestBuildMailMessage_SubjectCannotInjectHeaders(t *testing.T) {
 func TestBuildMailMessage_FromFallsBackToSMTPUser(t *testing.T) {
 	config := testEmailConfig("smtp.example.com", 587)
 	config.FromAddress = ""
-	message := NewEmailNotifier(config).buildMailMessage("s", "b", time.Now())
+	message := NewEmailNotifier(config).buildMailMessage(&Message{Subject: "s", Body: "b"}, time.Now())
 	if headerValue(t, message, "From") != "ops@example.com" {
 		t.Errorf("没填发件人时应使用 SMTP 账号")
 	}

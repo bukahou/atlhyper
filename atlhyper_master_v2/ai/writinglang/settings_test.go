@@ -8,11 +8,14 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 type memSettings struct{ rows map[string]*database.Setting }
 
-func (m *memSettings) Get(_ context.Context, key string) (*database.Setting, error) { return m.rows[key], nil }
+func (m *memSettings) Get(_ context.Context, key string) (*database.Setting, error) {
+	return m.rows[key], nil
+}
 func (m *memSettings) Set(_ context.Context, s *database.Setting) error {
 	if m.rows == nil {
 		m.rows = map[string]*database.Setting{}
@@ -26,7 +29,7 @@ func TestWritingLanguageSettings(t *testing.T) {
 	store := &memSettings{}
 	s := NewWritingLanguageSettings(store)
 	v, err := s.View(context.Background())
-	if err != nil || v.Language != "zh" || v.Default != "zh" || !slices.Equal(v.Options, []string{"zh", "ja"}) {
+	if err != nil || v.Language != "zh" || v.Default != "zh" || !slices.Equal(v.Options, []string{"zh", "ja", "en"}) {
 		t.Fatalf("默认：%+v %v", v, err)
 	}
 	v, err = s.Set(context.Background(), "ja", 7)
@@ -45,5 +48,11 @@ func TestWritingLanguageSettings(t *testing.T) {
 	store.rows[settingKey].Value = `"xx"`
 	if _, err := s.Current(context.Background()); err == nil {
 		t.Error("库里的值认不出时报错（调用方按默认语言写并留痕）")
+	}
+	if lang := s.Language(context.Background()); lang != wording.Chinese {
+		t.Errorf("认不出时通知按默认语言写：%s", lang)
+	}
+	if _, err := s.Set(context.Background(), "en", 7); err != nil || s.Language(context.Background()) != wording.English {
+		t.Errorf("改成英文之后通知用英文写：%v", err)
 	}
 }
