@@ -10,8 +10,8 @@ import (
 )
 
 // 一个大一点的集群存多大、合一次多久：每小时 200 个接口、每个 40 个请求，60 条服务之间的调用、120 组调用一侧。
-// 7 天的合起来平时约 0.2 秒、压缩后约 5 MB；这里的上限放宽到 3 秒、20 MB
-func TestSizeAndSpeed(t *testing.T) {
+// 7 天的合起来平时约 0.2 秒（只打出来看：机器慢、开着竞态检测时会慢几十倍）、压缩后约 5 MB，上限 20 MB
+func TestSizeOfAWeek(t *testing.T) {
 	rng := rand.New(rand.NewPCG(3, 4))
 	stats := func(n int) apm.RequestStats {
 		spans := make([]fakeSpan, n)
@@ -66,7 +66,7 @@ func TestSizeAndSpeed(t *testing.T) {
 	week := 7 * 24 / float64(hours)
 	size, took := float64(stored)*week, time.Duration(float64(readTime+composed)*week)
 	t.Logf("7 天压缩后约 %.1f MB；读出并合出服务、接口、拓扑约 %v", size/1e6, took.Round(time.Millisecond))
-	if size > 20e6 || took > 3*time.Second {
-		t.Errorf("7 天存 %.0f 字节、用 %v", size, took)
+	if size > 20e6 {
+		t.Errorf("7 天存 %.0f 字节", size)
 	}
 }
