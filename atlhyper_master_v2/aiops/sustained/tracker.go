@@ -45,6 +45,8 @@ type Tracker struct {
 type clusterTrack struct {
 	hours  *hourStore
 	tracks map[string]*track
+	// arrivingSince 链路数据从什么时候起一直在往里来；现在没在来为零
+	arrivingSince time.Time
 	// usual 没有在变差的服务平时的样子：服务键 → 按哪个整点算的
 	usual   map[string]*episode
 	resumed []resumed
@@ -93,6 +95,7 @@ func (t *Tracker) Observe(r Round) []Finding {
 	if r.OTel != nil {
 		c.collect(r)
 	}
+	c.watchArriving(r)
 	if r.OTel == nil || r.ServicesStale {
 		c.hold()
 	} else {
@@ -230,7 +233,7 @@ func (c *clusterTrack) judge(r Round) {
 			case KindLogs:
 				v = tr.judgeLogs(u, now, r.At)
 			case KindRequests:
-				if v = tr.judgeRequests(u, now, r.At); v.worse && (!c.tracesArriving(r.OTel, key, r.At) || e == nil && c.lossExplained(tr, v, r)) {
+				if v = tr.judgeRequests(u, now, r.At, c.arrivingSince); v.worse && e == nil && c.lossExplained(tr, v, r) {
 					v = verdict{}
 				}
 			}

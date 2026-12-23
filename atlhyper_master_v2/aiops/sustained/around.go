@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/model_v3/cluster"
 )
 
 // Call 一条「谁来调用谁」：服务之间的调用，或入口转发到服务
@@ -45,20 +44,31 @@ const (
 	movedTimes = 1.5
 )
 
-// tracesArriving 链路数据还在往里来：别的服务刚有新请求。这一小时里只有它一个服务有请求时看不出来，退到看指标还在不在来。
-// 都没有新请求的，分不清是没人访问还是链路那一路断了，不报
-func (c *clusterTrack) tracesArriving(otel *cluster.OTelSnapshot, key string, now time.Time) bool {
-	others := false
-	for k, tr := range c.tracks {
-		if k == key || tr.ring.empty() {
+// watchArriving 记下链路数据从什么时候起一直在往里来：断过（采集器停了、库查不了）的，请求没了要从数据回来之后重新数。
+// 看的是任何一个服务刚有新请求；这一小时里只有一个服务有请求时，看指标还在不在来
+func (c *clusterTrack) watchArriving(r Round) {
+	if r.OTel == nil || r.ServicesStale {
+		c.arrivingSince = time.Time{}
+		return
+	}
+	busy, fresh := 0, false
+	for _, tr := range c.tracks {
+		if tr.ring.empty() {
 			continue
 		}
-		others = true
-		if last := tr.ring[len(tr.ring)-1]; last.latest > 0 && now.Sub(time.Unix(0, last.latest)) <= arriving {
-			return true
-		}
+		busy++
+		last := tr.ring[len(tr.ring)-1]
+		fresh = fresh || last.latest > 0 && r.At.Sub(time.Unix(0, last.latest)) <= arriving
 	}
-	return !others && otel.Freshness != nil && now.Sub(otel.Freshness.MetricsAt) <= arriving
+	if busy <= 1 {
+		fresh = r.OTel.Freshness != nil && r.At.Sub(r.OTel.Freshness.MetricsAt) <= arriving
+	}
+	switch {
+	case !fresh:
+		c.arrivingSince = time.Time{}
+	case c.arrivingSince.IsZero():
+		c.arrivingSince = r.At
+	}
 }
 
 // lossExplained 请求少了是有原因的，不是这个服务出了问题：它自己的 Pod 都没就绪（另有事件）、来调用它的那一头出了问题或也少了、

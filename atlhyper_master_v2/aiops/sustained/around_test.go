@@ -144,6 +144,21 @@ func TestAround_RequestsGone(t *testing.T) {
 	want(t, "刚发布过，之后一个都没有", gone(released), "map[orders:[2]]")
 }
 
+// 采集器断十二分钟、通两分钟，反复几次：请求少的服务在通的那两分钟里还没来得及有请求，不算归零
+func TestAround_CollectorComesAndGoes(t *testing.T) {
+	w := newSteadyWorld("orders", "other")
+	w.pass(70 * time.Minute)
+	for range 5 {
+		w.rate["orders"], w.rate["other"] = 0, 0
+		want(t, "断着", w.pass(12*time.Minute), "map[]")
+		w.rate["other"] = 3
+		want(t, "通了，另一个先有请求", w.pass(time.Minute), "map[]")
+		w.rate["orders"] = 3
+		want(t, "通了", w.pass(time.Minute), "map[]")
+	}
+	want(t, "一直通着", w.pass(time.Hour), "map[]")
+}
+
 // 一直没好的不会因为看久了就当成平时：慢了三十个小时，一直在报；好了才停。主控重启之后也一样
 func TestWorse_IsNotLearnedAsUsual(t *testing.T) {
 	w := newSteadyWorld("orders")

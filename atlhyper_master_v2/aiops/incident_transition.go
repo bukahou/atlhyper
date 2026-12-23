@@ -127,7 +127,7 @@ type IncidentProblem struct {
 	Signal string
 	Reason string
 	// Usual 比平时差的那几个数（持续变差）；别的问题为 nil
-	Usual *WorseThanUsual
+	Usual *WorseThanUsual `json:",omitempty"`
 }
 
 // DetectorTrigger 一项自带检测这一次的判断（通知与时间线用）

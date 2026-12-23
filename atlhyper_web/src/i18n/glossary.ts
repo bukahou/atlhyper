@@ -38,6 +38,8 @@ export const GLOSSARY: GlossaryTerm[] = [
   { zh: "风险分", en: "risk score", also: ["score"], strict: true },
   { zh: "风险", en: "risk" },
   { zh: "进行中", en: "ongoing" },
+  { zh: "平时", en: "usual", note: "和前几天同一时刻、变差之前比的那个数；不写 baseline / normal" },
+  { zh: "比平时差、一直没好", en: "worse than usual", avoid: ["degraded"] },
   { zh: "已回落，确认中", en: "cleared, confirming", note: "指标回到平时，还没确认稳定" },
   { zh: "恢复观察（期）", en: "observation (period)", note: "确认恢复之后再盯的一段" },
   { zh: "复发", en: "recur / come back", avoid: ["relapse"] },
