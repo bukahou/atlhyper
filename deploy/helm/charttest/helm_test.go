@@ -41,6 +41,9 @@ type render struct {
 	upgrade            bool
 }
 
+// helmCommand 渲染用的子命令
+const helmCommand = "template"
+
 // run 渲染；返回标准输出与错误（带 helm 打出来的原因）
 func (r render) run(t *testing.T) (string, error) {
 	t.Helper()
@@ -54,7 +57,7 @@ func (r render) run(t *testing.T) (string, error) {
 	if r.namespace == "" {
 		r.namespace = releaseNS
 	}
-	args := []string{"template", r.release, chartDir, "--namespace", r.namespace}
+	args := []string{helmCommand, r.release, chartDir, "--namespace", r.namespace}
 	set := r.set
 	if !r.bare {
 		set = append(append([]string{}, baseValues...), r.set...)
@@ -72,7 +75,8 @@ func (r render) run(t *testing.T) (string, error) {
 	kubeconfig := os.DevNull
 	if r.cluster != nil {
 		kubeconfig = r.cluster.kubeconfig(t)
-		args = append(args, "--dry-run=server")
+		// 字段对不对由 strictDecoder 核对；假 API 不提供 OpenAPI，较新的 helm 渲染时会去取
+		args = append(args, "--dry-run=server", "--disable-openapi-validation")
 	}
 	if r.upgrade {
 		args = append(args, "--is-upgrade")
