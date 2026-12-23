@@ -16,6 +16,7 @@ const (
 
 // afterRollbackWhy 改回后没法判的原因
 var afterRollbackWhy = map[string]string{
+	PlanCodeLeftTooLong:      "那一段主控没有在看（停了很久，或还原了那时候的备份）",
 	PlanCodeNoData:           "一直没拿到能拿来判断的新数据",
 	PlanCodeTargetReplaced:   "对象又被删掉重建了",
 	PlanCodeTargetMissing:    "对象不在了",

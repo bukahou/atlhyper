@@ -28,6 +28,8 @@ type Restored struct {
 	PreviousDir string `json:"previousDir"`
 	// UndidUnfinished 上次有一次还原换到一半，这次先把它退回去了
 	UndidUnfinished bool `json:"undidUnfinished"`
+	// UnfinishedPlans 备份里批准了、还没结束的方案有几份（见 unfinishedPlans）
+	UnfinishedPlans int `json:"unfinishedPlans"`
 }
 
 // Restore 用备份换掉主控的库。主控须停着；原来的库挪进数据目录里的 before-restore-<时刻>，不删。
@@ -100,8 +102,12 @@ func (r restorer) run(ctx context.Context, req RestoreRequest) (Restored, error)
 	if err != nil {
 		return Restored{}, err
 	}
+	plans, err := unfinishedPlans(ctx, backupDir)
+	if err != nil { // 库已经换好，只是少一句提示
+		log.Warn("没能数出备份里有几份没做完的方案", "dir", backupDir, "err", err)
+	}
 	return Restored{DatabasePath: databasePath, BackupDir: backupDir, Manifest: verified.Manifest,
-		PreviousDir: previous, UndidUnfinished: undid}, nil
+		PreviousDir: previous, UndidUnfinished: undid, UnfinishedPlans: plans}, nil
 }
 
 // lockDataDir 同一个数据目录上同时只做一个还原
