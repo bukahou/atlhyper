@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/metrics"
 )
 
 // rowWords 每个说法代码写成话（给模型读；页面的中文是同一份，见 ui-platform-zh.ts，测试核对）
@@ -59,6 +60,12 @@ var rowWords = map[string]string{
 	"platform.dns.no_endpoints":         "找不到集群的 DNS",
 	"platform.dns.no_domain":            "认不出集群域名",
 	"platform.dns.never_answered":       "从 {since} Agent 启动起，DNS 一次都没答过",
+	"platform.drops.ok":                 "各台丢的包和平时差不多",
+	"platform.drops.more":               "{node} 丢包比平时多：{reason}，最近 {minutes} 分钟 {count} 个，平时多在 {usual} 个以内",
+	"platform.drops.new":                "{node} 开始丢包：{reason}，最近 {minutes} 分钟 {count} 个，平时几乎没有",
+	"platform.drops.learning":           "刚开始采集，还不知道平时丢多少",
+	"platform.drops.partial":            "{node} 没有丢包的数据；别的和平时差不多",
+	"platform.drops.no_data":            "没有新的丢包数据",
 }
 
 // rowNames 四行的叫法
@@ -78,6 +85,17 @@ const (
 // measureWords 磁盘看的是哪个数
 var measureWords = map[string]string{model.DiskMeasureFlush: "刷写", model.DiskMeasureWrite: "写入"}
 
+// dropReasonWords 丢包的原因；没列的是来源自己的写法，照原样给
+var dropReasonWords = map[string]string{metrics.DropPolicyDenied: "被网络策略拒绝", metrics.DropUnsupported: "协议不支持", metrics.DropUnknownTarget: "地址找不到"}
+
+// DropReasonText 丢包的原因写成话
+func DropReasonText(reason string) string {
+	if word := dropReasonWords[reason]; word != "" {
+		return word
+	}
+	return reason
+}
+
 // toneWords 状态的叫法（与页面相同）
 var toneWords = map[model.Tone]string{model.ToneOK: "正常", model.ToneWarn: "留意", model.ToneCrit: "出事", model.ToneUnknown: "不知道"}
 
@@ -88,9 +106,12 @@ func ToneText(tone model.Tone) string { return toneWords[tone] }
 func RowName(key string) string { return rowNames[key] }
 
 // RowText 一行写成话；时刻写成 zone 时区的
-func RowText(row model.PlatformRow, zone *time.Location) string {
-	text := rowWords[row.Text.Code]
-	for name, value := range row.Text.Params {
+func RowText(row model.PlatformRow, zone *time.Location) string { return PhraseText(row.Text, zone) }
+
+// PhraseText 一句话（各行与丢包共用）
+func PhraseText(phrase model.Phrase, zone *time.Location) string {
+	text := rowWords[phrase.Code]
+	for name, value := range phrase.Params {
 		text = strings.ReplaceAll(text, "{"+name+"}", paramText(name, value, zone))
 	}
 	return text
@@ -108,6 +129,8 @@ func paramText(name string, value any, zone *time.Location) string {
 			return unnamedFrom
 		case name == "measure":
 			return measureWords[v]
+		case name == "reason":
+			return DropReasonText(v)
 		case name == "since":
 			if at, err := time.Parse(time.RFC3339, v); err == nil {
 				return at.In(zone).Format("01-02 15:04")

@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
 )
 
 // 一个 DNS 的 Pod 不答：在 DNS 的工作负载上开一起「中」，不升级、不通知；全不答：「严重」，不因为 K8s 说副本够数就封住
@@ -151,6 +152,21 @@ func TestPlatform_UnreachableWhenNodeHasBoth(t *testing.T) {
 		last := created[len(created)-1]
 		if hold := r.engine.CoGroupHold(last.transition.IncidentID); hold.Kind != model.CoGroupKindNode {
 			t.Errorf("归到 %+v", hold)
+		}
+	})
+}
+
+// 每台都在大量丢包、平时没有过：页面上点名，但不开事件、不发通知
+func TestPlatform_PacketDropsOpenNothing(t *testing.T) {
+	inSyncTest(t, func(t *testing.T) {
+		r, w, _ := platformRig(t, "cp-1")
+		w.drops = []metrics.DropReason{{Reason: metrics.DropPolicyDenied, Protocols: []string{"TCP"}, Count: 90000}}
+		r.run(15*time.Minute, tenSeconds)
+		if got := r.transitions(aiops.TransitionCreated); len(got) != 0 || len(r.sent()) != 0 {
+			t.Errorf("开了 %v，发了 %d 条", r.subjectsOf(got), len(r.sent()))
+		}
+		if d := r.platform.View("east").Drops; d == nil || d.Tone != model.ToneWarn {
+			t.Errorf("页面上没有点名：%+v", d)
 		}
 	})
 }

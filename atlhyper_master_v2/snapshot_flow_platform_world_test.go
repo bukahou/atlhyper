@@ -25,6 +25,7 @@ type platformWorld struct {
 	etcdDown map[string]time.Time // 这台的 API server 说 etcd 没过
 	dnsDown  map[string]time.Time // 这台上的 DNS Pod 不答
 	diskSlow map[string]time.Time // 这台的 sda 写入 7.8 秒
+	drops    []metrics.DropReason // 各台最近丢的包（平时看过七天）；nil = 没有采集
 	flushed  bool                 // 采集器采了刷写：diskSlow 那台慢的是刷写（一分钟只刷得成七次），写入平均看着照旧
 }
 
@@ -82,6 +83,12 @@ func (w *platformWorld) attach(snap *cluster.ClusterSnapshot, now time.Time) {
 			}
 		}
 		snap.OTel.MetricsNodes = append(snap.OTel.MetricsNodes, metrics.NodeMetrics{NodeName: n, Timestamp: now.Truncate(30 * time.Second), Disks: []metrics.NodeDisk{disk}})
+	}
+	if w.drops != nil {
+		snap.OTel.PacketDrops = &metrics.PacketDrops{CheckedAt: now, WindowSeconds: 600}
+		for _, n := range w.nodes {
+			snap.OTel.PacketDrops.Nodes = append(snap.OTel.PacketDrops.Nodes, metrics.NodeDrops{Node: n, Known: true, UsualWindows: 1000, Reasons: w.drops})
+		}
 	}
 	snap.Platform = c
 }

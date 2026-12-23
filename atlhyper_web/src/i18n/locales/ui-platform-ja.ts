@@ -14,6 +14,8 @@ export const platformJa = {
   unnamedNode: "コントロールプレーン",
   unnamedFrom: "Agent のノード",
   measures: { flush: "フラッシュ", write: "書き込み" },
+  drops: "パケット破棄",
+  dropReasons: { policy_denied: "ネットワークポリシーで拒否", unsupported_protocol: "非対応のプロトコル", unknown_target: "宛先が見つからない" },
   /** 主控が旧版でこの API がないとき */
   oldMaster: "クラスタの土台：主制御が旧バージョンのため、まだ確認していません",
   tones: { ok: "正常", warn: "注意", crit: "異常", unknown: "不明" },
@@ -68,5 +70,11 @@ export const platformJa = {
     "platform.dns.no_endpoints": "クラスタ DNS が見つかりません",
     "platform.dns.no_domain": "クラスタドメインを特定できません",
     "platform.dns.never_answered": "{since} の Agent 起動以来、DNS が一度も応答していません",
+    "platform.drops.ok": "各ノードのパケット破棄は普段と同じ程度です",
+    "platform.drops.more": "{node} のパケット破棄が普段より多い：{reason}、直近 {minutes} 分で {count} 個（普段はおおむね {usual} 個以内）",
+    "platform.drops.new": "{node} でパケット破棄が始まりました：{reason}、直近 {minutes} 分で {count} 個（普段はほとんどありません）",
+    "platform.drops.learning": "収集を始めたばかりで、普段の量はまだ分かりません",
+    "platform.drops.partial": "{node} にはパケット破棄のデータがありません。ほかは普段と同じ程度です",
+    "platform.drops.no_data": "パケット破棄の新しいデータがありません",
   } as Record<PlatformCode, string>,
 };

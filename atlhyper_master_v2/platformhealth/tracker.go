@@ -95,6 +95,7 @@ func (t *Tracker) Observe(clusterID string, snap *cluster.ClusterSnapshot, recov
 	disk := st.disks.judgeDisk(r, measured)
 
 	st.view, st.observedAt = viewOf(snap, network, disk, etcd, dns), now
+	st.view.Drops = viewDrops(r)
 	if snap.Platform == nil { // 旧版 Agent：磁盘慢只写在页面上，事件检测的结果与以前一样
 		disk = verdict{unknown: true}
 	}
@@ -196,6 +197,9 @@ func (t *Tracker) View(clusterID string) model.PlatformHealth {
 	view := st.view
 	if age := t.now().Sub(st.observedAt); age > checksStaleAfter {
 		view.Tone, view.Rows = model.ToneUnknown, allUnknown(model.NewPhrase(model.PlatformUnknownStale, map[string]any{"minutes": int(age.Minutes())}))
+		if view.Drops != nil {
+			view.Drops = dropsWithoutData()
+		}
 		return view
 	}
 	view.Rows = append([]model.PlatformRow(nil), st.view.Rows...)

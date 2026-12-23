@@ -105,6 +105,7 @@ export const infraData = {
         { key: "etcd", tone: "ok", text: { code: "platform.etcd.ok", params: { ms: 12, count: 3 } }, subject: "", incidentId: "" },
         { key: "dns", tone: "ok", text: { code: "platform.dns.ok", params: { ms: 2, count: 2 } }, subject: "", incidentId: "" },
       ],
+      drops: { tone: "ok", lines: [{ code: "platform.drops.ok", params: {} }] },
     },
   },
   "GET /api/v2/observe/metrics/hardware": {

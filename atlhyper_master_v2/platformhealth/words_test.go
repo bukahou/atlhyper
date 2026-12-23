@@ -6,6 +6,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,6 +47,21 @@ func TestRowWords_SameAsPage(t *testing.T) {
 		slices.Sort(b)
 		if !slices.Equal(a, b) {
 			t.Errorf("%s：中文的参数 %v、日文 %v", code, a, b)
+		}
+	}
+}
+
+// 参数里的几个词，与页面的中文相同
+func TestParamWords_SameAsPage(t *testing.T) {
+	raw, err := os.ReadFile("../../atlhyper_web/src/i18n/locales/ui-platform-zh.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, words := range []map[string]string{measureWords, dropReasonWords} {
+		for key, word := range words {
+			if !strings.Contains(string(raw), key+`: "`+word+`"`) {
+				t.Errorf("页面里没有 %s：%s", key, word)
+			}
 		}
 	}
 }

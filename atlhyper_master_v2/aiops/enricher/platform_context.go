@@ -1,5 +1,5 @@
 // atlhyper_master_v2/aiops/enricher/platform_context.go
-// 集群底层（节点之间、磁盘写入、etcd、集群 DNS）进调查上下文：节点与入口的事件带上最近一次判断的四行；
+// 集群底层（节点之间、磁盘写入、etcd、集群 DNS）进调查上下文：节点与入口的事件带上最近一次判断的四行与各节点的丢包；
 // 底层出事带出的一组，写明节点那一起出的是什么问题
 package enricher
 
@@ -80,7 +80,27 @@ func (p platformEvidence) describe(location *time.Location) string {
 	for _, row := range p.view.Rows {
 		fmt.Fprintf(&b, "- %s：%s，%s\n", platformhealth.RowName(row.Key), platformhealth.ToneText(row.Tone), platformhealth.RowText(row, location))
 	}
+	describeDrops(&b, p.view.Drops, location)
 	return strings.TrimSuffix(b.String(), "\n")
+}
+
+// describeDrops 丢包：比平时多的带上协议，并写明它答不了什么；没有采集时不写
+func describeDrops(b *strings.Builder, drops *model.PlatformDrops, location *time.Location) {
+	if drops == nil {
+		return
+	}
+	lines := make([]string, len(drops.Lines))
+	for i, line := range drops.Lines {
+		lines[i] = platformhealth.PhraseText(line, location)
+		if i < len(drops.Items) && drops.Items[i].More && len(drops.Items[i].Protocols) > 0 {
+			lines[i] += "（" + strings.Join(drops.Items[i].Protocols, "、") + "）"
+		}
+	}
+	fmt.Fprintf(b, "- 丢包：%s，%s", platformhealth.ToneText(drops.Tone), strings.Join(lines, "；"))
+	if drops.Tone == model.ToneWarn {
+		b.WriteString("。这是各节点的网络层自己数的，说得出哪台、为什么，说不出是谁发给谁；平时也一直有少量丢包，没列的不用当线索")
+	}
+	b.WriteString("\n")
 }
 
 // describePlatformGroup 「一台节点出事时一起出的几起」：节点那一起出的是集群底层的问题

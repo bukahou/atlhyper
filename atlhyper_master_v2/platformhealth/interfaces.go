@@ -8,6 +8,7 @@
 //   - disk.go     — 磁盘写入（要记着过线多久、平时多快）
 //   - etcd.go     — 每个 API server 背后的 etcd
 //   - dns.go      — 集群 DNS
+//   - drops.go    — 各节点丢的包，和平时比（只作证据，不判成出事）
 //   - tracker.go  — 各集群最近一次的判断；查不到的那一会儿接着用上一次的；归组认哪台节点
 package platformhealth
 

@@ -10,14 +10,17 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-type fakePlatform struct{ asked []string }
+type fakePlatform struct {
+	asked []string
+	drops *model.PlatformDrops
+}
 
 func (f *fakePlatform) PlatformHealth(_ context.Context, clusterID string) model.PlatformHealth {
 	f.asked = append(f.asked, clusterID)
 	return model.PlatformHealth{FromNode: "node-1", Tone: model.ToneCrit, Rows: []model.PlatformRow{
 		{Key: model.PlatformRowNodeNetwork, Tone: model.ToneCrit, Text: model.NewPhrase(model.PlatformNetworkBroken, map[string]any{"node": "node-2", "from": "node-1"})},
 		{Key: model.PlatformRowDNS, Tone: model.ToneUnknown, Text: model.NewPhrase(model.PlatformDNSNoDomain, nil)},
-	}}
+	}, Drops: f.drops}
 }
 
 // 入口事件：后台分析、深度分析的上下文多一节「集群底层现在怎样」，不知道的照实写；别的事件不带、也不去问
@@ -46,6 +49,28 @@ func TestContextHasPlatform(t *testing.T) {
 	plain.incident.Subject, plain.incident.Source = "shop/deployment/checkout", "detected"
 	if pc, f := build(plain); pc.Platform != "" || len(f.asked) != 0 {
 		t.Errorf("工作负载的事件不带这一节：%q %v", pc.Platform, f.asked)
+	}
+}
+
+// 丢包：比平时多的写哪台、为什么、什么协议，并说清它答不了「谁到谁」；没有采集时一句都不写
+func TestContextHasPacketDrops(t *testing.T) {
+	describe := func(drops *model.PlatformDrops) string {
+		view := (&fakePlatform{drops: drops}).PlatformHealth(t.Context(), "c1")
+		return platformEvidence{view: &view}.describe(time.UTC)
+	}
+	usual := int64(0)
+	more := model.NewPhrase(model.PlatformDropsNew, map[string]any{"node": "node-2", "reason": "policy_denied", "minutes": 10, "count": 57})
+	got := describe(&model.PlatformDrops{Tone: model.ToneWarn, Lines: []model.Phrase{more}, Items: []model.PlatformDropItem{{Node: "node-2", Reason: "policy_denied", Protocols: []string{"TCP"}, Count: 57, Usual: &usual, More: true}}})
+	for _, want := range []string{"- 丢包：留意，node-2 开始丢包：被网络策略拒绝，最近 10 分钟 57 个，平时几乎没有（TCP）", "说不出是谁发给谁"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("应有「%s」：\n%s", want, got)
+		}
+	}
+	if fine := describe(&model.PlatformDrops{Tone: model.ToneOK, Lines: []model.Phrase{model.NewPhrase(model.PlatformDropsOK, nil)}}); !strings.HasSuffix(fine, "\n- 丢包：正常，各台丢的包和平时差不多") {
+		t.Errorf("%s", fine)
+	}
+	if none := describe(nil); strings.Contains(none, "丢包") {
+		t.Errorf("%s", none)
 	}
 }
 

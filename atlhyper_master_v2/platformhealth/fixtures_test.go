@@ -28,6 +28,7 @@ type lab struct {
 	flush                         bool                          // 采集器采了刷写
 	noMetrics                     map[string]bool               // 这台的节点指标没来
 	metricsAt                     time.Time                     // 非零：节点指标停在这一刻
+	drops                         *metrics.PacketDrops          // nil = 没有这一段
 	streak                        map[string]int
 	since                         map[string]time.Time
 }
@@ -57,7 +58,7 @@ func (l *lab) count(key string, bad bool) (int, *time.Time) {
 func (l *lab) snapshot() *cluster.ClusterSnapshot {
 	begin := l.now.Add(-time.Hour)
 	checks := &cluster.PlatformChecks{CheckedAt: l.now, StartedAt: begin, FromNode: l.from}
-	snap := &cluster.ClusterSnapshot{FetchedAt: l.now.Add(5 * time.Second), Platform: checks, OTel: &cluster.OTelSnapshot{}}
+	snap := &cluster.ClusterSnapshot{FetchedAt: l.now.Add(5 * time.Second), Platform: checks, OTel: &cluster.OTelSnapshot{PacketDrops: l.drops}}
 	endpoint := func(set map[string]cluster.EndpointCheck, name string, base cluster.EndpointCheck) cluster.EndpointCheck {
 		c := base
 		c.OK, c.LatencyMs, c.LastOKAt = true, 4, &begin
