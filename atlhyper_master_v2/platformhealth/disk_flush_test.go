@@ -100,6 +100,19 @@ func TestDiskFlush_LostWhileStalled(t *testing.T) {
 	}
 }
 
+// 本来就刷得不多的盘，卡过之后又刷得成、每次都很快：就是好了，不说成「现在没有新的读数」
+func TestDiskFlush_RecoversWithFewFlushes(t *testing.T) {
+	l := newLab(t, "node-1", "node-1", "node-2")
+	l.flushes["node-1/sda"] = &metrics.DiskFlush{AwaitMs: 0.4, PerMinute: 11}
+	l.step(4)
+	l.flushes["node-1/sda"] = &metrics.DiskFlush{AwaitMs: 7798, PerMinute: 7}
+	l.expect(l.step(3), fault(node("node-1"), aiops.PlatformWriteStalled, critical))
+	l.flushes["node-1/sda"] = &metrics.DiskFlush{AwaitMs: 0.4, PerMinute: 6}
+	l.expect(l.step(1))
+	l.step(8)
+	l.expectRow(diskRow, model.ToneOK, model.PlatformDiskOK)
+}
+
 // 偶尔一轮没有刷写：那一轮不改看写入，过线的时长也不重数
 func TestDiskFlush_OneRoundMissing(t *testing.T) {
 	l := newLab(t, "node-1", "node-1", "node-2")

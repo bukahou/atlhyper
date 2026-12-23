@@ -126,7 +126,13 @@ func (d *diskState) counts(at time.Time, m measured) bool {
 	if !m.few {
 		return true
 	}
-	return d != nil && d.measure == m.measure && m.ms >= model.DiskWriteCriticalMs && (d.faulted || (d.isFast() && at.Sub(d.readAt) <= diskReadingGap))
+	if d == nil || d.measure != m.measure {
+		return false
+	}
+	if d.faulted && m.measure == model.DiskMeasureFlush && m.ms < model.DiskWriteHighMs { // 刷得成、也不慢了：本来就刷得不多的盘好了
+		return true
+	}
+	return m.ms >= model.DiskWriteCriticalMs && (d.faulted || (d.isFast() && at.Sub(d.readAt) <= diskReadingGap))
 }
 
 // observe 记下这一次的读数
