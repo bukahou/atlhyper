@@ -22,9 +22,9 @@ func LabelPath(path []LinkPathStep) {
 	}
 }
 
-// RootLongBefore 比源头晚这么久以上才坏的，自己也通知。一件事往外扩散，先后多半在几十分钟以内；隔了一小时以上，
+// RootLongBefore 比源头晚这么久以上才坏的，自己也通知。一件事往外扩散，先后多半在十来分钟以内；隔了十五分钟以上，
 // 源头那条通知早已看过、处理过，后来又坏了什么不在里面，就算真是同一个原因也值得再说一声
-const RootLongBefore = time.Hour
+const RootLongBefore = 15 * time.Minute
 
 // IncidentLink 受影响事件归到源头事件
 type IncidentLink struct {

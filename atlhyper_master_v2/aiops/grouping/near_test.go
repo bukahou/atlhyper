@@ -18,8 +18,8 @@ func TestGroup_Near(t *testing.T) {
 			t.Errorf("%s 归到 %q、近处的 %q，要 db、%q", id, got.RootIncidentID, got.NearIncidentID, want)
 		}
 	}
-	links = Group([]Candidate{at("db", 0), at("orders", 10*time.Minute), at("cart", 50*time.Minute)}, graph)
+	links = Group([]Candidate{at("db", 0), at("orders", 5*time.Minute), at("cart", 14*time.Minute)}, graph)
 	if got := links["cart"]; got.RootIncidentID != "db" || got.NearIncidentID != "" {
-		t.Errorf("一小时之内坏的不另给近处的: %+v", got)
+		t.Errorf("一刻钟之内坏的不另给近处的: %+v", got)
 	}
 }

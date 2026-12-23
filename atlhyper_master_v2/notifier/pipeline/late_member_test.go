@@ -8,12 +8,12 @@ import (
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
 
-// 源头早就开着、说过了，隔了一小时以上才坏的：照样归在它下面，但自己也通知一次，写上源头；几十分钟以内坏的照旧由源头说
+// 源头早就开着、说过了，隔了一刻钟以上才坏的：照样归在它下面，但自己也通知一次，写上源头；前后脚坏的照旧由源头说
 func TestLateMemberSpeaksForItself(t *testing.T) {
 	for _, tc := range []struct {
 		after time.Duration
 		speak bool
-	}{{40 * time.Minute, false}, {70 * time.Minute, true}} {
+	}{{12 * time.Minute, false}, {16 * time.Minute, true}} {
 		h := newHarness(t)
 		h.addReceiver("值班频道")
 		h.setIncidentState("db", "incident")
