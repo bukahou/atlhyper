@@ -73,3 +73,25 @@ func TestRegisterFirstCluster_NotRepeatedAfterUnregister(t *testing.T) {
 		t.Error("删掉登记后令牌应当仍然作废")
 	}
 }
+
+// 起来时已经有登记（人先在页面上登记过，或还原了旧库）、之后被删掉：安装包给的令牌同样不能因为重启又登记上
+func TestRegisterFirstCluster_NotRegisteredAfterExistingRemoved(t *testing.T) {
+	for name, id := range map[string]string{"登记的就是这个集群": "shop", "登记的是别的集群": "prod"} {
+		t.Run(name, func(t *testing.T) {
+			db, ctx := openTestDB(t), context.Background()
+			registerCluster(t, db, id, id)
+			if got := registerFirst(t, db, firstCluster("shop", "hash-1")); got != repo.FirstClusterExists {
+				t.Fatalf("已有登记应当不动，实际 %v", got)
+			}
+			if err := db.Cluster.Delete(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+			if got := registerFirst(t, db, firstCluster("shop", "hash-1")); got != repo.FirstClusterDoneBefore {
+				t.Errorf("人删掉登记之后不该自动登记，实际 %v", got)
+			}
+			if found, _ := db.Cluster.GetByTokenHash(ctx, "hash-1"); found != nil {
+				t.Error("令牌不该因为重启又能用")
+			}
+		})
+	}
+}

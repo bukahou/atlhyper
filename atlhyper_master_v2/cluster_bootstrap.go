@@ -43,7 +43,7 @@ func registerFirstCluster(ctx context.Context, db *database.DB, dialect database
 	case repo.FirstClusterRegistered:
 		log.Info("首次登记集群完成", "cluster", cluster.ClusterID)
 	case repo.FirstClusterDoneBefore:
-		log.Warn("首次登记做过之后登记被删掉了，不再自动登记：要重新接入请在「设置 → 集群」里登记并签发令牌", "cluster", cluster.ClusterID)
+		log.Warn("以前有过的集群登记被删掉了，不再自动登记：要重新接入请在「设置 → 集群」里登记并签发令牌", "cluster", cluster.ClusterID)
 	default:
 		log.Info("已有集群登记，首次登记的设置不起作用", "cluster", cluster.ClusterID)
 	}
