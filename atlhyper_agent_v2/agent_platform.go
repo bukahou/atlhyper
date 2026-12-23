@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/sdk/impl/netcheck"
 	"AtlHyper/atlhyper_agent_v2/service"
 	"AtlHyper/atlhyper_agent_v2/service/platformcheck"
+	"AtlHyper/common/selfresource"
 )
 
 // resolverPath 容器的 DNS 设置：集群域名与 DNS 的地址从这里认
@@ -21,6 +22,7 @@ func newPlatformChecks(k8sClient sdkpkg.K8sClient, agent config.AgentConfig) (se
 		return nil, fmt.Errorf("集群底层的检查: %w", err)
 	}
 	return platformcheck.NewService(platformrepo.NewProbeRepository(client), platformcheck.Options{
-		PodNamespace: agent.PodNamespace, PodName: agent.PodName, Resolver: platformcheck.ReadResolver(resolverPath),
+		PodNamespace: selfresource.K8sNamespaceOr(agent.PodNamespace), PodName: selfresource.K8sPodNameOr(agent.PodName),
+		Resolver: platformcheck.ReadResolver(resolverPath),
 	}), nil
 }
