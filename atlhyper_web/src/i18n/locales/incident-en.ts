@@ -21,7 +21,7 @@ export const enIncidentDetail: IncidentDetailTranslations = {
     lineNoTime: "Not enough evidence here: “{source}” {state}.",
     note: "Until collection is back, this incident stays in its current state (it won’t open, escalate, clear or close as deleted). Alerts may come later than usual.",
     sources: {
-      pods: "Pod list", replicasets: "ReplicaSet list", events: "Kubernetes events", jobs: "Job list", nodes: "Node list",
+      pods: "Pod list", replicasets: "ReplicaSet list", events: "Kubernetes events", jobs: "Job list", cronjobs: "CronJob list", nodes: "Node list",
       services: "Service list", ingresses: "Ingress list", apm_services: "Service statistics", logs: "Log summary", runtime: "Runtime",
       node_metrics: "Node metrics", ingress_slo: "Ingress SLO",
     },

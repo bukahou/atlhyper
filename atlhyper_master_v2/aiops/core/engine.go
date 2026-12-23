@@ -189,6 +189,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 	if !e.detectorOn(model.DetectorJobFailed) {
 		deterministicResults = withoutMetric(deterministicResults, baseline.JobFailedMetric, keepOpen)
 	}
+	deterministicResults = append(deterministicResults, e.heldCronFailures(clusterID, snap, detectAt.Unix())...)
 	// Enhanced: OTel 确定性异常（APM 高错误率/高延迟、日志错误尖峰）
 	// otel==nil 时函数内部直接 return nil，不影响 Basic 层
 	otelDeterministic := baseline.ExtractOTelDeterministicAnomalies(otel)

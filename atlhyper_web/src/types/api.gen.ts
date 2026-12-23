@@ -7531,7 +7531,7 @@ export interface components {
             recentCrashStableSeconds?: number;
             /** @description 容器出问题：这一次崩溃之前这么久里还崩过的（近期第二次起），不提前结束、照旧算满 recentCrashSeconds */
             recentCrashRepeatSeconds?: number;
-            /** @description Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算） */
+            /** @description Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算）；定时任务建的 Job 不按它，一直算到这个定时任务下一次成功 */
             jobFailedWindowSeconds?: number;
             /** @description Agent 失联：心跳超过这么久没更新 */
             offlineSeconds?: number;
@@ -9671,7 +9671,7 @@ export interface components {
              * @description 哪一路：K8s 的取采集器类别名；apm_services 服务统计 / logs 日志概要 / runtime 运行时 / node_metrics 节点指标 / ingress_slo 入口 SLO
              * @enum {string}
              */
-            source: "pods" | "replicasets" | "events" | "jobs" | "nodes" | "services" | "ingresses" | "apm_services" | "logs" | "runtime" | "node_metrics" | "ingress_slo";
+            source: "pods" | "replicasets" | "events" | "jobs" | "cronjobs" | "nodes" | "services" | "ingresses" | "apm_services" | "logs" | "runtime" | "node_metrics" | "ingress_slo";
             /**
              * @description reused 这一轮沿用上一份 / not_collected 这一轮没采到
              * @enum {string}

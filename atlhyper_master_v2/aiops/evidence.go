@@ -158,7 +158,7 @@ var subjectSources = map[string][]EvidenceSource{
 	"statefulset": {cluster.StaleKindPods, cluster.StaleKindEvents, cluster.StaleKindNodes},
 	"daemonset":   {cluster.StaleKindPods, cluster.StaleKindEvents, cluster.StaleKindNodes},
 	"pod":         {cluster.StaleKindPods, cluster.StaleKindEvents, cluster.StaleKindNodes},
-	"cronjob":     {cluster.StaleKindPods, cluster.StaleKindJobs, cluster.StaleKindEvents, cluster.StaleKindNodes},
+	"cronjob":     {cluster.StaleKindPods, cluster.StaleKindJobs, cluster.StaleKindCronJobs, cluster.StaleKindEvents, cluster.StaleKindNodes},
 	"job":         {cluster.StaleKindPods, cluster.StaleKindJobs, cluster.StaleKindEvents, cluster.StaleKindNodes},
 	"service":     {SourceAPMServices, SourceLogs, SourceRuntime, cluster.StaleKindPods},
 	"node":        {cluster.StaleKindNodes, SourceNodeMetrics},

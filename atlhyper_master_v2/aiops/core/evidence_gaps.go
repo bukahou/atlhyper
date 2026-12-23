@@ -11,9 +11,9 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// evidenceKinds 状态机判断要看的 K8s 几类（采集器类别名）：Pod 的异常与归属、事件、Job、节点，判对象在不在用的 Service、Ingress
+// evidenceKinds 状态机判断要看的 K8s 几类（采集器类别名）：Pod 的异常与归属、事件、Job 与定时任务、节点，判对象在不在用的 Service、Ingress
 var evidenceKinds = []string{
-	cluster.StaleKindPods, cluster.StaleKindReplicaSets, cluster.StaleKindEvents, cluster.StaleKindJobs,
+	cluster.StaleKindPods, cluster.StaleKindReplicaSets, cluster.StaleKindEvents, cluster.StaleKindJobs, cluster.StaleKindCronJobs,
 	cluster.StaleKindNodes, cluster.StaleKindServices, cluster.StaleKindIngresses,
 }
 

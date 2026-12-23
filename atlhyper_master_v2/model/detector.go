@@ -84,7 +84,7 @@ type DetectorParams struct {
 	// 这一次崩溃之前这么久里还崩过的（近期第二次起），不提前结束、照旧算满 RecentCrashSeconds
 	RecentCrashRepeatSeconds int `json:"recentCrashRepeatSeconds,omitempty"`
 	// Job 失败
-	JobFailedWindowSeconds int `json:"jobFailedWindowSeconds,omitempty"` // 判定失败后这么久内算（之后留在历史里的不算）
+	JobFailedWindowSeconds int `json:"jobFailedWindowSeconds,omitempty"` // 判定失败后这么久内算（之后留在历史里的不算）；定时任务建的算到它下一次成功
 	// Agent 失联
 	OfflineSeconds int `json:"offlineSeconds,omitempty"` // 心跳超过这么久没更新算失联
 	// 从外面打不开
