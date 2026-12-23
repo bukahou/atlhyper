@@ -1,0 +1,52 @@
+/**
+ * 「持续变差」的说法：原因码（中文与后端 aiops.ReasonWords 逐条相同，后端测试核对），与证据里那几个数怎么写成一句
+ */
+import type { WorseCopy } from "@/types/i18n-incident";
+
+export const usualReasonsZh: Record<string, string> = {
+  above_usual: "比平时高很多，一直没降",
+  no_requests: "一个请求都没有",
+  few_requests: "只剩一小部分",
+};
+
+export const usualReasonsJa: Record<string, string> = {
+  above_usual: "普段より大幅に高いまま",
+  no_requests: "リクエストが 1 件も来ない",
+  few_requests: "普段のごく一部だけ",
+};
+
+export const usualReasonsEn: Record<string, string> = {
+  above_usual: "far above usual and not coming down",
+  no_requests: "no requests at all",
+  few_requests: "only a fraction of the usual",
+};
+
+export const worseZh: WorseCopy = {
+  now: { ms: "P95 {v}", percent: "错误率 {v}%", per_minute: "每分钟 {v} 个请求", per_5m: "5 分钟 {v} 条错误日志" },
+  sentence: "{now}；平时：{usual}；从 {since} 起一直没好",
+  notYet: "从 {since} 起比平时差，还没好（最近的数还没读到）",
+  high: "前 {days} 天这个时候最高 {v}",
+  low: "前 {days} 天这个时候至少 {v}",
+  earlier: "变差之前的几小时 {v}",
+  sep: "，",
+};
+
+export const worseJa: WorseCopy = {
+  now: { ms: "P95 {v}", percent: "エラー率 {v}%", per_minute: "毎分 {v} リクエスト", per_5m: "5 分間のエラーログ {v} 件" },
+  sentence: "{now}。普段：{usual}。{since} から元に戻っていません",
+  notYet: "{since} から普段より悪いまま（最新の値はまだ取得できていません）",
+  high: "過去 {days} 日のこの時間帯は最大 {v}",
+  low: "過去 {days} 日のこの時間帯は少なくとも {v}",
+  earlier: "悪化する前の数時間は {v}",
+  sep: "、",
+};
+
+export const worseEn: WorseCopy = {
+  now: { ms: "P95 {v}", percent: "Error rate {v}%", per_minute: "{v} requests per minute", per_5m: "{v} error logs in 5 min" },
+  sentence: "{now}. Usually {usual}. Not back to normal since {since}",
+  notYet: "Worse than usual since {since}; no recent reading yet",
+  high: "at most {v} at this time over the last {days} {days|day|days}",
+  low: "at least {v} at this time over the last {days} {days|day|days}",
+  earlier: "{v} in the hours before it got worse",
+  sep: ", ",
+};

@@ -29,6 +29,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/atlhyper_master_v2/datahub"
+	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/atlhyper_master_v2/notifier"
@@ -98,6 +99,7 @@ type flowMaster struct {
 	platform   *platformhealth.Tracker
 	telemetry  *telemetrygap.Memory
 	conditions *alertcond.Service // 没接时为 nil
+	detectors  *detector.SwitchService
 	stopped    bool
 }
 
@@ -177,6 +179,7 @@ func (r *flowRig) assemble() {
 	m.journal = journal
 	detectors, err := newDetectorSwitches(ctx, db.NotifyDetector, 45*time.Second)
 	r.must(err)
+	m.detectors = detectors
 	m.platform, m.telemetry = platformhealth.NewTracker(), telemetrygap.NewMemory()
 	m.engine = aiopscore.NewEngine(aiopscore.EngineConfig{RecurrenceJournal: journal, Detectors: detectors, Store: m.store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline,
 		IncidentRepo: r.incidents, SLORepo: db.SLO, RiskHistoryRepo: db.AIOpsRiskHistory, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Telemetry: m.telemetry, Releases: recorder, Expected: interruptionSources(db, m.store, recorder)})
@@ -191,6 +194,9 @@ func (r *flowRig) assemble() {
 		m.engine.OnSnapshot(clusterID)
 		recorder.OnSnapshot(clusterID)
 	}})
+	if hours, ok := r.probed.(aiops.ServiceHourReader); ok { // 假集群给得出按小时的统计
+		m.engine.SetServiceHours(hours)
+	}
 	if r.probed != nil {
 		probeSvc := probes.NewProbeService(db.ProbeTarget, db.ProbeOpened, db.SLO, r.probed, m.store)
 		m.engine.SetProbeFailures(probeSvc)

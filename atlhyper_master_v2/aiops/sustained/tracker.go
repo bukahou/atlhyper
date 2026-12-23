@@ -1,0 +1,269 @@
+package sustained
+
+import (
+	"slices"
+	"sync"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/cluster"
+)
+
+// Round 一份快照里要看的
+type Round struct {
+	ClusterID string
+	At        time.Time
+	OTel      *cluster.OTelSnapshot
+	// ServicesStale / LogsStale 这一路是沿用上一份的，或监控数据断着：不收、不判，原来在变差的保持原样
+	ServicesStale, LogsStale bool
+	// Around 服务之间与 K8s 那一侧的情况
+	Around Around
+}
+
+// Finding 一个服务的一种持续变差
+type Finding struct {
+	Entity string // 实体键
+	Kind   Kind
+	Risk   float64
+	Since  time.Time
+	// Held 这一轮判不了（没有新数据），接着用上一次的
+	Held   bool
+	Usual  aiops.WorseThanUsual
+	Reason string // 原因码（aiops.Reason*）
+	Detail string
+	// ModelDetail 交给模型的：同样的数，写明怎么比的
+	ModelDetail string
+}
+
+// Tracker 各集群各服务的变差；只在内存里，主控重启后进行中的由 Resume 放回来
+type Tracker struct {
+	mu       sync.Mutex
+	reader   aiops.ServiceHourReader
+	clusters map[string]*clusterTrack
+}
+
+type clusterTrack struct {
+	hours  *hourStore
+	tracks map[string]*track
+	// arrivingSince 链路数据从什么时候起一直在往里来；现在没在来为零
+	arrivingSince time.Time
+	// usual 没有在变差的服务平时的样子：服务键 → 按哪个整点算的
+	usual   map[string]*episode
+	resumed []resumed
+}
+
+type resumed struct {
+	entity string
+	kind   Kind
+	since  time.Time
+}
+
+// NewTracker reader 为 nil 时什么都不判
+func NewTracker(reader aiops.ServiceHourReader) *Tracker {
+	return &Tracker{reader: reader, clusters: map[string]*clusterTrack{}}
+}
+
+func (t *Tracker) cluster(id string) *clusterTrack {
+	c := t.clusters[id]
+	if c == nil {
+		c = &clusterTrack{hours: newHourStore(id, t.reader), tracks: map[string]*track{}, usual: map[string]*episode{}}
+		t.clusters[id] = c
+	}
+	return c
+}
+
+// Resume 主控启动时放回还在进行的一起事件里的一种：从 since 起变差、还没好。之后照样和那之前的平时比
+func (t *Tracker) Resume(clusterID, entity, metric string, since time.Time) {
+	kind, ok := kindOf(metric)
+	if t == nil || t.reader == nil || !ok {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	c := t.cluster(clusterID)
+	c.resumed = append(c.resumed, resumed{entity, kind, since})
+}
+
+// Observe 收下一份快照，给出现在在持续变差的
+func (t *Tracker) Observe(r Round) []Finding {
+	if t == nil || t.reader == nil {
+		return nil
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	c := t.cluster(r.ClusterID)
+	if r.OTel != nil {
+		c.collect(r)
+	}
+	c.watchArriving(r)
+	if r.OTel == nil || r.ServicesStale {
+		c.hold()
+	} else {
+		c.judge(r)
+	}
+	return c.findings()
+}
+
+// collect 收下各服务这一份的合计；这一份里没有的服务 = 15 分钟里没有请求
+func (c *clusterTrack) collect(r Round) {
+	entity := r.Around.EntityOf
+	seen := map[string]bool{}
+	if !r.ServicesStale {
+		for i := range r.OTel.APMServices {
+			row := &r.OTel.APMServices[i]
+			key := aiops.ServiceKey(row.Namespace, row.Name, row.Environment)
+			c.track(key, entity(key)).ring.push(readingOf(row, r.At))
+			seen[key] = true
+		}
+		for key, tr := range c.tracks {
+			if !seen[key] && len(tr.ring) > 0 {
+				tr.ring.push(reading{at: r.At})
+			}
+		}
+	}
+	if !r.LogsStale && r.OTel.LogsSummary != nil && r.OTel.LogsSummary.ServiceErrors != nil {
+		names := aiops.ServiceKeyIndexOf(r.OTel)
+		for _, tr := range c.tracks {
+			tr.logs, tr.logsAt = 0, r.At
+		}
+		for _, e := range r.OTel.LogsSummary.ServiceErrors {
+			key := names.ResolveReported(e.Namespace, e.Service, e.Environment).Key()
+			if tr := c.track(key, entity(key)); tr != nil {
+				tr.logs, tr.logsAt = float64(e.Count), r.At
+			}
+		}
+	}
+	c.adopt()
+	for key, tr := range c.tracks { // 一小时没有请求、没有错误日志，也没有在变差的：忘掉
+		if !tr.active() && tr.logs == 0 && tr.ring.empty() {
+			delete(c.tracks, key)
+			delete(c.usual, key)
+		}
+	}
+	c.hours.forget(r.At)
+}
+
+func (c *clusterTrack) track(key, entity string) *track {
+	tr := c.tracks[key]
+	if tr == nil {
+		tr = &track{key: key}
+		c.tracks[key] = tr
+	}
+	tr.entity = entity
+	return tr
+}
+
+// adopt 重启前就在变差的，放回它的服务上；服务已经没有请求了的按实体键建一个
+func (c *clusterTrack) adopt() {
+	for _, one := range c.resumed {
+		var tr *track
+		for _, candidate := range c.tracks {
+			if candidate.entity == one.entity && (tr == nil || candidate.key < tr.key) {
+				tr = candidate
+			}
+		}
+		if tr == nil {
+			tr = c.track(one.entity, one.entity)
+		}
+		if tr.kinds[one.kind] == nil {
+			tr.kinds[one.kind] = &episode{since: one.since, lastWorse: one.since, confirmed: true, held: true}
+		}
+	}
+	c.resumed = nil
+}
+
+func (t *track) active() bool {
+	return slices.ContainsFunc(t.kinds[:], func(e *episode) bool { return e != nil })
+}
+
+// empty 看得到的这一小时里一个请求都没有
+func (r ring) empty() bool {
+	return !slices.ContainsFunc(r, func(one reading) bool { return one.n > 0 })
+}
+
+// hold 这一轮判不了：都保持原样
+func (c *clusterTrack) hold() {
+	for _, tr := range c.tracks {
+		for _, e := range tr.kinds {
+			if e != nil {
+				e.held = true
+			}
+		}
+	}
+}
+
+// usualOf 这个服务平时的样子：在变差的只用变差之前的；一个整点算一次
+func (c *clusterTrack) usualOf(key string, e *episode, now time.Time) *usual {
+	before := now
+	if e == nil {
+		if e = c.usual[key]; e == nil {
+			e = &episode{}
+			c.usual[key] = e
+		}
+	} else {
+		before = e.since
+	}
+	// 上一个小时过去十来分钟才备好：一小时里分四段各算一次，备好了就用得上
+	if slot := now.Unix() / 900; e.usual == nil || e.usualFor != slot {
+		e.usual, e.usualFor = c.hours.usualAt(key, now, before), slot
+	}
+	return e.usual
+}
+
+// judge 各服务各种判一遍
+func (c *clusterTrack) judge(r Round) {
+	for key, tr := range c.tracks {
+		if len(tr.ring) == 0 {
+			tr.ring.push(reading{at: r.At}) // 只有日志的
+		}
+		last := tr.ring[len(tr.ring)-1]
+		now := tr.traffic()
+		for kind := range kindCount {
+			if last.at.Before(r.At) && kind != KindLogs {
+				continue // 与上一份是同一次查询的
+			}
+			e := tr.kinds[kind]
+			u := c.usualOf(key, e, r.At)
+			var v verdict
+			switch kind {
+			case KindErrors:
+				v = tr.judgeErrors(u, now)
+			case KindLatency:
+				v = tr.judgeLatency(u, now)
+			case KindLogs:
+				v = tr.judgeLogs(u, now, r.At)
+			case KindRequests:
+				if v = tr.judgeRequests(u, now, r.At, c.arrivingSince); v.worse && e == nil && c.lossExplained(tr, v, r) {
+					v = verdict{}
+				}
+			}
+			tr.kinds[kind] = e.step(v, r.At)
+		}
+	}
+	c.explain(r)
+}
+
+// findings 现在要报的，按实体与种类排好
+func (c *clusterTrack) findings() []Finding {
+	var out []Finding
+	for _, tr := range c.tracks {
+		for kind, e := range tr.kinds {
+			if e == nil || !e.confirmed || e.quiet || e.explained {
+				continue
+			}
+			f := Finding{Entity: tr.entity, Kind: Kind(kind), Since: e.since, Held: e.held, Risk: riskFloor, Usual: e.last.usual}
+			if e.last.ok {
+				f.Risk = min(riskTop, riskFloor+(riskTop-riskFloor)*max(e.last.times-1, 0)/3)
+			}
+			f.Usual.Unit, f.Usual.Since = unitOfKind[kind], e.since // 重启后还没重新判过的没有数，只说从什么时候起
+			if f.Kind == KindErrors && f.Usual.Now != nil && *f.Usual.Now >= ManyErrorsPercent {
+				f.Risk = riskHigh
+			}
+			describe(&f)
+			out = append(out, f)
+		}
+	}
+	slices.SortFunc(out, compareFindings)
+	raiseTogether(out)
+	return out
+}

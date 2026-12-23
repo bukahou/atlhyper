@@ -98,11 +98,7 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		if d := transition.Detector; d != nil {
 			return openingAlert(transition, policy, alert.KindFiring, detectorCrossed(d))
 		}
-		escalated := fmt.Sprintf("风险持续偏高，已升级为事件（峰值风险 %d）", peakRisk)
-		if p := transition.Problem; p != nil {
-			escalated = aiops.ProblemLabel(p.Signal, p.Reason) + "，" + escalated
-		}
-		return openingAlert(transition, policy, alert.KindFiring, escalated)
+		return openingAlert(transition, policy, alert.KindFiring, escalatedSummary(transition, peakRisk))
 
 	case aiops.TransitionSeverityRaised:
 		if transition.ToState != aiops.StateIncident {

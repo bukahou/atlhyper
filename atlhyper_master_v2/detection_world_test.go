@@ -64,6 +64,11 @@ type sceneWorld struct {
 	// cutOff 从外面进不来（1 = 断着）；集群里照常
 	cutOff change
 
+	// opened 从什么时候开始放；hours 放过的各小时的合计（主控存着的按小时的统计从这里来）；seed 开场之前那几天用
+	opened time.Time
+	hours  sceneHours
+	seed   uint64
+
 	filled time.Time               // 请求生成到哪一格了
 	newest cluster.SignalFreshness // 库里各信号最新一条的时刻：指标一直在来，链路有请求才有
 	otel   *cluster.OTelSnapshot   // Agent 手里最近一次查到的（30 秒刷新一次）
@@ -81,7 +86,8 @@ type sceneWorld struct {
 
 func newSceneWorld(seed uint64) *sceneWorld {
 	now := time.Now()
-	w := &sceneWorld{rng: rand.New(rand.NewPCG(seed, 7)), born: now.Add(-30 * 24 * time.Hour), attempts: map[string][]probe.Attempt{}}
+	w := &sceneWorld{rng: rand.New(rand.NewPCG(seed, 7)), born: now.Add(-30 * 24 * time.Hour), attempts: map[string][]probe.Attempt{},
+		opened: now, hours: sceneHours{}, seed: seed}
 	for _, name := range []string{"node-1", "node-2", "node-3"} {
 		w.nodes = append(w.nodes, &sceneNode{name: name, readySince: w.born})
 	}
@@ -173,6 +179,7 @@ func (w *sceneWorld) fillSlot(at time.Time) {
 			w.newest.TracesAt = time.Unix(0, s.last)
 		}
 		a.window.push(s)
+		w.hours.add(a.name, at, s)
 		a.entered.push(entry)
 		if away := at.After(w.awayFrom) && at.Before(w.awayTo); a.host != "" && !w.collectorStopped && !away {
 			w.probeOnce(a, at, alive > 0 && w.rng.Float64() >= w.failure(a, at) && w.cutOff.at(at, 0) == 0)

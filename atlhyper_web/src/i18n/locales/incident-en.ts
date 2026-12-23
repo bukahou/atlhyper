@@ -4,6 +4,7 @@
 import type { IncidentDetailTranslations, IncidentGroupingTranslations } from "@/types/i18n-incident";
 import { signalNameEn, signalPhraseEn } from "./incident-signals";
 import { platformReasonsEn } from "./platform-reasons";
+import { usualReasonsEn, worseEn } from "./worse-than-usual";
 
 export const enIncidentDetail: IncidentDetailTranslations = {
   clusterLabel: "Cluster {cluster}",
@@ -88,6 +89,8 @@ export const enIncidentDetail: IncidentDetailTranslations = {
   signalPhrase: signalPhraseEn,
   nodeDownReasons: { not_ready: "not ready", rebooted: "rebooted" },
   platformReasons: platformReasonsEn,
+  usualReasons: usualReasonsEn,
+  worse: worseEn,
   otherReason: "other reason",
   jobFailureReasons: {
     BackoffLimitExceeded: "out of retries",

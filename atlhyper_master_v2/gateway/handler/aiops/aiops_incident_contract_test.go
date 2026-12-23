@@ -57,7 +57,7 @@ func asOperator(r *http.Request) *http.Request {
 func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	inc := filledIncident()
 	var detail aiops.IncidentDetail
-	contract.Fill(&detail, aiops.StateIncident, aiops.SourceAPMServices, aiops.EvidenceReused)
+	contract.Fill(&detail, aiops.StateIncident, aiops.SourceAPMServices, aiops.EvidenceReused, aiops.UsualMs)
 	detail.Incident = inc
 	// 规格里是枚举的纯字符串字段：填合法值
 	detail.EvidenceStatus = "recorded"

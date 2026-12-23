@@ -35,9 +35,10 @@ export const notifyJa: typeof notifyZh = {
       aside: "設定不要・オフにできます",
       colWhat: "検出するもの",
       colHow: "判定方法",
-      names: { baseline: "普段との比較", container: "コンテナの異常", job_failed: "Job の失敗", agent_offline: "Agent との通信断", telemetry_gap: "監視データの途絶", platform_health: "クラスタの土台", probe_unreachable: "外部からアクセス不可", cert_expiring: "証明書の期限間近" },
+      names: { baseline: "普段との比較", sustained: "悪化したまま", container: "コンテナの異常", job_failed: "Job の失敗", agent_offline: "Agent との通信断", telemetry_gap: "監視データの途絶", platform_health: "クラスタの土台", probe_unreachable: "外部からアクセス不可", cert_expiring: "証明書の期限間近" },
       how: {
         baseline: "各サービス・Pod・ノードの各指標を、それ自身の直近約 {window} 回のサンプリングの平均と比べ、標準偏差の {sigma} 倍を超えて外れたら異常とします。変動がごく小さいときも、標準偏差は少なくとも平常値の {floorPct}% とみなします（エラー率は少なくとも {errorFloor} ポイント。累計再起動回数には下限を設けません）。新しく現れた対象は最初の {warmup} 回を学習に使ってから判定します",
+        sustained: "サービスごとに、過去 {days} 日の同じ時刻と、悪化する前の数時間の両方と比べ、どちらよりも大きく悪く、しかも元に戻らないとき。エラー率：{errorPct}% 以上かつ普段の {errorTimes} 倍。遅延：P95 が普段の {latencyTimes} 倍かつ {slower}以上の増加（リクエストも増えているときは倍率を緩めます）。エラーログ：普段の {logTimes} 倍。この 3 つは {hold}続き、その間の件数が普段の 1 時間分を超えたら対象です（エラー率が {many}% を超えたら {holdMany}）。リクエスト：普段は途切れないのに {none}のあいだ 1 件も来ない、または {hold}のあいだ普段の {left}% 未満。リクエストの少ないサービスはより長く見ます。ほかのサービスに引きずられたものは、原因側だけを起票します。普段の水準に戻って初めて回復とします",
         container: "コンテナに次のいずれかが起きたとき：{reasons}",
         job_failed: "K8s が Job を失敗と判定してから（再試行の上限、実行時間の上限など）{d}以内を対象とし、その後に履歴として残っているものは対象外。CronJob が作った Job は、インシデントをその CronJob に起票し、次に成功するまで対象とします（停止中または削除済みの CronJob は、単独の Job と同じ扱い）",
         agent_offline: "Agent のハートビートが {d}以上更新されないとき：Agent が停止したか、Agent のノードと主制御の間が不通です",

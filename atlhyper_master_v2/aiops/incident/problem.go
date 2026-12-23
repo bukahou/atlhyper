@@ -22,9 +22,17 @@ func ProblemOf(risk *aiops.SubjectRisk) *aiops.IncidentProblem {
 			records = append(records, signalRecord("", member, signal, time.Time{}))
 		}
 	}
-	headline := BuildHeadline(BuildEvidence(records), len(risk.Members))
+	evidence := BuildEvidence(records)
+	headline := BuildHeadline(evidence, len(risk.Members))
 	if headline == nil {
 		return nil
 	}
-	return &aiops.IncidentProblem{Signal: headline.Signal, Reason: headline.Reason}
+	problem := &aiops.IncidentProblem{Signal: headline.Signal, Reason: headline.Reason}
+	for _, e := range evidence {
+		if e.Signal == headline.Signal {
+			problem.Usual = e.Usual
+			break
+		}
+	}
+	return problem
 }

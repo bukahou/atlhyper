@@ -31,6 +31,20 @@ describe("detectorHow", () => {
     expect(zh).toContain("错误率至少 1.2 个百分点");
   });
 
+  it("持续变差：差多少、持续多久都取自后端参数", () => {
+    const d: Detector = {
+      key: "sustained",
+      enabled: true,
+      opens: "incident",
+      params: { worseDays: 7, worseErrorPercent: 1, worseErrorTimes: 5, worseManyErrorsPercent: 10, worseLatencyTimes: 1.5, worseSlowerMs: 50, worseLogTimes: 5, worseRequestsPercent: 20, worseHoldSeconds: 600, worseHoldManySeconds: 120, worseNoRequestSeconds: 300 },
+    };
+    const zh = detectorHow(d, uiZh.notify);
+    for (const part of ["前 7 天的同一时刻", "到 1% 以上、是平时的 5 倍", "P95 是平时的 1.5 倍、多出 50 毫秒以上", "满 10 分钟", "过了 10% 的满 2 分钟", "满 5 分钟一个都没有", "不到 20%"]) expect(zh).toContain(part);
+    const ja = detectorHow(d, uiJa.notify);
+    for (const part of ["過去 7 日", "普段の 1.5 倍", "10 分", "20% 未満"]) expect(ja).toContain(part);
+    expect(zh + ja).not.toContain("{");
+  });
+
   it("Job 失败：写明判定失败后多久内算（时长取自后端参数）", () => {
     const d: Detector = { key: "job_failed", enabled: true, opens: "incident", params: { jobFailedWindowSeconds: 900 } };
     expect(detectorHow(d, uiZh.notify)).toContain("K8s 判定 Job 失败（重试次数用完、超过运行时限等）后 15 分钟内算");

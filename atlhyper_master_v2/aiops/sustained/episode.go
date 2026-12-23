@@ -1,0 +1,70 @@
+package sustained
+
+import "time"
+
+// episode 一个服务的一种，从开始比平时差到好了为止
+type episode struct {
+	since, lastWorse, judged time.Time
+	peak, bad                float64 // 最差的时候；攒下的坏的
+	confirmed                bool
+	near                     time.Time // 从什么时候起回到平时附近
+	quiet                    bool      // 好了（还没忘）
+	held                     bool
+	explained                bool // 是被调用的服务带的、请求挪走了等：不报
+	last                     verdict
+	worst                    float64 // 比平时多出来最多的时候多了多少（verdict.extra）
+	usual                    *usual
+	usualFor                 int64 // usual 是按哪个整点算的
+}
+
+// step 走一步；e 为 nil 时没有在变差。返回 nil = 好了或不算
+func (e *episode) step(v verdict, now time.Time) *episode {
+	if e == nil {
+		if !v.ok || !v.worse {
+			return nil
+		}
+		since := now
+		if !v.since.IsZero() {
+			since = v.since
+		}
+		e = &episode{since: since, lastWorse: now, judged: now}
+	}
+	e.held = !v.ok
+	if !v.ok {
+		if now.Sub(e.judged) > blindFor && !e.judged.IsZero() {
+			return nil
+		}
+		if e.judged.IsZero() {
+			e.judged = now
+		}
+		return e
+	}
+	if passed := now.Sub(e.judged); !e.judged.IsZero() && passed > 0 {
+		e.bad += v.badPerSecond * min(passed, readingGap).Seconds()
+	}
+	e.judged, e.last = now, v
+	if v.worse {
+		e.lastWorse, e.peak, e.worst = now, max(e.peak, v.share), max(e.worst, v.extra)
+	}
+	if !e.confirmed {
+		if now.Sub(e.lastWorse) > dipFor {
+			return nil
+		}
+		e.confirmed = v.worse && now.Sub(e.since) >= v.hold && v.share >= stillBad*e.peak && v.enough(e.bad)
+		return e
+	}
+	switch {
+	case v.near && e.near.IsZero():
+		e.near = now
+	case !v.near:
+		e.near = time.Time{}
+		e.quiet = e.quiet && !v.worse
+	}
+	if !e.near.IsZero() {
+		if now.Sub(e.near) >= forgetAfter {
+			return nil
+		}
+		e.quiet = e.quiet || now.Sub(e.near) >= settledFor
+	}
+	return e
+}

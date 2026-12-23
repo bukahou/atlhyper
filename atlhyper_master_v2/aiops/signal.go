@@ -9,8 +9,8 @@ import (
 
 // 事件里哪些信号算「延迟异常」「错误率异常」（只在这里有一份）：方案的成功条件、抓剖析的建议、事件挂着哪几种错误、链路证据看什么共用
 var (
-	LatencySignals   = []string{MetricAPMHighP99Latency, MetricAPMP99Latency, "avg_latency", "service.p95"}
-	ErrorRateSignals = []string{MetricAPMHighErrorRate, "apm_error_rate", "error_rate"}
+	LatencySignals   = []string{MetricAPMHighP99Latency, MetricAPMP99Latency, "avg_latency", "service.p95", MetricSustainedLatency}
+	ErrorRateSignals = []string{MetricAPMHighErrorRate, "apm_error_rate", "error_rate", MetricSustainedErrorRate}
 )
 
 // MetricConditionErrorRate 告警条件盯着一个服务的错误率时的指标键（model.ConditionMetrics 里的那一项）
@@ -26,16 +26,20 @@ func IsLatencySignal(metric string) bool { return slices.Contains(LatencySignals
 
 // signalCategory 确定性异常的类别名；未登记的指标回退为指标名
 var signalCategory = map[string]string{
-	"critical_event":       "K8s 事件",
-	"container_anomaly":    "容器异常",
-	"deployment_impact":    "Deployment 影响",
-	"memory_pressure":      "节点压力",
-	"disk_pressure":        "节点压力",
-	"pid_pressure":         "节点压力",
-	"apm_high_error_rate":  "APM 高错误率",
-	"apm_high_p99_latency": "APM 高延迟",
-	"log_error_spike":      "日志错误尖峰",
-	"job_failed":           "Job 失败",
+	"critical_event":           "K8s 事件",
+	"container_anomaly":        "容器异常",
+	"deployment_impact":        "Deployment 影响",
+	"memory_pressure":          "节点压力",
+	"disk_pressure":            "节点压力",
+	"pid_pressure":             "节点压力",
+	"apm_high_error_rate":      "APM 高错误率",
+	"apm_high_p99_latency":     "APM 高延迟",
+	"log_error_spike":          "日志错误尖峰",
+	"job_failed":               "Job 失败",
+	MetricSustainedErrorRate:   "错误率比平时高很多",
+	MetricSustainedLatency:     "比平时慢很多",
+	MetricSustainedRequestDrop: "请求比平时少很多",
+	MetricSustainedErrorLogs:   "错误日志比平时多很多",
 }
 
 // DescribeAnomaly 把一条异常渲染为一行文本；有附注时接在后面；从链路里另一个名字换过来的写明读自哪个服务
