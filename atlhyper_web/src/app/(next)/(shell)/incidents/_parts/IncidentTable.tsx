@@ -69,15 +69,16 @@ export function IncidentTable({ incidents, label }: { incidents: Incident[]; lab
   return (
     <Table
       label={label}
+      dense
       columns={[
-        { key: "incident", header: s.table.incident, width: "minmax(220px,2.2fr)" },
+        { key: "incident", header: s.table.incident, width: "minmax(200px,2.2fr)" },
         { key: "severity", header: s.table.severity, width: "72px" },
         { key: "started", header: s.table.started, width: "150px" },
-        { key: "duration", header: s.table.duration, width: "minmax(170px,1fr)" },
+        { key: "duration", header: s.table.duration, width: "minmax(130px,1fr)" },
         { key: "risk", header: s.table.risk, width: "minmax(110px,1fr)" },
-        { key: "owner", header: s.owner.column, width: "minmax(80px,0.8fr)" },
+        { key: "owner", header: s.owner.column, width: "minmax(130px,1.1fr)" },
         { key: "postmortem", header: s.postmortem.column, width: "72px" },
-        { key: "state", header: s.table.state, width: "96px", align: "right" },
+        { key: "state", header: s.table.state, width: "134px", align: "right" },
       ]}
       rows={incidents.flatMap((x) => {
         const tone = incidentTones(x);

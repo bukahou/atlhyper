@@ -56,7 +56,8 @@ function DetectorsView({ list, real }: { list: DetectorList; real: boolean }) {
           key: d.key,
           cells: {
             what: <b>{b.names[d.key]}</b>,
-            how: fill(b.withOpens, { how: detectorHow(d, t.ui.notify), opens: b.opens[d.opens] ?? "" }) + (noTelemetry && FROM_OUTSIDE.has(d.key) ? b.noProbes : ""),
+            // 判断的话按句分行写（文案里的换行）
+            how: <span className="lines">{fill(b.withOpens, { how: detectorHow(d, t.ui.notify), opens: b.opens[d.opens] ?? "" }) + (noTelemetry && FROM_OUTSIDE.has(d.key) ? b.noProbes : "")}</span>,
             on: (
               <Switch
                 on={d.enabled}

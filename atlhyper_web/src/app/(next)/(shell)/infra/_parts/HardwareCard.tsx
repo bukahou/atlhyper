@@ -39,7 +39,7 @@ export function HardwareCard() {
             label={s.title}
             columns={[
               { key: "node", header: s.cols.node, width: "100px" },
-              { key: "part", header: s.cols.part, width: "90px" },
+              { key: "part", header: s.cols.part, width: "120px" },
               { key: "symptom", header: s.cols.symptom, width: "minmax(220px,2fr)", wrap: true },
               { key: "status", header: s.cols.status, width: "64px", align: "right" },
             ]}

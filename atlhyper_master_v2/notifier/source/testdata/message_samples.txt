@@ -555,7 +555,7 @@ Time: 2026-12-24 03:30:00 UTC
 Incident details: https://atlhyper.example.com/incidents/inc-1
 
 === en · 方案失败 ===
-[prod] Deployment shop/checkout · Something else changed the object of plan “checkout” (Scale) (kubectl changed the same field). To avoid overwriting that change, nothing was reverted or sent again. A person needs to look
+[prod] Deployment shop/checkout · Something else changed the object of plan “checkout” (Scale) (kubectl changed the same field). To avoid overwriting that change, nothing was reverted or sent again. Someone needs to look into it
 
 Change: Plan failed
 Object: Deployment shop/checkout

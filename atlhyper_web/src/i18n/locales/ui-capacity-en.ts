@@ -122,7 +122,7 @@ export const capacityEn: typeof capacityZh = {
     },
     lowerEstimate: "Estimate: the request could go down to {to}, freeing {saves} (for reference only, no plan can be created)",
     notPlanable: "Plans can’t be created for this kind of object",
-    rest: "{fine} more fit, {noData} have too little data or no request",
+    rest: "{fine} more {fine|fits|fit}, {noData} {noData|has|have} too little data or no request",
     empty: "Not calculated yet.",
     nothing: "Nothing to do: requests and usage are close.",
     noUsage: "Actual usage isn’t collected yet (it needs the collector’s kubelet stats), so there is nothing to compare.",

@@ -10,7 +10,7 @@ export const commonGroupsEn: Pick<UiTranslations, CommonGroups> = {
     save: "Save",
     cancel: "Cancel",
     close: "Close",
-    create: "New",
+    create: "Create",
     delete: "Delete",
     edit: "Edit",
     retry: "Retry",
@@ -23,7 +23,7 @@ export const commonGroupsEn: Pick<UiTranslations, CommonGroups> = {
     disabled: "Disabled",
     unknown: "Unknown",
     failedPrefix: "Failed: ",
-    auditNote: "This action goes into the audit log: who, when and on what.",
+    auditNote: "This is recorded in the audit log: who did it, when, and to what.",
   },
   join: { list: ", ", comma: ", ", clause: "; ", stop: ".", sentence: " ", colon: ": ", paren: " ({text})" },
   time: {
@@ -49,12 +49,12 @@ export const commonGroupsEn: Pick<UiTranslations, CommonGroups> = {
   settings: {
     title: "Settings",
     sections: {
-      notify: { title: "Notifications", desc: "When to notify, whom and how" },
+      notify: { title: "Notifications", desc: "Who gets notified, when and how" },
       ai: { title: "AI", desc: "Models, roles and budgets, and how far AtlHyper may go" },
       members: { title: "Members and access", desc: "Who can see and do what" },
       clusters: { title: "Clusters", desc: "Connected clusters and their tokens" },
       code: { title: "Code sources", desc: "Which repository each service comes from, and which commit is running" },
-      audit: { title: "Audit log", desc: "Who did what and when, with the result" },
+      audit: { title: "Audit log", desc: "Who did what, when, and how it turned out" },
       about: { title: "About", desc: "Versions and component status" },
     },
   },

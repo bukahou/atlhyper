@@ -44,7 +44,7 @@ export const servicesEn: typeof servicesZh = {
     title: "Dependency map",
     desc: "Who calls whom. Public entry points are on the left; services further back are to the right. Brighter lines mean bigger problems.",
     cols: { entry: "Entry", edge: "Gateways and front ends", app: "Business services", data: "Data" },
-    legend: { ok: "OK", warn: "Affected", crit: "Problem", idle: "Dashed: no calls in the last {span}, so it no longer passes on risk, links to a source or counts as affected", hint: "Click a box to see its details" },
+    legend: { ok: "OK", warn: "Affected", crit: "Problem", idle: "Dashed: no calls in the last {span}, so it is left out when working out risk, sources and what is affected", hint: "Click a box to see its details" },
     empty: "No topology data in this period.",
     aria: "Service dependency map",
     randomDb: "{system} (random database name {short})",

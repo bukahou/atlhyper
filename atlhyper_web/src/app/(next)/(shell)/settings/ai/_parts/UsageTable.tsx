@@ -42,10 +42,10 @@ export function UsageTable({ budgets, canWrite, onEdit }: { budgets: RoleBudget[
       <Table
         label={a.usage}
         columns={[
-          { key: "role", header: a.role, width: "minmax(170px,1.3fr)", wrap: true },
-          { key: "model", header: a.model, width: "minmax(130px,1fr)" },
-          { key: "tokens", header: a.monthTokens, width: "minmax(190px,1.6fr)", wrap: true },
-          { key: "calls", header: a.monthCalls, width: "minmax(140px,1fr)" },
+          { key: "role", header: a.role, width: "minmax(190px,2.2fr)", wrap: true },
+          { key: "model", header: a.model, width: "minmax(130px,1.1fr)" },
+          { key: "tokens", header: a.monthTokens, width: "minmax(180px,1.4fr)", wrap: true },
+          { key: "calls", header: a.monthCalls, width: "minmax(96px,.8fr)" },
           { key: "ops", header: "", width: "minmax(80px,auto)", align: "right" },
         ]}
         rows={budgets.map((b) => ({

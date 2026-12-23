@@ -22,11 +22,12 @@ export function TraceTable({ traces, withDate }: { traces: TraceSummary[]; withD
   return (
     <Table
       label={s.title}
+      dense
       columns={[
         { key: "time", header: s.time, width: dated ? "128px" : "90px" },
-        { key: "operation", header: s.operation, width: "minmax(160px,1.3fr)" },
-        { key: "through", header: s.through, width: "minmax(130px,1fr)" },
-        { key: "duration", header: s.duration, width: "minmax(150px,1.5fr)" },
+        { key: "operation", header: s.operation, width: "minmax(140px,1.3fr)" },
+        { key: "through", header: s.through, width: "minmax(120px,1fr)" },
+        { key: "duration", header: s.duration, width: "minmax(140px,1.5fr)" },
         { key: "result", header: "", width: "60px", align: "right" },
       ]}
       rows={traces.map((x) => ({
