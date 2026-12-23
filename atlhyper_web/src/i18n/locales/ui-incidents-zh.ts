@@ -216,6 +216,7 @@ export const incidentsZh = {
       too_few_requests: "判定窗口里请求太少，没法判延迟 / 错误率；没有改回，请人看一眼。",
       pods_rebuilt: "滚动完成之后对象的 Pod 又被删掉重建过，之前的重启 / 内存超限记录看不到，没法判断；没有改回，需要人看。",
       resume_unverified: "Master 重启后接手时，查不清上一条下发的指令（执行或改回去）有没有执行（指令历史里查不到或结果不明），对象也还不是那条指令要设的值。为了不重复执行，没有重发，需要人看。",
+      left_too_long: "主控很久没有在看（停了很久才起来，或还原了那时候的备份），这段时间发生过什么不知道：没有自动改回，也没有重新下发，需要人看。",
       resume_managed: "Master 重启后接手时，这个对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，重发会被改回，没有重发，需要人看。",
       rollback_managed: "观察期满没达标，但要改回去时这个对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走，没有改回，需要人看。",
       incident_reopened: "没达标，但它所属的那起事件已经结束、同一个对象又另开了一起：改回会动到新事件正在看的对象，没有自动改回，需要人看。",
@@ -231,6 +232,7 @@ export const incidentsZh = {
       conflicting_receipts: "待核实：同一条指令回报了两个相反的结果。没有重新执行，请到集群里看一眼改动到底生效没有。",
       result_unknown: "待核实：改动的指令已经被 Agent 取走，但执行结果一直没传回来，不知道改没改成。没有自动改回，请到集群里看一眼改动到底生效没有；核实之前 AtlHyper 不会自动动这个对象。",
       rollback_unknown: "待核实：改回去的指令已经被 Agent 取走，但结果一直没传回来，对象现在也不是原值。没有重发，请到集群里看一眼改回去没有；核实之前 AtlHyper 不会自动动这个对象。",
+      left_too_long: "待核实：观察期里主控没有在看（停了很久才起来，或还原了那时候的备份），过了很久才接上。没有自动改回，请到集群里看一眼改动现在好不好；核实之前 AtlHyper 不会自动动这个对象。",
     } satisfies Record<Exclude<Schemas["ActionPlan"]["needsVerification"], "">, string>,
     // 对象被谁接管了、所以停下（后端给的种类）
     takenOver: {
@@ -294,6 +296,7 @@ export const incidentsZh = {
         conflicting_receipts: "同一条指令回报了两个相反的结果",
         result_unknown: "执行结果一直没传回来，不知道改没改成",
         rollback_unknown: "改回去的结果一直没传回来，不知道改回没有",
+        left_too_long: "观察期里主控没有在看，不知道后来怎么样了",
       } satisfies Record<Exclude<Schemas["ActionPlan"]["needsVerification"], "">, string>,
       toPrevious: "去看上一次",
       listFailed: "有没有要核实的方案，这次没取到",

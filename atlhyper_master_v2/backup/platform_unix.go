@@ -4,7 +4,6 @@ package backup
 
 import (
 	"errors"
-	"io/fs"
 	"os"
 	"syscall"
 )
@@ -25,13 +24,4 @@ func freeBytes(dir string) (int64, error) {
 		return 0, &os.PathError{Op: "statfs", Path: dir, Err: err}
 	}
 	return int64(st.Bavail) * int64(st.Bsize), nil //nolint:unconvert // 各平台上两个字段的整数类型不同
-}
-
-// ownerOf 文件属于谁
-func ownerOf(info fs.FileInfo) (uid, gid int, ok bool) {
-	st, ok := info.Sys().(*syscall.Stat_t)
-	if !ok {
-		return 0, 0, false
-	}
-	return int(st.Uid), int(st.Gid), true
 }

@@ -52,12 +52,8 @@ func unjudged(code string, unmet []model.PlanCriterionResult) observation {
 // 控制器还没处理到新配置的那几轮同样不判（见 awaitController）
 func (s *PlanService) observe(plan *model.ActionPlan, w window, now time.Time) observation {
 	watch := time.Duration(plan.WatchSeconds) * time.Second
-	start := w.start
-	if at := markerAt(plan, w, model.PlanCodeControllerCaughtUp); !at.IsZero() {
-		start = at // 等过控制器：从它处理到的那一刻起重新盯
-	}
+	start, from := watchSpan(plan, w)
 	rolloutDone := markerAt(plan, w, model.PlanCodeRolloutDone)
-	from := dueFrom(plan, start, rolloutDone)
 	graceOver := now.Sub(from) >= watch+noDataGrace
 	snap, err := s.snaps.GetSnapshot(plan.ClusterID)
 	if err != nil {
@@ -163,12 +159,17 @@ func watchStart(plan *model.ActionPlan) time.Time {
 	return at
 }
 
-// dueFrom 观察期从哪起算：从滚动完成起盯的、已滚动完成时从那一刻，否则从这一段的起点
-func dueFrom(plan *model.ActionPlan, start, rolloutDone time.Time) time.Time {
-	if plan.WatchFrom == model.WatchFromRolloutDone && !rolloutDone.IsZero() {
-		return rolloutDone
+// watchSpan 这一段从哪一刻起看（start：等过控制器的从它处理到的那一刻起重新盯）、观察期从哪起算
+// （from：从滚动完成起盯的、已滚动完成时从那一刻，否则就是 start）
+func watchSpan(plan *model.ActionPlan, w window) (start, from time.Time) {
+	start = w.start
+	if at := markerAt(plan, w, model.PlanCodeControllerCaughtUp); !at.IsZero() {
+		start = at
 	}
-	return start
+	if done := markerAt(plan, w, model.PlanCodeRolloutDone); plan.WatchFrom == model.WatchFromRolloutDone && !done.IsZero() {
+		return start, done
+	}
+	return start, start
 }
 
 // freshSince 快照是不是在 at 之后取的：进入观察前取的快照还是改动之前的样子，不能据此认滚动完成（没有取的时刻时照常认）

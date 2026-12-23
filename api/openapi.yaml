@@ -10717,7 +10717,7 @@ components:
               enum: [pending, success, failed, abandoned, no-receiver]
             errorKind:
               type: string
-              enum: ["", timeout, unreachable, rejected, auth, config, other, receiver_deleted, receiver_disabled, render_failed, not_routed, below_min_severity, silenced, source_disabled, resolved_disabled]
+              enum: ["", timeout, unreachable, rejected, auth, config, other, receiver_deleted, receiver_disabled, render_failed, not_routed, below_min_severity, silenced, source_disabled, resolved_disabled, outdated]
     NotifyDeliveryList:
       type: object
       additionalProperties: false
@@ -10805,7 +10805,7 @@ components:
         errorKind:
           type: string
           description: 失败的类别，页面按它写成话；没有失败为空串
-          enum: ["", timeout, unreachable, rejected, auth, config, other, receiver_deleted, receiver_disabled, render_failed, not_routed, below_min_severity, silenced, source_disabled, resolved_disabled]
+          enum: ["", timeout, unreachable, rejected, auth, config, other, receiver_deleted, receiver_disabled, render_failed, not_routed, below_min_severity, silenced, source_disabled, resolved_disabled, outdated]
         incidentId:
           type: string
           description: 对应的事件；不是事件的告警为空串
@@ -14387,8 +14387,8 @@ components:
                 type: string
         needsVerification:
           type: string
-          enum: ['', receipt_contradicts, conflicting_receipts, result_unknown, rollback_unknown]
-          description: 待核实（没有为空串，有人核实之后清空）：receipt_contradicts 下结论之后才到的执行回执与结论相反；conflicting_receipts 同一条指令先后回报了相反的结果；result_unknown 改动的指令没有执行回执、方案没算达标（没达标或没法判，看结论那一步）；rollback_unknown 改回去的指令没有执行回执、对象现在也不是原值。不改原结论、不重新执行，有人去集群里看过之前同一对象不再自动执行（人批准不拦）
+          enum: ['', receipt_contradicts, conflicting_receipts, result_unknown, rollback_unknown, left_too_long]
+          description: 待核实（没有为空串，有人核实之后清空）：receipt_contradicts 下结论之后才到的执行回执与结论相反；conflicting_receipts 同一条指令先后回报了相反的结果；result_unknown 改动的指令没有执行回执、方案没算达标（没达标或没法判，看结论那一步）；rollback_unknown 改回去的指令没有执行回执、对象现在也不是原值；left_too_long 观察期里主控没有在看（停了很久才起来，或还原了那时候的备份），过了很久才接上。不改原结论、不重新执行，有人去集群里看过之前同一对象不再自动执行（人批准不拦）
         verifyAbout:
           type: string
           enum: ['', change, rollback]
@@ -14420,7 +14420,7 @@ components:
                 format: date-time
               reason:
                 type: string
-                enum: [receipt_contradicts, conflicting_receipts, result_unknown, rollback_unknown]
+                enum: [receipt_contradicts, conflicting_receipts, result_unknown, rollback_unknown, left_too_long]
         withdrawable:
           type: boolean
           description: 现在能不能撤回：执行中、指令还没被 Agent 取走。取走之后撤不掉
@@ -14583,8 +14583,8 @@ components:
                 type: string
               code:
                 type: string
-                description: 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。incident_reopened：没达标，但方案挂的事件已关闭、同一个对象又另开了一起，改回会动到新事件正在看的对象，没有自动改回，等人看。changed_elsewhere：方案改的字段又被别处写过（哪怕写回了同样的值），当场停下、不改回，是谁在 takenOver；也用于接手时对象已被改成既非方案设的值、也非原值。target_replaced：方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认），现在的不是方案当初看的那一个——接手、观察、改回去都不下发、不改回，记失败等人看。Agent 写之前自己读对象核对出 UID 不是下发时期望的，同样记 target_replaced。target_changed：Agent 写之前自己读对象核对出对象的设定在下发之后被改过（generation 不是下发前核对用的快照里的），没有执行（改回去时没有改回），记失败等人看。awaiting_controller：K8s 的控制器还没处理到这次改动（对象的 generation 比 observedGeneration 新），副本与就绪数还是改动之前的，先不判，状态仍是观察中。controller_caught_up：处理到了，从这一刻起重新盯满观察期。controller_behind：到观察期结束（含顺延）仍没处理到，说不上有没有效，记失败、不改回；旧版 Agent 不报 generation 时分不出，照旧判。rollback_recovered / rollback_not_recovered：改回去之后又盯了一段，恢复了 / 还没恢复（状态仍是 rolled_back）；没法判的用原因本身的代码（too_few_requests、no_data、changed_elsewhere 等）。指令被 Agent 取走之前撤回的（状态 withdrawn）：withdrawn 人点了撤回；incident_recovered 批准后事件恢复或关闭了；auto_disabled 自己执行的方案，自动执行被关掉或白名单不再包括它。recovered_after_taken：批准之后、执行完之前事件已经恢复，但指令当时已被取走、照常执行（标记步，状态不变）。late_success / late_failure：方案下结论之后才收到改动那条指令的执行回执（late_rollback_*：改回去那条），只补记，状态与结论不变；conflicting_receipts：同一条指令先后回报了相反的结果，以先存下的为准。container_gone：对象还在、要改的容器不在了（改名或删掉），对象变了、没法判，没有改回。result_unverified：没达标，但改动的指令没有执行回执（或两份回执相反），不知道是没执行还是执行了没用，没有自动改回，待核实。previous_unverified：自己执行的方案，指令还没被取走时同一对象上一次的执行结果变成了待核实，撤回。verified_effective / verified_not_effective：有人核实过，实际生效了 / 没生效（状态与结论不变）。
-                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, not_issued, result_unknown, changed_elsewhere, no_data, target_missing, incident_closed, not_approved_in_time, superseded, rollout_done, awaiting_controller, controller_caught_up, controller_behind, too_few_requests, pods_rebuilt, restart_unconfirmed, resume_unverified, resume_managed, rollback_managed, incident_reopened, target_replaced, target_changed, profile_captured, profile_unreached, no_profile_target, rollback_recovered, rollback_not_recovered, withdrawn, incident_recovered, auto_disabled, recovered_after_taken, late_success, late_failure, late_rollback_success, late_rollback_failure, conflicting_receipts, container_gone, result_unverified, previous_unverified, verified_effective, verified_not_effective]
+                description: 这一步的说明代码。restart_unconfirmed：重启的观察期满、服务指标达标，但没有执行回执、也没看到下发之后新起的 Pod，重启有没有执行没法确认，状态记失败、不算这次重启的效果。resume_unverified：Master 重启后接手时（执行或改回去）查不清上一条下发的指令有没有执行（指令历史查不到或结果不明，宽限期内也没等到；改版前进的改回去中没记指令号），对象也还不是那条指令要设的值，没有重发。resume_managed：接手时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有重发。rollback_managed：观察期满没达标、要改回去时对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，没有改回。incident_reopened：没达标，但方案挂的事件已关闭、同一个对象又另开了一起，改回会动到新事件正在看的对象，没有自动改回，等人看。changed_elsewhere：方案改的字段又被别处写过（哪怕写回了同样的值），当场停下、不改回，是谁在 takenOver；也用于接手时对象已被改成既非方案设的值、也非原值。target_replaced：方案改的对象已被删掉、又建了同名的（UID 不同；旧版 Agent 不带 UID 时按创建时间认），现在的不是方案当初看的那一个——接手、观察、改回去都不下发、不改回，记失败等人看。Agent 写之前自己读对象核对出 UID 不是下发时期望的，同样记 target_replaced。target_changed：Agent 写之前自己读对象核对出对象的设定在下发之后被改过（generation 不是下发前核对用的快照里的），没有执行（改回去时没有改回），记失败等人看。awaiting_controller：K8s 的控制器还没处理到这次改动（对象的 generation 比 observedGeneration 新），副本与就绪数还是改动之前的，先不判，状态仍是观察中。controller_caught_up：处理到了，从这一刻起重新盯满观察期。controller_behind：到观察期结束（含顺延）仍没处理到，说不上有没有效，记失败、不改回；旧版 Agent 不报 generation 时分不出，照旧判。rollback_recovered / rollback_not_recovered：改回去之后又盯了一段，恢复了 / 还没恢复（状态仍是 rolled_back）；没法判的用原因本身的代码（too_few_requests、no_data、changed_elsewhere 等）。指令被 Agent 取走之前撤回的（状态 withdrawn）：withdrawn 人点了撤回；incident_recovered 批准后事件恢复或关闭了；auto_disabled 自己执行的方案，自动执行被关掉或白名单不再包括它。recovered_after_taken：批准之后、执行完之前事件已经恢复，但指令当时已被取走、照常执行（标记步，状态不变）。late_success / late_failure：方案下结论之后才收到改动那条指令的执行回执（late_rollback_*：改回去那条），只补记，状态与结论不变；conflicting_receipts：同一条指令先后回报了相反的结果，以先存下的为准。container_gone：对象还在、要改的容器不在了（改名或删掉），对象变了、没法判，没有改回。result_unverified：没达标，但改动的指令没有执行回执（或两份回执相反），不知道是没执行还是执行了没用，没有自动改回，待核实。previous_unverified：自己执行的方案，指令还没被取走时同一对象上一次的执行结果变成了待核实，撤回。verified_effective / verified_not_effective：有人核实过，实际生效了 / 没生效（状态与结论不变）。。left_too_long：观察、改回去或执行到一半之后主控很久没有在看（停了很久才起来，或还原了那时候的备份），没有自动改回、没有重新下发，要人看；观察过的标待核实
+                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, not_issued, result_unknown, changed_elsewhere, no_data, target_missing, incident_closed, not_approved_in_time, superseded, rollout_done, awaiting_controller, controller_caught_up, controller_behind, too_few_requests, pods_rebuilt, restart_unconfirmed, resume_unverified, left_too_long, resume_managed, rollback_managed, incident_reopened, target_replaced, target_changed, profile_captured, profile_unreached, no_profile_target, rollback_recovered, rollback_not_recovered, withdrawn, incident_recovered, auto_disabled, recovered_after_taken, late_success, late_failure, late_rollback_success, late_rollback_failure, conflicting_receipts, container_gone, result_unverified, previous_unverified, verified_effective, verified_not_effective]
         reasonHidden:
           type: boolean
           description: 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空

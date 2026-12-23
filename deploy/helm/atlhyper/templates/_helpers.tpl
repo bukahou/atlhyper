@@ -1,8 +1,9 @@
-{{/* 对象名的前缀：带上安装名，同一个集群装两份不撞。截到 40 个字符，给后缀与 K8s 自己加的后缀留位置 */}}
+{{/*
+对象名的前缀：带上安装名，同一个集群装两份不撞。截到 40 个字符，给后缀与 K8s 自己加的后缀留位置。
+⛔ 不提供另起名字的设置：数据卷也用这个名字，升级时一改就换成一个空的库，而只渲染不连集群的（Argo CD）看不出来
+*/}}
 {{- define "atlhyper.fullname" -}}
-{{- if .Values.fullnameOverride -}}
-{{- .Values.fullnameOverride | trunc 40 | trimSuffix "-" -}}
-{{- else if contains .Chart.Name .Release.Name -}}
+{{- if contains .Chart.Name .Release.Name -}}
 {{- .Release.Name | trunc 40 | trimSuffix "-" -}}
 {{- else -}}
 {{- printf "%s-%s" .Release.Name .Chart.Name | trunc 40 | trimSuffix "-" -}}

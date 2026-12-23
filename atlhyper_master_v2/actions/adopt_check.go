@@ -68,7 +68,7 @@ func (s *PlanService) previousOutcome(planID, cmdID string) (prevOutcome, string
 
 // adoptByPrevious 接手时不重发的两种——重启（不能重复、也没有现值可比）、对象已是方案设的值——按上一条指令的结果定：
 // 明确失败 / 没被取走的记失败（那条指令没改过东西，现值正好相符也是别处改的，不当成它做成的，之后也就不会去改回）；
-// 成功、结果未知、查不到的进观察（重启的效果记不记在它头上期满时再核对，见 restartConfirmed；其余下结论前比现值）
+// 成功、结果未知、查不到的进观察，搁置太久的停下等人看（重启的效果记不记在它头上期满时再核对，见 restartConfirmed；其余下结论前比现值）
 func (s *PlanService) adoptByPrevious(plan *model.ActionPlan) {
 	cmdID, _ := lastIssued(plan)
 	switch prev, failCode := s.previousOutcome(plan.ID, cmdID); prev {
@@ -76,9 +76,15 @@ func (s *PlanService) adoptByPrevious(plan *model.ActionPlan) {
 		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, failCode)
 	case prevNotTaken:
 		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeNotDelivered)
-	case prevSucceeded: // 带上指令号：这一条有执行回执
-		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, model.PlanCodeResumed)
 	default:
+		if leftSince(lastIssueAt(plan), s.now()) { // 不从现在起另开一段观察：盯满后没达标又会自动改回
+			s.fail(plan.ID, model.PlanExecuting, "", model.PlanCodeLeftTooLong, leftReason(prev), nil)
+			return
+		}
+		if prev == prevSucceeded { // 带上指令号：这一条有执行回执
+			s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, model.PlanCodeResumed)
+			return
+		}
 		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, "", model.PlanCodeResumed)
 	}
 }
@@ -94,7 +100,7 @@ func (s *PlanService) adoptedVerify(plan *model.ActionPlan) string {
 //   - 上一条已回报成功 → 进观察（之后被改走的由观察按「别处改过」处理）；回报失败 → 记失败；
 //   - 对象已归 HPA / 自动纠偏的 Argo CD 管 → 不重发，记 resume_managed；调副本而 HPA 一类这一轮没采到 → 不重发，下一轮再看（见 takeoverOf）；
 //   - 现值既不是方案设的值也不是批准时记的原值 → 别处改过，不重发，记 changed_elsewhere；
-//   - 上一条确定没执行（没被取走、已撤回）且现值是原值 → 重新下发；
+//   - 上一条确定没执行（没被取走、已撤回）且现值是原值 → 重新下发；搁置太久的不再下发，记没送达；
 //   - 上一条结果不明：宽限期（noDataGrace，从上一次下发起）内先不重发、下一轮再核对；过了仍不明 → 记 resume_unverified；
 //     记不下原值的方案同样不重发。
 //
@@ -105,8 +111,13 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 	if prev == prevNotRecorded {
 		prev = prevUnknown // 往前执行这一侧按不明处理（宽限期内先不重发）
 	}
+	left := leftSince(lastIssueAt(plan), s.now())
 	switch prev {
 	case prevSucceeded:
+		if left { // 写成过、现在不是那个值：之后被别处改走了
+			s.fail(plan.ID, model.PlanExecuting, "", model.PlanCodeChangedElsewhere, "", nil)
+			return false
+		}
 		s.transition(plan.ID, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, model.PlanCodeResumed)
 		return false
 	case prevFailed:
@@ -129,6 +140,9 @@ func (s *PlanService) adoptNotYetApplied(plan *model.ActionPlan, snap *cluster.C
 	switch {
 	case known && !original:
 		s.fail(plan.ID, model.PlanExecuting, stopCmd, model.PlanCodeChangedElsewhere, verify, nil)
+		return false
+	case prev == prevNotTaken && original && left: // 批准过了很久：不再替人补做，什么都没改过
+		s.fail(plan.ID, model.PlanExecuting, stopCmd, model.PlanCodeNotDelivered, "", nil)
 		return false
 	case prev == prevNotTaken && original && takenOver == takeoverUnknown:
 		return false // 判不了归不归 HPA 管：不重发，与这一轮数据不能用一样下一轮再看
@@ -161,6 +175,7 @@ func lastRollbackIntent(plan *model.ActionPlan) (string, time.Time) {
 //   - 现值已是原值 → 结果未知、查不到的记已改回；没被取走的没改过东西，原值是别处改回的 → 记失败（别处改过）；
 //   - 对象已被删掉重建（identity.go）→ 不重发，记 target_replaced（新对象上的值也不当成已改回）；
 //   - 对象已归 HPA / 自动纠偏的 Argo CD 管 → 不重发，记 resume_managed；调副本而 HPA 一类这一轮没采到 → 下一轮再看；对象不在 / 现值不是方案设的值 → 记失败（不覆盖别处的改动）；
+//   - 要下发而搁置太久了 → 不发，记 left_too_long、标待核实；
 //   - 要下发而原来的事件已结束、同一对象另开了一起 → 不发，记 incident_reopened（见 reopenHold）；
 //   - 记下的指令号历史里没有（没发过）→ 用同一个编号下发；没被取走、已撤回 → 先记一步新的指令号再下发；
 //   - 结果不明、或改版前进的改回去中没记指令号：宽限期（noDataGrace，从那一步起）内先不重发，过了仍不明记 resume_unverified
@@ -211,6 +226,10 @@ func (s *PlanService) resumeRollback(plan *model.ActionPlan, snap *cluster.Clust
 		return "", false // 判不了归不归 HPA 管：不下发，留在改回去中，下一轮再看
 	}
 	if prev == prevNotRecorded || prev == prevNotTaken { // 要（重新）下发：再看一次能不能自动改回
+		if leftSince(at, s.now()) {
+			s.fail(plan.ID, model.PlanRollingBack, "", model.PlanCodeLeftTooLong, model.PlanVerifyLeftTooLong, nil)
+			return "", false
+		}
 		switch held, unknown := s.reopenHold(plan); {
 		case held:
 			s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeIncidentReopened)

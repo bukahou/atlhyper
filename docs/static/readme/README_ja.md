@@ -263,7 +263,7 @@ kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN
 kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhost:3000 を開く
 ```
 
-デフォルトではクラスター外に何も公開しません。Web UI を公開するには `ingress.*` または `gateway.*`（Gateway API）を使い、HTTPS で提供してください。ブラウザーがサインインを保持するのは HTTPS か localhost のときだけです。アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。
+デフォルトでは Web UI と API にはクラスター内からしかアクセスできません。Ingress、NodePort、LoadBalancer は作成しません（node_exporter はノードのポートを 1 つ使います。下の**セキュリティ**を参照）。Web UI を公開するには `ingress.*` または `gateway.*`（Gateway API）を使い、HTTPS で提供してください。ブラウザーがサインインを保持するのは HTTPS か localhost のときだけです。アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。
 
 **よく使う設定**（すべての説明は `deploy/helm/atlhyper/values.yaml` にあります）
 
@@ -272,14 +272,24 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 | `telemetry.enabled` | `true` | `false` にすると Master、Web UI、Agent だけをインストールします。リソース、インシデント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO はありません |
 | `agent.rbac.readOnly` | `false` | `true` にすると Agent は読み取りだけになります。再起動、スケール、イメージ更新、リソース変更、Pod 削除、cordon は拒否されます |
 | `secrets.existingSecret` | - | キーを生成せず、自分の Secret を使います |
-| `clickhouse.enabled`、`clickhouse.externalEndpoint` | `true`、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース） |
+| `clickhouse.enabled`、`clickhouse.externalEndpoint`、`clickhouse.externalPassword` | `true`、-、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース）。パスワードは必須です |
 | `nodeExporter.enabled`、`nodeExporter.existingService` | `true`、- | すでに node_exporter があるクラスターでは無効にし（どちらもノードの 9100 番ポートを使います）、その Service を指定します |
 | `collector.scrape.ciliumEnvoy` | `false` | SLO 用の入口メトリクス。現在は Cilium の Gateway API だけに対応しています |
 | `controller.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（OpenID Connect でのサインインなど） |
 
 **サイズ。** 全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 50m と 32 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。デフォルト値は 4 ノードのクラスターで計測したもので、実際の使用量は合計で約 0.3 コア、1.5 GiB でした。Pod が数百ある場合は Agent と Master のメモリ上限を、毎秒数千スパンの場合は `clickhouse.resources` と `collector.resources` を増やしてください。
 
-**セキュリティ。** Agent は表示するすべてのオブジェクトを Secret も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。NetworkPolicy により、Master に接続できるのは Web UI と Agent だけ、ClickHouse に接続できるのはこの Namespace だけです。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。node_exporter は各ノードの 9100 番ポートで待ち受けます。
+**セキュリティ。** Agent は表示するすべてのオブジェクトを Secret も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。NetworkPolicy により、Master に接続できるのは Web UI と Agent だけ、ClickHouse に接続できるのはこの Namespace だけです。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。node_exporter は各ノードの内部アドレスの 9100 番ポートで、認証なしで待ち受けます。このアドレスにクラスター外から到達できる場合は、ファイアウォールでこのポートを塞ぐか、`nodeExporter.enabled=false` にしてください。
+
+**バックアップ**（アップグレードの前に毎回）
+
+```bash
+kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
+kubectl -n atlhyper exec deployment/atlhyper-controller -- tar czf - -C /app/data/backups <name> > atlhyper-<name>.tar.gz
+kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
+```
+
+Master は動いたままで構いません。バックアップにはユーザー、設定、インシデント、監査ログが入り、ClickHouse のテレメトリーは入りません。書き込み先は Master 自身のボリュームです。ボリュームを失うとバックアップも失われるため、2 行目で手元のマシンにコピーします。`/tmp` には書かないでください。Pod が入れ替わると空になります。キーはバックアップに含まれず、キーがないと保存済みの認証情報を復号できません。3 行目はキーをそのまま読める形で保存するので、ファイルは安全に保管してください。古いバックアップは自動では削除されず、`<name>` は毎回新しい名前にします。
 
 **アップグレード**
 
@@ -287,13 +297,50 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values --set image.tag=<new-tag>
 ```
 
-キーとボリュームは変わりません。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名、`fullnameOverride`、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse ボリュームのサイズと StorageClass。
+キーとボリュームは変わりません。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名（ボリュームと Secret の名前に使われます）、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse ボリュームのサイズと StorageClass。
 
 **設定 → クラスター**で Agent のトークンを再発行したら、Secret に書き込んで Agent を再起動します。`helm rollback` は Secret もそのリビジョンに戻します。トークン変更より前に戻した場合は、新しいトークンをもう一度書き込んでください。
 
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
 kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+```
+
+**バックアップからの復元**
+
+```bash
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=0    # 先に Master を止める
+kubectl -n atlhyper wait --for=delete pod -l app.kubernetes.io/instance=atlhyper,app.kubernetes.io/component=controller --timeout=2m
+IMAGE=$(kubectl -n atlhyper get deployment/atlhyper-controller -o jsonpath='{.spec.template.spec.containers[0].image}')
+kubectl -n atlhyper apply -f - <<EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: atlhyper-restore
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: { runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001 }
+  containers:
+    - name: restore
+      image: $IMAGE
+      args: [restore, /app/data/backups/<name>]
+      volumeMounts:
+        - { name: data, mountPath: /app/data }
+  volumes:
+    - name: data
+      persistentVolumeClaim: { claimName: atlhyper-controller-data }
+EOF
+kubectl -n atlhyper wait --for=jsonpath='{.status.phase}'=Succeeded pod/atlhyper-restore --timeout=5m
+kubectl -n atlhyper logs atlhyper-restore    # 成否はここに出る
+kubectl -n atlhyper delete pod atlhyper-restore
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=1    # 古いバージョンに戻すときは、代わりに helm rollback を実行
+```
+
+元のデータベースは `/app/data/before-restore-<時刻>` に移されます。問題がないと確認できたら削除して構いません。新しいバージョンがスキーマを更新したデータベースでは、古いバージョンは起動しません。その場合は `helm rollback` だけでは足りず、先にアップグレード前のバックアップを復元します。バックアップ時点で終わっていなかった変更プランは、時間が経ちすぎている場合は自動では続行せず、人が確認するよう印を付けます。自動同期の Argo CD アプリケーションで管理している場合は、復元の間は同期を止めてください。止めないと Master が再び起動します。クラスターの外にしかないバックアップは、Master を止める前にボリュームに戻しておきます。
+
+```bash
+kubectl -n atlhyper exec -i deployment/atlhyper-controller -- sh -c 'mkdir -p /app/data/backups && tar xzf - -C /app/data/backups' < atlhyper-<name>.tar.gz
 ```
 
 **Argo CD などチャートをレンダリングするだけのツール**は既存の Secret を読めないため、`secrets.existingSecret` が必須です。Secret を一度だけ作成します。
@@ -305,6 +352,12 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
   --from-literal=MASTER_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
   --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)" \
   --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
+```
+
+チャートは自分で用意した Secret の中身を見られないため、変更しても Pod は古い値のままです。変更したら再起動してください。
+
+```bash
+kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
 ```
 
 **アンインストール**
@@ -383,6 +436,8 @@ docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 ```
 
 Master のデータベースは 1 つの SQLite ファイルなので、同時に動かせるレプリカは 1 つだけです。Master イメージではデータベースの既定は `/app/data/master.db` です。`/app/data` に永続ボリュームをマウントしてください。マウントしないとコンテナを入れ替えたときにデータが残りません（起動ログに出ます）。
+
+Master はユーザー 10001（グループ 10001）で動作し、このボリュームに書き込める必要があります。以前のイメージは root で動作していたため、そのとき書き込まれたボリュームは root の所有です。Kubernetes では Pod の `securityContext` に `fsGroup: 10001` を設定します。`fsGroup` を無視するストレージ（hostPath など）と Docker のバインドマウントでは、Master を止めてから、データのあるマシンで `chown -R 10001:10001 <ディレクトリ>` を実行します。データベースに書き込めない場合 Master は起動せず、どのファイルか、所有者は誰か、どうすればよいかをエラーに出します。Helm チャートは `fsGroup` を自分で設定します。
 
 ### 設定リファレンス
 

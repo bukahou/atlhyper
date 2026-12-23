@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"context"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -10,6 +11,26 @@ import (
 
 // 改回去之后继续看：方案停在「已改回」（算结束，不挡同一对象上别的方案），另按与观察期同一套成功条件、同样长再盯一段（observe），
 // 写下改回后恢复了没有。只看不动：不论结果如何都不再下发任何东西。
+
+// tickAfterRollback 已改回、还在盯恢复没有的方案各判一轮。排在改回去之前跑：这一轮刚改回的，手上的快照还是改回之前的，下一轮再看
+func (s *PlanService) tickAfterRollback(ctx context.Context) {
+	rows, err := s.repo.List(ctx, database.ActionPlanQuery{Statuses: []string{model.PlanRolledBack}, AfterRollback: model.PlanAfterRollbackWatching})
+	if err != nil {
+		log.Error("读改回后还在盯的方案失败", "err", err)
+		return
+	}
+	for _, row := range rows {
+		if ctx.Err() != nil {
+			return
+		}
+		plan, err := s.withSteps(ctx, row)
+		if err != nil {
+			log.Error("读方案失败", "plan", row.ID, "err", err)
+			continue
+		}
+		s.followRollback(plan)
+	}
+}
 
 // followRollback 每轮判一次改回去之后的那一段
 func (s *PlanService) followRollback(plan *model.ActionPlan) {
@@ -28,7 +49,12 @@ func (s *PlanService) followRollback(plan *model.ActionPlan) {
 		s.concludeAfterRollback(plan, now, model.PlanAfterRollbackUnjudged, model.PlanCodeChangedElsewhere, nil)
 		return
 	}
-	o := s.observe(plan, window{status: model.PlanRolledBack, start: start}, now)
+	w := window{status: model.PlanRolledBack, start: start}
+	if leftWatching(plan, w, now) { // 那一段没人看着：现在好不好说明不了改回去的效果
+		s.concludeAfterRollback(plan, now, model.PlanAfterRollbackUnjudged, model.PlanCodeLeftTooLong, nil)
+		return
+	}
+	o := s.observe(plan, w, now)
 	switch o.verdict {
 	case verdictWaiting:
 		return

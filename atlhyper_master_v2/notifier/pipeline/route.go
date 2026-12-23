@@ -124,7 +124,7 @@ func (p *AlertPipeline) refreshHolds(current *settings, now time.Time) {
 func (p *AlertPipeline) scheduleRepeats(current *settings, now time.Time) {
 	for _, fingerprint := range p.sortedFingerprints() {
 		state := p.alerts[fingerprint]
-		if state.alert.Status != alert.StatusFiring || state.held() || state.queued != nil || state.wantKind != "" {
+		if state.alert.Status != alert.StatusFiring || state.held() || state.queued != nil || state.wantKind != "" || now.Before(state.settlesAt) {
 			continue
 		}
 		interval := current.route(&state.alert).Timing.RepeatInterval
