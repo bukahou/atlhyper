@@ -61,7 +61,7 @@ export const incidentPageZh = {
   },
   next: { title: "接下来做什么", plans: "AtlHyper 能执行的改动", plansDone: "做了什么", omitted: "另有 {n} 份更早结束的没列出来。", leftover: "上一起事件留下的改动", leftoverHint: "没达标，但因为又另开了这一起，没有自动改回", leftoverFrom: "去看上一起" },
   locked: {
-    title: { found: "原因查清了，要更高的权限才能看", unclear: "原因还没查清，查到了什么要更高的权限才能看", running: "AtlHyper 正在查原因，查到了什么要更高的权限才能看", failed: "原因还没查清，查到哪一步要更高的权限才能看", none: "原因还没查过" } as Record<string, string>,
+    title: { found: "原因查清了，要更高的权限才能看", partial: "直接原因查清了，根本原因还不确定；查到了什么要更高的权限才能看", unclear: "原因还没查清，查到了什么要更高的权限才能看", running: "AtlHyper 正在查原因，查到了什么要更高的权限才能看", failed: "原因还没查清，查到哪一步要更高的权限才能看", none: "原因还没查过" } as Record<string, string>,
     body: "你现在能看到的是什么时候出的问题、影响了谁、有没有恢复。",
     sep: "，",
   },

@@ -4935,10 +4935,10 @@ export interface components {
             /** @description 来龙去脉的几个时刻，早的在前 */
             moments: components["schemas"]["IncidentMoment"][];
             /**
-             * @description 原因查到哪一步（只说查没查清，不含结论）：none = 没查过；failed = 没查完；found = 查清了；unclear = 查完了但把握不够
+             * @description 原因查到哪一步（只说查没查清，不含结论）：none = 没查过；failed = 没查完；found = 查清了；partial = 查清了直接原因、根本原因还不确定；unclear = 查完了但把握不够
              * @enum {string}
              */
-            investigationState: "none" | "running" | "failed" | "found" | "unclear";
+            investigationState: "none" | "running" | "failed" | "found" | "partial" | "unclear";
             /** @description 被连带对象到了上限、有新对象没记上时为上限 N（页面写「只记了前 N 个」）；没到上限为 null */
             impactsLimit: number | null;
             /** @description 被这一起连带、自己没开事件的对象（调用它失败的服务、5xx 的入口、探测失败的域名；门槛：失败至少 5 次且错误率至少 1%，域名连续失败至少 2 次）。 记在源头（或没有归到别人下面的那一起）下，按首次先后；事件进行期间每轮更新，进入恢复观察后不再更新 */
@@ -5361,8 +5361,8 @@ export interface components {
             startedAt: string;
             /** @description 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0） */
             reportRejections: number;
-            /** @description 最后一次被退回时不合格的栏；其余为空数组 */
-            rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "codeLocations" | "codeFixes" | "structure")[];
+            /** @description 最后一次被退回时不合格的栏（directCause 直接原因，rootCause 根本原因，causeGap 还差什么；confidence 只有改版前被退回的才有）；其余为空数组 */
+            rejectedParts: ("summary" | "directCause" | "rootCause" | "causeGap" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "codeLocations" | "codeFixes" | "structure")[];
             /** @description 报告都被退回而没查完时，每一次交报告被退回的各处（按先后，最多 40 处）；其余为空数组。detail 按读调查结论的权限（ai.analyze）给 */
             rejections: components["schemas"]["InvestigationRejectedPoint"][];
         };
@@ -5376,7 +5376,7 @@ export interface components {
              * @description 属于哪一栏（structure = 结构不合、分不出栏）
              * @enum {string}
              */
-            section: "summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "codeLocations" | "codeFixes" | "structure";
+            section: "summary" | "directCause" | "rootCause" | "causeGap" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "codeLocations" | "codeFixes" | "structure";
             /** @enum {string} */
             category: "schema" | "too_long" | "empty" | "too_many" | "out_of_range" | "invalid_value";
             /** @description 为什么不行（程序写的话，会带上模型交的值、集群里的对象名）；看的人没有 ai.analyze 时为空串 */
@@ -6361,10 +6361,10 @@ export interface components {
         };
         IncidentInvestigation: {
             /**
-             * @description status = done 时查清了没有：unclear = 对根因的把握不到 70%；旧的文字报告按 found；其余为空串
+             * @description status = done 时查清了没有。原因分两栏的（findings.causes）：found = 根本原因查清了，partial = 只查清了直接原因，unclear = 都没查清；更早的报告按对根因的把握到没到 70% 分 found 与 unclear；旧的文字报告按 found；其余为空串
              * @enum {string}
              */
-            conclusion: "" | "found" | "unclear";
+            conclusion: "" | "found" | "partial" | "unclear";
             /** @description status = done 时来龙去脉的几个时刻，早的在前：事件自己的（同详情的 moments），定位到代码时另有写那几行的提交、上线与第一次出现；其余为空数组 */
             moments: components["schemas"]["IncidentMoment"][];
             /** @enum {string} */
@@ -6427,7 +6427,7 @@ export interface components {
             /** @description 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0，其余为 0） */
             reportRejections: number;
             /** @description 最后一次被退回时不合格的栏（去重、按出现的先后；structure = 结构不合、分不出栏）；其余为空数组 */
-            rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "codeLocations" | "codeFixes" | "structure")[];
+            rejectedParts: ("summary" | "directCause" | "rootCause" | "causeGap" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "codeLocations" | "codeFixes" | "structure")[];
             /** @description status = running 时：还没开始、在排队 —— 自动调查同时最多查这么多起，等前面的查完（人点一次就马上查）；已经开始与其余为 0 */
             queuedBehind: number;
             /** @description 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（之后没有自动重查、或重查没做成时页面标「这份结论可能过时」）；其余为 0 */
@@ -6457,8 +6457,8 @@ export interface components {
                 note: string;
                 /** @description 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0） */
                 reportRejections: number;
-                /** @description 最后一次被退回时不合格的栏；其余为空数组 */
-                rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "codeLocations" | "codeFixes" | "structure")[];
+                /** @description 最后一次被退回时不合格的栏（directCause 直接原因，rootCause 根本原因，causeGap 还差什么；confidence 只有改版前被退回的才有）；其余为空数组 */
+                rejectedParts: ("summary" | "directCause" | "rootCause" | "causeGap" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "codeLocations" | "codeFixes" | "structure")[];
                 /** @description 报告都被退回时，每一次交报告被退回的各处；其余为空数组 */
                 rejections: components["schemas"]["InvestigationRejectedPoint"][];
             } | null;
@@ -6509,6 +6509,8 @@ export interface components {
         };
         InvestigationFindings: {
             summary: string;
+            causes?: components["schemas"]["InvestigationCauses"];
+            /** @description 原因写成的一段话，一直都有。带 causes 的报告里由后端按两样拼好（没查清的写明还不确定、还差什么），两样分开看 causes；更早的报告是当时写的那一句 */
             rootCause: {
                 statement: string;
                 entityKey?: string;
@@ -6516,12 +6518,30 @@ export interface components {
             confirmed: components["schemas"]["InvestigationPoint"][];
             ruledOut: components["schemas"]["InvestigationPoint"][];
             open: components["schemas"]["InvestigationPoint"][];
+            /** @description 对根本原因的把握（0–1）；带 causes 时等于 causes.root.confidence */
             confidence: number;
             /** @description 出错的代码位置（判断是应用自身的问题时才有；以前的报告没有这一栏） */
             codeLocations?: components["schemas"]["InvestigationCodeLocation"][];
             /** @description 代码修改建议（建议的写法未编译未测试；以前的报告没有这一栏） */
             codeFixes?: components["schemas"]["InvestigationCodeFix"][];
             codeOrigin?: components["schemas"]["InvestigationCodeOrigin"];
+        };
+        /** @description 直接原因与根本原因，各有各的把握，各自可以没查清；以前的报告没有这一项（只有 rootCause 那一段话） */
+        InvestigationCauses: {
+            direct: components["schemas"]["InvestigationCause"];
+            root: components["schemas"]["InvestigationCause"];
+            /** @description 没查清的那一样（或两样）还差什么才能定；都查清了为空串 */
+            gap: string;
+        };
+        InvestigationCause: {
+            /** @description clear 为 true 时就是这一样原因；为 false 时是最可能的，说不出为空串 */
+            statement: string;
+            /** @description 所在的实体键；对不上为空串 */
+            entityKey: string;
+            /** @description 对这一样的把握（0–1） */
+            confidence: number;
+            /** @description 查清了没有（收下报告时后端按把握定） */
+            clear: boolean;
         };
         /** @description 一处出错的代码位置（模型交、后端核对过；revision 与 url 由后端补） */
         InvestigationCodeLocation: {

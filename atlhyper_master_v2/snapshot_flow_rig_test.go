@@ -423,9 +423,9 @@ func (f *flowAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.Analy
 	for i, c := range plan.changes {
 		proposals[i] = fmt.Sprintf(`{"title":"处理 %d","rationale":"按依据","change":%s}`, i+1, c)
 	}
-	report := fmt.Sprintf(`{"summary":"内存不够，被反复终止","rootCause":{"statement":"内存上限不够用","entityKey":%q},
-		"confirmed":[{"statement":"内存超限","basis":"最近 10 分钟重启 3 次","entityKey":%q,"key":"oom-kill"}],"ruledOut":[],"open":[],"proposals":[%s],"confidence":0.9}`,
-		inc.Subject, inc.Subject, strings.Join(proposals, ","))
+	report := fmt.Sprintf(`{"summary":"内存不够，被反复终止","causes":{"direct":{"statement":"内存超限被终止","entityKey":%q,"confidence":0.95},"root":{"statement":"内存上限不够用","entityKey":%q,"confidence":0.9},"gap":""},
+		"confirmed":[{"statement":"内存超限","basis":"最近 10 分钟重启 3 次","entityKey":%q,"key":"oom-kill"}],"ruledOut":[],"open":[],"proposals":[%s]}`,
+		inc.Subject, inc.Subject, inc.Subject, strings.Join(proposals, ","))
 	if _, err := req.Finish.Call(ctx, req.ClusterID, req.Allow, []byte(report)); err != nil {
 		return nil, err
 	}

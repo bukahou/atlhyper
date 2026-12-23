@@ -216,13 +216,13 @@ func (e *Enricher) latestFindings(ctx context.Context, ev *incidentEvidence) (st
 	return head + findingsText(f), r, nil
 }
 
-// findingsText 调查结论写成几行：总结、根因与把握、证实 / 排除 / 还不确定（各带依据）
+// findingsText 调查结论写成几行：总结、原因与把握、证实 / 排除 / 还不确定（各带依据）
 func findingsText(f model.InvestigationFindings) string {
 	var b strings.Builder
 	if f.Summary != "" {
 		fmt.Fprintf(&b, "- 总结：%s\n", f.Summary)
 	}
-	fmt.Fprintf(&b, "- 根因：%s（把握 %.0f%%）\n", f.RootCause.Statement, f.Confidence*100)
+	fmt.Fprintf(&b, "- %s\n", causeLineForModel(f))
 	for _, group := range []struct {
 		label  string
 		points []model.InvestigationPoint
