@@ -25,7 +25,7 @@ export const commonGroupsEn: Pick<UiTranslations, CommonGroups> = {
     failedPrefix: "Failed: ",
     auditNote: "This action goes into the audit log: who, when and on what.",
   },
-  join: { list: ", ", clause: "; ", stop: ".", sentence: " ", colon: ": ", paren: " ({text})" },
+  join: { list: ", ", comma: ", ", clause: "; ", stop: ".", sentence: " ", colon: ": ", paren: " ({text})" },
   time: {
     ago: { justNow: "just now", seconds: "{n} s ago", minutes: "{n} min ago", hours: "{n}h ago", days: "{n} {n|day|days} ago" },
     span: { minutes: "{n} min", hours: "{n}h", days: "{n} {n|day|days}" },

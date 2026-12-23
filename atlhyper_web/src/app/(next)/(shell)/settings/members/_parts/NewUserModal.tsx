@@ -59,7 +59,7 @@ export function NewUserModal({ levels, onClose }: { levels: number[]; onClose: (
         </select>
       </Field>
       <p className="sm mut">{t.ui.common.auditNote}</p>
-      {touched && problems.length > 0 && <Note tone="crit">{problems.map((p) => m.problems[p]).join("；")}</Note>}
+      {touched && problems.length > 0 && <Note tone="crit">{problems.map((p) => m.problems[p]).join(t.ui.join.clause)}</Note>}
       {ruleText && <Note tone="crit">{fill(ruleText, (rule?.params ?? {}) as Record<string, string | number>)}</Note>}
     </Modal>
   );

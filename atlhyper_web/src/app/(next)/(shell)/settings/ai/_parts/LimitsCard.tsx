@@ -16,7 +16,7 @@ export function useRuleText() {
   const l = t.ui.ai.limits;
   const modal = t.ui.ai.allowlistModal;
   return (r: AutonomyRule, allowed: boolean) =>
-    `${modal.changes[r.change]} · ${r.targetKinds.join(" / ")} · ${r.namespaces.length ? r.namespaces.join("、") : l.allNamespaces}${allowed ? "" : modal.disallowed}`;
+    `${modal.changes[r.change]} · ${r.targetKinds.join(" / ")} · ${r.namespaces.length ? r.namespaces.join(t.ui.join.list) : l.allNamespaces}${allowed ? "" : modal.disallowed}`;
 }
 
 export function LimitsCard({ autonomy, canWrite, onEditAllowlist }: { autonomy: AIAutonomy; canWrite: boolean; onEditAllowlist: () => void }) {

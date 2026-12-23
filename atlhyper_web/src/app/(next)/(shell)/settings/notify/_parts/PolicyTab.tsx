@@ -42,7 +42,7 @@ function PolicyForm({ saved, receivers, real }: { saved: NotifyPolicy; receivers
     if (problems.length > 0) return;
     save.mutate(policyWithNumbers(form, numbers), {
       onSuccess: () => toast(p.savedToast),
-      onError: (e) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors)}`),
+      onError: (e) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors, t.ui.join.paren)}`),
     });
   };
   const sw = (key: "incidentAlertsEnabled" | "notifyResolved" | "k8sEventAlertsEnabled") => (
@@ -103,7 +103,7 @@ function PolicyForm({ saved, receivers, real }: { saved: NotifyPolicy; receivers
         </div>
       </Card>
       {touched && problems.length > 0 && (
-        <Note tone="crit">{problems.map((f) => `${p[f]}：${fill(n.rangeError, NOTIFY_POLICY_RANGES[f])}`).join("；")}</Note>
+        <Note tone="crit">{problems.map((f) => `${p[f]}${t.ui.join.colon}${fill(n.rangeError, NOTIFY_POLICY_RANGES[f])}`).join(t.ui.join.clause)}</Note>
       )}
       <div className="row">
         {real ? (

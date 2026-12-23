@@ -3,7 +3,7 @@ import { uiZh } from "@/i18n/locales/ui-zh";
 import { uiJa } from "@/i18n/locales/ui-ja";
 import { aboutDetailParams } from "./about-text";
 
-const fmt = { uptime: (s: number) => `${s}s`, since: (s: number) => `${s}s ago` };
+const fmt = { uptime: (s: number) => `${s}s`, since: (s: number) => `${s}s ago`, listSep: "、" };
 
 describe("关于页「各部分现在的状态」的参数", () => {
   it("信号旧了时写信号的中日文名，不写内部键", () => {

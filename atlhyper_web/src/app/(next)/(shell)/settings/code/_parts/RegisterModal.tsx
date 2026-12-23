@@ -59,7 +59,7 @@ export function RegisterModal({ options, preset, onClose }: { options: ServiceCo
       {
         onSuccess: (res) => {
           if (res.warnings.length === 0) toast(m.saved);
-          else toast(fill(m.savedWithWarnings, { n: res.warnings.length }) + res.warnings.map((w) => fill(c.warnings[w.code], { service: nameOf(w.index) })).join("；"));
+          else toast(fill(m.savedWithWarnings, { n: res.warnings.length }) + res.warnings.map((w) => fill(c.warnings[w.code], { service: nameOf(w.index) })).join(t.ui.join.clause));
           onClose();
         },
         onError: (e) => {

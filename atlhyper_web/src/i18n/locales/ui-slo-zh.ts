@@ -50,6 +50,7 @@ export const sloZh = {
     observed: "{scope}的读数只是已观测的 {included} 个后端的（应有 {expected} 个），不能当成整个入口都正常 —— {missing}。",
     partial: "{scope}的读数算了 {included} 个后端（应有 {expected} 个，其余的这段时间没有请求）—— {missing}。",
     missing: "{service}：{reason}",
+    sep: "；",
     reasons: {
       zero_traffic: "这段时间有样本、没有请求",
       no_samples: "这段时间一个样本都没有（没采到）",

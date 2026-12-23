@@ -61,7 +61,7 @@ function AboutView({ about, webVersion }: { about: AboutResponse; webVersion: st
     return fill((a.keys as Record<string, string>)[kind] ?? key, { cluster });
   };
   const detailText = (c: AboutComponent) =>
-    fill(a.codes[c.detail.code], aboutDetailParams(c.detail.params as Record<string, unknown>, t.ui.pops.signals, { uptime, since }));
+    fill(a.codes[c.detail.code], aboutDetailParams(c.detail.params as Record<string, unknown>, t.ui.pops.signals, { uptime, since, listSep: t.ui.join.list }));
   return (
     <>
       <Card title={a.versions}>

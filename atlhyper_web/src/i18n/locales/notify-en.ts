@@ -66,7 +66,7 @@ export const enNotifications: NotificationsTranslations = {
     deleteConfirmTitle: "Delete receiver",
     deleteConfirmMessage: "Delete receiver “{name}”? A receiver that a rule or the default policy still uses can’t be deleted.",
     empty: "No receivers yet",
-    emptyHint: "Without receivers, notifications are only recorded and reach nobody",
+    emptyHint: "Without receivers, notifications are only recorded and reach nobody.",
     problems: {
       nameRequired: "Enter a name",
       webhookRequired: "Enter the webhook address",
@@ -152,7 +152,7 @@ export const enNotifications: NotificationsTranslations = {
     deleteConfirmTitle: "Delete routing rule",
     deleteConfirmMessage: "Delete rule “{name}”? Notifications it handled move on to the rules below it.",
     empty: "No routing rules yet",
-    emptyHint: "Without rules, all notifications go to the default receivers in the policy",
+    emptyHint: "Without rules, all notifications go to the default receivers in the policy.",
     problems: { nameRequired: "Enter a name" },
     matchHint: "Imagine a notification and see which rule it matches and who gets it. This uses the saved rules and sends nothing.",
     matchCluster: "Cluster",

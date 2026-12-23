@@ -37,7 +37,7 @@ function PreviewFacts({ query }: { query: UseQueryResult<OpsPreview> }) {
   const argoText = argo ? argoLead(argo, o.argo) : "";
   return (
     <>
-      {facts.length > 0 && <p className="sm">{facts.join("；")}</p>}
+      {facts.length > 0 && <p className="sm">{facts.join(t.ui.join.clause)}</p>}
       {warnings.map((w) => (
         <Note key={w} tone="warn">
           {w}

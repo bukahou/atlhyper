@@ -10,6 +10,7 @@ import type { ConfigMapDTO, EventLog, SecretDTO } from "@/types/cluster";
 import type { ResourceQuotaItem } from "@/api/resource-quota";
 import type { LimitRangeItem } from "@/api/limit-range";
 import { useI18n } from "@/i18n/context";
+import { fill } from "@/ui/format/template";
 import { useCan } from "@/hooks/useCan";
 import { eventOverviewQuery } from "@/queries/cluster";
 import { configMapAllQuery, secretAllQuery } from "@/queries/cluster-lists";
@@ -97,12 +98,12 @@ export function SecretList({ clusterId, filter }: Props) {
 
 /** 配额用得最多的几项（后端已按占比排好、算好占比） */
 const QUOTA_SHOWN = 3;
-const quotaUsage = (q: ResourceQuotaItem, none: string) =>
+const quotaUsage = (q: ResourceQuotaItem, none: string, paren: string) =>
   q.usage.length === 0
     ? none
     : q.usage
         .slice(0, QUOTA_SHOWN)
-        .map((u) => `${u.resource} ${u.used} / ${u.hard}${u.ratio !== null ? `（${Math.round(u.ratio * 100)}%）` : ""}`)
+        .map((u) => `${u.resource} ${u.used} / ${u.hard}${u.ratio !== null ? fill(paren, { text: `${Math.round(u.ratio * 100)}%` }) : ""}`)
         .join(" · ");
 
 export function ResourceQuotaList({ clusterId, filter }: Props) {
@@ -126,7 +127,7 @@ export function ResourceQuotaList({ clusterId, filter }: Props) {
         ref: { namespace: q.namespace, name: q.name },
         name: q.name,
         tone: toneOf(q.status.tone),
-        cells: { namespace: mut(q.namespace), limits: mono(quotaUsage(q, s.none)), state: statusTag("resourcequota", q.status, s) },
+        cells: { namespace: mut(q.namespace), limits: mono(quotaUsage(q, s.none, t.ui.join.paren)), state: statusTag("resourcequota", q.status, s) },
       })}
     />
   );

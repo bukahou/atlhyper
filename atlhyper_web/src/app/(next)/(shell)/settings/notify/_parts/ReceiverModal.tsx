@@ -33,7 +33,7 @@ export function ReceiverModal({ editing, onClose }: { editing: NotifyReceiver | 
           toast(editing ? n.updatedToast : n.createdToast);
           onClose();
         },
-        onError: (e) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, t.notifications.errors)}`),
+        onError: (e) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, t.notifications.errors, t.ui.join.paren)}`),
       },
     );
   };
@@ -59,7 +59,7 @@ export function ReceiverModal({ editing, onClose }: { editing: NotifyReceiver | 
       <Field label={t.ui.notify.afterSave}>
         <Seg label={t.ui.notify.afterSave} value={draft.enabled ? "on" : "off"} onChange={(v) => setDraft({ ...draft, enabled: v === "on" })} options={[{ value: "on", label: t.ui.notify.enableNow }, { value: "off", label: t.ui.notify.enableLater }]} />
       </Field>
-      {touched && problems.length > 0 && <Note tone="crit">{problems.map((p) => n.problems[p]).join("；")}</Note>}
+      {touched && problems.length > 0 && <Note tone="crit">{problems.map((p) => n.problems[p]).join(t.ui.join.clause)}</Note>}
       <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );

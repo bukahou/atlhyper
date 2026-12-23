@@ -7,6 +7,7 @@ import { signalReasonText } from "@/lib/incident/view-format";
 import type { IncidentSignal } from "@/types/incident-view";
 import { deliveryTitleText } from "@/lib/notify-title";
 import type { NotifyDelivery } from "@/types/notify";
+import { fill } from "@/ui/format/template";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
 
 export function useDeliveryTitle(): (d: Pick<NotifyDelivery, "alertTitle" | "title">) => string {
@@ -16,7 +17,7 @@ export function useDeliveryTitle(): (d: Pick<NotifyDelivery, "alertTitle" | "tit
   const signalNames = t.aiops.detail.signalName as Record<string, string>;
   const problem = (signal: string, cause: string) => {
     const reason = signalReasonText(signal as IncidentSignal, cause, reasonTexts);
-    return (signalNames[signal] ?? signal) + (reason ? `（${reason}）` : "");
+    return (signalNames[signal] ?? signal) + (reason ? fill(t.ui.join.paren, { text: reason }) : "");
   };
   const extras = { problem, planSuffix: t.ui.notify.titlePlanSuffix, planChanges: t.ui.resources.change.planChange };
   return (d) => deliveryTitleText(d, t.ui.notify.titles, paramTexts, extras);

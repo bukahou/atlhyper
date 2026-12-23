@@ -92,7 +92,7 @@ export function ProviderModal({ editing, models, defaultProvider, onClose }: { e
       <Field label={m.description}>
         <input className="input" value={draft.description} placeholder={m.descriptionPlaceholder} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
       </Field>
-      {touched && problems.length > 0 && <Note tone="crit">{problems.map((p) => m.problems[p]).join("；")}</Note>}
+      {touched && problems.length > 0 && <Note tone="crit">{problems.map((p) => m.problems[p]).join(t.ui.join.clause)}</Note>}
       <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );

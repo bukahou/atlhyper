@@ -42,7 +42,7 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
   const now = useNow(60_000);
   const test = useMutation(testNotifyReceiverMutation());
   const save = useMutation(saveNotifyReceiverMutation());
-  const failure = (e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors)}`);
+  const failure = (e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors, t.ui.join.paren)}`);
 
   const toggle = (r: NotifyReceiver, enabled: boolean) =>
     save.mutate(
@@ -64,7 +64,7 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
                 ]}
               />
             ) : (
-              <p className="sm mut">{n.smtp.notConfigured}。{n.smtp.notConfiguredHint}</p>
+              <p className="sm mut">{n.smtp.notConfigured}{t.ui.join.stop + t.ui.join.sentence}{n.smtp.notConfiguredHint}</p>
             )}
           </div>
           {real ? <Btn small onClick={() => onEditSmtp(smtp)}>{smtp.configured ? u.modify : n.smtp.configure}</Btn> : <LockedAction need="notify.manage">{u.modify}</LockedAction>}
@@ -72,7 +72,7 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
       </Card>
       <Card title={u.receivers} aside={<span>{fill(u.count, { n: receivers.length })}</span>}>
         {receivers.length === 0 ? (
-          <div className="empty">{n.receivers.empty}。{n.receivers.emptyHint}</div>
+          <div className="empty">{n.receivers.empty}{t.ui.join.stop + t.ui.join.sentence}{n.receivers.emptyHint}</div>
         ) : (
           <Table
             label={u.receivers}

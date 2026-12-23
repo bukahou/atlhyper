@@ -47,6 +47,7 @@ export const sloEn: typeof sloZh = {
     observed: "{scope}: these numbers cover only the {included} observed {included|backend|backends} out of {expected}, so don’t read them as the whole domain being fine. {missing}.",
     partial: "{scope}: these numbers cover {included} of {expected} {expected|backend|backends}; the rest had no requests in that time. {missing}.",
     missing: "{service}: {reason}",
+    sep: "; ",
     reasons: {
       zero_traffic: "has samples but no requests in that time",
       no_samples: "has no samples at all in that time (not collected)",

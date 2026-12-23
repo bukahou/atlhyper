@@ -17,11 +17,11 @@ import { Related } from "./Related";
 
 function useTexts() {
   const { t } = useI18n();
-  return { s: t.ui.resources, d: t.ui.resources.detail, now: useNow(60_000) };
+  return { s: t.ui.resources, d: t.ui.resources.detail, j: t.ui.join, now: useNow(60_000) };
 }
 
 export function ServiceBody({ x }: { x: K8sServiceDetail }) {
-  const { s, d, now } = useTexts();
+  const { s, d, now, j } = useTexts();
   return (
     <>
       <div className="row wrap">
@@ -37,7 +37,7 @@ export function ServiceBody({ x }: { x: K8sServiceDetail }) {
             [
               d.ports,
               x.ports.length > 0
-                ? mono(x.ports.map((p) => fill(d.portMap, { port: p.port, target: p.targetPort || p.port, proto: p.protocol }) + (p.nodePort ? fill(d.nodePort, { n: p.nodePort }) : "")).join("；"))
+                ? mono(x.ports.map((p) => fill(d.portMap, { port: p.port, target: p.targetPort || p.port, proto: p.protocol }) + (p.nodePort ? fill(d.nodePort, { n: p.nodePort }) : "")).join(j.clause))
                 : null,
             ],
             [d.selector, x.selector ? mono(x.selector) : null],
@@ -75,7 +75,7 @@ export function ServiceBody({ x }: { x: K8sServiceDetail }) {
 }
 
 export function IngressBody({ x }: { x: IngressDetail }) {
-  const { s, d, now } = useTexts();
+  const { s, d, now, j } = useTexts();
   return (
     <>
       {x.sloHosts.length > 0 && (
@@ -91,7 +91,7 @@ export function IngressBody({ x }: { x: IngressDetail }) {
         <Kv
           rows={[
             [d.ingressClass, x.ingressClass ? mono(x.ingressClass) : null],
-            [d.tls, x.tls.length > 0 ? x.tls.map((t) => fill(d.tlsText, { hosts: t.hosts.join(", ") || "*", secret: t.secret || "—" })).join("；") : d.noTls],
+            [d.tls, x.tls.length > 0 ? x.tls.map((t) => fill(d.tlsText, { hosts: t.hosts.join(", ") || "*", secret: t.secret || "—" })).join(j.clause) : d.noTls],
             [d.lb, x.loadBalancer.length > 0 ? mono(x.loadBalancer.join(", ")) : null],
             [d.created, shortDateTime(x.createdAt, now)],
           ]}
@@ -139,7 +139,7 @@ function IngressCerts({ certs }: { certs: IngressDetail["certs"] }) {
 }
 
 function PolicyRules({ rules, namespace }: { rules: DetailPolicyRule[]; namespace: string }) {
-  const { d } = useTexts();
+  const { d, j } = useTexts();
   const peerText = (p: DetailPolicyRule["peers"][number]) => {
     if (p.type === "pods") return p.selector ? fill(d.peer.pods, { selector: p.selector }) : d.peer.podsAll;
     if (p.type === "namespaces") return p.selector ? fill(d.peer.namespaces, { selector: p.selector }) : d.peer.namespacesAll;
@@ -151,7 +151,7 @@ function PolicyRules({ rules, namespace }: { rules: DetailPolicyRule[]; namespac
       {rules.map((r, i) => (
         <div key={`${namespace}-${i}`} className="inc">
           <Dot tone="ok" />
-          <b>{r.peers.length > 0 ? r.peers.map(peerText).join("；") : d.anyPeer}</b>
+          <b>{r.peers.length > 0 ? r.peers.map(peerText).join(j.clause) : d.anyPeer}</b>
           <span className="mono">{r.ports.length > 0 ? r.ports.join(", ") : d.anyPort}</span>
         </div>
       ))}
@@ -188,14 +188,14 @@ export function NetworkPolicyBody({ x }: { x: NetworkPolicyDetail }) {
 }
 
 export function PVBody({ x }: { x: PVDetail }) {
-  const { s, d, now } = useTexts();
+  const { s, d, now, j } = useTexts();
   return (
     <>
       <Section title={s.drawer.basics}>
         <Kv
           rows={[
             [d.capacity, mono(x.capacity)],
-            [d.accessModes, x.accessModes.map((m) => s.accessMode[m] ?? m).join("、")],
+            [d.accessModes, x.accessModes.map((m) => s.accessMode[m] ?? m).join(j.list)],
             [d.reclaim, s.reclaim[x.reclaimPolicy] ?? x.reclaimPolicy],
             [d.storageClass, x.storageClass ? mono(x.storageClass) : null],
             [d.source, x.source ? mono(x.source) : null],
@@ -212,7 +212,7 @@ export function PVBody({ x }: { x: PVDetail }) {
 }
 
 export function PVCBody({ x }: { x: PVCDetail }) {
-  const { s, d, now } = useTexts();
+  const { s, d, now, j } = useTexts();
   return (
     <>
       <Section title={s.drawer.basics}>
@@ -221,7 +221,7 @@ export function PVCBody({ x }: { x: PVCDetail }) {
             [d.requested, x.requested ? mono(x.requested) : null],
             [d.actual, x.actual ? mono(x.actual) : null],
             [d.storageClass, x.storageClass ? mono(x.storageClass) : null],
-            [d.accessModes, x.accessModes.map((m) => s.accessMode[m] ?? m).join("、") || null],
+            [d.accessModes, x.accessModes.map((m) => s.accessMode[m] ?? m).join(j.list) || null],
             [d.volume, x.volume ? <UiLink className="mono" href={paths.resources("persistentvolume", { namespace: "", name: x.volume.name })}>{x.volume.name}</UiLink> : null],
             [d.created, shortDateTime(x.createdAt, now)],
           ]}

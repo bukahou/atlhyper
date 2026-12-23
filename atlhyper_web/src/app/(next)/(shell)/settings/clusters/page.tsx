@@ -111,7 +111,7 @@ export default function ClustersPage() {
       {dialog?.kind === "token" && (
         <TokenOnceModal
           title={c.tokenTitle}
-          subject={<>{`${r.tokenFor}：`}<span className="mono">{dialog.clusterId}</span></>}
+          subject={<>{r.tokenFor + t.ui.join.colon}<span className="mono">{dialog.clusterId}</span></>}
           token={dialog.token}
           usage={r.tokenUsageHint}
           onClose={close}

@@ -28,7 +28,7 @@ const num = (v: number) => <span className="num">{v}</span>;
 const NAME = { key: "name", width: "minmax(150px,1.3fr)" } as const;
 const NS = { key: "namespace", width: "120px" } as const;
 
-const accessModes = (modes: string[], s: ResourceTexts) => modes.map((m) => s.accessMode[m] ?? m).join("、");
+const accessModes = (modes: string[], s: ResourceTexts) => modes.map((m) => s.accessMode[m] ?? m).join(s.change.listSeparator);
 
 function useS() {
   const { t } = useI18n();

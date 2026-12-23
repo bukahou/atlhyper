@@ -66,7 +66,7 @@ function NotifySettings() {
   const mode = useSettingsMode("notify");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = () => setDialog(null);
-  const failure = (e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors)}`);
+  const failure = (e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors, t.ui.join.paren)}`);
   const delReceiver = useMutation(deleteNotifyReceiverMutation());
   const delRule = useMutation(deleteNotifyRuleMutation());
   const expire = useMutation(expireNotifySilenceMutation());

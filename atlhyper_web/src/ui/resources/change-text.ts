@@ -31,7 +31,7 @@ export function originText(item: ChangeItem, s: Text): string {
   } else if (d.client) {
     text = fill(c.originClient, { origin: text, client: d.client });
   } else if (d.clients?.length) {
-    text = fill(c.originClients, { origin: text, clients: d.clients.join("、") });
+    text = fill(c.originClients, { origin: text, clients: d.clients.join(c.listSeparator) });
   }
   if (item.actor) text = fill(c.originBy, { origin: text, actor: item.actor });
   return fill(c.originLabel, { origin: text });
