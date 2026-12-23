@@ -306,6 +306,12 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
   --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
 ```
 
+安装包看不到你自己的 Secret 里是什么，改了它 Pod 仍用旧值。改完要自己重启：
+
+```bash
+kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
+```
+
 **卸载**
 
 ```bash

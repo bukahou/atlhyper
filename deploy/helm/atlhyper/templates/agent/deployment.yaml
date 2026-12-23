@@ -11,6 +11,9 @@ spec:
   template:
     metadata:
       labels: {{- include "atlhyper.selectorLabels" (list . "agent") | nindent 8 }}
+      {{- with include "atlhyper.secretChecksum" . }}
+      annotations: {{- . | nindent 8 }}
+      {{- end }}
     spec:
       serviceAccountName: {{ include "atlhyper.fullname" . }}-agent
       {{- include "atlhyper.imagePullSecrets" . | nindent 6 }}

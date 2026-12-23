@@ -20,6 +20,7 @@ secrets:
   # MASTER_ENCRYPTION_KEY (32 bytes or more), AGENT_MASTER_TOKEN ("atlk_" followed by 43 or more letters, digits, "-" or "_"),
   # CLICKHOUSE_PASSWORD (letters and digits only; not needed when telemetry.enabled is false).
   # Required when rendering without access to the cluster (Argo CD, helm template).
+  # Pods read it when they start: restart them after changing it (with the generated Secret, helm upgrade restarts them).
   existingSecret: ""
 
 persistence:

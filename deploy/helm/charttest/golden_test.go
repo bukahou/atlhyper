@@ -15,8 +15,11 @@ var update = flag.Bool("update", false, "用现在渲染的结果改写 testdata
 // secretValue 生成的密钥每次都不同：基准里只留长度
 var secretValue = regexp.MustCompile(`(?m)^(  [A-Z_]+): (\S+)$`)
 
+// secretChecksum 由生成的密钥算出来，同样每次不同
+var secretChecksum = regexp.MustCompile(`(?m)^( +checksum/secret): [0-9a-f]{64}$`)
+
 func goldenText(m manifest) string {
-	text := strings.TrimSpace(m.text)
+	text := secretChecksum.ReplaceAllString(strings.TrimSpace(m.text), "$1: <密钥的校验和>")
 	if m.kind == "Secret" {
 		text = secretValue.ReplaceAllStringFunc(text, func(line string) string {
 			parts := secretValue.FindStringSubmatch(line)

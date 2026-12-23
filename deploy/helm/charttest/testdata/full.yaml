@@ -696,6 +696,8 @@ spec:
         app.kubernetes.io/name: atlhyper
         app.kubernetes.io/instance: atlhyper
         app.kubernetes.io/component: agent
+      annotations:
+        checksum/secret: <密钥的校验和>
     spec:
       serviceAccountName: atlhyper-agent
       
@@ -777,6 +779,8 @@ spec:
         app.kubernetes.io/name: atlhyper
         app.kubernetes.io/instance: atlhyper
         app.kubernetes.io/component: controller
+      annotations:
+        checksum/secret: <密钥的校验和>
     spec:
       automountServiceAccountToken: false # 主控不访问 K8s 接口
       
@@ -876,6 +880,7 @@ spec:
         app.kubernetes.io/component: otel-collector
       annotations:
         checksum/config: 3f2935a4bd0e9336f7d136710f12047b15bf0bc914b4dc5ef2a7e16ddf5191d5
+        checksum/secret: <密钥的校验和>
     spec:
       serviceAccountName: atlhyper-otel-collector
       
@@ -1029,6 +1034,7 @@ spec:
       annotations:
         # 配置用 subPath 挂载，ConfigMap 改了 Pod 里的文件不会跟着变：靠这一行让 Pod 重建
         checksum/config: ad28f906e28ba7b626246f0ccbddf697aab4779132668b4b380dadec2157dc1a
+        checksum/secret: <密钥的校验和>
     spec:
       automountServiceAccountToken: false
       

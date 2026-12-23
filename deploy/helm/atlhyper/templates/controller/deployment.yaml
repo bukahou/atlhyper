@@ -14,6 +14,9 @@ spec:
   template:
     metadata:
       labels: {{- include "atlhyper.selectorLabels" (list . "controller") | nindent 8 }}
+      {{- with include "atlhyper.secretChecksum" . }}
+      annotations: {{- . | nindent 8 }}
+      {{- end }}
     spec:
       automountServiceAccountToken: false # 主控不访问 K8s 接口
       {{- include "atlhyper.imagePullSecrets" . | nindent 6 }}

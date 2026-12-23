@@ -141,3 +141,67 @@ func TestSecret_ExternalClickHousePassword(t *testing.T) {
 		t.Errorf("应当只换 ClickHouse 的密码：%v", got)
 	}
 }
+
+// checksums 每个引用密钥的工作负载上记的密钥校验和；没记的为空
+func checksums(ms manifests) map[string]string {
+	out := map[string]string{}
+	for _, m := range ms {
+		if len(secretRefs(m.object)) > 0 {
+			out[m.name] = podTemplate(m.object).Annotations["checksum/secret"]
+		}
+	}
+	return out
+}
+
+// 密钥在容器启动时读进环境变量，Secret 改了 Pod 不会跟着变：用到它的工作负载都记着校验和，密钥变了 Pod 模板就变、跟着重建；没变就不动
+func TestSecret_ChangeRestartsPods(t *testing.T) {
+	external := func(password string) []string {
+		return []string{"clickhouse.enabled=false", "clickhouse.externalEndpoint=clickhouse.example.com:9000", "clickhouse.externalPassword=" + password}
+	}
+	cluster := newFakeCluster(t).withSecret(secretName, existingSecretData())
+	before := checksums(mustRender(t, render{cluster: cluster, upgrade: true, set: external("placeholder1")}))
+	again := checksums(mustRender(t, render{cluster: cluster, upgrade: true, set: external("placeholder1")}))
+	after := checksums(mustRender(t, render{cluster: cluster, upgrade: true, set: external("placeholder2")}))
+	if len(before) < 3 {
+		t.Fatalf("只看到 %d 个引用密钥的工作负载，这条测试没有起作用", len(before))
+	}
+	for name, sum := range before {
+		if len(sum) != 64 {
+			t.Errorf("%s 没有记密钥的校验和：%q", name, sum)
+		}
+		if again[name] != sum {
+			t.Errorf("%s：密钥没变，校验和变了", name)
+		}
+		if after[name] == sum {
+			t.Errorf("%s：换了密码，校验和没变", name)
+		}
+	}
+}
+
+// 第一次安装时校验和算的就是写进 Secret 的那一份：装完马上升级一次，Pod 不会平白重建
+func TestSecret_ChecksumMatchesGenerated(t *testing.T) {
+	installed := mustRender(t, render{cluster: newFakeCluster(t)})
+	data := map[string]string{}
+	for k, v := range get[*corev1.Secret](t, installed, "Secret", secretName).Data {
+		data[k] = string(v)
+	}
+	upgraded := mustRender(t, render{cluster: newFakeCluster(t).withSecret(secretName, data), upgrade: true})
+	want := checksums(installed)
+	if len(want) < 4 {
+		t.Fatalf("只看到 %d 个引用密钥的工作负载", len(want))
+	}
+	for name, sum := range checksums(upgraded) {
+		if sum == "" || sum != want[name] {
+			t.Errorf("%s：装完什么都没改就升级，校验和从 %q 变成 %q", name, want[name], sum)
+		}
+	}
+}
+
+// 用自己的 Secret 时读不到内容，不记校验和（README 写明换了之后要自己重启）
+func TestSecret_NoChecksumForExistingSecret(t *testing.T) {
+	for name, sum := range checksums(mustRender(t, render{set: []string{"secrets.existingSecret=my-secret"}})) {
+		if sum != "" {
+			t.Errorf("%s 记了 %q", name, sum)
+		}
+	}
+}

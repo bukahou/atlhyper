@@ -240,6 +240,8 @@ spec:
         app.kubernetes.io/name: atlhyper
         app.kubernetes.io/instance: atlhyper
         app.kubernetes.io/component: agent
+      annotations:
+        checksum/secret: <密钥的校验和>
     spec:
       serviceAccountName: atlhyper-agent
       
@@ -325,6 +327,7 @@ spec:
         app.kubernetes.io/component: otel-collector
       annotations:
         checksum/config: c5ac96cdab8f2b96ab2ecd6bc630e96aed39067c092ad7564c26da0e1e56475a
+        checksum/secret: <密钥的校验和>
     spec:
       serviceAccountName: atlhyper-otel-collector
       

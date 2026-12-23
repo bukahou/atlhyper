@@ -17,6 +17,9 @@ spec:
       annotations:
         # 配置用 subPath 挂载，ConfigMap 改了 Pod 里的文件不会跟着变：靠这一行让 Pod 重建
         checksum/config: {{ include (print $.Template.BasePath "/telemetry/clickhouse/configmap.yaml") . | sha256sum }}
+        {{- with include "atlhyper.secretChecksum" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
     spec:
       automountServiceAccountToken: false
       {{- include "atlhyper.imagePullSecrets" . | nindent 6 }}

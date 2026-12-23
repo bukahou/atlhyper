@@ -40,6 +40,8 @@ spec:
         app.kubernetes.io/name: atlhyper
         app.kubernetes.io/instance: atlhyper
         app.kubernetes.io/component: agent
+      annotations:
+        checksum/secret: <密钥的校验和>
     spec:
       serviceAccountName: atlhyper-agent
       
@@ -111,6 +113,8 @@ spec:
         app.kubernetes.io/name: atlhyper
         app.kubernetes.io/instance: atlhyper
         app.kubernetes.io/component: controller
+      annotations:
+        checksum/secret: <密钥的校验和>
     spec:
       automountServiceAccountToken: false # 主控不访问 K8s 接口
       

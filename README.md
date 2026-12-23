@@ -307,6 +307,12 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
   --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
 ```
 
+The chart cannot see what is inside your own Secret, so Pods keep the old values when it changes. Restart them after changing it:
+
+```bash
+kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
+```
+
 **Uninstall**
 
 ```bash

@@ -14,8 +14,26 @@
 {{- .Values.controller.persistence.existingClaim | default (printf "%s-controller-data" (include "atlhyper.fullname" .)) -}}
 {{- end }}
 
-{{/* 输出 Secret 的 data 段 */}}
+{{/* Secret 的 data 段。一次渲染里只算一次：第一次安装时是随机生成的，写进 Secret 的与算校验和的要是同一份 */}}
 {{- define "atlhyper.secretData" -}}
+{{- if not (hasKey .Values "renderedSecretData") -}}
+{{- $_ := set .Values "renderedSecretData" (include "atlhyper.readOrGenerateSecretData" .) -}}
+{{- end -}}
+{{- .Values.renderedSecretData -}}
+{{- end }}
+
+{{/*
+用到 Secret 的 Pod 带上它的校验和：密钥在容器启动时读进环境变量，Secret 改了要重建 Pod 才换。
+整份一起算，不单独算外接 ClickHouse 的密码：别的几项是随机的长串，拿校验和试不出短密码。
+用自己的 Secret 时读不到内容，不写
+*/}}
+{{- define "atlhyper.secretChecksum" -}}
+{{- if not .Values.secrets.existingSecret -}}
+checksum/secret: {{ include "atlhyper.secretData" . | sha256sum }}
+{{- end -}}
+{{- end }}
+
+{{- define "atlhyper.readOrGenerateSecretData" -}}
 {{- $name := include "atlhyper.secretName" . -}}
 {{- $ns := .Release.Namespace -}}
 {{- if not (lookup "v1" "Namespace" "" "kube-system") -}}

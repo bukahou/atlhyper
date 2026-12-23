@@ -307,6 +307,12 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
   --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
 ```
 
+チャートは自分で用意した Secret の中身を見られないため、変更しても Pod は古い値のままです。変更したら再起動してください。
+
+```bash
+kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
+```
+
 **アンインストール**
 
 ```bash
