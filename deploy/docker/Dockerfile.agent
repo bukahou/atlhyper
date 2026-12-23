@@ -43,7 +43,7 @@ RUN go build -ldflags="-s -w -X AtlHyper/common/buildinfo.version=${VERSION} -X 
 # -----------------------------------------------------------------------------
 # Stage 2: Runtime
 # -----------------------------------------------------------------------------
-FROM alpine:3.19
+FROM alpine:3.24
 
 LABEL maintainer="AtlHyper Team"
 LABEL description="AtlHyper Agent - Kubernetes Cluster Data Collector"
@@ -60,6 +60,9 @@ WORKDIR /app
 COPY --from=builder /app/atlhyper-agent .
 
 RUN chmod +x ./atlhyper-agent
+
+# 用普通用户运行。写数字：K8s 的 runAsNonRoot 认不出名字是不是 root
+USER 10001:10001
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD wget --no-verbose --tries=1 --spider http://localhost:8082/health || exit 1

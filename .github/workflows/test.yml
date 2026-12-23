@@ -76,7 +76,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20 # 与 deploy/docker/Dockerfile.web 的 NODE_VERSION 对齐
+          node-version: 24 # 与 deploy/docker/Dockerfile.web 的 NODE_VERSION 相同（scripts/node-version.test.ts 核对）
           cache: npm
           cache-dependency-path: atlhyper_web/package-lock.json
 

@@ -242,7 +242,7 @@ The Agent reads the standard tables of the Collector's ClickHouse exporter. Ingr
 ### Prerequisites
 
 - Go 1.26 (see `go.mod`)
-- Node.js 20
+- Node.js 24
 - A Kubernetes cluster for the Agent
 - Optional: an OpenTelemetry Collector writing to ClickHouse. Without it the Agent runs in Kubernetes-only mode (resources, events, changes and operations work; traces, logs, metrics and SLO stay empty).
 

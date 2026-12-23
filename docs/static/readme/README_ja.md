@@ -242,7 +242,7 @@ Agent は Collector の ClickHouse exporter が書く標準のテーブルを読
 ### 前提条件
 
 - Go 1.26（`go.mod` を参照）
-- Node.js 20
+- Node.js 24
 - Agent を動かす Kubernetes クラスター
 - 任意：ClickHouse に書き込む OpenTelemetry Collector。ない場合、Agent は Kubernetes のみのモードで動きます（リソース、イベント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO は空になります）。
 

@@ -241,7 +241,7 @@ Agent 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指标
 ### 前置条件
 
 - Go 1.26（见 `go.mod`）
-- Node.js 20
+- Node.js 24
 - 运行 Agent 的 Kubernetes 集群
 - 可选：写入 ClickHouse 的 OpenTelemetry Collector。没有它时 Agent 以纯 Kubernetes 模式运行（资源、事件、变更和操作可用；链路、日志、指标和 SLO 为空）。
 
