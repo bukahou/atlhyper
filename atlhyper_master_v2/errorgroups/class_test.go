@@ -88,7 +88,7 @@ func TestDetail_ClassFromStore(t *testing.T) {
 	if _, err := s.Detail(ctx, DetailQuery{ClusterID: "c1", Fingerprint: Fingerprint(keyCallNotFound), From: now.Add(-time.Hour), To: now}); err != nil {
 		t.Fatal(err)
 	}
-	if last := agent.calls[len(agent.calls)-1]; !last.Group || last.Class != apm.ErrorClassClient {
+	if last := agent.lastGroup(); !last.Group || last.Class != apm.ErrorClassClient {
 		t.Errorf("查单个分组要带上类别：%+v", last)
 	}
 }

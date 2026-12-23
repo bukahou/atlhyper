@@ -5,12 +5,10 @@ package query
 import (
 	"context"
 	"fmt"
-	"math"
 	"sort"
 	"time"
 
 	"AtlHyper/common/logger"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -51,19 +49,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		id := apm.ServiceNodeID(ns, name, env) // 没有命名空间的服务为空串（不再记成 default）
 		nodeSet[id] = true
 		ownNs[id] = totalNs
-		node := apm.TopologyNode{
-			Id:          id,
-			Name:        name,
-			Namespace:   ns,
-			Environment: env,
-			Type:        "service",
-			RPS:         roundRPS(rps),
-			SuccessRate: roundTo(successRate, 4),
-			P95Ms:       roundTo(p95Ms, 2),
-			P99Ms:       roundTo(p99Ms, 2),
-			Status:      nodeStatus(successRate),
-		}
-		nodes = append(nodes, node)
+		nodes = append(nodes, apm.ServiceTopologyNode(apm.ServiceRef{Namespace: ns, Name: name, Environment: env}, rps, successRate, p95Ms, p99Ms))
 	}
 
 	if nodeRows >= maxTopologyNodes {
@@ -113,7 +99,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		e.AvgMs = roundTo(e.AvgMs, 2)
 		e.P95Ms = roundTo(e.P95Ms, 2)
 		e.ErrorRate = roundTo(e.ErrorRate, 4)
-		e.TimeSharePct = timeSharePct(childNs, ownNs[source])
+		e.TimeSharePct = apm.TimeSharePct(childNs, ownNs[source])
 		edges = append(edges, e)
 	}
 	if edgeRowCount >= maxTopologyEdges {
@@ -131,26 +117,26 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		skips.add(fmt.Errorf("拓扑调用一侧的查询: %w", err))
 	} else {
 		defer clientRows.Close()
-		var rows []clientRow
+		var groups []apm.ClientCallGroup
 		for clientRows.Next() {
-			if len(rows) == maxCallerEdgeRows {
+			if len(groups) == maxCallerEdgeRows {
 				topo.CallerEdgesTruncated = true
 				break
 			}
-			var c clientRow
-			if err := clientRows.Scan(&c.service, &c.ns, &c.env, &c.k8sNs, &c.dbSystem, &c.dbName, &c.peerService, &c.peerHost, &c.peerPort,
-				&c.calls, &c.errAll, &c.failures, &c.p95Ms, &c.p99Ms, &c.durNs); err != nil {
+			var c apm.ClientCallGroup
+			if err := clientRows.Scan(&c.Service, &c.Namespace, &c.Environment, &c.K8sNamespace, &c.DBSystem, &c.DBName, &c.PeerService, &c.PeerHost, &c.PeerPort,
+				&c.Calls, &c.ErrorSpans, &c.Failures, &c.P95Ms, &c.P99Ms, &c.DurationNs); err != nil {
 				skips.add(err)
 				continue
 			}
-			rows = append(rows, c)
+			groups = append(groups, c)
 		}
 		if err := clientRows.Err(); err != nil {
 			skips.add(fmt.Errorf("拓扑调用一侧的查询: %w", err))
 		} else {
 			topo.CallerSide, topo.CallerK8s = true, true
 		}
-		dbNodes, dbEdges, callerEdges := foldClientRows(rows, nodeSet, ownNs, sec)
+		dbNodes, dbEdges, callerEdges := apm.FoldClientCalls(groups, nodeSet, ownNs, sec)
 		nodes = append(nodes, dbNodes...)
 		edges = append(edges, dbEdges...)
 		topo.CallerEdges = callerEdges
@@ -208,23 +194,3 @@ const (
 	maxTopologyNodes = 5000
 	maxTopologyEdges = 20000
 )
-
-// timeSharePct 下游时长之和占调用方服务端时长之和的百分比（0–100，保留一位小数）；调用方没有服务端时长时为 0
-func timeSharePct(childNs, ownNs float64) float64 {
-	if ownNs <= 0 {
-		return 0
-	}
-	return roundTo(math.Min(100, childNs/ownNs*100), 1)
-}
-
-// nodeStatus 根据成功率判断节点健康状态
-func nodeStatus(successRate float64) model_v3.HealthStatus {
-	switch {
-	case successRate < 0.95:
-		return model_v3.HealthStatusCritical
-	case successRate < 0.99:
-		return model_v3.HealthStatusWarning
-	default:
-		return model_v3.HealthStatusHealthy
-	}
-}

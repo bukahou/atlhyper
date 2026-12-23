@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"golang.org/x/sync/errgroup"
+
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/apm"
@@ -37,6 +39,8 @@ const (
 	errorLogsLag = time.Minute
 	// sampleRootMargin 认样例请求的根时，时间范围前后各放宽多少（根那一段比出错的那一段早开始、晚结束）
 	sampleRootMargin = 10 * time.Minute
+	// errorGroupsParallel 分组之后的几条查询同时跑几条
+	errorGroupsParallel = 2
 )
 
 // GetErrorGroups 分组计数，按需再取分桶次数、样例、过去同一时段、各服务的请求数、分布
@@ -44,7 +48,7 @@ func (r *traceRepository) GetErrorGroups(ctx context.Context, q repository.Error
 	if !q.From.Before(q.To) {
 		return nil, fmt.Errorf("error groups: from 要早于 to")
 	}
-	step := errorGroupStep(q.To.Sub(q.From))
+	step := apm.ErrorGroupStep(q.To.Sub(q.From))
 	if q.StepSeconds > 0 {
 		step = q.StepSeconds
 	}
@@ -87,35 +91,49 @@ func (r *traceRepository) GetErrorGroups(ctx context.Context, q repository.Error
 	scoped.services = services
 	e = scoped.build()
 
+	// 分组之后的几样互不相干，两条两条地查（都一起发会占满这个 Agent 的 ClickHouse 名额）
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(errorGroupsParallel)
 	if q.Series {
 		n := int((to.Sub(from) + time.Duration(step)*time.Second - 1) / (time.Duration(step) * time.Second))
 		for i := range out.Groups {
 			out.Groups[i].Buckets = make([]int64, n)
 		}
-		if err := r.scanErrorSeries(ctx, errorSeriesSQL(e, step), e.args, from, step, index, out.Groups); err != nil {
-			return nil, err
+		g.Go(func() error {
+			return r.scanErrorSeries(gctx, errorSeriesSQL(e, step), e.args, from, step, index, out.Groups)
+		})
+	}
+	g.Go(func() error {
+		if err := r.scanErrorSamples(gctx, errorSamplesSQL(e, samples), e.args, index, out.Groups); err != nil {
+			return err
 		}
-	}
-	if err := r.scanErrorSamples(ctx, errorSamplesSQL(e, samples), e.args, index, out.Groups); err != nil {
-		return nil, err
-	}
-	if q.Group {
-		r.attachSampleRoots(ctx, out.Groups, from, to)
-	}
+		if q.Group {
+			r.attachSampleRoots(gctx, out.Groups, from, to)
+		}
+		return nil
+	})
 	if q.BaselineDays > 0 {
 		out.BaselineDays = q.BaselineDays
-		bq, bargs := errorBaselineSQL(q, from, to, q.BaselineDays, services)
-		if out.Baseline, err = r.scanErrorBaseline(ctx, bq, bargs, index); err != nil {
-			return nil, err
-		}
+		g.Go(func() (err error) {
+			bq, bargs := errorBaselineSQL(q, from, to, q.BaselineDays, services)
+			out.Baseline, err = r.scanErrorBaseline(gctx, bq, bargs, index)
+			return err
+		})
 	}
-	if out.ServiceRequests, out.ServiceEnvRequests, err = r.scanServiceRequests(ctx, from, to); err != nil {
-		return nil, err
+	if !q.NoRequests {
+		g.Go(func() (err error) {
+			out.ServiceRequests, out.ServiceEnvRequests, err = r.scanServiceRequests(gctx, from, to)
+			return err
+		})
 	}
 	if q.Group {
-		if out.Dimensions, err = r.scanErrorDimensions(ctx, errorDimensionsSQL(e), e.args); err != nil {
-			return nil, err
-		}
+		g.Go(func() (err error) {
+			out.Dimensions, err = r.scanErrorDimensions(gctx, errorDimensionsSQL(e), e.args)
+			return err
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

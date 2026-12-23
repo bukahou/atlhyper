@@ -55,7 +55,7 @@ export default function ErrorDetailPage() {
   return (
     <main className="content">
       {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.error(fingerprint)} />}
-      <QueryBlock query={query} requireCluster>
+      <QueryBlock query={query} range={range} requireCluster>
         {(detail) => <ErrorDetailBody d={detail} clusterId={clusterId} range={uiRangeParams(range)} keepRange={keepRange} />}
       </QueryBlock>
     </main>

@@ -8,7 +8,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/codeframe"
 	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/codelocate/frames"
-	"AtlHyper/atlhyper_master_v2/codelocate/origin"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
@@ -43,6 +42,8 @@ type locating struct {
 	// generated 读过文件头的文件（仓库路径 → 是不是生成的）；没读到的不在里面
 	generated map[string]bool
 	headReads int // 已读几个文件的文件头
+	// heads 一定要看的几个文件的文件头，先一起读好（仓库路径 → 结果）
+	heads map[string]*fileHead
 	// located 主位置与自己代码的帧（精确到行的，不含生成的代码），给新旧判断用
 	located []locatedFrame
 	// wantEpisodeReleases 见 ErrorQuery.EpisodeReleases
@@ -181,51 +182,6 @@ func (lc *locating) mapFrame(ctx context.Context, f frames.Frame) frames.Mapping
 		lc.reason(model.CodeLocTreeTruncated)
 	}
 	return m
-}
-
-// isGenerated 这个文件是不是生成的（文件头的公认标记）；一个文件只读一次，与片段同一份缓存。
-// 没读到（限流、太大、次数用完……）时按不是生成的算，并写原因：没判
-func (lc *locating) isGenerated(ctx context.Context, repoPath string) bool {
-	if !frames.HasGeneratedMarker(repoPath) {
-		return false
-	}
-	if g, done := lc.generated[repoPath]; done {
-		return g
-	}
-	if lc.headReads >= maxGeneratedReads {
-		lc.reason(model.CodeLocGeneratedUnchecked)
-		return false
-	}
-	lc.headReads++
-	f, err := lc.l.d.Code.ReadFile(ctx, lc.sc.repo, repoPath, lc.sha)
-	if err != nil {
-		lc.reason(model.CodeLocGeneratedUnchecked)
-		return false
-	}
-	if lc.generated == nil {
-		lc.generated = map[string]bool{}
-	}
-	lc.generated[repoPath] = frames.IsGenerated(repoPath, f.Content)
-	return lc.generated[repoPath]
-}
-
-// markGenerated 从出错那一帧往外认生成的代码（不算自己的代码），记下自己写的、精确到行的帧；
-// 自己写的够新旧判断看的帧数就停，后面的帧进不了主位置也进不了新旧判断，不为它们读文件
-func (lc *locating) markGenerated(ctx context.Context) (anyGenerated bool) {
-	for i := range lc.out.Frames {
-		f := &lc.out.Frames[i]
-		if f.Match != frames.MatchExact {
-			continue
-		}
-		if len(lc.located) < origin.StackFrames && lc.isGenerated(ctx, f.RepoPath) {
-			f.Class, anyGenerated = model.ErrorFrameGenerated, true
-			continue
-		}
-		if f.Line > 0 {
-			lc.located = append(lc.located, locatedFrame{frameIndex: f.Index, repoPath: f.RepoPath, line: f.Line})
-		}
-	}
-	return anyGenerated
 }
 
 // byStack 第 1 步：调用栈的帧对到仓库；归属按「在这个服务的仓库里找得到」，没有代码来源时退回 codeframe 的名单；

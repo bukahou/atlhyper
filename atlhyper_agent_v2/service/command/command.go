@@ -57,6 +57,8 @@ type commandService struct {
 	probeQueryRepo    repository.ProbeQueryRepository
 	genaiQueryRepo    repository.GenAIQueryRepository   // 调用大模型的链路（可选）
 	runtimeQueryRepo  repository.RuntimeQueryRepository // 服务的运行时指标（可选）
+	// hourStatsRepo 链路与日志按整点小时的统计（可选）
+	hourStatsRepo repository.HourStatsRepository
 	// podSeriesQueryRepo Pod 的资源曲线（可选）
 	podSeriesQueryRepo repository.PodSeriesQueryRepository
 	// ingressSeriesQueryRepo 入口按格的请求数与错误率（可选）

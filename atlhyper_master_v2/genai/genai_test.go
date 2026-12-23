@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -200,9 +201,22 @@ func TestBuildContent(t *testing.T) {
 }
 
 type fakeSource struct {
+	mu  sync.Mutex
 	got []command.QueryTracesParams
 	ttl []time.Duration
 	out map[string]any
+	// cost 每条查询要多久
+	cost time.Duration
+}
+
+// asked 查过的这一种（汇总要的几样一起发，先后不定）
+func (f *fakeSource) asked(sub string) (out []command.QueryTracesParams) {
+	for _, p := range f.got {
+		if p.SubAction == sub {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func (f *fakeSource) Run(_ context.Context, _, action string, q command.QueryParams, ttl time.Duration) (json.RawMessage, error) {
@@ -210,7 +224,10 @@ func (f *fakeSource) Run(_ context.Context, _, action string, q command.QueryPar
 	if action != command.ActionQueryTraces || p.Validate() != nil {
 		return nil, errors.New("bad query")
 	}
+	f.mu.Lock()
 	f.got, f.ttl = append(f.got, p), append(f.ttl, ttl)
+	f.mu.Unlock()
+	time.Sleep(f.cost)
 	return json.Marshal(f.out[p.SubAction])
 }
 
@@ -222,7 +239,7 @@ func TestService(t *testing.T) {
 	}}
 	s := NewGenAIService(src)
 	ctx := context.Background()
-	if _, err := s.Uses(ctx, "c1", t0, t0.Add(time.Hour), model.GenAIUsesFilter{}, nil); err != nil || len(src.got) != 2 || src.got[1].StartTime != "2026-11-25T00:00:00Z" {
+	if _, err := s.Uses(ctx, "c1", t0, t0.Add(time.Hour), model.GenAIUsesFilter{}, nil); err != nil || len(src.got) != 2 || src.asked(command.TraceGenAIUses)[0].StartTime != "2026-11-25T00:00:00Z" {
 		t.Fatalf("汇总查两样，7 天从 6 天前零点起：%v %+v", err, src.got)
 	}
 	list, err := s.Calls(ctx, "c1", t0, t0.Add(time.Hour), model.GenAICallsFilter{Service: "svc", Use: "POST /b"}, 0)
@@ -234,6 +251,18 @@ func TestService(t *testing.T) {
 	}
 	if _, err := s.Content(ctx, "c1", "tr", "atlhyper-controller"); err == nil && src.ttl[len(src.ttl)-1] != 0 {
 		t.Error("内容不缓存")
+	}
+}
+
+// 汇总要的两样一起查：等的是慢的那一条，不是两条加起来
+func TestUses_Parallel(t *testing.T) {
+	src := &fakeSource{cost: 60 * time.Millisecond, out: map[string]any{command.TraceGenAICalls: apm.GenAICallList{}, command.TraceGenAIUses: []apm.GenAIDailyUsage{}}}
+	start := time.Now()
+	if _, err := NewGenAIService(src).Uses(context.Background(), "c1", t0, t0.Add(time.Hour), model.GenAIUsesFilter{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(start); took > 110*time.Millisecond {
+		t.Errorf("每条 60 毫秒，两条用了 %v", took)
 	}
 }
 
@@ -253,7 +282,7 @@ func TestUses_DailyByViewerTimeZone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	daily := src.got[1]
+	daily := src.asked(command.TraceGenAIUses)[0]
 	if daily.StartTime != "2026-11-24T15:00:00Z" || daily.TZ != "Asia/Tokyo" {
 		t.Errorf("7 天从东京 11-25 零点起、按东京切天：%+v", daily)
 	}

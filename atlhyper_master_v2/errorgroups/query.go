@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/agentquery"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
 	logmodel "AtlHyper/model_v3/log"
@@ -60,6 +62,28 @@ func (q *agentQuery) errorGroups(ctx context.Context, clusterID string, p comman
 	return &out, nil
 }
 
+// errorGroupsLater 先发出去、用到时再等：页面要的几份互不相干时一起查。没等就返回时查询照常跑完进缓存
+func (q *agentQuery) errorGroupsLater(ctx context.Context, clusterID string, p command.QueryTracesParams, ttl time.Duration) func() (*apm.ErrorGroupsResult, error) {
+	return sync.OnceValues(startNow(func() (*apm.ErrorGroupsResult, error) { return q.errorGroups(ctx, clusterID, p, ttl) }))
+}
+
+// startNow 立刻在另一个协程里做 f；返回的函数等它做完、给它的结果
+func startNow[T any](f func() (T, error)) func() (T, error) {
+	type outcome struct {
+		val T
+		err error
+	}
+	done := make(chan outcome, 1)
+	go func() {
+		v, err := f()
+		done <- outcome{v, err}
+	}()
+	return func() (T, error) {
+		o := <-done
+		return o.val, o.err
+	}
+}
+
 func (q *agentQuery) logs(ctx context.Context, clusterID string, p command.QueryLogsParams, ttl time.Duration) (*logmodel.QueryResult, error) {
 	raw, err := q.run(ctx, clusterID, command.ActionQueryLogs, p, ttl)
 	if err != nil {
@@ -75,4 +99,9 @@ func (q *agentQuery) logs(ctx context.Context, clusterID string, p command.Query
 // windowParams [from, to) → 指令的起止时间
 func windowParams(from, to time.Time) command.TimeWindow {
 	return command.TimeWindow{StartTime: from.UTC().Format(time.RFC3339), EndTime: to.UTC().Format(time.RFC3339)}
+}
+
+// allGroupsParams 列表页不按服务筛的那一份：「服务」下拉与详情的上下游关联也用它（同一个查询、同一份缓存）
+func allGroupsParams(from, to time.Time, rules model.ErrorGroupRules) command.QueryTracesParams {
+	return command.QueryTracesParams{TimeWindow: windowParams(from, to), Series: true, BaselineDays: baselineDaysFor(rules), Samples: 1, Limit: maxListGroups}
 }

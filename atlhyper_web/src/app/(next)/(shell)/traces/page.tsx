@@ -87,7 +87,7 @@ export default function TracesPage() {
       />
       {overview.isError && !overview.data ? (
         <Card className="c12">
-          <QueryBlock query={overview} requireCluster>{() => null}</QueryBlock>
+          <QueryBlock query={overview} range={range} requireCluster>{() => null}</QueryBlock>
         </Card>
       ) : overview.data && overview.data.service === "" ? (
         <Card className="c12">
@@ -114,7 +114,7 @@ export default function TracesPage() {
                 <span><i className="crit" />{s.scatter.error}</span>
               </div>
             </div>
-            {noService ? <Empty>{s.list.empty}</Empty> : blocked ? <LoadFailed query={overview} /> : <QueryBlock signal="traces" query={traces} requireCluster>
+            {noService ? <Empty>{s.list.empty}</Empty> : blocked ? <LoadFailed query={overview} /> : <QueryBlock signal="traces" query={traces} range={range} requireCluster>
               {(d) => (
                 <Scatter
                   points={d.traces.map((x) => ({ key: x.traceId, t: Date.parse(x.timestamp), v: x.durationMs, bad: x.hasError }))}
@@ -128,7 +128,7 @@ export default function TracesPage() {
           </section>
           <TraceCompare query={compare} noService={noService} blockedBy={blocked ? overview : undefined} />
           <Card title={s.list.title} aside={<span>{s.list.hint}</span>} className="c12">
-            {noService ? <Empty>{s.list.empty}</Empty> : blocked ? <LoadFailed query={overview} /> : <QueryBlock signal="traces" query={traces} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.list.empty} onClearFilters={minMs ? () => setMinMs("") : undefined}>
+            {noService ? <Empty>{s.list.empty}</Empty> : blocked ? <LoadFailed query={overview} /> : <QueryBlock signal="traces" query={traces} range={range} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.list.empty} onClearFilters={minMs ? () => setMinMs("") : undefined}>
               {(d) => <TraceTable traces={d.traces} withDate={withDate} />}
             </QueryBlock>}
           </Card>

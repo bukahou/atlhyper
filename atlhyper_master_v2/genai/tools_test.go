@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -151,12 +152,16 @@ func TestBuildTools_UnknownIsNotZero(t *testing.T) {
 type usesSource struct {
 	calls *apm.GenAICallList
 	daily []apm.GenAIDailyUsage
+
+	mu    sync.Mutex // 两样一起问
 	asked []string
 }
 
 func (s *usesSource) Run(_ context.Context, _, _ string, q command.QueryParams, _ time.Duration) (json.RawMessage, error) {
 	p := q.(command.QueryTracesParams)
+	s.mu.Lock()
 	s.asked = append(s.asked, p.SubAction)
+	s.mu.Unlock()
 	if p.SubAction == command.TraceGenAIUses {
 		return json.Marshal(s.daily)
 	}

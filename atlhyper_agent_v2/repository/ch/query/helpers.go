@@ -2,7 +2,6 @@
 package query
 
 import (
-	"math"
 	"strings"
 	"time"
 
@@ -69,37 +68,10 @@ func clamp(v, min, max float64) float64 {
 }
 
 // roundTo 四舍五入到指定小数位（NaN/Inf → 0）
-func roundTo(v float64, decimals int) float64 {
-	if math.IsNaN(v) || math.IsInf(v, 0) {
-		return 0
-	}
-	pow := math.Pow(10, float64(decimals))
-	return math.Round(v*pow) / pow
-}
+func roundTo(v float64, decimals int) float64 { return apm.RoundTo(v, decimals) }
 
-// roundRPS 对 RPS 值智能舍入
-//
-// 大窗口（如 1d/7d/30d）下 RPS 可能非常小（如 373/86400 = 0.004），
-// 固定 2 位小数会丢失为 0。此函数保留至少 2 位有效数字：
-//
-//	1.234  → 1.23  (2 位小数足够)
-//	0.123  → 0.12
-//	0.0043 → 0.0043 (自动扩展到 4 位)
-func roundRPS(v float64) float64 {
-	if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
-		return 0
-	}
-	// 至少保留 2 位有效数字
-	digits := 2
-	if v < 1 {
-		digits = 2 - int(math.Floor(math.Log10(v)))
-		if digits > 6 {
-			digits = 6
-		}
-	}
-	pow := math.Pow(10, float64(digits))
-	return math.Round(v*pow) / pow
-}
+// roundRPS 对每秒次数智能舍入（apm.RoundRPS）
+func roundRPS(v float64) float64 { return apm.RoundRPS(v) }
 
 // cumulativeToDifferential 将 Prometheus 风格累积桶计数转换为差分计数
 //
@@ -200,3 +172,7 @@ func serviceEnvCond(service, namespace string, env *string) ([]string, []any) {
 	}
 	return conds, args
 }
+
+// hasKey 属性里有没有这个键。与「取值不为空」一起写：单写后者时 ClickHouse 要读出每一行的整份属性才知道有没有，
+// 先问键的话按跳数索引（mapKeys 的 bloom_filter）整块跳过没有这个键的数据
+func hasKey(column, key string) string { return "mapContains(" + column + ", " + sqlString(key) + ")" }

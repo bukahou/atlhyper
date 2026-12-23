@@ -76,7 +76,7 @@ func genaiWindows(since time.Duration, start, end string) (inner []string, inner
 // 外层对这些链路里的全部段按（链路, 服务）聚合 —— 用途要取这个服务最早的那一段（可能不是大模型段）
 func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 	inner, innerArgs, outer, outerArgs := genaiWindows(opts.Since, opts.StartTime, opts.EndTime)
-	inner = append(inner, spanAttr(apm.GenAIAttrOperationName)+" != ''")
+	inner = append(inner, hasKey("SpanAttributes", apm.GenAIAttrOperationName), spanAttr(apm.GenAIAttrOperationName)+" != ''")
 	if opts.Service != "" {
 		inner = append(inner, "ServiceName = ?")
 		innerArgs = append(innerArgs, opts.Service)

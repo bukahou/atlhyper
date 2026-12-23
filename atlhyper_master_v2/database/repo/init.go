@@ -46,6 +46,7 @@ func Init(db *database.DB, dialect database.Dialect) {
 	db.Profile = newProfileRepo(db.Conn, dialect.Profile())
 	db.CapacityResult = newCapacityResultRepo(db.Conn, dialect.CapacityResult())
 	db.ConformanceReport = newConformanceReportRepo(db.Conn, dialect.ConformanceReport())
+	db.HourStats = newHourStatsRepo(db.Conn, dialect.HourStats())
 	db.ErrorGroups = newErrorGroupRepo(db.Conn, dialect.ErrorGroup())
 	db.Cluster = newClusterRepo(db.Conn, dialect.Cluster())
 	receipts := planReceipts{plans: dialect.ActionPlan(), commands: dialect.Command(), incidents: dialect.AIOpsIncident()}

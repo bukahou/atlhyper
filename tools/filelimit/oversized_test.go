@@ -10,7 +10,7 @@ var oversized = map[string]int{
 	"atlhyper_agent_v2/repository/ch/query/contract.go":         363,
 	"atlhyper_agent_v2/repository/ch/query/genai.go":            413,
 	"atlhyper_agent_v2/repository/ch/query/runtime.go":          444,
-	"atlhyper_agent_v2/repository/interfaces.go":                490,
+	"atlhyper_agent_v2/repository/interfaces.go":                491,
 	"atlhyper_agent_v2/repository/k8s/policy.go":                394,
 	"atlhyper_agent_v2/sdk/impl/k8s/core.go":                    301,
 	"atlhyper_agent_v2/service/snapshot/otel_collector.go":      413,
@@ -63,7 +63,7 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/insight/codes.go":                       528,
 	"atlhyper_master_v2/insight/rules_resource.go":              342,
 	"atlhyper_master_v2/insight/rules_services.go":              326,
-	"atlhyper_master_v2/master.go":                              794, // NewMaster 一个函数 642 行，按次序装配各模块
+	"atlhyper_master_v2/master.go":                              800, // NewMaster 一个函数 642 行，按次序装配各模块
 	"atlhyper_master_v2/mcpserver/server.go":                    331,
 	"atlhyper_master_v2/model/alert_condition.go":               390,
 	"atlhyper_master_v2/model/convert/detail_config.go":         322,

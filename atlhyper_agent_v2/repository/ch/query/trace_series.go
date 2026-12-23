@@ -16,37 +16,8 @@ import (
 // maxServiceSeriesPoints 一个服务的曲线最多读多少个桶；maxServicesSeriesRows 各服务的曲线一共最多读多少行
 const (
 	maxServiceSeriesPoints = command.MaxHistoryBuckets
-	maxServicesSeriesRows  = 6000
+	maxServicesSeriesRows  = apm.MaxServicesSeriesRows
 )
-
-// detailSeriesStep 服务详情曲线的桶长（秒）：随范围变粗，60–180 个点
-func detailSeriesStep(sec int64) int64 {
-	switch {
-	case sec <= 3600:
-		return 60
-	case sec <= 21600:
-		return 300
-	case sec <= 86400:
-		return 900
-	case sec <= 604800:
-		return 3600
-	default:
-		return 14400
-	}
-}
-
-// listSeriesSteps 服务列表迷你曲线可取的桶长（秒）：取整的分钟、小时，页面写得出「每点 6 小时」
-var listSeriesSteps = []int64{60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400}
-
-// listSeriesStep 服务列表迷你曲线的桶长（秒）：不少于范围的 1/30（不超过约 30 个点）的最短一档
-func listSeriesStep(sec int64) int64 {
-	for _, step := range listSeriesSteps {
-		if step*30 >= sec {
-			return step
-		}
-	}
-	return listSeriesSteps[len(listSeriesSteps)-1]
-}
 
 // seriesBounds 时间窗的起止：给了起止时刻时照用，否则到 now 为止 since 那么长
 func seriesBounds(since time.Duration, startTime, endTime string, now time.Time) (time.Time, time.Time) {
@@ -60,27 +31,12 @@ func seriesBounds(since time.Duration, startTime, endTime string, now time.Time)
 	return now.Add(-time.Duration(sinceSeconds(since)) * time.Second), now
 }
 
-// bucketSeconds 一个桶在 [from, to] 里实际覆盖的秒数（至少 1 秒）：每秒请求数的分母
-func bucketSeconds(bucket time.Time, step int64, from, to time.Time) float64 {
-	lo, hi := bucket, bucket.Add(time.Duration(step)*time.Second)
-	if from.After(lo) {
-		lo = from
-	}
-	if to.Before(hi) {
-		hi = to
-	}
-	if s := hi.Sub(lo).Seconds(); s > 1 {
-		return s
-	}
-	return 1
-}
-
-// GetServiceTimeSeries 一个服务按时间桶的统计（ClickHouse 按需聚合）：桶长随范围变粗（detailSeriesStep），
+// GetServiceTimeSeries 一个服务按时间桶的统计（ClickHouse 按需聚合）：桶长随范围变粗（apm.DetailSeriesStep），
 // 每个点是那一桶里的请求
 func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error) {
 	skips := newScanSkips("GetServiceTimeSeries")
 	defer skips.report()
-	step := detailSeriesStep(traceTimeSec(since, startTime, endTime))
+	step := apm.DetailSeriesStep(traceTimeSec(since, startTime, endTime))
 	if stepSeconds > 0 { // 调用方指定格宽（按事件的时间轴取历史时与它的格对齐）
 		step = stepSeconds
 	}
@@ -126,7 +82,7 @@ func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service stri
 			skips.add(err)
 			continue
 		}
-		pt.RPS = roundRPS(float64(n) / bucketSeconds(pt.Timestamp, step, from, to))
+		pt.RPS = roundRPS(float64(n) / apm.BucketSeconds(pt.Timestamp, step, from, to))
 		pt.SuccessRate = roundTo(pt.SuccessRate, 4)
 		pt.AvgMs = roundTo(pt.AvgMs, 2)
 		pt.P50Ms = roundTo(pt.P50Ms, 2)
@@ -160,7 +116,7 @@ func servicesSeriesQuery(step int64, timeConds []string) string {
 func (r *traceRepository) ListServicesTimeSeries(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.ServicesTimeSeries, error) {
 	skips := newScanSkips("ListServicesTimeSeries")
 	defer skips.report()
-	step := listSeriesStep(traceTimeSec(since, startTime, endTime))
+	step := apm.ListSeriesStep(traceTimeSec(since, startTime, endTime))
 	from, to := seriesBounds(since, startTime, endTime, time.Now())
 	conds, args := traceTimeCondition("Timestamp", since, startTime, endTime)
 	rows, err := r.client.Query(ctx, servicesSeriesQuery(step, conds), args...)
@@ -184,7 +140,7 @@ func (r *traceRepository) ListServicesTimeSeries(ctx context.Context, since time
 			skips.add(err)
 			continue
 		}
-		pt.RPS = roundRPS(float64(count) / bucketSeconds(pt.Timestamp, step, from, to))
+		pt.RPS = roundRPS(float64(count) / apm.BucketSeconds(pt.Timestamp, step, from, to))
 		pt.SuccessRate = roundTo(pt.SuccessRate, 4)
 		pt.P95Ms = roundTo(pt.P95Ms, 2)
 		if k := len(out.Services); k == 0 || out.Services[k-1].Service != name || out.Services[k-1].Namespace != ns || out.Services[k-1].Environment != env {

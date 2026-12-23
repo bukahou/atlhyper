@@ -12,6 +12,7 @@ export const statesJa: typeof statesZh = {
   moreRows: "ほか {n} 件",
   fewerRows: "閉じる",
   loading: "読み込み中",
+  loadingRange: "{span}の範囲のデータを読み込んでいます。長い範囲は数秒かかることがあります",
   loadFailed: "このブロックのデータを取得できませんでした",
   unreadable: "受け取った内容がこの画面と合いません。AtlHyper の更新中と思われます。更新が終わると自動で戻ります。再試行もできます。",
   newVersion: {

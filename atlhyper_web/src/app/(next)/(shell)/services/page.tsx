@@ -67,7 +67,7 @@ export default function ServicesPage() {
         aside={<span>{s.sortHint}{query.data ? ` · ${fill(s.seriesStep, { step: windowText(query.data.seriesStepSeconds, t.ui.time.span) })}` : ""}{asOf && ` · ${asOf}`}</span>}
         className="c12"
       >
-        <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.empty}>
+        <QueryBlock signal="traces" query={query} range={range} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.empty}>
           {(d) => {
             const rows = d.items.filter((r) => (!ns || r.namespace === ns) && (env === null || r.environment === env));
             return rows.length === 0 ? <NoMatch onClear={() => { setNs(""); setEnv(null); }} /> : <ServicesTable rows={rows} />;
