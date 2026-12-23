@@ -8,6 +8,7 @@ export const incidentPageZh = {
   span: { live: "{at} 开始，已经 {d}", ended: "{at} 开始，出问题 {d}", unknownEnd: "{at} 开始，不知道何时结束" },
   main: {
     found: "AtlHyper 查清了",
+    partial: "AtlHyper 查清了直接原因",
     unclear: "AtlHyper 没查清",
     legacy: "AtlHyper 查过",
     planned: "计划内的中断，不是故障",
@@ -34,6 +35,15 @@ export const incidentPageZh = {
     seeChange: "看改了什么",
     noRollback: "查清之前不建议直接回退",
     rerunLead: "有了新线索，补充说明让它再查一次",
+  },
+  /** 原因的两行，各写各的把握；没查清的写还不确定、最可能是什么、还差什么。lead：只放得下一句的地方，写明是哪一样 */
+  cause: {
+    direct: "直接原因",
+    root: "根本原因",
+    unclear: "还不确定",
+    likely: "最可能：{s}",
+    gap: "还差什么",
+    lead: { root: "根本原因：{s}", direct: "直接原因：{s}（根本原因还不确定）", unclear: "没查清，最可能：{s}", gap: "没查清，还差：{s}" },
   },
   moments: {
     changed: "写这几行的提交",

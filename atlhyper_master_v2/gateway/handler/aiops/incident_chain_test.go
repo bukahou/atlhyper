@@ -184,7 +184,8 @@ func TestInvestigation_Responses(t *testing.T) {
 			{Round: 2, Tool: "submit_report", Summary: "执行失败", Changes: []model.InvestigationSubmittedChange{{Proposal: 0, Change: `{"kind":"set_resources"}`}},
 				Rejections: []model.InvestigationRejection{{Field: "proposals[0].change.container", Category: "invalid_value", Detail: "没写"}}}},
 		Model: "m", TokensIn: 1, TokensOut: 1, RequestedBy: "alice", Note: "dd 是故意的", NoteMaxLength: 500,
-		History:       []model.InvestigationHistoryItem{{ReportID: 6, StartedAt: "2026-11-30T05:00:00Z", Trigger: "auto_escalation", RootCause: "内存上限不够", Confidence: 0.88, Structured: true}},
+		History:       []model.InvestigationHistoryItem{{ReportID: 6, StartedAt: "2026-11-30T05:00:00Z", Trigger: "auto_escalation", RootCause: "内存上限不够", Confidence: 0.88, Structured: true,
+			Lead: &model.InvestigationLead{Kind: model.CauseKindRoot, Statement: "内存上限不够", Confidence: 0.88}}},
 		RejectedParts: []string{},
 		// 之后又查了一次没查完：结论仍是这一份
 		LastFailure: &model.InvestigationFailure{ErrorCode: "ai_budget_exhausted", StartedAt: "2026-11-30T06:00:00Z", RequestedBy: "bob", Note: "看一下 DNS",

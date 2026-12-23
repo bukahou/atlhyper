@@ -6,6 +6,7 @@ export const incidentPageJa: IncidentPageTranslations = {
   span: { live: "{at} から、{d} 経過", ended: "{at} から {d} 続いた", unknownEnd: "{at} から、いつ終わったかは不明" },
   main: {
     found: "AtlHyper が原因を突き止めました",
+    partial: "AtlHyper が直接の原因を突き止めました",
     unclear: "AtlHyper は原因を特定できていません",
     legacy: "AtlHyper が調査済み",
     planned: "計画内の中断です。障害ではありません",
@@ -32,6 +33,14 @@ export const incidentPageJa: IncidentPageTranslations = {
     seeChange: "変更内容を見る",
     noRollback: "原因が分かるまで、いきなりのロールバックは勧めません",
     rerunLead: "手がかりが見つかったら、補足を添えてもう一度調査できます",
+  },
+  cause: {
+    direct: "直接の原因",
+    root: "根本原因",
+    unclear: "まだ不明",
+    likely: "最も可能性が高いもの：{s}",
+    gap: "足りない情報",
+    lead: { root: "根本原因：{s}", direct: "直接の原因：{s}（根本原因はまだ不明）", unclear: "未特定。最も可能性が高いもの：{s}", gap: "未特定。足りない情報：{s}" },
   },
   moments: {
     changed: "この行を書いたコミット",

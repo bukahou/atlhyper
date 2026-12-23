@@ -61,7 +61,7 @@ export const detailOf = (fingerprint: string): Schemas["ErrorGroupDetail"] => {
     concentration: { kind: "one_pod", pod, node: "node-2", pods: 1, pct: 92 },
     recurrence: { current: episode(41 * MINUTE, null, g.count), previous: null, earlier: 0, earlierAtLeast: false, seenBefore: Date.parse(g.firstSeen) < Date.parse(ago(HOUR)) },
     sampleCommon: { sameMessage: true, message: g.sampleMessage && message, sameRequest: true, rootService: "web", rootOperation: "POST /checkout" },
-    incident: g.incidentId ? { id: g.incidentId, subjectName: "checkout", state: "incident", investigation: "done", confidencePct: 86, hasFix: true } : null,
+    incident: g.incidentId ? { id: g.incidentId, subjectName: "checkout", state: "incident", investigation: "done", confidencePct: 86, hasFix: true, causeKind: "root", causePct: 86 } : null,
   };
 };
 

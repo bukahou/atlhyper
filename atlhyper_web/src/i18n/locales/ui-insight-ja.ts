@@ -1,6 +1,7 @@
 /**
  * ページ上部の一文のテンプレート（コード → 文）。形は ui-insight-zh.ts と同じ。
  */
+import { causePhrasesJa } from "./ui-cause-ja";
 import type { insightZh } from "./ui-insight-zh";
 import { profilesJa } from "./ui-profiles-ja";
 
@@ -137,8 +138,6 @@ export const insightJa: typeof insightZh = {
     "brief.incident_more": "ほかに {count} 件のインシデントが進行中です。",
     "brief.incident_clearing": "リスクは下がりました。あと {remainingSeconds} 再上昇しなければ回復観察に入ります。",
     "brief.ingress_status": "目標期間（{span}）で見ると、リクエストのあった {total} 個の入口のうち {healthy} 個が目標を満たしています。",
-    "brief.incident_investigation": "調査で特定した根本原因：{statement}",
-    "brief.incident_investigation_earlier": "前の一連（{at}）の調査で特定した根本原因：{statement}（今回の一連の調査結論はまだありません）",
     "brief.incidents_unknown": "インシデントの集計を読めないため、いまインシデントがあるかは分かりません。インシデントページを確認してください。",
     "brief.recent_incidents": "直近 7 日のインシデントは {count} 件で、すべて回復しています。",
     "brief.recent_incidents_recovering": "直近 7 日のインシデントは {count} 件で、リスクはすべて下がりましたが、うち {recovering} 件はまだ回復観察中です。",
@@ -266,7 +265,7 @@ export const insightJa: typeof insightZh = {
     "evidence.call_not_reached": "呼び出し元が記録した失敗が呼び出し先にはほとんど記録されていません：リクエストが届いていない可能性があります",
     "evidence.call_response_lost": "呼び出し先は受けてほとんど成功していますが、呼び出し元では失敗しています：応答が戻っていない可能性があります",
     "evidence.call_basis_callee": "呼び出し先の記録で計算しています。呼び出しの失敗が漏れている可能性があります",
-    "why.investigation_root": "調査の見立てでは根本原因はここ（確度 {pct}%）：{statement}",
+    ...causePhrasesJa,
     "why.investigation_confirmed": "調査の見立て（確度 {pct}%）：{statement}（根拠：{basis}）",
     "why.investigation_ruled_out": "調査の見立てでは除外できる（確度 {pct}%）：{statement}（根拠：{basis}）",
     "why.investigation_open": "調査では未確定（確度 {pct}%）：{statement}（{basis}）",

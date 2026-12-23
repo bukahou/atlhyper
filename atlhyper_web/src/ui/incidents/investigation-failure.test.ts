@@ -20,8 +20,8 @@ describe("investigationFailureReason", () => {
   });
   it("被退回的各处在哪里看得到由后端给（rejectedAt）：各步不在时指向下面列出的各处，都没有时不指向下面", () => {
     const x: Failure = { errorCode: "ai_report_rejected", reportRejections: 3, rejectedParts: ["rootCause"], rejectedAt: "rejections" };
-    expect(investigationFailureReason(x, incidentsZh.investigation, byCode)).toBe("交的报告被退回了 3 次，最后一次不合格的是：根因。每一处为什么被退回，见下面");
-    expect(investigationFailureReason({ ...x, rejectedAt: "" }, incidentsZh.investigation, byCode)).toBe("交的报告被退回了 3 次，最后一次不合格的是：根因");
+    expect(investigationFailureReason(x, incidentsZh.investigation, byCode)).toBe("交的报告被退回了 3 次，最后一次不合格的是：根本原因。每一处为什么被退回，见下面");
+    expect(investigationFailureReason({ ...x, rejectedAt: "" }, incidentsZh.investigation, byCode)).toBe("交的报告被退回了 3 次，最后一次不合格的是：根本原因");
     expect(investigationFailureReason({ ...x, rejectedParts: [], rejectedAt: "" }, incidentsZh.investigation, byCode)).toBe("交的报告被退回了 3 次");
     expect(investigationFailureReason({ ...x, rejectedParts: [], rejectedAt: "steps" }, incidentsZh.investigation, byCode)).toBe(
       "交的报告被退回了 3 次。每次交了什么、为什么被退回，见下面的调查过程",
@@ -38,7 +38,7 @@ describe("investigationFailureReason", () => {
     expect(investigationFailureReason(other, incidentsZh.investigation, byCode)).toBe("code:none");
   });
   it("每一栏都有中日文叫法", () => {
-    const all: Failure["rejectedParts"] = ["summary", "rootCause", "confirmed", "ruledOut", "open", "confidence", "proposals", "change", "structure"];
+    const all: Failure["rejectedParts"] = ["summary", "directCause", "rootCause", "causeGap", "confirmed", "ruledOut", "open", "confidence", "proposals", "change", "structure"];
     for (const part of all) {
       expect(incidentsZh.investigation.parts[part]).toBeTruthy();
       expect(incidentsJa.investigation.parts[part]).toBeTruthy();

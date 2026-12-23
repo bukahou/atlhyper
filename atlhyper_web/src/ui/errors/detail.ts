@@ -127,8 +127,9 @@ export function recurrenceText(r: ErrorGroupDetail["recurrence"], firstSeen: str
   return fill(atLeast ? w.manyAtLeast : w.many, { n: r.earlier, at: first });
 }
 
-/** 挂着的事件查到哪一步；没有读结论的权限时为空串 */
+/** 挂着的事件查到哪一步；只查清了直接原因的写明是哪一样、根本原因还不确定；没有读结论的权限时为空串 */
 export function incidentNote(i: NonNullable<ErrorGroupDetail["incident"]>, w: Words["now"]): string {
+  if (i.causeKind === "direct") return fill(i.hasFix ? w.partialFix : w.partial, { pct: i.causePct });
   return fill(i.investigation === "done" && i.hasFix ? w.doneFix : w.investigation[i.investigation], { pct: i.confidencePct });
 }
 

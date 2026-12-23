@@ -148,12 +148,15 @@ describe("侧卡", () => {
     expect(episodeRange(cur, x.now, now)).toMatch(/起，还在出现$/);
   });
   it("没有权限时：事件只说有这一起、不写查到哪一步，样例那一句空着", () => {
-    const inc = (i: Partial<NonNullable<ErrorGroupDetail["incident"]>>) => incidentNote({ id: "inc-1", subjectName: "checkout", state: "incident", investigation: "none", confidencePct: 0, hasFix: false, ...i }, x.now);
+    const inc = (i: Partial<NonNullable<ErrorGroupDetail["incident"]>>) => incidentNote({ id: "inc-1", subjectName: "checkout", state: "incident", investigation: "none", confidencePct: 0, hasFix: false, causeKind: "", causePct: 0, ...i }, x.now);
     expect(inc({ investigation: "hidden" })).toBe("");
     expect(samplesLead({ sameMessage: false, message: "", sameRequest: false, rootService: "", rootOperation: "" }, 0, false, x.requests).text).toBe("");
     expect(inc({ investigation: "running" })).toBe("AtlHyper 正在查");
     expect(inc({ investigation: "done", confidencePct: 90, hasFix: true })).toBe("AtlHyper 查过：把握 90%，有改法");
     expect(inc({ investigation: "done", confidencePct: 40 })).toBe("AtlHyper 查过：把握 40%");
+    expect(inc({ investigation: "done", confidencePct: 80, causeKind: "root", causePct: 80 })).toBe("AtlHyper 查过：把握 80%");
+    expect(inc({ investigation: "done", confidencePct: 40, causeKind: "direct", causePct: 90 })).toBe("AtlHyper 查清了直接原因（把握 90%），根本原因还不确定");
+    expect(inc({ investigation: "done", confidencePct: 40, causeKind: "direct", causePct: 90, hasFix: true })).toBe("AtlHyper 查清了直接原因（把握 90%），根本原因还不确定；有改法");
   });
   it("各占多少：只有一个取值的算 100%，每个维度排在一起", () => {
     expect(shareRows([{ field: "pod", value: "a", count: 2, pct: 50 }], [{ field: "node", value: "n", }], 4)).toEqual([{ field: "pod", value: "a", count: 2, pct: 50 }, { field: "node", value: "n", count: 4, pct: 100 }]);

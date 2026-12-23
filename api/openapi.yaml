@@ -14135,11 +14135,14 @@ components:
           type: string
         rootCause:
           type: string
+          description: 原因写成的一段话（同 InvestigationFindings.rootCause）
         confidence:
           type: number
-          description: 0–1；旧的文字报告为 0
+          description: 对根本原因的把握（0–1）；旧的文字报告为 0
         structured:
           type: boolean
+        lead:
+          $ref: '#/components/schemas/InvestigationLead'
     InvestigationFindings:
       type: object
       additionalProperties: false
@@ -14199,6 +14202,24 @@ components:
         gap:
           type: string
           description: 没查清的那一样（或两样）还差什么才能定；都查清了为空串
+    InvestigationLead:
+      type: object
+      additionalProperties: false
+      description: 只放得下一句的地方用的那一句：查清了根本原因就是它，没有就是查清了的直接原因，都没查清是最可能的。以前只有一段话的报告没有这一项
+      required: [kind, statement, confidence, gap]
+      properties:
+        kind:
+          type: string
+          enum: [root, direct, unclear]
+        statement:
+          type: string
+          description: kind = unclear 时可能为空串（只有还差什么）
+        confidence:
+          type: number
+          description: 对这一句的把握（0–1）
+        gap:
+          type: string
+          description: 还差什么才能定；都查清了为空串
     InvestigationCause:
       type: object
       additionalProperties: false
@@ -15370,7 +15391,7 @@ components:
       type: object
       additionalProperties: false
       description: 挂着的那起事件与它查到哪一步
-      required: [id, subjectName, state, investigation, confidencePct, hasFix]
+      required: [id, subjectName, state, investigation, confidencePct, hasFix, causeKind, causePct]
       properties:
         id:
           type: string
@@ -15386,7 +15407,14 @@ components:
           description: 查到哪一步；hidden = 没有读调查结论的权限（ai.analyze）
         confidencePct:
           type: integer
-          description: 查完时对根因的把握（0–100）；其余为 0
+          description: 查完时对根本原因的把握（0–100）；其余为 0
+        causeKind:
+          type: string
+          enum: ['', root, direct, unclear]
+          description: 原因分直接、根本两栏的报告：root = 根本原因查清了，direct = 只查清了直接原因，unclear = 都没查清；以前只有一句的报告、没查完、没有权限时为空串
+        causePct:
+          type: integer
+          description: 对 causeKind 说的那一样的把握（0–100）；causeKind 为空串时为 0
         hasFix:
           type: boolean
           description: 查完时给了改法（方案或代码修改建议）
@@ -23862,6 +23890,7 @@ components:
       - why.node_nic_dropped
       - why.no_signal
       - why.investigation_root
+      - why.investigation_direct
       - why.investigation_confirmed
       - why.investigation_ruled_out
       - why.investigation_open
