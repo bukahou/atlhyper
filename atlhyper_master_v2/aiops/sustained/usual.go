@@ -195,16 +195,11 @@ func (u *usual) even() bool {
 	return counts[0] >= evenShare*counts[len(counts)/2]
 }
 
-// before 变差之前那几个小时里请求最少的一个，每秒几个；没有备好的小时时 ok 为假
+// before 变差之前最近的那个整点小时，每秒几个请求；没有备好的小时时 ok 为假。不取更早的：早上请求在往上走，早两个小时的少得多，
+// 拿它比，掉到两成也看不出
 func (u *usual) before() (perSecond float64, ok bool) {
-	for _, h := range u.earlier {
-		n := 0.0
-		if h != nil {
-			n = float64(h.stats.Count)
-		}
-		if !ok || n/3600 < perSecond {
-			perSecond, ok = n/3600, true
-		}
+	if len(u.earlier) == 0 || u.earlier[0] == nil {
+		return 0, len(u.earlier) > 0
 	}
-	return perSecond, ok
+	return float64(u.earlier[0].stats.Count) / 3600, true
 }

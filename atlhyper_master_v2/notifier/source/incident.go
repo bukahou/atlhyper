@@ -15,10 +15,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/notifier/template"
 )
 
-const (
-	// maxListedMembers 告警详情里最多列出多少个成员实体，其余只计数
-	maxListedMembers = 10
-)
+// maxListedMembers 告警详情里最多列出多少个成员实体，其余只计数
+const maxListedMembers = 10
 
 // IncidentSource 订阅事件变化，交给通知管道
 type IncidentSource struct {
@@ -36,8 +34,8 @@ func NewIncidentSource(submitter AlertSubmitter) *IncidentSource {
 // 「要不要产生告警」取决于通知策略（开关、反复阈值），读库与判断都推迟到管道的协程里做。
 // 队列满时这次变化被丢弃、不会补发：管道计数并限频记日志，这里另记一条写明哪种变化、哪一起事件
 func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
-	if transition.Kind == aiops.TransitionCreated {
-		return // 建事件永远不产生告警，不必占队列
+	if transition.Kind == aiops.TransitionCreated && !memoryKilledFirst(transition) {
+		return // 建事件不产生告警（内存撑满被终止的第一次除外），不必占队列
 	}
 	if transition.Expected != nil {
 		return // 计划内的中断不通知（升级、恢复、关闭都不发）；转成正常故障的那次变化不带这个标记
@@ -55,6 +53,7 @@ func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 
 // IncidentAlert 按当前策略把一次事件变化变成告警；第二个返回值为假表示这次变化不产生告警。
 //
+//	容器内存撑满被终止、24 小时里的第一次           → 没升级也触发，见 memoryKillAlert
 //	escalated（进入事件中）                         → 触发
 //	expected_overdue，且事件处于事件中              → 触发（计划内的中断转成正常故障；只到警告的与平时一样，升级时才通知）
 //	severity_raised，且事件处于事件中               → 升级
@@ -75,6 +74,9 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		return alert.Alert{}, false
 	}
 	peakRisk := riskPercent(transition.PeakRisk)
+	if a, produced, decided := memoryKillAlert(transition, policy); decided {
+		return a, produced
+	}
 	switch transition.Kind {
 	case aiops.TransitionExpectedOverdue:
 		if transition.ToState != aiops.StateIncident || transition.Overdue == nil {
@@ -217,6 +219,7 @@ func incidentAlertBase(transition aiops.IncidentTransition) alert.Alert {
 		title = aiops.DescribeEntity(transition.SubjectKey) + " 告警条件「" + transition.Condition.Name + "」过线"
 	case transition.Problem != nil:
 		details[alert.DetailProblemSignal], details[alert.DetailProblemReason] = transition.Problem.Signal, transition.Problem.Reason
+		noteToldOnce(details, transition.Problem)
 		title = aiops.DescribeEntity(transition.SubjectKey) + " " + aiops.ProblemLabel(transition.Problem.Signal, transition.Problem.Reason)
 	}
 	return alert.Alert{

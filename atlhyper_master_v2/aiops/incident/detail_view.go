@@ -27,6 +27,8 @@ func SignalOf(metric string) string {
 		return aiops.SignalContainerCrash
 	case metric == "job_failed":
 		return aiops.SignalJobFailed
+	case metric == aiops.MetricRolloutStuck:
+		return aiops.SignalRolloutStuck
 	case metric == aiops.MetricSustainedRequestDrop:
 		return aiops.SignalRequestDrop
 	case metric == aiops.MetricSustainedErrorLogs:
@@ -204,7 +206,22 @@ func BuildEvidenceStatus(evidence []aiops.IncidentEvidence, timeline []*aiops.In
 // causeSignals 说明「怎么坏的」的信号：结论里优先用它们，工作负载不可用作为影响跟在后面
 var causeSignals = map[string]bool{aiops.SignalContainerCrash: true, aiops.SignalNotReady: true, aiops.SignalRestarts: true}
 
-// BuildHeadline 结论的素材：主证据取分数最高的一条；
+// stuckHeadline 有「发布卡住」、别的证据又都没说出容器怎么坏的（只是没就绪、副本不够）时，主证据用它；
+// 已经看得出拉不到镜像、反复崩的照旧用那一条。没有时为 nil
+func stuckHeadline(evidence []aiops.IncidentEvidence) *aiops.IncidentEvidence {
+	var stuck *aiops.IncidentEvidence
+	for i, e := range evidence {
+		switch {
+		case e.Signal == aiops.SignalRolloutStuck:
+			stuck = &evidence[i]
+		case e.Signal == aiops.SignalContainerCrash && e.Reason != "NotReady":
+			return nil
+		}
+	}
+	return stuck
+}
+
+// BuildHeadline 结论的素材：主证据取分数最高的一条，发布卡住见 stuckHeadline；
 // 同时有「工作负载不可用」与「原因」类信号时，主证据换成原因、不可用比例作为影响带上。没有证据时为 nil
 func BuildHeadline(evidence []aiops.IncidentEvidence, totalMembers int) *aiops.IncidentHeadline {
 	if len(evidence) == 0 {
@@ -218,6 +235,9 @@ func BuildHeadline(evidence []aiops.IncidentEvidence, totalMembers int) *aiops.I
 			}
 			break
 		}
+	}
+	if e := stuckHeadline(evidence); e != nil {
+		return &aiops.IncidentHeadline{Signal: e.Signal, Reason: e.Reason, AffectedMembers: e.AffectedMembers, TotalMembers: totalMembers, UnavailablePercent: unavailable}
 	}
 	if unavailable != nil {
 		for _, e := range evidence {

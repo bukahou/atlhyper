@@ -91,6 +91,8 @@ const (
 	DetailProblemSignal = "problemSignal"
 	DetailProblemReason = "problemReason"
 	DetailConditionName = "conditionName"
+	// DetailOnce 哪种问题告诉过一次就够（与 DetailProblemSignal 同一套码）：现在还是这种问题时，在持续也不按重复间隔再提醒，见 ToldOnce
+	DetailOnce = "once"
 	// DetailReoccurrences 这一轮反复里第几次又触发（管道写，KindReoccurring 的通知按它写「已第 N 次」）
 	DetailReoccurrences = "reoccurrences"
 	// DetailCoGroup 组员的告警：它所在的组合成的那一条告警的指纹（管道写；有它就不单独发，读回时据此接着合并）
@@ -165,3 +167,8 @@ func (a *Alert) Label(key string) string { return a.Labels[key] }
 
 // Detail 取详情值；没有时返回空串
 func (a *Alert) Detail(key string) string { return a.Details[key] }
+
+// ToldOnce 现在的问题告诉过一次就够，不重复提醒
+func (a *Alert) ToldOnce() bool {
+	return a.Details[DetailOnce] != "" && a.Details[DetailOnce] == a.Details[DetailProblemSignal]
+}

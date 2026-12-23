@@ -115,6 +115,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   { zh: "封锁（节点）", en: "cordon" },
   { zh: "驱逐", en: "evict" },
   { zh: "发布", en: "release", also: ["rollout", "released", "deploy", "publish"], note: "K8s 滚动更新的过程写 rollout" },
+  { zh: "发布卡住", en: "stuck rollout", note: "一次发布过了期限还没完成" },
   { zh: "变更", en: "change", strict: true },
   { zh: "提交（代码）", en: "commit" },
   { zh: "代码来源", en: "code source", strict: true },

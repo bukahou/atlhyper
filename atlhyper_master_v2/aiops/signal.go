@@ -36,6 +36,7 @@ var signalCategory = map[string]string{
 	"apm_high_p99_latency":     "APM 高延迟",
 	"log_error_spike":          "日志错误尖峰",
 	"job_failed":               "Job 失败",
+	MetricRolloutStuck:         "发布卡住",
 	MetricSustainedErrorRate:   "错误率比平时高很多",
 	MetricSustainedLatency:     "比平时慢很多",
 	MetricSustainedRequestDrop: "请求比平时少很多",

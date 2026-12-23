@@ -87,6 +87,8 @@ const (
 	SignalRuntime = "runtime"
 	// SignalJobFailed Job 判定失败（Reason 为 K8s 的失败原因，如 BackoffLimitExceeded）
 	SignalJobFailed = "job_failed"
+	// SignalRolloutStuck 一次发布过了期限还没完成（Reason 为 Rollout* 原因码）
+	SignalRolloutStuck = "rollout_stuck"
 	// SignalNodeDown 节点不就绪或重启过（主体是节点的那一起；Reason 为 not_ready / rebooted）
 	SignalNodeDown = "node_down"
 	// 集群底层的几种（检查见 platformhealth；Reason 见 Platform* 原因码）

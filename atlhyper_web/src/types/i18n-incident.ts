@@ -114,6 +114,8 @@ export interface IncidentDetailTranslations {
   nodeDownReasons: Record<string, string>;
   /** 集群底层各项（Pod 网络、磁盘、etcd、DNS）的原因码 */
   platformReasons: Record<string, string>;
+  /** 发布卡住的原因码（新版本停在哪一步） */
+  rolloutReasons: Record<string, string>;
   /** 「持续变差」的原因码（aiops.Reason*） */
   usualReasons: Record<string, string>;
   /** 「持续变差」那几个数写成一句 */

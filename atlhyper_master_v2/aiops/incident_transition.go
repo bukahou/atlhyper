@@ -91,6 +91,8 @@ type IncidentTransition struct {
 	// ClearedAt 进入恢复观察：风险最后一次降到清除门槛以下、一直保持到这次变化的那一刻（对象删除的为开始不在的那一刻，
 	// 告警条件为回到线内的那一刻）；其余为零
 	ClearedAt time.Time
+	// MemoryKill 主体里有容器内存撑满被终止：是哪一次（建事件、复发、升档、升级时由引擎补上）；没有为 nil
+	MemoryKill *MemoryKill `json:",omitempty"`
 	// Expected 这起事件现在是计划内的中断：不通知、不自动调查、不写复盘。建事件时由开的一方带上，之后的变化由引擎补上；不是（含转过的）为 nil
 	Expected *ExpectedInterruption
 	// Overdue expected_overdue：原来算哪一种计划内、为什么转；其余变化为 nil
@@ -128,6 +130,8 @@ type IncidentProblem struct {
 	Reason string
 	// Usual 比平时差的那几个数（持续变差）；别的问题为 nil
 	Usual *WorseThanUsual `json:",omitempty"`
+	// Rollout 卡住的那次发布；别的问题为 nil
+	Rollout *StuckRollout `json:",omitempty"`
 }
 
 // DetectorTrigger 一项自带检测这一次的判断（通知与时间线用）

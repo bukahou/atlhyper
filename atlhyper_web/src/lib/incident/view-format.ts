@@ -32,6 +32,8 @@ export interface ReasonTexts {
   nodeDownReasons?: Record<string, string>;
   /** 集群底层各项的原因 */
   platformReasons?: Record<string, string>;
+  /** 发布卡住的原因 */
+  rolloutReasons?: Record<string, string>;
   /** 「持续变差」的原因：比平时高很多、一个请求都没有 */
   usualReasons?: Record<string, string>;
   /** 有码表的信号（容器、Job、节点）里没登记的原因码的通用说法（⛔ 不露原码）；不给时原样 */
@@ -62,6 +64,8 @@ export function signalReasonText(signal: IncidentSignal, reason: string, texts: 
       return texts.usualReasons?.[reason] ?? texts.otherReason ?? reason;
     case "job_failed":
       return texts.jobReasons?.[reason] ?? texts.otherReason ?? reason;
+    case "rollout_stuck":
+      return texts.rolloutReasons?.[reason] ?? texts.otherReason ?? reason;
     case "node_down":
       return texts.nodeDownReasons?.[reason] ?? texts.otherReason ?? reason;
     case "pod_network":
@@ -232,6 +236,7 @@ const EVIDENCE_TONES: Record<IncidentSignal, EvidenceTone> = {
   workload_unavailable: "red",
   request_drop: "red",
   job_failed: "red",
+  rollout_stuck: "red",
   not_ready: "red",
   node_pressure: "red",
   node_down: "red",

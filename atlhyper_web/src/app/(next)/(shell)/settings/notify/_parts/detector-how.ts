@@ -49,6 +49,8 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
       );
       return fill(b.how.container, { reasons: Array.from(new Set(labels)).join(b.reasonSep) });
     }
+    case "rollout_stuck":
+      return fill(b.how.rollout_stuck, { d: span(p.rolloutDeadlineSeconds ?? 0) });
     case "job_failed":
       return fill(b.how.job_failed, { d: span(p.jobFailedWindowSeconds ?? 0) });
     case "agent_offline":

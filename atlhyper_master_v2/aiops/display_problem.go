@@ -33,6 +33,7 @@ var signalLabel = map[string]string{
 	SignalAlertCondition:      "告警条件",
 	SignalRuntime:             "运行时异常",
 	SignalJobFailed:           "Job 失败",
+	SignalRolloutStuck:        "发布卡住",
 	SignalNodeDown:            "节点不就绪 / 重启",
 	SignalPodNetwork:          "Pod 网络不通",
 	SignalDiskSlow:            "磁盘写入很慢",
@@ -97,6 +98,17 @@ var platformReasonLabel = map[string]string{
 	PlatformAPIBeyondBreak:  "别的节点上的 API server 也连不上",
 }
 
+// rolloutReasonLabel 发布卡住时新版本停在哪一步
+var rolloutReasonLabel = map[string]string{
+	RolloutImagePull:     "拉不到镜像",
+	RolloutCrashing:      "起来就退出",
+	RolloutCannotStart:   "建不起来",
+	RolloutUnschedulable: "新的 Pod 排不上节点",
+	RolloutNotReady:      "在运行，就绪检查一直没过",
+	RolloutNoPods:        "建不出新的 Pod",
+	RolloutStarting:      "还没起来",
+}
+
 // usualReasonLabel 「持续变差」的原因码
 var usualReasonLabel = map[string]string{
 	ReasonAboveUsual:  "比平时高很多，一直没降",
@@ -138,6 +150,7 @@ var reasonTables = map[string]reasonTable{
 	SignalNotReady:       {containerReasonLabel, ownCodeIn(ownContainerReasons)},
 	SignalJobFailed:      {jobFailureReasonLabel, noOwnCode},
 	SignalNodeDown:       {nodeDownReasonLabel, allOwnCode}, // aiops/nodedown 的 Reason*
+	SignalRolloutStuck:   {rolloutReasonLabel, allOwnCode},
 	SignalPodNetwork:     {platformReasonLabel, allOwnCode},
 	SignalDiskSlow:       {platformReasonLabel, allOwnCode},
 	SignalEtcd:           {platformReasonLabel, allOwnCode},

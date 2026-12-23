@@ -59,6 +59,9 @@ type engine struct {
 	// telemetry 监控数据断没断（通知那一侧读同一份）；nil = 不判
 	telemetry *telemetrygap.Memory
 	sustained *sustained.Tracker // 各服务比平时差、一直没好的（sustained.go）；nil = 不判
+	amounts   windowAmounts      // 入口与日志最近一阵的合计：看是不是在好转（easing.go）
+	// memoryKills 各工作负载上一次因为内存撑满被终止告诉人是什么时候（memory_kill.go）
+	memoryKills memoryKills
 
 	// 事件变化的订阅者（Start 之前注册，之后只读）
 	transitionSubscribers []func(aiops.IncidentTransition)
@@ -207,6 +210,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 	// 正在被删除的 Pod：没就绪 / 不在运行的原因写成正在被删除（异常照报）
 	baseline.MarkPodDeletion(results, snap)
 
+	e.amounts.observe(clusterID, otel, e.clockNow())
 	worse := e.observeSustained(clusterID, snap, graph, targets, telemetry, keepOpen)
 	e.cacheAnomalies(clusterID, results, worse)
 	if len(results) > 0 || e.watchesPlatform(snap) {
@@ -259,6 +263,7 @@ func (e *engine) evaluateSubjects(
 	overlayNodeDowns(subjectRisks, snap, downs)
 	overlayPlatformFaults(subjectRisks, e.observePlatform(clusterID, snap, downs, e.clockNow()))
 	overlaySustained(subjectRisks, subjects, worse)
+	e.overlayStuckRollouts(clusterID, snap, subjectRisks, e.clockNow())
 	e.sm.EvaluateWithAbsence(e.bgCtx, clusterID, subjectRisks, ev.absenceCheck())
 	e.reviewExpectedDetected(clusterID, subjectRisks)
 	now := e.clockNow()
@@ -266,34 +271,4 @@ func (e *engine) evaluateSubjects(
 	round := e.updateLinks(clusterID, subjects, now)
 	e.updateImpacts(clusterID, snap, round, now)
 	e.recordK8sEvents(clusterID, snap, round, now)
-}
-
-// mergeAnomalyResults 合并 EMA 路径和确定性路径的异常结果
-// 同一 EntityKey+MetricName 时取 Score 更高者
-func mergeAnomalyResults(emaResults []*aiops.AnomalyResult, deterministicResults []*aiops.AnomalyResult) []*aiops.AnomalyResult {
-	if len(deterministicResults) == 0 {
-		return emaResults
-	}
-
-	// 用 entityKey|metricName 做索引
-	index := make(map[string]int, len(emaResults))
-	for i, r := range emaResults {
-		key := r.EntityKey + "|" + r.MetricName
-		index[key] = i
-	}
-
-	for _, dr := range deterministicResults {
-		key := dr.EntityKey + "|" + dr.MetricName
-		if idx, exists := index[key]; exists {
-			// 同指标：取 Score 更高者
-			if dr.Score > emaResults[idx].Score {
-				emaResults[idx] = dr
-			}
-		} else {
-			emaResults = append(emaResults, dr)
-			index[key] = len(emaResults) - 1
-		}
-	}
-
-	return emaResults
 }

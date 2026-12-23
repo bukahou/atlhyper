@@ -351,3 +351,39 @@ func TestIncidentAlert_RecoveryEndsWhenRiskCleared(t *testing.T) {
 		t.Errorf("结束时间应为风险降下去的 %v，实际 %v", cleared, got.EndsAt)
 	}
 }
+
+// 容器内存撑满被终止：24 小时里的第一次，没升级也发一条；同一起里已经告诉过的不再发，恢复时结束、不另发
+func TestIncidentAlert_MemoryKill(t *testing.T) {
+	kill := aiops.MemoryKill{Pod: "checkout-0", Container: "checkout", Limit: "512Mi", At: time.Date(2026, 1, 5, 10, 2, 0, 0, time.UTC), Back: true, Pods: 1}
+	first, told, later := kill, kill, kill
+	first.First, told.Told = true, true
+	for _, c := range []struct {
+		name    string
+		kind    aiops.TransitionKind
+		to      aiops.EntityState
+		kill    aiops.MemoryKill
+		reached bool
+		status  alert.Status // 空 = 不产生
+		quiet   bool
+	}{
+		{"建事件，第一次", aiops.TransitionCreated, aiops.StateWarning, first, false, alert.StatusFiring, false},
+		{"建事件，24 小时里又来", aiops.TransitionCreated, aiops.StateWarning, later, false, "", false},
+		{"升级，这一起已经告诉过", aiops.TransitionEscalated, aiops.StateIncident, told, true, "", false},
+		{"升级，又被终止了", aiops.TransitionEscalated, aiops.StateIncident, later, true, alert.StatusFiring, false},
+		{"恢复，只告诉过那一条", aiops.TransitionRecoveryStarted, aiops.StateRecovery, told, true, alert.StatusResolved, true},
+	} {
+		got, ok := IncidentAlert(aiops.IncidentTransition{Kind: c.kind, IncidentID: "inc-1", ClusterID: "east", SubjectKey: "shop/deployment/checkout", Severity: "medium", ToState: c.to, ReachedIncident: c.reached,
+			MemoryKill: &c.kill, Problem: &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: aiops.ReasonOOMKilled}, At: kill.At.Add(2 * time.Minute)}, &database.NotifyPolicy{IncidentAlertsEnabled: true, WarningFlapThreshold: 3})
+		if ok != (c.status != "") || ok && (got.Status != c.status || got.Quiet != c.quiet) {
+			t.Errorf("%s：产生 %v，%s，不发 %v", c.name, ok, got.Status, got.Quiet)
+		}
+		if c.status == alert.StatusFiring && !strings.Contains(got.Summary, "容器 checkout 内存到了上限 512Mi，01-05 10:02 UTC 被系统终止；已经自己起来了") {
+			t.Errorf("%s：写成了 %s", c.name, got.Summary)
+		}
+	}
+	noLimit := kill
+	noLimit.Limit, noLimit.Back, noLimit.Pods = "", false, 3
+	if got := noLimit.Words(); !strings.Contains(got, "没设内存上限，节点的内存不够了") || !strings.Contains(got, "一共 3 个 Pod；还没都起来") {
+		t.Errorf("没设上限的写成了 %s", got)
+	}
+}

@@ -39,6 +39,7 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 			RecentCrashStableSeconds: int(baseline.RecentCrashStableReady.Seconds()),
 			RecentCrashRepeatSeconds: int(baseline.RepeatCrashWindow.Seconds()),
 		},
+		model.DetectorRolloutStuck:     {RolloutDeadlineSeconds: int(cluster.DefaultProgressDeadline.Seconds())},
 		model.DetectorJobFailed:        {JobFailedWindowSeconds: int(baseline.RecentJobFailureWindow.Seconds())},
 		model.DetectorAgentOffline:     {OfflineSeconds: int(heartbeatExpire.Seconds())},
 		model.DetectorTelemetryGap:     {TelemetryGapSeconds: int(source.TelemetryGapNotifyAfter.Seconds()), TelemetrySteadySeconds: int(source.TelemetryGapSteady.Seconds())},

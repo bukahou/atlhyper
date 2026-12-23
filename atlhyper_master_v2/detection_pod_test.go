@@ -163,7 +163,7 @@ func (w *sceneWorld) addPod(snap *cluster.ClusterSnapshot, a *sceneApp, p *scene
 	if n := w.node(p.node); n.markedLost(now) { // 节点失联：控制器只把 Pod 的就绪条件改成 False，容器状态停在最后一次报的
 		ready, since = false, n.lostAt.Add(nodeGrace)
 	}
-	con := cluster.PodContainerDetail{Name: a.name, Image: a.image(p.rev), State: face.state, StateReason: face.reason, Ready: face.ready, RestartCount: face.restarts}
+	con := cluster.PodContainerDetail{Name: a.name, Image: a.image(p.rev), State: face.state, StateReason: face.reason, Ready: face.ready, RestartCount: face.restarts, Limits: map[string]string{"memory": "512Mi"}}
 	if !face.lastAt.IsZero() {
 		con.LastTerminationReason, con.LastTerminationTime = face.lastReason, stamp(face.lastAt)
 	}
