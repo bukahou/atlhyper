@@ -105,3 +105,25 @@ func BenchmarkDecodeSnapshot_Whole(b *testing.B) {
 		}
 	}
 }
+
+// 逐个字段解的两层结构体里，不能有这种解法认不出的字段：内嵌的、没写 json 名字的、字节切片（原文是字符串）、自己带解法的列表、带 string 选项的
+func TestDecodeSnapshot_FieldsAreAllHandled(t *testing.T) {
+	unmarshaler := reflect.TypeFor[json.Unmarshaler]()
+	for _, typ := range []reflect.Type{reflect.TypeFor[cluster.ClusterSnapshot](), telemetryType} {
+		if reflect.PointerTo(typ).Implements(unmarshaler) {
+			t.Errorf("%s 自己带 UnmarshalJSON，逐个字段解会绕过它", typ)
+		}
+		for i := range typ.NumField() {
+			f := typ.Field(i)
+			name, options, _ := strings.Cut(f.Tag.Get("json"), ",")
+			switch {
+			case f.Anonymous || (f.IsExported() && name == ""):
+				t.Errorf("%s.%s 是内嵌的或没写 json 名字", typ, f.Name)
+			case strings.Contains(options, "string"):
+				t.Errorf("%s.%s 带 string 选项", typ, f.Name)
+			case f.Type.Kind() == reflect.Slice && (f.Type.Elem().Kind() == reflect.Uint8 || reflect.PointerTo(f.Type).Implements(unmarshaler)):
+				t.Errorf("%s.%s 是字节切片或自己带解法的列表", typ, f.Name)
+			}
+		}
+	}
+}
