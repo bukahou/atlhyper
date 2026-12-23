@@ -390,6 +390,8 @@ docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 
 Only one Master replica can run at a time, because its database is a single SQLite file. In the Master image the database is `/app/data/master.db` by default: mount a persistent volume at `/app/data`, otherwise the data is lost when the container is replaced (the startup log says so).
 
+The Master runs as user 10001 (group 10001) and must be able to write to that volume; earlier images ran as root, so volumes filled by them belong to root. On Kubernetes set `fsGroup: 10001` in the Pod's `securityContext`. Storage that ignores `fsGroup` (hostPath and similar) and Docker bind mounts need `chown -R 10001:10001 <directory>` on the machine that holds the data, with the Master stopped. When the Master cannot write its database, it does not start, and the error names the file, its owner and what to do. The Helm chart sets `fsGroup` itself.
+
 ### Configuration reference
 
 Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_master_v2/config/types.go` and `atlhyper_agent_v2/config/types.go`.

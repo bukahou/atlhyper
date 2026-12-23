@@ -389,6 +389,8 @@ docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 
 Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一个副本。在 Master 镜像里库默认是 `/app/data/master.db`：给 `/app/data` 挂持久卷，否则换容器后数据不会留下（启动日志会写明）。
 
+Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以前的镜像用 root 运行，它们写过的卷归 root。在 Kubernetes 里给 Pod 的 `securityContext` 设 `fsGroup: 10001`。不理会 `fsGroup` 的存储（hostPath 等）和 docker 的绑定挂载，先停掉 Master，再到放数据的机器上 `chown -R 10001:10001 <目录>`。写不进库时 Master 不启动，报错里写明是哪个文件、归谁、怎么办。安装包自己会设 `fsGroup`。
+
 ### 配置参考
 
 下表没有列出的默认值（各种上限、保留期、超时）见 `atlhyper_master_v2/config/types.go` 和 `atlhyper_agent_v2/config/types.go`。

@@ -390,6 +390,8 @@ docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 
 Master のデータベースは 1 つの SQLite ファイルなので、同時に動かせるレプリカは 1 つだけです。Master イメージではデータベースの既定は `/app/data/master.db` です。`/app/data` に永続ボリュームをマウントしてください。マウントしないとコンテナを入れ替えたときにデータが残りません（起動ログに出ます）。
 
+Master はユーザー 10001（グループ 10001）で動作し、このボリュームに書き込める必要があります。以前のイメージは root で動作していたため、そのとき書き込まれたボリュームは root の所有です。Kubernetes では Pod の `securityContext` に `fsGroup: 10001` を設定します。`fsGroup` を無視するストレージ（hostPath など）と Docker のバインドマウントでは、Master を止めてから、データのあるマシンで `chown -R 10001:10001 <ディレクトリ>` を実行します。データベースに書き込めない場合 Master は起動せず、どのファイルか、所有者は誰か、どうすればよいかをエラーに出します。Helm チャートは `fsGroup` を自分で設定します。
+
 ### 設定リファレンス
 
 ここに載せていない既定値（各種の上限、保持期間、タイムアウト）は `atlhyper_master_v2/config/types.go` と `atlhyper_agent_v2/config/types.go` にあります。
