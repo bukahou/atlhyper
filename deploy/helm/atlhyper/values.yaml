@@ -2,9 +2,6 @@
 # Set once: the cluster is registered under this name on first start.
 clusterId: ""
 
-# Shorter or different name for the objects of this release (default: the release name, plus "atlhyper" when it is not part of it).
-fullnameOverride: ""
-
 # AtlHyper's own images: <registry>/<repository>-{controller,web,agent}:<tag>
 image:
   registry: docker.io

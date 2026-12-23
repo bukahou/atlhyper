@@ -287,7 +287,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values --set image.tag=<new-tag>
 ```
 
-キーとボリュームは変わりません。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名、`fullnameOverride`、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse ボリュームのサイズと StorageClass。
+キーとボリュームは変わりません。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名（ボリュームと Secret の名前に使われます）、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse ボリュームのサイズと StorageClass。
 
 **設定 → クラスター**で Agent のトークンを再発行したら、Secret に書き込んで Agent を再起動します。`helm rollback` は Secret もそのリビジョンに戻します。トークン変更より前に戻した場合は、新しいトークンをもう一度書き込んでください。
 

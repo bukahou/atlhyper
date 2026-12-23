@@ -287,7 +287,7 @@ Nothing is exposed outside the cluster by default. To publish the web UI, use `i
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values --set image.tag=<new-tag>
 ```
 
-The keys and the volumes stay the same: the chart reads the existing Secret, and rendering fails rather than generating new keys when it cannot find it. These values are fixed after the first installation: the release name, `fullnameOverride`, `clusterId`, `admin.username`, `clickhouse.retention`, and the size and StorageClass of the ClickHouse volume.
+The keys and the volumes stay the same: the chart reads the existing Secret, and rendering fails rather than generating new keys when it cannot find it. These values are fixed after the first installation: the release name (the volumes and the Secret are named after it), `clusterId`, `admin.username`, `clickhouse.retention`, and the size and StorageClass of the ClickHouse volume.
 
 After issuing a new Agent token in **Settings → Clusters**, put it into the Secret and restart the Agent. `helm rollback` also restores the Secret of that revision: after rolling back past a token change, put the new token in again.
 

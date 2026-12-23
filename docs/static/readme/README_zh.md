@@ -286,7 +286,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 ht
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values --set image.tag=<new-tag>
 ```
 
-密钥与存储卷不变：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名、`fullnameOverride`、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse 存储卷的大小与 StorageClass。
+密钥与存储卷不变：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名（存储卷与 Secret 用它起名）、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse 存储卷的大小与 StorageClass。
 
 在**设置 → 集群**里换了 Agent 令牌之后，把它写进 Secret 并重启 Agent。`helm rollback` 会连 Secret 一起退回那一版：退到换令牌之前的，要把新令牌再写一次。
 

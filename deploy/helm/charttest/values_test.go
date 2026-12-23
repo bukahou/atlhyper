@@ -19,6 +19,7 @@ func TestValues_Rejected(t *testing.T) {
 		{"没给镜像标签（不退回 latest）", render{bare: true, set: []string{"clusterId=shop", secret}}, "image.tag is required"},
 		{"集群 ID 不合规", render{set: []string{"clusterId=Shop_1", secret}}, "/clusterId"},
 		{"键名写错", render{set: []string{"clickhouse.persistance.size=5Gi", secret}}, "persistance"},
+		{"给对象另起名字（数据卷也叫这个名字，改一次就换成一个空的库）", render{set: []string{"fullnameOverride=other", secret}}, "fullnameOverride"},
 		{"关了 ClickHouse 又没给外接地址", render{set: []string{"clickhouse.enabled=false", secret}}, "externalEndpoint"},
 		{"外接地址带了协议", render{set: []string{"clickhouse.enabled=false", "clickhouse.externalEndpoint=tcp://ch:9000", secret}}, "externalEndpoint"},
 		{"自带与外接都给了", render{set: []string{"clickhouse.externalEndpoint=ch:9000", secret}}, "clickhouse.enabled is true"},
