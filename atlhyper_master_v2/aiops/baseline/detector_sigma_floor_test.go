@@ -87,8 +87,8 @@ func TestDetect_AgreesWithUsualRange(t *testing.T) {
 		if !judge(r.EMA + 1.001*up) {
 			t.Errorf("%s EMA=%v Var=%v：超过平时上沿 %v 的 %v 没判异常", s.MetricName, s.EMA, s.Variance, r.High, r.EMA+1.001*up)
 		}
-		if down := r.EMA - r.Low; r.Low > 0 && !judge(r.EMA-1.001*down) {
-			t.Errorf("%s EMA=%v Var=%v：低于平时下沿 %v 没判异常", s.MetricName, s.EMA, s.Variance, r.Low)
+		if down := r.EMA - r.Low; r.Low > 0 && judge(r.EMA-1.001*down) == aiops.OnlyHigherIsWorse(s.MetricName) {
+			t.Errorf("%s EMA=%v Var=%v：低于平时下沿 %v，判异常 = %v；错误率、耗时这几项低了是在好转，不该判", s.MetricName, s.EMA, s.Variance, r.Low, aiops.OnlyHigherIsWorse(s.MetricName))
 		}
 	}
 }

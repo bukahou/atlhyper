@@ -23,6 +23,10 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
         warmup: p.warmupSamples ?? 0,
         floorPct: p.sigmaFloorPercent ?? 0,
         errorFloor: p.errorRateSigmaFloorPoints ?? 0,
+        p99Line: msText(p.slowP99Ms ?? 0, msUnits),
+        logSpan: span(p.errorLogSeconds ?? 0),
+        logLine: p.errorLogCount ?? 0,
+        usualTimes: p.overUsualTimes ?? 0,
       });
     case "sustained":
       return fill(b.how.sustained, {

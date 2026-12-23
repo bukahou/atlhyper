@@ -19,7 +19,7 @@ type hourOf struct {
 	stats    apm.RequestStats
 	logs     float64 // 错误日志条数
 	logsRead bool
-	p95      float64 // 毫秒；读存着的那一刻算好
+	p95, p99 float64 // 毫秒；读存着的那一刻算好
 }
 
 func (h *hourOf) errorRate() float64 { return float64(h.stats.Errors) / float64(h.stats.Count) }
@@ -37,6 +37,9 @@ func (h *hourOf) slower(ms float64) float64 {
 // hourTable 一个整点小时：服务键 → 统计
 type hourTable map[string]*hourOf
 
+// everyService 所有服务合起来的错误日志在哪个键上（服务键里都有斜杠，不会撞上）
+const everyService = "*"
+
 func tableOf(h *cluster.ServicesHour) hourTable {
 	table := make(hourTable, len(h.Services))
 	names := aiops.NewServiceKeyIndex(nil)
@@ -45,11 +48,13 @@ func tableOf(h *cluster.ServicesHour) hourTable {
 		one := &hourOf{stats: s.RequestStats, logsRead: h.LogsStored}
 		var c apm.LatencyCounts
 		if err := c.Add(s.Latency, s.MinNs, s.MaxNs); err == nil {
-			one.p95 = c.QuantileMs(0.95)
+			one.p95, one.p99 = c.QuantileMs(0.95), c.QuantileMs(0.99)
 		}
 		table[aiops.ServiceKey(s.Namespace, s.Name, s.Environment)] = one
 		names.Add(s.Namespace, s.Name, s.Environment, s.K8sNamespace)
 	}
+	every := &hourOf{logsRead: h.LogsStored}
+	table[everyService] = every
 	bad := logmodel.SeveritiesOf(logmodel.LevelError)
 	for i := range h.Logs {
 		l := &h.Logs[i]
@@ -59,6 +64,7 @@ func tableOf(h *cluster.ServicesHour) hourTable {
 		}
 		if slices.Contains(bad, l.Severity) {
 			table[key].logs += float64(l.Count)
+			every.logs += float64(l.Count)
 		}
 	}
 	return table

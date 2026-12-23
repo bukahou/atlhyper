@@ -48,7 +48,8 @@ func (sm *StateMachine) evaluateRound(ctx context.Context, clusterID string, c *
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	for subjectKey, risk := range subjectRisks {
+	for _, subjectKey := range sortedKeys(subjectRisks) {
+		risk := subjectRisks[subjectKey]
 		if risk == nil {
 			continue
 		}
@@ -123,7 +124,8 @@ func (sm *StateMachine) handleGoneSubjects(ctx context.Context, clusterID string
 	if len(subjectRisks) == 0 {
 		return
 	}
-	for subjectKey, entry := range c.entries {
+	for _, subjectKey := range sortedKeys(c.entries) {
+		entry := c.entries[subjectKey]
 		if _, present := subjectRisks[subjectKey]; present {
 			continue
 		}
@@ -241,7 +243,7 @@ func advance(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk, now time.T
 	if lt := risk.LowTrafficBasis(); lt != nil && lt.NewFailure && isOpen(entry) {
 		entry.NewEvidenceSinceOpen = true // 开立之后又有新的失败（开立那一轮之前的不算）
 	}
-	cond := matchExitCondition(entry, risk.RFinal, now)
+	cond := exitConditionOf(entry, risk, now)
 	if cond != nil && !conditionSupported(entry, cond, risk, now) {
 		if len(gaps) == 0 { // 只是没有新请求：采集照常，不算缺口
 			entry.LastFreshAt = now.Unix()
@@ -262,12 +264,10 @@ func advance(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk, now time.T
 	}
 
 	if cond == nil {
-		entry.ConditionMetSince, entry.ConditionTarget = 0, ""
+		dropHold(entry, now)
 		return "", false, false
 	}
-	if entry.ConditionMetSince == 0 || entry.ConditionTarget != cond.to {
-		entry.ConditionMetSince, entry.ConditionTarget = now.Unix(), cond.to
-	}
+	keepHold(entry, cond.to, now)
 	confirmed := confirmedFor(entry, cond, risk, now)
 	if confirmed && cond.to == aiops.StateWarning { // 起点是检查第一次不正常的时刻，不早于上一次恢复
 		since := max(risk.Confirmed.Since.Unix(), entry.RecoveryStartedAt)
@@ -289,7 +289,7 @@ func onsetOfTransition(entry *aiops.StateMachineEntry, now time.Time) int64 {
 //   - 抬升类（通往警告、事件中）：只按这一轮新证据算的风险也满足才算数
 //   - 回落（通往恢复观察）：主体所依据的各路这一轮都采到了才算数（同一批请求再读到的服务统计带的是上一次的判定，不挡）
 func conditionSupported(entry *aiops.StateMachineEntry, cond *exitCondition, risk *aiops.SubjectRisk, now time.Time) bool {
-	if risk.Evidence == nil {
+	if risk.Evidence == nil || risk.AllDown && cond.to == aiops.StateIncident { // 全断是照这一轮采到的副本数认的
 		return true
 	}
 	if cond.to == aiops.StateRecovery {

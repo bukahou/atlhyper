@@ -200,6 +200,7 @@ var japanese = Copy{
 	},
 	Message: MessageCopy{
 		GroupTitle: "[{cluster}] 通知 {n} 件（最高の重大度：{severity}）",
+		LinkedRoot: "発生源：{root}",
 		Kinds: map[string]string{
 			"firing": "発生", "escalated": "エスカレーション", "recurred": "再発", "flapping": "頻発", "resolved": "復旧", "repeat": "再通知", "reoccurring": "再発の繰り返し",
 		},

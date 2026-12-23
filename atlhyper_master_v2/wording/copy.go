@@ -145,6 +145,8 @@ type TitleCopy struct {
 // MessageCopy 一条消息的外形：标题行、逐行的名字、链接、时长
 type MessageCopy struct {
 	GroupTitle string // {cluster} {n} {severity}
+	// LinkedRoot 接在一句话后面：这一起归在哪个还没通知过的源头下 {root}
+	LinkedRoot string
 	Kinds      map[string]string
 	Labels     Labels
 	Omitted    string // {n}

@@ -103,6 +103,8 @@ const (
 	DetailCoGroupTargets = "coGroupTargets"
 	// DetailCoGroupTargetKeys 同上，写成实体键（域名原样），逗号分隔：消息与页面按它写成各自的语言
 	DetailCoGroupTargetKeys = "coGroupTargetKeys"
+	// DetailLinkedRoot 发这一条时它归在哪个源头下（主体键；管道写）：源头自己还没通知过人，先发的这一条里就写出来
+	DetailLinkedRoot = "linkedRoot"
 	// 源头恢复时，归到它下面过的受影响主体：已一并恢复的、风险已回落在确认中的、仍未恢复的（逗号分隔的主体键；管道写，恢复通知按它写「影响对象」）
 	DetailImpactRecovered = "impactRecovered"
 	DetailImpactClearing  = "impactClearing"

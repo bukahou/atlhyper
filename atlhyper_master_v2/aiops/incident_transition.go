@@ -19,6 +19,8 @@ type SubjectRisk struct {
 	Serving *WorkloadReplicas
 	// Confirmed 送来之前就已经连续确认过的那一份（集群底层的检查）：开立与升级不再等保持期；nil = 都要等
 	Confirmed *ConfirmedRisk
+	// AllDown 确定全断：工作负载一个能接请求的副本都没有、节点失联，已经满了该等的时间。升级不再等保持期，严重度至少「高」
+	AllDown bool
 }
 
 // ConfirmedRisk 已经连续确认过的风险：有多高、从什么时候开始

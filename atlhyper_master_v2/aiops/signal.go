@@ -28,7 +28,7 @@ func IsLatencySignal(metric string) bool { return slices.Contains(LatencySignals
 var signalCategory = map[string]string{
 	"critical_event":           "K8s 事件",
 	"container_anomaly":        "容器异常",
-	"deployment_impact":        "Deployment 影响",
+	"deployment_impact":        "工作负载影响",
 	"memory_pressure":          "节点压力",
 	"disk_pressure":            "节点压力",
 	"pid_pressure":             "节点压力",

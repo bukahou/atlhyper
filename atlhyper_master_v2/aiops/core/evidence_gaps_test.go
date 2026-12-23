@@ -138,7 +138,7 @@ func TestEvidenceGap_MissingOTelNotRecovery(t *testing.T) {
 	}
 }
 
-// 升级后风险回落，两个低风险样本之间 12 分钟没有任何评估（超过 10 分钟的保持期、短于 30 分钟的失联门槛）：
+// 升级后风险回落，两个低风险样本之间 12 分钟没有任何评估（超过 10 分钟的保持期、短于失联门槛）：
 // 第二个样本不直接完成恢复；从它起重新计保持期
 func TestEvidenceGap_LongSilenceRestartsHold(t *testing.T) {
 	e := newIncidentEngine(openIncidentRepo(t))

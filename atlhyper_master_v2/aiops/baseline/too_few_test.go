@@ -90,7 +90,8 @@ func TestUsualComparison_NeedsEnoughOfThem(t *testing.T) {
 		{"入口请求少，一个慢的拉高平均", ingressSlow, quietIngress, ingressRow(12, 0, 900), false},
 		{"入口请求够数，平均变慢", ingressSlow, busyIngress, ingressRow(300, 0, 900), true},
 		{"服务四十个请求失败两个", serviceErrors, service, serviceRow(40, 2), false},
-		{"服务四十个请求失败三个", serviceErrors, service, serviceRow(40, 3), true},
+		{"服务四十个请求失败三个，碰巧也会有", serviceErrors, service, serviceRow(40, 3), false},
+		{"服务四十个请求失败四个", serviceErrors, service, serviceRow(40, 4), true},
 		{"集群的错误日志从一条到两条", allLogs, oneLog, errorLogs(2), false},
 		{"集群的错误日志从一条到三十条", allLogs, oneLog, errorLogs(30), true},
 		{"服务的错误日志从没有到两条", serviceLogs, func(int) *cluster.OTelSnapshot { return withRow(errorLogs(0)) }, withRow(errorLogs(2)), false},
@@ -125,10 +126,40 @@ func TestColdStartBreach_TooFewDoesNotCount(t *testing.T) {
 	if play(2, 10) { // 5%，正好触线，只有两个
 		t.Error("四十个里失败两个：不算")
 	}
-	if play(3, 2) {
+	if play(4, 2) {
 		t.Error("前面个数太少的几轮不能替这一段攒够时长")
 	}
-	if !play(3, 3) {
-		t.Error("一直失败三个：满了防抖的时长要报")
+	if !play(4, 3) {
+		t.Error("一直失败四个：满了防抖的时长要报")
+	}
+}
+
+// 断得久了，断的那段学成了平时：修好之后错误率掉下来、耗时回到平时、错误日志少了，都不算异常；又坏了照样算
+func TestUsualComparison_BackToNormalIsNotAnomaly(t *testing.T) {
+	const errorRate, latency = "shop/ingress/cart error_rate", "shop/ingress/cart avg_latency"
+	const serviceErrors, allLogs = "shop/service/report apm_error_rate", "_cluster/logs/global log_error_count"
+	allFailing := func(i int) *cluster.OTelSnapshot { // 先好着（80 毫秒），后来全断（3 毫秒就回 503）
+		if i < 100 {
+			return ingressRow(300, 0, 80)
+		}
+		return ingressRow(300, 300, 3)
+	}
+	for _, tc := range []struct {
+		name, metric string
+		usual        func(i int) *cluster.OTelSnapshot
+		now          *cluster.OTelSnapshot
+		want         bool
+	}{
+		{"入口的错误率掉下来", errorRate, allFailing, ingressRow(300, 0, 80), false},
+		{"入口的耗时回到平时", latency, allFailing, ingressRow(300, 0, 80), false},
+		{"入口的耗时真的变慢了", latency, allFailing, ingressRow(300, 0, 900), true},
+		{"服务的错误率掉下来", serviceErrors, func(int) *cluster.OTelSnapshot { return serviceRow(40, 30) }, serviceRow(40, 0), false},
+		{"错误日志少了", allLogs, func(int) *cluster.OTelSnapshot { return errorLogs(400) }, errorLogs(20), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := learned(t, tc.usual, tc.now); got[tc.metric] != tc.want {
+				t.Errorf("%s 判异常 = %v，应为 %v", tc.metric, got[tc.metric], tc.want)
+			}
+		})
 	}
 }

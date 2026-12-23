@@ -22,7 +22,7 @@ func detectPoint(state *aiops.BaselineState, p aiops.MetricDataPoint, now int64)
 	return &quiet
 }
 
-// tooFewFailures 失败不到 aiops.MinFailures 个；次数不可信（旧 Agent 不带、与成功率对不上）时不知道有几个，不拦
+// tooFewFailures 失败不到 aiops.MinFailures 个，或相对请求数太少、碰巧就能凑出来（aiops.FailuresByChance；平时多少在引擎里另比）；次数不可信（旧 Agent 不带、与成功率对不上）时不知道有几个，不拦
 func tooFewFailures(svc apm.APMService) bool {
-	return svc.SpanCount > 0 && countsMatchRate(svc) && svc.ErrorCount < aiops.MinFailures
+	return svc.SpanCount > 0 && countsMatchRate(svc) && (svc.ErrorCount < aiops.MinFailures || aiops.FailuresByChance(svc.SpanCount, svc.ErrorCount, 0))
 }

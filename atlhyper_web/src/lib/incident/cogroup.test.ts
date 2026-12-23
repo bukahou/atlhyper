@@ -49,7 +49,7 @@ describe("副本组", () => {
   it("代表、组员、右上角、列表折叠（中日文）", () => {
     const rep = coGroupLines(replicas(true), incidentsZh.coGroup, span);
     expect(rep.head).toBe("这一组的调查在这里：同一组副本先后有 3 起出了同样的问题，只自动调查、自动起草复盘这一起");
-    expect(rep.aside).toBe("同一个命名空间、同一种问题、同一个容器名，30 分钟之内先后开立的归成一组");
+    expect(rep.aside).toBe("同一个工作负载、同一种问题、同一个容器名，30 分钟之内先后开立的归成一组");
     expect(rep.head).not.toContain("同一时刻");
     const m = coGroupLines(replicas(false), incidentsZh.coGroup, span);
     expect(m.head).toBe("这一起与同一组副本的另外 2 起先后出了同样的问题，调查与复盘见代表那一起：");

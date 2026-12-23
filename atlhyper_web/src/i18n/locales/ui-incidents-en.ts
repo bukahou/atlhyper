@@ -220,7 +220,7 @@ export const incidentsEn: typeof incidentsZh = {
       title: "Same problem on replicas of one workload",
       head: "This incident carries the group’s investigation: {n} incidents on replicas of the same workload had the same problem. Only this one is investigated and gets a postmortem draft automatically.",
       member: "This incident and {others} {others|other|others} on replicas of the same workload had the same problem. See the lead incident for the investigation and postmortem: ",
-      aside: "Same namespace, same problem and same container name, opened within {window} of each other",
+      aside: "Same workload, same problem and same container name, opened within {window} of each other",
       fold: "{others} more with the same problem",
       postmortem: "This incident is grouped with others on replicas of the same workload. Only the lead incident’s postmortem is drafted automatically: ",
     },

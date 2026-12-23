@@ -174,7 +174,7 @@ func messageTitle(c *wording.Copy, items []Item) string {
 	return wording.Fill(c.Message.GroupTitle, "cluster", first.ClusterID, "n", len(items), "severity", severityText(c, highest))
 }
 
-// itemHead 严重度 · 主体 · 摘要。主体写成「类型 命名空间/名字」（aiops.DescribeEntityIn，与页面同一种说法；
+// itemHead 严重度 · 主体 · 摘要（· 归在哪个源头下）。主体写成「类型 命名空间/名字」（aiops.DescribeEntityIn，与页面同一种说法；
 // 不是实体键的如域名原样）；没有主体的告警（如心跳）用告警标题占位
 func itemHead(c *wording.Copy, a *alert.Alert) string {
 	subject := aiops.DescribeEntityIn(c, a.Label(alert.LabelSubject))
@@ -182,8 +182,10 @@ func itemHead(c *wording.Copy, a *alert.Alert) string {
 		subject = a.TitleText(c)
 	}
 	parts := []string{severityText(c, a.Severity), subject}
-	if summary := a.SummaryText(c); summary != "" {
-		parts = append(parts, summary)
+	for _, part := range []string{a.SummaryText(c), linkedRootText(c, a)} {
+		if part != "" {
+			parts = append(parts, part)
+		}
 	}
 	return strings.Join(parts, " · ")
 }

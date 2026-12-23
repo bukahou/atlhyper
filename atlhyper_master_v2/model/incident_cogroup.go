@@ -7,7 +7,7 @@ const CoGroupWindowSeconds = 120
 // CoGroupMinIncidents 同时发生的同类事件至少几起才归成一组（只调查一次、通知合成一条）
 const CoGroupMinIncidents = 3
 
-// 同一组副本先后出同样的事（风险状态机开的事件）：同一个集群、同一个命名空间、同一种信号且原因相同、同一个容器名，
+// 同一组副本先后出同样的事（风险状态机开的事件）：同一个集群、同一个命名空间、同一个工作负载、同一种信号且原因相同、同一个容器名，
 // 开立时间彼此相隔不超过 ReplicaGroupWindowSeconds 的达到 ReplicaGroupMinIncidents 起归成一组。
 // 与入口同时失败那套分开定义：连锁故障（一台接一台被结束）比同一时刻一起失败慢得多
 const (
@@ -26,7 +26,7 @@ const (
 	NodeGroupWaitSeconds   = 4 * 60
 )
 
-// 同一次发布带出的几起（风险状态机开的事件）：主体是工作负载，它在这一轮异常开始前 ReleaseLeadSeconds 之内
+// 同一次发布带出的几起（风险状态机开的事件）：主体是工作负载（或服务，看它背后的工作负载），它在这一轮异常开始前 ReleaseLeadSeconds 之内
 // （到开始后 ReleaseLagSeconds 为止：发布与异常常在同一份快照里先后被看到）有一次同步带来、带提交号的发布；
 // 同一个集群里同一个同步应用、同一个提交的发布带出的、开立时间彼此相隔不超过 ReleaseGroupWindowSeconds 的
 // 达到 ReleaseGroupMinIncidents 起归成一组。只认同步（Argo CD）记下的提交号：手动改、认不出来源的发布不归

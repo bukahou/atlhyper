@@ -22,7 +22,7 @@ const (
 	apmErrorRatePercent    = aiops.HighErrorRatePercent  // 确定性高错误率的门槛；判定见 apmErrorRateOver
 	apmErrorRateThreshold  = apmErrorRatePercent / 100.0 // 同一个门槛的小数写法（异常结果里的基线与偏离）
 	apmP99LatencyThreshold = apm.HighP99LatencyMs        // APM P99 超过它算高延迟；Agent 认慢请求用同一条线
-	logErrorCountThreshold = 500                         // 全局 ERROR 日志 > 500 条/5min
+	LogErrorSpikeCount     = 500                         // 集群最近 5 分钟（logmodel.SummaryWindow）的错误日志超过这么多条算激增
 )
 
 // ==================== 指标提取 ====================
@@ -226,7 +226,7 @@ func ExtractOTelDeterministicAnomalies(otel *cluster.OTelSnapshot) []*aiops.Anom
 		if svc.P99Ms > apmP99LatencyThreshold {
 			results = append(results, &aiops.AnomalyResult{
 				EntityKey:    key,
-				MetricName:   "apm_high_p99_latency",
+				MetricName:   aiops.MetricAPMHighP99Latency,
 				CurrentValue: svc.P99Ms,
 				Baseline:     apmP99LatencyThreshold,
 				Deviation:    (svc.P99Ms - apmP99LatencyThreshold) / apmP99LatencyThreshold * 10,
@@ -240,13 +240,13 @@ func ExtractOTelDeterministicAnomalies(otel *cluster.OTelSnapshot) []*aiops.Anom
 
 	// 全局日志错误尖峰
 	if otel.LogsSummary != nil {
-		if errCount, ok := otel.LogsSummary.SeverityCounts["ERROR"]; ok && errCount > logErrorCountThreshold {
+		if errCount, ok := otel.LogsSummary.SeverityCounts["ERROR"]; ok && errCount > LogErrorSpikeCount {
 			results = append(results, &aiops.AnomalyResult{
 				EntityKey:    aiops.EntityKey("_cluster", "logs", "global"),
-				MetricName:   "log_error_spike",
+				MetricName:   aiops.MetricLogErrorSpike,
 				CurrentValue: float64(errCount),
-				Baseline:     logErrorCountThreshold,
-				Deviation:    float64(errCount-logErrorCountThreshold) / logErrorCountThreshold * 10,
+				Baseline:     LogErrorSpikeCount,
+				Deviation:    float64(errCount-LogErrorSpikeCount) / LogErrorSpikeCount * 10,
 				Score:        logErrorScore(errCount),
 				IsAnomaly:    true,
 				DetectedAt:   now,

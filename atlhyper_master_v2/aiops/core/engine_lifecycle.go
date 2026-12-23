@@ -134,6 +134,10 @@ func (e *engine) flushLoop(stop context.Context) {
 	}
 }
 
+// staleAfter 主体这么久没有新的评估（Agent 一直没连上来）才按失联关掉它的事件。Agent 断一两个小时又回来是常事：关得早，回来时问题还在，
+// 又当成新的开一遍、再通知一遍。Agent 失联本身另有通知，等的这段时间不会没人知道
+const staleAfter = 24 * time.Hour
+
 // recoveryCheckLoop 定期关闭观察期已满的事件，并把失联的主体按「失联」关闭；stop 结束时停下
 func (e *engine) recoveryCheckLoop(stop context.Context) {
 	defer e.wg.Done()
@@ -146,7 +150,7 @@ func (e *engine) recoveryCheckLoop(stop context.Context) {
 			return
 		case <-ticker.C:
 			e.sm.CheckRecoveryToStable(e.bgCtx)
-			e.sm.CleanupStaleEntries(e.bgCtx, 30*time.Minute)
+			e.sm.CleanupStaleEntries(e.bgCtx, staleAfter)
 		}
 	}
 }

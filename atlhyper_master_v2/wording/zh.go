@@ -201,6 +201,7 @@ var chinese = Copy{
 	},
 	Message: MessageCopy{
 		GroupTitle: "[{cluster}] {n} 条通知（最高{severity}）",
+		LinkedRoot: "源头：{root}",
 		Kinds: map[string]string{
 			"firing": "触发", "escalated": "升级", "recurred": "复发", "flapping": "反复", "resolved": "恢复", "repeat": "重复提醒", "reoccurring": "反复出现",
 		},

@@ -59,8 +59,11 @@ type engine struct {
 	// telemetry 监控数据断没断（通知那一侧读同一份）；nil = 不判
 	telemetry *telemetrygap.Memory
 	sustained *sustained.Tracker // 各服务比平时差、一直没好的（sustained.go）；nil = 不判
+	amounts   windowAmounts      // 入口与日志最近一阵的合计：看是不是在好转（easing.go）
 	// memoryKills 各工作负载上一次因为内存撑满被终止告诉人是什么时候（memory_kill.go）
 	memoryKills memoryKills
+	// outages 各工作负载从什么时候起一个能接请求的副本都没有（all_down.go）
+	outages workloadOutages
 
 	// 事件变化的订阅者（Start 之前注册，之后只读）
 	transitionSubscribers []func(aiops.IncidentTransition)
@@ -70,6 +73,8 @@ type engine struct {
 	linkSubscribers []func(aiops.IncidentLink)
 	// external 引擎外（告警条件、自带检测）开的、还在进行的事件：归并的另一类候选（只能挂到别人下面）
 	external externalActive
+	// logWriters 集群的错误日志是谁写的：归并时集群日志那一起挂到它们下面（log_writers.go）
+	logWriters logWriters
 
 	// 被连带的对象：各事件已记的、取到过的证据类别；探测结果的来源（nil = 域名那一类记成没取到）；变化的订阅者
 	impacts           *impact.Tracker
@@ -87,6 +92,8 @@ type engine struct {
 	// 节点不就绪或重启当根因：各节点正在算的那一段；reboots 变更记录器比出来的重启（nil = 只看 Ready 条件）
 	nodeDowns *nodedown.Tracker
 	reboots   NodeReboots
+	// tenants 节点出事时上面有谁（node_tenants.go）
+	tenants nodeTenants
 	// platform 集群底层（节点之间、磁盘、etcd、DNS）的判断；nil = 不看
 	platform platformhealth.Watcher
 	// expected 计划内的中断：哪几起是、判断的来源
@@ -115,6 +122,8 @@ type engine struct {
 
 	// crashes 各容器最近一次结束（近期已经结束过的「刚崩溃过」不提前结束）；nil = 不记，都按只结束过一次算
 	crashes *baseline.CrashMemory
+	// blinks 断一阵好一阵的工作负载（blinking.go）
+	blinks blinkingWorkloads
 }
 
 // clockNow 这一轮检测的时刻
@@ -180,6 +189,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 	}
 
 	results := e.stateManager.UpdateAt(clusterID, points, e.clockNow())
+	results = e.unlikeUsualFailures(clusterID, otel, results, targets)
 	keepOpen := e.openIncidentEntities(clusterID, snap)
 	if !e.detectorOn(model.DetectorBaseline) {
 		results = quietBaselineAnomalies(results, keepOpen)
@@ -198,10 +208,12 @@ func (e *engine) OnSnapshot(clusterID string) {
 	deterministicResults = append(deterministicResults, e.heldCronFailures(clusterID, snap, detectAt.Unix())...)
 	// Enhanced: OTel 确定性异常（APM 高错误率/高延迟、日志错误尖峰）
 	// otel==nil 时函数内部直接 return nil，不影响 Basic 层
-	otelDeterministic := baseline.ExtractOTelDeterministicAnomalies(otel)
+	otelDeterministic := e.unlikeUsualFailures(clusterID, otel, baseline.ExtractOTelDeterministicAnomalies(otel), targets)
 	// 链路里另一个名字的服务信号换到它归属的实体上；换过的这一轮状态机按原来的服务键过滤后重新取同一指标的最高分（roundEvidence）
 	var rerank []*aiops.AnomalyResult
-	if routeServiceSignals(targets, otelDeterministic) > 0 {
+	routed := routeServiceSignals(targets, otelDeterministic) > 0
+	otelDeterministic = e.unlikeUsual(clusterID, otelDeterministic)
+	if routed {
 		rerank = otelDeterministic
 	}
 	deterministicResults = append(deterministicResults, otelDeterministic...)
@@ -209,8 +221,10 @@ func (e *engine) OnSnapshot(clusterID string) {
 	// 正在被删除的 Pod：没就绪 / 不在运行的原因写成正在被删除（异常照报）
 	baseline.MarkPodDeletion(results, snap)
 
+	e.amounts.observe(clusterID, otel, e.clockNow())
 	worse := e.observeSustained(clusterID, snap, graph, targets, telemetry, keepOpen)
 	e.cacheAnomalies(clusterID, results, worse)
+	e.logWriters.observe(clusterID, otel, results, e.clockNow())
 	if len(results) > 0 || e.watchesPlatform(snap) {
 		anomalyCount := 0
 		for _, r := range results {
@@ -257,8 +271,10 @@ func (e *engine) evaluateSubjects(
 	subjectRisks := subject.AggregateBySubject(entityRisks, subjects)
 	ev.attach(subjectRisks, subjects)
 	attachServing(subjectRisks, snap)
+	e.blinks.hold(clusterID, subjectRisks, e.clockNow())
 	markRelearning(subjectRisks, relearning)
 	overlayNodeDowns(subjectRisks, snap, downs)
+	e.markAllDown(clusterID, snap, subjectRisks, downs, e.clockNow())
 	overlayPlatformFaults(subjectRisks, e.observePlatform(clusterID, snap, downs, e.clockNow()))
 	overlaySustained(subjectRisks, subjects, worse)
 	e.overlayStuckRollouts(clusterID, snap, subjectRisks, e.clockNow())
@@ -266,6 +282,9 @@ func (e *engine) evaluateSubjects(
 	e.reviewExpectedDetected(clusterID, subjectRisks)
 	now := e.clockNow()
 	e.recordActiveSignals(clusterID, subjectRisks, now)
+	if e.corr != nil {
+		e.tenants.observe(clusterID, e.corr.GetGraph(clusterID), subjects, downs)
+	}
 	round := e.updateLinks(clusterID, subjects, now)
 	e.updateImpacts(clusterID, snap, round, now)
 	e.recordK8sEvents(clusterID, snap, round, now)
