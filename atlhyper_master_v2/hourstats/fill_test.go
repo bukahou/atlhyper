@@ -2,6 +2,7 @@ package hourstats
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -182,6 +183,10 @@ func TestOldAgent(t *testing.T) {
 	if !isDirect(t, s, traces(command.TraceTopology)) {
 		t.Error("换回旧版之后应整段现查")
 	}
+	w.take()
+	if !isDirect(t, s, traces(command.TraceTopology)) || names(w.take()) != "query_traces.get_topology" {
+		t.Error("它说过不认之后十分钟里不该再问按小时的")
+	}
 }
 
 // 按小时的查询出错：退回整段现查；后台隔一会儿再试，越隔越久
@@ -217,4 +222,47 @@ func TestAgentFails(t *testing.T) {
 	if _, err := s.ExecuteCommandSync(context.Background(), &model.CreateCommandRequest{ClusterID: "c1", Action: command.ActionQueryTraces, Source: command.SourceWeb, Params: traces(command.TraceListServices).ToParams()}, time.Second); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("超时：%v", err)
 	}
+}
+
+// 一小时里的组多到行数上限：结果不完整，⛔ 不存、不拿来合，那一小时以后不再试；包含它的范围照旧整段现查，不含它的照常
+func TestFill_TooManyGroups(t *testing.T) {
+	w := newWorld(testNow.Add(-3*24*time.Hour), testNow, 4)
+	crowded := testNow.Truncate(time.Hour).Add(-30 * time.Hour)
+	s := newService(t, openDB(t), w, testNow)
+	s.cmds = &crowdedAgent{world: w, hour: crowded}
+	fillAll(t, s)
+	if s.has("c1", traceParts)(crowded.Unix()) || !s.has("c1", traceParts)(crowded.Add(time.Hour).Unix()) || !s.has("c1", traceParts)(crowded.Add(-time.Hour).Unix()) {
+		t.Error("只有组太多的那一小时不该存着")
+	}
+	day := command.QueryTracesParams{SubAction: command.TraceListServices, TimeWindow: command.TimeWindow{Since: "24h"}}
+	if isDirect(t, s, day) {
+		t.Error("不含那一小时的范围应由各小时合")
+	}
+	two := day
+	two.Since = "48h"
+	if !isDirect(t, s, two) {
+		t.Error("现查那一小时也不完整，应整段现查")
+	}
+}
+
+// crowdedAgent hour 那一小时的组多到行数上限
+type crowdedAgent struct {
+	*world
+	hour time.Time
+}
+
+func (a *crowdedAgent) ExecuteCommandSync(ctx context.Context, req *model.CreateCommandRequest, d time.Duration) (*command.Result, error) {
+	var p command.HourStatsParams
+	res, err := a.world.ExecuteCommandSync(ctx, req, d)
+	if err != nil || req.Action != command.ActionQueryTraces || req.Params["sub_action"] != "hour_stats" || command.ParseParams(req.Params, &p) != nil ||
+		!inRanges(a.hour, p.Ranges) || len(p.Parts) == 1 && p.Parts[0] == apm.HourPartCounts {
+		return res, err
+	}
+	var h apm.HourStats
+	if err := json.Unmarshal([]byte(res.Output), &h); err != nil {
+		return nil, err
+	}
+	h.Truncated = true
+	raw, err := json.Marshal(h)
+	return &command.Result{Success: true, Output: string(raw)}, err
 }

@@ -185,10 +185,12 @@ func TestStoredHoursUnusable(t *testing.T) {
 	if newService(t, db, w, testNow).has("c1", []string{apm.HourPartServices})(hour.Unix()) {
 		t.Error("旧取法存下的小时不该算存着")
 	}
+	db = openDB(t)
+	s = newService(t, db, w, testNow)
+	fillAll(t, s)
 	if _, err := db.HourStats.DeleteBefore(context.Background(), hour); err != nil {
 		t.Fatal(err)
 	}
-	s.live = newService(t, openDB(t), w, testNow).live
 	if !isDirect(t, s, p) {
 		t.Error("目录里有、库里没有时应整段现查")
 	}
