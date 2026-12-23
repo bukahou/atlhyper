@@ -8,7 +8,6 @@ import { rolloutReasonsEn } from "./rollout-reasons";
 import { usualReasonsEn, worseEn } from "./worse-than-usual";
 
 export const enIncidentDetail: IncidentDetailTranslations = {
-  clusterLabel: "Cluster {cluster}",
 
   ongoingFor: "Ongoing for {duration}",
   clearingFor: "Lasted {duration}, then cleared. Stable for {remaining} more and it moves to observation",
@@ -80,7 +79,6 @@ export const enIncidentDetail: IncidentDetailTranslations = {
     peakRisk: "Peak risk {risk} of 100",
     conditionSeverity: "Severity set by the condition: {severity} (no risk score for this kind)",
     detectorSeverity: "Severity set by the detector: {severity} (no risk score for this kind)",
-    then: "At the time: ",
     now: "Now: {items}",
     sep: ", ",
   },
@@ -106,31 +104,16 @@ export const enIncidentDetail: IncidentDetailTranslations = {
   evidenceLegacy: "This incident is older than the current format and has no recorded evidence. See the detections in the timeline.",
   evidenceNone: "No evidence: no signals were recorded on this object itself.",
 
-  nextStepsTitle: "Next steps",
-  viewSubject: "View {type}",
-  subjectGone: "Deleted",
-  viewPods: "View {count} {count|Pod|Pods}",
-  viewNodePods: "Pods on this node",
-  relatedEvents: "Related Kubernetes events",
-  containerLogs: "Container logs",
-  aiAnalysis: "AI analysis",
-
   membersTitle: "Members ({count})",
   colName: "Name",
   colStatus: "Status",
   colRestarts: "Restarts",
   colRisk: "Risk",
   leadBadge: "Source",
-  leadBadgeHint: "Source of the fault chain: the member that failed first (members that appear later don’t replace it). It is chosen by time only and isn’t an analyzed cause.",
   memberGone: "No longer exists",
   memberCreatedAfterStart: "Created after the incident started ({time}); earlier restarts aren’t visible",
   memberStatus: { Terminating: "Being deleted" },
   noMembers: "No members",
-
-  timelineTitle: "Timeline",
-  timelineSummary: "{changes} {changes|change|changes}, {merged} {merged|detection|detections} merged",
-  timelineExpand: "Show",
-  timelineCollapse: "Hide",
   timelineKind: {
     created: "Incident opened",
     escalated: "Escalated",
@@ -205,7 +188,6 @@ export const enIncidentDetail: IncidentDetailTranslations = {
     manual: "Investigation started by {actor} not completed: {reason}",
   },
   timelineFollowedBy: "It stayed stable for {stable} after recovery, then failed again (more than {within} stable counts as a new incident). A new incident opened and this one ends here.",
-  timelineRecoverySubjectDeleted: "Object deleted, observation started",
   timelineSeverityRaisedTo: "Severity raised to {severity}",
   timelineSeverityCapped: {
     old_version_serving: "Risk reached “{risk}” but severity stays at “{ceiling}”: the new version can’t start and the old one is still serving ({available} of {desired} available)",
@@ -214,9 +196,6 @@ export const enIncidentDetail: IncidentDetailTranslations = {
   timelineSeverity: "Severity {severity}",
   timelineRisk: "Risk {risk}",
   timelineAnomalyMerged: "× {count} ({first} – {last}), summarized under “Key evidence”",
-  timelineEmpty: "No timeline entries",
-
-  historyTitle: "History",
 };
 
 /** 拓扑归并（列表按组折叠、详情的源头与影响范围） */

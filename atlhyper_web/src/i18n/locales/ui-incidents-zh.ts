@@ -498,7 +498,6 @@ export const incidentsZh = {
     md: { title: "复盘：{subject}", incident: "事件 {id}，{severity}，{started} 开始", times: "四个时间", drafted: "由 {model} 起草", line: "{label}：{value}", note: "（{text}）", owner: "（{label}：{name}）" },
   },
   owner: {
-    label: "处理人",
     none: "没人认领",
     selfRecovered: "自己恢复的（没人认领）",
     lostClosed: "没人认领，因失联关闭（不知道有没有恢复）",

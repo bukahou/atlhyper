@@ -477,7 +477,6 @@ export const incidentsJa: typeof incidentsZh = {
     md: { title: "ポストモーテム：{subject}", incident: "インシデント {id}、{severity}、{started} 開始", times: "4 つの時間", drafted: "{model} が下書き", line: "{label}：{value}", note: "（{text}）", owner: "（{label}：{name}）" },
   },
   owner: {
-    label: "担当者",
     none: "担当者なし",
     selfRecovered: "担当者なしで自然回復",
     lostClosed: "担当者なし・対象と連絡が取れずクローズ（回復したかは不明）",

@@ -6,7 +6,6 @@ import { usualReasonsZh, worseZh } from "./worse-than-usual";
 
 /** 事件详情弹窗的中文文案 */
 export const zhIncidentDetail: IncidentDetailTranslations = {
-  clusterLabel: "集群 {cluster}",
 
   ongoingFor: "已持续 {duration}",
   clearingFor: "持续 {duration}后风险回落，再稳 {remaining}进入恢复观察",
@@ -79,7 +78,6 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     peakRisk: "整起事件的峰值风险 {risk}（满分 100）",
     conditionSeverity: "条件的严重度：{severity}（这类事件按条件定级，不打风险分）",
     detectorSeverity: "自带检测的严重度：{severity}（这类事件按检测定级，不打风险分）",
-    then: "出事时：",
     now: "现在：{items}",
     sep: "，",
   },
@@ -105,31 +103,16 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   evidenceLegacy: "改版前的事件没有记录证据，检测记录见时间线。",
   evidenceNone: "暂无证据：本主体没有记录到本地异常信号。",
 
-  nextStepsTitle: "下一步",
-  viewSubject: "查看 {type}",
-  subjectGone: "已删除",
-  viewPods: "查看 {count} 个 Pod",
-  viewNodePods: "节点上的 Pod",
-  relatedEvents: "相关 K8s 事件",
-  containerLogs: "容器日志",
-  aiAnalysis: "AI 分析",
-
   membersTitle: "成员（{count}）",
   colName: "名称",
   colStatus: "状态",
   colRestarts: "重启",
   colRisk: "风险",
   leadBadge: "源头",
-  leadBadgeHint: "故障链的源头：成员里最早出问题的一个（后来新起的成员不会取代它）。只按时间先后定，并不是分析出来的原因",
   memberGone: "已不存在",
   memberCreatedAfterStart: "事件开始后新建（{time}），之前的重启看不到",
   memberStatus: { Terminating: "正在被删除" },
   noMembers: "暂无成员",
-
-  timelineTitle: "时间线",
-  timelineSummary: "{changes} 个变化，合并了 {merged} 条检测",
-  timelineExpand: "展开",
-  timelineCollapse: "收起",
   timelineKind: {
     created: "开立事件",
     escalated: "升级为事件中",
@@ -204,7 +187,6 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     manual: "{actor} 发起的调查没有完成：{reason}",
   },
   timelineFollowedBy: "恢复后稳定了 {stable}又出问题（稳定超过 {within}算新的一起），另开了一起，这一起到此结束",
-  timelineRecoverySubjectDeleted: "对象已删除，进入恢复观察",
   timelineSeverityRaisedTo: "严重度升到 {severity}",
   timelineSeverityCapped: {
     old_version_serving: "风险已到「{risk}」，严重度停在「{ceiling}」：新版本起不来，旧版本还在服务（可用 {available} / {desired}）",
@@ -213,9 +195,6 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   timelineSeverity: "严重度 {severity}",
   timelineRisk: "风险 {risk}",
   timelineAnomalyMerged: "× {count}（{first} – {last}），已汇总到「关键证据」",
-  timelineEmpty: "暂无时间线记录",
-
-  historyTitle: "历史",
 };
 
 /** 拓扑归并（列表按组折叠、详情的源头与影响范围）的中文文案 */

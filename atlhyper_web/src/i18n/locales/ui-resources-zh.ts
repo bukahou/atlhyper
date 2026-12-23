@@ -53,11 +53,10 @@ export const resourcesZh = {
   notYet: "这一类的清单还在做。",
   cols: {
     name: "名称", namespace: "命名空间", ready: "就绪", image: "镜像", updated: "上次更新", storage: "存储", desired: "应有",
-    status: "状态", completed: "完成", started: "开始", duration: "用时", nextRun: "下一次", schedule: "什么时候跑", lastRun: "上一次",
+    status: "状态", completed: "完成", started: "开始", duration: "用时", nextRun: "下一次", lastRun: "上一次",
     lastResult: "上一次的结果", suspended: "暂停", restarts: "重启", cpu: "CPU", memory: "内存", node: "节点", age: "已运行",
     type: "类型", clusterIP: "集群内地址", ports: "端口", backends: "后面的 Pod",
-    host: "域名", path: "路径", backend: "转给", https: "HTTPS", selector: "管哪些 Pod", ingressRules: "管入站", egressRules: "管出站",
-    rules: "规则数", capacity: "容量", accessModes: "怎么挂", reclaim: "删除后", storageClass: "存储类", requested: "申请", actual: "实际",
+    host: "域名", path: "路径", backend: "转给", https: "HTTPS", selector: "管哪些 Pod", ingressRules: "管入站", egressRules: "管出站", capacity: "容量", accessModes: "怎么挂", reclaim: "删除后", storageClass: "存储类", requested: "申请", actual: "实际",
     secrets: "密钥", automount: "自动挂载令牌", created: "创建于", pods: "Pod", labels: "标签", phase: "状态",
     keys: "键", immutable: "不可改", secretType: "类型", limits: "已用 / 上限", appliesTo: "作用于", entries: "条目",
     time: "时间", severity: "级别", object: "对象", reason: "原因", message: "内容", count: "次数",

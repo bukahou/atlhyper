@@ -8,7 +8,7 @@ export const logsZh = {
   search: "搜关键词，回车生效",
   searchLocked: "按关键词搜要{need}",
   ask: "让 AtlHyper 帮我找",
-  filters: { level: "级别", service: "服务", all: "全部", clear: "清除筛选", namespace: "命名空间", chip: "{label}：{value}", searchChip: "“{q}”" },
+  filters: { level: "级别", service: "服务", namespace: "命名空间", chip: "{label}：{value}", searchChip: "“{q}”" },
   chart: { title: "每个时段的日志条数", sub: "按级别叠起来", subUntil: "按级别叠起来 · 到 {to} 为止", empty: "这个时间范围里没有日志。", unit: "条", oldAgent: "这个集群的 Agent 版本较旧，没有按级别的汇总。" },
   levels: { error: "错误", warn: "警告", info: "信息", other: "其他" } as Record<string, string>,
   compare: {
@@ -30,6 +30,5 @@ export const logsZh = {
     resume: "回到最新",
     capped: "最多往前翻到 {max} 条；更早的请缩小时间范围或加筛选。",
   },
-  fields: { service: "服务", time: "时间", timeUtc: "时间（UTC 原文）", scope: "来源", trace: "所在请求", attributes: "字段", resource: "资源" },
-  count: "{n} 条",
+  fields: { service: "服务", time: "时间", timeUtc: "时间（UTC 原文）", scope: "来源", trace: "所在请求", attributes: "字段" },
 };

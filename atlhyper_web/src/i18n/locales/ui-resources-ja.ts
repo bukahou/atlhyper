@@ -54,11 +54,10 @@ export const resourcesJa: typeof resourcesZh = {
   notYet: "この種類の一覧は準備中です。",
   cols: {
     name: "名前", namespace: "名前空間", ready: "準備完了", image: "イメージ", updated: "最終更新", storage: "ストレージ", desired: "期待数",
-    status: "状態", completed: "完了", started: "開始", duration: "所要時間", nextRun: "次回", schedule: "実行タイミング", lastRun: "前回",
+    status: "状態", completed: "完了", started: "開始", duration: "所要時間", nextRun: "次回", lastRun: "前回",
     lastResult: "前回の結果", suspended: "一時停止", restarts: "再起動", cpu: "CPU", memory: "メモリ", node: "ノード", age: "稼働時間",
     type: "種類", clusterIP: "クラスター内アドレス", ports: "ポート", backends: "背後の Pod",
-    host: "ドメイン", path: "パス", backend: "転送先", https: "HTTPS", selector: "対象の Pod", ingressRules: "受信を制御", egressRules: "送信を制御",
-    rules: "ルール数", capacity: "容量", accessModes: "マウント方法", reclaim: "削除後", storageClass: "ストレージクラス", requested: "要求", actual: "実際",
+    host: "ドメイン", path: "パス", backend: "転送先", https: "HTTPS", selector: "対象の Pod", ingressRules: "受信を制御", egressRules: "送信を制御", capacity: "容量", accessModes: "マウント方法", reclaim: "削除後", storageClass: "ストレージクラス", requested: "要求", actual: "実際",
     secrets: "シークレット", automount: "トークン自動マウント", created: "作成日", pods: "Pod", labels: "ラベル", phase: "状態",
     keys: "キー", immutable: "変更不可", secretType: "種類", limits: "使用 / 上限", appliesTo: "対象", entries: "項目",
     time: "時刻", severity: "レベル", object: "対象", reason: "理由", message: "内容", count: "回数",

@@ -82,7 +82,7 @@ export const servicesJa: typeof servicesZh = {
     traces: "トレースを見る",
     logs: "ログを見る",
     ask: "AtlHyper に聞く",
-    tabs: { overview: "概要", operations: "エンドポイント", runtime: "ランタイム", profiles: "プロファイル", events: "K8s イベント", config: "設定", pods: "Pod" },
+    tabs: { overview: "概要", operations: "エンドポイント", runtime: "ランタイム", profiles: "プロファイル", events: "K8s イベント", config: "設定" },
     releases: {
       title: "リリース前後",
       aside: "グラフの縦線がリリース。クリックでその回を表示。リリース前後それぞれ {m} 分を比較",
@@ -143,7 +143,7 @@ export const servicesJa: typeof servicesZh = {
       unresolved: "ほかに、どのサービスか特定できない宛先が {peers} 個あります（{calls} 回、エラー {err}%）。上には含めていません。",
       truncated: "呼び出し関係が多いため、今回は呼び出し回数の多いものだけを取得しました。",
     },
-    operations: { title: "エンドポイント", count: "{count} 個 · P95 の遅い順", top: "遅い上位 {count} 個", all: "すべてのエンドポイント", empty: "この期間にエンドポイントのデータはありません。" },
+    operations: { title: "エンドポイント", count: "{count} 個 · P95 の遅い順", top: "遅い上位 {count} 個", empty: "この期間にエンドポイントのデータはありません。" },
     events: { title: "K8s イベント", all: "すべての K8s イベント", empty: "このサービスのイベントは今はありません。", noWorkload: "このサービスのワークロードを特定できないため、イベントを取得できません。" },
     changes: "最近の変更",
     changesWindow: "直近 30 日",

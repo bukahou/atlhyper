@@ -83,7 +83,6 @@ export const codeLocateEn: typeof codeLocateZh = {
     locations: "Code locations",
     origin: "New or old problem?",
     originAside: "Judged by AtlHyper when the report was submitted, not written by the model",
-    fixes: "Code suggestions",
     role: { error_site: "Where it fails", caller: "Caller", cause: "Where the cause is", config: "Configuration" },
     at: "{path}:{from}–{to} @ {short}",
     atLine: "{path}:{from} @ {short}",
@@ -91,10 +90,6 @@ export const codeLocateEn: typeof codeLocateZh = {
     hideLines: "Hide",
     locatedAt: "An error in {service} · located by AtlHyper at {at}",
     changed: "Changed since the report: it is now judged “{verdict}”",
-    suggestion: "Suggested code (not compiled or tested)",
-    copy: "Copy",
-    copied: "Copied",
-    copyFailed: "Couldn’t copy",
   },
   commit: { loading: "Loading this commit…", failed: "Couldn’t load this commit", files: "{shown} of {total} {total|file|files}", filesClipped: "{shown} {shown|file|files} (GitHub only returned some)", patchClipped: "(the change is too long, only the first part is shown)", withheld: "Credentials file, change hidden" },
   history: {

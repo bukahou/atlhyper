@@ -90,7 +90,7 @@ export const servicesZh = {
     traces: "看链路",
     logs: "看日志",
     ask: "问 AtlHyper",
-    tabs: { overview: "概览", operations: "接口", runtime: "运行时", profiles: "剖析", events: "K8s 事件", config: "配置", pods: "Pod" },
+    tabs: { overview: "概览", operations: "接口", runtime: "运行时", profiles: "剖析", events: "K8s 事件", config: "配置" },
     releases: {
       title: "发布前后",
       aside: "图上的竖线是发布，点一下看那一次；比的是发布前后各 {m} 分钟",
@@ -152,7 +152,7 @@ export const servicesZh = {
       unresolved: "另有 {peers} 个认不出是哪个服务的对端（{calls} 次调用，错误 {err}%），不在上面。",
       truncated: "调用关系太多，这一轮只取了调用次数多的那些。",
     },
-    operations: { title: "接口", count: "{count} 个 · 按 P95 从慢到快", top: "最慢的 {count} 个", all: "全部接口", empty: "这段时间没有接口数据。" },
+    operations: { title: "接口", count: "{count} 个 · 按 P95 从慢到快", top: "最慢的 {count} 个", empty: "这段时间没有接口数据。" },
     events: { title: "K8s 事件", all: "全部 K8s 事件", empty: "现在没有这个服务的事件。", noWorkload: "认不出这个服务的工作负载，没法取它的事件。" },
     changes: "最近的变更",
     changesWindow: "最近 30 天",

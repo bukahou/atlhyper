@@ -82,7 +82,7 @@ export const servicesEn: typeof servicesZh = {
     traces: "View traces",
     logs: "View logs",
     ask: "Ask AtlHyper",
-    tabs: { overview: "Overview", operations: "Endpoints", runtime: "Runtime", profiles: "Profiles", events: "K8s events", config: "Configuration", pods: "Pods" },
+    tabs: { overview: "Overview", operations: "Endpoints", runtime: "Runtime", profiles: "Profiles", events: "K8s events", config: "Configuration" },
     releases: {
       title: "Before and after a release",
       aside: "Vertical lines on the charts are releases; click one to see it. Compares {m} min before and after.",
@@ -143,7 +143,7 @@ export const servicesEn: typeof servicesZh = {
       unresolved: "Not listed: {peers} {peers|target that couldn’t|targets that couldn’t} be matched to a service ({calls} {calls|call|calls}, errors {err}%).",
       truncated: "Too many calls. Only the most frequent are included this round.",
     },
-    operations: { title: "Endpoints", count: "{count} · slowest P95 first", top: "Slowest {count}", all: "All endpoints", empty: "No endpoint data in this period." },
+    operations: { title: "Endpoints", count: "{count} · slowest P95 first", top: "Slowest {count}", empty: "No endpoint data in this period." },
     events: { title: "Kubernetes events", all: "All Kubernetes events", empty: "No events for this service right now.", noWorkload: "Can’t tell which workload runs this service, so its events can’t be loaded." },
     changes: "Recent changes",
     changesWindow: "Last 30 days",

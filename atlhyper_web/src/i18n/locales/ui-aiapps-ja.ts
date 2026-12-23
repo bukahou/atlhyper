@@ -128,7 +128,6 @@ export const aiAppsJa: typeof aiAppsZh = {
     colDuration: "所要時間",
     ok: "成功",
     empty: "この期間の呼び出しはありません。",
-    lockNote: "ゲストは上の集計値を見られます。",
     truncated: "最新の一部だけを表示しています。",
   },
   source:
@@ -144,7 +143,7 @@ export const aiAppsJa: typeof aiAppsZh = {
     vsMore: "普段より {n} ラウンド多いです。",
     vsLess: "普段より {n} ラウンド少ないです。",
     vsSame: "ラウンド数は普段とほぼ同じです。",
-    steps: { title: "各ステップの所要時間", waiting: "モデル待ち", tool: "ツール", other: "その他", round: "第 {n} ラウンド · {model}", truncated: "ステップが多いため、前半の一部だけを描いています。" },
+    steps: { title: "各ステップの所要時間", waiting: "モデル待ち", tool: "ツール", round: "第 {n} ラウンド · {model}", truncated: "ステップが多いため、前半の一部だけを描いています。" },
     usual: {
       title: "今回と普段の比較",
       aside: "普段 = 同じ用途の直近 {n} 回の中央値",
