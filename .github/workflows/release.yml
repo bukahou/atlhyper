@@ -1,8 +1,8 @@
 ## ============================================================
 ## release —— 构建多架构镜像，推 Docker Hub，改 config 仓的 image tag
 ##
-## ⭐ 先过测试再出镜像：test job 调用 test.yml（Go build / vet / test -race、前端 lint / test / build），
-##    不通过则后面的 build / publish 全部跳过，config 仓不动。
+## ⭐ 先过测试再出镜像：test job 调用 test.yml，不通过则后面的 build / publish 全部跳过，config 仓不动。
+##    dev 只跑快的；main 跑全套，另加竞态检测与浏览器测试（各跑什么见 test.yml 开头）。
 ##
 ## 分支决定环境（同一套流程，两个出口）：
 ##   push dev  → tag `dev-<sha7>`    → 写 config 仓 apps/atlhyper/dev/
@@ -146,6 +146,8 @@ jobs:
   test:
     name: test
     uses: ./.github/workflows/test.yml
+    with:
+      full: ${{ github.ref == 'refs/heads/main' }}
 
   # ────────────────────────────────────────────────────────────
   # ② 每个组件 × 每个架构，各自在原生机器上构建，push by digest
