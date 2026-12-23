@@ -29,6 +29,8 @@ export interface ReasonTexts {
   jobReasons?: Record<string, string>;
   /** 节点不就绪或重启的原因 */
   nodeDownReasons?: Record<string, string>;
+  /** 集群底层各项的原因 */
+  platformReasons?: Record<string, string>;
   /** 有码表的信号（容器、Job、节点）里没登记的原因码的通用说法（⛔ 不露原码）；不给时原样 */
   otherReason?: string;
 }
@@ -54,6 +56,11 @@ export function signalReasonText(signal: IncidentSignal, reason: string, texts: 
       return texts.jobReasons?.[reason] ?? texts.otherReason ?? reason;
     case "node_down":
       return texts.nodeDownReasons?.[reason] ?? texts.otherReason ?? reason;
+    case "pod_network":
+    case "disk_slow":
+    case "etcd":
+    case "cluster_dns":
+      return texts.platformReasons?.[reason] ?? texts.otherReason ?? reason;
   }
   return reason;
 }
@@ -219,6 +226,10 @@ const EVIDENCE_TONES: Record<IncidentSignal, EvidenceTone> = {
   not_ready: "red",
   node_pressure: "red",
   node_down: "red",
+  pod_network: "red",
+  disk_slow: "red",
+  etcd: "red",
+  cluster_dns: "red",
   restarts: "amber",
   resource: "amber",
   apm_errors: "amber",

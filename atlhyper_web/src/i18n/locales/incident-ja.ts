@@ -1,4 +1,6 @@
 import type { IncidentDetailTranslations, IncidentGroupingTranslations } from "@/types/i18n-incident";
+import { signalNameJa, signalPhraseJa } from "./incident-signals";
+import { platformReasonsJa } from "./platform-reasons";
 
 /** 事件详情弹窗的日文文案 */
 export const jaIncidentDetail: IncidentDetailTranslations = {
@@ -80,41 +82,10 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   },
 
   evidenceTitle: "主な根拠",
-  signalName: {
-    container_crash: "コンテナ異常",
-    workload_unavailable: "ワークロード利用不可",
-    k8s_event: "K8s イベント",
-    restarts: "再起動回数の異常",
-    not_ready: "コンテナ未準備",
-    resource: "リソース使用量の異常",
-    node_pressure: "ノード圧迫",
-    apm_errors: "トレースのエラー率上昇",
-    apm_latency: "トレースのレイテンシ上昇",
-    log_errors: "エラーログ急増",
-    alert_condition: "アラート条件",
-    runtime: "ランタイムの異常",
-    job_failed: "Job の失敗",
-    node_down: "ノードの NotReady・再起動",
-    other: "その他の指標異常",
-  },
-  signalPhrase: {
-    container_crash: "コンテナ異常",
-    workload_unavailable: "利用不可",
-    k8s_event: "K8s イベント発生",
-    restarts: "再起動回数の異常",
-    not_ready: "コンテナ未準備",
-    resource: "リソース使用量の異常",
-    node_pressure: "ノード圧迫",
-    apm_errors: "トレースのエラー率上昇",
-    apm_latency: "トレースのレイテンシ上昇",
-    log_errors: "エラーログ急増",
-    alert_condition: "アラート条件に該当",
-    runtime: "ランタイムの異常",
-    job_failed: "Job が失敗",
-    node_down: "NotReady または再起動",
-    other: "指標の異常",
-  },
+  signalName: signalNameJa,
+  signalPhrase: signalPhraseJa,
   nodeDownReasons: { not_ready: "NotReady", rebooted: "再起動あり" },
+  platformReasons: platformReasonsJa,
   otherReason: "その他の理由",
   jobFailureReasons: {
     BackoffLimitExceeded: "再試行の回数を使い切った",
@@ -202,8 +173,8 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     grouped: "このインシデントは同じ検出で同時に発火したほかの {others} 件とグループにまとめられ、代表のインシデントだけを自動調査しました",
     grouped_replicas: "このインシデントは同じレプリカ群で相次いで同じ問題を起こしたほかの {others} 件とグループにまとめられ、代表のインシデントだけを自動調査しました",
     grouped_replicas_unknown: "このインシデントは同じレプリカ群で相次いで同じ問題を起こしたいくつかのインシデントとグループにまとめられ、代表のインシデントだけを自動調査しました",
-    grouped_node: "このインシデントの対象は NotReady・再起動したノード上にあり、ほかの {others} 件と 1 グループにまとめられ、ノードのインシデントだけを自動調査しました",
-    grouped_node_unknown: "このインシデントの対象は NotReady・再起動したノード上にあり、ノードのインシデントにまとめられ、ノードのインシデントだけを自動調査しました",
+    grouped_node: "このインシデントは問題の起きたノードと 1 グループにまとめられ（ほかに {others} 件）、ノードのインシデントだけを自動調査しました",
+    grouped_node_unknown: "このインシデントは問題の起きたノードと 1 グループにまとめられ、ノードのインシデントだけを自動調査しました",
     grouped_release: "このインシデントはほかの {others} 件と同じリリースで起き、1 グループにまとめられたため、代表のインシデントだけを自動調査しました",
     grouped_release_unknown: "このインシデントは同じリリースで起きたほかのインシデントと 1 グループにまとめられたため、代表のインシデントだけを自動調査しました",
     grouped_unknown: "このインシデントは同じ検出で同時に発火したいくつかのインシデントとグループにまとめられ、代表のインシデントだけを自動調査しました",

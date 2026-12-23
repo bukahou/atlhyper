@@ -210,7 +210,7 @@ func minutesText(d time.Duration) string {
 // groupedSkipText 时间线里「归成一组、只自动调查代表」那一条给模型的写法（按组的种类）
 func groupedSkipText(skip *aiops.InvestigationSkip) string {
 	if skip.GroupKind == model.CoGroupKindNode {
-		return fmt.Sprintf("这一起的对象在节点不就绪或重启的那台节点上，与另外 %d 起归成一组，只自动调查节点那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)
+		return fmt.Sprintf("这一起与一台出事的节点归成一组（另外 %d 起），只自动调查节点那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)
 	}
 	if skip.GroupKind == model.CoGroupKindRelease {
 		return fmt.Sprintf("这一起与另外 %d 起是同一次发布带出的，归成一组，只自动调查代表那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)

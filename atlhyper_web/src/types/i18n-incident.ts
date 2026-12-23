@@ -110,6 +110,8 @@ export interface IncidentDetailTranslations {
   jobFailureReasons: Record<string, string>;
   /** 节点不就绪或重启的原因码（not_ready / rebooted） */
   nodeDownReasons: Record<string, string>;
+  /** 集群底层各项（Pod 网络、磁盘、etcd、DNS）的原因码 */
+  platformReasons: Record<string, string>;
   /** 有码表的信号里没登记的原因码的通用说法 */
   otherReason: string;
   evidenceAffected: string;

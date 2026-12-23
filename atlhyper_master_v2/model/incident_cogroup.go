@@ -41,7 +41,7 @@ const (
 const (
 	CoGroupKindSimultaneous = "simultaneous" // 同一时刻同一条检测在几个对象上一起触发
 	CoGroupKindReplicas     = "replicas"     // 同一组副本先后出同样的事
-	CoGroupKindNode         = "node"         // 同一台节点不就绪或重启时出的事（代表是节点那一起）
+	CoGroupKindNode         = "node"         // 同一台节点出事（不就绪、重启，或集群底层出了问题）时一起出的几起（代表是节点那一起）
 	CoGroupKindRelease      = "release"      // 同一次发布（同一个同步应用、同一个提交）带出的几起
 )
 

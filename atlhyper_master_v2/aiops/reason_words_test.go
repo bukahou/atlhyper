@@ -60,7 +60,26 @@ func TestReasonWords_SameAsPageWording(t *testing.T) {
 	}
 }
 
-var tsEntry = regexp.MustCompile(`^\s*([A-Za-z]+):\s*"([^"]*)",?\s*$`)
+// 集群底层各项的原因说法也与页面同一份（platform-reasons.ts）
+func TestPlatformReasonWords_SameAsPageWording(t *testing.T) {
+	raw, err := os.ReadFile("../../atlhyper_web/src/i18n/locales/platform-reasons.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	zh, ja := tsRecord(t, string(raw), "platformReasonsZh"), tsRecord(t, string(raw), "platformReasonsJa")
+	codes := []string{aiops.PlatformPodsUnreachable, aiops.PlatformNodeIsolated, aiops.PlatformWriteSlow, aiops.PlatformWriteStalled, aiops.PlatformEtcdFailed, aiops.PlatformEtcdSlow,
+		aiops.PlatformAPIUnreachable, aiops.PlatformAPIUnhealthy, aiops.PlatformDNSOnePod, aiops.PlatformDNSAll, aiops.PlatformDNSService, aiops.PlatformDNSOnBadNode}
+	if len(zh) != len(codes) || len(ja) != len(codes) {
+		t.Errorf("条数不同：后端 %d、中文 %d、日文 %d", len(codes), len(zh), len(ja))
+	}
+	for _, code := range codes {
+		if words := aiops.ReasonWords(aiops.SignalPodNetwork, code); zh[code] != words || ja[code] == "" {
+			t.Errorf("%s：页面「%s」「%s」、后端「%s」", code, zh[code], ja[code], words)
+		}
+	}
+}
+
+var tsEntry = regexp.MustCompile(`^\s*([A-Za-z_]+):\s*"([^"]*)",?\s*$`)
 
 // tsRecord 读语言文件里一个 Record<string, string> 常量的各条（每行一条）
 func tsRecord(t *testing.T, src, name string) map[string]string {

@@ -20,6 +20,8 @@ type externalIncident struct {
 	subjectKey string
 	startedAt  time.Time // 这一轮异常的起点（开立或最近一次复发）
 	risk       float64
+	openedAt   time.Time              // 开立（或最近一次复发）的时刻
+	detector   *aiops.DetectorTrigger // 自带检测开的：哪一项、哪个目标
 }
 
 // externalActive 各集群引擎外开的、还在进行的事件：clusterID → 事件号 → 事件
@@ -40,7 +42,7 @@ func (x *externalActive) observe(t aiops.IncidentTransition) {
 		if started.IsZero() {
 			started = t.At
 		}
-		x.put(t.ClusterID, externalIncident{incidentID: t.IncidentID, subjectKey: t.SubjectKey, startedAt: started, risk: t.RFinal})
+		x.put(t.ClusterID, externalIncident{incidentID: t.IncidentID, subjectKey: t.SubjectKey, startedAt: started, risk: t.RFinal, openedAt: t.At, detector: t.Detector})
 	case aiops.TransitionRecoveryStarted, aiops.TransitionClosed, aiops.TransitionClosedStale:
 		x.remove(t.ClusterID, t.IncidentID)
 	}

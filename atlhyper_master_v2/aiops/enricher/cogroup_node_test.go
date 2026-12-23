@@ -42,7 +42,7 @@ func TestDescribeCoGroup_Node(t *testing.T) {
 		t.Errorf("组员写代表是哪一起：\n%s", member)
 	}
 	skip := &aiops.InvestigationSkip{Reason: aiops.InvestigationSkipGrouped, GroupIncidentID: "inc-node", GroupSize: 4, GroupKind: "node"}
-	if got := groupedSkipText(skip); got != "这一起的对象在节点不就绪或重启的那台节点上，与另外 3 起归成一组，只自动调查节点那一起（inc-node）" {
+	if got := groupedSkipText(skip); got != "这一起与一台出事的节点归成一组（另外 3 起），只自动调查节点那一起（inc-node）" {
 		t.Errorf("时间线给模型的一句：%q", got)
 	}
 }

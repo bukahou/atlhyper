@@ -11,6 +11,9 @@ import (
 
 // coGroupCheckTitle 组那一条是哪一项检测、标题（发出去的消息用；送达记录按代码与参数写成各自语言）
 func coGroupCheckTitle(member alert.Alert, count int, g *coGroupView) (string, string) {
+	if g.node != "" && g.platform() {
+		return alert.CoGroupCheckNode, fmt.Sprintf("节点 %s %s：%d 起事件归成一组", g.node, aiops.ProblemLabel(g.signal, g.reason), count)
+	}
 	if g.node != "" {
 		return alert.CoGroupCheckNode, fmt.Sprintf("节点 %s 不就绪或重启：%d 起事件归成一组", g.node, count)
 	}
@@ -31,8 +34,14 @@ func coGroupCheckTitle(member alert.Alert, count int, g *coGroupView) (string, s
 	return alert.CoGroupCheckCondition, fmt.Sprintf("%d 个对象同时触发告警条件「%s」", count, member.Details[alert.DetailConditionName])
 }
 
+// platform 节点组的代表出的是不是集群底层的事
+func (g *coGroupView) platform() bool { return aiops.IsPlatformSignal(g.signal) }
+
 // coGroupSummary 组那一条的正文第一句
 func coGroupSummary(listed string, count int, g *coGroupView) string {
+	if g.node != "" && g.platform() {
+		return fmt.Sprintf("节点 %s 出事时一起出的事件：%s（共 %d 个，含节点自己）；只自动调查节点那一起", g.node, listed, count)
+	}
 	if g.node != "" {
 		return fmt.Sprintf("节点 %s 不就绪或重启时，对象在这台节点上的事件：%s（共 %d 个，含节点自己）；只自动调查节点那一起", g.node, listed, count)
 	}

@@ -75,9 +75,17 @@ func overlayNodeDowns(subjectRisks map[string]*aiops.SubjectRisk, snap *cluster.
 	}
 }
 
-// nodeRuleOf 状态机开的这起事件按节点归组的规则：主体就是出事的节点（代表）；否则它的对象（Pod、Service 背后的 Pod）
-// 在出事的节点上时按那台节点（有几台时取名字最小的）。都不是为空串
+// nodeRuleOf 状态机开的这起事件按节点归组的规则：节点不就绪或重启的先看，其次看集群底层出事的节点（platform_faults.go）
 func (e *engine) nodeRuleOf(t aiops.IncidentTransition) string {
+	if rule := e.nodeDownRuleOf(t); rule != "" {
+		return rule
+	}
+	return e.platformRuleOf(t)
+}
+
+// nodeDownRuleOf 主体就是不就绪或重启的节点（代表）；否则它的对象（Pod、Service 背后的 Pod）
+// 在这样的节点上时按那台节点（有几台时取名字最小的）。都不是为空串
+func (e *engine) nodeDownRuleOf(t aiops.IncidentTransition) string {
 	if e.nodeDowns == nil {
 		return ""
 	}

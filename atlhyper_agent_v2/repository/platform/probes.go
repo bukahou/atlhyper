@@ -72,6 +72,9 @@ func (p *probes) CheckEtcd(ctx context.Context, apiServer string) repository.Att
 	switch {
 	case rest.OK:
 		whole.LatencyMs = max(0, whole.LatencyMs-rest.LatencyMs)
+		if !whole.OK { // 整份等到时限也没答，跳过 etcd 的那份马上就答：卡在 etcd
+			whole.ErrorType = cluster.EndpointErrorBadAnswer
+		}
 	case whole.ErrorType == cluster.EndpointErrorBadAnswer:
 		whole.ErrorType = cluster.EndpointErrorOther // 不算 etcd 也没过：API server 自己的别的检查没过
 	}

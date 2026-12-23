@@ -65,6 +65,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/atlhyper_master_v2/notifier"
+	"AtlHyper/atlhyper_master_v2/platformhealth"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
@@ -202,11 +203,12 @@ func NewMaster() (*Master, error) {
 	// 4.3 变更记录：比对前后两份快照（发布、扩缩容、改配置、任务、封锁节点、节点重启）；AIOps 引擎读它比出来的节点重启
 	changeRecorder := changes.NewChangeRecorder(store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots)
 
-	// 4.4 初始化 AIOps 引擎（复发先记进主库旁边的复发日志，停机时没写进主库的下次启动补写）
+	// 4.4 初始化 AIOps 引擎（复发先记进主库旁边的复发日志，停机时没写进主库的下次启动补写）；计划内的中断（维护时段、停旧起新的发布）不当故障报
 	recurJournal, err := openRecurrenceJournal(dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open recurrence journal: %w", err)
 	}
+	platformHealth := platformhealth.NewTracker() // 集群底层：引擎每份快照推进一次，页面与 AI 读最近一次的判断
 	var aiopsEngine aiops.Engine
 	aiopsEngine = aiopscore.NewEngine(aiopscore.EngineConfig{
 		RecurrenceJournal: recurJournal,
@@ -217,13 +219,11 @@ func NewMaster() (*Master, error) {
 		BaselineRepo:      db.AIOpsBaseline,
 		IncidentRepo:      db.AIOpsIncident,
 		SLORepo:           db.SLO,
-		// 总览「风险分」的曲线
-		RiskHistoryRepo: db.AIOpsRiskHistory,
-		// 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
-		NodeReboots: changeRecorder,
-		Releases:    changeRecorder,
-		// 计划内的中断：维护时段里、策略只能停旧起新的发布期间断掉的，不当故障报
-		Expected: interruptionSources(db, store, changeRecorder),
+		RiskHistoryRepo:   db.AIOpsRiskHistory, // 总览「风险分」的曲线
+		NodeReboots:       changeRecorder,      // 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
+		Releases:          changeRecorder,
+		Platform:          platformHealth,
+		Expected:          interruptionSources(db, store, changeRecorder),
 		// 事件成员的 K8s 事件：测试工具名单前缀的来源不记（与 K8s 事件落库同一份名单）
 		TestTools: cfg.TestTools.List(),
 	})

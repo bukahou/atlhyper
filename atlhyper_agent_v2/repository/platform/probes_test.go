@@ -58,6 +58,7 @@ func TestCheckEtcd(t *testing.T) {
 		"正常，只问一次":          {whole: answer{status: 200, took: 8 * ms}, ok: true, latency: 8, asks: 1},
 		"etcd 没过":          {whole: answer{status: 500, took: 2005 * ms}, rest: answer{status: 200, took: 5 * ms}, latency: 2000, errType: cluster.EndpointErrorBadAnswer, asks: 2},
 		"etcd 慢但没断":        {whole: answer{status: 200, took: 1500 * ms}, rest: answer{status: 200, took: 10 * ms}, ok: true, latency: 1490, asks: 2},
+		"卡在 etcd 上":        {whole: answer{err: context.DeadlineExceeded, took: 4000 * ms}, rest: answer{status: 200, took: 5 * ms}, latency: 3995, errType: cluster.EndpointErrorBadAnswer, asks: 2},
 		"慢的是别的检查":          {whole: answer{status: 200, took: 1500 * ms}, rest: answer{status: 200, took: 1490 * ms}, ok: true, latency: 10, asks: 2},
 		"别的检查没过":           {whole: answer{status: 500, took: 5 * ms}, rest: answer{status: 500, took: 5 * ms}, latency: 5, errType: cluster.EndpointErrorOther, asks: 2},
 		"没有权限":             {whole: answer{status: 403, took: 5 * ms}, latency: 5, errType: cluster.EndpointErrorForbidden, asks: 1},

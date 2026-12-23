@@ -34,12 +34,13 @@ export const notifyZh = {
       aside: "不用配，可以关",
       colWhat: "发现什么",
       colHow: "怎么判断",
-      names: { baseline: "和平时比", container: "容器出问题", job_failed: "Job 失败", agent_offline: "Agent 失联", probe_unreachable: "从外面打不开", cert_expiring: "证书快到期" },
+      names: { baseline: "和平时比", container: "容器出问题", job_failed: "Job 失败", agent_offline: "Agent 失联", platform_health: "集群底层", probe_unreachable: "从外面打不开", cert_expiring: "证书快到期" },
       how: {
         baseline: "每个服务、Pod、节点的每项指标，和它自己最近约 {window} 次采样的平均水平比，偏离超过 {sigma} 倍标准差就算异常；波动很小时，标准差至少按平时值的 {floorPct}% 算（错误率至少 {errorFloor} 个百分点，累计重启次数不设下限）；新出现的对象先学 {warmup} 次采样再判",
         container: "容器出现以下任一情况：{reasons}",
         job_failed: "K8s 判定 Job 失败（重试次数用完、超过运行时限等）后 {d}内算，之后留在历史里的不算；定时任务建的 Job，事件开在它的定时任务上",
         agent_offline: "Agent 超过 {d}没有上报心跳",
+        platform_health: "Agent 每 {d}从自己那台往外看一遍：别的节点上的 Pod 连着 {n} 轮一个都连不上（节点本身是通的）、etcd 或集群 DNS 连着 {n} 轮不答或慢过 {slow}；磁盘写入的平均耗时，平时快的盘过 {high}、满 {highFor}，所有的盘过 {critical}、满 {criticalFor}。从来没连上过的、没有权限问的不算",
         probe_unreachable: "从外面打开同一个入口，连续 {n} 次失败（默认每 {d}一次，每个入口可以在 SLO 页单独改）；之后 {r}里每一次都打得开才算恢复，中间失败一次重新计时（时好时坏时事件一直进行中）",
         cert_expiring: "入口的证书还剩不到 {days} 天，而且最近 {lookback} 天没有续期的迹象",
       },
@@ -196,6 +197,7 @@ export const notifyZh = {
     cogroup_condition: "{count} 个对象同时触发告警条件「{condition}」（{targets}）",
     cogroup_replicas: "{count} 个 Pod 先后出同样的问题：{problem}（{targets}）",
     cogroup_node: "节点 {node} 不就绪或重启：{count} 起事件归成一组（{targets}）",
+    cogroup_platform: "节点 {node} {problem}：{count} 起事件归成一组（{targets}）",
     cogroup_release: "同一次发布的 {count} 个服务出了问题：{app}，提交 {revision}（{targets}）",
   } as Record<string, string>,
   // 方案结果等说明类记录在标题后加的一段（同一起事件几份方案的结果分得开）
@@ -228,5 +230,5 @@ export const notifyZh = {
   next: "下一页",
   pageOf: "第 {from}–{to} 条，共 {total} 条",
   discard: "放弃修改",
-  duration: { seconds: "{n} 秒", minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" },
+  duration: { ms: "{n} 毫秒", seconds: "{n} 秒", minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" },
 };
