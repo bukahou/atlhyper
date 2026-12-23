@@ -85,7 +85,7 @@ export function UsualCard({ call }: { call: GenAICall }) {
             <span>{u.rounds}</span>
             <strong>
               {call.rounds}
-              <small>{u.roundsUnit}</small>
+              <small>{fill(u.roundsUnit, { n: call.rounds })}</small>
             </strong>
             <p>{fill(u.usualRounds, { n: usual.rounds })}</p>
           </div>

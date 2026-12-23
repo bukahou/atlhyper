@@ -36,7 +36,9 @@ describe("英文文案", () => {
   });
 
   it("同一个键下参数与中文相同", () => {
-    const mismatched = [...enLeaves].filter(([key, text]) => copyParams(text) !== copyParams(zhLeaves.get(key) ?? "")).map(([key, text]) => `${key}: en{${copyParams(text)}} zh{${copyParams(zhLeaves.get(key) ?? "")}}`);
+    // 单位（天、轮）中文不分单复数，英文要看数：只有这种允许多一个 n
+    const wanted = (key: string) => copyParams((zhLeaves.get(key) ?? "") + (/Unit$/.test(key) ? "{n}" : ""));
+    const mismatched = [...enLeaves].filter(([key, text]) => copyParams(text) !== copyParams(zhLeaves.get(key) ?? "") && copyParams(text) !== wanted(key)).map(([key, text]) => `${key}: en{${copyParams(text)}} zh{${copyParams(zhLeaves.get(key) ?? "")}}`);
     expect(mismatched).toEqual([]);
   });
 
