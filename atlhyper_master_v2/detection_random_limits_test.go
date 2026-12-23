@@ -21,6 +21,10 @@ type obviousTrouble struct {
 var (
 	// 一个能接请求的副本都没有
 	troubleDown = obviousTrouble{name: "全断", lasts: 5 * time.Minute, openWithin: 7 * time.Minute, toldWithin: 12 * time.Minute}
+	// 先停再起的发布本来就要断一下：过了 K8s 判发布没有进展的十分钟还断着才算故障（与检测情形里「停旧起新的发布」同一条线）
+	troubleRelease = obviousTrouble{name: "全断", lasts: 12 * time.Minute, openWithin: 12 * time.Minute, toldWithin: 17 * time.Minute}
+	// 坏一阵好一阵：每次坏半分钟以上、坏着的时间占三分之一以上（blinkingShare）。值班的人的期望与检测情形里「坏一分钟好一分钟」相同
+	troubleBlinking = obviousTrouble{name: "忽好忽坏", lasts: 15 * time.Minute, openWithin: 15 * time.Minute, toldWithin: 20 * time.Minute}
 	// 失败的比例一直在 obviousFailing 以上
 	troubleFailing = obviousTrouble{name: "大量失败", lasts: 10 * time.Minute, requests: 100, openWithin: 12 * time.Minute, toldWithin: 20 * time.Minute}
 	// 耗时一直在平时的 obviousSlow 倍以上
@@ -34,6 +38,7 @@ var (
 const (
 	obviousFailing = 0.20
 	obviousSlow    = 3.0
+	blinkingShare  = 1.0 / 3
 	// briefGood 一直坏着、中间好这么一小会儿的不算断开：反复崩溃的容器每次起来会就绪几秒
 	briefGood = 30 * time.Second
 
@@ -88,4 +93,8 @@ const (
 	unclearFew     = "请求太少，看不出来"
 	unclearGap     = "正好数据断着或主控重启"
 	unclearBriefly = "刚够明显就好了，没来得及"
+	// 请求归零，同时调用它的服务也在出问题：看着像是上游带的，单独说不说都有道理
+	unclearUpstream = "请求归零，上游同时也在坏"
+	// 不算错，数一数
+	asideRaised = "第一条通知只说严重度升高，没说出了什么事"
 )
