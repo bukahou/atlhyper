@@ -25,6 +25,10 @@ func TestStuckRollout_Told(t *testing.T) {
 			p.w.app("catalog").release(p.broke, neverReadyPod)
 			p.steady(25 * time.Minute)
 		}, []string{"发布卡住：新版本 10 分钟没起来，旧版本还在接请求；容器 catalog 在运行，就绪检查一直没过", "恢复"}, 11 * time.Minute},
+		{"卡了十二个小时没人管：不隔几个小时催一次", func(p *detectionPlay) {
+			p.w.app("catalog").release(p.broke, neverReadyPod)
+			p.coarse(12 * time.Hour)
+		}, []string{"发布卡住", "恢复"}, 12 * time.Minute},
 		{"通知过之后主控重启：不再发一遍", func(p *detectionPlay) {
 			p.w.app("catalog").release(p.broke, neverReadyPod)
 			p.steady(13 * time.Minute)

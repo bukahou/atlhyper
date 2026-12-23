@@ -232,6 +232,12 @@ func incidentAlertBase(transition aiops.IncidentTransition) alert.Alert {
 		title = aiops.DescribeEntity(transition.SubjectKey) + " 告警条件「" + transition.Condition.Name + "」过线"
 	case transition.Problem != nil:
 		details[alert.DetailProblemSignal], details[alert.DetailProblemReason] = transition.Problem.Signal, transition.Problem.Reason
+		if r := transition.Problem.Rollout; r != nil {
+			details[alert.DetailOnce] = ""
+			if r.OldServing {
+				details[alert.DetailOnce] = transition.Problem.Signal // 发布卡住、旧版本还在接请求：等发布的人处理，不用隔几个小时催一次
+			}
+		}
 		title = aiops.DescribeEntity(transition.SubjectKey) + " " + aiops.ProblemLabel(transition.Problem.Signal, transition.Problem.Reason)
 	}
 	return alert.Alert{

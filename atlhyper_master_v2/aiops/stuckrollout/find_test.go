@@ -74,6 +74,7 @@ func TestFindDeployment(t *testing.T) {
 		}), "新版本 11 分钟没起来，旧版本还在接请求；容器 app 在运行，就绪检查一直没过"},
 		{"快照里没有条件：按新 Pod 建出来算", rolling(conditions()), "新版本 12 分钟没起来，旧版本还在接请求；容器 app 在运行，就绪检查一直没过"},
 
+		{"早就没人管了", rolling(conditions(cluster.DeploymentCondition{Type: "Progressing", Status: "False", Reason: "ProgressDeadlineExceeded", LastUpdateTime: ago(60 * 24 * 40)})), "新版本 40 天没起来，旧版本还在接请求；容器 app 在运行，就绪检查一直没过"},
 		{"还没到期限", rolling(conditions(cluster.DeploymentCondition{Type: "Progressing", Status: "True", Reason: "ReplicaSetUpdated", LastUpdateTime: ago(9)})), ""},
 		{"期限写了半小时", rolling(func(_ *cluster.ClusterSnapshot, d *cluster.Deployment) {
 			half := int32(1800)

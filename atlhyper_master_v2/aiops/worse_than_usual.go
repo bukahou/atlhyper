@@ -120,5 +120,5 @@ func (u *WorseThanUsual) Words() string {
 
 // LastingWords 几个数，与到 at 为止有多久了
 func (u *WorseThanUsual) LastingWords(at time.Time) string {
-	return fmt.Sprintf("%s；已经 %d 分钟，还没好", u.Words(), int(at.Sub(u.Since).Minutes()))
+	return fmt.Sprintf("%s；已经 %s，还没好", u.Words(), spanWords(at.Sub(u.Since)))
 }

@@ -47,5 +47,16 @@ func (s StuckRollout) Words(at time.Time) string {
 	if s.Container != "" {
 		why = "容器 " + s.Container + " " + why
 	}
-	return fmt.Sprintf("新版本 %d 分钟没起来，%s；%s", int(at.Sub(s.Since).Minutes()), serving, why)
+	return fmt.Sprintf("新版本 %s没起来，%s；%s", spanWords(at.Sub(s.Since)), serving, why)
+}
+
+// spanWords 多久：两小时以内写分钟，两天以内写小时，再久写天
+func spanWords(d time.Duration) string {
+	switch {
+	case d < 2*time.Hour:
+		return fmt.Sprintf("%d 分钟", int(d.Minutes()))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%d 小时", int(d.Hours()))
+	}
+	return fmt.Sprintf("%d 天", int(d.Hours()/24))
 }
