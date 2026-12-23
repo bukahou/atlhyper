@@ -34,12 +34,13 @@ func (c *cannedRows) Query(_ context.Context, q string, args ...any) (sdk.Rows, 
 	if c.fail != nil {
 		return nil, c.fail
 	}
-	for text, rows := range c.byText {
-		if strings.Contains(q, text) {
-			return &rowSet{rows: rows}, nil
+	matched := "" // 几段都对得上时取最长的那段，不看 map 的先后
+	for text := range c.byText {
+		if strings.Contains(q, text) && len(text) > len(matched) {
+			matched = text
 		}
 	}
-	return &rowSet{}, nil
+	return &rowSet{rows: c.byText[matched]}, nil
 }
 func (c *cannedRows) QueryRow(context.Context, string, ...any) sdk.Row { return nil }
 func (c *cannedRows) Ping(context.Context) error                       { return nil }
@@ -186,8 +187,8 @@ func TestTraceHours_NeverPartial(t *testing.T) {
 
 func TestLogHours(t *testing.T) {
 	client := &cannedRows{byText: map[string][][]any{
-		"AS severity":    {{testHour, "checkout", "shop", "prod", "ERROR", uint64(7)}},
-		"count() AS n\n": {{testHour, uint64(9)}},
+		"AS severity, count() AS n\n": {{testHour, "checkout", "shop", "prod", "ERROR", uint64(7)}},
+		"count() AS n\n":              {{testHour, uint64(9)}},
 	}}
 	got, err := NewHourStatsRepository(client).LogHours(context.Background(), repository.HourStatsQuery{
 		Parts: []string{log.HourPartLevels, log.HourPartCounts}, Ranges: []command.HourRange{hourRange(testHour, testHour.Add(time.Hour))}})
