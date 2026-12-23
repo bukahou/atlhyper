@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fill, fillCount } from "./template";
+import { capitalized, fill, fillCount } from "./template";
 
 describe("fill", () => {
   it("按名字填参数，没给的占位原样保留（漏传一眼能看出来）", () => {
@@ -47,5 +47,11 @@ describe("单复数", () => {
     expect(fillCount("{n} {n|day|days}", 7)).toBe("7 days");
     expect(fillCount("{n}日前", 3)).toBe("3日前");
     expect(fillCount("{n} 天", 3)).toBe("3 天");
+  });
+});
+
+describe("capitalized", () => {
+  it("英文首字母大写，中文、日文与空的不变", () => {
+    expect(["keeps crashing", "OOM killed", "反复被终止", ""].map(capitalized)).toEqual(["Keeps crashing", "OOM killed", "反复被终止", ""]);
   });
 });

@@ -37,3 +37,6 @@ export function fill(template: string, params: Params = {}): string {
 export function fillCount(template: string, n: string | number): string {
   return pickPlural(template, { n }).replace("{n}", String(n));
 }
+
+/** 单独成一格的短语首字母大写：同一个词在英文句子里小写（keeps crashing）、在状态格里大写；中文、日文不变 */
+export const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
