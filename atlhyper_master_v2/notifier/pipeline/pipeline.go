@@ -129,13 +129,6 @@ type submission struct {
 	notice   *alert.Notice
 }
 
-// linkUpdate 拓扑归并的关联变化：child 归到 root（root 为空 = 解除）。subject 是受影响事件的主体，用于源头消息的影响范围
-type linkUpdate struct {
-	child   string // 受影响事件的告警指纹
-	root    string // 源头事件的告警指纹
-	subject string
-}
-
 // AlertPipeline 通知管道
 type AlertPipeline struct {
 	repos           Repos
@@ -294,9 +287,9 @@ func (p *AlertPipeline) SubmitDeferred(build func(policy *database.NotifyPolicy)
 	return p.offer(submission{build: build})
 }
 
-// SubmitLink 提交一条拓扑归并的关联变化（root 为空 = 解除）。只做入队
-func (p *AlertPipeline) SubmitLink(child, root, subject string) bool {
-	return p.offer(submission{link: &linkUpdate{child: child, root: root, subject: subject}})
+// SubmitLink 提交一条拓扑归并的关联变化（root 为空 = 解除；near 见 linkUpdate）。只做入队
+func (p *AlertPipeline) SubmitLink(child, root, near, subject string) bool {
+	return p.offer(submission{link: &linkUpdate{child: child, root: root, near: near, subject: subject}})
 }
 
 // Dropped 因队列已满（或管道已停止）而丢弃的提交总数

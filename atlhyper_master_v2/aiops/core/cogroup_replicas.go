@@ -1,5 +1,5 @@
 // atlhyper_master_v2/aiops/core/cogroup_replicas.go
-// 风险状态机开的事件按「同一组副本先后出同样的事」归组：同一个命名空间、同一种信号且原因相同、同一个容器名。
+// 风险状态机开的事件按「同一组副本先后出同样的事」归组：同一个命名空间、同一个工作负载（见 replicaOwner）、同一种信号且原因相同、同一个容器名。
 // 容器名按快照认（事件 Pod 里因为这个原因被结束 / 正处于这个原因的那个容器）；认不出就不归组。
 // 已挂到因果源头下的事件（拓扑归并有源头）不算进来：它们之间已经有因果，不再按「先后出同样的事」另归
 package core
@@ -34,7 +34,21 @@ func (e *engine) replicaRule(t aiops.IncidentTransition, risk *aiops.SubjectRisk
 		return ""
 	}
 	ns, _, name := aiops.SplitEntityKey(pod)
-	return cogroup.ReplicaRule(ns, problem.Signal, problem.Reason, containerWith(snap, ns, name, problem.Reason))
+	return cogroup.ReplicaRule(ns, replicaOwner(snap, t.SubjectKey, ns, name), problem.Signal, problem.Reason, containerWith(snap, ns, name, problem.Reason))
+}
+
+// replicaOwner 这个 Pod 是谁的副本：主体是工作负载时就是它（几个副本本来就在同一起里，别的工作负载不会混进来）；
+// 主体就是 Pod（由自定义资源管着的，一个副本一个主体，管它们的资源也常是一个副本一个）时按管它的资源的种类；没有人管的为空串
+func replicaOwner(snap *cluster.ClusterSnapshot, subjectKey, ns, pod string) string {
+	if _, typ, _ := aiops.SplitEntityKey(subjectKey); typ != "pod" {
+		return subjectKey
+	}
+	for i := range snap.Pods {
+		if s := &snap.Pods[i].Summary; s.Namespace == ns && s.Name == pod {
+			return s.OwnerKind
+		}
+	}
+	return ""
 }
 
 // incidentPod 事件的 Pod：根因是 Pod 时取它，否则取主体（主体是 Pod 时），再否则取第一个 Pod 成员

@@ -201,6 +201,7 @@ var english = Copy{
 	},
 	Message: MessageCopy{
 		GroupTitle: "[{cluster}] {n} {n|notification|notifications} (highest severity: {severity})",
+		LinkedRoot: "Source: {root}",
 		Kinds: map[string]string{
 			"firing": "Triggered", "escalated": "Escalated", "recurred": "Recurred", "flapping": "Flapping", "resolved": "Recovered", "repeat": "Reminder", "reoccurring": "Keeps coming back",
 		},

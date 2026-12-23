@@ -9,6 +9,8 @@
 package k8sevents
 
 import (
+	"maps"
+	"slices"
 	"sort"
 	"sync"
 	"unicode/utf8"
@@ -127,8 +129,8 @@ func (t *Tracker) Observe(clusterID string, groups []Group, events []cluster.Eve
 		}
 	}
 	t.clusters[clusterID] = current
-	for id, st := range current {
-		for o := range st.objects {
+	for _, id := range slices.Sorted(maps.Keys(current)) {
+		for o := range current[id].objects {
 			owners[o] = append(owners[o], id)
 		}
 	}

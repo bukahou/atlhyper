@@ -4,6 +4,8 @@ package statemachine
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -169,3 +171,7 @@ func (sm *StateMachine) hooks() (expected func(string) (bool, bool), plan PlanLo
 	defer sm.mu.RUnlock()
 	return sm.expected, sm.plan
 }
+
+// sortedKeys 按键排好的次序。同一轮里开的几起按它走：事件号按先后给，源头并列时比的是事件号，先交出去的在合成的通知里排前面；
+// 照映射的次序走，同一份输入每次归到的源头、代表的那一起都可能不同
+func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }

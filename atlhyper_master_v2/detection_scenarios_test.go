@@ -95,8 +95,12 @@ func scoreScenarios(t *testing.T, scenarios []detectionScenario, golden string) 
 
 // noteRisks 上一轮算出来的风险最高的几个
 func (p *detectionPlay) noteRisks(now time.Time) {
-	if !*traceRisks || p.broke.IsZero() || now.Second()%30 != 0 {
+	if !*traceRisks || now.Second()%30 != 0 {
 		return
+	}
+	since := p.broke
+	if since.IsZero() { // 还在放平时
+		since = p.w.opened.Add(usualBefore)
 	}
 	var parts []string
 	for _, r := range p.engine.GetEntityRisks(p.c.id, "r_final", 5) {
@@ -109,7 +113,7 @@ func (p *detectionPlay) noteRisks(now time.Time) {
 		}
 		parts = append(parts, fmt.Sprintf("%s %.2f %v", r.EntityKey, r.RFinal, signals))
 	}
-	p.t.Logf("%s 风险：%s", spanText(now.Sub(p.broke)), strings.Join(parts, "；"))
+	p.t.Logf("%s 风险：%s", spanText(now.Sub(since)), strings.Join(parts, "；"))
 }
 
 // rowsInDetectionGolden 只放了一部分时，合计与列宽对不上：只比放了的那几个情形各自的一行

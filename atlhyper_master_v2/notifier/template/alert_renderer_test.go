@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 var renderNow = time.Date(2026, 11, 15, 12, 5, 0, 0, time.UTC)
@@ -272,4 +273,17 @@ func TestAlertRenderer_DisplayTimezone(t *testing.T) {
 // 没给时区：按 UTC 显示
 func TestAlertRenderer_DefaultsToUTC(t *testing.T) {
 	assertContains(t, mustRenderer(t, "").RenderTest("值班频道", renderNow).Body, "2026-11-15 12:05:00 UTC")
+}
+
+// 归在哪个源头下，三种语言接在标题那句话后面
+func TestRender_LinkedRoot(t *testing.T) {
+	for lang, want := range map[wording.Language]string{
+		wording.Chinese: "源头：Deployment shop/ledger", wording.Japanese: "発生源：Deployment shop/ledger", wording.English: "Source: Deployment shop/ledger",
+	} {
+		item := incidentItem(alert.KindFiring)
+		item.Alert.Details[alert.DetailLinkedRoot] = "shop/deployment/ledger"
+		if head := itemHead(wording.Of(lang), &item.Alert); !strings.HasSuffix(head, " · "+want) {
+			t.Errorf("%s：%s", lang, head)
+		}
+	}
 }

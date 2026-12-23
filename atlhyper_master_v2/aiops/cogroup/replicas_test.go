@@ -7,7 +7,7 @@ import (
 
 // 同一组副本先后出同样的事：同一个集群、同一个命名空间、同一种信号与原因、同一个容器名，30 分钟内 2 起就归成一组
 func TestReplicaRule_TwoWithinThirtyMinutesFormGroup(t *testing.T) {
-	rule := ReplicaRule("shop", "container_crash", "OOMKilled", "cache")
+	rule := ReplicaRule("shop", "StoreCluster", "container_crash", "OOMKilled", "cache")
 	if rule == "" || !IsReplicaRule(rule) || IsReplicaRule(probe) {
 		t.Fatalf("规则：%q", rule)
 	}
@@ -32,24 +32,24 @@ func TestReplicaRule_TwoWithinThirtyMinutesFormGroup(t *testing.T) {
 // 不同的容器名、不同的原因、不同的命名空间：各算各的
 func TestReplicaRule_DifferentContainerNotGrouped(t *testing.T) {
 	tr := NewTracker()
-	tr.Observe(opened("inc-1", "shop/pod/cache-0", ReplicaRule("shop", "container_crash", "OOMKilled", "cache"), t0))
+	tr.Observe(opened("inc-1", "shop/pod/cache-0", ReplicaRule("shop", "StoreCluster", "container_crash", "OOMKilled", "cache"), t0))
 	for i, rule := range []string{
-		ReplicaRule("shop", "container_crash", "OOMKilled", "sidecar"),
-		ReplicaRule("shop", "container_crash", "Error", "cache"),
-		ReplicaRule("other", "container_crash", "OOMKilled", "cache"),
+		ReplicaRule("shop", "StoreCluster", "container_crash", "OOMKilled", "sidecar"),
+		ReplicaRule("shop", "StoreCluster", "container_crash", "Error", "cache"),
+		ReplicaRule("other", "StoreCluster", "container_crash", "OOMKilled", "cache"),
 	} {
 		if c := tr.Observe(opened("inc-x"+string(rune('a'+i)), "x", rule, t0.Add(time.Minute))); c != nil {
 			t.Errorf("不同的容器名 / 原因 / 命名空间不成组：%q %+v", rule, c)
 		}
 	}
-	if ReplicaRule("shop", "container_crash", "OOMKilled", "") != "" {
+	if ReplicaRule("shop", "StoreCluster", "container_crash", "OOMKilled", "") != "" {
 		t.Error("认不出容器名时不归组（规则为空）")
 	}
 }
 
 // 已挂到因果源头下的事件（拓扑归并有 rootIncidentId）不归进副本组
 func TestReplicaRule_LinkedExcluded(t *testing.T) {
-	rule := ReplicaRule("shop", "container_crash", "OOMKilled", "cache")
+	rule := ReplicaRule("shop", "StoreCluster", "container_crash", "OOMKilled", "cache")
 	tr := NewTracker()
 	tr.SetExclude(func(clusterID, incidentID string) bool { return incidentID == "inc-1" })
 	tr.Observe(opened("inc-1", "shop/pod/cache-0", rule, t0))
@@ -63,7 +63,7 @@ func TestReplicaRule_LinkedExcluded(t *testing.T) {
 
 // 副本组的代表不等 30 分钟：照只有自己时那样等一小会儿就查（后来的组员加入后由重查补上）
 func TestReplicaRule_RepresentativeDoesNotWaitWindow(t *testing.T) {
-	rule := ReplicaRule("shop", "container_crash", "OOMKilled", "cache")
+	rule := ReplicaRule("shop", "StoreCluster", "container_crash", "OOMKilled", "cache")
 	tr := NewTracker()
 	tr.Observe(opened("inc-1", "shop/pod/cache-0", rule, t0))
 	tr.Observe(opened("inc-2", "shop/pod/cache-1", rule, t0.Add(time.Minute)))

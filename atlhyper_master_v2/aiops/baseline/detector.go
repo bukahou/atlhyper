@@ -58,6 +58,8 @@ func Detect(state *aiops.BaselineState, value float64, now int64) (*aiops.Baseli
 	sigma := aiops.UsualSigma(state.MetricName, oldEMA, state.Variance)
 	var deviation float64
 	switch {
+	case value < oldEMA && aiops.OnlyHigherIsWorse(state.MetricName):
+		deviation = 0 // 在好转
 	case sigma > 1e-9:
 		deviation = math.Abs(value-oldEMA) / sigma
 	case math.Abs(value-oldEMA) > 1e-9:

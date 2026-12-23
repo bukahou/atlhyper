@@ -5476,7 +5476,7 @@ export interface components {
             /** @description 这一起是不是代表 */
             representative: boolean;
             /**
-             * @description release = 同一次发布带出的几起（风险状态机开的事件：主体是工作负载，这一轮开始前 10 分钟之内到开始后 1 分钟有一次同步带来、带提交号的发布；同一个同步应用、同一个提交；哪一次发布在 release）；simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个命名空间、同一种问题且原因相同、同一个容器名）；node = 一台节点出事（不就绪、重启，或集群底层出了问题）时一起出的几起（代表是节点自己那一起；组员是对象在这台节点上的事件：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service；集群底层出事时还有同一时刻出事的别的节点、从外面打不开的入口）
+             * @description release = 同一次发布带出的几起（风险状态机开的事件：主体是工作负载，这一轮开始前 10 分钟之内到开始后 1 分钟有一次同步带来、带提交号的发布；同一个同步应用、同一个提交；哪一次发布在 release）；simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个工作负载、同一种问题且原因相同、同一个容器名）；node = 一台节点出事（不就绪、重启，或集群底层出了问题）时一起出的几起（代表是节点自己那一起；组员是对象在这台节点上的事件：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service；集群底层出事时还有同一时刻出事的别的节点、从外面打不开的入口）
              * @enum {string}
              */
             kind: "simultaneous" | "replicas" | "node" | "release";
@@ -5484,7 +5484,7 @@ export interface components {
             size: number;
             /** @description 开立时间相隔多久之内算一组（simultaneous 120 秒，replicas 30 分钟，node 在节点那一起开立前后 15 分钟，release 5 分钟） */
             windowSeconds: number;
-            /** @description kind = release 时：是哪一次发布；其余为 null */
+            /** @description kind = release 时：是哪一次发布（服务的事件看它背后的工作负载是哪一次发布的）；其余为 null */
             release: components["schemas"]["AIOpsSyncedRelease"] | null;
             /** @description 组里各起（含代表，按开立先后）：详情总给；列表只在 grouped=true、且这一起是代表时给，其余为空数组 */
             members: components["schemas"]["AIOpsIncidentLinkRef"][];
@@ -7542,6 +7542,14 @@ export interface components {
             sigmaFloorPercent?: number;
             /** @description 和平时比：错误率的标准差至少按几个百分点算 */
             errorRateSigmaFloorPoints?: number;
+            /** @description 和平时比：服务的 P99 过这么多毫秒就算，平时就这样的除外（见 overUsualTimes） */
+            slowP99Ms?: number;
+            /** @description 和平时比：集群最近 errorLogSeconds 秒的错误日志过这么多条就算，平时就这样的除外（见 overUsualTimes） */
+            errorLogCount?: number;
+            /** @description 和平时比：集群的错误日志数最近多少秒的 */
+            errorLogSeconds?: number;
+            /** @description 和平时比：过了 slowP99Ms、errorLogCount 的，还要到平时的这么多倍才算；没有平时可比的过线就算 */
+            overUsualTimes?: number;
             /** @description 容器出问题：算作出问题的容器状态 */
             reasons?: ("CrashLoopBackOff" | "OOMKilled" | "ImagePullBackOff" | "ErrImagePull" | "CreateContainerConfigError" | "RecentCrash" | "NotReady")[];
             /** @description 容器出问题：运行中但这么久内崩溃过也算 */

@@ -137,7 +137,7 @@ func (f *fakeIncidents) GetByID(_ context.Context, id string) (*database.AIOpsIn
 	if !ok {
 		return nil, nil
 	}
-	return &database.AIOpsIncident{ID: id, State: state}, nil
+	return &database.AIOpsIncident{ID: id, State: state, Subject: "shop/deployment/" + id}, nil
 }
 
 // setIncidentState 登记事件的当前状态（warning / incident / recovery / stable）
