@@ -81,6 +81,11 @@ type spell struct {
 func (t *randomTruth) spells(app string, from, to time.Time) (found []spell) {
 	for _, trouble := range []obviousTrouble{troubleDown, troubleFailing, troubleSlow, troubleSilent} {
 		bad := obviousNow[trouble.name]
+		if a := t.plan.app(app); trouble.name == troubleSlow.name && a != nil {
+			bad = func(s truthSample) bool {
+				return obviousNow[trouble.name](s) && a.medianMs*math.Exp(1.645*a.spread)*(s.slower-1) >= slowerByMs
+			}
+		}
 		var since, good, last time.Time // good 坏着的中间什么时候起好了
 		requests := 0.0
 		finish := func(until time.Time) {
@@ -133,6 +138,11 @@ func (t *randomTruth) slight(app string, from, to time.Time) bool {
 		last = s.at
 	}
 	return bad >= slightTroubleLasts
+}
+
+// starved 这个服务在 [from, to] 里自己收到的请求少了一大截，或从外面进不来
+func (t *randomTruth) starved(app string, from, to time.Time) bool {
+	return slices.ContainsFunc(t.between(app, from, to), func(s truthSample) bool { return s.usual > 0 && s.coming < starvedLeft*s.usual })
 }
 
 // worst [from, to] 里最坏的失败比例、最慢时的 P95（毫秒）

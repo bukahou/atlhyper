@@ -84,7 +84,9 @@ func (j *randomJudge) judgeNoticed(e *liveEvent) {
 			j.v.unclear[unclearGap]++
 			continue
 		case sp.name == troubleSilent.name && slices.ContainsFunc(j.t.plan.callers(sp.names[0]), func(up string) bool {
-			return j.t.slight(up, sp.from.Add(-calmAfter), openBy)
+			return j.t.slight(up, sp.from.Add(-calmAfter), openBy) || j.t.starved(up, sp.from.Add(-calmAfter), openBy)
+		}) || sp.name == troubleSilent.name && slices.ContainsFunc(j.t.events, func(o *liveEvent) bool { // 同时还从外面打不开
+			return o.is(faultOutside) && o.from.Before(openBy) && o.until(j.t).After(sp.from)
 		}):
 			j.v.unclear[unclearUpstream]++
 			continue
@@ -94,10 +96,11 @@ func (j *randomJudge) judgeNoticed(e *liveEvent) {
 		truth := fmt.Sprintf("%s %s 从 %s 到 %s；%s", about, sp.name, spanText(sp.from.Sub(j.t.broke)), spanText(sp.to.Sub(j.t.broke)), j.around(sp.from))
 		first := time.Time{} // 最早什么时候有一起开着的
 		for _, inc := range j.h.incidents {
-			if at := inc.faultAt(); slices.Contains(sp.names, inc.name) && !at.IsZero() && at.Before(sp.to) && (!at.Before(e.from) || inc.goingAt(sp.from)) {
-				if at = maxTime(at, sp.from); first.IsZero() || at.Before(first) {
-					first = at
-				}
+			if !slices.Contains(sp.names, inc.name) {
+				continue
+			}
+			if at := inc.goingSince(e.from, sp.to); !at.IsZero() && (first.IsZero() || at.Before(first)) {
+				first = maxTime(at, sp.from)
 			}
 		}
 		switch {

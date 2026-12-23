@@ -54,6 +54,23 @@ func (inc *pastIncident) goingAt(at time.Time) (going bool) {
 	return going
 }
 
+// goingSince [from, to) 里最早什么时候当故障开着（接着原来那一起又出的也算）；一直没有为零
+func (inc *pastIncident) goingSince(from, to time.Time) time.Time {
+	at := inc.faultAt()
+	if at.IsZero() || !at.Before(to) {
+		return time.Time{}
+	}
+	if at = maxTime(at, from); inc.goingAt(at) {
+		return at
+	}
+	for i, step := range inc.steps {
+		if step.Kind == aiops.TransitionRecurred && !inc.when[i].Before(at) && inc.when[i].Before(to) {
+			return inc.when[i]
+		}
+	}
+	return time.Time{}
+}
+
 // faultAt 从什么时候起当故障管（计划内的从转成故障起；一直没转为零）
 func (inc *pastIncident) faultAt() time.Time {
 	if !inc.expected {
