@@ -45,11 +45,14 @@ func probeTool(d Deps) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[queryProbesParams]{
 		Name: "query_probes",
 		Description: fmt.Sprintf("外部探测的结果，与探测页同一份：从集群外面定时访问一个对外域名（经公网入口），看打不打得开。"+
-			"返回这个域名的探测配置（路径、期望、间隔、连续失败几次算打不开、多久里每次都打得开才算恢复）、现在的状态与连续失败几次、"+
+			"返回这个域名的探测配置（路径、期望、间隔、连续失败几次算打不开、多久里每次都打得开才算恢复、configured 有没有人填过）、现在的状态与连续失败几次、"+
+			"（状态 unverified = 有应用回应、但不知道好不好：没人填过检查地址，默认打开的首页回 4xx，也从来没打开成功过。接口类服务的首页多半本来就回 404，"+
+			"⛔ 不要当成打不开，也不要说它正常；要判断它好不好，得有人在 SLO 页给它填一个检查地址，如 /healthz）、"+
 			"最近一次（状态码、没收到回应时的错误类别 dns / connect / tls / timeout / other、DNS / 连接 / TLS / 首字节各段耗时与总耗时，毫秒）、最近几次的结果、"+
 			"收到回应的那几次是谁回的（responder：回应头 Server，回应里没有为空串；媒体类型；与这个域名正常时的媒体类型比 same / different / unknown——"+
 			"网关自己回的错误页与应用回的一般不同；没记下时不给）、"+
-			"这段时间的探测次数、失败次数与成功比例，以及按格的次数、失败数与状态（ok 都打得开 / partial 有失败 / down 全部失败 / none 没有探测）。"+
+			"这段时间的探测次数、失败次数、不知道好不好的次数（unverified，不算失败、也不进成功比例）与成功比例，"+
+			"以及按格的次数、失败数与状态（ok 都打得开 / partial 有失败 / down 全部失败 / unverified 没有失败但不知道好不好 / none 没有探测）。"+
 			"时间可以是最近一段（since，默认 %s），也可以是某一段（start / end），最短 %s、最长 %s。"+
 			"「从外面能不能打开」「用户那边是不是一半请求失败」看它。",
 			spanMinutes(probeDefaultSpan), spanMinutes(probeMinSpan), spanText(probeMaxSpan)),
@@ -131,6 +134,7 @@ func probeReadError(err error) error {
 type probeAttempt struct {
 	At         string `json:"at"`
 	OK         bool   `json:"ok"`
+	Unverified bool   `json:"unverified,omitempty"` // 有回应但不知道好不好：不算打得开，也不算失败
 	StatusCode int    `json:"statusCode"`
 	ErrorType  string `json:"errorType,omitempty"`
 	// Responder 收到回应时是谁回的；没收到回应或这次没记下回应头时不给
@@ -149,27 +153,30 @@ type probeWindow struct {
 	BucketSeconds int      `json:"bucketSeconds"`
 	Count         int64    `json:"count"`
 	Failed        int64    `json:"failed"`
-	SuccessPct    *float64 `json:"successPct"` // 没有探测时为 null
+	Unverified    int64    `json:"unverified"`
+	SuccessPct    *float64 `json:"successPct"` // 不算 Unverified；没有探测、或全都不知道好不好时为 null
 }
 
 type probeBucket struct {
 	At     string `json:"at"`
 	Count  int64  `json:"count"`
 	Failed int64  `json:"failed"`
-	State  string `json:"state"`
+	// Unverified 不知道好不好的次数；没有时不给
+	Unverified int64  `json:"unverified,omitempty"`
+	State      string `json:"state"`
 }
 
 func probeResult(ev *model.ProbeHostEvidence, series *model.ProbeSeries, from, to time.Time, bucket time.Duration) map[string]any {
 	recent := make([]probeAttempt, 0, len(ev.Attempts))
 	for _, a := range ev.Attempts {
-		recent = append(recent, probeAttempt{At: a.At, OK: a.OK, StatusCode: a.StatusCode, ErrorType: a.ErrorType, Responder: a.Responder})
+		recent = append(recent, probeAttempt{At: a.At, OK: a.OK, Unverified: a.Unverified, StatusCode: a.StatusCode, ErrorType: a.ErrorType, Responder: a.Responder})
 	}
 	var last *probeLast
 	if ev.Last != nil {
 		last = &probeLast{probeAttempt: probeAttempt{At: ev.Last.At, StatusCode: ev.Last.StatusCode, ErrorType: ev.Last.ErrorType},
 			PhasesMs: ev.Last.PhasesMs, TotalMs: ev.Last.TotalMs}
 		if len(recent) > 0 {
-			last.OK, last.Responder = recent[0].OK, recent[0].Responder
+			last.OK, last.Unverified, last.Responder = recent[0].OK, recent[0].Unverified, recent[0].Responder
 		}
 	}
 	window := probeWindow{From: from.Format(time.RFC3339), To: to.Format(time.RFC3339), BucketSeconds: int(bucket / time.Second)}
@@ -178,18 +185,20 @@ func probeResult(ev *model.ProbeHostEvidence, series *model.ProbeSeries, from, t
 		for _, pt := range series.Points {
 			window.Count += pt.Count
 			window.Failed += pt.Failed
-			buckets = append(buckets, probeBucket{At: pt.At, Count: pt.Count, Failed: pt.Failed, State: probes.PointState(pt.Count, pt.Failed)})
+			window.Unverified += pt.Unverified
+			buckets = append(buckets, probeBucket{At: pt.At, Count: pt.Count, Failed: pt.Failed, Unverified: pt.Unverified,
+				State: probes.PointState(pt.Count, pt.Failed, pt.Unverified)})
 		}
 	}
-	if window.Count > 0 {
-		pct := math.Round(float64(window.Count-window.Failed)/float64(window.Count)*1000) / 10
+	if judged := window.Count - window.Unverified; judged > 0 {
+		pct := math.Round(float64(judged-window.Failed)/float64(judged)*1000) / 10
 		window.SuccessPct = &pct
 	}
-	t := ev.Target
+	t := ev.Criteria
 	return map[string]any{
 		"host": ev.Host, "path": t.Path, "expect": t.Expect, "intervalSeconds": t.IntervalSeconds, "failAfter": t.FailAfter,
-		"recoverSeconds": model.ProbeRecoverSeconds,
-		"state":          ev.State, "consecutiveFailures": ev.ConsecutiveFailures,
+		"configured": t.Configured, "recoverSeconds": model.ProbeRecoverSeconds,
+		"state": ev.State, "consecutiveFailures": ev.ConsecutiveFailures,
 		"last": last, "recent": recent, "cert": ev.Cert,
 		"window": window, "buckets": buckets,
 	}

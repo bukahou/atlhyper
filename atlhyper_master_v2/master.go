@@ -273,7 +273,7 @@ func NewMaster() (*Master, error) {
 	log.Info("操作服务初始化完成")
 
 	// 6.1 外部探测：配置存这里（Agent 拉），结果经指令通道查 Agent
-	probeSvc := probes.NewProbeService(db.ProbeTarget, db.SLO, cmdOps, store)
+	probeSvc := probes.NewProbeService(db.ProbeTarget, db.ProbeOpened, db.SLO, cmdOps, store)
 	aiopsEngine.SetProbeFailures(probeSvc) // 被连带对象的域名一层：读自带检测已经读到的探测结果，不另查
 	// 6.2 入口路径：声明的共用组件存库，网关那一段每次从快照推（集群设置、故障链的变更关联、调查的上下文共用）
 	entryPaths := entrypath.NewEntryPathService(db.EntryComponents, store, db.Cluster)

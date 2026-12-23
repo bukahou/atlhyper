@@ -108,6 +108,14 @@ export const sloJa: typeof sloZh = {
     seriesTitle: "{host} · 外部から開いたときの所要時間",
     seriesSub: "区間ごとの平均所要時間。表の別の行をクリックすると切り替わります",
     seriesFailed: "{window}に {n} 回開けませんでした",
+    // 確認用のパスが未設定で、一度も開けたことがなく、既定のアドレスが 4xx を返す入口：応答はあるが正常かどうかわからない
+    unverified: {
+      note: "{n} 件の入口は接続できますが、正常かどうかはわかりません。確認用のパスが設定されておらず、既定で開くトップページは 4xx を返し、成功したことも一度もありません。API サービスのトップページはもともとこうなることが多いため、アクセス不可とはみなさず、インシデントも起こしません。確認用のパス（例：/healthz）を設定すると、以後アクセスできないときに通知します：",
+      entry: "{host}（{path} は {code}）",
+      fill: "{host} に確認用のパスを設定",
+      hint: "アプリからの応答はありますが、{path} は {code} を返しました。正常かどうかはわかりません。確認用のパスを設定してください",
+    },
+    awaitingHint: "確認用のパスを変更した直後で、まだ新しいパスで確認していません。または過去の結果を今回は読み取れませんでした",
     windows: { "15m": "直近 15 分", "1h": "直近 1 時間", "6h": "直近 6 時間", "24h": "直近 24 時間", "7d": "直近 7 日" },
     title: "外部からの確認",
     aside: "定期的に外部からアクセスし、ドメイン・証明書・クラスターまでの経路が通じているかを確認します",
@@ -133,6 +141,7 @@ export const sloJa: typeof sloZh = {
     lastFailure: {
       title: "{window}で最後に開けなかった回：{at}",
       none: "{window}はすべて開けました",
+      unverified: "{window}は毎回応答がありましたが、うち {n} 回は 4xx で、正常かどうかはわかりません（確認用のパスが未設定で、開けたことも一度もありません）",
       noAttempts: "{window}の確認結果はありません",
       unknown: "{window}に {n} 回開けませんでした。最後の回の応答元は取得できませんでした（Agent が旧バージョン、またはこの回は取得できず）",
       server: "応答ヘッダー Server：{server}",
@@ -148,7 +157,7 @@ export const sloJa: typeof sloZh = {
     },
     redirected: "接続可 · リダイレクト {code}",
     redirectedHint: "直近の応答は {code}（リダイレクト）でした。この入口は 2xx と 3xx の両方を接続可とする設定なので合格です。2xx のみにするには「確認設定を変更」から設定してください",
-    tags: { reachable: "アクセス可", unreachable: "アクセス不可", cert_expiring: "証明書の期限間近", no_data: "データなし" } as Record<string, string>,
+    tags: { reachable: "アクセス可", unreachable: "アクセス不可", cert_expiring: "証明書の期限間近", unverified: "正常か不明", awaiting: "次の確認待ち", no_data: "データなし" } as Record<string, string>,
     legend: { dns: "名前解決", connect: "接続確立", tls: "TLS ハンドシェイク", ttfb: "応答待ち" },
     note: "確認はクラスターのあるネットワークから発信し、インターネットを経由して戻ってきます。ネットワーク全体が落ちているときは発信もできません。",
     edit: "確認設定を変更",

@@ -2,11 +2,13 @@
  * 每页顶上那句结论的句子模板（代码 → 句子）。代码清单与后端一致（规格里的 InsightCode），日文在 ui-insight-ja.ts。
  */
 import type { InsightCode } from "@/api/insight";
+import { externalCodesZh } from "./ui-insight-external-zh";
 import { profilesZh } from "./ui-profiles-zh";
 
 export const insightZh = {
   // 少一个或多一个代码都编译不过（与生成的 InsightCode 对齐）
   codes: {
+    ...externalCodesZh,
     "runtime.pool_saturated": "连接池「{pool}」占满了，{pending} 个请求在排队等连接。",
     "runtime.saturated_since": "从 {at} 起一直这样。",
     "runtime.pool_busy": "连接池「{pool}」快用满了：{used} / {max}。",
@@ -193,25 +195,15 @@ export const insightZh = {
     "why.no_signal": "它没有自己的异常信号，只是这起事件的成员。",
     "why.dependency": "它是 {via} 调用的下游，不是这起事件的成员，没有自己的起点；曲线只供对照：看调用它是不是同时变慢或出错。",
     "why.before_root": "它比源头还早 {leadSeconds} 开始出问题，不像是被源头牵连的；源头取的是这起事件判定的根因，可以对照它看。",
-    "why.external_reachable": "这段时间从外面探测了 {count} 次都打开了，排除外部：用户从外面访问是通的。",
-    "why.external_no_data": "这段时间没有这个域名的探测结果，判断不了外部。",
-    "why.external_first": "外部探测先发现：比集群里最早出问题的一环（源头）早 {leadSeconds} 看到打不开。它是从外面看到的症状，不是链上的一环；集群里最早出问题的仍是源头。",
     "evidence.query_failed": "这一项没取到（查询出错），稍后再看。",
     "evidence.no_data": "这段时间没有数据。",
     "evidence.at": "{at}",
-    "evidence.probe_attempts": "最近几次从外面探测",
-    "evidence.probe_window": "事件这段时间探测了 {count} 次，{failed} 次没打开",
-    "evidence.probe_ok": "打开了（状态码 {status}）",
-    "evidence.probe_bad_status": "收到了回应，但状态码 {status} 不算打得开",
-    "evidence.probe_error": "没打开：{errorType}",
-    "evidence.probe_dns": "域名解析",
     "evidence.dns_ok": "解析正常，最近一次用了 {dnsMs}",
     "evidence.dns_failed": "最近 {total} 次里有 {count} 次解析失败",
     "evidence.cert": "证书",
     "evidence.cert_days": "还剩 {days} 天（{notAfterAt} 到期）",
     "evidence.cert_renewing": "最近续过期",
     "evidence.cert_none": "没拿到证书（不是 HTTPS，或者握手没成功）",
-    "evidence.probe_phases": "最近一次花在哪",
     "evidence.status_split": "响应状态（这 {span}）",
     "evidence.error_operations": "出错的请求是哪个接口（服务这一层，{fromAt} – {toAt}）",
     "evidence.error_operation": "{operation}：占出错请求的 {sharePct}%，它自己的错误率 {errorPct}%",

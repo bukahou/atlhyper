@@ -241,36 +241,25 @@ const (
 	CodeEvidenceCallResponseLost = "evidence.call_response_lost"
 	CodeEvidenceCallBasisCallee  = "evidence.call_basis_callee"
 	// 为什么说是它 / 为什么排除它
-	CodeWhyRootKilled   = "why.root_killed"        // {count}：最早出问题的一环（按时间先后，不是根因结论）被终止 / 退避了几次
-	CodeWhyRootFirst    = "why.root_first"         // {}：集群里最早出问题的一环（按时间先后，不是根因结论；链上的成员中，外部探测不算）
-	CodeWhyPropagated   = "why.propagated"         // {delaySeconds}：比源头晚多久
-	CodeWhyNodeRuledOut = "why.node_ruled_out"     // {ok}：节点没有压力、其它 Pod 都正常
-	CodeWhyNoSignal     = "why.no_signal"          // {}：没有它自己的异常信号
-	CodeWhyDependency   = "why.dependency"         // {via}：事件里的服务调用的下游，不是事件成员，曲线只供对照
-	CodeWhyBeforeRoot   = "why.before_root"        // {leadSeconds}：比源头还早开始出问题
-	CodeWhyExternalOK   = "why.external_reachable" // {count}：这段时间从外面探测一直打得开，排除外部
-	CodeWhyExternalNone = "why.external_no_data"   // {}：没有这个域名的探测结果
-	// CodeWhyExternalFirst 外部一环 {leadSeconds}：外部探测比集群里最早出问题的一环（源头）早这么久先发现；外部是从外面看到的症状，不是链上的一环
-	CodeWhyExternalFirst = "why.external_first"
+	CodeWhyRootKilled   = "why.root_killed"    // {count}：最早出问题的一环（按时间先后，不是根因结论）被终止 / 退避了几次
+	CodeWhyRootFirst    = "why.root_first"     // {}：集群里最早出问题的一环（按时间先后，不是根因结论；链上的成员中，外部探测不算）
+	CodeWhyPropagated   = "why.propagated"     // {delaySeconds}：比源头晚多久
+	CodeWhyNodeRuledOut = "why.node_ruled_out" // {ok}：节点没有压力、其它 Pod 都正常
+	CodeWhyNoSignal     = "why.no_signal"      // {}：没有它自己的异常信号
+	CodeWhyDependency   = "why.dependency"     // {via}：事件里的服务调用的下游，不是事件成员，曲线只供对照
+	CodeWhyBeforeRoot   = "why.before_root"    // {leadSeconds}：比源头还早开始出问题
 	// CodeWhyNodeNICDropped 节点的网卡这段时间断过：不能按「没有压力、Pod 都正常」排除 {}
 	CodeWhyNodeNICDropped = "why.node_nic_dropped"
 	// 证据补全：各环新增的节（标题、条目、kv 名称）
 	CodeEvidenceQueryFailed     = "evidence.query_failed"     // {}：这一节的数没取到（查询出错）
 	CodeEvidenceNoData          = "evidence.no_data"          // {}：这段时间没有数据
 	CodeEvidenceAt              = "evidence.at"               // {at}
-	CodeEvidenceProbeAttempts   = "evidence.probe_attempts"   // 外部：最近几次探测
-	CodeEvidenceProbeWindow     = "evidence.probe_window"     // {count, failed}：故障链这段时间探测几次、几次没打开
-	CodeEvidenceProbeOK         = "evidence.probe_ok"         // {status}
-	CodeEvidenceProbeBadStatus  = "evidence.probe_bad_status" // {status}：收到了回应，但不算打得开
-	CodeEvidenceProbeError      = "evidence.probe_error"      // {errorType}：dns / connect / tls / timeout / other
-	CodeEvidenceProbeDNS        = "evidence.probe_dns"        // 外部：域名解析
 	CodeEvidenceDNSOK           = "evidence.dns_ok"           // {dnsMs}
 	CodeEvidenceDNSFailed       = "evidence.dns_failed"       // {count, total}
 	CodeEvidenceCert            = "evidence.cert"             // 外部：证书
 	CodeEvidenceCertDays        = "evidence.cert_days"        // {days, notAfterAt}
 	CodeEvidenceCertRenewing    = "evidence.cert_renewing"    // {}
 	CodeEvidenceCertNone        = "evidence.cert_none"        // {}
-	CodeEvidenceProbePhases     = "evidence.probe_phases"     // 外部：最近一次的耗时分段
 	CodeEvidenceStatusSplit     = "evidence.status_split"     // {span}：入口的响应状态分布
 	CodeEvidenceErrorOperations = "evidence.error_operations" // {fromAt, toAt}：入口：出错的请求是哪个接口（服务这一层、这段时间）
 	CodeEvidenceErrorOperation  = "evidence.error_operation"  // {operation, sharePct, errorPct}：只给比例
@@ -493,9 +482,9 @@ func AllCodes() []string {
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVLastTerminationEarlier, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNodeNICDropped, CodeWhyNoSignal,
 		CodeWhyInvestigationRoot, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency,
-		CodeWhyBeforeRoot, CodeWhyExternalOK, CodeWhyExternalNone, CodeWhyExternalFirst,
+		CodeWhyBeforeRoot, CodeWhyExternalOK, CodeWhyExternalNone, CodeWhyExternalUnverified, CodeWhyExternalFirst,
 		CodeEvidenceQueryFailed, CodeEvidenceNoData, CodeEvidenceAt,
-		CodeEvidenceProbeAttempts, CodeEvidenceProbeWindow, CodeEvidenceProbeOK, CodeEvidenceProbeBadStatus, CodeEvidenceProbeError,
+		CodeEvidenceProbeAttempts, CodeEvidenceProbeWindow, CodeEvidenceProbeWindowUnverified, CodeEvidenceProbeOK, CodeEvidenceProbeBadStatus, CodeEvidenceProbeUnverified, CodeEvidenceProbeError,
 		CodeEvidenceProbeDNS, CodeEvidenceDNSOK, CodeEvidenceDNSFailed, CodeEvidenceCert, CodeEvidenceCertDays, CodeEvidenceCertRenewing,
 		CodeEvidenceCertNone, CodeEvidenceProbePhases, CodeEvidenceStatusSplit, CodeEvidenceErrorOperations, CodeEvidenceErrorOperation,
 		CodeEvidenceNoErrors, CodeEvidenceIngressErrorsNotInService, CodeEvidenceRuntimePeak, CodeEvidenceProfileLatest, CodeEvidenceProfile, CodeEvidenceProfileNone,

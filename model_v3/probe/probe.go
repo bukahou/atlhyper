@@ -12,13 +12,18 @@ import (
 const (
 	Expect2xx    = "2xx"
 	Expect2xx3xx = "2xx_3xx"
+	// ExpectAnswered 只用来查询，不能配置：4xx 也不算没打开（没人配过检查地址、从来没打开成功过的入口，见 Master 的 probes）
+	ExpectAnswered = "2xx_3xx_4xx"
 )
 
 // SucceededClasses 按期望算打得开的状态码类别（http.status_class 的取值）；没给期望按默认。
 // 主控按格算失败次数与 Agent 查「最近一次没打开」用这同一份
 func SucceededClasses(expect string) []string {
-	if expect == Expect2xx {
+	switch expect {
+	case Expect2xx:
 		return []string{"2xx"}
+	case ExpectAnswered:
+		return []string{"2xx", "3xx", "4xx"}
 	}
 	return []string{"2xx", "3xx"}
 }
@@ -186,6 +191,12 @@ type Bucket struct {
 	Errors  int64   `json:"errors"` // 没收到回应
 	Phases  Phases  `json:"phases"`
 	TotalMs float64 `json:"totalMs"` // 平均总耗时
+}
+
+// FirstOpened query_probes/first_opened：一个入口在查的那段时间里第一次打开成功（2xx 或 3xx）的时刻；没有打开成功过的入口不列
+type FirstOpened struct {
+	Host string `json:"host"`
+	At   string `json:"at"` // RFC 3339
 }
 
 // HostBuckets 一个入口按时间分格
