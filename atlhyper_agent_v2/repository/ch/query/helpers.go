@@ -172,3 +172,7 @@ func serviceEnvCond(service, namespace string, env *string) ([]string, []any) {
 	}
 	return conds, args
 }
+
+// hasKey 属性里有没有这个键。与「取值不为空」一起写：单写后者时 ClickHouse 要读出每一行的整份属性才知道有没有，
+// 先问键的话按跳数索引（mapKeys 的 bloom_filter）整块跳过没有这个键的数据
+func hasKey(column, key string) string { return "mapContains(" + column + ", " + sqlString(key) + ")" }

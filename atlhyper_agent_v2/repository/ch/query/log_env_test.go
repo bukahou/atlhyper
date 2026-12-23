@@ -51,7 +51,7 @@ func TestHistogramFacetsQueries_NamespaceEnvPairs(t *testing.T) {
 // 命名空间 × 环境的行合成命名空间的分布（从多到少，最多 20 个）与环境的选项（从多到少）；
 // 没报环境的日志在环境里是空串一项
 func TestFoldNamespaceEnvRows(t *testing.T) {
-	rows := []log.NamespaceEnvCount{{"shop", "prod", 50}, {"shop-dev", "dev", 30}, {"shop", "", 5}, {"jobs", "prod", 5}}
+	rows := []log.NamespaceEnvCount{{Namespace: "shop", Environment: "prod", Count: 50}, {Namespace: "shop-dev", Environment: "dev", Count: 30}, {Namespace: "shop", Environment: "", Count: 5}, {Namespace: "jobs", Environment: "prod", Count: 5}}
 	nss, envs := log.FoldNamespaceEnvRows(rows)
 	if want := []log.NamespaceCount{{Namespace: "shop", Count: 55}, {Namespace: "shop-dev", Count: 30}, {Namespace: "jobs", Count: 5}}; !reflect.DeepEqual(nss, want) {
 		t.Errorf("命名空间：%+v", nss)

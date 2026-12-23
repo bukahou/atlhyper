@@ -49,10 +49,6 @@ func NewGenAIQueryRepository(client sdk.ClickHouseClient) repository.GenAIQueryR
 // spanAttr SpanAttributes 里某个约定属性（键都是 apm 里登记的常量，不来自请求）
 func spanAttr(key string) string { return "SpanAttributes['" + key + "']" }
 
-// hasKey 属性里有没有这个键。与「取值不为空」一起写：单写后者时 ClickHouse 要读出每一行的整份属性才知道有没有，
-// 先问键的话按跳数索引（mapKeys 的 bloom_filter）整块跳过没有这个键的数据
-func hasKey(column, key string) string { return "mapContains(" + column + ", " + sqlString(key) + ")" }
-
 // inferenceOpsSQL 问模型的操作列表（IN 里用）
 func inferenceOpsSQL() string {
 	quoted := make([]string, len(apm.GenAIInferenceOps))
