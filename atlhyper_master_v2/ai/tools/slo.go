@@ -89,17 +89,19 @@ type sloCoverage struct {
 }
 
 type sloDomain struct {
-	Domain                string       `json:"domain"`
-	Status                string       `json:"status"`
-	TargetWindow          string       `json:"targetWindow"`
-	TargetWindowCollected bool         `json:"targetWindowCollected"`
-	Target                *sloTarget   `json:"target"`
-	InTargetWindow        *sloReading  `json:"inTargetWindow"`
-	Budget                *sloBudget   `json:"budget"`
-	Backends              []sloBackend `json:"backends"`
-	BackendCoverage       sloCoverage  `json:"backendCoverage"`
-	ViewWindow            string       `json:"viewWindow,omitempty"`
-	InViewWindow          *sloReading  `json:"inViewWindow,omitempty"`
+	Domain                string `json:"domain"`
+	Status                string `json:"status"`
+	TargetWindow          string `json:"targetWindow"`
+	TargetWindowCollected bool   `json:"targetWindowCollected"`
+	// PartialData 数据还不满目标窗口（只有 spanSeconds 这么久）；enough = false 时先不下结论。满了不给
+	PartialData     *model.SLOPartialData `json:"partialData,omitempty"`
+	Target          *sloTarget            `json:"target"`
+	InTargetWindow  *sloReading           `json:"inTargetWindow"`
+	Budget          *sloBudget            `json:"budget"`
+	Backends        []sloBackend          `json:"backends"`
+	BackendCoverage sloCoverage           `json:"backendCoverage"`
+	ViewWindow      string                `json:"viewWindow,omitempty"`
+	InViewWindow    *sloReading           `json:"inViewWindow,omitempty"`
 	// ErrorsOverTime 给了域名时：5xx 按时间的分布（格只列有 4xx / 5xx 的）
 	ErrorsOverTime *model.SLODomainErrorsResponse `json:"errorsOverTime,omitempty"`
 	// 给了域名时：这个入口在查看窗口里合起来的状态码分布与 5xx 按后端拆开
@@ -174,7 +176,7 @@ func domainErrorsOverTime(ctx context.Context, d Deps, clusterID, host, window s
 }
 
 func sloDomainOf(src *model.DomainSLOResponseV2, viewWindow string) sloDomain {
-	out := sloDomain{Domain: src.Domain, Status: src.Status, TargetWindowCollected: src.TargetWindowCollected,
+	out := sloDomain{Domain: src.Domain, Status: src.Status, TargetWindowCollected: src.TargetWindowCollected, PartialData: src.PartialData,
 		InTargetWindow: readingOf(src.TargetSummary), Backends: []sloBackend{},
 		BackendCoverage: sloCoverage{InTargetWindow: src.TargetCoverage, BurnRates: src.BurnCoverage}}
 	if out.BackendCoverage.BurnRates == nil {

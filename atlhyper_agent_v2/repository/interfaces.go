@@ -375,13 +375,6 @@ type OTelDashboardRepository interface {
 	FreshnessQueryRepository
 }
 
-// RouteRepository 路由映射仓库 —— 后端服务 → 对外域名
-//
-// 数据源是 K8s 标准路由资源（Gateway API HTTPRoute / 原生 Ingress），
-// 不绑任何 ingress 实现：换 Nginx / Traefik 只要仍用标准资源，此处不变。
-//
-// 存在理由: SLO 的 displayName 要显示真实域名，但各 ingress 实现的【指标】
-// 都不带域名维度（实测 Envoy 无 vhost 统计、Hubble 无 host label）。
 // ArgoAppRepository Argo CD 应用的同步策略（方案改的对象归 Argo 管时，Master 按它决定执行还是只给 git 里该改什么）
 type ArgoAppRepository interface {
 	List(ctx context.Context) ([]cluster.ArgoApp, error)
@@ -390,23 +383,6 @@ type ArgoAppRepository interface {
 // HPARepository 集群里的 HPA（Master 判扩缩容是谁调的、调副本数时按它提醒）
 type HPARepository interface {
 	List(ctx context.Context) ([]cluster.HorizontalPodAutoscaler, error)
-}
-
-type RouteRepository interface {
-	// GetServiceHostMap 返回 "namespace/service" → 域名（多域名以 ", " 连接）。
-	// 集群未装 Gateway API 时自动退回原生 Ingress。
-	GetServiceHostMap(ctx context.Context) (map[string]string, error)
-
-	// GetHostBackends 返回对外域名 → 它转给的后端 "namespace/service"（去重；没有后端的域名对应空切片）。
-	// 外部探测的目标就是这些域名；SLO 扣除探测请求时按它对上入口
-	GetHostBackends(ctx context.Context) (map[string][]string, error)
-
-	// ListHTTPRoutes 集群里的 HTTPRoute 对象（资源页列出）；没装 Gateway API 时为空
-	ListHTTPRoutes(ctx context.Context) ([]cluster.HTTPRoute, error)
-
-	// ListGateways 集群里的 Gateway 对象（资源页列出）；没装 Gateway API 时为空。
-	// collected = false：Agent 没有读权限，这一类没采到（不算出错）
-	ListGateways(ctx context.Context) (gateways []cluster.Gateway, collected bool, err error)
 }
 
 // SLOQueryRepository SLO 查询仓库（按需查询）

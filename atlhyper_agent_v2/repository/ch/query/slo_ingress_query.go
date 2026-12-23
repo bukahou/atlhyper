@@ -97,6 +97,15 @@ func buildIngressCountQuery(timeFilter string) string {
 		metricIngressRequestTotal, timeFilter)
 }
 
+// buildIngressSpanQuery 入口指标在这段时间里最早、最晚的样本与样本数（不分后端：看的是从什么时候开始收的）
+func buildIngressSpanQuery(timeFilter string) string {
+	return fmt.Sprintf(`
+		SELECT min(TimeUnix), max(TimeUnix), count()
+		FROM otel_metrics_sum
+		WHERE MetricName = '%s'
+		  %s`, metricIngressRequestTotal, timeFilter)
+}
+
 // buildIngressLatencyQuery 构造延迟直方图查询。
 //
 // argMax/argMin(BucketCounts) 取窗口内最新/最旧快照做差。**必须按实例分组**：

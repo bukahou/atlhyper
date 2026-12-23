@@ -22,6 +22,7 @@ export function SloStats({ summary, error }: { summary?: SLOSummary; error?: unk
   const passing = summary.passing;
   const note =
     (summary.noData > 0 ? fill(s.passingNoteQuiet, { total, n: summary.noData }) : fill(s.passingNote, { total })) +
+    (summary.tooEarly > 0 ? fill(s.passingNoteEarly, { n: summary.tooEarly }) : "") +
     (summary.notCollected > 0 ? fill(s.passingNoteMissing, { n: summary.notCollected }) : "");
   const slowest = summary?.slowest ? msText(summary.slowest.value, units).split(" ") : null;
   const tightest = summary.tightestBudget ? budgetLeft(summary.tightestBudget.value, t.ui.slo.budgetExhausted) : null;

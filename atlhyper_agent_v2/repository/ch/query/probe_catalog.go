@@ -23,6 +23,7 @@ const (
 const (
 	ProbeAttrHost        = "server.address"    // 域名
 	ProbeAttrPath        = "url.path"          // 打开的路径
+	ProbeAttrScheme      = "url.scheme"        // https / http；改版前的 Agent 不带（只打 https）
 	ProbeAttrPhase       = "phase"             // httpcheck.duration 的段
 	ProbeAttrStatusCode  = "http.status_code"  // 如 "200"；没收到回应为空
 	ProbeAttrStatusClass = "http.status_class" // 如 "2xx"；没收到回应为空

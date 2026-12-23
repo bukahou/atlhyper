@@ -35,6 +35,7 @@ const maxHeaderValue = 64
 // Result 一次探测的结果
 type Result struct {
 	Host       string
+	Scheme     string // 用哪种方式打开的：probe.SchemeHTTPS / probe.SchemeHTTP
 	Path       string
 	At         time.Time
 	Phases     probe.Phases // 毫秒；没走到的段为 0
@@ -47,11 +48,15 @@ type Result struct {
 	ContentType string
 	// CertNotAfter 握手拿到的证书到期时间；没完成握手为零值
 	CertNotAfter time.Time
+	// Secured 握手成功（证书校验过了）：这个域名从外面有能用的 https。RedirectsToHTTPS 回应是跳转，目标是同一个域名的 https
+	// （跳到别的域名的不算：只有 http 的入口也会跳到别处的登录页）
+	Secured          bool
+	RedirectsToHTTPS bool
 }
 
-// Prober 打开一个地址
+// Prober 打开一个地址；scheme 是 probe.SchemeHTTPS 或 probe.SchemeHTTP
 type Prober interface {
-	Probe(ctx context.Context, host, path string) Result
+	Probe(ctx context.Context, scheme, host, path string) Result
 }
 
 // httpProber 每次新建连接（关掉连接复用），四段耗时才是从零开始的；不跟随跳转（3xx 本身就是结果）；不走环境变量里的代理
@@ -164,15 +169,15 @@ func ms(from, to time.Time) float64 {
 }
 
 // Probe 见 Prober。地址用 url.URL 组装（G10），host 与 path 已由目标合成那一步校验过
-func (p *httpProber) Probe(ctx context.Context, host, path string) Result {
-	res := Result{Host: host, Path: path, At: p.now()}
+func (p *httpProber) Probe(ctx context.Context, scheme, host, path string) Result {
+	res := Result{Host: host, Scheme: scheme, Path: path, At: p.now()}
 	// 路径里可能带查询串：先按地址解析，再把路径与查询分别放进 url.URL（直接放进 Path 会把 ? 转义成 %3F）
 	ref, err := url.Parse(path)
 	if err != nil || ref.Scheme != "" || ref.Host != "" {
 		res.ErrorType = probe.ErrorOther
 		return res
 	}
-	target := url.URL{Scheme: "https", Host: host, Path: ref.Path, RawQuery: ref.RawQuery}
+	target := url.URL{Scheme: scheme, Host: host, Path: ref.Path, RawQuery: ref.RawQuery}
 	tm := &traceMarks{}
 	req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, tm.trace()), http.MethodGet, target.String(), nil)
 	if err != nil {
@@ -188,6 +193,9 @@ func (p *httpProber) Probe(ctx context.Context, host, path string) Result {
 		resp.Body.Close()
 		res.StatusCode = resp.StatusCode
 		res.Server, res.ContentType = serverHeader(resp.Header), mediaType(resp.Header)
+		if to, lerr := resp.Location(); lerr == nil && resp.StatusCode/100 == 3 {
+			res.RedirectsToHTTPS = to.Scheme == probe.SchemeHTTPS && strings.EqualFold(to.Hostname(), target.Hostname())
+		}
 		if err != nil && !errors.Is(err, io.EOF) {
 			res.StatusCode = 0 // 回应头收到了但体没读完：按没打开算
 		} else {
@@ -204,7 +212,7 @@ func (p *httpProber) Probe(ctx context.Context, host, path string) Result {
 		TTFB:    ms(m.wrote, m.firstByte),
 	}
 	res.TotalMs = ms(start, end)
-	res.CertNotAfter = m.certNotAfter
+	res.CertNotAfter, res.Secured = m.certNotAfter, !m.tlsDone.IsZero()
 	if err != nil {
 		res.ErrorType = classify(err, m)
 	}

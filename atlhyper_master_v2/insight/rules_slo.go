@@ -58,7 +58,7 @@ func sloInsight(resp *model.SLODomainsResponseV2, probes *model.ProbeList) *mode
 	// 达标与否按各入口的目标窗口（与查看窗口无关），句子里带上是哪个窗口
 	span := TargetSpanParam(sum.WindowDays)
 	worst := worstDomain(resp.Domains)
-	notCollectedSaid := false
+	notCollectedSaid, tooEarlySaid := false, false
 	switch {
 	case sum.CriticalCount > 0:
 		out.Tone = model.ToneCrit
@@ -66,6 +66,10 @@ func sloInsight(resp *model.SLODomainsResponseV2, probes *model.ProbeList) *mode
 	case sum.WarningCount > 0:
 		out.Tone = model.ToneWarn
 		out.Headline = model.NewPhrase(CodeSLOAtRisk, map[string]any{"count": sum.WarningCount, "total": len(resp.Domains), "host": worst, ParamSpan: span})
+	case sum.Judged == 0 && sum.TooEarly > 0:
+		out.Tone = model.ToneUnknown
+		out.Headline = tooEarlyPhrase(sum)
+		tooEarlySaid = true
 	case sum.Judged == 0 && sum.NoData == 0:
 		// 一个入口的目标窗口都没读到
 		out.Tone = model.ToneUnknown
@@ -76,6 +80,12 @@ func sloInsight(resp *model.SLODomainsResponseV2, probes *model.ProbeList) *mode
 		out.Headline = model.NewPhrase(CodeSLONoTraffic, map[string]any{"total": sum.NoData, ParamSpan: span})
 	default:
 		out.Headline = model.NewPhrase(CodeSLOOK, map[string]any{"total": sum.Judged, ParamSpan: span})
+	}
+	if sum.TooEarly > 0 && !tooEarlySaid {
+		out.Detail = append(out.Detail, tooEarlyPhrase(sum))
+	}
+	if sum.DataSpanSeconds != nil && !tooEarlySaid {
+		out.Detail = append(out.Detail, partialPhrase(*sum.DataSpanSeconds, span))
 	}
 	if sum.NoData > 0 && sum.Judged > 0 {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeSLOQuietDomains, map[string]any{"count": sum.NoData, ParamSpan: span}))
@@ -103,6 +113,18 @@ func sloInsight(resp *model.SLODomainsResponseV2, probes *model.ProbeList) *mode
 		out.Detail = append(out.Detail, p)
 	}
 	return out
+}
+
+func tooEarlyPhrase(sum model.SLOSummary) model.Phrase {
+	params := map[string]any{"count": sum.TooEarly, "dataSeconds": int64(0)}
+	if sum.DataSpanSeconds != nil {
+		params["dataSeconds"] = *sum.DataSpanSeconds
+	}
+	return model.NewPhrase(CodeSLOTooEarly, params)
+}
+
+func partialPhrase(seconds int64, span any) model.Phrase {
+	return model.NewPhrase(CodeSLOPartialData, map[string]any{"dataSeconds": seconds, ParamSpan: span})
 }
 
 // SpanMixed 各入口的目标窗口不一样时 {span} 的值（页面写「各入口不同」）

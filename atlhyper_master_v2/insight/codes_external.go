@@ -18,4 +18,6 @@ const (
 	CodeEvidenceProbeError            = "evidence.probe_error"  // {errorType}：dns / connect / tls / timeout / other
 	CodeEvidenceProbeDNS              = "evidence.probe_dns"    // 外部：域名解析
 	CodeEvidenceProbePhases           = "evidence.probe_phases" // 外部：最近一次的耗时分段
+	// CodeEvidenceCertPlainHTTP {}：这个入口只开了 80 端口，按 http 打，本来就没有证书
+	CodeEvidenceCertPlainHTTP = "evidence.cert_plain_http"
 )

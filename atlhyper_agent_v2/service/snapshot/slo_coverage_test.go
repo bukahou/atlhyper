@@ -30,3 +30,33 @@ func TestFetchSLOWindow_CarriesCoverage(t *testing.T) {
 		t.Fatalf("窗口数据：%+v", data)
 	}
 }
+
+// 缓存多久：数据满窗口的照旧；刚装好、数据还少的按已有的多少缩短，一个样本都没有的隔 5 分钟再查；不知道有多久的照旧
+func TestSLOWindow_FreshFor(t *testing.T) {
+	week := sloWindow("7d", time.Hour)
+	end := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	data := func(span time.Duration) *slo.SLOWindowData {
+		first := end.Add(-span)
+		return &slo.SLOWindowData{Current: []slo.IngressSLO{{ServiceKey: "shop/checkout", TotalRequests: 3}},
+			Coverage: &slo.SLOWindowCoverage{IdleBackends: []string{}, FirstAt: &first, LastAt: &end}}
+	}
+	unknown := data(time.Minute)
+	unknown.Coverage.FirstAt = nil
+	for _, c := range []struct {
+		name string
+		data *slo.SLOWindowData
+		want time.Duration
+	}{
+		{"满 7 天", data(7 * 24 * time.Hour), time.Hour}, {"10 小时以上", data(11 * time.Hour), time.Hour},
+		{"半小时", data(30 * time.Minute), 3 * time.Minute}, {"1 分钟", data(time.Minute), time.Minute},
+		{"一个样本都没有", &slo.SLOWindowData{Coverage: &slo.SLOWindowCoverage{IdleBackends: []string{}}}, 5 * time.Minute},
+		{"不知道有多久", unknown, time.Hour}, {"没带样本情况", &slo.SLOWindowData{}, time.Hour},
+	} {
+		if got := week.freshFor(c.data); got != c.want {
+			t.Errorf("%s：%v，应为 %v", c.name, got, c.want)
+		}
+	}
+	if got := sloWindow("1h", time.Minute).freshFor(data(30 * time.Minute)); got != time.Minute {
+		t.Errorf("短窗口不加长：%v", got)
+	}
+}

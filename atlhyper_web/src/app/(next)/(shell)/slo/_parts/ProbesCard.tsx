@@ -173,6 +173,12 @@ function ProbesTable({ list, picked, onPick }: { list: ProbeList; picked: string
     );
   };
 
+  const cert = (it: ProbeItem) => {
+    if (it.cert) return <span className={`num${it.cert.expiring ? " hot" : ""}`}>{fill(p.days, { n: it.cert.daysLeft })}</span>;
+    if (it.last?.scheme === "http") return <span className="mut2" title={p.noCertHTTPTitle}>{p.noCertHTTP}</span>;
+    return <span className="mut2">{p.noCert}</span>;
+  };
+
   // 选哪个标签由后端定；这里只按标签填数
   const tag = (it: ProbeItem) => {
     const code = it.last?.statusCode ?? "";
@@ -219,7 +225,7 @@ function ProbesTable({ list, picked, onPick }: { list: ProbeList; picked: string
             </span>
           ),
           phases: phases(it),
-          cert: it.cert ? <span className={`num${it.cert.expiring ? " hot" : ""}`}>{fill(p.days, { n: it.cert.daysLeft })}</span> : <span className="mut2">{p.noCert}</span>,
+          cert: cert(it),
           tag: tag(it),
         },
       }))}

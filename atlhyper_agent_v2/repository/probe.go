@@ -59,6 +59,8 @@ type ProbeQueryRepository interface {
 	LastFailure(ctx context.Context, clusterID, host string, rng ProbeRange, expect string) ([]probe.Attempt, error)
 	// FirstOpened 每个域名在这段时间里第一次打开成功（2xx 或 3xx）的时刻；没有打开成功过的不列
 	FirstOpened(ctx context.Context, clusterID string, rng ProbeRange) ([]probe.FirstOpened, error)
+	// OpenedOverHTTPS 最近 since 里用 https 收到过回应的域名（什么状态码都算；改版前的结果没写用哪种方式，都是 https）
+	OpenedOverHTTPS(ctx context.Context, clusterID string, since time.Duration) ([]string, error)
 	ProbeCounter
 }
 

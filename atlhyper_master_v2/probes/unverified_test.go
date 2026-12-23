@@ -254,3 +254,21 @@ func (f *failingHistory) ExecuteCommandSync(ctx context.Context, req *model.Crea
 	}
 	return f.fakeCmds.ExecuteCommandSync(ctx, req, d)
 }
+
+// 按 http 打的入口没有证书：回看期里记下过的（改打 http 之前 443 上那张默认证书）不拿来报到期；不带方式的旧结果照旧
+func TestCert_PlainHTTPHasNone(t *testing.T) {
+	for _, c := range []struct {
+		scheme string
+		want   string
+		cert   bool
+	}{{probe.SchemeHTTP, probe.SchemeHTTP, false}, {probe.SchemeHTTPS, probe.SchemeHTTPS, true}, {"", probe.SchemeHTTPS, true}} {
+		as := spaced(200, 200)
+		as[0].Scheme = c.scheme
+		l := &probe.HostLatest{Host: shop, Attempts: as, CertNotAfter: now.Add(48 * time.Hour).Format(time.RFC3339)}
+		it := buildItem(opened(probe.DefaultTarget(shop)), l, nil, now)
+		st := statusOf(opened(probe.DefaultTarget(shop)), l, now)
+		if it.Last.Scheme != c.want || (it.Cert != nil) != c.cert || st.CertKnown != c.cert || (it.Tag == model.ProbeTagCertExpiring) != c.cert {
+			t.Errorf("%q：%+v 证书 %+v 检测 %+v", c.scheme, it.Last, it.Cert, st)
+		}
+	}
+}

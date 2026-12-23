@@ -2,6 +2,7 @@ package probe
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -25,9 +26,9 @@ func concurrencyFor(n int) int {
 	return min(max(n, minConcurrency), maxConcurrency)
 }
 
-// HostSource 路由资源里的域名 → 后端（repository.RouteRepository 满足）
+// HostSource 路由资源里的域名 → 是不是只有不加密的入口（repository.RouteRepository 满足）
 type HostSource interface {
-	GetHostBackends(ctx context.Context) (map[string][]string, error)
+	ProbeHosts(ctx context.Context) (map[string]bool, error)
 }
 
 // ConfigSource Master 上的探测配置（gateway.MasterGateway 满足）
@@ -35,28 +36,43 @@ type ConfigSource interface {
 	GetProbeTargets(ctx context.Context) ([]probe.Target, error)
 }
 
+// Deps 外部探测要的几样
+type Deps struct {
+	ClusterID string
+	Hosts     HostSource
+	Config    ConfigSource
+	Prober    Prober
+	Emitter   Emitter
+	// History 以前用 https 打开过哪些域名；nil = 没接 ClickHouse（那时探测结果也没有地方查，不必等历史）
+	History HTTPSHistory
+}
+
 // probeService 见 service.ProbeService
 type probeService struct {
-	hosts   HostSource
-	config  ConfigSource
-	prober  Prober
-	emitter Emitter
+	clusterID string
+	hosts     HostSource
+	config    ConfigSource
+	prober    Prober
+	emitter   Emitter
+	history   HTTPSHistory
+	opening   *openingMemory
 
 	mu         sync.Mutex
 	configured []probe.Target       // 最近一次从 Master 拉到的配置
-	targets    []probe.Target       // 合成好的目标
+	targets    []target             // 合成好的目标
 	next       map[string]time.Time // 每个域名下一次该打的时刻
 	hostKnown  bool                 // 路由至少读到过一次
 }
 
 // NewProbeService 创建外部探测服务
-func NewProbeService(hosts HostSource, config ConfigSource, prober Prober, emitter Emitter) service.ProbeService {
-	return &probeService{hosts: hosts, config: config, prober: prober, emitter: emitter, next: map[string]time.Time{}}
+func NewProbeService(d Deps) service.ProbeService {
+	return &probeService{clusterID: d.ClusterID, hosts: d.Hosts, config: d.Config, prober: d.Prober, emitter: d.Emitter, history: d.History,
+		opening: newOpeningMemory(d.History == nil), next: map[string]time.Time{}}
 }
 
 // RefreshTargets 见 service.ProbeService
 func (s *probeService) RefreshTargets(ctx context.Context) {
-	hosts, err := s.hosts.GetHostBackends(ctx)
+	hosts, err := s.hosts.ProbeHosts(ctx)
 	if err != nil {
 		log.Warn("读路由资源失败，沿用上一次的探测目标", "err", err)
 	}
@@ -64,6 +80,8 @@ func (s *probeService) RefreshTargets(ctx context.Context) {
 	if cerr != nil && !gateway.IsProtocolRejection(cerr) { // 协议版本被拒由网关统一记
 		log.Warn("拉探测配置失败，沿用上一次的配置", "err", cerr)
 	}
+
+	s.readHistory(ctx, hosts)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -92,10 +110,10 @@ func (s *probeService) RefreshTargets(ctx context.Context) {
 }
 
 // due 到时间的目标，并排好它们的下一次
-func (s *probeService) due(now time.Time) []probe.Target {
+func (s *probeService) due(now time.Time) []target {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out []probe.Target
+	var out []target
 	for _, t := range s.targets {
 		if at, ok := s.next[t.Host]; ok && now.Before(at) {
 			continue
@@ -122,10 +140,10 @@ func (s *probeService) ProbeDue(ctx context.Context, now time.Time) {
 		case sem <- struct{}{}:
 		}
 		wg.Add(1)
-		go func(i int, t probe.Target) {
+		go func(i int, t target) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			results[i] = s.prober.Probe(ctx, t.Host, t.Path)
+			results[i] = s.open(ctx, t, now)
 		}(i, t)
 	}
 	wg.Wait()
@@ -134,10 +152,14 @@ func (s *probeService) ProbeDue(ctx context.Context, now time.Time) {
 	}
 
 	failed := 0
+	results = slices.DeleteFunc(results, func(r Result) bool { return r.Host == "" }) // 这一次下不了结论的不发
 	for _, r := range results {
 		if r.ErrorType != "" {
 			failed++
 		}
+	}
+	if len(results) == 0 {
+		return
 	}
 	if err := s.emitter.Emit(ctx, results); err != nil {
 		log.Warn("探测结果发出失败（这一轮的数据缺失）", "targets", len(results), "err", err)
