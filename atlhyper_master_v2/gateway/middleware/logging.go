@@ -20,15 +20,20 @@ const slowRequestThreshold = 1 * time.Second
 // 对方已经收不到，只用在日志与收请求的段里：不算服务端出错
 const StatusClientClosedRequest = 499
 
+// patientFor 等了这么久才断开的不算「自己走了」：多半是等到了时限（页面自己的时限、中间代理的时限），
+// 服务端就是没答上来。比主控等 Agent 的上限（30 秒）短一点
+const patientFor = 25 * time.Second
+
 // responseWriter 包装 ResponseWriter 以获取状态码
 type responseWriter struct {
 	http.ResponseWriter
-	ctx        context.Context // 请求的 ctx：对方断开时取消
+	ctx        context.Context      // 请求的 ctx：对方断开时取消
+	waited     func() time.Duration // 从收到请求到现在
 	statusCode int
 }
 
 func (rw *responseWriter) WriteHeader(code int) {
-	if code >= http.StatusInternalServerError && errors.Is(rw.ctx.Err(), context.Canceled) {
+	if code >= http.StatusInternalServerError && errors.Is(rw.ctx.Err(), context.Canceled) && rw.waited() < patientFor {
 		code = StatusClientClosedRequest
 	}
 	rw.statusCode = code
@@ -56,7 +61,7 @@ func Logging(next http.Handler) http.Handler {
 		start := time.Now()
 
 		// 包装 ResponseWriter
-		rw := &responseWriter{ResponseWriter: w, ctx: r.Context(), statusCode: http.StatusOK}
+		rw := &responseWriter{ResponseWriter: w, ctx: r.Context(), waited: func() time.Duration { return time.Since(start) }, statusCode: http.StatusOK}
 
 		// 处理请求
 		next.ServeHTTP(rw, r)
