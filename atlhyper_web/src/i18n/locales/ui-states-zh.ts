@@ -33,6 +33,11 @@ export const statesZh = {
     slo: "还没有收到过入口的数据。入口网关的指标接进采集器、有请求经过后，这里会有。",
     k8s: "这个集群还没有上报数据。Agent 连上后一分钟内会有。",
   } satisfies Record<FreshnessSignal, string>,
+  // 精简安装：没有采集器与 ClickHouse
+  noTelemetryTitle: "这个集群没有装遥测",
+  noTelemetryDesc: "链路、日志、指标和 SLO 靠采集器（OpenTelemetry Collector）和 ClickHouse，这次安装没有带上，所以这一页没有内容。资源、事件、变更和操作不受影响。",
+  noTelemetryHow: "要装上：用安装包装的，升级时把 telemetry.enabled 设为 true。",
+  noTelemetryShort: "没有装遥测，装上才有",
   noSnapshot: "这个集群还没有上报数据。Agent 连上后一分钟内会有。",
   noSnapshotShort: "还没有上报数据",
   noClusterTitle: "还没有集群在上报",

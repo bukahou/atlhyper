@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "atlhyper.fullname" . }}-agent
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . "agent") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {{- include "atlhyper.selectorLabels" (list . "agent") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "atlhyper.selectorLabels" (list . "agent") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "atlhyper.fullname" . }}-agent
+      {{- include "atlhyper.imagePullSecrets" . | nindent 6 }}
+      securityContext: {{- include "atlhyper.podSecurity" 10001 | nindent 8 }}
+      containers:
+        - name: agent
+          image: {{ include "atlhyper.image" (list . "agent") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
+          ports:
+            - { name: health, containerPort: 8082 }
+          env:
+            - name: AGENT_CLUSTER_ID
+              value: {{ .Values.clusterId | quote }}
+            - name: AGENT_MASTER_URL
+              value: http://{{ include "atlhyper.fullname" . }}-controller:8081
+            - name: AGENT_MASTER_TOKEN
+              {{- include "atlhyper.secretRef" (list . "AGENT_MASTER_TOKEN") | nindent 14 }}
+            {{- if .Values.telemetry.enabled }}
+            - name: CLICKHOUSE_PASSWORD
+              {{- include "atlhyper.secretRef" (list . "CLICKHOUSE_PASSWORD") | nindent 14 }}
+            # $(…) 由 K8s 换成上面那一项，密码不出现在清单里
+            - name: AGENT_CLICKHOUSE_ENDPOINT
+              value: clickhouse://{{ include "atlhyper.clickhouseUser" . }}:$(CLICKHOUSE_PASSWORD)@{{ include "atlhyper.clickhouseAddress" . }}
+            - name: AGENT_CLICKHOUSE_DATABASE
+              value: {{ .Values.clickhouse.database | quote }}
+            # 外部探测的结果发给采集器
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ include "atlhyper.otlpEndpoint" . }}
+            {{- end }}
+            {{- include "atlhyper.podIdentityEnv" . | nindent 12 }}
+            {{- with .Values.agent.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          livenessProbe:
+            httpGet: { path: /health, port: health }
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: { path: /health, port: health }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources: {{- toYaml .Values.agent.resources | nindent 12 }}
+      {{- include "atlhyper.scheduling" .Values.agent | nindent 6 }}

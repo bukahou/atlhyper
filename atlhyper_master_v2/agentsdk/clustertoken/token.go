@@ -18,6 +18,11 @@ func Generate() (Issued, error) {
 	return opaquetoken.Generate(plaintextPrefix)
 }
 
+// FromPlaintext 收下一枚在别处生成的集群令牌（首次登记时由安装包给）；形状不对时返回错误，错误里不带令牌
+func FromPlaintext(plaintext string) (Issued, error) {
+	return opaquetoken.FromPlaintext(plaintextPrefix, plaintext)
+}
+
 // Hash 计算令牌的入库哈希
 func Hash(plaintext string) string {
 	return opaquetoken.Hash(plaintext)

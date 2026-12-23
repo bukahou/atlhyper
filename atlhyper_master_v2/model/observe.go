@@ -21,6 +21,8 @@ const (
 	// FreshnessSilent 日志断流：超过阈值、也超过这个集群日志平时最长的空档没有新日志，而链路还在来（有请求）。
 	// 在平时的空档以内（本来就少打日志）、或主控刚启动还没学满一天时不用它，给 idle
 	FreshnessSilent FreshnessStatus = "silent"
+	// FreshnessNotInstalled 这个集群没有装遥测（采集器与存储）：本来就没有，不是没取到，也不是还没有数据
+	FreshnessNotInstalled FreshnessStatus = "not_installed"
 )
 
 // SignalFreshnessItem 单个信号的新鲜度

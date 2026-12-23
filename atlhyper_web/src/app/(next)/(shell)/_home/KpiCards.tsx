@@ -10,6 +10,7 @@ import { Sparkline } from "@/ui/charts/Sparkline";
 import { msText, rpsText } from "@/ui/format/number";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { Dot, Skeleton } from "@/ui/primitives/basic";
+import { useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { useSignalStale } from "@/ui/states/Stale";
 import { kpiWindowText } from "./kpi-window";
 import { viewErrorCode } from "@/lib/view-error";
@@ -22,6 +23,7 @@ export function KpiCards({ brief, pending, error }: { brief?: OverviewBrief; pen
   const text = usePhraseText();
   const sloStale = useSignalStale("slo");
   const snapshotStale = useSignalStale("k8s");
+  const noTelemetry = useNoTelemetry();
   const shown = (k: BriefKPI): [string, string] => {
     if (k.value === null) return ["—", ""];
     switch (k.unit) {
@@ -58,7 +60,7 @@ export function KpiCards({ brief, pending, error }: { brief?: OverviewBrief; pen
                     {unit && <small>{unit}</small>}
                   </div>
                 </div>
-                <p>{stale ?? text(k.note)}</p>
+                <p>{noTelemetry && key !== "risk" ? t.ui.states.noTelemetryShort : (stale ?? text(k.note))}</p>
                 <div className={stale ? "stale-body" : undefined}>
                   <Sparkline values={k.series.filter((v): v is number => v !== null)} tone={tone} />
                 </div>

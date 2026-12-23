@@ -42,6 +42,7 @@ func Load() (AppConfig, error) {
 	if err != nil {
 		return AppConfig{}, withEnvKeys(err)
 	}
+	cfg.Bootstrap = cfg.Bootstrap.trimmed()
 	if err := cfg.validate(); err != nil {
 		return AppConfig{}, err
 	}
@@ -111,6 +112,7 @@ func (c AppConfig) validate() error {
 	}
 	errs = append(errs, c.Session.validate()...)
 	errs = append(errs, c.MCP.validateOAuth()...)
+	errs = append(errs, c.Bootstrap.validate()...)
 	if !c.OIDC.Enabled() {
 		return errors.Join(errs...)
 	}

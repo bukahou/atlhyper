@@ -22,6 +22,7 @@ import { Locked } from "./Locked";
 import { ConnectionLost, momentText } from "./Connection";
 import { LoadFailed, useFailureReason } from "./LoadFailed";
 import { NoMatch } from "./NoMatch";
+import { NoTelemetry, useNoTelemetry } from "./NoTelemetry";
 import { StaleMark, useSignalNever } from "./Stale";
 import { NoCluster } from "./NoCluster";
 
@@ -56,6 +57,7 @@ function QueryStates<T>({ query, need, requireCluster = false, isEmpty, empty, o
   const down = useConnectionStore((st) => st.down);
   const reason = useFailureReason(query.error);
   const never = useSignalNever(signal);
+  const noTelemetry = useNoTelemetry() && signal !== undefined && signal !== "k8s";
   if (need && !can(need)) return <div className="card-bd"><Locked need={need} /></div>;
 
   const data = query.data;
@@ -75,6 +77,8 @@ function QueryStates<T>({ query, need, requireCluster = false, isEmpty, empty, o
 
   if (state === "no-cluster") return <div className="card-bd"><NoCluster /></div>;
   if (state === "cluster-unknown") return <div className="card-bd"><ConnectionLost title={s.connection.clusterUnknown} /></div>;
+  // 没有装遥测：节点的 CPU、内存照样有（metrics-server），有内容就照常画；别的信号一律写没有装
+  if (noTelemetry && (signal !== "metrics" || state === "error" || state === "empty")) return <NoTelemetry />;
   if (state === "error") return <LoadFailed query={query} />;
   if (state === "loading" || data === undefined) {
     return (

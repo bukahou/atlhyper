@@ -84,7 +84,7 @@ func freshnessOf(snap *cluster.ClusterSnapshot, now time.Time, usual loggap.Base
 		e := f.EarliestAt.UTC().Format(time.RFC3339)
 		earliest = &e
 	}
-	return &model.FreshnessResponse{
+	resp := &model.FreshnessResponse{
 		EarliestAt: earliest,
 		Signals: []model.SignalFreshnessItem{
 			metrics,
@@ -96,6 +96,14 @@ func freshnessOf(snap *cluster.ClusterSnapshot, now time.Time, usual loggap.Base
 		CollectorHealthy: collectorHealthy,
 		Headline:         headline,
 	}
+	if snap.TelemetryNotInstalled() {
+		for i := range resp.Signals {
+			if s := &resp.Signals[i]; s.Signal != k8s.Signal {
+				s.Status = model.FreshnessNotInstalled
+			}
+		}
+	}
+	return resp
 }
 
 // latestSLOTraffic SLO 时序里最近一个有请求的点；没有时为零值（absent）

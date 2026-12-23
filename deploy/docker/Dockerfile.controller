@@ -45,7 +45,7 @@ RUN go build -ldflags="-s -w -X AtlHyper/common/buildinfo.version=${VERSION} -X 
 # -----------------------------------------------------------------------------
 # Stage 2: Runtime
 # -----------------------------------------------------------------------------
-FROM alpine:3.19
+FROM alpine:3.24
 
 LABEL maintainer="AtlHyper Team"
 LABEL description="AtlHyper Controller - Kubernetes Monitoring Platform API"
@@ -64,7 +64,11 @@ WORKDIR /app
 COPY --from=builder /app/atlhyper-controller .
 
 # 数据目录：主控默认库路径 data/master.db（相对工作目录）落在这里，持久卷挂到这里（与 config.DefaultDBPath 一致，config 包的测试核对）
-RUN mkdir -p /app/data && chmod +x ./atlhyper-controller
+RUN mkdir -p /app/data && chown 10001:10001 /app/data && chmod +x ./atlhyper-controller
+
+# 用普通用户运行。写数字：K8s 的 runAsNonRoot 认不出名字是不是 root。
+# 挂持久卷时卷要让这个用户写得进：K8s 里给 Pod 设 fsGroup: 10001
+USER 10001:10001
 
 # 健康检查
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \

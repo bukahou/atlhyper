@@ -13,7 +13,8 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { ConnectionBanner } from "@/ui/states/Connection";
 import { NoClusterPage } from "@/ui/states/NoCluster";
-import { needsCluster } from "./nav";
+import { NoTelemetryPage, useNoTelemetry } from "@/ui/states/NoTelemetry";
+import { needsCluster, needsTelemetry } from "./nav";
 import { Palette } from "./Palette";
 
 /** 正文的锚点（跳到正文） */
@@ -27,6 +28,7 @@ export function Shell({ children }: { children: ReactNode }) {
   // 集群列表取到了、一个都没有：每一块各说一遍不如整页说一次
   const { hasCluster, listLoaded } = useCurrentCluster();
   const noCluster = listLoaded && !hasCluster && needsCluster(pathname);
+  const noTelemetry = useNoTelemetry() && needsTelemetry(pathname);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -70,7 +72,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <ConnectionBanner />
         <RangeRetentionNote />
         <NarrowRangeBar />
-        <div id={CONTENT} tabIndex={-1}>{noCluster ? <NoClusterPage /> : children}</div>
+        <div id={CONTENT} tabIndex={-1}>{noCluster ? <NoClusterPage /> : noTelemetry ? <NoTelemetryPage /> : children}</div>
       </div>
       {palette && <Palette onClose={() => setPalette(false)} />}
     </div>

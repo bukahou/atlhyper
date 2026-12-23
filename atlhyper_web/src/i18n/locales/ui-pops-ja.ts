@@ -13,6 +13,7 @@ export const popsJa: typeof popsZh = {
   freshTitle: "データの鮮度",
   signals: { metrics: "メトリクス", traces: "トレース", logs: "ログ", slo: "SLO", k8s: "K8s リソース" },
   freshNever: "まだデータなし",
+  notInstalled: "未導入",
   clockAhead: "データの時刻が現在より後です（データ源の時計のずれ）",
   quiet: "新しいデータなし（リクエストなし）",
   freshFailed: "最新の状態を今は取得できないため、以下の各項目の更新状況は不明です。",

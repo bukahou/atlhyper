@@ -20,6 +20,7 @@ import { Card, PageHeader } from "@/ui/primitives/layout";
 import { PlanList } from "@/ui/plans/PlanList";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { useCrumbs } from "@/ui/shell/crumbs";
+import { NoTelemetry, useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { Locked } from "@/ui/states/Locked";
 import { paths } from "@/ui/paths";
@@ -42,6 +43,7 @@ export default function CapacityPage() {
   const forecasts = useQuery(capacityForecastsQuery(clusterId, real));
   const rightsizing = useQuery(capacityRightsizingQuery(clusterId, real));
   const insight = useQuery(insightQuery("capacity", clusterId, "", real));
+  const noTelemetry = useNoTelemetry();
   const [pickedKey, setPickedKey] = useState("");
 
   const list = forecasts.data;
@@ -67,6 +69,7 @@ export default function CapacityPage() {
       <InfraTabs on="capacity" />
       <PageHeader className="c12" title={s.title} desc={s.desc} />
       <InsightLine query={insight} />
+      {noTelemetry && <p className="c12 xs mut2">{s.noTelemetry}</p>}
       <BlockBoundary card="c12"><CapacityStats list={list} error={forecasts.error} /></BlockBoundary>
       <BlockBoundary card="c7">
         <ForecastChartCard item={item} list={forecasts} detail={detail} loading={!ready || forecasts.isPending} />
@@ -77,9 +80,14 @@ export default function CapacityPage() {
         </QueryBlock>
       </Card>
       <Card title={s.rightsizing.title} aside={params && <span>{fill(s.rightsizing.aside, { days: params.usageWindowDays })}</span>} className="c12">
-        <QueryBlock query={rightsizing} requireCluster>
-          {(d) => <RightsizingTable data={d} />}
-        </QueryBlock>
+        {/* 实际用量来自采集器抓的 kubelet 统计 */}
+        {noTelemetry ? (
+          <NoTelemetry />
+        ) : (
+          <QueryBlock query={rightsizing} requireCluster>
+            {(d) => <RightsizingTable data={d} />}
+          </QueryBlock>
+        )}
       </Card>
       <Card title={s.plans.title} aside={<span>{s.plans.aside}</span>} className="c12">
         {ready && !can("commands.read") ? (

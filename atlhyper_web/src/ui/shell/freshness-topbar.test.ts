@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { uiZh } from "@/i18n/locales/ui-zh";
 import { uiJa } from "@/i18n/locales/ui-ja";
 
-type Status = "live" | "idle" | "stale" | "absent" | "clock_skew" | "silent";
+type Status = "live" | "idle" | "stale" | "absent" | "clock_skew" | "silent" | "not_installed";
 const state = vi.hoisted(() => ({ ja: false, isError: false, data: undefined as unknown }));
 
 vi.mock("@/i18n/context", async () => {
@@ -68,6 +68,16 @@ describe.each([false, true])("顶栏与弹层（日文 %s）", (ja) => {
     expect(p).toContain(text.pops.freshFailed);
     expect(p).toContain(text.pops.collectorUnknown);
     expect(p).not.toContain(`<em>${text.pops.collectorUp}</em>`);
+  });
+  it("没有装遥测：各信号与采集写没有装，不标黄标红；K8s 照常", () => {
+    state.ja = ja;
+    state.data = { ...freshness("live", ["metrics", "traces", "logs", "slo"].map((signal) => ({ signal, status: "not_installed" as const }))), collectorHealthy: false };
+    const p = pop();
+    expect(p.split(text.pops.notInstalled).length - 1).toBe(5);
+    expect(p).not.toContain("dot warn");
+    expect(p).not.toContain("dot crit");
+    expect(p).not.toContain(`<em>${text.pops.collectorDown}</em>`);
+    expect(p).not.toContain(`<em>${text.pops.freshNever}</em>`);
   });
   it("请求失败：各信号行也写未知，不按上一次的结果给绿点与「多久前」", () => {
     state.ja = ja;

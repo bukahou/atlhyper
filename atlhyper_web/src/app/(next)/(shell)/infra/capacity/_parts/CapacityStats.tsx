@@ -10,12 +10,14 @@ import { formatBytes } from "@/lib/format";
 import { fill } from "@/ui/format/template";
 import { forecastLabel } from "@/ui/capacity/capacity-text";
 import { Stat } from "@/ui/primitives/layout";
+import { useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { PendingStats } from "@/ui/states/PendingStats";
 
 export function CapacityStats({ list, error }: { list: CapacityForecastList | undefined; error?: unknown }) {
   const { t } = useI18n();
   const s = t.ui.capacity;
   const st = s.stats;
+  const notComparable = useNoTelemetry() ? t.ui.states.noTelemetryShort : st.notComparableNote;
   if (!list) return <PendingStats labels={[st.first, st.requested, st.over, st.under]} error={error} />;
   const sum = list.summary;
   const firstItem = sum.first ? list.items.find((it) => it.key === sum.first!.key) : undefined;
@@ -42,8 +44,8 @@ export function CapacityStats({ list, error }: { list: CapacityForecastList | un
       {sum.compared === 0 ? (
         // 实际用量还没采到：两项都是「还比不了」，不是「没有」
         <>
-          <Stat label={st.over} value={st.notComparable} note={st.notComparableNote} />
-          <Stat label={st.under} value={st.notComparable} note={st.notComparableNote} />
+          <Stat label={st.over} value={st.notComparable} note={notComparable} />
+          <Stat label={st.under} value={st.notComparable} note={notComparable} />
         </>
       ) : (
         <>

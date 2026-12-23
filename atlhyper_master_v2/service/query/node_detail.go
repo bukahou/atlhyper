@@ -15,16 +15,16 @@ func (q *OTelQuery) GetNodeDetail(ctx context.Context, clusterID, nodeName strin
 	if err != nil {
 		return nil, err
 	}
-	if snap == nil || snap.OTel == nil || snap.OTel.MetricsNodes == nil {
+	readings := nodeReadings(snap)
+	if readings == nil {
 		return nil, model.ErrSnapshotNotReady
 	}
-	for i := range snap.OTel.MetricsNodes {
-		nm := &snap.OTel.MetricsNodes[i]
+	for i := range readings {
+		nm := &readings[i]
 		if nm.NodeName != nodeName {
 			continue
 		}
-		views := []model.NodeMetricsView{nodeMetricsView(nm)}
-		fillNodeRows(views, snap)
+		views := buildNodeViews(snap, readings[i:i+1])
 		return &model.NodeDetailView{Node: views[0], System: nodeSystem(snap, nodeName, nm.Uptime), Baselines: q.nodeBaselines(clusterID, nodeName)}, nil
 	}
 	return nil, nil

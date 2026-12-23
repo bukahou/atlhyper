@@ -1,0 +1,15 @@
+{{- if and .Values.telemetry.enabled .Values.nodeExporter.enabled }}
+# 采集器按这个 Service 找到每台节点上的那一个
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "atlhyper.fullname" . }}-node-exporter
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . "node-exporter") | nindent 4 }}
+spec:
+  type: ClusterIP
+  clusterIP: None
+  selector: {{- include "atlhyper.selectorLabels" (list . "node-exporter") | nindent 4 }}
+  ports:
+    - { name: metrics, port: 9100, targetPort: metrics }
+{{- end }}
