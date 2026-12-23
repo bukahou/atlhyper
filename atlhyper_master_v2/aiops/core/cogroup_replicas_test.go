@@ -111,7 +111,7 @@ func TestCoGroups_ReplicaRuleSurvivesRestart(t *testing.T) {
 	if d == nil || d.CoGroup == nil || d.CoGroup.ID != "inc-1" || d.CoGroup.Kind != model.CoGroupKindReplicas {
 		t.Fatalf("重启前开立的与重启后开立的同规则事件成组：%+v", d)
 	}
-	want := cogroup.ReplicaRule("shop", aiops.SignalContainerCrash, "OOMKilled", "cache")
+	want := cogroup.ReplicaRule("shop", "StoreCluster", aiops.SignalContainerCrash, "OOMKilled", "cache")
 	if len(*members) != 2 || (*members)[0].Rule != want {
 		t.Errorf("组成时发给订阅者，带完整规则：%+v", *members)
 	}
@@ -134,5 +134,49 @@ func TestCoGroups_ReplicaRuleSurvivesRestart(t *testing.T) {
 	again.OnTransition(ctx, podCrashCreated("inc-4", "cache-2", now.Add(time.Minute)), nil)
 	if d, _ := again.GetIncidentDetail(ctx, "inc-4"); d == nil || d.CoGroup == nil || d.CoGroup.ID != "inc-1" || d.CoGroup.Size != 3 {
 		t.Errorf("再重启后窗口内同规则的加入原来的组：%+v", d)
+	}
+}
+
+// 只有同一个工作负载的副本才算「同一组副本」：两个不相干的工作负载容器碰巧都叫 app、都内存撑满，各是各的事；
+// 由自定义资源管着的副本各是各的主体，按管它们的资源种类认；没有人管的 Pod 认不出是不是一组，不归
+func TestCoGroups_ReplicasOfSameWorkloadOnly(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	owned := func(kind string) cluster.PodSummary { return cluster.PodSummary{Namespace: "shop", OwnerKind: kind} }
+	for _, c := range []struct {
+		name     string
+		owners   [2]cluster.PodSummary
+		subjects [2]string // 空 = 主体就是那个 Pod
+		want     int
+	}{
+		{"两个 Deployment", [2]cluster.PodSummary{owned("ReplicaSet"), owned("ReplicaSet")}, [2]string{"shop/deployment/cart", "shop/deployment/report"}, 0},
+		{"Deployment 与 StatefulSet", [2]cluster.PodSummary{owned("ReplicaSet"), owned("StatefulSet")}, [2]string{"shop/deployment/cart", "shop/statefulset/queue"}, 0},
+		{"同一种自定义资源管的两个副本", [2]cluster.PodSummary{owned("StoreCluster"), owned("StoreCluster")}, [2]string{}, 2},
+		{"不同的自定义资源管的", [2]cluster.PodSummary{owned("StoreCluster"), owned("QueueCluster")}, [2]string{}, 0},
+		{"没有人管的两个 Pod", [2]cluster.PodSummary{owned(""), owned("")}, [2]string{}, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := newIncidentEngine(openIncidentRepo(t))
+			e.coGroups = cogroup.NewTracker()
+			grouped, snap := 0, &cluster.ClusterSnapshot{}
+			e.SubscribeCoGroups(func(aiops.IncidentCoGroupMember) { grouped++ })
+			var changes []aiops.IncidentTransition
+			for i, pod := range []string{"one-0", "two-0"} {
+				p := killedPod(pod, "app")
+				p.Summary.OwnerKind = c.owners[i].OwnerKind
+				snap.Pods = append(snap.Pods, p)
+				tr := podCrashCreated("inc-"+pod, pod, now.Add(time.Duration(i)*time.Minute))
+				if c.subjects[i] != "" {
+					tr.SubjectKey = c.subjects[i]
+				}
+				changes = append(changes, tr)
+			}
+			e.store = replicaSnapStore{snap: snap}
+			for _, tr := range changes {
+				e.OnTransition(e.bgCtx, tr, nil)
+			}
+			if grouped != c.want {
+				t.Errorf("归进一组 %d 起，应为 %d", grouped, c.want)
+			}
+		})
 	}
 }

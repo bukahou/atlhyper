@@ -115,13 +115,13 @@ func AnchorOf(rule, subject string) bool {
 	return ok && subject == aiops.EntityKey("", "node", node)
 }
 
-// ReplicaRule 风险状态机开的事件按「同一组副本先后出同样的事」归组的规则：命名空间、信号、原因、容器名；
-// 认不出信号或容器名时为空串（不归组）
-func ReplicaRule(namespace, signal, reason, container string) string {
-	if signal == "" || container == "" {
+// ReplicaRule 风险状态机开的事件按「同一组副本先后出同样的事」归组的规则：命名空间、是谁的副本、信号、原因、容器名；
+// 认不出是谁的副本、信号或容器名时为空串（不归组）
+func ReplicaRule(namespace, owner, signal, reason, container string) string {
+	if owner == "" || signal == "" || container == "" {
 		return ""
 	}
-	return replicaPrefix + namespace + "/" + signal + "/" + reason + "/" + container
+	return replicaPrefix + namespace + "/" + owner + "/" + signal + "/" + reason + "/" + container
 }
 
 // RestoredReplicaRule 规则落库之前归进副本组的事件重启后放回时的规则：只认得出是副本组（通知照副本组写）。

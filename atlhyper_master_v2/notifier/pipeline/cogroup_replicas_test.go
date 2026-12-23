@@ -13,7 +13,7 @@ import (
 func (h *harness) replicaMember(member, group string) {
 	h.t.Helper()
 	h.p.process(submission{coMember: &coMemberUpdate{member: alert.IncidentFingerprint(member), group: alert.CoGroupFingerprint(group),
-		representative: group, subject: "shop/pod/" + member, rule: cogroup.ReplicaRule("shop", "container_crash", "OOMKilled", "cache")}})
+		representative: group, subject: "shop/pod/" + member, rule: cogroup.ReplicaRule("shop", "StoreCluster", "container_crash", "OOMKilled", "cache")}})
 }
 
 // podCrashAlert 状态机开的「容器被结束」事件的告警
