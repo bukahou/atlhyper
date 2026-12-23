@@ -83,6 +83,18 @@ func TestOpenMainDatabase_ReadOnlyDirectoryRefused(t *testing.T) {
 	}
 }
 
+// 库的路径按工作目录写的（镜像里默认就是 data/master.db）：说明里写绝对路径，照着就能找到
+func TestOpenMainDatabase_ReadOnlyFileNamesAbsolutePath(t *testing.T) {
+	path := existingDataDir(t)
+	if err := os.Chmod(path, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(filepath.Dir(filepath.Dir(path)))
+	relative := filepath.Join(filepath.Base(filepath.Dir(path)), filepath.Base(path))
+	_, err := openMainDBForTest(t, mainDBConfig(relative, mainDBKeyA))
+	wantExplained(t, err, path)
+}
+
 // 只有复发日志库写不进：同样启动失败
 func TestOpenRecurrenceJournal_ReadOnlyFileRefused(t *testing.T) {
 	path := existingDataDir(t)

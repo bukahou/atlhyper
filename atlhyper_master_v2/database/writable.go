@@ -82,6 +82,9 @@ func explainNotWritable(path string, err error) error {
 	if !denied {
 		return err
 	}
+	if absolute, absErr := filepath.Abs(path); absErr == nil {
+		path = absolute
+	}
 	return &notWritableError{path: path, cause: err}
 }
 
