@@ -59,6 +59,7 @@ type engine struct {
 	// telemetry 监控数据断没断（通知那一侧读同一份）；nil = 不判
 	telemetry *telemetrygap.Memory
 	sustained *sustained.Tracker // 各服务比平时差、一直没好的（sustained.go）；nil = 不判
+	amounts   windowAmounts      // 入口与日志最近一阵的合计：看是不是在好转（easing.go）
 	// memoryKills 各工作负载上一次因为内存撑满被终止告诉人是什么时候（memory_kill.go）
 	memoryKills memoryKills
 
@@ -209,6 +210,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 	// 正在被删除的 Pod：没就绪 / 不在运行的原因写成正在被删除（异常照报）
 	baseline.MarkPodDeletion(results, snap)
 
+	e.amounts.observe(clusterID, otel, e.clockNow())
 	worse := e.observeSustained(clusterID, snap, graph, targets, telemetry, keepOpen)
 	e.cacheAnomalies(clusterID, results, worse)
 	if len(results) > 0 || e.watchesPlatform(snap) {
