@@ -3,9 +3,9 @@ name: atlhyper
 description: SRE platform for Kubernetes - incidents with a fault chain, built from metrics, traces, logs, SLOs, changes and cluster state
 type: application
 version: 0.1.0
-# 三个 AtlHyper 镜像默认用的标签（image.tag 与各组件的 image.tag 都没给时）。
-# 空 = 还没有定下默认版本，安装时必须给 image.tag；⛔ 不写 latest（升级、重装拿到的不是同一个东西）
-appVersion: ""
+# 正式版本号，只写在这一处：三个 AtlHyper 镜像默认用的标签；合进 main 后发布流水线给三个镜像打上它（tools/releaseplan）。
+# 发过的版本不会被改，发新的要换一个没用过的号；⛔ 不写 latest（升级、重装拿到的不是同一个东西）
+appVersion: "v3.0.0"
 # 用到的接口里最晚稳定的是 autoscaling/v2（1.23）
 kubeVersion: ">=1.23.0-0"
 home: https://github.com/bukahou/atlhyper

@@ -250,11 +250,10 @@ git clone https://github.com/bukahou/atlhyper.git && cd atlhyper
 
 helm install atlhyper ./deploy/helm/atlhyper \
   --namespace atlhyper --create-namespace \
-  --set clusterId=my-cluster \
-  --set image.tag=<tag>
+  --set clusterId=my-cluster
 ```
 
-`clusterId` は AtlHyper でのこのクラスターの名前です。`image.tag` は [controller](https://hub.docker.com/r/bukahou/atlhyper-controller/tags)、[web](https://hub.docker.com/r/bukahou/atlhyper-web/tags)、[agent](https://hub.docker.com/r/bukahou/atlhyper-agent/tags) イメージの公開済みタグです。イメージは該当部分に変更があったときだけ公開されます。3 つのタグが異なる場合は `controller.imageTag`、`web.imageTag`、`agent.imageTag` を個別に指定します。
+`clusterId` は AtlHyper でのこのクラスターの名前です。イメージには、チャートに書かれた正式バージョン（`Chart.yaml` の `appVersion`）を使います。別のビルドを使う場合は、`image.tag` に [controller](https://hub.docker.com/r/bukahou/atlhyper-controller/tags)、[web](https://hub.docker.com/r/bukahou/atlhyper-web/tags)、[agent](https://hub.docker.com/r/bukahou/atlhyper-agent/tags) イメージの公開済みタグを指定します。3 つのタグが異なる場合は `controller.imageTag`、`web.imageTag`、`agent.imageTag` を個別に指定します。
 
 Web UI を開き、`admin` と生成されたパスワードでサインインします。
 
@@ -295,8 +294,11 @@ Master は動いたままで構いません。バックアップにはユーザ�
 **アップグレード**
 
 ```bash
-helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values --set image.tag=<new-tag>
+git pull
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values
 ```
+
+`git pull` のあとは、チャートが新しいバージョンを使います。自分で `image.tag` を指定した場合はその値が残るため、`--set image.tag=<new-tag>` を付けるか、`--set image.tag=` でチャートのバージョンに戻してください。
 
 キーとボリュームは変わりません。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名（ボリュームと Secret の名前に使われます）、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse ボリュームのサイズと StorageClass。
 
