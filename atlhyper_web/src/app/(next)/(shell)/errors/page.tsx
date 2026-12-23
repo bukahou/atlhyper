@@ -107,7 +107,7 @@ export default function ErrorsPage() {
           },
         ]}
       />
-      <QueryBlock signal="traces" query={list} requireCluster>
+      <QueryBlock signal="traces" query={list} range={range} requireCluster>
         {(l) => <ErrorsBody list={l} onClearFilters={state || cls || service || env !== null ? clear : undefined} keepRange={keepRange} onShowClient={cls === "client" ? undefined : () => setCls("client")} />}
       </QueryBlock>
     </main>

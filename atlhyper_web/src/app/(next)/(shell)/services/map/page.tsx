@@ -57,7 +57,7 @@ export default function ServiceMapPage() {
       />
       <InsightLine query={insight} />
       <Card className="c12 mapcard">
-        <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.nodes.length === 0} empty={g.empty}>
+        <QueryBlock signal="traces" query={query} range={range} requireCluster isEmpty={(d) => d.nodes.length === 0} empty={g.empty}>
           {(d) => (
             <>
               <MapCanvas graph={d} selected={selected} onSelect={setPicked} highlight={highlight} />

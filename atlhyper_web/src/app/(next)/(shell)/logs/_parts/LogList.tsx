@@ -18,6 +18,7 @@ import { listHint, rowTimes } from "@/ui/logs/list-hint";
 import { logLevelTone } from "@/ui/logs/log-level";
 import { Kv } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
+import type { UiRange } from "@/ui/hooks/useUiRange";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
 function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onToggle: () => void; withDate: boolean }) {
@@ -71,8 +72,11 @@ export function LogList({
   onResume,
   withDate,
   onClearFilters,
+  range,
 }: {
   query: UseInfiniteQueryResult<Pages>;
+  /** 查的是哪段时间（等久了写明有多长） */
+  range: UiRange;
   paused: string | null;
   waiting: boolean;
   onPause: () => void;
@@ -121,7 +125,7 @@ export function LogList({
           <Skeleton width="80%" />
         </div>
       ) : (
-        <QueryBlock signal="logs" query={query} requireCluster isEmpty={(d) => d.pages[0].logs.length === 0} empty={s.list.empty} onClearFilters={onClearFilters}>
+        <QueryBlock signal="logs" query={query} range={range} requireCluster isEmpty={(d) => d.pages[0].logs.length === 0} empty={s.list.empty} onClearFilters={onClearFilters}>
           {() => (
             <>
               {rows.map((e, i) => {

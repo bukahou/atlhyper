@@ -88,7 +88,7 @@ export default function AIAppsPage() {
         </>
       ) : (
         <section className="card c12">
-          <QueryBlock query={uses} requireCluster>
+          <QueryBlock query={uses} range={range} requireCluster>
             {() => null}
           </QueryBlock>
         </section>

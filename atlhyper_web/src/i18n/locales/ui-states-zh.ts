@@ -12,6 +12,7 @@ export const statesZh = {
   moreRows: "另外 {n} 个",
   fewerRows: "收起",
   loading: "加载中",
+  loadingRange: "正在查 {span}的数据，时间范围长的要多等几秒",
   loadFailed: "这一块没取到数据",
   // 收到的内容和这一版网页对不上（主控与网页一个换了新版、一个还没换）
   unreadable: "收到的内容和这一页对不上，多半是 AtlHyper 正在更新。更新完会自己恢复，也可以重试。",
