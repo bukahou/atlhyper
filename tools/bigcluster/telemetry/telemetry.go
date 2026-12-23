@@ -1,0 +1,83 @@
+// Package telemetry 造主控收到的遥测（快照里的 otel 一段）：没有 ClickHouse 时 Agent 不带这一段，
+// 量主控处理服务统计要花多少时，把它接在 Agent 推来的快照后面。
+package telemetry
+
+import (
+	"fmt"
+	"math"
+	"time"
+
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
+	"AtlHyper/tools/bigcluster/world"
+)
+
+const (
+	seriesPoints  = 60 // 每条曲线：每分钟一点，最近一小时
+	opsPerService = 8
+	callsPerNode  = 3 // 每个服务调几个下游
+	environment   = "prod"
+)
+
+// Build 有 services 个服务在报链路时的遥测：服务统计、操作、拓扑、各条曲线、节点指标
+func Build(w *world.World, services int, now time.Time) *cluster.OTelSnapshot {
+	names := w.ServiceNames(services)
+	out := &cluster.OTelSnapshot{TotalServices: len(names), HealthyServices: len(names), AvgSuccessRate: 0.999, MonitoredNodes: w.Size.Nodes,
+		APMTopology: &apm.Topology{CallerSide: true, CallerK8s: true}, Freshness: &cluster.SignalFreshness{MetricsAt: now, TracesAt: now, LogsAt: now}}
+	id := func(s world.ServiceName) string { return s.Namespace + "/" + s.Name + "@" + environment }
+	for i, s := range names {
+		load := wave(i, now)
+		out.APMServices = append(out.APMServices, apm.APMService{Namespace: s.Namespace, Name: s.Name, Environment: environment, K8sNamespace: s.Namespace, WorkloadKind: s.Kind, WorkloadName: s.Name,
+			SpanCount: int64(18000 * load), ErrorCount: int64(9 * load), SuccessRate: 0.9995, AvgDurationMs: 12 * load, P50Ms: 9 * load, P95Ms: 40 * load, P99Ms: 90 * load, RPS: 20 * load, LatestSpanUnixNano: now.UnixNano(), LatestSlowUnixNano: now.UnixNano()})
+		out.ServiceWorkloads = append(out.ServiceWorkloads, apm.ServiceWorkload{Namespace: s.Namespace, Service: s.Name, Environment: environment, K8sNamespace: s.Namespace, Workload: s.Name, LastSeen: now})
+		for op := range opsPerService {
+			out.APMOperations = append(out.APMOperations, apm.OperationStats{ServiceName: s.Name, Namespace: s.Namespace, Environment: environment, OperationName: fmt.Sprintf("GET /api/v1/%s/items/%d", s.Name, op), SpanCount: 2000, SuccessRate: 0.999, AvgDurationMs: 11.25, P50Ms: 8.75})
+		}
+		out.APMTopology.Nodes = append(out.APMTopology.Nodes, apm.TopologyNode{Id: id(s), Name: s.Name, Namespace: s.Namespace, Environment: environment, Type: "service", RPS: 20 * load, SuccessRate: 0.9995, P95Ms: 40 * load, P99Ms: 90 * load})
+		series := cluster.APMServiceTimeSeries{ServiceName: s.Name, Namespace: s.Namespace, Environment: environment}
+		for p := range seriesPoints {
+			at := now.Truncate(time.Minute).Add(time.Duration(p-seriesPoints) * time.Minute)
+			v := wave(i, at)
+			series.Points = append(series.Points, cluster.APMTimePoint{Timestamp: at, RPS: 20 * v, SuccessRate: 0.9995, AvgMs: 12 * v, P50Ms: 9 * v, P95Ms: 40 * v, P99Ms: 90 * v, ErrorCount: 9})
+		}
+		out.APMTimeSeries = append(out.APMTimeSeries, series)
+		for c := 1; c <= callsPerNode && len(names) > callsPerNode; c++ {
+			callee := names[(i*callsPerNode+c)%len(names)]
+			if callee == s {
+				continue
+			}
+			out.APMTopology.Edges = append(out.APMTopology.Edges, apm.TopologyEdge{Source: id(s), Target: id(callee), CallCount: 6000, RPS: 6.5 * load, AvgMs: 11.5 * load, P95Ms: 38.25 * load, ErrorRate: 0.0005, TimeSharePct: 22.5})
+			out.APMTopology.CallerEdges = append(out.APMTopology.CallerEdges, apm.CallerEdge{Namespace: s.Namespace, Service: s.Name, Environment: environment, K8sNamespace: s.Namespace, PeerHost: callee.Name + "." + callee.Namespace + ".svc.cluster.local", Calls: 6000, Errors: 3})
+			edge := cluster.APMEdgeTimeSeries{Source: id(s), Target: id(callee)}
+			for _, p := range series.Points {
+				edge.Points = append(edge.Points, cluster.APMEdgePoint{Timestamp: p.Timestamp, RPS: p.RPS / 3, AvgMs: p.AvgMs, P95Ms: p.P95Ms, ErrorRate: 0.0005})
+			}
+			out.APMEdgeSeries = append(out.APMEdgeSeries, edge)
+		}
+	}
+	for i := range w.Size.Nodes {
+		out.MetricsNodes = append(out.MetricsNodes, nodeMetrics(i, now))
+		series := cluster.NodeMetricsTimeSeries{NodeName: world.NodeName(i)}
+		for p := range seriesPoints {
+			v := wave(i, now.Add(time.Duration(p-seriesPoints)*time.Minute))
+			series.Points = append(series.Points, cluster.NodeMetricsPoint{Timestamp: now.Truncate(time.Minute).Add(time.Duration(p-seriesPoints) * time.Minute), CPUPct: 30 * v, UserPct: 20 * v, SystemPct: 8 * v, Load1: 2 * v, Load5: 2 * v, Load15: 2 * v, MemPct: 55 * v, DiskPct: 41.5, DiskReadBps: 1e5 * v, DiskWriteBps: 3e5 * v, DiskIOUtilPct: 4 * v})
+		}
+		out.NodeMetricsSeries = append(out.NodeMetricsSeries, series)
+	}
+	return out
+}
+
+func nodeMetrics(i int, now time.Time) metrics.NodeMetrics {
+	v := wave(i, now)
+	return metrics.NodeMetrics{NodeName: world.NodeName(i), Timestamp: now, Kernel: "6.8.0-45-generic", Uptime: 5000000,
+		CPU:      metrics.NodeCPU{UsagePct: 30 * v, UserPct: 20 * v, SystemPct: 8 * v, Load1: 2 * v, Load5: 2 * v, Load15: 2 * v, Cores: 8},
+		Memory:   metrics.NodeMemory{TotalBytes: 32 << 30, AvailableBytes: 14 << 30, FreeBytes: 6 << 30, UsagePct: 55 * v},
+		Disks:    []metrics.NodeDisk{{Device: "nvme0n1", MountPoint: "/", FSType: "ext4", TotalBytes: 200 << 30, AvailBytes: 117 << 30, UsagePct: 41.5, ReadIOPS: 12 * v, WriteIOPS: 90 * v, IOUtilPct: 4 * v}},
+		Networks: []metrics.NodeNetwork{{Interface: "eth0", Up: true, SpeedBps: 1e10, MTU: 1500}}}
+}
+
+// wave 每个服务自己的起伏（±20%），不会被判成异常
+func wave(i int, at time.Time) float64 {
+	return 1 + 0.2*math.Sin(float64(at.Unix())/900+float64(i))
+}
