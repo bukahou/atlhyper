@@ -38,7 +38,7 @@ export const sloZh = {
     availability: "可用性 · {target}",
     p95: "P95 · {target}",
     budget: "错误预算还剩 · {target}",
-    empty: "还没有对外入口的数据。",
+    empty: "没有对外入口的请求数据。这些数据现在只能从 Cilium 的 Gateway API 取，安装时默认不取（collector.scrape.ciliumEnvoy）；别的网关还取不到，只有从外面探测的结果。",
   },
   budgetExhausted: "已用完",
   tooEarly: "数据还太少",

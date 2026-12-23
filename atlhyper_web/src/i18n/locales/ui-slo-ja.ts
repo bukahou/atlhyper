@@ -34,7 +34,7 @@ export const sloJa: typeof sloZh = {
     availability: "可用性 · {target}",
     p95: "P95 · {target}",
     budget: "エラーバジェット残り · {target}",
-    empty: "外部向けの入口のデータはまだありません。",
+    empty: "外部向けの入口のリクエストデータがありません。今のところ Cilium の Gateway API からだけ取得でき、インストール時の初期設定では取得しません（collector.scrape.ciliumEnvoy）。ほかのゲートウェイにはまだ対応しておらず、外部からの確認結果だけが見られます。",
   },
   budgetExhausted: "使い切り",
   tooEarly: "データ不足",
