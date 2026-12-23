@@ -143,13 +143,13 @@ func TestEnvSplit_LegacyConditionCountsAllKinds(t *testing.T) {
 	if err != nil || len(series.Buckets) != 2 || series.Buckets[0] != 2 || series.Buckets[1] != 4 {
 		t.Fatalf("回放按旧指纹：几个环境逐格相加：%+v err=%v", series, err)
 	}
-	if p := agent.calls[len(agent.calls)-1]; !p.Group || p.Namespace != "" || p.Env != nil || p.Limit != maxSuccessors {
+	if p := agent.lastGroup(); !p.Group || p.Namespace != "" || p.Env != nil || p.Limit != maxSuccessors {
 		t.Errorf("旧指纹不按命名空间与环境筛：%+v", p)
 	}
 	if _, err := s.ErrorCountSeries(ctx, "c1", Fingerprint(keyLibProd), t0.Add(-time.Hour), t0, 30*time.Minute); err != nil {
 		t.Fatal(err)
 	}
-	if p := agent.calls[len(agent.calls)-1]; p.Namespace != "shop" || p.Env == nil || *p.Env != "prod" || p.Limit != 1 {
+	if p := agent.lastGroup(); p.Namespace != "shop" || p.Env == nil || *p.Env != "prod" || p.Limit != 1 {
 		t.Errorf("新指纹按命名空间与环境精确到一种：%+v", p)
 	}
 
