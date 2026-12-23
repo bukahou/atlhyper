@@ -4,11 +4,17 @@
  * 根布局本身抛错时的兜底。
  *
  * 它会替换整个根布局，所以拿不到主题与语言的 Provider：
- * 这里不用 i18n、不用主题变量，文案中日双语写死（唯一的例外）。
+ * 不用主题变量；语言直接读存着的偏好（没选过按浏览器），字在 ROOT_TEXTS。
  */
+import { useSyncExternalStore } from "react";
+import { HTML_LANG, languagePreferenceStore } from "@/i18n/language-preference";
+import { ROOT_TEXTS } from "@/i18n/locales/root-texts";
+
 export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const language = useSyncExternalStore(languagePreferenceStore.subscribe, languagePreferenceStore.getSnapshot, languagePreferenceStore.getServerSnapshot);
+  const s = ROOT_TEXTS[language];
   return (
-    <html lang="zh">
+    <html lang={HTML_LANG[language]}>
       <body
         style={{
           margin: 0,
@@ -23,7 +29,7 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
           color: "#e2e8f0",
         }}
       >
-        <h2 style={{ margin: 0, fontSize: "20px" }}>页面出错了 / ページでエラーが発生しました</h2>
+        <h2 style={{ margin: 0, fontSize: "20px" }}>{s.crashed}</h2>
         <button
           onClick={reset}
           style={{
@@ -36,7 +42,7 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
             cursor: "pointer",
           }}
         >
-          重试 / 再試行
+          {s.retry}
         </button>
       </body>
     </html>

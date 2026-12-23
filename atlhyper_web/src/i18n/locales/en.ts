@@ -1,6 +1,5 @@
 /**
- * 英文文案的顶层：还没写齐，先不接进 i18n/index.ts（怎么接上见 ui-en.ts 开头）。
- * aiops、commands 两组里只写了页面用得到的键，其余键现在没有地方读，接上之前先从 types/i18n.ts 与中日两份里删掉。
+ * 英文文案的顶层。类型与中文同一个，少一条就编译不过。写法与用词见 ../glossary.ts。
  */
 import type { Translations } from "@/types/i18n";
 import { enIncidentDetail, enIncidentGrouping } from "./incident-en";
@@ -8,18 +7,7 @@ import { enNotifications } from "./notify-en";
 import { settingsGroupsEn } from "./settings-en";
 import { uiEn } from "./ui-en";
 
-/** 还没有英文的几组（都是设置页的） */
-export const PENDING_EN = [] as const satisfies readonly (keyof Translations)[];
-
-type AiErrorKey = Extract<keyof Translations["aiops"]["ai"], `error${string}`> | "analysisFailed" | "analysisInterrupted" | "budgetExhausted" | "budgetPeriods";
-
-type WrittenEn = Pick<Translations, "observeFailure" | "roles" | "clusterRegistry" | "serviceAccounts" | "notifications" | "aiSettingsPage" | "aiChatPage" | "githubPage"> & {
-  commands: Pick<Translations["commands"], "statuses" | "outcomeFailed" | "outcomeStillRunning" | "outcomeUnknown">;
-  aiops: Pick<Translations["aiops"], "severityLevel" | "detail" | "grouping"> & { ai: Pick<Translations["aiops"]["ai"], AiErrorKey> };
-  ui: typeof uiEn;
-};
-
-export const en: WrittenEn = {
+export const en: Translations = {
   observeFailure: {
     notConfigured: "This cluster’s Agent isn’t connected to ClickHouse, so traces, logs and metrics can’t be queried",
     invalidParams: "These filters aren’t valid. Change them and try again.",

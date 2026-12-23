@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
+import { LANGUAGE_NAMES, LANGUAGES } from "@/i18n/language-preference";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useAuthStore } from "@/store/authStore";
@@ -219,7 +220,7 @@ export function UserPop({ anchor, onClose }: PopProps) {
       <h3>{user ? `${user.displayName || user.username} · ${t.ui.levels.names[(user.role as 0 | 1 | 2 | 3) ?? 0]}` : `${t.ui.levels.guest} · ${t.ui.shell.notLoggedIn}`}</h3>
       <div className="pr">
         <span>{s.language}</span>
-        <Seg label={s.language} value={language} onChange={setLanguage} options={[{ value: "zh", label: "中文" }, { value: "ja", label: "日本語" }]} />
+        <Seg label={s.language} value={language} onChange={setLanguage} options={LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] }))} />
       </div>
       <div className="pr">
         <span>{s.theme}</span>

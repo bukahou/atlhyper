@@ -8,6 +8,8 @@ import { useFullTextOnHover } from "@/ui/hooks/useFullTextOnHover";
 import { useSessionExpiry } from "@/hooks/useSessionExpiry";
 import { paths } from "@/ui/paths";
 import { I18nProvider, useI18n } from "@/i18n/context";
+import { HTML_LANG } from "@/i18n/language-preference";
+import { ROOT_TEXTS } from "@/i18n/locales/root-texts";
 import { useSessionBootstrap } from "@/hooks/useSessionBootstrap";
 import { useUnreadableRecovery } from "@/hooks/useUnreadableRecovery";
 import { createQueryClient } from "@/queries/client";
@@ -19,11 +21,12 @@ function SessionBootstrap() {
   return null;
 }
 
-/** <html lang> 跟着界面语言走（根布局里不写死） */
+/** <html lang> 与网页描述跟着界面语言走（根布局里不知道是哪种） */
 function HtmlLang() {
   const { language } = useI18n();
   useEffect(() => {
-    document.documentElement.lang = language === "ja" ? "ja" : "zh-CN";
+    document.documentElement.lang = HTML_LANG[language];
+    document.querySelector('meta[name="description"]')?.setAttribute("content", ROOT_TEXTS[language].description);
   }, [language]);
   return null;
 }

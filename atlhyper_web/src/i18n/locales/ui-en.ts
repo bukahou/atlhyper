@@ -1,11 +1,5 @@
 /**
- * 界面的英文文案：还没写齐，这里只有写好的几组，没写的列在 PENDING_UI_EN。
- * 写齐之前不接进 i18n/index.ts，所以界面上选不到英文，也不会露出半截中文。
- *
- * 写齐后这样接上：
- * 1. 本文件的类型改成 UiTranslations，en.ts 的改成 Translations，删掉两个 PENDING（少一组就编译不过）
- * 2. types/common.ts 的 Language 加 "en"，i18n/index.ts 的 translations 加 en（漏了编译不过）
- * 3. language-preference.ts 认 "en"，ui/shell/pops.tsx 的语言开关加一项，app/providers.tsx 的 lang 属性加一种
+ * 界面的英文文案。类型与中文同一个，少一条就编译不过。写法与用词见 ../glossary.ts。
  */
 import type { UiTranslations } from "@/types/i18n-ui";
 import { codeEn } from "./ui-code-en";
@@ -47,10 +41,7 @@ import { auditEn } from "./ui-audit-en";
 import { aboutEn } from "./ui-about-en";
 import { kitEn } from "./ui-kit-en";
 
-/** 还没有英文的几组 */
-export const PENDING_UI_EN = [] as const satisfies readonly (keyof UiTranslations)[];
-
-export const uiEn: Omit<UiTranslations, (typeof PENDING_UI_EN)[number]> = {
+export const uiEn: UiTranslations = {
   ...commonGroupsEn,
   insight: insightEn,
   services: servicesEn,

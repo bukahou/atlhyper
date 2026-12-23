@@ -3,4 +3,4 @@
  */
 
 // 语言类型
-export type Language = "zh" | "ja";
+export type Language = "zh" | "ja" | "en";

@@ -1,38 +1,24 @@
 /**
- * 英文文案（写好的几组）与中文对得上：键相同、参数相同、没有漏翻的中文；单复数、引号、省略号写法一致。
+ * 英文文案与中文对得上：键相同、参数相同、没有漏翻的中文；单复数、引号、省略号写法一致。
  */
 import { describe, expect, it } from "vitest";
 import { podReasonsEn, podReasonsZh } from "./pod-reasons";
 import { copyLeaves, copyParams } from "./copy-leaves";
-import { en, PENDING_EN } from "./en";
-import { PENDING_UI_EN, uiEn } from "./ui-en";
-import { uiZh } from "./ui-zh";
+import { en } from "./en";
 import { zh } from "./zh";
 
 const enLeaves = copyLeaves({ ...en, podReasons: podReasonsEn });
 const zhLeaves = copyLeaves({ ...zh, podReasons: podReasonsZh });
-
-/** aiops、commands 只写了页面用得到的键，别的组要整组都有 */
-const PARTLY = ["aiops.", "commands."];
 
 function bad(test: (text: string, key: string) => boolean): string[] {
   return [...enLeaves].filter(([key, text]) => test(text, key)).map(([key, text]) => `${key}: ${text}`);
 }
 
 describe("英文文案", () => {
-  it("写好的几组加上待写的几组正好是全部", () => {
-    expect([...Object.keys(uiEn), ...PENDING_UI_EN].sort()).toEqual(Object.keys(uiZh).sort());
-    expect([...Object.keys(en), ...PENDING_EN].sort()).toEqual(Object.keys(zh).sort());
-  });
-
-  it("写好的几组，键与中文一样", () => {
-    const written = (key: string) => {
-      const [group, sub] = key.split(".");
-      if (group === "ui") return sub in uiEn;
-      return group === "podReasons" || (group in en && !PARTLY.some((p) => key.startsWith(p))) || key.startsWith("aiops.detail.") || key.startsWith("aiops.grouping.");
-    };
+  // 少一条的编译不过；多一条、或在 Record<string, …> 里少一条的靠这里
+  it("键与中文一样", () => {
     expect([...enLeaves.keys()].filter((k) => !zhLeaves.has(k))).toEqual([]);
-    expect([...zhLeaves.keys()].filter((k) => written(k) && !enLeaves.has(k))).toEqual([]);
+    expect([...zhLeaves.keys()].filter((k) => !enLeaves.has(k))).toEqual([]);
   });
 
   it("同一个键下参数与中文相同", () => {
