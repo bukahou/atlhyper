@@ -202,7 +202,7 @@ function ProbesTable({ list, picked, onPick }: { list: ProbeList; picked: string
         { key: "path", header: p.colPath, width: "minmax(120px,0.9fr)" },
         { key: "bars", header: p.colBars, width: "minmax(140px,1.5fr)" },
         { key: "phases", header: p.colPhases, width: "minmax(170px,1.4fr)" },
-        { key: "cert", header: p.colCert, width: "80px", align: "right" },
+        { key: "cert", header: p.colCert, width: "96px", align: "right" },
         { key: "tag", header: "", width: "minmax(96px,auto)", align: "right" },
       ]}
       rows={list.items.map((it) => ({

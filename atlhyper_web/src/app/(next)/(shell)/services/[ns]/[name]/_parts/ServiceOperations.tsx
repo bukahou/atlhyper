@@ -23,9 +23,10 @@ export function ServiceOperations({ operations, limit, className = "c12" }: { op
       ) : (
         <Table
           label={o.title}
+          dense
           columns={[
-            { key: "name", header: o.title, width: "minmax(170px,1.6fr)" },
-            { key: "rps", header: s.cols.rps, width: "80px", align: "right" },
+            { key: "name", header: o.title, width: "minmax(140px,1.6fr)" },
+            { key: "rps", header: s.cols.rps, width: "64px", align: "right" },
             { key: "error", header: s.cols.error, width: "70px", align: "right" },
             { key: "p50", header: s.cols.p50, width: "80px", align: "right" },
             { key: "p95", header: s.cols.p95, width: "80px", align: "right" },

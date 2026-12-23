@@ -40,12 +40,13 @@ export function ServiceSourcesCard({ list, canManage, onRegister, onRemove }: {
       ) : (
         <Table
           label={c.tabs.services}
+          dense
           columns={[
-            { key: "service", header: c.colService, width: "minmax(180px,1.3fr)", wrap: true },
-            { key: "state", header: c.colState, width: "minmax(90px,auto)" },
-            { key: "repo", header: c.colRepo, width: "minmax(200px,1.6fr)", wrap: true },
-            { key: "live", header: c.colLive, width: "minmax(160px,1.2fr)", wrap: true },
-            { key: "ops", header: "", width: "minmax(140px,auto)", align: "right" },
+            { key: "service", header: c.colService, width: "minmax(140px,1.1fr)", wrap: true },
+            { key: "state", header: c.colState, width: "112px" },
+            { key: "repo", header: c.colRepo, width: "minmax(180px,1.6fr)", wrap: true },
+            { key: "live", header: c.colLive, width: "minmax(130px,1fr)", wrap: true },
+            { key: "ops", header: "", width: "minmax(176px,auto)", align: "right" },
           ]}
           rows={rows.map((r) => ({ key: serviceKey(r), cells: cellsOf(r) }))}
         />
@@ -107,7 +108,7 @@ export function ServiceSourcesCard({ list, canManage, onRegister, onRemove }: {
       ops: !canManage ? (
         <LockedAction need="github.manage">{c.register}</LockedAction>
       ) : r.registration ? (
-        <span className="row">
+        <span className="row" style={{ justifyContent: "flex-end" }}>
           <Btn small onClick={() => onRegister(r)}>{c.editRegistration}</Btn>
           <Btn small onClick={() => onRemove(r)}>{c.removeRegistration}</Btn>
         </span>

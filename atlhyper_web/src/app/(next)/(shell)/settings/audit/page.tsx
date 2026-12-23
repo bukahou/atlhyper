@@ -114,8 +114,8 @@ function Records({ items, real, openId, onToggle }: { items: AuditLogItem[]; rea
         { key: "who", header: a.colWho, width: "minmax(90px,.8fr)" },
         { key: "what", header: a.colWhat, width: "minmax(140px,1.2fr)" },
         { key: "target", header: a.colTarget, width: "minmax(140px,1.2fr)" },
-        { key: "result", header: a.colResult, width: "64px" },
-        { key: "from", header: a.colFrom, width: "80px", align: "right" },
+        { key: "result", header: a.colResult, width: "90px" },
+        { key: "from", header: a.colFrom, width: "64px", align: "right" },
       ]}
       rows={items.map((log) => ({
         key: String(log.id),
