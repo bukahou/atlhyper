@@ -114,6 +114,12 @@ export interface IncidentDetailTranslations {
   nodeDownReasons: Record<string, string>;
   /** 集群底层各项（Pod 网络、磁盘、etcd、DNS）的原因码 */
   platformReasons: Record<string, string>;
+  /** 发布卡住的原因码（新版本停在哪一步） */
+  rolloutReasons: Record<string, string>;
+  /** 「持续变差」的原因码（aiops.Reason*） */
+  usualReasons: Record<string, string>;
+  /** 「持续变差」那几个数写成一句 */
+  worse: WorseCopy;
   /** 有码表的信号里没登记的原因码的通用说法 */
   otherReason: string;
   evidenceAffected: string;
@@ -258,4 +264,18 @@ export interface IncidentGroupingTranslations {
   viewRoot: string;
   /** 复盘卡片：这一起只在源头那一起自动起草复盘 */
   postmortemAtRoot: string;
+}
+
+/** 「比平时差」的几个数怎么写成一句（lib/incident/worse-than-usual.ts 填） */
+export interface WorseCopy {
+  /** 现在多少，按单位 */
+  now: { ms: string; percent: string; per_minute: string; per_5m: string };
+  sentence: string;
+  /** 主控刚重启、还没重新读到数 */
+  notYet: string;
+  /** 前几天这个时候：高了的几种取最高的，请求少了的取低的 */
+  high: string;
+  low: string;
+  earlier: string;
+  sep: string;
 }

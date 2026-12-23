@@ -155,3 +155,33 @@ func TestLatencyCounts_Broken(t *testing.T) {
 		t.Errorf("个数对不上：%v", err)
 	}
 }
+
+// 比某个值慢的有几个：与一个个数出来的相差不超过一格
+func TestLatencyCounts_CountAbove(t *testing.T) {
+	rng := rand.New(rand.NewPCG(3, 4))
+	all := make([]uint64, 50_000)
+	for i := range all {
+		all[i] = uint64(40e6 * math.Exp(0.7*rng.NormFloat64()))
+	}
+	var c LatencyCounts
+	if err := c.Add(encode(t, all)); err != nil {
+		t.Fatal(err)
+	}
+	for _, ms := range []float64{0, 5, 40, 90, 200, 100_000} {
+		low, high := 0, 0
+		for _, d := range all {
+			if float64(d) > ms*1e6*1.023 {
+				low++
+			}
+			if float64(d) > ms*1e6/1.023 {
+				high++
+			}
+		}
+		if got := c.CountAbove(ms); got < float64(low)-0.001 || got > float64(high)+0.001 {
+			t.Errorf("比 %v 毫秒慢的 %v 个，应在 %d–%d 之间", ms, got, low, high)
+		}
+	}
+	if c.Total() != 50_000 {
+		t.Errorf("一共 %d 个", c.Total())
+	}
+}

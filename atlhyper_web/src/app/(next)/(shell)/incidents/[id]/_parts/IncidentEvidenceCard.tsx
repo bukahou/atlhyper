@@ -1,11 +1,13 @@
 "use client";
 
 /**
- * 关键证据（后端按信号类型合并好）：信号名与原因、几个成员中招、首次与最近出现、命中次数；K8s 事件另写最近一次的消息。
+ * 关键证据（后端按信号类型合并好）：信号名与原因、几个成员中招、首次与最近出现、命中次数；比平时差的另写现在与平时的数，
+ * K8s 事件另写最近一次的消息。
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { evidenceTone, signalReasonText, fillTemplate } from "@/lib/incident/view-format";
+import { worseText } from "@/lib/incident/worse-than-usual";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
@@ -49,6 +51,7 @@ export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
                 {fillTemplate(d.evidenceAffected, { affected: e.affectedMembers, total })} · {fillTemplate(d.evidenceFirstSeen, { time: shortDateTime(e.firstSeen, now) })} ·{" "}
                 {fillTemplate(d.evidenceLastSeen, { time: shortDateTime(e.lastSeen, now) })} · × {e.hits}
               </span>
+              {e.usual && <span>{worseText(e.usual, d.worse, t.ui.services.units, shortDateTime(e.usual.since, now))}</span>}
               {/* K8s 事件按消息分行：写出最近一次的消息，长的截断、悬停看全文 */}
               {e.signal === "k8s_event" && e.detail && (
                 <span className="clip mono" title={e.detail}>

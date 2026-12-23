@@ -5135,7 +5135,7 @@ export interface components {
         };
         AIOpsIncidentEvidence: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "job_failed" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
             reason: string;
             affectedMembers: number;
             /** @description 最近一次的原文；signal = alert_condition 且看的人没有 notify.manage 时为空串（原文带条件名与阈值） */
@@ -5144,10 +5144,29 @@ export interface components {
             lastSeen: string;
             hits: number;
             maxScore: number;
+            /** @description 「比平时差」的那几个数（持续变差的证据）；别的证据为 null */
+            usual: components["schemas"]["AIOpsWorseThanUsual"] | null;
+        };
+        AIOpsWorseThanUsual: {
+            /**
+             * @description ms P95 毫秒；percent 错误率（百分数）；per_minute 每分钟请求数；per_5m 每 5 分钟的错误日志条数
+             * @enum {string}
+             */
+            unit: "ms" | "percent" | "per_minute" | "per_5m";
+            /** @description 最近一次的数；主控刚重启、还没重新读到时为 null */
+            now: number | null;
+            /** @description 前几天这个时候：请求数取平时低的，其余取最高的；没有前几天可比时为 null */
+            sameTime: number | null;
+            /** @description 前几天里有几天可比 */
+            days: number;
+            /** @description 变差之前的几个小时里；那时候请求太少、比不了时为 null */
+            earlier: number | null;
+            /** @description 从什么时候起比平时差（RFC 3339，UTC） */
+            since: string;
         };
         AIOpsIncidentHeadline: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "job_failed" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
             reason: string;
             affectedMembers: number;
             totalMembers: number;
@@ -7507,10 +7526,10 @@ export interface components {
             seconds: number;
         };
         /**
-         * @description baseline 和平时比；container 容器出问题；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
+         * @description baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
          * @enum {string}
          */
-        DetectorKey: "baseline" | "container" | "job_failed" | "agent_offline" | "telemetry_gap" | "platform_health" | "probe_unreachable" | "cert_expiring";
+        DetectorKey: "baseline" | "sustained" | "container" | "rollout_stuck" | "job_failed" | "agent_offline" | "telemetry_gap" | "platform_health" | "probe_unreachable" | "cert_expiring";
         /** @description 怎么判断（只读），每项只填自己用到的 */
         DetectorParams: {
             /** @description 和平时比：偏离超过几倍标准差 */
@@ -7519,7 +7538,7 @@ export interface components {
             windowSamples?: number;
             /** @description 和平时比：新对象先学多少次采样才判 */
             warmupSamples?: number;
-            /** @description 和平时比：波动很小时标准差至少按平时值的百分之几算（累计重启次数不设下限） */
+            /** @description 和平时比：波动很小时标准差至少按平时值的百分之几算（日志条数至少按平方根，累计重启次数不设下限） */
             sigmaFloorPercent?: number;
             /** @description 和平时比：错误率的标准差至少按几个百分点算 */
             errorRateSigmaFloorPoints?: number;
@@ -7531,6 +7550,8 @@ export interface components {
             recentCrashStableSeconds?: number;
             /** @description 容器出问题：这一次崩溃之前这么久里还崩过的（近期第二次起），不提前结束、照旧算满 recentCrashSeconds */
             recentCrashRepeatSeconds?: number;
+            /** @description 发布卡住：工作负载没写 progressDeadlineSeconds 时，多久没有进展算卡住 */
+            rolloutDeadlineSeconds?: number;
             /** @description Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算）；定时任务建的 Job 不按它，一直算到这个定时任务下一次成功 */
             jobFailedWindowSeconds?: number;
             /** @description Agent 失联：心跳超过这么久没更新 */
@@ -7539,6 +7560,28 @@ export interface components {
             telemetryGapSeconds?: number;
             /** @description 监控数据断了：数据连着来满这么久才算恢复 */
             telemetrySteadySeconds?: number;
+            /** @description 持续变差：比前几天的同一时刻 */
+            worseDays?: number;
+            /** @description 持续变差：错误率至少百分之几 */
+            worseErrorPercent?: number;
+            /** @description 持续变差：错误率是平时的几倍 */
+            worseErrorTimes?: number;
+            /** @description 持续变差：错误率过了它，一直这样 worseHoldManySeconds 就算 */
+            worseManyErrorsPercent?: number;
+            /** @description 持续变差：P95 是平时的几倍 */
+            worseLatencyTimes?: number;
+            /** @description 持续变差：P95 至少慢这么多毫秒 */
+            worseSlowerMs?: number;
+            /** @description 持续变差：错误日志是平时的几倍 */
+            worseLogTimes?: number;
+            /** @description 持续变差：请求只剩平时的百分之几 */
+            worseRequestsPercent?: number;
+            /** @description 持续变差：一直这样多久才算 */
+            worseHoldSeconds?: number;
+            /** @description 持续变差：错误率过了 worseManyErrorsPercent 时，一直这样多久就算 */
+            worseHoldManySeconds?: number;
+            /** @description 持续变差：一个请求都没有时，多久就算 */
+            worseNoRequestSeconds?: number;
             /** @description 从外面打不开：默认连续失败几次（每个入口可以单独改） */
             failAfter?: number;
             /** @description 从外面打不开：默认多久打一次 */

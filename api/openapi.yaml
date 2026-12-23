@@ -11583,11 +11583,11 @@ components:
     AIOpsIncidentEvidence:
       type: object
       additionalProperties: false
-      required: [signal, reason, affectedMembers, detail, firstSeen, lastSeen, hits, maxScore]
+      required: [signal, reason, affectedMembers, detail, firstSeen, lastSeen, hits, maxScore, usual]
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, runtime, job_failed, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, alert_condition, runtime, job_failed, rollout_stuck, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
         reason:
           type: string
         affectedMembers:
@@ -11603,6 +11603,38 @@ components:
           type: integer
         maxScore:
           type: number
+        usual:
+          nullable: true
+          description: 「比平时差」的那几个数（持续变差的证据）；别的证据为 null
+          allOf:
+            - $ref: "#/components/schemas/AIOpsWorseThanUsual"
+    AIOpsWorseThanUsual:
+      type: object
+      additionalProperties: false
+      required: [unit, now, sameTime, days, earlier, since]
+      properties:
+        unit:
+          type: string
+          enum: [ms, percent, per_minute, per_5m]
+          description: ms P95 毫秒；percent 错误率（百分数）；per_minute 每分钟请求数；per_5m 每 5 分钟的错误日志条数
+        now:
+          type: number
+          nullable: true
+          description: 最近一次的数；主控刚重启、还没重新读到时为 null
+        sameTime:
+          type: number
+          nullable: true
+          description: 前几天这个时候：请求数取平时低的，其余取最高的；没有前几天可比时为 null
+        days:
+          type: integer
+          description: 前几天里有几天可比
+        earlier:
+          type: number
+          nullable: true
+          description: 变差之前的几个小时里；那时候请求太少、比不了时为 null
+        since:
+          type: string
+          description: 从什么时候起比平时差（RFC 3339，UTC）
     AIOpsIncidentHeadline:
       type: object
       additionalProperties: false
@@ -11610,7 +11642,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, runtime, job_failed, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, alert_condition, runtime, job_failed, rollout_stuck, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
         reason:
           type: string
         affectedMembers:
@@ -15910,8 +15942,8 @@ components:
           description: 只有 CPU 用（取 targets 的 cpuSeconds 之一），其余为 0
     DetectorKey:
       type: string
-      enum: [baseline, container, job_failed, agent_offline, telemetry_gap, platform_health, probe_unreachable, cert_expiring]
-      description: baseline 和平时比；container 容器出问题；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
+      enum: [baseline, sustained, container, rollout_stuck, job_failed, agent_offline, telemetry_gap, platform_health, probe_unreachable, cert_expiring]
+      description: baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
     DetectorParams:
       type: object
       additionalProperties: false
@@ -15928,7 +15960,7 @@ components:
           description: 和平时比：新对象先学多少次采样才判
         sigmaFloorPercent:
           type: number
-          description: 和平时比：波动很小时标准差至少按平时值的百分之几算（累计重启次数不设下限）
+          description: 和平时比：波动很小时标准差至少按平时值的百分之几算（日志条数至少按平方根，累计重启次数不设下限）
         errorRateSigmaFloorPoints:
           type: number
           description: 和平时比：错误率的标准差至少按几个百分点算
@@ -15947,6 +15979,9 @@ components:
         recentCrashRepeatSeconds:
           type: integer
           description: 容器出问题：这一次崩溃之前这么久里还崩过的（近期第二次起），不提前结束、照旧算满 recentCrashSeconds
+        rolloutDeadlineSeconds:
+          type: integer
+          description: 发布卡住：工作负载没写 progressDeadlineSeconds 时，多久没有进展算卡住
         jobFailedWindowSeconds:
           type: integer
           description: Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算）；定时任务建的 Job 不按它，一直算到这个定时任务下一次成功
@@ -15959,6 +15994,39 @@ components:
         telemetrySteadySeconds:
           type: integer
           description: 监控数据断了：数据连着来满这么久才算恢复
+        worseDays:
+          type: integer
+          description: 持续变差：比前几天的同一时刻
+        worseErrorPercent:
+          type: number
+          description: 持续变差：错误率至少百分之几
+        worseErrorTimes:
+          type: number
+          description: 持续变差：错误率是平时的几倍
+        worseManyErrorsPercent:
+          type: number
+          description: 持续变差：错误率过了它，一直这样 worseHoldManySeconds 就算
+        worseLatencyTimes:
+          type: number
+          description: 持续变差：P95 是平时的几倍
+        worseSlowerMs:
+          type: number
+          description: 持续变差：P95 至少慢这么多毫秒
+        worseLogTimes:
+          type: number
+          description: 持续变差：错误日志是平时的几倍
+        worseRequestsPercent:
+          type: number
+          description: 持续变差：请求只剩平时的百分之几
+        worseHoldSeconds:
+          type: integer
+          description: 持续变差：一直这样多久才算
+        worseHoldManySeconds:
+          type: integer
+          description: 持续变差：错误率过了 worseManyErrorsPercent 时，一直这样多久就算
+        worseNoRequestSeconds:
+          type: integer
+          description: 持续变差：一个请求都没有时，多久就算
         failAfter:
           type: integer
           description: 从外面打不开：默认连续失败几次（每个入口可以单独改）

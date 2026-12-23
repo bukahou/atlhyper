@@ -42,6 +42,9 @@ func (r *SubjectRisk) OnlyOneWeakSignal() bool {
 	return lt != nil && lt.Signals == 1 && lt.OtherRFinal == 0
 }
 
+// MetricAPMErrorRate 服务错误率与平时比的那条信号
+const MetricAPMErrorRate = "apm_error_rate"
+
 // MetricAPMHighErrorRate 服务错误率超过确定性门槛（请求再少也判，失败要够 MinFailures 个）的那条信号
 const MetricAPMHighErrorRate = "apm_high_error_rate"
 
@@ -115,37 +118,42 @@ type EvidenceGap struct {
 
 // metricSources 指标来自哪一路（没列的指标不归任何一路：按新证据算；aiops 下产出的指标名都要列，见 metric_sources_test.go）
 var metricSources = map[string]EvidenceSource{
-	"restart_count":          cluster.StaleKindPods,
-	"max_container_restarts": cluster.StaleKindPods,
-	"is_running":             cluster.StaleKindPods,
-	"not_ready_containers":   cluster.StaleKindPods,
-	"container_anomaly":      cluster.StaleKindPods,
-	"deployment_impact":      cluster.StaleKindPods,
-	"critical_event":         cluster.StaleKindEvents,
-	"job_failed":             cluster.StaleKindJobs,
-	"cpu_usage":              cluster.StaleKindNodes,
-	"memory_usage":           cluster.StaleKindNodes,
-	"memory_pressure":        cluster.StaleKindNodes,
-	"disk_pressure":          cluster.StaleKindNodes,
-	"pid_pressure":           cluster.StaleKindNodes,
-	MetricNodeDown:           cluster.StaleKindNodes,
-	"apm_rps":                SourceAPMServices,
-	"apm_error_rate":         SourceAPMServices,
-	MetricAPMP99Latency:      SourceAPMServices,
-	MetricAPMHighErrorRate:   SourceAPMServices,
-	MetricAPMHighP99Latency:  SourceAPMServices,
-	MetricRuntimeGoroutines:  SourceRuntime,
-	MetricRuntimeHeapBytes:   SourceRuntime,
-	"db_pool_saturated":      SourceRuntime,
-	"log_error_count":        SourceLogs,
-	"log_warn_count":         SourceLogs,
-	"log_error_spike":        SourceLogs,
-	"disk_usage":             SourceNodeMetrics,
-	"psi_cpu":                SourceNodeMetrics,
-	"psi_memory":             SourceNodeMetrics,
-	"psi_io":                 SourceNodeMetrics,
-	"error_rate":             SourceIngressSLO,
-	"avg_latency":            SourceIngressSLO,
+	"restart_count":            cluster.StaleKindPods,
+	"max_container_restarts":   cluster.StaleKindPods,
+	"is_running":               cluster.StaleKindPods,
+	"not_ready_containers":     cluster.StaleKindPods,
+	"container_anomaly":        cluster.StaleKindPods,
+	"deployment_impact":        cluster.StaleKindPods,
+	"critical_event":           cluster.StaleKindEvents,
+	"job_failed":               cluster.StaleKindJobs,
+	MetricRolloutStuck:         cluster.StaleKindDeployments,
+	"cpu_usage":                cluster.StaleKindNodes,
+	"memory_usage":             cluster.StaleKindNodes,
+	"memory_pressure":          cluster.StaleKindNodes,
+	"disk_pressure":            cluster.StaleKindNodes,
+	"pid_pressure":             cluster.StaleKindNodes,
+	MetricNodeDown:             cluster.StaleKindNodes,
+	"apm_rps":                  SourceAPMServices,
+	MetricAPMErrorRate:         SourceAPMServices,
+	MetricAPMP99Latency:        SourceAPMServices,
+	MetricAPMHighErrorRate:     SourceAPMServices,
+	MetricAPMHighP99Latency:    SourceAPMServices,
+	MetricRuntimeGoroutines:    SourceRuntime,
+	MetricRuntimeHeapBytes:     SourceRuntime,
+	"db_pool_saturated":        SourceRuntime,
+	"log_error_count":          SourceLogs,
+	"log_warn_count":           SourceLogs,
+	"log_error_spike":          SourceLogs,
+	"disk_usage":               SourceNodeMetrics,
+	"psi_cpu":                  SourceNodeMetrics,
+	"psi_memory":               SourceNodeMetrics,
+	"psi_io":                   SourceNodeMetrics,
+	"error_rate":               SourceIngressSLO,
+	MetricSustainedErrorRate:   SourceAPMServices,
+	MetricSustainedLatency:     SourceAPMServices,
+	MetricSustainedRequestDrop: SourceAPMServices,
+	MetricSustainedErrorLogs:   SourceLogs,
+	"avg_latency":              SourceIngressSLO,
 }
 
 // SourceOfMetric 指标来自哪一路；不认得的为空串

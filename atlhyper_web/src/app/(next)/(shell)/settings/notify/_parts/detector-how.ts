@@ -24,6 +24,20 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
         floorPct: p.sigmaFloorPercent ?? 0,
         errorFloor: p.errorRateSigmaFloorPoints ?? 0,
       });
+    case "sustained":
+      return fill(b.how.sustained, {
+        days: p.worseDays ?? 0,
+        errorPct: p.worseErrorPercent ?? 0,
+        errorTimes: p.worseErrorTimes ?? 0,
+        latencyTimes: p.worseLatencyTimes ?? 0,
+        slower: msText(p.worseSlowerMs ?? 0, msUnits),
+        logTimes: p.worseLogTimes ?? 0,
+        left: p.worseRequestsPercent ?? 0,
+        hold: span(p.worseHoldSeconds ?? 0),
+        many: p.worseManyErrorsPercent ?? 0,
+        holdMany: span(p.worseHoldManySeconds ?? 0),
+        none: span(p.worseNoRequestSeconds ?? 0),
+      });
     case "container": {
       // 两个代码同一个说法（拉不到镜像）时只写一次
       const labels = (p.reasons ?? []).map((r: DetectorReason) =>
@@ -35,6 +49,8 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
       );
       return fill(b.how.container, { reasons: Array.from(new Set(labels)).join(b.reasonSep) });
     }
+    case "rollout_stuck":
+      return fill(b.how.rollout_stuck, { d: span(p.rolloutDeadlineSeconds ?? 0) });
     case "job_failed":
       return fill(b.how.job_failed, { d: span(p.jobFailedWindowSeconds ?? 0) });
     case "agent_offline":

@@ -31,6 +31,26 @@ describe("detectorHow", () => {
     expect(zh).toContain("错误率至少 1.2 个百分点");
   });
 
+  it("持续变差：差多少、持续多久都取自后端参数", () => {
+    const d: Detector = {
+      key: "sustained",
+      enabled: true,
+      opens: "incident",
+      params: { worseDays: 7, worseErrorPercent: 1, worseErrorTimes: 5, worseManyErrorsPercent: 10, worseLatencyTimes: 1.5, worseSlowerMs: 50, worseLogTimes: 5, worseRequestsPercent: 40, worseHoldSeconds: 600, worseHoldManySeconds: 120, worseNoRequestSeconds: 300 },
+    };
+    const zh = detectorHow(d, uiZh.notify);
+    for (const part of ["前 7 天的同一时刻", "到 1% 以上、是平时的 5 倍", "P95 是平时的 1.5 倍、多出 50 毫秒以上", "满 10 分钟", "过了 10% 的满 2 分钟", "满 5 分钟一个都没有", "不到 40%"]) expect(zh).toContain(part);
+    const ja = detectorHow(d, uiJa.notify);
+    for (const part of ["過去 7 日", "普段の 1.5 倍", "10 分", "40% 未満"]) expect(ja).toContain(part);
+    expect(zh + ja).not.toContain("{");
+  });
+
+  it("发布卡住：没写期限时按多久算取自后端参数", () => {
+    const d: Detector = { key: "rollout_stuck", enabled: true, opens: "incident", params: { rolloutDeadlineSeconds: 600 } };
+    expect(detectorHow(d, uiZh.notify)).toContain("没写的按 10 分钟");
+    expect(detectorHow(d, uiJa.notify)).toContain("指定がなければ 10 分");
+  });
+
   it("Job 失败：写明判定失败后多久内算（时长取自后端参数）", () => {
     const d: Detector = { key: "job_failed", enabled: true, opens: "incident", params: { jobFailedWindowSeconds: 900 } };
     expect(detectorHow(d, uiZh.notify)).toContain("K8s 判定 Job 失败（重试次数用完、超过运行时限等）后 15 分钟内算");
@@ -51,7 +71,7 @@ describe("detectorHow", () => {
       params: { reasons: ["RecentCrash"], recentCrashSeconds: 600, recentCrashStableSeconds: 300, recentCrashRepeatSeconds: 1800 },
     };
     expect(detectorHow(d, uiZh.notify)).toBe(
-      "容器出现以下任一情况：10 分钟内崩溃过（之后重新就绪、一直就绪满 5 分钟的，提前不算；这次之前 30 分钟内已经崩过的不提前）",
+      "容器出现以下任一情况：10 分钟内崩溃过（之后重新就绪、一直就绪满 5 分钟的，提前不算；这次之前 30 分钟内已经崩过的不提前）；因内存超限被终止的，只有一次、马上又起来了也通知一条，同一个工作负载 24 小时里又来的不每次都发",
     );
     expect(detectorHow(d, uiJa.notify)).toContain(
       "10 分以内にクラッシュした（その後 Ready に戻って 5 分続いたら、その時点で対象外。ただし、その前 30 分以内にもクラッシュしていた場合は早めに外さない）",

@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
+	"AtlHyper/atlhyper_master_v2/aiops/sustained"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -27,12 +28,18 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 			SigmaFloorPercent:         aiops.UsualSigmaFloorRatio * 100,
 			ErrorRateSigmaFloorPoints: aiops.UsualIngressErrorRateSigmaFloor,
 		},
+		model.DetectorSustained: {
+			WorseDays: sustained.CompareDays, WorseErrorPercent: sustained.MinErrorPercent, WorseErrorTimes: sustained.ErrorTimes, WorseManyErrorsPercent: sustained.ManyErrorsPercent,
+			WorseLatencyTimes: sustained.LatencyTimes, WorseSlowerMs: sustained.MinSlowerMs, WorseLogTimes: sustained.LogTimes, WorseRequestsPercent: sustained.RequestsLeftPercent,
+			WorseHoldSeconds: int(sustained.Hold.Seconds()), WorseHoldManySeconds: int(sustained.HoldMany.Seconds()), WorseNoRequestSeconds: int(sustained.NoRequestFor.Seconds()),
+		},
 		model.DetectorContainer: {
 			Reasons:                  baseline.ContainerAnomalyReasons,
 			RecentCrashSeconds:       int(baseline.RecentCrashWindow.Seconds()),
 			RecentCrashStableSeconds: int(baseline.RecentCrashStableReady.Seconds()),
 			RecentCrashRepeatSeconds: int(baseline.RepeatCrashWindow.Seconds()),
 		},
+		model.DetectorRolloutStuck:     {RolloutDeadlineSeconds: int(cluster.DefaultProgressDeadline.Seconds())},
 		model.DetectorJobFailed:        {JobFailedWindowSeconds: int(baseline.RecentJobFailureWindow.Seconds())},
 		model.DetectorAgentOffline:     {OfflineSeconds: int(heartbeatExpire.Seconds())},
 		model.DetectorTelemetryGap:     {TelemetryGapSeconds: int(source.TelemetryGapNotifyAfter.Seconds()), TelemetrySteadySeconds: int(source.TelemetryGapSteady.Seconds())},

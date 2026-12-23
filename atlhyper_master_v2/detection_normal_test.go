@@ -1,10 +1,6 @@
 package atlhyper_master_v2
 
-import (
-	"time"
-
-	"AtlHyper/atlhyper_master_v2/database"
-)
+import "time"
 
 // 不该报的情形：集群里天天发生的事
 
@@ -107,9 +103,7 @@ var normalScenes = []detectionScenario{
 	{
 		name: "维护时段里的中断", group: groupNormal, // 开了只算计划内：不通知
 		play: func(p *detectionPlay) {
-			begins, ends := p.broke.UTC(), p.broke.UTC().Add(40*time.Minute)
-			p.must(p.db.MaintenanceWindows.Create(p.t.Context(), &database.MaintenanceWindow{Name: "升级", ClusterID: p.c.id, Namespace: "shop", Kind: database.MaintenanceOnce,
-				StartsAt: &begins, EndsAt: &ends, TimeZone: "UTC", Enabled: true, CreatedBy: "alice"}, 100))
+			p.maintain("shop", 40*time.Minute)
 			p.live(2 * time.Minute)
 			a := p.w.app("cart")
 			a.everyPod(func(before podLife) podLife { return losesReady(time.Now(), before) })
@@ -122,7 +116,7 @@ var normalScenes = []detectionScenario{
 
 var longNormalScenes = []detectionScenario{
 	{
-		name: "每天凌晨的批处理把一台机器跑满二十分钟", group: groupNormal, startHour: 25, usual: 24*time.Hour + 50*time.Minute, // 凌晨一点放起，平时里已经跑过一次
+		name: "每天凌晨的批处理把一台机器跑满二十分钟", group: groupNormal, long: true, startHour: 25, usual: 24*time.Hour + 50*time.Minute, // 凌晨一点放起，平时里已经跑过一次
 		world: func(w *sceneWorld) {
 			w.keep("catalog", "orders", "report")
 			first := time.Now().Add(time.Hour)
@@ -136,7 +130,7 @@ var longNormalScenes = []detectionScenario{
 		play: func(p *detectionPlay) { p.live(50 * time.Minute) },
 	},
 	{
-		name: "白天忙晚上闲，一周", group: groupNormal,
+		name: "白天忙晚上闲，一周", group: groupNormal, long: true,
 		world: func(w *sceneWorld) { w.keep("catalog", "orders", "report") },
 		play: func(p *detectionPlay) {
 			p.notify.Stop() // 这一周只看开不开事件：通知的定时任务停掉，省得空转

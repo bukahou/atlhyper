@@ -127,6 +127,9 @@ func (p *AlertPipeline) scheduleRepeats(current *settings, now time.Time) {
 		if state.alert.Status != alert.StatusFiring || state.held() || state.queued != nil || state.wantKind != "" || now.Before(state.settlesAt) {
 			continue
 		}
+		if state.announced() && state.alert.ToldOnce() {
+			continue
+		}
 		interval := current.route(&state.alert).Timing.RepeatInterval
 		if interval <= 0 || now.Sub(state.lastAttemptAt) < interval {
 			continue

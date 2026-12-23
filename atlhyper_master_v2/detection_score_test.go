@@ -8,22 +8,25 @@ import (
 	"time"
 )
 
-// 检测情形的三类
+// 检测情形的四类
 const (
-	groupFault   = "故障"
-	groupNormal  = "正常"
-	groupDataGap = "断数据"
+	groupFault    = "故障"
+	groupNormal   = "正常"
+	groupDataGap  = "断数据"
+	groupTogether = "归组"
 )
 
 // detectionScenario 一个情形：集群里先有什么、怎么出事、有经验的值班的人期望平台怎么做
 type detectionScenario struct {
 	name, group string
-	// usual 出事之前放多久的平时（0 = usualBefore）；startHour 平时从几点开始（0 = 上午九点）
+	// usual 出事之前放多久的平时（0 = usualBefore；短的用 shortUsual）；startHour 平时从几点开始（0 = 上午九点）
 	usual     time.Duration
 	startHour float64
-	world     func(w *sceneWorld) // 在默认的小集群上改；nil = 不改
-	want      detectionAnswer
-	play      func(p *detectionPlay)
+	// long 要放一天以上的：带竞态检测时慢几十倍，那时不放（raceDetector）；不带时照放
+	long  bool
+	world func(w *sceneWorld) // 在默认的小集群上改；nil = 不改
+	want  detectionAnswer
+	play  func(p *detectionPlay)
 }
 
 // detectionAnswer 答案。⛔ 按值班的人的期望写，不照现在的结果改；要改时在提交信息里写明为什么原来的期望不对
@@ -38,6 +41,14 @@ type detectionAnswer struct {
 	tell bool
 	// toldWithin 从出事起最晚多久该告诉人（0 = 不限）
 	toldWithin time.Duration
+	// firstSays 第一条通知里该写到谁（好几样一起坏时，先告诉人的该是源头）；空 = 不限
+	firstSays string
+	// whole 都是一件事：到修好的时候（没修好就到最后），开了的几起该归成一组，源头是 on 里的
+	whole bool
+	// second 同时（或稍后）出的另一件不相干的事：也该开、该告诉人，⛔ 不与第一件归在一起；nil = 没有
+	second *secondFault
+	// mayRepeat 隔了几个小时又坏的：同一个对象开几起都行
+	mayRepeat bool
 	// notices 最多几条通知
 	notices int
 	// recovers 修好之后该自己恢复。没修好之前写成已恢复的，不管这一项都算错
@@ -46,18 +57,31 @@ type detectionAnswer struct {
 	recordOnly bool
 }
 
+// secondFault 另一件不相干的事；时刻从它自己出事算起（detectionPlay.second，没设就与第一件同时）
+type secondFault struct {
+	on                 []string
+	says               string // 告诉它的那条通知里该写到谁
+	within, toldWithin time.Duration
+}
+
 // 判定
 const (
 	verdictRight       = "对"
 	verdictMissed      = "漏报"
 	verdictFalse       = "误报"
 	verdictLate        = "晚了"
+	verdictToldLate    = "告诉得晚"
 	verdictWrongObject = "指错对象"
 	verdictNoisy       = "通知太多"
 	verdictSilent      = "没告诉人"
 	verdictFalseClear  = "没好就写已恢复"
 	verdictNoClear     = "好了没恢复"
 	verdictRepeated    = "重复开"
+	verdictSplit       = "没归到一起"
+	verdictMerged      = "混成一起"
+	verdictWrongRoot   = "源头不对"
+	verdictWrongFirst  = "先说的不是源头"
+	verdictSecond      = "另一件"
 	verdictRecorded    = "只记现状"
 )
 
@@ -69,6 +93,8 @@ type detectionScore struct {
 	told      time.Duration // 从出事到第一条通知；-1 = 没有
 	notices   int
 	falseOnes int // 不该开的几起
+	// things 到修好的时候，开了的几起归成了几组（计划内的不算）
+	things    int
 	incidents string
 }
 
@@ -88,6 +114,7 @@ func scoreDetection(sc detectionScenario, out detectionOutcome) detectionScore {
 	want := sc.want
 	var right []*openedIncident
 	collateral := 0
+	var second, faults []*openedIncident
 	var lines []string
 	for _, inc := range out.early {
 		lines = append(lines, "平时就开了 "+describeIncident(inc, out))
@@ -95,8 +122,13 @@ func scoreDetection(sc detectionScenario, out detectionOutcome) detectionScore {
 	}
 	for _, inc := range out.incidents {
 		lines = append(lines, describeIncident(inc, out))
+		if !inc.faultFrom().IsZero() {
+			faults = append(faults, inc)
+		}
 		switch subject := plainSubject(inc.subject); {
 		case inc.faultFrom().IsZero(): // 计划内的中断只记着，不通知、不催人
+		case want.second != nil && slices.Contains(want.second.on, subject):
+			second = append(second, inc)
 		case slices.Contains(want.on, subject):
 			right = append(right, inc)
 		case slices.Contains(want.also, subject):
@@ -106,6 +138,7 @@ func scoreDetection(sc detectionScenario, out detectionOutcome) detectionScore {
 		}
 	}
 	s.incidents = strings.Join(lines, "；")
+	s.things = countThings(faults, out)
 	for _, inc := range right {
 		if took := inc.faultFrom().Sub(out.broke); s.opened < 0 || took < s.opened {
 			s.opened = took
@@ -125,20 +158,76 @@ func scoreDetection(sc detectionScenario, out detectionOutcome) detectionScore {
 		add(len(right) == 0 && collateral+s.falseOnes > 0, verdictWrongObject)
 		add(s.opened > want.within, verdictLate)
 		add(want.tell && s.notices == 0, verdictSilent)
-		add(repeatedOn(right), verdictRepeated)
+		add(!want.mayRepeat && repeatedOn(right), verdictRepeated)
 		add(clearedTooSoon(right, out), verdictFalseClear)
 		add(want.recovers && len(right) > 0 && !cleared(right, out), verdictNoClear)
 	}
 	if len(want.on) == 0 { // 不该开事件、只该告诉人的
 		add(want.tell && s.notices == 0, verdictSilent)
 	}
-	add(want.toldWithin > 0 && s.told > want.toldWithin, verdictLate)
+	add(want.toldWithin > 0 && s.told > want.toldWithin, verdictToldLate)
+	add(want.firstSays != "" && s.notices > 0 && !strings.Contains(fmt.Sprint(out.told[0].detail), want.firstSays), verdictWrongFirst)
+	if want.whole && len(right) > 0 {
+		add(s.things > 1, verdictSplit)
+		add(!slices.Contains(want.on, plainSubject(rootOf(right[0], out).subject)), verdictWrongRoot)
+	}
+	if want.second != nil {
+		s.verdicts = append(s.verdicts, scoreSecond(want.second, right, second, out)...)
+	}
 	add(s.falseOnes > 0 && !s.has(verdictWrongObject), verdictFalse)
 	add(s.notices > want.notices, verdictNoisy)
 	if len(s.verdicts) == 0 {
 		s.verdicts = []string{verdictRight}
 	}
 	return s
+}
+
+// scoreSecond 另一件不相干的事：开没开、晚不晚、告诉没告诉人、有没有与第一件混在一起
+func scoreSecond(want *secondFault, first, second []*openedIncident, out detectionOutcome) (verdicts []string) {
+	since := out.second
+	if since.IsZero() {
+		since = out.broke
+	}
+	if len(second) == 0 {
+		verdicts = append(verdicts, verdictSecond+verdictMissed)
+	} else if second[0].faultFrom().Sub(since) > want.within {
+		verdicts = append(verdicts, verdictSecond+verdictLate)
+	}
+	told := slices.IndexFunc(out.told, func(l flowLine) bool { return !l.at.Before(since) && strings.Contains(fmt.Sprint(l.detail), want.says) })
+	if told < 0 {
+		verdicts = append(verdicts, verdictSecond+verdictSilent)
+	} else if out.told[told].at.Sub(since) > want.toldWithin {
+		verdicts = append(verdicts, verdictSecond+verdictToldLate)
+	}
+	for _, a := range first {
+		if slices.ContainsFunc(second, func(b *openedIncident) bool {
+			return rootOf(a, out) == rootOf(b, out) || (a.group != "" && a.group == b.group)
+		}) {
+			return append(verdicts, verdictMerged)
+		}
+	}
+	return verdicts
+}
+
+// countThings 这几起归成了几组：连在一起的（归到同一个源头、或同一组）算一组
+func countThings(incidents []*openedIncident, out detectionOutcome) int {
+	seen := map[string]bool{}
+	for _, inc := range incidents {
+		seen[out.parties[inc.id]] = true
+	}
+	return len(seen)
+}
+
+// rootOf 顺着「归到谁下面」走到的最上面那一起
+func rootOf(inc *openedIncident, out detectionOutcome) *openedIncident {
+	for range len(out.incidents) {
+		i := slices.IndexFunc(out.incidents, func(o *openedIncident) bool { return o.id == inc.under })
+		if i < 0 {
+			break
+		}
+		inc = out.incidents[i]
+	}
+	return inc
 }
 
 // repeatedOn 同一个对象、同一件事开了不止一起
@@ -156,14 +245,14 @@ func repeatedOn(incidents []*openedIncident) bool {
 // clearedTooSoon 还没修好就写成了已恢复
 func clearedTooSoon(incidents []*openedIncident, out detectionOutcome) bool {
 	return slices.ContainsFunc(incidents, func(inc *openedIncident) bool {
-		return slices.ContainsFunc(inc.recovered, func(at time.Time) bool { return out.healed.IsZero() || at.Before(out.healed) })
+		return slices.ContainsFunc(inc.recovered, func(at time.Time) bool { return (out.healed.IsZero() || at.Before(out.healed)) && !out.fine(at) })
 	})
 }
 
-// cleared 修好之后，每一起都写成了已恢复（失联时关掉的不算在内）
+// cleared 修好之后，每一起都写成了已恢复（失联时关掉的不算在内）；坏了几次的，写在中间好着的那几段里也算
 func cleared(incidents []*openedIncident, out detectionOutcome) bool {
 	return !slices.ContainsFunc(incidents, func(inc *openedIncident) bool {
-		return inc.lost.IsZero() && !slices.ContainsFunc(inc.recovered, func(at time.Time) bool { return !at.Before(out.healed) })
+		return inc.lost.IsZero() && !slices.ContainsFunc(inc.recovered, func(at time.Time) bool { return !at.Before(out.healed) || out.fine(at) })
 	})
 }
 
@@ -208,103 +297,5 @@ func spanText(d time.Duration) string {
 		return fmt.Sprintf("%s%d分", sign, m)
 	default:
 		return fmt.Sprintf("%s%d秒", sign, s)
-	}
-}
-
-// scoreBoard 分数表：合计在前，后面每个情形一行
-func scoreBoard(scores []detectionScore) string {
-	var b strings.Builder
-	b.WriteString("检测情形的分数。答案按值班的人的期望写；改了检测之后分数变了，这份跟着变：对着看是变好还是变坏。\n重写：go test ./atlhyper_master_v2 -run TestDetectionScenarios -update-detection\n\n")
-	writeTotals(&b, scores)
-	span := func(d time.Duration) string {
-		if d < 0 {
-			return "—"
-		}
-		return spanText(d)
-	}
-	for _, group := range []string{groupFault, groupNormal, groupDataGap} {
-		fmt.Fprintf(&b, "\n%s\n", group)
-		rows := [][]string{{"情形", "判定", "多久开", "最晚", "多久告诉人", "通知/最多", "平台做了什么"}}
-		for _, s := range scores {
-			if s.sc.group != group {
-				continue
-			}
-			latest := "—"
-			if len(s.sc.want.on) > 0 {
-				latest = spanText(s.sc.want.within)
-			} else if s.sc.want.toldWithin > 0 {
-				latest = spanText(s.sc.want.toldWithin) + "告诉"
-			}
-			rows = append(rows, []string{s.sc.name, strings.Join(s.verdicts, "、"), span(s.opened), latest, span(s.told), fmt.Sprintf("%d/%d", s.notices, s.sc.want.notices), cmp.Or(s.incidents, "没开事件")})
-		}
-		writeRows(&b, rows)
-	}
-	return b.String()
-}
-
-func writeTotals(b *strings.Builder, scores []detectionScore) {
-	count := func(group string, when func(s detectionScore) bool) (n int) {
-		for _, s := range scores {
-			if (group == "" || s.sc.group == group) && !s.sc.want.recordOnly && when(s) {
-				n++
-			}
-		}
-		return n
-	}
-	all := func(detectionScore) bool { return true }
-	should := func(s detectionScore) bool { return len(s.sc.want.on) > 0 }
-	found := func(s detectionScore) bool { return should(s) && s.opened >= 0 }
-	var took, told []time.Duration
-	falseOnes := 0
-	for _, s := range scores {
-		falseOnes += s.falseOnes
-		if s.sc.want.recordOnly || !should(s) {
-			continue
-		}
-		if s.opened >= 0 {
-			took = append(took, s.opened)
-		}
-		if s.told >= 0 {
-			told = append(told, s.told)
-		}
-	}
-	slices.Sort(took)
-	slices.Sort(told)
-	line := func(format string, args ...any) { fmt.Fprintf(b, format+"\n", args...) }
-	line("全对 %d / %d", count("", func(s detectionScore) bool { return s.has(verdictRight) }), count("", all))
-	line("该报的报出 %d / %d（其中没晚的 %d）", count("", found), count("", should), count("", func(s detectionScore) bool { return found(s) && !s.has(verdictLate) }))
-	line("该告诉人的告诉了 %d / %d", count("", func(s detectionScore) bool { return s.sc.want.tell && s.notices > 0 }), count("", func(s detectionScore) bool { return s.sc.want.tell }))
-	line("正常情形里没误报的 %d / %d；所有情形里不该开的一共开了 %d 起", count(groupNormal, func(s detectionScore) bool { return s.falseOnes == 0 }), count(groupNormal, all), falseOnes)
-	line("没好就写已恢复 %d 个，好了没恢复 %d 个，通知太多 %d 个", count("", func(s detectionScore) bool { return s.has(verdictFalseClear) }),
-		count("", func(s detectionScore) bool { return s.has(verdictNoClear) }), count("", func(s detectionScore) bool { return s.has(verdictNoisy) }))
-	if len(took) > 0 && len(told) > 0 {
-		line("报出来的，从出事到开事件的中位数 %s；告诉了人的，从出事到第一条通知的中位数 %s", spanText(took[len(took)/2]), spanText(told[len(told)/2]))
-	}
-}
-
-// writeRows 按显示宽度对齐（汉字算两格）；最后一列不补空格
-func writeRows(b *strings.Builder, rows [][]string) {
-	width := func(s string) (n int) {
-		for _, r := range s {
-			if n++; r >= 0x2e80 {
-				n++
-			}
-		}
-		return n
-	}
-	widest := make([]int, len(rows[0]))
-	for _, row := range rows {
-		for i, cell := range row {
-			widest[i] = max(widest[i], width(cell))
-		}
-	}
-	for _, row := range rows {
-		for i, cell := range row {
-			b.WriteString(cell)
-			if i < len(row)-1 {
-				b.WriteString(strings.Repeat(" ", widest[i]-width(cell)) + " | ")
-			}
-		}
-		b.WriteString("\n")
 	}
 }

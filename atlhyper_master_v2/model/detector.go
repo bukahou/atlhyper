@@ -6,10 +6,14 @@ type DetectorKey string
 const (
 	// DetectorBaseline 和平时比：每项指标与它自己的指数平均比，偏离超过几倍标准差算异常
 	DetectorBaseline DetectorKey = "baseline"
+	// DetectorSustained 持续变差：一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好（经 AIOps 引擎，开事件）
+	DetectorSustained DetectorKey = "sustained"
 	// DetectorContainer 容器出问题：反复崩溃、内存超限被杀、拉不到镜像、配置错误、刚崩溃过、就绪检查没过
 	DetectorContainer DetectorKey = "container"
 	// DetectorJobFailed Job 失败：K8s 判定 Job 失败（Failed / FailureTarget 条件）后一段时间内出信号，主体归到它的定时任务（经 AIOps 引擎，开事件）
 	DetectorJobFailed DetectorKey = "job_failed"
+	// DetectorRolloutStuck 发布卡住：一次发布过了期限（K8s 的 progressDeadlineSeconds，没写为 10 分钟）还没完成（经 AIOps 引擎，开事件）
+	DetectorRolloutStuck DetectorKey = "rollout_stuck"
 	// DetectorAgentOffline Agent 失联：心跳超过一段时间没更新（通知模块的心跳告警）
 	DetectorAgentOffline DetectorKey = "agent_offline"
 	// DetectorTelemetryGap 监控数据断了：最新一条指标、链路、日志都旧了一段时间，或存监控数据的库查不了（通知模块的告警来源）
@@ -26,8 +30,10 @@ const (
 // detectorLabels 各项的叫法（给模型读的上下文、发出的消息用）；与前端设置页的叫法一致
 var detectorLabels = map[DetectorKey]string{
 	DetectorBaseline:         "和平时比",
+	DetectorSustained:        "持续变差",
 	DetectorContainer:        "容器出问题",
 	DetectorJobFailed:        "Job 失败",
+	DetectorRolloutStuck:     "发布卡住",
 	DetectorAgentOffline:     "Agent 失联",
 	DetectorTelemetryGap:     "监控数据断了",
 	DetectorProbeUnreachable: "从外面打不开",
@@ -44,7 +50,7 @@ func DetectorLabel(key string) string {
 }
 
 // DetectorKeys 页面上的顺序
-var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorContainer, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring}
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring}
 
 // Detector 一项自带检测：开没开、怎么判（参数只读）
 type Detector struct {
@@ -61,7 +67,7 @@ const (
 )
 
 // DetectorOpens 每项过线后做什么：Agent 失联、监控数据断了只发告警（不是业务故障，在通知模块里判），其余开事件
-// （和平时比、容器出问题、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期经告警条件模块的自带条件）
+// （和平时比、持续变差、容器出问题、发布卡住、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期经告警条件模块的自带条件）
 func DetectorOpens(key DetectorKey) string {
 	if key == DetectorAgentOffline || key == DetectorTelemetryGap {
 		return DetectorOpensAlert
@@ -75,10 +81,22 @@ type DetectorParams struct {
 	Sigma         float64 `json:"sigma,omitempty"`         // 偏离超过几倍标准差
 	WindowSamples int     `json:"windowSamples,omitempty"` // 指数平均大约看最近多少次采样
 	WarmupSamples int     `json:"warmupSamples,omitempty"` // 新对象先学多少次采样才判
-	// 波动很小时标准差至少按平时值的百分之几算（累计重启次数不设下限）
+	// 波动很小时标准差至少按平时值的百分之几算（日志条数至少按平方根，累计重启次数不设下限）
 	SigmaFloorPercent float64 `json:"sigmaFloorPercent,omitempty"`
 	// 错误率的标准差至少按几个百分点算（错误率平时常是 0，不按比例）
 	ErrorRateSigmaFloorPoints float64 `json:"errorRateSigmaFloorPoints,omitempty"`
+	// 持续变差（和前几天同一时刻、和变差之前都比）
+	WorseDays              int     `json:"worseDays,omitempty"`              // 比前几天
+	WorseErrorPercent      float64 `json:"worseErrorPercent,omitempty"`      // 错误率至少百分之几
+	WorseErrorTimes        float64 `json:"worseErrorTimes,omitempty"`        // 并且是平时的几倍
+	WorseManyErrorsPercent float64 `json:"worseManyErrorsPercent,omitempty"` // 错误率过了它，持续 worseHoldManySeconds 就算
+	WorseLatencyTimes      float64 `json:"worseLatencyTimes,omitempty"`      // P95 是平时的几倍
+	WorseSlowerMs          float64 `json:"worseSlowerMs,omitempty"`          // 并且至少慢这么多毫秒
+	WorseLogTimes          float64 `json:"worseLogTimes,omitempty"`          // 错误日志是平时的几倍
+	WorseRequestsPercent   float64 `json:"worseRequestsPercent,omitempty"`   // 请求只剩平时的百分之几
+	WorseHoldSeconds       int     `json:"worseHoldSeconds,omitempty"`       // 一直这样多久才算
+	WorseHoldManySeconds   int     `json:"worseHoldManySeconds,omitempty"`
+	WorseNoRequestSeconds  int     `json:"worseNoRequestSeconds,omitempty"` // 一个请求都没有时，多久就算
 	// 容器出问题
 	Reasons            []string `json:"reasons,omitempty"`            // 算作出问题的容器状态代码
 	RecentCrashSeconds int      `json:"recentCrashSeconds,omitempty"` // 运行中但这么久内崩溃过也算
@@ -86,6 +104,8 @@ type DetectorParams struct {
 	RecentCrashStableSeconds int `json:"recentCrashStableSeconds,omitempty"`
 	// 这一次崩溃之前这么久里还崩过的（近期第二次起），不提前结束、照旧算满 RecentCrashSeconds
 	RecentCrashRepeatSeconds int `json:"recentCrashRepeatSeconds,omitempty"`
+	// 发布卡住
+	RolloutDeadlineSeconds int `json:"rolloutDeadlineSeconds,omitempty"` // 工作负载没写期限时，多久没有进展算卡住
 	// Job 失败
 	JobFailedWindowSeconds int `json:"jobFailedWindowSeconds,omitempty"` // 判定失败后这么久内算（之后留在历史里的不算）；定时任务建的算到它下一次成功
 	// Agent 失联

@@ -56,54 +56,10 @@ func (e *engine) observePlatform(clusterID string, snap *cluster.ClusterSnapshot
 // 检查在送来之前已经连着确认过几轮：没有标成接着用上一次的（Held）才算这一轮的新证据、才不用再等保持期
 func overlayPlatformFaults(subjectRisks map[string]*aiops.SubjectRisk, faults []aiops.PlatformFault) {
 	for _, f := range faults {
-		key := f.SubjectKey
-		sr := subjectRisks[key]
-		if sr == nil {
-			sr = &aiops.SubjectRisk{SubjectKey: key}
-			subjectRisks[key] = sr
-		}
-		before := sr.RFinal
-		_, kind, name := aiops.SplitEntityKey(key)
-		own := &aiops.EntityRisk{EntityKey: key, EntityType: kind, Name: name, WTime: 1, FirstAnomaly: f.Since.Unix()}
-		others := make([]*aiops.EntityRisk, 0, len(sr.Members))
-		for _, m := range sr.Members {
-			if m.EntityKey == key {
-				merged := *m
-				own = &merged
-				continue
-			}
-			others = append(others, m)
-		}
-		if own.FirstAnomaly == 0 || f.Since.Unix() < own.FirstAnomaly {
-			own.FirstAnomaly = f.Since.Unix()
-		}
-		own.RLocal, own.RWeighted, own.RFinal = max(own.RLocal, f.Risk), max(own.RWeighted, f.Risk), max(own.RFinal, f.Risk)
-		own.RiskLevel = aiops.RiskLevel(own.RFinal)
-		own.Signals = append(append([]aiops.RiskSignal(nil), own.Signals...), aiops.RiskSignal{Metric: f.Metric, Score: f.Risk, Detail: f.Detail, Reason: f.Reason})
-		sr.Members = append([]*aiops.EntityRisk{own}, others...)
-		if sr.Lead == nil || sr.Lead.EntityKey == key || own.RFinal >= sr.Lead.RFinal {
-			sr.Lead = own
-		}
-		sr.RFinal = max(sr.RFinal, own.RFinal)
+		sr := raiseSubject(subjectRisks, f.SubjectKey, raised{risk: f.Risk, confirmed: f.Risk, since: f.Since, held: f.Held,
+			signal: aiops.RiskSignal{Metric: f.Metric, Score: f.Risk, Detail: f.Detail, Reason: f.Reason}})
 		if f.Metric == aiops.MetricClusterDNS {
 			sr.Serving = nil // K8s 说副本够数，可它不答：不能据此把严重度封住
-		}
-		if f.Held {
-			if sr.Evidence == nil {
-				sr.Evidence = &aiops.SubjectEvidence{FreshRFinal: before}
-			}
-			continue
-		}
-		if sr.Evidence != nil {
-			sr.Evidence.FreshRFinal = max(sr.Evidence.FreshRFinal, f.Risk)
-		}
-		if c := sr.Confirmed; c == nil {
-			sr.Confirmed = &aiops.ConfirmedRisk{RFinal: f.Risk, Since: f.Since}
-		} else {
-			c.RFinal = max(c.RFinal, f.Risk)
-			if f.Since.Before(c.Since) {
-				c.Since = f.Since
-			}
 		}
 	}
 }

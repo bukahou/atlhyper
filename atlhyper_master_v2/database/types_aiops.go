@@ -112,6 +112,8 @@ type AIOpsIncidentSignal struct {
 	Reason     string // 最近一次的原因码（提取器单独给的；旧记录与没有原因码的信号为空）
 	// ModelDetail 最近一次交给模型的原文；没有单独写法与旧记录为空，读的一方退回 Detail
 	ModelDetail string
+	// UsualJSON 「比平时差」的那几个数（aiops.WorseThanUsual 的 JSON）；别的信号与旧记录为空
+	UsualJSON string
 }
 
 // AIOpsIncidentLink 拓扑归并：受影响事件归到源头事件。UnlinkedAt 为空表示关联仍有效

@@ -76,6 +76,9 @@ type Engine interface {
 	// SetProbeFailures 接上各域名最近读到的探测结果（被连带对象的域名一层用）；不接时那一类记成没取到
 	SetProbeFailures(src ProbeFailureSource)
 
+	// SetServiceHours 接上按整点小时的统计（须在 Start 之前调用）：「持续变差」拿前几天同一时刻当平时；不接时那一项不判
+	SetServiceHours(src ServiceHourReader)
+
 	// SubscribeImpacts 订阅被连带对象的变化（须在 Start 之前调用）：一起事件多了被连带的对象时发一次，带这起事件进行期间记下的全部
 	SubscribeImpacts(fn func(IncidentAffectedUpdate))
 

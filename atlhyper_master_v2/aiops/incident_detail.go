@@ -79,12 +79,16 @@ const (
 	SignalAPMErrors           = "apm_errors"
 	SignalAPMLatency          = "apm_latency"
 	SignalLogErrors           = "log_errors"
+	// SignalRequestDrop 请求比平时少很多（Reason 为 no_requests / few_requests）
+	SignalRequestDrop = "request_drop"
 	// SignalAlertCondition 用户设的告警条件过线（证据按指标分行，Reason 为指标键，如 pod.memory_limit_pct）
 	SignalAlertCondition = "alert_condition"
 	// SignalRuntime 服务自己上报的运行时异常（协程、堆、连接池占满）
 	SignalRuntime = "runtime"
 	// SignalJobFailed Job 判定失败（Reason 为 K8s 的失败原因，如 BackoffLimitExceeded）
 	SignalJobFailed = "job_failed"
+	// SignalRolloutStuck 一次发布过了期限还没完成（Reason 为 Rollout* 原因码）
+	SignalRolloutStuck = "rollout_stuck"
 	// SignalNodeDown 节点不就绪或重启过（主体是节点的那一起；Reason 为 not_ready / rebooted）
 	SignalNodeDown = "node_down"
 	// 集群底层的几种（检查见 platformhealth；Reason 见 Platform* 原因码）
@@ -110,6 +114,8 @@ type IncidentEvidence struct {
 	LastSeen    time.Time `json:"lastSeen"`
 	Hits        int       `json:"hits"`
 	MaxScore    float64   `json:"maxScore"`
+	// Usual 「比平时差」的那几个数；别的证据为 nil
+	Usual *WorseThanUsual `json:"usual"`
 }
 
 // ForModel 这条证据交给模型的形态：原因码经 ReasonForModel，原文取给模型的那一句

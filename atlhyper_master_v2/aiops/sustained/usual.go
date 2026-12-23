@@ -1,0 +1,205 @@
+package sustained
+
+import (
+	"slices"
+	"time"
+)
+
+// usual 一个服务平时的样子：前几天同一时刻的几个小时，与变差之前的几个小时
+type usual struct {
+	sameTime [][]*hourOf // 每天一组：前后各放宽一小时；那几个小时一个都没备好的那天不在里面，备好了但没有这个服务的是空组
+	weekAgo  []*hourOf   // sameTime 里七天前的那一组；没有为 nil
+	earlier  []*hourOf   // 变差之前备好的几个小时，从近到远；没有这个服务的那一小时是 nil
+
+	above map[int]float64 // slowerInHour 算过的
+}
+
+// usualAt 一个服务在 now 这个时刻平时的样子；只用 before 之前就过完的小时（出事之后的坏值不当平时）
+func (s *hourStore) usualAt(key string, now, before time.Time) *usual {
+	u, hour := &usual{above: map[int]float64{}}, now.UTC().Truncate(time.Hour)
+	for day := 1; day <= CompareDays; day++ {
+		group, read := []*hourOf{}, false
+		for around := -1; around <= 1; around++ {
+			h := hour.Add(time.Duration(around-24*day) * time.Hour)
+			if h.Add(time.Hour).After(before) {
+				continue
+			}
+			t := s.table(h, now)
+			if t == nil {
+				continue
+			}
+			read = true
+			if one := t[key]; one != nil {
+				group = append(group, one)
+			}
+		}
+		if !read {
+			continue
+		}
+		u.sameTime = append(u.sameTime, group)
+		if day == CompareDays {
+			u.weekAgo = group
+		}
+	}
+	for back := 1; back <= earlierHours+1 && len(u.earlier) < earlierHours; back++ {
+		h := before.UTC().Truncate(time.Hour).Add(-time.Duration(back) * time.Hour)
+		if t := s.table(h, now); t != nil {
+			u.earlier = append(u.earlier, t[key])
+		}
+	}
+	return u
+}
+
+// level 一项平时多高：前几天同一时刻里最高的，与变差之前的
+type level struct {
+	sameTime, earlier *float64
+	days              int
+	peak              *hourOf // 前几天里最高的那一小时（没有时取变差之前的）
+}
+
+// line 两边都要超：取高的那个；ok 为假时一边都没有
+func (l level) line() (v float64, ok bool) {
+	for _, one := range []*float64{l.sameTime, l.earlier} {
+		if one != nil {
+			v, ok = max(v, *one), true
+		}
+	}
+	return v, ok
+}
+
+// highest 按 value 取平时多高；valid 说一个小时能不能比（请求太少的不能）
+func (u *usual) highest(value func(*hourOf) float64, valid func(*hourOf) bool) level {
+	var out level
+	for _, day := range u.sameTime {
+		counted := false
+		for _, h := range day {
+			if !valid(h) {
+				continue
+			}
+			counted = true
+			if v := value(h); out.sameTime == nil || v > *out.sameTime {
+				out.sameTime, out.peak = &v, h
+			}
+		}
+		if counted {
+			out.days++
+		}
+	}
+	for _, h := range u.earlier {
+		if h == nil || !valid(h) {
+			continue
+		}
+		v := value(h)
+		lower := out.earlier != nil && v < *out.earlier
+		if out.earlier == nil || lower == (out.days >= knownDays) { // 前几天够多时取最低的，不够时取最高的
+			out.earlier = &v
+		}
+		if out.peak == nil {
+			out.peak = h
+		}
+	}
+	return out
+}
+
+// mostInHour 平时一整个小时里最多有几个（失败、慢请求、错误日志）
+func (u *usual) mostInHour(count func(*hourOf) float64) float64 {
+	most := 0.0
+	for _, day := range append(slices.Clone(u.sameTime), u.earlier) {
+		for _, h := range day {
+			if h != nil {
+				most = max(most, count(h))
+			}
+		}
+	}
+	return most
+}
+
+// slowerInHour 平时一整个小时里比 ms 毫秒慢的最多有几个
+func (u *usual) slowerInHour(ms float64) float64 {
+	key := int(ms * 10)
+	if v, ok := u.above[key]; ok {
+		return v
+	}
+	v := u.mostInHour(func(h *hourOf) float64 { return h.slower(ms) })
+	u.above[key] = v
+	return v
+}
+
+func enoughRequests(h *hourOf) bool { return h.stats.Count >= minHour }
+
+// busiest 平时每秒最多几个请求（按整点小时算）
+func (u *usual) busiest() float64 {
+	return u.mostInHour(func(h *hourOf) float64 { return float64(h.stats.Count) }) / 3600
+}
+
+// quietest 平时这个时候每秒至少有几个请求：前几天各取那几个小时里最少的，再取中间的一天，不高于七天前那天的（每周只有几天忙的按同一个星期几）。
+// 天数不够时 ok 为假
+func (u *usual) quietest() (perSecond float64, days int, ok bool) {
+	least := func(day []*hourOf) float64 {
+		if len(day) == 0 {
+			return 0
+		}
+		v := float64(day[0].stats.Count)
+		for _, h := range day[1:] {
+			v = min(v, float64(h.stats.Count))
+		}
+		return v
+	}
+	if len(u.sameTime) < knownDays {
+		return 0, len(u.sameTime), false
+	}
+	each := make([]float64, len(u.sameTime))
+	for i, day := range u.sameTime {
+		each[i] = least(day)
+	}
+	slices.Sort(each)
+	v := each[(len(each)-1)/2]
+	if u.weekAgo != nil {
+		v = min(v, least(u.weekAgo))
+	}
+	return v / 3600, len(each), true
+}
+
+// even 前几天这个时候一直有人来：各小时的请求数差得不多（没人用的那几天不算）
+func (u *usual) even() bool {
+	busiest := func(day []*hourOf) (most float64) {
+		for _, h := range day {
+			most = max(most, float64(h.stats.Count))
+		}
+		return most
+	}
+	each := make([]float64, len(u.sameTime))
+	for i, day := range u.sameTime {
+		each[i] = busiest(day)
+	}
+	top := 0.0
+	if len(each) > 0 {
+		top = slices.Max(each)
+	}
+	var counts []float64
+	for i, day := range u.sameTime {
+		if each[i] < idleShare*top {
+			continue
+		}
+		for _, h := range day {
+			counts = append(counts, float64(h.stats.Count))
+		}
+		if len(day) < 2 { // 有的小时一个请求都没有
+			counts = append(counts, 0)
+		}
+	}
+	if len(counts) == 0 {
+		return false
+	}
+	slices.Sort(counts)
+	return counts[0] >= evenShare*counts[len(counts)/2]
+}
+
+// before 变差之前最近的那个整点小时，每秒几个请求；没有备好的小时时 ok 为假。不取更早的：早上请求在往上走，早两个小时的少得多，
+// 拿它比，掉到两成也看不出
+func (u *usual) before() (perSecond float64, ok bool) {
+	if len(u.earlier) == 0 || u.earlier[0] == nil {
+		return 0, len(u.earlier) > 0
+	}
+	return float64(u.earlier[0].stats.Count) / 3600, true
+}

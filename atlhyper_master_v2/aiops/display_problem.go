@@ -29,9 +29,11 @@ var signalLabel = map[string]string{
 	SignalAPMErrors:           "链路错误率升高",
 	SignalAPMLatency:          "链路延迟升高",
 	SignalLogErrors:           "错误日志激增",
+	SignalRequestDrop:         "请求比平时少很多",
 	SignalAlertCondition:      "告警条件",
 	SignalRuntime:             "运行时异常",
 	SignalJobFailed:           "Job 失败",
+	SignalRolloutStuck:        "发布卡住",
 	SignalNodeDown:            "节点不就绪 / 重启",
 	SignalPodNetwork:          "Pod 网络不通",
 	SignalDiskSlow:            "磁盘写入很慢",
@@ -96,6 +98,24 @@ var platformReasonLabel = map[string]string{
 	PlatformAPIBeyondBreak:  "别的节点上的 API server 也连不上",
 }
 
+// rolloutReasonLabel 发布卡住时新版本停在哪一步
+var rolloutReasonLabel = map[string]string{
+	RolloutImagePull:     "拉不到镜像",
+	RolloutCrashing:      "起来就退出",
+	RolloutCannotStart:   "建不起来",
+	RolloutUnschedulable: "新的 Pod 排不上节点",
+	RolloutNotReady:      "在运行，就绪检查一直没过",
+	RolloutNoPods:        "建不出新的 Pod",
+	RolloutStarting:      "还没起来",
+}
+
+// usualReasonLabel 「持续变差」的原因码
+var usualReasonLabel = map[string]string{
+	ReasonAboveUsual:  "比平时高很多，一直没降",
+	ReasonNoRequests:  "一个请求都没有",
+	ReasonFewRequests: "只剩一小部分",
+}
+
 // ProblemLabel 一个问题（信号类型 + 原因码）写成话，如「容器异常（内存超限被终止）」；原因码经 ReasonWords
 func ProblemLabel(signal, reason string) string {
 	label, ok := signalLabel[signal]
@@ -130,10 +150,15 @@ var reasonTables = map[string]reasonTable{
 	SignalNotReady:       {containerReasonLabel, ownCodeIn(ownContainerReasons)},
 	SignalJobFailed:      {jobFailureReasonLabel, noOwnCode},
 	SignalNodeDown:       {nodeDownReasonLabel, allOwnCode}, // aiops/nodedown 的 Reason*
+	SignalRolloutStuck:   {rolloutReasonLabel, allOwnCode},
 	SignalPodNetwork:     {platformReasonLabel, allOwnCode},
 	SignalDiskSlow:       {platformReasonLabel, allOwnCode},
 	SignalEtcd:           {platformReasonLabel, allOwnCode},
 	SignalClusterDNS:     {platformReasonLabel, allOwnCode},
+	SignalAPMErrors:      {usualReasonLabel, allOwnCode},
+	SignalAPMLatency:     {usualReasonLabel, allOwnCode},
+	SignalLogErrors:      {usualReasonLabel, allOwnCode},
+	SignalRequestDrop:    {usualReasonLabel, allOwnCode},
 }
 
 // unknownReasons 已经留过日志的没登记原因码（每个只记一次）
