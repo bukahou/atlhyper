@@ -120,6 +120,8 @@ type engine struct {
 
 	// crashes 各容器最近一次结束（近期已经结束过的「刚崩溃过」不提前结束）；nil = 不记，都按只结束过一次算
 	crashes *baseline.CrashMemory
+	// blinks 断一阵好一阵的工作负载（blinking.go）
+	blinks blinkingWorkloads
 }
 
 // clockNow 这一轮检测的时刻
@@ -264,6 +266,7 @@ func (e *engine) evaluateSubjects(
 	subjectRisks := subject.AggregateBySubject(entityRisks, subjects)
 	ev.attach(subjectRisks, subjects)
 	attachServing(subjectRisks, snap)
+	e.blinks.hold(clusterID, subjectRisks, e.clockNow())
 	markRelearning(subjectRisks, relearning)
 	overlayNodeDowns(subjectRisks, snap, downs)
 	e.markAllDown(clusterID, snap, subjectRisks, downs, e.clockNow())
