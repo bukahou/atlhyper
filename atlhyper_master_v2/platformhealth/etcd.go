@@ -115,7 +115,7 @@ func etcdReason(c cluster.EndpointCheck) string {
 		return aiops.PlatformEtcdSlow
 	case c.ErrorType == cluster.EndpointErrorBadAnswer:
 		return aiops.PlatformEtcdFailed
-	case c.ErrorType == cluster.EndpointErrorOther:
+	case c.ErrorType == cluster.EndpointErrorUnhealthy:
 		return aiops.PlatformAPIUnhealthy
 	}
 	return aiops.PlatformAPIUnreachable

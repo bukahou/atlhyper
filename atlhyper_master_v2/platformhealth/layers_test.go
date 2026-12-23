@@ -105,7 +105,7 @@ func TestEtcd(t *testing.T) {
 		"API server 说 etcd 没过": {bad, aiops.PlatformEtcdFailed, model.PlatformEtcdFailed},
 		"慢但没断":                 {answeredBefore(cluster.EndpointCheck{OK: true, LatencyMs: 1500}), aiops.PlatformEtcdSlow, model.PlatformEtcdSlow},
 		"API server 连不上":       {answeredBefore(timeout), aiops.PlatformAPIUnreachable, model.PlatformEtcdAPIUnreachable},
-		"别的检查没过":               {answeredBefore(cluster.EndpointCheck{ErrorType: cluster.EndpointErrorOther}), aiops.PlatformAPIUnhealthy, model.PlatformEtcdAPIUnhealthy},
+		"别的检查没过":               {answeredBefore(cluster.EndpointCheck{ErrorType: cluster.EndpointErrorUnhealthy}), aiops.PlatformAPIUnhealthy, model.PlatformEtcdAPIUnhealthy},
 	} {
 		l := newLab(t, "node-4", "node-1", "node-2", "node-3", "node-4")
 		l.etcd["node-2"] = c.answer

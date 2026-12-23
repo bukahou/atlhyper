@@ -84,7 +84,7 @@ func newOutlook(r round) outlook {
 // answered 对方答了（不论答得好不好、快不快、让不让问）：路是通的
 func answered(c cluster.EndpointCheck) bool {
 	switch c.ErrorType {
-	case cluster.EndpointErrorTimeout, cluster.EndpointErrorRefused, cluster.EndpointErrorUnreachable:
+	case cluster.EndpointErrorTimeout, cluster.EndpointErrorRefused, cluster.EndpointErrorUnreachable, cluster.EndpointErrorOther:
 		return false
 	}
 	return true

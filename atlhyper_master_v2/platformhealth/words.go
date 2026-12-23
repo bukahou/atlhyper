@@ -44,7 +44,7 @@ var rowWords = map[string]string{
 	"platform.etcd.slow":                "{node} 上的 etcd 答得很慢：{ms}",
 	"platform.etcd.api_unreachable":     "{node} 上的 API server 连不上",
 	"platform.etcd.api_unhealthy":       "{node} 上的 API server 说自己不正常，不是 etcd 的事",
-	"platform.etcd.majority":            "{total} 个 API server 里有 {bad} 个的 etcd 不正常",
+	"platform.etcd.majority":            "{total} 个 API server 里有 {bad} 个不正常（连不上，或它的 etcd 不正常）",
 	"platform.etcd.node_down":           "{node} 不就绪或刚回来，它上面的 etcd 先不判",
 	"platform.etcd.no_endpoints":        "找不到 API server 的地址",
 	"platform.etcd.forbidden":           "Agent 没有权限问 API server 的健康状态",

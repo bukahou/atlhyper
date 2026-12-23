@@ -52,7 +52,7 @@ export const platformJa = {
     "platform.etcd.slow": "{node} の etcd の応答が遅い：{ms}",
     "platform.etcd.api_unreachable": "{node} の API server に接続できません",
     "platform.etcd.api_unhealthy": "{node} の API server が異常を報告しています（etcd ではありません）",
-    "platform.etcd.majority": "{total} 台の API server のうち {bad} 台で etcd が異常です",
+    "platform.etcd.majority": "{total} 台の API server のうち {bad} 台が異常です（接続できない、または etcd が異常）",
     "platform.etcd.node_down": "{node} は NotReady か復帰直後のため、その etcd はまだ判定しません",
     "platform.etcd.no_endpoints": "API server のアドレスが見つかりません",
     "platform.etcd.forbidden": "Agent に API server のヘルスチェックを読む権限がありません",

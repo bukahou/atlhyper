@@ -100,7 +100,8 @@ const (
 	EndpointErrorUnreachable = "unreachable" // 连不上（没有路由等）
 	EndpointErrorBadAnswer   = "bad_answer"  // 答了，说自己不正常（etcd 检查没过、DNS 说没有这个名字）
 	EndpointErrorForbidden   = "forbidden"   // 没有权限问：不知道
-	EndpointErrorOther       = "other"
+	EndpointErrorUnhealthy   = "unhealthy"   // API server 说自己不正常，但不是 etcd 的事
+	EndpointErrorOther       = "other"       // 没答成，说不出是哪一种（证书对不上、连接被断开等）
 )
 
 // IsBad 这一次算不算不正常：没答成（没权限问的不算），或答得比 PlatformSlowMs 慢
