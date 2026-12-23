@@ -124,8 +124,9 @@ func ExtractDeterministicAnomaliesAt(snap *cluster.ClusterSnapshot, at time.Time
 	// 路径 B2: Event 关联异常
 	results = append(results, extractEventAnomalies(snap, now)...)
 
-	// 路径 B3: Deployment 影响比例异常
+	// 路径 B3: 工作负载不可用的比例（Deployment；StatefulSet 与 DaemonSet）
 	results = append(results, extractDeploymentImpact(snap, now)...)
+	results = append(results, extractInPlaceImpact(snap, now)...)
 
 	// 路径 B4: Node 压力确定性异常（来自 K8s Node Conditions，不依赖 OTel）
 	results = append(results, extractNodePressure(snap, now)...)

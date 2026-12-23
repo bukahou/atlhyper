@@ -32,12 +32,18 @@ func TestAllDown_EscalatesRightAfterOpening(t *testing.T) {
 	}
 }
 
-// 风险没到升级那条线的：照旧不升级
-func TestAllDown_LowRiskStillWaits(t *testing.T) {
+// 确定全断的不看风险到没到升级那条线：只有「没就绪」一个信号的，风险凑不到
+func TestAllDown_EscalatesWhateverTheRisk(t *testing.T) {
 	f := newFixture(t)
-	for range 40 { // 400 秒
-		f.evaluate(allDownRisk(0.4))
+	for range 14 { // 两分多钟
+		f.evaluate(allDownRisk(0.3))
 		f.clock.Advance(10 * time.Second)
 	}
-	f.wantKinds(aiops.TransitionCreated)
+	f.wantKinds(aiops.TransitionCreated, aiops.TransitionEscalated)
+	low := newFixture(t)
+	for range 40 { // 没确定全断的照旧不升级
+		low.evaluate(selfRisk("shop/deployment/cart", 0.3))
+		low.clock.Advance(10 * time.Second)
+	}
+	low.wantKinds(aiops.TransitionCreated)
 }

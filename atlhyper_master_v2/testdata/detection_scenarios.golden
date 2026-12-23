@@ -21,7 +21,7 @@
 新建的 StatefulSet 卷一直绑不上                | 对       | 2分      | 15分     | 8分40秒    | 20分     | 1/2       | ops/statefulset/queue 中 2分开、升级；ops/service/queue 低 5分10秒开
 每晚的备份任务失败                             | 对       | 2分      | 5分      | 7分40秒    | 20分     | 1/2       | ops/cronjob/backup 中 2分开、升级
 停旧起新的发布，新的一直起不来                 | 对       | 2分20秒  | 12分     | 10分       | 12分     | 2/3       | shop/ingress/cart 严重 1分03秒开（计划内，9分33秒转成故障）、升级、36分03秒写成已恢复；shop/deployment/cart 高 2分10秒开（计划内，9分30秒转成故障）、升级、36分写成已恢复；shop/service/cart@prod 低 2分20秒开、31分写成已恢复
-DaemonSet 更新，换到的第一台就起不来           | 对       | 2分20秒  | 15分     | 8分        | 20分     | 2/3       | ops/daemonset/shipper 高 2分20秒开、升级、35分30秒写成已恢复
+DaemonSet 更新，换到的第一台就起不来           | 对       | 2分20秒  | 15分     | 8分        | 20分     | 3/3       | ops/daemonset/shipper 严重 2分20秒开、升级、36分写成已恢复
 节点磁盘快满，开始赶走上面的 Pod               | 对       | 2分      | 10分     | 7分40秒    | 10分     | 2/3       | _cluster/node/node-3 中 2分开、升级、35分写成已恢复；shop/deployment/catalog 低 2分开、30分写成已恢复；ops/deployment/report 低 2分40秒开、30分写成已恢复；shop/deployment/checkout 低 2分40秒开、30分写成已恢复
 三个副本里一个反复崩，另外两个在接请求         | 对       | 2分      | 5分      | 7分40秒    | 10分     | 2/3       | shop/deployment/catalog 高 2分开、升级、35分30秒写成已恢复
 维护时段里，别的命名空间出了不相干的故障       | 对       | 1分03秒  | 5分      | 1分40秒    | 5分      | 3/3       | shop/ingress/cart 严重 1分03秒开（计划内）、升级、30分33秒写成已恢复；web/ingress/front 严重 1分03秒开、升级、30分33秒写成已恢复；shop/deployment/cart 高 2分开（计划内）、升级、30分30秒写成已恢复；shop/service/cart@prod 低 2分开（计划内）、25分30秒写成已恢复；web/deployment/front 高 2分开、升级、30分30秒写成已恢复
