@@ -1,16 +1,16 @@
 检测情形的分数。答案按值班的人的期望写；改了检测之后分数变了，这份跟着变：对着看是变好还是变坏。
 重写：go test ./atlhyper_master_v2 -run TestDetectionScenarios -update-detection
 
-全对 14 / 33
+全对 15 / 33
 该报的报出 15 / 20（其中没晚的 10）
 该告诉人的告诉了 12 / 19
-正常情形里没误报的 8 / 13；所有情形里不该开的一共开了 6 起
+正常情形里没误报的 9 / 13；所有情形里不该开的一共开了 5 起
 没好就写已恢复 2 个，好了没恢复 0 个，通知太多 2 个
 报出来的，从出事到开事件的中位数 2分10秒；告诉了人的，从出事到第一条通知的中位数 8分40秒
 
 故障
 情形                                   | 判定           | 多久开   | 最晚     | 多久告诉人 | 通知/最多 | 平台做了什么
-内存超限，反复重启                     | 对             | 2分      | 5分      | 7分40秒    | 3/3       | shop/deployment/checkout 严重 2分开、升级、25分30秒写成已恢复；shop/service/checkout@prod 低 9分20秒开、20分30秒写成已恢复；_cluster/logs/global 低 13分30秒开、21分30秒写成已恢复；web/service/front@prod 中 14分开、升级、36分写成已恢复；web/ingress/front 低 18分开、31分写成已恢复
+内存超限，反复重启                     | 对             | 2分      | 5分      | 7分40秒    | 3/3       | shop/deployment/checkout 严重 2分开、升级、25分30秒写成已恢复；shop/service/checkout@prod 低 12分20秒开、20分30秒写成已恢复；_cluster/logs/global 低 13分30秒开、21分30秒写成已恢复；web/service/front@prod 中 14分开、升级、36分写成已恢复；web/ingress/front 低 18分开、31分写成已恢复
 新版本一起来就退出，旧的已经停了       | 对             | 2分10秒  | 5分      | 7分50秒    | 3/3       | shop/ingress/cart 严重 1分03秒开（计划内，9分33秒转成故障）、升级、26分03秒写成已恢复；shop/deployment/cart 严重 2分10秒开、升级、26分写成已恢复；shop/service/cart@prod 低 2分20秒开、21分写成已恢复
 新建的工作负载拉不到镜像               | 对             | 2分      | 15分     | 7分40秒    | 3/3       | shop/deployment/coupon 严重 2分开、升级、40分30秒写成已恢复；shop/service/coupon 低 2分10秒开、35分30秒写成已恢复
 就绪探测一直不过，一个能用的副本都没有 | 通知太多       | 2分      | 5分      | 7分40秒    | 4/3       | _cluster/logs/global 中 2分开、升级、29分写成已恢复；shop/deployment/orders 高 2分开、升级、25分30秒写成已恢复；shop/service/orders@prod 低 2分开、20分30秒写成已恢复；shop/service/checkout@prod 高 2分30秒开、升级、39分30秒写成已恢复；web/service/front@prod 高 4分开、升级、37分30秒写成已恢复；web/ingress/front 低 6分开、32分30秒写成已恢复
@@ -36,7 +36,7 @@
 节点维护：封锁、赶走 Pod、重启         | 误报 | —      | —    | —          | 0/0       | _cluster/node/node-3 高 5分40秒开、15分10秒写成已恢复
 一次性的一分钟抖动                     | 对   | —      | —    | —          | 0/0       | 没开事件
 新服务第一次上线                       | 对   | —      | —    | —          | 0/0       | 没开事件
-新建的 StatefulSet 头几秒卷还没绑好    | 误报 | —      | —    | —          | 0/0       | ops/statefulset/queue 中 2分开、10分10秒写成已恢复
+新建的 StatefulSet 头几秒卷还没绑好    | 对   | —      | —    | —          | 0/0       | 没开事件
 请求很少的服务偶尔失败一个             | 误报 | —      | —    | —          | 0/0       | ops/service/report@prod 中 2时35分开、2时52分写成已恢复、6时27分写成已恢复、又出 1 次
 Agent 重启一分钟                       | 对   | —      | —    | —          | 0/0       | 没开事件
 主控重启一分钟                         | 对   | —      | —    | —          | 0/0       | 没开事件

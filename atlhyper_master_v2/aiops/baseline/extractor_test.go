@@ -530,7 +530,7 @@ func TestExtractEventAnomalies_UnhealthyDoesNotMaskOtherReasons(t *testing.T) {
 	now := time.Now()
 	snap := &cluster.ClusterSnapshot{
 		Pods: []cluster.Pod{
-			makePod("default", "mixed-pod", "Running", 2, makeContainer("app", "running", "", true, 2, "")),
+			makePod("default", "mixed-pod", "Running", 2, makeContainer("app", "running", "", false, 2, "")),
 		},
 		Events: []cluster.Event{
 			makeEvent("Warning", "BackOff", "Pod", "default", "mixed-pod", now.Add(-3*time.Minute)),

@@ -320,16 +320,15 @@ func deterministicScore(reason string) float64 {
 }
 
 // extractEventAnomalies 从 K8s Event 提取关联异常信号
-// 筛选 5 分钟内的 Critical Event，关联到已有 Pod 实体
+// 筛选 5 分钟内的 Critical Event，关联到已有 Pod 实体；说的那件事已经过去的不算（podEventOver）
 func extractEventAnomalies(snap *cluster.ClusterSnapshot, now int64) []*aiops.AnomalyResult {
 	cutoff := time.Unix(now, 0).Add(-5 * time.Minute)
 
 	// 构建 Pod 存在性索引
-	podExists := make(map[string]bool, len(snap.Pods))
+	pods := make(map[string]*cluster.Pod, len(snap.Pods))
 	for i := range snap.Pods {
 		pod := &snap.Pods[i]
-		key := aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)
-		podExists[key] = true
+		pods[aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)] = pod
 	}
 
 	// 每个 Pod 只报一次，证据取该 Pod 窗口内最近的一条
@@ -348,7 +347,7 @@ func extractEventAnomalies(snap *cluster.ClusterSnapshot, now int64) []*aiops.An
 		}
 
 		key := aiops.EntityKey(ev.InvolvedObject.Namespace, "pod", ev.InvolvedObject.Name)
-		if !podExists[key] {
+		if pod := pods[key]; pod == nil || podEventOver(pod, ev.Reason) {
 			continue
 		}
 		prev, seen := latest[key]
