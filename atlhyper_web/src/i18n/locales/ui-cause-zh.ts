@@ -9,6 +9,11 @@ export const causePartsZh: Record<string, string> = { directCause: "直接原因
 export const causePhrasesZh = {
   "brief.incident_investigation": "调查定的根因：{statement}",
   "brief.incident_investigation_earlier": "上一轮（{at}）调查定的根因：{statement}（这一轮还没有调查结论）",
+  "brief.incident_root_cause": "调查查清了根本原因：{statement}",
+  "brief.incident_direct_cause": "调查查清了直接原因：{statement}（根本原因还不确定）",
+  "brief.incident_cause_likely": "调查还没查清原因，最可能：{statement}",
+  "brief.incident_cause_gap": "调查还没查清原因，还差：{gap}",
+  "brief.incident_cause_earlier": "这一轮还没有调查结论，上一轮（{at}）的是：",
   "why.investigation_root": "调查认为根因在这里（把握 {pct}%）：{statement}",
   "why.investigation_direct": "调查认为直接原因在这里（把握 {pct}%）：{statement}",
 };

@@ -23831,6 +23831,11 @@ components:
       - brief.ingress_status
       - brief.incident_investigation
       - brief.incident_investigation_earlier
+      - brief.incident_root_cause
+      - brief.incident_direct_cause
+      - brief.incident_cause_likely
+      - brief.incident_cause_gap
+      - brief.incident_cause_earlier
       - brief.incidents_unknown
       - brief.quiet_week
       - brief.recent_incidents

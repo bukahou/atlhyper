@@ -78,7 +78,7 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 	}
 	var detail *aiops.IncidentDetail
 	var restarts *memberRestarts
-	var finding *model.Phrase
+	var findings []model.Phrase
 	if ov != nil && ov.Active > 0 && ov.ActiveLead != nil {
 		if detail, err = b.src.GetAIOpsIncidentDetail(ctx, ov.ActiveLead.ID); err != nil {
 			failed(model.BriefPartIncidentDetail, err)
@@ -93,17 +93,16 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 		}
 		if withInvestigation {
 			inv, err := b.src.GetIncidentInvestigation(ctx, ov.ActiveLead.ID, nil) // 只用结论，不用步骤
-			switch {
-			case err != nil:
+			if err != nil {
 				failed(model.BriefPartInvestigation, err)
-			case inv != nil && inv.Status == model.InvestigationDone && inv.Structured && inv.Findings.RootCause.Statement != "":
-				finding = findingPhrase(inv, detail)
+			} else {
+				findings = findingPhrases(inv, detail)
 			}
 		}
 	}
 	out := briefOf(ov, detail, restarts, risk, sig, sloSum, now)
-	if finding != nil && out.State == model.BriefStateIncident {
-		out.Body = append(out.Body, *finding)
+	if out.State == model.BriefStateIncident {
+		out.Body = append(out.Body, findings...)
 	}
 	if ov == nil && slices.Contains(missing, model.BriefPartIncidents) {
 		unknownBrief(out, sig)
@@ -112,18 +111,6 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 		out.Unavailable = missing
 	}
 	return out, nil
-}
-
-// findingPhrase 调查定的根因那句：结论早于这一轮的起点（复发后还没重新调查）时写明是上一轮（几点）的结论、这一轮还没有结论。
-// 详情读不到（不知道这一轮从哪起）时照旧那句
-func findingPhrase(inv *model.IncidentInvestigation, detail *aiops.IncidentDetail) *model.Phrase {
-	statement := inv.Findings.RootCause.Statement
-	if at, err := time.Parse(time.RFC3339, inv.StartedAt); err == nil && detail != nil && detail.BeforeRound(at) {
-		p := model.NewPhrase(CodeBriefIncidentInvestigationEarlier, map[string]any{"statement": statement, "at": inv.StartedAt})
-		return &p
-	}
-	p := model.NewPhrase(CodeBriefIncidentInvestigation, map[string]any{"statement": statement})
-	return &p
 }
 
 // memberRestarts 上一次重启在窗口内（或时刻不知道）的成员 Pod：几个、它们累计重启几次
