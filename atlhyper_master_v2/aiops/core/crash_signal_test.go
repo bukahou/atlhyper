@@ -456,7 +456,7 @@ func TestIncidentClearingSince(t *testing.T) {
 }
 
 // 慢的反复崩溃（每次就绪 5～10 分钟又崩）：第一次就绪满 5 分钟时信号提前结束；第二次崩溃起是近期第二次，不再提前结束，
-// 升级不晚于第二次崩溃 + 8 分钟。不记之前结束的做法要等 kubelet 的退避长到够了的那一段才升级（对照，晚好几个崩溃周期）
+// 升级不晚于第二次崩溃 + 8 分钟。对照：不记之前结束的做法不会更早
 func TestCrashSignal_SlowCrashLoopEscalatesFromSecondCrash(t *testing.T) {
 	const total = 60 * time.Minute
 	cases := []struct {
@@ -484,8 +484,8 @@ func TestCrashSignal_SlowCrashLoopEscalatesFromSecondCrash(t *testing.T) {
 			}
 			forgotAt, _ := forgot.changeAt(aiops.TransitionEscalated)
 			oldAt, _ := old.changeAt(aiops.TransitionEscalated)
-			if forgotAt <= at {
-				t.Errorf("对照：不记之前结束时升级在 %v，应晚于现在的 %v", forgotAt, at)
+			if forgotAt < at { // 起来得快的，升级的计时容得下，两种一样早
+				t.Errorf("对照：不记之前结束时升级在 %v，不应早于现在的 %v", forgotAt, at)
 			}
 			t.Logf("崩溃时刻 %v；升级 %v（不记之前结束 %v，只看 10 分钟窗口 %v）；事件变化：%+v", sc.crashes[:4], at, forgotAt, oldAt, got.changes)
 		})

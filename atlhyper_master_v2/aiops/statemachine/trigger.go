@@ -262,12 +262,10 @@ func advance(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk, now time.T
 	}
 
 	if cond == nil {
-		entry.ConditionMetSince, entry.ConditionTarget = 0, ""
+		dropHold(entry, now)
 		return "", false, false
 	}
-	if entry.ConditionMetSince == 0 || entry.ConditionTarget != cond.to {
-		entry.ConditionMetSince, entry.ConditionTarget = now.Unix(), cond.to
-	}
+	keepHold(entry, cond.to, now)
 	confirmed := confirmedFor(entry, cond, risk, now)
 	if confirmed && cond.to == aiops.StateWarning { // 起点是检查第一次不正常的时刻，不早于上一次恢复
 		since := max(risk.Confirmed.Since.Unix(), entry.RecoveryStartedAt)

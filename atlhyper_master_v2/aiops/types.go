@@ -154,8 +154,10 @@ type StateMachineEntry struct {
 	// ConditionTarget 是该条件通往的状态：同一状态有两个出口时，各计各的时
 	ConditionMetSince int64       `json:"conditionMetSince"`
 	ConditionTarget   EntityState `json:"conditionTarget,omitempty"`
-	LastRFinal        float64     `json:"lastRFinal"`
-	LastEvaluatedAt   int64       `json:"lastEvaluatedAt"`
+	// EscalationMetAt 最近一次够得上升级的时刻（Unix 秒，只在内存里）：升级的计时容许短暂掉下来（statemachine 的 dropHold）
+	EscalationMetAt int64   `json:"-"`
+	LastRFinal      float64 `json:"lastRFinal"`
+	LastEvaluatedAt int64   `json:"lastEvaluatedAt"`
 	// RecoveryStartedAt 进入恢复观察期的时刻（Unix 秒），0 表示不在观察期。
 	// 与 ConditionMetSince 分开：后者在每次评估「没有出口条件满足」时清零，不能用来计观察期。
 	RecoveryStartedAt int64 `json:"recoveryStartedAt,omitempty"`
