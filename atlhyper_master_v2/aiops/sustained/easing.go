@@ -3,8 +3,6 @@ package sustained
 import (
 	"math"
 	"time"
-
-	"AtlHyper/atlhyper_master_v2/aiops"
 )
 
 // 「在好转」：坏的停了以后，最近 5 分钟的合计还要几分钟才回得来（15 分钟的合计要更久），这几分钟里看上去还差着，其实没有新的坏的进来。
@@ -63,26 +61,4 @@ func (a Amounts) Easing() bool {
 		most = max(most, one.n)
 	}
 	return len(a) > 0 && eased(a[len(a)-1].n, most)
-}
-
-// Easing 一个服务的失败（metric 是错误率）或一共花的时间（metric 是耗时）是不是在好转。
-// 看的是同一份「最近 15 分钟」的统计：坏三四分钟就好了的，那份合计还要再差十几分钟。没看过这个服务、别的指标时为假
-func (t *Tracker) Easing(clusterID, serviceKey, metric string) bool {
-	if t == nil {
-		return false
-	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	c := t.clusters[clusterID]
-	if c == nil || c.tracks[serviceKey] == nil {
-		return false
-	}
-	r := c.tracks[serviceKey].ring
-	switch {
-	case aiops.IsServiceErrorMetric(metric):
-		return r.easing(errorsOf)
-	case aiops.IsServiceLatencyMetric(metric):
-		return r.easing(totalMs)
-	}
-	return false
 }

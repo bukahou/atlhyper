@@ -29,7 +29,7 @@ type roundEvidence struct {
 }
 
 // roundEvidence 这一轮各路的采集情况（K8s 按快照的 StaleKinds；OTel 按 Agent 标的 StaleSignals，整份没带时以前带过的各路算没采到），
-// 并把没有新证据的异常（同一批请求再读到的服务统计、没有新的慢请求的 P99、在好转的、来自采集断了的那一路）拿掉重算一遍风险；
+// 并把没有新证据的异常（同一批请求再读到的服务统计、没有新的慢请求的 P99、来自采集断了的那一路）拿掉重算一遍风险；
 // 有低流量服务的失败信号时，再把它们也拿掉算一遍（升级的依据，见 aiops.LowTrafficEvidence）。
 // 判同一批请求、有没有新的慢请求、低流量都按信号读自的服务（AnomalyResult.ReadingKey）。rerank 不为 nil 时有服务信号从别的名字换到了实体上
 // （routeServiceSignals，值是换过的全部服务信号）：重算时先按各自读自的服务拿掉，再在剩下的里取同一实体同一指标的最高分，
@@ -51,16 +51,12 @@ func (e *engine) roundEvidence(clusterID string, snap *cluster.ClusterSnapshot, 
 			}
 		}
 	}
-	easing := e.easingAnomalies(clusterID, candidates)
-	if len(repeated) == 0 && len(slowOld) == 0 && len(easing) == 0 && len(ev.gaps) == 0 && ev.lowTraffic == nil {
+	if len(repeated) == 0 && len(slowOld) == 0 && len(ev.gaps) == 0 && ev.lowTraffic == nil {
 		return ev
 	}
 	notNew := func(a *aiops.AnomalyResult) bool {
 		if !a.IsAnomaly {
 			return false
-		}
-		if easing[a] {
-			return true
 		}
 		source := aiops.SourceOfMetric(a.MetricName)
 		if _, gap := ev.gaps[source]; gap && source != "" {
