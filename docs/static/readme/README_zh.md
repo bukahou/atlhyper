@@ -249,11 +249,10 @@ git clone https://github.com/bukahou/atlhyper.git && cd atlhyper
 
 helm install atlhyper ./deploy/helm/atlhyper \
   --namespace atlhyper --create-namespace \
-  --set clusterId=my-cluster \
-  --set image.tag=<tag>
+  --set clusterId=my-cluster
 ```
 
-`clusterId` 是这个集群在 AtlHyper 里的名字。`image.tag` 是 [controller](https://hub.docker.com/r/bukahou/atlhyper-controller/tags)、[web](https://hub.docker.com/r/bukahou/atlhyper-web/tags)、[agent](https://hub.docker.com/r/bukahou/atlhyper-agent/tags) 三个镜像已发布的标签。哪一部分改了才发布哪个镜像；三个标签不同时，分别设 `controller.imageTag`、`web.imageTag`、`agent.imageTag`。
+`clusterId` 是这个集群在 AtlHyper 里的名字。镜像用的是安装包写着的正式版本（`Chart.yaml` 的 `appVersion`）。要用别的版本时，把 `image.tag` 设成 [controller](https://hub.docker.com/r/bukahou/atlhyper-controller/tags)、[web](https://hub.docker.com/r/bukahou/atlhyper-web/tags)、[agent](https://hub.docker.com/r/bukahou/atlhyper-agent/tags) 三个镜像已发布的标签；三个标签不同时，分别设 `controller.imageTag`、`web.imageTag`、`agent.imageTag`。
 
 打开页面，用 `admin` 和生成的密码登录：
 
@@ -294,8 +293,11 @@ kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
 **升级**
 
 ```bash
-helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values --set image.tag=<new-tag>
+git pull
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values
 ```
+
+`git pull` 之后，安装包用的就是新版本。自己设过 `image.tag` 的会原样保留：加上 `--set image.tag=<new-tag>`，或用 `--set image.tag=` 改回安装包的版本。
 
 密钥与存储卷不变：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名（存储卷与 Secret 用它起名）、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse 存储卷的大小与 StorageClass。
 

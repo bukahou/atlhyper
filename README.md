@@ -250,11 +250,10 @@ git clone https://github.com/bukahou/atlhyper.git && cd atlhyper
 
 helm install atlhyper ./deploy/helm/atlhyper \
   --namespace atlhyper --create-namespace \
-  --set clusterId=my-cluster \
-  --set image.tag=<tag>
+  --set clusterId=my-cluster
 ```
 
-`clusterId` is the name of this cluster in AtlHyper. `image.tag` is a published tag of the [controller](https://hub.docker.com/r/bukahou/atlhyper-controller/tags), [web](https://hub.docker.com/r/bukahou/atlhyper-web/tags) and [agent](https://hub.docker.com/r/bukahou/atlhyper-agent/tags) images. An image is only published when its part changed; when the three tags differ, set `controller.imageTag`, `web.imageTag` and `agent.imageTag`.
+`clusterId` is the name of this cluster in AtlHyper. The images are those of the released version the chart names (`appVersion` in `Chart.yaml`). To use another build, set `image.tag` to a published tag of the [controller](https://hub.docker.com/r/bukahou/atlhyper-controller/tags), [web](https://hub.docker.com/r/bukahou/atlhyper-web/tags) and [agent](https://hub.docker.com/r/bukahou/atlhyper-agent/tags) images; when their tags differ, set `controller.imageTag`, `web.imageTag` and `agent.imageTag`.
 
 Open the web UI and sign in as `admin` with the generated password:
 
@@ -295,8 +294,11 @@ The Master keeps running. The backup holds users, settings, incidents and the au
 **Upgrade**
 
 ```bash
-helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values --set image.tag=<new-tag>
+git pull
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values
 ```
+
+After `git pull` the chart installs the newer version. If you set `image.tag` yourself, it is kept: add `--set image.tag=<new-tag>`, or `--set image.tag=` to return to the version of the chart.
 
 The keys and the volumes stay the same: the chart reads the existing Secret, and rendering fails rather than generating new keys when it cannot find it. These values are fixed after the first installation: the release name (the volumes and the Secret are named after it), `clusterId`, `admin.username`, `clickhouse.retention`, and the size and StorageClass of the ClickHouse volume.
 

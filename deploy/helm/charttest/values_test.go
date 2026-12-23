@@ -1,6 +1,9 @@
 package charttest
 
 import (
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -16,7 +19,6 @@ func TestValues_Rejected(t *testing.T) {
 		wantErr string
 	}{
 		{"没给集群 ID", render{bare: true, set: []string{"image.tag=v1", secret}}, "clusterId is required"},
-		{"没给镜像标签（不退回 latest）", render{bare: true, set: []string{"clusterId=shop", secret}}, "image.tag is required"},
 		{"集群 ID 不合规", render{set: []string{"clusterId=Shop_1", secret}}, "/clusterId"},
 		{"键名写错", render{set: []string{"clickhouse.persistance.size=5Gi", secret}}, "persistance"},
 		{"给对象另起名字（数据卷也叫这个名字，改一次就换成一个空的库）", render{set: []string{"fullnameOverride=other", secret}}, "fullnameOverride"},
@@ -44,7 +46,26 @@ func TestValues_Rejected(t *testing.T) {
 	}
 }
 
-// 流水线只构建改到的组件，三个镜像的标签可以不同：组件自己的标签优先
+// 只给集群 ID 就能装：三个镜像都用安装包写着的正式版本，不退回 latest
+func TestValues_DefaultImageTagIsAppVersion(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(chartDir, "Chart.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := regexp.MustCompile(`(?m)^appVersion: "(v\d+\.\d+\.\d+)"$`).FindSubmatch(raw)
+	if found == nil {
+		t.Fatal("Chart.yaml 的 appVersion 不是 v1.2.3 这种写法")
+	}
+	ms := mustRender(t, render{bare: true, set: []string{"clusterId=shop", "secrets.existingSecret=s"}})
+	for _, component := range []string{"controller", "web", "agent"} {
+		want := "docker.io/bukahou/atlhyper-" + component + ":" + string(found[1])
+		if got := get[*appsv1.Deployment](t, ms, "Deployment", releaseName+"-"+component).Spec.Template.Spec.Containers[0].Image; got != want {
+			t.Errorf("%s 的镜像是 %s，want %s", component, got, want)
+		}
+	}
+}
+
+// 不用正式版本时（开发版只构建改到的组件），三个镜像的标签可以不同：组件自己的标签优先
 func TestValues_ImageTagPerComponent(t *testing.T) {
 	ms := mustRender(t, render{set: []string{"secrets.existingSecret=s", "agent.imageTag=v1.0.0-def5678"}})
 	for component, want := range map[string]string{

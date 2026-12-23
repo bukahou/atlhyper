@@ -43,7 +43,6 @@ func TestPlan(t *testing.T) {
 		want       []string
 	}{
 		"main 只改了主控也三个都构建":  {planEnv("main", false, true, false), `"v1.2.3"`, []string{"env_dir=prod", "tag_prefix=v1.2.3", "release_version=v1.2.3", all}},
-		"main 还没定正式版本":      {planEnv("main", false, false, false), `""`, []string{"env_dir=prod", "tag_prefix=v1.0.0", "release_version=", all}},
 		"版本号不带引号":           {planEnv("main", true, true, true), "v1.2.3", []string{"env_dir=prod", "tag_prefix=v1.2.3", "release_version=v1.2.3", all}},
 		"dev 只构建改到的，不打正式版本": {planEnv("dev", false, true, true), `"v1.2.3"`, []string{"env_dir=dev", "tag_prefix=dev", "release_version=", `services=["controller","web"]`}},
 		"dev 什么都没改":         {planEnv("dev", false, false, false), `"v1.2.3"`, []string{"env_dir=dev", "tag_prefix=dev", "release_version=", "services=[]"}},
@@ -55,7 +54,7 @@ func TestPlan(t *testing.T) {
 			}
 		})
 	}
-	for _, bad := range []string{"latest", "1.2.3", `"v1.2"`, `"v1.2.3-rc1"`} {
+	for _, bad := range []string{`""`, "latest", "1.2.3", `"v1.2"`, `"v1.2.3-rc1"`} {
 		if out, errOut, ok := run(t, planEnv("main", true, true, true), "plan.sh", chartWith(t, bad)); ok || !strings.Contains(errOut, "appVersion") {
 			t.Errorf("appVersion %s 该被拒：%s%s", bad, out, errOut)
 		}

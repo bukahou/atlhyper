@@ -36,9 +36,6 @@ helm.sh/chart: {{ printf "%s-%s" $root.Chart.Name $root.Chart.Version | replace 
 {{- $component := index . 1 -}}
 {{- $own := (index $root.Values $component).imageTag -}}
 {{- $tag := coalesce $own $root.Values.image.tag $root.Chart.AppVersion -}}
-{{- if not $tag -}}
-{{- fail "image.tag is required: pick a published tag, e.g. --set image.tag=v1.0.0-abc1234. This chart does not fall back to \"latest\"." -}}
-{{- end -}}
 {{- printf "%s/%s-%s:%s" $root.Values.image.registry $root.Values.image.repository $component $tag -}}
 {{- end }}
 
