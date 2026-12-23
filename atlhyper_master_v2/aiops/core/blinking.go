@@ -68,6 +68,10 @@ func (b *blinkingWorkloads) hold(clusterID string, subjectRisks map[string]*aiop
 			held.Serving, held.Evidence = sr.Serving, &aiops.SubjectEvidence{FreshRFinal: t.risk.BasisRFinal()}
 			subjectRisks[key] = &held
 		}
+		if sr := subjectRisks[key]; t.blinking(now) && sr.Confirmed == nil && sr.RFinal > 0 {
+			// 断够了次数就是确认过了：当场开，从第一次断算起。比跟着坏的上游开始得晚的话，上游归不到它下面；升级照旧再看五分钟
+			sr.Confirmed = &aiops.ConfirmedRisk{RFinal: min(sr.RFinal, sustainedOpensAt), Since: t.outages[0].from}
+		}
 	}
 	for key, t := range tracks {
 		if len(t.outages) == 0 || now.Sub(t.outages[len(t.outages)-1].to) > blinkWindow {
