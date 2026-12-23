@@ -199,14 +199,6 @@ func maxTime(a, b time.Time) time.Time {
 	return b
 }
 
-// neverFits 资源不够，一直排不上节点
-func neverFits(created time.Time) podLife {
-	return func(now time.Time) podFace {
-		return podFace{unscheduled: true, phase: "Pending", readySince: created, event: "FailedScheduling", message: "0/3 nodes are available: 3 Insufficient memory",
-			eventAt: created.Add(now.Sub(created).Truncate(5 * time.Minute))}
-	}
-}
-
 // pullsSecondTime 第一次拉镜像失败，过 25 秒再拉就成了
 func pullsSecondTime(created time.Time) podLife {
 	return func(now time.Time) podFace {

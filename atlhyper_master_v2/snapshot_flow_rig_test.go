@@ -57,6 +57,10 @@ type flowRig struct {
 	incidents *gatedIncidentRepo
 	// probed Agent 的外部探测结果从哪儿查；有它时接上「从外面打不开」「证书快到期」两项自带检测
 	probed probes.CommandRunner
+	// direct 快照直接交给处理器，不经接口编解码；也不取指令（情形里没有要 Agent 去做的）。检测情形放的份数多，这些占三成
+	direct bool
+	// remembered 通知设置读过一次就记着（通知每 5 秒读一遍全部设置，带竞态检测时占一半时间）；nil = 每次都读库
+	remembered *rememberedSettings
 
 	*flowMaster
 	clusters []*flowCluster
@@ -127,7 +131,7 @@ func (r *flowRig) must(err error) {
 
 func newFlowRig(t *testing.T) *flowRig { return newProbedFlowRig(t, nil) }
 
-// newProbedFlowRig probed 不为 nil 时连自带的外部探测检测一起接上
+// newProbedFlowRig probed 不为 nil 时（检测情形）连自带的外部探测检测一起接上，并省掉编解码与反复读设置
 func newProbedFlowRig(t *testing.T, probed probes.CommandRunner) *flowRig {
 	r := &flowRig{t: t, probed: probed, dbPath: filepath.Join(t.TempDir(), "main.db"), script: map[string]flowInvestigation{}, subjects: map[string]string{}}
 	r.flowMaster = &flowMaster{db: sqlitetest.OpenAt(t, r.dbPath)}
@@ -135,6 +139,9 @@ func newProbedFlowRig(t *testing.T, probed probes.CommandRunner) *flowRig {
 	repo.Init(r.db, sqlite.NewDialect())
 	r.incidents = &gatedIncidentRepo{AIOpsIncidentRepository: r.db.AIOpsIncident}
 	r.seed()
+	if probed != nil {
+		r.direct, r.remembered = true, rememberSettings(r.db)
+	}
 	t.Cleanup(r.stop) // 半路失败也停干净：假时钟的测试里不许留着协程
 	r.assemble()
 	return r
@@ -211,7 +218,11 @@ func (r *flowRig) assemble() {
 	m.enricher.SetIncidentDetails(m.engine)
 	m.postmortem = postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: m.engine, Deliveries: db.NotifyDelivery, Users: db.User, Drafter: m.enricher, Level: autonomy, Reports: db.AIReport})
 	m.server = agentsdk.NewServer(agentsdk.Config{CommandTimeout: time.Millisecond, Bus: m.bus, Processor: m.proc, CmdRepo: db.Command, Gate: m.planner, NoteReceipt: actions.NoteLateReceipt, AuthMode: agentsdk.AuthModeOff})
-	m.notify, err = notifier.NewAlertManager(notifier.Config{Repos: notifyPipelineRepos(db, m.engine), SMTP: db.NotifySMTP, Events: db.Event, Agents: m.store, PublicURL: "https://atlhyper.example.com",
+	notifyRepos := notifyPipelineRepos(db, m.engine)
+	if r.remembered != nil {
+		r.remembered.into(&notifyRepos)
+	}
+	m.notify, err = notifier.NewAlertManager(notifier.Config{Repos: notifyRepos, SMTP: db.NotifySMTP, Events: db.Event, Agents: m.store, PublicURL: "https://atlhyper.example.com",
 		PipelineTickInterval: 5 * time.Second, K8sEventCheckInterval: 2 * time.Minute, HeartbeatCheckInterval: 22 * time.Second, HeartbeatOfflineAfter: 45 * time.Second, Telemetry: m.telemetry, Sender: flowSender{r}})
 	r.must(err)
 	m.planner.SubscribeActivity(m.notify.OnIncidentActivity)
@@ -343,6 +354,13 @@ func (r *flowRig) round() {
 			continue
 		}
 		c.seq++
+		if r.direct {
+			r.must(r.proc.ProcessSnapshot(context.Background(), c.id, c.snapshot(time.Now())))
+			r.settle()
+			r.must(r.proc.ProcessHeartbeat(c.id, "v1.0.0"))
+			r.settle()
+			continue
+		}
 		r.serve(c.id, http.MethodPost, "/agent/snapshot", c.snapshot(time.Now()))
 		r.settle()
 		r.must(r.proc.ProcessHeartbeat(c.id, "v1.0.0"))

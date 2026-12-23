@@ -14,6 +14,7 @@ func (p *detectionPlay) maintain(namespace string, lasts time.Duration) {
 	begins, ends := time.Now().UTC(), time.Now().UTC().Add(lasts)
 	p.must(p.db.MaintenanceWindows.Create(p.t.Context(), &database.MaintenanceWindow{Name: "升级", ClusterID: p.c.id, Namespace: namespace, Kind: database.MaintenanceOnce,
 		StartsAt: &begins, EndsAt: &ends, TimeZone: "UTC", Enabled: true, CreatedBy: "alice"}, 100))
+	p.remembered.forget()
 }
 
 func neverReady(created time.Time) podLife { return startsIn(created, 24*time.Hour) }
