@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	chdriver "github.com/ClickHouse/clickhouse-go/v2"
+
 	"AtlHyper/atlhyper_agent_v2/querytrack"
 )
 
@@ -278,5 +280,66 @@ func TestDescribeQuery(t *testing.T) {
 		if op, table := describeQuery(query); op != want[0] || table != want[1] {
 			t.Errorf("%q：%s %s，应为 %v", query, op, table, want)
 		}
+	}
+}
+
+// 主控在后台备数据的指令：有指令的记录，但没有人在等，与定时刷新排在一起
+func TestNobodyWaitingIsBackground(t *testing.T) {
+	c := newTestClient(&slowCH{cost: 20 * time.Millisecond})
+	defer c.Close()
+	ctx, tracker := querytrack.Start(context.Background())
+	done, err := c.begin(querytrack.NobodyWaiting(ctx), "SELECT 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.slots.running != [2]int{awaited: 0, background: 1} {
+		t.Errorf("在跑的：%v", c.slots.running)
+	}
+	done(nil)
+	if timing := tracker.Timing(); timing == nil || len(timing.Queries) != 1 {
+		t.Errorf("用时照记：%+v", timing)
+	}
+}
+
+// readonlyCH 用户只读：带设置的查询被拒绝（READONLY），不带的照常
+type readonlyCH struct {
+	slowCH
+	refusals atomic.Int32
+}
+
+func (s *readonlyCH) Connect(context.Context) (driver.Conn, error) {
+	return &readonlyConn{slowConn{&s.slowCH}, s}, nil
+}
+
+type readonlyConn struct {
+	slowConn
+	srv *readonlyCH
+}
+
+func (c *readonlyConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
+	if c.srv.refusals.CompareAndSwap(0, 1) {
+		return nil, &chdriver.Exception{Code: codeReadonly, Message: "Cannot modify 'max_memory_usage' setting in readonly mode"}
+	}
+	return c.slowConn.QueryContext(ctx, q, args)
+}
+
+// 只读用户设不了内存上限：第一条换成不带上限再发一次、照常有结果，之后都不带；别的错误不重发
+func TestReadonlyUserStillQueries(t *testing.T) {
+	srv := &readonlyCH{}
+	c := &client{db: sql.OpenDB(srv)}
+	defer c.Close()
+	if err := runOne(context.Background(), c); err != nil {
+		t.Fatal(err)
+	}
+	if !c.limit.off.Load() || srv.total.Load() != 1 {
+		t.Errorf("之后不带上限 = %v，成功了 %d 条", c.limit.off.Load(), srv.total.Load())
+	}
+	bg := context.Background()
+	if c.limit.apply(bg) != bg {
+		t.Error("之后还带着上限")
+	}
+	var other memoryLimit
+	if other.refused(errors.New("i/o timeout")) || other.refused(nil) || other.apply(bg) == bg {
+		t.Error("别的错误不该当成只读")
 	}
 }
