@@ -76,7 +76,7 @@ var gapScenes = []detectionScenario{
 		},
 	},
 	{
-		name: "没有请求的小集群放一天", group: groupDataGap, long: true, // 没有请求不是没有数据：节点指标一直有
+		name: "没有请求的小集群放一天", group: groupDataGap, // 没有请求不是没有数据：节点指标一直有
 		world: func(w *sceneWorld) {
 			for _, a := range w.apps {
 				a.rps = 0
