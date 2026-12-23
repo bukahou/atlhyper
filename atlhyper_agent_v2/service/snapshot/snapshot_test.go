@@ -766,6 +766,7 @@ type fakeRoutes struct {
 }
 
 func (f fakeRoutes) GetServiceHostMap(context.Context) (map[string]string, error) { return nil, nil }
+func (f fakeRoutes) ProbeHosts(context.Context) (map[string]bool, error)          { return nil, nil }
 func (f fakeRoutes) GetHostBackends(context.Context) (map[string][]string, error) {
 	return f.hostBackends, nil
 }

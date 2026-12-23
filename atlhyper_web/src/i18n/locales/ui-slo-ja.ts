@@ -134,6 +134,8 @@ export const sloJa: typeof sloZh = {
     get: "GET {path}",
     days: "{n} 日",
     noCert: "—",
+    noCertHTTP: "証明書なし",
+    noCertHTTPTitle: "この入口は http のみで、暗号化されていません",
     noData: "まだ結果がありません",
     failures: "{n} 回連続で失敗",
     errors: { dns: "名前解決に失敗", connect: "接続できない", tls: "TLS ハンドシェイクに失敗", timeout: "タイムアウト", other: "エラー" },

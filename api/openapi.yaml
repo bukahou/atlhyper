@@ -16006,10 +16006,14 @@ components:
     ProbeLast:
       type: object
       additionalProperties: false
-      required: [at, statusCode, errorType, phasesMs, totalMs]
+      required: [at, scheme, statusCode, errorType, phasesMs, totalMs]
       properties:
         at:
           type: string
+        scheme:
+          type: string
+          enum: [https, http]
+          description: 这一次用哪种方式打开的。http = 只开了 80 端口的入口（路由里没有 TLS，也从来没用 https 打开过），没有证书
         statusCode:
           type: integer
           description: 没收到回应为 0
@@ -23970,6 +23974,7 @@ components:
       - evidence.cert_days
       - evidence.cert_renewing
       - evidence.cert_none
+      - evidence.cert_plain_http
       - evidence.probe_phases
       - evidence.status_split
       - evidence.error_operations

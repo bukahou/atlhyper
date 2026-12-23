@@ -141,6 +141,8 @@ export const sloZh = {
     get: "GET {path}",
     days: "{n} 天",
     noCert: "—",
+    noCertHTTP: "没有证书",
+    noCertHTTPTitle: "这个入口只开了 http，没有加密",
     noData: "还没有结果",
     failures: "连续失败 {n} 次",
     errors: { dns: "域名解析失败", connect: "连不上", tls: "加密握手失败", timeout: "超时", other: "出错" } satisfies Record<Exclude<Schemas["ProbeLast"]["errorType"], "">, string> as Record<Exclude<Schemas["ProbeLast"]["errorType"], "">, string>,

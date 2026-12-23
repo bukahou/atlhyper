@@ -203,6 +203,7 @@ export const insightZh = {
     "evidence.cert_days": "还剩 {days} 天（{notAfterAt} 到期）",
     "evidence.cert_renewing": "最近续过期",
     "evidence.cert_none": "没拿到证书（不是 HTTPS，或者握手没成功）",
+    "evidence.cert_plain_http": "没有证书（这个入口只开了 http）",
     "evidence.status_split": "响应状态（这 {span}）",
     "evidence.error_operations": "出错的请求是哪个接口（服务这一层，{fromAt} – {toAt}）",
     "evidence.error_operation": "{operation}：占出错请求的 {sharePct}%，它自己的错误率 {errorPct}%",

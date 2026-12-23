@@ -56,6 +56,7 @@ const (
 // ProbeLast 最近一次探测
 type ProbeLast struct {
 	At         string       `json:"at"`
+	Scheme     string       `json:"scheme"`     // https / http：只开了 80 端口的入口按 http 打，没有证书
 	StatusCode int          `json:"statusCode"` // 没收到回应为 0
 	ErrorType  string       `json:"errorType"`  // 收到回应为空串；否则 dns / connect / tls / timeout / other
 	PhasesMs   probe.Phases `json:"phasesMs"`

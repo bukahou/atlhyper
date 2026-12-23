@@ -486,7 +486,7 @@ func AllCodes() []string {
 		CodeEvidenceQueryFailed, CodeEvidenceNoData, CodeEvidenceAt,
 		CodeEvidenceProbeAttempts, CodeEvidenceProbeWindow, CodeEvidenceProbeWindowUnverified, CodeEvidenceProbeOK, CodeEvidenceProbeBadStatus, CodeEvidenceProbeUnverified, CodeEvidenceProbeError,
 		CodeEvidenceProbeDNS, CodeEvidenceDNSOK, CodeEvidenceDNSFailed, CodeEvidenceCert, CodeEvidenceCertDays, CodeEvidenceCertRenewing,
-		CodeEvidenceCertNone, CodeEvidenceProbePhases, CodeEvidenceStatusSplit, CodeEvidenceErrorOperations, CodeEvidenceErrorOperation,
+		CodeEvidenceCertNone, CodeEvidenceCertPlainHTTP, CodeEvidenceProbePhases, CodeEvidenceStatusSplit, CodeEvidenceErrorOperations, CodeEvidenceErrorOperation,
 		CodeEvidenceNoErrors, CodeEvidenceIngressErrorsNotInService, CodeEvidenceRuntimePeak, CodeEvidenceProfileLatest, CodeEvidenceProfile, CodeEvidenceProfileNone,
 		CodeEvidenceProfileForIncident, CodeEvidenceProfileStack, CodePlanReasonSlowCPULow, CodePlanReasonSlowCPULowNoUsual,
 		CodeEvidenceSlowCalls, CodeEvidenceDBCall, CodeEvidenceOpCall, CodeEvidenceLogsAtOnset, CodeEvidenceLogLine, CodeEvidenceLogAt,

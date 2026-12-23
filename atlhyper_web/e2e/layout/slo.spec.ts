@@ -45,3 +45,12 @@ test("有回应但不知道好不好的入口：不标红、说清为什么，�
   await p.getByRole("button", { name: u.entry.replace("{host}", second.host).replace("{path}", "/").replace("{code}", "404") }).click();
   await expect(p.getByRole("combobox", { name: t.ui.slo.probes.modal.host })).toHaveValue(second.host);
 });
+
+test("只开了 http 的入口：证书一栏写没有证书，不标红", async ({ page: p, app, backend, t }) => {
+  const [first, second] = probes.items;
+  backend.on("GET /api/v2/probes", { ...probes, items: [first, { ...second, state: "ok", tag: "reachable", cert: null, last: { ...second.last!, scheme: "http" } }] });
+  await app.open(paths.slo());
+  const row = p.getByRole("table", { name: t.ui.slo.probes.title }).locator(".tr-btn", { hasText: second.host });
+  await expect(row).toContainText(t.ui.slo.probes.noCertHTTP);
+  await expect(row).toContainText(t.ui.slo.probes.tags.reachable);
+});

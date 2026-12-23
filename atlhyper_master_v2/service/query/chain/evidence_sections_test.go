@@ -70,6 +70,10 @@ func TestExternalSections(t *testing.T) {
 	if it := ok[1].Items[0]; it.Text.Code != insight.CodeEvidenceDNSOK || it.Text.Params["dnsMs"] != 8.0 {
 		t.Errorf("解析正常：%+v", it)
 	}
+	plain := ExternalSections(&model.ProbeHostEvidence{Host: "shop.example.com", Last: &model.ProbeLast{Scheme: probe.SchemeHTTP}}, nil, ProbeWindow{})
+	if it := plain[2].Items[0]; it.Text.Code != insight.CodeEvidenceCertPlainHTTP || it.Tone != model.ToneOK {
+		t.Errorf("只有 http 的入口没有证书：%+v", it)
+	}
 	if it := ok[2].Items[0]; it.Text.Code != insight.CodeEvidenceCertNone {
 		t.Errorf("没拿到证书：%+v", it)
 	}

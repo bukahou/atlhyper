@@ -67,9 +67,10 @@ func PointState(count, failed, unverified int64) string {
 	return model.ProbeBarOK
 }
 
-// buildCert 证书：还剩几天、回看期内有没有续过、算不算快到期
+// buildCert 证书：还剩几天、回看期内有没有续过、算不算快到期。
+// 现在按 http 打的入口没有证书：回看期里记下过的是改打 http 之前 443 上那张（多半是入口控制器自己签的），不能拿来报到期
 func buildCert(l *probe.HostLatest, now time.Time) *model.ProbeCert {
-	if l == nil || l.CertNotAfter == "" {
+	if l == nil || l.CertNotAfter == "" || (len(l.Attempts) > 0 && schemeOf(l.Attempts[0]) == probe.SchemeHTTP) {
 		return nil
 	}
 	notAfter, err := time.Parse(time.RFC3339, l.CertNotAfter)
@@ -82,6 +83,14 @@ func buildCert(l *probe.HostLatest, now time.Time) *model.ProbeCert {
 	}
 	c.Expiring = c.DaysLeft < model.ProbeCertWarnDays && !c.Renewing
 	return c
+}
+
+// schemeOf 这一次用哪种方式打开的；改版前的 Agent 不带，那时只打 https
+func schemeOf(a probe.Attempt) string {
+	if a.Scheme == "" {
+		return probe.SchemeHTTPS
+	}
+	return a.Scheme
 }
 
 // standing 一个域名现在的状态、连续失败几次；awaiting = 有结果但还下不了结论（刚改过检查地址，或以前打没打开成功过没读到）
@@ -119,7 +128,7 @@ func buildItem(r rule, latest *probe.HostLatest, buckets []probe.Bucket, now tim
 	it.State, it.ConsecutiveFailures, awaiting = standing(r, latest)
 	if recent := r.current(latest); len(recent) > 0 {
 		last := recent[0]
-		it.Last = &model.ProbeLast{At: last.At, StatusCode: last.StatusCode, ErrorType: last.ErrorType, PhasesMs: latest.Phases, TotalMs: latest.TotalMs}
+		it.Last = &model.ProbeLast{At: last.At, Scheme: schemeOf(last), StatusCode: last.StatusCode, ErrorType: last.ErrorType, PhasesMs: latest.Phases, TotalMs: latest.TotalMs}
 	}
 	switch {
 	case awaiting:

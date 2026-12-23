@@ -202,6 +202,7 @@ export const insightJa: typeof insightZh = {
     "evidence.cert_days": "残り {days} 日（{notAfterAt} に期限切れ）",
     "evidence.cert_renewing": "最近更新されています",
     "evidence.cert_none": "証明書を取得できませんでした（HTTPS ではないか、ハンドシェイクに失敗）",
+    "evidence.cert_plain_http": "証明書はありません（この入口は http のみ）",
     "evidence.status_split": "レスポンスのステータス（この {span}）",
     "evidence.error_operations": "エラーになったリクエストのエンドポイント（サービス側、{fromAt} – {toAt}）",
     "evidence.error_operation": "{operation}：エラーの {sharePct}%、それ自体のエラー率 {errorPct}%",

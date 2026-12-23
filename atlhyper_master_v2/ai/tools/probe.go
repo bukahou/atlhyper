@@ -143,6 +143,8 @@ type probeAttempt struct {
 
 type probeLast struct {
 	probeAttempt
+	// Scheme https / http；http = 只开了 80 端口的入口，本来就没有证书
+	Scheme   string       `json:"scheme"`
 	PhasesMs probe.Phases `json:"phasesMs"`
 	TotalMs  float64      `json:"totalMs"`
 }
@@ -173,7 +175,7 @@ func probeResult(ev *model.ProbeHostEvidence, series *model.ProbeSeries, from, t
 	}
 	var last *probeLast
 	if ev.Last != nil {
-		last = &probeLast{probeAttempt: probeAttempt{At: ev.Last.At, StatusCode: ev.Last.StatusCode, ErrorType: ev.Last.ErrorType},
+		last = &probeLast{probeAttempt: probeAttempt{At: ev.Last.At, StatusCode: ev.Last.StatusCode, ErrorType: ev.Last.ErrorType}, Scheme: ev.Last.Scheme,
 			PhasesMs: ev.Last.PhasesMs, TotalMs: ev.Last.TotalMs}
 		if len(recent) > 0 {
 			last.OK, last.Unverified, last.Responder = recent[0].OK, recent[0].Unverified, recent[0].Responder

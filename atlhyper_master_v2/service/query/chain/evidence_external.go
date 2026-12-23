@@ -127,6 +127,8 @@ func ExternalSections(ev *model.ProbeHostEvidence, err error, win ProbeWindow) [
 			item.Sub = &sub
 		}
 		cert.Items = append(cert.Items, item)
+	} else if ev.Last != nil && ev.Last.Scheme == probe.SchemeHTTP {
+		cert = withItem(cert, model.ToneOK, insight.CodeEvidenceCertPlainHTTP, nil)
 	} else {
 		cert = withItem(cert, model.ToneOK, insight.CodeEvidenceCertNone, nil)
 	}

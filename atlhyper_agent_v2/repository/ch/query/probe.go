@@ -66,13 +66,13 @@ func probeRangeWhere(metric, clusterID string, rng repository.ProbeRange) (strin
 func buildProbeAttemptsQuery(where string, attempts int) string {
 	return fmt.Sprintf(`
 		SELECT Attributes['%[1]s'] AS host, TimeUnix, Attributes['%[2]s'], Attributes['%[3]s'], Attributes['%[4]s'],
-		       Attributes['%[5]s'], Attributes['%[6]s'], mapContains(Attributes, '%[6]s')
+		       Attributes['%[5]s'], Attributes['%[6]s'], mapContains(Attributes, '%[6]s'), Attributes['%[10]s']
 		FROM otel_metrics_gauge
 		WHERE %[7]s
 		ORDER BY host, TimeUnix DESC
 		LIMIT %[8]d BY host
 		LIMIT %[9]d`,
-		ProbeAttrHost, ProbeAttrPath, ProbeAttrStatusCode, ProbeAttrErrorType, ProbeAttrServer, ProbeAttrContentType, where, attempts, probeRowLimit)
+		ProbeAttrHost, ProbeAttrPath, ProbeAttrStatusCode, ProbeAttrErrorType, ProbeAttrServer, ProbeAttrContentType, where, attempts, probeRowLimit, ProbeAttrScheme)
 }
 
 func buildProbePhasesQuery(where string) string {
@@ -114,10 +114,10 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 		return nil, fmt.Errorf("query probe attempts: %w", err)
 	}
 	for rows.Next() {
-		var host, path, code, errType, server, contentType string
+		var host, path, code, errType, server, contentType, scheme string
 		var at time.Time
 		var headersKnown bool
-		if err := rows.Scan(&host, &at, &path, &code, &errType, &server, &contentType, &headersKnown); err != nil {
+		if err := rows.Scan(&host, &at, &path, &code, &errType, &server, &contentType, &headersKnown, &scheme); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -128,7 +128,7 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 			latestAt[host] = at
 		}
 		status, _ := strconv.Atoi(code) // 没收到回应时为空串 → 0
-		h.Attempts = append(h.Attempts, probe.Attempt{At: at.UTC().Format(time.RFC3339), Path: path, StatusCode: status, ErrorType: errType,
+		h.Attempts = append(h.Attempts, probe.Attempt{At: at.UTC().Format(time.RFC3339), Path: path, StatusCode: status, ErrorType: errType, Scheme: scheme,
 			Server: server, ContentType: contentType, HeadersKnown: headersKnown})
 	}
 	rows.Close()

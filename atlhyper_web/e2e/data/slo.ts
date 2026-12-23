@@ -19,7 +19,7 @@ const domain = (host: string, availability: number, p95: number, status: Schemas
 const buckets: Schemas["SLOErrorBucket"][] = Array.from({ length: 30 }, (_, i) => ({ from: ago((30 - i) * 2 * MINUTE), to: ago((29 - i) * 2 * MINUTE), errors5xx: i > 10 ? 180 : 4, errors4xx: 12, requests: 15400, sharePct: i > 10 ? 4.7 : 0.1 }));
 
 const probe = (host: string, state: Schemas["ProbeItem"]["state"], tag: Schemas["ProbeItem"]["tag"], daysLeft: number): Schemas["ProbeItem"] => ({
-  host, path: "/", expect: "2xx", state, consecutiveFailures: 0, failAfter: 3, bars: Array.from({ length: 48 }, (_, i) => ({ from: ago((48 - i) * 30 * MINUTE), state: i === 46 && tag !== "reachable" ? "partial" : "ok" })), last: { at: ago(30), statusCode: 200, errorType: "", phasesMs: { dns: 3, connect: 11, tls: 24, ttfb: 142 }, totalMs: 180 }, cert: { notAfter: ago(-daysLeft * DAY), daysLeft, renewing: false, expiring: daysLeft < 14 }, tag,
+  host, path: "/", expect: "2xx", state, consecutiveFailures: 0, failAfter: 3, bars: Array.from({ length: 48 }, (_, i) => ({ from: ago((48 - i) * 30 * MINUTE), state: i === 46 && tag !== "reachable" ? "partial" : "ok" })), last: { at: ago(30), scheme: "https", statusCode: 200, errorType: "", phasesMs: { dns: 3, connect: 11, tls: 24, ttfb: 142 }, totalMs: 180 }, cert: { notAfter: ago(-daysLeft * DAY), daysLeft, renewing: false, expiring: daysLeft < 14 }, tag,
 });
 
 export const sloData = {

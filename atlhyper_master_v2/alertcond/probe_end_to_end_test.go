@@ -37,12 +37,14 @@ const (
 type probedAgent struct {
 	since        time.Time // 从什么时候起在打
 	answer       func(at time.Time) int
+	scheme       string    // 用哪种方式打的；空 = 改版前的，只打 https
+	certNotAfter time.Time // 回看期里见过的证书；零 = 没有
 	openedBefore time.Time // 开始打之前的历史里，第一次打开成功的时刻；零 = 没有
 	old          bool      // 旧版：不认得「历史里第一次打开成功」这个查询
 }
 
 func (a *probedAgent) attempt(at time.Time) probe.Attempt {
-	out := probe.Attempt{At: at.UTC().Format(time.RFC3339), Path: "/", StatusCode: a.answer(at)}
+	out := probe.Attempt{At: at.UTC().Format(time.RFC3339), Path: "/", Scheme: a.scheme, StatusCode: a.answer(at)}
 	if out.StatusCode == 0 {
 		out.ErrorType = probe.ErrorConnect
 	}
@@ -56,6 +58,10 @@ func (a *probedAgent) ExecuteCommandSync(_ context.Context, req *model.CreateCom
 		rows := []probe.HostLatest{{Host: probedHost}}
 		for at := time.Now().Truncate(probeEvery); !at.Before(a.since) && len(rows[0].Attempts) < probe.MaxFailAfter; at = at.Add(-probeEvery) {
 			rows[0].Attempts = append(rows[0].Attempts, a.attempt(at))
+		}
+		if !a.certNotAfter.IsZero() {
+			rows[0].CertNotAfter = a.certNotAfter.UTC().Format(time.RFC3339)
+			rows[0].CertNotAfterMin = rows[0].CertNotAfter
 		}
 		if len(rows[0].Attempts) == 0 {
 			rows = nil
@@ -284,5 +290,24 @@ func TestProbeToIncident_OpenedByOldRuleRecovers(t *testing.T) {
 		if list := w.incidents(); len(list) != 1 || list[0].State != aiops.StateRecovery || w.told() != "resolved" {
 			t.Fatalf("之后不复发、不另开、不再通知：%+v 通知 %q", list, w.told())
 		}
+	})
+}
+
+// 只开了 80 端口的入口：打得开就什么都不开（443 上那张快到期的默认证书也不算）；没有回应时照旧开
+func TestProbeToIncident_PlainHTTP(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		w := newProbedWorld(t, &probedAgent{since: start, scheme: probe.SchemeHTTP, certNotAfter: start.Add(48 * time.Hour), answer: func(at time.Time) int {
+			if at.Sub(start) >= time.Hour {
+				return 0
+			}
+			return 200
+		}})
+		w.run(59 * time.Minute)
+		if list := w.incidents(); len(list) != 0 {
+			t.Fatalf("打得开就不该开：%+v", list[0])
+		}
+		w.run(30 * time.Minute)
+		w.unreachable()
 	})
 }
