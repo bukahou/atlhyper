@@ -41,6 +41,12 @@ describe("deliveryTitleText · 什么问题与方案", () => {
     const d = { alertTitle: "x", title: { code: "cogroup_replicas" as const, params: { count: "3", targets: "shop/cache-0, shop/cache-1", signal: "container_crash", cause: "OOMKilled" } } };
     expect(deliveryTitleText(d, tr, params, extras)).toBe("3 个 Pod 先后出同样的问题：容器异常（内存超限被终止）（shop/cache-0, shop/cache-1）");
   });
+  it("节点出的是集群底层的事：写哪台节点、什么问题、几起", () => {
+    const d = { alertTitle: "x", title: { code: "cogroup_platform" as const, params: { count: "19", targets: "节点 node-a, a.example.com …", node: "node-a", signal: "disk_slow", cause: "write_stalled" } } };
+    const problem = (signal: string, cause: string) => `${signal}/${cause}`;
+    expect(deliveryTitleText(d, uiZh.notify.titles, {}, { problem })).toBe("节点 node-a disk_slow/write_stalled：19 起事件归成一组（节点 node-a, a.example.com …）");
+  });
+
   it("节点不就绪或重启时出的事：哪台节点、几起（语言文件里的那一句，中日文）", () => {
     const d = { alertTitle: "x", title: { code: "cogroup_node" as const, params: { count: "39", targets: "节点 node-a, ns-01/app-01 …", node: "node-a" } } };
     expect(deliveryTitleText(d, uiZh.notify.titles, params, extras)).toBe("节点 node-a 不就绪或重启：39 起事件归成一组（节点 node-a, ns-01/app-01 …）");

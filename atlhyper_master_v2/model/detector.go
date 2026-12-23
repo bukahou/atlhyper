@@ -17,6 +17,8 @@ const (
 	DetectorProbeUnreachable DetectorKey = "probe_unreachable"
 	// DetectorCertExpiring 证书快到期：剩余天数不足且回看期内没有续期迹象（告警条件模块的自带条件，开事件）
 	DetectorCertExpiring DetectorKey = "cert_expiring"
+	// DetectorPlatformHealth 集群底层：节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常（经 AIOps 引擎，开在节点等对象上）
+	DetectorPlatformHealth DetectorKey = "platform_health"
 )
 
 // detectorLabels 各项的叫法（给模型读的上下文、发出的消息用）；与前端设置页的叫法一致
@@ -27,6 +29,7 @@ var detectorLabels = map[DetectorKey]string{
 	DetectorAgentOffline:     "Agent 失联",
 	DetectorProbeUnreachable: "从外面打不开",
 	DetectorCertExpiring:     "证书快到期",
+	DetectorPlatformHealth:   "集群底层",
 }
 
 // DetectorLabel 一项自带检测的叫法；没登记的原样
@@ -38,7 +41,7 @@ func DetectorLabel(key string) string {
 }
 
 // DetectorKeys 页面上的顺序
-var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorContainer, DetectorJobFailed, DetectorAgentOffline, DetectorProbeUnreachable, DetectorCertExpiring}
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorContainer, DetectorJobFailed, DetectorAgentOffline, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring}
 
 // Detector 一项自带检测：开没开、怎么判（参数只读）
 type Detector struct {
@@ -55,7 +58,7 @@ const (
 )
 
 // DetectorOpens 每项过线后做什么：Agent 失联只发告警（通知模块的心跳来源），其余开事件
-// （和平时比、容器出问题、Job 失败经 AIOps 引擎；从外面打不开、证书快到期经告警条件模块的自带条件）
+// （和平时比、容器出问题、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期经告警条件模块的自带条件）
 func DetectorOpens(key DetectorKey) string {
 	if key == DetectorAgentOffline {
 		return DetectorOpensAlert
@@ -91,6 +94,14 @@ type DetectorParams struct {
 	// 证书快到期
 	CertWarnDays          int `json:"certWarnDays,omitempty"`          // 剩余不到几天
 	CertRenewLookbackDays int `json:"certRenewLookbackDays,omitempty"` // 回看几天有没有续期
+	// 集群底层
+	PlatformIntervalSeconds  int     `json:"platformIntervalSeconds,omitempty"` // 多久查一轮
+	PlatformBadRounds        int     `json:"platformBadRounds,omitempty"`       // 连着几轮不正常才算
+	PlatformSlowMs           float64 `json:"platformSlowMs,omitempty"`          // etcd、DNS 答得比这慢也算不正常
+	DiskWriteHighMs          float64 `json:"diskWriteHighMs,omitempty"`         // 平时快的盘：写入平均过了它、满 diskWriteHighSeconds
+	DiskWriteHighSeconds     int     `json:"diskWriteHighSeconds,omitempty"`
+	DiskWriteCriticalMs      float64 `json:"diskWriteCriticalMs,omitempty"` // 所有的盘：写入平均过了它、满 diskWriteCriticalSeconds
+	DiskWriteCriticalSeconds int     `json:"diskWriteCriticalSeconds,omitempty"`
 }
 
 // DetectorList 自带检测的列表

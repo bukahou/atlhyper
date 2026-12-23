@@ -1,0 +1,119 @@
+package model
+
+import "time"
+
+// 集群底层判断用的线与时长（只此一份：判断、设置页的说明都取这里）
+const (
+	// 磁盘写入的平均耗时：过了 High 连续满 HighFor 开「高」，过了 Critical 连续满 CriticalFor 开「严重」。
+	// 与硬件页给数字标色的 50 / 200 毫秒是两回事：那边只提醒看一眼，这边要叫人
+	DiskWriteHighMs      = 100.0
+	DiskWriteHighFor     = 2 * time.Minute
+	DiskWriteCriticalMs  = 1000.0
+	DiskWriteCriticalFor = time.Minute
+	// DiskWriteMinPerMinute 一分钟写不到这么多次的盘不判：几次写入的平均说明不了什么
+	DiskWriteMinPerMinute = 10.0
+	// DiskFastMs 平时写入比这快的才算快盘，按 High 那条线判；机械盘与没见过它平时多快的盘只看 Critical
+	DiskFastMs = 10.0
+
+	// 各项的风险（决定严重度）
+	PlatformRiskEvidence = 0.3 // 只作证据
+	PlatformRiskMedium   = 0.5
+	PlatformRiskHigh     = 0.7
+	PlatformRiskCritical = 0.9
+)
+
+// PlatformRowKeys 「集群底层」四行（页面上的顺序）
+var PlatformRowKeys = []string{PlatformRowNodeNetwork, PlatformRowDiskWrite, PlatformRowEtcd, PlatformRowDNS}
+
+const (
+	PlatformRowNodeNetwork = "node_network"
+	PlatformRowDiskWrite   = "disk_write"
+	PlatformRowEtcd        = "etcd"
+	PlatformRowDNS         = "dns"
+)
+
+// 一行说的话（PlatformRow.Text.Code）；{} 里是参数
+const (
+	// 哪一行都可能用到的「不知道」
+	PlatformUnknownNoSnapshot = "platform.unknown.no_snapshot" // {}：还没有快照
+	PlatformUnknownOldAgent   = "platform.unknown.old_agent"   // {}：旧版 Agent 不报，要升级
+	PlatformUnknownStarting   = "platform.unknown.starting"    // {}：Agent 刚启动，第一轮还没查完
+	PlatformUnknownStale      = "platform.unknown.stale"       // {minutes}：很久没有新的检查结果
+
+	PlatformNetworkOK              = "platform.network.ok"               // {nodes, from}
+	PlatformNetworkPending         = "platform.network.pending"          // {node, from, rounds, need}：这几轮连不上，还没到算出事的轮数
+	PlatformNetworkBroken          = "platform.network.broken"           // {node, from}
+	PlatformNetworkBrokenMore      = "platform.network.broken_more"      // {node, from, count}：同上，不止一台
+	PlatformNetworkIsolated        = "platform.network.isolated"         // {from}
+	PlatformNetworkNodeUnreachable = "platform.network.node_unreachable" // {node, from}：整台都连不上
+	PlatformNetworkNodeAway        = "platform.network.node_away"        // {node}：不就绪或刚回来，先不判它上面的 Pod
+	PlatformNetworkNoTarget        = "platform.network.no_target"        // {node}
+	PlatformNetworkNeverConnected  = "platform.network.never_connected"  // {node, since}：since 是 Agent 开始查的时刻
+	PlatformNetworkOneNamespace    = "platform.network.one_namespace"    // {node}
+	PlatformNetworkBlocked         = "platform.network.blocked"          // {from}：连自己那台上的都连不上
+	PlatformNetworkSingleNode      = "platform.network.single_node"      // {}：只有一台节点，不适用
+
+	PlatformDiskOK       = "platform.disk.ok"        // {node, device, ms}：最慢的那块
+	PlatformDiskIdle     = "platform.disk.idle"      // {}：没有哪块盘写得够多
+	PlatformDiskPending  = "platform.disk.pending"   // {node, device, ms}：过线了，还没满规定的时长
+	PlatformDiskSlow     = "platform.disk.slow"      // {node, device, ms}
+	PlatformDiskSlowMore = "platform.disk.slow_more" // {node, device, ms, more}：另外还有几块
+	PlatformDiskNoData   = "platform.disk.no_data"   // {}：没有节点指标
+
+	PlatformEtcdOK             = "platform.etcd.ok"              // {ms, count}
+	PlatformEtcdPending        = "platform.etcd.pending"         // {node, rounds, need}
+	PlatformEtcdFailed         = "platform.etcd.failed"          // {node}
+	PlatformEtcdSlow           = "platform.etcd.slow"            // {node, ms}
+	PlatformEtcdAPIUnreachable = "platform.etcd.api_unreachable" // {node}
+	PlatformEtcdAPIUnhealthy   = "platform.etcd.api_unhealthy"   // {node}
+	PlatformEtcdMajority       = "platform.etcd.majority"        // {bad, total}
+	PlatformEtcdNodeDown       = "platform.etcd.node_down"       // {node}：那台节点不就绪或刚回来
+	PlatformEtcdNoEndpoints    = "platform.etcd.no_endpoints"    // {}
+	PlatformEtcdForbidden      = "platform.etcd.forbidden"       // {}
+	PlatformEtcdNeverAnswered  = "platform.etcd.never_answered"  // {since}
+
+	PlatformDNSOK            = "platform.dns.ok"             // {ms, count}
+	PlatformDNSPending       = "platform.dns.pending"        // {target, rounds, need}
+	PlatformDNSOnePod        = "platform.dns.one_pod"        // {target, bad, total}
+	PlatformDNSAll           = "platform.dns.all"            // {}
+	PlatformDNSService       = "platform.dns.service"        // {}
+	PlatformDNSOnBadNode     = "platform.dns.on_bad_node"    // {target, node}
+	PlatformDNSNoEndpoints   = "platform.dns.no_endpoints"   // {}
+	PlatformDNSNoDomain      = "platform.dns.no_domain"      // {}
+	PlatformDNSNeverAnswered = "platform.dns.never_answered" // {since}
+)
+
+// PlatformCodes 全部说法代码（核对规格用）
+func PlatformCodes() []string {
+	return []string{
+		PlatformUnknownNoSnapshot, PlatformUnknownOldAgent, PlatformUnknownStarting, PlatformUnknownStale,
+		PlatformNetworkOK, PlatformNetworkPending, PlatformNetworkBroken, PlatformNetworkBrokenMore, PlatformNetworkIsolated, PlatformNetworkNodeUnreachable, PlatformNetworkNodeAway,
+		PlatformNetworkNoTarget, PlatformNetworkNeverConnected, PlatformNetworkOneNamespace, PlatformNetworkBlocked, PlatformNetworkSingleNode,
+		PlatformDiskOK, PlatformDiskIdle, PlatformDiskPending, PlatformDiskSlow, PlatformDiskSlowMore, PlatformDiskNoData,
+		PlatformEtcdOK, PlatformEtcdPending, PlatformEtcdFailed, PlatformEtcdSlow, PlatformEtcdAPIUnreachable, PlatformEtcdAPIUnhealthy,
+		PlatformEtcdMajority, PlatformEtcdNodeDown, PlatformEtcdNoEndpoints, PlatformEtcdForbidden, PlatformEtcdNeverAnswered,
+		PlatformDNSOK, PlatformDNSPending, PlatformDNSOnePod, PlatformDNSAll, PlatformDNSService, PlatformDNSOnBadNode,
+		PlatformDNSNoEndpoints, PlatformDNSNoDomain, PlatformDNSNeverAnswered,
+	}
+}
+
+// PlatformRow 「集群底层」的一行：状态与一句话（代码 + 参数，句子模板在前端）
+type PlatformRow struct {
+	Key  string `json:"key"`
+	Tone Tone   `json:"tone"` // ok / warn / crit / unknown（Tone*）
+	Text Phrase `json:"text"`
+	// Subject 这一行说的是哪个对象（实体键）；不是出事时为空
+	Subject string `json:"subject"`
+	// IncidentID 这个对象进行中的事件；没有为空
+	IncidentID string `json:"incidentId"`
+}
+
+// PlatformHealth GET /api/v2/observe/platform 的响应：从 Agent 那台看，集群底层正不正常
+type PlatformHealth struct {
+	// CheckedAt 最近一轮检查的时刻（RFC 3339，UTC）；没有为 null
+	CheckedAt *string `json:"checkedAt"`
+	FromNode  string  `json:"fromNode"` // Agent 在哪台；不知道为空
+	// Tone 四行里最重的（crit > warn > unknown > ok）：都是 ok 时页面收成一行
+	Tone Tone          `json:"tone"`
+	Rows []PlatformRow `json:"rows"`
+}

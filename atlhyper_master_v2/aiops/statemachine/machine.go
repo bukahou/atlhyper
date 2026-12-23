@@ -314,11 +314,7 @@ func observationPeriod(entry *aiops.StateMachineEntry) time.Duration {
 func (c *clusterEntries) getOrCreate(clusterID, subjectKey string) *aiops.StateMachineEntry {
 	entry, ok := c.entries[subjectKey]
 	if !ok {
-		entry = &aiops.StateMachineEntry{
-			ClusterID:    clusterID,
-			SubjectKey:   subjectKey,
-			CurrentState: aiops.StateHealthy,
-		}
+		entry = newEntry(clusterID, subjectKey)
 		c.entries[subjectKey] = entry
 	}
 	return entry

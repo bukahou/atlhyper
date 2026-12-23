@@ -87,7 +87,12 @@ const (
 	SignalJobFailed = "job_failed"
 	// SignalNodeDown 节点不就绪或重启过（主体是节点的那一起；Reason 为 not_ready / rebooted）
 	SignalNodeDown = "node_down"
-	SignalOther    = "other"
+	// 集群底层的几种（检查见 platformhealth；Reason 见 Platform* 原因码）
+	SignalPodNetwork = "pod_network" // 一台节点上的 Pod 从别的节点连不上
+	SignalDiskSlow   = "disk_slow"   // 一台节点的盘写入太慢
+	SignalEtcd       = "etcd"        // 一个 API server 背后的 etcd 不答或太慢
+	SignalClusterDNS = "cluster_dns" // 集群 DNS 不答
+	SignalOther      = "other"
 )
 
 // MetricNodeDown 节点不就绪或重启的证据用的指标名（aiops/nodedown 写，归到 SignalNodeDown）

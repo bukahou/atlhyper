@@ -80,6 +80,7 @@ type Enricher struct {
 	targets       ConditionTargetDescriber // 可选：条件开的事件，条件盯的对象进上下文
 	probeTargets  ProbeTargetReader        // 可选：自带检测开的事件，检测目标的探测配置进上下文
 	entryPaths    entrypath.IncidentPaths  // 可选：入口事件从外面到入口经过的组件进上下文
+	platform      PlatformHealthReader     // 可选：节点与入口的事件，集群底层的四行进上下文
 	writing       WritingLanguageSource    // 可选：后台调查与复盘的写作语言（不接按默认语言）
 	coGroups      CoGroupHolds             // 可选：同一时刻一起出问题的一组只自动调查代表（不接时各查各的）
 	links         LinkReader               // 可选：拓扑归并的源头与受影响事件进上下文

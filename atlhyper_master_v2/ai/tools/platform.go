@@ -1,0 +1,61 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/platformhealth"
+)
+
+// PlatformReader 基础设施页「集群底层」那一块（platformhealth.Service 满足）
+type PlatformReader interface {
+	PlatformHealth(ctx context.Context, clusterID string) model.PlatformHealth
+}
+
+type queryPlatformParams struct{}
+
+// platformForModel 集群底层的四行，写成话
+type platformForModel struct {
+	CheckedAt *string               `json:"checkedAt"` // 最近一轮检查的时刻（UTC）；还没有为 null
+	FromNode  string                `json:"fromNode"`
+	Rows      []platformRowForModel `json:"rows"`
+}
+
+type platformRowForModel struct {
+	What       string     `json:"what"`
+	Status     model.Tone `json:"status"`
+	Text       string     `json:"text"`
+	Subject    string     `json:"subject,omitempty"`
+	IncidentID string     `json:"incidentId,omitempty"`
+}
+
+// platformTool 集群底层：节点之间、磁盘写入、etcd、集群 DNS（与基础设施页同一份判断）
+func platformTool(d Deps) *toolkit.Tool {
+	return toolkit.MustDefine(toolkit.Spec[queryPlatformParams]{
+		Name: "query_platform",
+		Description: "集群底层正不正常，与基础设施页「集群底层」同一份判断，固定四行：节点之间（别的节点上的 Pod 连不连得上、节点本身通不通）、磁盘写入（哪台的哪块盘最慢）、" +
+			"etcd（每个 API server 背后的 etcd 答不答、多慢）、集群 DNS（每个 DNS 的 Pod 答不答）。" +
+			"status：ok 正常 / warn 留意（刚不正常、还没到算出事的轮数，或已经算在别处）/ crit 出事 / unknown 不知道（没有权限、没有能试连的 Pod、Agent 是旧版等，不等于正常）；" +
+			"text 是说的话，时刻是 UTC；subject 是出事的对象，incidentId 是它没关闭的事件。" +
+			"检查从 fromNode 这一台往外看：它和别的节点之间不通看得到，另外两台之间不通看不到。" +
+			"很多服务一起连不上、一批入口同时打不开、节点看着都正常却到处超时的时候，先用它看是不是底层坏了、是哪台。",
+		Permission:  toolkit.PermMetricsRead,
+		Sensitivity: toolkit.S0Shape,
+		Handler: func(ctx context.Context, clusterID string, _ queryPlatformParams) (string, error) {
+			if d.Platform == nil {
+				return "", errNotWired("集群底层")
+			}
+			view := d.Platform.PlatformHealth(ctx, clusterID)
+			out := platformForModel{CheckedAt: view.CheckedAt, FromNode: view.FromNode}
+			for _, row := range view.Rows {
+				out.Rows = append(out.Rows, platformRowForModel{What: platformhealth.RowName(row.Key), Status: row.Tone,
+					Text: platformhealth.RowText(row, time.UTC), Subject: row.Subject, IncidentID: row.IncidentID})
+			}
+			raw, err := json.Marshal(out)
+			return string(raw), err
+		},
+	})
+}

@@ -76,7 +76,7 @@ func TestReleaseGroup_OnlyRepresentativeInvestigated(t *testing.T) {
 	}
 	rows, _ := db.AIOpsIncident.ListCoGroup(t.Context(), "inc-svc-1")
 	rep, _ := db.AIOpsIncident.GetByID(t.Context(), "inc-svc-1")
-	got := describeCoGroup(rep, rows)
+	got := describeCoGroup(rep, rows, "")
 	for _, want := range []string{"同一次发布（同步应用 shop，提交 abc1234）", "7 个工作负载", "这一起是代表", "这次发布改了什么"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("代表的上下文缺「%s」：\n%s", want, got)

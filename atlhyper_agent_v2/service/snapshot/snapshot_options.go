@@ -4,6 +4,7 @@ package snapshot
 
 import (
 	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/atlhyper_agent_v2/service"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -43,4 +44,9 @@ func WithProbeExport(exporting bool) SnapshotOption {
 // WithVolumesNow 每轮带上各 PVC 现在的用量（告警条件判存储卷用量）
 func WithVolumesNow(repo repository.VolumeNowRepository) SnapshotOption {
 	return func(s *snapshotService) { s.volumesNow = repo }
+}
+
+// WithPlatformChecks 每轮带上集群底层检查最近一轮的结果，并按刚采好的快照更新要查的东西
+func WithPlatformChecks(svc service.PlatformCheckService) SnapshotOption {
+	return func(s *snapshotService) { s.platform = svc }
 }

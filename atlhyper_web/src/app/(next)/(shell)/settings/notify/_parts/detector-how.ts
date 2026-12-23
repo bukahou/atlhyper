@@ -3,6 +3,7 @@
  */
 import type { Detector, DetectorReason } from "@/api/detectors";
 import type { UiTranslations } from "@/types/i18n-ui";
+import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { spanText } from "@/ui/format/time";
 
@@ -12,6 +13,7 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
   const b = copy.cond.builtin;
   // 心跳的门槛常在一分钟以内（如 45 秒）：不足一分钟时写秒，⛔ 不四舍五入成「1 分钟」
   const span = (s: number) => (s < 60 ? fill(copy.duration.seconds, { n: s }) : spanText(s, copy.duration));
+  const msUnits = { ms: copy.duration.ms, s: copy.duration.seconds };
   const p = d.params;
   switch (d.key) {
     case "baseline":
@@ -37,6 +39,16 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
       return fill(b.how.job_failed, { d: span(p.jobFailedWindowSeconds ?? 0) });
     case "agent_offline":
       return fill(b.how.agent_offline, { d: span(p.offlineSeconds ?? 0) });
+    case "platform_health":
+      return fill(b.how.platform_health, {
+        d: span(p.platformIntervalSeconds ?? 0),
+        n: p.platformBadRounds ?? 0,
+        slow: msText(p.platformSlowMs ?? 0, msUnits),
+        high: msText(p.diskWriteHighMs ?? 0, msUnits),
+        highFor: span(p.diskWriteHighSeconds ?? 0),
+        critical: msText(p.diskWriteCriticalMs ?? 0, msUnits),
+        criticalFor: span(p.diskWriteCriticalSeconds ?? 0),
+      });
     case "probe_unreachable":
       return fill(b.how.probe_unreachable, { n: p.failAfter ?? 0, d: span(p.probeIntervalSeconds ?? 0), r: span(p.recoverSeconds ?? 0) });
     case "cert_expiring":

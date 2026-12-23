@@ -114,16 +114,16 @@ func TestBackgroundTrigger_HoldResubmits(t *testing.T) {
 func TestDescribeCoGroup(t *testing.T) {
 	at := time.Date(2026, 12, 7, 13, 10, 14, 0, time.UTC)
 	rows := []*database.AIOpsIncident{probeIncident("inc-a", "a.example.com", at), probeIncident("inc-b", "b.example.com", at), probeIncident("inc-c", "c.example.com", at.Add(40*time.Second))}
-	got := describeCoGroup(rows[0], rows)
+	got := describeCoGroup(rows[0], rows, "")
 	for _, want := range []string{"3 起", "从外面打不开", "a.example.com", "b.example.com", "c.example.com", "集群里的 Agent", "共同的原因", "这一起是代表"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺「%s」：\n%s", want, got)
 		}
 	}
-	if describeCoGroup(rows[0], nil) != "" {
+	if describeCoGroup(rows[0], nil, "") != "" {
 		t.Error("不在组里：没有这一节")
 	}
-	member := describeCoGroup(rows[1], rows)
+	member := describeCoGroup(rows[1], rows, "")
 	if !strings.Contains(member, "代表是 inc-a") {
 		t.Errorf("组员：写明代表是哪一起：\n%s", member)
 	}

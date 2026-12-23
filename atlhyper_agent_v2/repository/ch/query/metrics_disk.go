@@ -4,8 +4,6 @@ package query
 
 import (
 	"context"
-	"regexp"
-	"strings"
 
 	"AtlHyper/model_v3/metrics"
 )
@@ -158,18 +156,6 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 	return nil
 }
 
-// 块设备的分区命名有两套规则，不能用一条正则概括：
-//   - 基名以数字结尾的（nvme0n1、mmcblk0）用 "p<N>" 分隔：nvme0n1p2
-//   - 基名以字母结尾的（sda、vdb）直接接数字：sda2
-//
-// 用一条 `.*?[a-z]` 之类的松正则会把 nvme0n1 自己切成 nvme0n + 1。
-var (
-	pPartition = regexp.MustCompile(`^(.+\d)p\d+$`)
-	// 只对 sd/hd/vd/xvd 这几族用「字母基名 + 数字」的分区规则。
-	// 不能用通用的 ^([a-z]+)\d+$ —— mmcblk0 是整盘不是分区，那条规则会把它切成 mmcblk。
-	sdaPartition = regexp.MustCompile(`^((?:x?vd|sd|hd)[a-z]+)\d+$`)
-)
-
 // normalizeBlockDevice 把文件系统的设备名归一到 diskstats 用的块设备名。
 //
 // 两边命名不一致（filesystem: /dev/nvme0n1p2，diskstats: nvme0n1），
@@ -177,19 +163,7 @@ var (
 //
 // LVM 例外：/dev/mapper/xxx 在 diskstats 里叫 dm-N，无法从名字推导，保持原样
 // —— 那种情况下根分区拿不到 IO，但至少不会张冠李戴。
-func normalizeBlockDevice(dev string) string {
-	dev = strings.TrimPrefix(dev, "/dev/")
-	if dev == "" || (&metrics.NodeDisk{Device: dev}).DeviceMapperVolume() {
-		return dev
-	}
-	if m := pPartition.FindStringSubmatch(dev); m != nil {
-		return m[1]
-	}
-	if m := sdaPartition.FindStringSubmatch(dev); m != nil {
-		return m[1]
-	}
-	return dev
-}
+func normalizeBlockDevice(dev string) string { return metrics.BlockDevice(dev) }
 
 // isWholeBlockDevice 判断是否整盘（而非分区）。
 // /proc/diskstats 会同时给出 mmcblk0 与 mmcblk0p1/p2 三行，

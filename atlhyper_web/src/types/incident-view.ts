@@ -26,6 +26,11 @@ export type IncidentSignal =
   | "job_failed"
   /** 节点不就绪或重启过（主体是节点的那一起）；reason 为 not_ready / rebooted */
   | "node_down"
+  /** 集群底层：一台节点上的 Pod 从别的节点连不上 / 盘写入太慢 / etcd 不正常 / 集群 DNS 不正常；reason 见语言文件 platformReasons */
+  | "pod_network"
+  | "disk_slow"
+  | "etcd"
+  | "cluster_dns"
   | "other";
 
 /** 结论那一句话的素材：主证据（evidence 里分数最高的一条） */

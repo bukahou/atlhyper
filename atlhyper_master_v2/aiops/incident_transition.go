@@ -17,6 +17,14 @@ type SubjectRisk struct {
 	Evidence *SubjectEvidence
 	// Serving 主体是工作负载、这一轮真采到它时的副本数（严重度封顶按它判，见 Severity）；别的主体、没采到或沿用上一轮的为 nil
 	Serving *WorkloadReplicas
+	// Confirmed 送来之前就已经连续确认过的那一份（集群底层的检查）：开立与升级不再等保持期；nil = 都要等
+	Confirmed *ConfirmedRisk
+}
+
+// ConfirmedRisk 已经连续确认过的风险：有多高、从什么时候开始
+type ConfirmedRisk struct {
+	RFinal float64
+	Since  time.Time
 }
 
 // TransitionKind 事件变化的种类

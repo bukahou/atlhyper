@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/probe"
 )
 
@@ -35,6 +36,11 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 		model.DetectorAgentOffline:     {OfflineSeconds: int(heartbeatExpire.Seconds())},
 		model.DetectorProbeUnreachable: {FailAfter: probe.DefaultFail, ProbeIntervalSeconds: probe.DefaultInterval, RecoverSeconds: model.ProbeRecoverSeconds},
 		model.DetectorCertExpiring:     {CertWarnDays: model.ProbeCertWarnDays, CertRenewLookbackDays: model.ProbeCertRenewLookbackDays},
+		model.DetectorPlatformHealth: {
+			PlatformIntervalSeconds: int(cluster.PlatformCheckInterval.Seconds()), PlatformBadRounds: cluster.PlatformBadRounds, PlatformSlowMs: cluster.PlatformSlowMs,
+			DiskWriteHighMs: model.DiskWriteHighMs, DiskWriteHighSeconds: int(model.DiskWriteHighFor.Seconds()),
+			DiskWriteCriticalMs: model.DiskWriteCriticalMs, DiskWriteCriticalSeconds: int(model.DiskWriteCriticalFor.Seconds()),
+		},
 	}
 }
 

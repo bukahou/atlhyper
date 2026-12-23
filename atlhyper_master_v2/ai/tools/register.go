@@ -29,6 +29,7 @@ func coreTools(d Deps) []*toolkit.Tool {
 	tools = append(tools, changesTool(d.Changes, d.Incidents, d.Snapshots))
 	tools = append(tools, errorsTool(d))
 	tools = append(tools, infraTools(d)...)
+	tools = append(tools, platformTool(d))
 	tools = append(tools, serviceTools(d)...)
 	return append(tools, eventHistoryTool(d.Events, d.Snapshots))
 }

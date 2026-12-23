@@ -66,6 +66,7 @@ type Server struct {
 	codeSources        handler.CodeSources
 	codeLocate         handler.CodeLocate
 	probes             probes.Probes
+	platform           handler.PlatformHealth
 	mcpEntry           ListenerState
 	entryPaths         entrypath.EntryPaths
 	postmortems        postmortem.Postmortems
@@ -105,6 +106,7 @@ type Config struct {
 	CodeSources     handler.CodeSources     // 可选，nil 表示代码来源没有接上
 	CodeLocate      handler.CodeLocate      // 可选，nil 表示定位到代码没有接上
 	Probes          probes.Probes           // 可选，nil 表示外部探测没有接上
+	PlatformHealth  handler.PlatformHealth  // 可选，nil 表示集群底层的检查没有接上
 	MCPEntry        ListenerState           // 可选，nil 表示没配 MCP 入口（健康检查不看它）
 	EntryPaths      entrypath.EntryPaths    // 可选，nil 表示入口路径没有接上
 	Postmortems     postmortem.Postmortems  // 可选，nil 表示复盘没有接上
@@ -149,6 +151,7 @@ func NewServer(cfg Config) *Server {
 		codeSources:        cfg.CodeSources,
 		codeLocate:         cfg.CodeLocate,
 		probes:             cfg.Probes,
+		platform:           cfg.PlatformHealth,
 		mcpEntry:           cfg.MCPEntry,
 		entryPaths:         cfg.EntryPaths,
 		postmortems:        cfg.Postmortems,
@@ -182,6 +185,7 @@ func (s *Server) Start() error {
 	router.SetCodeSources(s.codeSources)
 	router.SetCodeLocate(s.codeLocate)
 	router.SetProbes(s.probes)
+	router.SetPlatformHealth(s.platform)
 	router.SetMCPEntry(s.mcpEntry)
 	router.SetEntryPaths(s.entryPaths)
 	router.SetPostmortems(s.postmortems)

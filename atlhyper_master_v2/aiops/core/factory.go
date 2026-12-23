@@ -21,6 +21,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/atlhyper_master_v2/platformhealth"
 	"AtlHyper/model_v3/testtools"
 )
 
@@ -38,6 +39,8 @@ type EngineConfig struct {
 	Detectors detector.Gate
 	// NodeReboots 变更记录器比出来的节点重启（节点不就绪或重启当根因）；nil = 只看节点的 Ready 条件
 	NodeReboots NodeReboots
+	// Platform 集群底层的判断（节点之间、磁盘写入、etcd、DNS）；nil = 不看
+	Platform platformhealth.Watcher
 	// Releases 变更记录里工作负载的发布（同一次发布带出的几起归成一组）；nil = 不按发布归组
 	Releases Releases
 	// Expected 判断一起中断是不是计划内的；nil = 一律按正常故障
@@ -81,6 +84,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		nodeDowns:     nodedown.NewTracker(),
 		crashes:       baseline.NewCrashMemory(),
 		reboots:       cfg.NodeReboots,
+		platform:      cfg.Platform,
 		releases:      cfg.Releases,
 		expected:      expectedIncidents{judge: cfg.Expected},
 		flushInterval: cfg.FlushInterval,

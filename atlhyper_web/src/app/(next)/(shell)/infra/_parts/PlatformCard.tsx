@@ -1,0 +1,61 @@
+"use client";
+
+/**
+ * 集群底层：节点之间、磁盘写入、etcd、集群 DNS 各一行（判断与排序在后端）。
+ * 四行都正常时收成一行；有一行不正常或不知道时四行都列出来。
+ */
+import { useQuery } from "@tanstack/react-query";
+import { useI18n } from "@/i18n/context";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { platformRowText } from "@/lib/platform/row-text";
+import { platformHealthQuery } from "@/queries/platform";
+import type { PlatformRow } from "@/types/platform";
+import { fill } from "@/ui/format/template";
+import { ago } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { paths } from "@/ui/paths";
+import { Dot, Tag, type Tone, UiLink } from "@/ui/primitives/basic";
+import { Card, CardBody, Kv } from "@/ui/primitives/layout";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+
+const TONES: Record<PlatformRow["tone"], Tone> = { ok: "ok", warn: "warn", crit: "crit", unknown: "" };
+
+export function PlatformCard() {
+  const { t } = useI18n();
+  const s = t.ui.platform;
+  const now = useNow();
+  const { clusterId } = useCurrentCluster();
+  const query = useQuery(platformHealthQuery(clusterId));
+  const d = query.data;
+  const seen = d ? [d.fromNode && fill(s.seenFrom, { node: d.fromNode }), d.checkedAt && ago(d.checkedAt, now, t.ui.time.ago)].filter(Boolean).join(" · ") : "";
+
+  if (d === null || d?.tone === "ok") {
+    return (
+      <Card className="c12">
+        <div className="card-ln">
+          <span><Dot tone={d ? "ok" : ""} /> {d ? s.fine : s.oldMaster}</span>
+          {seen && <span className="dim">{seen}</span>}
+        </div>
+      </Card>
+    );
+  }
+  return (
+    <Card title={s.title} aside={<span>{seen}</span>} className="c12">
+      <QueryBlock query={query} requireCluster skeletonLines={4}>
+        {(health) => (
+          <CardBody className="pfm">
+            <Kv
+              rows={(health?.rows ?? []).map((row) => [
+                s.rows[row.key] ?? row.key,
+                <>
+                  <Tag tone={TONES[row.tone] ?? ""}>{s.tones[row.tone] ?? s.tones.unknown}</Tag> {platformRowText(row, s, t.ui.services.units, now)}
+                  {row.incidentId && <> <UiLink href={paths.incident(row.incidentId)}>{s.openIncident}</UiLink></>}
+                </>,
+              ])}
+            />
+          </CardBody>
+        )}
+      </QueryBlock>
+    </Card>
+  );
+}

@@ -51,6 +51,7 @@ var hiddenCoverageCalls = map[string]string{
 var hiddenCoverageExempt = map[string]string{
 	"list_clusters":    "只有集群名",
 	"analyze_incident": "按事件编号做摘要（摘要的上下文由调查上下文的同一份名单过滤）；编号只能从已过滤的事件列表得到",
+	"query_platform":   "只有节点名、盘名与集群 DNS 的 Pod 名，都不在名单命名空间里",
 	"show_figure":      "交给模型的只有一句话，图给页面上的人",
 }
 
