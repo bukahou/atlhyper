@@ -14,6 +14,7 @@ export interface ChangeCopy {
   /** 回滚的镜像还没定（AI 的建议里不带镜像，建成方案时才从版本历史里定） */
   rollback_pending: string;
   item: string;
+  itemSep: string;
   parts: Record<string, string>;
   keys: Record<string, string>;
 }
@@ -39,7 +40,7 @@ export function changeText(c: PlanChange, copy: ChangeCopy, kinds: Record<string
           items.push(fill(copy.item, { part: copy.parts[part] ?? part, key: copy.keys[key] ?? key, value }));
         }
       }
-      return fill(copy.set_resources, { target, container: c.container ?? "", items: items.join("、") });
+      return fill(copy.set_resources, { target, container: c.container ?? "", items: items.join(copy.itemSep) });
     }
   }
 }

@@ -79,6 +79,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     detectorSeverity: "組み込み検出の重大度：{severity}（この種のインシデントは検出で重大度を決め、リスクスコアは付けません）",
     then: "発生時：",
     now: "現在：{items}",
+    sep: "，",
   },
 
   evidenceTitle: "主な根拠",

@@ -61,7 +61,7 @@ export function OriginMoments({ o }: { o: CodeOrigin }) {
           {o.releasesBefore.map((r) => (
             <span key={`${r.at}-${r.toRevision}`} className="xs">
               <span className="mono">{fill(r.compared ? x.release : x.notCompared, { at: when(r.at), from: r.fromRevision, to: r.toRevision, n: r.commits })}</span>
-              {r.touchedStackFiles.length > 0 && <span className="mut2"> · {fill(x.touched, { files: r.touchedStackFiles.join("、") })}</span>}
+              {r.touchedStackFiles.length > 0 && <span className="mut2"> · {fill(x.touched, { files: r.touchedStackFiles.join(t.ui.join.list) })}</span>}
             </span>
           ))}
         </div>

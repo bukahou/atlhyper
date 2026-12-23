@@ -95,7 +95,7 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
   };
   const stale =
     p.draftStale && p.draftedBy
-      ? fill(s.draftStale, { time: shortDateTime(p.draftedBy.evidenceAt, new Date()), why: p.draftStaleBy.map((k) => s.draftStaleBy[k]).join("、") })
+      ? fill(s.draftStale, { time: shortDateTime(p.draftedBy.evidenceAt, new Date()), why: p.draftStaleBy.map((k) => s.draftStaleBy[k]).join(t.ui.join.list) })
       : "";
   const confirmed = p.status === "confirmed";
   const hasContent = p.status === "draft" || confirmed;

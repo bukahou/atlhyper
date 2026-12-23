@@ -79,6 +79,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     detectorSeverity: "自带检测的严重度：{severity}（这类事件按检测定级，不打风险分）",
     then: "出事时：",
     now: "现在：{items}",
+    sep: "，",
   },
 
   evidenceTitle: "关键证据",

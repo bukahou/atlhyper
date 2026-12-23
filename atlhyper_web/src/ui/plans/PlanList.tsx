@@ -204,14 +204,14 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           }
         >
           <p>
-            <b>{s.confirmWhat}</b>：{changeText(confirming.change, s.change, kinds)}
+            <b>{s.confirmWhat}</b>{t.ui.join.colon}{changeText(confirming.change, s.change, kinds)}
           </p>
           <PreviousUnverified plan={confirming} now={now} />
           {confirming.gaps.length > 0 && <p className="warn">{planGapsNote(confirming, s.gaps)}</p>}
           {confirming.change.kind === "capture_profile" && <CaptureWhat plan={confirming} />}
           {confirming.argo && <PlanArgo argo={confirming.argo} />}
           {confirming.impact && <PlanImpact impact={confirming.impact} />}
-          {confirming.criteria.length > 0 && <p>{fill(s.confirmWatch, { watch: watchText(confirming, s), criteria: criteriaLines(confirming, s).join("、") })}</p>}
+          {confirming.criteria.length > 0 && <p>{fill(s.confirmWatch, { watch: watchText(confirming, s), criteria: criteriaLines(confirming, s).join(s.criteriaSep) })}</p>}
           {criteriaNotes(confirming, s).map((note, i) => (
             <p key={i} className="mut2">
               {note}

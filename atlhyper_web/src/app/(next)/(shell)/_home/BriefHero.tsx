@@ -157,7 +157,7 @@ export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>;
           </span>
           <span>
             {fill(h.generated, { time: shortDateTime(b.generatedAt, now) })}
-            {b.basis.length > 0 && ` · ${h.basisLead} ${b.basis.map((x) => h.basis[x] ?? x).join("、")}`}
+            {b.basis.length > 0 && ` · ${h.basisLead} ${b.basis.map((x) => h.basis[x] ?? x).join(t.ui.join.list)}`}
             {/* 「最近 7 天」按取简报时带的设备时区切天（后端按它算） */}
             {` · ${fill(h.dayZone, { tz })}`}
           </span>
@@ -174,8 +174,8 @@ export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>;
             {b.anomalies.more > 0 && <span>{fill(h.anomaliesMore, { n: b.anomalies.more })}</span>}
           </p>
         )}
-        {b.body.length > 0 && <p className="hero-p">{b.body.map(text).join("")}</p>}
-        {b.unavailable.length > 0 && <p className="mut2">{fill(h.partial, { parts: b.unavailable.map((x) => h.parts[x] ?? x).join("、") })}</p>}
+        {b.body.length > 0 && <p className="hero-p">{b.body.map(text).join(t.ui.join.sentence)}</p>}
+        {b.unavailable.length > 0 && <p className="mut2">{fill(h.partial, { parts: b.unavailable.map((x) => h.parts[x] ?? x).join(t.ui.join.list) })}</p>}
         <div className="hero-act">
           {incident && b.incidentId ? (
             <Btn variant="primary" href={paths.incident(b.incidentId)}>

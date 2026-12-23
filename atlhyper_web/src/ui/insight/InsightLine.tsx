@@ -4,6 +4,7 @@
  * 每页顶上那句结论：后端给代码与参数，这里按 t.ui.insight 的模板拼成句子（粗体那句 + 补充句 + 右侧按钮）。
  * 这一行不消失：后端说还没有结论（404）时写「还说不出」，没取到写没取到并给重试；读不懂时只有这一行写没取到，下面照常。
  */
+import { Fragment } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Insight, InsightAction } from "@/api/insight";
 import { useI18n } from "@/i18n/context";
@@ -104,7 +105,10 @@ export function InsightView({ insight, className = "c12" }: { insight: Insight; 
     >
       <b>{text(insight.headline)}</b>
       {insight.detail.map((p, i) => (
-        <span key={i}>{text(p)}</span>
+        <Fragment key={i}>
+          {t.ui.join.sentence}
+          <span>{text(p)}</span>
+        </Fragment>
       ))}
     </AiLine>
   );

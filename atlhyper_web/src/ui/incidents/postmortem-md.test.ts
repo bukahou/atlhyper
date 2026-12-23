@@ -3,7 +3,7 @@ import type { Postmortem } from "@/api/postmortem";
 import { postmortemMarkdown, type PostmortemMdCopy } from "./postmortem-md";
 
 const copy: PostmortemMdCopy = {
-  md: { title: "复盘：{subject}", incident: "事件 {id}，{severity}，{started} 开始", times: "四个时间", drafted: "由 {model} 起草" },
+  md: { title: "复盘：{subject}", incident: "事件 {id}，{severity}，{started} 开始", times: "四个时间", drafted: "由 {model} 起草", line: "{label}：{value}", note: "（{text}）", owner: "（{label}：{name}）" },
   times: { detect: "发现", notify: "通知到人", ack: "有人接手", recover: "恢复" },
   sections: { summary: "发生了什么", impact: "影响", rootCause: "根因", recovery: "怎么恢复的", improvements: "可以更好的" },
   actionItems: "后续要做的",

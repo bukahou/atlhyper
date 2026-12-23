@@ -28,7 +28,7 @@ export function headlineView(v: ErrorCodeView, w: { main: Words["main"]; reasons
     case "code_unchanged":
       return { lead, warn: false, rest: unchangedSeconds === null ? w.main.codeUnchangedPlain : fill(w.main.codeUnchanged, { span: spanText(unchangedSeconds, w.span) }) };
     default:
-      return { lead, warn: false, rest: v.origin.reasons.map((r) => w.reasons[r]).join("；") };
+      return { lead, warn: false, rest: v.origin.reasons.map((r) => w.reasons[r]).join(w.main.reasonSep) };
   }
 }
 
@@ -57,7 +57,7 @@ export function notLocatedView(v: ErrorCodeView, w: Words["miss"], reasons: Code
   const { fix } = v.headline;
   const n = v.candidates.length;
   return {
-    why: w.why[fix] || `${v.reasons.map((r) => reasons[r]).join("；")}。`,
+    why: w.why[fix] || fill(w.reasons, { list: v.reasons.map((r) => reasons[r]).join(w.reasonSep) }),
     how: w.how[fix],
     toSources: fix === "register_source" || fix === "allow_repo",
     lead: n === 0 ? "" : fill(v.method === "search" ? w.bySearch : w.byMatch, { n }),

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { insightEn } from "./ui-insight-en";
 import { insightJa } from "./ui-insight-ja";
 import { insightZh } from "./ui-insight-zh";
 
@@ -28,5 +29,8 @@ describe("结论句模板不重复写单位", () => {
   });
   it("日文", () => {
     expect(doubledUnits(insightJa.codes)).toEqual([]);
+  });
+  it("英文", () => {
+    expect(doubledUnits(insightEn.codes)).toEqual([]);
   });
 });

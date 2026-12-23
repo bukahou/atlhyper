@@ -61,7 +61,7 @@ function Located({ v, primary, message, calm, code }: { v: ErrorCodeView; primar
       <div className="ed-verdict">
         <h2>
           <em className={h.warn ? "warn" : undefined}>{h.lead}</em>
-          {h.rest && `：${h.rest}`}
+          {h.rest && `${t.ui.join.colon}${h.rest}`}
         </h2>
         {change && (
           <p>

@@ -12,7 +12,7 @@ export const podSeriesJa: typeof podSeriesZh = {
   noLimit: "上限なし",
   empty: "この期間の Pod のリソースデータはありません（コレクターの kubelet 統計）。",
   noWorkload: "このサービスのワークロードを特定できないため、Pod のリソースを取得できません。",
-  cores: "コア",
+  cores: "{n} コア",
   drawerTitle: "リソース推移",
   podStale: "データは {time} で止まっています",
   limitShare: "上限の {pct}%",

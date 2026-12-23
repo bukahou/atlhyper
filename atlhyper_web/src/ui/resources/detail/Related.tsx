@@ -18,6 +18,6 @@ export const OwnerCollection = createContext<ListCollection | undefined>(undefin
 export function Related({ collection, empty, isEmpty, children }: { collection: ListCollection; empty: string; isEmpty: boolean; children: ReactNode }) {
   const { t } = useI18n();
   const view = relatedView(collection, useContext(OwnerCollection), t.ui.states.collection, (iso) => shortDateTime(iso, new Date()));
-  if (isEmpty) return <p className="sm mut2">{collectionEmpty(view, empty)}</p>;
+  if (isEmpty) return <p className="sm mut2">{collectionEmpty(view, empty, t.ui.states.collection.emptyWithNote)}</p>;
   return <CollectedBody view={view}>{children}</CollectedBody>;
 }

@@ -86,6 +86,8 @@ export const uiZh = {
     failedPrefix: "没成功：",
     auditNote: "这次操作会记进审计：谁、什么时候、对哪个对象。",
   },
+  /** 组件里把几段话连起来用的标点：名字之间、短句之间、句末、两句之间、「名：值」、括号补充 */
+  join: { list: "、", clause: "；", stop: "。", sentence: "", colon: "：", paren: "（{text}）" },
   time: {
     ago: { justNow: "刚刚", seconds: "{n} 秒前", minutes: "{n} 分钟前", hours: "{n} 小时前", days: "{n} 天前" },
     span: { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" },

@@ -95,7 +95,7 @@ function QueryStates<T>({ query, need, requireCluster = false, isEmpty, empty, o
       {state === "stale" && !down && (
         <p className="mnote warn" style={{ margin: "0 16px 8px" }}>
           <Icon name="alert" />
-          <span>{fill(s.refreshFailed, { time: momentText(query.dataUpdatedAt) })}{reason ? `：${reason}` : ""}</span>
+          <span>{fill(s.refreshFailed, { time: momentText(query.dataUpdatedAt) })}{reason ? `${t.ui.join.colon}${reason}` : ""}</span>
         </p>
       )}
       <StaleMark signal={signal}>{children(data)}</StaleMark>
