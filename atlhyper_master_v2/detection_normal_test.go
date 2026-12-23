@@ -116,7 +116,7 @@ var normalScenes = []detectionScenario{
 
 var longNormalScenes = []detectionScenario{
 	{
-		name: "每天凌晨的批处理把一台机器跑满二十分钟", group: groupNormal, startHour: 25, usual: 24*time.Hour + 50*time.Minute, // 凌晨一点放起，平时里已经跑过一次
+		name: "每天凌晨的批处理把一台机器跑满二十分钟", group: groupNormal, long: true, startHour: 25, usual: 24*time.Hour + 50*time.Minute, // 凌晨一点放起，平时里已经跑过一次
 		world: func(w *sceneWorld) {
 			w.keep("catalog", "orders", "report")
 			first := time.Now().Add(time.Hour)
@@ -130,7 +130,7 @@ var longNormalScenes = []detectionScenario{
 		play: func(p *detectionPlay) { p.live(50 * time.Minute) },
 	},
 	{
-		name: "白天忙晚上闲，一周", group: groupNormal,
+		name: "白天忙晚上闲，一周", group: groupNormal, long: true,
 		world: func(w *sceneWorld) { w.keep("catalog", "orders", "report") },
 		play: func(p *detectionPlay) {
 			p.notify.Stop() // 这一周只看开不开事件：通知的定时任务停掉，省得空转

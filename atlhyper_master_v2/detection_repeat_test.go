@@ -29,7 +29,7 @@ var repeatScenes = []detectionScenario{
 		},
 	},
 	{
-		name: "同一个服务一天断三次，每次五分钟", group: groupFault, usual: shortUsual,
+		name: "同一个服务一天断三次，每次五分钟", group: groupFault, long: true, usual: shortUsual,
 		world: func(w *sceneWorld) { w.keep("catalog", "cart") },
 		// 每次一条出事、一条恢复是能接受的上限；隔了四个小时，算同一起或另开都行
 		want: detectionAnswer{on: onApp("shop", "cart"), within: 5 * time.Minute, tell: true, toldWithin: 5 * time.Minute, notices: 6, recovers: true, mayRepeat: true},
@@ -45,7 +45,7 @@ var repeatScenes = []detectionScenario{
 		},
 	},
 	{
-		name: "每天凌晨同一时刻从外面断两分钟，没设维护时段", group: groupFault, usual: shortUsual, startHour: 3, // 像路由器自己重启
+		name: "每天凌晨同一时刻从外面断两分钟，没设维护时段", group: groupFault, long: true, usual: shortUsual, startHour: 3, // 像路由器自己重启
 		world: func(w *sceneWorld) { w.keep("catalog", "cart") },
 		// 头一天该记下、可以告诉人；第二天同一时刻又来，不该再当成新的事告诉一遍
 		want: detectionAnswer{on: onApp("shop", "cart"), within: 5 * time.Minute, notices: 2, recovers: true, mayRepeat: true},

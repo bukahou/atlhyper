@@ -39,7 +39,7 @@ func scoreScenarios(t *testing.T, scenarios []detectionScenario, golden string) 
 	scores := make([]detectionScore, len(scenarios))
 	t.Run("play", func(t *testing.T) { // 里面的几个同时放；都放完才往下走
 		for i, sc := range scenarios {
-			if !strings.Contains(sc.name, *onlyScenario) {
+			if !strings.Contains(sc.name, *onlyScenario) || (sc.long && raceDetector) {
 				continue
 			}
 			t.Run(sc.name, func(t *testing.T) {
@@ -62,9 +62,13 @@ func scoreScenarios(t *testing.T, scenarios []detectionScenario, golden string) 
 	if t.Failed() {
 		return
 	}
-	if *onlyScenario != "" {
-		scores = slices.DeleteFunc(scores, func(s detectionScore) bool { return s.sc.name == "" })
-		t.Log("\n" + scoreBoard(t.Name(), scores))
+	scores = slices.DeleteFunc(scores, func(s detectionScore) bool { return s.sc.name == "" })
+	switch board := scoreBoard(t.Name(), scores); {
+	case *onlyScenario != "":
+		t.Log("\n" + board)
+		return
+	case raceDetector:
+		rowsInDetectionGolden(t, scores, board, golden)
 		return
 	}
 	sameAsDetectionGolden(t, scoreBoard(t.Name(), scores), golden)
@@ -87,6 +91,28 @@ func (p *detectionPlay) noteRisks(now time.Time) {
 		parts = append(parts, fmt.Sprintf("%s %.2f %v", r.EntityKey, r.RFinal, signals))
 	}
 	p.t.Logf("%s 风险：%s", spanText(now.Sub(p.broke)), strings.Join(parts, "；"))
+}
+
+// rowsInDetectionGolden 没有全放（raceDetector）时，合计与列宽对不上：只比放了的那几个情形各自的一行
+func rowsInDetectionGolden(t *testing.T, scores []detectionScore, got, golden string) {
+	t.Helper()
+	raw, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rowOf := func(board, name string) string {
+		for line := range strings.Lines(board) {
+			if cells := strings.Split(line, " | "); strings.TrimSpace(cells[0]) == name {
+				return strings.Join(strings.Fields(line), " ")
+			}
+		}
+		return ""
+	}
+	for _, s := range scores {
+		if want, have := rowOf(string(raw), s.sc.name), rowOf(got, s.sc.name); have == "" || want != have {
+			t.Errorf("「%s」与基准不同\n基准：%s\n现在：%s", s.sc.name, want, have)
+		}
+	}
 }
 
 func sameAsDetectionGolden(t *testing.T, got, golden string) {
