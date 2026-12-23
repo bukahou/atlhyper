@@ -3,7 +3,7 @@
 //
 //   - 压住：源头的告警在持续时，组员不单独发；组员的反复（只到警告）只要还归在一个进行中的源头下面就不单独发，
 //     源头还没升级时也一样（源头升级后它在源头那条的影响范围里）
-//   - 放出：不再归在持续中的源头下面时，先核对一次 —— 源头发过通知（它已在影响范围里），或组员自己已经不在进行
+//   - 放出：不再归在持续中的源头下面时，先核对一次 —— 源头发过通知（它自己的，或它所在那一组的；它已在影响范围里），或组员自己已经不在进行
 //     （进入恢复观察或关闭），之前的变化都不再单独补发（root-covered）；只有组员自己的新变化（升级成事件、严重度升高、
 //     结束后再开一轮）才单独发。源头从没发过通知、组员仍在进行的，照旧按新告警发出
 //   - 源头的恢复通知写出归到它下面的受影响主体现在怎样：已一并恢复的、风险已回落在确认中的、仍未恢复的
@@ -30,11 +30,21 @@ func (p *AlertPipeline) heldByRoot(state *alertState) bool {
 	if root := p.alerts[link.root]; root != nil && root.alert.Status == alert.StatusFiring {
 		if root.announced() {
 			state.rootCovered = true
+		} else if group := p.coGroupOf(root); p.announced(group) {
+			state.rootCovered = true
+			// 组的恢复通知照样写出它现在怎样：它不再单独发了
+			p.rememberImpact(linkUpdate{root: group, child: state.alert.Fingerprint, subject: state.alert.Label(alert.LabelSubject)})
 		}
 		return true
 	}
 	// 源头还没有在持续的告警（只到警告）：反复算在源头里；组员自己升级成了事件照常发
 	return state.alert.Kind == alert.KindFlapping
+}
+
+// announced 这个指纹的告警在、并且通知过人（组员自己从来不单独发，发的是组的那一条）
+func (p *AlertPipeline) announced(fingerprint string) bool {
+	state := p.alerts[fingerprint]
+	return state != nil && state.announced()
 }
 
 // coveredByRoot 不再被源头压住之后，之前的变化是否仍不单独发。
