@@ -125,13 +125,16 @@ func (r *flowRig) must(err error) {
 	}
 }
 
+// setTestEncryptionKeys 加密密钥是整个进程一份的：几个情形同时放时只设一次
+var setTestEncryptionKeys = sync.OnceValue(func() error { return repo.SetEncryptionKeys("test-secret-not-real") })
+
 func newFlowRig(t *testing.T) *flowRig { return newProbedFlowRig(t, nil) }
 
 // newProbedFlowRig probed 不为 nil 时连自带的外部探测检测一起接上
 func newProbedFlowRig(t *testing.T, probed probes.CommandRunner) *flowRig {
 	r := &flowRig{t: t, probed: probed, dbPath: filepath.Join(t.TempDir(), "main.db"), script: map[string]flowInvestigation{}, subjects: map[string]string{}}
 	r.flowMaster = &flowMaster{db: sqlitetest.OpenAt(t, r.dbPath)}
-	r.must(repo.SetEncryptionKeys("test-secret-not-real"))
+	r.must(setTestEncryptionKeys())
 	repo.Init(r.db, sqlite.NewDialect())
 	r.incidents = &gatedIncidentRepo{AIOpsIncidentRepository: r.db.AIOpsIncident}
 	r.seed()
