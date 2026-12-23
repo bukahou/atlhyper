@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -112,9 +113,9 @@ func (r *loopRig) recordRequest(ctx context.Context, req *llm.Request) {
 	header := fmt.Sprintf("系统提示词 %s，工具 %d 个 %s，工具要求 %q %s", digest(req.SystemPrompt), len(req.Tools), digest(string(tools)), req.ToolChoice.Mode, req.ToolChoice.Name)
 	lines := make([]string, len(req.Messages))
 	for i, m := range req.Messages {
-		w := wireMessage{Role: m.Role, Content: m.Content, ToolCalls: m.ToolCalls, Turn: m.ProviderTurn}
+		w := wireMessage{Role: m.Role, Content: maskNumbers(m.Content), ToolCalls: m.ToolCalls, Turn: m.ProviderTurn}
 		if m.ToolResult != nil {
-			w.ResultOf, w.ResultTool, w.Result, w.IsError = m.ToolResult.CallID, m.ToolResult.Name, m.ToolResult.Content, m.ToolResult.IsError
+			w.ResultOf, w.ResultTool, w.Result, w.IsError = m.ToolResult.CallID, m.ToolResult.Name, maskNumbers(m.ToolResult.Content), m.ToolResult.IsError
 		}
 		lines[i] = asLine(w)
 	}
@@ -146,6 +147,11 @@ func (r *loopRig) recordRequest(ctx context.Context, req *llm.Request) {
 	}
 	r.previous = lines
 }
+
+var boundaryNumber = regexp.MustCompile(`(编号=\\*")[0-9a-f]{12}`)
+
+// maskNumbers 界线的编号每个进程不同，记下来之前换成固定的写法（也认 JSON 转义过的）
+func maskNumbers(s string) string { return boundaryNumber.ReplaceAllString(s, "${1}000000000000") }
 
 // digest 长度与摘要：逐字节相同才相同
 func digest(s string) string {

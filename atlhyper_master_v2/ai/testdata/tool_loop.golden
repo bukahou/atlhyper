@@ -1,13 +1,13 @@
 ===== 对话：不调工具，带着之前两问
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"第 1 问"}
   {"role":"assistant","content":"查一下","toolCalls":[{"id":"old_1","name":"look_pod","params":"{\"name\":\"web-0\"}"}]}
-  {"role":"tool","resultOf":"old_1","resultTool":"look_pod","result":"旧旧旧旧旧"}
+  {"role":"tool","resultOf":"old_1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\n旧旧旧旧旧\n</外来文字 编号=\"000000000000\">"}
   {"role":"assistant","content":"第 1 答"}
   {"role":"user","content":"第 2 问"}
   {"role":"assistant","content":"查一下","toolCalls":[{"id":"old_2","name":"look_pod","params":"{\"name\":\"web-0\"}"}]}
-  {"role":"tool","resultOf":"old_2","resultTool":"look_pod","result":"旧旧旧旧旧"}
+  {"role":"tool","resultOf":"old_2","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\n旧旧旧旧旧\n</外来文字 编号=\"000000000000\">"}
   {"role":"assistant","content":"第 2 答"}
   {"role":"user","content":"现在怎么样\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 -- 流给页面
@@ -25,16 +25,16 @@ active
 
 ===== 对话：一轮里各种结果，第二轮给结论
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"看看 web-1，地址 http://user:<REDACTED>@10.0.0.1/\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","content":"先查","toolCalls":[{"id":"c1","name":"look_pod","params":"{\"name\":\"web-1\"}"},{"id":"c2","name":"look_pod","params":"{\"name\":\"missing\"}"},{"id":"c3","name":"read_config","params":"{}"},{"id":"c4","name":"read_secret","params":"{}"},{"id":"c5","name":"show_trend","params":"{}"}]}
-  {"role":"tool","resultOf":"c1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动"}
-  {"role":"tool","resultOf":"c2","resultTool":"look_pod","result":"Tool 执行失败: 查不到对象：Pod shop/missing","isError":true}
-  {"role":"tool","resultOf":"c3","resultTool":"read_config","result":"LOG_LEVEL=debug"}
+  {"role":"tool","resultOf":"c1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
+  {"role":"tool","resultOf":"c2","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nTool 执行失败: 查不到对象：Pod shop/missing\n</外来文字 编号=\"000000000000\">","isError":true}
+  {"role":"tool","resultOf":"c3","resultTool":"read_config","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nLOG_LEVEL=debug\n</外来文字 编号=\"000000000000\">"}
   {"role":"tool","resultOf":"c4","resultTool":"read_secret","result":"这部分内容不交给 AI：容器日志。","isError":true}
-  {"role":"tool","resultOf":"c5","resultTool":"show_trend","result":"图已给出：CPU 平稳\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"c5","resultTool":"show_trend","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\n图已给出：CPU 平稳\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 -- 流给页面
 {"type":"text","round":1,"content":"先查"}
 {"type":"tool_call","round":1,"callId":"c1","tool":"look_pod","params":"{\"name\":\"web-1\"}","target":"web-1"}
@@ -69,16 +69,16 @@ active
 
 ===== 对话：一轮要调 7 个工具
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"都看看\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","content":"一起看","toolCalls":[{"id":"m1","name":"look_pod","params":"{\"name\":\"web-1\"}"},{"id":"m2","name":"look_pod","params":"{\"name\":\"web-2\"}"},{"id":"m3","name":"look_pod","params":"{\"name\":\"web-3\"}"},{"id":"m4","name":"look_pod","params":"{\"name\":\"web-4\"}"},{"id":"m5","name":"look_pod","params":"{\"name\":\"web-5\"}"}],"providerTurn":"提供商原样的一轮"}
-  {"role":"tool","resultOf":"m1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动"}
-  {"role":"tool","resultOf":"m2","resultTool":"look_pod","result":"web-2 Running，2026-12-01T12:00:00+09:00 启动"}
-  {"role":"tool","resultOf":"m3","resultTool":"look_pod","result":"web-3 Running，2026-12-01T12:00:00+09:00 启动"}
-  {"role":"tool","resultOf":"m4","resultTool":"look_pod","result":"web-4 Running，2026-12-01T12:00:00+09:00 启动"}
-  {"role":"tool","resultOf":"m5","resultTool":"look_pod","result":"web-5 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"m1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
+  {"role":"tool","resultOf":"m2","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-2 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
+  {"role":"tool","resultOf":"m3","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-3 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
+  {"role":"tool","resultOf":"m4","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-4 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
+  {"role":"tool","resultOf":"m5","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-5 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 -- 流给页面
 {"type":"text","round":1,"content":"一起看"}
 {"type":"notice","round":1,"notice":"toolCallsCapped"}
@@ -113,21 +113,21 @@ active
 
 ===== 对话：很长的工具结果
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"读长的\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","toolCalls":[{"id":"l1","name":"long_text","params":"{}"}]}
-  {"role":"tool","resultOf":"l1","resultTool":"long_text","result":"字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字 …（全长 96206 字节 ff8d60756603）
+  {"role":"tool","resultOf":"l1","resultTool":"long_text","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\n字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字 …（全长 9352 字节 c5a762230aa1）
 -- 流给页面
 {"type":"tool_call","round":1,"callId":"l1","tool":"long_text","params":"{}"}
-{"type":"tool_result","round":1,"content":"字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字 …（全长 12092 字节 794502e16389）
+{"type":"tool_result","round":1,"content":"字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字 …（全长 9133 字节 33f6c09b6c33）
 {"type":"text","round":2,"content":"看完了"}
 {"type":"done","stats":{"rounds":1,"totalToolCalls":1,"inputTokens":210,"outputTokens":25},"end":"answered"}（这时已记账 3 笔）
 -- 存进库
 {"ID":1,"Role":"user","Content":"读长的"}
 {"ID":2,"Role":"assistant","ToolCalls":"[{\"id\":\"l1\",\"name\":\"long_text\",\"params\":\"{}\"}]"}
-{"ID":3,"Role":"tool","Content":"{\"callId\":\"l1\",\"name\":\"long_text\",\"content\":\"字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字 …（全长 96157 字节 adc3bef38a23）
+{"ID":3,"Role":"tool","Content":"{\"callId\":\"l1\",\"name\":\"long_text\",\"content\":\"字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字 …（全长 9198 字节 5a8cca2cc267）
 {"ID":4,"Role":"assistant","Content":"看完了","EndReason":"answered"}
 -- 记账
 对话累计 {"InputTokens":210,"OutputTokens":25,"ToolCalls":1}
@@ -138,28 +138,28 @@ active
 
 ===== 对话：工具轮次用完，再要一次结论
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"一直查\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","content":"第 1 轮","toolCalls":[{"id":"r1","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 第 3 次：系统提示词、工具、工具要求同上一次
   前 3 条与上一次逐字相同（上一次共 3 条）
   {"role":"assistant","content":"第 2 轮","toolCalls":[{"id":"r2","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r2","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 3 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r2","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 3 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 第 4 次：系统提示词、工具、工具要求同上一次
   前 5 条与上一次逐字相同（上一次共 5 条）
   {"role":"assistant","content":"第 3 轮","toolCalls":[{"id":"r3","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r3","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 2 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r3","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 2 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 第 5 次：系统提示词、工具、工具要求同上一次
   前 7 条与上一次逐字相同（上一次共 7 条）
   {"role":"assistant","content":"第 4 轮","toolCalls":[{"id":"r4","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r4","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 1 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r4","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 1 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 第 6 次：系统提示词、工具、工具要求同上一次
   前 9 条与上一次逐字相同（上一次共 9 条）
   {"role":"assistant","content":"第 5 轮","toolCalls":[{"id":"r5","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r5","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 工具调用次数已用完。请根据已获取的信息给出分析结论，不要再调用工具。"}
+  {"role":"tool","resultOf":"r5","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 工具调用次数已用完。请根据已获取的信息给出分析结论，不要再调用工具。"}
 第 7 次：系统提示词、工具、工具要求同上一次
   前 11 条与上一次逐字相同（上一次共 11 条）
   {"role":"assistant","content":"第 6 轮","toolCalls":[{"id":"r6","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
@@ -210,28 +210,28 @@ active
 
 ===== 对话：工具轮次用完后仍只要调工具
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"一直查\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","content":"第 1 轮","toolCalls":[{"id":"r1","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 第 3 次：系统提示词、工具、工具要求同上一次
   前 3 条与上一次逐字相同（上一次共 3 条）
   {"role":"assistant","content":"第 2 轮","toolCalls":[{"id":"r2","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r2","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 3 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r2","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 3 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 第 4 次：系统提示词、工具、工具要求同上一次
   前 5 条与上一次逐字相同（上一次共 5 条）
   {"role":"assistant","content":"第 3 轮","toolCalls":[{"id":"r3","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r3","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 2 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r3","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 2 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 第 5 次：系统提示词、工具、工具要求同上一次
   前 7 条与上一次逐字相同（上一次共 7 条）
   {"role":"assistant","content":"第 4 轮","toolCalls":[{"id":"r4","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r4","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 1 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r4","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 1 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 第 6 次：系统提示词、工具、工具要求同上一次
   前 9 条与上一次逐字相同（上一次共 9 条）
   {"role":"assistant","content":"第 5 轮","toolCalls":[{"id":"r5","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r5","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 工具调用次数已用完。请根据已获取的信息给出分析结论，不要再调用工具。"}
+  {"role":"tool","resultOf":"r5","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 工具调用次数已用完。请根据已获取的信息给出分析结论，不要再调用工具。"}
 第 7 次：系统提示词、工具、工具要求同上一次
   前 11 条与上一次逐字相同（上一次共 11 条）
   {"role":"assistant","content":"第 6 轮","toolCalls":[{"id":"r6","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
@@ -282,12 +282,12 @@ active
 
 ===== 对话：带工具的一轮输出到了上限
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"查一下\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","content":"第 1 轮","toolCalls":[{"id":"r1","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 -- 流给页面
 {"type":"text","round":1,"content":"第 1 轮"}
 {"type":"tool_call","round":1,"callId":"r1","tool":"look_pod","params":"{\"name\":\"web-1\"}","target":"web-1"}
@@ -307,7 +307,7 @@ active
 
 ===== 对话：被安全审核拦下
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"查一下\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 -- 流给页面
 {"type":"text","round":1,"content":"一部分"}
@@ -322,12 +322,12 @@ active
 
 ===== 对话：最后没写文字
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"查一下\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","content":"第 1 轮","toolCalls":[{"id":"r1","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 -- 流给页面
 {"type":"text","round":1,"content":"第 1 轮"}
 {"type":"tool_call","round":1,"callId":"r1","tool":"look_pod","params":"{\"name\":\"web-1\"}","target":"web-1"}
@@ -347,12 +347,12 @@ active
 
 ===== 对话：第二轮的流半截断了
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"查一下\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","content":"第 1 轮","toolCalls":[{"id":"r1","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 -- 流给页面
 {"type":"text","round":1,"content":"第 1 轮"}
 {"type":"tool_call","round":1,"callId":"r1","tool":"look_pod","params":"{\"name\":\"web-1\"}","target":"web-1"}
@@ -372,7 +372,7 @@ error ai_interrupted
 
 ===== 对话：第一次调模型就被拒
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"查一下\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 -- 流给页面
 {"type":"error","content":"认证失败，请检查 API Key 与模型权限","code":"ai_auth"}
@@ -386,13 +386,13 @@ error ai_auth
 
 ===== 对话：工具执行到一半用户停止，接着再问
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"第一问\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 第 2 次：系统提示词、工具、工具要求同上一次
   {"role":"user","content":"第一问"}
   {"role":"assistant","content":"问一下 Agent","toolCalls":[{"id":"w1","name":"wait_agent","params":"{\"seconds\":30}"},{"id":"w2","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"w1","resultTool":"wait_agent","result":"Tool 执行失败: 等 Agent 的结果: context canceled","isError":true}
-  {"role":"tool","resultOf":"w2","resultTool":"look_pod","result":"没有执行：在这一步之前就停下了","isError":true}
+  {"role":"tool","resultOf":"w1","resultTool":"wait_agent","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nTool 执行失败: 等 Agent 的结果: context canceled\n</外来文字 编号=\"000000000000\">","isError":true}
+  {"role":"tool","resultOf":"w2","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\n没有执行：在这一步之前就停下了\n</外来文字 编号=\"000000000000\">","isError":true}
   {"role":"user","content":"第二问\n\n[提问时] 现在是 2000-01-01T09:00:05+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 -- 流给页面
 {"type":"text","round":1,"content":"问一下 Agent"}
@@ -422,16 +422,16 @@ active
 
 ===== 对话：文字输出到一半用户停止，接着再问
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"第一问\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","content":"第 1 轮","toolCalls":[{"id":"r1","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 第 3 次：系统提示词、工具、工具要求同上一次
   {"role":"user","content":"第一问"}
   {"role":"assistant","content":"第 1 轮","toolCalls":[{"id":"r1","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动"}
+  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
   {"role":"user","content":"第二问\n\n[提问时] 现在是 2000-01-01T09:00:02+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 -- 流给页面
 {"type":"text","round":1,"content":"第 1 轮"}
@@ -460,19 +460,19 @@ active
 
 ===== 对话：整体超时，接着再问
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"第一问\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","toolCalls":[{"id":"w1","name":"wait_agent","params":"{\"seconds\":100}"}]}
-  {"role":"tool","resultOf":"w1","resultTool":"wait_agent","result":"Agent 回了\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"w1","resultTool":"wait_agent","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nAgent 回了\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 第 3 次：系统提示词、工具、工具要求同上一次
   {"role":"user","content":"第一问"}
   {"role":"assistant","toolCalls":[{"id":"w1","name":"wait_agent","params":"{\"seconds\":100}"}]}
-  {"role":"tool","resultOf":"w1","resultTool":"wait_agent","result":"Agent 回了"}
+  {"role":"tool","resultOf":"w1","resultTool":"wait_agent","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nAgent 回了\n</外来文字 编号=\"000000000000\">"}
   {"role":"assistant","toolCalls":[{"id":"w2","name":"wait_agent","params":"{\"seconds\":100}"},{"id":"w3","name":"wait_agent","params":"{\"seconds\":1}"}]}
-  {"role":"tool","resultOf":"w2","resultTool":"wait_agent","result":"Tool 执行失败: 等 Agent 的结果: context deadline exceeded","isError":true}
-  {"role":"tool","resultOf":"w3","resultTool":"wait_agent","result":"没有执行：在这一步之前就停下了","isError":true}
+  {"role":"tool","resultOf":"w2","resultTool":"wait_agent","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nTool 执行失败: 等 Agent 的结果: context deadline exceeded\n</外来文字 编号=\"000000000000\">","isError":true}
+  {"role":"tool","resultOf":"w3","resultTool":"wait_agent","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\n没有执行：在这一步之前就停下了\n</外来文字 编号=\"000000000000\">","isError":true}
   {"role":"user","content":"第二问\n\n[提问时] 现在是 2000-01-01T09:03:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 -- 流给页面
 {"type":"tool_call","round":1,"callId":"w1","tool":"wait_agent","params":"{\"seconds\":100}"}
@@ -505,24 +505,24 @@ active
 
 ===== 对话：窗口放不下之前的问答
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"第 2 问"}
   {"role":"assistant","content":"查一下","toolCalls":[{"id":"old_2","name":"look_pod","params":"{\"name\":\"web-0\"}"}]}
-  {"role":"tool","resultOf":"old_2","resultTool":"look_pod","result":"旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧 …（全长 15070 字节 74be16af7d06）
+  {"role":"tool","resultOf":"old_2","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\n旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧 …（全长 15175 字节 6015c2d035a9）
   {"role":"assistant","content":"第 2 答"}
   {"role":"user","content":"第 3 问"}
   {"role":"assistant","content":"查一下","toolCalls":[{"id":"old_3","name":"look_pod","params":"{\"name\":\"web-0\"}"}]}
-  {"role":"tool","resultOf":"old_3","resultTool":"look_pod","result":"旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧 …（全长 15070 字节 dc5395caf207）
+  {"role":"tool","resultOf":"old_3","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\n旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧旧 …（全长 15175 字节 ced4cceeac42）
   {"role":"assistant","content":"第 3 答"}
   {"role":"user","content":"现在怎么样\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 第 2 次：系统提示词、工具、工具要求同上一次
   前 9 条与上一次逐字相同（上一次共 9 条）
   {"role":"assistant","content":"第 1 轮","toolCalls":[{"id":"r1","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 第 3 次：系统提示词、工具、工具要求同上一次
   前 11 条与上一次逐字相同（上一次共 11 条）
   {"role":"assistant","content":"第 2 轮","toolCalls":[{"id":"r2","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r2","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 3 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r2","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 3 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 -- 流给页面
 {"type":"notice","round":1,"notice":"historyTrimmed"}
 {"type":"text","round":1,"content":"第 1 轮"}
@@ -552,12 +552,12 @@ active
 
 ===== 对话：带工具调用的那一行没存进库，接着再问
 -- 发给模型
-第 1 次：系统提示词 6437 字节 12dcdba5ad50，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
+第 1 次：系统提示词 7480 字节 48c91b930d84，工具 5 个 1012 字节 a40b94c31500，工具要求 "" 
   {"role":"user","content":"第一问\n\n[提问时] 现在是 2000-01-01T09:00:00+09:00，时区 UTC+9（UTC+09:00）：工具返回的时间也是这个时区。回答里的时间按这个时区写成「月-日 时:分」，不写成别的时区名，不自己换算。回答用中文写（提问人的界面语言）。"}
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","content":"第 1 轮","toolCalls":[{"id":"r1","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
+  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">\n\n[系统提示] 你还有 4 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。"}
 第 3 次：系统提示词、工具、工具要求同上一次
   {"role":"user","content":"第一问"}
   {"role":"assistant","content":"第一问的回答"}
@@ -598,8 +598,8 @@ active
 第 3 次：系统提示词、工具、工具要求同上一次
   前 3 条与上一次逐字相同（上一次共 3 条）
   {"role":"assistant","content":"去查","toolCalls":[{"id":"a1","name":"look_pod","params":"{\"name\":\"web-1\"}"},{"id":"a2","name":"look_pod","params":"{\"name\":\"missing\"}"},{"id":"a3","name":"read_secret","params":"{}"}]}
-  {"role":"tool","resultOf":"a1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动"}
-  {"role":"tool","resultOf":"a2","resultTool":"look_pod","result":"执行失败: 查不到对象：Pod shop/missing","isError":true}
+  {"role":"tool","resultOf":"a1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
+  {"role":"tool","resultOf":"a2","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\n执行失败: 查不到对象：Pod shop/missing\n</外来文字 编号=\"000000000000\">","isError":true}
   {"role":"tool","resultOf":"a3","resultTool":"read_secret","result":"这部分内容不交给 AI：容器日志。","isError":true}
   {"role":"user","content":"[系统提示] 剩余调查轮次: 6（最后 2 轮只能交报告）。如果信息已足够，请调用 submit_report 交报告。"}
 -- 步骤与结果
@@ -619,7 +619,7 @@ active
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","toolCalls":[{"id":"a1","name":"look_pod","params":"{\"name\":\"web-1\"}"},{"id":"s1","name":"submit_report","params":"{}"}]}
-  {"role":"tool","resultOf":"a1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动"}
+  {"role":"tool","resultOf":"a1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
   {"role":"tool","resultOf":"s1","resultTool":"submit_report","result":"执行失败: 这一轮前面的查询结果你交报告时还没看到，这份报告没有收下：看完下面的结果再交（结论不变也要重交）","isError":true}
   {"role":"user","content":"[系统提示] 剩余调查轮次: 7（最后 2 轮只能交报告）。如果信息已足够，请调用 submit_report 交报告。"}
 第 3 次：系统提示词、工具、工具要求同上一次
@@ -653,17 +653,17 @@ active
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","content":"第 1 轮","toolCalls":[{"id":"r1","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动"}
+  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
   {"role":"user","content":"[系统提示] 剩余调查轮次: 4（最后 2 轮只能交报告）。如果信息已足够，请调用 submit_report 交报告。"}
 第 3 次：系统提示词、工具、工具要求同上一次
   前 4 条与上一次逐字相同（上一次共 4 条）
   {"role":"assistant","content":"第 2 轮","toolCalls":[{"id":"r2","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r2","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动"}
+  {"role":"tool","resultOf":"r2","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
   {"role":"user","content":"[系统提示] 剩余调查轮次: 3（最后 2 轮只能交报告）。如果信息已足够，请调用 submit_report 交报告。"}
 第 4 次：系统提示词 24 字节 24129509c2ff，工具 7 个 1387 字节 0aaddebb3883，工具要求 "required" submit_report
   前 7 条与上一次逐字相同（上一次共 7 条）
   {"role":"assistant","content":"第 3 轮","toolCalls":[{"id":"r3","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r3","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动"}
+  {"role":"tool","resultOf":"r3","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
   {"role":"user","content":"[系统提示] 还剩 2 轮，接下来只能调用 submit_report 交报告，别的工具不再执行。请基于已有信息交报告；被退回时按退回的原因改了再交。"}
 第 5 次：系统提示词、工具、工具要求同上一次
   前 10 条与上一次逐字相同（上一次共 10 条）
@@ -690,7 +690,7 @@ active
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","content":"第 1 轮","toolCalls":[{"id":"r1","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动"}
+  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
   {"role":"user","content":"[系统提示] 剩余调查轮次: 3。如果信息已足够，请直接返回最终分析报告，不要调用工具。"}
 -- 步骤与结果
 一轮做完 {"round":1,"thinking":"第 1 轮","toolCalls":[{"tool":"look_pod","params":"{\"name\":\"web-1\"}","resultSummary":"web-1 Running，2026-12-01T12:00:00+09:00 启动","access":{"permission":"aiops.read","sensitivity":"S0"},"label":""}]}
@@ -708,12 +708,12 @@ active
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","content":"第 1 轮","toolCalls":[{"id":"r1","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动"}
+  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
   {"role":"user","content":"[系统提示] 剩余调查轮次: 2。如果信息已足够，请直接返回最终分析报告，不要调用工具。"}
 第 3 次：系统提示词 24 字节 24129509c2ff，工具 5 个 1012 字节 a40b94c31500，工具要求 "none" 
   前 4 条与上一次逐字相同（上一次共 4 条）
   {"role":"assistant","content":"第 2 轮","toolCalls":[{"id":"r2","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r2","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动"}
+  {"role":"tool","resultOf":"r2","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
   {"role":"user","content":"[系统提示] 下一轮是最后一轮，工具不再执行。请基于已有信息输出最终分析报告。"}
 -- 步骤与结果
 一轮做完 {"round":1,"thinking":"第 1 轮","toolCalls":[{"tool":"look_pod","params":"{\"name\":\"web-1\"}","resultSummary":"web-1 Running，2026-12-01T12:00:00+09:00 启动","access":{"permission":"aiops.read","sensitivity":"S0"},"label":""}]}
@@ -733,7 +733,7 @@ active
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","content":"第 1 轮","toolCalls":[{"id":"r1","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动"}
+  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
   {"role":"user","content":"[系统提示] 剩余调查轮次: 5（最后 2 轮只能交报告）。如果信息已足够，请调用 submit_report 交报告。"}
 -- 步骤与结果
 一轮做完 {"round":1,"thinking":"第 1 轮","toolCalls":[{"tool":"look_pod","params":"{\"name\":\"web-1\"}","resultSummary":"web-1 Running，2026-12-01T12:00:00+09:00 启动","access":{"permission":"aiops.read","sensitivity":"S0"},"label":""}]}
@@ -749,7 +749,7 @@ active
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","content":"第 1 轮","toolCalls":[{"id":"r1","name":"look_pod","params":"{\"name\":\"web-1\"}"}]}
-  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"web-1 Running，2026-12-01T12:00:00+09:00 启动"}
+  {"role":"tool","resultOf":"r1","resultTool":"look_pod","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nweb-1 Running，2026-12-01T12:00:00+09:00 启动\n</外来文字 编号=\"000000000000\">"}
   {"role":"user","content":"[系统提示] 剩余调查轮次: 5（最后 2 轮只能交报告）。如果信息已足够，请调用 submit_report 交报告。"}
 -- 步骤与结果
 一轮做完 {"round":1,"thinking":"第 1 轮","toolCalls":[{"tool":"look_pod","params":"{\"name\":\"web-1\"}","resultSummary":"web-1 Running，2026-12-01T12:00:00+09:00 启动","access":{"permission":"aiops.read","sensitivity":"S0"},"label":""}]}
@@ -790,7 +790,7 @@ error ai_auth
 第 2 次：系统提示词、工具、工具要求同上一次
   前 1 条与上一次逐字相同（上一次共 1 条）
   {"role":"assistant","toolCalls":[{"id":"w1","name":"wait_agent","params":"{\"seconds\":200}"}]}
-  {"role":"tool","resultOf":"w1","resultTool":"wait_agent","result":"Agent 回了"}
+  {"role":"tool","resultOf":"w1","resultTool":"wait_agent","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\nAgent 回了\n</外来文字 编号=\"000000000000\">"}
   {"role":"user","content":"[系统提示] 剩余调查轮次: 5（最后 2 轮只能交报告）。如果信息已足够，请调用 submit_report 交报告。"}
 -- 步骤与结果
 一轮做完 {"round":1,"thinking":"","toolCalls":[{"tool":"wait_agent","params":"{\"seconds\":200}","resultSummary":"Agent 回了","access":{"permission":"aiops.read","sensitivity":"S0"},"label":""}]}
@@ -808,12 +808,21 @@ error ai_auth
 -- 发给模型
 第 1 次：系统提示词 24 字节 24129509c2ff，工具 7 个 1387 字节 0aaddebb3883，工具要求 "" 
   {"role":"user","content":"事件的证据"}
+第 2 次：系统提示词、工具、工具要求同上一次
+  前 1 条与上一次逐字相同（上一次共 1 条）
+  {"role":"assistant","toolCalls":[{"id":"l1","name":"long_text","params":"{}"},{"id":"l2","name":"long_text","params":"{}"},{"id":"l3","name":"long_text","params":"{}"}]}
+  {"role":"tool","resultOf":"l1","resultTool":"long_text","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\n字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字 …（全长 9228 字节 ff939af2c886）
+  {"role":"tool","resultOf":"l2","resultTool":"long_text","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\n字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字 …（全长 9228 字节 741b376bd653）
+  {"role":"tool","resultOf":"l3","resultTool":"long_text","result":"<外来文字 编号=\"000000000000\" 来源=\"工具结果\">\n字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字 …（全长 9228 字节 b2faa16d243a）
+  {"role":"user","content":"[系统提示] 剩余调查轮次: 5（最后 2 轮只能交报告）。如果信息已足够，请调用 submit_report 交报告。"}
 -- 步骤与结果
 一轮做完 {"round":1,"thinking":"","toolCalls":[{"tool":"long_text","params":"{}","resultSummary":"字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字 …（全长 4944 字节 5ff11877e58d）
-结果 {"End":"input_budget","Response":"","Finished":false,"ToolCalls":3,"RequestedCalls":3,"InputTokens":100,"OutputTokens":10,"ProviderName":"主用","Model":"m","Steps":null,"Duration":0,"ReportRejections":0,"LastReportIssues":null}，步骤 1 轮
+出错 ai_upstream：第 2 轮 LLM 调用失败: 脚本里没有这一轮
 -- 记账
 角色额度 analysis {"InputTokens":100,"OutputTokens":10,"CacheReadTokens":0}
 提供商累计 调用 1 token 110
+-- 提供商状态
+error ai_upstream
 
 ===== 摘要：答完
 -- 发给模型

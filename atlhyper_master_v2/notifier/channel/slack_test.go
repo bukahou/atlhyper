@@ -16,10 +16,11 @@ const secretPath = "/services/T000/B000/placeholder-not-a-real-token"
 
 func TestSlackNotifier_SendsPayload(t *testing.T) {
 	var gotBody slackPayload
-	var gotContentType string
+	var gotContentType, rawBody string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotContentType = r.Header.Get("Content-Type")
 		raw, _ := io.ReadAll(r.Body)
+		rawBody = string(raw)
 		_ = json.Unmarshal(raw, &gotBody)
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -33,6 +34,12 @@ func TestSlackNotifier_SendsPayload(t *testing.T) {
 	if gotContentType != "application/json" || gotBody.Text != "[prod] 高 · shop/deployment/api" ||
 		len(gotBody.Blocks) != 1 || gotBody.Blocks[0].Text.Text != "*正文*" {
 		t.Errorf("请求体不对: contentType=%q body=%+v", gotContentType, gotBody)
+	}
+	// 文字里原样写着的网址与 @ 不自动变成链接和提醒，也不展开预览（没写时 Slack 默认都做）
+	for _, want := range []string{`"verbatim":true`, `"unfurl_links":false`, `"unfurl_media":false`} {
+		if !strings.Contains(rawBody, want) {
+			t.Errorf("请求体里没有 %s：%s", want, rawBody)
+		}
 	}
 }
 

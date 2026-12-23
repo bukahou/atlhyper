@@ -57,7 +57,7 @@ var startHint = toolkit.Mention{Tools: []string{"get_cluster_overview", "get_clu
 func instructionsFor(offered func(string) bool) string {
 	return "AtlHyper 的只读运维查询。" + startHint.Render(offered) +
 		"有多个集群时每次调用都要带 cluster_id" + listClustersHint.Render(offered) + "。" +
-		"结果是 JSON 文本；调用失败时结果的 isError 为 true，元数据 atlhyper.io/errorCode 给出失败类别。"
+		resultTextNote + "结果是 JSON 文本；调用失败时结果的 isError 为 true，元数据 atlhyper.io/errorCode 给出失败类别。"
 }
 
 // errVerifierUnavailable 暂时无法校验令牌时交给客户端的说明（原因只进日志）

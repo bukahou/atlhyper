@@ -25,6 +25,11 @@ export interface PostmortemMdContext {
   stamp: (iso: string) => string;
 }
 
+/** 正文里的图片与 HTML 标签按文字导出：贴到别处时不会去加载外面的地址。链接、代码等别的写法照留 */
+function plainMedia(text: string): string {
+  return text.replaceAll("![", "!\\[").replace(/<(?=[a-zA-Z/!])/g, "\\<");
+}
+
 export function postmortemMarkdown(p: Postmortem, ctx: PostmortemMdContext, c: PostmortemMdCopy): string {
   const lines: string[] = [`# ${fill(c.md.title, { subject: ctx.subject })}`, "", fill(c.md.incident, { id: p.incidentId, severity: ctx.severity, started: ctx.started }), ""];
   const t = p.times;
@@ -47,12 +52,12 @@ export function postmortemMarkdown(p: Postmortem, ctx: PostmortemMdContext, c: P
     [c.sections.rootCause, s.rootCause],
     [c.sections.recovery, s.recovery],
   ] as const) {
-    lines.push(`## ${title}`, "", text.trim() || c.nothing, "");
+    lines.push(`## ${title}`, "", plainMedia(text.trim()) || c.nothing, "");
   }
   lines.push(`## ${c.sections.improvements}`, "");
-  lines.push(...(s.improvements.length ? s.improvements.map((x) => `- ${x}`) : [c.nothing]), "");
+  lines.push(...(s.improvements.length ? s.improvements.map((x) => `- ${plainMedia(x)}`) : [c.nothing]), "");
   lines.push(`## ${c.actionItems}`, "");
-  lines.push(...(p.actionItems.length ? p.actionItems.map((it) => `- [ ] ${it.text}${it.ownerName ? fill(c.md.owner, { label: c.owner, name: it.ownerName }) : ""}`) : [c.nothing]), "");
+  lines.push(...(p.actionItems.length ? p.actionItems.map((it) => `- [ ] ${plainMedia(it.text)}${it.ownerName ? fill(c.md.owner, { label: c.owner, name: it.ownerName }) : ""}`) : [c.nothing]), "");
   if (p.draftedBy) lines.push(`_${fill(c.md.drafted, { model: p.draftedBy.model })}_`, "");
   return lines.join("\n");
 }

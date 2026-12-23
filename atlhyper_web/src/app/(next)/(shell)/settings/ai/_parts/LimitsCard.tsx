@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 「限制」：一次调查查多少、查一处等多久、谁能提问、一次动几个对象、能自己动手的操作（白名单）。
+ * 「限制」：一次调查查多少、查一处等多久、谁能提问、一次动几个对象、日志里别人写的话怎么看、能自己动手的操作（白名单）。
  * 数值都由后端给（各自的出处在后端），这里只显示。
  */
 import type { AIAutonomy, AutonomyRule } from "@/api/ai-autonomy";
@@ -39,6 +39,8 @@ export function LimitsCard({ autonomy, canWrite, onEditAllowlist }: { autonomy: 
           <dd>{lim.chatMinLevel === 0 ? l.chatAll : fill(l.chatValue, { level })}</dd>
           <dt>{l.targets}</dt>
           <dd>{fill(l.targetsValue, { n: lim.maxTargetsPerRun, watch: lim.watchMinutes })}</dd>
+          <dt>{l.outsideText}</dt>
+          <dd>{l.outsideTextValue}</dd>
           <dt>{l.allowlist}</dt>
           <dd>
             <span className="row wrap">

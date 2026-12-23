@@ -43,7 +43,7 @@ type SimilarMatch struct {
 
 // Token 预估常量
 const (
-	MaxPromptChars = 16000 // Prompt 最大字符数（~4000 tokens）
+	MaxPromptChars = 18000 // Prompt 最大字节数（~4500 tokens）；其中约 2000 是外来的文字那一段说明与各节的界线，不算材料
 )
 
 // ==================== Summarize（background 角色）====================

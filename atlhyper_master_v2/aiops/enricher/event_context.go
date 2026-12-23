@@ -7,6 +7,7 @@ package enricher
 
 import (
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+	"AtlHyper/atlhyper_master_v2/ai/untrusted"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/common/truncate"
 	"context"
@@ -111,7 +112,7 @@ func renderEvents(rows []*database.ClusterEvent, total int, failed bool, loc *ti
 		fmt.Fprintf(&b, "- [%s %s] %s（累计 %d 次，首次 %s，最近 %s）\n  %s\n",
 			ev.InvolvedKind, target, ev.Reason, ev.Count,
 			modeltime.Stamp(ev.FirstTimestamp, loc), modeltime.Stamp(ev.LastTimestamp, loc),
-			truncate.Runes(strings.TrimSpace(ev.Message), maxEventMessageRunes, "…"))
+			truncate.Runes(untrusted.Line(ev.Message), maxEventMessageRunes, "…"))
 	}
 	if omitted := total - len(rows); omitted > 0 {
 		fmt.Fprintf(&b, "… 另有 %d 条因长度限制省略\n", omitted)

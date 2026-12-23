@@ -22,12 +22,8 @@ func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now t
 	if !ok {
 		return nil, fmt.Errorf("没有适用于接收人类型 %q 的模板", receiverType)
 	}
-	// 人名、留言、方案标题来自用户输入与模型，不可信：发往 Slack 的每一段动态文字都先转义
-	escape := func(text string) string { return text }
-	format := "text"
-	if receiverType == database.NotifyReceiverSlack {
-		escape, format = escapeSlack, "markdown"
-	}
+	// 人名、留言、方案标题来自用户输入与模型，不可信：每一段动态文字都先处理
+	escape, format := outgoingText(receiverType)
 
 	c := wording.Of(r.language())
 	label := &c.Message.Labels
@@ -44,7 +40,9 @@ func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now t
 		}
 	}
 	add(label.Subject, head)
-	add(label.Note, n.Detail(alert.NoticeDetailNote))
+	if note := noteLines(n.Detail(alert.NoticeDetailNote), escape); note != "" {
+		fields = append(fields, fieldView{label.Note, note})
+	}
 	add(label.Plan, planTitle(c, n))
 	add(label.PlanTarget, aiops.DescribeEntityIn(c, n.Detail(alert.NoticeDetailPlanTarget)))
 	add(label.At, r.formatTime(n.CreatedAt))
@@ -63,6 +61,15 @@ func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now t
 		body = truncateRunes(body, slackBodyLimit)
 	}
 	return &channel.Message{Subject: view.Title, Body: body, Format: format, Language: string(c.Language)}, nil
+}
+
+// noteLines 留言是处理人写的，照他分的行显示，每行各自处理
+func noteLines(note string, escape func(string) string) string {
+	lines := strings.Split(strings.TrimSpace(note), "\n")
+	for i, line := range lines {
+		lines[i] = escape(line)
+	}
+	return strings.Join(lines, "\n")
 }
 
 // NoticeSentence 一条说明的一句话（由结构化字段写成，⛔ 不从别的文字里取）
