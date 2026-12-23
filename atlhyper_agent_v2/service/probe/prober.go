@@ -233,8 +233,14 @@ func classify(err error, m marks) string {
 	switch {
 	case errors.As(err, &dnsErr):
 		return probe.ErrorDNS
-	case errors.As(err, &certErr), errors.As(err, &unknownAuth), errors.As(err, &hostErr),
-		errors.As(err, &invalid), errors.As(err, &alert), errors.As(err, &record):
+	// 只差证书校验的三种，各写清是哪一种
+	case errors.As(err, &hostErr):
+		return probe.ErrorCertName
+	case errors.As(err, &invalid) && invalid.Reason == x509.Expired:
+		return probe.ErrorCertExpired
+	case errors.As(err, &unknownAuth):
+		return probe.ErrorCertUntrusted
+	case errors.As(err, &certErr), errors.As(err, &invalid), errors.As(err, &alert), errors.As(err, &record):
 		return probe.ErrorTLS
 	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
 		return probe.ErrorTimeout

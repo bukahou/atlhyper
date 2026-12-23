@@ -11,7 +11,7 @@ export const homeJa: typeof homeZh = {
   dayZone: "「直近 7 日」は {tz} の日付で区切り",
   basisLead: "根拠",
   basis: { traces: "トレース", metrics: "メトリクス", logs: "ログ", k8s_events: "K8s イベント" },
-  pill: { clearing: "低下済み・確認中", incident: "インシデント進行中 · {d} 継続", incidentNoSince: "インシデント進行中", calm: "すべて正常 · インシデントなしで {d} 経過", calmNoSince: "すべて正常", watch: "要注意 · インシデントなしで {d} 経過", watchNoSince: "要注意", unknown: "インシデントの集計を読めません", unknownNoSince: "インシデントの集計を読めません" },
+  pill: { clearing: "低下済み・確認中", incident: "インシデント進行中 · {d} 継続", incidentNoSince: "インシデント進行中", calm: "すべて正常 · インシデントなしで {d} 経過", calmNoSince: "すべて正常", learning: "監視を始めたばかり", watch: "要注意 · インシデントなしで {d} 経過", watchNoSince: "要注意", unknown: "インシデントの集計を読めません", unknownNoSince: "インシデントの集計を読めません" },
   partial: "このブリーフには読めなかった項目があります：{parts}。",
   parts: { signals: "全体のリクエストとレイテンシ", incidents: "インシデントの集計", risk: "リスクスコア", incident_detail: "インシデントの詳細", investigation: "調査結果", slo: "入口の目標達成状況" } as Record<string, string>,
   actions: { viewIncident: "インシデントを見る", incidents: "インシデントを振り返る", ask: "調査を続ける", askCalm: "質問する" },
@@ -30,5 +30,5 @@ export const homeJa: typeof homeZh = {
   nodes: { title: "ノード", aside: "{n} 台 · インフラ →", asideTop: "{shown} 台を表示（全 {n} 台） · インフラ →", asidePlain: "インフラ →", cpu: "CPU", mem: "メモリ", disk: "ディスク", temp: "CPU {n} °C", pods: "Pod {n} 個", empty: "ノードのメトリクスがまだありません。" },
   logs: { title: "ログ", aside: "ログ →", total: "{window} {n} 件", errors: "うちエラー {n} 件", chart: "グラフは{window}", topError: "{window}で最も多いエラー · {service} · {n} 回", noErrors: "{window}、エラーはありません。", totalFailed: "件数を取得できませんでした", topErrorFailed: "最も多いエラーを取得できませんでした", empty: "最近のログはありません。" },
   incidents: { title: "インシデント", aside: "すべて →", empty: "最近のインシデントはありません。", ongoing: "{d} 継続中", recovered: "{d} 後に回復", window: "期間を問わず、直近に問題が起きた {n} 件" },
-  changes: { title: "最近の変更", aside: "すべて →", asideCount: "{window}で {n} 件 · すべて →", empty: "{window}に変更はありません。" },
+  changes: { title: "最近の変更", aside: "すべて →", asideCount: "{window}で {n} 件 · すべて →", empty: "{window}に変更はありません。", emptySince: "変更の記録はありません。このクラスタの監視は {at} に始まったため、それより前の変更は分かりません。" },
 };

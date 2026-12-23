@@ -24,7 +24,7 @@ export const incidentsJa: typeof incidentsZh = {
     unit: "件",
     none: "—",
   },
-  daily: { title: "直近 7 日", sub: "日ごとのインシデント数（開始時刻で）", subTz: "日ごとのインシデント数（開始時刻で、{tz} の日付で区切り）", warning: "それ以外", critical: "{sev}以上", empty: "直近 7 日にインシデントはありません。" },
+  daily: { title: "直近 7 日", sub: "日ごとのインシデント数（開始時刻で）", subTz: "日ごとのインシデント数（開始時刻で、{tz} の日付で区切り）", warning: "それ以外", critical: "{sev}以上", empty: "直近 7 日にインシデントはありません。", emptySince: "このクラスタの監視は {at} に始まりました。それ以降、インシデントはありません。" },
   recurring: { title: "繰り返し起きているもの", sub: "30 日間でインシデントが最も多い対象", times: "30 日で {n} 回", empty: "30 日間に繰り返しインシデントになった対象はありません。" },
   table: { loaded: "{total} 件中 {n} 件を表示", more: "さらに {n} 件読み込む", title: "すべてのインシデント", hint: "保存されているすべてのインシデント（同じグループや同じ発生源にまとめたものは 1 行）。直近に問題が起きた時刻順（再発も新しい 1 回として数えます）", incident: "インシデント", severity: "重大度", started: "開始", duration: "問題が続いた時間", lastActive: "再発 {n} 回 · 直近 {at}", episodesSum: "（{n} 区間の合計）", endUnknown: "いつ終わったか不明", risk: "ピークリスク", riskBySeverity: "重大度で判定（スコアなし）", state: "現在", empty: "インシデントはありません。" },
   severity: { critical: "重大", high: "高", medium: "中", low: "低" },

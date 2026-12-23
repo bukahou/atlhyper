@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { incidentPageQuery } from "@/queries/aiops";
 import { changesQuery } from "@/queries/changes";
+import { changesEmptyText } from "@/ui/resources/changes-empty";
 import { infraNodesQuery } from "@/queries/infra";
 import { errorListQuery } from "@/queries/errors";
 import { logHistogramQuery, logsSummaryQuery } from "@/queries/observe-logs";
@@ -240,7 +241,7 @@ export function HomeChanges({ clusterId }: { clusterId: string }) {
   const win = query.data ? windowText(query.data.window, t.ui.home.win) : "";
   return (
     <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.changes()}>{total > 0 ? fill(h.asideCount, { window: win, n: total }) : h.aside}</UiLink>} className="c12">
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.rows.length === 0} empty={fill(h.empty, { window: win })}>
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.rows.length === 0} empty={changesEmptyText(query.data, fill(h.empty, { window: win }), h.emptySince)}>
         {(d) => (
           <div className="chg-list">
             {d.rows.map((c) => (

@@ -32,8 +32,9 @@ type ChangeQuery struct {
 	events   database.ChangeEventRepository
 	commands database.CommandHistoryRepository
 	users    userNameReader
-	plans    planStepReader // 可选：方案执行 / 已改回两种变更
-	audit    auditReader    // 可选：AtlHyper 自己的设置改了（审计记录）
+	plans    planStepReader   // 可选：方案执行 / 已改回两种变更
+	audit    auditReader      // 可选：AtlHyper 自己的设置改了（审计记录）
+	watch    watchStartReader // 可选：从什么时候开始看这个集群（再往前没在看，不能说成没有变更）
 }
 
 // auditReader 审计记录（database.AuditRepository 满足）
@@ -51,6 +52,11 @@ func NewChangeQuery(events database.ChangeEventRepository, commands database.Com
 // 合并后按时间倒序取 [offset, offset+limit)；total 是各来源满足条件的总数（已认作某条变更来源的指令、方案下发的指令不算）
 func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery) (*model.ChangeListResponse, error) {
 	out := &model.ChangeListResponse{Items: []model.ChangeItem{}, Filters: model.ChangeFilters{Kinds: changes.Kinds, Origins: changes.Origins}}
+	since, err := watchedWithin(ctx, q.watch, in.ClusterID, in.From)
+	if err != nil {
+		return nil, err
+	}
+	out.RecordedSince = since
 	fetch := in.Offset + in.Limit
 	atlhyper := wantsOrigin(in.Origins, changes.OriginAtlHyper)
 	names := map[int64]string{}
@@ -117,42 +123,6 @@ func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery)
 		out.NextOffset = &next
 	}
 	return out, nil
-}
-
-// changeRowsSlack 取几行时先多取几条：同一次发布的几个组件合成一行后仍够数
-const changeRowsSlack = 40
-
-// ListChangeRows 变更列表的行（同一次发布的几个组件合成一行）；offset 与 limit 都按行数。
-// 每次都从时间窗里最新的一条合起，同一个时间窗往前翻页时一次发布不会被切成两行
-func (q *ChangeQuery) ListChangeRows(ctx context.Context, in model.ChangeListQuery) (*model.ChangeRowsResponse, error) {
-	want := in.Offset + in.Limit
-	flat := in
-	flat.Offset = 0
-	for flat.Limit = want + changeRowsSlack; ; flat.Limit *= 2 {
-		res, err := q.ListChanges(ctx, flat)
-		if err != nil {
-			return nil, err
-		}
-		rows := changes.ReleaseRows(res.Items)
-		if res.NextOffset != nil && !rowsSettled(rows, want, res.Items) {
-			continue
-		}
-		out := &model.ChangeRowsResponse{Rows: rows[min(in.Offset, len(rows)):min(want, len(rows))], Total: res.Total, Filters: res.Filters}
-		if len(rows) > want {
-			out.NextOffset = &want
-		}
-		return out, nil
-	}
-}
-
-// rowsSettled 前 want 行不会再变：后面还有别的行，且取到的已经早过最后那一行还可能并进来的时间
-func rowsSettled(rows []model.ChangeRow, want int, items []model.ChangeItem) bool {
-	if len(rows) <= want {
-		return false
-	}
-	last, err1 := time.Parse(time.RFC3339, rows[want-1].At)
-	oldest, err2 := time.Parse(time.RFC3339, items[len(items)-1].At)
-	return err1 != nil || err2 != nil || last.Sub(oldest) > changes.ReleaseWithin
 }
 
 // commandItems 写指令；方案下发的（方案那一路已经记了执行与改回）与已认作某条变更来源的（那条变更就是它）不再另列

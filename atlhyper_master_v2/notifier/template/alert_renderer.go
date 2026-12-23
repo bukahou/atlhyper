@@ -15,7 +15,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/channel"
-	"AtlHyper/model_v3/probe"
 )
 
 //go:embed templates/alert_*.tmpl
@@ -284,25 +283,6 @@ func SeverityText(severity alert.Severity) string {
 	default:
 		return string(severity)
 	}
-}
-
-// probeErrorText 外部探测最近一次失败：失败类别的中文说法，或状态码（收到了回应但不算打得开）
-func probeErrorText(code string) string {
-	switch code {
-	case "":
-		return ""
-	case probe.ErrorDNS:
-		return "域名解析失败"
-	case probe.ErrorConnect:
-		return "连不上"
-	case probe.ErrorTLS:
-		return "加密握手失败（证书有问题）"
-	case probe.ErrorTimeout:
-		return "超时"
-	case probe.ErrorOther:
-		return "其它错误"
-	}
-	return "状态码 " + code
 }
 
 // formatDuration 把时长写成「2 天 1 小时」「1 小时 5 分钟」「5 分钟」；最多两段

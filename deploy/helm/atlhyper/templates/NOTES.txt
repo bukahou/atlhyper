@@ -15,7 +15,7 @@ AtlHyper is being installed as "{{ $name }}" in namespace {{ .Release.Namespace 
    http://localhost:3000
 {{- end }}
 
-3. Sign in as "{{ .Values.admin.username }}". The password is the one generated at the first installation; change it after signing in:
+3. Sign in as "{{ .Values.admin.username }}". The password is the one generated at the first installation:
 
    kubectl -n {{ .Release.Namespace }} get secret {{ include "atlhyper.secretName" . }} -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
 
