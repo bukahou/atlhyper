@@ -134,8 +134,9 @@ func (d *drift) step(rng *rand.Rand, spread float64) float64 {
 	return math.Exp(d.value)
 }
 
-// slot 一个服务这一格里的请求：rate 每秒几个，failing 失败的比例，slower 比平时慢几倍
-func (a *sceneApp) slot(rng *rand.Rand, now time.Time, rate, failing, slower float64) trafficSlot {
+// slot 一个服务这一格里的请求：rate 每秒几个，failing 失败的比例，slower 比平时慢几倍；
+// each 各个请求另外慢几倍、多等几毫秒（nil = 都一样）
+func (a *sceneApp) slot(rng *rand.Rand, now time.Time, rate, failing, slower float64, each func() (times, plus float64)) trafficSlot {
 	s := trafficSlot{calls: poisson(rng, rate*sceneSlot.Seconds())}
 	if s.calls == 0 {
 		return s
@@ -156,6 +157,10 @@ func (a *sceneApp) slot(rng *rand.Rand, now time.Time, rate, failing, slower flo
 	s.last = at
 	for range sampled {
 		ms := a.medianMs * slower * math.Exp(a.spread*rng.NormFloat64())
+		if each != nil {
+			times, plus := each()
+			ms = ms*times + plus
+		}
 		s.sumMs += ms * weight
 		s.latency[latencyBin(ms)] += float32(weight)
 		if ms > apm.HighP99LatencyMs {

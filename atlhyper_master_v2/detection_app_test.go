@@ -1,6 +1,7 @@
 package atlhyper_master_v2
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -52,6 +53,8 @@ type sceneApp struct {
 	ns, name string
 	want     int
 	stateful bool
+	// daemon DaemonSet：每台一个；inPlace 换 Pod 先停再起、一次一个（StatefulSet 与 DaemonSet 的滚动更新）
+	daemon, inPlace bool
 	// startup 从容器起来到就绪；recreate 先停旧的再起新的
 	startup  time.Duration
 	recreate bool
@@ -65,6 +68,13 @@ type sceneApp struct {
 	rps, swing, medianMs, spread, failing float64
 	// 出了事的变化
 	rate, slower, fails, logErrors, heap change
+	// oneSlow 其中一个副本慢几倍；usage 每个容器用了多少内存（MiB）；waits 它调用的服务变慢时，它的请求也跟着多等
+	oneSlow, usage change
+	waits          bool
+
+	// argoApp 由 Argo CD 的哪个应用管；syncedAt 最近一次同步的时刻
+	argoApp  string
+	syncedAt time.Time
 
 	born    time.Time
 	rev     int
@@ -78,8 +88,11 @@ type sceneApp struct {
 }
 
 func (a *sceneApp) kind() string {
-	if a.stateful {
+	switch {
+	case a.stateful:
 		return "StatefulSet"
+	case a.daemon:
+		return "DaemonSet"
 	}
 	return "Deployment"
 }
@@ -89,7 +102,7 @@ func (a *sceneApp) image(rev int) string {
 }
 
 func (a *sceneApp) owner(rev int) string {
-	if a.stateful {
+	if a.stateful || a.daemon {
 		return a.name
 	}
 	return fmt.Sprintf("%s-rs%d", a.name, rev)
@@ -174,7 +187,7 @@ func (w *sceneWorld) startPod(a *sceneApp, now time.Time) *scenePod {
 // place 第 n 个 Pod 放到哪台：轮着放，跳过封锁的与失联的
 func (w *sceneWorld) place(n int) string {
 	for i := range w.nodes {
-		if node := w.nodes[(n+i)%len(w.nodes)]; !node.cordoned && node.lostAt.IsZero() {
+		if node := w.nodes[(n+i)%len(w.nodes)]; !node.cordoned && !node.fullDisk && node.lostAt.IsZero() {
 			return node.name
 		}
 	}
@@ -187,7 +200,7 @@ func (w *sceneWorld) addApp(snap *cluster.ClusterSnapshot, a *sceneApp, now time
 	var total, updated, ready int32
 	byRev := map[int][2]int32{}
 	for _, p := range a.pods {
-		w.addPod(snap, a, p, map[bool]string{true: "StatefulSet", false: "ReplicaSet"}[a.stateful], a.owner(p.rev), now)
+		w.addPod(snap, a, p, cmp.Or(map[string]string{"Deployment": "ReplicaSet"}[a.kind()], a.kind()), a.owner(p.rev), now)
 		if !p.leaving.IsZero() { // 状态里的副本数不算正在删的
 			continue
 		}
@@ -206,11 +219,22 @@ func (w *sceneWorld) addApp(snap *cluster.ClusterSnapshot, a *sceneApp, now time
 	snap.Services = append(snap.Services, cluster.Service{Summary: cluster.ServiceSummary{Namespace: a.ns, Name: a.name, Type: "ClusterIP"}, Selector: labels})
 	template := cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "app", Image: a.image(a.rev), Limits: map[string]string{"memory": "512Mi"}}}}
 	uid, generation := fmt.Sprintf("00000000-0000-0000-0000-%012d", a.index+1), int64(a.rev+1)
+	if a.daemon {
+		addDaemonSet(snap, a, cluster.DaemonSetStatus{ObservedGeneration: generation, DesiredNumberScheduled: want, CurrentNumberScheduled: total, NumberReady: ready, NumberAvailable: ready,
+			NumberUnavailable: want - ready, UpdatedNumberScheduled: updated}, uid, template)
+		return
+	}
 	if a.stateful {
+		from := a.name + "-1" // 在换的时候是旧版本，换完与新版本相同
+		if updated < want && a.rev > 0 {
+			from = fmt.Sprintf("%s-%d", a.name, a.rev)
+		} else if a.rev > 0 {
+			from = fmt.Sprintf("%s-%d", a.name, a.rev+1)
+		}
 		snap.StatefulSets = append(snap.StatefulSets, cluster.StatefulSet{
 			Summary: cluster.StatefulSetSummary{UID: uid, Generation: generation, Name: a.name, Namespace: a.ns, Replicas: want, Ready: ready, Current: total, Updated: updated, Available: ready, CreatedAt: a.born},
 			Status: cluster.StatefulSetStatus{ObservedGeneration: generation, Replicas: total, ReadyReplicas: ready, CurrentReplicas: total, UpdatedReplicas: updated, AvailableReplicas: ready,
-				CurrentRevision: a.name + "-1", UpdateRevision: a.name + "-1"},
+				CurrentRevision: from, UpdateRevision: fmt.Sprintf("%s-%d", a.name, a.rev+1)},
 			Template: template, Labels: map[string]string{}})
 		return
 	}
@@ -226,6 +250,7 @@ func (w *sceneWorld) addApp(snap *cluster.ClusterSnapshot, a *sceneApp, now time
 		Status: cluster.DeploymentStatus{ObservedGeneration: generation, Replicas: total, UpdatedReplicas: updated, ReadyReplicas: ready, AvailableReplicas: ready,
 			UnavailableReplicas: max(want-ready, 0)},
 		Labels: map[string]string{}})
+	w.annotate(&snap.Deployments[len(snap.Deployments)-1], a, now)
 	for rev := range a.rev + 1 {
 		n := byRev[rev]
 		snap.ReplicaSets = append(snap.ReplicaSets, cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: a.ns, Name: a.owner(rev), OwnerKind: "Deployment", OwnerName: a.name, CreatedAt: a.revs[rev]},

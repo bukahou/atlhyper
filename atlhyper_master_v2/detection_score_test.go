@@ -19,7 +19,7 @@ const (
 // detectionScenario 一个情形：集群里先有什么、怎么出事、有经验的值班的人期望平台怎么做
 type detectionScenario struct {
 	name, group string
-	// usual 出事之前放多久的平时（0 = usualBefore）；startHour 平时从几点开始（0 = 上午九点）
+	// usual 出事之前放多久的平时（0 = usualBefore；短的用 shortUsual）；startHour 平时从几点开始（0 = 上午九点）
 	usual     time.Duration
 	startHour float64
 	world     func(w *sceneWorld) // 在默认的小集群上改；nil = 不改

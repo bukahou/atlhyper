@@ -21,6 +21,8 @@ const (
 type sceneNode struct {
 	name     string
 	cordoned bool
+	// fullDisk 磁盘快满：K8s 标出磁盘压力、赶走上面的 Pod、不再往上排
+	fullDisk bool
 	// lostAt 从什么时候起连不上；零 = 好着
 	lostAt, readySince time.Time
 	// load CPU 比平时多用几个百分点
@@ -53,6 +55,14 @@ type sceneWorld struct {
 	nodes []*sceneNode
 	apps  []*sceneApp
 	crons []*sceneCron
+
+	// evicted 因节点压力被赶走的 Pod：对象留着，状态是 Failed
+	evicted []evictedPod
+	// conditions 工作负载带上 Available、Progressing 两个条件；syncs Argo CD 的应用与最近几次同步
+	conditions bool
+	syncs      map[string][]cluster.ArgoSync
+	// cutOff 从外面进不来（1 = 断着）；集群里照常
+	cutOff change
 
 	filled time.Time               // 请求生成到哪一格了
 	newest cluster.SignalFreshness // 库里各信号最新一条的时刻：指标一直在来，链路有请求才有
@@ -150,10 +160,10 @@ func (w *sceneWorld) fillSlot(at time.Time) {
 		s, entry := trafficSlot{}, trafficSlot{}
 		switch {
 		case alive > 0:
-			s = a.slot(w.rng, at, rate, w.failure(a, at)+blackhole, busy*a.slower.at(at, 1))
+			s = a.slot(w.rng, at, rate, w.failure(a, at)+blackhole, busy*a.slower.at(at, 1), w.uneven(a, at, alive))
 			entry = s
 		case a.host != "": // 一个副本都没有：入口自己回 503
-			entry = a.slot(w.rng, at, rate, 1, 0.1)
+			entry = a.slot(w.rng, at, rate, 1, 0.1, nil)
 		}
 		s.logErrors = s.errors + poisson(w.rng, 0.1) + poisson(w.rng, a.logErrors.at(at, 0)*sceneSlot.Seconds())
 		if w.collectorStopped {
@@ -165,7 +175,7 @@ func (w *sceneWorld) fillSlot(at time.Time) {
 		a.window.push(s)
 		a.entered.push(entry)
 		if away := at.After(w.awayFrom) && at.Before(w.awayTo); a.host != "" && !w.collectorStopped && !away {
-			w.probeOnce(a, at, alive > 0 && w.rng.Float64() >= w.failure(a, at))
+			w.probeOnce(a, at, alive > 0 && w.rng.Float64() >= w.failure(a, at) && w.cutOff.at(at, 0) == 0)
 		}
 	}
 	if !w.collectorStopped {
@@ -224,6 +234,10 @@ func (w *sceneWorld) probeOnce(a *sceneApp, at time.Time, ok bool) {
 // attach 拼一份快照（flowCluster.extra）
 func (w *sceneWorld) attach(snap *cluster.ClusterSnapshot, now time.Time) {
 	for _, a := range w.apps {
+		if a.inPlace {
+			w.reconcileInPlace(a, now)
+			continue
+		}
 		w.reconcile(a, now)
 	}
 	w.evict(now)
@@ -234,6 +248,10 @@ func (w *sceneWorld) attach(snap *cluster.ClusterSnapshot, now time.Time) {
 		if a.host != "" {
 			snap.Routes = append(snap.Routes, cluster.HostRoute{Host: a.host, Backends: []string{a.ns + "/" + a.name}})
 		}
+	}
+	w.addSyncs(snap)
+	for _, e := range w.evicted {
+		w.addPod(snap, e.app, e.pod, "ReplicaSet", e.app.owner(e.pod.rev), now)
 	}
 	for _, n := range w.nodes {
 		w.addNode(snap, n, now)
@@ -288,6 +306,10 @@ func (w *sceneWorld) addNode(snap *cluster.ClusterSnapshot, n *sceneNode, now ti
 		Conditions: []cluster.NodeCondition{{Type: "Ready", Status: status, LastTransitionTime: since}}}
 	if n.lostAt.IsZero() {
 		node.Metrics = &cluster.NodeResourceUsage{CPU: cluster.NodeResourceMetric{UtilPct: n.cpu}, Memory: cluster.NodeResourceMetric{UtilPct: n.mem}}
+	}
+	if n.fullDisk && node.Metrics != nil {
+		node.Metrics.Pressure.DiskPressure = true
+		node.Conditions = append(node.Conditions, cluster.NodeCondition{Type: "DiskPressure", Status: "True", Reason: "KubeletHasDiskPressure"})
 	}
 	snap.Nodes = append(snap.Nodes, node)
 }

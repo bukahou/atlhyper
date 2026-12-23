@@ -43,6 +43,8 @@ const (
 	// usualBefore 出事之前放多久平时：服务的读数 30 秒一个，学满 100 个要 50 分钟；最后一段按 10 秒一份，基线记的是最近几十个点
 	usualBefore = 75 * time.Minute
 	usualLive   = 10 * time.Minute
+	// shortUsual 短一些的平时：刚够学满，最后 5 分钟按 10 秒一份
+	shortUsual = time.Hour
 )
 
 // playDetection 放一个情形：先把平时放够（基线学满），再出事
@@ -67,11 +69,16 @@ func playDetection(t *testing.T, sc detectionScenario) (out detectionOutcome) {
 		}
 		p.c = &flowCluster{id: "east", run: "run-1", born: w.born, extra: w.attach}
 		p.clusters = []*flowCluster{p.c}
-		if sc.usual > usualBefore {
-			p.coarse(sc.usual - usualBefore)
+		if sc.usual > 0 && sc.usual < usualBefore {
+			p.steady(sc.usual - usualLive/2)
+			p.live(usualLive / 2)
+		} else {
+			if sc.usual > usualBefore {
+				p.coarse(sc.usual - usualBefore)
+			}
+			p.steady(usualBefore - usualLive)
+			p.live(usualLive)
 		}
-		p.steady(usualBefore - usualLive)
-		p.live(usualLive)
 		p.broke = time.Now()
 		sc.play(p)
 		out = p.outcome()
@@ -114,9 +121,9 @@ func (p *detectionPlay) coarse(d time.Duration) {
 
 // heal 修好了：各工作负载回到平时的样子
 func (p *detectionPlay) heal() {
-	p.healed = time.Now()
+	p.healed, p.w.cutOff = time.Now(), nil
 	for _, a := range p.w.apps {
-		a.rate, a.slower, a.fails, a.logErrors, a.heap = nil, nil, nil, nil, nil
+		a.rate, a.slower, a.fails, a.logErrors, a.heap, a.oneSlow, a.usage = nil, nil, nil, nil, nil, nil, nil
 	}
 }
 

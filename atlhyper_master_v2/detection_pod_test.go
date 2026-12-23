@@ -17,6 +17,7 @@ type podFace struct {
 	restarts             int32
 	lastReason           string // 上一次结束的原因与时刻
 	lastAt               time.Time
+	why                  string // 整个 Pod 的原因（被赶走的是 Evicted）
 	event                string // 这时候 K8s 在这个 Pod 上报的 Warning 事件的 Reason；空 = 没有
 	message              string
 	eventAt              time.Time // 最近一次报的时刻
@@ -136,6 +137,7 @@ const unboundVolume = "0/3 nodes are available: pod has unbound immediate Persis
 type scenePod struct {
 	name, node string
 	rev        int
+	slot       int // 第几个（先停再起的换 Pod 时沿用同一个位置）
 	created    time.Time
 	life       podLife
 	// leaving 开始删除的时刻（给 10 秒宽限）；零 = 没在删
@@ -167,9 +169,12 @@ func (w *sceneWorld) addPod(snap *cluster.ClusterSnapshot, a *sceneApp, p *scene
 	}
 	pod := cluster.Pod{
 		Summary: cluster.PodSummary{Namespace: a.ns, Name: p.name, OwnerKind: ownerKind, OwnerName: owner, NodeName: p.node, CreatedAt: p.created},
-		Status: cluster.PodStatus{Phase: face.phase, Restarts: face.restarts,
+		Status: cluster.PodStatus{Phase: face.phase, Reason: face.why, Restarts: face.restarts,
 			Conditions: []cluster.PodCondition{{Type: "Ready", Status: map[bool]string{true: "True", false: "False"}[ready], LastTransitionTime: stamp(since)}}},
 		Containers: []cluster.PodContainerDetail{con}, Labels: map[string]string{"app": a.name}, // 还没调度上的容器按 spec 列出，没有状态
+	}
+	if a.usage != nil {
+		pod.Status.MemoryUsage = fmt.Sprintf("%dMi", int(a.usage(now)))
 	}
 	if face.unscheduled {
 		pod.Summary.NodeName = ""
