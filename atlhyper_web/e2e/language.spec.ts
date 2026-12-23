@@ -14,7 +14,7 @@ import type { FakeBackend } from "./support/backend";
 import { addProbe } from "./support/page-checks";
 import { Broken, type RouteKey } from "./support/routes";
 import { expect, test } from "./support/test";
-import { leakedCodes, leftoverCjk } from "./support/wording";
+import { gluedSentences, leakedCodes, leftoverCjk } from "./support/wording";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 
@@ -66,6 +66,7 @@ test.describe("英文", () => {
     });
     expect.soft(leakedCodes(found.words, { inEnglish: true }), "没有露出代码或没填的占位").toEqual([]);
     expect.soft(leftoverCjk(found.words, backend.sent), "没有漏翻的中文").toEqual([]);
+    expect.soft(gluedSentences(await page.locator("body").innerText(), backend.sent), "两句之间空一格").toEqual([]);
     expect.soft({ ...found.layout, overlapping: found.layout.overlapping.filter((x) => !x.includes(skipLink)) }, "放得下").toEqual({ sideways: [], cut: [], spilling: [], overlapping: [] });
   }
 

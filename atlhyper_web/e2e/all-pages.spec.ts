@@ -4,7 +4,7 @@ import { getTranslations } from "@/i18n";
 import { LANGUAGES } from "@/i18n/language-preference";
 import { PAGES } from "./pages";
 import { addProbe, unnamedControls } from "./support/page-checks";
-import { leakedCodes, leftoverChinese, leftoverCjk } from "./support/wording";
+import { gluedSentences, leakedCodes, leftoverChinese, leftoverCjk } from "./support/wording";
 import { expect, test } from "./support/test";
 
 const WIDTHS = [
@@ -76,6 +76,7 @@ for (const { name, path, viewer = "admin", specimen = false } of PAGES) {
         const words = await page.evaluate(() => window.pageProbe.words());
         expect.soft(leakedCodes(words, { inEnglish: true }), "没有露出代码或没填的占位").toEqual([]);
         expect.soft(leftoverCjk(words, backend.sent), "没有漏翻的中文").toEqual([]);
+        expect.soft(gluedSentences(await page.locator("body").innerText(), backend.sent), "两句之间空一格").toEqual([]);
         for (const { label, viewport } of WIDTHS) {
           await page.setViewportSize(viewport);
           await app.settled({ showsLoading: specimen });

@@ -57,6 +57,7 @@ function CodeSettings() {
     <>
       <AiLine>
         <b>{c.lead}</b>
+        {t.ui.join.sentence}
         {c.leadBody}
       </AiLine>
       <ServiceSourcesCard list={list} canManage={real && canManage} onRegister={(r) => setDialog({ kind: "register", preset: r })} onRemove={(r) => setDialog({ kind: "remove", target: r })} />

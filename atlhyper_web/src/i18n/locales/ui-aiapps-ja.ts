@@ -20,6 +20,7 @@ export const aiAppsJa: typeof aiAppsZh = {
     tokens: "token",
     tokensNote: "使用量のみ。モデルによって価格が大きく違うため、金額には換算しません",
     heaviest: "1 回あたり最大",
+    heaviestUnit: "token",
     heaviestNone: "この期間の呼び出しはありません",
     errors: "エラー",
     errorsUnit: "回",

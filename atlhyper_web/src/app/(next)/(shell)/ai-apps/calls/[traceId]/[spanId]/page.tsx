@@ -108,6 +108,7 @@ export default function AICallPage() {
       {longest && (
         <AiLine className="c12">
           <b>{fill(c.line, { duration: text.duration(d.durationMs), waiting: text.duration(d.waitingModelMs), round: longest.round, longest: text.duration(longest.durationMs) })}</b>
+          {t.ui.join.sentence}
           {vs}
         </AiLine>
       )}

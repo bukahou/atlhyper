@@ -31,6 +31,13 @@ export function leftoverCjk(texts: string[], sent: string): string[] {
   return [...new Set(texts)].filter((text) => !nativeNames.has(text) && (text.match(CJK_RUN) ?? []).some((run) => !sent.includes(run)));
 }
 
+/** 英文两句话连在一起、中间没空格的（「…for it.These are…」）；innerText 是整页的 innerText */
+export function gluedSentences(innerText: string, sent: string): string[] {
+  const found = innerText.match(/\S*[\p{L}\p{N})%”][.!?;,:][\p{Lu}“(]\S*/gu) ?? [];
+  // 数据里的代码、报错（context.DeadlineExceeded、被截断的函数名）不算；sent 是 JSON 原文，引号带反斜杠
+  return [...new Set(found)].filter((x) => !sent.includes(JSON.stringify(x.replace(/[:;,.…]+$/, "")).slice(1, -1)));
+}
+
 // 路由模板里的 /orders/{orderId} 不算；说明文字里有一处本来就写着 {id}（「路径里的编号折成 {id}」），也不算
 const PLACEHOLDER = /(?<!\/)\{(?!id\})[a-zA-Z][a-zA-Z0-9_]*\}|\bundefined\b|\bNaN\b|\[object |Invalid Date/;
 const codes = codesInSpec();

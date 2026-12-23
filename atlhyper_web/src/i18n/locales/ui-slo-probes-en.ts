@@ -56,7 +56,7 @@ export const sloProbesEn: (typeof sloZh)["probes"] = {
   },
   redirected: "Opens · redirect {code}",
   redirectedHint: "The last response was {code} (a redirect). This domain counts both 2xx and 3xx as open, so it passes. To count only 2xx, select Edit probe.",
-  tags: { reachable: "Opens", unreachable: "Won’t open", cert_expiring: "Cert expiring soon", unverified: "Unclear", awaiting: "Waiting for next probe", no_data: "No data" },
+  tags: { reachable: "Opens", unreachable: "Won’t open", cert_expiring: "Cert expiring", unverified: "Unclear", awaiting: "Waiting for next probe", no_data: "No data" },
   legend: { dns: "DNS lookup", connect: "Connect", tls: "TLS handshake", ttfb: "Wait for response" },
   note: "Probes start from the cluster’s own network and come back over the public internet. If that whole network is down, they can’t get out either.",
   edit: "Edit probe",

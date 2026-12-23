@@ -19,6 +19,7 @@ export const aiAppsZh = {
     tokens: "token",
     tokensNote: "只是用量。模型不同价格差很多，不折成钱",
     heaviest: "单次最重",
+    heaviestUnit: "token",
     heaviestNone: "这段时间没有调用",
     errors: "出错",
     errorsUnit: "次",

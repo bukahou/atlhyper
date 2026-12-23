@@ -78,6 +78,7 @@ function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList;
         <Icon name="spark" className="ic" />
         <p>
           <b>{c.intro}</b>
+          {t.ui.join.sentence}
           {c.introBody}
         </p>
       </div>

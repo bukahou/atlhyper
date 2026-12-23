@@ -101,6 +101,7 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
       </Card>
       <AiLine action={real ? <Btn small onClick={onTest}>{u.tryIt}</Btn> : <LockedAction need="notify.manage">{u.tryIt}</LockedAction>}>
         <b>{u.tryLead}</b>
+        {t.ui.join.sentence}
         {u.tryBody}
       </AiLine>
     </>

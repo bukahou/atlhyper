@@ -20,6 +20,7 @@ export const aiAppsEn: typeof aiAppsZh = {
     tokens: "Tokens",
     tokensNote: "Usage only. Prices differ a lot between models, so it isn’t turned into money.",
     heaviest: "Heaviest call",
+    heaviestUnit: "tokens",
     heaviestNone: "No calls in this period",
     errors: "Errors",
     errorsUnit: "",

@@ -49,7 +49,7 @@ function PolicyForm({ saved, receivers, real }: { saved: NotifyPolicy; receivers
     <Switch on={form[key]} label={p[key]} onChange={real ? (v) => setForm({ ...form, [key]: v }) : undefined} />
   );
   const num = (field: NotifyPolicyNumberField) => (
-    <span className="row">
+    <span className="row" style={{ flex: "none" }}>
       <input className="input" style={{ width: 110 }} inputMode="numeric" disabled={!real} value={numbers[field]} onChange={(e) => setNumbers({ ...numbers, [field]: e.target.value })} aria-label={p[field]} />
       {field !== "warningFlapThreshold" && <span className="xs mut2">{n.seconds}</span>}
     </span>
