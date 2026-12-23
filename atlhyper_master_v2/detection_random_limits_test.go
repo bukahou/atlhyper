@@ -39,6 +39,10 @@ const (
 	obviousFailing = 0.20
 	obviousSlow    = 3.0
 	blinkingShare  = 1.0 / 3
+	// slowerByMs 慢的那几倍折成 P95 至少多出这么多毫秒：几毫秒的服务慢三倍，用的人感觉不到
+	slowerByMs = 50.0
+	// starvedLeft 上游自己收到的请求只剩平时的这么多，它调用的服务跟着少请求就不算另一件事
+	starvedLeft = 0.5
 	// briefGood 一直坏着、中间好这么一小会儿的不算断开：反复崩溃的容器每次起来会就绪几秒
 	briefGood = 30 * time.Second
 
