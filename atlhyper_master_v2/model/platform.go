@@ -39,6 +39,7 @@ const (
 	PlatformUnknownOldAgent   = "platform.unknown.old_agent"   // {}：旧版 Agent 不报，要升级
 	PlatformUnknownStarting   = "platform.unknown.starting"    // {}：Agent 刚启动，第一轮还没查完
 	PlatformUnknownStale      = "platform.unknown.stale"       // {minutes}：很久没有新的检查结果
+	PlatformUnknownPath       = "platform.unknown.path"        // {}：没答，但从 Agent 往外本来就不通，分不清是不是它的事
 
 	PlatformNetworkOK              = "platform.network.ok"               // {nodes, from}
 	PlatformNetworkPending         = "platform.network.pending"          // {node, from, rounds, need}：这几轮连不上，还没到算出事的轮数
@@ -50,7 +51,10 @@ const (
 	PlatformNetworkNoTarget        = "platform.network.no_target"        // {node}
 	PlatformNetworkNeverConnected  = "platform.network.never_connected"  // {node, since}：since 是 Agent 开始查的时刻
 	PlatformNetworkOneNamespace    = "platform.network.one_namespace"    // {node}
+	PlatformNetworkOneWorkload     = "platform.network.one_workload"     // {node}：能试的只有一个应用，它连不上了
 	PlatformNetworkBlocked         = "platform.network.blocked"          // {from}：连自己那台上的都连不上
+	PlatformNetworkUnclear         = "platform.network.unclear"          // {from}：别的每一台都不通，自己那台上没有能对照的
+	PlatformNetworkUnknownSelf     = "platform.network.unknown_self"     // {node}：只有它通，Agent 认不出自己在哪台
 	PlatformNetworkSingleNode      = "platform.network.single_node"      // {}：只有一台节点，不适用
 
 	PlatformDiskOK       = "platform.disk.ok"        // {node, device, ms}：最慢的那块
@@ -58,6 +62,8 @@ const (
 	PlatformDiskPending  = "platform.disk.pending"   // {node, device, ms}：过线了，还没满规定的时长
 	PlatformDiskSlow     = "platform.disk.slow"      // {node, device, ms}
 	PlatformDiskSlowMore = "platform.disk.slow_more" // {node, device, ms, more}：另外还有几块
+	PlatformDiskLost     = "platform.disk.lost"      // {node, device}：刚才很慢，现在没有新的读数
+	PlatformDiskPartial  = "platform.disk.partial"   // {node}：别的都正常，只有它没有磁盘指标
 	PlatformDiskNoData   = "platform.disk.no_data"   // {}：没有节点指标
 
 	PlatformEtcdOK             = "platform.etcd.ok"              // {ms, count}
@@ -77,6 +83,7 @@ const (
 	PlatformDNSOnePod        = "platform.dns.one_pod"        // {target, bad, total}
 	PlatformDNSAll           = "platform.dns.all"            // {}
 	PlatformDNSService       = "platform.dns.service"        // {}
+	PlatformDNSSlow          = "platform.dns.slow"           // {target, ms}：答得出、但很慢
 	PlatformDNSOnBadNode     = "platform.dns.on_bad_node"    // {target, node}
 	PlatformDNSNoEndpoints   = "platform.dns.no_endpoints"   // {}
 	PlatformDNSNoDomain      = "platform.dns.no_domain"      // {}
@@ -86,13 +93,13 @@ const (
 // PlatformCodes 全部说法代码（核对规格用）
 func PlatformCodes() []string {
 	return []string{
-		PlatformUnknownNoSnapshot, PlatformUnknownOldAgent, PlatformUnknownStarting, PlatformUnknownStale,
+		PlatformUnknownNoSnapshot, PlatformUnknownOldAgent, PlatformUnknownStarting, PlatformUnknownStale, PlatformUnknownPath,
 		PlatformNetworkOK, PlatformNetworkPending, PlatformNetworkBroken, PlatformNetworkBrokenMore, PlatformNetworkIsolated, PlatformNetworkNodeUnreachable, PlatformNetworkNodeAway,
-		PlatformNetworkNoTarget, PlatformNetworkNeverConnected, PlatformNetworkOneNamespace, PlatformNetworkBlocked, PlatformNetworkSingleNode,
-		PlatformDiskOK, PlatformDiskIdle, PlatformDiskPending, PlatformDiskSlow, PlatformDiskSlowMore, PlatformDiskNoData,
+		PlatformNetworkNoTarget, PlatformNetworkNeverConnected, PlatformNetworkOneNamespace, PlatformNetworkOneWorkload, PlatformNetworkBlocked, PlatformNetworkUnclear, PlatformNetworkUnknownSelf, PlatformNetworkSingleNode,
+		PlatformDiskOK, PlatformDiskIdle, PlatformDiskPending, PlatformDiskSlow, PlatformDiskSlowMore, PlatformDiskLost, PlatformDiskPartial, PlatformDiskNoData,
 		PlatformEtcdOK, PlatformEtcdPending, PlatformEtcdFailed, PlatformEtcdSlow, PlatformEtcdAPIUnreachable, PlatformEtcdAPIUnhealthy,
 		PlatformEtcdMajority, PlatformEtcdNodeDown, PlatformEtcdNoEndpoints, PlatformEtcdForbidden, PlatformEtcdNeverAnswered,
-		PlatformDNSOK, PlatformDNSPending, PlatformDNSOnePod, PlatformDNSAll, PlatformDNSService, PlatformDNSOnBadNode,
+		PlatformDNSOK, PlatformDNSPending, PlatformDNSOnePod, PlatformDNSAll, PlatformDNSService, PlatformDNSSlow, PlatformDNSOnBadNode,
 		PlatformDNSNoEndpoints, PlatformDNSNoDomain, PlatformDNSNeverAnswered,
 	}
 }

@@ -76,7 +76,7 @@ func (p *probes) CheckEtcd(ctx context.Context, apiServer string) repository.Att
 			whole.ErrorType = cluster.EndpointErrorBadAnswer
 		}
 	case whole.ErrorType == cluster.EndpointErrorBadAnswer:
-		whole.ErrorType = cluster.EndpointErrorOther // 不算 etcd 也没过：API server 自己的别的检查没过
+		whole.ErrorType = cluster.EndpointErrorUnhealthy // 不算 etcd 也没过：API server 自己的别的检查没过
 	}
 	return whole
 }

@@ -88,10 +88,12 @@ var platformReasonLabel = map[string]string{
 	PlatformEtcdSlow:        "答得很慢",
 	PlatformAPIUnreachable:  "API server 连不上",
 	PlatformAPIUnhealthy:    "API server 不正常，不是 etcd",
-	PlatformDNSOnePod:       "有的 Pod 不答",
-	PlatformDNSAll:          "全都不答",
+	PlatformDNSOnePod:       "有的 Pod 答不上来",
+	PlatformDNSAll:          "全都答不上来",
+	PlatformDNSSlow:         "答得很慢",
 	PlatformDNSService:      "Service 地址不答",
 	PlatformDNSOnBadNode:    "不答的 Pod 在这台节点上",
+	PlatformAPIBeyondBreak:  "别的节点上的 API server 也连不上",
 }
 
 // ProblemLabel 一个问题（信号类型 + 原因码）写成话，如「容器异常（内存超限被终止）」；原因码经 ReasonWords

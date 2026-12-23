@@ -17,6 +17,9 @@ type nodeState struct {
 	streak      int
 	since       time.Time
 	lastOK      time.Time
+	// nodeStreak 节点本身连着几轮连不上（以前连上过）
+	nodeStreak int
+	nodeSince  time.Time
 }
 
 func newReachBook() *reachBook {
@@ -36,37 +39,35 @@ func nodeKey(node string) string { return "node\x00" + node }
 func (b *reachBook) observe(in *inputs, picks map[string][]podTarget, got attempts, at time.Time) []cluster.NodeReach {
 	b.forget(in)
 	// 先记下这一轮连上的：同一个工作负载在一台上连上了，就能给它在别台上的那几个当依据
-	okOn := map[string]map[string]bool{} // 命名空间 → 哪几台节点上有连得上的
+	ok := connectedOn{namespaces: map[string]map[string]bool{}, workloads: map[string]map[string]bool{}}
 	for node, targets := range picks {
 		for _, t := range targets {
 			if a, done := got[t.address]; done && a.OK {
 				st := b.stateOf(t.workload)
 				st.connectedAt, st.misses = at, 0
-				if okOn[t.namespace] == nil {
-					okOn[t.namespace] = map[string]bool{}
-				}
-				okOn[t.namespace][node] = true
+				ok.note(t, node)
 			}
 		}
 	}
 	out := make([]cluster.NodeReach, 0, len(in.nodes))
 	for _, n := range in.nodes {
-		out = append(out, b.observeNode(n.name, picks[n.name], got, okOn, at))
+		out = append(out, b.observeNode(n.name, picks[n.name], got, ok, at))
 	}
 	return out
 }
 
-func (b *reachBook) observeNode(node string, targets []podTarget, got attempts, okOn map[string]map[string]bool, at time.Time) cluster.NodeReach {
+func (b *reachBook) observeNode(node string, targets []podTarget, got attempts, ok connectedOn, at time.Time) cluster.NodeReach {
 	st := b.nodes[node]
 	if st == nil {
 		st = &nodeState{}
 		b.nodes[node] = st
 	}
 	r := cluster.NodeReach{Node: node}
-	if a, done := got[nodeKey(node)]; done && a.OK {
-		r.NodeOK, st.kubeletSeen = true, true
+	if a, done := got[nodeKey(node)]; done {
+		st.countNode(a.OK, at)
+		r.NodeOK = a.OK
 	}
-	r.NodeKnown = st.kubeletSeen
+	r.NodeKnown, r.NodeFailStreak, r.NodeFailingSince = st.kubeletSeen, st.nodeStreak, timeOrNil(st.nodeSince)
 
 	var counted, failed []podTarget
 	for _, t := range targets {
@@ -92,27 +93,54 @@ func (b *reachBook) observeNode(node string, targets []podTarget, got attempts, 
 		r.Skip = cluster.PlatformSkipNoTarget
 	case len(counted) == 0:
 		r.Skip = cluster.PlatformSkipNeverConnected
-	case r.PodsOK == 0 && !credible(node, failed, okOn):
-		r.PodsTried, r.Skip = 0, cluster.PlatformSkipOneNamespace
+	case r.PodsOK == 0:
+		if r.Skip = ok.doubt(node, failed); r.Skip != "" {
+			r.PodsTried = 0
+		}
 	}
 	b.noteOdd(counted, got, r.PodsOK > 0)
 	st.count(&r, at)
 	return r
 }
 
-// credible 一个都连不上时能不能算到节点头上：连不上的分在两个以上命名空间，
-// 或同一个命名空间在别的节点上有连得上的。都不是时可能只是这个命名空间新加了网络策略
-func credible(node string, failed []podTarget, okOn map[string]map[string]bool) bool {
-	namespaces := map[string]bool{}
-	for _, t := range failed {
-		namespaces[t.namespace] = true
-		for other := range okOn[t.namespace] {
-			if other != node {
-				return true
-			}
+// connectedOn 这一轮哪些命名空间、哪些工作负载在哪几台节点上有连得上的
+type connectedOn struct {
+	namespaces, workloads map[string]map[string]bool
+}
+
+func (c connectedOn) note(t podTarget, node string) {
+	for key, set := range map[string]map[string]map[string]bool{t.namespace: c.namespaces, t.workload: c.workloads} {
+		if set[key] == nil {
+			set[key] = map[string]bool{}
 		}
+		set[key][node] = true
 	}
-	return len(namespaces) >= 2
+}
+
+func elsewhere(nodes map[string]bool, node string) bool {
+	return len(nodes) > 1 || (len(nodes) == 1 && !nodes[node])
+}
+
+// doubt 一个都连不上时能不能算到节点头上；不能时给出为什么说不准，能时为空串。
+//   - 连不上的里有一个，它的同一个工作负载在别的节点上连得上：策略按标签选 Pod，各个副本一样，是这台节点的事
+//   - 否则至少要两个工作负载一起不通（只有一个时可能是它自己、或只对它的策略），
+//     而且它们分在两个以上命名空间、或同一个命名空间在别的节点上有连得上的（否则可能是整个命名空间的策略）
+func (c connectedOn) doubt(node string, failed []podTarget) string {
+	namespaces, workloads, namespaceFine := map[string]bool{}, map[string]bool{}, false
+	for _, t := range failed {
+		if elsewhere(c.workloads[t.workload], node) {
+			return ""
+		}
+		namespaces[t.namespace], workloads[t.workload] = true, true
+		namespaceFine = namespaceFine || elsewhere(c.namespaces[t.namespace], node)
+	}
+	switch {
+	case len(workloads) < 2:
+		return cluster.PlatformSkipOneWorkload
+	case len(namespaces) < 2 && !namespaceFine:
+		return cluster.PlatformSkipOneNamespace
+	}
+	return ""
 }
 
 // noteOdd 同一台节点上别的连得上、只有它连不上，连着几轮：不是节点的事，之后不再拿它当依据，换别的
@@ -126,6 +154,19 @@ func (b *reachBook) noteOdd(counted []podTarget, got attempts, nodeFine bool) {
 		if st.oddRounds++; st.oddRounds >= cluster.PlatformBadRounds {
 			*st = tryState{triedAt: st.triedAt, misses: giveUpAfter}
 		}
+	}
+}
+
+// countNode 数节点本身连着几轮连不上；从没连上过的不数（端口本来就不让连）
+func (st *nodeState) countNode(ok bool, at time.Time) {
+	switch {
+	case ok:
+		st.kubeletSeen, st.nodeStreak, st.nodeSince = true, 0, time.Time{}
+	case st.kubeletSeen:
+		if st.nodeStreak == 0 {
+			st.nodeSince = at
+		}
+		st.nodeStreak++
 	}
 }
 

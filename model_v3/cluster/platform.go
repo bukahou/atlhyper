@@ -40,6 +40,8 @@ const (
 	PlatformSkipNeverConnected = "never_connected"
 	// PlatformSkipOneNamespace 连不上的全在同一个命名空间，这个命名空间在别的节点上也没有连得上的：可能是网络策略
 	PlatformSkipOneNamespace = "one_namespace"
+	// PlatformSkipOneWorkload 连不上的只有一个工作负载，它在别的节点上也没有连得上的：可能是它自己、或只对它的网络策略
+	PlatformSkipOneWorkload = "one_workload"
 	// PlatformSkipNoEndpoints 集群里没有要查的那个 Service（default/kubernetes、DNS）或它没有端点
 	PlatformSkipNoEndpoints = "no_endpoints"
 	// PlatformSkipNoClusterDomain 从 /etc/resolv.conf 认不出集群域名（不在集群里跑、或 Pod 不用集群 DNS）
@@ -59,6 +61,9 @@ type NodeReach struct {
 	// FailStreak 连着几轮「节点本身没有不通、能当依据的目标一个都连不上」；FailingSince 第一轮的时刻
 	FailStreak   int        `json:"failStreak"`
 	FailingSince *time.Time `json:"failingSince,omitempty"`
+	// NodeFailStreak 连着几轮节点本身（kubelet 端口）连不上，以前连上过；NodeFailingSince 第一轮的时刻。旧版 Agent 不带
+	NodeFailStreak   int        `json:"nodeFailStreak,omitempty"`
+	NodeFailingSince *time.Time `json:"nodeFailingSince,omitempty"`
 	// LastOKAt 最近一次连上这台节点上任何一个 Pod 的时刻；从启动起没连上过为 nil
 	LastOKAt *time.Time `json:"lastOkAt,omitempty"`
 }
@@ -95,7 +100,8 @@ const (
 	EndpointErrorUnreachable = "unreachable" // 连不上（没有路由等）
 	EndpointErrorBadAnswer   = "bad_answer"  // 答了，说自己不正常（etcd 检查没过、DNS 说没有这个名字）
 	EndpointErrorForbidden   = "forbidden"   // 没有权限问：不知道
-	EndpointErrorOther       = "other"
+	EndpointErrorUnhealthy   = "unhealthy"   // API server 说自己不正常，但不是 etcd 的事
+	EndpointErrorOther       = "other"       // 没答成，说不出是哪一种（证书对不上、连接被断开等）
 )
 
 // IsBad 这一次算不算不正常：没答成（没权限问的不算），或答得比 PlatformSlowMs 慢

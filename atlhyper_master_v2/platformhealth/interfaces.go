@@ -3,6 +3,7 @@
 //
 // 文件分布：
 //   - judge.go    — 一份快照判一遍（纯函数），把各项合起来
+//   - outlook.go  — 从 Agent 往外的路这一轮怎么样：etcd 与 DNS 下结论之前先看它
 //   - network.go  — 节点之间
 //   - disk.go     — 磁盘写入（要记着过线多久、平时多快）
 //   - etcd.go     — 每个 API server 背后的 etcd
@@ -22,7 +23,7 @@ import (
 type Watcher interface {
 	// Observe recovering 是不就绪、或刚重启回来的节点：它们的事已有「节点不就绪」管，这里不另说
 	Observe(clusterID string, snap *cluster.ClusterSnapshot, recovering map[string]bool, now time.Time) []aiops.PlatformFault
-	// NodeTroubles 归组认的：正在出事、与好了不到 within 的节点，按哪台先当代表排好
+	// NodeTroubles 归组认的：正在出事、与好了不到 within 的，按哪台先当代表排好（一台有几处时都在）
 	NodeTroubles(clusterID string, within time.Duration, now time.Time) []aiops.PlatformFault
 }
 
