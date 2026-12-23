@@ -39,6 +39,7 @@ const (
 	PlatformUnknownOldAgent   = "platform.unknown.old_agent"   // {}：旧版 Agent 不报，要升级
 	PlatformUnknownStarting   = "platform.unknown.starting"    // {}：Agent 刚启动，第一轮还没查完
 	PlatformUnknownStale      = "platform.unknown.stale"       // {minutes}：很久没有新的检查结果
+	PlatformUnknownPath       = "platform.unknown.path"        // {}：没答，但从 Agent 往外本来就不通，分不清是不是它的事
 
 	PlatformNetworkOK              = "platform.network.ok"               // {nodes, from}
 	PlatformNetworkPending         = "platform.network.pending"          // {node, from, rounds, need}：这几轮连不上，还没到算出事的轮数
@@ -52,6 +53,8 @@ const (
 	PlatformNetworkOneNamespace    = "platform.network.one_namespace"    // {node}
 	PlatformNetworkOneWorkload     = "platform.network.one_workload"     // {node}：能试的只有一个应用，它连不上了
 	PlatformNetworkBlocked         = "platform.network.blocked"          // {from}：连自己那台上的都连不上
+	PlatformNetworkUnclear         = "platform.network.unclear"          // {from}：别的每一台都不通，自己那台上没有能对照的
+	PlatformNetworkUnknownSelf     = "platform.network.unknown_self"     // {node}：只有它通，Agent 认不出自己在哪台
 	PlatformNetworkSingleNode      = "platform.network.single_node"      // {}：只有一台节点，不适用
 
 	PlatformDiskOK       = "platform.disk.ok"        // {node, device, ms}：最慢的那块
@@ -87,9 +90,9 @@ const (
 // PlatformCodes 全部说法代码（核对规格用）
 func PlatformCodes() []string {
 	return []string{
-		PlatformUnknownNoSnapshot, PlatformUnknownOldAgent, PlatformUnknownStarting, PlatformUnknownStale,
+		PlatformUnknownNoSnapshot, PlatformUnknownOldAgent, PlatformUnknownStarting, PlatformUnknownStale, PlatformUnknownPath,
 		PlatformNetworkOK, PlatformNetworkPending, PlatformNetworkBroken, PlatformNetworkBrokenMore, PlatformNetworkIsolated, PlatformNetworkNodeUnreachable, PlatformNetworkNodeAway,
-		PlatformNetworkNoTarget, PlatformNetworkNeverConnected, PlatformNetworkOneNamespace, PlatformNetworkOneWorkload, PlatformNetworkBlocked, PlatformNetworkSingleNode,
+		PlatformNetworkNoTarget, PlatformNetworkNeverConnected, PlatformNetworkOneNamespace, PlatformNetworkOneWorkload, PlatformNetworkBlocked, PlatformNetworkUnclear, PlatformNetworkUnknownSelf, PlatformNetworkSingleNode,
 		PlatformDiskOK, PlatformDiskIdle, PlatformDiskPending, PlatformDiskSlow, PlatformDiskSlowMore, PlatformDiskNoData,
 		PlatformEtcdOK, PlatformEtcdPending, PlatformEtcdFailed, PlatformEtcdSlow, PlatformEtcdAPIUnreachable, PlatformEtcdAPIUnhealthy,
 		PlatformEtcdMajority, PlatformEtcdNodeDown, PlatformEtcdNoEndpoints, PlatformEtcdForbidden, PlatformEtcdNeverAnswered,

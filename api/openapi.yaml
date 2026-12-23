@@ -10189,6 +10189,7 @@ components:
       - platform.unknown.old_agent
       - platform.unknown.starting
       - platform.unknown.stale
+      - platform.unknown.path
       - platform.network.ok
       - platform.network.pending
       - platform.network.broken
@@ -10201,6 +10202,8 @@ components:
       - platform.network.one_namespace
       - platform.network.one_workload
       - platform.network.blocked
+      - platform.network.unclear
+      - platform.network.unknown_self
       - platform.network.single_node
       - platform.disk.ok
       - platform.disk.idle

@@ -24,6 +24,7 @@ const (
 	PlatformDNSAll          = "dns_all"          // 全都不答
 	PlatformDNSService      = "dns_service"      // 每个 Pod 都答，走 Service 地址不答
 	PlatformDNSOnBadNode    = "dns_on_bad_node"  // 不答的 DNS Pod 在出事的节点上：只作那台节点的证据
+	PlatformAPIBeyondBreak  = "api_beyond_break" // Agent 那台和别人之间不通时，别的节点上的 API server 也连不上：只作证据
 )
 
 // IsPlatformSignal 这类证据说的是不是集群底层的事
@@ -51,5 +52,5 @@ type PlatformFault struct {
 
 // NodeTrouble 这一处算不算「这台节点出事」：同时出问题的别的几起按它归组。只作证据的不算
 func (f PlatformFault) NodeTrouble() bool {
-	return f.Node != "" && f.Reason != PlatformDNSOnBadNode
+	return f.Node != "" && f.Reason != PlatformDNSOnBadNode && f.Reason != PlatformAPIBeyondBreak
 }

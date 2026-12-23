@@ -20,16 +20,16 @@ type lab struct {
 	nodes   []string
 	away    map[string]bool // 不就绪、刚回来的节点
 	// 现在的样子：Pod 不通的节点、整台不通的节点、etcd 与 DNS 各自的回答（没写的正常）
-	podsDown, nodeDown map[string]bool
-	etcd, dns          map[string]cluster.EndpointCheck
-	disks              map[string]float64 // 「节点/盘」→ 写入毫秒
-	streak             map[string]int
-	since              map[string]time.Time
+	podsDown, nodeDown, noTargets map[string]bool
+	etcd, dns                     map[string]cluster.EndpointCheck
+	disks                         map[string]float64 // 「节点/盘」→ 写入毫秒
+	streak                        map[string]int
+	since                         map[string]time.Time
 }
 
 func newLab(t *testing.T, from string, nodes ...string) *lab {
 	l := &lab{t: t, tracker: NewTracker(), now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), from: from, nodes: nodes, away: map[string]bool{},
-		podsDown: map[string]bool{}, nodeDown: map[string]bool{}, etcd: map[string]cluster.EndpointCheck{}, dns: map[string]cluster.EndpointCheck{},
+		podsDown: map[string]bool{}, nodeDown: map[string]bool{}, noTargets: map[string]bool{}, etcd: map[string]cluster.EndpointCheck{}, dns: map[string]cluster.EndpointCheck{},
 		disks: map[string]float64{}, streak: map[string]int{}, since: map[string]time.Time{}}
 	l.tracker.now = func() time.Time { return l.now }
 	return l
@@ -73,6 +73,10 @@ func (l *lab) snapshot() *cluster.ClusterSnapshot {
 			r.PodsOK = 0
 		}
 		r.FailStreak, r.FailingSince = l.count("reach"+n, l.podsDown[n] && !l.nodeDown[n])
+		r.NodeFailStreak, r.NodeFailingSince = l.count("node"+n, l.nodeDown[n])
+		if l.noTargets[n] {
+			r.PodsTried, r.PodsOK, r.Skip = 0, 0, cluster.PlatformSkipNoTarget
+		}
 		checks.Nodes = append(checks.Nodes, r)
 		if i < 3 {
 			checks.Etcd = append(checks.Etcd, endpoint(l.etcd, n, cluster.EndpointCheck{Kind: cluster.EndpointAPIServer, Target: n, Node: n}))

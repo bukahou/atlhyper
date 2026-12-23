@@ -68,7 +68,7 @@ func TestPlatformReasonWords_SameAsPageWording(t *testing.T) {
 	}
 	zh, ja := tsRecord(t, string(raw), "platformReasonsZh"), tsRecord(t, string(raw), "platformReasonsJa")
 	codes := []string{aiops.PlatformPodsUnreachable, aiops.PlatformNodeIsolated, aiops.PlatformWriteSlow, aiops.PlatformWriteStalled, aiops.PlatformEtcdFailed, aiops.PlatformEtcdSlow,
-		aiops.PlatformAPIUnreachable, aiops.PlatformAPIUnhealthy, aiops.PlatformDNSOnePod, aiops.PlatformDNSAll, aiops.PlatformDNSService, aiops.PlatformDNSOnBadNode}
+		aiops.PlatformAPIUnreachable, aiops.PlatformAPIUnhealthy, aiops.PlatformDNSOnePod, aiops.PlatformDNSAll, aiops.PlatformDNSService, aiops.PlatformDNSOnBadNode, aiops.PlatformAPIBeyondBreak}
 	if len(zh) != len(codes) || len(ja) != len(codes) {
 		t.Errorf("条数不同：后端 %d、中文 %d、日文 %d", len(codes), len(zh), len(ja))
 	}

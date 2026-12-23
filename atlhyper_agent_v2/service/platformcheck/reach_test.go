@@ -239,3 +239,33 @@ func TestCheck_PolicyOnOneApp(t *testing.T) {
 		t.Errorf("%+v", n)
 	}
 }
+
+// 节点本身连着几轮不通：单独数，回来就清零；从没连上过的不数
+func TestCheck_NodeFailStreak(t *testing.T) {
+	w := full(t, "node-1", "node-2", "node-3")
+	w.blocked = func(a string) string {
+		if a == "192.168.1.3" {
+			return cluster.EndpointErrorTimeout
+		}
+		return ""
+	}
+	w.round(1)
+	first := w.now.Add(cluster.PlatformCheckInterval)
+	w.blocked = func(a string) string {
+		if a == "192.168.1.2" || a == "192.168.1.3" {
+			return cluster.EndpointErrorTimeout
+		}
+		return podsOf(2)(a)
+	}
+	got := w.round(3)
+	if n := nodeOf(t, got, "node-2"); n.NodeFailStreak != 3 || n.NodeFailingSince == nil || !n.NodeFailingSince.Equal(first) || n.FailStreak != 0 {
+		t.Errorf("%+v", n)
+	}
+	if n := nodeOf(t, got, "node-3"); n.NodeFailStreak != 0 || n.NodeKnown {
+		t.Errorf("从没连上过的：%+v", n)
+	}
+	w.blocked = podsOf()
+	if n := nodeOf(t, w.round(1), "node-2"); n.NodeFailStreak != 0 || n.NodeFailingSince != nil {
+		t.Errorf("%+v", n)
+	}
+}

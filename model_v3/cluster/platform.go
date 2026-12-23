@@ -61,6 +61,9 @@ type NodeReach struct {
 	// FailStreak 连着几轮「节点本身没有不通、能当依据的目标一个都连不上」；FailingSince 第一轮的时刻
 	FailStreak   int        `json:"failStreak"`
 	FailingSince *time.Time `json:"failingSince,omitempty"`
+	// NodeFailStreak 连着几轮节点本身（kubelet 端口）连不上，以前连上过；NodeFailingSince 第一轮的时刻。旧版 Agent 不带
+	NodeFailStreak   int        `json:"nodeFailStreak,omitempty"`
+	NodeFailingSince *time.Time `json:"nodeFailingSince,omitempty"`
 	// LastOKAt 最近一次连上这台节点上任何一个 Pod 的时刻；从启动起没连上过为 nil
 	LastOKAt *time.Time `json:"lastOkAt,omitempty"`
 }

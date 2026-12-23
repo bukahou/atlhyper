@@ -2,6 +2,7 @@ package platformhealth
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -27,21 +28,29 @@ func confirmed(c cluster.EndpointCheck, all []cluster.EndpointCheck) bool {
 	return c.BadStreak >= cluster.PlatformBadRounds && credible(c, all)
 }
 
-// judgeEtcd 每个 API server 背后的 etcd：挂在它那台节点上；多数台一起不正常时是严重
-func judgeEtcd(r round) verdict {
+// judgeEtcd 每个 API server 背后的 etcd：挂在它那台节点上；多数台一起不正常时是严重。
+// 没答的要先看 Agent 到那台的路通不通：不通时不下结论；已经判成 Agent 那台和别人之间不通时只作它的证据
+func judgeEtcd(r round, o outlook) verdict {
 	key := model.PlatformRowEtcd
 	all := r.checks.Etcd
 	if len(all) == 0 {
 		return verdict{row: unknownRow(key, model.NewPhrase(model.PlatformEtcdNoEndpoints, nil)), unknown: true}
 	}
 	var usable, bad []cluster.EndpointCheck
-	var waiting *cluster.EndpointCheck
+	var waiting, unreached *cluster.EndpointCheck
+	v := verdict{unknownNodes: map[string]bool{}}
 	for i, c := range all {
 		if c.ErrorType == cluster.EndpointErrorForbidden {
 			continue
 		}
 		usable = append(usable, c)
+		silent := !answered(c) && c.BadStreak >= cluster.PlatformBadRounds
 		switch {
+		case silent && (o.beyondBreak(c.Node) || !o.reaches(c.Node, o.podsOn, o.hostsOn)):
+			v.unknownNodes[c.Node] = true
+			if unreached == nil {
+				unreached = &all[i]
+			}
 		// API server 明说 etcd 没过：不用以前答过也信
 		case confirmed(c, all), c.BadStreak >= cluster.PlatformBadRounds && c.ErrorType == cluster.EndpointErrorBadAnswer:
 			bad = append(bad, c)
@@ -52,7 +61,6 @@ func judgeEtcd(r round) verdict {
 	if len(usable) == 0 {
 		return verdict{row: unknownRow(key, model.NewPhrase(model.PlatformEtcdForbidden, nil)), unknown: true}
 	}
-	v := verdict{}
 	risk := model.PlatformRiskHigh
 	if len(bad)*2 > len(usable) {
 		risk = model.PlatformRiskCritical
@@ -62,15 +70,28 @@ func judgeEtcd(r round) verdict {
 			v.faults = append(v.faults, etcdFault(c, risk, r.now))
 		}
 	}
+	if unreached != nil && o.isolated {
+		v.faults = append(v.faults, aiops.PlatformFault{SubjectKey: nodeSubject(o.from), Node: o.from, Metric: aiops.MetricEtcd, Reason: aiops.PlatformAPIBeyondBreak,
+			Since: sinceOr(unreached.BadSince, r.now), Risk: model.PlatformRiskEvidence, Detail: unreached.Node + " 等别的节点上的 API server 也连不上"})
+	}
+	return withEtcdRow(r, o, v, bad, usable, waiting, unreached)
+}
+
+// withEtcdRow 填上页面上的一行
+func withEtcdRow(r round, o outlook, v verdict, bad, usable []cluster.EndpointCheck, waiting, unreached *cluster.EndpointCheck) verdict {
+	key := model.PlatformRowEtcd
+	real := slices.DeleteFunc(slices.Clone(v.faults), func(f aiops.PlatformFault) bool { return f.Reason == aiops.PlatformAPIBeyondBreak })
 	switch {
-	case len(v.faults) > 1:
+	case len(real) > 1:
 		v.row = rowOf(key, model.ToneCrit, model.PlatformEtcdMajority, map[string]any{"bad": len(bad), "total": len(usable)})
-		v.row.Subject = v.faults[0].SubjectKey
-	case len(v.faults) == 1:
-		v.row = etcdBadRow(v.faults[0], bad)
+		v.row.Subject = real[0].SubjectKey
+	case len(real) == 1:
+		v.row = etcdBadRow(real[0], bad)
 	case len(bad) > 0:
 		v.row = rowOf(key, model.ToneWarn, model.PlatformEtcdNodeDown, map[string]any{"node": bad[0].Node})
 		v.row.Subject = nodeSubject(bad[0].Node)
+	case unreached != nil:
+		v.row = o.pathRow(key)
 	case waiting != nil:
 		v.row = rowOf(key, model.ToneWarn, model.PlatformEtcdPending, map[string]any{"node": waiting.Node, "rounds": waiting.BadStreak, "need": cluster.PlatformBadRounds})
 	case !anyOK(usable):

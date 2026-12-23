@@ -11,8 +11,8 @@ import (
 )
 
 // judgeDNS 集群 DNS：全不答是严重，有的 Pod 不答是中；不答的那个在出事的节点上时只作那台节点的证据。
-// network 是节点之间这一轮判出来的
-func judgeDNS(r round, network []aiops.PlatformFault) verdict {
+// 没答的要先看 Agent 到那台的路通不通：不通、或那台还没数到轮数时，不下结论
+func judgeDNS(r round, o outlook) verdict {
 	key := model.PlatformRowDNS
 	all := r.checks.DNS
 	if len(all) == 0 {
@@ -22,10 +22,13 @@ func judgeDNS(r round, network []aiops.PlatformFault) verdict {
 		}
 		return verdict{row: unknownRow(key, model.NewPhrase(code, nil)), unknown: true}
 	}
-	d := splitDNS(r, all, network)
-	v := verdict{}
+	d := splitDNS(all, o)
+	v := verdict{unknown: d.unreached > 0}
 	for _, c := range d.explained {
-		v.faults = append(v.faults, aiops.PlatformFault{SubjectKey: nodeSubject(d.nodeOf(c)), Node: d.nodeOf(c), Metric: aiops.MetricClusterDNS, Reason: aiops.PlatformDNSOnBadNode,
+		if !o.isolated && !o.broken[c.Node] {
+			continue // 那台不就绪、刚回来或整台连不上：没有它的事件可以挂，只写在页面上
+		}
+		v.faults = append(v.faults, aiops.PlatformFault{SubjectKey: nodeSubject(o.blame(c.Node)), Node: o.blame(c.Node), Metric: aiops.MetricClusterDNS, Reason: aiops.PlatformDNSOnBadNode,
 			Since: sinceOr(c.BadSince, r.now), Risk: model.PlatformRiskEvidence, Detail: fmt.Sprintf("DNS 的 Pod %s 不答（连着 %d 轮）", c.Target, c.BadStreak)})
 	}
 	params := map[string]any{}
@@ -35,16 +38,16 @@ func judgeDNS(r round, network []aiops.PlatformFault) verdict {
 	case d.allDown() && len(d.unexplained) > 0:
 		code, fault.Reason, fault.Risk = model.PlatformDNSAll, aiops.PlatformDNSAll, model.PlatformRiskCritical
 		fault.Since, fault.Detail = earliest(d.unexplained, r.now), "集群 DNS 全都不答：按名字找不到集群里的服务"
-	case d.pods == 0 && d.service != nil:
+	case d.pods == 0 && d.service != nil && len(o.podsOn) > 0:
 		code, fault.Reason, fault.Risk = model.PlatformDNSAll, aiops.PlatformDNSAll, model.PlatformRiskCritical
-		fault.Since, fault.Detail = sinceOr(d.service.BadSince, r.now), "集群 DNS 不答：没有就绪的 DNS Pod"
+		fault.Since, fault.Detail = sinceOr(d.service.BadSince, r.now), "集群 DNS 的 Service 地址不答：按名字找不到集群里的服务"
 	case len(d.unexplained) > 0:
 		first := d.unexplained[0]
 		code, fault.Reason, fault.Risk = model.PlatformDNSOnePod, aiops.PlatformDNSOnePod, model.PlatformRiskMedium
 		fault.Since = earliest(d.unexplained, r.now)
 		fault.Detail = fmt.Sprintf("DNS 的 Pod %s 不答（%d 个里有 %d 个不答），别的正常：一部分查询可能会慢", first.Target, d.pods, len(d.unexplained))
 		params = map[string]any{"target": first.Target, "bad": len(d.unexplained), "total": d.pods}
-	case d.service != nil && len(d.explained) == 0:
+	case d.service != nil && d.pods > 0 && len(d.explained)+d.unreached == 0:
 		code, fault.Reason, fault.Risk = model.PlatformDNSService, aiops.PlatformDNSService, model.PlatformRiskHigh
 		fault.Since, fault.Detail = sinceOr(d.service.BadSince, r.now), "每个 DNS 的 Pod 都答，走它的 Service 地址不答"
 	}
@@ -53,10 +56,13 @@ func judgeDNS(r round, network []aiops.PlatformFault) verdict {
 		v.faults = append([]aiops.PlatformFault{fault}, v.faults...)
 		v.row = rowOf(key, toneOfRisk(fault.Risk), code, params)
 		v.row.Subject = fault.SubjectKey
+	case o.isolated && len(d.explained) > 0, d.unreached > 0, d.service != nil && d.pods == 0:
+		v.unknown = true // 之前判过的先留着：现在看不到，不等于好了
+		v.row = o.pathRow(key)
 	case len(d.explained) > 0:
 		first := d.explained[0]
-		v.row = rowOf(key, model.ToneWarn, model.PlatformDNSOnBadNode, map[string]any{"target": first.Target, "node": d.nodeOf(first)})
-		v.row.Subject = nodeSubject(d.nodeOf(first))
+		v.row = rowOf(key, model.ToneWarn, model.PlatformDNSOnBadNode, map[string]any{"target": first.Target, "node": first.Node})
+		v.row.Subject = nodeSubject(first.Node)
 	case d.waiting != nil:
 		v.row = rowOf(key, model.ToneWarn, model.PlatformDNSPending, map[string]any{"target": d.waiting.Target, "rounds": d.waiting.BadStreak, "need": cluster.PlatformBadRounds})
 	case !anyOK(all):
@@ -75,18 +81,12 @@ type dnsSplit struct {
 	explained, unexplained []cluster.EndpointCheck
 	// service 走 Service 地址不答；没有为 nil
 	service, waiting *cluster.EndpointCheck
-	isolated         string // Agent 那台和别人之间不通时是它：别的节点上的 DNS 不答都是它的事
+	// unreached 不答、而 Agent 到它那台的路说不准的有几个
+	unreached int
 }
 
-func splitDNS(r round, all []cluster.EndpointCheck, network []aiops.PlatformFault) dnsSplit {
+func splitDNS(all []cluster.EndpointCheck, o outlook) dnsSplit {
 	d := dnsSplit{}
-	broken := map[string]bool{}
-	for _, f := range network {
-		broken[f.Node] = true
-		if f.Reason == aiops.PlatformNodeIsolated {
-			d.isolated = f.Node
-		}
-	}
 	for i := range all {
 		c := &all[i]
 		pod := c.Kind == cluster.EndpointDNSPod
@@ -100,8 +100,12 @@ func splitDNS(r round, all []cluster.EndpointCheck, network []aiops.PlatformFaul
 			}
 		case !pod:
 			d.service = c
-		case broken[c.Node] || r.nodeAway(c.Node) || (d.isolated != "" && c.Node != d.isolated):
+		case answered(*c):
+			d.unexplained = append(d.unexplained, *c)
+		case o.beyondBreak(c.Node) || o.broken[c.Node] || o.states[c.Node] == reachAway || o.states[c.Node] == reachCut && o.reaches(c.Node, o.podsOn):
 			d.explained = append(d.explained, *c)
+		case o.states[c.Node] == reachFailing || !o.reaches(c.Node, o.podsOn):
+			d.unreached++
 		default:
 			d.unexplained = append(d.unexplained, *c)
 		}
@@ -110,14 +114,6 @@ func splitDNS(r round, all []cluster.EndpointCheck, network []aiops.PlatformFaul
 }
 
 func (d dnsSplit) allDown() bool { return d.pods > 0 && len(d.explained)+len(d.unexplained) == d.pods }
-
-// nodeOf 不答的这个 DNS Pod 算到哪台节点头上
-func (d dnsSplit) nodeOf(c cluster.EndpointCheck) string {
-	if d.isolated != "" {
-		return d.isolated
-	}
-	return c.Node
-}
 
 func earliest(checks []cluster.EndpointCheck, now time.Time) time.Time {
 	first := now

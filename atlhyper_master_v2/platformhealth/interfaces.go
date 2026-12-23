@@ -3,6 +3,7 @@
 //
 // 文件分布：
 //   - judge.go    — 一份快照判一遍（纯函数），把各项合起来
+//   - outlook.go  — 从 Agent 往外的路这一轮怎么样：etcd 与 DNS 下结论之前先看它
 //   - network.go  — 节点之间
 //   - disk.go     — 磁盘写入（要记着过线多久、平时多快）
 //   - etcd.go     — 每个 API server 背后的 etcd

@@ -14,6 +14,7 @@ export const platformReasonsZh: Record<string, string> = {
   dns_all: "全都不答",
   dns_service: "Service 地址不答",
   dns_on_bad_node: "不答的 Pod 在这台节点上",
+  api_beyond_break: "别的节点上的 API server 也连不上",
 };
 
 export const platformReasonsJa: Record<string, string> = {
@@ -29,4 +30,5 @@ export const platformReasonsJa: Record<string, string> = {
   dns_all: "すべて応答しない",
   dns_service: "Service のアドレスが応答しない",
   dns_on_bad_node: "応答しない Pod がこのノード上にある",
+  api_beyond_break: "ほかのノードの API server にも接続できない",
 };

@@ -17,6 +17,9 @@ type nodeState struct {
 	streak      int
 	since       time.Time
 	lastOK      time.Time
+	// nodeStreak 节点本身连着几轮连不上（以前连上过）
+	nodeStreak int
+	nodeSince  time.Time
 }
 
 func newReachBook() *reachBook {
@@ -60,10 +63,11 @@ func (b *reachBook) observeNode(node string, targets []podTarget, got attempts, 
 		b.nodes[node] = st
 	}
 	r := cluster.NodeReach{Node: node}
-	if a, done := got[nodeKey(node)]; done && a.OK {
-		r.NodeOK, st.kubeletSeen = true, true
+	if a, done := got[nodeKey(node)]; done {
+		st.countNode(a.OK, at)
+		r.NodeOK = a.OK
 	}
-	r.NodeKnown = st.kubeletSeen
+	r.NodeKnown, r.NodeFailStreak, r.NodeFailingSince = st.kubeletSeen, st.nodeStreak, timeOrNil(st.nodeSince)
 
 	var counted, failed []podTarget
 	for _, t := range targets {
@@ -150,6 +154,19 @@ func (b *reachBook) noteOdd(counted []podTarget, got attempts, nodeFine bool) {
 		if st.oddRounds++; st.oddRounds >= cluster.PlatformBadRounds {
 			*st = tryState{triedAt: st.triedAt, misses: giveUpAfter}
 		}
+	}
+}
+
+// countNode 数节点本身连着几轮连不上；从没连上过的不数（端口本来就不让连）
+func (st *nodeState) countNode(ok bool, at time.Time) {
+	switch {
+	case ok:
+		st.kubeletSeen, st.nodeStreak, st.nodeSince = true, 0, time.Time{}
+	case st.kubeletSeen:
+		if st.nodeStreak == 0 {
+			st.nodeSince = at
+		}
+		st.nodeStreak++
 	}
 }
 
