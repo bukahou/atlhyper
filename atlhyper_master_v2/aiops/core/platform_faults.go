@@ -7,6 +7,7 @@ package core
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -135,16 +136,24 @@ func anchorRule(f aiops.PlatformFault, troubles []aiops.PlatformFault) string {
 	return cogroup.NodeRule(f.Node)
 }
 
+// recentTroubles 代表还收得进组员的那几处（开始到现在不超过节点组的窗口）。更早就在出事的节点，它那一起早已开立，
+// 换成按它归就哪一组都不进了：照平时的规则归
+func recentTroubles(troubles []aiops.PlatformFault, at time.Time) []aiops.PlatformFault {
+	return slices.DeleteFunc(slices.Clone(troubles), func(f aiops.PlatformFault) bool { return at.Sub(f.Since) > platformGroupWindow })
+}
+
 // platformRuleOf 状态机开的这起事件的对象是底层出事的节点、或在它上面时，按节点归组的规则；都不是为空串
 func (e *engine) platformRuleOf(t aiops.IncidentTransition) string {
 	troubles := e.platformTroubles(t.ClusterID, t.At)
 	if len(troubles) == 0 {
 		return ""
 	}
-	nodes := map[string]bool{}
+	var nodes map[string]bool
 	if ns, typ, name := aiops.SplitEntityKey(t.SubjectKey); ns == "" && typ == "node" {
-		nodes[name] = true
-	} else if snap := e.snapshotOf(t.ClusterID); snap != nil {
+		return ruleOnNodes(map[string]bool{name: true}, troubles)
+	}
+	troubles = recentTroubles(troubles, t.At)
+	if snap := e.snapshotOf(t.ClusterID); snap != nil && len(troubles) > 0 {
 		nodes = objectNodes(snap, append([]string{t.RootCause, t.SubjectKey}, t.Members...))
 	}
 	return ruleOnNodes(nodes, troubles)
@@ -165,9 +174,9 @@ func (e *engine) unreachableRuleOf(t aiops.IncidentTransition) string {
 	if t.Detector == nil || model.DetectorKey(t.Detector.Key) != model.DetectorProbeUnreachable {
 		return ""
 	}
-	troubles := e.platformTroubles(t.ClusterID, t.At)
+	troubles := recentTroubles(e.platformTroubles(t.ClusterID, t.At), t.At)
 	for _, f := range troubles {
-		if gap := t.At.Sub(f.Since); f.Metric == aiops.MetricPodNetwork && gap <= platformGroupWindow {
+		if f.Metric == aiops.MetricPodNetwork {
 			return anchorRule(f, troubles)
 		}
 	}

@@ -14,6 +14,9 @@ import (
 // 查不到不等于好了；再久就放手，按平时的规则恢复
 const holdUnknown = 10 * time.Minute
 
+// keepEnded 好了的那几处记多久：比归组要认的那一阵长就行
+const keepEnded = time.Hour
+
 // Tracker 各集群最近一次的判断（并发安全）：引擎每份快照推进一次，页面与 AI 读
 type Tracker struct {
 	now      func() time.Time
@@ -28,8 +31,8 @@ type clusterState struct {
 	observedAt time.Time
 	// active 正在出事的：对象 + 指标 → 那一处；seenAt 最近一次真查到它不正常的时刻
 	active map[faultKey]*trackedFault
-	// ended 刚好了的节点：归组还要认它一阵
-	ended map[string]endedNode
+	// ended 刚好了的那几处：归组还要认它一阵
+	ended map[faultKey]endedFault
 	// dnsSubject 见 round.dnsSubject
 	dnsSubject string
 	// answered 见 round.answered；只留现在还在的地址
@@ -56,7 +59,7 @@ type trackedFault struct {
 	seenAt time.Time
 }
 
-type endedNode struct {
+type endedFault struct {
 	fault aiops.PlatformFault
 	at    time.Time
 }
@@ -70,7 +73,7 @@ func (t *Tracker) Observe(clusterID string, snap *cluster.ClusterSnapshot, recov
 	defer t.mu.Unlock()
 	st := t.clusters[clusterID]
 	if st == nil {
-		st = &clusterState{disks: newDiskBook(), active: map[faultKey]*trackedFault{}, ended: map[string]endedNode{}}
+		st = &clusterState{disks: newDiskBook(), active: map[faultKey]*trackedFault{}, ended: map[faultKey]endedFault{}}
 		t.clusters[clusterID] = st
 	}
 	if snap.Platform != nil {
@@ -123,17 +126,20 @@ func (st *clusterState) advance(verdicts map[string]verdict, now time.Time) []ai
 			next[key] = had
 		}
 	}
-	for _, had := range st.active {
-		if f := had.fault; f.NodeTrouble() {
-			st.ended[f.Node] = endedNode{fault: f, at: now}
+	for key, had := range st.active {
+		if had.fault.NodeTrouble() {
+			st.ended[key] = endedFault{fault: had.fault, at: now}
 		}
 	}
 	st.active = next
 	out := make([]aiops.PlatformFault, 0, len(next))
-	for _, tf := range next {
+	for key, tf := range next {
 		out = append(out, tf.fault)
-		if tf.fault.NodeTrouble() {
-			delete(st.ended, tf.fault.Node)
+		delete(st.ended, key)
+	}
+	for key, e := range st.ended {
+		if now.Sub(e.at) > keepEnded {
+			delete(st.ended, key)
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -145,7 +151,7 @@ func (st *clusterState) advance(verdicts map[string]verdict, now time.Time) []ai
 	return out
 }
 
-// NodeTroubles 见 Watcher。一台节点取它最先当代表的那一处：磁盘排在最前（盘慢会拖慢 etcd、再拖乱网络，反过来不会），
+// NodeTroubles 见 Watcher。一台节点有几处时都列：磁盘排在最前（盘慢会拖慢 etcd、再拖乱网络，反过来不会），
 // 其余按从什么时候开始；同时的按名字
 func (t *Tracker) NodeTroubles(clusterID string, within time.Duration, now time.Time) []aiops.PlatformFault {
 	t.mu.RLock()
@@ -154,24 +160,16 @@ func (t *Tracker) NodeTroubles(clusterID string, within time.Duration, now time.
 	if st == nil {
 		return nil
 	}
-	byNode := map[string]aiops.PlatformFault{}
-	for name, e := range st.ended {
-		if now.Sub(e.at) <= within {
-			byNode[name] = e.fault
-		}
-	}
+	var out []aiops.PlatformFault
 	for _, tf := range st.active {
-		f := tf.fault
-		if !f.NodeTrouble() {
-			continue
-		}
-		if had, ok := byNode[f.Node]; !ok || leads(f, had) || had.Since.IsZero() {
-			byNode[f.Node] = f
+		if tf.fault.NodeTrouble() {
+			out = append(out, tf.fault)
 		}
 	}
-	out := make([]aiops.PlatformFault, 0, len(byNode))
-	for _, f := range byNode {
-		out = append(out, f)
+	for _, e := range st.ended {
+		if now.Sub(e.at) <= within {
+			out = append(out, e.fault)
+		}
 	}
 	sort.Slice(out, func(i, j int) bool { return leads(out[i], out[j]) })
 	return out
