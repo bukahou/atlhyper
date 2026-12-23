@@ -10227,6 +10227,7 @@ components:
       - platform.dns.one_pod
       - platform.dns.all
       - platform.dns.service
+      - platform.dns.slow
       - platform.dns.on_bad_node
       - platform.dns.no_endpoints
       - platform.dns.no_domain

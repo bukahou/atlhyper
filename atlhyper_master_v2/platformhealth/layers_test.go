@@ -182,6 +182,45 @@ func TestDNS(t *testing.T) {
 	l.expectRow(dnsRow, model.ToneCrit, model.PlatformDNSService)
 }
 
+// 答得出、只是慢：说答得很慢，不说全都不答；全都慢是「高」，一部分慢是「中」；一个不答、另一个慢时没有一个是好的，也是「高」
+func TestDNS_Slow(t *testing.T) {
+	slow := answeredBefore(cluster.EndpointCheck{OK: true, LatencyMs: 1200})
+	l := newLab(t, "node-3", "node-1", "node-2", "node-3")
+	for _, k := range dnsTargets() {
+		l.dns[k] = slow
+	}
+	got := l.step(3)
+	l.expect(got, fault(coredns, aiops.PlatformDNSSlow, high))
+	if got[0].Detail != "集群 DNS 的 2 个 Pod 都答得很慢，最近一次 1.2 秒" {
+		t.Error(got[0].Detail)
+	}
+	if r := l.expectRow(dnsRow, model.ToneCrit, model.PlatformDNSSlow); r.Text.Params["ms"] != 1200.0 {
+		t.Errorf("%+v", r)
+	}
+
+	l = newLab(t, "node-3", "node-1", "node-2", "node-3")
+	l.dns["coredns-node-2"] = slow
+	l.expect(l.step(3), fault(coredns, aiops.PlatformDNSSlow, model.PlatformRiskMedium))
+	if r := l.expectRow(dnsRow, model.ToneWarn, model.PlatformDNSSlow); r.Text.Params["target"] != "coredns-node-2" {
+		t.Errorf("%+v", r)
+	}
+	l.dns["coredns-node-1"] = answeredBefore(timeout)
+	l.expect(l.step(3), fault(coredns, aiops.PlatformDNSOnePod, high))
+}
+
+// 答了、但说没有集群里的名字：也是答不上来，按名字一样找不到服务
+func TestDNS_WrongAnswer(t *testing.T) {
+	l := newLab(t, "node-3", "node-1", "node-2", "node-3")
+	for _, k := range dnsTargets() {
+		l.dns[k] = answeredBefore(cluster.EndpointCheck{ErrorType: cluster.EndpointErrorBadAnswer, LatencyMs: 3})
+	}
+	got := l.step(3)
+	l.expect(got, fault(coredns, aiops.PlatformDNSAll, critical))
+	if got[0].Detail != "集群 DNS 全都答不上来：按名字找不到集群里的服务" {
+		t.Error(got[0].Detail)
+	}
+}
+
 // 不答的 DNS Pod 在 Pod 网络坏了的那台上：不另开，写进那台节点的证据
 func TestDNS_OnBrokenNode(t *testing.T) {
 	l := newLab(t, "node-3", "node-1", "node-2", "node-3")

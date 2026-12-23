@@ -81,6 +81,7 @@ const (
 	PlatformDNSOnePod        = "platform.dns.one_pod"        // {target, bad, total}
 	PlatformDNSAll           = "platform.dns.all"            // {}
 	PlatformDNSService       = "platform.dns.service"        // {}
+	PlatformDNSSlow          = "platform.dns.slow"           // {target, ms}：答得出、但很慢
 	PlatformDNSOnBadNode     = "platform.dns.on_bad_node"    // {target, node}
 	PlatformDNSNoEndpoints   = "platform.dns.no_endpoints"   // {}
 	PlatformDNSNoDomain      = "platform.dns.no_domain"      // {}
@@ -96,7 +97,7 @@ func PlatformCodes() []string {
 		PlatformDiskOK, PlatformDiskIdle, PlatformDiskPending, PlatformDiskSlow, PlatformDiskSlowMore, PlatformDiskNoData,
 		PlatformEtcdOK, PlatformEtcdPending, PlatformEtcdFailed, PlatformEtcdSlow, PlatformEtcdAPIUnreachable, PlatformEtcdAPIUnhealthy,
 		PlatformEtcdMajority, PlatformEtcdNodeDown, PlatformEtcdNoEndpoints, PlatformEtcdForbidden, PlatformEtcdNeverAnswered,
-		PlatformDNSOK, PlatformDNSPending, PlatformDNSOnePod, PlatformDNSAll, PlatformDNSService, PlatformDNSOnBadNode,
+		PlatformDNSOK, PlatformDNSPending, PlatformDNSOnePod, PlatformDNSAll, PlatformDNSService, PlatformDNSSlow, PlatformDNSOnBadNode,
 		PlatformDNSNoEndpoints, PlatformDNSNoDomain, PlatformDNSNeverAnswered,
 	}
 }

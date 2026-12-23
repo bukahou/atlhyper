@@ -160,3 +160,12 @@ func TestOutlook_StaleNodeListAndNoKubelet(t *testing.T) {
 		l.expect(l.tracker.Observe("c", snap, nil, l.now))
 	}
 }
+
+// Agent 那台和别人之间不通，它自己那台上的 DNS 又真的不答：只说那一个，断口另一边的看不到，不说「全都答不上来」
+func TestOutlook_LocalDNSDownWhileCutOff(t *testing.T) {
+	l := newLab(t, "node-1", "node-1", "node-2", "node-3")
+	l.podsDown["node-2"], l.podsDown["node-3"] = true, true
+	l.silence(l.dns, dnsTargets()...)
+	l.expect(l.step(3), fault(node("node-1"), aiops.PlatformDNSOnBadNode, model.PlatformRiskEvidence), fault(node("node-1"), aiops.PlatformNodeIsolated, high),
+		fault(coredns, aiops.PlatformDNSOnePod, model.PlatformRiskMedium))
+}
