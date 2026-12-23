@@ -62,6 +62,8 @@ const (
 	PlatformDiskPending  = "platform.disk.pending"   // {node, device, ms}：过线了，还没满规定的时长
 	PlatformDiskSlow     = "platform.disk.slow"      // {node, device, ms}
 	PlatformDiskSlowMore = "platform.disk.slow_more" // {node, device, ms, more}：另外还有几块
+	PlatformDiskLost     = "platform.disk.lost"      // {node, device}：刚才很慢，现在没有新的读数
+	PlatformDiskPartial  = "platform.disk.partial"   // {node}：别的都正常，只有它没有磁盘指标
 	PlatformDiskNoData   = "platform.disk.no_data"   // {}：没有节点指标
 
 	PlatformEtcdOK             = "platform.etcd.ok"              // {ms, count}
@@ -94,7 +96,7 @@ func PlatformCodes() []string {
 		PlatformUnknownNoSnapshot, PlatformUnknownOldAgent, PlatformUnknownStarting, PlatformUnknownStale, PlatformUnknownPath,
 		PlatformNetworkOK, PlatformNetworkPending, PlatformNetworkBroken, PlatformNetworkBrokenMore, PlatformNetworkIsolated, PlatformNetworkNodeUnreachable, PlatformNetworkNodeAway,
 		PlatformNetworkNoTarget, PlatformNetworkNeverConnected, PlatformNetworkOneNamespace, PlatformNetworkOneWorkload, PlatformNetworkBlocked, PlatformNetworkUnclear, PlatformNetworkUnknownSelf, PlatformNetworkSingleNode,
-		PlatformDiskOK, PlatformDiskIdle, PlatformDiskPending, PlatformDiskSlow, PlatformDiskSlowMore, PlatformDiskNoData,
+		PlatformDiskOK, PlatformDiskIdle, PlatformDiskPending, PlatformDiskSlow, PlatformDiskSlowMore, PlatformDiskLost, PlatformDiskPartial, PlatformDiskNoData,
 		PlatformEtcdOK, PlatformEtcdPending, PlatformEtcdFailed, PlatformEtcdSlow, PlatformEtcdAPIUnreachable, PlatformEtcdAPIUnhealthy,
 		PlatformEtcdMajority, PlatformEtcdNodeDown, PlatformEtcdNoEndpoints, PlatformEtcdForbidden, PlatformEtcdNeverAnswered,
 		PlatformDNSOK, PlatformDNSPending, PlatformDNSOnePod, PlatformDNSAll, PlatformDNSService, PlatformDNSSlow, PlatformDNSOnBadNode,

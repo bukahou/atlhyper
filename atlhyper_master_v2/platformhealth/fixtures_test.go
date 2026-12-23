@@ -23,6 +23,9 @@ type lab struct {
 	podsDown, nodeDown, noTargets map[string]bool
 	etcd, dns                     map[string]cluster.EndpointCheck
 	disks                         map[string]float64 // 「节点/盘」→ 写入毫秒
+	writes                        map[string]float64 // 「节点/盘」→ 每秒写成几次（没写的 20 次）
+	noMetrics                     map[string]bool    // 这台的节点指标没来
+	metricsAt                     time.Time          // 非零：节点指标停在这一刻
 	streak                        map[string]int
 	since                         map[string]time.Time
 }
@@ -30,7 +33,7 @@ type lab struct {
 func newLab(t *testing.T, from string, nodes ...string) *lab {
 	l := &lab{t: t, tracker: NewTracker(), now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), from: from, nodes: nodes, away: map[string]bool{},
 		podsDown: map[string]bool{}, nodeDown: map[string]bool{}, noTargets: map[string]bool{}, etcd: map[string]cluster.EndpointCheck{}, dns: map[string]cluster.EndpointCheck{},
-		disks: map[string]float64{}, streak: map[string]int{}, since: map[string]time.Time{}}
+		disks: map[string]float64{}, writes: map[string]float64{}, noMetrics: map[string]bool{}, streak: map[string]int{}, since: map[string]time.Time{}}
 	l.tracker.now = func() time.Time { return l.now }
 	return l
 }
@@ -86,15 +89,25 @@ func (l *lab) snapshot() *cluster.ClusterSnapshot {
 			checks.DNS = append(checks.DNS, endpoint(l.dns, pod, cluster.EndpointCheck{Kind: cluster.EndpointDNSPod, Namespace: "kube-system", Target: pod, Node: n}))
 			snap.Pods = append(snap.Pods, cluster.Pod{Summary: cluster.PodSummary{Namespace: "kube-system", Name: pod, NodeName: n, OwnerKind: "ReplicaSet", OwnerName: "coredns-1"}})
 		}
+		if l.noMetrics[n] {
+			continue
+		}
 		m := metrics.NodeMetrics{NodeName: n, Timestamp: l.now}
+		if !l.metricsAt.IsZero() {
+			m.Timestamp = l.metricsAt
+		}
 		for _, d := range []string{"sda", "nvme0n1"} {
 			ms, ok := l.disks[n+"/"+d]
 			if !ok {
 				ms = 0.5
 			}
+			iops, ok := l.writes[n+"/"+d]
+			if !ok {
+				iops = 20
+			}
 			// 同一块盘的两个分区共用一个读数
 			for _, part := range []string{"/dev/" + d, "/dev/" + d} {
-				m.Disks = append(m.Disks, metrics.NodeDisk{Device: part, WriteIOPS: 20, AwaitWriteMs: ms})
+				m.Disks = append(m.Disks, metrics.NodeDisk{Device: part, WriteIOPS: iops, AwaitWriteMs: ms})
 			}
 		}
 		snap.OTel.MetricsNodes = append(snap.OTel.MetricsNodes, m)

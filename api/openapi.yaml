@@ -10210,6 +10210,8 @@ components:
       - platform.disk.pending
       - platform.disk.slow
       - platform.disk.slow_more
+      - platform.disk.lost
+      - platform.disk.partial
       - platform.disk.no_data
       - platform.etcd.ok
       - platform.etcd.pending

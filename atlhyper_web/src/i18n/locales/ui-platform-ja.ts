@@ -43,6 +43,8 @@ export const platformJa = {
     "platform.disk.pending": "{node} の {device} の書き込みが平均 {ms}。もう少し様子を見ます",
     "platform.disk.slow": "{node} の {device} の書き込みに平均 {ms} かかっています",
     "platform.disk.slow_more": "{node} の {device} の書き込みに平均 {ms} かかっています。ほかに {more} 台のディスクも遅い状態です",
+    "platform.disk.lost": "{node} の {device} は直前まで書き込みが遅く、今は新しい計測値がありません（メトリクスの途絶か、書き込みがほぼ完了しない状態）。回復とはみなしません",
+    "platform.disk.partial": "{node} にはディスクのメトリクスがありません。ほかのノードは正常です",
     "platform.disk.no_data": "ノードのメトリクスがありません",
     "platform.etcd.ok": "{count} 台の API server の etcd がすべて応答しています。最も遅くて {ms}",
     "platform.etcd.pending": "{node} の etcd が異常です（{rounds} 回目、{need} 回続くと問題とみなします）",

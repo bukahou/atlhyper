@@ -84,11 +84,12 @@ func (t *Tracker) Observe(clusterID string, snap *cluster.ClusterSnapshot, recov
 	r := newRound(snap, recovering, now)
 	r.dnsSubject, r.answered = st.dnsSubject, st.answered
 	network, etcd, dns := judgeChecks(r)
-	collected := snap.OTel != nil && len(snap.OTel.MetricsNodes) > 0
-	if collected {
+	var measured map[string]bool
+	if snap.OTel != nil {
+		measured = nodesWithDisks(snap.OTel.MetricsNodes, r.agentNow())
 		st.disks.observe(diskReadings(snap.OTel.MetricsNodes, r.agentNow()))
 	}
-	disk := st.disks.judgeDisk(r, collected)
+	disk := st.disks.judgeDisk(r, measured)
 
 	st.view, st.observedAt = viewOf(snap, network, disk, etcd, dns), now
 	if snap.Platform == nil { // 旧版 Agent：磁盘慢只写在页面上，事件检测的结果与以前一样

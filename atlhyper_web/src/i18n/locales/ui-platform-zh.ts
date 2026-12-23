@@ -43,6 +43,8 @@ export const platformZh = {
     "platform.disk.pending": "{node} 的 {device} 写入平均要 {ms}，再看一会儿",
     "platform.disk.slow": "{node} 的 {device} 写入平均要 {ms}",
     "platform.disk.slow_more": "{node} 的 {device} 写入平均要 {ms}，另外还有 {more} 块盘也慢",
+    "platform.disk.lost": "{node} 的 {device} 刚才写入很慢，现在没有新的读数（指标断了，或几乎一次都写不成）：不当成好了",
+    "platform.disk.partial": "{node} 没有磁盘指标；别的节点都正常",
     "platform.disk.no_data": "没有节点指标",
     "platform.etcd.ok": "{count} 个 API server 的 etcd 都答得上，最慢 {ms}",
     "platform.etcd.pending": "{node} 的 etcd 不正常，已经 {rounds} 轮，满 {need} 轮算出事",
