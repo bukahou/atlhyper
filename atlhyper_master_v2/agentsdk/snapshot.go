@@ -39,9 +39,9 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	defer reader.Close()
 
-	// 直接解析为 cluster.ClusterSnapshot
+	// 直接解析为 cluster.ClusterSnapshot，边收边解
 	var snapshot cluster.ClusterSnapshot
-	if err := json.NewDecoder(&cappedReader{source: reader, remaining: limit}).Decode(&snapshot); err != nil {
+	if err := decodeSnapshot(&cappedReader{source: reader, remaining: limit}, &snapshot); err != nil {
 		if isBodyTooLarge(err) {
 			log.WarnContext(r.Context(), "快照超过大小上限，已拒绝", "limitBytes", limit)
 			http.Error(w, "Snapshot too large", http.StatusRequestEntityTooLarge)

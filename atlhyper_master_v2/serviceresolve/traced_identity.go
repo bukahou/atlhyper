@@ -80,6 +80,9 @@ type tracedPlacementIndex []tracedPlacement
 
 // tracedPlacements 快照里知道的每个链路服务（服务清单、Agent 与主控记下的对应、见过的服务环境）各自的落点
 func (s Resolver) tracedPlacements() tracedPlacementIndex {
+	if s.placements != nil {
+		return s.placements()
+	}
 	if s.OTel == nil {
 		return nil
 	}
