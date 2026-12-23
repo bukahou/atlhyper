@@ -21,7 +21,7 @@ interface App {
   /** 打开一页，等到画好；页面里本来就陈列着加载中的样子时给 showsLoading */
   open: (path: string, options?: { showsLoading?: boolean }) => Promise<void>;
   /** 点了、改了窗口大小之后，等到重新画好 */
-  settled: () => Promise<void>;
+  settled: (options?: { showsLoading?: boolean }) => Promise<void>;
 }
 
 interface Fixtures {
@@ -77,7 +77,7 @@ export const test = base.extend<Fixtures & Options>({
       while (backend.pending > 0);
     };
     await provide({
-      settled: () => settled(),
+      settled: ({ showsLoading } = {}) => settled(showsLoading),
       open: async (path, { showsLoading } = {}) => {
         await page.goto(path);
         await settled(showsLoading);
@@ -96,11 +96,20 @@ function untilSteady(showsLoading: boolean): Promise<void> {
         let timer = 0;
         const restart = () => {
           clearTimeout(timer);
-          timer = window.setTimeout(() => {
+          const mine = window.setTimeout(() => {
             if (loading()) return;
-            watcher.disconnect();
-            done();
+            // 图量到新宽度要等浏览器真的画过一帧（ResizeObserver），机器忙时一帧可能比 QUIET_MS 还久：再等两帧，中间没有变才算
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() =>
+                setTimeout(() => {
+                  if (timer !== mine) return;
+                  watcher.disconnect();
+                  done();
+                }),
+              ),
+            );
           }, QUIET_MS);
+          timer = mine;
         };
         const watcher = new MutationObserver(restart);
         watcher.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
