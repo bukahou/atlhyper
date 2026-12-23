@@ -13,6 +13,8 @@ export const platformZh = {
   /** 参数为空时的叫法：API server 对不上节点、不知道 Agent 在哪台 */
   unnamedNode: "控制面",
   unnamedFrom: "Agent 那台",
+  /** 磁盘看的是哪个数：刷写 = 把数据真正落盘；采集器没给时看写入 */
+  measures: { flush: "刷写", write: "写入" } as Record<string, string>,
   /** 主控是旧版、没有这个接口时 */
   oldMaster: "集群底层：主控是旧版，还不看这一项",
   tones: { ok: "正常", warn: "留意", crit: "出事", unknown: "不知道" },
@@ -38,12 +40,12 @@ export const platformZh = {
     "platform.network.unclear": "从 {from} 连不上别的每一台，它自己这台上又没有能对照的 Pod：分不清是它和别人之间不通，还是网络策略不让 Agent 连",
     "platform.network.unknown_self": "只有 {node} 连得上，别的都不通；Agent 认不出自己在哪台，分不清是那几台坏了，还是 Agent 那台和它们之间不通",
     "platform.network.single_node": "只有一台节点，没有别的可连",
-    "platform.disk.ok": "最慢的是 {node} 的 {device}，写入平均 {ms}",
+    "platform.disk.ok": "最慢的是 {node} 的 {device}，{measure}平均 {ms}",
     "platform.disk.idle": "各台的盘都没怎么写",
-    "platform.disk.pending": "{node} 的 {device} 写入平均要 {ms}，再看一会儿",
-    "platform.disk.slow": "{node} 的 {device} 写入平均要 {ms}",
-    "platform.disk.slow_more": "{node} 的 {device} 写入平均要 {ms}，另外还有 {more} 块盘也慢",
-    "platform.disk.lost": "{node} 的 {device} 刚才写入很慢，现在没有新的读数（指标断了，或几乎一次都写不成）：不当成好了",
+    "platform.disk.pending": "{node} 的 {device} {measure}平均要 {ms}，再看一会儿",
+    "platform.disk.slow": "{node} 的 {device} {measure}平均要 {ms}",
+    "platform.disk.slow_more": "{node} 的 {device} {measure}平均要 {ms}，另外还有 {more} 块盘也慢",
+    "platform.disk.lost": "{node} 的 {device} 刚才{measure}很慢，现在没有新的读数（指标断了，或几乎一次都写不成）：不当成好了",
     "platform.disk.partial": "{node} 没有磁盘指标；别的节点都正常",
     "platform.disk.no_data": "没有节点指标",
     "platform.etcd.ok": "{count} 个 API server 的 etcd 都答得上，最慢 {ms}",

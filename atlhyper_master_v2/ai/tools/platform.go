@@ -36,7 +36,7 @@ type platformRowForModel struct {
 func platformTool(d Deps) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[queryPlatformParams]{
 		Name: "query_platform",
-		Description: "集群底层正不正常，与基础设施页「集群底层」同一份判断，固定四行：节点之间（别的节点上的 Pod 连不连得上、节点本身通不通）、磁盘写入（哪台的哪块盘最慢）、" +
+		Description: "集群底层正不正常，与基础设施页「集群底层」同一份判断，固定四行：节点之间（别的节点上的 Pod 连不连得上、节点本身通不通）、磁盘写入（哪台的哪块盘最慢：看刷写平均，即把数据真正落盘要多久，最近 1 分钟；没有这个数时看写入平均，最近 5 分钟，卡住时它不一定跟着慢）、" +
 			"etcd（每个 API server 背后的 etcd 答不答、多慢）、集群 DNS（每个 DNS 的 Pod 答不答）。" +
 			"status：ok 正常 / warn 留意（刚不正常、还没到算出事的轮数，或已经算在别处）/ crit 出事 / unknown 不知道（没有权限、没有能试连的 Pod、Agent 是旧版等，不等于正常）；" +
 			"text 是说的话，时刻是 UTC；subject 是出事的对象，incidentId 是它没关闭的事件。" +

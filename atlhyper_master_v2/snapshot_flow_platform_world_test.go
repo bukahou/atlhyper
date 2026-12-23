@@ -25,6 +25,7 @@ type platformWorld struct {
 	etcdDown map[string]time.Time // 这台的 API server 说 etcd 没过
 	dnsDown  map[string]time.Time // 这台上的 DNS Pod 不答
 	diskSlow map[string]time.Time // 这台的 sda 写入 7.8 秒
+	flushed  bool                 // 采集器采了刷写：diskSlow 那台慢的是刷写（一分钟只刷得成七次），写入平均看着照旧
 }
 
 func newPlatformWorld(from string, nodes ...string) *platformWorld {
@@ -69,12 +70,18 @@ func (w *platformWorld) attach(snap *cluster.ClusterSnapshot, now time.Time) {
 		if i < 2 {
 			c.DNS = append(c.DNS, endpoint(cluster.EndpointCheck{Kind: cluster.EndpointDNSPod, Namespace: "kube-system", Target: fmt.Sprintf("coredns-rs0-%d", i), Node: n}, w.dnsDown, cluster.EndpointErrorTimeout))
 		}
-		ms := 0.4
-		if at, ok := w.diskSlow[n]; ok && !now.Before(at) {
-			ms = 7798
+		disk := metrics.NodeDisk{Device: "/dev/sda2", WriteIOPS: 20, AwaitWriteMs: 0.4}
+		if w.flushed {
+			disk.Flush = &metrics.DiskFlush{AwaitMs: 0.4, PerMinute: 600}
 		}
-		snap.OTel.MetricsNodes = append(snap.OTel.MetricsNodes, metrics.NodeMetrics{NodeName: n, Timestamp: now.Truncate(30 * time.Second),
-			Disks: []metrics.NodeDisk{{Device: "/dev/sda2", WriteIOPS: 20, AwaitWriteMs: ms}}})
+		if at, ok := w.diskSlow[n]; ok && !now.Before(at) {
+			if w.flushed {
+				disk.Flush = &metrics.DiskFlush{AwaitMs: 7798, PerMinute: 7}
+			} else {
+				disk.AwaitWriteMs = 7798
+			}
+		}
+		snap.OTel.MetricsNodes = append(snap.OTel.MetricsNodes, metrics.NodeMetrics{NodeName: n, Timestamp: now.Truncate(30 * time.Second), Disks: []metrics.NodeDisk{disk}})
 	}
 	snap.Platform = c
 }

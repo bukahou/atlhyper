@@ -4,15 +4,15 @@ import "time"
 
 // 集群底层判断用的线与时长（只此一份：判断、设置页的说明都取这里）
 const (
-	// 磁盘写入的平均耗时：过了 High 连续满 HighFor 开「高」，过了 Critical 连续满 CriticalFor 开「严重」。
+	// 磁盘写入慢不慢看的平均耗时（刷写，没有时写入，见 DiskMeasure*）：过了 High 连续满 HighFor 开「高」，过了 Critical 连续满 CriticalFor 开「严重」。
 	// 与硬件页给数字标色的 50 / 200 毫秒是两回事：那边只提醒看一眼，这边要叫人
 	DiskWriteHighMs      = 100.0
 	DiskWriteHighFor     = 2 * time.Minute
 	DiskWriteCriticalMs  = 1000.0
 	DiskWriteCriticalFor = time.Minute
-	// DiskWriteMinPerMinute 一分钟写不到这么多次的盘不判：几次写入的平均说明不了什么
+	// DiskWriteMinPerMinute 一分钟不到这么多次的不判：几次的平均说明不了什么
 	DiskWriteMinPerMinute = 10.0
-	// DiskFastMs 平时写入比这快的才算快盘，按 High 那条线判；机械盘与没见过它平时多快的盘只看 Critical
+	// DiskFastMs 平时比这快的才算快盘，按 High 那条线判；机械盘与没见过它平时多快的盘只看 Critical
 	DiskFastMs = 10.0
 
 	// 各项的风险（决定严重度）
@@ -20,6 +20,12 @@ const (
 	PlatformRiskMedium   = 0.5
 	PlatformRiskHigh     = 0.7
 	PlatformRiskCritical = 0.9
+)
+
+// 磁盘写入慢不慢看的是哪个数（PlatformRow 的参数 measure）
+const (
+	DiskMeasureFlush = "flush" // 刷写平均：把数据真正落盘要多久，最近 1 分钟
+	DiskMeasureWrite = "write" // 写入平均，最近 5 分钟；没有刷写这个数、或这块盘刷得太少时看它
 )
 
 // PlatformRowKeys 「集群底层」四行（页面上的顺序）
@@ -57,12 +63,12 @@ const (
 	PlatformNetworkUnknownSelf     = "platform.network.unknown_self"     // {node}：只有它通，Agent 认不出自己在哪台
 	PlatformNetworkSingleNode      = "platform.network.single_node"      // {}：只有一台节点，不适用
 
-	PlatformDiskOK       = "platform.disk.ok"        // {node, device, ms}：最慢的那块
+	PlatformDiskOK       = "platform.disk.ok"        // {node, device, measure, ms}：最慢的那块
 	PlatformDiskIdle     = "platform.disk.idle"      // {}：没有哪块盘写得够多
-	PlatformDiskPending  = "platform.disk.pending"   // {node, device, ms}：过线了，还没满规定的时长
-	PlatformDiskSlow     = "platform.disk.slow"      // {node, device, ms}
-	PlatformDiskSlowMore = "platform.disk.slow_more" // {node, device, ms, more}：另外还有几块
-	PlatformDiskLost     = "platform.disk.lost"      // {node, device}：刚才很慢，现在没有新的读数
+	PlatformDiskPending  = "platform.disk.pending"   // {node, device, measure, ms}：过线了，还没满规定的时长
+	PlatformDiskSlow     = "platform.disk.slow"      // {node, device, measure, ms}
+	PlatformDiskSlowMore = "platform.disk.slow_more" // {node, device, measure, ms, more}：另外还有几块
+	PlatformDiskLost     = "platform.disk.lost"      // {node, device, measure}：刚才很慢，现在没有新的读数
 	PlatformDiskPartial  = "platform.disk.partial"   // {node}：别的都正常，只有它没有磁盘指标
 	PlatformDiskNoData   = "platform.disk.no_data"   // {}：没有节点指标
 

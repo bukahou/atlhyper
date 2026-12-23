@@ -15,7 +15,7 @@ const [network, disk, etcd, dns] = fine.data.rows;
 
 const broken = withRows("crit", [
   { ...network, tone: "crit", text: { code: "platform.network.broken", params: { node: "node-2", from: "node-1" } }, subject: "_cluster/node/node-2", incidentId: ACTIVE_INCIDENT },
-  { ...disk, tone: "warn", text: { code: "platform.disk.pending", params: { node: "node-1", device: "sda", ms: 7798 } } },
+  { ...disk, tone: "warn", text: { code: "platform.disk.pending", params: { node: "node-1", device: "sda", measure: "flush", ms: 7798 } } },
   etcd,
   { ...dns, tone: "unknown", text: { code: "platform.dns.no_domain", params: {} } },
 ]);
@@ -35,7 +35,7 @@ test("有问题：四行都列，说清是哪台哪一层，点得到那起事�
   backend.on(KEY, broken);
   await app.open(paths.infra());
   const card = cardOf(p, t.ui.platform.title);
-  for (const text of ["从 node-1 连不上 node-2 上的 Pod，节点本身是通的", "node-1 的 sda 写入平均要 7.8 秒，再看一会儿", "3 个 API server 的 etcd 都答得上，最慢 12 毫秒", "认不出集群域名"]) {
+  for (const text of ["从 node-1 连不上 node-2 上的 Pod，节点本身是通的", "node-1 的 sda 刷写平均要 7.8 秒，再看一会儿", "3 个 API server 的 etcd 都答得上，最慢 12 毫秒", "认不出集群域名"]) {
     await expect(card.getByText(text)).toBeVisible();
   }
   for (const tone of ["crit", "warn", "ok", "unknown"] as const) await expect(card.getByText(t.ui.platform.tones[tone], { exact: true })).toHaveCount(1);

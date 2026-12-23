@@ -18,7 +18,7 @@ func (f fakePlatformReader) PlatformHealth(context.Context, string) model.Platfo
 func TestQueryPlatform(t *testing.T) {
 	at := "2026-01-01T00:00:00Z"
 	tool := platformTool(Deps{Platform: fakePlatformReader{model.PlatformHealth{CheckedAt: &at, FromNode: "node-1", Tone: model.ToneCrit, Rows: []model.PlatformRow{
-		{Key: model.PlatformRowDiskWrite, Tone: model.ToneCrit, Text: model.NewPhrase(model.PlatformDiskSlow, map[string]any{"node": "node-1", "device": "sda", "ms": 7798.0}), Subject: "_cluster/node/node-1", IncidentID: "inc-1"},
+		{Key: model.PlatformRowDiskWrite, Tone: model.ToneCrit, Text: model.NewPhrase(model.PlatformDiskSlow, map[string]any{"node": "node-1", "device": "sda", "measure": "flush", "ms": 7798.0}), Subject: "_cluster/node/node-1", IncidentID: "inc-1"},
 		{Key: model.PlatformRowEtcd, Tone: model.ToneUnknown, Text: model.NewPhrase(model.PlatformEtcdForbidden, nil)},
 	}}}})
 	raw, err := tool.Call(t.Context(), "c1", allowAll, []byte(`{}`))
@@ -29,7 +29,7 @@ func TestQueryPlatform(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.FromNode != "node-1" || got.CheckedAt == nil || len(got.Rows) != 2 || got.Rows[0] != (platformRowForModel{What: "磁盘写入", Status: "crit", Text: "node-1 的 sda 写入平均要 7.8 秒", Subject: "_cluster/node/node-1", IncidentID: "inc-1"}) ||
+	if got.FromNode != "node-1" || got.CheckedAt == nil || len(got.Rows) != 2 || got.Rows[0] != (platformRowForModel{What: "磁盘写入", Status: "crit", Text: "node-1 的 sda 刷写平均要 7.8 秒", Subject: "_cluster/node/node-1", IncidentID: "inc-1"}) ||
 		got.Rows[1].Status != "unknown" || got.Rows[1].Text != "Agent 没有权限问 API server 的健康状态" {
 		t.Errorf("%s", raw)
 	}

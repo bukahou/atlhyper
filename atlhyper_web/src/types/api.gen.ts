@@ -4355,7 +4355,7 @@ export interface components {
             tone: "ok" | "warn" | "crit" | "unknown";
             text: {
                 code: components["schemas"]["PlatformCode"];
-                /** @description 字符串或数字；ms 是毫秒，since 是时刻（RFC 3339）；node、from 为空串时说不出是哪台 */
+                /** @description 字符串或数字；ms 是毫秒，since 是时刻（RFC 3339）；node、from 为空串时说不出是哪台；measure 是磁盘看的哪个数（flush 刷写平均，最近 1 分钟；write 写入平均，最近 5 分钟） */
                 params: {
                     [key: string]: unknown;
                 };

@@ -30,12 +30,12 @@ var rowWords = map[string]string{
 	"platform.network.unclear":          "从 {from} 连不上别的每一台，它自己这台上又没有能对照的 Pod：分不清是它和别人之间不通，还是网络策略不让 Agent 连",
 	"platform.network.unknown_self":     "只有 {node} 连得上，别的都不通；Agent 认不出自己在哪台，分不清是那几台坏了，还是 Agent 那台和它们之间不通",
 	"platform.network.single_node":      "只有一台节点，没有别的可连",
-	"platform.disk.ok":                  "最慢的是 {node} 的 {device}，写入平均 {ms}",
+	"platform.disk.ok":                  "最慢的是 {node} 的 {device}，{measure}平均 {ms}",
 	"platform.disk.idle":                "各台的盘都没怎么写",
-	"platform.disk.pending":             "{node} 的 {device} 写入平均要 {ms}，再看一会儿",
-	"platform.disk.slow":                "{node} 的 {device} 写入平均要 {ms}",
-	"platform.disk.slow_more":           "{node} 的 {device} 写入平均要 {ms}，另外还有 {more} 块盘也慢",
-	"platform.disk.lost":                "{node} 的 {device} 刚才写入很慢，现在没有新的读数（指标断了，或几乎一次都写不成）：不当成好了",
+	"platform.disk.pending":             "{node} 的 {device} {measure}平均要 {ms}，再看一会儿",
+	"platform.disk.slow":                "{node} 的 {device} {measure}平均要 {ms}",
+	"platform.disk.slow_more":           "{node} 的 {device} {measure}平均要 {ms}，另外还有 {more} 块盘也慢",
+	"platform.disk.lost":                "{node} 的 {device} 刚才{measure}很慢，现在没有新的读数（指标断了，或几乎一次都写不成）：不当成好了",
 	"platform.disk.partial":             "{node} 没有磁盘指标；别的节点都正常",
 	"platform.disk.no_data":             "没有节点指标",
 	"platform.etcd.ok":                  "{count} 个 API server 的 etcd 都答得上，最慢 {ms}",
@@ -75,6 +75,9 @@ const (
 	unnamedFrom = "Agent 那台"
 )
 
+// measureWords 磁盘看的是哪个数
+var measureWords = map[string]string{model.DiskMeasureFlush: "刷写", model.DiskMeasureWrite: "写入"}
+
 // toneWords 状态的叫法（与页面相同）
 var toneWords = map[model.Tone]string{model.ToneOK: "正常", model.ToneWarn: "留意", model.ToneCrit: "出事", model.ToneUnknown: "不知道"}
 
@@ -103,6 +106,8 @@ func paramText(name string, value any, zone *time.Location) string {
 			return unnamedNode
 		case name == "from" && v == "":
 			return unnamedFrom
+		case name == "measure":
+			return measureWords[v]
 		case name == "since":
 			if at, err := time.Parse(time.RFC3339, v); err == nil {
 				return at.In(zone).Format("01-02 15:04")
