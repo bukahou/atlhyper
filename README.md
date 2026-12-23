@@ -239,12 +239,92 @@ The Agent reads the standard tables of the Collector's ClickHouse exporter. Ingr
 
 ## Deployment
 
-### Prerequisites
+### Install on Kubernetes (Helm)
+
+One command installs the Master, the web UI, the Agent, ClickHouse, an OpenTelemetry Collector and node_exporter into one namespace, registers the cluster and connects the Agent.
+
+You need Helm 3.14 or later, Kubernetes 1.23 or later, a default StorageClass (or `persistence.storageClass`), and permission to create ClusterRoles. metrics-server is recommended: it provides the CPU and memory use of nodes and Pods. The OpenTelemetry Operator and cert-manager are not needed.
+
+```bash
+git clone https://github.com/bukahou/atlhyper.git && cd atlhyper
+
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper --create-namespace \
+  --set clusterId=my-cluster \
+  --set image.tag=<tag>
+```
+
+`clusterId` is the name of this cluster in AtlHyper. `image.tag` is a published tag of the [controller](https://hub.docker.com/r/bukahou/atlhyper-controller/tags), [web](https://hub.docker.com/r/bukahou/atlhyper-web/tags) and [agent](https://hub.docker.com/r/bukahou/atlhyper-agent/tags) images. An image is only published when its part changed; when the three tags differ, set `controller.imageTag`, `web.imageTag` and `agent.imageTag`.
+
+Open the web UI and sign in as `admin` with the generated password:
+
+```bash
+kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
+kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # then open http://localhost:3000
+```
+
+Nothing is exposed outside the cluster by default. To publish the web UI, use `ingress.*` or `gateway.*` (Gateway API) and serve it over HTTPS: browsers keep the sign-in only over HTTPS or on localhost. Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-collector.atlhyper.svc:4317` (gRPC) or `:4318` (HTTP).
+
+**Common settings** (all of them are explained in `deploy/helm/atlhyper/values.yaml`)
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `telemetry.enabled` | `true` | `false` installs only the Master, the web UI and the Agent: resources, incidents, changes and operations work; traces, logs, metrics and SLO are not available |
+| `agent.rbac.readOnly` | `false` | `true` lets the Agent only read: restart, scale, update image, set resources, delete Pod and cordon are refused |
+| `secrets.existingSecret` | - | Use your own Secret instead of generated keys |
+| `clickhouse.enabled`, `clickhouse.externalEndpoint` | `true`, - | Use an existing ClickHouse (`host:9000`, without TLS; one database per cluster) |
+| `nodeExporter.enabled`, `nodeExporter.existingService` | `true`, - | Turn it off when the cluster already runs node_exporter (both use port 9100 of the node) and name its Service |
+| `collector.scrape.ciliumEnvoy` | `false` | Ingress metrics for SLO; only the Cilium Gateway API is supported so far |
+| `controller.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as sign-in through OpenID Connect |
+
+**Size.** The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 50m CPU and 32 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB. The defaults were measured on a 4-node cluster, where everything together used about 0.3 CPU and 1.5 GiB. With hundreds of Pods raise the memory limits of the Agent and the Master; with thousands of spans per second raise `clickhouse.resources` and `collector.resources`.
+
+**Security.** The Agent can read every object it shows, including Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. Network policies allow only the web UI and the Agent to reach the Master, and only this namespace to reach ClickHouse; they take effect only if the cluster's network plugin enforces NetworkPolicy. node_exporter listens on port 9100 of every node.
+
+**Upgrade**
+
+```bash
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values --set image.tag=<new-tag>
+```
+
+The keys and the volumes stay the same: the chart reads the existing Secret, and rendering fails rather than generating new keys when it cannot find it. These values are fixed after the first installation: the release name, `fullnameOverride`, `clusterId`, `admin.username`, `clickhouse.retention`, and the size and StorageClass of the ClickHouse volume.
+
+After issuing a new Agent token in **Settings → Clusters**, put it into the Secret and restart the Agent. `helm rollback` also restores the Secret of that revision: after rolling back past a token change, put the new token in again.
+
+```bash
+kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
+kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+```
+
+**Argo CD and other tools that only render the chart** cannot read the existing Secret, so `secrets.existingSecret` is required. Create the Secret once:
+
+```bash
+kubectl -n atlhyper create secret generic atlhyper-keys \
+  --from-literal=MASTER_ADMIN_PASSWORD="$(openssl rand -hex 12)" \
+  --from-literal=MASTER_JWT_SECRET="$(openssl rand -hex 32)" \
+  --from-literal=MASTER_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)" \
+  --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
+```
+
+**Uninstall**
+
+```bash
+helm uninstall atlhyper --namespace atlhyper
+```
+
+This keeps the database, the telemetry data and the keys: installing again under the same name continues where it stopped. To delete them too:
+
+```bash
+kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
+```
+
+### Prerequisites for running from source
 
 - Go 1.26 (see `go.mod`)
 - Node.js 20
 - A Kubernetes cluster for the Agent
-- Optional: an OpenTelemetry Collector writing to ClickHouse. Without it the Agent runs in Kubernetes-only mode (resources, events, changes and operations work; traces, logs, metrics and SLO stay empty).
+- Optional: an OpenTelemetry Collector writing to ClickHouse. Without it the Agent runs in Kubernetes-only mode (resources, events, changes and operations work; the pages for traces, logs, metrics and SLO say that telemetry is not installed).
 
 ### Quick start (development)
 
@@ -328,6 +408,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_SESSION_ACCESS_TTL`, `MASTER_SESSION_IDLE_TIMEOUT`, `MASTER_SESSION_MAX_LIFETIME` | No | see config | Web session lifetimes. The page renews the access token in the background with a refresh token in an `HttpOnly` cookie. Logging out or disabling an account ends its sessions immediately |
 | `MASTER_OIDC_ISSUER` | No | - | Enables sign-in through an OpenID Connect provider. When set, `MASTER_OIDC_CLIENT_ID`, `MASTER_OIDC_CLIENT_SECRET`, `MASTER_OIDC_REDIRECT_URL` (`https://<web-host>/api/v2/auth/oidc/callback`) and `MASTER_OIDC_COOKIE_SECRET` (at least 32 bytes) are required. `MASTER_OIDC_DISPLAY_NAME` sets the button text |
 | `MASTER_AGENT_AUTH_MODE` | No | `enforce` | Agent token check: `off` / `warn` / `enforce`. Any other value fails startup |
+| `MASTER_BOOTSTRAP_CLUSTER_ID`, `MASTER_BOOTSTRAP_AGENT_TOKEN` | No | - | Register one cluster on first start, so its Agent can connect without signing in first; used by the Helm chart. Set both or none. The token is `atlk_` followed by 43 or more letters, digits, `-` or `_`. Ignored once a cluster has been registered |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | No | see config | Maximum size of one snapshot |
 | `MASTER_MCP_PORT` | No | `0` | Port of the MCP endpoint (`/mcp`, Streamable HTTP, read-only tools); `0` disables it. Requests carry a service-account token (**Settings → Members**) or, with `MASTER_MCP_OAUTH_*` set, an OAuth access token |
 | `MASTER_MCP_OAUTH_ISSUER`, `MASTER_MCP_OAUTH_JWKS_URL`, `MASTER_MCP_OAUTH_RESOURCE` | No | - | Accept JWT access tokens (RFC 9068, `RS256`, scope `read`) from an OAuth authorization server, so MCP clients connect by signing in. Set all three or none. The resource is the exact URL clients connect to (e.g. `https://mcp.example.com/mcp`); protected resource metadata (RFC 9728) is served under `/.well-known/oauth-protected-resource`. The token's issuer and subject must match an account created by web sign-in through `MASTER_OIDC_ISSUER`; tools follow that member's current role |
@@ -417,6 +498,7 @@ atlhyper/
 ├── common/                 # Shared packages (logger, crypto, gzip, ...)
 ├── cmd/                    # Entry points
 ├── deploy/docker/          # Dockerfiles
+├── deploy/helm/            # Helm chart and its tests
 ├── tools/                  # Developer tools
 └── docs/                   # Screenshots and translations
 ```

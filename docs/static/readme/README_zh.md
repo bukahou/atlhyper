@@ -238,12 +238,92 @@ Agent 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指标
 
 ## 部署
 
-### 前置条件
+### 装到 Kubernetes（Helm）
+
+一条命令把主控、网页、Agent、ClickHouse、OpenTelemetry Collector 和 node_exporter 装进一个命名空间，登记好集群，Agent 自己连上。
+
+需要：Helm 3.14 或更新；Kubernetes 1.23 或更新；有默认的 StorageClass（或指定 `persistence.storageClass`）；能建 ClusterRole 的权限。建议有 metrics-server：节点与 Pod 的 CPU、内存用量从它来。不需要 OpenTelemetry Operator 和 cert-manager。
+
+```bash
+git clone https://github.com/bukahou/atlhyper.git && cd atlhyper
+
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper --create-namespace \
+  --set clusterId=my-cluster \
+  --set image.tag=<tag>
+```
+
+`clusterId` 是这个集群在 AtlHyper 里的名字。`image.tag` 是 [controller](https://hub.docker.com/r/bukahou/atlhyper-controller/tags)、[web](https://hub.docker.com/r/bukahou/atlhyper-web/tags)、[agent](https://hub.docker.com/r/bukahou/atlhyper-agent/tags) 三个镜像已发布的标签。哪一部分改了才发布哪个镜像；三个标签不同时，分别设 `controller.imageTag`、`web.imageTag`、`agent.imageTag`。
+
+打开页面，用 `admin` 和生成的密码登录：
+
+```bash
+kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
+kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 http://localhost:3000
+```
+
+默认不对集群外开放。要对外提供网页，用 `ingress.*` 或 `gateway.*`（Gateway API），并走 HTTPS：浏览器只在 HTTPS 或 localhost 下保留登录。应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。
+
+**常用设置**（全部说明在 `deploy/helm/atlhyper/values.yaml`）
+
+| 设置 | 默认 | 说明 |
+|------|------|------|
+| `telemetry.enabled` | `true` | `false` 只装主控、网页、Agent：资源、事件、变更和操作可用；没有链路、日志、指标和 SLO |
+| `agent.rbac.readOnly` | `false` | `true` 时 Agent 只能读：重启、扩缩容、换镜像、改资源、删 Pod、封锁节点都会被拒绝 |
+| `secrets.existingSecret` | - | 用自己的 Secret，不生成密钥 |
+| `clickhouse.enabled`、`clickhouse.externalEndpoint` | `true`、- | 接已有的 ClickHouse（`host:9000`，不带 TLS；一个集群一个库） |
+| `nodeExporter.enabled`、`nodeExporter.existingService` | `true`、- | 集群里已有 node_exporter 时关掉（都要用节点的 9100 端口），并写明它的 Service |
+| `collector.scrape.ciliumEnvoy` | `false` | SLO 用的入口指标；目前只支持 Cilium 的 Gateway API |
+| `controller.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如用 OpenID Connect 登录 |
+
+**大小。** 全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 50m CPU、32 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。默认值按一个 4 节点的集群量过，合计实际用约 0.3 核、1.5 GiB。Pod 有几百个时调高 Agent 与主控的内存上限；每秒几千个 span 时调高 `clickhouse.resources` 与 `collector.resources`。
+
+**安全。** Agent 能读它展示的所有对象，包括 Secret；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。网络策略只让网页与 Agent 连主控、只让本命名空间连 ClickHouse，要集群的网络插件执行 NetworkPolicy 才生效。node_exporter 在每台节点上监听 9100 端口。
+
+**升级**
+
+```bash
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values --set image.tag=<new-tag>
+```
+
+密钥与存储卷不变：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名、`fullnameOverride`、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse 存储卷的大小与 StorageClass。
+
+在**设置 → 集群**里换了 Agent 令牌之后，把它写进 Secret 并重启 Agent。`helm rollback` 会连 Secret 一起退回那一版：退到换令牌之前的，要把新令牌再写一次。
+
+```bash
+kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
+kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+```
+
+**Argo CD 等只渲染安装包的工具**读不到现有的 Secret，必须给 `secrets.existingSecret`。先建一次：
+
+```bash
+kubectl -n atlhyper create secret generic atlhyper-keys \
+  --from-literal=MASTER_ADMIN_PASSWORD="$(openssl rand -hex 12)" \
+  --from-literal=MASTER_JWT_SECRET="$(openssl rand -hex 32)" \
+  --from-literal=MASTER_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)" \
+  --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
+```
+
+**卸载**
+
+```bash
+helm uninstall atlhyper --namespace atlhyper
+```
+
+数据库、遥测数据和密钥会留下：用同一个名字再装，接着用。要连它们一起删：
+
+```bash
+kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
+```
+
+### 从源码运行的前置条件
 
 - Go 1.26（见 `go.mod`）
 - Node.js 20
 - 运行 Agent 的 Kubernetes 集群
-- 可选：写入 ClickHouse 的 OpenTelemetry Collector。没有它时 Agent 以纯 Kubernetes 模式运行（资源、事件、变更和操作可用；链路、日志、指标和 SLO 为空）。
+- 可选：写入 ClickHouse 的 OpenTelemetry Collector。没有它时 Agent 以纯 Kubernetes 模式运行（资源、事件、变更和操作可用；链路、日志、指标和 SLO 的页面写明没有装遥测）。
 
 ### 快速开始（开发）
 
@@ -327,6 +407,7 @@ Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一�
 | `MASTER_SESSION_ACCESS_TTL`、`MASTER_SESSION_IDLE_TIMEOUT`、`MASTER_SESSION_MAX_LIFETIME` | 否 | 见配置 | 网页会话的有效期。页面在后台用 `HttpOnly` Cookie 里的刷新令牌续期访问令牌。退出登录或停用账号会立即结束其会话 |
 | `MASTER_OIDC_ISSUER` | 否 | - | 启用通过 OpenID Connect 提供方登录。设置后 `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_REDIRECT_URL`（`https://<web-host>/api/v2/auth/oidc/callback`）和 `MASTER_OIDC_COOKIE_SECRET`（至少 32 字节）为必填。`MASTER_OIDC_DISPLAY_NAME` 设置登录按钮的文字 |
 | `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Agent 令牌校验：`off` / `warn` / `enforce`，其他值启动失败 |
+| `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | 否 | - | 首次启动时登记一个集群，它的 Agent 不用先登录签发令牌就能连上；安装包用它。两个一起给，或都不给。令牌是 `atlk_` 后面至少 43 个字母、数字、`-` 或 `_`。登记过集群之后不再起作用 |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | 否 | 见配置 | 单份快照的大小上限 |
 | `MASTER_MCP_PORT` | 否 | `0` | MCP 入口的端口（`/mcp`，Streamable HTTP，只读工具）；`0` 表示不启用。请求要带服务账号的令牌（**设置 → 成员与权限**），设置了 `MASTER_MCP_OAUTH_*` 时也可以带 OAuth 访问令牌 |
 | `MASTER_MCP_OAUTH_ISSUER`、`MASTER_MCP_OAUTH_JWKS_URL`、`MASTER_MCP_OAUTH_RESOURCE` | 否 | - | 接受 OAuth 授权服务器签发的 JWT 访问令牌（RFC 9068、`RS256`、scope `read`），让 MCP 客户端通过登录来连接。三项要么都设，要么都不设。resource 是客户端连接的确切地址（如 `https://mcp.example.com/mcp`）；受保护资源元数据（RFC 9728）在 `/.well-known/oauth-protected-resource` 下提供。令牌的签发方和主体必须对应一个通过 `MASTER_OIDC_ISSUER` 网页登录建立的账号；工具按该成员当前的等级开放 |
@@ -416,6 +497,7 @@ atlhyper/
 ├── common/                 # 共用包（logger、crypto、gzip 等）
 ├── cmd/                    # 入口
 ├── deploy/docker/          # Dockerfile
+├── deploy/helm/            # Helm 安装包与它的测试
 ├── tools/                  # 开发工具
 └── docs/                   # 截图与译文
 ```
