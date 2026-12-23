@@ -40,6 +40,15 @@ describe("英文：时长与数字", () => {
   });
 });
 
+describe("英文：「几个里的几个」", () => {
+  it("名词跟总数走，动词跟前面那个数走", () => {
+    const { codes } = en.ui.insight;
+    expect(fill(codes["services.unhealthy"], { bad: 1, total: 5, worst: "checkout", status: "Slow" })).toBe("1 of 5 services has problems. Look at checkout first (Slow).");
+    expect(fill(codes["slo.breaching"], { count: 1, total: 3, span: "7 days", host: "shop.example.com" })).toBe("1 of 3 public domains misses its SLO (window: 7 days). The worst is shop.example.com.");
+    expect(fill(codes["infra.offline"], { offline: 2, total: 3 })).toBe("2 of 3 nodes are offline.");
+  });
+});
+
 describe("英文：事件的结论", () => {
   const verdict = { signal: "container_crash", reason: "OOMKilled", affected: 2, total: 3, memberNoun: "pod", percent: 66 } as const;
   const sentence = (v: object) => headlineSentence({ verdict: { ...verdict, ...v } as never, subjectTypeLabel: "Deployment", reasonTexts: { podReasons: { OOMKilled: "OOM killed" } } }, detail);

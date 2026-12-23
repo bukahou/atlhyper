@@ -108,7 +108,7 @@ export const errorsEn: typeof errorsZh = {
         retry_later: "GitHub can’t be read right now (rate limit or error).",
         "": "",
       },
-      reasons: "{list}.",
+      reasons: "Reasons: {list}.",
       reasonSep: "; ",
       how: {
         record_exception: "To get the line, let the app record exceptions on its traces (an OpenTelemetry exception event with exception.stacktrace).",

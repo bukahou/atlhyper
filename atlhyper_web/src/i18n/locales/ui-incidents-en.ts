@@ -129,7 +129,7 @@ export const incidentsEn: typeof incidentsZh = {
     start: "Investigate",
     startFailed: "Couldn’t start the investigation. Try again later.",
     failed: "The last investigation didn’t finish: {reason}",
-    lastFailed: "The latest re-investigation didn’t finish: {reason}. The result from {time} is shown below.",
+    lastFailed: "The latest re-investigation didn’t finish, so the result from {time} is shown below. Reason: {reason}",
     lastFailedNote: "Note from {who} for that run: {note}",
     lastFailedNoteNoWho: "Note for that run: {note}",
     rejected: "The report was rejected {n} {n|time|times}. Problems in the last one: {parts}",
