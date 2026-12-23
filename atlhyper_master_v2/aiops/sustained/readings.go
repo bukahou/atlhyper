@@ -8,11 +8,7 @@ import (
 )
 
 // 快照里一个服务只有「最近 15 分钟」的合计。坏一分钟，这个合计要坏满十五分钟，直接拿它判会把已经好了的当成一直没好。
-// 能相加的（请求数、失败数、耗时合计、比某条线慢的个数）可以从前后几份合计里减出最近 5 分钟：
-//
-//	最近 5 分钟 = 现在的合计 − 5 分钟前的合计 + 这 5 分钟里移出窗口的（= 15 分钟前那时候的「最近 5 分钟」）
-//
-// 最后一项照同一条式子往回推，推到一小时前按窗口的三分之一算
+// 能相加的（请求数、失败数、耗时合计、比某条线慢的个数）可以从前后几份合计里推出最近 5 分钟，见 recent
 
 const (
 	recentSpan  = 5 * time.Minute
@@ -111,34 +107,6 @@ func (r ring) at(t time.Time, value func(reading) float64) (float64, bool) {
 		return here + (value(next)-here)*float64(t.Sub(r[i].at))/float64(gap), true
 	}
 	return 0, false
-}
-
-// recent 最近 5 分钟的合计（value 取要合计的那一项）
-func (r ring) recent(value func(reading) float64) float64 {
-	if len(r) == 0 {
-		return 0
-	}
-	const share = float64(recentSpan) / float64(apm.SnapshotWindow)
-	t := r[len(r)-1].at
-	whole, _ := r.at(t, value)
-	sum, end := 0.0, t.Add(-time.Hour)
-	for ; t.After(end); t = t.Add(-apm.SnapshotWindow) {
-		now, ok := r.at(t, value)
-		if !ok { // 更早的没有了：移出窗口的那一段按最早那一份的三分之一算
-			return min(max(sum+value(r[0])*share, 0), whole)
-		}
-		before, ok := r.at(t.Add(-recentSpan), value)
-		if !ok {
-			return min(max(sum+now*share, 0), whole)
-		}
-		sum += now - before
-	}
-	if last, ok := r.at(t, value); ok {
-		sum += last * share
-	} else {
-		sum += value(r[0]) * share
-	}
-	return min(max(sum, 0), whole)
 }
 
 // stillFailing 最近一分半里每秒还至少来这么多个失败：窗口里只会因为新的进来而变多，多出来的都是新的

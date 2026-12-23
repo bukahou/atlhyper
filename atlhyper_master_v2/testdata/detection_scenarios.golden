@@ -7,7 +7,7 @@
 断数据 | 7 / 8   | 4 / 4      | 4        | 6 / 6            | 5        | 0 起     | 0              | 0          | 1
 归组   | 0 / 6   | 6 / 6      | 6        | 6 / 6            | 6        | 0 起     | 0              | 0          | 4
 合计   | 49 / 73 | 46 / 47    | 44       | 43 / 47          | 37       | 6 起     | 0              | 0          | 9
-报出来的，从出事到开事件的中位数 2分40秒；告诉了人的，从出事到第一条通知的中位数 8分10秒
+报出来的，从出事到开事件的中位数 2分30秒；告诉了人的，从出事到第一条通知的中位数 8分10秒
 
 故障
 情形                                           | 判定               | 多久开   | 最晚     | 多久告诉人 | 最晚     | 通知/最多 | 平台做了什么
@@ -27,26 +27,26 @@ DaemonSet 更新，换到的第一台就起不来           | 对               
 维护时段里，别的命名空间出了不相干的故障       | 对                 | 1分03秒  | 5分      | 1分40秒    | 5分      | 3/3       | shop/ingress/cart 严重 1分03秒开（计划内）、升级、30分33秒写成已恢复；web/ingress/front 严重 1分03秒开、升级、30分33秒写成已恢复；shop/deployment/cart 高 2分开（计划内）、升级、30分30秒写成已恢复；shop/service/cart@prod 低 2分开（计划内）、25分30秒写成已恢复；web/deployment/front 高 2分开、升级、30分30秒写成已恢复
 维护时段到点了，还没好                         | 重复开             | 20分     | 25分     | 20分30秒   | 25分     | 2/3       | shop/ingress/cart 严重 2分03秒开（计划内，20分03秒转成故障）、升级、56分33秒写成已恢复；shop/deployment/cart 高 3分开（计划内，20分转成故障）、升级、56分30秒写成已恢复；shop/service/cart@prod 低 3分开（计划内，20分转成故障）、51分30秒写成已恢复；shop/ingress/cart 高 48分30秒开、56分30秒写成已恢复
 备份失败，到第二天那一次才成功                 | 误报、通知太多     | 2分      | 5分      | 7分45秒    | 20分     | 7/3       | ops/cronjob/backup 中 2分开、升级、24时10分写成已恢复；_cluster/logs/global 低 9时32分开、9时38分写成已恢复
-错误率突然升到两成                             | 对                 | 2分30秒  | 5分      | 8分10秒    | 10分     | 2/3       | shop/service/checkout@prod 高 2分30秒开、升级、35分30秒写成已恢复；web/service/front@prod 低 14分30秒开、22分30秒写成已恢复
-错误率从千分之二升到百分之三，停在那里         | 对                 | 11分30秒 | 30分     | 17分30秒   | 35分     | 2/3       | shop/service/checkout@prod 中 11分30秒开、升级、1时17分写成已恢复
-一小时里错误率慢慢升到百分之八                 | 对                 | 23分     | 40分     | 29分       | 45分     | 2/3       | shop/service/checkout@prod 中 23分开、升级、1时32分写成已恢复
-延迟突然翻倍，一直不降                         | 对                 | 13分30秒 | 15分     | 19分30秒   | 20分     | 2/3       | shop/service/checkout@prod 中 13分30秒开、升级、1时01分写成已恢复
-一小时里延迟慢慢变成三倍                       | 对                 | 33分30秒 | 1时15分  | 39分30秒   | 1时20分  | 2/3       | shop/service/checkout@prod 中 33分30秒开、升级、1时56分写成已恢复
-请求量突然归零，Pod 都好着                     | 对                 | 4分30秒  | 10分     | 10分10秒   | 15分     | 2/3       | shop/service/cart@prod 中 4分30秒开、升级、1时00分写成已恢复
-错误日志突增，请求没失败                       | 对                 | 10分30秒 | 15分     | 16分30秒   | 20分     | 2/3       | shop/service/catalog@prod 中 10分30秒开、升级、57分30秒写成已恢复
+错误率突然升到两成                             | 对                 | 2分      | 5分      | 7分40秒    | 10分     | 2/3       | shop/service/checkout@prod 高 2分开、升级、35分30秒写成已恢复；web/service/front@prod 低 14分30秒开、22分30秒写成已恢复
+错误率从千分之二升到百分之三，停在那里         | 对                 | 10分30秒 | 30分     | 16分30秒   | 35分     | 2/3       | shop/service/checkout@prod 中 10分30秒开、升级、1时17分写成已恢复
+一小时里错误率慢慢升到百分之八                 | 对                 | 22分     | 40分     | 28分       | 45分     | 3/3       | shop/service/checkout@prod 高 22分开、升级、1时35分写成已恢复
+延迟突然翻倍，一直不降                         | 对                 | 12分     | 15分     | 18分       | 20分     | 2/3       | shop/service/checkout@prod 中 12分开、升级、1时01分写成已恢复
+一小时里延迟慢慢变成三倍                       | 对                 | 32分     | 1时15分  | 38分       | 1时20分  | 2/3       | shop/service/checkout@prod 中 32分开、升级、1时56分写成已恢复
+请求量突然归零，Pod 都好着                     | 对                 | 4分30秒  | 10分     | 10分10秒   | 15分     | 2/3       | shop/service/cart@prod 中 4分30秒开、升级、59分30秒写成已恢复
+错误日志突增，请求没失败                       | 对                 | 9分30秒  | 15分     | 15分10秒   | 20分     | 2/3       | shop/service/catalog@prod 中 9分30秒开、升级、57分30秒写成已恢复
 内存一天里慢慢涨到上限                         | 晚了、没告诉人     | 24时02分 | 24时00分 | —          | 24时05分 | 0/4       | shop/deployment/orders 中 24时02分开、24时10分写成已恢复；shop/service/orders@prod 低 24时03分开、24时10分写成已恢复
-发布之后延迟变成两倍，一直不降                 | 对                 | 13分     | 15分     | 19分       | 20分     | 2/3       | shop/service/checkout@prod 中 13分开、升级、1时02分写成已恢复
-发布之后错误率从千分之二到百分之二             | 对                 | 13分30秒 | 30分     | 19分30秒   | 35分     | 2/3       | shop/service/catalog@prod 中 13分30秒开、升级、1时07分写成已恢复
-三个副本里一个慢五倍                           | 对                 | 11分     | 20分     | 17分       | 25分     | 2/3       | shop/service/catalog@prod 中 11分开、升级、1时06分写成已恢复
-被调用的服务变慢，带慢两层上游                 | 对                 | 10分30秒 | 15分     | 16分30秒   | 20分     | 2/3       | shop/service/orders@prod 中 10分30秒开、升级、1时12分写成已恢复
+发布之后延迟变成两倍，一直不降                 | 对                 | 12分     | 15分     | 18分       | 20分     | 2/3       | shop/service/checkout@prod 中 12分开、升级、1时01分写成已恢复
+发布之后错误率从千分之二到百分之二             | 对                 | 13分     | 30分     | 19分       | 35分     | 2/3       | shop/service/catalog@prod 中 13分开、升级、1时07分写成已恢复
+三个副本里一个慢五倍                           | 对                 | 10分     | 20分     | 16分       | 25分     | 2/3       | shop/service/catalog@prod 中 10分开、升级、1时06分写成已恢复
+被调用的服务变慢，带慢两层上游                 | 对                 | 9分      | 15分     | 15分       | 20分     | 2/3       | shop/service/orders@prod 中 9分开、升级、1时12分写成已恢复
 凌晨低谷里请求量归零，Pod 都好着               | 对                 | 8分30秒  | 20分     | 14分30秒   | 25分     | 2/3       | shop/service/cart@prod 中 8分30秒开、升级、59分30秒写成已恢复
-数据库连接慢慢占满：先是越来越慢，后来开始报错 | 对                 | 15分30秒 | 30分     | 21分30秒   | 35分     | 3/3       | shop/service/checkout@prod 高 15分30秒开、升级、1时27分写成已恢复
+数据库连接慢慢占满：先是越来越慢，后来开始报错 | 对                 | 14分30秒 | 30分     | 20分30秒   | 35分     | 3/3       | shop/service/checkout@prod 高 14分30秒开、升级、1时24分写成已恢复
 容器内存五个小时漏到上限，堆没变               | 晚了、没告诉人     | 5时02分  | 5时00分  | —          | 5时05分  | 0/4       | shop/deployment/orders 中 5时02分开、5时10分写成已恢复；shop/service/orders@prod 低 5时03分开、5时10分写成已恢复
 只有一个副本的服务坏一分钟好一分钟，持续一小时 | 漏报、没告诉人     | —        | 10分     | —          | 15分     | 0/4       | 没开事件
 同一个服务一天断三次，每次五分钟               | 对                 | 1分03秒  | 5分      | 1分40秒    | 5分      | 6/6       | shop/ingress/cart 严重 1分03秒开、升级、15分03秒写成已恢复；shop/deployment/cart 高 2分开、10分写成已恢复、4时10分写成已恢复、8时10分写成已恢复、又出 2 次；shop/service/cart@prod 低 2分开、10分写成已恢复、4时10分写成已恢复、8时10分写成已恢复、又出 2 次；shop/ingress/cart 严重 4时01分开、升级、4时15分写成已恢复；shop/ingress/cart 严重 8时01分开、升级、8时15分写成已恢复
 每天凌晨同一时刻从外面断两分钟，没设维护时段   | 误报、通知太多     | 1分03秒  | 5分      | 1分40秒    | —        | 4/2       | shop/ingress/cart 严重 1分03秒开、升级、12分03秒写成已恢复；_cluster/logs/global 低 57分开、1时03分写成已恢复；shop/ingress/cart 严重 24时01分开、升级、24时12分写成已恢复
 出事一分钟、还没开事件时主控重启               | 告诉得晚           | 4分10秒  | 6分      | 9分50秒    | 6分      | 3/3       | _cluster/logs/global 中 4分10秒开、升级、37分30秒写成已恢复；shop/deployment/orders 高 4分10秒开、升级、33分写成已恢复；shop/service/orders@prod 低 4分10秒开、28分写成已恢复；shop/service/checkout@prod 高 4分30秒开、升级、47分写成已恢复；web/service/front@prod 高 4分30秒开、升级、45分写成已恢复；web/ingress/front 低 6分开、40分写成已恢复
-事件开着时主控重启                             | 告诉得晚           | 2分      | 5分      | 7分40秒    | 5分      | 3/3       | shop/deployment/orders 高 2分开、升级、39分写成已恢复；shop/service/orders@prod 低 2分开、34分写成已恢复；shop/service/checkout@prod 高 2分30秒开、升级、53分写成已恢复；_cluster/logs/global 中 3分开、升级、44分写成已恢复；web/service/front@prod 高 4分30秒开、升级、51分写成已恢复；web/ingress/front 中 6分开、46分写成已恢复
+事件开着时主控重启                             | 告诉得晚           | 2分      | 5分      | 7分40秒    | 5分      | 3/3       | shop/deployment/orders 高 2分开、升级、39分写成已恢复；shop/service/orders@prod 低 2分开、34分写成已恢复；shop/service/checkout@prod 高 2分30秒开、升级、56分写成已恢复；_cluster/logs/global 中 3分开、升级、44分写成已恢复；web/service/front@prod 高 4分30秒开、升级、51分写成已恢复；web/ingress/front 中 6分开、46分写成已恢复
 写成已恢复之后、还在观察时主控重启             | 对                 | 1分03秒  | 5分      | 1分40秒    | 5分      | 3/3       | shop/ingress/cart 严重 1分03秒开、升级、25分33秒写成已恢复；shop/deployment/cart 高 2分开、升级、25分30秒写成已恢复；shop/service/cart@prod 低 2分开、20分30秒写成已恢复
 
 正常
@@ -76,10 +76,10 @@ DaemonSet 更新，每台要起两分钟             | 对   | —      | —   
 
 断数据
 情形                                | 判定                       | 多久开  | 最晚 | 多久告诉人 | 最晚 | 通知/最多 | 平台做了什么
-事件开着时 Agent 失联五十分钟又回来 | 重复开、告诉得晚、通知太多 | 2分     | 5分  | 7分40秒    | 5分  | 6/5       | shop/deployment/orders 高 2分开、升级、49分32秒按失联关掉；shop/service/orders@prod 低 2分开、49分32秒按失联关掉；shop/service/checkout@prod 高 2分30秒开、升级、49分32秒按失联关掉；_cluster/logs/global 中 3分开、升级、49分32秒按失联关掉；web/ingress/front 低 4分开、49分32秒按失联关掉；web/service/front@prod 高 4分开、升级、49分32秒按失联关掉；shop/deployment/orders 高 1时07分开、升级、1时25分写成已恢复；shop/service/orders@prod 低 1时07分开、1时20分写成已恢复；_cluster/logs/global 中 1时07分开、升级、1时30分写成已恢复；shop/service/checkout@prod 高 1时07分开、升级、1时39分写成已恢复；web/ingress/front 中 1时07分开、1时32分写成已恢复；web/service/front@prod 高 1时07分开、升级、1时45分写成已恢复
-事件开着时遥测查不了，四十分钟      | 对                         | 2分30秒 | 5分  | 8分10秒    | 10分 | 4/4       | shop/service/checkout@prod 高 2分30秒开、升级、1时36分写成已恢复；web/service/front@prod 中 14分开、1时24分写成已恢复；_cluster/logs/global 中 1时01分开、1时25分写成已恢复；web/ingress/front 低 1时18分开、1时25分写成已恢复
-事件开着时采集器停了四十分钟        | 对                         | 3分     | 5分  | 8分40秒    | 10分 | 4/4       | shop/service/checkout@prod 高 3分开、升级、1时38分写成已恢复；web/service/front@prod 低 14分开、1时22分写成已恢复；_cluster/logs/global 低 1时04分开、1时13分写成已恢复
-事件开着时 Agent 失联半小时         | 对                         | 3分     | 5分  | 8分40秒    | 10分 | 4/5       | shop/service/checkout@prod 高 3分开、升级、1时25分写成已恢复；_cluster/logs/global 中 6分30秒开、1时15分写成已恢复；web/service/front@prod 中 14分开、升级、1时18分写成已恢复；web/ingress/front 低 1时01分开、1时13分写成已恢复
+事件开着时 Agent 失联五十分钟又回来 | 重复开、告诉得晚、通知太多 | 2分     | 5分  | 7分40秒    | 5分  | 6/5       | shop/deployment/orders 高 2分开、升级、49分32秒按失联关掉；shop/service/orders@prod 低 2分开、49分32秒按失联关掉；shop/service/checkout@prod 高 2分30秒开、升级、49分32秒按失联关掉；_cluster/logs/global 中 3分开、升级、49分32秒按失联关掉；web/ingress/front 低 4分开、49分32秒按失联关掉；web/service/front@prod 高 4分开、升级、49分32秒按失联关掉；shop/deployment/orders 高 1时07分开、升级、1时25分写成已恢复；shop/service/orders@prod 低 1时07分开、1时20分写成已恢复；_cluster/logs/global 中 1时07分开、升级、1时30分写成已恢复；shop/service/checkout@prod 高 1时07分开、升级、1时39分写成已恢复；web/ingress/front 中 1时07分开、1时32分写成已恢复；web/service/front@prod 高 1时07分开、升级、1时37分写成已恢复
+事件开着时遥测查不了，四十分钟      | 对                         | 2分30秒 | 5分  | 8分10秒    | 10分 | 4/4       | shop/service/checkout@prod 高 2分30秒开、升级、1时38分写成已恢复；web/service/front@prod 中 14分开、1时24分写成已恢复；_cluster/logs/global 中 1时01分开、1时25分写成已恢复；web/ingress/front 低 1时18分开、1时25分写成已恢复
+事件开着时采集器停了四十分钟        | 对                         | 2分30秒 | 5分  | 8分10秒    | 10分 | 4/4       | shop/service/checkout@prod 高 2分30秒开、升级、1时38分写成已恢复；web/service/front@prod 低 14分开、1时22分写成已恢复；_cluster/logs/global 低 1时04分开、1时13分写成已恢复
+事件开着时 Agent 失联半小时         | 对                         | 3分     | 5分  | 8分40秒    | 10分 | 4/5       | shop/service/checkout@prod 高 3分开、升级、1时30分写成已恢复；_cluster/logs/global 中 6分30秒开、1时15分写成已恢复；web/service/front@prod 中 14分开、升级、1时18分写成已恢复；web/ingress/front 低 1时01分开、1时13分写成已恢复
 平时遥测查不了，四十分钟            | 对                         | —       | —    | 10分50秒   | 12分 | 2/2       | 没开事件
 平时采集器停了四十分钟              | 对                         | —       | —    | 10分50秒   | 12分 | 2/2       | 没开事件
 采集器停了六分钟又好了              | 对                         | —       | —    | —          | —    | 0/0       | 没开事件
@@ -89,7 +89,7 @@ DaemonSet 更新，每台要起两分钟             | 对   | —      | —   
 情形                                         | 判定                                 | 多久开  | 最晚 | 多久告诉人 | 最晚 | 通知/最多 | 平台做了什么
 最底下的依赖坏了，上面三层跟着坏             | 先说的不是源头、没归到一起、通知太多 | 2分     | 5分  | 2分10秒    | 5分  | 4/3       | 归成 2 组：web/ingress/front 严重 1分33秒开、升级、30分03秒写成已恢复；_cluster/logs/global 中 2分开、升级、34分30秒写成已恢复；shop/deployment/ledger 高 2分开、升级、30分30秒写成已恢复；shop/service/ledger@prod 低 2分开、25分30秒写成已恢复；shop/service/checkout@prod 高 2分30秒开、升级、44分写成已恢复；shop/service/orders@prod 高 2分30秒开、升级、44分30秒写成已恢复；web/service/front@prod 高 4分30秒开、升级、42分30秒写成已恢复；web/ingress/front 低 6分开、37分30秒写成已恢复
 一次发布带坏三个服务：新版本跑一会儿就退出   | 没归到一起、通知太多                 | 3分40秒 | 6分  | 7分40秒    | 10分 | 7/3       | 归成 2 组：shop/deployment/cart 严重 3分40秒开、升级、30分30秒写成已恢复；shop/deployment/catalog 严重 3分40秒开、升级、30分30秒写成已恢复；shop/deployment/orders 严重 3分40秒开、升级、30分30秒写成已恢复；shop/service/checkout@prod 高 5分10秒开、升级、44分30秒写成已恢复；web/service/front@prod 高 5分30秒开、升级、44分30秒写成已恢复；shop/service/orders@prod 低 6分开、25分30秒写成已恢复；shop/service/catalog@prod 低 6分40秒开、25分30秒写成已恢复；_cluster/logs/global 中 7分开、升级、34分30秒写成已恢复；shop/ingress/cart 严重 7分03秒开、升级、30分33秒写成已恢复；shop/service/cart@prod 低 7分40秒开、25分30秒写成已恢复；web/ingress/front 低 9分开、39分30秒写成已恢复
-一次发布之后三个服务都有三成请求失败         | 没归到一起、通知太多                 | 3分     | 6分  | 8分40秒    | 11分 | 5/3       | 归成 4 组：_cluster/logs/global 中 3分开、升级、34分写成已恢复；shop/service/catalog@prod 高 3分开、升级、42分写成已恢复；shop/service/orders@prod 高 3分开、升级、42分30秒写成已恢复；shop/service/cart@prod 高 3分30秒开、升级、42分30秒写成已恢复；shop/ingress/cart 低 5分开、37分30秒写成已恢复；web/service/front@prod 高 5分开、升级、42分写成已恢复；shop/service/checkout@prod 高 5分30秒开、升级、42分写成已恢复；web/ingress/front 低 7分开、37分写成已恢复
+一次发布之后三个服务都有三成请求失败         | 没归到一起、通知太多                 | 3分     | 6分  | 8分40秒    | 11分 | 5/3       | 归成 4 组：_cluster/logs/global 中 3分开、升级、34分写成已恢复；shop/service/cart@prod 高 3分开、升级、42分30秒写成已恢复；shop/service/catalog@prod 高 3分开、升级、42分写成已恢复；shop/service/orders@prod 高 3分开、升级、42分30秒写成已恢复；shop/ingress/cart 低 5分开、37分30秒写成已恢复；web/service/front@prod 高 5分开、升级、42分写成已恢复；shop/service/checkout@prod 高 5分30秒开、升级、42分写成已恢复；web/ingress/front 低 7分开、37分写成已恢复
 两件不相干的事同时出                         | 另一件告诉得晚                       | 1分03秒 | 5分  | 1分40秒    | 5分  | 4/5       | 归成 3 组：shop/ingress/cart 严重 1分03秒开、升级、30分33秒写成已恢复；shop/deployment/cart 高 2分开、升级、30分30秒写成已恢复；shop/deployment/orders 高 2分开、升级、30分30秒写成已恢复；shop/service/cart@prod 低 2分开、25分30秒写成已恢复；shop/service/orders@prod 低 2分开、25分30秒写成已恢复；shop/service/checkout@prod 高 2分30秒开、升级、44分30秒写成已恢复；_cluster/logs/global 中 3分开、升级、34分写成已恢复；web/service/front@prod 高 4分30秒开、升级、42分30秒写成已恢复；web/ingress/front 低 6分开、37分30秒写成已恢复
 节点失联，同时别的节点上不相干的服务自己坏了 | 另一件告诉得晚、通知太多             | 2分40秒 | 5分  | 1分40秒    | 5分  | 6/5       | 归成 3 组：shop/ingress/cart 严重 1分03秒开、升级、16分33秒写成已恢复；_cluster/logs/global 中 2分开、升级、34分30秒写成已恢复；shop/deployment/orders 高 2分开、升级、30分30秒写成已恢复；shop/service/orders@prod 低 2分开、25分30秒写成已恢复；web/ingress/front 低 2分开、37分写成已恢复；shop/service/checkout@prod 高 2分30秒开、升级、44分30秒写成已恢复；web/service/front@prod 高 2分30秒开、升级、42分写成已恢复；_cluster/node/node-2 高 2分40秒开、升级、33分30秒写成已恢复
 集群的错误日志变多，都是一个服务的故障写的   | 没归到一起                           | 2分     | 6分  | 7分40秒    | 10分 | 2/3       | 归成 2 组：shop/service/cart@prod 高 2分开、升级、42分30秒写成已恢复；shop/ingress/cart 低 5分30秒开、37分30秒写成已恢复；_cluster/logs/global 中 6分30秒开、25分写成已恢复

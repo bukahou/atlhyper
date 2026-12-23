@@ -89,7 +89,7 @@ func judgeHold(l level, few bool) (hold time.Duration, times float64) {
 	case few:
 		return HoldFew, 1
 	}
-	return Hold, 1
+	return Hold - crossedLate, 1
 }
 
 // judgeErrors 错误率

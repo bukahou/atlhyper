@@ -65,6 +65,8 @@ const (
 	HoldFew      = 20 * time.Minute // 请求少、只能看最近 15 分钟的
 	HoldUnknown  = 30 * time.Minute // 没有前几天可比的
 	NoRequestFor = 5 * time.Minute  // 请求归零
+	// crossedLate 最近 5 分钟的合计过线时，坏的已经来了一阵：满 Hold 从过线起少等这么久
+	crossedLate = time.Minute
 	// dipFor 中间掉下去这么久以内不从头算
 	dipFor = 2 * time.Minute
 	// settledFor 回到平时附近这么久才算好；forgetAfter 好了这么久才忘掉（这之前又差了，不用重新等）
@@ -87,9 +89,9 @@ const (
 	minRecent = 100
 	minWindow = 50
 	fewTimes  = 2.0
-	// minBad 从变差起至少攒下这么多个（失败、慢请求）；moreThanHour 平时一整个小时的几倍
+	// minBad 从变差起至少攒下这么多个（失败、慢请求）；moreThanHour 与平时最多的那一整个小时的几倍比
 	minBad       = 10
-	moreThanHour = 1.2
+	moreThanHour = 1.0
 	// slowShare P95 过线 = 比那条线慢的请求占到这么多
 	slowShare = 0.05
 	// stillBad 现在至少还有最差时的几成：已经在好转的不开
