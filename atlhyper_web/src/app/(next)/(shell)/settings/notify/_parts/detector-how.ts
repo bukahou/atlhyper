@@ -39,6 +39,8 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
       return fill(b.how.job_failed, { d: span(p.jobFailedWindowSeconds ?? 0) });
     case "agent_offline":
       return fill(b.how.agent_offline, { d: span(p.offlineSeconds ?? 0) });
+    case "telemetry_gap":
+      return fill(b.how.telemetry_gap, { d: span(p.telemetryGapSeconds ?? 0), r: span(p.telemetrySteadySeconds ?? 0) });
     case "platform_health":
       return fill(b.how.platform_health, {
         d: span(p.platformIntervalSeconds ?? 0),

@@ -24,7 +24,7 @@ type NotifyPolicy struct {
 // NotifyAlert 一条告警
 type NotifyAlert struct {
 	Fingerprint    string `json:"fingerprint"`
-	Source         string `json:"source"` // incident / heartbeat / k8s_event / probe
+	Source         string `json:"source"` // incident / heartbeat / telemetry / k8s_event / probe
 	ClusterID      string `json:"clusterId"`
 	Severity       string `json:"severity"` // low / medium / high / critical
 	Status         string `json:"status"`   // firing / resolved
@@ -41,7 +41,7 @@ type NotifyAlert struct {
 	SilencedBy     int64  `json:"silencedBy"`   // 命中的静默 id；0 = 没有
 }
 
-// NotifyTitle 送达记录的标题：代码（incident_risk / agent_offline / probe_unreachable / cert_expiring / k8s_event）与参数
+// NotifyTitle 送达记录的标题：代码（incident_risk / agent_offline / telemetry_gap / probe_unreachable / cert_expiring / k8s_event）与参数
 type NotifyTitle struct {
 	Code   string            `json:"code"`
 	Params map[string]string `json:"params"`

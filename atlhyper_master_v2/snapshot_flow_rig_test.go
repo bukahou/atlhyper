@@ -212,7 +212,7 @@ func (r *flowRig) assemble() {
 	m.postmortem = postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: m.engine, Deliveries: db.NotifyDelivery, Users: db.User, Drafter: m.enricher, Level: autonomy, Reports: db.AIReport})
 	m.server = agentsdk.NewServer(agentsdk.Config{CommandTimeout: time.Millisecond, Bus: m.bus, Processor: m.proc, CmdRepo: db.Command, Gate: m.planner, NoteReceipt: actions.NoteLateReceipt, AuthMode: agentsdk.AuthModeOff})
 	m.notify, err = notifier.NewAlertManager(notifier.Config{Repos: notifyPipelineRepos(db, m.engine), SMTP: db.NotifySMTP, Events: db.Event, Agents: m.store, PublicURL: "https://atlhyper.example.com",
-		PipelineTickInterval: 5 * time.Second, K8sEventCheckInterval: 2 * time.Minute, HeartbeatCheckInterval: 22 * time.Second, HeartbeatOfflineAfter: 45 * time.Second, Sender: flowSender{r}})
+		PipelineTickInterval: 5 * time.Second, K8sEventCheckInterval: 2 * time.Minute, HeartbeatCheckInterval: 22 * time.Second, HeartbeatOfflineAfter: 45 * time.Second, Telemetry: m.telemetry, Sender: flowSender{r}})
 	r.must(err)
 	m.planner.SubscribeActivity(m.notify.OnIncidentActivity)
 	r.record()

@@ -197,6 +197,10 @@ func (r *AlertRenderer) itemView(item Item, now time.Time, escape func(string) s
 		add("这一轮反复第几次", a.Detail(alert.DetailReoccurrences))
 	}
 	add("最后心跳", r.formatStamp(a.Detail(alert.DetailLastHeartbeat)))
+	if gap := a.Detail(alert.DetailTelemetryGap); gap != "" && item.Kind != alert.KindResolved {
+		add("这段时间看不到", telemetryBlindText)
+		add("先去看", telemetryFirstLook(gap))
+	}
 	add("事件原因", a.Detail(alert.DetailEventReason))
 	add("事件次数", a.Detail(alert.DetailEventCount))
 	add("连续失败次数", a.Detail(alert.DetailProbeFailures))
