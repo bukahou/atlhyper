@@ -12,7 +12,10 @@ const (
 	ProbeStateOK      = "ok"      // 最近一次打得开
 	ProbeStateFailing = "failing" // 最近失败了，但还没到连续失败的次数
 	ProbeStateDown    = "down"    // 连续失败够次数：打不开
-	ProbeStateUnknown = "unknown" // 这段时间没有探测结果
+	ProbeStateUnknown = "unknown" // 这段时间没有探测结果，或还下不了结论（标签 awaiting）
+	// ProbeStateUnverified 有应用回应、但不知道好不好：没人填过检查地址，默认打开的首页回 4xx，也从来没打开成功过。
+	// 不算失败、不开事件，也不算打得开
+	ProbeStateUnverified = "unverified"
 )
 
 // 状态条一格的状态
@@ -21,6 +24,8 @@ const (
 	ProbeBarPartial = "partial" // 有失败
 	ProbeBarDown    = "down"    // 全部失败
 	ProbeBarNone    = "none"    // 没有探测
+	// ProbeBarUnverified 没有失败，但有的回应不知道算不算好（同 ProbeStateUnverified）
+	ProbeBarUnverified = "unverified"
 )
 
 // 右侧的标签
@@ -31,6 +36,8 @@ const (
 	ProbeTagUnreachable  = "unreachable"
 	ProbeTagCertExpiring = "cert_expiring"
 	ProbeTagNoData       = "no_data"
+	ProbeTagUnverified   = "unverified" // 有回应但不知道好不好：该填一个检查地址
+	ProbeTagAwaiting     = "awaiting"   // 有结果但还下不了结论：刚改过检查地址，等下一次探测
 )
 
 // 判断用的参数（后端一处定义，随响应下发）
@@ -124,11 +131,13 @@ const ProbeReasonNoOTLPEndpoint = "no_otlp_endpoint"
 
 // ProbeSeriesPoint 一个域名按时间分格的次数与各段平均耗时
 type ProbeSeriesPoint struct {
-	At       string       `json:"at"`
-	Count    int64        `json:"count"`
-	Failed   int64        `json:"failed"` // 不算打得开的次数（按这个域名的期望）
-	PhasesMs probe.Phases `json:"phasesMs"`
-	TotalMs  float64      `json:"totalMs"`
+	At     string `json:"at"`
+	Count  int64  `json:"count"`
+	Failed int64  `json:"failed"` // 没打开的次数（按这个域名的期望）
+	// Unverified 有回应（4xx）但不知道好不好的次数（同 ProbeStateUnverified），不在 Failed 里
+	Unverified int64        `json:"unverified"`
+	PhasesMs   probe.Phases `json:"phasesMs"`
+	TotalMs    float64      `json:"totalMs"`
 }
 
 // ProbeSeries GET /api/v2/probes/{host}/series：曲线与它下面那一行说明说的是同一段（Window）
@@ -140,6 +149,8 @@ type ProbeSeries struct {
 	// Count / Failed 这段时间探测了几次、几次没打开（各格相加，按这个域名的期望）
 	Count  int64 `json:"count"`
 	Failed int64 `json:"failed"`
+	// Unverified 有回应（4xx）但不知道好不好的次数，不在 Failed 里
+	Unverified int64 `json:"unverified"`
 	// LastFailure 这段时间里最近一次没打开的（谁回的）；都打开了、没有探测，或 Agent 取不到（旧版不认得这个查询）为 null
 	LastFailure *ProbeFailure `json:"lastFailure"`
 }
@@ -208,12 +219,24 @@ type ProbeHostStatus struct {
 
 // ProbeAttemptView 一次探测：打没打得开（按这个域名的期望判）、状态码、失败类别
 type ProbeAttemptView struct {
-	At         string
-	OK         bool
+	At   string
+	Path string // 这次打开的路径
+	OK   bool
+	// Unverified 有回应（4xx）但不知道好不好：不算打得开，也不算失败
+	Unverified bool
 	StatusCode int    // 没收到回应为 0
 	ErrorType  string // 收到回应为空串；否则 dns / connect / tls / timeout / other
 	// Responder 谁回的；没收到回应或没记下回应头为 nil
 	Responder *ProbeResponder
+}
+
+// ProbeCriteria 一个域名打开哪个地址、怎样算没打开
+type ProbeCriteria struct {
+	probe.Target
+	// Configured 有人填过；false = 用的默认值
+	Configured bool
+	// ClientErrorUnverified 现在的 4xx 只说明有应用回应、不知道好不好，不算没打开（没人填过检查地址，也从来没打开成功过）
+	ClientErrorUnverified bool
 }
 
 // ProbeHostEvidence 一个域名最近几次探测与证书（故障链外部一环的证据、AI 读探测结果用，不直接对外）
@@ -222,8 +245,8 @@ type ProbeHostEvidence struct {
 	Attempts []ProbeAttemptView // 新 → 旧
 	Last     *ProbeLast         // 最近一次（耗时分段）；没探测过为 nil
 	Cert     *ProbeCert         // 没拿到证书为 nil
-	// Target 这个域名生效的探测配置（配置过的取库里的，否则默认值）
-	Target probe.Target
+	// Criteria 这个域名打开哪个地址、怎样算没打开
+	Criteria ProbeCriteria
 	// State 现在的状态（ProbeState*，与探测页同一个判断）；ConsecutiveFailures 从最近一次往回连续几次没打开
 	State               string
 	ConsecutiveFailures int

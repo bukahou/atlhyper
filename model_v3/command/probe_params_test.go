@@ -21,6 +21,9 @@ func TestQueryProbesParams_Validate(t *testing.T) {
 		{"最近一次没打开缺 host", QueryProbesParams{SubAction: ProbesLastFailure, TimeWindow: TimeWindow{Since: "1h"}}, false},
 		{"最近一次没打开", QueryProbesParams{SubAction: ProbesLastFailure, Host: "shop.example.com", Expect: "2xx", TimeWindow: TimeWindow{Since: "7d"}}, true},
 		{"最近一次没打开不给期望（按默认）", QueryProbesParams{SubAction: ProbesLastFailure, Host: "shop.example.com"}, true},
+		{"最近一次没打开，4xx 也不算", QueryProbesParams{SubAction: ProbesLastFailure, Host: "shop.example.com", Expect: "2xx_3xx_4xx"}, true},
+		{"第一次打开成功", QueryProbesParams{SubAction: ProbesFirstOpened, TimeWindow: TimeWindow{Since: "192h"}}, true},
+		{"第一次打开成功，回看太长", QueryProbesParams{SubAction: ProbesFirstOpened, TimeWindow: TimeWindow{Since: "193h"}}, false},
 		{"期望不认识", QueryProbesParams{SubAction: ProbesLastFailure, Host: "shop.example.com", Expect: "4xx"}, false},
 	}
 	for _, c := range cases {

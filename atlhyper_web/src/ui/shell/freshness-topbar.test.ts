@@ -41,6 +41,7 @@ function freshness(k8s: Status, extra: { signal: string; status: Status; lastDat
     signals: [{ signal: "k8s", status: k8s, lagSeconds: 0, ...(k8sAt ? { lastDataAt: k8sAt } : {}) }, ...extra.map((x) => ({ lagSeconds: 0, ...x }))],
     collectorHealthy: true,
     earliestAt: null,
+    earliestReason: "",
   };
 }
 const bar = () => renderToStaticMarkup(createElement(Topbar, { onMenu: vi.fn(), onPalette: vi.fn() }));

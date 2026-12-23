@@ -42,14 +42,31 @@ func schemaVersion(t *testing.T, db *sql.DB) int64 {
 	return v
 }
 
-func latestVersion(t *testing.T) int64 {
+// schemaVersions 有迁移的各版，小 → 大。版本号只增、不一定连着（几路同时开发时各自留了号段）
+func schemaVersions(t *testing.T) []int64 {
 	t.Helper()
 	p, err := goose.NewProvider(goose.DialectSQLite3, openTestDB(t), schema.FS)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sources := p.ListSources()
-	return sources[len(sources)-1].Version
+	var out []int64
+	for _, src := range p.ListSources() {
+		out = append(out, src.Version)
+	}
+	return out
+}
+
+func latestVersion(t *testing.T) int64 {
+	t.Helper()
+	vs := schemaVersions(t)
+	return vs[len(vs)-1]
+}
+
+// previousVersion 最新的前一版
+func previousVersion(t *testing.T) int64 {
+	t.Helper()
+	vs := schemaVersions(t)
+	return vs[len(vs)-2]
 }
 
 func scalar(t *testing.T, db *sql.DB, query string, args ...any) string {

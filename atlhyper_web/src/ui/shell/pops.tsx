@@ -19,7 +19,7 @@ import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
 import { silentServicesText } from "./fresh-text";
 import { useNow } from "@/ui/hooks/useNow";
-import { customRangeValue, startsBeforeRetention, uiRangeStore, uiRangeWindow, useUiRangeValue } from "@/ui/hooks/useUiRange";
+import { customRangeValue, startsBeforeEarliest, uiRangeStore, uiRangeWindow, useUiRangeValue } from "@/ui/hooks/useUiRange";
 import { useUiTheme } from "@/ui/theme";
 import { Dot, Seg, UiLink } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";
@@ -141,11 +141,12 @@ export function RangePop({ anchor, onClose }: PopProps) {
     setTo(toLocalInput(new Date(b - days * 86400_000)));
   };
   const valid = from !== "" && to !== "" && new Date(from) < new Date(to);
-  // 开始早于数据还留着的最早时间（后端给）：说清楚前面一截会是空的
+  // 开始早于最早的数据（后端给）：说清楚前面一截会是空的
   const { clusterId } = useCurrentCluster();
   const now = useNow(60_000);
-  const earliestAt = useQuery(signalFreshnessQuery(clusterId)).data?.earliestAt;
-  const beforeRetention = valid && startsBeforeRetention({ kind: "custom", from: new Date(from).toISOString(), to: new Date(to).toISOString() }, earliestAt, now.getTime());
+  const freshness = useQuery(signalFreshnessQuery(clusterId)).data;
+  const earliestAt = freshness?.earliestAt;
+  const beforeEarliest = valid && startsBeforeEarliest({ kind: "custom", from: new Date(from).toISOString(), to: new Date(to).toISOString() }, earliestAt, now.getTime());
   return (
     <Popover anchor={anchor} onClose={onClose}>
       <h3>{s.rangeTitle}</h3>
@@ -157,7 +158,7 @@ export function RangePop({ anchor, onClose }: PopProps) {
         <button type="button" className="chip" onClick={() => shift(1)}>{s.rangeYesterday}</button>
         <button type="button" className="chip" onClick={() => shift(7)}>{s.rangeLastWeek}</button>
       </div>
-      {beforeRetention && earliestAt && <p className="xs mut2">{fill(s.rangeBeforeRetention, { time: shortDateTime(earliestAt, now) })}</p>}
+      {beforeEarliest && earliestAt && <p className="xs mut2">{fill(s.rangeBeforeEarliest[freshness.earliestReason] ?? "", { time: shortDateTime(earliestAt, now) })}</p>}
       <button
         type="button"
         className="btn sm primary"

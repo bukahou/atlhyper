@@ -80,6 +80,22 @@ func TestExternalSections(t *testing.T) {
 	}
 }
 
+// 有回应但不知道好不好的：不标红、写明哪个地址回了什么；为什么一栏只排除「连不上」，不说打得开
+func TestExternal_Unverified(t *testing.T) {
+	ev := &model.ProbeHostEvidence{Attempts: []model.ProbeAttemptView{{Path: "/", Unverified: true, StatusCode: 404}}}
+	win := ProbeWindow{Known: true, Count: 40, Unverified: 40}
+	items := ExternalSections(ev, nil, win)[0].Items
+	if items[0].Text.Code != insight.CodeEvidenceProbeWindowUnverified || items[0].Text.Params["unverified"] != int64(40) || items[0].Tone != model.ToneOK {
+		t.Errorf("这段时间的汇总：%+v", items[0])
+	}
+	if items[1].Text.Code != insight.CodeEvidenceProbeUnverified || items[1].Text.Params["path"] != "/" || items[1].Text.Params["status"] != 404 || items[1].Tone != model.ToneOK {
+		t.Errorf("最近一次：%+v", items[1])
+	}
+	if w := ExternalWhy(&model.ChainLane{}, win); w.Phrase.Code != insight.CodeWhyExternalUnverified || w.Phrase.Params["count"] != int64(40) {
+		t.Errorf("为什么：%+v", w)
+	}
+}
+
 // 外部的「为什么」：有起点照链上的规则；一直打得开 → 排除外部；没有探测结果 → 判断不了
 func TestExternalWhy(t *testing.T) {
 	l := laneOf("external", "", "shop.example.com", model.ChainRoleContext)

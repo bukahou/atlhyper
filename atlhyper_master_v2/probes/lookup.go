@@ -6,19 +6,24 @@ import (
 	"sort"
 	"time"
 
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// EffectiveTarget 一个域名生效的探测配置（调查的上下文写检测目标用）：配置过的取库里的，否则默认值；读不出配置时报错（⛔ 不当成默认值）
-func (s *Service) EffectiveTarget(ctx context.Context, clusterID, host string) (probe.Target, error) {
+// ProbeCriteria 一个域名打开哪个地址、怎样算没打开（调查的上下文写检测目标用）：配置过的取库里的，否则默认值；
+// 读不出配置时报错（⛔ 不当成默认值）
+func (s *Service) ProbeCriteria(ctx context.Context, clusterID, host string) (model.ProbeCriteria, error) {
 	if !validHost(host) {
-		return probe.Target{}, fmt.Errorf("%w：域名不合格", ErrInvalidParams)
+		return model.ProbeCriteria{}, fmt.Errorf("%w：域名不合格", ErrInvalidParams)
 	}
 	stored, err := s.stored(ctx, clusterID)
 	if err != nil {
-		return probe.Target{}, err
+		return model.ProbeCriteria{}, err
 	}
-	return effectiveTarget(host, stored), nil
+	return criteriaOf(s.ruleFor(ctx, clusterID, host, stored)), nil
+}
+
+func criteriaOf(r rule) model.ProbeCriteria {
+	return model.ProbeCriteria{Target: r.target, Configured: r.configured, ClientErrorUnverified: r.verifiedFrom.IsZero()}
 }
 
 // ProbeHostKnown 这个集群认不认得这个域名：在路由里，或配置过（路由删了的旧配置也算）

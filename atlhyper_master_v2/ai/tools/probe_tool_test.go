@@ -23,7 +23,7 @@ type fakeProbes struct {
 
 func (f *fakeProbes) ProbeHost(_ context.Context, _, host string) (*model.ProbeHostEvidence, error) {
 	if f.ev == nil {
-		return &model.ProbeHostEvidence{Host: host, Attempts: []model.ProbeAttemptView{}, Target: probe.DefaultTarget(host), State: model.ProbeStateUnknown}, nil
+		return &model.ProbeHostEvidence{Host: host, Attempts: []model.ProbeAttemptView{}, Criteria: model.ProbeCriteria{Target: probe.DefaultTarget(host)}, State: model.ProbeStateUnknown}, nil
 	}
 	return f.ev, nil
 }
@@ -46,9 +46,10 @@ func probeFixture() *fakeProbes {
 	return &fakeProbes{
 		known: true,
 		ev: &model.ProbeHostEvidence{
-			Host:   "shop.example.com",
-			Target: probe.Target{Host: "shop.example.com", Path: "/healthz", Expect: probe.Expect2xx3xx, IntervalSeconds: 30, FailAfter: 3},
-			State:  model.ProbeStateFailing, ConsecutiveFailures: 1,
+			Host: "shop.example.com",
+			Criteria: model.ProbeCriteria{Configured: true,
+				Target: probe.Target{Host: "shop.example.com", Path: "/healthz", Expect: probe.Expect2xx3xx, IntervalSeconds: 30, FailAfter: 3}},
+			State: model.ProbeStateFailing, ConsecutiveFailures: 1,
 			Attempts: []model.ProbeAttemptView{
 				{At: at(60 * time.Second), OK: false, StatusCode: 503, Responder: &model.ProbeResponder{Server: "gw-a", ContentType: "text/html",
 					ContentTypeMatch: model.ProbeContentTypeDifferent, UsualContentType: "application/json"}},
@@ -188,5 +189,42 @@ func TestQueryProbes_Access(t *testing.T) {
 	}
 	if target := toolkit.CallTarget(`{"host":"shop.example.com","since":"1h"}`); target != "shop.example.com" {
 		t.Errorf("步骤里的对象：%q", target)
+	}
+}
+
+// 没人填过检查地址、从来没打开成功过、首页回 404 的：写明不知道好不好 —— 不算失败，也不进成功比例（全是它时成功比例没有）
+func TestQueryProbes_Unverified(t *testing.T) {
+	read := func(points ...model.ProbeSeriesPoint) map[string]any {
+		t.Helper()
+		p := &fakeProbes{known: true, series: &model.ProbeSeries{Points: points}, ev: &model.ProbeHostEvidence{
+			Host: "shop.example.com", State: model.ProbeStateUnverified,
+			Criteria: model.ProbeCriteria{Target: probe.DefaultTarget("shop.example.com"), ClientErrorUnverified: true},
+			Attempts: []model.ProbeAttemptView{{At: "2026-12-07T02:00:00Z", Path: "/", Unverified: true, StatusCode: 404}},
+			Last:     &model.ProbeLast{At: "2026-12-07T02:00:00Z", StatusCode: 404},
+		}}
+		out, err := execTool(context.Background(), probeRegistry(p), "c1", allowAll, "query_probes", `{"host":"shop.example.com"}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got map[string]any
+		if err := json.Unmarshal([]byte(out), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	all := read(model.ProbeSeriesPoint{At: "2026-12-07T02:00:00Z", Count: 10, Unverified: 10})
+	window, last := all["window"].(map[string]any), all["last"].(map[string]any)
+	if all["state"] != model.ProbeStateUnverified || all["configured"] != false || last["unverified"] != true || last["ok"] != false {
+		t.Errorf("状态与最近一次：%v", all)
+	}
+	if window["failed"] != float64(0) || window["unverified"] != float64(10) || window["successPct"] != nil {
+		t.Errorf("全都不知道好不好时没有成功比例：%v", window)
+	}
+	if b := all["buckets"].([]any)[0].(map[string]any); b["state"] != model.ProbeBarUnverified {
+		t.Errorf("按格的状态：%v", b)
+	}
+	some := read(model.ProbeSeriesPoint{At: "2026-12-07T02:00:00Z", Count: 10, Unverified: 6, Failed: 1})
+	if w := some["window"].(map[string]any); w["successPct"] != float64(75) {
+		t.Errorf("成功比例只算知道好坏的 4 次：%v", w)
 	}
 }

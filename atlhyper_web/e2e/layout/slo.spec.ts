@@ -3,6 +3,7 @@ import { paths } from "@/ui/paths";
 import { sloData } from "../data/slo";
 import { expect, test } from "../support/test";
 
+const probes = sloData["GET /api/v2/probes"];
 const list = sloData["GET /api/v2/slo/domains/v2"];
 const quiet = Array.from({ length: 7 }, (_, i) => ({ ...list.domains[2], domain: `idle-${i}.example.com`, status: "unknown" as const, targetSummary: null, summary: null, errorBudgetRemaining: null }));
 const response = { ...list, domains: [...list.domains, ...quiet] };
@@ -22,4 +23,25 @@ test("选中的入口正好没有请求：一直列着", async ({ page: p, app, 
   backend.on("GET /api/v2/slo/domains/v2", response);
   await app.open(paths.slo("idle-3.example.com"));
   await expect(p.getByRole("button", { name: "idle-3.example.com" })).toBeVisible();
+});
+
+test("有回应但不知道好不好的入口：不标红、说清为什么，点它直接去填这个入口的检查地址", async ({ page: p, app, backend, t }) => {
+  const [first, second] = probes.items;
+  const target = { host: second.host, path: "/", expect: "2xx_3xx", intervalSeconds: 30, failAfter: 3, configured: false, updatedBy: "", updatedAt: "" } as const;
+  backend.on("GET /api/v2/probes", {
+    ...probes,
+    items: [first, { ...second, state: "unverified", tag: "unverified", last: { ...second.last!, statusCode: 404 }, bars: second.bars.map((b) => ({ ...b, state: "unverified" as const })) }],
+  });
+  backend.on("GET /api/v2/probes/config", {
+    items: [{ ...target, host: first.host }, target],
+    options: { expects: ["2xx", "2xx_3xx"], intervalMin: 30, intervalMax: 3600, failAfterMin: 1, failAfterMax: 10 },
+  });
+  await app.open(paths.slo());
+  const u = t.ui.slo.probes.unverified;
+  await expect(p.getByText(u.note.replace("{n}", "1"))).toBeVisible();
+  const row = p.getByRole("table", { name: t.ui.slo.probes.title }).locator(".tr-btn", { hasText: second.host });
+  await expect(row).toContainText(t.ui.slo.probes.tags.unverified);
+  await expect(row.locator(".bars i.crit")).toHaveCount(0);
+  await p.getByRole("button", { name: u.entry.replace("{host}", second.host).replace("{path}", "/").replace("{code}", "404") }).click();
+  await expect(p.getByRole("combobox", { name: t.ui.slo.probes.modal.host })).toHaveValue(second.host);
 });

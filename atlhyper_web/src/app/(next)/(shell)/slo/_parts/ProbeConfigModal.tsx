@@ -22,7 +22,8 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 
 const int = (raw: string): number | null => (/^\d+$/.test(raw.trim()) ? Number(raw.trim()) : null);
 
-export function ProbeConfigModal({ onClose }: { onClose: () => void }) {
+/** initialHost 打开时先选中哪个入口；不给时是第一个 */
+export function ProbeConfigModal({ initialHost = "", onClose }: { initialHost?: string; onClose: () => void }) {
   const { t } = useI18n();
   const m = t.ui.slo.probes.modal;
   const { clusterId } = useCurrentCluster();
@@ -37,15 +38,15 @@ export function ProbeConfigModal({ onClose }: { onClose: () => void }) {
       </Modal>
     );
   }
-  return <ConfigForm list={config.data} clusterId={clusterId} onClose={onClose} />;
+  return <ConfigForm list={config.data} clusterId={clusterId} initialHost={initialHost} onClose={onClose} />;
 }
 
-function ConfigForm({ list, clusterId, onClose }: { list: ProbeConfigList; clusterId: string; onClose: () => void }) {
+function ConfigForm({ list, clusterId, initialHost, onClose }: { list: ProbeConfigList; clusterId: string; initialHost: string; onClose: () => void }) {
   const { t } = useI18n();
   const m = t.ui.slo.probes.modal;
   const now = useNow(60_000);
   const save = useMutation(setProbeConfigMutation());
-  const [host, setHost] = useState(list.items[0]?.host ?? "");
+  const [host, setHost] = useState(() => (list.items.find((it) => it.host === initialHost) ?? list.items[0])?.host ?? "");
   const current = list.items.find((it) => it.host === host) ?? list.items[0];
   const [draft, setDraft] = useState(() => fromView(current));
   const pick = (h: string) => {

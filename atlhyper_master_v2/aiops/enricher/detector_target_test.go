@@ -13,19 +13,20 @@ import (
 )
 
 type fakeProbeTargets struct {
-	target probe.Target
-	err    error
-	asked  []string
+	target     probe.Target
+	unverified bool
+	err        error
+	asked      []string
 }
 
-func (f *fakeProbeTargets) EffectiveTarget(_ context.Context, clusterID, host string) (probe.Target, error) {
+func (f *fakeProbeTargets) ProbeCriteria(_ context.Context, clusterID, host string) (model.ProbeCriteria, error) {
 	f.asked = append(f.asked, clusterID+" "+host)
 	if f.err != nil {
-		return probe.Target{}, f.err
+		return model.ProbeCriteria{}, f.err
 	}
 	t := f.target
 	t.Host = host
-	return t, nil
+	return model.ProbeCriteria{Target: t, ClientErrorUnverified: f.unverified}, nil
 }
 
 func detectorIncident(key, target string) *mockIncidentRepo {
@@ -82,6 +83,19 @@ func TestContextHasDetectorTarget(t *testing.T) {
 	// 截到最后一档也留着：检测目标是这起事件最直接的线索
 	if last := detectorContext(t, repo, targets, len(truncLevels)); !strings.Contains(prompts.BuildBackgroundPrompt(last).User, "shop.example.com") {
 		t.Error("截断时不删检测目标")
+	}
+}
+
+// 没人填过检查地址、从来没打开成功过的：写明 4xx 不算没打开、也不说明正常；填过的不写这句
+func TestDetectorTargetClientErrorUnverified(t *testing.T) {
+	repo := detectorIncident(string(model.DetectorProbeUnreachable), "shop.example.com")
+	const sentence = "4xx 不算没打开，也不说明它正常"
+	if pc := detectorContext(t, repo, &fakeProbeTargets{target: probe.DefaultTarget(""), unverified: true}, 0); !strings.Contains(pc.DetectorTarget, sentence) {
+		t.Errorf("应写明 4xx 怎么算：%s", pc.DetectorTarget)
+	}
+	if pc := detectorContext(t, repo, &fakeProbeTargets{target: probe.DefaultTarget("")}, 0); strings.Contains(pc.DetectorTarget, sentence) ||
+		!strings.Contains(pc.DetectorTarget, "其余状态码与没收到回应都算没打开") {
+		t.Errorf("照旧的口径：%s", pc.DetectorTarget)
 	}
 }
 

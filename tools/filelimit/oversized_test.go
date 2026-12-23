@@ -10,7 +10,7 @@ var oversized = map[string]int{
 	"atlhyper_agent_v2/repository/ch/query/contract.go":         363,
 	"atlhyper_agent_v2/repository/ch/query/genai.go":            413,
 	"atlhyper_agent_v2/repository/ch/query/runtime.go":          444,
-	"atlhyper_agent_v2/repository/interfaces.go":                491,
+	"atlhyper_agent_v2/repository/interfaces.go":                431,
 	"atlhyper_agent_v2/repository/k8s/policy.go":                394,
 	"atlhyper_agent_v2/sdk/impl/k8s/core.go":                    301,
 	"atlhyper_agent_v2/service/snapshot/otel_collector.go":      413,
@@ -59,7 +59,7 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/gateway/routes.go":                      512, // registerRoutes 一个函数 425 行，按路由逐条声明
 	"atlhyper_master_v2/genai/uses.go":                          405,
 	"atlhyper_master_v2/insight/brief.go":                       316,
-	"atlhyper_master_v2/insight/codes.go":                       528,
+	"atlhyper_master_v2/insight/codes.go":                       517,
 	"atlhyper_master_v2/insight/rules_resource.go":              342,
 	"atlhyper_master_v2/insight/rules_services.go":              326,
 	"atlhyper_master_v2/master.go":                              800, // NewMaster 一个函数 642 行，按次序装配各模块
@@ -75,7 +75,6 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/notifier/source/incident.go":            308,
 	"atlhyper_master_v2/notifier/template/alert_renderer.go":    409,
 	"atlhyper_master_v2/postmortem/service.go":                  331,
-	"atlhyper_master_v2/probes/service.go":                      405,
 	"atlhyper_master_v2/profiles/parse.go":                      321,
 	"atlhyper_master_v2/service/interfaces.go":                  423,
 	"atlhyper_master_v2/service/operations/command.go":          364,

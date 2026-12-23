@@ -41,8 +41,9 @@ func tableExists(t *testing.T, db *sql.DB, table string) bool {
 // 种的行按列的类型填（文字 "x"、数字 1），只为证明「有数据时迁移跑得过」，不代表业务上合法的数据
 func TestMigrate_EveryVersionWithData(t *testing.T) {
 	t.Parallel()
-	latest := latestVersion(t)
-	for v := int64(1); v < latest; v++ {
+	versions := schemaVersions(t)
+	latest := versions[len(versions)-1]
+	for _, v := range versions[:len(versions)-1] {
 		t.Run(fmt.Sprintf("from_v%d", v), func(t *testing.T) {
 			t.Parallel()
 			db := openTestDBAt(t, v)

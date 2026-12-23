@@ -36,6 +36,7 @@ type DB struct {
 	HourStats          HourStatsRepository         // 按整点小时算好的统计，接口定义见 interfaces_hour_stats.go
 	ErrorGroups        ErrorGroupRepository        // 错误合并的种类与每一回，接口定义见 interfaces_error_group.go
 	ProbeTarget        ProbeTargetRepository       // 外部探测的配置，接口定义见 interfaces_probe_target.go
+	ProbeOpened        ProbeOpenedRepository       // 每个对外域名第一次打开成功的时刻，接口定义见 interfaces_probe_opened.go
 	// EntryComponents 入口路径上的共用组件（按集群的清单，接口定义见 interfaces_entry_component.go）
 	EntryComponents EntryComponentRepository
 	Cluster         ClusterRepository
@@ -121,6 +122,7 @@ type Dialect interface {
 	NotifySMTP() NotifySMTPDialect
 	NotifyNotice() NotifyNoticeDialect
 	ProbeTarget() ProbeTargetDialect
+	ProbeOpened() ProbeOpenedDialect
 	EntryComponent() EntryComponentDialect
 	NotifyDetector() NotifyDetectorDialect
 	MaintenanceWindow() MaintenanceWindowDialect

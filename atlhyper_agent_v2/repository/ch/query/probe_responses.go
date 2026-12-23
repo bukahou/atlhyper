@@ -5,6 +5,7 @@ package query
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -63,6 +64,47 @@ func (r *probeRepository) LastFailure(ctx context.Context, clusterID, host strin
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("read probe last failure: %w", err)
 	}
+	return out, nil
+}
+
+func buildProbeFirstOpenedQuery(where string, classes int) string {
+	return fmt.Sprintf(`
+		SELECT Attributes['%[1]s'] AS host, min(TimeUnix) AS opened_at
+		FROM otel_metrics_gauge
+		WHERE %[2]s AND Attributes['%[3]s'] IN (%[4]s)
+		GROUP BY host
+		LIMIT %[5]d`,
+		ProbeAttrHost, where, ProbeAttrStatusClass, strings.TrimSuffix(strings.Repeat("?, ", classes), ", "), probeRowLimit)
+}
+
+// FirstOpened 见 ProbeQueryRepository
+func (r *probeRepository) FirstOpened(ctx context.Context, clusterID string, rng repository.ProbeRange) ([]probe.FirstOpened, error) {
+	skips := newScanSkips("probeFirstOpened")
+	defer skips.report()
+	where, args := probeRangeWhere(ProbeMetricStatus, clusterID, rng)
+	classes := probe.SucceededClasses(probe.Expect2xx3xx)
+	for _, c := range classes {
+		args = append(args, c)
+	}
+	rows, err := r.client.Query(ctx, buildProbeFirstOpenedQuery(where, len(classes)), args...)
+	if err != nil {
+		return nil, fmt.Errorf("query probe first opened: %w", err)
+	}
+	defer rows.Close()
+	out := []probe.FirstOpened{}
+	for rows.Next() {
+		var host string
+		var at time.Time
+		if err := rows.Scan(&host, &at); err != nil {
+			skips.add(err)
+			continue
+		}
+		out = append(out, probe.FirstOpened{Host: host, At: at.UTC().Format(time.RFC3339)})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read probe first opened: %w", err)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Host < out[j].Host })
 	return out, nil
 }
 

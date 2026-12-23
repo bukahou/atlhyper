@@ -174,7 +174,7 @@ a.tr:hover{background:var(--raised)}
 .hot{color:var(--fg)!important;font-weight:500!important}
 .bars{display:flex;gap:2px;height:22px;align-items:stretch}
 .bars i{flex:1;border-radius:2px;background:var(--ok);opacity:.55}
-.bars i.warn{background:var(--warn);opacity:1} .bars i.crit{background:var(--crit);opacity:1} .bars i.none{background:var(--fg4);opacity:.5}
+.bars i.warn{background:var(--warn);opacity:1} .bars i.crit{background:var(--crit);opacity:1} .bars i.none{background:var(--fg4);opacity:.5} .bars i.unsure{background:var(--fg3);opacity:.8}
 .meter{display:block;height:5px;border-radius:3px;background:var(--hover);overflow:hidden;min-width:40px}
 .meter u{display:block;height:100%;border-radius:3px;background:var(--series)}
 .meter.warn u{background:var(--warn)} .meter.crit u{background:var(--crit)}

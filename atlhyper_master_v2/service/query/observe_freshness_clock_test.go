@@ -20,7 +20,7 @@ func TestFreshnessItem_FutureTimeIsClockSkew(t *testing.T) {
 		"超前 10 分钟": {10 * time.Minute, model.FreshnessClockSkew},
 		"超前 61 秒":  {61 * time.Second, model.FreshnessClockSkew},
 		"超前 60 秒":  {60 * time.Second, model.FreshnessLive},
-		"正好现在":    {0, model.FreshnessLive},
+		"正好现在":     {0, model.FreshnessLive},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := buildFreshnessItem("metrics", freshnessNow.Add(tc.ahead), freshnessNow, metricsStaleAfter, false)
@@ -53,8 +53,8 @@ func TestFreshness_LogsSilentWhileTracesFlow(t *testing.T) {
 		tracesAt time.Time
 		want     model.FreshnessStatus
 	}{
-		"链路还在来":   {freshnessNow.Add(-20 * time.Second), model.FreshnessSilent},
-		"链路也停了":   {freshnessNow.Add(-time.Hour), model.FreshnessIdle},
+		"链路还在来":  {freshnessNow.Add(-20 * time.Second), model.FreshnessSilent},
+		"链路也停了":  {freshnessNow.Add(-time.Hour), model.FreshnessIdle},
 		"链路从没有过": {time.Time{}, model.FreshnessIdle},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -75,8 +75,8 @@ func TestFreshness_FutureEarliestAtDropped(t *testing.T) {
 		kept  bool
 	}{
 		"超前 1 小时": {time.Hour, false},
-		"超前 61 秒":  {61 * time.Second, false},
-		"超前 60 秒":  {60 * time.Second, true},
+		"超前 61 秒": {61 * time.Second, false},
+		"超前 60 秒": {60 * time.Second, true},
 		"一天前":     {-24 * time.Hour, true},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -85,6 +85,39 @@ func TestFreshness_FutureEarliestAtDropped(t *testing.T) {
 			}}}, freshnessNow, loggap.Baseline{})
 			if (resp.EarliestAt != nil) != tc.kept {
 				t.Errorf("最早时间：%v，应%s", resp.EarliestAt, map[bool]string{true: "给", false: "为 null"}[tc.kept])
+			}
+		})
+	}
+}
+
+// 最早的数据之前为什么没有：离现在快到（那张表自己的）保留期那么久的是过了保留期；差得多的是那时还没有数据（刚装好）；
+// 没设保留期的不会删；旧版 Agent 不报保留期时按默认的 7 天；查不到最早时间时不说原因
+func TestFreshness_EarliestReason(t *testing.T) {
+	days := func(n int64) *int64 { s := n * 24 * 3600; return &s }
+	const day = 24 * time.Hour
+	for name, tc := range map[string]struct {
+		age       time.Duration // 最早的数据离现在多久；0 = 查不到
+		retention *int64
+		want      string
+	}{
+		"刚装好 10 分钟":          {10 * time.Minute, days(7), model.EarliestStarted},
+		"收了 3 天，留 7 天":       {3 * day, days(7), model.EarliestStarted},
+		"收了 3 天，只留 3 天":      {3 * day, days(3), model.EarliestExpired},
+		"顶着 7 天的边界":          {7*day - 30*time.Minute, days(7), model.EarliestExpired},
+		"按天删，比 7 天还多一截":      {7*day + 20*time.Hour, days(7), model.EarliestExpired},
+		"没设保留期":              {400 * day, days(0), model.EarliestStarted},
+		"旧版 Agent，收了 3 天":    {3 * day, nil, model.EarliestStarted},
+		"旧版 Agent，顶着 7 天的边界": {7 * day, nil, model.EarliestExpired},
+		"查不到最早时间":            {0, days(7), ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &cluster.SignalFreshness{MetricsAt: freshnessNow, EarliestRetentionSeconds: tc.retention}
+			if tc.age > 0 {
+				f.EarliestAt = freshnessNow.Add(-tc.age)
+			}
+			resp := freshnessOf(&cluster.ClusterSnapshot{FetchedAt: freshnessNow, OTel: &cluster.OTelSnapshot{Freshness: f}}, freshnessNow, loggap.Baseline{})
+			if resp.EarliestReason != tc.want || (resp.EarliestAt == nil) != (tc.want == "") {
+				t.Errorf("%q（最早 %v），要 %q", resp.EarliestReason, resp.EarliestAt, tc.want)
 			}
 		})
 	}

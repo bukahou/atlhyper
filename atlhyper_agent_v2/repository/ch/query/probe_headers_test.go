@@ -3,11 +3,13 @@ package query
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/model_v3/probe"
 )
 
 // 最近几次带上回应头：记下了的（含回应里没有 Server 头的空串）HeadersKnown = true；
@@ -79,5 +81,30 @@ func TestProbeLastFailure_NewestNotOpened(t *testing.T) {
 	mustExec(t, db, `DELETE FROM fails`)
 	if none, err := (&probeRepository{client: client}).LastFailure(context.Background(), "c1", "shop.example.com", rng, "2xx_3xx"); err != nil || none == nil || len(none) != 0 {
 		t.Errorf("都打开了：%+v %v", none, err)
+	}
+}
+
+// 每个域名第一次打开成功：只按本集群、按打得开的类别（参数化）取最早的时刻；没有打开成功过的域名不在结果里
+func TestProbeFirstOpened(t *testing.T) {
+	db := sqliteDB(t)
+	mustExec(t, db, `CREATE TABLE opened(host TEXT, at DATETIME)`)
+	mustExec(t, db, `INSERT INTO opened VALUES ('shop.example.com', '2026-12-01 00:01:00'), ('api.example.com', '2026-12-01 00:05:00')`)
+	rng := repository.ProbeRange{Since: 8 * 24 * time.Hour}
+	where, _ := probeRangeWhere(ProbeMetricStatus, "c1", rng)
+	q := buildProbeFirstOpenedQuery(where, 2)
+	client := &cannedClient{db: db, canned: map[string]string{q: `SELECT host, at FROM opened ORDER BY host DESC`}}
+	got, err := (&probeRepository{client: client}).FirstOpened(context.Background(), "c1", rng)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []probe.FirstOpened{{Host: "api.example.com", At: "2026-12-01T00:05:00Z"}, {Host: "shop.example.com", At: "2026-12-01T00:01:00Z"}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("按域名排好、最早的时刻：%+v", got)
+	}
+	if args := fmt.Sprint(client.args[q]); !strings.HasSuffix(args, "c1 2xx 3xx]") {
+		t.Errorf("集群与类别参数化：%s", args)
+	}
+	if !strings.Contains(q, "min(TimeUnix)") || !strings.Contains(q, "IN (?, ?)") {
+		t.Errorf("取最早的一次打开成功：%s", q)
 	}
 }
