@@ -30,7 +30,7 @@ export const tracesEn: typeof tracesZh = {
     hint: "Slowest first",
     time: "Time",
     operation: "Endpoint",
-    through: "Through",
+    through: "Path",
     throughText: "{services} {services|service|services} · {spans} {spans|span|spans}",
     duration: "Duration",
     ok: "OK",

@@ -37,7 +37,7 @@ export const askEn: typeof askZh = {
   createFailed: "Couldn’t start this question. Try again later.",
   desc: "Ask in plain words. I look at metrics, traces, logs and Kubernetes events, and give you the conclusion with its evidence.",
   placeholder: "For example “Why is checkout slow?”",
-  followUp: "Ask more, for example “What should I do about it?”",
+  followUp: "Ask a follow-up, for example “What should I do about it?”",
   send: "Send",
   stop: "Stop",
   recent: "Recent investigations",

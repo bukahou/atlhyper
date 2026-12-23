@@ -8,7 +8,7 @@ export const settingsGroupsEn: Pick<Translations, "roles" | "clusterRegistry" | 
     memberDescription: "Guests and newly registered members see the same: the state and shape of the cluster",
     viewerDescription: "Also sees contents: log text, traces, env values and command history, and can ask AI",
     operatorDescription: "Also sees credentials and makes changes: Secret / ConfigMap contents, Pod logs, cluster operations, audit log, AI analysis",
-    adminDescription: "System settings: users (the only way to raise access), AI settings, GitHub connection",
+    adminDescription: "Manages the system: users (the only way to raise someone’s access), AI settings, GitHub connection",
     permissionLabels: {
       "cluster.read": "Cluster overview and resources (env values hidden)",
       "events.read": "Incidents and events",
@@ -94,7 +94,7 @@ export const settingsGroupsEn: Pick<Translations, "roles" | "clusterRegistry" | 
     editTitle: "Edit service account",
     nameHint: "{min}–{max} characters: lowercase letters, digits and hyphens only, starting with a letter. It can’t match any username and can’t be changed later.",
     displayNameHint: "Optional, at most {max} characters",
-    roleHint: "Service accounts go up to Operator. You can change the level at any time, and issued tokens follow right away.",
+    roleHint: "Operator is the highest level a service account can have. You can change the level at any time; tokens already issued follow right away.",
     enabledLabel: "Enabled",
     enabledHint: "When disabled, all tokens of this account stop working right away. They work again once it’s enabled.",
     issueTitle: "Issue access token",
