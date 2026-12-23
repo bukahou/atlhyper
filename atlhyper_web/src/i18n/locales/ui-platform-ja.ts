@@ -32,6 +32,7 @@ export const platformJa = {
     "platform.network.no_target": "{node} には接続を試せる Pod がありません",
     "platform.network.never_connected": "{node}：{since} の Agent 起動以来、その上の Pod に一度も接続できていません。ネットワークポリシーで拒否されているか、ずっと壊れている可能性があります",
     "platform.network.one_namespace": "{node}：接続できない Pod がすべて同じ名前空間にあり、ネットワークポリシーの可能性があります",
+    "platform.network.one_workload": "{node}：接続を試せるアプリが 1 つだけで、それに接続できません。アプリ自体かそのネットワークポリシーの可能性があり、ノードの問題とは限りません",
     "platform.network.blocked": "{from} からはどのノードの Pod にも（同じノードの Pod にも）接続できません。ネットワークポリシーで Agent が拒否されている可能性が高いです",
     "platform.network.single_node": "ノードが 1 台だけのため、対象がありません",
     "platform.disk.ok": "最も遅いのは {node} の {device} で、書き込みは平均 {ms}",

@@ -192,6 +192,8 @@ func unknownNodeRow(c *cluster.PlatformChecks, n cluster.NodeReach) model.Platfo
 		code, params["since"] = model.PlatformNetworkNeverConnected, c.StartedAt.UTC().Format(time.RFC3339)
 	case cluster.PlatformSkipOneNamespace:
 		code = model.PlatformNetworkOneNamespace
+	case cluster.PlatformSkipOneWorkload:
+		code = model.PlatformNetworkOneWorkload
 	}
 	return rowOf(model.PlatformRowNodeNetwork, model.ToneUnknown, code, params)
 }

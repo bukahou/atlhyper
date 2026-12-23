@@ -40,6 +40,8 @@ const (
 	PlatformSkipNeverConnected = "never_connected"
 	// PlatformSkipOneNamespace 连不上的全在同一个命名空间，这个命名空间在别的节点上也没有连得上的：可能是网络策略
 	PlatformSkipOneNamespace = "one_namespace"
+	// PlatformSkipOneWorkload 连不上的只有一个工作负载，它在别的节点上也没有连得上的：可能是它自己、或只对它的网络策略
+	PlatformSkipOneWorkload = "one_workload"
 	// PlatformSkipNoEndpoints 集群里没有要查的那个 Service（default/kubernetes、DNS）或它没有端点
 	PlatformSkipNoEndpoints = "no_endpoints"
 	// PlatformSkipNoClusterDomain 从 /etc/resolv.conf 认不出集群域名（不在集群里跑、或 Pod 不用集群 DNS）

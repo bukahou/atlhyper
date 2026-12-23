@@ -32,6 +32,7 @@ export const platformZh = {
     "platform.network.no_target": "{node} 上没有能拿来试连的 Pod",
     "platform.network.never_connected": "{node}：从 {since} Agent 启动起，一次都没连上过它上面的 Pod；可能是网络策略不让连，也可能一直坏着",
     "platform.network.one_namespace": "{node}：连不上的 Pod 都在同一个命名空间，可能是网络策略",
+    "platform.network.one_workload": "{node}：能拿来试连的只有一个应用，它连不上了；可能是它自己或它的网络策略，不一定是节点",
     "platform.network.blocked": "从 {from} 哪台上的 Pod 都连不上，连自己这台上的也是，多半是网络策略不让 Agent 连",
     "platform.network.single_node": "只有一台节点，没有别的可连",
     "platform.disk.ok": "最慢的是 {node} 的 {device}，写入平均 {ms}",

@@ -50,6 +50,7 @@ const (
 	PlatformNetworkNoTarget        = "platform.network.no_target"        // {node}
 	PlatformNetworkNeverConnected  = "platform.network.never_connected"  // {node, since}：since 是 Agent 开始查的时刻
 	PlatformNetworkOneNamespace    = "platform.network.one_namespace"    // {node}
+	PlatformNetworkOneWorkload     = "platform.network.one_workload"     // {node}：能试的只有一个应用，它连不上了
 	PlatformNetworkBlocked         = "platform.network.blocked"          // {from}：连自己那台上的都连不上
 	PlatformNetworkSingleNode      = "platform.network.single_node"      // {}：只有一台节点，不适用
 
@@ -88,7 +89,7 @@ func PlatformCodes() []string {
 	return []string{
 		PlatformUnknownNoSnapshot, PlatformUnknownOldAgent, PlatformUnknownStarting, PlatformUnknownStale,
 		PlatformNetworkOK, PlatformNetworkPending, PlatformNetworkBroken, PlatformNetworkBrokenMore, PlatformNetworkIsolated, PlatformNetworkNodeUnreachable, PlatformNetworkNodeAway,
-		PlatformNetworkNoTarget, PlatformNetworkNeverConnected, PlatformNetworkOneNamespace, PlatformNetworkBlocked, PlatformNetworkSingleNode,
+		PlatformNetworkNoTarget, PlatformNetworkNeverConnected, PlatformNetworkOneNamespace, PlatformNetworkOneWorkload, PlatformNetworkBlocked, PlatformNetworkSingleNode,
 		PlatformDiskOK, PlatformDiskIdle, PlatformDiskPending, PlatformDiskSlow, PlatformDiskSlowMore, PlatformDiskNoData,
 		PlatformEtcdOK, PlatformEtcdPending, PlatformEtcdFailed, PlatformEtcdSlow, PlatformEtcdAPIUnreachable, PlatformEtcdAPIUnhealthy,
 		PlatformEtcdMajority, PlatformEtcdNodeDown, PlatformEtcdNoEndpoints, PlatformEtcdForbidden, PlatformEtcdNeverAnswered,

@@ -10199,6 +10199,7 @@ components:
       - platform.network.no_target
       - platform.network.never_connected
       - platform.network.one_namespace
+      - platform.network.one_workload
       - platform.network.blocked
       - platform.network.single_node
       - platform.disk.ok

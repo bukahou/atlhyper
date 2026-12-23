@@ -117,6 +117,7 @@ func TestNetwork_UnknownNode(t *testing.T) {
 		cluster.PlatformSkipNoTarget:       model.PlatformNetworkNoTarget,
 		cluster.PlatformSkipNeverConnected: model.PlatformNetworkNeverConnected,
 		cluster.PlatformSkipOneNamespace:   model.PlatformNetworkOneNamespace,
+		cluster.PlatformSkipOneWorkload:    model.PlatformNetworkOneWorkload,
 	} {
 		l := newLab(t, "node-1", "node-1", "node-2", "node-3")
 		snap := l.snapshot()
