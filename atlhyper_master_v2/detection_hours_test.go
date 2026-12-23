@@ -92,7 +92,7 @@ func (w *sceneWorld) before(a *sceneApp, hour time.Time) *trafficHour {
 		scale := float64(time.Hour/pieces) / float64(sceneSlot)
 		busy := 1 + 0.15*(daily(at, a.swing)-1)
 		rate := a.rps * daily(at, a.swing) * math.Exp(0.08*rng.NormFloat64()) * a.rate.at(at, 1)
-		s := a.slot(rng, at, rate*scale, a.fails.at(at, a.failing), busy*a.slower.at(at, 1), nil)
+		s := a.slot(rng, at, rate*scale, a.fails.at(at, a.failing), busy*a.slower.at(at, 1), w.uneven(rng, a, at, a.want))
 		s.logErrors = s.errors + poisson(rng, 0.1*scale) + poisson(rng, a.logErrors.at(at, 0)*sceneSlot.Seconds()*scale)
 		h.add(s)
 	}
