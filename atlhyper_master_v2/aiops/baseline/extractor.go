@@ -408,7 +408,8 @@ type deploymentInfo struct {
 // extractDeploymentImpact Deployment 影响比例异常
 // 当 Deployment 不可用比例 >= 50% 时，为该 Deployment 下的不健康 Pod 注入信号
 func extractDeploymentImpact(snap *cluster.ClusterSnapshot, now int64) []*aiops.AnomalyResult {
-	rsMap := buildRSToDeploymentMap(snap)
+	starting := startingPods(snap, time.Unix(now, 0))
+	rsMap := buildRSToDeploymentMap(snap, starting)
 	if len(rsMap) == 0 {
 		return nil
 	}
@@ -420,8 +421,8 @@ func extractDeploymentImpact(snap *cluster.ClusterSnapshot, now int64) []*aiops.
 		if pod.Summary.OwnerKind != "ReplicaSet" {
 			continue
 		}
-		// 没就绪就是这里的「不健康」：滚动更新中被替换的 Pod 不算
-		if !isPodUnhealthy(pod) || replaced[pod.Summary.Namespace+"/"+pod.Summary.Name] {
+		// 没就绪就是这里的「不健康」：滚动更新中被替换的、还在起的 Pod 不算
+		if podKey := pod.Summary.Namespace + "/" + pod.Summary.Name; !isPodUnhealthy(pod) || replaced[podKey] || starting[podKey] {
 			continue
 		}
 
@@ -453,8 +454,20 @@ func extractDeploymentImpact(snap *cluster.ClusterSnapshot, now int64) []*aiops.
 }
 
 // buildRSToDeploymentMap 构建 "namespace/rsName" -> deploymentInfo 映射
-// 通过 snapshot.ReplicaSets 的 OwnerKind/OwnerName 反向关联 Deployment
-func buildRSToDeploymentMap(snap *cluster.ClusterSnapshot) map[string]*deploymentInfo {
+// 通过 snapshot.ReplicaSets 的 OwnerKind/OwnerName 反向关联 Deployment。还在起的 Pod（starting，startingPods 给出的）不算不可用
+func buildRSToDeploymentMap(snap *cluster.ClusterSnapshot, starting map[string]bool) map[string]*deploymentInfo {
+	startingIn := map[string]int32{} // 「命名空间/ReplicaSet」→ 几个
+	for i := range snap.Pods {
+		if p := &snap.Pods[i].Summary; starting[p.Namespace+"/"+p.Name] {
+			startingIn[p.Namespace+"/"+p.OwnerName]++
+		}
+	}
+	startingOf := map[string]int32{}
+	for i := range snap.ReplicaSets {
+		if rs := &snap.ReplicaSets[i]; rs.OwnerKind == "Deployment" {
+			startingOf[rs.Namespace+"/"+rs.OwnerName] += startingIn[rs.Namespace+"/"+rs.Name]
+		}
+	}
 	// Step 1: 索引 Deployment → deploymentInfo（按 namespace/name）
 	depMap := make(map[string]*deploymentInfo, len(snap.Deployments))
 	for i := range snap.Deployments {
@@ -462,8 +475,8 @@ func buildRSToDeploymentMap(snap *cluster.ClusterSnapshot) map[string]*deploymen
 		if dep.Summary.Replicas <= 0 {
 			continue
 		}
-		ratio := float64(dep.Summary.Replicas-dep.Summary.Ready) / float64(dep.Summary.Replicas)
 		depKey := dep.Summary.Namespace + "/" + dep.Summary.Name
+		ratio := float64(max(dep.Summary.Replicas-dep.Summary.Ready-startingOf[depKey], 0)) / float64(dep.Summary.Replicas)
 		depMap[depKey] = &deploymentInfo{
 			namespace:        dep.Summary.Namespace,
 			name:             dep.Summary.Name,
