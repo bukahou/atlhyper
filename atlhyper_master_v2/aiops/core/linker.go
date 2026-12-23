@@ -93,6 +93,7 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 	entries := e.sm.ActiveIncidents(clusterID)
 	graph = correlator.WithLogSources(graph, e.logSourcesOf(clusterID, entries))
 	members := subjectMembers(graph, subjects)
+	graph = e.tenants.link(clusterID, graph, members)
 	candidates := linkCandidates(entries, members, now)
 	candidates = append(candidates, externalCandidates(e.external.list(clusterID), members)...)
 	// 计划内的中断不当源头、也不挂到别人下面：别的对象的故障挂过去就跟着不通知、不调查了。被连带的对象照常记

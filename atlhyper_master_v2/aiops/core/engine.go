@@ -92,6 +92,8 @@ type engine struct {
 	// 节点不就绪或重启当根因：各节点正在算的那一段；reboots 变更记录器比出来的重启（nil = 只看 Ready 条件）
 	nodeDowns *nodedown.Tracker
 	reboots   NodeReboots
+	// tenants 节点出事时上面有谁（node_tenants.go）
+	tenants nodeTenants
 	// platform 集群底层（节点之间、磁盘、etcd、DNS）的判断；nil = 不看
 	platform platformhealth.Watcher
 	// expected 计划内的中断：哪几起是、判断的来源
@@ -280,6 +282,9 @@ func (e *engine) evaluateSubjects(
 	e.reviewExpectedDetected(clusterID, subjectRisks)
 	now := e.clockNow()
 	e.recordActiveSignals(clusterID, subjectRisks, now)
+	if e.corr != nil {
+		e.tenants.observe(clusterID, e.corr.GetGraph(clusterID), subjects, downs)
+	}
 	round := e.updateLinks(clusterID, subjects, now)
 	e.updateImpacts(clusterID, snap, round, now)
 	e.recordK8sEvents(clusterID, snap, round, now)
