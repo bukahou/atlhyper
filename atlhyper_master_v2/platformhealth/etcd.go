@@ -10,22 +10,24 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// credible 这一条不正常能不能当依据：以前答过；或别的同类答得上（同样的问法、同样的权限）。
+// credible 这几条的不正常能不能当依据：里面有哪一条答过（同样的问法、同样的权限）。
+// Agent 重启后它自己不记得了，主控记得见过的（round.answered）。
 // 从启动起谁都没答过时分不清是坏了还是本来就不让问
-func credible(c cluster.EndpointCheck, all []cluster.EndpointCheck) bool {
-	if c.LastOKAt != nil {
-		return true
-	}
-	for _, other := range all {
-		if other.LastOKAt != nil {
-			return true
-		}
-	}
-	return false
+func (r round) credible(all []cluster.EndpointCheck) bool {
+	return slices.ContainsFunc(all, func(c cluster.EndpointCheck) bool { return c.LastOKAt != nil || r.answered[endpointKey(c)] })
 }
 
-func confirmed(c cluster.EndpointCheck, all []cluster.EndpointCheck) bool {
-	return c.BadStreak >= cluster.PlatformBadRounds && credible(c, all)
+func (r round) confirmed(c cluster.EndpointCheck, all []cluster.EndpointCheck) bool {
+	return c.BadStreak >= cluster.PlatformBadRounds && r.credible(all)
+}
+
+// counting 不正常、还没到算出事的轮数：下不了结论，之前判过的先留着
+func counting(c cluster.EndpointCheck) bool {
+	return c.BadStreak > 0 && c.BadStreak < cluster.PlatformBadRounds
+}
+
+func endpointKey(c cluster.EndpointCheck) string {
+	return c.Kind + "\x00" + c.Namespace + "\x00" + c.Target + "\x00" + c.Node
 }
 
 // judgeEtcd 每个 API server 背后的 etcd：挂在它那台节点上；多数台一起不正常时是严重。
@@ -52,10 +54,13 @@ func judgeEtcd(r round, o outlook) verdict {
 				unreached = &all[i]
 			}
 		// API server 明说 etcd 没过：不用以前答过也信
-		case confirmed(c, all), c.BadStreak >= cluster.PlatformBadRounds && c.ErrorType == cluster.EndpointErrorBadAnswer:
+		case r.confirmed(c, all), c.BadStreak >= cluster.PlatformBadRounds && c.ErrorType == cluster.EndpointErrorBadAnswer:
 			bad = append(bad, c)
-		case c.BadStreak > 0 && c.BadStreak < cluster.PlatformBadRounds && waiting == nil:
-			waiting = &all[i]
+		case counting(c):
+			v.unknownNodes[c.Node] = true
+			if waiting == nil {
+				waiting = &all[i]
+			}
 		}
 	}
 	if len(usable) == 0 {

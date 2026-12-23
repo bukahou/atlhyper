@@ -22,8 +22,8 @@ func judgeDNS(r round, o outlook) verdict {
 		}
 		return verdict{row: unknownRow(key, model.NewPhrase(code, nil)), unknown: true}
 	}
-	d := splitDNS(all, o)
-	v := verdict{unknown: d.unreached > 0}
+	d := splitDNS(r, all, o)
+	v := verdict{unknown: d.unreached > 0 || d.waiting != nil}
 	for _, c := range d.explained {
 		if !o.isolated && !o.broken[c.Node] {
 			continue // 那台不就绪、刚回来或整台连不上：没有它的事件可以挂，只写在页面上
@@ -85,7 +85,7 @@ type dnsSplit struct {
 	unreached int
 }
 
-func splitDNS(all []cluster.EndpointCheck, o outlook) dnsSplit {
+func splitDNS(r round, all []cluster.EndpointCheck, o outlook) dnsSplit {
 	d := dnsSplit{}
 	for i := range all {
 		c := &all[i]
@@ -94,8 +94,8 @@ func splitDNS(all []cluster.EndpointCheck, o outlook) dnsSplit {
 			d.pods++
 		}
 		switch {
-		case !confirmed(*c, all):
-			if c.BadStreak > 0 && c.BadStreak < cluster.PlatformBadRounds && d.waiting == nil {
+		case !r.confirmed(*c, all):
+			if counting(*c) && d.waiting == nil {
 				d.waiting = c
 			}
 		case !pod:

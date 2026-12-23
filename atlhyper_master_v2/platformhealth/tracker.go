@@ -32,6 +32,21 @@ type clusterState struct {
 	ended map[string]endedNode
 	// dnsSubject 见 round.dnsSubject
 	dnsSubject string
+	// answered 见 round.answered；只留现在还在的地址
+	answered map[string]bool
+}
+
+// noteAnswered 记下答过的地址
+func (st *clusterState) noteAnswered(checks *cluster.PlatformChecks) {
+	next := map[string]bool{}
+	for _, list := range [][]cluster.EndpointCheck{checks.Etcd, checks.DNS} {
+		for _, c := range list {
+			if key := endpointKey(c); c.LastOKAt != nil || st.answered[key] {
+				next[key] = true
+			}
+		}
+	}
+	st.answered = next
 }
 
 type faultKey struct{ subject, metric string }
@@ -62,9 +77,12 @@ func (t *Tracker) Observe(clusterID string, snap *cluster.ClusterSnapshot, recov
 		if known := dnsWorkload(snap, snap.Platform.DNS); known != "" {
 			st.dnsSubject = known
 		}
+		if !snap.Platform.CheckedAt.IsZero() { // 刚启动、还没查完第一轮的那份是空的：不拿它去清
+			st.noteAnswered(snap.Platform)
+		}
 	}
 	r := newRound(snap, recovering, now)
-	r.dnsSubject = st.dnsSubject
+	r.dnsSubject, r.answered = st.dnsSubject, st.answered
 	network, etcd, dns := judgeChecks(r)
 	collected := snap.OTel != nil && len(snap.OTel.MetricsNodes) > 0
 	if collected {

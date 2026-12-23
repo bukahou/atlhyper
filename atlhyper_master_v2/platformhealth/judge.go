@@ -23,6 +23,8 @@ type round struct {
 	now        time.Time
 	// dnsSubject 上一次认出的 DNS 工作负载：Pod 列表这一轮没采到时接着用，不换对象
 	dnsSubject string
+	// answered 主控见它答过的 API server 与 DNS 地址（endpointKey）
+	answered map[string]bool
 }
 
 // verdict 一项的判断：页面上的一行、这一轮的不正常
