@@ -51,8 +51,11 @@ type clusterTrack struct {
 	// usual 没有在变差的服务平时的样子：服务键 → 按哪个整点算的
 	usual map[string]*episode
 	// over 过了固定的线、过得不像平时的：对象 → 从什么时候起（usually.go）
-	over    map[string]*overLine
-	resumed []resumed
+	over map[string]*overLine
+	// callsPer 平时一个请求调用几次：[调用方, 被调用方]（upstream.go）
+	callsPer   map[[2]string]float64
+	callsNoted time.Time
+	resumed    []resumed
 }
 
 type resumed struct {
@@ -69,7 +72,7 @@ func NewTracker(reader aiops.ServiceHourReader) *Tracker {
 func (t *Tracker) cluster(id string) *clusterTrack {
 	c := t.clusters[id]
 	if c == nil {
-		c = &clusterTrack{hours: newHourStore(id, t.reader), tracks: map[string]*track{}, usual: map[string]*episode{}, over: map[string]*overLine{}}
+		c = &clusterTrack{hours: newHourStore(id, t.reader), tracks: map[string]*track{}, usual: map[string]*episode{}, over: map[string]*overLine{}, callsPer: map[[2]string]float64{}}
 		t.clusters[id] = c
 	}
 	return c
@@ -145,7 +148,7 @@ func (c *clusterTrack) collect(r Round) {
 	}
 	c.adopt()
 	for key, tr := range c.tracks { // 一小时没有请求、没有错误日志，也没有在变差的：忘掉
-		if !tr.active() && tr.logs == 0 && tr.ring.empty() {
+		if !tr.active() && tr.loss == nil && tr.logs == 0 && tr.ring.empty() {
 			delete(c.tracks, key)
 			delete(c.usual, key)
 		}
@@ -176,7 +179,7 @@ func (c *clusterTrack) adopt() {
 			tr = c.track(one.entity, one.entity)
 		}
 		if tr.kinds[one.kind] == nil {
-			tr.kinds[one.kind] = &episode{since: one.since, lastWorse: one.since, confirmed: true, held: true}
+			tr.kinds[one.kind] = &episode{since: one.since, lastWorse: one.since, confirmed: true, held: true, told: true}
 		}
 	}
 	c.resumed = nil
@@ -244,7 +247,9 @@ func (c *clusterTrack) judge(r Round) {
 			case KindLogs:
 				v = tr.judgeLogs(u, now, r.At)
 			case KindRequests:
-				if v = tr.judgeRequests(u, now, r.At, c.arrivingSince); v.worse && e == nil && c.lossExplained(tr, v, r) {
+				v = tr.judgeRequests(u, now, r.At, c.arrivingSince)
+				tr.noteLoss(v, r.At)
+				if v.worse && e == nil && c.lossExplained(tr, v, r) {
 					v = verdict{}
 				}
 			}
@@ -255,6 +260,7 @@ func (c *clusterTrack) judge(r Round) {
 		}
 	}
 	c.explain(r)
+	c.noteCalls(r)
 }
 
 // findings 现在要报的，按实体与种类排好
@@ -265,6 +271,7 @@ func (c *clusterTrack) findings() []Finding {
 			if e == nil || !e.confirmed || e.quiet || e.explained {
 				continue
 			}
+			e.told = true
 			f := Finding{Entity: tr.entity, Kind: Kind(kind), Since: e.since, Held: e.held || e.easing, Risk: riskFloor, Usual: e.last.usual}
 			if e.last.ok {
 				f.Risk = min(riskTop, riskFloor+(riskTop-riskFloor)*max(e.last.times-1, 0)/3)

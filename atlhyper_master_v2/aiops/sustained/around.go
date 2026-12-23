@@ -72,30 +72,6 @@ func (c *clusterTrack) watchArriving(r Round) {
 	}
 }
 
-// lossExplained 请求少了是有原因的，不是这个服务出了问题：它自己的 Pod 都没就绪（另有事件）、来调用它的那一头出了问题或也少了、
-// 挪到了别的服务、刚发布过之后只少了一部分
-func (c *clusterTrack) lossExplained(tr *track, v verdict, r Round) bool {
-	a := r.Around
-	if a.NoneReady(tr.entity) {
-		return true
-	}
-	if !v.none && a.NewPods(tr.entity, r.At.Add(-Hold-releasedBefore), r.At) {
-		return true
-	}
-	for _, call := range a.Calls {
-		if call.To != tr.entity || call.From == tr.entity {
-			continue
-		}
-		if a.Troubled(call.From) || a.NoneReady(call.From) {
-			return true
-		}
-		if caller := c.byEntity(call.From); caller != nil && caller.kinds[KindRequests] != nil && !caller.kinds[KindRequests].quiet {
-			return true
-		}
-	}
-	return c.moved(tr, r.At)
-}
-
 // moved 少掉的请求有一半以上出现在同一个命名空间里别的服务上（切到了新版本的服务）
 func (c *clusterTrack) moved(tr *track, now time.Time) bool {
 	id, _ := aiops.ParseServiceKey(tr.key)
@@ -138,7 +114,8 @@ func (c *clusterTrack) explain(r Round) {
 			case KindLogs:
 				e.explained = c.loggingCallee(tr, e, r)
 			case KindRequests:
-				e.explained = r.Around.NoneReady(tr.entity) || c.lossExplained(tr, e.last, r)
+				// 说过的不因为后来看出是上游带的就收掉：请求还没回来，收掉会写成已恢复。它会归到上游那一起下面
+				e.explained = !e.told && c.lossExplained(tr, e.last, r) || c.moved(tr, r.At)
 			}
 		}
 	}
