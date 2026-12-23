@@ -34,6 +34,8 @@ var (
 const (
 	obviousFailing = 0.20
 	obviousSlow    = 3.0
+	// briefGood 一直坏着、中间好这么一小会儿的不算断开：反复崩溃的容器每次起来会就绪几秒
+	briefGood = 30 * time.Second
 
 	// calmAfter 故障修好、数据断了又回来之后这么久之内新开的事件不算误报：各种读数看的是最近十五分钟
 	calmAfter = 20 * time.Minute
