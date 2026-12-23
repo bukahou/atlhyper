@@ -194,6 +194,9 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	wait, grouped := bt.enricher.coGroupGate(evt)
 	if wait > 0 {
 		log.Info("自动调查先等：同一时刻同一条检测开的事件可能归成一组", "incident", evt.IncidentID, "wait", wait.String())
+		if evt.Trigger == TriggerStateEscalated {
+			wait += time.Millisecond // 开了马上就升级的，两个等到同一个时刻：开立的先走，查的是哪一种触发不看运气
+		}
 		time.AfterFunc(wait, func() { _ = bt.Submit(evt) }) // 到点时已停止的不再入队（Submit 留痕）
 		return
 	}

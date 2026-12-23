@@ -62,6 +62,8 @@ type engine struct {
 	amounts   windowAmounts      // 入口与日志最近一阵的合计：看是不是在好转（easing.go）
 	// memoryKills 各工作负载上一次因为内存撑满被终止告诉人是什么时候（memory_kill.go）
 	memoryKills memoryKills
+	// outages 各工作负载从什么时候起一个能接请求的副本都没有（all_down.go）
+	outages workloadOutages
 
 	// 事件变化的订阅者（Start 之前注册，之后只读）
 	transitionSubscribers []func(aiops.IncidentTransition)
@@ -261,6 +263,7 @@ func (e *engine) evaluateSubjects(
 	attachServing(subjectRisks, snap)
 	markRelearning(subjectRisks, relearning)
 	overlayNodeDowns(subjectRisks, snap, downs)
+	e.markAllDown(clusterID, snap, subjectRisks, downs, e.clockNow())
 	overlayPlatformFaults(subjectRisks, e.observePlatform(clusterID, snap, downs, e.clockNow()))
 	overlaySustained(subjectRisks, subjects, worse)
 	e.overlayStuckRollouts(clusterID, snap, subjectRisks, e.clockNow())
