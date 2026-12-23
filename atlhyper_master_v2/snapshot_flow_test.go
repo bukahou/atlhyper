@@ -28,6 +28,9 @@ const flowGolden = "testdata/snapshot_flow.golden"
 // 一串录好的快照（三个集群，几天的假时间）走完收快照 → 检测 → 开事件 → 归组 → 通知 → 调查 → 方案的整条路，
 // 引擎发出的每一条变化、发出去的每一条通知、各表的内容、每起事件的详情页都与基准逐条相同
 func TestSnapshotFlow_SameAsRecorded(t *testing.T) {
+	if withoutRace.Rerun(t, "TestSnapshotFlow_SameAsRecorded") {
+		return
+	}
 	local := time.Local
 	time.Local = time.UTC // 结果里的时刻不随机器的时区变
 	defer func() { time.Local = local }()

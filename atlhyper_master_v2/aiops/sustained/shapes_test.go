@@ -5,8 +5,6 @@ import (
 	"math/rand/v2"
 	"testing"
 	"time"
-
-	"AtlHyper/common/norace"
 )
 
 // slowed 在 on 说的时候慢 times 倍
@@ -56,7 +54,7 @@ func sessions(t time.Time) float64 {
 
 // 平时的各种样子，放三天（工作日到周末各一次），一个都不该报
 func TestUsualShapesStayQuiet(t *testing.T) {
-	if norace.Rerun(t, "TestUsualShapesStayQuiet") {
+	if withoutRace.Rerun(t, "TestUsualShapesStayQuiet") {
 		return
 	}
 	never := func(time.Time) bool { return false }

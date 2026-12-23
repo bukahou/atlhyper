@@ -25,6 +25,9 @@ func toldAbout(t *testing.T, name string, play func(p *detectionPlay)) (gap []st
 
 // 断一次说两句：断了、恢复了。主控重启、Agent 重启或失联、断断续续都不多说
 func TestTelemetryGapNotice(t *testing.T) {
+	if withoutRace.Rerun(t, "TestTelemetryGapNotice") {
+		return
+	}
 	for _, tc := range []struct {
 		name string
 		play func(p *detectionPlay)

@@ -5,13 +5,11 @@ import (
 	"math/rand/v2"
 	"testing"
 	"time"
-
-	"AtlHyper/common/norace"
 )
 
 // 各种请求量下的变差：两个小时时开始，看报不报、多久报、好了之后多久不再报
 func TestWorseShapesAreFound(t *testing.T) {
-	if norace.Rerun(t, "TestWorseShapesAreFound") {
+	if withoutRace.Rerun(t, "TestWorseShapesAreFound") {
 		return
 	}
 	begin := simEpoch.Add(simStart)

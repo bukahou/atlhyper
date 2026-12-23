@@ -36,6 +36,9 @@ func onlyIncident(t *testing.T, out detectionOutcome) *openedIncident {
 
 // 事件开着时主控重启、又过了两个小时：还是那一起，没好之前不写已恢复（出事那几个小时的坏值不当平时），修好之后写一次
 func TestSustained_MasterRestartKeepsIncident(t *testing.T) {
+	if withoutRace.Rerun(t, "TestSustained_MasterRestartKeepsIncident") {
+		return
+	}
 	out := playDetection(t, slowCheckout("持续变差：事件开着时主控重启", func(p *detectionPlay) {
 		p.live(25 * time.Minute)
 		p.masterDown(time.Minute)
@@ -52,6 +55,9 @@ func TestSustained_MasterRestartKeepsIncident(t *testing.T) {
 
 // 还没开就重启：从头看，最多晚一个十分钟
 func TestSustained_MasterRestartBeforeOpening(t *testing.T) {
+	if withoutRace.Rerun(t, "TestSustained_MasterRestartBeforeOpening") {
+		return
+	}
 	out := playDetection(t, slowCheckout("持续变差：还没开事件时主控重启", func(p *detectionPlay) {
 		p.live(6 * time.Minute)
 		p.masterDown(time.Minute)
@@ -64,6 +70,9 @@ func TestSustained_MasterRestartBeforeOpening(t *testing.T) {
 
 // 关掉这一项：不开；别的检测照旧
 func TestSustained_SwitchedOff(t *testing.T) {
+	if withoutRace.Rerun(t, "TestSustained_SwitchedOff") {
+		return
+	}
 	out := playDetection(t, slowCheckout("持续变差：开关关着", func(p *detectionPlay) {
 		if _, err := p.detectors.Set(context.Background(), model.DetectorSustained, false); err != nil {
 			t.Error(err)
@@ -78,6 +87,9 @@ func TestSustained_SwitchedOff(t *testing.T) {
 // 发布两分钟后变差：事件从变差那一刻算起，离发布几分钟（事件页「先看这次发布」只看开始前三十分钟）；
 // 服务的事件认得出是哪个工作负载；证据里有现在、前几天与变差之前的数
 func TestSustained_AfterRelease(t *testing.T) {
+	if withoutRace.Rerun(t, "TestSustained_AfterRelease") {
+		return
+	}
 	var started time.Time
 	var usual *aiops.WorseThanUsual
 	sc := detectionScenario{name: "持续变差：发布之后", group: groupFault, usual: shortUsual, play: func(p *detectionPlay) {

@@ -33,7 +33,7 @@ var traceRisks = flag.Bool("risks", false, "打出放的过程中风险最高的
 func TestDetectionScenarios(t *testing.T) {
 	scenarios := detectionScenarios()
 	if norace.Enabled && *onlyScenario == "" {
-		t.Run("score", func(t *testing.T) { norace.Rerun(t, "TestDetectionScenarios") })
+		t.Run("score", func(t *testing.T) { withoutRace.Rerun(t, "TestDetectionScenarios") })
 		scenarios = slices.DeleteFunc(scenarios, func(sc detectionScenario) bool { return !slices.Contains(raceSample, sc.name) })
 		if len(scenarios) != len(raceSample) {
 			t.Errorf("raceSample 里有 %d 个名字，只找到 %d 个情形", len(raceSample), len(scenarios))

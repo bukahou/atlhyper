@@ -12,6 +12,9 @@ import (
 
 // 容器内存撑满被终止、马上又起来了，走完整条路（真的库与各服务）：告诉人一次，24 小时里不每次都发
 func TestMemoryKill_ToldOnce(t *testing.T) {
+	if withoutRace.Rerun(t, "TestMemoryKill_ToldOnce") {
+		return
+	}
 	// kill 第 i 个副本在 at 被终止一次，十秒后又起来
 	kill := func(p *detectionPlay, i int, reason string) {
 		pod := p.w.app("catalog").pods[i]

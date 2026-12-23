@@ -12,6 +12,9 @@ import (
 
 // 发布卡住走完整条路（真的库与各服务）：什么时候告诉人、说了什么、不多发
 func TestStuckRollout_Told(t *testing.T) {
+	if withoutRace.Rerun(t, "TestStuckRollout_Told") {
+		return
+	}
 	neverReadyPod := func(created time.Time) podLife {
 		return losesReady(created.Add(5*time.Second), startsIn(created, 24*time.Hour))
 	}
