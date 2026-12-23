@@ -1,6 +1,7 @@
 import type { IncidentDetailTranslations, IncidentGroupingTranslations } from "@/types/i18n-incident";
 import { signalNameJa, signalPhraseJa } from "./incident-signals";
 import { platformReasonsJa } from "./platform-reasons";
+import { usualReasonsJa, worseJa } from "./worse-than-usual";
 
 /** 事件详情弹窗的日文文案 */
 export const jaIncidentDetail: IncidentDetailTranslations = {
@@ -87,6 +88,8 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   signalPhrase: signalPhraseJa,
   nodeDownReasons: { not_ready: "NotReady", rebooted: "再起動あり" },
   platformReasons: platformReasonsJa,
+  usualReasons: usualReasonsJa,
+  worse: worseJa,
   otherReason: "その他の理由",
   jobFailureReasons: {
     BackoffLimitExceeded: "再試行の回数を使い切った",

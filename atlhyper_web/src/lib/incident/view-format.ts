@@ -32,6 +32,8 @@ export interface ReasonTexts {
   nodeDownReasons?: Record<string, string>;
   /** 集群底层各项的原因 */
   platformReasons?: Record<string, string>;
+  /** 「持续变差」的原因：比平时高很多、一个请求都没有 */
+  usualReasons?: Record<string, string>;
   /** 有码表的信号（容器、Job、节点）里没登记的原因码的通用说法（⛔ 不露原码）；不给时原样 */
   otherReason?: string;
 }
@@ -53,6 +55,11 @@ export function signalReasonText(signal: IncidentSignal, reason: string, texts: 
       return texts.podReasons?.[reason] ?? texts.otherReason ?? reason;
     case "k8s_event":
       return texts.eventReasons?.[reason] ?? reason;
+    case "apm_errors":
+    case "apm_latency":
+    case "log_errors":
+    case "request_drop":
+      return texts.usualReasons?.[reason] ?? texts.otherReason ?? reason;
     case "job_failed":
       return texts.jobReasons?.[reason] ?? texts.otherReason ?? reason;
     case "node_down":
@@ -223,6 +230,7 @@ type EvidenceTone = "red" | "amber" | "gray";
 const EVIDENCE_TONES: Record<IncidentSignal, EvidenceTone> = {
   container_crash: "red",
   workload_unavailable: "red",
+  request_drop: "red",
   job_failed: "red",
   not_ready: "red",
   node_pressure: "red",

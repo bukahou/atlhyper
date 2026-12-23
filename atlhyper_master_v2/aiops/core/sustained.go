@@ -56,7 +56,7 @@ func overlaySustained(subjectRisks map[string]*aiops.SubjectRisk, subjects map[s
 		}
 		usual := f.Usual
 		raiseSubject(subjectRisks, key, raised{risk: f.Risk, confirmed: min(f.Risk, sustainedOpensAt), since: f.Since, held: f.Held,
-			signal: aiops.RiskSignal{Metric: f.Kind.Metric(), Score: f.Risk, Detail: f.Detail, ModelDetail: f.ModelDetail, Usual: &usual}})
+			signal: aiops.RiskSignal{Metric: f.Kind.Metric(), Score: f.Risk, Detail: f.Detail, ModelDetail: f.ModelDetail, Reason: f.Reason, Usual: &usual}})
 	}
 }
 
@@ -64,14 +64,17 @@ func overlaySustained(subjectRisks map[string]*aiops.SubjectRisk, subjects map[s
 func (e *engine) cacheAnomalies(clusterID string, results []*aiops.AnomalyResult, worse []sustained.Finding) {
 	all := slices.Clip(results)
 	for _, f := range worse {
-		baseline := 0.0
+		baseline, now := 0.0, 0.0
+		if f.Usual.Now != nil {
+			now = *f.Usual.Now
+		}
 		for _, v := range []*float64{f.Usual.SameTime, f.Usual.Earlier} {
 			if v != nil {
 				baseline = max(baseline, *v)
 			}
 		}
-		all = append(all, &aiops.AnomalyResult{EntityKey: f.Entity, MetricName: f.Kind.Metric(), CurrentValue: f.Usual.Now, Baseline: baseline, Score: f.Risk,
-			IsAnomaly: true, DetectedAt: f.Since.Unix(), Detail: f.Detail, ModelDetail: f.ModelDetail})
+		all = append(all, &aiops.AnomalyResult{EntityKey: f.Entity, MetricName: f.Kind.Metric(), CurrentValue: now, Baseline: baseline, Score: f.Risk,
+			IsAnomaly: true, DetectedAt: f.Since.Unix(), Detail: f.Detail, ModelDetail: f.ModelDetail, Reason: f.Reason})
 	}
 	e.anomalyMu.Lock()
 	defer e.anomalyMu.Unlock()

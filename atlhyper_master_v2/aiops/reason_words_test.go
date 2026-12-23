@@ -79,6 +79,20 @@ func TestPlatformReasonWords_SameAsPageWording(t *testing.T) {
 	}
 }
 
+// 「持续变差」的原因说法也与页面同一份（worse-than-usual.ts）
+func TestUsualReasonWords_SameAsPageWording(t *testing.T) {
+	raw, err := os.ReadFile("../../atlhyper_web/src/i18n/locales/worse-than-usual.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	zh, ja, en := tsRecord(t, string(raw), "usualReasonsZh"), tsRecord(t, string(raw), "usualReasonsJa"), tsRecord(t, string(raw), "usualReasonsEn")
+	for _, code := range []string{aiops.ReasonAboveUsual, aiops.ReasonNoRequests, aiops.ReasonFewRequests} {
+		if words := aiops.ReasonWords(aiops.SignalRequestDrop, code); zh[code] != words || ja[code] == "" || en[code] == "" {
+			t.Errorf("%s：页面「%s」「%s」「%s」、后端「%s」", code, zh[code], ja[code], en[code], words)
+		}
+	}
+}
+
 var tsEntry = regexp.MustCompile(`^\s*([A-Za-z_]+):\s*"([^"]*)",?\s*$`)
 
 // tsRecord 读语言文件里一个 Record<string, string> 常量的各条（每行一条）

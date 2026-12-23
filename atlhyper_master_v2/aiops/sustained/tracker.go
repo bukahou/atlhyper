@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -30,6 +29,7 @@ type Finding struct {
 	// Held 这一轮判不了（没有新数据），接着用上一次的
 	Held   bool
 	Usual  aiops.WorseThanUsual
+	Reason string // 原因码（aiops.Reason*）
 	Detail string
 	// ModelDetail 交给模型的：同样的数，写明怎么比的
 	ModelDetail string
@@ -252,10 +252,11 @@ func (c *clusterTrack) findings() []Finding {
 			if e.last.ok {
 				f.Risk = min(riskTop, riskFloor+(riskTop-riskFloor)*max(e.last.times-1, 0)/3)
 			}
-			if f.Usual.Since = e.since; f.Kind == KindErrors && f.Usual.Now >= ManyErrorsPercent {
+			f.Usual.Unit, f.Usual.Since = unitOfKind[kind], e.since // 重启后还没重新判过的没有数，只说从什么时候起
+			if f.Kind == KindErrors && f.Usual.Now != nil && *f.Usual.Now >= ManyErrorsPercent {
 				f.Risk = riskHigh
 			}
-			f.Detail, f.ModelDetail = describe(f, e.last.ok)
+			describe(&f)
 			out = append(out, f)
 		}
 	}
@@ -263,6 +264,3 @@ func (c *clusterTrack) findings() []Finding {
 	raiseTogether(out)
 	return out
 }
-
-// windowOf 快照里的服务统计看多久（说明里写）
-const windowOf = apm.SnapshotWindow

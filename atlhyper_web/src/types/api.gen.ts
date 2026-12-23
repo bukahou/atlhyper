@@ -5135,7 +5135,7 @@ export interface components {
         };
         AIOpsIncidentEvidence: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "job_failed" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "alert_condition" | "runtime" | "job_failed" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
             reason: string;
             affectedMembers: number;
             /** @description 最近一次的原文；signal = alert_condition 且看的人没有 notify.manage 时为空串（原文带条件名与阈值） */
@@ -5144,10 +5144,29 @@ export interface components {
             lastSeen: string;
             hits: number;
             maxScore: number;
+            /** @description 「比平时差」的那几个数（持续变差的证据）；别的证据为 null */
+            usual: components["schemas"]["AIOpsWorseThanUsual"] | null;
+        };
+        AIOpsWorseThanUsual: {
+            /**
+             * @description ms P95 毫秒；percent 错误率（百分数）；per_minute 每分钟请求数；per_5m 每 5 分钟的错误日志条数
+             * @enum {string}
+             */
+            unit: "ms" | "percent" | "per_minute" | "per_5m";
+            /** @description 最近一次的数；主控刚重启、还没重新读到时为 null */
+            now: number | null;
+            /** @description 前几天这个时候：请求数取平时低的，其余取最高的；没有前几天可比时为 null */
+            sameTime: number | null;
+            /** @description 前几天里有几天可比 */
+            days: number;
+            /** @description 变差之前的几个小时里；那时候请求太少、比不了时为 null */
+            earlier: number | null;
+            /** @description 从什么时候起比平时差（RFC 3339，UTC） */
+            since: string;
         };
         AIOpsIncidentHeadline: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "job_failed" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "alert_condition" | "runtime" | "job_failed" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
             reason: string;
             affectedMembers: number;
             totalMembers: number;

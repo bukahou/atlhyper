@@ -24,7 +24,7 @@ type DetectorReason = NonNullable<components["schemas"]["DetectorParams"]["reaso
 const NO_IMPACT: IncidentImpact = { desiredReplicas: null, availableReplicas: null, restartedPods: null, restartsTotal: null, restartWindowSeconds: 86400 };
 const ALL_SIGNALS: IncidentSignal[] = [
   "container_crash", "workload_unavailable", "k8s_event", "restarts", "not_ready", "resource",
-  "node_pressure", "apm_errors", "apm_latency", "log_errors", "alert_condition", "runtime", "job_failed", "other",
+  "node_pressure", "apm_errors", "apm_latency", "log_errors", "request_drop", "alert_condition", "runtime", "job_failed", "other",
 ];
 
 

@@ -11583,11 +11583,11 @@ components:
     AIOpsIncidentEvidence:
       type: object
       additionalProperties: false
-      required: [signal, reason, affectedMembers, detail, firstSeen, lastSeen, hits, maxScore]
+      required: [signal, reason, affectedMembers, detail, firstSeen, lastSeen, hits, maxScore, usual]
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, runtime, job_failed, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, alert_condition, runtime, job_failed, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
         reason:
           type: string
         affectedMembers:
@@ -11603,6 +11603,38 @@ components:
           type: integer
         maxScore:
           type: number
+        usual:
+          nullable: true
+          description: 「比平时差」的那几个数（持续变差的证据）；别的证据为 null
+          allOf:
+            - $ref: "#/components/schemas/AIOpsWorseThanUsual"
+    AIOpsWorseThanUsual:
+      type: object
+      additionalProperties: false
+      required: [unit, now, sameTime, days, earlier, since]
+      properties:
+        unit:
+          type: string
+          enum: [ms, percent, per_minute, per_5m]
+          description: ms P95 毫秒；percent 错误率（百分数）；per_minute 每分钟请求数；per_5m 每 5 分钟的错误日志条数
+        now:
+          type: number
+          nullable: true
+          description: 最近一次的数；主控刚重启、还没重新读到时为 null
+        sameTime:
+          type: number
+          nullable: true
+          description: 前几天这个时候：请求数取平时低的，其余取最高的；没有前几天可比时为 null
+        days:
+          type: integer
+          description: 前几天里有几天可比
+        earlier:
+          type: number
+          nullable: true
+          description: 变差之前的几个小时里；那时候请求太少、比不了时为 null
+        since:
+          type: string
+          description: 从什么时候起比平时差（RFC 3339，UTC）
     AIOpsIncidentHeadline:
       type: object
       additionalProperties: false
@@ -11610,7 +11642,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, runtime, job_failed, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, alert_condition, runtime, job_failed, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
         reason:
           type: string
         affectedMembers:

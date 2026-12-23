@@ -27,6 +27,10 @@ func SignalOf(metric string) string {
 		return aiops.SignalContainerCrash
 	case metric == "job_failed":
 		return aiops.SignalJobFailed
+	case metric == aiops.MetricSustainedRequestDrop:
+		return aiops.SignalRequestDrop
+	case metric == aiops.MetricSustainedErrorLogs:
+		return aiops.SignalLogErrors
 	case metric == aiops.MetricNodeDown:
 		return aiops.SignalNodeDown
 	case metric == aiops.MetricPodNetwork:
@@ -101,6 +105,7 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 		evidence aiops.IncidentEvidence
 		members  map[string]bool
 		reason   string // 最近一条记录单独给的原因码
+		worse    string // 「比平时差」那一条的原因码
 	}
 	groups := map[string]*group{}
 	var order []string
@@ -124,6 +129,10 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 			order = append(order, key)
 		}
 		e := &g.evidence
+		if usual := aiops.ParseWorseThanUsual(s.UsualJSON); usual != nil && (e.Usual == nil || usual.Since.Before(e.Usual.Since)) {
+			e.Usual = usual // 同一类里既有「比平时差」又有硬线的：几个数与原因都留着；几个成员都有的取最早开始的
+			g.worse = s.Reason
+		}
 		g.members[s.EntityKey] = true
 		e.Hits += s.Hits
 		if s.MaxScore > e.MaxScore {
@@ -149,6 +158,8 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 		}
 		switch {
 		case e.Signal == aiops.SignalAlertCondition:
+		case e.Usual != nil:
+			e.Reason = g.worse
 		case g.reason != "":
 			e.Reason = g.reason
 		default:

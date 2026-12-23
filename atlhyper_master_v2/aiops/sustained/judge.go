@@ -109,7 +109,7 @@ func (t *track) judgeErrors(u *usual, now recentTraffic) verdict {
 	most := u.mostInHour(func(h *hourOf) float64 { return float64(h.stats.Errors) })
 	return verdict{ok: true, worse: rate >= line, near: rate <= max(MinErrorPercent/200.0, 2*high), share: rate, badPerSecond: failed / now.seconds, hold: hold,
 		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*most*grown) }, extra: max(rate-high, 0), times: rate / line,
-		usual: aiops.WorseThanUsual{Unit: aiops.UsualPercent, Now: rate * 100, SameTime: percentOf(peak.sameTime), Earlier: percentOf(peak.earlier), Days: peak.days}}
+		usual: aiops.WorseThanUsual{Unit: aiops.UsualPercent, Now: ptr(rate * 100), SameTime: percentOf(peak.sameTime), Earlier: percentOf(peak.earlier), Days: peak.days}}
 }
 
 // judgeLatency 延迟：比「平时 P95 的几倍」还慢的请求占到 5%，就是 P95 到了那么多倍
@@ -133,7 +133,7 @@ func (t *track) judgeLatency(u *usual, now recentTraffic) verdict {
 	return verdict{ok: true, worse: slow >= slowShare, near: share(max(1.2*math.Sqrt(grown)*high, high+MinSlowerMs/2)) <= slowShare, share: slow, badPerSecond: slow * now.n / now.seconds, hold: hold,
 		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*grown*u.slowerInHour(line)) }, times: last.p95 / line,
 		extra: max(t.amountOfTime(now)-peak.peak.meanMs(), 0),
-		usual: aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: last.p95, SameTime: peak.sameTime, Earlier: peak.earlier, Days: peak.days}}
+		usual: aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: ptr(last.p95), SameTime: peak.sameTime, Earlier: peak.earlier, Days: peak.days}}
 }
 
 // amountOfTime 现在平均一个请求多少毫秒
@@ -158,7 +158,7 @@ func (t *track) judgeLogs(u *usual, now recentTraffic, at time.Time) verdict {
 	most := u.mostInHour(func(h *hourOf) float64 { return h.logs })
 	return verdict{ok: true, worse: t.logs >= line, near: t.logs <= max(MinErrorLogs/2, 2*high*grown), share: t.logs, badPerSecond: t.logs / recentSpan.Seconds(), hold: hold,
 		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*most*grown) }, times: t.logs / line,
-		usual: aiops.WorseThanUsual{Unit: aiops.UsualPer5Min, Now: t.logs, SameTime: peak.sameTime, Earlier: peak.earlier, Days: peak.days}}
+		usual: aiops.WorseThanUsual{Unit: aiops.UsualPer5Min, Now: ptr(t.logs), SameTime: peak.sameTime, Earlier: peak.earlier, Days: peak.days}}
 }
 
 // judgeRequests 请求少了：归零，或只剩不到两成。平时按低的算（quietest、before 里低的那个）；前几天不够多时不判
@@ -170,7 +170,7 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at time.Time) verdict
 	}
 	low := min(sameTime, before)
 	v := verdict{ok: true, hold: Hold, enough: func(float64) bool { return true },
-		usual: aiops.WorseThanUsual{Unit: aiops.UsualPerMinute, Now: now.perSecond * 60, SameTime: ptr(sameTime * 60), Earlier: ptr(before * 60), Days: days}}
+		usual: aiops.WorseThanUsual{Unit: aiops.UsualPerMinute, Now: ptr(now.perSecond * 60), SameTime: ptr(sameTime * 60), Earlier: ptr(before * 60), Days: days}}
 	if low*float64(time.Hour/time.Second) < minExpected || !u.even() { // 这时候平时也没什么人用，或一直是忽多忽少的
 		v.near = true
 		return v
@@ -187,7 +187,7 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at time.Time) verdict
 			wait = max(NoRequestFor, gapTimes*gap)
 		}
 		if none >= wait {
-			v.worse, v.share, v.times, v.hold, v.since, v.usual.Now = true, 1, 3, 0, last, 0
+			v.worse, v.share, v.times, v.hold, v.since, v.usual.Now = true, 1, 3, 0, last, ptr(0)
 			return v
 		}
 	}
@@ -198,7 +198,7 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at time.Time) verdict
 	v.share, v.times, v.near = 1-left, 1+(1-left), left >= 0.5
 	v.worse = left <= RequestsLeftPercent/100.0 && low*recentSpan.Seconds() >= minExpectedLeft
 	if v.worse {
-		v.usual.Now = left * low * 60
+		v.usual.Now = ptr(left * low * 60)
 	}
 	return v
 }
