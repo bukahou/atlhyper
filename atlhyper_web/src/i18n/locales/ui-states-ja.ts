@@ -77,6 +77,8 @@ export const statesJa: typeof statesZh = {
     detailMissingSince: "今回はこの種類を収集できませんでした（最後に収集できたのは {time}）。このオブジェクトが無くなったという意味ではありません",
     countReused: "前回の値",
     withReason: "{base}。{reason}",
+    // 空状态的说法后面补上是哪一次采到的（{base}：那一类自己的空状态，{note}：上面几句）
+    emptyWithNote: "{base}（{note}）",
     reasons: {
       no_permission: "Agent にこの種類を読む権限がありません",
       agent_silent: "Agent から長い間データが届いていません",

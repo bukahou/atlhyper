@@ -14,7 +14,7 @@ const PLURAL = /\{(\w+)\|([^|{}]*)\|([^|{}]*)\}/g;
 type Params = Record<string, string | number>;
 
 /** 把「{n|单数|复数}」换成其中一个词；没给这个参数时原样保留 */
-function pickPlural(template: string, params: Params): string {
+export function pickPlural(template: string, params: Params): string {
   return template.replace(PLURAL, (whole: string, key: string, one: string, other: string) =>
     key in params ? (String(params[key]) === "1" ? one : other) : whole,
   );

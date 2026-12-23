@@ -96,6 +96,8 @@ export const errorsJa: typeof errorsZh = {
       moments: { changed: "この行の最後の変更", live: "リリースで稼働開始", first_seen: "最初のエラー", episode: "今回の始まり" },
       momentsBefore: { changed: "この行の最後の変更", live: "この時点で稼働済み", first_seen: "最初のエラー（実際はさらに前）", episode: "今回の始まり" },
       functionOnly: "この関数だということまでしか分からず、行は分かりません。",
+      /** 说不清新旧时，几条理由之间的分隔 */
+      reasonSep: "；",
     },
     miss: {
       title: "どの行かは特定できませんでした",
@@ -109,6 +111,9 @@ export const errorsJa: typeof errorsZh = {
         retry_later: "GitHub を一時的に読めません（レート制限またはエラー）。",
         "": "",
       },
+      /** 没有上面那几句可用时，把后端给的几条理由连成一句 */
+      reasons: "{list}。",
+      reasonSep: "；",
       how: {
         record_exception: "行まで特定するには：アプリが例外をトレースに記録するようにします（OpenTelemetry の exception イベントに exception.stacktrace を付ける）。",
         stack_format: "行まで特定するには：exception.stacktrace を言語ランタイムの元の書式のままにします（Go、Java、Python、Node に対応）。",

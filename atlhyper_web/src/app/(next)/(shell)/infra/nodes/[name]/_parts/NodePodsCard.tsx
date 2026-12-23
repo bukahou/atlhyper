@@ -62,7 +62,7 @@ export function NodePodsCard({ clusterId, name, counts }: { clusterId: string; n
       className="c8"
     >
       {/* 整份快照旧了也在 collection 里（agent_silent），不再另挂 K8s 新鲜度 */}
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.pods.length + d.finished.length === 0} empty={collectionEmpty(view, s.empty)}>
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.pods.length + d.finished.length === 0} empty={collectionEmpty(view, s.empty, t.ui.states.collection.emptyWithNote)}>
         {(d) => (
           <CollectedBody view={view}>
             <Table

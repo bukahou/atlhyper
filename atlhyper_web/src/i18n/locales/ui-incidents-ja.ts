@@ -253,7 +253,7 @@ export const incidentsJa: typeof incidentsZh = {
       rollback_image: "{target} の {container} を前回のイメージ {image} に戻す",
       rollback_pending: "{target} の {container} を前回のイメージに戻す",
       capture_profile: "{service} の{kind}プロファイルを 1 回取得する",
-      item: "{key}{part}を {value} に",
+      item: "{key}{part}を {value} に", itemSep: "、",
       parts: { requests: "要求", limits: "上限" },
       keys: { cpu: "CPU ", memory: "メモリ" },
     },
@@ -302,7 +302,7 @@ export const incidentsJa: typeof incidentsZh = {
       "service.p99_ms": "{service} の P99 レイテンシが普段の範囲に戻る（≤ {v} ミリ秒、普段は約 {base} ミリ秒）",
       "service.error_rate": "{service} のエラー率が普段の範囲に戻る（≤ {v}、普段は約 {base}）",
     },
-    minSamples: "判定期間のリクエストが {n} 件未満なら「データ不足」とし、元に戻さない",
+    minSamples: "判定期間のリクエストが {n} 件未満なら「データ不足」とし、元に戻さない", criteriaSep: "、",
     unmet: {
       lead: "達成と判定できなかった条件：{list}。",
       sep: "、",
@@ -474,7 +474,7 @@ export const incidentsJa: typeof incidentsZh = {
     draftingToast: "下書きを開始しました",
     failed: "失敗しました",
     errors: { postmortem_state: "インシデントがまだ回復していないか、すでに確定済みです", drafting: "下書き中です。完了をお待ちください", invalid_params: "内容が正しくありません。長さと件数を確認してください", not_found: "ポストモーテムが利用できません" } as Record<string, string>,
-    md: { title: "ポストモーテム：{subject}", incident: "インシデント {id}、{severity}、{started} 開始", times: "4 つの時間", drafted: "{model} が下書き" },
+    md: { title: "ポストモーテム：{subject}", incident: "インシデント {id}、{severity}、{started} 開始", times: "4 つの時間", drafted: "{model} が下書き", line: "{label}：{value}", note: "（{text}）", owner: "（{label}：{name}）" },
   },
   owner: {
     label: "担当者",

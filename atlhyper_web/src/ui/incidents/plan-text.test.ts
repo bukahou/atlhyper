@@ -10,6 +10,7 @@ const copy = {
   rollback_pending: "把 {target} 的 {container} 回到上一次的镜像",
   capture_profile: "抓一次 {service} 的{kind}剖析",
   item: "{part}{key}改成 {value}",
+  itemSep: "、",
   parts: { requests: "请求", limits: "上限" },
   keys: { cpu: " CPU ", memory: "内存" },
 };
