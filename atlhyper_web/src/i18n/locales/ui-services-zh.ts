@@ -44,7 +44,7 @@ export const servicesZh = {
     none: "没对上 K8s 对象",
     basis: { pod: "按数据带的 Pod 认出", workload: "按数据带的工作负载名认出", name: "按同名的 Service 或工作负载认出" } satisfies Record<NonNullable<Schemas["ServiceRow"]["k8s"]>["basis"], string> as Record<NonNullable<Schemas["ServiceRow"]["k8s"]>["basis"], string>,
   },
-  cols: { service: "服务", namespace: "命名空间", env: "环境", rps: "请求量", error: "错误率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
+  cols: { status: "状态", service: "服务", namespace: "命名空间", env: "环境", rps: "请求量", error: "错误率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "变慢", affected: "受波及", ok: "正常", unknown: "未知", errors_over_target: "错误率超过目标", slow_over_target: "P95 超过目标" } as Record<string, string>,
   root: "源头",
   units: { perSec: "{n}/秒", ms: "{n} 毫秒", s: "{n} 秒" },

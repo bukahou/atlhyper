@@ -217,7 +217,7 @@ export function HomeIncidents({ clusterId }: { clusterId: string }) {
                 <Dot tone={live ? (SEVERITY_TONE[x.severity] ?? "") : ""} />
                 <b>{x.subjectName}</b>
                 <span>
-                  {shortDateTime(x.lastActiveAt, now)} · {x.clearing ? t.ui.incidents.stateClearing : fill(live ? h.ongoing : h.recovered, { d: dur })}
+                  {shortDateTime(x.lastActiveAt, now)} · {x.clearing ? t.ui.incidents.stateClearing : x.endUnknown ? t.ui.incidents.stateLost : fill(live ? h.ongoing : h.recovered, { d: dur })}
                 </span>
               </UiLink>
             );

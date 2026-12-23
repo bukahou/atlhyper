@@ -36,7 +36,7 @@ export const servicesEn: typeof servicesZh = {
     none: "No matching K8s object",
     basis: { pod: "Matched by the Pod in its data", workload: "Matched by the workload name in its data", name: "Matched by a Service or workload with the same name" },
   },
-  cols: { service: "Service", namespace: "Namespace", env: "Environment", rps: "Requests", error: "Error rate", p50: "P50", p95: "P95", p99: "P99", pods: "Pods" },
+  cols: { status: "Status", service: "Service", namespace: "Namespace", env: "Environment", rps: "Requests", error: "Error rate", p50: "P50", p95: "P95", p99: "P99", pods: "Pods" },
   status: { slow: "Slow", affected: "Affected", ok: "OK", unknown: "Unknown", errors_over_target: "Error rate over target", slow_over_target: "P95 over target" },
   root: "Source",
   units: { perSec: "{n}/s", ms: "{n} ms", s: "{n} s" },
