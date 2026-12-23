@@ -16,7 +16,7 @@ import (
 const (
 	ingressErrorMetric   = "error_rate"
 	ingressLatencyMetric = "avg_latency"
-	logSpikeMetric       = "log_error_spike"
+	logSpikeMetric       = aiops.MetricLogErrorSpike
 )
 
 // windowAmounts 各集群入口的失败数与耗时合计、错误日志条数（都是最近 5 分钟的），最近十分钟的各份

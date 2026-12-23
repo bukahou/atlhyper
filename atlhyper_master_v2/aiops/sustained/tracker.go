@@ -48,7 +48,9 @@ type clusterTrack struct {
 	// arrivingSince 链路数据从什么时候起一直在往里来；现在没在来为零
 	arrivingSince time.Time
 	// usual 没有在变差的服务平时的样子：服务键 → 按哪个整点算的
-	usual   map[string]*episode
+	usual map[string]*episode
+	// over 过了固定的线、过得不像平时的：对象 → 从什么时候起（usually.go）
+	over    map[string]*overLine
 	resumed []resumed
 }
 
@@ -66,7 +68,7 @@ func NewTracker(reader aiops.ServiceHourReader) *Tracker {
 func (t *Tracker) cluster(id string) *clusterTrack {
 	c := t.clusters[id]
 	if c == nil {
-		c = &clusterTrack{hours: newHourStore(id, t.reader), tracks: map[string]*track{}, usual: map[string]*episode{}}
+		c = &clusterTrack{hours: newHourStore(id, t.reader), tracks: map[string]*track{}, usual: map[string]*episode{}, over: map[string]*overLine{}}
 		t.clusters[id] = c
 	}
 	return c
@@ -74,13 +76,17 @@ func (t *Tracker) cluster(id string) *clusterTrack {
 
 // Resume 主控启动时放回还在进行的一起事件里的一种：从 since 起变差、还没好。之后照样和那之前的平时比
 func (t *Tracker) Resume(clusterID, entity, metric string, since time.Time) {
-	kind, ok := kindOf(metric)
-	if t == nil || t.reader == nil || !ok {
+	if t == nil || t.reader == nil {
 		return
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	c := t.cluster(clusterID)
+	c.resumeOver(entity, metric, since)
+	kind, ok := kindOf(metric)
+	if !ok {
+		return
+	}
 	c.resumed = append(c.resumed, resumed{entity, kind, since})
 }
 

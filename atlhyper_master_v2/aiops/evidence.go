@@ -54,6 +54,9 @@ const HighErrorRatePercent = 15
 // MetricAPMHighP99Latency 服务 P99 超过确定性门槛的那条信号
 const MetricAPMHighP99Latency = "apm_high_p99_latency"
 
+// MetricLogErrorSpike 集群错误日志条数过线的指标名
+const MetricLogErrorSpike = "log_error_spike"
+
 // IsLowTrafficService 服务这一行是不是低流量：窗口里有请求、但不到 MinServiceRequests 个（错误率与 P99 不进统计的那一档）。
 // 不知道请求数（旧版 Agent 不带次数）的不算
 func IsLowTrafficService(row apm.APMService) bool {
