@@ -12,8 +12,9 @@ import (
 
 const (
 	// maxQueryMemory 一条查询在 ClickHouse 上最多用多少内存：到了只有这一条失败。ClickHouse 常由几套环境共用，
-	// 不设的话一条查询能用满整个 ClickHouse，那时大家的查询都会失败
-	maxQueryMemory = 2 << 30
+	// 不设的话一条查询能用满整个 ClickHouse，那时大家的查询都会失败。留得宽：整段现查 7 天的拓扑要把两份段表对在一起，
+	// 平时由存下的小时合、用不到它，刚装上还没备齐时要靠它
+	maxQueryMemory = 4 << 30
 	// spillAfter 聚合、排序用到这么多内存时改用磁盘接着做，慢一些但做得完
 	spillAfter = maxQueryMemory / 2
 	// codeReadonly 只读用户改不了设置（ClickHouse 的错误码 READONLY）
