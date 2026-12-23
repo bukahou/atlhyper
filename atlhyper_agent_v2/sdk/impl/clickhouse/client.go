@@ -21,6 +21,7 @@ import (
 type client struct {
 	db    *sql.DB
 	slots querySlots
+	limit memoryLimit
 }
 
 // NewClient 创建 ClickHouse 客户端
@@ -30,10 +31,7 @@ type client struct {
 //   - database: 数据库名
 //   - timeout: 连接超时
 func NewClient(endpoint, database string, timeout time.Duration) (sdk.ClickHouseClient, error) {
-	dsn := fmt.Sprintf("%s/%s?dial_timeout=%s&read_timeout=%s",
-		endpoint, database, timeout.String(), timeout.String())
-
-	db, err := sql.Open("clickhouse", dsn)
+	db, err := sql.Open("clickhouse", dsnOf(endpoint, database, timeout))
 	if err != nil {
 		return nil, fmt.Errorf("open clickhouse: %w", err)
 	}
@@ -45,13 +43,20 @@ func NewClient(endpoint, database string, timeout time.Duration) (sdk.ClickHouse
 	return &client{db: db}, nil
 }
 
+func dsnOf(endpoint, database string, timeout time.Duration) string {
+	return fmt.Sprintf("%s/%s?dial_timeout=%s&read_timeout=%s", endpoint, database, timeout.String(), timeout.String())
+}
+
 // Query 见接口：先等名额（见 slots.go），读完或关闭结果时还回去
 func (c *client) Query(ctx context.Context, query string, args ...any) (sdk.Rows, error) {
 	done, err := c.begin(ctx, query)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := c.db.QueryContext(ctx, query, args...)
+	rows, err := c.db.QueryContext(c.limit.apply(ctx), query, args...)
+	if c.limit.refused(err) {
+		rows, err = c.db.QueryContext(ctx, query, args...)
+	}
 	if err != nil {
 		done(err)
 		return nil, err
@@ -65,13 +70,17 @@ func (c *client) QueryRow(ctx context.Context, query string, args ...any) sdk.Ro
 	if err != nil {
 		return failedRow{err}
 	}
-	return &trackedRow{row: c.db.QueryRowContext(ctx, query, args...), done: done}
+	row := c.db.QueryRowContext(c.limit.apply(ctx), query, args...)
+	if c.limit.refused(row.Err()) {
+		row = c.db.QueryRowContext(ctx, query, args...)
+	}
+	return &trackedRow{row: row, done: done}
 }
 
 // begin 等到名额才返回；done 在这条查询结束时调一次（多调无妨），还名额并记下用时
 func (c *client) begin(ctx context.Context, query string) (done func(error), err error) {
 	tracker, who := querytrack.From(ctx), background
-	if tracker != nil {
+	if querytrack.Awaited(ctx) {
 		who = awaited
 	}
 	timing := command.QueryTiming{}
