@@ -31,7 +31,7 @@ func TestObserve_AllFine(t *testing.T) {
 
 // 一台节点本身通、上面的 Pod 连着三轮不通：说是这一台；前两轮只写「再看几轮」，好了就没有
 func TestNetwork_OneNodeBroken(t *testing.T) {
-	l := newLab(t, "node-1", "node-1", "node-2", "node-3")
+	l := newLab(t, "node-1", "node-1", "node-2", "node-3", "node-4")
 	l.step(1)
 	l.podsDown["node-2"] = true
 	first := l.now.Add(30 * time.Second)
@@ -45,6 +45,11 @@ func TestNetwork_OneNodeBroken(t *testing.T) {
 		t.Errorf("%+v", got[0])
 	}
 	if r := l.expectRow(network, model.ToneCrit, model.PlatformNetworkBroken); r.Text.Params["node"] != "node-2" || r.Subject != node("node-2") {
+		t.Errorf("%+v", r)
+	}
+	l.podsDown["node-4"] = true // 再坏一台：两处，一行里写几台
+	l.expect(l.step(3), fault(node("node-2"), aiops.PlatformPodsUnreachable, high), fault(node("node-4"), aiops.PlatformPodsUnreachable, high))
+	if r := l.expectRow(network, model.ToneCrit, model.PlatformNetworkBrokenMore); r.Text.Params["count"] != 2 {
 		t.Errorf("%+v", r)
 	}
 	l.podsDown = map[string]bool{}
@@ -63,6 +68,7 @@ func TestNetwork_WholeNodeGone(t *testing.T) {
 	l.nodeDown = map[string]bool{}
 	l.away["node-2"], l.podsDown["node-2"] = true, true
 	l.expect(l.step(4))
+	l.expectRow(network, model.ToneWarn, model.PlatformNetworkNodeAway)
 	// 几分钟之后还不通：是它的 Pod 网络坏了
 	l.away = map[string]bool{}
 	l.expect(l.step(1), fault(node("node-2"), aiops.PlatformPodsUnreachable, high))

@@ -27,7 +27,7 @@ func TestDisk(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 	l.expect(l.step(1), fault(node("node-1"), aiops.PlatformWriteSlow, high))
-	if r := l.expectRow(diskRow, model.ToneCrit, model.PlatformDiskSlow); r.Text.Params["node"] != "node-1" || r.Text.Params["ms"] != 180.0 || r.Text.Params["more"] != 0 {
+	if r := l.expectRow(diskRow, model.ToneCrit, model.PlatformDiskSlow); r.Text.Params["node"] != "node-1" || r.Text.Params["ms"] != 180.0 {
 		t.Errorf("%+v", r)
 	}
 	l.disks["node-1/sda"] = 7798

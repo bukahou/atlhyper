@@ -145,8 +145,10 @@ func pendingRow(c *cluster.PlatformChecks, failing []cluster.NodeReach) model.Pl
 func networkRow(r round, states map[string]reachState, failing []cluster.NodeReach, faults []aiops.PlatformFault) model.PlatformRow {
 	c := r.checks
 	if len(faults) > 0 {
-		row := rowOf(model.PlatformRowNodeNetwork, model.ToneCrit, model.PlatformNetworkBroken,
-			map[string]any{"node": faults[0].Node, "from": c.FromNode, "more": len(faults) - 1})
+		row := rowOf(model.PlatformRowNodeNetwork, model.ToneCrit, model.PlatformNetworkBroken, map[string]any{"node": faults[0].Node, "from": c.FromNode})
+		if len(faults) > 1 {
+			row.Text.Code, row.Text.Params["count"] = model.PlatformNetworkBrokenMore, len(faults)
+		}
 		row.Subject = faults[0].SubjectKey
 		return row
 	}
@@ -159,6 +161,9 @@ func networkRow(r round, states map[string]reachState, failing []cluster.NodeRea
 		switch states[n.Node] {
 		case reachAway:
 			row := rowOf(model.PlatformRowNodeNetwork, model.ToneWarn, model.PlatformNetworkNodeUnreachable, map[string]any{"node": n.Node, "from": c.FromNode})
+			if r.nodeAway(n.Node) {
+				row.Text = model.NewPhrase(model.PlatformNetworkNodeAway, map[string]any{"node": n.Node})
+			}
 			row.Subject = nodeSubject(n.Node)
 			return row
 		case reachOK:

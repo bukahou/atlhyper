@@ -152,8 +152,10 @@ func (b *diskBook) judgeDisk(r round, collected bool) verdict {
 	case len(v.faults) > 0:
 		worst := b.worstOf(v.faults[0], keys)
 		p := params(worst, b.disks[worst])
-		p["more"] = len(v.faults) - 1
 		v.row = rowOf(model.PlatformRowDiskWrite, model.ToneCrit, model.PlatformDiskSlow, p)
+		if len(v.faults) > 1 {
+			v.row.Text.Code, p["more"] = model.PlatformDiskSlowMore, len(v.faults)-1
+		}
 		v.row.Subject = v.faults[0].SubjectKey
 	case waiting != nil:
 		v.row = rowOf(model.PlatformRowDiskWrite, model.ToneWarn, model.PlatformDiskPending, params(waitingKey, waiting))

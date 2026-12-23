@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/platform": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 集群底层正不正常（节点之间、磁盘写入、etcd、集群 DNS 各一行），从 Agent 所在的那台往外看；不含地址 */
+        get: operations["getPlatformHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/metrics/summary": {
         parameters: {
             query?: never;
@@ -4314,6 +4331,45 @@ export interface components {
          * @enum {string}
          */
         FreshnessStatus: "live" | "idle" | "stale" | "absent" | "clock_skew" | "silent";
+        PlatformHealthEnvelope: {
+            message: string;
+            data: components["schemas"]["PlatformHealth"];
+        };
+        PlatformHealth: {
+            /** @description Agent 最近一轮检查的时刻（RFC 3339，UTC）；旧版 Agent、还没查完第一轮时为 null */
+            checkedAt: string | null;
+            /** @description Agent 在哪台节点（从它往外看）；不知道为空串 */
+            fromNode: string;
+            /**
+             * @description 四行里最重的（crit > warn > unknown > ok）；是 ok 时页面收成一行
+             * @enum {string}
+             */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            /** @description 固定四行，按页面的顺序 */
+            rows: components["schemas"]["PlatformRow"][];
+        };
+        PlatformRow: {
+            /** @enum {string} */
+            key: "node_network" | "disk_write" | "etcd" | "dns";
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            text: {
+                code: components["schemas"]["PlatformCode"];
+                /** @description 字符串或数字；ms 是毫秒，since 是时刻（RFC 3339）；node、from 为空串时说不出是哪台 */
+                params: {
+                    [key: string]: unknown;
+                };
+            };
+            /** @description 这一行说的是哪个对象（实体键）；没出事为空串 */
+            subject: string;
+            /** @description 这个对象没关闭的事件；没有为空串 */
+            incidentId: string;
+        };
+        /**
+         * @description 每个代码一个句子模板；platform.unknown.* 哪一行都可能用
+         * @enum {string}
+         */
+        PlatformCode: "platform.unknown.no_snapshot" | "platform.unknown.old_agent" | "platform.unknown.starting" | "platform.unknown.stale" | "platform.network.ok" | "platform.network.pending" | "platform.network.broken" | "platform.network.broken_more" | "platform.network.isolated" | "platform.network.node_unreachable" | "platform.network.node_away" | "platform.network.no_target" | "platform.network.never_connected" | "platform.network.one_namespace" | "platform.network.blocked" | "platform.network.single_node" | "platform.disk.ok" | "platform.disk.idle" | "platform.disk.pending" | "platform.disk.slow" | "platform.disk.slow_more" | "platform.disk.no_data" | "platform.etcd.ok" | "platform.etcd.pending" | "platform.etcd.failed" | "platform.etcd.slow" | "platform.etcd.api_unreachable" | "platform.etcd.api_unhealthy" | "platform.etcd.majority" | "platform.etcd.node_down" | "platform.etcd.no_endpoints" | "platform.etcd.forbidden" | "platform.etcd.never_answered" | "platform.dns.ok" | "platform.dns.pending" | "platform.dns.one_pod" | "platform.dns.all" | "platform.dns.service" | "platform.dns.on_bad_node" | "platform.dns.no_endpoints" | "platform.dns.no_domain" | "platform.dns.never_answered";
         FreshnessResponse: {
             /** @description 指标、链路、日志都还留着的最早时间（RFC 3339）；更早的已过保留期。查不到、或比主控现在还晚超过容许的时钟偏差（1 分钟，来源时钟异常）时为 null */
             earliestAt: string | null;
@@ -12471,6 +12527,47 @@ export interface operations {
                 };
             };
             /** @description 数据尚未就绪 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getPlatformHealth: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（还没有这个集群的快照时四行都是 unknown） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformHealthEnvelope"];
+                };
+            };
+            /** @description 缺少或错误的参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有接上 */
             404: {
                 headers: {
                     [name: string]: unknown;

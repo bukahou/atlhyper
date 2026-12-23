@@ -706,6 +706,7 @@ func NewMaster() (*Master, error) {
 		Profiles:           profileSvc,
 		Detectors:          detectors,
 		Probes:             probeSvc,
+		PlatformHealth:     platformhealth.NewService(platformHealth, aiopsEngine),
 		EntryPaths:         entryPaths,
 		Postmortems:        postmortems,
 		IncidentFlow:       incidentFlow,

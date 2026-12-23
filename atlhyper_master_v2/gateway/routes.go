@@ -221,6 +221,7 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan", "create", "action_plan", capacityH.ProposePlan)
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/node-metrics/{name}/history", nodeMetricsH.History)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/freshness", observeH.Freshness)
+	r.route(mGet, pMetricsRead, "/api/v2/observe/platform", handler.NewPlatformHandler(r.platform).Health)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/summary", observeH.MetricsSummary)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes", observeH.MetricsNodes)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}", observeH.MetricsNodeDetail)

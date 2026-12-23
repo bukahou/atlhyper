@@ -97,6 +97,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/platform:
+    get:
+      operationId: getPlatformHealth
+      summary: 集群底层正不正常（节点之间、磁盘写入、etcd、集群 DNS 各一行），从 Agent 所在的那台往外看；不含地址
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功（还没有这个集群的快照时四行都是 unknown）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformHealthEnvelope'
+        '400':
+          description: 缺少或错误的参数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/metrics/summary:
     get:
       operationId: getInfraSummary
@@ -10085,6 +10111,110 @@ components:
       type: string
       description: live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据；clock_skew 数据时刻比主控现在还晚一分钟以上（来源时钟异常，不算新鲜）；silent 只用于日志：断流——超时、也超过这个集群日志平时（最近 24 小时）最长的空档，而链路还在来（有请求）；在平时的空档以内（本来就少打日志）、或主控启动后还没连续看满 24 小时时给 idle
       enum: [live, idle, stale, absent, clock_skew, silent]
+    PlatformHealthEnvelope:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/PlatformHealth'
+    PlatformHealth:
+      type: object
+      additionalProperties: false
+      required: [checkedAt, fromNode, tone, rows]
+      properties:
+        checkedAt:
+          type: string
+          nullable: true
+          description: Agent 最近一轮检查的时刻（RFC 3339，UTC）；旧版 Agent、还没查完第一轮时为 null
+        fromNode:
+          type: string
+          description: Agent 在哪台节点（从它往外看）；不知道为空串
+        tone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+          description: 四行里最重的（crit > warn > unknown > ok）；是 ok 时页面收成一行
+        rows:
+          type: array
+          description: 固定四行，按页面的顺序
+          items:
+            $ref: '#/components/schemas/PlatformRow'
+    PlatformRow:
+      type: object
+      additionalProperties: false
+      required: [key, tone, text, subject, incidentId]
+      properties:
+        key:
+          type: string
+          enum: [node_network, disk_write, etcd, dns]
+        tone:
+          type: string
+          enum: [ok, warn, crit, unknown]
+        text:
+          type: object
+          additionalProperties: false
+          required: [code, params]
+          properties:
+            code:
+              $ref: '#/components/schemas/PlatformCode'
+            params:
+              type: object
+              additionalProperties: true
+              description: 字符串或数字；ms 是毫秒，since 是时刻（RFC 3339）；node、from 为空串时说不出是哪台
+        subject:
+          type: string
+          description: 这一行说的是哪个对象（实体键）；没出事为空串
+        incidentId:
+          type: string
+          description: 这个对象没关闭的事件；没有为空串
+    PlatformCode:
+      type: string
+      enum:
+      - platform.unknown.no_snapshot
+      - platform.unknown.old_agent
+      - platform.unknown.starting
+      - platform.unknown.stale
+      - platform.network.ok
+      - platform.network.pending
+      - platform.network.broken
+      - platform.network.broken_more
+      - platform.network.isolated
+      - platform.network.node_unreachable
+      - platform.network.node_away
+      - platform.network.no_target
+      - platform.network.never_connected
+      - platform.network.one_namespace
+      - platform.network.blocked
+      - platform.network.single_node
+      - platform.disk.ok
+      - platform.disk.idle
+      - platform.disk.pending
+      - platform.disk.slow
+      - platform.disk.slow_more
+      - platform.disk.no_data
+      - platform.etcd.ok
+      - platform.etcd.pending
+      - platform.etcd.failed
+      - platform.etcd.slow
+      - platform.etcd.api_unreachable
+      - platform.etcd.api_unhealthy
+      - platform.etcd.majority
+      - platform.etcd.node_down
+      - platform.etcd.no_endpoints
+      - platform.etcd.forbidden
+      - platform.etcd.never_answered
+      - platform.dns.ok
+      - platform.dns.pending
+      - platform.dns.one_pod
+      - platform.dns.all
+      - platform.dns.service
+      - platform.dns.on_bad_node
+      - platform.dns.no_endpoints
+      - platform.dns.no_domain
+      - platform.dns.never_answered
+      description: 每个代码一个句子模板；platform.unknown.* 哪一行都可能用
     FreshnessResponse:
       type: object
       additionalProperties: false

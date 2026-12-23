@@ -42,20 +42,23 @@ const (
 
 	PlatformNetworkOK              = "platform.network.ok"               // {nodes, from}
 	PlatformNetworkPending         = "platform.network.pending"          // {node, from, rounds, need}：这几轮连不上，还没到算出事的轮数
-	PlatformNetworkBroken          = "platform.network.broken"           // {node, from, more}：more 是另外还有几台
+	PlatformNetworkBroken          = "platform.network.broken"           // {node, from}
+	PlatformNetworkBrokenMore      = "platform.network.broken_more"      // {node, from, count}：同上，不止一台
 	PlatformNetworkIsolated        = "platform.network.isolated"         // {from}
 	PlatformNetworkNodeUnreachable = "platform.network.node_unreachable" // {node, from}：整台都连不上
+	PlatformNetworkNodeAway        = "platform.network.node_away"        // {node}：不就绪或刚回来，先不判它上面的 Pod
 	PlatformNetworkNoTarget        = "platform.network.no_target"        // {node}
 	PlatformNetworkNeverConnected  = "platform.network.never_connected"  // {node, since}：since 是 Agent 开始查的时刻
 	PlatformNetworkOneNamespace    = "platform.network.one_namespace"    // {node}
 	PlatformNetworkBlocked         = "platform.network.blocked"          // {from}：连自己那台上的都连不上
 	PlatformNetworkSingleNode      = "platform.network.single_node"      // {}：只有一台节点，不适用
 
-	PlatformDiskOK      = "platform.disk.ok"      // {node, device, ms}：最慢的那块
-	PlatformDiskIdle    = "platform.disk.idle"    // {}：没有哪块盘写得够多
-	PlatformDiskPending = "platform.disk.pending" // {node, device, ms}：过线了，还没满规定的时长
-	PlatformDiskSlow    = "platform.disk.slow"    // {node, device, ms, more}
-	PlatformDiskNoData  = "platform.disk.no_data" // {}：没有节点指标
+	PlatformDiskOK       = "platform.disk.ok"        // {node, device, ms}：最慢的那块
+	PlatformDiskIdle     = "platform.disk.idle"      // {}：没有哪块盘写得够多
+	PlatformDiskPending  = "platform.disk.pending"   // {node, device, ms}：过线了，还没满规定的时长
+	PlatformDiskSlow     = "platform.disk.slow"      // {node, device, ms}
+	PlatformDiskSlowMore = "platform.disk.slow_more" // {node, device, ms, more}：另外还有几块
+	PlatformDiskNoData   = "platform.disk.no_data"   // {}：没有节点指标
 
 	PlatformEtcdOK             = "platform.etcd.ok"              // {ms, count}
 	PlatformEtcdPending        = "platform.etcd.pending"         // {node, rounds, need}
@@ -84,9 +87,9 @@ const (
 func PlatformCodes() []string {
 	return []string{
 		PlatformUnknownNoSnapshot, PlatformUnknownOldAgent, PlatformUnknownStarting, PlatformUnknownStale,
-		PlatformNetworkOK, PlatformNetworkPending, PlatformNetworkBroken, PlatformNetworkIsolated, PlatformNetworkNodeUnreachable,
+		PlatformNetworkOK, PlatformNetworkPending, PlatformNetworkBroken, PlatformNetworkBrokenMore, PlatformNetworkIsolated, PlatformNetworkNodeUnreachable, PlatformNetworkNodeAway,
 		PlatformNetworkNoTarget, PlatformNetworkNeverConnected, PlatformNetworkOneNamespace, PlatformNetworkBlocked, PlatformNetworkSingleNode,
-		PlatformDiskOK, PlatformDiskIdle, PlatformDiskPending, PlatformDiskSlow, PlatformDiskNoData,
+		PlatformDiskOK, PlatformDiskIdle, PlatformDiskPending, PlatformDiskSlow, PlatformDiskSlowMore, PlatformDiskNoData,
 		PlatformEtcdOK, PlatformEtcdPending, PlatformEtcdFailed, PlatformEtcdSlow, PlatformEtcdAPIUnreachable, PlatformEtcdAPIUnhealthy,
 		PlatformEtcdMajority, PlatformEtcdNodeDown, PlatformEtcdNoEndpoints, PlatformEtcdForbidden, PlatformEtcdNeverAnswered,
 		PlatformDNSOK, PlatformDNSPending, PlatformDNSOnePod, PlatformDNSAll, PlatformDNSService, PlatformDNSOnBadNode,
@@ -97,7 +100,7 @@ func PlatformCodes() []string {
 // PlatformRow 「集群底层」的一行：状态与一句话（代码 + 参数，句子模板在前端）
 type PlatformRow struct {
 	Key  string `json:"key"`
-	Tone Tone `json:"tone"` // ok / warn / crit / unknown（Tone*）
+	Tone Tone   `json:"tone"` // ok / warn / crit / unknown（Tone*）
 	Text Phrase `json:"text"`
 	// Subject 这一行说的是哪个对象（实体键）；不是出事时为空
 	Subject string `json:"subject"`
@@ -111,6 +114,6 @@ type PlatformHealth struct {
 	CheckedAt *string `json:"checkedAt"`
 	FromNode  string  `json:"fromNode"` // Agent 在哪台；不知道为空
 	// Tone 四行里最重的（crit > warn > unknown > ok）：都是 ok 时页面收成一行
-	Tone Tone        `json:"tone"`
+	Tone Tone          `json:"tone"`
 	Rows []PlatformRow `json:"rows"`
 }
