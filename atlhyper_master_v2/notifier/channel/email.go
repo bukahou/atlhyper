@@ -64,7 +64,7 @@ func (e *EmailNotifier) Send(ctx context.Context, msg *Message) error {
 	ctx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
 
-	err := e.deliver(ctx, deadline, e.buildMailMessage(msg.Subject, msg.Body, time.Now()))
+	err := e.deliver(ctx, deadline, e.buildMailMessage(msg, time.Now()))
 	if err != nil {
 		// 认证失败等报错来自对端，理论上不带密码；这里再兜一层（类别在丢掉链之前判好）
 		return sendFailure(ErrorKindOf(err), errors.New(ScrubSecrets(err.Error(), e.config.SMTPPassword)))
@@ -87,17 +87,17 @@ func (e *EmailNotifier) deliver(ctx context.Context, deadline time.Time, message
 		conn, err = dialer.DialContext(ctx, "tcp", address)
 	}
 	if err != nil {
-		return fmt.Errorf("连接 SMTP 服务器失败: %w", err)
+		return fmt.Errorf("SMTP connect: %w", err)
 	}
 	defer conn.Close()
 	// 之后的每一步读写都受整体超时约束：对端不回话时不会一直挂着
 	if err := conn.SetDeadline(deadline); err != nil {
-		return fmt.Errorf("设置 SMTP 超时失败: %w", err)
+		return fmt.Errorf("SMTP set deadline: %w", err)
 	}
 
 	client, err := smtp.NewClient(conn, e.config.SMTPHost)
 	if err != nil {
-		return sendFailure(unreachableUnlessTimeout(err), fmt.Errorf("SMTP 握手失败: %w", err))
+		return sendFailure(unreachableUnlessTimeout(err), fmt.Errorf("SMTP handshake: %w", err))
 	}
 	defer client.Close()
 
@@ -106,35 +106,35 @@ func (e *EmailNotifier) deliver(ctx context.Context, deadline time.Time, message
 		switch {
 		case supportsStartTLS:
 			if err := client.StartTLS(tlsConfig); err != nil {
-				return sendFailure(unreachableUnlessTimeout(err), fmt.Errorf("STARTTLS 失败: %w", err))
+				return sendFailure(unreachableUnlessTimeout(err), fmt.Errorf("STARTTLS: %w", err))
 			}
 		case e.config.UseTLS:
-			return sendFailure(SendErrorConfig, errors.New("SMTP 服务器不支持 STARTTLS，而配置要求使用 TLS"))
+			return sendFailure(SendErrorConfig, errors.New("the SMTP server does not offer STARTTLS, but TLS is required"))
 		}
 	}
 
 	// PlainAuth 自身拒绝在未加密的非本机连接上发送密码
 	auth := smtp.PlainAuth("", e.config.SMTPUser, e.config.SMTPPassword, e.config.SMTPHost)
 	if err := client.Auth(auth); err != nil {
-		return sendFailure(SendErrorAuth, fmt.Errorf("SMTP 认证失败: %w", err))
+		return sendFailure(SendErrorAuth, fmt.Errorf("SMTP AUTH: %w", err))
 	}
 	if err := client.Mail(e.fromAddress()); err != nil {
-		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP 发件人被拒绝: %w", err))
+		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP MAIL FROM: %w", err))
 	}
 	for _, recipient := range e.config.ToAddresses {
 		if err := client.Rcpt(recipient); err != nil {
-			return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP 收件人 %s 被拒绝: %w", recipient, err))
+			return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP RCPT TO %s: %w", recipient, err))
 		}
 	}
 	writer, err := client.Data()
 	if err != nil {
-		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP 发送正文失败: %w", err))
+		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP DATA: %w", err))
 	}
 	if _, err := writer.Write([]byte(message)); err != nil {
-		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP 写入正文失败: %w", err))
+		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP write body: %w", err))
 	}
 	if err := writer.Close(); err != nil {
-		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP 提交正文失败: %w", err))
+		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP end of body: %w", err))
 	}
 	return client.Quit()
 }
@@ -147,8 +147,8 @@ func (e *EmailNotifier) fromAddress() string {
 	return e.config.SMTPUser
 }
 
-// buildMailMessage 构建邮件：主题按 RFC 2047 编码，正文按 base64 传输（UTF-8）
-func (e *EmailNotifier) buildMailMessage(subject, body string, sentAt time.Time) string {
+// buildMailMessage 构建邮件（只有纯文本一份）：主题按 RFC 2047 编码，正文按 base64 传输（UTF-8），正文的语言写在 Content-Language
+func (e *EmailNotifier) buildMailMessage(msg *Message, sentAt time.Time) string {
 	recipients := make([]string, len(e.config.ToAddresses))
 	for i, recipient := range e.config.ToAddresses {
 		recipients[i] = singleLine(recipient)
@@ -157,14 +157,17 @@ func (e *EmailNotifier) buildMailMessage(subject, body string, sentAt time.Time)
 	var sb strings.Builder
 	sb.WriteString("From: " + singleLine(e.fromAddress()) + "\r\n")
 	sb.WriteString("To: " + strings.Join(recipients, ", ") + "\r\n")
-	sb.WriteString("Subject: " + mime.QEncoding.Encode("UTF-8", singleLine(subject)) + "\r\n")
+	sb.WriteString("Subject: " + mime.QEncoding.Encode("UTF-8", singleLine(msg.Subject)) + "\r\n")
 	sb.WriteString("Date: " + sentAt.Format(time.RFC1123Z) + "\r\n")
 	sb.WriteString("MIME-Version: 1.0\r\n")
 	sb.WriteString("Content-Type: text/plain; charset=UTF-8\r\n")
 	sb.WriteString("Content-Transfer-Encoding: base64\r\n")
+	if msg.Language != "" {
+		sb.WriteString("Content-Language: " + singleLine(msg.Language) + "\r\n")
+	}
 	sb.WriteString("\r\n")
 
-	normalized := strings.ReplaceAll(strings.ReplaceAll(body, "\r\n", "\n"), "\n", "\r\n")
+	normalized := strings.ReplaceAll(strings.ReplaceAll(msg.Body, "\r\n", "\n"), "\n", "\r\n")
 	encoded := base64.StdEncoding.EncodeToString([]byte(normalized))
 	for len(encoded) > mailBodyLineLength {
 		sb.WriteString(encoded[:mailBodyLineLength] + "\r\n")

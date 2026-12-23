@@ -1,8 +1,9 @@
 package aiops
 
 import (
-	"fmt"
 	"time"
+
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // MetricRolloutStuck 「发布卡住」的指标名（aiops/stuckrollout 写，归到 SignalRolloutStuck）
@@ -35,28 +36,32 @@ type StuckRollout struct {
 }
 
 // Words 给人看的一句：多久没起来、旧的还在不在、卡在哪
-func (s StuckRollout) Words(at time.Time) string {
-	serving := "旧版本还在接请求"
+func (s StuckRollout) Words(at time.Time) string { return s.WordsIn(wording.Of(wording.Default), at) }
+
+// WordsIn 同 Words，用一种语言写
+func (s StuckRollout) WordsIn(c *wording.Copy, at time.Time) string {
+	t := &c.Summary
+	serving := t.RolloutOldServing
 	switch {
 	case s.Available == 0:
-		serving = "现在没有能接请求的副本"
+		serving = t.RolloutNoneServing
 	case !s.OldServing:
-		serving = fmt.Sprintf("能接请求的副本 %d 个，要 %d 个", s.Available, s.Desired)
+		serving = wording.Fill(t.RolloutSomeServing, "available", s.Available, "desired", s.Desired)
 	}
-	why := ReasonWords(SignalRolloutStuck, s.Reason)
+	why := ReasonWordsIn(c, SignalRolloutStuck, s.Reason)
 	if s.Container != "" {
-		why = "容器 " + s.Container + " " + why
+		why = wording.Fill(t.RolloutContainerStop, "container", s.Container, "why", why)
 	}
-	return fmt.Sprintf("新版本 %s没起来，%s；%s", spanWords(at.Sub(s.Since)), serving, why)
+	return wording.Fill(t.RolloutStuck, "span", spanWords(c, at.Sub(s.Since)), "serving", serving, "why", why)
 }
 
 // spanWords 多久：两小时以内写分钟，两天以内写小时，再久写天
-func spanWords(d time.Duration) string {
+func spanWords(c *wording.Copy, d time.Duration) string {
 	switch {
 	case d < 2*time.Hour:
-		return fmt.Sprintf("%d 分钟", int(d.Minutes()))
+		return wording.Fill(c.Summary.SpanMinutes, "n", int(d.Minutes()))
 	case d < 48*time.Hour:
-		return fmt.Sprintf("%d 小时", int(d.Hours()))
+		return wording.Fill(c.Summary.SpanHours, "n", int(d.Hours()))
 	}
-	return fmt.Sprintf("%d 天", int(d.Hours()/24))
+	return wording.Fill(c.Summary.SpanDays, "n", int(d.Hours()/24))
 }

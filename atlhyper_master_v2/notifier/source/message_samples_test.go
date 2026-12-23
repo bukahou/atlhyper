@@ -1,0 +1,169 @@
+package source
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+	"time"
+	"unicode"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/notifier/alert"
+	"AtlHyper/atlhyper_master_v2/notifier/template"
+	"AtlHyper/atlhyper_master_v2/telemetrygap"
+	"AtlHyper/atlhyper_master_v2/wording"
+	agentmodel "AtlHyper/model_v3/agent"
+)
+
+var updateSamples = flag.Bool("update-samples", false, "重写通知的样子（testdata/message_samples.txt）")
+
+const samplesFile = "testdata/message_samples.txt"
+
+// sample 一条样子：告警，或说明
+type sample struct {
+	name   string
+	item   template.Item
+	notice *alert.Notice
+}
+
+// messageSamples 常见的几种通知
+func messageSamples(at time.Time) []sample {
+	policy := &database.NotifyPolicy{IncidentAlertsEnabled: true, NotifyResolved: true, WarningFlapThreshold: 3}
+	fired := func(change func(t *aiops.IncidentTransition)) alert.Alert {
+		tr := aiops.IncidentTransition{Kind: aiops.TransitionEscalated, IncidentID: "inc-1", ClusterID: "prod", SubjectKey: "shop/deployment/checkout",
+			ToState: aiops.StateIncident, Severity: "high", PeakRisk: 0.87, EpisodeStartedAt: at.Add(-25 * time.Minute), At: at,
+			RootCause: "shop/pod/checkout-7d4b9", Members: []string{"shop/pod/checkout-7d4b9", "shop/service/checkout"},
+			Problem: &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: "CrashLoopBackOff"}}
+		change(&tr)
+		a, _ := IncidentAlert(tr, policy)
+		if a.StartsAt.IsZero() { // 结束的那几种由管道保留开始时刻
+			a.StartsAt = tr.EpisodeStartedAt
+		}
+		return a
+	}
+	open := fired(func(*aiops.IncidentTransition) {})
+	value := func(v float64) *float64 { return &v }
+	detector := func(t *aiops.IncidentTransition) {
+		t.SubjectKey, t.Problem, t.RootCause, t.Members = "shop/ingress/web", nil, "", nil
+		t.Detector = &aiops.DetectorTrigger{Key: string(model.DetectorProbeUnreachable), Target: "shop.example.com", Value: 3}
+	}
+	unreachable := fired(detector)
+	unreachable.Details[alert.DetailProbeError] = "502"
+	resolved := fired(func(t *aiops.IncidentTransition) { t.Kind, t.ReachedIncident = aiops.TransitionRecoveryStarted, true })
+	resolved.Details[alert.DetailImpactRecovered] = "shop/service/cart,shop/ingress/web"
+	group := alert.Alert{Source: alert.SourceIncident, ClusterID: "prod", Severity: alert.SeverityCritical, Status: alert.StatusFiring, Kind: alert.KindFiring, StartsAt: at.Add(-4 * time.Minute),
+		Details: map[string]string{alert.DetailIncidentID: "inc-1", alert.DetailCoGroupCheck: alert.CoGroupCheckNode, alert.DetailCoGroupNode: "node-1", alert.DetailCoGroupSize: "7",
+			alert.DetailCoGroupTargetKeys: "_cluster/node/node-1,shop/deployment/checkout,shop/service/cart"}}
+	group.Say(alert.SummaryFacts{Code: alert.SummaryGroup, Count: 7, Group: &alert.GroupFacts{Check: alert.CoGroupCheckNode, Node: "node-1",
+		Targets: []string{"_cluster/node/node-1", "shop/deployment/checkout", "shop/service/cart"}}})
+	plan := ActivityNotice(aiops.IncidentActivity{Kind: aiops.ActivityPlanFailed, IncidentID: "inc-1", At: at, Plan: &aiops.PlanActivity{Title: "checkout", Target: "shop/deployment/checkout",
+		Code: model.PlanCodeChangedElsewhere, Change: model.ChangeScale, TakenOver: &aiops.PlanTakenOver{Kind: model.PlanTakenByWriter, By: "kubectl"}}})
+	handed := ActivityNotice(aiops.IncidentActivity{Kind: aiops.ActivityHandedOff, IncidentID: "inc-1", At: at, Actor: "alice", To: "bob", Note: "checkout"})
+	for _, n := range []*alert.Notice{&plan, &handed} {
+		n.ClusterID, n.Subject = "prod", "shop/deployment/checkout"
+	}
+	item := func(a alert.Alert) template.Item { return template.Item{Alert: a, Kind: a.Kind} }
+	return []sample{
+		{name: "触发", item: template.Item{Alert: open, Kind: alert.KindFiring, Impacted: []string{"shop/service/cart"}, Affected: []string{"shop/ingress/web", "shop/service/pay"}}},
+		{name: "升级", item: item(fired(func(t *aiops.IncidentTransition) {
+			t.Kind, t.Severity, t.PeakRisk = aiops.TransitionSeverityRaised, "critical", 0.96
+		}))},
+		{name: "恢复", item: item(resolved)},
+		{name: "重复提醒", item: template.Item{Alert: open, Kind: alert.KindRepeat}},
+		{name: "归组", item: item(group)},
+		{name: "从外面打不开", item: item(unreachable)},
+		{name: "监控数据断了", item: item(telemetryGapAlert("prod", telemetrygap.State{LastDataAt: at.Add(-12 * time.Minute)}))},
+		{name: "Agent 失联", item: item(heartbeatOfflineAlert(agentmodel.AgentInfo{ClusterID: "prod", LastHeartbeat: at.Add(-2 * time.Minute)}, at))},
+		{name: "发布卡住", item: item(fired(func(t *aiops.IncidentTransition) {
+			t.Problem = &aiops.IncidentProblem{Signal: aiops.SignalRolloutStuck, Reason: aiops.RolloutImagePull,
+				Rollout: &aiops.StuckRollout{Since: at.Add(-12 * time.Minute), Reason: aiops.RolloutImagePull, Container: "app", OldServing: true, Available: 2, Desired: 2}}
+		}))},
+		{name: "内存撑满", item: item(fired(func(t *aiops.IncidentTransition) {
+			t.Kind, t.ToState, t.Severity, t.PeakRisk = aiops.TransitionCreated, aiops.StateWarning, "medium", 0.4
+			t.Problem = &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: aiops.ReasonOOMKilled}
+			t.MemoryKill = &aiops.MemoryKill{Container: "app", Limit: "512Mi", At: at.Add(-3 * time.Minute), Back: true, Pods: 1, First: true}
+		}))},
+		{name: "持续变差", item: item(fired(func(t *aiops.IncidentTransition) {
+			t.Problem = &aiops.IncidentProblem{Signal: aiops.SignalAPMLatency, Reason: aiops.ReasonAboveUsual,
+				Usual: &aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: value(480), SameTime: value(240), Days: 7, Earlier: value(230), Since: at.Add(-25 * time.Minute)}}
+		}))},
+		{name: "备份失败", item: item(fired(func(t *aiops.IncidentTransition) {
+			t.SubjectKey, t.RootCause, t.Members = "shop/job/db-backup", "shop/job/db-backup", []string{"shop/job/db-backup"}
+			t.Problem = &aiops.IncidentProblem{Signal: aiops.SignalJobFailed, Reason: "BackoffLimitExceeded"}
+		}))},
+		{name: "告警条件", item: item(fired(func(t *aiops.IncidentTransition) {
+			t.Problem, t.RootCause, t.Members = nil, "", nil
+			t.Condition = &aiops.ConditionTrigger{Name: "checkout errors", Op: aiops.ConditionOpAbove, Unit: model.UnitPercent, Value: 7.4, Threshold: 5, ForSeconds: 300}
+		}))},
+		{name: "计划内的中断转成正常故障", item: item(fired(func(t *aiops.IncidentTransition) {
+			t.Kind = aiops.TransitionExpectedOverdue
+			t.Overdue = &aiops.ExpectedOverdueDetail{Kind: aiops.ExpectedKindRollout, Label: "checkout", Reason: aiops.OverdueStillDown}
+		}))},
+		{name: "转交", notice: &handed},
+		{name: "方案失败", notice: &plan},
+	}
+}
+
+// 常见的几种通知，中日英各写一遍：与存着的样子逐字相同（改了文案用 -update-samples 重写，看过差别再提交）；
+// 英文里不露中文，日文里没有只有中文才用的字，哪种语言都没有没填的占位
+func TestMessageSamples(t *testing.T) {
+	at := time.Date(2026, 12, 24, 3, 30, 0, 0, time.UTC)
+	var out strings.Builder
+	for _, lang := range wording.Languages() {
+		r, err := template.NewAlertRenderer("https://atlhyper.example.com", nil, func() wording.Language { return lang })
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range messageSamples(at) {
+			render := func(receiver string) (subject, body string) {
+				m, err := r.Render(receiver, []template.Item{s.item}, at)
+				if s.notice != nil {
+					m, err = r.RenderNotice(receiver, s.notice, at)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if m.Language != string(lang) {
+					t.Errorf("%s · %s：消息标成了 %q", lang, s.name, m.Language)
+				}
+				return m.Subject, m.Body
+			}
+			subject, email := render(database.NotifyReceiverEmail)
+			_, slack := render(database.NotifyReceiverSlack)
+			for _, text := range []string{subject, email, slack} {
+				if strings.ContainsAny(text, "{}") {
+					t.Errorf("%s · %s 有没填的占位：%s", lang, s.name, text)
+				}
+				if lang == wording.English && strings.ContainsFunc(text, func(r rune) bool {
+					return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana) || strings.ContainsRune("，。：；、「」（）", r)
+				}) {
+					t.Errorf("%s 的英文里有中文：%s", s.name, text)
+				}
+				if lang == wording.Japanese {
+					for _, zh := range []string{"这", "们", "为", "还", "没", "节", "对", "应", "线"} {
+						if strings.Contains(text, zh) {
+							t.Errorf("%s 的日文里有中文「%s」：%s", s.name, zh, text)
+						}
+					}
+				}
+			}
+			fmt.Fprintf(&out, "=== %s · %s ===\n%s\n\n", lang, s.name, email)
+		}
+	}
+	if *updateSamples {
+		if err := os.WriteFile(samplesFile, []byte(out.String()), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(samplesFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(want) != out.String() {
+		t.Errorf("与 %s 不一样；看过差别后用 go test -run TestMessageSamples ./atlhyper_master_v2/notifier/source -update-samples 重写", samplesFile)
+	}
+}

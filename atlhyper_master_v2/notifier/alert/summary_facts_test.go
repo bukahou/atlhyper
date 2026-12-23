@@ -1,0 +1,41 @@
+package alert
+
+import (
+	"reflect"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/wording"
+)
+
+// 落库再读回，哪种语言写出来都不变；没有结构化内容的照原文；存坏了的当没有
+func TestSummaryFacts_StoredAndReadBack(t *testing.T) {
+	at := time.Date(2026, 12, 24, 3, 30, 0, 0, time.UTC)
+	now, peak := 480.0, 87
+	for _, facts := range []SummaryFacts{
+		{Code: SummaryEscalated, PeakRisk: &peak, At: at, Problem: &aiops.IncidentProblem{Signal: aiops.SignalAPMLatency, Reason: aiops.ReasonAboveUsual,
+			Usual: &aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: &now, SameTime: &now, Days: 7, Since: at.Add(-time.Hour)}}},
+		{Code: SummaryMemoryKill, MemoryKill: &aiops.MemoryKill{Container: "app", Limit: "512Mi", At: at, Pods: 2}},
+		{Code: SummaryReoccurring, Count: 3, Inner: &SummaryFacts{Code: SummaryCondition, Condition: &aiops.ConditionTrigger{Name: "checkout errors", Op: aiops.ConditionOpBelow, Unit: "rps", Value: 1, Threshold: 2}}},
+	} {
+		back := ParseSummaryFacts(facts.JSON())
+		if back == nil || !reflect.DeepEqual(*back, facts) {
+			t.Fatalf("%s 读回来不一样：%+v", facts.Code, back)
+		}
+		for _, lang := range wording.Languages() {
+			if text := back.Text(wording.Of(lang)); text == "" || text != facts.Text(wording.Of(lang)) {
+				t.Errorf("%s · %s：%q", facts.Code, lang, text)
+			}
+		}
+	}
+	old := Alert{Summary: "以前写好的原文"}
+	if got := old.SummaryText(wording.Of(wording.English)); got != old.Summary {
+		t.Errorf("没有结构化内容的照原文：%q", got)
+	}
+	for _, broken := range []string{"", "{", "{}"} {
+		if ParseSummaryFacts(broken) != nil {
+			t.Errorf("%q 当成了有内容", broken)
+		}
+	}
+}

@@ -6,7 +6,6 @@ package operations
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -86,7 +85,7 @@ func (s *NotifyService) requireReceiversExist(ctx context.Context, field string,
 	}
 	for _, id := range ids {
 		if !existing[id] {
-			return fmt.Errorf("%w：%s 里的接收人 %d 不存在", model.ErrInvalidNotifyInput, field, id)
+			return model.NewInputProblem(model.ErrInvalidNotifyInput, field, model.ProblemReceiverMissing, nil, "%s 里的接收人 %d 不存在", field, id)
 		}
 	}
 	return nil
@@ -178,17 +177,15 @@ func (s *NotifyService) DeleteNotifyReceiver(ctx context.Context, id int64) erro
 	if err != nil {
 		return err
 	}
-	var references []string
+	inUse := &model.NotifyReceiverInUseError{}
 	for _, rule := range rules {
 		if containsReceiver(rule.ReceiverIDs, id) {
-			references = append(references, "路由规则「"+rule.Name+"」")
+			inUse.Rules = append(inUse.Rules, rule.Name)
 		}
 	}
-	if containsReceiver(policy.DefaultReceiverIDs, id) {
-		references = append(references, "默认策略")
-	}
-	if len(references) > 0 {
-		return &model.NotifyReceiverInUseError{References: references}
+	inUse.DefaultPolicy = containsReceiver(policy.DefaultReceiverIDs, id)
+	if inUse.DefaultPolicy || len(inUse.Rules) > 0 {
+		return inUse
 	}
 
 	if err := s.repos.Receivers.Delete(ctx, id); err != nil {

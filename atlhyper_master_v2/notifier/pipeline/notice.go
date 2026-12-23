@@ -118,14 +118,14 @@ func (p *AlertPipeline) renderNotice(id, receiverType string, now time.Time) (*c
 	row, err := p.repos.Notices.Get(ctx, id)
 	cancel()
 	if err != nil {
-		return nil, "读取说明失败: " + err.Error()
+		return nil, "read notice: " + err.Error()
 	}
 	if row == nil {
 		return nil, "说明已不存在"
 	}
 	message, err := p.renderer.RenderNotice(receiverType, noticeFromRow(row), now)
 	if err != nil {
-		return nil, "消息渲染失败: " + err.Error()
+		return nil, "render: " + err.Error()
 	}
 	return message, ""
 }

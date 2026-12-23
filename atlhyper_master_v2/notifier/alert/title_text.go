@@ -1,0 +1,55 @@
+package alert
+
+import (
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/wording"
+)
+
+// TitleText 告警的标题用一种语言写，内容与送达记录的标题（TitlePhraseOf）相同；
+// 认不出来源的、以及加这些字段之前落库的旧告警照原文
+func (a *Alert) TitleText(c *wording.Copy) string {
+	code, p := TitlePhraseOf(*a)
+	t := &c.Titles
+	object := aiops.DescribeEntityIn(c, a.Label(LabelSubject))
+	problem := func() string { return aiops.ProblemLabelIn(c, p["signal"], p["cause"]) }
+	switch code {
+	case TitleIncidentRisk:
+		if object == "" {
+			return a.Title
+		}
+		return wording.Fill(t.Risk, "object", object)
+	case TitleIncidentProblem:
+		return wording.Fill(t.Problem, "object", object, "problem", problem())
+	case TitleIncidentCondition:
+		return wording.Fill(t.Condition, "object", object, "condition", p["condition"])
+	case TitleAgentOffline:
+		return t.AgentOffline
+	case TitleTelemetryGap:
+		return t.TelemetryGap
+	case TitleProbeUnreachable:
+		return wording.Fill(t.ProbeUnreachable, "host", p["host"])
+	case TitleCertExpiring:
+		return wording.Fill(t.CertExpiring, "host", p["host"])
+	case TitleCoGroupProbeUnreachable:
+		return wording.Fill(t.GroupUnreachable, "n", p["count"])
+	case TitleCoGroupCertExpiring:
+		return wording.Fill(t.GroupCert, "n", p["count"])
+	case TitleCoGroupCondition:
+		return wording.Fill(t.GroupCondition, "n", p["count"], "condition", p["condition"])
+	case TitleCoGroupReplicas:
+		return wording.Fill(t.GroupReplicas, "n", p["count"], "problem", problem())
+	case TitleCoGroupNode:
+		return wording.Fill(t.GroupNode, "node", p["node"], "n", p["count"])
+	case TitleCoGroupPlatform:
+		return wording.Fill(t.GroupPlatform, "node", p["node"], "problem", problem(), "n", p["count"])
+	case TitleCoGroupRelease:
+		return wording.Fill(t.GroupRelease, "n", p["count"], "app", p["app"], "revision", p["revision"])
+	}
+	return a.Title // K8s 事件：类型、名字、原因本来就是原文
+}
+
+// Named 标题按这条告警的字段写上（默认语言的原文）
+func (a Alert) Named() Alert {
+	a.Title = a.TitleText(wording.Of(wording.Default))
+	return a
+}

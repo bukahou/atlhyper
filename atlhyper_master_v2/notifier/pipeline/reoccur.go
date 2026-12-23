@@ -10,7 +10,6 @@
 package pipeline
 
 import (
-	"fmt"
 	"strconv"
 	"time"
 
@@ -59,7 +58,11 @@ func (p *AlertPipeline) reoccur(state *alertState, before alert.Alert, now time.
 		state.alert.Details = map[string]string{}
 	}
 	state.alert.Details[alert.DetailReoccurrences] = strconv.Itoa(n)
-	state.alert.Summary = fmt.Sprintf("反复出现，已第 %d 次：%s", n, state.alert.Summary)
+	inner := state.alert.SummaryFacts
+	if inner == nil { // 没有结构化内容的（K8s 事件、加这一项之前落库的）：里面那一句照原文
+		inner = &alert.SummaryFacts{Code: alert.SummaryRaw, Raw: state.alert.Summary}
+	}
+	state.alert.Say(alert.SummaryFacts{Code: alert.SummaryReoccurring, Count: n, Inner: inner})
 	if state.alert.Severity.Rank() > before.Severity.Rank() {
 		state.alert.Kind, state.wantKind, state.force = alert.KindEscalated, alert.KindEscalated, true
 		return

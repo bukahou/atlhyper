@@ -1,0 +1,567 @@
+=== zh · 触发 ===
+[prod] 高 · Deployment shop/checkout · 容器异常（反复被终止），风险持续偏高，已升级为事件（峰值风险 87）
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+成员数: 2
+峰值风险: 87
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+影响范围: 1 个对象：服务 shop/cart；另有 2 个对象被连带：入口 shop/web、服务 shop/pay
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 升级 ===
+[prod] 严重 · Deployment shop/checkout · 严重度升高为严重（峰值风险 96）
+
+变化: 升级
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+成员数: 2
+峰值风险: 96
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 恢复 ===
+[prod] 高 · Deployment shop/checkout · 风险已回落，进入恢复观察
+
+变化: 恢复
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+成员数: 2
+峰值风险: 87
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+影响对象: 已一并恢复 2 个：服务 shop/cart、入口 shop/web
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 重复提醒 ===
+[prod] 高 · Deployment shop/checkout · 容器异常（反复被终止），风险持续偏高，已升级为事件（峰值风险 87）
+
+变化: 重复提醒
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+成员数: 2
+峰值风险: 87
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 归组 ===
+[prod] 严重 · 节点 node-1 不就绪或重启：7 起事件归成一组 · 节点 node-1 不就绪或重启时，对象在这台节点上的事件：节点 node-1, Deployment shop/checkout, 服务 shop/cart …（共 7 个，含节点自己）；只自动调查节点那一起
+
+变化: 触发
+持续时间: 4 分钟
+同时出问题的对象: 节点 node-1, Deployment shop/checkout, 服务 shop/cart …
+开始时间: 2026-12-24 03:26:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 从外面打不开 ===
+[prod] 高 · 入口 shop/web · shop.example.com 从外面连续 3 次探测失败
+
+变化: 触发
+主体: 入口 shop/web
+持续时间: 25 分钟
+连续失败次数: 3
+最近一次失败: 状态码 502
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 监控数据断了 ===
+[prod] 高 · 监控数据断了 · 没有新的监控数据进来
+
+变化: 触发
+持续时间: 12 分钟
+这段时间看不到: 服务的错误率、延迟、请求量和错误日志，网站从外面打不打得开，节点的磁盘：这些变坏了不会提醒。Pod、节点、任务的状态照常在看；已经开着的事件停在原样，不会写成已恢复
+先去看: 采集器（OTel Collector）是不是停了，再看它往 ClickHouse 写有没有报错
+开始时间: 2026-12-24 03:18:00 UTC
+
+=== zh · Agent 失联 ===
+[prod] 严重 · Agent 离线 · Agent 心跳超时，可能已离线或网络异常
+
+变化: 触发
+持续时间: 不到 1 分钟
+最后心跳: 2026-12-24 03:28:00 UTC
+开始时间: 2026-12-24 03:30:00 UTC
+
+=== zh · 发布卡住 ===
+[prod] 高 · Deployment shop/checkout · 发布卡住：新版本 12 分钟没起来，旧版本还在接请求；容器 app 拉不到镜像
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+成员数: 2
+峰值风险: 87
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 内存撑满 ===
+[prod] 中 · Deployment shop/checkout · 容器 app 内存到了上限 512Mi，12-24 03:27 UTC 被系统终止；已经自己起来了。先看它的内存曲线：一路涨上去的多半是漏，突然冲高的看那一刻在处理什么
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+成员数: 2
+峰值风险: 40
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 持续变差 ===
+[prod] 高 · Deployment shop/checkout · 链路延迟升高（比平时高很多，一直没降），P95 480 毫秒，平时：前 7 天这个时候最高 240 毫秒，变差之前的几小时 230 毫秒；已经 25 分钟，还没好
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+成员数: 2
+峰值风险: 87
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 备份失败 ===
+[prod] 高 · Job shop/db-backup · Job 失败（重试次数用完），风险持续偏高，已升级为事件（峰值风险 87）
+
+变化: 触发
+主体: Job shop/db-backup
+根因实体: Job shop/db-backup
+成员数: 1
+峰值风险: 87
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 告警条件 ===
+[prod] 高 · Deployment shop/checkout · 告警条件「checkout errors」过线：现在 7.4%，高于 5.0%，已持续 5 分钟
+
+变化: 触发
+主体: Deployment shop/checkout
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 计划内的中断转成正常故障 ===
+[prod] 高 · Deployment shop/checkout · 计划内的中断到点没恢复，转成正常故障（正在发布 checkout；发布已完成 2 分钟，还没恢复）：容器异常（反复被终止）
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+成员数: 2
+峰值风险: 87
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 转交 ===
+[prod] Deployment shop/checkout · alice 把这起事件转交给 bob
+
+变化: 转交
+主体: Deployment shop/checkout
+留言: checkout
+时间: 2026-12-24 03:30:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 方案失败 ===
+[prod] Deployment shop/checkout · 方案「checkout」（调副本数）的对象被别处改过（kubectl 改过同一个字段），为了不覆盖别人的改动，没有自动改回或重发，需要人看
+
+变化: 方案失败
+主体: Deployment shop/checkout
+方案: checkout
+对象: Deployment shop/checkout
+时间: 2026-12-24 03:30:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 触发 ===
+[prod] 高 · Deployment shop/checkout · コンテナ異常（強制終了の繰り返し）。リスクが高い状態が続き、インシデントになりました（ピークリスク 87）
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+メンバー数: 2
+ピークリスク: 87
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+影響範囲: 1 件の対象：サービス shop/cart。ほかに巻き込まれた対象 2 件：入口 shop/web、サービス shop/pay
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 升级 ===
+[prod] 重大 · Deployment shop/checkout · 重大度が重大に上がりました（ピークリスク 96）
+
+変化: エスカレーション
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+メンバー数: 2
+ピークリスク: 96
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 恢复 ===
+[prod] 高 · Deployment shop/checkout · リスクが下がりました。復旧後の観察に入りました
+
+変化: 復旧
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+メンバー数: 2
+ピークリスク: 87
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+影響を受けた対象: 一緒に復旧 2 件：サービス shop/cart、入口 shop/web
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 重复提醒 ===
+[prod] 高 · Deployment shop/checkout · コンテナ異常（強制終了の繰り返し）。リスクが高い状態が続き、インシデントになりました（ピークリスク 87）
+
+変化: 再通知
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+メンバー数: 2
+ピークリスク: 87
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 归组 ===
+[prod] 重大 · ノード node-1 が NotReady・再起動：7 件のインシデントを 1 グループに · ノード node-1 の NotReady または再起動の間に、このノード上の対象で発生したインシデント：ノード node-1, Deployment shop/checkout, サービス shop/cart …（ノード自体を含め計 7 件）。自動調査はノードの 1 件だけ行います
+
+変化: 発生
+継続時間: 4 分
+同時に問題が起きた対象: ノード node-1, Deployment shop/checkout, サービス shop/cart …
+開始時刻: 2026-12-24 03:26:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 从外面打不开 ===
+[prod] 高 · 入口 shop/web · shop.example.com は外部からの確認に 3 回連続で失敗しました
+
+変化: 発生
+対象: 入口 shop/web
+継続時間: 25 分
+連続失敗回数: 3
+直近の失敗: ステータスコード 502
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 监控数据断了 ===
+[prod] 高 · 監視データが途絶 · 新しい監視データが届いていません
+
+変化: 発生
+継続時間: 12 分
+この間に見えないもの: サービスのエラー率・レイテンシ・リクエスト量・エラーログ、サイトに外部からアクセスできるか、ノードのディスク：これらが悪化しても通知されません。Pod・ノード・Job の状態は通常どおり見ています。進行中のインシデントはそのまま残り、復旧とは記録しません
+最初に見る所: コレクター（OTel Collector）が止まっていないか、次に ClickHouse への書き込みでエラーが出ていないか
+開始時刻: 2026-12-24 03:18:00 UTC
+
+=== ja · Agent 失联 ===
+[prod] 重大 · Agent オフライン · Agent のハートビートが途絶えました。Agent の停止かネットワークの異常が考えられます
+
+変化: 発生
+継続時間: 1 分未満
+最後のハートビート: 2026-12-24 03:28:00 UTC
+開始時刻: 2026-12-24 03:30:00 UTC
+
+=== ja · 发布卡住 ===
+[prod] 高 · Deployment shop/checkout · ロールアウトの停滞：新しいバージョンが 12 分起動していません。旧バージョンはまだリクエストを受けています。止まっている箇所：コンテナ app、イメージを取得できない
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+メンバー数: 2
+ピークリスク: 87
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 内存撑满 ===
+[prod] 中 · Deployment shop/checkout · コンテナ app のメモリが上限 512Mi に達し、12-24 03:27 UTC に強制終了されました。すでに自動で再起動しています。まずメモリの推移を確認してください：上がり続けていればリークの可能性が高く、急に跳ね上がっていればその時点の処理を調べます
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+メンバー数: 2
+ピークリスク: 40
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 持续变差 ===
+[prod] 高 · Deployment shop/checkout · トレースのレイテンシ上昇（普段より大幅に高いまま）。P95 480 ms。普段：過去 7 日のこの時間帯は最大 240 ms、悪化する前の数時間は 230 ms。25 分たっても元に戻っていません
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+メンバー数: 2
+ピークリスク: 87
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 备份失败 ===
+[prod] 高 · Job shop/db-backup · Job の失敗（再試行の回数を使い切った）。リスクが高い状態が続き、インシデントになりました（ピークリスク 87）
+
+変化: 発生
+対象: Job shop/db-backup
+中心の対象: Job shop/db-backup
+メンバー数: 1
+ピークリスク: 87
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 告警条件 ===
+[prod] 高 · Deployment shop/checkout · アラート条件「checkout errors」のしきい値超過：現在 7.4%、しきい値 5.0% より高い（5 分継続）
+
+変化: 発生
+対象: Deployment shop/checkout
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 计划内的中断转成正常故障 ===
+[prod] 高 · Deployment shop/checkout · 計画内の中断が予定どおりに回復せず、通常の障害に切り替えました（checkout のリリース：リリースの完了から 2 分たっても回復していない）。コンテナ異常（強制終了の繰り返し）
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+メンバー数: 2
+ピークリスク: 87
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 转交 ===
+[prod] Deployment shop/checkout · alice がこのインシデントを bob に引き継ぎました
+
+変化: 引き継ぎ
+対象: Deployment shop/checkout
+メッセージ: checkout
+時刻: 2026-12-24 03:30:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 方案失败 ===
+[prod] Deployment shop/checkout · プラン「checkout」（レプリカ数を変更）の対象が別の場所で変更されました（kubectl が同じ項目を変更）。上書きしないよう、自動では元に戻しも再送信もしていません。確認が必要です
+
+変化: プラン失敗
+対象: Deployment shop/checkout
+プラン: checkout
+変更対象: Deployment shop/checkout
+時刻: 2026-12-24 03:30:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 触发 ===
+[prod] High · Deployment shop/checkout · Container crash (keeps crashing). Risk stayed high, so this is now an incident (peak risk 87)
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Members: 2
+Peak risk: 87
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+Impact: 1 object: Service shop/cart; 2 more also affected: Ingress shop/web, Service shop/pay
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 升级 ===
+[prod] Critical · Deployment shop/checkout · Severity went up to Critical (peak risk 96)
+
+Change: Escalated
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Members: 2
+Peak risk: 96
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 恢复 ===
+[prod] High · Deployment shop/checkout · Risk went back down. Now in the observation period
+
+Change: Recovered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Members: 2
+Peak risk: 87
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+Affected objects: 2 recovered with it: Service shop/cart, Ingress shop/web
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 重复提醒 ===
+[prod] High · Deployment shop/checkout · Container crash (keeps crashing). Risk stayed high, so this is now an incident (peak risk 87)
+
+Change: Reminder
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Members: 2
+Peak risk: 87
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 归组 ===
+[prod] Critical · Node node-1 is not ready or restarted: 7 incidents in one group · Incidents on node node-1 while it was not ready or restarting: Node node-1, Deployment shop/checkout, Service shop/cart … (7 in total, including the node). Only the node’s incident is investigated automatically
+
+Change: Triggered
+Duration: 4 min
+Objects in the group: Node node-1, Deployment shop/checkout, Service shop/cart …
+Started: 2026-12-24 03:26:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 从外面打不开 ===
+[prod] High · Ingress shop/web · shop.example.com failed 3 external probes in a row
+
+Change: Triggered
+Object: Ingress shop/web
+Duration: 25 min
+Failures in a row: 3
+Latest failure: status code 502
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 监控数据断了 ===
+[prod] High · Monitoring data lost · No new monitoring data is coming in
+
+Change: Triggered
+Duration: 12 min
+Not watched meanwhile: Error rate, latency, request volume and error logs of services, whether sites open from outside, and node disks: AtlHyper won’t notify you if these get worse. Pods, nodes and Jobs are still watched. Open incidents stay as they are and aren’t marked as recovered
+Check first: whether the collector (OTel Collector) has stopped, then whether it gets errors writing to ClickHouse
+Started: 2026-12-24 03:18:00 UTC
+
+=== en · Agent 失联 ===
+[prod] Critical · Agent offline · The Agent’s heartbeat timed out. The Agent may be down, or the network may have a problem
+
+Change: Triggered
+Duration: less than 1 min
+Last heartbeat: 2026-12-24 03:28:00 UTC
+Started: 2026-12-24 03:30:00 UTC
+
+=== en · 发布卡住 ===
+[prod] High · Deployment shop/checkout · Stuck rollout. The new version hasn’t come up for 12 min; the old version is still serving requests. Where it stopped: container app, image can’t be pulled
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Members: 2
+Peak risk: 87
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 内存撑满 ===
+[prod] Medium · Deployment shop/checkout · Container app reached its memory limit of 512Mi and was killed at 12-24 03:27 UTC. It came back up on its own. Look at its memory curve first: a steady climb is usually a leak; after a sudden spike, check what it was handling at that moment
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Members: 2
+Peak risk: 40
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 持续变差 ===
+[prod] High · Deployment shop/checkout · Higher trace latency (far above usual and not coming down). P95 480 ms; usually at most 240 ms at this time over the last 7 days, 230 ms in the hours before it got worse. Not back to normal after 25 min
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Members: 2
+Peak risk: 87
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 备份失败 ===
+[prod] High · Job shop/db-backup · Job failed (out of retries). Risk stayed high, so this is now an incident (peak risk 87)
+
+Change: Triggered
+Object: Job shop/db-backup
+Leading object: Job shop/db-backup
+Members: 1
+Peak risk: 87
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 告警条件 ===
+[prod] High · Deployment shop/checkout · Alert condition “checkout errors” crossed: now 7.4%, above 5.0%, for 5 min
+
+Change: Triggered
+Object: Deployment shop/checkout
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 计划内的中断转成正常故障 ===
+[prod] High · Deployment shop/checkout · Planned downtime didn’t end on time and became a normal incident (the release of checkout: still down 2 min after the release finished). Container crash (keeps crashing)
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Members: 2
+Peak risk: 87
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 转交 ===
+[prod] Deployment shop/checkout · alice handed this incident off to bob
+
+Change: Handed off
+Object: Deployment shop/checkout
+Note: checkout
+Time: 2026-12-24 03:30:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 方案失败 ===
+[prod] Deployment shop/checkout · Something else changed the object of plan “checkout” (Scale) (kubectl changed the same field). To avoid overwriting that change, nothing was reverted or sent again. A person needs to look
+
+Change: Plan failed
+Object: Deployment shop/checkout
+Plan: checkout
+Plan target: Deployment shop/checkout
+Time: 2026-12-24 03:30:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // 计划内的中断：事先就知道会断的（策略只能停旧起新的发布、人设好的维护时段、先封锁再下线的节点）。照样记成事件，但不通知、不自动调查、不算进统计；
@@ -109,38 +110,34 @@ type ExpectedInterruptions interface {
 	ExpectedState(incidentID string) (expected, closable bool)
 }
 
-// overdueReasonText 为什么转成正常故障（给人与模型看；程序判断只用 Overdue*）
-var overdueReasonText = map[string]string{
-	OverdueRolloutFailed: "发布失败",
-	OverdueStillDown:     "发布已完成 2 分钟，还没恢复",
-	OverdueDeadline:      "超过发布的期限还没完成",
-	OverdueNotCovered:    "恢复之后又断了一次，这一次不在计划内",
-	OverdueOtherSignal:   "同一个对象又出了别的问题",
-	OverdueCannotTell:    "到点了，读不到数据，确认不了有没有恢复",
-	OverdueWindowEnded:   "维护时段结束时还没恢复",
-	OverdueNodeNotBack:   "节点下线满 15 分钟还没回来",
-}
-
 // ExpectedCauseText 原来算哪一种计划内：正在发布 checkout / 维护时段「每周重启路由器」 / 节点 node-3 先封锁再下线
 func ExpectedCauseText(kind, label string) string {
-	switch kind {
-	case ExpectedKindWindow:
-		return "维护时段「" + label + "」"
-	case ExpectedKindCordon:
-		return "节点 " + label + " 先封锁再下线"
-	}
-	return "正在发布 " + label
+	return expectedCauseIn(wording.Of(wording.Default), kind, label)
 }
 
-// ExpectedOverdueText 转成正常故障的一句（通知正文、给模型的时间线）
+func expectedCauseIn(c *wording.Copy, kind, label string) string {
+	cause, ok := c.Words.OverdueCause[kind]
+	if !ok {
+		cause = c.Words.OverdueCause[ExpectedKindRollout]
+	}
+	return wording.Fill(cause, "label", label)
+}
+
+// ExpectedOverdueText 转成正常故障的一句（给模型的时间线）
 func ExpectedOverdueText(d ExpectedOverdueDetail) string {
-	head := "计划内的中断到点没恢复，转成正常故障"
+	return ExpectedOverdueTextIn(wording.Of(wording.Default), d)
+}
+
+// ExpectedOverdueTextIn 同 ExpectedOverdueText，用一种语言写（通知正文）
+func ExpectedOverdueTextIn(c *wording.Copy, d ExpectedOverdueDetail) string {
+	t := &c.Summary
+	head := t.OverdueNotBack
 	if d.Reason == OverdueOtherSignal || d.Reason == OverdueNotCovered {
-		head = "计划内的中断转成正常故障"
+		head = t.OverdueOther
 	}
-	text := head + "（" + ExpectedCauseText(d.Kind, d.Label)
-	if why := overdueReasonText[d.Reason]; why != "" {
-		text += "；" + why
+	cause, why := expectedCauseIn(c, d.Kind, d.Label), c.Words.OverdueReasons[d.Reason]
+	if why == "" {
+		return wording.Fill(t.OverdueNoWhy, "head", head, "cause", cause)
 	}
-	return text + "）"
+	return wording.Fill(t.OverdueWhy, "head", head, "cause", cause, "why", why)
 }

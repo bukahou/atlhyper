@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 func transition(kind aiops.TransitionKind, change func(*aiops.IncidentTransition)) aiops.IncidentTransition {
@@ -383,7 +384,7 @@ func TestIncidentAlert_MemoryKill(t *testing.T) {
 	}
 	noLimit := kill
 	noLimit.Limit, noLimit.Back, noLimit.Pods = "", false, 3
-	if got := noLimit.Words(); !strings.Contains(got, "没设内存上限，节点的内存不够了") || !strings.Contains(got, "一共 3 个 Pod；还没都起来") {
+	if got := noLimit.WordsIn(wording.Of(wording.Chinese)); !strings.Contains(got, "没设内存上限，节点的内存不够了") || !strings.Contains(got, "一共 3 个 Pod；还没都起来") {
 		t.Errorf("没设上限的写成了 %s", got)
 	}
 }

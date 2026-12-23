@@ -34,6 +34,11 @@ var alertTextsByLanguage = map[string]alertTexts{
 		kind: "リソース種別", namespace: "名前空間", name: "リソース名", reason: "原因", message: "メッセージ", time: "発生時刻",
 		footer: "関連リソースの現状と最近のイベントを調べ、原因と修正方法を示してください。",
 	},
+	"en": {
+		header: "[The user selected the alerts below. Analyze them and give a diagnosis]", item: "Alert %d:",
+		kind: "Resource kind", namespace: "Namespace", name: "Resource name", reason: "Reason", message: "Message", time: "Time",
+		footer: "Look up the current state and recent events of the related resources, find the cause and suggest a fix.",
+	},
 }
 
 // BuildAlertAnalysisMessage 告警列表 → 发给模型的用户消息。language 不认识时用中文；
@@ -41,7 +46,7 @@ var alertTextsByLanguage = map[string]alertTexts{
 func BuildAlertAnalysisMessage(alerts []Alert, language string) string {
 	texts, ok := alertTextsByLanguage[language]
 	if !ok {
-		texts = alertTextsByLanguage["zh"]
+		texts = alertTextsByLanguage[DefaultWritingLanguage]
 	}
 	if len(alerts) > MaxAlertsPerAnalysis {
 		alerts = alerts[:MaxAlertsPerAnalysis]

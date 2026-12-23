@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { hasRawReason } from "@/lib/notify-title";
 import { useI18n } from "@/i18n/context";
 import { notifyDeliveriesQuery } from "@/queries/notify";
 import { NOTIFY_DELIVERY_STATUSES, type NotifyDelivery, type NotifyDeliveryStatus } from "@/types/notify";
@@ -87,7 +88,7 @@ function List({ items, withMessage = false }: { items: NotifyDelivery[]; withMes
             <b>{d.incidentId ? <UiLink href={paths.incident(d.incidentId)}>{`${titleOf(d)} → ${d.receiverName}`}</UiLink> : `${titleOf(d)} → ${d.receiverName}`}</b>
             <span>
               {parts.join(" · ")}
-              {d.lastError && (
+              {d.lastError && hasRawReason(d.errorKind) && (
                 <details className="xs mut2">
                   <summary>{u.showError}</summary>
                   <code>{d.lastError}</code>

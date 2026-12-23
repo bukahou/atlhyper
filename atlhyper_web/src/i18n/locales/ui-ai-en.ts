@@ -144,13 +144,13 @@ export const aiEn: typeof aiZh = {
     edit: "Edit allowlist",
   },
   writing: {
-    title: "Language AI writes in",
-    aside: "Used by background investigations and postmortem drafts. Conversations follow the language of the person asking.",
-    desc: "Applies to investigations and postmortems started from now on. Finished ones stay as they are.",
-    names: { zh: "中文", ja: "日本語" },
+    title: "Background writing language",
+    aside: "Used by notifications, emails, background investigations and postmortems. Conversations follow the language of the person asking.",
+    desc: "Applies to notifications sent, and investigations and postmortems started, from now on. Finished ones stay as they are.",
+    names: { zh: "中文", ja: "日本語", en: "English" },
     now: "Current",
     default: "Default",
-    savedToast: "Saved. New investigations and postmortems use this language.",
+    savedToast: "Saved. New notifications, investigations and postmortems use this language.",
     failed: "Couldn’t save the language. Try again later.",
   },
   allowlistModal: {

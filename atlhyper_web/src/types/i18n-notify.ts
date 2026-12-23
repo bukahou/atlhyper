@@ -4,7 +4,7 @@
  * 从 i18n.ts 拆出来单放：这一页的文案量大，i18n.ts 已经很长。
  * 带 {xxx} 的文案是模板，由组件用 replace 填入。
  */
-import type { NotifyWriteFailure } from "@/lib/notify-failure";
+import type { NotifyFailureCopy } from "@/lib/notify-failure";
 import type { NotifyRuleProblem } from "@/lib/notify-rule-input";
 import type { NotifySilenceProblem } from "@/lib/notify-silence-input";
 import type {
@@ -222,7 +222,7 @@ export interface NotificationsTranslations {
   /** 告警 / 送达记录对应的变化 */
   kind: Record<NotifyDeliveryKind, string>;
   /** 写操作失败的提示，按失败原因 */
-  errors: Record<NotifyWriteFailure, string>;
+  errors: NotifyFailureCopy;
   seconds: string;
   /** {min} {max} */
   rangeError: string;

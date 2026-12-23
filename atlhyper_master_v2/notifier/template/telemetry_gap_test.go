@@ -11,7 +11,7 @@ import (
 
 // 监控数据断了：断的是什么、从几点起、哪些看不到、先去看哪里；两种断法先看的不同；恢复的一条不再写看不到什么
 func TestRender_TelemetryGap(t *testing.T) {
-	renderer, err := NewAlertRenderer("", nil)
+	renderer, err := NewAlertRenderer("", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

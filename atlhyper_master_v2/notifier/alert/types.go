@@ -101,6 +101,8 @@ const (
 	DetailCoGroupCheck   = "coGroupCheck"
 	DetailCoGroupSize    = "coGroupSize"
 	DetailCoGroupTargets = "coGroupTargets"
+	// DetailCoGroupTargetKeys 同上，写成实体键（域名原样），逗号分隔：消息与页面按它写成各自的语言
+	DetailCoGroupTargetKeys = "coGroupTargetKeys"
 	// 源头恢复时，归到它下面过的受影响主体：已一并恢复的、风险已回落在确认中的、仍未恢复的（逗号分隔的主体键；管道写，恢复通知按它写「影响对象」）
 	DetailImpactRecovered = "impactRecovered"
 	DetailImpactClearing  = "impactClearing"
@@ -149,13 +151,15 @@ type Alert struct {
 	Severity    Severity // low / medium / high / critical（与 AIOps 的四档一致）
 	Status      Status   // firing / resolved
 	Kind        Kind     // 最近一次变化：firing / escalated / recurred / flapping / resolved
-	Title       string
-	Summary     string
-	Labels      map[string]string // namespace、subject、subjectType，供规则与静默匹配
-	Details     map[string]string // 根因实体、成员、峰值风险、复发次数、事件号等，供模板使用
-	StartsAt    time.Time
-	EndsAt      *time.Time
-	UpdatedAt   time.Time
+	Title       string   // 默认语言的原文；发出去的按 TitleText
+	Summary     string   // 默认语言的原文；发出去的按 SummaryText
+	// SummaryFacts 那一句说的事（用 Say 写上）；没有时照 Summary 原文
+	SummaryFacts *SummaryFacts
+	Labels       map[string]string // namespace、subject、subjectType，供规则与静默匹配
+	Details      map[string]string // 根因实体、成员、峰值风险、复发次数、事件号等，供模板使用
+	StartsAt     time.Time
+	EndsAt       *time.Time
+	UpdatedAt    time.Time
 
 	// Quiet 这次变化不发通知。只在提交给管道的那一刻有意义，不落库。
 	// 用于「结束了但并不是真的恢复」：事件失联关闭、K8s 事件长时间没有再出现

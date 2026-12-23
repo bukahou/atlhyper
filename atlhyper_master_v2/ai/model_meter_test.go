@@ -77,7 +77,7 @@ func TestStoppedIsNotAProviderError(t *testing.T) {
 			time.AfterFunc(1500*time.Millisecond, cancel)
 			_, _ = r.service(t).Complete(ctx, &CompleteRequest{UserPrompt: "事件"})
 		}}, nil},
-		{loopCase{name: "被提供商拒绝", script: []scriptedRound{{err: &llm.HTTPError{Provider: "openai", StatusCode: http.StatusUnauthorized}}}, run: analyzing(6)}, []string{"error " + errorSummary(CodeAuth)}},
+		{loopCase{name: "被提供商拒绝", script: []scriptedRound{{err: &llm.HTTPError{Provider: "openai", StatusCode: http.StatusUnauthorized}}}, run: analyzing(6)}, []string{"error " + CodeAuth}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -148,6 +148,12 @@ type IncidentDetector struct {
 	Target string `json:"target"`
 }
 
+// 告警条件过线的方向：高于线 / 低于线
+const (
+	ConditionOpAbove = "gt"
+	ConditionOpBelow = "lt"
+)
+
 // ConditionTrigger 一条告警条件这一次的判断（通知与时间线用）
 type ConditionTrigger struct {
 	ID         string

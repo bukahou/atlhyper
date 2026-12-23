@@ -1,6 +1,7 @@
 "use client";
 
 import type { AIProvider, ProviderModelInfo } from "@/api/ai-provider";
+import { aiKnownCodeMessage } from "@/lib/ai-error";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { compactNumber, grouped } from "@/ui/format/number";
@@ -45,7 +46,7 @@ export function ProviderCards({ providers, models, canWrite, onEdit, onDelete }:
               {" · "}
               {p.lastUsedAt ? fill(a.lastUsed, { time: ago(p.lastUsedAt, now, t.ui.time.ago) }) : a.neverUsed}
             </p>
-            {p.lastError && <p className="sm t-warn">{fill(a.lastError, { time: p.lastErrorAt ? ago(p.lastErrorAt, now, t.ui.time.ago) : t.ui.common.unknown, error: p.lastError })}</p>}
+            {p.lastError && <p className="sm t-warn">{fill(a.lastError, { time: p.lastErrorAt ? ago(p.lastErrorAt, now, t.ui.time.ago) : t.ui.common.unknown, error: aiKnownCodeMessage(p.lastError, t.aiops.ai) ?? p.lastError })}</p>}
             <div className="row">
               {canWrite ? (
                 <>

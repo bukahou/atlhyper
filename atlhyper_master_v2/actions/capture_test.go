@@ -128,7 +128,7 @@ func TestCapture_ApproveCaptures(t *testing.T) {
 	if kinds := timelineTypes(timeline); len(kinds) != 2 || kinds[0] != aiops.TimelinePlanApproved || kinds[1] != aiops.TimelinePlanSucceeded {
 		t.Errorf("时间线：%v", kinds)
 	}
-	if got := h.activity.kinds(); len(got) != 1 || got[0] != "plan_succeeded/profile_captured" || h.activity.list[0].Plan.Change != model.ChangeCaptureProfile || h.activity.list[0].Plan.Title == "" {
+	if got := h.activity.kinds(); len(got) != 1 || got[0] != "plan_succeeded/profile_captured" || h.activity.list[0].Plan.Change != model.ChangeCaptureProfile || h.activity.list[0].Plan.Title != "" {
 		t.Errorf("通知：%v %+v", got, h.activity.list)
 	}
 	// 过了保留期（剖析删了）：结果标过期

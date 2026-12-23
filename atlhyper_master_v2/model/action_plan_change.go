@@ -3,10 +3,11 @@
 package model
 
 import (
-	"AtlHyper/atlhyper_master_v2/aiops"
 	"fmt"
 	"slices"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/wording"
 	"AtlHyper/model_v3/command"
 )
 
@@ -29,22 +30,17 @@ var PlanChangeKinds = []string{ChangeScale, ChangeUpdateImage, ChangeRestart, Ch
 // ReportChangeKinds 调查（交报告工具）能提的改动类型（工具的枚举与它一致）：抓剖析只由规则提
 var ReportChangeKinds = []string{ChangeScale, ChangeUpdateImage, ChangeRestart, ChangeSetResources, ChangeRollbackImage}
 
-// planChangeLabels 改动类型的叫法（给模型读的上下文与工具结果用）；与前端 plan-change-kinds.ts 一字不差，由 changes 的测试核对
-var planChangeLabels = map[string]string{
-	ChangeScale:          "调副本数",
-	ChangeUpdateImage:    "换镜像",
-	ChangeRestart:        "滚动重启",
-	ChangeSetResources:   "改 CPU / 内存",
-	ChangeRollbackImage:  "回到上一次的镜像",
-	ChangeCaptureProfile: "抓协程剖析",
+// PlanChangeLabel 改动类型的叫法（给模型读的上下文与工具结果用）；没登记的写「改动」
+func PlanChangeLabel(kind string) string {
+	return PlanChangeLabelIn(wording.Of(wording.Default), kind)
 }
 
-// PlanChangeLabel 改动类型的叫法；没登记的写「改动」
-func PlanChangeLabel(kind string) string {
-	if l, ok := planChangeLabels[kind]; ok {
+// PlanChangeLabelIn 同 PlanChangeLabel，用一种语言写
+func PlanChangeLabelIn(c *wording.Copy, kind string) string {
+	if l, ok := c.Words.PlanChanges[kind]; ok {
 		return l
 	}
-	return "改动"
+	return c.Words.PlanChangeOther
 }
 
 // PlanTargetKinds 能改的对象类型（与 Agent 的写动作同一份；DaemonSet 不能 scale，见 command.CheckTargetKind）

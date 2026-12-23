@@ -12,16 +12,17 @@ import (
 
 type notifyAlertDialect struct{}
 
-const notifyAlertColumns = `fingerprint, source, cluster_id, severity, status, kind, title, summary, labels, details,
+const notifyAlertColumns = `fingerprint, source, cluster_id, severity, status, kind, title, summary, summary_facts, labels, details,
 	starts_at, ends_at, updated_at, last_notified_at, last_notified_kind, last_notified_severity,
 	notify_count, suppressed_by, silenced_by, reoccurrences, reoccur_notified_at, resolve_held_until, settled_at`
 
 func (d *notifyAlertDialect) Upsert(alert *database.NotifyAlert) (string, []any) {
 	query := `INSERT INTO alerts (` + notifyAlertColumns + `)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(fingerprint) DO UPDATE SET
 			source = excluded.source, cluster_id = excluded.cluster_id, severity = excluded.severity,
 			status = excluded.status, kind = excluded.kind, title = excluded.title, summary = excluded.summary,
+			summary_facts = excluded.summary_facts,
 			labels = excluded.labels, details = excluded.details,
 			starts_at = excluded.starts_at, ends_at = excluded.ends_at, updated_at = excluded.updated_at,
 			last_notified_at = excluded.last_notified_at, last_notified_kind = excluded.last_notified_kind,
@@ -38,7 +39,7 @@ func (d *notifyAlertDialect) Upsert(alert *database.NotifyAlert) (string, []any)
 	}
 	return query, []any{
 		alert.Fingerprint, alert.Source, alert.ClusterID, alert.Severity, alert.Status, alert.Kind,
-		alert.Title, alert.Summary, encodeJSON(labels), encodeJSON(details),
+		alert.Title, alert.Summary, alert.SummaryFacts, encodeJSON(labels), encodeJSON(details),
 		utcStamp(alert.StartsAt), nullableStamp(alert.EndsAt), utcStamp(alert.UpdatedAt),
 		nullableStamp(alert.LastNotifiedAt), alert.LastNotifiedKind, alert.LastNotifiedSeverity,
 		alert.NotifyCount, alert.SuppressedBy, alert.SilencedBy,
@@ -96,7 +97,7 @@ func (d *notifyAlertDialect) ScanRow(rows *sql.Rows) (*database.NotifyAlert, err
 	var labels, details, startsAt, updatedAt string
 	var endsAt, lastNotifiedAt, reoccurNotifiedAt, resolveHeldUntil, settledAt sql.NullString
 	err := rows.Scan(&alert.Fingerprint, &alert.Source, &alert.ClusterID, &alert.Severity, &alert.Status, &alert.Kind,
-		&alert.Title, &alert.Summary, &labels, &details,
+		&alert.Title, &alert.Summary, &alert.SummaryFacts, &labels, &details,
 		&startsAt, &endsAt, &updatedAt, &lastNotifiedAt, &alert.LastNotifiedKind, &alert.LastNotifiedSeverity,
 		&alert.NotifyCount, &alert.SuppressedBy, &alert.SilencedBy,
 		&alert.Reoccurrences, &reoccurNotifiedAt, &resolveHeldUntil, &settledAt)

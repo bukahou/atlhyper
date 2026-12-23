@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // 几个数写成话：数照实给，只有一边可比时只写那一边；存库再读回不变
@@ -25,7 +27,7 @@ func TestWorseThanUsual_Words(t *testing.T) {
 		}
 	}
 	u := &WorseThanUsual{Unit: UsualMs, Now: num(480), SameTime: num(240), Days: 7, Since: since}
-	if got := u.LastingWords(since.Add(25*time.Minute + 40*time.Second)); !strings.HasSuffix(got, "；已经 25 分钟，还没好") {
+	if got := u.LastingWordsIn(wording.Of(wording.Chinese), since.Add(25*time.Minute + 40*time.Second)); !strings.HasSuffix(got, "；已经 25 分钟，还没好") {
 		t.Errorf("多久了：%s", got)
 	}
 	back := ParseWorseThanUsual(u.JSON())

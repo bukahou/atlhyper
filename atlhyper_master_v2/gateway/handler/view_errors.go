@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // ViewErrorCode 新接口出错时的原因（与规格里的 ViewErrorCode 枚举一致）；前端只按它显示原因
@@ -111,6 +112,11 @@ func WriteFieldError(w http.ResponseWriter, field, message string) {
 // WriteFieldProblem 某一项不合格，并给出原因代码与参数
 func WriteFieldProblem(w http.ResponseWriter, field, problem string, params map[string]any, message string) {
 	WriteJSON(w, http.StatusBadRequest, FieldError{Error: message, Code: CodeInvalidParams, Field: field, Problem: problem, Params: params})
+}
+
+// WriteInputProblem 输入里不合格的一项（400，或与已有的冲突时 409）：字段、原因代码与参数，页面照着写成话
+func WriteInputProblem(w http.ResponseWriter, status int, p *model.InputProblem) {
+	WriteJSON(w, status, FieldError{Error: p.Error(), Code: CodeInvalidParams, Field: p.Field, Problem: p.Problem, Params: p.Params})
 }
 
 // WriteViewError 写带原因代码的出错响应

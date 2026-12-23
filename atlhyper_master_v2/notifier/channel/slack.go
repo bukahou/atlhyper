@@ -73,19 +73,19 @@ func (s *SlackNotifier) Send(ctx context.Context, msg *Message) error {
 	}
 	data, err := json.Marshal(payload)
 	if err != nil {
-		return sendFailure(SendErrorOther, fmt.Errorf("序列化 Slack 消息失败: %w", err))
+		return sendFailure(SendErrorOther, fmt.Errorf("encode Slack message: %w", err))
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.webhookURL, bytes.NewReader(data))
 	if err != nil {
 		// 这里的错误多半是地址写错了，原文会带上整个地址：不透出细节
-		return sendFailure(SendErrorConfig, errors.New("Slack Webhook 地址无效"))
+		return sendFailure(SendErrorConfig, errors.New("invalid Slack webhook URL"))
 	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return s.safeError("请求 Slack 失败", err)
+		return s.safeError("Slack request", err)
 	}
 	defer resp.Body.Close()
 
@@ -93,9 +93,9 @@ func (s *SlackNotifier) Send(ctx context.Context, msg *Message) error {
 		reason, _ := io.ReadAll(io.LimitReader(resp.Body, slackErrorBodyLimit))
 		detail := strings.TrimSpace(string(reason))
 		if detail == "" {
-			return sendFailure(SendErrorRejected, fmt.Errorf("Slack 返回状态码 %d", resp.StatusCode))
+			return sendFailure(SendErrorRejected, fmt.Errorf("Slack HTTP %d", resp.StatusCode))
 		}
-		return sendFailure(SendErrorRejected, errors.New(ScrubSecrets(fmt.Sprintf("Slack 返回状态码 %d: %s", resp.StatusCode, detail), webhookSecrets(s.webhookURL)...)))
+		return sendFailure(SendErrorRejected, errors.New(ScrubSecrets(fmt.Sprintf("Slack HTTP %d: %s", resp.StatusCode, detail), webhookSecrets(s.webhookURL)...)))
 	}
 	return nil
 }

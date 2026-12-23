@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // coGroupTargetLimit 组的那一条里最多列几个对象，其余写「…」
@@ -193,9 +194,11 @@ func (p *AlertPipeline) syncCoGroups(now time.Time, timing reoccurTiming) {
 		case current != nil && current.alert.Status == alert.StatusFiring:
 			closing := current.alert
 			closing.Details = withDetail(closing.Details, alert.DetailCoGroupSize, strconv.Itoa(len(g.subjects)))
-			closing.Status, closing.Kind, closing.Summary, closing.EndsAt = alert.StatusResolved, alert.KindResolved, "这一组全部恢复", nil
+			closing.Status, closing.Kind, closing.EndsAt = alert.StatusResolved, alert.KindResolved, nil
+			closing.Say(alert.SummaryFacts{Code: alert.SummaryGroupRecovered})
 			if len(g.subjects) == 0 && p.coGroupsLeft[fp] { // 组员都改归到了别的组（认出是节点出的事）：不是恢复，不发
-				closing.Summary, closing.Quiet = "这几起改归到出事的节点那一组，之后按那一组通知", true
+				closing.Quiet = true
+				closing.Say(alert.SummaryFacts{Code: alert.SummaryGroupMoved})
 			}
 			p.apply(closing, now, timing)
 		}
@@ -222,19 +225,17 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 	if g.replicas && count >= model.ReplicaGroupHighAtIncidents {
 		severity = alert.MaxSeverity(severity, alert.SeverityHigh) // 一台接一台出同样的事，已经不是单个副本的问题
 	}
-	listed := strings.Join(targets[:min(len(targets), coGroupTargetLimit)], ", ")
-	if len(targets) > coGroupTargetLimit {
-		listed += " …"
-	}
+	listed := targets[:min(len(targets), coGroupTargetLimit)]
 	if g.node != "" {
 		if rep := p.alerts[alert.IncidentFingerprint(representative)]; rep != nil {
 			g.signal, g.reason = rep.alert.Details[alert.DetailProblemSignal], rep.alert.Details[alert.DetailProblemReason]
 		}
 	}
-	check, title := coGroupCheckTitle(lead.alert, count, g)
+	check := coGroupCheck(lead.alert, g)
 	details := map[string]string{
 		alert.DetailIncidentID: representative, alert.DetailCoGroupCheck: check,
-		alert.DetailCoGroupSize: strconv.Itoa(count), alert.DetailCoGroupTargets: listed,
+		alert.DetailCoGroupSize: strconv.Itoa(count), alert.DetailCoGroupTargetKeys: strings.Join(listed, ","),
+		alert.DetailCoGroupTargets: alert.GroupTargetsText(wording.Of(wording.Default), listed, len(targets)),
 	}
 	if g.replicas {
 		details[alert.DetailProblemSignal], details[alert.DetailProblemReason] = lead.alert.Details[alert.DetailProblemSignal], lead.alert.Details[alert.DetailProblemReason]
@@ -257,11 +258,12 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 			labels[key] = value
 		}
 	}
-	return alert.Alert{
+	group := alert.Alert{
 		Fingerprint: g.fingerprint, Source: alert.SourceIncident, ClusterID: lead.alert.ClusterID, Severity: severity,
-		Status: alert.StatusFiring, Kind: alert.KindFiring, Title: title, StartsAt: startsAt, Labels: labels, Details: details,
-		Summary: coGroupSummary(listed, count, g),
+		Status: alert.StatusFiring, Kind: alert.KindFiring, StartsAt: startsAt, Labels: labels, Details: details,
 	}
+	group.Say(coGroupFacts(check, listed, count, g))
+	return group.Named()
 }
 
 // withDetail 改一项详情（复制一份，不改传入的）

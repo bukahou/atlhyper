@@ -99,14 +99,27 @@ func (h *NotifyHandler) TestReceiver(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, notifier.ErrReceiverNotFound):
 		handler.WriteError(w, http.StatusNotFound, "接收人不存在")
 	case errors.Is(err, notifier.ErrReceiverConfigIncomplete):
-		// 文案由通知模块用固定文字拼成（缺 Webhook 地址 / 收件人 / 发件设置），不含配置内容
-		handler.WriteError(w, http.StatusBadRequest, err.Error())
+		handler.WriteFieldProblem(w, "receiver", missingConfigProblem(err), nil, err.Error()) // 只说缺哪一样，不含配置内容
 	case errors.Is(err, notifier.ErrUnsupportedReceiverType):
 		handler.WriteError(w, http.StatusBadRequest, "该接收人类型暂不支持发送")
 	default:
 		// 通知模块保证发送失败的原因里没有 Webhook 地址与密码，可以展示给管理员
-		handler.WriteError(w, http.StatusBadGateway, "发送失败: "+err.Error())
+		handler.WriteJSON(w, http.StatusBadGateway, handler.FieldError{Error: "发送失败: " + err.Error(), Code: handler.CodeUpstreamUnavailable, Field: "receiver",
+			Problem: model.ProblemSendFailed + notifier.SendErrorKindOf(err), Params: map[string]any{"detail": err.Error()}})
 	}
+}
+
+// missingConfigProblem 接收人的配置缺哪一样；说不出是哪一样时按没填
+func missingConfigProblem(err error) string {
+	switch {
+	case errors.Is(err, notifier.ErrSMTPNotConfigured):
+		return model.ProblemSMTPMissing
+	case errors.Is(err, notifier.ErrWebhookMissing):
+		return model.ProblemWebhookMissing
+	case errors.Is(err, notifier.ErrRecipientsMissing):
+		return model.ProblemToMissing
+	}
+	return model.ProblemRequired
 }
 
 // currentReceiver 写操作成功后读回该接收人，随响应带回；读回失败只记日志（写入已生效）

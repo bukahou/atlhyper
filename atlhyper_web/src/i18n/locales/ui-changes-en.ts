@@ -29,7 +29,7 @@ export const changeEn: (typeof resourcesZh)["change"] = {
   argoManual: "Argo CD manual sync {app}",
   argoRevision: "{sync} (commit {revision})",
   setting_changed: "{op} {setting}",
-  setting: { probe: "external probe settings", slo_target: "SLO target", alert_condition: "alert condition", detector: "built-in detector", ai_autonomy: "AI autonomy level", ai_writing_language: "AI writing language" },
+  setting: { probe: "external probe settings", slo_target: "SLO target", alert_condition: "alert condition", detector: "built-in detector", ai_autonomy: "AI autonomy level", ai_writing_language: "background writing language" },
   settingOp: { create: "Created", update: "Changed", delete: "Deleted", enable: "Enabled", disable: "Disabled" },
   conditionName: "Condition: {name}",
   settingField: "{key}: {from} → {to}",
