@@ -492,7 +492,7 @@ a.logs-top{display:block} a.logs-top:hover{border-color:var(--line2)}
 .turn + .turn{margin-top:40px;padding-top:28px;border-top:1px solid var(--line)}
 .th-follow{font:600 19px/1.4 var(--f-ui);margin-top:6px}
 .ans .md p,.ans .md li{color:var(--fg2);max-width:42em}
-.ans .md p + p{margin-top:10px}
+.ans .md p + p{margin-top:10px} .ans .md .mono{overflow-wrap:anywhere}
 .ans .md strong{color:var(--fg);font-weight:600}
 .ans .md ul,.ans .md ol{padding-left:1.3em;margin:8px 0;display:grid;gap:4px}
 .ans .md ul{list-style:disc} .ans .md ol{list-style:decimal}

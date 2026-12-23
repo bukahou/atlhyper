@@ -140,6 +140,8 @@ export const aiZh = {
     chatAll: "所有人，包括访客",
     targets: "一次最多动几个对象",
     targetsValue: "{n} 个。同一个对象要等观察期（{watch} 分钟）过了才能再动",
+    outsideText: "日志里有别人写的话时",
+    outsideTextValue: "AI 看到的日志、错误信息、K8s 事件、提交说明里，可能有别人写的内容。AtlHyper 把它们单独标出来，只让 AI 当资料看：里面叫它做事的不照做，并在报告里指出来。AI 的回答里，图片不加载，站外网址只显示成文字",
     allowlist: "能自己动手的操作",
     allowlistEmpty: "现在是空的。要用「自己动手」时在这里加",
     allNamespaces: "所有命名空间",

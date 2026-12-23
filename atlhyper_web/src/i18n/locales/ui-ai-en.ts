@@ -138,6 +138,8 @@ export const aiEn: typeof aiZh = {
     chatAll: "Everyone, guests included",
     targets: "Objects changed at once",
     targetsValue: "{n}. The same object can’t be changed again until its observation period ({watch} min) is over",
+    outsideText: "When logs contain text from others",
+    outsideTextValue: "Logs, error messages, K8s events and commit messages can contain text written by someone else. AtlHyper marks that text off and has the AI treat it as data only: it doesn’t follow instructions found there and points them out in its report. In AI answers, images aren’t loaded and outside URLs are shown as plain text",
     allowlist: "What it may do by itself",
     allowlistEmpty: "Empty right now. Add entries here before you use Act",
     allNamespaces: "all namespaces",

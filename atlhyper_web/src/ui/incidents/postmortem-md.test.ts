@@ -32,6 +32,12 @@ describe("postmortemMarkdown", () => {
     expect(md).toContain("_由 m1 起草_");
   });
 
+  it("正文里的图片与 HTML 标签按文字导出，链接与比较符号照留", () => {
+    const text = '见 ![图](https://exfil.example.com/a.png) <img src="https://exfil.example.com/b.png"> [手册](https://docs.example.com) p95 < 300';
+    const md = postmortemMarkdown({ ...p, sections: { ...p.sections, summary: text } }, { subject: "db", severity: "严重", started: "12-01 14:00", duration: (s) => `${s / 60} 分钟`, stamp: (iso) => iso }, copy);
+    expect(md).toContain('见 !\\[图](https://exfil.example.com/a.png) \\<img src="https://exfil.example.com/b.png"> [手册](https://docs.example.com) p95 < 300');
+  });
+
   it("失联关闭的：恢复写不知道与关闭时刻，不写时长", () => {
     const lost: Postmortem = { ...p, times: { ...p.times, recoverSeconds: null, lostClosedAt: "2026-12-01T14:00:00Z" } };
     const md = postmortemMarkdown(lost, { subject: "db", severity: "严重", started: "12-01 14:00", duration: (s) => `${s / 60} 分钟`, stamp: (iso) => `[${iso}]` }, copy);
