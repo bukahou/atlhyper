@@ -210,3 +210,62 @@ func TestPick(t *testing.T) {
 		t.Errorf("挑出 %s", got)
 	}
 }
+
+// 一台节点上能试的只有一个应用，它新加了按标签选的策略；同一个命名空间的另一个应用在别的节点上连得上：
+// 不能说成那台节点的 Pod 网络断了
+func TestCheck_PolicyOnOneApp(t *testing.T) {
+	w := newWorld(t, "node-1", "node-2", "node-3")
+	w.add("shop", "web", "node-1", httpProbe())
+	w.add("shop", "api", "node-2", httpProbe())
+	w.add("shop", "web", "node-3", httpProbe())
+	w.round(3)
+	w.blocked = podsOf(2)
+	if n := nodeOf(t, w.round(4), "node-2"); n.Skip != cluster.PlatformSkipOneWorkload || n.PodsTried != 0 || n.FailStreak != 0 {
+		t.Errorf("%+v", n)
+	}
+	// 同一个应用在别的节点上连得上：是那台的事
+	w.blocked = podsOf()
+	w.round(1)
+	w.blocked = podsOf(3)
+	if n := nodeOf(t, w.round(3), "node-3"); n.FailStreak != 3 || n.PodsTried != 1 {
+		t.Errorf("%+v", n)
+	}
+	// 那台上两个应用一起不通：不是哪一个应用的策略
+	w.blocked = podsOf()
+	w.add("shop", "cart", "node-2", httpProbe())
+	w.round(2)
+	w.blocked = podsOf(2)
+	if n := nodeOf(t, w.round(3), "node-2"); n.FailStreak != 3 || n.PodsTried != 2 {
+		t.Errorf("%+v", n)
+	}
+}
+
+// 节点本身连着几轮不通：单独数，回来就清零；从没连上过的不数
+func TestCheck_NodeFailStreak(t *testing.T) {
+	w := full(t, "node-1", "node-2", "node-3")
+	w.blocked = func(a string) string {
+		if a == "192.168.1.3" {
+			return cluster.EndpointErrorTimeout
+		}
+		return ""
+	}
+	w.round(1)
+	first := w.now.Add(cluster.PlatformCheckInterval)
+	w.blocked = func(a string) string {
+		if a == "192.168.1.2" || a == "192.168.1.3" {
+			return cluster.EndpointErrorTimeout
+		}
+		return podsOf(2)(a)
+	}
+	got := w.round(3)
+	if n := nodeOf(t, got, "node-2"); n.NodeFailStreak != 3 || n.NodeFailingSince == nil || !n.NodeFailingSince.Equal(first) || n.FailStreak != 0 {
+		t.Errorf("%+v", n)
+	}
+	if n := nodeOf(t, got, "node-3"); n.NodeFailStreak != 0 || n.NodeKnown {
+		t.Errorf("从没连上过的：%+v", n)
+	}
+	w.blocked = podsOf()
+	if n := nodeOf(t, w.round(1), "node-2"); n.NodeFailStreak != 0 || n.NodeFailingSince != nil {
+		t.Errorf("%+v", n)
+	}
+}

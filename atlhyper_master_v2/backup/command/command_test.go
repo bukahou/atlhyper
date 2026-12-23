@@ -3,12 +3,14 @@ package command
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/backup"
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 )
 
@@ -67,10 +69,45 @@ func TestRun_BackupVerifyRestore(t *testing.T) {
 	if exit != 0 || stderr != "" {
 		t.Fatalf("restore：退出码 %d，stderr %q", exit, stderr)
 	}
+	if strings.Contains(stdout, "份方案") {
+		t.Errorf("没有没做完的方案时不提：\n%s", stdout)
+	}
 	for _, want := range []string{databasePath, filepath.Join(filepath.Dir(databasePath), "before-restore-"), "MASTER_ENCRYPTION_KEY", "吊销的令牌"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("restore 的输出里没有 %q：\n%s", want, stdout)
 		}
+	}
+}
+
+// 备份里有没做完的方案（已批准、还没结束的）：还原后说清有几份、主控起来后会怎么处理；没有时不提
+func TestRun_RestoreTellsUnfinishedPlans(t *testing.T) {
+	databasePath := useDatabase(t)
+	db, err := database.OpenSQLiteFile(databasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, status := range []string{"watching", "rolling_back", "executing", "succeeded", "proposed"} {
+		if _, err := db.Exec(`INSERT INTO action_plans (id, cluster_id, source, title, change_json, watch_seconds, reversible, target_key, status, created_at, updated_at)
+			VALUES (?, 'c1', 'manual', '', '{}', 600, 1, ?, ?, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`,
+			fmt.Sprintf("p%d", i), fmt.Sprintf("shop/deployment/checkout-%d", i), status); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "b1")
+	if exit, _, stderr := run("backup", dir); exit != 0 {
+		t.Fatal(stderr)
+	}
+	exit, stdout, stderr := run("restore", dir)
+	if exit != 0 || !strings.Contains(stdout, "3 份方案") || !strings.Contains(stdout, "待核实") {
+		t.Errorf("应当说有 3 份没做完、会标待核实：%d %s\n%s", exit, stderr, stdout)
+	}
+	exit, got := runJSON(t, "restore", dir)
+	result, _ := got["result"].(map[string]any)
+	if exit != 0 || result["unfinishedPlans"] != float64(3) {
+		t.Errorf("JSON 里也要有：%v", got)
 	}
 }
 

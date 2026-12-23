@@ -3,6 +3,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"os"
@@ -45,6 +46,12 @@ func NewDatabase(cfg Config, dialect Dialect) (*DB, error) {
 		return nil, fmt.Errorf("failed to open database: %w", err)
 	}
 
+	// 写不进的库照样能打开、能读，在这里就停下，不等到第一次写才发现
+	if err := CheckWritable(context.Background(), conn, cfg.Path); err != nil {
+		conn.Close()
+		return nil, err
+	}
+
 	// 执行迁移
 	if err := dialect.Migrate(conn); err != nil {
 		conn.Close()
@@ -83,8 +90,16 @@ func OpenSQLiteFile(path string) (*sql.DB, error) {
 	return openSQLite(path)
 }
 
-// openSQLite 打开 SQLite 数据库连接
+// openSQLite 打开 SQLite 数据库连接；因为没有权限打不开时返回 ErrNotWritable（写明怎么办）
 func openSQLite(path string) (*sql.DB, error) {
+	db, err := connectSQLite(path)
+	if err != nil {
+		return nil, explainNotWritable(path, err)
+	}
+	return db, nil
+}
+
+func connectSQLite(path string) (*sql.DB, error) {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return nil, err
@@ -101,6 +116,7 @@ func openSQLite(path string) (*sql.DB, error) {
 	}
 
 	if err := db.Ping(); err != nil {
+		db.Close()
 		return nil, err
 	}
 

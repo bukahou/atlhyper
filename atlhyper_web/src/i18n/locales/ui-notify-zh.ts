@@ -219,6 +219,7 @@ export const notifyZh = {
     silenced: "等重试时被静默了",
     source_disabled: "等重试时关掉了这一类通知",
     resolved_disabled: "等重试时关掉了恢复消息",
+    outdated: "主控停了很久才起来，这件事那时已经过去了",
   } satisfies Record<NotifyDeliveryErrorKind, string>,
   showError: "原文",
   showMessage: "发出去的内容",

@@ -48,6 +48,10 @@ func OpenRecurrenceJournal(path string) (*Journal, error) {
 	if err != nil {
 		return nil, fmt.Errorf("打开复发日志库: %w", err)
 	}
+	if err := database.CheckWritable(context.Background(), conn, path); err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("复发日志库: %w", err)
+	}
 	if err := migrateJournal(conn); err != nil {
 		_ = conn.Close()
 		return nil, err

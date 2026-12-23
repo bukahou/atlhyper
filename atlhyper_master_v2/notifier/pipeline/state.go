@@ -33,6 +33,7 @@ type alertState struct {
 
 	// 只在内存里
 	lastAttemptAt time.Time  // 最近一次为它做通知决定的时刻；重复提醒从这里起算
+	settlesAt     time.Time  // 重启后恢复的：这一刻之前不发重复提醒，先等引擎看过还在不在（见 long_gap.go）
 	wantKind      alert.Kind // 等待路由的变化；空 = 没有
 	force         bool       // 这次路由跳过去重（静默 / 抑制解除后按新告警发出）
 	queued        *groupKey  // 它在哪个分组里有待发的内容；nil = 没有
@@ -152,6 +153,7 @@ type batchState struct {
 	attempts      int
 	nextAttemptAt time.Time
 	restored      bool // 重启后从库里恢复的：发之前按现在的配置重看（见 recheck.go）
+	overdue       bool // 停了很久才起来、等引擎看过才发的（见 long_gap.go）
 }
 
 // settings 一轮处理用到的配置快照

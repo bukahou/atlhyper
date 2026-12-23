@@ -19,10 +19,12 @@ const (
 	PlanVerifyResultUnknown = "result_unknown"
 	// PlanVerifyRollbackUnknown 改回去的那条指令没有执行回执，对象现在也不是原值
 	PlanVerifyRollbackUnknown = "rollback_unknown"
+	// PlanVerifyLeftTooLong 改动执行过，但观察期没人看着、过了很久才接上：这段时间发生过什么不知道
+	PlanVerifyLeftTooLong = "left_too_long"
 )
 
 // PlanVerifyReasons 全部原因（规格的枚举与它一致）
-var PlanVerifyReasons = []string{PlanVerifyContradicted, PlanVerifyConflicting, PlanVerifyResultUnknown, PlanVerifyRollbackUnknown}
+var PlanVerifyReasons = []string{PlanVerifyContradicted, PlanVerifyConflicting, PlanVerifyResultUnknown, PlanVerifyRollbackUnknown, PlanVerifyLeftTooLong}
 
 // 核实的结论（PlanVerifyRequest.Outcome）
 const (
@@ -95,7 +97,7 @@ func (p *ActionPlan) verifyAbout() string {
 	switch p.NeedsVerification {
 	case "":
 		return ""
-	case PlanVerifyResultUnknown:
+	case PlanVerifyResultUnknown, PlanVerifyLeftTooLong:
 		return PlanVerifyAboutChange
 	case PlanVerifyRollbackUnknown:
 		return PlanVerifyAboutRollback

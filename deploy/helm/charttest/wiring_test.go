@@ -316,6 +316,23 @@ func TestDefaults_NothingExposed(t *testing.T) {
 	}
 }
 
+// 用节点网络的只听节点自己的内网地址（采集器经 Service 访问的就是它），不听全部网卡：节点另有公网网卡时，那边读不到。
+// 地址写在方括号里，IPv4、IPv6 都成立
+func TestDefaults_NodeExporterListensOnNodeAddress(t *testing.T) {
+	ms := mustRender(t, render{cluster: newFakeCluster(t)})
+	spec := get[*appsv1.DaemonSet](t, ms, "DaemonSet", releaseName+"-node-exporter").Spec.Template.Spec
+	container := spec.Containers[0]
+	if !spec.HostNetwork || !slices.Contains(container.Args, "--web.listen-address=[$(NODE_IP)]:9100") {
+		t.Errorf("应当只听节点的地址：%v", container.Args)
+	}
+	for _, e := range container.Env {
+		if e.Name == "NODE_IP" && e.ValueFrom != nil && e.ValueFrom.FieldRef != nil && e.ValueFrom.FieldRef.FieldPath == "status.hostIP" {
+			return
+		}
+	}
+	t.Errorf("NODE_IP 要从 K8s 拿节点的地址：%+v", container.Env)
+}
+
 // 每个容器都不用 root、不要特权、根文件系统只读；只有写得出理由的例外
 func TestDefaults_ContainerSecurity(t *testing.T) {
 	writableRoot := map[string]string{"clickhouse": "镜像的启动脚本写 users.d"}

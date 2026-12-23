@@ -19,9 +19,12 @@ type round struct {
 	checks     *cluster.PlatformChecks
 	recovering map[string]bool // 不就绪、刚重启回来的节点
 	ready      map[string]bool // 快照里 Ready 的节点
+	nodesStale bool            // 节点列表这一轮没采到，是上几轮的
 	now        time.Time
 	// dnsSubject 上一次认出的 DNS 工作负载：Pod 列表这一轮没采到时接着用，不换对象
 	dnsSubject string
+	// answered 主控见它答过的 API server 与 DNS 地址（endpointKey）
+	answered map[string]bool
 }
 
 // verdict 一项的判断：页面上的一行、这一轮的不正常
@@ -38,6 +41,9 @@ func newRound(snap *cluster.ClusterSnapshot, recovering map[string]bool, now tim
 	r := round{snap: snap, checks: snap.Platform, recovering: recovering, ready: map[string]bool{}, now: now}
 	for i := range snap.Nodes {
 		r.ready[snap.Nodes[i].Summary.Name] = snap.Nodes[i].IsReady()
+	}
+	for _, k := range snap.StaleKinds {
+		r.nodesStale = r.nodesStale || k.Kind == cluster.StaleKindNodes
 	}
 	return r
 }
@@ -88,8 +94,9 @@ func judgeChecks(r round) (network, etcd, dns verdict) {
 			verdict{row: unknownRow(model.PlatformRowEtcd, why), unknown: true},
 			verdict{row: unknownRow(model.PlatformRowDNS, why), unknown: true}
 	}
-	network = judgeNetwork(r)
-	return network, judgeEtcd(r), judgeDNS(r, network.faults)
+	o := newOutlook(r)
+	network = judgeNetwork(r, &o)
+	return network, judgeEtcd(r, o), judgeDNS(r, o)
 }
 
 func nodeSubject(node string) string { return aiops.EntityKey("", "node", node) }

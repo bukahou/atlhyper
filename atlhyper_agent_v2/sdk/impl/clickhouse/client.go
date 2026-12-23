@@ -4,6 +4,7 @@ package clickhouse
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"strings"
@@ -14,7 +15,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/model_v3/command"
 
-	_ "github.com/ClickHouse/clickhouse-go/v2"
+	ch "github.com/ClickHouse/clickhouse-go/v2"
 )
 
 // client ClickHouse 客户端实现
@@ -31,7 +32,7 @@ type client struct {
 //   - database: 数据库名
 //   - timeout: 连接超时
 func NewClient(endpoint, database string, timeout time.Duration) (sdk.ClickHouseClient, error) {
-	db, err := sql.Open("clickhouse", dsnOf(endpoint, database, timeout))
+	db, err := openDatabase(dsnOf(endpoint, database, timeout))
 	if err != nil {
 		return nil, fmt.Errorf("open clickhouse: %w", err)
 	}
@@ -42,6 +43,25 @@ func NewClient(endpoint, database string, timeout time.Duration) (sdk.ClickHouse
 
 	return &client{db: db}, nil
 }
+
+// errAddressUnparsable 地址解析不了。⛔ 不带原因：解析出错的原文里有整串地址，密码也在里面
+var errAddressUnparsable = errors.New("ClickHouse 地址（AGENT_CLICKHOUSE_ENDPOINT）解析不了：格式是 clickhouse://用户:密码@主机:端口，密码里字母数字以外的字符要写成百分号转义")
+
+// openDatabase 地址解析不了时照样给出一个连接，每次查询都回 errAddressUnparsable（与连不上一样，页面写查询失败）
+func openDatabase(dsn string) (*sql.DB, error) {
+	if _, err := ch.ParseDSN(dsn); err != nil {
+		return sql.OpenDB(unparsableAddress{}), nil
+	}
+	return sql.Open("clickhouse", dsn)
+}
+
+type unparsableAddress struct{}
+
+func (unparsableAddress) Connect(context.Context) (driver.Conn, error) {
+	return nil, errAddressUnparsable
+}
+
+func (unparsableAddress) Driver() driver.Driver { return nil }
 
 func dsnOf(endpoint, database string, timeout time.Duration) string {
 	return fmt.Sprintf("%s/%s?dial_timeout=%s&read_timeout=%s", endpoint, database, timeout.String(), timeout.String())

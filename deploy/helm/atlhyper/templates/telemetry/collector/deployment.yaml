@@ -17,6 +17,9 @@ spec:
       labels: {{- include "atlhyper.selectorLabels" (list . "otel-collector") | nindent 8 }}
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/telemetry/collector/configmap.yaml") . | sha256sum }}
+        {{- with include "atlhyper.secretChecksum" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
     spec:
       serviceAccountName: {{ $name }}
       {{- include "atlhyper.imagePullSecrets" . | nindent 6 }}

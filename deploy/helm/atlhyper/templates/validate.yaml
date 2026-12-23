@@ -9,6 +9,9 @@
 {{- if not (or .Values.clickhouse.enabled .Values.clickhouse.externalEndpoint) }}
 {{- fail "clickhouse.enabled is false: set clickhouse.externalEndpoint (host:port), or telemetry.enabled=false to install without telemetry" }}
 {{- end }}
+{{- if not (or .Values.clickhouse.enabled .Values.clickhouse.externalPassword .Values.secrets.existingSecret) }}
+{{- fail "clickhouse.externalPassword is required with clickhouse.externalEndpoint: the chart cannot know the password of your ClickHouse. With secrets.existingSecret, put it there as CLICKHOUSE_PASSWORD" }}
+{{- end }}
 {{- with .Values.nodeExporter }}
 {{- if and .enabled .existingService.name }}
 {{- fail "nodeExporter.existingService is set while nodeExporter.enabled is true: set nodeExporter.enabled=false to use the existing one" }}

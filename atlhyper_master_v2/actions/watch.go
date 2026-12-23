@@ -54,28 +54,8 @@ func (s *PlanService) tick() {
 	}
 }
 
-// tickAfterRollback 已改回、还在盯恢复没有的方案各判一轮。排在改回去之前跑：这一轮刚改回的，手上的快照还是改回之前的，下一轮再看
-func (s *PlanService) tickAfterRollback(ctx context.Context) {
-	rows, err := s.repo.List(ctx, database.ActionPlanQuery{Statuses: []string{model.PlanRolledBack}, AfterRollback: model.PlanAfterRollbackWatching})
-	if err != nil {
-		log.Error("读改回后还在盯的方案失败", "err", err)
-		return
-	}
-	for _, row := range rows {
-		if ctx.Err() != nil {
-			return
-		}
-		plan, err := s.withSteps(ctx, row)
-		if err != nil {
-			log.Error("读方案失败", "plan", row.ID, "err", err)
-			continue
-		}
-		s.followRollback(plan)
-	}
-}
-
 // judge 每轮判一次（怎么判见 observe）：达标记达标；没达标、知道改动执行过、能改回的改回去；没法判的记失败，不改回。
-// 没有执行回执（或两份相反）的，没达标也不改回：记失败、标待核实（见 verify.go）
+// 没有执行回执（或两份相反）的，没达标也不改回：记失败、标待核实（见 verify.go）；搁置太久的同样不改回（见 left_too_long.go）
 func (s *PlanService) judge(plan *model.ActionPlan) {
 	start := watchStart(plan)
 	if start.IsZero() {
@@ -96,11 +76,20 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		s.failWatch(plan, observation{snap: snap}, now, code, nil, by)
 		return
 	}
-	o := s.observe(plan, window{status: model.PlanWatching, start: start}, now)
+	w := window{status: model.PlanWatching, start: start}
+	left := leftWatching(plan, w, now)
+	if left && !rolloutSeen(plan, w) {
+		s.failWatch(plan, observation{snap: snap}, now, model.PlanCodeLeftTooLong, nil, nil)
+		return
+	}
+	o := s.observe(plan, w, now)
 	switch o.verdict {
 	case verdictWaiting:
 		return
 	case verdictUnjudged:
+		if left && !targetGone(o.code) {
+			o.code = model.PlanCodeLeftTooLong
+		}
 		s.failWatch(plan, o, now, o.code, o.unmet, nil)
 		return
 	case verdictMet:
@@ -119,6 +108,10 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		return
 	}
 	// 没达标
+	if left {
+		s.failWatch(plan, o, now, model.PlanCodeLeftTooLong, o.unmet, nil)
+		return
+	}
 	switch s.receiptOf(plan, o.snap) {
 	case receiptUnread:
 		if o.graceOver {
@@ -170,8 +163,11 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 // failWatch 观察下了结论、没算达标、也不改回：记失败与原因，带上哪几条没达标或没法判；改动执行没执行也不知道的标待核实
 func (s *PlanService) failWatch(plan *model.ActionPlan, o observation, now time.Time, code string, unmet []model.PlanCriterionResult, by *model.PlanTakenOver) {
 	verify, extra := "", model.PlanStepExtra{TakenOver: by}
-	if s.receiptOf(plan, o.snap) != receiptKnown {
+	switch {
+	case s.receiptOf(plan, o.snap) != receiptKnown:
 		verify = model.PlanVerifyResultUnknown
+	case code == model.PlanCodeLeftTooLong:
+		verify = model.PlanVerifyLeftTooLong
 	}
 	s.writeStepNow(plan.ID, model.PlanWatching, database.ActionPlanStep{At: now.UTC(), Status: model.PlanFailed, Actor: actorSystem, Code: code, UnmetJSON: model.UnmetJSON(unmet), DetailJSON: extra.JSON()}, needsVerification(verify))
 }
@@ -283,6 +279,10 @@ func (s *PlanService) adopt(ctx context.Context, id string) {
 		return
 	}
 	if plan.Change.IsReadOnly() {
+		if leftSince(lastIssueAt(plan), s.now()) {
+			s.fail(plan.ID, model.PlanExecuting, "", model.PlanCodeLeftTooLong, "", nil) // 当时的现场早就没了，不再去抓
+			return
+		}
 		handedOff = s.adoptCapture(plan) // 只读，重抓一次
 		return
 	}

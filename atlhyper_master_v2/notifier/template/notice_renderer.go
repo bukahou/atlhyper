@@ -123,6 +123,8 @@ func NoticeSentence(n *alert.Notice) string {
 			return fmt.Sprintf("方案%s观察期满，判定窗口里请求太少，没法判延迟 / 错误率；没有改回，需要人看", plan)
 		case model.PlanCodeResumeUnverified:
 			return fmt.Sprintf("方案%s在 Master 重启后接手时，查不清上一条下发的指令（执行或改回去）有没有执行，对象也还不是那条指令要设的值，没有重发，需要人看", plan)
+		case model.PlanCodeLeftTooLong:
+			return fmt.Sprintf("方案%s很久没有人看着（主控停了很久才起来，或还原了那时候的备份），这段时间发生过什么不知道：没有自动改回，也没有重新下发，需要人看", plan)
 		case model.PlanCodeResumeManaged:
 			return fmt.Sprintf("方案%s在 Master 重启后接手时，对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，重发会被改回，没有重发，需要人看", plan)
 		case model.PlanCodeRollbackManaged:

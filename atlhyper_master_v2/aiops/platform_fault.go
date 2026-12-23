@@ -20,10 +20,12 @@ const (
 	PlatformEtcdSlow        = "etcd_slow"        // 答了，但很慢
 	PlatformAPIUnreachable  = "api_unreachable"  // API server 自己连不上
 	PlatformAPIUnhealthy    = "api_unhealthy"    // API server 说自己不正常，不是 etcd 的事
-	PlatformDNSOnePod       = "dns_one_pod"      // 有的 DNS Pod 不答，别的正常
-	PlatformDNSAll          = "dns_all"          // 全都不答
+	PlatformDNSOnePod       = "dns_one_pod"      // 有的 DNS Pod 答不上来
+	PlatformDNSAll          = "dns_all"          // 全都答不上来（不答，或说没有集群里的名字）
+	PlatformDNSSlow         = "dns_slow"         // 答得出，但很慢
 	PlatformDNSService      = "dns_service"      // 每个 Pod 都答，走 Service 地址不答
 	PlatformDNSOnBadNode    = "dns_on_bad_node"  // 不答的 DNS Pod 在出事的节点上：只作那台节点的证据
+	PlatformAPIBeyondBreak  = "api_beyond_break" // Agent 那台和别人之间不通时，别的节点上的 API server 也连不上：只作证据
 )
 
 // IsPlatformSignal 这类证据说的是不是集群底层的事
@@ -51,5 +53,5 @@ type PlatformFault struct {
 
 // NodeTrouble 这一处算不算「这台节点出事」：同时出问题的别的几起按它归组。只作证据的不算
 func (f PlatformFault) NodeTrouble() bool {
-	return f.Node != "" && f.Reason != PlatformDNSOnBadNode
+	return f.Node != "" && f.Reason != PlatformDNSOnBadNode && f.Reason != PlatformAPIBeyondBreak
 }

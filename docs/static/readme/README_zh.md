@@ -262,7 +262,7 @@ kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN
 kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 http://localhost:3000
 ```
 
-默认不对集群外开放。要对外提供网页，用 `ingress.*` 或 `gateway.*`（Gateway API），并走 HTTPS：浏览器只在 HTTPS 或 localhost 下保留登录。应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。
+默认网页与接口只在集群内访问得到，不建 Ingress、NodePort、LoadBalancer（node_exporter 会在节点上开一个端口，见下面的**安全**）。要对外提供网页，用 `ingress.*` 或 `gateway.*`（Gateway API），并走 HTTPS：浏览器只在 HTTPS 或 localhost 下保留登录。应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。
 
 **常用设置**（全部说明在 `deploy/helm/atlhyper/values.yaml`）
 
@@ -271,14 +271,24 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 ht
 | `telemetry.enabled` | `true` | `false` 只装主控、网页、Agent：资源、事件、变更和操作可用；没有链路、日志、指标和 SLO |
 | `agent.rbac.readOnly` | `false` | `true` 时 Agent 只能读：重启、扩缩容、换镜像、改资源、删 Pod、封锁节点都会被拒绝 |
 | `secrets.existingSecret` | - | 用自己的 Secret，不生成密钥 |
-| `clickhouse.enabled`、`clickhouse.externalEndpoint` | `true`、- | 接已有的 ClickHouse（`host:9000`，不带 TLS；一个集群一个库） |
+| `clickhouse.enabled`、`clickhouse.externalEndpoint`、`clickhouse.externalPassword` | `true`、-、- | 接已有的 ClickHouse（`host:9000`，不带 TLS；一个集群一个库），必须给密码 |
 | `nodeExporter.enabled`、`nodeExporter.existingService` | `true`、- | 集群里已有 node_exporter 时关掉（都要用节点的 9100 端口），并写明它的 Service |
 | `collector.scrape.ciliumEnvoy` | `false` | SLO 用的入口指标；目前只支持 Cilium 的 Gateway API |
 | `controller.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如用 OpenID Connect 登录 |
 
 **大小。** 全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 50m CPU、32 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。默认值按一个 4 节点的集群量过，合计实际用约 0.3 核、1.5 GiB。Pod 有几百个时调高 Agent 与主控的内存上限；每秒几千个 span 时调高 `clickhouse.resources` 与 `collector.resources`。
 
-**安全。** Agent 能读它展示的所有对象，包括 Secret；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。网络策略只让网页与 Agent 连主控、只让本命名空间连 ClickHouse，要集群的网络插件执行 NetworkPolicy 才生效。node_exporter 在每台节点上监听 9100 端口。
+**安全。** Agent 能读它展示的所有对象，包括 Secret；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。网络策略只让网页与 Agent 连主控、只让本命名空间连 ClickHouse，要集群的网络插件执行 NetworkPolicy 才生效。node_exporter 在每台节点的内网地址上监听 9100 端口，不用登录就能读：这个地址从集群外也访问得到时，在防火墙上挡掉这个端口，或设 `nodeExporter.enabled=false`。
+
+**备份**（每次升级之前）
+
+```bash
+kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
+kubectl -n atlhyper exec deployment/atlhyper-controller -- tar czf - -C /app/data/backups <name> > atlhyper-<name>.tar.gz
+kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
+```
+
+主控照常运行。备份里有用户、设置、事件、审计，没有 ClickHouse 里的遥测数据。它写在主控自己的卷上，第二条命令拷一份到你的机器：卷没了，上面的备份也一起没。不要写到 `/tmp`，换 Pod 时那里会清空。密钥不在备份里，没有它存着的凭据解不开；第三条命令把密钥存成一个能直接读出来的文件，要妥善保管。旧的备份不会自动删，`<name>` 每次要用新的。
 
 **升级**
 
@@ -286,13 +296,50 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 ht
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values --set image.tag=<new-tag>
 ```
 
-密钥与存储卷不变：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名、`fullnameOverride`、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse 存储卷的大小与 StorageClass。
+密钥与存储卷不变：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名（存储卷与 Secret 用它起名）、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse 存储卷的大小与 StorageClass。
 
 在**设置 → 集群**里换了 Agent 令牌之后，把它写进 Secret 并重启 Agent。`helm rollback` 会连 Secret 一起退回那一版：退到换令牌之前的，要把新令牌再写一次。
 
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
 kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+```
+
+**还原备份**
+
+```bash
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=0    # 主控要先停
+kubectl -n atlhyper wait --for=delete pod -l app.kubernetes.io/instance=atlhyper,app.kubernetes.io/component=controller --timeout=2m
+IMAGE=$(kubectl -n atlhyper get deployment/atlhyper-controller -o jsonpath='{.spec.template.spec.containers[0].image}')
+kubectl -n atlhyper apply -f - <<EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: atlhyper-restore
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: { runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001 }
+  containers:
+    - name: restore
+      image: $IMAGE
+      args: [restore, /app/data/backups/<name>]
+      volumeMounts:
+        - { name: data, mountPath: /app/data }
+  volumes:
+    - name: data
+      persistentVolumeClaim: { claimName: atlhyper-controller-data }
+EOF
+kubectl -n atlhyper wait --for=jsonpath='{.status.phase}'=Succeeded pod/atlhyper-restore --timeout=5m
+kubectl -n atlhyper logs atlhyper-restore    # 做没做成写在这里
+kubectl -n atlhyper delete pod atlhyper-restore
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=1    # 要退回旧版本时，这一步换成 helm rollback
+```
+
+原来的库挪到 `/app/data/before-restore-<时刻>`，确认没问题后可以删。新版本升级过表结构的库，旧版本不肯启动，这种情况只跑 `helm rollback` 不够，要先还原升级前的备份。备份那时还没结束的改动方案，隔得太久的不会自动接着做，标出来等人核实。由自动同步的 Argo CD 应用管理时，还原期间先暂停同步，否则它会把主控又开起来。备份只留在集群外时，停主控之前先放回卷上：
+
+```bash
+kubectl -n atlhyper exec -i deployment/atlhyper-controller -- sh -c 'mkdir -p /app/data/backups && tar xzf - -C /app/data/backups' < atlhyper-<name>.tar.gz
 ```
 
 **Argo CD 等只渲染安装包的工具**读不到现有的 Secret，必须给 `secrets.existingSecret`。先建一次：
@@ -304,6 +351,12 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
   --from-literal=MASTER_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
   --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)" \
   --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
+```
+
+安装包看不到你自己的 Secret 里是什么，改了它 Pod 仍用旧值。改完要自己重启：
+
+```bash
+kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
 ```
 
 **卸载**
@@ -382,6 +435,8 @@ docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 ```
 
 Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一个副本。在 Master 镜像里库默认是 `/app/data/master.db`：给 `/app/data` 挂持久卷，否则换容器后数据不会留下（启动日志会写明）。
+
+Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以前的镜像用 root 运行，它们写过的卷归 root。在 Kubernetes 里给 Pod 的 `securityContext` 设 `fsGroup: 10001`。不理会 `fsGroup` 的存储（hostPath 等）和 docker 的绑定挂载，先停掉 Master，再到放数据的机器上 `chown -R 10001:10001 <目录>`。写不进库时 Master 不启动，报错里写明是哪个文件、归谁、怎么办。安装包自己会设 `fsGroup`。
 
 ### 配置参考
 

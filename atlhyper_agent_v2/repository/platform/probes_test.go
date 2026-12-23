@@ -60,7 +60,7 @@ func TestCheckEtcd(t *testing.T) {
 		"etcd 慢但没断":        {whole: answer{status: 200, took: 1500 * ms}, rest: answer{status: 200, took: 10 * ms}, ok: true, latency: 1490, asks: 2},
 		"卡在 etcd 上":        {whole: answer{err: context.DeadlineExceeded, took: 4000 * ms}, rest: answer{status: 200, took: 5 * ms}, latency: 3995, errType: cluster.EndpointErrorBadAnswer, asks: 2},
 		"慢的是别的检查":          {whole: answer{status: 200, took: 1500 * ms}, rest: answer{status: 200, took: 1490 * ms}, ok: true, latency: 10, asks: 2},
-		"别的检查没过":           {whole: answer{status: 500, took: 5 * ms}, rest: answer{status: 500, took: 5 * ms}, latency: 5, errType: cluster.EndpointErrorOther, asks: 2},
+		"别的检查没过":           {whole: answer{status: 500, took: 5 * ms}, rest: answer{status: 500, took: 5 * ms}, latency: 5, errType: cluster.EndpointErrorUnhealthy, asks: 2},
 		"没有权限":             {whole: answer{status: 403, took: 5 * ms}, latency: 5, errType: cluster.EndpointErrorForbidden, asks: 1},
 		"没有这条路径":           {whole: answer{status: 404, took: 5 * ms}, latency: 5, errType: cluster.EndpointErrorForbidden, asks: 1},
 		"端口没人听，不再问第二次":     {whole: answer{err: syscall.ECONNREFUSED}, errType: cluster.EndpointErrorRefused, asks: 1},

@@ -9,111 +9,120 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// reachState 从 Agent 那台看一台节点
-type reachState int
-
-const (
-	reachUnknown reachState = iota // 没有能当依据的
-	reachOK
-	reachFailing // 节点本身没有不通，上面的 Pod 连不上
-	reachAway    // 整台不通、不就绪或刚回来：不归这一项管
-)
-
-func reachOf(r round, n cluster.NodeReach) reachState {
-	switch {
-	case r.nodeAway(n.Node), n.NodeKnown && !n.NodeOK:
-		return reachAway
-	case n.PodsTried == 0:
-		return reachUnknown
-	case n.PodsOK > 0:
-		return reachOK
-	}
-	return reachFailing
+// badNode 这一轮不通的一台
+type badNode struct {
+	cluster.NodeReach
+	state  reachState
+	rounds int
+	since  time.Time
 }
 
-// judgeNetwork 节点之间。
-//   - 一台连着几轮不通、别的有通的 → 是那一台
-//   - 别的（至少两台）全不通、Agent 自己那台上的没有不通 → 是 Agent 那台和别人之间不通
-//   - 连自己那台上的都连不上 → 分不清（多半是新的网络策略），说不知道
-//   - 都不通、还没都到轮数 → 先等，免得先说成某一台、下一轮又改口
-func judgeNetwork(r round) verdict {
-	c := r.checks
-	states := map[string]reachState{}
-	var failing, confirmed []cluster.NodeReach
-	remoteOK, remoteJudged, remoteFailing, remoteConfirmed := 0, 0, 0, 0
-	for _, n := range c.Nodes {
-		st := reachOf(r, n)
-		states[n.Node] = st
-		remote := n.Node != c.FromNode
-		if st == reachOK || st == reachFailing {
-			if remote {
-				remoteJudged++
-			}
-		}
-		if st == reachOK && remote {
-			remoteOK++
-		}
-		if st != reachFailing {
-			continue
-		}
-		failing = append(failing, n)
-		if remote {
-			remoteFailing++
-		}
-		if n.FailStreak >= cluster.PlatformBadRounds {
-			confirmed = append(confirmed, n)
-			if remote {
-				remoteConfirmed++
-			}
-		}
-	}
+func (b badNode) confirmed() bool { return b.rounds >= cluster.PlatformBadRounds }
+
+// judgeNetwork 节点之间。先看不通的是谁，再看有没有连得上的能证明 Agent 自己没有问题：
+//   - 哪台上的 Pod 都连不上 → 分不清（多半是新的网络策略），说不知道
+//   - 别的（至少两台）全不通、Agent 自己那台上的连得上 → 是 Agent 那台和别人之间不通；还没都到轮数时先等，
+//     免得先说成某一台、下一轮又改口
+//   - 别的有通的、一台上的 Pod 连着几轮不通 → 是那一台。整台连不上的交给「节点不就绪」，不另开
+//   - Agent 认不出自己在哪台、又只剩一台通 → 分不清是谁的事
+func judgeNetwork(r round, o *outlook) verdict {
 	// 这一轮下不了结论的：没查到的，与不通但还没到轮数的（Agent 刚重启、从头数）
 	v := verdict{unknownNodes: map[string]bool{}}
-	for node, st := range states {
-		if st != reachOK {
-			v.unknownNodes[node] = true
+	var bad []badNode
+	fine, fineElsewhere, badElsewhere := 0, 0, 0
+	for _, n := range r.checks.Nodes {
+		st := o.states[n.Node]
+		if st == reachOK {
+			fine++
+			if n.Node != o.from {
+				fineElsewhere++
+			}
+			continue
+		}
+		v.unknownNodes[n.Node] = true
+		if st == reachFailing || st == reachCut {
+			b := badNode{NodeReach: n, state: st}
+			b.rounds, b.since = counted(n, st, r.now)
+			bad = append(bad, b)
+			if n.Node != o.from {
+				badElsewhere++
+			}
 		}
 	}
-	allRemoteFailing := remoteJudged >= 2 && remoteFailing == remoteJudged
+	unclear := func(code string, params map[string]any) verdict {
+		o.unsure = true
+		v.unknown, v.row = true, unknownRow(model.PlatformRowNodeNetwork, model.NewPhrase(code, params))
+		return v
+	}
 	switch {
-	case allRemoteFailing && states[c.FromNode] == reachFailing:
-		v.unknown = true
-		v.row = rowOf(model.PlatformRowNodeNetwork, model.ToneUnknown, model.PlatformNetworkBlocked, map[string]any{"from": c.FromNode})
-		return v
-	case allRemoteFailing && c.FromNode != "":
-		if remoteConfirmed < remoteFailing {
-			v.unknown = true // 还没都到轮数：不下结论，上一轮的先留着
-			v.row = pendingRow(c, failing)
-			return v
+	case len(bad) == 0:
+	case fine == 0 && (o.from == "" || o.states[o.from] == reachFailing):
+		return unclear(model.PlatformNetworkBlocked, map[string]any{"from": o.from})
+	case fine == 0:
+		return unclear(model.PlatformNetworkUnclear, map[string]any{"from": o.from})
+	case o.from == "" && fine == 1 && len(bad) >= 2:
+		return unclear(model.PlatformNetworkUnknownSelf, map[string]any{"node": onlyNode(o.states, reachOK)})
+	case o.from != "" && fineElsewhere == 0 && badElsewhere >= 2:
+		return judgeIsolated(r, o, v, bad)
+	}
+	for _, b := range bad {
+		if b.state == reachFailing && b.confirmed() {
+			o.broken[b.Node] = true
+			v.faults = append(v.faults, brokenFault(o.from, b))
 		}
-		v.faults = []aiops.PlatformFault{isolatedFault(c, confirmed, r.now)}
-		v.row = rowOf(model.PlatformRowNodeNetwork, model.ToneCrit, model.PlatformNetworkIsolated, map[string]any{"from": c.FromNode})
-		v.row.Subject = nodeSubject(c.FromNode)
-		return v
 	}
-	for _, n := range confirmed {
-		v.faults = append(v.faults, brokenFault(c.FromNode, n, r.now))
-	}
-	v.row = networkRow(r, states, failing, v.faults)
+	v.row = networkRow(r, o, bad, v.faults)
 	return v
 }
 
-func brokenFault(from string, n cluster.NodeReach, now time.Time) aiops.PlatformFault {
-	return aiops.PlatformFault{SubjectKey: nodeSubject(n.Node), Node: n.Node, Metric: aiops.MetricPodNetwork, Reason: aiops.PlatformPodsUnreachable,
-		Since: sinceOr(n.FailingSince, now), Risk: model.PlatformRiskHigh,
-		Detail: fmt.Sprintf("从 %s 连不上 %s 上的 Pod（试了 %d 个，连着 %d 轮一个都不通），节点本身%s", seenFrom(from), n.Node, n.PodsTried, n.FailStreak, nodeItself(n))}
-}
-
-func isolatedFault(c *cluster.PlatformChecks, confirmed []cluster.NodeReach, now time.Time) aiops.PlatformFault {
-	since := now
-	for _, n := range confirmed {
-		if at := sinceOr(n.FailingSince, now); at.Before(since) {
-			since = at
+// judgeIsolated 别的每一台都不通、Agent 自己那台上的连得上：都数到轮数才算
+func judgeIsolated(r round, o *outlook, v verdict, bad []badNode) verdict {
+	for _, b := range bad {
+		if !b.confirmed() {
+			o.counting = true
+			v.unknown, v.row = true, pendingRow(o.from, bad)
+			return v
 		}
 	}
-	return aiops.PlatformFault{SubjectKey: nodeSubject(c.FromNode), Node: c.FromNode, Metric: aiops.MetricPodNetwork, Reason: aiops.PlatformNodeIsolated,
+	o.isolated = true
+	v.faults = []aiops.PlatformFault{isolatedFault(o.from, bad, r.now)}
+	v.row = rowOf(model.PlatformRowNodeNetwork, model.ToneCrit, model.PlatformNetworkIsolated, map[string]any{"from": o.from})
+	v.row.Subject = nodeSubject(o.from)
+	return v
+}
+
+func onlyNode(states map[string]reachState, want reachState) string {
+	for node, st := range states {
+		if st == want {
+			return node
+		}
+	}
+	return ""
+}
+
+func brokenFault(from string, b badNode) aiops.PlatformFault {
+	return aiops.PlatformFault{SubjectKey: nodeSubject(b.Node), Node: b.Node, Metric: aiops.MetricPodNetwork, Reason: aiops.PlatformPodsUnreachable,
+		Since: b.since, Risk: model.PlatformRiskHigh,
+		Detail: fmt.Sprintf("从 %s 连不上 %s 上的 Pod（试了 %d 个，连着 %d 轮一个都不通），节点本身%s", seenFrom(from), b.Node, b.PodsTried, b.rounds, nodeItself(b.NodeReach))}
+}
+
+func isolatedFault(from string, bad []badNode, now time.Time) aiops.PlatformFault {
+	since, cut := now, 0
+	for _, b := range bad {
+		if b.since.Before(since) {
+			since = b.since
+		}
+		if b.state == reachCut {
+			cut++
+		}
+	}
+	what := "台上的 Pod，"
+	if cut == len(bad) {
+		what = "台，节点与上面的 Pod "
+	}
+	return aiops.PlatformFault{SubjectKey: nodeSubject(from), Node: from, Metric: aiops.MetricPodNetwork, Reason: aiops.PlatformNodeIsolated,
 		Since: since, Risk: model.PlatformRiskHigh,
-		Detail: fmt.Sprintf("%s 和其他节点之间不通：从它这里（Agent 在这台上）连另外 %d 台上的 Pod，连着 %d 轮一个都不通", c.FromNode, len(confirmed), cluster.PlatformBadRounds)}
+		Detail: fmt.Sprintf("%s 和其他节点之间不通：从它这里（Agent 在这台上）连另外 %d %s连着 %d 轮一个都不通", from, len(bad), what, cluster.PlatformBadRounds)}
 }
 
 func seenFrom(from string) string {
@@ -131,19 +140,19 @@ func nodeItself(n cluster.NodeReach) string {
 }
 
 // pendingRow 连不上、还没到算出事的轮数：写轮数最多的那台
-func pendingRow(c *cluster.PlatformChecks, failing []cluster.NodeReach) model.PlatformRow {
-	worst := failing[0]
-	for _, n := range failing[1:] {
-		if n.FailStreak > worst.FailStreak {
-			worst = n
+func pendingRow(from string, bad []badNode) model.PlatformRow {
+	worst := bad[0]
+	for _, b := range bad[1:] {
+		if b.rounds > worst.rounds {
+			worst = b
 		}
 	}
 	return rowOf(model.PlatformRowNodeNetwork, model.ToneWarn, model.PlatformNetworkPending,
-		map[string]any{"node": worst.Node, "from": c.FromNode, "rounds": worst.FailStreak, "need": cluster.PlatformBadRounds})
+		map[string]any{"node": worst.Node, "from": from, "rounds": worst.rounds, "need": cluster.PlatformBadRounds})
 }
 
-// networkRow 页面上的一行：出事的 → 还在看的 → 整台不通的 → 不知道的 → 都正常
-func networkRow(r round, states map[string]reachState, failing []cluster.NodeReach, faults []aiops.PlatformFault) model.PlatformRow {
+// networkRow 页面上的一行：出事的 → 还在看的 → 整台不通的 → 不就绪的 → 不知道的 → 都正常
+func networkRow(r round, o *outlook, bad []badNode, faults []aiops.PlatformFault) model.PlatformRow {
 	c := r.checks
 	if len(faults) > 0 {
 		row := rowOf(model.PlatformRowNodeNetwork, model.ToneCrit, model.PlatformNetworkBroken, map[string]any{"node": faults[0].Node, "from": c.FromNode})
@@ -153,32 +162,39 @@ func networkRow(r round, states map[string]reachState, failing []cluster.NodeRea
 		row.Subject = faults[0].SubjectKey
 		return row
 	}
-	if len(failing) > 0 {
-		return pendingRow(c, failing)
-	}
-	fine := 0
-	var unknown *cluster.NodeReach
-	for i, n := range c.Nodes {
-		switch states[n.Node] {
-		case reachAway:
-			row := rowOf(model.PlatformRowNodeNetwork, model.ToneWarn, model.PlatformNetworkNodeUnreachable, map[string]any{"node": n.Node, "from": c.FromNode})
-			if r.nodeAway(n.Node) {
-				row.Text = model.NewPhrase(model.PlatformNetworkNodeAway, map[string]any{"node": n.Node})
-			}
-			row.Subject = nodeSubject(n.Node)
-			return row
-		case reachOK:
-			fine++
-		case reachUnknown:
-			if n.Node != c.FromNode && unknown == nil {
-				unknown = &c.Nodes[i]
-			}
+	var failing []badNode
+	for _, b := range bad {
+		if b.state == reachFailing {
+			failing = append(failing, b)
 		}
 	}
-	if len(c.Nodes) <= 1 {
-		return rowOf(model.PlatformRowNodeNetwork, model.ToneUnknown, model.PlatformNetworkSingleNode, nil)
+	if len(failing) > 0 {
+		return pendingRow(c.FromNode, failing)
 	}
-	if unknown != nil {
+	fine := 0
+	var away, unknown *cluster.NodeReach
+	for i, n := range c.Nodes {
+		switch st := o.states[n.Node]; {
+		case st == reachOK:
+			fine++
+		case st == reachAway && away == nil:
+			away = &c.Nodes[i]
+		case st == reachUnknown && n.Node != c.FromNode && unknown == nil:
+			unknown = &c.Nodes[i]
+		}
+	}
+	switch {
+	case len(bad) > 0:
+		row := rowOf(model.PlatformRowNodeNetwork, model.ToneWarn, model.PlatformNetworkNodeUnreachable, map[string]any{"node": bad[0].Node, "from": c.FromNode})
+		row.Subject = nodeSubject(bad[0].Node)
+		return row
+	case away != nil:
+		row := rowOf(model.PlatformRowNodeNetwork, model.ToneWarn, model.PlatformNetworkNodeAway, map[string]any{"node": away.Node})
+		row.Subject = nodeSubject(away.Node)
+		return row
+	case len(c.Nodes) <= 1:
+		return rowOf(model.PlatformRowNodeNetwork, model.ToneUnknown, model.PlatformNetworkSingleNode, nil)
+	case unknown != nil:
 		return unknownNodeRow(c, *unknown)
 	}
 	return rowOf(model.PlatformRowNodeNetwork, model.ToneOK, model.PlatformNetworkOK, map[string]any{"nodes": fine, "from": c.FromNode})
@@ -192,6 +208,8 @@ func unknownNodeRow(c *cluster.PlatformChecks, n cluster.NodeReach) model.Platfo
 		code, params["since"] = model.PlatformNetworkNeverConnected, c.StartedAt.UTC().Format(time.RFC3339)
 	case cluster.PlatformSkipOneNamespace:
 		code = model.PlatformNetworkOneNamespace
+	case cluster.PlatformSkipOneWorkload:
+		code = model.PlatformNetworkOneWorkload
 	}
 	return rowOf(model.PlatformRowNodeNetwork, model.ToneUnknown, code, params)
 }

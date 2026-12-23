@@ -61,6 +61,8 @@ const (
 	// PlanCodeResumeUnverified 主控重启后接手（执行或改回去）：上一条指令有没有执行查不清（指令历史查不到或结果不明，宽限期内也没等到；
 	// 改版前进的改回去中没记指令号），对象也还不是那条指令要设的值：没有重发，记失败等人看
 	PlanCodeResumeUnverified = "resume_unverified"
+	// PlanCodeLeftTooLong 观察、改回去、执行到一半之后很久没人看着（主控停了很久，或还原了那时候的备份）：不自动改回、不重新下发，停下等人看
+	PlanCodeLeftTooLong = "left_too_long"
 	// PlanCodeResumeManaged 主控重启后接手：对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，重发会被改回：没有重发，记失败等人看
 	PlanCodeResumeManaged = "resume_managed"
 	// PlanCodeRollbackManaged 观察期满没达标、要改回去时，对象已归 HPA 或开了自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走：没有改回，记失败等人看

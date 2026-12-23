@@ -151,6 +151,9 @@ func restoredText(restored backup.Restored) string {
 	if restored.PreviousDir != "" {
 		fmt.Fprintf(&b, "  原来的库挪到了 %s，没有删；确认没问题后可以删掉。\n  要换回去：停掉主控，把数据目录里现在的库文件挪走，再把那里的库文件挪回来\n", restored.PreviousDir)
 	}
+	if restored.UnfinishedPlans > 0 {
+		fmt.Fprintf(&b, "⚠ 备份那时有 %d 份方案批准了还没结束。主控起来后接着看它们：离期限太久的不会自动改回或重新下发，标成待核实，要去集群里看一眼改动现在好不好\n", restored.UnfinishedPlans)
+	}
 	return b.String()
 }
 

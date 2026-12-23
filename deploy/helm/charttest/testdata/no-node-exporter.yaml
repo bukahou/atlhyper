@@ -200,6 +200,7 @@ spec:
         app.kubernetes.io/component: otel-collector
       annotations:
         checksum/config: b78f6799b4d1ce836ddea2baa92b64c3b8cba1f067f552d553b3eefa5482f9a8
+        checksum/secret: <密钥的校验和>
     spec:
       serviceAccountName: atlhyper-otel-collector
       

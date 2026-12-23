@@ -1,6 +1,7 @@
 package charttest
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -91,6 +92,27 @@ func TestIdentity_MatchesDockerfiles(t *testing.T) {
 		}
 		if uid, err := strconv.ParseInt(user, 10, 64); err != nil || uid != identities[component] {
 			t.Errorf("Dockerfile.%s 的 USER 是 %s，安装包用 %d", component, user, identities[component])
+		}
+	}
+}
+
+// 不用安装包、自己写清单或 docker run 的，要从 README 知道主控以谁运行、卷怎么交给它
+func TestREADME_ControllerIdentity(t *testing.T) {
+	uid := identities["controller"]
+	for _, path := range readmes {
+		content, err := os.ReadFile(filepath.Join(repoRoot, path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, section, ok := strings.Cut(string(content), "docker build -f deploy/docker/Dockerfile.web")
+		section, _, _ = strings.Cut(section, "\n### ")
+		if !ok {
+			t.Fatalf("%s 里没有构建镜像一节", path)
+		}
+		for _, want := range []string{fmt.Sprintf("`fsGroup: %d`", uid), fmt.Sprintf("`chown -R %d:%d", uid, uid)} {
+			if !strings.Contains(section, want) {
+				t.Errorf("%s 的镜像一节应写明 %s", path, want)
+			}
 		}
 	}
 }

@@ -117,6 +117,7 @@ func TestNetwork_UnknownNode(t *testing.T) {
 		cluster.PlatformSkipNoTarget:       model.PlatformNetworkNoTarget,
 		cluster.PlatformSkipNeverConnected: model.PlatformNetworkNeverConnected,
 		cluster.PlatformSkipOneNamespace:   model.PlatformNetworkOneNamespace,
+		cluster.PlatformSkipOneWorkload:    model.PlatformNetworkOneWorkload,
 	} {
 		l := newLab(t, "node-1", "node-1", "node-2", "node-3")
 		snap := l.snapshot()
@@ -224,4 +225,41 @@ func TestNetwork_AgentRestartsWhileBroken(t *testing.T) {
 	if got[0].Held || !got[0].Since.Equal(first) {
 		t.Errorf("%+v，起点应为 %v", got[0], first)
 	}
+}
+
+// 出事期间 Agent 重启、从头数轮数，也没有「以前答过」了：etcd 与 DNS 的头两轮不当成好了，起点不往后挪；
+// DNS 全断的数到三轮照样还是出事（主控记得它以前答过），不变成「从来没答过」
+func TestLayers_AgentRestartsWhileBroken(t *testing.T) {
+	l := newLab(t, "node-3", "node-1", "node-2", "node-3")
+	l.step(1)
+	l.silence(l.etcd, "node-1")
+	l.silence(l.dns, dnsTargets()...)
+	first := map[string]time.Time{}
+	for _, f := range l.step(3) {
+		first[f.SubjectKey] = f.Since
+	}
+	l.streak = map[string]int{}
+	for _, k := range dnsTargets() {
+		l.dns[k] = timeout
+	}
+	l.etcd["node-1"] = timeout
+	for i := range 4 {
+		got := l.step(1)
+		l.expect(got, fault(node("node-1"), aiops.PlatformAPIUnreachable, high), fault(coredns, aiops.PlatformDNSAll, critical))
+		for _, f := range got {
+			if f.Held != (i < 2) || !f.Since.Equal(first[f.SubjectKey]) {
+				t.Errorf("重启后第 %d 轮：%+v", i+1, f)
+			}
+		}
+	}
+}
+
+// 主控也没见它答过的：还是「从来没答过」，不算出事
+func TestLayers_NeverAnsweredStaysUnknown(t *testing.T) {
+	l := newLab(t, "node-3", "node-1", "node-2", "node-3")
+	for _, k := range dnsTargets() {
+		l.dns[k] = timeout
+	}
+	l.expect(l.step(8))
+	l.expectRow(dnsRow, model.ToneUnknown, model.PlatformDNSNeverAnswered)
 }

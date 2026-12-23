@@ -119,3 +119,38 @@ func TestPlatform_NodeAlreadyHasIncident(t *testing.T) {
 		}
 	})
 }
+
+// 节点那一起早就开着（盘慢了二十分钟），之后一批入口同时打不开：归不到节点那一组了，照平时归成「同时发生」的一组，不能哪一组都不进；
+// 盘才慢了几分钟时照旧归到节点那一组
+func TestPlatform_UnreachableLongAfterNode(t *testing.T) {
+	for slowFor, kind := range map[time.Duration]string{20 * time.Minute: model.CoGroupKindSimultaneous, 5 * time.Minute: model.CoGroupKindNode} {
+		inSyncTest(t, func(t *testing.T) {
+			r, w, _ := platformRig(t, "edge-1")
+			w.diskSlow["cp-2"] = time.Now()
+			r.run(slowFor, tenSeconds)
+			for _, h := range []string{"a", "b", "c", "d"} {
+				r.unreachable("shop/service/checkout", h+".example.com")
+			}
+			for _, e := range r.transitions(aiops.TransitionCreated) {
+				if hold := r.engine.CoGroupHold(e.transition.IncidentID); e.transition.Detector != nil && (hold.GroupID == "" || hold.Kind != kind) {
+					t.Errorf("盘慢了 %v：归到 %+v，应是 %s", slowFor, hold, kind)
+				}
+			}
+		})
+	}
+}
+
+// 一台节点盘慢、Pod 网络也断了：入口背后的 Pod 不在这台上也归过来（盘慢排在前面，不能把网络断了遮住）
+func TestPlatform_UnreachableWhenNodeHasBoth(t *testing.T) {
+	inSyncTest(t, func(t *testing.T) {
+		r, w, _ := platformRig(t, "edge-1")
+		w.diskSlow["edge-3"], w.podsDown["edge-3"] = time.Now(), time.Now()
+		r.run(4*time.Minute, tenSeconds)
+		r.unreachable("shop/service/checkout", "a.example.com")
+		created := r.transitions(aiops.TransitionCreated)
+		last := created[len(created)-1]
+		if hold := r.engine.CoGroupHold(last.transition.IncidentID); hold.Kind != model.CoGroupKindNode {
+			t.Errorf("归到 %+v", hold)
+		}
+	})
+}

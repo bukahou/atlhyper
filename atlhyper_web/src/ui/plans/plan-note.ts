@@ -34,6 +34,7 @@ const STEP_CODES: Record<StepCode, boolean> = {
   restart_unconfirmed: true,
   resume_unverified: true,
   resume_managed: true,
+  left_too_long: true,
   rollback_managed: true,
   incident_reopened: true,
   target_replaced: true,

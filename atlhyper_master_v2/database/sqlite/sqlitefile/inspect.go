@@ -18,12 +18,15 @@ const integrityFindings = 5
 // ErrDamaged 库文件坏了，或不是带表结构版本的 SQLite 库
 var ErrDamaged = errors.New("库文件损坏")
 
-// InspectStandalone 核对一份单文件的副本：完整性检查，并读出表结构版本（goose 记的最新迁移编号）。
-// 只读打开，不加锁、不在旁边建文件，只读的目录里也能用；⛔ 不能用在有别的进程在写的库上。
+// OpenStandalone 打开一份单文件的副本：只读，不加锁、不在旁边建文件，只读的目录里也能用；⛔ 不能用在有别的进程在写的库上
+func OpenStandalone(path string) (*sql.DB, error) {
+	return sql.Open("sqlite", fileURI(path, url.Values{"mode": {"ro"}, "immutable": {"1"}}))
+}
+
+// InspectStandalone 核对一份单文件的副本（怎么打开见 OpenStandalone）：完整性检查，并读出表结构版本（goose 记的最新迁移编号）。
 // 坏了时返回的错误 errors.Is 认 ErrDamaged
 func InspectStandalone(ctx context.Context, path string) (schemaVersion int64, err error) {
-	params := url.Values{"mode": {"ro"}, "immutable": {"1"}}
-	pool, err := sql.Open("sqlite", fileURI(path, params))
+	pool, err := OpenStandalone(path)
 	if err != nil {
 		return 0, err
 	}
