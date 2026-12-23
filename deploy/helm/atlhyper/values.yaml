@@ -119,7 +119,8 @@ collector:
   affinity: {}
 
 nodeExporter:
-  # One Pod per node; it uses port 9100 of the node.
+  # One Pod per node. It listens on port 9100 of the node's internal address, without authentication:
+  # block that port in the firewall when the address can be reached from outside.
   # false when the cluster already runs node_exporter, then name its Service in existingService.
   enabled: true
   image: quay.io/prometheus/node-exporter:v1.8.2
@@ -136,7 +137,7 @@ networkPolicy:
   # Takes effect only when the cluster's network plugin enforces NetworkPolicy.
   enabled: true
 
-# Nothing is exposed outside the cluster by default; use kubectl port-forward, or one of the two below.
+# By default the web UI is reachable only inside the cluster (no Ingress, NodePort or LoadBalancer): use kubectl port-forward, or one of the two below.
 # Serve it over HTTPS: browsers keep the sign-in only over HTTPS or on localhost.
 ingress:
   enabled: false

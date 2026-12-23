@@ -262,7 +262,7 @@ kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN
 kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 http://localhost:3000
 ```
 
-默认不对集群外开放。要对外提供网页，用 `ingress.*` 或 `gateway.*`（Gateway API），并走 HTTPS：浏览器只在 HTTPS 或 localhost 下保留登录。应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。
+默认网页与接口只在集群内访问得到，不建 Ingress、NodePort、LoadBalancer（node_exporter 会在节点上开一个端口，见下面的**安全**）。要对外提供网页，用 `ingress.*` 或 `gateway.*`（Gateway API），并走 HTTPS：浏览器只在 HTTPS 或 localhost 下保留登录。应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。
 
 **常用设置**（全部说明在 `deploy/helm/atlhyper/values.yaml`）
 
@@ -278,7 +278,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 ht
 
 **大小。** 全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 50m CPU、32 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。默认值按一个 4 节点的集群量过，合计实际用约 0.3 核、1.5 GiB。Pod 有几百个时调高 Agent 与主控的内存上限；每秒几千个 span 时调高 `clickhouse.resources` 与 `collector.resources`。
 
-**安全。** Agent 能读它展示的所有对象，包括 Secret；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。网络策略只让网页与 Agent 连主控、只让本命名空间连 ClickHouse，要集群的网络插件执行 NetworkPolicy 才生效。node_exporter 在每台节点上监听 9100 端口。
+**安全。** Agent 能读它展示的所有对象，包括 Secret；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。网络策略只让网页与 Agent 连主控、只让本命名空间连 ClickHouse，要集群的网络插件执行 NetworkPolicy 才生效。node_exporter 在每台节点的内网地址上监听 9100 端口，不用登录就能读：这个地址从集群外也访问得到时，在防火墙上挡掉这个端口，或设 `nodeExporter.enabled=false`。
 
 **升级**
 

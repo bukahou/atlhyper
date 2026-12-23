@@ -263,7 +263,7 @@ kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN
 kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhost:3000 を開く
 ```
 
-デフォルトではクラスター外に何も公開しません。Web UI を公開するには `ingress.*` または `gateway.*`（Gateway API）を使い、HTTPS で提供してください。ブラウザーがサインインを保持するのは HTTPS か localhost のときだけです。アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。
+デフォルトでは Web UI と API にはクラスター内からしかアクセスできません。Ingress、NodePort、LoadBalancer は作成しません（node_exporter はノードのポートを 1 つ使います。下の**セキュリティ**を参照）。Web UI を公開するには `ingress.*` または `gateway.*`（Gateway API）を使い、HTTPS で提供してください。ブラウザーがサインインを保持するのは HTTPS か localhost のときだけです。アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。
 
 **よく使う設定**（すべての説明は `deploy/helm/atlhyper/values.yaml` にあります）
 
@@ -279,7 +279,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 
 **サイズ。** 全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 50m と 32 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。デフォルト値は 4 ノードのクラスターで計測したもので、実際の使用量は合計で約 0.3 コア、1.5 GiB でした。Pod が数百ある場合は Agent と Master のメモリ上限を、毎秒数千スパンの場合は `clickhouse.resources` と `collector.resources` を増やしてください。
 
-**セキュリティ。** Agent は表示するすべてのオブジェクトを Secret も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。NetworkPolicy により、Master に接続できるのは Web UI と Agent だけ、ClickHouse に接続できるのはこの Namespace だけです。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。node_exporter は各ノードの 9100 番ポートで待ち受けます。
+**セキュリティ。** Agent は表示するすべてのオブジェクトを Secret も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。NetworkPolicy により、Master に接続できるのは Web UI と Agent だけ、ClickHouse に接続できるのはこの Namespace だけです。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。node_exporter は各ノードの内部アドレスの 9100 番ポートで、認証なしで待ち受けます。このアドレスにクラスター外から到達できる場合は、ファイアウォールでこのポートを塞ぐか、`nodeExporter.enabled=false` にしてください。
 
 **アップグレード**
 

@@ -263,7 +263,7 @@ kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN
 kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # then open http://localhost:3000
 ```
 
-Nothing is exposed outside the cluster by default. To publish the web UI, use `ingress.*` or `gateway.*` (Gateway API) and serve it over HTTPS: browsers keep the sign-in only over HTTPS or on localhost. Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-collector.atlhyper.svc:4317` (gRPC) or `:4318` (HTTP).
+By default the web UI and the API are reachable only inside the cluster: no Ingress, NodePort or LoadBalancer is created. (node_exporter opens a port on the nodes, see **Security** below.) To publish the web UI, use `ingress.*` or `gateway.*` (Gateway API) and serve it over HTTPS: browsers keep the sign-in only over HTTPS or on localhost. Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-collector.atlhyper.svc:4317` (gRPC) or `:4318` (HTTP).
 
 **Common settings** (all of them are explained in `deploy/helm/atlhyper/values.yaml`)
 
@@ -279,7 +279,7 @@ Nothing is exposed outside the cluster by default. To publish the web UI, use `i
 
 **Size.** The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 50m CPU and 32 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB. The defaults were measured on a 4-node cluster, where everything together used about 0.3 CPU and 1.5 GiB. With hundreds of Pods raise the memory limits of the Agent and the Master; with thousands of spans per second raise `clickhouse.resources` and `collector.resources`.
 
-**Security.** The Agent can read every object it shows, including Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. Network policies allow only the web UI and the Agent to reach the Master, and only this namespace to reach ClickHouse; they take effect only if the cluster's network plugin enforces NetworkPolicy. node_exporter listens on port 9100 of every node.
+**Security.** The Agent can read every object it shows, including Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. Network policies allow only the web UI and the Agent to reach the Master, and only this namespace to reach ClickHouse; they take effect only if the cluster's network plugin enforces NetworkPolicy. node_exporter listens on port 9100 of every node, on the node's internal address and without authentication: when that address can be reached from outside the cluster, block the port in the firewall or set `nodeExporter.enabled=false`.
 
 **Upgrade**
 
