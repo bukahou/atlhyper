@@ -91,7 +91,10 @@ func TestSecret_NeverRegeneratedSilently(t *testing.T) {
 	}{
 		{"连不上集群（helm template、Argo CD）", render{}, "secrets.existingSecret is required"},
 		{"连不上集群时升级", render{upgrade: true}, "secrets.existingSecret is required"},
-		{"升级时 Secret 没了", render{cluster: newFakeCluster(t), upgrade: true}, "is gone"},
+		{"升级时 Secret 没了", render{cluster: newFakeCluster(t).withClaim(claimName), upgrade: true}, "is gone. Restore it"},
+		{"升级时 Secret 没了、数据卷是自己给的", render{cluster: newFakeCluster(t), upgrade: true, set: []string{"controller.persistence.existingClaim=mine"}}, "is gone. Restore it"},
+		// 第一次安装在建 Secret 之前就失败，再跑 helm upgrade --install 时 helm 按升级算
+		{"升级时 Secret 与数据卷都没有", render{cluster: newFakeCluster(t), upgrade: true}, "helm uninstall " + releaseName + " --namespace " + releaseNS},
 		{"重装时数据卷还在、Secret 没了", render{cluster: newFakeCluster(t).withClaim(claimName)}, "is gone"},
 		{"Secret 里缺了一项", render{cluster: newFakeCluster(t).withSecret(secretName, missingOne), upgrade: true}, "has no MASTER_ENCRYPTION_KEY"},
 		{"没有读 Secret 的权限", render{cluster: &fakeCluster{}, upgrade: true}, "forbidden"},

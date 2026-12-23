@@ -50,11 +50,18 @@ checksum/secret: {{ include "atlhyper.secretData" . | sha256sum }}
 {{- $_ := set $values . (get $found .) -}}
 {{- end -}}
 {{- else -}}
+{{- $claim := include "atlhyper.controllerClaim" . -}}
+{{- $ownClaim := not .Values.controller.persistence.existingClaim -}}
+{{- $claimFound := lookup "v1" "PersistentVolumeClaim" $ns $claim -}}
+{{- if and .Release.IsUpgrade $ownClaim (not $claimFound) -}}
+{{- /* 第一次安装在建 Secret 之前就失败时，再跑 helm upgrade --install 也算升级，这时没有什么可恢复的 */ -}}
+{{- fail (printf "Neither the Secret %s/%s nor the volume %s of this release exists. If the first installation failed before creating them, start over: helm uninstall %s --namespace %s, then install again. If they were deleted, restore both; the chart does not generate new keys for an existing installation." $ns $name $claim .Release.Name $ns) -}}
+{{- end -}}
 {{- if .Release.IsUpgrade -}}
 {{- fail (printf "Secret %s/%s of this release is gone. Restore it, or pass a Secret with the same keys in secrets.existingSecret; new keys would lock out the stored credentials and the Agent." $ns $name) -}}
 {{- end -}}
-{{- if lookup "v1" "PersistentVolumeClaim" $ns (include "atlhyper.controllerClaim" .) | and (not .Values.controller.persistence.existingClaim) -}}
-{{- fail (printf "The volume %s/%s of an earlier installation is still there, but its Secret %s is gone. Restore the Secret, or delete the volume to start from scratch." $ns (include "atlhyper.controllerClaim" .) $name) -}}
+{{- if and $ownClaim $claimFound -}}
+{{- fail (printf "The volume %s/%s of an earlier installation is still there, but its Secret %s is gone. Restore the Secret, or delete the volume to start from scratch." $ns $claim $name) -}}
 {{- end -}}
 {{- $_ := set $values "MASTER_ADMIN_PASSWORD" (randAlphaNum 24 | b64enc) -}}
 {{- $_ := set $values "MASTER_JWT_SECRET" (randAlphaNum 48 | b64enc) -}}
