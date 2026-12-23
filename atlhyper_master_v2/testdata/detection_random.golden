@@ -12,7 +12,7 @@
 修好四十分钟还没恢复：0 个种子（0%），0 处
 一件故障通知超过五条：1 个种子（8%），1 处
 一件故障开成互不相干的几起：5 个种子（42%），6 处
-源头没指到坏的那个：0 个种子（0%），0 处
+源头没指到坏的那个：1 个种子（8%），1 处
 不相干的归成了一起：0 个种子（0%），0 处
 通知里开始的时刻不对：0 个种子（0%），0 处
 通知里持续多久不对：0 个种子（0%），0 处
@@ -47,10 +47,11 @@
 种子 141：5 件故障，4 处明显；开了 15 起，11 条通知
   没有故障却开了中以上的事件：shop/service/kapok@prod 5时01分，中，apm_errors 
   没有故障却发了通知：kapok 6时38分，[east] 中 · 服务 shop/kapok · 近 24 小时内反复 3 次，未达事件级别
-  一件故障开成互不相干的几起：node-2 27分20秒，3 团：_cluster/node/node-2 高（30分 开），data/service/elm@prod 高（30分30秒 开），ops/service/alder@prod 高（31分 开），ops/service/dahlia@prod 高（34分10秒 开）；27分20秒 节点失联 node-2 到 1时46分
+  一件故障开成互不相干的几起：node-2 27分20秒，2 团：_cluster/node/node-2 高（30分 开），data/service/elm@prod 高（30分30秒 开）←_cluster/node/node-2，ops/service/alder@prod 高（31分 开）←_cluster/node/node-2，ops/service/dahlia@prod 高（34分10秒 开）；27分20秒 节点失联 node-2 到 1时46分
 
 种子 180：6 件故障，2 处明显；开了 18 起，13 条通知
   明显的故障没告诉人：iris 6分，iris 大量失败 从 6分 到 19分40秒
+  源头没指到坏的那个：laurel 1时08分，shop/service/dahlia@prod 高（1时15分 开）←_cluster/node/node-3；1时08分 就绪探测不过 laurel 4 个副本 到 1时24分
 
 种子 203：3 件故障，1 处明显；开了 10 起，9 条通知
   没有故障却开了中以上的事件：data/service/birch@prod -57分30秒，严重，apm_latency 

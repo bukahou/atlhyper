@@ -23,7 +23,7 @@ var (
 	// randomSeeds 放哪几个种子（「1-300」或「17」），打出每一处不该有的表现，不与基准比
 	randomSeeds = flag.String("seeds", "", "随机情形放哪几个种子，如 1-300；空 = 固定的一小批，与基准比")
 	// randomOnly 与 -seeds 一起用：只看这一种不该有的表现
-	randomOnly = flag.String("wrong", "", "只列名字里带这几个字的表现")
+	randomOnly = flag.String("wrong", "", "只列写着这几个字的（哪种表现、说的是谁、说明里都算）")
 	// shrinkRandom 与 -seeds、-wrong 一起用：去掉不相干的事与服务，缩到还能重现的最小剧本
 	shrinkRandom = flag.Bool("shrink", false, "把剧本缩到还能重现的最小")
 	twiceRandom  = flag.Bool("twice", false, "每个种子放两遍，比结果是不是逐字相同")
@@ -151,6 +151,11 @@ func (r *randomResult) show() string {
 			fmt.Fprintf(&b, "  %s %s 解除\n", spanText(l.at.Sub(r.truth.broke)), inc.subject)
 		}
 	}
+	for _, g := range r.history.groups {
+		if inc, first := r.history.incident(g.id), r.history.incident(g.with); inc != nil && first != nil {
+			fmt.Fprintf(&b, "  %s %s 与 %s 同组\n", spanText(g.at.Sub(r.truth.broke)), inc.subject, first.subject)
+		}
+	}
 	b.WriteString("发的通知：\n")
 	for _, item := range r.history.told {
 		mark := ""
@@ -209,7 +214,7 @@ func randomBoard(results []*randomResult, golden bool) string {
 			fmt.Fprintf(&b, "\n种子 %d：%d 件故障，%d 处明显；开了 %d 起，%d 条通知\n", r.plan.seed, r.verdict.faults, r.verdict.obvious, r.verdict.incidents, r.verdict.messages)
 		}
 		for _, f := range r.verdict.findings {
-			if !strings.Contains(f.wrong, *randomOnly) {
+			if !f.says(*randomOnly) {
 				continue
 			}
 			detail := f.detail
@@ -227,7 +232,7 @@ func randomBoard(results []*randomResult, golden bool) string {
 // shrinkPlan 一件件去掉事、一个个去掉服务与副本，还有同一种表现就留着去掉后的
 func shrinkPlan(t *testing.T, plan *randomPlan, wrong string) *randomPlan {
 	still := func(p *randomPlan) bool {
-		return slices.ContainsFunc(runRandom(t, p).verdict.findings, func(f finding) bool { return strings.Contains(f.wrong, wrong) })
+		return slices.ContainsFunc(runRandom(t, p).verdict.findings, func(f finding) bool { return f.says(wrong) })
 	}
 	if !still(plan) {
 		return plan

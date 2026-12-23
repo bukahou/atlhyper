@@ -258,10 +258,10 @@ func (j *randomJudge) judgeMerged() {
 			if to.Sub(from) < 5*time.Minute || j.related(a, b) {
 				continue
 			}
-			party, _ := j.h.partyAt(to)
+			_, roots := j.h.partyAt(to)
 			for _, x := range j.h.incidents {
 				for _, y := range j.h.incidents {
-					if x != y && x.name != "logs" && y.name != "logs" && slices.Contains(a.own(j.t), x.name) && slices.Contains(b.own(j.t), y.name) && party[x.id] == party[y.id] && x.goingAt(to.Add(-time.Second)) && y.goingAt(to.Add(-time.Second)) {
+					if x != y && x.name != "logs" && y.name != "logs" && slices.Contains(a.own(j.t), x.name) && slices.Contains(b.own(j.t), y.name) && (roots[x.id] == roots[y.id] || j.h.sameGroup(x.id, y.id)) && x.goingAt(to.Add(-time.Second)) && y.goingAt(to.Add(-time.Second)) {
 						j.wrong(wrongMerged, x.subject, to, "与 %s 归在一起；%s ／ %s", y.subject, a, b)
 						return
 					}

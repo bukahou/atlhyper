@@ -18,6 +18,11 @@ type finding struct {
 	detail       string
 }
 
+func (f finding) says(words string) bool {
+	about, _, _ := strings.Cut(f.detail, "；前后")
+	return strings.Contains(f.wrong+" "+f.about+" "+about, words)
+}
+
 // randomVerdict 一个种子判出来的
 type randomVerdict struct {
 	findings []finding

@@ -210,6 +210,9 @@ func splitMessage(text string, at time.Time, message int, names []string) (items
 func (h *randomHistory) partyAt(at time.Time) (party, roots map[string]string) {
 	under, group := map[string]string{}, map[string]string{}
 	for _, l := range h.links {
+		if inc := h.incident(l.id); l.with == "" && inc != nil && !inc.goingAt(l.at) {
+			continue // 好了之后才解除的：开着的时候一直归在一起
+		}
 		if !l.at.After(at) {
 			under[l.id] = l.with
 		}
@@ -241,6 +244,15 @@ func (h *randomHistory) partyAt(at time.Time) (party, roots map[string]string) {
 		}
 	}
 	return party, roots
+}
+
+// sameGroup 直接编在同一组里（同一次发布、同一台节点……），不算经过第三起连起来的
+func (h *randomHistory) sameGroup(a, b string) bool {
+	with := map[string]string{}
+	for _, g := range h.groups {
+		with[g.id] = g.with
+	}
+	return with[a] != "" && with[a] == with[b]
 }
 
 func (h *randomHistory) incident(id string) *pastIncident {
