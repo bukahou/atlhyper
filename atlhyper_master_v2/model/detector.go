@@ -85,6 +85,11 @@ type DetectorParams struct {
 	SigmaFloorPercent float64 `json:"sigmaFloorPercent,omitempty"`
 	// 错误率的标准差至少按几个百分点算（错误率平时常是 0，不按比例）
 	ErrorRateSigmaFloorPoints float64 `json:"errorRateSigmaFloorPoints,omitempty"`
+	// 两条固定的线：服务 P99 过几毫秒、集群最近 ErrorLogSeconds 秒的错误日志过几条就算；平时就这样的要到平时的 OverUsualTimes 倍
+	SlowP99Ms       float64 `json:"slowP99Ms,omitempty"`
+	ErrorLogCount   int     `json:"errorLogCount,omitempty"`
+	ErrorLogSeconds int     `json:"errorLogSeconds,omitempty"`
+	OverUsualTimes  float64 `json:"overUsualTimes,omitempty"`
 	// 持续变差（和前几天同一时刻、和变差之前都比）
 	WorseDays              int     `json:"worseDays,omitempty"`              // 比前几天
 	WorseErrorPercent      float64 `json:"worseErrorPercent,omitempty"`      // 错误率至少百分之几

@@ -208,7 +208,9 @@ func (e *engine) OnSnapshot(clusterID string) {
 	otelDeterministic := baseline.ExtractOTelDeterministicAnomalies(otel)
 	// 链路里另一个名字的服务信号换到它归属的实体上；换过的这一轮状态机按原来的服务键过滤后重新取同一指标的最高分（roundEvidence）
 	var rerank []*aiops.AnomalyResult
-	if routeServiceSignals(targets, otelDeterministic) > 0 {
+	routed := routeServiceSignals(targets, otelDeterministic) > 0
+	otelDeterministic = e.unlikeUsual(clusterID, otelDeterministic)
+	if routed {
 		rerank = otelDeterministic
 	}
 	deterministicResults = append(deterministicResults, otelDeterministic...)
