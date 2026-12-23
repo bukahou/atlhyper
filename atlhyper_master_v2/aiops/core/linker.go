@@ -36,7 +36,7 @@ func (s *linkState) diff(clusterID string, next map[string]grouping.Link, now ti
 			updated[incidentID] = old
 			continue
 		}
-		change := aiops.IncidentLink{ClusterID: clusterID, IncidentID: incidentID, RootIncidentID: link.RootIncidentID, Path: link.Path, At: now}
+		change := aiops.IncidentLink{ClusterID: clusterID, IncidentID: incidentID, RootIncidentID: link.RootIncidentID, NearIncidentID: link.NearIncidentID, Path: link.Path, At: now}
 		updated[incidentID] = change
 		changes = append(changes, change)
 	}
@@ -97,14 +97,20 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 	unplanned := slices.DeleteFunc(slices.Clone(candidates), func(c grouping.Candidate) bool { return e.expected.has(c.IncidentID) })
 	grouped := grouping.Group(unplanned, graph)
 	e.links.holdLinks(clusterID, grouped, unplanned)
+	e.links.holdNear(clusterID, grouped, unplanned)
 	round := &linkRound{graph: graph, candidates: candidates, links: grouped}
 	changes := e.links.diff(clusterID, grouped, now)
+	moved := e.links.moveNear(clusterID, grouped)
 	subjectOf := make(map[string]string, len(candidates))
 	for _, c := range candidates {
 		subjectOf[c.IncidentID] = c.SubjectKey
 	}
 	for i := range changes {
 		changes[i].Subject = subjectOf[changes[i].IncidentID]
+	}
+	for _, link := range moved {
+		link.Subject = subjectOf[link.IncidentID]
+		e.publishLink(link)
 	}
 	if len(changes) == 0 {
 		return round

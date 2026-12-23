@@ -1,7 +1,7 @@
 随机情形的一小批。门槛在 detection_random_limits_test.go；改了检测之后变了，对着看是变好还是变坏。
 重写：go test ./atlhyper_master_v2 -run TestRandomScenarios -update-detection
 
-12 个种子，1 个没有不该有的表现；安排了 44 件故障，其中明显的 21 处；开了 135 起，发了 135 条通知
+12 个种子，1 个没有不该有的表现；安排了 44 件故障，其中明显的 21 处；开了 135 起，发了 136 条通知
 没有故障却开了中以上的事件：9 个种子（75%），11 处
 没有故障却发了通知：5 个种子（42%），8 处
 明显的故障没开事件：0 个种子（0%），0 处
@@ -65,7 +65,7 @@
 种子 217：4 件故障，1 处明显；开了 12 起，9 条通知
   一件故障开成互不相干的几起： 5时18分，4 团：ops/ingress/dahlia 严重（5时19分 开），shop/ingress/birch 严重（5时19分 开），shop/ingress/cedar 严重（5时19分 开），web/ingress/elm 严重（5时19分 开），shop/service/birch@prod 中（5时23分 开），web/service/elm@prod 中（5时23分 开），shop/service/cedar@prod 中（5时35分 开）；5时18分 从外面打不开 一直没好
 
-种子 230：4 件故障，1 处明显；开了 13 起，13 条通知
+种子 230：4 件故障，1 处明显；开了 13 起，14 条通知
   没有故障却开了中以上的事件：ops/service/alder@prod -42分30秒，高，apm_errors 
   没好就写成已恢复：data/service/elm@prod 3时47分，中，真相：elm 请求归零
   没好就写成已恢复：data/service/elm@prod 6时29分，中，真相：elm 请求归零

@@ -165,11 +165,13 @@ func (m *Manager) OnIncidentTransition(transition aiops.IncidentTransition) {
 
 // OnIncidentLink 拓扑归并的关联变化：只入队
 func (m *Manager) OnIncidentLink(link aiops.IncidentLink) {
-	root := ""
-	if link.RootIncidentID != "" {
-		root = alert.IncidentFingerprint(link.RootIncidentID)
+	fingerprint := func(incidentID string) string {
+		if incidentID == "" {
+			return ""
+		}
+		return alert.IncidentFingerprint(incidentID)
 	}
-	notQueued(m.pipeline.SubmitLink(alert.IncidentFingerprint(link.IncidentID), root, link.Subject), "link", link.IncidentID)
+	notQueued(m.pipeline.SubmitLink(fingerprint(link.IncidentID), fingerprint(link.RootIncidentID), fingerprint(link.NearIncidentID), link.Subject), "link", link.IncidentID)
 }
 
 // OnIncidentImpacts 一起事件的被连带对象多了：只入队（源头那条的影响范围写上，不单独发）
