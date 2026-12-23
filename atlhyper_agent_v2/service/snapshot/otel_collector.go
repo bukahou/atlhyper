@@ -283,54 +283,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			mu.Unlock()
 		}()
 
-		// 各服务运行时最新值（基线判运行时异常）
-		if s.runtimeNow != nil {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				result, err := s.runtimeNow.LatestRuntimeByService(ctx)
-				if err != nil {
-					log.Warn("Dashboard RuntimeNow 查询失败", "err", err)
-					markFailed(cluster.OTelSignalRuntime)
-					return
-				}
-				mu.Lock()
-				snapshot.RuntimeNow = result
-				mu.Unlock()
-			}()
-		}
-
-		// 各 PVC 现在的用量（告警条件判存储卷用量）
-		if s.volumesNow != nil {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				result, err := s.volumesNow.LatestVolumeUsage(ctx)
-				if err != nil {
-					log.Warn("Dashboard VolumesNow 查询失败", "err", err)
-					return
-				}
-				mu.Lock()
-				snapshot.VolumesNow = result
-				mu.Unlock()
-			}()
-		}
-
-		// 各节点的丢包
-		if s.packetDrops != nil {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				result, err := s.packetDrops.RecentPacketDrops(ctx)
-				if err != nil {
-					log.Warn("Dashboard PacketDrops 查询失败", "err", err)
-					return
-				}
-				mu.Lock()
-				snapshot.PacketDrops = result
-				mu.Unlock()
-			}()
-		}
+		s.queryOptionalLists(ctx, snapshot, &wg, &mu, markFailed)
 
 		// RecentLogs 已移除 — 日志不缓存到快照内存
 		// 前端查询走 Command → Agent → ClickHouse 按需查询（Kibana 模式）

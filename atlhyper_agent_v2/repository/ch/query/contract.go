@@ -258,26 +258,6 @@ func VerifyKubeletStatsCollected(ctx context.Context, client sdk.ClickHouseClien
 	logger.Info("[契约自检] 通过", "清单", "kubeletstats", "数量", len(KubeletStatsMetrics))
 }
 
-// missingMetrics 把清单里近期没有数据的指标分成三类：
-//   - drifted：任何节点都应该有，缺了说明 Collector 的 keep regex 与清单漂移
-//   - hardwareAbsent：只有特定硬件才提供，集群里没有这种硬件时必然缺席，不是漂移
-//   - optionalAbsent：可以没有（optionalMetrics），查询那边改用别的数
-func missingMetrics(collected map[string]struct{}) (drifted, hardwareAbsent, optionalAbsent []string) {
-	for _, name := range NodeExporterMetrics {
-		if _, ok := collected[name]; ok {
-			continue
-		}
-		if _, hardwareDependent := hardwareDependentMetrics[name]; hardwareDependent {
-			hardwareAbsent = append(hardwareAbsent, name)
-		} else if _, optional := optionalMetrics[name]; optional {
-			optionalAbsent = append(optionalAbsent, name)
-		} else {
-			drifted = append(drifted, name)
-		}
-	}
-	return drifted, hardwareAbsent, optionalAbsent
-}
-
 // recentMetricNames 取某表近期出现过的 node_* 指标名。
 func recentMetricNames(ctx context.Context, client sdk.ClickHouseClient, table string) ([]string, error) {
 	skips := newScanSkips("recentMetricNames")

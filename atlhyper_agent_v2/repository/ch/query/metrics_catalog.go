@@ -144,6 +144,26 @@ var NodeExporterMetrics = []string{
 	"node_boot_time_seconds",
 }
 
+// missingMetrics 把清单里近期没有数据的指标分成三类：
+//   - drifted：任何节点都应该有，缺了说明 Collector 的 keep regex 与清单漂移
+//   - hardwareAbsent：只有特定硬件才提供，集群里没有这种硬件时必然缺席，不是漂移
+//   - optionalAbsent：可以没有（optionalMetrics），查询那边改用别的数
+func missingMetrics(collected map[string]struct{}) (drifted, hardwareAbsent, optionalAbsent []string) {
+	for _, name := range NodeExporterMetrics {
+		if _, ok := collected[name]; ok {
+			continue
+		}
+		if _, hardwareDependent := hardwareDependentMetrics[name]; hardwareDependent {
+			hardwareAbsent = append(hardwareAbsent, name)
+		} else if _, optional := optionalMetrics[name]; optional {
+			optionalAbsent = append(optionalAbsent, name)
+		} else {
+			drifted = append(drifted, name)
+		}
+	}
+	return drifted, hardwareAbsent, optionalAbsent
+}
+
 // NodeExporterKeepRegex 生成 Collector metric_relabel_configs 用的 keep 正则（不含首尾锚点，
 // Prometheus relabel 会自动做全匹配）。直接复制输出到 collector.yaml 的 node-exporter job。
 func NodeExporterKeepRegex() string {
