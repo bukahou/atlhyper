@@ -12,5 +12,6 @@ export const externalCodesJa = {
   "evidence.probe_bad_status": "応答はありましたが、ステータスコード {status} は開けた扱いになりません",
   "evidence.probe_error": "開けませんでした：{errorType}",
   "evidence.probe_dns": "名前解決",
+  "evidence.cert_plain_http": "証明書はありません（この入口は http のみ）",
   "evidence.probe_phases": "直近の所要時間の内訳",
 };

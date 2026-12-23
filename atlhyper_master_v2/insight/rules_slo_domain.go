@@ -87,7 +87,16 @@ func sloDomainInsight(d *model.DomainSLOResponseV2) *model.Insight {
 	case s == nil || s.TotalRequests == 0:
 		out.Tone = model.ToneUnknown
 		out.Headline = model.NewPhrase(CodeSLODomainNone, map[string]any{ParamSpan: span})
+		if d.PartialData != nil {
+			out.Detail = append(out.Detail, partialPhrase(d.PartialData.SpanSeconds, span))
+		}
 		return out
+	case d.PartialData != nil && !d.PartialData.Enough:
+		out.Tone = model.ToneUnknown
+		out.Headline = model.NewPhrase(CodeSLODomainTooEarly, map[string]any{"dataSeconds": d.PartialData.SpanSeconds, "requests": s.TotalRequests, "failed": s.BadRequests})
+		return out
+	case d.PartialData != nil:
+		out.Detail = append(out.Detail, partialPhrase(d.PartialData.SpanSeconds, span))
 	}
 	switch d.Status {
 	case "critical":

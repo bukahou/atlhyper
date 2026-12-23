@@ -2,6 +2,7 @@
  * ページ上部の一文のテンプレート（コード → 文）。形は ui-insight-zh.ts と同じ。
  */
 import { causePhrasesJa } from "./ui-cause-ja";
+import { sloCodesJa } from "./ui-insight-slo-ja";
 import { externalCodesJa } from "./ui-insight-external-ja";
 import type { insightZh } from "./ui-insight-zh";
 import { profilesJa } from "./ui-profiles-ja";
@@ -9,6 +10,7 @@ import { profilesJa } from "./ui-profiles-ja";
 export const insightJa: typeof insightZh = {
   codes: {
     ...externalCodesJa,
+    ...sloCodesJa,
     "runtime.pool_saturated": "コネクションプール「{pool}」が満杯で、{pending} 件のリクエストが接続待ちです。",
     "runtime.saturated_since": "{at} からずっとこの状態です。",
     "runtime.pool_busy": "コネクションプール「{pool}」がほぼ満杯です：{used} / {max}。",
@@ -202,7 +204,6 @@ export const insightJa: typeof insightZh = {
     "evidence.cert_days": "残り {days} 日（{notAfterAt} に期限切れ）",
     "evidence.cert_renewing": "最近更新されています",
     "evidence.cert_none": "証明書を取得できませんでした（HTTPS ではないか、ハンドシェイクに失敗）",
-    "evidence.cert_plain_http": "証明書はありません（この入口は http のみ）",
     "evidence.status_split": "レスポンスのステータス（この {span}）",
     "evidence.error_operations": "エラーになったリクエストのエンドポイント（サービス側、{fromAt} – {toAt}）",
     "evidence.error_operation": "{operation}：エラーの {sharePct}%、それ自体のエラー率 {errorPct}%",
@@ -282,29 +283,6 @@ export const insightJa: typeof insightZh = {
     "changes.related_entry_gateway": "この入口が接続しているゲートウェイ {namespace}/{name}",
     "changes.related_entry_gateway_workload": "この入口が接続しているゲートウェイ {namespace}/{name} の背後のワークロード",
     "changes.related_entry_route": "この入口のルーティングオブジェクト（{kind} {namespace}/{name}）",
-    "slo.none": "外部向けの入口の SLO データはまだありません。",
-    "slo.ok": "目標期間（{span}）で見ると、{total} 個の入口がすべて目標を満たしています。",
-    "slo.no_traffic": "{total} 個の入口は目標期間（{span}）内にリクエストがなく、達成状況はまだ判断できません。",
-    "slo.quiet_domains": "ほかに {count} 個の入口は目標期間（{span}）内にリクエストがありません。",
-    "slo.not_collected": "今回は {count} 個の入口で目標期間のデータを読み取れず、達成状況を判断できません。",
-    "slo.breaching": "目標期間（{span}）で見ると、{total} 個の入口のうち {count} 個が目標を下回っています。最も悪いのは {host} です。",
-    "slo.at_risk": "目標期間（{span}）で見ると、{total} 個の入口のうち {count} 個が警告中です。最も注意が必要なのは {host} です。",
-    "slo.tightest": "エラーバジェットが最も少ないのは {host} で、残り {pct}% です。",
-    "slo.slowest": "P95 が最も遅いのは {host} で、{p95Ms} です。",
-    "slo.exhaust": "今のペースだと、{host} のエラーバジェットは {exhaustSeconds}後に使い切ります。",
-    "slo.cert_expiring": "{host} の証明書はあと {daysLeft} 日で期限切れになり、まだ更新の兆候がありません（期限が近いのは全部で {count} 個）。",
-    "slo.budget_exhausted": "{host} のエラーバジェットはすでに使い切っています（使い切ったのは全部で {count} 個）。",
-    "slo.domain_none": "目標期間（{span}）内のリクエストはありません。",
-    "slo.domain_not_collected": "今回は目標期間（{span}）のデータを読み取れず、達成状況を判断できません。",
-    "slo.domain_ok": "目標期間（{span}）ではすべて目標内です：可用性 {availability}%（目標 {target}%）、P95 {p95Ms}（目標 {targetMs}）。",
-    "slo.domain_below": "目標期間（{span}）の可用性は {availability}% で、目標の {target}% を下回っています。",
-    "slo.domain_slow": "目標期間（{span}）の P95 は {p95Ms} で、目標の {targetMs} を超えています。",
-    "slo.domain_burning": "どちらも目標内ですが、エラーバジェットの消費が速くなっています。",
-    "slo.domain_budget_left": "エラーバジェットの残りは {pct}% です。",
-    "slo.domain_budget_exhausted": "エラーバジェットはすでに使い切っています。",
-    "slo.domain_exhaust": "エラーバジェットの残りは {pct}% で、今のペースだと {exhaustSeconds}後に使い切ります。",
-    "slo.domain_low_traffic": "目標期間（{span}）のリクエストは {total} 件（うちエラー {bad} 件）しかなく、割合だけでは判断しにくい状態です。",
-    "slo.domain_errors_from": "エラーになったリクエストの {pct}% は {service} から。",
     "capacity.none": "容量はまだ計算していないか、ノードのメモリとボリュームの使用量がまだ収集されていません。",
     "capacity.nothing_soon": "今の増え方のままなら、使い切るものはありません。",
     "capacity.first_volume": "最初に使い切るのはボリューム {namespace}/{name} です。現在 {pct}%、今の増え方のままなら約 {days} 日で満杯になります。",

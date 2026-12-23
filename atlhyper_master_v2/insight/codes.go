@@ -503,7 +503,7 @@ func AllCodes() []string {
 		CodeChangesRelatedEntryDeclared, CodeChangesRelatedEntryDeclaredNote, CodeChangesRelatedEntryGateway,
 		CodeChangesRelatedEntryGatewayWorkload, CodeChangesRelatedEntryRoute,
 		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLONotCollected, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
-		CodeSLOExhaust, CodeSLOCertExpiring, CodeSLOBudgetExhausted,
+		CodeSLOExhaust, CodeSLOCertExpiring, CodeSLOBudgetExhausted, CodeSLOTooEarly, CodeSLOPartialData, CodeSLODomainTooEarly,
 		CodeSLODomainNone, CodeSLODomainNotCollected, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
 		CodeSLODomainBudgetLeft, CodeSLODomainBudgetExhausted, CodeSLODomainExhaust, CodeSLODomainLowTraffic, CodeSLODomainErrorsFrom,
 		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,

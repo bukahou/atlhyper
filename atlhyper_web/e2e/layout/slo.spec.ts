@@ -54,3 +54,18 @@ test("只开了 http 的入口：证书一栏写没有证书，不标红", async
   await expect(row).toContainText(t.ui.slo.probes.noCertHTTP);
   await expect(row).toContainText(t.ui.slo.probes.tags.reachable);
 });
+
+test("刚装好、数据还太少的入口：写数据还太少，不写没达标、预算用完", async ({ page: p, app, backend, t }) => {
+  const slo = sloData["GET /api/v2/slo/domains/v2"];
+  const [first] = slo.domains;
+  backend.on("GET /api/v2/slo/domains/v2", {
+    ...slo,
+    domains: [{ ...first, status: "unknown", errorBudgetRemaining: null, budget: undefined, partialData: { spanSeconds: 600, enough: false } }],
+    summary: { ...slo.summary, total: 1, judged: 0, passing: 0, tooEarly: 1, dataSpanSeconds: 600, tightestBudget: null, slowest: null, avgAvailability: null, avgErrorBudget: null },
+  });
+  await app.open(paths.slo());
+  const row = p.locator(".tr-btn", { hasText: first.domain }).first();
+  await expect(row).toContainText(t.ui.slo.tooEarly);
+  await expect(p.getByText(t.ui.slo.budgetExhausted)).toHaveCount(0);
+  await expect(p.getByText(t.ui.slo.stats.passingNoteEarly.replace("{n}", "1"))).toBeVisible();
+});

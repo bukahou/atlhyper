@@ -3,6 +3,7 @@ package insight
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -164,5 +165,36 @@ func TestSLOInsight_BudgetExhausted(t *testing.T) {
 	x = sloInsight(&model.SLODomainsResponseV2{Domains: domains[2:], Summary: resp.Summary}, nil)
 	if len(x.Detail) == 0 || x.Detail[0].Code != CodeSLOTightest || x.Detail[0].Params["pct"] != 40.0 {
 		t.Errorf("没用完时照旧说还剩多少：%+v", x.Detail)
+	}
+}
+
+// 数据还太少的入口：先不下结论，不说没达标；数据不满目标窗口但够判的：照判，另补一句只有多久的数据；满了的一句都不多
+func TestSLOInsight_PartialData(t *testing.T) {
+	span := int64(600)
+	early := model.DomainSLOResponseV2{Domain: "shop.example.com", Status: "unknown", TargetWindowCollected: true, Target: &model.SLOTargetSpec{Availability: 99.9, WindowDays: 7},
+		TargetSummary: &model.SLOMetrics{TotalRequests: 60, BadRequests: 1, Availability: 98.33}, PartialData: &model.SLOPartialData{SpanSeconds: span}}
+	all := sloInsight(&model.SLODomainsResponseV2{Domains: []model.DomainSLOResponseV2{early}, Summary: model.SLOSummary{Total: 1, TooEarly: 1, DataSpanSeconds: &span}}, nil)
+	if all.Tone != model.ToneUnknown || all.Headline.Code != CodeSLOTooEarly || all.Headline.Params["dataSeconds"] != span || len(all.Detail) != 0 {
+		t.Errorf("都太少：%+v", all)
+	}
+	if one := sloDomainInsight(&early); one.Tone != model.ToneUnknown || one.Headline.Code != CodeSLODomainTooEarly || len(one.Detail) != 0 {
+		t.Errorf("一个入口：%+v", one)
+	}
+	has := func(ds []model.Phrase, code string) bool {
+		return slices.ContainsFunc(ds, func(p model.Phrase) bool { return p.Code == code })
+	}
+	enough := early
+	enough.Status, enough.PartialData, enough.TargetSummary = "healthy", &model.SLOPartialData{SpanSeconds: 18000, Enough: true}, &model.SLOMetrics{TotalRequests: 6000, Availability: 100}
+	if one := sloDomainInsight(&enough); one.Headline.Code == CodeSLODomainTooEarly || !has(one.Detail, CodeSLOPartialData) {
+		t.Errorf("够判的照判、补一句：%+v", one)
+	}
+	mixed := sloInsight(&model.SLODomainsResponseV2{Domains: []model.DomainSLOResponseV2{early, enough}, Summary: model.SLOSummary{Total: 2, Judged: 1, Passing: 1, TooEarly: 1, DataSpanSeconds: &span}}, nil)
+	if mixed.Headline.Code != CodeSLOOK || !has(mixed.Detail, CodeSLOTooEarly) || !has(mixed.Detail, CodeSLOPartialData) {
+		t.Errorf("有的够有的不够：%+v", mixed)
+	}
+	full := enough
+	full.PartialData = nil
+	if one := sloDomainInsight(&full); has(one.Detail, CodeSLOPartialData) {
+		t.Errorf("满了不多说：%+v", one)
 	}
 }

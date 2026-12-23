@@ -65,3 +65,23 @@ func TestListIngressSLO_NoIdleWhenAllServed(t *testing.T) {
 		t.Fatalf("items %d，coverage %+v", len(items), cov)
 	}
 }
+
+// 样本的起止跟着交回：主控据此知道数据满不满窗口；没有样本时不给（不拿 1970 年当起点）
+func TestListIngressSLO_SampleSpan(t *testing.T) {
+	db := sqliteDB(t)
+	mustExec(t, db, `CREATE TABLE span(a DATETIME, b DATETIME, n INTEGER)`)
+	mustExec(t, db, `INSERT INTO span VALUES ('2026-12-01 00:00:00', '2026-12-01 00:10:00', 40)`)
+	filter := "AND TimeUnix >= now() - INTERVAL 3600 SECOND"
+	client := &cannedClient{db: db, canned: map[string]string{
+		buildIngressCountQuery(filter): `SELECT 'shop' AS ns, 'checkout' AS svc, '2' AS class, 8.0 AS delta`,
+		buildIngressSpanQuery(filter):  `SELECT a, b, n FROM span`,
+	}}
+	_, cov, err := (&sloRepository{client: client}).ListIngressSLO(context.Background(), time.Hour)
+	if err != nil || cov.FirstAt == nil || cov.LastAt == nil || cov.LastAt.Sub(*cov.FirstAt) != 10*time.Minute {
+		t.Fatalf("起止：%+v %v", cov, err)
+	}
+	mustExec(t, db, `UPDATE span SET a = '1970-01-01 00:00:00', b = '1970-01-01 00:00:00', n = 0`)
+	if _, cov, err = (&sloRepository{client: client}).ListIngressSLO(context.Background(), time.Hour); err != nil || cov.FirstAt != nil || cov.LastAt != nil {
+		t.Fatalf("没有样本：%+v %v", cov, err)
+	}
+}

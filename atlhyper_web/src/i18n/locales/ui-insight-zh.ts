@@ -3,6 +3,7 @@
  */
 import type { InsightCode } from "@/api/insight";
 import { causePhrasesZh } from "./ui-cause-zh";
+import { sloCodesZh } from "./ui-insight-slo-zh";
 import { externalCodesZh } from "./ui-insight-external-zh";
 import { profilesZh } from "./ui-profiles-zh";
 
@@ -10,6 +11,7 @@ export const insightZh = {
   // 少一个或多一个代码都编译不过（与生成的 InsightCode 对齐）
   codes: {
     ...externalCodesZh,
+    ...sloCodesZh,
     "runtime.pool_saturated": "连接池「{pool}」占满了，{pending} 个请求在排队等连接。",
     "runtime.saturated_since": "从 {at} 起一直这样。",
     "runtime.pool_busy": "连接池「{pool}」快用满了：{used} / {max}。",
@@ -203,7 +205,6 @@ export const insightZh = {
     "evidence.cert_days": "还剩 {days} 天（{notAfterAt} 到期）",
     "evidence.cert_renewing": "最近续过期",
     "evidence.cert_none": "没拿到证书（不是 HTTPS，或者握手没成功）",
-    "evidence.cert_plain_http": "没有证书（这个入口只开了 http）",
     "evidence.status_split": "响应状态（这 {span}）",
     "evidence.error_operations": "出错的请求是哪个接口（服务这一层，{fromAt} – {toAt}）",
     "evidence.error_operation": "{operation}：占出错请求的 {sharePct}%，它自己的错误率 {errorPct}%",
@@ -283,29 +284,6 @@ export const insightZh = {
     "changes.related_entry_gateway": "这个入口挂的网关 {namespace}/{name}",
     "changes.related_entry_gateway_workload": "这个入口挂的网关 {namespace}/{name} 背后的工作负载",
     "changes.related_entry_route": "这个入口的路由对象（{kind} {namespace}/{name}）",
-    "slo.none": "还没有对外入口的 SLO 数据。",
-    "slo.ok": "按目标窗口（{span}）算，{total} 个入口都达标。",
-    "slo.no_traffic": "{total} 个入口在目标窗口（{span}）里都没有请求，还说不上达没达标。",
-    "slo.quiet_domains": "另有 {count} 个入口在目标窗口（{span}）里没有请求。",
-    "slo.not_collected": "这一轮没读到 {count} 个入口目标窗口的数据，它们这次判断不了达没达标。",
-    "slo.breaching": "按目标窗口（{span}）算，{total} 个入口里有 {count} 个没达标，最差的是 {host}。",
-    "slo.at_risk": "按目标窗口（{span}）算，{total} 个入口里有 {count} 个在告警，最需要留意的是 {host}。",
-    "slo.tightest": "错误预算剩得最少的是 {host}，还剩 {pct}%。",
-    "slo.slowest": "P95 最慢的是 {host}，{p95Ms}。",
-    "slo.exhaust": "按现在的速度，{host} 的错误预算 {exhaustSeconds}后用完。",
-    "slo.cert_expiring": "{host} 的证书 {daysLeft} 天后到期，还没有续期的迹象（快到期的一共 {count} 个）。",
-    "slo.budget_exhausted": "{host} 的错误预算已经用完了（用完的一共 {count} 个）。",
-    "slo.domain_none": "目标窗口（{span}）里没有请求。",
-    "slo.domain_not_collected": "这一轮没读到目标窗口（{span}）的数据，判断不了达没达标。",
-    "slo.domain_ok": "目标窗口（{span}）里都在目标内：可用性 {availability}%（目标 {target}%），P95 {p95Ms}（目标 {targetMs}）。",
-    "slo.domain_below": "目标窗口（{span}）里可用性 {availability}%，低于目标 {target}%。",
-    "slo.domain_slow": "目标窗口（{span}）里 P95 {p95Ms}，超过目标 {targetMs}。",
-    "slo.domain_burning": "两项都在目标内，但错误预算消耗得快。",
-    "slo.domain_budget_left": "错误预算还剩 {pct}%。",
-    "slo.domain_budget_exhausted": "错误预算已经用完了。",
-    "slo.domain_exhaust": "错误预算还剩 {pct}%，按现在的速度 {exhaustSeconds}后用完。",
-    "slo.domain_low_traffic": "目标窗口（{span}）里只有 {total} 个请求（{bad} 个出错），百分比容易失真。",
-    "slo.domain_errors_from": "出错的请求 {pct}% 来自 {service}。",
     "capacity.none": "容量还没算过，或者节点内存和存储卷的用量都还没采到。",
     "capacity.nothing_soon": "照现在的涨法，没有会用完的。",
     "capacity.first_volume": "最先用完的是 {namespace}/{name} 这个存储卷：现在 {pct}%，照现在的涨法约 {days} 天后满。",

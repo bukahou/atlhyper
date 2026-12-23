@@ -46,8 +46,30 @@ func NewSLOQueryRepository(client sdk.ClickHouseClient) repository.SLOQueryRepos
 // ListIngressSLO 查询入口 SLO：有请求的后端，与这段时间有样本、请求数没增加的后端（同一次查询）
 func (r *sloRepository) ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, *slo.SLOWindowCoverage, error) {
 	sec := sinceSeconds(since)
-	return r.queryIngressSLO(ctx, fmt.Sprintf(
-		"AND TimeUnix >= now() - INTERVAL %d SECOND", sec), sec)
+	filter := fmt.Sprintf("AND TimeUnix >= now() - INTERVAL %d SECOND", sec)
+	items, coverage, err := r.queryIngressSLO(ctx, filter, sec)
+	if err != nil {
+		return nil, nil, err
+	}
+	// 数据有多久查不到时不拦着达标判断：主控按「不知道」照旧判
+	if coverage.FirstAt, coverage.LastAt, err = r.sampleSpan(ctx, filter); err != nil {
+		sloLog.Warn("查入口指标这段时间的起止失败", "err", err)
+	}
+	return items, coverage, nil
+}
+
+// sampleSpan 这段时间里入口指标最早与最晚的样本；没有样本时都为 nil
+func (r *sloRepository) sampleSpan(ctx context.Context, timeFilter string) (first, last *time.Time, err error) {
+	var from, to time.Time
+	var samples uint64
+	if err := r.client.QueryRow(ctx, buildIngressSpanQuery(timeFilter)).Scan(&from, &to, &samples); err != nil {
+		return nil, nil, fmt.Errorf("query ingress sample span: %w", err)
+	}
+	if samples == 0 { // 没有行时 min / max 是 1970 年
+		return nil, nil, nil
+	}
+	from, to = from.UTC(), to.UTC()
+	return &from, &to, nil
 }
 
 // ListIngressSLOPrevious 查询上一周期的 Traefik 入口 SLO
