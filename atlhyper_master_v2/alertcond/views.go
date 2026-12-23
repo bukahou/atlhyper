@@ -2,12 +2,14 @@ package alertcond
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/command"
 )
 
 // SetProbes 接上探测的最新状态与分桶结果；没接上时探测条件没有读数、回放不了
@@ -60,7 +62,12 @@ func (v *readingViews) probeStatuses(clusterID string, cv *clusterView) []model.
 	cv.probesRead = true
 	statuses, err := v.probes.ProbeStatuses(v.ctx, clusterID)
 	if err != nil {
-		log.Warn("读探测状态失败，这一轮探测条件没有数据", "cluster", clusterID, "err", err)
+		record := log.Warn
+		var failed interface{ ResultCode() string }
+		if errors.As(err, &failed) && failed.ResultCode() == command.CodeNotConfigured {
+			record = log.Debug // 没有装遥测的集群没有探测结果
+		}
+		record("读探测状态失败，这一轮探测条件没有数据", "cluster", clusterID, "err", err)
 		return nil
 	}
 	cv.probes = statuses

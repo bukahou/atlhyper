@@ -80,6 +80,7 @@ export function FreshPop({ anchor, onClose }: PopProps) {
   const { clusterId } = useCurrentCluster();
   const fresh = useQuery(signalFreshnessQuery(clusterId));
   const agoText = t.ui.time.ago;
+  const noTelemetry = !fresh.isError && !!fresh.data?.signals.some((x) => x.status === "not_installed");
   return (
     <Popover anchor={anchor} onClose={onClose}>
       <h3>{s.freshTitle}</h3>
@@ -90,11 +91,11 @@ export function FreshPop({ anchor, onClose }: PopProps) {
         return (
           <div className="pr" key={sig.signal}>
             <span>
-              <Dot tone={row.warn ? "warn" : "ok"} />
+              <Dot tone={row.warn ? "warn" : row.kind === "not_installed" ? "" : "ok"} />
               {s.signals[sig.signal]}
             </span>
             <em>
-              {row.kind === "unknown" ? s.signalUnknown : row.kind === "clock_ahead" ? s.clockAhead : row.kind === "ago" ? ago(row.at, now, agoText) : s.freshNever}
+              {row.kind === "unknown" ? s.signalUnknown : row.kind === "not_installed" ? s.notInstalled : row.kind === "clock_ahead" ? s.clockAhead : row.kind === "ago" ? ago(row.at, now, agoText) : s.freshNever}
               {row.kind !== "unknown" && row.note && ` · ${row.note === "quiet" ? s.quiet : s.logsSilent}`}
             </em>
             {/* 日志整体还在来、但有服务超过它平时最长的空档没来（后端判）；请求失败时不说 */}
@@ -109,10 +110,10 @@ export function FreshPop({ anchor, onClose }: PopProps) {
       {fresh.data && (
         <div className="pr">
           <span>
-            <Dot tone={fresh.isError ? "warn" : fresh.data.collectorHealthy ? "ok" : "crit"} />
+            <Dot tone={fresh.isError ? "warn" : noTelemetry ? "" : fresh.data.collectorHealthy ? "ok" : "crit"} />
             {s.collector}
           </span>
-          <em>{fresh.isError ? s.collectorUnknown : fresh.data.collectorHealthy ? s.collectorUp : s.collectorDown}</em>
+          <em>{fresh.isError ? s.collectorUnknown : noTelemetry ? s.notInstalled : fresh.data.collectorHealthy ? s.collectorUp : s.collectorDown}</em>
         </div>
       )}
       <p className="xs mut2">{s.freshHint}</p>

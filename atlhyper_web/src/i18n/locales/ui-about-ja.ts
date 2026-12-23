@@ -25,6 +25,7 @@ export const aboutJa: typeof aboutZh = {
     "about.agent_offline": "オフライン、最終報告は{ago}",
     "about.telemetry_ok": "正常",
     "about.telemetry_stale": "次のシグナルがしばらく止まっています：{signals}",
+    "about.telemetry_not_installed": "テレメトリー（コレクターと ClickHouse）は入っていません",
     "about.telemetry_down": "コレクターが止まっており、メトリクスが更新されていません",
     "about.telemetry_unknown": "まだ分かりません（Agent が接続した直後）",
     "about.llm_ok": "{provider} は正常",

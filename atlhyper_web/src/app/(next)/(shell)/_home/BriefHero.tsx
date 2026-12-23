@@ -30,6 +30,7 @@ import { Btn, Pill, Skeleton, UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { paths } from "@/ui/paths";
 import { LoadFailed } from "@/ui/states/LoadFailed";
+import { useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { useLockText } from "@/ui/hooks/useLockText";
 
 const TONE = { ok: "ok", warn: "warn", crit: "crit" } as const;
@@ -76,6 +77,7 @@ function HeroChain({ incidentId }: { incidentId: string }) {
 
 function HeroP95({ brief }: { brief: OverviewBrief }) {
   const { t } = useI18n();
+  const noTelemetry = useNoTelemetry();
   const h = t.ui.home;
   const p95 = brief.kpis.find((k) => k.key === "p95");
   const points = (p95?.series ?? []).flatMap((v, i) => (v === null || v === undefined || !brief.minutes[i] ? [] : [{ t: Date.parse(brief.minutes[i]), v }]));
@@ -97,7 +99,7 @@ function HeroP95({ brief }: { brief: OverviewBrief }) {
         format={(v) => msText(v, t.ui.services.units)}
         label={h.p95.title}
         // 有现在的数、没有曲线：主控刚启动，曲线从启动后开始记
-        empty={p95?.value != null ? h.p95.filling : fill(h.p95.empty, { window: windowText(brief.window, h.win) })}
+        empty={noTelemetry ? t.ui.states.noTelemetryShort : p95?.value != null ? h.p95.filling : fill(h.p95.empty, { window: windowText(brief.window, h.win) })}
       />
     </>
   );

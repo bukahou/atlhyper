@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -86,6 +87,19 @@ func TestRun_Failures(t *testing.T) {
 	cmds.err, cmds.res = model.ErrClusterOffline, nil
 	if _, err := r.Run(context.Background(), "c1", command.ActionQueryMetrics, okQuery(), 0); !errors.Is(err, model.ErrClusterOffline) {
 		t.Errorf("指令错误原样往上：%v", err)
+	}
+}
+
+// 没有装遥测的集群：定时的检测每分钟都会问到，不当失败记进日志（查询本身照样报出类别）
+func TestRun_NotConfiguredIsNotLogged(t *testing.T) {
+	exported, _ := loggertest.CaptureExport(t)
+	cmds := &fakeCommands{res: &command.Result{Success: false, CommandID: "cmd-1", Code: command.CodeNotConfigured}}
+	var failed *AgentError
+	if _, err := NewAgentQueryRunner(cmds).Run(context.Background(), "cluster-a", command.ActionQueryMetrics, okQuery(), time.Minute); !errors.As(err, &failed) || failed.Code != command.CodeNotConfigured {
+		t.Fatalf("应当报出没有接入：%v", err)
+	}
+	if rec, ok := exported.Find("Agent 查询失败"); ok && rec.Level > slog.LevelDebug {
+		t.Errorf("不该按失败记：%v", rec.Level)
 	}
 }
 

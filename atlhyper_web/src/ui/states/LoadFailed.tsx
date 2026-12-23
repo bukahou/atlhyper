@@ -5,7 +5,7 @@
  * QueryBlock 用它；不经 QueryBlock 画的块（图、列表、一行字）直接用，占一行的给 line。
  * 收到的内容和这一版对不上时照画不出来的块处理（登记着，换齐后自己恢复）。
  */
-import { observeFailureReason } from "@/lib/observe-failure";
+import { observeFailureCode, observeFailureReason } from "@/lib/observe-failure";
 import { isUnreadable } from "@/lib/unreadable";
 import { viewErrorCode } from "@/lib/view-error";
 import { useI18n } from "@/i18n/context";
@@ -15,6 +15,7 @@ import { Icon } from "@/ui/primitives/icons";
 import { Empty } from "@/ui/primitives/layout";
 import { Unreadable } from "./BlockBoundary";
 import { ConnectionLost } from "./Connection";
+import { NoTelemetry, useNoTelemetry } from "./NoTelemetry";
 
 /** 取数失败的那一份查询：要它的错误与重取 */
 export interface FailedQuery {
@@ -35,13 +36,19 @@ export function LoadFailed({ query, line, what }: { query: FailedQuery; line?: b
   const s = t.ui.states;
   const down = useConnectionStore((st) => st.down);
   const reason = useFailureReason(query.error);
+  const noTelemetry = useNoTelemetry();
   const lineText = (title: string, retry: () => void) => (
     <span className="load-failed">
       {title} <button type="button" className="ed-link" onClick={retry}>{t.ui.common.retry}</button>
     </span>
   );
   if (isUnreadable(query.error)) return <Unreadable retry={() => void query.refetch()} notice={line ? (retry) => lineText(what ?? s.loadFailed, retry) : undefined} />;
-  if (viewErrorCode(query.error) === "no_snapshot") return line ? <span className="mut2">{s.noSnapshot}</span> : <Empty>{s.noSnapshot}</Empty>;
+  const noSnapshot = viewErrorCode(query.error) === "no_snapshot";
+  // Agent 没有接 ClickHouse（查询回 not_configured，或后端说没有装而这一块靠遥测）：不是没取到，重试也不会有
+  if (observeFailureCode(query.error) === "not_configured" || (noTelemetry && noSnapshot)) {
+    return line ? <span className="mut2">{s.noTelemetryShort}</span> : <NoTelemetry />;
+  }
+  if (noSnapshot) return line ? <span className="mut2">{s.noSnapshot}</span> : <Empty>{s.noSnapshot}</Empty>;
   if (line) return down ? <span className="load-failed">{s.connection.title}</span> : lineText(what ?? s.loadFailed, () => void query.refetch());
   if (down) return <div className="card-bd"><ConnectionLost /></div>;
   return (

@@ -28,17 +28,19 @@ export function headlineView(isError: boolean, data: FreshnessResponse | null | 
 }
 
 /**
- * 弹层里一个信号那一行怎么说：请求失败时（哪怕还留着上一次的结果）一律「未知」、黄点、不带安静 / 断流的附注，
+ * 弹层里一个信号那一行怎么说：没有装遥测的写没有装、不标黄；请求失败时（哪怕还留着上一次的结果）一律「未知」、黄点、不带安静 / 断流的附注，
  * ⛔ 不拿上一次的结果给绿点与「多久前」；否则按后端给的状态码
  */
 export type SignalRowView =
   | { kind: "unknown"; warn: true }
+  | { kind: "not_installed"; warn: false; note: null }
   | { kind: "clock_ahead" | "never"; warn: boolean; note: SignalNote }
   | { kind: "ago"; at: string; warn: boolean; note: SignalNote };
 type SignalNote = "quiet" | "silent" | null;
 
 export function signalRowView(isError: boolean, sig: SignalFreshness): SignalRowView {
   if (isError) return { kind: "unknown", warn: true };
+  if (sig.status === "not_installed") return { kind: "not_installed", warn: false, note: null };
   const warn = sig.status === "stale" || sig.status === "absent" || sig.status === "clock_skew" || sig.status === "silent";
   const note: SignalNote = sig.status === "idle" ? "quiet" : sig.status === "silent" ? "silent" : null;
   if (sig.status === "clock_skew") return { kind: "clock_ahead", warn, note };
