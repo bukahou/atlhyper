@@ -10265,12 +10265,16 @@ components:
     FreshnessResponse:
       type: object
       additionalProperties: false
-      required: [signals, collectorHealthy, headline, earliestAt]
+      required: [signals, collectorHealthy, headline, earliestAt, earliestReason]
       properties:
         earliestAt:
           type: string
           nullable: true
-          description: 指标、链路、日志都还留着的最早时间（RFC 3339）；更早的已过保留期。查不到、或比主控现在还晚超过容许的时钟偏差（1 分钟，来源时钟异常）时为 null
+          description: 指标、链路、日志都还留着的最早时间（RFC 3339）。查不到、或比主控现在还晚超过容许的时钟偏差（1 分钟，来源时钟异常）时为 null
+        earliestReason:
+          type: string
+          enum: ['', expired, started]
+          description: 比 earliestAt 更早的为什么没有：expired 过了保留期、删掉了；started 还没到该删的时候，那时还没有数据（刚装好、刚接入）。earliestAt 为 null 时为空串
         signals:
           type: array
           items:

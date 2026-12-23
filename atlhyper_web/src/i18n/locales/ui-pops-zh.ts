@@ -1,6 +1,10 @@
 /**
  * 顶栏弹出的几个浮层（集群、数据有多新、时间范围、通知、账号）的中文文案。日文在 ui-pops-ja.ts。
  */
+import type { components } from "@/types/api.gen";
+
+type Schemas = components["schemas"];
+
 export const popsZh = {
   clusterTitle: "切换集群",
   clusterOnline: "在线 · {nodes} 个节点",
@@ -30,7 +34,11 @@ export const popsZh = {
   rangeTo: "到",
   rangeYesterday: "昨天同一时段",
   rangeLastWeek: "上周同一时段",
-  rangeBeforeRetention: "数据最早只留到 {time}，再往前的已过保留期：这段时间前面一截会是空的。",
+  // 时间范围的开始早于最早的数据：按后端给的原因说（过了保留期 / 那时还没开始收）
+  rangeBeforeEarliest: {
+    expired: "数据最早只留到 {time}，再往前的已过保留期：这段时间前面一截会是空的。",
+    started: "从 {time} 开始收数据，再往前没有：这段时间前面一截会是空的。",
+  } satisfies Record<Exclude<Schemas["FreshnessResponse"]["earliestReason"], "">, string> as Record<string, string>,
   rangeApply: "应用",
   rangeApplied: "时间范围已更新，所有页面一起变",
   bellTitle: "最近的通知",

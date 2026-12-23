@@ -78,8 +78,8 @@ export function uiRangeWindow(range: UiRange, now: number): [number, number] {
 /** 「最早的数据」是取数那一刻往前推的，页面过一会儿才再取：正好选到保留期那么长时，差这么一点不算超出 */
 const RETENTION_SLACK_MS = 10 * 60_000;
 
-/** 时间窗的开始早于数据还留着的最早时间（后端给）：前面一截会是空的 */
-export function startsBeforeRetention(range: UiRange, earliestAt: string | null | undefined, now: number): boolean {
+/** 时间窗的开始早于最早的数据（后端给）：前面一截会是空的 */
+export function startsBeforeEarliest(range: UiRange, earliestAt: string | null | undefined, now: number): boolean {
   if (!earliestAt) return false;
   const earliest = Date.parse(earliestAt);
   return !Number.isNaN(earliest) && uiRangeWindow(range, now)[0] < earliest - RETENTION_SLACK_MS;
