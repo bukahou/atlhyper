@@ -6,8 +6,8 @@ import type { expectedZh } from "./ui-expected-zh";
 
 export const expectedEn: typeof expectedZh = {
   tag: "Planned",
-  cause: { rollout: "the release of {label}", window: "the maintenance window “{label}”" },
-  causeUnnamed: { rollout: "a release", window: "a maintenance window" },
+  cause: { rollout: "the release of {label}", window: "the maintenance window “{label}”", cordon: "maintenance on node {label}" },
+  causeUnnamed: { rollout: "a release", window: "a maintenance window", cordon: "node maintenance" },
   list: {
     title: "Planned downtime",
     count: "Planned downtime: {n}",
@@ -35,11 +35,13 @@ export const expectedEn: typeof expectedZh = {
     active: {
       rollout: "Planned downtime: {cause} is in progress. This kind of release stops the old version before it starts the new one, so a gap is expected.",
       window: "Planned downtime: {cause} is active, so problems now are expected.",
+      cordon: "Planned downtime: {cause} is in progress. The node was cordoned before it went down, so this isn’t treated as a fault.",
     },
     activeRule: "No notifications and no automatic investigation. If it hasn’t recovered by {until}, it becomes a normal incident, with notifications and investigation as usual.",
     past: {
       rollout: "Planned downtime: {cause} stopped the old version before it started the new one, so a gap was expected. {now}",
       window: "Planned downtime: it happened during {cause}. {now}",
+      cordon: "Planned downtime: the node was cordoned before it went down ({cause}). {now}",
     },
     clearing: "It has cleared; confirming.",
     clearingRule: "No notifications and no automatic investigation. It closes once recovery is confirmed. If it goes down again before that and it isn’t planned, it becomes a normal incident.",
@@ -60,6 +62,7 @@ export const expectedEn: typeof expectedZh = {
     other_signal: "the same object had another problem",
     cannot_tell: "no data at the deadline, so recovery couldn’t be confirmed",
     window_ended: "still down when the maintenance window ended",
+    node_not_back: "the node wasn’t back 15 minutes after it went down",
   },
   timeline: {
     overdue: "Planned downtime became a normal incident ({cause}): {why}",

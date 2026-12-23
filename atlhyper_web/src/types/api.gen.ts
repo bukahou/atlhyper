@@ -4843,17 +4843,17 @@ export interface components {
         };
         IncidentExpected: {
             /**
-             * @description rollout = 发布时注定的中断；window = 维护时段
+             * @description rollout = 发布时注定的中断；window = 维护时段；cordon = 先封锁再下线的节点
              * @enum {string}
              */
-            kind: "rollout" | "window";
-            /** @description rollout：正在发布的工作负载名（几个时用逗号隔开）；window：时段名（看的人没有 notify.manage 时为空串，见 labelHidden） */
+            kind: "rollout" | "window" | "cordon";
+            /** @description rollout：正在发布的工作负载名（几个时用逗号隔开）；window：时段名（看的人没有 notify.manage 时为空串，见 labelHidden）；cordon：节点名 */
             label: string;
             /** @description kind = window、看的人没有 notify.manage：时段的名字不给（label 为空串） */
             labelHidden: boolean;
             /**
              * Format: int64
-             * @description 维护时段的编号；kind = rollout、看的人没有 notify.manage 时为 null。那一条后来可能已经删掉
+             * @description 维护时段的编号；kind 不是 window、看的人没有 notify.manage 时为 null。那一条后来可能已经删掉
              */
             windowId: number | null;
             /**
@@ -4899,16 +4899,16 @@ export interface components {
         };
         ExpectedOverdueDetail: {
             /** @enum {string} */
-            kind: "rollout" | "window";
-            /** @description 发布的工作负载名或时段名；时段名在看的人没有 notify.manage 时为空串，见 labelHidden */
+            kind: "rollout" | "window" | "cordon";
+            /** @description 发布的工作负载名、时段名或节点名；时段名在看的人没有 notify.manage 时为空串，见 labelHidden */
             label: string;
             /** @description 维护时段的名字没给（看的人没有 notify.manage）；没有这一项 = 给了 */
             labelHidden?: boolean;
             /**
-             * @description rollout_failed = 发布失败；still_down = 发布已完成 2 分钟还断着；deadline = 超过发布的期限还没完成；not_covered = 恢复之后又断了一次，这一次不在计划内；other_signal = 同一个对象又出了别的问题；cannot_tell = 到点了，读不到数据、确认不了有没有恢复；window_ended = 维护时段结束时还断着
+             * @description rollout_failed = 发布失败；still_down = 发布已完成 2 分钟还断着；deadline = 超过发布的期限还没完成；not_covered = 恢复之后又断了一次，这一次不在计划内；other_signal = 同一个对象又出了别的问题；cannot_tell = 到点了，读不到数据、确认不了有没有恢复；window_ended = 维护时段结束时还断着；node_not_back = 封锁着下线的节点满 15 分钟还没回来
              * @enum {string}
              */
-            reason: "rollout_failed" | "still_down" | "deadline" | "not_covered" | "other_signal" | "cannot_tell" | "window_ended";
+            reason: "rollout_failed" | "still_down" | "deadline" | "not_covered" | "other_signal" | "cannot_tell" | "window_ended" | "node_not_back";
         };
         /** @description 各筛选的个数；计划内的中断只数在 expected 里，其余各项都不含它们（转成正常故障的不算计划内） */
         AIOpsIncidentCounts: {

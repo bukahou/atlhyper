@@ -11098,11 +11098,11 @@ components:
       properties:
         kind:
           type: string
-          enum: [rollout, window]
-          description: rollout = 发布时注定的中断；window = 维护时段
+          enum: [rollout, window, cordon]
+          description: rollout = 发布时注定的中断；window = 维护时段；cordon = 先封锁再下线的节点
         label:
           type: string
-          description: rollout：正在发布的工作负载名（几个时用逗号隔开）；window：时段名（看的人没有 notify.manage 时为空串，见 labelHidden）
+          description: rollout：正在发布的工作负载名（几个时用逗号隔开）；window：时段名（看的人没有 notify.manage 时为空串，见 labelHidden）；cordon：节点名
         labelHidden:
           type: boolean
           description: kind = window、看的人没有 notify.manage：时段的名字不给（label 为空串）
@@ -11110,7 +11110,7 @@ components:
           type: integer
           format: int64
           nullable: true
-          description: 维护时段的编号；kind = rollout、看的人没有 notify.manage 时为 null。那一条后来可能已经删掉
+          description: 维护时段的编号；kind 不是 window、看的人没有 notify.manage 时为 null。那一条后来可能已经删掉
         until:
           type: string
           format: date-time
@@ -11166,17 +11166,17 @@ components:
       properties:
         kind:
           type: string
-          enum: [rollout, window]
+          enum: [rollout, window, cordon]
         label:
           type: string
-          description: 发布的工作负载名或时段名；时段名在看的人没有 notify.manage 时为空串，见 labelHidden
+          description: 发布的工作负载名、时段名或节点名；时段名在看的人没有 notify.manage 时为空串，见 labelHidden
         labelHidden:
           type: boolean
           description: 维护时段的名字没给（看的人没有 notify.manage）；没有这一项 = 给了
         reason:
           type: string
-          enum: [rollout_failed, still_down, deadline, not_covered, other_signal, cannot_tell, window_ended]
-          description: rollout_failed = 发布失败；still_down = 发布已完成 2 分钟还断着；deadline = 超过发布的期限还没完成；not_covered = 恢复之后又断了一次，这一次不在计划内；other_signal = 同一个对象又出了别的问题；cannot_tell = 到点了，读不到数据、确认不了有没有恢复；window_ended = 维护时段结束时还断着
+          enum: [rollout_failed, still_down, deadline, not_covered, other_signal, cannot_tell, window_ended, node_not_back]
+          description: rollout_failed = 发布失败；still_down = 发布已完成 2 分钟还断着；deadline = 超过发布的期限还没完成；not_covered = 恢复之后又断了一次，这一次不在计划内；other_signal = 同一个对象又出了别的问题；cannot_tell = 到点了，读不到数据、确认不了有没有恢复；window_ended = 维护时段结束时还断着；node_not_back = 封锁着下线的节点满 15 分钟还没回来
     AIOpsIncidentCounts:
       type: object
       additionalProperties: false
