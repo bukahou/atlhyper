@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "atlhyper.fullname" . }}-web
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . "web") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {{- include "atlhyper.selectorLabels" (list . "web") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "atlhyper.selectorLabels" (list . "web") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false # web 不访问 K8s 接口
+      {{- include "atlhyper.imagePullSecrets" . | nindent 6 }}
+      # 1001 是镜像里建的 nextjs 用户。镜像里写的是名字，K8s 判不出它是不是 root，要给数字
+      securityContext: {{- include "atlhyper.podSecurity" 1001 | nindent 8 }}
+      containers:
+        - name: web
+          image: {{ include "atlhyper.image" (list . "web") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # 根文件系统不设只读：Next.js 运行时会写 .next/cache
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 3000 }
+          env:
+            - name: API_URL
+              value: http://{{ include "atlhyper.fullname" . }}-controller:8080
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources: {{- toYaml .Values.web.resources | nindent 12 }}
+      {{- include "atlhyper.scheduling" .Values.web | nindent 6 }}

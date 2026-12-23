@@ -1,0 +1,54 @@
+package charttest
+
+import (
+	"strings"
+	"testing"
+
+	appsv1 "k8s.io/api/apps/v1"
+)
+
+// 写错、写漏、组合不成立的设置在渲染时失败，说清是哪一项
+func TestValues_Rejected(t *testing.T) {
+	secret := "secrets.existingSecret=s"
+	tests := []struct {
+		name    string
+		r       render
+		wantErr string
+	}{
+		{"没给集群 ID", render{bare: true, set: []string{"image.tag=v1", secret}}, "clusterId is required"},
+		{"没给镜像标签（不退回 latest）", render{bare: true, set: []string{"clusterId=shop", secret}}, "image.tag is required"},
+		{"集群 ID 不合规", render{set: []string{"clusterId=Shop_1", secret}}, "/clusterId"},
+		{"键名写错", render{set: []string{"clickhouse.persistance.size=5Gi", secret}}, "persistance"},
+		{"关了 ClickHouse 又没给外接地址", render{set: []string{"clickhouse.enabled=false", secret}}, "externalEndpoint"},
+		{"外接地址带了协议", render{set: []string{"clickhouse.enabled=false", "clickhouse.externalEndpoint=tcp://ch:9000", secret}}, "externalEndpoint"},
+		{"自带与外接都给了", render{set: []string{"clickhouse.externalEndpoint=ch:9000", secret}}, "clickhouse.enabled is true"},
+		{"已有的 node-exporter 只给了名字", render{set: []string{"nodeExporter.enabled=false", "nodeExporter.existingService.name=ne", secret}}, "both name and namespace"},
+		{"开了 Ingress 没给域名", render{set: []string{"ingress.enabled=true", secret}}, "ingress.host"},
+		{"开了 Gateway 没给挂哪个", render{set: []string{"gateway.enabled=true", secret}}, "gateway.parentRefs"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := tt.r.run(t)
+			if err == nil {
+				t.Fatal("应当渲染失败")
+			}
+			if !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("应当说明 %q：%v", tt.wantErr, err)
+			}
+		})
+	}
+}
+
+// 流水线只构建改到的组件，三个镜像的标签可以不同：组件自己的标签优先
+func TestValues_ImageTagPerComponent(t *testing.T) {
+	ms := mustRender(t, render{set: []string{"secrets.existingSecret=s", "agent.imageTag=v1.0.0-def5678"}})
+	for component, want := range map[string]string{
+		"controller": "docker.io/bukahou/atlhyper-controller:v1.0.0-abc1234",
+		"web":        "docker.io/bukahou/atlhyper-web:v1.0.0-abc1234",
+		"agent":      "docker.io/bukahou/atlhyper-agent:v1.0.0-def5678",
+	} {
+		if got := get[*appsv1.Deployment](t, ms, "Deployment", releaseName+"-"+component).Spec.Template.Spec.Containers[0].Image; got != want {
+			t.Errorf("%s 的镜像是 %s，want %s", component, got, want)
+		}
+	}
+}
