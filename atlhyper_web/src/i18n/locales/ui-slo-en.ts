@@ -65,7 +65,7 @@ export const sloEn: typeof sloZh = {
     codes: "Responses",
     codesSub: "Requests, {window}",
     errorsFrom: "5xx from",
-    code: { "2xx": "2xx success", "3xx": "3xx redirect", "4xx": "4xx bad request", "5xx": "5xx server error" },
+    code: { "2xx": "2xx success", "3xx": "3xx redirect", "4xx": "4xx client error", "5xx": "5xx server error" },
     empty: "No data in this window.",
     le: "up to {ms}",
   },

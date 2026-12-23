@@ -8,7 +8,7 @@ export const homeEn: typeof homeZh = {
   aitag: "AtlHyper brief",
   anomaliesMore: "{n} more",
   generated: "Generated {time}",
-  dayZone: "“Last 7 days” splits days in the {tz} time zone",
+  dayZone: "“Last 7 days” counts days in the {tz} time zone",
   basisLead: "Based on",
   basis: { traces: "traces", metrics: "metrics", logs: "logs", k8s_events: "Kubernetes events" },
   pill: { clearing: "Cleared, confirming", incident: "Incident ongoing · {d}", incidentNoSince: "Incident ongoing", calm: "All clear · no incidents for {d}", calmNoSince: "All clear", learning: "Just started watching", watch: "Worth a look · no incidents for {d}", watchNoSince: "Worth a look", unknown: "Couldn’t load incidents", unknownNoSince: "Couldn’t load incidents" },

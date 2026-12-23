@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { PodItem, ServiceItem } from "@/types/cluster";
 import { useI18n } from "@/i18n/context";
 import { podListQuery, serviceListQuery } from "@/queries/cluster-lists";
+import { capitalized } from "@/ui/format/template";
 import { spanText } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Tag, type Tone } from "@/ui/primitives/basic";
@@ -41,7 +42,7 @@ export function PodList({ clusterId, filter }: Props) {
       ]}
       toRow={(pod) => {
         const tone = LEVEL_TONE[pod.statusLevel] ?? "";
-        const text = (pod.statusReason && p.reasons[pod.statusReason]) || p.phases[pod.phase] || pod.phase;
+        const text = capitalized((pod.statusReason && p.reasons[pod.statusReason]) || p.phases[pod.phase] || pod.phase);
         return {
           key: `${pod.namespace}/${pod.name}`,
           ref: { namespace: pod.namespace, name: pod.name },

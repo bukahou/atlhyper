@@ -76,19 +76,24 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
         ) : (
           <Table
             label={u.receivers}
+            dense
             columns={[
-              { key: "name", header: n.receivers.name, width: "minmax(120px,1fr)" },
-              { key: "type", header: n.receivers.type, width: "70px" },
-              { key: "target", header: n.receivers.target, width: "minmax(160px,1.4fr)" },
+              // 类型写在名字下面：单独一列时最右边的按钮要横着滚才看得到
+              { key: "name", header: `${n.receivers.name} · ${n.receivers.type}`, width: "minmax(110px,1fr)", wrap: true },
+              { key: "target", header: n.receivers.target, width: "minmax(150px,1.3fr)", wrap: true },
               { key: "enabled", header: n.receivers.enabled, width: "50px" },
-              { key: "last", header: u.lastDelivery, width: "minmax(180px,1fr)" },
-              { key: "ops", header: "", width: "minmax(200px,auto)", align: "right" },
+              { key: "last", header: u.lastDelivery, width: "minmax(150px,1.3fr)", wrap: true },
+              { key: "ops", header: "", width: "minmax(214px,auto)", align: "right" },
             ]}
             rows={receivers.map((r) => ({
               key: String(r.id),
               cells: {
-                name: <b className="w5">{r.name}</b>,
-                type: r.type === "slack" ? n.receivers.typeSlack : n.receivers.typeEmail,
+                name: (
+                  <span className="stack">
+                    <b className="w5">{r.name}</b>
+                    <span className="sm mut2">{r.type === "slack" ? n.receivers.typeSlack : n.receivers.typeEmail}</span>
+                  </span>
+                ),
                 target:
                   r.type === "slack" ? (
                     <span className="mut2">{r.slack?.webhookConfigured ? u.webhookKept : n.receivers.webhookNotConfigured}</span>

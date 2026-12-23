@@ -70,6 +70,8 @@ export const GLOSSARY: GlossaryTerm[] = [
   { zh: "改回（去）", en: "revert", note: "方案没达标时恢复原值；镜像回到上一版写 roll back" },
   { zh: "回到上一次的镜像", en: "roll back to the previous image" },
   { zh: "达标（方案）", en: "met the criteria" },
+  { zh: "需要人看", en: "someone needs to look into it", avoid: ["a person needs"] },
+  { zh: "只要方案", en: "keep plan, don’t run", note: "方案留着、不执行；状态写 Plan kept, not run" },
   { zh: "待核实", en: "needs checking" },
   { zh: "只看 / 调查 / 批准后动手 / 自己动手", en: "Watch / Investigate / Propose / Act" },
   { zh: "白名单", en: "allowlist", avoid: ["whitelist"], strict: true },
@@ -77,6 +79,7 @@ export const GLOSSARY: GlossaryTerm[] = [
 
   // ── 检测与通知 ──
   { zh: "告警条件", en: "alert condition", also: ["condition"], strict: true },
+  { zh: "Agent 失联", en: "Agent offline", avoid: ["agent lost"], strict: true },
   { zh: "自带检测", en: "built-in detector", also: ["detector"], strict: true },
   { zh: "平时（的范围）", en: "usual (range)", avoid: ["baseline"], note: "界面上不说 baseline" },
   { zh: "外部探测", en: "external probe", also: ["probe"], strict: true },
@@ -92,6 +95,8 @@ export const GLOSSARY: GlossaryTerm[] = [
   { zh: "错误率", en: "error rate", strict: true },
   { zh: "延迟", en: "latency", also: ["slow", "delay"] },
   { zh: "请求量", en: "request volume", also: ["requests"] },
+  { zh: "网卡", en: "network interface", also: ["NIC"], avoid: ["network card"], note: "表头窄处写 NIC" },
+  { zh: "网卡断过 / 断开", en: "disconnected / disconnect", note: "不写 drop：在网络里 drop 指丢包（platform.drops 说的才是丢包）" },
   { zh: "慢请求", en: "slow request", strict: true },
   { zh: "调用栈", en: "stack trace", avoid: ["stacktrace", "call stack"], strict: true },
   { zh: "剖析", en: "profile", also: ["profiling"], strict: true },

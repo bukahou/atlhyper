@@ -43,10 +43,10 @@ export const changeEn: (typeof resourcesZh)["change"] = {
   node_rebooted: "Node rebooted",
   kernelChanged: "Kernel {from} → {to}",
   kernelSame: "Same kernel ({version})",
-  node_nic_down: "Node network card dropped",
+  node_nic_down: "Node network interface disconnected",
   nicDrops: "{nic} dropped {times}×",
   nicDropsSpan: "{nic} dropped {times}× within {span}",
-  nicDropLoose: "{nic} dropped {times}×: it couldn’t be read for {span}, and the drop was somewhere in that time",
+  nicDropLoose: "{nic} disconnected {times}×: it couldn’t be read for {span}, and it happened somewhere in that time",
   nicStillDown: "Still down when this was recorded",
   pod_image_changed: "Pod image changed in place",
   podImageRestored: "Pod image changed back in place to match the template",
@@ -83,7 +83,7 @@ export const changesPageEn: (typeof resourcesZh)["changesPage"] = {
   empty: "No changes in this period.",
   kinds: {
     rollout: "Release", scale: "Scaling", config_changed: "ConfigMap / Secret edit", cronjob_started: "Scheduled job start", job_finished: "Job end",
-    node_cordoned: "Node cordon", node_uncordoned: "Node uncordon", node_rebooted: "Node reboot", node_nic_down: "Node network card drop", command: "AtlHyper command", plan_executed: "Plan run", plan_rolled_back: "Plan revert",
+    node_cordoned: "Node cordon", node_uncordoned: "Node uncordon", node_rebooted: "Node reboot", node_nic_down: "Node network disconnect", command: "AtlHyper command", plan_executed: "Plan run", plan_rolled_back: "Plan revert",
     setting_changed: "AtlHyper settings", pod_image_changed: "Pod image change in place",
   },
 };

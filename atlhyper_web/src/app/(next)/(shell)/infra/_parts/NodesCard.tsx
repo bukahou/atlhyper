@@ -37,7 +37,7 @@ export function NodesCard({ query, summary }: { query: UseQueryResult<NodeMetric
               { key: "memory", header: s.cols.memory, width: "minmax(130px,1.3fr)" },
               { key: "disk", header: s.cols.disk, width: "minmax(100px,1fr)" },
               { key: "temp", header: s.cols.temp, width: "64px", align: "right" },
-              { key: "nic", header: s.cols.nic, width: "minmax(76px,auto)" },
+              { key: "nic", header: s.cols.nic, width: "112px" },
               { key: "pods", header: s.cols.pods, width: "48px", align: "right" },
               { key: "status", header: s.cols.status, width: "minmax(90px,auto)", align: "right" },
             ]}

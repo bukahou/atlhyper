@@ -27,7 +27,7 @@ export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]
         label={m.users}
         columns={[
           { key: "user", header: m.colUser, width: "minmax(150px,1.3fr)" },
-          { key: "login", header: m.colLogin, width: "90px" },
+          { key: "login", header: m.colLogin, width: "108px" },
           { key: "level", header: m.colLevel, width: "minmax(130px,1fr)" },
           { key: "enabled", header: m.colEnabled, width: "50px" },
           { key: "last", header: m.colLastLogin, width: "minmax(100px,.9fr)" },

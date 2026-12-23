@@ -14,7 +14,7 @@ export const aboutEn: typeof aboutZh = {
   online: "online",
   offline: "offline",
   unknownVersion: "version unknown",
-  components: "How each part is doing",
+  components: "Component status",
   componentsAside: "Same source as “Data freshness” in the top bar",
   keys: { master: "Master", agent: "Agent · {cluster}", telemetry: "Telemetry · {cluster}", llm: "Language model" },
   codes: {
