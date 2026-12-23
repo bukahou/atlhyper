@@ -1,6 +1,7 @@
 package sustained
 
 import (
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -221,7 +222,8 @@ func (c *clusterTrack) usualOf(key string, e *episode, now time.Time) *usual {
 
 // judge 各服务各种判一遍
 func (c *clusterTrack) judge(r Round) {
-	for key, tr := range c.tracks {
+	for _, key := range slices.Sorted(maps.Keys(c.tracks)) { // 请求少了是不是上游带的，要看上游这一轮判出来没有
+		tr := c.tracks[key]
 		if len(tr.ring) == 0 {
 			tr.ring.push(reading{at: r.At}) // 只有日志的
 		}

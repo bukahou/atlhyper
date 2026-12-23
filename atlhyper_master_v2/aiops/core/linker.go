@@ -4,6 +4,7 @@
 package core
 
 import (
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -31,7 +32,8 @@ func (s *linkState) diff(clusterID string, next map[string]grouping.Link, now ti
 	updated := make(map[string]aiops.IncidentLink, len(next))
 	var changes []aiops.IncidentLink
 
-	for incidentID, link := range next {
+	for _, incidentID := range slices.Sorted(maps.Keys(next)) { // 按事件号的次序，不按映射的
+		link := next[incidentID]
 		if old, ok := previous[incidentID]; ok && old.RootIncidentID == link.RootIncidentID {
 			updated[incidentID] = old
 			continue
@@ -40,7 +42,7 @@ func (s *linkState) diff(clusterID string, next map[string]grouping.Link, now ti
 		updated[incidentID] = change
 		changes = append(changes, change)
 	}
-	for incidentID := range previous {
+	for _, incidentID := range slices.Sorted(maps.Keys(previous)) {
 		if _, still := next[incidentID]; !still {
 			changes = append(changes, aiops.IncidentLink{ClusterID: clusterID, IncidentID: incidentID, At: now})
 		}
@@ -132,7 +134,7 @@ func (e *engine) cachedAnomalies(clusterID string) []*aiops.AnomalyResult {
 // subjectMembers 主体 → 成员实体：依赖图里的每个实体按主体归类；没有上级主体的实体，主体就是自己
 func subjectMembers(graph *aiops.DependencyGraph, subjects map[string]string) map[string][]string {
 	members := map[string][]string{}
-	for key := range graph.Nodes {
+	for _, key := range slices.Sorted(maps.Keys(graph.Nodes)) { // 成员的次序定了，走哪条等长的路才定得下来
 		subject, ok := subjects[key]
 		if !ok {
 			subject = key

@@ -48,7 +48,8 @@ func (sm *StateMachine) evaluateRound(ctx context.Context, clusterID string, c *
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	for subjectKey, risk := range subjectRisks {
+	for _, subjectKey := range sortedKeys(subjectRisks) {
+		risk := subjectRisks[subjectKey]
 		if risk == nil {
 			continue
 		}
@@ -123,7 +124,8 @@ func (sm *StateMachine) handleGoneSubjects(ctx context.Context, clusterID string
 	if len(subjectRisks) == 0 {
 		return
 	}
-	for subjectKey, entry := range c.entries {
+	for _, subjectKey := range sortedKeys(c.entries) {
+		entry := c.entries[subjectKey]
 		if _, present := subjectRisks[subjectKey]; present {
 			continue
 		}

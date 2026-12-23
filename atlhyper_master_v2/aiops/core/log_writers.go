@@ -1,6 +1,7 @@
 package core
 
 import (
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -112,12 +113,14 @@ func (s *linkState) holdLinks(clusterID string, next map[string]grouping.Link, c
 	for _, c := range candidates {
 		open[c.IncidentID] = true
 	}
-	for incidentID, old := range s.current[clusterID] {
-		if _, linked := next[incidentID]; linked || !open[incidentID] || !open[old.RootIncidentID] {
+	fresh := maps.Clone(next) // 只看这一轮归出来的：边补边看的话，A 归 B、B 又归 C 时，A 归到谁取决于先补了哪一个
+	for _, incidentID := range slices.Sorted(maps.Keys(s.current[clusterID])) {
+		old := s.current[clusterID][incidentID]
+		if _, linked := fresh[incidentID]; linked || !open[incidentID] || !open[old.RootIncidentID] {
 			continue
 		}
 		held := grouping.Link{RootIncidentID: old.RootIncidentID, Path: old.Path}
-		if above, ok := next[old.RootIncidentID]; ok {
+		if above, ok := fresh[old.RootIncidentID]; ok {
 			held.RootIncidentID = above.RootIncidentID
 			held.Path = joinPaths(old.Path, above.Path)
 		}

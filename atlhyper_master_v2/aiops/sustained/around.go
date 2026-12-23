@@ -2,6 +2,7 @@ package sustained
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"time"
 
@@ -100,7 +101,8 @@ func (c *clusterTrack) moved(tr *track, now time.Time) bool {
 	id, _ := aiops.ParseServiceKey(tr.key)
 	usually, _ := c.usualOf(tr.key, tr.kinds[KindRequests], now).before()
 	lost, gained := usually-tr.traffic().perSecond, 0.0
-	for key, other := range c.tracks {
+	for _, key := range slices.Sorted(maps.Keys(c.tracks)) { // 小数按同样的次序加
+		other := c.tracks[key]
 		if oid, _ := aiops.ParseServiceKey(key); key == tr.key || oid.Namespace != id.Namespace || len(other.ring) == 0 {
 			continue
 		}
