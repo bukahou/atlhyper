@@ -51,15 +51,15 @@ func TestHistogramFacetsQueries_NamespaceEnvPairs(t *testing.T) {
 // 命名空间 × 环境的行合成命名空间的分布（从多到少，最多 20 个）与环境的选项（从多到少）；
 // 没报环境的日志在环境里是空串一项
 func TestFoldNamespaceEnvRows(t *testing.T) {
-	rows := []nsEnvCount{{"shop", "prod", 50}, {"shop-dev", "dev", 30}, {"shop", "", 5}, {"jobs", "prod", 5}}
-	nss, envs := foldNamespaceEnvRows(rows)
+	rows := []log.NamespaceEnvCount{{Namespace: "shop", Environment: "prod", Count: 50}, {Namespace: "shop-dev", Environment: "dev", Count: 30}, {Namespace: "shop", Environment: "", Count: 5}, {Namespace: "jobs", Environment: "prod", Count: 5}}
+	nss, envs := log.FoldNamespaceEnvRows(rows)
 	if want := []log.NamespaceCount{{Namespace: "shop", Count: 55}, {Namespace: "shop-dev", Count: 30}, {Namespace: "jobs", Count: 5}}; !reflect.DeepEqual(nss, want) {
 		t.Errorf("命名空间：%+v", nss)
 	}
 	if want := []log.EnvironmentCount{{Environment: "prod", Count: 55}, {Environment: "dev", Count: 30}, {Environment: "", Count: 5}}; !reflect.DeepEqual(envs, want) {
 		t.Errorf("环境：%+v", envs)
 	}
-	nss, envs = foldNamespaceEnvRows(nil)
+	nss, envs = log.FoldNamespaceEnvRows(nil)
 	if nss == nil || envs == nil || len(nss)+len(envs) != 0 {
 		t.Errorf("没有行：空列表（⛔ nil）：%v %v", nss, envs)
 	}
@@ -93,7 +93,7 @@ func TestHistogramFacetsQueries_ServiceEnvPairs(t *testing.T) {
 	r := &logRepository{}
 	where, _, _ := r.buildWhere(86400, repository.LogQueryOptions{})
 	svc, _ := histogramFacetsQueries(where)
-	for _, want := range []string{"SELECT ServiceName, " + envExpr("") + " AS env, count() AS cnt", "GROUP BY ServiceName, env", "Timestamp >= now() - INTERVAL 86400 SECOND", fmt.Sprintf("LIMIT %d", maxHistogramServices)} {
+	for _, want := range []string{"SELECT ServiceName, " + envExpr("") + " AS env, count() AS cnt", "GROUP BY ServiceName, env", "Timestamp >= now() - INTERVAL 86400 SECOND", fmt.Sprintf("LIMIT %d", log.MaxHistogramServices)} {
 		if !strings.Contains(svc, want) {
 			t.Errorf("缺 %q：\n%s", want, svc)
 		}

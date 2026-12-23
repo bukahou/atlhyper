@@ -8,17 +8,19 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/testtools"
 )
 
 // List 这段时间的各种错误
 func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList, error) {
 	rules := rulesFor(q.From, q.To)
-	res, err := s.query.errorGroups(ctx, q.ClusterID, command.QueryTracesParams{
-		TimeWindow: windowParams(q.From, q.To), Service: q.Service,
-		Series: true, BaselineDays: baselineDaysFor(rules), Samples: 1, Limit: maxListGroups,
-	}, pageCacheTTL)
+	params := allGroupsParams(q.From, q.To, rules)
+	var all func() (*apm.ErrorGroupsResult, error) // 按服务筛时「服务」下拉要的不筛的那份
+	if q.Service != "" {
+		all = s.query.errorGroupsLater(ctx, q.ClusterID, params, pageCacheTTL)
+	}
+	params.Service = q.Service
+	res, err := s.query.errorGroups(ctx, q.ClusterID, params, pageCacheTTL)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +116,7 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 		}
 		return out.Items[i].Count > out.Items[j].Count
 	})
-	out.Services = s.serviceOptions(ctx, q, rules, byService)
+	out.Services = serviceOptions(q, all, byService)
 	return out, nil
 }
 
@@ -135,11 +137,9 @@ func visibleGroups(groups []apm.ErrorGroupStat, hidden testtools.List) []apm.Err
 // serviceOptions 「服务」下拉，按（命名空间，服务名）一项：没按服务筛时就是这次的计数；按服务筛时另取不筛的那份
 // （与列表页同一个查询、同一份缓存），取不到时只列当前这个服务（不让整页失败）。选中的那一项由这里标出：
 // 带命名空间时是那一项；只带服务名时这个名字只有一个命名空间就是它，否则（或这段时间没出错）另加一项不分命名空间的
-func (s *Service) serviceOptions(ctx context.Context, q ListQuery, rules model.ErrorGroupRules, byService map[[2]string]int64) []model.ErrorServiceCount {
+func serviceOptions(q ListQuery, unfiltered func() (*apm.ErrorGroupsResult, error), byService map[[2]string]int64) []model.ErrorServiceCount {
 	if q.Service != "" {
-		all, err := s.query.errorGroups(ctx, q.ClusterID, command.QueryTracesParams{
-			TimeWindow: windowParams(q.From, q.To), Series: true, BaselineDays: baselineDaysFor(rules), Samples: 1, Limit: maxListGroups,
-		}, pageCacheTTL)
+		all, err := unfiltered()
 		if err != nil {
 			log.Warn("取「服务」下拉失败，只列当前服务", "cluster", q.ClusterID, "err", err)
 		} else {

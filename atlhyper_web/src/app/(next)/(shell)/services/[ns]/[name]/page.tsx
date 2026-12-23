@@ -122,7 +122,7 @@ export default function ServiceDetailPage() {
         </Card>
       ) : !detail ? (
         <Card className="c12">
-          <QueryBlock query={query} requireCluster>
+          <QueryBlock query={query} range={range} requireCluster>
             {() => null}
           </QueryBlock>
         </Card>

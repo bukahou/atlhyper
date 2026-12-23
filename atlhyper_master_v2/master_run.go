@@ -55,6 +55,8 @@ func (m *Master) Run(ctx context.Context) error {
 	m.capacity.Start()
 	// 错误合并：每分钟刷新在线集群，每小时清理过了保留期的
 	m.errorGroups.Start()
+	// 按小时的统计：读回存着的，等一会儿再在后台接着备
+	m.hourStats.Start(ctx)
 
 	// 只增不减的数据按保留期定期清理（随 ctx 结束）
 	go runRetention(ctx, m.retentionJobs)
@@ -142,6 +144,7 @@ func (m *Master) Stop() error {
 	m.conditions.Stop()
 	m.capacity.Stop()
 	m.errorGroups.Stop()
+	m.hourStats.Stop()
 	if m.aiopsEngine != nil {
 		if err := m.aiopsEngine.Stop(); err != nil {
 			log.Error("停止 AIOps 引擎失败", "err", err)

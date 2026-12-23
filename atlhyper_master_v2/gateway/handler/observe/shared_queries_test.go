@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -98,23 +99,34 @@ func TestWindowTTL_SettledRangeKeptLonger(t *testing.T) {
 	}
 }
 
-// slowOps 每条查询用时一样，记下最多同时几条
-type slowOps struct{ paramsOps }
+// slowOps 每条查询等到要的几条都来了才答（最多等 5 秒），记下最多同时几条。
+// 比「是不是同时在跑」、不比用了多少毫秒：机器慢的时候每一步都慢
+type slowOps struct {
+	paramsOps
+	want    int32
+	running atomic.Int32
+	peak    atomic.Int32
+}
 
 func (o *slowOps) ExecuteCommandSync(ctx context.Context, req *model.CreateCommandRequest, d time.Duration) (*command.Result, error) {
-	time.Sleep(100 * time.Millisecond)
+	n := o.running.Add(1)
+	defer o.running.Add(-1)
+	for p := o.peak.Load(); n > p && !o.peak.CompareAndSwap(p, n); p = o.peak.Load() {
+	}
+	for deadline := time.Now().Add(5 * time.Second); o.peak.Load() < o.want && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+	}
 	return o.paramsOps.ExecuteCommandSync(ctx, req, d)
 }
 
 // 服务详情要的四样（统计、拓扑、接口、曲线）一起查，不是一样查完再查下一样
 func TestFetchAPMWindow_QueriesTogether(t *testing.T) {
-	ops := &slowOps{}
+	ops := &slowOps{want: 4}
 	h := NewObserveHandler(ops, nil)
-	start := time.Now()
 	if _, err := h.FetchAPMWindow(httptest.NewRequest(http.MethodGet, "/x?time_range=6h", nil), "c1", handler.APMRequest{Parts: allParts, Series: true, Service: "api", Namespace: "shop"}); err != nil {
 		t.Fatal(err)
 	}
-	if took := time.Since(start); took > 250*time.Millisecond || len(ops.sent) != 4 {
-		t.Errorf("4 条各 100 毫秒的查询用了 %v，发了 %v", took, subActions(slices.Clone(ops.sent)))
+	if ops.peak.Load() != 4 || len(ops.sent) != 4 {
+		t.Errorf("4 条查询最多同时 %d 条，发了 %v", ops.peak.Load(), subActions(slices.Clone(ops.sent)))
 	}
 }

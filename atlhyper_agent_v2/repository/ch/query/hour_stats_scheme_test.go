@@ -1,0 +1,32 @@
+package query
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"strings"
+	"testing"
+
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/log"
+)
+
+// 主控存着按这些语句算好的小时，语句一改，新旧两种取法就会加在一起。
+// 这条测试红了：给 apm.HourStatsScheme（或 log.HourStatsScheme）加一，再把下面的指纹换成新的
+func TestHourStatsScheme(t *testing.T) {
+	print := func(queries ...string) string {
+		return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(queries, "\n"))))[:16]
+	}
+	for _, c := range []struct {
+		kind   string
+		scheme int
+		got    string
+		want   map[int]string
+	}{
+		{"链路", apm.HourStatsScheme, print(hourServicesSQL("W"), hourOperationsSQL("W"), hourEdgesSQL("C", "P"), hourClientsSQL("W")), map[int]string{1: "ebd89e781398bfd4"}},
+		{"日志", log.HourStatsScheme, print(hourLogLevelsSQL("W")), map[int]string{1: "90a7a1158d2043c1"}},
+	} {
+		if c.want[c.scheme] != c.got {
+			t.Errorf("%s第 %d 版的指纹是 %q，语句现在是 %q", c.kind, c.scheme, c.want[c.scheme], c.got)
+		}
+	}
+}

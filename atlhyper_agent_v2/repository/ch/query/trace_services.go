@@ -91,7 +91,7 @@ func (r *traceRepository) ListServices(ctx context.Context, since time.Duration,
 }
 
 // maxListOperations 接口统计一次最多几行（按请求数从多到少）
-const maxListOperations = 5000
+const maxListOperations = apm.MaxListOperations
 
 // listOperationsQuery 服务端的段按（服务名，命名空间，环境，操作名）聚合：两个命名空间（或两个环境）里同名的服务各算各的
 func listOperationsQuery(sec int64, whereClause string) string {

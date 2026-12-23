@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -33,10 +34,24 @@ func openRepo(t *testing.T) database.ErrorGroupRepository {
 type fakeAgent struct {
 	groups func(p command.QueryTracesParams) apm.ErrorGroupsResult
 	logs   []logmodel.Entry
+	mu     sync.Mutex // 页面要的几份一起问
 	calls  []command.QueryTracesParams
 	fail   bool
+	cost   time.Duration // 每条查询要多久
 	// oldScheme 装成旧版 Agent：结果里不带分法版本
 	oldScheme bool
+}
+
+// lastGroup 最近一次只查一种错误的（几份一起问时先后不定）
+func (f *fakeAgent) lastGroup() command.QueryTracesParams {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := len(f.calls) - 1; i >= 0; i-- {
+		if f.calls[i].Group {
+			return f.calls[i]
+		}
+	}
+	return command.QueryTracesParams{}
 }
 
 func (f *fakeAgent) ExecuteCommandSync(_ context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
@@ -50,8 +65,11 @@ func (f *fakeAgent) ExecuteCommandSync(_ context.Context, req *model.CreateComma
 		if err := command.ParseParams(req.Params, &p); err != nil {
 			return nil, err
 		}
+		time.Sleep(f.cost)
+		f.mu.Lock()
 		f.calls = append(f.calls, p)
 		res := f.groups(p)
+		f.mu.Unlock()
 		if !f.oldScheme && res.Scheme == 0 {
 			res.Scheme = apm.ErrorGroupScheme
 		}
@@ -288,7 +306,7 @@ func TestDetail(t *testing.T) {
 	if d.CodeWindow != (model.ErrorCodeWindowRange{From: "2026-12-01T02:01:00Z", To: "2026-12-01T03:00:00Z"}) {
 		t.Errorf("代码改动看的时段（没有回合）：%+v", d.CodeWindow)
 	}
-	last := agent.calls[len(agent.calls)-1]
+	last := agent.lastGroup()
 	if !last.Group || last.Service != "checkout" || last.Operation != "POST /checkout" || last.ErrorType != "TimeoutError" || last.Samples != detailSamples {
 		t.Errorf("精确到这一种：%+v", last)
 	}
@@ -402,6 +420,15 @@ func TestList_ServiceOptions(t *testing.T) {
 	}
 	if len(l.Items) != 1 || len(l.Services) != 2 || l.Services[0].Name != "checkout" || l.Services[0].Count != 40 {
 		t.Errorf("items=%d services=%+v", len(l.Items), l.Services)
+	}
+	// 筛过的与「服务」下拉要的不筛的那份一起查：等的是一条的时间
+	agent.cost = 60 * time.Millisecond
+	start := time.Now()
+	if _, err := s.List(context.Background(), ListQuery{ClusterID: "c1", From: from.Add(-time.Hour), To: to, Service: "catalog"}); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(start); took > 110*time.Millisecond {
+		t.Errorf("每条 60 毫秒，两条用了 %v", took)
 	}
 }
 

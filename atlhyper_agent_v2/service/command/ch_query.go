@@ -80,6 +80,7 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		return s.traceQueryRepo.GetErrorGroups(ctx, repository.ErrorGroupsQuery{
 			From: from, To: to, Service: p.Service, Namespace: p.Namespace, Env: p.Env, Operation: p.Operation, ErrorType: p.ErrorType, Peer: p.Peer, Class: p.Class, Group: p.Group,
 			Series: p.Series, BaselineDays: p.BaselineDays, Samples: p.Samples, Limit: p.Limit, StepSeconds: p.StepSeconds, EventTypesOnly: p.EventTypesOnly,
+			NoRequests: p.NoRequests,
 		})
 
 	case command.TraceServiceSeries:
@@ -87,6 +88,9 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 
 	case command.TraceEdgeSeries:
 		return s.traceQueryRepo.GetEdgeSeries(ctx, p.Namespace, start, end, int64(p.StepSeconds))
+
+	case command.TraceHourStats:
+		return s.traceHours(ctx, p.HourStatsParams)
 
 	case command.TraceServicesSeries:
 		return s.traceQueryRepo.ListServicesTimeSeries(ctx, p.SinceOr(apm.SnapshotWindow), start, end)
@@ -137,6 +141,10 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 	var p command.QueryLogsParams
 	if err := parseQuery(cmd, &p); err != nil {
 		return nil, narrowed, err
+	}
+	if p.SubAction == command.LogsHourStats {
+		res, err := s.logHours(ctx, p.HourStatsParams)
+		return res, narrowed, err
 	}
 	opts := repository.LogQueryOptions{
 		Query:     p.Query,

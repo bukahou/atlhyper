@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"AtlHyper/model_v3/apm"
 )
 
 // 曲线每个点是那一个时间桶里的请求（不是滚动窗口）；点数随范围变粗：服务详情 60–180 个点，服务列表的迷你曲线不超过约 30 个（桶长取整）
@@ -18,10 +20,10 @@ func TestSeriesStep(t *testing.T) {
 		{7 * 24 * time.Hour, 3600, 21600},
 	} {
 		sec := int64(c.span.Seconds())
-		if got := detailSeriesStep(sec); got != c.detail {
+		if got := apm.DetailSeriesStep(sec); got != c.detail {
 			t.Errorf("详情 %v：步长 %d，want %d", c.span, got, c.detail)
 		}
-		if got := listSeriesStep(sec); got != c.list {
+		if got := apm.ListSeriesStep(sec); got != c.list {
 			t.Errorf("列表 %v：步长 %d，want %d", c.span, got, c.list)
 		}
 	}
@@ -39,7 +41,7 @@ func TestBucketSeconds_PartialEdges(t *testing.T) {
 		{time.Date(2026, 12, 4, 0, 1, 0, 0, time.UTC), 60},
 		{time.Date(2026, 12, 4, 0, 3, 0, 0, time.UTC), 20}, // 正在进行的桶
 	} {
-		if got := bucketSeconds(c.bucket, 60, from, to); got != c.want {
+		if got := apm.BucketSeconds(c.bucket, 60, from, to); got != c.want {
 			t.Errorf("桶 %v 覆盖 %v 秒，want %v", c.bucket.Format("15:04"), got, c.want)
 		}
 	}

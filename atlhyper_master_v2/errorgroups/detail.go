@@ -31,6 +31,10 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	}
 	stored := ref.stored
 	rules := rulesFor(q.From, q.To)
+	var all func() (*apm.ErrorGroupsResult, error) // 上下游的关联要看同一段时间的各种错误
+	if q.CanReadContent {
+		all = s.query.errorGroupsLater(ctx, q.ClusterID, allGroupsParams(q.From, q.To, rules), pageCacheTTL)
+	}
 	res, err := s.query.errorGroups(ctx, q.ClusterID, ref.groupParams(command.QueryTracesParams{
 		TimeWindow: windowParams(q.From, q.To), Series: true, BaselineDays: baselineDaysFor(rules), Samples: detailSamples,
 	}), pageCacheTTL)
@@ -70,7 +74,7 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	out.Quiet = out.Group.Count == 0
 	out.Regrouped = out.Quiet && Regrouped(stored)
 	if q.CanReadContent {
-		out.Group.Related = s.relatedInWindow(ctx, q)
+		out.Group.Related = relatedInWindow(q, all)
 	}
 	if q.CanReadContent {
 		for _, sm := range stat.Samples {
@@ -111,11 +115,8 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 }
 
 // relatedInWindow 详情这一种在这段时间里上下游的关联：取与列表页同一个查询（同一份缓存）；取不到时只是没有这一块
-func (s *Service) relatedInWindow(ctx context.Context, q DetailQuery) []model.ErrorRelation {
-	rules := rulesFor(q.From, q.To)
-	all, err := s.query.errorGroups(ctx, q.ClusterID, command.QueryTracesParams{
-		TimeWindow: windowParams(q.From, q.To), Series: true, BaselineDays: baselineDaysFor(rules), Samples: 1, Limit: maxListGroups,
-	}, pageCacheTTL)
+func relatedInWindow(q DetailQuery, unfiltered func() (*apm.ErrorGroupsResult, error)) []model.ErrorRelation {
+	all, err := unfiltered()
 	if err != nil {
 		log.Warn("取上下游关联失败", "cluster", q.ClusterID, "err", err)
 		return []model.ErrorRelation{}

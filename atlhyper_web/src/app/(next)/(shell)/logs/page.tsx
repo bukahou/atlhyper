@@ -181,7 +181,7 @@ export default function LogsPage() {
         onEnv={(v) => reset(() => setEnv(v))}
         onServiceEnv={(svc, v) => reset(() => { setService(svc); setEnv(v); })}
       />
-      <LogList query={list} paused={view.pausedAt} waiting={view.waiting} onPause={() => void pause()} onMore={onMore} onResume={() => setPinned(null)} withDate={withDate} onClearFilters={filtered ? () => reset(() => { setSearch(""); setDraft(""); setLevel(""); setService(""); setNamespace(""); setEnv(null); }) : undefined} />
+      <LogList query={list} range={range} paused={view.pausedAt} waiting={view.waiting} onPause={() => void pause()} onMore={onMore} onResume={() => setPinned(null)} withDate={withDate} onClearFilters={filtered ? () => reset(() => { setSearch(""); setDraft(""); setLevel(""); setService(""); setNamespace(""); setEnv(null); }) : undefined} />
     </main>
   );
 }

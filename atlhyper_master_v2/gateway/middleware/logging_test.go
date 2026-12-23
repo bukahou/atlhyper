@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"sync"
 	"testing"
+	"time"
 
 	"go.opentelemetry.io/otel/trace"
 
@@ -111,5 +112,27 @@ func TestLogging_HandlerDeadline(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/traces", nil))
 	if rec.Code != http.StatusGatewayTimeout {
 		t.Errorf("状态码 %d", rec.Code)
+	}
+}
+
+// 等了很久才断开的：多半是等到时限了（页面自己的时限、代理的时限），服务端就是没答上来，照处理函数给的记
+func TestResponseWriter_WaitedTooLong(t *testing.T) {
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, c := range []struct {
+		waited time.Duration
+		want   int
+	}{
+		{time.Second, StatusClientClosedRequest},
+		{patientFor - time.Millisecond, StatusClientClosedRequest},
+		{patientFor, http.StatusGatewayTimeout},
+		{40 * time.Second, http.StatusGatewayTimeout},
+	} {
+		rec := httptest.NewRecorder()
+		rw := &responseWriter{ResponseWriter: rec, ctx: gone, waited: func() time.Duration { return c.waited }, statusCode: http.StatusOK}
+		rw.WriteHeader(http.StatusGatewayTimeout)
+		if rec.Code != c.want {
+			t.Errorf("等了 %v 才断开：%d，要 %d", c.waited, rec.Code, c.want)
+		}
 	}
 }

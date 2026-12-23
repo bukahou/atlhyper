@@ -14,13 +14,14 @@ import { resolveViewState } from "@/lib/query-view-state";
 import type { Permission } from "@/types/auth";
 import type { FreshnessSignal } from "@/types/observe";
 import { fill } from "@/ui/format/template";
+import type { UiRange } from "@/ui/hooks/useUiRange";
 import { Icon } from "@/ui/primitives/icons";
-import { Skeleton } from "@/ui/primitives/basic";
 import { Empty } from "@/ui/primitives/layout";
 import { BlockBoundary } from "./BlockBoundary";
 import { Locked } from "./Locked";
 import { ConnectionLost, momentText } from "./Connection";
 import { LoadFailed, useFailureReason } from "./LoadFailed";
+import { LoadingLines } from "./LoadingLines";
 import { NoMatch } from "./NoMatch";
 import { NoTelemetry, useNoTelemetry } from "./NoTelemetry";
 import { StaleMark, useSignalNever } from "./Stale";
@@ -39,6 +40,8 @@ interface QueryBlockProps<T> {
   signal?: FreshnessSignal;
   /** 加载中时的骨架行数 */
   skeletonLines?: number;
+  /** 这一块查的是顶栏选的这段时间：等久了说在查多长的一段 */
+  range?: UiRange;
   children: (data: T) => ReactNode;
 }
 
@@ -50,7 +53,7 @@ export function QueryBlock<T>(props: QueryBlockProps<T>) {
   );
 }
 
-function QueryStates<T>({ query, need, requireCluster = false, isEmpty, empty, onClearFilters, signal, skeletonLines = 3, children }: QueryBlockProps<T>) {
+function QueryStates<T>({ query, need, requireCluster = false, isEmpty, empty, onClearFilters, signal, skeletonLines = 3, range, children }: QueryBlockProps<T>) {
   const { t } = useI18n();
   const can = useCan();
   const { hasCluster, listLoaded, listFailed } = useCurrentCluster();
@@ -81,11 +84,7 @@ function QueryStates<T>({ query, need, requireCluster = false, isEmpty, empty, o
   if (noTelemetry && (signal !== "metrics" || state === "error" || state === "empty")) return <NoTelemetry />;
   if (state === "error") return <LoadFailed query={query} />;
   if (state === "loading" || data === undefined) {
-    return (
-      <div className="card-bd" aria-busy="true" aria-label={s.loading}>
-        {Array.from({ length: skeletonLines }, (_, i) => <Skeleton key={i} width={i === 0 ? "40%" : i % 2 ? "100%" : "80%"} />)}
-      </div>
-    );
+    return <LoadingLines lines={skeletonLines} range={range} />;
   }
   if (state === "empty" && onClearFilters) return <NoMatch onClear={onClearFilters} />;
   // 这个来源从来没有过数据：说怎么才会有，不说成「这段时间没有」

@@ -12,6 +12,8 @@ import (
 
 type ctxKey struct{}
 
+type nobodyWaitingKey struct{}
+
 // Tracker 一条指令的查询记录
 type Tracker struct {
 	start time.Time
@@ -27,10 +29,20 @@ func Start(ctx context.Context) (context.Context, *Tracker) {
 	return context.WithValue(ctx, ctxKey{}, t), t
 }
 
-// From ctx 里的记录；nil = 没有人在等这次查询（定时刷新、自查等）
+// From ctx 里的记录；nil = 不是指令发的查询（定时刷新、自查等）
 func From(ctx context.Context) *Tracker {
 	t, _ := ctx.Value(ctxKey{}).(*Tracker)
 	return t
+}
+
+// NobodyWaiting 这条指令的查询没有人在等（主控在后台提前备数据）：用时照记，空位先给有人在等的
+func NobodyWaiting(ctx context.Context) context.Context {
+	return context.WithValue(ctx, nobodyWaitingKey{}, true)
+}
+
+// Awaited 有没有人在等这次查询的结果
+func Awaited(ctx context.Context) bool {
+	return From(ctx) != nil && ctx.Value(nobodyWaitingKey{}) == nil
 }
 
 // Add 记一条查询：asked 是要发的时刻。最多列 command.MaxQueryTimings 条，多的只计数。t 为 nil 时什么都不做
