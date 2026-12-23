@@ -75,9 +75,9 @@ func convertPodContainer(spec *corev1.Container, status corev1.ContainerStatus) 
 	}
 
 	// Probes
-	cd.LivenessProbe = convertProbe(spec.LivenessProbe)
-	cd.ReadinessProbe = convertProbe(spec.ReadinessProbe)
-	cd.StartupProbe = convertProbe(spec.StartupProbe)
+	cd.LivenessProbe = convertProbe(spec.LivenessProbe, spec.Ports)
+	cd.ReadinessProbe = convertProbe(spec.ReadinessProbe, spec.Ports)
+	cd.StartupProbe = convertProbe(spec.StartupProbe, spec.Ports)
 
 	// 从 status 获取运行状态
 	if status.Name != "" {

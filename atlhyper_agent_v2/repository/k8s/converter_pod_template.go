@@ -8,6 +8,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/util/intstr"
 )
 
 // convertPodTemplate 转换 Pod 模板
@@ -164,15 +165,15 @@ func convertContainerDetail(c *corev1.Container) cluster.ContainerDetail {
 	}
 
 	// Probes
-	cd.LivenessProbe = convertProbe(c.LivenessProbe)
-	cd.ReadinessProbe = convertProbe(c.ReadinessProbe)
-	cd.StartupProbe = convertProbe(c.StartupProbe)
+	cd.LivenessProbe = convertProbe(c.LivenessProbe, c.Ports)
+	cd.ReadinessProbe = convertProbe(c.ReadinessProbe, c.Ports)
+	cd.StartupProbe = convertProbe(c.StartupProbe, c.Ports)
 
 	return cd
 }
 
-// convertProbe 转换探针
-func convertProbe(probe *corev1.Probe) *cluster.Probe {
+// convertProbe 转换探针；端口写的是名字时按容器声明的端口换成端口号
+func convertProbe(probe *corev1.Probe, ports []corev1.ContainerPort) *cluster.Probe {
 	if probe == nil {
 		return nil
 	}
@@ -186,13 +187,29 @@ func convertProbe(probe *corev1.Probe) *cluster.Probe {
 	if probe.HTTPGet != nil {
 		p.Type = "httpGet"
 		p.Path = probe.HTTPGet.Path
-		p.Port = probe.HTTPGet.Port.IntVal
+		p.Scheme = string(probe.HTTPGet.Scheme)
+		p.Host = probe.HTTPGet.Host
+		p.Port, p.PortName = probePort(probe.HTTPGet.Port, ports)
 	} else if probe.TCPSocket != nil {
 		p.Type = "tcpSocket"
-		p.Port = probe.TCPSocket.Port.IntVal
+		p.Host = probe.TCPSocket.Host
+		p.Port, p.PortName = probePort(probe.TCPSocket.Port, ports)
 	} else if probe.Exec != nil {
 		p.Type = "exec"
 		p.Command = strings.Join(probe.Exec.Command, " ")
 	}
 	return p
+}
+
+// probePort 探针的端口号，与写的是名字时的那个名字；名字在容器声明的端口里找不到时端口号为 0
+func probePort(port intstr.IntOrString, ports []corev1.ContainerPort) (int32, string) {
+	if port.Type == intstr.Int {
+		return port.IntVal, ""
+	}
+	for _, p := range ports {
+		if p.Name == port.StrVal {
+			return p.ContainerPort, port.StrVal
+		}
+	}
+	return 0, port.StrVal
 }

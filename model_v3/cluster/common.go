@@ -139,9 +139,15 @@ type VolumeSpec struct {
 
 // Probe 探针
 type Probe struct {
-	Type                string `json:"type"`
-	Path                string `json:"path,omitempty"`
-	Port                int32  `json:"port,omitempty"`
+	Type string `json:"type"`
+	Path string `json:"path,omitempty"`
+	Port int32  `json:"port,omitempty"`
+	// Scheme httpGet 的协议（HTTP / HTTPS；K8s 默认 HTTP）；旧版 Agent 不带
+	Scheme string `json:"scheme,omitempty"`
+	// Host 探的是别的地址（httpGet.host / tcpSocket.host，一般不写 = Pod 自己）；旧版 Agent 不带
+	Host string `json:"host,omitempty"`
+	// PortName 端口写的是名字时的那个名字（Port 是按容器声明的端口换出来的，换不出为 0）；旧版 Agent 不带
+	PortName            string `json:"portName,omitempty"`
 	Command             string `json:"command,omitempty"`
 	InitialDelaySeconds int32  `json:"initialDelaySeconds,omitempty"`
 	PeriodSeconds       int32  `json:"periodSeconds,omitempty"`

@@ -2,7 +2,7 @@ package filelimit
 
 // oversized 已经超过 300 行的源文件与它们的行数。只删不加、数只改小；要加或改大的，见 violations 里的说法。
 var oversized = map[string]int{
-	"atlhyper_agent_v2/agent.go":                                371,
+	"atlhyper_agent_v2/agent.go":                                353,
 	"atlhyper_agent_v2/concentrator/concentrator.go":            349,
 	"atlhyper_agent_v2/gateway/master_gateway.go":               305,
 	"atlhyper_agent_v2/repository/ch/query/capacity.go":         358,
@@ -97,6 +97,6 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/service/query/sloview/attainment.go":    317,
 	"atlhyper_master_v2/service/query/sloview/domains.go":       336,
 	"model_v3/apm/semconv.go":                                   304,
-	"model_v3/cluster/snapshot.go":                              400,
+	"model_v3/cluster/snapshot.go":                              394,
 	"model_v3/command/aiscope.go":                               313,
 }

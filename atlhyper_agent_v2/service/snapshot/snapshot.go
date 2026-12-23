@@ -114,6 +114,8 @@ type snapshotService struct {
 	probeCounter repository.ProbeCounter
 	// probeExport 外部探测的结果发不发得出去（cluster.ProbeExport*）；没给时为空串
 	probeExport string
+	// platform 集群底层的检查（可选）
+	platform service.PlatformCheckService
 }
 
 // sloWindowCache SLO 窗口数据缓存
@@ -262,6 +264,11 @@ func (s *snapshotService) Collect(ctx context.Context) (*cluster.ClusterSnapshot
 
 	// 统计每个 Namespace 的资源数量
 	s.calculateNamespaceResources(snapshot)
+
+	if s.platform != nil { // 检查在自己的循环里做，这里只取最近一轮的结果
+		s.platform.UpdateTargets(snapshot)
+		snapshot.Platform = s.platform.Latest()
+	}
 
 	// 生成摘要
 	snapshot.Summary = snapshot.GenerateSummary()
