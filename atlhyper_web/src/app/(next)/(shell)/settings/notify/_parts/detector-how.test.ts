@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Detector } from "@/api/detectors";
+import { uiEn } from "@/i18n/locales/ui-en";
 import { uiJa } from "@/i18n/locales/ui-ja";
 import { uiZh } from "@/i18n/locales/ui-zh";
 import { detectorHow } from "./detector-how";
@@ -43,6 +44,8 @@ describe("detectorHow", () => {
     const ja = detectorHow(d, uiJa.notify);
     for (const part of ["過去 7 日", "普段の 1.5 倍", "10 分", "40% 未満"]) expect(ja).toContain(part);
     expect(zh + ja).not.toContain("{");
+    // 三种语言都分成四行短句，每行一件事，不连成一大段
+    for (const ui of [uiZh, uiJa, uiEn]) expect(detectorHow(d, ui.notify).split("\n")).toHaveLength(4);
   });
 
   it("发布卡住：没写期限时按多久算取自后端参数", () => {
