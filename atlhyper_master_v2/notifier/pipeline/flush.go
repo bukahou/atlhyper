@@ -39,6 +39,8 @@ func (p *AlertPipeline) flushGroup(key groupKey, group *groupState, current *set
 	for _, item := range items {
 		if item.kind == alert.KindResolved {
 			p.noteImpactOutcome(p.alerts[item.fingerprint])
+		} else {
+			p.noteLinkedRoot(p.alerts[item.fingerprint])
 		}
 	}
 
