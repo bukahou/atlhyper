@@ -22,6 +22,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	aiopscore "AtlHyper/atlhyper_master_v2/aiops/core"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
+	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
@@ -34,6 +35,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/notifier/channel"
 	"AtlHyper/atlhyper_master_v2/platformhealth"
 	"AtlHyper/atlhyper_master_v2/postmortem"
+	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/processor"
 	"AtlHyper/atlhyper_master_v2/service/operations"
 	eventsync "AtlHyper/atlhyper_master_v2/service/sync"
@@ -52,6 +54,8 @@ type flowRig struct {
 
 	// incidents 引擎写事件用的库（可以让写入出错、变慢）
 	incidents *gatedIncidentRepo
+	// probed Agent 的外部探测结果从哪儿查；有它时接上「从外面打不开」「证书快到期」两项自带检测
+	probed probes.CommandRunner
 
 	*flowMaster
 	clusters []*flowCluster
@@ -87,6 +91,7 @@ type flowMaster struct {
 	notify     *notifier.Manager
 	server     *agentsdk.Server
 	platform   *platformhealth.Tracker
+	conditions *alertcond.Service // 没接时为 nil
 	stopped    bool
 }
 
@@ -118,8 +123,11 @@ func (r *flowRig) must(err error) {
 	}
 }
 
-func newFlowRig(t *testing.T) *flowRig {
-	r := &flowRig{t: t, dbPath: filepath.Join(t.TempDir(), "main.db"), script: map[string]flowInvestigation{}, subjects: map[string]string{}}
+func newFlowRig(t *testing.T) *flowRig { return newProbedFlowRig(t, nil) }
+
+// newProbedFlowRig probed 不为 nil 时连自带的外部探测检测一起接上
+func newProbedFlowRig(t *testing.T, probed probes.CommandRunner) *flowRig {
+	r := &flowRig{t: t, probed: probed, dbPath: filepath.Join(t.TempDir(), "main.db"), script: map[string]flowInvestigation{}, subjects: map[string]string{}}
 	r.flowMaster = &flowMaster{db: sqlitetest.OpenAt(t, r.dbPath)}
 	r.must(repo.SetEncryptionKeys("test-secret-not-real"))
 	repo.Init(r.db, sqlite.NewDialect())
@@ -171,6 +179,15 @@ func (r *flowRig) assemble() {
 		m.engine.OnSnapshot(clusterID)
 		recorder.OnSnapshot(clusterID)
 	}})
+	if r.probed != nil {
+		probeSvc := probes.NewProbeService(db.ProbeTarget, db.ProbeOpened, db.SLO, r.probed, m.store)
+		m.engine.SetProbeFailures(probeSvc)
+		m.conditions = alertcond.NewConditionService(db.AlertConditions, m.engine, m.store)
+		m.engine.SetConditionClearing(m.conditions)
+		m.conditions.SetProbes(probeSvc)
+		m.conditions.SetExpected(m.engine)
+		m.conditions.SetDetectors(detectors, m.store)
+	}
 	cmdOps := operations.NewCommandService(m.bus, db.Command, storePresence{store: m.store})
 	m.enricher = enricher.NewEnricher(db.AIOpsIncident, db.AIReport, &flowAI{rig: r})
 	m.enricher.SetStore(m.store)
@@ -207,6 +224,9 @@ func (r *flowRig) assemble() {
 	r.must(m.engine.Start(ctx))
 	m.enricher.ResumeAutoInvestigations(ctx)
 	time.Sleep(time.Second)
+	if m.conditions != nil {
+		r.must(m.conditions.Start())
+	}
 	m.planner.Start()
 	m.workloads.Start(ctx)
 	r.settle()
@@ -276,6 +296,9 @@ func (r *flowRig) stop() {
 		s.Stop()
 	}
 	m.workloads.Stop()
+	if m.conditions != nil {
+		m.conditions.Stop()
+	}
 	r.must(m.engine.Stop())
 	m.enricher.Stop()
 	m.postmortem.Stop()
