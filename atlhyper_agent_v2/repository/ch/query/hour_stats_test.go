@@ -34,12 +34,20 @@ func (c *cannedRows) Query(_ context.Context, q string, args ...any) (sdk.Rows, 
 	if c.fail != nil {
 		return nil, c.fail
 	}
-	for text, rows := range c.byText {
+	var matched []string
+	for text := range c.byText {
 		if strings.Contains(q, text) {
-			return &rowSet{rows: rows}, nil
+			matched = append(matched, text)
 		}
 	}
-	return &rowSet{}, nil
+	switch len(matched) {
+	case 0:
+		return &rowSet{}, nil
+	case 1:
+		return &rowSet{rows: c.byText[matched[0]]}, nil
+	default: // 遍历 map 的先后是随机的：不挑一份，免得时好时坏
+		return nil, fmt.Errorf("一条查询对上了 %d 份准备好的行：%q", len(matched), matched)
+	}
 }
 func (c *cannedRows) QueryRow(context.Context, string, ...any) sdk.Row { return nil }
 func (c *cannedRows) Ping(context.Context) error                       { return nil }
@@ -186,8 +194,8 @@ func TestTraceHours_NeverPartial(t *testing.T) {
 
 func TestLogHours(t *testing.T) {
 	client := &cannedRows{byText: map[string][][]any{
-		"AS severity":    {{testHour, "checkout", "shop", "prod", "ERROR", uint64(7)}},
-		"count() AS n\n": {{testHour, uint64(9)}},
+		"AS severity":           {{testHour, "checkout", "shop", "prod", "ERROR", uint64(7)}},
+		"AS hour, count() AS n": {{testHour, uint64(9)}},
 	}}
 	got, err := NewHourStatsRepository(client).LogHours(context.Background(), repository.HourStatsQuery{
 		Parts: []string{log.HourPartLevels, log.HourPartCounts}, Ranges: []command.HourRange{hourRange(testHour, testHour.Add(time.Hour))}})
