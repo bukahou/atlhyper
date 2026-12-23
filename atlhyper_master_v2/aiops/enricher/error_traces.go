@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+	"AtlHyper/atlhyper_master_v2/ai/untrusted"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
@@ -116,7 +117,7 @@ func buildErrorTraces(snap *cluster.ClusterSnapshot, entities []*database.AIOpsI
 	var b strings.Builder
 	for _, t := range hits[:min(len(hits), maxErrorTraces)] {
 		fmt.Fprintf(&b, "- [%s] %s %s · 耗时 %.0f 毫秒 · %d 段 · 错误：%s\n",
-			modeltime.Stamp(t.Timestamp, loc), t.RootService, t.RootOperation, t.DurationMs, t.SpanCount, t.ErrorMessage)
+			modeltime.Stamp(t.Timestamp, loc), untrusted.Line(t.RootService), untrusted.Line(t.RootOperation), t.DurationMs, t.SpanCount, untrusted.Line(t.ErrorMessage))
 	}
 	if n := len(hits) - maxErrorTraces; n > 0 {
 		fmt.Fprintf(&b, "- 另有 %d 条更早的没列。\n", n)

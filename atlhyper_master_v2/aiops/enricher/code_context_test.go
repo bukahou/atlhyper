@@ -127,7 +127,7 @@ func TestCodeContext_Render(t *testing.T) {
 func TestCodeContext_InUserMessageNotSystem(t *testing.T) {
 	pc := &prompts.IncidentPromptContext{IncidentSummary: "事件概要", CodeLocations: "- 服务 shop/checkout 的一种错误"}
 	bg := prompts.BuildBackgroundPrompt(pc)
-	if !strings.Contains(bg.User, "## "+prompts.CodeSection+"\n- 服务 shop/checkout") || strings.Contains(bg.System, "shop/checkout") {
+	if !strings.Contains(bg.User, "## "+prompts.CodeSection+"\n<") || !strings.Contains(bg.User, "\n- 服务 shop/checkout") || strings.Contains(bg.System, "shop/checkout") {
 		t.Errorf("后台摘要：%s", bg.User)
 	}
 	if !strings.Contains(prompts.BuildAnalysisUserPrompt(pc), prompts.CodeSection) {

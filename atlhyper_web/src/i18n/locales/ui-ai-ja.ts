@@ -138,6 +138,8 @@ export const aiJa: typeof aiZh = {
     chatAll: "ゲストを含む全員",
     targets: "1 回で動かす対象の上限",
     targetsValue: "{n} 個。同じ対象は監視期間（{watch} 分）が過ぎるまで再度動かしません",
+    outsideText: "ログに他人が書いた文があるとき",
+    outsideTextValue: "AI が見るログ、エラーメッセージ、K8s イベント、コミットの説明には、他人が書いた内容が含まれることがあります。AtlHyper はそれらを区切って渡し、AI には資料としてだけ読ませます。中に指示が書かれていても従わず、レポートで知らせます。AI の回答では画像を読み込まず、外部の URL は文字だけで表示します",
     allowlist: "自分で実行できる操作",
     allowlistEmpty: "現在は空です。「自分で実行」を使うときにここで追加します",
     allNamespaces: "すべての名前空間",

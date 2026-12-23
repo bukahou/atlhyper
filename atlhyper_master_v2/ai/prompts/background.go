@@ -2,7 +2,10 @@
 // background 角色提示词（后台事件摘要）
 package prompts
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // IncidentPromptContext LLM 输入上下文（纯文本，不含领域类型）
 // 由 aiops 包构建后传入，prompts 包不依赖 aiops
@@ -85,7 +88,7 @@ func renderPreviousRuns(ctx *IncidentPromptContext) string {
 	if ctx.PreviousRuns == "" {
 		return ""
 	}
-	return "\n\n## 被结束后又重启的容器\n" + ctx.PreviousRuns + previousRunMethod
+	return "\n\n## 被结束后又重启的容器\n" + external("Pod 状态", ctx.PreviousRuns) + "\n" + previousRunMethod
 }
 
 // PromptPair 系统提示词 + 用户消息
@@ -135,12 +138,13 @@ func BuildBackgroundPrompt(ctx *IncidentPromptContext) *PromptPair {
 
 	userContent := fmt.Sprintf(backgroundUserTemplate, content)
 	return &PromptPair{
-		System: backgroundSystem + "\n\n" + EvidenceRules,
+		System: backgroundSystem + "\n\n" + ExternalText + "\n\n" + EvidenceRules,
 		User:   userContent,
 	}
 }
 
-// renderIncidentEvidence 事件证据正文（后台摘要与深度分析共用，两边看到的事实一致）
+// renderIncidentEvidence 事件证据正文（后台摘要与深度分析共用，两边看到的事实一致）。
+// 各节材料都放进界线（ExternalText 说明怎么看）；节名、时区说明与「怎么用这一节」是我们写的，在界线外面
 func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	content := ""
 	if ctx.TimeZone != "" {
@@ -148,68 +152,64 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 			"多久之前、持续多久用给出的时长与「开始前 / 后多久」，不自己拿两个时刻相减。\n\n"
 	}
 	if ctx.DetectorTarget != "" {
-		content += "## 开立这起事件的自带检测\n" + ctx.DetectorTarget + "\n\n"
+		content += "## 开立这起事件的自带检测\n" + external("自带检测", ctx.DetectorTarget) + "\n\n"
 	}
 	if ctx.CoGroup != "" {
-		content += "## 归成一组的几起事件\n" + ctx.CoGroup + "\n\n"
+		content += "## 归成一组的几起事件\n" + external("归成一组的事件", ctx.CoGroup) + "\n\n"
 	}
 	if ctx.Links != "" {
-		content += "## " + LinksSection + "\n" + ctx.Links + "\n\n"
+		content += "## " + LinksSection + "\n" + external("归并关系", ctx.Links) + "\n\n"
 	}
 	if ctx.ConditionTarget != "" {
-		content += "## 告警条件盯的对象\n" + ctx.ConditionTarget + "\n\n"
+		content += "## 告警条件盯的对象\n" + external("告警条件", ctx.ConditionTarget) + "\n\n"
 	}
 	if ctx.EntryPath != "" {
-		content += "## 从外面到这个入口经过的组件\n" + ctx.EntryPath + "\n\n"
+		content += "## 从外面到这个入口经过的组件\n" + external("入口经过的组件", ctx.EntryPath) + "\n\n"
 	}
 	if ctx.Platform != "" {
-		content += "## 集群底层现在怎样\n" + ctx.Platform + "\n\n"
+		content += "## 集群底层现在怎样\n" + external("集群底层检查", ctx.Platform) + "\n\n"
 	}
-	content += ctx.IncidentSummary + "\n\n" +
-		ctx.RootCauseEntity + "\n\n" +
-		ctx.AffectedEntities + "\n\n" +
-		ctx.TimelineText + "\n\n" +
-		ctx.HistoricalContext
+	content += external("事件记录", strings.Join([]string{ctx.IncidentSummary, ctx.RootCauseEntity, ctx.AffectedEntities, ctx.TimelineText, ctx.HistoricalContext}, "\n\n"))
 	if ctx.PreviousOpen != "" {
-		content += "\n\n## 上一次没查清的（同一对象上一起事件的调查留下的）\n" + ctx.PreviousOpen + "\n" + previousOpenMethod
+		content += "\n\n## 上一次没查清的（同一对象上一起事件的调查留下的）\n" + external("上一次调查", ctx.PreviousOpen) + "\n" + previousOpenMethod
 	}
 
 	// 以下各节非空时追加
 	if ctx.RecentErrorTraces != "" {
-		content += "\n\n## 最近错误 Traces\n" + ctx.RecentErrorTraces
+		content += "\n\n## 最近错误 Traces\n" + external("链路", ctx.RecentErrorTraces)
 	}
 	if ctx.CodeLocations != "" {
-		content += "\n\n## " + CodeSection + "\n" + ctx.CodeLocations + "\n" + codeMethod
+		content += "\n\n## " + CodeSection + "\n" + external("代码位置", ctx.CodeLocations) + "\n" + codeMethod
 	}
 	if ctx.SLOContext != "" {
-		content += "\n\n## SLO 指标\n" + ctx.SLOContext
+		content += "\n\n## SLO 指标\n" + external("SLO", ctx.SLOContext)
 	}
 	if ctx.PodStates != "" {
-		content += "\n\n## Pod 容器状态（集群快照）\n" + ctx.PodStates
+		content += "\n\n## Pod 容器状态（集群快照）\n" + external("Pod 状态", ctx.PodStates)
 	}
 	if ctx.JobStates != "" {
-		content += "\n\n## Job 状态（集群快照）\n" + ctx.JobStates
+		content += "\n\n## Job 状态（集群快照）\n" + external("Job 状态", ctx.JobStates)
 	}
 	if ctx.K8sEvents != "" {
-		content += "\n\n## K8s 事件（atlhyper 持久化，同资源同原因、同一类消息合并为一行，次数为累计值）\n" + ctx.K8sEvents
+		content += "\n\n## K8s 事件（atlhyper 持久化，同资源同原因、同一类消息合并为一行，次数为累计值）\n" + external("K8s 事件", ctx.K8sEvents)
 	}
 	if ctx.ConcurrentIncidents != "" {
-		content += "\n\n## 同时段其他事件\n" + ctx.ConcurrentIncidents
+		content += "\n\n## 同时段其他事件\n" + external("同时段事件", ctx.ConcurrentIncidents)
 	}
 	if ctx.NodeResources != "" {
-		content += "\n\n## 节点这段时间的资源（这一轮起点前后）\n" + ctx.NodeResources
+		content += "\n\n## 节点这段时间的资源（这一轮起点前后）\n" + external("节点资源", ctx.NodeResources)
 	}
 	if ctx.PeerPods != "" {
-		content += "\n\n## 同命名空间同类的其他 Pod\n" + ctx.PeerPods
+		content += "\n\n## 同命名空间同类的其他 Pod\n" + external("同类 Pod", ctx.PeerPods)
 	}
 	if ctx.NodeResources != "" || ctx.PeerPods != "" {
 		content += "\n\n" + resourceMethod
 	}
 	if ctx.WorkloadConstraints != "" {
-		content += "\n\n## 改动前要对照的现有配置（集群快照）\n" + ctx.WorkloadConstraints + constraintsMethod
+		content += "\n\n## 改动前要对照的现有配置（集群快照）\n" + external("现有配置", ctx.WorkloadConstraints) + "\n" + constraintsMethod
 	}
 	if ctx.Plans != "" {
-		content += "\n\n## 这起事件里的方案（谁批准、改了什么、经过与结果）\n" + ctx.Plans
+		content += "\n\n## 这起事件里的方案（谁批准、改了什么、经过与结果）\n" + external("方案记录", ctx.Plans)
 	}
 	return content
 }

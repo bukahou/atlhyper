@@ -120,12 +120,8 @@ func (r *AlertRenderer) Render(receiverType string, items []Item, now time.Time)
 		return nil, fmt.Errorf("没有适用于接收人类型 %q 的模板", receiverType)
 	}
 
-	// 告警内容来自集群，不可信：发往 Slack 的每一段动态文字都先转义
-	escape := func(text string) string { return text }
-	format := "text"
-	if receiverType == database.NotifyReceiverSlack {
-		escape, format = escapeSlack, "markdown"
-	}
+	// 告警内容来自集群，不可信：每一段动态文字都先处理
+	escape, format := outgoingText(receiverType)
 
 	c := wording.Of(r.language())
 	view := messageView{Title: escape(messageTitle(c, items)), LinkLabel: c.Message.LinkLabel, LinkText: c.Message.LinkText}
@@ -320,11 +316,6 @@ func formatDuration(c *wording.Copy, d time.Duration) string {
 		}
 	}
 	return strings.Join(texts, " ")
-}
-
-// escapeSlack Slack 文本里 & < > 是控制字符（<!channel>、<链接|文字>），按官方约定转义
-func escapeSlack(text string) string {
-	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(text)
 }
 
 // truncateRunes 按字符数截断，被截断时以省略号结尾

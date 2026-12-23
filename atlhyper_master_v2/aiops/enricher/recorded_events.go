@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+	"AtlHyper/atlhyper_master_v2/ai/untrusted"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/common/truncate"
 )
@@ -55,7 +56,7 @@ func renderRecordedEvents(rows []*database.AIOpsIncidentK8sEvent, total int, loc
 		fmt.Fprintf(&b, "- [%s %s] %s %s（累计 %d 次，首次 %s，最近 %s）\n  %s\n",
 			r.InvolvedKind, target, r.Type, r.Reason, r.Count,
 			modeltime.Stamp(r.FirstAt, loc), modeltime.Stamp(r.LastAt, loc),
-			truncate.Runes(strings.TrimSpace(r.Message), maxEventMessageRunes, "…"))
+			truncate.Runes(untrusted.Line(r.Message), maxEventMessageRunes, "…"))
 	}
 	if omitted := total - len(rows); omitted > 0 {
 		fmt.Fprintf(&b, "… 另有 %d 条因长度限制省略\n", omitted)

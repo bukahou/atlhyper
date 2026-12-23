@@ -34,6 +34,9 @@ type SlackNotifier struct {
 type slackPayload struct {
 	Text   string       `json:"text"`
 	Blocks []slackBlock `json:"blocks,omitempty"`
+	// 消息里的网址不展开预览：展开时 Slack 会去请求那个地址
+	UnfurlLinks bool `json:"unfurl_links"`
+	UnfurlMedia bool `json:"unfurl_media"`
 }
 
 type slackBlock struct {
@@ -44,6 +47,8 @@ type slackBlock struct {
 type slackTextBlock struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
+	// Verbatim 只认我们写的 <地址|文字>：文字里原样写着的网址、频道名与 @ 不自动变成链接和提醒
+	Verbatim bool `json:"verbatim"`
 }
 
 // NewSlackNotifier 创建 Slack 通知器
@@ -68,7 +73,7 @@ func (s *SlackNotifier) Send(ctx context.Context, msg *Message) error {
 	payload := &slackPayload{
 		Text: msg.Subject,
 		Blocks: []slackBlock{
-			{Type: "section", Text: &slackTextBlock{Type: "mrkdwn", Text: msg.Body}},
+			{Type: "section", Text: &slackTextBlock{Type: "mrkdwn", Text: msg.Body, Verbatim: true}},
 		},
 	}
 	data, err := json.Marshal(payload)

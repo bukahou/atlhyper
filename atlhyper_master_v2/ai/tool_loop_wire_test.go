@@ -110,7 +110,7 @@ func TestToolLoop_WireBodiesSameAsRecorded(t *testing.T) {
 		last := r.requests[len(r.requests)-1]
 		fmt.Fprintf(&b, "===== %s（最后一次请求）\n", c.name)
 		for _, name := range []string{"anthropic", "openai", "gemini", "ollama", "bedrock"} {
-			body := sentBody(t, clients[name], &bodies, last)
+			body := maskNumbers(sentBody(t, clients[name], &bodies, last))
 			if name == "gemini" {
 				body = compactJSON(t, body)
 			}

@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/ai/untrusted"
 )
 
 // toolLoop 一次「问模型 → 调工具 → 再问」的循环，对话与调查（深度分析、复盘起草）共用。共同的规则只在这里：
@@ -15,6 +16,7 @@ import (
 //     收尾的几轮（closing 起）改用 closingChoice 收窄能调什么，不能强制的厂商由 loopFlow.admit 挡
 //   - 流正常读完但停止原因是到了输出上限或被安全审核拦下：这一轮的工具一个都不执行（参数可能是半截的）
 //   - 一轮最多执行 MaxToolCallsPerRound 个调用，后面的去掉（收尾的几轮不去：那时本来就只执行交报告的，或一个都不执行）
+//   - 查来的结果放进界线交给模型（ai/untrusted）；剩余轮次的提示、交报告的回执是我们写的，在界线外面
 //   - 每个调用后面都有它的结果：执行了的、不执行的、停下时还没轮到的都有，之后再问才不会被接口拒
 //   - 上下文结束（用户停止、取消、超时）之后不再执行工具、不再问模型，以错误返回
 //   - LLM 流出错以错误返回（⛔ 不把半截文字当结果）
@@ -69,12 +71,27 @@ type toolReturn struct {
 	Text string
 	// Output 结果的权限、档与留存；失败与没执行的是我们自己写的话（形状档、照存），不交给 AI 的只有占位
 	Output toolOutput
+	// Queried 真的去查了（经工具底座执行，成功与失败都算）：Text 里有外来的文字。
+	// 交报告的回执、没执行的与不交给 AI 的说明是我们自己写的
+	Queried bool
 }
 
-// result 交给模型的那一条（按 limit 截）
+// result 结果按 limit 截好的那一条（存库用；交给模型的见 forModel）
 func (r toolReturn) result(limit int) *llm.ToolResult {
 	return &llm.ToolResult{CallID: r.Call.ID, Name: r.Call.Name, Content: clipToolResult(r.Text, limit), IsError: r.Err != nil, ErrorKind: r.errorKind()}
 }
+
+// forModel 交给模型的那一条：查来的放进界线（先截再包，收尾不会被截掉）
+func (r toolReturn) forModel(limit int) *llm.ToolResult {
+	out := r.result(limit)
+	if r.Queried {
+		out.Content = wrapToolResult(out.Content)
+	}
+	return out
+}
+
+// wrapToolResult 查来的结果放进界线；对话里的历史结果回放时也走这里，同一份内容两次逐字相同
+func wrapToolResult(content string) string { return untrusted.Wrap("工具结果", content) }
 
 // errorKind 失败的类别；成功、不交给 AI 的（原因在 Output.Withheld）与按规则不执行的为空
 func (r toolReturn) errorKind() string {
@@ -159,7 +176,7 @@ func (l *toolLoop) run(ctx context.Context, messages []llm.Message) (*loopResult
 				l.flow.roundDone()
 				return out, nil
 			}
-			result := r.result(l.maxToolResult)
+			result := r.forModel(l.maxToolResult)
 			if i == len(turn.ToolCalls)-1 {
 				result.Content += inResult
 			}
@@ -186,6 +203,7 @@ func (l *toolLoop) handle(ctx context.Context, round int, call llm.ToolCall) too
 	default:
 		r.Ran = true
 		r.Output, r.Err = l.exec(ctx, &call)
+		r.Queried = !r.Output.Receipt
 	}
 	var held *toolbase.WithheldError
 	switch {
@@ -195,6 +213,7 @@ func (l *toolLoop) handle(ctx context.Context, round int, call llm.ToolCall) too
 		// 不交给 AI（没有执行）：模型拿到哪一类没交出、改看什么；存库与步骤里是占位（带要的权限与档）
 		r.Text = held.Error()
 		w := held.Withheld
+		r.Queried = false
 		r.Output = toolOutput{Access: held.Access, Label: held.Label, Withheld: &w}
 	default:
 		r.Text = l.flow.failureText(r.Err)

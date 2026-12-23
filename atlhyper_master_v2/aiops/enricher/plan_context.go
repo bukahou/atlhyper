@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+	"AtlHyper/atlhyper_master_v2/ai/untrusted"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -240,7 +241,7 @@ func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 	}
 	var b strings.Builder
 	for _, p := range plans {
-		fmt.Fprintf(&b, "- 「%s」：%s\n  现在：%s\n", p.Title, describePlanChange(p.Change), planStatusText(p.Change, p.Status)+afterRollbackNow[p.AfterRollback]+planStatusNote(p.Change, p.Status))
+		fmt.Fprintf(&b, "- 「%s」：%s\n  现在：%s\n", untrusted.Line(p.Title), describePlanChange(p.Change), planStatusText(p.Change, p.Status)+afterRollbackNow[p.AfterRollback]+planStatusNote(p.Change, p.Status))
 		if p.NeedsVerification != "" {
 			fmt.Fprintf(&b, "  待核实：%s。改动到底有没有生效要有人去集群里看过才算数，不能当成已经确认；核实之前 AtlHyper 不会自动动这个对象\n", planVerifyTexts[p.NeedsVerification])
 		}

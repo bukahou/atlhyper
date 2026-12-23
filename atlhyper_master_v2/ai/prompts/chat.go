@@ -43,8 +43,8 @@ const chatRole = `[角色定义]
 - 正常资源用统计概括，只详细展示异常资源
 - 禁止凭空编造数据，数据不足时明确告知`
 
-// BuildChatPrompt 构建 chat 角色系统提示词：L0(security) + L1(role) + 证据规则。
+// BuildChatPrompt 构建 chat 角色系统提示词：L0(security) + 外来的文字怎么看 + L1(role) + 证据规则。
 // 同一进程内逐字不变（缓存断点打在它上面）；数值从代码的常量渲染
 func BuildChatPrompt(maxCallsPerRound int) string {
-	return Security + "\n\n" + fmt.Sprintf(chatRole, maxCallsPerRound) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
+	return Security + "\n\n" + ExternalText + "\n\n" + fmt.Sprintf(chatRole, maxCallsPerRound) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
 }

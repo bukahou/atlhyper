@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/budget"
+	"AtlHyper/atlhyper_master_v2/ai/untrusted"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -51,7 +52,7 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 	case aiops.TimelineItemHandedOff:
 		text := who(it.Actor) + " 把事件转给 " + who(it.Target)
 		if it.Note != "" {
-			text += "（留言：" + it.Note + "）"
+			text += "（留言：" + untrusted.Line(it.Note) + "）"
 		}
 		return text
 	case aiops.TimelineItemReleased:
@@ -126,7 +127,7 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 	if it.Plan != nil {
 		return planTimelineText(it)
 	}
-	return truncate.Runes(it.Detail, 200, "...")
+	return truncate.Runes(untrusted.Line(it.Detail), 200, "...")
 }
 
 // planTimelineText 方案那几条时间线（改什么写叫法，结果写说明代码的意思）
