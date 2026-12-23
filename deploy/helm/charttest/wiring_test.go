@@ -316,9 +316,9 @@ func TestDefaults_NothingExposed(t *testing.T) {
 	}
 }
 
-// 每个容器都不用 root、不要特权；只有几个写得出理由的例外
+// 每个容器都不用 root、不要特权、根文件系统只读；只有写得出理由的例外
 func TestDefaults_ContainerSecurity(t *testing.T) {
-	writableRoot := map[string]string{"web": "Next.js 写 .next/cache", "clickhouse": "镜像的启动脚本写 users.d"}
+	writableRoot := map[string]string{"clickhouse": "镜像的启动脚本写 users.d"}
 	eachVariant(t, func(t *testing.T, ms manifests) {
 		for _, m := range ms {
 			template := podTemplate(m.object)

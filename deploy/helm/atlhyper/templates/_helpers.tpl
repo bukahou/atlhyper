@@ -61,14 +61,18 @@ readOnlyRootFilesystem: true
 capabilities: { drop: [ALL] }
 {{- end }}
 
-{{/* Pod 级的安全设置。参数：运行身份的 uid（组与卷的组相同） */}}
+{{/* Pod 级的安全设置。参数：运行身份的 uid（组相同），要与镜像里的一致 */}}
 {{- define "atlhyper.podSecurity" -}}
 runAsNonRoot: true
 runAsUser: {{ . }}
 runAsGroup: {{ . }}
+seccompProfile: { type: RuntimeDefault }
+{{- end }}
+
+{{/* 挂了存储卷的另加：卷建好时一般归 root，把它的组换成运行身份才写得进去；已经是的不再逐个文件改 */}}
+{{- define "atlhyper.volumeOwner" -}}
 fsGroup: {{ . }}
 fsGroupChangePolicy: OnRootMismatch
-seccompProfile: { type: RuntimeDefault }
 {{- end }}
 
 {{/* 调度设置。参数：组件的 values */}}

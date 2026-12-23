@@ -17,7 +17,9 @@ spec:
     spec:
       automountServiceAccountToken: false # 主控不访问 K8s 接口
       {{- include "atlhyper.imagePullSecrets" . | nindent 6 }}
-      securityContext: {{- include "atlhyper.podSecurity" 10001 | nindent 8 }}
+      securityContext:
+        {{- include "atlhyper.podSecurity" 10001 | nindent 8 }}
+        {{- include "atlhyper.volumeOwner" 10001 | nindent 8 }}
       containers:
         - name: controller
           image: {{ include "atlhyper.image" (list . "controller") }}
@@ -73,7 +75,7 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim: { claimName: {{ include "atlhyper.controllerClaim" . }} }
-        - name: tmp
+        - name: tmp # SQLite 的大排序在这里写临时文件，根文件系统是只读的
           emptyDir: {}
         {{- with .Values.controller.extraVolumes }}
         {{- toYaml . | nindent 8 }}

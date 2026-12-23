@@ -207,8 +207,6 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
-        fsGroup: 10001
-        fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }
       initContainers:
         # 采集器启动时要在 ClickHouse 里建表，连不上就退出。第一次安装时 ClickHouse 要起来一会儿，在这里等，免得反复重启。

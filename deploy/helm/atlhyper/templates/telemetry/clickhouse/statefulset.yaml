@@ -21,7 +21,9 @@ spec:
       automountServiceAccountToken: false
       {{- include "atlhyper.imagePullSecrets" . | nindent 6 }}
       # 101 是官方镜像里的 clickhouse 用户；镜像的目录对任意用户可写，不需要 root
-      securityContext: {{- include "atlhyper.podSecurity" 101 | nindent 8 }}
+      securityContext:
+        {{- include "atlhyper.podSecurity" 101 | nindent 8 }}
+        {{- include "atlhyper.volumeOwner" 101 | nindent 8 }}
       containers:
         - name: clickhouse
           image: {{ .Values.clickhouse.image }}

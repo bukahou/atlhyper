@@ -20,10 +20,8 @@ spec:
         - name: web
           image: {{ include "atlhyper.image" (list . "web") }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          # 根文件系统不设只读：Next.js 运行时会写 .next/cache
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities: { drop: [ALL] }
+          # Next.js 只在有定时重新生成的页面、或由它压图片时才写缓存，这里两样都没有
+          securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
           ports:
             - { name: http, containerPort: 3000 }
           env:

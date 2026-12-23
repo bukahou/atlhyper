@@ -334,8 +334,6 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
-        fsGroup: 10001
-        fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: agent
@@ -421,9 +419,9 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
         fsGroup: 10001
         fsGroupChangePolicy: OnRootMismatch
-        seccompProfile: { type: RuntimeDefault }
       containers:
         - name: controller
           image: docker.io/bukahou/atlhyper-controller:v1.0.0-abc1234
@@ -488,7 +486,7 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim: { claimName: atlhyper-controller-data }
-        - name: tmp
+        - name: tmp # SQLite 的大排序在这里写临时文件，根文件系统是只读的
           emptyDir: {}
         - name: github-key
           secret:
@@ -532,8 +530,6 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
-        fsGroup: 10001
-        fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }
       initContainers:
         # 采集器启动时要在 ClickHouse 里建表，连不上就退出。第一次安装时 ClickHouse 要起来一会儿，在这里等，免得反复重启。
@@ -625,16 +621,15 @@ spec:
         runAsNonRoot: true
         runAsUser: 1001
         runAsGroup: 1001
-        fsGroup: 1001
-        fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
           image: docker.io/bukahou/atlhyper-web:v1.0.0-abc1234
           imagePullPolicy: IfNotPresent
-          # 根文件系统不设只读：Next.js 运行时会写 .next/cache
+          # Next.js 只在有定时重新生成的页面、或由它压图片时才写缓存，这里两样都没有
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities: { drop: [ALL] }
           ports:
             - { name: http, containerPort: 3000 }
@@ -696,9 +691,9 @@ spec:
         runAsNonRoot: true
         runAsUser: 101
         runAsGroup: 101
+        seccompProfile: { type: RuntimeDefault }
         fsGroup: 101
         fsGroupChangePolicy: OnRootMismatch
-        seccompProfile: { type: RuntimeDefault }
       containers:
         - name: clickhouse
           image: docker.io/clickhouse/clickhouse-server:24.8
