@@ -50,7 +50,7 @@ func TestWorseShapesAreFound(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			for seed := range uint64(3) {
+			for seed := range seeds(3) {
 				var found *simFinding
 				for _, f := range play(t, c.shape, seed, 6*time.Hour) {
 					switch {

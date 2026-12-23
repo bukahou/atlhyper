@@ -30,7 +30,7 @@ func TestBriefTroubleIsNotNewEvidenceOnceOver(t *testing.T) {
 		} {
 			t.Run(s.name+" "+lasts.String(), func(t *testing.T) {
 				t.Parallel()
-				for seed := range uint64(3) {
+				for seed := range seeds(3) {
 					for _, f := range play(t, s, seed, 3*time.Hour) {
 						if f.fresh.After(over) {
 							t.Errorf("第 %d 份：%s 就好了，%s 还当成新的坏的：%s", seed, broke.Add(lasts).Format("15:04:05"), f.fresh.Format("15:04:05"), f.Detail)
@@ -68,7 +68,7 @@ func TestLastingTroubleStaysNewEvidence(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			for seed := range uint64(3) {
+			for seed := range seeds(3) {
 				told := -1.0
 				for _, f := range play(t, shape{name: c.name, rate: day(4, 0.3), ms: lognormal(40, 0.6), fails: func(at time.Time) float64 {
 					if at.Before(broke) {

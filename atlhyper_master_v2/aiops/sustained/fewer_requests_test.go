@@ -20,7 +20,7 @@ func TestHowManyFewerRequestsCount(t *testing.T) {
 					}
 					return usual(at) * left
 				}
-				for seed := range uint64(4) {
+				for seed := range seeds(4) {
 					found := play(t, shape{rate: rate, ms: lognormal(40, 0.6)}, seed, 5*time.Hour)
 					switch {
 					case left >= 0.5:
