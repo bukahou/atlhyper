@@ -12,6 +12,7 @@ import { UiLink } from "@/ui/primitives/basic";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
 import { ChangeRow } from "./ChangeRow";
+import { changesEmptyText } from "./changes-empty";
 
 /** 放在卡片里（旁边是一张差不多高的表）时列几行，其余点「全部变更」看 */
 const CARD_ROWS = 12;
@@ -26,7 +27,7 @@ export function RecentChanges({ entity, inCard = false }: { entity: string; /** 
   return (
     <div>
       {!inCard && <h2>{s.drawer.changes}</h2>}
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.rows.length === 0} empty={s.drawer.noChanges}>
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.rows.length === 0} empty={changesEmptyText(query.data, s.drawer.noChanges, t.ui.home.changes.emptySince)}>
         {(d) => (
           <div className="chg-list">
             {d.rows.map((c) => (

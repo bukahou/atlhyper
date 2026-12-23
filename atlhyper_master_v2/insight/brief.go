@@ -169,7 +169,7 @@ func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, restarts
 	if ov != nil && ov.Active > 0 && ov.ActiveLead != nil {
 		incidentBrief(out, ov, detail, restarts)
 	} else {
-		calmBrief(out, ov, risk, sig, sloSum)
+		calmBrief(out, ov, risk, sig, sloSum, now)
 	}
 	return out
 }
@@ -181,7 +181,7 @@ func unknownBrief(out *model.OverviewBrief, sig *model.OverviewSignals) {
 	out.Since = nil
 	body := []model.Phrase{}
 	for _, p := range out.Body {
-		if p.Code != CodeBriefQuietWeek && p.Code != CodeBriefRecentIncidents && p.Code != CodeBriefRecentIncidentsRecovering {
+		if p.Code != CodeBriefQuietWeek && p.Code != CodeBriefQuietSince && p.Code != CodeBriefRecentIncidents && p.Code != CodeBriefRecentIncidentsRecovering {
 			body = append(body, p)
 		}
 	}
@@ -236,7 +236,19 @@ func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail
 	out.Suggestions = phrases(CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore)
 }
 
-func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiops.ClusterRisk, sig *model.OverviewSignals, sloSum *model.SLOSummary) {
+// learningFor 开始看一个集群之后多久以内算「刚开始看」：和平时比要先学满 aiops.ColdStartMinCount 次采样，快照十几到几十秒一份，约半小时到一小时
+const learningFor = time.Hour
+
+// learning 刚开始看这个集群：没有「平时」可比，不能说都在平时的范围内
+func learning(ov *model.IncidentsOverview, now time.Time) bool {
+	if ov == nil || ov.WatchedSince == nil {
+		return false
+	}
+	since, err := time.Parse(time.RFC3339, *ov.WatchedSince)
+	return err == nil && now.Sub(since) < learningFor
+}
+
+func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiops.ClusterRisk, sig *model.OverviewSignals, sloSum *model.SLOSummary, now time.Time) {
 	out.State = model.BriefStateCalm
 	// 没有事件不等于一切正常：有异常信号（还没到开事件的程度）或有入口没达标时，标题、色调、徽章都不说「一切正常」。
 	// 入口达不达标与 SLO 页同一份汇总：按各入口的目标窗口，只数判得出的（目标窗口里有请求）
@@ -254,8 +266,12 @@ func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiop
 		out.Title = model.NewPhrase(CodeBriefCalmPlain, nil)
 	}
 	out.Tone, out.Pill = model.ToneOK, model.BriefPillAllClear
-	if anomalies || ingressDown {
+	switch {
+	case anomalies || ingressDown:
 		out.Tone, out.Pill = model.ToneWarn, model.BriefPillWatch
+	case learning(ov, now):
+		out.Title = model.NewPhrase(CodeBriefCalmLearning, map[string]any{"at": *ov.WatchedSince})
+		out.Pill = model.BriefPillLearning
 	}
 	if sloSum != nil && sloSum.Judged > 0 {
 		out.Body = append(out.Body, model.NewPhrase(CodeBriefIngressStatus, map[string]any{"healthy": sloSum.Passing, "total": sloSum.Judged, ParamSpan: TargetSpanParam(sloSum.WindowDays)}))
@@ -271,6 +287,8 @@ func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiop
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefRecentIncidentsRecovering, map[string]any{"count": ov.Last7d, "recovering": ov.MTTR.Recovering}))
 		case ov.Last7d > 0:
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefRecentIncidents, map[string]any{"count": ov.Last7d}))
+		case ov.WatchedSince != nil:
+			out.Body = append(out.Body, model.NewPhrase(CodeBriefQuietSince, map[string]any{"at": *ov.WatchedSince}))
 		default:
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefQuietWeek, nil))
 		}

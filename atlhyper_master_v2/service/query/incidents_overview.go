@@ -56,6 +56,9 @@ func (q *AIOpsQuery) GetIncidentsOverviewExcluding(ctx context.Context, clusterI
 	stats := q.aiopsEngine.GetIncidentStats(ctx, clusterID, now.AddDate(0, 0, -30))
 	out := incidentsOverview(thisWeek, prevWeek, active, ended, stats, weekStart, loc)
 	out.ExpectedLast7d = planned
+	if out.WatchedSince, err = watchedWithin(ctx, q.watch, clusterID, weekStart); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 

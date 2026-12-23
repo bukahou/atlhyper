@@ -8,7 +8,7 @@
  */
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { deviceTimeZone } from "@/ui/format/time";
+import { deviceTimeZone, shortDateTime } from "@/ui/format/time";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
@@ -89,7 +89,7 @@ export default function IncidentsPage() {
         <QueryBlock query={overview} requireCluster>
           {(o) =>
             o.daily.every((x) => x.warning + x.critical === 0) ? (
-              <div className="empty">{s.daily.empty}</div>
+              <div className="empty">{o.watchedSince ? fill(s.daily.emptySince, { at: shortDateTime(o.watchedSince, new Date()) }) : s.daily.empty}</div>
             ) : (
               <StackedBars
                 points={o.daily.map((x) => ({ warning: x.warning, critical: x.critical }))}

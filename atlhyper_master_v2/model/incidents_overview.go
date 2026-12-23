@@ -5,6 +5,8 @@ package model
 // IncidentsOverview 事件页的汇总；日期按请求带的时区切（tz，缺省 UTC）
 type IncidentsOverview struct {
 	TZ string `json:"tz"`
+	// WatchedSince 从这一刻（RFC 3339）才开始看这个集群，落在最近 7 天里时才有：再往前没在看，不能说成「没有事件」
+	WatchedSince *string `json:"watchedSince,omitempty"`
 	// Active 仍在异常中的（warning / incident）；ActiveFirst 其中开始得最早的一起，没有时为 null
 	Active      int                 `json:"active"`
 	ActiveFirst *IncidentRefSummary `json:"activeFirst"`

@@ -113,6 +113,7 @@ type AIOpsQuery struct {
 	probeSeries  chain.ProbeSeriesReader               // 可选：故障链「外部」一行的探测曲线
 	history      chain.HistoryReader                   // 可选：快照盖不住时间轴时，服务、入口、依赖行的历史曲线
 	runtime      chain.RuntimeSeriesReader             // 可选：故障链「运行时」一行的曲线
+	watch        watchStartReader                      // 可选：从什么时候开始看这个集群（再往前没在看，不能说成没有事件）
 	changes      changeLister                          // 可选：故障链底部「这段时间的变更和作业」
 	entryPaths   entrypath.IncidentPaths               // 可选：入口事件的路径（路径上组件的变更算有关）
 	evidence     EvidenceSources                       // 可选：故障链证据在快照之外的几样数
@@ -298,6 +299,7 @@ type QueryServiceDeps struct {
 	About AboutDeps // 关于页：表结构版本、启动时间
 
 	ChangeEventRepo database.ChangeEventRepository // 必需（变更时间线）
+	WatchStart      watchStartReader               // 可选：从什么时候开始看各个集群
 
 	IncidentOwnerRepo  database.IncidentOwnerRepository  // 可选（事件列表与详情的处理人），nil = 不补
 	AlertConditionRepo database.AlertConditionRepository // 可选（条件开立的事件补条件名），nil = 不补
@@ -337,6 +339,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	q.ChangeQuery.plans = deps.ActionPlanRepo
+	q.ChangeQuery.watch, q.AIOpsQuery.watch = deps.WatchStart, deps.WatchStart
 	if deps.AdminRepos.Audit != nil {
 		q.ChangeQuery.audit = deps.AdminRepos.Audit
 	}

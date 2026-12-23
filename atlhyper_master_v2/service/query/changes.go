@@ -32,8 +32,26 @@ type ChangeQuery struct {
 	events   database.ChangeEventRepository
 	commands database.CommandHistoryRepository
 	users    userNameReader
-	plans    planStepReader // 可选：方案执行 / 已改回两种变更
-	audit    auditReader    // 可选：AtlHyper 自己的设置改了（审计记录）
+	plans    planStepReader   // 可选：方案执行 / 已改回两种变更
+	audit    auditReader      // 可选：AtlHyper 自己的设置改了（审计记录）
+	watch    watchStartReader // 可选：从什么时候开始看这个集群（再往前没在看，不能说成没有变更）
+}
+
+// watchStartReader 从什么时候开始看一个集群，没记过为零值（database.ClusterWatchRepository 满足）
+type watchStartReader interface {
+	StartedAt(ctx context.Context, clusterID string) (time.Time, error)
+}
+
+// watchedWithin 从什么时候开始看这个集群，落在 from 之后才给（见 model.WatchedWithin）；没接上时为 nil
+func watchedWithin(ctx context.Context, watch watchStartReader, clusterID string, from time.Time) (*string, error) {
+	if watch == nil {
+		return nil, nil
+	}
+	started, err := watch.StartedAt(ctx, clusterID)
+	if err != nil {
+		return nil, fmt.Errorf("读从什么时候开始看这个集群: %w", err)
+	}
+	return model.WatchedWithin(started, from), nil
 }
 
 // auditReader 审计记录（database.AuditRepository 满足）
@@ -51,6 +69,11 @@ func NewChangeQuery(events database.ChangeEventRepository, commands database.Com
 // 合并后按时间倒序取 [offset, offset+limit)；total 是各来源满足条件的总数（已认作某条变更来源的指令、方案下发的指令不算）
 func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery) (*model.ChangeListResponse, error) {
 	out := &model.ChangeListResponse{Items: []model.ChangeItem{}, Filters: model.ChangeFilters{Kinds: changes.Kinds, Origins: changes.Origins}}
+	since, err := watchedWithin(ctx, q.watch, in.ClusterID, in.From)
+	if err != nil {
+		return nil, err
+	}
+	out.RecordedSince = since
 	fetch := in.Offset + in.Limit
 	atlhyper := wantsOrigin(in.Origins, changes.OriginAtlHyper)
 	names := map[int64]string{}
@@ -137,7 +160,7 @@ func (q *ChangeQuery) ListChangeRows(ctx context.Context, in model.ChangeListQue
 		if res.NextOffset != nil && !rowsSettled(rows, want, res.Items) {
 			continue
 		}
-		out := &model.ChangeRowsResponse{Rows: rows[min(in.Offset, len(rows)):min(want, len(rows))], Total: res.Total, Filters: res.Filters}
+		out := &model.ChangeRowsResponse{Rows: rows[min(in.Offset, len(rows)):min(want, len(rows))], Total: res.Total, Filters: res.Filters, RecordedSince: res.RecordedSince}
 		if len(rows) > want {
 			out.NextOffset = &want
 		}

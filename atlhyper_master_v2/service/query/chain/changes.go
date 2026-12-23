@@ -2,6 +2,7 @@ package chain
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -227,4 +228,30 @@ func WithUnrecordedOwners(c *model.IncidentChain, snap *cluster.ClusterSnapshot)
 			"pod": e.Name, "kind": scope.Unrecorded.Kind, "namespace": e.Namespace, "name": scope.Unrecorded.Name,
 		}))
 	}
+}
+
+// firstStartSlack 主控第一次启动到收到第一份快照隔多久以内算同一次启动
+const firstStartSlack = 10 * time.Minute
+
+// WithRecordingStart 开始前 24 小时里才开始看这个集群时（watched 非零），改写关于变更的结论。在 WithChanges 之后调用
+func WithRecordingStart(c *model.IncidentChain, watched, recordingSince time.Time) {
+	if watched.IsZero() {
+		return
+	}
+	named := false
+	kept := slices.DeleteFunc(c.ChangeSummary, func(p model.Phrase) bool {
+		named = named || p.Code == insight.CodeChangesDeployBeforeOnset
+		switch p.Code {
+		case insight.CodeChangesNoneInWindow, insight.CodeChangesNoDeploy24h:
+			return true
+		case insight.CodeChangesRecordingGap: // 第一次启动不是重启
+			return recordingSince.Sub(watched) < firstStartSlack
+		}
+		return false
+	})
+	if !named {
+		started := model.NewPhrase(insight.CodeChangesRecordingStarted, map[string]any{"at": watched.UTC().Format(time.RFC3339)})
+		kept = append([]model.Phrase{started}, kept...)
+	}
+	c.ChangeSummary = kept
 }

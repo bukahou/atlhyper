@@ -230,6 +230,9 @@ type ConditionPreview struct {
 	StepSeconds     int `json:"stepSeconds"`
 	// DaysBack 回放多少天
 	DaysBack int `json:"daysBack"`
+	// DataFrom 历史没有这么多天时，最早的数据是什么时候（RFC 3339）：只回放了从那时起的，不能说成「过去这几天一次都不会触发」。
+	// 够长、或一个点都没有（EvaluatedPoints 为 0）时没有
+	DataFrom *string `json:"dataFrom,omitempty"`
 }
 
 // 回放不了的原因

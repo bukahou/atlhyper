@@ -30,12 +30,13 @@ export function ConditionPreviewLine({ input }: { input: ConditionInput }) {
   else if (preview.isError) body = <p>{p.failed}</p>;
   else if (stale) body = <p>{p.stale}</p>;
   else if (r && !r.supported) body = <p>{r.unsupportedReason ? p.unsupportedReason[r.unsupportedReason] : p.unsupported}</p>;
-  else if (r && r.fireCount === 0) body = <p><b>{fill(p.none, { days: r.daysBack })}</b> {r.stepSeconds > 0 && fill(p.step, { step: span(r.stepSeconds) })}</p>;
+  else if (r && r.evaluatedPoints === 0) body = <p>{fill(p.noData, { days: r.daysBack })}</p>;
+  else if (r && r.fireCount === 0) body = <p><b>{r.dataFrom ? fill(p.noneSince, { at: shortDateTime(r.dataFrom, new Date()) }) : fill(p.none, { days: r.daysBack })}</b> {r.stepSeconds > 0 && fill(p.step, { step: span(r.stepSeconds) })}</p>;
   else if (r) {
     const recent = [...r.fires].reverse().slice(0, SHOWN);
     body = (
       <p>
-        <b>{fill(p.some, { days: r.daysBack, n: r.fireCount })}</b>
+        <b>{r.dataFrom ? fill(p.someSince, { at: shortDateTime(r.dataFrom, new Date()), n: r.fireCount }) : fill(p.some, { days: r.daysBack, n: r.fireCount })}</b>
         {recent.map((f) => fill(p.fire, { time: shortDateTime(f.at, new Date()), d: span(f.durationSeconds) })).join("、")}
         {r.fireCount > SHOWN && ` ${fill(p.more, { n: r.fireCount - SHOWN })}`} {fill(p.step, { step: span(r.stepSeconds) })}
       </p>
