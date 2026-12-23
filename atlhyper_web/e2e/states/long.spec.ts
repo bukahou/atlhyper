@@ -1,4 +1,5 @@
-/** 名字到 K8s 允许的最长、列表上百条、数很大、报错好几屏：不撑宽、不压住、数不被截；中日文各一遍 */
+/** 名字到 K8s 允许的最长、列表上百条、数很大、报错好几屏：不撑宽、不压住、数不被截；中、日、英文各一遍 */
+import { LANGUAGES } from "@/i18n/language-preference";
 import { paths } from "@/ui/paths";
 import { AI_CALL } from "../data/ai";
 import { NEW_ERROR } from "../data/errors";
@@ -47,7 +48,7 @@ const PAGES: [string, string][] = [
   ["设置：审计", paths.settings("audit")],
 ];
 
-for (const language of ["zh", "ja"] as const) {
+for (const language of LANGUAGES) {
   test.describe(language, () => {
     test.use({ language });
     for (const [name, path] of PAGES) {
@@ -55,8 +56,8 @@ for (const language of ["zh", "ja"] as const) {
         makeLong(backend);
         await addProbe(page);
         await app.open(path);
-        // 日文字更长，桌面看放不放得下；中文再看一遍窄屏
-        for (const width of language === "zh" ? [1440, 400] : [1440]) {
+        // 日文、英文字更长，桌面看放不放得下；中文与英文再看一遍窄屏
+        for (const width of language === "ja" ? [1440] : [1440, 400]) {
           await page.setViewportSize({ width, height: 900 });
           await app.settled();
           const found = await page.evaluate(() => {
