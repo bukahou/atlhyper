@@ -281,6 +281,16 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 
 **セキュリティ。** Agent は表示するすべてのオブジェクトを Secret も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。NetworkPolicy により、Master に接続できるのは Web UI と Agent だけ、ClickHouse に接続できるのはこの Namespace だけです。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。node_exporter は各ノードの内部アドレスの 9100 番ポートで、認証なしで待ち受けます。このアドレスにクラスター外から到達できる場合は、ファイアウォールでこのポートを塞ぐか、`nodeExporter.enabled=false` にしてください。
 
+**バックアップ**（アップグレードの前に毎回）
+
+```bash
+kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
+kubectl -n atlhyper exec deployment/atlhyper-controller -- tar czf - -C /app/data/backups <name> > atlhyper-<name>.tar.gz
+kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
+```
+
+Master は動いたままで構いません。バックアップにはユーザー、設定、インシデント、監査ログが入り、ClickHouse のテレメトリーは入りません。書き込み先は Master 自身のボリュームです。ボリュームを失うとバックアップも失われるため、2 行目で手元のマシンにコピーします。`/tmp` には書かないでください。Pod が入れ替わると空になります。キーはバックアップに含まれず、キーがないと保存済みの認証情報を復号できません。3 行目はキーをそのまま読める形で保存するので、ファイルは安全に保管してください。古いバックアップは自動では削除されず、`<name>` は毎回新しい名前にします。
+
 **アップグレード**
 
 ```bash
@@ -294,6 +304,43 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
 kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+```
+
+**バックアップからの復元**
+
+```bash
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=0    # 先に Master を止める
+kubectl -n atlhyper wait --for=delete pod -l app.kubernetes.io/instance=atlhyper,app.kubernetes.io/component=controller --timeout=2m
+IMAGE=$(kubectl -n atlhyper get deployment/atlhyper-controller -o jsonpath='{.spec.template.spec.containers[0].image}')
+kubectl -n atlhyper apply -f - <<EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: atlhyper-restore
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: { runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001 }
+  containers:
+    - name: restore
+      image: $IMAGE
+      args: [restore, /app/data/backups/<name>]
+      volumeMounts:
+        - { name: data, mountPath: /app/data }
+  volumes:
+    - name: data
+      persistentVolumeClaim: { claimName: atlhyper-controller-data }
+EOF
+kubectl -n atlhyper wait --for=jsonpath='{.status.phase}'=Succeeded pod/atlhyper-restore --timeout=5m
+kubectl -n atlhyper logs atlhyper-restore    # 成否はここに出る
+kubectl -n atlhyper delete pod atlhyper-restore
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=1    # 古いバージョンに戻すときは、代わりに helm rollback を実行
+```
+
+元のデータベースは `/app/data/before-restore-<時刻>` に移されます。問題がないと確認できたら削除して構いません。新しいバージョンがスキーマを更新したデータベースでは、古いバージョンは起動しません。その場合は `helm rollback` だけでは足りず、先にアップグレード前のバックアップを復元します。バックアップ時点で終わっていなかった変更プランは、時間が経ちすぎている場合は自動では続行せず、人が確認するよう印を付けます。自動同期の Argo CD アプリケーションで管理している場合は、復元の間は同期を止めてください。止めないと Master が再び起動します。クラスターの外にしかないバックアップは、Master を止める前にボリュームに戻しておきます。
+
+```bash
+kubectl -n atlhyper exec -i deployment/atlhyper-controller -- sh -c 'mkdir -p /app/data/backups && tar xzf - -C /app/data/backups' < atlhyper-<name>.tar.gz
 ```
 
 **Argo CD などチャートをレンダリングするだけのツール**は既存の Secret を読めないため、`secrets.existingSecret` が必須です。Secret を一度だけ作成します。

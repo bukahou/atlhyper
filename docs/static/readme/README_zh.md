@@ -280,6 +280,16 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 ht
 
 **安全。** Agent 能读它展示的所有对象，包括 Secret；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。网络策略只让网页与 Agent 连主控、只让本命名空间连 ClickHouse，要集群的网络插件执行 NetworkPolicy 才生效。node_exporter 在每台节点的内网地址上监听 9100 端口，不用登录就能读：这个地址从集群外也访问得到时，在防火墙上挡掉这个端口，或设 `nodeExporter.enabled=false`。
 
+**备份**（每次升级之前）
+
+```bash
+kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
+kubectl -n atlhyper exec deployment/atlhyper-controller -- tar czf - -C /app/data/backups <name> > atlhyper-<name>.tar.gz
+kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
+```
+
+主控照常运行。备份里有用户、设置、事件、审计，没有 ClickHouse 里的遥测数据。它写在主控自己的卷上，第二条命令拷一份到你的机器：卷没了，上面的备份也一起没。不要写到 `/tmp`，换 Pod 时那里会清空。密钥不在备份里，没有它存着的凭据解不开；第三条命令把密钥存成一个能直接读出来的文件，要妥善保管。旧的备份不会自动删，`<name>` 每次要用新的。
+
 **升级**
 
 ```bash
@@ -293,6 +303,43 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
 kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+```
+
+**还原备份**
+
+```bash
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=0    # 主控要先停
+kubectl -n atlhyper wait --for=delete pod -l app.kubernetes.io/instance=atlhyper,app.kubernetes.io/component=controller --timeout=2m
+IMAGE=$(kubectl -n atlhyper get deployment/atlhyper-controller -o jsonpath='{.spec.template.spec.containers[0].image}')
+kubectl -n atlhyper apply -f - <<EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: atlhyper-restore
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: { runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001 }
+  containers:
+    - name: restore
+      image: $IMAGE
+      args: [restore, /app/data/backups/<name>]
+      volumeMounts:
+        - { name: data, mountPath: /app/data }
+  volumes:
+    - name: data
+      persistentVolumeClaim: { claimName: atlhyper-controller-data }
+EOF
+kubectl -n atlhyper wait --for=jsonpath='{.status.phase}'=Succeeded pod/atlhyper-restore --timeout=5m
+kubectl -n atlhyper logs atlhyper-restore    # 做没做成写在这里
+kubectl -n atlhyper delete pod atlhyper-restore
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=1    # 要退回旧版本时，这一步换成 helm rollback
+```
+
+原来的库挪到 `/app/data/before-restore-<时刻>`，确认没问题后可以删。新版本升级过表结构的库，旧版本不肯启动，这种情况只跑 `helm rollback` 不够，要先还原升级前的备份。备份那时还没结束的改动方案，隔得太久的不会自动接着做，标出来等人核实。由自动同步的 Argo CD 应用管理时，还原期间先暂停同步，否则它会把主控又开起来。备份只留在集群外时，停主控之前先放回卷上：
+
+```bash
+kubectl -n atlhyper exec -i deployment/atlhyper-controller -- sh -c 'mkdir -p /app/data/backups && tar xzf - -C /app/data/backups' < atlhyper-<name>.tar.gz
 ```
 
 **Argo CD 等只渲染安装包的工具**读不到现有的 Secret，必须给 `secrets.existingSecret`。先建一次：

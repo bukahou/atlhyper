@@ -281,6 +281,16 @@ By default the web UI and the API are reachable only inside the cluster: no Ingr
 
 **Security.** The Agent can read every object it shows, including Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. Network policies allow only the web UI and the Agent to reach the Master, and only this namespace to reach ClickHouse; they take effect only if the cluster's network plugin enforces NetworkPolicy. node_exporter listens on port 9100 of every node, on the node's internal address and without authentication: when that address can be reached from outside the cluster, block the port in the firewall or set `nodeExporter.enabled=false`.
 
+**Back up** (before every upgrade)
+
+```bash
+kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
+kubectl -n atlhyper exec deployment/atlhyper-controller -- tar czf - -C /app/data/backups <name> > atlhyper-<name>.tar.gz
+kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
+```
+
+The Master keeps running. The backup holds users, settings, incidents and the audit log, not the telemetry in ClickHouse. It is written to the Master's own volume, and the second command copies it to your machine, because a lost volume takes its backups with it. Do not write it to `/tmp`: that directory is emptied when the Pod is replaced. The keys are not in the backup, and without them stored credentials cannot be decrypted; the third command saves them in readable form, so keep that file safe. Old backups are not deleted, and `<name>` must be new each time.
+
 **Upgrade**
 
 ```bash
@@ -294,6 +304,43 @@ After issuing a new Agent token in **Settings → Clusters**, put it into the Se
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
 kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+```
+
+**Restore a backup**
+
+```bash
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=0    # the Master must be stopped
+kubectl -n atlhyper wait --for=delete pod -l app.kubernetes.io/instance=atlhyper,app.kubernetes.io/component=controller --timeout=2m
+IMAGE=$(kubectl -n atlhyper get deployment/atlhyper-controller -o jsonpath='{.spec.template.spec.containers[0].image}')
+kubectl -n atlhyper apply -f - <<EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: atlhyper-restore
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: { runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001 }
+  containers:
+    - name: restore
+      image: $IMAGE
+      args: [restore, /app/data/backups/<name>]
+      volumeMounts:
+        - { name: data, mountPath: /app/data }
+  volumes:
+    - name: data
+      persistentVolumeClaim: { claimName: atlhyper-controller-data }
+EOF
+kubectl -n atlhyper wait --for=jsonpath='{.status.phase}'=Succeeded pod/atlhyper-restore --timeout=5m
+kubectl -n atlhyper logs atlhyper-restore    # says whether it worked
+kubectl -n atlhyper delete pod atlhyper-restore
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=1    # to go back to an older version, run helm rollback here instead
+```
+
+The database that was there is moved to `/app/data/before-restore-<time>` and can be deleted once everything works. An older version does not start with a database that a newer version has upgraded, so `helm rollback` alone is not enough after such an upgrade: restore the backup from before the upgrade first. Change plans that were unfinished when the backup was made are not continued automatically when they are too old; they are marked for a person to check. With an auto-syncing Argo CD application, pause the sync during the restore, otherwise it starts the Master again. A backup kept only outside the cluster has to go back onto the volume before the Master is stopped:
+
+```bash
+kubectl -n atlhyper exec -i deployment/atlhyper-controller -- sh -c 'mkdir -p /app/data/backups && tar xzf - -C /app/data/backups' < atlhyper-<name>.tar.gz
 ```
 
 **Argo CD and other tools that only render the chart** cannot read the existing Secret, so `secrets.existingSecret` is required. Create the Secret once:
