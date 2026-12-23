@@ -12,8 +12,8 @@ export type NotifySeverity = "low" | "medium" | "high" | "critical";
 export const NOTIFY_SEVERITIES: readonly NotifySeverity[] = ["low", "medium", "high", "critical"];
 
 /** 告警来源：AIOps 事件 / Agent 心跳 / 旧的逐条 K8s Warning 事件 */
-export type NotifyAlertSource = "incident" | "heartbeat" | "k8s_event" | "probe";
-export const NOTIFY_ALERT_SOURCES: readonly NotifyAlertSource[] = ["incident", "heartbeat", "k8s_event", "probe"];
+export type NotifyAlertSource = "incident" | "heartbeat" | "telemetry" | "k8s_event" | "probe";
+export const NOTIFY_ALERT_SOURCES: readonly NotifyAlertSource[] = ["incident", "heartbeat", "telemetry", "k8s_event", "probe"];
 
 // ============================================================
 // 通知策略

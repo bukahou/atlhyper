@@ -83,6 +83,8 @@ type MetricDataPoint struct {
 	Value      float64
 	// Repeat 这一点与上一次是同一份读数（如服务统计的请求没有更新）：沿用上一次的判定，不学进基线
 	Repeat bool
+	// TooFew 这一点背后的个数太少（见 MinFailures）：照样学进平时，偏离再大、触了硬线也不判异常
+	TooFew bool
 }
 
 // ==================== 常量 ====================

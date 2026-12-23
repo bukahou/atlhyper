@@ -41,6 +41,7 @@ import (
 	eventsync "AtlHyper/atlhyper_master_v2/service/sync"
 	"AtlHyper/atlhyper_master_v2/serviceworkload"
 	"AtlHyper/atlhyper_master_v2/slo"
+	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/command"
 )
@@ -91,6 +92,7 @@ type flowMaster struct {
 	notify     *notifier.Manager
 	server     *agentsdk.Server
 	platform   *platformhealth.Tracker
+	telemetry  *telemetrygap.Memory
 	conditions *alertcond.Service // 没接时为 nil
 	stopped    bool
 }
@@ -165,9 +167,9 @@ func (r *flowRig) assemble() {
 	m.journal = journal
 	detectors, err := newDetectorSwitches(ctx, db.NotifyDetector, 45*time.Second)
 	r.must(err)
-	m.platform = platformhealth.NewTracker()
+	m.platform, m.telemetry = platformhealth.NewTracker(), telemetrygap.NewMemory()
 	m.engine = aiopscore.NewEngine(aiopscore.EngineConfig{RecurrenceJournal: journal, Detectors: detectors, Store: m.store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline,
-		IncidentRepo: r.incidents, SLORepo: db.SLO, RiskHistoryRepo: db.AIOpsRiskHistory, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Releases: recorder, Expected: interruptionSources(db, m.store, recorder)})
+		IncidentRepo: r.incidents, SLORepo: db.SLO, RiskHistoryRepo: db.AIOpsRiskHistory, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Telemetry: m.telemetry, Releases: recorder, Expected: interruptionSources(db, m.store, recorder)})
 	m.workloads = serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
 	m.proc = processor.NewProcessor(processor.Config{Store: m.store, Enricher: m.workloads, OnSnapshotReceived: func(clusterID string) {
 		if err := m.events.Sync(clusterID); err != nil {
@@ -210,7 +212,7 @@ func (r *flowRig) assemble() {
 	m.postmortem = postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: m.engine, Deliveries: db.NotifyDelivery, Users: db.User, Drafter: m.enricher, Level: autonomy, Reports: db.AIReport})
 	m.server = agentsdk.NewServer(agentsdk.Config{CommandTimeout: time.Millisecond, Bus: m.bus, Processor: m.proc, CmdRepo: db.Command, Gate: m.planner, NoteReceipt: actions.NoteLateReceipt, AuthMode: agentsdk.AuthModeOff})
 	m.notify, err = notifier.NewAlertManager(notifier.Config{Repos: notifyPipelineRepos(db, m.engine), SMTP: db.NotifySMTP, Events: db.Event, Agents: m.store, PublicURL: "https://atlhyper.example.com",
-		PipelineTickInterval: 5 * time.Second, K8sEventCheckInterval: 2 * time.Minute, HeartbeatCheckInterval: 22 * time.Second, HeartbeatOfflineAfter: 45 * time.Second, Sender: flowSender{r}})
+		PipelineTickInterval: 5 * time.Second, K8sEventCheckInterval: 2 * time.Minute, HeartbeatCheckInterval: 22 * time.Second, HeartbeatOfflineAfter: 45 * time.Second, Telemetry: m.telemetry, Sender: flowSender{r}})
 	r.must(err)
 	m.planner.SubscribeActivity(m.notify.OnIncidentActivity)
 	r.record()

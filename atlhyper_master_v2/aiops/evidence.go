@@ -42,7 +42,7 @@ func (r *SubjectRisk) OnlyOneWeakSignal() bool {
 	return lt != nil && lt.Signals == 1 && lt.OtherRFinal == 0
 }
 
-// MetricAPMHighErrorRate 服务错误率超过确定性门槛（不看请求数）的那条信号
+// MetricAPMHighErrorRate 服务错误率超过确定性门槛（请求再少也判，失败要够 MinFailures 个）的那条信号
 const MetricAPMHighErrorRate = "apm_high_error_rate"
 
 // HighErrorRatePercent 服务错误率的确定性门槛：超过这么多百分点算高错误率（正好等于不算）；事件页的图上画的也是这条线
@@ -158,7 +158,7 @@ var subjectSources = map[string][]EvidenceSource{
 	"statefulset": {cluster.StaleKindPods, cluster.StaleKindEvents, cluster.StaleKindNodes},
 	"daemonset":   {cluster.StaleKindPods, cluster.StaleKindEvents, cluster.StaleKindNodes},
 	"pod":         {cluster.StaleKindPods, cluster.StaleKindEvents, cluster.StaleKindNodes},
-	"cronjob":     {cluster.StaleKindPods, cluster.StaleKindJobs, cluster.StaleKindEvents, cluster.StaleKindNodes},
+	"cronjob":     {cluster.StaleKindPods, cluster.StaleKindJobs, cluster.StaleKindCronJobs, cluster.StaleKindEvents, cluster.StaleKindNodes},
 	"job":         {cluster.StaleKindPods, cluster.StaleKindJobs, cluster.StaleKindEvents, cluster.StaleKindNodes},
 	"service":     {SourceAPMServices, SourceLogs, SourceRuntime, cluster.StaleKindPods},
 	"node":        {cluster.StaleKindNodes, SourceNodeMetrics},

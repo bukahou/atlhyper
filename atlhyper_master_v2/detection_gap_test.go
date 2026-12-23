@@ -53,18 +53,35 @@ var gapScenes = []detectionScenario{
 		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, notices: 5, recovers: true},
 		play: failingWhile(func(p *detectionPlay) { p.agentGone(30 * time.Minute) }),
 	},
+	// 平时断的：断了、恢复了各告诉人一条，不开事件
 	{
-		name: "平时遥测查不了，四十分钟", group: groupDataGap, want: detectionAnswer{recordOnly: true},
+		name: "平时遥测查不了，四十分钟", group: groupDataGap, want: detectionAnswer{tell: true, toldWithin: 12 * time.Minute, notices: 2},
 		play: func(p *detectionPlay) {
 			queriesFailFor(40 * time.Minute)(p)
 			p.steady(30 * time.Minute)
 		},
 	},
 	{
-		name: "平时采集器停了四十分钟", group: groupDataGap, want: detectionAnswer{recordOnly: true},
+		name: "平时采集器停了四十分钟", group: groupDataGap, want: detectionAnswer{tell: true, toldWithin: 12 * time.Minute, notices: 2},
 		play: func(p *detectionPlay) {
 			collectorStopsFor(40 * time.Minute)(p)
 			p.steady(30 * time.Minute)
 		},
+	},
+	{
+		name: "采集器停了六分钟又好了", group: groupDataGap,
+		play: func(p *detectionPlay) {
+			collectorStopsFor(6 * time.Minute)(p)
+			p.steady(30 * time.Minute)
+		},
+	},
+	{
+		name: "没有请求的小集群放一天", group: groupDataGap, // 没有请求不是没有数据：节点指标一直有
+		world: func(w *sceneWorld) {
+			for _, a := range w.apps {
+				a.rps = 0
+			}
+		},
+		play: func(p *detectionPlay) { p.coarse(24 * time.Hour) },
 	},
 }

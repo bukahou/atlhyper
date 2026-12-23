@@ -10,6 +10,7 @@ type Source string
 const (
 	SourceIncident  Source = "incident"  // AIOps 事件
 	SourceHeartbeat Source = "heartbeat" // Agent 心跳
+	SourceTelemetry Source = "telemetry" // 监控数据断了（采集器停了、库查不了）
 	SourceK8sEvent  Source = "k8s_event" // K8s Warning 事件（旧，默认关）
 	SourceProbe     Source = "probe"     // 外部探测：从外面打不开、证书快到期（改为开事件后不再产生；旧告警、送达记录与已建的路由 / 静默规则里还有）
 )
@@ -75,6 +76,7 @@ const (
 	DetailRecurrence     = "recurrence"     // 复发次数
 	DetailOccurrences24h = "occurrences24h" // 近 24 小时发生次数
 	DetailLastHeartbeat  = "lastHeartbeat"  // 最后一次心跳（RFC 3339）
+	DetailTelemetryGap   = "telemetryGap"   // 监控数据怎么断的（TelemetryGap*）
 	DetailEventKind      = "eventKind"      // K8s 事件涉及的资源类型
 	DetailEventName      = "eventName"      // K8s 事件涉及的资源名
 	DetailEventReason    = "eventReason"    // K8s 事件的 Reason
@@ -102,6 +104,12 @@ const (
 	DetailImpactClearing  = "impactClearing"
 	DetailImpactOngoing   = "impactOngoing"
 	DetailImpactUnknown   = "impactUnknown" // 读不到当前状态的
+)
+
+// 监控数据怎么断的
+const (
+	TelemetryGapNoData      = "no_data"      // 查得到，没有新数据：采集器停了
+	TelemetryGapQueryFailed = "query_failed" // 存监控数据的库查不了
 )
 
 // CoGroupCheckCondition 组合成的那一条：由同一条告警条件开立（自带检测两项用 ProbeCheck* 的值）
@@ -134,7 +142,7 @@ const (
 // Alert 统一告警对象
 type Alert struct {
 	Fingerprint string // 稳定标识：同一个问题始终是同一个值
-	Source      Source // incident / heartbeat / k8s_event / probe
+	Source      Source // incident / heartbeat / telemetry / k8s_event / probe
 	ClusterID   string
 	Severity    Severity // low / medium / high / critical（与 AIOps 的四档一致）
 	Status      Status   // firing / resolved

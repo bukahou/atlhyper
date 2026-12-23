@@ -51,6 +51,10 @@ func TestScoreDetection(t *testing.T) {
 		{"开时算计划内、六分钟才转成故障", fault, []*openedIncident{overdue}, nil, one, verdictLate},
 		{"该报的一直算计划内", fault, []*openedIncident{planned}, nil, one, verdictMissed},
 		{"出事之前就开了", fault, []*openedIncident{opened("shop/deployment/checkout", 3, 40)}, []*openedIncident{opened("shop/deployment/cart", -20)}, one, verdictFalse},
+		{"只该告诉人：告诉了、没开事件", detectionAnswer{tell: true, toldWithin: 8 * time.Minute, notices: 2}, nil, nil, one, verdictRight},
+		{"只该告诉人：没告诉", detectionAnswer{tell: true, toldWithin: 8 * time.Minute, notices: 2}, nil, nil, nil, verdictSilent},
+		{"只该告诉人：告诉晚了", detectionAnswer{tell: true, toldWithin: 6 * time.Minute, notices: 2}, nil, nil, one, verdictLate},
+		{"只该告诉人：却开了事件", detectionAnswer{tell: true, toldWithin: 8 * time.Minute, notices: 2}, []*openedIncident{opened("shop/deployment/cart", 3)}, nil, one, verdictFalse},
 		{"只记现状", detectionAnswer{recordOnly: true}, []*openedIncident{opened("shop/deployment/cart", 3)}, nil, one, verdictRecorded},
 	} {
 		got := scoreDetection(detectionScenario{want: c.want}, detectionOutcome{broke: broke, healed: after(30), incidents: c.incidents, early: c.early, told: c.told})

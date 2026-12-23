@@ -12,8 +12,8 @@ import (
 // JobFailedMetric 确定性信号「Job 失败」的指标名
 const JobFailedMetric = "job_failed"
 
-// RecentJobFailureWindow Job 判定失败后这么久内出信号。
-// 失败是一次性的：之后 Job 留在历史里（定时任务默认留最近一次失败的），一直报就会让事件永远不恢复；
+// RecentJobFailureWindow Job 判定失败后这么久内出信号；定时任务建的不按它，算到定时任务有一次更晚的成功（cronFailures.lasting）。
+// 独立的 Job 失败是一次性的：之后留在历史里，一直报就会让事件永远不恢复；
 // 窗口要盖住「建事件 2 分钟 + 升级 5 分钟」再留余量，否则失败结束得干脆利落的 Job 升不上事件中
 const RecentJobFailureWindow = 15 * time.Minute
 
@@ -23,14 +23,16 @@ const jobFailedScore = 0.90
 // maxJobPodReasons 原文里最多写几个容器结束的原因
 const maxJobPodReasons = 3
 
-// extractJobFailures Job 判定失败（Failed / FailureTarget 条件，见 cluster.Job.Failure）后窗口内出一条确定性异常，落在 Job 上。
+// extractJobFailures Job 判定失败（Failed / FailureTarget 条件，见 cluster.Job.Failure）后出一条确定性异常，落在 Job 上；
+// 算多久见 cronFailures.lasting。
 // 主体按 subject.ResolveSubjects 归到它的定时任务（没有的归 Job 自己）。
-// 判断「多久以前」用快照的采集时刻；还在跑、正常跑完、在退避等重试、早就失败留在历史里的都不出
+// 判断「多久以前」用快照的采集时刻；还在跑、正常跑完、在退避等重试的都不出
 func extractJobFailures(snap *cluster.ClusterSnapshot, now int64) []*aiops.AnomalyResult {
 	observed := snap.FetchedAt
 	if observed.IsZero() {
 		observed = time.Unix(now, 0)
 	}
+	crons := cronFailuresOf(snap)
 	var results []*aiops.AnomalyResult
 	for i := range snap.Jobs {
 		job := &snap.Jobs[i]
@@ -38,21 +40,13 @@ func extractJobFailures(snap *cluster.ClusterSnapshot, now int64) []*aiops.Anoma
 		if !failed || failure.At.IsZero() {
 			continue // 不知道什么时候失败的：当成历史，不报
 		}
-		if observed.Sub(failure.At) > RecentJobFailureWindow {
-			continue // 条件时刻比采集时刻晚（两边时钟差）的算刚失败
+		if !crons.lasting(job, failure.At, observed) {
+			continue
 		}
-		results = append(results, &aiops.AnomalyResult{
-			EntityKey:    aiops.EntityKey(job.Namespace, "job", job.Name),
-			MetricName:   JobFailedMetric,
-			CurrentValue: jobFailedScore,
-			Deviation:    jobFailedScore * 10,
-			Score:        jobFailedScore,
-			IsAnomaly:    true,
-			DetectedAt:   now,
-			Detail:       jobFailureDetail(snap, job, failure, aiops.ReasonWords),
-			ModelDetail:  jobFailureDetail(snap, job, failure, aiops.ReasonForModel),
-			Reason:       failure.Reason,
-		})
+		r := jobFailedAnomaly(aiops.EntityKey(job.Namespace, "job", job.Name), now)
+		r.Detail, r.ModelDetail = jobFailureDetail(snap, job, failure, aiops.ReasonWords), jobFailureDetail(snap, job, failure, aiops.ReasonForModel)
+		r.Reason = failure.Reason
+		results = append(results, r)
 	}
 	return results
 }

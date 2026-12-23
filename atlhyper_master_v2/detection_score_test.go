@@ -36,6 +36,8 @@ type detectionAnswer struct {
 	within time.Duration
 	// tell 该告诉人（一直不好、要人去处理的）；自己就好了的不要求
 	tell bool
+	// toldWithin 从出事起最晚多久该告诉人（0 = 不限）
+	toldWithin time.Duration
 	// notices 最多几条通知
 	notices int
 	// recovers 修好之后该自己恢复。没修好之前写成已恢复的，不管这一项都算错
@@ -127,6 +129,10 @@ func scoreDetection(sc detectionScenario, out detectionOutcome) detectionScore {
 		add(clearedTooSoon(right, out), verdictFalseClear)
 		add(want.recovers && len(right) > 0 && !cleared(right, out), verdictNoClear)
 	}
+	if len(want.on) == 0 { // 不该开事件、只该告诉人的
+		add(want.tell && s.notices == 0, verdictSilent)
+	}
+	add(want.toldWithin > 0 && s.told > want.toldWithin, verdictLate)
 	add(s.falseOnes > 0 && !s.has(verdictWrongObject), verdictFalse)
 	add(s.notices > want.notices, verdictNoisy)
 	if len(s.verdicts) == 0 {
@@ -226,6 +232,8 @@ func scoreBoard(scores []detectionScore) string {
 			latest := "—"
 			if len(s.sc.want.on) > 0 {
 				latest = spanText(s.sc.want.within)
+			} else if s.sc.want.toldWithin > 0 {
+				latest = spanText(s.sc.want.toldWithin) + "告诉"
 			}
 			rows = append(rows, []string{s.sc.name, strings.Join(s.verdicts, "、"), span(s.opened), latest, span(s.told), fmt.Sprintf("%d/%d", s.notices, s.sc.want.notices), cmp.Or(s.incidents, "没开事件")})
 		}

@@ -65,12 +65,12 @@ func extractNodeMetrics(snap *cluster.ClusterSnapshot) []aiops.MetricDataPoint {
 }
 
 // extractPodMetrics 每个 Pod 的重启、是否在运行、没就绪的容器数。后两项不计：
-//   - 滚动更新中被替换的 Pod（replacedPods）
+//   - 滚动更新中被替换的 Pod（replacedPods）、副本够数时还在起的 Pod（startingPods）
 //   - 正常跑完的 Pod（Succeeded）：容器已全部正常退出，不在运行、不就绪是终态而不是异常；
 //     跑了很久的 Job Pod 一结束两项同时跳变，会被当成偏离。失败结束（Failed）的照计
 func extractPodMetrics(snap *cluster.ClusterSnapshot) []aiops.MetricDataPoint {
 	var points []aiops.MetricDataPoint
-	replaced := replacedPods(snap)
+	excused := unreadyExcused(snap, time.Now())
 	for i := range snap.Pods {
 		pod := &snap.Pods[i]
 		key := aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)
@@ -97,7 +97,7 @@ func extractPodMetrics(snap *cluster.ClusterSnapshot) []aiops.MetricDataPoint {
 			aiops.MetricDataPoint{EntityKey: key, MetricName: "restart_count", Value: restarts},
 			aiops.MetricDataPoint{EntityKey: key, MetricName: "max_container_restarts", Value: float64(maxRestarts)},
 		)
-		if !replaced[pod.Summary.Namespace+"/"+pod.Summary.Name] && !pod.IsSucceeded() {
+		if !excused[pod.Summary.Namespace+"/"+pod.Summary.Name] && !pod.IsSucceeded() {
 			points = append(points,
 				aiops.MetricDataPoint{EntityKey: key, MetricName: "is_running", Value: isRunning},
 				aiops.MetricDataPoint{EntityKey: key, MetricName: "not_ready_containers", Value: notReady},
@@ -173,19 +173,19 @@ func extractNodePressure(snap *cluster.ClusterSnapshot, now int64) []*aiops.Anom
 }
 
 // extractContainerAnomalies 从容器状态提取确定性异常
-// 每个 Pod 只报告最严重的一个容器异常；滚动更新中被替换的 Pod 不报「没就绪」（其余原因照报）；
+// 每个 Pod 只报告最严重的一个容器异常；滚动更新中被替换的、副本够数时还在起的 Pod 不报「没就绪」（其余原因照报）；
 // 已经结束的 Pod（Succeeded / Failed）不报：容器都已结束，结束的原因会一直留在状态里，而 Pod 留在历史里多久就会被判多久
 // （Job 的失败由 Job 失败那一条报）
 func extractContainerAnomalies(snap *cluster.ClusterSnapshot, now int64, repeats RepeatCrashes) []*aiops.AnomalyResult {
 	var results []*aiops.AnomalyResult
-	replaced := replacedPods(snap)
+	excused := unreadyExcused(snap, time.Unix(now, 0))
 	for i := range snap.Pods {
 		pod := &snap.Pods[i]
 		if pod.IsFinished() {
 			continue
 		}
 		key := aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)
-		beingReplaced := replaced[pod.Summary.Namespace+"/"+pod.Summary.Name]
+		unreadyOK := excused[pod.Summary.Namespace+"/"+pod.Summary.Name]
 		readySince, _ := pod.ReadySince()
 
 		var worstReason, worstContainer string
@@ -194,7 +194,7 @@ func extractContainerAnomalies(snap *cluster.ClusterSnapshot, now int64, repeats
 			c := &pod.Containers[j]
 			repeated := repeats.Has(pod.Summary.Namespace, pod.Summary.Name, c.Name)
 			reason := classifyContainerAnomaly(c, readySince, time.Unix(now, 0), repeated)
-			if reason == "" || (beingReplaced && reason == "NotReady") {
+			if reason == "" || (unreadyOK && reason == "NotReady") {
 				continue
 			}
 			score := deterministicScore(reason)
@@ -320,16 +320,15 @@ func deterministicScore(reason string) float64 {
 }
 
 // extractEventAnomalies 从 K8s Event 提取关联异常信号
-// 筛选 5 分钟内的 Critical Event，关联到已有 Pod 实体
+// 筛选 5 分钟内的 Critical Event，关联到已有 Pod 实体；说的那件事已经过去的不算（podEventOver）
 func extractEventAnomalies(snap *cluster.ClusterSnapshot, now int64) []*aiops.AnomalyResult {
 	cutoff := time.Unix(now, 0).Add(-5 * time.Minute)
 
 	// 构建 Pod 存在性索引
-	podExists := make(map[string]bool, len(snap.Pods))
+	pods := make(map[string]*cluster.Pod, len(snap.Pods))
 	for i := range snap.Pods {
 		pod := &snap.Pods[i]
-		key := aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)
-		podExists[key] = true
+		pods[aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)] = pod
 	}
 
 	// 每个 Pod 只报一次，证据取该 Pod 窗口内最近的一条
@@ -348,7 +347,7 @@ func extractEventAnomalies(snap *cluster.ClusterSnapshot, now int64) []*aiops.An
 		}
 
 		key := aiops.EntityKey(ev.InvolvedObject.Namespace, "pod", ev.InvolvedObject.Name)
-		if !podExists[key] {
+		if pod := pods[key]; pod == nil || podEventOver(pod, ev.Reason) {
 			continue
 		}
 		prev, seen := latest[key]
@@ -511,16 +510,17 @@ func deploymentImpactScore(ratio float64) float64 {
 	}
 }
 
+// extractIngressMetrics 入口最近 5 分钟的错误率与平均耗时：失败不够 aiops.MinFailures 个的错误率只学不判；
+// 平均耗时与服务的 P99 一样要请求够 aiops.MinServiceRequests 个才出。旧版 Agent 不带次数的（为 0）照旧都判
 func extractIngressMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	var points []aiops.MetricDataPoint
 	for _, ing := range otel.SLOIngress {
 		key := aiops.IngressEntityKey(ing.ServiceKey)
-
-		errorRate := ing.ErrorRate // 已是 0-100 范围
-		points = append(points,
-			aiops.MetricDataPoint{EntityKey: key, MetricName: "error_rate", Value: errorRate},
-			aiops.MetricDataPoint{EntityKey: key, MetricName: "avg_latency", Value: ing.AvgMs},
-		)
+		// 错误率已是 0-100 范围
+		points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "error_rate", Value: ing.ErrorRate, TooFew: ing.TotalRequests > 0 && ing.TotalErrors < aiops.MinFailures})
+		if ing.TotalRequests == 0 || ing.TotalRequests >= aiops.MinServiceRequests {
+			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "avg_latency", Value: ing.AvgMs})
+		}
 	}
 	return points
 }

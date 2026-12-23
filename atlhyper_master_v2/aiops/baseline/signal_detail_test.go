@@ -19,7 +19,7 @@ func TestExtractEventAnomalies_DetailUsesLatestEvent(t *testing.T) {
 	newer := makeEvent("Warning", "Failed", "Pod", "default", "p", now.Add(-1*time.Minute))
 	newer.Message = "Failed to pull image: " + strings.Repeat("x", 300)
 	snap := &cluster.ClusterSnapshot{
-		Pods:   []cluster.Pod{makePod("default", "p", "Running", 0, makeContainer("app", "running", "", true, 0, ""))},
+		Pods:   []cluster.Pod{makePod("default", "p", "Pending", 0, makeContainer("app", "waiting", "ImagePullBackOff", false, 0, ""))},
 		Events: []cluster.Event{older, newer},
 	}
 

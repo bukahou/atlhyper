@@ -54,8 +54,9 @@ type sceneWorld struct {
 	apps  []*sceneApp
 	crons []*sceneCron
 
-	filled time.Time             // 请求生成到哪一格了
-	otel   *cluster.OTelSnapshot // Agent 手里最近一次查到的（30 秒刷新一次）
+	filled time.Time               // 请求生成到哪一格了
+	newest cluster.SignalFreshness // 库里各信号最新一条的时刻：指标一直在来，链路有请求才有
+	otel   *cluster.OTelSnapshot   // Agent 手里最近一次查到的（30 秒刷新一次）
 	otelAt time.Time
 	// awayFrom / awayTo 上一次 Agent 不在的那一段：外部探测是 Agent 自己打的，这一段没有；justStarted 刚起来，第一份快照还没带遥测
 	awayFrom, awayTo time.Time
@@ -158,11 +159,17 @@ func (w *sceneWorld) fillSlot(at time.Time) {
 		if w.collectorStopped {
 			s, entry = trafficSlot{}, trafficSlot{}
 		}
+		if s.last > 0 {
+			w.newest.TracesAt = time.Unix(0, s.last)
+		}
 		a.window.push(s)
 		a.entered.push(entry)
 		if away := at.After(w.awayFrom) && at.Before(w.awayTo); a.host != "" && !w.collectorStopped && !away {
 			w.probeOnce(a, at, alive > 0 && w.rng.Float64() >= w.failure(a, at))
 		}
+	}
+	if !w.collectorStopped {
+		w.newest.MetricsAt = at
 	}
 	for _, n := range w.nodes {
 		n.cpu = min(max(22*daily(at, 0.5)*n.wander.step(w.rng, 0.08)+n.load.at(at, 0)+1.5*w.rng.NormFloat64(), 2), 100)
@@ -239,7 +246,7 @@ func (w *sceneWorld) attach(snap *cluster.ClusterSnapshot, now time.Time) {
 		w.justStarted, w.otel = false, nil
 		return
 	case w.queriesFail: // 查不了：沿用上一次查到的，并标出是哪几路
-		w.otel.StaleSignals = nil
+		w.otel.StaleSignals, w.otel.Freshness = nil, &cluster.SignalFreshness{}
 		for _, kind := range []string{cluster.OTelSignalAPMServices, cluster.OTelSignalLogs, cluster.OTelSignalRuntime, cluster.OTelSignalNodeMetrics, cluster.OTelSignalIngressSLO, cluster.OTelSignalTopology} {
 			w.otel.StaleSignals = append(w.otel.StaleSignals, cluster.StaleKind{Kind: kind, LastSuccessAt: w.otelAt})
 		}

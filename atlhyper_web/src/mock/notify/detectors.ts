@@ -14,6 +14,7 @@ export const MOCK_DETECTORS: DetectorList = {
     },
     { key: "job_failed", enabled: true, opens: "incident", params: { jobFailedWindowSeconds: 900 } },
     { key: "agent_offline", enabled: true, opens: "alert", params: { offlineSeconds: 45 } },
+    { key: "telemetry_gap", enabled: true, opens: "alert", params: { telemetryGapSeconds: 600, telemetrySteadySeconds: 300 } },
     {
       key: "platform_health",
       enabled: true,

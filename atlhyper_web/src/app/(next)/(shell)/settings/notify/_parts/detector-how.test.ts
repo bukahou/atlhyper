@@ -62,6 +62,12 @@ describe("detectorHow", () => {
     expect(detectorHow({ key: "agent_offline", enabled: true, opens: "alert", params: { offlineSeconds: 45 } }, uiZh.notify)).toBe("Agent 超过 45 秒没有上报心跳：Agent 停了，或它所在的那台节点和主控之间不通");
   });
 
+  it("监控数据断了：断多久才说、连着来多久才算恢复", () => {
+    const d: Detector = { key: "telemetry_gap", enabled: true, opens: "alert", params: { telemetryGapSeconds: 600, telemetrySteadySeconds: 300 } };
+    expect(detectorHow(d, uiZh.notify)).toContain("超过 10 分钟没有新的指标、链路、日志");
+    expect(detectorHow(d, uiZh.notify)).toContain("数据连着来满 5 分钟才算恢复");
+  });
+
   it("集群底层：几轮、两条磁盘的线都从后端给的参数来", () => {
     const d: Detector = {
       key: "platform_health",

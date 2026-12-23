@@ -10,6 +10,7 @@ import (
 
 // podFace 一个 Pod 的容器此刻的样子
 type podFace struct {
+	unscheduled          bool // 还没排上节点
 	phase, state, reason string
 	ready                bool
 	readySince           time.Time // 就绪条件最近一次变化的时刻
@@ -125,7 +126,7 @@ func waitsForVolume(created time.Time, binds, takes time.Duration) podLife {
 			face.event, face.message, face.eventAt = "FailedScheduling", unboundVolume, created
 			return face
 		}
-		return podFace{phase: "Pending", readySince: created, event: "FailedScheduling", message: unboundVolume, eventAt: created.Add(now.Sub(created).Truncate(5 * time.Minute))}
+		return podFace{unscheduled: true, phase: "Pending", readySince: created, event: "FailedScheduling", message: unboundVolume, eventAt: created.Add(now.Sub(created).Truncate(5 * time.Minute))}
 	}
 }
 
@@ -169,6 +170,9 @@ func (w *sceneWorld) addPod(snap *cluster.ClusterSnapshot, a *sceneApp, p *scene
 		Status: cluster.PodStatus{Phase: face.phase, Restarts: face.restarts,
 			Conditions: []cluster.PodCondition{{Type: "Ready", Status: map[bool]string{true: "True", false: "False"}[ready], LastTransitionTime: stamp(since)}}},
 		Containers: []cluster.PodContainerDetail{con}, Labels: map[string]string{"app": a.name}, // 还没调度上的容器按 spec 列出，没有状态
+	}
+	if face.unscheduled {
+		pod.Summary.NodeName = ""
 	}
 	if !p.leaving.IsZero() {
 		until, grace := p.leaving.Add(sceneGrace), int64(sceneGrace/time.Second)

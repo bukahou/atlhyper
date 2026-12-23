@@ -59,7 +59,7 @@ func jobSnapshot(at time.Time, runs ...jobRun) *cluster.ClusterSnapshot {
 
 // 按 Agent 默认的 10 秒一份快照喂 Job 的各种样子，看事件怎么变：
 // 失败（Never 留着失败的 Pod、OnFailure 超限 Pod 已删）→ 2 分钟后建事件、主体是定时任务、源头是那个 Job，几分钟内升级；
-// 失败的信号过了窗口就没了 → 恢复观察（不会因为失败的 Job 留在历史里一直开着）。
+// 独立的 Job 过了窗口、定时任务有了更晚的成功 → 恢复观察（不会因为失败的 Job 留在历史里一直开着）。
 // 还在跑的、正常跑完的、历史里很久以前的失败：事件不变
 func TestOnSnapshot_FailedJob(t *testing.T) {
 	const interval = 10 * time.Second
@@ -107,7 +107,13 @@ func TestOnSnapshot_FailedJob(t *testing.T) {
 			})
 			failedAt := start
 			for m.clock.Before(start.Add(40 * time.Minute)) {
-				if err := m.store.SetSnapshot(mergeCluster, jobSnapshot(m.clock, tc.runs(m.clock, failedAt)...)); err != nil {
+				snap := jobSnapshot(m.clock, tc.runs(m.clock, failedAt)...)
+				success := start.Add(-24 * time.Hour) // 定时任务昨天成功过，失败一刻钟后补跑又成功
+				if m.clock.Sub(failedAt) >= 15*time.Minute {
+					success = failedAt.Add(15 * time.Minute)
+				}
+				snap.CronJobs[0].LastSuccessfulTime = &success
+				if err := m.store.SetSnapshot(mergeCluster, snap); err != nil {
 					t.Fatal(err)
 				}
 				m.OnSnapshot(mergeCluster)

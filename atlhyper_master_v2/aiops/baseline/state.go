@@ -85,7 +85,7 @@ func (m *StateManager) UpdateAt(clusterID string, points []aiops.MetricDataPoint
 		}
 
 		// 执行异常检测
-		_, result := Detect(state, p.Value, now)
+		result := detectPoint(state, p, now)
 		m.dirty[key] = true
 
 		if result != nil {

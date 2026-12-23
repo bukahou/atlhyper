@@ -105,7 +105,7 @@ func (s *HeartbeatSource) check() {
 
 	now := s.config.Now()
 	for _, agent := range agents {
-		offline := s.isOffline(agent, now)
+		offline := agentOffline(agent, now, s.config.OfflineAfter)
 		switch {
 		case offline && !alerted[agent.ClusterID] && s.enabled():
 			submitAlert(s.submitter, heartbeatOfflineAlert(agent, now))
@@ -119,12 +119,9 @@ func (s *HeartbeatSource) enabled() bool {
 	return s.config.Enabled == nil || s.config.Enabled()
 }
 
-// isOffline 判断是否离线：状态已标为离线、从未有过心跳、或心跳超过阈值没更新
-func (s *HeartbeatSource) isOffline(agent agentmodel.AgentInfo, now time.Time) bool {
-	if agent.Status == agentmodel.StatusOffline || agent.LastHeartbeat.IsZero() {
-		return true
-	}
-	return now.Sub(agent.LastHeartbeat) > s.config.OfflineAfter
+// agentOffline 判断是否离线：状态已标为离线、从未有过心跳、或心跳超过阈值没更新
+func agentOffline(agent agentmodel.AgentInfo, now time.Time, after time.Duration) bool {
+	return agent.Status == agentmodel.StatusOffline || agent.LastHeartbeat.IsZero() || now.Sub(agent.LastHeartbeat) > after
 }
 
 func heartbeatOfflineAlert(agent agentmodel.AgentInfo, now time.Time) alert.Alert {

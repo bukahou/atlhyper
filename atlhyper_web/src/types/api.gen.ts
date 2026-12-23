@@ -4627,10 +4627,10 @@ export interface components {
         };
         NotifyTitle: {
             /**
-             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
              * @enum {string}
              */
-            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "probe_unreachable" | "cert_expiring" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas" | "cogroup_node" | "cogroup_platform" | "cogroup_release";
+            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "telemetry_gap" | "probe_unreachable" | "cert_expiring" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas" | "cogroup_node" | "cogroup_platform" | "cogroup_release";
             params: {
                 [key: string]: string;
             };
@@ -4843,17 +4843,17 @@ export interface components {
         };
         IncidentExpected: {
             /**
-             * @description rollout = 发布时注定的中断；window = 维护时段
+             * @description rollout = 发布时注定的中断；window = 维护时段；cordon = 先封锁再下线的节点
              * @enum {string}
              */
-            kind: "rollout" | "window";
-            /** @description rollout：正在发布的工作负载名（几个时用逗号隔开）；window：时段名（看的人没有 notify.manage 时为空串，见 labelHidden） */
+            kind: "rollout" | "window" | "cordon";
+            /** @description rollout：正在发布的工作负载名（几个时用逗号隔开）；window：时段名（看的人没有 notify.manage 时为空串，见 labelHidden）；cordon：节点名 */
             label: string;
             /** @description kind = window、看的人没有 notify.manage：时段的名字不给（label 为空串） */
             labelHidden: boolean;
             /**
              * Format: int64
-             * @description 维护时段的编号；kind = rollout、看的人没有 notify.manage 时为 null。那一条后来可能已经删掉
+             * @description 维护时段的编号；kind 不是 window、看的人没有 notify.manage 时为 null。那一条后来可能已经删掉
              */
             windowId: number | null;
             /**
@@ -4899,16 +4899,16 @@ export interface components {
         };
         ExpectedOverdueDetail: {
             /** @enum {string} */
-            kind: "rollout" | "window";
-            /** @description 发布的工作负载名或时段名；时段名在看的人没有 notify.manage 时为空串，见 labelHidden */
+            kind: "rollout" | "window" | "cordon";
+            /** @description 发布的工作负载名、时段名或节点名；时段名在看的人没有 notify.manage 时为空串，见 labelHidden */
             label: string;
             /** @description 维护时段的名字没给（看的人没有 notify.manage）；没有这一项 = 给了 */
             labelHidden?: boolean;
             /**
-             * @description rollout_failed = 发布失败；still_down = 发布已完成 2 分钟还断着；deadline = 超过发布的期限还没完成；not_covered = 恢复之后又断了一次，这一次不在计划内；other_signal = 同一个对象又出了别的问题；cannot_tell = 到点了，读不到数据、确认不了有没有恢复；window_ended = 维护时段结束时还断着
+             * @description rollout_failed = 发布失败；still_down = 发布已完成 2 分钟还断着；deadline = 超过发布的期限还没完成；not_covered = 恢复之后又断了一次，这一次不在计划内；other_signal = 同一个对象又出了别的问题；cannot_tell = 到点了，读不到数据、确认不了有没有恢复；window_ended = 维护时段结束时还断着；node_not_back = 封锁着下线的节点满 15 分钟还没回来
              * @enum {string}
              */
-            reason: "rollout_failed" | "still_down" | "deadline" | "not_covered" | "other_signal" | "cannot_tell" | "window_ended";
+            reason: "rollout_failed" | "still_down" | "deadline" | "not_covered" | "other_signal" | "cannot_tell" | "window_ended" | "node_not_back";
         };
         /** @description 各筛选的个数；计划内的中断只数在 expected 里，其余各项都不含它们（转成正常故障的不算计划内） */
         AIOpsIncidentCounts: {
@@ -6154,7 +6154,7 @@ export interface components {
             position: number;
             enabled: boolean;
             clusterIds: string[];
-            sources: ("incident" | "heartbeat" | "k8s_event" | "probe")[];
+            sources: ("incident" | "heartbeat" | "telemetry" | "k8s_event" | "probe")[];
             /** @enum {string} */
             minSeverity: "low" | "medium" | "high" | "critical";
             /** @description 这些接收人的名字与类型（后端补上，页面直接显示）；已删除的不在这里 */
@@ -6189,7 +6189,7 @@ export interface components {
             name: string;
             enabled: boolean | null;
             clusterIds: string[];
-            sources: ("incident" | "heartbeat" | "k8s_event" | "probe")[];
+            sources: ("incident" | "heartbeat" | "telemetry" | "k8s_event" | "probe")[];
             /** @enum {string} */
             minSeverity: "low" | "medium" | "high" | "critical";
             receiverIds: number[];
@@ -7507,10 +7507,10 @@ export interface components {
             seconds: number;
         };
         /**
-         * @description baseline 和平时比；container 容器出问题；job_failed Job 失败；agent_offline Agent 失联；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
+         * @description baseline 和平时比；container 容器出问题；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
          * @enum {string}
          */
-        DetectorKey: "baseline" | "container" | "job_failed" | "agent_offline" | "platform_health" | "probe_unreachable" | "cert_expiring";
+        DetectorKey: "baseline" | "container" | "job_failed" | "agent_offline" | "telemetry_gap" | "platform_health" | "probe_unreachable" | "cert_expiring";
         /** @description 怎么判断（只读），每项只填自己用到的 */
         DetectorParams: {
             /** @description 和平时比：偏离超过几倍标准差 */
@@ -7531,10 +7531,14 @@ export interface components {
             recentCrashStableSeconds?: number;
             /** @description 容器出问题：这一次崩溃之前这么久里还崩过的（近期第二次起），不提前结束、照旧算满 recentCrashSeconds */
             recentCrashRepeatSeconds?: number;
-            /** @description Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算） */
+            /** @description Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算）；定时任务建的 Job 不按它，一直算到这个定时任务下一次成功 */
             jobFailedWindowSeconds?: number;
             /** @description Agent 失联：心跳超过这么久没更新 */
             offlineSeconds?: number;
+            /** @description 监控数据断了：最新一条数据旧到这么久才通知 */
+            telemetryGapSeconds?: number;
+            /** @description 监控数据断了：数据连着来满这么久才算恢复 */
+            telemetrySteadySeconds?: number;
             /** @description 从外面打不开：默认连续失败几次（每个入口可以单独改） */
             failAfter?: number;
             /** @description 从外面打不开：默认多久打一次 */
@@ -9671,7 +9675,7 @@ export interface components {
              * @description 哪一路：K8s 的取采集器类别名；apm_services 服务统计 / logs 日志概要 / runtime 运行时 / node_metrics 节点指标 / ingress_slo 入口 SLO
              * @enum {string}
              */
-            source: "pods" | "replicasets" | "events" | "jobs" | "nodes" | "services" | "ingresses" | "apm_services" | "logs" | "runtime" | "node_metrics" | "ingress_slo";
+            source: "pods" | "replicasets" | "events" | "jobs" | "cronjobs" | "nodes" | "services" | "ingresses" | "apm_services" | "logs" | "runtime" | "node_metrics" | "ingress_slo";
             /**
              * @description reused 这一轮沿用上一份 / not_collected 这一轮没采到
              * @enum {string}

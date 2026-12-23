@@ -1,6 +1,7 @@
 package cluster
 
 import (
+	"math"
 	"time"
 
 	model_v3 "AtlHyper/model_v3"
@@ -124,3 +125,14 @@ func (d *Deployment) IsHealthy() bool {
 }
 func (d *Deployment) IsUpdating() bool { return d.Summary.Updated < d.Summary.Replicas }
 func (d *Deployment) IsPaused() bool   { return d.Summary.Paused }
+
+// DefaultProgressDeadline 发布的期限没写时 K8s 的默认值；StatefulSet / DaemonSet 没有这一项，用同一个
+const DefaultProgressDeadline = 10 * time.Minute
+
+// ProgressDeadline 新 Pod 多久还没就绪算发布没有进展：spec.progressDeadlineSeconds；没写、或写成不设期限（int32 最大值）时按默认值
+func (d *Deployment) ProgressDeadline() time.Duration {
+	if s := d.Spec.ProgressDeadlineSeconds; s != nil && *s > 0 && *s != math.MaxInt32 {
+		return time.Duration(*s) * time.Second
+	}
+	return DefaultProgressDeadline
+}

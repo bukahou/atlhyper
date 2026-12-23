@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/expected"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 )
@@ -42,6 +43,8 @@ func (r stuckIncidentRepo) CreateIncident(ctx context.Context, inc *database.AIO
 }
 
 type stuckWindows struct{ *stuckStep }
+
+func (stuckWindows) Kind() string { return aiops.ExpectedKindWindow }
 
 func (j stuckWindows) Expect(_ context.Context, q aiops.InterruptionQuery) (*aiops.ExpectedInterruption, error) {
 	if q.ClusterID == "east" {
@@ -95,7 +98,7 @@ func TestSlowStep_OthersDoNotWait(t *testing.T) {
 			case "写事件库":
 				cfg.IncidentRepo = stuckIncidentRepo{db.AIOpsIncident, stuck}
 			case "读维护时段":
-				cfg.Expected = stuckWindows{stuck}
+				cfg.Expected = expected.Judges{stuckWindows{stuck}}
 			case "读发布记录":
 				cfg.Releases = stuckReleases{stuck}
 			}
