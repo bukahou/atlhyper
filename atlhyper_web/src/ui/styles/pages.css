@@ -637,7 +637,7 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 }
 
 /* ---------- 事件详情（/incidents/{id}）：主卡先说原因与怎么办，侧卡随滚动停住；时刻线、代码、侧卡的行与错误详情共用 .ed-* ---------- */
-.if-left{grid-column:span 8;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start} .if-main{overflow:hidden}
+.if-row{grid-column:1/-1;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px} .if-left{grid-column:span 8;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start} .if-main{overflow:hidden}
 .if-side{position:sticky;top:68px;max-height:calc(100vh - 84px);overflow-y:auto} body:has(.banner.conn) .if-side{top:107px;max-height:calc(100vh - 123px)}
 .if-line{display:block} .if-line + .if-line{margin-top:3px} .ed-link.if-wrap{white-space:normal}
 /* 原因 */
@@ -676,7 +676,7 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 .if-fold > summary::before{content:"›";flex:none;color:var(--fg3);transition:transform .15s} .if-fold[open] > summary::before{transform:rotate(90deg)} .if-fold > summary > span{min-width:0;font-weight:400;font-size:12.5px;color:var(--fg3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .if-fold-bd{padding-bottom:10px;scroll-margin-top:120px}
 .if-main{scroll-margin-top:68px}
 @media(max-width:1080px){
-  .if-left{display:contents} .if-main{grid-column:1/-1;order:1} .if-side{position:static;max-height:none;order:2} .if-after{grid-column:1/-1} .if-page > *,.if-after{order:3} .if-page > .ph,.if-page > .owner-bar{order:0} .if-page > .if-side{order:2}
+  .if-row,.if-left{display:contents} .if-main{grid-column:1/-1;order:1} .if-side{position:static;max-height:none;order:2} .if-after{grid-column:1/-1} .if-page > *,.if-after{order:3} .if-page > .ph,.if-page > .owner-bar{order:0}
 }
 @media(max-width:640px){
   .if-why{grid-template-columns:minmax(0,1fr);gap:0} :root:lang(ja) .if-why{grid-template-columns:minmax(0,1fr)} .if-why dd{margin-bottom:8px} .if-cols > section{border-left:0;border-top:1px solid var(--line)} .if-cols > section:first-child{border-top:0} .if-diff div{grid-template-columns:34px 16px minmax(max-content,1fr)} .if-diff i{padding-right:8px}

@@ -83,15 +83,18 @@ function IncidentBody({ id, x }: { id: string; x: IncidentDetail }) {
       <EvidenceGapsBar detail={x} now={now} />
       <IncidentRootBar detail={x} />
       {kind !== "planned" && <ExpectedBar detail={x} now={now} />}
-      <div className="if-left">
-        <BlockBoundary card="">
-          <MainCard x={x} kind={kind} investigation={investigation} chain={chain.data} now={now} />
+      {/* 单独一行：侧卡随滚动停住时只在这一行里，不压到下面各段 */}
+      <div className="if-row">
+        <div className="if-left">
+          <BlockBoundary card="">
+            <MainCard x={x} kind={kind} investigation={investigation} chain={chain.data} now={now} />
+          </BlockBoundary>
+          {short && timeline("if-after")}
+        </div>
+        <BlockBoundary card="ed-side if-side">
+          <SideCard x={x} chain={chain} now={now} />
         </BlockBoundary>
-        {short && timeline("if-after")}
       </div>
-      <BlockBoundary card="ed-side if-side">
-        <SideCard x={x} chain={chain} now={now} />
-      </BlockBoundary>
       <IncidentChainCard id={id} live={isActive(x.state) && !x.clearing} />
       {findings && <FoundCard f={findings} />}
       {!short && timeline("c12")}

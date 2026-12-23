@@ -39,6 +39,22 @@ test("事件详情：不用滚动就看得到原因与建议的写法", async ({
   await expect(page.getByText("LIMIT 50", { exact: false }).first()).toBeVisible();
 });
 
+test("事件详情：往下滚时侧卡停在主卡旁边，不盖住下面各段", async ({ page, app }) => {
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const side = page.locator("aside.if-side");
+  const below = page.locator("main.if-page > .card:not(.if-side)").filter({ visible: true });
+  expect(await below.count(), "主卡与侧卡下面还有别的段").toBeGreaterThan(0);
+  const bottom = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  for (let y = 0; y <= bottom; y += 200) {
+    await page.evaluate((top) => window.scrollTo(0, top), Math.min(y, bottom));
+    const card = (await side.boundingBox())!;
+    for (const box of await below.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))) {
+      const covered = Math.min(card.y + card.height, box.bottom) - Math.max(card.y, box.top);
+      expect(covered, `滚到 ${y} 时侧卡压住了下面一段`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
 test("事件详情：计划内的先说不是故障、为什么断，不摆调查结论", async ({ page, app, t }) => {
   await app.open(paths.incident(plannedIncident.id));
   await expect(page.getByText(t.ui.expected.tag, { exact: true }).first()).toBeVisible();
