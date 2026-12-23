@@ -38,16 +38,16 @@ func TestTopologyClientQuery_Shape(t *testing.T) {
 
 // 一行一组：数据库调用成数据库节点与边（错误率照旧按标了出错的），其余成调用一侧的边（失败不算调用方的问题）；
 // 同名服务在不同命名空间里各是一组；时间占比的分母是调用方自己服务端段的时长之和
-func TestFoldClientRows(t *testing.T) {
-	rows := []clientRow{
-		{service: "gateway", ns: "shop", peerHost: "checkout", peerPort: "8080", calls: 100, errAll: 30, failures: 20, p95Ms: 10004, durNs: 4e11},
-		{service: "gateway", ns: "pay", peerHost: "checkout", calls: 10, errAll: 0, failures: 0, p95Ms: 12, durNs: 1e8},
-		{service: "gateway", ns: "shop", dbSystem: "postgresql", dbName: "orders", calls: 50, errAll: 5, failures: 5, p95Ms: 3, p99Ms: 9, durNs: 1e8},
-		{service: "worker", ns: "jobs", peerService: "ledger", calls: 0},
+func TestFoldClientCalls(t *testing.T) {
+	rows := []apm.ClientCallGroup{
+		{ClientCallKey: apm.ClientCallKey{Service: "gateway", Namespace: "shop", PeerHost: "checkout", PeerPort: "8080"}, Calls: 100, ErrorSpans: 30, Failures: 20, P95Ms: 10004, DurationNs: 4e11},
+		{ClientCallKey: apm.ClientCallKey{Service: "gateway", Namespace: "pay", PeerHost: "checkout"}, Calls: 10, ErrorSpans: 0, Failures: 0, P95Ms: 12, DurationNs: 1e8},
+		{ClientCallKey: apm.ClientCallKey{Service: "gateway", Namespace: "shop", DBSystem: "postgresql", DBName: "orders"}, Calls: 50, ErrorSpans: 5, Failures: 5, P95Ms: 3, P99Ms: 9, DurationNs: 1e8},
+		{ClientCallKey: apm.ClientCallKey{Service: "worker", Namespace: "jobs", PeerService: "ledger"}, Calls: 0},
 	}
 	nodeSet := map[string]bool{"shop/gateway": true}
 	ownNs := map[string]float64{"shop/gateway": 8e11}
-	dbNodes, dbEdges, callers := foldClientRows(rows, nodeSet, ownNs, 100)
+	dbNodes, dbEdges, callers := apm.FoldClientCalls(rows, nodeSet, ownNs, 100)
 
 	want := []apm.CallerEdge{
 		{Namespace: "shop", Service: "gateway", PeerHost: "checkout", PeerPort: "8080", Calls: 100, Errors: 20, RPS: 1, P95Ms: 10004, DurationNs: 4e11, TimeSharePct: 50},
@@ -60,7 +60,7 @@ func TestFoldClientRows(t *testing.T) {
 		t.Errorf("数据库节点：%+v", dbNodes)
 	}
 	// 库名为空：节点 Id 照旧，显示名不带末尾的冒号
-	noName, _, _ := foldClientRows([]clientRow{{service: "gateway", ns: "shop", dbSystem: "redis", calls: 5, durNs: 1e6}}, nodeSet, ownNs, 100)
+	noName, _, _ := apm.FoldClientCalls([]apm.ClientCallGroup{{ClientCallKey: apm.ClientCallKey{Service: "gateway", Namespace: "shop", DBSystem: "redis"}, Calls: 5, DurationNs: 1e6}}, nodeSet, ownNs, 100)
 	if len(noName) != 1 || noName[0].Id != "redis:" || noName[0].Name != "redis" {
 		t.Errorf("库名为空的数据库节点：%+v", noName)
 	}
@@ -200,11 +200,11 @@ func TestGetTopology_ByEnvironment(t *testing.T) {
 	// 服务节点的行里有数组列（分位数），测试用的库造不出，Id 的拼法按 apm.ServiceNodeID 测；
 	// 这里测调用一侧：调用方带环境时，服务 → 数据库的边认得出拓扑里带环境的节点
 	nodeSet := map[string]bool{"shop/gateway@dev": true, "ops/legacy": true}
-	_, dbEdges, callers := foldClientRows([]clientRow{
-		{service: "gateway", ns: "shop", env: "dev", k8sNs: "shop-dev", dbSystem: "redis", dbName: "0", calls: 10, durNs: 1e7},
-		{service: "gateway", ns: "shop", env: "prod", k8sNs: "shop-prod", dbSystem: "redis", dbName: "0", calls: 5, durNs: 1e7},
-		{service: "legacy", ns: "ops", dbSystem: "redis", dbName: "0", calls: 1, durNs: 1e6},
-		{service: "gateway", ns: "shop", env: "dev", k8sNs: "shop-dev", peerHost: "checkout", calls: 3, durNs: 1e6},
+	_, dbEdges, callers := apm.FoldClientCalls([]apm.ClientCallGroup{
+		{ClientCallKey: apm.ClientCallKey{Service: "gateway", Namespace: "shop", Environment: "dev", K8sNamespace: "shop-dev", DBSystem: "redis", DBName: "0"}, Calls: 10, DurationNs: 1e7},
+		{ClientCallKey: apm.ClientCallKey{Service: "gateway", Namespace: "shop", Environment: "prod", K8sNamespace: "shop-prod", DBSystem: "redis", DBName: "0"}, Calls: 5, DurationNs: 1e7},
+		{ClientCallKey: apm.ClientCallKey{Service: "legacy", Namespace: "ops", DBSystem: "redis", DBName: "0"}, Calls: 1, DurationNs: 1e6},
+		{ClientCallKey: apm.ClientCallKey{Service: "gateway", Namespace: "shop", Environment: "dev", K8sNamespace: "shop-dev", PeerHost: "checkout"}, Calls: 3, DurationNs: 1e6},
 	}, nodeSet, map[string]float64{}, 100)
 	var sources []string
 	for _, e := range dbEdges {

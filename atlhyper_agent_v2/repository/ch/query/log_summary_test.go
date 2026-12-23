@@ -289,7 +289,7 @@ func mustExec(t *testing.T, db *sql.DB, stmt string) {
 func TestHistogramPoints(t *testing.T) {
 	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	t1 := t0.Add(time.Minute)
-	points, total, levels := histogramPoints([]log.HistogramBucket{
+	points, total, levels := log.HistogramPoints([]log.HistogramBucket{
 		{Timestamp: t1, Severity: "INFO", Count: 5},
 		{Timestamp: t0, Severity: "ERROR", Count: 2},
 		{Timestamp: t0, Severity: "WARNING", Count: 3},
@@ -302,7 +302,7 @@ func TestHistogramPoints(t *testing.T) {
 	if total != 12 || levels != (log.LevelCounts{Error: 3, Warn: 3, Info: 5, Other: 1}) {
 		t.Errorf("总数与各级别：%d %+v", total, levels)
 	}
-	if p, n, _ := histogramPoints(nil); p == nil || len(p) != 0 || n != 0 {
+	if p, n, _ := log.HistogramPoints(nil); p == nil || len(p) != 0 || n != 0 {
 		t.Errorf("没有桶时是空数组：%v %d", p, n)
 	}
 }

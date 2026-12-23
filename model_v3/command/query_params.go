@@ -89,7 +89,7 @@ const (
 )
 
 var (
-	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceServicesSeries, TraceEdgeSeries, TraceErrorGroups, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
+	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceServicesSeries, TraceEdgeSeries, TraceErrorGroups, TraceHourStats, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
 	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
 	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
 	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage, MetricsGetRuntime,

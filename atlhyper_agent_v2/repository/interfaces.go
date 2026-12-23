@@ -211,6 +211,8 @@ type ErrorGroupsQuery struct {
 	StepSeconds  int  // 分桶宽度；0 = 按时间范围自动定（约 60 个桶）
 	// EventTypesOnly 错误类型只认 span 事件、不认同一段日志记录里的（第 4 版的分法）：按拆之前那一种（异常类型为空）查次数时用
 	EventTypesOnly bool
+	// NoRequests 不查各服务的入口请求数（主控自己有）
+	NoRequests bool
 }
 
 // LogQueryOptions 日志查询选项

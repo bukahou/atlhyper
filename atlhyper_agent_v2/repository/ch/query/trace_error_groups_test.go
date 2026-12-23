@@ -66,10 +66,10 @@ func TestErrorGroupQueries_Bounded(t *testing.T) {
 func TestErrorGroupStep(t *testing.T) {
 	cases := map[time.Duration]int{15 * time.Minute: 60, time.Hour: 60, 6 * time.Hour: 300, 24 * time.Hour: 1800, 7 * 24 * time.Hour: 10800}
 	for w, want := range cases {
-		if got := errorGroupStep(w); got != want {
+		if got := apm.ErrorGroupStep(w); got != want {
 			t.Errorf("%s：%d，期望 %d", w, got, want)
 		}
-		if n := int(w / (time.Duration(errorGroupStep(w)) * time.Second)); n > 120 {
+		if n := int(w / (time.Duration(apm.ErrorGroupStep(w)) * time.Second)); n > 120 {
 			t.Errorf("%s：%d 个桶太多", w, n)
 		}
 	}

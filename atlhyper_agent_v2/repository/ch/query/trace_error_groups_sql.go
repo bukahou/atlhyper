@@ -10,20 +10,6 @@ import (
 	"AtlHyper/model_v3/apm"
 )
 
-// errorGroupStep 分桶的宽度：一个窗口大约 60 个桶
-func errorGroupStep(window time.Duration) int {
-	switch {
-	case window <= time.Hour:
-		return 60
-	case window <= 6*time.Hour:
-		return 300
-	case window <= 24*time.Hour:
-		return 1800
-	default:
-		return 3 * 3600
-	}
-}
-
 // errorKeyConds 按命名空间、环境、操作筛；Group 时再按类型（typeExpr）与对端精确到一种（对端可以是空串）
 func errorKeyConds(q repository.ErrorGroupsQuery, typeExpr string, conds []string, args []any) ([]string, []any) {
 	if q.Namespace != "" {

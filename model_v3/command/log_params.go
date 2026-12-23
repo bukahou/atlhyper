@@ -5,6 +5,8 @@ package command
 import (
 	"errors"
 	"fmt"
+
+	logmodel "AtlHyper/model_v3/log"
 )
 
 // QueryLogsParams query_logs 指令的参数
@@ -25,6 +27,8 @@ type QueryLogsParams struct {
 	Offset  int     `json:"offset,omitempty"`
 	// HiddenNamespaces 不查这些命名空间的日志（测试工具名单；与 Namespace 同一取法），总数与条目都不含它们；空 = 不排除
 	HiddenNamespaces []string `json:"hidden_namespaces,omitempty"`
+	// 以下只给 hour_stats 用
+	HourStatsParams
 }
 
 // ToParams 转成 Command.Params
@@ -32,8 +36,13 @@ func (p QueryLogsParams) ToParams() map[string]any { return toParams(p) }
 
 // Validate 子动作与取值范围
 func (p QueryLogsParams) Validate() error {
-	if p.SubAction != LogsList && p.SubAction != LogsHistogram {
+	switch {
+	case p.SubAction == LogsHourStats:
+		return p.HourStatsParams.validate(logHourParts, logmodel.HourPartCounts)
+	case p.SubAction != LogsList && p.SubAction != LogsHistogram:
 		return fmt.Errorf("未知的日志查询 sub_action: %q", p.SubAction)
+	case p.HourStatsParams.given():
+		return fmt.Errorf("parts / ranges / background 只给 %s", LogsHourStats)
 	}
 	if p.Env != nil && len(*p.Env) > maxIDLength {
 		return errors.New("env 不超过 128 个字符")

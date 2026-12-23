@@ -58,6 +58,10 @@ type QueryTracesParams struct {
 	// Entry = 没有智能体名的调用里这个服务最早那一段的名字
 	Agent string `json:"agent,omitempty"`
 	Entry string `json:"entry,omitempty"`
+	// NoRequests error_groups：不要各服务的入口请求数（主控自己有）；旧版 Agent 不认，照样带
+	NoRequests bool `json:"no_requests,omitempty"`
+	// 以下只给 hour_stats 用
+	HourStatsParams
 }
 
 // TraceStatusClasses 链路列表能按哪几类 HTTP 状态码查
@@ -114,6 +118,11 @@ func (p QueryTracesParams) Validate() error {
 	}
 	if err := p.TimeWindow.validate(); err != nil {
 		return err
+	}
+	if action == TraceHourStats {
+		return p.HourStatsParams.validate(traceHourParts, apm.HourPartCounts)
+	} else if p.HourStatsParams.given() {
+		return fmt.Errorf("parts / ranges / background 只给 %s", TraceHourStats)
 	}
 	if p.TZ != "" && (action != TraceGenAIUses || !tzName.MatchString(p.TZ)) {
 		return fmt.Errorf("tz 只给 %s、要是 IANA 时区名，收到 %q", TraceGenAIUses, p.TZ)
