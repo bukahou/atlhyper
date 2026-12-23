@@ -143,6 +143,7 @@ export function BriefHero({ query, tz }: { query: UseQueryResult<OverviewBrief>;
     clearing: [h.pill.clearing, h.pill.clearing],
     all_clear: [h.pill.calm, h.pill.calmNoSince],
     watch: [h.pill.watch, h.pill.watchNoSince],
+    learning: [h.pill.learning, h.pill.learning],
     unknown: [h.pill.unknown, h.pill.unknownNoSince],
   }[b.pill];
   const pill = since ? fill(withSince, { d: since }) : noSince;

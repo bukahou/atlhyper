@@ -15,7 +15,7 @@ const (
 	CodeEvidenceProbeUnverified = "evidence.probe_unverified" // {status, path}：有回应，但没人填过检查地址，不知道好不好
 	// CodeEvidenceProbeWindowUnverified {count, failed, unverified}：同 probe_window，其中有几次有回应但不知道好不好
 	CodeEvidenceProbeWindowUnverified = "evidence.probe_window_unverified"
-	CodeEvidenceProbeError            = "evidence.probe_error"  // {errorType}：dns / connect / tls / timeout / other
+	CodeEvidenceProbeError            = "evidence.probe_error"  // {errorType}：失败类别（model_v3/probe 的 Error*）
 	CodeEvidenceProbeDNS              = "evidence.probe_dns"    // 外部：域名解析
 	CodeEvidenceProbePhases           = "evidence.probe_phases" // 外部：最近一次的耗时分段
 	// CodeEvidenceCertPlainHTTP {}：这个入口只开了 80 端口，按 http 打，本来就没有证书

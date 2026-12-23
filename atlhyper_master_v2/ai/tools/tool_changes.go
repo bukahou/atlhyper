@@ -113,7 +113,7 @@ func listChanges(ctx context.Context, reader ChangesReader, snap *cluster.Cluste
 		if err != nil {
 			return "", fmt.Errorf("查询变更失败: %w", err)
 		}
-		return changesText("", minutes, out, anchor), nil
+		return changesText("", minutes, out, anchor) + recordedNote(out), nil
 	}
 	scope := resolveChangeScope(snap, p.Entity, hiddenOf(ctx))
 	own, err := listChangesOf(ctx, reader, q, scope.keys)
@@ -125,7 +125,7 @@ func listChanges(ctx context.Context, reader ChangesReader, snap *cluster.Cluste
 		b.WriteString(n + "\n")
 	}
 	if !scope.unrecorded {
-		b.WriteString(scopedChangesText(scope, minutes, own, anchor))
+		b.WriteString(scopedChangesText(scope, minutes, own, anchor) + recordedNote(own))
 		return b.String(), nil
 	}
 	if len(scope.keys) > 0 {
@@ -162,6 +162,7 @@ func listChangesOf(ctx context.Context, reader ChangesReader, q model.ChangeList
 		}
 		merged.Items = append(merged.Items, out.Items...)
 		merged.Total += out.Total
+		merged.RecordedSince = out.RecordedSince // 按集群记的，各对象都一样
 	}
 	sort.SliceStable(merged.Items, func(i, j int) bool { return merged.Items[i].At > merged.Items[j].At })
 	if len(merged.Items) > q.Limit {
@@ -205,6 +206,14 @@ func scopedChangesText(scope changeScope, minutes int, out *model.ChangeListResp
 		return fmt.Sprintf("%s最近 %d 分钟没有变更（查了 %s）", spaced(scope.subject), minutes, scope.checked)
 	}
 	return fmt.Sprintf("%s最近 %d 分钟没有变更", spaced(scope.subject), minutes)
+}
+
+// recordedNote 问的这段时间里才开始看这个集群时补一句：再往前没有记录不等于没有变更
+func recordedNote(out *model.ChangeListResponse) string {
+	if out.RecordedSince == nil {
+		return ""
+	}
+	return "\n（从 " + *out.RecordedSince + " 才开始看这个集群，再往前有没有变更不知道）"
 }
 
 // spaced 开头那句的对象后面接「最近…」：以全角括号结尾时不再加空格

@@ -22,6 +22,7 @@ import { FilterBar } from "@/ui/primitives/FilterBar";
 import { Btn, Chip } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { ChangeRow } from "@/ui/resources/ChangeRow";
+import { changesEmptyText } from "@/ui/resources/changes-empty";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
@@ -120,7 +121,7 @@ function ChangesBody({
         aside={<span>{fill(spanText, { from: shortDateTime(span[0], now), to: shortDateTime(span[1], now) })}</span>}
         className="c12"
       >
-        <QueryBlock query={query} requireCluster isEmpty={(d) => d.pages[0].rows.length === 0} empty={s.empty} onClearFilters={namespace || origin || kind ? () => { setNamespace(""); setOrigin(""); setKind(""); } : undefined}>
+        <QueryBlock query={query} requireCluster isEmpty={(d) => d.pages[0].rows.length === 0} empty={changesEmptyText(query.data?.pages[0], s.empty, t.ui.home.changes.emptySince)} onClearFilters={namespace || origin || kind ? () => { setNamespace(""); setOrigin(""); setKind(""); } : undefined}>
           {(d) => (
             <div className="chg-list">
               {d.pages.flatMap((p) => p.rows).map((row) => (

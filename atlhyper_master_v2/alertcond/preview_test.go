@@ -192,3 +192,26 @@ func TestNodeValue_DiskFullestMounted(t *testing.T) {
 		t.Errorf("没有已挂载分区时没有读数：%v", v)
 	}
 }
+
+// 历史没有 7 天那么长：带上最早的数据是什么时候；够长的、一个点都没有的不带
+func TestPreviewDataFrom(t *testing.T) {
+	now := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
+	at := func(ago time.Duration) sample { return sample{at: now.Add(-ago)} }
+	for name, tc := range map[string]struct {
+		series [][]sample
+		want   string
+	}{
+		"刚装好":         {[][]sample{{at(20 * time.Minute), at(10 * time.Minute)}, {at(5 * time.Minute)}}, "2026-01-10T11:40:00Z"},
+		"有一个对象够长":     {[][]sample{{at(20 * time.Minute)}, {at(7 * 24 * time.Hour)}}, ""},
+		"差几个小时不到 7 天": {[][]sample{{at(6*24*time.Hour + 20*time.Hour)}}, ""},
+		"一个点都没有":      {[][]sample{nil, {}}, ""},
+	} {
+		got := ""
+		if from := previewDataFrom(tc.series, now); from != nil {
+			got = *from
+		}
+		if got != tc.want {
+			t.Errorf("%s：%q，应为 %q", name, got, tc.want)
+		}
+	}
+}

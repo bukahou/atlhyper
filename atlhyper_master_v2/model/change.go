@@ -35,6 +35,8 @@ type ChangeListResponse struct {
 	NextOffset *int
 	// Filters 可以筛的种类与来源
 	Filters ChangeFilters
+	// RecordedSince 从这一刻才开始记这个集群的变更，落在问的这段时间里时才有：再往前没在看，不能说成「没有变更」
+	RecordedSince *string
 }
 
 // ChangeRowsResponse GET /api/v2/changes：一次发布的几个组件合成一行
@@ -45,6 +47,8 @@ type ChangeRowsResponse struct {
 	NextOffset *int `json:"nextOffset"`
 	// Filters 可以筛的种类与来源（页面的可选项）
 	Filters ChangeFilters `json:"filters"`
+	// RecordedSince 从这一刻（RFC 3339）才开始记，落在这一页的时间窗里时才有；再往前没在看，不知道有没有变更
+	RecordedSince *string `json:"recordedSince,omitempty"`
 	// Window 这一页取的哪段时间（没给时间窗时是默认的最近 24 小时；按对象看时是整个保留期）
 	Window DataWindow `json:"window"`
 }

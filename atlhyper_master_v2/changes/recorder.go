@@ -37,6 +37,10 @@ type ChangeRecorder struct {
 	// boots 可选：按开机编号 / 内核比出节点重启（node_boot.go）
 	boots database.NodeBootRepository
 
+	// watch 可选：第一次收到一个集群的快照时记下「从这时开始看」；noted 已经记过（或已在库里）的集群
+	watch WatchStarter
+	noted map[string]bool
+
 	mu         sync.Mutex
 	prev       map[string]snapshotState
 	bootStates map[string]*nodeBootState
@@ -53,6 +57,7 @@ func NewChangeRecorder(source SnapshotSource, repo database.ChangeEventRepositor
 		newID:  func() string { return uuid.New().String() },
 		prev:   map[string]snapshotState{},
 
+		noted:      map[string]bool{},
 		bootStates: map[string]*nodeBootState{},
 		reboots:    map[string][]aiops.NodeReboot{},
 		nicDrops:   map[string]nicDropCursors{},
@@ -63,6 +68,34 @@ func NewChangeRecorder(source SnapshotSource, repo database.ChangeEventRepositor
 func (r *ChangeRecorder) WithCommands(f CommandFinder) *ChangeRecorder {
 	r.commands = f
 	return r
+}
+
+// WatchStarter 记下从什么时候开始看一个集群；已经记过的不动（database.ClusterWatchRepository 满足）
+type WatchStarter interface {
+	Start(ctx context.Context, clusterID string, at time.Time) error
+}
+
+// WithWatchStart 第一次收到一个集群的快照时记下「从这时开始看」
+func (r *ChangeRecorder) WithWatchStart(w WatchStarter) *ChangeRecorder {
+	r.watch = w
+	return r
+}
+
+// noteWatchStart 每个集群成功一次就不再写；没写成的下一份快照再试
+func (r *ChangeRecorder) noteWatchStart(ctx context.Context, clusterID string) {
+	r.mu.Lock()
+	noted := r.watch == nil || r.noted[clusterID]
+	r.mu.Unlock()
+	if noted {
+		return
+	}
+	if err := r.watch.Start(ctx, clusterID, r.now()); err != nil {
+		log.Warn("记开始看这个集群的时刻失败，下一份快照再试", "cluster", clusterID, "err", err)
+		return
+	}
+	r.mu.Lock()
+	r.noted[clusterID] = true
+	r.mu.Unlock()
 }
 
 // WithReleaseBaselines 发布那一刻记下工作负载背后各服务平时的范围（发布前后的对比之后一直拿它判）
@@ -111,6 +144,7 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
 	defer cancel()
+	r.noteWatchStart(ctx, clusterID)
 	// 节点重启按落库的上一次比：主控启动后的第一份也比得出（不当基线）
 	if reboots := r.observeNodeBoots(ctx, clusterID, snap); len(reboots) > 0 {
 		if err := r.repo.InsertBatch(ctx, reboots); err != nil {

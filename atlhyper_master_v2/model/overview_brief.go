@@ -16,6 +16,7 @@ const (
 	BriefPillClearing = "clearing"  // 最早那起事件的风险已回落，正在确认（保持够了才进入恢复观察）
 	BriefPillAllClear = "all_clear" // 没有事件，也没有异常信号、入口都达标：一切正常
 	BriefPillWatch    = "watch"     // 没有事件，但有异常信号或有入口没达标
+	BriefPillLearning = "learning"  // 没发现问题，但刚开始看这个集群，各项平时的水平还在学：不说一切正常
 	BriefPillUnknown  = "unknown"   // 读不到事件汇总：不知道有没有事件
 )
 
@@ -76,8 +77,8 @@ type BriefKPI struct {
 	Value *float64 `json:"value"`
 	// ValueWindow 这个数按什么时间算：入口的三个数是最近 slo.IngressRecentWindow（到最后一分钟的末尾），风险分是现在的读数（0 分钟）
 	ValueWindow DataWindow `json:"valueWindow"`
-	Unit  string   `json:"unit"` // rps / percent / ms / score
-	Tone  Tone     `json:"tone"`
+	Unit        string     `json:"unit"` // rps / percent / ms / score
+	Tone        Tone       `json:"tone"`
 	// Note 数下面那句（平稳 / 升高 / 被谁拉高……）
 	Note Phrase `json:"note"`
 	// Series 与 OverviewBrief.Minutes 一一对应，缺的为 null

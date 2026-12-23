@@ -65,6 +65,7 @@ func (s *Service) Preview(ctx context.Context, in model.ConditionInput) (*model.
 		return nil, err
 	}
 	out.Supported = true
+	out.DataFrom = previewDataFrom(series, s.now())
 	steps, fires := replay(series, in.Metric, in.Op, *in.Threshold, *in.ForSeconds)
 	out.EvaluatedPoints, out.StepSeconds, out.FireCount = steps.points, steps.seconds, len(fires)
 	if len(fires) > model.MaxPreviewFires {
@@ -147,9 +148,6 @@ func (s *Service) history(ctx context.Context, in model.ConditionInput) ([][]sam
 	}
 	return nil, nil
 }
-
-// previewVolumeStep 存储卷回放每格多长（用量变得慢；7 天 336 格，命名空间里所有 PVC 时最多 20 个）
-const previewVolumeStep = 30 * time.Minute
 
 // previewProbeBucket 探测回放每格多长（7 天 336 格，在探测一次能取的格数以内）
 const previewProbeBucket = 30 * time.Minute

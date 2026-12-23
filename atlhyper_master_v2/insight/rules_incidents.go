@@ -35,6 +35,8 @@ func incidentsInsight(o *model.IncidentsOverview) *model.Insight {
 		out.Tone = model.ToneCrit
 		out.Headline = model.NewPhrase(CodeIncidentsActive, map[string]any{"count": o.Active, "subject": o.ActiveFirst.SubjectName})
 		out.Detail, out.Actions = activeIncidentLines(o)
+	case o.Last7d == 0 && o.WatchedSince != nil:
+		out.Headline = model.NewPhrase(CodeIncidentsQuietSince, map[string]any{"at": *o.WatchedSince})
 	case o.Last7d == 0:
 		out.Headline = model.NewPhrase(CodeIncidentsQuietWeek, nil)
 	case o.MTTR.Lost > 0:

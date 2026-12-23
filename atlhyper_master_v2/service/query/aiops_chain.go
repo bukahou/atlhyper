@@ -211,6 +211,11 @@ func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChai
 		}
 	}
 	chain.WithChanges(c, resp.Items, rootOnset, detail.StartedAt, rootNS, q.startedAt, related, chain.SubjectKeys(detail.Subject, snap))
+	if resp.RecordedSince != nil {
+		if watched, err := time.Parse(time.RFC3339, *resp.RecordedSince); err == nil {
+			chain.WithRecordingStart(c, watched, q.startedAt)
+		}
+	}
 	chain.WithUnrecordedOwners(c, snap)
 	chain.WithEntryPath(c, entryReasons)
 }

@@ -230,18 +230,15 @@ type ConditionPreview struct {
 	StepSeconds     int `json:"stepSeconds"`
 	// DaysBack 回放多少天
 	DaysBack int `json:"daysBack"`
+	// DataFrom 历史没有这么多天时，最早的数据是什么时候（RFC 3339）：只回放了从那时起的，不能说成「过去这几天一次都不会触发」。
+	// 够长、或一个点都没有（EvaluatedPoints 为 0）时没有
+	DataFrom *string `json:"dataFrom,omitempty"`
 }
 
 // 回放不了的原因
 const (
 	PreviewNoPodHistory  = "pod_history"  // Pod 的历史要等采集器加上 kubelet 统计
 	PreviewNoCertHistory = "cert_history" // 证书剩余天数只有最新一次，没有历史
-)
-
-// 回放的天数与列出的触发条数上限
-const (
-	PreviewDays     = 7
-	MaxPreviewFires = 20
 )
 
 // ConditionInput 新建 / 修改的请求体（线的单位由指标决定，不由请求给）

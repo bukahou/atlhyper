@@ -34,7 +34,7 @@ export const sloJa: typeof sloZh = {
     availability: "可用性 · {target}",
     p95: "P95 · {target}",
     budget: "エラーバジェット残り · {target}",
-    empty: "外部向けの入口のデータはまだありません。",
+    empty: "外部向けの入口のリクエストデータがありません。今のところ Cilium の Gateway API からだけ取得でき、インストール時の初期設定では取得しません（collector.scrape.ciliumEnvoy）。ほかのゲートウェイにはまだ対応しておらず、外部からの確認結果だけが見られます。",
   },
   budgetExhausted: "使い切り",
   tooEarly: "データ不足",
@@ -140,7 +140,7 @@ export const sloJa: typeof sloZh = {
     noCertHTTPTitle: "この入口は http のみで、暗号化されていません",
     noData: "まだ結果がありません",
     failures: "{n} 回連続で失敗",
-    errors: { dns: "名前解決に失敗", connect: "接続できない", tls: "TLS ハンドシェイクに失敗", timeout: "タイムアウト", other: "エラー" },
+    errors: { dns: "名前解決に失敗", connect: "接続できない", tls: "TLS ハンドシェイクに失敗", cert_untrusted: "証明書が信頼されていない（自己署名または独自の認証局。ブラウザでは先に警告が出ます）", cert_expired: "証明書の期限切れ、または有効期間前", cert_name: "証明書とドメインが一致しない", timeout: "タイムアウト", other: "エラー" },
     status: "ステータスコード {code}",
     lastFailure: {
       title: "{window}で最後に開けなかった回：{at}",

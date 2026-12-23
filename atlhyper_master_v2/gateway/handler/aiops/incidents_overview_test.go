@@ -44,6 +44,10 @@ func TestIncidentsOverview_Responses(t *testing.T) {
 		"缺 cluster_id": {"", full, http.StatusBadRequest},
 		"AIOps 没开":     {"cluster_id=c1", nil, http.StatusNotFound},
 	} {
+		if c.out != nil {
+			since := "2026-01-09T10:00:00Z"
+			c.out.WatchedSince = &since
+		}
 		stub := &overviewStub{out: c.out}
 		rec := httptest.NewRecorder()
 		NewAIOpsIncidentHandler(stub).Overview(rec, httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/overview?"+c.query, nil))
