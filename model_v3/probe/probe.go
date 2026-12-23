@@ -140,9 +140,13 @@ type TargetsResponse struct {
 const (
 	ErrorDNS     = "dns"
 	ErrorConnect = "connect"
-	ErrorTLS     = "tls"
-	ErrorTimeout = "timeout"
-	ErrorOther   = "other"
+	ErrorTLS     = "tls" // 加密握手没成，不是（或分不出是）下面三种证书问题；改版前的 Agent 三种都记成它
+	// 握手只因为证书校验不过而没成：证书不受信任（自签、私有 CA）、过期（或还没生效）、与域名对不上。用浏览器打开会先看到警告
+	ErrorCertUntrusted = "cert_untrusted"
+	ErrorCertExpired   = "cert_expired"
+	ErrorCertName      = "cert_name"
+	ErrorTimeout       = "timeout"
+	ErrorOther         = "other"
 )
 
 // 用哪种方式打开的

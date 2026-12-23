@@ -147,7 +147,7 @@ export const sloZh = {
     noCertHTTPTitle: "这个入口只开了 http，没有加密",
     noData: "还没有结果",
     failures: "连续失败 {n} 次",
-    errors: { dns: "域名解析失败", connect: "连不上", tls: "加密握手失败", timeout: "超时", other: "出错" } satisfies Record<Exclude<Schemas["ProbeLast"]["errorType"], "">, string> as Record<Exclude<Schemas["ProbeLast"]["errorType"], "">, string>,
+    errors: { dns: "域名解析失败", connect: "连不上", tls: "加密握手失败", cert_untrusted: "证书不受信任（自签或私有 CA，用浏览器打开会先看到警告）", cert_expired: "证书过期，或还没生效", cert_name: "证书与域名对不上", timeout: "超时", other: "出错" } satisfies Record<Exclude<Schemas["ProbeLast"]["errorType"], "">, string> as Record<Exclude<Schemas["ProbeLast"]["errorType"], "">, string>,
     status: "状态码 {code}",
     lastFailure: {
       title: "{window}里最近一次没打开：{at}",

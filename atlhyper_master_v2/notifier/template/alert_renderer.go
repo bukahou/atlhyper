@@ -297,6 +297,12 @@ func probeErrorText(code string) string {
 		return "连不上"
 	case probe.ErrorTLS:
 		return "加密握手失败（证书有问题）"
+	case probe.ErrorCertUntrusted:
+		return "证书不受信任（自签或私有 CA；用浏览器打开会先看到警告）"
+	case probe.ErrorCertExpired:
+		return "证书过期，或还没生效"
+	case probe.ErrorCertName:
+		return "证书与域名对不上"
 	case probe.ErrorTimeout:
 		return "超时"
 	case probe.ErrorOther:

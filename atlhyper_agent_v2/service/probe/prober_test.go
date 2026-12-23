@@ -65,7 +65,7 @@ func TestProbe_UntrustedCertificate(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	defer srv.Close()
 	r := newHTTPProber(5*time.Second, nil).Probe(context.Background(), probe.SchemeHTTPS, hostOf(t, srv), "/")
-	if r.ErrorType != probe.ErrorTLS || r.StatusCode != 0 {
+	if r.ErrorType != probe.ErrorCertUntrusted || r.StatusCode != 0 {
 		t.Errorf("证书不受信：%+v", r)
 	}
 	// 换上校验不过的证书时，记的是这次对方出示的证书（不记它，库里取到的就是以前那张校验过的）
@@ -96,7 +96,10 @@ func TestClassify(t *testing.T) {
 		want string
 	}{
 		{"域名解析", &url.Error{Err: &net.OpError{Op: "dial", Err: &net.DNSError{Err: "no such host", IsNotFound: true}}}, marks{}, probe.ErrorDNS},
-		{"证书", &url.Error{Err: x509.UnknownAuthorityError{}}, marks{}, probe.ErrorTLS},
+		{"证书不受信任", &url.Error{Err: &tls.CertificateVerificationError{Err: x509.UnknownAuthorityError{}}}, marks{}, probe.ErrorCertUntrusted},
+		{"证书过期", &url.Error{Err: &tls.CertificateVerificationError{Err: x509.CertificateInvalidError{Reason: x509.Expired}}}, marks{}, probe.ErrorCertExpired},
+		{"证书与域名对不上", &url.Error{Err: &tls.CertificateVerificationError{Err: x509.HostnameError{}}}, marks{}, probe.ErrorCertName},
+		{"证书别的不合格", &url.Error{Err: &tls.CertificateVerificationError{Err: x509.CertificateInvalidError{Reason: x509.NotAuthorizedToSign}}}, marks{}, probe.ErrorTLS},
 		{"超时", context.DeadlineExceeded, marks{}, probe.ErrorTimeout},
 		{"拨号", &net.OpError{Op: "dial", Err: errors.New("refused")}, marks{}, probe.ErrorConnect},
 		{"认不出类型时按走到哪一段：握手没完成", errors.New("eof"), marks{tlsStart: now}, probe.ErrorTLS},

@@ -7591,7 +7591,7 @@ export interface components {
             /** @description 没收到回应为 0 */
             statusCode: number;
             /** @enum {string} */
-            errorType: "" | "dns" | "connect" | "tls" | "timeout" | "other";
+            errorType: "" | "dns" | "connect" | "tls" | "cert_untrusted" | "cert_expired" | "cert_name" | "timeout" | "other";
             phasesMs: components["schemas"]["ProbePhases"];
             totalMs: number;
         };
@@ -7637,7 +7637,7 @@ export interface components {
             /** @description 没收到回应为 0 */
             statusCode: number;
             /** @enum {string} */
-            errorType: "" | "dns" | "connect" | "tls" | "timeout" | "other";
+            errorType: "" | "dns" | "connect" | "tls" | "cert_untrusted" | "cert_expired" | "cert_name" | "timeout" | "other";
             /** @description 收到回应且记下了回应头时给；没收到回应、或改版前的 Agent 探测的为 null（不知道） */
             responder: components["schemas"]["ProbeResponder"] | null;
         };
