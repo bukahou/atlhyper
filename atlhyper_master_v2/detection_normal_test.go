@@ -1,10 +1,6 @@
 package atlhyper_master_v2
 
-import (
-	"time"
-
-	"AtlHyper/atlhyper_master_v2/database"
-)
+import "time"
 
 // 不该报的情形：集群里天天发生的事
 
@@ -107,9 +103,7 @@ var normalScenes = []detectionScenario{
 	{
 		name: "维护时段里的中断", group: groupNormal, // 开了只算计划内：不通知
 		play: func(p *detectionPlay) {
-			begins, ends := p.broke.UTC(), p.broke.UTC().Add(40*time.Minute)
-			p.must(p.db.MaintenanceWindows.Create(p.t.Context(), &database.MaintenanceWindow{Name: "升级", ClusterID: p.c.id, Namespace: "shop", Kind: database.MaintenanceOnce,
-				StartsAt: &begins, EndsAt: &ends, TimeZone: "UTC", Enabled: true, CreatedBy: "alice"}, 100))
+			p.maintain("shop", 40*time.Minute)
 			p.live(2 * time.Minute)
 			a := p.w.app("cart")
 			a.everyPod(func(before podLife) podLife { return losesReady(time.Now(), before) })

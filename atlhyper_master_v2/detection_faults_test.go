@@ -19,7 +19,7 @@ func onApp(ns, name string) []string {
 var podFaults = []detectionScenario{
 	{
 		name: "内存超限，反复重启", group: groupFault,
-		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, notices: 3, recovers: true},
+		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, toldWithin: 10 * time.Minute, notices: 3, recovers: true},
 		play: func(p *detectionPlay) {
 			a := p.w.app("checkout")
 			for i, pod := range a.pods {
@@ -34,7 +34,7 @@ var podFaults = []detectionScenario{
 	{
 		name: "新版本一起来就退出，旧的已经停了", group: groupFault,
 		world: func(w *sceneWorld) { w.app("cart").recreate = true },
-		want:  detectionAnswer{on: onApp("shop", "cart"), within: 5 * time.Minute, tell: true, notices: 3, recovers: true},
+		want:  detectionAnswer{on: onApp("shop", "cart"), within: 5 * time.Minute, tell: true, toldWithin: 5 * time.Minute, notices: 3, recovers: true},
 		play: func(p *detectionPlay) {
 			a := p.w.app("cart")
 			a.release(p.broke, func(created time.Time) podLife {
@@ -48,7 +48,7 @@ var podFaults = []detectionScenario{
 	},
 	{
 		name: "新建的工作负载拉不到镜像", group: groupFault,
-		want: detectionAnswer{on: onApp("shop", "coupon"), within: 15 * time.Minute, tell: true, notices: 3, recovers: true},
+		want: detectionAnswer{on: onApp("shop", "coupon"), within: 15 * time.Minute, tell: true, toldWithin: 20 * time.Minute, notices: 3, recovers: true},
 		play: func(p *detectionPlay) {
 			a := p.w.create(&sceneApp{ns: "shop", name: "coupon", want: 1, newPod: neverPulls}, p.broke)
 			p.live(15 * time.Minute)
@@ -61,7 +61,7 @@ var podFaults = []detectionScenario{
 	},
 	{
 		name: "就绪探测一直不过，一个能用的副本都没有", group: groupFault,
-		want: detectionAnswer{on: onApp("shop", "orders"), also: callersOfOrders, within: 5 * time.Minute, tell: true, notices: 3, recovers: true},
+		want: detectionAnswer{on: onApp("shop", "orders"), also: callersOfOrders, within: 5 * time.Minute, tell: true, toldWithin: 5 * time.Minute, notices: 3, recovers: true},
 		play: func(p *detectionPlay) {
 			a := p.w.app("orders")
 			a.everyPod(func(before podLife) podLife { return losesReady(p.broke, before) })
@@ -73,7 +73,7 @@ var podFaults = []detectionScenario{
 	},
 	{
 		name: "发布卡住，旧副本还在接请求", group: groupFault,
-		want: detectionAnswer{on: onApp("shop", "catalog"), within: 15 * time.Minute, tell: true, notices: 3, recovers: true},
+		want: detectionAnswer{on: onApp("shop", "catalog"), within: 15 * time.Minute, tell: true, toldWithin: 20 * time.Minute, notices: 3, recovers: true},
 		play: func(p *detectionPlay) {
 			a := p.w.app("catalog")
 			a.release(p.broke, func(created time.Time) podLife {
@@ -89,7 +89,7 @@ var podFaults = []detectionScenario{
 	{
 		name: "节点失联二十五分钟", group: groupFault,
 		want: detectionAnswer{on: []string{"_cluster/node/node-2"}, also: append(append(onApp("shop", "cart"), onApp("shop", "orders")...), append(onApp("shop", "catalog"), callersOfOrders...)...),
-			within: 5 * time.Minute, tell: true, notices: 3, recovers: true},
+			within: 5 * time.Minute, tell: true, toldWithin: 5 * time.Minute, notices: 3, recovers: true},
 		play: func(p *detectionPlay) {
 			n := p.w.node("node-2")
 			n.lostAt = p.broke
@@ -112,7 +112,7 @@ var podFaults = []detectionScenario{
 	},
 	{
 		name: "新建的 StatefulSet 卷一直绑不上", group: groupFault,
-		want: detectionAnswer{on: []string{"ops/statefulset/queue", "ops/service/queue"}, within: 15 * time.Minute, tell: true, notices: 2},
+		want: detectionAnswer{on: []string{"ops/statefulset/queue", "ops/service/queue"}, within: 15 * time.Minute, tell: true, toldWithin: 20 * time.Minute, notices: 2},
 		play: func(p *detectionPlay) {
 			p.w.create(&sceneApp{ns: "ops", name: "queue", want: 1, stateful: true, newPod: func(created time.Time) podLife { return waitsForVolume(created, 0, 0) }}, p.broke)
 			p.live(20 * time.Minute)
@@ -130,7 +130,7 @@ var podFaults = []detectionScenario{
 			w.crons = append(w.crons, backup)
 		},
 		// 下一次跑成之前都不算好：备份就是没有
-		want: detectionAnswer{on: []string{"ops/cronjob/backup"}, within: 5 * time.Minute, tell: true, notices: 2},
+		want: detectionAnswer{on: []string{"ops/cronjob/backup"}, within: 5 * time.Minute, tell: true, toldWithin: 20 * time.Minute, notices: 2},
 		play: func(p *detectionPlay) {
 			p.w.crons[0].runs = append(p.w.crons[0].runs, sceneRun{start: p.broke.Add(-5 * time.Minute), finish: p.broke, failed: true})
 			p.live(15 * time.Minute)
@@ -142,7 +142,7 @@ var podFaults = []detectionScenario{
 var trafficFaults = []detectionScenario{
 	{
 		name: "错误率突然升到两成", group: groupFault,
-		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, notices: 3, recovers: true},
+		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, toldWithin: 10 * time.Minute, notices: 3, recovers: true},
 		play: func(p *detectionPlay) {
 			p.w.app("checkout").fails = steps(p.broke, 0.002, 0.2)
 			p.live(15 * time.Minute)
@@ -152,7 +152,7 @@ var trafficFaults = []detectionScenario{
 	},
 	{
 		name: "错误率从千分之二升到百分之三，停在那里", group: groupFault,
-		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 30 * time.Minute, tell: true, notices: 3, recovers: true},
+		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 30 * time.Minute, tell: true, toldWithin: 35 * time.Minute, notices: 3, recovers: true},
 		play: func(p *detectionPlay) {
 			p.w.app("checkout").fails = steps(p.broke, 0.002, 0.03)
 			p.live(10 * time.Minute)
@@ -163,7 +163,7 @@ var trafficFaults = []detectionScenario{
 	},
 	{
 		name: "一小时里错误率慢慢升到百分之八", group: groupFault,
-		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 40 * time.Minute, tell: true, notices: 3, recovers: true},
+		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 40 * time.Minute, tell: true, toldWithin: 45 * time.Minute, notices: 3, recovers: true},
 		play: func(p *detectionPlay) {
 			p.w.app("checkout").fails = climbs(p.broke, time.Hour, 0.002, 0.08)
 			p.steady(75 * time.Minute)
@@ -173,7 +173,7 @@ var trafficFaults = []detectionScenario{
 	},
 	{
 		name: "延迟突然翻倍，一直不降", group: groupFault,
-		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 15 * time.Minute, tell: true, notices: 3, recovers: true},
+		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 15 * time.Minute, tell: true, toldWithin: 20 * time.Minute, notices: 3, recovers: true},
 		play: func(p *detectionPlay) {
 			p.w.app("checkout").slower = steps(p.broke, 1, 2)
 			p.live(15 * time.Minute)
@@ -184,7 +184,7 @@ var trafficFaults = []detectionScenario{
 	},
 	{
 		name: "一小时里延迟慢慢变成三倍", group: groupFault,
-		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 75 * time.Minute, tell: true, notices: 3, recovers: true},
+		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 75 * time.Minute, tell: true, toldWithin: 80 * time.Minute, notices: 3, recovers: true},
 		play: func(p *detectionPlay) {
 			p.w.app("checkout").slower = climbs(p.broke, time.Hour, 1, 3)
 			p.steady(90 * time.Minute)
@@ -194,7 +194,7 @@ var trafficFaults = []detectionScenario{
 	},
 	{
 		name: "请求量突然归零，Pod 都好着", group: groupFault,
-		want: detectionAnswer{on: onApp("shop", "cart"), within: 10 * time.Minute, tell: true, notices: 3, recovers: true},
+		want: detectionAnswer{on: onApp("shop", "cart"), within: 10 * time.Minute, tell: true, toldWithin: 15 * time.Minute, notices: 3, recovers: true},
 		play: func(p *detectionPlay) {
 			p.w.app("cart").rate = steps(p.broke, 1, 0)
 			p.live(15 * time.Minute)
@@ -205,7 +205,7 @@ var trafficFaults = []detectionScenario{
 	},
 	{
 		name: "错误日志突增，请求没失败", group: groupFault,
-		want: detectionAnswer{on: append(onApp("shop", "catalog"), "_cluster/logs/global"), within: 15 * time.Minute, tell: true, notices: 3, recovers: true},
+		want: detectionAnswer{on: append(onApp("shop", "catalog"), "_cluster/logs/global"), within: 15 * time.Minute, tell: true, toldWithin: 20 * time.Minute, notices: 3, recovers: true},
 		play: func(p *detectionPlay) {
 			p.w.app("catalog").logErrors = steps(p.broke, 0, 1) // 5 分钟约 300 条，平时 1 条
 			p.live(15 * time.Minute)
@@ -218,7 +218,7 @@ var trafficFaults = []detectionScenario{
 		name: "内存一天里慢慢涨到上限", group: groupFault,
 		world: func(w *sceneWorld) { w.keep("checkout", "orders") },
 		// 撞上限、被系统终止之前就该知道
-		want: detectionAnswer{on: onApp("shop", "orders"), also: callersOfOrders, within: 24 * time.Hour, tell: true, notices: 4, recovers: true},
+		want: detectionAnswer{on: onApp("shop", "orders"), also: callersOfOrders, within: 24 * time.Hour, tell: true, toldWithin: (24*60 + 5) * time.Minute, notices: 4, recovers: true},
 		play: func(p *detectionPlay) {
 			a, full := p.w.app("orders"), p.broke.Add(24*time.Hour)
 			p.healed = full.Add(time.Minute)

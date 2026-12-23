@@ -14,6 +14,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/probe"
 )
@@ -25,7 +26,13 @@ type detectionPlay struct {
 	c *flowCluster
 	// broke 从什么时候起出事；healed 什么时候修好（零 = 一直没好）
 	broke, healed time.Time
+	// second 另一件不相干的事什么时候出的（零 = 与第一件同时）；fine 中间好过的几段（坏一阵好一阵的）
+	second time.Time
+	fine   []flowSpan
 }
+
+// flowSpan 一段时间 [from, to)
+type flowSpan struct{ from, to time.Time }
 
 const (
 	liveStep = 10 * time.Second // 出事前后照 Agent 默认的 10 秒一份
@@ -37,6 +44,8 @@ const (
 	// usualBefore 出事之前放多久平时：服务的读数 30 秒一个，学满 100 个要 50 分钟；最后一段按 10 秒一份，基线记的是最近几十个点
 	usualBefore = 75 * time.Minute
 	usualLive   = 10 * time.Minute
+	// shortUsual 短一些的平时：刚够学满，最后 5 分钟按 10 秒一份
+	shortUsual = time.Hour
 )
 
 // playDetection 放一个情形：先把平时放够（基线学满），再出事
@@ -59,13 +68,21 @@ func playDetection(t *testing.T, sc detectionScenario) (out detectionOutcome) {
 		if !slices.ContainsFunc(w.apps, func(a *sceneApp) bool { return a.host != "" }) {
 			p.conditions.Stop() // 没有对外的域名，自带的探测检测没有东西可判
 		}
-		p.c = &flowCluster{id: "east", run: "run-1", born: w.born, extra: w.attach}
+		p.c = &flowCluster{id: "east", run: "run-1", born: w.born, extra: func(snap *cluster.ClusterSnapshot, now time.Time) {
+			p.noteRisks(now)
+			w.attach(snap, now)
+		}}
 		p.clusters = []*flowCluster{p.c}
-		if sc.usual > usualBefore {
-			p.coarse(sc.usual - usualBefore)
+		if sc.usual > 0 && sc.usual < usualBefore {
+			p.steady(sc.usual - usualLive/2)
+			p.live(usualLive / 2)
+		} else {
+			if sc.usual > usualBefore {
+				p.coarse(sc.usual - usualBefore)
+			}
+			p.steady(usualBefore - usualLive)
+			p.live(usualLive)
 		}
-		p.steady(usualBefore - usualLive)
-		p.live(usualLive)
 		p.broke = time.Now()
 		sc.play(p)
 		out = p.outcome()
@@ -108,9 +125,9 @@ func (p *detectionPlay) coarse(d time.Duration) {
 
 // heal 修好了：各工作负载回到平时的样子
 func (p *detectionPlay) heal() {
-	p.healed = time.Now()
+	p.healed, p.w.cutOff = time.Now(), nil
 	for _, a := range p.w.apps {
-		a.rate, a.slower, a.fails, a.logErrors, a.heap = nil, nil, nil, nil, nil
+		a.rate, a.slower, a.fails, a.logErrors, a.heap, a.oneSlow, a.usage = nil, nil, nil, nil, nil, nil, nil
 	}
 }
 
@@ -174,6 +191,10 @@ type openedIncident struct {
 	// expected 开的时候算计划内的中断（不通知）；overdue 后来转成正常故障的时刻
 	expected bool
 	overdue  time.Time
+	// under 修好的那一刻归在哪一起下面（源头那一起的编号）；空 = 自己就是源头
+	under string
+	// group 修好的那一刻与别的几起同在哪一组（同一次发布、同一台节点……）；空 = 没有
+	group string
 }
 
 // faultFrom 从什么时候起当故障管：计划内的从转成正常故障起，一直没转的不当故障（零）
@@ -186,18 +207,29 @@ func (inc *openedIncident) faultFrom() time.Time {
 
 // detectionOutcome 放完之后平台做了什么
 type detectionOutcome struct {
-	broke, healed, ended time.Time
-	incidents            []*openedIncident // 按开的先后；同一轮开的按对象排
-	early                []*openedIncident // 出事之前（平时）就开了的
-	told                 []flowLine        // 出事之后发出去的通知
-	toldEarly            int
+	broke, healed, second time.Time
+	calm                  []flowSpan
+	// parties 修好的那一刻（没修好就到最后）各起事件在哪一组：事件号 → 组（连在一起的几起里编号最小的）
+	parties   map[string]string
+	incidents []*openedIncident // 按开的先后；同一轮开的按对象排
+	early     []*openedIncident // 出事之前（平时）就开了的
+	told      []flowLine        // 出事之后发出去的通知
+	toldEarly int
+	// joins 归组的每一次变化（只放一个情形时打出来看）
+	joins []flowLine
+}
+
+// fine 中间好过的那几段里
+func (out detectionOutcome) fine(at time.Time) bool {
+	return slices.ContainsFunc(out.calm, func(s flowSpan) bool { return !at.Before(s.from) && at.Before(s.to) })
 }
 
 func (p *detectionPlay) outcome() detectionOutcome {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	out := detectionOutcome{broke: p.broke, healed: p.healed, ended: time.Now()}
+	out := detectionOutcome{broke: p.broke, healed: p.healed, second: p.second, calm: p.fine, parties: map[string]string{}}
 	byID := map[string]*openedIncident{}
+	under, groups := map[string]string{}, map[string]string{}
 	for _, l := range p.lines {
 		if l.what == "notify" {
 			if l.at.Before(p.broke) {
@@ -206,6 +238,18 @@ func (p *detectionPlay) outcome() detectionOutcome {
 				out.told = append(out.told, l)
 			}
 			continue
+		}
+		if before := p.healed.IsZero() || !l.at.After(p.healed); before {
+			switch d := l.detail.(type) {
+			case aiops.IncidentLink:
+				under[d.IncidentID] = d.RootIncidentID
+				out.joins = append(out.joins, flowLine{at: l.at, subject: d.Subject, what: "归到", detail: p.subjects[d.RootIncidentID]})
+			case aiops.IncidentCoGroupMember:
+				if !d.Closed {
+					groups[d.IncidentID] = d.GroupID
+					out.joins = append(out.joins, flowLine{at: l.at, subject: d.Subject, what: "同组 " + d.Rule, detail: p.subjects[d.GroupID]})
+				}
+			}
 		}
 		t, ok := l.detail.(aiops.IncidentTransition)
 		if !ok {
@@ -233,6 +277,19 @@ func (p *detectionPlay) outcome() detectionOutcome {
 			inc.overdue = l.at
 		case aiops.TransitionClosedStale:
 			inc.lost = l.at
+		}
+	}
+	for id, inc := range byID {
+		inc.under, inc.group, out.parties[id] = under[id], groups[id], id
+	}
+	for range byID { // 连在一起的都记成其中最小的编号
+		for id := range byID {
+			for _, other := range []string{under[id], groups[id]} {
+				if _, known := byID[other]; known {
+					least := min(out.parties[id], out.parties[other])
+					out.parties[id], out.parties[other] = least, least
+				}
+			}
 		}
 	}
 	slices.SortStableFunc(out.incidents, func(a, b *openedIncident) int {
