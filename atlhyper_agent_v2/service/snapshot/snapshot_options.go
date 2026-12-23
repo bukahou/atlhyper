@@ -41,6 +41,16 @@ func WithProbeExport(exporting bool) SnapshotOption {
 	}
 }
 
+// WithTelemetry 每轮带上接没接遥测的存储（没接时页面说没有装，不说没取到）
+func WithTelemetry(installed bool) SnapshotOption {
+	return func(s *snapshotService) {
+		s.telemetry = cluster.TelemetryNone
+		if installed {
+			s.telemetry = cluster.TelemetryClickHouse
+		}
+	}
+}
+
 // WithVolumesNow 每轮带上各 PVC 现在的用量（告警条件判存储卷用量）
 func WithVolumesNow(repo repository.VolumeNowRepository) SnapshotOption {
 	return func(s *snapshotService) { s.volumesNow = repo }

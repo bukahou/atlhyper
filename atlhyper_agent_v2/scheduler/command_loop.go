@@ -139,6 +139,8 @@ func (s *Scheduler) report(cmd *command.Command, result *command.Result, elapsed
 		log.Warn(masterFailureMessage("指令结果没报成，留着稍后再报（不会重新执行）", err), append(record, "err", err)...)
 	} else if err != nil {
 		log.Error(masterFailureMessage("指令结果回报失败", err), append(record, "err", err)...)
+	} else if result.Code == command.CodeNotConfigured {
+		log.Debug("指令要的数据源没有接，没有执行", append(record, "error", result.Error)...) // 没有装遥测的集群：主控定时的检测每分钟都会问到
 	} else if !result.Success {
 		log.Warn("指令执行失败", append(record, "error", result.Error)...)
 	} else {

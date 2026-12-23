@@ -114,6 +114,8 @@ type snapshotService struct {
 	probeCounter repository.ProbeCounter
 	// probeExport 外部探测的结果发不发得出去（cluster.ProbeExport*）；没给时为空串
 	probeExport string
+	// telemetry 接没接遥测的存储（cluster.Telemetry*）；没给时为空串
+	telemetry string
 	// platform 集群底层的检查（可选）
 	platform service.PlatformCheckService
 }
@@ -209,6 +211,7 @@ func (s *snapshotService) Collect(ctx context.Context) (*cluster.ClusterSnapshot
 		ClusterID:   s.clusterID,
 		FetchedAt:   time.Now(),
 		ProbeExport: s.probeExport,
+		Telemetry:   s.telemetry,
 	}
 
 	collectors := s.kindCollectors(ctx, snapshot)

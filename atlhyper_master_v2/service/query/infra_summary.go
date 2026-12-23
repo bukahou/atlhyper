@@ -16,15 +16,21 @@ func (q *OTelQuery) GetInfraSummary(ctx context.Context, clusterID string) (*mod
 	if err != nil {
 		return nil, err
 	}
-	if snap == nil || snap.OTel == nil || snap.OTel.MetricsSummary == nil {
+	out := infraSummary(snap)
+	if out == nil {
 		return nil, model.ErrSnapshotNotReady
 	}
-	return infraSummary(snap), nil
+	return out, nil
 }
 
-// infraSummary 各项合计；K8s 自己存的数量都认得出，万一有认不出的那一项不计入合计
+// infraSummary 各项合计，节点指标还没有时为 nil；K8s 自己存的数量都认得出，万一有认不出的那一项不计入合计
 func infraSummary(snap *cluster.ClusterSnapshot) *model.InfraSummary {
-	out := &model.InfraSummary{Summary: *snap.OTel.MetricsSummary, Namespaces: []model.NamespaceUsage{}}
+	readings := nodeReadings(snap)
+	nodes := nodeSummary(snap, readings)
+	if nodes == nil {
+		return nil
+	}
+	out := &model.InfraSummary{Summary: *nodes, Namespaces: []model.NamespaceUsage{}}
 
 	var capCPU, allocCPU, allocMem int64
 	addTo := func(total *int64, parse func(string) (int64, bool), quantity string) {
@@ -45,8 +51,8 @@ func infraSummary(snap *cluster.ClusterSnapshot) *model.InfraSummary {
 	out.Capacity.CPUCores = round1(float64(capCPU) / 1000)
 
 	var diskTotal, diskUsed int64
-	for i := range snap.OTel.MetricsNodes {
-		nm := &snap.OTel.MetricsNodes[i]
+	for i := range readings {
+		nm := &readings[i]
 		if d := nm.PrimaryDiskIndex(); d >= 0 {
 			diskTotal += nm.Disks[d].TotalBytes
 			diskUsed += nm.Disks[d].TotalBytes - nm.Disks[d].AvailBytes
