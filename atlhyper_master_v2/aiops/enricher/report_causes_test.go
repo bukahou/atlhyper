@@ -170,3 +170,22 @@ func TestCauseForModel(t *testing.T) {
 		t.Errorf("以前只有一句的：%s", got)
 	}
 }
+
+// 自动执行与沿用上一份结论的门槛（对根因的把握）看的是根本原因：直接原因再确定，根本原因没到门槛也不算有把握
+func TestReportCauses_WellFoundedLooksAtRoot(t *testing.T) {
+	point := `"confirmed": [{"statement": "内存超限", "basis": "重启 3 次", "key": "oom-kill"}]`
+	for name, c := range map[string]struct {
+		direct, root float64
+		gap          string
+		want         bool
+	}{
+		"直接原因很确定、根本原因不确定": {0.95, 0.5, "差内存曲线", false},
+		"根本原因查清了但没到门槛":    {0.95, 0.75, "", false},
+		"根本原因到了门槛":        {0.9, 0.85, "", true},
+	} {
+		raw := strings.Replace(reportWithCauses(causeJSON("内存超限被终止", c.direct), causeJSON("上限太小", c.root), c.gap), `"confirmed": []`, point, 1)
+		if got := submitCauses(t, &reportBox{}, raw).WellFounded(); got != c.want {
+			t.Errorf("%s：%v，要 %v", name, got, c.want)
+		}
+	}
+}
