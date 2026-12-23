@@ -1,0 +1,70 @@
+package atlhyper_master_v2
+
+import "time"
+
+// 数据断了：事件开着时断的，没好就不能写成已恢复
+
+func failingWhile(gap func(p *detectionPlay)) func(p *detectionPlay) {
+	return func(p *detectionPlay) {
+		p.w.app("checkout").fails = steps(p.broke, 0.002, 0.2)
+		p.live(15 * time.Minute)
+		gap(p)
+		p.steady(20 * time.Minute) // 数据回来了，还在失败
+		p.heal()
+		p.steady(35 * time.Minute)
+	}
+}
+
+func queriesFailFor(d time.Duration) func(p *detectionPlay) {
+	return func(p *detectionPlay) {
+		p.w.setGap(true, false)
+		p.steady(d)
+		p.w.setGap(false, false)
+	}
+}
+
+func collectorStopsFor(d time.Duration) func(p *detectionPlay) {
+	return func(p *detectionPlay) {
+		p.w.setGap(false, true)
+		p.steady(d)
+		p.w.setGap(false, false)
+	}
+}
+
+func (w *sceneWorld) setGap(queriesFail, collectorStopped bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.queriesFail, w.collectorStopped = queriesFail, collectorStopped
+}
+
+var gapScenes = []detectionScenario{
+	{
+		name: "事件开着时遥测查不了，四十分钟", group: groupDataGap,
+		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, notices: 4, recovers: true},
+		play: failingWhile(queriesFailFor(40 * time.Minute)),
+	},
+	{
+		name: "事件开着时采集器停了四十分钟", group: groupDataGap,
+		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, notices: 4, recovers: true},
+		play: failingWhile(collectorStopsFor(40 * time.Minute)),
+	},
+	{
+		name: "事件开着时 Agent 失联半小时", group: groupDataGap, // 失联与回来各一条
+		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, notices: 5, recovers: true},
+		play: failingWhile(func(p *detectionPlay) { p.agentGone(30 * time.Minute) }),
+	},
+	{
+		name: "平时遥测查不了，四十分钟", group: groupDataGap, want: detectionAnswer{recordOnly: true},
+		play: func(p *detectionPlay) {
+			queriesFailFor(40 * time.Minute)(p)
+			p.steady(30 * time.Minute)
+		},
+	},
+	{
+		name: "平时采集器停了四十分钟", group: groupDataGap, want: detectionAnswer{recordOnly: true},
+		play: func(p *detectionPlay) {
+			collectorStopsFor(40 * time.Minute)(p)
+			p.steady(30 * time.Minute)
+		},
+	},
+}
