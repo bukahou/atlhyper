@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,6 +20,7 @@ var t0 = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 // linearRepo 一条直线的历史：order 里靠后的包含靠前的；记下比较了几次
 type linearRepo struct {
 	order []string
+	mu    sync.Mutex // 几次比较一起来
 	calls int
 	fail  error
 	files map[string][]string // 「base...head」→ 改了的文件
@@ -34,7 +36,9 @@ func (r *linearRepo) pos(s string) int {
 }
 
 func (r *linearRepo) CompareCommits(_ context.Context, _, base, head string) (*codehost.Comparison, error) {
+	r.mu.Lock()
 	r.calls++
+	r.mu.Unlock()
 	if r.fail != nil {
 		return nil, r.fail
 	}

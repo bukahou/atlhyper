@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -27,6 +28,8 @@ var (
 // fakeHost 假的代码托管：一条直线的历史（order 靠后的包含靠前的），记下每种调用的次数
 type fakeHost struct {
 	codehost.CodeHost
+	cost      time.Duration // 每次调用要多久
+	mu        sync.Mutex
 	calls     map[string]int
 	order     []string
 	tree      []string
@@ -39,10 +42,13 @@ type fakeHost struct {
 }
 
 func (h *fakeHost) hit(op string) {
+	h.mu.Lock()
 	if h.calls == nil {
 		h.calls = map[string]int{}
 	}
 	h.calls[op]++
+	h.mu.Unlock()
+	time.Sleep(h.cost)
 }
 
 func (h *fakeHost) total() int {
@@ -397,5 +403,31 @@ func TestCommitDetailAndPathHistory(t *testing.T) {
 	}
 	if basis["3"] != "history@3333333" || basis["2"] != "history@3333333" || basis["1"] != "before_history@" {
 		t.Errorf("随哪次发布上线：%v", basis)
+	}
+}
+
+// 打开一种错误的代码位置：互不相干的几样一起问代码托管，等的是最长的那一串，不是全部加起来
+func TestLocateError_AsksTogether(t *testing.T) {
+	files := []string{"shop/cart.go", "shop/order.go", "shop/pay.go"}
+	host := &fakeHost{cost: 40 * time.Millisecond, order: []string{shaOld, shaChange, shaLive}, tree: files, files: map[string]string{}, blame: map[string][]codehost.BlameRange{}}
+	var stack []model.ErrorStackFrame
+	for _, f := range files {
+		host.files[f] = "package shop\n"
+		host.blame[f] = []codehost.BlameRange{{StartLine: 1, EndLine: 100, Commit: codehost.Commit{SHA: shaChange, Date: tHist.Add(time.Hour)}}}
+		stack = append(stack, model.ErrorStackFrame{Function: "shop.F", File: "/app/" + f, Line: 20, Class: "own"})
+	}
+	ev := stackEvidence(tHist.Add(72*time.Hour), stack...)
+	ev.EpisodeStart = tHist.Add(96 * time.Hour)
+	l := locateFixture(host, ev, twoReleases())
+	start := time.Now()
+	v, err := l.LocateError(context.Background(), ErrorQuery{ClusterID: "cluster-a", CanReadContent: true, EpisodeReleases: true})
+	took := time.Since(start)
+	if err != nil || v.Primary == nil || len(v.Origin.Lines) != 3 || v.Origin.LastChange == nil {
+		t.Fatalf("%v %+v", err, v)
+	}
+	one := time.Duration(host.total()) * host.cost
+	t.Logf("每次 40 毫秒、共 %d 次：一起问用了 %v，一次等一次要 %v", host.total(), took.Round(time.Millisecond), one)
+	if took > one*2/3 {
+		t.Errorf("用了 %v", took)
 	}
 }

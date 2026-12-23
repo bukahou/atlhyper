@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/codehost"
@@ -37,25 +38,33 @@ func (lc *locating) origin(ctx context.Context, clusterID string, ev *errorgroup
 	if lc.sha != "" {
 		hist = lc.l.history(ctx, clusterID, lc.sc)
 	}
+	// 三样互不相干，一起问代码托管：改动随哪次发布上线、第一次出现之前的发布、这一回之前的发布
+	stackFiles := lc.stackFiles()
+	var beforeFirst, beforeEpisode []model.CodeReleaseNear
+	var wg sync.WaitGroup
 	if in.Precise {
-		lc.lastChange(ctx, &in)
-		if in.Change != nil {
-			lc.liveSince(ctx, &in, hist)
-		}
+		wg.Go(func() {
+			lc.lastChange(ctx, &in)
+			if in.Change != nil {
+				lc.liveSince(ctx, &in, hist)
+			}
+		})
 	}
+	if len(hist) > 1 && !in.FirstSeen.IsZero() {
+		wg.Go(func() { beforeFirst = lc.nearReleases(ctx, hist, ev.FirstSeen, stackFiles) })
+	}
+	if lc.wantEpisodeReleases && len(hist) > 1 && !ev.EpisodeStart.IsZero() {
+		wg.Go(func() { beforeEpisode = lc.nearReleases(ctx, hist, ev.EpisodeStart, stackFiles) })
+	}
+	wg.Wait()
 	v := origin.Decide(in)
 	o.Verdict, o.Reasons = v.Verdict, v.Reasons
 	if v.Verdict == origin.VerdictIntroduced && in.Live != nil {
 		gap := int64(in.FirstSeen.Sub(in.Live.At) / time.Second)
 		o.GapSeconds = &gap
 	}
-	stackFiles := lc.stackFiles()
-	if len(hist) > 1 && !in.FirstSeen.IsZero() {
-		o.ReleasesBefore = append(o.ReleasesBefore, lc.nearReleases(ctx, hist, in.FirstSeen, stackFiles)...)
-	}
-	if lc.wantEpisodeReleases {
-		lc.episodeReleases(ctx, hist, ev.EpisodeStart, stackFiles)
-	}
+	o.ReleasesBefore = append(o.ReleasesBefore, beforeFirst...)
+	lc.episodeReleases(beforeEpisode)
 }
 
 // stackFiles 栈上自己的代码（精确到行的）是哪几个文件
@@ -88,18 +97,29 @@ func (lc *locating) lastChange(ctx context.Context, in *origin.Input) {
 	}
 	ws := origin.Windows(locs)
 	o := &lc.out.Origin
+	type traced struct {
+		ranges []codehost.BlameRange
+		err    error
+	}
+	byPath := map[string]*traced{}
+	var wg sync.WaitGroup
+	for _, w := range ws {
+		if byPath[w.Path] != nil {
+			continue
+		}
+		t := &traced{}
+		byPath[w.Path] = t
+		wg.Go(func() { t.ranges, t.err = lc.l.d.Code.Blame(ctx, lc.sc.repo, lc.sha, w.Path) })
+	}
+	wg.Wait()
 	blames := map[string][]codehost.BlameRange{}
 	for _, w := range ws {
 		o.Lines = append(o.Lines, model.CodeLineRange{FrameIndex: w.FrameIndex, Path: w.Path, From: w.From, To: w.To})
-		if _, done := blames[w.Path]; done {
-			continue
-		}
-		rs, err := lc.l.d.Code.Blame(ctx, lc.sc.repo, lc.sha, w.Path)
-		if err != nil {
+		if err := byPath[w.Path].err; err != nil {
 			in.ChangeReason = originReasonOf(err)
 			return
 		}
-		blames[w.Path] = rs
+		blames[w.Path] = byPath[w.Path].ranges
 	}
 	c, ok := origin.LatestChange(ws, blames)
 	if !ok {
