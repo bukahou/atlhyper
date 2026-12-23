@@ -26,11 +26,11 @@ export function UnverifiedPlans({ clusterId }: { clusterId: string }) {
   const now = useNow(60_000);
   const query = useQuery(unverifiedPlansQuery(clusterId, can("commands.read")));
   // 没取到时写出来：不出现等于说「没有要核实的」
-  if (query.isError && !query.data) return <Card pad><LoadFailed query={query} line what={s.verify.listFailed} /></Card>;
+  if (query.isError && !query.data) return <Card pad className="c12"><LoadFailed query={query} line what={s.verify.listFailed} /></Card>;
   const plans = query.data ?? [];
   if (plans.length === 0) return null;
   return (
-    <Card title={fill(s.verify.listTitle, { n: plans.length })} pad>
+    <Card title={fill(s.verify.listTitle, { n: plans.length })} pad className="c12">
       <p className="mut2 sm">{s.verify.listHint}</p>
       <div className="plans">
         {plans.map((p) => (

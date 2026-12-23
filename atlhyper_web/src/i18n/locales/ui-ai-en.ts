@@ -159,7 +159,7 @@ export const aiEn: typeof aiZh = {
     change: "Change",
     targetKinds: "Object kinds",
     namespaces: "Namespaces",
-    namespacesPlaceholder: "Empty means all namespaces; press Enter to add one",
+    namespacesPlaceholder: "Empty: all namespaces",
     duplicate: "Already added",
     add: "Add entry",
     remove: "Remove",

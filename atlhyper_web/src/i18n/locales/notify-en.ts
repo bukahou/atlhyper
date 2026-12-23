@@ -29,7 +29,7 @@ export const enNotifications: NotificationsTranslations = {
     sendFailed: "Couldn’t send the test message",
     unknown: "It didn’t work. Try again later.",
   },
-  seconds: "seconds",
+  seconds: "s",
   rangeError: "Enter a whole number from {min} to {max}",
   deliveries: {
     allStatuses: "All",
