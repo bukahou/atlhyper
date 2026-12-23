@@ -56,6 +56,11 @@ func WithVolumesNow(repo repository.VolumeNowRepository) SnapshotOption {
 	return func(s *snapshotService) { s.volumesNow = repo }
 }
 
+// WithPacketDrops 每轮带上各节点的网络层丢了多少包、为什么（只给事件与调查作证据）
+func WithPacketDrops(repo repository.PacketDropRepository) SnapshotOption {
+	return func(s *snapshotService) { s.packetDrops = repo }
+}
+
 // WithPlatformChecks 每轮带上集群底层检查最近一轮的结果，并按刚采好的快照更新要查的东西
 func WithPlatformChecks(svc service.PlatformCheckService) SnapshotOption {
 	return func(s *snapshotService) { s.platform = svc }

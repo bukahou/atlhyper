@@ -138,6 +138,8 @@ type OTelSnapshot struct {
 	MetricsNodes   []metrics.NodeMetrics `json:"metricsNodes,omitempty"`
 	// VolumesNow 各 PVC 现在的用量（kubelet 统计，最近几分钟），告警条件按它判存储卷用量；旧版 Agent 不带
 	VolumesNow []metrics.VolumeUsageNow `json:"volumesNow,omitempty"`
+	// PacketDrops 各节点的网络层最近丢了多少包、为什么（只作证据，不进检测）；nil = 还没查到过，或旧版 Agent
+	PacketDrops *metrics.PacketDrops `json:"packetDrops,omitempty"`
 
 	// APM Dashboard
 	APMServices []apm.APMService `json:"apmServices,omitempty"`

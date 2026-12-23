@@ -168,6 +168,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		snapshot.APMServices = cached.APMServices
 		snapshot.RuntimeNow = cached.RuntimeNow
 		snapshot.VolumesNow = cached.VolumesNow
+		snapshot.PacketDrops = cached.PacketDrops
 		snapshot.APMTopology = cached.APMTopology
 		snapshot.SLOSummary = cached.SLOSummary
 		snapshot.SLOIngress = cached.SLOIngress
@@ -311,6 +312,22 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 				}
 				mu.Lock()
 				snapshot.VolumesNow = result
+				mu.Unlock()
+			}()
+		}
+
+		// 各节点的丢包
+		if s.packetDrops != nil {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				result, err := s.packetDrops.RecentPacketDrops(ctx)
+				if err != nil {
+					log.Warn("Dashboard PacketDrops 查询失败", "err", err)
+					return
+				}
+				mu.Lock()
+				snapshot.PacketDrops = result
 				mu.Unlock()
 			}()
 		}
