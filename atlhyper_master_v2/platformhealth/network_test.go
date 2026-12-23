@@ -191,3 +191,37 @@ func TestHeldWhileUnknown(t *testing.T) {
 	}
 	l.expect(blind(6 * time.Minute))
 }
+
+// Agent 停了、很久没有新快照：最后一次正常不等于现在正常，四行都写不知道
+func TestView_NoNewSnapshots(t *testing.T) {
+	l := newLab(t, "node-1", "node-1", "node-2", "node-3")
+	l.step(2)
+	l.now = l.now.Add(12 * time.Minute)
+	v := l.tracker.View("c")
+	if v.Tone != model.ToneUnknown || len(v.Rows) != 4 || v.FromNode != "node-1" {
+		t.Errorf("%+v", v)
+	}
+	for _, r := range v.Rows {
+		if r.Text.Code != model.PlatformUnknownStale || r.Text.Params["minutes"] != 12 {
+			t.Errorf("%+v", r)
+		}
+	}
+}
+
+// 出事之后 Agent 重启、从头数轮数：前两轮不当成好了，起点也不往后挪
+func TestNetwork_AgentRestartsWhileBroken(t *testing.T) {
+	l := newLab(t, "node-1", "node-1", "node-2", "node-3")
+	l.podsDown["node-2"] = true
+	first := l.step(3)[0].Since
+	l.streak = map[string]int{}
+	for range 2 {
+		if got := l.step(1); len(got) != 1 || !got[0].Held {
+			t.Fatalf("从头数的头两轮：%+v", got)
+		}
+	}
+	got := l.step(1)
+	l.expect(got, fault(node("node-2"), aiops.PlatformPodsUnreachable, high))
+	if got[0].Held || !got[0].Since.Equal(first) {
+		t.Errorf("%+v，起点应为 %v", got[0], first)
+	}
+}

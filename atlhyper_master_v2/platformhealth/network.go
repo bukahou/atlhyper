@@ -67,9 +67,10 @@ func judgeNetwork(r round) verdict {
 			}
 		}
 	}
+	// 这一轮下不了结论的：没查到的，与不通但还没到轮数的（Agent 刚重启、从头数）
 	v := verdict{unknownNodes: map[string]bool{}}
 	for node, st := range states {
-		if st == reachUnknown || st == reachAway {
+		if st != reachOK {
 			v.unknownNodes[node] = true
 		}
 	}

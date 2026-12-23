@@ -16,6 +16,7 @@ const holdUnknown = 10 * time.Minute
 
 // Tracker 各集群最近一次的判断（并发安全）：引擎每份快照推进一次，页面与 AI 读
 type Tracker struct {
+	now      func() time.Time
 	mu       sync.RWMutex
 	clusters map[string]*clusterState
 }
@@ -23,6 +24,8 @@ type Tracker struct {
 type clusterState struct {
 	disks *diskBook
 	view  model.PlatformHealth
+	// observedAt 最近一次收到这个集群的快照（Master 的时钟）
+	observedAt time.Time
 	// active 正在出事的：对象 + 指标 → 那一处；seenAt 最近一次真查到它不正常的时刻
 	active map[faultKey]*trackedFault
 	// ended 刚好了的节点：归组还要认它一阵
@@ -44,7 +47,7 @@ type endedNode struct {
 }
 
 // NewTracker 创建一个空的 Tracker
-func NewTracker() *Tracker { return &Tracker{clusters: map[string]*clusterState{}} }
+func NewTracker() *Tracker { return &Tracker{now: time.Now, clusters: map[string]*clusterState{}} }
 
 // Observe 见 Watcher
 func (t *Tracker) Observe(clusterID string, snap *cluster.ClusterSnapshot, recovering map[string]bool, now time.Time) []aiops.PlatformFault {
@@ -69,7 +72,7 @@ func (t *Tracker) Observe(clusterID string, snap *cluster.ClusterSnapshot, recov
 	}
 	disk := st.disks.judgeDisk(r, collected)
 
-	st.view = viewOf(snap, network, disk, etcd, dns)
+	st.view, st.observedAt = viewOf(snap, network, disk, etcd, dns), now
 	if snap.Platform == nil { // 旧版 Agent：磁盘慢只写在页面上，事件检测的结果与以前一样
 		disk = verdict{unknown: true}
 	}
@@ -165,7 +168,7 @@ func leads(a, b aiops.PlatformFault) bool {
 	return a.Node < b.Node
 }
 
-// View 见 Reader
+// View 见 Reader。很久没有新快照（Agent 停了、连不上 Master）时四行都是不知道：最后一次正常不等于现在正常
 func (t *Tracker) View(clusterID string) model.PlatformHealth {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
@@ -174,6 +177,10 @@ func (t *Tracker) View(clusterID string) model.PlatformHealth {
 		return noSnapshotView()
 	}
 	view := st.view
+	if age := t.now().Sub(st.observedAt); age > checksStaleAfter {
+		view.Tone, view.Rows = model.ToneUnknown, allUnknown(model.NewPhrase(model.PlatformUnknownStale, map[string]any{"minutes": int(age.Minutes())}))
+		return view
+	}
 	view.Rows = append([]model.PlatformRow(nil), st.view.Rows...)
 	return view
 }
@@ -192,9 +199,13 @@ func viewOf(snap *cluster.ClusterSnapshot, network, disk, etcd, dns verdict) mod
 }
 
 func noSnapshotView() model.PlatformHealth {
-	view := model.PlatformHealth{Tone: model.ToneUnknown}
+	return model.PlatformHealth{Tone: model.ToneUnknown, Rows: allUnknown(model.NewPhrase(model.PlatformUnknownNoSnapshot, nil))}
+}
+
+func allUnknown(why model.Phrase) []model.PlatformRow {
+	rows := make([]model.PlatformRow, 0, len(model.PlatformRowKeys))
 	for _, key := range model.PlatformRowKeys {
-		view.Rows = append(view.Rows, unknownRow(key, model.NewPhrase(model.PlatformUnknownNoSnapshot, nil)))
+		rows = append(rows, unknownRow(key, why))
 	}
-	return view
+	return rows
 }

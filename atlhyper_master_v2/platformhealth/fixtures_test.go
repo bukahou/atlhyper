@@ -28,9 +28,11 @@ type lab struct {
 }
 
 func newLab(t *testing.T, from string, nodes ...string) *lab {
-	return &lab{t: t, tracker: NewTracker(), now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), from: from, nodes: nodes, away: map[string]bool{},
+	l := &lab{t: t, tracker: NewTracker(), now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), from: from, nodes: nodes, away: map[string]bool{},
 		podsDown: map[string]bool{}, nodeDown: map[string]bool{}, etcd: map[string]cluster.EndpointCheck{}, dns: map[string]cluster.EndpointCheck{},
 		disks: map[string]float64{}, streak: map[string]int{}, since: map[string]time.Time{}}
+	l.tracker.now = func() time.Time { return l.now }
+	return l
 }
 
 func (l *lab) count(key string, bad bool) (int, *time.Time) {
