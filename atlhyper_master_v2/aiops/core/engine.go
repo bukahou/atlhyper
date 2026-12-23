@@ -187,6 +187,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 	}
 
 	results := e.stateManager.UpdateAt(clusterID, points, e.clockNow())
+	results = e.unlikeUsualFailures(clusterID, otel, results, targets)
 	keepOpen := e.openIncidentEntities(clusterID, snap)
 	if !e.detectorOn(model.DetectorBaseline) {
 		results = quietBaselineAnomalies(results, keepOpen)
@@ -205,7 +206,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 	deterministicResults = append(deterministicResults, e.heldCronFailures(clusterID, snap, detectAt.Unix())...)
 	// Enhanced: OTel 确定性异常（APM 高错误率/高延迟、日志错误尖峰）
 	// otel==nil 时函数内部直接 return nil，不影响 Basic 层
-	otelDeterministic := baseline.ExtractOTelDeterministicAnomalies(otel)
+	otelDeterministic := e.unlikeUsualFailures(clusterID, otel, baseline.ExtractOTelDeterministicAnomalies(otel), targets)
 	// 链路里另一个名字的服务信号换到它归属的实体上；换过的这一轮状态机按原来的服务键过滤后重新取同一指标的最高分（roundEvidence）
 	var rerank []*aiops.AnomalyResult
 	routed := routeServiceSignals(targets, otelDeterministic) > 0
