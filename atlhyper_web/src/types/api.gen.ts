@@ -4627,7 +4627,7 @@ export interface components {
         };
         NotifyTitle: {
             /**
-             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
              * @enum {string}
              */
             code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "telemetry_gap" | "probe_unreachable" | "cert_expiring" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas" | "cogroup_node" | "cogroup_platform" | "cogroup_release";
@@ -8831,6 +8831,7 @@ export interface components {
             totalTokens: number;
             totalCost: number;
             lastUsedAt?: string;
+            /** @description 上一次出错的错误码（AIErrorCode；改版前存的是一句中文说明）；没出错为空串 */
             lastError?: string;
             lastErrorAt?: string;
             createdAt: string;
@@ -9289,7 +9290,7 @@ export interface components {
             status: "ok" | "deleted";
         };
         AIWritingLanguage: {
-            /** @description 现在的语言代码（zh、ja） */
+            /** @description 现在的语言代码（zh、ja、en）；后台调查、复盘起草、后台摘要与通知、邮件都用它 */
             language: string;
             /** @description 没设过时用的语言 */
             default: string;
@@ -13690,7 +13691,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 名称已经有人用了（problem = name_taken） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
                 };
             };
         };
@@ -13758,7 +13768,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -13826,7 +13836,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -13895,7 +13905,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -13933,7 +13943,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -14038,7 +14048,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -14109,7 +14119,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -14204,7 +14214,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description 条数已到上限 */
@@ -14251,7 +14261,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description 没有这一条 */
@@ -14335,7 +14345,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 发不出去（problem = send_ 加失败类别，params.detail = 对方的原文，已抹掉凭据） */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
                 };
             };
         };
@@ -14373,7 +14392,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 名称已经有人用了（problem = name_taken） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
                 };
             };
         };
@@ -14407,6 +14435,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 仍被引用（problem = receiver_in_use，params：rules 规则名、defaultPolicy 默认策略在不在用） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
                 };
             };
         };

@@ -146,13 +146,13 @@ export const aiZh = {
     edit: "改白名单",
   },
   writing: {
-    title: "AI 用什么语言写",
-    aside: "后台调查、复盘起草按它写；对话跟提问人的界面语言",
-    desc: "之后开始的调查与复盘按这种语言写，已经写好的不变",
-    names: { zh: "中文", ja: "日本語" } as Record<string, string>,
+    title: "后台用什么语言写",
+    aside: "通知、邮件、后台调查与复盘都按它写；对话跟提问人的界面语言",
+    desc: "之后发的通知、之后开始的调查与复盘按这种语言写，已经写好的不变",
+    names: { zh: "中文", ja: "日本語", en: "English" } as Record<string, string>,
     now: "现在",
     default: "默认",
-    savedToast: "已保存：之后的调查与复盘按这种语言写",
+    savedToast: "已保存：之后的通知、调查与复盘按这种语言写",
     failed: "没能保存写作语言，请稍后重试",
   },
   allowlistModal: {

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/command"
 
@@ -120,12 +119,4 @@ func (s *PlanService) captureResult(ctx context.Context, p *model.ActionPlan) (*
 	}
 	return &model.PlanProfileResult{ProfileID: prof.ID, CapturedAt: prof.CapturedAt, Kind: prof.Kind, Pod: prof.Pod, Note: prof.Note,
 		Namespace: prof.Namespace, Service: prof.Service, Environment: prof.Environment}, nil
-}
-
-// planNoticeTitle 通知里方案叫什么：有标题用标题，规则建的（没有标题）写改动的叫法
-func planNoticeTitle(row *database.ActionPlan, kind string) string {
-	if row.Title != "" {
-		return row.Title
-	}
-	return model.PlanChangeLabel(kind)
 }

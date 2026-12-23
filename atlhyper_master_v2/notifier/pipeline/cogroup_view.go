@@ -32,11 +32,10 @@ type coGroupView struct {
 	signal, reason string
 }
 
-// coGroupTargets 组里各起的对象（外部探测写域名，其余写主体），按名字排
+// coGroupTargets 组里各起的对象（外部探测写域名，其余写主体的实体键），按名字排
 func (p *AlertPipeline) coGroupTargets(g *coGroupView) []string {
 	out := make([]string, 0, len(g.subjects))
-	for member, subject := range g.subjects {
-		name := aiops.DescribeEntity(subject)
+	for member, name := range g.subjects {
 		if state := p.alerts[member]; state != nil && state.alert.Details[alert.DetailProbeHost] != "" {
 			name = state.alert.Details[alert.DetailProbeHost]
 		}
@@ -45,6 +44,6 @@ func (p *AlertPipeline) coGroupTargets(g *coGroupView) []string {
 		}
 		out = append(out, name)
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool { return aiops.DescribeEntity(out[i]) < aiops.DescribeEntity(out[j]) })
 	return out
 }

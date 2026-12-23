@@ -15,6 +15,9 @@ var (
 	ErrReceiverConfigIncomplete = errors.New("接收人配置不完整")
 	// ErrSMTPNotConfigured 邮件接收人要用的全局发件设置还没配齐。也算「配置不完整」
 	ErrSMTPNotConfigured = fmt.Errorf("%w：未配置发件设置（通知设置 → 接收人 → 邮件发件设置）", ErrReceiverConfigIncomplete)
+	// ErrWebhookMissing / ErrRecipientsMissing 接收人自己的那一项没填
+	ErrWebhookMissing    = fmt.Errorf("%w：未配置 Webhook 地址", ErrReceiverConfigIncomplete)
+	ErrRecipientsMissing = fmt.Errorf("%w：未配置收件人", ErrReceiverConfigIncomplete)
 	// ErrUnsupportedReceiverType 没有对应发送器的接收人类型
 	ErrUnsupportedReceiverType = errors.New("不支持的接收人类型")
 )
@@ -31,13 +34,13 @@ func NewReceiverNotifier(receiver *database.NotifyReceiver, smtpSettings *databa
 	switch receiver.Type {
 	case database.NotifyReceiverSlack:
 		if receiver.Slack == nil || receiver.Slack.WebhookURL == "" {
-			return nil, fmt.Errorf("%w：未配置 Webhook 地址", ErrReceiverConfigIncomplete)
+			return nil, ErrWebhookMissing
 		}
 		return NewSlackNotifier(receiver.Slack.WebhookURL), nil
 
 	case database.NotifyReceiverEmail:
 		if receiver.Email == nil || len(receiver.Email.ToAddresses) == 0 {
-			return nil, fmt.Errorf("%w：未配置收件人", ErrReceiverConfigIncomplete)
+			return nil, ErrRecipientsMissing
 		}
 		if !smtpSettings.Configured() {
 			return nil, ErrSMTPNotConfigured

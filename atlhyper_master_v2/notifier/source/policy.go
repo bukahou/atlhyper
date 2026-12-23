@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/template"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // maxFlapProbe 找「警告反复第几次发」时最多试到第几次（策略的阈值远小于它）
@@ -49,7 +50,7 @@ func sendText(transition aiops.IncidentTransition, policy *database.NotifyPolicy
 	if !sent {
 		return "不发"
 	}
-	return "发「" + template.KindText(kind) + "」"
+	return "发「" + template.KindText(wording.Of(wording.Default), kind) + "」"
 }
 
 // flapText 警告级的事件 24 小时内第几次发生时发；一直不发时写「不发」
@@ -57,7 +58,7 @@ func flapText(policy *database.NotifyPolicy) string {
 	for n := 1; n <= maxFlapProbe; n++ {
 		probe := aiops.IncidentTransition{Kind: aiops.TransitionRecurred, ToState: aiops.StateWarning, Occurrences24h: n}
 		if kind, sent := sentKind(probe, policy); sent {
-			return fmt.Sprintf("24 小时内第 %d 次发生时发「%s」", n, template.KindText(kind))
+			return fmt.Sprintf("24 小时内第 %d 次发生时发「%s」", n, template.KindText(wording.Of(wording.Default), kind))
 		}
 	}
 	return "不发"

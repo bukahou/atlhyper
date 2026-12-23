@@ -31,7 +31,7 @@ export const auditJa: typeof auditZh = {
     notify_receiver: "通知の送信先", notify_rule: "通知ルール", notify_rule_order: "ルールの順序", notify_rule_match: "ルールの照合テスト",
     notify_silence: "サイレンス", maintenance_window: "メンテナンス時間帯", notify_smtp: "送信設定", notify_policy: "通知ポリシー", notify_test: "テスト送信",
     github: "GitHub 接続", github_repo_services: "リポジトリに対応するサービス", code_registration: "コードの出どころの登録", code_snippet: "非公開リポジトリのコード断片", code_commit: "非公開リポジトリのコミットの変更", slo_target: "SLO 目標", mcp_tool: "MCP ツール", ai_tool: "AI ツール", command: "コマンド",
-    ai_autonomy: "「AtlHyper にどこまで任せるか」", ai_writing_language: "「AI が書く言語」", genai_content: "LLM 呼び出しの内容", notify_detector: "システム組み込みの検知", alert_condition: "アラート条件",
+    ai_autonomy: "「AtlHyper にどこまで任せるか」", ai_writing_language: "「バックグラウンドで書く言語」", genai_content: "LLM 呼び出しの内容", notify_detector: "システム組み込みの検知", alert_condition: "アラート条件",
     action_plan: "プラン", incident_owner: "インシデントの担当者", incident_postmortem: "ポストモーテム", error_group: "エラーの種類", probe_target: "「外部からの確認」の設定", entry_component: "入口経路上のコンポーネント", profile: "プロファイル",
   },
   sources: { web: "Web", mcp: "MCP", api: "API", ai: "AtlHyper" },

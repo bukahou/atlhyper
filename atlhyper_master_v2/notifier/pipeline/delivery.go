@@ -133,7 +133,7 @@ func (p *AlertPipeline) renderBatch(batch *batchState, receiverType string, now 
 	}
 	message, err := p.renderer.Render(receiverType, items, now)
 	if err != nil {
-		return nil, "消息渲染失败: " + err.Error()
+		return nil, "render: " + err.Error()
 	}
 	return message, ""
 }

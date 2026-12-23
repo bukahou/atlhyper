@@ -231,7 +231,7 @@ func TestPlan_AutoApproveTargetMissing(t *testing.T) {
 		t.Fatalf("两条都记审计：%+v", h.audit.logs)
 	}
 	for _, l := range h.audit.logs {
-		if !l.Success && (l.StatusCode != 409 || !strings.Contains(l.ErrorMessage, model.ErrPlanTargetMissing.Error())) {
+		if !l.Success && (l.StatusCode != 409 || l.ErrorMessage != model.PlanHeldTargetMissing) {
 			t.Errorf("对象不在记 409、不是 500：%+v", l)
 		}
 	}

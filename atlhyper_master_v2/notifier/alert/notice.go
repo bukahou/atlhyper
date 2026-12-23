@@ -38,7 +38,10 @@ const (
 	NoticeDetailPlanTarget = "planTarget" // 方案改的对象
 	NoticeDetailPlanCode   = "planCode"   // 方案结果的说明代码
 	NoticeDetailPlanChange = "planChange" // 方案的改动类型（抓剖析的按它写）
-	// NoticeDetailPlanTakenOver 对象被谁接管了、所以停下（已写成一句，只给人看）
+	// NoticeDetailTakenOverKind / NoticeDetailTakenOverBy 对象被谁接管了、所以停下（model.PlanTaken*，与是谁）
+	NoticeDetailTakenOverKind = "planTakenOverKind"
+	NoticeDetailTakenOverBy   = "planTakenOverBy"
+	// NoticeDetailPlanTakenOver 同上，以前的说明写成了一句：只读不写
 	NoticeDetailPlanTakenOver = "planTakenOver"
 	// NoticeDetailPlanExecution 这一步说的那条指令执行没有、凭什么知道的（model.PlanExec*）
 	NoticeDetailPlanExecution = "planExecution"

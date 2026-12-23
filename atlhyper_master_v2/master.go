@@ -312,7 +312,7 @@ func NewMaster() (*Master, error) {
 	aiopsEnricher.SetMaxAutoInvestigations(cfg.AI.MaxAutoInvestigations)
 	aiopsEnricher.EnableBackgroundTrigger(db.AIRoleBudget, opsLocation)
 	aiopsEnricher.SetTimeZone(opsLocation) // 调查与复盘正文里的时间按运维时区写（与页面、通知一致）
-	// 后台调查、复盘起草、后台摘要用哪种语言写（设置 · AI；对话跟提问人的界面语言）
+	// 后台写作语言：后台调查、复盘起草、后台摘要与通知、邮件都按它（设置 · AI；对话跟提问人的界面语言）
 	writingLanguage := writinglang.NewWritingLanguageSettings(db.Settings)
 	aiopsEnricher.SetWritingLanguage(writingLanguage)
 	// 7.2 方案（A1）：分析报告里带类型化改动的建议建成待批准方案；批准后由 Master 下发、观察、没达标改回去。
@@ -496,7 +496,7 @@ func NewMaster() (*Master, error) {
 		"maxSnapshotMB", cfg.AgentSDK.MaxSnapshotMB)
 
 	// 10. 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
-	alertMgr, err := notifier.NewAlertManager(notifierConfig(cfg, db, aiopsEngine, store, detectors, telemetryGaps, opsLocation))
+	alertMgr, err := notifier.NewAlertManager(notifierConfig(cfg, db, aiopsEngine, store, detectors, telemetryGaps, opsLocation, writingLanguage))
 	if err != nil {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}

@@ -106,7 +106,7 @@ func TestChatLoop_IncompleteStreamIsAnErrorButUsageIsRecorded(t *testing.T) {
 	if providers.calls != 1 {
 		t.Errorf("用量记账 %d 次，want 1（失败的调用也要记）", providers.calls)
 	}
-	if want := []statusUpdate{{"error", errorSummary(CodeInterrupted)}}; !equalStatuses(providers.statuses, want) {
+	if want := []statusUpdate{{"error", CodeInterrupted}}; !equalStatuses(providers.statuses, want) {
 		t.Errorf("提供商状态更新 = %v, want %v（流没收尾也是提供商侧的失败）", providers.statuses, want)
 	}
 	for _, m := range msgs.saved {

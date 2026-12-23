@@ -368,7 +368,7 @@ active
 角色额度 chat {"InputTokens":120,"OutputTokens":10,"CacheReadTokens":50}
 提供商累计 调用 1 token 180
 -- 提供商状态
-error 回答在完成前中断了
+error ai_interrupted
 
 ===== 对话：第一次调模型就被拒
 -- 发给模型
@@ -382,7 +382,7 @@ error 回答在完成前中断了
 角色额度 chat {"InputTokens":0,"OutputTokens":0,"CacheReadTokens":0}
 提供商累计 调用 1 token 0
 -- 提供商状态
-error 认证失败，请检查 API Key 与模型权限
+error ai_auth
 
 ===== 对话：工具执行到一半用户停止，接着再问
 -- 发给模型
@@ -758,7 +758,7 @@ active
 角色额度 analysis {"InputTokens":120,"OutputTokens":10,"CacheReadTokens":50}
 提供商累计 调用 1 token 180
 -- 提供商状态
-error 回答在完成前中断了
+error ai_interrupted
 
 ===== 调查：第一次调模型就被拒
 -- 发给模型
@@ -770,7 +770,7 @@ error 回答在完成前中断了
 角色额度 analysis {"InputTokens":0,"OutputTokens":0,"CacheReadTokens":0}
 提供商累计 调用 1 token 0
 -- 提供商状态
-error 认证失败，请检查 API Key 与模型权限
+error ai_auth
 
 ===== 调查：工具执行到一半被取消
 -- 发给模型
@@ -837,7 +837,7 @@ active
 角色额度 background {"InputTokens":70,"OutputTokens":0,"CacheReadTokens":0}
 提供商累计 调用 1 token 70
 -- 提供商状态
-error 回答在完成前中断了
+error ai_interrupted
 
 ===== 摘要：调模型就被拒
 -- 发给模型
@@ -849,5 +849,5 @@ error 回答在完成前中断了
 角色额度 background {"InputTokens":0,"OutputTokens":0,"CacheReadTokens":0}
 提供商累计 调用 1 token 0
 -- 提供商状态
-error 认证失败，请检查 API Key 与模型权限
+error ai_auth
 

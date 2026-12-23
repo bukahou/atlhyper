@@ -2,7 +2,6 @@ package source
 
 import (
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
 
@@ -25,7 +24,10 @@ func ActivityNotice(activity aiops.IncidentActivity) alert.Notice {
 		put(alert.NoticeDetailPlanCode, plan.Code)
 		put(alert.NoticeDetailPlanChange, plan.Change)
 		put(alert.NoticeDetailPlanExecution, plan.Execution)
-		put(alert.NoticeDetailPlanTakenOver, model.PlanTakenOverText(plan.TakenOver, ""))
+		if by := plan.TakenOver; by != nil {
+			put(alert.NoticeDetailTakenOverKind, by.Kind)
+			put(alert.NoticeDetailTakenOverBy, by.By)
+		}
 	}
 	return alert.Notice{Kind: activity.Kind, IncidentID: activity.IncidentID, Details: details, CreatedAt: activity.At}
 }

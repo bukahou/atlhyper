@@ -52,11 +52,13 @@ type NotifyAlert struct {
 	Kind        string // 最近一次变化
 	Title       string
 	Summary     string
-	Labels      map[string]string
-	Details     map[string]string
-	StartsAt    time.Time
-	EndsAt      *time.Time
-	UpdatedAt   time.Time
+	// SummaryFacts Summary 那一句的结构化内容（alert.SummaryFacts 的 JSON）；没有为空串
+	SummaryFacts string
+	Labels       map[string]string
+	Details      map[string]string
+	StartsAt     time.Time
+	EndsAt       *time.Time
+	UpdatedAt    time.Time
 
 	LastNotifiedAt *time.Time // 最近一次进入发送（含「没有接收人」）的时刻
 	// LastNotifiedKind / LastNotifiedSeverity 本次持续期间最近一次已通知的变化与当时的严重度；

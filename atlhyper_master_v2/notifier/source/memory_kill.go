@@ -16,12 +16,12 @@ func memoryKilledFirst(t aiops.IncidentTransition) bool {
 func memoryKillAlert(t aiops.IncidentTransition, policy *database.NotifyPolicy) (a alert.Alert, produced, decided bool) {
 	switch {
 	case memoryKilledFirst(t):
-		a, produced = openingAlert(t, policy, alert.KindFiring, t.MemoryKill.Words())
+		a, produced = openingAlert(t, policy, alert.KindFiring, alert.SummaryFacts{Code: alert.SummaryMemoryKill, MemoryKill: t.MemoryKill})
 		return a, produced, true
 	case t.MemoryKill == nil || !t.MemoryKill.Told:
 		return alert.Alert{}, false, false
 	case t.Kind == aiops.TransitionRecoveryStarted:
-		return closingAlert(t, "没有再出现，进入恢复观察", true), true, true
+		return closingAlert(t, alert.SummaryFacts{Code: alert.SummaryMemoryQuiet}, true), true, true
 	}
 	return alert.Alert{}, false, true
 }

@@ -109,7 +109,7 @@ func (p *AlertPipeline) applyResolved(state *alertState, incoming alert.Alert, n
 	state.alert.Status, state.alert.Kind = alert.StatusResolved, alert.KindResolved
 	state.alert.EndsAt, state.alert.UpdatedAt = &endsAt, now
 	if incoming.Summary != "" {
-		state.alert.Summary = incoming.Summary
+		state.alert.Summary, state.alert.SummaryFacts = incoming.Summary, incoming.SummaryFacts
 	}
 	if len(incoming.Details) > 0 {
 		merged := make(map[string]string, len(state.alert.Details)+len(incoming.Details))

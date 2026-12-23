@@ -50,7 +50,7 @@ func (s *alertState) row() *database.NotifyAlert {
 	row := &database.NotifyAlert{
 		Fingerprint: s.alert.Fingerprint, Source: string(s.alert.Source), ClusterID: s.alert.ClusterID,
 		Severity: string(s.alert.Severity), Status: string(s.alert.Status), Kind: string(s.alert.Kind),
-		Title: s.alert.Title, Summary: s.alert.Summary, Labels: s.alert.Labels, Details: s.alert.Details,
+		Title: s.alert.Title, Summary: s.alert.Summary, SummaryFacts: s.alert.SummaryFacts.JSON(), Labels: s.alert.Labels, Details: s.alert.Details,
 		StartsAt: s.alert.StartsAt, EndsAt: s.alert.EndsAt, UpdatedAt: s.alert.UpdatedAt,
 		LastNotifiedKind: string(s.lastNotifiedKind), LastNotifiedSeverity: string(s.lastNotifiedSeverity),
 		NotifyCount: s.notifyCount, SuppressedBy: s.suppressedBy, SilencedBy: s.silencedBy,
@@ -69,7 +69,7 @@ func alertFromRow(row *database.NotifyAlert) alert.Alert {
 	return alert.Alert{
 		Fingerprint: row.Fingerprint, Source: alert.Source(row.Source), ClusterID: row.ClusterID,
 		Severity: alert.Severity(row.Severity), Status: alert.Status(row.Status), Kind: alert.Kind(row.Kind),
-		Title: row.Title, Summary: row.Summary, Labels: row.Labels, Details: row.Details,
+		Title: row.Title, Summary: row.Summary, SummaryFacts: alert.ParseSummaryFacts(row.SummaryFacts), Labels: row.Labels, Details: row.Details,
 		StartsAt: row.StartsAt, EndsAt: row.EndsAt, UpdatedAt: row.UpdatedAt,
 	}
 }

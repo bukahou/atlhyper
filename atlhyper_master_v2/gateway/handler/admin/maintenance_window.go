@@ -112,9 +112,10 @@ func (h *MaintenanceWindowHandler) current(ctx context.Context, id int64) any {
 }
 
 func (h *MaintenanceWindowHandler) writeError(w http.ResponseWriter, action string, err error) {
+	var problem *model.InputProblem
 	switch {
-	case errors.Is(err, model.ErrInvalidMaintenanceWindow):
-		handler.WriteError(w, http.StatusBadRequest, err.Error()) // 写给填表的人看的，不含内部细节
+	case errors.As(err, &problem):
+		handler.WriteInputProblem(w, http.StatusBadRequest, problem)
 	case errors.Is(err, database.ErrMaintenanceWindowNotFound):
 		handler.WriteError(w, http.StatusNotFound, "维护时段不存在")
 	case errors.Is(err, database.ErrMaintenanceWindowLimitReached):

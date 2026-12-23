@@ -201,4 +201,4 @@ export const mockAutonomy: AIAutonomy = {
 };
 
 // Mock: 后台调查与复盘的写作语言（演示：中文）
-export const mockWritingLanguage: AIWritingLanguage = { language: "zh", default: "zh", options: ["zh", "ja"] };
+export const mockWritingLanguage: AIWritingLanguage = { language: "zh", default: "zh", options: ["zh", "ja", "en"] };

@@ -8,7 +8,9 @@ import (
 	"math"
 	"unicode/utf8"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
+	"AtlHyper/atlhyper_master_v2/wording"
 	"AtlHyper/model_v3/command"
 )
 
@@ -31,8 +33,8 @@ const (
 
 // 过线的方向
 const (
-	ConditionOpAbove = "gt"
-	ConditionOpBelow = "lt"
+	ConditionOpAbove = aiops.ConditionOpAbove
+	ConditionOpBelow = aiops.ConditionOpBelow
 )
 
 // 单位
@@ -349,23 +351,9 @@ func ConditionBreached(op string, value, threshold float64) bool {
 	return value > threshold
 }
 
-// ConditionValueText 值带单位（时间线与通知里的中文写法；页面上的写法由前端按单位出）
+// ConditionValueText 值带单位（时间线里的中文写法；页面上的写法由前端按单位出，通知按后台写作语言）
 func ConditionValueText(v float64, unit string) string {
-	switch unit {
-	case UnitPercent:
-		return fmt.Sprintf("%.1f%%", v)
-	case UnitMs:
-		return fmt.Sprintf("%.0f ms", v)
-	case UnitRPS:
-		return fmt.Sprintf("%.2f 次/秒", v)
-	case UnitCelsius:
-		return fmt.Sprintf("%.1f ℃", v)
-	case UnitCount:
-		return fmt.Sprintf("%.0f 次", v)
-	case UnitDays:
-		return fmt.Sprintf("%.0f 天", v)
-	}
-	return fmt.Sprintf("%g", v)
+	return wording.Of(wording.Default).ConditionValue(v, unit)
 }
 
 // maxConditionRatio 离线距离的上限（分母为 0 时也给有限值：JSON 写不出无穷大）
