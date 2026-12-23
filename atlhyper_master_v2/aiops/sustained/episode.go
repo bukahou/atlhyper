@@ -5,11 +5,12 @@ import "time"
 // episode 一个服务的一种，从开始比平时差到好了为止
 type episode struct {
 	since, lastWorse, judged time.Time
-	peak, bad                float64 // 最差的时候；攒下的坏的
+	bad                      float64 // 攒下的坏的
 	confirmed                bool
 	near                     time.Time // 从什么时候起回到平时附近
 	quiet                    bool      // 好了（还没忘）
 	held                     bool
+	easing                   bool // 在好转：没有新的坏的进来（easing.go），或已经回到线以下
 	explained                bool // 是被调用的服务带的、请求挪走了等：不报
 	last                     verdict
 	worst                    float64 // 比平时多出来最多的时候多了多少（verdict.extra）
@@ -44,13 +45,14 @@ func (e *episode) step(v verdict, now time.Time) *episode {
 	}
 	e.judged, e.last = now, v
 	if v.worse {
-		e.lastWorse, e.peak, e.worst = now, max(e.peak, v.share), max(e.worst, v.extra)
+		e.lastWorse, e.worst = now, max(e.worst, v.extra)
 	}
+	e.easing = !v.worse || v.easing
 	if !e.confirmed {
 		if now.Sub(e.lastWorse) > dipFor {
 			return nil
 		}
-		e.confirmed = v.worse && now.Sub(e.since) >= v.hold && v.share >= stillBad*e.peak && v.enough(e.bad)
+		e.confirmed = !e.easing && now.Sub(e.since) >= v.hold && v.enough(e.bad)
 		return e
 	}
 	switch {

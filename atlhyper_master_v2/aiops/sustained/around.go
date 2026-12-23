@@ -78,7 +78,7 @@ func (c *clusterTrack) lossExplained(tr *track, v verdict, r Round) bool {
 	if a.NoneReady(tr.entity) {
 		return true
 	}
-	if v.share < 1 && a.NewPods(tr.entity, r.At.Add(-Hold-releasedBefore), r.At) {
+	if !v.none && a.NewPods(tr.entity, r.At.Add(-Hold-releasedBefore), r.At) {
 		return true
 	}
 	for _, call := range a.Calls {

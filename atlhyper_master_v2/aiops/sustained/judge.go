@@ -12,8 +12,11 @@ import (
 type verdict struct {
 	ok          bool // 判得了：请求够数、有平时可比
 	worse, near bool // 过了线 / 回到平时附近（两者之间的保持原样）
-	// share 差的程度（错误率、慢请求占几成、日志是线的几倍、少了几成）：与最差的时候比有没有在好转
-	share float64
+	// easing 在好转：最近 5 分钟来的坏的比刚才少得多。要翻前十分钟的读数，只给在变差的算（judge）
+	easing bool
+	// bad 一份合计里坏的有多少（错误率按个数，延迟按多花的毫秒）；none 一个请求都没有
+	bad  func(reading) float64
+	none bool
 	// badPerSecond 现在每秒攒下几个坏的；enough 从变差起攒了这么多够不够
 	badPerSecond float64
 	enough       func(sinceWorse float64) bool
@@ -31,10 +34,11 @@ type track struct {
 	key    string // 服务键
 	entity string // 落在哪个实体上（多数就是服务键）
 	ring   ring
-	// logs 最近 5 分钟的错误日志条数；logsAt 什么时候读的
-	logs   float64
-	logsAt time.Time
-	kinds  [kindCount]*episode
+	// logs 最近 5 分钟的错误日志条数；logsAt 什么时候读的；logsLately 最近这一阵的
+	logs       float64
+	logsAt     time.Time
+	logsLately Amounts
+	kinds      [kindCount]*episode
 }
 
 // recentTraffic 现在的请求：看 5 分钟还是 15 分钟、每秒几个
@@ -107,7 +111,7 @@ func (t *track) judgeErrors(u *usual, now recentTraffic) verdict {
 	}
 	grown := growth(u, now.perSecond)
 	most := u.mostInHour(func(h *hourOf) float64 { return float64(h.stats.Errors) })
-	return verdict{ok: true, worse: rate >= line, near: rate <= max(MinErrorPercent/200.0, 2*high), share: rate, badPerSecond: failed / now.seconds, hold: hold,
+	return verdict{ok: true, worse: rate >= line, near: rate <= max(MinErrorPercent/200.0, 2*high), bad: errorsOf, badPerSecond: failed / now.seconds, hold: hold,
 		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*most*grown) }, extra: max(rate-high, 0), times: rate / line,
 		usual: aiops.WorseThanUsual{Unit: aiops.UsualPercent, Now: ptr(rate * 100), SameTime: percentOf(peak.sameTime), Earlier: percentOf(peak.earlier), Days: peak.days}}
 }
@@ -129,11 +133,18 @@ func (t *track) judgeLatency(u *usual, now recentTraffic) verdict {
 	share := func(ms float64) float64 {
 		return t.amount(now, func(r reading) float64 { return r.slower(ms) }) / now.n
 	}
-	slow, last := share(line), t.ring[len(t.ring)-1]
-	return verdict{ok: true, worse: slow >= slowShare, near: share(max(1.2*math.Sqrt(grown)*high, high+MinSlowerMs/2)) <= slowShare, share: slow, badPerSecond: slow * now.n / now.seconds, hold: hold,
+	slow, last, mean := share(line), t.ring[len(t.ring)-1], peak.peak.meanMs()
+	extra := max(t.amountOfTime(now)-mean, 0)
+	return verdict{ok: true, worse: slow >= slowShare && extra > 0, near: share(max(1.2*math.Sqrt(grown)*high, high+MinSlowerMs/2)) <= slowShare, bad: overUsual(mean), badPerSecond: slow * now.n / now.seconds, hold: hold,
 		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*grown*u.slowerInHour(line)) }, times: last.p95 / line,
-		extra: max(t.amountOfTime(now)-peak.peak.meanMs(), 0),
+		extra: extra,
 		usual: aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: ptr(last.p95), SameTime: peak.sameTime, Earlier: peak.earlier, Days: peak.days}}
+}
+
+// overUsual 一份合计里比平时（平均 mean 毫秒一个）一共多花了多少毫秒。慢请求的个数是由分位数推的，快慢混在一份里时推不准，
+// 前后几份相减会差很多；耗时合计能相减
+func overUsual(mean float64) func(reading) float64 {
+	return func(r reading) float64 { return r.n * (r.meanMs - mean) }
 }
 
 // amountOfTime 现在平均一个请求多少毫秒
@@ -156,7 +167,7 @@ func (t *track) judgeLogs(u *usual, now recentTraffic, at time.Time) verdict {
 	grown := growth(u, now.perSecond)
 	line := max(MinErrorLogs, LogTimes*times*high*grown)
 	most := u.mostInHour(func(h *hourOf) float64 { return h.logs })
-	return verdict{ok: true, worse: t.logs >= line, near: t.logs <= max(MinErrorLogs/2, 2*high*grown), share: t.logs, badPerSecond: t.logs / recentSpan.Seconds(), hold: hold,
+	return verdict{ok: true, worse: t.logs >= line, near: t.logs <= max(MinErrorLogs/2, 2*high*grown), badPerSecond: t.logs / recentSpan.Seconds(), hold: hold,
 		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*most*grown) }, times: t.logs / line,
 		usual: aiops.WorseThanUsual{Unit: aiops.UsualPer5Min, Now: ptr(t.logs), SameTime: peak.sameTime, Earlier: peak.earlier, Days: peak.days}}
 }
@@ -187,7 +198,7 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Tim
 			wait = max(NoRequestFor, gapTimes*gap)
 		}
 		if none >= wait {
-			v.worse, v.share, v.times, v.hold, v.since, v.usual.Now = true, 1, 3, 0, last, ptr(0)
+			v.worse, v.none, v.times, v.hold, v.since, v.usual.Now = true, true, 3, 0, last, ptr(0)
 			return v
 		}
 	}
@@ -198,7 +209,7 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Tim
 	if few := t.ring.recent(countOf); now.few {
 		left = few / recentSpan.Seconds() / low
 	}
-	v.share, v.times, v.near = 1-left, 1+(1-left), left >= 0.5
+	v.times, v.near = 1+(1-left), left >= 0.5
 	v.worse = left <= RequestsLeftPercent/100.0 && low*recentSpan.Seconds() >= minExpectedLeft
 	if v.worse {
 		v.usual.Now = ptr(left * low * 60)

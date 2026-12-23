@@ -128,8 +128,8 @@ func hourRow(slots []simSlotData, hour time.Time) *cluster.ServicesHour {
 type simFinding struct {
 	Finding
 	at time.Time // 第一次报出来
-	// until 最后一次报
-	until time.Time
+	// until 最后一次报；fresh 最后一次有新证据的；escalates 报了满 5 分钟之后第一次有新证据的（状态机这时才升级、告诉人）
+	until, fresh, escalates time.Time
 }
 
 // play 先造七天历史，再放 lasts 这么久，给出报过的（同一种、同一个起点算一次）
@@ -186,6 +186,12 @@ func play(t *testing.T, s shape, seed uint64, lasts time.Duration) []simFinding 
 				i = len(out) - 1
 			}
 			out[i].until = now
+			if !f.Held {
+				out[i].fresh = now
+				if out[i].escalates.IsZero() && now.Sub(out[i].at) >= 5*time.Minute {
+					out[i].escalates = now
+				}
+			}
 		}
 	}
 	return out

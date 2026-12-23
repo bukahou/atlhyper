@@ -26,7 +26,7 @@ type Finding struct {
 	Kind   Kind
 	Risk   float64
 	Since  time.Time
-	// Held 这一轮判不了（没有新数据），接着用上一次的
+	// Held 这一轮没有新证据：判不了（没有新数据），或在好转（没有新的坏的进来）
 	Held   bool
 	Usual  aiops.WorseThanUsual
 	Reason string // 原因码（aiops.Reason*）
@@ -131,6 +131,9 @@ func (c *clusterTrack) collect(r Round) {
 			if tr := c.track(key, entity(key)); tr != nil {
 				tr.logs, tr.logsAt = float64(e.Count), r.At
 			}
+		}
+		for _, tr := range c.tracks {
+			tr.logsLately.Push(r.At, tr.logs)
 		}
 	}
 	c.adopt()
@@ -237,6 +240,9 @@ func (c *clusterTrack) judge(r Round) {
 					v = verdict{}
 				}
 			}
+			if e != nil && v.worse {
+				v.easing = v.bad != nil && tr.ring.easing(v.bad) || kind == KindLogs && tr.logsLately.Easing()
+			}
 			tr.kinds[kind] = e.step(v, r.At)
 		}
 	}
@@ -251,7 +257,7 @@ func (c *clusterTrack) findings() []Finding {
 			if e == nil || !e.confirmed || e.quiet || e.explained {
 				continue
 			}
-			f := Finding{Entity: tr.entity, Kind: Kind(kind), Since: e.since, Held: e.held, Risk: riskFloor, Usual: e.last.usual}
+			f := Finding{Entity: tr.entity, Kind: Kind(kind), Since: e.since, Held: e.held || e.easing, Risk: riskFloor, Usual: e.last.usual}
 			if e.last.ok {
 				f.Risk = min(riskTop, riskFloor+(riskTop-riskFloor)*max(e.last.times-1, 0)/3)
 			}

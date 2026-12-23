@@ -94,8 +94,6 @@ const (
 	moreThanHour = 1.0
 	// slowShare P95 过线 = 比那条线慢的请求占到这么多
 	slowShare = 0.05
-	// stillBad 现在至少还有最差时的几成：已经在好转的不开
-	stillBad = 0.6
 	// minExpected 归零：按平时该来的请求至少这么多个；minExpectedLeft 没归零的：平时 5 分钟至少这么多个
 	minExpected     = 100
 	minExpectedLeft = 50
