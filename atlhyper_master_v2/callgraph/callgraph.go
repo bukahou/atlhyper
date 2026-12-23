@@ -221,13 +221,13 @@ func PeerCallerOf(namespace, k8sNamespace string, callerK8s bool) serviceresolve
 func mergeCallerEdges(snap *cluster.ClusterSnapshot, rows []apm.CallerEdge, callerK8s bool, unresolved map[string]Unresolved) ([]*callerAgg, map[string]map[string]bool) {
 	byKey := map[[2]string]*callerAgg{}
 	var order []*callerAgg
-	peers := map[string]map[string]bool{}
+	peers, resolver := map[string]map[string]bool{}, serviceresolve.Of(snap).ForMany()
 	for _, r := range rows {
 		src := apm.ServiceNodeID(r.Namespace, r.Service, r.Environment)
 		var peer serviceresolve.PeerTarget
 		ok := false
 		if snap != nil {
-			peer, ok = serviceresolve.Of(snap).ResolvePeer(PeerCallerOf(r.Namespace, r.K8sNamespace, callerK8s), r.PeerService, r.PeerHost)
+			peer, ok = resolver.ResolvePeer(PeerCallerOf(r.Namespace, r.K8sNamespace, callerK8s), r.PeerService, r.PeerHost)
 		}
 		if !ok {
 			u := unresolved[src]
@@ -280,11 +280,11 @@ func Series(snap *cluster.ClusterSnapshot, s *apm.EdgeSeries) []apm.EdgeTimeSeri
 	if s == nil {
 		return nil
 	}
-	merged := map[[2]string]*apm.EdgeTimeSeries{}
+	merged, resolver := map[[2]string]*apm.EdgeTimeSeries{}, serviceresolve.Of(snap).ForMany()
 	var order [][2]string
 	if s.CallerSide && snap != nil {
 		for _, c := range s.Callers {
-			peer, ok := serviceresolve.Of(snap).ResolvePeer(PeerCallerOf(c.Namespace, c.K8sNamespace, s.CallerK8s), c.PeerService, c.PeerHost)
+			peer, ok := resolver.ResolvePeer(PeerCallerOf(c.Namespace, c.K8sNamespace, s.CallerK8s), c.PeerService, c.PeerHost)
 			if !ok || (peer.Namespace == c.Namespace && peer.Name == c.Service && (peer.Env == "" || peer.Env == c.Environment)) {
 				continue
 			}
