@@ -82,6 +82,7 @@ type snapshotService struct {
 	argoApps        repository.ArgoAppRepository    // 可选：Argo CD 应用的同步策略
 	hpas            repository.HPARepository        // 可选：集群里的 HPA
 	volumesNow      repository.VolumeNowRepository  // 可选：各 PVC 现在的用量（没配 ClickHouse 时为 nil）
+	packetDrops     repository.PacketDropRepository // 可选：各节点的丢包（没配 ClickHouse 时为 nil）
 	// serviceWorkloads 可选：记下的链路服务名 → Deployment（没配 ClickHouse 时为 nil）
 	serviceWorkloads *serviceWorkloadMemory
 

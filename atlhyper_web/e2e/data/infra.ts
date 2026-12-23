@@ -101,10 +101,11 @@ export const infraData = {
       checkedAt: ago(20), fromNode: "node-1", tone: "ok",
       rows: [
         { key: "node_network", tone: "ok", text: { code: "platform.network.ok", params: { nodes: 3, from: "node-1" } }, subject: "", incidentId: "" },
-        { key: "disk_write", tone: "ok", text: { code: "platform.disk.ok", params: { node: "node-3", device: "nvme0n1", ms: 3.8 } }, subject: "", incidentId: "" },
+        { key: "disk_write", tone: "ok", text: { code: "platform.disk.ok", params: { node: "node-3", device: "nvme0n1", measure: "flush", ms: 3.8 } }, subject: "", incidentId: "" },
         { key: "etcd", tone: "ok", text: { code: "platform.etcd.ok", params: { ms: 12, count: 3 } }, subject: "", incidentId: "" },
         { key: "dns", tone: "ok", text: { code: "platform.dns.ok", params: { ms: 2, count: 2 } }, subject: "", incidentId: "" },
       ],
+      drops: { tone: "ok", lines: [{ code: "platform.drops.ok", params: {} }] },
     },
   },
   "GET /api/v2/observe/metrics/hardware": {

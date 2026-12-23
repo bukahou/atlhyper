@@ -13,12 +13,18 @@ type Row = Schemas["PlatformRow"];
 const withRows = (tone: Row["tone"], rows: Row[]) => ({ ...fine, data: { ...fine.data, tone, rows } });
 const [network, disk, etcd, dns] = fine.data.rows;
 
-const broken = withRows("crit", [
+const drops: Schemas["PlatformDrops"] = { tone: "warn", lines: [
+  { code: "platform.drops.new", params: { node: "node-2", reason: "policy_denied", minutes: 10, count: 57 } },
+  { code: "platform.drops.more", params: { node: "node-3", reason: "NO_TUNNEL_OR_ENCAPSULATION_ENDPOINT", minutes: 10, count: 1290, usual: 40 } },
+] };
+const withDrops = (data: Schemas["PlatformHealthEnvelope"], value: Schemas["PlatformHealth"]["drops"]) => ({ ...data, data: { ...data.data, drops: value } });
+
+const broken = withDrops(withRows("crit", [
   { ...network, tone: "crit", text: { code: "platform.network.broken", params: { node: "node-2", from: "node-1" } }, subject: "_cluster/node/node-2", incidentId: ACTIVE_INCIDENT },
-  { ...disk, tone: "warn", text: { code: "platform.disk.pending", params: { node: "node-1", device: "sda", ms: 7798 } } },
+  { ...disk, tone: "warn", text: { code: "platform.disk.pending", params: { node: "node-1", device: "sda", measure: "flush", ms: 7798 } } },
   etcd,
   { ...dns, tone: "unknown", text: { code: "platform.dns.no_domain", params: {} } },
-]);
+]), null);
 
 /** 「集群底层」那张卡片（四行都列出来时有标题） */
 const cardOf = (page: Page, title: string) => page.locator(".card", { has: page.getByRole("heading", { name: title }) });
@@ -35,7 +41,7 @@ test("有问题：四行都列，说清是哪台哪一层，点得到那起事�
   backend.on(KEY, broken);
   await app.open(paths.infra());
   const card = cardOf(p, t.ui.platform.title);
-  for (const text of ["从 node-1 连不上 node-2 上的 Pod，节点本身是通的", "node-1 的 sda 写入平均要 7.8 秒，再看一会儿", "3 个 API server 的 etcd 都答得上，最慢 12 毫秒", "认不出集群域名"]) {
+  for (const text of ["从 node-1 连不上 node-2 上的 Pod，节点本身是通的", "node-1 的 sda 刷写平均要 7.8 秒，再看一会儿", "3 个 API server 的 etcd 都答得上，最慢 12 毫秒", "认不出集群域名"]) {
     await expect(card.getByText(text)).toBeVisible();
   }
   for (const tone of ["crit", "warn", "ok", "unknown"] as const) await expect(card.getByText(t.ui.platform.tones[tone], { exact: true })).toHaveCount(1);
@@ -43,9 +49,33 @@ test("有问题：四行都列，说清是哪台哪一层，点得到那起事�
   await p.waitForURL(`**${paths.incident(ACTIVE_INCIDENT)}`);
 });
 
+test("丢包比平时多：四行正常也列出来，写是哪台、为什么；四行的状态不变", async ({ page: p, app, backend, t }) => {
+  backend.on(KEY, withDrops(fine, drops));
+  await app.open(paths.infra());
+  const card = cardOf(p, t.ui.platform.title);
+  await expect(card.getByText("node-2 开始丢包：被网络策略拒绝，最近 10 分钟 57 个，平时几乎没有")).toBeVisible();
+  await expect(card.getByText("node-3 丢包比平时多：NO_TUNNEL_OR_ENCAPSULATION_ENDPOINT，最近 10 分钟 1290 个，平时多在 40 个以内")).toBeVisible();
+  await expect(card.getByText(t.ui.platform.tones.ok, { exact: true })).toHaveCount(4);
+  await expect(card.getByText(t.ui.platform.tones.warn, { exact: true })).toHaveCount(1);
+});
+
+for (const [name, value] of [["没有采集", null], ["还不知道平时多少", { tone: "unknown", lines: [{ code: "platform.drops.learning", params: {} }] }]] as const) {
+  test(`丢包${name}：照样收成一行，列出来时不写成出事`, async ({ page: p, app, backend, t }) => {
+    const none = value as Schemas["PlatformHealth"]["drops"];
+    backend.on(KEY, withDrops(fine, none));
+    await app.open(paths.infra());
+    await expect(p.locator(".card", { hasText: t.ui.platform.fine })).toBeVisible();
+    backend.on(KEY, withDrops(broken, none));
+    await p.reload();
+    const card = cardOf(p, t.ui.platform.title);
+    await expect(card.getByText("认不出集群域名")).toBeVisible();
+    await expect(card.getByText(t.ui.platform.drops, { exact: true })).toHaveCount(value ? 1 : 0);
+  });
+}
+
 test("旧版 Agent 不带这一段：写要升级，不写正常", async ({ page: p, app, backend, t }) => {
   const old = (row: Row): Row => ({ ...row, tone: "unknown", text: { code: "platform.unknown.old_agent", params: {} } });
-  backend.on(KEY, { ...fine, data: { checkedAt: null, fromNode: "", tone: "unknown", rows: [old(network), disk, old(etcd), old(dns)] } });
+  backend.on(KEY, { ...fine, data: { checkedAt: null, fromNode: "", tone: "unknown", drops: null, rows: [old(network), disk, old(etcd), old(dns)] } });
   await app.open(paths.infra());
   await expect(p.getByText(t.ui.platform.words["platform.unknown.old_agent"])).toHaveCount(3);
   await expect(p.getByText(t.ui.platform.fine)).toHaveCount(0);
@@ -74,7 +104,7 @@ for (const language of ["zh", "ja"] as const) {
     test.use({ viewport: { width: 400, height: 860 }, language });
 
     test("每一行的话都看得全，不出横向滚动条", async ({ page: p, app, backend, t }) => {
-      backend.on(KEY, broken);
+      backend.on(KEY, withDrops(broken, drops));
       await app.open(paths.infra());
       const card = cardOf(p, t.ui.platform.title);
       await expect(card).toBeVisible();

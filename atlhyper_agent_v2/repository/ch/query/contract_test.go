@@ -2,6 +2,7 @@ package query
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -59,7 +60,7 @@ func TestMissingMetrics_SeparatesHardwareDependentFromDrift(t *testing.T) {
 	delete(collected, "node_hwmon_in_lcrit_alarm_volts") // 硬件相关：没有树莓派
 	delete(collected, "node_memory_MemTotal_bytes")      // 任何 Linux 节点都有：缺了就是漂移
 
-	drifted, hardwareAbsent := missingMetrics(collected)
+	drifted, hardwareAbsent, _ := missingMetrics(collected)
 
 	if len(drifted) != 1 || drifted[0] != "node_memory_MemTotal_bytes" {
 		t.Errorf("漂移 = %v, want [node_memory_MemTotal_bytes]", drifted)
@@ -74,9 +75,26 @@ func TestMissingMetrics_AllCollected(t *testing.T) {
 	for _, name := range NodeExporterMetrics {
 		collected[name] = struct{}{}
 	}
-	drifted, hardwareAbsent := missingMetrics(collected)
+	drifted, hardwareAbsent, optionalAbsent := missingMetrics(collected)
+	if len(drifted) != 0 || len(hardwareAbsent) != 0 || len(optionalAbsent) != 0 {
+		t.Errorf("全部采集到时不应有缺失，实际 %v %v %v", drifted, hardwareAbsent, optionalAbsent)
+	}
+}
+
+// 刷写的两项：采集器的配置还没更新、内核太旧时没有。查询那边会改看写入平均，不按采集漂移报错
+func TestMissingMetrics_FlushIsOptional(t *testing.T) {
+	collected := make(map[string]struct{})
+	for _, name := range NodeExporterMetrics {
+		if !strings.HasPrefix(name, "node_disk_flush_") {
+			collected[name] = struct{}{}
+		}
+	}
+	drifted, hardwareAbsent, optionalAbsent := missingMetrics(collected)
 	if len(drifted) != 0 || len(hardwareAbsent) != 0 {
-		t.Errorf("全部采集到时不应有缺失，实际 %v %v", drifted, hardwareAbsent)
+		t.Errorf("不该报采集不全：%v %v", drifted, hardwareAbsent)
+	}
+	if want := []string{metricDiskFlushes, metricDiskFlushSeconds}; !reflect.DeepEqual(optionalAbsent, want) {
+		t.Errorf("可以没有的：%v，应为 %v", optionalAbsent, want)
 	}
 }
 
@@ -89,6 +107,11 @@ func TestHardwareDependentMetrics_AreInCatalog(t *testing.T) {
 	for name := range hardwareDependentMetrics {
 		if _, ok := catalog[name]; !ok {
 			t.Errorf("%s 标为硬件相关，但不在 NodeExporterMetrics 清单里", name)
+		}
+	}
+	for name := range optionalMetrics {
+		if _, ok := catalog[name]; !ok {
+			t.Errorf("%s 标为可以没有，但不在 NodeExporterMetrics 清单里", name)
 		}
 	}
 }

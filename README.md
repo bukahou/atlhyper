@@ -275,6 +275,7 @@ By default the web UI and the API are reachable only inside the cluster: no Ingr
 | `clickhouse.enabled`, `clickhouse.externalEndpoint`, `clickhouse.externalPassword` | `true`, -, - | Use an existing ClickHouse (`host:9000`, without TLS; one database per cluster). The password is required |
 | `nodeExporter.enabled`, `nodeExporter.existingService` | `true`, - | Turn it off when the cluster already runs node_exporter (both use port 9100 of the node) and name its Service |
 | `collector.scrape.ciliumEnvoy` | `false` | Ingress metrics for SLO; only the Cilium Gateway API is supported so far |
+| `collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
 | `controller.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as sign-in through OpenID Connect |
 
 **Size.** The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 50m CPU and 32 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB. The defaults were measured on a 4-node cluster, where everything together used about 0.3 CPU and 1.5 GiB. With hundreds of Pods raise the memory limits of the Agent and the Master; with thousands of spans per second raise `clickhouse.resources` and `collector.resources`.

@@ -15,7 +15,8 @@ data:
           grpc: { endpoint: 0.0.0.0:4317 }
           http: { endpoint: 0.0.0.0:4318 }
       {{- $nodeExporter := include "atlhyper.nodeExporterService" . | fromYaml }}
-      {{- if or $nodeExporter .Values.collector.scrape.ciliumEnvoy }}
+      {{- $prometheus := or $nodeExporter .Values.collector.scrape.ciliumEnvoy .Values.collector.scrape.ciliumDrops }}
+      {{- if $prometheus }}
       prometheus:
         config:
           scrape_configs:
@@ -41,10 +42,14 @@ data:
                 - source_labels: [__name__, device]
                   regex: 'node_network_.*;(lxc.*|cilium_.*|veth.*|docker.*|flannel.*|cali.*|tunl.*|vxlan.*|lo)'
                   action: drop
+                # nbd 设备：内核模块一加载就是 16 个、多半没在用，每个都有全套磁盘指标
+                - source_labels: [__name__, device]
+                  regex: 'node_disk_.*;nbd[0-9]+'
+                  action: drop
                 # 只留 Agent 查的那些。⛔ 不手改：由 repository/ch/query 的 NodeExporterKeepRegex() 生成，
                 # 对不上时 deploy/helm/charttest 的测试失败
                 - source_labels: [__name__]
-                  regex: 'node_cpu_seconds_total|node_load1|node_load5|node_load15|node_memory_MemTotal_bytes|node_memory_MemAvailable_bytes|node_memory_MemFree_bytes|node_memory_Cached_bytes|node_memory_Buffers_bytes|node_memory_SwapTotal_bytes|node_memory_SwapFree_bytes|node_disk_read_bytes_total|node_disk_written_bytes_total|node_disk_reads_completed_total|node_disk_writes_completed_total|node_disk_io_time_seconds_total|node_disk_read_time_seconds_total|node_disk_write_time_seconds_total|node_disk_io_time_weighted_seconds_total|node_filesystem_size_bytes|node_filesystem_avail_bytes|node_filesystem_files|node_filesystem_files_free|node_filesystem_readonly|node_network_up|node_network_carrier_changes_total|node_network_speed_bytes|node_network_mtu_bytes|node_network_receive_bytes_total|node_network_transmit_bytes_total|node_network_receive_packets_total|node_network_transmit_packets_total|node_network_receive_errs_total|node_network_transmit_errs_total|node_network_receive_drop_total|node_network_transmit_drop_total|node_hwmon_chip_names|node_hwmon_temp_celsius|node_hwmon_temp_max_celsius|node_hwmon_temp_crit_celsius|node_hwmon_fan_rpm|node_hwmon_in_lcrit_alarm_volts|node_cooling_device_cur_state|node_cooling_device_max_state|node_cpu_scaling_frequency_hertz|node_cpu_scaling_frequency_max_hertz|node_pressure_cpu_waiting_seconds_total|node_pressure_memory_waiting_seconds_total|node_pressure_memory_stalled_seconds_total|node_pressure_io_waiting_seconds_total|node_pressure_io_stalled_seconds_total|node_netstat_Tcp_CurrEstab|node_sockstat_sockets_used|node_sockstat_TCP_alloc|node_sockstat_TCP_inuse|node_sockstat_TCP_tw|node_softnet_dropped_total|node_softnet_times_squeezed_total|node_nf_conntrack_entries|node_nf_conntrack_entries_limit|node_filefd_allocated|node_filefd_maximum|node_entropy_available_bits|node_arp_entries|node_procs_running|node_procs_blocked|node_timex_offset_seconds|node_timex_sync_status|node_vmstat_pgfault|node_vmstat_pgmajfault|node_vmstat_pswpin|node_vmstat_pswpout|node_vmstat_oom_kill|node_uname_info|node_boot_time_seconds'
+                  regex: 'node_cpu_seconds_total|node_load1|node_load5|node_load15|node_memory_MemTotal_bytes|node_memory_MemAvailable_bytes|node_memory_MemFree_bytes|node_memory_Cached_bytes|node_memory_Buffers_bytes|node_memory_SwapTotal_bytes|node_memory_SwapFree_bytes|node_disk_read_bytes_total|node_disk_written_bytes_total|node_disk_reads_completed_total|node_disk_writes_completed_total|node_disk_io_time_seconds_total|node_disk_read_time_seconds_total|node_disk_write_time_seconds_total|node_disk_io_time_weighted_seconds_total|node_disk_flush_requests_total|node_disk_flush_requests_time_seconds_total|node_filesystem_size_bytes|node_filesystem_avail_bytes|node_filesystem_files|node_filesystem_files_free|node_filesystem_readonly|node_network_up|node_network_carrier_changes_total|node_network_speed_bytes|node_network_mtu_bytes|node_network_receive_bytes_total|node_network_transmit_bytes_total|node_network_receive_packets_total|node_network_transmit_packets_total|node_network_receive_errs_total|node_network_transmit_errs_total|node_network_receive_drop_total|node_network_transmit_drop_total|node_hwmon_chip_names|node_hwmon_temp_celsius|node_hwmon_temp_max_celsius|node_hwmon_temp_crit_celsius|node_hwmon_fan_rpm|node_hwmon_in_lcrit_alarm_volts|node_cooling_device_cur_state|node_cooling_device_max_state|node_cpu_scaling_frequency_hertz|node_cpu_scaling_frequency_max_hertz|node_pressure_cpu_waiting_seconds_total|node_pressure_memory_waiting_seconds_total|node_pressure_memory_stalled_seconds_total|node_pressure_io_waiting_seconds_total|node_pressure_io_stalled_seconds_total|node_netstat_Tcp_CurrEstab|node_sockstat_sockets_used|node_sockstat_TCP_alloc|node_sockstat_TCP_inuse|node_sockstat_TCP_tw|node_softnet_dropped_total|node_softnet_times_squeezed_total|node_nf_conntrack_entries|node_nf_conntrack_entries_limit|node_filefd_allocated|node_filefd_maximum|node_entropy_available_bits|node_arp_entries|node_procs_running|node_procs_blocked|node_timex_offset_seconds|node_timex_sync_status|node_vmstat_pgfault|node_vmstat_pgmajfault|node_vmstat_pswpin|node_vmstat_pswpout|node_vmstat_oom_kill|node_uname_info|node_boot_time_seconds'
                   action: keep
             {{- end }}
             {{- if .Values.collector.scrape.ciliumEnvoy }}
@@ -71,6 +76,25 @@ data:
                 # 只要业务的后端，不要 Envoy 自己的管理连接
                 - source_labels: [envoy_cluster_name]
                   regex: 'ingress/cilium-gateway-.*'
+                  action: keep
+            {{- end }}
+            {{- if .Values.collector.scrape.ciliumDrops }}
+            # 丢包：每台节点上 cilium 代理自己数的（要开着 Hubble 的 drop 指标）。同一个端口上别的指标都不要。
+            # ⛔ 任务名与 node 标签不能改：Agent 按它们认，见 repository/ch/query/packet_drops_catalog.go
+            - job_name: hubble-drop
+              scrape_interval: 60s
+              kubernetes_sd_configs:
+                - role: pod
+                  namespaces: { names: [kube-system] }
+              relabel_configs:
+                - source_labels: [__meta_kubernetes_pod_label_k8s_app, __meta_kubernetes_pod_container_port_name]
+                  regex: cilium;hubble-metrics
+                  action: keep
+                - source_labels: [__meta_kubernetes_pod_node_name]
+                  target_label: node
+              metric_relabel_configs:
+                - source_labels: [__name__]
+                  regex: hubble_drop_total
                   action: keep
             {{- end }}
       {{- end }}
@@ -215,7 +239,7 @@ data:
           processors: [memory_limiter, k8sattributes, resource, batch]
           exporters: [clickhouse]
         metrics:
-          receivers: [otlp{{ if or $nodeExporter .Values.collector.scrape.ciliumEnvoy }}, prometheus{{ end }}]
+          receivers: [otlp{{ if $prometheus }}, prometheus{{ end }}]
           processors: [memory_limiter, k8sattributes, transform/restore_instance{{ if .Values.collector.scrape.ciliumEnvoy }}, transform/ingress_normalize{{ end }}, batch/metrics, resource]
           exporters: [clickhouse]
         {{- if .Values.collector.scrape.kubelet }}

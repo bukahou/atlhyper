@@ -2,14 +2,16 @@
 
 /**
  * 集群底层：节点之间、磁盘写入、etcd、集群 DNS 各一行（判断与排序在后端）。
- * 四行都正常时收成一行；有一行不正常或不知道时四行都列出来。
+ * 四行都正常时收成一行；有一行不正常或不知道、或丢包比平时多时都列出来。
+ * 丢包只作参考：采集了才有这一行，⛔ 不影响总的状态。
  */
+import { Fragment, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
-import { platformRowText } from "@/lib/platform/row-text";
+import { platformText } from "@/lib/platform/row-text";
 import { platformHealthQuery } from "@/queries/platform";
-import type { PlatformRow } from "@/types/platform";
+import type { PlatformPhrase, PlatformRow } from "@/types/platform";
 import { fill } from "@/ui/format/template";
 import { ago } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -29,7 +31,10 @@ export function PlatformCard() {
   const d = query.data;
   const seen = d ? [d.fromNode && fill(s.seenFrom, { node: d.fromNode }), d.checkedAt && ago(d.checkedAt, now, t.ui.time.ago)].filter(Boolean).join(" · ") : "";
 
-  if (d === null || d?.tone === "ok") {
+  const tag = (tone: PlatformRow["tone"]) => <Tag tone={TONES[tone] ?? ""}>{s.tones[tone] ?? s.tones.unknown}</Tag>;
+  const text = (phrase: PlatformPhrase) => platformText(phrase, s, t.ui.services.units, now);
+
+  if (d === null || (d?.tone === "ok" && d.drops?.tone !== "warn")) {
     return (
       <Card className="c12">
         <div className="card-ln">
@@ -45,13 +50,21 @@ export function PlatformCard() {
         {(health) => (
           <CardBody className="pfm">
             <Kv
-              rows={(health?.rows ?? []).map((row) => [
-                s.rows[row.key] ?? row.key,
-                <>
-                  <Tag tone={TONES[row.tone] ?? ""}>{s.tones[row.tone] ?? s.tones.unknown}</Tag> {platformRowText(row, s, t.ui.services.units, now)}
-                  {row.incidentId && <> <UiLink href={paths.incident(row.incidentId)}>{s.openIncident}</UiLink></>}
-                </>,
-              ])}
+              rows={[
+                ...(health?.rows ?? []).map((row): [string, ReactNode] => [
+                  s.rows[row.key] ?? row.key,
+                  <>
+                    {tag(row.tone)} {text(row.text)}
+                    {row.incidentId && <> <UiLink href={paths.incident(row.incidentId)}>{s.openIncident}</UiLink></>}
+                  </>,
+                ]),
+                ...(health?.drops ? [health.drops] : []).map((drops): [string, ReactNode] => [
+                  s.drops,
+                  <>
+                    {tag(drops.tone)} {drops.lines.map((line, i) => <Fragment key={i}>{i > 0 && <br />}{text(line)}</Fragment>)}
+                  </>,
+                ]),
+              ]}
             />
           </CardBody>
         )}

@@ -113,7 +113,8 @@
           "additionalProperties": false,
           "properties": {
             "kubelet": { "type": "boolean" },
-            "ciliumEnvoy": { "type": "boolean" }
+            "ciliumEnvoy": { "type": "boolean" },
+            "ciliumDrops": { "type": "boolean" }
           }
         },
         "resources": { "type": "object" },

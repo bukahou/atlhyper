@@ -200,7 +200,10 @@ func VerifyMetricsCollected(ctx context.Context, client sdk.ClickHouseClient) {
 		}
 	}
 
-	missing, hardwareAbsent := missingMetrics(collected)
+	missing, hardwareAbsent, optionalAbsent := missingMetrics(collected)
+	for _, name := range optionalAbsent {
+		logger.Info("[契约自检] 可以没有的指标没有采到", "指标", name, "没有时", optionalMetrics[name])
+	}
 	if len(hardwareAbsent) > 0 {
 		logger.Info("[契约自检] 部分指标当前节点硬件不提供，对应卡片显示「无数据」",
 			"指标", strings.Join(hardwareAbsent, ","))
@@ -253,23 +256,6 @@ func VerifyKubeletStatsCollected(ctx context.Context, client sdk.ClickHouseClien
 		return
 	}
 	logger.Info("[契约自检] 通过", "清单", "kubeletstats", "数量", len(KubeletStatsMetrics))
-}
-
-// missingMetrics 把清单里近期没有数据的指标分成两类：
-//   - drifted：任何节点都应该有，缺了说明 Collector 的 keep regex 与清单漂移
-//   - hardwareAbsent：只有特定硬件才提供，集群里没有这种硬件时必然缺席，不是漂移
-func missingMetrics(collected map[string]struct{}) (drifted, hardwareAbsent []string) {
-	for _, name := range NodeExporterMetrics {
-		if _, ok := collected[name]; ok {
-			continue
-		}
-		if _, hardwareDependent := hardwareDependentMetrics[name]; hardwareDependent {
-			hardwareAbsent = append(hardwareAbsent, name)
-		} else {
-			drifted = append(drifted, name)
-		}
-	}
-	return drifted, hardwareAbsent
 }
 
 // recentMetricNames 取某表近期出现过的 node_* 指标名。
