@@ -29,7 +29,7 @@ const (
 
 // extractAPMMetrics 从 APMServices 提取 APM 指标：请求量每轮都出；
 // P99 与错误率只在窗口里的请求够 aiops.MinServiceRequests 个时出（不够时这一轮没有这两项，不学进基线、也不拿它们判异常，
-// 5% 的硬线随之不判；超过 15% 的确定性判定在 ExtractOTelDeterministicAnomalies，不看请求数）
+// 5% 的硬线随之不判；超过 15% 的确定性判定在 ExtractOTelDeterministicAnomalies，不看请求数）；错误率还要有 aiops.MinFailures 个失败才判
 func extractAPMMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	if otel == nil || len(otel.APMServices) == 0 {
 		return nil
@@ -42,7 +42,7 @@ func extractAPMMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 		points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_rps", Value: svc.RPS, Repeat: svc.Repeated})
 		if svc.SpanCount >= aiops.MinServiceRequests {
 			points = append(points,
-				aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_error_rate", Value: apmErrorRate(svc), Repeat: svc.Repeated},
+				aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_error_rate", Value: apmErrorRate(svc), Repeat: svc.Repeated, TooFew: tooFewFailures(svc)},
 				aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricAPMP99Latency, Value: svc.P99Ms, Repeat: svc.Repeated},
 			)
 		}
@@ -93,12 +93,12 @@ func extractLogMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 		globalKey := aiops.EntityKey("_cluster", "logs", "global")
 		if errCount, ok := otel.LogsSummary.SeverityCounts["ERROR"]; ok && errCount > 0 {
 			points = append(points, aiops.MetricDataPoint{
-				EntityKey: globalKey, MetricName: LogErrorMetric, Value: float64(errCount),
+				EntityKey: globalKey, MetricName: LogErrorMetric, Value: float64(errCount), TooFew: errCount < aiops.MinFailures,
 			})
 		}
 		if warnCount, ok := otel.LogsSummary.SeverityCounts["WARN"]; ok && warnCount > 0 {
 			points = append(points, aiops.MetricDataPoint{
-				EntityKey: globalKey, MetricName: "log_warn_count", Value: float64(warnCount),
+				EntityKey: globalKey, MetricName: "log_warn_count", Value: float64(warnCount), TooFew: warnCount < aiops.MinFailures,
 			})
 		}
 	}
@@ -112,7 +112,7 @@ func extractLogMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 		if se.Count <= 0 {
 			continue
 		}
-		points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: LogErrorMetric, Value: float64(se.Count)})
+		points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: LogErrorMetric, Value: float64(se.Count), TooFew: se.Count < aiops.MinFailures})
 	}
 
 	// 有链路数据、这一轮不在错误清单里的服务补一个 0：清单只列出错的服务，不补时没出过错的服务学不到「平时是 0」，
@@ -124,7 +124,7 @@ func extractLogMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 				continue
 			}
 			listed[key] = true
-			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: LogErrorMetric, Value: 0})
+			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: LogErrorMetric, Value: 0, TooFew: true})
 		}
 	}
 
@@ -207,8 +207,8 @@ func ExtractOTelDeterministicAnomalies(otel *cluster.OTelSnapshot) []*aiops.Anom
 		key := aiops.ServiceKey(svc.Namespace, svc.Name, svc.Environment)
 		errorRate := apmErrorRate(svc)
 
-		// 高错误率：超过 15%
-		if apmErrorRateOver(svc) {
+		// 高错误率：超过 15%，且失败够 aiops.MinFailures 个
+		if apmErrorRateOver(svc) && !tooFewFailures(svc) {
 			results = append(results, &aiops.AnomalyResult{
 				EntityKey:    key,
 				MetricName:   "apm_high_error_rate",

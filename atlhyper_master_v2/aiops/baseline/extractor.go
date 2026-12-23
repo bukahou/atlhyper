@@ -510,16 +510,17 @@ func deploymentImpactScore(ratio float64) float64 {
 	}
 }
 
+// extractIngressMetrics 入口最近 5 分钟的错误率与平均耗时：失败不够 aiops.MinFailures 个的错误率只学不判；
+// 平均耗时与服务的 P99 一样要请求够 aiops.MinServiceRequests 个才出。旧版 Agent 不带次数的（为 0）照旧都判
 func extractIngressMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	var points []aiops.MetricDataPoint
 	for _, ing := range otel.SLOIngress {
 		key := aiops.IngressEntityKey(ing.ServiceKey)
-
-		errorRate := ing.ErrorRate // 已是 0-100 范围
-		points = append(points,
-			aiops.MetricDataPoint{EntityKey: key, MetricName: "error_rate", Value: errorRate},
-			aiops.MetricDataPoint{EntityKey: key, MetricName: "avg_latency", Value: ing.AvgMs},
-		)
+		// 错误率已是 0-100 范围
+		points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "error_rate", Value: ing.ErrorRate, TooFew: ing.TotalRequests > 0 && ing.TotalErrors < aiops.MinFailures})
+		if ing.TotalRequests == 0 || ing.TotalRequests >= aiops.MinServiceRequests {
+			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "avg_latency", Value: ing.AvgMs})
+		}
 	}
 	return points
 }

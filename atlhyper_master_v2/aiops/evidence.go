@@ -42,7 +42,7 @@ func (r *SubjectRisk) OnlyOneWeakSignal() bool {
 	return lt != nil && lt.Signals == 1 && lt.OtherRFinal == 0
 }
 
-// MetricAPMHighErrorRate 服务错误率超过确定性门槛（不看请求数）的那条信号
+// MetricAPMHighErrorRate 服务错误率超过确定性门槛（请求再少也判，失败要够 MinFailures 个）的那条信号
 const MetricAPMHighErrorRate = "apm_high_error_rate"
 
 // HighErrorRatePercent 服务错误率的确定性门槛：超过这么多百分点算高错误率（正好等于不算）；事件页的图上画的也是这条线
