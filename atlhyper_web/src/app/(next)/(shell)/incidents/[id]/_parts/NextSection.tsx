@@ -29,7 +29,8 @@ export function NextSection({ incidentId, recovered, investigation }: { incident
   const allowed = useCan()("commands.read");
   const query = useQuery({ ...plansQuery(clusterId, incidentId), enabled: allowed && clusterId !== "" && incidentId !== "" });
   const proposals = investigation?.proposals ?? [];
-  const unclear = investigation?.conclusion === "unclear";
+  // 根本原因还不确定的（含一样都没查清）：有了新线索可以再查一次
+  const unclear = investigation?.conclusion === "unclear" || investigation?.conclusion === "partial";
   const listing = query.data;
   const omitted = listing?.finishedOmitted ?? 0;
   const leftover = listing?.leftover ?? [];

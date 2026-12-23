@@ -6,6 +6,8 @@ import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
 import { paths } from "@/ui/paths";
 
+const causes = investigation.findings.causes!;
+
 test("计划内的事件不混在故障里，点「计划内」看得到、写明因为什么", async ({ page, app, t }) => {
   await app.open(paths.incidents());
   const { tag, list } = t.ui.expected;
@@ -40,7 +42,7 @@ test("「接下来做什么」的序号和标题在同一行", async ({ page, ap
 test("事件详情：不用滚动就看得到原因与建议的写法", async ({ page, app }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));
   const fold = page.viewportSize()!.height;
-  for (const text of [investigation.findings.rootCause.statement, "Limit the order history query"]) {
+  for (const text of [causes.direct.statement, causes.root.statement, "Limit the order history query"]) {
     const box = (await page.getByText(text).first().boundingBox())!;
     expect(box.y + box.height, `「${text}」在第一屏`).toBeLessThan(fold);
   }
@@ -67,7 +69,7 @@ test("事件详情：计划内的先说不是故障、为什么断，不摆调�
   await app.open(paths.incident(plannedIncident.id));
   await expect(page.getByText(t.ui.expected.tag, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(plannedDetail.expectedRelease!.to, { exact: false }).first()).toBeVisible();
-  await expect(page.getByText(investigation.findings.rootCause.statement)).toHaveCount(0);
+  await expect(page.getByText(causes.direct.statement)).toHaveCount(0);
 });
 
 test("事件详情：改动没达标时写清是哪个服务、读到多少；改回后还没恢复也看得见", async ({ page, app, t }) => {
@@ -277,7 +279,7 @@ test("事件详情：没查完事件就恢复了的结论，在原因上面写�
   const note = page.getByRole("status").filter({ hasText: after });
   await expect(note).toBeVisible();
   await expect(note).toContainText(before);
-  const cause = page.getByText(investigation.findings.rootCause.statement).first();
+  const cause = page.getByText(causes.direct.statement).first();
   expect((await note.boundingBox())!.y).toBeLessThan((await cause.boundingBox())!.y);
 });
 
