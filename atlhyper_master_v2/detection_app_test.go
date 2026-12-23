@@ -217,7 +217,7 @@ func (w *sceneWorld) addApp(snap *cluster.ClusterSnapshot, a *sceneApp, now time
 		byRev[p.rev] = n
 	}
 	snap.Services = append(snap.Services, cluster.Service{Summary: cluster.ServiceSummary{Namespace: a.ns, Name: a.name, Type: "ClusterIP"}, Selector: labels})
-	template := cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "app", Image: a.image(a.rev), Limits: map[string]string{"memory": "512Mi"}}}}
+	template := cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: a.name, Image: a.image(a.rev), Limits: map[string]string{"memory": "512Mi"}}}}
 	uid, generation := fmt.Sprintf("00000000-0000-0000-0000-%012d", a.index+1), int64(a.rev+1)
 	if a.daemon {
 		addDaemonSet(snap, a, cluster.DaemonSetStatus{ObservedGeneration: generation, DesiredNumberScheduled: want, CurrentNumberScheduled: total, NumberReady: ready, NumberAvailable: ready,

@@ -14,6 +14,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/probe"
 )
@@ -67,7 +68,10 @@ func playDetection(t *testing.T, sc detectionScenario) (out detectionOutcome) {
 		if !slices.ContainsFunc(w.apps, func(a *sceneApp) bool { return a.host != "" }) {
 			p.conditions.Stop() // 没有对外的域名，自带的探测检测没有东西可判
 		}
-		p.c = &flowCluster{id: "east", run: "run-1", born: w.born, extra: w.attach}
+		p.c = &flowCluster{id: "east", run: "run-1", born: w.born, extra: func(snap *cluster.ClusterSnapshot, now time.Time) {
+			p.noteRisks(now)
+			w.attach(snap, now)
+		}}
 		p.clusters = []*flowCluster{p.c}
 		if sc.usual > 0 && sc.usual < usualBefore {
 			p.steady(sc.usual - usualLive/2)
@@ -189,6 +193,8 @@ type openedIncident struct {
 	overdue  time.Time
 	// under 修好的那一刻归在哪一起下面（源头那一起的编号）；空 = 自己就是源头
 	under string
+	// group 修好的那一刻与别的几起同在哪一组（同一次发布、同一台节点……）；空 = 没有
+	group string
 }
 
 // faultFrom 从什么时候起当故障管：计划内的从转成正常故障起，一直没转的不当故障（零）
@@ -209,6 +215,8 @@ type detectionOutcome struct {
 	early     []*openedIncident // 出事之前（平时）就开了的
 	told      []flowLine        // 出事之后发出去的通知
 	toldEarly int
+	// joins 归组的每一次变化（只放一个情形时打出来看）
+	joins []flowLine
 }
 
 // fine 中间好过的那几段里
@@ -235,9 +243,11 @@ func (p *detectionPlay) outcome() detectionOutcome {
 			switch d := l.detail.(type) {
 			case aiops.IncidentLink:
 				under[d.IncidentID] = d.RootIncidentID
+				out.joins = append(out.joins, flowLine{at: l.at, subject: d.Subject, what: "归到", detail: p.subjects[d.RootIncidentID]})
 			case aiops.IncidentCoGroupMember:
 				if !d.Closed {
 					groups[d.IncidentID] = d.GroupID
+					out.joins = append(out.joins, flowLine{at: l.at, subject: d.Subject, what: "同组 " + d.Rule, detail: p.subjects[d.GroupID]})
 				}
 			}
 		}
@@ -270,7 +280,7 @@ func (p *detectionPlay) outcome() detectionOutcome {
 		}
 	}
 	for id, inc := range byID {
-		inc.under, out.parties[id] = under[id], id
+		inc.under, inc.group, out.parties[id] = under[id], groups[id], id
 	}
 	for range byID { // 连在一起的都记成其中最小的编号
 		for id := range byID {

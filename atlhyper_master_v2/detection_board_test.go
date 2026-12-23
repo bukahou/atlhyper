@@ -13,9 +13,9 @@ import (
 var detectionGroups = []string{groupFault, groupNormal, groupDataGap, groupTogether}
 
 // scoreBoard 分数表：合计在前，后面每个情形一行
-func scoreBoard(scores []detectionScore) string {
+func scoreBoard(test string, scores []detectionScore) string {
 	var b strings.Builder
-	b.WriteString("检测情形的分数。答案按值班的人的期望写；改了检测之后分数变了，这份跟着变：对着看是变好还是变坏。\n重写：go test ./atlhyper_master_v2 -run TestDetectionScenarios -update-detection\n\n")
+	b.WriteString("检测情形的分数。答案按值班的人的期望写；改了检测之后分数变了，这份跟着变：对着看是变好还是变坏。\n重写：go test ./atlhyper_master_v2 -run " + test + " -update-detection\n\n")
 	writeTotals(&b, scores)
 	span := func(d time.Duration) string {
 		if d < 0 {

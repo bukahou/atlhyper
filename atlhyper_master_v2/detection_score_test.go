@@ -198,7 +198,9 @@ func scoreSecond(want *secondFault, first, second []*openedIncident, out detecti
 		verdicts = append(verdicts, verdictSecond+verdictToldLate)
 	}
 	for _, a := range first {
-		if slices.ContainsFunc(second, func(b *openedIncident) bool { return out.parties[a.id] == out.parties[b.id] }) {
+		if slices.ContainsFunc(second, func(b *openedIncident) bool {
+			return rootOf(a, out) == rootOf(b, out) || (a.group != "" && a.group == b.group)
+		}) {
 			return append(verdicts, verdictMerged)
 		}
 	}
@@ -245,10 +247,10 @@ func clearedTooSoon(incidents []*openedIncident, out detectionOutcome) bool {
 	})
 }
 
-// cleared 修好之后，每一起都写成了已恢复（失联时关掉的不算在内）
+// cleared 修好之后，每一起都写成了已恢复（失联时关掉的不算在内）；坏了几次的，写在中间好着的那几段里也算
 func cleared(incidents []*openedIncident, out detectionOutcome) bool {
 	return !slices.ContainsFunc(incidents, func(inc *openedIncident) bool {
-		return inc.lost.IsZero() && !slices.ContainsFunc(inc.recovered, func(at time.Time) bool { return !at.Before(out.healed) })
+		return inc.lost.IsZero() && !slices.ContainsFunc(inc.recovered, func(at time.Time) bool { return !at.Before(out.healed) || out.fine(at) })
 	})
 }
 

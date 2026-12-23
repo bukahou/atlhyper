@@ -98,11 +98,13 @@ func TestScoreDetection_Together(t *testing.T) {
 		{"源头反了", chain, []*openedIncident{opened("1", "_cluster/node/node-2", 2, "2"), opened("2", "shop/service/cart", 3, "")}, map[string]string{"1": "1", "2": "1"}, time.Time{}, nil, []flowLine{says(4, "node-2 失联")}, verdictWrongRoot},
 		{"先说了跟着坏的", chain, []*openedIncident{node, cart}, map[string]string{"1": "1", "2": "1"}, time.Time{}, nil, []flowLine{says(4, "cart 打不开"), says(5, "node-2 失联")}, verdictWrongFirst},
 		{"两件各算各的", two, []*openedIncident{opened("2", "shop/deployment/cart", 3, ""), orders}, map[string]string{"2": "2", "3": "3"}, time.Time{}, nil, []flowLine{says(4, "cart"), says(6, "orders")}, verdictRight},
-		{"两件混成一起", two, []*openedIncident{opened("2", "shop/deployment/cart", 3, ""), orders}, map[string]string{"2": "2", "3": "2"}, time.Time{}, nil, []flowLine{says(4, "cart"), says(6, "orders")}, verdictMerged},
+		{"两件混成一起", two, []*openedIncident{opened("2", "shop/deployment/cart", 3, "3"), orders}, map[string]string{"2": "2", "3": "2"}, time.Time{}, nil, []flowLine{says(4, "cart"), says(6, "orders")}, verdictMerged},
+		{"跟着坏的那个两边都沾，两件本身没混", two, []*openedIncident{opened("2", "shop/deployment/cart", 3, ""), orders}, map[string]string{"2": "2", "3": "2"}, time.Time{}, nil, []flowLine{says(4, "cart"), says(6, "orders")}, verdictRight},
 		{"另一件没开也没说", two, []*openedIncident{opened("2", "shop/deployment/cart", 3, "")}, map[string]string{"2": "2"}, time.Time{}, nil, []flowLine{says(4, "cart")}, "另一件漏报 另一件没告诉人"},
 		{"另一件后来才出，从它自己算起", two, []*openedIncident{opened("2", "shop/deployment/cart", 3, ""), opened("3", "shop/deployment/orders", 24, "")}, map[string]string{"2": "2", "3": "3"}, after(20), nil,
 			[]flowLine{says(4, "cart"), says(30, "orders")}, "另一件告诉得晚"},
 		{"中间好过的那一段里写已恢复不算错", flapping, []*openedIncident{opened("2", "shop/deployment/cart", 3, "", 12, 40)}, map[string]string{"2": "2"}, time.Time{}, []flowSpan{{after(10), after(13)}}, nil, verdictRight},
+		{"只在中间好过的那一段里写过已恢复、之后没再坏，算好了", flapping, []*openedIncident{opened("2", "shop/deployment/cart", 3, "", 12)}, map[string]string{"2": "2"}, time.Time{}, []flowSpan{{after(10), after(13)}}, nil, verdictRight},
 		{"又坏了的时候写已恢复算错", flapping, []*openedIncident{opened("2", "shop/deployment/cart", 3, "", 14, 40)}, map[string]string{"2": "2"}, time.Time{}, []flowSpan{{after(10), after(13)}}, nil, verdictFalseClear},
 	} {
 		got := scoreDetection(detectionScenario{want: c.want}, detectionOutcome{broke: broke, healed: after(30), second: c.second, calm: c.calm, incidents: c.incidents, parties: c.parties, told: c.told})
