@@ -15,10 +15,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/notifier/template"
 )
 
-const (
-	// maxListedMembers 告警详情里最多列出多少个成员实体，其余只计数
-	maxListedMembers = 10
-)
+// maxListedMembers 告警详情里最多列出多少个成员实体，其余只计数
+const maxListedMembers = 10
 
 // IncidentSource 订阅事件变化，交给通知管道
 type IncidentSource struct {
@@ -55,7 +53,7 @@ func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 
 // IncidentAlert 按当前策略把一次事件变化变成告警；第二个返回值为假表示这次变化不产生告警。
 //
-//	没升级，容器内存撑满被终止、24 小时里的第一次   → 触发（多半马上又起来了，等不到升级）；进入恢复观察时结束，不发恢复通知：那一条里已经写了起来没有
+//	容器内存撑满被终止、24 小时里的第一次           → 没升级也触发，见 memoryKillAlert
 //	escalated（进入事件中）                         → 触发
 //	expected_overdue，且事件处于事件中              → 触发（计划内的中断转成正常故障；只到警告的与平时一样，升级时才通知）
 //	severity_raised，且事件处于事件中               → 升级
@@ -76,11 +74,8 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		return alert.Alert{}, false
 	}
 	peakRisk := riskPercent(transition.PeakRisk)
-	if memoryKilledFirst(transition) {
-		return openingAlert(transition, policy, alert.KindFiring, transition.MemoryKill.Words())
-	}
-	if k := transition.MemoryKill; k != nil && k.Told && transition.Kind != aiops.TransitionRecoveryStarted {
-		return alert.Alert{}, false // 这一起已经告诉过，之后只是别的副本也被终止了一次、都起来了
+	if a, produced, decided := memoryKillAlert(transition, policy); decided {
+		return a, produced
 	}
 	switch transition.Kind {
 	case aiops.TransitionExpectedOverdue:
@@ -134,9 +129,6 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 			fmt.Sprintf("近 24 小时内反复 %d 次，未达事件级别", transition.Occurrences24h))
 
 	case aiops.TransitionRecoveryStarted:
-		if k := transition.MemoryKill; k != nil && k.Told {
-			return closingAlert(transition, "没有再出现，进入恢复观察", true), true
-		}
 		if !transition.ReachedIncident {
 			return alert.Alert{}, false
 		}
@@ -165,11 +157,6 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 	default:
 		return alert.Alert{}, false
 	}
-}
-
-// memoryKilledFirst 容器内存撑满被终止、还没升级、24 小时里的第一次
-func memoryKilledFirst(t aiops.IncidentTransition) bool {
-	return t.MemoryKill != nil && t.MemoryKill.First && t.Expected == nil
 }
 
 // openingAlert 一条「在持续」的告警；事件告警被策略关掉时不产生
@@ -232,12 +219,7 @@ func incidentAlertBase(transition aiops.IncidentTransition) alert.Alert {
 		title = aiops.DescribeEntity(transition.SubjectKey) + " 告警条件「" + transition.Condition.Name + "」过线"
 	case transition.Problem != nil:
 		details[alert.DetailProblemSignal], details[alert.DetailProblemReason] = transition.Problem.Signal, transition.Problem.Reason
-		if r := transition.Problem.Rollout; r != nil {
-			details[alert.DetailOnce] = ""
-			if r.OldServing {
-				details[alert.DetailOnce] = transition.Problem.Signal // 发布卡住、旧版本还在接请求：等发布的人处理，不用隔几个小时催一次
-			}
-		}
+		noteToldOnce(details, transition.Problem)
 		title = aiops.DescribeEntity(transition.SubjectKey) + " " + aiops.ProblemLabel(transition.Problem.Signal, transition.Problem.Reason)
 	}
 	return alert.Alert{
