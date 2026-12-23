@@ -25,7 +25,13 @@ type detectionPlay struct {
 	c *flowCluster
 	// broke 从什么时候起出事；healed 什么时候修好（零 = 一直没好）
 	broke, healed time.Time
+	// second 另一件不相干的事什么时候出的（零 = 与第一件同时）；fine 中间好过的几段（坏一阵好一阵的）
+	second time.Time
+	fine   []flowSpan
 }
+
+// flowSpan 一段时间 [from, to)
+type flowSpan struct{ from, to time.Time }
 
 const (
 	liveStep = 10 * time.Second // 出事前后照 Agent 默认的 10 秒一份
@@ -174,6 +180,8 @@ type openedIncident struct {
 	// expected 开的时候算计划内的中断（不通知）；overdue 后来转成正常故障的时刻
 	expected bool
 	overdue  time.Time
+	// under 修好的那一刻归在哪一起下面（源头那一起的编号）；空 = 自己就是源头
+	under string
 }
 
 // faultFrom 从什么时候起当故障管：计划内的从转成正常故障起，一直没转的不当故障（零）
@@ -186,18 +194,27 @@ func (inc *openedIncident) faultFrom() time.Time {
 
 // detectionOutcome 放完之后平台做了什么
 type detectionOutcome struct {
-	broke, healed, ended time.Time
-	incidents            []*openedIncident // 按开的先后；同一轮开的按对象排
-	early                []*openedIncident // 出事之前（平时）就开了的
-	told                 []flowLine        // 出事之后发出去的通知
-	toldEarly            int
+	broke, healed, second time.Time
+	calm                  []flowSpan
+	// parties 修好的那一刻（没修好就到最后）各起事件在哪一组：事件号 → 组（连在一起的几起里编号最小的）
+	parties   map[string]string
+	incidents []*openedIncident // 按开的先后；同一轮开的按对象排
+	early     []*openedIncident // 出事之前（平时）就开了的
+	told      []flowLine        // 出事之后发出去的通知
+	toldEarly int
+}
+
+// fine 中间好过的那几段里
+func (out detectionOutcome) fine(at time.Time) bool {
+	return slices.ContainsFunc(out.calm, func(s flowSpan) bool { return !at.Before(s.from) && at.Before(s.to) })
 }
 
 func (p *detectionPlay) outcome() detectionOutcome {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	out := detectionOutcome{broke: p.broke, healed: p.healed, ended: time.Now()}
+	out := detectionOutcome{broke: p.broke, healed: p.healed, second: p.second, calm: p.fine, parties: map[string]string{}}
 	byID := map[string]*openedIncident{}
+	under, groups := map[string]string{}, map[string]string{}
 	for _, l := range p.lines {
 		if l.what == "notify" {
 			if l.at.Before(p.broke) {
@@ -206,6 +223,16 @@ func (p *detectionPlay) outcome() detectionOutcome {
 				out.told = append(out.told, l)
 			}
 			continue
+		}
+		if before := p.healed.IsZero() || !l.at.After(p.healed); before {
+			switch d := l.detail.(type) {
+			case aiops.IncidentLink:
+				under[d.IncidentID] = d.RootIncidentID
+			case aiops.IncidentCoGroupMember:
+				if !d.Closed {
+					groups[d.IncidentID] = d.GroupID
+				}
+			}
 		}
 		t, ok := l.detail.(aiops.IncidentTransition)
 		if !ok {
@@ -233,6 +260,19 @@ func (p *detectionPlay) outcome() detectionOutcome {
 			inc.overdue = l.at
 		case aiops.TransitionClosedStale:
 			inc.lost = l.at
+		}
+	}
+	for id, inc := range byID {
+		inc.under, out.parties[id] = under[id], id
+	}
+	for range byID { // 连在一起的都记成其中最小的编号
+		for id := range byID {
+			for _, other := range []string{under[id], groups[id]} {
+				if _, known := byID[other]; known {
+					least := min(out.parties[id], out.parties[other])
+					out.parties[id], out.parties[other] = least, least
+				}
+			}
 		}
 	}
 	slices.SortStableFunc(out.incidents, func(a, b *openedIncident) int {

@@ -40,17 +40,17 @@ func (w *sceneWorld) setGap(queriesFail, collectorStopped bool) {
 var gapScenes = []detectionScenario{
 	{
 		name: "事件开着时遥测查不了，四十分钟", group: groupDataGap,
-		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, notices: 4, recovers: true},
+		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, toldWithin: 10 * time.Minute, notices: 4, recovers: true},
 		play: failingWhile(queriesFailFor(40 * time.Minute)),
 	},
 	{
 		name: "事件开着时采集器停了四十分钟", group: groupDataGap,
-		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, notices: 4, recovers: true},
+		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, toldWithin: 10 * time.Minute, notices: 4, recovers: true},
 		play: failingWhile(collectorStopsFor(40 * time.Minute)),
 	},
 	{
 		name: "事件开着时 Agent 失联半小时", group: groupDataGap, // 失联与回来各一条
-		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, notices: 5, recovers: true},
+		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, toldWithin: 10 * time.Minute, notices: 5, recovers: true},
 		play: failingWhile(func(p *detectionPlay) { p.agentGone(30 * time.Minute) }),
 	},
 	// 平时断的：断了、恢复了各告诉人一条，不开事件
