@@ -61,9 +61,9 @@ type incidentEvidence struct {
 	// entryPath 入口事件从外面到入口经过的组件；不是入口事件或没接上为 nil
 	entryPath *entrypath.Path
 	// coGroup 同一时刻一起出问题的那一组（含这一起，按开立先后）；不在组里为 nil
-	coGroup []*database.AIOpsIncident
-	// coGroupFailed 在一组里、但组里的各起没读到
-	coGroupFailed bool
+	coGroup       []*database.AIOpsIncident
+	coGroupFailed bool             // 在一组里、但组里的各起没读到
+	platform      platformEvidence // 集群底层：四行与组的原因（platform_context.go）
 	// links 拓扑归并：归到的源头、或归到它下面的受影响事件；没有关联为 nil
 	links *incidentLinks
 	// resources 事件对象所在节点这段时间的资源走势、事件 Pod 的内存曲线、同类 Pod 的状态
@@ -130,7 +130,7 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 
 	ev.detector = e.readDetectorTarget(ctx, incident)
 	ev.coGroup, ev.coGroupFailed = e.readCoGroup(ctx, incident)
-	ev.links = e.readLinks(ctx, incident)
+	ev.links, ev.platform = e.readLinks(ctx, incident), e.collectPlatform(ctx, incident, ev.coGroup)
 
 	if e.store != nil && incident.ClusterID != "" {
 		snap, err := e.store.GetSnapshot(incident.ClusterID)
@@ -249,8 +249,8 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	pc.TimeZone = modeltime.ZoneNote(ev.location, ev.incident.StartedAt)
 	pc.ConditionTarget = describeConditionTarget(ev.conditionTarget)
 	pc.DetectorTarget = describeDetectorTarget(ev.detector, ev.incident.Subject)
-	pc.EntryPath = ev.entryPath.DescribeForModel()
-	pc.CoGroup = describeCoGroup(ev.incident, ev.coGroup)
+	pc.EntryPath, pc.Platform = ev.entryPath.DescribeForModel(), ev.platform.describe(ev.location)
+	pc.CoGroup = describeCoGroup(ev.incident, ev.coGroup, ev.platform.groupCause)
 	if ev.coGroupFailed {
 		pc.CoGroup = "这起事件和别的几起归成了一组（组编号 " + ev.incident.CoGroupID + "），但组里的各起没读到（读库失败）。"
 	}

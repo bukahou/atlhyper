@@ -33,6 +33,10 @@ var signalLabel = map[string]string{
 	SignalRuntime:             "运行时异常",
 	SignalJobFailed:           "Job 失败",
 	SignalNodeDown:            "节点不就绪 / 重启",
+	SignalPodNetwork:          "Pod 网络不通",
+	SignalDiskSlow:            "磁盘写入很慢",
+	SignalEtcd:                "etcd 不正常",
+	SignalClusterDNS:          "集群 DNS 不正常",
 	SignalOther:               "其他指标异常",
 }
 
@@ -74,6 +78,22 @@ var jobFailureReasonLabel = map[string]string{
 // nodeDownReasonLabel 节点不就绪或重启的原因码（aiops/nodedown 的 Reason*）
 var nodeDownReasonLabel = map[string]string{"not_ready": "不就绪", "rebooted": "重启过"}
 
+// platformReasonLabel 集群底层各项的原因码（Platform*）
+var platformReasonLabel = map[string]string{
+	PlatformPodsUnreachable: "节点本身是通的，上面的 Pod 连不上",
+	PlatformNodeIsolated:    "和其他节点之间不通",
+	PlatformWriteSlow:       "写入变慢",
+	PlatformWriteStalled:    "写入几乎卡住",
+	PlatformEtcdFailed:      "没答",
+	PlatformEtcdSlow:        "答得很慢",
+	PlatformAPIUnreachable:  "API server 连不上",
+	PlatformAPIUnhealthy:    "API server 不正常，不是 etcd",
+	PlatformDNSOnePod:       "有的 Pod 不答",
+	PlatformDNSAll:          "全都不答",
+	PlatformDNSService:      "Service 地址不答",
+	PlatformDNSOnBadNode:    "不答的 Pod 在这台节点上",
+}
+
 // ProblemLabel 一个问题（信号类型 + 原因码）写成话，如「容器异常（内存超限被终止）」；原因码经 ReasonWords
 func ProblemLabel(signal, reason string) string {
 	label, ok := signalLabel[signal]
@@ -108,6 +128,10 @@ var reasonTables = map[string]reasonTable{
 	SignalNotReady:       {containerReasonLabel, ownCodeIn(ownContainerReasons)},
 	SignalJobFailed:      {jobFailureReasonLabel, noOwnCode},
 	SignalNodeDown:       {nodeDownReasonLabel, allOwnCode}, // aiops/nodedown 的 Reason*
+	SignalPodNetwork:     {platformReasonLabel, allOwnCode},
+	SignalDiskSlow:       {platformReasonLabel, allOwnCode},
+	SignalEtcd:           {platformReasonLabel, allOwnCode},
+	SignalClusterDNS:     {platformReasonLabel, allOwnCode},
 }
 
 // unknownReasons 已经留过日志的没登记原因码（每个只记一次）

@@ -76,7 +76,7 @@ const linksFieldText = "拓扑归并的关系带 root（这一起归到的源头
 var coGroupKindText = map[string]string{
 	model.CoGroupKindSimultaneous: "同一条检测在几个对象上几乎同时触发（只是同时发生）",
 	model.CoGroupKindReplicas:     "同一组副本先后出了同样的问题",
-	model.CoGroupKindNode:         "节点不就绪或重启时，对象在这台节点上的几起（代表是节点那一起）",
+	model.CoGroupKindNode:         "一台节点出事（不就绪、重启，或 Pod 网络、磁盘、etcd 出了问题）时一起出的几起（代表是节点那一起）",
 	model.CoGroupKindRelease:      "同一次发布带出的几起（release 是哪一次发布：同步的应用与提交号）",
 }
 

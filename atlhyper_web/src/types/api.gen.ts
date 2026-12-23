@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/platform": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 集群底层正不正常（节点之间、磁盘写入、etcd、集群 DNS 各一行），从 Agent 所在的那台往外看；不含地址 */
+        get: operations["getPlatformHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/metrics/summary": {
         parameters: {
             query?: never;
@@ -4314,6 +4331,45 @@ export interface components {
          * @enum {string}
          */
         FreshnessStatus: "live" | "idle" | "stale" | "absent" | "clock_skew" | "silent";
+        PlatformHealthEnvelope: {
+            message: string;
+            data: components["schemas"]["PlatformHealth"];
+        };
+        PlatformHealth: {
+            /** @description Agent 最近一轮检查的时刻（RFC 3339，UTC）；旧版 Agent、还没查完第一轮时为 null */
+            checkedAt: string | null;
+            /** @description Agent 在哪台节点（从它往外看）；不知道为空串 */
+            fromNode: string;
+            /**
+             * @description 四行里最重的（crit > warn > unknown > ok）；是 ok 时页面收成一行
+             * @enum {string}
+             */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            /** @description 固定四行，按页面的顺序 */
+            rows: components["schemas"]["PlatformRow"][];
+        };
+        PlatformRow: {
+            /** @enum {string} */
+            key: "node_network" | "disk_write" | "etcd" | "dns";
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            text: {
+                code: components["schemas"]["PlatformCode"];
+                /** @description 字符串或数字；ms 是毫秒，since 是时刻（RFC 3339）；node、from 为空串时说不出是哪台 */
+                params: {
+                    [key: string]: unknown;
+                };
+            };
+            /** @description 这一行说的是哪个对象（实体键）；没出事为空串 */
+            subject: string;
+            /** @description 这个对象没关闭的事件；没有为空串 */
+            incidentId: string;
+        };
+        /**
+         * @description 每个代码一个句子模板；platform.unknown.* 哪一行都可能用
+         * @enum {string}
+         */
+        PlatformCode: "platform.unknown.no_snapshot" | "platform.unknown.old_agent" | "platform.unknown.starting" | "platform.unknown.stale" | "platform.network.ok" | "platform.network.pending" | "platform.network.broken" | "platform.network.broken_more" | "platform.network.isolated" | "platform.network.node_unreachable" | "platform.network.node_away" | "platform.network.no_target" | "platform.network.never_connected" | "platform.network.one_namespace" | "platform.network.blocked" | "platform.network.single_node" | "platform.disk.ok" | "platform.disk.idle" | "platform.disk.pending" | "platform.disk.slow" | "platform.disk.slow_more" | "platform.disk.no_data" | "platform.etcd.ok" | "platform.etcd.pending" | "platform.etcd.failed" | "platform.etcd.slow" | "platform.etcd.api_unreachable" | "platform.etcd.api_unhealthy" | "platform.etcd.majority" | "platform.etcd.node_down" | "platform.etcd.no_endpoints" | "platform.etcd.forbidden" | "platform.etcd.never_answered" | "platform.dns.ok" | "platform.dns.pending" | "platform.dns.one_pod" | "platform.dns.all" | "platform.dns.service" | "platform.dns.on_bad_node" | "platform.dns.no_endpoints" | "platform.dns.no_domain" | "platform.dns.never_answered";
         FreshnessResponse: {
             /** @description 指标、链路、日志都还留着的最早时间（RFC 3339）；更早的已过保留期。查不到、或比主控现在还晚超过容许的时钟偏差（1 分钟，来源时钟异常）时为 null */
             earliestAt: string | null;
@@ -4549,10 +4605,10 @@ export interface components {
         };
         NotifyTitle: {
             /**
-             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
              * @enum {string}
              */
-            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "probe_unreachable" | "cert_expiring" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas" | "cogroup_node" | "cogroup_release";
+            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "probe_unreachable" | "cert_expiring" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas" | "cogroup_node" | "cogroup_platform" | "cogroup_release";
             params: {
                 [key: string]: string;
             };
@@ -5057,7 +5113,7 @@ export interface components {
         };
         AIOpsIncidentEvidence: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "job_failed" | "node_down" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "job_failed" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
             reason: string;
             affectedMembers: number;
             /** @description 最近一次的原文；signal = alert_condition 且看的人没有 notify.manage 时为空串（原文带条件名与阈值） */
@@ -5069,7 +5125,7 @@ export interface components {
         };
         AIOpsIncidentHeadline: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "job_failed" | "node_down" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "job_failed" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
             reason: string;
             affectedMembers: number;
             totalMembers: number;
@@ -5379,7 +5435,7 @@ export interface components {
             /** @description 这一起是不是代表 */
             representative: boolean;
             /**
-             * @description release = 同一次发布带出的几起（风险状态机开的事件：主体是工作负载，这一轮开始前 10 分钟之内到开始后 1 分钟有一次同步带来、带提交号的发布；同一个同步应用、同一个提交；哪一次发布在 release）；simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个命名空间、同一种问题且原因相同、同一个容器名）；node = 节点不就绪或重启时出的事（代表是节点自己那一起；组员是对象在这台节点上的事件：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service）
+             * @description release = 同一次发布带出的几起（风险状态机开的事件：主体是工作负载，这一轮开始前 10 分钟之内到开始后 1 分钟有一次同步带来、带提交号的发布；同一个同步应用、同一个提交；哪一次发布在 release）；simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个命名空间、同一种问题且原因相同、同一个容器名）；node = 一台节点出事（不就绪、重启，或集群底层出了问题）时一起出的几起（代表是节点自己那一起；组员是对象在这台节点上的事件：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service；集群底层出事时还有同一时刻出事的别的节点、从外面打不开的入口）
              * @enum {string}
              */
             kind: "simultaneous" | "replicas" | "node" | "release";
@@ -7371,10 +7427,10 @@ export interface components {
             seconds: number;
         };
         /**
-         * @description baseline 和平时比；container 容器出问题；job_failed Job 失败；agent_offline Agent 失联；probe_unreachable 从外面打不开；cert_expiring 证书快到期
+         * @description baseline 和平时比；container 容器出问题；job_failed Job 失败；agent_offline Agent 失联；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
          * @enum {string}
          */
-        DetectorKey: "baseline" | "container" | "job_failed" | "agent_offline" | "probe_unreachable" | "cert_expiring";
+        DetectorKey: "baseline" | "container" | "job_failed" | "agent_offline" | "platform_health" | "probe_unreachable" | "cert_expiring";
         /** @description 怎么判断（只读），每项只填自己用到的 */
         DetectorParams: {
             /** @description 和平时比：偏离超过几倍标准差 */
@@ -7409,6 +7465,18 @@ export interface components {
             certWarnDays?: number;
             /** @description 证书快到期：回看几天有没有续期 */
             certRenewLookbackDays?: number;
+            /** @description 集群底层：Agent 多久查一轮 */
+            platformIntervalSeconds?: number;
+            /** @description 集群底层：连着几轮不正常才算 */
+            platformBadRounds?: number;
+            /** @description 集群底层：etcd、DNS 答得比这慢（毫秒）的一轮也算不正常 */
+            platformSlowMs?: number;
+            /** @description 集群底层：平时写入快的盘，写入平均耗时（毫秒）过了它、满 diskWriteHighSeconds 算 */
+            diskWriteHighMs?: number;
+            diskWriteHighSeconds?: number;
+            /** @description 集群底层：所有的盘（含机械盘），写入平均耗时（毫秒）过了它、满 diskWriteCriticalSeconds 算 */
+            diskWriteCriticalMs?: number;
+            diskWriteCriticalSeconds?: number;
         };
         Detector: {
             key: components["schemas"]["DetectorKey"];
@@ -12459,6 +12527,47 @@ export interface operations {
                 };
             };
             /** @description 数据尚未就绪 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getPlatformHealth: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（还没有这个集群的快照时四行都是 unknown） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformHealthEnvelope"];
+                };
+            };
+            /** @description 缺少或错误的参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有接上 */
             404: {
                 headers: {
                     [name: string]: unknown;

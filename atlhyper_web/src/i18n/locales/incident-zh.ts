@@ -1,4 +1,6 @@
 import type { IncidentDetailTranslations, IncidentGroupingTranslations } from "@/types/i18n-incident";
+import { signalNameZh, signalPhraseZh } from "./incident-signals";
+import { platformReasonsZh } from "./platform-reasons";
 
 /** 事件详情弹窗的中文文案 */
 export const zhIncidentDetail: IncidentDetailTranslations = {
@@ -80,41 +82,10 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   },
 
   evidenceTitle: "关键证据",
-  signalName: {
-    container_crash: "容器异常",
-    workload_unavailable: "工作负载不可用",
-    k8s_event: "K8s 事件",
-    restarts: "重启次数异常",
-    not_ready: "容器未就绪",
-    resource: "资源使用异常",
-    node_pressure: "节点压力",
-    apm_errors: "链路错误率升高",
-    apm_latency: "链路延迟升高",
-    log_errors: "错误日志激增",
-    alert_condition: "告警条件",
-    runtime: "运行时异常",
-    job_failed: "Job 失败",
-    node_down: "节点不就绪 / 重启",
-    other: "其他指标异常",
-  },
-  signalPhrase: {
-    container_crash: "容器异常",
-    workload_unavailable: "不可用",
-    k8s_event: "出现 K8s 事件",
-    restarts: "重启次数异常",
-    not_ready: "容器未就绪",
-    resource: "资源使用异常",
-    node_pressure: "出现节点压力",
-    apm_errors: "链路错误率升高",
-    apm_latency: "链路延迟升高",
-    log_errors: "错误日志激增",
-    alert_condition: "满足告警条件",
-    runtime: "运行时异常",
-    job_failed: "Job 失败",
-    node_down: "不就绪或重启",
-    other: "指标异常",
-  },
+  signalName: signalNameZh,
+  signalPhrase: signalPhraseZh,
   nodeDownReasons: { not_ready: "不就绪", rebooted: "重启过" },
+  platformReasons: platformReasonsZh,
   otherReason: "其他原因",
   jobFailureReasons: {
     BackoffLimitExceeded: "重试次数用完",
@@ -203,8 +174,8 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     grouped_unknown: "这一起与同一时刻由同一条检测触发的几起归成一组，只自动调查代表那一起",
     grouped_replicas: "这一起与同一组副本的另外 {others} 起先后出了同样的问题，归成一组，只自动调查代表那一起",
     grouped_replicas_unknown: "这一起与同一组副本先后出了同样问题的几起归成一组，只自动调查代表那一起",
-    grouped_node: "这一起的对象在节点不就绪或重启的那台节点上，与另外 {others} 起归成一组，只自动调查节点那一起",
-    grouped_node_unknown: "这一起的对象在节点不就绪或重启的那台节点上，归到节点那一起，只自动调查节点那一起",
+    grouped_node: "这一起与一台出事的节点归成一组（另外 {others} 起），只自动调查节点那一起",
+    grouped_node_unknown: "这一起与一台出事的节点归成一组，只自动调查节点那一起",
     grouped_release: "这一起与另外 {others} 起是同一次发布带出的，归成一组，只自动调查代表那一起",
     grouped_release_unknown: "这一起与同一次发布带出的几起归成一组，只自动调查代表那一起",
     budget: "额度用完了，「{role}」没有自动做（{period}的{limit}上限，{time} 恢复；恢复后不会自动补查）",

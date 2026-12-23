@@ -64,6 +64,8 @@ type flowCluster struct {
 	apps      []*flowApp
 	// silent Agent 停报；mute 执行了指令而不回报结果
 	silent, mute bool
+	// extra 快照拼好之后再加上的（集群底层的检查、磁盘等）；nil = 没有
+	extra func(snap *cluster.ClusterSnapshot, now time.Time)
 }
 
 func (c *flowCluster) app(name string) *flowApp {
@@ -104,6 +106,9 @@ func (c *flowCluster) snapshot(now time.Time) *cluster.ClusterSnapshot {
 				Syncs: []cluster.ArgoSync{{StartedAt: a.syncedAt, FinishedAt: &done, Revision: a.commit, Automated: true}}}
 			snap.ArgoApps = append(snap.ArgoApps, *argo[a.argoApp])
 		}
+	}
+	if c.extra != nil {
+		c.extra(snap, now)
 	}
 	return snap
 }

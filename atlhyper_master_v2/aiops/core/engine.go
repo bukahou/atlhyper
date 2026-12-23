@@ -22,6 +22,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/platformhealth"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
@@ -79,6 +80,8 @@ type engine struct {
 	// 节点不就绪或重启当根因：各节点正在算的那一段；reboots 变更记录器比出来的重启（nil = 只看 Ready 条件）
 	nodeDowns *nodedown.Tracker
 	reboots   NodeReboots
+	// platform 集群底层（节点之间、磁盘、etcd、DNS）的判断；nil = 不看
+	platform platformhealth.Watcher
 	// expected 计划内的中断：哪几起是、判断的来源
 	expected expectedIncidents
 	// releases 变更记录里工作负载的发布（同一次发布带出的几起归成一组）；nil = 不按发布归组
@@ -166,7 +169,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 
 	// 3. 提取指标并进行基线检测（路径 A: EMA+3σ）
 	points := baseline.ExtractMetrics(clusterID, snap, otel)
-	if len(points) == 0 {
+	if len(points) == 0 && !e.watchesPlatform(snap) { // 底层出事时 K8s 与指标可能一起采不到，检查结果照样要判
 		return
 	}
 
@@ -204,7 +207,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 	e.anomalyCache[clusterID] = results
 	e.anomalyMu.Unlock()
 
-	if len(results) > 0 {
+	if len(results) > 0 || e.watchesPlatform(snap) {
 		anomalyCount := 0
 		for _, r := range results {
 			if r.IsAnomaly {
@@ -251,6 +254,7 @@ func (e *engine) evaluateSubjects(
 	attachServing(subjectRisks, snap)
 	markRelearning(subjectRisks, relearning)
 	overlayNodeDowns(subjectRisks, snap, downs)
+	overlayPlatformFaults(subjectRisks, e.observePlatform(clusterID, snap, downs, e.clockNow()))
 	e.sm.EvaluateWithAbsence(e.bgCtx, clusterID, subjectRisks, ev.absenceCheck())
 	e.reviewExpectedDetected(clusterID, subjectRisks)
 	now := e.clockNow()

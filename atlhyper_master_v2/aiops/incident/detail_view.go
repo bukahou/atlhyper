@@ -29,6 +29,14 @@ func SignalOf(metric string) string {
 		return aiops.SignalJobFailed
 	case metric == aiops.MetricNodeDown:
 		return aiops.SignalNodeDown
+	case metric == aiops.MetricPodNetwork:
+		return aiops.SignalPodNetwork
+	case metric == aiops.MetricDiskWrite:
+		return aiops.SignalDiskSlow
+	case metric == aiops.MetricEtcd:
+		return aiops.SignalEtcd
+	case metric == aiops.MetricClusterDNS:
+		return aiops.SignalClusterDNS
 	case metric == "deployment_impact":
 		return aiops.SignalWorkloadUnavailable
 	case metric == "critical_event":

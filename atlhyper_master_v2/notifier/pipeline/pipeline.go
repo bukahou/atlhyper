@@ -178,6 +178,7 @@ type AlertPipeline struct {
 	// coMembers 同一时刻一起出问题的一组：组员告警指纹 → 组（组员一律不单独发，组合成一条）。
 	// 一组收尾后清掉，最多记 coMemberLimit 个（见 cogroup.go）
 	coMembers     map[string]coMemberUpdate
+	coGroupsLeft  map[string]bool // 有组员改归到别的组去的那几组
 	coMemberSeq   uint64
 	coMemberLimit int
 
@@ -224,6 +225,7 @@ func NewAlertPipeline(cfg Config) *AlertPipeline {
 		rootImpacts:     make(map[string]map[string]string),
 		rootAffected:    make(map[string]*affectedEntry),
 		coMembers:       make(map[string]coMemberUpdate),
+		coGroupsLeft:    make(map[string]bool),
 		coMemberLimit:   defaultCoMemberLimit,
 
 		noReceiverWarnings: newRepeatLogLimiter(noReceiverWarnWindow, cfg.Now),
@@ -295,16 +297,6 @@ func (p *AlertPipeline) SubmitDeferred(build func(policy *database.NotifyPolicy)
 // SubmitLink 提交一条拓扑归并的关联变化（root 为空 = 解除）。只做入队
 func (p *AlertPipeline) SubmitLink(child, root, subject string) bool {
 	return p.offer(submission{link: &linkUpdate{child: child, root: root, subject: subject}})
-}
-
-// SubmitCoGroupMember 提交一条组员变化：member 归进 group（同一时刻一起出问题的一组）。只做入队
-func (p *AlertPipeline) SubmitCoGroupMember(member, group, representative, subject, rule string) bool {
-	return p.offer(submission{coMember: &coMemberUpdate{member: member, group: group, representative: representative, subject: subject, rule: rule}})
-}
-
-// SubmitCoGroupMemberClosed 提交「组员的事件关闭了」：这一组整个收尾后组员表里清掉。只做入队
-func (p *AlertPipeline) SubmitCoGroupMemberClosed(member, group string) bool {
-	return p.offer(submission{coMember: &coMemberUpdate{member: member, group: group, closed: true}})
 }
 
 // Dropped 因队列已满（或管道已停止）而丢弃的提交总数

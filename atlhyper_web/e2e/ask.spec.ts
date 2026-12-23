@@ -15,7 +15,7 @@ test("长问题整句交给后端当标题，页面不先截短；问完停在�
   ]);
 
   await app.open(paths.ask());
-  await page.getByRole("textbox").first().fill(QUESTION);
+  await page.getByRole("textbox", { name: t.ui.ask.placeholder, exact: true }).fill(QUESTION);
   await page.getByRole("button", { name: t.ui.ask.send }).click();
 
   await expect(page).toHaveURL(paths.askConversation(42));

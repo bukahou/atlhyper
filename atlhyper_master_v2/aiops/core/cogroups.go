@@ -51,6 +51,10 @@ func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition, r
 		return
 	}
 	rule := ruleOfTransition(t)
+	if byNode := e.unreachableRuleOf(t); byNode != "" { // 从外面打不开、而集群底层有节点出了事：归到节点那一组
+		rule = byNode
+		e.incidentStore.ApplyCoGroupRule(ctx, t.IncidentID, rule)
+	}
 	if rule == "" {
 		// 状态机开的：对象在出事的节点上按节点归（代表是节点那一起），否则开始前不久有同步带来的发布时按这次发布归，
 		// 再否则按副本组；规则开立时算出、存下（重启后放回时照它判断）
@@ -65,6 +69,7 @@ func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition, r
 		}
 	}
 	e.observeCoGroup(ctx, t, rule)
+	e.adoptUnreachable(ctx, t, rule)
 }
 
 // observeCoGroup 交给归组规则；组成或加入就落库、发给订阅者
@@ -116,7 +121,7 @@ func (e *engine) reloadCoGroups() {
 			continue // 计划内的中断不归组
 		}
 		rule := cogroup.RuleOf(row.Source, row.ConditionID, row.DetectorKey)
-		if rule == "" {
+		if rule == "" || cogroup.IsNodeRule(row.CoGroupRule) { // 检测开的、归到了节点那一组的，按存下的
 			rule = row.CoGroupRule
 		}
 		if rule == "" && row.CoGroupID != "" {

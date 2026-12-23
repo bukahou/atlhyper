@@ -48,6 +48,7 @@ export function AskBox({
           value={text}
           disabled={disabled}
           placeholder={placeholder}
+          aria-label={placeholder} // 外层的 label 里还有按钮：不写的话读屏把它念成「发送」
           autoComplete="off"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

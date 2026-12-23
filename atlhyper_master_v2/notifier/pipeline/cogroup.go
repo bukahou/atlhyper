@@ -46,6 +46,9 @@ func (p *AlertPipeline) applyCoMember(u coMemberUpdate) {
 		return
 	}
 	if known, ok := p.coMembers[u.member]; ok {
+		if known.group != u.group {
+			p.coGroupsLeft[known.group] = true
+		}
 		u.seq, u.closed = known.seq, known.closed
 	} else {
 		p.makeRoomForCoMember()
@@ -97,6 +100,7 @@ func (p *AlertPipeline) pruneCoMembers() {
 // dropCoGroup 组员表里去掉这一组，返回去掉了几个
 func (p *AlertPipeline) dropCoGroup(group string) int {
 	n := 0
+	delete(p.coGroupsLeft, group)
 	for member, u := range p.coMembers {
 		if u.group == group {
 			delete(p.coMembers, member)
@@ -125,16 +129,6 @@ func (p *AlertPipeline) coGroupOf(state *alertState) string {
 		return u.group
 	}
 	return state.alert.Details[alert.DetailCoGroup]
-}
-
-// coGroupView 一组这一轮的样子
-type coGroupView struct {
-	fingerprint string
-	subjects    map[string]string // 组员告警指纹 → 主体（没有告警的组员也在）
-	firing      []*alertState
-	replicas    bool                 // 同一组副本先后出同样的事（风险状态机开的）
-	node        string               // 节点不就绪或重启时出的事：哪台节点；其余为空串
-	release     *aiops.SyncedRelease // 同一次发布带出的：哪一次发布；其余为 nil
 }
 
 // syncCoGroups 每一轮按组员告警的状态维护组的那一条：有组员在持续 → 持续（组员变多或严重度升高时更新，升高照发升级）；
@@ -200,6 +194,9 @@ func (p *AlertPipeline) syncCoGroups(now time.Time, timing reoccurTiming) {
 			closing := current.alert
 			closing.Details = withDetail(closing.Details, alert.DetailCoGroupSize, strconv.Itoa(len(g.subjects)))
 			closing.Status, closing.Kind, closing.Summary, closing.EndsAt = alert.StatusResolved, alert.KindResolved, "这一组全部恢复", nil
+			if len(g.subjects) == 0 && p.coGroupsLeft[fp] { // 组员都改归到了别的组（认出是节点出的事）：不是恢复，不发
+				closing.Summary, closing.Quiet = "这几起改归到出事的节点那一组，之后按那一组通知", true
+			}
 			p.apply(closing, now, timing)
 		}
 	}
@@ -229,6 +226,11 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 	if len(targets) > coGroupTargetLimit {
 		listed += " …"
 	}
+	if g.node != "" {
+		if rep := p.alerts[alert.IncidentFingerprint(representative)]; rep != nil {
+			g.signal, g.reason = rep.alert.Details[alert.DetailProblemSignal], rep.alert.Details[alert.DetailProblemReason]
+		}
+	}
 	check, title := coGroupCheckTitle(lead.alert, count, g)
 	details := map[string]string{
 		alert.DetailIncidentID: representative, alert.DetailCoGroupCheck: check,
@@ -239,6 +241,9 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 	}
 	if g.node != "" {
 		details[alert.DetailCoGroupNode] = g.node
+		if g.platform() {
+			details[alert.DetailProblemSignal], details[alert.DetailProblemReason] = g.signal, g.reason
+		}
 	}
 	if g.release != nil {
 		details[alert.DetailCoGroupApp], details[alert.DetailCoGroupRevision] = g.release.App, g.release.Revision
@@ -257,23 +262,6 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 		Status: alert.StatusFiring, Kind: alert.KindFiring, Title: title, StartsAt: startsAt, Labels: labels, Details: details,
 		Summary: coGroupSummary(listed, count, g),
 	}
-}
-
-// coGroupTargets 组里各起的对象（外部探测写域名，其余写主体），按名字排
-func (p *AlertPipeline) coGroupTargets(g *coGroupView) []string {
-	out := make([]string, 0, len(g.subjects))
-	for member, subject := range g.subjects {
-		name := aiops.DescribeEntity(subject)
-		if state := p.alerts[member]; state != nil && state.alert.Details[alert.DetailProbeHost] != "" {
-			name = state.alert.Details[alert.DetailProbeHost]
-		}
-		if name == "" {
-			name = strings.TrimPrefix(member, alert.IncidentFingerprint(""))
-		}
-		out = append(out, name)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // withDetail 改一项详情（复制一份，不改传入的）

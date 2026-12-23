@@ -72,23 +72,23 @@ describe("staleConclusionText", () => {
   });
 });
 
-describe("节点组（节点不就绪或重启时出的事）", () => {
+describe("节点组（一台节点出事时一起出的）", () => {
   const nodeGroup = (representative: boolean): IncidentCoGroup => ({
     id: "inc-node", representative, kind: "node", size: 39, windowSeconds: 900,
     members: [{ incidentId: "inc-node", subject: "_cluster/node/node-a", subjectType: "node", subjectName: "node-a", state: "warning", severity: "high" }, member("inc-b", "b")],
   });
   it("代表是节点那一起；组员写调查见节点那一起；右上角写节点开立前后多久；列表折叠与时间线；日文同义", () => {
-    expect(coGroupTitle(nodeGroup(true), incidentsZh.coGroup)).toBe("节点不就绪或重启时出的事");
+    expect(coGroupTitle(nodeGroup(true), incidentsZh.coGroup)).toBe("一台节点出事时一起出的");
     const rep = coGroupLines(nodeGroup(true), incidentsZh.coGroup, span);
-    expect(rep.head).toBe("这一组的调查在这里：节点不就绪或重启，对象在这台节点上的另外 38 起归到这一起，只自动调查、自动起草复盘这一起");
-    expect(rep.aside).toBe("对象在这台节点上、在节点这一起开立前后 15 分钟之内开立的归成一组（Pod 在这台节点上，或 Service 的端点里有这台节点上的 Pod）");
+    expect(rep.head).toBe("这一组的调查在这里：这台节点出了事，一起出的另外 38 起归到这一起，只自动调查、自动起草复盘这一起");
+    expect(rep.aside).toBe("对象在这台节点上、在节点这一起开立前后 15 分钟之内开立的归成一组（Pod 在这台节点上，或 Service 的端点里有这台节点上的 Pod）；节点之间不通时，同时从外面打不开的入口、一起出事的别的节点也归进来");
     const m = coGroupLines(nodeGroup(false), incidentsZh.coGroup, span);
-    expect(m.head).toBe("这一起的对象在节点不就绪或重启的那台节点上，与另外 38 起归成一组，调查与复盘见节点那一起：");
+    expect(m.head).toBe("这一起与一台出事的节点归成一组（另外 38 起），调查与复盘见节点那一起：");
     expect(m.representative).toEqual({ id: "inc-node", name: "node-a" });
-    expect(listFoldText(nodeGroup(true), incidentsZh.coGroup)).toBe("另有 38 起的对象在这台节点上");
-    expect(groupedSkipText({ groupSize: 39, groupIncidentId: "inc-node", groupKind: "node" }, zhIncidentDetail)).toBe("这一起的对象在节点不就绪或重启的那台节点上，与另外 38 起归成一组，只自动调查节点那一起");
-    expect(groupedSkipText({ groupKind: "node" }, zhIncidentDetail)).toBe("这一起的对象在节点不就绪或重启的那台节点上，归到节点那一起，只自动调查节点那一起");
-    expect(coGroupTitle(nodeGroup(true), incidentsJa.coGroup)).toBe("ノードの NotReady・再起動で起きた問題");
+    expect(listFoldText(nodeGroup(true), incidentsZh.coGroup)).toBe("另有 38 起一起出的事");
+    expect(groupedSkipText({ groupSize: 39, groupIncidentId: "inc-node", groupKind: "node" }, zhIncidentDetail)).toBe("这一起与一台出事的节点归成一组（另外 38 起），只自动调查节点那一起");
+    expect(groupedSkipText({ groupKind: "node" }, zhIncidentDetail)).toBe("这一起与一台出事的节点归成一组，只自动调查节点那一起");
+    expect(coGroupTitle(nodeGroup(true), incidentsJa.coGroup)).toBe("1 台のノードの異常で同時に起きた問題");
     expect(coGroupLines(nodeGroup(false), incidentsJa.coGroup, span).head).toContain("38 件");
   });
 });

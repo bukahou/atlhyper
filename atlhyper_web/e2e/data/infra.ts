@@ -95,6 +95,18 @@ export const infraData = {
     message: "ok",
     data: { totalNodes: 3, onlineNodes: 3, avgCpuPct: 34.9, avgMemPct: 64.4, maxCpuPct: 48.9, maxMemPct: 87.4, maxCpuTemp: 58, diskPct: 54.3, capacity: { cpuCores: 24, memoryBytes: 96 * GIB, diskBytes: 1380 * GIB }, requested: { cpuPct: 41.2, memoryPct: 58.7 }, pods: { running: 41, total: 42, finished: 1, notRunning: 1, capacity: 330, perNodeMax: 110 }, namespaces: [{ name: "shop", pods: 18, cpuPct: 21.4, memoryPct: 30.2 }, { name: "data", pods: 4, cpuPct: 9.1, memoryPct: 22.8 }, { name: "kube-system", pods: 12, cpuPct: 3.2, memoryPct: 6.4 }] },
   },
+  "GET /api/v2/observe/platform": {
+    message: "ok",
+    data: {
+      checkedAt: ago(20), fromNode: "node-1", tone: "ok",
+      rows: [
+        { key: "node_network", tone: "ok", text: { code: "platform.network.ok", params: { nodes: 3, from: "node-1" } }, subject: "", incidentId: "" },
+        { key: "disk_write", tone: "ok", text: { code: "platform.disk.ok", params: { node: "node-3", device: "nvme0n1", ms: 3.8 } }, subject: "", incidentId: "" },
+        { key: "etcd", tone: "ok", text: { code: "platform.etcd.ok", params: { ms: 12, count: 3 } }, subject: "", incidentId: "" },
+        { key: "dns", tone: "ok", text: { code: "platform.dns.ok", params: { ms: 2, count: 2 } }, subject: "", incidentId: "" },
+      ],
+    },
+  },
   "GET /api/v2/observe/metrics/hardware": {
     message: "ok",
     data: {

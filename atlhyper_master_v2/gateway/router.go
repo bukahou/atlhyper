@@ -67,7 +67,8 @@ type Router struct {
 	codeSources    handler.CodeSources
 	codeLocate     handler.CodeLocate
 	probes         probes.Probes
-	entryPaths     entrypath.EntryPaths // 可选，nil = 入口路径接口 503
+	platform       handler.PlatformHealth // 可选，nil = 集群底层接口 404
+	entryPaths     entrypath.EntryPaths   // 可选，nil = 入口路径接口 503
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
 	podMetrics     podmetrics.PodMetrics
@@ -128,6 +129,9 @@ func (r *Router) SetCodeLocate(c handler.CodeLocate) { r.codeLocate = c }
 
 // SetErrorGroups 注入错误合并（S4）；nil = 接口 404
 func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }
+
+// SetPlatformHealth 注入集群底层的判断；nil = 接口 404
+func (r *Router) SetPlatformHealth(p handler.PlatformHealth) { r.platform = p }
 
 // SetProbes 注入外部探测（S1）；nil = 接口 404
 func (r *Router) SetProbes(p probes.Probes) { r.probes = p }

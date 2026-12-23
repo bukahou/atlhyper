@@ -56,6 +56,9 @@ type Config struct {
 	ProbeInterval time.Duration
 	// ProbeConfigInterval 外部探测：多久重读一次路由与 Master 上的配置
 	ProbeConfigInterval time.Duration
+
+	// PlatformCheckInterval 集群底层的检查：多久查一轮
+	PlatformCheckInterval time.Duration
 }
 
 // Scheduler 调度器
@@ -71,7 +74,8 @@ type Scheduler struct {
 	snapshotSvc service.SnapshotService
 	commandSvc  service.CommandService
 	masterGw    gateway.MasterGateway
-	probeSvc    service.ProbeService // 可选，nil = 不探测
+	probeSvc    service.ProbeService         // 可选，nil = 不探测
+	platformSvc service.PlatformCheckService // 可选，nil = 不查集群底层
 
 	// 生命周期控制
 	ctx    context.Context
@@ -119,6 +123,9 @@ func New(
 // SetProbeService 接上外部探测（须在 Start 之前调用）
 func (s *Scheduler) SetProbeService(svc service.ProbeService) { s.probeSvc = svc }
 
+// SetPlatformCheckService 接上集群底层的检查（须在 Start 之前调用）
+func (s *Scheduler) SetPlatformCheckService(svc service.PlatformCheckService) { s.platformSvc = svc }
+
 // Start 启动调度器
 func (s *Scheduler) Start(ctx context.Context) error {
 	s.ctx, s.cancel = context.WithCancel(ctx)
@@ -135,6 +142,10 @@ func (s *Scheduler) Start(ctx context.Context) error {
 	if s.probeSvc != nil {
 		s.wg.Add(1)
 		go s.runProbeLoop() // 外部探测
+	}
+	if s.platformSvc != nil {
+		s.wg.Add(1)
+		go s.runPlatformLoop() // 集群底层的检查
 	}
 
 	log.Info("调度器已启动")

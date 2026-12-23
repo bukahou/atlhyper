@@ -21,13 +21,15 @@ const (
 	TitleCoGroupReplicas = "cogroup_replicas"
 	// TitleCoGroupNode 节点不就绪或重启时出的事合成的那一条：{count} {targets} {node}
 	TitleCoGroupNode = "cogroup_node"
+	// TitleCoGroupPlatform 同上，节点出的是集群底层的事：{count} {targets} {node} {signal} {cause}（后两项同 incident_problem）
+	TitleCoGroupPlatform = "cogroup_platform"
 	// TitleCoGroupRelease 同一次发布带出的几起合成的那一条：{count} {targets} {app} {revision}
 	TitleCoGroupRelease = "cogroup_release"
 )
 
 // TitleCodes 全部标题代码（与规格的 NotifyTitle.code 一致，测试核对）
 var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent,
-	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition, TitleCoGroupReplicas, TitleCoGroupNode, TitleCoGroupRelease}
+	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition, TitleCoGroupReplicas, TitleCoGroupNode, TitleCoGroupPlatform, TitleCoGroupRelease}
 
 // TitlePhraseOf 告警的标题代码与参数：按来源与结构化字段取（⛔ 不解析 Title 原文）；认不出的来源给空代码
 func TitlePhraseOf(a Alert) (string, map[string]string) {
@@ -76,6 +78,10 @@ func coGroupTitle(a Alert, check string) (string, map[string]string) {
 		return TitleCoGroupReplicas, params
 	case CoGroupCheckNode:
 		params["node"] = a.Details[DetailCoGroupNode]
+		if signal := a.Details[DetailProblemSignal]; aiops.IsPlatformSignal(signal) {
+			params["signal"], params["cause"] = signal, a.Details[DetailProblemReason]
+			return TitleCoGroupPlatform, params
+		}
 		return TitleCoGroupNode, params
 	case CoGroupCheckRelease:
 		params["app"], params["revision"] = a.Details[DetailCoGroupApp], a.Details[DetailCoGroupRevision]
