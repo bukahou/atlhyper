@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitefile"
 )
 
@@ -226,8 +227,8 @@ func matchOwner(current, target string) error {
 	if err != nil {
 		return failure("看还原的文件属于谁", err)
 	}
-	uid, gid, ok := ownerOf(now)
-	newUID, newGID, newOK := ownerOf(created)
+	uid, gid, ok := database.FileOwner(now)
+	newUID, newGID, newOK := database.FileOwner(created)
 	if !ok || !newOK || uid == newUID && gid == newGID {
 		return nil
 	}
