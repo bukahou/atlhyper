@@ -16,7 +16,7 @@ export const homeZh = {
   askPlaceholder: "问 AtlHyper，比如「checkout 为什么变慢了」，回车提问",
   askLocked: "提问要{need}",
   chain: { title: "故障是怎么传过来的", sub: "红点是每一环开始出问题的时刻", fromRoot: "从源头传到最后一环" },
-  p95: { title: "全站 · P95 延迟", sub: "{window}，各入口的延迟分布相加后取 P95", empty: "{window}没有入口的延迟数据。" },
+  p95: { title: "全站 · P95 延迟", sub: "{window}，各入口的延迟分布相加后取 P95", empty: "{window}没有入口的延迟数据。", filling: "刚启动，曲线还在攒，过几分钟就有。" },
   // 各块的时间窗（长度由后端随数据给，这里只是写法）
   win: { last: "最近 {span}", now: "现在的读数", m: "{n} 分钟", h: "{n} 小时", d: "{n} 天", hm: "{h} 小时 {m} 分钟" },
   kpiWindow: "数是{value} · 曲线{window}",

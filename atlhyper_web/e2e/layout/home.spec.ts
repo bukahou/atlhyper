@@ -19,6 +19,19 @@ test("有异常信号但没有事件：写出是哪几个对象，点得过去",
   expect(hrefs).toEqual([paths.service("shop", "checkout"), paths.slo("shop.example.com"), paths.node("node-2")]);
 });
 
+test("主控刚启动：有现在的数、曲线还没有点时写曲线在攒，不说没有数据；真没有数据时照说", async ({ page: p, app, backend, t }) => {
+  const calm = { ...brief, state: "calm" as const, pill: "all_clear" as const, tone: "ok" as const, incidentId: null };
+  const p95 = (value: number | null) => ({ ...calm, minutes: [], kpis: brief.kpis.map((k) => ({ ...k, series: [], ...(k.key === "p95" ? { value } : {}) })) });
+  backend.on("GET /api/v2/overview/brief", p95(83));
+  await app.open(paths.home());
+  await expect(p.getByText(t.ui.home.p95.filling)).toBeVisible();
+
+  backend.on("GET /api/v2/overview/brief", p95(null));
+  await app.open(paths.home());
+  await expect(p.getByText(t.ui.home.p95.empty.replace("{window}", ""), { exact: false })).toBeVisible();
+  await expect(p.getByText(t.ui.home.p95.filling)).toHaveCount(0);
+});
+
 test("服务与对外入口两张卡：各列几个，差不多高", async ({ page: p, app, backend, t }) => {
   const list = sloData["GET /api/v2/slo/domains/v2"];
   backend.on("GET /api/v2/slo/domains/v2", { ...list, domains: Array.from({ length: 17 }, (_, i) => ({ ...list.domains[i % 3], domain: `site-${i}.example.com` })) });

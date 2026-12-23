@@ -18,7 +18,7 @@ export const homeJa: typeof homeZh = {
   askPlaceholder: "AtlHyper に質問（例：「checkout が遅くなったのはなぜ」）。Enter で質問",
   askLocked: "質問するには{need}が必要です",
   chain: { title: "障害はどう伝わったか", sub: "赤い点は各段で問題が始まった時刻", fromRoot: "発生源から最後の段まで" },
-  p95: { title: "全体 · P95 レイテンシ", sub: "{window}、各入口のレイテンシ分布を合算して求めた P95", empty: "{window}の入口のレイテンシデータがありません。" },
+  p95: { title: "全体 · P95 レイテンシ", sub: "{window}、各入口のレイテンシ分布を合算して求めた P95", empty: "{window}の入口のレイテンシデータがありません。", filling: "起動したばかりです。グラフのデータは数分でたまります。" },
   win: { last: "直近 {span}", now: "現在の値", m: "{n} 分", h: "{n} 時間", d: "{n} 日", hm: "{h} 時間 {m} 分" },
   kpiWindow: "値は{value} · グラフは{window}",
   loadFailed: "ブリーフィングを取得できませんでした",
