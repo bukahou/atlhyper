@@ -208,7 +208,7 @@ func NewMaster() (*Master, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to open recurrence journal: %w", err)
 	}
-	platformHealth := platformhealth.NewTracker() // 集群底层：引擎每份快照推进一次，页面与 AI 读最近一次的判断
+	platformTracker := platformhealth.NewTracker() // 集群底层：引擎每份快照推进一次，页面与 AI 读最近一次的判断
 	var aiopsEngine aiops.Engine
 	aiopsEngine = aiopscore.NewEngine(aiopscore.EngineConfig{
 		RecurrenceJournal: recurJournal,
@@ -222,7 +222,7 @@ func NewMaster() (*Master, error) {
 		RiskHistoryRepo:   db.AIOpsRiskHistory, // 总览「风险分」的曲线
 		NodeReboots:       changeRecorder,      // 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
 		Releases:          changeRecorder,
-		Platform:          platformHealth,
+		Platform:          platformTracker,
 		Expected:          interruptionSources(db, store, changeRecorder),
 		// 事件成员的 K8s 事件：测试工具名单前缀的来源不记（与 K8s 事件落库同一份名单）
 		TestTools: cfg.TestTools.List(),
@@ -346,7 +346,9 @@ func NewMaster() (*Master, error) {
 	errorGroups.SetWatchers(conditions)    // 错误分组反查盯着它的条件开的事件
 	aiopsEnricher.SetConditionTargets(conditions)
 	aiopsEnricher.SetProbeTargets(probeSvc) // 自带检测开的事件：检测目标的路径、期望与门槛进调查的上下文
-	aiopsEnricher.SetEntryPaths(entryPaths) // 入口事件：从外面到入口经过的组件（自动推的与声明的）进调查的上下文
+	platformHealth := platformhealth.NewService(platformTracker, aiopsEngine)
+	aiopsEnricher.SetPlatformHealth(platformHealth) // 节点与入口的事件：集群底层的四行进调查的上下文
+	aiopsEnricher.SetEntryPaths(entryPaths)         // 入口事件：从外面到入口经过的组件（自动推的与声明的）进调查的上下文
 
 	// 7.3.3 按需剖析（S3）：帧的归属与错误合并的堆栈同一份规则（codeframe）
 	profileSvc := profiles.NewProfileService(db.Profile, cmdOps, store, profiles.Classifier{
@@ -571,6 +573,7 @@ func NewMaster() (*Master, error) {
 		Errors:    errorGroups,
 		Capacity:  capacitySvc,
 		Nodes:     svc,
+		Platform:  platformHealth,
 		Services:  svc,
 		Incidents: svc,
 		// 事件页顶部的汇总：与页面同一个算法
@@ -706,7 +709,7 @@ func NewMaster() (*Master, error) {
 		Profiles:           profileSvc,
 		Detectors:          detectors,
 		Probes:             probeSvc,
-		PlatformHealth:     platformhealth.NewService(platformHealth, aiopsEngine),
+		PlatformHealth:     platformHealth,
 		EntryPaths:         entryPaths,
 		Postmortems:        postmortems,
 		IncidentFlow:       incidentFlow,

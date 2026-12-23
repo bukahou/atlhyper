@@ -24,7 +24,7 @@ func TestDescribeCoGroup_Replicas(t *testing.T) {
 		crashIncident("inc-1", "cache-0", "inc-1", at), crashIncident("inc-2", "cache-1", "inc-1", at.Add(8*time.Minute)),
 		crashIncident("inc-3", "cache-2", "inc-1", at.Add(10*time.Minute)),
 	}
-	got := describeCoGroup(rows[0], rows)
+	got := describeCoGroup(rows[0], rows, "")
 	for _, want := range []string{"同一组副本先后出同样的事", "3 起", "Pod shop/cache-0", "Pod shop/cache-2", "10 分钟之内", "这一起是代表", "共同的原因"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺「%s」：\n%s", want, got)

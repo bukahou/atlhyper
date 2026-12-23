@@ -36,6 +36,7 @@ var exposedTools = []string{
 	"query_errors",
 	"query_nodes",
 	"query_capacity",
+	"query_platform",
 	"query_probes",
 	"query_routing",
 	"query_service",

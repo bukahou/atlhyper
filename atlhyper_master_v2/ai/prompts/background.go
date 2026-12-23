@@ -40,6 +40,8 @@ type IncidentPromptContext struct {
 	DetectorTarget string
 	// EntryPath 入口事件：从外面到这个入口经过的组件（自动推的网关一段与集群设置里声明的）；其余事件为空
 	EntryPath string
+	// Platform 节点与入口的事件：集群底层（节点之间、磁盘写入、etcd、集群 DNS）最近一次检查的四行；其余事件为空
+	Platform string
 	// Links 拓扑归并（依赖链上的源头与受影响的事件）：这一起归到哪个源头下、或哪些事件归到它下面，带判定口径；没有关联为空
 	Links string
 	// CoGroup 归成一组时（同一时刻同一条检测一起触发的，或同一组副本先后出同样的事的）：组里各起的对象、时刻与该怎么看；不在组里为空
@@ -159,6 +161,9 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	}
 	if ctx.EntryPath != "" {
 		content += "## 从外面到这个入口经过的组件\n" + ctx.EntryPath + "\n\n"
+	}
+	if ctx.Platform != "" {
+		content += "## 集群底层现在怎样\n" + ctx.Platform + "\n\n"
 	}
 	content += ctx.IncidentSummary + "\n\n" +
 		ctx.RootCauseEntity + "\n\n" +

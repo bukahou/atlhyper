@@ -68,6 +68,12 @@ const (
 	unnamedFrom = "Agent 那台"
 )
 
+// toneWords 状态的叫法（与页面相同）
+var toneWords = map[model.Tone]string{model.ToneOK: "正常", model.ToneWarn: "留意", model.ToneCrit: "出事", model.ToneUnknown: "不知道"}
+
+// ToneText 状态写成话
+func ToneText(tone model.Tone) string { return toneWords[tone] }
+
 // RowName 这一行叫什么
 func RowName(key string) string { return rowNames[key] }
 
