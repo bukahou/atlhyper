@@ -172,7 +172,7 @@ func (t *track) judgeLogs(u *usual, now recentTraffic, at time.Time) verdict {
 		usual: aiops.WorseThanUsual{Unit: aiops.UsualPer5Min, Now: ptr(t.logs), SameTime: peak.sameTime, Earlier: peak.earlier, Days: peak.days}}
 }
 
-// judgeRequests 请求少了：归零，或只剩不到两成。arriving 是链路数据从什么时候起一直在来，不在来的时候不判。平时按低的算（quietest、before 里低的那个）；前几天不够多时不判
+// judgeRequests 请求少了：归零，或只剩不到四成。arriving 是链路数据从什么时候起一直在来，不在来的时候不判。平时按低的算（quietest、before 里低的那个）；前几天不够多时不判
 func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Time) verdict {
 	sameTime, days, known := u.quietest()
 	before, seen := u.before()
@@ -180,7 +180,7 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Tim
 		return verdict{}
 	}
 	low := min(sameTime, before)
-	v := verdict{ok: true, hold: Hold, enough: func(float64) bool { return true },
+	v := verdict{ok: true, hold: Hold - fewerLate, enough: func(float64) bool { return true },
 		usual: aiops.WorseThanUsual{Unit: aiops.UsualPerMinute, Now: ptr(now.perSecond * 60), SameTime: ptr(sameTime * 60), Earlier: ptr(before * 60), Days: days}}
 	if low*float64(time.Hour/time.Second) < minExpected || !u.even() { // 这时候平时也没什么人用，或一直是忽多忽少的
 		v.near = true
@@ -210,7 +210,12 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Tim
 		left = few / recentSpan.Seconds() / low
 	}
 	v.times, v.near = 1+(1-left), left >= 0.5
-	v.worse = left <= RequestsLeftPercent/100.0 && low*recentSpan.Seconds() >= minExpectedLeft
+	expected := low * recentSpan.Seconds()
+	if expected < minRecent {
+		v.hold = HoldFew - fewerLate
+	}
+	got := left * expected
+	v.worse = left <= RequestsLeftPercent/100.0 && got+2*math.Sqrt(got) <= aboutHalf*expected && expected >= minExpectedLeft
 	if v.worse {
 		v.usual.Now = ptr(left * low * 60)
 	}

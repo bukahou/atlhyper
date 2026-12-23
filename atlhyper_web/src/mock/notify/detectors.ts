@@ -10,7 +10,7 @@ export const MOCK_DETECTORS: DetectorList = {
       key: "sustained",
       enabled: true,
       opens: "incident",
-      params: { worseDays: 7, worseErrorPercent: 1, worseErrorTimes: 5, worseManyErrorsPercent: 10, worseLatencyTimes: 1.5, worseSlowerMs: 50, worseLogTimes: 5, worseRequestsPercent: 20, worseHoldSeconds: 600, worseHoldManySeconds: 120, worseNoRequestSeconds: 300 },
+      params: { worseDays: 7, worseErrorPercent: 1, worseErrorTimes: 5, worseManyErrorsPercent: 10, worseLatencyTimes: 1.5, worseSlowerMs: 50, worseLogTimes: 5, worseRequestsPercent: 40, worseHoldSeconds: 600, worseHoldManySeconds: 120, worseNoRequestSeconds: 300 },
     },
     {
       key: "container",

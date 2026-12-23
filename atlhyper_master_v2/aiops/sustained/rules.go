@@ -52,8 +52,11 @@ const (
 	// LogTimes / MinErrorLogs 错误日志是平时的几倍，并且 5 分钟至少这么多条
 	LogTimes     = 5
 	MinErrorLogs = 20
-	// RequestsLeftPercent 请求只剩平时的百分之几；归零按「平时该来 minExpected 个以上，一个都没有」
-	RequestsLeftPercent = 20
+	// RequestsLeftPercent 请求只剩平时的百分之几；归零按「平时该来 minExpected 个以上，一个都没有」。少一半是常事，不算。
+	// 比的是平时这时候最低的那一小时，真的掉到两成时，和它比常常还剩三成
+	RequestsLeftPercent = 40
+	// aboutHalf 请求不多的，5 分钟里碰巧少来几个就差很多：来的个数加上两倍标准差，还不到平时的这么多才算
+	aboutHalf = 0.5
 	// unknownTimes 没有前几天可比时，上面的倍数再乘它
 	unknownTimes = 2
 )
@@ -65,6 +68,8 @@ const (
 	HoldFew      = 20 * time.Minute // 请求少、只能看最近 15 分钟的
 	HoldUnknown  = 30 * time.Minute // 没有前几天可比的
 	NoRequestFor = 5 * time.Minute  // 请求归零
+	// fewerLate 最近 5 分钟的合计降到线（四成）以下时，请求至少已经少了这么久：5 分钟里有三分钟一个都没有，才剩四成
+	fewerLate = recentSpan * (100 - RequestsLeftPercent) / 100
 	// crossedLate 最近 5 分钟的合计过线时，坏的已经来了一阵：满 Hold 从过线起少等这么久
 	crossedLate = time.Minute
 	// dipFor 中间掉下去这么久以内不从头算
