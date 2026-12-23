@@ -29,9 +29,14 @@ import { servicesEn } from "./ui-services-en";
 import { shellEn } from "./ui-shell-en";
 import { statesEn } from "./ui-states-en";
 import { tracesEn } from "./ui-traces-en";
+import { infraEn } from "./ui-infra-en";
+import { platformEn } from "./ui-platform-en";
+import { resourcesEn } from "./ui-resources-en";
+import { opsEn } from "./ui-ops-en";
+import { sloEn } from "./ui-slo-en";
 
 /** 还没有英文的几组 */
-export const PENDING_UI_EN = ["infra", "platform", "capacity", "resources", "ops", "aiApps", "slo", "maintenance", "ask", "notify", "ai", "members", "clusters", "github", "audit", "about", "kit"] as const satisfies readonly (keyof UiTranslations)[];
+export const PENDING_UI_EN = ["capacity", "aiApps", "maintenance", "ask", "notify", "ai", "members", "clusters", "github", "audit", "about", "kit"] as const satisfies readonly (keyof UiTranslations)[];
 
 export const uiEn: Omit<UiTranslations, (typeof PENDING_UI_EN)[number]> = {
   ...commonGroupsEn,
@@ -55,4 +60,9 @@ export const uiEn: Omit<UiTranslations, (typeof PENDING_UI_EN)[number]> = {
   palette: paletteEn,
   code: codeEn,
   login: loginEn,
+  infra: infraEn,
+  platform: platformEn,
+  resources: resourcesEn,
+  ops: opsEn,
+  slo: sloEn,
 };

@@ -68,6 +68,7 @@ describe("英文文案", () => {
       "ui.services.detail.releases.verdictFewSamples", // 门槛，配置里恒大于一
       "ui.logs.list.capped",
       "ui.incidents.plans.minSamples",
+      "ui.platform.words.platform.network.broken_more", // 一台的另有 broken
     ]);
     expect(bad((text, key) => /\(s\)|\(es\)/.test(text) || (counted.test(text) && !alwaysMany.has(key)))).toEqual([]);
   });
