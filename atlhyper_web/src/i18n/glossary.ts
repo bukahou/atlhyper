@@ -82,6 +82,8 @@ export const GLOSSARY: GlossaryTerm[] = [
   { zh: "外部探测", en: "external probe", also: ["probe"], strict: true },
   { zh: "通知", en: "notification", also: ["notify"] },
   { zh: "静默", en: "silence" },
+  { zh: "接收人", en: "receiver", also: ["recipient"], strict: true, note: "邮件里一个个的收件人写 recipient" },
+  { zh: "分组等待 / 分组间隔 / 重复间隔", en: "group wait / group interval / repeat interval", note: "与 Alertmanager 的叫法相同" },
 
   // ── 信号 ──
   { zh: "链路", en: "trace", also: ["tracing"], strict: true },
@@ -121,6 +123,12 @@ export const GLOSSARY: GlossaryTerm[] = [
   { zh: "代码来源", en: "code source", strict: true },
   { zh: "容量", en: "capacity" },
   { zh: "错误预算", en: "error budget", strict: true },
+  { zh: "目标窗口", en: "SLO window", also: ["window"], avoid: ["target window"], strict: true },
+  { zh: "对外入口 / 对外的域名", en: "public domain" },
+  { zh: "从外面打不开", en: "won’t open from outside" },
+  { zh: "存储卷", en: "volume", strict: true },
+  { zh: "申领（PVC）", en: "claim" },
+  { zh: "就绪", en: "ready", note: "就绪检查写 readiness probe" },
 
   // ── 人与界面 ──
   { zh: "总览", en: "overview" },
@@ -128,6 +136,10 @@ export const GLOSSARY: GlossaryTerm[] = [
   { zh: "访客 / 成员 / 查看者 / 运维 / 管理员", en: "guest / member / viewer / operator / admin" },
   { zh: "权限", en: "access / permission", note: "人能看什么写 access；Agent 在 K8s 里的权限写 permission" },
   { zh: "令牌", en: "token" },
+  { zh: "签发 / 轮换 / 吊销（令牌）", en: "issue / rotate / revoke" },
+  { zh: "登记（集群、代码来源）", en: "register" },
+  { zh: "档位（AtlHyper 能做到哪一步）", en: "how far AtlHyper may go", note: "一档写 level" },
+  { zh: "用途（模型给谁用）", en: "role" },
   { zh: "审计", en: "audit log" },
 ];
 
