@@ -49,6 +49,9 @@ func TestCoGroupNode_OneMessage(t *testing.T) {
 	if len(d) != 1 || d[0].TitleCode != alert.TitleCoGroupNode || d[0].TitleParams["count"] != "3" || d[0].TitleParams["node"] != "node-a" {
 		t.Fatalf("送达记录的标题代码与参数：%+v", d)
 	}
+	if got := d[0].TitleParams["objects"]; got != "deployment|shop/inc-a,deployment|shop/inc-b,node|node-a" {
+		t.Errorf("页面按类型写的几个对象：%s", got)
+	}
 	if stored := h.storedAlert(alert.CoGroupFingerprint("inc-node")); stored.Severity != string(alert.SeverityHigh) {
 		t.Errorf("严重度取组员里最高的（节点那一起）：%s", stored.Severity)
 	}

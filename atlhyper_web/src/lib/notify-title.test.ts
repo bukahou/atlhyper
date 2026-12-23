@@ -53,8 +53,8 @@ describe("deliveryTitleText · 什么问题与方案", () => {
     expect(deliveryTitleText(d, uiZh.notify.titles, params, extras)).toBe("节点 node-a 不就绪或重启：39 起事件归成一组（节点 node-a, ns-01/app-01 …）");
     expect(deliveryTitleText(d, uiJa.notify.titles, params, extras)).toContain("ノード node-a");
   });
-  it("一组里的对象带实体键时按界面语言写；域名原样，没列完的末尾写 …", () => {
-    const d = { alertTitle: "x", title: { code: "cogroup_node" as const, params: { count: "39", targets: "节点 node-a, 服务 shop/api …", targetKeys: "_cluster/node/node-a,shop/service/api,shop.example.com", node: "node-a" } } };
+  it("一组里的对象带类型时按界面语言写；域名原样，没列完的末尾写 …", () => {
+    const d = { alertTitle: "x", title: { code: "cogroup_node" as const, params: { count: "39", targets: "节点 node-a, 服务 shop/api …", objects: "node|node-a,service|shop/api,|shop.example.com", node: "node-a" } } };
     expect(deliveryTitleText(d, uiEn.notify.titles, { type: uiEn.incidents.subjectType }, extras)).toBe("Node node-a is not ready or restarted: 39 incidents in one group (Node node-a, Service shop/api, shop.example.com …)");
   });
   it("告警条件的：写条件名", () => {

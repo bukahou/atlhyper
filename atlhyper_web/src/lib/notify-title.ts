@@ -8,13 +8,11 @@ export function hasRawReason(errorKind: string): boolean {
   return PEER_FAILURES.has(errorKind);
 }
 
-/** 一组里前几个对象：实体键（命名空间/类型/名字）写成「类型 命名空间/名字」，域名原样；没列完的末尾写 … */
-export function groupTargetsText(keys: string, count: number, types: Record<string, string>): string {
-  const names = keys.split(",").map((key) => {
-    const [ns, type, ...rest] = key.split("/");
-    if (type === undefined || rest.length === 0) return key;
-    const name = rest.join("/");
-    return `${types[type] ?? type} ${ns === "_cluster" ? name : `${ns}/${name}`}`;
+/** 一组里前几个对象：「类型|命名空间/名字」写成「类型 命名空间/名字」，没有类型的（域名）原样；没列完的末尾写 … */
+export function groupObjectsText(objects: string, count: number, types: Record<string, string>): string {
+  const names = objects.split(",").map((object) => {
+    const [type, target = ""] = object.split("|");
+    return type === "" ? target : `${types[type] ?? type} ${target}`;
   });
   return names.join(", ") + (count > names.length ? " …" : "");
 }
@@ -46,7 +44,7 @@ export function deliveryTitleText(
   if (!d.title || !template) return d.alertTitle;
   const raw = d.title.params;
   const params: Record<string, string> = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, paramTexts[k]?.[v] ?? v]));
-  if (raw.targetKeys) params.targets = groupTargetsText(raw.targetKeys, Number(raw.count), paramTexts.type ?? {});
+  if (raw.objects) params.targets = groupObjectsText(raw.objects, Number(raw.count), paramTexts.type ?? {});
   if (PROBLEM_TITLES.has(d.title.code) && extras.problem) params.problem = extras.problem(raw.signal ?? "", raw.cause ?? "");
   let text = fill(template, params);
   if (raw.planChange && extras.planSuffix) {

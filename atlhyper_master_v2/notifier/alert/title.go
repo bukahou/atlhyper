@@ -1,6 +1,10 @@
 package alert
 
-import "AtlHyper/atlhyper_master_v2/aiops"
+import (
+	"strings"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+)
 
 // 送达记录的标题代码：界面按代码与参数写成各自语言的句子（Title 原文只用于发出去的消息）
 const (
@@ -15,7 +19,7 @@ const (
 	TitleCertExpiring      = "cert_expiring"     // {host}
 	TitleK8sEvent          = "k8s_event"         // {kind} {resource} {reason}
 	// 同一时刻一起出问题的一组合成的那一条：{count} 几起，{targets} 前几个对象（逗号分隔，多于几个时末尾是 …），
-	// {targetKeys} 同样几个对象的实体键（域名原样，逗号分隔），界面按它写成各自的语言；条件的另带 {condition}
+	// {objects} 同样几个对象写成「类型|命名空间/名字」（域名没有类型，写成「|域名」，逗号分隔），界面按类型写成各自的语言；条件的另带 {condition}
 	TitleCoGroupProbeUnreachable = "cogroup_probe_unreachable"
 	TitleCoGroupCertExpiring     = "cogroup_cert_expiring"
 	TitleCoGroupCondition        = "cogroup_condition"
@@ -71,9 +75,9 @@ func TitlePhraseOf(a Alert) (string, map[string]string) {
 
 // coGroupTitle 一组合成的那一条的标题：哪一项检测、几起、前几个对象
 func coGroupTitle(a Alert, check string) (string, map[string]string) {
-	params := map[string]string{"count": a.Details[DetailCoGroupSize], "targets": a.Details[DetailCoGroupTargets], "targetKeys": a.Details[DetailCoGroupTargetKeys]}
-	if params["targetKeys"] == "" { // 加这一项之前落库的
-		delete(params, "targetKeys")
+	params := map[string]string{"count": a.Details[DetailCoGroupSize], "targets": a.Details[DetailCoGroupTargets]}
+	if keys := a.Details[DetailCoGroupTargetKeys]; keys != "" { // 加这一项之前落库的没有
+		params["objects"] = titleObjects(strings.Split(keys, ","))
 	}
 	switch check {
 	case ProbeCheckUnreachable:
@@ -96,6 +100,16 @@ func coGroupTitle(a Alert, check string) (string, map[string]string) {
 	}
 	params["condition"] = a.Details[DetailConditionName]
 	return TitleCoGroupCondition, params
+}
+
+// titleObjects 几个对象写成「类型|命名空间/名字」，逗号分隔；域名没有类型。实体键怎么拆只有后端一处，界面不自己拆
+func titleObjects(keys []string) string {
+	objects := make([]string, len(keys))
+	for i, key := range keys {
+		p := incidentTitleParams(key)
+		objects[i] = p["type"] + "|" + p["target"]
+	}
+	return strings.Join(objects, ",")
 }
 
 // probeTitle 外部探测两项的标题：哪一项、哪个域名
