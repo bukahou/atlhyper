@@ -132,3 +132,19 @@ func (c *LatencyCounts) QuantileMs(q float64) float64 {
 	}
 	return float64(c.max) / 1e6
 }
+
+// CountAbove 比 ms 毫秒慢的有几个（落在同一格里的按比例算）
+func (c *LatencyCounts) CountAbove(ms float64) float64 {
+	above, limit := 0.0, ms*1e6
+	for i, n := range c.counts {
+		if n == 0 {
+			continue
+		}
+		lower, upper := latencyBucketLowerNs(c.first+i), latencyBucketLowerNs(c.first+i+1)
+		above += float64(n) * min(max((upper-limit)/(upper-lower), 0), 1)
+	}
+	return above
+}
+
+// Total 一共几个请求
+func (c *LatencyCounts) Total() uint64 { return c.total }
