@@ -14,10 +14,14 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
 )
 
-// openMainDatabase 打开主库（迁移、种子）、设置凭据加密密钥、把旧密钥加密的凭据改用当前密钥重新加密。
+// openMainDatabase 打开主库（迁移、种子）、设置凭据加密密钥、把旧密钥加密的凭据改用当前密钥重新加密、首次启动时登记集群。
 // 返回实际打开的库路径（复发日志库放在它旁边）；失败时已打开的连接会关掉
 func openMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 	dialect := sqlite.NewDialect()
+	first, err := firstClusterFrom(cfg.Bootstrap) // 写得不对时在建库之前就失败
+	if err != nil {
+		return nil, "", err
+	}
 	dbPath := resolveDBPath(cfg.Database.Path)
 	if err := refuseUnfinishedRestore(dbPath); err != nil {
 		return nil, "", err
@@ -30,6 +34,10 @@ func openMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 		return nil, "", fmt.Errorf("failed to init database: %w", err)
 	}
 	if err := prepareStoredSecrets(cfg, db, dialect); err != nil {
+		db.Conn.Close()
+		return nil, "", err
+	}
+	if err := registerFirstCluster(context.Background(), db, dialect, first); err != nil {
 		db.Conn.Close()
 		return nil, "", err
 	}

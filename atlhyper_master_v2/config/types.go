@@ -224,6 +224,7 @@ type AppConfig struct {
 	MCP        MCPConfig
 	Telemetry  TelemetryConfig
 	Admin      AdminConfig
+	Bootstrap  ClusterBootstrapConfig
 	AI         AIConfig
 	GitHub     GitHubConfig
 	OIDC       OIDCConfig
