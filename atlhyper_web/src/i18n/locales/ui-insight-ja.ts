@@ -100,7 +100,7 @@ export const insightJa: typeof insightZh = {
     "service.memory_ok": "このサービス自体のメモリは上限に余裕があります（最大で上限の {memoryPct}%）。CPU は上限の設定か読み取りがなく、判断できません。",
     "map.trouble": "{count} 個のサービス自体に問題があります。まず {first} を確認してください。",
     "map.ok": "{calls} 本の呼び出しはすべて正常です。",
-    "map.calls_failing": "{count} 本の呼び出しに問題があります。まず {source} → {target} を確認してください。",
+    "map.calls_failing": "サービス自体に問題はありませんが、{count} 本の呼び出しで失敗が多めです。まず {source} → {target} を確認してください。",
     "map.entries_over_target": "{count} 個の入口が SLO 目標を超えています。まず {first} を確認してください。",
     "map.busiest": "最も呼び出しが多いのは {source} → {target}（{rps}）です。",
     "services.none": "この {span}にサーバー側のトレースデータがないため、各サービスの状況を判断できません。",

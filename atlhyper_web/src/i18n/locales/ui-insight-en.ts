@@ -100,7 +100,7 @@ export const insightEn: typeof insightZh = {
     "service.memory_ok": "Its own memory is within the limit (at most {memoryPct}%). CPU can’t be judged: no limit or no readings.",
     "map.trouble": "{count} {count|service has a problem|services have problems} of {count|its|their} own. Start with {first}.",
     "map.ok": "All {calls} {calls|call path is|call paths are} fine.",
-    "map.calls_failing": "{count} call {count|path has|paths have} problems. Start with {source} → {target}.",
+    "map.calls_failing": "No service has a problem of its own, but {count} call {count|path fails|paths fail} too often. Start with {source} → {target}.",
     "map.entries_over_target": "{count} public {count|domain misses its|domains miss their} SLO target. Start with {first}.",
     "map.busiest": "The busiest call is {source} → {target} ({rps}).",
     "services.none": "No server traces in the selected range ({span}), so there is nothing to say about services.",

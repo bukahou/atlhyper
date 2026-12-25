@@ -144,6 +144,20 @@ func TestMapInsight_CallsCountMatchesDrawnLines(t *testing.T) {
 	}
 }
 
+// 只有数据库的调用在失败时，不说成「服务自己出了问题」（服务页同一刻说服务都正常），说是哪条调用
+func TestMapInsight_DatabaseTroubleIsAboutCalls(t *testing.T) {
+	g := mapInsight(&model.ServiceMapView{
+		Nodes: []model.ServiceMapNode{
+			{ID: "shop/checkout", Kind: "service", Name: "checkout", Namespace: "shop", Status: stOK},
+			{ID: "postgresql:orders", Kind: "database", Name: "postgresql:orders", Status: model.ViewStatus{Tone: model.ToneCrit, Code: model.ServiceSlow}},
+		},
+		Edges: []model.ServiceMapEdge{{Source: "shop/checkout", Target: "postgresql:orders", RPS: 5, Tone: model.ToneCrit}},
+	})
+	if g.Headline.Code != CodeMapCallsFailing || g.Tone != model.ToneCrit || g.Headline.Params["target"] != "postgresql:orders" {
+		t.Errorf("%s %+v", g.Tone, g.Headline)
+	}
+}
+
 func TestServicesAndMapInsight_NoData(t *testing.T) {
 	if got := servicesInsight(&model.ServiceListView{Items: []model.ServiceRow{}}); got.Headline.Code != CodeServicesNone || got.Tone != model.ToneUnknown {
 		t.Errorf("没有链路数据时不说「都正常」：%+v", got)

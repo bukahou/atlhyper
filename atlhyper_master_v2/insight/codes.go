@@ -121,7 +121,7 @@ const (
 	// 依赖图
 	CodeMapTrouble      = "map.trouble"       // {count, first}
 	CodeMapOK           = "map.ok"            // {calls}：图上画的线（含入口到服务、服务到数据库）都正常，calls 是线的条数
-	CodeMapCallsFailing = "map.calls_failing" // {count, source, target}：服务自己都正常，但有调用的线是 warn / crit（与线的色调同一个判断），先看最重的那条
+	CodeMapCallsFailing = "map.calls_failing" // {count, source, target}：没有服务自己出问题，但有调用的线是 warn / crit（与线的色调同一个判断），先看最重的那条
 	// CodeMapEntriesOverTarget {count, first}：服务自己都正常，但有入口按 SLO 目标判成 warn / crit（与入口方块的颜色同一个判断），先看最重的那个
 	CodeMapEntriesOverTarget = "map.entries_over_target"
 	CodeMapBusiest           = "map.busiest"   // {source, target, rps}

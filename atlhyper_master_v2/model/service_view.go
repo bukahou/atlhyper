@@ -299,18 +299,18 @@ const (
 	CallMismatchResponseLost = "response_lost" // 被调方记到了、多数成功，调用方却失败：回包可能没回来
 )
 
-// 判对不上的门槛：调用方失败至少 CallMismatchMinFailures 次，且被调方记的失败不到调用方的 CallMismatchRatio；
+// 判对不上的门槛：调用方失败够多（CallFailing），且被调方记的失败不到调用方的 CallMismatchRatio；
 // 再按被调方记到的次数是否不到调用方的 CallMismatchRatio 分成没到被调方 / 回包没回来
 const (
 	CallMismatchMinFailures = 5
 	CallMismatchRatio       = 0.5
 )
 
-// CallErrorWarnRate 一条调用失败够多（CallMismatchMinFailures）且错误率到这个比例时，故障链依赖行的错误率标注意
+// CallErrorWarnRate 一条调用的错误率（0–1）到这个比例才算有问题：几万次里失败几次，次数够了比例却极低，不算
 const CallErrorWarnRate = 0.01
 
 // CallFailing 一条调用（或一个入口的请求）失败够多：失败至少 CallMismatchMinFailures 次且错误率（0–1）至少 CallErrorWarnRate。
-// 故障链依赖行的色调、事件的被连带对象（调用方、入口）都按它判
+// 依赖图的线与数据库方块、服务详情里「两边对不上」的说明、故障链依赖行的色调、事件的被连带对象（调用方、入口）都按它判
 func CallFailing(failures int64, errorRate float64) bool {
 	return failures >= CallMismatchMinFailures && errorRate >= CallErrorWarnRate
 }

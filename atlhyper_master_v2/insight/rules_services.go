@@ -186,7 +186,7 @@ func usagePhrases(u model.ServiceUsage, explain bool) (out []model.Phrase, tight
 	return out, false
 }
 
-// buildMap 依赖图：哪些服务自己出了问题；服务都正常但有调用的线失败时点出最重的那条；都正常时说图上几条线、最忙的一条（时间窗同 buildServices）
+// buildMap 依赖图：哪些服务自己出了问题；没有服务出问题但有调用的线失败时点出最重的那条；都正常时说图上几条线、最忙的一条（时间窗同 buildServices）
 func buildMap(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
 	g, err := src.GetServiceMap(ctx, req.ClusterID, req.APM)
 	if err != nil {
@@ -208,7 +208,7 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 	var root *model.ServiceMapNode // 进行中事件的源头
 	for i, n := range g.Nodes {
 		names[n.ID] = n.Name
-		if n.Kind != "entry" && n.Status.Code == model.ServiceSlow {
+		if n.Kind == "service" && n.Status.Code == model.ServiceSlow { // 数据库的归到「哪条调用在失败」
 			trouble = append(trouble, n)
 		}
 		if root == nil && n.IncidentID != "" {
@@ -278,7 +278,6 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 	return out
 }
 
-// failingEdges 色调是 warn / crit 的线：crit 在前，同样重的流量大的在前（同样大的保持原来的先后）
 // entriesOverTarget 按 SLO 目标判成 warn / crit 的入口，crit 在前
 func entriesOverTarget(nodes []model.ServiceMapNode) []model.ServiceMapNode {
 	var out []model.ServiceMapNode
@@ -309,6 +308,7 @@ func worstDrawnTone(g *model.ServiceMapView) model.Tone {
 	return worst
 }
 
+// failingEdges 色调是 warn / crit 的线：crit 在前，同样重的流量大的在前（同样大的保持原来的先后）
 func failingEdges(edges []model.ServiceMapEdge) []model.ServiceMapEdge {
 	var out []model.ServiceMapEdge
 	for _, e := range edges {
