@@ -141,11 +141,11 @@ export function IncidentTable({ incidents, label }: { incidents: Incident[]; lab
             state:
               x.plansToVerify > 0 ? (
                 <span className="two">
-                  <Tag tone={tone.state}>{x.clearing ? s.stateClearing : incidentStateText(x, s)}</Tag>
+                  <Tag tone={tone.state}>{x.clearing ? s.stateClearing : incidentStateText(x, s, t.ui.incidentPage.newUsual.inList.state)}</Tag>
                   <small className="hot">{fill(s.plans.verify.shortCount, { n: x.plansToVerify })}</small>
                 </span>
               ) : (
-                <Tag tone={tone.state}>{x.clearing ? s.stateClearing : incidentStateText(x, s)}</Tag>
+                <Tag tone={tone.state}>{x.clearing ? s.stateClearing : incidentStateText(x, s, t.ui.incidentPage.newUsual.inList.state)}</Tag>
               ),
           },
         };

@@ -59,10 +59,11 @@ export function delayLabel(seconds: number, u: { s: string; ms: string; m: strin
  * 计划内的中断没有恢复观察期，确认恢复后等关闭的那一会儿就写已恢复；其余按状态 */
 export function incidentStateText(
   x: { state: string; closeReason?: string | null; expected?: { overdueAt: string | null } | null },
-  copy: { state: Record<string, string>; stateLost: string; stateNewUsual: string },
+  copy: { state: Record<string, string>; stateLost: string },
+  newUsual: string,
 ): string {
   if (x.closeReason === "stale") return copy.stateLost;
-  if (x.closeReason === "new_usual") return copy.stateNewUsual;
+  if (x.closeReason === "new_usual") return newUsual;
   if (x.state === "recovery" && isPlanned(x)) return copy.state.stable;
   return copy.state[x.state] ?? x.state;
 }

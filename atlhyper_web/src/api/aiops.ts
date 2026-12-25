@@ -3,7 +3,7 @@
  */
 
 import { listField, UnreadableResponse } from "@/lib/unreadable";
-import { get, post, del } from "./request";
+import { get, post } from "./request";
 import type { IncidentDetailGrouping, IncidentListGrouping } from "@/types/incident-grouping";
 import type { IncidentDetailView } from "@/types/incident-view";
 import type { components } from "@/types/api.gen";
@@ -461,15 +461,6 @@ export async function getIncidentInvestigation(id: string, signal?: AbortSignal)
 /** 事件的处理人（A3） */
 export type IncidentOwner = import("@/types/api.gen").components["schemas"]["OwnerReply"]["owner"] & {};
 export type Assignee = import("@/types/api.gen").components["schemas"]["AssigneeList"]["users"][number];
-
-/** 就当新的平时：items 是页面上看到的那几项（现在又多出来的后端不替他认，回 409） */
-export async function acceptNewUsual(id: string, items: { entityKey: string; metric: string; now: number }[]): Promise<void> {
-  await post(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/new-usual`, { items });
-}
-
-export async function undoNewUsual(id: string): Promise<void> {
-  await del(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/new-usual`);
-}
 
 /** ownerVersion：页面看到的处理人版本（事件的 ownerVersion） */
 export async function claimIncident(id: string, ownerVersion: number): Promise<IncidentOwner | null> {
