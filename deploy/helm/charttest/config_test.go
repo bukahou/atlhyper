@@ -79,6 +79,7 @@ func TestConfig_ProgramsAcceptRenderedEnv(t *testing.T) {
 	master := envKeys(reflect.TypeFor[masterconfig.AppConfig](), map[string]bool{})
 	agent := envKeys(reflect.TypeFor[agentconfig.AppConfig](), map[string]bool{})
 	agent["CLICKHOUSE_PASSWORD"] = true // 不给程序读，只用来拼 AGENT_CLICKHOUSE_ENDPOINT
+	master["GOMEMLIMIT"], agent["GOMEMLIMIT"] = true, true // Go 运行时自己读
 
 	for _, name := range []string{"full", "lean", "external-clickhouse", "exposed"} {
 		t.Run(name, func(t *testing.T) {

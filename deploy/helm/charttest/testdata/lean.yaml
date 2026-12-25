@@ -71,6 +71,8 @@ spec:
               valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
             - name: POD_NAME
               valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: GOMEMLIMIT
+              value: 460MiB
           livenessProbe:
             httpGet: { path: /health, port: health }
             initialDelaySeconds: 10
@@ -81,7 +83,7 @@ spec:
             periodSeconds: 10
           resources:
             limits:
-              memory: 256Mi
+              memory: 512Mi
             requests:
               cpu: 50m
               memory: 64Mi
@@ -156,6 +158,8 @@ spec:
               valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
             - name: POD_NAME
               valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: GOMEMLIMIT
+              value: 460MiB
           volumeMounts:
             - { name: data, mountPath: /app/data }
             - { name: tmp, mountPath: /tmp }

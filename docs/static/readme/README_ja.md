@@ -277,7 +277,17 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 | `collector.scrape.ciliumDrops` | `false` | 各ノードで破棄されたパケットの数と理由。Cilium の Hubble から取得します（`drop` メトリクスを有効にしておく必要があります）。参考情報として表示するだけで、通知はしません |
 | `controller.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（OpenID Connect でのサインインなど） |
 
-**サイズ。** 全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 50m と 32 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。デフォルト値は 4 ノードのクラスターで計測したもので、実際の使用量は合計で約 0.3 コア、1.5 GiB でした。Pod が数百ある場合は Agent と Master のメモリ上限を、毎秒数千スパンの場合は `clickhouse.resources` と `collector.resources` を増やしてください。
+**サイズ。** 全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 50m と 32 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。デフォルト値は 4 ノードのクラスターで計測したもので、実際の使用量は合計で約 0.3 コア、1.5 GiB でした。毎秒数千スパンの場合は `clickhouse.resources` と `collector.resources` を増やしてください。
+
+クラスターの規模ごとの Agent と Master のメモリ：
+
+| クラスターの Pod 数 | `agent.resources.limits.memory` | `controller.resources.limits.memory` | 計測結果 |
+|---------------------|---------------------------------|--------------------------------------|----------|
+| 3,000 まで | `512Mi`（デフォルト） | `512Mi`（デフォルト） | 3,000 Pod のとき、Agent は 384 MiB、Master は 512 MiB で動作しました |
+| 6,000 | `1Gi` | `1Gi` | 上限なしでの Agent の最大は 944 MB。Master は 512 MiB で動作しましたが、余裕はほとんどありません |
+| 10,000 | `2Gi` | `1Gi` | 1 GiB では Agent が強制終了されました。上限なしでの最大は Agent が 1,574 MB、Master が 795 MB |
+
+テレメトリーなしの模擬クラスターで、規模ごとに 1〜2 分計測した値です。テレメトリーを使うと Agent の使用量は増えますが、どれだけ増えるかは計測していないため、余裕を持たせてください。`GOMEMLIMIT` は上限の 90% に設定され、上限を変えると一緒に変わります。
 
 **セキュリティ。** Agent は表示するすべてのオブジェクトを Secret も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。NetworkPolicy により、Master に接続できるのは Web UI と Agent だけ、ClickHouse に接続できるのはこの Namespace だけです。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。node_exporter は各ノードの内部アドレスの 9100 番ポートで、認証なしで待ち受けます。このアドレスにクラスター外から到達できる場合は、ファイアウォールでこのポートを塞ぐか、`nodeExporter.enabled=false` にしてください。
 

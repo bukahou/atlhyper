@@ -277,7 +277,17 @@ By default the web UI and the API are reachable only inside the cluster: no Ingr
 | `collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
 | `controller.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as sign-in through OpenID Connect |
 
-**Size.** The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 50m CPU and 32 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB. The defaults were measured on a 4-node cluster, where everything together used about 0.3 CPU and 1.5 GiB. With hundreds of Pods raise the memory limits of the Agent and the Master; with thousands of spans per second raise `clickhouse.resources` and `collector.resources`.
+**Size.** The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 50m CPU and 32 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB. The defaults were measured on a 4-node cluster, where everything together used about 0.3 CPU and 1.5 GiB. With thousands of spans per second raise `clickhouse.resources` and `collector.resources`.
+
+Memory of the Agent and the Master by cluster size:
+
+| Pods in the cluster | `agent.resources.limits.memory` | `controller.resources.limits.memory` | What was measured |
+|---------------------|---------------------------------|--------------------------------------|-------------------|
+| Up to 3,000 | `512Mi` (default) | `512Mi` (default) | At 3,000 Pods the Agent ran with 384 MiB and the Master with 512 MiB |
+| 6,000 | `1Gi` | `1Gi` | Without a limit the Agent peaked at 944 MB. The Master ran with 512 MiB, with almost nothing to spare |
+| 10,000 | `2Gi` | `1Gi` | With 1 GiB the Agent was killed; without a limit it peaked at 1,574 MB and the Master at 795 MB |
+
+Measured on a simulated cluster without telemetry, one to two minutes per size. With telemetry the Agent needs more; how much more has not been measured, so leave room. `GOMEMLIMIT` is set to 90% of each limit, so it follows the limit you choose.
 
 **Security.** The Agent can read every object it shows, including Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. Network policies allow only the web UI and the Agent to reach the Master, and only this namespace to reach ClickHouse; they take effect only if the cluster's network plugin enforces NetworkPolicy. node_exporter listens on port 9100 of every node, on the node's internal address and without authentication: when that address can be reached from outside the cluster, block the port in the firewall or set `nodeExporter.enabled=false`.
 

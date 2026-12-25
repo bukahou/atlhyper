@@ -46,6 +46,7 @@ controller:
     size: 1Gi
     # Use this PersistentVolumeClaim instead of creating one.
     existingClaim: ""
+  # Memory: the README has a table of what clusters of different sizes need. GOMEMLIMIT is set to 90% of the limit.
   resources:
     requests: { cpu: 250m, memory: 128Mi }
     limits: { cpu: "1", memory: 512Mi }
@@ -70,9 +71,10 @@ agent:
   # Further AGENT_* variables, as a Kubernetes env list.
   extraEnv: []
   # No CPU limit: throttling stretches the timings of external probes and slows down snapshots.
+  # Memory: the README has a table of what clusters of different sizes need. GOMEMLIMIT is set to 90% of the limit.
   resources:
     requests: { cpu: 50m, memory: 64Mi }
-    limits: { memory: 256Mi }
+    limits: { memory: 512Mi }
   nodeSelector: {}
   tolerations: []
   affinity: {}
