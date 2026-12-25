@@ -20,7 +20,7 @@ export const glanceJa: typeof glanceZh = {
     likely: "最も可能性が高い：{s}",
     unknown: "有力な候補もまだありません。",
     further: "さらにさかのぼると：{s}",
-    furtherLikely: "さらにさかのぼると、おそらく：{s}",
+    furtherLikely: "さらにさかのぼると（未確認）：{s}",
     see: "推移を見る",
     more: "ほかの根拠 {n} 件",
     none: "根拠は記載されていません。",

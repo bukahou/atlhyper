@@ -495,7 +495,7 @@ export const incidentsZh = {
     planUnclear: "恢复了，有 {n} 份方案达标，但说不清是不是它的作用",
     atlhyper: "AtlHyper",
     namesSep: "、",
-    waiting: "通知发出去 {d} 了",
+    waiting: "通知发出 {d}了",
     current: "{name} · {time} 起负责",
     awaiting: "已指派给 {name}（{time} 转交），等待接手",
     someone: "有人",

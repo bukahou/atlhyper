@@ -16,6 +16,7 @@
 .g-ev .what .ed-link{position:relative;z-index:1;font-size:12.5px;margin-top:3px}
 .g-ev .cause{font-size:13px;color:var(--fg2);line-height:1.5;min-width:0;overflow-wrap:anywhere}
 .g-ev .cause.none{color:var(--fg3)}
+.g-ev .cause .clip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .g-ev .lasted{font-size:13px;color:var(--fg2)}
 .g-ev .state{justify-self:end;text-align:right}
 .g-ev.still{background:linear-gradient(90deg,rgba(229,72,77,.13),transparent 65%);box-shadow:inset 3px 0 0 var(--crit)}
