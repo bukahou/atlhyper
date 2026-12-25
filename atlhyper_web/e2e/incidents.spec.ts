@@ -168,8 +168,6 @@ test("批准了、指令还没被取走的方案能撤回；撤回后写明没�
   await app.open(paths.incident(ACTIVE_INCIDENT));
   const plan = page.locator(`#plan-${waitingPlan.id}`);
   await plan.getByRole("button", { name: s.withdraw, exact: true }).click();
-  // 有了结果就收成一行，点开看全
-  await page.locator("summary", { hasText: s.status.withdrawn }).click();
   await expect(plan.getByText(s.status.withdrawn, { exact: true })).toBeVisible();
   await expect(plan.getByText(s.codes.withdrawn)).toBeVisible();
   await expect(plan.locator(".flow4")).toHaveCount(0);
@@ -236,11 +234,15 @@ test("执行结果没传回来的方案：写明没有自动改回；核实要�
   await dialog.getByRole("textbox").fill("The limit is still 500m");
   await submit.click();
   await expect(plan.getByText("The limit is still 500m")).toBeVisible();
-  await page.locator("summary", { hasText: unverifiedPlan.title }).click();
   await expect(plan.getByText(s.codes.result_unverified)).toBeVisible();
   await expect(plan.getByText(s.needsVerification.result_unknown)).toHaveCount(0);
   await expect(plan.getByRole("button", { name: s.verify.open, exact: true })).toHaveCount(0);
   expect(backend.callsTo("POST /api/v2/plans/{id}/verify").map((c) => c.body)).toEqual([{ outcome: "not_effective", note: "The limit is still 500m" }]);
+  // 刚写完的不在眼前收起来；下次再打开页面才收成一行
+  await expect(page.locator("summary", { hasText: unverifiedPlan.title })).toHaveCount(0);
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  await expect(page.locator("summary", { hasText: unverifiedPlan.title })).toBeVisible();
+  await expect(plan).toBeHidden();
 });
 
 test("批准前看得到同一对象上一次还没核实：卡片与确认弹窗都写，点得过去；人仍能批准", async ({ page, app, backend, t }) => {
