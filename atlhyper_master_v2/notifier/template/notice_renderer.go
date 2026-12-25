@@ -72,8 +72,16 @@ func noteLines(note string, escape func(string) string) string {
 	return strings.Join(lines, "\n")
 }
 
-// NoticeSentence 一条说明的一句话（由结构化字段写成，⛔ 不从别的文字里取）
+// NoticeSentence 一条说明的一句话（由结构化字段写成，⛔ 不从别的文字里取）；换镜像时镜像仓库也变了的，后面写明
 func NoticeSentence(c *wording.Copy, n *alert.Notice) string {
+	sentence := noticeSentence(c, n)
+	if to := n.Detail(alert.NoticeDetailRepositoryTo); to != "" {
+		sentence += wording.Fill(c.Notice.RepositoryChanged, "from", n.Detail(alert.NoticeDetailRepositoryFrom), "to", to)
+	}
+	return sentence
+}
+
+func noticeSentence(c *wording.Copy, n *alert.Notice) string {
 	t := &c.Notice
 	actor, plan := n.Detail(alert.NoticeDetailActor), planRef(c, n)
 	execution := model.PlanExecTextIn(c, n.Detail(alert.NoticeDetailPlanExecution))

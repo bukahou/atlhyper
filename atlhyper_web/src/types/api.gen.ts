@@ -6772,6 +6772,13 @@ export interface components {
             impact: components["schemas"]["PlanImpact"] | null;
             /** @description 对象归 Argo CD 管时按同步策略的处理；不归 Argo 管或不是待批准时为 null */
             argo: components["schemas"]["PlanArgo"] | null;
+            /** @description 待批准的换镜像方案，镜像仓库和现在的不同（仓库地址或路径变了；没写地址的按 docker.io 算，只是标签不同的不算）：只提醒，批准照旧。同一个仓库、别的改动、读不出来与不是待批准时为 null */
+            repositoryChange: {
+                /** @description 现在的镜像仓库（全名，不带标签） */
+                from: string;
+                /** @description 要换成的镜像仓库 */
+                to: string;
+            } | null;
             /** @description 调副本数而对象归 HPA 管：调的数会被 HPA 改回，方案不执行（批准 409 hpa_managed；3 档白名单里的也不自动执行），要改去调 HPA 的最少 / 最多副本数；不是调副本数、不归 HPA 管或不是待批准时为 null */
             hpa: components["schemas"]["PlanHPA"] | null;
             /** @description 怎么算达标。默认两条（副本全部可用、没有容器被终止）；后端按事件里出过的信号另加（被 OOM 杀 → 不再被杀；延迟 / 错误率异常 → 回到平时上沿） */

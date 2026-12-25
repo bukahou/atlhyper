@@ -3,6 +3,7 @@
  */
 import { causePartsJa } from "./ui-cause-ja";
 import type { incidentsZh } from "./ui-incidents-zh";
+import { planHeldJa } from "./ui-plan-held-ja";
 export const incidentsJa: typeof incidentsZh = {
   crumb: "インシデント",
   title: "インシデント",
@@ -362,22 +363,8 @@ export const incidentsJa: typeof incidentsZh = {
       },
     },
     evidence: "根拠：{statement}（{basis}）",
-    held: {
-      quota_used: "1 つの調査レポートで自動実行するのは 1 件までで、その枠は別の変更に割り当て済みです。承認待ちのままです。",
-      before_recovery: "根拠の調査はインシデントの回復前に行われたもので、再発後に作り直したプランのため、承認待ちのままです。",
-      hpa_managed: "対象は HPA が管理しており、レプリカ数を変えても戻されるため、承認待ちのままです。",
-      argo_managed: "対象は自動同期または自動修復が有効な Argo CD の管理下で、変えても戻されるため、承認待ちのままです。",
-      target_busy: "同じ対象で別のプランが実行中または観察中のため、承認待ちのままです。",
-      target_missing: "クラスターの最新スナップショットに対象またはコンテナが見つからないため、承認待ちのままです。",
-      target_replaced: "対象が削除されて作り直されており、プランが見ていたものではないため、承認待ちのままです。",
-      superseded: "元の調査が新しい調査に置き換えられたため、プランは無効になりました。",
-      expired: "インシデントが閉じたため、プランは無効になりました。",
-      plan_state: "プランがほかの人に承認されたか、無効になりました。",
-      error: "確認または書き込みでエラーが起きたため、承認待ちのままです。",
-      system_namespace: "対象はシステムの名前空間か AtlHyper 自身の名前空間にあり、そこでは自動で変更しないため、承認待ちのままです。",
-      scale_to_zero: "レプリカ数を 0 にする変更は自動では行わないため、承認待ちのままです。",
-      unrelated_target: "AtlHyper 自身の記録では、この対象は調査したインシデントと関係がありません（主体・メンバー・影響を受けた対象のいずれでもなく、依存関係の上にもありません）。承認待ちのままです。",
-    },
+    repositoryChange: "イメージのリポジトリが今と違います：現在は {from}、変更後は {to}。心当たりのあるリポジトリか確かめてから承認してください。",
+    held: planHeldJa,
     reasonHidden: "AtlHyper が書いた理由を見るには{need}が必要です",
     changeGone: "変更はもう残っていません：対象の今の値はプランで変えた値ではありません（Argo などの同期で git の値に戻されたことが多い）",
     impact: {

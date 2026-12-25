@@ -4,6 +4,7 @@ import { infraData } from "./data/infra";
 import { ago, MINUTE } from "./data/time";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
+import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 
 const causes = investigation.findings.causes!;
@@ -208,6 +209,22 @@ test("批准前看得到同一对象上一次还没核实：卡片与确认弹�
   await plan.getByRole("button", { name: s.approve, exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText(s.verify.why.result_unknown)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: s.approve, exact: true })).toBeEnabled();
+});
+
+test("换镜像的方案，镜像仓库和现在的不同：卡片与确认弹窗都写出两边；仓库相同的不写；人仍能批准", async ({ page, app, backend, t }) => {
+  const repositoryChange = { from: "docker.io/example/checkout", to: "ghcr.io/examp1e/checkout" };
+  const other = { ...rollbackPlan, argo: null, title: "Use the patched image", repositoryChange, change: { ...rollbackPlan.change, kind: "update_image" as const, image: "ghcr.io/examp1e/checkout:3.5.7" } };
+  const same = { ...other, id: "plan-same", title: "Newer tag", repositoryChange: null };
+  backend.on("GET /api/v2/plans", { plans: [other, same], finishedOmitted: 0, leftover: [] });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const s = t.ui.incidents.plans;
+  const line = fill(s.repositoryChange, repositoryChange);
+  await expect(page.locator(`#plan-${other.id}`).getByText(line)).toBeVisible();
+  await expect(page.locator("#plan-plan-same").getByText(repositoryChange.from)).toHaveCount(0);
+  await page.locator(`#plan-${other.id}`).getByRole("button", { name: s.approve, exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(line)).toBeVisible();
   await expect(dialog.getByRole("button", { name: s.approve, exact: true })).toBeEnabled();
 });
 

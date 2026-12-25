@@ -24,6 +24,10 @@ func ActivityNotice(activity aiops.IncidentActivity) alert.Notice {
 		put(alert.NoticeDetailPlanCode, plan.Code)
 		put(alert.NoticeDetailPlanChange, plan.Change)
 		put(alert.NoticeDetailPlanExecution, plan.Execution)
+		if r := plan.Repository; r != nil {
+			put(alert.NoticeDetailRepositoryFrom, r.From)
+			put(alert.NoticeDetailRepositoryTo, r.To)
+		}
 		if by := plan.TakenOver; by != nil {
 			put(alert.NoticeDetailTakenOverKind, by.Kind)
 			put(alert.NoticeDetailTakenOverBy, by.By)

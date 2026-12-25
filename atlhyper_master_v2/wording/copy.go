@@ -189,8 +189,10 @@ type NoticeCopy struct {
 	PlanRef       string // {title}
 	PlanRefChange string // {title} {change}
 	TakenOver     string // {text}
-	Execution     string // {text}：接在后面，改动的那条指令
-	Rollback      string // {text}：接在后面，改回去的那条指令
+	// RepositoryChanged 接在说明后面：换镜像时镜像仓库也变了 {from} {to}
+	RepositoryChanged string
+	Execution         string // {text}：接在后面，改动的那条指令
+	Rollback          string // {text}：接在后面，改回去的那条指令
 
 	Claimed   string // {actor}
 	HandedOff string // {actor} {to}
