@@ -2,13 +2,18 @@
 // 在依赖图上从一个事件的成员出发做广度优先搜索：找能走到的其他事件，以及到某个事件的最短路径
 package grouping
 
-import "AtlHyper/atlhyper_master_v2/aiops"
+import (
+	"slices"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+)
 
 // walker 一次归组用到的索引：实体 → 所属事件、边 → 类型
 type walker struct {
 	adjacency  map[string][]string
 	edgeType   map[[2]string]string
-	owner      map[string]int // 实体键 → 候选事件下标
+	resting    map[string][]string // 好一阵没人用的服务（调用边全闲着）→ 它平时调用谁
+	owner      map[string]int      // 实体键 → 候选事件下标
 	candidates []Candidate
 }
 
@@ -16,6 +21,7 @@ func newWalker(graph *aiops.DependencyGraph, candidates []Candidate) *walker {
 	w := &walker{
 		adjacency:  graph.Adjacency(),
 		edgeType:   make(map[[2]string]string, len(graph.Edges)),
+		resting:    map[string][]string{},
 		owner:      map[string]int{},
 		candidates: candidates,
 	}
@@ -25,6 +31,7 @@ func newWalker(graph *aiops.DependencyGraph, candidates []Candidate) *walker {
 			w.edgeType[[2]string{edge.From, edge.To}] = edge.Type
 		}
 	}
+	w.rest(graph)
 	// 只能当受影响一方的事件不登记成员的归属：没有事件会走到它那里去找上游，也不会抢走同一个成员上别的事件
 	for i, c := range candidates {
 		if c.AffectedOnly {
@@ -35,6 +42,37 @@ func newWalker(graph *aiops.DependencyGraph, candidates []Candidate) *walker {
 		}
 	}
 	return w
+}
+
+// rest 调用边全闲着的服务：不是不再调用谁了，是自己没有请求。从外面打不开的（探测打的不算请求）照样顺着它们找源头；
+// 还有别的调用在用的，闲着的那一条是早就不调了，不走
+func (w *walker) rest(graph *aiops.DependencyGraph) {
+	busy := map[string]bool{}
+	for _, edge := range graph.Edges {
+		if edge.Type != "calls" {
+			continue
+		}
+		if edge.InUse() {
+			busy[edge.From] = true
+			continue
+		}
+		w.resting[edge.From] = append(w.resting[edge.From], edge.To)
+		w.edgeType[[2]string{edge.From, edge.To}] = edge.Type
+	}
+	for service := range busy {
+		for _, to := range w.resting[service] {
+			delete(w.edgeType, [2]string{service, to})
+		}
+		delete(w.resting, service)
+	}
+}
+
+// dependenciesOf 从 entity 往下走到谁；outside = 从外面打不开的那一种
+func (w *walker) dependenciesOf(entity string, outside bool) []string {
+	if outside && len(w.resting[entity]) > 0 {
+		return append(slices.Clone(w.adjacency[entity]), w.resting[entity]...)
+	}
+	return w.adjacency[entity]
 }
 
 // bfs 从事件 from 的成员出发沿依赖方向走，最多 depth 步。
@@ -52,7 +90,7 @@ func (w *walker) bfs(from, depth int, visit func(entity string, parent map[strin
 	for step := 0; step < depth && len(frontier) > 0; step++ {
 		var next []string
 		for _, entity := range frontier {
-			for _, dep := range w.adjacency[entity] {
+			for _, dep := range w.dependenciesOf(entity, w.candidates[from].AffectedOnly) {
 				if seen[dep] {
 					continue
 				}
