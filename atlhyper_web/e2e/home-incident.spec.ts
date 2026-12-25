@@ -43,6 +43,16 @@ test("正在好转：不说正在出事", async ({ page, app, backend, t }) => {
   await expect(hero.getByText(t.ui.home.now.pill.liveNoSince)).toHaveCount(0);
 });
 
+test("没查清的先说最可能的，不把还差什么铺在第一块里", async ({ page, app, backend, t }) => {
+  const cause = { state: "unclear" as const, statement: "登录接口在进程里变慢", gap: "还差容器的 CPU 曲线" };
+  backend.on("GET /api/v2/overview/brief", { ...brief, lead: { incident: { ...activeIncident, cause }, advice: "看 CPU", earlierAt: null } });
+  await app.open(paths.home());
+  const why = page.locator(".g-now .g-qa");
+  await expect(why).toContainText(t.ui.glance.why.likely.replace("{s}", cause.statement));
+  await expect(why).toContainText(t.ui.glance.why.clear.unclear);
+  await expect(why).not.toContainText(cause.gap);
+});
+
 test("读不到这一起的详情：标题退回只写谁，写明哪一部分没读到", async ({ page, app, backend, t }) => {
   backend.on("GET /api/v2/overview/brief", { ...brief, lead: null, unavailable: ["incident_detail"] });
   await app.open(paths.home());

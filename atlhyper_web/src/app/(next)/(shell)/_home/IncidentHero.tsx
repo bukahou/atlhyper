@@ -89,7 +89,8 @@ function WhyAndTodo({ brief: b, clusterId, id, now }: { brief: OverviewBrief; cl
   const plans = useQuery({ ...plansQuery(clusterId, id), enabled: allowed });
   const waiting = allowed ? (plans.data?.plans ?? []).filter((p) => p.status === "proposed").length : 0;
   const cause = b.lead?.incident.cause;
-  const why = causeText({ cause }, !readable, false, t.ui.incidentList);
+  // 没查清的先说最可能的，还差什么在事件页看
+  const why = readable && cause?.state === "unclear" && cause.statement ? { text: fill(g.why.likely, { s: cause.statement }), gap: "", dim: false } : causeText({ cause }, !readable, false, t.ui.incidentList);
   const clear = readable && cause ? g.why.clear[cause.state] : "";
   const earlier = b.lead?.earlierAt ? fill(c.earlier, { at: shortDateTime(b.lead.earlierAt, now) }) : "";
   const small = [why.dim ? "" : clear, why.gap, earlier].filter(Boolean).join(" · ");
