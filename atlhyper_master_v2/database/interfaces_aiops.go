@@ -77,6 +77,10 @@ type AIOpsIncidentRepository interface {
 	UpsertSignal(ctx context.Context, signal *AIOpsIncidentSignal) error
 	// GetSignals 某个事件的全部信号记录
 	GetSignals(ctx context.Context, incidentID string) ([]*AIOpsIncidentSignal, error)
+	// SignalsOf 几起事件的全部信号记录（事件号 → 同 GetSignals 的次序），一次读完
+	SignalsOf(ctx context.Context, incidentIDs []string) (map[string][]*AIOpsIncidentSignal, error)
+	// HavingTimeline 这几起事件里，时间线上有过这一类记录的
+	HavingTimeline(ctx context.Context, incidentIDs []string, eventType string) (map[string]bool, error)
 	// SaveLink 写入或更新一条关联（以受影响事件为键，换源头时覆盖；会清掉解除时刻）
 	SaveLink(ctx context.Context, link *AIOpsIncidentLink) error
 	// UnlinkIncident 解除受影响事件的关联（写解除时刻）；没有有效关联时不报错
@@ -165,7 +169,7 @@ type AIOpsIncidentDialect interface {
 	InsertTimeline(entry *AIOpsIncidentTimeline) (string, []any)
 	SelectTimeline(incidentID string) (string, []any)
 	UpsertSignal(signal *AIOpsIncidentSignal) (string, []any)
-	SelectSignals(incidentID string) (string, []any)
+	SelectSignals(incidentIDs ...string) (string, []any)
 	ScanSignal(rows *sql.Rows) (*AIOpsIncidentSignal, error)
 	SaveLink(link *AIOpsIncidentLink) (string, []any)
 	UnlinkIncident(incidentID string, at time.Time) (string, []any)

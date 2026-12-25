@@ -32,6 +32,9 @@ export interface IncidentLinkSummary {
   subjectName?: string;
   state: string;
   severity: string;
+  /** 什么时候开始、出了什么事；旧版主控不给，旧事件没有记下的为 null */
+  startedAt?: string;
+  what?: components["schemas"]["IncidentWhat"] | null;
 }
 
 /** 详情里的关联：概要 + 归组依据（依赖路径）+ 归入时刻 */

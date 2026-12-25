@@ -25,7 +25,8 @@ func (s *overviewStub) GetIncidentsOverview(_ context.Context, _ string, loc *ti
 
 func TestIncidentsOverview_Responses(t *testing.T) {
 	mttr, prev := 540.0, 720.0
-	full := &model.IncidentsOverview{TZ: "Asia/Tokyo", Active: 1,
+	median := int64(360)
+	full := &model.IncidentsOverview{TZ: "Asia/Tokyo", Active: 1, Known7d: 2, MedianSeconds: &median, Common: &model.CommonIncident{Kind: "slow", Count: 2},
 		ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "critical"},
 		ActiveLead:  &model.ActiveLead{ID: "inc-0", SubjectName: "db", Severity: "high", Via: model.ActiveLeadViaRoot, Impacted: 2, ImpactedActive: 1, CoGroupOthers: 0},
 		ActiveList:  []model.ActiveIncidentRef{{ID: "inc-1", SubjectName: "checkout", Clearing: true, RootIncidentID: "inc-0", RootSubjectName: "db"}},

@@ -103,11 +103,12 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	}
 	var stats aiops.IncidentStats
 	contract.Fill(&stats)
-	var round aiops.ExpectedRound
-	contract.Fill(&round)
-	round.Expected.Kind = aiops.ExpectedKindWindow
+	var planned aiops.PlannedRepeat
+	contract.Fill(&planned)
+	planned.Expected.Kind = aiops.ExpectedKindWindow
+	causes := map[string]*model.IncidentCause{inc.ID: {State: model.InvestigationStatePartial, Statement: "s", Gap: "g"}}
 	target := model.ConditionTargetOfError("0123456789abcdef", &model.ErrorGroupBrief{Fingerprint: "0123456789abcdef", Service: "s", Namespace: "n", Type: "T", Operation: "op"})
-	h := NewAIOpsIncidentHandler(&statsQuery{stubIncidentQuery: stubIncidentQuery{incidents: []*aiops.Incident{&inc}, detail: &detail, target: target, round: &round}, stats: &stats})
+	h := NewAIOpsIncidentHandler(&statsQuery{stubIncidentQuery: stubIncidentQuery{incidents: []*aiops.Incident{&inc}, detail: &detail, target: target, planned: []aiops.PlannedRepeat{planned}, causes: causes}, stats: &stats})
 
 	for _, c := range []struct {
 		path, target string

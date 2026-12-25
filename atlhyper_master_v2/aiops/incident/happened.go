@@ -75,18 +75,54 @@ func whatOf(state aiops.EntityState, stored string) *aiops.IncidentWhat {
 	return aiops.WhatOf(h)
 }
 
-// withWhat 没有存下的旧事件按证据写一句：一页里各读一次证据
+// withWhat 没有存下的旧事件（含折叠在下面的几起）按证据写一句：一页的证据一次读完
 func (s *Store) withWhat(ctx context.Context, list []*aiops.Incident) {
-	for _, inc := range list {
-		if inc.What != nil {
-			continue
-		}
-		signals, err := s.repo.GetSignals(ctx, inc.ID)
-		if err != nil {
-			log.Warn("读事件的证据失败，写不出出了什么事", "id", inc.ID, "err", err)
-			continue
-		}
-		evidence := BuildEvidence(signals)
-		inc.What = aiops.WhatFromEvidence(BuildHeadline(evidence, 0), evidence, inc.StartedAt)
+	type lacking struct {
+		started time.Time
+		set     func(*aiops.IncidentWhat)
 	}
+	missing := map[string][]lacking{}
+	var ids []string
+	need := func(id string, started time.Time, set func(*aiops.IncidentWhat)) {
+		if missing[id] == nil {
+			ids = append(ids, id)
+		}
+		missing[id] = append(missing[id], lacking{started, set})
+	}
+	refs := func(list []aiops.IncidentLinkRef) {
+		for i := range list {
+			if ref := &list[i]; ref.What == nil {
+				need(ref.IncidentID, ref.StartedAt, func(w *aiops.IncidentWhat) { ref.What = w })
+			}
+		}
+	}
+	for _, inc := range list {
+		if inc.What == nil {
+			need(inc.ID, inc.StartedAt, func(w *aiops.IncidentWhat) { inc.What = w })
+		}
+		refs(inc.Impacted)
+		if inc.CoGroup != nil {
+			refs(inc.CoGroup.Members)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	signals, err := s.repo.SignalsOf(ctx, ids)
+	if err != nil {
+		log.Warn("读几起事件的证据失败，写不出出了什么事", "incidents", len(ids), "err", err)
+		return
+	}
+	for id, waiting := range missing {
+		evidence := BuildEvidence(signals[id])
+		headline := BuildHeadline(evidence, 0)
+		for _, one := range waiting {
+			one.set(aiops.WhatFromEvidence(headline, evidence, one.started))
+		}
+	}
+}
+
+// HavingTimeline 这几起事件里，时间线上有过这一类记录的
+func (s *Store) HavingTimeline(ctx context.Context, incidentIDs []string, eventType string) (map[string]bool, error) {
+	return s.repo.HavingTimeline(ctx, incidentIDs, eventType)
 }

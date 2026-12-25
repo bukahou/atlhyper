@@ -15,25 +15,6 @@ export const expectedZh = {
   causeUnnamed: { rollout: "发布", window: "维护时段", cordon: "维护节点" } satisfies Record<Kind, string> as Record<Kind, string>,
   list: {
     title: "计划内的中断",
-    count: "计划内的中断 {n} 起",
-    /** 最近一次（后端把同一次的合起来给）：{cause} 原因，{at} 最早那一起什么时候开始，{total} 带出几起，{d} 断了多久；One = 只有一起 */
-    round: {
-      liveOne: "正在断：{cause}，{at} 开始",
-      live: "正在断：{cause}，{at} 开始，带出 {total} 起",
-      pastOne: "最近一次：{cause}，{at} 起断了 {d}",
-      past: "最近一次：{cause}，{at} 开始，带出 {total} 起，每起断了 {d}",
-      pastOneUnknown: "最近一次：{cause}，{at} 开始",
-      pastUnknown: "最近一次：{cause}，{at} 开始，带出 {total} 起",
-      span: "{a}到 {b}",
-      joiner: "，",
-      states: { ongoing: "{n} 起还断着", recovered: "{n} 起已恢复", clearing: "{n} 起已经回落、正在确认", lost: "{n} 起失联关闭、不知道有没有恢复", overdue: "{n} 起转成了正常故障" },
-      stateOne: { recovered: "已恢复", clearing: "已经回落，正在确认", lost: "失联关闭，不知道有没有恢复", overdue: "转成了正常故障" },
-      stateAll: { recovered: "都已恢复", clearing: "都已经回落、正在确认", lost: "都因失联关闭，不知道有没有恢复", overdue: "都转成了正常故障" },
-    },
-    hint: "事先就知道会断的，不是故障：不通知、不自动调查，不算进上面的数",
-    open: "只看计划内的",
-    back: "回到全部事件",
-    sorted: "按最近一次出问题的时间排",
     empty: "没有计划内的中断",
   },
   /** 统计卡「最近 7 天」的说明里那一句 */

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "@/ui/styles/app.css";
 import "@/ui/styles/pages.css";
+import "@/ui/styles/glance.css";
 import { uiFontVariables } from "@/ui/fonts";
 import { THEME_BOOT_SRC } from "@/ui/theme-boot";
 import { NextProviders } from "./providers";

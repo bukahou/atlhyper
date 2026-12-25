@@ -10,7 +10,6 @@ export const incidentsEn: typeof incidentsZh = {
   crumb: "Incidents",
   title: "Incidents",
   desc: "Problems the system found, merged per object. Each incident has one page that explains it.",
-  filters: { all: "All", active: "Ongoing", recovered: "Ended", unowned: "No owner", postmortem: "Needs postmortem" },
   stats: {
     active: "Ongoing",
     activeNone: "None",
@@ -29,7 +28,7 @@ export const incidentsEn: typeof incidentsZh = {
   },
   daily: { title: "Last 7 days", sub: "Incidents per day (by start time)", subTz: "Incidents per day (by start time, days in {tz})", warning: "Others", critical: "{sev} or above", empty: "No incidents in the last 7 days.", emptySince: "AtlHyper started watching this cluster at {at}. No incidents since then." },
   recurring: { title: "Recurring", sub: "Objects with the most incidents in 30 days", times: "{n}× in 30 days", empty: "No object had repeated incidents in 30 days." },
-  table: { loaded: "{n} of {total} {total|incident|incidents} loaded", more: "Load {n} more", title: "All incidents", hint: "All incidents still kept, one row per group or source. Latest activity first (a recurrence counts as activity).", incident: "Incident", severity: "Severity", started: "Started", duration: "Duration", lastActive: "Recurred {n}× · {at}", episodesSum: "({n} periods combined)", endUnknown: "End time unknown", risk: "Peak risk", riskBySeverity: "Rated by severity, no score", state: "State", empty: "No incidents." },
+  table: { loaded: "{n} of {total} {total|incident|incidents} loaded", more: "Load {n} more", title: "All incidents", episodesSum: "({n} periods combined)", endUnknown: "End time unknown", empty: "No incidents." },
   severity: { critical: "Critical", high: "High", medium: "Medium", low: "Low" },
   state: { warning: "Ongoing", incident: "Ongoing", recovery: "Observing", stable: "Recovered", healthy: "Recovered" },
   stateClearing: "Cleared, confirming",
@@ -202,18 +201,12 @@ export const incidentsEn: typeof incidentsZh = {
   owner: incidentOwnerEn,
   similar: { title: "Similar incidents before", aside: "Same object · last {days} days", summary: "{count} {count|incident|incidents} on this object, usually {median}, {max} at most. Most recent:", summaryOne: "1 incident on this object, {max} long.", summaryLost: "{count} {count|incident|incidents} on this object, usually {median}, {max} at most (not counting {lost} closed after losing contact). Most recent:", summaryOneLost: "{count} {count|incident|incidents} on this object. Not counting {lost} closed after losing contact, the remaining one lasted {max}.", summaryAllLost: "{count} {count|incident|incidents} on this object, all closed after losing contact, so their length is unknown.", none: "No incidents on this object in the last {days} days.", unavailable: "Couldn’t load earlier incidents on this object." },
   duration: { s: "{n} s", m: "{n} min", h: "{h}h {m}m", hOnly: "{h}h", d: "{d}d {h}h", dOnly: "{d} {d|day|days}" },
-  linked: {
-    fold: "{n} affected",
-  },
   coGroup: {
     title: "Failed at the same moment",
     head: "This incident carries the group’s investigation: the same detection fired on the objects of {n} incidents at the same moment. Only this one is investigated and gets a postmortem draft automatically.",
     member: "This incident happened together with {others} {others|other|others}. See the lead incident for the investigation and postmortem: ",
     aside: "Incidents opened by the same detection in the same cluster within {window} form a group. They happened together; one didn’t necessarily cause the other.",
     repTag: "Lead",
-    fold: "{others} more at the same moment",
-    expand: "Show",
-    collapse: "Hide",
     postmortem: "This incident is grouped with others that failed at the same moment. Only the lead incident’s postmortem is drafted automatically: ",
     view: "View lead incident",
     replicas: {
@@ -221,7 +214,6 @@ export const incidentsEn: typeof incidentsZh = {
       head: "This incident carries the group’s investigation: {n} incidents on replicas of the same workload had the same problem. Only this one is investigated and gets a postmortem draft automatically.",
       member: "This incident and {others} {others|other|others} on replicas of the same workload had the same problem. See the lead incident for the investigation and postmortem: ",
       aside: "Same workload, same problem and same container name, opened within {window} of each other",
-      fold: "{others} more with the same problem",
       postmortem: "This incident is grouped with others on replicas of the same workload. Only the lead incident’s postmortem is drafted automatically: ",
     },
     node: {
@@ -229,7 +221,6 @@ export const incidentsEn: typeof incidentsZh = {
       head: "This incident carries the group’s investigation: this node failed and {others} other {others|incident|incidents} came with it. Only this one is investigated and gets a postmortem draft automatically.",
       member: "This incident is grouped with a failing node ({others} other {others|incident|incidents}). See the node’s incident for the investigation and postmortem: ",
       aside: "Objects on this node with incidents opened within {window} of the node’s incident (Pods on the node, or Services with endpoints on it). When nodes can’t reach each other, public domains that went down and other nodes that failed at the same time join too.",
-      fold: "{others} more with this node",
       postmortem: "This incident is grouped with a failing node. Only the node’s postmortem is drafted automatically: ",
     },
     release: {
@@ -237,7 +228,6 @@ export const incidentsEn: typeof incidentsZh = {
       head: "This incident carries the group’s investigation: {n} services had problems after the same release ({app}, commit {revision}). Only this one is investigated and gets a postmortem draft automatically.",
       member: "This incident and {others} {others|other|others} came from the same release ({app}, commit {revision}). See the lead incident for the investigation and postmortem: ",
       aside: "Same cluster, same synced application and same commit, released shortly before and opened within {window}",
-      fold: "{others} more from the same release",
       postmortem: "This incident is grouped with others from the same release. Only the lead incident’s postmortem is drafted automatically: ",
     },
   },

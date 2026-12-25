@@ -2,7 +2,7 @@
  * AIOps API
  */
 
-import { listField, UnreadableResponse } from "@/lib/unreadable";
+import { UnreadableResponse } from "@/lib/unreadable";
 import { get, post } from "./request";
 import type { IncidentDetailGrouping, IncidentListGrouping } from "@/types/incident-grouping";
 import type { IncidentDetailView } from "@/types/incident-view";
@@ -145,6 +145,10 @@ export type IncidentCloseReason = "" | "recovered" | "stale" | "new_usual";
 /** 列表里的事件；拓扑归并新增的 rootIncidentId / linkedCount / impacted 见 types/incident-grouping.ts */
 export interface Incident extends IncidentListGrouping {
   id: string;
+  /** 出了什么事；什么都没记下的旧事件、旧版主控为空 */
+  what?: components["schemas"]["IncidentWhat"] | null;
+  /** 为什么（只在列表里给）；看的人没有权限看结论时只有查到哪一步 */
+  cause?: components["schemas"]["IncidentCause"] | null;
   /** 处理人（认领 / 转交后）；没人认领为 null。旧版主控不给这个字段 */
   owner?: IncidentOwner | null;
   /** 处理人版本（后端给）：认领 / 转交 / 放手时原样带回去，期间别人改过处理人时后端回 409 owner_changed。旧版主控不给 */
@@ -331,59 +335,12 @@ export interface AIReportDetail extends AIReport {
 }
 
 // 查询参数
-export interface IncidentListParams {
-  cluster: string;
-  state?: string;
-  from?: string;
-  to?: string;
-  limit?: number;
-  offset?: number;
-  /** true：受影响事件折叠进源头的 impacted，不单独出现；不传或 false 时平铺 */
-  grouped?: boolean;
-  /** active = 进行中；resolved = 已恢复 */
-  phase?: "active" | "resolved";
-  /** none = 进行中且没人认领 */
-  owner?: "none";
-  /** pending = 已恢复、复盘还没完成 */
-  postmortem?: "pending";
-  /** 计划内的中断：exclude 不列、only 只列、不给都列（转成正常故障的不算计划内） */
-  expected?: "exclude" | "only";
-}
-
-/** 事件列表各筛选的个数（后端随列表一起给） */
-export interface IncidentCounts {
-  all: number;
-  active: number;
-  resolved: number;
-  unowned: number;
-  postmortemPending: number;
-  /** 计划内的中断（不在上面几个数里）；旧版主控不给 */
-  expected?: number;
-}
-
 // 依赖图追踪（G3 接线，2026-08-29）：从某实体出发沿边遍历上/下游。
 // ⚠️ 后端参数名是 from（非 entity），与 aiops 其余端点不一致 —— 盘点时踩过
 export interface GraphTraceResult {
   nodes: { key: string; type: string; namespace: string; name: string }[];
   edges: { from: string; to: string; type: string; weight: number }[];
   depth: number;
-}
-
-// 事件
-/** 事件列表的一页与总数（总数由后端数，不受 limit 约束） */
-export interface IncidentPage {
-  incidents: Incident[];
-  total: number;
-  counts?: IncidentCounts;
-  /** 同样的筛选条件下计划内的中断有几起（不看这一页列不列它们）；旧版主控不给，按 0 */
-  expectedCount: number;
-  /** 最近一次计划内的中断合起来说（不看筛选）；没有、旧版主控不给时为 null */
-  latestExpected: components["schemas"]["ExpectedRound"] | null;
-}
-
-export async function getIncidentPage({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<IncidentPage> {
-  const resp = (await get<{ data: Incident[]; total: number; counts?: IncidentCounts; expectedCount?: number; latestExpected?: IncidentPage["latestExpected"] }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
-  return { incidents: listField(resp?.data), total: resp?.total ?? 0, counts: resp?.counts, expectedCount: resp?.expectedCount ?? 0, latestExpected: resp?.latestExpected ?? null };
 }
 
 // 历史事件模式（G2 接线，2026-08-29）：同一实体过去反复出的事件归组。

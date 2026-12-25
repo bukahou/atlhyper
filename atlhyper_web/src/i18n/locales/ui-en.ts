@@ -9,6 +9,8 @@ import { commonGroupsEn } from "./ui-common-en";
 import { conformanceEn } from "./ui-conformance-en";
 import { errorsEn } from "./ui-errors-en";
 import { expectedEn } from "./ui-expected-en";
+import { whatEn } from "./ui-what-en";
+import { incidentListEn } from "./ui-incident-list-en";
 import { homeEn } from "./ui-home-en";
 import { incidentPageEn } from "./ui-incident-page-en";
 import { incidentsEn } from "./ui-incidents-en";
@@ -56,6 +58,8 @@ export const uiEn: UiTranslations = {
   traces: tracesEn,
   incidents: incidentsEn,
   expected: expectedEn,
+  what: whatEn,
+  incidentList: incidentListEn,
   home: homeEn,
   states: statesEn,
   shell: shellEn,

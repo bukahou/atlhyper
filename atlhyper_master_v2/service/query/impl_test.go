@@ -42,7 +42,7 @@ type mockBus struct{}
 
 func (m *mockBus) EnqueueCommand(clusterID, topic string, cmd *command.Command) error { return nil }
 func (m *mockBus) GetCommandStatus(cmdID string) (*command.Status, error)             { return nil, nil }
-func (m *mockBus) WithdrawCommand(string) {}
+func (m *mockBus) WithdrawCommand(string)                                             {}
 
 func (m *mockBus) WaitCommandResult(ctx context.Context, cmdID string, timeout time.Duration) (*command.Result, error) {
 	return nil, nil
@@ -133,7 +133,7 @@ func (m *mockAIOpsEngine) GetIncidentStats(ctx context.Context, clusterID string
 func (m *mockAIOpsEngine) GetIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*aiops.IncidentPattern, error) {
 	return nil, nil
 }
-func (m *mockAIOpsEngine) SubscribeTransitions(func(aiops.IncidentTransition)) {}
+func (m *mockAIOpsEngine) SubscribeTransitions(func(aiops.IncidentTransition))  {}
 func (m *mockAIOpsEngine) MemoryFillingNow(string, string) *aiops.MemoryFilling { return nil }
 func (m *mockAIOpsEngine) IncidentClearingSince(string, string, string) (time.Time, bool) {
 	return time.Time{}, false
@@ -163,6 +163,9 @@ func (m *mockAIOpsEngine) IncidentImpacts(context.Context, string) []aiops.Incid
 func (m *mockAIOpsEngine) ActiveImpactOwners(context.Context, string) map[string]string { return nil }
 func (m *mockAIOpsEngine) IncidentRecordedRecovery(context.Context, string) *aiops.RecordedRecovery {
 	return nil
+}
+func (m *mockAIOpsEngine) IncidentsHavingTimeline(context.Context, []string, string) (map[string]bool, error) {
+	return nil, nil
 }
 func (m *mockAIOpsEngine) IncidentK8sEvents(context.Context, string) []aiops.IncidentK8sEvent {
 	return nil
@@ -291,6 +294,9 @@ func (m *mockAIReportRepo) CreateIfIncident(context.Context, *database.AIReport,
 	return true, nil
 }
 func (m *mockAIReportRepo) GetByID(ctx context.Context, id int64) (*database.AIReport, error) {
+	return nil, nil
+}
+func (m *mockAIReportRepo) LatestFindings(context.Context, string) (map[string]*database.AIReport, error) {
 	return nil, nil
 }
 func (m *mockAIReportRepo) ListByIncident(ctx context.Context, incidentID string) ([]*database.AIReport, error) {

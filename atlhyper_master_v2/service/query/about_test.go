@@ -78,12 +78,12 @@ func TestBuildAbout_LLMFollowsLastCall(t *testing.T) {
 		providers         []*database.AIProvider
 		state, code, prov string
 	}{
-		"最近一次成功":     {[]*database.AIProvider{p("claude", database.AIProviderStatusActive, "chat", "analysis")}, "ok", "about.llm_ok", "claude"},
-		"最近一次失败":     {[]*database.AIProvider{p("claude", database.AIProviderStatusError, "chat")}, "warn", "about.llm_degraded", "claude"},
-		"在用的有一家失败":   {[]*database.AIProvider{p("a", database.AIProviderStatusActive, "chat"), p("b", database.AIProviderStatusError, "analysis")}, "warn", "about.llm_degraded", "b"},
-		"失败的那家没分角色":  {[]*database.AIProvider{p("old", database.AIProviderStatusError), p("claude", database.AIProviderStatusActive, "chat")}, "ok", "about.llm_ok", "claude"},
-		"还没调用过":      {[]*database.AIProvider{p("claude", database.AIProviderStatusUnknown, "chat")}, "unknown", "about.llm_untested", "claude"},
-		"都没分角色":      {[]*database.AIProvider{p("claude", database.AIProviderStatusActive)}, "unknown", "about.llm_not_configured", ""},
+		"最近一次成功":    {[]*database.AIProvider{p("claude", database.AIProviderStatusActive, "chat", "analysis")}, "ok", "about.llm_ok", "claude"},
+		"最近一次失败":    {[]*database.AIProvider{p("claude", database.AIProviderStatusError, "chat")}, "warn", "about.llm_degraded", "claude"},
+		"在用的有一家失败":  {[]*database.AIProvider{p("a", database.AIProviderStatusActive, "chat"), p("b", database.AIProviderStatusError, "analysis")}, "warn", "about.llm_degraded", "b"},
+		"失败的那家没分角色": {[]*database.AIProvider{p("old", database.AIProviderStatusError), p("claude", database.AIProviderStatusActive, "chat")}, "ok", "about.llm_ok", "claude"},
+		"还没调用过":     {[]*database.AIProvider{p("claude", database.AIProviderStatusUnknown, "chat")}, "unknown", "about.llm_untested", "claude"},
+		"都没分角色":     {[]*database.AIProvider{p("claude", database.AIProviderStatusActive)}, "unknown", "about.llm_not_configured", ""},
 	} {
 		got := llmComponent(c.providers, false)
 		if string(got.State) != c.state || got.Detail.Code != c.code || (c.prov != "" && got.Detail.Params["provider"] != c.prov) {

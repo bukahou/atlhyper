@@ -22,6 +22,8 @@ import { tracesZh } from "./ui-traces-zh";
 import { sloZh } from "./ui-slo-zh";
 import { incidentsZh } from "./ui-incidents-zh";
 import { expectedZh } from "./ui-expected-zh";
+import { whatZh } from "./ui-what-zh";
+import { incidentListZh } from "./ui-incident-list-zh";
 import { maintenanceZh } from "./ui-maintenance-zh";
 import { homeZh } from "./ui-home-zh";
 import { askZh } from "./ui-ask-zh";
@@ -61,6 +63,8 @@ export const uiZh = {
   slo: sloZh,
   incidents: incidentsZh,
   expected: expectedZh,
+  what: whatZh,
+  incidentList: incidentListZh,
   maintenance: maintenanceZh,
   home: homeZh,
   ask: askZh,

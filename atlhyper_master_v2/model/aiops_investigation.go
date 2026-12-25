@@ -242,9 +242,9 @@ type InvestigationHistoryItem struct {
 	RootCause   string  `json:"rootCause"`  // 原因写成的一段话（同 InvestigationFindings.RootCause）
 	Confidence  float64 `json:"confidence"` // 对根本原因的把握（0–1）；旧的文字报告为 0
 	// Lead 原因分两栏的：列表里用的那一句与它是哪一样；以前只有一段话的没有
-	Lead *InvestigationLead `json:"lead,omitempty"`
-	Structured  bool    `json:"structured"`
-	Outdated    string  `json:"outdated"` // 查的时候事件已变了（ReportOutdated*）；没变为空串
+	Lead       *InvestigationLead `json:"lead,omitempty"`
+	Structured bool               `json:"structured"`
+	Outdated   string             `json:"outdated"` // 查的时候事件已变了（ReportOutdated*）；没变为空串
 }
 
 // InvestigationStep 调查的一步（调了哪个工具、看到了什么的摘要）

@@ -1,0 +1,40 @@
+/* 总览、事件列表、事件详情：一眼看懂的几块。类名都以 g- 开头，不与别的页面撞名 */
+.g-sum{display:flex;flex-wrap:wrap;gap:6px 22px;color:var(--fg2);font-size:13.5px;align-items:baseline}
+.g-sum b{font:600 16px var(--f-ui);color:var(--fg)}
+.g-hidden{color:var(--fg3);font-size:12.5px}
+.g-evs{padding-top:8px}
+.g-ev{display:grid;grid-template-columns:104px minmax(0,2.2fr) minmax(0,2fr) 116px 96px;gap:18px;align-items:start;padding:13px 16px;border-top:1px solid var(--line);position:relative}
+.g-ev:not(.hd):hover{background:var(--raised)}
+.g-ev.hd{padding:4px 16px 8px;border:0;font-size:11.5px;color:var(--fg3)}
+.g-ev.hd > :last-child{text-align:right}
+.g-ev time{font:400 12.5px/1.6 var(--f-mono);color:var(--fg2)}
+.g-ev .what{font-size:14px;line-height:1.45;min-width:0;overflow-wrap:anywhere}
+.g-ev .what > a,.g-ev-go{font:500 14px/1.45 var(--f-ui);color:var(--fg);text-align:left;background:none;border:0;padding:0;cursor:pointer}
+.g-ev .what > a::after,.g-ev-go::after{content:"";position:absolute;inset:0}
+.g-ev small{display:block;color:var(--fg3);font-size:12.5px;margin-top:2px}
+.g-ev small.hot{color:var(--crit-ink)}
+.g-ev .what .ed-link{position:relative;z-index:1;font-size:12.5px;margin-top:3px}
+.g-ev .cause{font-size:13px;color:var(--fg2);line-height:1.5;min-width:0;overflow-wrap:anywhere}
+.g-ev .cause.none{color:var(--fg3)}
+.g-ev .lasted{font-size:13px;color:var(--fg2)}
+.g-ev .state{justify-self:end;text-align:right}
+.g-ev.still{background:linear-gradient(90deg,rgba(229,72,77,.13),transparent 65%);box-shadow:inset 3px 0 0 var(--crit)}
+.g-ev-sub{border-top:1px solid var(--line);background:var(--bg);padding:4px 16px 10px 138px;font-size:13px;color:var(--fg2)}
+.g-ev-sub li{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;padding:5px 0}
+.g-ev-sub li a{color:var(--fg);font-weight:500}
+.g-ev-sub li small{color:var(--fg3)}
+.g-more > summary{cursor:pointer;color:var(--fg2);font-size:13.5px;padding:4px 0}
+.g-more > summary small{color:var(--fg3);margin-left:6px}
+.g-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;padding-top:12px}
+select.chip{appearance:none;cursor:pointer}
+@media(max-width:900px){
+.g-grid > *{grid-column:1/-1}
+.g-ev{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+.g-ev.hd{display:none}
+.g-ev time{order:1;font-size:12px;color:var(--fg3)}
+.g-ev .state{order:2}
+.g-ev .what{grid-column:1/-1;order:3}
+.g-ev .cause{grid-column:1/-1;order:4}
+.g-ev .lasted{display:none}
+.g-ev-sub{padding-left:16px}
+}

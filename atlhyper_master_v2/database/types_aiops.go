@@ -197,6 +197,11 @@ type AIOpsIncidentQueryOpts struct {
 	Expected string
 	// ExcludeSubjectNamespaces 主体（命名空间/类型/名字）的命名空间在其中的不算（区分大小写，与 aiops.SplitEntityKey 取的命名空间一致）
 	ExcludeSubjectNamespaces []string
+	// Among 不为 nil 时只要这几起（空的就一起都没有）
+	Among []string
+	// RepeatedSince 不为零时只要反复出现的：同一个主体从那一刻起开过至少 RepeatedMin 起（计划内的不数），或这一起自己好了又坏过 RepeatedMin-1 次
+	RepeatedSince time.Time
+	RepeatedMin   int
 }
 
 // AIOpsIncidentQueryOpts.Expected 的取值

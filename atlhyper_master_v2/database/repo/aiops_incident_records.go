@@ -72,6 +72,10 @@ func (r *aiopsIncidentRepo) UpsertSignal(ctx context.Context, signal *database.A
 // GetSignals 某个事件的全部信号记录（最高分从高到低）
 func (r *aiopsIncidentRepo) GetSignals(ctx context.Context, incidentID string) ([]*database.AIOpsIncidentSignal, error) {
 	query, args := r.dialect.SelectSignals(incidentID)
+	return r.signals(ctx, query, args)
+}
+
+func (r *aiopsIncidentRepo) signals(ctx context.Context, query string, args []any) ([]*database.AIOpsIncidentSignal, error) {
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err

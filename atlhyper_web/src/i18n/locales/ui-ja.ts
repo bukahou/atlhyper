@@ -23,6 +23,8 @@ import { tracesJa } from "./ui-traces-ja";
 import { sloJa } from "./ui-slo-ja";
 import { incidentsJa } from "./ui-incidents-ja";
 import { expectedJa } from "./ui-expected-ja";
+import { whatJa } from "./ui-what-ja";
+import { incidentListJa } from "./ui-incident-list-ja";
 import { maintenanceJa } from "./ui-maintenance-ja";
 import { homeJa } from "./ui-home-ja";
 import { askJa } from "./ui-ask-ja";
@@ -62,6 +64,8 @@ export const uiJa: UiTranslations = {
   slo: sloJa,
   incidents: incidentsJa,
   expected: expectedJa,
+  what: whatJa,
+  incidentList: incidentListJa,
   maintenance: maintenanceJa,
   home: homeJa,
   ask: askJa,

@@ -8,13 +8,13 @@ type Incident = Schemas["AIOpsIncident"];
 
 export const ACTIVE_INCIDENT = "inc-1001";
 
-const link = (incidentId: string, subjectType: string, subjectNamespace: string, subjectName: string, state: Incident["state"]): Schemas["AIOpsIncidentLinkRef"] => ({
-  incidentId, subject: `${subjectNamespace}/${subjectType}/${subjectName}`, subjectType, subjectNamespace, subjectName, state, severity: "high", startedAt: ago(38 * MINUTE), what: null,
-});
-
 /** 出了什么事：只写用得到的几样 */
 export const what = (kind: Schemas["IncidentWhat"]["kind"], over: Partial<Schemas["IncidentWhat"]> = {}): Schemas["IncidentWhat"] => ({
   kind, signal: "", reason: "", host: "", number: null, operation: null, replicas: null, services: [], behind: null, memory: null, condition: null, days: 0, at: NOW, ...over,
+});
+
+const link = (incidentId: string, subjectType: string, subjectNamespace: string, subjectName: string, state: Incident["state"]): Schemas["AIOpsIncidentLinkRef"] => ({
+  incidentId, subject: `${subjectNamespace}/${subjectType}/${subjectName}`, subjectType, subjectNamespace, subjectName, state, severity: "high", startedAt: ago(38 * MINUTE), what: what("failing", { signal: "apm_errors", number: { unit: "percent", now: 4.6, usual: 0.3, bound: "about", since: null } }),
 });
 
 const incident = (id: string, subjectName: string, startedAgo: number, durationS: number, over: Partial<Incident> = {}): Incident => {
@@ -35,25 +35,31 @@ const incident = (id: string, subjectName: string, startedAgo: number, durationS
 };
 
 export const activeIncident = incident(ACTIVE_INCIDENT, "checkout", 41 * MINUTE, 41 * MINUTE, {
+  cause: { state: "found", statement: "Release 3.5.6 of checkout reads the order history without a limit", gap: "" },
   state: "incident", severity: "critical", peakRisk: 88, peakRiskLevel: "critical", escalatedAt: ago(36 * MINUTE), resolvedAt: null,
+  what: what("slow", {
+    signal: "apm_latency", number: { unit: "ms", now: 1240, usual: 230, bound: "most", since: ago(41 * MINUTE) }, operation: { name: "GET /orders", sharePercent: 34, now: 2410, usual: 260 }, replicas: { desired: 3, down: 0 },
+  }),
   recurrence: 2, ownerStatus: "unclaimed", waitingSeconds: 41 * MINUTE, linkedCount: 1,
   impacted: [link("inc-1002", "service", "shop", "web", "incident")],
 });
 
 export const plannedIncident = incident("inc-1010", "cart", 6 * HOUR, 7 * MINUTE, {
+  what: what("container", { signal: "container_crash", reason: "NotReady", replicas: { desired: 1, down: 1 } }),
   severity: "medium", expected: { kind: "window", label: "Storage network maintenance", labelHidden: false, windowId: 2, until: ago(5 * HOUR), overdueAt: null }, ownerStatus: "not_needed", postmortemStatus: "",
 });
 
 export const resolvedIncidents: Incident[] = [
-  incident("inc-0990", "checkout", 3 * DAY, 24 * MINUTE, { owner: { userId: 1, name: "Admin", claimedAt: ago(3 * DAY - 300), awaiting: false, mine: true }, ownerStatus: "claimed", postmortemStatus: "draft" }),
-  incident("inc-0982", "orders-db-0", 5 * DAY, 11 * MINUTE, { subjectType: "pod", subjectNamespace: "data", severity: "medium" }),
-  incident("inc-0971", "node-3", 6 * DAY, 48 * MINUTE, { subjectType: "node", subjectNamespace: "_cluster", ownerStatus: "lost_closed", closeReason: "stale", endUnknown: true }),
+  incident("inc-0990", "checkout", 3 * DAY, 24 * MINUTE, { what: what("failing", { signal: "apm_errors", number: { unit: "percent", now: 40, usual: 0.1, bound: "about", since: null }, operation: { name: "POST /orders", sharePercent: 12, now: 96, usual: 0.1 } }), cause: { state: "found", statement: "The payment client gives up after 100 ms", gap: "" }, owner: { userId: 1, name: "Admin", claimedAt: ago(3 * DAY - 300), awaiting: false, mine: true }, ownerStatus: "claimed", postmortemStatus: "draft" }),
+  incident("inc-0982", "orders-db", 5 * DAY, 11 * MINUTE, { what: what("memory_killed", { signal: "container_crash", reason: "OOMKilled", replicas: { desired: 1, down: 1 }, memory: { container: "mysql", limit: "2Gi", restarts: 3, nowBytes: 0, limitBytes: 0, fullFrom: null } }), cause: { state: "partial", statement: "A report query sorts the whole orders table in memory", gap: "which service sends that query" }, subjectType: "statefulset", subjectNamespace: "data", severity: "medium" }),
+  incident("inc-0971", "node-3", 6 * DAY, 48 * MINUTE, { what: what("node", { signal: "node_down", reason: "not_ready" }), cause: { state: "none", statement: "", gap: "" }, subjectType: "node", subjectNamespace: "_cluster", ownerStatus: "lost_closed", closeReason: "stale", endUnknown: true }),
 ];
 
+export const plannedRepeat: Schemas["PlannedRepeat"] = { expected: plannedIncident.expected!, incidentId: plannedIncident.id, times: 4, objects: 1, ongoing: 0, lastAt: plannedIncident.startedAt, typicalSeconds: 7 * MINUTE };
+
 const listOf = (data: Incident[]) => ({
-  message: "ok", data, total: data.length, expectedCount: 1,
-  latestExpected: { expected: plannedIncident.expected!, startedAt: plannedIncident.startedAt, total: 1, ongoing: 0, clearing: 0, recovered: 1, lost: 0, overdue: 0, shortestSeconds: 7 * MINUTE, longestSeconds: 7 * MINUTE },
-  counts: { expected: 1, all: 4, active: 1, resolved: 3, unowned: 1, postmortemPending: 1 },
+  message: "ok", data, total: data.length, causesHidden: false, plannedRepeats: [plannedRepeat], repeatedDays: 30, repeatedMin: 3,
+  counts: { expected: 1, all: 4, active: 1, resolved: 3, unowned: 1, postmortemPending: 1, unclear: 1, repeated: 2 },
 });
 
 const recovery: Schemas["RecoveryBasis"] = { windowDays: 7, measure: "started_to_recovery", closed: 3, recovering: 0, ongoing: 1, lost: 1, newUsual: 0 };
@@ -64,8 +70,11 @@ const entity = (name: string, entityType: string, namespace: string, role: strin
 
 const moment = (kind: Schemas["IncidentMoment"]["kind"], at: string, over: Partial<Schemas["IncidentMoment"]> = {}): Schemas["IncidentMoment"] => ({ kind, at, notAfter: false, ref: "", url: "", ...over });
 
+/** 「为什么」只在列表里给，详情另取结论 */
+const ofDetail = ({ cause: _cause, ...rest }: Incident) => rest;
+
 export const incidentDetail: Schemas["AIOpsIncidentDetail"] = {
-  ...activeIncident,
+  ...ofDetail(activeIncident),
   expectedRelease: null,
   newUsual: null, moments: [moment("started", ago(41 * MINUTE))], investigationState: "found",
   impactsLimit: 20,
@@ -104,7 +113,7 @@ export const incidentDetail: Schemas["AIOpsIncidentDetail"] = {
 
 /** 计划内的那一起：没有调查，主卡写为什么断 */
 export const plannedDetail: Schemas["AIOpsIncidentDetail"] = {
-  ...incidentDetail, ...plannedIncident, impacts: [], ownerActions: [], previous: null, similar: null, evidence: [], members: [], entities: [],
+  ...incidentDetail, ...ofDetail(plannedIncident), impacts: [], ownerActions: [], previous: null, similar: null, evidence: [], members: [], entities: [],
   expectedRelease: { at: ago(6 * HOUR + MINUTE), from: "3.5.5-1111111", to: "3.5.6-abc1234" }, investigationState: "none",
   moments: [moment("release", ago(6 * HOUR + MINUTE)), moment("started", ago(6 * HOUR)), moment("recovered", ago(6 * HOUR - 7 * MINUTE)), moment("closed", ago(6 * HOUR - 17 * MINUTE))],
   timelineView: [{ at: ago(6 * HOUR), kind: "created", risk: 54, severity: "medium" }],
@@ -292,7 +301,7 @@ export const incidentsData = {
   "GET /api/v2/aiops/incidents/overview": {
     tz: "Asia/Tokyo", active: 1, activeList: [{ id: ACTIVE_INCIDENT, subjectName: "checkout", clearing: false, rootIncidentId: "", rootSubjectName: "" }], activeFirst: { id: ACTIVE_INCIDENT, subjectName: "checkout", severity: "critical" },
     activeLead: { id: ACTIVE_INCIDENT, subjectName: "checkout", severity: "critical", via: "self", impacted: 1, impactedActive: 1, coGroupOthers: 0 },
-    last7d: 4, last7dSevere: 3, expectedLast7d: 1, severeFrom: "high", mttrSeconds: 1240, mttrPrevWeekSeconds: 1800, activeMeanSeconds: 1100, activeMeanPrevWeekSeconds: 1500, mttr: recovery, mttrPrevWeek: recovery, lastResolvedAt: ago(3 * DAY),
+    last7d: 4, known7d: 3, medianSeconds: 24 * MINUTE, common: { kind: "slow", count: 2 }, last7dSevere: 3, expectedLast7d: 1, severeFrom: "high", mttrSeconds: 1240, mttrPrevWeekSeconds: 1800, activeMeanSeconds: 1100, activeMeanPrevWeekSeconds: 1500, mttr: recovery, mttrPrevWeek: recovery, lastResolvedAt: ago(3 * DAY),
     recurring: [{ entityKey: "shop/ingress/checkout", type: "ingress", namespace: "shop", name: "checkout", count: 5 }, { entityKey: "shop/deployment/checkout", type: "deployment", namespace: "shop", name: "checkout", count: 3 }], daily: days.map((day, i) => ({ day, warning: i % 5 === 0 ? 1 : 0, critical: i % 11 === 0 ? 1 : 0 })),
   },
   "GET /api/v2/aiops/incidents/{id}": ({ params }) => (params.id === plannedIncident.id ? plannedDetail : incidentDetail),

@@ -81,6 +81,8 @@ type AIReportRepository interface {
 	CreateIfIncident(ctx context.Context, report *AIReport, mark IncidentMark) (bool, error)
 	// ListByIncident 新的在前（次序见 AIReport.NewerThan）
 	ListByIncident(ctx context.Context, incidentID string) ([]*AIReport, error)
+	// LatestFindings 一个集群里各起事件最近一次深度分析的结论（事件号 → 只填编号、原因那段文字与结构化结论）：列表一次读完
+	LatestFindings(ctx context.Context, clusterID string) (map[string]*AIReport, error)
 	// GetByID 一份报告；没有时 (nil, nil)
 	GetByID(ctx context.Context, id int64) (*AIReport, error)
 	ListByCluster(ctx context.Context, clusterID, role string, limit int) ([]*AIReport, error)

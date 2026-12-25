@@ -152,6 +152,16 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		conditions = append(conditions, "subject NOT GLOB ?")
 		args = append(args, globLiteral(ns)+"/*/*")
 	}
+	if opts.Among != nil {
+		conditions = append(conditions, "id IN ("+placeholders(len(opts.Among))+")")
+		for _, id := range opts.Among {
+			args = append(args, id)
+		}
+	}
+	if !opts.RepeatedSince.IsZero() {
+		conditions = append(conditions, "(recurrence >= ? OR (cluster_id, subject) IN (SELECT r.cluster_id, r.subject FROM aiops_incidents r WHERE r.started_at >= ? AND NOT (r.expected_kind != '' AND r.expected_overdue_at IS NULL) GROUP BY r.cluster_id, r.subject HAVING COUNT(*) >= ?))")
+		args = append(args, opts.RepeatedMin-1, database.Stamp(opts.RepeatedSince), opts.RepeatedMin)
+	}
 	if opts.PostmortemPending {
 		recorded := "id IN (SELECT incident_id FROM incident_postmortems WHERE status IN (" + placeholders(len(opts.PostmortemPendingStatuses)) + "))"
 		for _, s := range opts.PostmortemPendingStatuses {

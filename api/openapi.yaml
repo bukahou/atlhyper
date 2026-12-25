@@ -4313,6 +4313,8 @@ paths:
       - {name: owner, in: query, description: none = 进行中且没人认领（计划内的中断不需要认领，不在里面）, schema: {type: string, enum: [none]}}
       - {name: postmortem, in: query, description: pending = 已恢复、复盘没完成, schema: {type: string, enum: [pending]}}
       - {name: expected, in: query, description: 计划内的中断（exclude 不列、only 只列、all 与不给都列；转成正常故障的不算计划内）, schema: {type: string, enum: [exclude, only, all]}}
+      - {name: cause, in: query, description: unclear = 查完了但没查清（含只查清了直接原因的）, schema: {type: string, enum: [unclear]}}
+      - {name: repeated, in: query, description: true = 只要反复出现的（规则见 repeatedDays、repeatedMin）, schema: {type: string, enum: ["true", "false"]}}
       - {name: from, in: query, schema: {type: string}}
       - {name: to, in: query, schema: {type: string}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1}}
@@ -4325,7 +4327,7 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data, total, counts, expectedCount, latestExpected]
+                required: [message, data, total, counts, causesHidden, plannedRepeats, repeatedDays, repeatedMin]
                 properties:
                   message:
                     type: string
@@ -4335,14 +4337,20 @@ paths:
                       $ref: '#/components/schemas/AIOpsIncident'
                   total:
                     type: integer
-                  expectedCount:
+                  causesHidden:
+                    type: boolean
+                    description: 看的人没有权限看调查结论：各行的 cause 只有查到哪一步
+                  plannedRepeats:
+                    type: array
+                    description: 最近 repeatedDays 天计划内的中断，同一个来源的收成一行，最近断过的在前（不看筛选与分页）
+                    items:
+                      $ref: '#/components/schemas/PlannedRepeat'
+                  repeatedDays:
                     type: integer
-                    description: 同样的筛选条件下（不看 expected 与分页）计划内的中断有几起
-                  latestExpected:
-                    description: 最近一次计划内的中断（不看筛选与分页）；没有计划内的为 null
-                    nullable: true
-                    allOf:
-                    - $ref: '#/components/schemas/ExpectedRound'
+                    description: 「反复出现」看多少天
+                  repeatedMin:
+                    type: integer
+                    description: 「反复出现」是至少几起
                   counts:
                     $ref: '#/components/schemas/AIOpsIncidentCounts'
         '400':
@@ -11024,6 +11032,11 @@ components:
       additionalProperties: false
       required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps, what]
       properties:
+        cause:
+          description: 为什么（只在事件列表里给）；看的人没有权限看结论时只有查到哪一步
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/IncidentCause'
         what:
           description: 出了什么事：标题与列表照它写，与通知同一句；什么都没记下的旧事件为 null
           nullable: true
@@ -11270,45 +11283,49 @@ components:
           format: date-time
           nullable: true
           description: 转成正常故障的时刻；null = 没转过，仍按计划内（不通知、不自动调查、不算进统计）
-    ExpectedRound:
+    PlannedRepeat:
       type: object
+      description: 计划内的中断收成一行：同一个工作负载的发布、同一条维护时段、同一台节点这些天里断过几次
       additionalProperties: false
-      required: [expected, startedAt, total, ongoing, clearing, recovered, lost, overdue, shortestSeconds, longestSeconds]
-      description: 一次计划内的中断合起来说：维护时段的同一次，或同一次发布，带出了几起、现在各怎样
+      required: [expected, incidentId, times, objects, ongoing, lastAt, typicalSeconds]
       properties:
         expected:
           $ref: '#/components/schemas/IncidentExpected'
-        startedAt:
+        incidentId:
           type: string
-          format: date-time
-          description: 其中最早那一起开始的时刻
-        total:
+          description: 最近一次里的一起
+        times:
           type: integer
-          description: 一共带出几起 = ongoing + clearing + recovered + lost + overdue
+          description: 断过几次（一次带出好几个对象的算一次）
+        objects:
+          type: integer
+          description: 最近一次断了几个对象
         ongoing:
           type: integer
-          description: 还断着
-        clearing:
-          type: integer
-          description: 已经回落，正在确认
-        recovered:
-          type: integer
-        lost:
-          type: integer
-          description: 失联关闭，不知道有没有恢复
-        overdue:
-          type: integer
-          description: 转成了正常故障，不再按计划内算（不在 counts.expected 里）
-        shortestSeconds:
+          description: 其中还断着的
+        lastAt:
+          type: string
+          format: date-time
+        typicalSeconds:
           type: integer
           format: int64
           nullable: true
-          description: 已经断完（含正在确认）的里最短的断了多久；一起都没断完为 null
-        longestSeconds:
-          type: integer
-          format: int64
-          nullable: true
-          description: 已经断完（含正在确认）的里最长的断了多久；一起都没断完为 null
+          description: 每次断多久（中位数）；一起都没断完为 null
+    IncidentCause:
+      type: object
+      description: 一起事件的「为什么」：查到哪一步、原因那一句、还差什么
+      additionalProperties: false
+      required: [state, statement, gap]
+      properties:
+        state:
+          type: string
+          enum: [none, running, failed, found, partial, unclear]
+        statement:
+          type: string
+          description: 查清了的写查清的那一样，没查清的写最可能的；没有、没有权限为空串
+        gap:
+          type: string
+          description: 还差什么；都查清了、没有权限为空串
     ExpectedOverdueDetail:
       type: object
       additionalProperties: false
@@ -11465,9 +11482,15 @@ components:
     AIOpsIncidentCounts:
       type: object
       additionalProperties: false
-      required: [all, active, resolved, unowned, postmortemPending, expected]
+      required: [all, active, resolved, unowned, postmortemPending, expected, unclear, repeated]
       description: 各筛选的个数；计划内的中断只数在 expected 里，其余各项都不含它们（转成正常故障的不算计划内）
       properties:
+        unclear:
+          type: integer
+          description: 查完了但没查清的（含只查清了直接原因的）
+        repeated:
+          type: integer
+          description: 反复出现的
         expected:
           type: integer
           description: 计划内的中断有几起
@@ -21068,8 +21091,28 @@ components:
     IncidentsOverview:
       type: object
       additionalProperties: false
-      required: [tz, active, activeList, activeFirst, activeLead, last7d, last7dSevere, expectedLast7d, severeFrom, mttrSeconds, mttrPrevWeekSeconds, activeMeanSeconds, activeMeanPrevWeekSeconds, mttr, mttrPrevWeek, lastResolvedAt, recurring, daily]
+      required: [known7d, medianSeconds, common, tz, active, activeList, activeFirst, activeLead, last7d, last7dSevere, expectedLast7d, severeFrom, mttrSeconds, mttrPrevWeekSeconds, activeMeanSeconds, activeMeanPrevWeekSeconds, mttr, mttrPrevWeek, lastResolvedAt, recurring, daily]
       properties:
+        known7d:
+          type: integer
+          description: 最近 7 天的里，查清了原因的几起（含只查清了直接原因的）
+        medianSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: 最近 7 天已经恢复的，一半在这么久之内好；没有已恢复的为 null
+        common:
+          description: 最近 7 天最常见的是哪一种（至少两起）；没有为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [kind, count]
+          properties:
+            kind:
+              type: string
+              description: IncidentWhat 的 kind，或 release（同一次发布带出的、发布卡住的）
+            count:
+              type: integer
         tz:
           type: string
         watchedSince:

@@ -9,22 +9,62 @@ import { paths } from "@/ui/paths";
 
 const causes = investigation.findings.causes!;
 
-test("计划内的事件不混在故障里，点「计划内」看得到、写明因为什么", async ({ page, app, t }) => {
+test("计划内的中断收成一行、不混在故障里，点「计划内」逐件看得到", async ({ page, app, t }) => {
   await app.open(paths.incidents());
   const { tag, list } = t.ui.expected;
+  const c = t.ui.incidentList;
   const faults = page.getByRole("table", { name: t.ui.incidents.table.title });
-  await expect(faults.getByRole("link", { name: activeIncident.subjectName }).first()).toBeVisible();
+  await expect(faults.locator(`a[href="${paths.incident(ACTIVE_INCIDENT)}"]`).first()).toBeVisible();
   await expect(faults.locator(`a[href="${paths.incident(plannedIncident.id)}"]`)).toHaveCount(0);
+  await expect(faults.getByText(fill(c.planned.times, { days: 30, n: 4 }), { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: `${tag} 1` }).click();
   await app.settled();
   const planned = page.getByRole("table", { name: list.title });
   await expect(planned.locator(`a[href="${paths.incident(plannedIncident.id)}"]`).first()).toBeVisible();
-  await expect(planned.getByText(plannedIncident.expected!.label)).toBeVisible();
+  await expect(planned.getByText(c.cause.planned)).toBeVisible();
 });
 
-test("反复出现的：同名的入口与工作负载写出类型，分得开", async ({ page, app, t }) => {
+test("每一行写清出了什么事、为什么；没查清的写还差什么", async ({ page, app, t }) => {
   await app.open(paths.incidents());
+  const c = t.ui.incidentList;
+  const row = (id: string) => page.getByRole("row").filter({ has: page.locator(`a[href="${paths.incident(id)}"]`) }).first();
+  const live = row(ACTIVE_INCIDENT);
+  await expect(live.getByRole("link")).toHaveText("checkout 变慢：P95 1.24 秒，平时最多 230 毫秒");
+  await expect(live.getByText(activeIncident.cause!.statement)).toBeVisible();
+  await expect(live.getByText(c.stillOne, { exact: true })).toBeVisible();
+  const [past, half, none] = resolvedIncidents;
+  await expect(row(past.id).getByRole("link")).toHaveText("checkout 有 40% 的请求失败");
+  await expect(row(half.id).getByText(fill(c.cause.gap, { s: half.cause!.gap }))).toBeVisible();
+  await expect(row(none.id).getByText(c.cause.none, { exact: true })).toBeVisible();
+  await expect(row(none.id).getByText(t.ui.incidents.stateLost)).toBeVisible();
+});
+
+test("牵连的几处合成一行，点开看是谁、怎么了；点这一行别处仍打开那一件", async ({ page, app, t }) => {
+  await app.open(paths.incidents());
+  const c = t.ui.incidentList;
+  await page.getByRole("button", { name: fill(c.fold, { n: 2 }) }).click();
+  const web = page.getByRole("listitem").filter({ has: page.locator(`a[href="${paths.incident("inc-1002")}"]`) });
+  await expect(web).toContainText("4.6% 的请求失败");
+  const cause = (await page.getByText(activeIncident.cause!.statement).boundingBox())!;
+  await page.mouse.click(cause.x + 5, cause.y + 5);
+  await expect(page).toHaveURL(new RegExp(`${paths.incident(ACTIVE_INCIDENT)}$`));
+});
+
+test.describe("没登录的人看列表", () => {
+  test.use({ viewer: "guest" });
+  test("没有权限看结论：整列只写查没查清，一处写明要什么权限", async ({ page, app, t }) => {
+    await app.open(paths.incidents());
+    const c = t.ui.incidentList;
+    await expect(page.getByText(c.hidden.split("{need}")[0])).toHaveCount(1);
+    await expect(page.getByText(activeIncident.cause!.statement)).toHaveCount(0);
+    await expect(page.getByText(c.cause.state.found, { exact: true }).first()).toBeVisible();
+  });
+});
+
+test("反复出事的对象在「更多统计」里：同名的入口与工作负载写出类型，分得开", async ({ page, app, t }) => {
+  await app.open(paths.incidents());
+  await page.getByText(t.ui.incidentList.statsHint).click();
   const { recurring, subjectType } = t.ui.incidents;
   const card = page.locator(".card", { has: page.getByRole("heading", { name: new RegExp(`^${recurring.title}`) }) });
   await expect(card.getByText(`${subjectType.ingress} · shop · `, { exact: false })).toHaveCount(1);

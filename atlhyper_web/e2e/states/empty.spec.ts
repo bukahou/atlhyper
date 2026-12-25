@@ -95,7 +95,7 @@ test.describe("按现在的筛选没有：说是筛选的缘故，清掉后又�
   const cases: { name: string; path: string; key: RouteKey; matches: (r: FakeRequest) => boolean; change: object; filter: (page: Page, t: Texts) => Promise<void> }[] = [
     {
       name: "事件", path: paths.incidents(), key: "GET /api/v2/aiops/incidents", matches: (r) => r.query.has("postmortem"), change: { data: [], total: 0 },
-      filter: (page, t) => page.getByRole("button", { name: t.ui.incidents.filters.postmortem }).click(),
+      filter: (page, t) => page.getByRole("combobox", { name: t.ui.incidentList.filters.more }).selectOption("postmortem").then(() => undefined),
     },
     {
       name: "变更", path: paths.changes(), key: "GET /api/v2/changes", matches: (r) => r.query.has("namespace"), change: { rows: [], total: 0 },

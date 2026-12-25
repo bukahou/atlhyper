@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import type { Incident } from "@/api/aiops";
+import type { PlannedRepeat } from "@/api/incident-list";
+import { zh } from "@/i18n/locales/zh";
+import { reasonTextsOf } from "@/ui/incidents/reason-texts";
+import { causeText, foldMembers, plannedRow, rowText, whenText } from "./list-row";
+import type { IncidentWhat } from "./what";
+
+const texts = { copy: zh.ui.what, reasons: reasonTextsOf(zh), signals: zh.aiops.detail.signalName as Record<string, string> };
+const copy = zh.ui.incidentList;
+const u = zh.ui.incidents.duration;
+const what = (kind: string, over: Partial<IncidentWhat> = {}) => ({ kind, signal: "", reason: "", host: "", number: null, operation: null, replicas: null, services: [], behind: null, memory: null, condition: null, days: 0, at: "", ...over }) as IncidentWhat;
+const incident = (over: Partial<Incident>) => ({ id: "inc-1", subject: "shop/service/checkout", subjectType: "service", subjectName: "checkout", startedAt: "2026-01-08T03:00:00Z", impacted: [], coGroup: null, what: null, ...over }) as Incident;
+const member = (id: string, name: string, startedAt: string, w: IncidentWhat | null = null) => ({ incidentId: id, subject: `shop/service/${name}`, subjectType: "service", subjectName: name, state: "stable", severity: "high", startedAt, what: w });
+
+describe("事件列表的一行", () => {
+  it("好几个网址一起打不开的合成一行，写几个；点开列出每一个", () => {
+    const down = (host: string) => what("unreachable", { host });
+    const x = incident({
+      what: down("a.example.com"),
+      coGroup: { id: "inc-1", representative: true, size: 3, kind: "simultaneous", release: null, windowSeconds: 120, members: [member("inc-1", "a", "2026-01-08T03:00:00Z", down("a.example.com")), member("inc-3", "c", "2026-01-08T03:00:30Z", down("c.example.com")), member("inc-2", "b", "2026-01-08T03:00:00Z", down("b.example.com"))] } as Incident["coGroup"],
+    });
+    expect(rowText(x, false, texts).title).toBe("3 个网址从外面打不开");
+    expect(foldMembers(x, texts, copy, u).map((m) => [m.who, m.when])).toEqual([["a.example.com", ""], ["b.example.com", "同一刻"], ["c.example.com", "晚 30 秒"]]);
+  });
+  it("牵连的写名字，最多三个；源头排第一", () => {
+    const x = incident({ what: what("no_requests"), impacted: ["a", "b", "c", "d"].map((n, i) => member(`i-${n}`, n, `2026-01-08T03:0${i + 1}:00Z`)) as Incident["impacted"] });
+    expect(rowText(x, false, texts).notes).toContain("牵连 a、b、c 等 4 个");
+    expect(foldMembers(x, texts, copy, u)[0]).toMatchObject({ who: "checkout", when: "源头" });
+  });
+  it("同一次发布带出的写是一次发布，断成什么样", () => {
+    const x = incident({ what: what("container", { signal: "container_crash", reason: "ImagePullBackOff" }), coGroup: { id: "inc-1", representative: true, size: 7, kind: "release", release: { app: "shop", revision: "abc1234", origin: "argocd" }, windowSeconds: 600, members: [] } as unknown as Incident["coGroup"] });
+    expect(rowText(x, false, texts).title).toBe("一次发布有 7 个对象出了问题：容器拉不到镜像");
+  });
+  it("为什么：没查清写还差什么；没有权限只写查到哪一步；计划内的不写没查", () => {
+    const unclear = { cause: { state: "unclear", statement: "可能是数据库", gap: "数据库的指标" } } as Pick<Incident, "cause">;
+    expect(causeText(unclear, false, false, copy)).toEqual({ text: "没查清：数据库的指标", gap: "", dim: true });
+    expect(causeText(unclear, true, false, copy).text).toBe("没查清");
+    expect(causeText({ cause: { state: "none", statement: "", gap: "" } } as Pick<Incident, "cause">, false, true, copy).text).toBe("事先就知道会断，不通知、不调查");
+    expect(causeText({ cause: { state: "partial", statement: "数据库慢了", gap: "谁在查" } } as Pick<Incident, "cause">, false, false, copy)).toEqual({ text: "数据库慢了", gap: "还差：谁在查", dim: false });
+  });
+  it("计划内的收成一行：每次都断的写每次，只断过一次的不写每次", () => {
+    const p = { expected: { kind: "rollout", label: "cart", labelHidden: false, windowId: null, until: "", overdueAt: null }, incidentId: "i", times: 28, objects: 1, ongoing: 0, lastAt: "2026-01-08T03:00:00Z", typicalSeconds: 30 } as PlannedRepeat;
+    expect(plannedRow(p, 30, copy, u, () => "01-08 12:00")).toEqual({ when: "30 天 28 次", title: "cart 每次发布都会断 30 秒左右", note: "最近一次 01-08 12:00", lasted: "每次约 30 秒" });
+    expect(plannedRow({ ...p, times: 1 }, 30, copy, u, () => "").title).toBe("cart 发布时断过");
+  });
+  it("今天的写今天", () => {
+    const now = new Date(2026, 0, 8, 12, 0);
+    expect(whenText(new Date(2026, 0, 8, 9, 5).toISOString(), now, copy)).toBe("今天 09:05");
+    expect(whenText(new Date(2026, 0, 7, 9, 5).toISOString(), now, copy)).toBe("01-07 09:05");
+  });
+});

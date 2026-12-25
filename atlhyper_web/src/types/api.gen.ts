@@ -4722,6 +4722,8 @@ export interface components {
             retryAfterSeconds?: number;
         };
         AIOpsIncident: {
+            /** @description 为什么（只在事件列表里给）；看的人没有权限看结论时只有查到哪一步 */
+            cause?: components["schemas"]["IncidentCause"] | null;
             /** @description 出了什么事：标题与列表照它写，与通知同一句；什么都没记下的旧事件为 null */
             what: components["schemas"]["IncidentWhat"] | null;
             id: string;
@@ -4892,35 +4894,33 @@ export interface components {
              */
             overdueAt: string | null;
         };
-        /** @description 一次计划内的中断合起来说：维护时段的同一次，或同一次发布，带出了几起、现在各怎样 */
-        ExpectedRound: {
+        /** @description 计划内的中断收成一行：同一个工作负载的发布、同一条维护时段、同一台节点这些天里断过几次 */
+        PlannedRepeat: {
             expected: components["schemas"]["IncidentExpected"];
-            /**
-             * Format: date-time
-             * @description 其中最早那一起开始的时刻
-             */
-            startedAt: string;
-            /** @description 一共带出几起 = ongoing + clearing + recovered + lost + overdue */
-            total: number;
-            /** @description 还断着 */
+            /** @description 最近一次里的一起 */
+            incidentId: string;
+            /** @description 断过几次（一次带出好几个对象的算一次） */
+            times: number;
+            /** @description 最近一次断了几个对象 */
+            objects: number;
+            /** @description 其中还断着的 */
             ongoing: number;
-            /** @description 已经回落，正在确认 */
-            clearing: number;
-            recovered: number;
-            /** @description 失联关闭，不知道有没有恢复 */
-            lost: number;
-            /** @description 转成了正常故障，不再按计划内算（不在 counts.expected 里） */
-            overdue: number;
+            /** Format: date-time */
+            lastAt: string;
             /**
              * Format: int64
-             * @description 已经断完（含正在确认）的里最短的断了多久；一起都没断完为 null
+             * @description 每次断多久（中位数）；一起都没断完为 null
              */
-            shortestSeconds: number | null;
-            /**
-             * Format: int64
-             * @description 已经断完（含正在确认）的里最长的断了多久；一起都没断完为 null
-             */
-            longestSeconds: number | null;
+            typicalSeconds: number | null;
+        };
+        /** @description 一起事件的「为什么」：查到哪一步、原因那一句、还差什么 */
+        IncidentCause: {
+            /** @enum {string} */
+            state: "none" | "running" | "failed" | "found" | "partial" | "unclear";
+            /** @description 查清了的写查清的那一样，没查清的写最可能的；没有、没有权限为空串 */
+            statement: string;
+            /** @description 还差什么；都查清了、没有权限为空串 */
+            gap: string;
         };
         ExpectedOverdueDetail: {
             /** @enum {string} */
@@ -5010,6 +5010,10 @@ export interface components {
         };
         /** @description 各筛选的个数；计划内的中断只数在 expected 里，其余各项都不含它们（转成正常故障的不算计划内） */
         AIOpsIncidentCounts: {
+            /** @description 查完了但没查清的（含只查清了直接原因的） */
+            unclear: number;
+            /** @description 反复出现的 */
+            repeated: number;
             /** @description 计划内的中断有几起 */
             expected: number;
             all: number;
@@ -10168,6 +10172,19 @@ export interface components {
             lost: number;
         };
         IncidentsOverview: {
+            /** @description 最近 7 天的里，查清了原因的几起（含只查清了直接原因的） */
+            known7d: number;
+            /**
+             * Format: int64
+             * @description 最近 7 天已经恢复的，一半在这么久之内好；没有已恢复的为 null
+             */
+            medianSeconds: number | null;
+            /** @description 最近 7 天最常见的是哪一种（至少两起）；没有为 null */
+            common: {
+                /** @description IncidentWhat 的 kind，或 release（同一次发布带出的、发布卡住的） */
+                kind: string;
+                count: number;
+            } | null;
             tz: string;
             /**
              * Format: date-time
@@ -18234,6 +18251,10 @@ export interface operations {
                 postmortem?: "pending";
                 /** @description 计划内的中断（exclude 不列、only 只列、all 与不给都列；转成正常故障的不算计划内） */
                 expected?: "exclude" | "only" | "all";
+                /** @description unclear = 查完了但没查清（含只查清了直接原因的） */
+                cause?: "unclear";
+                /** @description true = 只要反复出现的（规则见 repeatedDays、repeatedMin） */
+                repeated?: "true" | "false";
                 from?: string;
                 to?: string;
                 limit?: number;
@@ -18255,10 +18276,14 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["AIOpsIncident"][];
                         total: number;
-                        /** @description 同样的筛选条件下（不看 expected 与分页）计划内的中断有几起 */
-                        expectedCount: number;
-                        /** @description 最近一次计划内的中断（不看筛选与分页）；没有计划内的为 null */
-                        latestExpected: components["schemas"]["ExpectedRound"] | null;
+                        /** @description 看的人没有权限看调查结论：各行的 cause 只有查到哪一步 */
+                        causesHidden: boolean;
+                        /** @description 最近 repeatedDays 天计划内的中断，同一个来源的收成一行，最近断过的在前（不看筛选与分页） */
+                        plannedRepeats: components["schemas"]["PlannedRepeat"][];
+                        /** @description 「反复出现」看多少天 */
+                        repeatedDays: number;
+                        /** @description 「反复出现」是至少几起 */
+                        repeatedMin: number;
                         counts: components["schemas"]["AIOpsIncidentCounts"];
                     };
                 };

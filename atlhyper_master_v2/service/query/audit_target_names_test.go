@@ -11,7 +11,9 @@ import (
 
 type auditPlans map[string]*database.ActionPlan
 
-func (p auditPlans) Get(_ context.Context, id string) (*database.ActionPlan, error) { return p[id], nil }
+func (p auditPlans) Get(_ context.Context, id string) (*database.ActionPlan, error) {
+	return p[id], nil
+}
 
 // 审计「对象」一栏：执行 AI 分析写事件的主体，方案（执行、留下）写方案的标题；查不到的不给，页面照写编号
 func TestAuditTargetNames_AnalysisAndPlan(t *testing.T) {

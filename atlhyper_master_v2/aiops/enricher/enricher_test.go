@@ -43,8 +43,14 @@ func (m *mockIncidentRepo) GetByID(ctx context.Context, id string) (*database.AI
 func (m *mockIncidentRepo) GetFollowing(context.Context, string) (*database.AIOpsIncident, error) {
 	return nil, nil
 }
-func (m *mockIncidentRepo) SetCoGroup(context.Context, string, []string) error   { return nil }
-func (m *mockIncidentRepo) SetHappened(context.Context, string, string) error    { return nil }
+func (m *mockIncidentRepo) SetCoGroup(context.Context, string, []string) error { return nil }
+func (m *mockIncidentRepo) SetHappened(context.Context, string, string) error  { return nil }
+func (m *mockIncidentRepo) SignalsOf(context.Context, []string) (map[string][]*database.AIOpsIncidentSignal, error) {
+	return nil, nil
+}
+func (m *mockIncidentRepo) HavingTimeline(context.Context, []string, string) (map[string]bool, error) {
+	return nil, nil
+}
 func (m *mockIncidentRepo) SetCoGroupRule(context.Context, string, string) error { return nil }
 func (m *mockIncidentRepo) SetExpected(context.Context, string, string, string, time.Time) error {
 	return nil
