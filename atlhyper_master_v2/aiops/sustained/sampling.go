@@ -136,7 +136,7 @@ func (c *clusterTrack) watchSampling(r Round) {
 func (c *clusterTrack) entriesDisagree(r Round, since time.Time, share float64) (found bool) {
 	for _, call := range r.Around.Calls {
 		tr := c.byEntity(call.To)
-		if tr == nil || aiops.ExtractEntityType(call.From) != "ingress" {
+		if tr == nil || !tr.canTell && tr.loss == nil || aiops.ExtractEntityType(call.From) != "ingress" { // 请求太少、说不出少没少的服务不算
 			continue
 		}
 		unchanged, known := c.entryUnchanged(call.From, since, r.At)

@@ -45,6 +45,7 @@ type track struct {
 	logsAt     time.Time
 	logsLately Amounts
 	kinds      [kindCount]*episode
+	canTell    bool      // 这一份里说得出请求少没少
 	loss       *loss     // 请求少了的这一段；没少为 nil（upstream.go）
 	mix        *usualMix // 各接口平时的样子（mix.go）；没过过线为 nil
 	mixLogs    float64   // 最近 5 分钟的错误日志里，平时就失败多的接口多了带来的那些（过了线时才算）

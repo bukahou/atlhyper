@@ -115,7 +115,7 @@ func (c *clusterTrack) follow(tr *track, kind Kind, e *episode, above *acceptedL
 		v = tr.judgeRequests(u, now, r.At, &c.arrival, above)
 		if above == nil {
 			tr.noteLoss(v, r.At)
-			if v.ok && !v.idle {
+			if tr.canTell = v.ok && !v.idle; tr.canTell {
 				c.judged++
 			}
 		}
