@@ -45,6 +45,9 @@ const (
 	NoticeDetailPlanTakenOver = "planTakenOver"
 	// NoticeDetailPlanExecution 这一步说的那条指令执行没有、凭什么知道的（model.PlanExec*）
 	NoticeDetailPlanExecution = "planExecution"
+	// NoticeDetailRepositoryFrom / NoticeDetailRepositoryTo 换镜像时镜像仓库也变了：原来的与换成的（全名）
+	NoticeDetailRepositoryFrom = "planRepositoryFrom"
+	NoticeDetailRepositoryTo   = "planRepositoryTo"
 )
 
 // Detail 取详情值；没有时返回空串

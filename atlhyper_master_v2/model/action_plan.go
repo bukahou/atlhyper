@@ -111,9 +111,11 @@ type ActionPlan struct {
 	// Argo 对象归 Argo CD 管时：按同步策略是拦下、照常执行并提示会被改回，还是读不到策略；不归 Argo 管或不是待批准时为 null
 	Argo *PlanArgo `json:"argo"`
 	// HPA 调副本数而对象归 HPA 管时（调的数会被改回：方案不执行，3 档也不自动执行）；不是调副本数、不归 HPA 管或不是待批准时为 null
-	HPA          *PlanHPA        `json:"hpa"`
-	Criteria     []PlanCriterion `json:"criteria"`
-	WatchSeconds int             `json:"watchSeconds"`
+	HPA *PlanHPA `json:"hpa"`
+	// RepositoryChange 待批准的换镜像方案：镜像仓库和现在的不同（只提醒，不拦）；同一个仓库、别的改动与不是待批准时为 null
+	RepositoryChange *PlanRepositoryChange `json:"repositoryChange"`
+	Criteria         []PlanCriterion       `json:"criteria"`
+	WatchSeconds     int                   `json:"watchSeconds"`
 	// WatchFrom 观察从什么时候起算（WatchFrom*，由条件推出）
 	WatchFrom string `json:"watchFrom"`
 	// CriteriaNote 条件的说明（CriteriaNote*）：为什么这次没有服务指标条件；没有说明为空串

@@ -21,6 +21,7 @@ func (l *linkHarness) restart(t *testing.T, routing IncidentRouting) {
 	svc, _ := l.restartedService(t, l.db.Command)
 	svc.SetIncidentTimeline(l.db.AIOpsIncident)
 	svc.SetIncidentRouting(routing)
+	svc.SetAutoGuard(AutoGuard{Records: l.records, Graph: l.records})
 	svc.incidents = l.db.AIOpsIncident
 	l.svc = svc
 	l.connect(t)

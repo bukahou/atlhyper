@@ -57,6 +57,9 @@ spec:
               value: {{ $name }}
             {{- end }}
             {{- include "atlhyper.podIdentityEnv" . | nindent 12 }}
+            {{- with include "atlhyper.goMemLimitEnv" .Values.controller }}
+            {{- . | nindent 12 }}
+            {{- end }}
             {{- with .Values.controller.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

@@ -248,7 +248,7 @@ export const enNotifications: NotificationsTranslations = {
     groupIntervalSeconds: "Group interval",
     groupIntervalSecondsHint: "When a group has something new, wait at least this long before sending again.",
     repeatIntervalSeconds: "Repeat interval",
-    repeatIntervalSecondsHint: "While a problem lasts, send a reminder this often.",
+    repeatIntervalSecondsHint: "While a problem lasts, send a reminder this often. CronJob failures are the exception: at most once a day.",
     reoccurWindowSeconds: "Window for “keeps coming back”",
     reoccurWindowSecondsHint: "If a problem comes back within this time after its recovery notification, the first time is sent as usual. From the second time on, “Keeps coming back, #N” is sent instead. 0 means never merge.",
     reoccurSettleSeconds: "How long recovery must hold",

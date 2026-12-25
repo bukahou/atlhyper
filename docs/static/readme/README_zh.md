@@ -48,12 +48,12 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 
 - **多集群** — 登记集群，为每个 Agent 签发令牌。
 - **集群操作** — 重启 Pod 和工作负载、扩缩容、更换镜像、封锁与解封节点。下发之前，弹窗会列出相关的事实与提醒。
-- **通知** — 邮件（SMTP）和 Slack（Webhook）。支持路由规则、静默、抑制、分组、重复提醒、重试和送达记录。系统自带的检测可以逐项关闭。
+- **通知** — 邮件（SMTP）和 Slack（Webhook）。支持路由规则、静默、抑制、分组、重复提醒、重试和发送记录。系统自带的检测可以逐项关闭。
 - **权限与登录** — 四个权限等级；本地账号，也可以通过 OpenID Connect 提供方登录；服务账号的令牌用于 MCP 入口。
 - **审计日志** — 谁在什么时候做了什么，结果如何。
 - **MCP 服务端** — 一个可选的入口，让外部的 AI 客户端使用 AtlHyper 的只读工具。
 - **GitHub** — 接上 GitHub App 后，AI 可以读代码和提交记录，发布也能显示带进来了哪些提交。
-- **多语言** — 网页界面支持中文和日文。
+- **多语言** — 网页界面支持中文、日文和英文。
 
 ---
 
@@ -63,22 +63,22 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 
 | 用途 | 用在哪里 |
 |------|----------|
-| background | 事件的简短摘要 |
-| chat | 提问页 |
-| analysis | 事件调查与复盘初稿 |
+| 事件摘要（`background`） | 事件的简短摘要 |
+| 调查（提问）（`chat`） | 提问页 |
+| 深度分析（`analysis`） | 事件调查与复盘初稿 |
 
-每种用途可以分别指定提供方、每日与每月的 token 和调用次数上限，以及备用的提供方。
+每种用途可以分别指定提供方、每日与每月的 token 和调用次数上限，以及上限用完后换成哪个模型。
 
 AtlHyper 能做到哪一步，由下面四个档位之一决定：
 
 | 档位 | 会发生什么 | 默认 |
 |------|------------|------|
 | 0 只看 | 不自动调查，调查由人手动发起 | |
-| 1 调查 | 达到所选严重度的事件会自动调查；不生成方案 | 是（给 `analysis` 分配了模型之后） |
+| 1 调查 | 达到所选严重度的事件会自动调查；不生成方案 | 是（给「深度分析」分配了模型之后） |
 | 2 批准后动手 | 调查提出的改动做成方案，等人批准 | 关闭；由管理员打开 |
 | 3 自己动手 | 符合白名单的方案不等批准直接执行；其余和 2 档一样等批准 | 关闭；由管理员打开 |
 
-3 档的白名单只能放重启、扩缩容、回到上一次的镜像和抓取剖析，并且每一条都限定对象类型和命名空间。更换镜像和调整资源始终需要人批准。
+3 档的白名单只能放重启、扩缩容、回到上一次的镜像和抓取剖析，并且每一条都限定对象类型和命名空间。更换镜像和调整资源始终需要人批准。`kube-*` 命名空间与 AtlHyper 自己的命名空间里的改动、把副本调到 0、改和所调查的事件没有关系（按 AtlHyper 自己的记录）的对象，写进白名单也要人批准。
 
 ---
 
@@ -136,7 +136,7 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 ## 界面截图
 
 ### 总览
-顶部的简报，请求量、错误率、P95 延迟和风险分，以及需要关注的服务、入口、节点、日志、事件和变更。
+顶部的简报，请求量、错误率、P95 延迟和风险分，以及需要关注的服务、对外入口、节点、日志、事件和变更。
 
 ![总览](../img/01-overview.png)
 
@@ -252,7 +252,7 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
-`clusterId` 是这个集群在 AtlHyper 里的名字。镜像用的是安装包写着的正式版本（`Chart.yaml` 的 `appVersion`）。要用别的版本时，把 `image.tag` 设成 [controller](https://hub.docker.com/r/bukahou/atlhyper-controller/tags)、[web](https://hub.docker.com/r/bukahou/atlhyper-web/tags)、[agent](https://hub.docker.com/r/bukahou/atlhyper-agent/tags) 三个镜像已发布的标签；三个标签不同时，分别设 `controller.imageTag`、`web.imageTag`、`agent.imageTag`。
+`clusterId` 是这个集群在 AtlHyper 里的名字。镜像从 GitHub 的容器仓库（ghcr.io）拉，用的是安装包写着的正式版本（`Chart.yaml` 的 `appVersion`）。要用别的版本时，把 `image.tag` 设成 [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web)、[agent](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-agent) 三个镜像已发布的标签；三个标签不同时，分别设 `controller.imageTag`、`web.imageTag`、`agent.imageTag`。
 
 打开页面，用 `admin` 和生成的密码登录：
 
@@ -276,7 +276,17 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 ht
 | `collector.scrape.ciliumDrops` | `false` | 各节点丢了多少包、为什么，来自 Cilium 的 Hubble（要先打开它的 `drop` 指标）；只作参考，不会告警 |
 | `controller.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如用 OpenID Connect 登录 |
 
-**大小。** 全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 50m CPU、32 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。默认值按一个 4 节点的集群量过，合计实际用约 0.3 核、1.5 GiB。Pod 有几百个时调高 Agent 与主控的内存上限；每秒几千个 span 时调高 `clickhouse.resources` 与 `collector.resources`。
+**大小。** 全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 50m CPU、32 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。默认值按一个 4 节点的集群量过，合计实际用约 0.3 核、1.5 GiB。每秒几千个 span 时调高 `clickhouse.resources` 与 `collector.resources`。
+
+多大的集群给 Agent 与主控多少内存：
+
+| 集群里的 Pod 数 | `agent.resources.limits.memory` | `controller.resources.limits.memory` | 量到的 |
+|-----------------|---------------------------------|--------------------------------------|--------|
+| 3000 以内 | `512Mi`（默认） | `512Mi`（默认） | 3000 个 Pod 时，Agent 给 384 MiB、主控给 512 MiB 撑得住 |
+| 6000 | `1Gi` | `1Gi` | 不设上限时 Agent 最高用到 944 MB；主控给 512 MiB 撑得住，但几乎没有余量 |
+| 10000 | `2Gi` | `1Gi` | 给 1 GiB 时 Agent 被系统终止；不设上限时 Agent 最高用到 1574 MB，主控 795 MB |
+
+在模拟的集群上量的，没有接遥测，每一档跑一两分钟。接了遥测 Agent 会用得更多，多多少没有量过，留些余量。`GOMEMLIMIT` 按上限的九成设，改了上限会跟着变。
 
 **安全。** Agent 能读它展示的所有对象，包括 Secret；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。网络策略只让网页与 Agent 连主控、只让本命名空间连 ClickHouse，要集群的网络插件执行 NetworkPolicy 才生效。node_exporter 在每台节点的内网地址上监听 9100 端口，不用登录就能读：这个地址从集群外也访问得到时，在防火墙上挡掉这个端口，或设 `nodeExporter.enabled=false`。
 

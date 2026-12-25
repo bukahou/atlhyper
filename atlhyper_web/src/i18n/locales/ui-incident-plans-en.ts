@@ -2,6 +2,7 @@
  * 事件里的方案（批准、执行、观察、改回、核实）的英文文案。形状与 ui-incidents-zh.ts 的 plans 相同。
  */
 import type { incidentsZh } from "./ui-incidents-zh";
+import { planHeldEn } from "./ui-plan-held-en";
 
 export const incidentPlansEn: (typeof incidentsZh)["plans"] = {
   noteSep: " ",
@@ -220,19 +221,8 @@ export const incidentPlansEn: (typeof incidentsZh)["plans"] = {
     },
   },
   evidence: "Evidence: {statement} ({basis})",
-  held: {
-    quota_used: "One report can run at most one plan on its own, and another plan took that slot. This one waits for approval.",
-    before_recovery: "The investigation it is based on is from before the incident recovered; the plan was created after it came back. It waits for approval.",
-    hpa_managed: "An HPA manages the object and would undo the replica count. It waits for approval.",
-    argo_managed: "Argo CD manages the object with auto-sync or self-heal and would undo the change. It waits for approval.",
-    target_busy: "Another plan is running or being watched on the same object. It waits for approval.",
-    target_missing: "The latest snapshot doesn’t have the object or container. It waits for approval.",
-    target_replaced: "The object was deleted and recreated, so it isn’t the one the plan was made for. It waits for approval.",
-    superseded: "A newer investigation replaced the one it came from. The plan expired.",
-    expired: "The incident closed. The plan expired.",
-    plan_state: "Someone just approved the plan, or it expired.",
-    error: "Checking or saving failed. It waits for approval.",
-  },
+  repositoryChange: "The image comes from a different repository: now {from}, after the change {to}. Approve it only if you recognize that repository.",
+  held: planHeldEn,
   reasonHidden: "Seeing AtlHyper’s reasoning needs {need}",
   changeGone: "The change is gone: the object no longer has the plan’s value (often because Argo or something similar synced it back to git)",
   impact: {

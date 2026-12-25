@@ -220,6 +220,7 @@ func (r *flowRig) assemble() {
 	m.planner.SetIncidentTimeline(db.AIOpsIncident)
 	m.planner.SetCommandRecords(db.Command)
 	m.planner.SetIncidentRouting(actions.IncidentRouting{Entities: db.AIOpsIncident, Reports: db.AIReport})
+	m.planner.SetAutoGuard(actions.AutoGuard{Records: db.AIOpsIncident, Graph: m.engine})
 	m.enricher.SetPlanSink(m.planner)
 	m.enricher.SetPlanSource(m.planner)
 	m.enricher.SetCoGroups(m.engine)

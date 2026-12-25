@@ -4,6 +4,7 @@
 import type { components } from "@/types/api.gen";
 import type { ViewErrorCode } from "@/lib/view-error";
 import { causePartsZh } from "./ui-cause-zh";
+import { planHeldZh } from "./ui-plan-held-zh";
 type Schemas = components["schemas"];
 
 export const incidentsZh = {
@@ -381,20 +382,9 @@ export const incidentsZh = {
     },
     // 这条改动凭的是报告里哪一条证实了的判断
     evidence: "依据：{statement}（{basis}）",
-    // 白名单里的方案没有自动执行的原因（后端给的码）
-    held: {
-      quota_used: "一份调查报告最多自己执行一条，名额已经给了另一条，这一条留在待批准。",
-      before_recovery: "依据的调查是事件恢复之前做的，又出问题后才补建，留在待批准。",
-      hpa_managed: "对象归 HPA 管，调的副本数会被改回，留在待批准。",
-      argo_managed: "对象归开了自动同步或自动纠偏的 Argo CD 管，改了会被改回，留在待批准。",
-      target_busy: "同一对象上已有方案在执行或观察，留在待批准。",
-      target_missing: "集群最新快照里找不到对象或容器，留在待批准。",
-      target_replaced: "对象已被删掉重建，不是方案当初看的那一个，留在待批准。",
-      superseded: "来源的调查已被更新的调查取代，方案作废。",
-      expired: "事件已关闭，方案作废。",
-      plan_state: "方案刚被别人批准或作废了。",
-      error: "核对或写入时出错，留在待批准。",
-    } as Record<string, string>,
+    // 换镜像的方案：镜像仓库和现在的不同（只提醒，不拦）
+    repositoryChange: "镜像仓库和现在的不同：现在是 {from}，要换成 {to}。确认认得这个仓库再批准。",
+    held: planHeldZh,
     reasonHidden: "AtlHyper 写的理由要{need}才能看",
     changeGone: "改动已经不在了：对象现在的值不是方案改成的（常见是被 Argo 等同步回了 git 里的值）",
     impact: {

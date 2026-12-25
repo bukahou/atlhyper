@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActionPlan } from "@/api/plans";
+import { incidentPlansEn } from "@/i18n/locales/ui-incident-plans-en";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import { PLAN_IRREVERSIBLE_REASONS, PLAN_STEP_CODES, afterRollbackText, confirmRevertText, planNote, verificationText } from "./plan-note";
@@ -164,9 +165,9 @@ describe("没有自动执行的原因", () => {
     expect(incidentsJa.plans.held.quota_used).not.toContain("使い切");
   });
 
-  it("后端给的每一种都有中日文", () => {
-    for (const s of [incidentsZh.plans, incidentsJa.plans]) {
-      for (const code of ["quota_used", "before_recovery", "hpa_managed", "argo_managed", "target_busy", "target_missing", "target_replaced", "superseded", "expired", "plan_state", "error"]) {
+  it("后端给的每一种三种语言都有", () => {
+    for (const s of [incidentsZh.plans, incidentsJa.plans, incidentPlansEn]) {
+      for (const code of ["quota_used", "before_recovery", "hpa_managed", "argo_managed", "target_busy", "target_missing", "target_replaced", "superseded", "expired", "plan_state", "error", "system_namespace", "scale_to_zero", "unrelated_target"]) {
         expect(s.held[code], code).toBeTruthy();
       }
     }

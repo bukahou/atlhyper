@@ -20,6 +20,8 @@ type ClusterSnapshot struct {
 	// 主控据此认出同一进程重复送到的、比已收下的更早采集的快照。旧版 Agent 不带（两者都为零值）
 	AgentRunID  string `json:"agentRunId,omitempty"`
 	SnapshotSeq uint64 `json:"snapshotSeq,omitempty"`
+	// AgentNamespace Agent 自己所在的 K8s 命名空间；不在集群里跑、旧版 Agent 为空
+	AgentNamespace string `json:"agentNamespace,omitempty"`
 
 	// StaleKinds 本轮没采到、用了旧数据或留空的资源类别（全部采到时为空）
 	StaleKinds []StaleKind `json:"staleKinds,omitempty"`

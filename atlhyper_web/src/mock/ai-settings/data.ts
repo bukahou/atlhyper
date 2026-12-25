@@ -191,6 +191,7 @@ export const mockAutonomy: AIAutonomy = {
   levelWhenAuto: 2,
   allowlist: [{ change: "restart", targetKinds: ["Deployment"], namespaces: ["web"] }],
   allowedChanges: ["restart", "scale"],
+  protectedNamespaces: ["kube-*", "atlhyper", "atlhyper-*"],
   allowedTargets: [
     { change: "restart", targetKinds: ["Deployment", "StatefulSet", "DaemonSet"] },
     { change: "scale", targetKinds: ["Deployment", "StatefulSet"] },

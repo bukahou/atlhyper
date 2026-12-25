@@ -5339,7 +5339,7 @@ export interface components {
             namespace: string;
             /** @description 改动的对象的名字 */
             name: string;
-            /** @description 结果的说明代码（如 criteria_met、command_failed）；没有为空串。plan_auto_held 时是没有自动执行的原因：quota_used 一份报告的名额已经给了另一条（那一条没执行成的也算）、before_recovery 依据是事件恢复之前查的、又出问题后才补建、hpa_managed / argo_managed 归它们管会被改回、target_busy 同一对象上已有方案、target_missing 找不到对象或容器、target_replaced 对象被删掉重建、superseded 来源的调查被取代而作废、expired 事件已关闭而作废、plan_state 刚被别人批准或作废、error 核对或写入时出错；要的几项没齐时为空串、看 gaps。同一起事件里同一对象、同一种改动、同一个原因只记一条 */
+            /** @description 结果的说明代码（如 criteria_met、command_failed）；没有为空串。plan_auto_held 时是没有自动执行的原因：quota_used 一份报告的名额已经给了另一条（那一条没执行成的也算）、before_recovery 依据是事件恢复之前查的、又出问题后才补建、hpa_managed / argo_managed 归它们管会被改回、target_busy 同一对象上已有方案、target_missing 找不到对象或容器、target_replaced 对象被删掉重建、superseded 来源的调查被取代而作废、expired 事件已关闭而作废、plan_state 刚被别人批准或作废、error 核对或写入时出错、system_namespace 对象在系统命名空间或 AtlHyper 自己的命名空间里、scale_to_zero 要把副本调到 0、unrelated_target 后端自己的记录里对象与调查的事件没有关系（这三样只拦自动执行，人批准照旧）；要的几项没齐时为空串、看 gaps。同一起事件里同一对象、同一种改动、同一个原因只记一条 */
             code: string;
             /** @description plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）；plan_withdrawn：下发的理由不在了、AtlHyper 自己撤回的（不是人点的） */
             auto: boolean;
@@ -6772,6 +6772,13 @@ export interface components {
             impact: components["schemas"]["PlanImpact"] | null;
             /** @description 对象归 Argo CD 管时按同步策略的处理；不归 Argo 管或不是待批准时为 null */
             argo: components["schemas"]["PlanArgo"] | null;
+            /** @description 待批准的换镜像方案，镜像仓库和现在的不同（仓库地址或路径变了；没写地址的按 docker.io 算，只是标签不同的不算）：只提醒，批准照旧。同一个仓库、别的改动、读不出来与不是待批准时为 null */
+            repositoryChange: {
+                /** @description 现在的镜像仓库（全名，不带标签） */
+                from: string;
+                /** @description 要换成的镜像仓库 */
+                to: string;
+            } | null;
             /** @description 调副本数而对象归 HPA 管：调的数会被 HPA 改回，方案不执行（批准 409 hpa_managed；3 档白名单里的也不自动执行），要改去调 HPA 的最少 / 最多副本数；不是调副本数、不归 HPA 管或不是待批准时为 null */
             hpa: components["schemas"]["PlanHPA"] | null;
             /** @description 怎么算达标。默认两条（副本全部可用、没有容器被终止）；后端按事件里出过的信号另加（被 OOM 杀 → 不再被杀；延迟 / 错误率异常 → 回到平时上沿） */
@@ -9333,6 +9340,8 @@ export interface components {
             allowlist: components["schemas"]["AutonomyRule"][];
             /** @description 允许进白名单的改动；allowlist 里不在其中的规则不生效（设置页标「已不允许」） */
             allowedChanges: ("scale" | "update_image" | "restart" | "set_resources" | "rollback_image" | "capture_profile")[];
+            /** @description 一律不自动动手的命名空间（系统的与 AtlHyper 自己的），以 * 结尾的按前缀认；allowlist 里写了也不生效，人批准不受影响 */
+            protectedNamespaces: string[];
             /** @description 每种允许的改动能选哪些对象类型（DaemonSet 不能 scale） */
             allowedTargets: {
                 /** @enum {string} */

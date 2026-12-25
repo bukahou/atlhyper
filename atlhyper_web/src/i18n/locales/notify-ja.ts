@@ -246,7 +246,7 @@ export const jaNotifications: NotificationsTranslations = {
     groupIntervalSeconds: "グループ間隔",
     groupIntervalSecondsHint: "同じグループに新しい内容があるとき、少なくともこの間隔を空けて送信します。",
     repeatIntervalSeconds: "再通知間隔",
-    repeatIntervalSecondsHint: "問題が継続している間、この間隔で再通知します。",
+    repeatIntervalSecondsHint: "問題が継続している間、この間隔で再通知します。CronJob の失敗だけは、多くても 1 日 1 回です。",
     reoccurWindowSeconds: "再発の繰り返しとみなす期間",
     reoccurWindowSecondsHint: "復旧通知を送ってからこの期間内に再び発生した場合、1 回目はいつもどおり通知し、2 回目からは「再発の繰り返し（N 回目）」として送ります。0 = まとめない。",
     reoccurSettleSeconds: "繰り返し中の復旧を待つ時間",
