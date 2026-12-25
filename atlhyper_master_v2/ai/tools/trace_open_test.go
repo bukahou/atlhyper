@@ -112,6 +112,11 @@ func TestOpenTrace_ManySegments(t *testing.T) {
 		}
 		spans = append(spans, s)
 	}
+	for i := range 10 { // 等的对象多过列得下的
+		s := spanAt(fmt.Sprintf("p%d", i), "gw", "gateway", apm.SpanKindClient, "GET /peer", 550+float64(i), 1)
+		s.Peer = &apm.SpanPeer{Service: fmt.Sprintf("peer-%d", i)}
+		spans = append(spans, s)
+	}
 	spans = append(spans, spanAt("slow", "gw", "gateway", apm.SpanKindInternal, "rank", 600, 2300))
 	got := callDig(t, Deps{Commands: traceStore(traceOf(spans...))}, "query_traces", `{"trace_id":"t-login"}`)
 	segments := got["segments"].([]any)
@@ -129,7 +134,7 @@ func TestOpenTrace_ManySegments(t *testing.T) {
 	if n := len([]rune(failed)); n == 0 || n > maxTraceErrorRunes+1 {
 		t.Errorf("出错的一段没留下，或信息没截短：%d 个字", n)
 	}
-	if omitted, _ := got["omitted"].(map[string]any); omitted["segments"] != 24.0 || omitted["ownMs"] != 120.0 {
+	if omitted, _ := got["omitted"].(map[string]any); omitted["segments"] != 25.0 || got["placesOmitted"] != 4.0 {
 		t.Errorf("裁掉多少没写对：%v", got["omitted"])
 	}
 }

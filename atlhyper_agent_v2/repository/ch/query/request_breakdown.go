@@ -28,7 +28,7 @@ func clientNameExpr() string {
 // breakdownFields 按哪几样分
 func breakdownFields() []struct{ name, expr string } {
 	return []struct{ name, expr string }{
-		{apm.BreakdownOperation, operationExpr()},
+		{apm.BreakdownOperation, "CAST(" + operationExpr() + ", 'String')"}, // 各样要同一个类型才放得进一个数组
 		{apm.BreakdownClient, clientNameExpr()},
 		{apm.AttrClientAddress.Name, spanAttrExpr(apm.AttrClientAddress)},
 		{apm.AttrHTTPStatus.Name, httpStatusExpr()},

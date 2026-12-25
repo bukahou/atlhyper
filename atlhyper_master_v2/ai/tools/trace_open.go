@@ -80,10 +80,12 @@ type openedTrace struct {
 	Spans      int              `json:"spans"`
 	HasError   bool             `json:"hasError"`
 	TimeSpent  []apm.TraceSpent `json:"timeSpent"`
-	Slowest    *traceSegment    `json:"slowest,omitempty"`
-	Segments   []traceSegment   `json:"segments"`
-	Omitted    *traceOmitted    `json:"omitted,omitempty"`
-	RunsOn     []traceRun       `json:"runsOn"`
+	// PlacesOmitted 时间花在哪没列出来的几处（按时间从多到少，列的都比它们多）
+	PlacesOmitted int            `json:"placesOmitted,omitempty"`
+	Slowest       *traceSegment  `json:"slowest,omitempty"`
+	Segments      []traceSegment `json:"segments"`
+	Omitted       *traceOmitted  `json:"omitted,omitempty"`
+	RunsOn        []traceRun     `json:"runsOn"`
 }
 
 // openTrace 打开一条链路（链路详情页同一条指令、同一套算法），写成模型读得懂的每一段
@@ -117,7 +119,7 @@ func traceForModel(detail *apm.TraceDetail) openedTrace {
 	}
 	places := apm.TraceSpentAt(spans)
 	out := openedTrace{TraceID: detail.TraceId, StartedAt: started.UTC().Format(time.RFC3339Nano), DurationMs: detail.DurationMs, Spans: len(spans),
-		HasError: detail.FirstErrorSpan() != nil, TimeSpent: places[:min(len(places), maxTracePlaces)], RunsOn: traceRunsOn(spans)}
+		HasError: detail.FirstErrorSpan() != nil, TimeSpent: places[:min(len(places), maxTracePlaces)], PlacesOmitted: max(0, len(places)-maxTracePlaces), RunsOn: traceRunsOn(spans)}
 
 	rows := traceRows(spans, apm.SlowestOwnSpan(spans, detail.DurationMs))
 	kept := rowsToKeep(rows, apm.SlowPathOf(spans).SpanIDs)
