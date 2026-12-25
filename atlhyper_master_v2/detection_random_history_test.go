@@ -189,7 +189,7 @@ func mentioned(text string, names []string) (found []string) {
 			found = append(found, name)
 		}
 	}
-	if strings.Contains(text, "logs global") || strings.Contains(text, "错误日志激增") {
+	if strings.Contains(text, "全集群的错误日志") {
 		found = append(found, "logs")
 	}
 	return found

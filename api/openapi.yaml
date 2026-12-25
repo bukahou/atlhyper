@@ -11738,7 +11738,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
         reason:
           type: string
         affectedMembers:
@@ -11935,7 +11935,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
         reason:
           type: string
         affectedMembers:

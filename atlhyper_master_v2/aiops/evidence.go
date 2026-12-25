@@ -51,6 +51,9 @@ const MetricAPMHighErrorRate = "apm_high_error_rate"
 // HighErrorRatePercent 服务错误率的确定性门槛：超过这么多百分点算高错误率（正好等于不算）；事件页的图上画的也是这条线
 const HighErrorRatePercent = 15
 
+// MetricAPMRequests 服务每秒请求数与平时比的那条信号
+const MetricAPMRequests = "apm_rps"
+
 // MetricAPMHighP99Latency 服务 P99 超过确定性门槛的那条信号
 const MetricAPMHighP99Latency = "apm_high_p99_latency"
 

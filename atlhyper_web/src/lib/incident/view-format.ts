@@ -77,6 +77,16 @@ export function signalReasonText(signal: IncidentSignal, reason: string, texts: 
   return reason;
 }
 
+/** 容器在运行、只是没就绪：说「容器未就绪」就够，不说成容器异常（与后端 aiops.ProblemLabel 同一个判断） */
+export function saysNotReady(signal: IncidentSignal, reason: string | undefined): boolean {
+  return signal === "container_crash" && reason === "NotReady";
+}
+
+/** 证据是哪一类 */
+export function signalLabel(signal: IncidentSignal, reason: string | undefined, names: Record<string, string>): string {
+  return names[saysNotReady(signal, reason) ? "not_ready" : signal] ?? signal;
+}
+
 /** 成员状态怎么显示：后端给的状态代码有话的写成话（如 Terminating → 正在被删除），其余照 K8s 的叫法原样 */
 export function memberStatusText(status: string, texts: IncidentDetailTranslations): string {
   return texts.memberStatus[status] ?? status;
@@ -235,6 +245,7 @@ const EVIDENCE_TONES: Record<IncidentSignal, EvidenceTone> = {
   container_crash: "red",
   workload_unavailable: "red",
   request_drop: "red",
+  request_volume: "amber",
   job_failed: "red",
   rollout_stuck: "red",
   memory_filling: "amber",

@@ -13,9 +13,9 @@ import (
 // 落库再读回，哪种语言写出来都不变；没有结构化内容的照原文；存坏了的当没有
 func TestSummaryFacts_StoredAndReadBack(t *testing.T) {
 	at := time.Date(2026, 12, 24, 3, 30, 0, 0, time.UTC)
-	now, peak := 480.0, 87
+	now, left := 480.0, 1
 	for _, facts := range []SummaryFacts{
-		{Code: SummaryEscalated, PeakRisk: &peak, At: at, Problem: &aiops.IncidentProblem{Signal: aiops.SignalAPMLatency, Reason: aiops.ReasonAboveUsual,
+		{Code: SummaryEscalated, At: at, Serving: &aiops.WorkloadReplicas{Desired: 3, Available: 0}, ServingWas: &left, Problem: &aiops.IncidentProblem{Signal: aiops.SignalAPMLatency, Reason: aiops.ReasonAboveUsual,
 			Usual: &aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: &now, SameTime: &now, Days: 7, Since: at.Add(-time.Hour)}}},
 		{Code: SummaryMemoryKill, MemoryKill: &aiops.MemoryKill{Container: "app", Limit: "512Mi", At: at, Pods: 2}},
 		{Code: SummaryReoccurring, Count: 3, Inner: &SummaryFacts{Code: SummaryCondition, Condition: &aiops.ConditionTrigger{Name: "checkout errors", Op: aiops.ConditionOpBelow, Unit: "rps", Value: 1, Threshold: 2}}},
@@ -41,20 +41,25 @@ func TestSummaryFacts_StoredAndReadBack(t *testing.T) {
 	}
 }
 
-// 出事时没告诉人、后来变重才第一次说：说出了什么事、现在的峰值风险；别的句子不动
-func TestSayProblemOf(t *testing.T) {
-	low, high := 72, 93
-	var before, raised, cleared Alert
-	before.Say(SummaryFacts{Code: SummaryEscalated, PeakRisk: &low, Problem: &aiops.IncidentProblem{Signal: "container_crash", Reason: "OOMKilled"}})
-	raised.Say(SummaryFacts{Code: SummarySeverityRaised, Severity: SeverityCritical, PeakRisk: &high})
-	raised.SayProblemOf(before)
-	if !strings.Contains(raised.Summary, "内存超限") || !strings.Contains(raised.Summary, "93") || *before.SummaryFacts.PeakRisk != low {
-		t.Errorf("要说出了什么事与现在的峰值: %s", raised.Summary)
+// 出事时没告诉人、后来变重才第一次说：说出了什么事，不说变重；告诉过的写上从哪一档变成哪一档、刚才还剩几个。别的句子不动
+func TestSinceTold(t *testing.T) {
+	crash := &aiops.IncidentProblem{Signal: "container_crash", Reason: "CrashLoopBackOff"}
+	var before, worse, cleared Alert
+	before.Say(SummaryFacts{Code: SummaryEscalated, Problem: crash, Serving: &aiops.WorkloadReplicas{Desired: 2, Available: 1}})
+	raised := SummaryFacts{Code: SummarySeverityRaised, From: SeverityHigh, Severity: SeverityCritical, Problem: crash, Serving: &aiops.WorkloadReplicas{Desired: 2}}
+	worse.Say(raised)
+	worse.SinceTold(before, false)
+	if want := "容器反复被终止，2 个副本全断了，现在接不了请求"; worse.Summary != want {
+		t.Errorf("没告诉过人的：%s", worse.Summary)
+	}
+	worse.Say(raised)
+	worse.SinceTold(before, true)
+	if want := "容器反复被终止，2 个副本全断了，现在接不了请求，刚才还剩 1 个（变重了：高 → 严重）"; worse.Summary != want {
+		t.Errorf("告诉过的：%s", worse.Summary)
 	}
 	cleared.Say(SummaryFacts{Code: SummaryRiskCleared})
-	if want := cleared.Summary; want == "" {
-		t.Fatal("没写成句子")
-	} else if cleared.SayProblemOf(before); cleared.Summary != want {
+	want := cleared.Summary
+	if cleared.SinceTold(before, true); want == "" || cleared.Summary != want {
 		t.Errorf("恢复那一句不该换: %s", cleared.Summary)
 	}
 }

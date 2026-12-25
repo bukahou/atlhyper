@@ -43,7 +43,7 @@ func (a *Alert) TitleText(c *wording.Copy) string {
 	case TitleCoGroupReplicas:
 		return wording.Fill(t.GroupReplicas, "n", p["count"], "problem", problem())
 	case TitleCoGroupNode:
-		return wording.Fill(t.GroupNode, "node", p["node"], "n", p["count"])
+		return wording.Fill(t.GroupNode, "node", p["node"], "problem", c.Now.NodeDown, "n", p["count"])
 	case TitleCoGroupPlatform:
 		return wording.Fill(t.GroupPlatform, "node", p["node"], "problem", problem(), "n", p["count"])
 	case TitleCoGroupRelease:

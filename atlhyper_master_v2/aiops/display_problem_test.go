@@ -11,7 +11,7 @@ func TestProblemLabel(t *testing.T) {
 		{SignalJobFailed, "SomethingNew", "Job 失败（其他原因）"},
 		{SignalNodeDown, "something_new", "节点不就绪 / 重启（其他原因）"},
 		{SignalContainerCrash, "RecentCrash", "容器异常（刚崩溃过，已重启）"},
-		{SignalContainerCrash, "NotReady", "容器异常（没就绪）"},
+		{SignalContainerCrash, "NotReady", "容器未就绪"},
 		{SignalContainerCrash, ReasonPodTerminating, "容器异常（Pod 正在被删除）"},
 		{SignalNotReady, ReasonPodTerminating, "容器未就绪（Pod 正在被删除）"},
 		{SignalNotReady, "", "容器未就绪"},

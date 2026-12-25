@@ -24,6 +24,7 @@ export type IncidentSignal =
   /** 服务自己上报的运行时异常（协程、堆、连接池占满） */
   | "runtime"
   | "request_drop" // 请求比平时少很多；reason 见语言文件 usualReasons
+  | "request_volume" // 每秒请求数和平时不一样
   /** Job 判定失败；reason 为 K8s 的失败原因（BackoffLimitExceeded、DeadlineExceeded …） */
   | "job_failed"
   | "rollout_stuck" // 一次发布过了期限还没完成；reason 见语言文件 rolloutReasons
@@ -91,6 +92,8 @@ export interface WorseThanUsual {
   days: number;
   earlier: number | null;
   since: string;
+  /** 主要是哪个接口比它自己平时差（占请求几成、现在、它自己平时）；说不出是哪个时没有 */
+  operation?: { name: string; sharePercent: number; now: number; usual: number | null } | null;
 }
 
 /** 成员：与 entities 一一对应，补上当前快照里的状态 */

@@ -54,9 +54,9 @@ export const notifyEn: typeof notifyZh = {
     cogroup_cert_expiring: "Certificates of {count} domains expire soon ({targets})",
     cogroup_condition: "{count} objects crossed alert condition “{condition}” at the same time ({targets})",
     cogroup_replicas: "{count} Pods hit the same problem one after another: {problem} ({targets})",
-    cogroup_node: "Node {node} is not ready or restarted: {count} incidents in one group ({targets})",
-    cogroup_platform: "Node {node}: {problem}; {count} incidents in one group ({targets})",
-    cogroup_release: "{count} services in one release have problems: {app}, commit {revision} ({targets})",
+    cogroup_node: "Node {node}: not ready or rebooted; {count} objects in trouble, the node included ({targets})",
+    cogroup_platform: "Node {node}: {problem}; {count} objects in trouble, the node included ({targets})",
+    cogroup_release: "{count} services broke after the release of {app} ({revision}): {targets}",
   },
   titlePlanSuffix: " · plan ({change} · {target})",
   errorKinds: {

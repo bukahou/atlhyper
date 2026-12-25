@@ -1,7 +1,6 @@
 package aiops
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -27,8 +26,26 @@ func TestWorseThanUsual_Words(t *testing.T) {
 		}
 	}
 	u := &WorseThanUsual{Unit: UsualMs, Now: num(480), SameTime: num(240), Days: 7, Since: since}
-	if got := u.LastingWordsIn(wording.Of(wording.Chinese), since.Add(25*time.Minute+40*time.Second), time.Time{}); !strings.HasSuffix(got, "；已经 25 分钟，还没好") {
-		t.Errorf("多久了：%s", got)
+	accepted := &WorseThanUsual{Unit: UsualMs, Now: num(900), Accepted: num(300)}
+	quiet := &WorseThanUsual{Unit: UsualPerMinute, Now: num(0), SameTime: num(75), Earlier: num(90)}
+	failing := &WorseThanUsual{Unit: UsualPercent, Now: num(12), SameTime: num(0.3), Earlier: num(0.2), Operation: &WorseOperation{Name: "GET /cart", SharePercent: 8, Now: 41, Usual: num(0.1)}}
+	fresh := &WorseThanUsual{Unit: UsualMs, Now: num(900), Operation: &WorseOperation{Name: "GET /new", Now: 1400}}
+	c := wording.Of(wording.Chinese)
+	for _, x := range []struct{ got, want string }{
+		{u.BriefIn(c), "P95 480 毫秒，平时最多 240 毫秒"},
+		{accepted.BriefIn(c), "P95 900 毫秒，认作新的平时的是 300 毫秒"},
+		{quiet.BriefIn(c), "一个请求都没有，平时每分钟至少 75 个"},
+		{failing.BriefIn(c), "错误率 12%，平时最多 0.3%"},
+		{failing.OperationIn(c), "主要是接口 GET /cart：现在 41%，平时 0.1%"},
+		{fresh.OperationIn(c), "主要是接口 GET /new：现在 1400 毫秒，以前没见过这个接口"},
+		{fresh.BriefIn(c), "P95 900 毫秒"},
+		{u.OperationIn(c), ""},
+		{u.UsualIn(c), "前 7 天这个时候最高 240 毫秒"},
+		{accepted.UsualIn(c), ""},
+	} {
+		if x.got != x.want {
+			t.Errorf("写成「%s」，应是「%s」", x.got, x.want)
+		}
 	}
 	back := ParseWorseThanUsual(u.JSON())
 	if back == nil || *back.Now != 480 || back.Earlier != nil || !back.Since.Equal(since) {

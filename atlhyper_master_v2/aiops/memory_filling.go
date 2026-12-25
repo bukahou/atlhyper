@@ -116,6 +116,15 @@ func (m MemoryFilling) WordsIn(c *wording.Copy) string {
 		"perHour", mebibytes(m.PerHourBytes), "since", m.Since.Format(wording.ShortTime), "full", fullWords(c, m.FullFrom, m.FullTo), "pods", pods)
 }
 
+// SoonIn 还有多久到上限：「内存大约 5 小时后到上限（现在 452Mi，上限 512Mi），先重启能顶一阵」；按到得早的那个时刻算
+func (m MemoryFilling) SoonIn(c *wording.Copy, at time.Time) string {
+	when := c.Now.MemoryAny
+	if left := m.FullFrom.Sub(at); left > 90*time.Minute {
+		when = wording.Fill(c.Now.MemoryHours, "n", int(math.Round(left.Hours())))
+	}
+	return wording.Fill(c.Now.MemorySoon, "time", when, "now", mebibytes(m.NowBytes), "limit", mebibytes(m.LimitBytes))
+}
+
 // fullWords 大约什么时候到上限：同一天的后一个时刻只写钟点，时区只写一次
 func fullWords(c *wording.Copy, from, to time.Time) string {
 	last := to.Format("15:04 MST")

@@ -28,7 +28,7 @@ func TestCoGroupPlatform_OneMessage(t *testing.T) {
 	h.advance(time.Second)
 	h.advance(groupWait)
 	messages := h.wantSent(1)
-	if got := messages[0].subject; !strings.Contains(got, "节点 node-a Pod 网络不通（节点本身是通的，上面的 Pod 连不上）：3 起事件归成一组") || strings.Contains(got, "重启") {
+	if got := messages[0].subject; !strings.Contains(got, "节点 node-a Pod 网络不通（节点本身是通的，上面的 Pod 连不上），连同它一共 3 个对象出了问题") || strings.Contains(got, "重启") {
 		t.Errorf("标题：%s", got)
 	}
 	d := h.deliveries(alert.CoGroupFingerprint("inc-node"))

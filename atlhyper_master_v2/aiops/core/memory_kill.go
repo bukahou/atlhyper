@@ -173,7 +173,7 @@ func latestMemoryKill(snap *cluster.ClusterSnapshot, pods map[string]bool) (last
 			count[p.Summary.Name], killed[p.Summary.Name+"/"+c.Name] = true, at
 			back = back && c.State == "running" && c.Ready
 			if last == nil || at.After(last.At) {
-				last = &aiops.MemoryKill{Pod: p.Summary.Name, Container: c.Name, Limit: c.Limits["memory"], At: at}
+				last = &aiops.MemoryKill{Pod: p.Summary.Name, Container: c.Name, Limit: c.Limits["memory"], At: at, Restarts: int(c.RestartCount)}
 			}
 		}
 	}

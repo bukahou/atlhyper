@@ -43,6 +43,8 @@ type RiskSignal struct {
 	NoPods *NoPods `json:"-"`
 	// Memory 「内存快到上限」的几个数与曲线；别的信号为 nil
 	Memory *MemoryFilling `json:"-"`
+	// Level 现在多少、平时多少（错误率、延迟、请求数、错误日志）；写不出数的信号为 nil
+	Level *SignalLevel `json:"-"`
 }
 
 // ForModel 这条信号交给模型的原文（没有单独的写法时就是 Detail）

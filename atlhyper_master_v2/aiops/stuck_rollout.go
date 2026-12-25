@@ -52,11 +52,11 @@ func (s StuckRollout) WordsIn(c *wording.Copy, at time.Time) string {
 	if s.Container != "" {
 		why = wording.Fill(t.RolloutContainerStop, "container", s.Container, "why", why)
 	}
-	return wording.Fill(t.RolloutStuck, "span", spanWords(c, at.Sub(s.Since)), "serving", serving, "why", why)
+	return wording.Fill(t.RolloutStuck, "span", SpanWordsIn(c, at.Sub(s.Since)), "serving", serving, "why", why)
 }
 
-// spanWords 多久：两小时以内写分钟，两天以内写小时，再久写天
-func spanWords(c *wording.Copy, d time.Duration) string {
+// SpanWordsIn 多久：两小时以内写分钟，两天以内写小时，再久写天
+func SpanWordsIn(c *wording.Copy, d time.Duration) string {
 	switch {
 	case d < 2*time.Hour:
 		return wording.Fill(c.Summary.SpanMinutes, "n", int(d.Minutes()))

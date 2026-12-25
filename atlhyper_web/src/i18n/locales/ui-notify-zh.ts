@@ -210,9 +210,9 @@ export const notifyZh = {
     cogroup_cert_expiring: "{count} 个域名的证书同时快到期（{targets}）",
     cogroup_condition: "{count} 个对象同时触发告警条件「{condition}」（{targets}）",
     cogroup_replicas: "{count} 个 Pod 先后出同样的问题：{problem}（{targets}）",
-    cogroup_node: "节点 {node} 不就绪或重启：{count} 起事件归成一组（{targets}）",
-    cogroup_platform: "节点 {node} {problem}：{count} 起事件归成一组（{targets}）",
-    cogroup_release: "同一次发布的 {count} 个服务出了问题：{app}，提交 {revision}（{targets}）",
+    cogroup_node: "节点 {node} 不就绪或重启过，连同它一共 {count} 个对象出了问题（{targets}）",
+    cogroup_platform: "节点 {node} {problem}，连同它一共 {count} 个对象出了问题（{targets}）",
+    cogroup_release: "发布 {app}（{revision}）之后 {count} 个服务出了问题（{targets}）",
   } as Record<string, string>,
   // 方案结果等说明类记录在标题后加的一段（同一起事件几份方案的结果分得开）
   titlePlanSuffix: " · 方案（{change} · {target}）",

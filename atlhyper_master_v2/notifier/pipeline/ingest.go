@@ -93,9 +93,7 @@ func (p *AlertPipeline) updateFiring(state *alertState, incoming alert.Alert, no
 		state.wantKind = alert.KindFiring
 	case raised:
 		incoming.Kind = alert.KindEscalated
-		if !state.announced() { // 还没告诉过人（归在源头下面时压着的）：第一条要说出了什么事，不只说变重了
-			incoming.SayProblemOf(previous)
-		}
+		incoming.SinceTold(previous, state.announced())
 		state.wantKind = alert.KindEscalated
 	default:
 		incoming.Kind = previous.Kind // 同样的事再报一次：只刷新内容
@@ -131,6 +129,7 @@ func (p *AlertPipeline) applyResolved(state *alertState, incoming alert.Alert, n
 		}
 		state.alert.Details = merged
 	}
+	state.alert.SayLasted()
 	state.wantKind = ""
 
 	// 安静结束（并不是真的恢复），或这次持续从没通知过人：不发恢复通知

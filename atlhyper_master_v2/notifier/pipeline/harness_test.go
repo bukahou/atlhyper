@@ -299,7 +299,7 @@ func incidentAlert(id, clusterID string, severity alert.Severity) alert.Alert {
 	return alert.Alert{
 		Fingerprint: alert.IncidentFingerprint(id), Source: alert.SourceIncident, ClusterID: clusterID,
 		Severity: severity, Status: alert.StatusFiring, Kind: alert.KindFiring,
-		Title: subject + " 风险异常", Summary: "风险持续偏高，已升级为事件",
+		Title: subject + " 风险异常", Summary: "容器反复被终止，现在接不了请求",
 		Labels:  map[string]string{alert.LabelNamespace: "shop", alert.LabelSubject: subject, alert.LabelSubjectType: "deployment"},
 		Details: map[string]string{alert.DetailIncidentID: id},
 	}

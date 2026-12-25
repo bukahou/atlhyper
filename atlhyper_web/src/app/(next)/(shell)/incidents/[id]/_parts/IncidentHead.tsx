@@ -7,7 +7,7 @@ import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { incidentTones } from "@/lib/incident/expected";
 import { spanLine } from "@/lib/incident/page";
-import { signalReasonText } from "@/lib/incident/view-format";
+import { saysNotReady, signalLabel, signalReasonText } from "@/lib/incident/view-format";
 import { setAskDraft } from "@/ui/ask/pending";
 import type { IncidentSignal } from "@/types/incident-view";
 import { AskButton } from "@/ui/ask/AskButton";
@@ -26,7 +26,7 @@ export function IncidentHead({ x, now }: { x: IncidentDetail; now: Date }) {
   const reason = x.verdict.reason;
   // 告警条件的「原因」就是它盯的指标，单说指标名；别的信号写信号名与原因
   const why = signal && reason ? signalReasonText(signal, reason, reasonTexts) : "";
-  const problem = signal === "alert_condition" && why ? why : signal ? [t.aiops.detail.signalName[signal] ?? signal, why].filter(Boolean).join(" · ") : "";
+  const problem = signal === "alert_condition" && why ? why : signal ? [signalLabel(signal, reason, t.aiops.detail.signalName), saysNotReady(signal, reason) ? "" : why].filter(Boolean).join(" · ") : "";
   const line = [s.subjectType[x.subjectType] ?? x.subjectType, x.subjectNamespace, problem, spanLine(x, t.ui.incidentPage.span, s.duration, now)];
   return (
     <header className="ph c12">

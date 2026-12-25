@@ -27,10 +27,22 @@ func DescribeEntityIn(c *wording.Copy, entityKey string) string {
 	if !ok {
 		label = typ
 	}
+	if typ == logsType { // 整个集群只有一份，名字（global）没有意义
+		return label
+	}
 	if ns == "" {
 		return label + " " + name
 	}
 	return label + " " + ns + "/" + name
+}
+
+// logsType 集群错误日志在实体键里的类型
+const logsType = "logs"
+
+// IsClusterLogs 主体是不是整个集群的错误日志
+func IsClusterLogs(subjectKey string) bool {
+	_, typ, _ := SplitEntityKey(subjectKey)
+	return typ == logsType
 }
 
 // metricLabel 统计指标的叫法（确定性异常的类别在 signalCategory）

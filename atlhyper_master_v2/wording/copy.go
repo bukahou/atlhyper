@@ -13,6 +13,7 @@ type Copy struct {
 	Memory  MemoryCopy
 	NoPods  NoPodsCopy
 	Clock   ClockCopy
+	Now     NowCopy
 }
 
 // Words 反复出现的叫法：代码值 → 说法
@@ -39,7 +40,7 @@ type Words struct {
 	AfterRollbackElse string
 	AfterRollbackNo   string            // {why}
 	OverdueCause      map[string]string // 原来算哪一种计划内：{label}
-	OverdueReasons    map[string]string // 为什么转成正常故障
+	OverdueReasons    map[string]string // 为什么转成正常故障：{cause}
 	ConditionValues   map[string]string // 按单位写一个值：{v}
 	ListSeparator     string
 	ClauseSeparator   string
@@ -49,12 +50,9 @@ type Words struct {
 type SummaryCopy struct {
 	Joined string // {first} {rest}：先写什么问题，再接一句
 
-	RiskStayedHigh   string // {peak}
-	SeverityRaised   string // {severity}
-	SeverityWithRisk string // {severity} {peak}
-	Recurred         string // {n}
-	Flapping         string // {n}
-	Reoccurring      string // {n} {rest}
+	Recurred    string // {what}
+	Flapping    string // {n} {what}
+	Reoccurring string // {n} {rest}
 
 	// 比平时差：现在多少、平时多少、已经多久
 	WorseNow      map[string]string // 按单位写现在的数：{v}
@@ -67,7 +65,6 @@ type SummaryCopy struct {
 	WorseEarlier  string            // {v}
 	WorseSep      string
 	WorseAccepted string // {v}：平时说的是人认下的水平
-	WorseLasting  string // {worse} {span}
 	AsOfThen      string // {what} {at}：隔了一阵子才说的，里面的数是那时候的
 
 	// 内存撑满
@@ -90,10 +87,7 @@ type SummaryCopy struct {
 	SpanDays             string
 
 	// 计划内的中断转成正常故障
-	OverdueNotBack  string
-	OverdueOther    string
-	OverdueWhy      string // {head} {cause} {why}
-	OverdueNoWhy    string // {head} {cause}
+	OverdueWhy      string // {sentence}：给模型的时间线
 	OverdueThenWhat string // {overdue} {what}
 
 	// 告警条件与自带检测
@@ -101,12 +95,11 @@ type SummaryCopy struct {
 	ConditionAbove     string // {threshold}
 	ConditionBelow     string // {threshold}
 	ConditionFor       string // {n} 分钟，接在 ConditionCrossed 后面
-	ConditionCleared   string // {name}
+	ConditionCleared   string // {name} {span}
 	CertExpiring       string // {host} {n}
 	CertRenewed        string // {host}
 	ProbeFailing       string // {host} {n}
-	ProbeOpensAgain    string // {host}
-	RiskCleared        string
+	ProbeOpensAgain    string // {host} {span}
 	SubjectGone        string
 	NextIncidentOpened string
 	ClosedQuietly      string
@@ -120,12 +113,12 @@ type SummaryCopy struct {
 	TelemetryBack        string
 
 	// 一组合成的那一条
-	GroupPlatform  string // {node} {targets} {n}
-	GroupNode      string // {node} {targets} {n}
-	GroupRelease   string // {app} {revision} {targets} {n}
-	GroupReplicas  string // {targets} {n}
-	GroupSameTime  string // {targets} {n}
-	GroupRecovered string
+	GroupPlatform  string // {targets}
+	GroupNode      string // {targets}
+	GroupRelease   string // {targets}
+	GroupReplicas  string // {targets}
+	GroupSameTime  string // {targets}
+	GroupRecovered string // {span}
 	GroupMoved     string
 }
 
@@ -140,7 +133,7 @@ type TitleCopy struct {
 	CertExpiring     string // {host}
 	K8sEvent         string // {kind} {resource} {reason}
 	GroupPlatform    string // {node} {problem} {n}
-	GroupNode        string // {node} {n}
+	GroupNode        string // {node} {problem} {n}
 	GroupRelease     string // {app} {revision} {n}
 	GroupReplicas    string // {problem} {n}
 	GroupUnreachable string // {n}
@@ -150,7 +143,9 @@ type TitleCopy struct {
 
 // MessageCopy 一条消息的外形：标题行、逐行的名字、链接、时长
 type MessageCopy struct {
-	GroupTitle string // {cluster} {n} {severity}
+	GroupTitle     string // {cluster} {first} {n}：几件合成一条的，写第一件的事与另有几件
+	RecoveredTitle string // {cluster} {first} {n}：几件都是恢复的
+	Recovered      string // 恢复的那一条开头写它，不写严重度
 	// LinkedRoot 接在一句话后面：这一起归在哪个还没通知过的源头下 {root}
 	LinkedRoot string
 	Kinds      map[string]string
@@ -183,7 +178,7 @@ type MessageCopy struct {
 
 // Labels 消息里逐行字段的名字
 type Labels struct {
-	Kind, Subject, RootCause, Members, PeakRisk, Duration, Recurrence, Occurrences24h, Reoccurrences       string
+	Kind, Subject, RootCause, More, UsualFrom, Duration, Recurrence, Occurrences24h, Reoccurrences         string
 	LastHeartbeat, TelemetryBlind, TelemetryLook, EventReason, EventCount, ProbeFailures, ProbeError       string
 	CertDaysLeft, CertNotAfter, GroupTargets, StartedAt, Impact, ImpactOutcome, Note, Plan, PlanTarget, At string
 }

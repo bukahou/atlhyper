@@ -43,7 +43,7 @@ func TestIncidentAlert_ExpectedOverdue(t *testing.T) {
 	if !ok || a.Status != alert.StatusFiring || a.Kind != alert.KindFiring {
 		t.Fatalf("当新告警发：%v %+v", ok, a)
 	}
-	for _, want := range []string{"计划内的中断到点没恢复，转成正常故障", "正在发布 api", "shop.example.com"} {
+	for _, want := range []string{"从外面打不开，连着", "发布 api 完成 2 分钟了还没好", "shop.example.com"} {
 		if !strings.Contains(a.Summary, want) {
 			t.Errorf("正文要有「%s」：%s", want, a.Summary)
 		}

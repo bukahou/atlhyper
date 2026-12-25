@@ -34,6 +34,9 @@ func ProblemOf(risk *aiops.SubjectRisk) *aiops.IncidentProblem {
 			break
 		}
 	}
+	if problem.Usual == nil && problem.Memory == nil {
+		problem.Level = levelOf(risk, problem.Signal)
+	}
 	switch problem.Signal {
 	case aiops.SignalRolloutStuck:
 		problem.Rollout = signalWith(risk, func(s aiops.RiskSignal) *aiops.StuckRollout { return s.Rollout })
@@ -41,6 +44,27 @@ func ProblemOf(risk *aiops.SubjectRisk) *aiops.IncidentProblem {
 		problem.NoPods = signalWith(risk, func(s aiops.RiskSignal) *aiops.NoPods { return s.NoPods })
 	}
 	return problem
+}
+
+// levelOf 主体里属于这一类的信号现在的数：知道平时多少的优先，其余取分数最高的
+func levelOf(risk *aiops.SubjectRisk, signal string) *aiops.SignalLevel {
+	var best *aiops.SignalLevel
+	var score float64
+	for _, member := range risk.Members {
+		if member == nil {
+			continue
+		}
+		for _, s := range member.Signals {
+			if s.Level == nil || SignalOf(s.Metric) != signal {
+				continue
+			}
+			knows, known := s.Level.Usual != nil, best != nil && best.Usual != nil
+			if best == nil || knows && !known || knows == known && s.Score > score {
+				best, score = s.Level, s.Score
+			}
+		}
+	}
+	return best
 }
 
 // signalWith 主体的信号里第一条带着这份数的；都没有为 nil

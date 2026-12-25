@@ -33,16 +33,16 @@ func TestCoGroupNode_OneMessage(t *testing.T) {
 	h.advance(time.Second)
 	h.advance(groupWait)
 	messages := h.wantSent(1)
-	if !strings.Contains(messages[0].subject, "节点 node-a 不就绪或重启：3 起事件归成一组") {
+	if !strings.Contains(messages[0].subject, "节点 node-a 不就绪或重启过，连同它一共 3 个对象出了问题") {
 		t.Errorf("节点组的标题：%+v", messages[0])
 	}
 	// 落库再读回之后，同一条用英文写：对象按实体键写成英文，不从中文原文里取
 	stored := alertFromRow(h.storedAlert(alert.CoGroupFingerprint("inc-node")))
 	english := wording.Of(wording.English)
-	if got := stored.TitleText(english); got != "Node node-a is not ready or restarted: 3 incidents in one group" {
+	if got := stored.TitleText(english); got != "Node node-a: not ready or rebooted; 3 objects in trouble, the node included" {
 		t.Errorf("英文的标题：%s", got)
 	}
-	if got := stored.SummaryText(english); got != "Incidents on node node-a while it was not ready or restarting: Deployment shop/inc-a, Deployment shop/inc-b, Node node-a (3 in total, including the node). Only the node’s incident is investigated automatically" {
+	if got := stored.SummaryText(english); got != "Deployment shop/inc-a, Deployment shop/inc-b, Node node-a" {
 		t.Errorf("英文的那一句：%s", got)
 	}
 	d := h.deliveries(alert.CoGroupFingerprint("inc-node"))
