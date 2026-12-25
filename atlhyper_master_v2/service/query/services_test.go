@@ -2,6 +2,7 @@ package query
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -181,5 +182,26 @@ func TestServiceListView_UntracedMergedByWorkload(t *testing.T) {
 	}
 	if got[1].Name != "lonely" || got[1].AlsoServices == nil || len(got[1].AlsoServices) != 0 {
 		t.Errorf("认不出工作负载的照旧一行：%+v", got[1])
+	}
+}
+
+// 有一起没好的事件、眼下的风险分却不高的：不写成正常；风险分已经说得出变慢的照旧；没有事件的不受影响
+func TestServiceList_OpenIncidentIsNotOK(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "cart", Namespace: "shop", RPS: 9}, {Name: "checkout", Namespace: "shop", RPS: 1}, {Name: "web", Namespace: "shop", RPS: 5}}}}
+	risks := map[string]*aiops.EntityRisk{}
+	for name, level := range map[string]string{"cart": "healthy", "checkout": "healthy", "web": "high"} {
+		r := &aiops.EntityRisk{EntityKey: "shop/service/" + name, EntityType: "service", Namespace: "shop", Name: name, RiskLevel: level, Signals: []aiops.RiskSignal{{Metric: aiops.MetricAPMHighP99Latency}}}
+		risks[r.EntityKey] = r
+	}
+	got := map[string]model.ViewStatus{}
+	order := []string{}
+	for _, x := range serviceListView(snap, risks, incidentRoots{{id: "inc-9", namespace: "shop", service: "checkout"}, {id: "inc-8", namespace: "shop", service: "web"}}, nil).Items {
+		got[x.Name], order = x.Status, append(order, x.Name)
+	}
+	if got["checkout"] != (model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceOpenIncident}) || got["web"].Code != model.ServiceSlow || got["cart"].Code != model.ServiceOK {
+		t.Errorf("%+v", got)
+	}
+	if !slices.Equal(order, []string{"web", "checkout", "cart"}) {
+		t.Errorf("还没好的排在正常的前面：%v", order)
 	}
 }

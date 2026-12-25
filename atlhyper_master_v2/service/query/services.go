@@ -81,7 +81,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		target := serviceresolve.Of(snap).ResolveServiceEnv(a.Namespace, a.Name, &a.Environment)
 		row := serviceRow(a.Namespace, a.Name, a, series[a.Ref()], servicePods(target.Pods), risk)
 		row.K8s = serviceK8sRef(target)
-		r := ranked{row: row}
+		r := ranked{row: withIncident(row, roots.idOf(snap, a.Namespace, a.Name, &a.Environment))}
 		if risk != nil {
 			r.risk = risk.RFinal
 		}
@@ -117,7 +117,6 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	ids := make([]model.ServiceIdentity, len(rows))
 	for i := range rows {
 		out.Items[i] = rows[i].row
-		out.Items[i].IncidentID = roots.idOf(snap, rows[i].row.Namespace, rows[i].row.Name, rowEnv(rows[i].row))
 		ids[i] = model.ServiceIdentity{Name: rows[i].row.Name, Namespace: rows[i].row.Namespace, Environment: rows[i].row.Environment}
 	}
 	for i, by := range model.DistinguishSameNames(ids) {
