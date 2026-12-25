@@ -23,6 +23,17 @@ type episode struct {
 	// accepted 人把这一段认作了新的平时；beyond 比认下的还差很多的那一段（accepted.go）
 	accepted *acceptedLevel
 	beyond   *episode
+	// relapse 好了之后又过线的那一段，照新的一样要够久、够数才算又差了；again 上一次又差了是从什么时候起（零 = 没有过）
+	relapse *episode
+	again   time.Time
+}
+
+// begun 报出来的这一段从什么时候起：好过又差的，从又差的时候起
+func (e *episode) begun() time.Time {
+	if !e.again.IsZero() {
+		return e.again
+	}
+	return e.since
 }
 
 // step 走一步；e 为 nil 时没有在变差。返回 nil = 好了或不算
@@ -69,13 +80,19 @@ func (e *episode) step(v verdict, now time.Time) *episode {
 		e.near = now
 	case !near:
 		e.near = time.Time{}
-		e.quiet = e.quiet && !v.worse
+	}
+	if e.quiet {
+		if e.relapse = e.relapse.step(v, now); e.relapse != nil && e.relapse.confirmed {
+			e.again, e.quiet, e.relapse = e.relapse.since, false, nil
+		}
 	}
 	if !e.near.IsZero() {
 		if now.Sub(e.near) >= forgetAfter {
 			return nil
 		}
-		e.quiet = e.quiet || now.Sub(e.near) >= settledFor
+		if now.Sub(e.near) >= settledFor {
+			e.quiet = true
+		}
 	}
 	return e
 }

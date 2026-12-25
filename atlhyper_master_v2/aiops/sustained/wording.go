@@ -31,14 +31,14 @@ func describe(f *Finding) {
 
 // finding 一段写成要报的样子
 func (t *track) finding(kind Kind, e *episode) Finding {
-	f := Finding{Service: t.key, Entity: t.entity, Kind: kind, Since: e.since, Held: e.held || e.easing, Risk: riskFloor, Usual: e.last.usual}
+	f := Finding{Service: t.key, Entity: t.entity, Kind: kind, Since: e.begun(), Held: e.held || e.easing, Risk: riskFloor, Usual: e.last.usual}
 	if len(t.ring) > 0 {
 		f.P99Ms = t.ring[len(t.ring)-1].p99
 	}
 	if e.last.ok {
 		f.Risk = min(riskTop, riskFloor+(riskTop-riskFloor)*max(e.last.times-1, 0)/3)
 	}
-	f.Usual.Unit, f.Usual.Since = unitOfKind[kind], e.since // 重启后还没重新判过的没有数，只说从什么时候起
+	f.Usual.Unit, f.Usual.Since = unitOfKind[kind], e.begun() // 重启后还没重新判过的没有数，只说从什么时候起
 	if kind == KindErrors && f.Usual.Now != nil && *f.Usual.Now >= ManyErrorsPercent {
 		f.Risk = riskHigh
 	}

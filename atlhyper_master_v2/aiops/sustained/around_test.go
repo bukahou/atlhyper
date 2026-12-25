@@ -26,6 +26,7 @@ type steadyWorld struct {
 	at        time.Time
 	around    Around
 	also      func(otel *cluster.OTelSnapshot) // 每份快照另外带上的
+	found     []Finding                        // 最后一轮报的
 }
 
 func newSteadyWorld(names ...string) *steadyWorld {
@@ -82,6 +83,7 @@ func (w *steadyWorld) pass(d time.Duration) map[string][]Kind {
 		}
 		found = w.tracker.Observe(Round{ClusterID: "east", At: w.at, OTel: otel, Around: w.around})
 	}
+	w.found = found
 	out := map[string][]Kind{}
 	for _, f := range found {
 		id, _ := aiops.ParseServiceKey(f.Entity)
