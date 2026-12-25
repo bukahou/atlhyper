@@ -36,6 +36,8 @@ type NowCopy struct {
 	MemoryKilledMany string // {limit} {n} {now}
 	MemoryLook       string
 	Unknown          string            // {overdue}
+	DataBack         string            // {what} {since}：说过 Unknown 之后数据回来，还坏着
+	DataBackBlind    string            // {from} {to}：接在后面，看不到的那一段
 	Planned          map[string]string // 原来算哪一种计划内：{label}，后面接为什么转成故障
 	NotFrom          string            // {root}：归在它下面，但不是它带的
 	NoOwnSignal      string            // 自己没有异常，是依赖的对象带的
@@ -89,6 +91,8 @@ var zhNow = NowCopy{
 	MemoryKilledMany: "内存到了上限 {limit}，反复被系统终止，已经重启 {n} 次，{now}",
 	MemoryLook:       "先看它的内存曲线：一路涨上去的多半是漏，突然冲高的看那一刻在处理什么",
 	Unknown:          "读不到数据，不知道好没好；{overdue}",
+	DataBack:         "数据回来了，还没好：{what}；从 {since} 坏到现在",
+	DataBackBlind:    "，{from} 到 {to} 读不到数据",
 	NoOwnSignal:      "它自己没有异常，是它依赖的对象出了问题",
 	NotFrom:          "它自己又坏了，不是 {root} 带的",
 	Planned:          map[string]string{"window": "维护时段「{label}」", "cordon": "节点 {label} 封锁下线", "rollout": "发布 {label}"},
@@ -142,6 +146,8 @@ var jaNow = NowCopy{
 	MemoryKilledMany: "メモリが上限 {limit} に達し、強制終了を繰り返しています（再起動 {n} 回）。{now}",
 	MemoryLook:       "まずメモリの推移を確認してください：上がり続けていればリークの可能性が高く、急に跳ね上がっていればその時点の処理を調べます",
 	Unknown:          "データを読めず、直ったか分かりません。{overdue}",
+	DataBack:         "データが戻りましたが、まだ直っていません：{what}。{since} から続いています",
+	DataBackBlind:    "（{from} から {to} まではデータを読めませんでした）",
 	NoOwnSignal:      "この対象自体に異常はなく、依存先に問題があります",
 	NotFrom:          "別の問題です。{root} が原因ではありません",
 	Planned:          map[string]string{"window": "メンテナンス時間帯「{label}」", "cordon": "ノード {label} の計画停止", "rollout": "{label} のリリース"},
@@ -195,6 +201,8 @@ var enNow = NowCopy{
 	MemoryKilledMany: "Memory hit its limit of {limit} and it keeps getting killed, {n} restarts so far. {now}",
 	MemoryLook:       "Look at its memory curve first: a steady climb is usually a leak; after a sudden spike, check what it was handling at that moment",
 	Unknown:          "No data, so it’s unclear whether it is fixed; {overdue}",
+	DataBack:         "Data is back and it’s still not fixed: {what}; bad since {since}",
+	DataBackBlind:    ", no data from {from} to {to}",
 	NoOwnSignal:      "Nothing wrong with the object itself; something it depends on has a problem",
 	NotFrom:          "a separate problem, not caused by {root}",
 	Planned:          map[string]string{"window": "the maintenance window “{label}”", "cordon": "maintenance on node {label}", "rollout": "the release of {label}"},

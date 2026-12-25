@@ -4640,7 +4640,7 @@ export interface components {
                 /** @enum {string} */
                 status: "pending" | "success" | "failed" | "abandoned" | "no-receiver";
                 /** @enum {string} */
-                errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "receiver_deleted" | "receiver_disabled" | "render_failed" | "not_routed" | "below_min_severity" | "silenced" | "source_disabled" | "resolved_disabled" | "outdated";
+                errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "receiver_deleted" | "receiver_disabled" | "render_failed" | "not_routed" | "below_min_severity" | "silenced" | "source_disabled" | "resolved_disabled" | "outdated" | "plan_settled";
             } | null;
         };
         NotifyDeliveryList: {
@@ -4688,7 +4688,7 @@ export interface components {
              * @description 对应的变化；repeat = 重复提醒；reoccurring = 恢复后不久又触发（这一轮反复的第 2 次起，至多每隔一段发一条）；其余是事件处理过程中的说明
              * @enum {string}
              */
-            kind: "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "repeat" | "reoccurring" | "owner_claimed" | "owner_handed_off" | "owner_released" | "plan_auto_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_rollback_not_recovered" | "plan_rollback_unjudged";
+            kind: "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "repeat" | "reoccurring" | "owner_claimed" | "owner_handed_off" | "owner_released" | "plan_auto_executed" | "plan_waiting" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "plan_rollback_not_recovered" | "plan_rollback_unjudged";
             /** @enum {string} */
             status: "pending" | "success" | "failed" | "abandoned" | "no-receiver";
             attempts: number;
@@ -4698,7 +4698,7 @@ export interface components {
              * @description 失败的类别，页面按它写成话；没有失败为空串
              * @enum {string}
              */
-            errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "receiver_deleted" | "receiver_disabled" | "render_failed" | "not_routed" | "below_min_severity" | "silenced" | "source_disabled" | "resolved_disabled" | "outdated";
+            errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "receiver_deleted" | "receiver_disabled" | "render_failed" | "not_routed" | "below_min_severity" | "silenced" | "source_disabled" | "resolved_disabled" | "outdated" | "plan_settled";
             /** @description 对应的事件；不是事件的告警为空串 */
             incidentId: string;
             /** @description kind = reoccurring 时这一轮反复的第几次（与发出去的消息同一个数）；其余种类与改版前的记录为 null */
@@ -7751,10 +7751,10 @@ export interface components {
             seconds: number;
         };
         /**
-         * @description baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
+         * @description baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期；plan_waiting 方案等你批准（不是检测，是一样能关的通知：建好了方案、要人批准才能动手时说一声）
          * @enum {string}
          */
-        DetectorKey: "baseline" | "sustained" | "container" | "memory_filling" | "rollout_stuck" | "job_failed" | "agent_offline" | "telemetry_gap" | "platform_health" | "probe_unreachable" | "cert_expiring";
+        DetectorKey: "baseline" | "sustained" | "container" | "memory_filling" | "rollout_stuck" | "job_failed" | "agent_offline" | "telemetry_gap" | "platform_health" | "probe_unreachable" | "cert_expiring" | "plan_waiting";
         /** @description 怎么判断（只读），每项只填自己用到的 */
         DetectorParams: {
             /** @description 和平时比：偏离超过几倍标准差 */

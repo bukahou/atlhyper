@@ -36,5 +36,6 @@ export const MOCK_DETECTORS: DetectorList = {
     },
     { key: "probe_unreachable", enabled: true, opens: "incident", params: { failAfter: 3, probeIntervalSeconds: 30, recoverSeconds: 600 } },
     { key: "cert_expiring", enabled: true, opens: "incident", params: { certWarnDays: 7, certRenewLookbackDays: 3 } },
+    { key: "plan_waiting", enabled: true, opens: "alert", params: {} },
   ],
 };

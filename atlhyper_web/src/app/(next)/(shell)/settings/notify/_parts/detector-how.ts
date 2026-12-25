@@ -85,5 +85,7 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
       return fill(b.how.probe_unreachable, { n: p.failAfter ?? 0, d: span(p.probeIntervalSeconds ?? 0), r: span(p.recoverSeconds ?? 0) });
     case "cert_expiring":
       return fill(b.how.cert_expiring, { days: p.certWarnDays ?? 0, lookback: p.certRenewLookbackDays ?? 0 });
+    case "plan_waiting":
+      return b.how.plan_waiting;
   }
 }

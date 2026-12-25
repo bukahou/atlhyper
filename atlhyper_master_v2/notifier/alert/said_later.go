@@ -24,6 +24,11 @@ func (f *SummaryFacts) asOf(now time.Time, ongoing bool) *SummaryFacts {
 	}
 	said := *f
 	said.Inner = f.Inner.asOf(now, ongoing)
+	for _, at := range []*time.Time{&said.Since, &said.BlindFrom, &said.BlindTo} {
+		if !at.IsZero() {
+			*at = at.In(now.Location())
+		}
+	}
 	if f.MemoryKill != nil {
 		kill := *f.MemoryKill
 		kill.At = kill.At.In(now.Location())

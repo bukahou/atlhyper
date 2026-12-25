@@ -69,6 +69,7 @@ func (p *AlertPipeline) restoreFromStore() {
 		batch.items = append(batch.items, item)
 	}
 
+	p.restorePlansWaiting()
 	p.deferOverdueBatches(now)
 	if len(p.alerts) > 0 || len(p.batches) > 0 {
 		log.Info("已从库里恢复通知状态", "firingAlerts", len(p.alerts), "unfinishedBatches", len(p.batches))

@@ -15,6 +15,7 @@ const (
 	SummaryEscalated      SummaryCode = "escalated"       // 出事了：Problem（可为空）、MemoryKill
 	SummaryMemoryKill     SummaryCode = "memory_kill"     // 容器内存撑满被终止：MemoryKill
 	SummaryOverdue        SummaryCode = "overdue"         // 计划内的中断转成正常故障：Overdue，与 Condition / Detector / Problem 之一
+	SummaryStillDown      SummaryCode = "still_down"      // 说过「不知道好没好」之后数据回来、还坏着：Since、BlindFrom、BlindTo，与现在出了什么事（同 escalated、condition、detector）
 	SummaryCondition      SummaryCode = "condition"       // 告警条件过线：Condition
 	SummaryDetector       SummaryCode = "detector"        // 自带检测过线：Detector
 	SummarySeverityRaised SummaryCode = "severity_raised" // 更重了：From、Severity，与现在出了什么事（同 escalated、condition、detector）
@@ -67,6 +68,9 @@ type SummaryFacts struct {
 	Condition  *aiops.ConditionTrigger      `json:"condition,omitempty"`
 	Detector   *aiops.DetectorTrigger       `json:"detector,omitempty"`
 	Overdue    *aiops.ExpectedOverdueDetail `json:"overdue,omitempty"`
+	Since      time.Time                    `json:"since,omitzero"`     // 从什么时候坏到现在
+	BlindFrom  time.Time                    `json:"blindFrom,omitzero"` // 读不到数据的那一段；不知道从什么时候起的为零
+	BlindTo    time.Time                    `json:"blindTo,omitzero"`
 	NewUsual   *aiops.NewUsualDetail        `json:"newUsual,omitempty"`
 	MemoryEnd  *aiops.MemoryEnd             `json:"memoryEnd,omitempty"`
 	Group      *GroupFacts                  `json:"group,omitempty"`

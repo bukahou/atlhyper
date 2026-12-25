@@ -47,6 +47,8 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		return f.now(c)
 	case SummaryOverdue:
 		return f.overdue(c)
+	case SummaryStillDown:
+		return f.stillDown(c)
 	case SummarySeverityRaised:
 		return f.raised(c)
 	case SummaryRecurred:

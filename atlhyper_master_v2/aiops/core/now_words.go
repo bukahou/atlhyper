@@ -16,7 +16,7 @@ const loggedServices = 3
 // opensOrWorsens 这次变化说的是坏了、又坏了、更坏了：要写现在怎样
 func opensOrWorsens(kind aiops.TransitionKind) bool {
 	switch kind {
-	case aiops.TransitionCreated, aiops.TransitionRecurred, aiops.TransitionSeverityRaised, aiops.TransitionEscalated, aiops.TransitionExpectedOverdue:
+	case aiops.TransitionCreated, aiops.TransitionRecurred, aiops.TransitionSeverityRaised, aiops.TransitionEscalated, aiops.TransitionExpectedOverdue, aiops.TransitionStillDown:
 		return true
 	}
 	return false

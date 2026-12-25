@@ -234,9 +234,12 @@ func (p *AlertPipeline) sortedFingerprints() []string {
 }
 
 // sortedGroupKeys 全部分组的键，先按集群、再按规则
-func (p *AlertPipeline) sortedGroupKeys() []groupKey {
-	keys := make([]groupKey, 0, len(p.groups))
-	for key := range p.groups {
+func (p *AlertPipeline) sortedGroupKeys() []groupKey { return sortedGroups(p.groups) }
+
+// sortedGroups 分组的键，先按集群、再按规则
+func sortedGroups[G any](groups map[groupKey]G) []groupKey {
+	keys := make([]groupKey, 0, len(groups))
+	for key := range groups {
 		keys = append(keys, key)
 	}
 	sort.Slice(keys, func(i, j int) bool {

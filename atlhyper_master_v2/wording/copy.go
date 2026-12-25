@@ -181,6 +181,7 @@ type Labels struct {
 	Kind, Subject, RootCause, More, UsualFrom, Duration, Recurrence, Occurrences24h, Reoccurrences         string
 	LastHeartbeat, TelemetryBlind, TelemetryLook, EventReason, EventCount, ProbeFailures, ProbeError       string
 	CertDaysLeft, CertNotAfter, GroupTargets, StartedAt, Impact, ImpactOutcome, Note, Plan, PlanTarget, At string
+	PlanDoes, PlanFor, PlanUntil                                                                           string // 在等批准的方案：要改什么、为了哪件事、多久作废
 }
 
 // NoticeCopy 说明（认领、转交、放手、方案的结果）的一句话
@@ -198,6 +199,8 @@ type NoticeCopy struct {
 	Claimed   string // {actor}
 	HandedOff string // {actor} {to}
 	Released  string // {actor}
+
+	Waiting PlanWaitingCopy // 有方案在等人批准
 
 	PlanAuto            string            // {plan}
 	PlanAutoCapture     string            // {plan}

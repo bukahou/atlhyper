@@ -18,7 +18,11 @@ import (
 
 // RenderNotice 把一条说明渲染成发给某类接收人的一条消息：[集群] 主体 · 一句话，下面是逐行的字段与事件链接
 func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now time.Time) (*channel.Message, error) {
-	tmpl, ok := r.templates["single_"+receiverType]
+	layout := "single"
+	if len(n.Waiting) > 1 {
+		layout = "group" // 几份方案在等批准：逐份列出
+	}
+	tmpl, ok := r.templates[layout+"_"+receiverType]
 	if !ok {
 		return nil, fmt.Errorf("没有适用于接收人类型 %q 的模板", receiverType)
 	}
@@ -51,6 +55,9 @@ func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now t
 		Title:     escape(fmt.Sprintf("[%s] %s · %s", n.ClusterID, head, NoticeSentence(c, n))),
 		Items:     []itemView{{Fields: fields, Link: r.incidentLinkByID(n.IncidentID)}},
 		LinkLabel: c.Message.LinkLabel, LinkText: c.Message.LinkText,
+	}
+	if len(n.Waiting) > 0 { // 第一行就说有方案在等批准，要改哪个对象在那句话里
+		view.Title, view.Items = escape(fmt.Sprintf("[%s] %s", n.ClusterID, NoticeSentence(c, n))), r.planWaitingItems(c, n, now, escape)
 	}
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, view); err != nil {
@@ -100,6 +107,8 @@ func noticeSentence(c *wording.Copy, n *alert.Notice) string {
 		return wording.Fill(t.HandedOff, "actor", actor, "to", n.Detail(alert.NoticeDetailTo))
 	case aiops.ActivityReleased:
 		return wording.Fill(t.Released, "actor", actor)
+	case aiops.ActivityPlanWaiting:
+		return plansWaitingSentence(c, n)
 	case aiops.ActivityPlanAuto:
 		if n.Detail(alert.NoticeDetailPlanChange) == model.ChangeCaptureProfile {
 			return wording.Fill(t.PlanAutoCapture, "plan", plan)

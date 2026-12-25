@@ -157,10 +157,14 @@ func NoticeTitleParams(base map[string]string, n Notice) map[string]string {
 	for k, v := range base {
 		out[k] = v
 	}
-	if change := n.Detail(NoticeDetailPlanChange); change != "" {
+	change, target := n.Detail(NoticeDetailPlanChange), n.Detail(NoticeDetailPlanTarget)
+	if len(n.Waiting) == 1 { // 几份合成一条的写不下，只写是哪起事件
+		change, target = n.Waiting[0].Kind, n.Waiting[0].Target
+	}
+	if change != "" {
 		out["planChange"] = change
 	}
-	if target := n.Detail(NoticeDetailPlanTarget); target != "" {
+	if target != "" {
 		out["planTarget"] = incidentTitleParams(target)["target"]
 	}
 	return out

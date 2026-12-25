@@ -27,6 +27,8 @@ const (
 	DetectorCertExpiring DetectorKey = "cert_expiring"
 	// DetectorPlatformHealth 集群底层：节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常（经 AIOps 引擎，开在节点等对象上）
 	DetectorPlatformHealth DetectorKey = "platform_health"
+	// DetectorPlanWaiting 方案等你批准：建好了方案、要人批准才能动手（不是检测，只是一样能关的通知；通知模块在管道里判）
+	DetectorPlanWaiting DetectorKey = "plan_waiting"
 )
 
 // detectorLabels 各项的叫法（给模型读的上下文、发出的消息用）；与前端设置页的叫法一致
@@ -42,6 +44,7 @@ var detectorLabels = map[DetectorKey]string{
 	DetectorProbeUnreachable: "从外面打不开",
 	DetectorCertExpiring:     "证书快到期",
 	DetectorPlatformHealth:   "集群底层",
+	DetectorPlanWaiting:      "方案等你批准",
 }
 
 // DetectorLabel 一项自带检测的叫法；没登记的原样
@@ -53,7 +56,7 @@ func DetectorLabel(key string) string {
 }
 
 // DetectorKeys 页面上的顺序
-var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring}
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring, DetectorPlanWaiting}
 
 // Detector 一项自带检测：开没开、怎么判（参数只读）
 type Detector struct {
@@ -69,10 +72,10 @@ const (
 	DetectorOpensAlert    = "alert"    // 只发告警
 )
 
-// DetectorOpens 每项过线后做什么：Agent 失联、监控数据断了只发告警（不是业务故障，在通知模块里判），其余开事件
+// DetectorOpens 每项过线后做什么：Agent 失联、监控数据断了、方案等你批准只发通知（不是业务故障，在通知模块里判），其余开事件
 // （和平时比、持续变差、容器出问题、内存快到上限、发布卡住、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期经告警条件模块的自带条件）
 func DetectorOpens(key DetectorKey) string {
-	if key == DetectorAgentOffline || key == DetectorTelemetryGap {
+	if key == DetectorAgentOffline || key == DetectorTelemetryGap || key == DetectorPlanWaiting {
 		return DetectorOpensAlert
 	}
 	return DetectorOpensIncident

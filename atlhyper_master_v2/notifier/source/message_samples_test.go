@@ -1,6 +1,7 @@
 package source
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -77,6 +78,20 @@ func messageSamples(at time.Time) []sample {
 	often, inner := again, *again.SummaryFacts
 	often.Kind = alert.KindReoccurring
 	often.Say(alert.SummaryFacts{Code: alert.SummaryReoccurring, Count: 3, Inner: &inner})
+	// 维护时段到点了读不到数据，过了一阵数据回来还坏着
+	stillDown := func(at time.Time, change func(t *aiops.IncidentTransition)) alert.Alert {
+		unsure := fired(func(t *aiops.IncidentTransition) {
+			change(t)
+			t.Kind, t.EpisodeStartedAt, t.BlindFrom = aiops.TransitionExpectedOverdue, at.Add(-50*time.Minute), at.Add(-35*time.Minute)
+			t.Overdue = &aiops.ExpectedOverdueDetail{Kind: aiops.ExpectedKindWindow, Label: "upgrade", Reason: aiops.OverdueCannotTell}
+		})
+		back := fired(func(t *aiops.IncidentTransition) {
+			change(t)
+			t.Kind, t.EpisodeStartedAt = aiops.TransitionStillDown, at.Add(-50*time.Minute)
+		})
+		back.SayStillDown(unsure, at)
+		return back
+	}
 	failing := func(op *aiops.WorseOperation) alert.Alert {
 		return fired(func(t *aiops.IncidentTransition) {
 			t.SubjectKey, t.RootCause = "shop/service/checkout", "shop/service/checkout"
@@ -126,6 +141,10 @@ func messageSamples(at time.Time) []sample {
 			t.Kind, t.Severity, t.Detector.Value = aiops.TransitionExpectedOverdue, "critical", 0
 			t.Overdue = &aiops.ExpectedOverdueDetail{Kind: aiops.ExpectedKindRollout, Label: "web", Reason: aiops.OverdueCannotTell}
 		}))},
+		{name: "数据回来了还坏着，入口", item: item(stillDown(at, detector))},
+		{name: "数据回来了还坏着，工作负载", item: item(stillDown(at, func(t *aiops.IncidentTransition) {
+			t.Severity, t.Serving = "critical", &aiops.WorkloadReplicas{Desired: 2}
+		}))},
 		{name: "几件合成一条", item: item(failing(nil)), more: []template.Item{item(resolved), item(unreachable)}},
 		{name: "几件都好了", item: item(resolved), more: []template.Item{item(resolved)}},
 		{name: "备份失败", item: item(fired(func(t *aiops.IncidentTransition) {
@@ -142,7 +161,39 @@ func messageSamples(at time.Time) []sample {
 		}))},
 		{name: "转交", notice: &handed},
 		{name: "方案失败", notice: &plan},
+		{name: "有一个方案等你批准", notice: waitingNotice(at, &open, 1)},
+		{name: "有几个方案等你批准", notice: waitingNotice(at, &open, 6)},
 	}
+}
+
+// waitingNotice 调查 about 那一起时给出的前 n 份方案在等批准：六种改动各一份
+func waitingNotice(at time.Time, about *alert.Alert, n int) *alert.Notice {
+	deployment := model.PlanTarget{Kind: "Deployment", Namespace: "shop", Name: "checkout"}
+	replicas := int32(4)
+	changes := []model.PlanChange{
+		{Kind: model.ChangeRollbackImage, Target: deployment, Container: "app", Image: "registry.example.com/shop/checkout:1.4.1"},
+		{Kind: model.ChangeScale, Target: deployment, Replicas: &replicas},
+		{Kind: model.ChangeUpdateImage, Target: deployment, Container: "app", Image: "mirror.example.com/shop/checkout:1.4.3"},
+		{Kind: model.ChangeRestart, Target: model.PlanTarget{Kind: "Deployment", Namespace: "shop", Name: "cart"}},
+		{Kind: model.ChangeSetResources, Target: deployment, Container: "app", Requests: map[string]string{"cpu": "200m"}, Limits: map[string]string{"memory": "1Gi"}},
+		{Kind: model.ChangeCaptureProfile, Target: deployment, Service: "checkout"},
+	}
+	activity := aiops.IncidentActivity{Kind: aiops.ActivityPlanWaiting, IncidentID: "inc-1", At: at}
+	for i, change := range changes[:n] {
+		raw, _ := json.Marshal(change)
+		w := aiops.WaitingPlan{ID: fmt.Sprintf("plan-%d", i), IncidentID: "inc-1", ForIncident: "inc-1", Title: "checkout", Target: change.EntityKey(), Kind: change.Kind, Change: string(raw),
+			Superseded: change.Kind != model.ChangeCaptureProfile}
+		if change.Kind == model.ChangeCaptureProfile {
+			w.Title = ""
+		}
+		if change.Kind == model.ChangeUpdateImage {
+			w.Repository = &aiops.PlanRepository{From: "registry.example.com/shop/checkout", To: "mirror.example.com/shop/checkout"}
+		}
+		activity.Waiting = append(activity.Waiting, w)
+	}
+	notice := ActivityNotice(activity)
+	notice.ClusterID, notice.Subject, notice.About = "prod", "shop/deployment/checkout", map[string]*alert.Alert{"inc-1": about}
+	return &notice
 }
 
 // 常见的几种通知，中日英各写一遍：与存着的样子逐字相同（改了文案用 -update-samples 重写，看过差别再提交）；

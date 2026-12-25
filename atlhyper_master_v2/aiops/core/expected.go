@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"sort"
 	"sync"
 	"time"
 
@@ -26,6 +25,7 @@ type expectedIncident struct {
 	closable, otherSignal bool
 	// recovered 已进入恢复观察：同一对象之后另开的正常故障与它无关
 	recovered bool
+	seenAt    time.Time // 最后一次复查时还看得到它断没断；没有为零
 }
 
 // expectedIncidents 事件号 → 计划内的事件；自带锁，拿着它的锁时不调别的模块
@@ -34,6 +34,8 @@ type expectedIncidents struct {
 
 	mu     sync.Mutex
 	active map[string]*expectedIncident
+	// blind 转成正常故障时读不到数据、之后还没确认好没好的几起（见 still_down.go）
+	blind map[string]blindIncident
 }
 
 func (x *expectedIncidents) put(incidentID string, inc *expectedIncident) {
@@ -130,6 +132,7 @@ func (e *engine) ReviewInterruption(ctx context.Context, incidentID string, q ai
 		return aiops.InterruptionReview{Verdict: aiops.InterruptionOverdue, Reason: aiops.OverdueCannotTell}
 	}
 	q.OtherSignal = inc.otherSignal
+	e.expected.saw(incidentID, q)
 	r := e.expected.judge.Review(ctx, inc.interruption, q)
 	e.expected.reviewed(incidentID, r)
 	if r.Updated != nil && r.Verdict != aiops.InterruptionOverdue {
@@ -167,11 +170,13 @@ func (e *engine) trackExpected(t *aiops.IncidentTransition) {
 	case aiops.TransitionExpectedOverdue:
 		if inc, ok := e.expected.of(t.IncidentID); ok && t.Overdue != nil {
 			t.Overdue.Kind, t.Overdue.Label = inc.interruption.Kind, inc.interruption.Label
+			e.expected.noteBlind(t, inc)
 		}
 		t.Expected = nil
 		e.expected.remove(t.IncidentID)
 	default:
 		t.Expected = nil
+		e.expected.settleBlind(t)
 		if inc, ok := e.expected.of(t.IncidentID); ok {
 			t.Expected = &inc.interruption
 		}
@@ -187,6 +192,7 @@ func (e *engine) trackExpected(t *aiops.IncidentTransition) {
 // restoreExpected 启动时把没关闭、没转过的计划内事件放回登记
 func (e *engine) restoreExpected(inc *aiops.Incident) {
 	if !inc.IsExpected() {
+		e.expected.restoreBlind(inc)
 		return
 	}
 	x := inc.Expected
@@ -219,14 +225,10 @@ func detectedSignal(subjectKey string, risk *aiops.SubjectRisk) aiops.Interrupti
 
 // reviewExpectedDetected 每轮评估之后复查风险状态机开的计划内事件：来源说该转的（到点没恢复……）转成正常故障
 func (e *engine) reviewExpectedDetected(clusterID string, risks map[string]*aiops.SubjectRisk) {
+	e.confirmStillDown(clusterID, risks)
 	open := e.expected.detectedIn(clusterID)
-	ids := make([]string, 0, len(open))
-	for id := range open {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
 	closable := false
-	for _, id := range ids {
+	for _, id := range sortedIDs(open) {
 		subject := open[id]
 		entry := e.sm.GetEntry(clusterID, subject)
 		if entry == nil || entry.IncidentID != id {
@@ -234,18 +236,14 @@ func (e *engine) reviewExpectedDetected(clusterID string, risks map[string]*aiop
 		}
 		risk := risks[subject]
 		// 工作负载一律按「不可用」交代（已经回落的这一轮没有信号可看）；又出了别的信号另外记（NoteOtherSignal）
-		q := aiops.InterruptionQuery{ClusterID: clusterID, Subject: subject, Signal: aiops.SignalAnyOther, State: aiops.InterruptionDown, Now: e.sm.Now()}
+		q := aiops.InterruptionQuery{ClusterID: clusterID, Subject: subject, Signal: aiops.SignalAnyOther, State: e.detectedState(entry, risk), Now: e.sm.Now()}
 		if isWorkloadSubject(subject) {
 			q.Signal = aiops.SignalUnavailable
 		}
 		if entry.EpisodeStartedAt != 0 {
 			q.BrokeAt = time.Unix(entry.EpisodeStartedAt, 0)
 		}
-		if _, _, clearing := e.sm.ClearingOf(clusterID, subject, id); clearing || entry.CurrentState == aiops.StateRecovery {
-			q.State = aiops.InterruptionUp
-		} else if risk == nil {
-			q.State = aiops.InterruptionUnknown
-		} else if _, other := availabilitySignals(risk); other {
+		if _, other := availabilitySignals(risk); other && q.State == aiops.InterruptionDown {
 			e.NoteOtherSignal(id)
 		}
 		r := e.ReviewInterruption(e.bgCtx, id, q)

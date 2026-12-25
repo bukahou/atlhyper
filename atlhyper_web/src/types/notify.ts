@@ -81,6 +81,7 @@ type NotifyNoticeKind =
   | "owner_handed_off"
   | "owner_released"
   | "plan_auto_executed"
+  | "plan_waiting"
   | "plan_succeeded"
   | "plan_failed"
   | "plan_rolled_back"

@@ -35,6 +35,8 @@ func (s *PlanService) proposeAll(ctx context.Context, clusterID, incidentID stri
 		return nil // 1 档：只调查，建议留在报告里
 	}
 	auto := 0 // 这份报告已经自己执行了几条
+	var built []*model.ActionPlan
+	defer func() { s.sayWaiting(ctx, incidentID, built) }()
 	for _, p := range proposals {
 		if p.Change == nil {
 			continue
@@ -56,6 +58,7 @@ func (s *PlanService) proposeAll(ctx context.Context, clusterID, incidentID stri
 			log.Warn("分析建议没能建成方案，跳过这一条", "incident", incidentID, "title", p.Title, "kind", p.Change.Kind, "target", p.Change.EntityKey(), "err", err)
 			continue
 		}
+		built = append(built, created)
 		// 调副本数而对象归 HPA 管：执行了也会被改回，白名单里的也不自动执行（不占这份报告的名额）；
 		// 自动执行要的几项没齐、被只拦自动执行的几道拦下（auto_guard.go）的同样不占名额。
 		// 白名单里的没有自动执行，一律把原因记进事件时间线（不发通知）

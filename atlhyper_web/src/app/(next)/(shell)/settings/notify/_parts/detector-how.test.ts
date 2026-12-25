@@ -105,6 +105,12 @@ describe("detectorHow", () => {
     expect(detectorHow(d, uiZh.notify)).toContain("数据连着来满 5 分钟才算恢复");
   });
 
+  it("方案等你批准：没有参数，写明什么时候说、哪一档才会有", () => {
+    const d: Detector = { key: "plan_waiting", enabled: true, opens: "alert", params: {} };
+    expect(detectorHow(d, uiZh.notify)).toContain("要人批准才能动手");
+    expect(detectorHow(d, uiZh.notify)).toContain("「批准后动手」以上才会有方案");
+  });
+
   it("集群底层：几轮、两条磁盘的线都从后端给的参数来", () => {
     const d: Detector = {
       key: "platform_health",

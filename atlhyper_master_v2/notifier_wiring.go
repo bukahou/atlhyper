@@ -36,6 +36,7 @@ func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine,
 		Clocks:                 clocks,
 		TraceShare:             traces,
 		TelemetryGapEnabled:    func() bool { return detectors.Enabled(model.DetectorTelemetryGap) },
+		PlanWaitingEnabled:     func() bool { return detectors.Enabled(model.DetectorPlanWaiting) },
 		K8sEventCheckInterval:  cfg.EventAlert.CheckInterval,
 	}
 }

@@ -404,7 +404,7 @@ func (s *PlanService) ProposeProfile(ctx context.Context, clusterID, incidentID 
 	}
 	if policy.AutoApproves(created.Change) {
 		s.autoApprove(ctx, created)
-		return s.Get(ctx, created.ID)
 	}
-	return created, nil
+	s.sayWaiting(ctx, incidentID, []*model.ActionPlan{created})
+	return s.Get(ctx, created.ID)
 }

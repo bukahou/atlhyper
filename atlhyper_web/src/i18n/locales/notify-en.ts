@@ -15,6 +15,7 @@ export const enNotifications: NotificationsTranslations = {
     owner_handed_off: "Handed off",
     owner_released: "Released",
     plan_auto_executed: "Plan ran automatically",
+    plan_waiting: "Plan waiting for approval",
     plan_succeeded: "Plan met the criteria",
     plan_failed: "Plan failed",
     plan_rolled_back: "Plan reverted",

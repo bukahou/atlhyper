@@ -77,6 +77,7 @@ export const notifyEn: typeof notifyZh = {
     source_disabled: "This kind of notification was turned off before the retry",
     resolved_disabled: "Recovery messages were turned off before the retry",
     outdated: "The Master was down for a long time, and by then this was over",
+    plan_settled: "While it waited to be sent, the plan was approved or lapsed, or the incident recovered",
   },
   showError: "Original error",
   showMessage: "What was sent",

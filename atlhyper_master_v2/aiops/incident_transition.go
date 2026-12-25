@@ -47,6 +47,9 @@ const (
 	TransitionSeverityCapped TransitionKind = "severity_capped"
 	// TransitionExpectedOverdue 计划内的中断转成正常故障（原因在 Overdue）：状态不变，从这时起通知、调查、统计都按正常故障
 	TransitionExpectedOverdue TransitionKind = "expected_overdue"
+	// TransitionStillDown 因为读不到数据、不知道好没好而转成正常故障之后，数据回来、确认还坏着：状态不变，每起只发一次；
+	// 不落库，只告诉订阅者（通知）
+	TransitionStillDown TransitionKind = "still_down"
 	// TransitionNewUsual 「持续变差」一直没回来，人认作了新的平时：就此关闭，不是恢复（谁认的、认的是哪几项在 NewUsual）
 	TransitionNewUsual TransitionKind = "new_usual"
 )
@@ -109,6 +112,8 @@ type IncidentTransition struct {
 	Expected *ExpectedInterruption
 	// Overdue expected_overdue：原来算哪一种计划内、为什么转；其余变化为 nil
 	Overdue *ExpectedOverdueDetail
+	// BlindFrom expected_overdue（读不到数据的那一种）：从什么时候起看不到它好没好；不知道、其余变化为零
+	BlindFrom time.Time `json:",omitzero"`
 	// NewUsual new_usual：谁认的、认的是哪几项；其余变化为 nil
 	NewUsual *NewUsualDetail `json:",omitempty"`
 	At       time.Time
