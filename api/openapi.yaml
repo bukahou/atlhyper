@@ -24791,6 +24791,7 @@ components:
       - map.ok
       - map.calls_failing
       - map.entries_over_target
+      - map.affected
       - map.busiest
       - services.none
       - map.none

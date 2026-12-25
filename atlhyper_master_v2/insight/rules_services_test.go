@@ -158,6 +158,20 @@ func TestMapInsight_DatabaseTroubleIsAboutCalls(t *testing.T) {
 	}
 }
 
+// 图上有受波及（黄色）的方块时，不说「都正常」：服务页同一刻把它算在不正常里
+func TestMapInsight_AffectedIsNotAllFine(t *testing.T) {
+	g := mapInsight(&model.ServiceMapView{
+		Nodes: []model.ServiceMapNode{
+			{ID: "shop/web", Kind: "service", Name: "web", Namespace: "shop", Status: model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceAffected}},
+			{ID: "shop/checkout", Kind: "service", Name: "checkout", Namespace: "shop", Status: stOK},
+		},
+		Edges: []model.ServiceMapEdge{{Source: "shop/web", Target: "shop/checkout", RPS: 5, Tone: model.ToneOK}},
+	})
+	if g.Headline.Code != CodeMapAffected || g.Tone != model.ToneWarn || g.Headline.Params["count"] != 1 || g.Headline.Params["first"] != "web" {
+		t.Errorf("%s %+v", g.Tone, g.Headline)
+	}
+}
+
 func TestServicesAndMapInsight_NoData(t *testing.T) {
 	if got := servicesInsight(&model.ServiceListView{Items: []model.ServiceRow{}}); got.Headline.Code != CodeServicesNone || got.Tone != model.ToneUnknown {
 		t.Errorf("没有链路数据时不说「都正常」：%+v", got)

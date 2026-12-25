@@ -112,6 +112,7 @@ export const insightJa: typeof insightZh = {
     "map.ok": "{calls} 本の呼び出しはすべて正常です。",
     "map.calls_failing": "サービス自体に問題はありませんが、{count} 本の呼び出しで失敗が多めです。まず {source} → {target} を確認してください。",
     "map.entries_over_target": "{count} 個の入口が SLO 目標を超えています。まず {first} を確認してください。",
+    "map.affected": "サービス自体にも呼び出しにも問題はありませんが、{count} 個のサービスが依存先の影響を受けています。まず {first} を確認してください。",
     "map.busiest": "最も呼び出しが多いのは {source} → {target}（{rps}）です。",
     "services.none": "この {span}にサーバー側のトレースデータがないため、各サービスの状況を判断できません。",
     "map.none": "この {span}にトポロジーのデータがないため、呼び出し関係を描けません。",

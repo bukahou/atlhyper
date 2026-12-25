@@ -112,6 +112,7 @@ export const insightEn: typeof insightZh = {
     "map.ok": "All {calls} {calls|call path is|call paths are} fine.",
     "map.calls_failing": "No service has a problem of its own, but {count} call {count|path fails|paths fail} too often. Start with {source} → {target}.",
     "map.entries_over_target": "{count} public {count|domain misses its|domains miss their} SLO target. Start with {first}.",
+    "map.affected": "No service or call has a problem of its own, but {count} {count|service is|services are} affected by a dependency. Start with {first}.",
     "map.busiest": "The busiest call is {source} → {target} ({rps}).",
     "services.none": "No server traces in the selected range ({span}), so there is nothing to say about services.",
     "map.none": "No topology data in the selected range ({span}), so the map can’t be drawn.",
