@@ -5,6 +5,7 @@
  * 同一对象上一起事件留下、没有自动改回的改动另列一块，点得到上一起。方案没读到时写没取到，不当成没有。
  * 方案与指令历史同一条权限（commands.read），没有调查权限的人也看得到方案；一份都没有时不出这一块
  */
+import { useState } from "react";
 import Link from "next/link";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ActionPlan, PlanListing as Listing } from "@/api/plans";
@@ -16,14 +17,23 @@ import { Card } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { PLANS_ANCHOR } from "./TodoCard";
 
-/** 等批准、在执行、待核实的整张展开；已经有结果的收成一行 */
+/** 等批准、在执行、待核实的整张展开；打开页面时就已经有结果的收成一行 */
 const needsEyes = (p: ActionPlan) => p.needsVerification !== "" || ["proposed", "executing", "watching", "rolling_back"].includes(p.status);
+
+/** 这次打开页面期间见过还没完的方案：看着它出结果、刚写完核实，都不在眼前收起来 */
+function useKeptOpen(plans: ActionPlan[]) {
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
+  const fresh = plans.filter((p) => needsEyes(p) && !seen.has(p.id));
+  if (fresh.length > 0) setSeen(new Set([...seen, ...fresh.map((p) => p.id)]));
+  return (p: ActionPlan) => needsEyes(p) || seen.has(p.id);
+}
 
 export function PlansCard({ query, recovered }: { query: UseQueryResult<Listing>; recovered: boolean }) {
   const { t } = useI18n();
   const n = t.ui.incidentPage.next;
   const s = t.ui.incidents.plans;
   const listing = query.data;
+  const open = useKeptOpen(listing?.plans ?? []);
   const omitted = listing?.finishedOmitted ?? 0;
   const leftover = listing?.leftover ?? [];
   const shown = query.isError || (listing?.plans.length ?? 0) > 0;
@@ -37,8 +47,8 @@ export function PlansCard({ query, recovered }: { query: UseQueryResult<Listing>
           <QueryBlock query={query} requireCluster>
             {(d) => (
               <>
-                <PlanList plans={d.plans.filter(needsEyes)} />
-                {d.plans.filter((p) => !needsEyes(p)).map((p) => (
+                <PlanList plans={d.plans.filter(open)} />
+                {d.plans.filter((p) => !open(p)).map((p) => (
                   <details key={p.id} className="g-plan-done">
                     <summary>
                       {p.title || t.ui.incidentPage.next.plans} <small>{s.status[p.status] ?? p.status}</small>
