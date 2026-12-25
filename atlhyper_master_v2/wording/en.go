@@ -14,7 +14,7 @@ var english = Copy{
 			"container_crash": "Container crash", "workload_unavailable": "Workload unavailable", "k8s_event": "Kubernetes event", "restarts": "Unusual restarts",
 			"not_ready": "Container not ready", "resource": "Unusual resource usage", "node_pressure": "Node pressure", "apm_errors": "Higher trace error rate",
 			"apm_latency": "Higher trace latency", "log_errors": "Spike in error logs", "request_drop": "Far fewer requests than usual", "alert_condition": "Alert condition",
-			"runtime": "Runtime problem", "job_failed": "Job failed", "rollout_stuck": "Stuck rollout", "node_down": "Node not ready / rebooted",
+			"runtime": "Runtime problem", "job_failed": "Job failed", "rollout_stuck": "Stuck rollout", "memory_filling": "Memory about to reach its limit", "node_down": "Node not ready / rebooted",
 			"pod_network": "Pod network down", "disk_slow": "Very slow disk writes", "etcd": "etcd problem", "cluster_dns": "Cluster DNS problem",
 			"other": "Other unusual metric",
 		},
@@ -109,6 +109,7 @@ var english = Copy{
 		ListSeparator:   ", ",
 		ClauseSeparator: "; ",
 	},
+	Memory: enMemory,
 	Summary: SummaryCopy{
 		Joined: "{first}. {rest}",
 

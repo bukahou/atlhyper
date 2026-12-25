@@ -29,6 +29,8 @@ func SignalOf(metric string) string {
 		return aiops.SignalJobFailed
 	case metric == aiops.MetricRolloutStuck:
 		return aiops.SignalRolloutStuck
+	case metric == aiops.MetricMemoryFilling:
+		return aiops.SignalMemoryFilling
 	case metric == aiops.MetricSustainedRequestDrop:
 		return aiops.SignalRequestDrop
 	case metric == aiops.MetricSustainedErrorLogs:
@@ -134,6 +136,9 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 		if usual := aiops.ParseWorseThanUsual(s.UsualJSON); usual != nil && (e.Usual == nil || usual.Since.Before(e.Usual.Since)) {
 			e.Usual = usual // 同一类里既有「比平时差」又有硬线的：几个数与原因都留着；几个成员都有的取最早开始的
 			g.worse = s.Reason
+		}
+		if memory := aiops.ParseMemoryFilling(s.MemoryJSON); memory != nil {
+			e.Memory = memory
 		}
 		g.members[s.EntityKey] = true
 		e.Hits += s.Hits

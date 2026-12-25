@@ -114,6 +114,8 @@ type AIOpsIncidentSignal struct {
 	ModelDetail string
 	// UsualJSON 「比平时差」的那几个数（aiops.WorseThanUsual 的 JSON）；别的信号与旧记录为空
 	UsualJSON string
+	// MemoryJSON 「内存快到上限」的那几个数与曲线（aiops.MemoryFilling 的 JSON）；别的信号与旧记录为空
+	MemoryJSON string
 }
 
 // AIOpsIncidentLink 拓扑归并：受影响事件归到源头事件。UnlinkedAt 为空表示关联仍有效

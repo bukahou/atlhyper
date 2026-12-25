@@ -30,7 +30,7 @@ func ProblemOf(risk *aiops.SubjectRisk) *aiops.IncidentProblem {
 	problem := &aiops.IncidentProblem{Signal: headline.Signal, Reason: headline.Reason}
 	for _, e := range evidence {
 		if e.Signal == headline.Signal {
-			problem.Usual = e.Usual
+			problem.Usual, problem.Memory = e.Usual, e.Memory
 			break
 		}
 	}

@@ -31,6 +31,7 @@ const (
 	SummaryNextOpened       SummaryCode = "next_opened"
 	SummaryClosed           SummaryCode = "closed"
 	SummaryClosedLost       SummaryCode = "closed_lost"
+	SummaryMemoryEnd        SummaryCode = "memory_end" // 「内存快到上限」是怎么结束的：MemoryEnd
 	SummaryNewUsual         SummaryCode = "new_usual" // 人认作了新的平时：NewUsual、At（认的时刻）
 
 	SummaryAgentOffline    SummaryCode = "agent_offline"
@@ -60,6 +61,7 @@ type SummaryFacts struct {
 	Detector   *aiops.DetectorTrigger       `json:"detector,omitempty"`
 	Overdue    *aiops.ExpectedOverdueDetail `json:"overdue,omitempty"`
 	NewUsual   *aiops.NewUsualDetail        `json:"newUsual,omitempty"`
+	MemoryEnd  *aiops.MemoryEnd             `json:"memoryEnd,omitempty"`
 	Group      *GroupFacts                  `json:"group,omitempty"`
 	Raw        string                       `json:"raw,omitempty"`
 	Inner      *SummaryFacts                `json:"inner,omitempty"`
@@ -167,6 +169,8 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		return wording.Fill(t.Flapping, "n", f.Count)
 	case SummaryReoccurring:
 		return wording.Fill(t.Reoccurring, "n", f.Count, "rest", f.Inner.Text(c))
+	case SummaryMemoryEnd:
+		return f.MemoryEnd.WordsIn(c)
 	case SummaryNewUsual:
 		return wording.Fill(t.NewUsual, "who", f.NewUsual.Actor, "at", f.At.UTC().Format(wording.ShortTime), "levels", aiops.LevelsIn(c, f.NewUsual.Items))
 	case SummaryGroup:
@@ -192,6 +196,9 @@ func (f *SummaryFacts) escalated(c *wording.Copy) string {
 	}
 	if p.Usual != nil {
 		rest = p.Usual.LastingWordsIn(c, f.At, f.numbersAt)
+	}
+	if p.Memory != nil {
+		rest = p.Memory.WordsIn(c)
 	}
 	if f.MemoryKill != nil && p.Reason == aiops.ReasonOOMKilled {
 		rest = f.MemoryKill.WordsIn(c)

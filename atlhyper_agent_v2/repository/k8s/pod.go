@@ -46,6 +46,7 @@ func (r *podRepository) List(ctx context.Context, namespace string, opts model.L
 		if pm, ok := podMetrics[key]; ok {
 			// 汇总所有容器的 CPU 和 Memory
 			pod.Status.CPUUsage, pod.Status.MemoryUsage = aggregateContainerMetrics(pm.Containers)
+			setContainerMemory(pod.Containers, pm.Containers)
 		}
 
 		pods = append(pods, pod)
@@ -78,6 +79,20 @@ func aggregateContainerMetrics(containers []sdk.ContainerMetrics) (string, strin
 		memStr = fmt.Sprintf("%dKi", totalMem/1024)
 	}
 	return cpuStr, memStr
+}
+
+// setContainerMemory 有几个容器的 Pod 各记各的内存：上限是按容器设的，合计看不出是哪一个快满了
+func setContainerMemory(containers []cluster.PodContainerDetail, metrics []sdk.ContainerMetrics) {
+	if len(containers) < 2 {
+		return
+	}
+	for i := range containers {
+		for _, m := range metrics {
+			if m.Name == containers[i].Name {
+				containers[i].MemoryUsage = m.Memory
+			}
+		}
+	}
 }
 
 // Get 获取单个 Pod

@@ -102,6 +102,9 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		if transition.ToState != aiops.StateIncident {
 			return alert.Alert{}, false
 		}
+		if kill := transition.MemoryKill; kill != nil { // 「内存快到上限」之后真的到了：写明是被终止了
+			return openingAlert(transition, policy, alert.KindEscalated, alert.SummaryFacts{Code: alert.SummaryMemoryKill, MemoryKill: kill})
+		}
 		raised := alert.SummaryFacts{Code: alert.SummarySeverityRaised, Severity: incidentSeverity(transition.Severity)}
 		if !severityBased(transition) {
 			raised.PeakRisk = &peakRisk
@@ -135,6 +138,9 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		}
 		if d := transition.Detector; d != nil {
 			return closingAlert(transition, alert.SummaryFacts{Code: alert.SummaryDetectorCleared, Detector: d}, false), true
+		}
+		if end := transition.MemoryEnd; end != nil {
+			return closingAlert(transition, alert.SummaryFacts{Code: alert.SummaryMemoryEnd, MemoryEnd: end}, false), true
 		}
 		return closingAlert(transition, alert.SummaryFacts{Code: alert.SummaryRiskCleared}, false), true
 

@@ -51,6 +51,7 @@ type DB struct {
 
 	AIOpsBaseline AIOpsBaselineRepository
 	AIOpsGraph    AIOpsGraphRepository
+	MemoryTrends  MemoryTrendRepository
 	AIOpsIncident AIOpsIncidentRepository
 	// AIOpsRiskHistory 集群风险分的历史（接口定义见 interfaces_risk_history.go）
 	AIOpsRiskHistory AIOpsRiskHistoryRepository
@@ -148,6 +149,7 @@ type Dialect interface {
 
 	AIOpsBaseline() AIOpsBaselineDialect
 	AIOpsGraph() AIOpsGraphDialect
+	MemoryTrend() MemoryTrendDialect
 	AIOpsIncident() AIOpsIncidentDialect
 	AIOpsRiskHistory() AIOpsRiskHistoryDialect
 	ActionPlan() ActionPlanDialect

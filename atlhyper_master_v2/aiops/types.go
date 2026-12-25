@@ -39,6 +39,8 @@ type RiskSignal struct {
 	Usual *WorseThanUsual `json:"usual,omitempty"`
 	// Rollout 「发布卡住」的几个数；别的信号为 nil
 	Rollout *StuckRollout `json:"-"`
+	// Memory 「内存快到上限」的几个数与曲线；别的信号为 nil
+	Memory *MemoryFilling `json:"-"`
 }
 
 // ForModel 这条信号交给模型的原文（没有单独的写法时就是 Detail）

@@ -16,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/impact"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/aiops/k8sevents"
+	"AtlHyper/atlhyper_master_v2/aiops/memoryfill"
 	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
@@ -36,6 +37,8 @@ type EngineConfig struct {
 	SLORepo      database.SLORepository
 	// NewUsuals 「持续变差」里被人认作新的平时的几项；nil = 不能认
 	NewUsuals database.NewUsualRepository
+	// MemoryTrends 各容器的内存走势落在哪里；nil = 不落库，主控重启后从头看起
+	MemoryTrends database.MemoryTrendRepository
 	// RiskHistoryRepo 集群风险分的历史；为 nil 时不记
 	RiskHistoryRepo database.AIOpsRiskHistoryRepository
 	FlushInterval   time.Duration
@@ -84,6 +87,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		riskRepo:      cfg.RiskHistoryRepo,
 		detectors:     cfg.Detectors,
 		newUsuals:     newUsuals{repo: cfg.NewUsuals},
+		memory:        memoryTrends{tracker: memoryfill.NewTracker(), repo: cfg.MemoryTrends},
 		anomalyCache:  make(map[string][]*aiops.AnomalyResult),
 		coGroups:      cogroup.NewTracker(),
 		impacts:       impact.NewTracker(),

@@ -110,7 +110,7 @@ func (e *engine) memoryKillOf(ctx context.Context, t aiops.IncidentTransition, r
 	}
 	if kill == nil {
 		e.memoryKills.otherNews(t)
-		return nil
+		return e.killedWhileFilling(t, risk)
 	}
 	e.memoryKills.note(t, kill, killed, func(until time.Time) bool { return e.memoryKilledBefore(ctx, t, until) })
 	return kill

@@ -6,7 +6,7 @@ import "AtlHyper/common/norace"
 // 同一套从收快照到通知的路，带竞态的由检测情形里抽的十二个（raceSample）与集群底层、封锁节点那几个走
 var withoutRace = norace.Register(
 	"TestDetectionScenarios", "TestRandomScenarios", "TestRandomScenarios_SameEveryTime", "TestSnapshotFlow_SameAsRecorded", "TestProcessSnapshot_StaysAffordable",
-	"TestMemoryKill_ToldOnce", "TestStuckRollout_Told", "TestTelemetryGapNotice",
+	"TestMemoryKill_ToldOnce", "TestMemoryFilling_Told", "TestStuckRollout_Told", "TestTelemetryGapNotice",
 	"TestSustained_MasterRestartKeepsIncident", "TestSustained_MasterRestartBeforeOpening", "TestSustained_SwitchedOff", "TestSustained_AfterRelease",
 	"TestNewUsual_StaysQuietThenWorseIsTold", "TestNewUsual_BackToNormalThenWorseIsTold", "TestNewUsual_MasterRestartAndUndo", "TestNewUsual_NoRequests", "TestNewUsual_CallersStayQuiet",
 )

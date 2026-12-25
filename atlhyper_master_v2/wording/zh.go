@@ -15,7 +15,7 @@ var chinese = Copy{
 			"container_crash": "容器异常", "workload_unavailable": "工作负载不可用", "k8s_event": "K8s 事件", "restarts": "重启次数异常",
 			"not_ready": "容器未就绪", "resource": "资源使用异常", "node_pressure": "节点压力", "apm_errors": "链路错误率升高",
 			"apm_latency": "链路延迟升高", "log_errors": "错误日志激增", "request_drop": "请求比平时少很多", "alert_condition": "告警条件",
-			"runtime": "运行时异常", "job_failed": "Job 失败", "rollout_stuck": "发布卡住", "node_down": "节点不就绪 / 重启",
+			"runtime": "运行时异常", "job_failed": "Job 失败", "rollout_stuck": "发布卡住", "memory_filling": "内存快到上限", "node_down": "节点不就绪 / 重启",
 			"pod_network": "Pod 网络不通", "disk_slow": "磁盘写入很慢", "etcd": "etcd 不正常", "cluster_dns": "集群 DNS 不正常",
 			"other": "其他指标异常",
 		},
@@ -109,6 +109,7 @@ var chinese = Copy{
 		ListSeparator:   "、",
 		ClauseSeparator: "；",
 	},
+	Memory: zhMemory,
 	Summary: SummaryCopy{
 		Joined: "{first}，{rest}",
 

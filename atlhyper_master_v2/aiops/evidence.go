@@ -135,6 +135,7 @@ var metricSources = map[string]EvidenceSource{
 	"critical_event":           cluster.StaleKindEvents,
 	"job_failed":               cluster.StaleKindJobs,
 	MetricRolloutStuck:         cluster.StaleKindDeployments,
+	MetricMemoryFilling:        cluster.StaleKindPods,
 	"cpu_usage":                cluster.StaleKindNodes,
 	"memory_usage":             cluster.StaleKindNodes,
 	"memory_pressure":          cluster.StaleKindNodes,

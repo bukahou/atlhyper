@@ -71,6 +71,9 @@ type sceneApp struct {
 	rate, slower, fails, logErrors, heap change
 	// oneSlow 其中一个副本慢几倍；usage 每个容器用了多少内存（MiB）；waits 它调用的服务变慢时，它的请求也跟着多等
 	oneSlow, usage change
+	// memory 各容器各自的内存（占上限的比例），up 是这一次起来之后多久；nil = 按 usage、再按 heap，都没有时平着
+	memory func(p *scenePod, up time.Duration, now time.Time) float64
+	limits map[int]string // 各版本的内存上限；没写的 512Mi
 	waits          bool
 
 	// argoApp 由 Argo CD 的哪个应用管；syncedAt 最近一次同步的时刻
@@ -229,7 +232,7 @@ func (w *sceneWorld) addApp(snap *cluster.ClusterSnapshot, a *sceneApp, now time
 		byRev[p.rev] = n
 	}
 	snap.Services = append(snap.Services, cluster.Service{Summary: cluster.ServiceSummary{Namespace: a.ns, Name: a.name, Type: "ClusterIP"}, Selector: labels})
-	template := cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: a.name, Image: a.image(a.rev), Limits: map[string]string{"memory": "512Mi"}}}}
+	template := cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: a.name, Image: a.image(a.rev), Limits: map[string]string{"memory": cmp.Or(a.limits[a.rev], "512Mi")}}}}
 	uid, generation := fmt.Sprintf("00000000-0000-0000-0000-%012d", a.index+1), int64(a.rev+1)
 	if a.daemon {
 		addDaemonSet(snap, a, cluster.DaemonSetStatus{ObservedGeneration: generation, DesiredNumberScheduled: want, CurrentNumberScheduled: total, NumberReady: ready, NumberAvailable: ready,

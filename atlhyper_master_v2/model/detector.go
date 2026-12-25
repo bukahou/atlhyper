@@ -14,6 +14,8 @@ const (
 	DetectorJobFailed DetectorKey = "job_failed"
 	// DetectorRolloutStuck 发布卡住：一次发布过了期限（K8s 的 progressDeadlineSeconds，没写为 10 分钟）还没完成（经 AIOps 引擎，开事件）
 	DetectorRolloutStuck DetectorKey = "rollout_stuck"
+	// DetectorMemoryFilling 内存快到上限：设了内存上限的容器一直在涨，照这样一天之内会到上限（经 AIOps 引擎，开事件）
+	DetectorMemoryFilling DetectorKey = "memory_filling"
 	// DetectorAgentOffline Agent 失联：心跳超过一段时间没更新（通知模块的心跳告警）
 	DetectorAgentOffline DetectorKey = "agent_offline"
 	// DetectorTelemetryGap 监控数据断了：最新一条指标、链路、日志都旧了一段时间，或存监控数据的库查不了（通知模块的告警来源）
@@ -34,6 +36,7 @@ var detectorLabels = map[DetectorKey]string{
 	DetectorContainer:        "容器出问题",
 	DetectorJobFailed:        "Job 失败",
 	DetectorRolloutStuck:     "发布卡住",
+	DetectorMemoryFilling:    "内存快到上限",
 	DetectorAgentOffline:     "Agent 失联",
 	DetectorTelemetryGap:     "监控数据断了",
 	DetectorProbeUnreachable: "从外面打不开",
@@ -50,7 +53,7 @@ func DetectorLabel(key string) string {
 }
 
 // DetectorKeys 页面上的顺序
-var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring}
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring}
 
 // Detector 一项自带检测：开没开、怎么判（参数只读）
 type Detector struct {
@@ -67,7 +70,7 @@ const (
 )
 
 // DetectorOpens 每项过线后做什么：Agent 失联、监控数据断了只发告警（不是业务故障，在通知模块里判），其余开事件
-// （和平时比、持续变差、容器出问题、发布卡住、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期经告警条件模块的自带条件）
+// （和平时比、持续变差、容器出问题、内存快到上限、发布卡住、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期经告警条件模块的自带条件）
 func DetectorOpens(key DetectorKey) string {
 	if key == DetectorAgentOffline || key == DetectorTelemetryGap {
 		return DetectorOpensAlert
@@ -109,6 +112,14 @@ type DetectorParams struct {
 	RecentCrashStableSeconds int `json:"recentCrashStableSeconds,omitempty"`
 	// 这一次崩溃之前这么久里还崩过的（近期第二次起），不提前结束、照旧算满 RecentCrashSeconds
 	RecentCrashRepeatSeconds int `json:"recentCrashRepeatSeconds,omitempty"`
+	// 内存快到上限
+	MemoryAheadSeconds    int `json:"memoryAheadSeconds,omitempty"` // 照现在的样子涨，多久以内会到上限的才说
+	MemoryRiseSeconds     int `json:"memoryRiseSeconds,omitempty"`  // 至少连着涨多久才判
+	MemoryNearPercent     int `json:"memoryNearPercent,omitempty"`  // 用到上限的百分之几以上才说
+	MemoryNewPercent      int `json:"memoryNewPercent,omitempty"`   // 认识它不满 memoryKnownDays 天的，用到百分之几
+	MemoryKnownDays       int `json:"memoryKnownDays,omitempty"`
+	MemoryLongRisePercent int `json:"memoryLongRisePercent,omitempty"` // 整整涨了一天没落回来过的，用到百分之几
+	MemoryUsualDays       int `json:"memoryUsualDays,omitempty"`       // 比最近几天自己停下来过的最高处还高才说
 	// 发布卡住
 	RolloutDeadlineSeconds int `json:"rolloutDeadlineSeconds,omitempty"` // 工作负载没写期限时，多久没有进展算卡住
 	// Job 失败

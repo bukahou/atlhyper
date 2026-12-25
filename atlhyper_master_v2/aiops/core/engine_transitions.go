@@ -49,7 +49,7 @@ func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTran
 // 顺序不能反：订阅者（AI 后台分析、复盘、通知）拿到变化后会回头读这条事件。写库进了重试队列（存储卡住）时，
 // 这次变化排在这些写入后面，写成之后才发；各次变化按发生的先后发出
 func (e *engine) applyTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
-	transition.MemoryKill = e.memoryKillOf(ctx, transition, risk)
+	transition.MemoryKill, transition.MemoryEnd = e.memoryKillOf(ctx, transition, risk), e.memoryEndOf(transition)
 	e.incidentStore.ApplyTransition(ctx, transition, risk)
 	e.recordRecovery(ctx, transition)
 	if transition.Kind == aiops.TransitionSeverityCapped {
