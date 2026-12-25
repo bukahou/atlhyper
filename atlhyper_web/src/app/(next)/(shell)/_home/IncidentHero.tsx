@@ -9,10 +9,9 @@ import type { IncidentChain } from "@/api/aiops";
 import type { OverviewBrief } from "@/api/insight";
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
-import { homeSteps, splitAmount } from "@/lib/incident/home";
+import { homeSteps, nowAmount, splitAmount } from "@/lib/incident/home";
 import { causeText, rowText } from "@/lib/incident/list-row";
 import { marksOnAxis, rowLines } from "@/lib/incident/spread";
-import { amountText } from "@/lib/incident/what";
 import { incidentChainQuery, incidentDetailQuery } from "@/queries/aiops";
 import { plansQuery } from "@/queries/plans";
 import { setAskDraft } from "@/ui/ask/pending";
@@ -126,8 +125,7 @@ function Figure({ chain, brief: b, now }: { chain: IncidentChain; brief: Overvie
   const row = chain.spread.rows[0];
   if (!row) return <div className="empty">{t.ui.glance.spread.empty}</div>;
   const text = lines(row);
-  const n = b.lead?.incident.what?.number;
-  const current = row.shape === "curve" && n && n.now !== null ? amountText(n.unit, n.now, t.ui.what) : "";
+  const current = nowAmount(row, b.lead?.incident.what, t.ui.what);
   const [from, to] = [Date.parse(chain.window.from), Date.parse(chain.window.to)];
   const label = fill(c.figure, { name: row.name, metric: text.sub });
   return (

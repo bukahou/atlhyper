@@ -16,6 +16,12 @@ export function splitAmount(title: string, what: IncidentWhat | null | undefined
   return at < 0 ? [title, "", ""] : [title.slice(0, at), amount, title.slice(at + amount.length)];
 }
 
+/** 图右上角「现在」多少：曲线还坏着才写；已经回到平时的（事件还没关）不写，免得和图对不上 */
+export function nowAmount(row: Pick<IncidentChain["spread"]["rows"][number], "shape" | "to">, what: IncidentWhat | null | undefined, copy: WhatCopy): string {
+  const n = what?.number;
+  return row.shape === "curve" && row.to === null && n && n.now !== null ? amountText(n.unit, n.now, copy) : "";
+}
+
 export interface HomeStep {
   tone: "acc" | "crit" | "warn" | "ok";
   when: string;
@@ -32,12 +38,13 @@ interface StepTexts {
   sub: (row: IncidentChain["spread"]["rows"][number]) => string;
 }
 
-/** 有关的发布 → 源头 → 跟着坏的 → 没受影响的，最多四步；没有的那一步不写。fine 是正常的服务有几个（不知道为 null） */
+/** 变坏之前最近的一次发布 → 源头 → 跟着坏的 → 没受影响的，最多四步；没有的那一步不写。fine 是正常的服务有几个（不知道为 null） */
 export function homeSteps(spread: IncidentChain["spread"], fine: number | null, t: StepTexts): HomeStep[] {
   const c = t.copy;
   const steps: HomeStep[] = [];
-  const release = spread.marks.find((m) => m.kind === "release");
   const source = spread.rows.find((r) => r.role === "source");
+  // 变坏之后才有的发布不是起因，不排在源头前面
+  const release = spread.marks.filter((m) => m.kind === "release" && (!source || Date.parse(m.at) <= Date.parse(source.from))).at(-1);
   const dragged = spread.rows.filter((r) => r.role !== "source");
   if (release) steps.push({ tone: "acc", when: t.at(release.at), title: fill(c.release, { name: release.name }), sub: "" });
   if (source) steps.push({ tone: "crit", when: fill(c.source, { at: t.at(source.from) }), title: fill(c.began, { name: source.name }), sub: t.sub(source) });

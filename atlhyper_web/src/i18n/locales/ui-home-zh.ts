@@ -31,7 +31,7 @@ export const homeZh = {
     figure: "{name} · {metric}",
     others: "同时还有 {n} 件",
     othersMore: "另外还有 {n} 件，去事件页看 →",
-    steps: { release: "发布了 {name}", source: "{at} · 源头", began: "{name} 开始变坏", dragged: "{name} 跟着坏", draggedMore: "{name} 等 {n} 处跟着坏", fine: "没受影响", rest: "其余 {n} 个服务", checked: "{names} 查过，没问题" },
+    steps: { release: "发布了 {name}", source: "{at} · 源头", began: "{name} 开始变坏", dragged: "{name} 跟着坏", draggedMore: "{name} 等 {n} 处跟着坏", fine: "没受影响", rest: "其余 {n} 个服务", checked: "{names} 查过，没有跟着坏" },
     affected: "受影响的服务",
     restFine: "另外 {n} 个都正常 →",
     noneAffected: "没有服务受影响，{n} 个都正常。",

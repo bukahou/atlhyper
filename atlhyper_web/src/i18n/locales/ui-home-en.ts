@@ -33,7 +33,7 @@ export const homeEn: typeof homeZh = {
     figure: "{name} · {metric}",
     others: "{n} more happening at the same time",
     othersMore: "{n} more on the incidents page →",
-    steps: { release: "{name} was released", source: "{at} · source", began: "{name} started failing", dragged: "{name} went bad too", draggedMore: "{name} and others ({n}) went bad too", fine: "Not affected", rest: "The other {n|service|services}", checked: "{names} checked, no problem" },
+    steps: { release: "{name} was released", source: "{at} · source", began: "{name} started failing", dragged: "{name} went bad too", draggedMore: "{name} and others ({n}) went bad too", fine: "Not affected", rest: "The other {n|service|services}", checked: "{names} checked, not affected" },
     affected: "Affected services",
     restFine: "{n} others are fine →",
     noneAffected: "No service is affected; all {n} are fine.",

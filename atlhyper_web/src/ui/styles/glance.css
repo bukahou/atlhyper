@@ -101,8 +101,8 @@ button.g-lane{cursor:pointer} button.g-lane:hover,.g-lane.on{background:var(--ra
 .g-now{padding:0;overflow:hidden}
 .g-now.bad{border-color:rgba(229,72,77,.42);background:linear-gradient(180deg,rgba(229,72,77,.10),transparent 220px),var(--surface)}
 .g-now-top{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;padding:22px 24px 20px} .g-now-top > *{min-width:0}
-.g-now h1{font:600 28px/1.28 var(--f-ui);letter-spacing:-.015em;margin:12px 0 6px;text-wrap:balance;overflow-wrap:anywhere} .g-now h1 em{font-style:normal;color:var(--crit-ink)}
-.g-now .owner-acts{margin:0}
+.g-now h1{font:600 28px/1.28 var(--f-ui);letter-spacing:-.015em;margin:12px 0 6px;text-wrap:balance;overflow-wrap:anywhere} .g-now h1 em{font-style:normal;color:var(--crit-ink);white-space:nowrap}
+.g-now .owner-acts{margin:0} .g-now .owner-acts .btn.primary{background:var(--raised);color:var(--fg);border-color:var(--line2)}
 .g-hit{color:var(--fg2);font-size:14px;max-width:62ch;overflow-wrap:anywhere}
 .g-qa{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px 14px;margin:18px 0;font-size:14px} .g-qa dt{color:var(--fg3);font-size:12.5px;padding-top:2px}
 .g-qa dd{min-width:0;margin:0;overflow-wrap:anywhere} .g-qa dd small{display:block;color:var(--fg3);font-size:12.5px;margin-top:2px}
