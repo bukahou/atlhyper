@@ -51,6 +51,7 @@ type queryTracesParams struct {
 type queryLogsParams struct {
 	Query       string `json:"query,omitempty" jsonschema:"全文搜索关键词（模糊匹配日志正文）"`
 	Service     string `json:"service,omitempty" jsonschema:"服务名"`
+	Namespace   string `json:"namespace,omitempty"`
 	Environment string `json:"environment,omitempty"`
 	Level       string `json:"level,omitempty" jsonschema:"日志级别"`
 	TraceID     string `json:"trace_id,omitempty" jsonschema:"按 TraceId 过滤（与链路关联）"`
@@ -74,7 +75,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 	return []*toolkit.Tool{
 		toolkit.MustDefine(toolkit.Spec[queryTracesParams]{
 			Name: "query_traces",
-			Refs: func(p queryTracesParams) []toolkit.Ref { return serviceRef(p.Service) },
+			Refs: func(p queryTracesParams) []toolkit.Ref { return serviceRefIn(p.Namespace, p.Service) },
 			Description: fmt.Sprintf("查询 APM 分布式链路：可按服务、操作、耗时、状态码（某一个码或一类，如 5xx）过滤，返回链路摘要（耗时、Span 数、错误信息），最多 %d 条。"+
 				"服务之间的调用、慢请求、报错的请求用它查。时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。"+openTraceDescription+breakdownDescription,
 				maxTraces, spanText(maxAbsoluteSpan), spanText(absoluteRetention), maxTraceSegments),
@@ -123,7 +124,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 		}),
 		toolkit.MustDefine(toolkit.Spec[queryLogsParams]{
 			Name: "query_logs",
-			Refs: func(p queryLogsParams) []toolkit.Ref { return serviceRef(p.Service) },
+			Refs: func(p queryLogsParams) []toolkit.Ref { return serviceRefIn(p.Namespace, p.Service) },
 			Description: fmt.Sprintf("查询 OpenTelemetry 结构化日志：全文搜索，按服务 / 级别 / TraceId 过滤，最多 %d 条，日志正文截到 %d 个字符。"+
 				"属性只留结构字段（服务、K8s 对象、代码位置、异常类型与信息、HTTP 方法 / 路由 / 状态码、RPC、数据库与消息的系统与操作名），其余不给，每条的 droppedAttributes 是去掉的个数。"+
 				"时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。",
@@ -134,6 +135,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 			Refine: func(s *jsonschema.Schema) {
 				since(s)
 				s.Properties["level"].Enum = []any{"DEBUG", "INFO", "WARN", "ERROR"}
+				namespaceProp(s)
 				environmentProp(s)
 			},
 			Handler: func(ctx context.Context, clusterID string, p queryLogsParams) (string, error) {
@@ -144,7 +146,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 				query := command.QueryLogsParams{
 					Limit:      maxLogs,
 					TimeWindow: window,
-					Query:      p.Query, Service: p.Service, Level: p.Level, TraceID: p.TraceID, Env: envFilter(p.Environment),
+					Query:      p.Query, Service: p.Service, Namespace: p.Namespace, Level: p.Level, TraceID: p.TraceID, Env: envFilter(p.Environment),
 					// 名单命名空间的日志由 Agent 在查询里就排除：总数与列出的都不含它们
 					HiddenNamespaces: hiddenOf(ctx).Namespaces,
 				}

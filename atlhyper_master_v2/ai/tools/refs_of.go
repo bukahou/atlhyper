@@ -34,6 +34,14 @@ func serviceRef(name string) []toolkit.Ref {
 	return []toolkit.Ref{{Kind: toolkit.RefService, Name: name}}
 }
 
+// serviceRefIn 知道命名空间时带上（同名服务分得开）
+func serviceRefIn(namespace, name string) []toolkit.Ref {
+	if namespace == "" || name == "" {
+		return serviceRef(name)
+	}
+	return serviceRef(namespace + "/" + name)
+}
+
 func incidentRef(id string) []toolkit.Ref {
 	if id == "" {
 		return nil

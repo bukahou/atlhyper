@@ -113,3 +113,29 @@ func TestEntityKeyFor_ServiceWithoutNamespace(t *testing.T) {
 }
 
 var _ = command.ActionQueryTraces
+
+// 同名服务在几个命名空间都有时：查链路、日志能按命名空间分开，引用的对象也带命名空间；不给时与以前一样不分
+func TestTools_Namespace(t *testing.T) {
+	runner := &recordingRunner{}
+	reg := toolkit.NewRegistry()
+	Register(reg, Deps{Commands: runner, ToolTimeout: time.Second})
+	for i, name := range []string{"query_traces", "query_logs"} {
+		if _, err := execTool(context.Background(), reg, "c1", allowEverything, name, `{"service":"checkout","namespace":"shop"}`); err != nil {
+			t.Fatalf("%s：%v", name, err)
+		}
+		if got := runner.reqs[2*i].Params["namespace"]; got != "shop" {
+			t.Errorf("%s 没把命名空间交给 Agent：%v", name, runner.reqs[2*i].Params)
+		}
+		if _, err := execTool(context.Background(), reg, "c1", allowEverything, name, `{"service":"checkout"}`); err != nil {
+			t.Fatalf("%s：%v", name, err)
+		}
+		if _, has := runner.reqs[2*i+1].Params["namespace"]; has {
+			t.Errorf("%s 没给命名空间时不该筛：%v", name, runner.reqs[2*i+1].Params)
+		}
+		tool, _ := reg.Lookup(name)
+		r, err := tool.Resolve([]byte(`{"service":"checkout","namespace":"shop"}`))
+		if err != nil || len(r.Refs) != 1 || r.Refs[0].Name != "shop/checkout" {
+			t.Errorf("%s 引用的对象：%+v %v", name, r, err)
+		}
+	}
+}
