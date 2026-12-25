@@ -24,18 +24,27 @@ type reading struct {
 	at                    time.Time
 	n, errs               float64
 	meanMs, p50, p95, p99 float64
-	latest                int64 // 最新一个请求的时刻（Unix 纳秒）；没有请求、旧版 Agent 不带时为 0
+	latest                int64         // 最新一个请求的时刻（Unix 纳秒，集群的钟）；没有请求、旧版 Agent 不带时为 0
+	shift                 time.Duration // 集群的钟加上它是主控的（clockdiff.Shift）
 }
 
-func readingOf(row *apm.APMService, at time.Time) reading {
+// lastRequest 最新一个请求的时刻（主控的钟）；没有时 ok 为假
+func (r reading) lastRequest() (at time.Time, ok bool) {
+	if r.latest <= 0 {
+		return time.Time{}, false
+	}
+	return time.Unix(0, r.latest).Add(r.shift).UTC(), true
+}
+
+func readingOf(row *apm.APMService, at time.Time, shift time.Duration) reading {
 	if row == nil {
 		return reading{at: at}
 	}
-	return reading{at: at, n: float64(row.SpanCount), errs: float64(row.ErrorCount), meanMs: row.AvgDurationMs, p50: row.P50Ms, p95: row.P95Ms, p99: row.P99Ms, latest: row.LatestSpanUnixNano}
+	return reading{at: at, n: float64(row.SpanCount), errs: float64(row.ErrorCount), meanMs: row.AvgDurationMs, p50: row.P50Ms, p95: row.P95Ms, p99: row.P99Ms, latest: row.LatestSpanUnixNano, shift: shift}
 }
 
 func (r reading) same(o reading) bool {
-	r.at = o.at
+	r.at, r.shift = o.at, o.shift
 	return r == o
 }
 
@@ -130,8 +139,8 @@ func (r ring) longestGap(until time.Time) (gap time.Duration, ok bool) {
 		if one.at.After(until) {
 			break
 		}
-		if one.latest > 0 {
-			gap = max(gap, one.at.Sub(time.Unix(0, one.latest))-readingEvery)
+		if last, ok := one.lastRequest(); ok {
+			gap = max(gap, one.at.Sub(last)-readingEvery)
 		}
 	}
 	return gap, true

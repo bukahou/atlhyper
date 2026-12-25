@@ -105,7 +105,7 @@ func (s *TelemetryGapSource) check() {
 	}
 	alerted := make(map[string]bool)
 	for _, row := range firing {
-		if row.Source == string(alert.SourceTelemetry) {
+		if row.Fingerprint == alert.TelemetryGapFingerprint(row.ClusterID) {
 			alerted[row.ClusterID] = true
 		}
 	}

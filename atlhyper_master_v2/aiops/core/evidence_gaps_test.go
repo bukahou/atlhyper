@@ -196,8 +196,8 @@ func TestEvidenceGap_ShortGapKeepsHold(t *testing.T) {
 	}
 }
 
-// 长缺口重新计时：中间 Pod 沿用 2 分钟（12 份），新证据回来后从那一轮重新计 2 分钟，不立即开立
-func TestEvidenceGap_LongGapRestartsHold(t *testing.T) {
+// 长缺口停表：中间 Pod 沿用 2 分钟（12 份），这 2 分钟不算进保持期，新证据回来后接着计，不立即开立
+func TestEvidenceGap_LongGapPausesHold(t *testing.T) {
 	const key = "shop/deployment/gateway"
 	m, base := podsRun(t, 21, func(i int, base time.Time, snap *cluster.ClusterSnapshot) {
 		if i >= 3 && i <= 14 {
@@ -207,10 +207,11 @@ func TestEvidenceGap_LongGapRestartsHold(t *testing.T) {
 	entry := m.sm.GetEntry(mergeCluster, key)
 	t.Logf("3m20s 时：开立 %v、计时起点 %s", m.createdSubjects(), time.Unix(entry.ConditionMetSince, 0).Sub(base.Truncate(time.Second)))
 	if len(m.createdSubjects()) != 0 {
-		t.Error("沿用 2 分钟超过容许的缺口，新证据回来后应重新计时（从 Pod 传到风险的服务也一样）")
+		t.Error("沿用的 2 分钟不该算进保持期（从 Pod 传到风险的服务也一样）")
 	}
-	if got := time.Unix(entry.ConditionMetSince, 0); got.Before(base.Add(150 * time.Second).Truncate(time.Second)) {
-		t.Errorf("计时起点 %v 应是新证据回来那一轮（2m30s）", got.Sub(base))
+	// 沿用之前看到了 20 秒，新证据在 2m30s 回来：起点往后挪到 2m10s
+	if got := time.Unix(entry.ConditionMetSince, 0).Sub(base); got < 128*time.Second || got > 132*time.Second {
+		t.Errorf("计时起点 %v 应是 2m10s 前后", got)
 	}
 }
 

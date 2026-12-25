@@ -174,7 +174,7 @@ func (plan *randomPlan) names() []string {
 	for _, a := range plan.apps {
 		names = append(names, a.name)
 	}
-	for i := range plan.nodes {
+	for i := range plan.nodes + plan.west {
 		names = append(names, randomNode(i))
 	}
 	for _, c := range plan.crons {

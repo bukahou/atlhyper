@@ -19,6 +19,9 @@ const (
 func (t *Tracker) UsuallySlow(clusterID, serviceKey, entity string, p99Ms float64, now time.Time) bool {
 	return t.usually(clusterID, entity, now, p99Ms, func(c *clusterTrack, before time.Time) (float64, bool) {
 		v, ok := c.hours.usualAt(serviceKey, now, before).typical(func(h *hourOf) (float64, bool) { return h.p99, h.stats.Count > 0 })
+		if m := c.mixAt(serviceKey, now, before); ok && m != nil { // 平时就慢的接口多了
+			v = max(v, m.p99())
+		}
 		if level := c.level(serviceKey, KindLatency); level != nil {
 			return max(v, level.p99), true
 		}
@@ -35,6 +38,7 @@ func (t *Tracker) UsuallyLogging(clusterID string, count float64, now time.Time)
 			if level := tr.kinds[KindLogs].top(); level != nil {
 				accepted += level.value
 			}
+			accepted += tr.mixLogs
 		}
 		return perHour*logmodel.SummaryWindow.Hours() + accepted, ok
 	})

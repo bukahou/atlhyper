@@ -118,6 +118,10 @@ const (
 const (
 	TelemetryGapNoData      = "no_data"      // 查得到，没有新数据：采集器停了
 	TelemetryGapQueryFailed = "query_failed" // 存监控数据的库查不了
+	// SignalClockOff 集群的时钟与主控差得多（DetailProblemSignal 的取值）
+	SignalClockOff = "clock_off"
+	// SignalTracesSampled 链路只剩平时的几成（同上）
+	SignalTracesSampled = "traces_sampled"
 )
 
 // CoGroupCheckCondition 组合成的那一条：由同一条告警条件开立（自带检测两项用 ProbeCheck* 的值）

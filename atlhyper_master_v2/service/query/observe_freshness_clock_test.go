@@ -122,3 +122,17 @@ func TestFreshness_EarliestReason(t *testing.T) {
 		})
 	}
 }
+
+// 集群的时钟慢五分半：各信号照集群自己的钟判，仍是新鲜的；写出去的时刻换成主控的，另外写差多少
+func TestFreshness_SlowClusterClock(t *testing.T) {
+	const behind = 330 * time.Second
+	there := freshnessNow.Add(-behind)
+	snap := &cluster.ClusterSnapshot{FetchedAt: there.Add(-5 * time.Second), OTel: &cluster.OTelSnapshot{Freshness: &cluster.SignalFreshness{MetricsAt: there.Add(-20 * time.Second), TracesAt: there.Add(-30 * time.Second)}}}
+	resp := shiftFreshness(freshnessOf(snap, freshnessNow.Add(-behind), loggap.Baseline{}), behind)
+	if m := findSignal(t, resp, "metrics"); m.Status != model.FreshnessLive || m.LastDataAt != freshnessNow.Add(-20*time.Second).Format(time.RFC3339) || !resp.CollectorHealthy {
+		t.Errorf("指标：得 %+v", m)
+	}
+	if resp.Headline.Status != model.FreshnessLive || *resp.Headline.At != freshnessNow.Add(-5*time.Second).Format(time.RFC3339) || *resp.ClockBehindSeconds != 330 {
+		t.Errorf("顶栏：得 %+v，差 %v 秒", resp.Headline, *resp.ClockBehindSeconds)
+	}
+}

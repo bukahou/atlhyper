@@ -72,15 +72,6 @@ func NewK8sQuery(store datahub.Store) *K8sQuery {
 	return &K8sQuery{store: store}
 }
 
-// OTelQuery OTel 快照 / 时间线与据此算出的指标视图：硬件健康、节点对比、信号新鲜度（满足 service.QueryOTel）
-type OTelQuery struct {
-	store datahub.Store
-	// baselines 引擎的基线（节点详情的学习进度）；nil = 不给
-	baselines baselineReader
-	// logGaps 各集群日志平时最长的空档（日志新鲜度判断流用）；nil = 没学过，不判断流
-	logGaps LogGapReader
-}
-
 // baselineReader 读引擎里一个实体的基线（aiops.Engine 的一部分）
 type baselineReader interface {
 	GetBaseline(clusterID, entityKey string) *aiops.EntityBaseline
@@ -282,6 +273,7 @@ type QueryServiceDeps struct {
 	AIOpsEngine  aiops.Engine                    // 可选，nil = AIOps 查询返回空
 	AIOpsAI      *enricher.Enricher              // 可选，nil = AI 增强禁用
 	LogGaps      LogGapReader                    // 可选，nil = 日志新鲜度不判断流
+	Clocks       ClockReader                     // 可选，nil = 不看集群的时钟差多少
 	AdminRepos   AdminRepos                      // 必需（管理查询）
 	GitHubRepos  GitHubRepos                     // 必需（GitHub 集成）
 	UserRepo     database.UserRepository         // 必需（用户管理）
@@ -371,6 +363,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.startedAt = deps.About.StartedAt
 	q.AIOpsQuery.toolView = deps.AIToolView
 	q.AIOpsQuery.errorNames = deps.ErrorGroupNames
-	q.OTelQuery.logGaps = deps.LogGaps
+	q.OTelQuery.logGaps, q.OTelQuery.clocks = deps.LogGaps, deps.Clocks
 	return q
 }

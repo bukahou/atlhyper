@@ -32,13 +32,18 @@ const (
 	SummaryClosed           SummaryCode = "closed"
 	SummaryClosedLost       SummaryCode = "closed_lost"
 	SummaryMemoryEnd        SummaryCode = "memory_end" // 「内存快到上限」是怎么结束的：MemoryEnd
-	SummaryNewUsual         SummaryCode = "new_usual" // 人认作了新的平时：NewUsual、At（认的时刻）
+	SummaryNewUsual         SummaryCode = "new_usual"  // 人认作了新的平时：NewUsual、At（认的时刻）
 
 	SummaryAgentOffline    SummaryCode = "agent_offline"
 	SummaryAgentBack       SummaryCode = "agent_back"
 	SummaryTelemetryNoData SummaryCode = "telemetry_no_data"
 	SummaryTelemetryFailed SummaryCode = "telemetry_query_failed"
 	SummaryTelemetryBack   SummaryCode = "telemetry_back"
+	// 集群的时钟比主控慢 / 快 Count 秒
+	SummaryClockBehind SummaryCode = "clock_behind"
+	SummaryClockAhead  SummaryCode = "clock_ahead"
+	// SummaryTracesSampled 链路只剩平时的百分之 Count
+	SummaryTracesSampled SummaryCode = "traces_sampled"
 
 	SummaryRaw SummaryCode = "raw" // 本来就是原文：Raw
 
@@ -140,6 +145,12 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		return plain(t)
 	}
 	switch f.Code {
+	case SummaryClockBehind:
+		return wording.Fill(c.Clock.Behind, "m", f.Count/60, "s", f.Count%60)
+	case SummaryClockAhead:
+		return wording.Fill(c.Clock.Ahead, "m", f.Count/60, "s", f.Count%60)
+	case SummaryTracesSampled:
+		return wording.Fill(c.Clock.Sampled, "n", f.Count)
 	case SummaryEscalated:
 		return f.escalated(c)
 	case SummaryMemoryKill:

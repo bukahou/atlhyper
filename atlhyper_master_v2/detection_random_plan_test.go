@@ -19,10 +19,13 @@ type randomPlan struct {
 	// opens 从周一零点起第几个小时开始放平时；lasts 平时放完之后放多久
 	opens  float64
 	lasts  time.Duration
+	quiet  time.Duration // 没动静的一段隔多久一份快照
 	nodes  int
 	apps   []randomApp
 	crons  []randomCron
 	events []randomEvent // 按先后
+	// moreSetup 10001 号起才有的
+	moreSetup
 }
 
 // randomApp 一个服务平时的样子
@@ -43,6 +46,8 @@ type randomApp struct {
 	// office 只有白天有人用；batch 每天这个钟点起有一段批处理
 	office bool
 	batch  *randomBatch
+	// moreTraits 10001 号起才有的
+	moreTraits
 }
 
 type randomCall struct {
@@ -89,6 +94,8 @@ type randomEvent struct {
 	lives, rests time.Duration
 	reason       string
 	also         []string // 一次发布带上的另外几个
+	// moreDetails 10001 号起才有的
+	moreDetails
 }
 
 func (e randomEvent) String() string {
@@ -117,6 +124,7 @@ func (e randomEvent) String() string {
 	if e.reason != "" {
 		parts = append(parts, e.reason)
 	}
+	parts = append(parts, e.moreDetails.words()...)
 	if e.lasts > 0 {
 		parts = append(parts, "到 "+spanText(e.at+e.lasts))
 	} else {
@@ -137,6 +145,7 @@ func (plan *randomPlan) describe() string {
 	var b strings.Builder
 	day := []string{"周一", "周二", "周三", "周四", "周五", "周六", "周日"}[int(plan.opens/24)%7]
 	fmt.Fprintf(&b, "种子 %d：%s %.1f 点起，放 %s；%d 台节点\n", plan.seed, day, math.Mod(plan.opens, 24), spanText(plan.lasts), plan.nodes)
+	b.WriteString(plan.moreSetup.words())
 	for _, a := range plan.apps {
 		fmt.Fprintf(&b, "  %s/%s ×%d", a.ns, a.name, a.want)
 		for _, c := range a.calls {
@@ -151,6 +160,7 @@ func (plan *randomPlan) describe() string {
 				b.WriteString(" " + on.text)
 			}
 		}
+		b.WriteString(a.moreTraits.words())
 		if a.batch != nil {
 			fmt.Fprintf(&b, " 每天 %.1f 点批处理 %s 慢 %.2g 倍 请求 %.2g 倍", a.batch.hour, spanText(a.batch.lasts), a.batch.slower, a.batch.busier)
 		}
@@ -188,8 +198,11 @@ var randomSpaces = []string{"shop", "web", "ops", "data"}
 
 // newRandomPlan 种子 → 剧本
 func newRandomPlan(seed uint64) *randomPlan {
+	if seed > lastPlainSeed {
+		return newMorePlan(seed)
+	}
 	d := draw{rand.New(rand.NewPCG(seed, 165))}
-	plan := &randomPlan{seed: seed, opens: math.Floor(d.between(0, 7*24)*60) / 60, lasts: time.Duration(6+d.IntN(7)) * time.Hour, nodes: 2 + d.IntN(5)}
+	plan := &randomPlan{seed: seed, quiet: steadyStep, opens: math.Floor(d.between(0, 7*24)*60) / 60, lasts: time.Duration(6+d.IntN(7)) * time.Hour, nodes: 2 + d.IntN(5)}
 	plan.drawApps(d, 3+d.IntN(10))
 	if d.chance(0.5) {
 		plan.crons = append(plan.crons, randomCron{name: "backup", every: pick(d, []int{1, 2, 4}), takes: d.lasting(20*time.Second, 10*time.Minute)})

@@ -66,7 +66,7 @@ func (w *sceneWorld) ServicesHour(_ context.Context, _ string, hour time.Time) (
 	for _, a := range w.apps {
 		h := w.hours[a.name][hour.Unix()]
 		if hour.Before(w.opened) && !hour.Before(a.born) {
-			h = w.before(a, hour)
+			h = w.before(a, hour, nil)
 		}
 		if h == nil || h.calls == 0 && h.logErrors == 0 {
 			continue
@@ -81,8 +81,8 @@ func (w *sceneWorld) ServicesHour(_ context.Context, _ string, hour time.Time) (
 	return out, nil
 }
 
-// before 开场之前的一个小时：照这个工作负载平时的样子造，五分钟一段
-func (w *sceneWorld) before(a *sceneApp, hour time.Time) *trafficHour {
+// before 开场之前的一个小时：照这个工作负载平时的样子造，五分钟一段；keep 另外收下各接口的
+func (w *sceneWorld) before(a *sceneApp, hour time.Time, keep func(op int, s trafficSlot)) *trafficHour {
 	seed := fnv.New64a()
 	seed.Write([]byte(a.name + strconv.FormatInt(hour.Unix()-w.opened.Unix(), 10)))
 	rng, h := rand.New(rand.NewPCG(w.seed, seed.Sum64())), &trafficHour{}
@@ -92,8 +92,11 @@ func (w *sceneWorld) before(a *sceneApp, hour time.Time) *trafficHour {
 		scale := float64(time.Hour/pieces) / float64(sceneSlot)
 		busy := 1 + 0.15*(daily(at, a.swing)-1)
 		rate := a.rps * daily(at, a.swing) * math.Exp(0.08*rng.NormFloat64()) * a.rate.at(at, 1)
-		s := a.slot(rng, at, rate*scale, a.fails.at(at, a.failing), busy*a.slower.at(at, 1), w.uneven(rng, a, at, a.want))
+		s := w.slotOf(rng, a, at, rate*scale, a.fails.at(at, a.failing), busy*a.slower.at(at, 1), w.uneven(rng, a, at, a.want), keep)
 		s.logErrors = s.errors + poisson(rng, 0.1*scale) + poisson(rng, a.logErrors.at(at, 0)*sceneSlot.Seconds()*scale)
+		if kept := w.sampled.at(at, 1); kept < 1 {
+			s = s.sampled(rng, kept)
+		}
 		h.add(s)
 	}
 	return h
@@ -124,7 +127,7 @@ func (h *trafficHour) row(a *sceneApp, hour time.Time) apm.HourService {
 		RequestStats: apm.RequestStats{Count: h.calls, Errors: h.errors, SumNs: uint64(h.sumMs * 1e6), MinNs: uint64(binLatency(min(lo, latencyBins-1)) * 0.98e6), MaxNs: uint64(binLatency(hi) * 1.02e6), Latency: encoded}}
 }
 
-// 考场给的按小时的统计：放过的小时与造的流量对得上；没定下来的没有；开场之前七天的每个小时都有，数与放的时候差不多
+// 情形给的按小时的统计：放过的小时与造的流量对得上；没定下来的没有；开场之前七天的每个小时都有，数与放的时候差不多
 func TestSceneHours(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		time.Sleep(time.Until(time.Now().Truncate(24 * time.Hour).Add(2*24*time.Hour + 9*time.Hour)))

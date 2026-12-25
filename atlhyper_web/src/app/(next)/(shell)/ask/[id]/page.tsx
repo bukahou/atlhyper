@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
 import { aiCodeMessage } from "@/lib/ai-error";
 import { budgetExhaustedText } from "@/lib/ai-budget-text";
+import { isNotFound } from "@/lib/view-error";
 import { useCan } from "@/hooks/useCan";
 import { useChatStream } from "@/hooks/useChatStream";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
@@ -145,6 +146,7 @@ export default function AskThreadPage() {
     : undefined;
   // 右侧「引用的数据」跟着最近一个有引用的回答
   const sideRefs = [...turns].reverse().find((x) => x.refs)?.refs ?? null;
+  const missing = convId === null || isNotFound(history.error);
 
   // 从新建调查页带过来的问题：消息历史取到后发一次
   const sent = useRef(false);
@@ -176,7 +178,7 @@ export default function AskThreadPage() {
   return (
     <main className="content thread">
       <div className="th-main">
-        {convId !== null && history.isSuccess && turns.length > 0 && (
+        {!missing && history.isSuccess && !(turns.length === 0 && mine) && (
           <div className="th-actions">
             {can("ai.conversation.delete") ? (
               <Btn small disabled={!!mine?.streaming || remove.isPending} onClick={() => setConfirmingDelete(true)}>
@@ -187,8 +189,11 @@ export default function AskThreadPage() {
             )}
           </div>
         )}
-        {convId === null || (history.isSuccess && turns.length === 0 && !mine) ? (
+        {missing ? (
           <div className="empty">{s.thread.notFound}</div>
+        ) : history.isSuccess && turns.length === 0 && !mine ? (
+          // 建了对话、问题没发出去的：里面是空的，能接着问也能删
+          <div className="empty">{s.thread.noQuestion}</div>
         ) : history.isPending ? (
           <Skeleton width="60%" />
         ) : !history.data && turns.length === 0 ? (

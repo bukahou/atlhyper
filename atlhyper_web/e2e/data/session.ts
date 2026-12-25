@@ -45,7 +45,7 @@ export const sessionData = {
   "GET /api/v2/observe/freshness": {
     message: "ok",
     data: {
-      earliestAt: ago(14 * DAY), earliestReason: "expired",
+      earliestAt: ago(14 * DAY), earliestReason: "expired", clockBehindSeconds: null,
       signals: (["metrics", "traces", "logs", "slo", "k8s"] as const).map((signal) => ({ signal, lastDataAt: ago(12), lagSeconds: 12, status: "live" as const })),
       collectorHealthy: true,
       headline: { status: "live", at: ago(12) },

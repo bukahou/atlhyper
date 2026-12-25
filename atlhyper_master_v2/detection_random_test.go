@@ -26,6 +26,9 @@ var (
 	shrinkRandom = flag.Bool("shrink", false, "把剧本缩到还能重现的最小")
 	twiceRandom  = flag.Bool("twice", false, "每个种子放两遍，比结果是不是逐字相同")
 	showRandom   = flag.Bool("show", false, "打出剧本与平台做了什么")
+	// randomLanguage 通知用哪种语言写（ja、en；空 = 中文）；randomTexts 前一万个也判通知的字
+	randomLanguage = flag.String("language", "", "情形里的通知用哪种语言写")
+	randomTexts    = flag.Bool("texts", false, "前一万个种子也判通知的字")
 )
 
 // randomResult 一个种子放完的结果
@@ -49,7 +52,20 @@ func TestRandomScenarios(t *testing.T) {
 	if withoutRace.Rerun(t, "TestRandomScenarios") {
 		return
 	}
-	seeds := seedRange(t, cmp.Or(*randomSeeds, randomFixed))
+	results := playSeeds(t, seedRange(t, cmp.Or(*randomSeeds, randomFixed)), slowestStep())
+	if t.Failed() {
+		return
+	}
+	board := randomBoard(results, *randomSeeds == "")
+	if *randomSeeds != "" {
+		t.Log("\n" + board)
+		return
+	}
+	sameAsDetectionGolden(t, board, randomGolden)
+}
+
+// playSeeds 放这几个种子，按给的先后回来；没动静的一段隔 quiet 一份快照
+func playSeeds(t *testing.T, seeds []uint64, quiet time.Duration) []*randomResult {
 	local := time.Local
 	time.Local = time.UTC
 	defer func() { time.Local = local }()
@@ -60,6 +76,10 @@ func TestRandomScenarios(t *testing.T) {
 			t.Run(fmt.Sprint(seed), func(t *testing.T) {
 				t.Parallel()
 				plan := newRandomPlan(seed)
+				plan.quiet = quiet
+				if *randomClock != 0 {
+					plan.skew = *randomClock
+				}
 				if *shrinkRandom {
 					plan = shrinkPlan(t, plan, *randomOnly)
 				}
@@ -75,15 +95,7 @@ func TestRandomScenarios(t *testing.T) {
 			})
 		}
 	})
-	if t.Failed() {
-		return
-	}
-	board := randomBoard(results, *randomSeeds == "")
-	if *randomSeeds != "" {
-		t.Log("\n" + board)
-		return
-	}
-	sameAsDetectionGolden(t, board, randomGolden)
+	return results
 }
 
 func seedRange(t *testing.T, text string) (seeds []uint64) {
@@ -137,7 +149,7 @@ func (r *randomResult) show() string {
 		fmt.Fprintf(&b, "  %s\n", describeIncident(one, out))
 		if *traceRisks {
 			for i, step := range inc.steps {
-				fmt.Fprintf(&b, "    %s %s %s 风险 %.2f 开始于 %s\n", spanText(inc.when[i].Sub(r.truth.broke)), step.Kind, step.Severity, step.RFinal, spanText(step.EpisodeStartedAt.Sub(r.truth.broke)))
+				fmt.Fprintf(&b, "    %s %s %s 风险 %.2f 开始于 %s %s\n", spanText(inc.when[i].Sub(r.truth.broke)), step.Kind, step.Severity, step.RFinal, spanText(step.EpisodeStartedAt.Sub(r.truth.broke)), problemOf(&pastIncident{steps: inc.steps[i : i+1]}))
 			}
 		}
 	}
@@ -195,6 +207,10 @@ func randomBoard(results []*randomResult, golden bool) string {
 	}
 	fmt.Fprintf(&b, "%d 个种子，%d 个没有不该有的表现；安排了 %d 件故障，其中明显的 %d 处；开了 %d 起，发了 %d 条通知\n", all, clean, faults, obvious, incidents, messages)
 	kinds := []string{wrongFalse, wrongFalseTold, wrongMissed, wrongLate, wrongSilent, wrongToldLate, wrongFalseClear, wrongNoClear, wrongNoisy, wrongSplit, wrongRoot, wrongMerged, wrongStart, wrongLasts, wrongNumber, wrongUnstable}
+	if *randomTexts || slices.ContainsFunc(results, func(r *randomResult) bool { return r != nil && r.plan.theme != "" }) {
+		kinds = append(kinds, moreWrongs...)
+		b.WriteString(moreBoard(results))
+	}
 	for _, kind := range kinds {
 		fmt.Fprintf(&b, "%s：%d 个种子（%.0f%%），%d 处\n", kind, bySeed[kind], 100*float64(bySeed[kind])/float64(max(all, 1)), total[kind])
 	}

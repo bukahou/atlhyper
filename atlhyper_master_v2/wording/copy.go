@@ -12,6 +12,7 @@ type Copy struct {
 	Notice  NoticeCopy
 	Memory  MemoryCopy
 	NoPods  NoPodsCopy
+	Clock   ClockCopy
 }
 
 // Words 反复出现的叫法：代码值 → 说法

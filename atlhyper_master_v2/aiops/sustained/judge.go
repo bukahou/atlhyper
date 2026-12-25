@@ -27,7 +27,12 @@ type verdict struct {
 	// extra 现在比平时多了多少（错误率 0–1；平均耗时毫秒）：看是不是被调用的服务带的
 	extra float64
 	times float64 // 是线的几倍：定风险分
-	usual aiops.WorseThanUsual
+	// line 过线的那条线（错误率 0–1；延迟毫秒）；byMix 过了线，可是每个接口都和自己平时一样，只是请求换了一批接口
+	line  float64
+	byMix bool
+	// left、expected 请求数：还剩平时的几成、平时 5 分钟该来几个
+	left, expected float64
+	usual          aiops.WorseThanUsual
 }
 
 // track 一个服务
@@ -40,7 +45,10 @@ type track struct {
 	logsAt     time.Time
 	logsLately Amounts
 	kinds      [kindCount]*episode
-	loss       *loss // 请求少了的这一段；没少为 nil（upstream.go）
+	canTell    bool      // 这一份里说得出请求少没少
+	loss       *loss     // 请求少了的这一段；没少为 nil（upstream.go）
+	mix        *usualMix // 各接口平时的样子（mix.go）；没过过线为 nil
+	mixLogs    float64   // 最近 5 分钟的错误日志里，平时就失败多的接口多了带来的那些（过了线时才算）
 }
 
 // recentTraffic 现在的请求：看 5 分钟还是 15 分钟、每秒几个
@@ -127,7 +135,7 @@ func (t *track) judgeErrors(u *usual, now recentTraffic, above *acceptedLevel) v
 	grown := growth(u, now.perSecond)
 	most := u.mostInHour(func(h *hourOf) float64 { return float64(h.stats.Errors) })
 	return verdict{ok: true, worse: rate >= line, near: rate <= near, bad: errorsOf, badPerSecond: failed / now.seconds, hold: hold,
-		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*most*grown) }, extra: max(rate-high, 0), times: rate / line,
+		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*most*grown) }, extra: max(rate-high, 0), times: rate / line, line: line,
 		usual: aiops.WorseThanUsual{Unit: aiops.UsualPercent, Now: ptr(rate * 100), SameTime: percentOf(peak.sameTime), Earlier: percentOf(peak.earlier), Days: peak.days, Accepted: above.level()}}
 }
 
@@ -153,8 +161,11 @@ func (t *track) judgeLatency(u *usual, now recentTraffic, above *acceptedLevel) 
 	}
 	slow, last, mean := share(line), t.ring[len(t.ring)-1], peak.peak.meanMs()
 	extra := max(t.amountOfTime(now)-mean, 0)
-	return verdict{ok: true, worse: slow >= slowShare && extra > 0, near: share(max(1.2*math.Sqrt(grown)*high, high+MinSlowerMs/2)) <= slowShare, bad: overUsual(mean), badPerSecond: slow * now.n / now.seconds, hold: hold,
-		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*grown*u.slowerInHour(line)) }, times: last.p95 / line,
+	worse := slow >= slowShare && extra > 0
+	// 有个平时就慢的接口时 P95 与 P99 隔得远，两点之间推出来的个数来回跳：整 15 分钟的 P95 都不到平时最高的了，也算回来
+	near := share(max(1.2*math.Sqrt(grown)*high, high+MinSlowerMs/2)) <= slowShare || !worse && last.p95 <= high
+	return verdict{ok: true, worse: worse, near: near, bad: overUsual(mean), badPerSecond: slow * now.n / now.seconds, hold: hold,
+		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*grown*u.slowerInHour(line)) }, times: last.p95 / line, line: line,
 		extra: extra,
 		usual: aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: ptr(last.p95), SameTime: peak.sameTime, Earlier: peak.earlier, Days: peak.days, Accepted: above.level()}}
 }
@@ -191,15 +202,15 @@ func (t *track) judgeLogs(u *usual, now recentTraffic, at time.Time, above *acce
 	}
 	most := u.mostInHour(func(h *hourOf) float64 { return h.logs })
 	return verdict{ok: true, worse: t.logs >= line, near: t.logs <= near, badPerSecond: t.logs / recentSpan.Seconds(), hold: hold,
-		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*most*grown) }, times: t.logs / line,
+		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*most*grown) }, times: t.logs / line, line: line,
 		usual: aiops.WorseThanUsual{Unit: aiops.UsualPer5Min, Now: ptr(t.logs), SameTime: peak.sameTime, Earlier: peak.earlier, Days: peak.days, Accepted: above.level()}}
 }
 
-// judgeRequests 请求少了：归零，或只剩不到四成。arriving 是链路数据从什么时候起一直在来，不在来的时候不判。平时按低的算（quietest、before 里低的那个）；前几天不够多时不判
-func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Time, above *acceptedLevel) verdict {
+// judgeRequests 请求少了：归零，或只剩不到四成。data 是链路数据来得怎么样，不在来的时候不判。平时按低的算（quietest、before 里低的那个）；前几天不够多时不判
+func (t *track) judgeRequests(u *usual, now recentTraffic, at time.Time, data *arrival, above *acceptedLevel) verdict {
 	sameTime, days, known := u.quietest()
 	before, seen := u.before()
-	if !known || !seen || arriving.IsZero() {
+	if !known || !seen || data.arrivingSince.IsZero() {
 		return verdict{}
 	}
 	low := min(sameTime, before)
@@ -214,11 +225,11 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Tim
 	}
 	last := time.Time{}
 	for _, r := range t.ring {
-		if r.latest > 0 {
-			last = time.Unix(0, r.latest).UTC()
+		if at, ok := r.lastRequest(); ok {
+			last = at
 		}
 	}
-	if none := at.Sub(later(last, arriving)); !last.IsZero() && low*none.Seconds() >= minExpected {
+	if none := data.quietSince(last, at); !last.IsZero() && low*none.Seconds() >= minExpected {
 		wait := noGapWait
 		if gap, ok := t.ring.longestGap(last); ok {
 			wait = max(NoRequestFor, gapTimes*gap)
@@ -228,7 +239,7 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Tim
 			return v
 		}
 	}
-	if at.Sub(arriving) < apm.SnapshotWindow {
+	if at.Sub(data.arrivingSince) < apm.SnapshotWindow {
 		return verdict{} // 数据刚回来，合计里还缺一段
 	}
 	left := now.perSecond / low
@@ -241,6 +252,7 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Tim
 		v.hold = HoldFew - fewerLate
 	}
 	got := left * expected
+	v.left, v.expected = left, expected
 	v.worse = left <= RequestsLeftPercent/100.0 && got+2*math.Sqrt(got) <= aboutHalf*expected && expected >= minExpectedLeft
 	if v.worse {
 		v.usual.Now = ptr(left * low * 60)

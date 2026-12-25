@@ -63,6 +63,11 @@ type sceneWorld struct {
 	syncs      map[string][]cluster.ArgoSync
 	// cutOff 从外面进不来（1 = 断着）；集群里照常
 	cutOff change
+	// sampled 链路只采了几成（nil = 全采）：服务的统计只看得到这么多，入口与错误日志照全部算
+	sampled change
+	// road 快照送到主控的路（nil = 当场送到、时钟一致）；twin 同时还有的另一个集群
+	road *sceneRoad
+	twin *sceneWorld
 
 	// opened 从什么时候开始放；hours 放过的各小时的合计（主控存着的按小时的统计从这里来）；seed 开场之前那几天用
 	opened time.Time
@@ -166,12 +171,15 @@ func (w *sceneWorld) fillSlot(at time.Time) {
 		s, entry := trafficSlot{}, trafficSlot{}
 		switch {
 		case alive > 0:
-			s = a.slot(w.rng, at, rate, w.failure(a, at)+blackhole, busy*a.slower.at(at, 1), w.uneven(w.rng, a, at, alive))
+			s = w.slotOf(w.rng, a, at, rate, w.failure(a, at)+blackhole, busy*a.slower.at(at, 1), w.uneven(w.rng, a, at, alive), w.keepOp(a, at))
 			entry = s
 		case a.host != "": // 一个副本都没有：入口自己回 503
 			entry = a.slot(w.rng, at, rate, 1, 0.1, nil)
 		}
 		s.logErrors = s.errors + poisson(w.rng, 0.1) + poisson(w.rng, a.logErrors.at(at, 0)*sceneSlot.Seconds())
+		if kept := w.sampled.at(at, 1); kept < 1 {
+			s = s.sampled(w.rng, kept)
+		}
 		if w.collectorStopped {
 			s, entry = trafficSlot{}, trafficSlot{}
 		}
@@ -296,6 +304,9 @@ func (w *sceneWorld) evict(now time.Time) {
 // drain 这台上的 Pod 都开始删除
 func (w *sceneWorld) drain(node string, now time.Time) {
 	for _, a := range w.apps {
+		if a.daemon { // DaemonSet 的不赶：腾空时跳过它，失联的节点上它也留着
+			continue
+		}
 		for _, p := range a.pods {
 			if p.node == node && p.leaving.IsZero() {
 				p.leaving = now

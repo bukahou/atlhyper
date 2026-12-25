@@ -19,6 +19,31 @@ func stoppedScene(name string, stop func(w *sceneWorld), lasts time.Duration) de
 }
 
 var stoppedScenes = []detectionScenario{
+	{
+		name: "人把有域名的服务缩到 0，两小时后开回来", group: groupNormal, usual: shortUsual,
+		play: func(p *detectionPlay) {
+			cart := p.w.app("cart")
+			cart.want = 0
+			p.live(2 * time.Hour)
+			cart.want = 1
+			p.live(30 * time.Minute)
+		},
+	},
+	{
+		name: "人把有域名的服务缩到 0，开回来之后起不来", group: groupFault, usual: shortUsual,
+		want: detectionAnswer{on: onApp("shop", "cart"), within: 70 * time.Minute, tell: true, toldWithin: 75 * time.Minute, notices: 3, recovers: true},
+		play: func(p *detectionPlay) {
+			cart := p.w.app("cart")
+			cart.want = 0
+			p.live(time.Hour)
+			cart.newPod = neverReady
+			cart.want = 1
+			p.live(30 * time.Minute)
+			cart.replaceAll(time.Now())
+			p.heal()
+			p.steady(40 * time.Minute)
+		},
+	},
 	stoppedScene("人把一直有请求的服务缩到 0，放六小时", func(w *sceneWorld) { w.app("coupon").want = 0 }, 6*time.Hour),
 	stoppedScene("人把一直有请求的服务删掉，放四小时", func(w *sceneWorld) {
 		w.apps = slices.DeleteFunc(w.apps, func(a *sceneApp) bool { return a.name == "coupon" })

@@ -26,6 +26,10 @@ func (a *Alert) TitleText(c *wording.Copy) string {
 		return t.AgentOffline
 	case TitleTelemetryGap:
 		return t.TelemetryGap
+	case TitleClockOff:
+		return c.Clock.Title
+	case TitleTracesSampled:
+		return c.Clock.SampledTitle
 	case TitleProbeUnreachable:
 		return wording.Fill(t.ProbeUnreachable, "host", p["host"])
 	case TitleCertExpiring:

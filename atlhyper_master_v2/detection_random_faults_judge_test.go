@@ -13,6 +13,7 @@ import (
 var troublesOf = map[string][]string{
 	faultUnready: {troubleDown.name}, faultCrash: {troubleDown.name}, faultRelease: {troubleDown.name}, faultBlink: {troubleDown.name},
 	faultFails: {troubleFailing.name}, faultTogether: {troubleDown.name, troubleFailing.name}, faultSlow: {troubleSlow.name}, faultDrop: {troubleSilent.name},
+	faultOpSlow: {troubleSlow.name}, faultOpFails: {troubleFailing.name}, faultQuota: {troubleDown.name}, faultRollback: {troubleDown.name},
 }
 
 // ownSpell 一段明显坏着的时间，与坏的是谁
@@ -70,8 +71,11 @@ func (j *randomJudge) judgeNoticed(e *liveEvent) {
 		return
 	}
 	for _, sp := range spells {
-		openBy, tellBy := sp.from.Add(sp.openWithin), sp.from.Add(sp.toldWithin)
+		openBy, tellBy, excused := j.allow(sp, sp.from.Add(sp.openWithin), sp.from.Add(sp.toldWithin))
 		switch {
+		case excused:
+			j.v.unclear[unclearWindow]++
+			continue
 		case sp.few:
 			j.v.unclear[unclearFew]++
 			continue
@@ -136,7 +140,7 @@ func (j *randomJudge) apart(e *liveEvent) (apart, only bool) {
 	mine := slices.DeleteFunc(e.reach(j.t), func(name string) bool { return name == "logs" })
 	apart, only = true, true
 	for _, o := range j.t.events {
-		if o == e || !o.fault() && !o.gap() || o.from.After(to) || o.until(j.t).Before(from) {
+		if o == e || o.chain > 0 && o.chain == e.chain || !o.fault() && !o.gap() || o.from.After(to) || o.until(j.t).Before(from) {
 			continue
 		}
 		only = false
@@ -149,10 +153,15 @@ func (j *randomJudge) apart(e *liveEvent) (apart, only bool) {
 
 func (j *randomJudge) judgeGrouped(e *liveEvent) {
 	apart, only := j.apart(e)
-	if !apart || e.is(faultLeak) {
+	if !apart || e.is(faultLeak, faultAccepted, faultLeakOn) || e.chain > 0 && !e.first {
 		return
 	}
 	until, own, reach := e.until(j.t), e.own(j.t), e.reach(j.t)
+	most, firstHealed := mostNotices, until
+	if e.chain > 0 {
+		until, firstHealed, own, reach = j.wholeChain(e)
+		most = len(own) + chainNotices
+	}
 	if !only {
 		reach = slices.DeleteFunc(reach, func(name string) bool { return name == "logs" })
 	}
@@ -168,14 +177,14 @@ func (j *randomJudge) judgeGrouped(e *liveEvent) {
 		messages[item.message] = true
 		titles = append(titles, spanText(item.at.Sub(j.t.broke))+" "+item.title)
 	}
-	if len(messages) > mostNotices {
+	if len(messages) > most {
 		if e.is(faultCron) {
 			j.v.unclear["定时任务失败的定时提醒"]++
 		} else {
 			j.wrong(wrongNoisy, e.target, e.from, "%d 条：%s；%s", len(messages), strings.Join(titles, " | "), e)
 		}
 	}
-	at := until
+	at := firstHealed
 	party, roots := j.h.partyAt(at)
 	things, list := map[string]bool{}, []string{}
 	ownOpened, wrongRoots := false, []string{}
@@ -196,6 +205,8 @@ func (j *randomJudge) judgeGrouped(e *liveEvent) {
 		list = append(list, text)
 		if root := j.h.incident(roots[inc.id]); root != nil && !slices.Contains(own, root.name) {
 			wrongRoots = append(wrongRoots, inc.subject+"←"+root.subject)
+		} else if root != nil && e.chain > 0 && root.name != e.target && root != inc && inc.name != e.target {
+			j.v.unclear[asideMiddleRoot]++
 		}
 	}
 	switch {
@@ -209,7 +220,7 @@ func (j *randomJudge) judgeGrouped(e *liveEvent) {
 // judgeTexts 通知里写的开始时刻、持续时间、几个数
 func (j *randomJudge) judgeTexts(e *liveEvent) {
 	spells := j.obviousSpells(e)
-	if apart, _ := j.apart(e); !apart || len(spells) == 0 || e.is(faultBlink) {
+	if apart, _ := j.apart(e); !apart || len(spells) == 0 || e.is(faultBlink) || e.chain > 0 { // 一层层拖垮的，别的几层也让它坏着
 		return
 	}
 	sp := spells[0]

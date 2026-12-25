@@ -29,6 +29,7 @@ type randomVerdict struct {
 	unclear  map[string]int
 	// faults 安排了几件故障；obvious 其中明显的有几处
 	faults, obvious, incidents, messages int
+	idle                                 []string // 没再坏却说复发的（看细节用）
 }
 
 func (v *randomVerdict) kinds() (kinds []string) {
@@ -62,6 +63,7 @@ func judgeRandom(t *randomTruth, h *randomHistory) *randomVerdict {
 		j.judgeTexts(e)
 	}
 	j.judgeMerged()
+	j.judgeMore()
 	return j.v
 }
 
@@ -275,7 +277,7 @@ func (j *randomJudge) judgeStrayNotices() {
 		}
 		spoken[item.incident] = true
 	}
-	for _, item := range j.h.told {
+	for _, item := range j.besidesClock() {
 		if item.at.Before(j.t.broke) {
 			j.wrong(wrongFalseTold, "平时", item.at, "%s", item.title)
 			continue
@@ -283,6 +285,9 @@ func (j *randomJudge) judgeStrayNotices() {
 		names := item.names
 		if len(names) == 0 {
 			names = item.all
+		}
+		if len(names) == 0 && j.t.roughAt(item.at.Add(-time.Hour), item.at) { // 断断续续时说监控数据断了的，另外数
+			continue
 		}
 		if len(names) == 0 { // Agent 离线、遥测断了这类说整个集群的
 			names = []string{""}

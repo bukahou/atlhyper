@@ -17,6 +17,16 @@ func HeartbeatFingerprint(clusterID string) string {
 	return string(SourceHeartbeat) + ":" + clusterID
 }
 
+// ClockFingerprint 时钟与主控差得多的告警的指纹：一个集群一条
+func ClockFingerprint(clusterID string) string {
+	return string(SourceTelemetry) + ":clock:" + clusterID
+}
+
+// SamplingFingerprint 链路只剩平时几成的告警的指纹：一个集群一条
+func SamplingFingerprint(clusterID string) string {
+	return string(SourceTelemetry) + ":sampling:" + clusterID
+}
+
 // TelemetryGapFingerprint 监控数据断了的告警的指纹：一个集群一条
 func TelemetryGapFingerprint(clusterID string) string {
 	return string(SourceTelemetry) + ":" + clusterID

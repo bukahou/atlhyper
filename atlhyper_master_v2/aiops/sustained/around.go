@@ -35,12 +35,18 @@ type Around struct {
 const (
 	// startedTogether 被调用的那个晚这么久以内开始变差，仍可能是源头（请求少的看得慢）
 	startedTogether = 5 * time.Minute
+	// startedLongBefore 被调用的早坏了这么久以上：那时候调用方好好的，现在变差是它自己的事
+	startedLongBefore = 15 * time.Minute
+	// worsenedTimes 早坏着的，在调用方变差前后又差了这么多倍，仍可能是它带的（一点点变慢的，各层过线的时候差得远）
+	worsenedTimes = 1.5
 	// explainsHalf 被调用的多出来的，占到调用方多出来的这么多，就算它带的
 	explainsHalf = 0.5
 	// explainsAfter 被调用的好了之后这么久以内，调用方还没完全回来仍算它带的（各看各的窗口，晚几分钟）
 	explainsAfter = 10 * time.Minute
 	// arriving 链路还在往里来：别的服务最近这么久内有新请求；没有别的服务时看指标
 	arriving = 2 * time.Minute
+	// pauseFor 链路断了又来，断得不到这么久的：没有请求了多久只是停表，不从头数；更久的，数据回来之后重新数
+	pauseFor = 10 * time.Minute
 	// releasedBefore 变少之前这么久里换过 Pod 的，只少了一部分不算（上线之后从此就这么多）
 	releasedBefore = 30 * time.Minute
 	// movedTimes 别的服务的请求到了它自己平时的几倍才算接了过去
@@ -60,18 +66,46 @@ func (c *clusterTrack) watchArriving(r Round) {
 			continue
 		}
 		busy++
-		last := tr.ring[len(tr.ring)-1]
-		fresh = fresh || last.latest > 0 && r.At.Sub(time.Unix(0, last.latest)) <= arriving
+		last, ok := tr.ring[len(tr.ring)-1].lastRequest()
+		fresh = fresh || ok && r.At.Sub(last) <= arriving
 	}
 	if busy <= 1 {
-		fresh = r.OTel.Freshness != nil && r.At.Sub(r.OTel.Freshness.MetricsAt) <= arriving
+		fresh = r.OTel.Freshness != nil && r.At.Sub(r.OTel.Freshness.MetricsAt.Add(r.Shift)) <= arriving
 	}
-	switch {
-	case !fresh:
+	if !fresh {
 		c.arrivingSince = time.Time{}
-	case c.arrivingSince.IsZero():
-		c.arrivingSince = r.At
+		return
 	}
+	if c.arrivingSince.IsZero() {
+		c.arrivingSince = r.At
+		if gap := r.At.Sub(c.arrivedAt); gap <= pauseFor {
+			c.pauses = append(c.pauses, span{c.arrivedAt, r.At})
+		} else {
+			c.countingSince, c.pauses = r.At, nil
+		}
+	}
+	c.arrivedAt = r.At
+	c.pauses = slices.DeleteFunc(c.pauses, func(p span) bool { return r.At.Sub(p.to) > readingKeep })
+}
+
+// arrival 链路数据来得怎么样：没有请求了多久，扣掉数据断着的那几段
+type arrival struct {
+	arrivingSince time.Time // 从什么时候起一直在往里来；现在没在来为零
+	countingSince time.Time // 从什么时候起可以数没有请求了多久：中间断得不久的不重新数
+	arrivedAt     time.Time // 最近一次在来的时刻
+	pauses        []span    // 断过的几段
+}
+
+// quietSince 从 last 起到 now，数据在来的时候一共多久
+func (a *arrival) quietSince(last, now time.Time) time.Duration {
+	from := later(last, a.countingSince)
+	quiet := now.Sub(from)
+	for _, p := range a.pauses {
+		if p.to.After(from) {
+			quiet -= p.to.Sub(later(p.from, from))
+		}
+	}
+	return quiet
 }
 
 // moved 少掉的请求有一半以上出现在同一个命名空间里别的服务上（切到了新版本的服务）
@@ -124,6 +158,9 @@ func (c *clusterTrack) explain(r Round) {
 			case KindRequests:
 				// 说过的不因为后来看出是上游带的就收掉：请求还没回来，收掉会写成已恢复。它会归到上游那一起下面
 				e.explained = !e.told && c.lossExplained(tr, e.last, r) || c.moved(tr, r.At)
+				if !e.told && e.accepted == nil && c.bySampling(tr) { // 放下它：过一两个小时，只采到的这么多就是它的平时
+					tr.kinds[kind] = nil
+				}
 			}
 		}
 	}
@@ -132,6 +169,13 @@ func (c *clusterTrack) explain(r Round) {
 // explains 被调用方的这一段（below，可以为 nil）是不是与调用方的 e 同一回事：没有比它晚开始多久，现在还差着或刚好不久
 func (below *episode) explains(e *episode, now time.Time) bool {
 	return below != nil && !below.since.After(e.since.Add(startedTogether)) && (!below.quiet || now.Sub(below.near) < explainsAfter)
+}
+
+// brokenAlready 被调用方早就坏着、之后也没再变差：那时候 e 好好的，现在变差是它自己的事。
+// 只用在错误率与延迟上：错误日志按条数看，请求多了自己就过线
+func (below *episode) brokenAlready(e *episode) bool {
+	before := e.begun().Add(-startedLongBefore)
+	return below.begun().Before(before) && !below.worsenedSince(before)
 }
 
 func (c *clusterTrack) fromCallee(tr *track, e *episode, kind Kind, r Round, belowOf func(*track, Kind) *episode) bool {
@@ -148,7 +192,7 @@ func (c *clusterTrack) fromCallee(tr *track, e *episode, kind Kind, r Round, bel
 			continue
 		}
 		below := belowOf(callee, kind)
-		if !below.explains(e, r.At) || !below.last.ok {
+		if !below.explains(e, r.At) || below.brokenAlready(e) || !below.last.ok {
 			continue
 		}
 		sum += max(below.last.extra, below.worst) * cmp.Or(call.PerRequest, 1)

@@ -62,17 +62,21 @@ func playDetection(t *testing.T, sc detectionScenario) (out detectionOutcome) {
 		if sc.world != nil {
 			sc.world(w)
 		}
-		p := &detectionPlay{flowRig: newProbedFlowRig(t, w), w: w}
+		p := &detectionPlay{flowRig: newProbedFlowRig(t, w.probedBy()), w: w}
 		skipFsync(t, p.db.Conn)
 		p.planner.Stop() // 剧本里的调查不给改动，没有方案：它的定时任务停掉，省得空转
-		if !slices.ContainsFunc(w.apps, func(a *sceneApp) bool { return a.host != "" }) {
+		if w.twin == nil && !slices.ContainsFunc(w.apps, func(a *sceneApp) bool { return a.host != "" }) {
 			p.conditions.Stop() // 没有对外的域名，自带的探测检测没有东西可判
 		}
 		p.c = &flowCluster{id: "east", run: "run-1", born: w.born, extra: func(snap *cluster.ClusterSnapshot, now time.Time) {
 			p.noteRisks(now)
 			w.attach(snap, now)
+			p.c.held = !w.road.send(snap, now)
 		}}
 		p.clusters = []*flowCluster{p.c}
+		if west := w.twin; west != nil {
+			p.clusters = append(p.clusters, &flowCluster{id: "west", run: "run-1", born: west.born, extra: west.attach})
+		}
 		if sc.usual > 0 && sc.usual < usualBefore {
 			p.steady(sc.usual - usualLive/2)
 			p.live(usualLive / 2)

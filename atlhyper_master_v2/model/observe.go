@@ -55,6 +55,8 @@ type FreshnessResponse struct {
 	EarliestAt *string `json:"earliestAt"`
 	// EarliestReason 更早的为什么没有：Earliest*；EarliestAt 为 null 时为空串
 	EarliestReason string `json:"earliestReason"`
+	// ClockBehindSeconds 集群的时钟比主控慢几秒（负 = 快）；差不到一分钟时为 null。上面各时刻已经换成主控的钟
+	ClockBehindSeconds *int64 `json:"clockBehindSeconds"`
 }
 
 // 最早的数据之前为什么没有

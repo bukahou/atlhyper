@@ -25,6 +25,10 @@ type steadyWorld struct {
 	tracker   *Tracker
 	at        time.Time
 	around    Around
+	also      func(otel *cluster.OTelSnapshot) // 每份快照另外带上的
+	last      *cluster.OTelSnapshot
+	gone      bool      // 采集器停着：没有新数据，时刻也不往前
+	found     []Finding // 最后一轮报的
 }
 
 func newSteadyWorld(names ...string) *steadyWorld {
@@ -57,6 +61,10 @@ func (w *steadyWorld) pass(d time.Duration) map[string][]Kind {
 	var found []Finding
 	for end := w.at.Add(d); w.at.Before(end); {
 		w.at = w.at.Add(simSlot)
+		if w.gone {
+			found = w.tracker.Observe(Round{ClusterID: "east", At: w.at, OTel: w.last, Around: w.around})
+			continue
+		}
 		otel := &cluster.OTelSnapshot{Freshness: &cluster.SignalFreshness{MetricsAt: w.at}, LogsSummary: &logmodel.Summary{ServiceErrors: []logmodel.ServiceErrorCount{}}}
 		for _, n := range w.names {
 			one := simSlotData{n: w.rate[n] * simSlot.Seconds()}
@@ -76,8 +84,13 @@ func (w *steadyWorld) pass(d time.Duration) map[string][]Kind {
 			otel.APMServices = append(otel.APMServices, apm.APMService{Namespace: "shop", Name: n, Environment: "prod", SpanCount: int64(sum.n), ErrorCount: int64(sum.errs), AvgDurationMs: mean,
 				P50Ms: mean, P95Ms: 2 * mean, P99Ms: 2.4 * mean, LatestSpanUnixNano: sum.latest})
 		}
+		if w.also != nil {
+			w.also(otel)
+		}
+		w.last = otel
 		found = w.tracker.Observe(Round{ClusterID: "east", At: w.at, OTel: otel, Around: w.around})
 	}
+	w.found = found
 	out := map[string][]Kind{}
 	for _, f := range found {
 		id, _ := aiops.ParseServiceKey(f.Entity)

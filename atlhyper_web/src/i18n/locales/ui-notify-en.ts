@@ -45,6 +45,8 @@ export const notifyEn: typeof notifyZh = {
     incident_condition: "{type} {target}: alert condition “{condition}” crossed",
     agent_offline: "Agent offline ({cluster})",
     telemetry_gap: "Monitoring data lost ({cluster})",
+    clock_off: "Cluster clock is off ({cluster})",
+    traces_sampled: "Only part of the traces are arriving ({cluster})",
     probe_unreachable: "{host} won’t open from outside",
     cert_expiring: "Certificate of {host} expires soon",
     k8s_event: "{kind} {resource} {reason}",

@@ -20,6 +20,11 @@ type LogGapReader interface {
 	UsualGap(clusterID string, now time.Time) loggap.Baseline
 }
 
+// ClockReader 看集群写的时刻时要加多少才是主控的时刻（clockdiff.Memory 满足）；两边的时钟差不到一分钟时为零
+type ClockReader interface {
+	ShiftOf(clusterID string) time.Duration
+}
+
 // 各信号的陈旧阈值。
 //
 // metrics 是 Collector 主动拉取的（15 秒一轮），超过 5 分钟没数据只能是链路出问题；
@@ -64,7 +69,38 @@ func (q *OTelQuery) GetSignalFreshness(ctx context.Context, clusterID string) (*
 	if q.logGaps != nil {
 		usual = q.logGaps.UsualGap(clusterID, now)
 	}
+	if q.clocks != nil {
+		if shift := q.clocks.ShiftOf(clusterID); shift != 0 { // 快照里的时刻是集群的钟：按它的钟判，写出去的换成主控的
+			return shiftFreshness(freshnessOf(snap, now.Add(-shift), usual), shift), nil
+		}
+	}
 	return freshnessOf(snap, now, usual), nil
+}
+
+// shiftFreshness 响应里的各时刻换成主控的钟，并写上两边差多少
+func shiftFreshness(resp *model.FreshnessResponse, shift time.Duration) *model.FreshnessResponse {
+	moved := func(at string) string {
+		t, err := time.Parse(time.RFC3339, at)
+		if err != nil {
+			return at
+		}
+		return t.Add(shift).UTC().Format(time.RFC3339)
+	}
+	behind := int64(shift.Round(time.Second) / time.Second)
+	resp.ClockBehindSeconds = &behind
+	for _, at := range []*string{resp.EarliestAt, resp.Headline.At} {
+		if at != nil {
+			*at = moved(*at)
+		}
+	}
+	for i := range resp.Signals {
+		s := &resp.Signals[i]
+		s.LastDataAt = moved(s.LastDataAt)
+		for j := range s.SilentServices {
+			s.SilentServices[j].LastDataAt = moved(s.SilentServices[j].LastDataAt)
+		}
+	}
+	return resp
 }
 
 // freshnessOf 按一份快照判各信号到 now 为止的新鲜度（snap 为 nil = 还没有快照）；usual 是这个集群日志平时最长的空档

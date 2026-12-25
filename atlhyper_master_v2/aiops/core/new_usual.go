@@ -95,7 +95,7 @@ func (e *engine) newUsualOffer(clusterID, subjectKey string) (*aiops.IncidentNew
 	if e.newUsuals.repo == nil {
 		return nil, nil
 	}
-	found := e.sustained.Current(clusterID, subjectKey)
+	found := e.sustained.Current(clusterID, subjectKey, e.clockNow())
 	items := make([]aiops.NewUsualItem, len(found))
 	for i, f := range found {
 		items[i] = aiops.NewUsualItem{EntityKey: f.Entity, Metric: f.Kind.Metric(), Usual: f.Usual}

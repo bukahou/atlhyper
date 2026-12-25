@@ -112,12 +112,27 @@ func (c *clusterTrack) follow(tr *track, kind Kind, e *episode, above *acceptedL
 	case KindLogs:
 		v = tr.judgeLogs(u, now, r.At, above)
 	case KindRequests:
-		v = tr.judgeRequests(u, now, r.At, c.arrivingSince, above)
+		v = tr.judgeRequests(u, now, r.At, &c.arrival, above)
 		if above == nil {
 			tr.noteLoss(v, r.At)
+			if tr.canTell = v.ok && !v.idle; tr.canTell {
+				c.judged++
+			}
 		}
 		if v.worse && e == nil && c.lossExplained(tr, v, r) {
 			v = verdict{}
+		}
+	}
+	if v.worse && (kind == KindErrors || kind == KindLatency) {
+		c.blameMix(tr, kind, e, &v, r.At)
+	}
+	if kind == KindLogs {
+		tr.mixLogs = 0
+		if v.worse {
+			tr.mixLogs = c.logsByMix(tr, u, e, now, r.At)
+			if t := tr.logs - tr.mixLogs; tr.mixLogs > 0 && t < v.line {
+				v.worse, v.near, v.byMix = false, true, true
+			}
 		}
 	}
 	if e != nil && v.worse {

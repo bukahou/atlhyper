@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 )
@@ -119,11 +120,12 @@ func (t *Tracker) Observe(clusterID string, snap *cluster.ClusterSnapshot, reboo
 			rebootOf[rb.Node] = rb
 		}
 	}
+	shift := clockdiff.Shift(snap.FetchedAt, now)
 	for i := range snap.Nodes {
 		n := &snap.Nodes[i]
 		name := n.Summary.Name
 		ep := prev[name]
-		ready, changedAt := readyOf(n, now)
+		ready, changedAt := readyOf(n, now, shift)
 		if !ready {
 			if ep == nil || !ep.BackAt.IsZero() {
 				ep = &Episode{Node: name, Since: changedAt, Cordoned: cordonedAt(cordoned[name], changedAt)}
@@ -178,14 +180,14 @@ func (t *Tracker) ForGrouping(clusterID string, now time.Time) map[string]Episod
 	return out
 }
 
-// readyOf Ready 条件是不是 True、最近一次变化的时刻（缺了或晚于现在时按现在算）
-func readyOf(n *cluster.Node, now time.Time) (bool, time.Time) {
+// readyOf Ready 条件是不是 True、最近一次变化的时刻（主控的钟：集群写的加上 shift；缺了或晚于现在时按现在算）
+func readyOf(n *cluster.Node, now time.Time, shift time.Duration) (bool, time.Time) {
 	for _, c := range n.Conditions {
 		if c.Type != "Ready" {
 			continue
 		}
-		at := c.LastTransitionTime
-		if at.IsZero() || at.After(now) {
+		at := c.LastTransitionTime.Add(shift)
+		if c.LastTransitionTime.IsZero() || at.After(now) {
 			at = now
 		}
 		return c.Status == "True", at

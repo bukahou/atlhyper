@@ -9,12 +9,19 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
 // ServiceHourReader 各服务已经过去的整点小时的统计（hourstats.Service 满足），「持续变差」拿它当平时；还没备好的小时为 nil
 type ServiceHourReader interface {
 	ServicesHour(ctx context.Context, clusterID string, hour time.Time) (*cluster.ServicesHour, error)
+}
+
+// OperationHourReader 各接口已经过去的整点小时的统计；ServiceHourReader 同时满足它时，「持续变差」分得清是接口变慢了，
+// 还是平时就慢的接口多了。这个小时没存着时 ok 为假
+type OperationHourReader interface {
+	OperationsHour(ctx context.Context, clusterID string, hour time.Time) (rows []apm.HourOperation, ok bool, err error)
 }
 
 // 「持续变差」的四种信号（aiops/sustained 写）：和前几天同一时刻、和变差之前都比，差得多并且一直没好
@@ -56,6 +63,18 @@ type WorseThanUsual struct {
 	Since   time.Time `json:"since"`
 	// Accepted 人认作新的平时的水平：比它还差很多才报的，平时说的就是它；没认过为 nil
 	Accepted *float64 `json:"accepted,omitempty"`
+	// Operation 主要是哪个接口比自己平时差（错误率、延迟）；说不出是哪一个时为 nil
+	Operation *WorseOperation `json:"operation,omitempty"`
+}
+
+// WorseOperation 一个比自己平时差的接口；Now、Usual 的单位同上面那几个数
+type WorseOperation struct {
+	Name string `json:"name"`
+	// SharePercent 占这个服务请求的百分之几
+	SharePercent float64 `json:"sharePercent"`
+	Now          float64 `json:"now"`
+	// Usual 它自己平时多少；没见过这个接口时为 nil
+	Usual *float64 `json:"usual"`
 }
 
 // JSON 存库用；nil 为空串

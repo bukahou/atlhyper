@@ -99,6 +99,21 @@ func (w *trafficWindow) row(a *sceneApp) (apm.APMService, bool) {
 	return row, true
 }
 
+// sampled 只采到 kept 这么多时统计里剩下的：请求、失败、耗时分布按比例少，错误日志不变
+func (s trafficSlot) sampled(rng *rand.Rand, kept float64) trafficSlot {
+	out := trafficSlot{calls: min(poisson(rng, float64(s.calls)*kept), s.calls), logErrors: s.logErrors}
+	if out.calls == 0 {
+		return out
+	}
+	share := float64(out.calls) / float64(s.calls)
+	out.errors, out.sumMs, out.last, out.slow = min(poisson(rng, float64(s.errors)*share), out.calls), s.sumMs*share, s.last, s.slow
+	out.latency = make([]float32, len(s.latency))
+	for i, n := range s.latency {
+		out.latency[i] = n * float32(share)
+	}
+	return out
+}
+
 // poisson 平均 mean 次的随机次数
 func poisson(rng *rand.Rand, mean float64) int64 {
 	if mean <= 0 {

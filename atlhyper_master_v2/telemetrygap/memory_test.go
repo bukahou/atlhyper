@@ -53,6 +53,16 @@ func TestObserve(t *testing.T) {
 			return &cluster.ClusterSnapshot{Telemetry: cluster.TelemetryNone}
 		}, false, false, time.Time{}},
 		{"第一次还没查完", func(time.Time) *cluster.ClusterSnapshot { return withOTel(nil) }, false, false, time.Time{}},
+		{"集群的时钟慢六分钟", func(now time.Time) *cluster.ClusterSnapshot {
+			snap := dataAt(now.Add(-6*time.Minute-20*time.Second), now.Add(-6*time.Minute))
+			snap.FetchedAt = now.Add(-6 * time.Minute)
+			return snap
+		}, false, false, time.Time{}},
+		{"集群的时钟慢六分钟，采集器停了", func(now time.Time) *cluster.ClusterSnapshot {
+			snap := dataAt(t0.Add(-6*time.Minute), t0.Add(-6*time.Minute))
+			snap.FetchedAt = now.Add(-6 * time.Minute)
+			return snap
+		}, true, false, t0},
 		{"来源的钟快了一小时", func(now time.Time) *cluster.ClusterSnapshot { return dataAt(now.Add(time.Hour), now) }, false, false, time.Time{}},
 		{"旧版 Agent：都没了", func(now time.Time) *cluster.ClusterSnapshot {
 			if now.Equal(t0) {

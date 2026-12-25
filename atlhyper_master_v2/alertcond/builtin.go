@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/probe"
 )
 
 // 自带检测「从外面打不开」「证书快到期」：每个对外域名各有一条隐含的条件，与用户条件同一个推进函数（持续、开事件或并进、
@@ -181,6 +182,9 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 		if it.routed {
 			v = views.builtinVerdict(it)
 		}
+		if it.spec.key == model.DetectorProbeUnreachable && len(v.breached) > 0 && s.entryExcused(it, views, int(v.worst.value)) {
+			v = verdict{} // 当作没有读数，不开新的；已经开了的也不因此写成恢复
+		}
 		if !enabled && st.phase == phaseRecovering {
 			v.breached = nil // 关着时恢复观察中不再复发，观察期满照常关闭
 		}
@@ -203,6 +207,24 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 		kept = append(kept, id)
 	}
 	return out, kept, rest
+}
+
+// entryExcused 从外面连着 failures 次打不开，是不是应该的：背后的服务全被人缩到了 0，或按人认下的错误率碰巧也会连着这么多次。
+// 探测结果最多带最近 probe.MaxFailAfter 次，满了的不算碰巧
+func (s *Service) entryExcused(it builtinItem, views *readingViews, failures int) bool {
+	if s.entries == nil {
+		return false
+	}
+	emptied, chance := 0, 0
+	backends := hostBackends(views.of(it.clusterID).snap, it.host)
+	for _, b := range backends {
+		key := aiops.IngressEntityKey(b)
+		if s.entries.EntryEmptied(it.clusterID, key) {
+			emptied++
+		}
+		chance = max(chance, s.entries.EntryFailuresByChance(it.clusterID, key))
+	}
+	return len(backends) > 0 && emptied == len(backends) || failures <= chance && failures < probe.MaxFailAfter
 }
 
 // detectorSignalDetail 自带检测过线的一句（时间线与证据给人看；程序不读它）

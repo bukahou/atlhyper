@@ -60,6 +60,7 @@ func (w *sceneWorld) query(now time.Time) *cluster.OTelSnapshot {
 			continue
 		}
 		out.APMServices = append(out.APMServices, row)
+		out.APMOperations = append(out.APMOperations, a.operationRows()...)
 		out.APMTopology.Nodes = append(out.APMTopology.Nodes, apm.TopologyNode{Id: id(a), Name: a.name, Namespace: a.ns, Environment: "prod", Type: "service"})
 		if !w.collectorStopped {
 			out.RuntimeNow = append(out.RuntimeNow, w.runtime(a, now, row.RPS))

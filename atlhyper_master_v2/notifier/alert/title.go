@@ -15,6 +15,8 @@ const (
 	TitleIncidentCondition = "incident_condition"
 	TitleAgentOffline      = "agent_offline"     // {cluster}
 	TitleTelemetryGap      = "telemetry_gap"     // {cluster}
+	TitleClockOff          = "clock_off"         // {cluster}
+	TitleTracesSampled     = "traces_sampled"    // {cluster}
 	TitleProbeUnreachable  = "probe_unreachable" // {host}
 	TitleCertExpiring      = "cert_expiring"     // {host}
 	TitleK8sEvent          = "k8s_event"         // {kind} {resource} {reason}
@@ -34,7 +36,7 @@ const (
 )
 
 // TitleCodes 全部标题代码（与规格的 NotifyTitle.code 一致，测试核对）
-var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleTelemetryGap, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent,
+var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleTelemetryGap, TitleClockOff, TitleTracesSampled, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent,
 	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition, TitleCoGroupReplicas, TitleCoGroupNode, TitleCoGroupPlatform, TitleCoGroupRelease}
 
 // TitlePhraseOf 告警的标题代码与参数：按来源与结构化字段取（⛔ 不解析 Title 原文）；认不出的来源给空代码
@@ -60,6 +62,12 @@ func TitlePhraseOf(a Alert) (string, map[string]string) {
 	case SourceHeartbeat:
 		return TitleAgentOffline, map[string]string{"cluster": a.ClusterID}
 	case SourceTelemetry:
+		switch a.Details[DetailProblemSignal] {
+		case SignalClockOff:
+			return TitleClockOff, map[string]string{"cluster": a.ClusterID}
+		case SignalTracesSampled:
+			return TitleTracesSampled, map[string]string{"cluster": a.ClusterID}
+		}
 		return TitleTelemetryGap, map[string]string{"cluster": a.ClusterID}
 	case SourceProbe:
 		return probeTitle(a)

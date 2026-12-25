@@ -25,6 +25,8 @@ type behindService struct {
 	workloads []string // 最近一次有 Pod 时，它们属于哪几个工作负载（主体键）
 	seen      time.Time
 	stopped   bool
+	// emptiedAt 最近一次看到这些工作负载都还在、期望数全是 0 的时刻（删掉的不算：路由还指着它，可能是误删）
+	emptiedAt time.Time
 }
 
 // observe 收下一份快照，返回这一刻停着的服务。pods 是各服务背后的 Pod（实体键），subjects 是实体 → 主体
@@ -73,8 +75,26 @@ func (b *behindServices) observe(clusterID string, snap *cluster.ClusterSnapshot
 		if one.stopped {
 			stopped[service] = true
 		}
+		if !slices.ContainsFunc(one.workloads, func(w string) bool {
+			_, kind, _ := aiops.SplitEntityKey(w)
+			count, there := desired[kind][w]
+			return !there || count > 0
+		}) {
+			one.emptiedAt = now
+		}
 	}
 	return stopped
+}
+
+// refillsWithin 从 0 开回来之后这么久以内，新 Pod 还在起来：从外面打不开不算
+const refillsWithin = 5 * time.Minute
+
+// emptied 这个服务被人缩到了 0，或刚从 0 开回来
+func (b *behindServices) emptied(clusterID, service string, now time.Time) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	one := b.clusters[clusterID][service]
+	return one != nil && !one.emptiedAt.IsZero() && now.Sub(one.emptiedAt) <= refillsWithin
 }
 
 // withoutPods 背后的工作负载要几个副本、却一个 Pod 都没有的服务（工作负载自己另开一起，见 no_pods.go）；人停掉的不在内

@@ -86,6 +86,7 @@ export const askEn: typeof askZh = {
     incomplete: "Part of this question wasn’t saved (the question or some steps), so the history above may be incomplete.",
     notSaved: "This answer wasn’t saved. It’s gone once you reload or open another conversation.",
     notFound: "Can’t find this investigation.",
+    noQuestion: "Nothing has been asked here yet. Ask below, or delete it.",
     delete: "Delete",
     deleteTitle: "Delete this investigation?",
     deleteBody: "All questions and answers in “{title}” are deleted. This can’t be undone.",

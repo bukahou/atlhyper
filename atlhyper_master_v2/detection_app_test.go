@@ -71,10 +71,14 @@ type sceneApp struct {
 	rate, slower, fails, logErrors, heap change
 	// oneSlow 其中一个副本慢几倍；usage 每个容器用了多少内存（MiB）；waits 它调用的服务变慢时，它的请求也跟着多等
 	oneSlow, usage change
+	// ops 分接口的服务：各接口各有快慢与失败率；空 = 不分
+	ops []sceneOp
 	// memory 各容器各自的内存（占上限的比例），up 是这一次起来之后多久；nil = 按 usage、再按 heap，都没有时平着
 	memory func(p *scenePod, up time.Duration, now time.Time) float64
 	limits map[int]string // 各版本的内存上限；没写的 512Mi
-	waits  bool
+	// stretches 上限改大之后内存也跟着能涨到新的上限
+	stretches bool
+	waits     bool
 
 	// argoApp 由 Argo CD 的哪个应用管；syncedAt 最近一次同步的时刻
 	argoApp  string
@@ -85,6 +89,7 @@ type sceneApp struct {
 	born    time.Time
 	rev     int
 	revs    []time.Time // 各版本什么时候发的
+	reuses  map[int]int // 退回去的版本沿用哪个版本
 	pods    []*scenePod
 	made    int
 	index   int
@@ -104,14 +109,14 @@ func (a *sceneApp) kind() string {
 }
 
 func (a *sceneApp) image(rev int) string {
-	return fmt.Sprintf("registry.example.com/%s:1.0.%d", a.name, rev)
+	return fmt.Sprintf("registry.example.com/%s:1.0.%d", a.name, a.template(rev))
 }
 
 func (a *sceneApp) owner(rev int) string {
 	if a.stateful || a.daemon {
 		return a.name
 	}
-	return fmt.Sprintf("%s-rs%d", a.name, rev)
+	return fmt.Sprintf("%s-rs%d", a.name, a.template(rev))
 }
 
 // release 发一个新版本；新 Pod 怎么过由 newPod 定
@@ -267,8 +272,11 @@ func (w *sceneWorld) addApp(snap *cluster.ClusterSnapshot, a *sceneApp, now time
 		Labels: map[string]string{}})
 	w.annotate(&snap.Deployments[len(snap.Deployments)-1], a, now)
 	for rev := range a.rev + 1 {
+		if a.replaced(rev) {
+			continue
+		}
 		n := byRev[rev]
-		snap.ReplicaSets = append(snap.ReplicaSets, cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: a.ns, Name: a.owner(rev), OwnerKind: "Deployment", OwnerName: a.name, CreatedAt: a.revs[rev]},
+		snap.ReplicaSets = append(snap.ReplicaSets, cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: a.ns, Name: a.owner(rev), OwnerKind: "Deployment", OwnerName: a.name, CreatedAt: a.revs[a.template(rev)]},
 			Replicas: n[0], ReadyReplicas: n[1], AvailableReplicas: n[1], Revision: strconv.Itoa(rev + 1), Image: a.image(rev)})
 	}
 }

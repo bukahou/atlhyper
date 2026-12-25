@@ -15,6 +15,11 @@ func (t *Tracker) UsuallyFailing(clusterID, serviceKey, entity string, requests,
 			}
 			return h.errorRate(), true
 		})
+		if m := c.mixAt(serviceKey, now, before); ok && m != nil { // 平时就失败多的接口多了：照各接口平时的样子，这批请求就该失败这么多
+			if share := m.failingShare(); share > rate && float64(failures) <= usualSlack*share*float64(requests) {
+				return true
+			}
+		}
 		if level := c.level(serviceKey, KindErrors); level != nil && requests > 0 && float64(failures)/float64(requests) < acceptedErrorLine(max(rate, level.value/100)) {
 			return true
 		}

@@ -21,7 +21,7 @@ export function headlineView(isError: boolean, data: FreshnessResponse | null | 
       return { kind: "clock_ahead", warn: true };
     case "live":
     case "stale":
-      return head.at ? { kind: head.status, at: head.at, warn: head.status === "stale" } : { kind: "unknown", warn: true };
+      return head.at ? { kind: head.status, at: head.at, warn: head.status === "stale" || data.clockBehindSeconds !== null } : { kind: "unknown", warn: true };
     default:
       return { kind: "unknown", warn: false };
   }
@@ -45,4 +45,10 @@ export function signalRowView(isError: boolean, sig: SignalFreshness): SignalRow
   const note: SignalNote = sig.status === "idle" ? "quiet" : sig.status === "silent" ? "silent" : null;
   if (sig.status === "clock_skew") return { kind: "clock_ahead", warn, note };
   return sig.lastDataAt ? { kind: "ago", at: sig.lastDataAt, warn, note } : { kind: "never", warn, note };
+}
+
+/** 集群的时钟与主控差多少（后端判过，差不到一分钟时没有）：慢还是快、差几秒 */
+export function clusterClockView(isError: boolean, data: FreshnessResponse | null | undefined): { behind: boolean; seconds: number } | null {
+  const seconds = data?.clockBehindSeconds ?? null;
+  return isError || seconds === null ? null : { behind: seconds > 0, seconds: Math.abs(seconds) };
 }

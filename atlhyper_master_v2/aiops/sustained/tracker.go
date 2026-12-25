@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -14,7 +15,9 @@ import (
 type Round struct {
 	ClusterID string
 	At        time.Time
-	OTel      *cluster.OTelSnapshot
+	// Shift 集群自己写的时刻加上它是主控的（两边的时钟不一样时；clockdiff.Shift）
+	Shift time.Duration
+	OTel  *cluster.OTelSnapshot
 	// ServicesStale / LogsStale 这一路是沿用上一份的，或监控数据断着：不收、不判，原来在变差的保持原样
 	ServicesStale, LogsStale bool
 	// Around 服务之间与 K8s 那一侧的情况
@@ -48,8 +51,8 @@ type Tracker struct {
 type clusterTrack struct {
 	hours  *hourStore
 	tracks map[string]*track
-	// arrivingSince 链路数据从什么时候起一直在往里来；现在没在来为零
-	arrivingSince time.Time
+	arrival
+	newest time.Time // 这一份里各服务最新一个请求的时刻
 	// usual 没有在变差的服务平时的样子（按哪个整点算的）；没有哪一段不能当平时的，四种共用一份（kind 为 kindCount）
 	usual map[kindOfService]*episode
 	// over 过了固定的线、过得不像平时的：对象 → 从什么时候起（usually.go）
@@ -58,6 +61,9 @@ type clusterTrack struct {
 	callsPer   map[[2]string]float64
 	callsNoted time.Time
 	resumed    []resumed
+	samplingTrack
+	// operations 这一份快照里各服务的各接口（mix.go）
+	operations map[string][]*apm.OperationStats
 	// accepted 主控重启前人认下的，还没接回服务上；bad 认下之后又自己好了的，差着的那几段：不当平时；
 	// ended 自己不算数了、还没取走的（accepted.go）
 	accepted []aiops.NewUsual
@@ -126,11 +132,19 @@ func (t *Tracker) Observe(r Round) []Finding {
 func (c *clusterTrack) collect(r Round) {
 	entity := r.Around.EntityOf
 	seen := map[string]bool{}
+	c.hours.operations.nextRound(r.At)
 	if !r.ServicesStale {
+		c.noteOperations(r.OTel)
+		c.noteEntries(r)
+		c.newest = time.Time{}
 		for i := range r.OTel.APMServices {
 			row := &r.OTel.APMServices[i]
+			one := readingOf(row, r.At, r.Shift)
+			if at, ok := one.lastRequest(); ok {
+				c.newest = later(c.newest, at)
+			}
 			key := aiops.ServiceKey(row.Namespace, row.Name, row.Environment)
-			c.track(key, entity(key)).ring.push(readingOf(row, r.At))
+			c.track(key, entity(key)).ring.push(one)
 			seen[key] = true
 		}
 		for key, tr := range c.tracks {
@@ -234,6 +248,7 @@ func (c *clusterTrack) usualOf(of kindOfService, e *episode, now time.Time) *usu
 
 // judge 各服务各种判一遍
 func (c *clusterTrack) judge(r Round) {
+	c.judged = 0
 	for _, key := range slices.Sorted(maps.Keys(c.tracks)) { // 请求少了是不是上游带的，要看上游这一轮判出来没有
 		tr := c.tracks[key]
 		if len(tr.ring) == 0 {
@@ -248,6 +263,7 @@ func (c *clusterTrack) judge(r Round) {
 			tr.kinds[kind] = c.follow(tr, kind, tr.kinds[kind], nil, now, r)
 		}
 	}
+	c.watchSampling(r)
 	c.explain(r)
 	c.noteCalls(r)
 }
@@ -267,21 +283,4 @@ func (c *clusterTrack) findings() []Finding {
 	slices.SortFunc(out, compareFindings)
 	raiseTogether(out)
 	return out
-}
-
-// finding 一段写成要报的样子
-func (t *track) finding(kind Kind, e *episode) Finding {
-	f := Finding{Service: t.key, Entity: t.entity, Kind: kind, Since: e.since, Held: e.held || e.easing, Risk: riskFloor, Usual: e.last.usual}
-	if len(t.ring) > 0 {
-		f.P99Ms = t.ring[len(t.ring)-1].p99
-	}
-	if e.last.ok {
-		f.Risk = min(riskTop, riskFloor+(riskTop-riskFloor)*max(e.last.times-1, 0)/3)
-	}
-	f.Usual.Unit, f.Usual.Since = unitOfKind[kind], e.since // 重启后还没重新判过的没有数，只说从什么时候起
-	if kind == KindErrors && f.Usual.Now != nil && *f.Usual.Now >= ManyErrorsPercent {
-		f.Risk = riskHigh
-	}
-	describe(&f)
-	return f
 }

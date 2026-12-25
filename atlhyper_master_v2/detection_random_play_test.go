@@ -78,9 +78,14 @@ func (r *randomPlay) build(w *sceneWorld) {
 	for i := range r.plan.nodes {
 		w.nodes = append(w.nodes, &sceneNode{name: randomNode(i), readySince: w.born})
 	}
+	east := w
+	r.buildMore(w)
 	for i := range r.plan.apps {
 		a := &r.plan.apps[i]
-		app := &sceneApp{ns: a.ns, name: a.name, want: a.want, stateful: a.stateful, recreate: a.recreate, startup: a.startup, host: a.host, waits: a.waits, calls: map[string]float64{},
+		if w = east; a.west {
+			w = east.twin
+		}
+		app := &sceneApp{daemon: a.daemon, ns: a.ns, name: a.name, want: a.want, stateful: a.stateful && !a.daemon, recreate: a.recreate, startup: a.startup, host: a.host, waits: a.waits, calls: map[string]float64{},
 			rps: r.plan.load(a.name), swing: a.swing, medianMs: a.medianMs, spread: a.spread, failing: a.failing}
 		if a.failing == 0 {
 			app.failing = -1
@@ -96,7 +101,9 @@ func (r *randomPlay) build(w *sceneWorld) {
 			w.add(app)
 		}
 		r.drive(w, app, a)
+		r.driveMore(app, a)
 	}
+	w = east
 	for _, c := range r.plan.crons {
 		w.crons = append(w.crons, &sceneCron{ns: "ops", name: c.name, schedule: "0 */" + string(rune('0'+c.every)) + " * * *"})
 		r.runCron(w, c, broke)
@@ -231,24 +238,30 @@ func (r *randomPlay) play() {
 	}
 	slices.SortStableFunc(r.steps, func(a, b randomStep) int { return a.at.Compare(b.at) })
 	end := r.broke.Add(r.plan.lasts)
-	busyUntil := time.Time{}
+	busyUntil, busy := time.Time{}, 12*time.Minute
+	if r.plan.theme != "" { // Agent 默认就是十秒一份：看出请求少了、告诉人要一刻多钟，这一段都照真的放
+		busy = 25 * time.Minute
+	}
 	for now := time.Now(); now.Before(end); now = time.Now() {
 		for len(r.steps) > 0 && !r.steps[0].at.After(now) {
 			do := r.steps[0].do
-			r.steps, busyUntil = r.steps[1:], now.Add(12*time.Minute)
+			r.steps, busyUntil = r.steps[1:], now.Add(busy)
 			do()
 		}
 		now = time.Now() // 主控重启会占掉一段
-		step := steadyStep
+		step := r.plan.quiet
 		if r.flapping(now) || now.Before(busyUntil) || len(r.steps) > 0 && r.steps[0].at.Sub(now) < time.Minute {
 			step = liveStep
 		}
 		if now.Equal(now.Truncate(liveStep)) {
-			r.round()
+			r.killFull(now)
+			r.roundOrBeat(now, step)
 			if r.c.silent { // Agent 断开时集群照常在变，只是没人报
 				r.w.attach(&cluster.ClusterSnapshot{}, now)
 			}
-			r.truth.sample(r.w, now)
+			for w := r.w; w != nil; w = w.twin {
+				r.truth.sample(w, now)
+			}
 		}
 		time.Sleep(time.Until(time.Now().Truncate(step).Add(step)))
 	}

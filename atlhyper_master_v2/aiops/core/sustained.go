@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/aiops/sustained"
+	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/model_v3/apm"
@@ -32,8 +33,9 @@ func (e *engine) observeSustained(clusterID string, snap *cluster.ClusterSnapsho
 	if e.sustained == nil || e.sm == nil {
 		return nil
 	}
+	now := e.clockNow()
 	found := e.sustained.Observe(sustained.Round{
-		ClusterID: clusterID, At: e.clockNow().Truncate(time.Second), OTel: snap.OTel,
+		ClusterID: clusterID, At: now.Truncate(time.Second), Shift: clockdiff.Shift(snap.FetchedAt, now), OTel: snap.OTel,
 		ServicesStale: telemetry.Broken || staleSignal(snap.OTel, cluster.OTelSignalAPMServices),
 		LogsStale:     telemetry.Broken || staleSignal(snap.OTel, cluster.OTelSignalLogs),
 		Around:        e.aroundServices(clusterID, snap, graph, targets),
@@ -43,6 +45,11 @@ func (e *engine) observeSustained(clusterID string, snap *cluster.ClusterSnapsho
 		found = slices.DeleteFunc(found, func(f sustained.Finding) bool { return !keepOpen(f.Entity) })
 	}
 	return found
+}
+
+// TracesKept 这个集群的链路只剩平时的几成（采样改了）、从什么时候起；没有这回事时 ok 为假。满足 notifier/source.TraceShareReader
+func (e *engine) TracesKept(clusterID string) (share float64, since time.Time, ok bool) {
+	return e.sustained.TracesKept(clusterID)
 }
 
 func staleSignal(otel *cluster.OTelSnapshot, signal string) bool {

@@ -13,6 +13,7 @@ type randomTruth struct {
 	broke, ended time.Time
 	apps         map[string][]truthSample
 	nodes        map[string][]string // 各台节点上放过谁的 Pod
+	moreTruth
 }
 
 // truthSample 一个服务在一个时刻的真相
@@ -24,6 +25,8 @@ type truthSample struct {
 	failing, slower float64
 	// coming 每秒来几个请求；usual 这时候平时该来几个
 	coming, usual float64
+	// seen 链路只采了几成：平台只看得到这么多请求
+	seen float64
 }
 
 func (t *randomTruth) sample(w *sceneWorld, now time.Time) {
@@ -31,11 +34,12 @@ func (t *randomTruth) sample(w *sceneWorld, now time.Time) {
 		t.nodes = map[string][]string{}
 	}
 	for _, a := range w.apps {
-		s := truthSample{at: now, want: a.want, slower: a.slower.at(now, 1)}
+		total, slowerOp, failingOp := a.mixAt(now)
+		s := truthSample{at: now, want: a.want, slower: a.slower.at(now, 1) * slowerOp, seen: w.sampled.at(now, 1)}
 		var blackhole float64
 		s.alive, blackhole = w.capacity(a, now)
 		level := a.rps * daily(now, a.swing)
-		s.coming, s.usual = level*a.rate.at(now, 1), level
+		s.coming, s.usual = level*a.rate.at(now, 1)*total, level
 		if plan := t.plan.app(a.name); plan != nil {
 			s.usual = daily(now, a.swing) * t.plan.usualLoad(a.name, now)
 			if plan.batch.on(now) {
@@ -43,7 +47,7 @@ func (t *randomTruth) sample(w *sceneWorld, now time.Time) {
 			}
 		}
 		if s.failing = 1; s.alive > 0 {
-			s.failing = min(w.failure(a, now)+blackhole, 1)
+			s.failing = min(w.failure(a, now)+blackhole+failingOp, 1)
 		}
 		t.apps[a.name] = append(t.apps[a.name], s)
 		for _, p := range a.pods {
@@ -111,7 +115,7 @@ func (t *randomTruth) spells(app string, from, to time.Time) (found []spell) {
 				if trouble.name == troubleSilent.name {
 					rate = s.usual
 				}
-				requests += rate * s.at.Sub(last).Seconds()
+				requests += rate * s.seen * s.at.Sub(last).Seconds()
 			}
 			last = s.at
 		}
@@ -132,7 +136,7 @@ func (t *randomTruth) slight(app string, from, to time.Time) bool {
 	var bad time.Duration
 	var last time.Time
 	for _, s := range t.between(app, from, to) {
-		if !last.IsZero() && (s.alive == 0 && s.want > 0 || s.failing >= base+slightFailing) {
+		if !last.IsZero() && s.want > 0 && (s.alive == 0 || s.failing >= base+slightFailing) {
 			bad += min(s.at.Sub(last), time.Minute)
 		}
 		last = s.at

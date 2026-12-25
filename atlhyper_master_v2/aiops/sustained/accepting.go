@@ -2,14 +2,15 @@ package sustained
 
 import (
 	"slices"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 )
 
 // accepting.go 认下、撤回，与主控重启之后放回来
 
-// Current 一个实体现在在变差的几种，含看出来是被调用的服务带的
-func (t *Tracker) Current(clusterID, entity string) []Finding {
+// Current 一个实体现在在变差的几种，含看出来是被调用的服务带的、错误率过了固定的线的
+func (t *Tracker) Current(clusterID, entity string, now time.Time) []Finding {
 	if t == nil || t.reader == nil {
 		return nil
 	}
@@ -27,6 +28,11 @@ func (t *Tracker) Current(clusterID, entity string) []Finding {
 		for kind, e := range tr.kinds {
 			if e = e.open(); e != nil && e.confirmed && !e.quiet && e.last.usual.Now != nil {
 				out = append(out, tr.finding(Kind(kind), e))
+			}
+		}
+		if e := tr.kinds[KindErrors]; e == nil || !e.confirmed && e.accepted == nil {
+			if f, ok := c.overErrors(tr, now); ok {
+				out = append(out, f)
 			}
 		}
 	}
@@ -49,8 +55,10 @@ func (t *Tracker) Accept(rows []aiops.NewUsual) {
 		if !ok || tr == nil {
 			continue
 		}
-		if e := tr.kinds[kind].open(); e != nil {
+		if e := tr.kinds[kind].open(); e != nil && e.confirmed {
 			e.accepted = levelOf(row)
+		} else if kind == KindErrors {
+			c.acceptOver(tr, levelOf(row), row.AcceptedAt)
 		}
 		switch kind { // 过了固定的线的，从现在起也按认下的水平看
 		case KindErrors:
