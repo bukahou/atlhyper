@@ -10,9 +10,7 @@ import type { SpreadRow } from "@/lib/incident/spread";
 import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import { useMeasuredWidth } from "./useMeasuredWidth";
 
-const H = 76;
 const TOP = 18;
-const FLOOR = H - 4;
 
 interface Props {
   row: SpreadRow;
@@ -20,9 +18,12 @@ interface Props {
   window: IncidentChain["window"];
   marks: { at: string; text: string; release: boolean }[];
   label: string;
+  /** 图多高；总览上那张比事件详情里的一行高 */
+  height?: number;
 }
 
-export function SpreadLane({ row, times, window, marks, label }: Props) {
+export function SpreadLane({ row, times, window, marks, label, height: H = 76 }: Props) {
+  const FLOOR = H - 4;
   const [ref, width] = useMeasuredWidth<HTMLDivElement>();
   const clip = useId();
   const from = Date.parse(window.from);
@@ -34,7 +35,7 @@ export function SpreadLane({ row, times, window, marks, label }: Props) {
     const left = x(Date.parse(b.from) - rise);
     return { left, width: Math.max(3, (b.to ? x(b.to) : width) - left) };
   });
-  const line = row.shape === "curve" ? curvePath(row.values, times.map((t) => x(t))) : row.replicas ? stepPath(row.replicas, bad[0].left, bad[0].left + bad[0].width, width) : `M0,${FLOOR}H${width}`;
+  const line = row.shape === "curve" ? curvePath(row.values, times.map((t) => x(t)), FLOOR) : row.replicas ? stepPath(row.replicas, bad[0].left, bad[0].left + bad[0].width, width, FLOOR) : `M0,${FLOOR}H${width}`;
   return (
     <div ref={ref} className="g-lane-fig">
       {width > 0 && (
@@ -77,7 +78,7 @@ export function placeMarks<T extends { x: number; text: string }>(marks: T[], wi
   });
 }
 
-function curvePath(values: readonly (number | null)[], xs: number[]): string {
+function curvePath(values: readonly (number | null)[], xs: number[], FLOOR: number): string {
   const known = values.filter((v): v is number => v !== null);
   if (known.length === 0) return "";
   const max = Math.max(...known) * 1.08 || 1;
@@ -92,7 +93,7 @@ function curvePath(values: readonly (number | null)[], xs: number[]): string {
 }
 
 /** 还能用几个副本：坏之前满的，坏着时掉下去，好了再上来 */
-function stepPath(r: { desired: number; down: number }, left: number, right: number, width: number): string {
+function stepPath(r: { desired: number; down: number }, left: number, right: number, width: number, FLOOR: number): string {
   const y = (n: number) => FLOOR - (n / Math.max(1, r.desired)) * (FLOOR - TOP - 6);
   return `M0,${y(r.desired)}H${left}V${y(r.desired - r.down)}H${right}${right < width ? `V${y(r.desired)}H${width}` : ""}`;
 }

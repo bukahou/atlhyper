@@ -1,6 +1,10 @@
 package model
 
-import "strings"
+import (
+	"strings"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+)
 
 // IncidentCause 一起事件的「为什么」，只放得下一两句的地方用（事件列表、总览）：查到哪一步、原因那一句、还差什么
 type IncidentCause struct {
@@ -10,6 +14,12 @@ type IncidentCause struct {
 	Statement string `json:"statement"`
 	// Gap 没查清的还差什么；都查清了、看的人没有权限为空串
 	Gap string `json:"gap"`
+}
+
+// IncidentRow 列表的一行：事件，与它的「为什么」（没有权限看结论的只有查到哪一步）
+type IncidentRow struct {
+	*aiops.Incident
+	Cause *IncidentCause `json:"cause"`
 }
 
 // WithoutText 看的人没有权限看结论：只留查到哪一步

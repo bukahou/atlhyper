@@ -154,29 +154,19 @@ const (
 	CodeIncidentsClearing       = "incidents.clearing"   // {count}：进行中的里有几起风险已回落、正在确认
 	CodeIncidentsMember         = "incidents.member"     // {subject, root}：进行中的这一起挂在哪一起源头下（列表里在源头那一行下面）
 	// 总览简报：标题
-	CodeBriefIncidentRoot   = "brief.incident_root"   // {subject, root}：源头与主体不同
-	CodeBriefIncidentSignal = "brief.incident_signal" // {subject, signal}：signal 是事件主证据的信号代码
-	CodeBriefIncidentPlain  = "brief.incident_plain"  // {subject}
-	// CodeBriefIncidentGroup {root, impacted}：说的这一起是拓扑源头，归到它下面的受影响事件有几起（曾经归到过的都算，与列表的 linkedCount 同一份）
-	CodeBriefIncidentGroup = "brief.incident_group"
-	// CodeBriefIncidentCoGroup {subject, others}：说的这一起是同组代表，组里另外几起（同时出问题，不是受它影响）
-	CodeBriefIncidentCoGroup = "brief.incident_cogroup"
-	CodeBriefCalm            = "brief.calm"           // {entities}：AIOps 看着的实体数
-	CodeBriefCalmPlain       = "brief.calm_plain"     // {}
-	CodeBriefCalmAnomalies   = "brief.calm_anomalies" // {count}：没有事件，但有几个实体有异常信号（还没到开事件）
-	CodeBriefCalmIngress     = "brief.calm_ingress"   // {count, total}：没有事件，但判得出的入口里有几个没达标（与 SLO 页同一份汇总）
+	CodeBriefIncidentPlain = "brief.incident_plain" // {subject}
+	CodeBriefCalm          = "brief.calm"           // {entities}：AIOps 看着的实体数
+	CodeBriefCalmPlain     = "brief.calm_plain"     // {}
+	CodeBriefCalmAnomalies = "brief.calm_anomalies" // {count}：没有事件，但有几个实体有异常信号（还没到开事件）
+	CodeBriefCalmIngress   = "brief.calm_ingress"   // {count, total}：没有事件，但判得出的入口里有几个没达标（与 SLO 页同一份汇总）
 	// 总览简报：正文
-	CodeBriefIncidentMembers       = "brief.incident_members"       // {affected, total}
-	CodeBriefIncidentRestarts      = "brief.incident_restarts"      // {pods, count, span}：上一次重启在近 span 秒（RecentTerminationWindow）内的成员 Pod 几个、它们累计重启几次
-	CodeBriefIncidentMore          = "brief.incident_more"          // {count}：另外还有几起在进行
-	CodeBriefIncidentClearing      = "brief.incident_clearing"      // {remainingSeconds}：风险已回落，再保持多少秒没回升就进入恢复观察
-	CodeBriefIncidentInvestigation = "brief.incident_investigation" // {statement}：调查定的根因（大模型写的话，只给有 ai.analyze 的人）
-	// CodeBriefIncidentInvestigationEarlier {statement, at}：调查定的根因，但这份结论早于这一轮的起点（at 为结论的时刻），这一轮还没有结论
-	CodeBriefIncidentInvestigationEarlier = "brief.incident_investigation_earlier"
-	CodeBriefIncidentsUnknown             = "brief.incidents_unknown"     // {}：读不到事件汇总，不知道有没有事件
-	CodeBriefIngressStatus                = "brief.ingress_status"        // {healthy, total, span}：按目标窗口（span，各入口不同时为 mixed）判得出的入口里几个达标
-	CodeBriefRecentIncidents              = "brief.recent_incidents"      // {count}：最近 7 天几起（都已恢复）
-	CodeBriefRecentIncidentsLost          = "brief.recent_incidents_lost" // {count, lost}：最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
+	CodeBriefIncidentRestarts = "brief.incident_restarts" // {pods, count, span}：上一次重启在近 span 秒（RecentTerminationWindow）内的成员 Pod 几个、它们累计重启几次
+	CodeBriefIncidentClearing = "brief.incident_clearing" // {remainingSeconds}：风险已回落，再保持多少秒没回升就进入恢复观察
+	// Earlier {statement, at}：调查定的根因，但这份结论早于这一轮的起点（at 为结论的时刻），这一轮还没有结论
+	CodeBriefIncidentsUnknown    = "brief.incidents_unknown"     // {}：读不到事件汇总，不知道有没有事件
+	CodeBriefIngressStatus       = "brief.ingress_status"        // {healthy, total, span}：按目标窗口（span，各入口不同时为 mixed）判得出的入口里几个达标
+	CodeBriefRecentIncidents     = "brief.recent_incidents"      // {count}：最近 7 天几起（都已恢复）
+	CodeBriefRecentIncidentsLost = "brief.recent_incidents_lost" // {count, lost}：最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
 	// CodeBriefRecentIncidentsRecovering {count, recovering}：最近 7 天几起，风险都已回落，其中几起还在恢复观察
 	CodeBriefRecentIncidentsRecovering = "brief.recent_incidents_recovering"
 	CodeBriefQuietWeek                 = "brief.quiet_week"    // {}
@@ -470,9 +460,9 @@ func AllCodes() []string {
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
 		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsCalmLost, CodeIncidentsCalmNewUsual, CodeIncidentsCalmRecovering, CodeIncidentsQuietWeek, CodeIncidentsQuietSince, CodeIncidentsMTTR, CodeIncidentsRecurring, CodeIncidentsClearing, CodeIncidentsMember,
-		CodeBriefIncidentRoot, CodeBriefIncidentSignal, CodeBriefIncidentPlain, CodeBriefIncidentGroup, CodeBriefIncidentCoGroup, CodeBriefCalm, CodeBriefCalmPlain, CodeBriefCalmLearning, CodeBriefCalmAnomalies, CodeBriefCalmIngress,
-		CodeBriefIncidentMembers, CodeBriefIncidentRestarts, CodeBriefIncidentMore, CodeBriefIncidentClearing, CodeBriefIngressStatus,
-		CodeBriefIncidentInvestigation, CodeBriefIncidentInvestigationEarlier, CodeBriefIncidentsUnknown, CodeBriefIncidentRootCause, CodeBriefIncidentDirectCause, CodeBriefIncidentCauseLikely, CodeBriefIncidentCauseGap, CodeBriefIncidentCauseEarlier,
+		CodeBriefIncidentPlain, CodeBriefCalm, CodeBriefCalmPlain, CodeBriefCalmLearning, CodeBriefCalmAnomalies, CodeBriefCalmIngress,
+		CodeBriefIncidentRestarts, CodeBriefIncidentClearing, CodeBriefIngressStatus,
+		CodeBriefIncidentsUnknown,
 		CodeBriefRecentIncidents, CodeBriefRecentIncidentsLost, CodeBriefRecentIncidentsNewUsual, CodeBriefRecentIncidentsRecovering, CodeBriefQuietWeek, CodeBriefQuietSince, CodeBriefTightestNode,
 		CodeKPISteady, CodeKPIUp, CodeKPIDown, CodeKPIZeroNow, CodeKPIPulledBy, CodeKPIRiskTop, CodeKPINoData, CodeKPIRiskUp, CodeKPIRiskDown,
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,

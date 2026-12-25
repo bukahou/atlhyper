@@ -87,7 +87,8 @@ func AssertValid(t testing.TB, method, path string, status int, body []byte) {
 // AssertResponse 校验响应体符合规格。
 //
 // 另外核对「规格里声明的每个属性在响应里至少出现过一次」：测试数据填满了，
-// Go 一侧改名或删字段才会被发现（没出现的字段无从校验）。允许缺席的属性用 absentOK 列出（规格路径，如 "data[].disks[].mountpoint"）。
+// Go 一侧改名或删字段才会被发现（没出现的字段无从校验）。允许缺席的属性用 absentOK 列出（规格路径，如 "data[].disks[].mountpoint"）；
+// 以 * 结尾的是一整段（如 "lead.incident.*"：那一段在自己的接口里另有核对）。
 func AssertResponse(t testing.TB, method, path string, status int, body []byte, absentOK ...string) {
 	t.Helper()
 	AssertValid(t, method, path, status, body)
@@ -100,8 +101,13 @@ func AssertResponse(t testing.TB, method, path string, status int, body []byte, 
 	unseen := map[string]bool{}
 	collectDeclared(schema, "", unseen, map[*openapi3.Schema]bool{})
 	markSeen(schema, value, "", unseen, map[*openapi3.Schema]int{})
-	for _, p := range absentOK {
-		delete(unseen, p)
+	for _, ok := range absentOK {
+		under, nested := strings.CutSuffix(ok, "*")
+		for p := range unseen {
+			if p == ok || nested && strings.HasPrefix(p, under) {
+				delete(unseen, p)
+			}
+		}
 	}
 	if len(unseen) > 0 {
 		missing := make([]string, 0, len(unseen))

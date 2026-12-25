@@ -34,25 +34,13 @@ func TestBrief_Incident(t *testing.T) {
 	if b.State != model.BriefStateIncident || b.Pill != model.BriefPillIncident || b.Tone != model.ToneCrit || b.IncidentID == nil || *b.IncidentID != "inc-1" || b.Since == nil || *b.Since != "2026-11-30T05:20:00Z" {
 		t.Fatalf("状态：%+v", b)
 	}
-	if b.Title.Code != CodeBriefIncidentRoot || b.Title.Params["root"] != "inventory-db-0" {
-		t.Errorf("源头与主体不同时点名源头：%+v", b.Title)
-	}
-	codes := []string{}
-	for _, p := range b.Body {
-		codes = append(codes, p.Code)
-	}
-	if len(codes) != 3 || codes[0] != CodeBriefIncidentMembers || codes[1] != CodeBriefIncidentRestarts || codes[2] != CodeBriefIncidentMore || b.Body[2].Params["count"] != 1 {
-		t.Errorf("正文：%v %+v", codes, b.Body)
+	if len(b.Body) != 1 || b.Body[0].Code != CodeBriefIncidentRestarts {
+		t.Errorf("正文：%+v", b.Body)
 	}
 	if len(b.Suggestions) != 3 || b.Suggestions[0].Code != CodeAskHowToFix {
 		t.Errorf("建议：%+v", b.Suggestions)
 	}
 
-	// 源头就是主体自己：用主证据说
-	detail.RootCause = "shop/deployment/checkout"
-	if b := briefOf(ov, detail, nil, nil, &model.OverviewSignals{}, nil, briefNow); b.Title.Code != CodeBriefIncidentSignal || b.Title.Params["signal"] != "container_crash" {
-		t.Errorf("源头是主体自己：%+v", b.Title)
-	}
 	// 详情取不到：只说主体
 	if b := briefOf(ov, nil, nil, nil, &model.OverviewSignals{}, nil, briefNow); b.Title.Code != CodeBriefIncidentPlain || b.Since != nil || b.Tone != model.ToneCrit {
 		t.Errorf("没有详情：%+v", b)
@@ -222,6 +210,12 @@ func (s briefSourceStub) GetAIOpsClusterRisk(context.Context, string) (*aiops.Cl
 func (s briefSourceStub) GetAIOpsIncidentDetail(context.Context, string) (*aiops.IncidentDetail, error) {
 	return s.detail, s.detailErr
 }
+func (s briefSourceStub) GetAIOpsIncidents(context.Context, aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
+	return nil, 0, nil
+}
+func (s briefSourceStub) GetIncidentCauses(context.Context, string, []string) (map[string]*model.IncidentCause, error) {
+	return nil, nil
+}
 func (s briefSourceStub) GetSLOSummary(context.Context, string) (*model.SLOSummary, error) {
 	return &model.SLOSummary{}, nil
 }
@@ -251,56 +245,6 @@ func TestBrief_SignalsAndIncidentsUnavailable(t *testing.T) {
 	}
 	if _, err := NewBriefer(briefSourceStub{sigErr: model.ErrSnapshotNotReady}).Brief(context.Background(), "c1", briefNow, false); !errors.Is(err, ErrNotReady) {
 		t.Errorf("集群还没有快照仍是 ErrNotReady：%v", err)
-	}
-}
-
-// 有事件且有调查结论时，有 ai.analyze 的人多一句调查定的根因；没有权限时不取调查
-func TestBrief_InvestigationSentence(t *testing.T) {
-	asked := 0
-	src := briefSourceStub{invAsked: &asked, inv: &model.IncidentInvestigation{Status: model.InvestigationDone, Structured: true,
-		Findings: model.InvestigationFindings{RootCause: model.InvestigationRoot{Statement: "inventory-db 的内存上限不够"}}}}
-	b, _ := NewBriefer(src).Brief(context.Background(), "c1", briefNow, true)
-	last := b.Body[len(b.Body)-1]
-	if last.Code != CodeBriefIncidentInvestigation || last.Params["statement"] != "inventory-db 的内存上限不够" || asked != 1 {
-		t.Errorf("调查那句：%+v（取了 %d 次）", b.Body, asked)
-	}
-	b, _ = NewBriefer(src).Brief(context.Background(), "c1", briefNow, false)
-	for _, p := range b.Body {
-		if p.Code == CodeBriefIncidentInvestigation {
-			t.Errorf("没有 ai.analyze 不给那句")
-		}
-	}
-	if asked != 1 {
-		t.Errorf("没有权限时不取调查：%d", asked)
-	}
-	src.inv = &model.IncidentInvestigation{Status: model.InvestigationRunning}
-	b, _ = NewBriefer(src).Brief(context.Background(), "c1", briefNow, true)
-	for _, p := range b.Body {
-		if p.Code == CodeBriefIncidentInvestigation {
-			t.Errorf("还没查完不给那句")
-		}
-	}
-}
-
-// 结论早于这一轮的起点（复发后还没重新调查）：写明是上一轮（几点）的结论、这一轮还没有结论；这一轮之内的照旧
-func TestBrief_InvestigationFromEarlierRound(t *testing.T) {
-	roundAt := briefNow.Add(-8 * time.Minute)
-	detail := &aiops.IncidentDetail{Incident: aiops.Incident{StartedAt: briefNow.Add(-4 * time.Hour)}}
-	detail.RoundStartedAt = roundAt
-	earlier := briefNow.Add(-3 * time.Hour).Format(time.RFC3339)
-	src := briefSourceStub{detail: detail, inv: &model.IncidentInvestigation{Status: model.InvestigationDone, Structured: true, StartedAt: earlier,
-		Findings: model.InvestigationFindings{RootCause: model.InvestigationRoot{Statement: "节点重启"}}}}
-	b, _ := NewBriefer(src).Brief(context.Background(), "c1", briefNow, true)
-	last := b.Body[len(b.Body)-1]
-	if last.Code != CodeBriefIncidentInvestigationEarlier || last.Params["statement"] != "节点重启" || last.Params["at"] != earlier {
-		t.Errorf("上一轮的结论要写明：%+v", b.Body)
-	}
-
-	// 阳性对照：结论在这一轮开始之后 → 照旧那句
-	src.inv.StartedAt = briefNow.Add(-2 * time.Minute).Format(time.RFC3339)
-	b, _ = NewBriefer(src).Brief(context.Background(), "c1", briefNow, true)
-	if last := b.Body[len(b.Body)-1]; last.Code != CodeBriefIncidentInvestigation {
-		t.Errorf("这一轮的结论照旧：%+v", b.Body)
 	}
 }
 

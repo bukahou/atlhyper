@@ -35,7 +35,7 @@ type OverviewBrief struct {
 	State string `json:"state"`
 	// Pill 徽章说哪一种：incident / all_clear / watch
 	Pill string `json:"pill"`
-	// Since 有事件时 = 最早那起进行中事件开始的时刻；平静时 = 上一起事件异常结束的时刻（含恢复观察中的；14 天内没有为 null）
+	// Since 有事件时 = 说的那一起开始的时刻；平静时 = 上一起事件异常结束的时刻（含恢复观察中的；14 天内没有为 null）
 	Since       *string  `json:"since"`
 	GeneratedAt string   `json:"generatedAt"`
 	Basis       []string `json:"basis"` // 这份简报依据了哪些信号：traces / metrics / logs / k8s_events
@@ -44,9 +44,14 @@ type OverviewBrief struct {
 	Body        []Phrase `json:"body"`
 	// Anomalies 标题说「有几个对象有异常信号」时是哪几个；其余时候没有
 	Anomalies *BriefAnomalies `json:"anomalies,omitempty"`
-	// IncidentID 有事件时指向最早那起进行中的事件，否则为 null
+	// IncidentID 有事件时指向说的那一起，否则为 null
 	IncidentID  *string  `json:"incidentId"`
 	Suggestions []Phrase `json:"suggestions"`
+	// Lead 说的那一起：出了什么事、为什么、怎么办；没有事件、读不到时为 null（标题用 Title）
+	Lead *BriefLead `json:"lead"`
+	// Others 同时还在进行的另外几起（归到源头下的不单列），更重的在前；OthersMore 没列出来的还有几起
+	Others     []IncidentRow `json:"others"`
+	OthersMore int           `json:"othersMore"`
 	// Minutes 四个数的曲线共用的时间轴：最近 1 小时每分钟（UTC 的 RFC 3339），各曲线与它一一对应
 	Minutes []string   `json:"minutes"`
 	KPIs    []BriefKPI `json:"kpis"`
@@ -54,6 +59,15 @@ type OverviewBrief struct {
 	Window DataWindow `json:"window"`
 	// Unavailable 读不到的部分（见 BriefPart*），按读的先后；都读到为空数组
 	Unavailable []string `json:"unavailable"`
+}
+
+// BriefLead 简报说的那一起
+type BriefLead struct {
+	Incident IncidentRow `json:"incident"`
+	// Advice 怎么办：调查给的第一条建议；没有建议、没查完、看的人没有 ai.analyze 时为空串
+	Advice string `json:"advice"`
+	// EarlierAt 为什么那一句来自这一轮开始之前的调查时，是那次调查的时刻；否则为 null
+	EarlierAt *string `json:"earlierAt"`
 }
 
 // BriefAnomalies 有异常信号、还没到开事件的对象：点名风险最高的几个，其余给个数
