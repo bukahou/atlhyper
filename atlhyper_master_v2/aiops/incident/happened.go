@@ -75,30 +75,40 @@ func whatOf(state aiops.EntityState, stored string) *aiops.IncidentWhat {
 	return aiops.WhatOf(h)
 }
 
+// fromEvidence 按证据写一句；知道是哪个网址的带上网址
+func fromEvidence(headline *aiops.IncidentHeadline, evidence []aiops.IncidentEvidence, started time.Time, detector *aiops.IncidentDetector) *aiops.IncidentWhat {
+	w := aiops.WhatFromEvidence(headline, evidence, started)
+	if w != nil && w.Kind == aiops.WhatUnreachable && detector != nil {
+		w.Host = detector.Target
+	}
+	return w
+}
+
 // withWhat 没有存下的旧事件（含折叠在下面的几起）按证据写一句：一页的证据一次读完
 func (s *Store) withWhat(ctx context.Context, list []*aiops.Incident) {
 	type lacking struct {
-		started time.Time
-		set     func(*aiops.IncidentWhat)
+		started  time.Time
+		detector *aiops.IncidentDetector
+		set      func(*aiops.IncidentWhat)
 	}
 	missing := map[string][]lacking{}
 	var ids []string
-	need := func(id string, started time.Time, set func(*aiops.IncidentWhat)) {
+	need := func(id string, one lacking) {
 		if missing[id] == nil {
 			ids = append(ids, id)
 		}
-		missing[id] = append(missing[id], lacking{started, set})
+		missing[id] = append(missing[id], one)
 	}
 	refs := func(list []aiops.IncidentLinkRef) {
 		for i := range list {
 			if ref := &list[i]; ref.What == nil {
-				need(ref.IncidentID, ref.StartedAt, func(w *aiops.IncidentWhat) { ref.What = w })
+				need(ref.IncidentID, lacking{started: ref.StartedAt, set: func(w *aiops.IncidentWhat) { ref.What = w }})
 			}
 		}
 	}
 	for _, inc := range list {
 		if inc.What == nil {
-			need(inc.ID, inc.StartedAt, func(w *aiops.IncidentWhat) { inc.What = w })
+			need(inc.ID, lacking{inc.StartedAt, inc.Detector, func(w *aiops.IncidentWhat) { inc.What = w }})
 		}
 		refs(inc.Impacted)
 		if inc.CoGroup != nil {
@@ -117,7 +127,7 @@ func (s *Store) withWhat(ctx context.Context, list []*aiops.Incident) {
 		evidence := BuildEvidence(signals[id])
 		headline := BuildHeadline(evidence, 0)
 		for _, one := range waiting {
-			one.set(aiops.WhatFromEvidence(headline, evidence, one.started))
+			one.set(fromEvidence(headline, evidence, one.started, one.detector))
 		}
 	}
 }
