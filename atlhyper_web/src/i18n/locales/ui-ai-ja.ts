@@ -169,5 +169,7 @@ export const aiJa: typeof aiZh = {
     saveAndUse: "保存して「自分で実行」に切り替え",
     changes: planChangeKindsJa,
     disallowed: "（許可されなくなったため無効です。削除してください）",
+    never: "システムの名前空間と AtlHyper 自身の名前空間（{list}）では自動で変更しません。ここに書いても無効です。レプリカ数を 0 にする変更と、インシデントと関係のない対象の変更も、必ず承認を待ちます。",
+    inert: "{list} は無効です。そこでは自動で変更しません",
   },
 };

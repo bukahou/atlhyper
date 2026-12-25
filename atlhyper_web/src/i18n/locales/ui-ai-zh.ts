@@ -171,5 +171,7 @@ export const aiZh = {
     saveAndUse: "保存并切到「自己动手」",
     changes: planChangeKindsZh,
     disallowed: "（已不允许，不会生效，请去掉）",
+    never: "系统命名空间与 AtlHyper 自己的命名空间（{list}）一律不自动动手，写在这里也不生效；把副本调到 0、改和事件无关的对象，也一律等人批准。",
+    inert: "{list} 不会生效：那里一律不自动动手",
   },
 };

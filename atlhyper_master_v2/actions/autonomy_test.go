@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -114,5 +115,28 @@ func TestAutonomy_LevelWhenTriggerChanges(t *testing.T) {
 	a, err := s.GetAutonomy(ctx)
 	if err != nil || a.Level != 2 || a.LevelWhenManual != 0 || a.LevelWhenAuto != 2 {
 		t.Errorf("2 档时：现在 %d、改成手动 %d、改成自动 %d %v", a.Level, a.LevelWhenManual, a.LevelWhenAuto, err)
+	}
+}
+
+// 设置页拿到一律不自动动手的命名空间：系统的、AtlHyper 按约定叫的，加上主控实际所在的；已被约定盖住的不重复列
+func TestAutonomy_ProtectedNamespaces(t *testing.T) {
+	db := dbForTest(t)
+	s := NewAutonomyService(db.AIAutonomy, db.AIRoleBudget, model.AutonomyLimits{})
+	for own, want := range map[string][]string{
+		"":             {"kube-*", "atlhyper", "atlhyper-*"},
+		"atlhyper-dev": {"kube-*", "atlhyper", "atlhyper-*"},
+		"monitoring":   {"kube-*", "atlhyper", "atlhyper-*", "monitoring"},
+	} {
+		s.SetOwnNamespace(own)
+		a, err := s.GetAutonomy(context.Background())
+		if err != nil || !slices.Equal(a.ProtectedNamespaces, want) {
+			t.Errorf("主控在 %q：%v %v，期望 %v", own, a.ProtectedNamespaces, err, want)
+		}
+	}
+	p := model.ProtectedNamespacesWith("monitoring")
+	for ns, want := range map[string]bool{"kube-system": true, "kube-public": true, "kube-node-lease": true, "kubeflow": false, "shop": false, "": false, "monitoring": true, "atlhyperx": false} {
+		if p.Contains(ns) != want {
+			t.Errorf("%q 应为 %v", ns, want)
+		}
 	}
 }

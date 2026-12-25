@@ -13,13 +13,17 @@ const (
 	PlanHeldExpired        = "expired"         // 事件已关闭，方案作废
 	PlanHeldMoved          = "plan_state"      // 方案刚被别人批准或作废了
 	PlanHeldError          = "error"           // 核对或写入时出错
+	// 下面三道只拦自动执行，人批准照旧
+	PlanHeldSystemNamespace = "system_namespace" // 对象在系统命名空间或 AtlHyper 自己的命名空间里
+	PlanHeldScaleToZero     = "scale_to_zero"    // 要把副本调到 0
+	PlanHeldUnrelated       = "unrelated_target" // 后端自己的记录里，对象与调查的那起事件没有关系
 	// PlanHeldResultPending 指令没能下发，失败暂时写不进库、之后补记：只写进审计，不进事件时间线
 	PlanHeldResultPending = "plan_result_pending"
 )
 
 // PlanHeldReasons 全部原因（规格的枚举与页面的说法按它）
 var PlanHeldReasons = []string{PlanHeldQuotaUsed, PlanHeldBeforeRecovery, PlanHeldHPAManaged, PlanHeldArgoManaged, PlanHeldTargetBusy, PlanHeldTargetMissing, PlanHeldTargetReplaced,
-	PlanHeldSuperseded, PlanHeldExpired, PlanHeldMoved, PlanHeldError}
+	PlanHeldSuperseded, PlanHeldExpired, PlanHeldMoved, PlanHeldError, PlanHeldSystemNamespace, PlanHeldScaleToZero, PlanHeldUnrelated}
 
 // planHeldTexts 原因写成短句（给模型看；页面按码取中日文）
 var planHeldTexts = map[string]string{
@@ -34,6 +38,10 @@ var planHeldTexts = map[string]string{
 	PlanHeldExpired:        "事件已关闭，方案作废",
 	PlanHeldMoved:          "方案刚被别人批准或作废了",
 	PlanHeldError:          "核对或写入时出错，留在待批准",
+
+	PlanHeldSystemNamespace: "对象在系统命名空间或 AtlHyper 自己的命名空间里，那里一律不自动动手，留在待批准",
+	PlanHeldScaleToZero:     "要把副本调到 0，一律不自动做，留在待批准",
+	PlanHeldUnrelated:       "对象与调查的这起事件没有记录上的关系（不是主体、成员、受影响的对象，也不在依赖链上），留在待批准",
 }
 
 // PlanHeldText 没有自动执行的原因：代码对应的一句；没有代码时是缺的几项

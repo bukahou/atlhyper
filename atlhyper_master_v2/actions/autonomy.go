@@ -29,14 +29,21 @@ type AutonomyService struct {
 	repo    database.AIAutonomyRepository
 	budgets database.AIRoleBudgetRepository
 	limits  model.AutonomyLimits // 不随设置变的几项（轮次、每轮几处、工具超时、谁能提问）
-	now     func() time.Time
+	// protected 一律不自动动手的命名空间（设置页提示白名单里写了也不生效；真正拦在 auto_guard.go）
+	protected model.ProtectedNamespaces
+	now       func() time.Time
 }
 
 // NewAutonomyService 创建档位服务；limits 里的轮次、每轮几处、工具超时、谁能提问由调用方从各自的出处给
 func NewAutonomyService(repo database.AIAutonomyRepository, budgets database.AIRoleBudgetRepository, limits model.AutonomyLimits) *AutonomyService {
 	limits.MaxTargetsPerRun, limits.WatchMinutes = 1, int(defaultWatch.Minutes())
 	limits.ReinvestigateAfterSeconds, limits.AutoInvestigationsPerDay = model.AutoReinvestigateAfterSeconds, model.AutoInvestigationsPerDay
-	return &AutonomyService{repo: repo, budgets: budgets, limits: limits, now: time.Now}
+	return &AutonomyService{repo: repo, budgets: budgets, limits: limits, protected: model.ProtectedNamespacesWith(), now: time.Now}
+}
+
+// SetOwnNamespace 主控自己所在的 K8s 命名空间（不在集群里跑时为空）。只在装配时调用
+func (s *AutonomyService) SetOwnNamespace(namespace string) {
+	s.protected = model.ProtectedNamespacesWith(namespace)
 }
 
 // GetAutonomy 见 AutonomySettings
@@ -49,7 +56,7 @@ func (s *AutonomyService) GetAutonomy(ctx context.Context) (*model.AIAutonomy, e
 	if err != nil {
 		return nil, err
 	}
-	out := &model.AIAutonomy{TriggerMode: mode, Levels: model.AutonomyLevelViews(), Allowlist: []model.AutonomyRule{}, AllowedChanges: model.AutonomyChanges, AllowedTargets: model.AutonomyTargetsNow(), Limits: s.limits, UpdatedBy: row.UpdatedBy}
+	out := &model.AIAutonomy{TriggerMode: mode, Levels: model.AutonomyLevelViews(), Allowlist: []model.AutonomyRule{}, AllowedChanges: model.AutonomyChanges, AllowedTargets: model.AutonomyTargetsNow(), ProtectedNamespaces: s.protected, Limits: s.limits, UpdatedBy: row.UpdatedBy}
 	if err := json.Unmarshal([]byte(row.AllowlistJSON), &out.Allowlist); err != nil {
 		return nil, fmt.Errorf("白名单: %w", err)
 	}

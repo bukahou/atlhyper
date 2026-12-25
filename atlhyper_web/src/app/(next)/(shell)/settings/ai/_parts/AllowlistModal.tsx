@@ -14,6 +14,8 @@ import { Btn } from "@/ui/primitives/basic";
 import { ListInput } from "@/ui/primitives/ListInput";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { autonomyFailureKey } from "@/lib/autonomy-failure";
+import { fill } from "@/ui/format/template";
+import { inertNamespaces } from "@/lib/protected-namespace";
 
 export function AllowlistModal({ autonomy, level, onClose }: { autonomy: AIAutonomy; level: number; onClose: () => void }) {
   const { t } = useI18n();
@@ -48,6 +50,7 @@ export function AllowlistModal({ autonomy, level, onClose }: { autonomy: AIAuton
   return (
     <Modal wide title={m.title} onClose={onClose} footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={level === 3 && autonomy.level !== 3 ? m.saveAndUse : t.ui.common.save} pending={save.isPending} />}>
       <p className="sm mut">{m.hint}</p>
+      <p className="sm mut">{fill(m.never, { list: autonomy.protectedNamespaces.join(t.ui.join.list) })}</p>
       <div className="rules">
         {rules.length === 0 && <p className="sm mut">{m.empty}</p>}
         {rules.map((r, i) => (
@@ -76,6 +79,7 @@ export function AllowlistModal({ autonomy, level, onClose }: { autonomy: AIAuton
               </span>
             </fieldset>
             <ListInput label={m.namespaces} values={r.namespaces} onChange={(namespaces) => set(i, { ...r, namespaces })} placeholder={m.namespacesPlaceholder} invalidText="" duplicateText={m.duplicate} />
+            <InertNote namespaces={r.namespaces} autonomy={autonomy} />
             <Btn small onClick={() => setRules(rules.filter((_, j) => j !== i))}>{m.remove}</Btn>
           </div>
         ))}
@@ -86,4 +90,12 @@ export function AllowlistModal({ autonomy, level, onClose }: { autonomy: AIAuton
       <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );
+}
+
+/** 这一条里写了、但不会生效的命名空间 */
+function InertNote({ namespaces, autonomy }: { namespaces: string[]; autonomy: AIAutonomy }) {
+  const { t } = useI18n();
+  const inert = inertNamespaces(namespaces, autonomy.protectedNamespaces);
+  if (inert.length === 0) return null;
+  return <small className="field-error">{fill(t.ui.ai.allowlistModal.inert, { list: inert.join(t.ui.join.list) })}</small>;
 }

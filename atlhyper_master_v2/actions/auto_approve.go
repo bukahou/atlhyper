@@ -24,6 +24,9 @@ var heldCodes = []struct {
 	{model.ErrPlanSuperseded, model.PlanHeldSuperseded},
 	{model.ErrPlanExpired, model.PlanHeldExpired},
 	{model.ErrPlanState, model.PlanHeldMoved},
+	{model.ErrPlanSystemNamespace, model.PlanHeldSystemNamespace},
+	{model.ErrPlanScaleToZero, model.PlanHeldScaleToZero},
+	{model.ErrPlanUnrelated, model.PlanHeldUnrelated},
 }
 
 func heldCodeOf(err error) string {
@@ -37,7 +40,8 @@ func heldCodeOf(err error) string {
 
 // autoApprove 3 档白名单里的方案：以 atlhyper 的名义批准并执行，写一条来源为 ai 的审计；
 // 同一对象正忙等批准失败时方案留在待批准，审计照写失败，原因记进事件时间线。
-// 执行那一刻自动执行要的几项（gapsOf + 授权）缺任何一项时不执行、方案留在待批准，审计与事件时间线记下缺的几项，返回 held = true
+// 执行那一刻自动执行要的几项（gapsOf + 授权）缺任何一项时不执行、方案留在待批准，审计与事件时间线记下缺的几项，返回 held = true；
+// 被只拦自动执行的几道拦下（auto_guard.go）时同样返回 held = true，审计与时间线记的是哪一道
 func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) (held bool) {
 	start := s.now().UTC()
 	approved, err := s.approve(ctx, plan.ID, model.PlanActor{Name: actorSystem}, true)
@@ -72,14 +76,15 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) (
 		s.recordAutoHeld(context.WithoutCancel(ctx), plan, start, heldCodeOf(err), nil)
 		log.Warn("白名单里的方案没能自己执行，留在待批准", "plan", plan.ID, "err", err)
 		entry.StatusCode, entry.ErrorMessage = 409, heldCodeOf(err) // 页面按代码写成话；原文在上面那条日志里
-		if !isApproveConflict(err) {
+		held = heldByAutoGuard(err)
+		if !held && !isApproveConflict(err) {
 			entry.StatusCode = 500
 		}
 	}
 	if aerr := s.audit.Create(context.WithoutCancel(ctx), entry); aerr != nil {
 		log.Error("写自己执行的审计失败", "plan", plan.ID, "err", aerr)
 	}
-	return false
+	return held
 }
 
 // approveConflicts 批准被拦下、没有执行的几种原因（网关回 409；自己执行时审计记 409，不当成执行失败）。

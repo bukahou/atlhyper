@@ -82,4 +82,8 @@ var (
 	ErrPlanSuperseded = errors.New("方案来自的调查已被更新的调查取代，方案已作废，没有执行")
 	// ErrPlanAutoHeld 自动执行要的几项没齐：没有自动执行，方案留在待批准（只记进审计，不对外返回）
 	ErrPlanAutoHeld = errors.New("自动执行要的几项没齐，没有自动执行，方案留在待批准")
+	// 只拦自动执行的三道（人批准不经过）：方案留在待批准
+	ErrPlanSystemNamespace = errors.New("对象在系统命名空间或 AtlHyper 自己的命名空间里，不自动执行")
+	ErrPlanScaleToZero     = errors.New("要把副本调到 0，不自动执行")
+	ErrPlanUnrelated       = errors.New("对象与调查的事件没有记录上的关系，不自动执行")
 )

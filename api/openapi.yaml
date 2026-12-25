@@ -11979,7 +11979,7 @@ components:
           description: 改动的对象的名字
         code:
           type: string
-          description: 结果的说明代码（如 criteria_met、command_failed）；没有为空串。plan_auto_held 时是没有自动执行的原因：quota_used 一份报告的名额已经给了另一条（那一条没执行成的也算）、before_recovery 依据是事件恢复之前查的、又出问题后才补建、hpa_managed / argo_managed 归它们管会被改回、target_busy 同一对象上已有方案、target_missing 找不到对象或容器、target_replaced 对象被删掉重建、superseded 来源的调查被取代而作废、expired 事件已关闭而作废、plan_state 刚被别人批准或作废、error 核对或写入时出错；要的几项没齐时为空串、看 gaps。同一起事件里同一对象、同一种改动、同一个原因只记一条
+          description: 结果的说明代码（如 criteria_met、command_failed）；没有为空串。plan_auto_held 时是没有自动执行的原因：quota_used 一份报告的名额已经给了另一条（那一条没执行成的也算）、before_recovery 依据是事件恢复之前查的、又出问题后才补建、hpa_managed / argo_managed 归它们管会被改回、target_busy 同一对象上已有方案、target_missing 找不到对象或容器、target_replaced 对象被删掉重建、superseded 来源的调查被取代而作废、expired 事件已关闭而作废、plan_state 刚被别人批准或作废、error 核对或写入时出错、system_namespace 对象在系统命名空间或 AtlHyper 自己的命名空间里、scale_to_zero 要把副本调到 0、unrelated_target 后端自己的记录里对象与调查的事件没有关系（这三样只拦自动执行，人批准照旧）；要的几项没齐时为空串、看 gaps。同一起事件里同一对象、同一种改动、同一个原因只记一条
         auto:
           type: boolean
           description: plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）；plan_withdrawn：下发的理由不在了、AtlHyper 自己撤回的（不是人点的）
@@ -19576,7 +19576,7 @@ components:
     AIAutonomy:
       type: object
       additionalProperties: false
-      required: [level, levels, triggerMode, levelWhenManual, levelWhenAuto, allowlist, allowedChanges, allowedTargets, limits, updatedAt, updatedBy]
+      required: [level, levels, triggerMode, levelWhenManual, levelWhenAuto, allowlist, allowedChanges, allowedTargets, protectedNamespaces, limits, updatedAt, updatedBy]
       properties:
         level:
           type: integer
@@ -19618,6 +19618,11 @@ components:
           items:
             type: string
             enum: [scale, update_image, restart, set_resources, rollback_image, capture_profile]
+        protectedNamespaces:
+          type: array
+          description: 一律不自动动手的命名空间（系统的与 AtlHyper 自己的），以 * 结尾的按前缀认；allowlist 里写了也不生效，人批准不受影响
+          items:
+            type: string
         allowedTargets:
           type: array
           description: 每种允许的改动能选哪些对象类型（DaemonSet 不能 scale）
