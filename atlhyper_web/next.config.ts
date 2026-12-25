@@ -34,12 +34,12 @@ const legacyRedirects = [
 
 /**
  * 每个响应（页面、静态文件、转给后端的接口）都带：
- * 不许别的站把页面嵌进去、不许插件内容、<base> 只能指本站、图片只加载本站的、内容按声明的类型解、离开本站时不带来源地址；
+ * 不许别的站把页面嵌进去、不许插件内容、<base> 只能指本站、图片只加载本站的、脚本只向本站发请求、内容按声明的类型解、离开本站时不带来源地址；
  * 用过 HTTPS 之后半年内只走 HTTPS（只管本域名，不管子域名；浏览器不理会 HTTP 响应里的这一条）。
  * 脚本来源没有限制：页面里有 Next 写的内联脚本，要先给它们加一次性标记
  */
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; img-src 'self' data: blob:" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; img-src 'self' data: blob:; connect-src 'self'" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "same-origin" },

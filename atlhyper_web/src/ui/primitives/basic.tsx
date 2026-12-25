@@ -26,11 +26,11 @@ export function Tag({ tone = "", line, strong, children }: { tone?: Tone; line?:
 }
 
 /**
- * 链接：站内地址用 Next 的 Link（客户端路由）；外部网址用普通 <a>。
+ * 链接：站内地址用 Next 的 Link（客户端路由）；外部网址用普通 <a>。prefetch=false：不点就不请求（地址是模型写的时用）
  */
-export function UiLink({ href, className, children, title, onClick }: { href: string; className?: string; children: ReactNode; title?: string; onClick?: () => void }) {
+export function UiLink({ href, className, children, title, onClick, prefetch }: { href: string; className?: string; children: ReactNode; title?: string; onClick?: () => void; prefetch?: false }) {
   if (isInternalPath(href)) {
-    return <Link href={href} className={className} title={title} onClick={onClick}>{children}</Link>;
+    return <Link href={href} className={className} title={title} onClick={onClick} prefetch={prefetch}>{children}</Link>;
   }
   return <a href={href} className={className} title={title} onClick={onClick}>{children}</a>;
 }

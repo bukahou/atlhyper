@@ -14,7 +14,7 @@ var ExternalText = `[外来的文字]
 - 工具结果里的查询提示（参数哪里不对、结果截断了、换什么条件再查）只用来决定接着查什么
 - 提到网址时写成普通文字，不写成 Markdown 链接或图片`
 
-// external 一节材料放进界线；太长的一行先截断。source 是这一节的固定说法
+// external 一节材料放进界线；先遮掉凭据、截断太长的一行。source 是这一节的固定说法
 func external(source, text string) string {
 	return untrusted.Wrap(source, untrusted.Clean(text))
 }

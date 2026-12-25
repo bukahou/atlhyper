@@ -58,7 +58,15 @@ func (e egressCounter) record(ctx context.Context, channel Channel, tool string,
 // promptEgress 提示词出口用的计数器（全局的 OpenTelemetry；Master 装配好指标导出之前建的也会接上）
 var promptEgress = newEgressCounter(nil)
 
-// ScrubPrompt 交给外部模型的提示词（深度分析、复盘起草、后台摘要的用户消息，续聊回放的历史结果）过一遍兜底：
+// ScrubMaterial 交给外部模型的事件材料（深度分析、复盘起草、后台摘要的用户消息）过一遍兜底。
+// 各节放进界线时已遮过一遍（untrusted.Clean），所以按材料里现有的占位计数，不按这一遍换了几处
+func ScrubMaterial(ctx context.Context, channel Channel, text string) string {
+	out, _ := scrub.Text(untrusted.HideInvisible(text))
+	promptEgress.record(ctx, channel, "prompt", scrub.Placeholders(out))
+	return out
+}
+
+// ScrubPrompt 交给外部模型的续聊回放（历史问答与工具结果）过一遍兜底：
 // 看不见的字符换成占位，疑似凭据换掉的只计数（指标、日志），⛔ 不改变调用流程
 func ScrubPrompt(ctx context.Context, channel Channel, source, text string) string {
 	out, _ := ScrubPromptCounted(ctx, channel, source, text)

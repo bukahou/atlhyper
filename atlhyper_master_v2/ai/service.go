@@ -156,7 +156,7 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 		SystemPrompt: req.SystemPrompt,
 		Thinking:     thinkingFor(role),
 		// 后台摘要的用户消息里有事件证据的原文：交给模型之前过兜底
-		Messages: []llm.Message{{Role: "user", Content: toolbase.ScrubPrompt(ctx, toolbase.ChannelBackground, "prompt", req.UserPrompt)}},
+		Messages: []llm.Message{{Role: "user", Content: toolbase.ScrubMaterial(ctx, toolbase.ChannelBackground, req.UserPrompt)}},
 	}, nil)
 	s.charge(ctx, role, roleCfg.ProviderID, meter.asked, meter.usage) // 失败与被打断的也记
 	agent.end(err)

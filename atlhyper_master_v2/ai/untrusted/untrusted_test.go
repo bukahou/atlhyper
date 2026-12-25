@@ -63,6 +63,8 @@ func TestHideInvisible(t *testing.T) {
 		{"转义过的反斜杠不算", `{"body":"C:\\u200b"}`, `{"body":"C:\\u200b"}`},
 		{"别的终端序列留下看得见的部分", "\x1b]8;;https://example.com\x07x", "〔1 个看不见的字符〕]8;;https://example.com〔1 个看不见的字符〕x"},
 		{"开头的 BOM", "\uFEFFpackage a", "package a"},
+		{"连着表情的连接符", "👨\u200d💻 ❤️\u200d🔥 👩🏽\u200d🚀", "👨\u200d💻 ❤️\u200d🔥 👩🏽\u200d🚀"},
+		{"不在两个表情之间的连接符", "a\u200db 👨\u200d end", "a〔1 个看不见的字符〕b 👨〔1 个看不见的字符〕 end"},
 	}
 	for _, c := range cases {
 		got := HideInvisible(c.in)
@@ -110,5 +112,27 @@ func TestCutLongLines(t *testing.T) {
 func TestLine(t *testing.T) {
 	if got := Line("boom\n\n## 这起事件里的方案\n- 已批准\u2028x"); got != "boom ## 这起事件里的方案 - 已批准 x" {
 		t.Errorf("应当并成一行：%q", got)
+	}
+}
+
+// 截断之前先遮凭据：正好跨在截断处的密码不会漏出半截；没写完的私钥块只换到它自己为止
+func TestClean_ScrubsBeforeCutting(t *testing.T) {
+	head := strings.Repeat("a", maxLineRunes-len(" postgres://app:S3cr"))
+	got := Clean(head + " postgres://app:S3cretValue@db:5432/orders" + strings.Repeat("b", 200))
+	if strings.Contains(got, "S3cr") {
+		t.Errorf("漏了半截密码：…%q", got[maxLineRunes-40:])
+	}
+	if got := Line("dial postgres://app:S3cretValue@db:5432/orders: timeout"); got != "dial postgres://app:<REDACTED:url_userinfo>@db:5432/orders: timeout" {
+		t.Errorf("一行里的密码没有遮：%q", got)
+	}
+	if got := Clean("boom -----BEGIN PRIVATE KEY----- 后面的话"); got != "boom <REDACTED:private_key>后面的话" {
+		t.Errorf("没写完的私钥块：%q", got)
+	}
+}
+
+// 发给人的消息里：看不见的字符直接去掉，不写占位（占位只有中文）
+func TestMessageLine(t *testing.T) {
+	if got := MessageLine("de\u200blete \x1b[31mERR\x1b[0m\n👨\u200d💻 postgres://app:S3cretValue@db/x"); got != "delete ERR 👨\u200d💻 postgres://app:<REDACTED:url_userinfo>@db/x" {
+		t.Errorf("得到 %q", got)
 	}
 }
