@@ -4,6 +4,7 @@
  * 从 i18n.ts 拆出来单放：i18n.ts 已经很长。挂在 t.aiops.detail 下。
  * 带 {xxx} 的文案是模板，由 components/incident-*.ts 里的纯函数填入。
  */
+import type { MemoryFillingCopy } from "@/i18n/locales/memory-filling";
 import type { components } from "@/types/api.gen";
 import type { IncidentRecurRule, IncidentSignal, IncidentTimelineKind } from "./incident-view";
 
@@ -117,6 +118,7 @@ export interface IncidentDetailTranslations {
   usualReasons: Record<string, string>;
   /** 「持续变差」那几个数写成一句 */
   worse: WorseCopy;
+  memoryFilling: MemoryFillingCopy;
   /** 有码表的信号里没登记的原因码的通用说法 */
   otherReason: string;
   evidenceAffected: string;

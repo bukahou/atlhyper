@@ -40,7 +40,7 @@ func TestSwitchService(t *testing.T) {
 	}
 
 	l := s.List()
-	if len(l.Detectors) != len(model.DetectorKeys) || l.Detectors[0].Key != model.DetectorBaseline || l.Detectors[5].Params.OfflineSeconds != 60 || l.Detectors[1].Key != model.DetectorSustained || l.Detectors[3].Key != model.DetectorRolloutStuck || l.Detectors[4].Key != model.DetectorJobFailed {
+	if len(l.Detectors) != len(model.DetectorKeys) || l.Detectors[0].Key != model.DetectorBaseline || l.Detectors[6].Params.OfflineSeconds != 60 || l.Detectors[1].Key != model.DetectorSustained || l.Detectors[3].Key != model.DetectorMemoryFilling || l.Detectors[4].Key != model.DetectorRolloutStuck || l.Detectors[5].Key != model.DetectorJobFailed {
 		t.Fatalf("列表按页面顺序、带参数：%+v", l)
 	}
 

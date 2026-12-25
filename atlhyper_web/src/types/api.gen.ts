@@ -5158,7 +5158,7 @@ export interface components {
         };
         AIOpsIncidentEvidence: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "memory_filling" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
             reason: string;
             affectedMembers: number;
             /** @description 最近一次的原文；signal = alert_condition 且看的人没有 notify.manage 时为空串（原文带条件名与阈值） */
@@ -5169,6 +5169,38 @@ export interface components {
             maxScore: number;
             /** @description 「比平时差」的那几个数（持续变差的证据）；别的证据为 null */
             usual: components["schemas"]["AIOpsWorseThanUsual"] | null;
+            /** @description 「内存快到上限」的那几个数与内存曲线；别的证据为 null */
+            memory: components["schemas"]["AIOpsMemoryFilling"] | null;
+        };
+        /** @description 一个工作负载的内存一直在涨，照这样一天之内会到上限；几个 Pod 一起涨的取最先到的那个容器 */
+        AIOpsMemoryFilling: {
+            pod: string;
+            container: string;
+            /** @description 这个工作负载里一起在涨的有几个 Pod */
+            pods: number;
+            /** Format: int64 */
+            limitBytes: number;
+            /** Format: int64 */
+            nowBytes: number;
+            /**
+             * Format: int64
+             * @description 平均每小时涨多少
+             */
+            perHourBytes: number;
+            /** @description 从什么时候起一直在涨（往回看不超过一天；RFC 3339，UTC） */
+            since: string;
+            /** @description 照现在的样子涨，最早什么时候到上限（整点） */
+            fullFrom: string;
+            /** @description 最晚什么时候到上限（整点） */
+            fullTo: string;
+            /** @description 这一次启动以来（最多一天）的内存，等间隔 */
+            curve: {
+                /** @description 第一个数是什么时候的（RFC 3339，UTC） */
+                from: string;
+                stepSeconds: number;
+                /** @description 每一格里最高的那个数；没有数的为 0 */
+                bytes: number[];
+            };
         };
         /** @description 「就当新的平时」里的一项 */
         NewUsualItem: {
@@ -5239,7 +5271,7 @@ export interface components {
         };
         AIOpsIncidentHeadline: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "memory_filling" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
             reason: string;
             affectedMembers: number;
             totalMembers: number;
@@ -7608,10 +7640,10 @@ export interface components {
             seconds: number;
         };
         /**
-         * @description baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
+         * @description baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
          * @enum {string}
          */
-        DetectorKey: "baseline" | "sustained" | "container" | "rollout_stuck" | "job_failed" | "agent_offline" | "telemetry_gap" | "platform_health" | "probe_unreachable" | "cert_expiring";
+        DetectorKey: "baseline" | "sustained" | "container" | "memory_filling" | "rollout_stuck" | "job_failed" | "agent_offline" | "telemetry_gap" | "platform_health" | "probe_unreachable" | "cert_expiring";
         /** @description 怎么判断（只读），每项只填自己用到的 */
         DetectorParams: {
             /** @description 和平时比：偏离超过几倍标准差 */
@@ -7640,6 +7672,19 @@ export interface components {
             recentCrashStableSeconds?: number;
             /** @description 容器出问题：这一次崩溃之前这么久里还崩过的（近期第二次起），不提前结束、照旧算满 recentCrashSeconds */
             recentCrashRepeatSeconds?: number;
+            /** @description 内存快到上限：照现在的样子涨，这么久以内会到上限的才说 */
+            memoryAheadSeconds?: number;
+            /** @description 内存快到上限：至少连着涨这么久才判 */
+            memoryRiseSeconds?: number;
+            /** @description 内存快到上限：用到上限的百分之几以上才说 */
+            memoryNearPercent?: number;
+            /** @description 内存快到上限：认识这个工作负载不满 memoryKnownDays 天的，用到上限的百分之几以上才说 */
+            memoryNewPercent?: number;
+            memoryKnownDays?: number;
+            /** @description 内存快到上限：整整涨了一天、中间没有落回来过的，用到上限的百分之几以上就说 */
+            memoryLongRisePercent?: number;
+            /** @description 内存快到上限：比最近几天里自己停下来过的最高处还高才说 */
+            memoryUsualDays?: number;
             /** @description 发布卡住：工作负载没写 progressDeadlineSeconds 时，多久没有进展算卡住 */
             rolloutDeadlineSeconds?: number;
             /** @description Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算）；定时任务建的 Job 不按它，一直算到这个定时任务下一次成功 */

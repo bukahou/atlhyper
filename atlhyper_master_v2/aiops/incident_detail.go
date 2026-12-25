@@ -128,6 +128,7 @@ type IncidentEvidence struct {
 func (e IncidentEvidence) ForModel() IncidentEvidence {
 	e.Reason = ReasonForModel(e.Signal, e.Reason)
 	e.Detail, e.ModelDetail = orDetail(e.ModelDetail, e.Detail), ""
+	e.Memory = e.Memory.forModel()
 	return e
 }
 

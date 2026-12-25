@@ -2,8 +2,9 @@ package aiops
 
 import (
 	"encoding/json"
+	"math"
+	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/wording"
@@ -81,6 +82,19 @@ func ParseMemoryFilling(stored string) *MemoryFilling {
 	return m
 }
 
+// forModel 交给模型的写法：曲线一小时一个数（那一小时里最高的），最多二十几个
+func (m *MemoryFilling) forModel() *MemoryFilling {
+	if m == nil || m.Curve.StepSeconds <= 0 {
+		return m
+	}
+	thin, each := *m, max(3600/m.Curve.StepSeconds, 1)
+	thin.Curve = MemoryCurve{From: m.Curve.From, StepSeconds: m.Curve.StepSeconds * each}
+	for hour := range slices.Chunk(m.Curve.Bytes, each) {
+		thin.Curve.Bytes = append(thin.Curve.Bytes, slices.Max(hour))
+	}
+	return &thin
+}
+
 // In 里面的时刻换到一个时区
 func (m MemoryFilling) In(zone *time.Location) MemoryFilling {
 	m.Since, m.FullFrom, m.FullTo = m.Since.In(zone), m.FullFrom.In(zone), m.FullTo.In(zone)
@@ -120,14 +134,15 @@ func (e MemoryEnd) WordsIn(c *wording.Copy) string {
 	return wording.Fill(sentence, "container", e.Container, "old", mebibytes(e.OldLimitBytes), "limit", mebibytes(e.LimitBytes))
 }
 
-// mebibytes 按 K8s 的写法：512Mi、1.5Gi；不到 10Mi 的留一位小数
+// mebibytes 按 K8s 的写法：512Mi、1.27Gi；Gi 留两位小数，不到 10Mi 的留一位
 func mebibytes(bytes int64) string {
+	round := func(v, by float64) string { return strconv.FormatFloat(math.Round(v*by)/by, 'f', -1, 64) }
 	switch mib := float64(bytes) / (1 << 20); {
 	case mib >= 1024:
-		return strings.TrimSuffix(strconv.FormatFloat(mib/1024, 'f', 1, 64), ".0") + "Gi"
+		return round(mib/1024, 100) + "Gi"
 	case mib < 10:
-		return strings.TrimSuffix(strconv.FormatFloat(mib, 'f', 1, 64), ".0") + "Mi"
+		return round(mib, 10) + "Mi"
 	default:
-		return strconv.FormatFloat(mib, 'f', 0, 64) + "Mi"
+		return round(mib, 1) + "Mi"
 	}
 }
