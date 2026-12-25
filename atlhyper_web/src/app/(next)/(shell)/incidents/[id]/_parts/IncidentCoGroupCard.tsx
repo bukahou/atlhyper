@@ -7,6 +7,7 @@
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { coGroupLines, coGroupTitle } from "@/lib/incident/cogroup";
+import { memberName } from "@/lib/incident/list-row";
 import { Dot, Tag, UiLink } from "@/ui/primitives/basic";
 import { SEVERITY_TONE } from "@/ui/incidents/format";
 import { paths } from "@/ui/paths";
@@ -35,7 +36,7 @@ export function IncidentCoGroupCard({ detail }: { detail: IncidentDetail }) {
         {g.members.map((m) => (
           <UiLink key={m.incidentId} href={paths.incident(m.incidentId)} className="inc">
             <Dot tone={SEVERITY_TONE[m.severity] ?? ""} />
-            <b>{m.subjectName || m.subject}</b>
+            <b>{memberName(m, t.ui.what)}</b>
             <span className="mut2">{t.ui.incidents.state[m.state] ?? m.state}</span>
             {m.incidentId === g.id && <Tag>{c.repTag}</Tag>}
           </UiLink>

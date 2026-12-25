@@ -70,6 +70,8 @@ type Incident struct {
 
 	// What 出了什么事：页面标题与列表照它写，与通知同一句；什么都没记下的旧事件为 null
 	What *IncidentWhat `json:"what"`
+	// Repeat 只看反复出现的时：这个对象的这种事一共出过几次（查询层补）；别的时候为 nil。只写在列表的行上（model.IncidentRow）
+	Repeat *IncidentRepeat `json:"-"`
 
 	// CoGroup 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 nil。
 	// 只表示同时发生，不是因果上的源头（那是 Root）

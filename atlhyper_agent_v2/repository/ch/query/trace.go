@@ -190,8 +190,11 @@ func (r *traceRepository) ListTraces(ctx context.Context, service string, scope 
 		orderBy = "durationMs DESC"
 	}
 
-	query := buildListTracesQuery(where, orderBy, limit)
+	return r.scanTraceList(ctx, buildListTracesQuery(where, orderBy, limit), args)
+}
 
+// scanTraceList 跑 buildListTracesQuery 拼的查询，读成列表
+func (r *traceRepository) scanTraceList(ctx context.Context, query string, args []any) ([]apm.TraceSummary, error) {
 	rows, err := r.client.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list traces: %w", err)

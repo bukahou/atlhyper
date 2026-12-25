@@ -83,6 +83,7 @@ export const infraZh = {
       cpu_freq: "被降频：只有最高频率的 {value}%",
     } as Record<string, string>,
     device: "（{device}）",
+    aboveOthers: "，比别的节点高 {n} °C",
     warn: "要注意",
     crit: "严重",
     rest: "其余",

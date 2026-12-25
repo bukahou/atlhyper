@@ -63,7 +63,7 @@ func (q *AIOpsQuery) GetAIOpsIncidentCounts(ctx context.Context, clusterID strin
 	} {
 		opts := base
 		c.set(&opts)
-		opts, err := q.withListRules(ctx, withPostmortemRules(opts))
+		opts, _, err := q.withListRules(ctx, withPostmortemRules(opts))
 		if err != nil {
 			return nil, err
 		}
@@ -81,13 +81,18 @@ func (q *AIOpsQuery) GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQ
 	if q.aiopsEngine == nil {
 		return nil, 0, nil
 	}
-	opts, err := q.withListRules(ctx, withPostmortemRules(opts))
+	opts, repeats, err := q.withListRules(ctx, withPostmortemRules(opts))
 	if err != nil {
 		return nil, 0, err
 	}
 	list, total, err := q.aiopsEngine.GetIncidents(ctx, opts)
 	if err != nil {
 		return nil, 0, err
+	}
+	for _, inc := range list {
+		if r, ok := repeats[inc.ID]; ok {
+			inc.Repeat = &r
+		}
 	}
 	if err := q.withConditionNames(ctx, list); err != nil {
 		return nil, 0, err

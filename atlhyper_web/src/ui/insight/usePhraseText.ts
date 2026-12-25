@@ -32,6 +32,8 @@ export function usePhraseText(): (p: InsightPhrase) => string {
     // 故障链证据：探测失败的类别、剖析的种类 → 显示名
     if (typeof params.errorType === "string") params.errorType = (t.ui.slo.probes.errors as Record<string, string>)[params.errorType] ?? params.errorType;
     if (typeof params.profileKind === "string") params.profileKind = t.ui.profiles.kindShort[params.profileKind] ?? params.profileKind;
+    // 集群底层的哪一项：四行之一，或丢包
+    if (typeof params.platformRow === "string") params.platformRow = params.platformRow === "drops" ? t.ui.platform.drops : ((t.ui.platform.rows as Record<string, string>)[params.platformRow] ?? params.platformRow);
     // 抓剖析的理由：CPU 按上限还是申请比
     if (typeof params.cpuOf === "string") params.cpuOf = ti.cpuOf[params.cpuOf] ?? params.cpuOf;
     // 依赖的调用方：后端给显示名与环境，带环境时按「名字（环境）」的说法

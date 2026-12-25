@@ -12,7 +12,10 @@ export const platformEn: typeof platformZh = {
   unnamedFrom: "the Agent’s node",
   measures: { flush: "flushes", write: "writes" },
   drops: "Dropped packets",
-  dropReasons: { policy_denied: "denied by a network policy", unsupported_protocol: "unsupported protocol", unknown_target: "address not found" },
+  dropReasons: {
+    policy_denied: "denied by a network policy", unsupported_protocol: "unsupported protocol", unknown_target: "address not found", endpoint_not_ready: "the target Pod isn’t up yet", host_not_ready: "the node’s network isn’t ready yet",
+    no_backend: "no Pod behind the Service can take it", no_route: "no route to the destination", bad_packet: "malformed packet", conn_tracking: "the connection couldn’t be recorded", rate_limited: "over the rate limit", other: "another reason",
+  },
   oldMaster: "Cluster internals: the Master is an old version that doesn’t check this yet",
   tones: { ok: "OK", warn: "Watch", crit: "Broken", unknown: "Unknown" },
   rows: { node_network: "Between nodes", disk_write: "Disk writes", etcd: "etcd", dns: "Cluster DNS" },

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -84,24 +85,46 @@ func findingsOf(r *database.AIReport) (model.InvestigationFindings, error) {
 	return f, nil
 }
 
-// withListRules 列表的两种筛选落成查得了的条件：没查清的按结论定是哪几起，反复出现的按「多少天里几起」
-func (q *AIOpsQuery) withListRules(ctx context.Context, opts aiops.IncidentQueryOpts) (aiops.IncidentQueryOpts, error) {
+// withListRules 列表的两种筛选落成查得了的条件（只要哪几起）：没查清的按结论定，反复出现的每个对象的每种事给最近的一起。
+// repeats 是反复出现的各写几次（事件编号 → 次数），没按它筛时为 nil
+func (q *AIOpsQuery) withListRules(ctx context.Context, opts aiops.IncidentQueryOpts) (_ aiops.IncidentQueryOpts, repeats map[string]aiops.IncidentRepeat, err error) {
 	if opts.Repeated {
-		opts.RepeatedSince, opts.RepeatedMin = time.Now().AddDate(0, 0, -model.IncidentRepeatedDays), model.IncidentRepeatedMin
+		if repeats, err = q.repeatedObjects(ctx, opts.ClusterID, opts.Grouped); err != nil {
+			return opts, nil, err
+		}
+		opts.Among = slices.Sorted(maps.Keys(repeats))
+		if opts.Among == nil {
+			opts.Among = []string{} // 一个都没有：一起都不列，不是不筛
+		}
 	}
 	if !opts.Unclear {
-		return opts, nil
+		return opts, repeats, nil
 	}
 	concluded, err := q.concludedCauses(ctx, opts.ClusterID)
 	if err != nil {
-		return opts, err
+		return opts, nil, err
 	}
-	opts.Among = []string{}
+	unclear := []string{}
 	for id, cause := range concluded {
-		if slices.Contains(unclearStates, cause.State) {
-			opts.Among = append(opts.Among, id)
+		if _, repeated := repeats[id]; slices.Contains(unclearStates, cause.State) && (repeated || !opts.Repeated) {
+			unclear = append(unclear, id)
 		}
 	}
-	slices.Sort(opts.Among)
-	return opts, nil
+	slices.Sort(unclear)
+	opts.Among = unclear
+	return opts, repeats, nil
+}
+
+// repeatedObjects 反复出现的（规则见 model.IncidentRepeated*）：各取最近的一起与一共几次
+func (q *AIOpsQuery) repeatedObjects(ctx context.Context, clusterID string, grouped bool) (map[string]aiops.IncidentRepeat, error) {
+	now := time.Now()
+	list, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Grouped: grouped, Expected: aiops.ExpectedExclude, Described: true, From: now.AddDate(0, 0, -model.IncidentRepeatedDays)})
+	if err != nil {
+		return nil, fmt.Errorf("读反复出现的事件: %w", err)
+	}
+	out := map[string]aiops.IncidentRepeat{}
+	for _, r := range aiops.RepeatedOf(list, aiops.RepeatRule{Min: model.IncidentRepeatedMin, Again: model.IncidentRepeatedAgainDays * 24 * time.Hour}, now) {
+		out[r.IncidentID] = r.Repeat
+	}
+	return out, nil
 }

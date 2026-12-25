@@ -52,7 +52,7 @@ export const servicesZh = {
     title: "依赖图",
     desc: "谁调用谁。左边是对外的入口，往右是越来越靠后的服务。线越亮，问题越大。",
     cols: { entry: "入口", edge: "网关与前端", app: "业务", data: "数据" } as Record<string, string>,
-    legend: { ok: "正常", warn: "受波及", crit: "出问题", idle: "虚线：最近 {span}没有调用，不再沿它传风险、归到源头或算被连带", hint: "点一个方块看它的详情" },
+    legend: { ok: "正常", warn: "受波及、失败偏多", crit: "出问题", idle: "虚线：最近 {span}没有调用，不再沿它传风险、归到源头或算被连带", hint: "点一个方块看它的详情" },
     empty: "这段时间没有拓扑数据。",
     aria: "服务依赖图",
     randomDb: "{system}（随机库名 {short}）",
@@ -61,7 +61,7 @@ export const servicesZh = {
   },
   detail: {
     abnormal: {
-      none: "现在没有不正常的指标。",
+      none: "几项指标都还在它最近平时的范围里。",
       title: "不正常的指标",
       aside: "与它平时（基线）比",
       line: "现在 {now}，平时 {usual}",
@@ -93,10 +93,12 @@ export const servicesZh = {
     tabs: { overview: "概览", operations: "接口", runtime: "运行时", profiles: "剖析", events: "K8s 事件", config: "配置" },
     releases: {
       title: "发布前后",
-      aside: "图上的竖线是发布，点一下看那一次；比的是发布前后各 {m} 分钟",
+      aside: "图上的竖线是发布（×N 是挤在一起的 N 次），点一下看；比的是发布前后各 {m} 分钟",
       none: "这段时间没有发布。",
       noWorkload: "认不出这个服务背后的工作负载，标不出发布。",
       mark: "{at} 发布（点一下看前后对比）",
+      marks: "{n} 次发布，最近一次 {at}（点一下，一次次看前后对比）",
+      marksText: "{n} 次发布",
       before: "发布前 {m} 分钟",
       after: "发布后 {m} 分钟",
       afterPartial: "发布后（到现在只有 {m} 分钟）",
@@ -127,6 +129,7 @@ export const servicesZh = {
       target: "目标 {ms}",
       empty: "这段时间没有数据。",
       step: "每点 {step}",
+      overall: "整段时间",
       p99Band: "P99 平时的范围",
     },
     calls: {

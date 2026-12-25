@@ -27,6 +27,14 @@ export const tracesZh = {
     noSlowest: "没有下游",
     window: "{service} · 这个时间范围",
   },
+  // 没选服务时：先列有问题的，都没有时列最慢的（后端判，pick 说是哪一种）
+  problems: {
+    all: "全部服务，先列有问题的",
+    sub: "失败的和比平时慢的，越靠上越慢。点一个点打开那条链路",
+    hint: "失败的在前，然后是比平时慢的",
+    none: "没有失败的，也没有比平时慢的；下面是最慢的",
+    busiest: "上面那句、四个数和「慢请求和全部请求差在哪」说的是请求最多的 {service}；选了服务就换成它的。",
+  },
   scatter: { title: "每个点是一条请求", sub: "越靠上越慢。点一个点打开那条链路", subSlowest: "只画了这段时间耗时最长的 {count} 条，越靠上越慢。点一个点打开那条链路", ok: "成功", error: "出错" },
   list: {
     title: "请求",
@@ -37,6 +45,7 @@ export const tracesZh = {
     throughText: "{services} 个服务 · {spans} 段",
     duration: "耗时",
     ok: "成功",
+    slower: "比平时慢",
     error: "出错",
     empty: "这个时间范围里没有符合条件的请求。",
   },
@@ -48,6 +57,7 @@ export const tracesZh = {
     all: "全部请求里占多少",
     lowSample: "慢请求不到 5 条，只能参考。",
     empty: "现在没有慢请求可以比。",
+    same: "慢请求和全部请求没有明显的差别。",
   },
   detail: {
     meta: "{time} · 总耗时 {duration} · 经过 {services} 个服务、{spans} 段",
@@ -57,6 +67,9 @@ export const tracesZh = {
     // 连着重复的同一种操作合成一行
     repeat: "× {n}，最慢 {slowest}",
     repeatHide: "收起这 {n} 段",
+    // 事件页默认只画最费时的一条路
+    otherSpans: "另外 {n} 段，一共 {ms}，点开看",
+    onlySlowPath: "只看最费时的一条路",
     oldAgent: "这个集群的 Agent 版本较旧，没有排好的层级，按时间顺序列出。",
     selected: "选中的这一段",
     fields: { operation: "操作", spanName: "段名", kind: "类型", service: "服务", peer: "调的是谁", rpc: "远程调用", start: "开始", startText: "请求开始后 {ms}", duration: "耗时", status: "结果", statusCode: "状态码 {code}", db: "数据库", http: "HTTP", error: "错误", statusMessage: "状态信息", errorSource: "异常来自", stacktrace: "调用栈" },

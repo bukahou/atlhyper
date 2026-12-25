@@ -73,10 +73,13 @@ export default function ServiceDetailPage() {
   // 只有 404 算「没有这个服务」；其余错误照常显示取数失败与重试
   const notFound = !detail && isNotFound(query.error);
 
+  // 顶上那句说有问题时，标题旁不标「正常」（状态只看风险分，那句还看发布后变没变坏、Pod 与用量）
+  const doubted = status?.tone === "ok" && (insight.data?.tone === "warn" || insight.data?.tone === "crit");
+
   const title = (
     <span className="row wrap">
       <span className="mono">{shownName}</span>
-      {status && <Pill tone={toneOf(status.tone)}>{s.status[status.code] ?? status.code}</Pill>}
+      {status && !doubted && <Pill tone={toneOf(status.tone)}>{s.status[status.code] ?? status.code}</Pill>}
       {detail && !detail.service.traced && !detail.environmentRequired && <Tag>{detail.seenInTraces ? s.untraced.idleTag : s.untraced.tag}</Tag>}
       <Tag line>{shownNs}</Tag>
       {detail?.viaK8sService && <Tag line>{fill(s.k8s.via, { name: `${detail.viaK8sService.namespace}/${detail.viaK8sService.name}` })}</Tag>}

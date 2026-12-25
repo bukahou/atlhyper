@@ -29,7 +29,7 @@ func TestServiceMap(t *testing.T) {
 				},
 				Edges: []apm.TopologyEdge{
 					{Source: "shop/gateway", Target: "shop/checkout", RPS: 5, TimeSharePct: 70},
-					{Source: "shop/checkout", Target: "postgresql:inv", RPS: 9, TimeSharePct: 40},
+					{Source: "shop/checkout", Target: "postgresql:inv", RPS: 9, TimeSharePct: 40, CallCount: 1000, ErrorRate: 0.03},
 				},
 			},
 		},
@@ -132,6 +132,38 @@ func TestServiceMap_EntryStatusBySLO(t *testing.T) {
 }
 
 // 进行中事件的源头：依赖图上标出源头，以及从入口一路调到源头的那几条线
+// 数据库只失败了两三次（夜里请求少，比例一下就很高）：方块与线都照正常画
+func TestServiceMap_DatabaseFewFailures(t *testing.T) {
+	status := func(calls int64, rate float64) (model.Tone, model.Tone) {
+		m := serviceMap(&cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{APMTopology: &apm.Topology{
+			Nodes: []apm.TopologyNode{
+				{Id: "shop/checkout", Name: "checkout", Namespace: "shop", Type: "service", SuccessRate: 1},
+				{Id: "postgresql:inv", Name: "postgresql:inv", Type: "database", SuccessRate: 1 - rate, Status: apm.NodeStatusOf(1 - rate)},
+			},
+			Edges: []apm.TopologyEdge{{Source: "shop/checkout", Target: "postgresql:inv", CallCount: calls, ErrorRate: rate}},
+		}}}, nil, nil)
+		return m.Nodes[1].Status.Tone, m.Edges[0].Tone
+	}
+	if node, line := status(20, 0.1); node != model.ToneOK || line != model.ToneOK {
+		t.Errorf("20 次里失败 2 次：方块 %s，线 %s", node, line)
+	}
+	if node, line := status(100, 0.1); node != model.ToneCrit || line != model.ToneCrit {
+		t.Errorf("100 次里失败 10 次：方块 %s，线 %s", node, line)
+	}
+}
+
+// 源头落在它身上的事件还没好、眼下风险分不高的服务：图上的方块与服务清单一样写「还没好」
+func TestMarkIncidentPath_OpenIncidentIsNotOK(t *testing.T) {
+	m := &model.ServiceMapView{Nodes: []model.ServiceMapNode{
+		{ID: "shop/checkout", Kind: "service", Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}},
+		{ID: "shop/web", Kind: "service", Status: model.ViewStatus{Tone: model.ToneCrit, Code: model.ServiceSlow}},
+	}}
+	markIncidentPath(m, map[string]string{"shop/checkout": "inc-1", "shop/web": "inc-2"})
+	if m.Nodes[0].Status.Code != model.ServiceOpenIncident || m.Nodes[0].Status.Tone != model.ToneWarn || m.Nodes[1].Status.Code != model.ServiceSlow {
+		t.Errorf("%+v", m.Nodes)
+	}
+}
+
 func TestMarkIncidentPath(t *testing.T) {
 	m := &model.ServiceMapView{
 		Nodes: []model.ServiceMapNode{{ID: "entry:a.example.com"}, {ID: "shop/gateway"}, {ID: "shop/checkout"}, {ID: "shop/other"}, {ID: "postgresql:inv"}},

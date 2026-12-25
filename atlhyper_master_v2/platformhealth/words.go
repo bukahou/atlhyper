@@ -85,15 +85,33 @@ const (
 // measureWords 磁盘看的是哪个数
 var measureWords = map[string]string{model.DiskMeasureFlush: "刷写", model.DiskMeasureWrite: "写入"}
 
-// dropReasonWords 丢包的原因；没列的是来源自己的写法，照原样给
-var dropReasonWords = map[string]string{metrics.DropPolicyDenied: "被网络策略拒绝", metrics.DropUnsupported: "协议不支持", metrics.DropUnknownTarget: "地址找不到"}
+// dropOther 没有统一写法的原因：说「别的原因」，来源自己的写法另给（页面放在悬停里）
+const dropOther = "other"
+
+// dropReasonWords 丢包的原因
+var dropReasonWords = map[string]string{
+	metrics.DropPolicyDenied: "被网络策略拒绝", metrics.DropUnsupported: "协议不支持", metrics.DropUnknownTarget: "地址找不到",
+	metrics.DropNotReady: "目的 Pod 还没起来", metrics.DropHostNotReady: "节点的网络还没准备好", metrics.DropNoBackend: "Service 后面没有能接的 Pod",
+	metrics.DropNoRoute: "找不到送过去的路", metrics.DropBadPacket: "包不完整或不合法", metrics.DropConnTracking: "连接记录写不进去",
+	metrics.DropRateLimited: "超过限速", dropOther: "别的原因",
+}
 
 // DropReasonText 丢包的原因写成话
-func DropReasonText(reason string) string {
-	if word := dropReasonWords[reason]; word != "" {
-		return word
+func DropReasonText(reason string) string { return dropReasonWords[knownDropReason(reason)] }
+
+func knownDropReason(reason string) string {
+	if dropReasonWords[reason] == "" {
+		return dropOther
 	}
 	return reason
+}
+
+// rawDropReasons 来源自己的写法；旧版 Agent 不另给，认不出的那种原因本身就是
+func rawDropReasons(r metrics.DropReason) []string {
+	if len(r.Raw) == 0 && knownDropReason(r.Reason) == dropOther {
+		return []string{r.Reason}
+	}
+	return r.Raw
 }
 
 // toneWords 状态的叫法（与页面相同）

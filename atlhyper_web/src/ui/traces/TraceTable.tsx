@@ -12,8 +12,8 @@ import { MeterValue, Tag } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { paths } from "@/ui/paths";
 
-/** withDate：每行时间带不带日期（页面按顶栏的时间窗跨不跨天给；不给时看这几行自己跨不跨天） */
-export function TraceTable({ traces, withDate }: { traces: TraceSummary[]; withDate?: boolean }) {
+/** withDate：每行时间带不带日期（页面按顶栏的时间窗跨不跨天给；不给时看这几行自己跨不跨天）；showService：几个服务的混在一起时写出是谁收到的 */
+export function TraceTable({ traces, withDate, showService }: { traces: TraceSummary[]; withDate?: boolean; showService?: boolean }) {
   const { t } = useI18n();
   const s = t.ui.traces.list;
   const units = t.ui.services.units;
@@ -25,24 +25,24 @@ export function TraceTable({ traces, withDate }: { traces: TraceSummary[]; withD
       dense
       columns={[
         { key: "time", header: s.time, width: dated ? "128px" : "90px" },
-        { key: "operation", header: s.operation, width: "minmax(140px,1.3fr)" },
-        { key: "through", header: s.through, width: "minmax(120px,1fr)" },
-        { key: "duration", header: s.duration, width: "minmax(140px,1.5fr)" },
-        { key: "result", header: "", width: "60px", align: "right" },
+        { key: "operation", header: s.operation, width: "minmax(110px,1.3fr)" },
+        { key: "through", header: s.through, width: "minmax(104px,1fr)" },
+        { key: "duration", header: s.duration, width: "minmax(120px,1.5fr)" },
+        { key: "result", header: "", width: traces.some((x) => x.slowerThanUsual) ? "90px" : "60px", align: "right" },
       ]}
       rows={traces.map((x) => ({
         key: x.traceId,
         href: paths.trace(x.traceId),
         cells: {
           time: <span className="num">{rowTime(x.timestamp, dated)}</span>,
-          operation: <span className="mono">{x.rootOperation}</span>,
+          operation: <span className="mono">{showService && <span className="mut2">{x.rootService} · </span>}{x.rootOperation}</span>,
           through: <span className="mut2">{fill(s.throughText, { services: x.serviceCount, spans: x.spanCount })}</span>,
           duration: (
-            <MeterValue value={(x.durationMs / max) * 100} tone={x.hasError ? "crit" : ""}>
+            <MeterValue value={(x.durationMs / max) * 100} tone={x.hasError ? "crit" : x.slowerThanUsual ? "warn" : ""}>
               {msText(x.durationMs, units)}
             </MeterValue>
           ),
-          result: <Tag tone={x.hasError ? "crit" : ""}>{x.hasError ? s.error : s.ok}</Tag>,
+          result: <Tag tone={x.hasError ? "crit" : x.slowerThanUsual ? "warn" : ""}>{x.hasError ? s.error : x.slowerThanUsual ? s.slower : s.ok}</Tag>,
         },
       }))}
     />

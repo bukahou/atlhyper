@@ -110,8 +110,8 @@ func (s *Service) ErrorsOfIncident(ctx context.Context, q IncidentErrorsQuery) (
 		if !services.wanted(g) {
 			continue
 		}
-		a := attachedError{item: s.item(itemInput{stat: g, fp: Fingerprint(g.ErrorGroupKey), baseline: baseline[g.ErrorGroupKey], requests: requests.of(g.ErrorGroupKey, false)},
-			stored, from, rules, false)}
+		a := attachedError{item: s.item(itemInput{stat: g, fp: Fingerprint(g.ErrorGroupKey), baseline: baseline[g.ErrorGroupKey], requests: requests.of(g.ErrorGroupKey, false), from: from, to: res.To},
+			stored, rules, false)}
 		first, _ := seenRange(g, a.item.Fingerprint, stored)
 		state := stateInput{windowFrom: from, firstSeen: first, count: g.Count, baselineCount: baseline[g.ErrorGroupKey], baselineDays: baselineDaysFor(rules), known: a.item.Known}
 		of, errorRate := services.of(g)

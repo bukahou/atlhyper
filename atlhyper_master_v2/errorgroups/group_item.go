@@ -46,15 +46,16 @@ type itemInput struct {
 	fp       string
 	baseline int64
 	requests int64
+	from, to time.Time // 看的那一段
 }
 
 // item 一种错误这段时间的样子（状态、影响、第一次 / 最近一次取库里的与这段时间的较早 / 较晚者）。
 // 盯着它的条件开的事件按指纹找，找不到再按旧指纹（条件是分法改之前建的）
-func (s *Service) item(x itemInput, stored *storedView, from time.Time, rules model.ErrorGroupRules, canReadContent bool) model.ErrorGroupItem {
+func (s *Service) item(x itemInput, stored *storedView, rules model.ErrorGroupRules, canReadContent bool) model.ErrorGroupItem {
 	g, fp := x.stat, x.fp
 	first, last := seenRange(g, fp, stored)
 	known, incident := false, ""
-	in := stateInput{windowFrom: from, count: g.Count, baselineCount: x.baseline, baselineDays: baselineDaysFor(rules)}
+	in := stateInput{windowFrom: x.from, freshFrom: freshSince(x.from, x.to), count: g.Count, baselineCount: x.baseline, baselineDays: baselineDaysFor(rules)}
 	st, ep := stored.rowOf(g, fp)
 	if st != nil {
 		known = st.KnownBy != ""

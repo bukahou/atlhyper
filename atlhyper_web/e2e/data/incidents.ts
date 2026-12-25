@@ -58,7 +58,7 @@ export const resolvedIncidents: Incident[] = [
 export const plannedRepeat: Schemas["PlannedRepeat"] = { expected: plannedIncident.expected!, incidentId: plannedIncident.id, times: 4, objects: 1, ongoing: 0, lastAt: plannedIncident.startedAt, typicalSeconds: 7 * MINUTE };
 
 const listOf = (data: Incident[]) => ({
-  message: "ok", data, total: data.length, causesHidden: false, plannedRepeats: [plannedRepeat], repeatedDays: 30, repeatedMin: 3,
+  message: "ok", data, total: data.length, causesHidden: false, plannedRepeats: [plannedRepeat], repeatedDays: 30, repeatedMin: 3, repeatedAgainDays: 7,
   counts: { expected: 1, all: 4, active: 1, resolved: 3, unowned: 1, postmortemPending: 1, unclear: 1, repeated: 2 },
 });
 
@@ -310,7 +310,10 @@ export const unverifiedPlan: Schemas["ActionPlan"] = {
 const days = Array.from({ length: 30 }, (_, i) => ago((29 - i) * DAY).slice(0, 10));
 
 export const incidentsData = {
-  "GET /api/v2/aiops/incidents": ({ query }) => listOf(query.get("expected") === "only" ? [plannedIncident] : [activeIncident, ...resolvedIncidents]),
+  "GET /api/v2/aiops/incidents": ({ query }) => {
+    if (query.get("repeated") === "true") return listOf([{ ...activeIncident, repeat: { times: 23, previousAt: ago(2 * DAY) } }, { ...resolvedIncidents[1], repeat: { times: 3, previousAt: null } }]);
+    return listOf(query.get("expected") === "only" ? [plannedIncident] : [activeIncident, ...resolvedIncidents]);
+  },
   "GET /api/v2/aiops/incidents/overview": {
     tz: "Asia/Tokyo", active: 1, activeList: [{ id: ACTIVE_INCIDENT, subjectName: "checkout", clearing: false, rootIncidentId: "", rootSubjectName: "" }], activeFirst: { id: ACTIVE_INCIDENT, subjectName: "checkout", severity: "critical" },
     activeLead: { id: ACTIVE_INCIDENT, subjectName: "checkout", severity: "critical", via: "self", impacted: 1, impactedActive: 1, coGroupOthers: 0 },

@@ -247,7 +247,8 @@ func (r *Router) registerRoutes() {
 	// 配置页签给环境变量：字面值按 workload.env.read 裁剪（与资源抽屉同一个中间件）
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}", middleware.RedactEnvValues(middleware.PermWorkloadEnvRead, handler.WithFromTo(servicesH.Detail)))
 	// 服务详情图上的发布标记与前后对比（按时间窗现查服务统计，与上面同一条查询通道与缓存）
-	releasesH := handler.NewServiceReleasesHandler(releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: r.service, Changes: r.service, APM: observeH.APMQuerier()}))
+	releases := releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: r.service, Changes: r.service, APM: observeH.APMQuerier()})
+	releasesH := handler.NewServiceReleasesHandler(releases)
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}/releases", handler.WithFromTo(releasesH.List))
 	// 接入体检：报了 / 缺了是约定名（0 级）；「收到了但不认识的名字」与链路属性同级（traces.read），在 handler 里裁剪
 	conformanceH := handler.NewConformanceHandler(r.service, r.conformanceRecheck)
@@ -343,7 +344,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pClusterRead, "/api/v2/resources/counts", handler.NewResourceCountsHandler(r.service).Get)
 
 	// 每页顶上那句结论：每个 scope 一条路由，权限与那一页的主体数据相同
-	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Resource: r.service, Services: r.service, Incidents: r.service, SLO: r.service, Trace: observeH, Capacity: r.capacity, Errors: r.errorGroups, Probes: probeListSource(r.probes)}), observeH)
+	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Platform: r.platform, Resource: r.service, Services: r.service, Releases: releases, Incidents: r.service, SLO: r.service, Trace: observeH, Capacity: r.capacity, Errors: r.errorGroups, Probes: probeListSource(r.probes)}), observeH)
 	r.route(mGet, pClusterRead, "/api/v2/overview/brief", handler.NewOverviewBriefHandler(insight.NewBriefer(r.service)).Brief)
 	r.route(mGet, pClusterRead, "/api/v2/search", handler.NewSearchHandler(r.service).Search)
 	for _, ir := range []struct {

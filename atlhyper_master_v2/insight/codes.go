@@ -34,15 +34,19 @@ const (
 	CodeInfraMemoryTight = "infra.memory_tight" // {total, node}
 	CodeInfraDisk        = "infra.disk"         // {total, node}
 	CodeInfraOK          = "infra.ok"           // {total}
+	CodeInfraAttention   = "infra.attention"    // {total}：节点都在线、没有吃紧的，但底层或硬件有要留意的（后面几句说是哪些）
 	// 基础设施：补充句
-	CodeInfraNodeMemory     = "infra.node_memory"      // {pct}：吃紧的那个节点内存用到多少
-	CodeInfraNodeDisk       = "infra.node_disk"        // {pct}：吃紧的那个节点主磁盘用到多少
-	CodeInfraPodRestarting  = "infra.pod_restarting"   // {pod, restarts}：那个节点上近期重启过的 Pod 里累计最多的（上一次重启的时刻不知道）
-	CodeInfraPodRestartedAt = "infra.pod_restarted_at" // {pod, at, restarts}：同上，at 为上一次重启（容器上一次结束）的时刻
-	CodeInfraUsage          = "infra.usage"            // {cpuPct, memoryPct}：集群平均
-	CodeInfraHardware       = "infra.hardware"         // {node, part}：硬件要注意的第一处
-	CodeInfraHardwareMore   = "infra.hardware_more"    // {count}：另外还有几个节点硬件要注意
-	CodeInfraNodesNoData    = "infra.nodes_no_reading" // {count}：几个节点没有读数
+	CodeInfraNodeMemory        = "infra.node_memory"         // {pct}：吃紧的那个节点内存用到多少
+	CodeInfraNodeDisk          = "infra.node_disk"           // {pct}：吃紧的那个节点主磁盘用到多少
+	CodeInfraPodRestarting     = "infra.pod_restarting"      // {pod, restarts}：那个节点上近期重启过的 Pod 里累计最多的（上一次重启的时刻不知道）
+	CodeInfraPodRestartedAt    = "infra.pod_restarted_at"    // {pod, at, restarts}：同上，at 为上一次重启（容器上一次结束）的时刻
+	CodeInfraUsage             = "infra.usage"               // {cpuPct, memoryPct}：集群平均
+	CodeInfraHardware          = "infra.hardware"            // {node, part}：硬件要注意的第一处
+	CodeInfraHardwareTemp      = "infra.hardware_temp"       // {node, part, celsius}：同上，是温度
+	CodeInfraHardwareTempAbove = "infra.hardware_temp_above" // {node, part, celsius, above}：同上，比别的节点高几度
+	CodeInfraPlatform          = "infra.platform"            // {count, platformRow}：集群底层有几项不对劲，最重的是哪一项（PlatformRow* 或 drops）
+	CodeInfraHardwareMore      = "infra.hardware_more"       // {count}：另外还有几个节点硬件要注意
+	CodeInfraNodesNoData       = "infra.nodes_no_reading"    // {count}：几个节点没有读数
 
 	// 节点详情
 	CodeNodeMemoryTight     = "node.memory_tight"     // {pct}：内存用到多少
@@ -103,6 +107,14 @@ const (
 	CodeServiceOK       = "service.ok"       // {p95Ms}
 	CodeServiceUnknown  = "service.unknown"  // {p95Ms}
 	CodeServiceUntraced = "service.untraced" // 没有链路数据
+	// CodeServiceOpenIncident {p95Ms, errorPct}：源头落在它身上的事件还没好，眼下的风险分却不高
+	CodeServiceOpenIncident = "service.open_incident"
+	// 最近一次发布之后（与发布卡片同一个判断）：还坏着的做标题，已经回来的、没查到的补在后面
+	CodeServiceReleaseSlower      = "service.release_slower"       // {at, minutes, metric, beforeMs, afterMs}：metric 是 P95 / P99，minutes 是前后各比几分钟
+	CodeServiceReleaseSlowerUsual = "service.release_slower_usual" // {at, afterMs, usualMs}：发布前没有请求可比，拿平时的上沿说（P99）
+	CodeServiceReleaseErrors      = "service.release_errors"       // {at, afterPct, usualPct}
+	CodeServiceReleaseRecovered   = "service.release_recovered"    // {at}：那次发布后变坏过，现在回到平时的范围了
+	CodeServiceReleaseUnread      = "service.release_unread"       // {}：最近一次发布之后有没有变坏，这次没查到
 	// CodeServiceNoRequests 有链路数据，但这段时间没有请求
 	CodeServiceNoRequests = "service.no_requests"
 	// CodeServiceEnvRequired {count}：几个环境里都有数据、没说看哪个，不合在一起算
@@ -121,9 +133,10 @@ const (
 	// 依赖图
 	CodeMapTrouble      = "map.trouble"       // {count, first}
 	CodeMapOK           = "map.ok"            // {calls}：图上画的线（含入口到服务、服务到数据库）都正常，calls 是线的条数
-	CodeMapCallsFailing = "map.calls_failing" // {count, source, target}：服务自己都正常，但有调用的线是 warn / crit（与线的色调同一个判断），先看最重的那条
+	CodeMapCallsFailing = "map.calls_failing" // {count, source, target}：没有服务自己出问题，但有调用的线是 warn / crit（与线的色调同一个判断），先看最重的那条
 	// CodeMapEntriesOverTarget {count, first}：服务自己都正常，但有入口按 SLO 目标判成 warn / crit（与入口方块的颜色同一个判断），先看最重的那个
 	CodeMapEntriesOverTarget = "map.entries_over_target"
+	CodeMapAffected          = "map.affected"  // {count, first}：没有服务自己出问题、调用也都正常，但有几个受波及（风险是依赖传过来的）
 	CodeMapBusiest           = "map.busiest"   // {source, target, rps}
 	CodeMapNone              = "map.none"      // {}：最近 15 分钟没有拓扑数据
 	CodeMapRoot              = "map.root"      // {name}：有进行中的事件，源头是 name，从入口到它的调用已标出
@@ -366,18 +379,6 @@ const (
 	CodeCapacityUnderRequested = "capacity.under_requested" // {count}：几个工作负载申请不够或顶着上限
 )
 
-// 错误页（S4）
-const (
-	CodeErrorsNone   = "errors.none"   // {}：这段时间没有出错
-	CodeErrorsSome   = "errors.some"   // {kinds, occurrences}：几种、共几次
-	CodeErrorsFresh  = "errors.fresh"  // {n}：几种是新出现的
-	CodeErrorsBack   = "errors.back"   // {n, quietHours}：几种是停了一阵又出现的
-	CodeErrorsRising = "errors.rising" // {n, factor, days}：几种比过去几天同一时段多了几倍以上
-	CodeErrorsCalm   = "errors.calm"   // {}：都是老问题，次数和平时差不多
-	CodeErrorsTop    = "errors.top"    // {service, pct}：出现最多的服务占多少
-	CodeErrorsClient = "errors.client" // {kinds, occurrences}：其中几种是调用方的问题（4xx、被退回），不算服务出错
-)
-
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
 const (
 	IssueImagePull = "image_pull"
@@ -443,9 +444,9 @@ func AllCodes() []string {
 	return []string{
 		CodeIncidentImpactRequests, CodeIncidentImpactRequestsAt, CodeIncidentImpactLatency, CodeIncidentImpactProbe,
 		CodeIncidentKnownErrorRate, CodeIncidentKnownErrorRateAt, CodeIncidentKnownLatency, CodeIncidentKnownLatencyAt, CodeIncidentKnownDeploy, CodeIncidentKnownDeployPlain,
-		CodeInfraOffline, CodeInfraMemoryTight, CodeInfraDisk, CodeInfraOK,
+		CodeInfraOffline, CodeInfraMemoryTight, CodeInfraDisk, CodeInfraOK, CodeInfraAttention,
 		CodeInfraNodeMemory, CodeInfraNodeDisk, CodeInfraPodRestarting, CodeInfraPodRestartedAt, CodeInfraUsage,
-		CodeInfraHardware, CodeInfraHardwareMore, CodeInfraNodesNoData,
+		CodeInfraHardware, CodeInfraHardwareTemp, CodeInfraHardwareTempAbove, CodeInfraPlatform, CodeInfraHardwareMore, CodeInfraNodesNoData,
 		CodeNodeMemoryTight, CodeNodePressureFrom, CodeNodeDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage,
 		CodeNodePodRestarting, CodeNodePodRestartedAt, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeNICDropped, CodeNodeNICDown, CodeNodeHardware, CodeNodeHardwareOK,
 		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodOOMEarlier, CodeResourcePodCrashLoop,
@@ -455,9 +456,9 @@ func AllCodes() []string {
 		CodeResourceJobSlow, CodeResourceJobNearIncident, CodeResourceCronJobOK, CodeResourceCronJobLastFailed, CodeResourceCronJobSuspended, CodeResourceStatus, CodeResourceMemoryLimit,
 		CodeResourceLastExit, CodeResourceBadPod,
 		CodeServicesUnhealthy, CodeServicesOthersOK, CodeServicesOK, CodeServicesBusiest, CodeServicesSlowest,
-		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceNoRequests, CodeServiceEnvRequired, CodeServiceTimeIn, CodeServiceTimeInMinor, CodeServicePodsNotReady, CodeServiceSlowestOp,
+		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceOpenIncident, CodeServiceReleaseSlower, CodeServiceReleaseSlowerUsual, CodeServiceReleaseErrors, CodeServiceReleaseRecovered, CodeServiceReleaseUnread, CodeServiceNoRequests, CodeServiceEnvRequired, CodeServiceTimeIn, CodeServiceTimeInMinor, CodeServicePodsNotReady, CodeServiceSlowestOp,
 		CodeServiceVsUsual, CodeServiceCPUTight, CodeServiceMemoryTight, CodeServiceUsageOK, CodeServiceCPUOK, CodeServiceMemoryOK,
-		CodeMapTrouble, CodeMapOK, CodeMapCallsFailing, CodeMapEntriesOverTarget, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
+		CodeMapTrouble, CodeMapOK, CodeMapCallsFailing, CodeMapEntriesOverTarget, CodeMapAffected, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
 		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsCalmLost, CodeIncidentsCalmNewUsual, CodeIncidentsCalmRecovering, CodeIncidentsQuietWeek, CodeIncidentsQuietSince, CodeIncidentsMTTR, CodeIncidentsRecurring, CodeIncidentsClearing, CodeIncidentsMember,
@@ -500,7 +501,7 @@ func AllCodes() []string {
 		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
 		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
 		CodeCapacityFirstDisk, CodeCapacityFullDisk,
-		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsTop, CodeErrorsClient,
+		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsFreshClient, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsOld, CodeErrorsTop, CodeErrorsClient,
 		CodeRuntimePoolSaturated, CodeRuntimeSaturatedSince, CodeRuntimePoolBusy, CodeRuntimeOK, CodeRuntimeGoroutines,
 		CodeRuntimePoolsOK, CodeRuntimePoolsNone,
 		CodeAIAppsNone, CodeAIAppsNotInstrumented, CodeAIAppsTotal, CodeAIAppsErrors, CodeAIAppsOK, CodeAIAppsTruncated,

@@ -101,6 +101,31 @@ func TestCallerEdges_AgreeNoMismatch(t *testing.T) {
 	}
 }
 
+// 调用很多、只失败零星几次（一周 6 万次里 6 次）：两边对不上也不算有问题，不出说明、线照正常画；到 1% 才算
+func TestCallerEdges_RareFailuresAreNotAProblem(t *testing.T) {
+	cases := []struct {
+		name          string
+		calls, errors int64
+		mismatch      string
+		tone          model.Tone
+	}{
+		{"0.01%", 60000, 6, "", model.ToneOK},
+		{"差一点到 1%", 600, 5, "", model.ToneOK},
+		{"正好 1%", 500, 5, model.CallMismatchResponseLost, model.ToneCrit},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := Build(snapshotWith(), topoWith(true,
+				[]apm.CallerEdge{{Namespace: "shop", Service: "gateway", PeerHost: "checkout", Calls: c.calls, Errors: c.errors}},
+				apm.TopologyEdge{Source: "shop/gateway", Target: "shop/checkout", CallCount: c.calls, ErrorRate: 0},
+			))
+			if e := edgeOf(t, g, "shop/gateway", "shop/checkout"); e.Mismatch != c.mismatch || e.Tone() != c.tone {
+				t.Errorf("mismatch = %q，tone = %q", e.Mismatch, e.Tone())
+			}
+		})
+	}
+}
+
 // 对照：旧版 Agent（没有调用一侧的聚合）⇒ 依据是被调方，数取 JOIN 的边，没有另一格
 func TestCallerEdges_OldAgentBasisCallee(t *testing.T) {
 	g := Build(snapshotWith(), topoWith(false, nil,

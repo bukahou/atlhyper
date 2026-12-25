@@ -44,7 +44,7 @@ export const servicesEn: typeof servicesZh = {
     title: "Dependency map",
     desc: "Who calls whom. Public entry points are on the left; services further back are to the right. Brighter lines mean bigger problems.",
     cols: { entry: "Entry", edge: "Gateways and front ends", app: "Business services", data: "Data" },
-    legend: { ok: "OK", warn: "Affected", crit: "Problem", idle: "Dashed: no calls in the last {span}, so it is left out when working out risk, sources and what is affected", hint: "Click a box to see its details" },
+    legend: { ok: "OK", warn: "Affected or failing often", crit: "Problem", idle: "Dashed: no calls in the last {span}, so it is left out when working out risk, sources and what is affected", hint: "Click a box to see its details" },
     empty: "No topology data in this period.",
     aria: "Service dependency map",
     randomDb: "{system} (random database name {short})",
@@ -53,7 +53,7 @@ export const servicesEn: typeof servicesZh = {
   },
   detail: {
     abnormal: {
-      none: "All metrics are in their usual range.",
+      none: "Its metrics are all still within their recent usual range.",
       title: "Unusual metrics",
       aside: "Compared with its usual range",
       line: "now {now}, usually {usual}",
@@ -85,10 +85,12 @@ export const servicesEn: typeof servicesZh = {
     tabs: { overview: "Overview", operations: "Endpoints", runtime: "Runtime", profiles: "Profiles", events: "K8s events", config: "Configuration" },
     releases: {
       title: "Before and after a release",
-      aside: "Vertical lines on the charts are releases; click one to see it. Compares {m} min before and after.",
+      aside: "Vertical lines on the charts are releases (×N is N close together); click one to see it. Compares {m} min before and after.",
       none: "No releases in this period.",
       noWorkload: "Can’t tell which workload runs this service, so releases can’t be shown.",
       mark: "Released {at} (click to compare)",
+      marks: "{n} releases, the latest at {at} (click to step through them)",
+      marksText: "{n} releases",
       before: "{m} min before",
       after: "{m} min after",
       afterPartial: "After (only {m} min so far)",
@@ -119,6 +121,7 @@ export const servicesEn: typeof servicesZh = {
       target: "Target {ms}",
       empty: "No data in this period.",
       step: "One point per {step}",
+      overall: "whole range",
       p99Band: "Usual P99 range",
     },
     calls: {

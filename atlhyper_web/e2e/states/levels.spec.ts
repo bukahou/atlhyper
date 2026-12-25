@@ -164,7 +164,7 @@ test.describe("没登录的人看事件", () => {
   test.use({ viewer: "guest" });
   test("有人在处理时写有人在处理，不说没人认领；人名不露出来", async ({ page, app, backend, t }) => {
     backend.on("GET /api/v2/aiops/incidents", () => ({
-      message: "ok", total: 1, causesHidden: true, plannedRepeats: [], repeatedDays: 30, repeatedMin: 3, counts: { expected: 0, all: 1, active: 1, resolved: 0, unowned: 0, postmortemPending: 0, unclear: 0, repeated: 0 },
+      message: "ok", total: 1, causesHidden: true, plannedRepeats: [], repeatedDays: 30, repeatedMin: 3, repeatedAgainDays: 7, counts: { expected: 0, all: 1, active: 1, resolved: 0, unowned: 0, postmortemPending: 0, unclear: 0, repeated: 0 },
       data: [{ ...activeIncident, ownerStatus: "claimed" as const, waitingSeconds: null, owner: { userId: 2, name: "Bob", claimedAt: activeIncident.startedAt, awaiting: false, mine: false } }],
     }));
     await app.open(paths.incidents());

@@ -82,6 +82,7 @@ export const infraEn: typeof infraZh = {
       cpu_freq: "Throttled to {value}% of its top frequency",
     },
     device: " ({device})",
+    aboveOthers: ", {n} °C above the other nodes",
     warn: "Watch",
     crit: "Critical",
     rest: "The rest",

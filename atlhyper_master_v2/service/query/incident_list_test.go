@@ -14,7 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// 列表的两种筛选与「为什么」从库里读：没查清的按最近一次结论，反复出现的按 30 天里同一个对象几起；七天的几个数同一份
+// 列表的两种筛选与「为什么」从库里读：没查清的按最近一次结论，反复出现的按同一个对象的同一种事收成一行、写几次；七天的几个数同一份
 func TestIncidentList_UnclearRepeatedAndCauses(t *testing.T) {
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
@@ -74,11 +74,21 @@ func TestIncidentList_UnclearRepeatedAndCauses(t *testing.T) {
 	if got := list(aiops.IncidentQueryOpts{Unclear: true}); len(got) != 1 || got[0] != "b1" {
 		t.Errorf("没查清的：%v", got)
 	}
-	if got := list(aiops.IncidentQueryOpts{Repeated: true}); len(got) != 3 || got[0] != "a1" {
-		t.Errorf("反复出现的：%v", got)
+	if got := list(aiops.IncidentQueryOpts{Repeated: true}); len(got) != 1 || got[0] != "a1" {
+		t.Errorf("反复出现的一个对象一行，列最近的那一起：%v", got)
+	}
+	if got := list(aiops.IncidentQueryOpts{Repeated: true, Unclear: true}); len(got) != 0 {
+		t.Errorf("反复出现、又没查清的：%v", got)
+	}
+	repeated, _, err := q.GetAIOpsIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: "c1", Repeated: true, Limit: 50})
+	if err != nil || repeated[0].Repeat == nil || repeated[0].Repeat.Times != 3 || !repeated[0].Repeat.PreviousAt.Equal(now.Add(-30*time.Hour)) {
+		t.Errorf("写几次、上一次是什么时候：%+v %v", repeated[0].Repeat, err)
+	}
+	if all, _, err := q.GetAIOpsIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: "c1", Limit: 50}); err != nil || all[0].Repeat != nil {
+		t.Errorf("没按它筛时不写：%+v %v", all[0].Repeat, err)
 	}
 	counts, err := q.GetAIOpsIncidentCounts(ctx, "c1", true)
-	if err != nil || counts.All != 5 || counts.Unclear != 1 || counts.Repeated != 3 {
+	if err != nil || counts.All != 5 || counts.Unclear != 1 || counts.Repeated != 1 {
 		t.Errorf("%+v %v", counts, err)
 	}
 	causes, err := q.GetIncidentCauses(ctx, "c1", []string{"a1", "a2", "b1", "c1"})

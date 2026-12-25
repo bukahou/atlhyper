@@ -111,6 +111,8 @@ export interface TraceSummary {
   spanCount: number;
   serviceCount: number;
   hasError: boolean;
+  /** 经过的服务里有一个比它平时最慢的时候还慢（只在没选服务的列表里判） */
+  slowerThanUsual: boolean;
   errorType?: string;
   errorMessage?: string;
   timestamp: string; // ISO 8601
@@ -139,6 +141,8 @@ export interface TraceDetailView extends TraceDetail {
   focusSpanId: string;
   /** 自己花的时间最多的那一段；没有为空串，旧版主控不给 */
   slowestSpanId?: string;
+  /** 最费时的一条路：从入口到自己花时间最多的那一段；旧版主控不给 */
+  slowPath?: components["schemas"]["APMTraceDetailView"]["slowPath"];
 }
 
 // ============================================================

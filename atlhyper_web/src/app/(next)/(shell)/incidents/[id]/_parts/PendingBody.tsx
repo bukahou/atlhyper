@@ -11,14 +11,16 @@ import { useI18n } from "@/i18n/context";
 import { aiCodeMessage } from "@/lib/ai-error";
 import { budgetSkipText } from "@/lib/incident/budget-skip";
 import { coGroupLines } from "@/lib/incident/cogroup";
+import { rowText } from "@/lib/incident/list-row";
 import { headlineSentence } from "@/lib/incident/view-format";
 import { triggerAnalysisMutation } from "@/queries/aiops-ai";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { delayLabel, isPlanned } from "@/ui/incidents/format";
+import { delayLabel, isActive, isPlanned } from "@/ui/incidents/format";
 import { investigationFailureReason } from "@/ui/incidents/investigation-failure";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
+import { useWhatTexts } from "@/ui/incidents/useWhat";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { paths } from "@/ui/paths";
 import { Btn, UiLink } from "@/ui/primitives/basic";
@@ -94,12 +96,15 @@ function WhyNone({ x, inv, now }: { x: IncidentDetail; inv: IncidentInvestigatio
 /** 从多少变到多少、几点开始：标题与下面一行已经写了，这里不用另一个时刻再说一遍 */
 const IN_TITLE = /^incident\.known_(latency|error_rate)/;
 
-/** 到现在知道的：哪些对象怎么了，指标从多少变到多少、开始前有没有发布（后端给码） */
+/** 到现在知道的：出了什么事（与标题同一句），指标从多少变到多少、开始前有没有发布（后端给码） */
 function Known({ x, chain }: { x: IncidentDetail; chain: IncidentChain | undefined }) {
   const { t } = useI18n();
   const phrase = usePhraseText();
+  const texts = useWhatTexts();
   const reasonTexts = useReasonTexts();
-  const sentence = headlineSentence({ verdict: x.verdict, subjectTypeLabel: t.ui.incidents.subjectType[x.subjectType] ?? x.subjectType, reasonTexts }, t.aiops.detail);
+  const said = rowText({ ...x, impacted: [] }, isActive(x.state) && !x.clearing, texts);
+  // 什么都没记下的旧事件没有「出了什么事」：照旧按证据写
+  const sentence = x.what ? [said.title, ...said.notes].join(" · ") : headlineSentence({ verdict: x.verdict, subjectTypeLabel: t.ui.incidents.subjectType[x.subjectType] ?? x.subjectType, reasonTexts }, t.aiops.detail);
   return (
     <dl className="if-why">
       <dt>{t.ui.incidentPage.main.known}</dt>

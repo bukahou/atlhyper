@@ -34,8 +34,8 @@ export const errorsEn: typeof errorsZh = {
   },
   chart: {
     title: "Errors over time",
-    sub: "New and returning errors have their own color",
-    fresh: "New or returning",
+    sub: "New server-side errors are shown in red",
+    fresh: "New",
     old: "Others",
     empty: "No errors in this period.",
     unit: "{n} {n|error|errors}",
@@ -65,6 +65,7 @@ export const errorsEn: typeof errorsZh = {
   howSame:
     "What counts as the same error: same service, same error type and same operation. Errors in outgoing calls are also split by the service called. Operations use the route template if there is one; otherwise IDs in the path become {id}, so /tracks/1 and /tracks/1892 are the same. Parts of the message that vary, such as IDs and addresses, are ignored. Errors without a type are split by service and operation.",
   rules: {
+    fresh: "New: first seen in the last {hours} hours (or in the selected range, if shorter). Anything older that keeps happening is Ongoing.",
     back: "“Returning”: seen again after at least {hours} hours without it.",
     rising: "“Increasing”: at least {factor}× the average for the same time over the past {days} days.",
     noRising: "This period is longer than a day, so it isn’t compared with the same time on other days and nothing is marked “Increasing”.",

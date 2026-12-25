@@ -2,7 +2,8 @@
 import { ACTIVE_INCIDENT, activeIncident, chain, incidentDetail, investigation, notInvestigated, plannedDetail, plannedIncident, resolvedIncidents, rolledBackPlan, rollbackPlan, unverifiedPlan } from "./data/incidents";
 import { infraData } from "./data/infra";
 import { ago, MINUTE } from "./data/time";
-import { Failure } from "./support/routes";
+import { longTrace, TRACE_ID } from "./data/telemetry";
+import { Failure, type Schemas } from "./support/routes";
 import { expect, test } from "./support/test";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
@@ -69,6 +70,52 @@ test("反复出事的对象在「更多统计」里：同名的入口与工作�
   const card = page.locator(".card", { has: page.getByRole("heading", { name: new RegExp(`^${recurring.title}`) }) });
   await expect(card.getByText(`${subjectType.ingress} · shop · `, { exact: false })).toHaveCount(1);
   await expect(card.getByText(`${subjectType.deployment} · shop · `, { exact: false })).toHaveCount(1);
+});
+
+test("一次请求慢在哪：默认只画最费时的一条路，其余收成一行，点开看全；链路详情页照旧画全", async ({ page, app, backend, t }) => {
+  backend.on("GET /api/v2/observe/traces/{id}", { message: "ok", data: longTrace });
+  const d = t.ui.traces.detail;
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const chart = page.locator(".card", { hasText: t.ui.glance.proof.slow }).locator(".wfl");
+  await expect(chart.locator("button:not(.wfl-fold)")).toHaveCount(4);
+  await expect(chart.getByText(t.ui.glance.proof.slowHere)).toHaveCount(1);
+  await chart.getByRole("button", { name: fill(d.otherSpans, { n: 41, ms: "180 毫秒" }) }).click();
+  await expect(chart.locator("button:not(.wfl-fold)")).toHaveCount(45);
+  await chart.getByRole("button", { name: d.onlySlowPath }).click();
+  await expect(chart.locator("button:not(.wfl-fold)")).toHaveCount(4);
+  await app.open(paths.trace(TRACE_ID));
+  await expect(page.locator(".wfl").locator("button:not(.wfl-fold)")).toHaveCount(45);
+});
+
+test("没查过的事件：「已经知道」和标题是同一句，不写内部的话；一起打不开的几个写网址", async ({ page, app, backend, t }) => {
+  const down = (host: string): Schemas["IncidentWhat"] => ({ ...activeIncident.what!, kind: "unreachable", signal: "alert_condition", reason: "probe.consecutive_failures", host, number: null, operation: null });
+  const member = (id: string, name: string, namespace: string, host: string): Schemas["AIOpsIncidentLinkRef"] => ({ incidentId: id, subject: `${namespace}/ingress/${name}`, subjectType: "ingress", subjectNamespace: namespace, subjectName: name, state: "incident", severity: "critical", startedAt: activeIncident.startedAt, what: down(host) });
+  backend.on("GET /api/v2/aiops/incidents/{id}/investigation", notInvestigated);
+  backend.on("GET /api/v2/aiops/incidents/{id}", {
+    ...incidentDetail, subject: "shop/ingress/web", subjectType: "ingress", subjectName: "web", what: down("shop.example.com"), showcase: [], impacts: [],
+    coGroup: { id: ACTIVE_INCIDENT, representative: true, size: 3, kind: "simultaneous", release: null, windowSeconds: 120, members: [member(ACTIVE_INCIDENT, "web", "shop", "shop.example.com"), member("inc-2", "web", "staging", "staging.example.com"), member("inc-3", "web", "tools", "")] },
+  });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const known = page.locator(".if-why", { hasText: t.ui.incidentPage.main.known });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("3 个网址从外面打不开");
+  await expect(known).toContainText("3 个网址从外面打不开");
+  await expect(page.getByText("满足告警条件", { exact: false })).toHaveCount(0);
+  const group = page.locator("#incident-cogroup");
+  // 收在「别的」里面的一块：里外两层都点开
+  for (const fold of await page.locator("details", { has: group }).all()) await fold.locator(":scope > summary").click();
+  for (const name of ["shop.example.com", "staging.example.com", "tools/web"]) await expect(group.getByText(name, { exact: true })).toBeVisible();
+});
+
+test("反复出现：数的是几个对象，一个对象一行，写几天里几次、怎么算的", async ({ page, app, t }) => {
+  const c = t.ui.incidentList;
+  await app.open(paths.incidents());
+  const chip = page.getByRole("button", { name: c.filters.repeated });
+  await expect(chip).toContainText(fill(c.objects, { n: 2 }));
+  await chip.click();
+  await app.settled();
+  await expect(page.getByText("30 天里 23 次，上一起", { exact: false })).toBeVisible();
+  await expect(page.getByText("30 天里 3 次，都在这一件里", { exact: false })).toBeVisible();
+  await expect(page.locator(".card-ft")).toContainText(fill(c.repeatedHint, { days: 30, n: 3, again: 7 }));
 });
 
 test("「怎么办」逐条：有方案等批准的排第一，点得到方案；序号和标题在同一行", async ({ page, app, t }) => {

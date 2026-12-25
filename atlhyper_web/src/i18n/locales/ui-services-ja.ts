@@ -45,7 +45,7 @@ export const servicesJa: typeof servicesZh = {
     title: "依存関係図",
     desc: "誰が誰を呼んでいるか。左が外部からの入口で、右に行くほど奥のサービスです。線が明るいほど問題が大きいことを示します。",
     cols: { entry: "入口", edge: "ゲートウェイとフロントエンド", app: "アプリケーション", data: "データ" },
-    legend: { ok: "正常", warn: "影響あり", crit: "問題あり", idle: "破線：直近 {span}呼び出しがなく、この経路ではリスクの伝播・発生源へのまとめ・巻き込みの判定をしません", hint: "ブロックをクリックすると詳細を表示します" },
+    legend: { ok: "正常", warn: "影響あり・失敗多め", crit: "問題あり", idle: "破線：直近 {span}呼び出しがなく、この経路ではリスクの伝播・発生源へのまとめ・巻き込みの判定をしません", hint: "ブロックをクリックすると詳細を表示します" },
     empty: "この期間にトポロジーのデータはありません。",
     aria: "サービスの依存関係図",
     side: { open: "サービスの詳細を開く", none: "ありません。", entryNote: "入口の状態：直近 {span}のこのドメインのエラー率と P95 を SLO 目標と比べたものです。" },
@@ -53,7 +53,7 @@ export const servicesJa: typeof servicesZh = {
   },
   detail: {
     abnormal: {
-      none: "現在、異常な指標はありません。",
+      none: "各指標とも、最近の普段の範囲に収まっています。",
       title: "異常な指標",
       aside: "普段（ベースライン）との比較",
       line: "現在 {now}、普段 {usual}",
@@ -85,10 +85,12 @@ export const servicesJa: typeof servicesZh = {
     tabs: { overview: "概要", operations: "エンドポイント", runtime: "ランタイム", profiles: "プロファイル", events: "K8s イベント", config: "設定" },
     releases: {
       title: "リリース前後",
-      aside: "グラフの縦線がリリース。クリックでその回を表示。リリース前後それぞれ {m} 分を比較",
+      aside: "グラフの縦線がリリース（×N は近接した N 回）。クリックでその回を表示。リリース前後それぞれ {m} 分を比較",
       none: "この期間にリリースはありません。",
       noWorkload: "このサービスのワークロードを特定できないため、リリースを表示できません。",
       mark: "{at} のリリース（クリックで前後を比較）",
+      marks: "リリース {n} 回、直近は {at}（クリックするたびに 1 回ずつ前後を比較）",
+      marksText: "リリース {n} 回",
       before: "リリース前 {m} 分",
       after: "リリース後 {m} 分",
       afterPartial: "リリース後（現在まで {m} 分のみ）",
@@ -119,6 +121,7 @@ export const servicesJa: typeof servicesZh = {
       target: "目標 {ms}",
       empty: "この期間のデータはありません。",
       step: "1 点 {step}",
+      overall: "期間全体",
       p99Band: "P99 の普段の範囲",
     },
     calls: {

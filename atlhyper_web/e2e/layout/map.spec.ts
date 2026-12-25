@@ -45,3 +45,14 @@ test("五列、七行：字不小于 12 像素，图用满宽度，选中的那�
   expect(await names.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))).toEqual([]);
   await expectOnFirstScreen(p, side.locator("b").first());
 });
+
+test("线的颜色：失败偏多的是黄的，两边对不上或目标出问题的才是红的", async ({ page: p, app, backend }) => {
+  const base = servicesData[MAP];
+  const calm = base.nodes.map((n) => ({ ...n, incidentId: "", status: { tone: "ok" as const, code: "ok" } }));
+  const line = (target: string, tone: "ok" | "warn" | "crit") => ({ ...base.edges[0], source: "web", target, onIncidentPath: false, idle: false, tone });
+  backend.on(MAP, { ...base, hosts: [], nodes: calm, edges: [line("checkout", "warn"), line("catalog", "crit"), line("recommendation-engine-worker", "ok")] });
+  await app.open(paths.serviceMap());
+  const colors = await p.locator(".mapwrap svg .me:not(.f)").evaluateAll((els) => els.map((el) => getComputedStyle(el).stroke));
+  const token = (name: string) => p.evaluate((n) => { const el = document.createElement("i"); el.style.color = `var(${n})`; document.body.append(el); const c = getComputedStyle(el).color; el.remove(); return c; }, name);
+  expect(colors).toEqual([await token("--warn"), await token("--crit"), await token("--fg4")]);
+});

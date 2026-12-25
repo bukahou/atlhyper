@@ -60,6 +60,8 @@ type QueryTracesParams struct {
 	Entry string `json:"entry,omitempty"`
 	// NoRequests error_groups：不要各服务的入口请求数（主控自己有）；旧版 Agent 不认，照样带
 	NoRequests bool `json:"no_requests,omitempty"`
+	// 以下只给 list_traces 用：只要有问题的那几条
+	TraceProblemParams
 	// 以下只给 hour_stats 用
 	HourStatsParams
 }
@@ -117,6 +119,9 @@ func (p QueryTracesParams) Validate() error {
 		return fmt.Errorf("未知的 sort: %q", p.Sort)
 	}
 	if err := p.TimeWindow.validate(); err != nil {
+		return err
+	}
+	if err := p.TraceProblemParams.validate(action); err != nil {
 		return err
 	}
 	if action == TraceHourStats {

@@ -147,14 +147,15 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	handler.WriteJSON(w, http.StatusOK, map[string]any{
-		"message":        "获取成功",
-		"data":           rows,
-		"total":          total,
-		"counts":         counts,
-		"causesHidden":   !handler.CanReadInvestigation(r),
-		"plannedRepeats": planned,
-		"repeatedDays":   model.IncidentRepeatedDays,
-		"repeatedMin":    model.IncidentRepeatedMin,
+		"message":           "获取成功",
+		"data":              rows,
+		"total":             total,
+		"counts":            counts,
+		"causesHidden":      !handler.CanReadInvestigation(r),
+		"plannedRepeats":    planned,
+		"repeatedDays":      model.IncidentRepeatedDays,
+		"repeatedMin":       model.IncidentRepeatedMin,
+		"repeatedAgainDays": model.IncidentRepeatedAgainDays,
 	})
 }
 

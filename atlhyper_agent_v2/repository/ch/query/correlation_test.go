@@ -36,11 +36,26 @@ func TestScoreCorrelations_RealCase(t *testing.T) {
 	if items[0].Impact != apm.CorrelationImpactHigh {
 		t.Errorf("iOS impact = %q, want high", items[0].Impact)
 	}
-	// 全集值（POST 前景背景占比都是 100%）lift=1 → score≈0 → low
-	for _, it := range items {
-		if it.Value == "POST" && it.Impact != apm.CorrelationImpactLow {
-			t.Errorf("全集值应为 low impact: %+v", it)
-		}
+	// 全集值（POST 前景背景占比都是 100%）没有差别：不列
+	if len(items) != 1 {
+		t.Errorf("没有差别的不列：%+v", items)
+	}
+}
+
+// 真实数据里列出来过的几种没有差别的：两边都是 100%、差一两个百分点、慢的里反而更少；差得出来的留着
+func TestScoreCorrelations_NoDifferenceDropped(t *testing.T) {
+	rows := []correlationRow{
+		{Field: "k8s.pod.name", Value: "web-7d9f8b6c5-x2k4j", FgCount: 40, BgCount: 800},
+		{Field: "http.request.method", Value: "GET", FgCount: 39, BgCount: 768},
+		{Field: "http.route", Value: "/healthz", FgCount: 2, BgCount: 400},
+		{Field: "http.route", Value: "/api/v1/search", FgCount: 30, BgCount: 200},
+	}
+	items := scoreCorrelations(rows, 40, 800)
+	if len(items) != 1 || items[0].Value != "/api/v1/search" {
+		t.Errorf("%+v", items)
+	}
+	if got := scoreCorrelations(rows[:3], 40, 800); got == nil || len(got) != 0 {
+		t.Errorf("一条都不剩时是空的：%+v", got)
 	}
 }
 

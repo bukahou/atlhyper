@@ -108,7 +108,7 @@ export const incidentsEn: typeof incidentsZh = {
       errorsLink: "View this service’s errors",
       tracesLink: "View this service’s traces",
     },
-    traces: { slowTitle: "Slowest requests in this period", slowEmpty: "No traces from this service in this period.", diffTitle: "How slow requests differ from all requests", diffEmpty: "No attribute stands out in slow requests.", diffLine: "{slow}% of slow requests, {all}% of all requests" },
+    traces: { slowTitle: "Slowest requests in this period", slowEmpty: "No traces from this service in this period.", diffTitle: "How slow requests differ from all requests", diffEmpty: "Slow requests look no different from the rest.", diffLine: "{slow}% of slow requests, {all}% of all requests" },
     logs: { title: "Container logs", open: "View this Pod’s logs" },
     recorded: "Recorded during the incident",
     title: "Evidence for this link",

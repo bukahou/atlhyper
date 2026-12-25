@@ -16,7 +16,7 @@ const [network, disk, etcd, dns] = fine.data.rows;
 
 const drops: Schemas["PlatformDrops"] = { tone: "warn", lines: [
   { code: "platform.drops.new", params: { node: "node-2", reason: "policy_denied", minutes: 10, count: 57 } },
-  { code: "platform.drops.more", params: { node: "node-3", reason: "NO_TUNNEL_OR_ENCAPSULATION_ENDPOINT", minutes: 10, count: 1290, usual: 40 } },
+  { code: "platform.drops.more", params: { node: "node-3", reason: "endpoint_not_ready", raw: "DROP_EP_NOT_READY", minutes: 10, count: 1290, usual: 40 } },
 ] };
 const withDrops = (data: Schemas["PlatformHealthEnvelope"], value: Schemas["PlatformHealth"]["drops"]) => ({ ...data, data: { ...data.data, drops: value } });
 
@@ -55,7 +55,11 @@ test("丢包比平时多：四行正常也列出来，写是哪台、为什么�
   await app.open(paths.infra());
   const card = cardOf(p, t.ui.platform.title);
   await expect(card.getByText("node-2 开始丢包：被网络策略拒绝，最近 10 分钟 57 个，平时几乎没有")).toBeVisible();
-  await expect(card.getByText("node-3 丢包比平时多：NO_TUNNEL_OR_ENCAPSULATION_ENDPOINT，最近 10 分钟 1290 个，平时多在 40 个以内")).toBeVisible();
+  const line = card.getByText("node-3 丢包比平时多：目的 Pod 还没起来，最近 10 分钟 1290 个，平时多在 40 个以内");
+  await expect(line).toBeVisible();
+  // 网络插件自己的写法放在悬停里，不直接给人看
+  await expect(line).toHaveAttribute("title", "DROP_EP_NOT_READY");
+  await expect(card.getByText("DROP_EP_NOT_READY")).toHaveCount(0);
   await expect(card.getByText(t.ui.platform.tones.ok, { exact: true })).toHaveCount(4);
   await expect(card.getByText(t.ui.platform.tones.warn, { exact: true })).toHaveCount(1);
 });

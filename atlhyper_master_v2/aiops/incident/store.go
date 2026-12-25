@@ -201,8 +201,6 @@ func (s *Store) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) 
 		PostmortemRequiredSeverities: opts.PostmortemRequiredSeverities,
 		ExcludeSubjectNamespaces:     opts.ExcludeSubjectNamespaces,
 		Among:                        opts.Among,
-		RepeatedSince:                opts.RepeatedSince,
-		RepeatedMin:                  opts.RepeatedMin,
 	}
 
 	incidents, err := s.repo.List(ctx, dbOpts)

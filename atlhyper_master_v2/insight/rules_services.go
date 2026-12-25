@@ -87,106 +87,7 @@ func servicesInsight(v *model.ServiceListView) *model.Insight {
 	return out
 }
 
-// vsUsualMin P99 到平时的这么多倍以上才说「是平时的几倍」（引擎判出异常是前提）
-const vsUsualMin = 1.5
-
-// buildService 服务详情：是它自己慢还是被下游拖累、比平时慢几倍，时间花在哪个下游上，自己的 CPU 与内存，Pod 有没有没就绪的；
-// 没有链路数据、这段时间没有请求、要先选环境时只说这一点与 Pod；key = namespace/name
-func buildService(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
-	k, ok := parseResourceKey("service:" + req.Key)
-	if !ok || k.namespace == "" {
-		return nil, ErrNotFound
-	}
-	d, err := src.GetServiceDetail(ctx, req.ClusterID, k.namespace, k.name, req.APM, req.Env)
-	if err != nil {
-		return nil, err
-	}
-	if d == nil {
-		return nil, ErrNotFound
-	}
-	return withSpan(serviceInsight(d), windowSpan(req, req.APM != nil, apm.SnapshotWindow)), nil
-}
-
-func serviceInsight(d *model.ServiceDetailView) *model.Insight {
-	st := d.Service.Status
-	out := &model.Insight{Tone: st.Tone}
-	switch {
-	case d.EnvironmentRequired:
-		out.Headline = model.NewPhrase(CodeServiceEnvRequired, map[string]any{"count": len(d.Environments)})
-	case !d.Service.Traced && d.SeenInTraces:
-		out.Headline = model.NewPhrase(CodeServiceNoRequests, nil)
-	case !d.Service.Traced:
-		out.Headline = model.NewPhrase(CodeServiceUntraced, nil)
-	case st.Code == model.ServiceSlow:
-		out.Headline = model.NewPhrase(CodeServiceSlow, map[string]any{"p95Ms": d.Service.P95Ms, "errorPct": d.Service.ErrorPct})
-	case st.Code == model.ServiceAffected:
-		out.Headline = model.NewPhrase(CodeServiceAffected, nil)
-	case st.Code == model.ServiceOK:
-		out.Headline = model.NewPhrase(CodeServiceOK, map[string]any{"p95Ms": d.Service.P95Ms})
-	default:
-		out.Headline = model.NewPhrase(CodeServiceUnknown, map[string]any{"p95Ms": d.Service.P95Ms})
-	}
-	if p, ok := vsUsual(d.Abnormal); ok {
-		out.Detail = append(out.Detail, p)
-	}
-	if len(d.Callees) > 0 {
-		if p, ok := timeInPhrase(d.Callees[0].Name, d.Callees[0].TimeSharePct); ok {
-			out.Detail = append(out.Detail, p)
-		}
-	}
-	usage, tight := usagePhrases(d.Usage, st.Code == model.ServiceSlow || st.Code == model.ServiceAffected)
-	out.Detail = append(out.Detail, usage...)
-	if tight && out.Tone == model.ToneOK {
-		out.Tone = model.ToneWarn
-	}
-	if p := d.Service.Pods; p != nil && p.Ready < p.Total {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeServicePodsNotReady, map[string]any{"ready": p.Ready, "total": p.Total}))
-		if out.Tone == model.ToneOK {
-			out.Tone = model.ToneWarn
-		}
-	}
-	if len(d.Operations) > 0 && st.Code == model.ServiceOK {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeServiceSlowestOp, map[string]any{"operation": d.Operations[0].Name, "p95Ms": d.Operations[0].P95Ms}))
-	}
-	return out
-}
-
-// vsUsual 引擎判出 P99 异常、现在到平时的 vsUsualMin 倍以上时：现在是平时的几倍（一位小数）
-func vsUsual(abnormal []model.ServiceAbnormalMetric) (model.Phrase, bool) {
-	for _, m := range abnormal {
-		if m.Metric != "apm_p99_latency" || m.Baseline <= 0 {
-			continue
-		}
-		if times := m.Current / m.Baseline; times >= vsUsualMin {
-			return model.NewPhrase(CodeServiceVsUsual, map[string]any{"times": round1(times), "usualMs": m.Baseline}), true
-		}
-	}
-	return model.Phrase{}, false
-}
-
-// usagePhrases 自己的 CPU 与内存：顶着上限的总说（tight = true）；都没顶着时只在 explain（变慢或受波及，要回答「是不是它自己」）时说
-func usagePhrases(u model.ServiceUsage, explain bool) (out []model.Phrase, tight bool) {
-	if c := u.CPU; c != nil && c.Pct >= u.TightPct {
-		out = append(out, model.NewPhrase(CodeServiceCPUTight, map[string]any{"pod": c.Pod, "pct": c.Pct}))
-	}
-	if m := u.Memory; m != nil && m.Pct >= u.TightPct {
-		out = append(out, model.NewPhrase(CodeServiceMemoryTight, map[string]any{"pod": m.Pod, "pct": m.Pct}))
-	}
-	if len(out) > 0 || !explain {
-		return out, len(out) > 0
-	}
-	switch {
-	case u.CPU != nil && u.Memory != nil:
-		out = append(out, model.NewPhrase(CodeServiceUsageOK, map[string]any{"cpuPct": u.CPU.Pct, "memoryPct": u.Memory.Pct}))
-	case u.CPU != nil:
-		out = append(out, model.NewPhrase(CodeServiceCPUOK, map[string]any{"cpuPct": u.CPU.Pct}))
-	case u.Memory != nil:
-		out = append(out, model.NewPhrase(CodeServiceMemoryOK, map[string]any{"memoryPct": u.Memory.Pct}))
-	}
-	return out, false
-}
-
-// buildMap 依赖图：哪些服务自己出了问题；服务都正常但有调用的线失败时点出最重的那条；都正常时说图上几条线、最忙的一条（时间窗同 buildServices）
+// buildMap 依赖图：哪些服务自己出了问题；没有服务出问题但有调用的线失败时点出最重的那条；都正常时说图上几条线、最忙的一条（时间窗同 buildServices）
 func buildMap(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
 	g, err := src.GetServiceMap(ctx, req.ClusterID, req.APM)
 	if err != nil {
@@ -204,12 +105,14 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 	}
 	out := &model.Insight{Tone: model.ToneOK}
 	names := map[string]string{}
-	var trouble []model.ServiceMapNode
+	var trouble, affected []model.ServiceMapNode
 	var root *model.ServiceMapNode // 进行中事件的源头
 	for i, n := range g.Nodes {
 		names[n.ID] = n.Name
-		if n.Kind != "entry" && n.Status.Code == model.ServiceSlow {
+		if n.Kind == "service" && n.Status.Code == model.ServiceSlow { // 数据库的归到「哪条调用在失败」
 			trouble = append(trouble, n)
+		} else if n.Kind == "service" && bad(n.Status) {
+			affected = append(affected, n)
 		}
 		if root == nil && n.IncidentID != "" {
 			root = &g.Nodes[i]
@@ -270,6 +173,11 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 		out.Headline = model.NewPhrase(CodeMapCallsFailing, map[string]any{"count": len(failing), "source": names[failing[0].Source], "target": names[failing[0].Target]})
 		return out
 	}
+	if len(affected) > 0 { // 有黄色的方块就不说都正常
+		out.Tone = worst
+		out.Headline = model.NewPhrase(CodeMapAffected, map[string]any{"count": len(affected), "first": affected[0].Name})
+		return out
+	}
 	// 条数与图上画的线一致：入口到服务、服务到数据库、流量取整后为 0 的线都算
 	out.Headline = model.NewPhrase(CodeMapOK, map[string]any{"calls": len(g.Edges)})
 	if busiest != nil && busiest.RPS > 0 {
@@ -278,7 +186,6 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 	return out
 }
 
-// failingEdges 色调是 warn / crit 的线：crit 在前，同样重的流量大的在前（同样大的保持原来的先后）
 // entriesOverTarget 按 SLO 目标判成 warn / crit 的入口，crit 在前
 func entriesOverTarget(nodes []model.ServiceMapNode) []model.ServiceMapNode {
 	var out []model.ServiceMapNode
@@ -309,6 +216,7 @@ func worstDrawnTone(g *model.ServiceMapView) model.Tone {
 	return worst
 }
 
+// failingEdges 色调是 warn / crit 的线：crit 在前，同样重的流量大的在前（同样大的保持原来的先后）
 func failingEdges(edges []model.ServiceMapEdge) []model.ServiceMapEdge {
 	var out []model.ServiceMapEdge
 	for _, e := range edges {

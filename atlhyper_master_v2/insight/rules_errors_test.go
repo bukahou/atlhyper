@@ -53,11 +53,18 @@ func TestErrorsInsight(t *testing.T) {
 		t.Errorf("又出现的那一种同时有事件：去事件：%+v", x.Actions)
 	}
 
+	// 超过一天的范围不比同一时段：不说「次数和平时差不多」
+	week := *calm
+	week.Rules.RisingApplies = false
+	if got := codesOf(errorsInsight(&week, "")); got[1] != CodeErrorsOld {
+		t.Errorf("看 7 天、都是老问题：%v", got)
+	}
+
 	if x := errorsInsight(&model.ErrorGroupList{}, ""); x.Headline.Code != CodeErrorsNone || len(x.Actions) != 0 {
 		t.Errorf("没有错误：%+v", x)
 	}
 
-	// 调用方的问题（4xx、被退回）新出现、变多都不算出事：语气不变、不说「新出现」，另起一句说明有几种、几次；按钮去服务端的那一种
+	// 调用方的问题（4xx、被退回）新出现、变多都不算出事：语气不变；几种新出现与筛选、卡片同一个数，写明其中几种是调用方的；按钮去服务端的那一种
 	clientOnly := &model.ErrorGroupList{Rules: rules,
 		Summary: model.ErrorGroupSummary{Kinds: 3, Occurrences: 940, TopService: "gateway", TopServiceCount: 930, TopServicePct: 98.9,
 			ByState: model.ErrorStateCounts{New: 1, Rising: 1, Ongoing: 1},
@@ -71,18 +78,21 @@ func TestErrorsInsight(t *testing.T) {
 		}}
 	x = errorsInsight(clientOnly, "")
 	got := codesOf(x)
-	if x.Tone != model.ToneOK || len(got) != 4 || got[1] != CodeErrorsCalm || got[2] != CodeErrorsClient || got[3] != CodeErrorsTop {
+	if x.Tone != model.ToneOK || len(got) != 5 || got[1] != CodeErrorsFreshClient || got[2] != CodeErrorsRising || got[3] != CodeErrorsClient || got[4] != CodeErrorsTop {
 		t.Errorf("只有调用方的问题在变：%v %s", got, x.Tone)
 	}
-	if x.Detail[1].Params["kinds"] != 2 || x.Detail[1].Params["occurrences"] != int64(930) {
-		t.Errorf("调用方的问题几种、几次：%+v", x.Detail[1].Params)
+	if x.Detail[0].Params["n"] != 1 || x.Detail[0].Params["client"] != 1 {
+		t.Errorf("与筛选、卡片同一个数：%+v", x.Detail[0].Params)
+	}
+	if x.Detail[2].Params["kinds"] != 2 || x.Detail[2].Params["occurrences"] != int64(930) {
+		t.Errorf("调用方的问题几种、几次：%+v", x.Detail[2].Params)
 	}
 	if len(x.Actions) != 1 || x.Actions[0].Target.Ref != "dddddddddddddddd" {
 		t.Errorf("按钮去服务端的那一种：%+v", x.Actions)
 	}
 }
 
-// 选了一类时结论只说这一类（与下面四个数、列表同一个范围）：服务端的不提调用方的问题；调用方的不说新出现 / 又出现 / 变多
+// 选了一类时结论只说这一类（与下面四个数、列表同一个范围）：服务端的不提调用方的问题；调用方的语气不变
 func TestErrorsInsight_OneClass(t *testing.T) {
 	rules := model.ErrorGroupRules{QuietHours: 24, RisingFactor: 3, BaselineDays: 7, RisingApplies: true}
 	byClass := model.ErrorClassCounts{

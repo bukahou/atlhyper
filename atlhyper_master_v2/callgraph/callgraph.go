@@ -153,11 +153,11 @@ func Build(snap *cluster.ClusterSnapshot, topo *apm.Topology) *Graph {
 	return g
 }
 
-// MismatchOf 调用方与被调方的记录对不上时的说法码（门槛见 model.CallMismatch*）：
-// 调用方失败够多、被调方自己记的失败不到一半时，被调方记到的次数不到一半 ⇒ 请求可能没到被调方，否则 ⇒ 回包可能没回来。
+// MismatchOf 调用方与被调方的记录对不上时的说法码（门槛见 model.CallFailing 与 model.CallMismatchRatio）：
+// 调用方失败够多且占比也够（几万次里零星几次不算）、被调方自己记的失败不到一半时，被调方记到的次数不到一半 ⇒ 请求可能没到被调方，否则 ⇒ 回包可能没回来。
 // 没有可对照的被调方记录时为空串
 func MismatchOf(callerCalls, callerErrors int64, callee *CalleeRecord) string {
-	if callee == nil || callerErrors < model.CallMismatchMinFailures {
+	if callee == nil || callerCalls <= 0 || !model.CallFailing(callerErrors, float64(callerErrors)/float64(callerCalls)) {
 		return ""
 	}
 	if callee.ErrorRate*float64(callee.Calls) >= float64(callerErrors)*model.CallMismatchRatio {
@@ -174,8 +174,8 @@ func (e Edge) Failures() int64 {
 	return int64(math.Round(float64(e.Calls) * e.ErrorRate))
 }
 
-// Tone 这条调用的色调（故障链依赖行的错误率、依赖图的线）：两边对不上 ⇒ 出问题；
-// 失败够多（model.CallFailing）⇒ 注意；其余正常
+// Tone 这条调用的色调（故障链依赖行的错误率、依赖图的线）：失败够多（model.CallFailing）⇒ 注意；
+// 失败够多、两边又对不上 ⇒ 出问题；其余正常
 func (e Edge) Tone() model.Tone {
 	switch {
 	case e.Mismatch != "":

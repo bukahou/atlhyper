@@ -144,6 +144,8 @@ type HardwareIssue struct {
 	Value    *float64       `json:"value"`  // 没有数值的项（如欠压）为 null
 	Unit     string         `json:"unit"`   // ms / celsius / rpm / percent；没有数值时为空串
 	Device   string         `json:"device"` // 磁盘设备名或传感器名；没有时为空串
+	// AboveOthers 温度：比别的节点同一种部件（中间那个）高多少度；不高、没有别的节点可比、不是温度时为 null
+	AboveOthers *float64 `json:"aboveOthers"`
 }
 
 // 硬件部件（顺序即同一节点里谁先说）

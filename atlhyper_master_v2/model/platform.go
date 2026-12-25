@@ -148,6 +148,7 @@ type PlatformDrops struct {
 // PlatformDropItem 一台节点上的一种原因
 type PlatformDropItem struct {
 	Node, Reason string
+	Raw          []string // 来源自己的写法，多的在前
 	Protocols    []string
 	Count        int64  // 最近一段（10 分钟）
 	Usual        *int64 // 平时一段里多在这么多以内；nil = 还不知道

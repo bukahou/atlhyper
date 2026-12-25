@@ -19,6 +19,8 @@ export interface TraceFilter {
   method?: string;
   /** 排序：不给按时间倒序；duration_desc 按耗时倒序（后端按允许名单核对） */
   sort?: "duration_desc";
+  /** 不选服务时用：先列有问题的（失败的、比平时慢的），都没有时列最慢的 */
+  problems?: true;
 }
 
 /** 相关性分析的对象：哪个服务（可选到某个操作）、分析失败还是延迟 */

@@ -239,7 +239,7 @@ a.tr:hover{background:var(--raised)}
 .chart:not(.hov) .ch,.chart:not(.hov) .hd{visibility:hidden}
 .hit{fill:transparent}
 /* 竖标记（发布）：虚线 + 顶上的小三角，选中的用主色；整条可点 */
-.rel[role=button]{cursor:pointer} .rel line{stroke:var(--fg2);stroke-width:1;stroke-dasharray:4 3} .rel path{fill:var(--fg2)} .rel .rh{fill:transparent}
+.rel[role=button]{cursor:pointer} .rel line{stroke:var(--fg2);stroke-width:1;stroke-dasharray:4 3;opacity:.6} .rel.on line{opacity:1} .rel-n{font:500 11px var(--f-ui);fill:var(--fg2);paint-order:stroke;stroke:var(--surface);stroke-width:3px} .rel.on .rel-n{fill:var(--series)} .rel path{fill:var(--fg2)} .rel .rh{fill:transparent}
 .rel.on line{stroke:var(--series);stroke-width:1.5} .rel.on path{fill:var(--series)}
 .rel:focus{outline:none} .rel:focus-visible path{stroke:var(--fg);stroke-width:1} .rel:focus-visible line{stroke:var(--accent);stroke-width:2}
 .lb{fill:var(--fg4)} .lb.w{fill:var(--warn)} .lb.e{fill:var(--crit)} .lb.s{fill:var(--series)} .lb.d{fill:var(--series);opacity:.45}
@@ -255,7 +255,7 @@ a.tr:hover{background:var(--raised)}
 .cc-hd span{font-size:12px;color:var(--fg3)}
 .cc-hd strong{font:600 20px/1.1 var(--f-ui);letter-spacing:-.01em;white-space:nowrap}
 .cc-hd strong small{font:400 12.5px var(--f-ui);color:var(--fg2);margin-left:4px}
-.cc .chart{height:170px;margin-top:8px}
+.cc .chart{height:170px;margin-top:8px} .cc-fill{display:flex;flex-direction:column} .cc-fill .chart{flex:1 0 230px;height:auto;min-height:230px} .scatter-svg{position:absolute;inset:0}
 .cc .legend{margin-top:6px}
 
 /* ---------- 浮层 ---------- */

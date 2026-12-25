@@ -2,7 +2,9 @@
 
 /**
  * 链路列表（/traces）：按服务与耗时筛、顶上四个数（0 级可看）、每条请求的散点与请求清单（要 traces.read，慢的在前）。
- * 时间范围跟顶栏；地址里带了 ?from=&to= 时只看那一段（不跟顶栏，见 usePageRange）。不选服务时后端取请求最多的那个。
+ * 时间范围跟顶栏；地址里带了 ?from=&to= 时只看那一段（不跟顶栏，见 usePageRange）。
+ * 没选服务时散点与清单看全部服务、先列有问题的（失败的、比平时慢的，后端判），都没有时列最慢的；
+ * 顶上四个数与「差在哪」要落到一个服务上，说的是后端取的请求最多的那个，写明是谁。
  */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -33,7 +35,6 @@ import { TraceStats } from "./_parts/TraceStats";
 import { useInitialParam } from "@/ui/hooks/useInitialParam";
 import { TraceTable } from "@/ui/traces/TraceTable";
 import { BlockBoundary } from "@/ui/states/BlockBoundary";
-import { LoadFailed } from "@/ui/states/LoadFailed";
 
 const DURATIONS = ["", "100", "500", "1000"] as const;
 /** 散点与清单最多取几条（按耗时倒序，取满时散点上写明只画了最慢的这些） */
@@ -66,17 +67,22 @@ export default function TracesPage() {
   const overview = useQuery(tracesOverviewQuery(clusterId, picked, env, params));
   const service = picked || overview.data?.service || "";
   const insight = useQuery(insightQuery("traces", clusterId, picked, true, params, envFilter));
-  const traces = useQuery(apmTracesQuery(clusterId, { service, ...scope, sort: "duration_desc", limit: SLOWEST, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && service !== ""));
+  const which = picked ? { service: picked, ...scope, sort: "duration_desc" as const } : { ...envFilter, problems: true as const };
+  const traces = useQuery(apmTracesQuery(clusterId, { ...which, limit: SLOWEST, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read")));
   const compare = useQuery(apmCorrelationsQuery(clusterId, { serviceName: service, ...scope, correlationMode: "latency" }, params, ready && can("traces.read") && service !== ""));
   const envFilterGroup = useEnvFilter(overview.data?.environments ?? [], env, (v) => {
     setEnv(v);
     setPicked("");
   });
-  // 这段时间没有带链路的服务：下面几块的查询都不发，直接显示空状态（否则一直停在加载）
+  // 这段时间没有带链路的服务：要落到一个服务上的那几块不查，直接显示空状态（否则一直停在加载）
   const noService = overview.data !== undefined && service === "";
-  // 汇总没取到、又没指定服务：不知道看哪个服务，下面几块跟着写没取到（否则一直停在加载）
+  // 汇总没取到、又没指定服务：不知道「差在哪」看哪个服务，跟着写没取到（否则一直停在加载）
   const blocked = overview.isError && service === "";
   const units = t.ui.services.units;
+  const slowestOnly = traces.data?.pick === "slowest";
+  const pickHint = traces.data?.pick === "problems" ? s.problems.hint : slowestOnly ? s.problems.none : s.list.hint;
+  const dots = traces.data?.traces.length ?? 0;
+  const scatterSub = traces.data?.pick === "problems" ? s.problems.sub : dots >= SLOWEST ? fill(s.scatter.subSlowest, { count: dots }) : s.scatter.sub;
   return (
     <main className="content">
       <PageHeader className="c12" title={s.title} desc={s.desc} />
@@ -84,8 +90,7 @@ export default function TracesPage() {
       <InsightLine query={insight} />
       <FilterBar
         groups={[
-          // 总要选中一个服务：没有「不筛」这一项
-          { key: "service", label: s.filters.service, value: service, options: (overview.data?.services ?? (service ? [service] : [])).map((name) => ({ value: name, label: name })), onChange: setPicked, as: "select" },
+          { key: "service", label: s.filters.service, value: picked, options: [{ value: "", label: s.problems.all }, ...(overview.data?.services ?? (picked ? [picked] : [])).map((name) => ({ value: name, label: name }))], onChange: setPicked, as: "select" },
           envFilterGroup,
           { key: "duration", label: s.filters.duration, value: minMs, options: DURATIONS.map((d) => ({ value: d, label: d ? s.filters.over[d] : s.filters.any })), onChange: (v) => setMinMs(v as (typeof DURATIONS)[number]) },
         ]}
@@ -101,6 +106,7 @@ export default function TracesPage() {
       ) : (
         <BlockBoundary card="c12"><TraceStats query={overview} /></BlockBoundary>
       )}
+      {!picked && service !== "" && <p className="c12 sm mut2">{fill(s.problems.busiest, { service })}</p>}
       {minMs && <p className="c12 sm mut2">{fill(s.filters.scope, { over: s.filters.over[minMs] })}</p>}
       {!can("traces.read") ? (
         <div className="c12">
@@ -108,18 +114,18 @@ export default function TracesPage() {
         </div>
       ) : (
         <>
-          <section className="card cc c7">
+          <section className="card cc c7 cc-fill">
             <div className="cc-hd">
               <div>
                 <b>{s.scatter.title}</b>
-                <span>{traces.data && traces.data.traces.length >= SLOWEST ? fill(s.scatter.subSlowest, { count: traces.data.traces.length }) : s.scatter.sub}</span>
+                <span>{scatterSub}</span>
               </div>
               <div className="legend">
                 <span><i className="s1" />{s.scatter.ok}</span>
                 <span><i className="crit" />{s.scatter.error}</span>
               </div>
             </div>
-            {noService ? <Empty>{s.list.empty}</Empty> : blocked ? <LoadFailed query={overview} /> : <QueryBlock signal="traces" query={traces} range={range} requireCluster>
+            <QueryBlock signal="traces" query={traces} range={range} requireCluster>
               {(d) => (
                 <Scatter
                   points={d.traces.map((x) => ({ key: x.traceId, t: Date.parse(x.timestamp), v: x.durationMs, bad: x.hasError }))}
@@ -129,13 +135,13 @@ export default function TracesPage() {
                   onPick={(id) => router.push(paths.trace(id))}
                 />
               )}
-            </QueryBlock>}
+            </QueryBlock>
           </section>
           <TraceCompare query={compare} noService={noService} blockedBy={blocked ? overview : undefined} />
-          <Card title={s.list.title} aside={<span>{s.list.hint}</span>} className="c12">
-            {noService ? <Empty>{s.list.empty}</Empty> : blocked ? <LoadFailed query={overview} /> : <QueryBlock signal="traces" query={traces} range={range} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.list.empty} onClearFilters={minMs ? () => setMinMs("") : undefined}>
-              {(d) => <TraceTable traces={d.traces} withDate={withDate} />}
-            </QueryBlock>}
+          <Card title={s.list.title} aside={<span>{pickHint}</span>} className="c12">
+            <QueryBlock signal="traces" query={traces} range={range} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.list.empty} onClearFilters={minMs ? () => setMinMs("") : undefined}>
+              {(d) => <TraceTable traces={d.traces} withDate={withDate} showService={!picked} />}
+            </QueryBlock>
           </Card>
         </>
       )}

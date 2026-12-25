@@ -64,7 +64,7 @@ func refOf(view aiops.Incident) aiops.IncidentLinkRef {
 	return aiops.IncidentLinkRef{
 		IncidentID: view.ID, Subject: view.Subject, SubjectType: view.SubjectType,
 		SubjectNamespace: view.SubjectNamespace, SubjectName: view.SubjectName,
-		State: view.State, Severity: view.Severity, StartedAt: view.StartedAt, RootCause: view.RootCause, What: view.What, EndedAt: anomalyEnd(view),
+		State: view.State, Severity: view.Severity, StartedAt: view.StartedAt, RootCause: view.RootCause, What: view.What, Detector: view.Detector, EndedAt: anomalyEnd(view),
 	}
 }
 

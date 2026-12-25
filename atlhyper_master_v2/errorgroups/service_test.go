@@ -365,6 +365,38 @@ func TestAgentFailure(t *testing.T) {
 	}
 }
 
+// 看 7 天时：最近 24 小时里第一次出现的才算新出现；第一次在前几天、天天都有的是持续；三天前又来、一直没停的也是持续。
+// 图上只有新出现的（服务端的）单独一种颜色
+func TestList_WeekNewMeansLastDay(t *testing.T) {
+	t0 := time.Date(2026, 12, 8, 3, 0, 0, 0, time.UTC)
+	from, to := t0.Add(-7*24*time.Hour), t0
+	daily := apm.ErrorGroupKey{Service: "checkout", Namespace: "shop", ErrorType: "PoolExhausted", Operation: "SELECT"}
+	client := apm.ErrorGroupKey{Service: "web", Namespace: "shop", ErrorType: "400", Operation: "POST /login", Class: apm.ErrorClassClient}
+	agent := &fakeAgent{groups: func(command.QueryTracesParams) apm.ErrorGroupsResult {
+		fresh, old, bad := stat(keyTimeout, 3, t0.Add(-2*time.Hour)), stat(daily, 4737, t0.Add(-5*24*time.Hour)), stat(client, 9, t0.Add(-time.Hour))
+		fresh.Buckets, old.Buckets, bad.Buckets = []int64{0, 3}, []int64{2000, 2737}, []int64{0, 9}
+		return apm.ErrorGroupsResult{From: from, To: to, StepSeconds: 302400, Groups: []apm.ErrorGroupStat{fresh, old, bad}}
+	}}
+	s, _ := newTestService(t, agent, t0)
+	l, err := s.List(context.Background(), ListQuery{ClusterID: "c1", From: from, To: to})
+	if err != nil {
+		t.Fatal(err)
+	}
+	states := map[string]string{}
+	for _, it := range l.Items {
+		states[it.Type] = it.State
+	}
+	if states["TimeoutError"] != model.ErrorStateNew || states["PoolExhausted"] != model.ErrorStateOngoing || states["400"] != model.ErrorStateNew {
+		t.Errorf("%v", states)
+	}
+	if l.Rules.FreshHours != 24 || l.Summary.ByState.New != 2 {
+		t.Errorf("%+v %+v", l.Rules, l.Summary.ByState)
+	}
+	if l.PerStep.Fresh[1] != 3 || l.PerStep.Old[1] != 2737+9 {
+		t.Errorf("图上只有服务端新出现的单独一种颜色：%+v", l.PerStep)
+	}
+}
+
 func TestStateOf(t *testing.T) {
 	from := time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
 	before := from.Add(-48 * time.Hour)
@@ -387,7 +419,21 @@ func TestStateOf(t *testing.T) {
 		{"两天前出现、比这两天平均多 3 倍", stateInput{windowFrom: from, firstSeen: before, count: 30, baselineCount: 20, baselineDays: 7}, model.ErrorStateRising},
 		{"出现不满一天：没有可比的日子", stateInput{windowFrom: from, firstSeen: from.Add(-12 * time.Hour), count: 30, baselineCount: 1, baselineDays: 7}, model.ErrorStateOngoing},
 	}
+	day := from.Add(6 * 24 * time.Hour)
+	cases = append(cases, []struct {
+		name string
+		in   stateInput
+		want string
+	}{
+		{"看 7 天、第一次在前几天", stateInput{windowFrom: from, freshFrom: day, firstSeen: from.Add(time.Hour)}, model.ErrorStateOngoing},
+		{"看 7 天、最近一天里第一次", stateInput{windowFrom: from, freshFrom: day, firstSeen: day}, model.ErrorStateNew},
+		{"看 7 天、前几天又来的", stateInput{windowFrom: from, freshFrom: day, firstSeen: before, episodes: 2, latestEpisodeStart: from.Add(time.Hour)}, model.ErrorStateOngoing},
+		{"看 7 天、最近一天里又来的", stateInput{windowFrom: from, freshFrom: day, firstSeen: before, episodes: 2, latestEpisodeStart: day.Add(time.Hour)}, model.ErrorStateBack},
+	}...)
 	for _, c := range cases {
+		if c.in.freshFrom.IsZero() {
+			c.in.freshFrom = c.in.windowFrom // 不超过一天的时间范围
+		}
 		if got := stateOf(c.in); got != c.want {
 			t.Errorf("%s：%s，期望 %s", c.name, got, c.want)
 		}

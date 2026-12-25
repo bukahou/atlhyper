@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Incident } from "@/api/aiops";
 import type { PlannedRepeat } from "@/api/incident-list";
+import { incidentListZh } from "@/i18n/locales/ui-incident-list-zh";
 import { zh } from "@/i18n/locales/zh";
 import { reasonTextsOf } from "@/ui/incidents/reason-texts";
-import { causeText, foldMembers, plannedRow, rowText, whenText } from "./list-row";
+import { causeText, foldMembers, plannedRow, repeatText, rowText, whenText } from "./list-row";
 import type { IncidentWhat } from "./what";
 
 const texts = { copy: zh.ui.what, reasons: reasonTextsOf(zh), signals: zh.aiops.detail.signalName as Record<string, string> };
@@ -22,6 +23,11 @@ describe("事件列表的一行", () => {
     });
     expect(rowText(x, false, texts).title).toBe("3 个网址从外面打不开");
     expect(foldMembers(x, texts, copy, u).map((m) => [m.who, m.when])).toEqual([["a.example.com", ""], ["b.example.com", "同一刻"], ["c.example.com", "晚 30 秒"]]);
+  });
+  it("没有网址的带上命名空间：两个命名空间里同名的分得开", () => {
+    const m = (id: string, ns: string) => ({ ...member(id, "web", "2026-01-08T03:00:00Z"), subject: `${ns}/ingress/web`, subjectNamespace: ns, subjectType: "ingress" });
+    const x = incident({ what: what("unreachable"), coGroup: { id: "inc-1", representative: true, size: 3, kind: "simultaneous", release: null, windowSeconds: 120, members: [m("inc-2", "shop"), m("inc-3", "shop-staging")] } as unknown as Incident["coGroup"] });
+    expect(foldMembers(x, texts, copy, u).slice(1).map((r) => r.who)).toEqual(["shop/web", "shop-staging/web"]);
   });
   it("牵连的写名字，最多三个；源头排第一", () => {
     const x = incident({ what: what("no_requests"), impacted: ["a", "b", "c", "d"].map((n, i) => member(`i-${n}`, n, `2026-01-08T03:0${i + 1}:00Z`)) as Incident["impacted"] });
@@ -48,5 +54,14 @@ describe("事件列表的一行", () => {
     const now = new Date(2026, 0, 8, 12, 0);
     expect(whenText(new Date(2026, 0, 8, 9, 5).toISOString(), now, copy)).toBe("今天 09:05");
     expect(whenText(new Date(2026, 0, 7, 9, 5).toISOString(), now, copy)).toBe("01-07 09:05");
+  });
+});
+
+describe("反复出现的那一行", () => {
+  const when = () => "12-20 14:00";
+  it("写几天里几次、上一起是什么时候；都在同一件里时说清", () => {
+    expect(repeatText({ times: 23, previousAt: "2026-12-20T05:00:00Z" }, 30, incidentListZh, when)).toBe("30 天里 23 次，上一起 12-20 14:00");
+    expect(repeatText({ times: 3, previousAt: null }, 30, incidentListZh, when)).toBe("30 天里 3 次，都在这一件里");
+    expect(repeatText(undefined, 30, incidentListZh, when)).toBe("");
   });
 });

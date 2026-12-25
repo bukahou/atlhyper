@@ -76,6 +76,11 @@ const usageSeries = (metric: string): Schemas["PodSeriesView"] => {
 
 const profileSummary: Schemas["ProfileSummary"] = { id: "prof-1", kind: "goroutine", environment: "prod", pod: "checkout-7d9f8b6c5-x2k4j", seconds: 0, capturedAt: ago(25 * MINUTE), requestedBy: { kind: "user", name: "admin", planId: "" }, total: { value: 412, unit: "goroutines" }, note: { code: "profile.top_own", params: { function: "orders.(*Repository).ListOrderHistory", pct: 74.2 } }, sizeBytes: 48211 };
 
+export const checkoutReleases: Schemas["ServiceReleases"] = {
+  workload: "shop/deployment/checkout", sideMinutes: 30, verdictMinRequests: 100, verdictMinMinutes: 5,
+  releases: [{ at: checkoutRelease.at, change: checkoutRelease, compare: { status: "ok", before: { from: ago(82 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 74210, errorPct: 0.3, p95Ms: 230, p99Ms: 410 }, after: { from: ago(52 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 71004, errorPct: 2.2, p95Ms: 1180, p99Ms: 1950 }, verdict: { status: "worse", metrics: [{ metric: "p99Ms", after: 1950, high: 520, worse: true }, { metric: "errorPct", after: 2.2, high: 0.9, worse: true }] } } }],
+};
+
 export const servicesData = {
   "GET /api/v2/observe/services": { window: lastHour, seriesStepSeconds: 120, items: services, untraced: [untraced], facets: { namespaces: [{ name: "shop", count: 6 }], environments: [{ name: "prod", count: 5 }] } },
   "GET /api/v2/observe/services/map": {
@@ -84,10 +89,7 @@ export const servicesData = {
     edges: [edge("shop.example.com", "web", "crit", { onIncidentPath: true }), edge("web", "checkout", "crit", { onIncidentPath: true }), edge("web", "catalog", "ok"), edge("catalog", "recommendation-engine-worker", "ok", { idle: true, rps: 0 }), edge("checkout", "orders-db", "warn")],
   },
   "GET /api/v2/observe/services/{namespace}/{name}": checkoutDetail,
-  "GET /api/v2/observe/services/{namespace}/{name}/releases": {
-    workload: "shop/deployment/checkout", sideMinutes: 30, verdictMinRequests: 100, verdictMinMinutes: 5,
-    releases: [{ at: checkoutRelease.at, change: checkoutRelease, compare: { status: "ok", before: { from: ago(82 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 74210, errorPct: 0.3, p95Ms: 230, p99Ms: 410 }, after: { from: ago(52 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 71004, errorPct: 2.2, p95Ms: 1180, p99Ms: 1950 }, verdict: { status: "worse", metrics: [{ metric: "p99Ms", after: 1950, high: 520, worse: true }, { metric: "errorPct", after: 2.2, high: 0.9, worse: true }] } } }],
-  },
+  "GET /api/v2/observe/services/{namespace}/{name}/releases": checkoutReleases,
   "GET /api/v2/observe/services/{namespace}/{name}/conformance": {
     ...conformanceBase, service: { namespace: "shop", name: "checkout", environment: "prod" }, environments: ["prod"], summary, truncated: false,
     items: [

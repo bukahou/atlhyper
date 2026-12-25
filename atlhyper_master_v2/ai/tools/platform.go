@@ -36,6 +36,7 @@ type platformDropsForModel struct {
 type nodeDropsOfOneCause struct {
 	Node      string   `json:"node"`
 	Reason    string   `json:"reason"`
+	Raw       []string `json:"rawReasons,omitempty"` // 网络插件自己的写法
 	Protocols []string `json:"protocols"`
 	Count     int64    `json:"count"`
 	Usual     *int64   `json:"usual"`
@@ -91,7 +92,7 @@ func dropsForModel(drops *model.PlatformDrops) *platformDropsForModel {
 	}
 	out := &platformDropsForModel{Status: drops.Tone, Text: strings.Join(lines, "；"), Nodes: []nodeDropsOfOneCause{}}
 	for _, item := range drops.Items {
-		out.Nodes = append(out.Nodes, nodeDropsOfOneCause{Node: item.Node, Reason: platformhealth.DropReasonText(item.Reason), Protocols: item.Protocols, Count: item.Count, Usual: item.Usual, More: item.More})
+		out.Nodes = append(out.Nodes, nodeDropsOfOneCause{Node: item.Node, Reason: platformhealth.DropReasonText(item.Reason), Raw: item.Raw, Protocols: item.Protocols, Count: item.Count, Usual: item.Usual, More: item.More})
 	}
 	return out
 }

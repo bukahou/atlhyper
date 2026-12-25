@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 错误（/errors）：同一种错误合成一条。状态标签筛选（后端筛）、结论、四个数、每个时段的次数（新出现 / 又出现单独一种颜色）、全部错误。
+ * 错误（/errors）：同一种错误合成一条。状态标签筛选（后端筛）、结论、四个数、每个时段的次数（服务端新出现的标红）、全部错误。
  * 访客也能看（apm.summary.read）；错误信息原文要 traces.read，没有时后端置空。地址里的 ?service= 只看一个服务，
  * ?from=&to= 只看那一段（不跟顶栏，见 usePageRange），?class= 先选服务端的 / 调用方的。
  */
@@ -155,6 +155,8 @@ function ErrorsBody({ list, onClearFilters, keepRange, onShowClient }: { list: E
         <p>{s.howSame}</p>
         <p>{s.howClass}</p>
         <p>
+          {fill(s.rules.fresh, { hours: list.rules.freshHours })}
+          {t.ui.join.sentence}
           {fill(s.rules.back, { hours: list.rules.quietHours })}
           {t.ui.join.sentence}
           {list.rules.risingApplies ? fill(s.rules.rising, { days: list.rules.baselineDays, factor: list.rules.risingFactor }) : s.rules.noRising}

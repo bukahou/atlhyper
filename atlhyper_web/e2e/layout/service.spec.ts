@@ -1,7 +1,8 @@
 /** 服务详情的版面：没有异常时三张图在第一屏，左右两张卡不留大片空白 */
 import { paths } from "@/ui/paths";
 import { changes, single } from "../data/changes";
-import { checkoutDetail } from "../data/services";
+import { checkoutDetail, checkoutReleases } from "../data/services";
+import { ago, DAY, HOUR } from "../data/time";
 import { expect, test } from "../support/test";
 import { contentHeights, expectOnFirstScreen, tops } from "./support";
 
@@ -57,4 +58,58 @@ test("调用的服务很多：先列几个，另外的点开；左右两张卡�
   }
   await card(s.calls.title).getByRole("button", { name: /9/ }).click();
   await expect(p.getByText("backend-13")).toBeVisible();
+});
+
+/** 一周里发布了 31 次，最新的在前 */
+const manyReleases = {
+  ...checkoutReleases,
+  releases: Array.from({ length: 31 }, (_, i) => {
+    const at = ago(5 * HOUR + i * 5.3 * HOUR);
+    const base = checkoutReleases.releases[0];
+    return { ...base, at, change: { ...base.change, id: `r${i}`, at } };
+  }),
+};
+
+test("一周发布了 31 次：时刻先列 5 个，其余收着；图上挤在一起的合成几条", async ({ page: p, app, backend, t }) => {
+  const r = t.ui.services.detail.releases;
+  backend.on(RELEASES, manyReleases);
+  await app.open(page);
+  await p.getByRole("button", { name: t.ui.shell.ranges["7d"] }).click();
+  await app.settled();
+  const card = p.locator(".card", { hasText: r.title });
+  await expect(card.locator(".chip")).toHaveCount(5);
+  const chart = p.locator(".card.cc", { hasText: t.ui.services.detail.charts.latency });
+  const lines = await chart.locator(".rel").count();
+  expect(lines).toBeGreaterThan(1);
+  expect(lines).toBeLessThanOrEqual(14);
+  // 点图上最早的那一条：收着的那一次也列出来，标成选中
+  await chart.locator(".rel .rh").first().click();
+  await expect(card.locator(".chip")).toHaveCount(6);
+  await expect(card.locator(".chip.on")).toHaveCount(1);
+  await card.locator(".more-rows").click();
+  await expect(card.locator(".chip")).toHaveCount(31);
+});
+
+test("顶上那句说发布后变慢了：标题旁不标「正常」；图头与那句是同一个数", async ({ page: p, app, backend, t }) => {
+  const s = t.ui.services;
+  backend.on("GET /api/v2/observe/services/{namespace}/{name}", { ...checkoutDetail, abnormal: [], service: { ...checkoutDetail.service, p95Ms: 75, status: { tone: "ok", code: "ok" } } });
+  backend.on("GET /api/v2/insights/service", {
+    scope: "service", tone: "warn", actions: [], detail: [],
+    headline: { code: "service.release_slower", params: { at: ago(DAY), minutes: 30, metric: "P95", beforeMs: 52, afterMs: 193, span: 3600 } },
+  });
+  await app.open(page);
+  await expect(p.locator(".ai-line, .ai").first()).toContainText("52 毫秒");
+  await expect(p.getByRole("heading", { level: 1 }).getByText(s.status.ok, { exact: true })).toHaveCount(0);
+  await expect(p.locator(".card.cc", { hasText: s.detail.charts.latency }).locator(".cc-hd strong")).toHaveText(`75 毫秒${s.detail.charts.overall}`);
+});
+
+test("最慢的请求：选 7 天、时间带日期时，最右边的成功 / 出错也露在外面", async ({ page: p, app, t }) => {
+  await app.open(page);
+  await p.getByRole("button", { name: "7 天", exact: true }).click();
+  const table = p.getByRole("table", { name: t.ui.traces.list.title });
+  await expect(table.getByRole("link").first()).toContainText("02-01");
+  expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  const card = (await p.locator(".card", { has: table }).boundingBox())!;
+  const last = (await table.getByRole("link").first().locator(":scope > span").last().boundingBox())!;
+  expect(card.x + card.width - last.x - last.width, "右边留着卡片的边距").toBeGreaterThan(8);
 });

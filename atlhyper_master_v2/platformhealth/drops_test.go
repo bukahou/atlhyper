@@ -50,8 +50,17 @@ func TestDrops_MoreThanUsual(t *testing.T) {
 	if len(got.Items) != 3 || got.Items[0].Node != "node-2" || got.Items[0].Reason != metrics.DropPolicyDenied || !got.Items[0].More || got.Items[1].More || got.Items[2].More {
 		t.Errorf("%+v", got.Items)
 	}
-	l.dropsNow(1000, map[string][]metrics.DropReason{"node-1": {{Reason: "CT_MAP_INSERTION_FAILED", Count: 900, Usual: 100}}, "node-2": {refused}})
-	l.expectDrops(model.ToneWarn, "node-2 开始丢包：被网络策略拒绝，最近 10 分钟 57 个，平时几乎没有", "node-1 丢包比平时多：CT_MAP_INSERTION_FAILED，最近 10 分钟 900 个，平时多在 100 个以内")
+	l.dropsNow(1000, map[string][]metrics.DropReason{"node-1": {{Reason: "MISSED_TAIL_CALL", Raw: []string{"MISSED_TAIL_CALL"}, Count: 900, Usual: 100}}, "node-2": {refused}})
+	got = l.expectDrops(model.ToneWarn, "node-2 开始丢包：被网络策略拒绝，最近 10 分钟 57 个，平时几乎没有", "node-1 丢包比平时多：别的原因，最近 10 分钟 900 个，平时多在 100 个以内")
+	if got.Lines[1].Params["raw"] != "MISSED_TAIL_CALL" {
+		t.Errorf("原来的代码放在悬停里：%+v", got.Lines[1].Params)
+	}
+	// 旧版 Agent 直接给来源自己的写法
+	l.dropsNow(1000, map[string][]metrics.DropReason{"node-1": {{Reason: "DROP_EP_NOT_READY", Count: 900}}, "node-2": {}})
+	got = l.expectDrops(model.ToneWarn, "node-1 开始丢包：别的原因，最近 10 分钟 900 个，平时几乎没有")
+	if got.Lines[0].Params["raw"] != "DROP_EP_NOT_READY" {
+		t.Errorf("%+v", got.Lines[0].Params)
+	}
 }
 
 // 平时就有的、没多出几倍的、一共没几个的：和平时差不多

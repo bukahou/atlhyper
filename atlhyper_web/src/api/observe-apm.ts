@@ -19,6 +19,8 @@ export interface TraceTimeRangeQuery {
 export interface TraceListPayload {
   traces: TraceSummary[];
   total: number;
+  /** 没选服务时列的是哪一种：有问题的 / 都没有问题时最慢的；别的时候为空串 */
+  pick: "" | "problems" | "slowest";
 }
 
 /** 查询 Trace 列表 */
@@ -36,6 +38,7 @@ export function getTracesList(
     status_code?: string;
     method?: string;
     sort?: string;
+    problems?: boolean;
   },
   signal?: AbortSignal,
 ) {

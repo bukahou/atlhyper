@@ -17,7 +17,10 @@ export const platformZh = {
   measures: { flush: "刷写", write: "写入" } as Record<string, string>,
   drops: "丢包",
   /** 丢包的原因；没列的是来源自己的写法，照原样显示 */
-  dropReasons: { policy_denied: "被网络策略拒绝", unsupported_protocol: "协议不支持", unknown_target: "地址找不到" } as Record<string, string>,
+  dropReasons: {
+    policy_denied: "被网络策略拒绝", unsupported_protocol: "协议不支持", unknown_target: "地址找不到", endpoint_not_ready: "目的 Pod 还没起来", host_not_ready: "节点的网络还没准备好",
+    no_backend: "Service 后面没有能接的 Pod", no_route: "找不到送过去的路", bad_packet: "包不完整或不合法", conn_tracking: "连接记录写不进去", rate_limited: "超过限速", other: "别的原因",
+  } as Record<string, string>,
   /** 主控是旧版、没有这个接口时 */
   oldMaster: "集群底层：主控是旧版，还不看这一项",
   tones: { ok: "正常", warn: "留意", crit: "出事", unknown: "不知道" },

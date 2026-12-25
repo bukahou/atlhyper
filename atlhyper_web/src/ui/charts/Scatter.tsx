@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * 散点图（链路页：每个点是一条请求）。出错的点用红色；点可以点击；悬停显示时间与数。
+ * 散点图（链路页：每个点是一条请求）。放在 .cc-fill 的卡片里时填满卡片剩下的高度，旁边的卡片更高也不留空白。出错的点用红色；点可以点击；悬停显示时间与数。
  */
 import { useState } from "react";
 import { clockText, crossesDays, rowTime } from "@/ui/format/time";
 import { scatterGeometry } from "./scatter";
-import { useMeasuredWidth } from "./useMeasuredWidth";
+import { useMeasuredBox } from "./useMeasuredWidth";
 
-const H = 230;
+/** 最矮这么高 */
+const MIN_HEIGHT = 230;
 const PAD = { left: 56, bottom: 18, top: 6 };
 
 export interface ScatterPoint {
@@ -20,7 +21,8 @@ export interface ScatterPoint {
 
 export function Scatter({ points, label, empty, format, onPick }: { points: ScatterPoint[]; label: string; empty: React.ReactNode; format: (v: number) => string; onPick?: (key: string) => void }) {
   const [hover, setHover] = useState<number | null>(null);
-  const [box, width] = useMeasuredWidth();
+  const [box, width, measured] = useMeasuredBox();
+  const H = Math.max(MIN_HEIGHT, measured);
   const plotW = Math.max(0, width - PAD.left - 8);
   const plotH = H - PAD.bottom - PAD.top;
   const g = scatterGeometry(points, plotW, plotH);
@@ -30,8 +32,8 @@ export function Scatter({ points, label, empty, format, onPick }: { points: Scat
   const time = (t: number) => clockText(t, withDate);
   const hp = hover === null ? null : points[hover];
   return (
-    <div className="chart" ref={box} style={{ position: "relative", height: H }} onMouseLeave={() => setHover(null)}>
-      <svg width={width} height={H} role="img" aria-label={label}>
+    <div className="chart scatter" ref={box} onMouseLeave={() => setHover(null)}>
+      <svg width={width} height={H} className="scatter-svg" role="img" aria-label={label}>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line x1={PAD.left} x2={width - 8} y1={PAD.top + plotH * (1 - f)} y2={PAD.top + plotH * (1 - f)} style={{ stroke: "var(--line)" }} />

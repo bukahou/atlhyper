@@ -27,7 +27,7 @@ const span = (spanId: string, parentSpanId: string, serviceName: string, operati
 });
 
 const trace: Schemas["APMTraceDetailView"] = {
-  traceId: TRACE_ID, durationMs: 1312, serviceCount: 4, spanCount: 6, hasError: true, focusSpanId: "s5", slowestSpanId: "s5", repeats: [],
+  traceId: TRACE_ID, durationMs: 1312, serviceCount: 4, spanCount: 6, hasError: true, focusSpanId: "s5", slowestSpanId: "s5", repeats: [], slowPath: { spanIds: ["s1", "s3", "s4", "s5"], otherSpans: 2, otherMs: 134 },
   spans: [
     span("s1", "", "web", "POST /checkout", 0, 1312, 0, { http: { method: "POST", route: "/checkout", statusCode: 500 } }),
     span("s2", "s1", "cart", "GET /api/v1/carts/{cartId}", 12, 46, 1),
@@ -39,7 +39,7 @@ const trace: Schemas["APMTraceDetailView"] = {
 };
 
 const summaryOf = (i: number): Schemas["APMTraceSummary"] => ({
-  traceId: i === 0 ? TRACE_ID : `0af7651916cd43dd8448eb211c8032${String(i).padStart(2, "0")}`, rootService: "web", rootOperation: i % 3 === 0 ? "POST /checkout" : "GET /products/{productId}/recommendations", services: ["web", "checkout", "cart"], durationMs: 1312 - i * 61, spanCount: 6 + i, serviceCount: 3, hasError: i % 4 === 0, ...(i % 4 === 0 ? { errorType: "context.DeadlineExceeded", errorMessage: "context deadline exceeded while reading order history" } : {}), timestamp: ago(i * 97 + 8),
+  traceId: i === 0 ? TRACE_ID : `0af7651916cd43dd8448eb211c8032${String(i).padStart(2, "0")}`, rootService: "web", rootOperation: i % 3 === 0 ? "POST /checkout" : "GET /products/{productId}/recommendations", services: ["web", "checkout", "cart"], durationMs: 1312 - i * 61, spanCount: 6 + i, serviceCount: 3, hasError: i % 4 === 0, slowerThanUsual: false, ...(i % 4 === 0 ? { errorType: "context.DeadlineExceeded", errorMessage: "context deadline exceeded while reading order history" } : {}), timestamp: ago(i * 97 + 8),
 });
 
 /** 一条查得很碎的链路：同一条查询连着查了 24 次（后端找好、页面合成一行），前后各有别的段 */
@@ -54,7 +54,17 @@ export const chattyTrace: Schemas["APMTraceDetailView"] = (() => {
     ...repeated,
     query("q2", "catalog_items", "SELECT id, title, price FROM catalog_items WHERE id IN ($1, $2, $3)", 940, 62),
   ];
-  return { traceId: TRACE_ID, durationMs: 1040, serviceCount: 2, spanCount: spans.length, hasError: false, focusSpanId: "h1", slowestSpanId: "", spans, repeats: [{ firstSpanId: "r0", count: 24, offsetMs: 60, elapsedMs: 864, slowestMs: 36 }] };
+  return { traceId: TRACE_ID, durationMs: 1040, serviceCount: 2, spanCount: spans.length, hasError: false, focusSpanId: "h1", slowestSpanId: "", slowPath: { spanIds: ["h1", "h2", ...repeated.map((x) => x.spanId)], otherSpans: 2, otherMs: 96 }, spans, repeats: [{ firstSpanId: "r0", count: 24, offsetMs: 60, elapsedMs: 864, slowestMs: 36 }] };
+})();
+
+/** 一条四十多段的请求：真正慢的在第三层，前面是一串各不相同的小步骤 */
+export const longTrace: Schemas["APMTraceDetailView"] = (() => {
+  const steps = Array.from({ length: 40 }, (_, i) => span(`p${i}`, "l2", "checkout", `prepare step ${i + 1}`, 20 + i * 5, 4, 2, { spanKind: "SPAN_KIND_INTERNAL" }));
+  const spans = [
+    span("l1", "", "web", "POST /checkout", 0, 2000, 0), span("l2", "l1", "checkout", "POST /api/v1/orders/{orderId}/payments", 10, 1980, 1), ...steps,
+    span("l3", "l2", "payments", "POST /api/v1/authorize", 300, 1600, 2), span("l4", "l3", "payments", "SELECT ledger_entries", 320, 1500, 3, { spanKind: "SPAN_KIND_CLIENT" }), span("l5", "l2", "checkout", "publish order.paid", 1950, 20, 2),
+  ];
+  return { traceId: TRACE_ID, durationMs: 2000, serviceCount: 3, spanCount: spans.length, hasError: false, focusSpanId: "l1", slowestSpanId: "l4", slowPath: { spanIds: ["l1", "l2", "l3", "l4"], otherSpans: 41, otherMs: 180 }, spans, repeats: [] };
 })();
 
 export const telemetryData = {
@@ -65,7 +75,12 @@ export const telemetryData = {
   },
   "POST /api/v2/observe/logs/query": { message: "ok", data: { logs, total, facets: { services: [facet("web", 3012200), facet("checkout", 141003)], severities: [facet("INFO", 558667), facet("ERROR", 1290)], scopes: [facet("app", total)] }, window: { from: ago(HOUR), to: NOW }, nextOffset: 50, maxRows: 10000 } },
   "GET /api/v2/observe/traces/overview": { service: "checkout", namespace: "shop", environment: "prod", requests: 45210, errorPct: 2.3, p95Ms: 1240, slowest: { name: "orders-db", type: "database", sharePct: 71 }, services: ["checkout", "web", "catalog", "cart", "recommendation-engine-worker"], environments: [{ name: "prod", count: 45210 }] },
-  "GET /api/v2/observe/traces": { message: "ok", data: { traces: Array.from({ length: 12 }, (_, i) => summaryOf(i)), total: 45210 } },
+  "GET /api/v2/observe/traces": ({ query }) => {
+    const traces = Array.from({ length: 12 }, (_, i) => summaryOf(i));
+    if (query.get("problems") !== "true") return { message: "ok", data: { traces, total: 45210, pick: "" } };
+    const problems = [...traces.filter((x) => x.hasError), ...traces.filter((x) => !x.hasError).slice(0, 4).map((x) => ({ ...x, slowerThanUsual: true }))];
+    return { message: "ok", data: { traces: problems, total: problems.length, pick: "problems" } };
+  },
   "GET /api/v2/observe/traces/correlations": { message: "ok", data: { mode: "latency", foregroundCount: 620, backgroundCount: 11800, lowSample: false, thresholdMs: 1000, items: [{ field: "k8s.pod.name", value: "checkout-7d9f8b6c5-x2k4j", fgCount: 570, bgCount: 3900, fgRatio: 0.92, bgRatio: 0.33, lift: 2.8, score: 0.71, impact: "high" }, { field: "service.version", value: "3.5.6-abc1234", fgCount: 612, bgCount: 6100, fgRatio: 0.98, bgRatio: 0.52, lift: 1.9, score: 0.42, impact: "medium" }] } },
   "GET /api/v2/observe/traces/{id}": ({ params }) => (params.id === TRACE_ID ? { message: "ok", data: trace } : new Failure(404, { error: "not found", code: "not_found" })),
 } satisfies Handlers;

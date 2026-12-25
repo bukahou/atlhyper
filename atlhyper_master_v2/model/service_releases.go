@@ -27,6 +27,19 @@ const (
 	ReleaseCompareFailed = "failed" // 查服务统计失败
 )
 
+// 判成变坏的那次发布，现在怎么样
+const (
+	ReleaseStillWorse = "still_worse" // 现在还高过发布那时这个服务平时的上沿
+	ReleaseRecovered  = "recovered"   // 现在回到了那时平时的范围以内
+)
+
+// LatestRelease 时间窗里最近一次发布，加上现在怎么样（服务详情顶上那句用，与页面发布卡片默认选中的是同一次）
+type LatestRelease struct {
+	ServiceRelease
+	// Now 判成变坏时现在怎么样（ReleaseStillWorse / ReleaseRecovered）；没判成变坏，或现在没有这个服务的请求时为空串
+	Now string
+}
+
 // ReleaseCompare 发布前、后各一段时间的请求量、错误率、P95、P99（按时间窗现查服务统计），与发布后变没变坏
 type ReleaseCompare struct {
 	Status string         `json:"status"`
