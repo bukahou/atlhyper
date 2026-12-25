@@ -13,12 +13,14 @@ import (
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier"
+	"AtlHyper/atlhyper_master_v2/notifier/source"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // notifierConfig 通知模块的配置：告警来源读哪里、自带检测里只发告警的几项开没开
 func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine, store datahub.Store, detectors *detector.SwitchService, telemetry *telemetrygap.Memory, clocks *clockdiff.Memory, location *time.Location, language *writinglang.Settings) notifier.Config {
+	traces, _ := engine.(source.TraceShareReader)
 	return notifier.Config{
 		Repos:                  notifyPipelineRepos(db, engine),
 		SMTP:                   db.NotifySMTP,
@@ -32,6 +34,7 @@ func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine,
 		HeartbeatEnabled:       func() bool { return detectors.Enabled(model.DetectorAgentOffline) },
 		Telemetry:              telemetry,
 		Clocks:                 clocks,
+		TraceShare:             traces,
 		TelemetryGapEnabled:    func() bool { return detectors.Enabled(model.DetectorTelemetryGap) },
 		K8sEventCheckInterval:  cfg.EventAlert.CheckInterval,
 	}

@@ -26,6 +26,9 @@ type loss struct {
 	from, lately time.Time // 从什么时候起、最近一次还少着
 	released     bool      // 刚发布过之后少了一部分：从此就这么多，过多久都不算
 	explained    time.Time // 最近一次看出是上游带的
+	none         bool      // 一个请求都没有
+	// left、expected 还剩平时的几成、平时 5 分钟该来几个（sampling.go）
+	left, expected float64
 }
 
 // noteLoss 记下请求少了没有；不少了满 Hold 才忘
@@ -41,6 +44,9 @@ func (t *track) noteLoss(v verdict, now time.Time) {
 		t.loss.lately = now
 	case v.ok && t.loss != nil && now.Sub(t.loss.lately) >= Hold:
 		t.loss = nil
+	}
+	if v.worse {
+		t.loss.none, t.loss.left, t.loss.expected = v.none, v.left, v.expected
 	}
 }
 
@@ -58,6 +64,9 @@ func (c *clusterTrack) lossExplained(tr *track, v verdict, r Round) bool {
 	}
 	if tr.loss != nil && !v.none && (tr.loss.released || r.Around.NewPods(tr.entity, r.At.Add(-Hold-releasedBefore), r.At)) {
 		tr.loss.released = true
+		return true
+	}
+	if c.bySampling(tr) {
 		return true
 	}
 	if c.fromUpstream(tr, r) {

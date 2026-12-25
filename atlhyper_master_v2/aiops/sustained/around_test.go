@@ -25,6 +25,7 @@ type steadyWorld struct {
 	tracker   *Tracker
 	at        time.Time
 	around    Around
+	also      func(otel *cluster.OTelSnapshot) // 每份快照另外带上的
 }
 
 func newSteadyWorld(names ...string) *steadyWorld {
@@ -75,6 +76,9 @@ func (w *steadyWorld) pass(d time.Duration) map[string][]Kind {
 			mean := sum.sum / sum.n
 			otel.APMServices = append(otel.APMServices, apm.APMService{Namespace: "shop", Name: n, Environment: "prod", SpanCount: int64(sum.n), ErrorCount: int64(sum.errs), AvgDurationMs: mean,
 				P50Ms: mean, P95Ms: 2 * mean, P99Ms: 2.4 * mean, LatestSpanUnixNano: sum.latest})
+		}
+		if w.also != nil {
+			w.also(otel)
 		}
 		found = w.tracker.Observe(Round{ClusterID: "east", At: w.at, OTel: otel, Around: w.around})
 	}

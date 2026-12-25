@@ -124,6 +124,9 @@ func (c *clusterTrack) explain(r Round) {
 			case KindRequests:
 				// 说过的不因为后来看出是上游带的就收掉：请求还没回来，收掉会写成已恢复。它会归到上游那一起下面
 				e.explained = !e.told && c.lossExplained(tr, e.last, r) || c.moved(tr, r.At)
+				if !e.told && e.accepted == nil && c.bySampling(tr) { // 放下它：过一两个小时，只采到的这么多就是它的平时
+					tr.kinds[kind] = nil
+				}
 			}
 		}
 	}

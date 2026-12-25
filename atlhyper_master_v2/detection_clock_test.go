@@ -2,6 +2,7 @@ package atlhyper_master_v2
 
 import (
 	"flag"
+	"slices"
 	"strings"
 	"time"
 )
@@ -41,16 +42,25 @@ var clockScenes = []detectionScenario{
 	},
 }
 
-// besidesClock 发出去的通知，去掉「集群的时钟与主控差多少」该说的那一次：真的差过一分钟、说得对慢还是快、一天之内头一回
+// besidesClock 发出去的通知，去掉监控数据本身该说的那一次：集群的时钟真的差过一分钟、说得对慢还是快；链路真的改成了只采一部分。
+// 各自一天之内只算头一回
 func (j *randomJudge) besidesClock() (rest []told) {
-	last := time.Time{}
-	for _, item := range j.h.told {
-		word := map[bool]string{true: "比主控慢", false: "比主控快"}[j.t.plan.skew < 0]
-		if j.t.plan.skew.Abs() > time.Minute && strings.Contains(item.title, word) && (last.IsZero() || item.at.Sub(last) >= 24*time.Hour) {
-			last = item.at
-			continue
+	last := map[string]time.Time{}
+	expected := func(word string, at time.Time) bool {
+		if was, ok := last[word]; ok && at.Sub(was) < 24*time.Hour {
+			return false
 		}
-		rest = append(rest, item)
+		last[word] = at
+		return true
+	}
+	skewed := map[bool]string{true: "比主控慢", false: "比主控快"}[j.t.plan.skew < 0]
+	for _, item := range j.h.told {
+		switch {
+		case j.t.plan.skew.Abs() > time.Minute && strings.Contains(item.title, skewed) && expected(skewed, item.at):
+		case strings.Contains(item.title, "链路数据只剩") && slices.ContainsFunc(j.t.events, func(e *liveEvent) bool { return e.is(calmSampling) && item.at.After(e.from) }) && expected("采样", item.at):
+		default:
+			rest = append(rest, item)
+		}
 	}
 	return rest
 }

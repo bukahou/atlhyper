@@ -42,6 +42,8 @@ const (
 	// 集群的时钟比主控慢 / 快 Count 秒
 	SummaryClockBehind SummaryCode = "clock_behind"
 	SummaryClockAhead  SummaryCode = "clock_ahead"
+	// SummaryTracesSampled 链路只剩平时的百分之 Count
+	SummaryTracesSampled SummaryCode = "traces_sampled"
 
 	SummaryRaw SummaryCode = "raw" // 本来就是原文：Raw
 
@@ -147,6 +149,8 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		return wording.Fill(c.Clock.Behind, "m", f.Count/60, "s", f.Count%60)
 	case SummaryClockAhead:
 		return wording.Fill(c.Clock.Ahead, "m", f.Count/60, "s", f.Count%60)
+	case SummaryTracesSampled:
+		return wording.Fill(c.Clock.Sampled, "n", f.Count)
 	case SummaryEscalated:
 		return f.escalated(c)
 	case SummaryMemoryKill:

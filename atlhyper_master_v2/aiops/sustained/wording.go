@@ -28,3 +28,20 @@ func describe(f *Finding) {
 		f.ModelDetail += fmt.Sprintf("；主要是接口 %s 比自己平时差：占请求的 %.0f%%，现在 "+unit+"，它自己平时 %s", op.Name, op.SharePercent, op.Now, usual)
 	}
 }
+
+// finding 一段写成要报的样子
+func (t *track) finding(kind Kind, e *episode) Finding {
+	f := Finding{Service: t.key, Entity: t.entity, Kind: kind, Since: e.since, Held: e.held || e.easing, Risk: riskFloor, Usual: e.last.usual}
+	if len(t.ring) > 0 {
+		f.P99Ms = t.ring[len(t.ring)-1].p99
+	}
+	if e.last.ok {
+		f.Risk = min(riskTop, riskFloor+(riskTop-riskFloor)*max(e.last.times-1, 0)/3)
+	}
+	f.Usual.Unit, f.Usual.Since = unitOfKind[kind], e.since // 重启后还没重新判过的没有数，只说从什么时候起
+	if kind == KindErrors && f.Usual.Now != nil && *f.Usual.Now >= ManyErrorsPercent {
+		f.Risk = riskHigh
+	}
+	describe(&f)
+	return f
+}

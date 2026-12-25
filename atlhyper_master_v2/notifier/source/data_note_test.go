@@ -19,7 +19,7 @@ type oneAlert struct{ row *database.NotifyAlert }
 
 func (o oneAlert) Get(context.Context, string) (*database.NotifyAlert, error) { return o.row, nil }
 
-func TestClockSource_Check(t *testing.T) {
+func TestDataNoteSource_Clock(t *testing.T) {
 	ago := func(m float64) time.Time { return sourceNow.Add(-time.Duration(m * float64(time.Minute))) }
 	diff := func(behind time.Duration, since float64) fakeClocks {
 		return fakeClocks{Behind: behind, Since: ago(since), JudgedAt: ago(0)}
@@ -53,7 +53,7 @@ func TestClockSource_Check(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			submitted := &fakeSubmitter{}
 			agents := &fakeAgents{agents: []agentmodel.AgentInfo{{ClusterID: "prod"}}}
-			s := NewClockSource(agents, c.clock, oneAlert{c.last}, submitted, ClockConfig{Now: func() time.Time { return sourceNow }, Enabled: func() bool { return !c.disabled }})
+			s := NewDataNoteSource(agents, c.clock, nil, oneAlert{c.last}, submitted, DataNoteConfig{Now: func() time.Time { return sourceNow }, Enabled: func() bool { return !c.disabled }})
 			s.check()
 			if c.status == "" {
 				if len(submitted.alerts) != 0 {
@@ -69,5 +69,31 @@ func TestClockSource_Check(t *testing.T) {
 				t.Errorf("得 %+v（%+v）", a, a.SummaryFacts)
 			}
 		})
+	}
+}
+
+type fakeTraceShare float64
+
+func (f fakeTraceShare) TracesKept(string) (float64, time.Time, bool) {
+	return float64(f), sourceNow.Add(-10 * time.Minute), f > 0
+}
+
+// 链路只剩两成：说一次；采回来了收掉，不说恢复
+func TestDataNoteSource_Sampling(t *testing.T) {
+	check := func(share float64, last *database.NotifyAlert) []alert.Alert {
+		submitted := &fakeSubmitter{}
+		NewDataNoteSource(&fakeAgents{agents: []agentmodel.AgentInfo{{ClusterID: "prod"}}}, nil, fakeTraceShare(share), oneAlert{last}, submitted, DataNoteConfig{Now: func() time.Time { return sourceNow }}).check()
+		return submitted.alerts
+	}
+	got := check(0.21, nil)
+	if len(got) != 1 || got[0].SummaryFacts.Code != alert.SummaryTracesSampled || got[0].SummaryFacts.Count != 21 || got[0].Fingerprint != alert.SamplingFingerprint("prod") || !got[0].ToldOnce() {
+		t.Fatalf("得 %+v", got)
+	}
+	firing := &database.NotifyAlert{Status: string(alert.StatusFiring), StartsAt: sourceNow.Add(-time.Hour)}
+	if again := check(0.21, firing); len(again) != 0 {
+		t.Errorf("说过了不重复，得 %+v", again)
+	}
+	if back := check(0, firing); len(back) != 1 || back[0].Status != alert.StatusResolved || !back[0].Quiet {
+		t.Errorf("采回来了：得 %+v", back)
 	}
 }

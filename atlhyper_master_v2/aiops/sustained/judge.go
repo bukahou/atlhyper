@@ -30,7 +30,9 @@ type verdict struct {
 	// line 过线的那条线（错误率 0–1；延迟毫秒）；byMix 过了线，可是每个接口都和自己平时一样，只是请求换了一批接口
 	line  float64
 	byMix bool
-	usual aiops.WorseThanUsual
+	// left、expected 请求数：还剩平时的几成、平时 5 分钟该来几个
+	left, expected float64
+	usual          aiops.WorseThanUsual
 }
 
 // track 一个服务
@@ -249,6 +251,7 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Tim
 		v.hold = HoldFew - fewerLate
 	}
 	got := left * expected
+	v.left, v.expected = left, expected
 	v.worse = left <= RequestsLeftPercent/100.0 && got+2*math.Sqrt(got) <= aboutHalf*expected && expected >= minExpectedLeft
 	if v.worse {
 		v.usual.Now = ptr(left * low * 60)

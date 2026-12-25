@@ -49,3 +49,28 @@ var mixScenes = []detectionScenario{
 	mixScene("占百分之六的接口自己慢了八倍", groupFault, slowerInterface, opOf("GET /search", 1, 8)),
 	mixScene("慢的接口多了，同时占三成的接口慢了三十倍", groupFault, slowerInterface, opOf(opSlow, 5, 1), opOf("GET /items/{id}", 1, 30)),
 }
+
+// 链路改成只采两成：几个服务的请求数一起掉，入口数到的没少。只说一条，不逐个开
+var samplingScenes = []detectionScenario{
+	{
+		name: "链路改成只采两成，请求照常", group: groupNormal, usual: shortUsual, want: detectionAnswer{notices: 1},
+		play: func(p *detectionPlay) {
+			p.w.sampled = steps(p.broke, 1, 0.2)
+			p.live(time.Hour)
+			p.steady(6 * time.Hour)
+		},
+	},
+	{
+		name: "链路只采两成的时候，一个服务真的没了请求", group: groupFault, usual: shortUsual,
+		want: detectionAnswer{on: onApp("shop", "orders"), within: 3*time.Hour + 20*time.Minute, tell: true, toldWithin: 3*time.Hour + 30*time.Minute, notices: 4, recovers: true},
+		play: func(p *detectionPlay) {
+			p.w.sampled = steps(p.broke, 1, 0.2)
+			p.steady(3 * time.Hour)
+			p.w.app("orders").rate = steps(time.Now(), 1, 0)
+			p.live(time.Hour)
+			p.w.app("orders").rate = nil
+			p.healed = time.Now()
+			p.steady(40 * time.Minute)
+		},
+	},
+}

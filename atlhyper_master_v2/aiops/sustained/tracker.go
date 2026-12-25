@@ -62,6 +62,7 @@ type clusterTrack struct {
 	callsPer   map[[2]string]float64
 	callsNoted time.Time
 	resumed    []resumed
+	samplingTrack
 	// operations 这一份快照里各服务的各接口（mix.go）
 	operations map[string][]*apm.OperationStats
 	// accepted 主控重启前人认下的，还没接回服务上；bad 认下之后又自己好了的，差着的那几段：不当平时；
@@ -135,6 +136,7 @@ func (c *clusterTrack) collect(r Round) {
 	c.hours.operations.nextRound(r.At)
 	if !r.ServicesStale {
 		c.noteOperations(r.OTel)
+		c.noteEntries(r)
 		c.newest = time.Time{}
 		for i := range r.OTel.APMServices {
 			row := &r.OTel.APMServices[i]
@@ -247,6 +249,7 @@ func (c *clusterTrack) usualOf(of kindOfService, e *episode, now time.Time) *usu
 
 // judge 各服务各种判一遍
 func (c *clusterTrack) judge(r Round) {
+	c.judged = 0
 	for _, key := range slices.Sorted(maps.Keys(c.tracks)) { // 请求少了是不是上游带的，要看上游这一轮判出来没有
 		tr := c.tracks[key]
 		if len(tr.ring) == 0 {
@@ -261,6 +264,7 @@ func (c *clusterTrack) judge(r Round) {
 			tr.kinds[kind] = c.follow(tr, kind, tr.kinds[kind], nil, now, r)
 		}
 	}
+	c.watchSampling(r)
 	c.explain(r)
 	c.noteCalls(r)
 }
@@ -280,21 +284,4 @@ func (c *clusterTrack) findings() []Finding {
 	slices.SortFunc(out, compareFindings)
 	raiseTogether(out)
 	return out
-}
-
-// finding 一段写成要报的样子
-func (t *track) finding(kind Kind, e *episode) Finding {
-	f := Finding{Service: t.key, Entity: t.entity, Kind: kind, Since: e.since, Held: e.held || e.easing, Risk: riskFloor, Usual: e.last.usual}
-	if len(t.ring) > 0 {
-		f.P99Ms = t.ring[len(t.ring)-1].p99
-	}
-	if e.last.ok {
-		f.Risk = min(riskTop, riskFloor+(riskTop-riskFloor)*max(e.last.times-1, 0)/3)
-	}
-	f.Usual.Unit, f.Usual.Since = unitOfKind[kind], e.since // 重启后还没重新判过的没有数，只说从什么时候起
-	if kind == KindErrors && f.Usual.Now != nil && *f.Usual.Now >= ManyErrorsPercent {
-		f.Risk = riskHigh
-	}
-	describe(&f)
-	return f
 }
