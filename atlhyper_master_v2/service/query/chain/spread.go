@@ -14,16 +14,6 @@ import (
 // maxSpreadRows 最多几行，其余只写个数
 const maxSpreadRows = 8
 
-// 曲线高过「平时 + 这么多份额 ×（最高 − 平时）」的那几格算坏着；最高比平时高不到 minRise 倍（比例类不到 minRisePoints 个百分点）的看不出坏
-const (
-	badShare      = 0.25
-	minRise       = 1.3
-	minRisePoints = 0.5
-	// earlyCells 曲线上坏的开始可以比记下的开始早几格；stillCells 最后一格坏的离现在不超过几格算还在坏
-	earlyCells = 3
-	stillCells = 2
-)
-
 // replicaKinds 坏的是副本：画「还能用几个」的一段，不拿内存、耗时这些不相干的曲线顶上
 var replicaKinds = map[string]bool{aiops.WhatContainer: true, aiops.WhatRestarted: true, aiops.WhatEvent: true, aiops.WhatUnavailable: true, aiops.WhatNoPods: true, aiops.WhatRollout: true}
 
@@ -183,67 +173,6 @@ func rootRefs(detail *aiops.IncidentDetail) []aiops.IncidentLinkRef {
 		return nil
 	}
 	return []aiops.IncidentLinkRef{*detail.Root}
-}
-
-type badSpan struct {
-	from, to    time.Time
-	going       bool
-	peak, usual *float64
-}
-
-// curveSpan 曲线上真的坏着的那一段；曲线看不出坏（没有数、没比平时高多少）时 ok 为假
-func curveSpan(l *model.ChainLane, times []time.Time, step time.Duration, from, to time.Time, live bool) (badSpan, bool) {
-	if l.Metric == nil || len(l.Values) != len(times) {
-		return badSpan{}, false
-	}
-	first := 0
-	for first < len(times) && times[first].Before(from.Add(-earlyCells*step)) {
-		first++
-	}
-	var before []float64
-	peak := -1.0
-	for i, v := range l.Values {
-		switch {
-		case v == nil:
-		case i < first:
-			before = append(before, *v)
-		case !times[i].After(to.Add(step)) && *v > peak:
-			peak = *v
-		}
-	}
-	usual := 0.0
-	known := len(before) >= usualCells
-	if known {
-		slices.Sort(before)
-		usual = before[len(before)/2]
-	}
-	rises := peak >= usual*minRise && peak > 0
-	if l.Metric.Unit == "percent" {
-		rises = peak-usual >= minRisePoints
-	}
-	if !rises {
-		return badSpan{}, false
-	}
-	line, start, last, lastValue := usual+(peak-usual)*badShare, -1, -1, -1
-	for i := first; i < len(l.Values); i++ {
-		if v := l.Values[i]; v != nil {
-			lastValue = i
-			if *v > line && !times[i].After(to.Add(step)) {
-				if start < 0 {
-					start = i
-				}
-				last = i
-			}
-		}
-	}
-	if start < 0 {
-		return badSpan{}, false
-	}
-	out := badSpan{from: times[start], to: times[last].Add(step), going: live && lastValue-last <= stillCells, peak: &peak}
-	if known {
-		out.usual = &usual
-	}
-	return out, true
 }
 
 // orderSpread 源头在前，其余按各自开始坏的先后；写上比源头晚多久，超出行数的只计个数

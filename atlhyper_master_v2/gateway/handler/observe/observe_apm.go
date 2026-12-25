@@ -195,22 +195,6 @@ func (h *ObserveHandler) TracesDetail(w http.ResponseWriter, r *http.Request) {
 	handler.WriteJSON(w, http.StatusOK, traceDetailResponse{Message: "获取成功", Data: traceDetailView{TraceDetail: d, HasError: d.FirstErrorSpan() != nil, FocusSpanID: d.FocusSpanID(), Repeats: apm.RepeatedRuns(d.Spans), SlowestSpanID: apm.SlowestOwnSpan(d.Spans, d.DurationMs)}})
 }
 
-// traceDetailView 链路详情页：Agent 的结果加上「这条链路失败了没有」、默认选中的一段、连着重复的几段（判法在 apm 包，页面不另算）
-type traceDetailView struct {
-	*apm.TraceDetail
-	HasError    bool   `json:"hasError"`
-	FocusSpanID string `json:"focusSpanId"`
-	// Repeats 连着重复的同一种操作，页面合成一行
-	Repeats []apm.SpanRun `json:"repeats"`
-	// SlowestSpanID 自己花的时间最多的那一段；没有哪一段特别突出时为空串
-	SlowestSpanID string `json:"slowestSpanId"`
-}
-
-type traceDetailResponse struct {
-	Message string          `json:"message"`
-	Data    traceDetailView `json:"data"`
-}
-
 // traceParseError Agent 给的链路详情解析不了（与查询失败分开报）
 type traceParseError struct{ err error }
 
