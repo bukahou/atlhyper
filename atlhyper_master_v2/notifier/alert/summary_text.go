@@ -39,6 +39,10 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		return wording.Fill(c.Clock.Ahead, "m", f.Count/60, "s", f.Count%60)
 	case SummaryTracesSampled:
 		return wording.Fill(c.Clock.Sampled, "n", f.Count)
+	case SummaryRequestsFewer:
+		return wording.Fill(c.Clock.Fewer, "n", f.Count)
+	case SummaryRequestsBack:
+		return wording.Fill(c.Clock.Back, "time", c.Duration(time.Duration(f.LastedSeconds)*time.Second))
 	case SummaryEscalated, SummaryMemoryKill, SummaryCondition, SummaryDetector:
 		return f.now(c)
 	case SummaryOverdue:
@@ -84,7 +88,7 @@ func (f *SummaryFacts) Recovers() bool {
 		return false
 	}
 	switch f.Code {
-	case SummaryRiskCleared, SummaryConditionCleared, SummaryDetectorCleared, SummaryGroupRecovered, SummaryAgentBack, SummaryTelemetryBack:
+	case SummaryRiskCleared, SummaryConditionCleared, SummaryDetectorCleared, SummaryGroupRecovered, SummaryAgentBack, SummaryTelemetryBack, SummaryRequestsBack:
 		return true
 	case SummaryMemoryEnd:
 		return f.MemoryEnd.Reason != aiops.MemoryNoData

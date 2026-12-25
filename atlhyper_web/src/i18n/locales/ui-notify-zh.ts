@@ -203,6 +203,7 @@ export const notifyZh = {
     telemetry_gap: "监控数据断了（{cluster}）",
     clock_off: "集群时钟不对（{cluster}）",
     traces_sampled: "链路数据只剩一部分（{cluster}）",
+    requests_fewer: "几个服务的请求一起少了（{cluster}）",
     probe_unreachable: "{host} 从外面打不开",
     cert_expiring: "{host} 的证书快到期",
     k8s_event: "{kind} {resource} {reason}",

@@ -38,6 +38,8 @@ type entryReading struct {
 type sampled struct {
 	since time.Time
 	share float64
+	// unsure 没有入口可对：分不清是改了采样，还是真的没人访问了。各服务照常判、照常开事件，只是通知合成一条
+	unsure bool
 }
 
 // samplingTrack 看链路采了几成用的
@@ -114,7 +116,8 @@ func (c *clusterTrack) watchSampling(r Round) {
 			since, share, together = at, shares[n/2], n
 		}
 	}
-	if together < sampledTogether && (together < 2 || 2*together < c.judged) || !c.entriesDisagree(r, since, share) {
+	found, contradicted := c.entriesDisagree(r, since, share)
+	if together < sampledTogether && (together < 2 || 2*together < c.judged) || contradicted {
 		if c.sampled != nil && len(fewer) == 0 {
 			c.sampled = nil
 		}
@@ -124,16 +127,29 @@ func (c *clusterTrack) watchSampling(r Round) {
 		c.seemsFrom = r.At
 	}
 	c.seemsLately = r.At
+	if c.sampled == nil && !found && c.reportedFewer(fewer, share) < 2 {
+		return // 没有入口可对：上游坏了带得下游一起少的不会一个个报，也就没有几条可合
+	}
 	if c.sampled == nil && r.At.Sub(c.seemsFrom) >= sampledFor {
 		c.sampled = &sampled{since: since}
 	}
 	if c.sampled != nil {
-		c.sampled.share = share
+		c.sampled.share, c.sampled.unsure = share, !found && (c.sampled.unsure || c.sampled.share == 0)
 	}
 }
 
-// entriesDisagree 入口的请求没少，它后面那个服务数到的却只剩 share：至少有一处这样，并且没有一处相反
-func (c *clusterTrack) entriesDisagree(r Round, since time.Time, share float64) (found bool) {
+// reportedFewer 这几个服务里，各自已经报了「请求少了」、剩下的比例又差不多的有几个
+func (c *clusterTrack) reportedFewer(fewer []*track, share float64) (n int) {
+	for _, tr := range fewer {
+		if e := tr.kinds[KindRequests].open(); e != nil && e.told && !e.explained && tr.loss.nearShare(share) {
+			n++
+		}
+	}
+	return n
+}
+
+// entriesDisagree 入口的请求没少，它后面那个服务数到的却只剩 share：found 至少有一处这样；contradicted 有一处相反
+func (c *clusterTrack) entriesDisagree(r Round, since time.Time, share float64) (found, contradicted bool) {
 	for _, call := range r.Around.Calls {
 		tr := c.byEntity(call.To)
 		if tr == nil || !tr.canTell && tr.loss == nil || aiops.ExtractEntityType(call.From) != "ingress" { // 请求太少、说不出少没少的服务不算
@@ -144,27 +160,27 @@ func (c *clusterTrack) entriesDisagree(r Round, since time.Time, share float64) 
 			continue
 		}
 		if fewer := tr.loss != nil && tr.loss.nearShare(share); !unchanged || !fewer {
-			return false
+			return false, true
 		}
 		found = true
 	}
-	return found
+	return found, false
 }
 
 // bySampling 这个服务的请求少了，是因为链路只采了一部分
 func (c *clusterTrack) bySampling(tr *track) bool {
-	return c.sampled != nil && tr.loss != nil && !tr.loss.none && !tr.loss.from.Before(c.sampled.since.Add(-startedTogether)) && tr.loss.nearShare(c.sampled.share)
+	return c.sampled != nil && !c.sampled.unsure && tr.loss != nil && !tr.loss.none && !tr.loss.from.Before(c.sampled.since.Add(-startedTogether)) && tr.loss.nearShare(c.sampled.share)
 }
 
-// TracesKept 链路数据只剩平时的几成（0–1）、从什么时候起；没有这回事时 ok 为假
-func (t *Tracker) TracesKept(clusterID string) (share float64, since time.Time, ok bool) {
+// TracesKept 链路数据只剩平时的几成；没有这回事时 ok 为假
+func (t *Tracker) TracesKept(clusterID string) (kept aiops.TracesKept, ok bool) {
 	if t == nil {
-		return 0, time.Time{}, false
+		return kept, false
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if c := t.clusters[clusterID]; c != nil && c.sampled != nil {
-		return c.sampled.share, c.sampled.since, true
+		return aiops.TracesKept{Share: c.sampled.share, Since: c.sampled.since, Unsure: c.sampled.unsure}, true
 	}
-	return 0, time.Time{}, false
+	return kept, false
 }

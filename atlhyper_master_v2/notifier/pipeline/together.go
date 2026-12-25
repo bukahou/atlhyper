@@ -162,3 +162,17 @@ func noteTogether(a *alert.Alert, recovered, left []string) {
 	facts.Together, facts.Left = len(recovered), left
 	a.Say(facts)
 }
+
+// saidWithOthers 请求少到只剩一部分的这一个服务，与同一刻一起少的另外几个合在「请求都只剩几成」那一条里说；一个请求都没有的照样自己说
+func (p *AlertPipeline) saidWithOthers(state *alertState) bool {
+	facts, together := state.alert.SummaryFacts, p.alerts[alert.SamplingFingerprint(state.alert.ClusterID)]
+	if facts == nil || facts.Problem == nil || facts.Problem.Signal != aiops.SignalRequestDrop || facts.Problem.Reason != aiops.ReasonFewRequests || state.announced() {
+		return false
+	}
+	said := together != nil && together.alert.Status == alert.StatusFiring && together.alert.SummaryFacts != nil && together.alert.SummaryFacts.Code == alert.SummaryRequestsFewer &&
+		p.spokenFor(together) && p.reaches(together, state) && state.alert.StartsAt.Sub(together.alert.StartsAt).Abs() < aiops.RootLongBefore
+	if said {
+		state.rootCovered = true // 那一条收掉之后也不补发
+	}
+	return said
+}

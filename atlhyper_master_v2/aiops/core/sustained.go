@@ -47,8 +47,8 @@ func (e *engine) observeSustained(clusterID string, snap *cluster.ClusterSnapsho
 	return found
 }
 
-// TracesKept 这个集群的链路只剩平时的几成（采样改了）、从什么时候起；没有这回事时 ok 为假。满足 notifier/source.TraceShareReader
-func (e *engine) TracesKept(clusterID string) (share float64, since time.Time, ok bool) {
+// TracesKept 这个集群的链路只剩平时的几成；没有这回事时 ok 为假。满足 notifier/source.TraceShareReader
+func (e *engine) TracesKept(clusterID string) (aiops.TracesKept, bool) {
 	return e.sustained.TracesKept(clusterID)
 }
 

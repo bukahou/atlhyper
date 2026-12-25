@@ -1,6 +1,7 @@
 package source
 
 import (
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"context"
 	"testing"
 	"time"
@@ -72,17 +73,20 @@ func TestDataNoteSource_Clock(t *testing.T) {
 	}
 }
 
-type fakeTraceShare float64
-
-func (f fakeTraceShare) TracesKept(string) (float64, time.Time, bool) {
-	return float64(f), sourceNow.Add(-10 * time.Minute), f > 0
+type fakeTraceShare struct {
+	share  float64
+	unsure bool
 }
 
-// 链路只剩两成：说一次；采回来了收掉，不说恢复
+func (f fakeTraceShare) TracesKept(string) (aiops.TracesKept, bool) {
+	return aiops.TracesKept{Share: f.share, Since: sourceNow.Add(-10 * time.Minute), Unsure: f.unsure}, f.share > 0
+}
+
+// 链路只剩两成：说一次；采回来了收掉，不说恢复。分不清是采样改了还是没人访问的，换一种说法，好了也说一声
 func TestDataNoteSource_Sampling(t *testing.T) {
-	check := func(share float64, last *database.NotifyAlert) []alert.Alert {
+	check := func(share float64, last *database.NotifyAlert, unsure ...bool) []alert.Alert {
 		submitted := &fakeSubmitter{}
-		NewDataNoteSource(&fakeAgents{agents: []agentmodel.AgentInfo{{ClusterID: "prod"}}}, nil, fakeTraceShare(share), oneAlert{last}, submitted, DataNoteConfig{Now: func() time.Time { return sourceNow }}).check()
+		NewDataNoteSource(&fakeAgents{agents: []agentmodel.AgentInfo{{ClusterID: "prod"}}}, nil, fakeTraceShare{share, len(unsure) > 0}, oneAlert{last}, submitted, DataNoteConfig{Now: func() time.Time { return sourceNow }}).check()
 		return submitted.alerts
 	}
 	got := check(0.21, nil)
@@ -95,5 +99,12 @@ func TestDataNoteSource_Sampling(t *testing.T) {
 	}
 	if back := check(0, firing); len(back) != 1 || back[0].Status != alert.StatusResolved || !back[0].Quiet {
 		t.Errorf("采回来了：得 %+v", back)
+	}
+	if got := check(0.21, nil, true); len(got) != 1 || got[0].SummaryFacts.Code != alert.SummaryRequestsFewer || got[0].Title != "几个服务的请求一起少了" {
+		t.Errorf("分不清的：得 %+v", got)
+	}
+	firing.SummaryFacts = (&alert.SummaryFacts{Code: alert.SummaryRequestsFewer, Count: 21}).JSON()
+	if back := check(0, firing); len(back) != 1 || back[0].Quiet || back[0].SummaryFacts.Code != alert.SummaryRequestsBack {
+		t.Errorf("分不清的又回来了要说一声：得 %+v", back)
 	}
 }

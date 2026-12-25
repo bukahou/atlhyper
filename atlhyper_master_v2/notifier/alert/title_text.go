@@ -30,6 +30,8 @@ func (a *Alert) TitleText(c *wording.Copy) string {
 		return c.Clock.Title
 	case TitleTracesSampled:
 		return c.Clock.SampledTitle
+	case TitleRequestsFewer:
+		return c.Clock.FewerTitle
 	case TitleProbeUnreachable:
 		return wording.Fill(t.ProbeUnreachable, "host", p["host"])
 	case TitleCertExpiring:

@@ -84,7 +84,7 @@ func (p *AlertPipeline) updateHold(state *alertState, current *settings, now tim
 		suppressedBy = SuppressedByMaintenanceWindow
 	case p.heldByRoot(state):
 		suppressedBy = SuppressedByRootIncident
-	case p.heldByGroup(state):
+	case p.heldByGroup(state) || p.saidWithOthers(state):
 		suppressedBy = SuppressedByCoGroup
 	case p.coveredByRoot(state):
 		suppressedBy = SuppressedByRootCovered

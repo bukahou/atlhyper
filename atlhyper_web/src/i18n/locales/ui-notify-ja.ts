@@ -199,6 +199,7 @@ export const notifyJa: typeof notifyZh = {
     telemetry_gap: "監視データが途絶（{cluster}）",
     clock_off: "クラスターの時計のずれ（{cluster}）",
     traces_sampled: "トレースが一部しか届いていません（{cluster}）",
+    requests_fewer: "複数のサービスで同時にリクエスト減（{cluster}）",
     probe_unreachable: "{host} に外部から接続できません",
     cert_expiring: "{host} の証明書の期限が近づいています",
     k8s_event: "{kind} {resource} {reason}",

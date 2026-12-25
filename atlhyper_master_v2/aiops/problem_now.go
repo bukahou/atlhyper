@@ -3,6 +3,8 @@
 package aiops
 
 import (
+	"time"
+
 	"AtlHyper/atlhyper_master_v2/wording"
 )
 
@@ -129,4 +131,12 @@ func (u *WorseThanUsual) UsualIn(c *wording.Copy) string {
 		return ""
 	}
 	return u.usualWords(c)
+}
+
+// TracesKept 一个集群的链路只剩平时的几成
+type TracesKept struct {
+	Share float64 // 0–1
+	Since time.Time
+	// Unsure 没有入口可对：可能是改成了只采一部分，也可能是真的没人访问了
+	Unsure bool
 }

@@ -43,6 +43,9 @@ const (
 	SummaryClockAhead  SummaryCode = "clock_ahead"
 	// SummaryTracesSampled 链路只剩平时的百分之 Count
 	SummaryTracesSampled SummaryCode = "traces_sampled"
+	// SummaryRequestsFewer 好几个服务的请求同一刻只剩平时的百分之 Count，没有入口可对：分不清是采样改了还是真的没人访问
+	SummaryRequestsFewer SummaryCode = "requests_fewer"
+	SummaryRequestsBack  SummaryCode = "requests_back"
 
 	SummaryRaw SummaryCode = "raw" // 本来就是原文：Raw
 
