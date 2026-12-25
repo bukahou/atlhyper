@@ -61,7 +61,7 @@ export const servicesZh = {
   },
   detail: {
     abnormal: {
-      none: "现在没有不正常的指标。",
+      none: "和它最近平时的样子比，没有不正常的指标。",
       title: "不正常的指标",
       aside: "与它平时（基线）比",
       line: "现在 {now}，平时 {usual}",
@@ -93,10 +93,12 @@ export const servicesZh = {
     tabs: { overview: "概览", operations: "接口", runtime: "运行时", profiles: "剖析", events: "K8s 事件", config: "配置" },
     releases: {
       title: "发布前后",
-      aside: "图上的竖线是发布，点一下看那一次；比的是发布前后各 {m} 分钟",
+      aside: "图上的竖线是发布（×N 是挤在一起的 N 次），点一下看；比的是发布前后各 {m} 分钟",
       none: "这段时间没有发布。",
       noWorkload: "认不出这个服务背后的工作负载，标不出发布。",
       mark: "{at} 发布（点一下看前后对比）",
+      marks: "{n} 次发布，最近一次 {at}（点一下，一次次看前后对比）",
+      marksText: "{n} 次发布",
       before: "发布前 {m} 分钟",
       after: "发布后 {m} 分钟",
       afterPartial: "发布后（到现在只有 {m} 分钟）",
@@ -127,6 +129,7 @@ export const servicesZh = {
       target: "目标 {ms}",
       empty: "这段时间没有数据。",
       step: "每点 {step}",
+      overall: "整段时间",
       p99Band: "P99 平时的范围",
     },
     calls: {

@@ -53,7 +53,7 @@ export const servicesJa: typeof servicesZh = {
   },
   detail: {
     abnormal: {
-      none: "現在、異常な指標はありません。",
+      none: "最近の普段の様子と比べて、異常な指標はありません。",
       title: "異常な指標",
       aside: "普段（ベースライン）との比較",
       line: "現在 {now}、普段 {usual}",
@@ -85,10 +85,12 @@ export const servicesJa: typeof servicesZh = {
     tabs: { overview: "概要", operations: "エンドポイント", runtime: "ランタイム", profiles: "プロファイル", events: "K8s イベント", config: "設定" },
     releases: {
       title: "リリース前後",
-      aside: "グラフの縦線がリリース。クリックでその回を表示。リリース前後それぞれ {m} 分を比較",
+      aside: "グラフの縦線がリリース（×N は近接した N 回）。クリックでその回を表示。リリース前後それぞれ {m} 分を比較",
       none: "この期間にリリースはありません。",
       noWorkload: "このサービスのワークロードを特定できないため、リリースを表示できません。",
       mark: "{at} のリリース（クリックで前後を比較）",
+      marks: "リリース {n} 回、直近は {at}（クリックするたびに 1 回ずつ前後を比較）",
+      marksText: "リリース {n} 回",
       before: "リリース前 {m} 分",
       after: "リリース後 {m} 分",
       afterPartial: "リリース後（現在まで {m} 分のみ）",
@@ -119,6 +121,7 @@ export const servicesJa: typeof servicesZh = {
       target: "目標 {ms}",
       empty: "この期間のデータはありません。",
       step: "1 点 {step}",
+      overall: "期間全体",
       p99Band: "P99 の普段の範囲",
     },
     calls: {

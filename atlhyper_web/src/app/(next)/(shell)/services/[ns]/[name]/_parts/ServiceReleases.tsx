@@ -3,7 +3,7 @@
 /**
  * 概览的三张图 + 发布：图上的竖线是这个服务（背后的工作负载）的发布，点一下在下面的卡片里看那一次换了什么、
  * 前后各一段时间的请求数、错误率、P95、P99（后端按时间窗算好），以及发布后变没变坏（后端按这个服务平时的范围判，样本不够时只给数）。
- * 发布与对比与详情同一个时间窗；默认选最新的一次。
+ * 发布与对比与详情同一个时间窗；默认选最新的一次。时刻先列最近几次，其余收着；图上挤在一起的合成一条。
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -18,12 +18,16 @@ import { useNow } from "@/ui/hooks/useNow";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { Chip } from "@/ui/primitives/basic";
 import { Card, CardBody } from "@/ui/primitives/layout";
+import { useFirstRows } from "@/ui/primitives/MoreRows";
 import { Table } from "@/ui/primitives/table";
 import { singleRow } from "@/ui/resources/change-text";
 import { ChangeRow } from "@/ui/resources/ChangeRow";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { releaseVerdictText } from "@/ui/services/release-verdict";
 import { ServiceCharts } from "./ServiceCharts";
+
+/** 发布时刻先列最近几次 */
+const RELEASES_SHOWN = 5;
 
 export function ServiceChartsWithReleases({ detail: v }: { detail: ServiceDetailView }) {
   const { t } = useI18n();
@@ -41,9 +45,13 @@ export function ServiceChartsWithReleases({ detail: v }: { detail: ServiceDetail
     on: x === selected,
     onSelect: () => setPicked(x.change.id),
   }));
+  const mergedMark = (n: number, latest: { t: number }) => ({ label: fill(r.marks, { n, at: shortDateTime(new Date(latest.t).toISOString(), now) }), text: fill(r.marksText, { n }) });
+  const times = useFirstRows(releases, RELEASES_SHOWN);
+  // 在图上点了收着的那几次时，把它也列出来
+  const chips = selected && !times.shown.includes(selected) ? [...times.shown, selected] : times.shown;
   return (
     <>
-      <ServiceCharts series={v.series} latencyTarget={v.latencyTarget} marks={marks} />
+      <ServiceCharts detail={v} marks={marks} mergedMark={mergedMark} />
       {query.data?.releases.length === 0 ? (
         <p className="c12 sm mut2">{query.data.workload === "" ? r.noWorkload : r.none}</p>
       ) : (
@@ -53,12 +61,13 @@ export function ServiceChartsWithReleases({ detail: v }: { detail: ServiceDetail
               {(d) => (
                 <div className="stack">
                   <div className="row wrap">
-                    {d.releases.map((x) => (
+                    {chips.map((x) => (
                       <Chip key={x.change.id} on={x === selected} onClick={() => setPicked(x.change.id)}>
                         {shortDateTime(x.at, now)}
                       </Chip>
                     ))}
                   </div>
+                  {times.more}
                   {selected && <ReleaseDetail release={selected} side={d.sideMinutes} limits={{ minutes: d.verdictMinMinutes, requests: d.verdictMinRequests }} now={now} />}
                 </div>
               )}

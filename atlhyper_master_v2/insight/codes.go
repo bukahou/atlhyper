@@ -103,6 +103,14 @@ const (
 	CodeServiceOK       = "service.ok"       // {p95Ms}
 	CodeServiceUnknown  = "service.unknown"  // {p95Ms}
 	CodeServiceUntraced = "service.untraced" // 没有链路数据
+	// CodeServiceOpenIncident {p95Ms, errorPct}：源头落在它身上的事件还没好，眼下的风险分却不高
+	CodeServiceOpenIncident = "service.open_incident"
+	// 最近一次发布之后（与发布卡片同一个判断）：还坏着的做标题，已经回来的、没查到的补在后面
+	CodeServiceReleaseSlower      = "service.release_slower"       // {at, minutes, metric, beforeMs, afterMs}：metric 是 P95 / P99，minutes 是前后各比几分钟
+	CodeServiceReleaseSlowerUsual = "service.release_slower_usual" // {at, afterMs, usualMs}：发布前没有请求可比，拿平时的上沿说（P99）
+	CodeServiceReleaseErrors      = "service.release_errors"       // {at, afterPct, usualPct}
+	CodeServiceReleaseRecovered   = "service.release_recovered"    // {at}：那次发布后变坏过，现在回到平时的范围了
+	CodeServiceReleaseUnread      = "service.release_unread"       // {}：最近一次发布之后有没有变坏，这次没查到
 	// CodeServiceNoRequests 有链路数据，但这段时间没有请求
 	CodeServiceNoRequests = "service.no_requests"
 	// CodeServiceEnvRequired {count}：几个环境里都有数据、没说看哪个，不合在一起算
@@ -455,7 +463,7 @@ func AllCodes() []string {
 		CodeResourceJobSlow, CodeResourceJobNearIncident, CodeResourceCronJobOK, CodeResourceCronJobLastFailed, CodeResourceCronJobSuspended, CodeResourceStatus, CodeResourceMemoryLimit,
 		CodeResourceLastExit, CodeResourceBadPod,
 		CodeServicesUnhealthy, CodeServicesOthersOK, CodeServicesOK, CodeServicesBusiest, CodeServicesSlowest,
-		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceNoRequests, CodeServiceEnvRequired, CodeServiceTimeIn, CodeServiceTimeInMinor, CodeServicePodsNotReady, CodeServiceSlowestOp,
+		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceOpenIncident, CodeServiceReleaseSlower, CodeServiceReleaseSlowerUsual, CodeServiceReleaseErrors, CodeServiceReleaseRecovered, CodeServiceReleaseUnread, CodeServiceNoRequests, CodeServiceEnvRequired, CodeServiceTimeIn, CodeServiceTimeInMinor, CodeServicePodsNotReady, CodeServiceSlowestOp,
 		CodeServiceVsUsual, CodeServiceCPUTight, CodeServiceMemoryTight, CodeServiceUsageOK, CodeServiceCPUOK, CodeServiceMemoryOK,
 		CodeMapTrouble, CodeMapOK, CodeMapCallsFailing, CodeMapEntriesOverTarget, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,

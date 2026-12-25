@@ -24728,6 +24728,12 @@ components:
       - service.ok
       - service.unknown
       - service.untraced
+      - service.open_incident
+      - service.release_slower
+      - service.release_slower_usual
+      - service.release_errors
+      - service.release_recovered
+      - service.release_unread
       - service.no_requests
       - service.env_required
       - service.time_in
