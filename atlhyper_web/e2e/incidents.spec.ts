@@ -71,6 +71,18 @@ test("反复出事的对象在「更多统计」里：同名的入口与工作�
   await expect(card.getByText(`${subjectType.deployment} · shop · `, { exact: false })).toHaveCount(1);
 });
 
+test("反复出现：数的是几个对象，一个对象一行，写几天里几次、怎么算的", async ({ page, app, t }) => {
+  const c = t.ui.incidentList;
+  await app.open(paths.incidents());
+  const chip = page.getByRole("button", { name: c.filters.repeated });
+  await expect(chip).toContainText(fill(c.objects, { n: 2 }));
+  await chip.click();
+  await app.settled();
+  await expect(page.getByText("30 天里 23 次，上一起", { exact: false })).toBeVisible();
+  await expect(page.getByText("30 天里 3 次，都在这一件里", { exact: false })).toBeVisible();
+  await expect(page.locator(".card-ft")).toContainText(fill(c.repeatedHint, { days: 30, n: 3, again: 7 }));
+});
+
 test("「怎么办」逐条：有方案等批准的排第一，点得到方案；序号和标题在同一行", async ({ page, app, t }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));
   const todo = page.locator(".g-todo");

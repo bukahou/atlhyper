@@ -54,6 +54,7 @@ export default function IncidentsPage() {
   const x = list.data;
   const shown = x?.incidents ?? [];
   const planned = filter === "all" && x && shown.length >= x.total ? { rows: x.plannedRepeats, days: x.repeatedDays, onOpen: () => pick(PLANNED) } : undefined;
+  const repeatedRule = fill(c.repeatedHint, { days: x?.repeatedDays ?? 30, n: x?.repeatedMin ?? 3, again: x?.repeatedAgainDays ?? 7 });
   const d = overview.data;
   const quiet = d?.lastResolvedAt ? durationLabel((now.getTime() - Date.parse(d.lastResolvedAt)) / 1000, s.duration) : "";
   const head = !d ? undefined : d.watchedSince && d.last7d === 0 && d.active === 0 ? fill(s.daily.emptySince, { at: shortDateTime(d.watchedSince, now) }) : d.active > 0 ? fill(c.live, { n: d.active }) : quiet ? fill(c.calm, { d: quiet }) : c.calmPlain;
@@ -63,13 +64,13 @@ export default function IncidentsPage() {
       <PageHeader className="c12" title={s.title} desc={head} />
       <BlockBoundary card="c12">{overview.isError && !d ? <div className="c12"><LoadFailed query={overview} line /></div> : <IncidentSummary data={d} />}</BlockBoundary>
       <UnverifiedPlans clusterId={clusterId} />
-      <IncidentFilters value={filter} counts={x?.counts} days={x?.repeatedDays ?? 30} min={x?.repeatedMin ?? 3} onPick={pick} />
+      <IncidentFilters value={filter} counts={x?.counts} repeatedRule={repeatedRule} onPick={pick} />
       {x?.causesHidden && shown.length > 0 && <p className="g-hidden c12"><NeedText need="ai.analyze" text={c.hidden} /></p>}
       <Card className="c12">
         <QueryBlock query={list} requireCluster isEmpty={() => shown.length === 0 && !planned?.rows.length} empty={onlyPlanned ? t.ui.expected.list.empty : s.table.empty} onClearFilters={filter !== "all" ? () => pick("all") : undefined}>
-          {() => <IncidentList incidents={shown} label={title} causesHidden={x?.causesHidden ?? false} planned={planned} />}
+          {() => <IncidentList incidents={shown} repeatedDays={x?.repeatedDays ?? 30} label={title} causesHidden={x?.causesHidden ?? false} planned={planned} />}
         </QueryBlock>
-        {x && <IncidentListFooter shown={shown.length} total={x.total} page={PAGE} busy={list.isFetching} onMore={() => setLimit((n) => n + PAGE)} />}
+        {x && <IncidentListFooter objects={filter === "repeated" ? repeatedRule : undefined} shown={shown.length} total={x.total} page={PAGE} busy={list.isFetching} onMore={() => setLimit((n) => n + PAGE)} />}
       </Card>
       <MoreStats clusterId={clusterId} tz={tz} overview={overview} />
     </main>

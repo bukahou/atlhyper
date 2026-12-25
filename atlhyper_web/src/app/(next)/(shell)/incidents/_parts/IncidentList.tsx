@@ -9,7 +9,7 @@ import { useState } from "react";
 import type { Incident } from "@/api/aiops";
 import type { PlannedRepeat } from "@/api/incident-list";
 import { useI18n } from "@/i18n/context";
-import { causeText, foldMembers, plannedRow, rowText, whenText } from "@/lib/incident/list-row";
+import { causeText, foldMembers, plannedRow, repeatText, rowText, whenText } from "@/lib/incident/list-row";
 import { useNow } from "@/ui/hooks/useNow";
 import { fill } from "@/ui/format/template";
 import { useWhatTexts } from "@/ui/incidents/useWhat";
@@ -19,13 +19,15 @@ import { paths } from "@/ui/paths";
 
 interface Props {
   incidents: Incident[];
+  /** 「反复出现」看多少天（行上带 repeat 时写） */
+  repeatedDays: number;
   label: string;
   causesHidden: boolean;
   /** 收成一行的计划内中断（只在「全部」里给） */
   planned?: { rows: PlannedRepeat[]; days: number; onOpen: () => void };
 }
 
-export function IncidentList({ incidents, label, causesHidden, planned }: Props) {
+export function IncidentList({ incidents, repeatedDays, label, causesHidden, planned }: Props) {
   const { t } = useI18n();
   const c = t.ui.incidentList;
   return (
@@ -33,13 +35,13 @@ export function IncidentList({ incidents, label, causesHidden, planned }: Props)
       <div role="row" className="g-ev hd">
         {[c.col.when, c.col.what, c.col.why, c.col.lasted, c.col.severity].map((h) => <span role="columnheader" key={h}>{h}</span>)}
       </div>
-      {incidents.map((x) => <IncidentRow key={x.id} x={x} causesHidden={causesHidden} />)}
+      {incidents.map((x) => <IncidentRow key={x.id} x={x} repeatedDays={repeatedDays} causesHidden={causesHidden} />)}
       {planned?.rows.map((p) => <PlannedRow key={p.incidentId} p={p} days={planned.days} onOpen={planned.onOpen} />)}
     </div>
   );
 }
 
-function IncidentRow({ x, causesHidden }: { x: Incident; causesHidden: boolean }) {
+function IncidentRow({ x, repeatedDays, causesHidden }: { x: Incident; repeatedDays: number; causesHidden: boolean }) {
   const { t } = useI18n();
   const c = t.ui.incidentList;
   const s = t.ui.incidents;
@@ -53,13 +55,14 @@ function IncidentRow({ x, causesHidden }: { x: Incident; causesHidden: boolean }
   const members = foldMembers(x, texts, c, s.duration);
   const lasted = durationLabel(x.activeSeconds, s.duration);
   const again = x.recurrence > 0 ? fill(c.again, { n: x.recurrence, at: whenText(x.lastActiveAt, now, c) }) : "";
+  const notes = [repeatText(x.repeat, repeatedDays, c, (iso) => whenText(iso, now, c)), ...row.notes, again].filter(Boolean);
   return (
     <>
       <div role="row" className={`g-ev${live && !plan ? " still" : ""}`}>
         <time role="cell" dateTime={x.startedAt}>{whenText(x.startedAt, now, c)}</time>
         <div role="cell" className="what">
           <UiLink href={paths.incident(x.id)} title={[s.subjectType[x.subjectType] ?? x.subjectType, x.subjectNamespace].filter(Boolean).join(" · ")}>{row.title}</UiLink>
-          {[...row.notes, again].filter(Boolean).length > 0 && <small>{[...row.notes, again].filter(Boolean).join(" · ")}</small>}
+          {notes.length > 0 && <small>{notes.join(" · ")}</small>}
           {live && !plan && <OwnerNote x={x} />}
           {x.plansToVerify > 0 && <small className="hot">{fill(s.plans.verify.shortCount, { n: x.plansToVerify })}</small>}
           {members.length > 0 && (

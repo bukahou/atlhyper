@@ -20,6 +20,8 @@ type IncidentCause struct {
 type IncidentRow struct {
 	*aiops.Incident
 	Cause *IncidentCause `json:"cause"`
+	// Repeat 只看反复出现的时：这个对象的这种事一共出过几次；别的时候不给
+	Repeat *aiops.IncidentRepeat `json:"repeat,omitempty"`
 }
 
 // WithoutText 看的人没有权限看结论：只留查到哪一步

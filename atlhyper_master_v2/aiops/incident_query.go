@@ -81,13 +81,11 @@ type IncidentQueryOpts struct {
 	Expected string
 	// ExcludeSubjectNamespaces 主体在这些命名空间里的事件不算（列表与总数都不算）：给 AI 的事件先去掉测试工具名单再分页、计数
 	ExcludeSubjectNamespaces []string
-	// Among 不为 nil 时只要这几起；RepeatedSince 不为零时只要反复出现的（同一个主体从那一刻起至少 RepeatedMin 起，或这一起自己好了又坏过 RepeatedMin-1 次）
-	Among         []string
-	RepeatedSince time.Time
-	RepeatedMin   int
+	// Among 不为 nil 时只要这几起
+	Among []string
 	// Unclear 只要查完了但没查清的（查询层据结论定 Among）
 	Unclear bool
-	// Repeated 只要反复出现的（查询层据规则定 RepeatedSince、RepeatedMin）
+	// Repeated 只要反复出现的，一个对象的一种事只给最近的一起（查询层据规则定 Among，见 RepeatedOf）
 	Repeated bool
 	// Described 每一起都要写得出「出了什么事」：没有存下的旧事件另读证据（只给一页页列出来的地方用）
 	Described bool
@@ -106,7 +104,7 @@ type IncidentCounts struct {
 	Resolved          int `json:"resolved"`
 	Unowned           int `json:"unowned"`
 	PostmortemPending int `json:"postmortemPending"`
-	// Unclear 查完了但没查清的；Repeated 反复出现的
+	// Unclear 查完了但没查清的（起）；Repeated 反复出现的对象有几个（不是几起）
 	Unclear  int `json:"unclear"`
 	Repeated int `json:"repeated"`
 	// Expected 计划内的中断有几起（上面各项都不含它们；转成正常故障的不算计划内）

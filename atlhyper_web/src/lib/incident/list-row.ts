@@ -103,3 +103,9 @@ export function plannedRow(p: PlannedRepeat, days: number, copy: ListCopy, u: Du
   const last = fill(p.objects > 1 ? c.lastObjects : c.last, { at: at(p.lastAt), n: p.objects });
   return { when: fill(c.times, { days, n: p.times }), title, note: [last, p.ongoing > 0 && fill(c.ongoing, { n: p.ongoing })].filter(Boolean).join(" · "), lasted: d && fill(c.each, { d }) };
 }
+
+/** 只看反复出现的时：这个对象的这种事一共几次、上一次是什么时候 */
+export function repeatText(repeat: Incident["repeat"], days: number, copy: ListCopy, when: (iso: string) => string): string {
+  if (!repeat) return "";
+  return fill(repeat.previousAt ? copy.repeat : copy.repeatOne, { days, n: repeat.times, at: repeat.previousAt ? when(repeat.previousAt) : "" });
+}

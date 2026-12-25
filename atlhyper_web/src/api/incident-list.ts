@@ -21,7 +21,7 @@ export interface IncidentListParams {
   postmortem?: "pending";
   /** unclear = 查完了但没查清的 */
   cause?: "unclear";
-  /** true = 反复出现的 */
+  /** true = 反复出现的，一个对象的一种事只给最近的一起（行上带 repeat） */
   repeated?: boolean;
   /** 计划内的中断：exclude 不列、only 只列、不给都列（转成正常故障的不算计划内） */
   expected?: "exclude" | "only";
@@ -34,7 +34,7 @@ export interface IncidentCounts {
   resolved: number;
   unowned: number;
   postmortemPending: number;
-  /** 查完了但没查清的、反复出现的；旧版主控不给 */
+  /** 查完了但没查清的有几起、反复出现的有几个对象；旧版主控不给 */
   unclear?: number;
   repeated?: number;
   /** 计划内的中断（不在上面几个数里）；旧版主控不给 */
@@ -48,10 +48,11 @@ export interface IncidentPage {
   counts?: IncidentCounts;
   /** 看的人没有权限看结论：各行的原因只有查到哪一步 */
   causesHidden: boolean;
-  /** 计划内的中断，同一个来源的收成一行；「反复出现」看多少天、至少几起。旧版主控不给 */
+  /** 计划内的中断，同一个来源的收成一行；「反复出现」看多少天、至少几次、最近多少天里又出过。旧版主控不给 */
   plannedRepeats: PlannedRepeat[];
   repeatedDays: number;
   repeatedMin: number;
+  repeatedAgainDays: number;
 }
 
 export type PlannedRepeat = components["schemas"]["PlannedRepeat"];
@@ -60,6 +61,6 @@ export async function getIncidentPage({ cluster, ...rest }: IncidentListParams, 
   const resp = (await get<Partial<Omit<IncidentPage, "incidents">> & { data: Incident[] }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
   return {
     incidents: listField(resp?.data), total: resp?.total ?? 0, counts: resp?.counts, causesHidden: resp?.causesHidden ?? false,
-    plannedRepeats: resp?.plannedRepeats ?? [], repeatedDays: resp?.repeatedDays ?? 30, repeatedMin: resp?.repeatedMin ?? 3,
+    plannedRepeats: resp?.plannedRepeats ?? [], repeatedDays: resp?.repeatedDays ?? 30, repeatedMin: resp?.repeatedMin ?? 3, repeatedAgainDays: resp?.repeatedAgainDays ?? 7,
   };
 }

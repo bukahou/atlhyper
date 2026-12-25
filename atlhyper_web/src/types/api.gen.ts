@@ -4724,6 +4724,13 @@ export interface components {
         AIOpsIncident: {
             /** @description 为什么（只在事件列表里给）；看的人没有权限看结论时只有查到哪一步 */
             cause?: components["schemas"]["IncidentCause"] | null;
+            /** @description 这个对象的这种事最近 repeatedDays 天一共出过几次（只在 repeated=true 时给） */
+            repeat?: {
+                /** @description 各起，加上一起里自己好了又坏过的 */
+                times: number;
+                /** @description 上一起什么时候开始的；都在同一起里时为 null */
+                previousAt: string | null;
+            };
             /** @description 出了什么事：标题与列表照它写，与通知同一句；什么都没记下的旧事件为 null */
             what: components["schemas"]["IncidentWhat"] | null;
             id: string;
@@ -5012,7 +5019,7 @@ export interface components {
         AIOpsIncidentCounts: {
             /** @description 查完了但没查清的（含只查清了直接原因的） */
             unclear: number;
-            /** @description 反复出现的 */
+            /** @description 反复出现的对象有几个（同一个对象的两种事算两个；不是几起） */
             repeated: number;
             /** @description 计划内的中断有几起 */
             expected: number;
@@ -18396,7 +18403,7 @@ export interface operations {
                 expected?: "exclude" | "only" | "all";
                 /** @description unclear = 查完了但没查清（含只查清了直接原因的） */
                 cause?: "unclear";
-                /** @description true = 只要反复出现的（规则见 repeatedDays、repeatedMin） */
+                /** @description true = 只要反复出现的，一个对象的一种事只给最近的一起（规则见 repeatedDays、repeatedMin、repeatedAgainDays） */
                 repeated?: "true" | "false";
                 from?: string;
                 to?: string;
@@ -18425,8 +18432,10 @@ export interface operations {
                         plannedRepeats: components["schemas"]["PlannedRepeat"][];
                         /** @description 「反复出现」看多少天 */
                         repeatedDays: number;
-                        /** @description 「反复出现」是至少几起 */
+                        /** @description 「反复出现」是同一个对象的同一种事至少几次（一起里自己好了又坏过的也算次数，计划内的不算） */
                         repeatedMin: number;
+                        /** @description 「反复出现」还要最近这么多天里又出过 */
+                        repeatedAgainDays: number;
                         counts: components["schemas"]["AIOpsIncidentCounts"];
                     };
                 };
