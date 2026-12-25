@@ -65,7 +65,7 @@ func overlaySustained(subjectRisks map[string]*aiops.SubjectRisk, subjects map[s
 		}
 		usual := f.Usual
 		raiseSubject(subjectRisks, key, raised{risk: f.Risk, confirmed: min(f.Risk, sustainedOpensAt), since: f.Since, held: f.Held,
-			signal: aiops.RiskSignal{Metric: f.Kind.Metric(), Score: f.Risk, Detail: f.Detail, ModelDetail: f.ModelDetail, Reason: f.Reason, Usual: &usual}})
+			signal: aiops.RiskSignal{Metric: f.Kind.Metric(), Score: f.Risk, Detail: f.Detail, ModelDetail: f.ModelDetail, Reason: f.Reason, Usual: &usual, OwnFault: f.OwnFault}})
 	}
 }
 

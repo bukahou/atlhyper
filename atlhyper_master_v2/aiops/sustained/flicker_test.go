@@ -33,6 +33,13 @@ func TestAround_LongBrokenCalleeDoesNotExplain(t *testing.T) {
 	want(t, "只有被调用的坏了", w.pass(40*time.Minute), "map[orders:[0]]")
 	w.fails["front"] = 0.06
 	want(t, "四十分钟之后调用方也坏了", w.pass(20*time.Minute), "map[front:[0] orders:[0]]")
+	own := map[string]bool{}
+	for _, f := range w.found {
+		own[f.Entity] = f.OwnFault
+	}
+	if !own[keyOf("front")] || own[keyOf("orders")] {
+		t.Errorf("后来的那个是自己坏的，早坏的那个不标：%v", own)
+	}
 }
 
 // 被调用的一点点变慢，一个多小时里慢到十倍；调用方平时就慢，过了很久才过线：仍是被调用的带的

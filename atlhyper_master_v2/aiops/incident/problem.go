@@ -37,6 +37,12 @@ func ProblemOf(risk *aiops.SubjectRisk) *aiops.IncidentProblem {
 	if problem.Usual == nil && problem.Memory == nil {
 		problem.Level = levelOf(risk, problem.Signal)
 	}
+	problem.OwnFault = signalWith(risk, func(s aiops.RiskSignal) *aiops.WorseThanUsual {
+		if s.OwnFault && SignalOf(s.Metric) == problem.Signal {
+			return s.Usual
+		}
+		return nil
+	}) != nil
 	switch problem.Signal {
 	case aiops.SignalRolloutStuck:
 		problem.Rollout = signalWith(risk, func(s aiops.RiskSignal) *aiops.StuckRollout { return s.Rollout })

@@ -15,6 +15,7 @@ type episode struct {
 	held      bool
 	easing    bool // 在好转：没有新的坏的进来（easing.go），或已经回到线以下
 	explained bool // 是被调用的服务带的、请求挪走了等：不报
+	ownFault  bool // 被调用的早就坏着、没再变差，它后来才坏：是它自己的事
 	told      bool // 报过了
 	last      verdict
 	worst     float64 // 比平时多出来最多的时候多了多少（verdict.extra）

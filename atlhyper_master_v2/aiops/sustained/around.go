@@ -179,7 +179,8 @@ func (below *episode) brokenAlready(e *episode) bool {
 }
 
 func (c *clusterTrack) fromCallee(tr *track, e *episode, kind Kind, r Round, belowOf func(*track, Kind) *episode) bool {
-	sum := 0.0
+	sum, long := 0.0, false
+	defer func() { e.ownFault = long && sum == 0 }() // 还有别的刚坏的被调用方掺在里面，就不说是它自己坏的
 	for _, call := range r.Around.Calls {
 		if call.From != tr.entity || call.To == tr.entity {
 			continue
@@ -192,7 +193,11 @@ func (c *clusterTrack) fromCallee(tr *track, e *episode, kind Kind, r Round, bel
 			continue
 		}
 		below := belowOf(callee, kind)
-		if !below.explains(e, r.At) || below.brokenAlready(e) || !below.last.ok {
+		if !below.explains(e, r.At) || !below.last.ok {
+			continue
+		}
+		if below.brokenAlready(e) {
+			long = true
 			continue
 		}
 		sum += max(below.last.extra, below.worst) * cmp.Or(call.PerRequest, 1)

@@ -15,5 +15,8 @@ func linkedRootText(c *wording.Copy, a *alert.Alert) string {
 	if root == "" || a.Status == alert.StatusResolved {
 		return ""
 	}
+	if facts := a.SummaryFacts; facts != nil && facts.Problem != nil && facts.Problem.OwnFault {
+		return wording.Fill(c.Now.NotFrom, "root", root)
+	}
 	return wording.Fill(c.Message.LinkedRoot, "root", root)
 }

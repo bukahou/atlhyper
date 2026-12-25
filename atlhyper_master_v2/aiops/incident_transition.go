@@ -154,6 +154,8 @@ type IncidentProblem struct {
 	Level *SignalLevel `json:",omitempty"`
 	// LogServices 集群错误日志主要来自哪几个服务（条数从多到少，最多 3 个）；别的问题为 nil
 	LogServices []string `json:",omitempty"`
+	// OwnFault 它调用的服务早就坏着，它后来才自己坏的：归在那一处下面也单独说一声
+	OwnFault bool `json:",omitempty"`
 }
 
 // DetectorTrigger 一项自带检测这一次的判断（通知与时间线用）

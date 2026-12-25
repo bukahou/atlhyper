@@ -27,6 +27,21 @@ const RootCoverPolicy = "归在源头事件下面的受影响事件不单独发�
 // coveringRoot 替它说的是哪一条告警：它归到的源头；源头说的时候它还没坏成现在这样（tellsFor）时换成与它前后脚坏的那个上游，
 // 都不能替它说时为空。只到警告的反复照旧算在源头里
 func (p *AlertPipeline) coveringRoot(state *alertState, link linkUpdate) string {
+	covering := p.linkedTeller(state, link)
+	if covering != "" && p.brokeOnItsOwn(state, link) {
+		return ""
+	}
+	return covering
+}
+
+// brokeOnItsOwn 归在源头下面，但源头早坏了一刻钟以上，检测看出它是后来自己坏的：单独说一次，写明不是源头带的
+func (p *AlertPipeline) brokeOnItsOwn(state *alertState, link linkUpdate) bool {
+	facts, root := state.alert.SummaryFacts, p.alerts[link.root]
+	return facts != nil && facts.Problem != nil && facts.Problem.OwnFault && root != nil && state.alert.StartsAt.Sub(root.alert.StartsAt) >= aiops.RootLongBefore
+}
+
+// linkedTeller 归在源头下面的照平常的规矩由谁替它说，见 coveringRoot
+func (p *AlertPipeline) linkedTeller(state *alertState, link linkUpdate) string {
 	root := p.alerts[link.root]
 	if root == nil || state.alert.Kind == alert.KindFlapping && p.reaches(root, state) || p.coveredBy(root, state) {
 		return link.root

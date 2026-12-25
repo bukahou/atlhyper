@@ -35,6 +35,7 @@ type NowCopy struct {
 	MemoryLook       string
 	Unknown          string            // {overdue}
 	Planned          map[string]string // 原来算哪一种计划内：{label}，后面接为什么转成故障
+	NotFrom          string            // {root}：归在它下面，但不是它带的
 	NoOwnSignal      string            // 自己没有异常，是依赖的对象带的
 
 	Recovered     string // {span}
@@ -85,6 +86,7 @@ var zhNow = NowCopy{
 	MemoryLook:       "先看它的内存曲线：一路涨上去的多半是漏，突然冲高的看那一刻在处理什么",
 	Unknown:          "读不到数据，不知道好没好；{overdue}",
 	NoOwnSignal:      "它自己没有异常，是它依赖的对象出了问题",
+	NotFrom:          "它自己又坏了，不是 {root} 带的",
 	Planned:          map[string]string{"window": "维护时段「{label}」", "cordon": "节点 {label} 封锁下线", "rollout": "发布 {label}"},
 
 	Recovered:     "一共坏了 {span}",
@@ -135,6 +137,7 @@ var jaNow = NowCopy{
 	MemoryLook:       "まずメモリの推移を確認してください：上がり続けていればリークの可能性が高く、急に跳ね上がっていればその時点の処理を調べます",
 	Unknown:          "データを読めず、直ったか分かりません。{overdue}",
 	NoOwnSignal:      "この対象自体に異常はなく、依存先に問題があります",
+	NotFrom:          "別の問題です。{root} が原因ではありません",
 	Planned:          map[string]string{"window": "メンテナンス時間帯「{label}」", "cordon": "ノード {label} の計画停止", "rollout": "{label} のリリース"},
 
 	Recovered:     "合計 {span}続きました",
@@ -185,6 +188,7 @@ var enNow = NowCopy{
 	MemoryLook:       "Look at its memory curve first: a steady climb is usually a leak; after a sudden spike, check what it was handling at that moment",
 	Unknown:          "No data, so it’s unclear whether it is fixed; {overdue}",
 	NoOwnSignal:      "Nothing wrong with the object itself; something it depends on has a problem",
+	NotFrom:          "a separate problem, not caused by {root}",
 	Planned:          map[string]string{"window": "the maintenance window “{label}”", "cordon": "maintenance on node {label}", "rollout": "the release of {label}"},
 
 	Recovered:     "after {span}",
