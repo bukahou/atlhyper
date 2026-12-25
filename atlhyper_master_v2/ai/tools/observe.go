@@ -35,8 +35,10 @@ const sincePattern = `^[1-9][0-9]*(m|h)$`
 type queryTracesParams struct {
 	TraceID       string  `json:"trace_id,omitempty" jsonschema:"打开这一条链路看里面每一段花了多久（编号取自链路列表、错误样例、日志的 traceId）；给了它时别的条件都不看"`
 	Service       string  `json:"service,omitempty" jsonschema:"服务名"`
+	Namespace     string  `json:"namespace,omitempty"`
 	Environment   string  `json:"environment,omitempty"`
 	Operation     string  `json:"operation,omitempty" jsonschema:"操作名，如 GET /api/v1/users"`
+	Breakdown     string  `json:"breakdown,omitempty" jsonschema:"不列链路、按属性数个数：callers = 谁在请求它；slow = 慢请求差在哪；failed = 失败请求差在哪"`
 	MinDurationMs float64 `json:"min_duration_ms,omitempty" jsonschema:"最小耗时（毫秒），找慢请求用"`
 	Sort          string  `json:"sort,omitempty" jsonschema:"newest = 最近的在前（不填为它）；slowest = 最慢的在前，找偶尔很慢的那几次用"`
 	StatusCode    string  `json:"status_code,omitempty" jsonschema:"某一个 HTTP 状态码，如 503"`
@@ -74,7 +76,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 			Name: "query_traces",
 			Refs: func(p queryTracesParams) []toolkit.Ref { return serviceRef(p.Service) },
 			Description: fmt.Sprintf("查询 APM 分布式链路：可按服务、操作、耗时、状态码（某一个码或一类，如 5xx）过滤，返回链路摘要（耗时、Span 数、错误信息），最多 %d 条。"+
-				"服务之间的调用、慢请求、报错的请求用它查。时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。"+openTraceDescription,
+				"服务之间的调用、慢请求、报错的请求用它查。时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。"+openTraceDescription+breakdownDescription,
 				maxTraces, spanText(maxAbsoluteSpan), spanText(absoluteRetention), maxTraceSegments),
 			Permission:  toolkit.PermTracesRead,
 			Sensitivity: toolkit.S1Content,
@@ -83,6 +85,8 @@ func observeTools(d Deps) []*toolkit.Tool {
 				since(s)
 				s.Properties["status_class"].Enum = statusClasses
 				s.Properties["sort"].Enum = []any{traceSortNewest, traceSortSlowest}
+				s.Properties["breakdown"].Enum = []any{breakdownCallers, breakdownSlow, breakdownFailed}
+				namespaceProp(s)
 				environmentProp(s)
 			},
 			Handler: func(ctx context.Context, clusterID string, p queryTracesParams) (string, error) {
@@ -93,10 +97,13 @@ func observeTools(d Deps) []*toolkit.Tool {
 				if err != nil {
 					return "", err
 				}
+				if p.Breakdown != "" {
+					return breakdownRequests(ctx, d, clusterID, p, window)
+				}
 				query := command.QueryTracesParams{
 					SubAction: command.TraceListTraces, Limit: maxTraces,
 					TimeWindow: window,
-					Service:    p.Service, Operation: p.Operation, StatusCode: p.StatusCode, StatusClass: p.StatusClass, MinDurationMs: p.MinDurationMs,
+					Service:    p.Service, Namespace: p.Namespace, Operation: p.Operation, StatusCode: p.StatusCode, StatusClass: p.StatusClass, MinDurationMs: p.MinDurationMs,
 					Env: envFilter(p.Environment),
 				}
 				if p.Sort == traceSortSlowest {

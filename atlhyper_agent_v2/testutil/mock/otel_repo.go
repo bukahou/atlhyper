@@ -141,6 +141,10 @@ func (m *TraceQueryRepository) ListServicesTimeSeries(ctx context.Context, since
 	return &apm.ServicesTimeSeries{Services: []apm.ServiceTimeSeries{}}, nil
 }
 
+func (m *TraceQueryRepository) GetRequestBreakdown(context.Context, repository.RequestBreakdownQuery) (*apm.RequestBreakdown, error) {
+	return &apm.RequestBreakdown{}, nil
+}
+
 func (m *TraceQueryRepository) GetTraceCorrelations(ctx context.Context, service string, scope apm.ServiceScope, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error) {
 	if m.GetTraceCorrelationsFn != nil {
 		return m.GetTraceCorrelationsFn(ctx, service, scope, operation, mode, since, startTime, endTime)
