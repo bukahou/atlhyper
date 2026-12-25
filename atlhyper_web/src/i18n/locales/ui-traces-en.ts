@@ -24,6 +24,13 @@ export const tracesEn: typeof tracesZh = {
     noSlowest: "No calls to other services",
     window: "{service} · selected time range",
   },
+  problems: {
+    all: "All services, problems first",
+    sub: "Failed requests and ones slower than usual. Higher is slower. Click a dot to open its trace",
+    hint: "Failed first, then slower than usual",
+    none: "Nothing failed and nothing is slower than usual; these are the slowest",
+    busiest: "The summary, the four figures and how slow requests differ from all requests are for {service}, the busiest service. Pick a service to see its own.",
+  },
   scatter: { title: "Each dot is a request", sub: "Higher is slower. Click a dot to open its trace", subSlowest: "Only the {count} slowest in this period. Higher is slower. Click a dot to open its trace", ok: "OK", error: "Failed" },
   list: {
     title: "Requests",
@@ -34,6 +41,7 @@ export const tracesEn: typeof tracesZh = {
     throughText: "{services} {services|service|services} · {spans} {spans|span|spans}",
     duration: "Duration",
     ok: "OK",
+    slower: "Slower than usual",
     error: "Failed",
     empty: "No matching requests in this time range.",
   },

@@ -6,6 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/log"
 	"AtlHyper/model_v3/metrics"
 	"AtlHyper/model_v3/slo"
@@ -42,6 +43,7 @@ func (m *OTelSummaryRepository) GetMetricsSummary(ctx context.Context) (monitore
 // TraceQueryRepository mock
 type TraceQueryRepository struct {
 	ListTracesFn             func(ctx context.Context, service string, scope apm.ServiceScope, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error)
+	ListProblemTracesFn      func(ctx context.Context, p command.QueryTracesParams, limit int, since time.Duration) ([]apm.TraceSummary, error)
 	GetTraceDetailFn         func(ctx context.Context, traceID string) (*apm.TraceDetail, error)
 	ListServicesFn           func(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error)
 	GetTopologyFn            func(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.Topology, error)
@@ -65,6 +67,13 @@ func (m *TraceQueryRepository) GetErrorGroups(ctx context.Context, q repository.
 func (m *TraceQueryRepository) ListTraces(ctx context.Context, service string, scope apm.ServiceScope, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {
 	if m.ListTracesFn != nil {
 		return m.ListTracesFn(ctx, service, scope, operation, minDurationMs, limit, since, sort, startTime, endTime, statusCode, method)
+	}
+	return []apm.TraceSummary{}, nil
+}
+
+func (m *TraceQueryRepository) ListProblemTraces(ctx context.Context, p command.QueryTracesParams, limit int, since time.Duration) ([]apm.TraceSummary, error) {
+	if m.ListProblemTracesFn != nil {
+		return m.ListProblemTracesFn(ctx, p, limit, since)
 	}
 	return []apm.TraceSummary{}, nil
 }

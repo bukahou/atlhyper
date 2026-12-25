@@ -12124,6 +12124,8 @@ export interface components {
             }[];
         };
         APMTraceSummary: {
+            /** @description 经过的服务里有一个比它平时最慢的时候还慢（只在 problems=true 时判，别的时候一律为 false） */
+            slowerThanUsual: boolean;
             traceId: string;
             rootService: string;
             rootOperation: string;
@@ -12191,6 +12193,11 @@ export interface components {
             data: components["schemas"]["LogSummary"];
         };
         APMTraceList: {
+            /**
+             * @description problems=true 时列的是哪一种：problems 失败的在前、然后是比平时慢的；slowest 没有这两种，列最慢的。别的时候为空串
+             * @enum {string}
+             */
+            pick: "" | "problems" | "slowest";
             traces: components["schemas"]["APMTraceSummary"][];
             total: number;
         };
@@ -19605,6 +19612,8 @@ export interface operations {
                 status_code?: string;
                 method?: string;
                 sort?: "duration_desc";
+                /** @description 为 true 时先列有问题的（失败的、比平时慢的，各最多 limit 的一半），都没有时列最慢的；只在不给 service 时用 */
+                problems?: boolean;
                 limit?: number;
                 offset?: number;
             };

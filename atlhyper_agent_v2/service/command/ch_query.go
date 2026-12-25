@@ -45,6 +45,9 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		if limit == 0 {
 			limit = 50
 		}
+		if p.Problem != "" {
+			return s.traceQueryRepo.ListProblemTraces(ctx, p, limit, p.SinceOr(5*time.Minute))
+		}
 		status := p.StatusCode
 		if p.StatusClass != "" { // 与 StatusCode 二选一（Validate 已核对）
 			status = p.StatusClass

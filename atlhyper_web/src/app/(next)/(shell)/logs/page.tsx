@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 日志（/logs）：搜索与筛选、每个时段的条数（按级别叠）、左侧的分布、日志正文（要 logs.read）。
+ * 日志（/logs）：出现最多的几种错误、搜索与筛选、每个时段的条数（按级别叠）、左侧的分布、日志正文（要 logs.read）。
  * 时间范围跟顶栏；地址里带了 ?from=&to= 时只看那一段（不跟顶栏，见 usePageRange）：列表不刷新，展开与往前翻都在这一段里，没有暂停。
  * 筛选只在后端做（后端一次只接受一个级别、一个服务）。
  * 列表实时刷新；展开一行或往前翻时暂停：时间窗固定成后端给的这一页的起止，往前翻的页都在同一段时间里，集群、筛选或时间范围一变就回到实时
@@ -36,6 +36,7 @@ import { fill } from "@/ui/format/template";
 import { useInitialParam } from "@/ui/hooks/useInitialParam";
 import { viewErrorCode, notFetched } from "@/lib/view-error";
 import { LogList } from "./_parts/LogList";
+import { TopErrors } from "./_parts/TopErrors";
 import { AskButton } from "@/ui/ask/AskButton";
 import { activePin, keptPin, listSpan, logListView, moreAfterPinStep, pauseStep, pinScope, type LogPin, type PauseStep } from "@/ui/logs/log-pause";
 import { useLockText } from "@/ui/hooks/useLockText";
@@ -144,6 +145,7 @@ export default function LogsPage() {
       <PageHeader className="c12" title={s.title} desc={s.desc} />
       {pageRange && <FixedRangeBar from={pageRange.from} to={pageRange.to} backHref={paths.logs(service ? { name: service, namespace: namespace || undefined, env } : undefined)} />}
       <InsightLine query={insight} />
+      <TopErrors clusterId={clusterId} range={range} keepRange={pageRange ? { from: pageRange.from, to: pageRange.to } : {}} service={service} namespace={namespace} env={env} />
       <section className="card pad c12 qbar">
         <label className="ask-box">
           <Icon name="search" />

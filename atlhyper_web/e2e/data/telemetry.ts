@@ -39,7 +39,7 @@ const trace: Schemas["APMTraceDetailView"] = {
 };
 
 const summaryOf = (i: number): Schemas["APMTraceSummary"] => ({
-  traceId: i === 0 ? TRACE_ID : `0af7651916cd43dd8448eb211c8032${String(i).padStart(2, "0")}`, rootService: "web", rootOperation: i % 3 === 0 ? "POST /checkout" : "GET /products/{productId}/recommendations", services: ["web", "checkout", "cart"], durationMs: 1312 - i * 61, spanCount: 6 + i, serviceCount: 3, hasError: i % 4 === 0, ...(i % 4 === 0 ? { errorType: "context.DeadlineExceeded", errorMessage: "context deadline exceeded while reading order history" } : {}), timestamp: ago(i * 97 + 8),
+  traceId: i === 0 ? TRACE_ID : `0af7651916cd43dd8448eb211c8032${String(i).padStart(2, "0")}`, rootService: "web", rootOperation: i % 3 === 0 ? "POST /checkout" : "GET /products/{productId}/recommendations", services: ["web", "checkout", "cart"], durationMs: 1312 - i * 61, spanCount: 6 + i, serviceCount: 3, hasError: i % 4 === 0, slowerThanUsual: false, ...(i % 4 === 0 ? { errorType: "context.DeadlineExceeded", errorMessage: "context deadline exceeded while reading order history" } : {}), timestamp: ago(i * 97 + 8),
 });
 
 /** 一条查得很碎的链路：同一条查询连着查了 24 次（后端找好、页面合成一行），前后各有别的段 */
@@ -65,7 +65,12 @@ export const telemetryData = {
   },
   "POST /api/v2/observe/logs/query": { message: "ok", data: { logs, total, facets: { services: [facet("web", 3012200), facet("checkout", 141003)], severities: [facet("INFO", 558667), facet("ERROR", 1290)], scopes: [facet("app", total)] }, window: { from: ago(HOUR), to: NOW }, nextOffset: 50, maxRows: 10000 } },
   "GET /api/v2/observe/traces/overview": { service: "checkout", namespace: "shop", environment: "prod", requests: 45210, errorPct: 2.3, p95Ms: 1240, slowest: { name: "orders-db", type: "database", sharePct: 71 }, services: ["checkout", "web", "catalog", "cart", "recommendation-engine-worker"], environments: [{ name: "prod", count: 45210 }] },
-  "GET /api/v2/observe/traces": { message: "ok", data: { traces: Array.from({ length: 12 }, (_, i) => summaryOf(i)), total: 45210 } },
+  "GET /api/v2/observe/traces": ({ query }) => {
+    const traces = Array.from({ length: 12 }, (_, i) => summaryOf(i));
+    if (query.get("problems") !== "true") return { message: "ok", data: { traces, total: 45210, pick: "" } };
+    const problems = [...traces.filter((x) => x.hasError), ...traces.filter((x) => !x.hasError).slice(0, 4).map((x) => ({ ...x, slowerThanUsual: true }))];
+    return { message: "ok", data: { traces: problems, total: problems.length, pick: "problems" } };
+  },
   "GET /api/v2/observe/traces/correlations": { message: "ok", data: { mode: "latency", foregroundCount: 620, backgroundCount: 11800, lowSample: false, thresholdMs: 1000, items: [{ field: "k8s.pod.name", value: "checkout-7d9f8b6c5-x2k4j", fgCount: 570, bgCount: 3900, fgRatio: 0.92, bgRatio: 0.33, lift: 2.8, score: 0.71, impact: "high" }, { field: "service.version", value: "3.5.6-abc1234", fgCount: 612, bgCount: 6100, fgRatio: 0.98, bgRatio: 0.52, lift: 1.9, score: 0.42, impact: "medium" }] } },
   "GET /api/v2/observe/traces/{id}": ({ params }) => (params.id === TRACE_ID ? { message: "ok", data: trace } : new Failure(404, { error: "not found", code: "not_found" })),
 } satisfies Handlers;

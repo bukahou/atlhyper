@@ -31,6 +31,11 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.URL.Query().Get("problems") == "true" {
+		h.traceProblems(w, r, clusterID)
+		return
+	}
+
 	// 绝对时间 / 自定义时间范围 → Command/MQ
 	timeRange := r.URL.Query().Get("time_range")
 	startTime := r.URL.Query().Get("start_time")
@@ -134,18 +139,7 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 		traces = traces[offset:end]
 	}
 
-	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: traceList{Traces: traces, Total: total}})
-}
-
-// traceList 链路列表：快照直读与经指令通道同一种形状
-type traceList struct {
-	Traces []apm.TraceSummary `json:"traces"`
-	Total  int                `json:"total"`
-}
-
-type traceListResponse struct {
-	Message string    `json:"message"`
-	Data    traceList `json:"data"`
+	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: plainTraceList(traces, total)})
 }
 
 // writeTraceList 经指令通道查链路列表（Agent 给数组），包成与快照直读相同的 {traces, total}
@@ -165,7 +159,7 @@ func (h *ObserveHandler) writeTraceList(w http.ResponseWriter, r *http.Request, 
 	if traces == nil {
 		traces = []apm.TraceSummary{}
 	}
-	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: traceList{Traces: traces, Total: len(traces)}})
+	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: plainTraceList(traces, len(traces))})
 }
 
 // TracesDetail GET /api/v2/observe/traces/{id}

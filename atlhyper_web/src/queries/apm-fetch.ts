@@ -1,9 +1,9 @@
 /**
  * 链路（APM）的读函数：调 api 层并解包（没有演示数据）。查询工厂（observe-apm.ts）只从这里取数。
  */
-import type { TraceSummary, TraceDetailView, APMTimePoint, CorrelationResult } from "@/types/model/apm";
+import type { TraceDetailView, APMTimePoint, CorrelationResult } from "@/types/model/apm";
 import * as observeApi from "@/api/observe-apm";
-import type { TraceTimeRangeQuery } from "@/api/observe-apm";
+import type { TraceListPayload, TraceTimeRangeQuery } from "@/api/observe-apm";
 import type { TimeRangeParams } from "@/lib/time-range";
 import type { CorrelationSubject, TraceFilter } from "@/types/observe-query";
 import { withFields } from "@/lib/unreadable";
@@ -37,7 +37,7 @@ export async function queryTraces(
   filter: TraceFilter,
   range: TimeRangeParams,
   signal?: AbortSignal,
-): Promise<{ traces: TraceSummary[]; total: number }> {
+): Promise<TraceListPayload> {
   const response = await observeApi.getTracesList(
     clusterId,
     {
@@ -50,6 +50,7 @@ export async function queryTraces(
       status_code: filter.statusCode,
       method: filter.method,
       sort: filter.sort,
+      problems: filter.problems,
       ...toTimeRangeQuery(range),
     },
     signal,

@@ -5325,6 +5325,7 @@ paths:
       - {name: status_code, in: query, schema: {type: string}}
       - {name: method, in: query, schema: {type: string}}
       - {name: sort, in: query, schema: {type: string, enum: [duration_desc]}}
+      - {name: problems, in: query, description: 为 true 时先列有问题的（失败的、比平时慢的，各最多 limit 的一半），都没有时列最慢的；只在不给 service 时用, schema: {type: boolean}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1}}
       - {name: offset, in: query, schema: {type: integer, minimum: 0}}
       responses:
@@ -25410,8 +25411,11 @@ components:
     APMTraceSummary:
       type: object
       additionalProperties: false
-      required: [traceId, rootService, rootOperation, services, durationMs, spanCount, serviceCount, hasError, timestamp]
+      required: [traceId, rootService, rootOperation, services, durationMs, spanCount, serviceCount, hasError, slowerThanUsual, timestamp]
       properties:
+        slowerThanUsual:
+          type: boolean
+          description: 经过的服务里有一个比它平时最慢的时候还慢（只在 problems=true 时判，别的时候一律为 false）
         traceId:
           type: string
         rootService:
@@ -25552,8 +25556,12 @@ components:
     APMTraceList:
       type: object
       additionalProperties: false
-      required: [traces, total]
+      required: [traces, total, pick]
       properties:
+        pick:
+          type: string
+          description: problems=true 时列的是哪一种：problems 失败的在前、然后是比平时慢的；slowest 没有这两种，列最慢的。别的时候为空串
+          enum: ['', problems, slowest]
         traces:
           type: array
           items:

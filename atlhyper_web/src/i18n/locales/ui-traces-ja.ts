@@ -24,6 +24,13 @@ export const tracesJa: typeof tracesZh = {
     noSlowest: "呼び出し先なし",
     window: "{service} · この時間範囲",
   },
+  problems: {
+    all: "すべてのサービス（問題のあるものから）",
+    sub: "失敗したものと普段より遅いもの。上にあるほど遅い。点をクリックするとそのトレースを開きます",
+    hint: "失敗したものが上、次に普段より遅いもの",
+    none: "失敗も、普段より遅いものもありません。以下は遅い順です",
+    busiest: "上の一文・4 つの数値・「遅いリクエストと全体の違い」は、リクエストが最も多い {service} のものです。サービスを選ぶとそのサービスに切り替わります。",
+  },
   scatter: { title: "点 1 つが 1 リクエスト", sub: "上にあるほど遅い。点をクリックするとそのトレースを開きます", subSlowest: "この期間で時間のかかった上位 {count} 件だけを描いています。上にあるほど遅い。点をクリックするとそのトレースを開きます", ok: "成功", error: "エラー" },
   list: {
     title: "リクエスト",
@@ -34,6 +41,7 @@ export const tracesJa: typeof tracesZh = {
     throughText: "{services} サービス · {spans} スパン",
     duration: "所要時間",
     ok: "成功",
+    slower: "普段より遅い",
     error: "エラー",
     empty: "この時間範囲に条件に合うリクエストはありません。",
   },
