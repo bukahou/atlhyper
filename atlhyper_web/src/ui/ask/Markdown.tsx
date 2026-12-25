@@ -11,9 +11,20 @@ import remarkGfm from "remark-gfm";
 import { isInternalPath } from "@/ui/paths";
 import { UiLink } from "@/ui/primitives/basic";
 
+/** 名字就是地址本身：直接写的网址解析后会转码（后面紧跟的中文、日文也算进去）、补上 http:// 或 mailto: */
+function namesItself(name: ReactNode, address: string): boolean {
+  let readable = address;
+  try {
+    readable = decodeURI(address);
+  } catch {
+    // 转码不完整的照原样比
+  }
+  return [address, readable].some((a) => name === a || name === a.replace(/^(http:\/\/|mailto:)/, ""));
+}
+
 /** 站外的地址：写成文字。名字与地址相同（直接写的网址）或没有地址（页内锚点、不认的协议）时只写名字 */
 function OutsideAddress({ name, address }: { name: ReactNode; address: string }) {
-  const shown = address && !address.startsWith("#") && name !== address;
+  const shown = address && !address.startsWith("#") && !namesItself(name, address);
   return (
     <span>
       {name}
@@ -28,7 +39,7 @@ export function Markdown({ text }: { text: string }) {
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-          a: ({ children, href = "" }) => (isInternalPath(href) ? <UiLink href={href}>{children}</UiLink> : <OutsideAddress name={children} address={href} />),
+          a: ({ children, href = "" }) => (isInternalPath(href) ? <UiLink href={href} prefetch={false}>{children}</UiLink> : <OutsideAddress name={children} address={href} />),
           img: ({ alt, src }) => <OutsideAddress name={alt} address={typeof src === "string" ? src : ""} />,
         }}
       >

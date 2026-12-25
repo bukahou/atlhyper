@@ -101,6 +101,7 @@ const PARSE_BASE = "http://atlhyper.invalid";
  * 站内地址：链接与跳转走客户端路由；其余（外部网址）整页打开。
  * 浏览器解析网址前会删掉制表符与换行（"/\t/evil" 变成协议相对的 "//evil"），反斜杠在部分浏览器上等同斜杠，
  * 所以先拒绝控制字符与反斜杠，再按浏览器的规则解析，解析后仍在本站才算。
+ * 解析后的路径也不能以两条斜杠开头（"/.//evil" 解析成路径 "//evil"）：路由拿这个路径再拼一次地址，就成了站外的。
  */
 export function isInternalPath(href: string): boolean {
   if (!href.startsWith("/") || href.startsWith("//")) return false;
@@ -109,7 +110,8 @@ export function isInternalPath(href: string): boolean {
     if (c < 0x20 || c === 0x7f || c === 0x5c) return false;
   }
   try {
-    return new URL(href, PARSE_BASE).origin === PARSE_BASE;
+    const { origin, pathname } = new URL(href, PARSE_BASE);
+    return origin === PARSE_BASE && !pathname.startsWith("//");
   } catch {
     return false;
   }

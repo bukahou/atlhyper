@@ -37,6 +37,16 @@ describe("isInternalPath", () => {
   });
 });
 
+describe("解析后路径以两条斜杠开头的不算站内", () => {
+  it.each(["/.//example.com/x?q=1", "/%2e//example.com", "/incidents/..//example.com", "/a/b/../..//example.com", "/a/%2E%2e//example.com"])("%s", (raw) => {
+    expect(isInternalPath(raw)).toBe(false);
+    expect(safeReturnPath(raw)).toBe(paths.home());
+  });
+  it("路径中间的两条斜杠照旧算站内", () => {
+    expect(isInternalPath("/services/a//b")).toBe(true);
+  });
+});
+
 describe("带时间段跳到错误页、链路页", () => {
   const from = "2026-12-03T18:00:00Z";
   const to = "2026-12-04T00:00:00Z";
