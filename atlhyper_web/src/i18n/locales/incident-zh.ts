@@ -2,6 +2,7 @@ import type { IncidentDetailTranslations, IncidentGroupingTranslations } from "@
 import { signalNameZh, signalPhraseZh } from "./incident-signals";
 import { platformReasonsZh } from "./platform-reasons";
 import { rolloutReasonsZh } from "./rollout-reasons";
+import { memoryFillingZh } from "./memory-filling";
 import { usualReasonsZh, worseZh } from "./worse-than-usual";
 
 /** 事件详情弹窗的中文文案 */
@@ -90,6 +91,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   rolloutReasons: rolloutReasonsZh,
   usualReasons: usualReasonsZh,
   worse: worseZh,
+  memoryFilling: memoryFillingZh,
   otherReason: "其他原因",
   jobFailureReasons: {
     BackoffLimitExceeded: "重试次数用完",

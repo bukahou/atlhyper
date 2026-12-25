@@ -14,7 +14,7 @@ import (
 func signalRecord(incidentID string, member *aiops.EntityRisk, signal aiops.RiskSignal, at time.Time) *database.AIOpsIncidentSignal {
 	return &database.AIOpsIncidentSignal{
 		IncidentID: incidentID, EntityKey: member.EntityKey, Metric: signal.Metric,
-		LastSeen: at, MaxScore: signal.Score, Detail: signal.Detail, Reason: signal.Reason, ModelDetail: signal.ModelDetail, UsualJSON: signal.Usual.JSON(),
+		LastSeen: at, MaxScore: signal.Score, Detail: signal.Detail, Reason: signal.Reason, ModelDetail: signal.ModelDetail, UsualJSON: signal.Usual.JSON(), MemoryJSON: signal.Memory.JSON(),
 	}
 }
 

@@ -60,11 +60,13 @@ type engine struct {
 	telemetry *telemetrygap.Memory
 	sustained *sustained.Tracker // 各服务比平时差、一直没好的（sustained.go）；nil = 不判
 	newUsuals newUsuals          // 其中人认作了新的平时的（new_usual.go）
+	memory    memoryTrends       // 各容器的内存一天之内会不会涨到上限（memory_filling.go）
 	amounts   windowAmounts      // 入口与日志最近一阵的合计：看是不是在好转（easing.go）
 	// memoryKills 各工作负载上一次因为内存撑满被终止告诉人是什么时候（memory_kill.go）
 	memoryKills memoryKills
 	// outages 各工作负载从什么时候起一个能接请求的副本都没有（all_down.go）
 	outages workloadOutages
+	podless podlessWorkloads // 要几个副本、却一个 Pod 都没有的（no_pods.go）
 	// ended 已经跑完或被赶走、对象还留着的 Pod（ended_pods.go）
 	ended endedPods
 	// behind 各服务背后的工作负载，认得出人停掉的（stopped_services.go）
@@ -129,14 +131,6 @@ type engine struct {
 	crashes *baseline.CrashMemory
 	// blinks 断一阵好一阵的工作负载（blinking.go）
 	blinks blinkingWorkloads
-}
-
-// clockNow 这一轮检测的时刻
-func (e *engine) clockNow() time.Time {
-	if e.now != nil {
-		return e.now()
-	}
-	return time.Now()
 }
 
 // OnSnapshot 快照更新时触发
@@ -280,10 +274,12 @@ func (e *engine) evaluateSubjects(
 	e.blinks.hold(clusterID, subjectRisks, e.clockNow())
 	markRelearning(subjectRisks, relearning)
 	overlayNodeDowns(subjectRisks, snap, downs)
+	e.overlayNoPods(clusterID, snap, subjects, subjectRisks, e.clockNow())
 	e.markAllDown(clusterID, snap, subjectRisks, downs, e.clockNow())
 	overlayPlatformFaults(subjectRisks, e.observePlatform(clusterID, snap, downs, e.clockNow()))
 	overlaySustained(subjectRisks, subjects, worse)
 	e.overlayStuckRollouts(clusterID, snap, subjectRisks, e.clockNow())
+	e.overlayMemoryFilling(clusterID, snap, subjects, subjectRisks, e.clockNow())
 	e.sm.EvaluateWithAbsence(e.bgCtx, clusterID, subjectRisks, ev.absenceCheck())
 	e.reviewExpectedDetected(clusterID, subjectRisks)
 	now := e.clockNow()

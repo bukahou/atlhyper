@@ -10,6 +10,8 @@ type Copy struct {
 	Titles  TitleCopy
 	Message MessageCopy
 	Notice  NoticeCopy
+	Memory  MemoryCopy
+	NoPods  NoPodsCopy
 }
 
 // Words 反复出现的叫法：代码值 → 说法

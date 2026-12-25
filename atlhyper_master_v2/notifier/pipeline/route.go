@@ -139,6 +139,7 @@ func (p *AlertPipeline) scheduleRepeats(current *settings, now time.Time) {
 		}
 		if state.announced() {
 			state.wantKind = alert.KindRepeat
+			p.refreshMemory(&state.alert, now)
 		} else {
 			state.wantKind = state.alert.Kind
 		}

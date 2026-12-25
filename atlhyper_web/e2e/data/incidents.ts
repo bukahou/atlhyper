@@ -82,8 +82,8 @@ export const incidentDetail: Schemas["AIOpsIncidentDetail"] = {
   evidenceStatus: "recorded", subjectPresent: true,
   impact: { desiredReplicas: 3, availableReplicas: 3, restartedPods: 1, restartsTotal: 4, restartWindowSeconds: HOUR },
   evidence: [
-    { signal: "apm_latency", reason: "", affectedMembers: 1, detail: "", firstSeen: ago(41 * MINUTE), lastSeen: ago(MINUTE), hits: 40, maxScore: 0.88, usual: null },
-    { signal: "log_errors", reason: "", affectedMembers: 1, detail: "", firstSeen: ago(39 * MINUTE), lastSeen: ago(2 * MINUTE), hits: 31, maxScore: 0.71, usual: null },
+    { signal: "apm_latency", reason: "", affectedMembers: 1, detail: "", firstSeen: ago(41 * MINUTE), lastSeen: ago(MINUTE), hits: 40, maxScore: 0.88, usual: null, memory: null },
+    { signal: "log_errors", reason: "", affectedMembers: 1, detail: "", firstSeen: ago(39 * MINUTE), lastSeen: ago(2 * MINUTE), hits: 31, maxScore: 0.71, usual: null, memory: null },
   ],
   members: [
     { entityKey: "shop/service/checkout", entityType: "service", namespace: "shop", name: "checkout", role: "root", rFinal: 88, isLead: true, present: true, statusTone: "bad", status: "", restarts: null, ready: "3/3", createdAt: null, createdAfterStart: false },

@@ -2,6 +2,7 @@ import type { IncidentDetailTranslations, IncidentGroupingTranslations } from "@
 import { signalNameJa, signalPhraseJa } from "./incident-signals";
 import { platformReasonsJa } from "./platform-reasons";
 import { rolloutReasonsJa } from "./rollout-reasons";
+import { memoryFillingJa } from "./memory-filling";
 import { usualReasonsJa, worseJa } from "./worse-than-usual";
 
 /** 事件详情弹窗的日文文案 */
@@ -90,6 +91,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   rolloutReasons: rolloutReasonsJa,
   usualReasons: usualReasonsJa,
   worse: worseJa,
+  memoryFilling: memoryFillingJa,
   otherReason: "その他の理由",
   jobFailureReasons: {
     BackoffLimitExceeded: "再試行の回数を使い切った",

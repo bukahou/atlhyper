@@ -237,6 +237,7 @@ const EVIDENCE_TONES: Record<IncidentSignal, EvidenceTone> = {
   request_drop: "red",
   job_failed: "red",
   rollout_stuck: "red",
+  memory_filling: "amber",
   not_ready: "red",
   node_pressure: "red",
   node_down: "red",

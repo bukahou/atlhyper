@@ -4,7 +4,7 @@
  * 新建调查（/ask）：一句话提问、几个建议的问题、最近的调查。建好对话后跳到回答页，问题在内存里交过去（不进网址）。
  * 要 ai.chat；AI 还没给对话分配模型时说明并链到设置。
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -42,11 +42,16 @@ export default function AskNewPage() {
   const { clusterId } = useCurrentCluster();
   const router = useRouter();
   const create = useMutation(createConversationMutation());
+  // 一次只建一个对话：按下的那一刻就记下（按钮变灰要等下一次渲染），建好之后到跳走之前也不能再点；没建成的可以重问
+  const asked = useRef(false);
+  const asking = create.isPending || create.isSuccess;
   const now = useNow(60_000);
   const [initial] = useState(readAskDraft);
   useEffect(() => clearAskDraft, []);
 
-  const ask = (q: string) =>
+  const ask = (q: string) => {
+    if (asked.current) return;
+    asked.current = true;
     create.mutate(
       { clusterId, title: q },
       {
@@ -54,9 +59,13 @@ export default function AskNewPage() {
           setPendingQuestion(String(c.id), q);
           router.push(paths.askConversation(c.id));
         },
-        onError: () => toast.error(s.createFailed),
+        onError: () => {
+          asked.current = false;
+          toast.error(s.createFailed);
+        },
       },
     );
+  };
 
   if (!ready) {
     return (
@@ -92,10 +101,10 @@ export default function AskNewPage() {
           </div>
         ) : (
           <>
-            <AskBox placeholder={s.placeholder} initial={initial} busy={create.isPending} onSend={ask} />
+            <AskBox placeholder={s.placeholder} initial={initial} busy={asking} onSend={ask} />
             <div className="sug-grid">
               {s.suggestions.map((x) => (
-                <button key={x.q} type="button" className="sug" onClick={() => ask(x.q)} disabled={create.isPending}>
+                <button key={x.q} type="button" className="sug" onClick={() => ask(x.q)} disabled={asking}>
                   <Icon name={x.icon as IconName} />
                   <b>{x.q}</b>
                   <span>{x.sub}</span>

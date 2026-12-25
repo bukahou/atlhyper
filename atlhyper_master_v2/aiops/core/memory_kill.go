@@ -59,7 +59,23 @@ func (m *memoryKills) note(t aiops.IncidentTransition, kill *aiops.MemoryKill, k
 			m.told = map[string]*toldMemoryKill{}
 		}
 		m.told[key] = &toldMemoryKill{at: t.At, incident: t.IncidentID, killed: killed}
+	case one == nil && t.Kind == aiops.TransitionSeverityRaised && t.ToState == aiops.StateIncident: // 升高严重度的那一条里写的就是它
+		m.remember(key, t, killed)
 	}
+}
+
+func (m *memoryKills) remember(key string, t aiops.IncidentTransition, killed map[string]time.Time) {
+	if m.told == nil {
+		m.told = map[string]*toldMemoryKill{}
+	}
+	m.told[key] = &toldMemoryKill{at: t.At, incident: t.IncidentID, killed: killed, more: true}
+}
+
+// noteTold 记下这一次已经告诉过人（跟着「内存快到上限」那一起说的）：之后一天里又来的不再单独告诉
+func (m *memoryKills) noteTold(t aiops.IncidentTransition, killed map[string]time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.remember(t.ClusterID+"/"+t.SubjectKey, t, killed)
 }
 
 // endOnlyTold 这一起里告诉过人的只有「被终止了、已经起来」那一条：这次恢复把它结束、不另发。只算一次，之后再出的照平常的规矩
@@ -110,7 +126,7 @@ func (e *engine) memoryKillOf(ctx context.Context, t aiops.IncidentTransition, r
 	}
 	if kill == nil {
 		e.memoryKills.otherNews(t)
-		return nil
+		return e.killedWhileFilling(t, risk)
 	}
 	e.memoryKills.note(t, kill, killed, func(until time.Time) bool { return e.memoryKilledBefore(ctx, t, until) })
 	return kill

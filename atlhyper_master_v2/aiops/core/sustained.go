@@ -101,8 +101,11 @@ func (e *engine) aroundServices(clusterID string, snap *cluster.ClusterSnapshot,
 		p := &snap.Pods[i]
 		byKey[aiops.EntityKey(p.Summary.Namespace, "pod", p.Summary.Name)] = p
 	}
+	subjects := subject.ResolveSubjects(snap)
+	stopped := e.behind.observe(clusterID, snap, pods, subjects, e.clockNow())
+	podless := e.behind.withoutPods(clusterID, stopped, subjects)
 	around.NoneReady = func(entity string) bool {
-		any := false
+		any := podless[entity]
 		for _, key := range pods[entity] {
 			if p := byKey[key]; p != nil {
 				if any = true; p.IsReady() {
@@ -112,7 +115,6 @@ func (e *engine) aroundServices(clusterID string, snap *cluster.ClusterSnapshot,
 		}
 		return any
 	}
-	stopped := e.behind.observe(clusterID, snap, pods, subject.ResolveSubjects(snap), e.clockNow())
 	around.Stopped = func(entity string) bool { return stopped[entity] }
 	around.NewPods = func(entity string, from, to time.Time) bool {
 		return slices.ContainsFunc(pods[entity], func(key string) bool {

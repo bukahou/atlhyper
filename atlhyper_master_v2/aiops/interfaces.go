@@ -75,6 +75,9 @@ type Engine interface {
 	// （与事件页「已回落，确认中」同一个判断；状态机的，与接上的条件 / 自带检测的）；不是时 ok = false
 	IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool)
 
+	// MemoryFillingNow 这个工作负载「内存快到上限」现在的几个数；不在涨为 nil
+	MemoryFillingNow(clusterID, subjectKey string) *MemoryFilling
+
 	// SetConditionClearing 接上条件与自带检测开的事件「已回到线内、等保持期」的进度（须在 Start 之前调用）：
 	// 事件页、通知与自动调查的「已回落」与状态机的事件同一个判断；不接时只有状态机的
 	SetConditionClearing(src ClearingSource)

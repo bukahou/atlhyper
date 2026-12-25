@@ -99,6 +99,8 @@ type IncidentTransition struct {
 	ClearedAt time.Time
 	// MemoryKill 主体里有容器内存撑满被终止：是哪一次（建事件、复发、升档、升级时由引擎补上）；没有为 nil
 	MemoryKill *MemoryKill `json:",omitempty"`
+	// MemoryEnd 进入恢复观察：主体说过「内存快到上限」的，是怎么结束的（引擎补上）；别的为 nil
+	MemoryEnd *MemoryEnd `json:",omitempty"`
 	// Expected 这起事件现在是计划内的中断：不通知、不自动调查、不写复盘。建事件时由开的一方带上，之后的变化由引擎补上；不是（含转过的）为 nil
 	Expected *ExpectedInterruption
 	// Overdue expected_overdue：原来算哪一种计划内、为什么转；其余变化为 nil
@@ -140,6 +142,10 @@ type IncidentProblem struct {
 	Usual *WorseThanUsual `json:",omitempty"`
 	// Rollout 卡住的那次发布；别的问题为 nil
 	Rollout *StuckRollout `json:",omitempty"`
+	// NoPods 要几个副本、却一个 Pod 都没有；别的问题为 nil
+	NoPods *NoPods `json:",omitempty"`
+	// Memory 快到上限的内存；别的问题为 nil
+	Memory *MemoryFilling `json:",omitempty"`
 }
 
 // DetectorTrigger 一项自带检测这一次的判断（通知与时间线用）

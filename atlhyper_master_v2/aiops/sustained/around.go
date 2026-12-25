@@ -22,7 +22,7 @@ type Around struct {
 	EntityOf func(serviceKey string) string
 	// Calls 调用关系，最近没调用的也在
 	Calls []Call
-	// NoneReady 背后的 Pod 一个就绪的都没有（没有 Pod 的不算）
+	// NoneReady 背后的 Pod 一个就绪的都没有；没有 Pod 的，只有工作负载要几个副本、却一个都建不出来的算
 	NoneReady func(entity string) bool
 	// Stopped 人把它停掉了：背后的工作负载期望数是 0，或已经删掉
 	Stopped func(entity string) bool

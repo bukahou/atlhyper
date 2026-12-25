@@ -20,6 +20,8 @@ func (e *engine) Start(ctx context.Context) error {
 		log.Warn("加载基线状态失败", "err", err)
 	}
 
+	e.memory.load(ctx)
+
 	// 2. 从数据库恢复依赖图
 	clusterIDs, err := e.graphRepo.ListClusterIDs(ctx)
 	if err != nil {
@@ -73,6 +75,14 @@ func (e *engine) Start(ctx context.Context) error {
 	return nil
 }
 
+// clockNow 这一轮检测的时刻
+func (e *engine) clockNow() time.Time {
+	if e.now != nil {
+		return e.now()
+	}
+	return time.Now()
+}
+
 // finalFlushTimeout 停机前补写积压的事件写入最多等多久（存储仍卡住时不拖住停机）
 const finalFlushTimeout = 10 * time.Second
 
@@ -106,6 +116,8 @@ func (e *engine) Stop() error {
 		}
 	}
 
+	e.memory.save(context.Background(), e.clockNow(), true)
+
 	// 最终 flush
 	if err := e.stateManager.FlushToDB(context.Background()); err != nil {
 		log.Error("最终 flush 基线状态失败", "err", err)
@@ -130,6 +142,7 @@ func (e *engine) flushLoop(stop context.Context) {
 			if err := e.stateManager.FlushToDB(e.bgCtx); err != nil {
 				log.Error("定期 flush 基线状态失败", "err", err)
 			}
+			e.memory.save(e.bgCtx, e.clockNow(), false)
 		}
 	}
 }

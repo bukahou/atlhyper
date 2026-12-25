@@ -223,14 +223,14 @@ func NewMaster() (*Master, error) {
 		GraphRepo:         db.AIOpsGraph,
 		BaselineRepo:      db.AIOpsBaseline,
 		IncidentRepo:      db.AIOpsIncident,
-		NewUsuals:         db.NewUsuals,
-		SLORepo:           db.SLO,
-		RiskHistoryRepo:   db.AIOpsRiskHistory, // 总览「风险分」的曲线
-		NodeReboots:       changeRecorder,      // 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
-		Releases:          changeRecorder,
-		Platform:          platformTracker,
-		Telemetry:         telemetryGaps,
-		Expected:          interruptionSources(db, store, changeRecorder),
+		NewUsuals:         db.NewUsuals, MemoryTrends: db.MemoryTrends,
+		SLORepo:         db.SLO,
+		RiskHistoryRepo: db.AIOpsRiskHistory, // 总览「风险分」的曲线
+		NodeReboots:     changeRecorder,      // 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
+		Releases:        changeRecorder,
+		Platform:        platformTracker,
+		Telemetry:       telemetryGaps,
+		Expected:        interruptionSources(db, store, changeRecorder),
 		// 事件成员的 K8s 事件：测试工具名单前缀的来源不记（与 K8s 事件落库同一份名单）
 		TestTools: cfg.TestTools.List(),
 	})

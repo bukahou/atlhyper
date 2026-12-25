@@ -16,8 +16,8 @@ func TestConditionList_ServiceOptions(t *testing.T) {
 	h := newHarness(t)
 	sel := map[string]string{"app": "gw"}
 	h.snaps.snap = &cluster.ClusterSnapshot{
-		Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "gateway"}, Selector: sel}},
-		Pods:     []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "gateway-abc-1", OwnerKind: "ReplicaSet", OwnerName: "gateway-abc"}, Labels: sel}},
+		Services:    []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "gateway"}, Selector: sel}},
+		Pods:        []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "gateway-abc-1", OwnerKind: "ReplicaSet", OwnerName: "gateway-abc"}, Labels: sel}},
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "gateway"}}},
 		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Namespace: "shop", Name: "gateway-abc", OwnerKind: "Deployment", OwnerName: "gateway"}}},
 		OTel: &cluster.OTelSnapshot{

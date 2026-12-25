@@ -23,11 +23,11 @@ export type IncidentSignal =
   | "alert_condition"
   /** 服务自己上报的运行时异常（协程、堆、连接池占满） */
   | "runtime"
-  /** 请求比平时少很多；reason 见语言文件 usualReasons */
-  | "request_drop"
+  | "request_drop" // 请求比平时少很多；reason 见语言文件 usualReasons
   /** Job 判定失败；reason 为 K8s 的失败原因（BackoffLimitExceeded、DeadlineExceeded …） */
   | "job_failed"
   | "rollout_stuck" // 一次发布过了期限还没完成；reason 见语言文件 rolloutReasons
+  | "memory_filling" // 内存一直在涨，照这样一天之内会到上限
   /** 节点不就绪或重启过（主体是节点的那一起）；reason 为 not_ready / rebooted */
   | "node_down"
   /** 集群底层：一台节点上的 Pod 从别的节点连不上 / 盘写入太慢 / etcd 不正常 / 集群 DNS 不正常；reason 见语言文件 platformReasons */
@@ -77,8 +77,8 @@ interface IncidentEvidence {
   hits: number;
   /** 契约示例为 0.9，与「风险一律 0–100」不一致，单位待确认；前端不展示、不参与判断 */
   maxScore: number;
-  /** 「比平时差」的那几个数（持续变差的证据）；别的证据为 null */
-  usual: WorseThanUsual | null;
+  usual: WorseThanUsual | null; // 「比平时差」的那几个数（持续变差的证据）；别的证据为 null
+  memory: components["schemas"]["AIOpsMemoryFilling"] | null; // 「内存快到上限」的那几个数与曲线；别的证据为 null
 }
 
 /** 「比平时差」的几个数：现在、前几天这个时候、变差之前、从什么时候起 */

@@ -5,6 +5,7 @@ import type { IncidentDetailTranslations, IncidentGroupingTranslations } from "@
 import { signalNameEn, signalPhraseEn } from "./incident-signals";
 import { platformReasonsEn } from "./platform-reasons";
 import { rolloutReasonsEn } from "./rollout-reasons";
+import { memoryFillingEn } from "./memory-filling";
 import { usualReasonsEn, worseEn } from "./worse-than-usual";
 
 export const enIncidentDetail: IncidentDetailTranslations = {
@@ -91,6 +92,7 @@ export const enIncidentDetail: IncidentDetailTranslations = {
   rolloutReasons: rolloutReasonsEn,
   usualReasons: usualReasonsEn,
   worse: worseEn,
+  memoryFilling: memoryFillingEn,
   otherReason: "other reason",
   jobFailureReasons: {
     BackoffLimitExceeded: "out of retries",

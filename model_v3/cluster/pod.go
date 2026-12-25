@@ -87,9 +87,11 @@ type PodContainerDetail struct {
 	VolumeMounts    []VolumeMount     `json:"volumeMounts,omitempty"`
 	Requests        map[string]string `json:"requests,omitempty"`
 	Limits          map[string]string `json:"limits,omitempty"`
-	LivenessProbe   *Probe            `json:"livenessProbe,omitempty"`
-	ReadinessProbe  *Probe            `json:"readinessProbe,omitempty"`
-	StartupProbe    *Probe            `json:"startupProbe,omitempty"`
+	// MemoryUsage 这个容器用着的内存（K8s 的写法）。只有一个容器的 Pod 不带：就是 Pod 的 Status.MemoryUsage；旧版 Agent 不带
+	MemoryUsage    string `json:"memoryUsage,omitempty"`
+	LivenessProbe  *Probe `json:"livenessProbe,omitempty"`
+	ReadinessProbe *Probe `json:"readinessProbe,omitempty"`
+	StartupProbe   *Probe `json:"startupProbe,omitempty"`
 
 	State                  string `json:"state"`
 	StateReason            string `json:"stateReason,omitempty"`

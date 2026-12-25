@@ -1,6 +1,7 @@
 /**
  * 告警条件与系统自带的检测的英文文案（并进 notify.cond）。形状与 ui-notify-zh.ts 里的 cond 相同。
  */
+import { memoryFillingHow } from "./memory-filling";
 import { podReasonsEn } from "./pod-reasons";
 import type { notifyZh } from "./ui-notify-zh";
 
@@ -32,11 +33,12 @@ export const notifyCondEn: (typeof notifyZh)["cond"] = {
     aside: "Nothing to set up; you can turn them off",
     colWhat: "Finds",
     colHow: "How it decides",
-    names: { baseline: "Compared with usual", sustained: "Stays worse than usual", container: "Container problems", rollout_stuck: "Stuck rollout", job_failed: "Job failed", agent_offline: "Agent offline", telemetry_gap: "Monitoring data lost", platform_health: "Cluster internals", probe_unreachable: "Won’t open from outside", cert_expiring: "Certificate expiring" },
+    names: { baseline: "Compared with usual", sustained: "Stays worse than usual", container: "Container problems", memory_filling: "Memory about to reach its limit", rollout_stuck: "Stuck rollout", job_failed: "Job failed", agent_offline: "Agent offline", telemetry_gap: "Monitoring data lost", platform_health: "Cluster internals", probe_unreachable: "Won’t open from outside", cert_expiring: "Certificate expiring" },
     how: {
       baseline: "Every metric of each service, Pod and node is compared with its own average over about the last {window} samples. More than {sigma} standard deviations away counts as unusual (error rate, latency, and error or warning logs only when higher). For metrics that barely move, the standard deviation counts as at least {floorPct}% of the usual value (at least {errorFloor} percentage points for error rate, at least the square root of the usual count for log counts, no minimum for restart totals). New objects are learned for {warmup} samples first\nTwo fixed lines count as soon as they are crossed: a service’s P99 above {p99Line}, and more than {logLine} error logs in the cluster within {logSpan}. If that is about usual, it only counts at {usualTimes} times the usual value. With no history to compare (a new service, a fresh install), crossing the line is enough",
       sustained: "Much worse than at the same time over the last {days} days, much worse than in the hours before it changed, and not recovering. It counts as recovered once it’s back near usual.\nError rate ({errorPct}% or more, {errorTimes}× the usual), latency (P95 {latencyTimes}× the usual, at least {slower} more) or error logs ({logTimes}× the usual), for {hold}; {holdMany} is enough when the error rate is over {many}%. The total must also exceed a usual full hour.\nRequests: usually steady, now none for {none}, or less than {left}% of the usual for {hold}.\nServices with few requests are watched for longer, and when requests went up too, latency has to rise more to count. If another service is what makes it slow or fail, only that service is reported",
       container: "A container is in one of these states: {reasons}. A container that is OOM killed once and comes right back is notified too, but repeats of the same workload within 24 hours aren’t sent every time",
+      memory_filling: memoryFillingHow.en,
       rollout_stuck: "A release passed its deadline without finishing. The deadline is the workload’s own progressDeadlineSeconds, or {d} without a new Pod starting when it isn’t set. StatefulSet and DaemonSet don’t have that setting, so {d} applies to them as well. It is notified once, at medium severity at most while the old version still takes requests. Paused releases and workloads scaled to 0 don’t count",
       job_failed: "Kubernetes marked a Job as failed (out of retries, past its runtime limit and so on) within the last {d}; older ones left in the history don’t count. For a Job created by a CronJob, the incident is on the CronJob and lasts until its next success (a paused or deleted CronJob is treated like a standalone Job)",
       agent_offline: "The Agent hasn’t sent a heartbeat for more than {d}: it stopped, or the node it runs on can’t reach the Master",

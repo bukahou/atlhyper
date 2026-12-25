@@ -31,6 +31,7 @@ import { IncidentRootBar } from "./_parts/IncidentRootBar";
 import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
 import { MainCard } from "./_parts/MainCard";
 import { MoreFolds } from "./_parts/MoreFolds";
+import { MemoryFillingCard } from "./_parts/MemoryFillingCard";
 import { NewUsualBar } from "./_parts/NewUsualBar";
 import { SideCard } from "./_parts/SideCard";
 
@@ -97,6 +98,7 @@ function IncidentBody({ id, x }: { id: string; x: IncidentDetail }) {
           <SideCard x={x} chain={chain} now={now} />
         </BlockBoundary>
       </div>
+      <MemoryFillingCard x={x} now={now} />
       <IncidentChainCard id={id} live={isActive(x.state) && !x.clearing} />
       {findings && <FoundCard f={findings} />}
       {!short && timeline("c12")}

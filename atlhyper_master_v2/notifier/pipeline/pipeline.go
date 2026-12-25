@@ -91,6 +91,8 @@ type Repos struct {
 	Incidents IncidentStateReader
 	// Clearing 进行中的事件风险是否已回落、在确认中（只读）：源头恢复通知里把这样的影响对象写成「已回落，确认中」；nil = 不分
 	Clearing IncidentClearingReader
+	// Memory 「内存快到上限」现在的几个数：再提醒时按它写，不重复一天前的；nil = 照原来的
+	Memory MemoryFillingReader
 }
 
 // IncidentStateReader 按事件号读事件（只用它的当前状态）；没有为 nil, nil

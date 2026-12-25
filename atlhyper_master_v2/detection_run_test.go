@@ -127,7 +127,7 @@ func (p *detectionPlay) coarse(d time.Duration) {
 func (p *detectionPlay) heal() {
 	p.healed, p.w.cutOff = time.Now(), nil
 	for _, a := range p.w.apps {
-		a.rate, a.slower, a.fails, a.logErrors, a.heap, a.oneSlow, a.usage = nil, nil, nil, nil, nil, nil, nil
+		a.rate, a.slower, a.fails, a.logErrors, a.heap, a.oneSlow, a.usage, a.memory = nil, nil, nil, nil, nil, nil, nil, nil
 	}
 }
 

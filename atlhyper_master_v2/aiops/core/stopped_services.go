@@ -77,6 +77,25 @@ func (b *behindServices) observe(clusterID string, snap *cluster.ClusterSnapshot
 	return stopped
 }
 
+// withoutPods 背后的工作负载要几个副本、却一个 Pod 都没有的服务（工作负载自己另开一起，见 no_pods.go）；人停掉的不在内
+func (b *behindServices) withoutPods(clusterID string, stopped map[string]bool, subjects map[string]string) map[string]bool {
+	owning := map[string]bool{} // 有 Pod 的主体
+	for entity, owner := range subjects {
+		if _, kind, _ := aiops.SplitEntityKey(entity); kind == "pod" {
+			owning[owner] = true
+		}
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := map[string]bool{}
+	for service, one := range b.clusters[clusterID] {
+		if !stopped[service] && !slices.ContainsFunc(one.workloads, func(w string) bool { return owning[w] }) {
+			out[service] = true
+		}
+	}
+	return out
+}
+
 // desiredReplicas 三类工作负载各要几个副本：种类 → 主体键 → 个数。没采到的种类不在里面
 func desiredReplicas(snap *cluster.ClusterSnapshot) map[string]map[string]int32 {
 	out := map[string]map[string]int32{}

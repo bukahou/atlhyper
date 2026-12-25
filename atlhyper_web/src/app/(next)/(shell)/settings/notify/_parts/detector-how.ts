@@ -53,6 +53,16 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
       );
       return fill(b.how.container, { reasons: Array.from(new Set(labels)).join(b.reasonSep) });
     }
+    case "memory_filling":
+      return fill(b.how.memory_filling, {
+        ahead: span(p.memoryAheadSeconds ?? 0),
+        rise: span(p.memoryRiseSeconds ?? 0),
+        near: p.memoryNearPercent ?? 0,
+        fresh: p.memoryNewPercent ?? 0,
+        days: p.memoryKnownDays ?? 0,
+        long: p.memoryLongRisePercent ?? 0,
+        usualDays: p.memoryUsualDays ?? 0,
+      });
     case "rollout_stuck":
       return fill(b.how.rollout_stuck, { d: span(p.rolloutDeadlineSeconds ?? 0) });
     case "job_failed":

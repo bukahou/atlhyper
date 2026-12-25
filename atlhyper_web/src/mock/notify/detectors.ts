@@ -18,6 +18,12 @@ export const MOCK_DETECTORS: DetectorList = {
       opens: "incident",
       params: { reasons: ["CrashLoopBackOff", "OOMKilled", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError", "RecentCrash", "NotReady"], recentCrashSeconds: 600, recentCrashStableSeconds: 300, recentCrashRepeatSeconds: 1800 },
     },
+    {
+      key: "memory_filling",
+      enabled: true,
+      opens: "incident",
+      params: { memoryAheadSeconds: 86400, memoryRiseSeconds: 10800, memoryNearPercent: 70, memoryNewPercent: 85, memoryKnownDays: 3, memoryLongRisePercent: 65, memoryUsualDays: 8 },
+    },
     { key: "rollout_stuck", enabled: true, opens: "incident", params: { rolloutDeadlineSeconds: 600 } },
     { key: "job_failed", enabled: true, opens: "incident", params: { jobFailedWindowSeconds: 900 } },
     { key: "agent_offline", enabled: true, opens: "alert", params: { offlineSeconds: 45 } },

@@ -37,6 +37,8 @@ var signalCategory = map[string]string{
 	"log_error_spike":          "日志错误尖峰",
 	"job_failed":               "Job 失败",
 	MetricRolloutStuck:         "发布卡住",
+	MetricNoPods:               "工作负载影响",
+	MetricMemoryFilling:        "内存快到上限",
 	MetricSustainedErrorRate:   "错误率比平时高很多",
 	MetricSustainedLatency:     "比平时慢很多",
 	MetricSustainedRequestDrop: "请求比平时少很多",

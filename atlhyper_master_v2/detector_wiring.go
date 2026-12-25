@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
+	"AtlHyper/atlhyper_master_v2/aiops/memoryfill"
 	"AtlHyper/atlhyper_master_v2/aiops/sustained"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/detector"
@@ -42,6 +43,10 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 			RecentCrashSeconds:       int(baseline.RecentCrashWindow.Seconds()),
 			RecentCrashStableSeconds: int(baseline.RecentCrashStableReady.Seconds()),
 			RecentCrashRepeatSeconds: int(baseline.RepeatCrashWindow.Seconds()),
+		},
+		model.DetectorMemoryFilling: {
+			MemoryAheadSeconds: int(memoryfill.Ahead.Seconds()), MemoryRiseSeconds: int(memoryfill.MinRise.Seconds()), MemoryNearPercent: memoryfill.NearPercent, MemoryNewPercent: memoryfill.NewNearPercent,
+			MemoryKnownDays: int(memoryfill.KnownAfter.Hours() / 24), MemoryLongRisePercent: memoryfill.LongRisePercent, MemoryUsualDays: memoryfill.UsualDays,
 		},
 		model.DetectorRolloutStuck:     {RolloutDeadlineSeconds: int(cluster.DefaultProgressDeadline.Seconds())},
 		model.DetectorJobFailed:        {JobFailedWindowSeconds: int(baseline.RecentJobFailureWindow.Seconds())},
