@@ -44,6 +44,19 @@ func TestServicesHour(t *testing.T) {
 	if want == 0 || wantLogs == 0 || got != want || gotLogs != wantLogs {
 		t.Errorf("请求 %d（应是 %d），日志 %d（应是 %d）", got, want, gotLogs, wantLogs)
 	}
+	rows, ok, err := again.OperationsHour(ctx, "c1", hour.Add(25*time.Minute))
+	operations := map[string]bool{}
+	got = 0
+	for _, r := range rows {
+		got += r.Count
+		operations[r.Namespace+"/"+r.Service+"@"+r.Environment+" "+r.Operation] = true
+	}
+	if err != nil || !ok || got != want || len(operations) != len(rows) || len(rows) < len(h.Services) {
+		t.Errorf("各接口：%d 行、一共 %d 个请求（应是 %d），%v %v", len(rows), got, want, ok, err)
+	}
+	if rows, ok, err := s.OperationsHour(ctx, "c1", testNow); rows != nil || ok || err != nil {
+		t.Errorf("还没过去的小时，各接口：%v %v %v", rows, ok, err)
+	}
 	if h, err := s.ServicesHour(ctx, "c1", testNow.Add(-30*time.Hour)); err != nil || h == nil || len(h.Services) != 0 || !h.LogsStored {
 		t.Errorf("没有数据的小时应是空的：%+v %v", h, err)
 	}
