@@ -2,6 +2,7 @@ package alertcond
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -181,6 +182,9 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 		if it.routed {
 			v = views.builtinVerdict(it)
 		}
+		if it.spec.key == model.DetectorProbeUnreachable && len(v.breached) > 0 && s.entryEmptied(it, views) {
+			v = verdict{} // 人缩到 0 的：当作没有读数，不开新的；已经开了的也不因此写成恢复
+		}
 		if !enabled && st.phase == phaseRecovering {
 			v.breached = nil // 关着时恢复观察中不再复发，观察期满照常关闭
 		}
@@ -203,6 +207,15 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 		kept = append(kept, id)
 	}
 	return out, kept, rest
+}
+
+// entryEmptied 这个域名背后的服务全被人缩到了 0
+func (s *Service) entryEmptied(it builtinItem, views *readingViews) bool {
+	if s.emptied == nil {
+		return false
+	}
+	backends := hostBackends(views.of(it.clusterID).snap, it.host)
+	return len(backends) > 0 && !slices.ContainsFunc(backends, func(b string) bool { return !s.emptied.EntryEmptied(it.clusterID, aiops.IngressEntityKey(b)) })
 }
 
 // detectorSignalDetail 自带检测过线的一句（时间线与证据给人看；程序不读它）

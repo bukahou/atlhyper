@@ -40,6 +40,11 @@ type IncidentSink interface {
 	IncidentRecoveryStartedAt(ctx context.Context, incidentID string) (time.Time, bool)
 }
 
+// EmptiedEntries 对外入口后面的服务是不是全被人缩到了 0（aiops 引擎满足）。sink 同时满足它时，这样的域名打不开不开事件
+type EmptiedEntries interface {
+	EntryEmptied(clusterID, ingressKey string) bool
+}
+
 // ProbeReader 从外面探测（S1）：各域名的最新状态（每轮判断）与分桶结果（回放）；probes.Service 满足，自带短缓存
 type ProbeReader interface {
 	ProbeStatuses(ctx context.Context, clusterID string) ([]model.ProbeHostStatus, error)
