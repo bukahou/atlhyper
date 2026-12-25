@@ -186,7 +186,7 @@ func (h *ObserveHandler) TracesDetail(w http.ResponseWriter, r *http.Request) {
 		writeQueryError(w, err)
 		return
 	}
-	handler.WriteJSON(w, http.StatusOK, traceDetailResponse{Message: "获取成功", Data: traceDetailView{TraceDetail: d, HasError: d.FirstErrorSpan() != nil, FocusSpanID: d.FocusSpanID(), Repeats: apm.RepeatedRuns(d.Spans), SlowestSpanID: apm.SlowestOwnSpan(d.Spans, d.DurationMs)}})
+	handler.WriteJSON(w, http.StatusOK, traceDetailResponse{Message: "获取成功", Data: traceDetailView{TraceDetail: d, HasError: d.FirstErrorSpan() != nil, FocusSpanID: d.FocusSpanID(), Repeats: apm.RepeatedRuns(d.Spans), SlowestSpanID: apm.SlowestOwnSpan(d.Spans, d.DurationMs), SlowPath: apm.SlowPathOf(d.Spans)}})
 }
 
 // traceParseError Agent 给的链路详情解析不了（与查询失败分开报）

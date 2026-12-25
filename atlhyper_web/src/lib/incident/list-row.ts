@@ -27,6 +27,13 @@ export function whoOf(x: { subjectName?: string; subject: string; subjectType: s
   return x.subjectName || x.subject;
 }
 
+/** 好几个列在一起时谁是谁：有网址写网址，没有的带上命名空间（不同命名空间里常有同名的） */
+export function memberName(x: { subjectName?: string; subjectNamespace?: string; subject: string; subjectType: string; what?: IncidentWhat | null }, copy: WhatTexts["copy"]): string {
+  const name = whoOf(x, copy);
+  const namespace = x.subjectNamespace && !x.subjectNamespace.startsWith("_") ? x.subjectNamespace : "";
+  return x.what?.host || x.subjectType === "logs" || !namespace ? name : `${namespace}/${name}`;
+}
+
 export interface RowText {
   title: string;
   notes: string[];
@@ -83,11 +90,11 @@ export function foldMembers(x: Incident, t: WhatTexts, copy: ListCopy, u: Durati
   const list = others.filter((m) => m.incidentId !== x.id && !seen.has(m.incidentId) && !!seen.add(m.incidentId));
   if (list.length === 0) return [];
   const start = Date.parse(x.startedAt);
-  const row = (m: { incidentId: string; subject: string; subjectName?: string; subjectType: string; startedAt?: string; what?: IncidentWhat | null }, source: boolean): FoldMember => {
+  const row = (m: { incidentId: string; subject: string; subjectName?: string; subjectNamespace?: string; subjectType: string; startedAt?: string; what?: IncidentWhat | null }, source: boolean): FoldMember => {
     const said = sayWhat(m.what, whoOf(m, t.copy), false, t);
     const late = m.startedAt ? Math.round((Date.parse(m.startedAt) - start) / 1000) : 0;
     const when = source ? copy.source : !m.startedAt ? "" : late > 0 ? fill(copy.after, { d: durationLabel(late, u) }) : copy.same;
-    return { id: m.incidentId, who: whoOf(m, t.copy), what: said.clauses.slice(0, 2).join(t.copy.sep), when };
+    return { id: m.incidentId, who: memberName(m, t.copy), what: said.clauses.slice(0, 2).join(t.copy.sep), when };
   };
   const self = row({ ...x, incidentId: x.id }, (x.impacted ?? []).length > 0);
   return [{ ...self, when: (x.impacted ?? []).length > 0 ? copy.source : "" }, ...list.sort((a, b) => Date.parse(a.startedAt ?? "") - Date.parse(b.startedAt ?? "") || 0).map((m) => row(m, false))];

@@ -9486,6 +9486,15 @@ export interface components {
             spans: components["schemas"]["APMSpan"][];
             /** @description 有任一段出错（与链路列表的 hasError 同一判法） */
             hasError: boolean;
+            /** @description 最费时的一条路：从入口到自己花时间最多的那一段（或连着重复的那一组）；事件页默认只画它 */
+            slowPath: {
+                /** @description 按链路里的先后 */
+                spanIds: string[];
+                /** @description 不在这条路上的有几段 */
+                otherSpans: number;
+                /** @description 不在这条路上的各段自己花的时间（减去里面各段）加起来 */
+                otherMs: number;
+            };
             /** @description 自己花的时间（减去里面各段）最多的那一段；没有哪一段特别突出时为空串 */
             slowestSpanId: string;
             /** @description spans 里连着重复的同一种操作（同一个上级、同一个服务、同一种操作、语句只有值不同；至少连着 3 段，带下级的、出错的不算），页面合成一行 */

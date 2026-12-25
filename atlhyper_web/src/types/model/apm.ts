@@ -141,6 +141,8 @@ export interface TraceDetailView extends TraceDetail {
   focusSpanId: string;
   /** 自己花的时间最多的那一段；没有为空串，旧版主控不给 */
   slowestSpanId?: string;
+  /** 最费时的一条路：从入口到自己花时间最多的那一段；旧版主控不给 */
+  slowPath?: components["schemas"]["APMTraceDetailView"]["slowPath"];
 }
 
 // ============================================================

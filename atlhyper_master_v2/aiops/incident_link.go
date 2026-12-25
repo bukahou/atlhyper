@@ -56,6 +56,8 @@ type IncidentLinkRef struct {
 	EndedAt *time.Time `json:"-"`
 	// What 出了什么事；没有记下的旧事件为 null
 	What *IncidentWhat `json:"what"`
+	// Detector 自带检测开立的：哪一项、哪个网址（没存下「出了什么事」的旧事件按证据写时要它，不进接口）
+	Detector *IncidentDetector `json:"-"`
 	// Onset 那一起的根因实体的信号开始变坏的时刻（与故障链上源头一环同一种时刻；查询层补，取不到为零值，不进接口）
 	Onset time.Time `json:"-"`
 }

@@ -53,6 +53,7 @@ export const tracesEn: typeof tracesZh = {
     all: "Share of all requests",
     lowSample: "Fewer than 5 slow requests, so treat this as a hint.",
     empty: "No slow requests to compare right now.",
+    same: "Slow requests look no different from the rest.",
   },
   detail: {
     meta: "{time} · took {duration} · {services} {services|service|services}, {spans} {spans|span|spans}",
@@ -61,6 +62,8 @@ export const tracesEn: typeof tracesZh = {
     waterfallSub: "Indentation shows who calls whom. Click a span for details",
     repeat: "× {n}, slowest {slowest}",
     repeatHide: "Hide these {n} {n|span|spans}",
+    otherSpans: "{n} more {n|span|spans}, {ms} in total (click to show)",
+    onlySlowPath: "Show only the slowest path",
     oldAgent: "This cluster’s Agent is an older version and doesn’t send the hierarchy, so spans are listed by time.",
     selected: "Selected span",
     fields: { operation: "Operation", spanName: "Span name", kind: "Kind", service: "Service", peer: "Calls", rpc: "RPC", start: "Start", startText: "{ms} after the request started", duration: "Duration", status: "Result", statusCode: "status {code}", db: "Database", http: "HTTP", error: "Error", statusMessage: "Status message", errorSource: "Exception from", stacktrace: "Stack trace" },

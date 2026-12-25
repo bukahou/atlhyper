@@ -27,7 +27,7 @@ const span = (spanId: string, parentSpanId: string, serviceName: string, operati
 });
 
 const trace: Schemas["APMTraceDetailView"] = {
-  traceId: TRACE_ID, durationMs: 1312, serviceCount: 4, spanCount: 6, hasError: true, focusSpanId: "s5", slowestSpanId: "s5", repeats: [],
+  traceId: TRACE_ID, durationMs: 1312, serviceCount: 4, spanCount: 6, hasError: true, focusSpanId: "s5", slowestSpanId: "s5", repeats: [], slowPath: { spanIds: ["s1", "s3", "s4", "s5"], otherSpans: 2, otherMs: 134 },
   spans: [
     span("s1", "", "web", "POST /checkout", 0, 1312, 0, { http: { method: "POST", route: "/checkout", statusCode: 500 } }),
     span("s2", "s1", "cart", "GET /api/v1/carts/{cartId}", 12, 46, 1),
@@ -54,7 +54,17 @@ export const chattyTrace: Schemas["APMTraceDetailView"] = (() => {
     ...repeated,
     query("q2", "catalog_items", "SELECT id, title, price FROM catalog_items WHERE id IN ($1, $2, $3)", 940, 62),
   ];
-  return { traceId: TRACE_ID, durationMs: 1040, serviceCount: 2, spanCount: spans.length, hasError: false, focusSpanId: "h1", slowestSpanId: "", spans, repeats: [{ firstSpanId: "r0", count: 24, offsetMs: 60, elapsedMs: 864, slowestMs: 36 }] };
+  return { traceId: TRACE_ID, durationMs: 1040, serviceCount: 2, spanCount: spans.length, hasError: false, focusSpanId: "h1", slowestSpanId: "", slowPath: { spanIds: ["h1", "h2", ...repeated.map((x) => x.spanId)], otherSpans: 2, otherMs: 96 }, spans, repeats: [{ firstSpanId: "r0", count: 24, offsetMs: 60, elapsedMs: 864, slowestMs: 36 }] };
+})();
+
+/** 一条四十多段的请求：真正慢的在第三层，前面是一串各不相同的小步骤 */
+export const longTrace: Schemas["APMTraceDetailView"] = (() => {
+  const steps = Array.from({ length: 40 }, (_, i) => span(`p${i}`, "l2", "checkout", `prepare step ${i + 1}`, 20 + i * 5, 4, 2, { spanKind: "SPAN_KIND_INTERNAL" }));
+  const spans = [
+    span("l1", "", "web", "POST /checkout", 0, 2000, 0), span("l2", "l1", "checkout", "POST /api/v1/orders/{orderId}/payments", 10, 1980, 1), ...steps,
+    span("l3", "l2", "payments", "POST /api/v1/authorize", 300, 1600, 2), span("l4", "l3", "payments", "SELECT ledger_entries", 320, 1500, 3, { spanKind: "SPAN_KIND_CLIENT" }), span("l5", "l2", "checkout", "publish order.paid", 1950, 20, 2),
+  ];
+  return { traceId: TRACE_ID, durationMs: 2000, serviceCount: 3, spanCount: spans.length, hasError: false, focusSpanId: "l1", slowestSpanId: "l4", slowPath: { spanIds: ["l1", "l2", "l3", "l4"], otherSpans: 41, otherMs: 180 }, spans, repeats: [] };
 })();
 
 export const telemetryData = {

@@ -24,6 +24,11 @@ describe("事件列表的一行", () => {
     expect(rowText(x, false, texts).title).toBe("3 个网址从外面打不开");
     expect(foldMembers(x, texts, copy, u).map((m) => [m.who, m.when])).toEqual([["a.example.com", ""], ["b.example.com", "同一刻"], ["c.example.com", "晚 30 秒"]]);
   });
+  it("没有网址的带上命名空间：两个命名空间里同名的分得开", () => {
+    const m = (id: string, ns: string) => ({ ...member(id, "web", "2026-01-08T03:00:00Z"), subject: `${ns}/ingress/web`, subjectNamespace: ns, subjectType: "ingress" });
+    const x = incident({ what: what("unreachable"), coGroup: { id: "inc-1", representative: true, size: 3, kind: "simultaneous", release: null, windowSeconds: 120, members: [m("inc-2", "shop"), m("inc-3", "shop-staging")] } as unknown as Incident["coGroup"] });
+    expect(foldMembers(x, texts, copy, u).slice(1).map((r) => r.who)).toEqual(["shop/web", "shop-staging/web"]);
+  });
   it("牵连的写名字，最多三个；源头排第一", () => {
     const x = incident({ what: what("no_requests"), impacted: ["a", "b", "c", "d"].map((n, i) => member(`i-${n}`, n, `2026-01-08T03:0${i + 1}:00Z`)) as Incident["impacted"] });
     expect(rowText(x, false, texts).notes).toContain("牵连 a、b、c 等 4 个");

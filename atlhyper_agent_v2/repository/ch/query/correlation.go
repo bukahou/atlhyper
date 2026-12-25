@@ -92,11 +92,16 @@ type correlationRow struct {
 	BgCount int64
 }
 
+// minCorrelationGap 慢（或失败）的里占的比全部请求里至少多这么多才算有差别（0–1）
+const minCorrelationGap = 0.05
+
 // scoreCorrelations 打分、分级、排序、截断（Top 10）。
 //
 //	score = fgRatio × ln(lift)   —— 覆盖率 × 提升度：
 //	  只有 lift 高（提升度）没有 fgRatio（覆盖率）的低频值刷不了分；
 //	  全集值 lift ≈ 1 → ln ≈ 0 → 自然沉底。
+//
+// 没有差别的不列：慢（或失败）的里占的比全部请求里多不到 minCorrelationGap，两个百分比摆在一起看不出差别。
 func scoreCorrelations(rows []correlationRow, fgTotal, bgTotal int64) []apm.CorrelationItem {
 	if fgTotal <= 0 || bgTotal <= 0 {
 		return []apm.CorrelationItem{}
@@ -108,11 +113,11 @@ func scoreCorrelations(rows []correlationRow, fgTotal, bgTotal int64) []apm.Corr
 		}
 		fgRatio := float64(r.FgCount) / float64(fgTotal)
 		bgRatio := float64(r.BgCount) / float64(bgTotal)
+		if fgRatio-bgRatio < minCorrelationGap {
+			continue
+		}
 		lift := fgRatio / bgRatio
 		score := fgRatio * math.Log(lift)
-		if score < 0 {
-			score = 0 // 前景占比低于背景的值不是嫌疑项
-		}
 
 		impact := apm.CorrelationImpactLow
 		switch {

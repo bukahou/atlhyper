@@ -68,7 +68,7 @@ function Errors({ x, chain, lane }: { x: IncidentDetail; chain: IncidentChain; l
   );
 }
 
-/** 最慢的那条请求：每一段花了多久；旁边写慢的和全部请求差在哪。时间段取事件自己的时间轴 */
+/** 最慢的那条请求：默认只画最费时的一条路，点开看全；旁边写慢的和全部请求差在哪。时间段取事件自己的时间轴 */
 function SlowRequest({ x, chain, lane, now }: { x: IncidentDetail; chain: IncidentChain; lane: string; now: Date }) {
   const { t } = useI18n();
   const c = t.ui.glance.proof;
@@ -108,7 +108,7 @@ function SlowRequest({ x, chain, lane, now }: { x: IncidentDetail; chain: Incide
       <QueryBlock query={slowest} isEmpty={(d) => d.traces.length === 0} empty={c.slowEmpty}>
         {() => (
           <QueryBlock query={trace}>
-            {(d) => d && <Waterfall spans={d.spans} repeats={d.repeats} totalMs={d.durationMs} selected={picked} slowest={d.slowestSpanId} onSelect={setPicked} />}
+            {(d) => d && <Waterfall spans={d.spans} only={d.slowPath} repeats={d.repeats} totalMs={d.durationMs} selected={picked} slowest={d.slowestSpanId} onSelect={setPicked} />}
           </QueryBlock>
         )}
       </QueryBlock>

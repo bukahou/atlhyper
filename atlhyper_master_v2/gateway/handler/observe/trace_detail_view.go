@@ -11,6 +11,8 @@ type traceDetailView struct {
 	Repeats []apm.SpanRun `json:"repeats"`
 	// SlowestSpanID 自己花的时间最多的那一段；没有哪一段特别突出时为空串
 	SlowestSpanID string `json:"slowestSpanId"`
+	// SlowPath 最费时的一条路（事件页默认只画它）
+	SlowPath apm.SlowPath `json:"slowPath"`
 }
 
 type traceDetailResponse struct {

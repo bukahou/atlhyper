@@ -53,6 +53,7 @@ export const tracesJa: typeof tracesZh = {
     all: "全リクエストに占める割合",
     lowSample: "遅いリクエストが 5 件未満のため、参考程度です。",
     empty: "比べられる遅いリクエストは今はありません。",
+    same: "遅いリクエストと全体に目立った違いはありません。",
   },
   detail: {
     meta: "{time} · 合計 {duration} · {services} サービスを経由、{spans} スパン",
@@ -61,6 +62,8 @@ export const tracesJa: typeof tracesZh = {
     waterfallSub: "インデントは呼び出し関係。スパンをクリックすると詳細を表示",
     repeat: "× {n}、最も遅いもの {slowest}",
     repeatHide: "この {n} 件をまとめる",
+    otherSpans: "ほか {n} 区間、合計 {ms}（クリックで表示）",
+    onlySlowPath: "最も時間のかかった経路だけ表示",
     oldAgent: "このクラスターの Agent は古いバージョンのため階層がなく、時刻順に並べています。",
     selected: "選択したスパン",
     fields: { operation: "操作", spanName: "スパン名", kind: "種類", service: "サービス", peer: "呼び出し先", rpc: "RPC", start: "開始", startText: "リクエスト開始から {ms}", duration: "所要時間", status: "結果", statusCode: "ステータスコード {code}", db: "データベース", http: "HTTP", error: "エラー", statusMessage: "ステータスメッセージ", errorSource: "例外の出どころ", stacktrace: "コールスタック" },

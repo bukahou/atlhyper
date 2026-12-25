@@ -19916,7 +19916,7 @@ components:
     APMTraceDetailView:
       type: object
       additionalProperties: false
-      required: [traceId, durationMs, serviceCount, spanCount, spans, hasError, focusSpanId, repeats, slowestSpanId]
+      required: [traceId, durationMs, serviceCount, spanCount, spans, hasError, focusSpanId, repeats, slowestSpanId, slowPath]
       description: 链路详情页：链路本身加上失败与否、默认选中的一段（判法只在后端）
       properties:
         traceId:
@@ -19934,6 +19934,23 @@ components:
         hasError:
           type: boolean
           description: 有任一段出错（与链路列表的 hasError 同一判法）
+        slowPath:
+          type: object
+          additionalProperties: false
+          description: 最费时的一条路：从入口到自己花时间最多的那一段（或连着重复的那一组）；事件页默认只画它
+          required: [spanIds, otherSpans, otherMs]
+          properties:
+            spanIds:
+              type: array
+              description: 按链路里的先后
+              items:
+                type: string
+            otherSpans:
+              type: integer
+              description: 不在这条路上的有几段
+            otherMs:
+              type: number
+              description: 不在这条路上的各段自己花的时间（减去里面各段）加起来
         slowestSpanId:
           type: string
           description: 自己花的时间（减去里面各段）最多的那一段；没有哪一段特别突出时为空串

@@ -102,7 +102,7 @@ func (s *Store) withWhat(ctx context.Context, list []*aiops.Incident) {
 	refs := func(list []aiops.IncidentLinkRef) {
 		for i := range list {
 			if ref := &list[i]; ref.What == nil {
-				need(ref.IncidentID, lacking{started: ref.StartedAt, set: func(w *aiops.IncidentWhat) { ref.What = w }})
+				need(ref.IncidentID, lacking{started: ref.StartedAt, detector: ref.Detector, set: func(w *aiops.IncidentWhat) { ref.What = w }})
 			}
 		}
 	}

@@ -4,10 +4,11 @@
  * 瀑布图：每一段一行，缩进是第几层（后端给 depth），条的位置是从开始过了多久（后端给 offsetMs）占总耗时的比例。
  * 名字折行写全，数据库的段下面写是哪条语句；服务与上一行相同时不重复写。
  * 连着重复的同一种操作（后端找好，见 repeats）合成一行「× N」，条上画出每一次，点开列全。
+ * 事件页只要最费时的一条路（only）：从入口到最慢那一段，其余收成「另外 N 段，一共 X 毫秒」，点开看全。
  * 旧版 Agent 没有层级与偏移：按时间列出、条从 0 开始，并写明。
  */
 import { useState, type CSSProperties } from "react";
-import type { Span, SpanRun } from "@/types/model/apm";
+import type { Span, SpanRun, TraceDetailView } from "@/types/model/apm";
 import { useI18n } from "@/i18n/context";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
@@ -15,12 +16,18 @@ import { fill } from "@/ui/format/template";
 /** 缩进到第几层为止：再深的也按这一层画，名字才放得下 */
 const MAX_INDENT = 8;
 
-export function Waterfall({ spans, repeats = [], totalMs, selected, slowest = "", onSelect }: { spans: Span[]; /** 自己花的时间最多的那一段（后端给）；没有为空串 */ slowest?: string; repeats?: SpanRun[]; totalMs: number; selected: string; onSelect: (id: string) => void }) {
+/** 收起来的不到这么多段时不收：少几行不值得多点一下 */
+const MIN_FOLDED = 3;
+
+export function Waterfall({ spans: allSpans, only, repeats = [], totalMs, selected, slowest = "", onSelect }: { spans: Span[]; /** 给了就默认只画这条路（后端给的最费时的一条），其余收成一行 */ only?: TraceDetailView["slowPath"]; /** 自己花的时间最多的那一段（后端给）；没有为空串 */ slowest?: string; repeats?: SpanRun[]; totalMs: number; selected: string; onSelect: (id: string) => void }) {
   const { t } = useI18n();
   const d = t.ui.traces.detail;
   const units = t.ui.services.units;
   /** 点开了的几组（按第一段的编号） */
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [showAll, setShowAll] = useState(false);
+  const folds = only !== undefined && only.otherSpans >= MIN_FOLDED;
+  const spans = folds && !showAll ? allSpans.filter((s) => only.spanIds.includes(s.spanId)) : allSpans;
   const laidOut = spans.length > 0 && spans[0].offsetMs !== undefined;
   const total = totalMs > 0 ? totalMs : Math.max(1, ...spans.map((s) => s.durationMs));
   const pct = (v: number) => Math.max(0, Math.min(100, (v / total) * 100));
@@ -90,6 +97,11 @@ export function Waterfall({ spans, repeats = [], totalMs, selected, slowest = ""
           ))}
         </div>
         {rows}
+        {folds && (
+          <button type="button" className="wfl-fold" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+            {showAll ? d.onlySlowPath : fill(d.otherSpans, { n: only.otherSpans, ms: msText(only.otherMs, units) })}
+          </button>
+        )}
       </div>
     </>
   );
