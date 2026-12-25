@@ -57,8 +57,8 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 		if q.Service != "" && q.Namespace != nil && *q.Namespace != g.Namespace {
 			continue // 按（命名空间，服务名）筛：与服务名的筛选一样在一切计数之前
 		}
-		it := s.item(itemInput{stat: g, fp: Fingerprint(g.ErrorGroupKey), baseline: baseline[g.ErrorGroupKey], requests: requests.of(g.ErrorGroupKey, false)},
-			stored, res.From, rules, q.CanReadContent)
+		it := s.item(itemInput{stat: g, fp: Fingerprint(g.ErrorGroupKey), baseline: baseline[g.ErrorGroupKey], requests: requests.of(g.ErrorGroupKey, false), from: res.From, to: res.To},
+			stored, rules, q.CanReadContent)
 		it.Related = relatedFor(related, it.Fingerprint)
 		if q.Class == "" || q.Class == it.Class {
 			envKinds[it.Environment]++ // 环境筛选的选项：按类别筛、不按环境筛
@@ -87,7 +87,7 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 			requestTotal += requests.of(g.ErrorGroupKey, false)
 		}
 		target := out.PerStep.Old
-		if isFresh(it.State) {
+		if markedFresh(it) {
 			target = out.PerStep.Fresh
 		}
 		for b, n := range it.Series {

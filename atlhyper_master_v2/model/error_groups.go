@@ -9,29 +9,6 @@ import (
 
 // 错误合并（S4）：同一种错误 = 服务 + 错误类型 + 出错的操作。页面上的次数与曲线按需经 Agent 查，种类与每一回存在库里。
 
-// 一种错误在这段时间里的状态
-const (
-	ErrorStateNew     = "new"     // 第一次出现在这段时间里
-	ErrorStateBack    = "back"    // 以前出现过，之后连续 ErrorQuietHours 小时没有，这一回又有
-	ErrorStateRising  = "rising"  // 这段时间的次数 ≥ 过去几天同一时段平均的 ErrorRisingFactor 倍
-	ErrorStateOngoing = "ongoing" // 其余
-	ErrorStateKnown   = "known"   // 有人标了已知（再变多时照样是 rising）
-)
-
-// ErrorStates 状态的全部取值（与规格的 ErrorGroupState 一致，测试核对）
-var ErrorStates = []string{ErrorStateNew, ErrorStateBack, ErrorStateRising, ErrorStateOngoing, ErrorStateKnown}
-
-// 判断用的参数（随接口下发，页面按它写说明）
-const (
-	ErrorQuietHours    = 24  // 又出现：之前连续多少小时没有
-	ErrorRisingFactor  = 3.0 // 变多：是过去同一时段平均的几倍
-	ErrorBaselineDays  = 7   // 过去几天的同一时段
-	ErrorRetentionDays = 90  // 种类与回合在库里留多久（最近一次 / 结束早于这些天的删掉）
-)
-
-// ErrorBaselineMaxWindow 超过一天的时间范围不比「同一时段」（几天前的同一段已经重叠），这时不判「变多」
-const ErrorBaselineMaxWindow = 24 * time.Hour
-
 // ErrorCodeWindow 错误详情「这段代码最近的改动」看这一回开始后的多长（查代码改动时再往前多找发布）
 const ErrorCodeWindow = time.Hour
 
@@ -44,15 +21,6 @@ const (
 
 // ErrErrorGroupNotFound 没有这一种错误
 var ErrErrorGroupNotFound = errors.New("没有这一种错误")
-
-// ErrorGroupRules 状态怎么判（页面写说明用）
-type ErrorGroupRules struct {
-	QuietHours   int     `json:"quietHours"`
-	RisingFactor float64 `json:"risingFactor"`
-	BaselineDays int     `json:"baselineDays"`
-	// RisingApplies 这段时间能不能比「同一时段」（超过一天时不能，也就不判变多）
-	RisingApplies bool `json:"risingApplies"`
-}
 
 // ErrorAffected 影响的请求
 type ErrorAffected struct {
@@ -155,7 +123,7 @@ type ErrorClassCounts struct {
 	Client ErrorClassCount `json:"client"`
 }
 
-// ErrorStepCounts 每个桶的次数：新出现或又出现的那几种 / 其余
+// ErrorStepCounts 每个桶的次数：服务端新出现的那几种 / 其余
 type ErrorStepCounts struct {
 	Fresh []int64 `json:"fresh"`
 	Old   []int64 `json:"old"`

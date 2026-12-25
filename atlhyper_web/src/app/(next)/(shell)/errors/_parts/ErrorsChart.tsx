@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 每个时段的错误次数：新出现或又出现的那几种（红）叠在其余之上。桶的起点与宽度由后端给。
+ * 每个时段的错误次数：服务端新出现的那几种（红）叠在其余之上。桶的起点与宽度由后端给。
  */
 import type { ErrorGroupList } from "@/api/errors";
 import { useI18n } from "@/i18n/context";

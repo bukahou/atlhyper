@@ -15576,8 +15576,11 @@ components:
     ErrorGroupRules:
       type: object
       additionalProperties: false
-      required: [quietHours, risingFactor, baselineDays, risingApplies]
+      required: [freshHours, quietHours, risingFactor, baselineDays, risingApplies]
       properties:
+        freshHours:
+          type: integer
+          description: 新出现、又出现只看最近多少小时（选的时间更短时，就是这段时间）
         quietHours:
           type: integer
         risingFactor:
@@ -24992,9 +24995,11 @@ components:
       - errors.none
       - errors.some
       - errors.fresh
+      - errors.fresh_client
       - errors.back
       - errors.rising
       - errors.calm
+      - errors.old
       - errors.top
       - errors.client
     InsightAction:

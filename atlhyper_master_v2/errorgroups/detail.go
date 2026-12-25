@@ -62,8 +62,8 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	}
 	spread, only := dimensionsOf(res.Dimensions, stat.Count)
 	out := &model.ErrorGroupDetail{
-		Group: s.item(itemInput{stat: &stat, fp: q.Fingerprint, baseline: ref.baselineOf(res.Baseline), requests: requestsOf(res).of(stat.ErrorGroupKey, ref.legacy)},
-			view, res.From, rules, q.CanReadContent),
+		Group: s.item(itemInput{stat: &stat, fp: q.Fingerprint, baseline: ref.baselineOf(res.Baseline), requests: requestsOf(res).of(stat.ErrorGroupKey, ref.legacy), from: res.From, to: res.To},
+			view, rules, q.CanReadContent),
 		SplitInto: []model.ErrorGroupRef{},
 		From:      stamp(res.From), To: stamp(res.To), StepSeconds: res.StepSeconds, Rules: rules,
 		Kills: []model.ErrorKill{}, Dimensions: spread, DimensionsOnly: only,

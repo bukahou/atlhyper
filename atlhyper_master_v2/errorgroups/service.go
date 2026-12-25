@@ -55,6 +55,7 @@ func NewErrorGroupService(repo database.ErrorGroupRepository, cmds CommandRunner
 
 func rulesFor(from, to time.Time) model.ErrorGroupRules {
 	return model.ErrorGroupRules{
+		FreshHours: model.ErrorFreshHours,
 		QuietHours: model.ErrorQuietHours, RisingFactor: model.ErrorRisingFactor, BaselineDays: model.ErrorBaselineDays,
 		RisingApplies: to.Sub(from) <= model.ErrorBaselineMaxWindow,
 	}

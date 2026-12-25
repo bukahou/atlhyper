@@ -24,7 +24,7 @@ export const groups: Record<string, Group> = {
   [CLIENT_ERROR]: group(CLIENT_ERROR, "ValidationError", "POST /api/v1/carts", 21, { service: "cart", class: "client", state: "ongoing", statusCode: 422, firstSeen: ago(8 * DAY), sampleMessage: "quantity must be positive" }),
 };
 
-const rules: Schemas["ErrorGroupRules"] = { quietHours: 24, risingFactor: 3, baselineDays: 7, risingApplies: true };
+const rules: Schemas["ErrorGroupRules"] = { freshHours: 24, quietHours: 24, risingFactor: 3, baselineDays: 7, risingApplies: true };
 const states = (n: number, back: number, ongoing: number): Schemas["ErrorStateCounts"] => ({ new: n, back, rising: 0, ongoing, known: 0 });
 
 const episode = (startedAgo: number, endedAgo: number | null, count: number): Schemas["ErrorEpisodeView"] => ({ startedAt: ago(startedAgo), endedAt: endedAgo === null ? "" : ago(endedAgo), count, incidentId: "" });
