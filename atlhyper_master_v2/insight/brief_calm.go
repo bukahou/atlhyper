@@ -52,6 +52,9 @@ func (b *Briefer) calm(ctx context.Context, clusterID string, out *model.Overvie
 	out.Suggestions = phrases(CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget)
 	curve := curveOf(in.sig, grid, releases)
 	out.Calm = &model.BriefCalm{KPIs: calmKPIs(in.sig, nodes, curve.Usual), Curve: curve, Watch: b.watch(ctx, clusterID, in)}
+	if in.ov != nil {
+		out.Calm.Last7d = &in.ov.Last7d
+	}
 	out.Calm.Watch.Outdated = out.Pill != model.BriefPillAllClear && out.Pill != model.BriefPillLearning
 }
 

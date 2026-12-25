@@ -71,6 +71,7 @@ export const calmBrief = {
       peak: { at: ago(21 * MINUTE), ms: 320, minutes: 3, back: true },
       releases: [{ at: ago(25 * MINUTE), name: "shop" }],
     },
+    last7d: 3,
     watch: { items: [], more: 0, missing: [], outdated: false } as NonNullable<OverviewBrief["calm"]>["watch"],
   },
 };

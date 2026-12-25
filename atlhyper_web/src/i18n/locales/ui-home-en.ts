@@ -41,10 +41,10 @@ export const homeEn: typeof homeZh = {
   unavailable: "No brief yet: this cluster has no data.",
   kpi: { rps: "Public requests", failed: "Failed requests", p95: "Public P95 latency", node: "Busiest node" } as Record<string, string>,
   of: { memory: "Memory", disk: "Disk" } as Record<string, string>,
-  services: { title: "Services", aside: "View all {n} →", asidePlain: "View all →", asideTop: "Top {shown} of {n} · View all →", empty: "No service traces, {window}." },
+  services: { title: "Services", sum: "{ok} OK, {bad} not OK", fine: "All {n} OK", shown: "Top {shown} shown", all: "View all →", empty: "No service traces, {window}." },
   ingress: { title: "Public domains", aside: "{n} total · SLO →", asidePlain: "SLO →", empty: "No ingress SLO data yet.", rest: "{n} more", quiet: "{n} without requests in the SLO window", sep: ", ", window: "SLO window: {target} · bars: {bars}" },
   nodes: { title: "Nodes", aside: "{n} total · Infrastructure →", asideTop: "Top {shown} of {n} · Infrastructure →", asidePlain: "Infrastructure →", cpu: "CPU", mem: "Memory", disk: "Disk", temp: "CPU {n} °C", pods: "{n} {n|Pod|Pods}", empty: "No node metrics yet." },
   logs: { title: "Logs", total: "{n} {n|log|logs}, {window}", errors: "{n} {n|error|errors}", chart: "Bars: {window}", topError: "Most frequent error, {window} · {service} · {n}×", noErrors: "No errors, {window}.", totalFailed: "Couldn’t load the count", topErrorFailed: "Couldn’t load the most frequent error" },
-  incidents: { title: "Incidents", aside: "View all →", empty: "No recent incidents.", ongoing: "Ongoing for {d}", recovered: "Recovered after {d}", window: "Latest {n}, any date" },
+  recent: { title: "What went wrong recently", all: "View all →", week: "{n} in the last 7 days · View all →", empty: "Nothing went wrong recently.", over: "Recovered after {d}", live: "Not over, {d} so far" },
   changes: { title: "Recent changes", aside: "View all →", asideCount: "{n} {n|change|changes}, {window} · View all →", empty: "No changes, {window}.", emptySince: "No changes recorded. AtlHyper started watching this cluster at {at}; changes before that are unknown." },
 };

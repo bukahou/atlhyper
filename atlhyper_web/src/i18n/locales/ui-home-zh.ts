@@ -40,10 +40,10 @@ export const homeZh = {
   unavailable: "还生成不了简报：这个集群还没有数据。",
   kpi: { rps: "对外请求", failed: "失败的请求", p95: "对外的 P95 延迟", node: "节点最高用量" } as Record<string, string>,
   of: { memory: "内存", disk: "磁盘" } as Record<string, string>,
-  services: { title: "服务", aside: "{n} 个 · 全部 →", asidePlain: "全部 →", asideTop: "前 {shown} 个，共 {n} 个 · 全部 →", empty: "{window}没有服务的链路数据。" },
+  services: { title: "服务", sum: "{ok} 个正常，{bad} 个不正常", fine: "{n} 个都正常", shown: "先列 {shown} 个", all: "全部 →", empty: "{window}没有服务的链路数据。" },
   ingress: { title: "对外入口", aside: "{n} 个 · SLO →", asidePlain: "SLO →", empty: "还没有入口的 SLO 数据。", rest: "另外 {n} 个", quiet: "{n} 个在目标窗口里没有请求", sep: "，", window: "达标按目标窗口（{target}）· 色带{bars}" },
   nodes: { title: "节点", aside: "{n} 个 · 基础设施 →", asideTop: "前 {shown} 个，共 {n} 个 · 基础设施 →", asidePlain: "基础设施 →", cpu: "CPU", mem: "内存", disk: "磁盘", temp: "CPU {n} °C", pods: "{n} 个 Pod", empty: "还没有节点指标。" },
   logs: { title: "日志", total: "{window} {n} 条", errors: "其中错误 {n} 条", chart: "柱图{window}", topError: "{window}出现最多的错误 · {service} · {n} 次", noErrors: "{window}没有错误。", totalFailed: "条数没取到", topErrorFailed: "出现最多的错误没取到" },
-  incidents: { title: "事件", aside: "全部 →", empty: "最近没有事件。", ongoing: "已持续 {d}", recovered: "持续 {d} 后恢复", window: "不限时间，最近出过问题的 {n} 起" },
+  recent: { title: "最近出过的事", all: "全部 →", week: "最近 7 天 {n} 起 · 全部 →", empty: "最近没有出过事。", over: "{d}后好了", live: "还没好，已经 {d}" },
   changes: { title: "最近的变更", aside: "全部 →", asideCount: "{window} {n} 条 · 全部 →", empty: "{window}没有变更。", emptySince: "没有变更的记录。{at} 才开始看这个集群，再往前有没有变更不知道。" },
 };

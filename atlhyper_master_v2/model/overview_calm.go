@@ -5,6 +5,8 @@ type BriefCalm struct {
 	KPIs  []BriefKPI `json:"kpis"`
 	Curve BriefCurve `json:"curve"`
 	Watch BriefWatch `json:"watch"`
+	// Last7d 最近 7 天开始的事件几起（计划内的不算，与事件页同一个数）；没读到为 null
+	Last7d *int `json:"last7d"`
 }
 
 // BriefWatch 不急，但值得看一眼的几件：还没到开事件的程度

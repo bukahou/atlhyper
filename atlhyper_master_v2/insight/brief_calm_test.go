@@ -251,3 +251,17 @@ func TestCalm_Curve(t *testing.T) {
 }
 
 func ptrInt(v int64) *int64 { return &v }
+
+// 最近 7 天几起与事件汇总同一个数；事件没读到时说不知道，不写成 0
+func TestCalm_Last7d(t *testing.T) {
+	s := calm()
+	s.ov.Last7d = 25
+	if got := s.brief(t).Calm.Last7d; got == nil || *got != 25 {
+		t.Errorf("几起：%v", got)
+	}
+	s = calm()
+	s.ov, s.ovErr = nil, errors.New("busy")
+	if got := s.brief(t).Calm.Last7d; got != nil {
+		t.Errorf("没读到：%v", *got)
+	}
+}

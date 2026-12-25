@@ -38,7 +38,7 @@ export function WatchCard({ query }: { query: UseQueryResult<OverviewBrief> }) {
   const w = query.data?.calm?.watch;
   const n = w ? w.items.length + w.more : 0;
   return (
-    <Card title={h.title} aside={n > 0 ? fill(h.count, { n }) : undefined} className="c12 g-watch">
+    <Card title={h.title} aside={n > 0 ? fill(h.count, { n }) : undefined} className="c6 g-list g-watch">
       <QueryBlock query={query} requireCluster isEmpty={() => false} empty={h.none}>
         {() => w && (
           <>

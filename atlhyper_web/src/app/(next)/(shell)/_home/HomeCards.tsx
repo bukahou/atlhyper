@@ -1,13 +1,12 @@
 "use client";
 
 /**
- * 总览下半部分：服务、对外入口、节点、日志、事件。都复用各页已有的接口与表格，只取前几行，标题旁链到那一页。
+ * 总览下半部分：服务、对外入口、节点、日志、变更。都复用各页已有的接口与表格，只取前几行，标题旁链到那一页。
  * 每块标题旁写明自己的时间窗：长度与起止由各接口随数据给（window），这里只换成话（⛔ 不在这里另写一份）。
  */
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
-import { incidentPageQuery } from "@/queries/aiops";
 import { changesQuery } from "@/queries/changes";
 import { changesEmptyText } from "@/ui/resources/changes-empty";
 import { infraNodesQuery } from "@/queries/infra";
@@ -17,13 +16,11 @@ import { sloDomainsQuery } from "@/queries/observe-slo";
 import { serviceRowsQuery } from "@/queries/services";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
 import { windowText } from "@/ui/format/window";
 import { targetSpanText } from "@/ui/slo/budget";
 import type { ReactNode } from "react";
 import { useNow } from "@/ui/hooks/useNow";
 import { uiRangeParams } from "@/ui/hooks/useUiRange";
-import { activeDurationText, isActive, SEVERITY_TONE } from "@/ui/incidents/format";
 import { ChangeRow } from "@/ui/resources/ChangeRow";
 import { LogHistogram } from "@/ui/logs/LogHistogram";
 import { Dot, Meter, UiLink, type Tone } from "@/ui/primitives/basic";
@@ -67,12 +64,14 @@ export function HomeServices({ clusterId }: { clusterId: string }) {
   const h = t.ui.home.services;
   // 总览的卡片不随顶栏：不带时间窗，后端按快照的最近 15 分钟给（window 写明）
   const query = useQuery(serviceRowsQuery(clusterId, {}));
-  const total = query.data?.items.length ?? 0;
+  const rows = query.data?.items ?? [];
   const win = query.data ? windowText(query.data.window, t.ui.home.win) : "";
-  // 只列影响最大的前几个；比总数少时写明
-  const aside = !query.data ? h.asidePlain : total > HOME_ROWS ? fill(h.asideTop, { shown: HOME_ROWS, n: total }) : fill(h.aside, { n: total });
+  const count = (...tones: string[]) => rows.filter((x) => tones.includes(x.status.tone)).length;
+  // 几个正常、几个不正常；只列影响最大的前几个，比总数少时写明
+  const sum = rows.length === 0 ? "" : count("ok") === rows.length ? fill(h.fine, { n: rows.length }) : fill(h.sum, { ok: count("ok"), bad: count("warn", "crit") });
+  const aside = [sum, rows.length > HOME_ROWS ? fill(h.shown, { shown: HOME_ROWS }) : "", h.all].filter(Boolean).join(" · ");
   return (
-    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.services()}>{aside}</UiLink>} className="c7">
+    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.services()}>{aside}</UiLink>} className="c8">
       <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={fill(h.empty, { window: win })}>
         {(d) => <ServicesTable compact rows={d.items.slice(0, HOME_ROWS)} />}
       </QueryBlock>
@@ -88,7 +87,7 @@ export function AffectedServices({ clusterId }: { clusterId: string }) {
   const bad = query.data?.items.filter((x) => x.status.tone !== "ok") ?? [];
   const fine = (query.data?.items.length ?? 0) - bad.length;
   return (
-    <Card title={<Titled title={h.affected} window={query.data ? windowText(query.data.window, t.ui.home.win) : ""} />} aside={<UiLink href={paths.services()}>{query.data ? fill(h.restFine, { n: fine }) : t.ui.home.services.asidePlain}</UiLink>} className="c8">
+    <Card title={<Titled title={h.affected} window={query.data ? windowText(query.data.window, t.ui.home.win) : ""} />} aside={<UiLink href={paths.services()}>{query.data ? fill(h.restFine, { n: fine }) : t.ui.home.services.all}</UiLink>} className="c8">
       <QueryBlock signal="traces" query={query} requireCluster isEmpty={() => bad.length === 0} empty={fill(h.noneAffected, { n: fine })}>
         {() => <ServicesTable compact rows={bad} />}
       </QueryBlock>
@@ -96,7 +95,7 @@ export function AffectedServices({ clusterId }: { clusterId: string }) {
   );
 }
 
-export function HomeIngress({ clusterId }: { clusterId: string }) {
+export function HomeIngress({ clusterId, className }: { clusterId: string; className: string }) {
   const { t } = useI18n();
   const h = t.ui.home.ingress;
   const router = useRouter();
@@ -105,7 +104,7 @@ export function HomeIngress({ clusterId }: { clusterId: string }) {
   // 达标按各入口的目标窗口、色带按后端选的那一档（都随数据给）
   const win = d0 ? fill(h.window, { target: targetSpanText(d0.summary.windowDays, t.ui.slo.targetSpan), bars: t.ui.slo.windows[d0.window] ?? d0.window }) : "";
   return (
-    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.slo()}>{query.data ? fill(h.aside, { n: query.data.domains.length }) : h.asidePlain}</UiLink>} className="c5">
+    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.slo()}>{query.data ? fill(h.aside, { n: query.data.domains.length }) : h.asidePlain}</UiLink>} className={className}>
       <QueryBlock signal="slo" query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={h.empty}>
         {(d) => {
           // 只列最要紧的几个（后端排好）；其余与没有请求的收成一行
@@ -216,42 +215,12 @@ export function HomeLogs({ clusterId, className }: { clusterId: string; classNam
   );
 }
 
-export function HomeIncidents({ clusterId, className = "c3" }: { clusterId: string; className?: string }) {
-  const { t } = useI18n();
-  const h = t.ui.home.incidents;
-  const now = useNow(60_000);
-  const query = useQuery(incidentPageQuery(clusterId, 3));
-  return (
-    <Card title={<Titled title={h.title} window={query.data ? fill(h.window, { n: query.data.incidents.length }) : ""} />} aside={<UiLink href={paths.incidents()}>{h.aside}</UiLink>} className={className}>
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.incidents.length === 0} empty={h.empty}>
-        {(d) =>
-          d.incidents.map((x) => {
-            const live = isActive(x.state);
-            const dur = activeDurationText(x, t.ui.incidents.duration, t.ui.incidents.table.episodesSum, t.ui.incidents.table.endUnknown);
-            return (
-              <UiLink key={x.id} className={`inc${live ? "" : " done"}`} href={paths.incident(x.id)}>
-                <Dot tone={live ? (SEVERITY_TONE[x.severity] ?? "") : ""} />
-                <b>{x.subjectName}</b>
-                <span>
-                  {shortDateTime(x.lastActiveAt, now)} · {x.clearing ? t.ui.incidents.stateClearing : x.endUnknown ? t.ui.incidents.stateLost : fill(live ? h.ongoing : h.recovered, { d: dur })}
-                </span>
-              </UiLink>
-            );
-          })
-        }
-      </QueryBlock>
-    </Card>
-  );
-}
-
-/** 总览：后端默认时间窗里的几条变更（window 写明），全部在变更页 */
-const HOME_CHANGES = 8;
-
-export function HomeChanges({ clusterId, className }: { clusterId: string; className: string }) {
+/** 总览：后端默认时间窗里的前 shown 条变更（window 写明），全部在变更页 */
+export function HomeChanges({ clusterId, className, shown }: { clusterId: string; className: string; shown: number }) {
   const { t } = useI18n();
   const h = t.ui.home.changes;
   const now = useNow(60_000);
-  const query = useQuery(changesQuery(clusterId, { limit: HOME_CHANGES }));
+  const query = useQuery(changesQuery(clusterId, { limit: shown }));
   const total = query.data?.total ?? 0;
   // 不给时间窗：后端取默认的一段（window 写明）
   const win = query.data ? windowText(query.data.window, t.ui.home.win) : "";

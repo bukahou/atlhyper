@@ -25,8 +25,8 @@ for (const language of LANGUAGES) {
       const reply = incidentsData[KEY];
       backend.on(KEY, { ...(typeof reply === "function" ? await reply({ params: {}, query: new URLSearchParams(), body: undefined } as never) : reply), data: lost } as never);
       await app.open(paths.home());
-      const card = page.locator("section").filter({ has: page.getByRole("heading", { name: t.ui.home.incidents.title }) });
-      await expect(card.getByRole("link", { name: "node-3" })).toContainText(t.ui.incidents.stateLost);
+      const card = page.locator("section").filter({ has: page.getByRole("heading", { name: t.ui.home.recent.title }) });
+      await expect(card.locator(".g-li", { hasText: "node-3" })).toContainText(t.ui.incidents.stateLost);
       await expect(card).not.toContainText(t.ui.incidents.table.endUnknown);
     });
   });

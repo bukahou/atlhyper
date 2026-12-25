@@ -9805,6 +9805,8 @@ export interface components {
             earlierAt: string | null;
         };
         BriefCalm: {
+            /** @description 最近 7 天开始的事件几起（计划内的不算，与事件页同一个数）；没读到为 null */
+            last7d: number | null;
             /** @description 对外请求、失败的请求、对外的 P95、节点最高用量 */
             kpis: components["schemas"]["BriefKPI"][];
             curve: components["schemas"]["BriefCurve"];
