@@ -3,6 +3,7 @@
  */
 export const glanceZh = {
   facts: {
+    listSep: "、",
     span: "{from} 开始，{to} 好了",
     spanLive: "{from} 开始，还没好",
     lasted: "坏了 {d}",

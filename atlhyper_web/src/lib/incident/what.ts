@@ -105,7 +105,7 @@ export function sayWhat(w: IncidentWhat | null | undefined, who: string, live: b
   if (!w) return { title: fill(c.title.unknown, { who }), notes: [], clauses: [] };
   const usual = usualText(w, c);
   const down = downText(w.replicas, c);
-  const extra = [operationText(w, c), w.services.length > 0 ? fill(c.services, { list: w.services.join(c.sep === "，" || c.sep === "、" ? "、" : c.sep) }) : ""];
+  const extra = [operationText(w, c), w.services.length > 0 ? fill(c.services, { list: w.services.join(c.listSep) }) : ""];
   const n = w.number;
   if (n && (NUMBER_TITLES.has(w.kind) || w.kind === "no_requests")) {
     const now = w.kind === "no_requests" ? c.noRequests : n.now === null ? (t.signals[w.signal] ?? "") : levelText(n.unit, n.now, c);

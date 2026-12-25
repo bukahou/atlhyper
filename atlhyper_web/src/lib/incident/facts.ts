@@ -52,5 +52,5 @@ function timesOf(x: IncidentDetail, chain: Pick<IncidentChain, "spread"> | undef
 function draggedOf(x: Pick<IncidentDetail, "impacted" | "impacts">, c: Texts["copy"]): string {
   const names = [...x.impacted.map((m) => m.subjectName || m.subject), ...x.impacts.map((a) => a.name)].filter((n, i, all) => all.indexOf(n) === i);
   if (names.length === 0) return "";
-  return fill(names.length > NAMED ? c.draggedMore : c.dragged, { names: names.slice(0, NAMED).join("、"), n: names.length });
+  return fill(names.length > NAMED ? c.draggedMore : c.dragged, { names: names.slice(0, NAMED).join(c.listSep), n: names.length });
 }

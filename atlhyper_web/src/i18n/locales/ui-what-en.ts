@@ -16,6 +16,7 @@ export const whatEn: typeof whatZh = {
   },
   wholeCluster: "The whole cluster",
   sep: ", ",
+  listSep: ", ",
   level: { ms: "P95 {v}", percent: "{v} of requests failing", per_minute: "{v} requests per minute", per_5m: "{v} error logs in 5 min", p99_ms: "P99 {v}", avg_ms: "Average latency {v}", per_second: "{v} requests per second" },
   amount: { ms: "{v} ms", percent: "{v}%", per_minute: "{v}", per_5m: "{v}", p99_ms: "{v} ms", avg_ms: "{v} ms", per_second: "{v}" },
   seconds: "{v} s",

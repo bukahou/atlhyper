@@ -47,7 +47,7 @@ export function rowText(x: Incident, live: boolean, t: WhatTexts): RowText {
 
 function draggedText(list: { subject: string; subjectName?: string }[], c: WhatTexts["copy"]): string {
   if (list.length === 0) return "";
-  const names = list.slice(0, NAMED).map((m) => m.subjectName || m.subject).join(c.sep === "，" ? "、" : c.sep);
+  const names = list.slice(0, NAMED).map((m) => m.subjectName || m.subject).join(c.listSep);
   return fill(list.length > NAMED ? c.draggedMore : c.dragged, { names, n: list.length });
 }
 

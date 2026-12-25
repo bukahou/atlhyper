@@ -16,6 +16,7 @@ export const whatJa: typeof whatZh = {
   },
   wholeCluster: "クラスタ全体",
   sep: "、",
+  listSep: "、",
   level: { ms: "P95 {v}", percent: "リクエストの {v} が失敗", per_minute: "毎分のリクエスト {v}", per_5m: "5 分間のエラーログ {v}", p99_ms: "P99 {v}", avg_ms: "平均応答時間 {v}", per_second: "毎秒のリクエスト {v}" },
   amount: { ms: "{v} ms", percent: "{v}%", per_minute: "{v} 件", per_5m: "{v} 件", p99_ms: "{v} ms", avg_ms: "{v} ms", per_second: "{v} 件" },
   seconds: "{v} 秒",

@@ -3,6 +3,7 @@ import type { glanceZh } from "./ui-glance-zh";
 
 export const glanceJa: typeof glanceZh = {
   facts: {
+    listSep: "、",
     span: "{from} 開始、{to} に復旧",
     spanLive: "{from} 開始、未復旧",
     lasted: "{d}続いた",
