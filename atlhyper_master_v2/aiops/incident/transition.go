@@ -65,6 +65,8 @@ func (s *Store) ApplyTransition(ctx context.Context, transition aiops.IncidentTr
 		writes = s.conditionMatchedWrites(transition, risk)
 	case aiops.TransitionExpectedOverdue:
 		writes = s.expectedOverdueWrites(transition)
+	case aiops.TransitionStillDown:
+		return // 状态、严重度都没变，只告诉订阅者
 	case aiops.TransitionSeverityCapped:
 		writes = s.severityCappedWrites(transition)
 	default:

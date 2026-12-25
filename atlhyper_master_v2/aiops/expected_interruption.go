@@ -108,6 +108,8 @@ type ExpectedInterruptions interface {
 	NoteOtherSignal(incidentID string)
 	// ExpectedState 这一起现在是不是计划内的、确认恢复后能不能关
 	ExpectedState(incidentID string) (expected, closable bool)
+	// CouldNotTell 这一起转成正常故障时读不到数据，之后还没确认它好没好；数据回来还坏着的，开它的一方发一次 TransitionStillDown
+	CouldNotTell(incidentID string) bool
 }
 
 // ExpectedCauseText 原来算哪一种计划内：正在发布 checkout / 维护时段「每周重启路由器」 / 节点 node-3 先封锁再下线

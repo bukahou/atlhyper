@@ -186,6 +186,28 @@
 
 事件详情: https://atlhyper.example.com/incidents/inc-1
 
+=== zh · 数据回来了还坏着，入口 ===
+[prod] 高 · 入口 shop/web · 数据回来了，还没好：shop.example.com 从外面打不开，连着 3 次了；从 12-24 02:40 UTC 坏到现在，02:55 到 03:30 读不到数据
+
+变化: 触发
+主体: 入口 shop/web
+持续时间: 50 分钟
+连续失败次数: 3
+开始时间: 2026-12-24 02:40:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 数据回来了还坏着，工作负载 ===
+[prod] 严重 · Deployment shop/checkout · 数据回来了，还没好：容器反复被终止，2 个副本全断了，现在接不了请求；从 12-24 02:40 UTC 坏到现在，02:55 到 03:30 读不到数据
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+持续时间: 50 分钟
+开始时间: 2026-12-24 02:40:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
 === zh · 几件合成一条 ===
 [prod] 高 · 服务 shop/checkout 链路错误率升高（比平时高很多，一直没降），另有 2 件
 
@@ -490,6 +512,28 @@
 
 インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
 
+=== ja · 数据回来了还坏着，入口 ===
+[prod] 高 · 入口 shop/web · データが戻りましたが、まだ直っていません：shop.example.com に外部から接続できません（3 回連続で失敗）。12-24 02:40 UTC から続いています（02:55 から 03:30 まではデータを読めませんでした）
+
+変化: 発生
+対象: 入口 shop/web
+継続時間: 50 分
+連続失敗回数: 3
+開始時刻: 2026-12-24 02:40:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 数据回来了还坏着，工作负载 ===
+[prod] 重大 · Deployment shop/checkout · データが戻りましたが、まだ直っていません：コンテナ：強制終了の繰り返し。レプリカ 2 件すべて停止、今はリクエストを受けられません。12-24 02:40 UTC から続いています（02:55 から 03:30 まではデータを読めませんでした）
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+継続時間: 50 分
+開始時刻: 2026-12-24 02:40:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
 === ja · 几件合成一条 ===
 [prod] 高 · サービス shop/checkout トレースのエラー率上昇（普段より大幅に高いまま）、ほか 2 件
 
@@ -791,6 +835,28 @@ Object: Ingress shop/web
 Duration: 25 min
 Failures in a row: 0
 Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 数据回来了还坏着，入口 ===
+[prod] High · Ingress shop/web · Data is back and it’s still not fixed: shop.example.com won’t open from outside, 3 failures in a row; bad since 12-24 02:40 UTC, no data from 02:55 to 03:30
+
+Change: Triggered
+Object: Ingress shop/web
+Duration: 50 min
+Failures in a row: 3
+Started: 2026-12-24 02:40:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 数据回来了还坏着，工作负载 ===
+[prod] Critical · Deployment shop/checkout · Data is back and it’s still not fixed: Container keeps crashing; all 2 replicas are down, can’t serve requests now; bad since 12-24 02:40 UTC, no data from 02:55 to 03:30
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Duration: 50 min
+Started: 2026-12-24 02:40:00 UTC
 
 Incident details: https://atlhyper.example.com/incidents/inc-1
 

@@ -118,6 +118,7 @@ func (m *mockAIOpsEngine) ReviewInterruption(context.Context, string, aiops.Inte
 }
 func (m *mockAIOpsEngine) NoteOtherSignal(string)            {}
 func (m *mockAIOpsEngine) ExpectedState(string) (bool, bool) { return false, false }
+func (m *mockAIOpsEngine) CouldNotTell(string) bool          { return false }
 func (m *mockAIOpsEngine) GetIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error) {
 	return nil, nil
 }

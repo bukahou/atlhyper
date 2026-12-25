@@ -56,6 +56,7 @@ func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 //	容器内存撑满被终止、24 小时里的第一次           → 没升级也触发，见 memoryKillAlert
 //	escalated（进入事件中）                         → 触发
 //	expected_overdue，且事件处于事件中              → 触发（计划内的中断转成正常故障；只到警告的与平时一样，升级时才通知）
+//	still_down                                      → 现在说的是「不知道好没好」的，补一条还没好（管道按存着的那一条认）
 //	severity_raised，且事件处于事件中               → 升级
 //	recovery_started，事件升级过                    → 结束，发恢复通知
 //	recovery_started，没升级过                      → 告诉过人「内存撑满被终止」的安静结束，别的不动
@@ -88,7 +89,13 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		if transition.Overdue.Reason == aiops.OverdueCannotTell && incidentSeverity(transition.Severity).Rank() > alert.SeverityMedium.Rank() {
 			transition.Severity = string(alert.SeverityMedium) // 读不到数据、不知道好没好的，不写成严重
 		}
+		summary.BlindFrom = transition.BlindFrom
 		return openingAlert(transition, policy, alert.KindFiring, summary)
+
+	case aiops.TransitionStillDown:
+		a, produced := openingAlert(transition, policy, alert.KindFiring, happened(alert.SummaryStillDown, transition))
+		a.AfterCannotTell = true
+		return a, produced
 
 	case aiops.TransitionEscalated:
 		code := alert.SummaryEscalated

@@ -78,6 +78,20 @@ func messageSamples(at time.Time) []sample {
 	often, inner := again, *again.SummaryFacts
 	often.Kind = alert.KindReoccurring
 	often.Say(alert.SummaryFacts{Code: alert.SummaryReoccurring, Count: 3, Inner: &inner})
+	// 维护时段到点了读不到数据，过了一阵数据回来还坏着
+	stillDown := func(at time.Time, change func(t *aiops.IncidentTransition)) alert.Alert {
+		unsure := fired(func(t *aiops.IncidentTransition) {
+			change(t)
+			t.Kind, t.EpisodeStartedAt, t.BlindFrom = aiops.TransitionExpectedOverdue, at.Add(-50*time.Minute), at.Add(-35*time.Minute)
+			t.Overdue = &aiops.ExpectedOverdueDetail{Kind: aiops.ExpectedKindWindow, Label: "upgrade", Reason: aiops.OverdueCannotTell}
+		})
+		back := fired(func(t *aiops.IncidentTransition) {
+			change(t)
+			t.Kind, t.EpisodeStartedAt = aiops.TransitionStillDown, at.Add(-50*time.Minute)
+		})
+		back.SayStillDown(unsure, at)
+		return back
+	}
 	failing := func(op *aiops.WorseOperation) alert.Alert {
 		return fired(func(t *aiops.IncidentTransition) {
 			t.SubjectKey, t.RootCause = "shop/service/checkout", "shop/service/checkout"
@@ -126,6 +140,10 @@ func messageSamples(at time.Time) []sample {
 			detector(t)
 			t.Kind, t.Severity, t.Detector.Value = aiops.TransitionExpectedOverdue, "critical", 0
 			t.Overdue = &aiops.ExpectedOverdueDetail{Kind: aiops.ExpectedKindRollout, Label: "web", Reason: aiops.OverdueCannotTell}
+		}))},
+		{name: "数据回来了还坏着，入口", item: item(stillDown(at, detector))},
+		{name: "数据回来了还坏着，工作负载", item: item(stillDown(at, func(t *aiops.IncidentTransition) {
+			t.Severity, t.Serving = "critical", &aiops.WorkloadReplicas{Desired: 2}
 		}))},
 		{name: "几件合成一条", item: item(failing(nil)), more: []template.Item{item(resolved), item(unreachable)}},
 		{name: "几件都好了", item: item(resolved), more: []template.Item{item(resolved)}},

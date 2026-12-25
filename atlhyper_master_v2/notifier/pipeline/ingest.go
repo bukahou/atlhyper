@@ -15,6 +15,10 @@ func (p *AlertPipeline) apply(incoming alert.Alert, now time.Time, timing reoccu
 		p.applyResolved(state, incoming, now, timing)
 		return
 	}
+	if incoming.AfterCannotTell {
+		p.applyStillDown(state, incoming, now)
+		return
+	}
 
 	incoming.Status, incoming.EndsAt, incoming.UpdatedAt, incoming.Quiet = alert.StatusFiring, nil, now, false
 	if incoming.Kind == "" || incoming.Kind == alert.KindResolved || incoming.Kind == alert.KindRepeat {

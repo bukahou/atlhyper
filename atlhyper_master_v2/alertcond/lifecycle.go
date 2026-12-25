@@ -339,7 +339,7 @@ func (st *condState) emit(kind aiops.TransitionKind, now time.Time, c *model.Ale
 	}
 	out := emit{transition: t}
 	switch kind {
-	case aiops.TransitionCreated, aiops.TransitionEscalated, aiops.TransitionRecurred, aiops.TransitionConditionMatched, aiops.TransitionExpectedOverdue:
+	case aiops.TransitionCreated, aiops.TransitionEscalated, aiops.TransitionRecurred, aiops.TransitionConditionMatched, aiops.TransitionExpectedOverdue, aiops.TransitionStillDown:
 		out.transition.Members, out.risk = membersOf(v, risk, c, detail)
 	}
 	return out

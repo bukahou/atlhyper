@@ -178,6 +178,9 @@ type Alert struct {
 	// OnlyIfSaying 只结束说的是这件事的那一条（SummaryFacts.Code）；在持续的告警说的是别的时什么也不做。空 = 不看。
 	// 只在提交给管道的那一刻有意义，不落库
 	OnlyIfSaying SummaryCode
+	// AfterCannotTell 数据回来、确认还坏着：只有在持续的告警现在说的是「读不到数据，不知道好没好」时才起作用（所以同一起只补一次），
+	// 别的时候什么也不做。只在提交给管道的那一刻有意义，不落库
+	AfterCannotTell bool
 }
 
 // Label 取标签值；没有时返回空串
