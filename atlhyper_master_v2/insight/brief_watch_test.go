@@ -29,7 +29,7 @@ func noteCodes(it model.BriefWatchItem) []string {
 func TestWatch_NamesAnomaliesAndIngresses(t *testing.T) {
 	s := calm()
 	s.sig.EntryHosts = map[string]string{slo.ServiceKey("shop", "web-80"): "shop.example.com"}
-	s.risk = &aiops.ClusterRisk{AnomalyCount: 4, Anomalies: []*aiops.EntityRisk{anomaly("service", "shop", "checkout", "apm_p99_latency"), anomaly("ingress", "shop", "web-80", "error_rate"), anomaly("node", "", "node-2", "memory_usage")}}
+	s.risk = &aiops.ClusterRisk{AnomalyCount: 4, Anomalies: []*aiops.EntityRisk{anomaly("service", "shop", "checkout", aiops.MetricAPMHighP99Latency), anomaly("ingress", "shop", "web-80", "error_rate"), {EntityType: "node", Name: "node-2"}}}
 	s.slo = &model.SLOSummary{Total: 5, Judged: 5, Passing: 1}
 	s.domains = []model.DomainSLOResponseV2{below("ok.example.com", "healthy", 100, 90), below("tight.example.com", "warning", 99.2, 12), below("shop.example.com", "critical", 95.6, -100), below("api.example.com", "critical", 98.014, -40)}
 	w := s.brief(t).Calm.Watch
@@ -44,7 +44,8 @@ func TestWatch_NamesAnomaliesAndIngresses(t *testing.T) {
 	if c := noteCodes(w.Items[1]); !slices.Equal(c, []string{CodeWatchAnomaly, CodeWatchSLOBelow}) || w.Items[1].Notes[1].Params["availability"] != 95.6 || w.Items[1].Notes[1].Params["target"] != 99.0 {
 		t.Errorf("合成一条的两句：%+v", w.Items[1])
 	}
-	if w.Items[0].Notes[0].Params["signal"] != "apm_p99_latency" || w.Items[3].Notes[0].Params["availability"] != 98.01 {
+	// 信号给类型（页面按它写成人话），⛔ 不给引擎内部的指标名；没带信号的也有说法
+	if w.Items[0].Notes[0].Params["signal"] != aiops.SignalAPMLatency || w.Items[2].Notes[0].Params["signal"] != aiops.SignalOther || w.Items[3].Notes[0].Params["availability"] != 98.01 {
 		t.Errorf("怎么了：%+v %+v", w.Items[0], w.Items[3])
 	}
 	if c := noteCodes(w.Items[4]); !slices.Equal(c, []string{CodeWatchSLOBudget}) {

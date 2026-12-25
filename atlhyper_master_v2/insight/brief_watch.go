@@ -6,6 +6,8 @@ import (
 	"math"
 	"slices"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/slo"
 )
@@ -26,9 +28,9 @@ func (b *Briefer) watch(ctx context.Context, clusterID string, in calmInput) mod
 			if a.EntityType == "ingress" {
 				it.Host = in.sig.EntryHosts[slo.ServiceKey(a.Namespace, a.Name)]
 			}
-			signal := ""
+			signal := aiops.SignalOther
 			if len(a.Signals) > 0 {
-				signal = a.Signals[0].Metric
+				signal = incident.SignalOf(a.Signals[0].Metric)
 			}
 			list.add(it, model.NewPhrase(CodeWatchAnomaly, map[string]any{"signal": signal}))
 		}
