@@ -1,15 +1,13 @@
 /** 总览的简报与每页顶上那句结论 */
 import type { Handlers, Schemas } from "../support/routes";
 import { activeIncident } from "./incidents";
-import { ago, HOUR, MINUTE, NOW, rise, wave } from "./time";
+import { ago, HOUR, MINUTE, NOW, wave } from "./time";
 
 const insight = (scope: string, tone: Schemas["Insight"]["tone"], headline: Schemas["InsightPhrase"], detail: Schemas["InsightPhrase"][] = [], actions: Schemas["InsightAction"][] = []): Schemas["Insight"] => ({ scope, tone, headline, detail, actions });
 
-const kpiWindow = { minutes: 5, from: ago(5 * MINUTE), to: NOW };
 
 export const insightsData = {
   "GET /api/v2/overview/brief": {
-    window: { minutes: 60, from: ago(HOUR), to: NOW },
     state: "incident",
     pill: "incident",
     since: ago(41 * MINUTE),
@@ -27,13 +25,7 @@ export const insightsData = {
       { code: "ask.who_else_affected", params: {} },
       { code: "ask.happened_before", params: {} },
     ],
-    minutes: Array.from({ length: 60 }, (_, i) => ago((59 - i) * MINUTE)),
-    kpis: [
-      { key: "rps", value: 128.4, valueWindow: kpiWindow, unit: "rps", tone: "ok", note: { code: "kpi.steady", params: {} }, series: wave(60, 126, 9) },
-      { key: "error_rate", value: 2.31, valueWindow: kpiWindow, unit: "percent", tone: "warn", note: { code: "kpi.up", params: { pct: 180 } }, series: rise(60, 0.4, 2.2, 22) },
-      { key: "p95", value: 1240, valueWindow: kpiWindow, unit: "ms", tone: "crit", note: { code: "kpi.up", params: { pct: 312 } }, series: rise(60, 220, 1180, 20) },
-      { key: "risk", value: 78, valueWindow: kpiWindow, unit: "score", tone: "crit", note: { code: "kpi.risk_top", params: { name: "checkout" } }, series: rise(60, 12, 76, 21) },
-    ],
+    calm: null,
     unavailable: [],
   },
   "GET /api/v2/insights/incidents": insight("incidents", "crit", { code: "incidents.active", params: { count: 1, subject: "checkout" } }, [{ code: "incidents.recurring", params: { name: "checkout", count: 3 } }], [{ code: "view_incident", target: { kind: "incident", ref: "inc-1001", name: "checkout" } }]),
@@ -51,3 +43,32 @@ export const insightsData = {
   "GET /api/v2/insights/slo": insight("slo", "crit", { code: "slo.breaching", params: { span: 7 * 24 * HOUR, total: 3, count: 1, host: "shop.example.com" } }, [{ code: "slo.tightest", params: { host: "shop.example.com", pct: 0 } }]),
   "GET /api/v2/insights/slo.domain": insight("slo.domain", "crit", { code: "slo.domain_below", params: { span: 7 * 24 * HOUR, availability: 99.41, target: 99.9 } }, [{ code: "slo.domain_errors_from", params: { pct: 92.1, service: "checkout" } }]),
 } satisfies Handlers;
+
+/** 平时的简报：没有出事 */
+export const calmBrief = {
+  ...insightsData["GET /api/v2/overview/brief"],
+  state: "calm" as const,
+  pill: "all_clear" as const,
+  tone: "ok" as const,
+  incidentId: null,
+  lead: null,
+  since: null,
+  title: { code: "brief.calm" as const, params: {} },
+  body: [{ code: "brief.scope" as const, params: { services: 5, hosts: 3, nodes: 3 } }],
+  calm: {
+    kpis: [
+      { key: "rps" as const, value: 2.3, unit: "rps" as const, of: "" as const, tone: "ok" as const, note: { code: "kpi.same" as const, params: {} } },
+      { key: "failed" as const, value: 0, unit: "count" as const, of: "" as const, tone: "ok" as const, note: { code: "kpi.failed_of" as const, params: { minutes: 5, count: 690 } } },
+      { key: "p95" as const, value: 91, unit: "ms" as const, of: "" as const, tone: "ok" as const, note: { code: "kpi.hour_ms" as const, params: { lowMs: 40, highMs: 110 } } },
+      { key: "node" as const, value: 42, unit: "percent" as const, of: "memory" as const, tone: "ok" as const, note: { code: "kpi.node_ok" as const, params: { node: "node-2" } } },
+    ],
+    curve: {
+      window: { minutes: 60, from: ago(HOUR), to: NOW },
+      minutes: Array.from({ length: 60 }, (_, i) => ago((60 - i) * MINUTE)),
+      p95Ms: wave(60, 75, 20).map((v, i) => (i >= 39 && i <= 41 ? 320 - (i - 39) * 10 : v)),
+      usual: { lowMs: 40, highMs: 110 },
+      peak: { at: ago(21 * MINUTE), ms: 320, minutes: 3, back: true },
+      releases: [{ at: ago(25 * MINUTE), name: "shop" }],
+    },
+  },
+};

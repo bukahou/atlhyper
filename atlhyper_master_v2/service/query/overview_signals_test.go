@@ -40,9 +40,6 @@ func TestOverviewSignals_SiteSeries(t *testing.T) {
 	if s.Ingresses[0].Name != "b" || s.Ingresses[1].Name != "shop.example.com" {
 		t.Errorf("入口按 P95 从高到低、没有显示名用服务键：%+v", s.Ingresses)
 	}
-	if s.Tightest == nil || s.Tightest.Name != "n2" {
-		t.Errorf("最吃紧的节点：%+v", s)
-	}
 	if len(s.Basis) != 1 || s.Basis[0] != "metrics" {
 		t.Errorf("依据：%v", s.Basis)
 	}
@@ -50,7 +47,7 @@ func TestOverviewSignals_SiteSeries(t *testing.T) {
 
 func TestOverviewSignals_NoOTel(t *testing.T) {
 	s := overviewSignals(&cluster.ClusterSnapshot{Events: []cluster.Event{{Reason: "BackOff"}}})
-	if len(s.Minutes) != 0 || s.Tightest != nil || len(s.Basis) != 1 || s.Basis[0] != "k8s_events" {
+	if len(s.Minutes) != 0 || len(s.Basis) != 1 || s.Basis[0] != "k8s_events" {
 		t.Errorf("%+v", s)
 	}
 }

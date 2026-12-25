@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 总览。出事时：最要紧的那一件（为什么、怎么办、怎么传开的）、受影响的服务；平时：简报与四个数。
+ * 总览。出事时：最要紧的那一件（为什么、怎么办、怎么传开的）、受影响的服务；平时：有没有出事、四个数与对外延迟。
  * 下面是对外入口、节点、日志、最近的变更，各取前几行，链到对应的页；最下面是提问框
  */
 import { useState } from "react";
@@ -11,13 +11,12 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { overviewBriefQuery } from "@/queries/insight";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { deviceTimeZone } from "@/ui/format/time";
-import { BriefHero } from "./_home/BriefHero";
+import { CalmHero } from "./_home/CalmHero";
 import { AffectedServices, HomeChanges, HomeIncidents, HomeIngress, HomeLogs, HomeNodes, HomeServices } from "./_home/HomeCards";
 import { UnverifiedPlans } from "@/ui/plans/UnverifiedPlans";
 import { HomeAsk } from "./_home/HomeAsk";
 import { IncidentHero } from "./_home/IncidentHero";
 import { serviceRowsQuery } from "@/queries/services";
-import { KpiCards } from "./_home/KpiCards";
 import { BlockBoundary } from "@/ui/states/BlockBoundary";
 
 export default function NextHome() {
@@ -41,8 +40,7 @@ export default function NextHome() {
         </>
       ) : (
         <>
-          <BlockBoundary card="c12"><BriefHero query={brief} tz={tz} /></BlockBoundary>
-          <BlockBoundary card="c12"><KpiCards brief={b} pending={brief.isPending} error={brief.error} /></BlockBoundary>
+          <BlockBoundary card="c12"><CalmHero query={brief} /></BlockBoundary>
           <UnverifiedPlans clusterId={clusterId} />
           <BlockBoundary card="c7"><HomeServices clusterId={clusterId} /></BlockBoundary>
         </>

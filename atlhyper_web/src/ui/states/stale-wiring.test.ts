@@ -38,7 +38,7 @@ describe("数据旧了接到各块", () => {
   it("总览：服务、受影响的服务、对外入口、节点四块与四个数（事件、变更两块不属于某一个信号）", () => {
     const f = path.join(SHELL, "_home", "HomeCards.tsx");
     expect(signalAttrs(f, read(f), "QueryBlock")).toEqual([4, 2]);
-    expect(read(path.join(SHELL, "_home", "KpiCards.tsx"))).toContain("useSignalStale(");
+    expect(read(path.join(SHELL, "_home", "CalmHero.tsx"))).toContain("useSignalStale(");
   });
 
   it("日志柱图（总览与日志页共用）、错误列表与曲线", () => {

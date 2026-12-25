@@ -1,27 +1,44 @@
 /** 总览的版面：说有异常就写出是哪几个；并排的两张卡差不多高 */
 import { paths } from "@/ui/paths";
-import { insightsData } from "../data/insights";
+import { calmBrief } from "../data/insights";
 import { services, servicesData } from "../data/services";
 import { sloData } from "../data/slo";
 import { expect, test } from "../support/test";
-import { contentHeights, expectOnFirstScreen } from "./support";
+import { contentHeights } from "./support";
 
-const brief = insightsData["GET /api/v2/overview/brief"];
 
-test("有异常信号但没有事件：写出是哪几个对象，点得过去", async ({ page: p, app, backend }) => {
-  const anomalies = { items: [{ type: "service", namespace: "shop", name: "checkout" }, { type: "ingress", namespace: "shop", name: "web-80", host: "shop.example.com" }, { type: "node", namespace: "", name: "node-2" }], more: 2 };
-  backend.on("GET /api/v2/overview/brief", { ...brief, state: "calm", pill: "watch", tone: "warn", incidentId: null, lead: null, title: { code: "brief.calm_anomalies", params: { count: 5 } }, anomalies });
+test("五种说法分开：读不到、失联、监控断了时页面上没有「没有出事」", async ({ page: p, app, backend, t }) => {
+  const at = calmBrief.generatedAt;
+  const said = t.ui.insight.codes["brief.calm"];
+  const states = [
+    ["all_clear", "brief.calm", "ok"],
+    ["learning", "brief.calm_learning", "ok"],
+    ["unknown", "brief.incidents_unknown", "warn"],
+    ["lost", "brief.lost", "warn"],
+    ["blind", "brief.blind", "warn"],
+  ] as const;
+  for (const [pill, code, tone] of states) {
+    backend.on("GET /api/v2/overview/brief", { ...calmBrief, pill, tone, title: { code, params: { at } }, body: [] });
+    await app.open(paths.home());
+    await expect(p.locator(".g-calm h1")).toContainText(t.ui.insight.codes[code].split("{at}")[0].trim());
+    await expect(p.getByText(said), pill).toHaveCount(pill === "all_clear" ? 1 : 0);
+  }
+});
+
+test("四个数与曲线：写出发布与冲高的那一处；1440 与手机宽都不横着滚", async ({ page: p, app, backend }) => {
+  backend.on("GET /api/v2/overview/brief", calmBrief);
   await app.open(paths.home());
-  const who = p.locator(".hero-who");
-  await expectOnFirstScreen(p, who);
-  await expect(who).toContainText("另外 2 个");
-  const hrefs = await who.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
-  expect(hrefs).toEqual([paths.service("shop", "checkout"), paths.slo("shop.example.com"), paths.node("node-2")]);
+  await expect(p.locator(".g-nums")).toContainText("内存 42%");
+  await expect(p.locator(".g-calm .chart")).toContainText("冲到 320 毫秒，3 分钟后回来");
+  await expect(p.locator(".g-calm .chart")).toContainText("发布 shop");
+  for (const width of [1440, 390]) {
+    await p.setViewportSize({ width, height: 900 });
+    expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  }
 });
 
 test("主控刚启动：有现在的数、曲线还没有点时写曲线在攒，不说没有数据；真没有数据时照说", async ({ page: p, app, backend, t }) => {
-  const calm = { ...brief, state: "calm" as const, pill: "all_clear" as const, tone: "ok" as const, incidentId: null };
-  const p95 = (value: number | null) => ({ ...calm, minutes: [], kpis: brief.kpis.map((k) => ({ ...k, series: [], ...(k.key === "p95" ? { value } : {}) })) });
+  const p95 = (value: number | null) => ({ ...calmBrief, calm: { kpis: calmBrief.calm.kpis.map((k) => (k.key === "p95" ? { ...k, value } : k)), curve: { ...calmBrief.calm.curve, minutes: [], p95Ms: [], usual: null, peak: null, releases: [] } } });
   backend.on("GET /api/v2/overview/brief", p95(83));
   await app.open(paths.home());
   await expect(p.getByText(t.ui.home.p95.filling)).toBeVisible();
@@ -37,7 +54,7 @@ test("服务与对外入口两张卡：各列几个，差不多高", async ({ pa
   backend.on("GET /api/v2/slo/domains/v2", { ...list, domains: Array.from({ length: 17 }, (_, i) => ({ ...list.domains[i % 3], domain: `site-${i}.example.com` })) });
   const rows = Array.from({ length: 9 }, (_, i) => ({ ...services[0], name: `service-${i}` }));
   backend.on("GET /api/v2/observe/services", { ...servicesData["GET /api/v2/observe/services"], items: rows });
-  backend.on("GET /api/v2/overview/brief", { ...brief, state: "calm", pill: "all_clear", tone: "ok", incidentId: null, lead: null, title: { code: "brief.calm_plain", params: {} } });
+  backend.on("GET /api/v2/overview/brief", calmBrief);
   await app.open(paths.home());
   const card = (title: string) => p.locator(".card", { has: p.getByRole("heading", { name: new RegExp(`^${title}`) }) });
   const [a, b] = await contentHeights([card(t.ui.home.services.title), card(t.ui.home.ingress.title)]);

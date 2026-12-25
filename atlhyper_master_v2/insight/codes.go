@@ -155,33 +155,34 @@ const (
 	CodeIncidentsMember         = "incidents.member"     // {subject, root}：进行中的这一起挂在哪一起源头下（列表里在源头那一行下面）
 	// 总览简报：标题
 	CodeBriefIncidentPlain = "brief.incident_plain" // {subject}
-	CodeBriefCalm          = "brief.calm"           // {entities}：AIOps 看着的实体数
-	CodeBriefCalmPlain     = "brief.calm_plain"     // {}
-	CodeBriefCalmAnomalies = "brief.calm_anomalies" // {count}：没有事件，但有几个实体有异常信号（还没到开事件）
-	CodeBriefCalmIngress   = "brief.calm_ingress"   // {count, total}：没有事件，但判得出的入口里有几个没达标（与 SLO 页同一份汇总）
-	// 总览简报：正文
+	CodeBriefCalm          = "brief.calm"           // {}：读得到数据、没有进行中的事件
+	// CodeBriefScope {services, hosts, nodes}：都和平时一样；ScopeExcept 另带 {count}：有几处不太一样；ScopeWatched 不说一不一样（还在学、读不到风险）；ScopeK8s {nodes}：没装遥测
+	CodeBriefScope        = "brief.scope"
+	CodeBriefScopeExcept  = "brief.scope_except"
+	CodeBriefScopeWatched = "brief.scope_watched"
+	CodeBriefScopeK8s     = "brief.scope_k8s"
+	// 读不到时的几种，都不说没有出事：Lost {at} 集群失联；Blind {at} 监控数据断了、BlindNever 一直没有来；DataUnknown 快照读不到；各自的 …Then 是下面那一句
+	CodeBriefLost             = "brief.lost"
+	CodeBriefLostThen         = "brief.lost_then"
+	CodeBriefBlind            = "brief.blind"
+	CodeBriefBlindNever       = "brief.blind_never"
+	CodeBriefBlindThen        = "brief.blind_then"
+	CodeBriefDataUnknown      = "brief.data_unknown"
+	CodeBriefUnknownThen      = "brief.unknown_then"
 	CodeBriefIncidentRestarts = "brief.incident_restarts" // {pods, count, span}：上一次重启在近 span 秒（RecentTerminationWindow）内的成员 Pod 几个、它们累计重启几次
 	CodeBriefIncidentClearing = "brief.incident_clearing" // {remainingSeconds}：风险已回落，再保持多少秒没回升就进入恢复观察
 	// Earlier {statement, at}：调查定的根因，但这份结论早于这一轮的起点（at 为结论的时刻），这一轮还没有结论
-	CodeBriefIncidentsUnknown    = "brief.incidents_unknown"     // {}：读不到事件汇总，不知道有没有事件
-	CodeBriefIngressStatus       = "brief.ingress_status"        // {healthy, total, span}：按目标窗口（span，各入口不同时为 mixed）判得出的入口里几个达标
-	CodeBriefRecentIncidents     = "brief.recent_incidents"      // {count}：最近 7 天几起（都已恢复）
-	CodeBriefRecentIncidentsLost = "brief.recent_incidents_lost" // {count, lost}：最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
-	// CodeBriefRecentIncidentsRecovering {count, recovering}：最近 7 天几起，风险都已回落，其中几起还在恢复观察
-	CodeBriefRecentIncidentsRecovering = "brief.recent_incidents_recovering"
-	CodeBriefQuietWeek                 = "brief.quiet_week"    // {}
-	CodeBriefTightestNode              = "brief.tightest_node" // {node, pct}：内存用得最多的节点
-	// 总览四个数下面那句
-	CodeKPISteady = "kpi.steady" // {}
-	CodeKPIUp     = "kpi.up"     // {pct}：最近 5 分钟比 1 小时平均高多少
-	CodeKPIDown   = "kpi.down"   // {pct}
-	// CodeKPIZeroNow {minutes}：最近 minutes 分钟降到 0（1 小时平均不是 0；不说「低 100%」）
-	CodeKPIZeroNow  = "kpi.zero_now"
-	CodeKPIPulledBy = "kpi.pulled_by" // {service}：P95 被哪个入口拉高
-	CodeKPIRiskTop  = "kpi.risk_top"  // {name}：风险最高的实体
-	CodeKPINoData   = "kpi.no_data"   // {}
-	CodeKPIRiskUp   = "kpi.risk_up"   // {points}：风险分最近 5 分钟比 1 小时平均高几分
-	CodeKPIRiskDown = "kpi.risk_down" // {points}
+	CodeBriefIncidentsUnknown = "brief.incidents_unknown" // {}：读不到事件汇总，不知道有没有事件
+	// 四个数旁边那半句：和最近 1 小时比（入口没有学出来的平时）
+	CodeKPISame      = "kpi.same"       // {}：和这一小时差不多
+	CodeKPIHourRPS   = "kpi.hour_rps"   // {low, high}：最近 1 小时多在多少到多少（每秒请求数）
+	CodeKPIHourMs    = "kpi.hour_ms"    // {lowMs, highMs}
+	CodeKPIPulledBy  = "kpi.pulled_by"  // {service, lowMs, highMs}：P95 被哪个入口拉高
+	CodeKPIFailedOf  = "kpi.failed_of"  // {minutes, count}：最近几分钟一共几个请求
+	CodeKPINodeOK    = "kpi.node_ok"    // {node}
+	CodeKPINodeTight = "kpi.node_tight" // {node}：节点表也标成吃紧的
+	CodeKPITooShort  = "kpi.too_short"  // {}：这一小时的点太少，没法比
+	CodeKPINoData    = "kpi.no_data"    // {}
 	// 建议的问题（点了等于在提问框里问这句）
 	CodeAskHowToFix        = "ask.how_to_fix"
 	CodeAskWhoElseAffected = "ask.who_else_affected"
@@ -460,11 +461,11 @@ func AllCodes() []string {
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
 		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsCalmLost, CodeIncidentsCalmNewUsual, CodeIncidentsCalmRecovering, CodeIncidentsQuietWeek, CodeIncidentsQuietSince, CodeIncidentsMTTR, CodeIncidentsRecurring, CodeIncidentsClearing, CodeIncidentsMember,
-		CodeBriefIncidentPlain, CodeBriefCalm, CodeBriefCalmPlain, CodeBriefCalmLearning, CodeBriefCalmAnomalies, CodeBriefCalmIngress,
-		CodeBriefIncidentRestarts, CodeBriefIncidentClearing, CodeBriefIngressStatus,
-		CodeBriefIncidentsUnknown,
-		CodeBriefRecentIncidents, CodeBriefRecentIncidentsLost, CodeBriefRecentIncidentsNewUsual, CodeBriefRecentIncidentsRecovering, CodeBriefQuietWeek, CodeBriefQuietSince, CodeBriefTightestNode,
-		CodeKPISteady, CodeKPIUp, CodeKPIDown, CodeKPIZeroNow, CodeKPIPulledBy, CodeKPIRiskTop, CodeKPINoData, CodeKPIRiskUp, CodeKPIRiskDown,
+		CodeBriefIncidentPlain, CodeBriefCalm, CodeBriefCalmLearning, CodeBriefIncidentsUnknown, CodeBriefDataUnknown, CodeBriefUnknownThen,
+		CodeBriefScope, CodeBriefScopeExcept, CodeBriefScopeWatched, CodeBriefScopeK8s,
+		CodeBriefLost, CodeBriefLostThen, CodeBriefBlind, CodeBriefBlindNever, CodeBriefBlindThen,
+		CodeBriefIncidentRestarts, CodeBriefIncidentClearing,
+		CodeKPISame, CodeKPIHourRPS, CodeKPIHourMs, CodeKPIPulledBy, CodeKPIFailedOf, CodeKPINodeOK, CodeKPINodeTight, CodeKPITooShort, CodeKPINoData,
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
 		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
