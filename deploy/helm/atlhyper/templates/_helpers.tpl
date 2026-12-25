@@ -52,6 +52,24 @@ valueFrom: { secretKeyRef: { name: {{ include "atlhyper.secretName" (index . 0) 
   valueFrom: { fieldRef: { fieldPath: metadata.name } }
 {{- end }}
 
+{{/* Go 程序的内存目标（GOMEMLIMIT）：容器内存上限的九成，用户改了上限跟着变。快到顶时多回收几次，而不是一口气涨过去被系统终止。
+     没有上限、用户在 extraEnv 里自己写了、或上限用的是少见的写法（如 1e9）时不设。参数：组件的 values */}}
+{{- define "atlhyper.goMemLimitEnv" -}}
+{{- $limit := ((.resources).limits).memory -}}
+{{- $own := false -}}
+{{- range .extraEnv }}{{ if eq .name "GOMEMLIMIT" }}{{ $own = true }}{{ end }}{{ end -}}
+{{- if and $limit (not $own) -}}
+{{- $text := ternary (printf "%.0f" (float64 $limit)) (toString $limit) (kindIs "float64" $limit) -}}
+{{- $number := regexFind "^[0-9]+([.][0-9]+)?" $text -}}
+{{- $units := dict "" 1.0 "k" 1e3 "M" 1e6 "G" 1e9 "T" 1e12 "Ki" 1024.0 "Mi" 1048576.0 "Gi" 1073741824.0 "Ti" 1099511627776.0 -}}
+{{- $unit := trimPrefix $number $text -}}
+{{- if and $number (hasKey $units $unit) -}}
+- name: GOMEMLIMIT
+  value: {{ printf "%dMiB" (divf (mulf (float64 $number) (get $units $unit) 0.9) 1048576.0 | int64) }}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
 {{/* 不需要任何特权的容器 */}}
 {{- define "atlhyper.containerSecurity" -}}
 allowPrivilegeEscalation: false

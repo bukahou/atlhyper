@@ -1,4 +1,5 @@
 import type { IncidentPageTranslations } from "./ui-incident-page-zh";
+import { newUsualJa } from "./new-usual";
 
 /** 事件详情页第一屏的文案（日文） */
 export const incidentPageJa: IncidentPageTranslations = {
@@ -72,12 +73,14 @@ export const incidentPageJa: IncidentPageTranslations = {
     body: "いま見られるのは、いつ起きたか、どこに影響したか、回復したかです。",
     sep: "。",
   },
+  newUsual: newUsualJa,
   side: {
     live: "まだ回復していません",
     clearing: "おさまりました（確認中）",
     watching: "回復しました",
     closed: "回復してクローズ済み",
     lost: "観測が途絶えてクローズ。回復したかは不明",
+    newUsual: "元の水準に戻らず、新しい普段として登録",
     planned: "計画内、まだ復旧していません",
     now: "いま {v}",
     peak: "最大 {v}",

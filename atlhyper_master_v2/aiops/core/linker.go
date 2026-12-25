@@ -18,6 +18,7 @@ import (
 type linkState struct {
 	mu      sync.Mutex
 	current map[string]map[string]aiops.IncidentLink
+	lost    map[string]map[string]time.Time // 照旧归着的，从什么时候起认不出关系
 }
 
 // diff 用本轮归组结果替换某个集群的关联，返回变化（解除的 RootIncidentID 为空）。
@@ -92,6 +93,7 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 	// 集群级的错误日志激增：经写这些日志的服务走到源头（只加在归并用的这一份图上）
 	entries := e.sm.ActiveIncidents(clusterID)
 	graph = correlator.WithLogSources(graph, e.logSourcesOf(clusterID, entries))
+	graph = e.ended.leaveNodes(clusterID, graph)
 	members := subjectMembers(graph, subjects)
 	graph = e.tenants.link(clusterID, graph, members)
 	candidates := linkCandidates(entries, members, now)
@@ -99,7 +101,7 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 	// 计划内的中断不当源头、也不挂到别人下面：别的对象的故障挂过去就跟着不通知、不调查了。被连带的对象照常记
 	unplanned := slices.DeleteFunc(slices.Clone(candidates), func(c grouping.Candidate) bool { return e.expected.has(c.IncidentID) })
 	grouped := grouping.Group(unplanned, graph)
-	e.links.holdLinks(clusterID, grouped, unplanned)
+	e.links.holdLinks(clusterID, grouped, unplanned, now)
 	e.links.holdNear(clusterID, grouped, unplanned)
 	round := &linkRound{graph: graph, candidates: candidates, links: grouped}
 	changes := e.links.diff(clusterID, grouped, now)
@@ -159,6 +161,7 @@ func linkCandidates(entries []aiops.StateMachineEntry, members map[string][]stri
 		candidates = append(candidates, grouping.Candidate{
 			IncidentID: entry.IncidentID, SubjectKey: entry.SubjectKey, StartedAt: started,
 			Risk: entry.LastRFinal, Members: members[entry.SubjectKey],
+			WorsenedAt: time.Unix(max(started.Unix(), entry.WorsenedAt), 0),
 		})
 	}
 	return candidates

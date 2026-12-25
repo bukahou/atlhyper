@@ -23,7 +23,7 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 }
 
 // approve 人批准（auto = false）与 3 档自动执行（auto = true）共用：批准前算一次缺哪几项（gapsOf）并随「执行中」一起记下；
-// 自动执行另核对授权，缺任何一项时返回 autoHeldError（什么都不改）
+// 自动执行另核对授权，缺任何一项时返回 autoHeldError（什么都不改）；再过只拦自动执行的几道（auto_guard.go）
 func (s *PlanService) approve(ctx context.Context, id string, actor model.PlanActor, auto bool) (*model.ActionPlan, error) {
 	row, plan, err := s.load(ctx, id)
 	if err != nil {
@@ -65,10 +65,19 @@ func (s *PlanService) approve(ctx context.Context, id string, actor model.PlanAc
 		}
 		return nil, model.ErrPlanExpired
 	}
+	if auto {
+		// 不论别的条件齐不齐都不自动做的，先说这一条：缺的几项等一等会齐，这几样不会
+		if err := s.autoForbidden(plan.Change, snap); err != nil {
+			return nil, err
+		}
+	}
 	gaps := s.gapsOf(ctx, plan, snap, snapErr)
 	if auto {
 		if gaps = append(gaps, s.authorizedGap(ctx, plan.Change)...); len(gaps) > 0 {
 			return nil, &autoHeldError{gaps: gaps}
+		}
+		if err := s.autoRelated(ctx, plan, snap); err != nil {
+			return nil, err
 		}
 	}
 	row.ApprovalGapsJSON = gapsJSON(gaps)

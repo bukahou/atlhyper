@@ -50,9 +50,10 @@ func (c change) at(now time.Time, usual float64) float64 {
 
 // sceneApp 一个工作负载与它的服务
 type sceneApp struct {
-	ns, name string
-	want     int
-	stateful bool
+	overQuota bool // 命名空间的配额用完了：一个新 Pod 都建不出来
+	ns, name  string
+	want      int
+	stateful  bool
 	// daemon DaemonSet：每台一个；inPlace 换 Pod 先停再起、一次一个（StatefulSet 与 DaemonSet 的滚动更新）
 	daemon, inPlace bool
 	// startup 从容器起来到就绪；recreate 先停旧的再起新的
@@ -173,7 +174,7 @@ func (w *sceneWorld) reconcile(a *sceneApp, now time.Time) {
 	}
 	switch {
 	case len(old) == 0:
-		for len(fresh) < a.want {
+		for len(fresh) < a.want && !a.overQuota {
 			fresh = append(fresh, w.startPod(a, now))
 		}
 	case len(fresh)+len(old) <= a.want: // 多起一个

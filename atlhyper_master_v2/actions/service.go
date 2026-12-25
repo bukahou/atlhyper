@@ -50,6 +50,8 @@ type PlanService struct {
 	timeline IncidentTimeline
 	// routing 调查给的方案挂哪起事件、新结论作废哪些；只在装配时设
 	routing IncidentRouting
+	// guard 只拦自动执行的几道核对要的数；没接上时一律不自动执行。只在装配时设
+	guard AutoGuard
 	// profiles 抓剖析的方案用的剖析服务；只在装配时设
 	profiles ProfileCapturer
 	// records 指令历史；没接上时不按它核对（当作查不到）。只在装配时设

@@ -172,6 +172,11 @@ func (c PlanChange) EntityKey() string {
 		}
 		return aiops.ServiceKey(ns, c.Service, e)
 	}
+	return c.WorkloadKey()
+}
+
+// WorkloadKey 改动落在哪个工作负载上（实体键）；抓剖析时是服务落在的那个工作负载
+func (c PlanChange) WorkloadKey() string {
 	return c.Target.Namespace + "/" + lowerKind(c.Target.Kind) + "/" + c.Target.Name
 }
 

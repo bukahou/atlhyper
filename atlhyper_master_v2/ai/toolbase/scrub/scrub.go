@@ -1,7 +1,7 @@
 // Package scrub 出口兜底遮挡：交给外部模型与 MCP 客户端的文本里，公认的凭据形状就地换成带类别的占位，只计数。
 //
 // 替换不是判断：只就地替换，⛔ 不据此拒绝调用、不改流程、不改返回码；命中只计数（⛔ 不记原文）。
-// 本包因此只导出 Text 与计数的类型，没有返回 bool 的导出函数（测试核对）。
+// 本包因此只导出 Text、占位与计数，没有返回 bool 的导出函数（测试核对）。
 //
 // 只认公认的形状（rules.go）：带账号密码的地址、连接串的密码段、Authorization 头、PEM 私钥块、JWT、
 // 厂商公开文档写明的令牌开头。⛔ 不按「键名像密码」、⛔ 不按「看起来随机」认 —— 链路编号、哈希、UUID 被换掉，
@@ -63,6 +63,17 @@ func Text(s string) (string, []Count) {
 		}
 	}
 	return s, counts
+}
+
+// Placeholders s 里现有的占位按类别数一遍（没有时为 nil，类别按 Kinds 的顺序）
+func Placeholders(s string) []Count {
+	var counts []Count
+	for _, k := range Kinds() {
+		if n := strings.Count(s, Placeholder(k)); n > 0 {
+			counts = append(counts, Count{Kind: k, Count: n})
+		}
+	}
+	return counts
 }
 
 // apply 按一条规则换：group = 0 换整段，否则只换那个捕获组

@@ -8,6 +8,7 @@
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getIncidentCodeFixes, getLaneEvidence, getIncidentInvestigation, claimIncident, handoffIncident, releaseIncident, listAssignable, getIncidentPage, type IncidentListParams, getIncidentStats } from "@/api/aiops";
+import { acceptNewUsual, undoNewUsual } from "@/api/new-usual";
 import { aiopsKeys } from "./keys";
 import { isSameFilterOtherPage } from "./previous-data";
 import { REFRESH } from "./refresh";
@@ -119,6 +120,22 @@ export function assignableQuery(enabled: boolean) {
     queryFn: ({ signal }) => listAssignable(signal),
     staleTime: REFRESH.slow,
     enabled,
+  });
+}
+
+/** 就当新的平时 / 撤回：成功后重取这起事件与事件列表；后端说事件已经不是看到的样子（409）时同样重取 */
+export function incidentNewUsualMutation(incidentId: string) {
+  const refresh = (client: QueryClient) => {
+    void client.invalidateQueries({ queryKey: aiopsKeys.incidentDetail(incidentId) });
+    void client.invalidateQueries({ queryKey: ["aiops", "incident-page"] });
+  };
+  return mutationOptions({
+    mutationFn: (action: { kind: "accept"; items: Parameters<typeof acceptNewUsual>[1] } | { kind: "undo" }) =>
+      action.kind === "accept" ? acceptNewUsual(incidentId, action.items) : undoNewUsual(incidentId),
+    onSuccess: (_done, _action, _r, context) => refresh(context.client),
+    onError: (e, _action, _r, context) => {
+      if (isAxiosError(e) && e.response?.status === 409) refresh(context.client);
+    },
   });
 }
 

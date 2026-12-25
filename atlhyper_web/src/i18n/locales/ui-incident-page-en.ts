@@ -1,4 +1,5 @@
 import type { IncidentPageTranslations } from "./ui-incident-page-zh";
+import { newUsualEn } from "./new-usual";
 
 /** 事件详情页第一屏的英文文案。形状与 ui-incident-page-zh.ts 相同 */
 export const incidentPageEn: IncidentPageTranslations = {
@@ -72,12 +73,14 @@ export const incidentPageEn: IncidentPageTranslations = {
     body: "You can see when it started, what is affected and whether it recovered.",
     sep: ". ",
   },
+  newUsual: newUsualEn,
   side: {
     live: "Not recovered yet",
     clearing: "Cleared, confirming",
     watching: "Recovered",
     closed: "Recovered and closed",
     lost: "Closed after losing contact, recovery unknown",
+    newUsual: "Not back to where it was, accepted as the new usual",
     planned: "Planned, not back yet",
     now: "Now {v}",
     peak: "Peak {v}",

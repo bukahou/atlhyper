@@ -28,6 +28,7 @@ export const worseZh: WorseCopy = {
   high: "前 {days} 天这个时候最高 {v}",
   low: "前 {days} 天这个时候至少 {v}",
   earlier: "变差之前的几小时 {v}",
+  accepted: "人认下的 {v}",
   sep: "，",
 };
 
@@ -38,6 +39,7 @@ export const worseJa: WorseCopy = {
   high: "過去 {days} 日のこの時間帯は最大 {v}",
   low: "過去 {days} 日のこの時間帯は少なくとも {v}",
   earlier: "悪化する前の数時間は {v}",
+  accepted: "新しい普段として登録した {v}",
   sep: "、",
 };
 
@@ -48,5 +50,6 @@ export const worseEn: WorseCopy = {
   high: "at most {v} at this time over the last {days} {days|day|days}",
   low: "at least {v} at this time over the last {days} {days|day|days}",
   earlier: "{v} in the hours before it got worse",
+  accepted: "{v}, accepted as the new usual",
   sep: ", ",
 };

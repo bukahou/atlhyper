@@ -84,6 +84,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/telemetry"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/common/logger"
+	"AtlHyper/common/selfresource"
 )
 
 var log = logger.Module("Master")
@@ -222,6 +223,7 @@ func NewMaster() (*Master, error) {
 		GraphRepo:         db.AIOpsGraph,
 		BaselineRepo:      db.AIOpsBaseline,
 		IncidentRepo:      db.AIOpsIncident,
+		NewUsuals:         db.NewUsuals,
 		SLORepo:           db.SLO,
 		RiskHistoryRepo:   db.AIOpsRiskHistory, // 总览「风险分」的曲线
 		NodeReboots:       changeRecorder,      // 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
@@ -321,6 +323,8 @@ func NewMaster() (*Master, error) {
 		MaxRounds: ai.DefaultAnalyzeMaxRounds, MaxToolsPerRound: ai.MaxToolCallsPerRound, ToolTimeoutSeconds: int(cfg.AI.ToolTimeout / time.Second),
 		ChatMinLevel: middleware.MinLevelFor(middleware.PermAIChat), MaxAutoInvestigations: cfg.AI.MaxAutoInvestigations,
 	})
+	ownNamespace := selfresource.K8sNamespaceOr(cfg.Telemetry.PodNamespace)
+	autonomy.SetOwnNamespace(ownNamespace)
 	aiopsEnricher.SetAutoModelGate(autonomy) // 0 档（只看）：自动摘要、自动调查都不调模型
 	agentEvidence := chainsource.NewAgentEvidenceReader(agentQueries)
 	planner := actions.NewPlanService(db.ActionPlans, cmdOps, store, db.AIOpsIncident, autonomy, db.Audit)
@@ -330,6 +334,8 @@ func NewMaster() (*Master, error) {
 	planner.SetCommandRecords(db.Command)         // 结果没回来的重启期满时、主控重启后接手时按指令号核对指令历史
 	// 调查给的方案按改动的对象挂到它自己的事件；新结论按报告认这起事件的调查更早给的方案
 	planner.SetIncidentRouting(actions.IncidentRouting{Entities: db.AIOpsIncident, Reports: db.AIReport})
+	// 自动执行前核对对象与事件有没有关系（后端自己的记录与依赖图），另拦系统命名空间与调到 0
+	planner.SetAutoGuard(actions.AutoGuard{Records: db.AIOpsIncident, Graph: aiopsEngine, OwnNamespace: ownNamespace})
 	aiopsEnricher.SetPlanSink(planner)
 	aiopsEnricher.SetPlanSource(planner)          // 事件里的方案（谁批准、改了什么、结果）进调查与复盘起草的上下文
 	aiopsEnricher.SetCoGroups(aiopsEngine)        // 同一时刻同一条检测开的几起归成一组：只自动调查代表那一起
@@ -710,6 +716,7 @@ func NewMaster() (*Master, error) {
 		EntryPaths:         entryPaths,
 		Postmortems:        postmortems,
 		IncidentFlow:       incidentFlow,
+		NewUsuals:          aiopsEngine,
 		PodMetrics:         podMetrics,
 		AgentQueries:       agentQueries,
 		ConformanceRecheck: conformance.NewRechecker(cmdOps, nil).WithMemory(conformanceMemory).WithCodeSources(codeSources),

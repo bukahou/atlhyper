@@ -24,6 +24,8 @@ type Around struct {
 	Calls []Call
 	// NoneReady 背后的 Pod 一个就绪的都没有（没有 Pod 的不算）
 	NoneReady func(entity string) bool
+	// Stopped 人把它停掉了：背后的工作负载期望数是 0，或已经删掉
+	Stopped func(entity string) bool
 	// Troubled 这个对象上已经有进行中的事件
 	Troubled func(entity string) bool
 	// NewPods 背后的 Pod 是不是在这段时间里新建的（刚发布过）
@@ -75,14 +77,14 @@ func (c *clusterTrack) watchArriving(r Round) {
 // moved 少掉的请求有一半以上出现在同一个命名空间里别的服务上（切到了新版本的服务）
 func (c *clusterTrack) moved(tr *track, now time.Time) bool {
 	id, _ := aiops.ParseServiceKey(tr.key)
-	usually, _ := c.usualOf(tr.key, tr.kinds[KindRequests], now).before()
+	usually, _ := c.usualOf(kindOfService{tr.key, KindRequests}, tr.kinds[KindRequests], now).before()
 	lost, gained := usually-tr.traffic().perSecond, 0.0
 	for _, key := range slices.Sorted(maps.Keys(c.tracks)) { // 小数按同样的次序加
 		other := c.tracks[key]
 		if oid, _ := aiops.ParseServiceKey(key); key == tr.key || oid.Namespace != id.Namespace || len(other.ring) == 0 {
 			continue
 		}
-		busiest, rate := c.usualOf(key, nil, now).busiest(), other.traffic().perSecond
+		busiest, rate := c.usualOf(kindOfService{key, KindRequests}, nil, now).busiest(), other.traffic().perSecond
 		if rate >= movedTimes*busiest {
 			gained += rate - busiest
 		}
@@ -104,15 +106,21 @@ func (c *clusterTrack) byEntity(entity string) *track {
 // 占到它多出来的一半以上才算；被调用的那个已经一个就绪的 Pod 都没有时也算
 func (c *clusterTrack) explain(r Round) {
 	for _, tr := range c.tracks {
-		for kind, e := range tr.kinds {
+		for kind, outer := range tr.kinds {
+			e := outer.open()
 			if e == nil {
 				continue
 			}
+			// 比认下的还差的那一段，只看被调用的是不是也又差了：认下的那些老早就在，说明不了新的
+			below := func(callee *track, kind Kind) *episode { return callee.kinds[kind] }
+			if e != outer {
+				below = func(callee *track, kind Kind) *episode { return callee.kinds[kind].open() }
+			}
 			switch Kind(kind) {
 			case KindErrors, KindLatency:
-				e.explained = c.fromCallee(tr, e, Kind(kind), r)
+				e.explained = c.fromCallee(tr, e, Kind(kind), r, below)
 			case KindLogs:
-				e.explained = c.loggingCallee(tr, e, r)
+				e.explained = c.loggingCallee(tr, e, r, below)
 			case KindRequests:
 				// 说过的不因为后来看出是上游带的就收掉：请求还没回来，收掉会写成已恢复。它会归到上游那一起下面
 				e.explained = !e.told && c.lossExplained(tr, e.last, r) || c.moved(tr, r.At)
@@ -126,7 +134,7 @@ func (below *episode) explains(e *episode, now time.Time) bool {
 	return below != nil && !below.since.After(e.since.Add(startedTogether)) && (!below.quiet || now.Sub(below.near) < explainsAfter)
 }
 
-func (c *clusterTrack) fromCallee(tr *track, e *episode, kind Kind, r Round) bool {
+func (c *clusterTrack) fromCallee(tr *track, e *episode, kind Kind, r Round, belowOf func(*track, Kind) *episode) bool {
 	sum := 0.0
 	for _, call := range r.Around.Calls {
 		if call.From != tr.entity || call.To == tr.entity {
@@ -139,7 +147,7 @@ func (c *clusterTrack) fromCallee(tr *track, e *episode, kind Kind, r Round) boo
 		if callee == nil {
 			continue
 		}
-		below := callee.kinds[kind]
+		below := belowOf(callee, kind)
 		if !below.explains(e, r.At) || !below.last.ok {
 			continue
 		}
@@ -149,7 +157,7 @@ func (c *clusterTrack) fromCallee(tr *track, e *episode, kind Kind, r Round) boo
 }
 
 // loggingCallee 错误日志变多是被调用的服务出了问题（失败、变慢、错误日志多了，或 Pod 都没就绪）带的：调用方每次失败也会写一条
-func (c *clusterTrack) loggingCallee(tr *track, e *episode, r Round) bool {
+func (c *clusterTrack) loggingCallee(tr *track, e *episode, r Round, belowOf func(*track, Kind) *episode) bool {
 	for _, call := range r.Around.Calls {
 		if call.From != tr.entity || call.To == tr.entity {
 			continue
@@ -162,7 +170,7 @@ func (c *clusterTrack) loggingCallee(tr *track, e *episode, r Round) bool {
 			continue
 		}
 		for _, kind := range []Kind{KindErrors, KindLatency, KindLogs} {
-			if below := callee.kinds[kind]; below.explains(e, r.At) {
+			if below := belowOf(callee, kind); below.explains(e, r.At) {
 				return true
 			}
 		}

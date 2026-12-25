@@ -2,6 +2,8 @@
  * 事件详情页（/incidents/{id}）第一屏的文案：主卡（原因、怎么改、接下来做什么）、侧卡（恢复没有、影响）、时间线与收起的几块。
  * 判断与数由后端给，这里只有说法
  */
+import { newUsualZh } from "./new-usual";
+
 export const incidentPageZh = {
   ask: "问 AtlHyper",
   /** 名字下面那一行：出问题的起止与多久 */
@@ -75,12 +77,14 @@ export const incidentPageZh = {
     body: "你现在能看到的是什么时候出的问题、影响了谁、有没有恢复。",
     sep: "，",
   },
+  newUsual: newUsualZh,
   side: {
     live: "还没恢复",
     clearing: "已回落，正在确认",
     watching: "已恢复",
     closed: "已恢复并关闭",
     lost: "失联关闭，不知道恢复没有",
+    newUsual: "没有回到原来的水平，当作新的平时",
     planned: "计划内，还没恢复",
     now: "现在 {v}",
     peak: "最高 {v}",

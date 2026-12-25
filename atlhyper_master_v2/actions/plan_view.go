@@ -48,6 +48,7 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 		} else if snap, snapErr = s.snaps.GetSnapshot(p.ClusterID); snapErr == nil {
 			if snap != nil {
 				p.Impact, p.Argo, p.HPA = impactOf(snap, p.Change), argoOf(snap, p.Change), HPAFor(snap, p.Change)
+				p.RepositoryChange = repositoryChange(beforeOf(snap, p.Change), p.Change)
 			}
 			// 还没有快照时批准照样执行、记不下原值，与这一类没采到同样说核对不了
 			p.Reversible, p.IrreversibleReason = reversibility(snap, p.Change)
@@ -172,4 +173,25 @@ func changeKindOf(row *database.ActionPlan) string {
 	}
 	_ = json.Unmarshal([]byte(row.ChangeJSON), &c) // 读不出时为空串：通知照样发，只是不按改动类型写
 	return c.Kind
+}
+
+// repositoryChange 换镜像时镜像仓库也变了没有（before 是原值）；别的改动、没有原值时为 nil。
+// 「回到上一次的镜像」不看：镜像取自对象自己的版本历史
+func repositoryChange(before *model.PlanChange, c model.PlanChange) *model.PlanRepositoryChange {
+	if before == nil || c.Kind != model.ChangeUpdateImage {
+		return nil
+	}
+	return model.RepositoryChangeOf(before.Image, c.Image)
+}
+
+// changedRepositoryOf 执行过的方案换没换镜像仓库（通知用）；没换、不是换镜像、读不出来时为 nil
+func changedRepositoryOf(row *database.ActionPlan) *aiops.PlanRepository {
+	p, err := fromRow(row)
+	if err != nil {
+		return nil
+	}
+	if r := repositoryChange(p.Before, p.Change); r != nil {
+		return &aiops.PlanRepository{From: r.From, To: r.To}
+	}
+	return nil
 }

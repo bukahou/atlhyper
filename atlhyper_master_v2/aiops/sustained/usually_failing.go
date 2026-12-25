@@ -15,6 +15,9 @@ func (t *Tracker) UsuallyFailing(clusterID, serviceKey, entity string, requests,
 			}
 			return h.errorRate(), true
 		})
+		if level := c.level(serviceKey, KindErrors); level != nil && requests > 0 && float64(failures)/float64(requests) < acceptedErrorLine(max(rate, level.value/100)) {
+			return true
+		}
 		return ok && aiops.FailuresByChance(requests, failures, rate)
 	})
 }

@@ -64,6 +64,7 @@ func (p *AlertPipeline) reoccur(state *alertState, before alert.Alert, now time.
 	}
 	state.alert.Say(alert.SummaryFacts{Code: alert.SummaryReoccurring, Count: n, Inner: inner})
 	if state.alert.Severity.Rank() > before.Severity.Rank() {
+		state.worsenedAt = firstSet(state.alert.WorsenedAt, now)
 		state.alert.Kind, state.wantKind, state.force = alert.KindEscalated, alert.KindEscalated, true
 		return
 	}

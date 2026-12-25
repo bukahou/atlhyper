@@ -206,6 +206,7 @@ func TestHealthyToWarning_CreatesIncidentAfterTwoMinutes(t *testing.T) {
 		Occurrences24h:   1,
 		ReachedIncident:  false,
 		EpisodeStartedAt: testEpoch, // 异常起点 = 条件开始满足的时刻（比开事件早 2 分钟）
+		WorsenedAt:       testEpoch,
 		At:               testEpoch.Add(2 * time.Minute),
 	}
 	if got := f.handler.last(t); !reflect.DeepEqual(got, want) {

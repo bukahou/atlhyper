@@ -1,6 +1,7 @@
 package core
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -32,7 +33,7 @@ func amountKey(entityKey, metric string) string {
 	return entityKey + "|" + metric
 }
 
-// observe 收下一份；没采到、沿用上一份的那一路不收
+// observe 收下一份；没采到、沿用上一份的那一路不收，以前记的留着
 func (w *windowAmounts) observe(clusterID string, otel *cluster.OTelSnapshot, at time.Time) {
 	if otel == nil {
 		return
@@ -50,14 +51,26 @@ func (w *windowAmounts) observe(clusterID string, otel *cluster.OTelSnapshot, at
 		}
 		next[key].Push(at, n)
 	}
-	if !staleSignal(otel, cluster.OTelSignalIngressSLO) {
+	keep := func(ofRoute func(metric string) bool) {
+		for key, amounts := range before {
+			if metric := key[strings.LastIndex(key, "|")+1:]; ofRoute(metric) {
+				next[key] = amounts
+			}
+		}
+	}
+	isLog := func(metric string) bool { return metric == baseline.LogErrorMetric }
+	if staleSignal(otel, cluster.OTelSignalIngressSLO) {
+		keep(func(metric string) bool { return !isLog(metric) })
+	} else {
 		for _, ing := range otel.SLOIngress {
 			key := aiops.IngressEntityKey(ing.ServiceKey)
 			push(key, ingressErrorMetric, float64(ing.TotalErrors))
 			push(key, ingressLatencyMetric, ing.AvgMs*float64(ing.TotalRequests))
 		}
 	}
-	if otel.LogsSummary != nil && !staleSignal(otel, cluster.OTelSignalLogs) {
+	if otel.LogsSummary == nil || staleSignal(otel, cluster.OTelSignalLogs) {
+		keep(isLog)
+	} else {
 		push(aiops.EntityKey("_cluster", "logs", "global"), baseline.LogErrorMetric, float64(otel.LogsSummary.SeverityCounts["ERROR"]))
 		names := aiops.ServiceKeyIndexOf(otel)
 		for _, e := range otel.LogsSummary.ServiceErrors {

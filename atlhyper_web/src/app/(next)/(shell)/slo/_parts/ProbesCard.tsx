@@ -12,7 +12,7 @@ import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { probeSeriesQuery, probesQuery } from "@/queries/probes";
 import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
-import { useUiRange } from "@/ui/hooks/useUiRange";
+import { useUiRange, useUiRangeSpan } from "@/ui/hooks/useUiRange";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Btn, Dot, Tag, type Tone } from "@/ui/primitives/basic";
@@ -123,6 +123,7 @@ function ProbeSeriesChart({ host }: { host: string }) {
   const p = t.ui.slo.probes;
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
+  const span = useUiRangeSpan();
   const query = useQuery(probeSeriesQuery(clusterId, host, range.kind === "preset" ? range.preset : ""));
   const ms = (v: number) => msText(v, t.ui.services.units);
   const series = query.data;
@@ -131,7 +132,7 @@ function ProbeSeriesChart({ host }: { host: string }) {
   return (
     <ChartCard className="c12" title={fill(p.seriesTitle, { host })} sub={series && series.failed > 0 ? fill(p.seriesFailed, { window: windowText, n: series.failed }) : p.seriesSub}>
       <QueryBlock query={query} requireCluster>
-        {() => <TimeChart points={points} format={ms} label={p.seriesTitle.replace("{host}", host)} empty={p.noData} />}
+        {() => <TimeChart span={range.kind === "preset" ? span : undefined} points={points} format={ms} label={p.seriesTitle.replace("{host}", host)} empty={p.noData} />}
       </QueryBlock>
       {series && <ProbeFailureNote series={series} />}
     </ChartCard>

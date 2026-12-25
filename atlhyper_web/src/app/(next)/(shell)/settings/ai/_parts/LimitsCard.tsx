@@ -6,6 +6,7 @@
  */
 import type { AIAutonomy, AutonomyRule } from "@/api/ai-autonomy";
 import { useI18n } from "@/i18n/context";
+import { inertNamespaces } from "@/lib/protected-namespace";
 import { fill } from "@/ui/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
@@ -15,8 +16,11 @@ export function useRuleText() {
   const { t } = useI18n();
   const l = t.ui.ai.limits;
   const modal = t.ui.ai.allowlistModal;
-  return (r: AutonomyRule, allowed: boolean) =>
-    `${modal.changes[r.change]} · ${r.targetKinds.join(" / ")} · ${r.namespaces.length ? r.namespaces.join(t.ui.join.list) : l.allNamespaces}${allowed ? "" : modal.disallowed}`;
+  return (r: AutonomyRule, autonomy: AIAutonomy) => {
+    const inert = inertNamespaces(r.namespaces, autonomy.protectedNamespaces);
+    const note = autonomy.allowedChanges.includes(r.change) ? (inert.length ? ` · ${fill(modal.inert, { list: inert.join(t.ui.join.list) })}` : "") : modal.disallowed;
+    return `${modal.changes[r.change]} · ${r.targetKinds.join(" / ")} · ${r.namespaces.length ? r.namespaces.join(t.ui.join.list) : l.allNamespaces}${note}`;
+  };
 }
 
 export function LimitsCard({ autonomy, canWrite, onEditAllowlist }: { autonomy: AIAutonomy; canWrite: boolean; onEditAllowlist: () => void }) {
@@ -44,7 +48,7 @@ export function LimitsCard({ autonomy, canWrite, onEditAllowlist }: { autonomy: 
           <dt>{l.allowlist}</dt>
           <dd>
             <span className="row wrap">
-              {autonomy.allowlist.length === 0 ? <span className="mut">{l.allowlistEmpty}</span> : autonomy.allowlist.map((r, i) => <span key={i} className={autonomy.allowedChanges.includes(r.change) ? undefined : "mut2"}>{ruleText(r, autonomy.allowedChanges.includes(r.change))}</span>)}
+              {autonomy.allowlist.length === 0 ? <span className="mut">{l.allowlistEmpty}</span> : autonomy.allowlist.map((r, i) => <span key={i} className={autonomy.allowedChanges.includes(r.change) ? undefined : "mut2"}>{ruleText(r, autonomy)}</span>)}
               {canWrite ? <Btn small onClick={onEditAllowlist}>{l.edit}</Btn> : <LockedAction need="ai.settings.write">{l.edit}</LockedAction>}
             </span>
           </dd>

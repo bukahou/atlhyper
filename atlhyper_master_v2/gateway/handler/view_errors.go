@@ -35,6 +35,8 @@ const (
 	CodePlanState ViewErrorCode = "plan_state"
 	// CodeOwnerChanged 认领 / 转交 / 放手时，提交的人看到的处理人已经过时（期间有人认领、转交、接手或放手）：刷新后再操作
 	CodeOwnerChanged ViewErrorCode = "owner_changed"
+	// CodeNewUsualChanged 认作新的平时、撤回时，事件已经不是提交的人看到的样子（已经结束、多了一项、出了别的问题、早就不算数了）：刷新后再看
+	CodeNewUsualChanged ViewErrorCode = "new_usual_changed"
 	// CodePlanExpired 方案已作废：挂的事件已关闭，或不挂事件的方案过了批准期限
 	CodePlanExpired ViewErrorCode = "plan_expired"
 	// CodePlanSuperseded 批准时方案来源的调查已被更新的调查取代：方案已作废，没有执行

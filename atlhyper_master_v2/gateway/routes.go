@@ -281,12 +281,7 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/withdraw", "update", "action_plan", plansH.Withdraw)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/verify", "update", "action_plan", plansH.Verify)
 
-	// 事件的处理人（A3）：认领、转交、放手要 incident.manage 并审计
-	ownerH := handler.NewIncidentOwnerHandler(r.incidentFlow)
-	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/claim", "update", "incident_owner", ownerH.Claim)
-	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/handoff", "update", "incident_owner", ownerH.Handoff)
-	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/release", "update", "incident_owner", ownerH.Release)
-	r.route(mGet, pIncidentManage, "/api/v2/users/assignable", ownerH.Assignable)
+	r.registerIncidentHandling()
 
 	// 复盘（A4）：读写要 incident.manage；起草要用大模型，要 ai.analyze（同为运维档）
 	pmH := handler.NewPostmortemHandler(r.postmortems)

@@ -61,8 +61,9 @@ export function spanLine(x: Pick<IncidentDetail, "startedAt" | "endUnknown" | "a
 }
 
 /** 侧卡顶上：恢复没有 */
-export function sideStatus(x: Pick<IncidentDetail, "state" | "clearing" | "endUnknown" | "expected">, t: IncidentPageTranslations["side"]): { text: string; tone: Tone } {
+export function sideStatus(x: Pick<IncidentDetail, "state" | "clearing" | "endUnknown" | "expected" | "closeReason">, t: IncidentPageTranslations["side"]): { text: string; tone: Tone } {
   if (x.endUnknown) return { text: t.lost, tone: "" };
+  if (x.closeReason === "new_usual") return { text: t.newUsual, tone: "" };
   if (isActive(x.state)) {
     if (x.clearing) return { text: t.clearing, tone: "warn" };
     return isPlanned(x) ? { text: t.planned, tone: "acc" } : { text: t.live, tone: "crit" };

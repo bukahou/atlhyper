@@ -7,6 +7,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -57,11 +58,13 @@ func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 //	expected_overdue，且事件处于事件中              → 触发（计划内的中断转成正常故障；只到警告的与平时一样，升级时才通知）
 //	severity_raised，且事件处于事件中               → 升级
 //	recovery_started，事件升级过                    → 结束，发恢复通知
+//	recovery_started，没升级过                      → 告诉过人「内存撑满被终止」的安静结束，别的不动
 //	recurred，事件升级过                            → 复发
 //	recurred，没升级过，近 24 小时发生次数 ≥ 阈值   → 反复
 //	closed                                          → 结束（告警若仍在持续），发恢复通知；另开了一起时写明
 //	                                                  （另开的那一起是新的事件号、新的告警，发正常的「触发」）
 //	closed_stale                                    → 结束，不发恢复通知
+//	new_usual                                       → 结束，说明是谁把什么水平认作了新的平时（不说恢复）
 //	其余（created、不到阈值的 recurred 等）         → 不产生告警
 //
 // 「结束」对没有在持续的告警不起作用（管道会忽略），所以这里不必知道告警当前的状态。
@@ -122,7 +125,7 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 
 	case aiops.TransitionRecoveryStarted:
 		if !transition.ReachedIncident {
-			return alert.Alert{}, false
+			return memoryQuiet(transition), true
 		}
 		if transition.SubjectGone {
 			return closingAlert(transition, alert.SummaryFacts{Code: alert.SummarySubjectGone}, false), true
@@ -146,6 +149,12 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		// 主体失联（对象已删除或 Agent 断连）并不是真的恢复：结束告警，但不发恢复通知
 		return closingAlert(transition, alert.SummaryFacts{Code: alert.SummaryClosedLost}, true), true
 
+	case aiops.TransitionNewUsual:
+		if transition.NewUsual == nil {
+			return alert.Alert{}, false
+		}
+		return closingAlert(transition, alert.SummaryFacts{Code: alert.SummaryNewUsual, NewUsual: transition.NewUsual, At: transition.At}, false), true
+
 	default:
 		return alert.Alert{}, false
 	}
@@ -162,7 +171,7 @@ func openingAlert(transition aiops.IncidentTransition, policy *database.NotifyPo
 	if startsAt.IsZero() {
 		startsAt = transition.At
 	}
-	base.Status, base.Kind, base.StartsAt = alert.StatusFiring, kind, startsAt
+	base.Status, base.Kind, base.StartsAt, base.WorsenedAt = alert.StatusFiring, kind, startsAt, transition.WorsenedAt
 	base.Say(summary)
 	return base, true
 }
@@ -212,6 +221,9 @@ func incidentAlertBase(transition aiops.IncidentTransition) alert.Alert {
 	case transition.Problem != nil:
 		details[alert.DetailProblemSignal], details[alert.DetailProblemReason] = transition.Problem.Signal, transition.Problem.Reason
 		noteToldOnce(details, transition.Problem)
+		if u := transition.Problem.Usual; u != nil {
+			details[alert.DetailWorseSince] = u.Since.UTC().Format(time.RFC3339)
+		}
 	}
 	return alert.Alert{
 		Fingerprint: alert.IncidentFingerprint(transition.IncidentID),

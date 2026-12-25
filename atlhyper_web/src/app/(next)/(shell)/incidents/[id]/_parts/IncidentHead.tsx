@@ -34,7 +34,7 @@ export function IncidentHead({ x, now }: { x: IncidentDetail; now: Date }) {
         <h1 className="row wrap">
           <span className="mono brk">{x.subjectName}</span>
           <Pill tone={tone.severity} pulse={tone.hot}>{s.severity[x.severity] ?? x.severity}</Pill>
-          <Tag tone={tone.state}>{x.clearing ? s.stateClearing : incidentStateText(x, s)}</Tag>
+          <Tag tone={tone.state}>{x.clearing ? s.stateClearing : incidentStateText(x, s, t.ui.incidentPage.newUsual.inList.state)}</Tag>
           {isPlanned(x) && <Tag tone="acc">{t.ui.expected.tag}</Tag>}
         </h1>
         <p>{line.filter(Boolean).join(" · ")}</p>

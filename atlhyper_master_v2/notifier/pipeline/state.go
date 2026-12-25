@@ -30,6 +30,9 @@ type alertState struct {
 	reoccurNotifiedAt time.Time
 	resolveHeldUntil  time.Time
 	settledAt         time.Time
+	// worsenedAt 它自己坏到现在这样的时刻；firstToldAt、changeToldAt 这次持续第一次、最近一次（重复提醒不算）
+	// 通知人的时刻（见 told_by_other.go）
+	worsenedAt, firstToldAt, changeToldAt time.Time
 
 	// 只在内存里
 	lastAttemptAt time.Time  // 最近一次为它做通知决定的时刻；重复提醒从这里起算
@@ -56,6 +59,7 @@ func (s *alertState) row() *database.NotifyAlert {
 		NotifyCount: s.notifyCount, SuppressedBy: s.suppressedBy, SilencedBy: s.silencedBy,
 		Reoccurrences: s.reoccurrences, ReoccurNotifiedAt: optionalTime(s.reoccurNotifiedAt),
 		ResolveHeldUntil: optionalTime(s.resolveHeldUntil), SettledAt: optionalTime(s.settledAt),
+		WorsenedAt: optionalTime(s.worsenedAt), FirstToldAt: optionalTime(s.firstToldAt), ChangeToldAt: optionalTime(s.changeToldAt),
 	}
 	if !s.lastNotifiedAt.IsZero() {
 		notifiedAt := s.lastNotifiedAt
@@ -93,6 +97,7 @@ func stateFromRow(row *database.NotifyAlert) *alertState {
 	state.reoccurNotifiedAt = timeOrZero(row.ReoccurNotifiedAt)
 	state.resolveHeldUntil = timeOrZero(row.ResolveHeldUntil)
 	state.settledAt = timeOrZero(row.SettledAt)
+	state.worsenedAt, state.firstToldAt, state.changeToldAt = timeOrZero(row.WorsenedAt), timeOrZero(row.FirstToldAt), timeOrZero(row.ChangeToldAt)
 	return state
 }
 
@@ -213,7 +218,8 @@ func (p *AlertPipeline) loadSettings() (*settings, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &settings{policy: policy, rules: rules, receivers: receivers, silences: silences, windows: p.loadWindows(ctx)}, nil
+	p.current = &settings{policy: policy, rules: rules, receivers: receivers, silences: silences, windows: p.loadWindows(ctx)}
+	return p.current, nil
 }
 
 // sortedFingerprints 全部告警的指纹，按字典序 —— map 的遍历顺序不固定，处理顺序要稳定

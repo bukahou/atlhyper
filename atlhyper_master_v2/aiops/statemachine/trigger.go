@@ -229,6 +229,7 @@ func (sm *StateMachine) evaluateSubject(
 	if entry.CurrentState == aiops.StateWarning || entry.CurrentState == aiops.StateIncident {
 		before := entry.Severity
 		if raiseSeverity(entry, risk) {
+			entry.WorsenedAt = now.Unix()
 			sm.emit(ctx, c, aiops.TransitionSeverityRaised, entry, entry.CurrentState, risk, now, func(t *aiops.IncidentTransition) { t.PreviousSeverity = before })
 		}
 		sm.noteSeverityCap(ctx, c, entry, risk, now)
@@ -366,7 +367,7 @@ func (sm *StateMachine) transition(
 		entry.ReachedIncident = false
 		entry.Recurrence = 0
 		entry.OccurrenceTimes = []int64{now.Unix()}
-		entry.EpisodeStartedAt = onset
+		entry.EpisodeStartedAt, entry.WorsenedAt = onset, 0
 		entry.RootCause, entry.RootOnset = "", 0 // 新的一起事件：源头重新取
 		entry.NewEvidenceSinceOpen = false
 		entry.SeverityCapNoted = false
@@ -388,15 +389,20 @@ func (sm *StateMachine) transition(
 		entry.RecoveryStartedAt = 0 // 复发：观察期作废，下次恢复重新计
 		entry.Recurrence++
 		entry.OccurrenceTimes = append(recentOccurrences(entry.OccurrenceTimes, now), now.Unix())
-		entry.EpisodeStartedAt = onset
-		entry.NewEvidenceSinceOpen = false // 复发：新依据从这一次复发起重新记
+		entry.EpisodeStartedAt, entry.WorsenedAt = onset, 0 // 严重度是峰值、不回头降：复发后哪一刻又到这么重，看不出来
+		entry.NewEvidenceSinceOpen = false                  // 复发：新依据从这一次复发起重新记
 	}
 
 	if kind != aiops.TransitionRecoveryStarted {
 		// 风险抬升类的转换：严重度升档并在这条变化里带出，不另发 severity_raised（升高之前的那一档一起带出；新开的一起从空升起，不算升高）
 		before := entry.Severity
-		if raiseSeverity(entry, risk) && before != "" {
-			adjust = append(adjust, func(t *aiops.IncidentTransition) { t.PreviousSeverity = before })
+		if raiseSeverity(entry, risk) {
+			if entry.WorsenedAt = now.Unix(); kind == aiops.TransitionCreated {
+				entry.WorsenedAt = onset // 一开始就这么重
+			}
+			if before != "" {
+				adjust = append(adjust, func(t *aiops.IncidentTransition) { t.PreviousSeverity = before })
+			}
 		}
 		followRoot(entry, risk, now)
 	}
@@ -460,17 +466,6 @@ func (sm *StateMachine) markOverdueIn(ctx context.Context, c *clusterEntries, su
 	return true
 }
 
-// raiseSeverity 本轮风险（只按新证据算的那一份）对应的严重度高于已记录的峰值时升档，返回是否升了。
-// 对应的严重度经 SubjectRisk.Severity 封顶（工作负载的可用副本够数时最高到「高」）；已记下的峰值不回头降
-func raiseSeverity(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk) bool {
-	current, _ := risk.Severity()
-	if severity.Rank(current) <= severity.Rank(entry.Severity) {
-		return false
-	}
-	entry.Severity = current
-	return true
-}
-
 // noteSeverityCap 这一轮严重度被封住（风险本来该到的档高于事件现在的严重度）时记一条 severity_capped，每起事件只记第一次。
 // 事件的严重度已经在封顶那一档之上的（封顶之前就升上去的）不记
 func (sm *StateMachine) noteSeverityCap(ctx context.Context, c *clusterEntries, entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk, now time.Time) {
@@ -529,6 +524,9 @@ func (sm *StateMachine) emit(
 	}
 	if entry.EpisodeStartedAt != 0 {
 		transition.EpisodeStartedAt = time.Unix(entry.EpisodeStartedAt, 0).In(now.Location())
+	}
+	if entry.WorsenedAt != 0 {
+		transition.WorsenedAt = time.Unix(entry.WorsenedAt, 0).In(now.Location())
 	}
 	if risk != nil {
 		transition.RFinal = risk.RFinal

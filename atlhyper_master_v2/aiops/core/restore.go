@@ -34,6 +34,9 @@ func (e *engine) replayThenReload(ctx context.Context) error {
 	if _, err := e.incidentStore.ReplayRecurrenceJournal(ctx); err != nil {
 		return err
 	}
+	if err := e.loadNewUsuals(ctx); err != nil {
+		return err
+	}
 	return e.reloadActiveIncidents(ctx)
 }
 

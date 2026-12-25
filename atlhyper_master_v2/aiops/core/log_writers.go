@@ -104,9 +104,14 @@ func (e *engine) logSourcesOf(clusterID string, entries []aiops.StateMachineEntr
 	return slices.Compact(sources)
 }
 
-// holdLinks 已经归在一个源头下面、两边都还没好的，这一轮认不出它们的关系时照旧归着：依据多半只是过去了
-// （日志学成了平时、Pod 换到了别的节点），不是它自己另有原因。源头自己归到了别处的，跟着归过去
-func (s *linkState) holdLinks(clusterID string, next map[string]grouping.Link, candidates []grouping.Candidate) {
+// linkLostFor 连着这么久认不出关系就不再归着：依据真的没了（Pod 换到了别的节点、照样坏），它自己另有原因。
+// 与「后来才坏的自己说」同一个长短（aiops.RootLongBefore）
+const linkLostFor = aiops.RootLongBefore
+
+// holdLinks 已经归在一个源头下面、两边都还没好的，这一轮认不出它们的关系时照旧归着，满 linkLostFor 才放开。
+// 集群错误日志归到写日志的服务的一直归着：比平时多只在刚变多时看得出来，学成平时之后认不出是必然的。
+// 源头自己归到了别处的，跟着归过去
+func (s *linkState) holdLinks(clusterID string, next map[string]grouping.Link, candidates []grouping.Candidate, now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	open := make(map[string]bool, len(candidates))
@@ -114,10 +119,21 @@ func (s *linkState) holdLinks(clusterID string, next map[string]grouping.Link, c
 		open[c.IncidentID] = true
 	}
 	fresh := maps.Clone(next) // 只看这一轮归出来的：边补边看的话，A 归 B、B 又归 C 时，A 归到谁取决于先补了哪一个
+	before, lost := s.lost[clusterID], map[string]time.Time{}
 	for _, incidentID := range slices.Sorted(maps.Keys(s.current[clusterID])) {
 		old := s.current[clusterID][incidentID]
 		if _, linked := fresh[incidentID]; linked || !open[incidentID] || !open[old.RootIncidentID] {
 			continue
+		}
+		if !slices.ContainsFunc(old.Path, func(step aiops.LinkPathStep) bool { return step.Edge == correlator.EdgeLogsFrom }) {
+			since, ok := before[incidentID]
+			if !ok {
+				since = now
+			}
+			if now.Sub(since) >= linkLostFor {
+				continue
+			}
+			lost[incidentID] = since
 		}
 		held := grouping.Link{RootIncidentID: old.RootIncidentID, Path: old.Path}
 		if above, ok := fresh[old.RootIncidentID]; ok {
@@ -128,6 +144,10 @@ func (s *linkState) holdLinks(clusterID string, next map[string]grouping.Link, c
 			next[incidentID] = held
 		}
 	}
+	if s.lost == nil {
+		s.lost = map[string]map[string]time.Time{}
+	}
+	s.lost[clusterID] = lost
 }
 
 // joinPaths 两段路接起来；接头是同一个对象时只留一个

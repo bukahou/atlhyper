@@ -38,9 +38,13 @@ func (s *ClusterSnapshot) NewestReplicaSets() map[string]*ReplicaSet {
 	return out
 }
 
-// RollingTo StatefulSet 正在换到的版本（currentRevision ≠ updateRevision）；没在换、或更新方式是 OnDelete（不会自己换 Pod）时为空串
+// RollingTo StatefulSet 正在换到的版本（currentRevision ≠ updateRevision）；没在换、或更新方式是 OnDelete（不会自己换 Pod）时为空串。
+// 设了 partition 的（先只换序号大的几个）换够了就停在那里，两个版本一直并存：不算在换
 func (s *StatefulSet) RollingTo() string {
 	if s.Spec.UpdateStrategy != nil && s.Spec.UpdateStrategy.Type == updateOnDelete {
+		return ""
+	}
+	if u := s.Spec.UpdateStrategy; u != nil && u.Partition != nil && *u.Partition > 0 && s.Status.UpdatedReplicas >= s.Summary.Replicas-*u.Partition {
 		return ""
 	}
 	if st := s.Status; st.UpdateRevision != "" && st.CurrentRevision != "" && st.CurrentRevision != st.UpdateRevision {

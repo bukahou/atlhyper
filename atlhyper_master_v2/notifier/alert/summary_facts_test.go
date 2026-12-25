@@ -2,6 +2,7 @@ package alert
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -36,6 +37,76 @@ func TestSummaryFacts_StoredAndReadBack(t *testing.T) {
 	for _, broken := range []string{"", "{", "{}"} {
 		if ParseSummaryFacts(broken) != nil {
 			t.Errorf("%q 当成了有内容", broken)
+		}
+	}
+}
+
+// 出事时没告诉人、后来变重才第一次说：说出了什么事、现在的峰值风险；别的句子不动
+func TestSayProblemOf(t *testing.T) {
+	low, high := 72, 93
+	var before, raised, cleared Alert
+	before.Say(SummaryFacts{Code: SummaryEscalated, PeakRisk: &low, Problem: &aiops.IncidentProblem{Signal: "container_crash", Reason: "OOMKilled"}})
+	raised.Say(SummaryFacts{Code: SummarySeverityRaised, Severity: SeverityCritical, PeakRisk: &high})
+	raised.SayProblemOf(before)
+	if !strings.Contains(raised.Summary, "内存超限") || !strings.Contains(raised.Summary, "93") || *before.SummaryFacts.PeakRisk != low {
+		t.Errorf("要说出了什么事与现在的峰值: %s", raised.Summary)
+	}
+	cleared.Say(SummaryFacts{Code: SummaryRiskCleared})
+	if want := cleared.Summary; want == "" {
+		t.Fatal("没写成句子")
+	} else if cleared.SayProblemOf(before); cleared.Summary != want {
+		t.Errorf("恢复那一句不该换: %s", cleared.Summary)
+	}
+}
+
+// 重复提醒：已经多久按发的那一刻写，几个数写明是什么时候的；刚说的不加；发布卡住的同一个写法；已结束的不动
+func TestAsOf(t *testing.T) {
+	at, now := time.Date(2026, 12, 24, 3, 37, 0, 0, time.UTC), 480.0
+	worse := Alert{Status: StatusFiring}
+	worse.Say(SummaryFacts{Code: SummaryEscalated, At: at, Problem: &aiops.IncidentProblem{Signal: aiops.SignalAPMLatency, Reason: aiops.ReasonAboveUsual,
+		Usual: &aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: &now, SameTime: &now, Days: 7, Since: at.Add(-7 * time.Minute)}}})
+	stuck := Alert{Status: StatusFiring}
+	stuck.Say(SummaryFacts{Code: SummaryReoccurring, Count: 2, Inner: &SummaryFacts{Code: SummaryEscalated, At: at, Problem: &aiops.IncidentProblem{Signal: aiops.SignalRolloutStuck,
+		Rollout: &aiops.StuckRollout{Since: at.Add(-10 * time.Minute), Desired: 2}}}})
+	for _, lang := range wording.Languages() {
+		c := wording.Of(lang)
+		for name, a := range map[string]Alert{"变差": worse, "发布卡住": stuck} {
+			first := a.SummaryText(c)
+			soon, later := a.AsOf(at.Add(5*time.Minute)), a.AsOf(at.Add(20*time.Hour))
+			if got := soon.SummaryText(c); got != first {
+				t.Errorf("%s·%s 刚说的不变：%s", name, lang, got)
+			}
+			if got := later.SummaryText(c); !strings.Contains(got, "20") || !strings.Contains(got, "12-24 03:37") || got == first {
+				t.Errorf("%s·%s 二十小时后：%s", name, lang, got)
+			}
+			if a.SummaryText(c) != first {
+				t.Errorf("%s·%s 原来的不该改", name, lang)
+			}
+		}
+	}
+	worse.Status = StatusResolved
+	if got := worse.AsOf(at.Add(20 * time.Hour)); got.SummaryText(wording.Of(wording.Default)) != worse.SummaryText(wording.Of(wording.Default)) {
+		t.Error("已结束的不动")
+	}
+}
+
+// 句子里的时刻按说出去的那个时区写：与同一条消息里的「开始时间」一致；存下的原文按 UTC
+func TestAsOf_TimesInReadersZone(t *testing.T) {
+	at := time.Date(2026, 1, 5, 18, 30, 0, 0, time.UTC)
+	tokyo := time.FixedZone("JST", 9*3600)
+	killed := Alert{Status: StatusFiring}
+	killed.Say(SummaryFacts{Code: SummaryMemoryKill, MemoryKill: &aiops.MemoryKill{Container: "app", Limit: "512Mi", At: at.In(time.FixedZone("CST", 8*3600)), Pods: 1}})
+	if !strings.Contains(killed.Summary, "01-05 18:30 UTC") {
+		t.Errorf("存下的原文：%s", killed.Summary)
+	}
+	for _, status := range []Status{StatusFiring, StatusResolved} {
+		killed.Status = status
+		for _, lang := range wording.Languages() {
+			c := wording.Of(lang)
+			said := killed.AsOf(at.Add(time.Minute).In(tokyo))
+			if got := said.SummaryText(c); !strings.Contains(got, "01-06 03:30 JST") || strings.Contains(got, "UTC") {
+				t.Errorf("%s %s：%s", status, lang, got)
+			}
 		}
 	}
 }

@@ -140,6 +140,7 @@ type harness struct {
 	snaps     *fakeSnaps
 	policy    *fakePolicy
 	audit     *fakeAudit
+	records   *fakeIncidentRecords // 后端自己记下的：inc-1 的主体是 data/db，成员有 data/web
 	clock     time.Time
 }
 
@@ -158,6 +159,9 @@ func newHarness(t *testing.T) *harness {
 	h.activity = &activityLog{}
 	h.svc.SubscribeActivity(h.activity.add)
 	h.svc.now = func() time.Time { return h.clock }
+	h.records = &fakeIncidentRecords{incidents: map[string]*database.AIOpsIncident{"inc-1": {ID: "inc-1", Subject: "data/deployment/db"}},
+		members: map[string][]string{"inc-1": {"data/deployment/web"}}}
+	h.svc.SetAutoGuard(AutoGuard{Records: h.records, Graph: h.records})
 	t.Cleanup(h.svc.Stop)
 	return h
 }

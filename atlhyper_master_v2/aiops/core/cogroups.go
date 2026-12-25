@@ -35,7 +35,7 @@ func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition, r
 		return // 计划内的中断不与别的事件归成一组：归进去别的那几起就跟着不通知、不调查了
 	}
 	switch t.Kind {
-	case aiops.TransitionClosed, aiops.TransitionClosedStale:
+	case aiops.TransitionClosed, aiops.TransitionClosedStale, aiops.TransitionNewUsual:
 		if group := e.coGroups.Release(t.IncidentID); group != "" {
 			e.publishCoGroup(aiops.IncidentCoGroupMember{ClusterID: t.ClusterID, IncidentID: t.IncidentID, GroupID: group, Closed: true})
 		}

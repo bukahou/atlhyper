@@ -8,4 +8,5 @@ var withoutRace = norace.Register(
 	"TestDetectionScenarios", "TestRandomScenarios", "TestRandomScenarios_SameEveryTime", "TestSnapshotFlow_SameAsRecorded", "TestProcessSnapshot_StaysAffordable",
 	"TestMemoryKill_ToldOnce", "TestStuckRollout_Told", "TestTelemetryGapNotice",
 	"TestSustained_MasterRestartKeepsIncident", "TestSustained_MasterRestartBeforeOpening", "TestSustained_SwitchedOff", "TestSustained_AfterRelease",
+	"TestNewUsual_StaysQuietThenWorseIsTold", "TestNewUsual_BackToNormalThenWorseIsTold", "TestNewUsual_MasterRestartAndUndo", "TestNewUsual_NoRequests", "TestNewUsual_CallersStayQuiet",
 )

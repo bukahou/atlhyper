@@ -149,6 +149,8 @@ export const enIncidentDetail: IncidentDetailTranslations = {
     followed_by: "New incident opened, this one ended",
     investigation_failed: "Investigation not completed",
     expected_overdue: "Planned downtime became a normal incident",
+    new_usual: "{actor} accepted the current level as the new usual, incident closed",
+    new_usual_undone: "{actor} undid “Treat as the new usual”",
   },
   timelineUnknownKind: "Other change",
   timelineUnreadable: "One entry can’t be read (left out)",

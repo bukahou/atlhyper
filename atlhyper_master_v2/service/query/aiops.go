@@ -199,7 +199,7 @@ func (q *AIOpsQuery) GetIncidentConditionTarget(ctx context.Context, inc *aiops.
 }
 
 // auditIncidentKinds 审计里对象是事件编号的几类（处理人、复盘、执行 AI 分析）
-var auditIncidentKinds = map[string]bool{"incident_owner": true, "incident_postmortem": true, "ai_analysis": true}
+var auditIncidentKinds = map[string]bool{"incident_owner": true, "incident_new_usual": true, "incident_postmortem": true, "ai_analysis": true}
 
 // auditPlanKind 审计里对象是方案的一类（执行、留下的对象是方案编号；新建记的是方案要改的对象，查不到方案，照写原样）
 const auditPlanKind = "action_plan"

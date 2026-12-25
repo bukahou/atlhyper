@@ -55,7 +55,7 @@ func (s *chainStub) GetIncidentChain(_ context.Context, id string, _ time.Time) 
 
 func TestIncidentChain_Responses(t *testing.T) {
 	var full model.IncidentChain
-	contract.Fill(&full)
+	contract.Fill(&full, aiops.UsualMs)
 	// 枚举字段换成规格里的取值
 	lane := &full.Lanes[0]
 	lane.Type, lane.Role, lane.Status, lane.Reason = "service", model.ChainRoleRoot, "ok", ""
@@ -66,7 +66,7 @@ func TestIncidentChain_Responses(t *testing.T) {
 	full.Brief.Impact = []model.Phrase{model.NewPhrase("incident.impact_requests", map[string]any{"count": 418, "pct": 18.0})}
 	full.Brief.Known = []model.Phrase{model.NewPhrase("incident.known_deploy_plain", map[string]any{"name": "checkout", "at": "2026-11-30T04:58:00Z"})}
 	detail := &aiops.IncidentDetail{}
-	contract.Fill(&detail.TimelineView)
+	contract.Fill(&detail.TimelineView, aiops.UsualMs)
 	specTimeline(detail.TimelineView)
 	lane.Note, lane.Current.At = model.ChainNoteOnset, "2026-11-30T05:00:00Z"
 	linkedAt := "2026-11-30T05:00:00Z"

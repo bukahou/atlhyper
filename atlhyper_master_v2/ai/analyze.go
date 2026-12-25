@@ -172,7 +172,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 	out, err := runToolLoop(ctx, llmClient, exec, loopParams{
 		SystemPrompt: systemPrompt,
 		// 用户消息里有事件证据的原文（链路错误信息、K8s 事件消息）：交给模型之前过兜底
-		UserPrompt:    toolbase.ScrubPrompt(ctx, req.Channel, "prompt", req.UserPrompt),
+		UserPrompt:    toolbase.ScrubMaterial(ctx, req.Channel, req.UserPrompt),
 		MaxRounds:     maxRounds,
 		Tools:         tools,
 		MaxToolResult: toolResultMaxLen(roleCfg.ContextWindow),

@@ -9,6 +9,9 @@ import (
 // placeholder 「{name}」，或按参数取一个词的「{n|Pod|Pods}」（与前端 ui/format/template.ts 同一种写法）
 var placeholder = regexp.MustCompile(`\{(\w+)(?:\|([^|{}]*)\|([^|{}]*))?\}`)
 
+// ShortTime 写进句子里的时刻：带时区，按那个时刻自己的时区写
+const ShortTime = "01-02 15:04 MST"
+
 // Fill 填一句文案。args 是键值成对：Fill(t, "n", 3, "list", names)。
 // 「{n|单数|复数}」的值是 1 时取前一个，其余取后一个；没给的占位原样留着。填进去的值不再当模板展开
 func Fill(template string, args ...any) string {

@@ -77,7 +77,7 @@ const (
 	// settledFor 回到平时附近这么久才算好；forgetAfter 好了这么久才忘掉（这之前又差了，不用重新等）
 	settledFor  = 3 * time.Minute
 	forgetAfter = 30 * time.Minute
-	// blindFor 这么久判不了（没有请求、没有数据）就放下
+	// blindFor 数据在来、却这么久判不了（请求太少、归零之后要重新数）就放下
 	blindFor = 30 * time.Minute
 )
 

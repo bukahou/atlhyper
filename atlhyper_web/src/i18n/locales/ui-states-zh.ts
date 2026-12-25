@@ -108,6 +108,7 @@ export const statesZh = {
     code_host_limited: "GitHub 限流中，稍后再试",
     plan_state: "方案现在的状态不允许这样做",
     owner_changed: "处理人刚被别人改过，刷新后再操作",
+    new_usual_changed: "事件已经不是刚才的样子，请刷新后再看",
     plan_expired: "方案已经作废",
     plan_superseded: "方案来自的调查已被更新的调查取代，方案已作废",
     plan_incident_recovered: "事件刚恢复，没有执行；方案还在，要执行请再批准一次",

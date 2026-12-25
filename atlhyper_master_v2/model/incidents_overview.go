@@ -51,6 +51,8 @@ type RecoveryBasis struct {
 	Recovering int `json:"recovering"`
 	Ongoing    int `json:"ongoing"`
 	Lost       int `json:"lost"`
+	// NewUsual 没算的：人认作新的平时的（没有恢复，也不再当问题）
+	NewUsual int `json:"newUsual"`
 }
 
 // IncidentRefSummary 一起事件的编号与主体名

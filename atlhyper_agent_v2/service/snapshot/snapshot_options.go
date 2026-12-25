@@ -65,3 +65,8 @@ func WithPacketDrops(repo repository.PacketDropRepository) SnapshotOption {
 func WithPlatformChecks(svc service.PlatformCheckService) SnapshotOption {
 	return func(s *snapshotService) { s.platform = svc }
 }
+
+// WithAgentNamespace Agent 自己所在的 K8s 命名空间（不在集群里跑时为空）
+func WithAgentNamespace(namespace string) SnapshotOption {
+	return func(s *snapshotService) { s.version.namespace = namespace }
+}

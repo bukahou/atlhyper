@@ -8,7 +8,7 @@ import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import type { FreshnessSignal } from "@/types/observe";
 import { NoTelemetry, useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { StaleMark } from "@/ui/states/Stale";
-import { nearestIndex, timeChartGeometry, type AxisScale, type TimePoint, type UsualBand } from "./timechart";
+import { nearestIndex, timeChartGeometry, type AxisScale, type TimeSpan, type TimePoint, type UsualBand } from "./timechart";
 import { useMeasuredWidth } from "./useMeasuredWidth";
 
 const HEIGHT = 170;
@@ -17,6 +17,7 @@ const HEIGHT = 170;
 /**
  * refLine：一条虚线参考线（如上限、目标），标签写在线的右端上方。
  * extra：附加的细线（如 P50 / P99），与主线同一纵轴、同一时间点；悬停时一起显示
+ * span：所看的那一段时间，横轴照它画；主控刚启动只有几秒数据时，四个刻度才不会是同一个时刻
  * band：平时的范围（后端按基线算好的上下沿），画成一条横带，标签写在带的右端上方
  */
 /** 竖标记（如发布）：时刻、提示文字、点了做什么、是不是选中的那一个 */
@@ -27,13 +28,13 @@ export interface TimeMark {
   onSelect?: () => void;
 }
 
-export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [], band, marks = [], scale }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[]; band?: UsualBand & { label: string }; marks?: TimeMark[]; scale?: AxisScale }) {
+export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [], band, marks = [], scale, span }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[]; band?: UsualBand & { label: string }; marks?: TimeMark[]; scale?: AxisScale; span?: TimeSpan }) {
   const [box, width] = useMeasuredWidth();
   const [hover, setHover] = useState<number | null>(null);
   const gid = useId();
-  const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value, extra.map((e) => e.points), band, scale);
+  const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value, extra.map((e) => e.points), band, scale, span);
   // 跨天的范围（如 7 天）刻度与提示带日期
-  const withDate = seriesCrossesDays(points.map((p) => p.t));
+  const withDate = seriesCrossesDays([...(span ? [span.from, span.to] : []), ...points.map((p) => p.t)].sort((a, b) => a - b));
   const clock = (t: number) => clockText(t, withDate);
 
   return (

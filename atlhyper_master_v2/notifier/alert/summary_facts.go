@@ -31,6 +31,7 @@ const (
 	SummaryNextOpened       SummaryCode = "next_opened"
 	SummaryClosed           SummaryCode = "closed"
 	SummaryClosedLost       SummaryCode = "closed_lost"
+	SummaryNewUsual         SummaryCode = "new_usual" // 人认作了新的平时：NewUsual、At（认的时刻）
 
 	SummaryAgentOffline    SummaryCode = "agent_offline"
 	SummaryAgentBack       SummaryCode = "agent_back"
@@ -58,9 +59,12 @@ type SummaryFacts struct {
 	Condition  *aiops.ConditionTrigger      `json:"condition,omitempty"`
 	Detector   *aiops.DetectorTrigger       `json:"detector,omitempty"`
 	Overdue    *aiops.ExpectedOverdueDetail `json:"overdue,omitempty"`
+	NewUsual   *aiops.NewUsualDetail        `json:"newUsual,omitempty"`
 	Group      *GroupFacts                  `json:"group,omitempty"`
 	Raw        string                       `json:"raw,omitempty"`
 	Inner      *SummaryFacts                `json:"inner,omitempty"`
+
+	numbersAt time.Time // 里面的数是什么时候的；零值 = 就是 At 那一刻的（见 AsOf）
 }
 
 // GroupFacts 一组合成的那一条：为什么归成一组，与前几个对象
@@ -75,7 +79,7 @@ type GroupFacts struct {
 
 // Say 写上这一句：内容与默认语言的原文一起改，两者说的始终是同一件事
 func (a *Alert) Say(facts SummaryFacts) {
-	a.SummaryFacts, a.Summary = &facts, facts.Text(wording.Of(wording.Default))
+	a.SummaryFacts, a.Summary = &facts, facts.asOf(facts.At.UTC(), false).Text(wording.Of(wording.Default))
 }
 
 // SummaryText 这一句用一种语言写；没有结构化内容的（加这一项之前落库的、K8s 事件的原文）照原文
@@ -163,6 +167,8 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		return wording.Fill(t.Flapping, "n", f.Count)
 	case SummaryReoccurring:
 		return wording.Fill(t.Reoccurring, "n", f.Count, "rest", f.Inner.Text(c))
+	case SummaryNewUsual:
+		return wording.Fill(t.NewUsual, "who", f.NewUsual.Actor, "at", f.At.UTC().Format(wording.ShortTime), "levels", aiops.LevelsIn(c, f.NewUsual.Items))
 	case SummaryGroup:
 		return f.group(c)
 	case SummaryRaw:
@@ -182,10 +188,10 @@ func (f *SummaryFacts) escalated(c *wording.Copy) string {
 		return rest
 	}
 	if p.Rollout != nil {
-		return wording.Fill(t.RolloutProblem, "problem", aiops.ProblemLabelIn(c, p.Signal, ""), "rest", p.Rollout.WordsIn(c, f.At))
+		return wording.Fill(t.RolloutProblem, "problem", aiops.ProblemLabelIn(c, p.Signal, ""), "rest", aiops.AsOfThen(c, p.Rollout.WordsIn(c, f.At), f.numbersAt))
 	}
 	if p.Usual != nil {
-		rest = p.Usual.LastingWordsIn(c, f.At)
+		rest = p.Usual.LastingWordsIn(c, f.At, f.numbersAt)
 	}
 	if f.MemoryKill != nil && p.Reason == aiops.ReasonOOMKilled {
 		rest = f.MemoryKill.WordsIn(c)

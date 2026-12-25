@@ -19,6 +19,7 @@ const VIEW_ERROR_CODES = [
   "code_host_limited",
   "plan_state",
   "owner_changed",
+  "new_usual_changed",
   "plan_expired",
   "plan_superseded",
   "plan_incident_recovered",

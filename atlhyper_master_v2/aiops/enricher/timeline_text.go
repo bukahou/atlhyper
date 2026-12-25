@@ -47,6 +47,10 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 		return "恢复观察期满，事件关闭"
 	case aiops.TimelineItemClosedStale:
 		return "主体长时间没有数据（对象已删除或 Agent 断连），事件关闭"
+	case aiops.TimelineItemNewUsual:
+		return who(it.Actor) + " 把现在的水平认作新的平时（" + aiops.LevelsText(it.NewUsual) + "），这一起到此结束；不是恢复"
+	case aiops.TimelineItemNewUsualUndone:
+		return who(it.Actor) + " 撤回了「认作新的平时」（" + aiops.LevelsText(it.NewUsual) + "），之后照原来的平时判"
 	case aiops.TimelineItemClaimed:
 		return who(it.Actor) + " 认领了这起事件"
 	case aiops.TimelineItemHandedOff:

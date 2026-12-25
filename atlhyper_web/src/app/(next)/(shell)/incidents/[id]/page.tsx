@@ -31,6 +31,7 @@ import { IncidentRootBar } from "./_parts/IncidentRootBar";
 import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
 import { MainCard } from "./_parts/MainCard";
 import { MoreFolds } from "./_parts/MoreFolds";
+import { NewUsualBar } from "./_parts/NewUsualBar";
 import { SideCard } from "./_parts/SideCard";
 
 export default function IncidentDetailPage() {
@@ -82,6 +83,7 @@ function IncidentBody({ id, x }: { id: string; x: IncidentDetail }) {
       <IncidentHead x={x} now={now} />
       <EvidenceGapsBar detail={x} now={now} />
       <IncidentRootBar detail={x} />
+      <NewUsualBar x={x} now={now} />
       {kind !== "planned" && <ExpectedBar detail={x} now={now} />}
       {/* 单独一行：侧卡随滚动停住时只在这一行里，不压到下面各段 */}
       <div className="if-row">

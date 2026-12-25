@@ -66,6 +66,9 @@ func incidentStateText(inc *database.AIOpsIncident) string {
 	if aiops.ClosedLost(inc.CloseReason) {
 		return "因失联关闭"
 	}
+	if aiops.ClosedAsNewUsual(inc.CloseReason) {
+		return "人认作了新的平时、就此关闭（没有回到原来的水平，不是恢复）"
+	}
 	return aiops.IncidentStateLabel(inc.State)
 }
 

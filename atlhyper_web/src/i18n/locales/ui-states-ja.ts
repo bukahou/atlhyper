@@ -101,6 +101,7 @@ export const statesJa: typeof statesZh = {
     code_host_limited: "GitHub のレート制限中です。少し後で再試行してください",
     plan_state: "現在のプランの状態ではこの操作はできません",
     owner_changed: "担当者がほかの人に変更されたところです。再読み込みしてから操作してください",
+    new_usual_changed: "インシデントの状態が変わりました。更新してからもう一度ご確認ください",
     plan_expired: "このプランは無効になっています",
     plan_superseded: "元になった調査が新しい調査に置き換えられたため、プランは無効になりました",
     plan_incident_recovered: "インシデントが直前に回復したため、実行していません。プランは残っています。実行する場合はもう一度承認してください",

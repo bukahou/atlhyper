@@ -270,6 +270,9 @@ func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiop
 		case ov.Last7d > 0 && ov.MTTR.Lost > 0:
 			// 有失联关闭的：不说「都已恢复」（关闭不等于恢复，aiops.ClosedLost）
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefRecentIncidentsLost, map[string]any{"count": ov.Last7d, "lost": ov.MTTR.Lost}))
+		case ov.Last7d > 0 && ov.MTTR.NewUsual > 0:
+			// 有人认作新的平时的：没有恢复
+			out.Body = append(out.Body, model.NewPhrase(CodeBriefRecentIncidentsNewUsual, map[string]any{"count": ov.Last7d, "accepted": ov.MTTR.NewUsual}))
 		case ov.Last7d > 0 && ov.MTTR.Recovering > 0:
 			// 有还在恢复观察的：风险回落了，但观察期没满，不说「都已恢复」
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefRecentIncidentsRecovering, map[string]any{"count": ov.Last7d, "recovering": ov.MTTR.Recovering}))

@@ -65,6 +65,7 @@ func (p *AlertPipeline) flushGroup(key groupKey, group *groupState, current *set
 			state.notifyCount++
 			if item.kind != alert.KindRepeat {
 				state.lastNotifiedKind, state.lastNotifiedSeverity = item.kind, state.alert.Severity
+				state.firstToldAt, state.changeToldAt = firstSet(state.firstToldAt, now), now
 			}
 			if item.kind == alert.KindReoccurring {
 				state.reoccurNotifiedAt = now

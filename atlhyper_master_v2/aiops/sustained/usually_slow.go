@@ -18,7 +18,11 @@ const (
 // 一上来就慢得离谱的不能漏
 func (t *Tracker) UsuallySlow(clusterID, serviceKey, entity string, p99Ms float64, now time.Time) bool {
 	return t.usually(clusterID, entity, now, p99Ms, func(c *clusterTrack, before time.Time) (float64, bool) {
-		return c.hours.usualAt(serviceKey, now, before).typical(func(h *hourOf) (float64, bool) { return h.p99, h.stats.Count > 0 })
+		v, ok := c.hours.usualAt(serviceKey, now, before).typical(func(h *hourOf) (float64, bool) { return h.p99, h.stats.Count > 0 })
+		if level := c.level(serviceKey, KindLatency); level != nil {
+			return max(v, level.p99), true
+		}
+		return v, ok
 	})
 }
 
@@ -26,7 +30,13 @@ func (t *Tracker) UsuallySlow(clusterID, serviceKey, entity string, p99Ms float6
 func (t *Tracker) UsuallyLogging(clusterID string, count float64, now time.Time) bool {
 	return t.usually(clusterID, clusterLogs, now, count, func(c *clusterTrack, before time.Time) (float64, bool) {
 		perHour, ok := c.hours.usualAt(everyService, now, before).typical(func(h *hourOf) (float64, bool) { return h.logs, h.logsRead })
-		return perHour * logmodel.SummaryWindow.Hours(), ok
+		accepted := 0.0 // 几个服务的错误日志被认作了新的平时：整个集群的也跟着多这么多
+		for _, tr := range c.tracks {
+			if level := tr.kinds[KindLogs].top(); level != nil {
+				accepted += level.value
+			}
+		}
+		return perHour*logmodel.SummaryWindow.Hours() + accepted, ok
 	})
 }
 

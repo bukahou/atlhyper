@@ -115,7 +115,7 @@ func New() (*Agent, error) {
 		snapshotsvc.WithHPAs(k8srepo.NewHPARepository(k8sClient)),
 		// 随快照告诉 Master 配没配遥测的存储与探测结果的 OTLP 出口（按有没有配，不按现在连不连得上）：没配的页面说没有，不说没取到
 		snapshotsvc.WithTelemetry(cfg.ClickHouse.Endpoint != ""), snapshotsvc.WithProbeExport(cfg.Probe.OTLPEndpoint != ""),
-		snapshotsvc.WithPlatformChecks(platformSvc),
+		snapshotsvc.WithPlatformChecks(platformSvc), snapshotsvc.WithAgentNamespace(selfresource.K8sNamespaceOr(cfg.Agent.PodNamespace)),
 	}
 	var sloQueryRepo repository.SLOQueryRepository
 	var dashboardRepo repository.OTelDashboardRepository

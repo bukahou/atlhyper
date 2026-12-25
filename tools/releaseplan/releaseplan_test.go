@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -314,8 +315,11 @@ func TestWorkflowMainRunsEverything(t *testing.T) {
 	var gate struct {
 		Env  map[string]string `json:"env"`
 		Jobs map[string]struct {
+			If       string `json:"if"`
+			Strategy struct {
+				Matrix map[string]any `json:"matrix"`
+			} `json:"strategy"`
 			Steps []struct {
-				If  string `json:"if"`
 				Run string `json:"run"`
 			} `json:"steps"`
 		} `json:"jobs"`
@@ -323,18 +327,56 @@ func TestWorkflowMainRunsEverything(t *testing.T) {
 	if err := yaml.Unmarshal([]byte(raw), &gate); err != nil {
 		t.Fatal(err)
 	}
-	if gate.Env["FULL"] != "${{ github.event_name != 'push' || inputs.full == true }}" || !strings.Contains(raw, "default: true") {
+	const full = "github.event_name == 'pull_request' || inputs.full == true"
+	if gate.Env["FULL"] != "${{ "+full+" }}" || strings.Count(raw, "default: true") != 2 {
 		t.Errorf("test.yml 的 FULL 变了：%q", gate.Env["FULL"])
 	}
-	for job, run := range map[string]string{"go": "go test -race", "web": "npx playwright test"} {
-		found := false
-		for _, step := range gate.Jobs[job].Steps {
-			if strings.HasPrefix(step.Run, run) {
-				found = step.If == "env.FULL == 'true'"
-			}
+	for job, run := range map[string]string{"race": "go test -race", "browser": "npx playwright test"} {
+		if gate.Jobs[job].If != "${{ !inputs.seeds && ("+full+") }}" {
+			t.Errorf("%s 不是全套就跑：%q", job, gate.Jobs[job].If)
 		}
-		if !found {
+		if !slices.ContainsFunc(gate.Jobs[job].Steps, func(s struct {
+			Run string `json:"run"`
+		}) bool {
+			return strings.HasPrefix(s.Run, run)
+		}) {
 			t.Errorf("全套里没有跑「%s」", run)
 		}
+	}
+	if got := fmt.Sprint(gate.Jobs["race"].Strategy.Matrix["group"]); got != fmt.Sprint(raceGroups) {
+		t.Errorf("race 分的几份是 %s，应为 %v", got, raceGroups)
+	}
+	if shards := gate.Jobs["browser"].Strategy.Matrix["shard"].([]any); !strings.Contains(raw, fmt.Sprintf("--shard=${{ matrix.shard }}/%d", len(shards))) {
+		t.Errorf("浏览器测试分了 %d 份，与 --shard 写的总数对不上", len(shards))
+	}
+}
+
+// raceGroups 带竞态检测的测试分的几份（race_packages.sh 的参数）
+var raceGroups = []string{"master", "storage", "aiops", "rest"}
+
+// 各份合起来正好是全部的包，没有重复的
+func TestRacePackages_CoverEverythingOnce(t *testing.T) {
+	list := func(name string, args ...string) []string {
+		cmd := exec.Command(name, args...)
+		cmd.Dir = "../.."
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("%s %v: %v", name, args, err)
+		}
+		return strings.Fields(string(out))
+	}
+	var got []string
+	for _, group := range raceGroups {
+		packages := list("bash", "tools/releaseplan/race_packages.sh", group)
+		if len(packages) == 0 {
+			t.Errorf("%s 里一个包都没有", group)
+		}
+		got = append(got, packages...)
+	}
+	want := list("go", "list", "./...")
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("各份合起来 %d 个包，全部是 %d 个", len(got), len(want))
 	}
 }

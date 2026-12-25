@@ -147,7 +147,7 @@ export const aiEn: typeof aiZh = {
   },
   writing: {
     title: "Background writing language",
-    aside: "Used by notifications, emails, background investigations and postmortems. Conversations follow the language of the person asking.",
+    aside: "Used by notifications, emails, background investigations and postmortems. Conversations follow the asker’s interface language, unless the question asks for another.",
     desc: "Used for new notifications, investigations and postmortems from now on. Finished ones stay as they are.",
     names: { zh: "中文", ja: "日本語", en: "English" },
     now: "Current",
@@ -169,5 +169,7 @@ export const aiEn: typeof aiZh = {
     saveAndUse: "Save and switch to Act",
     changes: planChangeKindsEn,
     disallowed: " (no longer allowed and has no effect; remove it)",
+    never: "Nothing in system namespaces or AtlHyper’s own namespace ({list}) is ever changed without approval, even if you list them here. Scaling to 0 and changing objects unrelated to the incident always wait for approval too.",
+    inert: "{list} has no effect: nothing there is changed without approval",
   },
 };

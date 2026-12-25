@@ -18,7 +18,7 @@ func TestLateMemberSpeaksForItself(t *testing.T) {
 		h.addReceiver("值班频道")
 		h.setIncidentState("db", "incident")
 		h.setIncidentState("gw", "incident")
-		root := incidentAlert("db", "prod", alert.SeverityMedium)
+		root := incidentAlert("db", "prod", alert.SeverityHigh)
 		root.StartsAt = h.clock.now()
 		h.submit(root)
 		h.advance(groupWait)

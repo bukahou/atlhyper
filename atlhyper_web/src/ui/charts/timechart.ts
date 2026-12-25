@@ -78,12 +78,19 @@ export function placeLineLabels(plot: { top: number; bottom: number }, refY: num
   return { refLabelY, bandLabelY: clear ?? fits[0] ?? refLabelY + LABEL_GAP };
 }
 
-export function timeChartGeometry(points: TimePoint[], width: number, height: number, yMax?: number, refValue?: number, extra: TimePoint[][] = [], band?: UsualBand, scale: AxisScale = "decimal"): TimeChartGeometry | null {
+/** 所看的那一段时间（毫秒） */
+export interface TimeSpan {
+  from: number;
+  to: number;
+}
+
+export function timeChartGeometry(points: TimePoint[], width: number, height: number, yMax?: number, refValue?: number, extra: TimePoint[][] = [], band?: UsualBand, scale: AxisScale = "decimal", span?: TimeSpan): TimeChartGeometry | null {
   const pts = points.filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t));
   if (pts.length < 2 || width <= CHART_PAD.left + CHART_PAD.right) return null;
   const plot = { left: CHART_PAD.left, right: width - CHART_PAD.right, top: CHART_PAD.top, bottom: height - CHART_PAD.bottom };
-  const t0 = pts[0].t;
-  const t1 = pts[pts.length - 1].t;
+  // 横轴照所看的那一段时间画，没有数据的那一头空着；点超出这一段时照点的来
+  const t0 = Math.min(pts[0].t, span?.from ?? Infinity);
+  const t1 = Math.max(pts[pts.length - 1].t, span?.to ?? -Infinity);
   const extraPts = extra.map((line) => line.filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t)));
   const nice = scale === "binary" ? niceMaxBinary : niceMax;
   const top = yMax ?? nice(Math.max(...pts.map((p) => p.v), ...extraPts.flat().map((p) => p.v), refValue ?? 0, band?.high ?? 0));

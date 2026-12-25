@@ -40,10 +40,16 @@ func (t *track) noteLoss(v verdict, now time.Time) {
 	}
 }
 
-// lossExplained 请求少了是有原因的，不是这个服务出了问题：它自己的 Pod 都没就绪（另有事件）、少掉的有一半以上是上游带的、
+// lossExplained 请求少了是有原因的，不是这个服务出了问题：它自己的 Pod 都没就绪（另有事件）、人把它停掉了、少掉的有一半以上是上游带的、
 // 挪到了别的服务、刚发布过之后只少了一部分
 func (c *clusterTrack) lossExplained(tr *track, v verdict, r Round) bool {
 	if r.Around.NoneReady(tr.entity) {
+		return true
+	}
+	if r.Around.Stopped(tr.entity) {
+		if tr.loss != nil {
+			tr.loss.explained = r.At // 再开起来之后请求慢慢回来
+		}
 		return true
 	}
 	if tr.loss != nil && !v.none && (tr.loss.released || r.Around.NewPods(tr.entity, r.At.Add(-Hold-releasedBefore), r.At)) {

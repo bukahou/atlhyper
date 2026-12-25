@@ -3484,6 +3484,99 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/{id}/new-usual:
+    post:
+      operationId: acceptNewUsual
+      summary: 就当新的平时：「持续变差」满一天没回来的，把现在变差的全部几项认作新的平时，这一起就此关闭（不是恢复）；之后比它还差很多才再报
+      x-permission: incident.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 16
+                  description: 提交的人看到的那几项（详情的 newUsual.items）；现在又多出来的不替他认，回 409
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [entityKey, metric, now]
+                    properties:
+                      entityKey:
+                        type: string
+                      metric:
+                        type: string
+                      now:
+                        type: number
+                        description: 看到的是多少（留在审计里；认下的是提交这一刻的数）
+      responses:
+        '204':
+          description: 认下了
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这起事件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 认不了（new_usual_changed）：已经不在进行中、还不满一天、还有别的问题没好，或变差的几项和看到的不一样了
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    delete:
+      operationId: undoNewUsual
+      summary: 撤回「就当新的平时」：照原来的平时重新判，还差着的另开一起
+      x-permission: incident.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '204':
+          description: 撤回了
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这起事件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 撤不了（new_usual_changed）：已经不算数了，或之后又在它上面认过一次
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/aiops/incidents/{id}/handoff:
     post:
       operationId: handoffIncident
@@ -8966,7 +9059,7 @@ components:
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
+      enum: [user, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_new_usual, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
@@ -9457,6 +9550,7 @@ components:
       - code_host_limited
       - plan_state
       - owner_changed
+      - new_usual_changed
       - plan_expired
       - plan_superseded
       - plan_incident_recovered
@@ -10965,8 +11059,8 @@ components:
           nullable: true
         closeReason:
           type: string
-          enum: ["", recovered, stale]
-          description: 空串未关闭 / 恢复观察期满 / 失联
+          enum: ["", recovered, stale, new_usual]
+          description: 关闭原因：空串 = 没关闭；recovered = 恢复观察期满；stale = 失联关闭；new_usual = 「持续变差」一直没回来，人认作了新的平时（不是恢复）
         clearing:
           nullable: true
           description: 还在警告 / 事件中、但风险已降到清除门槛以下、正在等保持期（「已回落，确认中」）；其余为 null。有它时出问题的时长只算到回落
@@ -11290,7 +11384,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState, newUsual]
       properties:
         expectedRelease:
           nullable: true
@@ -11301,6 +11395,11 @@ components:
           description: 来龙去脉的几个时刻，早的在前
           items:
             $ref: '#/components/schemas/IncidentMoment'
+        newUsual:
+          nullable: true
+          description: 「就当新的平时」一栏：「持续变差」的能不能认、认过了的是谁认的；别的事件为 null
+          allOf:
+          - $ref: '#/components/schemas/IncidentNewUsual'
         investigationState:
           type: string
           enum: [none, running, failed, found, partial, unclear]
@@ -11467,7 +11566,8 @@ components:
           nullable: true
         closeReason:
           type: string
-          enum: ["", recovered, stale]
+          enum: ["", recovered, stale, new_usual]
+          description: 关闭原因：空串 = 没关闭；recovered = 恢复观察期满；stale = 失联关闭；new_usual = 「持续变差」一直没回来，人认作了新的平时（不是恢复）
         clearing:
           nullable: true
           description: 还在警告 / 事件中、但风险已降到清除门槛以下、正在等保持期（「已回落，确认中」）；其余为 null。有它时出问题的时长只算到回落
@@ -11654,11 +11754,81 @@ components:
           description: 「比平时差」的那几个数（持续变差的证据）；别的证据为 null
           allOf:
             - $ref: "#/components/schemas/AIOpsWorseThanUsual"
+    NewUsualItem:
+      type: object
+      additionalProperties: false
+      description: 「就当新的平时」里的一项
+      required: [entityKey, metric, usual, endReason]
+      properties:
+        entityKey:
+          type: string
+        metric:
+          type: string
+          enum: [sustained_error_rate, sustained_latency, sustained_request_drop, sustained_error_logs]
+        usual:
+          description: 现在多少（认过了的是认下的水平）、平时多少、从什么时候起
+          allOf:
+          - $ref: '#/components/schemas/AIOpsWorseThanUsual'
+        endReason:
+          type: string
+          enum: ["", returned, expired, undone]
+          description: 认过了、已经不算数的：returned = 自己回到了原来的水平；expired = 满 7 天；undone = 撤回了。还算数、还没认的为空串
+    IncidentNewUsual:
+      type: object
+      additionalProperties: false
+      description: 「持续变差」的事件一直没回来，人可以把现在的水平认作新的平时
+      required: [status, action, items, availableAt, blockers, acceptedBy, acceptedAt, until, undoneBy, endedAt]
+      properties:
+        status:
+          type: string
+          enum: [waiting, available, blocked, accepted, ended]
+          description: waiting = 还不满一天；available = 能认；blocked = 满了一天，但这一起里还有别的问题没好；accepted = 认过了、还算数；ended = 认过了、已经不算数
+        action:
+          type: string
+          enum: ["", accept, undo]
+          description: 看的人现在能点的；没到时候、认不了、没有处理事件的权限时为空串
+        items:
+          type: array
+          description: 能认的是现在变差的全部几项；认过了的是认下的那几项
+          items:
+            $ref: '#/components/schemas/NewUsualItem'
+        availableAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: waiting：到什么时候能认
+        blockers:
+          type: array
+          description: blocked：还没好的是哪几种问题（与证据的 signal 同一套）
+          items:
+            type: string
+        acceptedBy:
+          type: string
+          description: 谁认的；看的人没有看操作人的权限时为空串
+        acceptedAt:
+          type: string
+          format: date-time
+          nullable: true
+        until:
+          type: string
+          format: date-time
+          nullable: true
+          description: 认下的到什么时候自己失效（那时前几天同一时刻里已经都是新的水平）；只在还算数时给
+        undoneBy:
+          type: string
+          description: 谁撤回的；不是撤回的、看的人没有看操作人的权限时为空串
+        endedAt:
+          type: string
+          format: date-time
+          nullable: true
     AIOpsWorseThanUsual:
       type: object
       additionalProperties: false
       required: [unit, now, sameTime, days, earlier, since]
       properties:
+        accepted:
+          type: number
+          description: 人认作新的平时的水平：比它还差很多才报的，平时说的就是它；没认过时没有
         unit:
           type: string
           enum: [ms, percent, per_minute, per_5m]
@@ -11979,7 +12149,7 @@ components:
           description: 改动的对象的名字
         code:
           type: string
-          description: 结果的说明代码（如 criteria_met、command_failed）；没有为空串。plan_auto_held 时是没有自动执行的原因：quota_used 一份报告的名额已经给了另一条（那一条没执行成的也算）、before_recovery 依据是事件恢复之前查的、又出问题后才补建、hpa_managed / argo_managed 归它们管会被改回、target_busy 同一对象上已有方案、target_missing 找不到对象或容器、target_replaced 对象被删掉重建、superseded 来源的调查被取代而作废、expired 事件已关闭而作废、plan_state 刚被别人批准或作废、error 核对或写入时出错；要的几项没齐时为空串、看 gaps。同一起事件里同一对象、同一种改动、同一个原因只记一条
+          description: 结果的说明代码（如 criteria_met、command_failed）；没有为空串。plan_auto_held 时是没有自动执行的原因：quota_used 一份报告的名额已经给了另一条（那一条没执行成的也算）、before_recovery 依据是事件恢复之前查的、又出问题后才补建、hpa_managed / argo_managed 归它们管会被改回、target_busy 同一对象上已有方案、target_missing 找不到对象或容器、target_replaced 对象被删掉重建、superseded 来源的调查被取代而作废、expired 事件已关闭而作废、plan_state 刚被别人批准或作废、error 核对或写入时出错、system_namespace 对象在系统命名空间或 AtlHyper 自己的命名空间里、scale_to_zero 要把副本调到 0、unrelated_target 后端自己的记录里对象与调查的事件没有关系（这三样只拦自动执行，人批准照旧）；要的几项没齐时为空串、看 gaps。同一起事件里同一对象、同一种改动、同一个原因只记一条
         auto:
           type: boolean
           description: plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）；plan_withdrawn：下发的理由不在了、AtlHyper 自己撤回的（不是人点的）
@@ -11997,7 +12167,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [created, escalated, severity_raised, severity_capped, risk_cleared, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, accepted, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, plan_rollback_recovered, plan_rollback_not_recovered, plan_rollback_unjudged, plan_withdrawn, plan_recovered_after_taken, plan_receipt, plan_verified, plan_auto_held, investigation_skipped, followed_by, investigation_failed, expected_overdue]
+          enum: [created, escalated, severity_raised, severity_capped, risk_cleared, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, accepted, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, plan_rollback_recovered, plan_rollback_not_recovered, plan_rollback_unjudged, plan_withdrawn, plan_recovered_after_taken, plan_receipt, plan_verified, plan_auto_held, investigation_skipped, followed_by, investigation_failed, expected_overdue, new_usual, new_usual_undone]
         risk:
           type: integer
           nullable: true
@@ -12045,6 +12215,11 @@ components:
           description: expected_overdue：计划内的中断转成正常故障——原来算哪一种计划内、为什么转
           allOf:
           - $ref: '#/components/schemas/ExpectedOverdueDetail'
+        newUsual:
+          type: array
+          description: new_usual / new_usual_undone：认作新的平时（撤回）的是哪几项，各是多少；谁做的在 actor
+          items:
+            $ref: '#/components/schemas/NewUsualItem'
         followedBy:
           description: followed_by：恢复后稳定够久又出问题，另开了一起，这一起到此结束（关闭原因为已恢复）
           allOf:
@@ -14556,7 +14731,7 @@ components:
     ActionPlan:
       type: object
       additionalProperties: false
-      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, hpa, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result, changeGone, gaps, approvalGaps, confirmedBy, afterRollback, withdrawable, needsVerification, verifyAbout, verifiable, verifyNoteMax, previousUnverified, evidence, facts]
+      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, hpa, repositoryChange, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result, changeGone, gaps, approvalGaps, confirmedBy, afterRollback, withdrawable, needsVerification, verifyAbout, verifiable, verifyNoteMax, previousUnverified, evidence, facts]
       properties:
         facts:
           $ref: '#/components/schemas/PlanFacts'
@@ -14672,6 +14847,19 @@ components:
           - $ref: '#/components/schemas/PlanArgo'
           nullable: true
           description: 对象归 Argo CD 管时按同步策略的处理；不归 Argo 管或不是待批准时为 null
+        repositoryChange:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [from, to]
+          description: 待批准的换镜像方案，镜像仓库和现在的不同（仓库地址或路径变了；没写地址的按 docker.io 算，只是标签不同的不算）：只提醒，批准照旧。同一个仓库、别的改动、读不出来与不是待批准时为 null
+          properties:
+            from:
+              type: string
+              description: 现在的镜像仓库（全名，不带标签）
+            to:
+              type: string
+              description: 要换成的镜像仓库
         hpa:
           allOf:
           - $ref: '#/components/schemas/PlanHPA'
@@ -19576,7 +19764,7 @@ components:
     AIAutonomy:
       type: object
       additionalProperties: false
-      required: [level, levels, triggerMode, levelWhenManual, levelWhenAuto, allowlist, allowedChanges, allowedTargets, limits, updatedAt, updatedBy]
+      required: [level, levels, triggerMode, levelWhenManual, levelWhenAuto, allowlist, allowedChanges, allowedTargets, protectedNamespaces, limits, updatedAt, updatedBy]
       properties:
         level:
           type: integer
@@ -19618,6 +19806,11 @@ components:
           items:
             type: string
             enum: [scale, update_image, restart, set_resources, rollback_image, capture_profile]
+        protectedNamespaces:
+          type: array
+          description: 一律不自动动手的命名空间（系统的与 AtlHyper 自己的），以 * 结尾的按前缀认；allowlist 里写了也不生效，人批准不受影响
+          items:
+            type: string
         allowedTargets:
           type: array
           description: 每种允许的改动能选哪些对象类型（DaemonSet 不能 scale）
@@ -20598,8 +20791,11 @@ components:
       type: object
       additionalProperties: false
       description: 平均恢复时间的口径
-      required: [windowDays, measure, closed, recovering, ongoing, lost]
+      required: [windowDays, measure, closed, recovering, ongoing, lost, newUsual]
       properties:
+        newUsual:
+          type: integer
+          description: 没算的：人认作新的平时的（没有恢复，也不再当问题）
         windowDays:
           type: integer
           description: 最近几天开始的事件（按看的人的日历）
@@ -24025,6 +24221,7 @@ components:
       - incidents.active
       - incidents.calm
       - incidents.calm_lost
+      - incidents.calm_new_usual
       - incidents.calm_recovering
       - incidents.quiet_week
       - incidents.quiet_since
@@ -24065,6 +24262,7 @@ components:
       - brief.quiet_since
       - brief.recent_incidents
       - brief.recent_incidents_lost
+      - brief.recent_incidents_new_usual
       - brief.recent_incidents_recovering
       - brief.tightest_node
       - kpi.down

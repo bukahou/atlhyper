@@ -111,6 +111,12 @@ func (r *AlertRenderer) Render(receiverType string, items []Item, now time.Time)
 	if len(items) == 0 {
 		return nil, fmt.Errorf("没有可渲染的通知")
 	}
+	said := make([]Item, len(items)) // 「已经多久」按发的这一刻写：重复提醒、隔了一阵子才放出来的，不能照第一次说的时候
+	for i, item := range items {
+		said[i] = item
+		said[i].Alert = item.Alert.AsOf(now.In(r.location))
+	}
+	items = said
 	layout := "single"
 	if len(items) > 1 {
 		layout = "group"
@@ -188,7 +194,7 @@ func itemHead(c *wording.Copy, a *alert.Alert) string {
 
 func (r *AlertRenderer) itemView(c *wording.Copy, item Item, now time.Time, escape func(string) string) itemView {
 	a, label := &item.Alert, &c.Message.Labels
-	kind := fieldView{label.Kind, KindText(c, item.Kind)}
+	kind := fieldView{label.Kind, itemKindText(c, &item)}
 	fields := []fieldView{kind}
 	brief := []fieldView{kind} // 分组消息里每条只占一行：变化、根因、峰值风险、持续时间；源头恢复时还有影响对象
 	add := func(label, value string) {

@@ -62,6 +62,10 @@ const (
 	TimelineFollowedBy = "followed_by"
 	// TimelineExpectedOverdue 计划内的中断转成正常故障；Detail 为 ExpectedOverdueDetail 的 JSON。展示条目的种类与它同名
 	TimelineExpectedOverdue = "expected_overdue"
+	// TimelineNewUsual 人认作了新的平时、这一起就此关闭；TimelineNewUsualUndone 之后又撤回了。
+	// Detail 都是 NewUsualDetail 的 JSON，展示条目的种类与它们同名
+	TimelineNewUsual       = "new_usual"
+	TimelineNewUsualUndone = "new_usual_undone"
 )
 
 // ExpectedOverdueDetail 转成正常故障那一条：原来算哪一种计划内（ExpectedKind*）、叫什么、为什么转（Overdue*）
@@ -141,6 +145,9 @@ const (
 	TimelineItemSeverityCapped = TimelineSeverityCapped
 	// TimelineItemExpectedOverdue 计划内的中断转成正常故障（内容在 Expected）
 	TimelineItemExpectedOverdue = TimelineExpectedOverdue
+	// TimelineItemNewUsual / TimelineItemNewUsualUndone 认作新的平时、撤回（谁在 Actor，哪几项在 NewUsual）
+	TimelineItemNewUsual       = TimelineNewUsual
+	TimelineItemNewUsualUndone = TimelineNewUsualUndone
 )
 
 // OwnerChangeDetail 认领 / 转交 / 放手那一条时间线的内容（结构化，读回时不解析文字）
@@ -178,6 +185,8 @@ type IncidentTimelineItem struct {
 	Plan *IncidentTimelinePlan `json:"plan,omitempty"`
 	// Expected expected_overdue：原来算哪一种计划内、为什么转成正常故障
 	Expected *ExpectedOverdueDetail `json:"expected,omitempty"`
+	// NewUsual new_usual / new_usual_undone：认下、撤回的是哪几项
+	NewUsual []NewUsualItem `json:"newUsual,omitempty"`
 	// Skip investigation_skipped：为什么没有重新自动调查、上次在几点
 	Skip *InvestigationSkip `json:"skip,omitempty"`
 	// FollowedBy followed_by：另开的后一起、恢复后稳定了多久、当时的门槛

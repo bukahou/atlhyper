@@ -5,18 +5,24 @@ import "time"
 // episode 一个服务的一种，从开始比平时差到好了为止
 type episode struct {
 	since, lastWorse, judged time.Time
-	bad                      float64 // 攒下的坏的
-	confirmed                bool
-	near                     time.Time // 从什么时候起回到平时附近
-	quiet                    bool      // 好了（还没忘）
-	held                     bool
-	easing                   bool // 在好转：没有新的坏的进来（easing.go），或已经回到线以下
-	explained                bool // 是被调用的服务带的、请求挪走了等：不报
-	told                     bool // 报过了
-	last                     verdict
-	worst                    float64 // 比平时多出来最多的时候多了多少（verdict.extra）
-	usual                    *usual
-	usualFor                 int64 // usual 是按哪个整点算的
+	// blind 数据在来、却连着判不了多久了（请求太少、归零之后要重新数）；blindAt 上一次判不了的时刻
+	blind     time.Duration
+	blindAt   time.Time
+	bad       float64 // 攒下的坏的
+	confirmed bool
+	near      time.Time // 从什么时候起回到平时附近
+	quiet     bool      // 好了（还没忘）
+	held      bool
+	easing    bool // 在好转：没有新的坏的进来（easing.go），或已经回到线以下
+	explained bool // 是被调用的服务带的、请求挪走了等：不报
+	told      bool // 报过了
+	last      verdict
+	worst     float64 // 比平时多出来最多的时候多了多少（verdict.extra）
+	usual     *usual
+	usualFor  int64 // usual 是按哪个整点算的
+	// accepted 人把这一段认作了新的平时；beyond 比认下的还差很多的那一段（accepted.go）
+	accepted *acceptedLevel
+	beyond   *episode
 }
 
 // step 走一步；e 为 nil 时没有在变差。返回 nil = 好了或不算
@@ -33,14 +39,15 @@ func (e *episode) step(v verdict, now time.Time) *episode {
 	}
 	e.held = !v.ok
 	if !v.ok {
-		if now.Sub(e.judged) > blindFor && !e.judged.IsZero() {
-			return nil
+		if !e.blindAt.IsZero() {
+			e.blind += min(now.Sub(e.blindAt), readingGap) // 中间断着没来数据的那一段不算判不了
 		}
-		if e.judged.IsZero() {
-			e.judged = now
+		if e.blindAt = now; e.blind > blindFor && e.accepted == nil {
+			return nil
 		}
 		return e
 	}
+	e.blind, e.blindAt = 0, time.Time{}
 	if passed := now.Sub(e.judged); !e.judged.IsZero() && passed > 0 {
 		e.bad += v.badPerSecond * min(passed, readingGap).Seconds()
 	}
@@ -56,10 +63,11 @@ func (e *episode) step(v verdict, now time.Time) *episode {
 		e.confirmed = !e.easing && now.Sub(e.since) >= v.hold && v.enough(e.bad)
 		return e
 	}
+	near := v.near && !(v.idle && e.accepted != nil) // 平时这时候也没人用，说明不了它回来了
 	switch {
-	case v.near && e.near.IsZero():
+	case near && e.near.IsZero():
 		e.near = now
-	case !v.near:
+	case !near:
 		e.near = time.Time{}
 		e.quiet = e.quiet && !v.worse
 	}

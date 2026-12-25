@@ -71,6 +71,7 @@ type Router struct {
 	entryPaths     entrypath.EntryPaths   // 可选，nil = 入口路径接口 503
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
+	newUsuals      handler.NewUsuals
 	podMetrics     podmetrics.PodMetrics
 	// conformanceRecheck 接入体检的立刻重查；nil = 接口 404
 	conformanceRecheck handler.ConformanceRechecker
@@ -149,6 +150,9 @@ func (r *Router) SetEntryPaths(p entrypath.EntryPaths) { r.entryPaths = p }
 
 // SetPostmortems 注入复盘（A4）；nil = 复盘接口 404
 func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }
+
+// SetNewUsuals 注入「就当新的平时」（可选；没有时 404）
+func (r *Router) SetNewUsuals(n handler.NewUsuals) { r.newUsuals = n }
 
 // SetIncidentFlow 注入事件处理流程（可选；没有时认领等写操作 404）
 func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }

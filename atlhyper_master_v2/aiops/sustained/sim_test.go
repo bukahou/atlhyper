@@ -199,7 +199,7 @@ func play(t *testing.T, s shape, seed uint64, lasts time.Duration) []simFinding 
 
 func quietAround() Around {
 	no := func(string) bool { return false }
-	return Around{EntityOf: func(key string) string { return key }, NoneReady: no, Troubled: no, NewPods: func(string, time.Time, time.Time) bool { return false }}
+	return Around{EntityOf: func(key string) string { return key }, NoneReady: no, Stopped: no, Troubled: no, NewPods: func(string, time.Time, time.Time) bool { return false }}
 }
 
 func lognormal(median, sigma float64) func(time.Time, *rand.Rand) float64 {

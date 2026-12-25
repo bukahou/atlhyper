@@ -58,6 +58,8 @@ type IncidentDetail struct {
 	Moments []IncidentMoment `json:"moments"`
 	// InvestigationState 原因查到哪一步（model.InvestigationState*，查询层补）：只说查没查清，谁都能看；结论本身另有权限
 	InvestigationState string `json:"investigationState"`
+	// NewUsual 「就当新的平时」一栏（引擎补）：「持续变差」的能不能认、认过了的是谁认的；别的事件为 null
+	NewUsual *IncidentNewUsual `json:"newUsual"`
 }
 
 // 证据的情况（IncidentDetail.EvidenceStatus）

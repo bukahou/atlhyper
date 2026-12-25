@@ -182,7 +182,7 @@ func (r *flowRig) assemble() {
 	m.detectors = detectors
 	m.platform, m.telemetry = platformhealth.NewTracker(), telemetrygap.NewMemory()
 	m.engine = aiopscore.NewEngine(aiopscore.EngineConfig{RecurrenceJournal: journal, Detectors: detectors, Store: m.store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline,
-		IncidentRepo: r.incidents, SLORepo: db.SLO, RiskHistoryRepo: db.AIOpsRiskHistory, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Telemetry: m.telemetry, Releases: recorder, Expected: interruptionSources(db, m.store, recorder)})
+		IncidentRepo: r.incidents, NewUsuals: db.NewUsuals, SLORepo: db.SLO, RiskHistoryRepo: db.AIOpsRiskHistory, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Telemetry: m.telemetry, Releases: recorder, Expected: interruptionSources(db, m.store, recorder)})
 	m.workloads = serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
 	m.proc = processor.NewProcessor(processor.Config{Store: m.store, Enricher: m.workloads, OnSnapshotReceived: func(clusterID string) {
 		if err := m.events.Sync(clusterID); err != nil {
@@ -220,6 +220,7 @@ func (r *flowRig) assemble() {
 	m.planner.SetIncidentTimeline(db.AIOpsIncident)
 	m.planner.SetCommandRecords(db.Command)
 	m.planner.SetIncidentRouting(actions.IncidentRouting{Entities: db.AIOpsIncident, Reports: db.AIReport})
+	m.planner.SetAutoGuard(actions.AutoGuard{Records: db.AIOpsIncident, Graph: m.engine})
 	m.enricher.SetPlanSink(m.planner)
 	m.enricher.SetPlanSource(m.planner)
 	m.enricher.SetCoGroups(m.engine)

@@ -102,6 +102,10 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 			inc.OwnerStatus = aiops.OwnerLostClosed
 			continue
 		}
+		if !active && inc.Recovery().NewUsual { // 没有恢复，不说自己恢复的
+			inc.OwnerStatus = aiops.OwnerUnclaimed
+			continue
+		}
 		if inc.IsExpected() { // 不通知，也就没有「通知发出去多久了」
 			inc.OwnerStatus = aiops.OwnerNotNeeded
 			continue

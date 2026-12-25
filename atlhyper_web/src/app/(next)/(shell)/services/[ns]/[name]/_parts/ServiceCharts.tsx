@@ -6,6 +6,7 @@
  * 延迟图上的带是 P99 平时的范围（基线里只有 P99，后端算好上下沿）；还在学时不画，图头写还在学。
  */
 import type { ServiceDetailView } from "@/api/observe-services";
+import { useUiRangeSpan } from "@/ui/hooks/useUiRange";
 import { useI18n } from "@/i18n/context";
 import { ChartCard, TimeChart, type TimeMark } from "@/ui/charts/TimeChart";
 import { drawableBand, type TimePoint } from "@/ui/charts/timechart";
@@ -19,6 +20,7 @@ export function ServiceCharts({ series, latencyTarget, marks = [] }: { series: S
   const s = t.ui.services;
   const c = s.detail.charts;
   const at = series.at.map((x) => Date.parse(x));
+  const span = useUiRangeSpan();
   const pts = (values: number[]): TimePoint[] => values.map((v, i) => ({ t: at[i], v }));
   const last = (values: number[]) => (values.length > 0 ? values[values.length - 1] : undefined);
   const rps = (v: number) => rpsText(v, s.units.perSec);
@@ -31,7 +33,7 @@ export function ServiceCharts({ series, latencyTarget, marks = [] }: { series: S
     const v = last(values);
     return (
       <ChartCard key={key} className="c4" signal="traces" title={title} sub={`${sub} · ${step}`} value={v === undefined ? undefined : format(v)}>
-        <TimeChart points={pts(values)} yMax={yMax} format={format} label={title} empty={c.empty} marks={marks} />
+        <TimeChart span={span} points={pts(values)} yMax={yMax} format={format} label={title} empty={c.empty} marks={marks} />
       </ChartCard>
     );
   };
@@ -41,6 +43,7 @@ export function ServiceCharts({ series, latencyTarget, marks = [] }: { series: S
       {card("error", c.error, c.errorSub, series.errorPct, pct)}
       <ChartCard key="latency" className="c4" signal="traces" title={c.latency} sub={`${c.latencySub} · ${step}${learning}`} value={last(series.p95Ms) === undefined ? undefined : ms(last(series.p95Ms) ?? 0)}>
         <TimeChart
+          span={span}
           points={pts(series.p95Ms)}
           format={ms}
           label="P95"

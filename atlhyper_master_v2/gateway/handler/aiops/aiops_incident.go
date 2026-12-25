@@ -171,6 +171,7 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	// 条件盯的对象：调用别人出的错，被调的路径按 traces.read 裁（与错误页同一条规则）
 	target := h.svc.GetIncidentConditionTarget(r.Context(), &detail.Incident).ForReader(handler.CanReadTraceContent(r))
 	actions := aiops.OwnerActionsFor(out.State, out.Owner, out.IsExpected(), handler.CanManageIncidents(r))
+	out.NewUsual = out.NewUsual.ForViewer(handler.CanManageIncidents(r)) // out 是副本，不改原来那一份
 	handler.WriteJSON(w, http.StatusOK, incidentDetailResponse{IncidentDetail: out, ConditionTarget: target, OwnerActions: actions})
 }
 

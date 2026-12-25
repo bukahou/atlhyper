@@ -78,6 +78,8 @@ type DB struct {
 	ChangeEvents      ChangeEventRepository // 接口定义见 interfaces_change.go
 	// NodeBoots 节点上次见到的开机编号与内核版本（接口定义见 interfaces_node_boot.go）
 	NodeBoots NodeBootRepository
+	// NewUsuals 「持续变差」里被人认作新的平时的几项（接口定义见 interfaces_new_usual.go）
+	NewUsuals NewUsualRepository
 	// AIToolStats 「AI 应用」页按工具那一栏从库里数的（接口定义见 interfaces_ai_tool_stats.go）
 	AIToolStats AIToolStatsRepository
 
@@ -155,6 +157,7 @@ type Dialect interface {
 	Postmortem() IncidentPostmortemDialect
 	TracedServiceWorkload() TracedServiceWorkloadDialect
 	NodeBoot() NodeBootDialect
+	NewUsual() NewUsualDialect
 	AIToolStats() AIToolStatsDialect
 	GitHubInstall() GitHubInstallDialect
 	RepoConfig() RepoConfigDialect

@@ -31,6 +31,7 @@ type Candidate struct {
 	IncidentID string
 	SubjectKey string
 	StartedAt  time.Time // 这一轮异常的起点
+	WorsenedAt time.Time // 坏到现在这个严重度的时刻；零值 = 与起点同时
 	Risk       float64
 	Members    []string // 主体的成员实体键（工作负载 = 它的 Pod；Service / Node 等 = 自身）
 	// AffectedOnly 只能挂到别人下面、不当任何事件的上游（也就不会成为源头）：引擎外（告警条件、自带检测）开的事件，
@@ -82,10 +83,16 @@ func Group(candidates []Candidate, graph *aiops.DependencyGraph) map[string]Link
 	return links
 }
 
-// near 源头早就开着时，与 y 前后脚坏的上游里走到最上的那个
+// near 源头早就开着时，与 y 前后脚坏的上游里走到最上的那个。上游可能早就跟着源头开了一起「低」的、刚刚才真的坏：按它变坏的时刻比
 func near(candidates []Candidate, y, root int, upstream [][]int) string {
-	recent := func(x int) bool { return candidates[y].StartedAt.Sub(candidates[x].StartedAt) < aiops.RootLongBefore }
-	if recent(root) {
+	recent := func(x int) bool {
+		worsened := candidates[x].StartedAt
+		if candidates[x].WorsenedAt.After(worsened) {
+			worsened = candidates[x].WorsenedAt
+		}
+		return x != root && candidates[y].StartedAt.Sub(worsened) < aiops.RootLongBefore
+	}
+	if candidates[y].StartedAt.Sub(candidates[root].StartedAt) < aiops.RootLongBefore {
 		return ""
 	}
 	kept := make([][]int, len(upstream))

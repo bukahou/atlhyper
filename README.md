@@ -48,12 +48,12 @@ It uses a Master–Agent design: one Master holds the state, the API and the web
 
 - **Multi-cluster** — Register clusters and issue a token for each Agent.
 - **Cluster operations** — Restart Pods and workloads, scale, update an image, cordon and uncordon nodes. A dialog shows the relevant facts before anything is sent.
-- **Notifications** — Email (SMTP) and Slack (webhook). Routing rules, silences, inhibition, grouping, repeat reminders, retries and a delivery log. Built-in detectors can be switched off one by one.
+- **Notifications** — Email (SMTP) and Slack (webhook). Routing rules, silences, inhibition, grouping, repeat reminders, retries and a list of what was sent. Built-in detectors can be switched off one by one.
 - **Permissions and sign-in** — Four permission levels; local accounts and sign-in through an OpenID Connect provider; service accounts with tokens for the MCP endpoint.
-- **Audit log** — Who did what and when, with the result.
+- **Audit log** — Who did what, when, and how it turned out.
 - **MCP server** — An optional endpoint that lets external AI clients use AtlHyper's read-only tools.
 - **GitHub** — Connect a GitHub App so that the AI can read code and commits, and releases show the commits they brought in.
-- **Languages** — The web UI is available in Chinese and Japanese.
+- **Languages** — The web UI is available in Chinese, Japanese and English.
 
 ---
 
@@ -63,22 +63,22 @@ All AI features need a model. They stay off until an administrator adds a model 
 
 | Role | Used for |
 |------|----------|
-| background | Short incident summaries |
-| chat | The Ask page |
-| analysis | Incident investigations and postmortem drafts |
+| Incident summary (`background`) | Short incident summaries |
+| Investigation (questions) (`chat`) | The Ask page |
+| Deep analysis (`analysis`) | Incident investigations and postmortem drafts |
 
-Each role has its own provider, daily and monthly token and call limits, and an optional fallback provider.
+Each role has its own provider, daily and monthly token and call limits, and an optional model to use when the limit is reached.
 
 How far AtlHyper may go is set by one of four levels:
 
 | Level | What happens | Default |
 |-------|--------------|---------|
 | 0 Watch | No automatic investigation; investigations are started by hand | |
-| 1 Investigate | Incidents at or above a chosen severity are investigated automatically; no plans are created | Yes, once a model is assigned to `analysis` |
+| 1 Investigate | Incidents at or above a chosen severity are investigated automatically; no plans are created | Yes, once a model is assigned to Deep analysis |
 | 2 Propose | Changes suggested by an investigation become plans that wait for approval | Off; an administrator turns it on |
 | 3 Act | Plans that match an allowlist run without waiting for approval; others wait as in level 2 | Off; an administrator turns it on |
 
-The level 3 allowlist can only contain restarts, scaling, rolling back to the previous image and capturing a profile, each limited to chosen object kinds and namespaces. Updating an image and changing resources always need a person to approve.
+The level 3 allowlist can only contain restarts, scaling, rolling back to the previous image and capturing a profile, each limited to chosen object kinds and namespaces. Updating an image and changing resources always need a person to approve. So do, even when allowlisted, changes in `kube-*` namespaces or AtlHyper's own namespace, scaling to 0, and changes to objects that AtlHyper's own records do not connect to the incident it investigated.
 
 ---
 
@@ -136,17 +136,17 @@ The level 3 allowlist can only contain restarts, scaling, rolling back to the pr
 ## Screenshots
 
 ### Overview
-The brief at the top, request volume, error rate, P95 latency and risk score, and the services, entry points, nodes, logs, incidents and changes that need attention.
+The brief at the top, request volume, error rate, P95 latency and risk score, and the services, public domains, nodes, logs, incidents and changes that need attention.
 
 ![Overview](docs/static/img/01-overview.png)
 
 ### Incidents
-Ongoing and recovered incidents, incidents per day for the last 7 days, and subjects that keep coming back.
+Ongoing and recovered incidents, incidents per day for the last 7 days, and objects that keep having problems.
 
 ![Incidents](docs/static/img/02-incidents.png)
 
 ### Incident Detail
-Impact scope, the fault chain on one time axis (the root cause, its dependencies and the incidents grouped under it), and the evidence behind each step.
+Impact scope, the fault chain on one time axis (the source, its dependencies and the incidents grouped under it), and the evidence behind each step.
 
 ![Incident Detail](docs/static/img/03-incident-detail.png)
 
@@ -176,7 +176,7 @@ Errors grouped by service, type and operation, marked as new, returning, increas
 ![Errors](docs/static/img/07-errors.png)
 
 ### AI Apps
-Services that call LLMs: calls, token use and errors by purpose.
+Services that call LLMs: calls, token use and errors by use.
 
 ![AI Apps](docs/static/img/08-ai-apps.png)
 
@@ -191,12 +191,12 @@ When volumes and memory will run out, and workloads whose requests differ from a
 ![Capacity](docs/static/img/09-infra-capacity.png)
 
 ### Logs
-Log counts over time by level and by service. Log entries are shown to users with the Viewer role; guests see the counts.
+Log counts over time by level and by service. Log entries are shown to users with Viewer access; guests see the counts.
 
 ![Logs](docs/static/img/10-logs.png)
 
 ### Traces
-Request count, error rate, P95 and the slowest span of a service. Trace lists and details are shown to users with the Viewer role.
+Request count, error rate, P95 and the slowest span of a service. Trace lists and details are shown to users with Viewer access.
 
 ![Traces](docs/static/img/11-traces.png)
 
@@ -253,7 +253,7 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
-`clusterId` is the name of this cluster in AtlHyper. The images are those of the released version the chart names (`appVersion` in `Chart.yaml`). To use another build, set `image.tag` to a published tag of the [controller](https://hub.docker.com/r/bukahou/atlhyper-controller/tags), [web](https://hub.docker.com/r/bukahou/atlhyper-web/tags) and [agent](https://hub.docker.com/r/bukahou/atlhyper-agent/tags) images; when their tags differ, set `controller.imageTag`, `web.imageTag` and `agent.imageTag`.
+`clusterId` is the name of this cluster in AtlHyper. The images come from GitHub Container Registry (ghcr.io) and are those of the released version the chart names (`appVersion` in `Chart.yaml`). To use another build, set `image.tag` to a published tag of the [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller), [web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web) and [agent](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-agent) images; when their tags differ, set `controller.imageTag`, `web.imageTag` and `agent.imageTag`.
 
 Open the web UI and sign in as `admin` with the generated password:
 
@@ -277,7 +277,17 @@ By default the web UI and the API are reachable only inside the cluster: no Ingr
 | `collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
 | `controller.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as sign-in through OpenID Connect |
 
-**Size.** The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 50m CPU and 32 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB. The defaults were measured on a 4-node cluster, where everything together used about 0.3 CPU and 1.5 GiB. With hundreds of Pods raise the memory limits of the Agent and the Master; with thousands of spans per second raise `clickhouse.resources` and `collector.resources`.
+**Size.** The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 50m CPU and 32 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB. The defaults were measured on a 4-node cluster, where everything together used about 0.3 CPU and 1.5 GiB. With thousands of spans per second raise `clickhouse.resources` and `collector.resources`.
+
+Memory of the Agent and the Master by cluster size:
+
+| Pods in the cluster | `agent.resources.limits.memory` | `controller.resources.limits.memory` | What was measured |
+|---------------------|---------------------------------|--------------------------------------|-------------------|
+| Up to 3,000 | `512Mi` (default) | `512Mi` (default) | At 3,000 Pods the Agent ran with 384 MiB and the Master with 512 MiB |
+| 6,000 | `1Gi` | `1Gi` | Without a limit the Agent peaked at 944 MB. The Master ran with 512 MiB, with almost nothing to spare |
+| 10,000 | `2Gi` | `1Gi` | With 1 GiB the Agent was killed; without a limit it peaked at 1,574 MB and the Master at 795 MB |
+
+Measured on a simulated cluster without telemetry, one to two minutes per size. With telemetry the Agent needs more; how much more has not been measured, so leave room. `GOMEMLIMIT` is set to 90% of each limit, so it follows the limit you choose.
 
 **Security.** The Agent can read every object it shows, including Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. Network policies allow only the web UI and the Agent to reach the Master, and only this namespace to reach ClickHouse; they take effect only if the cluster's network plugin enforces NetworkPolicy. node_exporter listens on port 9100 of every node, on the node's internal address and without authentication: when that address can be reached from outside the cluster, block the port in the firewall or set `nodeExporter.enabled=false`.
 

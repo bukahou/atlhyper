@@ -160,9 +160,11 @@ type AIAutonomy struct {
 	AllowedChanges []string `json:"allowedChanges"`
 	// AllowedTargets 每种允许的改动能选哪些对象类型（设置页「对象类型」的可选项）
 	AllowedTargets []AutonomyTarget `json:"allowedTargets"`
-	Limits         AutonomyLimits   `json:"limits"`
-	UpdatedAt      string           `json:"updatedAt"` // 没改过为空串
-	UpdatedBy      string           `json:"updatedBy"`
+	// ProtectedNamespaces 一律不自动动手的命名空间（以 * 结尾的按前缀认）：白名单里写了也不生效
+	ProtectedNamespaces ProtectedNamespaces `json:"protectedNamespaces"`
+	Limits              AutonomyLimits      `json:"limits"`
+	UpdatedAt           string              `json:"updatedAt"` // 没改过为空串
+	UpdatedBy           string              `json:"updatedBy"`
 }
 
 // AutonomyUpdate 改档位与白名单

@@ -71,6 +71,7 @@ type Server struct {
 	entryPaths         entrypath.EntryPaths
 	postmortems        postmortem.Postmortems
 	incidentFlow       incidentflow.Owners
+	newUsuals          handler.NewUsuals
 	podMetrics         podmetrics.PodMetrics
 	conformanceRecheck handler.ConformanceRechecker
 	agentQueries       *agentquery.Runner
@@ -110,6 +111,7 @@ type Config struct {
 	MCPEntry        ListenerState           // 可选，nil 表示没配 MCP 入口（健康检查不看它）
 	EntryPaths      entrypath.EntryPaths    // 可选，nil 表示入口路径没有接上
 	Postmortems     postmortem.Postmortems  // 可选，nil 表示复盘没有接上
+	NewUsuals       handler.NewUsuals       // 可选，nil 表示「就当新的平时」没有接上
 	IncidentFlow    incidentflow.Owners     // 可选，nil 表示事件处理流程没有接上
 	PodMetrics      podmetrics.PodMetrics   // 可选，nil 表示 Pod 的资源曲线没有接上
 	// AgentQueries 全 Master 共用的查询执行器（相同的查询只查一次）；nil = 可观测各页自己用一个
@@ -156,6 +158,7 @@ func NewServer(cfg Config) *Server {
 		entryPaths:         cfg.EntryPaths,
 		postmortems:        cfg.Postmortems,
 		incidentFlow:       cfg.IncidentFlow,
+		newUsuals:          cfg.NewUsuals,
 		podMetrics:         cfg.PodMetrics,
 		conformanceRecheck: cfg.ConformanceRecheck,
 		agentQueries:       cfg.AgentQueries,
@@ -190,6 +193,7 @@ func (s *Server) Start() error {
 	router.SetEntryPaths(s.entryPaths)
 	router.SetPostmortems(s.postmortems)
 	router.SetIncidentFlow(s.incidentFlow)
+	router.SetNewUsuals(s.newUsuals)
 	router.SetPodMetrics(s.podMetrics)
 	router.SetConformanceRecheck(s.conformanceRecheck)
 	router.SetAgentQueries(s.agentQueries)

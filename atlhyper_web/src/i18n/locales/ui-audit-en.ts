@@ -33,7 +33,7 @@ export const auditEn: typeof auditZh = {
     notify_silence: "silence", maintenance_window: "maintenance window", notify_smtp: "email sending", notify_policy: "notification policy", notify_test: "test message",
     github: "GitHub connection", github_repo_services: "services of a repository", code_registration: "code source entry", code_snippet: "private repository code", code_commit: "private repository commit", slo_target: "SLO target", mcp_tool: "MCP tool", ai_tool: "AI tool", command: "command",
     ai_autonomy: "how far AtlHyper may go", ai_writing_language: "background writing language", genai_content: "model call contents", notify_detector: "built-in detector", alert_condition: "alert condition",
-    action_plan: "plan", incident_owner: "incident owner", incident_postmortem: "postmortem", error_group: "error", probe_target: "external probe settings", entry_component: "entry path component", profile: "profile",
+    action_plan: "plan", incident_owner: "incident owner", incident_new_usual: "new usual", incident_postmortem: "postmortem", error_group: "error", probe_target: "external probe settings", entry_component: "entry path component", profile: "profile",
   },
   sources: { web: "Web", mcp: "MCP", api: "API", ai: "AtlHyper" },
   detail: {

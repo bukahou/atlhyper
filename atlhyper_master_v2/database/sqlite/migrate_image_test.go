@@ -124,6 +124,9 @@ func migrateDownTo(t *testing.T, db *sql.DB, version int64) {
 
 // 存的每一版都停在那一版、文件完好；挑几版与「空库一次直接迁到那一版」的逐项比：表结构、每张表的每一行、库的设置都一样
 func TestSchemaImage_SameAsDirectMigration(t *testing.T) {
+	if withoutRace.Rerun(t, "TestSchemaImage_SameAsDirectMigration") {
+		return
+	}
 	t.Parallel()
 	versions := schemaVersions(t)
 	latest, previous := versions[len(versions)-1], versions[len(versions)-2]

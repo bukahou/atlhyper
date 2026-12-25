@@ -79,6 +79,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         {p.changeGone && <p className="sm warn">{s.changeGone}</p>}
         {capture && p.status === "proposed" && <CaptureWhat plan={p} />}
         {capture && <CaptureResult plan={p} />}
+        {p.repositoryChange && <p className="sm warn">{fill(s.repositoryChange, p.repositoryChange)}</p>}
         {p.status === "proposed" && p.argo && <PlanArgo argo={p.argo} />}
         {p.status === "proposed" && p.hpa && (
           <div className="plan-argo stack crit">
@@ -209,6 +210,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           <PreviousUnverified plan={confirming} now={now} />
           {confirming.gaps.length > 0 && <p className="warn">{planGapsNote(confirming, s.gaps)}</p>}
           {confirming.change.kind === "capture_profile" && <CaptureWhat plan={confirming} />}
+          {confirming.repositoryChange && <p className="warn">{fill(s.repositoryChange, confirming.repositoryChange)}</p>}
           {confirming.argo && <PlanArgo argo={confirming.argo} />}
           {confirming.impact && <PlanImpact impact={confirming.impact} />}
           {confirming.criteria.length > 0 && <p>{fill(s.confirmWatch, { watch: watchText(confirming, s), criteria: criteriaLines(confirming, s).join(s.criteriaSep) })}</p>}

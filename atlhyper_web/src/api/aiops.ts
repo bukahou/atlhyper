@@ -140,7 +140,7 @@ export interface IncidentDetector {
 }
 
 /** 事件为什么关闭：空串 = 还没关闭；recovered = 观察期满未复发；stale = 主体失联（对象已删除或 Agent 断连） */
-export type IncidentCloseReason = "" | "recovered" | "stale";
+export type IncidentCloseReason = "" | "recovered" | "stale" | "new_usual";
 
 /** 列表里的事件；拓扑归并新增的 rootIncidentId / linkedCount / impacted 见 types/incident-grouping.ts */
 export interface Incident extends IncidentListGrouping {

@@ -12,7 +12,7 @@ import { nodeMetricsHistoryQuery } from "@/queries/observe-metrics";
 import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
 import type { TimePoint } from "@/ui/charts/timechart";
 import { fill } from "@/ui/format/template";
-import { useUiRange, type UiRange } from "@/ui/hooks/useUiRange";
+import { useUiRange, useUiRangeSpan, type UiRange } from "@/ui/hooks/useUiRange";
 import { NodeNics } from "@/ui/infra/NodeNics";
 import type { NodeNic } from "@/ui/infra/nic-text";
 import { tempLines } from "@/ui/infra/temp-lines";
@@ -43,6 +43,7 @@ export function NodeCharts({ clusterId, name, system, baselines, nic }: { cluste
   const { t } = useI18n();
   const s = t.ui.infra.node.charts;
   const [range] = useUiRange();
+  const span = useUiRangeSpan();
   const history = useQuery(nodeMetricsHistoryQuery(clusterId, name, rangeHours(range)));
   const data = history.data?.series;
   const series = (key: string): TimePoint[] => (data?.[key] ?? []).map((p) => ({ t: Date.parse(p.timestamp), v: p.value }));
@@ -62,7 +63,7 @@ export function NodeCharts({ clusterId, name, system, baselines, nic }: { cluste
     const note = learning(key);
     return (
       <ChartCard key={key} className={className} signal="metrics" title={title} sub={sub && note ? `${sub} · ${note}` : sub || note} value={v === undefined ? undefined : format(v)} unit={unit}>
-        <TimeChart points={series(key)} yMax={yMax} format={format} label={title} empty={empty} />
+        <TimeChart span={span} points={series(key)} yMax={yMax} format={format} label={title} empty={empty} />
       </ChartCard>
     );
   };
@@ -82,7 +83,7 @@ export function NodeCharts({ clusterId, name, system, baselines, nic }: { cluste
     );
   const tempCard = (
     <ChartCard key="temp" signal="metrics" title={s.temp} sub={temp.peak ? `${s.tempSub} · ${s.tempAvgPeak}` : s.tempSub} value={last("temp") === undefined ? undefined : celsius(last("temp") ?? 0)}>
-      <TimeChart points={temp.avg} format={celsius} label={temp.peak ? s.tempAvg : s.temp} empty={empty} extra={temp.peak ? [{ label: s.tempPeak, points: temp.peak }] : []} />
+      <TimeChart span={span} points={temp.avg} format={celsius} label={temp.peak ? s.tempAvg : s.temp} empty={empty} extra={temp.peak ? [{ label: s.tempPeak, points: temp.peak }] : []} />
       {temp.peak && (
         <div className="legend">
           <span><i className="s1" />{s.tempAvg}</span>
@@ -95,7 +96,7 @@ export function NodeCharts({ clusterId, name, system, baselines, nic }: { cluste
   const drops = history.data?.nicDrops ?? [];
   const networkCard = (
     <ChartCard key="network" signal="metrics" title={s.network} sub={drops.length > 0 ? `${s.networkSub} · ${s.networkMarks}` : s.networkSub} value={last("network") === undefined ? undefined : bitsRate(last("network") ?? 0)}>
-      <TimeChart points={series("network")} format={bitsRate} label={s.network} empty={empty} marks={drops.map((d) => ({ t: Date.parse(d.at), label: fill(t.ui.infra.nic.mark, { nic: d.nic, n: d.times }) }))} />
+      <TimeChart span={span} points={series("network")} format={bitsRate} label={s.network} empty={empty} marks={drops.map((d) => ({ t: Date.parse(d.at), label: fill(t.ui.infra.nic.mark, { nic: d.nic, n: d.times }) }))} />
       {nic && <NodeNics nic={nic} />}
     </ChartCard>
   );

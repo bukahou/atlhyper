@@ -124,3 +124,21 @@ func TestNoticeSentence_PlanWithoutTitle(t *testing.T) {
 		}
 	}
 }
+
+// 换镜像时镜像仓库也变了：三种语言的说明里都写出原来的与换成的；没变的不写
+func TestNoticeSentence_RepositoryChanged(t *testing.T) {
+	notice := func(details map[string]string) *alert.Notice {
+		return &alert.Notice{Kind: aiops.ActivityPlanSucceeded, Details: details}
+	}
+	details := map[string]string{alert.NoticeDetailPlanTitle: "换镜像", alert.NoticeDetailPlanChange: model.ChangeUpdateImage,
+		alert.NoticeDetailRepositoryFrom: "docker.io/library/postgres", alert.NoticeDetailRepositoryTo: "ghcr.io/example/postgres"}
+	for _, lang := range wording.Languages() {
+		c := wording.Of(lang)
+		if got := NoticeSentence(c, notice(details)); !strings.Contains(got, "docker.io/library/postgres → ghcr.io/example/postgres") {
+			t.Errorf("%s 没写出仓库的变化：%s", lang, got)
+		}
+		if got := NoticeSentence(c, notice(map[string]string{alert.NoticeDetailPlanTitle: "换镜像"})); strings.Contains(got, "→") {
+			t.Errorf("%s 仓库没变也写了：%s", lang, got)
+		}
+	}
+}

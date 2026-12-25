@@ -107,3 +107,20 @@ func (w *walker) pathBetween(from, to int) []aiops.LinkPathStep {
 	})
 	return path
 }
+
+// Reachable 从 from 沿依赖方向走得到的实体（含 from 自己），步数与归组时「下游到直接上游」同一个上限；没有依赖图时只有 from
+func Reachable(graph *aiops.DependencyGraph, from []string) map[string]bool {
+	seen := make(map[string]bool, len(from))
+	for _, key := range from {
+		seen[key] = true
+	}
+	if graph == nil {
+		return seen
+	}
+	w := &walker{adjacency: graph.Adjacency(), candidates: []Candidate{{Members: from}}}
+	w.bfs(0, maxDepth, func(entity string, _ map[string]string) bool {
+		seen[entity] = true
+		return false
+	})
+	return seen
+}

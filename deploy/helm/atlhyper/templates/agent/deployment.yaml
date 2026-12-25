@@ -45,6 +45,9 @@ spec:
               value: {{ include "atlhyper.otlpEndpoint" . }}
             {{- end }}
             {{- include "atlhyper.podIdentityEnv" . | nindent 12 }}
+            {{- with include "atlhyper.goMemLimitEnv" .Values.agent }}
+            {{- . | nindent 12 }}
+            {{- end }}
             {{- with .Values.agent.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

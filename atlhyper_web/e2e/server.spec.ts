@@ -5,7 +5,7 @@ import { paths } from "@/ui/paths";
 import { startStandalone, startWebServer, type WebServer } from "./support/web-server";
 
 const SAFETY_HEADERS = {
-  "content-security-policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; img-src 'self' data: blob:",
+  "content-security-policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; img-src 'self' data: blob:; connect-src 'self'",
   "x-frame-options": "DENY",
   "x-content-type-options": "nosniff",
   "referrer-policy": "same-origin",
