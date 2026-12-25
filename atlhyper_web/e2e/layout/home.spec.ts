@@ -33,12 +33,47 @@ test("四个数与曲线：写出发布与冲高的那一处；1440 与手机宽
   await expect(p.locator(".g-calm .chart")).toContainText("发布 shop");
   for (const width of [1440, 390]) {
     await p.setViewportSize({ width, height: 900 });
-    expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    // 图按量出来的宽度重画，换宽度后等它画完
+    await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   }
 });
 
+test("值得看一眼：写出是哪几个对象、怎么了，点得过去；没有、没取到、数据断了各写各的", async ({ page: p, app, backend, t }) => {
+  const h = t.ui.home.watch;
+  const signal = (name: string) => ({ code: "watch.anomaly" as const, params: { signal: name } });
+  const at = (watch: Partial<typeof calmBrief.calm.watch>) => ({ ...calmBrief, calm: { ...calmBrief.calm, watch: { ...calmBrief.calm.watch, ...watch } } });
+  const items: typeof calmBrief.calm.watch.items = [
+    { type: "service", namespace: "shop", name: "checkout", host: "", notes: [signal("apm_p99_latency")] },
+    { type: "ingress", namespace: "shop", name: "web-80", host: "shop.example.com", notes: [signal("error_rate"), { code: "watch.slo_below" as const, params: { availability: 95.6, target: 99, span: 7 * 86400 } }] },
+    { type: "node", namespace: "", name: "node-2", host: "", notes: [signal("memory_usage")] },
+  ];
+  const card = p.locator(".g-watch");
+  backend.on("GET /api/v2/overview/brief", at({ items, more: 2 }));
+  await app.open(paths.home());
+  await expect(card).toContainText("可用 95.6%，目标 99%");
+  await expect(card).toContainText("另外还有 2 件");
+  await expect(card.getByText(h.none)).toHaveCount(0);
+  const hrefs = await card.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+  expect(hrefs).toEqual([paths.service("shop", "checkout"), paths.slo("shop.example.com"), paths.node("node-2")]);
+
+  backend.on("GET /api/v2/overview/brief", at({}));
+  await app.open(paths.home());
+  await expect(card.getByText(h.none)).toBeVisible();
+
+  backend.on("GET /api/v2/overview/brief", at({ missing: ["risk"] }));
+  await app.open(paths.home());
+  await expect(card).toContainText("异常信号没取到");
+  await expect(card.getByRole("button", { name: t.ui.common.retry })).toBeVisible();
+  await expect(card.getByText(h.none)).toHaveCount(0);
+
+  backend.on("GET /api/v2/overview/brief", at({ outdated: true }));
+  await app.open(paths.home());
+  await expect(card.getByText(h.outdated)).toBeVisible();
+  await expect(card.getByText(h.none)).toHaveCount(0);
+});
+
 test("主控刚启动：有现在的数、曲线还没有点时写曲线在攒，不说没有数据；真没有数据时照说", async ({ page: p, app, backend, t }) => {
-  const p95 = (value: number | null) => ({ ...calmBrief, calm: { kpis: calmBrief.calm.kpis.map((k) => (k.key === "p95" ? { ...k, value } : k)), curve: { ...calmBrief.calm.curve, minutes: [], p95Ms: [], usual: null, peak: null, releases: [] } } });
+  const p95 = (value: number | null) => ({ ...calmBrief, calm: { ...calmBrief.calm, kpis: calmBrief.calm.kpis.map((k) => (k.key === "p95" ? { ...k, value } : k)), curve: { ...calmBrief.calm.curve, minutes: [], p95Ms: [], usual: null, peak: null, releases: [] } } }) as unknown as typeof calmBrief;
   backend.on("GET /api/v2/overview/brief", p95(83));
   await app.open(paths.home());
   await expect(p.getByText(t.ui.home.p95.filling)).toBeVisible();

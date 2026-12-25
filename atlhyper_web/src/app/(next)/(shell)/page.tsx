@@ -16,6 +16,7 @@ import { AffectedServices, HomeChanges, HomeIncidents, HomeIngress, HomeLogs, Ho
 import { UnverifiedPlans } from "@/ui/plans/UnverifiedPlans";
 import { HomeAsk } from "./_home/HomeAsk";
 import { IncidentHero } from "./_home/IncidentHero";
+import { WatchCard } from "./_home/WatchCard";
 import { serviceRowsQuery } from "@/queries/services";
 import { BlockBoundary } from "@/ui/states/BlockBoundary";
 
@@ -41,6 +42,7 @@ export default function NextHome() {
       ) : (
         <>
           <BlockBoundary card="c12"><CalmHero query={brief} /></BlockBoundary>
+          <BlockBoundary card="c12"><WatchCard query={brief} /></BlockBoundary>
           <UnverifiedPlans clusterId={clusterId} />
           <BlockBoundary card="c7"><HomeServices clusterId={clusterId} /></BlockBoundary>
         </>

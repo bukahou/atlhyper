@@ -1,4 +1,5 @@
 /** 总览的简报与每页顶上那句结论 */
+import type { OverviewBrief } from "@/api/insight";
 import type { Handlers, Schemas } from "../support/routes";
 import { activeIncident } from "./incidents";
 import { ago, HOUR, MINUTE, NOW, wave } from "./time";
@@ -70,5 +71,6 @@ export const calmBrief = {
       peak: { at: ago(21 * MINUTE), ms: 320, minutes: 3, back: true },
       releases: [{ at: ago(25 * MINUTE), name: "shop" }],
     },
+    watch: { items: [], more: 0, missing: [], outdated: false } as NonNullable<OverviewBrief["calm"]>["watch"],
   },
 };

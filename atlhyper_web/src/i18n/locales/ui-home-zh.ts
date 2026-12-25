@@ -13,6 +13,7 @@ export const homeZh = {
   askPlaceholder: "问 AtlHyper，比如「checkout 为什么变慢了」，回车提问",
   askLocked: "提问要{need}",
   p95: { title: "对外的 P95 延迟", now: "现在", usual: "多在这个范围", release: "{at} 发布 {name}", back: "冲到 {v}，{n} 分钟后回来", still: "冲到 {v}，还没回来", empty: "{window}没有对外请求的延迟数据。", filling: "刚启动，曲线还在攒，过几分钟就有。" },
+  watch: { title: "不急，但值得看一眼", count: "{n} 件", more: "另外还有 {n} 件", none: "没有要看的。", missing: "{parts}没取到", parts: { risk: "异常信号", slo: "入口达标情况" } as Record<string, string>, outdated: "最新的数据没有来，有没有别的要看的不知道。" },
   now: {
     pill: { live: "正在出事 · 已经 {d} · 还没好", liveNoSince: "正在出事", clearing: "正在好转 · 坏了 {d}" },
     now: "现在",

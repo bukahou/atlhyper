@@ -15,6 +15,8 @@ type calmSource interface {
 	// GetSignalFreshness 各信号多久没有新数据：认出集群失联、监控断了
 	GetSignalFreshness(ctx context.Context, clusterID string) (*model.FreshnessResponse, error)
 	ListNodeMetricsViews(ctx context.Context, clusterID string) ([]model.NodeMetricsView, error)
+	// GetSLODomains 各入口的目标与现在（与 SLO 页同一份）：有没达标的时才取，说得出是哪几个
+	GetSLODomains(ctx context.Context, clusterID, timeRange string) (*model.SLODomainsResponseV2, error)
 	ListChangeRows(ctx context.Context, in model.ChangeListQuery) (*model.ChangeRowsResponse, error)
 }
 
@@ -31,30 +33,26 @@ const calmReleases = 5
 
 // calm 没有进行中的事件（或读不到有没有）时：先定是哪一种说法，再给四个数与曲线
 func (b *Briefer) calm(ctx context.Context, clusterID string, out *model.OverviewBrief, in calmInput, now time.Time, failed func(string, error)) {
-	var unread []string
-	miss := func(part string, err error) {
-		failed(part, err)
-		unread = append(unread, part)
-	}
 	fresh, err := b.src.GetSignalFreshness(ctx, clusterID)
 	if err != nil {
-		miss(model.BriefPartFreshness, err)
+		failed(model.BriefPartFreshness, err)
 		fresh = nil
 	}
 	nodes, err := b.src.ListNodeMetricsViews(ctx, clusterID)
 	if err != nil {
-		miss(model.BriefPartNodes, err)
+		failed(model.BriefPartNodes, err)
 	}
 	grid := minuteGrid(in.sig, now)
 	releases, err := b.src.ListChangeRows(ctx, model.ChangeListQuery{ClusterID: clusterID, From: grid[0], To: now, Kinds: []string{changes.KindRollout}, Limit: calmReleases})
 	if err != nil {
-		miss(model.BriefPartReleases, err)
+		failed(model.BriefPartReleases, err)
 		releases = nil
 	}
 	calmState(out, in, fresh, now)
 	out.Suggestions = phrases(CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget)
 	curve := curveOf(in.sig, grid, releases)
-	out.Calm = &model.BriefCalm{KPIs: calmKPIs(in.sig, nodes, curve.Usual), Curve: curve}
+	out.Calm = &model.BriefCalm{KPIs: calmKPIs(in.sig, nodes, curve.Usual), Curve: curve, Watch: b.watch(ctx, clusterID, in)}
+	out.Calm.Watch.Outdated = out.Pill != model.BriefPillAllClear && out.Pill != model.BriefPillLearning
 }
 
 // calmState 五种说法：没有出事 / 还在学平时 / 读不到 / 集群失联 / 监控断了。后三种不说没有出事

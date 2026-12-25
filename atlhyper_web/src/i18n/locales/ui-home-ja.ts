@@ -15,6 +15,7 @@ export const homeJa: typeof homeZh = {
   askPlaceholder: "AtlHyper に質問（例：「checkout が遅くなったのはなぜ」）。Enter で質問",
   askLocked: "質問するには{need}が必要です",
   p95: { title: "外部 P95 遅延", now: "現在", usual: "おおむねこの範囲", release: "{at} リリース {name}", back: "{v} まで上昇、{n} 分後に戻る", still: "{v} まで上昇、まだ戻らず", empty: "{window}は外部リクエストの遅延データがありません。", filling: "起動直後のため、グラフは数分後に表示されます。" },
+  watch: { title: "急ぎではないが、見ておきたいこと", count: "{n} 件", more: "ほかに {n} 件", none: "見ておくものはありません。", missing: "{parts}を取得できませんでした", parts: { risk: "異常シグナル", slo: "公開ドメインの達成状況" } as Record<string, string>, outdated: "最新のデータが届いていないため、ほかに見るべきものがあるか分かりません。" },
   now: {
     pill: { live: "障害発生中 · {d} 経過 · 未復旧", liveNoSince: "障害発生中", clearing: "回復に向かっています · {d} 継続" },
     now: "現在",

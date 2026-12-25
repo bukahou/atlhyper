@@ -20499,7 +20499,7 @@ components:
     BriefCalm:
       type: object
       additionalProperties: false
-      required: [kpis, curve]
+      required: [kpis, curve, watch]
       properties:
         kpis:
           type: array
@@ -20508,6 +20508,48 @@ components:
             $ref: '#/components/schemas/BriefKPI'
         curve:
           $ref: '#/components/schemas/BriefCurve'
+        watch:
+          $ref: '#/components/schemas/BriefWatch'
+    BriefWatch:
+      type: object
+      additionalProperties: false
+      description: 不急但值得看一眼的几件：有异常信号还没到开事件的对象、没达标的入口
+      required: [items, more, missing, outdated]
+      properties:
+        items:
+          type: array
+          description: 最多 5 件，最要紧的在前，同一个对象合成一条
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, namespace, name, host, notes]
+            properties:
+              type:
+                type: string
+                description: service / pod / node / ingress 等
+              namespace:
+                type: string
+              name:
+                type: string
+              host:
+                type: string
+                description: 入口对应的域名；对不上、不是入口时为空串
+              notes:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InsightPhrase'
+        more:
+          type: integer
+          description: 没列出来的还有几件
+        missing:
+          type: array
+          description: 没取到的来源；都取到为空数组
+          items:
+            type: string
+            enum: [risk, slo]
+        outdated:
+          type: boolean
+          description: 数据不是现在的（失联、监控断了、读不到）：没有列出来不等于没有
     BriefKPI:
       type: object
       additionalProperties: false
@@ -24734,6 +24776,9 @@ components:
       - ask.who_else_affected
       - brief.incident_plain
       - brief.calm
+      - watch.anomaly
+      - watch.slo_below
+      - watch.slo_budget
       - brief.scope
       - brief.scope_except
       - brief.scope_watched

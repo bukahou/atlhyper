@@ -21,8 +21,9 @@ type calmStub struct {
 	fresh    *model.FreshnessResponse
 	nodes    []model.NodeMetricsView
 	releases []model.ChangeRow
+	domains  []model.DomainSLOResponseV2
 
-	ovErr, sigErr, freshErr, riskErr, nodesErr error
+	ovErr, sigErr, freshErr, riskErr, nodesErr, domainsErr error
 }
 
 func freshness(k8s, metricsStatus model.FreshnessStatus) *model.FreshnessResponse {
@@ -56,6 +57,10 @@ func (s *calmStub) ListNodeMetricsViews(context.Context, string) ([]model.NodeMe
 }
 func (s *calmStub) ListChangeRows(context.Context, model.ChangeListQuery) (*model.ChangeRowsResponse, error) {
 	return &model.ChangeRowsResponse{Rows: s.releases}, nil
+}
+
+func (s *calmStub) GetSLODomains(context.Context, string, string) (*model.SLODomainsResponseV2, error) {
+	return &model.SLODomainsResponseV2{Domains: s.domains}, s.domainsErr
 }
 
 func (s *calmStub) brief(t *testing.T) *model.OverviewBrief {

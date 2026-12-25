@@ -15,6 +15,7 @@ export const homeEn: typeof homeZh = {
   askPlaceholder: "Ask AtlHyper, for example “Why is checkout slow?”, then press Enter",
   askLocked: "Asking needs {need}",
   p95: { title: "Public P95 latency", now: "now", usual: "mostly in this range", release: "{at} released {name}", back: "peaked at {v}, back after {n} min", still: "peaked at {v}, not back yet", empty: "No public latency data in the {window}.", filling: "Just started. The chart fills in within a few minutes." },
+  watch: { title: "Not urgent, but worth a look", count: "{n} {n|item|items}", more: "{n} more", none: "Nothing to look at.", missing: "Couldn’t load {parts}", parts: { risk: "unusual signals", slo: "domain SLO status" } as Record<string, string>, outdated: "The latest data hasn’t arrived, so it’s unclear whether there is anything else to look at." },
   now: {
     pill: { live: "Happening now · {d} so far · not fixed", liveNoSince: "Happening now", clearing: "Getting better · lasted {d}" },
     now: "now",
