@@ -5258,6 +5258,16 @@ export interface components {
         AIOpsWorseThanUsual: {
             /** @description 人认作新的平时的水平：比它还差很多才报的，平时说的就是它；没认过时没有 */
             accepted?: number;
+            /** @description 主要是哪个接口比自己平时差（只有错误率与延迟有）；说不出是哪一个时没有 */
+            operation?: {
+                name: string;
+                /** @description 占这个服务请求的百分之几 */
+                sharePercent: number;
+                /** @description 它现在多少，单位同 unit */
+                now: number;
+                /** @description 它自己平时多少；没见过这个接口时为 null */
+                usual: number | null;
+            };
             /**
              * @description ms P95 毫秒；percent 错误率（百分数）；per_minute 每分钟请求数；per_5m 每 5 分钟的错误日志条数
              * @enum {string}

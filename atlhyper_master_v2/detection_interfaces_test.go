@@ -1,6 +1,7 @@
 package atlhyper_master_v2
 
 import (
+	"context"
 	"math/rand/v2"
 	"time"
 
@@ -58,8 +59,44 @@ func (a *sceneApp) mixAt(at time.Time) (total, slower, failing float64) {
 	return total, slower, failing
 }
 
-// keepOp 各接口最近 15 分钟的请求
-func (a *sceneApp) keepOp(op int, s trafficSlot) { a.ops[op].window.push(s) }
+// keepOp 记下各接口的请求：最近 15 分钟的（Agent 报的），与按整点小时的（主控存着的）
+func (w *sceneWorld) keepOp(a *sceneApp, at time.Time) func(op int, s trafficSlot) {
+	return func(op int, s trafficSlot) {
+		a.ops[op].window.push(s)
+		w.hours.add(a.name+" "+a.ops[op].name, at, s)
+	}
+}
+
+// OperationsHour 主控存着的一个小时里各接口的统计（aiops.OperationHourReader）；还没定下来的 ok 为假
+func (w *sceneWorld) OperationsHour(_ context.Context, _ string, hour time.Time) (rows []apm.HourOperation, ok bool, err error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	hour = hour.UTC().Truncate(time.Hour)
+	if w.queriesFail || time.Now().Before(hour.Add(time.Hour+hourSettled)) {
+		return nil, false, nil
+	}
+	for _, a := range w.apps {
+		each := make([]*trafficHour, len(a.ops))
+		for i := range a.ops {
+			each[i] = w.hours[a.name+" "+a.ops[i].name][hour.Unix()]
+		}
+		if len(a.ops) > 0 && hour.Before(w.opened) && !hour.Before(a.born) {
+			clear(each)
+			w.before(a, hour, func(op int, s trafficSlot) {
+				if each[op] == nil {
+					each[op] = &trafficHour{}
+				}
+				each[op].add(s)
+			})
+		}
+		for i, h := range each {
+			if h != nil && h.calls > 0 {
+				rows = append(rows, apm.HourOperation{Hour: hour.Unix(), Service: a.name, Namespace: a.ns, Environment: "prod", Operation: a.ops[i].name, RequestStats: h.row(a, hour).RequestStats})
+			}
+		}
+	}
+	return rows, true, nil
+}
 
 // operationRows Agent 报的各接口一行：与服务那一行同样看最近 15 分钟
 func (a *sceneApp) operationRows() (rows []apm.OperationStats) {

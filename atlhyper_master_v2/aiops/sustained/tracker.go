@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -52,8 +53,7 @@ type clusterTrack struct {
 	tracks map[string]*track
 	// arrivingSince 链路数据从什么时候起一直在往里来；现在没在来为零
 	arrivingSince time.Time
-	// newest 这一份里各服务最新一个请求的时刻
-	newest time.Time
+	newest        time.Time // 这一份里各服务最新一个请求的时刻
 	// usual 没有在变差的服务平时的样子（按哪个整点算的）；没有哪一段不能当平时的，四种共用一份（kind 为 kindCount）
 	usual map[kindOfService]*episode
 	// over 过了固定的线、过得不像平时的：对象 → 从什么时候起（usually.go）
@@ -62,6 +62,8 @@ type clusterTrack struct {
 	callsPer   map[[2]string]float64
 	callsNoted time.Time
 	resumed    []resumed
+	// operations 这一份快照里各服务的各接口（mix.go）
+	operations map[string][]*apm.OperationStats
 	// accepted 主控重启前人认下的，还没接回服务上；bad 认下之后又自己好了的，差着的那几段：不当平时；
 	// ended 自己不算数了、还没取走的（accepted.go）
 	accepted []aiops.NewUsual
@@ -130,7 +132,9 @@ func (t *Tracker) Observe(r Round) []Finding {
 func (c *clusterTrack) collect(r Round) {
 	entity := r.Around.EntityOf
 	seen := map[string]bool{}
+	c.hours.operations.nextRound(r.At)
 	if !r.ServicesStale {
+		c.noteOperations(r.OTel)
 		c.newest = time.Time{}
 		for i := range r.OTel.APMServices {
 			row := &r.OTel.APMServices[i]

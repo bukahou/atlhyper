@@ -32,6 +32,15 @@ func (s *Service) ServicesHour(ctx context.Context, clusterID string, hour time.
 	return out, nil
 }
 
+// OperationsHour 一个集群的这个整点小时里各服务各接口的统计；那一份还没备好时 ok 为假
+func (s *Service) OperationsHour(ctx context.Context, clusterID string, hour time.Time) ([]apm.HourOperation, bool, error) {
+	p, ok, err := s.storedPart(ctx, clusterID, apm.HourPartOperations, hour.UTC().Truncate(time.Hour))
+	if err != nil || !ok || p.Traces == nil {
+		return nil, ok, err
+	}
+	return p.Traces.Operations, true, nil
+}
+
 // storedPart 存着的一份、一个整点；没存着（或是旧取法的）时 ok 为假
 func (s *Service) storedPart(ctx context.Context, clusterID, part string, hour time.Time) (p hourPayload, ok bool, err error) {
 	if _, stored := s.lookup(clusterID, part, hour.Unix()); !stored {

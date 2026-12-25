@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/probes"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
@@ -31,6 +32,10 @@ func (t twinWorlds) ExecuteCommandSync(ctx context.Context, req *model.CreateCom
 
 func (t twinWorlds) ServicesHour(ctx context.Context, clusterID string, hour time.Time) (*cluster.ServicesHour, error) {
 	return t.of(clusterID).ServicesHour(ctx, clusterID, hour)
+}
+
+func (t twinWorlds) OperationsHour(ctx context.Context, clusterID string, hour time.Time) ([]apm.HourOperation, bool, error) {
+	return t.of(clusterID).OperationsHour(ctx, clusterID, hour)
 }
 
 // probedBy 主控从哪儿查：只有一个集群时就是它自己

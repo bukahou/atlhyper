@@ -1,0 +1,149 @@
+package sustained
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"testing"
+	"time"
+
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
+)
+
+// latencyAround 中位数 median、对数标准差 sigma 的 n 个请求的耗时分布
+func latencyAround(median, sigma float64, n int) apm.RequestStats {
+	bins := [simBins]float64{}
+	for i := range n {
+		q := (float64(i) + 0.5) / float64(n)
+		ms := median * math.Exp(sigma*math.Sqrt2*math.Erfinv(2*q-1))
+		bins[min(max(int(math.Log(ms/0.1)/binStep), 0), simBins-1)]++
+	}
+	counts := map[uint16]uint64{}
+	for i, c := range bins {
+		if c > 0 {
+			counts[apm.LatencyBucketOf(uint64(binMs(i)*1e6))] += uint64(c)
+		}
+	}
+	var buckets []uint16
+	var each []uint64
+	for b := range uint16(math.MaxUint16) {
+		if c := counts[b]; c > 0 {
+			buckets, each = append(buckets, b), append(each, c)
+		}
+	}
+	encoded, _ := apm.EncodeLatencyCounts(buckets, each)
+	return apm.RequestStats{Count: int64(n), MinNs: 1, MaxNs: 1e14, Latency: encoded}
+}
+
+func usualLike(median, sigma, failing float64) *usualOperation {
+	u, s := &usualOperation{requests: 20000}, latencyAround(median, sigma, 20000)
+	_ = u.latency.Add(s.Latency, s.MinNs, s.MaxNs)
+	u.failed = failing * u.requests
+	return u
+}
+
+func nowLike(name string, n, median, sigma, failing float64, usual *usualOperation) operation {
+	return operation{name: name, usual: usual, now: reading{n: n, errs: n * failing, p50: median, p95: median * math.Exp(z95*sigma), p99: median * math.Exp(z99*sigma)}}
+}
+
+func TestMixture_WhoIsToBlame(t *testing.T) {
+	items, login, hook := usualLike(40, 0.5, 0.001), usualLike(900, 0.35, 0.002), usualLike(40, 0.5, 0.2)
+	const line, errorLine = 150.0, 0.03
+	for _, tc := range []struct {
+		name          string
+		operations    []operation
+		slow, failing bool // 算不算只是换了一批接口
+		worst         string
+	}{
+		{"登录多了，各接口照旧", []operation{nowLike("items", 6000, 40, 0.5, 0.001, items), nowLike("login", 4000, 900, 0.35, 0.002, login)}, true, true, ""},
+		{"都比平时慢一成：不算", []operation{nowLike("items", 6000, 44, 0.5, 0.001, items), nowLike("login", 4000, 990, 0.35, 0.002, login)}, true, true, ""},
+		{"占百分之六的接口慢了八倍", []operation{nowLike("items", 9300, 40, 0.5, 0.001, items), nowLike("search", 600, 320, 0.5, 0.001, items), nowLike("login", 100, 900, 0.35, 0.002, login)}, false, true, "search"},
+		{"登录多了，占一成的接口也慢了", []operation{nowLike("items", 6000, 40, 0.5, 0.001, items), nowLike("search", 1000, 600, 0.5, 0.001, items), nowLike("login", 3000, 900, 0.35, 0.002, login)}, false, true, "search"},
+		{"回调多了，它平时就失败两成", []operation{nowLike("items", 6000, 40, 0.5, 0.001, items), nowLike("hook", 4000, 40, 0.5, 0.2, hook)}, true, true, ""},
+		{"回调多了，它自己也失败得更多", []operation{nowLike("items", 6000, 40, 0.5, 0.001, items), nowLike("hook", 4000, 40, 0.5, 0.45, hook)}, true, false, ""},
+		{"没见过的接口慢：分不清，照报", []operation{nowLike("items", 6000, 40, 0.5, 0.001, items), nowLike("report", 4000, 900, 0.35, 0.1, nil)}, false, false, "report"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := &mixture{operations: tc.operations}
+			for _, op := range m.operations {
+				m.n += op.now.n
+			}
+			slow := m.slower(line)
+			if got := slow.byMix(slowShare); got != tc.slow {
+				t.Errorf("慢：得 %v（一共 %.3f，真的 %.3f）", got, slow.all, slow.real)
+			}
+			if failing := m.failing(); failing.byMix(errorLine) != tc.failing {
+				t.Errorf("失败：得 %v（一共 %.3f，真的 %.3f）", !tc.failing, failing.all, failing.real)
+			}
+			if !tc.slow && (slow.worst == nil || slow.worst.name != tc.worst) {
+				t.Errorf("该指 %s，得 %+v", tc.worst, slow.worst)
+			}
+		})
+	}
+	m := &mixture{n: 10000, operations: []operation{nowLike("items", 6000, 40, 0.5, 0.001, items), nowLike("login", 4000, 900, 0.35, 0.002, login)}}
+	if p99 := m.p99(); p99 < 1500 || p99 > 2100 { // 登录占四成：整个服务的 P99 是登录的 P97.5
+		t.Errorf("照平时的样子重算 P99 得 %.0f 毫秒", p99)
+	}
+}
+
+// manyOperations 每小时每个服务都有这么多个接口
+type manyOperations struct {
+	simHoursAlways
+	services, each, asked int
+	row                   apm.RequestStats
+}
+
+func (m *manyOperations) OperationsHour(_ context.Context, _ string, hour time.Time) ([]apm.HourOperation, bool, error) {
+	m.asked++
+	var rows []apm.HourOperation
+	for s := range m.services {
+		for o := range m.each {
+			rows = append(rows, apm.HourOperation{Hour: hour.Unix(), Service: fmt.Sprintf("app-%d", s), Namespace: "shop", Environment: "prod", Operation: fmt.Sprintf("GET /items/%d", o), RequestStats: m.row})
+		}
+	}
+	return rows, true, nil
+}
+
+// 接口的统计只在有服务过了线时才读，分几份快照读完，读过的不重复读，没人用了就丢
+func TestOperationHours_ReadInPieces(t *testing.T) {
+	m := &manyOperations{services: 2, each: 3, row: latencyAround(40, 0.5, 100)}
+	h := newHourStore("east", m)
+	tr, now := &track{key: keyOf("app-1")}, simEpoch.Add(simStart+10*time.Hour)
+	c := &clusterTrack{hours: h}
+	for round := 1; round <= 5; round++ {
+		h.operations.nextRound(now)
+		got := c.usualOperations(tr, now, now, nil)
+		if ready := round >= 4; (got != nil) != ready || m.asked > round*operationHoursPerRound {
+			t.Fatalf("第 %d 份：读好了 = %v，问过 %d 次", round, got != nil, m.asked)
+		}
+		now = now.Add(30 * time.Second)
+	}
+	if u := c.usualOperations(tr, now, now, nil)["GET /items/1"]; u == nil || u.requests != 2400 || m.asked != 24 {
+		t.Errorf("二十四个小时合起来：得 %+v，问过 %d 次", u, m.asked)
+	}
+	h.operations.nextRound(now.Add(time.Hour))
+	if len(h.operations.hours) != 0 {
+		t.Errorf("一个小时没人用，还留着 %d 个小时", len(h.operations.hours))
+	}
+}
+
+// 接口到了上限（5000 个）的集群：一份快照记下各接口、一个过了线的服务重算一遍要多久
+func BenchmarkMix_FiveThousandOperations(b *testing.B) {
+	otel := &cluster.OTelSnapshot{}
+	for i := range 5000 {
+		otel.APMOperations = append(otel.APMOperations, apm.OperationStats{ServiceName: fmt.Sprintf("app-%d", i%50), Namespace: "shop", Environment: "prod", OperationName: fmt.Sprintf("GET /items/%d", i/50), SpanCount: 100, P50Ms: 40, P95Ms: 90, P99Ms: 130})
+	}
+	m := &manyOperations{services: 50, each: 100, row: latencyAround(40, 0.5, 100)}
+	c, now := &clusterTrack{hours: newHourStore("east", m)}, simEpoch.Add(simStart+10*time.Hour)
+	tr := &track{key: keyOf("app-1"), ring: ring{{at: now, n: 10000}}}
+	c.hours.operations.left = 100
+	c.noteOperations(otel)
+	c.usualOperations(tr, now, now, nil)
+	for b.Loop() {
+		c.noteOperations(otel)
+		if c.mixOf(tr, now, now) == nil {
+			b.Fatal("没算出来")
+		}
+	}
+}

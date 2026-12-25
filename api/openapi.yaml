@@ -11888,6 +11888,24 @@ components:
         accepted:
           type: number
           description: 人认作新的平时的水平：比它还差很多才报的，平时说的就是它；没认过时没有
+        operation:
+          type: object
+          additionalProperties: false
+          required: [name, sharePercent, now, usual]
+          description: 主要是哪个接口比自己平时差（只有错误率与延迟有）；说不出是哪一个时没有
+          properties:
+            name:
+              type: string
+            sharePercent:
+              type: number
+              description: 占这个服务请求的百分之几
+            now:
+              type: number
+              description: 它现在多少，单位同 unit
+            usual:
+              type: number
+              nullable: true
+              description: 它自己平时多少；没见过这个接口时为 null
         unit:
           type: string
           enum: [ms, percent, per_minute, per_5m]

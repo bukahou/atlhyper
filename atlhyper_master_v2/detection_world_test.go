@@ -171,7 +171,7 @@ func (w *sceneWorld) fillSlot(at time.Time) {
 		s, entry := trafficSlot{}, trafficSlot{}
 		switch {
 		case alive > 0:
-			s = w.slotOf(w.rng, a, at, rate, w.failure(a, at)+blackhole, busy*a.slower.at(at, 1), w.uneven(w.rng, a, at, alive), a.keepOp)
+			s = w.slotOf(w.rng, a, at, rate, w.failure(a, at)+blackhole, busy*a.slower.at(at, 1), w.uneven(w.rng, a, at, alive), w.keepOp(a, at))
 			entry = s
 		case a.host != "": // 一个副本都没有：入口自己回 503
 			entry = a.slot(w.rng, at, rate, 1, 0.1, nil)

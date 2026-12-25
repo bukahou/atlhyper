@@ -83,10 +83,12 @@ type hourStore struct {
 	reader    aiops.ServiceHourReader
 	tables    map[int64]hourTable
 	askedAt   map[int64]time.Time // 还没备好的：上一次什么时候问的
+	// operations 各接口的，只在有服务过了线时才读（mix_hours.go）
+	operations operationHours
 }
 
 func newHourStore(clusterID string, reader aiops.ServiceHourReader) *hourStore {
-	return &hourStore{clusterID: clusterID, reader: reader, tables: map[int64]hourTable{}, askedAt: map[int64]time.Time{}}
+	return &hourStore{clusterID: clusterID, reader: reader, tables: map[int64]hourTable{}, askedAt: map[int64]time.Time{}, operations: newOperationHours(reader)}
 }
 
 // table 一个整点小时；还没备好、读不出来时为 nil
