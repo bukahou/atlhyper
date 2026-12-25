@@ -28,3 +28,25 @@ func TestWhatOf_LiveAndEnded(t *testing.T) {
 		t.Errorf("%+v", old)
 	}
 }
+
+// 旧事件的证据一直记到恢复之后：回到平时以内的数不写成坏的时候的数；从外面打不开的写是哪个网址
+func TestFromEvidence_OldIncidents(t *testing.T) {
+	at, now, usual := time.Date(2026, 1, 8, 4, 0, 0, 0, time.UTC), 57.0, 64.0
+	slow := func(v float64) *aiops.IncidentWhat {
+		return fromEvidence(&aiops.IncidentHeadline{Signal: aiops.SignalAPMLatency}, []aiops.IncidentEvidence{{Signal: aiops.SignalAPMLatency,
+			Usual: &aiops.WorseThanUsual{Unit: aiops.UsualMs, Since: at, Now: &v, SameTime: &usual}}}, at, nil)
+	}
+	if w := slow(now); w.Kind != aiops.WhatSlow || w.Number.Now != nil || w.Number.Usual == nil {
+		t.Errorf("回到平时的：%+v", w.Number)
+	}
+	if w := slow(400); w.Number.Now == nil || *w.Number.Now != 400 {
+		t.Errorf("还高着的：%+v", w.Number)
+	}
+	down := &aiops.IncidentHeadline{Signal: aiops.SignalAlertCondition, Reason: "probe.consecutive_failures"}
+	if w := fromEvidence(down, nil, at, &aiops.IncidentDetector{Key: "probe_unreachable", Target: "shop.example.com"}); w.Kind != aiops.WhatUnreachable || w.Host != "shop.example.com" {
+		t.Errorf("%+v", w)
+	}
+	if w := fromEvidence(down, nil, at, nil); w.Kind != aiops.WhatUnreachable || w.Host != "" {
+		t.Errorf("不知道网址：%+v", w)
+	}
+}

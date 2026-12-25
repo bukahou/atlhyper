@@ -28,17 +28,21 @@ export function SpreadLane({ row, times, window, marks, label }: Props) {
   const from = Date.parse(window.from);
   const to = Date.parse(window.to);
   const x = (iso: string | number) => Math.max(0, Math.min(width, (((typeof iso === "string" ? Date.parse(iso) : iso) - from) / Math.max(1, to - from)) * width));
-  const bad = { left: x(row.from), right: row.to ? x(row.to) : width };
-  const badWidth = Math.max(3, bad.right - bad.left);
-  const line = row.shape === "curve" ? curvePath(row.values, times.map((t) => x(t))) : row.replicas ? stepPath(row.replicas, bad.left, bad.left + badWidth, width) : `M0,${FLOOR}H${width}`;
+  // 曲线从平时升上去的那一笔也是红的：往前一格
+  const rise = row.shape === "curve" ? window.stepSeconds * 1000 : 0;
+  const bad = row.bad.map((b) => {
+    const left = x(Date.parse(b.from) - rise);
+    return { left, width: Math.max(3, (b.to ? x(b.to) : width) - left) };
+  });
+  const line = row.shape === "curve" ? curvePath(row.values, times.map((t) => x(t))) : row.replicas ? stepPath(row.replicas, bad[0].left, bad[0].left + bad[0].width, width) : `M0,${FLOOR}H${width}`;
   return (
     <div ref={ref} className="g-lane-fig">
       {width > 0 && (
         <svg width={width} height={H} viewBox={`0 0 ${width} ${H}`} role="img" aria-label={label}>
           <defs>
-            <clipPath id={clip}><rect x={bad.left} y={0} width={badWidth} height={H} /></clipPath>
+            <clipPath id={clip}>{bad.map((b) => <rect key={b.left} x={b.left} y={0} width={b.width} height={H} />)}</clipPath>
           </defs>
-          {row.shape === "band" && <rect className="band" x={bad.left} y={TOP} width={badWidth} height={FLOOR - TOP} />}
+          {row.shape === "band" && bad.map((b) => <rect key={b.left} className="band" x={b.left} y={TOP} width={b.width} height={FLOOR - TOP} />)}
           <path className="ln" d={line} />
           <g clipPath={`url(#${clip})`}>
             {row.shape === "curve" && <path className="under" d={`${line}L${lastX(line)},${FLOOR}L${firstX(line)},${FLOOR}Z`} />}

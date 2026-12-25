@@ -20619,10 +20619,21 @@ components:
           type: string
         name:
           type: string
+    SpreadSpan:
+      type: object
+      additionalProperties: false
+      required: [from, to]
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+          nullable: true
+          description: 还没好的为 null
     SpreadRow:
       type: object
       additionalProperties: false
-      required: [lane, name, type, role, shape, metric, values, peak, usual, from, to, lateSeconds, replicas, failures, peakErrorPct, incidentId]
+      required: [lane, name, type, role, shape, metric, values, peak, usual, from, to, bad, lateSeconds, replicas, failures, peakErrorPct, incidentId]
       properties:
         lane:
           type: string
@@ -20660,6 +20671,11 @@ components:
           type: string
           nullable: true
           description: 还没好的为 null
+        bad:
+          type: array
+          description: 起止之间坏着的各段，中间回到平时好一阵的分开；至少一段
+          items:
+            $ref: '#/components/schemas/SpreadSpan'
         lateSeconds:
           type: integer
           format: int64

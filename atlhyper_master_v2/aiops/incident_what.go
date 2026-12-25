@@ -150,7 +150,8 @@ func WhatOf(h *Happened) *IncidentWhat {
 	return w
 }
 
-// WhatFromEvidence 没有存下「出了什么事」的旧事件：按证据写是哪一类问题，「持续变差」的带上当时的数
+// WhatFromEvidence 没有存下「出了什么事」的旧事件：按证据写是哪一类问题，「持续变差」的带上当时的数。
+// 证据里的数一直记到恢复之后，已经回到平时以内的不算当时的数，不写
 func WhatFromEvidence(headline *IncidentHeadline, evidence []IncidentEvidence, startedAt time.Time) *IncidentWhat {
 	if headline == nil {
 		return nil
@@ -163,7 +164,28 @@ func WhatFromEvidence(headline *IncidentHeadline, evidence []IncidentEvidence, s
 			break
 		}
 	}
-	return WhatOf(&Happened{At: at, Problem: p})
+	w := WhatOf(&Happened{At: at, Problem: p})
+	if w.Signal == SignalAlertCondition && w.Reason == reasonProbeFailures {
+		w.Kind = WhatUnreachable
+	}
+	if w.Number.backToUsual() {
+		w.Number.Now = nil
+	}
+	return w
+}
+
+// backToUsual 这个数已经在平时以内，说不了坏的时候怎样
+func (n *WhatNumber) backToUsual() bool {
+	if n == nil || n.Now == nil || n.Usual == nil {
+		return false
+	}
+	switch {
+	case n.Bound == UsualLeast:
+		return *n.Now >= *n.Usual
+	case n.Unit == UsualPerMinute || n.Unit == UsualPerSecond: // 请求量少了、多了都算，单看大小说不了
+		return false
+	}
+	return *n.Now <= *n.Usual
 }
 
 // saysMemoryKill 出的事是不是容器内存撑满被终止
@@ -174,6 +196,9 @@ func (h *Happened) saysMemoryKill() bool { return SaysMemoryKill(h.MemoryKill, h
 func SaysMemoryKill(kill *MemoryKill, p *IncidentProblem, raised bool) bool {
 	return kill != nil && kill.Container != "" && (raised || p == nil || p.Reason == ReasonOOMKilled)
 }
+
+// reasonProbeFailures 从外面连续打不开的证据写的指标键
+const reasonProbeFailures = "probe.consecutive_failures"
 
 // detectorCertExpiring 与 model.DetectorCertExpiring 同一个值（model 引用本包，这里引不了它）
 const detectorCertExpiring = "cert_expiring"

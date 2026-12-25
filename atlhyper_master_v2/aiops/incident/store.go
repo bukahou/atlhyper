@@ -77,7 +77,7 @@ func (s *Store) GetIncident(ctx context.Context, incidentID string) (*aiops.Inci
 	detail.Evidence = BuildEvidence(signals)
 	detail.Headline = BuildHeadline(detail.Evidence, len(detail.Entities))
 	if detail.What == nil {
-		detail.What = aiops.WhatFromEvidence(detail.Headline, detail.Evidence, detail.StartedAt)
+		detail.What = fromEvidence(detail.Headline, detail.Evidence, detail.StartedAt, detail.Detector)
 	}
 	detail.EvidenceStatus = BuildEvidenceStatus(detail.Evidence, detail.Timeline)
 	detail.TimelineView = BuildTimelineView(detail.Timeline)

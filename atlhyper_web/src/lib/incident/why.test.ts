@@ -30,7 +30,7 @@ describe("为什么", () => {
   });
 });
 
-const row = (over: Partial<SpreadRow>): SpreadRow => ({ lane: "l", name: "web", type: "service", role: "source", shape: "band", metric: null, values: [], peak: null, usual: null, from: "2026-01-08T03:00:00Z", to: "2026-01-08T03:06:00Z", lateSeconds: null, replicas: null, failures: 0, peakErrorPct: null, incidentId: "", ...over });
+const row = (over: Partial<SpreadRow>): SpreadRow => ({ lane: "l", name: "web", type: "service", role: "source", shape: "band", metric: null, values: [], peak: null, usual: null, from: "2026-01-08T03:00:00Z", to: "2026-01-08T03:06:00Z", bad: [], lateSeconds: null, replicas: null, failures: 0, peakErrorPct: null, incidentId: "", ...over });
 const texts = { copy: g.spread, metrics: zh.ui.incidents.chain.metric as Record<string, string>, types: zh.ui.incidents.subjectType, units: zh.ui.services.units, delay: zh.ui.incidents.chain.delay };
 const now = new Date("2026-01-08T04:00:00Z");
 const at = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };

@@ -91,7 +91,7 @@ func (r HappenedRecord) Seen(h *Happened) (HappenedRecord, bool) {
 	}
 	now := *h // 入口背后、内存被终止这几样只在变化时补：沿用
 	now.MemoryKill, now.Behind, now.Raised = r.Latest.MemoryKill, r.Latest.Behind, r.Latest.Raised
-	if !r.Latest.sameKind(&now) {
+	if !r.Latest.sameKind(&now) || WhatOf(&now).Number.backToUsual() { // 这一刻回到了平时、事件还没好：留着坏的那一次的数
 		return r, false
 	}
 	heavier := now.worseThan(r.Worst)

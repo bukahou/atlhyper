@@ -103,3 +103,36 @@ func TestSpread_ReplicasNotMemory(t *testing.T) {
 		t.Errorf("查过的 %+v、没有单独检查的 %+v", s.Checked, s.Unchecked)
 	}
 }
+
+// 冲高两次、中间好了一阵：分成两段，中间不算坏；只隔一两格的不分开
+func TestSpread_ApartWhenItRecovered(t *testing.T) {
+	detail := &aiops.IncidentDetail{Incident: aiops.Incident{State: aiops.StateStable, StartedAt: spreadStart, CreatedAt: spreadStart, DurationS: 25 * 60, What: &aiops.IncidentWhat{Kind: aiops.WhatSlow}}}
+	c := spreadChain(40, serviceLane("user", model.ChainRoleRoot, model.ChainHealthProblem, curve(40, 45, 8, 900, 45, 45, 800, 45, 45, 45, 45, 1100, 1000)))
+	WithSpread(c, detail, SpreadFacts{Now: spreadStart.Add(time.Hour)})
+	r := c.Spread.Rows[0]
+	if len(r.Bad) != 2 || r.Bad[0].From != at(0) || *r.Bad[0].To != at(4) || r.Bad[1].From != at(8) || *r.Bad[1].To != at(10) {
+		t.Fatalf("%+v", r.Bad)
+	}
+	if r.From != at(0) || *r.To != at(10) {
+		t.Errorf("起止是头一段的起、最后一段的止：%s %s", r.From, *r.To)
+	}
+}
+
+// 入口自己报错、从外面也打不开的是同一个网址：两行都是源头，不写成自己带坏自己
+func TestSpread_SameSiteIsNotDragged(t *testing.T) {
+	entry := serviceLane("shop.example.com", model.ChainRoleRoot, model.ChainHealthProblem, curve(20, 0, 8, 100, 100))
+	entry.Type, entry.Entity.Host, entry.Metric = "ingress", "shop.example.com", &model.ChainMetric{Key: model.ChainMetricIngressErrorRate, Unit: "percent"}
+	outside := func(host string) model.ChainLane {
+		return model.ChainLane{Key: "lane-out-" + host, Type: "external", Entity: model.ChainEntity{Kind: "external", Host: host}, Role: model.ChainRolePropagated, Health: model.ChainHealthProblem, ProbeFailures: 3}
+	}
+	detail := &aiops.IncidentDetail{Incident: aiops.Incident{State: aiops.StateStable, StartedAt: spreadStart, CreatedAt: spreadStart, DurationS: 120, What: &aiops.IncidentWhat{Kind: aiops.WhatUnreachable}}}
+	c := spreadChain(20, entry, outside("shop.example.com"), outside("web.example.com"))
+	WithSpread(c, detail, SpreadFacts{Now: spreadStart.Add(time.Hour)})
+	roles := map[string]string{}
+	for _, r := range c.Spread.Rows {
+		roles[r.Type+" "+r.Name] = r.Role
+	}
+	if roles["external shop.example.com"] != model.SpreadSource || roles["external web.example.com"] != model.SpreadDragged || roles["ingress shop.example.com"] != model.SpreadSource {
+		t.Errorf("%v", roles)
+	}
+}

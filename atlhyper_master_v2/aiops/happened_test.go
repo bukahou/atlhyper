@@ -59,3 +59,34 @@ func TestHappenedRecord_MemoryKillStays(t *testing.T) {
 		t.Fatalf("%+v", w)
 	}
 }
+
+// 事件还没好、数却回到了平时以内的那几分钟：标题留着坏的那一次的数，不写成「变慢：44 毫秒，平时最多 64 毫秒」
+func TestHappenedRecord_BackToUsualKeepsTheBadNumber(t *testing.T) {
+	at := time.Date(2026, 1, 8, 4, 0, 0, 0, time.UTC)
+	r := HappenedRecord{}.Changed(failing(at, 12, 3))
+	r, changed := r.Seen(failing(at.Add(time.Minute), 0.1, 3))
+	if changed || *WhatOf(r.Latest).Number.Now != 12 {
+		t.Fatalf("%+v", WhatOf(r.Latest).Number)
+	}
+}
+
+func TestWhatNumber_BackToUsual(t *testing.T) {
+	number := func(unit UsualUnit, bound string, now, usual float64) *WhatNumber {
+		return &WhatNumber{Unit: unit, Bound: bound, Now: &now, Usual: &usual}
+	}
+	for name, c := range map[string]struct {
+		n    *WhatNumber
+		want bool
+	}{
+		"延迟在平时最多以内": {number(UsualMs, UsualMost, 57, 64), true},
+		"延迟还高":      {number(UsualMs, UsualMost, 400, 64), false},
+		"请求量回来了":    {number(UsualPerMinute, UsualLeast, 60, 50), true},
+		"请求量还少":     {number(UsualPerMinute, UsualLeast, 5, 50), false},
+		"每秒请求数多少都算": {number(UsualPerSecond, UsualAbout, 1, 9), false},
+		"没有数":       {nil, false},
+	} {
+		if got := c.n.backToUsual(); got != c.want {
+			t.Errorf("%s：%v", name, got)
+		}
+	}
+}
