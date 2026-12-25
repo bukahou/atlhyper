@@ -6,8 +6,8 @@
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { evidenceTone, signalReasonText, fillTemplate } from "@/lib/incident/view-format";
-import { worseText } from "@/lib/incident/worse-than-usual";
+import { evidenceTone, saysNotReady, signalLabel, signalReasonText, fillTemplate } from "@/lib/incident/view-format";
+import { worseOperationText, worseText } from "@/lib/incident/worse-than-usual";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
@@ -28,7 +28,7 @@ export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
   const reasonTexts = useReasonTexts();
   const total = detail.members.length;
   return (
-    <Fold id={EVIDENCE_ANCHOR} title={d.evidenceTitle} aside={<span>{detail.evidence.map((e) => d.signalName[e.signal] ?? e.signal).join(" · ")}</span>}>
+    <Fold id={EVIDENCE_ANCHOR} title={d.evidenceTitle} aside={<span>{detail.evidence.map((e) => signalLabel(e.signal, e.reason, d.signalName)).join(" · ")}</span>}>
       {detail.evidence.length === 0 ? (
         <Empty>{detail.evidenceStatus === "not_recorded" ? d.evidenceLegacy : d.evidenceNone}</Empty>
       ) : (
@@ -38,8 +38,8 @@ export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
             <div key={`${e.signal}-${e.reason}-${i}`} className="inc">
               <Dot tone={TONE[evidenceTone(e.signal)] ?? ""} />
               <b>
-                {d.signalName[e.signal] ?? e.signal}
-                {reason && (
+                {signalLabel(e.signal, e.reason, d.signalName)}
+                {reason && !saysNotReady(e.signal, e.reason) && (
                   // 原因码写成了话时悬停看原值；照原值显示的（没列到的原因）用等宽
                   <span className={reason === e.reason ? "mono" : undefined} title={translated(e.signal) && reason !== e.reason ? e.reason : undefined}>
                     {" · "}
@@ -52,6 +52,7 @@ export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
                 {fillTemplate(d.evidenceLastSeen, { time: shortDateTime(e.lastSeen, now) })} · × {e.hits}
               </span>
               {e.usual && <span>{worseText(e.usual, d.worse, t.ui.services.units, shortDateTime(e.usual.since, now))}</span>}
+              {e.usual?.operation && <span>{worseOperationText(e.usual, d.worse, t.ui.services.units)}</span>}
               {/* K8s 事件按消息分行：写出最近一次的消息，长的截断、悬停看全文 */}
               {e.signal === "k8s_event" && e.detail && (
                 <span className="clip mono" title={e.detail}>
