@@ -81,6 +81,8 @@ func (t *Tracker) Observe(clusterID string, snap *cluster.ClusterSnapshot, subje
 		if s.seen != c.round {
 			delete(c.series, key)
 			c.end(key, aiops.MemoryRestarted, now)
+		} else if cell-s.lastCell() > int64(MinRise/Cell) {
+			c.end(key, aiops.MemoryNoData, now)
 		}
 	}
 	c.forget(now)

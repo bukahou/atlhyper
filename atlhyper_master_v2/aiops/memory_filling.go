@@ -19,6 +19,7 @@ const (
 	MemorySlower        = "slower"       // 还在涨，但慢了很多，一两天里到不了
 	MemoryRestarted     = "restarted"    // 重启了、换了新的 Pod 或 Pod 没了：从头看起
 	MemoryLimitRaised   = "limit_raised" // 上限调高了
+	MemoryNoData        = "no_data"      // 一直没有内存的读数（metrics-server 停了等），看不出还在不在涨
 	MemoryKilled        = "killed"       // 真的到了上限被系统终止（同一起里由「容器出问题」接着）
 )
 
@@ -127,7 +128,7 @@ func fullWords(c *wording.Copy, from, to time.Time) string {
 // WordsIn 恢复时说的一句：是哪一种
 func (e MemoryEnd) WordsIn(c *wording.Copy) string {
 	t := &c.Memory
-	sentence := map[string]string{MemoryStoppedRising: t.Stopped, MemorySlower: t.Slower, MemoryLimitRaised: t.LimitRaised}[e.Reason]
+	sentence := map[string]string{MemoryStoppedRising: t.Stopped, MemorySlower: t.Slower, MemoryLimitRaised: t.LimitRaised, MemoryNoData: t.NoData}[e.Reason]
 	if sentence == "" {
 		sentence = t.Restarted
 	}

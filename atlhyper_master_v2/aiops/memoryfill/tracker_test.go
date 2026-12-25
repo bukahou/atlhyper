@@ -46,6 +46,11 @@ func TestTracker_Ends(t *testing.T) {
 		"涨得慢多了": {func(at time.Time) []cluster.Pod {
 			return []cluster.Pod{testPod("db-0", held+0.001*at.Sub(testStart.Add(said)).Hours(), 1)}
 		}, 4 * time.Hour, aiops.MemoryEnd{Reason: aiops.MemoryStoppedRising, OldLimitBytes: testLimit, LimitBytes: testLimit}},
+		"一直没有读数": {func(time.Time) []cluster.Pod {
+			pod := testPod("db-0", 0.9, 1)
+			pod.Status.MemoryUsage = ""
+			return []cluster.Pod{pod}
+		}, 4 * time.Hour, aiops.MemoryEnd{Reason: aiops.MemoryNoData, OldLimitBytes: testLimit, LimitBytes: testLimit}},
 		"容器重启": {func(at time.Time) []cluster.Pod {
 			pod := testPod("db-0", 0.2, 1)
 			pod.Containers[0].RestartCount, pod.Containers[0].LastTerminationReason, pod.Containers[0].LastTerminationTime = 1, "Error", testStart.Add(said).Format(time.RFC3339)

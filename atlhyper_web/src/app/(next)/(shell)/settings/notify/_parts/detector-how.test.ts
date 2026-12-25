@@ -37,6 +37,15 @@ describe("detectorHow", () => {
     expect(zh).toContain("错误率至少 1.2 个百分点");
   });
 
+  it("内存快到上限：门槛都取自后端参数，三种语言都填满", () => {
+    const params = { memoryAheadSeconds: 86400, memoryRiseSeconds: 10800, memoryNearPercent: 71, memoryNewPercent: 86, memoryKnownDays: 3, memoryLongRisePercent: 66, memoryUsualDays: 8 };
+    for (const copy of [uiZh.notify, uiJa.notify, uiEn.notify]) {
+      const text = detectorHow({ key: "memory_filling", enabled: true, opens: "incident", params }, copy);
+      for (const n of ["71%", "86%", "66%", "8", "3"]) expect(text).toContain(n);
+      expect(text).not.toMatch(/[{}]/);
+    }
+  });
+
   it("持续变差：差多少、持续多久都取自后端参数", () => {
     const d: Detector = {
       key: "sustained",
