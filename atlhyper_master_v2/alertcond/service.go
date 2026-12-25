@@ -21,7 +21,7 @@ var log = logger.Module("AlertCond")
 type Service struct {
 	repo    database.AlertConditionRepository
 	sink    IncidentSink
-	emptied EmptiedEntries // nil = 不知道有没有缩到 0 的
+	entries EntryVerdicts // nil = 不知道入口后面的服务怎么样
 	snaps   SnapshotReader
 	now     func() time.Time
 
@@ -51,8 +51,8 @@ type Service struct {
 // NewConditionService 创建告警条件服务；Start 之后才判断
 func NewConditionService(repo database.AlertConditionRepository, sink IncidentSink, snaps SnapshotReader) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
-	emptied, _ := sink.(EmptiedEntries)
-	return &Service{repo: repo, emptied: emptied, sink: sink, snaps: snaps, now: time.Now, states: map[string]*condState{}, ctx: ctx, cancel: cancel}
+	entries, _ := sink.(EntryVerdicts)
+	return &Service{repo: repo, entries: entries, sink: sink, snaps: snaps, now: time.Now, states: map[string]*condState{}, ctx: ctx, cancel: cancel}
 }
 
 // List 见 Conditions

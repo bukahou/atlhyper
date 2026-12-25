@@ -97,24 +97,6 @@ func (b *behindServices) emptied(clusterID, service string, now time.Time) bool 
 	return one != nil && !one.emptiedAt.IsZero() && now.Sub(one.emptiedAt) <= refillsWithin
 }
 
-// EntryEmptied 这个对外入口后面的服务全被人缩到了 0（或刚开回来）：从外面打不开是应该的。满足 alertcond.EmptiedEntries
-func (e *engine) EntryEmptied(clusterID, ingressKey string) bool {
-	graph, backed := e.corr.GetGraph(clusterID), false
-	if graph == nil { // 一份快照都还没收到
-		return false
-	}
-	for _, edge := range graph.Edges {
-		if edge.Type != "routes_to" || edge.From != ingressKey {
-			continue
-		}
-		if !e.behind.emptied(clusterID, edge.To, e.clockNow()) {
-			return false
-		}
-		backed = true
-	}
-	return backed
-}
-
 // withoutPods 背后的工作负载要几个副本、却一个 Pod 都没有的服务（工作负载自己另开一起，见 no_pods.go）；人停掉的不在内
 func (b *behindServices) withoutPods(clusterID string, stopped map[string]bool, subjects map[string]string) map[string]bool {
 	owning := map[string]bool{} // 有 Pod 的主体
