@@ -10909,7 +10909,7 @@ components:
               enum: [pending, success, failed, abandoned, no-receiver]
             errorKind:
               type: string
-              enum: ["", timeout, unreachable, rejected, auth, config, other, receiver_deleted, receiver_disabled, render_failed, not_routed, below_min_severity, silenced, source_disabled, resolved_disabled, outdated]
+              enum: ["", timeout, unreachable, rejected, auth, config, other, receiver_deleted, receiver_disabled, render_failed, not_routed, below_min_severity, silenced, source_disabled, resolved_disabled, outdated, plan_settled]
     NotifyDeliveryList:
       type: object
       additionalProperties: false
@@ -10985,7 +10985,7 @@ components:
         kind:
           type: string
           description: 对应的变化；repeat = 重复提醒；reoccurring = 恢复后不久又触发（这一轮反复的第 2 次起，至多每隔一段发一条）；其余是事件处理过程中的说明
-          enum: [firing, escalated, recurred, flapping, resolved, repeat, reoccurring, owner_claimed, owner_handed_off, owner_released, plan_auto_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, plan_rollback_not_recovered, plan_rollback_unjudged]
+          enum: [firing, escalated, recurred, flapping, resolved, repeat, reoccurring, owner_claimed, owner_handed_off, owner_released, plan_auto_executed, plan_waiting, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, plan_rollback_not_recovered, plan_rollback_unjudged]
         status:
           type: string
           enum: [pending, success, failed, abandoned, no-receiver]
@@ -10997,7 +10997,7 @@ components:
         errorKind:
           type: string
           description: 失败的类别，页面按它写成话；没有失败为空串
-          enum: ["", timeout, unreachable, rejected, auth, config, other, receiver_deleted, receiver_disabled, render_failed, not_routed, below_min_severity, silenced, source_disabled, resolved_disabled, outdated]
+          enum: ["", timeout, unreachable, rejected, auth, config, other, receiver_deleted, receiver_disabled, render_failed, not_routed, below_min_severity, silenced, source_disabled, resolved_disabled, outdated, plan_settled]
         incidentId:
           type: string
           description: 对应的事件；不是事件的告警为空串
@@ -16455,8 +16455,8 @@ components:
           description: 只有 CPU 用（取 targets 的 cpuSeconds 之一），其余为 0
     DetectorKey:
       type: string
-      enum: [baseline, sustained, container, memory_filling, rollout_stuck, job_failed, agent_offline, telemetry_gap, platform_health, probe_unreachable, cert_expiring]
-      description: baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期
+      enum: [baseline, sustained, container, memory_filling, rollout_stuck, job_failed, agent_offline, telemetry_gap, platform_health, probe_unreachable, cert_expiring, plan_waiting]
+      description: baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期；plan_waiting 方案等你批准（不是检测，是一样能关的通知：建好了方案、要人批准才能动手时说一声）
     DetectorParams:
       type: object
       additionalProperties: false

@@ -112,11 +112,17 @@ func (f *fakeAudit) Create(_ context.Context, l *database.AuditLog) error {
 type activityLog struct {
 	mu   sync.Mutex
 	list []aiops.IncidentActivity
+	// waiting 「有方案在等人批准」的几次，与别的分开记
+	waiting []aiops.IncidentActivity
 }
 
 func (l *activityLog) add(a aiops.IncidentActivity) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if a.Kind == aiops.ActivityPlanWaiting {
+		l.waiting = append(l.waiting, a)
+		return
+	}
 	l.list = append(l.list, a)
 }
 

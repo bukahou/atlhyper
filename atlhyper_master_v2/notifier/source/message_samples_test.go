@@ -1,6 +1,7 @@
 package source
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -142,7 +143,39 @@ func messageSamples(at time.Time) []sample {
 		}))},
 		{name: "转交", notice: &handed},
 		{name: "方案失败", notice: &plan},
+		{name: "有一个方案等你批准", notice: waitingNotice(at, &open, 1)},
+		{name: "有几个方案等你批准", notice: waitingNotice(at, &open, 6)},
 	}
+}
+
+// waitingNotice 调查 about 那一起时给出的前 n 份方案在等批准：六种改动各一份
+func waitingNotice(at time.Time, about *alert.Alert, n int) *alert.Notice {
+	deployment := model.PlanTarget{Kind: "Deployment", Namespace: "shop", Name: "checkout"}
+	replicas := int32(4)
+	changes := []model.PlanChange{
+		{Kind: model.ChangeRollbackImage, Target: deployment, Container: "app", Image: "registry.example.com/shop/checkout:1.4.1"},
+		{Kind: model.ChangeScale, Target: deployment, Replicas: &replicas},
+		{Kind: model.ChangeUpdateImage, Target: deployment, Container: "app", Image: "mirror.example.com/shop/checkout:1.4.3"},
+		{Kind: model.ChangeRestart, Target: model.PlanTarget{Kind: "Deployment", Namespace: "shop", Name: "cart"}},
+		{Kind: model.ChangeSetResources, Target: deployment, Container: "app", Requests: map[string]string{"cpu": "200m"}, Limits: map[string]string{"memory": "1Gi"}},
+		{Kind: model.ChangeCaptureProfile, Target: deployment, Service: "checkout"},
+	}
+	activity := aiops.IncidentActivity{Kind: aiops.ActivityPlanWaiting, IncidentID: "inc-1", At: at}
+	for i, change := range changes[:n] {
+		raw, _ := json.Marshal(change)
+		w := aiops.WaitingPlan{ID: fmt.Sprintf("plan-%d", i), IncidentID: "inc-1", ForIncident: "inc-1", Title: "checkout", Target: change.EntityKey(), Kind: change.Kind, Change: string(raw),
+			Superseded: change.Kind != model.ChangeCaptureProfile}
+		if change.Kind == model.ChangeCaptureProfile {
+			w.Title = ""
+		}
+		if change.Kind == model.ChangeUpdateImage {
+			w.Repository = &aiops.PlanRepository{From: "registry.example.com/shop/checkout", To: "mirror.example.com/shop/checkout"}
+		}
+		activity.Waiting = append(activity.Waiting, w)
+	}
+	notice := ActivityNotice(activity)
+	notice.ClusterID, notice.Subject, notice.About = "prod", "shop/deployment/checkout", map[string]*alert.Alert{"inc-1": about}
+	return &notice
 }
 
 // 常见的几种通知，中日英各写一遍：与存着的样子逐字相同（改了文案用 -update-samples 重写，看过差别再提交）；

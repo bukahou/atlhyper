@@ -209,6 +209,7 @@ var english = Copy{
 			ProbeFailures: "Failures in a row", ProbeError: "Latest failure", CertDaysLeft: "Days left on the certificate", CertNotAfter: "Certificate expires",
 			GroupTargets: "Objects in the group", StartedAt: "Started", Impact: "Impact", ImpactOutcome: "Affected objects",
 			Note: "Note", Plan: "Plan", PlanTarget: "Plan target", At: "Time",
+			PlanDoes: "What it changes", PlanFor: "What it’s for", PlanUntil: "Lapses",
 		},
 		Omitted:   "{n} more not listed",
 		LinkLabel: "Incident details",
@@ -244,7 +245,7 @@ var english = Copy{
 	},
 	Notice: NoticeCopy{
 		Kinds: map[string]string{
-			"owner_claimed": "Taken", "owner_handed_off": "Handed off", "owner_released": "Released", "plan_auto_executed": "Plan ran automatically",
+			"owner_claimed": "Taken", "owner_handed_off": "Handed off", "owner_released": "Released", "plan_auto_executed": "Plan ran automatically", "plan_waiting": "Plan waiting for approval",
 			"plan_succeeded": "Plan met the criteria", "plan_failed": "Plan failed", "plan_rolled_back": "Plan reverted", "plan_rollback_failed": "Plan revert failed",
 			"plan_rollback_not_recovered": "Plan reverted, not recovered", "plan_rollback_unjudged": "Plan reverted, recovery unknown",
 		},
@@ -258,6 +259,8 @@ var english = Copy{
 		Claimed:   "{actor} took this incident",
 		HandedOff: "{actor} handed this incident off to {to}",
 		Released:  "{actor} released this incident. It has no owner now",
+
+		Waiting: enPlanWaiting,
 
 		PlanAuto:        "AtlHyper ran plan {plan} on its own, as the allowlist permits. It will check the criteria after the watch period",
 		PlanAutoCapture: "AtlHyper ran plan {plan} on its own, as the allowlist permits (read-only, nothing is changed)",

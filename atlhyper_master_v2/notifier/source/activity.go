@@ -33,5 +33,5 @@ func ActivityNotice(activity aiops.IncidentActivity) alert.Notice {
 			put(alert.NoticeDetailTakenOverBy, by.By)
 		}
 	}
-	return alert.Notice{Kind: activity.Kind, IncidentID: activity.IncidentID, Details: details, CreatedAt: activity.At}
+	return alert.Notice{Kind: activity.Kind, IncidentID: activity.IncidentID, Details: details, CreatedAt: activity.At, Waiting: activity.Waiting}
 }

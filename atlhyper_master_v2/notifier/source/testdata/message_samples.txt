@@ -264,6 +264,44 @@
 
 事件详情: https://atlhyper.example.com/incidents/inc-1
 
+=== zh · 有一个方案等你批准 ===
+[prod] 有一个方案等你批准：把 Deployment shop/checkout 回到上一次的镜像（原因：容器反复被终止）
+
+变化: 方案等你批准
+方案: checkout
+要改什么: 把 Deployment shop/checkout 的 app 回到上一次的镜像 registry.example.com/shop/checkout:1.4.1
+为了哪件事: Deployment shop/checkout · 容器反复被终止，2 个副本断了 1 个，剩下的还在接请求
+多久作废: 这起事件关闭时还没批，或者又查出了新的结论，就作废；没有别的期限
+
+事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== zh · 有几个方案等你批准 ===
+[prod] 有 6 个方案等你批准：把 Deployment shop/checkout 回到上一次的镜像（原因：容器反复被终止）；另有 5 个
+
+- 把 Deployment shop/checkout 回到上一次的镜像（原因：容器反复被终止）
+  方案: checkout · 要改什么: 把 Deployment shop/checkout 的 app 回到上一次的镜像 registry.example.com/shop/checkout:1.4.1 · 多久作废: 这起事件关闭时还没批，或者又查出了新的结论，就作废；没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- 把 Deployment shop/checkout 的副本数改成 4（原因：容器反复被终止）
+  方案: checkout · 要改什么: 把 Deployment shop/checkout 的副本数改成 4 · 多久作废: 这起事件关闭时还没批，或者又查出了新的结论，就作废；没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- 给 Deployment shop/checkout 换镜像（原因：容器反复被终止）
+  方案: checkout · 要改什么: 把 Deployment shop/checkout 的 app 换成镜像 mirror.example.com/shop/checkout:1.4.3；镜像仓库也换了：registry.example.com/shop/checkout → mirror.example.com/shop/checkout · 多久作废: 这起事件关闭时还没批，或者又查出了新的结论，就作废；没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- 滚动重启 Deployment shop/cart（原因：Deployment shop/checkout · 容器反复被终止）
+  方案: checkout · 要改什么: 滚动重启 Deployment shop/cart · 多久作废: 这起事件关闭时还没批，或者又查出了新的结论，就作废；没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- 把 Deployment shop/checkout 的请求 CPU 改成 200m、上限内存改成 1Gi（原因：容器反复被终止）
+  方案: checkout · 要改什么: 把 Deployment shop/checkout 的 app 的请求 CPU 改成 200m、上限内存改成 1Gi · 多久作废: 这起事件关闭时还没批，或者又查出了新的结论，就作废；没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- 抓一次 checkout 的剖析（只读）（原因：Deployment shop/checkout · 容器反复被终止）
+  要改什么: 抓一次 checkout 的剖析（只读，不改任何东西） · 多久作废: 这起事件关闭时还没批就作废，没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
 === ja · 触发 ===
 [prod] 高 · Deployment shop/checkout · コンテナ：強制終了の繰り返し。レプリカ 2 件のうち 1 件が停止、残りはリクエストを受けています
 
@@ -530,6 +568,44 @@
 
 インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
 
+=== ja · 有一个方案等你批准 ===
+[prod] 承認待ちのプランが 1 件あります：Deployment shop/checkout を前回のイメージに戻す（理由：コンテナ：強制終了の繰り返し）
+
+変化: プランの承認待ち
+プラン: checkout
+変更内容: Deployment shop/checkout の app を前回のイメージ registry.example.com/shop/checkout:1.4.1 に戻す
+きっかけ: Deployment shop/checkout · コンテナ：強制終了の繰り返し。レプリカ 2 件のうち 1 件が停止、残りはリクエストを受けています
+有効期限: 承認されないままこのインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== ja · 有几个方案等你批准 ===
+[prod] 承認待ちのプランが 6 件あります：Deployment shop/checkout を前回のイメージに戻す（理由：コンテナ：強制終了の繰り返し）。ほか 5 件
+
+- Deployment shop/checkout を前回のイメージに戻す（理由：コンテナ：強制終了の繰り返し）
+  プラン: checkout · 変更内容: Deployment shop/checkout の app を前回のイメージ registry.example.com/shop/checkout:1.4.1 に戻す · 有効期限: 承認されないままこのインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- Deployment shop/checkout のレプリカ数を 4 にする（理由：コンテナ：強制終了の繰り返し）
+  プラン: checkout · 変更内容: Deployment shop/checkout のレプリカ数を 4 にする · 有効期限: 承認されないままこのインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- Deployment shop/checkout のイメージを替える（理由：コンテナ：強制終了の繰り返し）
+  プラン: checkout · 変更内容: Deployment shop/checkout の app をイメージ mirror.example.com/shop/checkout:1.4.3 に替える。イメージのリポジトリも変わっています：registry.example.com/shop/checkout → mirror.example.com/shop/checkout · 有効期限: 承認されないままこのインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- Deployment shop/cart をローリング再起動する（理由：Deployment shop/checkout · コンテナ：強制終了の繰り返し）
+  プラン: checkout · 変更内容: Deployment shop/cart をローリング再起動する · 有効期限: 承認されないままこのインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- Deployment shop/checkout のCPU 要求を 200m に、メモリ上限を 1Gi にする（理由：コンテナ：強制終了の繰り返し）
+  プラン: checkout · 変更内容: Deployment shop/checkout の app のCPU 要求を 200m に、メモリ上限を 1Gi にする · 有効期限: 承認されないままこのインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- checkout のプロファイルを 1 回取得する（読み取りのみ）（理由：Deployment shop/checkout · コンテナ：強制終了の繰り返し）
+  変更内容: checkout のプロファイルを 1 回取得する（読み取りのみ、変更なし） · 有効期限: 承認されないままこのインシデントがクローズすると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
 === en · 触发 ===
 [prod] High · Deployment shop/checkout · Container keeps crashing; 1 of 2 replicas down, the rest still serve requests
 
@@ -795,4 +871,42 @@ Plan target: Deployment shop/checkout
 Time: 2026-12-24 03:30:00 UTC
 
 Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 有一个方案等你批准 ===
+[prod] A plan is waiting for your approval: roll back Deployment shop/checkout to its previous image (because: Container keeps crashing)
+
+Change: Plan waiting for approval
+Plan: checkout
+What it changes: roll back app in Deployment shop/checkout to the previous image registry.example.com/shop/checkout:1.4.1
+What it’s for: Deployment shop/checkout · Container keeps crashing; 1 of 2 replicas down, the rest still serve requests
+Lapses: If nobody approves it before this incident closes, or a new investigation reaches a conclusion; there is no other deadline
+
+Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== en · 有几个方案等你批准 ===
+[prod] 6 plans are waiting for your approval: roll back Deployment shop/checkout to its previous image (because: Container keeps crashing), and 5 more
+
+- roll back Deployment shop/checkout to its previous image (because: Container keeps crashing)
+  Plan: checkout · What it changes: roll back app in Deployment shop/checkout to the previous image registry.example.com/shop/checkout:1.4.1 · Lapses: If nobody approves it before this incident closes, or a new investigation reaches a conclusion; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- scale Deployment shop/checkout to 4 replicas (because: Container keeps crashing)
+  Plan: checkout · What it changes: scale Deployment shop/checkout to 4 replicas · Lapses: If nobody approves it before this incident closes, or a new investigation reaches a conclusion; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- change the image of Deployment shop/checkout (because: Container keeps crashing)
+  Plan: checkout · What it changes: change the image of app in Deployment shop/checkout to mirror.example.com/shop/checkout:1.4.3. The image repository changed too: registry.example.com/shop/checkout → mirror.example.com/shop/checkout · Lapses: If nobody approves it before this incident closes, or a new investigation reaches a conclusion; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- restart Deployment shop/cart (rolling) (because: Deployment shop/checkout · Container keeps crashing)
+  Plan: checkout · What it changes: restart Deployment shop/cart (rolling) · Lapses: If nobody approves it before this incident closes, or a new investigation reaches a conclusion; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- set CPU request to 200m, memory limit to 1Gi for Deployment shop/checkout (because: Container keeps crashing)
+  Plan: checkout · What it changes: set CPU request to 200m, memory limit to 1Gi for app in Deployment shop/checkout · Lapses: If nobody approves it before this incident closes, or a new investigation reaches a conclusion; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- capture a profile of checkout (read-only) (because: Deployment shop/checkout · Container keeps crashing)
+  What it changes: capture a profile of checkout (read-only, nothing is changed) · Lapses: If nobody approves it before this incident closes; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
 

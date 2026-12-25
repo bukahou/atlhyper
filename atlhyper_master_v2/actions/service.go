@@ -40,7 +40,7 @@ type PlanService struct {
 	// 只在本进程内存里，主控重启后没有了（重启后接手见 adopt）
 	pendingResults map[string]pendingResult
 
-	// listeners 方案有了结果、3 档自己执行时通知谁（通知模块）；只在装配时登记
+	// listeners 方案在等人批准、有了结果、3 档自己执行时通知谁（通知模块）；只在装配时登记
 	listeners []aiops.ActivityListener
 
 	// src 按事件推成功条件、期满时判服务指标要的数；只在装配时设
@@ -88,7 +88,10 @@ func (s *PlanService) publish(kind aiops.ActivityKind, incidentID, actor string,
 	if incidentID == "" {
 		return
 	}
-	activity := aiops.IncidentActivity{Kind: kind, IncidentID: incidentID, At: s.now().UTC(), Actor: actor, Plan: &plan}
+	s.tell(aiops.IncidentActivity{Kind: kind, IncidentID: incidentID, At: s.now().UTC(), Actor: actor, Plan: &plan})
+}
+
+func (s *PlanService) tell(activity aiops.IncidentActivity) {
 	for _, fn := range s.listeners {
 		fn(activity)
 	}

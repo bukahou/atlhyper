@@ -15,6 +15,7 @@ import (
 	"cmp"
 	"sort"
 	"strings"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -131,6 +132,12 @@ func (p *AlertPipeline) incidentRow(incidentID string) *database.AIOpsIncident {
 
 func isActiveIncident(row *database.AIOpsIncident) bool {
 	return row.State == string(aiops.StateWarning) || row.State == string(aiops.StateIncident)
+}
+
+// IncidentClearingReader 进行中（警告 / 事件中）的这起事件风险是否已降到清除门槛以下、正在等保持期进入恢复观察
+// （与事件页「已回落，确认中」同一个判断）；是时返回回落的时刻
+type IncidentClearingReader interface {
+	IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool)
 }
 
 // incidentClearing 进行中的事件风险是否已回落、在确认中（状态机的回落状态，与事件页「已回落，确认中」同一个判断）；没配时为假

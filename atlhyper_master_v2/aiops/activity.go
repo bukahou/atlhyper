@@ -10,6 +10,8 @@ const (
 	ActivityHandedOff ActivityKind = "owner_handed_off"   // 转交
 	ActivityReleased  ActivityKind = "owner_released"     // 放手
 	ActivityPlanAuto  ActivityKind = "plan_auto_executed" // 3 档白名单里的方案，AtlHyper 没等批准就执行了
+	// ActivityPlanWaiting 建好了方案、要人批准才能动手（Waiting）
+	ActivityPlanWaiting ActivityKind = "plan_waiting"
 	// 方案执行后的结果
 	ActivityPlanSucceeded      ActivityKind = "plan_succeeded"       // 观察期满，达标
 	ActivityPlanFailed         ActivityKind = "plan_failed"          // 下发失败，或没达标又改不回去
@@ -22,7 +24,7 @@ const (
 
 // ActivityKinds 全部种类（通知的送达记录、前端文案按它核对）
 var ActivityKinds = []ActivityKind{
-	ActivityClaimed, ActivityHandedOff, ActivityReleased, ActivityPlanAuto,
+	ActivityClaimed, ActivityHandedOff, ActivityReleased, ActivityPlanAuto, ActivityPlanWaiting,
 	ActivityPlanSucceeded, ActivityPlanFailed, ActivityPlanRolledBack, ActivityPlanRollbackFailed,
 	ActivityPlanRollbackNotRecovered, ActivityPlanRollbackUnjudged,
 }
@@ -36,6 +38,22 @@ type IncidentActivity struct {
 	To         string // 转交给谁
 	Note       string // 转交时的留言
 	Plan       *PlanActivity
+	Waiting    []WaitingPlan // 在等人批准的几份（ActivityPlanWaiting）；一次调查给的合在一起
+}
+
+// WaitingPlan 一份在等人批准的方案
+type WaitingPlan struct {
+	ID         string `json:"id"`
+	IncidentID string `json:"incidentId"` // 方案挂的事件：可能不是调查的那一起（改动的对象有自己的事件时挂那起）
+	// ForIncident 是调查哪一起时给出的（人听说的是这一起）
+	ForIncident string `json:"forIncident"`
+	Title       string `json:"title,omitempty"`
+	Target      string `json:"target"` // 改的对象（实体键）
+	Kind        string `json:"kind"`   // 改动类型（model.Change*）
+	Change      string `json:"change"` // 改动（model.PlanChange 的 JSON）
+	// Superseded 有了新的调查结论就作废（调查给的；规则提的抓剖析不会）
+	Superseded bool            `json:"superseded,omitempty"`
+	Repository *PlanRepository `json:"repository,omitempty"` // 换镜像时镜像仓库也变了
 }
 
 // PlanActivity 方案那几种的内容
@@ -54,7 +72,10 @@ type PlanActivity struct {
 }
 
 // PlanRepository 换镜像前后的镜像仓库（全名，不带标签）
-type PlanRepository struct{ From, To string }
+type PlanRepository struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
 
 // ActivityListener 订阅事件处理的每一步（通知模块）。回调只入队、立即返回
 type ActivityListener func(IncidentActivity)

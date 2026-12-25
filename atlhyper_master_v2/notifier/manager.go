@@ -46,7 +46,9 @@ type Config struct {
 	// TraceShare 各集群的链路只剩平时的几成；nil = 不看
 	TraceShare source.TraceShareReader
 	// TelemetryGapEnabled 「监控数据断了」这项自带检测此刻开没开；nil = 开着
-	TelemetryGapEnabled   func() bool
+	TelemetryGapEnabled func() bool
+	// PlanWaitingEnabled 「方案等你批准」此刻开没开；nil = 开着
+	PlanWaitingEnabled    func() bool
 	K8sEventCheckInterval time.Duration // K8s 事件轮询间隔；0 = 30 秒
 
 	// 以下两项只在测试里设置
@@ -98,6 +100,8 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 		Sender:       sender,
 		Renderer:     renderer,
 		TickInterval: cfg.PipelineTickInterval,
+
+		PlanWaitingEnabled: cfg.PlanWaitingEnabled,
 	})
 	return &Manager{
 		pipeline:  alertPipeline,

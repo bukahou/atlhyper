@@ -512,7 +512,7 @@ func NewMaster() (*Master, error) {
 	aiopsEngine.SubscribeLinks(alertMgr.OnIncidentLink)
 	aiopsEngine.SubscribeImpacts(alertMgr.OnIncidentImpacts) // 被连带的对象写进源头那条的影响范围
 	aiopsEngine.SubscribeCoGroups(alertMgr.OnIncidentCoGroup)
-	// 方案有了结果、3 档自己执行时发一条说明（跟着事件告警的路由）
+	// 方案在等人批准、有了结果、3 档自己执行时发一条说明（跟着事件告警的路由）
 	planner.SubscribeActivity(alertMgr.OnIncidentActivity)
 	log.Info("通知模块初始化完成")
 

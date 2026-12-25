@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/silence"
@@ -20,6 +21,7 @@ var stopReasonText = map[string]string{
 	errorSourceDisabled:   "这一类告警的通知已关掉",
 	errorResolvedDisabled: "恢复消息已关掉",
 	errorOutdated:         "主控停了很久才起来，这件事已经过去了",
+	errorPlanSettled:      "方案已经不在等人批准，或事件已经好了",
 }
 
 // recheckBatch 去掉批次里这个接收人不该再收到的几项，返回还有没有要发的
@@ -55,6 +57,14 @@ func (p *AlertPipeline) whyStop(item batchItem, receiverID int64, current *setti
 	a := p.routedAlert(item)
 	if a == nil {
 		return ""
+	}
+	if item.kind == alert.Kind(aiops.ActivityPlanWaiting) {
+		if !p.plansWaiting.enabled() {
+			return errorSourceDisabled
+		}
+		if !p.plansStillWaiting(item.noticeID) {
+			return errorPlanSettled
+		}
 	}
 	if !current.sourceEnabled(a.Source) {
 		return errorSourceDisabled

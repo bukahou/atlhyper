@@ -6,6 +6,7 @@ package pipeline
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -27,6 +28,10 @@ func (p *AlertPipeline) SubmitNotice(n alert.Notice) bool {
 //   - 事件告警被策略关掉、事件此刻被静默、按事件告警的路由不到严重度门槛：不发
 //   - 其余发给事件告警路由到的接收人；没有可用接收人时记一条 no-receiver
 func (p *AlertPipeline) dispatchNotice(n alert.Notice, current *settings, now time.Time) {
+	if n.Kind == aiops.ActivityPlanWaiting {
+		p.holdPlanWaiting(n, current, now) // 等分组、合成一条
+		return
+	}
 	incident, announced := p.incidentAlertOf(n.IncidentID)
 	if incident == nil || !announced {
 		return
@@ -39,28 +44,47 @@ func (p *AlertPipeline) dispatchNotice(n alert.Notice, current *settings, now ti
 		return
 	}
 
-	id, err := newNoticeID()
-	if err != nil {
-		log.Error("生成说明编号失败，本条说明未发送", "incident", n.IncidentID, "kind", n.Kind, "err", err)
-		return
+	aboutIncident(&n, incident, now)
+	if p.storeNotice(&n) {
+		p.sendNotice(n, decision.RuleID(), current, now)
 	}
-	n.ID, n.ClusterID, n.Severity, n.Title = id, incident.ClusterID, incident.Severity, incident.Title
+}
+
+// aboutIncident 从事件的告警上取下路由、送达记录与消息要用的几项
+func aboutIncident(n *alert.Notice, incident *alert.Alert, now time.Time) {
+	n.ClusterID, n.Severity, n.Title = incident.ClusterID, incident.Severity, incident.Title
 	code, params := alert.TitlePhraseOf(*incident)
-	n.TitleCode, n.TitleParams = code, alert.NoticeTitleParams(params, n)
+	n.TitleCode, n.TitleParams = code, alert.NoticeTitleParams(params, *n)
 	n.Subject = incident.Label(alert.LabelSubject)
 	if n.CreatedAt.IsZero() {
 		n.CreatedAt = now
 	}
-	// 先落库：重试与重启后接着发时从库里取内容。落不了库就不发（送达记录会指向一条不存在的说明）
-	ctx, cancel := p.storeContext()
-	err = p.repos.Notices.Create(ctx, noticeRow(&n))
-	cancel()
+}
+
+// storeNotice 给一条说明编号并落库：重试与重启后接着发时从库里取内容。落不了库就不发（送达记录会指向一条不存在的说明）
+func (p *AlertPipeline) storeNotice(n *alert.Notice) bool {
+	id, err := newNoticeID()
+	if err != nil {
+		log.Error("生成说明编号失败，本条说明未发送", "incident", n.IncidentID, "kind", n.Kind, "err", err)
+		return false
+	}
+	n.ID = id
+	row, err := noticeRow(n)
+	if err == nil {
+		ctx, cancel := p.storeContext()
+		defer cancel()
+		err = p.repos.Notices.Create(ctx, row)
+	}
 	if err != nil {
 		log.Error("说明落库失败，本条说明未发送", "incident", n.IncidentID, "kind", n.Kind, "err", err)
-		return
+		return false
 	}
+	return true
+}
 
-	receivers := routing.ReceiversForRule(current.policy, current.rules, current.receivers, decision.RuleID())
+// sendNotice 一条已经落库的说明交给这条规则的接收人：每人一个批次，写送达记录
+func (p *AlertPipeline) sendNotice(n alert.Notice, ruleID int64, current *settings, now time.Time) {
+	receivers := routing.ReceiversForRule(current.policy, current.rules, current.receivers, ruleID)
 	item := batchItem{fingerprint: alert.NoticeFingerprint(n.ID), kind: alert.Kind(n.Kind), noticeID: n.ID}
 	if len(receivers) == 0 {
 		p.recordNoticeDelivery(newBatchID(), nil, &n, database.NotifyDeliveryNoReceiver, now)
@@ -123,7 +147,11 @@ func (p *AlertPipeline) renderNotice(id, receiverType string, now time.Time) (*c
 	if row == nil {
 		return nil, "说明已不存在"
 	}
-	message, err := p.renderer.RenderNotice(receiverType, noticeFromRow(row), now)
+	n := noticeFromRow(row)
+	if n.Kind == aiops.ActivityPlanWaiting && !p.refreshPlansWaiting(n) {
+		return nil, stopReasonText[errorPlanSettled]
+	}
+	message, err := p.renderer.RenderNotice(receiverType, n, now)
 	if err != nil {
 		return nil, "render: " + err.Error()
 	}
@@ -138,18 +166,32 @@ func (b *batchState) noticeID() string {
 	return ""
 }
 
-func noticeRow(n *alert.Notice) *database.NotifyNotice {
+func noticeRow(n *alert.Notice) (*database.NotifyNotice, error) {
+	details := n.Details
+	if len(n.Waiting) > 0 {
+		raw, err := json.Marshal(n.Waiting)
+		if err != nil {
+			return nil, err
+		}
+		details = withDetail(details, alert.NoticeDetailPlansWaiting, string(raw))
+	}
 	return &database.NotifyNotice{
 		ID: n.ID, Kind: string(n.Kind), ClusterID: n.ClusterID, IncidentID: n.IncidentID, Severity: string(n.Severity),
-		Subject: n.Subject, Title: n.Title, Details: n.Details, CreatedAt: n.CreatedAt,
-	}
+		Subject: n.Subject, Title: n.Title, Details: details, CreatedAt: n.CreatedAt,
+	}, nil
 }
 
 func noticeFromRow(row *database.NotifyNotice) *alert.Notice {
-	return &alert.Notice{
+	n := &alert.Notice{
 		ID: row.ID, Kind: aiops.ActivityKind(row.Kind), IncidentID: row.IncidentID, Details: row.Details, CreatedAt: row.CreatedAt,
 		ClusterID: row.ClusterID, Severity: alert.Severity(row.Severity), Subject: row.Subject, Title: row.Title,
 	}
+	if stored := row.Details[alert.NoticeDetailPlansWaiting]; stored != "" {
+		if err := json.Unmarshal([]byte(stored), &n.Waiting); err != nil {
+			log.Error("说明里在等批准的方案读不出来", "notice", row.ID, "err", err)
+		}
+	}
+	return n
 }
 
 // newNoticeID 说明编号：n- 加 16 位随机十六进制

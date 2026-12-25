@@ -26,11 +26,29 @@ func (d *notifyNoticeDialect) SelectByID(id string) (string, []any) {
 	return "SELECT " + notifyNoticeColumns + " FROM notify_notices WHERE id = ?", []any{id}
 }
 
+// SelectUndelivered 送达记录的指纹是「notice:编号」（alert.NoticeFingerprint）
+func (d *notifyNoticeDialect) SelectUndelivered(kind string) (string, []any) {
+	return `SELECT ` + notifyNoticeColumns + ` FROM notify_notices n WHERE kind = ?
+		AND NOT EXISTS (SELECT 1 FROM notify_deliveries d WHERE d.fingerprint = 'notice:' || n.id) ORDER BY created_at, id`, []any{kind}
+}
+
+func (d *notifyNoticeDialect) DeleteByID(id string) (string, []any) {
+	return "DELETE FROM notify_notices WHERE id = ?", []any{id}
+}
+
 func (d *notifyNoticeDialect) DeleteBefore(before time.Time) (string, []any) {
 	return "DELETE FROM notify_notices WHERE created_at < ?", []any{utcStamp(before)}
 }
 
 func (d *notifyNoticeDialect) ScanRow(row *sql.Row) (*database.NotifyNotice, error) {
+	return scanNotifyNotice(row)
+}
+
+func (d *notifyNoticeDialect) ScanRows(rows *sql.Rows) (*database.NotifyNotice, error) {
+	return scanNotifyNotice(rows)
+}
+
+func scanNotifyNotice(row interface{ Scan(...any) error }) (*database.NotifyNotice, error) {
 	n := &database.NotifyNotice{}
 	var details, createdAt string
 	if err := row.Scan(&n.ID, &n.Kind, &n.ClusterID, &n.IncidentID, &n.Severity, &n.Subject, &n.Title, &details, &createdAt); err != nil {

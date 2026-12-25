@@ -15,6 +15,7 @@ export const zhNotifications: NotificationsTranslations = {
     owner_handed_off: "转交",
     owner_released: "放手",
     plan_auto_executed: "自己执行方案",
+    plan_waiting: "方案等你批准",
     plan_succeeded: "方案达标",
     plan_failed: "方案失败",
     plan_rolled_back: "方案已改回",

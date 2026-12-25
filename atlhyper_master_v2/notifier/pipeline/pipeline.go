@@ -1,6 +1,6 @@
 // atlhyper_master_v2/notifier/pipeline/pipeline.go
 // 通知管道：告警入队 → 路由 → 静默 → 抑制 → 分组 → 重复提醒 → 发送与重试 → 送达记录。
-// 说明类消息（认领、方案的结果）走旁边一条短路：跟着事件告警路由，直接成批次发出（见 notice.go）
+// 说明类消息（认领、方案的结果）走旁边一条短路：跟着事件告警路由，直接成批次发出（见 notice.go、plan_waiting.go）
 //
 // 并发模型：全部状态由一个后台协程独占，不加锁；发送在另外的协程里做，结果送回来由它记。外部只通过 Submit / SubmitDeferred 往有界队列里放东西，
 // 放不进去就丢弃并计数 —— 调用方（快照处理主路径）永远不会被通知拖住。
@@ -91,6 +91,8 @@ type Repos struct {
 	Incidents IncidentStateReader
 	// Clearing 进行中的事件风险是否已回落、在确认中（只读）：源头恢复通知里把这样的影响对象写成「已回落，确认中」；nil = 不分
 	Clearing IncidentClearingReader
+	// Plans 方案现在的状态（只读）：说「有方案等你批准」之前核对还在不在等；nil = 不核对
+	Plans PlanReader
 	// Memory 「内存快到上限」现在的几个数：再提醒时按它写，不重复一天前的；nil = 照原来的
 	Memory MemoryFillingReader
 }
@@ -98,12 +100,6 @@ type Repos struct {
 // IncidentStateReader 按事件号读事件（只用它的当前状态）；没有为 nil, nil
 type IncidentStateReader interface {
 	GetByID(ctx context.Context, id string) (*database.AIOpsIncident, error)
-}
-
-// IncidentClearingReader 进行中（警告 / 事件中）的这起事件风险是否已降到清除门槛以下、正在等保持期进入恢复观察
-// （与事件页「已回落，确认中」同一个判断）；是时返回回落的时刻
-type IncidentClearingReader interface {
-	IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool)
 }
 
 // Config 管道的依赖与参数。时钟与发送器可替换，便于测试
@@ -119,6 +115,8 @@ type Config struct {
 	TickInterval time.Duration
 	// SendConcurrency 同时在发的批次数上限；0 = 8
 	SendConcurrency int
+	// PlanWaitingEnabled 「有方案等你批准」此刻开没开；nil = 开着
+	PlanWaitingEnabled func() bool
 }
 
 // submission 队列里的一项：一条告警、一个「拿到当前策略后再产出告警」的构造函数、一条拓扑关联变化，或一条说明
@@ -160,6 +158,7 @@ type AlertPipeline struct {
 	alerts        map[string]*alertState   // 持续中的告警，以及恢复通知还没发出去的已结束告警
 	groups        map[groupKey]*groupState // 分组：同一条规则 + 同一个集群
 	batches       map[string]*batchState   // 还没有定论的批次（待发 / 等重试）
+	plansWaiting  plansWaiting             // 在等着说的「有方案等你批准」（见 plan_waiting.go）
 	batchSeq      int                      // 批次的创建序号，保证处理顺序稳定
 	sending       map[int64]bool           // 正在给哪些接收人发（各一条）
 	lastCleanupAt time.Time
@@ -218,6 +217,7 @@ func NewAlertPipeline(cfg Config) *AlertPipeline {
 		alerts:          make(map[string]*alertState),
 		groups:          make(map[groupKey]*groupState),
 		batches:         make(map[string]*batchState),
+		plansWaiting:    newPlansWaiting(cfg.PlanWaitingEnabled),
 		inhibitors:      make(map[string]linkUpdate),
 		rootImpacts:     make(map[string]map[string]string),
 		rootAffected:    make(map[string]*affectedEntry),
@@ -397,13 +397,14 @@ func (p *AlertPipeline) tick() {
 	p.releaseHeldRecoveries(now)
 	p.routePending(current, now)
 	p.flushDueGroups(current, now)
+	p.flushPlansWaiting(current, now)
 	p.sendDueBatches(current, now)
 	p.pruneIdleGroups(now)
 }
 
 // idle 没有任何告警、分组里没有待发内容、也没有待处理的批次
 func (p *AlertPipeline) idle() bool {
-	return len(p.alerts) == 0 && len(p.batches) == 0
+	return len(p.alerts) == 0 && len(p.batches) == 0 && p.plansWaiting.none()
 }
 
 // storeContext 读写库用的上下文

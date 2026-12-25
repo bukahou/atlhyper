@@ -105,6 +105,10 @@ type harness struct {
 	p      *AlertPipeline
 	// incidents 事件的当前状态（假的）：事件号 → 状态；没登记的读作不存在
 	incidents *fakeIncidents
+	// plans 方案的当前状态（假的）：编号 → 状态；没登记的读作不存在
+	plans *fakePlans
+	// planWaitingOff 「方案等你批准」的开关关着
+	planWaitingOff bool
 }
 
 // fakeIncidents 假的事件状态读取；clearing 里的事件读作风险已回落、在确认中
@@ -155,7 +159,7 @@ func newHarness(t *testing.T) *harness {
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 
-	h := &harness{t: t, db: db, clock: &fakeClock{current: testStart}, sender: &fakeSender{}, incidents: &fakeIncidents{states: map[string]string{}, clearing: map[string]bool{}}}
+	h := &harness{t: t, db: db, clock: &fakeClock{current: testStart}, sender: &fakeSender{}, incidents: &fakeIncidents{states: map[string]string{}, clearing: map[string]bool{}}, plans: &fakePlans{status: map[string]string{}}}
 	h.p = h.newPipeline()
 	return h
 }
@@ -170,13 +174,14 @@ func (h *harness) newPipeline() *AlertPipeline {
 			Policy: h.db.NotifyPolicy, Alerts: h.db.NotifyAlert, Deliveries: h.db.NotifyDelivery,
 			Receivers: h.db.NotifyReceiver, Rules: h.db.NotifyRule, Silences: h.db.NotifySilence, Notices: h.db.NotifyNotice,
 			Windows:   h.db.MaintenanceWindows,
-			Incidents: h.incidents, Clearing: h.incidents,
+			Incidents: h.incidents, Clearing: h.incidents, Plans: h.plans,
 		},
 		Sender:   h.sender,
 		Renderer: renderer,
 		Now:      h.clock.now,
 		// 测试里串行发送：假发送器按调用顺序记录消息，顺序要稳定
-		SendConcurrency: 1,
+		SendConcurrency:    1,
+		PlanWaitingEnabled: func() bool { return !h.planWaitingOff },
 	})
 }
 
