@@ -140,7 +140,7 @@ func (r *randomResult) show() string {
 		fmt.Fprintf(&b, "  %s\n", describeIncident(one, out))
 		if *traceRisks {
 			for i, step := range inc.steps {
-				fmt.Fprintf(&b, "    %s %s %s 风险 %.2f 开始于 %s\n", spanText(inc.when[i].Sub(r.truth.broke)), step.Kind, step.Severity, step.RFinal, spanText(step.EpisodeStartedAt.Sub(r.truth.broke)))
+				fmt.Fprintf(&b, "    %s %s %s 风险 %.2f 开始于 %s %s\n", spanText(inc.when[i].Sub(r.truth.broke)), step.Kind, step.Severity, step.RFinal, spanText(step.EpisodeStartedAt.Sub(r.truth.broke)), problemOf(&pastIncident{steps: inc.steps[i : i+1]}))
 			}
 		}
 	}

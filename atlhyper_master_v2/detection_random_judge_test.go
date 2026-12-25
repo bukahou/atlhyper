@@ -29,6 +29,7 @@ type randomVerdict struct {
 	unclear  map[string]int
 	// faults 安排了几件故障；obvious 其中明显的有几处
 	faults, obvious, incidents, messages int
+	idle                                 []string // 没再坏却说复发的（看细节用）
 }
 
 func (v *randomVerdict) kinds() (kinds []string) {

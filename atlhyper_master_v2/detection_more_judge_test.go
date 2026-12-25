@@ -14,6 +14,7 @@ import (
 const (
 	unclearWindow   = "在维护时段里就好了，不用告诉"
 	asideMiddleRoot = "一层层拖垮的，源头指到了中间一层"
+	asideRecurred   = "说又复发了，真相里前一刻钟都好好的"
 )
 
 var moreWrongs = []string{wrongWindowTold, wrongLeakLate, wrongAcceptedNoise, wrongAcceptedMiss, wrongGapNoisy, wrongCrossCluster, textNothing, textNumber, textObject, textNoRecover, textTwoTales, textLanguage}
@@ -66,6 +67,7 @@ func (j *randomJudge) judgeMore() {
 		return
 	}
 	j.judgeWindow()
+	j.countIdleRecurrences()
 	j.judgeRough()
 	j.judgeClusters()
 	for _, e := range j.t.events {
@@ -275,17 +277,32 @@ func moreBoard(results []*randomResult) string {
 			for _, why := range r.truth.accepting {
 				fmt.Fprintf(&b, "  %d 没认成：%s\n", r.plan.seed, why)
 			}
+			for _, one := range r.verdict.idle {
+				fmt.Fprintf(&b, "  %d 没再坏却说复发：%s\n", r.plan.seed, one)
+			}
 		}
 	}
 	return b.String()
 }
 
-// kindOf 这起事件第一次说的是什么问题
-func (inc *pastIncident) signal() string {
-	for _, step := range inc.steps {
-		if step.Kind == aiops.TransitionCreated {
-			return problemOf(inc)
+// countIdleRecurrences 服务恢复之后又说复发，而真相里它与它调用的前一刻钟都没有失败、没有慢、请求没有少：数一数，写出是哪一种信号
+func (j *randomJudge) countIdleRecurrences() {
+	for _, inc := range j.h.incidents {
+		if !strings.Contains(inc.subject, "/service/") || severityRank[inc.severityAt(j.t.ended)] < severityRank["medium"] {
+			continue
+		}
+		for i, step := range inc.steps {
+			at := inc.when[i]
+			if step.Kind != aiops.TransitionRecurred || slices.ContainsFunc(append(j.t.plan.callees(inc.name), inc.name), func(name string) bool {
+				return j.t.slight(name, at.Add(-15*time.Minute), at) || j.t.starved(name, at.Add(-15*time.Minute), at) ||
+					slices.ContainsFunc(j.t.between(name, at.Add(-15*time.Minute), at), func(s truthSample) bool { return s.slower >= 1.3 })
+			}) {
+				continue
+			}
+			j.v.unclear[asideRecurred]++
+			if *showRandom {
+				j.v.idle = append(j.v.idle, fmt.Sprintf("%s %s %s", spanText(at.Sub(j.t.broke)), inc.subject, problemOf(&pastIncident{steps: inc.steps[i : i+1]})))
+			}
 		}
 	}
-	return ""
 }
