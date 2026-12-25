@@ -143,10 +143,9 @@ const (
 	CodeTraceSlowest = "trace.slowest" // {service, operation, selfMs, pct}：自身耗时最长的一段、占整条链路的百分比
 	CodeTraceShape   = "trace.shape"   // {durationMs, spans, services}：整条链路多长、几段、经过几个服务
 	// 事件页
-	CodeIncidentsActive       = "incidents.active"         // {count, subject}：进行中几起、最早的那起的主体
-	CodeIncidentsCalm         = "incidents.calm"           // {count}：没有进行中的，最近 7 天几起（都已恢复）
-	CodeIncidentsCalmNewUsual = "incidents.calm_new_usual" // {count, accepted}：没有进行中的，最近 7 天几起，其中几起没有恢复、人认作了新的平时
-	CodeIncidentsCalmLost     = "incidents.calm_lost"      // {count, lost}：没有进行中的，最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
+	CodeIncidentsActive   = "incidents.active"    // {count, subject}：进行中几起、最早的那起的主体
+	CodeIncidentsCalm     = "incidents.calm"      // {count}：没有进行中的，最近 7 天几起（都已恢复）
+	CodeIncidentsCalmLost = "incidents.calm_lost" // {count, lost}：没有进行中的，最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
 	// CodeIncidentsCalmRecovering {count, recovering}：没有进行中的，最近 7 天几起，风险都已回落，其中几起还在恢复观察（不说「都已恢复」）
 	CodeIncidentsCalmRecovering = "incidents.calm_recovering"
 	CodeIncidentsQuietWeek      = "incidents.quiet_week" // {}：最近 7 天没有事件
@@ -174,11 +173,10 @@ const (
 	CodeBriefIncidentInvestigation = "brief.incident_investigation" // {statement}：调查定的根因（大模型写的话，只给有 ai.analyze 的人）
 	// CodeBriefIncidentInvestigationEarlier {statement, at}：调查定的根因，但这份结论早于这一轮的起点（at 为结论的时刻），这一轮还没有结论
 	CodeBriefIncidentInvestigationEarlier = "brief.incident_investigation_earlier"
-	CodeBriefIncidentsUnknown             = "brief.incidents_unknown"          // {}：读不到事件汇总，不知道有没有事件
-	CodeBriefIngressStatus                = "brief.ingress_status"             // {healthy, total, span}：按目标窗口（span，各入口不同时为 mixed）判得出的入口里几个达标
-	CodeBriefRecentIncidents              = "brief.recent_incidents"           // {count}：最近 7 天几起（都已恢复）
-	CodeBriefRecentIncidentsNewUsual      = "brief.recent_incidents_new_usual" // {count, accepted}：最近 7 天几起，其中几起没有恢复、人认作了新的平时
-	CodeBriefRecentIncidentsLost          = "brief.recent_incidents_lost"      // {count, lost}：最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
+	CodeBriefIncidentsUnknown             = "brief.incidents_unknown"     // {}：读不到事件汇总，不知道有没有事件
+	CodeBriefIngressStatus                = "brief.ingress_status"        // {healthy, total, span}：按目标窗口（span，各入口不同时为 mixed）判得出的入口里几个达标
+	CodeBriefRecentIncidents              = "brief.recent_incidents"      // {count}：最近 7 天几起（都已恢复）
+	CodeBriefRecentIncidentsLost          = "brief.recent_incidents_lost" // {count, lost}：最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
 	// CodeBriefRecentIncidentsRecovering {count, recovering}：最近 7 天几起，风险都已回落，其中几起还在恢复观察
 	CodeBriefRecentIncidentsRecovering = "brief.recent_incidents_recovering"
 	CodeBriefQuietWeek                 = "brief.quiet_week"    // {}
