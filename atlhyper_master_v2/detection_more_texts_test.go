@@ -14,13 +14,19 @@ import (
 
 var (
 	// emptyWords 摘要里只说「平台觉得严重」、没说出了什么事的话
-	emptyWords = regexp.MustCompile(`严重度升高为\S+?（峰值风险 \d+）|风险持续偏高|已升级为事件|（峰值风险 \d+）|恢复后再次出现，第 \d+ 次复发|近 \d+ 小时内反复 \d+ 次|未达事件级别|其他指标异常|[，；·\s]`)
+	emptyWords = regexp.MustCompile(`严重度升高为\S+?（峰值风险 \d+）|风险持续偏高|已升级为事件|（峰值风险 \d+）|恢复后再次出现，第 \d+ 次复发|近 \d+ 小时内反复 \d+ 次|未达事件级别|其他指标异常|变重了：\S+ → \S+|变重了，现在是\S+|又出现了：?|近 \d+ 小时第 \d+ 次了|[，；：·（）\s]`)
 	riskNumber = regexp.MustCompile(`峰值风险 \d+|第 \d+ 次`)
 	callsText  = regexp.MustCompile(`每分钟请求数 (\d+(?:\.\d+)?) 个`)
 	againWords = regexp.MustCompile(`再次出现|反复|又`)
 	// simplified 日文里不写的简体字
 	simplified = regexp.MustCompile(`[务错级请这严发达压钟预应们还么终单续缓启态连败资节间题开关]`)
 )
+
+// onlyRaised 只说变重了，没说出了什么事
+func onlyRaised(title string) bool {
+	_, summary := summaryOf(title)
+	return strings.Contains(summary, "变重了") && emptyWords.ReplaceAllString(summary, "") == ""
+}
 
 // summaryOf 标题里主体后面的那几段（严重度 · 主体 · 摘要 · 源头）
 func summaryOf(title string) (severity, summary string) {
