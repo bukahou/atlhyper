@@ -26,7 +26,7 @@ func (p *AlertPipeline) apply(incoming alert.Alert, now time.Time, timing reoccu
 	case state.alert.Status == alert.StatusResolved && !state.resolveHeldUntil.IsZero():
 		p.reopenWhileRecoveryHeld(state, incoming, now, timing)
 	case state.alert.Status == alert.StatusResolved:
-		p.reopenBeforeResolvedWasSent(state, incoming)
+		p.reopenBeforeResolvedWasSent(state, incoming, now)
 	default:
 		p.updateFiring(state, incoming, now)
 	}
@@ -64,12 +64,16 @@ func (p *AlertPipeline) openEpisode(incoming alert.Alert, now time.Time, timing 
 // reopenBeforeResolvedWasSent 告警结束了、恢复通知还在分组里没发出去，它又触发了。
 //
 // 收件人眼里它一直在持续：撤掉那条没发出去的恢复，告警接着算作同一次持续，不另发通知 ——
-// 否则几十秒内的一出一进会变成「恢复 + 复发」两条
-func (p *AlertPipeline) reopenBeforeResolvedWasSent(state *alertState, incoming alert.Alert) {
+// 否则几十秒内的一出一进会变成「恢复 + 复发」两条。比上一条通知说的重了的照发升级
+func (p *AlertPipeline) reopenBeforeResolvedWasSent(state *alertState, incoming alert.Alert, now time.Time) {
 	p.dequeue(state)
 	incoming.StartsAt = state.alert.StartsAt
 	state.alert = incoming
 	state.wantKind = ""
+	if incoming.Severity.Rank() > state.lastNotifiedSeverity.Rank() {
+		state.worsenedAt = firstSet(incoming.WorsenedAt, now)
+		state.alert.Kind, state.wantKind = alert.KindEscalated, alert.KindEscalated
+	}
 	p.persist(state)
 }
 

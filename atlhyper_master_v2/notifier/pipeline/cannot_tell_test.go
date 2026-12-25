@@ -121,3 +121,20 @@ func TestToldByOffline_HeartbeatSilenced(t *testing.T) {
 	h.advance(groupWait)
 	h.wantDeliveries("incident:api", "firing/success")
 }
+
+// 恢复还没发出去又触发：收到的人眼里一直在持续，不另发；但比说过的那一条重了，要说
+func TestReopenBeforeResolvedWasSent_Worse(t *testing.T) {
+	for severity, want := range map[alert.Severity][]string{alert.SeverityMedium: {"firing/success"}, alert.SeverityCritical: {"firing/success", "escalated/success"}} {
+		h := newHarness(t)
+		h.addReceiver("值班频道")
+		a := h.rootTold("api", alert.SeverityMedium)
+		h.advance(time.Minute)
+		h.submit(resolved(a))
+		h.advance(10 * time.Second)
+		a.Severity = severity
+		h.submit(a)
+		h.advance(groupInterval)
+		h.advance(groupInterval)
+		h.wantDeliveries("incident:api", want...)
+	}
+}
