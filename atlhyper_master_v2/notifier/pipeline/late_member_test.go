@@ -43,6 +43,7 @@ func TestLateMemberSpeaksForItself(t *testing.T) {
 
 		h.setIncidentState("gw", "recovery") // 说过的，恢复也说
 		h.submit(resolved(late))
+		h.advance(togetherWait) // 源头还没好：等一阵一起说，等不到再单独说
 		h.advance(groupInterval)
 		h.wantDeliveries("incident:gw", "firing/success", "resolved/success")
 	}

@@ -184,6 +184,7 @@ func (p *AlertPipeline) noteImpactOutcome(state *alertState) {
 		details = withDetail(details, key, strings.Join(subjects, ","))
 	}
 	state.alert.Details = details
+	noteTogether(&state.alert, recovered, append(ongoing, clearing...))
 }
 
 // pruneRootImpacts 源头的告警不在了、也没有关联指向它：它的影响记录没用了

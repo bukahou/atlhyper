@@ -77,6 +77,9 @@ type SummaryFacts struct {
 	Behind *aiops.EntryBehind `json:"behind,omitempty"`
 	// LastedSeconds 恢复：一共坏了多久（告警的开始到结束，管道写上）；不知道为 0
 	LastedSeconds int64 `json:"lastedSeconds,omitempty"`
+	// Together 恢复：一起坏的另外几个也好了；Left 还没好的（主体键）
+	Together int      `json:"together,omitempty"`
+	Left     []string `json:"left,omitempty"`
 
 	numbersAt time.Time // 里面的数是什么时候的；零值 = 就是 At 那一刻的（见 AsOf）
 }

@@ -8,6 +8,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/wording"
 )
 
+// leftListed 还没好的最多写几个
+const leftListed = 3
+
 // plainSummaries 没有参数的几句
 var plainSummaries = map[SummaryCode]func(t *wording.SummaryCopy) string{
 	SummarySubjectGone:     func(t *wording.SummaryCopy) string { return t.SubjectGone },
@@ -162,10 +165,17 @@ func (f *SummaryFacts) raised(c *wording.Copy) string {
 // lasted 恢复：一共坏了多久，原来是什么问题
 func (f *SummaryFacts) lasted(c *wording.Copy) string {
 	span := c.Duration(time.Duration(f.LastedSeconds) * time.Second)
+	text := wording.Fill(c.Now.Recovered, "span", span)
 	if f.Code == SummaryRiskCleared && f.Problem != nil {
-		return wording.Fill(c.Now.RecoveredWhat, "span", span, "problem", briefProblem(c, f.Problem))
+		text = wording.Fill(c.Now.RecoveredWhat, "span", span, "problem", briefProblem(c, f.Problem))
 	}
-	return wording.Fill(c.Now.Recovered, "span", span)
+	switch {
+	case len(f.Left) > 0:
+		return joined(c, text, wording.Fill(c.Now.StillLeft, "list", GroupTargetsText(c, f.Left[:min(len(f.Left), leftListed)], len(f.Left))))
+	case f.Together > 0:
+		return joined(c, text, wording.Fill(c.Now.TogetherToo, "n", f.Together))
+	}
+	return text
 }
 
 // overdue 计划内的中断转成正常故障：先说坏成什么样，再说原来为什么没报。到点了读不到数据的，写不知道

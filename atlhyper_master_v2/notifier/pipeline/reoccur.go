@@ -113,15 +113,13 @@ func (p *AlertPipeline) reopenWhileRecoveryHeld(state *alertState, incoming aler
 func (p *AlertPipeline) releaseHeldRecoveries(now time.Time) {
 	for _, fingerprint := range p.sortedFingerprints() {
 		state := p.alerts[fingerprint]
-		if state.alert.Status != alert.StatusResolved || state.resolveHeldUntil.IsZero() || now.Before(state.resolveHeldUntil) {
+		if state == nil || state.alert.Status != alert.StatusResolved || state.resolveHeldUntil.IsZero() || p.waitsForParty(state, now) {
 			continue
 		}
-		state.resolveHeldUntil = time.Time{}
 		if !state.announced() {
 			p.finalize(state)
 			continue
 		}
-		state.wantKind = alert.KindResolved
-		p.persist(state)
+		p.releaseTogether(state, now)
 	}
 }

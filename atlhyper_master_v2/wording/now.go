@@ -39,6 +39,8 @@ type NowCopy struct {
 
 	Recovered     string // {span}
 	RecoveredWhat string // {problem} {span}
+	TogetherToo   string // {n}：一起坏的另外几个也好了
+	StillLeft     string // {list}
 
 	NoPods      string // {n}
 	MemorySoon  string // {time} {now} {limit}
@@ -87,6 +89,8 @@ var zhNow = NowCopy{
 
 	Recovered:     "一共坏了 {span}",
 	RecoveredWhat: "一共坏了 {span}（{problem}）",
+	TogetherToo:   "一起坏的另外 {n} 个也好了",
+	StillLeft:     "还没好的：{list}",
 
 	NoPods:      "要 {n} 个副本，一个 Pod 都没有，现在接不了请求",
 	MemorySoon:  "内存{time}到上限（现在 {now}，上限 {limit}），先重启能顶一阵",
@@ -135,6 +139,8 @@ var jaNow = NowCopy{
 
 	Recovered:     "合計 {span}続きました",
 	RecoveredWhat: "合計 {span}続きました（{problem}）",
+	TogetherToo:   "一緒に問題が起きた {n} 件も復旧",
+	StillLeft:     "まだ直っていない対象：{list}",
 
 	NoPods:      "必要なレプリカ {n} 件に対し Pod が 1 つもなく、今はリクエストを受けられません",
 	MemorySoon:  "メモリが{time}上限に達します（現在 {now}、上限 {limit}）。再起動でいったんしのげます",
@@ -183,6 +189,8 @@ var enNow = NowCopy{
 
 	Recovered:     "after {span}",
 	RecoveredWhat: "after {span} ({problem})",
+	TogetherToo:   "the {n} that broke with it recovered too",
+	StillLeft:     "not fixed yet: {list}",
 
 	NoPods:      "{n} {n|replica|replicas} wanted, but there is not a single Pod, can’t serve requests now",
 	MemorySoon:  "Memory reaches its limit {time} ({now} now, limit {limit}). A restart buys some time",

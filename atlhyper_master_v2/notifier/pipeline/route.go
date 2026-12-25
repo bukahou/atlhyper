@@ -56,6 +56,10 @@ func (p *AlertPipeline) route(state *alertState, kind alert.Kind, force bool, cu
 	if !force && !isResolved && kind != alert.KindRepeat && p.alreadyNotified(state, kind, decision.Timing, now) {
 		return
 	}
+	if kind == alert.KindEscalated && !force && state.queued == nil && p.onlyHeavier(state, now) {
+		log.Info("刚说过，这次只是严重度又升了一档，不另发", "fingerprint", state.alert.Fingerprint, "severity", string(state.alert.Severity), "toldAt", state.changeToldAt)
+		return
+	}
 	p.enqueue(state, groupKey{ruleID: decision.RuleID(), clusterID: state.alert.ClusterID}, kind, decision.Timing, now)
 }
 
