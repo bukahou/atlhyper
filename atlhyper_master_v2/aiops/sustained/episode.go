@@ -26,6 +26,40 @@ type episode struct {
 	// relapse 好了之后又过线的那一段，照新的一样要够久、够数才算又差了；again 上一次又差了是从什么时候起（零 = 没有过）
 	relapse *episode
 	again   time.Time
+	// extras 最近一天里每五分钟比平时多了多少（verdict.extra），从早到晚
+	extras []extraAt
+}
+
+type extraAt struct {
+	at    time.Time
+	extra float64
+}
+
+// noteExtra 五分钟记一次
+func (e *episode) noteExtra(extra float64, now time.Time) {
+	if n := len(e.extras); n > 0 && now.Sub(e.extras[n-1].at) < recentSpan {
+		return
+	}
+	for len(e.extras) > 0 && now.Sub(e.extras[0].at) > 24*time.Hour {
+		e.extras = e.extras[1:]
+	}
+	e.extras = append(e.extras, extraAt{now, extra})
+}
+
+// worsenedSince at 之后又差了一截（多出来的到了那时候的 worsenedTimes 倍）；那时候的已经不记得时照旧算是
+func (e *episode) worsenedSince(at time.Time) bool {
+	if len(e.extras) == 0 || e.extras[0].at.After(at) {
+		return true
+	}
+	then, now := 0.0, 0.0
+	for _, one := range e.extras {
+		if one.at.After(at) {
+			now = max(now, one.extra)
+		} else {
+			then = one.extra
+		}
+	}
+	return then > 0 && now >= worsenedTimes*then
 }
 
 // begun 报出来的这一段从什么时候起：好过又差的，从又差的时候起
@@ -63,6 +97,7 @@ func (e *episode) step(v verdict, now time.Time) *episode {
 		e.bad += v.badPerSecond * min(passed, readingGap).Seconds()
 	}
 	e.judged, e.last = now, v
+	e.noteExtra(v.extra, now)
 	if v.worse {
 		e.lastWorse, e.worst = now, max(e.worst, v.extra)
 	}

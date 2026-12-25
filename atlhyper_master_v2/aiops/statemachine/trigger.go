@@ -200,7 +200,7 @@ func matchExitCondition(entry *aiops.StateMachineEntry, rFinal float64, now time
 // evaluateSubject 评估单个主体：先看状态转换，没有转换再看严重度是否升档。
 // 这一轮的数据撑不起正在满足的出口时暂停：不推进、不清零、不升档（保留上一个已确认的状态）——
 // 抬升类（开立、升级、复发）只有旧读数撑着，或回落时主体所依据的某一路采集断了。
-// 依据断了超过容许的缺口，正在计的保持期从依据回来那一轮重新计
+// 依据断了超过容许的缺口：抬升的扣掉断着的那一段接着计（断得太久、回落的，从依据回来那一轮重新计）
 func (sm *StateMachine) evaluateSubject(
 	ctx context.Context,
 	c *clusterEntries,
@@ -252,7 +252,7 @@ func advance(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk, now time.T
 		return "", false, true
 	}
 	if cond != nil && entry.ConditionMetSince != 0 && entry.ConditionTarget == cond.to && gapTooLong(entry, now) {
-		entry.ConditionMetSince = now.Unix()
+		resumeHold(entry, cond.to, now)
 	}
 	entry.LastFreshAt = now.Unix()
 

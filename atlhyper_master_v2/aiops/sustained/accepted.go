@@ -112,7 +112,7 @@ func (c *clusterTrack) follow(tr *track, kind Kind, e *episode, above *acceptedL
 	case KindLogs:
 		v = tr.judgeLogs(u, now, r.At, above)
 	case KindRequests:
-		v = tr.judgeRequests(u, now, r.At, c.arrivingSince, above)
+		v = tr.judgeRequests(u, now, r.At, &c.arrival, above)
 		if above == nil {
 			tr.noteLoss(v, r.At)
 			if v.ok && !v.idle {

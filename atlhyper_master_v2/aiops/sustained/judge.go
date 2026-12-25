@@ -205,11 +205,11 @@ func (t *track) judgeLogs(u *usual, now recentTraffic, at time.Time, above *acce
 		usual: aiops.WorseThanUsual{Unit: aiops.UsualPer5Min, Now: ptr(t.logs), SameTime: peak.sameTime, Earlier: peak.earlier, Days: peak.days, Accepted: above.level()}}
 }
 
-// judgeRequests 请求少了：归零，或只剩不到四成。arriving 是链路数据从什么时候起一直在来，不在来的时候不判。平时按低的算（quietest、before 里低的那个）；前几天不够多时不判
-func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Time, above *acceptedLevel) verdict {
+// judgeRequests 请求少了：归零，或只剩不到四成。data 是链路数据来得怎么样，不在来的时候不判。平时按低的算（quietest、before 里低的那个）；前几天不够多时不判
+func (t *track) judgeRequests(u *usual, now recentTraffic, at time.Time, data *arrival, above *acceptedLevel) verdict {
 	sameTime, days, known := u.quietest()
 	before, seen := u.before()
-	if !known || !seen || arriving.IsZero() {
+	if !known || !seen || data.arrivingSince.IsZero() {
 		return verdict{}
 	}
 	low := min(sameTime, before)
@@ -228,7 +228,7 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Tim
 			last = at
 		}
 	}
-	if none := at.Sub(later(last, arriving)); !last.IsZero() && low*none.Seconds() >= minExpected {
+	if none := data.quietSince(last, at); !last.IsZero() && low*none.Seconds() >= minExpected {
 		wait := noGapWait
 		if gap, ok := t.ring.longestGap(last); ok {
 			wait = max(NoRequestFor, gapTimes*gap)
@@ -238,7 +238,7 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Tim
 			return v
 		}
 	}
-	if at.Sub(arriving) < apm.SnapshotWindow {
+	if at.Sub(data.arrivingSince) < apm.SnapshotWindow {
 		return verdict{} // 数据刚回来，合计里还缺一段
 	}
 	left := now.perSecond / low

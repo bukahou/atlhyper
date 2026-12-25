@@ -26,7 +26,9 @@ type steadyWorld struct {
 	at        time.Time
 	around    Around
 	also      func(otel *cluster.OTelSnapshot) // 每份快照另外带上的
-	found     []Finding                        // 最后一轮报的
+	last      *cluster.OTelSnapshot
+	gone      bool      // 采集器停着：没有新数据，时刻也不往前
+	found     []Finding // 最后一轮报的
 }
 
 func newSteadyWorld(names ...string) *steadyWorld {
@@ -59,6 +61,10 @@ func (w *steadyWorld) pass(d time.Duration) map[string][]Kind {
 	var found []Finding
 	for end := w.at.Add(d); w.at.Before(end); {
 		w.at = w.at.Add(simSlot)
+		if w.gone {
+			found = w.tracker.Observe(Round{ClusterID: "east", At: w.at, OTel: w.last, Around: w.around})
+			continue
+		}
 		otel := &cluster.OTelSnapshot{Freshness: &cluster.SignalFreshness{MetricsAt: w.at}, LogsSummary: &logmodel.Summary{ServiceErrors: []logmodel.ServiceErrorCount{}}}
 		for _, n := range w.names {
 			one := simSlotData{n: w.rate[n] * simSlot.Seconds()}
@@ -81,6 +87,7 @@ func (w *steadyWorld) pass(d time.Duration) map[string][]Kind {
 		if w.also != nil {
 			w.also(otel)
 		}
+		w.last = otel
 		found = w.tracker.Observe(Round{ClusterID: "east", At: w.at, OTel: otel, Around: w.around})
 	}
 	w.found = found
