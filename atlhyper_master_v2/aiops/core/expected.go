@@ -178,7 +178,7 @@ func (e *engine) trackExpected(t *aiops.IncidentTransition) {
 		if t.Kind == aiops.TransitionRecoveryStarted {
 			e.expected.markRecovered(t.IncidentID)
 		}
-		if t.Kind == aiops.TransitionClosed || t.Kind == aiops.TransitionClosedStale {
+		if t.Kind == aiops.TransitionClosed || t.Kind == aiops.TransitionClosedStale || t.Kind == aiops.TransitionNewUsual {
 			e.expected.remove(t.IncidentID)
 		}
 	}

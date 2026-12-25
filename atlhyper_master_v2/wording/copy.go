@@ -54,17 +54,18 @@ type SummaryCopy struct {
 	Reoccurring      string // {n} {rest}
 
 	// 比平时差：现在多少、平时多少、已经多久
-	WorseNow     map[string]string // 按单位写现在的数：{v}
-	WorseAmount  map[string]string // 按单位写平时的数：{v}
-	WorseItem    map[string]string // 是哪一项（还没读到现在的数时）
-	WorseOnly    string            // {item}
-	WorseThan    string            // {now} {usual}
-	WorseHighest string            // {days} {v}
-	WorseLowest  string            // {days} {v}
-	WorseEarlier string            // {v}
-	WorseSep     string
-	WorseLasting string // {worse} {span}
-	AsOfThen     string // {what} {at}：隔了一阵子才说的，里面的数是那时候的
+	WorseNow      map[string]string // 按单位写现在的数：{v}
+	WorseAmount   map[string]string // 按单位写平时的数：{v}
+	WorseItem     map[string]string // 是哪一项（还没读到现在的数时）
+	WorseOnly     string            // {item}
+	WorseThan     string            // {now} {usual}
+	WorseHighest  string            // {days} {v}
+	WorseLowest   string            // {days} {v}
+	WorseEarlier  string            // {v}
+	WorseSep      string
+	WorseAccepted string // {v}：平时说的是人认下的水平
+	WorseLasting  string // {worse} {span}
+	AsOfThen      string // {what} {at}：隔了一阵子才说的，里面的数是那时候的
 
 	// 内存撑满
 	MemoryKillAtLimit string // {container} {limit} {at} {pods} {now}
@@ -107,6 +108,7 @@ type SummaryCopy struct {
 	NextIncidentOpened string
 	ClosedQuietly      string
 	ClosedLostContact  string
+	NewUsual           string // {who} {at} {levels}
 
 	AgentOffline         string
 	AgentBack            string

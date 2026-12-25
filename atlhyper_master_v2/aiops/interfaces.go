@@ -45,6 +45,12 @@ type Engine interface {
 	IncidentLinks(ctx context.Context, clusterID, incidentID string) (root *IncidentLinkRef, impacted []IncidentLinkRef)
 	// LinkedRoot 这一起现在归在哪个源头下（引擎这一轮的拓扑归并结果，与通知的源头覆盖同一份）；没归到源头下为空串
 	LinkedRoot(incidentID string) string
+	// AcceptNewUsual 人把一起「持续变差」的事件认作新的平时：现在变差的全部几项按认下的水平算平时，这一起就此关闭（不是恢复）。
+	// seen 是提交的人看到的那几项，现在又多出来的不替他认。认不了时返回 ErrNewUsual* / model.ErrIncidentNotFound
+	AcceptNewUsual(ctx context.Context, incidentID, by string, seen []NewUsualKey) error
+	// UndoNewUsual 撤回：下一轮照原来的平时重新判，还差着的另开一起
+	UndoNewUsual(ctx context.Context, incidentID, by string) error
+
 	// GetIncidentSignals 事件里每个成员各自的异常指标（不按信号类型合并；取不到时返回 error）
 	GetIncidentSignals(ctx context.Context, incidentID string) ([]MemberSignal, error)
 

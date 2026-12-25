@@ -33,7 +33,7 @@ func (d *IncidentDetail) WithoutOperators() *IncidentDetail {
 			}
 			tc := *t
 			switch t.EventType {
-			case TimelineClaimed, TimelineHandedOff, TimelineReleased, TimelinePlanApproved, TimelinePlanWithdrawn, TimelinePlanVerified:
+			case TimelineClaimed, TimelineHandedOff, TimelineReleased, TimelinePlanApproved, TimelinePlanWithdrawn, TimelinePlanVerified, TimelineNewUsual, TimelineNewUsualUndone:
 				tc.Detail = "" // 方案批准、撤回、核实那几条的原文带着是谁
 			case TimelineInvestigationFailed:
 				tc.Detail = investigationFailedWithoutOperators(t.Detail)
@@ -47,6 +47,11 @@ func (d *IncidentDetail) WithoutOperators() *IncidentDetail {
 			it.Actor, it.Target, it.Note = "", "", ""
 			cp.TimelineView[i] = it
 		}
+	}
+	if d.NewUsual != nil {
+		n := *d.NewUsual
+		n.AcceptedBy, n.UndoneBy = "", ""
+		cp.NewUsual = &n
 	}
 	return &cp
 }

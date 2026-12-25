@@ -7,42 +7,48 @@ import (
 
 // usual 一个服务平时的样子：前几天同一时刻的几个小时，与变差之前的几个小时
 type usual struct {
-	sameTime [][]*hourOf // 每天一组：前后各放宽一小时；那几个小时一个都没备好的那天不在里面，备好了但没有这个服务的是空组
-	weekAgo  []*hourOf   // sameTime 里七天前的那一组；没有为 nil
-	earlier  []*hourOf   // 变差之前备好的几个小时，从近到远；没有这个服务的那一小时是 nil
+	sameTime  [][]*hourOf // 每天一组：前后各放宽一小时；那几个小时一个都没备好的那天不在里面，备好了但没有这个服务的是空组
+	hoursRead []int       // sameTime 里各天读到了几个小时（含没有这个服务的）
+	weekAgo   []*hourOf   // sameTime 里七天前的那一组；没有为 nil
+	earlier   []*hourOf   // 变差之前备好的几个小时，从近到远；没有这个服务的那一小时是 nil
 
 	above map[int]float64 // slowerInHour 算过的
 }
 
-// usualAt 一个服务在 now 这个时刻平时的样子；只用 before 之前就过完的小时（出事之后的坏值不当平时）
-func (s *hourStore) usualAt(key string, now, before time.Time) *usual {
+// usualAt 一个服务在 now 这个时刻平时的样子；只用 before 之前就过完的小时（出事之后的坏值不当平时），
+// 不用 bad 那几段里的
+func (s *hourStore) usualAt(key string, now, before time.Time, bad ...span) *usual {
 	u, hour := &usual{above: map[int]float64{}}, now.UTC().Truncate(time.Hour)
+	inBad := func(h time.Time) bool { return slices.ContainsFunc(bad, func(s span) bool { return s.covers(h) }) }
 	for day := 1; day <= CompareDays; day++ {
-		group, read := []*hourOf{}, false
+		group, read := []*hourOf{}, 0
 		for around := -1; around <= 1; around++ {
 			h := hour.Add(time.Duration(around-24*day) * time.Hour)
-			if h.Add(time.Hour).After(before) {
+			if h.Add(time.Hour).After(before) || inBad(h) {
 				continue
 			}
 			t := s.table(h, now)
 			if t == nil {
 				continue
 			}
-			read = true
+			read++
 			if one := t[key]; one != nil {
 				group = append(group, one)
 			}
 		}
-		if !read {
+		if read == 0 {
 			continue
 		}
-		u.sameTime = append(u.sameTime, group)
+		u.sameTime, u.hoursRead = append(u.sameTime, group), append(u.hoursRead, read)
 		if day == CompareDays {
 			u.weekAgo = group
 		}
 	}
 	for back := 1; back <= earlierHours+1 && len(u.earlier) < earlierHours; back++ {
 		h := before.UTC().Truncate(time.Hour).Add(-time.Duration(back) * time.Hour)
+		if inBad(h) {
+			continue
+		}
 		if t := s.table(h, now); t != nil {
 			u.earlier = append(u.earlier, t[key])
 		}
@@ -184,7 +190,7 @@ func (u *usual) even() bool {
 		for _, h := range day {
 			counts = append(counts, float64(h.stats.Count))
 		}
-		if len(day) < 2 { // 有的小时一个请求都没有
+		if len(day) < min(2, u.hoursRead[i]) { // 有的小时一个请求都没有；出事那一刻之后的小时本来就不看，不算
 			counts = append(counts, 0)
 		}
 	}

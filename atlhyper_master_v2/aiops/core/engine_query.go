@@ -102,7 +102,7 @@ func (e *engine) GetIncidentDetail(ctx context.Context, incidentID string) (*aio
 	}
 	withClearing(e.clearing(), []*aiops.Incident{&detail.Incident}, e.clockNow())
 	withEvidenceGaps(e.sm, []*aiops.Incident{&detail.Incident})
-	return detail, nil
+	return detail, e.withNewUsual(ctx, detail)
 }
 
 // IncidentLinks 见 aiops.Engine

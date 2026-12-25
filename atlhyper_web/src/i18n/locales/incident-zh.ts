@@ -148,6 +148,8 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     followed_by: "另开了一起，这一起结束",
     investigation_failed: "调查没有完成",
     expected_overdue: "计划内的中断转成正常故障",
+    new_usual: "{actor}把现在的水平就当新的平时，事件结束",
+    new_usual_undone: "{actor}撤回了「就当新的平时」",
   },
   timelineUnknownKind: "其他变化",
   timelineUnreadable: "一条记录读不出来（内容已略去）",

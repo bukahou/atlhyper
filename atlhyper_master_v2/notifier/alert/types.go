@@ -90,6 +90,8 @@ const (
 	// 事件告警的问题（标题按它写）：系统发现的是主证据的信号类型与原因码，告警条件开立 / 推进的是条件名
 	DetailProblemSignal = "problemSignal"
 	DetailProblemReason = "problemReason"
+	// DetailWorseSince 一个服务比平时差（「持续变差」）的：从什么时候起；满一天还没回来的改成一天提醒一次（RepeatInterval）
+	DetailWorseSince    = "worseSince"
 	DetailConditionName = "conditionName"
 	// DetailOnce 哪种问题告诉过一次就够（与 DetailProblemSignal 同一套码）：现在还是这种问题时，在持续也不按重复间隔再提醒，见 ToldOnce
 	DetailOnce = "once"

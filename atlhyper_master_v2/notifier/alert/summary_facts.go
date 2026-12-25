@@ -31,6 +31,7 @@ const (
 	SummaryNextOpened       SummaryCode = "next_opened"
 	SummaryClosed           SummaryCode = "closed"
 	SummaryClosedLost       SummaryCode = "closed_lost"
+	SummaryNewUsual         SummaryCode = "new_usual" // 人认作了新的平时：NewUsual、At（认的时刻）
 
 	SummaryAgentOffline    SummaryCode = "agent_offline"
 	SummaryAgentBack       SummaryCode = "agent_back"
@@ -58,6 +59,7 @@ type SummaryFacts struct {
 	Condition  *aiops.ConditionTrigger      `json:"condition,omitempty"`
 	Detector   *aiops.DetectorTrigger       `json:"detector,omitempty"`
 	Overdue    *aiops.ExpectedOverdueDetail `json:"overdue,omitempty"`
+	NewUsual   *aiops.NewUsualDetail        `json:"newUsual,omitempty"`
 	Group      *GroupFacts                  `json:"group,omitempty"`
 	Raw        string                       `json:"raw,omitempty"`
 	Inner      *SummaryFacts                `json:"inner,omitempty"`
@@ -165,6 +167,8 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		return wording.Fill(t.Flapping, "n", f.Count)
 	case SummaryReoccurring:
 		return wording.Fill(t.Reoccurring, "n", f.Count, "rest", f.Inner.Text(c))
+	case SummaryNewUsual:
+		return wording.Fill(t.NewUsual, "who", f.NewUsual.Actor, "at", f.At.UTC().Format(wording.ShortTime), "levels", aiops.LevelsIn(c, f.NewUsual.Items))
 	case SummaryGroup:
 		return f.group(c)
 	case SummaryRaw:

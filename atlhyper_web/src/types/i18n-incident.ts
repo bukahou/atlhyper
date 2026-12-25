@@ -250,5 +250,7 @@ export interface WorseCopy {
   high: string;
   low: string;
   earlier: string;
+  /** 平时说的是人认下的水平 */
+  accepted: string;
   sep: string;
 }

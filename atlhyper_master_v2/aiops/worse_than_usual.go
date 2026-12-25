@@ -54,6 +54,8 @@ type WorseThanUsual struct {
 	// Earlier 变差之前的几个小时里；那时候请求太少、比不了时为 nil
 	Earlier *float64  `json:"earlier"`
 	Since   time.Time `json:"since"`
+	// Accepted 人认作新的平时的水平：比它还差很多才报的，平时说的就是它；没认过为 nil
+	Accepted *float64 `json:"accepted,omitempty"`
 }
 
 // JSON 存库用；nil 为空串
@@ -107,6 +109,10 @@ func (u *WorseThanUsual) WordsIn(c *wording.Copy) string {
 		return wording.Fill(t.WorseOnly, "item", t.WorseItem[unit])
 	}
 	amount := func(v float64) string { return wording.Fill(t.WorseAmount[unit], "v", u.number(v)) }
+	now := wording.Fill(t.WorseNow[unit], "v", u.number(*u.Now))
+	if u.Accepted != nil {
+		return wording.Fill(t.WorseThan, "now", now, "usual", wording.Fill(t.WorseAccepted, "v", amount(*u.Accepted)))
+	}
 	var usual []string
 	if u.SameTime != nil {
 		extreme := t.WorseHighest
@@ -118,7 +124,16 @@ func (u *WorseThanUsual) WordsIn(c *wording.Copy) string {
 	if u.Earlier != nil {
 		usual = append(usual, wording.Fill(t.WorseEarlier, "v", amount(*u.Earlier)))
 	}
-	return wording.Fill(t.WorseThan, "now", wording.Fill(t.WorseNow[unit], "v", u.number(*u.Now)), "usual", strings.Join(usual, t.WorseSep))
+	return wording.Fill(t.WorseThan, "now", now, "usual", strings.Join(usual, t.WorseSep))
+}
+
+// LevelIn 只说现在多少：「P95 480 毫秒」；不知道时只说是哪一项
+func (u *WorseThanUsual) LevelIn(c *wording.Copy) string {
+	t, unit := &c.Summary, string(u.Unit)
+	if u.Now == nil {
+		return t.WorseItem[unit]
+	}
+	return wording.Fill(t.WorseNow[unit], "v", u.number(*u.Now))
 }
 
 // LastingWordsIn 几个数，与到 at 为止有多久了；numbersAt 非零时写明几个数是那时候的

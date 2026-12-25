@@ -20,6 +20,9 @@ type episode struct {
 	worst     float64 // 比平时多出来最多的时候多了多少（verdict.extra）
 	usual     *usual
 	usualFor  int64 // usual 是按哪个整点算的
+	// accepted 人把这一段认作了新的平时；beyond 比认下的还差很多的那一段（accepted.go）
+	accepted *acceptedLevel
+	beyond   *episode
 }
 
 // step 走一步；e 为 nil 时没有在变差。返回 nil = 好了或不算
@@ -39,7 +42,7 @@ func (e *episode) step(v verdict, now time.Time) *episode {
 		if !e.blindAt.IsZero() {
 			e.blind += min(now.Sub(e.blindAt), readingGap) // 中间断着没来数据的那一段不算判不了
 		}
-		if e.blindAt = now; e.blind > blindFor {
+		if e.blindAt = now; e.blind > blindFor && e.accepted == nil {
 			return nil
 		}
 		return e
@@ -60,10 +63,11 @@ func (e *episode) step(v verdict, now time.Time) *episode {
 		e.confirmed = !e.easing && now.Sub(e.since) >= v.hold && v.enough(e.bad)
 		return e
 	}
+	near := v.near && !(v.idle && e.accepted != nil) // 平时这时候也没人用，说明不了它回来了
 	switch {
-	case v.near && e.near.IsZero():
+	case near && e.near.IsZero():
 		e.near = now
-	case !v.near:
+	case !near:
 		e.near = time.Time{}
 		e.quiet = e.quiet && !v.worse
 	}

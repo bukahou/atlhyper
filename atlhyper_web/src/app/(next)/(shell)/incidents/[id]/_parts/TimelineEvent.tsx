@@ -17,6 +17,7 @@ import { budgetSkipText } from "@/lib/incident/budget-skip";
 import { freshConclusionSkipText } from "@/lib/incident/fresh-conclusion-skip";
 import { quickRecoverySkipText } from "@/lib/incident/quick-recovery-skip";
 import { expectedTimelineText } from "@/lib/incident/expected";
+import { levelText } from "@/lib/incident/worse-than-usual";
 import { failedTimelineText } from "@/ui/incidents/investigation-failure";
 import { aiCodeMessage } from "@/lib/ai-error";
 import { UiLink } from "@/ui/primitives/basic";
@@ -60,6 +61,8 @@ export function TimelineEvent({ x, planned, now }: { x: IncidentTimelineItem; pl
           ? fill(owner[x.kind], { actor: x.actor || t.ui.incidents.owner.someone, target: x.target || t.ui.incidents.owner.someoneElse })
           : x.kind === "investigation_failed" && x.failure
           ? failedTimelineText(x.failure, x.actor, d.timelineInvestigationFailed, (code) => aiCodeMessage(code, t.aiops.ai), t.ui.incidents.owner.someone, t.ui.incidents.investigation)
+          : (x.kind === "new_usual" || x.kind === "new_usual_undone") && x.newUsual
+          ? [fill(d.timelineKind[x.kind], { actor: x.actor || t.ui.incidents.owner.someone }), x.newUsual.map((i) => levelText(i.usual, d.worse, t.ui.services.units)).join(d.worse.sep)].join(" · ")
           : x.kind === "severity_capped" && x.cap
           ? severityCapText(x.cap, d.timelineSeverityCapped, sev, d.timelineKind.severity_capped)
           : x.kind === "followed_by" && x.followedBy

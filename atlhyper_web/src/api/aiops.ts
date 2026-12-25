@@ -3,7 +3,7 @@
  */
 
 import { listField, UnreadableResponse } from "@/lib/unreadable";
-import { get, post } from "./request";
+import { get, post, del } from "./request";
 import type { IncidentDetailGrouping, IncidentListGrouping } from "@/types/incident-grouping";
 import type { IncidentDetailView } from "@/types/incident-view";
 import type { components } from "@/types/api.gen";
@@ -140,7 +140,7 @@ export interface IncidentDetector {
 }
 
 /** 事件为什么关闭：空串 = 还没关闭；recovered = 观察期满未复发；stale = 主体失联（对象已删除或 Agent 断连） */
-export type IncidentCloseReason = "" | "recovered" | "stale";
+export type IncidentCloseReason = "" | "recovered" | "stale" | "new_usual";
 
 /** 列表里的事件；拓扑归并新增的 rootIncidentId / linkedCount / impacted 见 types/incident-grouping.ts */
 export interface Incident extends IncidentListGrouping {
@@ -461,6 +461,15 @@ export async function getIncidentInvestigation(id: string, signal?: AbortSignal)
 /** 事件的处理人（A3） */
 export type IncidentOwner = import("@/types/api.gen").components["schemas"]["OwnerReply"]["owner"] & {};
 export type Assignee = import("@/types/api.gen").components["schemas"]["AssigneeList"]["users"][number];
+
+/** 就当新的平时：items 是页面上看到的那几项（现在又多出来的后端不替他认，回 409） */
+export async function acceptNewUsual(id: string, items: { entityKey: string; metric: string; now: number }[]): Promise<void> {
+  await post(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/new-usual`, { items });
+}
+
+export async function undoNewUsual(id: string): Promise<void> {
+  await del(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/new-usual`);
+}
 
 /** ownerVersion：页面看到的处理人版本（事件的 ownerVersion） */
 export async function claimIncident(id: string, ownerVersion: number): Promise<IncidentOwner | null> {

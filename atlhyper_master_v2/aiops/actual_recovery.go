@@ -55,6 +55,9 @@ func ActualRecoveryOf(detail *IncidentDetail, snap *cluster.ClusterSnapshot, rec
 	if detail.Recovery().Lost {
 		return &IncidentActualRecovery{UnknownReason: RecoveryUnknownLost}
 	}
+	if detail.Recovery().NewUsual {
+		return nil // 没有恢复，东西还是那个样子
+	}
 	var end, fell time.Time
 	switch {
 	case detail.Clearing != nil:

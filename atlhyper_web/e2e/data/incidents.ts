@@ -51,7 +51,7 @@ const listOf = (data: Incident[]) => ({
   counts: { expected: 1, all: 4, active: 1, resolved: 3, unowned: 1, postmortemPending: 1 },
 });
 
-const recovery: Schemas["RecoveryBasis"] = { windowDays: 7, measure: "started_to_recovery", closed: 3, recovering: 0, ongoing: 1, lost: 1 };
+const recovery: Schemas["RecoveryBasis"] = { windowDays: 7, measure: "started_to_recovery", closed: 3, recovering: 0, ongoing: 1, lost: 1, newUsual: 0 };
 
 const entity = (name: string, entityType: string, namespace: string, role: string, risk: number): Schemas["AIOpsIncidentEntity"] => ({
   incidentId: ACTIVE_INCIDENT, entityKey: `${namespace}/${entityType}/${name}`, entityType, namespace, name, rLocal: risk, rFinal: risk, role,
@@ -61,7 +61,8 @@ const moment = (kind: Schemas["IncidentMoment"]["kind"], at: string, over: Parti
 
 export const incidentDetail: Schemas["AIOpsIncidentDetail"] = {
   ...activeIncident,
-  expectedRelease: null, moments: [moment("started", ago(41 * MINUTE))], investigationState: "found",
+  expectedRelease: null,
+  newUsual: null, moments: [moment("started", ago(41 * MINUTE))], investigationState: "found",
   impactsLimit: 20,
   impacts: [
     { entityKey: "shop/service/web", name: "web", environment: "prod", kind: "service", via: "shop/service/checkout", viaName: "checkout", viaEnvironment: "prod", edge: "calls", firstSeen: ago(38 * MINUTE), lastSeen: ago(MINUTE), failedCalls: 1204, peakErrorPct: 6.4, source: "caller_edge" },

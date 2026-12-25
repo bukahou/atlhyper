@@ -194,7 +194,7 @@ func itemHead(c *wording.Copy, a *alert.Alert) string {
 
 func (r *AlertRenderer) itemView(c *wording.Copy, item Item, now time.Time, escape func(string) string) itemView {
 	a, label := &item.Alert, &c.Message.Labels
-	kind := fieldView{label.Kind, KindText(c, item.Kind)}
+	kind := fieldView{label.Kind, itemKindText(c, &item)}
 	fields := []fieldView{kind}
 	brief := []fieldView{kind} // 分组消息里每条只占一行：变化、根因、峰值风险、持续时间；源头恢复时还有影响对象
 	add := func(label, value string) {
@@ -272,6 +272,14 @@ func alertDuration(a *alert.Alert, now time.Time) time.Duration {
 		return a.EndsAt.Sub(a.StartsAt)
 	}
 	return now.Sub(a.StartsAt)
+}
+
+// itemKindText 这一条的变化怎么说：人认作了新的平时的也是「结束」，但不是恢复
+func itemKindText(c *wording.Copy, item *Item) string {
+	if facts := item.Alert.SummaryFacts; item.Kind == alert.KindResolved && facts != nil && facts.Code == alert.SummaryNewUsual {
+		return KindText(c, alert.Kind(alert.SummaryNewUsual))
+	}
+	return KindText(c, item.Kind)
 }
 
 // KindText 变化的说法；没登记的照原码

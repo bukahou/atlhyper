@@ -25,10 +25,11 @@ export function IncidentStats({ data, error }: { data?: IncidentsOverview; error
   const top = data.recurring[0];
   // 失联关闭的后端不算进平均（关闭不等于恢复），单列几起
   const lost = data.mttr.lost > 0 ? fill(s.mttrLost, { n: data.mttr.lost }) : "";
+  const newUsual = data.mttr.newUsual > 0 ? fill(s.mttrNewUsual, { n: data.mttr.newUsual }) : "";
   const mttrNote = (
     mttr === null
-      ? [s.mttrNone, lost]
-      : [fill(s.mttrBasis, { n: counted, recovering: data.mttr.recovering }), active === null ? "" : fill(s.mttrActive, { d: active }), lost, prev === null ? "" : fill(s.mttrPrev, { d: prev })]
+      ? [s.mttrNone, lost, newUsual]
+      : [fill(s.mttrBasis, { n: counted, recovering: data.mttr.recovering }), active === null ? "" : fill(s.mttrActive, { d: active }), lost, newUsual, prev === null ? "" : fill(s.mttrPrev, { d: prev })]
   )
     .filter(Boolean)
     .join(" · ");

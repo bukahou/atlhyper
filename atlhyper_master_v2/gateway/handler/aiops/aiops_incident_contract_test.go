@@ -78,6 +78,11 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	specTimeline(detail.TimelineView)
 	detail.RecurRule = aiops.RecurRuleSame
 	detail.InvestigationState = model.InvestigationStateFound
+	detail.NewUsual.Status = aiops.NewUsualStatusAccepted
+	for i := range detail.NewUsual.Items {
+		detail.NewUsual.Items[i].Metric, detail.NewUsual.Items[i].EndReason, detail.NewUsual.Items[i].Usual.Unit = aiops.MetricSustainedLatency, "", aiops.UsualMs
+	}
+
 	for i := range detail.Moments {
 		detail.Moments[i].Kind = aiops.MomentStarted
 	}
@@ -144,6 +149,10 @@ func specTimeline(view []aiops.IncidentTimelineItem) {
 		}
 		if c := view[i].Cap; c != nil {
 			c.Reason, c.RiskSeverity, c.Ceiling = aiops.SeverityCapOldVersionServing, "critical", "high"
+		}
+		for j := range view[i].NewUsual {
+			item := &view[i].NewUsual[j]
+			item.Metric, item.EndReason = aiops.MetricSustainedErrorRate, aiops.NewUsualUndone
 		}
 		if f := view[i].Failure; f != nil {
 			f.Role, f.Trigger, f.RejectedParts, f.ErrorCode = aiops.InvestigationRoleAnalysis, "manual", []string{"change"}, "ai_report_rejected"

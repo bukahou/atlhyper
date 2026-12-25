@@ -7,6 +7,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -63,6 +64,7 @@ func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 //	closed                                          → 结束（告警若仍在持续），发恢复通知；另开了一起时写明
 //	                                                  （另开的那一起是新的事件号、新的告警，发正常的「触发」）
 //	closed_stale                                    → 结束，不发恢复通知
+//	new_usual                                       → 结束，说明是谁把什么水平认作了新的平时（不说恢复）
 //	其余（created、不到阈值的 recurred 等）         → 不产生告警
 //
 // 「结束」对没有在持续的告警不起作用（管道会忽略），所以这里不必知道告警当前的状态。
@@ -147,6 +149,12 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		// 主体失联（对象已删除或 Agent 断连）并不是真的恢复：结束告警，但不发恢复通知
 		return closingAlert(transition, alert.SummaryFacts{Code: alert.SummaryClosedLost}, true), true
 
+	case aiops.TransitionNewUsual:
+		if transition.NewUsual == nil {
+			return alert.Alert{}, false
+		}
+		return closingAlert(transition, alert.SummaryFacts{Code: alert.SummaryNewUsual, NewUsual: transition.NewUsual, At: transition.At}, false), true
+
 	default:
 		return alert.Alert{}, false
 	}
@@ -213,6 +221,9 @@ func incidentAlertBase(transition aiops.IncidentTransition) alert.Alert {
 	case transition.Problem != nil:
 		details[alert.DetailProblemSignal], details[alert.DetailProblemReason] = transition.Problem.Signal, transition.Problem.Reason
 		noteToldOnce(details, transition.Problem)
+		if u := transition.Problem.Usual; u != nil {
+			details[alert.DetailWorseSince] = u.Since.UTC().Format(time.RFC3339)
+		}
 	}
 	return alert.Alert{
 		Fingerprint: alert.IncidentFingerprint(transition.IncidentID),

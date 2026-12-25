@@ -59,6 +59,7 @@ type engine struct {
 	// telemetry 监控数据断没断（通知那一侧读同一份）；nil = 不判
 	telemetry *telemetrygap.Memory
 	sustained *sustained.Tracker // 各服务比平时差、一直没好的（sustained.go）；nil = 不判
+	newUsuals newUsuals          // 其中人认作了新的平时的（new_usual.go）
 	amounts   windowAmounts      // 入口与日志最近一阵的合计：看是不是在好转（easing.go）
 	// memoryKills 各工作负载上一次因为内存撑满被终止告诉人是什么时候（memory_kill.go）
 	memoryKills memoryKills
@@ -140,6 +141,7 @@ func (e *engine) clockNow() time.Time {
 
 // OnSnapshot 快照更新时触发
 func (e *engine) OnSnapshot(clusterID string) {
+	defer e.newUsuals.round(clusterID)()
 	snap, err := e.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return
@@ -286,6 +288,7 @@ func (e *engine) evaluateSubjects(
 	e.reviewExpectedDetected(clusterID, subjectRisks)
 	now := e.clockNow()
 	e.recordActiveSignals(clusterID, subjectRisks, now)
+	e.newUsuals.noteSignals(clusterID, subjectRisks)
 	if e.corr != nil {
 		e.tenants.observe(clusterID, e.corr.GetGraph(clusterID), subjects, downs)
 	}

@@ -288,6 +288,11 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/release", "update", "incident_owner", ownerH.Release)
 	r.route(mGet, pIncidentManage, "/api/v2/users/assignable", ownerH.Assignable)
 
+	// 「就当新的平时」与撤回：与处理事件同一个权限，都记审计
+	newUsualH := handler.NewIncidentNewUsualHandler(r.newUsuals)
+	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/new-usual", "create", "incident_new_usual", newUsualH.Accept)
+	r.routeAudited(mDelete, pIncidentManage, "/api/v2/aiops/incidents/{id}/new-usual", "delete", "incident_new_usual", newUsualH.Undo)
+
 	// 复盘（A4）：读写要 incident.manage；起草要用大模型，要 ai.analyze（同为运维档）
 	pmH := handler.NewPostmortemHandler(r.postmortems)
 	r.route(mGet, pIncidentManage, "/api/v2/aiops/incidents/{id}/postmortem", pmH.Get)

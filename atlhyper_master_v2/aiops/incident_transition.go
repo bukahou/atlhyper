@@ -47,6 +47,8 @@ const (
 	TransitionSeverityCapped TransitionKind = "severity_capped"
 	// TransitionExpectedOverdue 计划内的中断转成正常故障（原因在 Overdue）：状态不变，从这时起通知、调查、统计都按正常故障
 	TransitionExpectedOverdue TransitionKind = "expected_overdue"
+	// TransitionNewUsual 「持续变差」一直没回来，人认作了新的平时：就此关闭，不是恢复（谁认的、认的是哪几项在 NewUsual）
+	TransitionNewUsual TransitionKind = "new_usual"
 )
 
 // IncidentTransition 一次事件变化，由引擎发给订阅者（AI 后台分析、通知）
@@ -101,7 +103,9 @@ type IncidentTransition struct {
 	Expected *ExpectedInterruption
 	// Overdue expected_overdue：原来算哪一种计划内、为什么转；其余变化为 nil
 	Overdue *ExpectedOverdueDetail
-	At      time.Time
+	// NewUsual new_usual：谁认的、认的是哪几项；其余变化为 nil
+	NewUsual *NewUsualDetail `json:",omitempty"`
+	At       time.Time
 }
 
 // AnomalyEndedAt 这一轮异常结束的时刻，与开始对称：开始扣回了建事件要持续的时间，结束也扣回清除保持期。

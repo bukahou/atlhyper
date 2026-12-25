@@ -82,6 +82,8 @@ interface IncidentEvidence {
 
 /** 「比平时差」的几个数：现在、前几天这个时候、变差之前、从什么时候起 */
 export interface WorseThanUsual {
+  /** 人认作新的平时的水平：平时说的就是它；没认过时没有 */
+  accepted?: number;
   unit: "ms" | "percent" | "per_minute" | "per_5m";
   now: number | null;
   sameTime: number | null;
@@ -167,7 +169,9 @@ export type IncidentTimelineKind =
   /** 调查没产出结论就结束了（原因在 failure；人点的谁点的在 actor、补充说明在 note） */
   | "investigation_failed"
   /** 计划内的中断转成正常故障（原来算哪一种、为什么转在 expected） */
-  | "expected_overdue";
+  | "expected_overdue"
+  | "new_usual"
+  | "new_usual_undone";
 
 /** 时间线展示形态：状态与严重度的变化 + 合并后的检测记录 */
 export interface IncidentTimelineItem {
@@ -205,6 +209,8 @@ export interface IncidentTimelineItem {
   followedBy?: { nextIncidentId: string; stableSeconds: number; recurWithinSeconds: number } | null;
   /** investigation_failed：哪一步、人点的还是自动、原因（错误码）、开始时刻与退回的情况（结构见规格） */
   failure?: components["schemas"]["IncidentInvestigationFailure"] | null;
+  /** new_usual / new_usual_undone：是哪几项、各是多少（谁做的在 actor） */
+  newUsual?: NewUsualItem[];
   /** expected_overdue：原来算哪一种计划内、叫什么、为什么转 */
   expected?: components["schemas"]["ExpectedOverdueDetail"] | null;
   /** severity_capped：原因码、按风险本来该到的档、封在哪一档、当时的可用与期望副本数 */
@@ -239,12 +245,17 @@ export type PlanNeedGap = import("@/types/api.gen").components["schemas"]["PlanN
 type IncidentEvidenceStatus = "recorded" | "propagation_only" | "not_recorded";
 
 /** 处理人那一栏的一个动作：claim / handoff / release；locked = 没有权限，出带锁的按钮 */
+/** 「就当新的平时」一栏与其中一项 */
+export type IncidentNewUsual = components["schemas"]["IncidentNewUsual"];
+export type NewUsualItem = components["schemas"]["NewUsualItem"];
 export type IncidentOwnerAction = components["schemas"]["AIOpsIncidentOwnerAction"];
 
 /** 详情响应在原有字段之外新增的几项 */
 export interface IncidentDetailView {
   /** 看的人在处理人那一栏能做的动作（后端按权限、处理人、是否在等接手给；页面照着出按钮） */
   ownerActions: IncidentOwnerAction[];
+  /** 「就当新的平时」一栏；别的事件为 null，换版那一会儿旧版主控不给 */
+  newUsual?: IncidentNewUsual | null;
   /** 服务实际恢复（后端按快照给）：风险已回落时给；at 为 null 时按 unknownReason 说明，改说风险回落的时刻；还在异常中为 null */
   actualRecovery: components["schemas"]["AIOpsIncidentActualRecovery"] | null;
   /** null = 没有证据（原因见 evidenceStatus） */

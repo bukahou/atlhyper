@@ -190,6 +190,9 @@ func meanRecovery(list []*aiops.Incident) (span, active *float64, basis model.Re
 		case r.Lost:
 			basis.Lost++
 			continue
+		case r.NewUsual:
+			basis.NewUsual++
+			continue
 		case !r.Recovered:
 			basis.Ongoing++
 			continue

@@ -148,6 +148,8 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     followed_by: "新しいインシデントを起票し、このインシデントは終了",
     investigation_failed: "調査が完了しなかった",
     expected_overdue: "計画内の中断を通常の障害に切り替え",
+    new_usual: "{actor}が現在の水準を新しい普段として登録し、インシデントを終了",
+    new_usual_undone: "{actor}が「新しい普段として登録」を取り消し",
   },
   timelineUnknownKind: "その他の変化",
   timelineUnreadable: "読み取れない記録が 1 件あります（内容は省略）",

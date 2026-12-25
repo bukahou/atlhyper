@@ -115,6 +115,13 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 			break
 		}
 		item.Kind, item.Risk, item.Expected = aiops.TimelineItemExpectedOverdue, nil, &d
+	case t.EventType == aiops.TimelineNewUsual || t.EventType == aiops.TimelineNewUsualUndone:
+		var d aiops.NewUsualDetail
+		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
+			unreadable(&item)
+			break
+		}
+		item.Kind, item.Risk, item.Actor, item.NewUsual = t.EventType, nil, d.Actor, d.Items
 	case t.EventType == aiops.TimelineInvestigationSkipped:
 		var d aiops.InvestigationSkip
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {

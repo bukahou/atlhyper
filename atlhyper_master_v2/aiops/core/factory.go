@@ -34,6 +34,8 @@ type EngineConfig struct {
 	BaselineRepo database.AIOpsBaselineRepository
 	IncidentRepo database.AIOpsIncidentRepository
 	SLORepo      database.SLORepository
+	// NewUsuals 「持续变差」里被人认作新的平时的几项；nil = 不能认
+	NewUsuals database.NewUsualRepository
 	// RiskHistoryRepo 集群风险分的历史；为 nil 时不记
 	RiskHistoryRepo database.AIOpsRiskHistoryRepository
 	FlushInterval   time.Duration
@@ -81,6 +83,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		sloRepo:       cfg.SLORepo,
 		riskRepo:      cfg.RiskHistoryRepo,
 		detectors:     cfg.Detectors,
+		newUsuals:     newUsuals{repo: cfg.NewUsuals},
 		anomalyCache:  make(map[string][]*aiops.AnomalyResult),
 		coGroups:      cogroup.NewTracker(),
 		impacts:       impact.NewTracker(),

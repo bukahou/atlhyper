@@ -142,6 +142,10 @@ func (m *mockAIOpsEngine) IncidentRecoveryStartedAt(context.Context, string) (ti
 	return time.Time{}, false
 }
 
+func (m *mockAIOpsEngine) AcceptNewUsual(context.Context, string, string, []aiops.NewUsualKey) error {
+	return nil
+}
+func (m *mockAIOpsEngine) UndoNewUsual(context.Context, string, string) error { return nil }
 func (m *mockAIOpsEngine) RecordExternalTransition(context.Context, aiops.IncidentTransition, *aiops.SubjectRisk) {
 }
 func (m *mockAIOpsEngine) SubscribeLinks(func(aiops.IncidentLink))             {}

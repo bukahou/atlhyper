@@ -12,6 +12,7 @@ import (
 type verdict struct {
 	ok          bool // 判得了：请求够数、有平时可比
 	worse, near bool // 过了线 / 回到平时附近（两者之间的保持原样）
+	idle        bool // 请求数：平时这时候也没什么人用，算作平时附近
 	// easing 在好转：最近 5 分钟来的坏的比刚才少得多。要翻前十分钟的读数，只给在变差的算（judge）
 	easing bool
 	// bad 一份合计里坏的有多少（错误率按个数，延迟按多花的毫秒）；none 一个请求都没有
@@ -79,6 +80,14 @@ func growth(u *usual, perSecond float64) float64 {
 
 func ptr(v float64) *float64 { return &v }
 
+// level 认下的水平；没认过为 nil
+func (a *acceptedLevel) level() *float64 {
+	if a == nil {
+		return nil
+	}
+	return ptr(a.value)
+}
+
 func percentOf(v *float64) *float64 {
 	if v == nil {
 		return nil
@@ -97,8 +106,8 @@ func judgeHold(l level, few bool) (hold time.Duration, times float64) {
 	return Hold - crossedLate, 1
 }
 
-// judgeErrors 错误率
-func (t *track) judgeErrors(u *usual, now recentTraffic) verdict {
+// judgeErrors 错误率。above 是人认下的水平，nil = 和平时比（下面几种同此）
+func (t *track) judgeErrors(u *usual, now recentTraffic, above *acceptedLevel) verdict {
 	peak := u.highest((*hourOf).errorRate, enoughRequests)
 	high, known := peak.line()
 	if !known || now.few && now.n < minWindow || now.n < 1 {
@@ -106,25 +115,33 @@ func (t *track) judgeErrors(u *usual, now recentTraffic) verdict {
 	}
 	hold, times := judgeHold(peak, now.few)
 	failed := t.amount(now, errorsOf)
-	rate, line := failed/now.n, max(MinErrorPercent/100.0, ErrorTimes*times*high)
+	rate, line, near := failed/now.n, max(MinErrorPercent/100.0, ErrorTimes*times*high), max(MinErrorPercent/200.0, 2*high)
+	if above != nil {
+		high = max(high, above.value/100)
+		line = acceptedErrorLine(high)
+		near = (high + line) / 2
+	}
 	if peak.days > 0 && !now.few && rate >= ManyErrorsPercent/100.0 && t.ring.stillFailing(now.perSecond*ManyErrorsPercent/100) {
 		hold = HoldMany
 	}
 	grown := growth(u, now.perSecond)
 	most := u.mostInHour(func(h *hourOf) float64 { return float64(h.stats.Errors) })
-	return verdict{ok: true, worse: rate >= line, near: rate <= max(MinErrorPercent/200.0, 2*high), bad: errorsOf, badPerSecond: failed / now.seconds, hold: hold,
+	return verdict{ok: true, worse: rate >= line, near: rate <= near, bad: errorsOf, badPerSecond: failed / now.seconds, hold: hold,
 		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*most*grown) }, extra: max(rate-high, 0), times: rate / line,
-		usual: aiops.WorseThanUsual{Unit: aiops.UsualPercent, Now: ptr(rate * 100), SameTime: percentOf(peak.sameTime), Earlier: percentOf(peak.earlier), Days: peak.days}}
+		usual: aiops.WorseThanUsual{Unit: aiops.UsualPercent, Now: ptr(rate * 100), SameTime: percentOf(peak.sameTime), Earlier: percentOf(peak.earlier), Days: peak.days, Accepted: above.level()}}
 }
 
 // judgeLatency 延迟：比「平时 P95 的几倍」还慢的请求占到 5%，就是 P95 到了那么多倍
-func (t *track) judgeLatency(u *usual, now recentTraffic) verdict {
+func (t *track) judgeLatency(u *usual, now recentTraffic, above *acceptedLevel) verdict {
 	peak := u.highest(func(h *hourOf) float64 { return h.p95 }, enoughRequests)
 	high, known := peak.line()
 	if !known || high <= 0 || now.few && now.n < minWindow || now.n < 1 {
 		return verdict{}
 	}
 	hold, times := judgeHold(peak, now.few)
+	if above != nil {
+		high = max(high, above.value)
+	}
 	grown := growth(u, now.perSecond)
 	factor := LatencyTimes
 	if now.few {
@@ -139,7 +156,7 @@ func (t *track) judgeLatency(u *usual, now recentTraffic) verdict {
 	return verdict{ok: true, worse: slow >= slowShare && extra > 0, near: share(max(1.2*math.Sqrt(grown)*high, high+MinSlowerMs/2)) <= slowShare, bad: overUsual(mean), badPerSecond: slow * now.n / now.seconds, hold: hold,
 		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*grown*u.slowerInHour(line)) }, times: last.p95 / line,
 		extra: extra,
-		usual: aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: ptr(last.p95), SameTime: peak.sameTime, Earlier: peak.earlier, Days: peak.days}}
+		usual: aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: ptr(last.p95), SameTime: peak.sameTime, Earlier: peak.earlier, Days: peak.days, Accepted: above.level()}}
 }
 
 // overUsual 一份合计里比平时（平均 mean 毫秒一个）一共多花了多少毫秒。慢请求的个数是由分位数推的，快慢混在一份里时推不准，
@@ -157,7 +174,7 @@ func (t *track) amountOfTime(now recentTraffic) float64 {
 }
 
 // judgeLogs 错误日志条数（快照里就是最近 5 分钟的）
-func (t *track) judgeLogs(u *usual, now recentTraffic, at time.Time) verdict {
+func (t *track) judgeLogs(u *usual, now recentTraffic, at time.Time, above *acceptedLevel) verdict {
 	perWindow := func(h *hourOf) float64 { return h.logs / float64(time.Hour/recentSpan) }
 	peak := u.highest(perWindow, func(h *hourOf) bool { return h.logsRead })
 	high, known := peak.line()
@@ -166,25 +183,33 @@ func (t *track) judgeLogs(u *usual, now recentTraffic, at time.Time) verdict {
 	}
 	hold, times := judgeHold(peak, false)
 	grown := growth(u, now.perSecond)
-	line := max(MinErrorLogs, LogTimes*times*high*grown)
+	line, near := max(MinErrorLogs, LogTimes*times*high*grown), max(MinErrorLogs/2, 2*high*grown)
+	if above != nil {
+		high = max(high, above.value)
+		line = max(MinErrorLogs, AcceptedTimes*high*grown)
+		near = (1 + AcceptedTimes) / 2 * high * grown
+	}
 	most := u.mostInHour(func(h *hourOf) float64 { return h.logs })
-	return verdict{ok: true, worse: t.logs >= line, near: t.logs <= max(MinErrorLogs/2, 2*high*grown), badPerSecond: t.logs / recentSpan.Seconds(), hold: hold,
+	return verdict{ok: true, worse: t.logs >= line, near: t.logs <= near, badPerSecond: t.logs / recentSpan.Seconds(), hold: hold,
 		enough: func(sum float64) bool { return sum >= max(minBad, moreThanHour*most*grown) }, times: t.logs / line,
-		usual: aiops.WorseThanUsual{Unit: aiops.UsualPer5Min, Now: ptr(t.logs), SameTime: peak.sameTime, Earlier: peak.earlier, Days: peak.days}}
+		usual: aiops.WorseThanUsual{Unit: aiops.UsualPer5Min, Now: ptr(t.logs), SameTime: peak.sameTime, Earlier: peak.earlier, Days: peak.days, Accepted: above.level()}}
 }
 
 // judgeRequests 请求少了：归零，或只剩不到四成。arriving 是链路数据从什么时候起一直在来，不在来的时候不判。平时按低的算（quietest、before 里低的那个）；前几天不够多时不判
-func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Time) verdict {
+func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Time, above *acceptedLevel) verdict {
 	sameTime, days, known := u.quietest()
 	before, seen := u.before()
 	if !known || !seen || arriving.IsZero() {
 		return verdict{}
 	}
 	low := min(sameTime, before)
+	if above != nil {
+		low = min(low, above.value/60)
+	}
 	v := verdict{ok: true, hold: Hold - fewerLate, enough: func(float64) bool { return true },
-		usual: aiops.WorseThanUsual{Unit: aiops.UsualPerMinute, Now: ptr(now.perSecond * 60), SameTime: ptr(sameTime * 60), Earlier: ptr(before * 60), Days: days}}
-	if low*float64(time.Hour/time.Second) < minExpected || !u.even() { // 这时候平时也没什么人用，或一直是忽多忽少的
-		v.near = true
+		usual: aiops.WorseThanUsual{Unit: aiops.UsualPerMinute, Now: ptr(now.perSecond * 60), SameTime: ptr(sameTime * 60), Earlier: ptr(before * 60), Days: days, Accepted: above.level()}}
+	if low*float64(time.Hour/time.Second) < minExpected || above == nil && !u.even() { // 这时候平时也没什么人用，或一直是忽多忽少的
+		v.near, v.idle = true, true
 		return v
 	}
 	last := time.Time{}

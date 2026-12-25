@@ -59,6 +59,8 @@ func (s *Store) ApplyTransition(ctx context.Context, transition aiops.IncidentTr
 		writes = s.closedWrites(transition, aiops.CloseReasonRecovered, "事件已关闭: 恢复观察期满")
 	case aiops.TransitionClosedStale:
 		writes = s.closedWrites(transition, aiops.CloseReasonStale, "事件已关闭: 主体长时间没有数据（对象已删除或 Agent 断连）")
+	case aiops.TransitionNewUsual:
+		writes = s.newUsualWrites(transition)
 	case aiops.TransitionConditionMatched:
 		writes = s.conditionMatchedWrites(transition, risk)
 	case aiops.TransitionExpectedOverdue:

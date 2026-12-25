@@ -133,11 +133,7 @@ func (c *clusterTrack) begun() (out []time.Time) {
 		if tr.loss != nil {
 			out = append(out, tr.loss.from)
 		}
-		for _, e := range tr.kinds {
-			if e != nil {
-				out = append(out, e.since)
-			}
-		}
+		tr.each(func(e *episode) { out = append(out, e.since) })
 	}
 	return out
 }

@@ -223,6 +223,7 @@ func NewMaster() (*Master, error) {
 		GraphRepo:         db.AIOpsGraph,
 		BaselineRepo:      db.AIOpsBaseline,
 		IncidentRepo:      db.AIOpsIncident,
+		NewUsuals:         db.NewUsuals,
 		SLORepo:           db.SLO,
 		RiskHistoryRepo:   db.AIOpsRiskHistory, // 总览「风险分」的曲线
 		NodeReboots:       changeRecorder,      // 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
@@ -715,6 +716,7 @@ func NewMaster() (*Master, error) {
 		EntryPaths:         entryPaths,
 		Postmortems:        postmortems,
 		IncidentFlow:       incidentFlow,
+		NewUsuals:          aiopsEngine,
 		PodMetrics:         podMetrics,
 		AgentQueries:       agentQueries,
 		ConformanceRecheck: conformance.NewRechecker(cmdOps, nil).WithMemory(conformanceMemory).WithCodeSources(codeSources),

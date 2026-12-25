@@ -95,6 +95,7 @@ export const statesEn: typeof statesZh = {
     code_host_limited: "GitHub is rate limiting requests. Try again later.",
     plan_state: "The plan’s current state doesn’t allow this",
     owner_changed: "Someone just changed the owner. Reload, then try again.",
+    new_usual_changed: "The incident has changed. Refresh and check again",
     plan_expired: "This plan has expired",
     plan_superseded: "A newer investigation replaced the one this plan came from. The plan is no longer valid.",
     plan_incident_recovered: "The incident just recovered, so nothing was run. The plan is still here: approve it again to run it.",

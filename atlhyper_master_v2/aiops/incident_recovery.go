@@ -87,4 +87,5 @@ type IncidentPlanRecovery struct {
 const (
 	CloseReasonRecovered = "recovered" // 恢复观察期满
 	CloseReasonStale     = "stale"     // 失联：主体长时间没有被评估（对象已删除或 Agent 断连）
+	CloseReasonNewUsual  = "new_usual" // 「持续变差」一直没回来，人认作了新的平时（不是恢复）
 )

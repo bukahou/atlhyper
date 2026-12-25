@@ -132,7 +132,7 @@ func (p *AlertPipeline) scheduleRepeats(current *settings, now time.Time) {
 		}
 		interval := current.route(&state.alert).Timing.RepeatInterval
 		if state.announced() { // 还没人收到过的照原来的间隔补发
-			interval = state.alert.RepeatInterval(interval)
+			interval = state.alert.RepeatInterval(interval, now)
 		}
 		if interval <= 0 || now.Sub(state.lastAttemptAt) < interval {
 			continue

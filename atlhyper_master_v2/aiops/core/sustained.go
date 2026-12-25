@@ -38,6 +38,7 @@ func (e *engine) observeSustained(clusterID string, snap *cluster.ClusterSnapsho
 		LogsStale:     telemetry.Broken || staleSignal(snap.OTel, cluster.OTelSignalLogs),
 		Around:        e.aroundServices(clusterID, snap, graph, targets),
 	})
+	e.saveEndedUsuals(clusterID)
 	if !e.detectorOn(model.DetectorSustained) {
 		found = slices.DeleteFunc(found, func(f sustained.Finding) bool { return !keepOpen(f.Entity) })
 	}
