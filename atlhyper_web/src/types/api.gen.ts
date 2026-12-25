@@ -9692,6 +9692,8 @@ export interface components {
             errorsBasis: "" | "condition" | "error_rate" | "affected";
             /** @description 画不画最慢的请求：时延异常的服务，或没有别的可看时；错误率异常而时延没异常时为 false */
             slowRequests: boolean;
+            /** @description 最慢的请求看哪个接口的：说得出是哪个接口变慢时给它的名字；空串 = 不分接口 */
+            slowOperation: string;
             /** @description 服务一环在链路里的身份（与 K8s Service 不同名时按落点认出的那个），错误页与链路页按它打开；不是服务一环为 null */
             tracedService: {
                 service: string;

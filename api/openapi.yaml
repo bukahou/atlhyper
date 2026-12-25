@@ -20249,7 +20249,7 @@ components:
     LaneEvidence:
       type: object
       additionalProperties: false
-      required: [laneKey, sections, why, traceFocus, errorGroup, otherErrorGroups, errorsReason, errorsBasis, slowRequests, tracedService, investigationHeld]
+      required: [laneKey, sections, why, traceFocus, errorGroup, otherErrorGroups, errorsReason, errorsBasis, slowRequests, slowOperation, tracedService, investigationHeld]
       properties:
         investigationHeld:
           type: object
@@ -20292,6 +20292,9 @@ components:
         slowRequests:
           type: boolean
           description: 画不画最慢的请求：时延异常的服务，或没有别的可看时；错误率异常而时延没异常时为 false
+        slowOperation:
+          type: string
+          description: 最慢的请求看哪个接口的：说得出是哪个接口变慢时给它的名字；空串 = 不分接口
         tracedService:
           type: object
           nullable: true
