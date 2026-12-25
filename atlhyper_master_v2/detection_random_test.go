@@ -27,7 +27,7 @@ var (
 	twiceRandom  = flag.Bool("twice", false, "每个种子放两遍，比结果是不是逐字相同")
 	showRandom   = flag.Bool("show", false, "打出剧本与平台做了什么")
 	// randomLanguage 通知用哪种语言写（ja、en；空 = 中文）；randomTexts 前一万个也判通知的字
-	randomLanguage = flag.String("language", "", "考场里的通知用哪种语言写")
+	randomLanguage = flag.String("language", "", "情形里的通知用哪种语言写")
 	randomTexts    = flag.Bool("texts", false, "前一万个种子也判通知的字")
 )
 

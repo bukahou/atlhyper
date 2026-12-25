@@ -8,7 +8,7 @@ import (
 
 // 10001 号起的剧本怎么放：搭集群、各服务随时刻变的样子、到点了动哪里
 
-// sceneLanguage 考场里的通知用哪种语言写
+// sceneLanguage 情形里的通知用哪种语言写
 func sceneLanguage() wording.Language {
 	if *randomLanguage == "" {
 		return wording.Default

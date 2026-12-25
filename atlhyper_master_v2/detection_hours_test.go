@@ -127,7 +127,7 @@ func (h *trafficHour) row(a *sceneApp, hour time.Time) apm.HourService {
 		RequestStats: apm.RequestStats{Count: h.calls, Errors: h.errors, SumNs: uint64(h.sumMs * 1e6), MinNs: uint64(binLatency(min(lo, latencyBins-1)) * 0.98e6), MaxNs: uint64(binLatency(hi) * 1.02e6), Latency: encoded}}
 }
 
-// 考场给的按小时的统计：放过的小时与造的流量对得上；没定下来的没有；开场之前七天的每个小时都有，数与放的时候差不多
+// 情形给的按小时的统计：放过的小时与造的流量对得上；没定下来的没有；开场之前七天的每个小时都有，数与放的时候差不多
 func TestSceneHours(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		time.Sleep(time.Until(time.Now().Truncate(24 * time.Hour).Add(2*24*time.Hour + 9*time.Hour)))
