@@ -277,7 +277,7 @@ func (j *randomJudge) judgeStrayNotices() {
 		}
 		spoken[item.incident] = true
 	}
-	for _, item := range j.h.told {
+	for _, item := range j.besidesClock() {
 		if item.at.Before(j.t.broke) {
 			j.wrong(wrongFalseTold, "平时", item.at, "%s", item.title)
 			continue

@@ -2,7 +2,7 @@ package wording
 
 // japanese 日文。叫法与页面的日文一致
 var japanese = Copy{
-	Language: Japanese, Memory: jaMemory, NoPods: jaNoPods,
+	Language: Japanese, Memory: jaMemory, NoPods: jaNoPods, Clock: jaClock,
 	Words: Words{
 		EntityTypes: map[string]string{
 			"pod": "Pod", "node": "ノード", "service": "サービス", "ingress": "入口",

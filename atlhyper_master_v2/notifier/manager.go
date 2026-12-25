@@ -41,6 +41,8 @@ type Config struct {
 	HeartbeatEnabled func() bool
 	// Telemetry 各集群监控数据断没断；nil = 不看
 	Telemetry source.TelemetryGapReader
+	// Clocks 各集群的时钟与主控差多少；nil = 不看
+	Clocks source.ClockReader
 	// TelemetryGapEnabled 「监控数据断了」这项自带检测此刻开没开；nil = 开着
 	TelemetryGapEnabled   func() bool
 	K8sEventCheckInterval time.Duration // K8s 事件轮询间隔；0 = 30 秒
@@ -56,6 +58,7 @@ type Manager struct {
 	incidents *source.IncidentSource
 	heartbeat *source.HeartbeatSource
 	telemetry *source.TelemetryGapSource
+	clocks    *source.ClockSource
 	k8sEvents *source.K8sEventSource
 
 	receivers receiverReader
@@ -107,6 +110,7 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 			OfflineAfter:  cfg.HeartbeatOfflineAfter,
 			Enabled:       cfg.TelemetryGapEnabled,
 		}),
+		clocks: source.NewClockSource(cfg.Agents, cfg.Clocks, cfg.Repos.Alerts, alertPipeline, source.ClockConfig{CheckInterval: cfg.HeartbeatCheckInterval, Enabled: cfg.TelemetryGapEnabled}),
 		k8sEvents: source.NewK8sEventSource(cfg.Events, cfg.Repos.Policy, cfg.Repos.Alerts, alertPipeline, source.K8sEventConfig{
 			CheckInterval: cfg.K8sEventCheckInterval,
 		}),
@@ -128,6 +132,9 @@ func (m *Manager) Start() error {
 	if err := m.telemetry.Start(); err != nil {
 		return err
 	}
+	if err := m.clocks.Start(); err != nil {
+		return err
+	}
 	if err := m.k8sEvents.Start(); err != nil {
 		return err
 	}
@@ -139,6 +146,9 @@ func (m *Manager) Start() error {
 func (m *Manager) Stop() {
 	if err := m.k8sEvents.Stop(); err != nil {
 		log.Error("停止 K8s 事件告警来源失败", "err", err)
+	}
+	if err := m.clocks.Stop(); err != nil {
+		log.Error("停止时钟告警来源失败", "err", err)
 	}
 	if err := m.telemetry.Stop(); err != nil {
 		log.Error("停止监控数据告警来源失败", "err", err)

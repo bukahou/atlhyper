@@ -6,8 +6,20 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/model_v3/cluster"
 )
+
+// OTelQuery OTel 快照 / 时间线与据此算出的指标视图：硬件健康、节点对比、信号新鲜度（满足 service.QueryOTel）
+type OTelQuery struct {
+	store datahub.Store
+	// baselines 引擎的基线（节点详情的学习进度）；nil = 不给
+	baselines baselineReader
+	// logGaps 各集群日志平时最长的空档（日志新鲜度判断流用）；nil = 没学过，不判断流
+	logGaps LogGapReader
+	// clocks 各集群的时钟与主控差多少；nil = 不知道，照快照里写的时刻
+	clocks ClockReader
+}
 
 // GetOTelSnapshot 从内存快照中读取 OTel 数据
 func (q *OTelQuery) GetOTelSnapshot(ctx context.Context, clusterID string) (*cluster.OTelSnapshot, error) {

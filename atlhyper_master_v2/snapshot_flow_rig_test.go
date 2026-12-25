@@ -1,6 +1,7 @@
 package atlhyper_master_v2
 
 import (
+	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -101,6 +102,7 @@ type flowMaster struct {
 	server     *agentsdk.Server
 	platform   *platformhealth.Tracker
 	telemetry  *telemetrygap.Memory
+	clocks     *clockdiff.Memory
 	conditions *alertcond.Service // 没接时为 nil
 	detectors  *detector.SwitchService
 	stopped    bool
@@ -183,11 +185,11 @@ func (r *flowRig) assemble() {
 	detectors, err := newDetectorSwitches(ctx, db.NotifyDetector, 45*time.Second)
 	r.must(err)
 	m.detectors = detectors
-	m.platform, m.telemetry = platformhealth.NewTracker(), telemetrygap.NewMemory()
+	m.platform, m.telemetry, m.clocks = platformhealth.NewTracker(), telemetrygap.NewMemory(), clockdiff.NewMemory()
 	m.engine = aiopscore.NewEngine(aiopscore.EngineConfig{RecurrenceJournal: journal, Detectors: detectors, Store: m.store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline,
 		IncidentRepo: r.incidents, NewUsuals: db.NewUsuals, MemoryTrends: db.MemoryTrends, SLORepo: db.SLO, RiskHistoryRepo: db.AIOpsRiskHistory, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Telemetry: m.telemetry, Releases: recorder, Expected: interruptionSources(db, m.store, recorder)})
 	m.workloads = serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
-	m.proc = processor.NewProcessor(processor.Config{Store: m.store, Enricher: m.workloads, OnSnapshotReceived: func(clusterID string) {
+	m.proc = processor.NewProcessor(processor.Config{Store: m.store, Enricher: processor.ChainEnrichers(m.workloads, m.clocks), OnSnapshotReceived: func(clusterID string) {
 		if err := m.events.Sync(clusterID); err != nil {
 			r.t.Logf("事件同步：%v", err)
 		}
@@ -236,7 +238,7 @@ func (r *flowRig) assemble() {
 		r.remembered.into(&notifyRepos)
 	}
 	m.notify, err = notifier.NewAlertManager(notifier.Config{Repos: notifyRepos, SMTP: db.NotifySMTP, Events: db.Event, Agents: m.store, PublicURL: "https://atlhyper.example.com", Language: r.language,
-		PipelineTickInterval: 5 * time.Second, K8sEventCheckInterval: 2 * time.Minute, HeartbeatCheckInterval: 22 * time.Second, HeartbeatOfflineAfter: 45 * time.Second, Telemetry: m.telemetry, Sender: flowSender{r}})
+		PipelineTickInterval: 5 * time.Second, K8sEventCheckInterval: 2 * time.Minute, HeartbeatCheckInterval: 22 * time.Second, HeartbeatOfflineAfter: 45 * time.Second, Telemetry: m.telemetry, Clocks: m.clocks, Sender: flowSender{r}})
 	r.must(err)
 	m.planner.SubscribeActivity(m.notify.OnIncidentActivity)
 	r.record()

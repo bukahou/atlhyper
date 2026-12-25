@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -34,6 +35,8 @@ type State struct {
 	NotInstalled bool
 
 	metricsSeen bool // 来过指标
+	// newest 最新一条数据的时刻，照集群自己的钟（LastDataAt 是换成主控的钟之后的）
+	newest time.Time
 }
 
 // Fresh 到 now 为止这个判断还作不作数：之后一直没收到快照的（Agent 失联、停推）不知道数据断没断
@@ -78,16 +81,24 @@ func (m *Memory) Current(clusterID string) (State, bool) {
 	return s, ok
 }
 
-// judge 按快照里各信号最新一条的时刻判。这一份看不出来的（Agent 刚启动、第一次还没查完；库查不了）沿用以前知道的
+// judge 按快照里各信号最新一条的时刻判：与快照自己的采集时刻比（都是集群的钟），两边的时钟差几分钟、快照送得慢都不当成断了。这一份看不出来的（Agent 刚启动、第一次还没查完；库查不了）沿用以前知道的
 func judge(prev State, snap *cluster.ClusterSnapshot, now time.Time) State {
 	if snap.TelemetryNotInstalled() {
 		return State{NotInstalled: true}
 	}
-	s := State{LastDataAt: prev.LastDataAt, metricsSeen: prev.metricsSeen}
-	if snap != nil && snap.OTel != nil {
-		s.see(snap.OTel, now)
+	s := State{newest: prev.newest, metricsSeen: prev.metricsSeen}
+	shift := time.Duration(0)
+	if snap != nil {
+		shift = clockdiff.Shift(snap.FetchedAt, now)
 	}
-	s.Broken = s.metricsSeen && now.Sub(s.LastDataAt) > StaleAfter
+	there := now.Add(-shift) // 集群的钟此刻几点
+	if snap != nil && snap.OTel != nil {
+		s.see(snap.OTel, there)
+	}
+	if !s.newest.IsZero() {
+		s.LastDataAt = s.newest.Add(shift)
+	}
+	s.Broken = s.metricsSeen && there.Sub(s.newest) > StaleAfter
 	s.QueryFailed = s.QueryFailed && s.Broken
 	return s
 }
@@ -97,8 +108,8 @@ func (s *State) see(otel *cluster.OTelSnapshot, now time.Time) {
 		if at.After(now) { // 来源的钟快了：当刚来的
 			at = now
 		}
-		if at.After(s.LastDataAt) {
-			s.LastDataAt = at
+		if at.After(s.newest) {
+			s.newest = at
 		}
 	}
 	if f := otel.Freshness; f != nil && !f.MetricsAt.IsZero() {

@@ -197,6 +197,7 @@ export const notifyJa: typeof notifyZh = {
     incident_condition: "{type} {target} アラート条件「{condition}」のしきい値超過",
     agent_offline: "Agent オフライン（{cluster}）",
     telemetry_gap: "監視データが途絶（{cluster}）",
+    clock_off: "クラスターの時計のずれ（{cluster}）",
     probe_unreachable: "{host} に外部から接続できません",
     cert_expiring: "{host} の証明書の期限が近づいています",
     k8s_event: "{kind} {resource} {reason}",

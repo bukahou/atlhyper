@@ -214,8 +214,8 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at, arriving time.Tim
 	}
 	last := time.Time{}
 	for _, r := range t.ring {
-		if r.latest > 0 {
-			last = time.Unix(0, r.latest).UTC()
+		if at, ok := r.lastRequest(); ok {
+			last = at
 		}
 	}
 	if none := at.Sub(later(last, arriving)); !last.IsZero() && low*none.Seconds() >= minExpected {

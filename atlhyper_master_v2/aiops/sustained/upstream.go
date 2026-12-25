@@ -153,11 +153,11 @@ func (t *track) missing(usually float64, newest time.Time) float64 {
 	if usually <= 0 || len(t.ring) == 0 {
 		return 0
 	}
-	last := t.ring[len(t.ring)-1]
-	if last.latest == 0 {
+	last, ok := t.ring[len(t.ring)-1].lastRequest()
+	if !ok {
 		return 1
 	}
-	if quiet := later(newest, last.at.Add(-arrivesWithin)).Sub(time.Unix(0, last.latest)); quiet >= silentFor && usually*quiet.Seconds() >= silentCalls {
+	if quiet := later(newest, t.ring[len(t.ring)-1].at.Add(-arrivesWithin)).Sub(last); quiet >= silentFor && usually*quiet.Seconds() >= silentCalls {
 		return 1
 	}
 	return max(1-t.traffic().perSecond/usually, 0)

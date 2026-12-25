@@ -15,6 +15,8 @@ export const popsEn: typeof popsZh = {
   freshNever: "No data yet",
   notInstalled: "Not installed",
   clockAhead: "Data is newer than the current time (the source’s clock differs)",
+  clusterClockBehind: "The cluster’s clock is {gap} behind the controller’s. Times on logs, traces and events are off by that much. Check time sync.",
+  clusterClockAhead: "The cluster’s clock is {gap} ahead of the controller’s. Times on logs, traces and events are off by that much. Check time sync.",
   quiet: "No new data (no requests)",
   freshFailed: "Couldn’t load the latest status, so freshness below is unknown.",
   logsSilent: "May have stopped (silent for longer than the longest usual gap)",

@@ -24,6 +24,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/chainsource"
+	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"AtlHyper/atlhyper_master_v2/codechanges"
 	"AtlHyper/atlhyper_master_v2/codehost"
 	"AtlHyper/atlhyper_master_v2/codehost/githubhost"
@@ -212,8 +213,8 @@ func NewMaster() (*Master, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to open recurrence journal: %w", err)
 	}
-	telemetryGaps := telemetrygap.NewMemory()      // 监控数据断没断：引擎每份快照判一次，通知模块读同一份
-	platformTracker := platformhealth.NewTracker() // 集群底层：引擎每份快照推进一次，页面与 AI 读最近一次的判断
+	telemetryGaps, clocks := telemetrygap.NewMemory(), clockdiff.NewMemory() // 监控数据断没断：引擎每份快照判一次，通知模块读同一份；各集群的时钟与主控差多少
+	platformTracker := platformhealth.NewTracker()                           // 集群底层：引擎每份快照推进一次，页面与 AI 读最近一次的判断
 	var aiopsEngine aiops.Engine
 	aiopsEngine = aiopscore.NewEngine(aiopscore.EngineConfig{
 		RecurrenceJournal: recurJournal,
@@ -253,7 +254,7 @@ func NewMaster() (*Master, error) {
 	proc := processor.NewProcessor(processor.Config{
 		Store: store,
 		// 链路服务名对应、接入体检的完整结果（只带摘要的那几份补成记下的）
-		Enricher: processor.ChainEnrichers(serviceWorkloads, conformanceMemory, logGaps),
+		Enricher: processor.ChainEnrichers(serviceWorkloads, conformanceMemory, logGaps, clocks),
 		OnSnapshotReceived: func(clusterID string) {
 			// 同步事件到数据库
 			if err := eventPersist.Sync(clusterID); err != nil {
@@ -382,10 +383,9 @@ func NewMaster() (*Master, error) {
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
 	q := query.NewQueryService(query.QueryServiceDeps{
-		LogGaps:         logGaps,
-		AIToolView:      toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
-		About:           query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
-		ChangeEventRepo: db.ChangeEvents, WatchStart: db.ClusterWatch,
+		AIToolView: toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
+		About:      query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
+		LogGaps:    logGaps, Clocks: clocks, ChangeEventRepo: db.ChangeEvents, WatchStart: db.ClusterWatch,
 		ActionPlanRepo: db.ActionPlans,
 
 		// 故障链证据在快照之外的几样数：探测、经 Agent 的接口与语句统计和日志、剖析、容量
@@ -502,7 +502,7 @@ func NewMaster() (*Master, error) {
 		"maxSnapshotMB", cfg.AgentSDK.MaxSnapshotMB)
 
 	// 10. 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
-	alertMgr, err := notifier.NewAlertManager(notifierConfig(cfg, db, aiopsEngine, store, detectors, telemetryGaps, opsLocation, writingLanguage))
+	alertMgr, err := notifier.NewAlertManager(notifierConfig(cfg, db, aiopsEngine, store, detectors, telemetryGaps, clocks, opsLocation, writingLanguage))
 	if err != nil {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}

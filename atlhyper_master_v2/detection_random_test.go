@@ -77,6 +77,9 @@ func playSeeds(t *testing.T, seeds []uint64, quiet time.Duration) []*randomResul
 				t.Parallel()
 				plan := newRandomPlan(seed)
 				plan.quiet = quiet
+				if *randomClock != 0 {
+					plan.skew = *randomClock
+				}
 				if *shrinkRandom {
 					plan = shrinkPlan(t, plan, *randomOnly)
 				}

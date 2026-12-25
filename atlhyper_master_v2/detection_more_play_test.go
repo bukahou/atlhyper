@@ -18,6 +18,7 @@ func sceneLanguage() wording.Language {
 
 // buildMore 另一个集群、快照走的路、链路采几成
 func (r *randomPlay) buildMore(w *sceneWorld) {
+	w.road = r.roadOf()
 	if r.plan.theme == "" {
 		return
 	}
@@ -29,7 +30,6 @@ func (r *randomPlay) buildMore(w *sceneWorld) {
 		}
 		w.twin = west
 	}
-	w.road = r.roadOf()
 	if r.plan.sampled > 0 {
 		w.sampled = func(time.Time) float64 { return r.plan.sampled }
 	}

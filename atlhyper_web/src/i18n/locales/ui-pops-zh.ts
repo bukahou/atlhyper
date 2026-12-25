@@ -17,6 +17,8 @@ export const popsZh = {
   freshNever: "还没有数据",
   notInstalled: "没有装",
   clockAhead: "数据时刻比现在还晚（来源时钟不一致）",
+  clusterClockBehind: "集群的时钟比主控慢 {gap}：日志、链路、事件上写的时刻都差这么多，请检查对时。",
+  clusterClockAhead: "集群的时钟比主控快 {gap}：日志、链路、事件上写的时刻都差这么多，请检查对时。",
   quiet: "没有新数据（没有请求）",
   freshFailed: "暂时取不到最新的状态，下面各项的更新情况未知。",
   logsSilent: "可能断了（比平时最长的空档还久没来）",

@@ -14,11 +14,11 @@ import { useAuthStore } from "@/store/authStore";
 import { useClusterStore } from "@/store/clusterStore";
 import { clusterListQuery } from "@/queries/session";
 import { signalFreshnessQuery } from "@/queries/observe-freshness";
-import { signalRowView } from "./freshness-view";
+import { clusterClockView, signalRowView } from "./freshness-view";
 import { notifyDeliveriesQuery } from "@/queries/notify";
 import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
-import { silentServicesText } from "./fresh-text";
+import { clusterClockText, silentServicesText } from "./fresh-text";
 import { useNow } from "@/ui/hooks/useNow";
 import { customRangeValue, startsBeforeEarliest, uiRangeStore, uiRangeWindow, useUiRangeValue } from "@/ui/hooks/useUiRange";
 import { useUiTheme } from "@/ui/theme";
@@ -81,12 +81,14 @@ export function FreshPop({ anchor, onClose }: PopProps) {
   const { clusterId } = useCurrentCluster();
   const fresh = useQuery(signalFreshnessQuery(clusterId));
   const agoText = t.ui.time.ago;
+  const clock = clusterClockView(fresh.isError, fresh.data);
   const noTelemetry = !fresh.isError && !!fresh.data?.signals.some((x) => x.status === "not_installed");
   return (
     <Popover anchor={anchor} onClose={onClose}>
       <h3>{s.freshTitle}</h3>
       {/* 请求失败时还留着上一次的结果：先说清楚，各信号与采集那几行都说未知 */}
       {fresh.isError && <p className="xs warn">{s.freshFailed}</p>}
+      {clock && <p className="xs warn">{clusterClockText(clock, s, t.ui.incidents.duration)}</p>}
       {(fresh.data?.signals ?? []).map((sig) => {
         const row = signalRowView(fresh.isError, sig);
         return (

@@ -1,0 +1,73 @@
+package source
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/clockdiff"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/notifier/alert"
+	agentmodel "AtlHyper/model_v3/agent"
+)
+
+type fakeClocks clockdiff.Diff
+
+func (f fakeClocks) Current(string) (clockdiff.Diff, bool) { return clockdiff.Diff(f), true }
+
+type oneAlert struct{ row *database.NotifyAlert }
+
+func (o oneAlert) Get(context.Context, string) (*database.NotifyAlert, error) { return o.row, nil }
+
+func TestClockSource_Check(t *testing.T) {
+	ago := func(m float64) time.Time { return sourceNow.Add(-time.Duration(m * float64(time.Minute))) }
+	diff := func(behind time.Duration, since float64) fakeClocks {
+		return fakeClocks{Behind: behind, Since: ago(since), JudgedAt: ago(0)}
+	}
+	told := func(status alert.Status, at time.Time) *database.NotifyAlert {
+		return &database.NotifyAlert{Status: string(status), StartsAt: at}
+	}
+	old := diff(4*time.Minute, 60)
+	old.JudgedAt = ago(20)
+	for _, c := range []struct {
+		name     string
+		clock    fakeClocks
+		last     *database.NotifyAlert
+		disabled bool
+		status   alert.Status // 空 = 不提交
+		quiet    bool
+		code     alert.SummaryCode
+		seconds  int
+	}{
+		{name: "慢五分半：说一次", clock: diff(330*time.Second, 5), status: alert.StatusFiring, code: alert.SummaryClockBehind, seconds: 330},
+		{name: "快三分钟：说一次", clock: diff(-3*time.Minute, 5), status: alert.StatusFiring, code: alert.SummaryClockAhead, seconds: 180},
+		{name: "刚看到差着：再看看", clock: diff(330*time.Second, 1)},
+		{name: "差不到一分钟", clock: diff(40*time.Second, 60)},
+		{name: "说过了还差着：不重复", clock: diff(330*time.Second, 3000), last: told(alert.StatusFiring, ago(3000))},
+		{name: "对好了：收掉，不说恢复", clock: diff(time.Second, 0), last: told(alert.StatusFiring, ago(60)), status: alert.StatusResolved, quiet: true, code: alert.SummaryClockBehind, seconds: 1},
+		{name: "好了又差：一天之内不再说", clock: diff(330*time.Second, 10), last: told(alert.StatusResolved, ago(600))},
+		{name: "隔了一天又差：再说一次", clock: diff(330*time.Second, 10), last: told(alert.StatusResolved, ago(1500)), status: alert.StatusFiring, code: alert.SummaryClockBehind, seconds: 330},
+		{name: "好一阵没有新快照：不知道", clock: old},
+		{name: "这项检测关了：不说", clock: diff(330*time.Second, 5), disabled: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			submitted := &fakeSubmitter{}
+			agents := &fakeAgents{agents: []agentmodel.AgentInfo{{ClusterID: "prod"}}}
+			s := NewClockSource(agents, c.clock, oneAlert{c.last}, submitted, ClockConfig{Now: func() time.Time { return sourceNow }, Enabled: func() bool { return !c.disabled }})
+			s.check()
+			if c.status == "" {
+				if len(submitted.alerts) != 0 {
+					t.Fatalf("不该提交，得 %+v", submitted.alerts)
+				}
+				return
+			}
+			if len(submitted.alerts) != 1 {
+				t.Fatalf("该提交一条，得 %d 条", len(submitted.alerts))
+			}
+			a := submitted.alerts[0]
+			if a.Status != c.status || a.Quiet != c.quiet || a.SummaryFacts.Code != c.code || a.SummaryFacts.Count != c.seconds || !a.ToldOnce() || a.Fingerprint != alert.ClockFingerprint("prod") {
+				t.Errorf("得 %+v（%+v）", a, a.SummaryFacts)
+			}
+		})
+	}
+}

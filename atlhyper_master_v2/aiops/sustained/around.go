@@ -60,11 +60,11 @@ func (c *clusterTrack) watchArriving(r Round) {
 			continue
 		}
 		busy++
-		last := tr.ring[len(tr.ring)-1]
-		fresh = fresh || last.latest > 0 && r.At.Sub(time.Unix(0, last.latest)) <= arriving
+		last, ok := tr.ring[len(tr.ring)-1].lastRequest()
+		fresh = fresh || ok && r.At.Sub(last) <= arriving
 	}
 	if busy <= 1 {
-		fresh = r.OTel.Freshness != nil && r.At.Sub(r.OTel.Freshness.MetricsAt) <= arriving
+		fresh = r.OTel.Freshness != nil && r.At.Sub(r.OTel.Freshness.MetricsAt.Add(r.Shift)) <= arriving
 	}
 	switch {
 	case !fresh:

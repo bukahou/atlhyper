@@ -14,7 +14,9 @@ import (
 type Round struct {
 	ClusterID string
 	At        time.Time
-	OTel      *cluster.OTelSnapshot
+	// Shift 集群自己写的时刻加上它是主控的（两边的时钟不一样时；clockdiff.Shift）
+	Shift time.Duration
+	OTel  *cluster.OTelSnapshot
 	// ServicesStale / LogsStale 这一路是沿用上一份的，或监控数据断着：不收、不判，原来在变差的保持原样
 	ServicesStale, LogsStale bool
 	// Around 服务之间与 K8s 那一侧的情况
@@ -132,9 +134,12 @@ func (c *clusterTrack) collect(r Round) {
 		c.newest = time.Time{}
 		for i := range r.OTel.APMServices {
 			row := &r.OTel.APMServices[i]
-			c.newest = later(c.newest, time.Unix(0, row.LatestSpanUnixNano))
+			one := readingOf(row, r.At, r.Shift)
+			if at, ok := one.lastRequest(); ok {
+				c.newest = later(c.newest, at)
+			}
 			key := aiops.ServiceKey(row.Namespace, row.Name, row.Environment)
-			c.track(key, entity(key)).ring.push(readingOf(row, r.At))
+			c.track(key, entity(key)).ring.push(one)
 			seen[key] = true
 		}
 		for key, tr := range c.tracks {

@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/aiops/sustained"
+	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/model_v3/apm"
@@ -32,8 +33,9 @@ func (e *engine) observeSustained(clusterID string, snap *cluster.ClusterSnapsho
 	if e.sustained == nil || e.sm == nil {
 		return nil
 	}
+	now := e.clockNow()
 	found := e.sustained.Observe(sustained.Round{
-		ClusterID: clusterID, At: e.clockNow().Truncate(time.Second), OTel: snap.OTel,
+		ClusterID: clusterID, At: now.Truncate(time.Second), Shift: clockdiff.Shift(snap.FetchedAt, now), OTel: snap.OTel,
 		ServicesStale: telemetry.Broken || staleSignal(snap.OTel, cluster.OTelSignalAPMServices),
 		LogsStale:     telemetry.Broken || staleSignal(snap.OTel, cluster.OTelSignalLogs),
 		Around:        e.aroundServices(clusterID, snap, graph, targets),
