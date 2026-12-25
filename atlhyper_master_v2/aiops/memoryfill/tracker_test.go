@@ -97,6 +97,23 @@ func TestTracker_Ends(t *testing.T) {
 	}
 }
 
+// 认出来时一刻钟之内就要满了的不提前说：来不及处理，等真的被终止时那一条说
+func TestTracker_TooLate(t *testing.T) {
+	t.Parallel()
+	for hours, told := range map[float64]bool{3.4: false, 8: true} {
+		p := &played{NewTracker(), testStart}
+		said := false
+		for p.at.Before(testStart.Add(time.Duration(hours * float64(time.Hour)))) {
+			said = len(p.run(testStep, func(at time.Time) []cluster.Pod {
+				return []cluster.Pod{testPod("db-0", 0.1+0.9*at.Sub(testStart).Hours()/hours, 1)}
+			})) > 0 || said
+		}
+		if said != told {
+			t.Errorf("%.1f 小时涨满：说了没有 = %v，应为 %v", hours, said, told)
+		}
+	}
+}
+
 // 几个 Pod 一起漏的算一处，写最先到的那个；其中一个重启了，别的还在涨的不算结束
 func TestTracker_SeveralPods(t *testing.T) {
 	t.Parallel()

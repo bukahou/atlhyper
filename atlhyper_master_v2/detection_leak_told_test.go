@@ -25,19 +25,20 @@ func TestMemoryFilling_Told(t *testing.T) {
 		name string
 		play func(p *detectionPlay)
 		told []string // 各条通知里该有的话
+		one  bool     // 只有一个副本
 	}{
 		{"八小时到上限，说了之后不再涨了", func(p *detectionPlay) {
 			leak(p, 8*time.Hour)
 			p.coarse(7 * time.Hour)
 			stops(p, 0.9)
 			p.coarse(4 * time.Hour)
-		}, []string{firstSays, "容器 orders 的内存不再涨了"}},
+		}, []string{firstSays, "容器 orders 的内存不再涨了"}, false},
 		{"说了之后重启", func(p *detectionPlay) {
 			leak(p, 8*time.Hour)
 			p.coarse(7 * time.Hour)
 			p.w.app("orders").replaceAll(time.Now())
 			p.coarse(time.Hour)
-		}, []string{firstSays, "重启了或换了新的 Pod，内存从头算起"}},
+		}, []string{firstSays, "重启了或换了新的 Pod，内存从头算起"}, false},
 		{"说了之后调高上限", func(p *detectionPlay) {
 			leak(p, 8*time.Hour)
 			p.coarse(7 * time.Hour)
@@ -45,7 +46,7 @@ func TestMemoryFilling_Told(t *testing.T) {
 			a.release(time.Now(), nil)
 			a.limits = map[int]string{a.rev: "1Gi"}
 			p.coarse(time.Hour)
-		}, []string{firstSays, "内存上限从 512Mi 调到了 1Gi"}},
+		}, []string{firstSays, "内存上限从 512Mi 调到了 1Gi"}, false},
 		{"说了之后主控重启、又接着涨到上限：同一起，不重复说", func(p *detectionPlay) {
 			leak(p, 8*time.Hour)
 			killedAtLimit(p, "orders", p.broke.Add(8*time.Hour), 10*time.Second)
@@ -53,23 +54,39 @@ func TestMemoryFilling_Told(t *testing.T) {
 			p.masterDown(time.Minute)
 			p.coarse(35 * time.Minute)
 			p.steady(time.Hour)
-		}, []string{firstSays, "容器 orders 内存到了上限 512Mi", ""}},
+		}, []string{firstSays, "容器 orders 内存到了上限 512Mi", ""}, false},
+		{name: "只有一个副本、起得慢，说了之后涨到上限：写明被终止了", one: true, play: func(p *detectionPlay) {
+			leak(p, 8*time.Hour)
+			p.w.app("orders").pods[0].life = diesOnce(p.broke.Add(8*time.Hour), 4*time.Minute, aiops.ReasonOOMKilled, p.w.app("orders").pods[0].life)
+			p.coarse(7*time.Hour + 50*time.Minute)
+			p.steady(time.Hour)
+		}, told: []string{firstSays, "容器 orders 内存到了上限 512Mi", ""}},
+		{name: "两个半小时就涨满：来不及提前说，只说被终止了", play: func(p *detectionPlay) {
+			leak(p, 150*time.Minute)
+			killedAtLimit(p, "orders", p.broke.Add(150*time.Minute), 10*time.Second)
+			p.coarse(140 * time.Minute)
+			p.steady(time.Hour)
+		}, told: []string{"容器 orders 内存到了上限 512Mi"}},
 		{"涨得慢、一直没处理：一天提醒一次", func(p *detectionPlay) {
 			leak(p, 60*time.Hour)
 			p.coarse(59 * time.Hour)
-		}, []string{firstSays, firstSays}},
+		}, []string{firstSays, firstSays}, false},
 		{"关掉这一项：不说", func(p *detectionPlay) {
 			if _, err := p.detectors.Set(context.Background(), model.DetectorMemoryFilling, false); err != nil {
 				t.Error(err)
 			}
 			leak(p, 8*time.Hour)
 			p.coarse(7*time.Hour + 40*time.Minute)
-		}, nil},
+		}, nil, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			var evidence *aiops.MemoryFilling
-			out := playDetection(t, detectionScenario{name: "内存快到上限：" + c.name, group: groupFault, usual: shortUsual, world: func(w *sceneWorld) { w.keep("checkout", "orders") },
+			out := playDetection(t, detectionScenario{name: "内存快到上限：" + c.name, group: groupFault, usual: shortUsual, world: func(w *sceneWorld) {
+				if w.keep("checkout", "orders"); c.one {
+					w.app("orders").want = 1
+				}
+			},
 				play: func(p *detectionPlay) {
 					c.play(p)
 					evidence = memoryEvidence(p)
@@ -88,8 +105,8 @@ func TestMemoryFilling_Told(t *testing.T) {
 					t.Errorf("第 %d 条里应有「%s」", i+1, words)
 				}
 			}
-			if len(c.told) == 0 {
-				return
+			if len(c.told) == 0 || !strings.Contains(c.told[0], firstSays) {
+				return // 没提前说的，证据里没有那几个数
 			}
 			switch {
 			case evidence == nil:

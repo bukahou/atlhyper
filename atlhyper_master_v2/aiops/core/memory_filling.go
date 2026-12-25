@@ -97,13 +97,17 @@ func (e *engine) MemoryFillingNow(clusterID, subjectKey string) *aiops.MemoryFil
 
 // killedWhileFilling 说过「内存快到上限」、这一刻因为副本少了升高了严重度：刚被系统终止的那一次（「容器出问题」下一轮才认得出）；不是为 nil
 func (e *engine) killedWhileFilling(t aiops.IncidentTransition, risk *aiops.SubjectRisk) *aiops.MemoryKill {
-	if t.Kind != aiops.TransitionSeverityRaised || risk == nil || e.store == nil {
+	if t.Kind != aiops.TransitionSeverityRaised || risk == nil || e.store == nil || e.memory.tracker == nil {
 		return nil
 	}
 	filling, pods := false, map[string]bool{}
 	for _, m := range risk.Members {
 		pods[m.EntityKey] = m.EntityType == "pod"
 		filling = filling || slices.ContainsFunc(m.Signals, func(s aiops.RiskSignal) bool { return s.Metric == aiops.MetricMemoryFilling })
+	}
+	// 只有这一个在涨的，被终止的那一刻就不再算在涨了：看它是不是刚这样结束的
+	if end := e.memory.tracker.EndOf(t.ClusterID, t.SubjectKey); end != nil && end.Reason == aiops.MemoryKilled && t.At.Sub(end.At) < killedJustNow {
+		filling = true
 	}
 	snap, err := e.store.GetSnapshot(t.ClusterID)
 	if !filling || err != nil || snap == nil {
