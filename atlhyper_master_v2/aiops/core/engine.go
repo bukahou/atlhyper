@@ -64,6 +64,8 @@ type engine struct {
 	memoryKills memoryKills
 	// outages 各工作负载从什么时候起一个能接请求的副本都没有（all_down.go）
 	outages workloadOutages
+	// ended 已经跑完或被赶走、对象还留着的 Pod（ended_pods.go）
+	ended endedPods
 	// behind 各服务背后的工作负载，认得出人停掉的（stopped_services.go）
 	behind behindServices
 
@@ -287,6 +289,7 @@ func (e *engine) evaluateSubjects(
 	if e.corr != nil {
 		e.tenants.observe(clusterID, e.corr.GetGraph(clusterID), subjects, downs)
 	}
+	e.ended.observe(clusterID, snap, now)
 	round := e.updateLinks(clusterID, subjects, now)
 	e.updateImpacts(clusterID, snap, round, now)
 	e.recordK8sEvents(clusterID, snap, round, now)

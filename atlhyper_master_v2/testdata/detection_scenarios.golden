@@ -5,8 +5,8 @@
 故障   | 35 / 39 | 39 / 39    | 37       | 37 / 37          | 37       | 0 起     | 0              | 0          | 2
 正常   | 25 / 26 | 0 / 0      | 0        | 0 / 0            | 0        | 2 起     | 0              | 0          | 0
 断数据 | 10 / 10 | 6 / 6      | 6        | 8 / 8            | 8        | 0 起     | 0              | 0          | 0
-归组   | 4 / 9   | 9 / 9      | 9        | 9 / 9            | 9        | 0 起     | 0              | 0          | 0
-合计   | 74 / 84 | 54 / 54    | 52       | 54 / 54          | 54       | 2 起     | 0              | 0          | 2
+归组   | 7 / 9   | 9 / 9      | 9        | 9 / 9            | 9        | 0 起     | 0              | 0          | 0
+合计   | 77 / 84 | 54 / 54    | 52       | 54 / 54          | 54       | 2 起     | 0              | 0          | 2
 报出来的，从出事到开事件的中位数 2分40秒；告诉了人的，从出事到第一条通知的中位数 8分10秒
 
 故障
@@ -101,6 +101,6 @@ DaemonSet 更新，每台要起两分钟             | 对   | —      | —   
 两件不相干的事同时出                               | 另一件告诉得晚 | 1分03秒 | 5分  | 1分40秒    | 5分  | 4/5       | 归成 2 组：shop/ingress/cart 严重 1分03秒开、升级、30分33秒写成已恢复；shop/deployment/cart 高 2分开、升级、30分30秒写成已恢复；shop/deployment/orders 高 2分开、升级、30分30秒写成已恢复；shop/service/cart@prod 低 2分开、25分30秒写成已恢复；shop/service/orders@prod 低 2分开、25分30秒写成已恢复；shop/service/checkout@prod 高 2分30秒开、升级、44分30秒写成已恢复；_cluster/logs/global 中 3分开、升级、34分写成已恢复；web/service/front@prod 高 4分30秒开、升级、42分30秒写成已恢复；web/ingress/front 低 6分开、37分30秒写成已恢复
 节点失联，同时别的节点上不相干的服务自己坏了       | 另一件告诉得晚 | 2分40秒 | 5分  | 1分40秒    | 5分  | 5/5       | 归成 2 组：shop/ingress/cart 严重 1分03秒开、升级、16分33秒写成已恢复；_cluster/logs/global 中 2分开、升级、34分写成已恢复；shop/deployment/orders 高 2分开、升级、30分30秒写成已恢复；shop/service/orders@prod 低 2分开、25分30秒写成已恢复；web/ingress/front 低 2分开、37分写成已恢复；shop/service/checkout@prod 高 2分30秒开、升级、44分30秒写成已恢复；web/service/front@prod 高 2分30秒开、升级、42分写成已恢复；_cluster/node/node-2 高 2分40秒开、升级、33分30秒写成已恢复
 集群的错误日志变多，都是一个服务的故障写的         | 对             | 2分     | 6分  | 7分40秒    | 10分 | 2/3       | 归成 1 组：shop/service/cart@prod 高 2分开、升级、42分30秒写成已恢复；shop/ingress/cart 低 5分30秒开、37分30秒写成已恢复；_cluster/logs/global 中 6分30秒开、25分写成已恢复
-节点磁盘压力开着一小时，上面的一个服务自己反复崩   | 混成一起       | 2分     | 5分  | 7分40秒    | 10分 | 5/6       | 归成 1 组：_cluster/node/node-3 中 2分开、升级；ops/deployment/report 低 2分40秒开；promo/deployment/coupon 严重 2分40秒开、升级；shop/deployment/catalog 低 2分40秒开；shop/deployment/checkout 低 2分40秒开；promo/service/coupon@prod 中 1时02分开、升级
-节点磁盘压力开着十七分钟，上面的一个服务自己反复崩 | 混成一起       | 2分     | 5分  | 7分40秒    | 10分 | 5/6       | 归成 1 组：_cluster/node/node-3 中 2分开、升级；ops/deployment/report 低 2分40秒开；promo/deployment/coupon 严重 2分40秒开、升级；shop/deployment/catalog 低 2分40秒开；shop/deployment/checkout 低 2分40秒开；promo/service/coupon@prod 中 19分开、升级
-节点刚有磁盘压力，上面的一个服务自己反复崩         | 混成一起       | 2分     | 5分  | 7分40秒    | 10分 | 6/6       | 归成 1 组：_cluster/node/node-3 中 2分开、升级；ops/deployment/report 低 2分40秒开；promo/deployment/coupon 严重 2分40秒开、升级；shop/deployment/catalog 低 2分40秒开；shop/deployment/checkout 低 2分40秒开；promo/service/coupon@prod 中 7分开、升级
+节点磁盘压力开着一小时，搬走的一个服务自己反复崩   | 对             | 2分     | 5分  | 7分40秒    | 10分 | 5/6       | 归成 5 组：_cluster/node/node-3 中 2分开、升级；shop/deployment/catalog 低 2分开；ops/deployment/report 低 2分40秒开；promo/deployment/coupon 严重 2分40秒开、升级；shop/deployment/checkout 低 2分40秒开；promo/service/coupon@prod 中 1时07分开、升级
+节点磁盘压力开着十七分钟，搬走的一个服务自己反复崩 | 对             | 2分     | 5分  | 7分40秒    | 10分 | 5/6       | 归成 5 组：_cluster/node/node-3 中 2分开、升级；shop/deployment/catalog 低 2分开；ops/deployment/report 低 2分40秒开；promo/deployment/coupon 严重 2分40秒开、升级；shop/deployment/checkout 低 2分40秒开；promo/service/coupon@prod 低 24分10秒开
+节点刚有磁盘压力，搬走的一个服务自己反复崩         | 对             | 2分     | 5分  | 7分40秒    | 10分 | 4/6       | 归成 5 组：_cluster/node/node-3 中 2分开、升级；shop/deployment/catalog 低 2分开；ops/deployment/report 低 2分40秒开；promo/deployment/coupon 严重 2分40秒开、升级；shop/deployment/checkout 低 2分40秒开；promo/service/coupon@prod 低 12分10秒开

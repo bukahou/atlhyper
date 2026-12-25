@@ -129,7 +129,7 @@ func TestLinkState_HoldLinks(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			var s linkState
 			s.restore([]aiops.IncidentLink{{ClusterID: "c1", IncidentID: "child", RootIncidentID: "root", Path: step("a", "b")}})
-			s.holdLinks("c1", c.next, c.candidates)
+			s.holdLinks("c1", c.next, c.candidates, linkT0)
 			if got := c.next["child"]; got.RootIncidentID != c.root || len(got.Path) != c.path {
 				t.Errorf("归到 %q（路径 %d 步），应为 %q（%d 步）", got.RootIncidentID, len(got.Path), c.root, c.path)
 			}
@@ -154,9 +154,38 @@ func TestHoldLinks_SameWhicheverComesFirst(t *testing.T) {
 			{ClusterID: "c1", IncidentID: "c", RootIncidentID: "d", Path: step("c", "d")},
 		})
 		next := map[string]grouping.Link{}
-		s.holdLinks("c1", next, open)
+		s.holdLinks("c1", next, open, linkT0)
 		if next["a"].RootIncidentID != "b" || next["b"].RootIncidentID != "c" || next["c"].RootIncidentID != "d" {
 			t.Fatalf("得 %+v", next)
+		}
+	}
+}
+
+// 连着一刻钟认不出关系就不再归着；中间又认出来过的重新计；集群错误日志那一种一直归着
+func TestHoldLinks_LetsGoWhenTheReasonIsGone(t *testing.T) {
+	open := []grouping.Candidate{{IncidentID: "child"}, {IncidentID: "root"}}
+	link := aiops.IncidentLink{ClusterID: "c1", IncidentID: "child", RootIncidentID: "root", Path: []aiops.LinkPathStep{{EntityKey: "a"}, {EntityKey: "n", Edge: "runs_on"}}}
+	logs := link
+	logs.Path = []aiops.LinkPathStep{{EntityKey: "a"}, {EntityKey: "n", Edge: correlator.EdgeLogsFrom}}
+	for _, c := range []struct {
+		name string
+		link aiops.IncidentLink
+		seen int // 第几分钟又认出来过（0 = 没有）
+		held bool
+	}{{"依据没了", link, 0, false}, {"中间认出来过", link, 10, true}, {"错误日志", logs, 0, true}} {
+		var s linkState
+		s.restore([]aiops.IncidentLink{c.link})
+		for minute := range 21 {
+			next := map[string]grouping.Link{}
+			if minute == c.seen && minute > 0 {
+				next["child"] = grouping.Link{RootIncidentID: "root", Path: c.link.Path}
+			}
+			now := linkT0.Add(time.Duration(minute) * time.Minute)
+			s.holdLinks("c1", next, open, now)
+			s.diff("c1", next, now)
+		}
+		if got := s.rootOf("child") != ""; got != c.held {
+			t.Errorf("%s：20 分钟后还归着 = %v，应为 %v", c.name, got, c.held)
 		}
 	}
 }

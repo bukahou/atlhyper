@@ -16,7 +16,7 @@ func (p *detectionPlay) crashesFrom(name string, at time.Time) {
 	p.w.app(name).everyPod(crash)
 }
 
-// diskThenCrash 节点磁盘压力开着，after 之后上面的一个服务自己坏了（与节点无关），再放五小时
+// diskThenCrash 节点磁盘压力开着、Pod 都赶到了别的节点；after 之后原来在上面的一个服务自己坏了（与节点无关），再放五小时
 func diskThenCrash(name string, after time.Duration) detectionScenario {
 	return detectionScenario{
 		name: name, group: groupTogether, usual: shortUsual,
@@ -27,7 +27,10 @@ func diskThenCrash(name string, after time.Duration) detectionScenario {
 		play: func(p *detectionPlay) {
 			p.w.node("node-3").fullDisk = true
 			p.second = p.broke.Add(after)
-			p.live(after)
+			for p.w.pressOut("node-3", time.Now()) { // 上面的 Pod 一个个赶到别的节点，原来的对象留着
+				p.live(40 * time.Second)
+			}
+			p.live(time.Until(p.second))
 			p.crashesFrom("coupon", p.second)
 			p.live(20 * time.Minute)
 			p.steady(5 * time.Hour)
@@ -36,7 +39,7 @@ func diskThenCrash(name string, after time.Duration) detectionScenario {
 }
 
 var toldScenes = []detectionScenario{
-	diskThenCrash("节点磁盘压力开着一小时，上面的一个服务自己反复崩", time.Hour),
-	diskThenCrash("节点磁盘压力开着十七分钟，上面的一个服务自己反复崩", 17*time.Minute),
-	diskThenCrash("节点刚有磁盘压力，上面的一个服务自己反复崩", 5*time.Minute),
+	diskThenCrash("节点磁盘压力开着一小时，搬走的一个服务自己反复崩", time.Hour),
+	diskThenCrash("节点磁盘压力开着十七分钟，搬走的一个服务自己反复崩", 17*time.Minute),
+	diskThenCrash("节点刚有磁盘压力，搬走的一个服务自己反复崩", 5*time.Minute),
 }

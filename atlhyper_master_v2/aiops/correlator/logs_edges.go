@@ -31,6 +31,17 @@ func WithLogSources(g *aiops.DependencyGraph, services []string) *aiops.Dependen
 	return WithEdges(g, added)
 }
 
+// WithoutEdges 去掉 drop 认出的边的一份（节点表与原图共用，只读）；一条都没去掉时原样返回
+func WithoutEdges(g *aiops.DependencyGraph, drop func(*aiops.GraphEdge) bool) *aiops.DependencyGraph {
+	if g == nil || !slices.ContainsFunc(g.Edges, drop) {
+		return g
+	}
+	out := &aiops.DependencyGraph{ClusterID: g.ClusterID, Nodes: g.Nodes, UpdatedAt: g.UpdatedAt}
+	out.Edges = slices.DeleteFunc(slices.Clone(g.Edges), drop)
+	out.RebuildIndex()
+	return out
+}
+
 // WithEdges 加上这几条边的一份（节点表与原图共用，只读）；两头有一头不在图上的不加，一条都没加时原样返回
 func WithEdges(g *aiops.DependencyGraph, added []*aiops.GraphEdge) *aiops.DependencyGraph {
 	if g == nil {
