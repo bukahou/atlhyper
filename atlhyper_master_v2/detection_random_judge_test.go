@@ -272,7 +272,7 @@ func (j *randomJudge) stillBad(e *liveEvent, at time.Time) string {
 func (j *randomJudge) judgeStrayNotices() {
 	spoken := map[string]bool{}
 	for _, item := range j.h.told {
-		if item.incident != "" && !spoken[item.incident] && strings.Contains(item.title, "严重度升高为") {
+		if item.incident != "" && !spoken[item.incident] && onlyRaised(item.title) {
 			j.v.unclear[asideRaised]++
 		}
 		spoken[item.incident] = true
