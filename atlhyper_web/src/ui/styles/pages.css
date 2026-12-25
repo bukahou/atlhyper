@@ -189,7 +189,7 @@ html:is(:lang(ja),:lang(en)) .mt{grid-template-columns:46px 1fr 34px} html:is(:l
 .me{fill:none;stroke:var(--fg4);stroke-width:1.4;opacity:.8}
 .me.idle{stroke-dasharray:4 4;opacity:.5}
 .legend i.idle{width:14px;height:0;border-top:1.5px dashed var(--fg4);background:none;border-radius:0}
-.me.c{stroke:var(--crit);stroke-width:2;opacity:1;filter:drop-shadow(0 0 6px rgba(229,72,77,.6))}
+.me.w{stroke:var(--warn);stroke-width:2;opacity:1} .me.c{stroke:var(--crit);stroke-width:2;opacity:1;filter:drop-shadow(0 0 6px rgba(229,72,77,.6))}
 .me.f{stroke:color-mix(in srgb,var(--crit) 30%,var(--fg));stroke-width:2;stroke-dasharray:3 15;opacity:.9}
 .mn{fill:var(--raised);stroke:var(--line2);stroke-width:1}
 .mn.warn{stroke:rgba(245,165,36,.6)} .mn.crit{stroke:rgba(229,72,77,.75);fill:color-mix(in srgb,var(--crit) 10%,var(--raised))}

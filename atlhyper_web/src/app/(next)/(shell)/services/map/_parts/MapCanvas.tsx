@@ -53,11 +53,11 @@ export function MapCanvas({ graph, selected, onSelect, highlight }: { graph: Ser
           {graph.edges.map((e) => {
             const d = mapEdgePath(layout, e.source, e.target);
             if (!d) return null;
-            // 出事的那条路径（入口一路到源头）与目标有异常的线都要亮；最近没调用的（不再沿它传风险、归组）画虚线
-            const hot = e.onIncidentPath || e.tone === "crit" || e.tone === "warn";
+            // 出事的那条路径（入口一路到源头）与出问题的线画红的、流动；只是失败偏多的画黄的；最近没调用的（不再沿它传风险、归组）画虚线
+            const hot = e.onIncidentPath || e.tone === "crit";
             return (
               <g key={`${e.source}>${e.target}`}>
-                <path className={`me${hot ? " c" : ""}${e.idle ? " idle" : ""}`} d={d} />
+                <path className={`me${hot ? " c" : e.tone === "warn" ? " w" : ""}${e.idle ? " idle" : ""}`} d={d} />
                 {hot && <path className="me f flow" d={d} />}
               </g>
             );
