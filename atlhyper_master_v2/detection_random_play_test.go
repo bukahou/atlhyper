@@ -85,7 +85,7 @@ func (r *randomPlay) build(w *sceneWorld) {
 		if w = east; a.west {
 			w = east.twin
 		}
-		app := &sceneApp{daemon: a.daemon, ns: a.ns, name: a.name, want: a.want, stateful: a.stateful, recreate: a.recreate, startup: a.startup, host: a.host, waits: a.waits, calls: map[string]float64{},
+		app := &sceneApp{daemon: a.daemon, ns: a.ns, name: a.name, want: a.want, stateful: a.stateful && !a.daemon, recreate: a.recreate, startup: a.startup, host: a.host, waits: a.waits, calls: map[string]float64{},
 			rps: r.plan.load(a.name), swing: a.swing, medianMs: a.medianMs, spread: a.spread, failing: a.failing}
 		if a.failing == 0 {
 			app.failing = -1
@@ -238,11 +238,14 @@ func (r *randomPlay) play() {
 	}
 	slices.SortStableFunc(r.steps, func(a, b randomStep) int { return a.at.Compare(b.at) })
 	end := r.broke.Add(r.plan.lasts)
-	busyUntil := time.Time{}
+	busyUntil, busy := time.Time{}, 12*time.Minute
+	if r.plan.theme != "" { // Agent 默认就是十秒一份：看出请求少了、告诉人要一刻多钟，这一段都照真的放
+		busy = 25 * time.Minute
+	}
 	for now := time.Now(); now.Before(end); now = time.Now() {
 		for len(r.steps) > 0 && !r.steps[0].at.After(now) {
 			do := r.steps[0].do
-			r.steps, busyUntil = r.steps[1:], now.Add(12*time.Minute)
+			r.steps, busyUntil = r.steps[1:], now.Add(busy)
 			do()
 		}
 		now = time.Now() // 主控重启会占掉一段

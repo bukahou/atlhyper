@@ -12,7 +12,7 @@ const (
 	faultQuota = "配额用完"
 )
 
-// moreEastNames / moreWestNames 前一万个用的那十二个之外的名字
+// 前一万个用的那十二个之外的名字：DaemonSet 的、另一个集群的
 var (
 	moreDaemonNames = []string{"quince", "rowan"}
 	moreWestNames   = []string{"maple", "nutmeg", "olive", "poplar", "sorrel"}
@@ -128,7 +128,7 @@ func (r *randomPlay) worldOf(e *liveEvent) *sceneWorld {
 	return r.w
 }
 
-// drain 腾空这一台（DaemonSet 的不赶，见 sceneWorld.drain）
+// covers 这一段维护时段盖不盖得住这个服务
 func (e *liveEvent) covers(t *randomTruth, name string, at time.Time) bool {
 	if !e.is(calmWindow) || at.Before(e.from) || !at.Before(e.until(t)) {
 		return false

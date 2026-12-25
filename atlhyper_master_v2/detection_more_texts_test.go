@@ -77,8 +77,8 @@ func (j *randomJudge) judgeNumbers(item told) {
 		return
 	}
 	a := j.t.plan.app(inc.name)
-	if a == nil || len(a.ops) > 0 {
-		return
+	if a == nil || len(a.ops) > 0 || slices.ContainsFunc(j.t.events, func(e *liveEvent) bool { return e.is(faultOneSlow) && e.target == a.name }) {
+		return // 真相里只有整个服务的，没有一个接口、一个副本的
 	}
 	var fail, p95, calls [2]float64 // 最近二十分钟里最低与最高
 	list := j.t.between(inc.name, item.at.Add(-20*time.Minute), item.at)
@@ -199,7 +199,7 @@ func (j *randomJudge) judgeFirstMention(e *liveEvent) {
 
 func (j *randomJudge) judgeLanguage(lang string) {
 	for _, item := range j.h.told {
-		text := incidentURL.ReplaceAllString(item.text, "")
+		text := strings.ReplaceAll(incidentURL.ReplaceAllString(item.text, ""), "升级", "") // 维护时段的名字是人起的
 		found := simplified.FindString(text)
 		if lang == "en" {
 			if i := strings.IndexFunc(text, func(c rune) bool { return unicode.Is(unicode.Han, c) }); i >= 0 {
