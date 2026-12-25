@@ -78,7 +78,7 @@ How far AtlHyper may go is set by one of four levels:
 | 2 Propose | Changes suggested by an investigation become plans that wait for approval | Off; an administrator turns it on |
 | 3 Act | Plans that match an allowlist run without waiting for approval; others wait as in level 2 | Off; an administrator turns it on |
 
-The level 3 allowlist can only contain restarts, scaling, rolling back to the previous image and capturing a profile, each limited to chosen object kinds and namespaces. Updating an image and changing resources always need a person to approve.
+The level 3 allowlist can only contain restarts, scaling, rolling back to the previous image and capturing a profile, each limited to chosen object kinds and namespaces. Updating an image and changing resources always need a person to approve. So do, even when allowlisted, changes in `kube-*` namespaces or AtlHyper's own namespace, scaling to 0, and changes to objects that AtlHyper's own records do not connect to the incident it investigated.
 
 ---
 
