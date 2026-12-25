@@ -115,3 +115,13 @@ func TestAsOf_TimesInReadersZone(t *testing.T) {
 		}
 	}
 }
+
+// 变重的那一刻容器刚因为内存撑满被终止：问题还只记成「重启了」时，也写内存到了上限
+func TestSummaryFacts_RaisedByMemoryKill(t *testing.T) {
+	f := &SummaryFacts{Code: SummarySeverityRaised, Severity: SeverityHigh, From: SeverityMedium,
+		Problem:    &aiops.IncidentProblem{Signal: aiops.SignalRestarts},
+		MemoryKill: &aiops.MemoryKill{Pod: "checkout-1", Container: "app", Limit: "512Mi", At: time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC), Back: true}}
+	if text := f.Text(wording.Of("zh")); !strings.Contains(text, "容器 app 内存到了上限 512Mi") {
+		t.Errorf("没写内存到了上限：%s", text)
+	}
+}
