@@ -48,12 +48,12 @@ It uses a Master–Agent design: one Master holds the state, the API and the web
 
 - **Multi-cluster** — Register clusters and issue a token for each Agent.
 - **Cluster operations** — Restart Pods and workloads, scale, update an image, cordon and uncordon nodes. A dialog shows the relevant facts before anything is sent.
-- **Notifications** — Email (SMTP) and Slack (webhook). Routing rules, silences, inhibition, grouping, repeat reminders, retries and a delivery log. Built-in detectors can be switched off one by one.
+- **Notifications** — Email (SMTP) and Slack (webhook). Routing rules, silences, inhibition, grouping, repeat reminders, retries and a list of what was sent. Built-in detectors can be switched off one by one.
 - **Permissions and sign-in** — Four permission levels; local accounts and sign-in through an OpenID Connect provider; service accounts with tokens for the MCP endpoint.
-- **Audit log** — Who did what and when, with the result.
+- **Audit log** — Who did what, when, and how it turned out.
 - **MCP server** — An optional endpoint that lets external AI clients use AtlHyper's read-only tools.
 - **GitHub** — Connect a GitHub App so that the AI can read code and commits, and releases show the commits they brought in.
-- **Languages** — The web UI is available in Chinese and Japanese.
+- **Languages** — The web UI is available in Chinese, Japanese and English.
 
 ---
 
@@ -63,18 +63,18 @@ All AI features need a model. They stay off until an administrator adds a model 
 
 | Role | Used for |
 |------|----------|
-| background | Short incident summaries |
-| chat | The Ask page |
-| analysis | Incident investigations and postmortem drafts |
+| Incident summary (`background`) | Short incident summaries |
+| Investigation (questions) (`chat`) | The Ask page |
+| Deep analysis (`analysis`) | Incident investigations and postmortem drafts |
 
-Each role has its own provider, daily and monthly token and call limits, and an optional fallback provider.
+Each role has its own provider, daily and monthly token and call limits, and an optional model to use when the limit is reached.
 
 How far AtlHyper may go is set by one of four levels:
 
 | Level | What happens | Default |
 |-------|--------------|---------|
 | 0 Watch | No automatic investigation; investigations are started by hand | |
-| 1 Investigate | Incidents at or above a chosen severity are investigated automatically; no plans are created | Yes, once a model is assigned to `analysis` |
+| 1 Investigate | Incidents at or above a chosen severity are investigated automatically; no plans are created | Yes, once a model is assigned to Deep analysis |
 | 2 Propose | Changes suggested by an investigation become plans that wait for approval | Off; an administrator turns it on |
 | 3 Act | Plans that match an allowlist run without waiting for approval; others wait as in level 2 | Off; an administrator turns it on |
 
@@ -136,17 +136,17 @@ The level 3 allowlist can only contain restarts, scaling, rolling back to the pr
 ## Screenshots
 
 ### Overview
-The brief at the top, request volume, error rate, P95 latency and risk score, and the services, entry points, nodes, logs, incidents and changes that need attention.
+The brief at the top, request volume, error rate, P95 latency and risk score, and the services, public domains, nodes, logs, incidents and changes that need attention.
 
 ![Overview](docs/static/img/01-overview.png)
 
 ### Incidents
-Ongoing and recovered incidents, incidents per day for the last 7 days, and subjects that keep coming back.
+Ongoing and recovered incidents, incidents per day for the last 7 days, and objects that keep having problems.
 
 ![Incidents](docs/static/img/02-incidents.png)
 
 ### Incident Detail
-Impact scope, the fault chain on one time axis (the root cause, its dependencies and the incidents grouped under it), and the evidence behind each step.
+Impact scope, the fault chain on one time axis (the source, its dependencies and the incidents grouped under it), and the evidence behind each step.
 
 ![Incident Detail](docs/static/img/03-incident-detail.png)
 
@@ -176,7 +176,7 @@ Errors grouped by service, type and operation, marked as new, returning, increas
 ![Errors](docs/static/img/07-errors.png)
 
 ### AI Apps
-Services that call LLMs: calls, token use and errors by purpose.
+Services that call LLMs: calls, token use and errors by use.
 
 ![AI Apps](docs/static/img/08-ai-apps.png)
 
@@ -191,12 +191,12 @@ When volumes and memory will run out, and workloads whose requests differ from a
 ![Capacity](docs/static/img/09-infra-capacity.png)
 
 ### Logs
-Log counts over time by level and by service. Log entries are shown to users with the Viewer role; guests see the counts.
+Log counts over time by level and by service. Log entries are shown to users with Viewer access; guests see the counts.
 
 ![Logs](docs/static/img/10-logs.png)
 
 ### Traces
-Request count, error rate, P95 and the slowest span of a service. Trace lists and details are shown to users with the Viewer role.
+Request count, error rate, P95 and the slowest span of a service. Trace lists and details are shown to users with Viewer access.
 
 ![Traces](docs/static/img/11-traces.png)
 
