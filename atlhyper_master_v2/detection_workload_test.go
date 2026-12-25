@@ -159,5 +159,5 @@ var workloadNormals = []detectionScenario{
 
 // detectionScenarios 全部情形，按表里的先后
 func detectionScenarios() []detectionScenario {
-	return slices.Concat(podFaults, workloadFaults, trafficFaults, declineFaults, repeatScenes, restartScenes, normalScenes, workloadNormals, changeScenes, longNormalScenes, gapScenes, togetherScenes, toldScenes)
+	return slices.Concat(podFaults, workloadFaults, trafficFaults, declineFaults, repeatScenes, restartScenes, normalScenes, workloadNormals, changeScenes, longNormalScenes, gapScenes, togetherScenes, toldScenes, stoppedScenes)
 }

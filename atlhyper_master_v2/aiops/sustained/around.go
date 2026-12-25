@@ -24,6 +24,8 @@ type Around struct {
 	Calls []Call
 	// NoneReady 背后的 Pod 一个就绪的都没有（没有 Pod 的不算）
 	NoneReady func(entity string) bool
+	// Stopped 人把它停掉了：背后的工作负载期望数是 0，或已经删掉
+	Stopped func(entity string) bool
 	// Troubled 这个对象上已经有进行中的事件
 	Troubled func(entity string) bool
 	// NewPods 背后的 Pod 是不是在这段时间里新建的（刚发布过）

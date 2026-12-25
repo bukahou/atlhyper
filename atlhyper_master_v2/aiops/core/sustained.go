@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
+	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/aiops/sustained"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
@@ -110,6 +111,8 @@ func (e *engine) aroundServices(clusterID string, snap *cluster.ClusterSnapshot,
 		}
 		return any
 	}
+	stopped := e.behind.observe(clusterID, snap, pods, subject.ResolveSubjects(snap), e.clockNow())
+	around.Stopped = func(entity string) bool { return stopped[entity] }
 	around.NewPods = func(entity string, from, to time.Time) bool {
 		return slices.ContainsFunc(pods[entity], func(key string) bool {
 			p := byKey[key]

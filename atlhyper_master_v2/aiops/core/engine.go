@@ -64,6 +64,8 @@ type engine struct {
 	memoryKills memoryKills
 	// outages 各工作负载从什么时候起一个能接请求的副本都没有（all_down.go）
 	outages workloadOutages
+	// behind 各服务背后的工作负载，认得出人停掉的（stopped_services.go）
+	behind behindServices
 
 	// 事件变化的订阅者（Start 之前注册，之后只读）
 	transitionSubscribers []func(aiops.IncidentTransition)
