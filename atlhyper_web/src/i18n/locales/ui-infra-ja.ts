@@ -82,6 +82,7 @@ export const infraJa: typeof infraZh = {
       cpu_freq: "クロック低下：最大クロックの {value}%",
     },
     device: "（{device}）",
+    aboveOthers: "、他のノードより {n} °C 高い",
     warn: "注意",
     crit: "重大",
     rest: "そのほか",

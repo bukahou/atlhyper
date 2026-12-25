@@ -10355,7 +10355,7 @@ components:
         params:
           type: object
           additionalProperties: true
-          description: 字符串或数字；ms 是毫秒，since 是时刻（RFC 3339）；node、from 为空串时说不出是哪台；measure 是磁盘看的哪个数（flush 刷写平均，最近 1 分钟；write 写入平均，最近 5 分钟）；reason 是丢包的原因（policy_denied 被网络策略拒绝、unsupported_protocol 协议不支持、unknown_target 地址找不到，其余是来源自己的写法）
+          description: 字符串或数字；ms 是毫秒，since 是时刻（RFC 3339）；node、from 为空串时说不出是哪台；measure 是磁盘看的哪个数（flush 刷写平均，最近 1 分钟；write 写入平均，最近 5 分钟）；reason 是丢包的原因（policy_denied、unsupported_protocol、unknown_target、endpoint_not_ready、host_not_ready、no_backend、no_route、bad_packet、conn_tracking、rate_limited；别的一律 other），raw 是网络插件自己的写法（几种时用顿号隔开）
     PlatformCode:
       type: string
       enum:
@@ -24674,12 +24674,16 @@ components:
       - infra.memory_tight
       - infra.disk
       - infra.ok
+      - infra.attention
       - infra.node_memory
       - infra.node_disk
       - infra.pod_restarting
       - infra.pod_restarted_at
       - infra.usage
       - infra.hardware
+      - infra.hardware_temp
+      - infra.hardware_temp_above
+      - infra.platform
       - infra.hardware_more
       - infra.nodes_no_reading
       - node.memory_tight
@@ -25865,7 +25869,13 @@ components:
       - value
       - unit
       - device
+      - aboveOthers
       properties:
+        aboveOthers:
+          type: number
+          format: double
+          nullable: true
+          description: 温度：比别的节点同一种部件（中间那个）高多少度；不高、没有别的节点可比、不是温度时为 null
         nodeName:
           type: string
         part:

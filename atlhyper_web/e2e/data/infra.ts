@@ -112,7 +112,7 @@ export const infraData = {
     message: "ok",
     data: {
       checks: 21, summary: { maxDiskAwait: { device: "nvme0n1", nodeName: "node-1", status: "good", valueMs: 1.1 }, maxDiskTemp: null, maxTemp: { nodeName: "node-2", sensor: "coretemp", status: "warn", value: 84 }, throttledNodes: 0, undervoltNodes: 0, warningNodes: 1 },
-      issues: [{ nodeName: "node-2", part: "cpu_temp", status: "warn", value: 84, unit: "celsius", device: "" }],
+      issues: [{ nodeName: "node-2", part: "cpu_temp", status: "warn", value: 84, unit: "celsius", device: "", aboveOthers: 26 }],
       rows: nodes.map((n) => ({ cpuFreq: null, cpuTemp: temp(n.nodeName === "node-2" ? 84 : 58, n.nodeName === "node-2" ? "warn" : "good"), cpuUsage: good(n.cpu.usagePct), diskAwait: { device: "nvme0n1", status: "good", valueMs: 1.1 }, diskTemp: temp(41), diskUsage: good(54.3), fan: { maxState: 0, rpm: 1180, state: 0, status: "good" }, memUsage: good(n.memory.usagePct), nodeName: n.nodeName, otherTemp: null, overall: "good", profile: "desk", profileLabel: "desk", sensors: [], undervolt: null })),
     },
   },

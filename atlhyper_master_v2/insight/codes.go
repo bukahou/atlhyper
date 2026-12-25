@@ -34,15 +34,19 @@ const (
 	CodeInfraMemoryTight = "infra.memory_tight" // {total, node}
 	CodeInfraDisk        = "infra.disk"         // {total, node}
 	CodeInfraOK          = "infra.ok"           // {total}
+	CodeInfraAttention   = "infra.attention"    // {total}：节点都在线、没有吃紧的，但底层或硬件有要留意的（后面几句说是哪些）
 	// 基础设施：补充句
-	CodeInfraNodeMemory     = "infra.node_memory"      // {pct}：吃紧的那个节点内存用到多少
-	CodeInfraNodeDisk       = "infra.node_disk"        // {pct}：吃紧的那个节点主磁盘用到多少
-	CodeInfraPodRestarting  = "infra.pod_restarting"   // {pod, restarts}：那个节点上近期重启过的 Pod 里累计最多的（上一次重启的时刻不知道）
-	CodeInfraPodRestartedAt = "infra.pod_restarted_at" // {pod, at, restarts}：同上，at 为上一次重启（容器上一次结束）的时刻
-	CodeInfraUsage          = "infra.usage"            // {cpuPct, memoryPct}：集群平均
-	CodeInfraHardware       = "infra.hardware"         // {node, part}：硬件要注意的第一处
-	CodeInfraHardwareMore   = "infra.hardware_more"    // {count}：另外还有几个节点硬件要注意
-	CodeInfraNodesNoData    = "infra.nodes_no_reading" // {count}：几个节点没有读数
+	CodeInfraNodeMemory        = "infra.node_memory"         // {pct}：吃紧的那个节点内存用到多少
+	CodeInfraNodeDisk          = "infra.node_disk"           // {pct}：吃紧的那个节点主磁盘用到多少
+	CodeInfraPodRestarting     = "infra.pod_restarting"      // {pod, restarts}：那个节点上近期重启过的 Pod 里累计最多的（上一次重启的时刻不知道）
+	CodeInfraPodRestartedAt    = "infra.pod_restarted_at"    // {pod, at, restarts}：同上，at 为上一次重启（容器上一次结束）的时刻
+	CodeInfraUsage             = "infra.usage"               // {cpuPct, memoryPct}：集群平均
+	CodeInfraHardware          = "infra.hardware"            // {node, part}：硬件要注意的第一处
+	CodeInfraHardwareTemp      = "infra.hardware_temp"       // {node, part, celsius}：同上，是温度
+	CodeInfraHardwareTempAbove = "infra.hardware_temp_above" // {node, part, celsius, above}：同上，比别的节点高几度
+	CodeInfraPlatform          = "infra.platform"            // {count, platformRow}：集群底层有几项不对劲，最重的是哪一项（PlatformRow* 或 drops）
+	CodeInfraHardwareMore      = "infra.hardware_more"       // {count}：另外还有几个节点硬件要注意
+	CodeInfraNodesNoData       = "infra.nodes_no_reading"    // {count}：几个节点没有读数
 
 	// 节点详情
 	CodeNodeMemoryTight     = "node.memory_tight"     // {pct}：内存用到多少
@@ -439,9 +443,9 @@ func AllCodes() []string {
 	return []string{
 		CodeIncidentImpactRequests, CodeIncidentImpactRequestsAt, CodeIncidentImpactLatency, CodeIncidentImpactProbe,
 		CodeIncidentKnownErrorRate, CodeIncidentKnownErrorRateAt, CodeIncidentKnownLatency, CodeIncidentKnownLatencyAt, CodeIncidentKnownDeploy, CodeIncidentKnownDeployPlain,
-		CodeInfraOffline, CodeInfraMemoryTight, CodeInfraDisk, CodeInfraOK,
+		CodeInfraOffline, CodeInfraMemoryTight, CodeInfraDisk, CodeInfraOK, CodeInfraAttention,
 		CodeInfraNodeMemory, CodeInfraNodeDisk, CodeInfraPodRestarting, CodeInfraPodRestartedAt, CodeInfraUsage,
-		CodeInfraHardware, CodeInfraHardwareMore, CodeInfraNodesNoData,
+		CodeInfraHardware, CodeInfraHardwareTemp, CodeInfraHardwareTempAbove, CodeInfraPlatform, CodeInfraHardwareMore, CodeInfraNodesNoData,
 		CodeNodeMemoryTight, CodeNodePressureFrom, CodeNodeDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage,
 		CodeNodePodRestarting, CodeNodePodRestartedAt, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeNICDropped, CodeNodeNICDown, CodeNodeHardware, CodeNodeHardwareOK,
 		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodOOMEarlier, CodeResourcePodCrashLoop,

@@ -15,7 +15,10 @@ export const platformJa = {
   unnamedFrom: "Agent のノード",
   measures: { flush: "フラッシュ", write: "書き込み" },
   drops: "パケット破棄",
-  dropReasons: { policy_denied: "ネットワークポリシーで拒否", unsupported_protocol: "非対応のプロトコル", unknown_target: "宛先が見つからない" },
+  dropReasons: {
+    policy_denied: "ネットワークポリシーで拒否", unsupported_protocol: "非対応のプロトコル", unknown_target: "宛先が見つからない", endpoint_not_ready: "宛先の Pod がまだ起動していない", host_not_ready: "ノードのネットワークがまだ準備できていない",
+    no_backend: "Service の後ろに受けられる Pod がない", no_route: "届ける経路が見つからない", bad_packet: "パケットが不完全または不正", conn_tracking: "接続の記録を書き込めない", rate_limited: "レート制限を超過", other: "その他の理由",
+  },
   /** 主控が旧版でこの API がないとき */
   oldMaster: "クラスタの土台：主制御が旧バージョンのため、まだ確認していません",
   tones: { ok: "正常", warn: "注意", crit: "異常", unknown: "不明" },

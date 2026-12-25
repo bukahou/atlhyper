@@ -51,7 +51,7 @@ export function HardwareCard() {
                   cells: {
                     node: <span className="mono">{is.nodeName}</span>,
                     part: s.parts[is.part] ?? is.part,
-                    symptom: fill(s.symptoms[symptomKey] ?? "", { value: is.value ?? "", device: is.device ? fill(s.device, { device: is.device }) : "" }),
+                    symptom: fill(s.symptoms[symptomKey] ?? "", { value: is.value ?? "", device: is.device ? fill(s.device, { device: is.device }) : "" }) + (is.aboveOthers === null ? "" : fill(s.aboveOthers, { n: is.aboveOthers })),
                     status: <Tag tone={is.status === "crit" ? "crit" : "warn"}>{is.status === "crit" ? s.crit : s.warn}</Tag>,
                   },
                 };

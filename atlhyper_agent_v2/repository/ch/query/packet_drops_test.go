@@ -74,12 +74,14 @@ func TestPacketDrops_ByNodeAndReason(t *testing.T) {
 			dropSeries("node-2", "POLICY_DENIED", "TCP", 57, 0, 600),
 			dropSeries("node-2", "UNSUPPORTED_L3_PROTOCOL", "ICMPv6", 12, 90000, 600),
 			dropSeries("node-2", "UNSUPPORTED_L2_PROTOCOL", "Unknown", 30, 500, 600),
-			dropSeries("node-1", "CT_MAP_INSERTION_FAILED", "UDP", 3, 7, 600),
+			dropSeries("node-1", "MISSED_TAIL_CALL", "UDP", 3, 7, 600),
+			dropSeries("node-3", "DROP_EP_NOT_READY", "TCP", 6, 9, 600),
+			dropSeries("node-3", "SERVICE_BACKEND_NOT_FOUND", "TCP", 2, 9, 600),
 			dropSeries("node-1", "UNKNOWN_L3_TARGET_ADDRESS", "TCP", 0, 41, 600)),
 		scraped: union(scrapedNode("node-1", 600, 20), scrapedNode("node-2", 600, 20), scrapedNode("node-3", 600, 20), scrapedNode("node-4", 0, 0), scrapedNode("node-5", 640, 590)),
 		windows: union("SELECT 'node-1', 1000", "SELECT 'node-2', 100"),
 		// 100 段里 10 段各 40 个：95 分位是 40；1000 段里 10 段：平时是 0
-		buckets: union(usualBuckets("node-2", "UNSUPPORTED_L3_PROTOCOL", 10, 25), usualBuckets("node-2", "UNSUPPORTED_L2_PROTOCOL", 10, 15), usualBuckets("node-1", "CT_MAP_INSERTION_FAILED", 10, 9)),
+		buckets: union(usualBuckets("node-2", "UNSUPPORTED_L3_PROTOCOL", 10, 25), usualBuckets("node-2", "UNSUPPORTED_L2_PROTOCOL", 10, 15), usualBuckets("node-1", "MISSED_TAIL_CALL", 10, 9)),
 	}
 	got, err := NewPacketDropRepository(client).RecentPacketDrops(t.Context())
 	if err != nil {
@@ -89,11 +91,13 @@ func TestPacketDrops_ByNodeAndReason(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 	want := []metrics.NodeDrops{
-		{Node: "node-1", Known: true, UsualWindows: 1000, Reasons: []metrics.DropReason{{Reason: "CT_MAP_INSERTION_FAILED", Protocols: []string{"UDP"}, Count: 3}}},
+		{Node: "node-1", Known: true, UsualWindows: 1000, Reasons: []metrics.DropReason{{Reason: "MISSED_TAIL_CALL", Raw: []string{"MISSED_TAIL_CALL"}, Protocols: []string{"UDP"}, Count: 3}}},
 		{Node: "node-2", Known: true, UsualWindows: 100, Reasons: []metrics.DropReason{
-			{Reason: metrics.DropPolicyDenied, Protocols: []string{"TCP"}, Count: 57},
-			{Reason: metrics.DropUnsupported, Protocols: []string{"Unknown", "ICMPv6"}, Count: 42, Usual: 40}}},
-		{Node: "node-3", Known: true, Reasons: []metrics.DropReason{}},
+			{Reason: metrics.DropPolicyDenied, Raw: []string{"POLICY_DENIED"}, Protocols: []string{"TCP"}, Count: 57},
+			{Reason: metrics.DropUnsupported, Raw: []string{"UNSUPPORTED_L2_PROTOCOL", "UNSUPPORTED_L3_PROTOCOL"}, Protocols: []string{"Unknown", "ICMPv6"}, Count: 42, Usual: 40}}},
+		{Node: "node-3", Known: true, Reasons: []metrics.DropReason{
+			{Reason: metrics.DropNotReady, Raw: []string{"DROP_EP_NOT_READY"}, Protocols: []string{"TCP"}, Count: 6},
+			{Reason: metrics.DropNoBackend, Raw: []string{"SERVICE_BACKEND_NOT_FOUND"}, Protocols: []string{"TCP"}, Count: 2}}},
 		{Node: "node-4", Reasons: []metrics.DropReason{}},
 		{Node: "node-5", Reasons: []metrics.DropReason{}},
 	}

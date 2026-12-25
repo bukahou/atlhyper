@@ -191,6 +191,7 @@ func assembleDrops(series []dropSample, scraped map[string]scrapeSpan, usual usu
 	type tally struct {
 		total      float64
 		byProtocol map[string]float64
+		byRaw      map[string]float64 // 来源自己的写法 → 个数（悬停里给人看）
 	}
 	fresh := func(at int64) bool { return at > 0 && now.Sub(time.Unix(at, 0)) <= dropStaleAfter }
 	known, reasons := map[string]bool{}, map[string]map[string]*tally{}
@@ -212,11 +213,12 @@ func assembleDrops(series []dropSample, scraped map[string]scrapeSpan, usual usu
 		}
 		t := reasons[s.node][reason]
 		if t == nil {
-			t = &tally{byProtocol: map[string]float64{}}
+			t = &tally{byProtocol: map[string]float64{}, byRaw: map[string]float64{}}
 			reasons[s.node][reason] = t
 		}
 		t.total += n
 		t.byProtocol[s.protocol] += n
+		t.byRaw[s.reason] += n
 	}
 	out := &metrics.PacketDrops{CheckedAt: now.UTC(), WindowSeconds: int64(dropWindow / time.Second), Nodes: make([]metrics.NodeDrops, 0, len(known))}
 	for node, ok := range known {
@@ -225,7 +227,7 @@ func assembleDrops(series []dropSample, scraped map[string]scrapeSpan, usual usu
 			if !ok {
 				break
 			}
-			nd.Reasons = append(nd.Reasons, metrics.DropReason{Reason: reason, Protocols: byCount(t.byProtocol), Count: int64(t.total + 0.5), Usual: usual.drops[nodeReason{node, reason}]})
+			nd.Reasons = append(nd.Reasons, metrics.DropReason{Reason: reason, Raw: byCount(t.byRaw), Protocols: byCount(t.byProtocol), Count: int64(t.total + 0.5), Usual: usual.drops[nodeReason{node, reason}]})
 		}
 		slices.SortFunc(nd.Reasons, func(a, b metrics.DropReason) int {
 			return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Reason, b.Reason))

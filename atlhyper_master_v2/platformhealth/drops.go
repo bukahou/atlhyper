@@ -3,6 +3,7 @@ package platformhealth
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -37,7 +38,7 @@ func viewDrops(r round) *model.PlatformDrops {
 		usualKnown := n.UsualWindows >= model.DropUsualMinWindows
 		learning = learning || !usualKnown
 		for _, reason := range n.Reasons {
-			item := model.PlatformDropItem{Node: n.Node, Reason: reason.Reason, Protocols: reason.Protocols, Count: reason.Count}
+			item := model.PlatformDropItem{Node: n.Node, Reason: reason.Reason, Raw: rawDropReasons(reason), Protocols: reason.Protocols, Count: reason.Count}
 			if usualKnown {
 				item.Usual, item.More = &reason.Usual, moreThanUsual(reason)
 			}
@@ -52,7 +53,7 @@ func viewDrops(r round) *model.PlatformDrops {
 		if !item.More || len(out.Lines) == maxDropLines {
 			break
 		}
-		params := map[string]any{"node": item.Node, "reason": item.Reason, "minutes": minutes, "count": item.Count}
+		params := map[string]any{"node": item.Node, "reason": knownDropReason(item.Reason), "raw": strings.Join(item.Raw, "、"), "minutes": minutes, "count": item.Count}
 		code := model.PlatformDropsNew
 		if *item.Usual > 0 {
 			code, params["usual"] = model.PlatformDropsMore, *item.Usual

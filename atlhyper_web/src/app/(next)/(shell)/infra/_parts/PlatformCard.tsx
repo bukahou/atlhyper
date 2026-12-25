@@ -3,13 +3,13 @@
 /**
  * 集群底层：节点之间、磁盘写入、etcd、集群 DNS 各一行（判断与排序在后端）。
  * 四行都正常时收成一行；有一行不正常或不知道、或丢包比平时多时都列出来。
- * 丢包只作参考：采集了才有这一行，⛔ 不影响总的状态。
+ * 丢包只作参考：采集了才有这一行，⛔ 不影响总的状态；原因写成话，网络插件自己的写法放在悬停里。
  */
 import { Fragment, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
-import { platformText } from "@/lib/platform/row-text";
+import { platformText, rawReason } from "@/lib/platform/row-text";
 import { platformHealthQuery } from "@/queries/platform";
 import type { PlatformPhrase, PlatformRow } from "@/types/platform";
 import { fill } from "@/ui/format/template";
@@ -61,7 +61,7 @@ export function PlatformCard() {
                 ...(health?.drops ? [health.drops] : []).map((drops): [string, ReactNode] => [
                   s.drops,
                   <>
-                    {tag(drops.tone)} {drops.lines.map((line, i) => <Fragment key={i}>{i > 0 && <br />}{text(line)}</Fragment>)}
+                    {tag(drops.tone)} {drops.lines.map((line, i) => <Fragment key={i}>{i > 0 && <br />}<span title={rawReason(line)}>{text(line)}</span></Fragment>)}
                   </>,
                 ]),
               ]}
