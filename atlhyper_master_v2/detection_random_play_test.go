@@ -249,7 +249,7 @@ func (r *randomPlay) play() {
 			do()
 		}
 		now = time.Now() // 主控重启会占掉一段
-		step := steadyStep
+		step := r.plan.quiet
 		if r.flapping(now) || now.Before(busyUntil) || len(r.steps) > 0 && r.steps[0].at.Sub(now) < time.Minute {
 			step = liveStep
 		}

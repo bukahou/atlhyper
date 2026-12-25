@@ -13,7 +13,7 @@ func TestRandomScenarios_More(t *testing.T) {
 	if *randomSeeds != "" || withoutRace.Rerun(t, "TestRandomScenarios_More") {
 		return
 	}
-	if results := playSeeds(t, seedRange(t, moreFixed)); !t.Failed() {
+	if results := playSeeds(t, seedRange(t, moreFixed), steadyStep); !t.Failed() {
 		sameAsDetectionGolden(t, randomBoard(results, true), moreGolden)
 	}
 }

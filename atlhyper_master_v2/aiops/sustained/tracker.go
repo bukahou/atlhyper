@@ -50,6 +50,8 @@ type clusterTrack struct {
 	tracks map[string]*track
 	// arrivingSince 链路数据从什么时候起一直在往里来；现在没在来为零
 	arrivingSince time.Time
+	// newest 这一份里各服务最新一个请求的时刻
+	newest time.Time
 	// usual 没有在变差的服务平时的样子（按哪个整点算的）；没有哪一段不能当平时的，四种共用一份（kind 为 kindCount）
 	usual map[kindOfService]*episode
 	// over 过了固定的线、过得不像平时的：对象 → 从什么时候起（usually.go）
@@ -127,8 +129,10 @@ func (c *clusterTrack) collect(r Round) {
 	entity := r.Around.EntityOf
 	seen := map[string]bool{}
 	if !r.ServicesStale {
+		c.newest = time.Time{}
 		for i := range r.OTel.APMServices {
 			row := &r.OTel.APMServices[i]
+			c.newest = later(c.newest, time.Unix(0, row.LatestSpanUnixNano))
 			key := aiops.ServiceKey(row.Namespace, row.Name, row.Environment)
 			c.track(key, entity(key)).ring.push(readingOf(row, r.At))
 			seen[key] = true

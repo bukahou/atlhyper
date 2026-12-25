@@ -13,8 +13,12 @@ import (
 const (
 	// callsMemory 一个请求平均调用几次，按最近大约这么久的平均记：出事之后这个数会跟着变，要用出事之前的
 	callsMemory = time.Hour
-	// silentCalls 上游按平时该来这么多个请求、却一个都没有，就算它一个都没有了（不用等十五分钟的合计走完）
+	// silentCalls 上游按平时该来这么多个请求、却一个都没有，就算它一个都没有了（不用等十五分钟的合计走完）；
+	// 至少 silentFor：Agent 半分钟查一次，各服务送链路也不是同一刻，差几秒说明不了什么
 	silentCalls = 10
+	silentFor   = 30 * time.Second
+	// arrivesWithin 一个请求从发生到查得到不超过这么久（采集器攒批，加上 Agent 半分钟才查一次）
+	arrivesWithin = time.Minute
 )
 
 // loss 一个服务请求少了的这一段
@@ -99,7 +103,7 @@ func (c *clusterTrack) fromUpstream(tr *track, r Round) bool {
 			share = min(max(its*per/usually, c.hours.allDay(key, r.At, before)*per/allDay), 1)
 		}
 		if caller != nil {
-			gone = max(gone, caller.missing(its, r.At))
+			gone = max(gone, caller.missing(its, c.newest))
 		} else if its > 0 { // 一小时没有请求，已经不跟着看了
 			gone = 1
 		}
@@ -119,7 +123,7 @@ func (c *clusterTrack) fromUpstream(tr *track, r Round) bool {
 	if usually > 0 {
 		left = min(tr.traffic().perSecond/usually, 1)
 	}
-	if tr.missing(usually, r.At) == 1 {
+	if tr.missing(usually, c.newest) == 1 {
 		left = 0
 	}
 	return lost > 0 && lost >= explainsHalf*(1-left)
@@ -142,12 +146,18 @@ func (s *hourStore) allDay(key string, now, before time.Time) float64 {
 	return count / hours / 3600
 }
 
-// missing 现在的请求比平时（每秒 usually 个）少了几成
-func (t *track) missing(usually float64, now time.Time) float64 {
+// missing 现在的请求比平时（每秒 usually 个）少了几成；newest 各服务里最新一个请求的时刻。
+// 一个都没有是拿同一份读数里别的服务比：读数半分钟才换一次，拿现在比，请求多的到了下一次之前都像是停了。
+// 都没有新请求时，读数自己的时刻减去 arrivesWithin 之前的都该看得到了
+func (t *track) missing(usually float64, newest time.Time) float64 {
 	if usually <= 0 || len(t.ring) == 0 {
 		return 0
 	}
-	if last := t.ring[len(t.ring)-1].latest; last > 0 && usually*now.Sub(time.Unix(0, last)).Seconds() >= silentCalls || last == 0 {
+	last := t.ring[len(t.ring)-1]
+	if last.latest == 0 {
+		return 1
+	}
+	if quiet := later(newest, last.at.Add(-arrivesWithin)).Sub(time.Unix(0, last.latest)); quiet >= silentFor && usually*quiet.Seconds() >= silentCalls {
 		return 1
 	}
 	return max(1-t.traffic().perSecond/usually, 0)

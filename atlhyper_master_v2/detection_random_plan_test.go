@@ -19,6 +19,7 @@ type randomPlan struct {
 	// opens 从周一零点起第几个小时开始放平时；lasts 平时放完之后放多久
 	opens  float64
 	lasts  time.Duration
+	quiet  time.Duration // 没动静的一段隔多久一份快照
 	nodes  int
 	apps   []randomApp
 	crons  []randomCron
@@ -201,7 +202,7 @@ func newRandomPlan(seed uint64) *randomPlan {
 		return newMorePlan(seed)
 	}
 	d := draw{rand.New(rand.NewPCG(seed, 165))}
-	plan := &randomPlan{seed: seed, opens: math.Floor(d.between(0, 7*24)*60) / 60, lasts: time.Duration(6+d.IntN(7)) * time.Hour, nodes: 2 + d.IntN(5)}
+	plan := &randomPlan{seed: seed, quiet: steadyStep, opens: math.Floor(d.between(0, 7*24)*60) / 60, lasts: time.Duration(6+d.IntN(7)) * time.Hour, nodes: 2 + d.IntN(5)}
 	plan.drawApps(d, 3+d.IntN(10))
 	if d.chance(0.5) {
 		plan.crons = append(plan.crons, randomCron{name: "backup", every: pick(d, []int{1, 2, 4}), takes: d.lasting(20*time.Second, 10*time.Minute)})

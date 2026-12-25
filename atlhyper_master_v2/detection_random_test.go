@@ -52,7 +52,7 @@ func TestRandomScenarios(t *testing.T) {
 	if withoutRace.Rerun(t, "TestRandomScenarios") {
 		return
 	}
-	results := playSeeds(t, seedRange(t, cmp.Or(*randomSeeds, randomFixed)))
+	results := playSeeds(t, seedRange(t, cmp.Or(*randomSeeds, randomFixed)), slowestStep())
 	if t.Failed() {
 		return
 	}
@@ -64,8 +64,8 @@ func TestRandomScenarios(t *testing.T) {
 	sameAsDetectionGolden(t, board, randomGolden)
 }
 
-// playSeeds 放这几个种子，按给的先后回来
-func playSeeds(t *testing.T, seeds []uint64) []*randomResult {
+// playSeeds 放这几个种子，按给的先后回来；没动静的一段隔 quiet 一份快照
+func playSeeds(t *testing.T, seeds []uint64, quiet time.Duration) []*randomResult {
 	local := time.Local
 	time.Local = time.UTC
 	defer func() { time.Local = local }()
@@ -76,6 +76,7 @@ func playSeeds(t *testing.T, seeds []uint64) []*randomResult {
 			t.Run(fmt.Sprint(seed), func(t *testing.T) {
 				t.Parallel()
 				plan := newRandomPlan(seed)
+				plan.quiet = quiet
 				if *shrinkRandom {
 					plan = shrinkPlan(t, plan, *randomOnly)
 				}
