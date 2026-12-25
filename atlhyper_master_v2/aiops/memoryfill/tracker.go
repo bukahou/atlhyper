@@ -21,6 +21,8 @@ type Finding struct {
 	Memory  aiops.MemoryFilling
 	// Held 这一轮没采到 Pod，接着用上一次的
 	Held bool
+	// Quiet 这个工作负载一天之内已经说过一次（漏满、重启、又漏满）：不再开事件
+	Quiet bool
 }
 
 // Tracker 各集群各容器的内存
@@ -36,6 +38,7 @@ type clusterMemory struct {
 	levels map[string]*level  // 主体键 + 容器
 	rising map[string]*rising // 在说的那几个容器，键同 series
 	ends   map[string]aiops.MemoryEnd
+	said   map[string]*said // 各工作负载上一次告诉人是什么时候（said.go）
 	// changed 有新开的或结束的：下一次就落库，不等到点
 	changed bool
 	savedAt time.Time
@@ -58,7 +61,7 @@ func NewTracker() *Tracker { return &Tracker{clusters: map[string]*clusterMemory
 func (t *Tracker) of(clusterID string) *clusterMemory {
 	c := t.clusters[clusterID]
 	if c == nil {
-		c = &clusterMemory{series: map[string]*series{}, levels: map[string]*level{}, rising: map[string]*rising{}, ends: map[string]aiops.MemoryEnd{}}
+		c = &clusterMemory{series: map[string]*series{}, levels: map[string]*level{}, rising: map[string]*rising{}, ends: map[string]aiops.MemoryEnd{}, said: map[string]*said{}}
 		t.clusters[clusterID] = c
 	}
 	return c
@@ -86,7 +89,9 @@ func (t *Tracker) Observe(clusterID string, snap *cluster.ClusterSnapshot, subje
 		}
 	}
 	c.forget(now)
-	return c.findings(false)
+	found := c.findings(false)
+	c.decideQuiet(found, now)
+	return found
 }
 
 func (c *clusterMemory) observePod(p *cluster.Pod, subjects map[string]string, cell int64, now time.Time) {
@@ -113,6 +118,7 @@ func (c *clusterMemory) observePod(p *cluster.Pod, subjects map[string]string, c
 		}
 		if s.subject = owner; s.seen == 0 {
 			c.limitRaised(s)
+			c.changedByHand(s, con, now)
 		}
 		s.seen = c.round
 		usage := con.MemoryUsage

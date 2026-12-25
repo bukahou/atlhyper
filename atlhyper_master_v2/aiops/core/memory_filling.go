@@ -67,8 +67,8 @@ func (e *engine) overlayMemoryFilling(clusterID string, snap *cluster.ClusterSna
 	on := e.detectorOn(model.DetectorMemoryFilling)
 	for i := range found {
 		f := &found[i]
-		if !on && e.sm.OpenIncidentOf(clusterID, f.Subject) == "" {
-			continue // 关着时只留已有进行中事件的（那一起照常走完）
+		if f.Quiet || !on && e.sm.OpenIncidentOf(clusterID, f.Subject) == "" {
+			continue // 一天之内说过一次的不再开；关着时只留已有进行中事件的（那一起照常走完）
 		}
 		raiseSubject(subjectRisks, f.Subject, raised{risk: memoryFillingRisk, confirmed: memoryFillingRisk, since: at, held: f.Held,
 			signal: aiops.RiskSignal{Metric: aiops.MetricMemoryFilling, Score: memoryFillingRisk, Detail: f.Memory.Words(), Memory: &f.Memory}})
@@ -109,7 +109,8 @@ func (e *engine) killedWhileFilling(t aiops.IncidentTransition, risk *aiops.Subj
 	if !filling || err != nil || snap == nil {
 		return nil
 	}
-	if kill, _ := latestMemoryKill(snap, pods); kill != nil && t.At.Sub(kill.At) < killedJustNow {
+	if kill, killed := latestMemoryKill(snap, pods); kill != nil && t.At.Sub(kill.At) < killedJustNow {
+		e.memoryKills.noteTold(t, killed)
 		return kill
 	}
 	return nil

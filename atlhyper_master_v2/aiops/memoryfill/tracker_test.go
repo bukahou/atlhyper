@@ -114,6 +114,35 @@ func TestTracker_SeveralPods(t *testing.T) {
 	}
 }
 
+// 说过一次之后重启、又快满：一天之内不再说（主控重启过也记得）；换了镜像的重新说
+func TestTracker_OnceADay(t *testing.T) {
+	t.Parallel()
+	for name, image := range map[string]string{"只是重启": "app:1", "换了镜像": "app:2"} {
+		p := &played{NewTracker(), testStart}
+		round := func(from time.Time, image string) func(at time.Time) []cluster.Pod {
+			return func(at time.Time) []cluster.Pod {
+				pod := testPod("db-0", 0.2+0.8*at.Sub(from).Hours()/8, 1)
+				pod.Summary.CreatedAt, pod.Containers[0].Image = from, image
+				return []cluster.Pod{pod}
+			}
+		}
+		if found := p.run(7*time.Hour+30*time.Minute, round(testStart, "app:1")); len(found) != 1 || found[0].Quiet {
+			t.Fatalf("%s：第一次应该说：%+v", name, found)
+		}
+		data, err := p.Snapshot(p.at, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Tracker = NewTracker()
+		if err := p.Restore("c1", data["c1"]); err != nil {
+			t.Fatal(err)
+		}
+		if found := p.run(7*time.Hour+30*time.Minute, round(p.at, image)); len(found) != 1 || found[0].Quiet != (image == "app:1") {
+			t.Errorf("%s：第二次：%+v", name, found)
+		}
+	}
+}
+
 // 有几个容器的 Pod：各看各的上限与用量；旧版 Agent 不带各容器的用量，不判
 func TestTracker_SeveralContainers(t *testing.T) {
 	t.Parallel()

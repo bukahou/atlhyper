@@ -21,6 +21,8 @@ type level struct {
 	Day   int64          // Peaks[0] 是哪一天
 	Peaks [UsualDays]int // 最近几天各天的最高处（KiB）
 	Seen  int64
+	Image string // 最近一次起来时的镜像与上限
+	Limit int64
 }
 
 func (c *clusterMemory) levelOf(owner, container string, now time.Time) *level {

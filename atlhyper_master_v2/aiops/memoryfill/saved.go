@@ -28,6 +28,7 @@ type saved struct {
 	Series map[string]series
 	Rising map[string]rising
 	Ends   map[string]aiops.MemoryEnd
+	Said   map[string]said
 }
 
 // Snapshot 该落库的集群各一份；all = 不管到没到点（停机时）
@@ -56,7 +57,10 @@ func (t *Tracker) Snapshot(now time.Time, all bool) (map[string][]byte, error) {
 }
 
 func (c *clusterMemory) copyOut() saved {
-	s := saved{Levels: make(map[string]level, len(c.levels)), Series: map[string]series{}, Rising: make(map[string]rising, len(c.rising)), Ends: maps.Clone(c.ends)}
+	s := saved{Levels: make(map[string]level, len(c.levels)), Series: map[string]series{}, Rising: make(map[string]rising, len(c.rising)), Ends: maps.Clone(c.ends), Said: make(map[string]said, len(c.said))}
+	for owner, last := range c.said {
+		s.Said[owner] = *last
+	}
 	for key, l := range c.levels {
 		s.Levels[key] = *l
 	}
@@ -111,5 +115,8 @@ func (t *Tracker) Restore(clusterID string, data []byte) error {
 		c.rising[key] = &r
 	}
 	maps.Copy(c.ends, s.Ends)
+	for owner, last := range s.Said {
+		c.said[owner] = &last
+	}
 	return nil
 }

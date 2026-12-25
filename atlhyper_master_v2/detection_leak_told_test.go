@@ -101,6 +101,37 @@ func TestMemoryFilling_Told(t *testing.T) {
 	}
 }
 
+// 六小时漏满一次、被终止、重启又漏：两天漏满八次，「快到上限」一天只说一次；被终止的照原来的规矩（一天一次，加上「反复出现」）
+func TestMemoryFilling_LeaksAgainAndAgain(t *testing.T) {
+	if withoutRace.Rerun(t, "TestMemoryFilling_LeaksAgainAndAgain") {
+		return
+	}
+	out := playDetection(t, detectionScenario{name: "内存快到上限：反复漏满", group: groupFault, usual: shortUsual, world: func(w *sceneWorld) { w.keep("checkout", "orders") }, play: func(p *detectionPlay) {
+		a := p.w.app("orders")
+		a.memory = leaks(p.broke, 6*time.Hour, 0.3)
+		for i, pod := range a.pods {
+			for n := range 8 {
+				pod.life = diesOnce(p.broke.Add(time.Duration(n+1)*6*time.Hour+time.Duration(i)*10*time.Second), 25*time.Second, "OOMKilled", pod.life)
+			}
+		}
+		p.coarse(48*time.Hour + 30*time.Minute)
+	}})
+	ahead, killed := 0, 0
+	for _, l := range out.told {
+		text := fmt.Sprint(l.detail)
+		t.Logf("%s 通知：%s", spanText(l.at.Sub(out.broke)), text)
+		if strings.Contains(text, "的内存一直在涨") {
+			ahead++
+		}
+		if strings.Contains(text, "被系统终止；") {
+			killed++
+		}
+	}
+	if ahead != 2 || killed != 2 || len(out.told) > 9 {
+		t.Errorf("两天里「快到上限」%d 条、「被终止」%d 条、一共 %d 条，应为 2、2、不超过 9", ahead, killed, len(out.told))
+	}
+}
+
 // memoryEvidence 事件的证据里「内存快到上限」的那几个数
 func memoryEvidence(p *detectionPlay) *aiops.MemoryFilling {
 	incidents, _, err := p.engine.GetIncidents(context.Background(), aiops.IncidentQueryOpts{ClusterID: "east", Limit: 50})
