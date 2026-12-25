@@ -49,6 +49,33 @@ var gapScenes = []detectionScenario{
 		play: failingWhile(collectorStopsFor(40 * time.Minute)),
 	},
 	{
+		name: "请求归零的事件开着时遥测查不了，三个小时", group: groupDataGap,
+		// 五个多小时，中间有一条重复提醒
+		world: func(w *sceneWorld) { w.addCoupon(4) },
+		want:  detectionAnswer{on: onApp("promo", "coupon"), within: 12 * time.Minute, tell: true, toldWithin: 15 * time.Minute, notices: 5, recovers: true},
+		play: func(p *detectionPlay) {
+			p.w.app("coupon").rate = steps(p.broke, 1, 0)
+			p.live(30 * time.Minute)
+			queriesFailFor(3 * time.Hour)(p)
+			p.steady(90 * time.Minute) // 数据回来了，还是一个请求都没有
+			p.heal()
+			p.steady(60 * time.Minute)
+		},
+	},
+	{
+		name: "请求很少的服务慢五倍，中间采集器停了四十分钟", group: groupDataGap,
+		world: func(w *sceneWorld) { w.addCoupon(0.25) },
+		want:  detectionAnswer{on: onApp("promo", "coupon"), within: 40 * time.Minute, tell: true, toldWithin: 45 * time.Minute, notices: 4, recovers: true},
+		play: func(p *detectionPlay) {
+			p.w.app("coupon").slower = steps(p.broke, 1, 5)
+			p.live(60 * time.Minute)
+			collectorStopsFor(40 * time.Minute)(p)
+			p.steady(60 * time.Minute)
+			p.heal()
+			p.steady(90 * time.Minute)
+		},
+	},
+	{
 		name: "事件开着时 Agent 失联半小时", group: groupDataGap, // 失联与回来各一条
 		want: detectionAnswer{on: onApp("shop", "checkout"), also: callersOfCheckout, within: 5 * time.Minute, tell: true, toldWithin: 10 * time.Minute, notices: 5, recovers: true},
 		play: failingWhile(func(p *detectionPlay) { p.agentGone(30 * time.Minute) }),
