@@ -10,6 +10,7 @@ package repository
 import (
 	"AtlHyper/model_v3/command"
 	"context"
+	"errors"
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/model"
@@ -19,6 +20,9 @@ import (
 	"AtlHyper/model_v3/metrics"
 	"AtlHyper/model_v3/slo"
 )
+
+// ErrTraceNotFound 没有这条链路（编号不对，或已过保留期）；与查询失败分开
+var ErrTraceNotFound = errors.New("trace not found")
 
 // =============================================================================
 // K8s 资源仓库 — 实现: repository/k8s/

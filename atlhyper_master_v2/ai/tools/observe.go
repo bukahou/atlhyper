@@ -25,16 +25,20 @@ const (
 	maxLogBodyRunes = command.AILogTextRunes
 	maxSLOServices  = 50
 	defaultSince    = "1h"
+	// 链路列表怎么排
+	traceSortNewest, traceSortSlowest = "newest", "slowest"
 )
 
 // sincePattern 时间范围：正整数 + m / h（Agent 按 Go 的时长解析）
 const sincePattern = `^[1-9][0-9]*(m|h)$`
 
 type queryTracesParams struct {
+	TraceID       string  `json:"trace_id,omitempty" jsonschema:"打开这一条链路看里面每一段花了多久（编号取自链路列表、错误样例、日志的 traceId）；给了它时别的条件都不看"`
 	Service       string  `json:"service,omitempty" jsonschema:"服务名"`
 	Environment   string  `json:"environment,omitempty"`
 	Operation     string  `json:"operation,omitempty" jsonschema:"操作名，如 GET /api/v1/users"`
 	MinDurationMs float64 `json:"min_duration_ms,omitempty" jsonschema:"最小耗时（毫秒），找慢请求用"`
+	Sort          string  `json:"sort,omitempty" jsonschema:"newest = 最近的在前（不填为它）；slowest = 最慢的在前，找偶尔很慢的那几次用"`
 	StatusCode    string  `json:"status_code,omitempty" jsonschema:"某一个 HTTP 状态码，如 503"`
 	StatusClass   string  `json:"status_class,omitempty" jsonschema:"一类 HTTP 状态码，如 5xx（所有服务端错误）、4xx；与 status_code 只给一个"`
 	Since         string  `json:"since,omitempty" jsonschema:"最近多久，如 5m、1h、24h（不填为 1h）；只看最近一段时用它，与 start / end 只给一种"`
@@ -70,16 +74,21 @@ func observeTools(d Deps) []*toolkit.Tool {
 			Name: "query_traces",
 			Refs: func(p queryTracesParams) []toolkit.Ref { return serviceRef(p.Service) },
 			Description: fmt.Sprintf("查询 APM 分布式链路：可按服务、操作、耗时、状态码（某一个码或一类，如 5xx）过滤，返回链路摘要（耗时、Span 数、错误信息），最多 %d 条。"+
-				"服务之间的调用、慢请求、报错的请求用它查。时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。", maxTraces, spanText(maxAbsoluteSpan), spanText(absoluteRetention)),
+				"服务之间的调用、慢请求、报错的请求用它查。时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。"+openTraceDescription,
+				maxTraces, spanText(maxAbsoluteSpan), spanText(absoluteRetention), maxTraceSegments),
 			Permission:  toolkit.PermTracesRead,
 			Sensitivity: toolkit.S1Content,
 			Label:       toolkit.LabelTraces,
 			Refine: func(s *jsonschema.Schema) {
 				since(s)
 				s.Properties["status_class"].Enum = statusClasses
+				s.Properties["sort"].Enum = []any{traceSortNewest, traceSortSlowest}
 				environmentProp(s)
 			},
 			Handler: func(ctx context.Context, clusterID string, p queryTracesParams) (string, error) {
+				if p.TraceID != "" {
+					return openTrace(ctx, d, clusterID, p.TraceID)
+				}
 				window, err := commandWindow(p.Since, p.Start, p.End, time.Now())
 				if err != nil {
 					return "", err
@@ -89,6 +98,9 @@ func observeTools(d Deps) []*toolkit.Tool {
 					TimeWindow: window,
 					Service:    p.Service, Operation: p.Operation, StatusCode: p.StatusCode, StatusClass: p.StatusClass, MinDurationMs: p.MinDurationMs,
 					Env: envFilter(p.Environment),
+				}
+				if p.Sort == traceSortSlowest {
+					query.Sort = command.TraceSortDurationDesc
 				}
 				if err := query.Validate(); err != nil {
 					return "", fmt.Errorf("%w: %v", toolkit.ErrInvalidParams, err)

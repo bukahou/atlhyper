@@ -10,6 +10,7 @@ import (
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
+	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/model_v3/command"
 )
@@ -35,7 +36,7 @@ func resultCode(err error) string {
 		return command.CodeTargetChanged
 	case errors.As(err, &statusErr):
 		return statusErr.code()
-	case apierrors.IsNotFound(err):
+	case apierrors.IsNotFound(err), errors.Is(err, repository.ErrTraceNotFound):
 		return command.CodeNotFound
 	case errors.Is(err, errClickHouseNotConfigured):
 		return command.CodeNotConfigured
