@@ -131,5 +131,5 @@ func AsOfThen(c *wording.Copy, what string, numbersAt time.Time) string {
 	if numbersAt.IsZero() {
 		return what
 	}
-	return wording.Fill(c.Summary.AsOfThen, "what", what, "at", numbersAt.UTC().Format("01-02 15:04"))
+	return wording.Fill(c.Summary.AsOfThen, "what", what, "at", numbersAt.Format(wording.ShortTime))
 }

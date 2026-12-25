@@ -77,7 +77,7 @@ type GroupFacts struct {
 
 // Say 写上这一句：内容与默认语言的原文一起改，两者说的始终是同一件事
 func (a *Alert) Say(facts SummaryFacts) {
-	a.SummaryFacts, a.Summary = &facts, facts.Text(wording.Of(wording.Default))
+	a.SummaryFacts, a.Summary = &facts, facts.asOf(facts.At.UTC(), false).Text(wording.Of(wording.Default))
 }
 
 // SummaryText 这一句用一种语言写；没有结构化内容的（加这一项之前落库的、K8s 事件的原文）照原文

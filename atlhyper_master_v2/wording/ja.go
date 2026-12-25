@@ -128,10 +128,10 @@ var japanese = Copy{
 		WorseEarlier: "悪化する前の数時間は {v}",
 		WorseSep:     "、",
 		WorseLasting: "{worse}。{span}たっても元に戻っていません",
-		AsOfThen:     "{what}（{at} UTC 時点）",
+		AsOfThen:     "{what}（{at} 時点）",
 
-		MemoryKillAtLimit: "コンテナ {container} のメモリが上限 {limit} に達し、{at} UTC に強制終了されました{pods}。{now}。まずメモリの推移を確認してください：上がり続けていればリークの可能性が高く、急に跳ね上がっていればその時点の処理を調べます",
-		MemoryKillNoLimit: "コンテナ {container} はメモリ上限が未設定で、ノードのメモリが足りなくなり、{at} UTC に強制終了されました{pods}。{now}。まずメモリの推移を確認してください：上がり続けていればリークの可能性が高く、急に跳ね上がっていればその時点の処理を調べます",
+		MemoryKillAtLimit: "コンテナ {container} のメモリが上限 {limit} に達し、{at} に強制終了されました{pods}。{now}。まずメモリの推移を確認してください：上がり続けていればリークの可能性が高く、急に跳ね上がっていればその時点の処理を調べます",
+		MemoryKillNoLimit: "コンテナ {container} はメモリ上限が未設定で、ノードのメモリが足りなくなり、{at} に強制終了されました{pods}。{now}。まずメモリの推移を確認してください：上がり続けていればリークの可能性が高く、急に跳ね上がっていればその時点の処理を調べます",
 		MemoryKillPods:    "（合計 {n} 件の Pod）",
 		MemoryKillBack:    "すでに自動で再起動しています",
 		MemoryKillNotBack: "まだすべては戻っていません",

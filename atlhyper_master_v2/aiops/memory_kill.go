@@ -25,7 +25,7 @@ type MemoryKill struct {
 	Told bool
 }
 
-// WordsIn 给人看的一句：哪个容器、上限多少、什么时候、起来了没有、先看哪里
+// WordsIn 给人看的一句：哪个容器、上限多少、什么时候（At 是哪个时区就按哪个写）、起来了没有、先看哪里
 func (k MemoryKill) WordsIn(c *wording.Copy) string {
 	t := &c.Summary
 	sentence, pods, now := t.MemoryKillAtLimit, "", t.MemoryKillBack
@@ -38,5 +38,5 @@ func (k MemoryKill) WordsIn(c *wording.Copy) string {
 	if !k.Back {
 		now = t.MemoryKillNotBack
 	}
-	return wording.Fill(sentence, "container", k.Container, "limit", k.Limit, "at", k.At.UTC().Format("01-02 15:04"), "pods", pods, "now", now)
+	return wording.Fill(sentence, "container", k.Container, "limit", k.Limit, "at", k.At.Format(wording.ShortTime), "pods", pods, "now", now)
 }

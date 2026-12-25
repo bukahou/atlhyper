@@ -89,3 +89,24 @@ func TestAsOf(t *testing.T) {
 		t.Error("已结束的不动")
 	}
 }
+
+// 句子里的时刻按说出去的那个时区写：与同一条消息里的「开始时间」一致；存下的原文按 UTC
+func TestAsOf_TimesInReadersZone(t *testing.T) {
+	at := time.Date(2026, 1, 5, 18, 30, 0, 0, time.UTC)
+	tokyo := time.FixedZone("JST", 9*3600)
+	killed := Alert{Status: StatusFiring}
+	killed.Say(SummaryFacts{Code: SummaryMemoryKill, MemoryKill: &aiops.MemoryKill{Container: "app", Limit: "512Mi", At: at.In(time.FixedZone("CST", 8*3600)), Pods: 1}})
+	if !strings.Contains(killed.Summary, "01-05 18:30 UTC") {
+		t.Errorf("存下的原文：%s", killed.Summary)
+	}
+	for _, status := range []Status{StatusFiring, StatusResolved} {
+		killed.Status = status
+		for _, lang := range wording.Languages() {
+			c := wording.Of(lang)
+			said := killed.AsOf(at.Add(time.Minute).In(tokyo))
+			if got := said.SummaryText(c); !strings.Contains(got, "01-06 03:30 JST") || strings.Contains(got, "UTC") {
+				t.Errorf("%s %s：%s", status, lang, got)
+			}
+		}
+	}
+}

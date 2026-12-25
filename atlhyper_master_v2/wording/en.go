@@ -129,10 +129,10 @@ var english = Copy{
 		WorseEarlier: "{v} in the hours before it got worse",
 		WorseSep:     ", ",
 		WorseLasting: "{worse}. Not back to normal after {span}",
-		AsOfThen:     "{what} (as of {at} UTC)",
+		AsOfThen:     "{what} (as of {at})",
 
-		MemoryKillAtLimit: "Container {container} reached its memory limit of {limit} and was killed at {at} UTC{pods}. {now}. Look at its memory curve first: a steady climb is usually a leak; after a sudden spike, check what it was handling at that moment",
-		MemoryKillNoLimit: "Container {container} was killed at {at} UTC because the node ran out of memory{pods}. It has no memory limit. {now}. Look at its memory curve first: a steady climb is usually a leak; after a sudden spike, check what it was handling at that moment",
+		MemoryKillAtLimit: "Container {container} reached its memory limit of {limit} and was killed at {at}{pods}. {now}. Look at its memory curve first: a steady climb is usually a leak; after a sudden spike, check what it was handling at that moment",
+		MemoryKillNoLimit: "Container {container} was killed at {at} because the node ran out of memory{pods}. It has no memory limit. {now}. Look at its memory curve first: a steady climb is usually a leak; after a sudden spike, check what it was handling at that moment",
 		MemoryKillPods:    " ({n} Pods in total)",
 		MemoryKillBack:    "It came back up on its own",
 		MemoryKillNotBack: "Not everything is back up yet",
