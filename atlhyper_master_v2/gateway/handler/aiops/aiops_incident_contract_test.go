@@ -22,10 +22,15 @@ func (s *statsQuery) GetAIOpsIncidentStats(context.Context, string, time.Time) (
 	return s.stats, nil
 }
 
+func fillWhat(w *aiops.IncidentWhat) {
+	w.Kind, w.Number.Bound, w.Condition.Op = aiops.WhatFailing, aiops.UsualMost, aiops.ConditionOpAbove
+}
+
 // 各字段都填上（枚举取合法值），以能看操作人的人请求：响应与规格逐项一致
 func filledIncident() aiops.Incident {
 	var inc aiops.Incident
-	contract.Fill(&inc, aiops.StateIncident, aiops.SourceAPMServices, aiops.EvidenceReused)
+	contract.Fill(&inc, aiops.StateIncident, aiops.SourceAPMServices, aiops.EvidenceReused, aiops.UsualMs)
+	fillWhat(inc.What)
 	inc.Severity, inc.CloseReason, inc.Source, inc.PostmortemStatus = "high", "recovered", "detected", "draft"
 	inc.PeakRiskLevel = "warning"
 	inc.OwnerStatus = aiops.OwnerClaimed
@@ -37,14 +42,17 @@ func filledIncident() aiops.Incident {
 	}
 	if inc.Root != nil {
 		inc.Root.Severity = "medium"
+		fillWhat(inc.Root.What)
 	}
 	for i := range inc.Impacted {
 		inc.Impacted[i].Severity = "medium"
+		fillWhat(inc.Impacted[i].What)
 	}
 	if inc.CoGroup != nil {
 		inc.CoGroup.Kind = "replicas"
 		for i := range inc.CoGroup.Members {
 			inc.CoGroup.Members[i].Severity = "high"
+			fillWhat(inc.CoGroup.Members[i].What)
 		}
 	}
 	return inc

@@ -81,6 +81,8 @@ type IncidentQueryOpts struct {
 	Expected string
 	// ExcludeSubjectNamespaces 主体在这些命名空间里的事件不算（列表与总数都不算）：给 AI 的事件先去掉测试工具名单再分页、计数
 	ExcludeSubjectNamespaces []string
+	// Described 每一起都要写得出「出了什么事」：没有存下的旧事件另读证据（只给一页页列出来的地方用）
+	Described bool
 }
 
 // 事件列表的阶段筛选

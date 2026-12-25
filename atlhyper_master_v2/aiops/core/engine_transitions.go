@@ -60,6 +60,7 @@ func (e *engine) applyTransition(ctx context.Context, transition aiops.IncidentT
 		transition.Problem = incident.ProblemOf(risk) // 通知标题写「什么问题」：与事件页的主证据同一个判断
 	}
 	e.describeNow(&transition)
+	e.incidentStore.RecordHappened(ctx, transition)
 	if (transition.Kind == aiops.TransitionCreated || transition.Kind == aiops.TransitionExpectedOverdue) && risk != nil {
 		transition.WeakOpening = risk.OnlyOneWeakSignal()
 	}

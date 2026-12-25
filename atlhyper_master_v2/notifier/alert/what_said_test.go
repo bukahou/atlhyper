@@ -1,0 +1,119 @@
+package alert
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/wording"
+)
+
+// whatSamples 「出了什么事」的共用样例：通知写的句子与页面拿到的那几样，页面的测试拿同一份核对两边的字对得上
+const whatSamples = "../../../atlhyper_web/src/lib/incident/testdata/what-happened.json"
+
+var updateWhatSamples = flag.Bool("update-what-samples", false, "重写页面核对用的「出了什么事」样例")
+
+type whatSample struct {
+	Name string              `json:"name"`
+	What *aiops.IncidentWhat `json:"what"`
+	// Notice 通知里的那一句，按语言
+	Notice map[wording.Language]string `json:"notice"`
+}
+
+func f64(v float64) *float64 { return &v }
+
+func whatCases() map[string]aiops.Happened {
+	at := time.Date(2026, 1, 8, 4, 40, 0, 0, time.UTC)
+	problem := func(p aiops.IncidentProblem) aiops.Happened { return aiops.Happened{At: at, Problem: &p} }
+	serving := func(h aiops.Happened, desired, available int) aiops.Happened {
+		h.Serving = &aiops.WorkloadReplicas{Desired: desired, Available: available}
+		return h
+	}
+	level := func(signal string, unit aiops.UsualUnit, now float64, usual *float64) aiops.Happened {
+		return problem(aiops.IncidentProblem{Signal: signal, Level: &aiops.SignalLevel{Unit: unit, Now: now, Usual: usual}})
+	}
+	worse := func(signal string, u aiops.WorseThanUsual) aiops.Happened {
+		u.Since, u.Days = at.Add(-25*time.Minute), 7
+		return problem(aiops.IncidentProblem{Signal: signal, Usual: &u})
+	}
+	return map[string]aiops.Happened{
+		"01 failing": level(aiops.SignalAPMErrors, aiops.UsualPercent, 40, f64(0.12)),
+		"02 failing, usual unknown, some replicas down": serving(level(aiops.SignalAPMErrors, aiops.UsualPercent, 22.4, nil), 3, 2),
+		"03 failing for a while, one endpoint": worse(aiops.SignalAPMErrors, aiops.WorseThanUsual{Unit: aiops.UsualPercent, Now: f64(12), SameTime: f64(0.3), Earlier: f64(0.2),
+			Operation: &aiops.WorseOperation{Name: "POST /orders", SharePercent: 30, Now: 40, Usual: f64(0.2)}}),
+		"04 slow": worse(aiops.SignalAPMLatency, aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: f64(1172), SameTime: f64(44), Earlier: f64(41),
+			Operation: &aiops.WorseOperation{Name: "GET /cart", SharePercent: 6, Now: 1890, Usual: f64(210)}}),
+		"05 slow, endpoint not seen before": worse(aiops.SignalAPMLatency, aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: f64(480), SameTime: f64(230),
+			Operation: &aiops.WorseOperation{Name: "GET /export", SharePercent: 12, Now: 2400}}),
+		"06 slow, P99":      level(aiops.SignalAPMLatency, aiops.UsualP99Ms, 2050, f64(310)),
+		"07 slow, average":  level(aiops.SignalAPMLatency, aiops.UsualAverageMs, 640, f64(90)),
+		"08 no requests":    worse(aiops.SignalRequestDrop, aiops.WorseThanUsual{Unit: aiops.UsualPerMinute, Now: f64(0), SameTime: f64(120)}),
+		"09 few requests":   worse(aiops.SignalRequestDrop, aiops.WorseThanUsual{Unit: aiops.UsualPerMinute, Now: f64(3), SameTime: f64(120), Earlier: f64(140)}),
+		"10 requests off":   level(aiops.SignalRequestVolume, aiops.UsualPerSecond, 0.2, f64(3.1)),
+		"11 error logs":     problem(aiops.IncidentProblem{Signal: aiops.SignalLogErrors, Level: &aiops.SignalLevel{Unit: aiops.UsualPer5Min, Now: 1200, Usual: f64(90)}, LogServices: []string{"checkout", "cart"}}),
+		"12 accepted usual": worse(aiops.SignalAPMLatency, aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: f64(900), SameTime: f64(200), Accepted: f64(410)}),
+		"13 container":      serving(problem(aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: "CrashLoopBackOff"}), 2, 0),
+		"14 not ready":      serving(problem(aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: "NotReady"}), 1, 0),
+		"15 restarted":      serving(problem(aiops.IncidentProblem{Signal: aiops.SignalRestarts}), 2, 2),
+		"16 event":          serving(problem(aiops.IncidentProblem{Signal: aiops.SignalK8sEvent, Reason: "FailedScheduling"}), 3, 1),
+		"17 node":           problem(aiops.IncidentProblem{Signal: aiops.SignalNodeDown, Reason: "not_ready"}),
+		"18 replicas":       serving(problem(aiops.IncidentProblem{Signal: aiops.SignalWorkloadUnavailable, Reason: "50"}), 4, 2),
+		"19 no pods":        problem(aiops.IncidentProblem{Signal: aiops.SignalWorkloadUnavailable, NoPods: &aiops.NoPods{Desired: 2, Since: at}}),
+		"20 memory killed":  {At: at, Problem: &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: aiops.ReasonOOMKilled}, MemoryKill: &aiops.MemoryKill{Container: "checkout", Limit: "512Mi", At: at, Restarts: 3, Back: true}},
+		"21 unreachable":    {At: at, Detector: &aiops.DetectorTrigger{Key: "probe_unreachable", Target: "shop.example.com", Value: 3}, Behind: &aiops.EntryBehind{Subject: "shop/deployment/web", Desired: 2}},
+		"22 certificate":    {At: at, Detector: &aiops.DetectorTrigger{Key: ProbeCheckCertExpiring, Target: "shop.example.com", Value: 6}},
+		"23 condition":      {At: at, Condition: &aiops.ConditionTrigger{Name: "checkout P99", Metric: "service.p99_ms", Op: aiops.ConditionOpAbove, Threshold: 800, Value: 1240, Unit: "ms"}},
+		"24 no own signal":  {At: at, Problem: nil, Serving: nil, Condition: nil, MemoryKill: &aiops.MemoryKill{}},
+		"25 rollout":        problem(aiops.IncidentProblem{Signal: aiops.SignalRolloutStuck, Rollout: &aiops.StuckRollout{Since: at.Add(-20 * time.Minute), Reason: aiops.RolloutImagePull, Container: "checkout", OldServing: true, Available: 3, Desired: 3}}),
+		"26 other signal":   problem(aiops.IncidentProblem{Signal: aiops.SignalClusterDNS, Reason: aiops.PlatformDNSAll}),
+	}
+}
+
+func buildWhatSamples(t *testing.T) []byte {
+	t.Helper()
+	var samples []whatSample
+	for name, h := range whatCases() {
+		facts := SummaryFacts{Code: SummaryEscalated, At: h.At, Problem: h.Problem, MemoryKill: h.MemoryKill, Condition: h.Condition, Detector: h.Detector, Serving: h.Serving, Behind: h.Behind}
+		s := whatSample{Name: name, What: aiops.WhatOf(&h), Notice: map[wording.Language]string{}}
+		for _, lang := range []wording.Language{wording.Chinese, wording.Japanese, wording.English} {
+			s.Notice[lang] = facts.now(wording.Of(lang))
+		}
+		samples = append(samples, s)
+	}
+	sortSamples(samples)
+	var out bytes.Buffer
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(samples); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+// 通知的字或页面拿到的那几样改了，样例要跟着重写（go test ./atlhyper_master_v2/notifier/alert -run TestWhatHappened -update-what-samples），页面的测试据此核对它那一边的字
+func TestWhatHappened_SamplesForThePage(t *testing.T) {
+	built := buildWhatSamples(t)
+	if *updateWhatSamples {
+		if err := os.WriteFile(whatSamples, built, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	kept, err := os.ReadFile(whatSamples)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(kept, built) {
+		t.Fatal("页面核对用的样例与现在的通知对不上：加 -update-what-samples 重写，再跑页面的测试")
+	}
+}
+
+func sortSamples(samples []whatSample) {
+	slices.SortFunc(samples, func(a, b whatSample) int { return strings.Compare(a.Name, b.Name) })
+}

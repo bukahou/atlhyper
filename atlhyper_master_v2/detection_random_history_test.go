@@ -119,7 +119,7 @@ var (
 	incidentURL  = regexp.MustCompile(`/incidents/([\w-]+)`)
 	startedText  = regexp.MustCompile(`开始时间:\*? (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC`)
 	lastedText   = regexp.MustCompile(`持续时间:\*? (?:(\d+) 天 ?)?(?:(\d+) 小时 ?)?(?:(\d+) 分钟)?`)
-	failingText  = regexp.MustCompile(`错误率 (\d+(?:\.\d+)?)%`)
+	failingText  = regexp.MustCompile(`(\d+(?:\.\d+)?)% 的请求失败`)
 	latencyText  = regexp.MustCompile(`P95 (\d+(?:\.\d+)?) ?(毫秒|秒|ms|s)`)
 	recoveredHas = "变化:* 恢复"
 )

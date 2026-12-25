@@ -3,6 +3,8 @@
 package aiops
 
 import (
+	"math"
+	"strconv"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/wording"
@@ -46,14 +48,26 @@ func LevelOf(a *AnomalyResult) *SignalLevel {
 	return level
 }
 
-// WordsIn 「错误率 12%，平时 0.3%」；不知道平时的只写现在
+// levelIn 现在的数：「12% 的请求失败」「P95 1.4 秒」
+func (unit UsualUnit) levelIn(c *wording.Copy, v float64) string {
+	return wording.Fill(c.Now.LevelNow[string(unit)], "v", unit.amountIn(c, v))
+}
+
+// amountIn 一个数带上单位；一秒以上的耗时写秒，最多两位小数
+func (unit UsualUnit) amountIn(c *wording.Copy, v float64) string {
+	if (unit == UsualMs || unit == UsualP99Ms || unit == UsualAverageMs) && v >= 1000 {
+		return wording.Fill(c.Now.Seconds, "v", strconv.FormatFloat(math.Round(v/10)/100, 'f', -1, 64))
+	}
+	return wording.Fill(c.Summary.WorseAmount[string(unit)], "v", unit.number(v))
+}
+
+// WordsIn 「12% 的请求失败，平时 0.3%」；不知道平时的只写现在
 func (l *SignalLevel) WordsIn(c *wording.Copy) string {
-	t, unit := &c.Summary, string(l.Unit)
-	now := wording.Fill(t.WorseNow[unit], "v", l.Unit.number(l.Now))
+	now := l.Unit.levelIn(c, l.Now)
 	if l.Usual == nil {
 		return now
 	}
-	return wording.Fill(c.Now.WithUsual, "now", now, "usual", wording.Fill(t.WorseAmount[unit], "v", l.Unit.number(*l.Usual)))
+	return wording.Fill(c.Now.WithUsual, "now", now, "usual", l.Unit.amountIn(c, *l.Usual))
 }
 
 // EntryBehind 从外面打不开的入口背后，一个能接请求的副本都没有的工作负载
@@ -73,12 +87,12 @@ func (u *WorseThanUsual) BriefIn(c *wording.Copy) string {
 	case u.Unit == UsualPerMinute && *u.Now == 0:
 		now = c.Now.NoRequests
 	default:
-		now = wording.Fill(t.WorseNow[unit], "v", u.number(*u.Now))
+		now = u.Unit.levelIn(c, *u.Now)
 	}
 	if !known {
 		return now
 	}
-	amount := wording.Fill(t.WorseAmount[unit], "v", u.number(usual))
+	amount := u.Unit.amountIn(c, usual)
 	sentence := c.Now.WithUsualMost
 	switch {
 	case u.Accepted != nil:
@@ -117,8 +131,8 @@ func (u *WorseThanUsual) OperationIn(c *wording.Copy) string {
 	if u == nil || u.Operation == nil {
 		return ""
 	}
-	t, op := &c.Summary, u.Operation
-	amount := func(v float64) string { return wording.Fill(t.WorseAmount[string(u.Unit)], "v", u.number(v)) }
+	op := u.Operation
+	amount := func(v float64) string { return u.Unit.amountIn(c, v) }
 	if op.Usual == nil {
 		return wording.Fill(c.Now.OperationNew, "operation", op.Name, "now", amount(op.Now))
 	}

@@ -119,7 +119,7 @@
 事件详情: https://atlhyper.example.com/incidents/inc-1
 
 === zh · 错误率升高，指得出接口 ===
-[prod] 高 · 服务 shop/checkout · 错误率 12%，平时最多 0.3%，已经 25 分钟，主要是接口 POST /orders：现在 40%，平时 0.2%
+[prod] 高 · 服务 shop/checkout · 12% 的请求失败，平时最多 0.3%，已经 25 分钟，主要是接口 POST /orders：现在 40%，平时 0.2%
 
 变化: 触发
 主体: 服务 shop/checkout
@@ -189,7 +189,7 @@
 === zh · 几件合成一条 ===
 [prod] 高 · 服务 shop/checkout 链路错误率升高（比平时高很多，一直没降），另有 2 件
 
-- 高 · 服务 shop/checkout · 错误率 12%，平时最多 0.3%，已经 25 分钟
+- 高 · 服务 shop/checkout · 12% 的请求失败，平时最多 0.3%，已经 25 分钟
   变化: 触发 · 持续时间: 25 分钟
   事件详情: https://atlhyper.example.com/incidents/inc-1
 
@@ -385,7 +385,7 @@
 インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
 
 === ja · 错误率升高，指得出接口 ===
-[prod] 高 · サービス shop/checkout · エラー率 12%、普段は最大 0.3%（25 分続いています）。主にエンドポイント POST /orders：現在 40%、普段は 0.2%
+[prod] 高 · サービス shop/checkout · リクエストの 12% が失敗、普段は最大 0.3%（25 分続いています）。主にエンドポイント POST /orders：現在 40%、普段は 0.2%
 
 変化: 発生
 対象: サービス shop/checkout
@@ -455,7 +455,7 @@
 === ja · 几件合成一条 ===
 [prod] 高 · サービス shop/checkout トレースのエラー率上昇（普段より大幅に高いまま）、ほか 2 件
 
-- 高 · サービス shop/checkout · エラー率 12%、普段は最大 0.3%（25 分続いています）
+- 高 · サービス shop/checkout · リクエストの 12% が失敗、普段は最大 0.3%（25 分続いています）
   変化: 発生 · 継続時間: 25 分
   インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
 
@@ -651,7 +651,7 @@ Started: 2026-12-24 03:05:00 UTC
 Incident details: https://atlhyper.example.com/incidents/inc-1
 
 === en · 错误率升高，指得出接口 ===
-[prod] High · Service shop/checkout · Error rate 12%, usually at most 0.3%, for 25 min; mostly endpoint POST /orders: 40% now, usually 0.2%
+[prod] High · Service shop/checkout · 12% of requests failing, usually at most 0.3%, for 25 min; mostly endpoint POST /orders: 40% now, usually 0.2%
 
 Change: Triggered
 Object: Service shop/checkout
@@ -721,7 +721,7 @@ Incident details: https://atlhyper.example.com/incidents/inc-1
 === en · 几件合成一条 ===
 [prod] High · Service shop/checkout: Higher trace error rate (far above usual and not coming down), and 2 more
 
-- High · Service shop/checkout · Error rate 12%, usually at most 0.3%, for 25 min
+- High · Service shop/checkout · 12% of requests failing, usually at most 0.3%, for 25 min
   Change: Triggered · Duration: 25 min
   Incident details: https://atlhyper.example.com/incidents/inc-1
 

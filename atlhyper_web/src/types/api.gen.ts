@@ -4722,6 +4722,8 @@ export interface components {
             retryAfterSeconds?: number;
         };
         AIOpsIncident: {
+            /** @description 出了什么事：标题与列表照它写，与通知同一句；什么都没记下的旧事件为 null */
+            what: components["schemas"]["IncidentWhat"] | null;
             id: string;
             clusterId: string;
             /**
@@ -4933,6 +4935,79 @@ export interface components {
              */
             reason: "rollout_failed" | "still_down" | "deadline" | "not_covered" | "other_signal" | "cannot_tell" | "window_ended" | "node_not_back";
         };
+        /** @description 「出了什么事」：用哪一种说法与要填的几个数，字在页面的语言文件里 */
+        IncidentWhat: {
+            /** @enum {string} */
+            kind: "failing" | "slow" | "no_requests" | "few_requests" | "requests_off" | "error_logs" | "container" | "restarted" | "event" | "node" | "unavailable" | "no_pods" | "memory_killed" | "memory_filling" | "rollout" | "unreachable" | "cert_expiring" | "condition" | "signal" | "no_own_signal";
+            /** @description 是哪一类信号（同证据的 signal）；没有为空串 */
+            signal: string;
+            /** @description 原因码；没有为空串 */
+            reason: string;
+            /** @description 从外面打不开、证书快到期的域名；其余为空串 */
+            host: string;
+            /** @description 坏掉的那个数；写不出数的为 null */
+            number: {
+                /** @enum {string} */
+                unit: "ms" | "percent" | "per_minute" | "per_5m" | "p99_ms" | "avg_ms" | "per_second";
+                now: number | null;
+                /** @description 平时多少；不知道为 null */
+                usual: number | null;
+                /**
+                 * @description 「平时」是平时、平时最多、平时至少，还是人认作的新的平时
+                 * @enum {string}
+                 */
+                bound: "about" | "most" | "least" | "accepted";
+                /** Format: date-time */
+                since: string | null;
+            } | null;
+            /** @description 主要是哪个接口；说不出是哪一个为 null */
+            operation: {
+                name: string;
+                sharePercent: number;
+                now: number;
+                usual: number | null;
+            } | null;
+            /** @description 要几个副本、断了几个；不是工作负载、不知道为 null */
+            replicas: {
+                desired: number;
+                down: number;
+            } | null;
+            services: string[];
+            /** @description 打不开的入口背后，一个就绪的都没有的工作负载；没有为 null */
+            behind: {
+                type: string;
+                namespace: string;
+                name: string;
+            } | null;
+            memory: {
+                container: string;
+                /** @description 上限（K8s 的写法）；没设为空串 */
+                limit: string;
+                restarts: number;
+                /** Format: int64 */
+                nowBytes: number;
+                /** Format: int64 */
+                limitBytes: number;
+                /** Format: date-time */
+                fullFrom: string | null;
+            } | null;
+            /** @description 告警条件过的线；不是条件开的、看的人没有权限看条件时为 null */
+            condition: {
+                name: string;
+                value: number;
+                threshold: number;
+                /** @enum {string} */
+                op: "gt" | "lt";
+                unit: string;
+            } | null;
+            /** @description 证书还剩几天；其余为 0 */
+            days: number;
+            /**
+             * Format: date-time
+             * @description 里面的数是什么时候的
+             */
+            at: string;
+        };
         /** @description 各筛选的个数；计划内的中断只数在 expected 里，其余各项都不含它们（转成正常故障的不算计划内） */
         AIOpsIncidentCounts: {
             /** @description 计划内的中断有几起 */
@@ -4975,6 +5050,8 @@ export interface components {
             closeAt: string | null;
         };
         AIOpsIncidentDetail: {
+            /** @description 出了什么事（同列表） */
+            what: components["schemas"]["IncidentWhat"] | null;
             /** @description 计划内的发布背后的那次发布；不是发布、没查到为 null */
             expectedRelease: components["schemas"]["IncidentRelease"] | null;
             /** @description 来龙去脉的几个时刻，早的在前 */
@@ -5339,6 +5416,10 @@ export interface components {
             source: "caller_edge" | "ingress_slo" | "probe";
         };
         AIOpsIncidentLinkRef: {
+            /** Format: date-time */
+            startedAt: string;
+            /** @description 出了什么事；旧事件没有记下的为 null */
+            what: components["schemas"]["IncidentWhat"] | null;
             incidentId: string;
             subject: string;
             subjectType: string;

@@ -34,6 +34,13 @@ func (r *gatedIncidentRepo) SetCoGroup(ctx context.Context, groupID string, inci
 	return r.AIOpsIncidentRepository.SetCoGroup(ctx, groupID, incidentIDs)
 }
 
+func (r *gatedIncidentRepo) SetHappened(ctx context.Context, incidentID, happened string) error {
+	if err := r.pass(ctx, "SetHappened", incidentID); err != nil {
+		return err
+	}
+	return r.AIOpsIncidentRepository.SetHappened(ctx, incidentID, happened)
+}
+
 func (r *gatedIncidentRepo) SetCoGroupRule(ctx context.Context, incidentID, rule string) error {
 	if err := r.pass(ctx, "SetCoGroupRule", incidentID); err != nil {
 		return err

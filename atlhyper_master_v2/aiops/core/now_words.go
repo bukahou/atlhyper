@@ -44,6 +44,16 @@ func (e *engine) describeNow(t *aiops.IncidentTransition) {
 	}
 }
 
+// servingNow 主体是工作负载：现在要几个副本、能用的几个；别的主体、没采到为 nil
+func (e *engine) servingNow(clusterID, subjectKey string) *aiops.WorkloadReplicas {
+	if snap := e.snapshotOf(clusterID); snap != nil {
+		if replicas, ok := aiops.FreshWorkloadReplicas(subjectKey, snap); ok {
+			return &replicas
+		}
+	}
+	return nil
+}
+
 // behindSteps 入口背后顺着调用最多往下看几层
 const behindSteps = 4
 

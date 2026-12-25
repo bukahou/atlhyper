@@ -1,0 +1,92 @@
+package incident
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+)
+
+// happenedMemory 还没关闭的事件记着的「出了什么事」：每分钟比一次，有变化才写库
+type happenedMemory struct {
+	mu      sync.Mutex
+	records map[string]aiops.HappenedRecord
+}
+
+// RecordHappened 又坏了、更坏了：记下这一次说的是什么事；别的变化（关闭）只是不再记着它
+func (s *Store) RecordHappened(ctx context.Context, t aiops.IncidentTransition) {
+	switch t.Kind {
+	case aiops.TransitionClosed, aiops.TransitionClosedStale, aiops.TransitionNewUsual:
+		s.happened.mu.Lock()
+		delete(s.happened.records, t.IncidentID)
+		s.happened.mu.Unlock()
+		return
+	case aiops.TransitionCreated, aiops.TransitionRecurred, aiops.TransitionSeverityRaised, aiops.TransitionEscalated, aiops.TransitionExpectedOverdue:
+	default:
+		return
+	}
+	if h := aiops.HappenedOf(t); h != nil {
+		s.keepHappened(ctx, t.IncidentID, func(r aiops.HappenedRecord) (aiops.HappenedRecord, bool) { return r.Changed(h), true })
+	}
+}
+
+// RefreshHappened 还没好的事件又看了一眼：同一种问题的数变了就跟上
+func (s *Store) RefreshHappened(ctx context.Context, incidentID string, risk *aiops.SubjectRisk, serving *aiops.WorkloadReplicas, at time.Time) {
+	h := &aiops.Happened{At: at, Problem: ProblemOf(risk), Serving: serving}
+	s.keepHappened(ctx, incidentID, func(r aiops.HappenedRecord) (aiops.HappenedRecord, bool) { return r.Seen(h) })
+}
+
+func (s *Store) keepHappened(ctx context.Context, incidentID string, next func(aiops.HappenedRecord) (aiops.HappenedRecord, bool)) {
+	s.happened.mu.Lock()
+	defer s.happened.mu.Unlock()
+	record, known := s.happened.records[incidentID]
+	if !known { // 主控重启之后第一次：接着库里的那一份
+		if row, err := s.repo.GetByID(ctx, incidentID); err != nil {
+			log.Warn("读事件记下的「出了什么事」失败", "id", incidentID, "err", err)
+		} else if row != nil {
+			record = aiops.ParseHappenedRecord(row.HappenedJSON)
+		}
+	}
+	record, changed := next(record)
+	if s.happened.records == nil {
+		s.happened.records = map[string]aiops.HappenedRecord{}
+	}
+	s.happened.records[incidentID] = record
+	if !changed {
+		return
+	}
+	stored := record.JSON()
+	s.submit(ctx, pendingWrite{"记下出了什么事 " + incidentID, func(ctx context.Context) error {
+		return s.repo.SetHappened(ctx, incidentID, stored)
+	}})
+}
+
+// whatOf 页面写的「出了什么事」：还没好的说现在，好了的说最重的那一次；没有存下的为 nil（详情按证据写）
+func whatOf(state aiops.EntityState, stored string) *aiops.IncidentWhat {
+	r := aiops.ParseHappenedRecord(stored)
+	h := r.Worst
+	if state == aiops.StateWarning || state == aiops.StateIncident {
+		h = r.Latest
+	}
+	if h == nil {
+		return nil
+	}
+	return aiops.WhatOf(h)
+}
+
+// withWhat 没有存下的旧事件按证据写一句：一页里各读一次证据
+func (s *Store) withWhat(ctx context.Context, list []*aiops.Incident) {
+	for _, inc := range list {
+		if inc.What != nil {
+			continue
+		}
+		signals, err := s.repo.GetSignals(ctx, inc.ID)
+		if err != nil {
+			log.Warn("读事件的证据失败，写不出出了什么事", "id", inc.ID, "err", err)
+			continue
+		}
+		evidence := BuildEvidence(signals)
+		inc.What = aiops.WhatFromEvidence(BuildHeadline(evidence, 0), evidence, inc.StartedAt)
+	}
+}

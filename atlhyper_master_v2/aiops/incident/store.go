@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"strconv"
 	"sync"
 	"time"
 
@@ -24,6 +23,8 @@ type Store struct {
 
 	// 复发日志（见 recurrence.go）；nil = 不记
 	journal database.RecurrenceJournal
+
+	happened happenedMemory // 见 happened.go
 
 	// 写入的重试队列（见 write_queue.go）。writeMu 谁在写：排队、执行、发出都拿着它，写库期间一直不放；
 	// stateMu 只护下面几项的读写，拿着它不写库。先拿 writeMu 再拿 stateMu
@@ -75,6 +76,9 @@ func (s *Store) GetIncident(ctx context.Context, incidentID string) (*aiops.Inci
 	detail.Observation = aiops.ObservationOf(detail.Incident, recoveredAt, recovered)
 	detail.Evidence = BuildEvidence(signals)
 	detail.Headline = BuildHeadline(detail.Evidence, len(detail.Entities))
+	if detail.What == nil {
+		detail.What = aiops.WhatFromEvidence(detail.Headline, detail.Evidence, detail.StartedAt)
+	}
 	detail.EvidenceStatus = BuildEvidenceStatus(detail.Evidence, detail.Timeline)
 	detail.TimelineView = BuildTimelineView(detail.Timeline)
 	if detail.RiskBasis == aiops.RiskBasisSeverity {
@@ -216,6 +220,9 @@ func (s *Store) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) 
 	s.annotateLinks(ctx, opts.ClusterID, result, opts.Grouped)
 	s.annotateCoGroups(ctx, incidents, result, opts.Grouped)
 	s.withActivity(ctx, result, time.Now())
+	if opts.Described {
+		s.withWhat(ctx, result)
+	}
 
 	return result, total, nil
 }
@@ -249,24 +256,8 @@ func toAIOpsIncident(inc *database.AIOpsIncident) aiops.Incident {
 		Detector:         detectorOf(inc),
 		RiskBasis:        aiops.RiskBasisOf(inc.Source),
 		Expected:         expectedOf(inc),
+		What:             whatOf(aiops.EntityState(inc.State), inc.HappenedJSON),
 	}
-}
-
-// expectedOf 计划内开的事件；不是为 nil
-func expectedOf(inc *database.AIOpsIncident) *aiops.IncidentExpected {
-	if inc.ExpectedKind == "" {
-		return nil
-	}
-	out := &aiops.IncidentExpected{Kind: inc.ExpectedKind, Label: inc.ExpectedLabel, Ref: inc.ExpectedRef, OverdueAt: inc.ExpectedOverdueAt}
-	if inc.ExpectedUntil != nil {
-		out.Until = *inc.ExpectedUntil
-	}
-	if inc.ExpectedKind == aiops.ExpectedKindWindow {
-		if id, err := strconv.ParseInt(inc.ExpectedRef, 10, 64); err == nil {
-			out.WindowID = &id // 维护时段记下的编号就是那一条的 id（expected.WindowJudge）
-		}
-	}
-	return out
 }
 
 // detectorOf 自带检测开立的事件：哪一项、哪个域名；其余来源为 nil

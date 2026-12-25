@@ -11022,8 +11022,13 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps, what]
       properties:
+        what:
+          description: 出了什么事：标题与列表照它写，与通知同一句；什么都没记下的旧事件为 null
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/IncidentWhat'
         id:
           type: string
         clusterId:
@@ -11322,6 +11327,141 @@ components:
           type: string
           enum: [rollout_failed, still_down, deadline, not_covered, other_signal, cannot_tell, window_ended, node_not_back]
           description: rollout_failed = 发布失败；still_down = 发布已完成 2 分钟还断着；deadline = 超过发布的期限还没完成；not_covered = 恢复之后又断了一次，这一次不在计划内；other_signal = 同一个对象又出了别的问题；cannot_tell = 到点了，读不到数据、确认不了有没有恢复；window_ended = 维护时段结束时还断着；node_not_back = 封锁着下线的节点满 15 分钟还没回来
+    IncidentWhat:
+      type: object
+      description: 「出了什么事」：用哪一种说法与要填的几个数，字在页面的语言文件里
+      additionalProperties: false
+      required: [kind, signal, reason, host, number, operation, replicas, services, behind, memory, condition, days, at]
+      properties:
+        kind:
+          type: string
+          enum: [failing, slow, no_requests, few_requests, requests_off, error_logs, container, restarted, event, node, unavailable, no_pods, memory_killed, memory_filling, rollout, unreachable, cert_expiring, condition, signal, no_own_signal]
+        signal:
+          type: string
+          description: 是哪一类信号（同证据的 signal）；没有为空串
+        reason:
+          type: string
+          description: 原因码；没有为空串
+        host:
+          type: string
+          description: 从外面打不开、证书快到期的域名；其余为空串
+        number:
+          description: 坏掉的那个数；写不出数的为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [unit, now, usual, bound, since]
+          properties:
+            unit:
+              type: string
+              enum: [ms, percent, per_minute, per_5m, p99_ms, avg_ms, per_second]
+            now:
+              type: number
+              nullable: true
+            usual:
+              type: number
+              nullable: true
+              description: 平时多少；不知道为 null
+            bound:
+              type: string
+              description: 「平时」是平时、平时最多、平时至少，还是人认作的新的平时
+              enum: [about, most, least, accepted]
+            since:
+              type: string
+              format: date-time
+              nullable: true
+        operation:
+          description: 主要是哪个接口；说不出是哪一个为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [name, sharePercent, now, usual]
+          properties:
+            name:
+              type: string
+            sharePercent:
+              type: number
+            now:
+              type: number
+            usual:
+              type: number
+              nullable: true
+        replicas:
+          description: 要几个副本、断了几个；不是工作负载、不知道为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [desired, down]
+          properties:
+            desired:
+              type: integer
+            down:
+              type: integer
+        services:
+          type: array
+          items:
+            type: string
+        behind:
+          description: 打不开的入口背后，一个就绪的都没有的工作负载；没有为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [type, namespace, name]
+          properties:
+            type:
+              type: string
+            namespace:
+              type: string
+            name:
+              type: string
+        memory:
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [container, limit, restarts, nowBytes, limitBytes, fullFrom]
+          properties:
+            container:
+              type: string
+            limit:
+              type: string
+              description: 上限（K8s 的写法）；没设为空串
+            restarts:
+              type: integer
+            nowBytes:
+              type: integer
+              format: int64
+            limitBytes:
+              type: integer
+              format: int64
+            fullFrom:
+              type: string
+              format: date-time
+              nullable: true
+        condition:
+          description: 告警条件过的线；不是条件开的、看的人没有权限看条件时为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [name, value, threshold, op, unit]
+          properties:
+            name:
+              type: string
+            value:
+              type: number
+            threshold:
+              type: number
+            op:
+              type: string
+              enum: [gt, lt]
+            unit:
+              type: string
+        days:
+          type: integer
+          description: 证书还剩几天；其余为 0
+        at:
+          type: string
+          format: date-time
+          description: 里面的数是什么时候的
     AIOpsIncidentCounts:
       type: object
       additionalProperties: false
@@ -11389,8 +11529,13 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState, newUsual]
+      required: [id, what, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState, newUsual]
       properties:
+        what:
+          description: 出了什么事（同列表）
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/IncidentWhat'
         expectedRelease:
           nullable: true
           description: 计划内的发布背后的那次发布；不是发布、没查到为 null
@@ -12017,8 +12162,16 @@ components:
     AIOpsIncidentLinkRef:
       type: object
       additionalProperties: false
-      required: [incidentId, subject, subjectType, subjectNamespace, subjectName, state, severity]
+      required: [incidentId, subject, subjectType, subjectNamespace, subjectName, state, severity, startedAt, what]
       properties:
+        startedAt:
+          type: string
+          format: date-time
+        what:
+          description: 出了什么事；旧事件没有记下的为 null
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/IncidentWhat'
         incidentId:
           type: string
         subject:

@@ -9,7 +9,12 @@ type Incident = Schemas["AIOpsIncident"];
 export const ACTIVE_INCIDENT = "inc-1001";
 
 const link = (incidentId: string, subjectType: string, subjectNamespace: string, subjectName: string, state: Incident["state"]): Schemas["AIOpsIncidentLinkRef"] => ({
-  incidentId, subject: `${subjectNamespace}/${subjectType}/${subjectName}`, subjectType, subjectNamespace, subjectName, state, severity: "high",
+  incidentId, subject: `${subjectNamespace}/${subjectType}/${subjectName}`, subjectType, subjectNamespace, subjectName, state, severity: "high", startedAt: ago(38 * MINUTE), what: null,
+});
+
+/** 出了什么事：只写用得到的几样 */
+export const what = (kind: Schemas["IncidentWhat"]["kind"], over: Partial<Schemas["IncidentWhat"]> = {}): Schemas["IncidentWhat"] => ({
+  kind, signal: "", reason: "", host: "", number: null, operation: null, replicas: null, services: [], behind: null, memory: null, condition: null, days: 0, at: NOW, ...over,
 });
 
 const incident = (id: string, subjectName: string, startedAgo: number, durationS: number, over: Partial<Incident> = {}): Incident => {
@@ -24,7 +29,7 @@ const incident = (id: string, subjectName: string, startedAgo: number, durationS
     clearing: null, evidenceGaps: null, durationS, recurrence: 0, lastActiveAt: ago(startedAgo - durationS), activeSeconds: durationS, endUnknown: false,
     episodes: 1, roundStartedAt: ago(startedAgo), roundFirstEpisode: 1, summary: "", createdAt: ago(startedAgo),
     source: "detected", conditionId: "", conditionName: "", expected: null, detector: null, postmortemStatus: "none",
-    rootIncidentId: "", root: null, linkedCount: 0, impacted: [], coGroup: null, ownerStatus: "self_recovered", planRecovery: null, plansToVerify: 0, owner: null, ownerVersion: 1, waitingSeconds: null,
+    what: null, rootIncidentId: "", root: null, linkedCount: 0, impacted: [], coGroup: null, ownerStatus: "self_recovered", planRecovery: null, plansToVerify: 0, owner: null, ownerVersion: 1, waitingSeconds: null,
     ...over,
   };
 };
