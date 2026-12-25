@@ -57,6 +57,7 @@ func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 //	expected_overdue，且事件处于事件中              → 触发（计划内的中断转成正常故障；只到警告的与平时一样，升级时才通知）
 //	severity_raised，且事件处于事件中               → 升级
 //	recovery_started，事件升级过                    → 结束，发恢复通知
+//	recovery_started，没升级过                      → 告诉过人「内存撑满被终止」的安静结束，别的不动
 //	recurred，事件升级过                            → 复发
 //	recurred，没升级过，近 24 小时发生次数 ≥ 阈值   → 反复
 //	closed                                          → 结束（告警若仍在持续），发恢复通知；另开了一起时写明
@@ -122,7 +123,7 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 
 	case aiops.TransitionRecoveryStarted:
 		if !transition.ReachedIncident {
-			return alert.Alert{}, false
+			return memoryQuiet(transition), true
 		}
 		if transition.SubjectGone {
 			return closingAlert(transition, alert.SummaryFacts{Code: alert.SummarySubjectGone}, false), true

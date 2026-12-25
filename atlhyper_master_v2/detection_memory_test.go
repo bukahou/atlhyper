@@ -48,6 +48,12 @@ func TestMemoryKill_ToldOnce(t *testing.T) {
 			kill(p, 0, "OOMKilled")
 			p.steady(time.Hour)
 		}, []time.Duration{4 * time.Minute}},
+		{"刚告诉过、还没写成已恢复时主控重启：不再发", func(p *detectionPlay) {
+			kill(p, 0, "OOMKilled")
+			p.live(4 * time.Minute)
+			p.masterDown(time.Minute)
+			p.steady(7 * time.Hour)
+		}, []time.Duration{4 * time.Minute}},
 		{"两小时一次：第三次按反复出现发一条", func(p *detectionPlay) {
 			for range 3 {
 				kill(p, 0, "OOMKilled")

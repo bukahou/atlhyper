@@ -168,6 +168,9 @@ type Alert struct {
 	// Quiet 这次变化不发通知。只在提交给管道的那一刻有意义，不落库。
 	// 用于「结束了但并不是真的恢复」：事件失联关闭、K8s 事件长时间没有再出现
 	Quiet bool
+	// OnlyIfSaying 只结束说的是这件事的那一条（SummaryFacts.Code）；在持续的告警说的是别的时什么也不做。空 = 不看。
+	// 只在提交给管道的那一刻有意义，不落库
+	OnlyIfSaying SummaryCode
 }
 
 // Label 取标签值；没有时返回空串

@@ -105,13 +105,15 @@ func TestIncidentAlert_TransitionTable(t *testing.T) {
 	}
 }
 
-// 没升级过的事件进入恢复观察：反复类告警不在这里结束（它要等事件关闭），否则每抖一次就是「恢复 + 反复」两条
-func TestIncidentAlert_RecoveryOfNeverEscalatedIncidentProducesNothing(t *testing.T) {
+// 没升级过的事件进入恢复观察：反复类告警不在这里结束（它要等事件关闭），否则每抖一次就是「恢复 + 反复」两条；
+// 只安静结束说「内存撑满被终止」的那一条
+func TestIncidentAlert_RecoveryOfNeverEscalatedIncidentEndsMemoryKillOnly(t *testing.T) {
 	recovery := transition(aiops.TransitionRecoveryStarted, func(t *aiops.IncidentTransition) {
 		t.FromState, t.ToState, t.ReachedIncident = aiops.StateWarning, aiops.StateRecovery, false
 	})
-	if _, produced := IncidentAlert(recovery, database.DefaultNotifyPolicy()); produced {
-		t.Error("没升级过的事件进入恢复观察不应结束告警")
+	a, produced := IncidentAlert(recovery, database.DefaultNotifyPolicy())
+	if !produced || a.OnlyIfSaying != alert.SummaryMemoryKill || !a.Quiet || a.Status != alert.StatusResolved {
+		t.Errorf("只该安静结束说内存撑满的那一条：%v %+v", produced, a)
 	}
 }
 

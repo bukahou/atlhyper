@@ -25,3 +25,11 @@ func memoryKillAlert(t aiops.IncidentTransition, policy *database.NotifyPolicy) 
 	}
 	return alert.Alert{}, false, true
 }
+
+// memoryQuiet 没升级过的一起恢复了：告诉过人的只可能是「内存撑满被终止」或反复。前一种到这里就结束、不另发
+// （那一条里已经写了又起来了）；告没告诉过看告警本身，不靠引擎内存里记的，主控重启过也结束得掉
+func memoryQuiet(t aiops.IncidentTransition) alert.Alert {
+	a := closingAlert(t, alert.SummaryFacts{Code: alert.SummaryMemoryQuiet}, true)
+	a.OnlyIfSaying = alert.SummaryMemoryKill
+	return a
+}

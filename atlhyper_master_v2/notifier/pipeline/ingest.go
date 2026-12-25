@@ -105,6 +105,9 @@ func (p *AlertPipeline) applyResolved(state *alertState, incoming alert.Alert, n
 	if state == nil || state.alert.Status != alert.StatusFiring {
 		return
 	}
+	if saying := state.alert.SummaryFacts; incoming.OnlyIfSaying != "" && (saying == nil || saying.Code != incoming.OnlyIfSaying) {
+		return
+	}
 	endsAt := now
 	if incoming.EndsAt != nil {
 		endsAt = *incoming.EndsAt

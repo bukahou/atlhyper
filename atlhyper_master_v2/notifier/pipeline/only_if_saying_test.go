@@ -1,0 +1,34 @@
+package pipeline
+
+import (
+	"testing"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/notifier/alert"
+)
+
+// 只结束说的是这件事的那一条：说「内存撑满被终止」的安静结束，反复那一条照旧在持续
+func TestResolveOnlyIfSaying(t *testing.T) {
+	h := newHarness(t)
+	h.addReceiver("值班频道")
+	killed, flapping := incidentAlert("cache", "prod", alert.SeverityMedium), withKind(incidentAlert("web", "prod", alert.SeverityMedium), alert.KindFlapping)
+	killed.Say(alert.SummaryFacts{Code: alert.SummaryMemoryKill, MemoryKill: &aiops.MemoryKill{Container: "cache", Limit: "512Mi"}})
+	flapping.Say(alert.SummaryFacts{Code: alert.SummaryFlapping, Count: 3})
+	h.submit(killed)
+	h.submit(flapping)
+	h.advance(groupWait)
+	h.restart()
+	for _, a := range []alert.Alert{killed, flapping} {
+		quiet := resolved(a)
+		quiet.Quiet, quiet.OnlyIfSaying = true, alert.SummaryMemoryKill
+		h.submit(quiet)
+	}
+	h.advance(groupInterval)
+	if got := h.storedAlert("incident:cache").Status; got != string(alert.StatusResolved) {
+		t.Errorf("说内存撑满的那一条该结束：%s", got)
+	}
+	if got := h.storedAlert("incident:web").Status; got != string(alert.StatusFiring) {
+		t.Errorf("反复那一条不该动：%s", got)
+	}
+	h.wantDeliveries("incident:cache", "firing/success")
+}
