@@ -164,6 +164,8 @@ type AlertPipeline struct {
 
 	// inhibitors 拓扑归并：受影响告警指纹 → 归到的源头（与受影响主体）。源头告警持续时，受影响告警被抑制
 	inhibitors map[string]linkUpdate
+	// current 最近一次读到的配置（loadSettings）：判断由别人替它说的那一条发不发得到该收到的人
+	current *settings
 	// rootImpacts 源头告警指纹 → 归到它下面过的受影响告警指纹 → 主体（关联解除后仍记着，源头恢复时写影响对象；见 root_cover.go）
 	rootImpacts map[string]map[string]string
 	// rootAffected 告警指纹 → 被这一起连带、自己没开事件的对象（源头那条的影响范围写上；见 affected.go）

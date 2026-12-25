@@ -1,11 +1,15 @@
 // atlhyper_master_v2/notifier/pipeline/told_by_other.go
-// 「由别人替它说」（源头、近处的上游、组、集群失联）什么时候成立：替它说的那一条真的发出去过（或正要发），并且那时它已经坏成现在这样。做不到就自己说
+// 「由别人替它说」（源头、近处的上游、组、集群失联）什么时候成立：替它说的那一条真的发出去过（或正要发），并且那时它已经坏成现在这样，
+// 收到那一条的人里有它自己该发到的每一个。做不到就自己说
 package pipeline
 
 import (
 	"time"
 
+	"slices"
+
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
 
@@ -39,10 +43,25 @@ func (p *AlertPipeline) spokenFor(teller *alertState) bool {
 	return told || p.aboutToTell(teller)
 }
 
-// tellsFor teller 这一条能不能替 state 说。没说过、也不是正要说的不能；说过之后 state 才变坏的，两种不能：
+// reaches teller 那一条发到的人里，有没有 state 自己该发到的每一个（按现在的规则）。规则按严重度、来源分接收人时，
+// 源头发给了甲，受影响的该发给乙，乙一条都没收到，不能算说过。state 本来就不会发给谁的，算有
+func (p *AlertPipeline) reaches(teller, state *alertState) bool {
+	if p.current == nil || teller == state {
+		return true
+	}
+	theirs := p.current.route(&teller.alert).Receivers
+	return !slices.ContainsFunc(p.current.route(&state.alert).Deliverable(), func(r *database.NotifyReceiver) bool {
+		return !slices.ContainsFunc(theirs, func(t *database.NotifyReceiver) bool { return t.Enabled && t.ID == r.ID })
+	})
+}
+
+// tellsFor teller 这一条能不能替 state 说。发不到该收到的人的不能（reaches）；没说过、也不是正要说的不能；说过之后 state 才变坏的，两种不能：
 // 隔了 aiops.RootLongBefore 以上（收到的人不知道又坏了一个）；比 teller 那时说的还重（看那一条的人想不到）。
 // state 自己说过的，只看 teller 第一次说的时刻：teller 之后再说几次，它照样接着自己说，不然它的恢复没人说
 func (p *AlertPipeline) tellsFor(teller, state *alertState) bool {
+	if !p.reaches(teller, state) {
+		return false
+	}
 	told, severity, ok := teller.lastTold()
 	if !ok {
 		return p.aboutToTell(teller)

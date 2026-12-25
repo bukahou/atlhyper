@@ -71,7 +71,7 @@ func (p *AlertPipeline) updateHold(state *alertState, current *settings, now tim
 	silencedBy := silence.Match(current.silences, &state.alert, now)
 	suppressedBy := ""
 	switch {
-	case state.alert.Source != alert.SourceHeartbeat && p.clusterOffline(state.alert.ClusterID):
+	case state.alert.Source != alert.SourceHeartbeat && p.clusterOffline(state):
 		suppressedBy = SuppressedByClusterOffline
 	case p.inMaintenance(&state.alert, current, now):
 		suppressedBy = SuppressedByMaintenanceWindow
@@ -89,11 +89,11 @@ func (p *AlertPipeline) updateHold(state *alertState, current *settings, now tim
 	return state.held()
 }
 
-// clusterOffline 该集群的 Agent 离线告警是否正在持续、说过或正要说。它自己说不出去（被维护时段压着、被静默）时不算：
+// clusterOffline 这条告警所在集群的 Agent 离线告警是否正在持续、说过或正要说，并且发得到这条告警该发到的人。它自己说不出去（被维护时段压着、被静默）时不算：
 // 没有人收到「集群失联」，再把别的告警压掉，原来就有的故障也没人通知了
-func (p *AlertPipeline) clusterOffline(clusterID string) bool {
-	heartbeat := p.alerts[alert.HeartbeatFingerprint(clusterID)]
-	return heartbeat != nil && heartbeat.alert.Status == alert.StatusFiring && heartbeat.suppressedBy != SuppressedByMaintenanceWindow && p.spokenFor(heartbeat)
+func (p *AlertPipeline) clusterOffline(state *alertState) bool {
+	heartbeat := p.alerts[alert.HeartbeatFingerprint(state.alert.ClusterID)]
+	return heartbeat != nil && heartbeat.alert.Status == alert.StatusFiring && heartbeat.suppressedBy != SuppressedByMaintenanceWindow && p.spokenFor(heartbeat) && p.reaches(heartbeat, state)
 }
 
 // refreshHolds 每一轮重新判断全部告警的静默与抑制。

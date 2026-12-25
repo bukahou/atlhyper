@@ -218,7 +218,8 @@ func (p *AlertPipeline) loadSettings() (*settings, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &settings{policy: policy, rules: rules, receivers: receivers, silences: silences, windows: p.loadWindows(ctx)}, nil
+	p.current = &settings{policy: policy, rules: rules, receivers: receivers, silences: silences, windows: p.loadWindows(ctx)}
+	return p.current, nil
 }
 
 // sortedFingerprints 全部告警的指纹，按字典序 —— map 的遍历顺序不固定，处理顺序要稳定
