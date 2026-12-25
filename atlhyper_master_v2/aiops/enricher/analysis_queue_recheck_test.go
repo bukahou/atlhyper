@@ -98,7 +98,7 @@ func TestQueuedInvestigation_RecheckedWhenItsTurnComes(t *testing.T) {
 		change func(f *queueFixture)
 		reason string
 	}{
-		"没变": {func(*queueFixture) {}, ""},
+		"没变":   {func(*queueFixture) {}, ""},
 		"改成只看": {func(f *queueFixture) { f.gate.watchOnly.Store(true) }, aiops.InvestigationSkipQueueAutoOff},
 		"改成手动": {func(f *queueFixture) { putBudget(f.t, f.db, analysisAuto("medium", "manual")) }, aiops.InvestigationSkipQueueNotDue},
 		"过了定时窗口": {func(f *queueFixture) {
@@ -106,8 +106,8 @@ func TestQueuedInvestigation_RecheckedWhenItsTurnComes(t *testing.T) {
 			b.ScheduleStartTime, b.ScheduleEndTime = outside()
 			putBudget(f.t, f.db, b)
 		}, aiops.InvestigationSkipQueueNotDue},
-		"自动触发关了": {func(f *queueFixture) { putBudget(f.t, f.db, analysisAuto("off", "auto")) }, aiops.InvestigationSkipQueueNotDue},
-		"额度用完": {func(f *queueFixture) { f.svc.exhausted.Store(true) }, aiops.InvestigationSkipBudget},
+		"自动触发关了":  {func(f *queueFixture) { putBudget(f.t, f.db, analysisAuto("off", "auto")) }, aiops.InvestigationSkipQueueNotDue},
+		"额度用完":    {func(f *queueFixture) { f.svc.exhausted.Store(true) }, aiops.InvestigationSkipBudget},
 		"很快自己恢复了": {func(f *queueFixture) { f.details[f.id] = holdDetail(f.id, true, 90) }, aiops.InvestigationSkipQuickRecovery},
 		"事件关闭": {func(f *queueFixture) {
 			if err := f.db.AIOpsIncident.Resolve(context.Background(), f.id, time.Now().UTC(), aiops.CloseReasonRecovered); err != nil {

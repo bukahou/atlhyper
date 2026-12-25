@@ -98,4 +98,3 @@ func TestResume_QueuedForLongStillInvestigated(t *testing.T) {
 		t.Errorf("已恢复的、开立太久的不查：%d 次", n)
 	}
 }
-

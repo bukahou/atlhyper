@@ -69,8 +69,8 @@ func TestActualRecoveryOf(t *testing.T) {
 		d      *IncidentDetail
 		reason string
 	}{
-		"服务没有就绪状态":     {detail("shop/service/web", StateRecovery, 23*60), RecoveryUnknownNoReadyState},
-		"入口没有就绪状态":     {detail("shop/ingress/web", StateStable, 23*60), RecoveryUnknownNoReadyState},
+		"服务没有就绪状态":    {detail("shop/service/web", StateRecovery, 23*60), RecoveryUnknownNoReadyState},
+		"入口没有就绪状态":    {detail("shop/ingress/web", StateStable, 23*60), RecoveryUnknownNoReadyState},
 		"工作负载没看到重新就绪": {detail("shop/deployment/web", StateRecovery, 23*60), RecoveryUnknownNotObserved},
 	} {
 		if got := ActualRecoveryOf(c.d, snapWith(), nil, now); got == nil || got.At != nil || got.UnknownReason != c.reason || got.RiskFellAt == nil || !got.RiskFellAt.Equal(fell) {
