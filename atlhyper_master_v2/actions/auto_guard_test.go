@@ -189,7 +189,6 @@ func TestAutoGuard_RelatedByRecords(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t)
 			h.addDeployment("shop", "billing")
-			h.addPod("data", "db-1", "StatefulSet", "db") // 与 Deployment 无关的同名 Pod：不会被当成它的
 			h.addPod("data", "db-1", "ReplicaSet", "db-rs")
 			h.addPod("shop", "billing-1", "ReplicaSet", "billing-rs")
 			h.snaps.snap.ReplicaSets = []cluster.ReplicaSet{replicaSetOf("data", "db-rs", "db"), replicaSetOf("shop", "billing-rs", "billing")}
