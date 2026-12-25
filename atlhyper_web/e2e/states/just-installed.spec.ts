@@ -34,7 +34,7 @@ test("事件与首页简报：不说最近 7 天没有事件、不说一切正�
   await expect(page.getByText(t.ui.incidentList.calmPlain, { exact: true })).toHaveCount(0);
 
   const brief = insightsData["GET /api/v2/overview/brief"]!;
-  backend.on("GET /api/v2/overview/brief", { ...brief, state: "calm", pill: "learning", tone: "ok", incidentId: null, since: null, title: { code: "brief.calm_learning", params: { at } }, body: [{ code: "brief.quiet_since", params: { at } }] });
+  backend.on("GET /api/v2/overview/brief", { ...brief, state: "calm", pill: "learning", tone: "ok", incidentId: null, lead: null, since: null, title: { code: "brief.calm_learning", params: { at } }, body: [{ code: "brief.quiet_since", params: { at } }] });
   await app.open(paths.home());
   await expect(page.getByText(t.ui.home.pill.learning, { exact: true })).toBeVisible();
   await expect(page.getByText(t.ui.home.pill.calmNoSince, { exact: true })).toHaveCount(0);

@@ -1,0 +1,76 @@
+/** 总览出事时：谁坏成什么样、为什么、怎么办、怎么传开的，与同时还有的几件 */
+import { existsSync } from "node:fs";
+import { insightsData } from "./data/insights";
+import { activeIncident, resolvedIncidents } from "./data/incidents";
+import { paths } from "../src/ui/paths";
+import { expect, test } from "./support/test";
+
+const brief = insightsData["GET /api/v2/overview/brief"];
+const SHOTS = process.env.HOME_SHOTS ?? "";
+const shoot = async (page: import("@playwright/test").Page, name: string) => {
+  if (SHOTS && existsSync(SHOTS)) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+};
+const noSideways = (page: import("@playwright/test").Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+test("标题写坏成什么样，数标红；为什么、怎么办、怎么传开的都在第一块里", async ({ page, app, t }) => {
+  await app.open(paths.home());
+  const hero = page.locator(".g-now");
+  await expect(hero.getByRole("heading", { level: 1 })).toContainText("checkout");
+  await expect(hero.locator("h1 em")).not.toBeEmpty();
+  await expect(hero.getByText(activeIncident.cause!.statement)).toBeVisible();
+  await expect(hero.getByText(t.ui.glance.todo.planWaiting)).toBeVisible();
+  await expect(hero.getByRole("list", { name: t.ui.glance.spread.title }).getByRole("listitem").first()).toBeVisible();
+  await expect(hero.getByRole("link", { name: t.ui.home.now.see })).toHaveAttribute("href", paths.incident("inc-1001"));
+  await expect(page.getByText(t.ui.home.now.affected)).toBeVisible();
+  await shoot(page, "总览-出事时");
+});
+
+test("同时有几件：说一件，其余各一句，没列出来的写还有几件", async ({ page, app, backend, t }) => {
+  backend.on("GET /api/v2/overview/brief", { ...brief, others: resolvedIncidents.slice(0, 2), othersMore: 3 });
+  await app.open(paths.home());
+  const hero = page.locator(".g-now");
+  await expect(hero.getByText(t.ui.home.now.others.replace("{n}", "5"))).toBeVisible();
+  await expect(hero.getByRole("link", { name: "orders-db" })).toHaveAttribute("href", paths.incident("inc-0982"));
+  await expect(hero.getByRole("link", { name: t.ui.home.now.othersMore.replace("{n}", "3") })).toHaveAttribute("href", paths.incidents());
+  await shoot(page, "总览-同时几件");
+});
+
+test("正在好转：不说正在出事", async ({ page, app, backend, t }) => {
+  backend.on("GET /api/v2/overview/brief", { ...brief, pill: "clearing", tone: "warn", body: [{ code: "brief.incident_clearing", params: { remainingSeconds: 120 } }] });
+  await app.open(paths.home());
+  const hero = page.locator(".g-now");
+  await expect(hero.getByText(t.ui.home.now.pill.clearing.split(" · ")[0])).toBeVisible();
+  await expect(hero.getByText(t.ui.home.now.pill.liveNoSince)).toHaveCount(0);
+});
+
+test("读不到这一起的详情：标题退回只写谁，写明哪一部分没读到", async ({ page, app, backend, t }) => {
+  backend.on("GET /api/v2/overview/brief", { ...brief, lead: null, unavailable: ["incident_detail"] });
+  await app.open(paths.home());
+  await expect(page.locator(".g-now h1")).toHaveText(t.ui.insight.codes["brief.incident_plain"].replace("{subject}", "checkout"));
+  await expect(page.locator(".g-now").getByText(t.ui.home.parts.incident_detail)).toBeVisible();
+});
+
+test.describe("访客", () => {
+  test.use({ viewer: "guest" });
+  test("结构与数照给，原因与建议的文字不给", async ({ page, app, backend }) => {
+    const hidden = { ...activeIncident, cause: { state: "found" as const, statement: "", gap: "" } };
+    backend.on("GET /api/v2/overview/brief", { ...brief, lead: { incident: hidden, advice: "", earlierAt: null } });
+    await app.open(paths.home());
+    const hero = page.locator(".g-now");
+    await expect(hero.locator("h1 em")).not.toBeEmpty();
+    await expect(hero.locator(".g-qa dt")).toHaveCount(1);
+    await expect(hero.locator(".g-qa small")).toHaveCount(1);
+    await shoot(page, "总览-访客");
+  });
+});
+
+test.describe("手机", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test("不横着滚", async ({ page, app }) => {
+    await app.open(paths.home());
+    await expect(page.locator(".g-now h1")).toBeVisible();
+    await expect(page.locator(".g-path li").first()).toBeVisible();
+    expect(await noSideways(page)).toBe(true);
+    await shoot(page, "总览-出事时-手机");
+  });
+});

@@ -6,10 +6,12 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -47,9 +49,13 @@ func TestOverviewBrief_ViewerZone(t *testing.T) {
 func TestOverviewBrief_Responses(t *testing.T) {
 	since, id, v := "2026-11-30T05:20:00Z", "inc-1", 1.24
 	phrase := model.NewPhrase(insight.CodeKPISteady, nil)
+	row := func(id string) model.IncidentRow {
+		return model.IncidentRow{Incident: &aiops.Incident{ID: id, State: aiops.StateIncident, Severity: "high", SubjectName: "checkout", SubjectType: "service", RiskBasis: "engine", Source: "condition", StartedAt: time.Now(), CreatedAt: time.Now(),
+			OwnerStatus: "claimed", ConditionID: "c-1", ConditionName: "支付失败太多", Owner: &aiops.IncidentOwner{Name: "alice"}, Impacted: []aiops.IncidentLinkRef{}}, Cause: &model.IncidentCause{State: model.InvestigationStateFound}}
+	}
 	full := &model.OverviewBrief{State: model.BriefStateIncident, Pill: model.BriefPillIncident, Since: &since, GeneratedAt: "2026-11-30T05:32:00Z", Basis: []string{"metrics"},
 		Tone: model.ToneCrit, Title: model.NewPhrase(insight.CodeBriefIncidentPlain, map[string]any{"subject": "checkout"}), Body: []model.Phrase{phrase},
-		IncidentID: &id, Suggestions: []model.Phrase{model.NewPhrase(insight.CodeAskHowToFix, nil)}, Minutes: []string{"2026-11-30T05:31:00Z", "2026-11-30T05:32:00Z"},
+		IncidentID: &id, Lead: &model.BriefLead{Incident: row(id), Advice: "关掉测试接口"}, Others: []model.IncidentRow{row("inc-2")}, Suggestions: []model.Phrase{model.NewPhrase(insight.CodeAskHowToFix, nil)}, Minutes: []string{"2026-11-30T05:31:00Z", "2026-11-30T05:32:00Z"},
 		KPIs: []model.BriefKPI{{Key: "rps", Value: &v, Unit: "rps", Tone: model.ToneOK, Note: phrase, Series: []*float64{&v, nil}}}, Unavailable: []string{model.BriefPartRisk},
 		Anomalies: &model.BriefAnomalies{Items: []model.BriefEntity{{Type: "ingress", Namespace: "shop", Name: "web-80", Host: "shop.example.com"}}, More: 2}}
 	for name, c := range map[string]struct {
@@ -68,7 +74,11 @@ func TestOverviewBrief_Responses(t *testing.T) {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
 		}
 		if name == "成功" {
-			contract.AssertResponse(t, http.MethodGet, "/api/v2/overview/brief", http.StatusOK, rec.Body.Bytes())
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/overview/brief", http.StatusOK, rec.Body.Bytes(), "lead.incident.*", "others[].*") // 事件一行的各项在事件列表的接口里核对
+			// 没登录的人：处理人、告警条件的名字都不给（与事件列表同一套）
+			if body := rec.Body.String(); strings.Contains(body, "alice") || strings.Contains(body, "支付失败太多") {
+				t.Errorf("没有权限也看到了处理人或条件名：%s", body)
+			}
 		}
 	}
 }
