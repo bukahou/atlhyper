@@ -25,10 +25,51 @@ type RepeatedObject struct {
 	Repeat     IncidentRepeat
 }
 
+// signalMatters 以前的事件只记了信号、没分出种类：这几类信号说的就是后来分出来的那一种
+var signalMatters = map[string]string{SignalAPMLatency: WhatSlow, SignalAPMErrors: WhatFailing, SignalLogErrors: WhatErrorLogs}
+
+// Matter 是哪一种事：种类，「其余」里各类信号是各的事；没有记下为空串
+func (w *IncidentWhat) Matter() string {
+	switch {
+	case w == nil:
+		return ""
+	case w.Kind != WhatSignal:
+		return w.Kind
+	case signalMatters[w.Signal] != "":
+		return signalMatters[w.Signal]
+	}
+	return w.Kind + "/" + w.Signal
+}
+
+// sameObject 各起说的是哪一个对象。以前的服务事件不带环境：同一个服务只见过一个环境时算那一个的；
+// 见过几个环境时说不清是哪一个的，各算各的
+func sameObject(list []*Incident) func(*Incident) string {
+	envs := map[string]map[string]bool{}
+	service := func(inc *Incident) (whole, env string, ok bool) {
+		id, ok := ParseServiceKey(inc.Subject)
+		return inc.ClusterID + "/" + id.Namespace + "/" + id.Name, id.Env, ok
+	}
+	for _, inc := range list {
+		if whole, env, ok := service(inc); ok && env != "" {
+			if envs[whole] == nil {
+				envs[whole] = map[string]bool{}
+			}
+			envs[whole][env] = true
+		}
+	}
+	return func(inc *Incident) string {
+		if whole, _, ok := service(inc); ok && len(envs[whole]) <= 1 {
+			return "service " + whole
+		}
+		return inc.ClusterID + " " + inc.Subject
+	}
+}
+
 // RepeatedOf 从一段时间里的各起挑出反复出现的：同一个对象的同一种事够 rule.Min 次，且最近 rule.Again 里又出过；
 // 一个对象的一种事一行，最近出过的在前。计划内的不算
 func RepeatedOf(list []*Incident, rule RepeatRule, now time.Time) []RepeatedObject {
-	type matter struct{ cluster, subject, kind, signal string }
+	type matter struct{ object, kind string }
+	object := sameObject(list)
 	sorted := slices.Clone(list)
 	slices.SortStableFunc(sorted, func(a, b *Incident) int { return b.StartedAt.Compare(a.StartedAt) })
 	var order []matter
@@ -38,13 +79,7 @@ func RepeatedOf(list []*Incident, rule RepeatRule, now time.Time) []RepeatedObje
 		if inc.IsExpected() {
 			continue
 		}
-		key := matter{cluster: inc.ClusterID, subject: inc.Subject}
-		if w := inc.What; w != nil {
-			key.kind = w.Kind
-			if w.Kind == WhatSignal { // 「其余」里各类信号是各的事
-				key.signal = w.Signal
-			}
-		}
+		key := matter{object: object(inc), kind: inc.What.Matter()}
 		row := rows[key]
 		if row == nil {
 			row = &RepeatedObject{IncidentID: inc.ID}

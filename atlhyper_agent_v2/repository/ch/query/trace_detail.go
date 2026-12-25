@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -105,7 +106,7 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 	}
 
 	if len(spans) == 0 {
-		return nil, fmt.Errorf("trace not found: %s", traceID)
+		return nil, fmt.Errorf("%w: %s", repository.ErrTraceNotFound, traceID)
 	}
 
 	apm.AttachPeerServices(spans)

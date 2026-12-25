@@ -95,6 +95,7 @@ var queryFailureMessage = map[string]string{
 	command.CodeUnavailable:   "暂时连不上数据源，请稍后重试",
 	command.CodeRejected:      "Agent 拒绝执行这次查询",
 	command.CodeForbidden:     "Agent 的服务账号没有这项操作的 K8s 权限",
+	command.CodeNotFound:      "要查的对象不存在",
 	command.CodeFailed:        "查询失败",
 }
 

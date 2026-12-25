@@ -273,12 +273,12 @@ type ServiceCall struct {
 	AvgMs     float64 `json:"avgMs"`
 	ErrorPct  float64 `json:"errorPct"`
 	P95Ms     float64 `json:"p95Ms"`
+	MaxMs     float64 `json:"-"` // 最慢的一次，只给 AI 的服务详情用（不进页面接口）；没有这个数时为 0
 	// TimeSharePct 只有 callees 有意义：它处理请求的时间里花在这个下游上的占比（0–100）
 	TimeSharePct float64 `json:"timeSharePct"`
 	// Basis 上面几个数按谁的记录算：CallBasisCaller（调用方记的出站段）/ CallBasisCallee（只有被调方记的，调用失败可能漏算）
 	Basis string `json:"basis"`
-	// CalleeCalls 被调方自己记到的这条调用的次数（Basis 为 caller、被调方有链路数据时才有；被调方一次都没记到时为 0）；
-	// 没有可对照的记录时为 null
+	// CalleeCalls 被调方自己记到的这条调用的次数（Basis 为 caller、被调方有链路数据时才有；被调方一次都没记到时为 0）；没有可对照的记录时为 null
 	CalleeCalls *int64 `json:"calleeCalls"`
 	// CalleeErrorPct / CalleeP95Ms 被调方自己记的错误率与 P95；CalleeCalls 为 null 或 0 时为 null
 	CalleeErrorPct *float64 `json:"calleeErrorPct"`

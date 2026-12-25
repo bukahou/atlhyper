@@ -10,6 +10,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
+	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/model_v3/command"
 )
 
@@ -25,6 +26,7 @@ func TestResultCode(t *testing.T) {
 		{"参数不合法", fmt.Errorf("decode: %w", errInvalidParams), command.CodeInvalidParams},
 		{"超时", context.DeadlineExceeded, command.CodeTimeout},
 		{"连不上", syscall.ECONNREFUSED, command.CodeUnavailable},
+		{"没有这条链路", fmt.Errorf("%w: abc", repository.ErrTraceNotFound), command.CodeNotFound},
 		{"其他", errors.New("boom"), command.CodeFailed},
 	}
 	for _, c := range cases {

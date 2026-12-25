@@ -50,3 +50,27 @@ func TestRepeatedOf(t *testing.T) {
 		t.Errorf("最近又坏过就算，不看是哪天开始的：%+v", got)
 	}
 }
+
+// 以前的事件对象不带环境、「变慢」只记成延迟信号：与现在的写法是同一个对象的同一种事。同名的服务有几个环境时各算各的
+func TestRepeatedOf_OldAndNewShapes(t *testing.T) {
+	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	rule := RepeatRule{Min: 3, Again: 7 * 24 * time.Hour}
+	at := func(id, subject string, what *IncidentWhat, daysAgo int) *Incident {
+		start := now.Add(-time.Duration(daysAgo) * 24 * time.Hour)
+		return &Incident{ID: id, Subject: subject, StartedAt: start, What: what, IncidentEpisodes: IncidentEpisodes{LastActiveAt: start}}
+	}
+	slow, slowOld := &IncidentWhat{Kind: WhatSlow, Signal: SignalAPMLatency}, &IncidentWhat{Kind: WhatSignal, Signal: SignalAPMLatency}
+	list := []*Incident{
+		at("u4", "shop/service/user@prod", slow, 0), at("u3", "shop/service/user@prod", slow, 1), at("u2", "shop/service/user", slowOld, 15), at("u1", "shop/service/user", slowOld, 16),
+		at("g3", "shop/service/gateway@dev", slow, 1), at("g2", "shop/service/gateway@prod", slow, 2), at("g1", "shop/service/gateway@prod", slow, 3),
+	}
+	got := RepeatedOf(list, rule, now)
+	if len(got) != 1 || got[0].IncidentID != "u4" || got[0].Repeat.Times != 4 {
+		t.Errorf("%+v", got)
+	}
+	for old, want := range map[string]string{SignalAPMLatency: WhatSlow, SignalAPMErrors: WhatFailing, SignalLogErrors: WhatErrorLogs, SignalRuntime: WhatSignal + "/" + SignalRuntime} {
+		if m := (&IncidentWhat{Kind: WhatSignal, Signal: old}).Matter(); m != want {
+			t.Errorf("%s 是哪一种事：%q，应为 %q", old, m, want)
+		}
+	}
+}

@@ -16,17 +16,12 @@ func SlowPathOf(spans []Span) SlowPath {
 	if len(spans) == 0 {
 		return out
 	}
-	children, at := map[string][]Span{}, map[string]int{}
-	for i, s := range spans {
-		at[s.SpanId] = i
-		if s.ParentSpanId != "" && s.ParentSpanId != s.SpanId {
-			children[s.ParentSpanId] = append(children[s.ParentSpanId], s)
-		}
-	}
-	own := make([]float64, len(spans))
+	at := map[string]int{}
+	own := OwnDurations(spans)
 	slowest := 0
 	for i, s := range spans {
-		if own[i] = s.DurationMs - coveredMs(s, children[s.SpanId]); own[i] > own[slowest] {
+		at[s.SpanId] = i
+		if own[i] > own[slowest] {
 			slowest = i
 		}
 	}

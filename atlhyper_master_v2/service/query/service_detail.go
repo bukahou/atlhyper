@@ -234,7 +234,7 @@ func serviceCalls(g *callgraph.Graph, id string) (callers, callees []model.Servi
 
 // serviceCallOf 合成的一条调用边写成调用表的一行（另一头是 namespace/name）：数按 Basis 那一方的，被调方自己记的另给
 func serviceCallOf(e callgraph.Edge, namespace, name, kind string) model.ServiceCall {
-	c := model.ServiceCall{Name: name, Namespace: namespace, Type: kind, RPS: e.RPS, AvgMs: e.AvgMs, ErrorPct: round2(e.ErrorRate * 100), P95Ms: e.P95Ms,
+	c := model.ServiceCall{Name: name, Namespace: namespace, Type: kind, RPS: e.RPS, AvgMs: e.AvgMs, ErrorPct: round2(e.ErrorRate * 100), P95Ms: e.P95Ms, MaxMs: e.MaxMs,
 		TimeSharePct: e.TimeSharePct, Basis: e.Basis, Mismatch: e.Mismatch}
 	if e.Callee != nil {
 		calls := e.Callee.Calls

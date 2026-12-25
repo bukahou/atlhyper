@@ -43,9 +43,15 @@ func findingsWithOpen(t *testing.T, open ...string) string {
 // previousOpenContext 当前事件 inc-now（主体 shop/ingress/gateway，开始于 now），同一主体的历史事件 history、报告 reports
 func previousOpenContext(t *testing.T, history []*database.AIOpsIncident, reports map[string][]*database.AIReport) (*prompts.IncidentPromptContext, *previousReports) {
 	t.Helper()
+	return previousContextOf(t, "", history, reports)
+}
+
+// previousContextOf 同上，happened 是当前事件记下的「出了什么事」
+func previousContextOf(t *testing.T, happened string, history []*database.AIOpsIncident, reports map[string][]*database.AIReport) (*prompts.IncidentPromptContext, *previousReports) {
+	t.Helper()
 	now := time.Date(2026, 12, 18, 3, 0, 0, 0, time.UTC)
 	inc := &database.AIOpsIncident{ID: "inc-now", ClusterID: "cluster-a", State: "warning", Severity: "medium", StartedAt: now,
-		Subject: "shop/ingress/gateway", RootCause: "shop/ingress/gateway", Source: database.IncidentSourceDetector}
+		Subject: "shop/ingress/gateway", RootCause: "shop/ingress/gateway", Source: database.IncidentSourceDetector, HappenedJSON: happened}
 	repo := &mockIncidentRepo{incident: inc, byEntity: history,
 		entities: []*database.AIOpsIncidentEntity{{IncidentID: inc.ID, EntityKey: inc.Subject, Role: "root_cause"}}}
 	rr := &previousReports{byIncident: reports}
@@ -74,7 +80,7 @@ func TestPreviousOpen_CarriedIntoNextInvestigation(t *testing.T) {
 	pc, _ := previousOpenContext(t, []*database.AIOpsIncident{closedIncident("inc-prev", prevStart)}, map[string][]*database.AIReport{
 		"inc-prev": {analysisReport(findingsWithOpen(t, "是网关回的 404 还是应用回的", "新版本那个端口有没有这个路径", "网关路由是不是还没同步", "第四条"), prevStart.Add(5*time.Minute))},
 	})
-	got := pc.PreviousOpen
+	got := pc.Previous
 	for _, want := range []string{"inc-prev", "2026-12-17T03:00:00", "上一次", "是网关回的 404 还是应用回的", "缺第 1 样数据", "网关路由是不是还没同步", "共 4 条"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)
@@ -115,8 +121,8 @@ func TestPreviousOpen_AbsentWithoutPrevious(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pc, _ := previousOpenContext(t, tc.history, tc.reports)
-			if pc.PreviousOpen != "" || strings.Contains(prompts.BuildBackgroundPrompt(pc).User, "上一次没查清") {
-				t.Errorf("不该有这一节：%q", pc.PreviousOpen)
+			if pc.Previous != "" || strings.Contains(prompts.BuildBackgroundPrompt(pc).User, "上一次没查清") {
+				t.Errorf("不该有这一节：%q", pc.Previous)
 			}
 		})
 	}
@@ -132,10 +138,71 @@ func TestPreviousOpen_SkipsIncidentWithoutInvestigation(t *testing.T) {
 		"inc-1": {analysisReport(findingsWithOpen(t, "最早那一次的"), base)},
 		"inc-2": {analysisReport(findingsWithOpen(t, "第二次留下的"), base.Add(24*time.Hour))},
 	})
-	if !strings.Contains(pc.PreviousOpen, "inc-2") || !strings.Contains(pc.PreviousOpen, "第二次留下的") || strings.Contains(pc.PreviousOpen, "最早那一次的") {
-		t.Errorf("应取最近一起有调查的：\n%s", pc.PreviousOpen)
+	if !strings.Contains(pc.Previous, "inc-2") || !strings.Contains(pc.Previous, "第二次留下的") || strings.Contains(pc.Previous, "最早那一次的") {
+		t.Errorf("应取最近一起有调查的：\n%s", pc.Previous)
 	}
 	if strings.Join(rr.asked, ",") != "inc-3,inc-2" {
 		t.Errorf("从近到远找，找到就停：%v", rr.asked)
+	}
+}
+
+// probeKind 从外面打不开（自带检测）的事件记下的那一份；slowKind 是另一种事
+const (
+	probeKind = `{"latest":{"at":"2026-12-17T03:00:00Z","detector":{"key":"probe_unreachable","target":"shop.example.com"}},"worst":{"at":"2026-12-17T03:00:00Z","detector":{"key":"probe_unreachable","target":"shop.example.com"}}}`
+	slowKind  = `{"latest":{"at":"2026-12-17T03:00:00Z","detector":{"key":"cert_expiring","target":"shop.example.com"}},"worst":{"at":"2026-12-17T03:00:00Z","detector":{"key":"cert_expiring","target":"shop.example.com"}}}`
+)
+
+func stuckReport(t *testing.T, gap string, at time.Time) *database.AIReport {
+	t.Helper()
+	causes := &model.InvestigationCauses{Direct: model.InvestigationCause{Statement: "发布后入口回 404", Confidence: 0.9},
+		Root: model.InvestigationCause{Statement: "", Confidence: 0.2}, Gap: gap}
+	causes.MarkClear()
+	out, err := json.Marshal(model.InvestigationFindings{Summary: "s", Causes: causes,
+		Confirmed: []model.InvestigationPoint{{Statement: "发布在打不开之前 40 秒"}},
+		RuledOut:  []model.InvestigationPoint{{Statement: "不是证书"}, {Statement: "不是节点"}, {Statement: "不是网关重启"}, {Statement: "第四条排除"}},
+		Open:      []model.InvestigationPoint{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return analysisReport(string(out), at)
+}
+
+// 发布后入口回 404 反复查、反复卡在同一处：带上次的结论、还差什么、证实与排除过的，写明查过几次、几次没查清，
+// 并要求先补上次缺的、补不上写「和上次一样」；上次没有列「还不确定」也带
+func TestPrevious_SameMatterCarriesGap(t *testing.T) {
+	base := time.Date(2026, 12, 14, 3, 0, 0, 0, time.UTC)
+	kinds := []string{probeKind, slowKind, probeKind, probeKind}
+	history, reports := []*database.AIOpsIncident{}, map[string][]*database.AIReport{}
+	for i, kind := range kinds {
+		at := base.Add(time.Duration(i) * 24 * time.Hour)
+		h := closedIncident(fmt.Sprintf("inc-%d", i), at)
+		h.HappenedJSON = kind
+		history = append(history, h)
+		reports[h.ID] = []*database.AIReport{stuckReport(t, fmt.Sprintf("第 %d 次：没读到新版本那个端口有没有这个路径", i), at.Add(5*time.Minute))}
+	}
+	reports["inc-3"] = nil // 最近那起归在一组里、没有自己的调查：用代表那一起的
+	history[3].CoGroupID = "inc-head"
+	reports["inc-head"] = []*database.AIReport{stuckReport(t, "代表那一起：没读到路由的状态", base.Add(72*time.Hour))}
+
+	pc, _ := previousContextOf(t, probeKind, history, reports)
+	for _, want := range []string{"同一对象的同一种事，以前最近几起里查过 3 次，其中 3 次没查清根本原因", "inc-3", "发布后入口回 404", "直接原因 90%，根本原因 20%",
+		"那次还差：代表那一起：没读到路由的状态", "发布在打不开之前 40 秒", "不是网关重启", "共 4 条，列出前 3 条"} {
+		if !strings.Contains(pc.Previous, want) {
+			t.Errorf("缺「%s」：\n%s", want, pc.Previous)
+		}
+	}
+	if strings.Contains(pc.Previous, "第四条排除") {
+		t.Errorf("裁掉的不写：\n%s", pc.Previous)
+	}
+	user := prompts.BuildAnalysisUserPrompt(pc)
+	for _, want := range []string{"## 同一件事上一次查到哪了", "不当成这一次的原因", "先补它缺的", "和上次一样，还差"} {
+		if !strings.Contains(user, want) {
+			t.Errorf("深度分析的消息里缺「%s」", want)
+		}
+	}
+
+	// 同一对象、但不是同一种事：不带结论（上一次没有「还不确定」时整节不出现）
+	if pc, _ := previousContextOf(t, slowKind, history[2:], reports); pc.Previous != "" || pc.PreviousRepeats {
+		t.Errorf("不是同一种事不带结论：\n%s", pc.Previous)
 	}
 }

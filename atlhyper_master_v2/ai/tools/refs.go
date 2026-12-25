@@ -34,11 +34,6 @@ type ProposedPlanChecker interface {
 	HasProposed(ctx context.Context, clusterID, incidentID string) (bool, error)
 }
 
-// PodSeriesReader Pod 的资源曲线（podmetrics 满足）
-type PodSeriesReader interface {
-	PodSeries(ctx context.Context, clusterID, namespace, pod, metric string, w podmetrics.Window) (*model.PodSeriesView, error)
-}
-
 // RefResolver 回答结束时把引用过的对象取成「现在的值 + 最近的曲线」，并按规则给「你还可以」的按钮。
 // 数据多来自内存里的快照与库；Pod 的内存曲线经 Agent 取（取不到时卡片退回状态与重启次数）。
 // 看不到某类数据的人不列那一类（与网关上同一份数据的权限一致）
