@@ -129,6 +129,7 @@ var chinese = Copy{
 		WorseEarlier: "变差之前的几小时 {v}",
 		WorseSep:     "，",
 		WorseLasting: "{worse}；已经 {span}，还没好",
+		AsOfThen:     "{what}（{at} UTC 时的情况）",
 
 		MemoryKillAtLimit: "容器 {container} 内存到了上限 {limit}，{at} UTC 被系统终止{pods}；{now}。先看它的内存曲线：一路涨上去的多半是漏，突然冲高的看那一刻在处理什么",
 		MemoryKillNoLimit: "容器 {container} 没设内存上限，节点的内存不够了，{at} UTC 被系统终止{pods}；{now}。先看它的内存曲线：一路涨上去的多半是漏，突然冲高的看那一刻在处理什么",

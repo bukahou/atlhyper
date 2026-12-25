@@ -64,6 +64,7 @@ type SummaryCopy struct {
 	WorseEarlier string            // {v}
 	WorseSep     string
 	WorseLasting string // {worse} {span}
+	AsOfThen     string // {what} {at}：隔了一阵子才说的，里面的数是那时候的
 
 	// 内存撑满
 	MemoryKillAtLimit string // {container} {limit} {at} {pods} {now}

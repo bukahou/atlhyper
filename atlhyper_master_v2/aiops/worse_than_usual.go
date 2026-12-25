@@ -121,7 +121,15 @@ func (u *WorseThanUsual) WordsIn(c *wording.Copy) string {
 	return wording.Fill(t.WorseThan, "now", wording.Fill(t.WorseNow[unit], "v", u.number(*u.Now)), "usual", strings.Join(usual, t.WorseSep))
 }
 
-// LastingWordsIn 几个数，与到 at 为止有多久了
-func (u *WorseThanUsual) LastingWordsIn(c *wording.Copy, at time.Time) string {
-	return wording.Fill(c.Summary.WorseLasting, "worse", u.WordsIn(c), "span", spanWords(c, at.Sub(u.Since)))
+// LastingWordsIn 几个数，与到 at 为止有多久了；numbersAt 非零时写明几个数是那时候的
+func (u *WorseThanUsual) LastingWordsIn(c *wording.Copy, at, numbersAt time.Time) string {
+	return wording.Fill(c.Summary.WorseLasting, "worse", AsOfThen(c, u.WordsIn(c), numbersAt), "span", spanWords(c, at.Sub(u.Since)))
+}
+
+// AsOfThen 一句话后面写明说的是什么时候的情况；numbersAt 为零值时原样
+func AsOfThen(c *wording.Copy, what string, numbersAt time.Time) string {
+	if numbersAt.IsZero() {
+		return what
+	}
+	return wording.Fill(c.Summary.AsOfThen, "what", what, "at", numbersAt.UTC().Format("01-02 15:04"))
 }

@@ -58,3 +58,34 @@ func TestSayProblemOf(t *testing.T) {
 		t.Errorf("恢复那一句不该换: %s", cleared.Summary)
 	}
 }
+
+// 重复提醒：已经多久按发的那一刻写，几个数写明是什么时候的；刚说的不加；发布卡住的同一个写法；已结束的不动
+func TestAsOf(t *testing.T) {
+	at, now := time.Date(2026, 12, 24, 3, 37, 0, 0, time.UTC), 480.0
+	worse := Alert{Status: StatusFiring}
+	worse.Say(SummaryFacts{Code: SummaryEscalated, At: at, Problem: &aiops.IncidentProblem{Signal: aiops.SignalAPMLatency, Reason: aiops.ReasonAboveUsual,
+		Usual: &aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: &now, SameTime: &now, Days: 7, Since: at.Add(-7 * time.Minute)}}})
+	stuck := Alert{Status: StatusFiring}
+	stuck.Say(SummaryFacts{Code: SummaryReoccurring, Count: 2, Inner: &SummaryFacts{Code: SummaryEscalated, At: at, Problem: &aiops.IncidentProblem{Signal: aiops.SignalRolloutStuck,
+		Rollout: &aiops.StuckRollout{Since: at.Add(-10 * time.Minute), Desired: 2}}}})
+	for _, lang := range wording.Languages() {
+		c := wording.Of(lang)
+		for name, a := range map[string]Alert{"变差": worse, "发布卡住": stuck} {
+			first := a.SummaryText(c)
+			soon, later := a.AsOf(at.Add(5*time.Minute)), a.AsOf(at.Add(20*time.Hour))
+			if got := soon.SummaryText(c); got != first {
+				t.Errorf("%s·%s 刚说的不变：%s", name, lang, got)
+			}
+			if got := later.SummaryText(c); !strings.Contains(got, "20") || !strings.Contains(got, "12-24 03:37") || got == first {
+				t.Errorf("%s·%s 二十小时后：%s", name, lang, got)
+			}
+			if a.SummaryText(c) != first {
+				t.Errorf("%s·%s 原来的不该改", name, lang)
+			}
+		}
+	}
+	worse.Status = StatusResolved
+	if got := worse.AsOf(at.Add(20 * time.Hour)); got.SummaryText(wording.Of(wording.Default)) != worse.SummaryText(wording.Of(wording.Default)) {
+		t.Error("已结束的不动")
+	}
+}

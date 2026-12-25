@@ -61,6 +61,31 @@ type SummaryFacts struct {
 	Group      *GroupFacts                  `json:"group,omitempty"`
 	Raw        string                       `json:"raw,omitempty"`
 	Inner      *SummaryFacts                `json:"inner,omitempty"`
+
+	numbersAt time.Time // 里面的数是什么时候的；零值 = 就是 At 那一刻的（见 AsOf）
+}
+
+// staleAfter 数隔了这么久才说出去，就写明是什么时候的。一条变化从发生到发出去，正常最多隔一个分组间隔（出厂 5 分钟）
+const staleAfter = 10 * time.Minute
+
+// AsOf 在 now 这一刻说出去的样子：「已经多久」算到这一刻；里面的数是早先的，写明是什么时候的。已结束的不动
+func (a Alert) AsOf(now time.Time) Alert {
+	if a.Status != StatusResolved {
+		a.SummaryFacts = a.SummaryFacts.asOf(now)
+	}
+	return a
+}
+
+func (f *SummaryFacts) asOf(now time.Time) *SummaryFacts {
+	if f == nil || f.Inner == nil && (f.At.IsZero() || now.Sub(f.At) < staleAfter) {
+		return f
+	}
+	said := *f
+	said.Inner = f.Inner.asOf(now)
+	if !f.At.IsZero() && now.Sub(f.At) >= staleAfter {
+		said.At, said.numbersAt = now, f.At
+	}
+	return &said
 }
 
 // GroupFacts 一组合成的那一条：为什么归成一组，与前几个对象
@@ -195,10 +220,10 @@ func (f *SummaryFacts) escalated(c *wording.Copy) string {
 		return rest
 	}
 	if p.Rollout != nil {
-		return wording.Fill(t.RolloutProblem, "problem", aiops.ProblemLabelIn(c, p.Signal, ""), "rest", p.Rollout.WordsIn(c, f.At))
+		return wording.Fill(t.RolloutProblem, "problem", aiops.ProblemLabelIn(c, p.Signal, ""), "rest", aiops.AsOfThen(c, p.Rollout.WordsIn(c, f.At), f.numbersAt))
 	}
 	if p.Usual != nil {
-		rest = p.Usual.LastingWordsIn(c, f.At)
+		rest = p.Usual.LastingWordsIn(c, f.At, f.numbersAt)
 	}
 	if f.MemoryKill != nil && p.Reason == aiops.ReasonOOMKilled {
 		rest = f.MemoryKill.WordsIn(c)

@@ -111,6 +111,12 @@ func (r *AlertRenderer) Render(receiverType string, items []Item, now time.Time)
 	if len(items) == 0 {
 		return nil, fmt.Errorf("没有可渲染的通知")
 	}
+	said := make([]Item, len(items)) // 「已经多久」按发的这一刻写：重复提醒、隔了一阵子才放出来的，不能照第一次说的时候
+	for i, item := range items {
+		said[i] = item
+		said[i].Alert = item.Alert.AsOf(now)
+	}
+	items = said
 	layout := "single"
 	if len(items) > 1 {
 		layout = "group"
