@@ -136,7 +136,7 @@ func (t *randomTruth) slight(app string, from, to time.Time) bool {
 	var bad time.Duration
 	var last time.Time
 	for _, s := range t.between(app, from, to) {
-		if !last.IsZero() && (s.alive == 0 && s.want > 0 || s.failing >= base+slightFailing) {
+		if !last.IsZero() && s.want > 0 && (s.alive == 0 || s.failing >= base+slightFailing) {
 			bad += min(s.at.Sub(last), time.Minute)
 		}
 		last = s.at

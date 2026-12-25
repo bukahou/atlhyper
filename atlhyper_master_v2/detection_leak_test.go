@@ -23,7 +23,7 @@ func (a *sceneApp) memoryOf(p *scenePod, face podFace, now time.Time) float64 {
 	case a.usage != nil:
 		return a.usage(now)
 	case a.memory != nil:
-		return max(min(a.memory(p, now.Sub(since), now)*sceneMemoryLimit+jitter, sceneMemoryLimit), 20)
+		return max(min(a.memory(p, now.Sub(since), now)*sceneMemoryLimit+jitter, sceneMemoryLimit*a.limitTimes(p)), 20)
 	case a.heap != nil: // 堆平时 80 MiB 上下，别的占 40 MiB
 		return min(40+80*a.heap(now)+jitter, sceneMemoryLimit)
 	}

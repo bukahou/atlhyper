@@ -119,6 +119,7 @@ func (r *randomPlay) driveMemory(app *sceneApp, a *randomApp) {
 	if shape == nil {
 		shape = &randomMemory{shape: memoryFlat, low: 0.3}
 	}
+	app.stretches = true
 	app.memory = func(p *scenePod, up time.Duration, now time.Time) float64 {
 		usual := shape.at(up, now)
 		for _, e := range leaks {
@@ -127,7 +128,8 @@ func (r *randomPlay) driveMemory(app *sceneApp, a *randomApp) {
 			}
 			leaking := min(up, now.Sub(e.from))
 			over := float64(e.fills) * (1 + 0.12*float64(int(p.name[len(p.name)-1]-'0')%4))
-			return min(e.amount+(1-e.amount)*float64(leaking)/over+0.01*math.Mod(leaking.Minutes(), 7)/7, 1)
+			full := app.limitTimes(p) // 上限改大了的，照样漏满
+			return min(full*(e.amount+(1-e.amount)*float64(leaking)/over)+0.01*math.Mod(leaking.Minutes(), 7)/7, full)
 		}
 		return usual
 	}
@@ -142,7 +144,7 @@ func (r *randomPlay) killFull(now time.Time) {
 		for _, p := range a.pods {
 			face := p.life(now)
 			since := maxTime(p.created, face.lastAt)
-			if face.state != "running" || a.memory(p, now.Sub(since), now) < 1 {
+			if face.state != "running" || a.memory(p, now.Sub(since), now) < a.limitTimes(p) {
 				continue
 			}
 			p.life = diesAgain(now, 25*time.Second, p.life, face.restarts+1)
@@ -152,6 +154,14 @@ func (r *randomPlay) killFull(now time.Time) {
 			r.truth.killed[a.name] = append(r.truth.killed[a.name], now)
 		}
 	}
+}
+
+// limitTimes 这个 Pod 的内存上限是 512Mi 的几倍
+func (a *sceneApp) limitTimes(p *scenePod) float64 {
+	if a.limits[p.rev] == "1Gi" && a.stretches {
+		return 2
+	}
+	return 1
 }
 
 // diesAgain 在 at 因内存到上限被终止，这是第 count 次

@@ -34,7 +34,8 @@ func (plan *randomPlan) drawPeople(d draw) {
 		if plan.load(a.name) < 0.5 {
 			a.direct = d.spread(0.5, 30)
 		}
-		a.batch, a.office = nil, false // 一天里有几小时没人用、有批处理的，另算
+		a.batch, a.office = nil, false   // 一天里有几小时没人用、有批处理的，另算
+		a.medianMs = max(a.medianMs, 40) // 几毫秒的服务慢几倍，平台本来就不报
 		e := randomEvent{kind: faultAccepted, target: a.name, at: time.Duration(d.between(float64(10*time.Minute), float64(90*time.Minute))).Truncate(10 * time.Second), reason: pick(d, []string{"变慢", "失败"})}
 		e.then, e.turns = pick(d, []string{thenStays, thenWorse, thenWorse, thenBetter}), e.at+25*time.Hour+acceptedRest
 		if e.amount = d.between(2, 4); e.reason == "失败" {

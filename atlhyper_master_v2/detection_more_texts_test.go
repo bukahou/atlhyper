@@ -112,7 +112,7 @@ func (j *randomJudge) judgeNumbers(item told) {
 		}
 		check("P95", wrote, 5, p95)
 	}
-	if m := callsText.FindStringSubmatch(item.title); m != nil && list[0].seen == 1 {
+	if m := callsText.FindStringSubmatch(item.title); m != nil && !slices.ContainsFunc(list, func(s truthSample) bool { return s.seen < 1 }) { // 只采了几成的，平台看不到全部
 		check("每分钟请求数", parseNumber(m[1]), 5, calls)
 	}
 }
@@ -162,7 +162,7 @@ func (j *randomJudge) judgeStory(inc *pastIncident) {
 		}
 	}
 	last := items[len(items)-1]
-	if good.IsZero() || j.t.ended.Sub(good) < recoverySaid || last.recovered {
+	if good.IsZero() || j.t.ended.Sub(good) < recoverySaid || last.recovered || strings.Contains(last.title, "已经自己起来了") { // 那一条自己就说了好了
 		return
 	}
 	for _, item := range j.h.told { // 整组一起说好了的也算

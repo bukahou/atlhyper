@@ -38,7 +38,7 @@ func (j *randomJudge) allow(sp ownSpell, openBy, tellBy time.Time) (time.Time, t
 		if sp.to.Before(ends.Add(windowTold + 2*time.Minute)) {
 			return openBy, tellBy, true
 		}
-		openBy, tellBy = maxTime(openBy, ends), maxTime(tellBy, ends.Add(windowTold))
+		openBy, tellBy = maxTime(openBy, ends.Add(windowTold)), maxTime(tellBy, ends.Add(windowTold)) // 时段里开的算计划内，到点才转成故障
 	}
 	return openBy, tellBy, false
 }

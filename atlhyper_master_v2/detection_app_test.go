@@ -76,7 +76,9 @@ type sceneApp struct {
 	// memory 各容器各自的内存（占上限的比例），up 是这一次起来之后多久；nil = 按 usage、再按 heap，都没有时平着
 	memory func(p *scenePod, up time.Duration, now time.Time) float64
 	limits map[int]string // 各版本的内存上限；没写的 512Mi
-	waits  bool
+	// stretches 上限改大之后内存也跟着能涨到新的上限
+	stretches bool
+	waits     bool
 
 	// argoApp 由 Argo CD 的哪个应用管；syncedAt 最近一次同步的时刻
 	argoApp  string

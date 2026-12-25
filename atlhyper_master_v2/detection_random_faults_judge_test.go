@@ -220,7 +220,7 @@ func (j *randomJudge) judgeGrouped(e *liveEvent) {
 // judgeTexts 通知里写的开始时刻、持续时间、几个数
 func (j *randomJudge) judgeTexts(e *liveEvent) {
 	spells := j.obviousSpells(e)
-	if apart, _ := j.apart(e); !apart || len(spells) == 0 || e.is(faultBlink) {
+	if apart, _ := j.apart(e); !apart || len(spells) == 0 || e.is(faultBlink) || e.chain > 0 { // 一层层拖垮的，别的几层也让它坏着
 		return
 	}
 	sp := spells[0]
