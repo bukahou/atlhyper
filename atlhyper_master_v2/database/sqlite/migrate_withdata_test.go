@@ -40,6 +40,9 @@ func tableExists(t *testing.T, db *sql.DB, table string) bool {
 // 每个旧版本的库里「每张表都有一行」时再升级到最新：升级不出错，还在的表数据还在，不见了的表只有登记过的那几张。
 // 种的行按列的类型填（文字 "x"、数字 1），只为证明「有数据时迁移跑得过」，不代表业务上合法的数据
 func TestMigrate_EveryVersionWithData(t *testing.T) {
+	if withoutRace.Rerun(t, "TestMigrate_EveryVersionWithData") {
+		return
+	}
 	t.Parallel()
 	versions := schemaVersions(t)
 	latest := versions[len(versions)-1]
