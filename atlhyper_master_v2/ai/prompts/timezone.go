@@ -44,7 +44,7 @@ func WritingLanguageLine(code string) string {
 	return "\n\n[写作语言] 写给人看的文字（总结、根因、判断与依据、建议、复盘各段）用" + name + "写，技术术语、对象名与命令保留原文。"
 }
 
-// AskerLine 附在这一次用户消息后面的提问时信息：现在的时刻与时区（没有设备时区时按 UTC 写明），以及回答用的语言（跟提问人的界面语言）。
+// AskerLine 附在这一次用户消息后面的提问时信息：现在的时刻与时区（没有设备时区时按 UTC 写明），以及没有明说时回答用的语言（跟提问人的界面语言；明说了的以他说的为准，见对话的系统提示词）。
 // 放在消息里：系统提示词逐字稳定，时刻、时区与界面语言每次提问都可能不同
 func AskerLine(loc *time.Location, now time.Time, language string) string {
 	if loc == nil {
@@ -52,7 +52,7 @@ func AskerLine(loc *time.Location, now time.Time, language string) string {
 	}
 	line := AskerTimeZone(loc, now)
 	if name, ok := languageName(language); ok {
-		line += "回答用" + name + "写（提问人的界面语言）。"
+		line += "没有明说用哪种语言回答时，用" + name + "写（提问人的界面语言）。"
 	}
 	return line
 }

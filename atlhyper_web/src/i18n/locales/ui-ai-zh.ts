@@ -149,7 +149,7 @@ export const aiZh = {
   },
   writing: {
     title: "后台用什么语言写",
-    aside: "通知、邮件、后台调查与复盘都按它写；对话跟提问人的界面语言",
+    aside: "通知、邮件、后台调查与复盘都按它写；对话跟提问人的界面语言，提问里说了用哪种的按说的",
     desc: "之后发的通知、之后开始的调查与复盘按这种语言写，已经写好的不变",
     names: { zh: "中文", ja: "日本語", en: "English" } as Record<string, string>,
     now: "现在",

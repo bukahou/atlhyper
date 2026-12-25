@@ -147,7 +147,7 @@ export const aiEn: typeof aiZh = {
   },
   writing: {
     title: "Background writing language",
-    aside: "Used by notifications, emails, background investigations and postmortems. Conversations follow the language of the person asking.",
+    aside: "Used by notifications, emails, background investigations and postmortems. Conversations follow the asker’s interface language, unless the question asks for another.",
     desc: "Used for new notifications, investigations and postmortems from now on. Finished ones stay as they are.",
     names: { zh: "中文", ja: "日本語", en: "English" },
     now: "Current",
