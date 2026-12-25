@@ -126,3 +126,18 @@ func (s *hourStore) forget(now time.Time, begun []time.Time) {
 	maps.DeleteFunc(s.tables, func(h int64, _ hourTable) bool { return unused(h) })
 	maps.DeleteFunc(s.askedAt, func(h int64, _ time.Time) bool { return unused(h) })
 }
+
+// begun 还没好的几起各从什么时候起
+func (c *clusterTrack) begun() (out []time.Time) {
+	for _, tr := range c.tracks {
+		if tr.loss != nil {
+			out = append(out, tr.loss.from)
+		}
+		for _, e := range tr.kinds {
+			if e != nil {
+				out = append(out, e.since)
+			}
+		}
+	}
+	return out
+}

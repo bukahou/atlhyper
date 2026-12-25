@@ -65,29 +65,6 @@ type SummaryFacts struct {
 	numbersAt time.Time // 里面的数是什么时候的；零值 = 就是 At 那一刻的（见 AsOf）
 }
 
-// staleAfter 数隔了这么久才说出去，就写明是什么时候的。一条变化从发生到发出去，正常最多隔一个分组间隔（出厂 5 分钟）
-const staleAfter = 10 * time.Minute
-
-// AsOf 在 now 这一刻说出去的样子：「已经多久」算到这一刻；里面的数是早先的，写明是什么时候的。已结束的不动
-func (a Alert) AsOf(now time.Time) Alert {
-	if a.Status != StatusResolved {
-		a.SummaryFacts = a.SummaryFacts.asOf(now)
-	}
-	return a
-}
-
-func (f *SummaryFacts) asOf(now time.Time) *SummaryFacts {
-	if f == nil || f.Inner == nil && (f.At.IsZero() || now.Sub(f.At) < staleAfter) {
-		return f
-	}
-	said := *f
-	said.Inner = f.Inner.asOf(now)
-	if !f.At.IsZero() && now.Sub(f.At) >= staleAfter {
-		said.At, said.numbersAt = now, f.At
-	}
-	return &said
-}
-
 // GroupFacts 一组合成的那一条：为什么归成一组，与前几个对象
 type GroupFacts struct {
 	Check    string   `json:"check"`              // CoGroupCheck* / ProbeCheck*
@@ -101,19 +78,6 @@ type GroupFacts struct {
 // Say 写上这一句：内容与默认语言的原文一起改，两者说的始终是同一件事
 func (a *Alert) Say(facts SummaryFacts) {
 	a.SummaryFacts, a.Summary = &facts, facts.Text(wording.Of(wording.Default))
-}
-
-// SayProblemOf 只说「严重度升高」的这一句换成前一次说的出了什么事，峰值风险按现在的
-func (a *Alert) SayProblemOf(previous Alert) {
-	now, before := a.SummaryFacts, previous.SummaryFacts
-	if now == nil || now.Code != SummarySeverityRaised || before == nil || before.Code != SummaryEscalated {
-		return
-	}
-	facts := *before
-	if now.PeakRisk != nil {
-		facts.PeakRisk = now.PeakRisk
-	}
-	a.Say(facts)
 }
 
 // SummaryText 这一句用一种语言写；没有结构化内容的（加这一项之前落库的、K8s 事件的原文）照原文

@@ -466,17 +466,6 @@ func (sm *StateMachine) markOverdueIn(ctx context.Context, c *clusterEntries, su
 	return true
 }
 
-// raiseSeverity 本轮风险（只按新证据算的那一份）对应的严重度高于已记录的峰值时升档，返回是否升了。
-// 对应的严重度经 SubjectRisk.Severity 封顶（工作负载的可用副本够数时最高到「高」）；已记下的峰值不回头降
-func raiseSeverity(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk) bool {
-	current, _ := risk.Severity()
-	if severity.Rank(current) <= severity.Rank(entry.Severity) {
-		return false
-	}
-	entry.Severity = current
-	return true
-}
-
 // noteSeverityCap 这一轮严重度被封住（风险本来该到的档高于事件现在的严重度）时记一条 severity_capped，每起事件只记第一次。
 // 事件的严重度已经在封顶那一档之上的（封顶之前就升上去的）不记
 func (sm *StateMachine) noteSeverityCap(ctx context.Context, c *clusterEntries, entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk, now time.Time) {
