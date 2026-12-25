@@ -68,6 +68,8 @@ type incidentEvidence struct {
 	links *incidentLinks
 	// resources 事件对象所在节点这段时间的资源走势、事件 Pod 的内存曲线、同类 Pod 的状态
 	resources *resourceEvidence
+	// nextStep 这起事件现在在哪一步、平台接下来按什么规则走（next_step.go）
+	nextStep nextStepEvidence
 	// code 挂在这起事件上的错误由后端对到代码的结果；没接上定位到代码时为 nil
 	code *codeEvidence
 }
@@ -122,6 +124,7 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 	}
 	ev.collectConcurrent(ctx, e.incidentRepo, roundStart(incident, timeline))
 	ev.plans = e.readPlans(ctx, incident)
+	ev.nextStep = e.readNextStep(ctx, incident)
 
 	if e.targets != nil {
 		content := e.analysisAllow != nil && e.analysisAllow(toolkit.PermTracesRead)
@@ -166,56 +169,6 @@ func withSubject(entities []*database.AIOpsIncidentEntity, subject string) []*da
 // historyUnreadNote 历史事件读库失败时给模型的说明（与读到空的「无」分开）
 const historyUnreadNote = "历史相似事件: 没读到（读库失败），不能据此判断此前有没有同类事件"
 
-// truncLevel 截断档位：0 = 完整；越大删得越多。
-// 顺序原则：越是直接证据越晚删 —— 同时段事件 → 历史模式 → K8s event → 时间线 → 实体
-type truncLevel struct {
-	concurrent, historical, events, timeline, entities fraction
-}
-
-// newest 按时间从早到晚排的一节（时间线）取最近的那一部分：缩材料时先留最近的进展
-func newest[T any](s []T, f fraction) []T {
-	return s[len(s)-len(applyFraction(s, f)):]
-}
-
-// fraction 保留比例
-type fraction int
-
-const (
-	keepAll fraction = iota
-	keepHalf
-	keepFew // 最多 fewEntries 条
-	keepNone
-)
-
-// fewEntries 缩到最短时时间线、实体仍各留几条：最近的进展与最要紧的对象不整节丢掉
-const fewEntries = 5
-
-// applyFraction 重要的（或最近的）排在前面的一节取前面那一部分
-func applyFraction[T any](s []T, f fraction) []T {
-	switch f {
-	case keepHalf:
-		return s[:(len(s)+1)/2]
-	case keepFew:
-		return s[:min(len(s), fewEntries)]
-	case keepNone:
-		return nil
-	default:
-		return s
-	}
-}
-
-var truncLevels = []truncLevel{
-	{keepAll, keepAll, keepAll, keepAll, keepAll},
-	{keepNone, keepAll, keepAll, keepAll, keepAll},
-	{keepNone, keepHalf, keepAll, keepAll, keepAll},
-	{keepNone, keepNone, keepAll, keepAll, keepAll},
-	{keepNone, keepNone, keepHalf, keepAll, keepAll},
-	{keepNone, keepNone, keepHalf, keepHalf, keepAll},
-	{keepNone, keepNone, keepHalf, keepHalf, keepHalf},
-	{keepNone, keepNone, keepNone, keepFew, keepHalf},
-	{keepNone, keepNone, keepNone, keepFew, keepFew},
-}
-
 // promptContext 按截断档位渲染为 LLM 上下文
 func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptContext {
 	lv := truncLevels[min(level, len(truncLevels)-1)]
@@ -256,6 +209,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	}
 	pc.Links = describeLinks(ev.links, ev.location)
 	pc.Plans = ev.plans.render(ev.location)
+	pc.NextStep = ev.nextStep.render(ev.location)
 
 	// 快照证据各自有条数上限，不参与截断
 	if ev.snapshot != nil {

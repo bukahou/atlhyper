@@ -261,7 +261,7 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 		Refs: func(p incidentDetailParams) []toolkit.Ref { return incidentRef(p.IncidentID) },
 		Description: fmt.Sprintf("一起事件的详情，与事件详情页同一份：阶段、严重度、峰值风险分（0–100）、开始与关闭时间、"+
 			"关闭原因与是否已恢复（closeReason、recovered，与事件列表同一个写法：stale 失联关闭的不算恢复，实际何时恢复不知道）、"+
-			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+expectedFieldText+linksFieldText+evidenceGapsFieldText+
+			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+expectedFieldText+linksFieldText+evidenceGapsFieldText+nextStepFieldText+
 			"有读调查结论的权限（与事件页的调查同一个）时带调查结论（根因、把握、证实 / 排除 / 还不确定、做过的各步、时间；之后又查了一次没查完的带 lastFailure：原因代码、时间、谁、补充说明），"+
 			conclusionFieldText+"没有权限时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果；没结束的都在，已结束的最多 %d 个、没列的几个在 plansFinishedOmitted；"+
 			"plansStatus 为 unavailable 是没读到，不是没有方案；previousPlans 是同一对象上一起事件（incidentId）留下的改动：没达标、但因为另开了这一起而没有自动改回，changeGone 为真的后来又被别处改过；"+
@@ -314,7 +314,7 @@ func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentD
 	if !conclusionAllowed(ctx) {
 		detail = detail.WithoutInvestigationText() // 被退回各处的原因与调查结论同一个权限
 	}
-	out := incidentRow(&detail.Incident)
+	out := incidentRowWithNextStep(detail)
 	content := toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermTracesRead, Sensitivity: toolkit.S1Content})
 	out["conditionTarget"] = d.Incidents.GetIncidentConditionTarget(ctx, &detail.Incident).ForReader(content)
 	// 原因码给模型的写法（K8s 原因名原样、自己的码带说法）与给模型的原文：在副本上换，页面那一份不动

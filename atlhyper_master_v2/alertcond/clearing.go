@@ -24,3 +24,11 @@ func (s *Service) ClearingOf(clusterID, subjectKey, incidentID string) (since, c
 	}
 	return time.Time{}, time.Time{}, false
 }
+
+// MetricProbeFailures 盯外部探测连续失败次数的指标（恢复的规则与别的指标不同，见 RecoveryHoldOf）
+const MetricProbeFailures = "probe.consecutive_failures"
+
+// RecoveryHoldOf 事件进行中回到线内多久进入恢复观察；strict = 这段时间里每一次都要正常（写给人与模型看的说明从这里取）
+func RecoveryHoldOf(metric, op string) (hold time.Duration, strict bool) {
+	return recoveryOf(metric, op)
+}

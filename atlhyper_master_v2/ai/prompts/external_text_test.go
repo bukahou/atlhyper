@@ -10,12 +10,12 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/untrusted/untrustedtest"
 )
 
-// filledContext 事件证据的每一节都写成 text（时区那一行是我们写的，除外）：以后加的节没放进界线时，下面的测试会报
+// filledContext 事件证据的每一节都写成 text（时区那一行、平台自己的规则是我们写的，除外）：以后加的节没放进界线时，下面的测试会报
 func filledContext(text string) *IncidentPromptContext {
 	ctx := &IncidentPromptContext{}
 	v := reflect.ValueOf(ctx).Elem()
 	for i := range v.NumField() {
-		if v.Type().Field(i).Name != "TimeZone" {
+		if name := v.Type().Field(i).Name; name != "TimeZone" && name != "NextStep" {
 			v.Field(i).SetString(text)
 		}
 	}

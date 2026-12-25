@@ -35,6 +35,8 @@ type IncidentPromptContext struct {
 	K8sEvents string
 	// 开始时间前后 15 分钟内同集群的其他事件（用于识别共同依赖）
 	ConcurrentIncidents string
+	// NextStep 这起事件现在在哪一步、平台接下来按什么规则走（还要好多久才算恢复、多久自动关闭）；已关闭为空
+	NextStep string
 	// 挂在这起事件上的方案：谁批准、改了什么、经过与结果
 	Plans string
 	// ConditionTarget 告警条件开的事件：条件盯的对象（一种错误时是哪一种），调查先看它
@@ -79,6 +81,10 @@ const previousRunMethod = "这些容器被结束的原因与时刻见上面「Po
 
 // previousOpenMethod 上一次没查清的几条怎么用（写在消息里：系统提示词逐字不变，缓存才不失效）
 const previousOpenMethod = "这几条是上一次调查的结论，不是这一次查到的。这一次能查清的写明查清了什么；还查不清的写明还缺什么，与上一次是不是卡在同一个地方。"
+
+// nextStepMethod 平台自己的规则怎么用（写在消息里：系统提示词逐字不变，缓存才不失效）
+const nextStepMethod = "这几句是平台自己的规则，由后端按这起事件现在的状态写好，是确定的。事件为什么还开着、什么时候算恢复、会不会自动关闭，都按它写；" +
+	"不列进「还不确定」，也不当成要人去查或去做的事。"
 
 // codeMethod 「代码位置」一节后面的一句（写在消息里：系统提示词逐字不变；后台摘要也用得上）
 const codeMethod = "这一节是后端按调用栈等对到代码的结果，不含代码内容；新引入还是旧问题以这里的判断为准，不要自己推断提交与发布的先后。"
@@ -170,6 +176,9 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 		content += "## 集群底层现在怎样\n" + external("集群底层检查", ctx.Platform) + "\n\n"
 	}
 	content += external("事件记录", strings.Join([]string{ctx.IncidentSummary, ctx.RootCauseEntity, ctx.AffectedEntities, ctx.TimelineText, ctx.HistoricalContext}, "\n\n"))
+	if ctx.NextStep != "" {
+		content += "\n\n## 这起事件现在在哪一步、平台接下来怎么处理\n" + ctx.NextStep + "\n" + nextStepMethod
+	}
 	if ctx.PreviousOpen != "" {
 		content += "\n\n## 上一次没查清的（同一对象上一起事件的调查留下的）\n" + external("上一次调查", ctx.PreviousOpen) + "\n" + previousOpenMethod
 	}
