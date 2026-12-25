@@ -46,7 +46,7 @@ func targetSnap(mode string, at time.Time) (*cluster.ClusterSnapshot, string, st
 		place("shop")
 		bad.K8sNamespace, bad.WorkloadName = "shop", "other"
 		other := snap.Deployments[0]
-		other.Summary.Name = "other"
+		other.Summary.Name, other.Summary.Replicas = "other", 0
 		snap.Deployments = append(snap.Deployments, other)
 	case strings.HasPrefix(mode, "oldName"): // 同一个环境、同一个工作负载在链路里还有一个旧名字
 		place("shop")

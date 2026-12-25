@@ -142,6 +142,8 @@ type IncidentProblem struct {
 	Usual *WorseThanUsual `json:",omitempty"`
 	// Rollout 卡住的那次发布；别的问题为 nil
 	Rollout *StuckRollout `json:",omitempty"`
+	// NoPods 要几个副本、却一个 Pod 都没有；别的问题为 nil
+	NoPods *NoPods `json:",omitempty"`
 	// Memory 快到上限的内存；别的问题为 nil
 	Memory *MemoryFilling `json:",omitempty"`
 }

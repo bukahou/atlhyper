@@ -197,6 +197,9 @@ func (f *SummaryFacts) escalated(c *wording.Copy) string {
 	if p.Usual != nil {
 		rest = p.Usual.LastingWordsIn(c, f.At, f.numbersAt)
 	}
+	if p.NoPods != nil {
+		rest = p.NoPods.WordsIn(c)
+	}
 	if p.Memory != nil {
 		rest = p.Memory.WordsIn(c)
 	}

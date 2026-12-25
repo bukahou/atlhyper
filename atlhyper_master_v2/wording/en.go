@@ -2,7 +2,7 @@ package wording
 
 // english 英文。用词与页面的词表（atlhyper_web/src/i18n/glossary.ts）一致：短句、现在时、句子式大小写
 var english = Copy{
-	Language: English,
+	Language: English, Memory: enMemory, NoPods: enNoPods,
 	Words: Words{
 		EntityTypes: map[string]string{
 			"pod": "Pod", "node": "Node", "service": "Service", "ingress": "Ingress",
@@ -109,7 +109,6 @@ var english = Copy{
 		ListSeparator:   ", ",
 		ClauseSeparator: "; ",
 	},
-	Memory: enMemory,
 	Summary: SummaryCopy{
 		Joined: "{first}. {rest}",
 

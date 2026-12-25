@@ -2,7 +2,7 @@ package wording
 
 // chinese 中文。给模型看的上下文里同样的叫法也取这一份
 var chinese = Copy{
-	Language: Chinese,
+	Language: Chinese, Memory: zhMemory, NoPods: zhNoPods,
 	Words: Words{
 		EntityTypes: map[string]string{
 			"pod": "Pod", "node": "节点", "service": "服务", "ingress": "入口",
@@ -109,7 +109,6 @@ var chinese = Copy{
 		ListSeparator:   "、",
 		ClauseSeparator: "；",
 	},
-	Memory: zhMemory,
 	Summary: SummaryCopy{
 		Joined: "{first}，{rest}",
 

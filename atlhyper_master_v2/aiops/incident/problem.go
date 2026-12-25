@@ -34,21 +34,24 @@ func ProblemOf(risk *aiops.SubjectRisk) *aiops.IncidentProblem {
 			break
 		}
 	}
-	if problem.Signal == aiops.SignalRolloutStuck {
-		problem.Rollout = rolloutOf(risk)
+	switch problem.Signal {
+	case aiops.SignalRolloutStuck:
+		problem.Rollout = signalWith(risk, func(s aiops.RiskSignal) *aiops.StuckRollout { return s.Rollout })
+	case aiops.SignalWorkloadUnavailable:
+		problem.NoPods = signalWith(risk, func(s aiops.RiskSignal) *aiops.NoPods { return s.NoPods })
 	}
 	return problem
 }
 
-// rolloutOf 主体的信号里卡住的那次发布
-func rolloutOf(risk *aiops.SubjectRisk) *aiops.StuckRollout {
+// signalWith 主体的信号里第一条带着这份数的；都没有为 nil
+func signalWith[T any](risk *aiops.SubjectRisk, pick func(aiops.RiskSignal) *T) *T {
 	for _, member := range risk.Members {
 		if member == nil {
 			continue
 		}
 		for _, signal := range member.Signals {
-			if signal.Rollout != nil {
-				return signal.Rollout
+			if found := pick(signal); found != nil {
+				return found
 			}
 		}
 	}

@@ -36,4 +36,29 @@ var stoppedScenes = []detectionScenario{
 			p.steady(40 * time.Minute)
 		},
 	},
+	{
+		// 没接链路的：没有「请求比平时少很多」可看，只能从工作负载认
+		name: "配额用完，一个 Pod 都建不出来，没接链路", group: groupFault, usual: shortUsual, world: func(w *sceneWorld) { w.addCoupon(4); w.app("coupon").rps = 0 },
+		want: detectionAnswer{on: []string{"promo/deployment/coupon"}, within: 5 * time.Minute, tell: true, toldWithin: 6 * time.Minute, notices: 2, recovers: true},
+		play: func(p *detectionPlay) {
+			a := p.w.app("coupon")
+			a.replaceAll(time.Now())
+			a.overQuota = true
+			p.live(30 * time.Minute)
+			a.overQuota = false
+			p.heal()
+			p.steady(30 * time.Minute)
+		},
+	},
+	{
+		name: "先停旧的再起新的，两分钟一个 Pod 都没有", group: groupNormal, usual: shortUsual, world: func(w *sceneWorld) { w.addCoupon(4); w.app("coupon").rps = 0 },
+		play: func(p *detectionPlay) {
+			a := p.w.app("coupon")
+			a.replaceAll(time.Now())
+			a.overQuota = true
+			p.live(2 * time.Minute)
+			a.overQuota = false
+			p.live(30 * time.Minute)
+		},
+	},
 }

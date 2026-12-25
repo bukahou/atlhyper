@@ -44,56 +44,30 @@ func (o *workloadOutages) observe(clusterID string, snap *cluster.ClusterSnapsho
 	defer o.mu.Unlock()
 	before, next := o.clusters[clusterID], map[string]*workloadOutage{}
 	down := map[string]bool{}
-	see := func(kind, namespace, name string, created time.Time, desired, available int) {
-		key := aiops.EntityKey(namespace, kind, name)
-		w := before[key]
+	counts, notCollected := workloadCounts(snap)
+	for _, c := range counts {
+		w := before[c.key]
 		if w == nil {
-			w = &workloadOutage{served: !created.IsZero() && now.Sub(created) >= knownWorkloadAge}
+			w = &workloadOutage{served: !c.created.IsZero() && now.Sub(c.created) >= knownWorkloadAge}
 		}
-		next[key] = w
+		next[c.key] = w
 		switch {
-		case desired <= 0: // 停着的：再开起来等于重新建
+		case c.desired <= 0: // 停着的：再开起来等于重新建
 			w.served, w.since = false, time.Time{}
-		case available > 0:
+		case c.available > 0:
 			w.served, w.since = true, time.Time{}
 		case w.since.IsZero() || now.Sub(w.seen) > allDownGap:
 			w.since = now
 		}
 		w.seen = now
 		if w.served && !w.since.IsZero() && now.Sub(w.since) >= workloadAllDownFor {
-			down[key] = true
+			down[c.key] = true
 		}
 	}
-	keep := func(kind string) { // 这一类没采到：记着的留下，这一轮不判
-		for key, w := range before {
-			if _, k, _ := aiops.SplitEntityKey(key); k == kind {
-				next[key] = w
-			}
+	for key, w := range before { // 这一类没采到：记着的留下，这一轮不判
+		if _, kind, _ := aiops.SplitEntityKey(key); notCollected[kind] {
+			next[key] = w
 		}
-	}
-	if snap.WorkloadsCollected("Deployment") {
-		for i := range snap.Deployments {
-			s := &snap.Deployments[i].Summary
-			see("deployment", s.Namespace, s.Name, s.CreatedAt, int(s.Replicas), int(s.Available))
-		}
-	} else {
-		keep("deployment")
-	}
-	if snap.WorkloadsCollected("StatefulSet") {
-		for i := range snap.StatefulSets {
-			s := &snap.StatefulSets[i].Summary
-			see("statefulset", s.Namespace, s.Name, s.CreatedAt, int(s.Replicas), int(s.Available))
-		}
-	} else {
-		keep("statefulset")
-	}
-	if snap.WorkloadsCollected("DaemonSet") {
-		for i := range snap.DaemonSets {
-			s := &snap.DaemonSets[i].Summary
-			see("daemonset", s.Namespace, s.Name, s.CreatedAt, int(s.DesiredNumberScheduled), int(s.NumberAvailable))
-		}
-	} else {
-		keep("daemonset")
 	}
 	if o.clusters == nil {
 		o.clusters = map[string]map[string]*workloadOutage{}
