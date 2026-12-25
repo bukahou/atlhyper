@@ -19,7 +19,7 @@ var incidentColumns = []string{
 	"id", "cluster_id", "state", "severity", "subject", "root_cause", "peak_risk",
 	"started_at", "escalated_at", "resolved_at", "close_reason", "duration_s", "recurrence", "summary", "created_at",
 	"source", "condition_id", "detector_key", "detector_target", "previous_incident_id", "cogroup_id", "cogroup_rule",
-	"expected_kind", "expected_ref", "expected_label", "expected_until", "expected_overdue_at",
+	"expected_kind", "expected_ref", "expected_label", "expected_until", "expected_overdue_at", "happened",
 }
 
 func (d *aIOpsIncidentDialect) IncidentColumns(prefix string) string {
@@ -188,11 +188,6 @@ func (d *aIOpsIncidentDialect) UpsertSignal(signal *database.AIOpsIncidentSignal
 			signal.MaxScore, signal.Detail, signal.Reason, signal.ModelDetail, signal.UsualJSON, signal.MemoryJSON}
 }
 
-func (d *aIOpsIncidentDialect) SelectSignals(incidentID string) (string, []any) {
-	return `SELECT incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason, model_detail, usual, memory
-		FROM aiops_incident_signals WHERE incident_id = ? ORDER BY max_score DESC, metric, entity_key`, []any{incidentID}
-}
-
 func (d *aIOpsIncidentDialect) ScanSignal(rows *sql.Rows) (*database.AIOpsIncidentSignal, error) {
 	s := &database.AIOpsIncidentSignal{}
 	var firstSeen, lastSeen string
@@ -260,7 +255,7 @@ func (d *aIOpsIncidentDialect) ScanIncident(rows *sql.Rows) (*database.AIOpsInci
 	err := rows.Scan(&inc.ID, &inc.ClusterID, &inc.State, &inc.Severity, &inc.Subject, &rootCause, &inc.PeakRisk,
 		&startedAt, &escalatedAt, &resolvedAt, &inc.CloseReason, &inc.DurationS, &inc.Recurrence, &summary, &createdAt,
 		&inc.Source, &inc.ConditionID, &inc.DetectorKey, &inc.DetectorTarget, &inc.PreviousIncidentID, &inc.CoGroupID, &inc.CoGroupRule,
-		&inc.ExpectedKind, &inc.ExpectedRef, &inc.ExpectedLabel, &expectedUntil, &expectedOverdueAt)
+		&inc.ExpectedKind, &inc.ExpectedRef, &inc.ExpectedLabel, &expectedUntil, &expectedOverdueAt, &inc.HappenedJSON)
 	if err != nil {
 		return nil, err
 	}

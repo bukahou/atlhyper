@@ -2,6 +2,7 @@ package aiops
 
 import (
 	"encoding/json"
+	"slices"
 
 	"AtlHyper/atlhyper_master_v2/database"
 )
@@ -121,7 +122,27 @@ func (inc *Incident) WithoutNotifySettings() *Incident {
 		x := inc.Expected.withoutWindowName()
 		cp.Expected = &x
 	}
+	cp.What = inc.What.WithoutCondition()
+	if inc.Root != nil {
+		root := withoutConditions([]IncidentLinkRef{*inc.Root})[0]
+		cp.Root = &root
+	}
+	cp.Impacted = withoutConditions(inc.Impacted)
+	if inc.CoGroup != nil {
+		g := *inc.CoGroup
+		g.Members = withoutConditions(g.Members)
+		cp.CoGroup = &g
+	}
 	return &cp
+}
+
+// withoutConditions 关联的几起里，条件开的不带条件的名字与数
+func withoutConditions(refs []IncidentLinkRef) []IncidentLinkRef {
+	out := slices.Clone(refs)
+	for i := range out {
+		out[i].What = out[i].What.WithoutCondition()
+	}
+	return out
 }
 
 // withoutWindowName 去掉维护时段的名字与编号；发布的原样

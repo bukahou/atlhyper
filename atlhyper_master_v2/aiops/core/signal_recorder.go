@@ -55,5 +55,6 @@ func (e *engine) recordActiveSignals(clusterID string, subjectRisks map[string]*
 			continue
 		}
 		e.incidentStore.RecordActivity(e.bgCtx, entry.IncidentID, entry.RootCause, risk, now)
+		e.incidentStore.RefreshHappened(e.bgCtx, entry.IncidentID, risk, e.servingNow(clusterID, subjectKey), now)
 	}
 }

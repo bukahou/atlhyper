@@ -11,7 +11,6 @@ export interface CoGroupTexts {
   head: string;
   member: string;
   aside: string;
-  fold: string;
   /** 复盘页：这一起不是代表、复盘在代表那一起 */
   postmortem?: string;
   /** 同一组副本先后出同样的事：替换上面同名的几句 */
@@ -66,12 +65,6 @@ export function groupedSkipText(skip: { groupSize?: number; groupIncidentId?: st
     return skip.groupSize ? fillTemplate(t.grouped_replicas, { others: skip.groupSize - 1 }) : t.grouped_replicas_unknown;
   }
   return skip.groupSize ? fillTemplate(t.grouped, { others: skip.groupSize - 1 }) : t.grouped_unknown;
-}
-
-/** 列表里代表那一行下面的一句：另有 N−1 起同时发生；不是代表或不在组里为空串 */
-export function listFoldText(g: IncidentCoGroup | null | undefined, texts: CoGroupTexts): string {
-  if (!g || !g.representative || g.size < 2) return "";
-  return fillTemplate(textsFor(g, texts).fold, groupParams(g));
 }
 
 /** 代表的结论之后又有组员加入：结论上方那一句（几起由后端给）；0 时为空串 */

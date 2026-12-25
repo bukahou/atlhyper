@@ -5,6 +5,7 @@
  */
 import type { Page } from "@playwright/test";
 import { getTranslations } from "@/i18n";
+import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { AI_CALL } from "../data/ai";
 import { NEW_ERROR, UNLOCATED_ERROR } from "../data/errors";
@@ -163,13 +164,14 @@ test.describe("没登录的人看事件", () => {
   test.use({ viewer: "guest" });
   test("有人在处理时写有人在处理，不说没人认领；人名不露出来", async ({ page, app, backend, t }) => {
     backend.on("GET /api/v2/aiops/incidents", () => ({
-      message: "ok", total: 1, expectedCount: 0, latestExpected: null, counts: { expected: 0, all: 1, active: 1, resolved: 0, unowned: 0, postmortemPending: 0 },
+      message: "ok", total: 1, causesHidden: true, plannedRepeats: [], repeatedDays: 30, repeatedMin: 3, counts: { expected: 0, all: 1, active: 1, resolved: 0, unowned: 0, postmortemPending: 0, unclear: 0, repeated: 0 },
       data: [{ ...activeIncident, ownerStatus: "claimed" as const, waitingSeconds: null, owner: { userId: 2, name: "Bob", claimedAt: activeIncident.startedAt, awaiting: false, mine: false } }],
     }));
     await app.open(paths.incidents());
     const table = page.getByRole("table", { name: t.ui.incidents.table.title });
     await expect(table.getByText(activeIncident.subjectName).first()).toBeVisible();
     await expect(table.getByText("Bob")).toHaveCount(0);
-    await expect(table.getByText(t.ui.incidents.owner.none, { exact: true })).toHaveCount(0);
+    await expect(table.getByText(fill(t.ui.incidentList.owner, { name: t.ui.incidents.owner.someone }))).toBeVisible();
+    await expect(table.getByText(t.ui.incidentList.waiting.split("{d}")[0], { exact: false })).toHaveCount(0);
   });
 });

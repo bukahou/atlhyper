@@ -4313,6 +4313,8 @@ paths:
       - {name: owner, in: query, description: none = 进行中且没人认领（计划内的中断不需要认领，不在里面）, schema: {type: string, enum: [none]}}
       - {name: postmortem, in: query, description: pending = 已恢复、复盘没完成, schema: {type: string, enum: [pending]}}
       - {name: expected, in: query, description: 计划内的中断（exclude 不列、only 只列、all 与不给都列；转成正常故障的不算计划内）, schema: {type: string, enum: [exclude, only, all]}}
+      - {name: cause, in: query, description: unclear = 查完了但没查清（含只查清了直接原因的）, schema: {type: string, enum: [unclear]}}
+      - {name: repeated, in: query, description: true = 只要反复出现的（规则见 repeatedDays、repeatedMin）, schema: {type: string, enum: ["true", "false"]}}
       - {name: from, in: query, schema: {type: string}}
       - {name: to, in: query, schema: {type: string}}
       - {name: limit, in: query, schema: {type: integer, minimum: 1}}
@@ -4325,7 +4327,7 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [message, data, total, counts, expectedCount, latestExpected]
+                required: [message, data, total, counts, causesHidden, plannedRepeats, repeatedDays, repeatedMin]
                 properties:
                   message:
                     type: string
@@ -4335,14 +4337,20 @@ paths:
                       $ref: '#/components/schemas/AIOpsIncident'
                   total:
                     type: integer
-                  expectedCount:
+                  causesHidden:
+                    type: boolean
+                    description: 看的人没有权限看调查结论：各行的 cause 只有查到哪一步
+                  plannedRepeats:
+                    type: array
+                    description: 最近 repeatedDays 天计划内的中断，同一个来源的收成一行，最近断过的在前（不看筛选与分页）
+                    items:
+                      $ref: '#/components/schemas/PlannedRepeat'
+                  repeatedDays:
                     type: integer
-                    description: 同样的筛选条件下（不看 expected 与分页）计划内的中断有几起
-                  latestExpected:
-                    description: 最近一次计划内的中断（不看筛选与分页）；没有计划内的为 null
-                    nullable: true
-                    allOf:
-                    - $ref: '#/components/schemas/ExpectedRound'
+                    description: 「反复出现」看多少天
+                  repeatedMin:
+                    type: integer
+                    description: 「反复出现」是至少几起
                   counts:
                     $ref: '#/components/schemas/AIOpsIncidentCounts'
         '400':
@@ -11022,8 +11030,18 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps, what]
       properties:
+        cause:
+          description: 为什么（只在事件列表里给）；看的人没有权限看结论时只有查到哪一步
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/IncidentCause'
+        what:
+          description: 出了什么事：标题与列表照它写，与通知同一句；什么都没记下的旧事件为 null
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/IncidentWhat'
         id:
           type: string
         clusterId:
@@ -11265,45 +11283,49 @@ components:
           format: date-time
           nullable: true
           description: 转成正常故障的时刻；null = 没转过，仍按计划内（不通知、不自动调查、不算进统计）
-    ExpectedRound:
+    PlannedRepeat:
       type: object
+      description: 计划内的中断收成一行：同一个工作负载的发布、同一条维护时段、同一台节点这些天里断过几次
       additionalProperties: false
-      required: [expected, startedAt, total, ongoing, clearing, recovered, lost, overdue, shortestSeconds, longestSeconds]
-      description: 一次计划内的中断合起来说：维护时段的同一次，或同一次发布，带出了几起、现在各怎样
+      required: [expected, incidentId, times, objects, ongoing, lastAt, typicalSeconds]
       properties:
         expected:
           $ref: '#/components/schemas/IncidentExpected'
-        startedAt:
+        incidentId:
           type: string
-          format: date-time
-          description: 其中最早那一起开始的时刻
-        total:
+          description: 最近一次里的一起
+        times:
           type: integer
-          description: 一共带出几起 = ongoing + clearing + recovered + lost + overdue
+          description: 断过几次（一次带出好几个对象的算一次）
+        objects:
+          type: integer
+          description: 最近一次断了几个对象
         ongoing:
           type: integer
-          description: 还断着
-        clearing:
-          type: integer
-          description: 已经回落，正在确认
-        recovered:
-          type: integer
-        lost:
-          type: integer
-          description: 失联关闭，不知道有没有恢复
-        overdue:
-          type: integer
-          description: 转成了正常故障，不再按计划内算（不在 counts.expected 里）
-        shortestSeconds:
+          description: 其中还断着的
+        lastAt:
+          type: string
+          format: date-time
+        typicalSeconds:
           type: integer
           format: int64
           nullable: true
-          description: 已经断完（含正在确认）的里最短的断了多久；一起都没断完为 null
-        longestSeconds:
-          type: integer
-          format: int64
-          nullable: true
-          description: 已经断完（含正在确认）的里最长的断了多久；一起都没断完为 null
+          description: 每次断多久（中位数）；一起都没断完为 null
+    IncidentCause:
+      type: object
+      description: 一起事件的「为什么」：查到哪一步、原因那一句、还差什么
+      additionalProperties: false
+      required: [state, statement, gap]
+      properties:
+        state:
+          type: string
+          enum: [none, running, failed, found, partial, unclear]
+        statement:
+          type: string
+          description: 查清了的写查清的那一样，没查清的写最可能的；没有、没有权限为空串
+        gap:
+          type: string
+          description: 还差什么；都查清了、没有权限为空串
     ExpectedOverdueDetail:
       type: object
       additionalProperties: false
@@ -11322,12 +11344,153 @@ components:
           type: string
           enum: [rollout_failed, still_down, deadline, not_covered, other_signal, cannot_tell, window_ended, node_not_back]
           description: rollout_failed = 发布失败；still_down = 发布已完成 2 分钟还断着；deadline = 超过发布的期限还没完成；not_covered = 恢复之后又断了一次，这一次不在计划内；other_signal = 同一个对象又出了别的问题；cannot_tell = 到点了，读不到数据、确认不了有没有恢复；window_ended = 维护时段结束时还断着；node_not_back = 封锁着下线的节点满 15 分钟还没回来
+    IncidentWhat:
+      type: object
+      description: 「出了什么事」：用哪一种说法与要填的几个数，字在页面的语言文件里
+      additionalProperties: false
+      required: [kind, signal, reason, host, number, operation, replicas, services, behind, memory, condition, days, at]
+      properties:
+        kind:
+          type: string
+          enum: [failing, slow, no_requests, few_requests, requests_off, error_logs, container, restarted, event, node, unavailable, no_pods, memory_killed, memory_filling, rollout, unreachable, cert_expiring, condition, signal, no_own_signal]
+        signal:
+          type: string
+          description: 是哪一类信号（同证据的 signal）；没有为空串
+        reason:
+          type: string
+          description: 原因码；没有为空串
+        host:
+          type: string
+          description: 从外面打不开、证书快到期的域名；其余为空串
+        number:
+          description: 坏掉的那个数；写不出数的为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [unit, now, usual, bound, since]
+          properties:
+            unit:
+              type: string
+              enum: [ms, percent, per_minute, per_5m, p99_ms, avg_ms, per_second]
+            now:
+              type: number
+              nullable: true
+            usual:
+              type: number
+              nullable: true
+              description: 平时多少；不知道为 null
+            bound:
+              type: string
+              description: 「平时」是平时、平时最多、平时至少，还是人认作的新的平时
+              enum: [about, most, least, accepted]
+            since:
+              type: string
+              format: date-time
+              nullable: true
+        operation:
+          description: 主要是哪个接口；说不出是哪一个为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [name, sharePercent, now, usual]
+          properties:
+            name:
+              type: string
+            sharePercent:
+              type: number
+            now:
+              type: number
+            usual:
+              type: number
+              nullable: true
+        replicas:
+          description: 要几个副本、断了几个；不是工作负载、不知道为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [desired, down]
+          properties:
+            desired:
+              type: integer
+            down:
+              type: integer
+        services:
+          type: array
+          items:
+            type: string
+        behind:
+          description: 打不开的入口背后，一个就绪的都没有的工作负载；没有为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [type, namespace, name]
+          properties:
+            type:
+              type: string
+            namespace:
+              type: string
+            name:
+              type: string
+        memory:
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [container, limit, restarts, nowBytes, limitBytes, fullFrom]
+          properties:
+            container:
+              type: string
+            limit:
+              type: string
+              description: 上限（K8s 的写法）；没设为空串
+            restarts:
+              type: integer
+            nowBytes:
+              type: integer
+              format: int64
+            limitBytes:
+              type: integer
+              format: int64
+            fullFrom:
+              type: string
+              format: date-time
+              nullable: true
+        condition:
+          description: 告警条件过的线；不是条件开的、看的人没有权限看条件时为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [name, value, threshold, op, unit]
+          properties:
+            name:
+              type: string
+            value:
+              type: number
+            threshold:
+              type: number
+            op:
+              type: string
+              enum: [gt, lt]
+            unit:
+              type: string
+        days:
+          type: integer
+          description: 证书还剩几天；其余为 0
+        at:
+          type: string
+          format: date-time
+          description: 里面的数是什么时候的
     AIOpsIncidentCounts:
       type: object
       additionalProperties: false
-      required: [all, active, resolved, unowned, postmortemPending, expected]
+      required: [all, active, resolved, unowned, postmortemPending, expected, unclear, repeated]
       description: 各筛选的个数；计划内的中断只数在 expected 里，其余各项都不含它们（转成正常故障的不算计划内）
       properties:
+        unclear:
+          type: integer
+          description: 查完了但没查清的（含只查清了直接原因的）
+        repeated:
+          type: integer
+          description: 反复出现的
         expected:
           type: integer
           description: 计划内的中断有几起
@@ -11389,8 +11552,19 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState, newUsual]
+      required: [id, what, showcase, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState, newUsual]
       properties:
+        showcase:
+          type: array
+          description: 哪几块证据直接放出来（其余收起）：errors 出的错与样例、slow_request 最慢的那条请求、memory 内存走势、repeats 以前几次的时刻
+          items:
+            type: string
+            enum: [errors, slow_request, memory, repeats]
+        what:
+          description: 出了什么事（同列表）
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/IncidentWhat'
         expectedRelease:
           nullable: true
           description: 计划内的发布背后的那次发布；不是发布、没查到为 null
@@ -12017,8 +12191,16 @@ components:
     AIOpsIncidentLinkRef:
       type: object
       additionalProperties: false
-      required: [incidentId, subject, subjectType, subjectNamespace, subjectName, state, severity]
+      required: [incidentId, subject, subjectType, subjectNamespace, subjectName, state, severity, startedAt, what]
       properties:
+        startedAt:
+          type: string
+          format: date-time
+        what:
+          description: 出了什么事；旧事件没有记下的为 null
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/IncidentWhat'
         incidentId:
           type: string
         subject:
@@ -19714,7 +19896,7 @@ components:
     APMTraceDetailView:
       type: object
       additionalProperties: false
-      required: [traceId, durationMs, serviceCount, spanCount, spans, hasError, focusSpanId, repeats]
+      required: [traceId, durationMs, serviceCount, spanCount, spans, hasError, focusSpanId, repeats, slowestSpanId]
       description: 链路详情页：链路本身加上失败与否、默认选中的一段（判法只在后端）
       properties:
         traceId:
@@ -19732,6 +19914,9 @@ components:
         hasError:
           type: boolean
           description: 有任一段出错（与链路列表的 hasError 同一判法）
+        slowestSpanId:
+          type: string
+          description: 自己花的时间（减去里面各段）最多的那一段；没有哪一段特别突出时为空串
         repeats:
           type: array
           description: spans 里连着重复的同一种操作（同一个上级、同一个服务、同一种操作、语句只有值不同；至少连着 3 段，带下级的、出错的不算），页面合成一行
@@ -20385,6 +20570,122 @@ components:
           description: 换镜像之前的标签；不是换镜像、镜像没有标签为空串
         to:
           type: string
+    ChainSpread:
+      type: object
+      description: 怎么传开的：一处一行、同一条时间轴，每一处只有真的坏着的那一段；另写查过没问题的、没有单独检查过的
+      additionalProperties: false
+      required: [rows, more, checked, unchecked, marks]
+      properties:
+        rows:
+          type: array
+          description: 源头在前，其余按各自开始坏的先后
+          items:
+            $ref: '#/components/schemas/SpreadRow'
+        more:
+          type: integer
+          description: 没列出来的还有几处
+        checked:
+          type: array
+          description: 检测过、没有变慢没有出错的
+          items:
+            $ref: '#/components/schemas/SpreadName'
+        unchecked:
+          type: array
+          description: 只有曲线、没有单独检测过的（数据库）
+          items:
+            $ref: '#/components/schemas/SpreadName'
+        marks:
+          type: array
+          description: 发布、发现、通知的时刻（可能早于时间轴）
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, at, name]
+            properties:
+              kind:
+                type: string
+                enum: [release, found, notified]
+              at:
+                type: string
+              name:
+                type: string
+                description: release 是哪个对象的发布；其余为空串
+    SpreadName:
+      type: object
+      additionalProperties: false
+      required: [lane, name]
+      properties:
+        lane:
+          type: string
+        name:
+          type: string
+    SpreadRow:
+      type: object
+      additionalProperties: false
+      required: [lane, name, type, role, shape, metric, values, peak, usual, from, to, lateSeconds, replicas, failures, peakErrorPct, incidentId]
+      properties:
+        lane:
+          type: string
+          description: 链上的哪一环（ChainLane.key，看证据用）；对不上为空串
+        name:
+          type: string
+        type:
+          type: string
+        role:
+          type: string
+          enum: [source, dragged]
+        shape:
+          type: string
+          description: curve = 画的就是坏掉的那个数；band = 没有逐分钟的数，只画坏着的那一段
+          enum: [curve, band]
+        metric:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ChainMetric'
+        values:
+          type: array
+          description: curve 时与 timestamps 一一对应；band 为空数组
+          items:
+            type: number
+            nullable: true
+        peak:
+          type: number
+          nullable: true
+        usual:
+          type: number
+          nullable: true
+        from:
+          type: string
+        to:
+          type: string
+          nullable: true
+          description: 还没好的为 null
+        lateSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: 比源头晚多久（早为负）；源头自己为 null
+        replicas:
+          description: 坏的是副本：要几个、断了几个；其余为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [desired, down]
+          properties:
+            desired:
+              type: integer
+            down:
+              type: integer
+        failures:
+          type: integer
+          description: 从外面打不开的：探测失败了几次
+        peakErrorPct:
+          type: number
+          nullable: true
+          description: 被牵连的：最高有多少请求失败
+        incidentId:
+          type: string
+          description: 这一处自己有事件的编号；没有为空串
     ChainBrief:
       type: object
       additionalProperties: false
@@ -20526,8 +20827,10 @@ components:
           type: string
     IncidentChain:
       type: object
-      required: [incidentId, window, timestamps, propagationSeconds, lanes, changes, otherChanges, changeSummary, rootDisagreement, emptyReason, round, changesBeforeSeconds, brief, timeline]
+      required: [incidentId, window, timestamps, propagationSeconds, lanes, changes, otherChanges, changeSummary, rootDisagreement, emptyReason, round, changesBeforeSeconds, brief, timeline, spread]
       properties:
+        spread:
+          $ref: '#/components/schemas/ChainSpread'
         brief:
           $ref: '#/components/schemas/ChainBrief'
         timeline:
@@ -20704,7 +21007,7 @@ components:
               format: date-time
         health:
           type: string
-          enum: [problem, quiet, unknown]
+          enum: [problem, quiet, unchecked, unknown]
           description: problem = 有异常信号、被终止过，或是归并带出来的（源头、受影响、被连带）；quiet = 取到了曲线、没发现异常；unknown = 没有异常信号、曲线也没取到，说不准
         key:
           type: string
@@ -20915,8 +21218,28 @@ components:
     IncidentsOverview:
       type: object
       additionalProperties: false
-      required: [tz, active, activeList, activeFirst, activeLead, last7d, last7dSevere, expectedLast7d, severeFrom, mttrSeconds, mttrPrevWeekSeconds, activeMeanSeconds, activeMeanPrevWeekSeconds, mttr, mttrPrevWeek, lastResolvedAt, recurring, daily]
+      required: [known7d, medianSeconds, common, tz, active, activeList, activeFirst, activeLead, last7d, last7dSevere, expectedLast7d, severeFrom, mttrSeconds, mttrPrevWeekSeconds, activeMeanSeconds, activeMeanPrevWeekSeconds, mttr, mttrPrevWeek, lastResolvedAt, recurring, daily]
       properties:
+        known7d:
+          type: integer
+          description: 最近 7 天的里，查清了原因的几起（含只查清了直接原因的）
+        medianSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: 最近 7 天已经恢复的，一半在这么久之内好；没有已恢复的为 null
+        common:
+          description: 最近 7 天最常见的是哪一种（至少两起）；没有为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [kind, count]
+          properties:
+            kind:
+              type: string
+              description: IncidentWhat 的 kind，或 release（同一次发布带出的、发布卡住的）
+            count:
+              type: integer
         tz:
           type: string
         watchedSince:

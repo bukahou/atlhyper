@@ -3,7 +3,7 @@ import { paths } from "@/ui/paths";
 import { servicesData } from "../data/services";
 import { expect, test } from "../support/test";
 
-const WITH_FILTERS = [paths.services(), paths.errors(), paths.traces(), paths.incidents(), paths.changes(), paths.aiApps(), paths.resources("pod"), paths.settings("audit"), paths.notify("sent")];
+const WITH_FILTERS = [paths.services(), paths.errors(), paths.traces(), paths.changes(), paths.aiApps(), paths.resources("pod"), paths.settings("audit"), paths.notify("sent")];
 
 test("每一组前面都写着它管什么，一组里只有一项选中", async ({ page: p, app }) => {
   for (const path of WITH_FILTERS) {
@@ -16,6 +16,14 @@ test("每一组前面都写着它管什么，一组里只有一项选中", async
       if ((await chips.count()) > 0) await expect(g.locator('[aria-pressed="true"]'), path).toHaveCount(1);
     }
   }
+});
+
+test("事件页只有一组筛选，直接排开：有名字，只有一项选中", async ({ page: p, app, t }) => {
+  await app.open(paths.incidents());
+  const group = p.getByRole("group", { name: t.ui.states.statusLabel });
+  await expect(group.locator('button[aria-pressed="true"]')).toHaveCount(1);
+  await group.locator('button[aria-pressed="false"]').first().click();
+  await expect(group.locator('button[aria-pressed="true"]')).toHaveCount(1);
 });
 
 test("同一件事在哪一页都是同一种控件", async ({ page: p, app, backend, t }) => {
@@ -51,13 +59,18 @@ test.describe("400 宽", () => {
   });
 
   test("第一屏先看到结论：那句结论排在筛选前面，分区导航只占一行", async ({ page: p, app }) => {
-    for (const path of [paths.services(), paths.errors(), paths.traces(), paths.aiApps(), paths.incidents()]) {
+    for (const path of [paths.services(), paths.errors(), paths.traces(), paths.aiApps()]) {
       await app.open(path);
       const line = (await p.locator(".ai-line").first().boundingBox())!;
       const bar = (await p.locator(".fbar").boundingBox())!;
       expect(line.y + line.height, path).toBeLessThanOrEqual(bar.y);
       expect(line.y + line.height, path).toBeLessThan(800);
     }
+    await app.open(paths.incidents()); // 结论就是标题下面那句，与一行数
+    const head = (await p.locator(".ph").first().boundingBox())!;
+    const filters = (await p.locator(".chips").first().boundingBox())!;
+    expect(head.y + head.height).toBeLessThanOrEqual(filters.y);
+    expect(filters.y + filters.height).toBeLessThan(400);
     for (const path of [paths.resources("deployment"), paths.settings("audit")]) {
       await app.open(path);
       expect((await p.locator(".kinds").boundingBox())!.height, path).toBeLessThan(60);

@@ -4722,6 +4722,10 @@ export interface components {
             retryAfterSeconds?: number;
         };
         AIOpsIncident: {
+            /** @description 为什么（只在事件列表里给）；看的人没有权限看结论时只有查到哪一步 */
+            cause?: components["schemas"]["IncidentCause"] | null;
+            /** @description 出了什么事：标题与列表照它写，与通知同一句；什么都没记下的旧事件为 null */
+            what: components["schemas"]["IncidentWhat"] | null;
             id: string;
             clusterId: string;
             /**
@@ -4890,35 +4894,33 @@ export interface components {
              */
             overdueAt: string | null;
         };
-        /** @description 一次计划内的中断合起来说：维护时段的同一次，或同一次发布，带出了几起、现在各怎样 */
-        ExpectedRound: {
+        /** @description 计划内的中断收成一行：同一个工作负载的发布、同一条维护时段、同一台节点这些天里断过几次 */
+        PlannedRepeat: {
             expected: components["schemas"]["IncidentExpected"];
-            /**
-             * Format: date-time
-             * @description 其中最早那一起开始的时刻
-             */
-            startedAt: string;
-            /** @description 一共带出几起 = ongoing + clearing + recovered + lost + overdue */
-            total: number;
-            /** @description 还断着 */
+            /** @description 最近一次里的一起 */
+            incidentId: string;
+            /** @description 断过几次（一次带出好几个对象的算一次） */
+            times: number;
+            /** @description 最近一次断了几个对象 */
+            objects: number;
+            /** @description 其中还断着的 */
             ongoing: number;
-            /** @description 已经回落，正在确认 */
-            clearing: number;
-            recovered: number;
-            /** @description 失联关闭，不知道有没有恢复 */
-            lost: number;
-            /** @description 转成了正常故障，不再按计划内算（不在 counts.expected 里） */
-            overdue: number;
+            /** Format: date-time */
+            lastAt: string;
             /**
              * Format: int64
-             * @description 已经断完（含正在确认）的里最短的断了多久；一起都没断完为 null
+             * @description 每次断多久（中位数）；一起都没断完为 null
              */
-            shortestSeconds: number | null;
-            /**
-             * Format: int64
-             * @description 已经断完（含正在确认）的里最长的断了多久；一起都没断完为 null
-             */
-            longestSeconds: number | null;
+            typicalSeconds: number | null;
+        };
+        /** @description 一起事件的「为什么」：查到哪一步、原因那一句、还差什么 */
+        IncidentCause: {
+            /** @enum {string} */
+            state: "none" | "running" | "failed" | "found" | "partial" | "unclear";
+            /** @description 查清了的写查清的那一样，没查清的写最可能的；没有、没有权限为空串 */
+            statement: string;
+            /** @description 还差什么；都查清了、没有权限为空串 */
+            gap: string;
         };
         ExpectedOverdueDetail: {
             /** @enum {string} */
@@ -4933,8 +4935,85 @@ export interface components {
              */
             reason: "rollout_failed" | "still_down" | "deadline" | "not_covered" | "other_signal" | "cannot_tell" | "window_ended" | "node_not_back";
         };
+        /** @description 「出了什么事」：用哪一种说法与要填的几个数，字在页面的语言文件里 */
+        IncidentWhat: {
+            /** @enum {string} */
+            kind: "failing" | "slow" | "no_requests" | "few_requests" | "requests_off" | "error_logs" | "container" | "restarted" | "event" | "node" | "unavailable" | "no_pods" | "memory_killed" | "memory_filling" | "rollout" | "unreachable" | "cert_expiring" | "condition" | "signal" | "no_own_signal";
+            /** @description 是哪一类信号（同证据的 signal）；没有为空串 */
+            signal: string;
+            /** @description 原因码；没有为空串 */
+            reason: string;
+            /** @description 从外面打不开、证书快到期的域名；其余为空串 */
+            host: string;
+            /** @description 坏掉的那个数；写不出数的为 null */
+            number: {
+                /** @enum {string} */
+                unit: "ms" | "percent" | "per_minute" | "per_5m" | "p99_ms" | "avg_ms" | "per_second";
+                now: number | null;
+                /** @description 平时多少；不知道为 null */
+                usual: number | null;
+                /**
+                 * @description 「平时」是平时、平时最多、平时至少，还是人认作的新的平时
+                 * @enum {string}
+                 */
+                bound: "about" | "most" | "least" | "accepted";
+                /** Format: date-time */
+                since: string | null;
+            } | null;
+            /** @description 主要是哪个接口；说不出是哪一个为 null */
+            operation: {
+                name: string;
+                sharePercent: number;
+                now: number;
+                usual: number | null;
+            } | null;
+            /** @description 要几个副本、断了几个；不是工作负载、不知道为 null */
+            replicas: {
+                desired: number;
+                down: number;
+            } | null;
+            services: string[];
+            /** @description 打不开的入口背后，一个就绪的都没有的工作负载；没有为 null */
+            behind: {
+                type: string;
+                namespace: string;
+                name: string;
+            } | null;
+            memory: {
+                container: string;
+                /** @description 上限（K8s 的写法）；没设为空串 */
+                limit: string;
+                restarts: number;
+                /** Format: int64 */
+                nowBytes: number;
+                /** Format: int64 */
+                limitBytes: number;
+                /** Format: date-time */
+                fullFrom: string | null;
+            } | null;
+            /** @description 告警条件过的线；不是条件开的、看的人没有权限看条件时为 null */
+            condition: {
+                name: string;
+                value: number;
+                threshold: number;
+                /** @enum {string} */
+                op: "gt" | "lt";
+                unit: string;
+            } | null;
+            /** @description 证书还剩几天；其余为 0 */
+            days: number;
+            /**
+             * Format: date-time
+             * @description 里面的数是什么时候的
+             */
+            at: string;
+        };
         /** @description 各筛选的个数；计划内的中断只数在 expected 里，其余各项都不含它们（转成正常故障的不算计划内） */
         AIOpsIncidentCounts: {
+            /** @description 查完了但没查清的（含只查清了直接原因的） */
+            unclear: number;
+            /** @description 反复出现的 */
+            repeated: number;
             /** @description 计划内的中断有几起 */
             expected: number;
             all: number;
@@ -4975,6 +5054,10 @@ export interface components {
             closeAt: string | null;
         };
         AIOpsIncidentDetail: {
+            /** @description 哪几块证据直接放出来（其余收起）：errors 出的错与样例、slow_request 最慢的那条请求、memory 内存走势、repeats 以前几次的时刻 */
+            showcase: ("errors" | "slow_request" | "memory" | "repeats")[];
+            /** @description 出了什么事（同列表） */
+            what: components["schemas"]["IncidentWhat"] | null;
             /** @description 计划内的发布背后的那次发布；不是发布、没查到为 null */
             expectedRelease: components["schemas"]["IncidentRelease"] | null;
             /** @description 来龙去脉的几个时刻，早的在前 */
@@ -5339,6 +5422,10 @@ export interface components {
             source: "caller_edge" | "ingress_slo" | "probe";
         };
         AIOpsIncidentLinkRef: {
+            /** Format: date-time */
+            startedAt: string;
+            /** @description 出了什么事；旧事件没有记下的为 null */
+            what: components["schemas"]["IncidentWhat"] | null;
             incidentId: string;
             subject: string;
             subjectType: string;
@@ -9390,6 +9477,8 @@ export interface components {
             spans: components["schemas"]["APMSpan"][];
             /** @description 有任一段出错（与链路列表的 hasError 同一判法） */
             hasError: boolean;
+            /** @description 自己花的时间（减去里面各段）最多的那一段；没有哪一段特别突出时为空串 */
+            slowestSpanId: string;
             /** @description spans 里连着重复的同一种操作（同一个上级、同一个服务、同一种操作、语句只有值不同；至少连着 3 段，带下级的、出错的不算），页面合成一行 */
             repeats: {
                 firstSpanId: string;
@@ -9753,6 +9842,66 @@ export interface components {
             from: string;
             to: string;
         };
+        /** @description 怎么传开的：一处一行、同一条时间轴，每一处只有真的坏着的那一段；另写查过没问题的、没有单独检查过的 */
+        ChainSpread: {
+            /** @description 源头在前，其余按各自开始坏的先后 */
+            rows: components["schemas"]["SpreadRow"][];
+            /** @description 没列出来的还有几处 */
+            more: number;
+            /** @description 检测过、没有变慢没有出错的 */
+            checked: components["schemas"]["SpreadName"][];
+            /** @description 只有曲线、没有单独检测过的（数据库） */
+            unchecked: components["schemas"]["SpreadName"][];
+            /** @description 发布、发现、通知的时刻（可能早于时间轴） */
+            marks: {
+                /** @enum {string} */
+                kind: "release" | "found" | "notified";
+                at: string;
+                /** @description release 是哪个对象的发布；其余为空串 */
+                name: string;
+            }[];
+        };
+        SpreadName: {
+            lane: string;
+            name: string;
+        };
+        SpreadRow: {
+            /** @description 链上的哪一环（ChainLane.key，看证据用）；对不上为空串 */
+            lane: string;
+            name: string;
+            type: string;
+            /** @enum {string} */
+            role: "source" | "dragged";
+            /**
+             * @description curve = 画的就是坏掉的那个数；band = 没有逐分钟的数，只画坏着的那一段
+             * @enum {string}
+             */
+            shape: "curve" | "band";
+            metric: components["schemas"]["ChainMetric"] | null;
+            /** @description curve 时与 timestamps 一一对应；band 为空数组 */
+            values: (number | null)[];
+            peak: number | null;
+            usual: number | null;
+            from: string;
+            /** @description 还没好的为 null */
+            to: string | null;
+            /**
+             * Format: int64
+             * @description 比源头晚多久（早为负）；源头自己为 null
+             */
+            lateSeconds: number | null;
+            /** @description 坏的是副本：要几个、断了几个；其余为 null */
+            replicas: {
+                desired: number;
+                down: number;
+            } | null;
+            /** @description 从外面打不开的：探测失败了几次 */
+            failures: number;
+            /** @description 被牵连的：最高有多少请求失败 */
+            peakErrorPct: number | null;
+            /** @description 这一处自己有事件的编号；没有为空串 */
+            incidentId: string;
+        };
         /** @description 事件页第一屏要的归纳 */
         ChainBrief: {
             /** @description 侧卡画哪一环（ChainLane.key）：出问题的那一环；没有能画的（从外面打不开的事件：外部一行画的是打开要多久，看不出打不开）为空串 */
@@ -9830,6 +9979,7 @@ export interface components {
             text: string;
         };
         IncidentChain: {
+            spread: components["schemas"]["ChainSpread"];
             brief: components["schemas"]["ChainBrief"];
             /** @description 事件自己的变化与 changes 按时间排在一起，早的在前（按看的人的权限裁过） */
             timeline: components["schemas"]["IncidentTimelineEntry"][];
@@ -9950,7 +10100,7 @@ export interface components {
              * @description problem = 有异常信号、被终止过，或是归并带出来的（源头、受影响、被连带）；quiet = 取到了曲线、没发现异常；unknown = 没有异常信号、曲线也没取到，说不准
              * @enum {string}
              */
-            health: "problem" | "quiet" | "unknown";
+            health: "problem" | "quiet" | "unchecked" | "unknown";
             key: string;
             /**
              * @description dependency = 事件里的服务调用的下游（服务或数据库，不是事件成员，没有起点，曲线只供对照）； linked_root / impacted 行是那一起的根因实体的类型（logs、host 只出现在这两种行）；more = 合成的「另有 N 起 / 个」一行（没有对象，不能点开）
@@ -10087,6 +10237,19 @@ export interface components {
             lost: number;
         };
         IncidentsOverview: {
+            /** @description 最近 7 天的里，查清了原因的几起（含只查清了直接原因的） */
+            known7d: number;
+            /**
+             * Format: int64
+             * @description 最近 7 天已经恢复的，一半在这么久之内好；没有已恢复的为 null
+             */
+            medianSeconds: number | null;
+            /** @description 最近 7 天最常见的是哪一种（至少两起）；没有为 null */
+            common: {
+                /** @description IncidentWhat 的 kind，或 release（同一次发布带出的、发布卡住的） */
+                kind: string;
+                count: number;
+            } | null;
             tz: string;
             /**
              * Format: date-time
@@ -18153,6 +18316,10 @@ export interface operations {
                 postmortem?: "pending";
                 /** @description 计划内的中断（exclude 不列、only 只列、all 与不给都列；转成正常故障的不算计划内） */
                 expected?: "exclude" | "only" | "all";
+                /** @description unclear = 查完了但没查清（含只查清了直接原因的） */
+                cause?: "unclear";
+                /** @description true = 只要反复出现的（规则见 repeatedDays、repeatedMin） */
+                repeated?: "true" | "false";
                 from?: string;
                 to?: string;
                 limit?: number;
@@ -18174,10 +18341,14 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["AIOpsIncident"][];
                         total: number;
-                        /** @description 同样的筛选条件下（不看 expected 与分页）计划内的中断有几起 */
-                        expectedCount: number;
-                        /** @description 最近一次计划内的中断（不看筛选与分页）；没有计划内的为 null */
-                        latestExpected: components["schemas"]["ExpectedRound"] | null;
+                        /** @description 看的人没有权限看调查结论：各行的 cause 只有查到哪一步 */
+                        causesHidden: boolean;
+                        /** @description 最近 repeatedDays 天计划内的中断，同一个来源的收成一行，最近断过的在前（不看筛选与分页） */
+                        plannedRepeats: components["schemas"]["PlannedRepeat"][];
+                        /** @description 「反复出现」看多少天 */
+                        repeatedDays: number;
+                        /** @description 「反复出现」是至少几起 */
+                        repeatedMin: number;
                         counts: components["schemas"]["AIOpsIncidentCounts"];
                     };
                 };

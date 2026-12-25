@@ -4,7 +4,16 @@
 import { useI18n } from "@/i18n/context";
 import type { ReasonTexts } from "@/lib/incident/view-format";
 
+type Texts = ReturnType<typeof useI18n>["t"];
+
+export function reasonTextsOf(t: Texts): ReasonTexts {
+  return {
+    conditionMetrics: t.ui.notify.cond.metrics, podReasons: t.ui.infra.node.pods.reasons, eventReasons: t.ui.resources.eventReason, jobReasons: t.aiops.detail.jobFailureReasons,
+    nodeDownReasons: t.aiops.detail.nodeDownReasons, platformReasons: t.aiops.detail.platformReasons, rolloutReasons: t.aiops.detail.rolloutReasons, usualReasons: t.aiops.detail.usualReasons,
+    otherReason: t.aiops.detail.otherReason,
+  };
+}
+
 export function useReasonTexts(): ReasonTexts {
-  const { t } = useI18n();
-  return { conditionMetrics: t.ui.notify.cond.metrics, podReasons: t.ui.infra.node.pods.reasons, eventReasons: t.ui.resources.eventReason, jobReasons: t.aiops.detail.jobFailureReasons, nodeDownReasons: t.aiops.detail.nodeDownReasons, platformReasons: t.aiops.detail.platformReasons, rolloutReasons: t.aiops.detail.rolloutReasons, usualReasons: t.aiops.detail.usualReasons, otherReason: t.aiops.detail.otherReason };
+  return reasonTextsOf(useI18n().t);
 }

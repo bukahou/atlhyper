@@ -92,7 +92,7 @@ export default function TraceDetailPage() {
               <h2>{d.waterfall}</h2>
               <span>{d.waterfallSub}</span>
             </header>
-            <Waterfall spans={detail.spans} repeats={detail.repeats} totalMs={detail.durationMs} selected={selected?.spanId ?? ""} onSelect={setPicked} />
+            <Waterfall spans={detail.spans} repeats={detail.repeats} totalMs={detail.durationMs} selected={selected?.spanId ?? ""} slowest={detail.slowestSpanId} onSelect={setPicked} />
           </section>
           <div className="col c4">
             <SpanCard span={selected} />

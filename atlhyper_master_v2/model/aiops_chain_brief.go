@@ -12,9 +12,10 @@ import (
 
 // 一环现在算什么情况（ChainLane.Health）：页面先列有问题的，其余收成一句
 const (
-	ChainHealthProblem = "problem" // 有异常信号、被终止过，或是归并带出来的（源头、受影响、被连带）
-	ChainHealthQuiet   = "quiet"   // 取到了曲线，没有发现异常
-	ChainHealthUnknown = "unknown" // 没有异常信号，曲线也没取到：说不准，⛔ 不说成正常
+	ChainHealthProblem   = "problem"   // 有异常信号、被终止过，或是归并带出来的（源头、受影响、被连带）
+	ChainHealthQuiet     = "quiet"     // 取到了曲线，没有发现异常
+	ChainHealthUnchecked = "unchecked" // 只有曲线，没有单独检测过（数据库）：⛔ 不说成没有异常
+	ChainHealthUnknown   = "unknown"   // 没有异常信号，曲线也没取到：说不准，⛔ 不说成正常
 )
 
 // ChainBrief 事件页第一屏要的归纳

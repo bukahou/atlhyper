@@ -44,7 +44,7 @@ func TestWithLinked_ImpactedComparedBySameMoment(t *testing.T) {
 		t.Errorf("开始写它自己信号变坏的时刻 %s：%v", want, lane.Linked.StartedAt)
 	}
 	_, _, index := axisOf(c)
-	if lane.OnsetIndex == nil || *lane.OnsetIndex != *index(t0.Add(6*time.Minute)) {
+	if lane.OnsetIndex == nil || *lane.OnsetIndex != *index(t0.Add(6 * time.Minute)) {
 		t.Errorf("起点落在信号变坏那一格：%v", lane.OnsetIndex)
 	}
 }

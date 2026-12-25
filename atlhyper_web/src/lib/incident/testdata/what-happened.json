@@ -1,0 +1,731 @@
+[
+  {
+    "name": "01 failing",
+    "what": {
+      "kind": "failing",
+      "signal": "apm_errors",
+      "reason": "",
+      "host": "",
+      "number": {
+        "unit": "percent",
+        "now": 40,
+        "usual": 0.12,
+        "bound": "about",
+        "since": null
+      },
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "40% of requests failing, usually 0.12%",
+      "ja": "リクエストの 40% が失敗、普段は 0.12%",
+      "zh": "40% 的请求失败，平时 0.12%"
+    }
+  },
+  {
+    "name": "02 failing, usual unknown, some replicas down",
+    "what": {
+      "kind": "failing",
+      "signal": "apm_errors",
+      "reason": "",
+      "host": "",
+      "number": {
+        "unit": "percent",
+        "now": 22.4,
+        "usual": null,
+        "bound": "about",
+        "since": null
+      },
+      "operation": null,
+      "replicas": {
+        "desired": 3,
+        "down": 1
+      },
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "22% of requests failing; 1 of 3 replicas down, the rest still serve requests",
+      "ja": "リクエストの 22% が失敗。レプリカ 3 件のうち 1 件が停止、残りはリクエストを受けています",
+      "zh": "22% 的请求失败，3 个副本断了 1 个，剩下的还在接请求"
+    }
+  },
+  {
+    "name": "03 failing for a while, one endpoint",
+    "what": {
+      "kind": "failing",
+      "signal": "apm_errors",
+      "reason": "",
+      "host": "",
+      "number": {
+        "unit": "percent",
+        "now": 12,
+        "usual": 0.3,
+        "bound": "most",
+        "since": "2026-01-08T04:15:00Z"
+      },
+      "operation": {
+        "name": "POST /orders",
+        "sharePercent": 30,
+        "now": 40,
+        "usual": 0.2
+      },
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "12% of requests failing, usually at most 0.3%, for 25 min; mostly endpoint POST /orders: 40% now, usually 0.2%",
+      "ja": "リクエストの 12% が失敗、普段は最大 0.3%（25 分続いています）。主にエンドポイント POST /orders：現在 40%、普段は 0.2%",
+      "zh": "12% 的请求失败，平时最多 0.3%，已经 25 分钟，主要是接口 POST /orders：现在 40%，平时 0.2%"
+    }
+  },
+  {
+    "name": "04 slow",
+    "what": {
+      "kind": "slow",
+      "signal": "apm_latency",
+      "reason": "",
+      "host": "",
+      "number": {
+        "unit": "ms",
+        "now": 1172,
+        "usual": 44,
+        "bound": "most",
+        "since": "2026-01-08T04:15:00Z"
+      },
+      "operation": {
+        "name": "GET /cart",
+        "sharePercent": 6,
+        "now": 1890,
+        "usual": 210
+      },
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "P95 1.17 s, usually at most 44 ms, for 25 min; mostly endpoint GET /cart: 1.89 s now, usually 210 ms",
+      "ja": "P95 1.17 秒、普段は最大 44 ms（25 分続いています）。主にエンドポイント GET /cart：現在 1.89 秒、普段は 210 ms",
+      "zh": "P95 1.17 秒，平时最多 44 毫秒，已经 25 分钟，主要是接口 GET /cart：现在 1.89 秒，平时 210 毫秒"
+    }
+  },
+  {
+    "name": "05 slow, endpoint not seen before",
+    "what": {
+      "kind": "slow",
+      "signal": "apm_latency",
+      "reason": "",
+      "host": "",
+      "number": {
+        "unit": "ms",
+        "now": 480,
+        "usual": 230,
+        "bound": "most",
+        "since": "2026-01-08T04:15:00Z"
+      },
+      "operation": {
+        "name": "GET /export",
+        "sharePercent": 12,
+        "now": 2400,
+        "usual": null
+      },
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "P95 480 ms, usually at most 230 ms, for 25 min; mostly endpoint GET /export: 2.4 s now, not seen before",
+      "ja": "P95 480 ms、普段は最大 230 ms（25 分続いています）。主にエンドポイント GET /export：現在 2.4 秒、これまで見たことのないエンドポイントです",
+      "zh": "P95 480 毫秒，平时最多 230 毫秒，已经 25 分钟，主要是接口 GET /export：现在 2.4 秒，以前没见过这个接口"
+    }
+  },
+  {
+    "name": "06 slow, P99",
+    "what": {
+      "kind": "slow",
+      "signal": "apm_latency",
+      "reason": "",
+      "host": "",
+      "number": {
+        "unit": "p99_ms",
+        "now": 2050,
+        "usual": 310,
+        "bound": "about",
+        "since": null
+      },
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "P99 2.05 s, usually 310 ms",
+      "ja": "P99 2.05 秒、普段は 310 ms",
+      "zh": "P99 2.05 秒，平时 310 毫秒"
+    }
+  },
+  {
+    "name": "07 slow, average",
+    "what": {
+      "kind": "slow",
+      "signal": "apm_latency",
+      "reason": "",
+      "host": "",
+      "number": {
+        "unit": "avg_ms",
+        "now": 640,
+        "usual": 90,
+        "bound": "about",
+        "since": null
+      },
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "Average latency 640 ms, usually 90 ms",
+      "ja": "平均応答時間 640 ms、普段は 90 ms",
+      "zh": "平均耗时 640 毫秒，平时 90 毫秒"
+    }
+  },
+  {
+    "name": "08 no requests",
+    "what": {
+      "kind": "no_requests",
+      "signal": "request_drop",
+      "reason": "",
+      "host": "",
+      "number": {
+        "unit": "per_minute",
+        "now": 0,
+        "usual": 120,
+        "bound": "least",
+        "since": "2026-01-08T04:15:00Z"
+      },
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "No requests at all, usually at least 120 per minute, for 25 min",
+      "ja": "リクエストが 1 件も来ていません。普段は毎分少なくとも 120 件（25 分続いています）",
+      "zh": "一个请求都没有，平时每分钟至少 120 个，已经 25 分钟"
+    }
+  },
+  {
+    "name": "09 few requests",
+    "what": {
+      "kind": "few_requests",
+      "signal": "request_drop",
+      "reason": "",
+      "host": "",
+      "number": {
+        "unit": "per_minute",
+        "now": 3,
+        "usual": 120,
+        "bound": "least",
+        "since": "2026-01-08T04:15:00Z"
+      },
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "3 requests per minute, usually at least 120, for 25 min",
+      "ja": "毎分のリクエスト 3 件、普段は少なくとも 120 件（25 分続いています）",
+      "zh": "每分钟请求数 3 个，平时至少 120 个，已经 25 分钟"
+    }
+  },
+  {
+    "name": "10 requests off",
+    "what": {
+      "kind": "requests_off",
+      "signal": "request_volume",
+      "reason": "",
+      "host": "",
+      "number": {
+        "unit": "per_second",
+        "now": 0.2,
+        "usual": 3.1,
+        "bound": "about",
+        "since": null
+      },
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "0.2 requests per second, usually 3.1",
+      "ja": "毎秒のリクエスト 0.2 件、普段は 3.1 件",
+      "zh": "每秒请求数 0.2 个，平时 3.1 个"
+    }
+  },
+  {
+    "name": "11 error logs",
+    "what": {
+      "kind": "error_logs",
+      "signal": "log_errors",
+      "reason": "",
+      "host": "",
+      "number": {
+        "unit": "per_5m",
+        "now": 1200,
+        "usual": 90,
+        "bound": "about",
+        "since": null
+      },
+      "operation": null,
+      "replicas": null,
+      "services": [
+        "checkout",
+        "cart"
+      ],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "1200 error logs in 5 min, usually 90; mostly from checkout, cart",
+      "ja": "5 分間のエラーログ 1200 件、普段は 90 件。主に checkout、cart",
+      "zh": "5 分钟的错误日志 1200 条，平时 90 条，主要来自 checkout、cart"
+    }
+  },
+  {
+    "name": "12 accepted usual",
+    "what": {
+      "kind": "slow",
+      "signal": "apm_latency",
+      "reason": "",
+      "host": "",
+      "number": {
+        "unit": "ms",
+        "now": 900,
+        "usual": 410,
+        "bound": "accepted",
+        "since": "2026-01-08T04:15:00Z"
+      },
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "P95 900 ms, accepted as the new usual: 410 ms, for 25 min",
+      "ja": "P95 900 ms、新しい普段として登録された値は 410 ms（25 分続いています）",
+      "zh": "P95 900 毫秒，认作新的平时的是 410 毫秒，已经 25 分钟"
+    }
+  },
+  {
+    "name": "13 container",
+    "what": {
+      "kind": "container",
+      "signal": "container_crash",
+      "reason": "CrashLoopBackOff",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "replicas": {
+        "desired": 2,
+        "down": 2
+      },
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "Container keeps crashing; all 2 replicas are down, can’t serve requests now",
+      "ja": "コンテナ：強制終了の繰り返し。レプリカ 2 件すべて停止、今はリクエストを受けられません",
+      "zh": "容器反复被终止，2 个副本全断了，现在接不了请求"
+    }
+  },
+  {
+    "name": "14 not ready",
+    "what": {
+      "kind": "container",
+      "signal": "container_crash",
+      "reason": "NotReady",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "replicas": {
+        "desired": 1,
+        "down": 1
+      },
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "Container not ready; its only replica is down, can’t serve requests now",
+      "ja": "コンテナ：準備できていない。唯一のレプリカが停止、今はリクエストを受けられません",
+      "zh": "容器没就绪，唯一的副本断了，现在接不了请求"
+    }
+  },
+  {
+    "name": "15 restarted",
+    "what": {
+      "kind": "restarted",
+      "signal": "restarts",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "replicas": {
+        "desired": 2,
+        "down": 0
+      },
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "Container restarted; all 2 replicas up right now, still serving requests",
+      "ja": "コンテナが再起動しました。レプリカ 2 件は今そろっていて、リクエストを受けられます",
+      "zh": "容器重启了，2 个副本现在都在，还接得了请求"
+    }
+  },
+  {
+    "name": "16 event",
+    "what": {
+      "kind": "event",
+      "signal": "k8s_event",
+      "reason": "FailedScheduling",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "replicas": {
+        "desired": 3,
+        "down": 2
+      },
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "No node can take the Pod; 2 of 3 replicas down, the rest still serve requests",
+      "ja": "Pod を配置できるノードがありません。レプリカ 3 件のうち 2 件が停止、残りはリクエストを受けています",
+      "zh": "Pod 排不上节点，3 个副本断了 2 个，剩下的还在接请求"
+    }
+  },
+  {
+    "name": "17 node",
+    "what": {
+      "kind": "node",
+      "signal": "node_down",
+      "reason": "not_ready",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "Can’t be reached (not ready)",
+      "ja": "接続できません（NotReady）",
+      "zh": "连不上了（不就绪）"
+    }
+  },
+  {
+    "name": "18 replicas",
+    "what": {
+      "kind": "unavailable",
+      "signal": "workload_unavailable",
+      "reason": "50",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "replicas": {
+        "desired": 4,
+        "down": 2
+      },
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "2 of 4 replicas down, the rest still serve requests",
+      "ja": "レプリカ 4 件のうち 2 件が停止、残りはリクエストを受けています",
+      "zh": "4 个副本断了 2 个，剩下的还在接请求"
+    }
+  },
+  {
+    "name": "19 no pods",
+    "what": {
+      "kind": "no_pods",
+      "signal": "workload_unavailable",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "replicas": {
+        "desired": 2,
+        "down": 2
+      },
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "2 replicas wanted, but there is not a single Pod, can’t serve requests now",
+      "ja": "必要なレプリカ 2 件に対し Pod が 1 つもなく、今はリクエストを受けられません",
+      "zh": "要 2 个副本，一个 Pod 都没有，现在接不了请求"
+    }
+  },
+  {
+    "name": "20 memory killed",
+    "what": {
+      "kind": "memory_killed",
+      "signal": "container_crash",
+      "reason": "OOMKilled",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": {
+        "container": "checkout",
+        "limit": "512Mi",
+        "restarts": 3,
+        "nowBytes": 0,
+        "limitBytes": 0,
+        "fullFrom": null
+      },
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "Memory hit its limit of 512Mi and it keeps getting killed, 3 restarts so far. It came back up on its own",
+      "ja": "メモリが上限 512Mi に達し、強制終了を繰り返しています（再起動 3 回）。すでに自動で再起動しています",
+      "zh": "内存到了上限 512Mi，反复被系统终止，已经重启 3 次，已经自己起来了"
+    }
+  },
+  {
+    "name": "21 unreachable",
+    "what": {
+      "kind": "unreachable",
+      "signal": "",
+      "reason": "",
+      "host": "shop.example.com",
+      "number": null,
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": {
+        "type": "deployment",
+        "namespace": "shop",
+        "name": "web"
+      },
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "shop.example.com won’t open from outside, 3 failures in a row; Deployment shop/web behind it has no ready replica",
+      "ja": "shop.example.com に外部から接続できません（3 回連続で失敗）。背後の Deployment shop/web に準備のできたレプリカが 1 件もありません",
+      "zh": "shop.example.com 从外面打不开，连着 3 次了，背后的 Deployment shop/web 一个就绪的都没有"
+    }
+  },
+  {
+    "name": "22 certificate",
+    "what": {
+      "kind": "cert_expiring",
+      "signal": "",
+      "reason": "",
+      "host": "shop.example.com",
+      "number": null,
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 6,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "The certificate of shop.example.com has 6 days left, with no sign of renewal",
+      "ja": "shop.example.com の証明書の残りは 6 日で、更新の形跡がありません",
+      "zh": "shop.example.com 的证书还剩 6 天，没有续期的迹象"
+    }
+  },
+  {
+    "name": "23 condition",
+    "what": {
+      "kind": "condition",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": {
+        "name": "checkout P99",
+        "value": 1240,
+        "threshold": 800,
+        "op": "gt",
+        "unit": "ms"
+      },
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "“checkout P99” crossed: now 1240 ms, above 800 ms",
+      "ja": "「checkout P99」のしきい値超過：現在 1240 ms、しきい値 800 ms より高い",
+      "zh": "「checkout P99」过线：现在 1240 ms，高于 800 ms"
+    }
+  },
+  {
+    "name": "24 no own signal",
+    "what": {
+      "kind": "no_own_signal",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "Nothing wrong with the object itself; something it depends on has a problem",
+      "ja": "この対象自体に異常はなく、依存先に問題があります",
+      "zh": "它自己没有异常，是它依赖的对象出了问题"
+    }
+  },
+  {
+    "name": "25 rollout",
+    "what": {
+      "kind": "rollout",
+      "signal": "rollout_stuck",
+      "reason": "image_pull",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "replicas": {
+        "desired": 3,
+        "down": 0
+      },
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "Stuck rollout. The new version hasn’t come up for 20 min; the old version is still serving requests. Where it stopped: container checkout, image can’t be pulled",
+      "ja": "ロールアウトの停滞：新しいバージョンが 20 分起動していません。旧バージョンはまだリクエストを受けています。止まっている箇所：コンテナ checkout、イメージを取得できない",
+      "zh": "发布卡住：新版本 20 分钟没起来，旧版本还在接请求；容器 checkout 拉不到镜像"
+    }
+  },
+  {
+    "name": "26 other signal",
+    "what": {
+      "kind": "signal",
+      "signal": "cluster_dns",
+      "reason": "dns_all",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "Cluster DNS problem (none of the Pods answer correctly)",
+      "ja": "クラスタ DNS の異常（すべて正しく応答しない）",
+      "zh": "集群 DNS 不正常（全都答不上来）"
+    }
+  }
+]

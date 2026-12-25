@@ -15,7 +15,7 @@ import { fill } from "@/ui/format/template";
 /** 缩进到第几层为止：再深的也按这一层画，名字才放得下 */
 const MAX_INDENT = 8;
 
-export function Waterfall({ spans, repeats = [], totalMs, selected, onSelect }: { spans: Span[]; repeats?: SpanRun[]; totalMs: number; selected: string; onSelect: (id: string) => void }) {
+export function Waterfall({ spans, repeats = [], totalMs, selected, slowest = "", onSelect }: { spans: Span[]; /** 自己花的时间最多的那一段（后端给）；没有为空串 */ slowest?: string; repeats?: SpanRun[]; totalMs: number; selected: string; onSelect: (id: string) => void }) {
   const { t } = useI18n();
   const d = t.ui.traces.detail;
   const units = t.ui.services.units;
@@ -42,13 +42,14 @@ export function Waterfall({ spans, repeats = [], totalMs, selected, onSelect }: 
       <button
         key={s.spanId}
         type="button"
-        className={[s.statusCode === "Error" && "bad", s.spanId === selected && "sel"].filter(Boolean).join(" ") || undefined}
+        className={[s.statusCode === "Error" && "bad", s.spanId === selected && "sel", !run && s.spanId === slowest && "slowest"].filter(Boolean).join(" ") || undefined}
         aria-expanded={run ? false : undefined}
         onClick={pick}
       >
         <span style={{ "--depth": Math.min(MAX_INDENT, s.depth ?? 0) } as CSSProperties}>
           <b>{s.operation || s.spanName}</b>
           {run && <strong>{fill(d.repeat, { n: run.count, slowest: msText(run.slowestMs, units) })}</strong>}
+          {!run && s.spanId === slowest && <strong>{t.ui.glance.proof.slowHere}</strong>}
           {detail && <small>{detail}</small>}
         </span>
         <i>{group.map(bar)}</i>

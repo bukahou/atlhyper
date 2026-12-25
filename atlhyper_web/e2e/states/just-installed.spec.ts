@@ -30,8 +30,8 @@ test("事件与首页简报：不说最近 7 天没有事件、不说一切正�
   const quiet = { ...overview, watchedSince: at, active: 0, activeList: [], activeFirst: null, activeLead: null, last7d: 0, daily: overview.daily.map((d) => ({ ...d, warning: 0, critical: 0 })) };
   backend.on("GET /api/v2/aiops/incidents/overview", quiet);
   await app.open(paths.incidents());
-  await expect(page.locator(".card").getByText(head(t.ui.incidents.daily.emptySince), { exact: false })).toBeVisible();
-  await expect(page.locator(".card").getByText(t.ui.incidents.daily.empty)).toHaveCount(0);
+  await expect(page.getByText(head(t.ui.incidents.daily.emptySince), { exact: false })).toBeVisible();
+  await expect(page.getByText(t.ui.incidentList.calmPlain, { exact: true })).toHaveCount(0);
 
   const brief = insightsData["GET /api/v2/overview/brief"]!;
   backend.on("GET /api/v2/overview/brief", { ...brief, state: "calm", pill: "learning", tone: "ok", incidentId: null, since: null, title: { code: "brief.calm_learning", params: { at } }, body: [{ code: "brief.quiet_since", params: { at } }] });

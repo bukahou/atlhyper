@@ -57,11 +57,17 @@ func (q *AIOpsQuery) GetAIOpsIncidentCounts(ctx context.Context, clusterID strin
 		{&out.Resolved, func(o *aiops.IncidentQueryOpts) { o.Phase = aiops.PhaseResolved }},
 		{&out.Unowned, func(o *aiops.IncidentQueryOpts) { o.Unowned = true }},
 		{&out.PostmortemPending, func(o *aiops.IncidentQueryOpts) { o.PostmortemPending = true }},
+		{&out.Unclear, func(o *aiops.IncidentQueryOpts) { o.Unclear = true }},
+		{&out.Repeated, func(o *aiops.IncidentQueryOpts) { o.Repeated = true }},
 		{&out.Expected, func(o *aiops.IncidentQueryOpts) { o.Expected = aiops.ExpectedOnly }},
 	} {
 		opts := base
 		c.set(&opts)
-		_, total, err := q.aiopsEngine.GetIncidents(ctx, withPostmortemRules(opts))
+		opts, err := q.withListRules(ctx, withPostmortemRules(opts))
+		if err != nil {
+			return nil, err
+		}
+		_, total, err := q.aiopsEngine.GetIncidents(ctx, opts)
 		if err != nil {
 			return nil, fmt.Errorf("统计事件个数: %w", err)
 		}
@@ -75,7 +81,10 @@ func (q *AIOpsQuery) GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQ
 	if q.aiopsEngine == nil {
 		return nil, 0, nil
 	}
-	opts = withPostmortemRules(opts)
+	opts, err := q.withListRules(ctx, withPostmortemRules(opts))
+	if err != nil {
+		return nil, 0, err
+	}
 	list, total, err := q.aiopsEngine.GetIncidents(ctx, opts)
 	if err != nil {
 		return nil, 0, err
@@ -132,6 +141,7 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 		detail.Verdict = aiops.VerdictOf(detail) // 成员数与影响数字补完之后再选模板
 		detail.RootNote = aiops.RootNoteOf(detail)
 		detail.Similar = q.similarIncidents(ctx, detail)
+		detail.Showcase = aiops.ShowcaseOf(detail)
 	}
 	return detail, nil
 }

@@ -71,6 +71,23 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	switch q.Get("cause") {
+	case "":
+	case "unclear": // 查完了但没查清的
+		opts.Unclear = true
+	default:
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cause 只能是 unclear")
+		return
+	}
+	switch q.Get("repeated") {
+	case "", "false":
+	case "true": // 反复出现的
+		opts.Repeated = true
+	default:
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "repeated 只能是 true")
+		return
+	}
+
 	// expected=exclude 不列计划内的中断、only 只列、all 与不给都列；转成正常故障的不算计划内
 	switch expected := q.Get("expected"); expected {
 	case "", "all":
@@ -105,17 +122,11 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 	if opts.Limit == 0 {
 		opts.Limit = 50
 	}
+	opts.Described = true
 
 	incidents, total, err := h.svc.GetAIOpsIncidents(r.Context(), opts)
 	if err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "读取事件失败")
-		return
-	}
-	planned := opts // 同样的筛选条件下计划内的有几起（列表收起时那一行「计划内 N 起」）
-	planned.Expected, planned.Limit, planned.Offset = aiops.ExpectedOnly, 1, 0
-	_, expectedCount, err := h.svc.GetAIOpsIncidents(r.Context(), planned)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "统计计划内的中断失败")
 		return
 	}
 	counts, err := h.svc.GetAIOpsIncidentCounts(r.Context(), opts.ClusterID, opts.Grouped)
@@ -124,22 +135,26 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	latest, err := h.svc.GetAIOpsLatestExpectedRound(r.Context(), opts.ClusterID, opts.Grouped)
+	planned, err := h.plannedRepeats(r, opts.ClusterID)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取最近一次计划内的中断失败")
+		handler.WriteInternalError(w, "读取计划内的中断失败", err)
 		return
 	}
-	if !handler.CanSeeConditionSpecifics(r) {
-		latest = latest.WithoutNotifySettings()
+	rows, err := h.withCauses(r, opts.ClusterID, withoutOperatorsUnless(r, ScaleIncidents(incidents)))
+	if err != nil {
+		handler.WriteInternalError(w, "读取各起事件的原因失败", err)
+		return
 	}
 
 	handler.WriteJSON(w, http.StatusOK, map[string]any{
 		"message":        "获取成功",
-		"data":           withoutOperatorsUnless(r, ScaleIncidents(incidents)),
+		"data":           rows,
 		"total":          total,
 		"counts":         counts,
-		"expectedCount":  expectedCount,
-		"latestExpected": latest,
+		"causesHidden":   !handler.CanReadInvestigation(r),
+		"plannedRepeats": planned,
+		"repeatedDays":   model.IncidentRepeatedDays,
+		"repeatedMin":    model.IncidentRepeatedMin,
 	})
 }
 

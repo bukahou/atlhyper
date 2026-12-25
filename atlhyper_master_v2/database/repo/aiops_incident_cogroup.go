@@ -19,6 +19,13 @@ func (r *aiopsIncidentRepo) SetCoGroup(ctx context.Context, groupID string, inci
 	return err
 }
 
+// SetHappened 记下一起事件出了什么事
+func (r *aiopsIncidentRepo) SetHappened(ctx context.Context, incidentID, happened string) error {
+	query, args := r.dialect.SetHappened(incidentID, happened)
+	_, err := r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
 // SetCoGroupRule 记下一起事件按副本归组的规则
 func (r *aiopsIncidentRepo) SetCoGroupRule(ctx context.Context, incidentID, rule string) error {
 	query, args := r.dialect.SetCoGroupRule(incidentID, rule)

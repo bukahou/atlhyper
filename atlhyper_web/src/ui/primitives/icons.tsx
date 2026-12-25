@@ -3,14 +3,14 @@
  * 名字与设计稿原型里的图标名一致，页面只按名字取。
  */
 import {
-  AlignLeft, ArrowUp, BarChart3, Bell, Check, ChevronLeft, ChevronRight, ChevronsUpDown, CircleX, Clock, Copy, Cpu,
+  AlignLeft, ArrowUp, BarChart3, Bell, Check, CircleQuestionMark, ChevronLeft, ChevronRight, ChevronsUpDown, CircleX, Clock, Copy, Cpu,
   FileText, Gauge, Globe, History, Info, KeyRound, Layers, LayoutGrid, List, ListTree, Lock, Menu, Plus, Search, Server,
   Share2, SlidersHorizontal, TriangleAlert, User, Users, X, type LucideIcon,
 } from "lucide-react";
 
 const LUCIDE = {
   home: LayoutGrid, alert: TriangleAlert, svc: Layers, server: Server, logs: AlignLeft, trace: ListTree, gauge: Gauge,
-  set: SlidersHorizontal, search: Search, updown: ChevronsUpDown, up: ArrowUp, check: Check, bell: Bell, lock: Lock,
+  set: SlidersHorizontal, search: Search, updown: ChevronsUpDown, up: ArrowUp, check: Check, question: CircleQuestionMark, bell: Bell, lock: Lock,
   x: X, clock: Clock, left: ChevronLeft, right: ChevronRight, plus: Plus, users: Users, key: KeyRound, list: List,
   graph: Share2, menu: Menu, copy: Copy, info: Info, err: CircleX, chip: Cpu, globe: Globe, flame: BarChart3,
   user: User, doc: FileText, history: History,

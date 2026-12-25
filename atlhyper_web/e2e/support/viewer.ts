@@ -65,6 +65,7 @@ function incident(x: Json, can: Can): Json {
   if (!can("commands.read") && owner) out.owner = { claimedAt: owner.claimedAt, awaiting: owner.awaiting, mine: false, name: "", userId: 0 };
   if (!can("commands.read") && x.planRecovery) out.planRecovery = { ...(x.planRecovery as Json), approvedBy: [] };
   if (!can("notify.manage")) {
+    if ((x.what as Json | null)?.condition) out.what = { ...(x.what as Json), condition: null };
     if (x.conditionName) Object.assign(out, { conditionName: "", conditionHidden: true });
     if (x.expected && (x.expected as Json).kind === "window") out.expected = { ...(x.expected as Json), label: "", labelHidden: true, windowId: null };
   }
@@ -85,8 +86,9 @@ const TRIMS: Partial<Record<RouteKey, Trim>> = {
   }),
   "GET /api/v2/aiops/incidents": (body, can) => ({
     ...body,
-    data: (body.data as Json[]).map((x) => incident(x, can)),
-    ...(body.latestExpected ? { latestExpected: { ...(body.latestExpected as Json), expected: incident({ expected: (body.latestExpected as Json).expected }, can).expected } } : {}),
+    data: (body.data as Json[]).map((x) => ({ ...incident(x, can), ...(x.cause && !can("ai.analyze") ? { cause: { state: (x.cause as Json).state, statement: "", gap: "" } } : {}) })),
+    plannedRepeats: (body.plannedRepeats as Json[]).map((p) => ({ ...p, expected: incident({ expected: p.expected }, can).expected })),
+    causesHidden: !can("ai.analyze"),
   }),
   "GET /api/v2/aiops/incidents/{id}": (body, can) => ({
     ...incident(body, can),

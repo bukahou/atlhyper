@@ -146,10 +146,9 @@ func (f *SummaryFacts) UsualFrom(c *wording.Copy) string {
 	return f.Problem.Usual.UsualIn(c)
 }
 
-// saysMemoryKill 出的事是不是容器内存撑满被终止。变重的那一刻带着它的就是：那时问题还可能只记成「重启了」「副本少了」，不说内存就不知道为什么
+// saysMemoryKill 出的事是不是容器内存撑满被终止（与事件页同一个判断）
 func (f *SummaryFacts) saysMemoryKill() bool {
-	return f.MemoryKill != nil && f.MemoryKill.Container != "" &&
-		(f.Code == SummaryMemoryKill || f.Code == SummarySeverityRaised || f.Problem == nil || f.Problem.Reason == aiops.ReasonOOMKilled)
+	return aiops.SaysMemoryKill(f.MemoryKill, f.Problem, f.Code == SummaryMemoryKill || f.Code == SummarySeverityRaised)
 }
 
 // raised 变重的那一句：现在怎样，与从哪一档变成哪一档

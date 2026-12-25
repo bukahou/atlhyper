@@ -38,6 +38,8 @@ type AIOpsIncidentRepository interface {
 	GetFollowing(ctx context.Context, id string) (*AIOpsIncident, error)
 	// SetCoGroup 把几起事件记进同一组（同一时刻一起出问题的；groupID = 代表的事件号）
 	SetCoGroup(ctx context.Context, groupID string, incidentIDs []string) error
+	// SetHappened 记下（覆盖）一起事件出了什么事（aiops.HappenedRecord 的 JSON）
+	SetHappened(ctx context.Context, incidentID, happened string) error
 	// SetCoGroupRule 记下一起事件按副本归组的规则（重启后放回时照它判断）
 	SetCoGroupRule(ctx context.Context, incidentID, rule string) error
 	// ListCoGroup 一组里的各起（含代表），按开立先后；没有这一组为空
@@ -75,6 +77,10 @@ type AIOpsIncidentRepository interface {
 	UpsertSignal(ctx context.Context, signal *AIOpsIncidentSignal) error
 	// GetSignals 某个事件的全部信号记录
 	GetSignals(ctx context.Context, incidentID string) ([]*AIOpsIncidentSignal, error)
+	// SignalsOf 几起事件的全部信号记录（事件号 → 同 GetSignals 的次序），一次读完
+	SignalsOf(ctx context.Context, incidentIDs []string) (map[string][]*AIOpsIncidentSignal, error)
+	// HavingTimeline 这几起事件里，时间线上有过这一类记录的
+	HavingTimeline(ctx context.Context, incidentIDs []string, eventType string) (map[string]bool, error)
 	// SaveLink 写入或更新一条关联（以受影响事件为键，换源头时覆盖；会清掉解除时刻）
 	SaveLink(ctx context.Context, link *AIOpsIncidentLink) error
 	// UnlinkIncident 解除受影响事件的关联（写解除时刻）；没有有效关联时不报错
@@ -140,6 +146,7 @@ type AIOpsIncidentDialect interface {
 	SelectByID(id string) (string, []any)
 	SelectFollowing(id string) (string, []any)
 	SetCoGroup(groupID string, incidentIDs []string) (string, []any)
+	SetHappened(incidentID, happened string) (string, []any)
 	SetCoGroupRule(incidentID, rule string) (string, []any)
 	SelectCoGroup(groupID string) (string, []any)
 	SelectForCoGroups(since time.Time) (string, []any)
@@ -162,7 +169,7 @@ type AIOpsIncidentDialect interface {
 	InsertTimeline(entry *AIOpsIncidentTimeline) (string, []any)
 	SelectTimeline(incidentID string) (string, []any)
 	UpsertSignal(signal *AIOpsIncidentSignal) (string, []any)
-	SelectSignals(incidentID string) (string, []any)
+	SelectSignals(incidentIDs ...string) (string, []any)
 	ScanSignal(rows *sql.Rows) (*AIOpsIncidentSignal, error)
 	SaveLink(link *AIOpsIncidentLink) (string, []any)
 	UnlinkIncident(incidentID string, at time.Time) (string, []any)

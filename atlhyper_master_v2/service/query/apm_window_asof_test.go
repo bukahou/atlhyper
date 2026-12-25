@@ -24,8 +24,8 @@ func TestServicePages_WindowEndsAtDataTime(t *testing.T) {
 		win  *model.APMWindow
 		want model.DataWindow
 	}{
-		"快照":            {nil, model.WindowLast(15, fetched)},
-		"按时间窗现查":        {&model.APMWindow{Services: snap.OTel.APMServices, Topology: snap.OTel.APMTopology, Range: &day}, day},
+		"快照":           {nil, model.WindowLast(15, fetched)},
+		"按时间窗现查":       {&model.APMWindow{Services: snap.OTel.APMServices, Topology: snap.OTel.APMTopology, Range: &day}, day},
 		"统计取自快照、曲线刚查的": {&model.APMWindow{Range: &justSeries}, model.WindowLast(15, fetched)},
 	} {
 		ctx := context.Background()

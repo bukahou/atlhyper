@@ -91,6 +91,9 @@ function WhyNone({ x, inv, now }: { x: IncidentDetail; inv: IncidentInvestigatio
   return <p className="mut">{fill(t.ui.incidents.investigation.noneBudget, { reason: budgetSkipText(inv.budgetSkip, t.aiops.detail, t.ui.ai.roles, (iso) => shortDateTime(iso, now)) })}</p>;
 }
 
+/** 从多少变到多少、几点开始：标题与下面一行已经写了，这里不用另一个时刻再说一遍 */
+const IN_TITLE = /^incident\.known_(latency|error_rate)/;
+
 /** 到现在知道的：哪些对象怎么了，指标从多少变到多少、开始前有没有发布（后端给码） */
 function Known({ x, chain }: { x: IncidentDetail; chain: IncidentChain | undefined }) {
   const { t } = useI18n();
@@ -102,7 +105,7 @@ function Known({ x, chain }: { x: IncidentDetail; chain: IncidentChain | undefin
       <dt>{t.ui.incidentPage.main.known}</dt>
       <dd className="sub">
         <span className="if-line">{sentence}</span>
-        {chain?.brief.known.map((p) => <span key={p.code} className="if-line">{phrase(p)}</span>)}
+        {chain?.brief.known.filter((p) => !IN_TITLE.test(p.code)).map((p) => <span key={p.code} className="if-line">{phrase(p)}</span>)}
       </dd>
     </dl>
   );

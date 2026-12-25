@@ -14,7 +14,9 @@ import { ErrorGroupEvidence } from "./ErrorGroupEvidence";
 import { FailedRequestEvidence } from "./FailedRequestEvidence";
 import { ServiceTraceEvidence } from "./ServiceTraceEvidence";
 
-export function ServiceLaneFocus({ evidence, name, namespace, window }: {
+export function ServiceLaneFocus({ clusterId, evidence, name, namespace, window }: {
+  /** 事件自己的集群，不是现在选中的 */
+  clusterId: string;
   evidence: LaneEvidence;
   name: string;
   namespace: string;
@@ -28,18 +30,18 @@ export function ServiceLaneFocus({ evidence, name, namespace, window }: {
   const { from, to } = window;
   return (
     <>
-      {focus.errorGroup && <ErrorGroupEvidence fingerprint={focus.errorGroup} from={from} to={to} />}
+      {focus.errorGroup && <ErrorGroupEvidence clusterId={clusterId} fingerprint={focus.errorGroup} from={from} to={to} />}
       {focus.errorGroup && focus.otherErrors !== 0 && (
         <section>
           <small>
-            <UiLink href={paths.errors(service.service, { from, to, namespace: service.namespace || undefined })}>
+            <UiLink href={paths.errors({ name: service.service, namespace: service.namespace || undefined, env: service.environment }, { from, to })}>
               {focus.otherErrors === null ? e.othersUnread : fill(e.others, { n: focus.otherErrors })}
             </UiLink>
           </small>
         </section>
       )}
-      {focus.failedRequests && <FailedRequestEvidence service={service} why={focus.failedRequests} from={from} to={to} />}
-      {focus.slowRequests && <ServiceTraceEvidence service={service.service} from={from} to={to} />}
+      {focus.failedRequests && <FailedRequestEvidence clusterId={clusterId} service={service} why={focus.failedRequests} from={from} to={to} />}
+      {focus.slowRequests && <ServiceTraceEvidence clusterId={clusterId} service={{ name: service.service, namespace: service.namespace || undefined, env: service.environment }} from={from} to={to} />}
     </>
   );
 }

@@ -5,9 +5,10 @@
  * 集群由调用方用 useCurrentCluster 得到；没有选定集群时不启用。
  * AI 报告与深度分析在 aiops-ai.ts。
  */
+import { getIncidentPage, type IncidentListParams } from "@/api/incident-list";
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getIncidentCodeFixes, getLaneEvidence, getIncidentInvestigation, claimIncident, handoffIncident, releaseIncident, listAssignable, getIncidentPage, type IncidentListParams, getIncidentStats } from "@/api/aiops";
+import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getIncidentCodeFixes, getLaneEvidence, getIncidentInvestigation, claimIncident, handoffIncident, releaseIncident, listAssignable, getIncidentStats } from "@/api/aiops";
 import { acceptNewUsual, undoNewUsual } from "@/api/new-usual";
 import { aiopsKeys } from "./keys";
 import { isSameFilterOtherPage } from "./previous-data";
@@ -57,17 +58,19 @@ export function incidentChainQuery(incidentId: string) {
 }
 
 /** 事件列表页的筛选：后端按它筛，各筛选的个数随列表一起返回 */
-export type IncidentFilter = "all" | "active" | "resolved" | "unowned" | "postmortem";
+export type IncidentFilter = "all" | "active" | "unclear" | "repeated" | "resolved" | "unowned" | "postmortem";
 const FILTER_PARAMS: Record<IncidentFilter, Partial<IncidentListParams>> = {
   all: {},
   active: { phase: "active" },
+  unclear: { cause: "unclear" },
+  repeated: { repeated: true },
   resolved: { phase: "resolved" },
   unowned: { owner: "none" },
   postmortem: { postmortem: "pending" },
 };
 
 /** 事件列表：前 limit 起（按开始时间倒序，受影响的折叠进源头）与总数；加载更多时 limit 变大，换页期间保留上一份。
- * 计划内的中断默认不列（同样筛选条件下有几起在 expectedCount），expected = only 时只列它们 */
+ * 计划内的中断默认不列（收成的几行随列表给），expected = only 时只列它们 */
 export function incidentPageQuery(clusterId: string, limit: number, filter: IncidentFilter = "all", expected: "exclude" | "only" = "exclude") {
   return queryOptions({
     queryKey: aiopsKeys.incidentPage(clusterId, limit, filter, expected),

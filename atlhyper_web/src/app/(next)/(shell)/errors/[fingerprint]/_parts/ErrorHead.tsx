@@ -46,8 +46,8 @@ export function ErrorHead({ d, clusterId, keepRange }: { d: ErrorGroupDetail; cl
         desc={[g.service, errorSubline(g, s.table)].filter(Boolean).join(" · ")}
         actions={
           <>
-            <Btn small icon="trace" href={paths.traces(g.service, keepRange)}>{x.actions.traces}</Btn>
-            <Btn small icon="logs" href={paths.logs(g.service, keepRange)}>{x.actions.logs}</Btn>
+            <Btn small icon="trace" href={paths.traces({ name: g.service, namespace: g.namespace, env: g.environment }, keepRange)}>{x.actions.traces}</Btn>
+            <Btn small icon="logs" href={paths.logs({ name: g.service, namespace: g.namespace, env: g.environment }, keepRange)}>{x.actions.logs}</Btn>
             <AskButton onClick={() => setAskDraft(errorAskDraft(g, x.actions.askQ, x.actions.askQNoType, s.table))}>{x.actions.ask}</AskButton>
             {g.known ? (
               <Btn small disabled>{x.actions.isKnown}</Btn>
@@ -81,7 +81,7 @@ export function ErrorHead({ d, clusterId, keepRange }: { d: ErrorGroupDetail; cl
         <div className="owner-bar c12">
           <Icon name="err" />
           <span className="grow">{x.regrouped}</span>
-          <Btn small href={paths.errors(g.service, keepRange)}>{fill(x.regroupedLink, { service: g.service })}</Btn>
+          <Btn small href={paths.errors({ name: g.service, namespace: g.namespace, env: g.environment }, keepRange)}>{fill(x.regroupedLink, { service: g.service })}</Btn>
         </div>
       )}
     </>

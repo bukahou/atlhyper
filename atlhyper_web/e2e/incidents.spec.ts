@@ -9,61 +9,101 @@ import { paths } from "@/ui/paths";
 
 const causes = investigation.findings.causes!;
 
-test("计划内的事件不混在故障里，点「计划内」看得到、写明因为什么", async ({ page, app, t }) => {
+test("计划内的中断收成一行、不混在故障里，点「计划内」逐件看得到", async ({ page, app, t }) => {
   await app.open(paths.incidents());
   const { tag, list } = t.ui.expected;
+  const c = t.ui.incidentList;
   const faults = page.getByRole("table", { name: t.ui.incidents.table.title });
-  await expect(faults.getByRole("link", { name: activeIncident.subjectName }).first()).toBeVisible();
+  await expect(faults.locator(`a[href="${paths.incident(ACTIVE_INCIDENT)}"]`).first()).toBeVisible();
   await expect(faults.locator(`a[href="${paths.incident(plannedIncident.id)}"]`)).toHaveCount(0);
+  await expect(faults.getByText(fill(c.planned.times, { days: 30, n: 4 }), { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: `${tag} 1` }).click();
   await app.settled();
   const planned = page.getByRole("table", { name: list.title });
   await expect(planned.locator(`a[href="${paths.incident(plannedIncident.id)}"]`).first()).toBeVisible();
-  await expect(planned.getByText(plannedIncident.expected!.label)).toBeVisible();
+  await expect(planned.getByText(c.cause.planned)).toBeVisible();
 });
 
-test("反复出现的：同名的入口与工作负载写出类型，分得开", async ({ page, app, t }) => {
+test("每一行写清出了什么事、为什么；没查清的写还差什么", async ({ page, app, t }) => {
   await app.open(paths.incidents());
+  const c = t.ui.incidentList;
+  const row = (id: string) => page.getByRole("row").filter({ has: page.locator(`a[href="${paths.incident(id)}"]`) }).first();
+  const live = row(ACTIVE_INCIDENT);
+  await expect(live.getByRole("link")).toHaveText("checkout 变慢：P95 1.24 秒，平时最多 230 毫秒");
+  await expect(live.getByText(activeIncident.cause!.statement)).toBeVisible();
+  await expect(live.getByText(c.stillOne, { exact: true })).toBeVisible();
+  const [past, half, none] = resolvedIncidents;
+  await expect(row(past.id).getByRole("link")).toHaveText("checkout 有 40% 的请求失败");
+  await expect(row(half.id).getByText(fill(c.cause.gap, { s: half.cause!.gap }))).toBeVisible();
+  await expect(row(none.id).getByText(c.cause.none, { exact: true })).toBeVisible();
+  await expect(row(none.id).getByText(t.ui.incidents.stateLost)).toBeVisible();
+});
+
+test("牵连的几处合成一行，点开看是谁、怎么了；点这一行别处仍打开那一件", async ({ page, app, t }) => {
+  await app.open(paths.incidents());
+  const c = t.ui.incidentList;
+  await page.getByRole("button", { name: fill(c.fold, { n: 2 }) }).click();
+  const web = page.getByRole("listitem").filter({ has: page.locator(`a[href="${paths.incident("inc-1002")}"]`) });
+  await expect(web).toContainText("4.6% 的请求失败");
+  const cause = (await page.getByText(activeIncident.cause!.statement).boundingBox())!;
+  await page.mouse.click(cause.x + 5, cause.y + 5);
+  await expect(page).toHaveURL(new RegExp(`${paths.incident(ACTIVE_INCIDENT)}$`));
+});
+
+test.describe("没登录的人看列表", () => {
+  test.use({ viewer: "guest" });
+  test("没有权限看结论：整列只写查没查清，一处写明要什么权限", async ({ page, app, t }) => {
+    await app.open(paths.incidents());
+    const c = t.ui.incidentList;
+    await expect(page.getByText(c.hidden.split("{need}")[0])).toHaveCount(1);
+    await expect(page.getByText(activeIncident.cause!.statement)).toHaveCount(0);
+    await expect(page.getByText(c.cause.state.found, { exact: true }).first()).toBeVisible();
+  });
+});
+
+test("反复出事的对象在「更多统计」里：同名的入口与工作负载写出类型，分得开", async ({ page, app, t }) => {
+  await app.open(paths.incidents());
+  await page.getByText(t.ui.incidentList.statsHint).click();
   const { recurring, subjectType } = t.ui.incidents;
   const card = page.locator(".card", { has: page.getByRole("heading", { name: new RegExp(`^${recurring.title}`) }) });
   await expect(card.getByText(`${subjectType.ingress} · shop · `, { exact: false })).toHaveCount(1);
   await expect(card.getByText(`${subjectType.deployment} · shop · `, { exact: false })).toHaveCount(1);
 });
 
-test("「接下来做什么」的序号和标题在同一行", async ({ page, app }) => {
+test("「怎么办」逐条：有方案等批准的排第一，点得到方案；序号和标题在同一行", async ({ page, app, t }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));
-  for (const title of ["Roll back checkout to 3.5.5", "Raise the memory limit of orders-db"]) {
-    const item = page.getByRole("listitem").filter({ hasText: title }).last();
+  const todo = page.locator(".g-todo");
+  await expect(todo.getByRole("listitem").first()).toContainText(t.ui.glance.todo.planWaiting);
+  await expect(todo.getByRole("link", { name: t.ui.glance.todo.seePlan })).toHaveAttribute("href", "#incident-plans");
+  await expect(page.locator("#incident-plans").getByText(rollbackPlan.title, { exact: true })).toBeVisible();
+  for (const title of [t.ui.glance.todo.planWaiting, "Raise the memory limit of orders-db"]) {
+    const item = todo.getByRole("listitem").filter({ hasText: title }).last();
     const [row, text] = [(await item.boundingBox())!, (await item.getByText(title, { exact: true }).boundingBox())!];
     expect(text.y - row.y, `「${title}」前面的序号没有单独占一行`).toBeLessThan(text.height / 2);
   }
 });
 
-test("事件详情：不用滚动就看得到原因与建议的写法", async ({ page, app }) => {
+test("事件详情：不用滚动就看得到原因与怎么办；改代码的建议写出改哪几个字", async ({ page, app, t }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));
   const fold = page.viewportSize()!.height;
-  for (const text of [causes.direct.statement, causes.root.statement, "Limit the order history query"]) {
+  for (const text of [causes.direct.statement, causes.root.statement, t.ui.glance.todo.planWaiting]) {
     const box = (await page.getByText(text).first().boundingBox())!;
     expect(box.y + box.height, `「${text}」在第一屏`).toBeLessThan(fold);
   }
   await expect(page.getByText("LIMIT 50", { exact: false }).first()).toBeVisible();
 });
 
-test("事件详情：往下滚时侧卡停在主卡旁边，不盖住下面各段", async ({ page, app }) => {
+test("事件详情：标题说出了什么事；红的只到真的好了为止；没有单独检查过的不说没问题", async ({ page, app, t }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));
-  const side = page.locator("aside.if-side");
-  const below = page.locator("main.if-page > .card:not(.if-side)").filter({ visible: true });
-  expect(await below.count(), "主卡与侧卡下面还有别的段").toBeGreaterThan(0);
-  const bottom = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-  for (let y = 0; y <= bottom; y += 200) {
-    await page.evaluate((top) => window.scrollTo(0, top), Math.min(y, bottom));
-    const card = (await side.boundingBox())!;
-    for (const box of await below.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))) {
-      const covered = Math.min(card.y + card.height, box.bottom) - Math.max(card.y, box.top);
-      expect(covered, `滚到 ${y} 时侧卡压住了下面一段`).toBeLessThanOrEqual(0);
-    }
-  }
+  const c = t.ui.glance.spread;
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("checkout 变慢：P95 1.24 秒，平时最多 230 毫秒");
+  const row = (name: string) => page.locator(".g-lane").filter({ hasText: name });
+  const width = async (name: string) => (await row(name).locator("clipPath rect").getAttribute("width"))!;
+  expect(Number(await width("orders-db-0")), "好了之后不再是红的").toBeLessThan(Number(await width("checkout")) / 2);
+  await expect(row("orders-db-0")).toContainText("0 / 1");
+  await expect(page.getByText(c.unchecked.replace("{names}", "").trim(), { exact: false })).toBeVisible();
+  await expect(page.getByText(c.checked.replace("{names}", "").trim(), { exact: false })).not.toContainText("mysql:orders");
 });
 
 test("事件详情：计划内的先说不是故障、为什么断，不摆调查结论", async ({ page, app, t }) => {
@@ -73,8 +113,10 @@ test("事件详情：计划内的先说不是故障、为什么断，不摆调�
   await expect(page.getByText(causes.direct.statement)).toHaveCount(0);
 });
 
-test("事件详情：改动没达标时写清是哪个服务、读到多少；改回后还没恢复也看得见", async ({ page, app, t }) => {
+test("事件详情：有结果的方案收成一行，点开写清哪个服务没达标、读到多少；改回后还没恢复也看得见", async ({ page, app, t }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));
+  await expect(page.locator(".plan").filter({ hasText: rolledBackPlan.title })).toBeHidden();
+  await page.locator("summary", { hasText: rolledBackPlan.title }).click();
   const plan = page.locator(".plan").filter({ hasText: rolledBackPlan.title });
   const s = t.ui.incidents.plans;
   await expect(plan.getByText(s.status.rolled_back)).toBeVisible();
@@ -87,6 +129,7 @@ test("事件详情：改动没达标时写清是哪个服务、读到多少；�
 
 test("改回后还没恢复的那一句用警示色，和旁边的说明分得开", async ({ page, app, t }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));
+  await page.locator("summary", { hasText: rolledBackPlan.title }).click();
   const plan = page.locator(".plan").filter({ hasText: rolledBackPlan.title });
   const s = t.ui.incidents.plans;
   const color = (text: string) => plan.getByText(text).first().evaluate((el) => getComputedStyle(el).color);
@@ -195,6 +238,11 @@ test("执行结果没传回来的方案：写明没有自动改回；核实要�
   await expect(plan.getByText(s.needsVerification.result_unknown)).toHaveCount(0);
   await expect(plan.getByRole("button", { name: s.verify.open, exact: true })).toHaveCount(0);
   expect(backend.callsTo("POST /api/v2/plans/{id}/verify").map((c) => c.body)).toEqual([{ outcome: "not_effective", note: "The limit is still 500m" }]);
+  // 刚写完的不在眼前收起来；下次再打开页面才收成一行
+  await expect(page.locator("summary", { hasText: unverifiedPlan.title })).toHaveCount(0);
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  await expect(page.locator("summary", { hasText: unverifiedPlan.title })).toBeVisible();
+  await expect(plan).toBeHidden();
 });
 
 test("批准前看得到同一对象上一次还没核实：卡片与确认弹窗都写，点得过去；人仍能批准", async ({ page, app, backend, t }) => {
@@ -275,7 +323,7 @@ test("事件详情：上一起事件留下、没有改回的改动看得到，�
 test("事件详情：方案没读到时写没取到，不当成没有方案", async ({ page, app, backend, consoleErrors, t }) => {
   backend.on("GET /api/v2/plans", () => new Failure(400, { error: "bad request", code: "invalid_params" }));
   await app.open(paths.incident(ACTIVE_INCIDENT));
-  const block = page.locator(".if-plans").filter({ hasText: t.ui.incidentPage.next.plans });
+  const block = page.locator("#incident-plans").filter({ hasText: t.ui.incidentPage.next.plans });
   await expect(block.getByText(t.ui.states.loadFailed)).toBeVisible();
   consoleErrors.length = 0;
 });
@@ -329,7 +377,7 @@ test("复盘：草稿之后又有新的调查、又复发了写在稿上；有�
 
 test("故障链还没取到时先画事件自己的变化，取到后把有关的变更排进来；取失败时写明缺的是什么", async ({ page, backend, consoleErrors, t }) => {
   const w = t.ui.incidentPage.timeline;
-  const card = page.locator("section.card").filter({ has: page.getByRole("heading", { name: w.title, exact: true }) });
+  const card = page.locator("details").filter({ has: page.locator("summary", { hasText: t.ui.glance.folds.timeline }) }).last();
   let answer = () => {};
   const waiting = new Promise<void>((resolve) => (answer = resolve));
   backend.on("GET /api/v2/aiops/incidents/{id}/chain", async () => {
@@ -337,7 +385,8 @@ test("故障链还没取到时先画事件自己的变化，取到后把有关�
     return chain;
   });
   await page.goto(paths.incident(ACTIVE_INCIDENT));
-  const opened = card.getByRole("listitem");
+  const opened = card.locator(".if-tl > li");
+  await card.locator("summary").first().click();
   await expect(opened).toHaveCount(incidentDetail.timelineView.length);
   await expect(card.getByText(w.changesLoading)).toBeVisible();
 
@@ -347,6 +396,7 @@ test("故障链还没取到时先画事件自己的变化，取到后把有关�
 
   await page.route("**/chain", (route) => route.fulfill({ status: 500, json: { error: "timeout" } }));
   await page.reload();
+  await card.locator("summary").first().click();
   await expect(card.getByText(w.changesFailed)).toBeVisible();
   await expect(opened).toHaveCount(incidentDetail.timelineView.length);
   consoleErrors.length = 0; // 故意取失败的那几次

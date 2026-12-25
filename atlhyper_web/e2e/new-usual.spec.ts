@@ -36,6 +36,6 @@ test("没有处理事件的权限：看得到谁认的，没有按钮", async ({
   const s = t.ui.incidentPage.newUsual;
   backend.on(detail, { ...incidentDetail, newUsual: { ...offer, action: "" } });
   await app.open(paths.incident(ACTIVE_INCIDENT));
-  await expect(page.locator(".owner-bar").getByText("480", { exact: false })).toBeVisible();
+  await expect(page.locator(".g-todo").getByText("480", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: s.accept })).toHaveCount(0);
 });

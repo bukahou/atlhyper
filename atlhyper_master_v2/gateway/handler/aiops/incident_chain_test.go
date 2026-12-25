@@ -62,6 +62,8 @@ func TestIncidentChain_Responses(t *testing.T) {
 	lane.Metric.Key, lane.Metric.Unit = "service.p95", "ms"
 	lane.Marks[0].Kind = "backoff"
 	lane.Health, lane.Peak.Unit, lane.Peak.At = model.ChainHealthProblem, "ms", "2026-11-30T05:00:00Z"
+	full.Spread.Marks[0].Kind = model.SpreadMarkFound
+	full.Spread.Rows[0].Role, full.Spread.Rows[0].Shape, full.Spread.Rows[0].Metric = model.SpreadSource, model.SpreadCurve, lane.Metric
 	full.Brief.Line.Unit, full.Brief.Line.Basis, full.Brief.Suspect.At = "percent", model.ChainLineBuiltin, "2026-11-30T04:58:00Z"
 	full.Brief.Impact = []model.Phrase{model.NewPhrase("incident.impact_requests", map[string]any{"count": 418, "pct": 18.0})}
 	full.Brief.Known = []model.Phrase{model.NewPhrase("incident.known_deploy_plain", map[string]any{"name": "checkout", "at": "2026-11-30T04:58:00Z"})}
@@ -184,7 +186,7 @@ func TestInvestigation_Responses(t *testing.T) {
 			{Round: 2, Tool: "submit_report", Summary: "执行失败", Changes: []model.InvestigationSubmittedChange{{Proposal: 0, Change: `{"kind":"set_resources"}`}},
 				Rejections: []model.InvestigationRejection{{Field: "proposals[0].change.container", Category: "invalid_value", Detail: "没写"}}}},
 		Model: "m", TokensIn: 1, TokensOut: 1, RequestedBy: "alice", Note: "dd 是故意的", NoteMaxLength: 500,
-		History:       []model.InvestigationHistoryItem{{ReportID: 6, StartedAt: "2026-11-30T05:00:00Z", Trigger: "auto_escalation", RootCause: "内存上限不够", Confidence: 0.88, Structured: true,
+		History: []model.InvestigationHistoryItem{{ReportID: 6, StartedAt: "2026-11-30T05:00:00Z", Trigger: "auto_escalation", RootCause: "内存上限不够", Confidence: 0.88, Structured: true,
 			Lead: &model.InvestigationLead{Kind: model.CauseKindRoot, Statement: "内存上限不够", Confidence: 0.88}}},
 		RejectedParts: []string{},
 		// 之后又查了一次没查完：结论仍是这一份

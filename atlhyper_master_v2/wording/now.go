@@ -15,6 +15,8 @@ type NowCopy struct {
 	ServingAll     string
 	ServingWas     string // {left}：变得更重之前还剩几个
 
+	LevelNow         map[string]string // 按单位写现在的数：{v} 带着单位
+	Seconds          string            // {v}：一秒以上的耗时
 	NoRequests       string
 	WithUsual        string // {now} {usual}
 	WithUsualMost    string
@@ -66,6 +68,8 @@ var zhNow = NowCopy{
 	ServingAll:     "{n} 个副本现在都在，还接得了请求",
 	ServingWas:     "，刚才还剩 {left} 个",
 
+	LevelNow:         map[string]string{"ms": "P95 {v}", "percent": "{v} 的请求失败", "per_minute": "每分钟请求数 {v}", "per_5m": "5 分钟的错误日志 {v}", "p99_ms": "P99 {v}", "avg_ms": "平均耗时 {v}", "per_second": "每秒请求数 {v}"},
+	Seconds:          "{v} 秒",
 	NoRequests:       "一个请求都没有",
 	WithUsual:        "{now}，平时 {usual}",
 	WithUsualMost:    "{now}，平时最多 {usual}",
@@ -117,6 +121,8 @@ var jaNow = NowCopy{
 	ServingAll:     "レプリカ {n} 件は今そろっていて、リクエストを受けられます",
 	ServingWas:     "（直前までは残り {left} 件）",
 
+	LevelNow:         map[string]string{"ms": "P95 {v}", "percent": "リクエストの {v} が失敗", "per_minute": "毎分のリクエスト {v}", "per_5m": "5 分間のエラーログ {v}", "p99_ms": "P99 {v}", "avg_ms": "平均応答時間 {v}", "per_second": "毎秒のリクエスト {v}"},
+	Seconds:          "{v} 秒",
 	NoRequests:       "リクエストが 1 件も来ていません",
 	WithUsual:        "{now}、普段は {usual}",
 	WithUsualMost:    "{now}、普段は最大 {usual}",
@@ -168,6 +174,8 @@ var enNow = NowCopy{
 	ServingAll:     "all {n} {n|replica|replicas} up right now, still serving requests",
 	ServingWas:     " ({left} {left|was|were} left before)",
 
+	LevelNow:         map[string]string{"ms": "P95 {v}", "percent": "{v} of requests failing", "per_minute": "{v} requests per minute", "per_5m": "{v} error logs in 5 min", "p99_ms": "P99 {v}", "avg_ms": "Average latency {v}", "per_second": "{v} requests per second"},
+	Seconds:          "{v} s",
 	NoRequests:       "No requests at all",
 	WithUsual:        "{now}, usually {usual}",
 	WithUsualMost:    "{now}, usually at most {usual}",

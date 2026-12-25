@@ -137,6 +137,8 @@ export interface TraceDetailView extends TraceDetail {
   repeats: SpanRun[];
   hasError: boolean;
   focusSpanId: string;
+  /** 自己花的时间最多的那一段；没有为空串，旧版主控不给 */
+  slowestSpanId?: string;
 }
 
 // ============================================================

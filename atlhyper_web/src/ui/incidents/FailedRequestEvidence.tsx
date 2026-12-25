@@ -7,7 +7,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { LaneEvidence } from "@/api/aiops";
 import { useCan } from "@/hooks/useCan";
-import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { useI18n } from "@/i18n/context";
 import type { LaneFocus } from "@/lib/incident/lane-focus";
@@ -18,7 +17,8 @@ import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { TraceTable } from "@/ui/traces/TraceTable";
 
-export function FailedRequestEvidence({ service, why, from, to }: {
+export function FailedRequestEvidence({ clusterId, service, why, from, to }: {
+  clusterId: string;
   service: NonNullable<LaneEvidence["tracedService"]>;
   why: NonNullable<LaneFocus["failedRequests"]>;
   from: string;
@@ -28,7 +28,6 @@ export function FailedRequestEvidence({ service, why, from, to }: {
   const e = t.ui.incidents.evidence.failed;
   const can = useCan();
   const ready = useSessionReady();
-  const { clusterId } = useCurrentCluster();
   const allowed = can("traces.read");
   const filter = { service: service.service, namespace: service.namespace || undefined, env: service.environment ?? undefined, statusCode: "5xx", limit: 3 };
   const failed = useQuery(apmTracesQuery(clusterId, filter, { startTime: from, endTime: to }, ready && allowed));
@@ -44,9 +43,9 @@ export function FailedRequestEvidence({ service, why, from, to }: {
         <Locked need="traces.read" />
       )}
       <small>
-        <UiLink href={paths.errors(service.service, { from, to, namespace: service.namespace || undefined })}>{e.errorsLink}</UiLink>
+        <UiLink href={paths.errors({ name: service.service, namespace: service.namespace || undefined, env: service.environment }, { from, to })}>{e.errorsLink}</UiLink>
         {" · "}
-        <UiLink href={paths.traces(service.service, { from, to })}>{e.tracesLink}</UiLink>
+        <UiLink href={paths.traces({ name: service.service, namespace: service.namespace || undefined, env: service.environment }, { from, to })}>{e.tracesLink}</UiLink>
       </small>
     </section>
   );

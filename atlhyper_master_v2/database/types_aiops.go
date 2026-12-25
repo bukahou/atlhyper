@@ -54,6 +54,8 @@ type AIOpsIncident struct {
 	// ExpectedUntil 到这一刻还没恢复就转成正常故障；ExpectedOverdueAt 转的时刻（nil = 没转过，仍按计划内）
 	ExpectedUntil     *time.Time
 	ExpectedOverdueAt *time.Time
+	// HappenedJSON 出了什么事：最近一次与最重一次（aiops.HappenedRecord 的 JSON）；以前的事件为空串
+	HappenedJSON string
 }
 
 // IsExpected 现在按计划内的中断算：标了计划内、还没转成正常故障（与 repo 里 SQL 的 isExpected 同一个判断）
@@ -195,6 +197,11 @@ type AIOpsIncidentQueryOpts struct {
 	Expected string
 	// ExcludeSubjectNamespaces 主体（命名空间/类型/名字）的命名空间在其中的不算（区分大小写，与 aiops.SplitEntityKey 取的命名空间一致）
 	ExcludeSubjectNamespaces []string
+	// Among 不为 nil 时只要这几起（空的就一起都没有）
+	Among []string
+	// RepeatedSince 不为零时只要反复出现的：同一个主体从那一刻起开过至少 RepeatedMin 起（计划内的不数），或这一起自己好了又坏过 RepeatedMin-1 次
+	RepeatedSince time.Time
+	RepeatedMin   int
 }
 
 // AIOpsIncidentQueryOpts.Expected 的取值

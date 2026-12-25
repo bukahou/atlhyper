@@ -47,7 +47,7 @@ type Similar = NonNullable<IncidentDetail["similar"]>;
 type SimilarTexts = { summary: string; summaryOne: string; summaryLost: string; summaryOneLost: string; summaryAllLost: string };
 
 /** 卡片顶上那一句：能算时长的有几起、排除了几起失联关闭的都由后端给 */
-function summaryText(x: Similar, s: SimilarTexts, dur: (sec: number) => string): string {
+export function summaryText(x: Similar, s: SimilarTexts, dur: (sec: number) => string): string {
   const lost = x.lostCount > 0;
   if (x.measuredCount === 0) return fill(s.summaryAllLost, { count: x.count });
   if (x.medianDurationS === null) return lost ? fill(s.summaryOneLost, { count: x.count, lost: x.lostCount, max: dur(x.maxDurationS) }) : fill(s.summaryOne, { max: dur(x.maxDurationS) });

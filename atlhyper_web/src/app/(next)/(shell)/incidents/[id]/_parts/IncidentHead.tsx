@@ -1,43 +1,51 @@
 "use client";
 
 /**
- * 页头：名字、严重度、状态；一行写什么类型 · 哪个命名空间 · 什么问题 · 几点开始、多久；右边是处理人的几个动作与「问 AtlHyper」。
+ * 页头：严重度与状态，标题就是「出了什么事」；下面一行写几点到几点、坏了多久、影响多大、牵连谁、谁在处理。
+ * 右边是处理人的几个动作与「问 AtlHyper」。起止取真的坏着的那一段（与「怎么传开的」同一份），没取到时用事件记下的
  */
-import type { IncidentDetail } from "@/api/aiops";
+import type { IncidentChain, IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
+import { factsOf } from "@/lib/incident/facts";
+import { rowText } from "@/lib/incident/list-row";
 import { incidentTones } from "@/lib/incident/expected";
-import { spanLine } from "@/lib/incident/page";
-import { saysNotReady, signalLabel, signalReasonText } from "@/lib/incident/view-format";
-import { setAskDraft } from "@/ui/ask/pending";
-import type { IncidentSignal } from "@/types/incident-view";
 import { AskButton } from "@/ui/ask/AskButton";
+import { setAskDraft } from "@/ui/ask/pending";
 import { fill } from "@/ui/format/template";
-import { incidentStateText, isPlanned } from "@/ui/incidents/format";
-import { useReasonTexts } from "@/ui/incidents/reason-texts";
-import { Pill, Tag } from "@/ui/primitives/basic";
-import { OwnerActs } from "./OwnerActs";
+import { incidentStateText, isActive, isPlanned, severityStrong } from "@/ui/incidents/format";
+import { useWhatTexts } from "@/ui/incidents/useWhat";
+import { usePhraseText } from "@/ui/insight/usePhraseText";
+import { Tag } from "@/ui/primitives/basic";
+import { OwnerActs, OwnerText } from "./OwnerActs";
 
-export function IncidentHead({ x, now }: { x: IncidentDetail; now: Date }) {
+/** 从多少慢到多少，标题里已经写了 */
+const LATENCY = "incident.impact_latency";
+
+export function IncidentHead({ x, chain, chainPending, now }: { x: IncidentDetail; chain: IncidentChain | undefined; chainPending: boolean; now: Date }) {
   const { t } = useI18n();
   const s = t.ui.incidents;
-  const reasonTexts = useReasonTexts();
+  const phrase = usePhraseText();
+  const texts = useWhatTexts();
   const tone = incidentTones(x);
-  const signal = x.verdict.signal as IncidentSignal | undefined;
-  const reason = x.verdict.reason;
-  // 告警条件的「原因」就是它盯的指标，单说指标名；别的信号写信号名与原因
-  const why = signal && reason ? signalReasonText(signal, reason, reasonTexts) : "";
-  const problem = signal === "alert_condition" && why ? why : signal ? [signalLabel(signal, reason, t.aiops.detail.signalName), saysNotReady(signal, reason) ? "" : why].filter(Boolean).join(" · ") : "";
-  const line = [s.subjectType[x.subjectType] ?? x.subjectType, x.subjectNamespace, problem, spanLine(x, t.ui.incidentPage.span, s.duration, now)];
+  // 真的好了的用绿的；失联关闭、当作新的平时的不是
+  const over = !isActive(x.state) && !x.endUnknown && x.closeReason !== "new_usual";
+  const said = rowText({ ...x, impacted: [] }, isActive(x.state) && !x.clearing, texts);
+  const facts = factsOf(x, chain, chainPending, now, { copy: t.ui.glance.facts, duration: s.duration, endUnknown: t.ui.incidentPage.span.unknownEnd });
+  const type = [s.subjectType[x.subjectType] ?? x.subjectType, x.subjectNamespace].filter(Boolean).join(" · ");
   return (
-    <header className="ph c12">
+    <header className="ph c12 g-head">
       <div>
-        <h1 className="row wrap">
-          <span className="mono brk">{x.subjectName}</span>
-          <Pill tone={tone.severity} pulse={tone.hot}>{s.severity[x.severity] ?? x.severity}</Pill>
-          <Tag tone={tone.state}>{x.clearing ? s.stateClearing : incidentStateText(x, s, t.ui.incidentPage.newUsual.inList.state)}</Tag>
+        <div className="row wrap">
+          <Tag tone={tone.severity} strong={severityStrong(x.severity)}>{s.severity[x.severity] ?? x.severity}</Tag>
+          <Tag tone={over ? "ok" : tone.state}>{x.clearing ? s.stateClearing : incidentStateText(x, s, t.ui.incidentPage.newUsual.inList.state)}</Tag>
           {isPlanned(x) && <Tag tone="acc">{t.ui.expected.tag}</Tag>}
-        </h1>
-        <p>{line.filter(Boolean).join(" · ")}</p>
+        </div>
+        <h1>{said.title}</h1>
+        <p className="g-facts">
+          {[...facts.times, ...said.notes, ...(chain?.brief.impact.filter((p) => p.code !== LATENCY).map(phrase) ?? []), facts.dragged].filter(Boolean).map((f) => <span key={f}>{f}</span>)}
+          <span><OwnerText x={x} /></span>
+          <span className="mut2">{type}</span>
+        </p>
       </div>
       <span className="row wrap">
         <OwnerActs incidentId={x.id} actions={x.ownerActions} ownerVersion={x.ownerVersion} />

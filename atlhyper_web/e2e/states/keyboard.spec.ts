@@ -63,11 +63,11 @@ test("抽屉：从清单里打开，关掉后回到那一行", async ({ page, ap
 
 test("点一行才能选的：故障链的一环、大模型调用的一步、柱图的一段，键盘也能选", async ({ page, app }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));
-  const lane = page.locator(".chain .cl").first();
-  await expect(lane).toHaveAttribute("aria-current", "false");
+  const lane = page.locator("button.g-lane").first();
+  await expect(lane).toHaveAttribute("aria-expanded", "false");
   await lane.focus();
   await page.keyboard.press("Enter");
-  await expect(lane).toHaveAttribute("aria-current", "true");
+  await expect(lane).toHaveAttribute("aria-expanded", "true");
 
   await app.open(paths.aiCall(AI_CALL.traceId, AI_CALL.spanId, AI_CALL.service));
   const step = page.locator(".wf [role=button][aria-pressed=false]").first();

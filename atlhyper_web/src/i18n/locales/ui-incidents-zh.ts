@@ -11,7 +11,6 @@ export const incidentsZh = {
   crumb: "事件",
   title: "事件",
   desc: "系统发现的异常，同一个主体的合并成一起。每起事件一页讲清楚。",
-  filters: { all: "全部", active: "进行中", recovered: "已结束", unowned: "没人认领", postmortem: "等复盘" },
   stats: {
     active: "进行中",
     activeNone: "没有",
@@ -30,7 +29,7 @@ export const incidentsZh = {
   },
   daily: { title: "最近 7 天", sub: "每天的事件数（按开始时间）", subTz: "每天的事件数（按开始时间，按 {tz} 时区切天）", warning: "其余", critical: "{sev}及以上", empty: "最近 7 天没有事件。", emptySince: "{at} 才开始看这个集群，到现在没有事件。" },
   recurring: { title: "反复出现的", sub: "30 天内出事最多的主体", times: "30 天内 {n} 次", empty: "30 天内没有反复出事的主体。" },
-  table: { loaded: "已加载 {n} 起，共 {total} 起", more: "再加载 {n} 起", title: "全部事件", hint: "全部留存的事件（同一组、归到同一源头下的只占一行），按最近一次出问题的时间排（复发算新的一次）", incident: "事件", severity: "严重度", started: "开始", duration: "出问题的时长", lastActive: "复发 {n} 次 · 最近 {at}", episodesSum: "（{n} 段相加）", endUnknown: "不知道何时结束", risk: "峰值风险", riskBySeverity: "按严重度定级，不打分", state: "现在", empty: "没有事件。" },
+  table: { loaded: "已加载 {n} 起，共 {total} 起", more: "再加载 {n} 起", title: "全部事件", episodesSum: "（{n} 段相加）", endUnknown: "不知道何时结束", empty: "没有事件。" },
   severity: { critical: "严重", high: "高", medium: "中", low: "低" } as Record<string, string>,
   state: { warning: "进行中", incident: "进行中", recovery: "恢复观察中", stable: "已恢复", healthy: "已恢复" } as Record<string, string>,
   /** 还在警告 / 事件中、但风险已回落正在确认（后端给 clearing 时） */
@@ -442,7 +441,6 @@ export const incidentsZh = {
   postmortem: {
     title: "复盘",
     aside: "事件恢复后起草，处理人改完确认",
-    column: "复盘",
     status: { none: "待写", draft: "等确认", confirmed: "已写", skipped: "不需要" } as Record<string, string>,
     notReadyRequired: "事件恢复后，AtlHyper 会照故障链、时间线和操作记录起草一份复盘。",
     notReadyOptional: "这个严重度默认不需要复盘；事件恢复后可以改。",
@@ -491,21 +489,15 @@ export const incidentsZh = {
     none: "没人认领",
     selfRecovered: "自己恢复的（没人认领）",
     lostClosed: "没人认领，因失联关闭（不知道有没有恢复）",
-    lostClosedShort: "失联关闭",
     notNeeded: "不需要认领（计划内的中断）",
-    notNeededShort: "不需要认领",
     planRecovered: "按方案恢复：{names} 批准了 {n} 份方案",
     planRecoveredHidden: "按方案恢复：{n} 份方案达标",
-    planRecoveredShort: "按方案恢复",
     planUnclear: "恢复了，有 {n} 份方案达标，但说不清是不是它的作用",
-    planUnclearShort: "说不清是不是方案的作用",
     atlhyper: "AtlHyper",
     namesSep: "、",
     waiting: "通知发出去 {d} 了",
-    waitingShort: "没人认领 · {d}",
     current: "{name} · {time} 起负责",
     awaiting: "已指派给 {name}（{time} 转交），等待接手",
-    awaitingShort: "{name} · 等待接手",
     someone: "有人",
     someoneElse: "别人",
     claim: "我来处理",
@@ -520,7 +512,6 @@ export const incidentsZh = {
     handedOff: "已转交",
     failed: "操作失败，请稍后重试",
     errors: { plan_state: "事件已经不在进行中", owner_changed: "处理人刚被别人改过（认领、转交或放手），已刷新到最新，请确认后再操作", invalid_params: "这个人不能接手事件" } satisfies Partial<Record<ViewErrorCode, string>> as Record<string, string>,
-    column: "处理人",
     timeline: { claimed: "{actor} 认领了这起事件", accepted: "{actor} 接手了这起事件", handed_off: "{actor} 转交给 {target}", released: "{actor} 放手了" } satisfies Partial<Record<Schemas["AIOpsIncidentTimelineItem"]["kind"], string>> as Record<string, string>,
     // 方案的几步（{change} 是改动类型的名字，{object} 是对象的 命名空间/名字）
     planTimeline: {
@@ -554,18 +545,12 @@ export const incidentsZh = {
   similar: { title: "以前出过类似的", aside: "同一对象 · 往前 {days} 天", summary: "这个对象出过 {count} 起，一般持续 {median}，最长 {max}。最近的：", summaryOne: "这个对象出过 1 起，持续 {max}。", summaryLost: "这个对象出过 {count} 起，一般持续 {median}，最长 {max}（不含失联关闭的 {lost} 起）。最近的：", summaryOneLost: "这个对象出过 {count} 起，不含失联关闭的 {lost} 起，余下那一起持续 {max}。", summaryAllLost: "这个对象出过 {count} 起，都是失联关闭的，不知道各持续了多久。", none: "往前 {days} 天里这个对象没出过事件。", unavailable: "读不到这个对象以前的事件。" },
   duration: { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", hOnly: "{h} 小时", d: "{d} 天 {h} 小时", dOnly: "{d} 天" },
   // 拓扑归并：归到这一起（源头）下面的受影响事件（几起由后端给，曾经归到过的都算）
-  linked: {
-    fold: "受影响 {n} 起",
-  },
   coGroup: {
     title: "同一时刻一起出问题",
     head: "这一组的调查在这里：同一时刻同一条检测在 {n} 起事件的对象上一起触发，只自动调查、自动起草复盘这一起",
     member: "这一起与另外 {others} 起同时发生，调查与复盘见代表那一起：",
     aside: "同一个集群、同一条检测、{window}之内开立的归成一组：只是同时发生，不一定是谁引起了谁",
     repTag: "代表",
-    fold: "另有 {others} 起同时发生",
-    expand: "展开",
-    collapse: "收起",
     postmortem: "这一起与同一时刻一起出问题的几起归成一组，只自动起草代表那一起的复盘：",
     view: "看代表那一起",
     // 同一组副本先后出同样的事（风险状态机开的）：替换上面同名的几句
@@ -574,7 +559,6 @@ export const incidentsZh = {
       head: "这一组的调查在这里：同一组副本先后有 {n} 起出了同样的问题，只自动调查、自动起草复盘这一起",
       member: "这一起与同一组副本的另外 {others} 起先后出了同样的问题，调查与复盘见代表那一起：",
       aside: "同一个工作负载、同一种问题、同一个容器名，{window}之内先后开立的归成一组",
-      fold: "另有 {others} 起先后出了同样的问题",
       postmortem: "这一起与同一组副本先后出同样问题的几起归成一组，只自动起草代表那一起的复盘：",
     },
     // 一台节点出事（不就绪、重启，或集群底层出了问题）时一起出的几起（代表是节点那一起）：替换上面同名的几句
@@ -583,7 +567,6 @@ export const incidentsZh = {
       head: "这一组的调查在这里：这台节点出了事，一起出的另外 {others} 起归到这一起，只自动调查、自动起草复盘这一起",
       member: "这一起与一台出事的节点归成一组（另外 {others} 起），调查与复盘见节点那一起：",
       aside: "对象在这台节点上、在节点这一起开立前后 {window}之内开立的归成一组（Pod 在这台节点上，或 Service 的端点里有这台节点上的 Pod）；节点之间不通时，同时从外面打不开的入口、一起出事的别的节点也归进来",
-      fold: "另有 {others} 起一起出的事",
       postmortem: "这一起与一台出事的节点归成一组，只自动起草节点那一起的复盘：",
     },
     // 同一次发布带出的几起（{app} 同步的应用、{revision} 提交号，后端给）：替换上面同名的几句
@@ -592,7 +575,6 @@ export const incidentsZh = {
       head: "这一组的调查在这里：同一次发布（{app}，提交 {revision}）之后 {n} 个服务先后出了问题，只自动调查、自动起草复盘这一起",
       member: "这一起与另外 {others} 起是同一次发布（{app}，提交 {revision}）带出的，调查与复盘见代表那一起：",
       aside: "同一个集群、同一个同步应用的同一个提交，开始前不久发布过、{window}之内开立的归成一组",
-      fold: "同一次发布另有 {others} 起",
       postmortem: "这一起与同一次发布带出的几起归成一组，只自动起草代表那一起的复盘：",
     },
   },

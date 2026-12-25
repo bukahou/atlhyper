@@ -4,7 +4,7 @@
  */
 import type { Page } from "@playwright/test";
 import { changesData } from "./data/changes";
-import { ACTIVE_INCIDENT, activeIncident, rollbackPlan, rolledBackPlan, unverifiedPlan } from "./data/incidents";
+import { ACTIVE_INCIDENT, rollbackPlan, rolledBackPlan, unverifiedPlan } from "./data/incidents";
 import { defaultData } from "./data";
 import { NOW } from "./data/time";
 import { OtherVersion, type Schemas } from "./support/routes";
@@ -98,7 +98,7 @@ test("页面上有没保存的内容：只提示，不刷新，内容还在", as
   });
   await serveVersion(page, "next");
   await page.goto(paths.incident(ACTIVE_INCIDENT));
-  await page.locator("summary").filter({ hasText: t.ui.incidentPage.folds.process }).first().click();
+  await page.locator("summary").filter({ hasText: t.ui.glance.folds.process }).first().click();
   await page.getByRole("button", { name: t.ui.incidents.investigation.reinvestigate }).first().click();
   const note = page.getByRole("textbox", { name: t.ui.incidents.investigation.noteLabel });
   await note.fill("Checkout was scaled down by hand at noon.");
@@ -126,7 +126,7 @@ test("旧版主控不认「只要待核实的」：不把全部方案说成待�
   };
   backend.on("GET /api/v2/plans", () => new OtherVersion({ plans: [rollbackPlan, rolledBackPlan, unverifiedPlan].map(old) }));
   await app.open(paths.incidents());
-  await expect(page.getByRole("table", { name: t.ui.incidents.table.title }).getByRole("link", { name: activeIncident.subjectName }).first()).toBeVisible();
+  await expect(page.getByRole("table", { name: t.ui.incidents.table.title }).locator(`a[href="${paths.incident(ACTIVE_INCIDENT)}"]`).first()).toBeVisible();
   await expect(page.getByText(sentence(t.ui.incidents.plans.verify.listTitle))).toHaveCount(0);
 
   await app.open(paths.incident(ACTIVE_INCIDENT));

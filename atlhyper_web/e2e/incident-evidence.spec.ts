@@ -28,5 +28,5 @@ test("说不出是哪个接口的，不写这一句", async ({ page, app, backen
   await app.open(paths.incident(ACTIVE_INCIDENT));
   await page.locator("summary", { hasText: t.aiops.detail.evidenceTitle }).click();
   await expect(page.locator("b", { hasText: t.aiops.detail.signalName.apm_errors }).first()).toBeVisible();
-  await expect(page.getByText(t.aiops.detail.worse.operation.split("{name}")[0].trim(), { exact: false })).toHaveCount(0);
+  await expect(page.locator(".inc").getByText(t.aiops.detail.worse.operation.split("{name}")[0].trim(), { exact: false })).toHaveCount(0);
 });

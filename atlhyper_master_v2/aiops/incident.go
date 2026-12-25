@@ -68,6 +68,9 @@ type Incident struct {
 	// WaitingSeconds 进行中、没人认领时：第一条通知发出去多久了（查询层补）；有人认领、已恢复或还没发出过通知为 null
 	WaitingSeconds *int64 `json:"waitingSeconds"`
 
+	// What 出了什么事：页面标题与列表照它写，与通知同一句；什么都没记下的旧事件为 null
+	What *IncidentWhat `json:"what"`
+
 	// CoGroup 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 nil。
 	// 只表示同时发生，不是因果上的源头（那是 Root）
 	CoGroup *IncidentCoGroup `json:"coGroup"`

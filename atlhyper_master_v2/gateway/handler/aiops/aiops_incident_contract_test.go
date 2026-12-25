@@ -22,10 +22,15 @@ func (s *statsQuery) GetAIOpsIncidentStats(context.Context, string, time.Time) (
 	return s.stats, nil
 }
 
+func fillWhat(w *aiops.IncidentWhat) {
+	w.Kind, w.Number.Bound, w.Condition.Op = aiops.WhatFailing, aiops.UsualMost, aiops.ConditionOpAbove
+}
+
 // 各字段都填上（枚举取合法值），以能看操作人的人请求：响应与规格逐项一致
 func filledIncident() aiops.Incident {
 	var inc aiops.Incident
-	contract.Fill(&inc, aiops.StateIncident, aiops.SourceAPMServices, aiops.EvidenceReused)
+	contract.Fill(&inc, aiops.StateIncident, aiops.SourceAPMServices, aiops.EvidenceReused, aiops.UsualMs)
+	fillWhat(inc.What)
 	inc.Severity, inc.CloseReason, inc.Source, inc.PostmortemStatus = "high", "recovered", "detected", "draft"
 	inc.PeakRiskLevel = "warning"
 	inc.OwnerStatus = aiops.OwnerClaimed
@@ -37,14 +42,17 @@ func filledIncident() aiops.Incident {
 	}
 	if inc.Root != nil {
 		inc.Root.Severity = "medium"
+		fillWhat(inc.Root.What)
 	}
 	for i := range inc.Impacted {
 		inc.Impacted[i].Severity = "medium"
+		fillWhat(inc.Impacted[i].What)
 	}
 	if inc.CoGroup != nil {
 		inc.CoGroup.Kind = "replicas"
 		for i := range inc.CoGroup.Members {
 			inc.CoGroup.Members[i].Severity = "high"
+			fillWhat(inc.CoGroup.Members[i].What)
 		}
 	}
 	return inc
@@ -86,6 +94,7 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	for i := range detail.Moments {
 		detail.Moments[i].Kind = aiops.MomentStarted
 	}
+	detail.Showcase = []string{aiops.ShowcaseErrors}
 	detail.ImpactsStatus, detail.ImpactsUnchecked = aiops.ImpactsStatusOK, []string{aiops.ImpactSourceProbe}
 	for i := range detail.Impacts {
 		detail.Impacts[i].Kind, detail.Impacts[i].Edge, detail.Impacts[i].Source = "service", "calls", aiops.ImpactSourceCallerEdge
@@ -95,11 +104,12 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	}
 	var stats aiops.IncidentStats
 	contract.Fill(&stats)
-	var round aiops.ExpectedRound
-	contract.Fill(&round)
-	round.Expected.Kind = aiops.ExpectedKindWindow
+	var planned aiops.PlannedRepeat
+	contract.Fill(&planned)
+	planned.Expected.Kind = aiops.ExpectedKindWindow
+	causes := map[string]*model.IncidentCause{inc.ID: {State: model.InvestigationStatePartial, Statement: "s", Gap: "g"}}
 	target := model.ConditionTargetOfError("0123456789abcdef", &model.ErrorGroupBrief{Fingerprint: "0123456789abcdef", Service: "s", Namespace: "n", Type: "T", Operation: "op"})
-	h := NewAIOpsIncidentHandler(&statsQuery{stubIncidentQuery: stubIncidentQuery{incidents: []*aiops.Incident{&inc}, detail: &detail, target: target, round: &round}, stats: &stats})
+	h := NewAIOpsIncidentHandler(&statsQuery{stubIncidentQuery: stubIncidentQuery{incidents: []*aiops.Incident{&inc}, detail: &detail, target: target, planned: []aiops.PlannedRepeat{planned}, causes: causes}, stats: &stats})
 
 	for _, c := range []struct {
 		path, target string

@@ -93,8 +93,8 @@ export default function ServiceDetailPage() {
         desc={detail?.seenInTraces ? asOfText(detail.window, s.asOf, now) : ""}
         actions={
           <span className="row wrap">
-            <Btn small icon="trace" href={paths.traces(shownName)}>{d.traces}</Btn>
-            <Btn small icon="logs" href={paths.logs(shownName)}>{d.logs}</Btn>
+            <Btn small icon="trace" href={paths.traces({ name: shownName, namespace: ns, env })}>{d.traces}</Btn>
+            <Btn small icon="logs" href={paths.logs({ name: shownName, namespace: ns, env })}>{d.logs}</Btn>
             <AskButton>{d.ask}</AskButton>
           </span>
         }

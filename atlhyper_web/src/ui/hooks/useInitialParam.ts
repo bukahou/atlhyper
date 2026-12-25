@@ -9,6 +9,6 @@ import { useEffect } from "react";
 export function useInitialParam(name: string, set: (value: string) => void) {
   useEffect(() => {
     const v = new URLSearchParams(window.location.search).get(name);
-    if (v) set(v);
+    if (v !== null) set(v);
   }, [name, set]);
 }
