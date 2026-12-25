@@ -350,20 +350,23 @@ func (r *AlertRenderer) formatStamp(stamp string) string {
 // maxImpactedListed 影响范围里最多列几个对象，其余写「等」
 const maxImpactedListed = 5
 
+// maxOutcomeListed 恢复时写它们各自怎样了，多列几个：各自说过的几起也在里面，不再单独说好了
+const maxOutcomeListed = 12
+
 // impactedText 「N 个对象：a、b、c 等」，每个写成「类型 命名空间/名字」；有被连带、没开事件的对象时接着写
 // 「另有 M 个对象被连带：…」（没有受影响的事件时写「M 个对象被连带：…」）；都没有时为空串（不显示这一行）
 func impactedText(c *wording.Copy, subjects, affected []string) string {
 	m := &c.Message
 	var parts []string
 	if len(subjects) > 0 {
-		parts = append(parts, wording.Fill(m.Impacted, "n", len(subjects), "list", listedSubjects(c, subjects)))
+		parts = append(parts, wording.Fill(m.Impacted, "n", len(subjects), "list", listedSubjects(c, subjects, maxImpactedListed)))
 	}
 	if len(affected) > 0 {
 		sentence := m.Affected
 		if len(subjects) > 0 {
 			sentence = m.AlsoAffected
 		}
-		parts = append(parts, wording.Fill(sentence, "n", len(affected), "list", listedSubjects(c, affected)))
+		parts = append(parts, wording.Fill(sentence, "n", len(affected), "list", listedSubjects(c, affected, maxImpactedListed)))
 	}
 	return strings.Join(parts, c.Words.ClauseSeparator)
 }
@@ -375,7 +378,7 @@ func impactOutcomeText(c *wording.Copy, a *alert.Alert) string {
 	for _, key := range []string{alert.DetailImpactRecovered, alert.DetailImpactClearing, alert.DetailImpactOngoing, alert.DetailImpactUnknown} {
 		if value := a.Detail(key); value != "" {
 			subjects := strings.Split(value, ",")
-			parts = append(parts, wording.Fill(c.Message.Outcomes[key], "n", len(subjects), "list", listedSubjects(c, subjects)))
+			parts = append(parts, wording.Fill(c.Message.Outcomes[key], "n", len(subjects), "list", listedSubjects(c, subjects, maxOutcomeListed)))
 		}
 	}
 	return strings.Join(parts, c.Words.ClauseSeparator)
@@ -392,11 +395,11 @@ func groupTargetsText(c *wording.Copy, a *alert.Alert) string {
 }
 
 // listedSubjects 「a、b、c 等」，每个写成「类型 命名空间/名字」，过多时只列前几个
-func listedSubjects(c *wording.Copy, subjects []string) string {
+func listedSubjects(c *wording.Copy, subjects []string, most int) string {
 	listed := subjects
 	suffix := ""
-	if len(listed) > maxImpactedListed {
-		listed, suffix = listed[:maxImpactedListed], c.Message.ListMore
+	if len(listed) > most {
+		listed, suffix = listed[:most], c.Message.ListMore
 	}
 	names := make([]string, len(listed))
 	for i, subject := range listed {
