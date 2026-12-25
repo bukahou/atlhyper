@@ -23,6 +23,18 @@ test("长问题整句交给后端当标题，页面不先截短；问完停在�
   expect(backend.callsTo("POST /api/v2/ai/conversations").map((c) => c.body)).toEqual([{ clusterId: CLUSTER, title: QUESTION }]);
 });
 
+test("问题卡片连着点几下，只建一个对话", async ({ page, app, backend }) => {
+  backend.on("POST /api/v2/ai/conversations", { ...conversations[0], id: 42, messageCount: 0 });
+  await app.open(paths.ask());
+  await page.locator(".sug").first().evaluate((card: HTMLButtonElement) => {
+    const timer = setInterval(() => card.click(), 2);
+    setTimeout(() => clearInterval(timer), 1500);
+  });
+  await expect(page).toHaveURL(paths.askConversation(42));
+  await page.waitForLoadState("networkidle");
+  expect(backend.callsTo("POST /api/v2/ai/conversations")).toHaveLength(1);
+});
+
 test("提问的话里带着密码：显示原话，另写明交给 AI 之前换了几处", async ({ page, app, backend, t }) => {
   const message = { conversationId: conversations[0].id, createdAt: conversations[0].createdAt };
   const asked = "checkout cannot reach the database, user=app password=pa55-placeholder";
