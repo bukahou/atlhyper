@@ -29,7 +29,9 @@ type TopologyEdge struct {
 	CallCount int64   `json:"callCount"`
 	RPS       float64 `json:"rps"`
 	AvgMs     float64 `json:"avgMs"`
-	P95Ms     float64 `json:"p95Ms"`     // 下游 span 耗时的 P95
+	P95Ms     float64 `json:"p95Ms"` // 下游 span 耗时的 P95
+	// MaxMs 最慢的一次（平均与 P95 盖得住偶尔很慢的一次）；旧版 Agent、由存下的小时合成的不带（0）
+	MaxMs     float64 `json:"maxMs,omitempty"`
 	ErrorRate float64 `json:"errorRate"` // 比率（0-1）
 	// TimeSharePct 调用方处理请求的时间里，花在这个下游上的占比（0–100）：下游 span 时长之和 / 调用方服务端 span 时长之和
 	TimeSharePct float64 `json:"timeSharePct"`
@@ -70,6 +72,8 @@ type CallerEdge struct {
 	Errors int64   `json:"errors"`
 	RPS    float64 `json:"rps"`
 	P95Ms  float64 `json:"p95Ms"`
+	// MaxMs 最慢的一次；旧版 Agent、由存下的小时合成的不带（0）
+	MaxMs float64 `json:"maxMs,omitempty"`
 	// DurationNs 这些段的时长之和（纳秒），合并几组时算平均耗时用
 	DurationNs float64 `json:"durationNs"`
 	// TimeSharePct 调用方处理请求的时间里花在这一组上的占比（0–100，分母是调用方服务端段的时长之和）；同一个被调方的几组可以相加

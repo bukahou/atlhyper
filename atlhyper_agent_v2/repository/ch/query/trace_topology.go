@@ -85,7 +85,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		var e apm.TopologyEdge
 		var srcNs, srcName, srcEnv, dstNs, dstName, dstEnv string
 		var childNs float64
-		if err := edgeRows.Scan(&srcNs, &srcName, &srcEnv, &dstNs, &dstName, &dstEnv, &e.CallCount, &e.AvgMs, &e.P95Ms, &e.ErrorRate, &childNs); err != nil {
+		if err := edgeRows.Scan(&srcNs, &srcName, &srcEnv, &dstNs, &dstName, &dstEnv, &e.CallCount, &e.AvgMs, &e.P95Ms, &e.MaxMs, &e.ErrorRate, &childNs); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -97,7 +97,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		e.Target = target
 		e.RPS = roundRPS(float64(e.CallCount) / float64(sec))
 		e.AvgMs = roundTo(e.AvgMs, 2)
-		e.P95Ms = roundTo(e.P95Ms, 2)
+		e.P95Ms, e.MaxMs = roundTo(e.P95Ms, 2), roundTo(e.MaxMs, 2)
 		e.ErrorRate = roundTo(e.ErrorRate, 4)
 		e.TimeSharePct = apm.TimeSharePct(childNs, ownNs[source])
 		edges = append(edges, e)
@@ -125,7 +125,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 			}
 			var c apm.ClientCallGroup
 			if err := clientRows.Scan(&c.Service, &c.Namespace, &c.Environment, &c.K8sNamespace, &c.DBSystem, &c.DBName, &c.PeerService, &c.PeerHost, &c.PeerPort,
-				&c.Calls, &c.ErrorSpans, &c.Failures, &c.P95Ms, &c.P99Ms, &c.DurationNs); err != nil {
+				&c.Calls, &c.ErrorSpans, &c.Failures, &c.P95Ms, &c.P99Ms, &c.MaxMs, &c.DurationNs); err != nil {
 				skips.add(err)
 				continue
 			}
@@ -179,6 +179,7 @@ func topologyEdgesQuery(where string) string {
 		       count() AS callCount,
 		       avg(t2.Duration) / 1e6 AS avgMs,
 		       quantile(0.95)(t2.Duration) / 1e6 AS p95Ms,
+		       max(t2.Duration) / 1e6 AS maxMs,
 		       countIf(t2.StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate,
 		       sum(t2.Duration) AS childNs
 		FROM otel_traces t1

@@ -239,3 +239,18 @@ func TestSeries_CallerPreferred(t *testing.T) {
 		t.Errorf("旧版 Agent：%+v", got)
 	}
 }
+
+// 最慢的一次：数据库的边照带；同一个被调方的几种写法合并时取最大的
+func TestBuild_KeepsSlowestCall(t *testing.T) {
+	topo := &apm.Topology{CallerSide: true, CallerK8s: true,
+		Nodes: []apm.TopologyNode{{Id: "shop/auth", Name: "auth", Namespace: "shop", Type: KindService}, {Id: "mysql:shop", Name: "mysql:shop", Type: KindDatabase}},
+		Edges: []apm.TopologyEdge{{Source: "shop/auth", Target: "mysql:shop", CallCount: 40, AvgMs: 12, P95Ms: 31, MaxMs: 878}}}
+	g := Build(nil, topo)
+	if len(g.Edges) != 1 || g.Edges[0].MaxMs != 878 {
+		t.Errorf("%+v", g.Edges)
+	}
+	a := &callerAgg{slowest: 40}
+	if e := a.edge(); e.MaxMs != 40 {
+		t.Errorf("%+v", e)
+	}
+}

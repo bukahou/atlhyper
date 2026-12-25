@@ -76,6 +76,7 @@ type Deps struct {
 	Capacity  CapacityReader      // 容量页：什么多久会满
 	Nodes     NodeMetricsReader   // 基础设施页：节点的 CPU、内存、磁盘、温度
 	Platform  PlatformReader      // 基础设施页「集群底层」：节点之间、磁盘写入、etcd、集群 DNS
+	Releases  ReleaseReader       // 服务详情页「发布前后」，另给接口级的对比；为 nil 时调用报没接上
 	Services  ServiceDetailReader // 服务详情页：P95、时间花在哪个下游、最慢的接口、对应的工作负载
 	Incidents IncidentReader      // 事件页：列表（阶段、处理人、按方案恢复）、详情、调查结论
 	// IncidentsOverview 事件页顶部的汇总（最近 7 天几起、每天几起、平均恢复时间）：与页面同一个算法；为 nil 时调用报没接上

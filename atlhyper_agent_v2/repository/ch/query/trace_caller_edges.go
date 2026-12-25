@@ -25,6 +25,7 @@ func topologyClientQuery(timeConds []string) string {
 		       countIf(`+serverFailureCond()+`) AS failures,
 		       arrayElement(`+q+`, 1) / 1e6 AS p95Ms,
 		       arrayElement(`+q+`, 2) / 1e6 AS p99Ms,
+		       max(Duration) / 1e6 AS maxMs,
 		       toFloat64(sum(Duration)) AS durNs
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindClient+` AND %s

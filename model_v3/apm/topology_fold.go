@@ -56,6 +56,7 @@ type ClientCallGroup struct {
 	ErrorSpans   int64 // 标了出错的段（数据库的错误率按它）
 	Failures     int64 // 其中不算调用方的问题的（与服务的错误率同一条规则）
 	P95Ms, P99Ms float64
+	MaxMs        float64 // 最慢的一次；由存下的小时合成的没有（0）
 	DurationNs   float64 // 时长之和
 }
 
@@ -74,7 +75,7 @@ func FoldClientCalls(groups []ClientCallGroup, services map[string]bool, ownNs m
 			callerEdges = append(callerEdges, CallerEdge{
 				Namespace: c.Namespace, Service: c.Service, Environment: c.Environment, K8sNamespace: c.K8sNamespace,
 				PeerService: c.PeerService, PeerHost: c.PeerHost, PeerPort: c.PeerPort,
-				Calls: c.Calls, Errors: c.Failures, RPS: rps, P95Ms: RoundTo(c.P95Ms, 2), DurationNs: c.DurationNs,
+				Calls: c.Calls, Errors: c.Failures, RPS: rps, P95Ms: RoundTo(c.P95Ms, 2), MaxMs: RoundTo(c.MaxMs, 2), DurationNs: c.DurationNs,
 				TimeSharePct: TimeSharePct(c.DurationNs, ownNs[svcID]),
 			})
 			continue
@@ -92,7 +93,7 @@ func FoldClientCalls(groups []ClientCallGroup, services map[string]bool, ownNs m
 		if services[svcID] {
 			dbEdges = append(dbEdges, TopologyEdge{
 				Source: svcID, Target: dbID, CallCount: c.Calls, RPS: rps,
-				AvgMs: RoundTo(c.DurationNs/float64(c.Calls)/1e6, 2), P95Ms: RoundTo(c.P95Ms, 2), ErrorRate: RoundTo(errorRate, 4),
+				AvgMs: RoundTo(c.DurationNs/float64(c.Calls)/1e6, 2), P95Ms: RoundTo(c.P95Ms, 2), MaxMs: RoundTo(c.MaxMs, 2), ErrorRate: RoundTo(errorRate, 4),
 				TimeSharePct: TimeSharePct(c.DurationNs, ownNs[svcID]),
 			})
 		}
