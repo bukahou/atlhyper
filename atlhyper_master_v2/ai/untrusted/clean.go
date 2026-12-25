@@ -74,8 +74,21 @@ func invisible(r rune) bool {
 	return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Variation_Selector, unicode.Other_Default_Ignorable_Code_Point)
 }
 
+// emojiJoiner 把几个表情连成一个的连接符（👨‍💻）；不在两个表情之间时照看不见的字符处理
+const emojiJoiner = '\u200D'
+
+// emojiPart 能放在连接符两边的：表情本身、肤色、表情用的变体选择符
+func emojiPart(r rune) bool {
+	return r == '\uFE0F' || r >= 0x1F3FB && r <= 0x1F3FF || unicode.Is(unicode.So, r)
+}
+
 // HideInvisible 看不见的字符换成「〔N 个看不见的字符〕」。终端的颜色序列与文件开头的 BOM 直接去掉，不注明（只管显示，日志里很常见）
 func HideInvisible(text string) string {
+	return replaceInvisible(text, func(n int) string { return fmt.Sprintf("〔%d 个看不见的字符〕", n) })
+}
+
+// replaceInvisible 连着的 n 个看不见的字符换成 note(n)
+func replaceInvisible(text string, note func(n int) string) string {
 	if !hasInvisible(text) {
 		return text
 	}
@@ -84,10 +97,11 @@ func HideInvisible(text string) string {
 	hidden := 0
 	flush := func() {
 		if hidden > 0 {
-			fmt.Fprintf(&b, "〔%d 个看不见的字符〕", hidden)
+			b.WriteString(note(hidden))
 			hidden = 0
 		}
 	}
+	last := rune(0) // 刚写出去的一个字符
 	for rest := text; rest != ""; {
 		s := nextSymbol(rest)
 		if s.r == 0x1b {
@@ -99,11 +113,12 @@ func HideInvisible(text string) string {
 		rest = rest[len(s.raw):]
 		switch {
 		case s.r == '\uFEFF' && b.Len() == 0:
-		case invisible(s.r):
+		case invisible(s.r) && !(s.r == emojiJoiner && hidden == 0 && emojiPart(last) && rest != "" && emojiPart(nextSymbol(rest).r)):
 			hidden++
 		default:
 			flush()
 			b.WriteString(s.raw)
+			last = s.r
 		}
 	}
 	flush()

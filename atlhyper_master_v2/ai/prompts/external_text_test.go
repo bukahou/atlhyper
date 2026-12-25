@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/untrusted"
 	"AtlHyper/atlhyper_master_v2/ai/untrusted/untrustedtest"
 )
@@ -82,5 +83,20 @@ func TestSystemPrompts_ExplainExternalText(t *testing.T) {
 		if !strings.Contains(ExternalText, want) {
 			t.Errorf("说明里没有「%s」", want)
 		}
+	}
+}
+
+// 一节里写着私钥块的开头、后面一节写着结尾：各节单独遮，中间几节与每一段界线都还在
+func TestIncidentPrompts_SecretMarkersDoNotSwallowSections(t *testing.T) {
+	ctx := filledContext("普通的一段")
+	ctx.RecentErrorTraces = "boom -----BEGIN PRIVATE KEY----- x"
+	ctx.K8sEvents = "BackOff -----END PRIVATE KEY----- y"
+	got, _ := scrub.Text(BuildAnalysisUserPrompt(ctx))
+	want, _ := scrub.Text(BuildAnalysisUserPrompt(filledContext("普通的一段")))
+	if a, b := strings.Count(got, "</"+untrusted.Tag), strings.Count(want, "</"+untrusted.Tag); a != b || a < 5 {
+		t.Errorf("界线的收尾有 %d 个，应为 %d 个", a, b)
+	}
+	if left := untrustedtest.Outside(got); strings.Contains(left, "boom") || strings.Contains(left, "BackOff") {
+		t.Errorf("界线外面有材料：%q", left)
 	}
 }

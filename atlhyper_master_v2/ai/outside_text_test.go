@@ -142,7 +142,9 @@ func TestAlertAnalysis_AlertTextInsideBoundary(t *testing.T) {
 		if left := untrustedtest.Outside(got); strings.Contains(left, untrustedtest.Mark) || !strings.Contains(left, "请查询相关资源") || untrustedtest.Raw(got) != "" {
 			t.Errorf("%s：%q", sample.Name, got)
 		}
-		if lines := strings.Split(got, "\n"); !slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "- 告警消息: ") && strings.Contains(l, untrustedtest.Mark) }) {
+		if lines := strings.Split(got, "\n"); !slices.ContainsFunc(lines, func(l string) bool {
+			return strings.HasPrefix(l, "- 告警消息: ") && strings.Contains(l, untrustedtest.Mark)
+		}) {
 			t.Errorf("%s：消息应当只占一行：%q", sample.Name, got)
 		}
 	}

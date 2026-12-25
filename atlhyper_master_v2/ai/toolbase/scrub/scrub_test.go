@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -243,5 +244,16 @@ func TestScrubExportsNoPredicate_DetectsBool(t *testing.T) {
 	id, ok := fn.Type.Results.List[0].Type.(*ast.Ident)
 	if !ok || id.Name != "bool" {
 		t.Fatal("扫描方法认不出返回 bool 的函数")
+	}
+}
+
+// 按类别数现有的占位；换过一遍的文本数出来与当时换了几处一样
+func TestPlaceholders(t *testing.T) {
+	out, counts := Text("postgres://app:S3cretValue@db/x mysql://app:S3cretValue@db/y authorization: bearer abcdefgh")
+	if got := Placeholders(out); !slices.Equal(got, counts) || Total(got) != 3 {
+		t.Errorf("数出 %+v，换了 %+v", got, counts)
+	}
+	if got := Placeholders("普通文本"); got != nil {
+		t.Errorf("没有占位时应为 nil：%+v", got)
 	}
 }
