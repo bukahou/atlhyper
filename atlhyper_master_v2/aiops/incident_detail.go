@@ -27,6 +27,8 @@ type IncidentDetail struct {
 	TimelineView   []IncidentTimelineItem `json:"timelineView"` // 状态与严重度的变化 + 合并后的检测记录
 	// Verdict 顶上那句结论用哪个模板、填什么（查询层按证据与影响数字算好，页面只取模板）
 	Verdict IncidentVerdict `json:"verdict"`
+	// Showcase 哪几块证据直接放出来（Showcase*），其余收起
+	Showcase []string `json:"showcase"`
 	// RootNote 组员页顶上那一行：归到了哪个源头下、按两起现在的状态取哪种说法（查询层补；没有归到过源头下为 nil）
 	RootNote *IncidentRootNote `json:"rootNote"`
 	// Similar 同一主体在这起之前出过的事件（查询层补；查不到为 nil）
@@ -159,6 +161,8 @@ type IncidentMember struct {
 
 // MemberSignal 事件里一个成员的一个异常指标（按成员 × 指标，不合并）：故障链按它定每一环开始出问题的时刻
 type MemberSignal struct {
+	// Since 「持续变差」的从什么时候起一直这样（比第一次记下早）；别的信号为零值
+	Since     time.Time `json:"-"`
 	EntityKey string    `json:"entityKey"`
 	Metric    string    `json:"metric"`
 	FirstSeen time.Time `json:"firstSeen"`

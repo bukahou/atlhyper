@@ -1,6 +1,6 @@
 "use client";
 
-/** 侧卡下半：影响、被连带、处理人、来源（条件 / 自带检测）、盯着的错误、计划内的那次发布、同时出问题的、前后相接的几起 */
+/** 收起的「影响范围」：影响、被连带的、来源（条件 / 自带检测）、盯着的错误、计划内的那次发布、同时出问题的、前后相接的几起；下面是归到它下面的与同一组的 */
 import type { ReactNode } from "react";
 import type { ConditionTargetView, IncidentChain, IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
@@ -15,7 +15,10 @@ import { paths } from "@/ui/paths";
 import { UiLink } from "@/ui/primitives/basic";
 import { COGROUP_ANCHOR } from "./IncidentCoGroupCard";
 import { AFFECTED_ANCHOR, IMPACTED_ANCHOR } from "./IncidentLinksCard";
-import { OwnerText } from "./OwnerActs";
+import { Fold } from "./Fold";
+import { IncidentCoGroupCard } from "./IncidentCoGroupCard";
+import { IncidentLinksCard } from "./IncidentLinksCard";
+import { IncidentMembersCard } from "./IncidentMembersCard";
 import { ViewErrorButton } from "./ViewErrorButton";
 import { NeedText } from "@/ui/states/Locked";
 
@@ -24,7 +27,7 @@ type Copy = ReturnType<typeof useI18n>["t"];
 /** 被连带的先列几个名字，其余到下面看 */
 const AFFECTED_MAX = 3;
 
-export function SideFacts({ x, chain, now }: { x: IncidentDetail; chain: IncidentChain | undefined; now: Date }) {
+export function EffectsFold({ x, chain, now }: { x: IncidentDetail; chain: IncidentChain | undefined; now: Date }) {
   const { t } = useI18n();
   const side = t.ui.incidentPage.side;
   const s = t.ui.incidents;
@@ -38,7 +41,6 @@ export function SideFacts({ x, chain, now }: { x: IncidentDetail; chain: Inciden
     [side.impact, <Impact key="i" lines={chain?.brief.impact.map(phrase) ?? []} rest={[sentence, impactLine(x.impact, peakText(x, s.severity[x.severity] ?? x.severity, d), d)]} />],
     [side.affected, affected(x, t, side.affectedAll)],
     [side.release, release?.to && <span className="mono">{`${release.from || "—"} → ${release.to}`}</span>],
-    [side.owner, <OwnerText key="o" x={x} />],
     [side.source, source(x, t)],
     [side.error, x.conditionTarget?.kind === "error_group" && <Watching incidentId={x.id} target={x.conditionTarget} />],
     [side.group, x.coGroup && <a className="ed-link if-wrap" href={`#${COGROUP_ANCHOR}`}>{coGroupTitle(x.coGroup, s.coGroup)} · {x.coGroup.members.length}</a>],
@@ -46,7 +48,8 @@ export function SideFacts({ x, chain, now }: { x: IncidentDetail; chain: Inciden
     [side.next, near.next && <>{near.next.text} <UiLink className="ed-link" href={paths.incident(near.next.id)}>{d.nextIncident.view}</UiLink></>],
   ];
   return (
-    <dl className="ed-kv">
+    <Fold title={t.ui.glance.folds.effects} aside={<span>{t.ui.glance.folds.effectsAside}</span>}>
+    <dl className="ed-kv g-kv">
       {rows.map(([label, value]) => value && (
         <div key={label}>
           <dt>{label}</dt>
@@ -54,6 +57,10 @@ export function SideFacts({ x, chain, now }: { x: IncidentDetail; chain: Inciden
         </div>
       ))}
     </dl>
+      <IncidentLinksCard detail={x} />
+      <IncidentCoGroupCard detail={x} />
+      <IncidentMembersCard detail={x} />
+    </Fold>
   );
 }
 

@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
 
 // GetIncidentChain 一起事件的故障链：成员一环一行，配上各自的曲线（快照盖得住时间轴时用快照，否则按时间轴经 Agent 另取）与开始出问题的时刻。
@@ -131,7 +133,21 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	chain.MarkEmpty(c, detail)
 	q.withChainChanges(ctx, c, detail, signals, snap, hosts)
 	chain.WithBrief(c, detail, q.chainLines(ctx, detail, signals))
+	detail.ExpectedRelease = q.expectedRelease(ctx, detail)
+	chain.WithSpread(c, detail, chain.SpreadFacts{Notified: q.firstNotified(ctx, incidentID), Signals: signals, Now: now})
 	return c, snap, detail.ClusterID, nil
+}
+
+// firstNotified 第一条要人处理的通知送出的时刻；没有、读不到为零值
+func (q *AIOpsQuery) firstNotified(ctx context.Context, incidentID string) time.Time {
+	if q.deliveries == nil {
+		return time.Time{}
+	}
+	at, err := database.FirstDeliveredAt(ctx, q.deliveries, alert.IncidentFingerprint(incidentID), alert.NeedsResponseKind)
+	if err != nil {
+		chainLog.Warn("读事件的送达记录失败，时间轴上不标通知", "incident", incidentID, "err", err)
+	}
+	return at
 }
 
 // probeConditionHosts 开立或并入这起事件的「从外面探测」条件与自带检测（从外面打不开、证书快到期）盯的域名（按域名排）；

@@ -8,6 +8,7 @@ import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { delayLabel } from "@/ui/incidents/format";
 import { Fold } from "./Fold";
+import { ReportCode } from "./ReportCode";
 import { FreshInvestigateButton } from "./FreshInvestigateButton";
 import { InvestigationHistory } from "./InvestigationHistory";
 import { InvestigationSteps } from "./InvestigationSteps";
@@ -26,12 +27,20 @@ export function InvestigationProcess({ id, x }: { id: string; x: IncidentInvesti
   const { t } = useI18n();
   const s = t.ui.incidents.investigation;
   const f = t.ui.incidentPage.folds;
+  const g = t.ui.glance.folds;
   const now = useNow(60_000);
   const took = delayLabel(x.durationMs / 1000, t.ui.incidents.chain.delay);
   const aside = [fill(f.processAside, { n: x.steps.length, d: took, model: x.model }), x.history.length > 0 && fill(f.processHistory, { n: x.history.length })].filter(Boolean).join(" · ");
   return (
-    <Fold title={f.process} aside={<span>{aside}</span>}>
+    <Fold title={g.process} aside={<span>{aside}</span>}>
       <div className="inv">
+        {x.findings.causes && x.findings.summary && <p className="mut">{g.summary}{t.ui.join.colon}{x.findings.summary}</p>}
+        {x.findings.ruledOut.length > 0 && (
+          <ul className="g-ruled">
+            {x.findings.ruledOut.map((p) => <li key={p.statement}><b>{g.ruledOut}</b> {p.statement}{p.basis && <small>{p.basis}</small>}</li>)}
+          </ul>
+        )}
+        {((x.findings.codeLocations?.length ?? 0) > 0 || x.findings.codeOrigin) && <ReportCode f={x.findings} />}
         <InvestigationSteps steps={x.steps} open />
         <Requester x={x} />
         <p className="inv-meta">{fill(s.meta, { time: shortDateTime(x.startedAt, now), d: took, model: x.model })}</p>

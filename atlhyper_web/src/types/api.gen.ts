@@ -5054,6 +5054,8 @@ export interface components {
             closeAt: string | null;
         };
         AIOpsIncidentDetail: {
+            /** @description 哪几块证据直接放出来（其余收起）：errors 出的错与样例、slow_request 最慢的那条请求、memory 内存走势、repeats 以前几次的时刻 */
+            showcase: ("errors" | "slow_request" | "memory" | "repeats")[];
             /** @description 出了什么事（同列表） */
             what: components["schemas"]["IncidentWhat"] | null;
             /** @description 计划内的发布背后的那次发布；不是发布、没查到为 null */
@@ -9475,6 +9477,8 @@ export interface components {
             spans: components["schemas"]["APMSpan"][];
             /** @description 有任一段出错（与链路列表的 hasError 同一判法） */
             hasError: boolean;
+            /** @description 自己花的时间（减去里面各段）最多的那一段；没有哪一段特别突出时为空串 */
+            slowestSpanId: string;
             /** @description spans 里连着重复的同一种操作（同一个上级、同一个服务、同一种操作、语句只有值不同；至少连着 3 段，带下级的、出错的不算），页面合成一行 */
             repeats: {
                 firstSpanId: string;
@@ -9838,6 +9842,66 @@ export interface components {
             from: string;
             to: string;
         };
+        /** @description 怎么传开的：一处一行、同一条时间轴，每一处只有真的坏着的那一段；另写查过没问题的、没有单独检查过的 */
+        ChainSpread: {
+            /** @description 源头在前，其余按各自开始坏的先后 */
+            rows: components["schemas"]["SpreadRow"][];
+            /** @description 没列出来的还有几处 */
+            more: number;
+            /** @description 检测过、没有变慢没有出错的 */
+            checked: components["schemas"]["SpreadName"][];
+            /** @description 只有曲线、没有单独检测过的（数据库） */
+            unchecked: components["schemas"]["SpreadName"][];
+            /** @description 发布、发现、通知的时刻（可能早于时间轴） */
+            marks: {
+                /** @enum {string} */
+                kind: "release" | "found" | "notified";
+                at: string;
+                /** @description release 是哪个对象的发布；其余为空串 */
+                name: string;
+            }[];
+        };
+        SpreadName: {
+            lane: string;
+            name: string;
+        };
+        SpreadRow: {
+            /** @description 链上的哪一环（ChainLane.key，看证据用）；对不上为空串 */
+            lane: string;
+            name: string;
+            type: string;
+            /** @enum {string} */
+            role: "source" | "dragged";
+            /**
+             * @description curve = 画的就是坏掉的那个数；band = 没有逐分钟的数，只画坏着的那一段
+             * @enum {string}
+             */
+            shape: "curve" | "band";
+            metric: components["schemas"]["ChainMetric"] | null;
+            /** @description curve 时与 timestamps 一一对应；band 为空数组 */
+            values: (number | null)[];
+            peak: number | null;
+            usual: number | null;
+            from: string;
+            /** @description 还没好的为 null */
+            to: string | null;
+            /**
+             * Format: int64
+             * @description 比源头晚多久（早为负）；源头自己为 null
+             */
+            lateSeconds: number | null;
+            /** @description 坏的是副本：要几个、断了几个；其余为 null */
+            replicas: {
+                desired: number;
+                down: number;
+            } | null;
+            /** @description 从外面打不开的：探测失败了几次 */
+            failures: number;
+            /** @description 被牵连的：最高有多少请求失败 */
+            peakErrorPct: number | null;
+            /** @description 这一处自己有事件的编号；没有为空串 */
+            incidentId: string;
+        };
         /** @description 事件页第一屏要的归纳 */
         ChainBrief: {
             /** @description 侧卡画哪一环（ChainLane.key）：出问题的那一环；没有能画的（从外面打不开的事件：外部一行画的是打开要多久，看不出打不开）为空串 */
@@ -9915,6 +9979,7 @@ export interface components {
             text: string;
         };
         IncidentChain: {
+            spread: components["schemas"]["ChainSpread"];
             brief: components["schemas"]["ChainBrief"];
             /** @description 事件自己的变化与 changes 按时间排在一起，早的在前（按看的人的权限裁过） */
             timeline: components["schemas"]["IncidentTimelineEntry"][];
@@ -10035,7 +10100,7 @@ export interface components {
              * @description problem = 有异常信号、被终止过，或是归并带出来的（源头、受影响、被连带）；quiet = 取到了曲线、没发现异常；unknown = 没有异常信号、曲线也没取到，说不准
              * @enum {string}
              */
-            health: "problem" | "quiet" | "unknown";
+            health: "problem" | "quiet" | "unchecked" | "unknown";
             key: string;
             /**
              * @description dependency = 事件里的服务调用的下游（服务或数据库，不是事件成员，没有起点，曲线只供对照）； linked_root / impacted 行是那一起的根因实体的类型（logs、host 只出现在这两种行）；more = 合成的「另有 N 起 / 个」一行（没有对象，不能点开）

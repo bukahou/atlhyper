@@ -33,6 +33,8 @@ type IncidentChain struct {
 	// Brief 第一屏要的归纳；Timeline 事件的变化与 Changes 按时间排在一起（早的在前，按看的人的权限裁过，网关填）
 	Brief    ChainBrief              `json:"brief"`
 	Timeline []IncidentTimelineEntry `json:"timeline"`
+	// Spread 怎么传开的：每一处真的坏着的起止
+	Spread ChainSpread `json:"spread"`
 }
 
 // ChainChangesBeforeSeconds 开始（复发过的是这一轮的起点）前多久之内的变更算「不久前」：列进故障链的变更（写出早多久；与事件无关的折叠），

@@ -27,7 +27,7 @@ const span = (spanId: string, parentSpanId: string, serviceName: string, operati
 });
 
 const trace: Schemas["APMTraceDetailView"] = {
-  traceId: TRACE_ID, durationMs: 1312, serviceCount: 4, spanCount: 6, hasError: true, focusSpanId: "s5", repeats: [],
+  traceId: TRACE_ID, durationMs: 1312, serviceCount: 4, spanCount: 6, hasError: true, focusSpanId: "s5", slowestSpanId: "s5", repeats: [],
   spans: [
     span("s1", "", "web", "POST /checkout", 0, 1312, 0, { http: { method: "POST", route: "/checkout", statusCode: 500 } }),
     span("s2", "s1", "cart", "GET /api/v1/carts/{cartId}", 12, 46, 1),
@@ -54,7 +54,7 @@ export const chattyTrace: Schemas["APMTraceDetailView"] = (() => {
     ...repeated,
     query("q2", "catalog_items", "SELECT id, title, price FROM catalog_items WHERE id IN ($1, $2, $3)", 940, 62),
   ];
-  return { traceId: TRACE_ID, durationMs: 1040, serviceCount: 2, spanCount: spans.length, hasError: false, focusSpanId: "h1", spans, repeats: [{ firstSpanId: "r0", count: 24, offsetMs: 60, elapsedMs: 864, slowestMs: 36 }] };
+  return { traceId: TRACE_ID, durationMs: 1040, serviceCount: 2, spanCount: spans.length, hasError: false, focusSpanId: "h1", slowestSpanId: "", spans, repeats: [{ firstSpanId: "r0", count: 24, offsetMs: 60, elapsedMs: 864, slowestMs: 36 }] };
 })();
 
 export const telemetryData = {

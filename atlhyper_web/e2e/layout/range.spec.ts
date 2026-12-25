@@ -8,7 +8,7 @@ import type { getTranslations } from "@/i18n";
 const FOLLOWS = [paths.services(), paths.serviceMap(), paths.service("shop", "checkout"), paths.errors(), paths.logs(), paths.traces(), paths.changes(), paths.aiApps(), paths.slo(), paths.node("node-2"), paths.resources("pod")];
 const OWN_WINDOW = [
   paths.home(), paths.incidents(), paths.incident(ACTIVE_INCIDENT), paths.infra(), paths.capacity(), paths.resources("deployment"), paths.serviceConformance(), paths.ask(),
-  paths.settings("audit"), paths.settings("ai"), paths.notify("recv"), paths.changes({ entity: "shop/deployment/checkout" }), paths.logs("checkout", { from: ago(DAY), to: ago(DAY / 2) }),
+  paths.settings("audit"), paths.settings("ai"), paths.notify("recv"), paths.changes({ entity: "shop/deployment/checkout" }), paths.logs({ name: "checkout", namespace: "shop", env: "prod" }, { from: ago(DAY), to: ago(DAY / 2) }),
 ];
 
 // 一页一条：几十页放在一条里，慢一点的机器会超过一条的时限

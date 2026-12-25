@@ -20,6 +20,7 @@ import { UnverifiedPlans } from "@/ui/plans/UnverifiedPlans";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { BlockBoundary } from "@/ui/states/BlockBoundary";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 import { NeedText } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { IncidentFilters, PLANNED, type ListFilter } from "./_parts/IncidentFilters";
@@ -60,7 +61,7 @@ export default function IncidentsPage() {
   return (
     <main className="content">
       <PageHeader className="c12" title={s.title} desc={head} />
-      <BlockBoundary card="c12"><IncidentSummary data={d} /></BlockBoundary>
+      <BlockBoundary card="c12">{overview.isError && !d ? <div className="c12"><LoadFailed query={overview} line /></div> : <IncidentSummary data={d} />}</BlockBoundary>
       <UnverifiedPlans clusterId={clusterId} />
       <IncidentFilters value={filter} counts={x?.counts} days={x?.repeatedDays ?? 30} min={x?.repeatedMin ?? 3} onPick={pick} />
       {x?.causesHidden && shown.length > 0 && <p className="g-hidden c12"><NeedText need="ai.analyze" text={c.hidden} /></p>}

@@ -11552,8 +11552,14 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, what, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState, newUsual]
+      required: [id, what, showcase, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState, newUsual]
       properties:
+        showcase:
+          type: array
+          description: 哪几块证据直接放出来（其余收起）：errors 出的错与样例、slow_request 最慢的那条请求、memory 内存走势、repeats 以前几次的时刻
+          items:
+            type: string
+            enum: [errors, slow_request, memory, repeats]
         what:
           description: 出了什么事（同列表）
           nullable: true
@@ -19890,7 +19896,7 @@ components:
     APMTraceDetailView:
       type: object
       additionalProperties: false
-      required: [traceId, durationMs, serviceCount, spanCount, spans, hasError, focusSpanId, repeats]
+      required: [traceId, durationMs, serviceCount, spanCount, spans, hasError, focusSpanId, repeats, slowestSpanId]
       description: 链路详情页：链路本身加上失败与否、默认选中的一段（判法只在后端）
       properties:
         traceId:
@@ -19908,6 +19914,9 @@ components:
         hasError:
           type: boolean
           description: 有任一段出错（与链路列表的 hasError 同一判法）
+        slowestSpanId:
+          type: string
+          description: 自己花的时间（减去里面各段）最多的那一段；没有哪一段特别突出时为空串
         repeats:
           type: array
           description: spans 里连着重复的同一种操作（同一个上级、同一个服务、同一种操作、语句只有值不同；至少连着 3 段，带下级的、出错的不算），页面合成一行
@@ -20561,6 +20570,122 @@ components:
           description: 换镜像之前的标签；不是换镜像、镜像没有标签为空串
         to:
           type: string
+    ChainSpread:
+      type: object
+      description: 怎么传开的：一处一行、同一条时间轴，每一处只有真的坏着的那一段；另写查过没问题的、没有单独检查过的
+      additionalProperties: false
+      required: [rows, more, checked, unchecked, marks]
+      properties:
+        rows:
+          type: array
+          description: 源头在前，其余按各自开始坏的先后
+          items:
+            $ref: '#/components/schemas/SpreadRow'
+        more:
+          type: integer
+          description: 没列出来的还有几处
+        checked:
+          type: array
+          description: 检测过、没有变慢没有出错的
+          items:
+            $ref: '#/components/schemas/SpreadName'
+        unchecked:
+          type: array
+          description: 只有曲线、没有单独检测过的（数据库）
+          items:
+            $ref: '#/components/schemas/SpreadName'
+        marks:
+          type: array
+          description: 发布、发现、通知的时刻（可能早于时间轴）
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, at, name]
+            properties:
+              kind:
+                type: string
+                enum: [release, found, notified]
+              at:
+                type: string
+              name:
+                type: string
+                description: release 是哪个对象的发布；其余为空串
+    SpreadName:
+      type: object
+      additionalProperties: false
+      required: [lane, name]
+      properties:
+        lane:
+          type: string
+        name:
+          type: string
+    SpreadRow:
+      type: object
+      additionalProperties: false
+      required: [lane, name, type, role, shape, metric, values, peak, usual, from, to, lateSeconds, replicas, failures, peakErrorPct, incidentId]
+      properties:
+        lane:
+          type: string
+          description: 链上的哪一环（ChainLane.key，看证据用）；对不上为空串
+        name:
+          type: string
+        type:
+          type: string
+        role:
+          type: string
+          enum: [source, dragged]
+        shape:
+          type: string
+          description: curve = 画的就是坏掉的那个数；band = 没有逐分钟的数，只画坏着的那一段
+          enum: [curve, band]
+        metric:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ChainMetric'
+        values:
+          type: array
+          description: curve 时与 timestamps 一一对应；band 为空数组
+          items:
+            type: number
+            nullable: true
+        peak:
+          type: number
+          nullable: true
+        usual:
+          type: number
+          nullable: true
+        from:
+          type: string
+        to:
+          type: string
+          nullable: true
+          description: 还没好的为 null
+        lateSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: 比源头晚多久（早为负）；源头自己为 null
+        replicas:
+          description: 坏的是副本：要几个、断了几个；其余为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [desired, down]
+          properties:
+            desired:
+              type: integer
+            down:
+              type: integer
+        failures:
+          type: integer
+          description: 从外面打不开的：探测失败了几次
+        peakErrorPct:
+          type: number
+          nullable: true
+          description: 被牵连的：最高有多少请求失败
+        incidentId:
+          type: string
+          description: 这一处自己有事件的编号；没有为空串
     ChainBrief:
       type: object
       additionalProperties: false
@@ -20702,8 +20827,10 @@ components:
           type: string
     IncidentChain:
       type: object
-      required: [incidentId, window, timestamps, propagationSeconds, lanes, changes, otherChanges, changeSummary, rootDisagreement, emptyReason, round, changesBeforeSeconds, brief, timeline]
+      required: [incidentId, window, timestamps, propagationSeconds, lanes, changes, otherChanges, changeSummary, rootDisagreement, emptyReason, round, changesBeforeSeconds, brief, timeline, spread]
       properties:
+        spread:
+          $ref: '#/components/schemas/ChainSpread'
         brief:
           $ref: '#/components/schemas/ChainBrief'
         timeline:
@@ -20880,7 +21007,7 @@ components:
               format: date-time
         health:
           type: string
-          enum: [problem, quiet, unknown]
+          enum: [problem, quiet, unchecked, unknown]
           description: problem = 有异常信号、被终止过，或是归并带出来的（源头、受影响、被连带）；quiet = 取到了曲线、没发现异常；unknown = 没有异常信号、曲线也没取到，说不准
         key:
           type: string

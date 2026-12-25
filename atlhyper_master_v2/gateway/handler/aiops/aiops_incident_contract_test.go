@@ -94,6 +94,7 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	for i := range detail.Moments {
 		detail.Moments[i].Kind = aiops.MomentStarted
 	}
+	detail.Showcase = []string{aiops.ShowcaseErrors}
 	detail.ImpactsStatus, detail.ImpactsUnchecked = aiops.ImpactsStatusOK, []string{aiops.ImpactSourceProbe}
 	for i := range detail.Impacts {
 		detail.Impacts[i].Kind, detail.Impacts[i].Edge, detail.Impacts[i].Source = "service", "calls", aiops.ImpactSourceCallerEdge

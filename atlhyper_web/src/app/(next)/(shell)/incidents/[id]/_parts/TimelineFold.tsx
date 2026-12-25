@@ -5,7 +5,7 @@
  * 数据与故障链同一个接口、同一份缓存。故障链要等历史查询，出故障时可能很久或取不到：
  * 那之前先画事件自己的变化（随详情给，只读库），写明变更还没取到
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { IncidentChain } from "@/api/aiops";
 import type { ChangeItem } from "@/api/changes";
@@ -17,7 +17,9 @@ import { shortDateTime, windowText } from "@/ui/format/time";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { paths } from "@/ui/paths";
 import { UiLink } from "@/ui/primitives/basic";
-import { Card } from "@/ui/primitives/layout";
+import { Fold } from "./Fold";
+import { MomentLine } from "./MomentLine";
+import type { IncidentMoment } from "@/lib/incident/page";
 import { singleRow } from "@/ui/resources/change-text";
 import { ChangeRow } from "@/ui/resources/ChangeRow";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -27,12 +29,14 @@ interface Props {
   query: UseQueryResult<IncidentChain>;
   /** 事件自己的变化（早的在前） */
   own: IncidentTimelineItem[];
+  moments: IncidentMoment[] | undefined;
   planned: boolean;
   now: Date;
-  className: string;
+  /** 恢复之后的规则等几句，列在最下面 */
+  children?: ReactNode;
 }
 
-export function IncidentTimelineCard({ query, own, planned, now, className }: Props) {
+export function TimelineFold({ query, own, moments, planned, now, children }: Props) {
   const { t } = useI18n();
   const w = t.ui.incidentPage.timeline;
   const c = t.ui.incidents.chain;
@@ -50,7 +54,8 @@ export function IncidentTimelineCard({ query, own, planned, now, className }: Pr
   const event = (e: IncidentTimelineItem) => <TimelineEvent x={e} planned={planned} now={now} />;
   if (query.data === undefined && own.length > 0) {
     return (
-      <Card title={w.title} aside={<span>{w.hint}</span>} className={className}>
+      <Fold title={t.ui.glance.folds.timeline} aside={<span>{t.ui.glance.folds.timelineAside}</span>}>
+        <div className="card-bd"><MomentLine moments={moments} planned={planned} now={now} /></div>
         <ol className="tl wide if-tl">
           {own.map((e, i) => (
             <li key={`${e.at}-${i}`}>
@@ -68,11 +73,13 @@ export function IncidentTimelineCard({ query, own, planned, now, className }: Pr
             <p className="mut2">{w.changesLoading}</p>
           )}
         </div>
-      </Card>
+      {children}
+      </Fold>
     );
   }
   return (
-    <Card title={w.title} aside={<span>{w.hint}</span>} className={className}>
+    <Fold title={t.ui.glance.folds.timeline} aside={<span>{t.ui.glance.folds.timelineAside}</span>}>
+        <div className="card-bd"><MomentLine moments={moments} planned={planned} now={now} /></div>
       <QueryBlock query={query}>
         {(x) => (
           <>
@@ -109,6 +116,7 @@ export function IncidentTimelineCard({ query, own, planned, now, className }: Pr
           </>
         )}
       </QueryBlock>
-    </Card>
+    {children}
+      </Fold>
   );
 }

@@ -10,6 +10,8 @@ import type { CodeFixView, IncidentInvestigation } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { incidentCodeFixesQuery } from "@/queries/aiops";
 import { fill } from "@/ui/format/template";
+import { Card } from "@/ui/primitives/layout";
+import { CODE_ANCHOR } from "./TodoCard";
 
 const SIGN = { same: " ", del: "−", add: "+" } as const;
 
@@ -20,15 +22,17 @@ export function FixSection({ id, reportId, fixes }: { id: string; reportId: numb
   const items: CodeFixView[] = query.data?.items ?? fixes.map((x) => ({ ...x, lines: [], noDiff: query.isError ? "unreadable" : "" }));
   if (items.length === 0) return null;
   return (
-    <section className="if-sec">
-      <Fix x={items[0]} title={f.title} />
+    <Card id={CODE_ANCHOR} title={t.ui.glance.proof.code} aside={<span className="mono">{items[0].path}:{items[0].startLine}</span>} className="c12 g-fix">
+      <div className="card-bd">
+      <Fix x={items[0]} title={items[0].title} />
       {items.length > 1 && (
         <details className="ed-more">
           <summary>{fill(f.more, { n: items.length - 1 })}</summary>
           {items.slice(1).map((x) => <Fix key={x.key} x={x} title={x.title} />)}
         </details>
       )}
-    </section>
+      </div>
+    </Card>
   );
 }
 

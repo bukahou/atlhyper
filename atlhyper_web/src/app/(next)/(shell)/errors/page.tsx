@@ -44,7 +44,7 @@ export default function ErrorsPage() {
   const [state, setState] = useState<ErrorGroupState | "">("");
   const [cls, setCls] = useState<ErrorGroupClass | "">(() => ERROR_CLASSES.find((c) => c === sp.get("class")) ?? "");
   // null = 全部环境；空串 = 未标环境（选项由后端给，两个以上时才出）
-  const [env, setEnv] = useState<string | null>(null);
+  const [env, setEnv] = useState<string | null>(() => sp.get("env"));
   const keepRange: PathRange = fixed ? { from: fixed.from, to: fixed.to } : {};
   const list = useQuery(
     errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service, namespace } : {}), ...(cls ? { class: cls } : {}), ...(env !== null ? { env } : {}) }),
@@ -71,7 +71,7 @@ export default function ErrorsPage() {
   return (
     <main className="content">
       <PageHeader className="c12" title={s.title} desc={s.desc} />
-      {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.errors(service || undefined, { namespace })} />}
+      {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.errors(service ? { name: service, namespace, env } : undefined)} />}
       <InsightLine query={insight} />
       <FilterBar
         groups={[
@@ -101,7 +101,7 @@ export default function ErrorsPage() {
             ],
             onChange: (v) => {
               const o = options[Number(v)];
-              router.push(paths.errors(o?.name, { ...keepRange, namespace: o && !o.anyNamespace ? o.namespace : undefined }));
+              router.push(paths.errors(o && { name: o.name, namespace: o.anyNamespace ? undefined : o.namespace, env }, keepRange));
             },
             as: "select",
           },

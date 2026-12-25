@@ -7,27 +7,19 @@ import { newUsualZh } from "./new-usual";
 export const incidentPageZh = {
   ask: "问 AtlHyper",
   /** 名字下面那一行：出问题的起止与多久 */
-  span: { live: "{at} 开始，已经 {d}", ended: "{at} 开始，出问题 {d}", unknownEnd: "{at} 开始，不知道何时结束" },
+  span: { unknownEnd: "{at} 开始，不知道何时结束" },
   main: {
-    found: "AtlHyper 查清了",
-    partial: "AtlHyper 查清了直接原因",
-    unclear: "AtlHyper 没查清",
-    legacy: "AtlHyper 查过",
     planned: "计划内的中断，不是故障",
     running: "AtlHyper 正在查，已经 {d}",
     queued: "AtlHyper 排着队等着查，已经等了 {d}",
     queuedWhy: "自动调查同时最多查 {n} 起，前面的查完就轮到这一起。不想等可以现在就查。",
     failed: "AtlHyper 没查完",
     none: "AtlHyper 还没查过",
-    finished: "{at} 查完，用了 {d}",
     asOf: {
       recovered: "这份结论按 {time} 的情况查的，还没查完事件就恢复了，所以没有据此给出可执行的改动。",
       recurred: "这份结论按 {time} 的情况查的，还没查完事件就恢复过、又开始了新的一轮：看的是上一轮，所以没有据此给出可执行的改动，可以重新调查。",
       earlier_round: "这是上一轮的结论，按 {time} 的情况查的；事件 {since} 又开始了新的一轮，可以重新调查。",
     },
-    cause: "原因",
-    likely: "最可能",
-    missing: "缺什么",
     why: "为什么断",
     how: "怎么处理",
     known: "已经知道",
@@ -40,11 +32,6 @@ export const incidentPageZh = {
   },
   /** 原因的两行，各写各的把握；没查清的写还不确定、最可能是什么、还差什么。lead：只放得下一句的地方，写明是哪一样 */
   cause: {
-    direct: "直接原因",
-    root: "根本原因",
-    unclear: "还不确定",
-    likely: "最可能：{s}",
-    gap: "还差什么",
     lead: { root: "根本原因：{s}", direct: "直接原因：{s}（根本原因还不确定）", unclear: "没查清，最可能：{s}", gap: "没查清，还差：{s}" },
   },
   moments: {
@@ -71,7 +58,7 @@ export const incidentPageZh = {
     more: "另外 {n} 条建议",
     noDiff: { no_suggestion: "", not_aligned: "这段写法和线上那个提交的原文对不上，只列出建议的写法", unreadable: "读不到线上那个提交的原文，只列出建议的写法" } as Record<string, string>,
   },
-  next: { title: "接下来做什么", plans: "AtlHyper 能执行的改动", plansDone: "做了什么", omitted: "另有 {n} 份更早结束的没列出来。", leftover: "上一起事件留下的改动", leftoverHint: "没达标，但因为又另开了这一起，没有自动改回", leftoverFrom: "去看上一起" },
+  next: { plans: "AtlHyper 能执行的改动", plansDone: "做了什么", omitted: "另有 {n} 份更早结束的没列出来。", leftover: "上一起事件留下的改动", leftoverHint: "没达标，但因为又另开了这一起，没有自动改回", leftoverFrom: "去看上一起" },
   locked: {
     title: { found: "原因查清了，要更高的权限才能看", partial: "直接原因查清了，根本原因还不确定；查到了什么要更高的权限才能看", unclear: "原因还没查清，查到了什么要更高的权限才能看", running: "AtlHyper 正在查原因，查到了什么要更高的权限才能看", failed: "原因还没查清，查到哪一步要更高的权限才能看", none: "原因还没查过" } as Record<string, string>,
     body: "你现在能看到的是什么时候出的问题、影响了谁、有没有恢复。",
@@ -79,21 +66,10 @@ export const incidentPageZh = {
   },
   newUsual: newUsualZh,
   side: {
-    live: "还没恢复",
-    clearing: "已回落，正在确认",
-    watching: "已恢复",
-    closed: "已恢复并关闭",
-    lost: "失联关闭，不知道恢复没有",
-    newUsual: "没有回到原来的水平，当作新的平时",
-    planned: "计划内，还没恢复",
-    now: "现在 {v}",
     peak: "最高 {v}",
-    line: { condition: "虚线 = 告警线 {v}", builtin: "虚线 = 判异常的线 {v}" } as Record<string, string>,
-    nowAxis: "现在",
     impact: "影响",
     affected: "被连带",
     affectedAll: "看全部",
-    owner: "处理人",
     source: "来源",
     error: "错误",
     previous: "上一起",
@@ -101,16 +77,11 @@ export const incidentPageZh = {
     group: "同一组",
     release: "发布",
     view: "去看",
-    pm: { draft: ["复盘草稿写好了", "等人确认"], confirmed: ["复盘已确认", "可以导出"], none: ["还没有复盘", "可以让 AtlHyper 起草"], skipped: ["不写复盘", "已标为不需要"] } as Record<string, string[]>,
   },
-  chain: { hint: "先列有问题的，共用一条时间轴；红色是开始出问题之后", quiet: "另外 {n} 个没发现异常：{names}", unknown: "{n} 个没取到数据：{names}", show: "展开", hide: "收起", sep: "、", semi: "；" },
-  found: { title: "查到了什么", hint: "点一条看依据", none: "没有", code: "出错的代码位置（{n} 处）", codeOrigin: "是新引入的还是老问题" },
   timeline: { title: "时间线", hint: "事件与有关的变更排在一起", noChange: "没有和这起事件有关的变更。", changesLoading: "有关的变更还在取…", changesFailed: "有关的变更没取到，上面只有事件自己的变化。", window: "看这段时间全集群的变更" },
   folds: {
-    process: "调查过程",
     processAside: "{n} 步 · 用时 {d} · {model}",
     processHistory: "以前还查过 {n} 次",
-    rule: "恢复之后的规则",
   },
 };
 

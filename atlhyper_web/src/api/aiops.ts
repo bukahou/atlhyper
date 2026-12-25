@@ -230,6 +230,8 @@ export interface Incident extends IncidentListGrouping {
  * + 拓扑归并的源头 / 影响范围（见 types/incident-grouping.ts；详情里的 impacted 带依赖路径）
  */
 export interface IncidentDetail extends Omit<Incident, "root" | "impacted">, IncidentDetailView, IncidentDetailGrouping {
+  /** 哪几块证据直接放出来（后端挑），其余收起；旧版主控不给 */
+  showcase?: components["schemas"]["AIOpsIncidentDetail"]["showcase"];
   /** 列表与详情都有 root / impacted：详情里的多了依赖路径与归入时刻 */
   root: IncidentDetailGrouping["root"];
   impacted: IncidentDetailGrouping["impacted"];

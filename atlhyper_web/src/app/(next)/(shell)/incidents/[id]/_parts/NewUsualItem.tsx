@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 「就当新的平时」一栏：一直没回到原来水平的事件，满一天后人可以认下现在的水平；认过了的写谁认的、认的是多少，旁边能撤回。
+ * 「怎么办」里的一条「就当新的平时」：一直没回到原来水平的事件，满一天后人可以认下现在的水平；认过了的写谁认的、认的是多少，旁边能撤回。
  * 能不能认、看的人能不能点（action）、是哪几项都由后端给；不是这一类事件时为 null，不显示。
  */
 import { useState } from "react";
@@ -17,9 +17,8 @@ import { shortDateTime } from "@/ui/format/time";
 import { durationLabel } from "@/ui/incidents/format";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Btn } from "@/ui/primitives/basic";
-import { Icon } from "@/ui/primitives/icons";
 
-export function NewUsualBar({ x, now }: { x: IncidentDetail; now: Date }) {
+export function NewUsualItem({ x, now }: { x: IncidentDetail; now: Date }) {
   const { t } = useI18n();
   const s = t.ui.incidentPage.newUsual;
   const m = useMutation(incidentNewUsualMutation(x.id));
@@ -41,9 +40,8 @@ export function NewUsualBar({ x, now }: { x: IncidentDetail; now: Date }) {
   };
   const group = x.coGroup && x.coGroup.size > 1 ? x.coGroup.size - 1 : 0;
   return (
-    <div className="owner-bar c12">
-      <Icon name="clock" />
-      <span className="grow">{text}</span>
+    <>
+      <p>{text}</p>
       {v.action === "accept" && (
         <Btn small onClick={() => setAsking(true)}>
           {s.accept}
@@ -91,6 +89,6 @@ export function NewUsualBar({ x, now }: { x: IncidentDetail; now: Date }) {
           <p className="sm mut">{t.ui.common.auditNote}</p>
         </Modal>
       )}
-    </div>
+    </>
   );
 }

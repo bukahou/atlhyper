@@ -59,8 +59,10 @@ export default function LogsPage() {
   // 从服务详情点「看日志」过来时（?service=）先按那个服务筛
   useInitialParam("service", setService);
   const [namespace, setNamespace] = useState("");
+  useInitialParam("namespace", setNamespace);
   // 环境：null = 全部环境，空串 = 未标环境（选项由后端随柱图给）
   const [env, setEnv] = useState<string | null>(null);
+  useInitialParam("env", setEnv);
   // 按关键词数日志等于在读正文：没有 logs.read 时不带关键词（后端同样会拒）
   const canSearch = can("logs.read");
   const searchLock = useLockText("logs.read", "do");
@@ -140,7 +142,7 @@ export default function LogsPage() {
   return (
     <main className="content">
       <PageHeader className="c12" title={s.title} desc={s.desc} />
-      {pageRange && <FixedRangeBar from={pageRange.from} to={pageRange.to} backHref={paths.logs(service || undefined)} />}
+      {pageRange && <FixedRangeBar from={pageRange.from} to={pageRange.to} backHref={paths.logs(service ? { name: service, namespace: namespace || undefined, env } : undefined)} />}
       <InsightLine query={insight} />
       <section className="card pad c12 qbar">
         <label className="ask-box">

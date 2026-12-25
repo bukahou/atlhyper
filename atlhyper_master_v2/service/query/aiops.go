@@ -141,6 +141,7 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 		detail.Verdict = aiops.VerdictOf(detail) // 成员数与影响数字补完之后再选模板
 		detail.RootNote = aiops.RootNoteOf(detail)
 		detail.Similar = q.similarIncidents(ctx, detail)
+		detail.Showcase = aiops.ShowcaseOf(detail)
 	}
 	return detail, nil
 }

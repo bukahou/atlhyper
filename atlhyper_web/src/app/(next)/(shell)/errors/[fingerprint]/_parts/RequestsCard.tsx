@@ -25,7 +25,7 @@ export function RequestsCard({ d, keepRange, messageAbove, wide }: { d: ErrorGro
   const common = d.sampleCommon;
   const withDate = seriesCrossesDays(d.samples.map((s) => Date.parse(s.at)));
   return (
-    <Card title={x.title} aside={<UiLink href={paths.traces(d.group.service, keepRange)}>{x.all}</UiLink>} className={wide ? "c12" : "ed-reqs"}>
+    <Card title={x.title} aside={<UiLink href={paths.traces({ name: d.group.service, namespace: d.group.namespace, env: d.group.environment }, keepRange)}>{x.all}</UiLink>} className={wide ? "c12" : "ed-reqs"}>
       {d.samples.length === 0 ? (
         <Empty>{x.empty}</Empty>
       ) : (
@@ -80,7 +80,7 @@ function SampleLogs({ d, keepRange }: { d: ErrorGroupDetail; keepRange: PathRang
           <ul>{d.logs.slice(LOGS_SHOWN).map(line)}</ul>
         </details>
       )}
-      <UiLink className="ed-link" href={paths.logs(d.group.service, keepRange)}>{x.allLogs}</UiLink>
+      <UiLink className="ed-link" href={paths.logs({ name: d.group.service, namespace: d.group.namespace, env: d.group.environment }, keepRange)}>{x.allLogs}</UiLink>
     </div>
   );
 }

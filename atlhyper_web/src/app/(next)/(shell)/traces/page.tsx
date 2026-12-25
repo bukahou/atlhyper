@@ -54,15 +54,20 @@ export default function TracesPage() {
   const [picked, setPicked] = useState("");
   // 从服务详情点「看链路」过来时（?service=）先选中那个服务
   useInitialParam("service", setPicked);
+  // 同名的服务不止一个时，地址里还带着命名空间与环境；换服务就不再按它筛
+  const [namespace, setNamespace] = useState("");
+  useInitialParam("namespace", setNamespace);
   const [minMs, setMinMs] = useState<(typeof DURATIONS)[number]>("");
   // 环境：null = 全部环境，空串 = 未标环境；选项由后端随汇总给，两个以上时才出现
   const [env, setEnv] = useState<string | null>(null);
+  useInitialParam("env", setEnv);
   const envFilter = env !== null ? { env } : {};
+  const scope = { ...envFilter, ...(picked && namespace ? { namespace } : {}) };
   const overview = useQuery(tracesOverviewQuery(clusterId, picked, env, params));
   const service = picked || overview.data?.service || "";
   const insight = useQuery(insightQuery("traces", clusterId, picked, true, params, envFilter));
-  const traces = useQuery(apmTracesQuery(clusterId, { service, ...envFilter, sort: "duration_desc", limit: SLOWEST, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && service !== ""));
-  const compare = useQuery(apmCorrelationsQuery(clusterId, { serviceName: service, ...envFilter, correlationMode: "latency" }, params, ready && can("traces.read") && service !== ""));
+  const traces = useQuery(apmTracesQuery(clusterId, { service, ...scope, sort: "duration_desc", limit: SLOWEST, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && service !== ""));
+  const compare = useQuery(apmCorrelationsQuery(clusterId, { serviceName: service, ...scope, correlationMode: "latency" }, params, ready && can("traces.read") && service !== ""));
   const envFilterGroup = useEnvFilter(overview.data?.environments ?? [], env, (v) => {
     setEnv(v);
     setPicked("");
@@ -75,7 +80,7 @@ export default function TracesPage() {
   return (
     <main className="content">
       <PageHeader className="c12" title={s.title} desc={s.desc} />
-      {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.traces(picked || undefined)} />}
+      {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.traces(picked ? { name: picked, namespace: namespace || undefined, env } : undefined)} />}
       <InsightLine query={insight} />
       <FilterBar
         groups={[

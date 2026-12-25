@@ -98,7 +98,7 @@ test("页面上有没保存的内容：只提示，不刷新，内容还在", as
   });
   await serveVersion(page, "next");
   await page.goto(paths.incident(ACTIVE_INCIDENT));
-  await page.locator("summary").filter({ hasText: t.ui.incidentPage.folds.process }).first().click();
+  await page.locator("summary").filter({ hasText: t.ui.glance.folds.process }).first().click();
   await page.getByRole("button", { name: t.ui.incidents.investigation.reinvestigate }).first().click();
   const note = page.getByRole("textbox", { name: t.ui.incidents.investigation.noteLabel });
   await note.fill("Checkout was scaled down by hand at noon.");

@@ -62,6 +62,8 @@ func TestIncidentChain_Responses(t *testing.T) {
 	lane.Metric.Key, lane.Metric.Unit = "service.p95", "ms"
 	lane.Marks[0].Kind = "backoff"
 	lane.Health, lane.Peak.Unit, lane.Peak.At = model.ChainHealthProblem, "ms", "2026-11-30T05:00:00Z"
+	full.Spread.Marks[0].Kind = model.SpreadMarkFound
+	full.Spread.Rows[0].Role, full.Spread.Rows[0].Shape, full.Spread.Rows[0].Metric = model.SpreadSource, model.SpreadCurve, lane.Metric
 	full.Brief.Line.Unit, full.Brief.Line.Basis, full.Brief.Suspect.At = "percent", model.ChainLineBuiltin, "2026-11-30T04:58:00Z"
 	full.Brief.Impact = []model.Phrase{model.NewPhrase("incident.impact_requests", map[string]any{"count": 418, "pct": 18.0})}
 	full.Brief.Known = []model.Phrase{model.NewPhrase("incident.known_deploy_plain", map[string]any{"name": "checkout", "at": "2026-11-30T04:58:00Z"})}

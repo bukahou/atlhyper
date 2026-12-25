@@ -317,7 +317,11 @@ func (s *Store) MemberSignals(ctx context.Context, incidentID string) ([]aiops.M
 	}
 	out := make([]aiops.MemberSignal, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, aiops.MemberSignal{EntityKey: r.EntityKey, Metric: r.Metric, FirstSeen: r.FirstSeen, LastSeen: r.LastSeen, Hits: r.Hits, MaxScore: r.MaxScore})
+		since := time.Time{}
+		if u := aiops.ParseWorseThanUsual(r.UsualJSON); u != nil {
+			since = u.Since
+		}
+		out = append(out, aiops.MemberSignal{Since: since, EntityKey: r.EntityKey, Metric: r.Metric, FirstSeen: r.FirstSeen, LastSeen: r.LastSeen, Hits: r.Hits, MaxScore: r.MaxScore})
 	}
 	return out, nil
 }

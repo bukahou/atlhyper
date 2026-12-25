@@ -75,7 +75,7 @@ const ofDetail = ({ cause: _cause, ...rest }: Incident) => rest;
 
 export const incidentDetail: Schemas["AIOpsIncidentDetail"] = {
   ...ofDetail(activeIncident),
-  expectedRelease: null,
+  expectedRelease: null, showcase: ["slow_request", "repeats"],
   newUsual: null, moments: [moment("started", ago(41 * MINUTE))], investigationState: "found",
   impactsLimit: 20,
   impacts: [
@@ -113,11 +113,15 @@ export const incidentDetail: Schemas["AIOpsIncidentDetail"] = {
 
 /** 计划内的那一起：没有调查，主卡写为什么断 */
 export const plannedDetail: Schemas["AIOpsIncidentDetail"] = {
-  ...incidentDetail, ...ofDetail(plannedIncident), impacts: [], ownerActions: [], previous: null, similar: null, evidence: [], members: [], entities: [],
+  ...incidentDetail, ...ofDetail(plannedIncident), showcase: [], impacts: [], ownerActions: [], previous: null, similar: null, evidence: [], members: [], entities: [],
   expectedRelease: { at: ago(6 * HOUR + MINUTE), from: "3.5.5-1111111", to: "3.5.6-abc1234" }, investigationState: "none",
   moments: [moment("release", ago(6 * HOUR + MINUTE)), moment("started", ago(6 * HOUR)), moment("recovered", ago(6 * HOUR - 7 * MINUTE)), moment("closed", ago(6 * HOUR - 17 * MINUTE))],
   timelineView: [{ at: ago(6 * HOUR), kind: "created", risk: 54, severity: "medium" }],
 };
+
+const spreadRow = (lane: string, name: string, type: string, over: Partial<Schemas["SpreadRow"]>): Schemas["SpreadRow"] => ({
+  lane, name, type, role: "dragged", shape: "band", metric: null, values: [], peak: null, usual: null, from: NOW, to: null, lateSeconds: null, replicas: null, failures: 0, peakErrorPct: null, incidentId: "", ...over,
+});
 
 const times = Array.from({ length: 40 }, (_, i) => ago((39 - i) * 90));
 
@@ -136,6 +140,15 @@ export const chain: Schemas["IncidentChain"] = {
     { at: checkoutRelease.at, event: null, change: { ...checkoutRelease, beforeStartSeconds: 11 * MINUTE } },
     ...incidentDetail.timelineView.map((event) => ({ at: event.at, event, change: null })),
   ],
+  spread: {
+    more: 0, checked: [{ lane: "node/node-2", name: "node-2" }], unchecked: [{ lane: "database/mysql:orders", name: "mysql:orders" }],
+    marks: [{ kind: "release", at: checkoutRelease.at, name: "checkout" }, { kind: "found", at: ago(38 * MINUTE), name: "" }, { kind: "notified", at: ago(35 * MINUTE), name: "" }],
+    rows: [
+      spreadRow("shop/service/checkout", "checkout", "service", { role: "source", shape: "curve", metric: { key: "service.p95", unit: "ms" }, values: rise(40, 230, 1190, 13), peak: 1240, usual: 230, from: times[13] }),
+      spreadRow("shop.example.com", "shop.example.com", "ingress", { shape: "curve", metric: { key: "ingress.error_rate", unit: "percent" }, values: rise(40, 0.3, 4.6, 16), peak: 4.7, usual: 0.3, from: times[16], lateSeconds: 270 }),
+      spreadRow("data/pod/orders-db-0", "orders-db-0", "pod", { replicas: { desired: 1, down: 1 }, from: times[18], to: times[22], lateSeconds: 450 }),
+    ],
+  },
   incidentId: ACTIVE_INCIDENT, round: null, changesBeforeSeconds: HOUR, emptyReason: "", rootDisagreement: false,
   changes: [{ ...checkoutRelease, beforeStartSeconds: 11 * MINUTE }], otherChanges: [],
   changeSummary: [{ code: "changes.deploy_before_onset", params: { minutes: 11, namespace: "shop", name: "checkout", at: checkoutRelease.at } }],
@@ -182,8 +195,8 @@ export const investigation: Schemas["IncidentInvestigation"] = {
       gap: "",
     },
     rootCause: { statement: "直接原因：Every order history request scans the whole orders table, so checkout waits on orders-db。根本原因：Release 3.5.6 of checkout reads the order history without a limit。", entityKey: "shop/service/checkout" },
-    confirmed: [point("P95 of checkout rose from 230 ms to 1.2 s eleven minutes after the release.", "query_service shop/checkout"), point("71% of the request time is spent in SELECT orders.", "query_traces")],
-    ruledOut: [point("The node is not short of CPU.", "query_nodes node-2")],
+    confirmed: [point("P95 of checkout rose from 230 ms to 1.2 s eleven minutes after the release.", "P95 stayed at 230 ms before the release and reached 1.2 s within two minutes of it."), point("71% of the request time is spent in SELECT orders.", "In the slowest request, 940 ms of 1.31 s went into that one statement.")],
+    ruledOut: [point("The node is not short of CPU.", "Its CPU stayed under 40% the whole time.")],
     open: [point("Whether other callers of orders-db slow down as well.", "")],
     confidence: 0.86,
     codeFixes: [
@@ -305,7 +318,7 @@ export const incidentsData = {
     recurring: [{ entityKey: "shop/ingress/checkout", type: "ingress", namespace: "shop", name: "checkout", count: 5 }, { entityKey: "shop/deployment/checkout", type: "deployment", namespace: "shop", name: "checkout", count: 3 }], daily: days.map((day, i) => ({ day, warning: i % 5 === 0 ? 1 : 0, critical: i % 11 === 0 ? 1 : 0 })),
   },
   "GET /api/v2/aiops/incidents/{id}": ({ params }) => (params.id === plannedIncident.id ? plannedDetail : incidentDetail),
-  "GET /api/v2/aiops/incidents/{id}/chain": ({ params }) => (params.id === plannedIncident.id ? { ...chain, incidentId: plannedIncident.id, lanes: [], timeline: [], changes: [], changeSummary: [], brief: { focusLane: "", line: null, impact: [], known: [], suspect: null } } : chain),
+  "GET /api/v2/aiops/incidents/{id}/chain": ({ params }) => (params.id === plannedIncident.id ? { ...chain, incidentId: plannedIncident.id, lanes: [], timeline: [], changes: [], changeSummary: [], spread: { rows: [spreadRow("", "cart", "service", { role: "source", replicas: { desired: 1, down: 1 }, from: plannedIncident.startedAt, to: ago(6 * HOUR - 7 * MINUTE) })], more: 0, checked: [], unchecked: [], marks: [] }, brief: { focusLane: "", line: null, impact: [], known: [], suspect: null } } : chain),
   "GET /api/v2/aiops/incidents/{id}/code-fixes": codeFixes,
   "GET /api/v2/aiops/incidents/{id}/evidence": ({ query }) => ({ ...evidence, laneKey: query.get("lane") ?? evidence.laneKey }),
   "GET /api/v2/aiops/incidents/{id}/investigation": ({ params }) => (params.id === plannedIncident.id ? notInvestigated : investigation),

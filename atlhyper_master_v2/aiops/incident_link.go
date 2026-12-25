@@ -52,6 +52,8 @@ type IncidentLinkRef struct {
 	// StartedAt、RootCause 那一起的开始与根因实体（根因实体只给故障链画那一行用，不进接口）
 	StartedAt time.Time `json:"startedAt"`
 	RootCause string    `json:"-"`
+	// EndedAt 异常结束的时刻；还在异常中、不知道何时结束为 nil（不进接口）
+	EndedAt *time.Time `json:"-"`
 	// What 出了什么事；没有记下的旧事件为 null
 	What *IncidentWhat `json:"what"`
 	// Onset 那一起的根因实体的信号开始变坏的时刻（与故障链上源头一环同一种时刻；查询层补，取不到为零值，不进接口）
