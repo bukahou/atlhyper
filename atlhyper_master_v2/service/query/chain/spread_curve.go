@@ -29,8 +29,8 @@ type badSpan struct {
 
 type timeSpan struct{ from, to time.Time }
 
-// curveSpan 曲线上真的坏着的那一段（中间好过的分成几段）；曲线看不出坏（没有数、没比平时高多少）时 ok 为假
-func curveSpan(l *model.ChainLane, times []time.Time, step time.Duration, from, to time.Time, live bool) (badSpan, bool) {
+// curveSpan 曲线上真的坏着的那一段（中间好过的分成几段）；said 是别处已经说过的平时多少，没有时取开始之前那一段的中间值；曲线看不出坏（没有数、没比平时高多少）时 ok 为假
+func curveSpan(l *model.ChainLane, times []time.Time, step time.Duration, from, to time.Time, live bool, said *float64) (badSpan, bool) {
 	if l.Metric == nil || len(l.Values) != len(times) {
 		return badSpan{}, false
 	}
@@ -54,6 +54,9 @@ func curveSpan(l *model.ChainLane, times []time.Time, step time.Duration, from, 
 	if known {
 		slices.Sort(before)
 		usual = before[len(before)/2]
+	}
+	if said != nil {
+		usual, known = *said, true
 	}
 	rises := peak >= usual*minRise && peak > 0
 	if l.Metric.Unit == "percent" {
