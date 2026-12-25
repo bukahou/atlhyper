@@ -62,6 +62,11 @@ func (s *Store) keepHappened(ctx context.Context, incidentID string, next func(a
 	}})
 }
 
+// StoredWhat 库里一起事件的「出了什么事」（与页面同一句）；没有存下的为 nil
+func StoredWhat(state aiops.EntityState, stored string) *aiops.IncidentWhat {
+	return whatOf(state, stored)
+}
+
 // whatOf 页面写的「出了什么事」：还没好的说现在，好了的说最重的那一次；没有存下的为 nil（详情按证据写）
 func whatOf(state aiops.EntityState, stored string) *aiops.IncidentWhat {
 	r := aiops.ParseHappenedRecord(stored)

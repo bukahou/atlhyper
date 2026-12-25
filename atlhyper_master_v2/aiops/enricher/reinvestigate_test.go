@@ -94,6 +94,9 @@ func TestAnalysis_NoteOnlyInUserMessage(t *testing.T) {
 			t.Errorf("用户消息缺「%s」：\n%s", want, svc.req.UserPrompt)
 		}
 	}
+	if strings.Contains(svc.req.UserPrompt, "## 同一件事上一次查到哪了") {
+		t.Error("带说明时上一次的结论只写在说明那一段，不写两遍")
+	}
 	if len(reports.saved) != 1 || reports.saved[0].RequestedBy != "alice" || reports.saved[0].Note != note || reports.saved[0].Trigger != TriggerManual {
 		t.Fatalf("报告应记下谁与说明：%+v", reports.saved)
 	}
@@ -101,13 +104,18 @@ func TestAnalysis_NoteOnlyInUserMessage(t *testing.T) {
 		t.Errorf("先作废更早的、再按新报告建：superseded=%v proposed=%v", sink.superseded, sink.proposed)
 	}
 
-	// 不带说明：用户消息里没有说明，也不带上一次的结论
+	// 不带说明：没有说明那一段；早先那次查到哪了写在「同一件事」一节，写明按几点的情况、不当成这一次的原因
 	svc.req = nil
 	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerAutoEscalation}); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(svc.req.UserPrompt, "补充的说明") || strings.Contains(svc.req.UserPrompt, "内存上限 16Mi 不够") {
-		t.Errorf("不带说明时不加这两段：\n%s", svc.req.UserPrompt)
+	if strings.Contains(svc.req.UserPrompt, "补充的说明") || strings.Contains(svc.req.UserPrompt, "上一次调查的结论（") {
+		t.Errorf("不带说明时不加那两段：\n%s", svc.req.UserPrompt)
+	}
+	for _, want := range []string{"## 同一件事上一次查到哪了", "这起事件早先查过一次（按 ", "内存上限 16Mi 不够", "定时占内存的命令像是故意的", "不当成这一次的原因"} {
+		if !strings.Contains(svc.req.UserPrompt, want) {
+			t.Errorf("缺「%s」：\n%s", want, svc.req.UserPrompt)
+		}
 	}
 }
 

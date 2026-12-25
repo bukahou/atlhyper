@@ -15,7 +15,7 @@ const longSection = 3000
 
 // capLongSections 不参与分档的节超过 longSection 的按行缩短
 func capLongSections(pc *prompts.IncidentPromptContext) {
-	for _, section := range []*string{&pc.PreviousOpen, &pc.PeerPods, &pc.WorkloadConstraints, &pc.EntryPath, &pc.Platform, &pc.CodeLocations, &pc.NodeResources, &pc.SLOContext,
+	for _, section := range []*string{&pc.Previous, &pc.PeerPods, &pc.WorkloadConstraints, &pc.EntryPath, &pc.Platform, &pc.CodeLocations, &pc.NodeResources, &pc.SLOContext,
 		&pc.JobStates, &pc.RecentErrorTraces, &pc.CoGroup, &pc.Links, &pc.DetectorTarget, &pc.ConditionTarget, &pc.Plans, &pc.PodStates} {
 		*section = headLines(*section, longSection)
 	}
@@ -26,7 +26,7 @@ var sectionFloors = []int{1200, 600, 240, 100}
 
 // shrinkOrder 先缩离原因远的，最后缩概要（离原因近的一节越晚动）
 func shrinkOrder(pc *prompts.IncidentPromptContext) []*string {
-	return []*string{&pc.ConcurrentIncidents, &pc.HistoricalContext, &pc.PreviousOpen, &pc.PeerPods, &pc.WorkloadConstraints, &pc.EntryPath, &pc.CodeLocations,
+	return []*string{&pc.ConcurrentIncidents, &pc.HistoricalContext, &pc.Previous, &pc.PeerPods, &pc.WorkloadConstraints, &pc.EntryPath, &pc.CodeLocations,
 		&pc.Platform,
 		&pc.NodeResources, &pc.SLOContext, &pc.JobStates, &pc.RecentErrorTraces, &pc.CoGroup, &pc.Links, &pc.K8sEvents, &pc.DetectorTarget, &pc.ConditionTarget,
 		&pc.Plans, &pc.PodStates, &pc.AffectedEntities, &pc.TimelineText, &pc.RootCauseEntity, &pc.IncidentSummary}

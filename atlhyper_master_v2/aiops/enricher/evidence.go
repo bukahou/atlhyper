@@ -34,9 +34,9 @@ type incidentEvidence struct {
 	historical []*database.AIOpsIncident
 	// historyFailed 历史事件没读到（读库失败）：上下文写明没读到，⛔ 不写成「无」
 	historyFailed bool
-	// previousOpen 同一对象上一起已结束事件的调查留下的「还不确定」；没有为 nil
-	previousOpen *previousOpen
-	snapshot     *cluster.ClusterSnapshot // 可为 nil（无 Store 或集群离线）
+	// previous 上一次查到哪了（同一对象以前的调查，或这起事件自己早先那次）；没有为 nil
+	previous *previousInvestigation
+	snapshot *cluster.ClusterSnapshot // 可为 nil（无 Store 或集群离线）
 	// snapshotFailed 接上了快照、但没拿到
 	snapshotFailed bool
 
@@ -146,7 +146,7 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 	}
 	// 测试工具名单：成员、事件、同时段 / 同组 / 历史、快照里名单命名空间的对象去掉（之后的入口路径与资源都按去掉后的算）
 	ev.hideTestTools(e.contextHidden(incident))
-	ev.previousOpen = e.readPreviousOpen(ctx, incident, ev.historical)
+	ev.previous = e.readPreviousInvestigation(ctx, incident, ev.historical)
 	if e.entryPaths != nil {
 		ev.entryPath = e.entryPaths.ForIncident(ctx, incident.ClusterID, incident.Subject, probeHostsOf(incident, ev.conditionTarget), ev.snapshot)
 	}
@@ -227,7 +227,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	pc.WorkloadConstraints = buildWorkloadConstraints(ev.snapshot, ev.incident.Subject)
 	pc.NodeResources = ev.resources.renderNodes(ev.incident.StartedAt.Location())
 	pc.PeerPods = ev.resources.renderPeers(ev.incident.StartedAt.Location())
-	pc.PreviousOpen = ev.previousOpen.render(ev.incident.StartedAt.Location())
+	pc.Previous, pc.PreviousRepeats = ev.previous.render(ev.incident.StartedAt.Location()), ev.previous.repeats()
 	pc.CodeLocations = ev.code.render(ev.location)
 	return pc
 }
