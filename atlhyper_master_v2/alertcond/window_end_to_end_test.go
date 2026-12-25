@@ -45,7 +45,7 @@ type rebootWorld struct {
 	podsDown  bool
 	hostsDown map[string]time.Time
 	alerts    []alert.Alert // 交给通知管道的告警
-	aiCalls   atomic.Int32    // 自动调查真要查的次数
+	aiCalls   atomic.Int32  // 自动调查真要查的次数
 }
 
 func (w *rebootWorld) Submit(a alert.Alert) bool { w.alerts = append(w.alerts, a); return true }

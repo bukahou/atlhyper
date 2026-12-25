@@ -21,6 +21,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/source"
 	"AtlHyper/atlhyper_master_v2/probes"
+	"AtlHyper/model_v3"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -166,7 +167,8 @@ func (w *probedWorld) report() {
 		Nodes: []cluster.Node{{Summary: cluster.NodeSummary{Name: "node-1", Ready: "True"}}},
 		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "checkout", Replicas: 1, Generation: 1},
 			Spec: cluster.DeploymentSpec{Replicas: &one}, Status: cluster.DeploymentStatus{ObservedGeneration: 1}}},
-		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "checkout-0", NodeName: "node-1"}, Status: cluster.PodStatus{Phase: "Running"},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-7d", OwnerKind: "Deployment", OwnerName: "checkout"}, Replicas: 1}},
+		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "checkout-0", OwnerKind: "ReplicaSet", OwnerName: "checkout-7d", NodeName: "node-1"}, Status: cluster.PodStatus{Phase: "Running"},
 			Labels: map[string]string{"app": "checkout"}, Containers: []cluster.PodContainerDetail{{Name: "app", State: "running", Ready: true}}}},
 		Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout"}, Selector: map[string]string{"app": "checkout"}}},
 		Routes:   []cluster.HostRoute{{Host: probedHost, Backends: []string{"shop/checkout"}}},

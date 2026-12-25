@@ -8,6 +8,8 @@ import (
 const (
 	// Ahead 照现在的样子涨，这么久以内会到上限的才说
 	Ahead = 24 * time.Hour
+	// TooLate 估着这么快就到的不提前说了：来不及处理，等真的被终止时由那一条说，省得几分钟里连着两条
+	TooLate = 15 * time.Minute
 	// MinRise 至少连着涨这么久才判：刚启动、跑一批任务都会涨上一两个小时
 	MinRise = 3 * time.Hour
 	// NearPercent 涨了不到一天的，用到上限的百分之几以上才说；NewNearPercent 认识这个工作负载不满 KnownAfter 的，还不知道它平时涨到哪里会停

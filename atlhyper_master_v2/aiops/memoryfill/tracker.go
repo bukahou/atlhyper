@@ -171,7 +171,7 @@ func (c *clusterMemory) judge(key, owner string, s *series, cell int64, now time
 	r := c.rising[key]
 	if r != nil && r.Told {
 		c.follow(key, r, s, view, now)
-	} else if e, yes := view.judge(l.usual(now)/float64(s.Limit), l.known(now)); !yes {
+	} else if e, yes := view.judge(l.usual(now)/float64(s.Limit), l.known(now)); !yes || e.middle < TooLate {
 		delete(c.rising, key)
 	} else if r == nil {
 		c.rising[key] = &rising{Subject: owner}
