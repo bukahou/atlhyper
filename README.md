@@ -253,7 +253,7 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
-`clusterId` is the name of this cluster in AtlHyper. The images are those of the released version the chart names (`appVersion` in `Chart.yaml`). To use another build, set `image.tag` to a published tag of the [controller](https://hub.docker.com/r/bukahou/atlhyper-controller/tags), [web](https://hub.docker.com/r/bukahou/atlhyper-web/tags) and [agent](https://hub.docker.com/r/bukahou/atlhyper-agent/tags) images; when their tags differ, set `controller.imageTag`, `web.imageTag` and `agent.imageTag`.
+`clusterId` is the name of this cluster in AtlHyper. The images come from GitHub Container Registry (ghcr.io) and are those of the released version the chart names (`appVersion` in `Chart.yaml`). To use another build, set `image.tag` to a published tag of the [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller), [web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web) and [agent](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-agent) images; when their tags differ, set `controller.imageTag`, `web.imageTag` and `agent.imageTag`.
 
 Open the web UI and sign in as `admin` with the generated password:
 

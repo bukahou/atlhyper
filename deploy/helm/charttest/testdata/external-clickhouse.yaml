@@ -256,7 +256,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: agent
-          image: docker.io/bukahou/atlhyper-agent:v1.0.0-abc1234
+          image: ghcr.io/bukahou/atlhyper-agent:v1.0.0-abc1234
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

@@ -252,7 +252,7 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
-`clusterId` 是这个集群在 AtlHyper 里的名字。镜像用的是安装包写着的正式版本（`Chart.yaml` 的 `appVersion`）。要用别的版本时，把 `image.tag` 设成 [controller](https://hub.docker.com/r/bukahou/atlhyper-controller/tags)、[web](https://hub.docker.com/r/bukahou/atlhyper-web/tags)、[agent](https://hub.docker.com/r/bukahou/atlhyper-agent/tags) 三个镜像已发布的标签；三个标签不同时，分别设 `controller.imageTag`、`web.imageTag`、`agent.imageTag`。
+`clusterId` 是这个集群在 AtlHyper 里的名字。镜像从 GitHub 的容器仓库（ghcr.io）拉，用的是安装包写着的正式版本（`Chart.yaml` 的 `appVersion`）。要用别的版本时，把 `image.tag` 设成 [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web)、[agent](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-agent) 三个镜像已发布的标签；三个标签不同时，分别设 `controller.imageTag`、`web.imageTag`、`agent.imageTag`。
 
 打开页面，用 `admin` 和生成的密码登录：
 

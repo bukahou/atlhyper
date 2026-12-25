@@ -4,7 +4,7 @@ clusterId: ""
 
 # AtlHyper's own images: <registry>/<repository>-{controller,web,agent}:<tag>
 image:
-  registry: docker.io
+  registry: ghcr.io
   repository: bukahou/atlhyper
   # Empty: the appVersion in Chart.yaml. A component can use another tag with <component>.imageTag.
   tag: ""

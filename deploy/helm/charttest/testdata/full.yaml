@@ -716,7 +716,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: agent
-          image: docker.io/bukahou/atlhyper-agent:v1.0.0-abc1234
+          image: ghcr.io/bukahou/atlhyper-agent:v1.0.0-abc1234
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -803,7 +803,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: controller
-          image: docker.io/bukahou/atlhyper-controller:v1.0.0-abc1234
+          image: ghcr.io/bukahou/atlhyper-controller:v1.0.0-abc1234
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -905,7 +905,7 @@ spec:
         # 采集器启动时要在 ClickHouse 里建表，连不上就退出。第一次安装时 ClickHouse 要起来一会儿，在这里等，免得反复重启。
         # 用 Agent 的镜像（带 wget），不多拉一个
         - name: wait-for-clickhouse
-          image: docker.io/bukahou/atlhyper-agent:v1.0.0-abc1234
+          image: ghcr.io/bukahou/atlhyper-agent:v1.0.0-abc1234
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -989,7 +989,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
-          image: docker.io/bukahou/atlhyper-web:v1.0.0-abc1234
+          image: ghcr.io/bukahou/atlhyper-web:v1.0.0-abc1234
           imagePullPolicy: IfNotPresent
           # Next.js 只在有定时重新生成的页面、或由它压图片时才写缓存，这里两样都没有
           securityContext:

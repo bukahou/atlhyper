@@ -1,5 +1,5 @@
 ## ============================================================
-## release —— 构建多架构镜像，推 Docker Hub，改 config 仓的 image tag
+## release —— 构建多架构镜像，推 GHCR，改 config 仓的 image tag
 ##
 ## ⭐ 先过测试再出镜像：test job 调用 test.yml，不通过则后面的 build / publish 全部跳过，config 仓不动。
 ##    dev 只跑快的；main 跑全套，另加竞态检测与浏览器测试（各跑什么见 test.yml 开头）。
@@ -29,12 +29,9 @@
 ##      config 仓 kustomization 里的不可变 tag 才是唯一事实来源，
 ##      否则「线上跑的是哪个 commit」答不出来，也没法回滚。
 ##
-## 镜像仓库：同一份镜像同时推 Docker Hub（bukahou/atlhyper-<组件>）与 GHCR（ghcr.io/bukahou/atlhyper-<组件>，公开）。
-##   GHCR 用本次运行自带的 GITHUB_TOKEN 推（仓库默认令牌只读，所以 ② build、③ publish 显式声明 packages: write），不另存密钥。
-##   回写 config 时 Pod 从哪个仓库拉，由仓库变量决定（可选）：
-##     DEPLOY_REGISTRY_DEV（dev）· DEPLOY_REGISTRY_PROD（prod），取值 ghcr.io 或 docker.io；
-##     不设或为空 = docker.io（回写的内容与只推 Docker Hub 时一字不差）；其他取值让回写直接失败。
-## 需要的 secret：DOCKER_USERNAME · DOCKER_PASSWORD · CONFIG_APP_PRIVATE_KEY；variable：CONFIG_APP_CLIENT_ID（必需）、上面两个（可选）。
+## 镜像仓库：只推 GHCR（ghcr.io/bukahou/atlhyper-<组件>，公开），回写 config 时 Pod 也从那里拉。
+##   用本次运行自带的 GITHUB_TOKEN 推（仓库默认令牌只读，所以 ② build、③ publish、④ release-tag 显式声明 packages: write），不另存密钥。
+## 需要的 secret：CONFIG_APP_PRIVATE_KEY；variable：CONFIG_APP_CLIENT_ID。
 ## ============================================================
 name: release
 
@@ -52,8 +49,7 @@ concurrency:
   cancel-in-progress: false # ⛔ 不取消：每次合并都要完整跑完，否则 config 仓会停在中间状态
 
 env:
-  REGISTRY: docker.io
-  GHCR_REGISTRY: ghcr.io
+  REGISTRY: ghcr.io
   IMAGE_NAMESPACE: bukahou
 
 jobs:
@@ -175,16 +171,10 @@ jobs:
         uses: docker/setup-buildx-action@v3
         # ⛔ 不需要 setup-qemu：两个架构都跑在自己的原生机器上
 
-      - name: Login to DockerHub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
       - name: Login to GHCR
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.GHCR_REGISTRY }}
+          registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
@@ -205,8 +195,7 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           provenance: false # 关掉 attestation，否则 manifest 里会混进非架构条目
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-          # 同一份镜像推到两个仓库：内容相同所以 digest 相同，③ 用同一组 digest 在两边各合一份 manifest list
-          outputs: type=image,"name=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/atlhyper-${{ matrix.service }},${{ env.GHCR_REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/atlhyper-${{ matrix.service }}",push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/atlhyper-${{ matrix.service }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ matrix.service }}-${{ matrix.arch }}
           cache-to: type=gha,scope=${{ matrix.service }}-${{ matrix.arch }},mode=max
 
@@ -249,16 +238,10 @@ jobs:
         id: sha
         run: echo "sha7=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
-      - name: Login to DockerHub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
       - name: Login to GHCR
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.GHCR_REGISTRY }}
+          registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
@@ -280,31 +263,28 @@ jobs:
         run: |
           cd /tmp/digests
 
-          # 两个仓库各合一份 manifest list，打同一个 tag。
-          for registry in "${REGISTRY}" "${GHCR_REGISTRY}"; do
-            IMAGE="${registry}/${REPO_PATH}"
-            # 不可变 tag 始终推；latest 只在 main 分支【额外】推一个。
-            # latest 的用途是给各 Deployment 清单里的默认 image 值兜底
-            # （清单要能独立 apply），⛔ 不是给部署做版本控制用的。
-            TAGS=(-t "${IMAGE}:${TAG}")
-            if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
-              TAGS+=(-t "${IMAGE}:latest")
-              echo "main 分支 → ${IMAGE} 额外推 latest"
-            else
-              echo "非 main 分支 → ⛔ 不动 ${IMAGE}:latest（dev 构建不污染生产别名）"
-            fi
+          IMAGE="${REGISTRY}/${REPO_PATH}"
+          # 不可变 tag 始终推；latest 只在 main 分支【额外】推一个。
+          # latest 的用途是给各 Deployment 清单里的默认 image 值兜底
+          # （清单要能独立 apply），⛔ 不是给部署做版本控制用的。
+          TAGS=(-t "${IMAGE}:${TAG}")
+          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            TAGS+=(-t "${IMAGE}:latest")
+            echo "main 分支 → ${IMAGE} 额外推 latest"
+          else
+            echo "非 main 分支 → ⛔ 不动 ${IMAGE}:latest（dev 构建不污染生产别名）"
+          fi
 
-            # 文件名是剥了前缀的 digest（见 ② 的说明），这里拼回 sha256:
-            docker buildx imagetools create "${TAGS[@]}" \
-              --annotation "index:org.opencontainers.image.source=${SOURCE_URL}" \
-              $(printf "${IMAGE}@sha256:%s " *)
-            echo "推送完成: ${IMAGE}:${TAG}"
-            docker buildx imagetools inspect "${IMAGE}:${TAG}" | head -20
-            # 两个架构都在，否则在混合架构集群上会 exec format error
-            archs=$(docker buildx imagetools inspect --raw "${IMAGE}:${TAG}" \
-              | jq -r '[.manifests[].platform.architecture] | sort | join(",")')
-            [ "${archs}" = "amd64,arm64" ] || { echo "::error::${IMAGE}:${TAG} 的架构是「${archs}」，应为 amd64,arm64"; exit 1; }
-          done
+          # 文件名是剥了前缀的 digest（见 ② 的说明），这里拼回 sha256:
+          docker buildx imagetools create "${TAGS[@]}" \
+            --annotation "index:org.opencontainers.image.source=${SOURCE_URL}" \
+            $(printf "${IMAGE}@sha256:%s " *)
+          echo "推送完成: ${IMAGE}:${TAG}"
+          docker buildx imagetools inspect "${IMAGE}:${TAG}" | head -20
+          # 两个架构都在，否则在混合架构集群上会 exec format error
+          archs=$(docker buildx imagetools inspect --raw "${IMAGE}:${TAG}" \
+            | jq -r '[.manifests[].platform.architecture] | sort | join(",")')
+          [ "${archs}" = "amd64,arm64" ] || { echo "::error::${IMAGE}:${TAG} 的架构是「${archs}」，应为 amd64,arm64"; exit 1; }
 
       - name: Setup kustomize
         run: |
@@ -331,29 +311,12 @@ jobs:
           IMAGE_NAME: ${{ env.IMAGE_NAMESPACE }}/atlhyper-${{ matrix.service }}
           TAG: ${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
           ENV_DIR: ${{ needs.plan.outputs.env_dir }}
-          DEPLOY_REGISTRY_DEV: ${{ vars.DEPLOY_REGISTRY_DEV }}
-          DEPLOY_REGISTRY_PROD: ${{ vars.DEPLOY_REGISTRY_PROD }}
         run: |
-          # 按环境选 Pod 拉取镜像的仓库。在 shell 里分支而不用表达式 `a && b || c`：
-          # 后者在 dev 的值为空时会落到 prod 的值上。
-          if [ "${ENV_DIR}" = "dev" ]; then
-            deploy_registry="${DEPLOY_REGISTRY_DEV}"
-          else
-            deploy_registry="${DEPLOY_REGISTRY_PROD}"
-          fi
-          case "${deploy_registry}" in
-            ""|docker.io) PREFIX="" ;;
-            ghcr.io)      PREFIX="ghcr.io/" ;;
-            *) echo "::error::DEPLOY_REGISTRY 的取值「${deploy_registry}」无法识别（只认 ghcr.io、docker.io 或不设）"; exit 1 ;;
-          esac
-          echo "Pod 拉取仓库：${deploy_registry:-docker.io}"
-
           git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git" /tmp/config
           cd "/tmp/config/clusters/requiem/apps/atlhyper/${ENV_DIR}"
 
           # ⚠️ 只改等号右边。左边是 kustomize 按名字精确匹配清单的键，改了会新增一条匹配不到的条目。
-          #    PREFIX 为空时产出与只推 Docker Hub 时相同（bukahou/atlhyper-x，不带 docker.io/）。
-          kustomize edit set image "${IMAGE_NAME}=${PREFIX}${IMAGE_NAME}:${TAG}"
+          kustomize edit set image "${IMAGE_NAME}=${REGISTRY}/${IMAGE_NAME}:${TAG}"
 
           # 记录这次 tag 出自哪个源码 commit，便于事后追溯
           cat > "source-${{ matrix.service }}.json" <<EOF
@@ -388,7 +351,7 @@ jobs:
             echo ""
             echo "| | |"
             echo "|---|---|"
-            echo "| 镜像 | \`${IMAGE_NAMESPACE}/atlhyper-${{ matrix.service }}:${TAG}\` |"
+            echo "| 镜像 | \`${REGISTRY}/${IMAGE_NAMESPACE}/atlhyper-${{ matrix.service }}:${TAG}\` |"
             echo "| 架构 | linux/amd64 + linux/arm64 |"
             echo "| 环境 | ${{ needs.plan.outputs.env_dir }} |"
             if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
@@ -415,16 +378,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Login to DockerHub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
       - name: Login to GHCR
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.GHCR_REGISTRY }}
+          registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
@@ -433,7 +390,7 @@ jobs:
 
       - name: Tag release version
         env:
-          REGISTRIES: ${{ env.REGISTRY }} ${{ env.GHCR_REGISTRY }}
+          REGISTRIES: ${{ env.REGISTRY }}
           RELEASE_VERSION: ${{ needs.plan.outputs.release_version }}
           TAG_PREFIX: ${{ needs.plan.outputs.tag_prefix }}
         run: |

@@ -58,7 +58,7 @@ func TestValues_DefaultImageTagIsAppVersion(t *testing.T) {
 	}
 	ms := mustRender(t, render{bare: true, set: []string{"clusterId=shop", "secrets.existingSecret=s"}})
 	for _, component := range []string{"controller", "web", "agent"} {
-		want := "docker.io/bukahou/atlhyper-" + component + ":" + string(found[1])
+		want := "ghcr.io/bukahou/atlhyper-" + component + ":" + string(found[1])
 		if got := get[*appsv1.Deployment](t, ms, "Deployment", releaseName+"-"+component).Spec.Template.Spec.Containers[0].Image; got != want {
 			t.Errorf("%s 的镜像是 %s，want %s", component, got, want)
 		}
@@ -69,12 +69,23 @@ func TestValues_DefaultImageTagIsAppVersion(t *testing.T) {
 func TestValues_ImageTagPerComponent(t *testing.T) {
 	ms := mustRender(t, render{set: []string{"secrets.existingSecret=s", "agent.imageTag=v1.0.0-def5678"}})
 	for component, want := range map[string]string{
-		"controller": "docker.io/bukahou/atlhyper-controller:v1.0.0-abc1234",
-		"web":        "docker.io/bukahou/atlhyper-web:v1.0.0-abc1234",
-		"agent":      "docker.io/bukahou/atlhyper-agent:v1.0.0-def5678",
+		"controller": "ghcr.io/bukahou/atlhyper-controller:v1.0.0-abc1234",
+		"web":        "ghcr.io/bukahou/atlhyper-web:v1.0.0-abc1234",
+		"agent":      "ghcr.io/bukahou/atlhyper-agent:v1.0.0-def5678",
 	} {
 		if got := get[*appsv1.Deployment](t, ms, "Deployment", releaseName+"-"+component).Spec.Template.Spec.Containers[0].Image; got != want {
 			t.Errorf("%s 的镜像是 %s，want %s", component, got, want)
+		}
+	}
+}
+
+// 镜像自己搬到别的仓库的：三个组件都从那里拉
+func TestValues_OwnRegistry(t *testing.T) {
+	ms := mustRender(t, render{set: []string{"secrets.existingSecret=own", "image.registry=registry.example.com:5000", "image.repository=mirror/atlhyper"}})
+	for _, component := range []string{"controller", "web", "agent"} {
+		got := get[*appsv1.Deployment](t, ms, "Deployment", "atlhyper-"+component).Spec.Template.Spec.Containers[0].Image
+		if want := "registry.example.com:5000/mirror/atlhyper-" + component + ":v1.0.0-abc1234"; got != want {
+			t.Errorf("%s 的镜像 = %s，期望 %s", component, got, want)
 		}
 	}
 }
