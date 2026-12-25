@@ -2,6 +2,8 @@
  * 事件页「就当新的平时」一栏：能不能认、认了会怎样、谁认的、怎么撤回。判断与数由后端给，这里只有说法
  */
 export const newUsualZh = {
+  /** 事件列表：这样结束的，状态写什么；恢复用时的平均里没算它们 */
+  inList: { state: "当作新的平时", mttr: "就当新的平时的 {n} 起没算（没有恢复）" },
   waiting: "{at} 还没回到原来的水平时，可以就当新的平时",
   available: "已经 {d} 没回到原来的水平：{levels}",
   blocked: "一直没回到原来的水平，但这起事件里还有别的问题没好（{names}），现在不能就当新的平时",
@@ -33,6 +35,7 @@ export const newUsualZh = {
 export type NewUsualTranslations = typeof newUsualZh;
 
 export const newUsualJa: NewUsualTranslations = {
+  inList: { state: "新しい普段として登録", mttr: "新しい普段として登録した {n} 件は含めません（復旧ではありません）" },
   waiting: "{at} になっても元の水準に戻らない場合は、新しい普段として登録できます",
   available: "{d}たっても元の水準に戻っていません：{levels}",
   blocked: "元の水準に戻っていませんが、このインシデントには未解決の別の問題（{names}）があるため、まだ新しい普段として登録できません",
@@ -62,6 +65,7 @@ export const newUsualJa: NewUsualTranslations = {
 };
 
 export const newUsualEn: NewUsualTranslations = {
+  inList: { state: "Accepted as the new usual", mttr: "{n} accepted as the new usual not counted (never recovered)" },
   waiting: "If it is still not back to where it was at {at}, you can treat this level as the new usual",
   available: "Not back to where it was after {d}: {levels}",
   blocked: "Not back to where it was, but this incident still has other problems ({names}), so it can’t be treated as the new usual yet",

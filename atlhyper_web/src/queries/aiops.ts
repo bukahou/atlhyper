@@ -7,7 +7,8 @@
  */
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getIncidentCodeFixes, getLaneEvidence, getIncidentInvestigation, claimIncident, acceptNewUsual, undoNewUsual, handoffIncident, releaseIncident, listAssignable, getIncidentPage, type IncidentListParams, getIncidentStats } from "@/api/aiops";
+import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getIncidentCodeFixes, getLaneEvidence, getIncidentInvestigation, claimIncident, handoffIncident, releaseIncident, listAssignable, getIncidentPage, type IncidentListParams, getIncidentStats } from "@/api/aiops";
+import { acceptNewUsual, undoNewUsual } from "@/api/new-usual";
 import { aiopsKeys } from "./keys";
 import { isSameFilterOtherPage } from "./previous-data";
 import { REFRESH } from "./refresh";

@@ -23,7 +23,6 @@ export const incidentsZh = {
     mttrNone: "最近 7 天没有恢复的事件",
     mttrActive: "出问题的几段相加平均 {d}",
     mttrLost: "失联关闭的 {n} 起没算（关闭不等于恢复，不知道何时恢复）",
-    mttrNewUsual: "就当新的平时的 {n} 起没算（没有恢复）",
     top: "最常出事",
     topNote: "30 天内 {n} 次",
     unit: "起",
@@ -38,7 +37,6 @@ export const incidentsZh = {
   stateClearing: "已回落，确认中",
   /** 因失联（主体长时间没有数据）而关闭的：关闭不等于恢复 */
   stateLost: "失联关闭",
-  stateNewUsual: "当作新的平时",
   subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "服务", node: "节点", ingress: "入口", dependency: "依赖", external: "外部", runtime: "运行时", logs: "日志", host: "域名" } as Record<string, string>,
   detail: { notFound: "找不到这起事件（可能已经过了保留期）。" },
   chain: {

@@ -22,7 +22,6 @@ export const incidentsEn: typeof incidentsZh = {
     mttrNone: "No incidents recovered in the last 7 days",
     mttrActive: "the problems themselves lasted {d}",
     mttrLost: "{n} closed after losing contact not counted (recovery time unknown)",
-    mttrNewUsual: "{n} accepted as the new usual not counted (never recovered)",
     top: "Most frequent",
     topNote: "{n}× in 30 days",
     unit: "",
@@ -35,7 +34,6 @@ export const incidentsEn: typeof incidentsZh = {
   state: { warning: "Ongoing", incident: "Ongoing", recovery: "Observing", stable: "Recovered", healthy: "Recovered" },
   stateClearing: "Cleared, confirming",
   stateLost: "Closed, lost contact",
-  stateNewUsual: "Accepted as the new usual",
   subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "Service", node: "Node", ingress: "Ingress", dependency: "Dependency", external: "External", runtime: "Runtime", logs: "Logs", host: "Domain" },
   detail: { notFound: "Can’t find this incident. It may be past its retention period." },
   chain: {

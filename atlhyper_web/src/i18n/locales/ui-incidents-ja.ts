@@ -20,7 +20,6 @@ export const incidentsJa: typeof incidentsZh = {
     mttrNone: "直近 7 日に回復したインシデントはありません",
     mttrActive: "異常だった区間の合計の平均 {d}",
     mttrLost: "対象と連絡が取れずクローズした {n} 件は含めません（クローズは回復ではなく、いつ回復したかは不明）",
-    mttrNewUsual: "新しい普段として登録した {n} 件は含めません（復旧ではありません）",
     top: "最も多い対象",
     topNote: "30 日で {n} 回",
     unit: "件",
@@ -33,7 +32,6 @@ export const incidentsJa: typeof incidentsZh = {
   state: { warning: "進行中", incident: "進行中", recovery: "回復観察中", stable: "回復済み", healthy: "回復済み" },
   stateClearing: "低下済み・確認中",
   stateLost: "連絡途絶でクローズ",
-  stateNewUsual: "新しい普段として登録",
   subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "サービス", node: "ノード", ingress: "入口", dependency: "依存先", external: "外部", runtime: "ランタイム", logs: "ログ", host: "ドメイン" },
   detail: { notFound: "このインシデントは見つかりません（保存期間を過ぎた可能性があります）。" },
   chain: {
