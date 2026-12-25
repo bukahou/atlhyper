@@ -28,7 +28,7 @@ func (p *AlertPipeline) apply(incoming alert.Alert, now time.Time, timing reoccu
 	case state.alert.Status == alert.StatusResolved:
 		p.reopenBeforeResolvedWasSent(state, incoming)
 	default:
-		p.updateFiring(state, incoming)
+		p.updateFiring(state, incoming, now)
 	}
 }
 
@@ -37,7 +37,7 @@ func (p *AlertPipeline) openEpisode(incoming alert.Alert, now time.Time, timing 
 	if incoming.StartsAt.IsZero() {
 		incoming.StartsAt = now
 	}
-	state := &alertState{alert: incoming, lastAttemptAt: now, wantKind: incoming.Kind}
+	state := &alertState{alert: incoming, lastAttemptAt: now, wantKind: incoming.Kind, worsenedAt: firstSet(incoming.WorsenedAt, now)}
 
 	// 同一个指纹以前出现过（已结束）：累计通知次数与上次通知时间接着算
 	ctx, cancel := p.storeContext()
@@ -75,20 +75,23 @@ func (p *AlertPipeline) reopenBeforeResolvedWasSent(state *alertState, incoming 
 
 // updateFiring 持续中的告警又收到一次提交：更新内容；只有两种情况算「有变化、要通知」——
 // 警告级的反复升级成了真正的事件，或严重度升高了
-func (p *AlertPipeline) updateFiring(state *alertState, incoming alert.Alert) {
+func (p *AlertPipeline) updateFiring(state *alertState, incoming alert.Alert, now time.Time) {
 	previous := state.alert
 	promoted := incoming.Kind == alert.KindFiring && previous.Kind == alert.KindFlapping
 	raised := incoming.Severity.Rank() > previous.Severity.Rank()
 
 	incoming.StartsAt = previous.StartsAt
 	if promoted || raised {
-		state.rootCovered = false // 它自己的新变化：不再算在源头的通知里（还归在持续中的源头下面时照样被压住）
+		state.rootCovered, state.worsenedAt = false, firstSet(incoming.WorsenedAt, now) // 它自己的新变化：不再算在源头以前的通知里
 	}
 	switch {
 	case promoted:
 		state.wantKind = alert.KindFiring
 	case raised:
 		incoming.Kind = alert.KindEscalated
+		if !state.announced() { // 还没告诉过人（归在源头下面时压着的）：第一条要说出了什么事，不只说变重了
+			incoming.SayProblemOf(previous)
+		}
 		state.wantKind = alert.KindEscalated
 	default:
 		incoming.Kind = previous.Kind // 同样的事再报一次：只刷新内容

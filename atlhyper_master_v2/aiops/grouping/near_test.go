@@ -18,6 +18,13 @@ func TestGroup_Near(t *testing.T) {
 			t.Errorf("%s 归到 %q、近处的 %q，要 db、%q", id, got.RootIncidentID, got.NearIncidentID, want)
 		}
 	}
+	// orders 早就跟着源头开着、三小时后才真的坏：cart 是跟着它坏的
+	worse := at("orders", 2*time.Minute)
+	worse.WorsenedAt = at("", 3*time.Hour).StartedAt
+	links = Group([]Candidate{at("db", 0), worse, at("cart", 3*time.Hour+time.Minute)}, graph)
+	if got := links["cart"]; got.RootIncidentID != "db" || got.NearIncidentID != "orders" {
+		t.Errorf("近处的上游按变坏的时刻算: %+v", got)
+	}
 	links = Group([]Candidate{at("db", 0), at("orders", 5*time.Minute), at("cart", 14*time.Minute)}, graph)
 	if got := links["cart"]; got.RootIncidentID != "db" || got.NearIncidentID != "" {
 		t.Errorf("一刻钟之内坏的不另给近处的: %+v", got)

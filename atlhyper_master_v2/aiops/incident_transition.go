@@ -67,6 +67,8 @@ type IncidentTransition struct {
 	ReachedIncident bool
 	// EpisodeStartedAt 这一轮异常开始的时刻（建事件或最近一次复发）；通知里的开始时间与持续时间按它算
 	EpisodeStartedAt time.Time
+	// WorsenedAt 坏到现在这个严重度的时刻（开立，或最近一次升高；可能比升级早）；不知道时为零值
+	WorsenedAt time.Time
 	// SubjectGone 这次进入恢复观察是因为主体的对象已被删除（不是风险回落）
 	SubjectGone bool
 	// ProbeOKAt 进入恢复观察：看探测连续失败的条件与自带检测开的事件，失败之后第一次打得开的那次探测（服务恢复按它）；

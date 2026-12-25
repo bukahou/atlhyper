@@ -159,6 +159,7 @@ func linkCandidates(entries []aiops.StateMachineEntry, members map[string][]stri
 		candidates = append(candidates, grouping.Candidate{
 			IncidentID: entry.IncidentID, SubjectKey: entry.SubjectKey, StartedAt: started,
 			Risk: entry.LastRFinal, Members: members[entry.SubjectKey],
+			WorsenedAt: time.Unix(max(started.Unix(), entry.WorsenedAt), 0),
 		})
 	}
 	return candidates

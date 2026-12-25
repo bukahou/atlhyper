@@ -179,6 +179,8 @@ type StateMachineEntry struct {
 	// EpisodeStartedAt 这一轮异常开始的时刻（Unix 秒）：建事件或最近一次复发。
 	// 不从 OccurrenceTimes 推：那里只留 24 小时，持续更久的异常会丢掉起点
 	EpisodeStartedAt int64 `json:"episodeStartedAt,omitempty"`
+	// WorsenedAt 到现在这个严重度的时刻（Unix 秒）：开立，或最近一次升高。0 = 不知道（复发、重启之后）；只在内存里
+	WorsenedAt int64 `json:"-"`
 
 	// 以下只在内存里（重启后从空开始：第一轮不按缺口判）
 	// LastFreshAt 最近一次这个主体的依据都采到了的评估时刻（Unix 秒；只是没有新请求的也算）。

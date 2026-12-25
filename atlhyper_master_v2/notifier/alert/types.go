@@ -162,6 +162,8 @@ type Alert struct {
 	StartsAt     time.Time
 	EndsAt       *time.Time
 	UpdatedAt    time.Time
+	// WorsenedAt 坏到现在这样的时刻（可能比升级早：升级要再看几分钟）。只在提交给管道的那一刻有意义；零值 = 就是提交的时候
+	WorsenedAt time.Time
 
 	// Quiet 这次变化不发通知。只在提交给管道的那一刻有意义，不落库。
 	// 用于「结束了但并不是真的恢复」：事件失联关闭、K8s 事件长时间没有再出现

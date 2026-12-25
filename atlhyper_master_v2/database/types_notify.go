@@ -76,6 +76,12 @@ type NotifyAlert struct {
 	ReoccurNotifiedAt *time.Time
 	ResolveHeldUntil  *time.Time
 	SettledAt         *time.Time
+
+	// WorsenedAt 它自己坏到现在这样（现在的严重度）的时刻；FirstToldAt、ChangeToldAt 这次持续第一次、
+	// 最近一次（重复提醒不算）通知人的时刻。判断源头那一条能不能替它说；加这几项之前的行为 nil，按 StartsAt 算
+	WorsenedAt   *time.Time
+	FirstToldAt  *time.Time
+	ChangeToldAt *time.Time
 }
 
 // NotifyAlertQueryOpts 告警列表的查询条件

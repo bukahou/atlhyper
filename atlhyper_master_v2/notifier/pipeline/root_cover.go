@@ -3,7 +3,7 @@
 //
 //   - 压住：源头的告警在持续时，组员不单独发；组员的反复（只到警告）只要还归在一个进行中的源头下面就不单独发，
 //     源头还没升级时也一样（源头升级后它在源头那条的影响范围里）
-//   - 不压：比源头晚很久才坏的组员（aiops.RootLongBefore），它自己也发，写上源头；几个一起晚坏的，由其中最上游的那个说
+//   - 不压：源头说过很久之后才变坏的组员（见 told_by_other.go），它自己也发，写上源头；几个一起晚坏的，由其中最上游的那个说
 //   - 放出：不再归在持续中的源头下面时，先核对一次 —— 源头发过通知（它自己的，或它所在那一组的；它已在影响范围里），或组员自己已经不在进行
 //     （进入恢复观察或关闭），之前的变化都不再单独补发（root-covered）；只有组员自己的新变化（升级成事件、严重度升高、
 //     结束后再开一轮）才单独发。源头从没发过通知、组员仍在进行的，照旧按新告警发出
@@ -21,16 +21,29 @@ import (
 )
 
 // RootCoverPolicy 源头覆盖写成给人读的一句（起草复盘等给模型的材料用，与上面的做法是同一件事）
-const RootCoverPolicy = "归在源头事件下面的受影响事件不单独发：列在源头那条的影响范围里，源头恢复时写出它们是否已一并恢复；只有它自己在源头恢复之后的新变化才单独发。比源头晚 15 分钟以上才坏的照样单独发，写上源头"
+const RootCoverPolicy = "归在源头事件下面的受影响事件不单独发：列在源头那条的影响范围里，源头恢复时写出它们是否已一并恢复；只有它自己在源头恢复之后的新变化才单独发。源头通知过 15 分钟以上之后才变坏的照样单独发，写上源头"
 
-// coveringRoot 替它说的是哪一条告警：它归到的源头；源头早就开着（aiops.RootLongBefore 以上）时换成与它前后脚坏的那个上游，
-// 没有这样的上游时为空 —— 源头那条说的时候还没有它，收到的人不知道又坏了一个。只到警告的反复照旧算在源头里
+// coveringRoot 替它说的是哪一条告警：它归到的源头；源头说的时候它还没坏成现在这样（tellsFor）时换成与它前后脚坏的那个上游，
+// 都不能替它说时为空。只到警告的反复照旧算在源头里
 func (p *AlertPipeline) coveringRoot(state *alertState, link linkUpdate) string {
 	root := p.alerts[link.root]
-	if root == nil || state.alert.Kind == alert.KindFlapping || state.alert.StartsAt.Sub(root.alert.StartsAt) < aiops.RootLongBefore {
+	if root == nil || state.alert.Kind == alert.KindFlapping || p.tellsFor(p.tellerOf(root), state) {
 		return link.root
 	}
-	return link.near
+	if near := p.alerts[link.near]; near != nil && near.alert.Status == alert.StatusFiring && p.tellsFor(p.tellerOf(near), state) {
+		return link.near
+	}
+	return ""
+}
+
+// tellerOf 这一起由哪一条告警说：自己说过的是它自己，归在一组里的是组的那一条
+func (p *AlertPipeline) tellerOf(state *alertState) *alertState {
+	if !state.announced() {
+		if group := p.alerts[p.coGroupOf(state)]; group != nil {
+			return group
+		}
+	}
+	return state
 }
 
 // heldByRoot 这条告警此刻是否被它归到的源头压住。源头的告警在持续且已通知过人时，记下它已由源头覆盖
@@ -40,27 +53,20 @@ func (p *AlertPipeline) heldByRoot(state *alertState) bool {
 		return false
 	}
 	covering := p.coveringRoot(state, link)
-	if covering != link.root && (p.alerts[covering] == nil || p.alerts[covering].alert.Status != alert.StatusFiring) {
+	if covering == "" {
 		return false
 	}
 	if root := p.alerts[covering]; root != nil && root.alert.Status == alert.StatusFiring {
-		if root.announced() {
+		if teller := p.tellerOf(root); teller.announced() {
 			state.rootCovered = true
-		} else if group := p.coGroupOf(root); p.announced(group) {
-			state.rootCovered = true
-			// 组的恢复通知照样写出它现在怎样：它不再单独发了
-			p.rememberImpact(linkUpdate{root: group, child: state.alert.Fingerprint, subject: state.alert.Label(alert.LabelSubject)})
+			if teller != root { // 组的恢复通知照样写出它现在怎样：它不再单独发了
+				p.rememberImpact(linkUpdate{root: teller.alert.Fingerprint, child: state.alert.Fingerprint, subject: state.alert.Label(alert.LabelSubject)})
+			}
 		}
 		return true
 	}
 	// 源头还没有在持续的告警（只到警告）：反复算在源头里；组员自己升级成了事件照常发
 	return state.alert.Kind == alert.KindFlapping
-}
-
-// announced 这个指纹的告警在、并且通知过人（组员自己从来不单独发，发的是组的那一条）
-func (p *AlertPipeline) announced(fingerprint string) bool {
-	state := p.alerts[fingerprint]
-	return state != nil && state.announced()
 }
 
 // coveredByRoot 不再被源头压住之后，之前的变化是否仍不单独发。

@@ -78,6 +78,19 @@ func (a *Alert) Say(facts SummaryFacts) {
 	a.SummaryFacts, a.Summary = &facts, facts.Text(wording.Of(wording.Default))
 }
 
+// SayProblemOf 只说「严重度升高」的这一句换成前一次说的出了什么事，峰值风险按现在的
+func (a *Alert) SayProblemOf(previous Alert) {
+	now, before := a.SummaryFacts, previous.SummaryFacts
+	if now == nil || now.Code != SummarySeverityRaised || before == nil || before.Code != SummaryEscalated {
+		return
+	}
+	facts := *before
+	if now.PeakRisk != nil {
+		facts.PeakRisk = now.PeakRisk
+	}
+	a.Say(facts)
+}
+
 // SummaryText 这一句用一种语言写；没有结构化内容的（加这一项之前落库的、K8s 事件的原文）照原文
 func (a *Alert) SummaryText(c *wording.Copy) string {
 	if a.SummaryFacts == nil {

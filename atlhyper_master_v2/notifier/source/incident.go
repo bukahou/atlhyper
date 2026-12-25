@@ -162,7 +162,7 @@ func openingAlert(transition aiops.IncidentTransition, policy *database.NotifyPo
 	if startsAt.IsZero() {
 		startsAt = transition.At
 	}
-	base.Status, base.Kind, base.StartsAt = alert.StatusFiring, kind, startsAt
+	base.Status, base.Kind, base.StartsAt, base.WorsenedAt = alert.StatusFiring, kind, startsAt, transition.WorsenedAt
 	base.Say(summary)
 	return base, true
 }
