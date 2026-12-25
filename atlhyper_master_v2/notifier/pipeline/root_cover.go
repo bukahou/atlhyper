@@ -27,21 +27,25 @@ const RootCoverPolicy = "归在源头事件下面的受影响事件不单独发�
 // 都不能替它说时为空。只到警告的反复照旧算在源头里
 func (p *AlertPipeline) coveringRoot(state *alertState, link linkUpdate) string {
 	root := p.alerts[link.root]
-	if root == nil || state.alert.Kind == alert.KindFlapping || p.tellsFor(p.tellerOf(root), state) {
+	if root == nil || state.alert.Kind == alert.KindFlapping || p.coveredBy(root, state) {
 		return link.root
 	}
-	if near := p.alerts[link.near]; near != nil && near.alert.Status == alert.StatusFiring && p.tellsFor(p.tellerOf(near), state) {
+	if near := p.alerts[link.near]; near != nil && near.alert.Status == alert.StatusFiring && p.coveredBy(near, state) {
 		return link.near
 	}
 	return ""
 }
 
-// tellerOf 这一起由哪一条告警说：自己说过的是它自己，归在一组里的是组的那一条
+// coveredBy 另一起能不能替它说；那一起归在一组里的，看组的那一条（还没建的下一轮就建）
+func (p *AlertPipeline) coveredBy(other, state *alertState) bool {
+	teller := p.tellerOf(other)
+	return teller == nil || p.tellsFor(teller, state)
+}
+
+// tellerOf 这一起由哪一条告警说：自己说过、或正要说的是它自己；归在一组里的是组的那一条（还没建为 nil）
 func (p *AlertPipeline) tellerOf(state *alertState) *alertState {
-	if !state.announced() {
-		if group := p.alerts[p.coGroupOf(state)]; group != nil {
-			return group
-		}
+	if group := p.coGroupOf(state); group != "" && !p.spokenFor(state) {
+		return p.alerts[group]
 	}
 	return state
 }
@@ -57,7 +61,7 @@ func (p *AlertPipeline) heldByRoot(state *alertState) bool {
 		return false
 	}
 	if root := p.alerts[covering]; root != nil && root.alert.Status == alert.StatusFiring {
-		if teller := p.tellerOf(root); teller.announced() {
+		if teller := p.tellerOf(root); teller != nil && teller.announced() {
 			state.rootCovered = true
 			if teller != root { // 组的恢复通知照样写出它现在怎样：它不再单独发了
 				p.rememberImpact(linkUpdate{root: teller.alert.Fingerprint, child: state.alert.Fingerprint, subject: state.alert.Label(alert.LabelSubject)})
