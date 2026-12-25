@@ -29,7 +29,6 @@ describe("英文：时长与数字", () => {
     expect(ago("2026-11-30T02:32:00Z", now, time.ago)).toBe("3h ago");
   });
   it("一段时间窗", () => {
-    expect(fill(home.kpiWindow, { value: windowText({ minutes: 0 }, home.win), window: windowText({ minutes: 60 }, home.win) })).toBe("Value: current reading · chart: last 1 hour");
     expect(windowText({ minutes: 24 * 60 }, home.win)).toBe("last 24 hours");
     expect(windowText({ minutes: 7 * 1440 }, home.win)).toBe("last 7 days");
   });

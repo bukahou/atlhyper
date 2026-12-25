@@ -5,7 +5,7 @@
 import { paths } from "@/ui/paths";
 import { changesData } from "../data/changes";
 import { incidentsData } from "../data/incidents";
-import { insightsData } from "../data/insights";
+import { calmBrief } from "../data/insights";
 import { expect, test } from "../support/test";
 
 const at = new Date(Date.now() - 10 * 60_000).toISOString();
@@ -33,9 +33,8 @@ test("事件与首页简报：不说最近 7 天没有事件、不说一切正�
   await expect(page.getByText(head(t.ui.incidents.daily.emptySince), { exact: false })).toBeVisible();
   await expect(page.getByText(t.ui.incidentList.calmPlain, { exact: true })).toHaveCount(0);
 
-  const brief = insightsData["GET /api/v2/overview/brief"]!;
-  backend.on("GET /api/v2/overview/brief", { ...brief, state: "calm", pill: "learning", tone: "ok", incidentId: null, lead: null, since: null, title: { code: "brief.calm_learning", params: { at } }, body: [{ code: "brief.quiet_since", params: { at } }] });
+  backend.on("GET /api/v2/overview/brief", { ...calmBrief, pill: "learning", title: { code: "brief.calm_learning", params: { at } }, body: [{ code: "brief.scope_watched", params: { services: 5, hosts: 3, nodes: 3 } }] });
   await app.open(paths.home());
-  await expect(page.getByText(t.ui.home.pill.learning, { exact: true })).toBeVisible();
-  await expect(page.getByText(t.ui.home.pill.calmNoSince, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(head(t.ui.insight.codes["brief.calm_learning"]), { exact: false })).toBeVisible();
+  await expect(page.getByText(t.ui.insight.codes["brief.calm"], { exact: true })).toHaveCount(0);
 });

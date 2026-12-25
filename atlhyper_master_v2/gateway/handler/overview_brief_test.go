@@ -48,16 +48,19 @@ func TestOverviewBrief_ViewerZone(t *testing.T) {
 
 func TestOverviewBrief_Responses(t *testing.T) {
 	since, id, v := "2026-11-30T05:20:00Z", "inc-1", 1.24
-	phrase := model.NewPhrase(insight.CodeKPISteady, nil)
+	phrase := model.NewPhrase(insight.CodeKPISame, nil)
 	row := func(id string) model.IncidentRow {
 		return model.IncidentRow{Incident: &aiops.Incident{ID: id, State: aiops.StateIncident, Severity: "high", SubjectName: "checkout", SubjectType: "service", RiskBasis: "engine", Source: "condition", StartedAt: time.Now(), CreatedAt: time.Now(),
 			OwnerStatus: "claimed", ConditionID: "c-1", ConditionName: "支付失败太多", Owner: &aiops.IncidentOwner{Name: "alice"}, Impacted: []aiops.IncidentLinkRef{}}, Cause: &model.IncidentCause{State: model.InvestigationStateFound}}
 	}
 	full := &model.OverviewBrief{State: model.BriefStateIncident, Pill: model.BriefPillIncident, Since: &since, GeneratedAt: "2026-11-30T05:32:00Z", Basis: []string{"metrics"},
 		Tone: model.ToneCrit, Title: model.NewPhrase(insight.CodeBriefIncidentPlain, map[string]any{"subject": "checkout"}), Body: []model.Phrase{phrase},
-		IncidentID: &id, Lead: &model.BriefLead{Incident: row(id), Advice: "关掉测试接口"}, Others: []model.IncidentRow{row("inc-2")}, Suggestions: []model.Phrase{model.NewPhrase(insight.CodeAskHowToFix, nil)}, Minutes: []string{"2026-11-30T05:31:00Z", "2026-11-30T05:32:00Z"},
-		KPIs: []model.BriefKPI{{Key: "rps", Value: &v, Unit: "rps", Tone: model.ToneOK, Note: phrase, Series: []*float64{&v, nil}}}, Unavailable: []string{model.BriefPartRisk},
-		Anomalies: &model.BriefAnomalies{Items: []model.BriefEntity{{Type: "ingress", Namespace: "shop", Name: "web-80", Host: "shop.example.com"}}, More: 2}}
+		IncidentID: &id, Lead: &model.BriefLead{Incident: row(id), Advice: "关掉测试接口"}, Others: []model.IncidentRow{row("inc-2")}, Suggestions: []model.Phrase{model.NewPhrase(insight.CodeAskHowToFix, nil)},
+		Calm: &model.BriefCalm{KPIs: []model.BriefKPI{{Key: "rps", Value: &v, Unit: "rps", Tone: model.ToneOK, Note: phrase}},
+			Curve: model.BriefCurve{Minutes: []string{"2026-11-30T05:31:00Z", "2026-11-30T05:32:00Z"}, P95Ms: []*float64{&v, nil}, Usual: &model.BriefRange{LowMs: 1, HighMs: 2},
+				Peak: &model.BriefPeak{At: since, Ms: 9, Minutes: 2, Back: true}, Releases: []model.BriefRelease{{At: since, Name: "shop"}}},
+			Watch: model.BriefWatch{Items: []model.BriefWatchItem{{Type: "ingress", Host: "shop.example.com", Notes: []model.Phrase{model.NewPhrase(insight.CodeWatchSLOBelow, nil)}}}, Missing: []string{model.BriefPartRisk}}},
+		Unavailable: []string{model.BriefPartRisk}}
 	for name, c := range map[string]struct {
 		query string
 		b     *fakeBriefer

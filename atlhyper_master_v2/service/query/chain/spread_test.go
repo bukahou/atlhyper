@@ -136,3 +136,32 @@ func TestSpread_SameSiteIsNotDragged(t *testing.T) {
 		t.Errorf("%v", roles)
 	}
 }
+
+// 源头服务自己的运行时（垃圾回收、连接池）也不对劲：是它自己，不写成跟着坏
+func TestSpread_OwnRuntimeIsNotDragged(t *testing.T) {
+	runtime := func(name string) model.ChainLane {
+		return model.ChainLane{Key: "lane-rt-" + name, Type: "runtime", Entity: model.ChainEntity{Kind: "runtime", Name: name}, Role: model.ChainRolePropagated, Health: model.ChainHealthProblem}
+	}
+	detail := &aiops.IncidentDetail{Incident: aiops.Incident{State: aiops.StateIncident, StartedAt: spreadStart, CreatedAt: spreadStart, What: &aiops.IncidentWhat{Kind: aiops.WhatSlow}}}
+	c := spreadChain(20, serviceLane("checkout", model.ChainRoleRoot, model.ChainHealthProblem, curve(20, 45, 9, 400, 500)), runtime("checkout"), runtime("web"))
+	WithSpread(c, detail, SpreadFacts{Now: spreadStart.Add(11 * time.Minute)})
+	roles := map[string]string{}
+	for _, r := range c.Spread.Rows {
+		roles[r.Type+" "+r.Name] = r.Role
+	}
+	if roles["runtime checkout"] != model.SpreadSource || roles["runtime web"] != model.SpreadDragged {
+		t.Errorf("%v", roles)
+	}
+}
+
+// 平时多少与标题同一个数：开始之前那一小段已经在变坏时，不拿它当平时
+func TestSpread_UsualFromIncident(t *testing.T) {
+	usual := 280.0
+	detail := &aiops.IncidentDetail{Incident: aiops.Incident{State: aiops.StateIncident, StartedAt: spreadStart, CreatedAt: spreadStart,
+		What: &aiops.IncidentWhat{Kind: aiops.WhatSlow, Number: &aiops.WhatNumber{Unit: "ms", Usual: &usual}}}}
+	c := spreadChain(20, serviceLane("checkout", model.ChainRoleRoot, model.ChainHealthProblem, curve(20, 490, 9, 1200, 1300)), serviceLane("web", model.ChainRolePropagated, model.ChainHealthProblem, curve(20, 60, 9, 900, 900)))
+	WithSpread(c, detail, SpreadFacts{Now: spreadStart.Add(11 * time.Minute)})
+	if r := c.Spread.Rows; r[0].Usual == nil || *r[0].Usual != 280 || r[1].Usual == nil || *r[1].Usual != 60 {
+		t.Errorf("源头用标题的，别的用自己的：%+v", r)
+	}
+}

@@ -20418,22 +20418,20 @@ components:
     OverviewBrief:
       type: object
       additionalProperties: false
-      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, lead, others, othersMore, minutes, kpis, unavailable, window]
+      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, lead, others, othersMore, calm, unavailable]
       properties:
-        window:
-          $ref: '#/components/schemas/DataWindow'
         state:
           type: string
           enum: [incident, calm]
         pill:
           type: string
-          enum: [incident, clearing, all_clear, watch, learning, unknown]
-          description: 左上徽章说哪一种（与标题、色调同一个判断）：incident 事件进行中；all_clear 一切正常；watch 没有事件，但有异常信号或有入口没达标；learning 没发现问题，但刚开始看这个集群，各项平时的水平还在学；unknown 读不到事件汇总，不知道有没有事件
+          enum: [incident, clearing, all_clear, learning, unknown, lost, blind]
+          description: 哪一种说法（与标题、色调同一个判断）：incident / clearing 事件进行中、正在好转；all_clear 读得到数据、没有出事；learning 刚开始看这个集群，还在学平时；unknown 读不到事件或快照；lost 集群失联；blind 监控数据断了，只看得到 K8s。后三种不知道有没有出事
         since:
           type: string
           format: date-time
           nullable: true
-          description: 有事件时 = 说的那一起开始的时刻；平静时 = 上一起事件异常结束的时刻（含恢复观察中的；14 天内没有为 null）
+          description: 有事件时 = 说的那一起开始的时刻；没有事件时为 null
         generatedAt:
           type: string
           format: date-time
@@ -20452,9 +20450,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InsightPhrase'
-        anomalies:
-          description: 只在标题是 brief.calm_anomalies 时：是哪几个对象
-          allOf: [{$ref: '#/components/schemas/BriefAnomalies'}]
         incidentId:
           type: string
           nullable: true
@@ -20476,22 +20471,16 @@ components:
           description: 建议的问题（点了等于在提问框里问这句）
           items:
             $ref: '#/components/schemas/InsightPhrase'
-        minutes:
-          type: array
-          description: 四条曲线共用的时间轴（最近 1 小时每分钟），各曲线与它一一对应
-          items:
-            type: string
-            format: date-time
-        kpis:
-          type: array
-          items:
-            $ref: '#/components/schemas/BriefKPI'
+        calm:
+          nullable: true
+          description: 平时那一块（四个数、对外 P95 的曲线）；有事件时为 null
+          allOf: [{$ref: '#/components/schemas/BriefCalm'}]
         unavailable:
           type: array
           description: 这份简报里读不到的部分（其余照出）；都读到为空数组。slo = 入口达标情况（与 SLO 页同一份汇总）
           items:
             type: string
-            enum: [signals, incidents, risk, incident_detail, investigation, slo]
+            enum: [signals, incidents, risk, incident_detail, investigation, slo, freshness, nodes, releases]
     BriefLead:
       type: object
       additionalProperties: false
@@ -20507,19 +20496,37 @@ components:
           format: date-time
           nullable: true
           description: 为什么那一句来自这一轮开始之前的调查时，是那次调查的时刻
-    BriefAnomalies:
+    BriefCalm:
       type: object
       additionalProperties: false
-      description: 有异常信号、还没到开事件的对象
-      required: [items, more]
+      required: [kpis, curve, watch, last7d]
+      properties:
+        last7d:
+          type: integer
+          nullable: true
+          description: 最近 7 天开始的事件几起（计划内的不算，与事件页同一个数）；没读到为 null
+        kpis:
+          type: array
+          description: 对外请求、失败的请求、对外的 P95、节点最高用量
+          items:
+            $ref: '#/components/schemas/BriefKPI'
+        curve:
+          $ref: '#/components/schemas/BriefCurve'
+        watch:
+          $ref: '#/components/schemas/BriefWatch'
+    BriefWatch:
+      type: object
+      additionalProperties: false
+      description: 不急但值得看一眼的几件：有异常信号还没到开事件的对象、没达标的入口
+      required: [items, more, missing, outdated]
       properties:
         items:
           type: array
-          description: 风险最高的几个（最多 3 个，最高的在前）
+          description: 最多 5 件，最要紧的在前，同一个对象合成一条
           items:
             type: object
             additionalProperties: false
-            required: [type, namespace, name]
+            required: [type, namespace, name, host, notes]
             properties:
               type:
                 type: string
@@ -20530,38 +20537,108 @@ components:
                 type: string
               host:
                 type: string
-                description: 入口对应的域名；对不上时不给
+                description: 入口对应的域名；对不上、不是入口时为空串
+              notes:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InsightPhrase'
         more:
           type: integer
-          description: 没列出来的还有几个
+          description: 没列出来的还有几件
+        missing:
+          type: array
+          description: 没取到的来源；都取到为空数组
+          items:
+            type: string
+            enum: [risk, slo]
+        outdated:
+          type: boolean
+          description: 数据不是现在的（失联、监控断了、读不到）：没有列出来不等于没有
     BriefKPI:
       type: object
       additionalProperties: false
-      required: [key, value, valueWindow, unit, tone, note, series]
+      required: [key, value, unit, of, tone, note]
       properties:
         key:
           type: string
-          enum: [rps, error_rate, p95, risk]
+          enum: [rps, failed, p95, node]
         value:
           type: number
           nullable: true
-          description: 曲线最后一个有数的点；没有数据为 null
-        valueWindow:
-          $ref: '#/components/schemas/DataWindow'
+          description: 没有数据为 null
         unit:
           type: string
-          enum: [rps, percent, ms, score]
+          enum: [rps, count, ms, percent]
+        of:
+          type: string
+          enum: ['', memory, disk]
+          description: 节点最高用量是哪一样；别的为空串
         tone:
           type: string
           enum: [ok, warn, crit]
         note:
           $ref: '#/components/schemas/InsightPhrase'
-        series:
+    BriefCurve:
+      type: object
+      additionalProperties: false
+      description: 对外的 P95 最近 1 小时
+      required: [window, minutes, p95Ms, usual, peak, releases]
+      properties:
+        window:
+          $ref: '#/components/schemas/DataWindow'
+        minutes:
+          type: array
+          items:
+            type: string
+            format: date-time
+        p95Ms:
           type: array
           description: 与 minutes 一一对应，缺的为 null
           items:
             type: number
             nullable: true
+        usual:
+          type: object
+          nullable: true
+          additionalProperties: false
+          description: 这一小时多在的范围（去掉两头）；点太少为 null
+          required: [lowMs, highMs]
+          properties:
+            lowMs:
+              type: number
+            highMs:
+              type: number
+        peak:
+          type: object
+          nullable: true
+          additionalProperties: false
+          description: 明显高出去的那一处；没有为 null
+          required: [at, ms, minutes, back]
+          properties:
+            at:
+              type: string
+              format: date-time
+            ms:
+              type: number
+            minutes:
+              type: integer
+              description: 高出范围几分钟
+            back:
+              type: boolean
+              description: 后来回到范围里了
+        releases:
+          type: array
+          description: 这一小时里的发布，最近的在前
+          items:
+            type: object
+            additionalProperties: false
+            required: [at, name]
+            properties:
+              at:
+                type: string
+                format: date-time
+              name:
+                type: string
     IncidentMoment:
       type: object
       additionalProperties: false
@@ -24701,32 +24778,35 @@ components:
       - ask.last_24h
       - ask.tightest_node
       - ask.who_else_affected
-      - brief.calm
-      - brief.calm_plain
-      - brief.calm_learning
-      - brief.calm_anomalies
-      - brief.calm_ingress
-      - brief.incident_clearing
       - brief.incident_plain
+      - brief.calm
+      - watch.anomaly
+      - watch.slo_below
+      - watch.slo_budget
+      - brief.scope
+      - brief.scope_except
+      - brief.scope_watched
+      - brief.scope_k8s
+      - brief.lost
+      - brief.lost_then
+      - brief.blind
+      - brief.blind_never
+      - brief.blind_then
+      - brief.data_unknown
+      - brief.unknown_then
       - brief.incident_restarts
-      - brief.ingress_status
+      - brief.incident_clearing
       - brief.incidents_unknown
-      - brief.quiet_week
-      - brief.quiet_since
-      - brief.recent_incidents
-      - brief.recent_incidents_lost
-      - brief.recent_incidents_new_usual
-      - brief.recent_incidents_recovering
-      - brief.tightest_node
-      - kpi.down
-      - kpi.zero_now
-      - kpi.no_data
+      - kpi.same
+      - kpi.hour_rps
+      - kpi.hour_ms
       - kpi.pulled_by
-      - kpi.risk_top
-      - kpi.risk_up
-      - kpi.risk_down
-      - kpi.steady
-      - kpi.up
+      - kpi.failed_of
+      - kpi.node_ok
+      - kpi.node_tight
+      - kpi.too_short
+      - kpi.no_data
+      - brief.calm_learning
       - evidence.k8s_events
       - evidence.containers
       - evidence.node_conditions

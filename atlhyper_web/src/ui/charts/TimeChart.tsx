@@ -26,9 +26,11 @@ export interface TimeMark {
   label: string;
   on?: boolean;
   onSelect?: () => void;
+  /** 直接写在线旁边的字；不给时只在指着时提示 */
+  text?: string;
 }
 
-export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [], band, marks = [], scale, span }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[]; band?: UsualBand & { label: string }; marks?: TimeMark[]; scale?: AxisScale; span?: TimeSpan }) {
+export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [], band, marks = [], scale, span, callout }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[]; band?: UsualBand & { label: string }; marks?: TimeMark[]; scale?: AxisScale; span?: TimeSpan; callout?: { t: number; v: number; text: string } }) {
   const [box, width] = useMeasuredWidth();
   const [hover, setHover] = useState<number | null>(null);
   const gid = useId();
@@ -101,6 +103,11 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
                 </g>
               );
             })}
+            {/* 线旁边的字：靠哪边写得下就写哪边 */}
+            {[...marks.flatMap((m) => (m.text ? [{ x: g.xAt(m.t), y: g.plot.top + 10, text: m.text, cls: " rel-t" }] : [])),
+              ...(callout ? [{ x: g.xAt(callout.t), y: g.plot.top + 26, text: callout.text, cls: "" }] : [])].map((n) => n.x !== null && (
+              <text key={n.text} className={`thl over${n.cls}`} x={n.x + (n.x > width / 2 ? -10 : 10)} y={n.y} textAnchor={n.x > width / 2 ? "end" : "start"}>{n.text}</text>
+            ))}
             {/* 两条线的说明画在最上面、带底色描边：不被曲线和竖标记穿过 */}
             {[
               [band?.label, g.labels.bandLabelY],

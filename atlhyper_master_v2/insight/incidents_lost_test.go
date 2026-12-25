@@ -3,7 +3,6 @@ package insight
 import (
 	"testing"
 
-	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -24,18 +23,5 @@ func TestIncidentsInsight_LostClosed(t *testing.T) {
 	// 对照：没有失联关闭的与改前相同
 	if calm := incidentsInsight(&model.IncidentsOverview{Last7d: 3, MTTRSeconds: &mttr, MTTR: model.RecoveryBasis{Closed: 3}}); calm.Headline.Code != CodeIncidentsCalm || calm.Headline.Params["count"] != 3 {
 		t.Errorf("没有失联关闭的：%+v", calm.Headline)
-	}
-}
-
-// 总览简报：最近 7 天有失联关闭的不说「都已恢复」
-func TestBrief_CalmWithLostClosed(t *testing.T) {
-	ov := &model.IncidentsOverview{Last7d: 2, MTTR: model.RecoveryBasis{Closed: 1, Lost: 1}}
-	b := briefOf(ov, nil, nil, &aiops.ClusterRisk{TotalEntities: 10}, &model.OverviewSignals{}, nil, briefNow)
-	if len(b.Body) != 1 || b.Body[0].Code != CodeBriefRecentIncidentsLost || b.Body[0].Params["count"] != 2 || b.Body[0].Params["lost"] != 1 {
-		t.Errorf("正文：%+v", b.Body)
-	}
-	ov.MTTR.Lost = 0
-	if b := briefOf(ov, nil, nil, &aiops.ClusterRisk{TotalEntities: 10}, &model.OverviewSignals{}, nil, briefNow); len(b.Body) != 1 || b.Body[0].Code != CodeBriefRecentIncidents {
-		t.Errorf("对照：没有失联关闭的照旧：%+v", b.Body)
 	}
 }

@@ -70,16 +70,17 @@ func WithSpread(c *model.IncidentChain, detail *aiops.IncidentDetail, facts Spre
 	c.Spread = s
 }
 
-// sameSite 从外面打开的那一行与源头是同一个网址：说的是同一处坏了，不算被它带坏的
+// sameSite 从外面打开的那一行与源头是同一个网址、运行时那一行就是源头服务自己的：说的是同一处坏了，不算被它带坏的
 func sameSite(rows []model.SpreadRow) {
+	same := map[string]string{"external": "ingress", "runtime": "service"}
 	sources := map[string]bool{}
 	for _, r := range rows {
-		if r.Role == model.SpreadSource && r.Type == "ingress" {
-			sources[r.Name] = true
+		if r.Role == model.SpreadSource {
+			sources[r.Type+" "+r.Name] = true
 		}
 	}
 	for i := range rows {
-		if rows[i].Type == "external" && sources[rows[i].Name] {
+		if of := same[rows[i].Type]; of != "" && sources[of+" "+rows[i].Name] {
 			rows[i].Role = model.SpreadSource
 		}
 	}
@@ -135,13 +136,21 @@ func laneRow(l *model.ChainLane, detail *aiops.IncidentDetail, signals []aiops.M
 	}
 	if !tellsBroken(l, detail.What) {
 		row.Metric = nil
-	} else if span, ok := curveSpan(l, times, step, search, to, going); ok {
+	} else if span, ok := curveSpan(l, times, step, search, to, going, saidUsual(l, detail.What)); ok {
 		row.Shape, row.Values, row.Peak, row.Usual = model.SpreadCurve, l.Values, span.peak, span.usual
 		(rowSpan{&row}).setParts(span.parts, span.going)
 		return row
 	}
 	(rowSpan{&row}).set(from, to, going)
 	return row
+}
+
+// saidUsual 源头画的就是标题里那个数时，平时多少也用标题那一个：两处同一个数，开始前那一小段已经在变坏时也不当成平时
+func saidUsual(l *model.ChainLane, w *aiops.IncidentWhat) *float64 {
+	if w == nil || w.Number == nil || l.Metric == nil || l.Linked != nil || l.Type != "service" || l.Metric.Unit != string(w.Number.Unit) || spreadRole(l) != model.SpreadSource {
+		return nil
+	}
+	return w.Number.Usual
 }
 
 // tellsBroken 这一环画的曲线说明得了它坏没坏：从外面打开要多久说明不了打不开；内存只有出的就是内存、资源的事时才说明得了
