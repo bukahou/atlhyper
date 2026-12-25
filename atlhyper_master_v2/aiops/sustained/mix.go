@@ -160,20 +160,25 @@ func (c *clusterTrack) noteOperations(otel *cluster.OTelSnapshot) {
 	}
 }
 
-// usualMix 一个服务各接口平时的样子，与它是按哪一刻算的
+// usualMix 一个服务各接口平时的样子，与它是哪几个小时合起来的（不当平时的几段按信号不同，取的小时也就不同）
 type usualMix struct {
-	slot, before int64
-	operations   map[string]*usualOperation
+	hours      []time.Time
+	operations map[string]*usualOperation
 }
+
+// mixesKept 一个服务最多记几份：错误率、延迟、错误日志各一份，换到下一个小时时多一份
+const mixesKept = 4
 
 // usualOperations 各接口平时那几个小时合起来：取的小时与 usualAt 一样。还没读完时为 nil
 func (c *clusterTrack) usualOperations(tr *track, now, before time.Time, bad []span) map[string]*usualOperation {
-	slot := now.Unix() / 900
-	if tr.mix != nil && tr.mix.slot == slot && tr.mix.before == before.Unix()/3600 {
-		return tr.mix.operations
+	hours := hoursLike(now, before, bad)
+	for _, m := range tr.mixes {
+		if slices.Equal(m.hours, hours) {
+			return m.operations
+		}
 	}
 	out, read := map[string]*usualOperation{}, false
-	for _, hour := range hoursLike(now, before, bad) {
+	for _, hour := range hours {
 		rows, known, waiting := c.hours.operationsAt(hour, tr.key, now)
 		if waiting {
 			return nil
@@ -200,7 +205,8 @@ func (c *clusterTrack) usualOperations(tr *track, now, before time.Time, bad []s
 			delete(out, name)
 		}
 	}
-	tr.mix = &usualMix{slot: slot, before: before.Unix() / 3600, operations: out}
+	tr.mixes = append(tr.mixes, usualMix{hours: hours, operations: out})
+	tr.mixes = tr.mixes[max(len(tr.mixes)-mixesKept, 0):]
 	return out
 }
 

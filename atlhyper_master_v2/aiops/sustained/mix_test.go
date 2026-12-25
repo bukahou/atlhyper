@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"runtime"
+	"slices"
 	"testing"
 	"time"
 
@@ -92,6 +94,7 @@ type manyOperations struct {
 	simHoursAlways
 	services, each, asked int
 	row                   apm.RequestStats
+	apart                 bool // 每一行各有自己的耗时分布，不共用一份（量内存时）
 }
 
 func (m *manyOperations) OperationsHour(_ context.Context, _ string, hour time.Time) ([]apm.HourOperation, bool, error) {
@@ -99,6 +102,9 @@ func (m *manyOperations) OperationsHour(_ context.Context, _ string, hour time.T
 	var rows []apm.HourOperation
 	for s := range m.services {
 		for o := range m.each {
+			if m.apart {
+				m.row.Latency = slices.Clone(m.row.Latency)
+			}
 			rows = append(rows, apm.HourOperation{Hour: hour.Unix(), Service: fmt.Sprintf("app-%d", s), Namespace: "shop", Environment: "prod", Operation: fmt.Sprintf("GET /items/%d", o), RequestStats: m.row})
 		}
 	}
@@ -128,18 +134,54 @@ func TestOperationHours_ReadInPieces(t *testing.T) {
 	}
 }
 
+// 不当平时的几段按信号不同（错误率坏的那几个小时，延迟是好的）：同一刻钟里先后问，各拿各的平时
+func TestUsualOperations_EachSignalItsOwn(t *testing.T) {
+	m := &manyOperations{services: 2, each: 1, row: latencyAround(40, 0.5, 100)}
+	h := newHourStore("east", m)
+	h.operations.left = 100
+	tr, now := &track{key: keyOf("app-1")}, simEpoch.Add(simStart+10*time.Hour)
+	c := &clusterTrack{hours: h}
+	requests := func(bad []span) float64 {
+		one := c.usualOperations(tr, now, now, bad)["GET /items/0"]
+		if one == nil {
+			return 0
+		}
+		return one.requests
+	}
+	broken := []span{{from: now.Add(-3 * time.Hour), to: now}}
+	all, without := requests(nil), requests(broken)
+	if all != 2400 || without >= all {
+		t.Errorf("去掉坏的三小时之后：%.0f 个请求，全算是 %.0f 个", without, all)
+	}
+	if again := requests(nil); again != all {
+		t.Errorf("再问一次：%.0f，应是 %.0f", again, all)
+	}
+	if c.usualOperations(tr, now, now, broken); len(tr.mixes) != 2 {
+		t.Errorf("各记一份：记了 %d 份", len(tr.mixes))
+	}
+}
+
 // 接口到了上限（5000 个）的集群：一份快照记下各接口、一个过了线的服务重算一遍要多久
 func BenchmarkMix_FiveThousandOperations(b *testing.B) {
 	otel := &cluster.OTelSnapshot{}
 	for i := range 5000 {
 		otel.APMOperations = append(otel.APMOperations, apm.OperationStats{ServiceName: fmt.Sprintf("app-%d", i%50), Namespace: "shop", Environment: "prod", OperationName: fmt.Sprintf("GET /items/%d", i/50), SpanCount: 100, P50Ms: 40, P95Ms: 90, P99Ms: 130})
 	}
-	m := &manyOperations{services: 50, each: 100, row: latencyAround(40, 0.5, 100)}
+	m := &manyOperations{services: 50, each: 100, row: latencyAround(40, 0.5, 100), apart: true}
 	c, now := &clusterTrack{hours: newHourStore("east", m)}, simEpoch.Add(simStart+10*time.Hour)
 	tr := &track{key: keyOf("app-1"), ring: ring{{at: now, n: 10000}}}
 	c.hours.operations.left = 100
 	c.noteOperations(otel)
+	held := func() uint64 {
+		var stats runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&stats)
+		return stats.HeapAlloc
+	}
+	before := held()
 	c.usualOperations(tr, now, now, nil)
+	kept := float64(held()-before) / (1 << 20) // 读过的几个小时留着占多少
+	defer func() { b.ReportMetric(kept, "MiB-kept") }()
 	for b.Loop() {
 		c.noteOperations(otel)
 		if c.mixOf(tr, now, now) == nil {
