@@ -159,6 +159,7 @@ export const askZh = {
     incomplete: "这次提问有一部分没存上（提问或查询的步骤），上面的历史可能不全。",
     notSaved: "这次的回答没存上：刷新页面或换到别的对话后就看不到了。",
     notFound: "找不到这个调查。",
+    noQuestion: "这个对话里还没有提问。可以在下面接着问，也可以删掉。",
     delete: "删除",
     deleteTitle: "删除这次调查？",
     deleteBody: "「{title}」的提问和回答会全部删掉，不能恢复。",

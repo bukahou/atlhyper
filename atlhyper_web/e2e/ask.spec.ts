@@ -1,5 +1,6 @@
 /** 提问 */
 import { CLUSTER, conversations } from "./data/session";
+import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
 import { paths } from "@/ui/paths";
 
@@ -33,6 +34,30 @@ test("问题卡片连着点几下，只建一个对话", async ({ page, app, bac
   await expect(page).toHaveURL(paths.askConversation(42));
   await page.waitForLoadState("networkidle");
   expect(backend.callsTo("POST /api/v2/ai/conversations")).toHaveLength(1);
+});
+
+test("建了却没问成的对话：写明里面还没有提问，能删掉，也能接着问", async ({ page, app, backend, t }) => {
+  const id = conversations[0].id;
+  backend.on("GET /api/v2/ai/conversations/{id}/messages", []);
+  backend.on("DELETE /api/v2/ai/conversations/{id}", { status: "ok" });
+  await app.open(paths.askConversation(id));
+  await expect(page.getByText(t.ui.ask.thread.noQuestion)).toBeVisible();
+  await expect(page.getByText(t.ui.ask.thread.notFound)).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: t.ui.ask.followUp, exact: true })).toBeEnabled();
+
+  await page.getByRole("button", { name: t.ui.ask.thread.delete, exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: t.ui.ask.thread.delete, exact: true }).click();
+  await expect(page).toHaveURL(paths.ask());
+  expect(backend.callsTo("DELETE /api/v2/ai/conversations/{id}")).toHaveLength(1);
+});
+
+test("对话已经删了：写明找不到，不给删除也不给接着问", async ({ page, app, backend, consoleErrors, t }) => {
+  backend.on("GET /api/v2/ai/conversations/{id}/messages", () => new Failure(404, { error: "not found", code: "not_found" }));
+  await app.open(paths.askConversation(conversations[0].id));
+  await expect(page.getByText(t.ui.ask.thread.notFound)).toBeVisible();
+  await expect(page.getByRole("button", { name: t.ui.ask.thread.delete, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: t.ui.ask.followUp, exact: true })).toHaveCount(0);
+  consoleErrors.length = 0; // 浏览器自己记的那条 404
 });
 
 test("提问的话里带着密码：显示原话，另写明交给 AI 之前换了几处", async ({ page, app, backend, t }) => {
