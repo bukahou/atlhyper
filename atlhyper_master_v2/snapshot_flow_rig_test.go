@@ -34,6 +34,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/atlhyper_master_v2/notifier"
 	"AtlHyper/atlhyper_master_v2/notifier/channel"
+	"AtlHyper/atlhyper_master_v2/notifier/template"
 	"AtlHyper/atlhyper_master_v2/platformhealth"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
@@ -50,9 +51,11 @@ import (
 // flowRig 主控里从收快照到开事件、归组、通知、调查、方案的整条路，按 NewMaster 的次序接起来：真的库与各服务，
 // 时钟是 synctest 的假时钟；模型、Agent、发送换成按剧本来的
 type flowRig struct {
-	t      *testing.T
-	dbPath string
-	script map[string]flowInvestigation // 主体键 → 查多久、给什么改动
+	t *testing.T
+	// language 通知用哪种语言写；nil = 默认
+	language template.LanguageSource
+	dbPath   string
+	script   map[string]flowInvestigation // 主体键 → 查多久、给什么改动
 
 	// incidents 引擎写事件用的库（可以让写入出错、变慢）
 	incidents *gatedIncidentRepo
@@ -145,7 +148,7 @@ func newProbedFlowRig(t *testing.T, probed probes.CommandRunner) *flowRig {
 	r.incidents = &gatedIncidentRepo{AIOpsIncidentRepository: r.db.AIOpsIncident}
 	r.seed()
 	if probed != nil {
-		r.direct, r.remembered = true, rememberSettings(r.db)
+		r.direct, r.remembered, r.language = true, rememberSettings(r.db), sceneLanguage
 	}
 	t.Cleanup(r.stop) // 半路失败也停干净：假时钟的测试里不许留着协程
 	r.assemble()
@@ -232,7 +235,7 @@ func (r *flowRig) assemble() {
 	if r.remembered != nil {
 		r.remembered.into(&notifyRepos)
 	}
-	m.notify, err = notifier.NewAlertManager(notifier.Config{Repos: notifyRepos, SMTP: db.NotifySMTP, Events: db.Event, Agents: m.store, PublicURL: "https://atlhyper.example.com",
+	m.notify, err = notifier.NewAlertManager(notifier.Config{Repos: notifyRepos, SMTP: db.NotifySMTP, Events: db.Event, Agents: m.store, PublicURL: "https://atlhyper.example.com", Language: r.language,
 		PipelineTickInterval: 5 * time.Second, K8sEventCheckInterval: 2 * time.Minute, HeartbeatCheckInterval: 22 * time.Second, HeartbeatOfflineAfter: 45 * time.Second, Telemetry: m.telemetry, Sender: flowSender{r}})
 	r.must(err)
 	m.planner.SubscribeActivity(m.notify.OnIncidentActivity)
@@ -365,7 +368,9 @@ func (r *flowRig) round() {
 		}
 		c.seq++
 		if r.direct {
-			r.must(r.proc.ProcessSnapshot(context.Background(), c.id, c.snapshot(time.Now())))
+			if snap := c.snapshot(time.Now()); !c.held { // 还在路上的这一轮没有送到，心跳照常
+				r.must(r.proc.ProcessSnapshot(context.Background(), c.id, snap))
+			}
 			r.settle()
 			r.must(r.proc.ProcessHeartbeat(c.id, "v1.0.0"))
 			r.settle()

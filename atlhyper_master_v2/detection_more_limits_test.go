@@ -62,5 +62,4 @@ const (
 	asideNoNumber = "第一条没有任何数（多少、多久）"
 	asideMild     = "整个断了，第一条却写「中」"
 	asideLong     = "第一行太长，手机上看不全"
-	asideNoAct    = "先坏后好的都在一条里也没说：静静地开了又好"
 )

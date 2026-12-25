@@ -6,7 +6,7 @@ import (
 
 // arrange 一件事拆成到点要做的几步；请求、失败、耗时这些照时刻算的在 drive 里
 func (r *randomPlay) arrange(e *liveEvent) {
-	w := r.w
+	w := r.worldOf(e)
 	app := r.find(e.target)
 	begin := func(do func()) { r.at(e.from, do) }
 	end := func(do func()) {
@@ -135,14 +135,18 @@ func (r *randomPlay) arrange(e *liveEvent) {
 		before := app.want
 		begin(func() { app.want = e.pods })
 		end(func() { app.want = before })
+	default:
+		r.arrangeMore(e, app)
 	}
 }
 
 // find 现在集群里的这个工作负载；没有为 nil
 func (r *randomPlay) find(name string) *sceneApp {
-	for _, a := range r.w.apps {
-		if a.name == name {
-			return a
+	for w := r.w; w != nil; w = w.twin {
+		for _, a := range w.apps {
+			if a.name == name {
+				return a
+			}
 		}
 	}
 	return nil

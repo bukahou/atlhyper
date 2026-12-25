@@ -55,6 +55,7 @@ func (a *flowApp) release(app, commit string, now time.Time) {
 
 // flowCluster 一个集群：各工作负载、节点，与它的 Agent（进程标识、序号）
 type flowCluster struct {
+	held    bool // 这一轮拼的快照还在路上
 	id, run string
 	seq     uint64
 	born    time.Time

@@ -78,9 +78,14 @@ func (r *randomPlay) build(w *sceneWorld) {
 	for i := range r.plan.nodes {
 		w.nodes = append(w.nodes, &sceneNode{name: randomNode(i), readySince: w.born})
 	}
+	east := w
+	r.buildMore(w)
 	for i := range r.plan.apps {
 		a := &r.plan.apps[i]
-		app := &sceneApp{ns: a.ns, name: a.name, want: a.want, stateful: a.stateful, recreate: a.recreate, startup: a.startup, host: a.host, waits: a.waits, calls: map[string]float64{},
+		if w = east; a.west {
+			w = east.twin
+		}
+		app := &sceneApp{daemon: a.daemon, ns: a.ns, name: a.name, want: a.want, stateful: a.stateful, recreate: a.recreate, startup: a.startup, host: a.host, waits: a.waits, calls: map[string]float64{},
 			rps: r.plan.load(a.name), swing: a.swing, medianMs: a.medianMs, spread: a.spread, failing: a.failing}
 		if a.failing == 0 {
 			app.failing = -1
@@ -96,7 +101,9 @@ func (r *randomPlay) build(w *sceneWorld) {
 			w.add(app)
 		}
 		r.drive(w, app, a)
+		r.driveMore(app, a)
 	}
+	w = east
 	for _, c := range r.plan.crons {
 		w.crons = append(w.crons, &sceneCron{ns: "ops", name: c.name, schedule: "0 */" + string(rune('0'+c.every)) + " * * *"})
 		r.runCron(w, c, broke)
@@ -244,11 +251,14 @@ func (r *randomPlay) play() {
 			step = liveStep
 		}
 		if now.Equal(now.Truncate(liveStep)) {
-			r.round()
+			r.killFull(now)
+			r.roundOrBeat(now, step)
 			if r.c.silent { // Agent 断开时集群照常在变，只是没人报
 				r.w.attach(&cluster.ClusterSnapshot{}, now)
 			}
-			r.truth.sample(r.w, now)
+			for w := r.w; w != nil; w = w.twin {
+				r.truth.sample(w, now)
+			}
 		}
 		time.Sleep(time.Until(time.Now().Truncate(step).Add(step)))
 	}
