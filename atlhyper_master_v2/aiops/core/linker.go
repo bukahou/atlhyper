@@ -93,7 +93,7 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 	// 集群级的错误日志激增：经写这些日志的服务走到源头（只加在归并用的这一份图上）
 	entries := e.sm.ActiveIncidents(clusterID)
 	graph = correlator.WithLogSources(graph, e.logSourcesOf(clusterID, entries))
-	graph = e.ended.leaveNodes(clusterID, graph, now)
+	graph = e.ended.leaveNodes(clusterID, graph)
 	members := subjectMembers(graph, subjects)
 	graph = e.tenants.link(clusterID, graph, members)
 	candidates := linkCandidates(entries, members, now)

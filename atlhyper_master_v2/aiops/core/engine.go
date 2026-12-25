@@ -289,7 +289,7 @@ func (e *engine) evaluateSubjects(
 	if e.corr != nil {
 		e.tenants.observe(clusterID, e.corr.GetGraph(clusterID), subjects, downs)
 	}
-	e.ended.observe(clusterID, snap, now)
+	e.ended.observe(clusterID, snap, subjects, now)
 	round := e.updateLinks(clusterID, subjects, now)
 	e.updateImpacts(clusterID, snap, round, now)
 	e.recordK8sEvents(clusterID, snap, round, now)
