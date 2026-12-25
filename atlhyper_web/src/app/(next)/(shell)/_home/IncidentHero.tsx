@@ -55,7 +55,7 @@ export function IncidentHero({ brief: b, clusterId, id, fine }: { brief: Overvie
           <WhyAndTodo brief={b} clusterId={clusterId} id={id} now={now} />
           <div className="hero-act">
             <Btn variant="primary" href={paths.incident(id)}>{c.see}</Btn>
-            {detail.data && <OwnerActs incidentId={id} actions={detail.data.ownerActions} ownerVersion={detail.data.ownerVersion} />}
+            {detail.data ? <OwnerActs incidentId={id} actions={detail.data.ownerActions} ownerVersion={detail.data.ownerVersion} /> : detail.isError && <LoadFailed query={detail} line />}
             <Btn href={paths.ask()} icon="spark" onClick={() => setAskDraft(fill(t.ui.incidents.investigation.followUpQ, { id, subject: said.title }))}>{c.ask}</Btn>
           </div>
         </div>
