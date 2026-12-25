@@ -120,7 +120,7 @@ export const plannedDetail: Schemas["AIOpsIncidentDetail"] = {
 };
 
 const spreadRow = (lane: string, name: string, type: string, over: Partial<Schemas["SpreadRow"]>): Schemas["SpreadRow"] => ({
-  lane, name, type, role: "dragged", shape: "band", metric: null, values: [], peak: null, usual: null, from: NOW, to: null, lateSeconds: null, replicas: null, failures: 0, peakErrorPct: null, incidentId: "", ...over,
+  lane, name, type, role: "dragged", shape: "band", metric: null, values: [], peak: null, usual: null, from: NOW, to: null, bad: [{ from: over.from ?? NOW, to: over.to ?? null }], lateSeconds: null, replicas: null, failures: 0, peakErrorPct: null, incidentId: "", ...over,
 });
 
 const times = Array.from({ length: 40 }, (_, i) => ago((39 - i) * 90));

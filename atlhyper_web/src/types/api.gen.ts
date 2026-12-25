@@ -9865,6 +9865,11 @@ export interface components {
             lane: string;
             name: string;
         };
+        SpreadSpan: {
+            from: string;
+            /** @description 还没好的为 null */
+            to: string | null;
+        };
         SpreadRow: {
             /** @description 链上的哪一环（ChainLane.key，看证据用）；对不上为空串 */
             lane: string;
@@ -9885,6 +9890,8 @@ export interface components {
             from: string;
             /** @description 还没好的为 null */
             to: string | null;
+            /** @description 起止之间坏着的各段，中间回到平时好一阵的分开；至少一段 */
+            bad: components["schemas"]["SpreadSpan"][];
             /**
              * Format: int64
              * @description 比源头晚多久（早为负）；源头自己为 null

@@ -36,6 +36,8 @@ type SpreadRow struct {
 	// From、To 真的坏着的起止（RFC 3339，UTC）；还没好的 To 为 null
 	From string  `json:"from"`
 	To   *string `json:"to"`
+	// Bad 起止之间坏着的各段：中间回到平时好一阵的分开；至少一段
+	Bad []SpreadSpan `json:"bad"`
 	// LateSeconds 比源头晚多久（早为负）；源头自己为 null
 	LateSeconds *int64 `json:"lateSeconds"`
 	// Replicas 坏的是副本：要几个、断了几个
@@ -45,6 +47,12 @@ type SpreadRow struct {
 	PeakErrorPct *float64 `json:"peakErrorPct"`
 	// IncidentID 这一处自己有事件的编号；没有为空串
 	IncidentID string `json:"incidentId"`
+}
+
+// SpreadSpan 坏着的一段；还没好的 To 为 null
+type SpreadSpan struct {
+	From string  `json:"from"`
+	To   *string `json:"to"`
 }
 
 type SpreadReplicas struct {

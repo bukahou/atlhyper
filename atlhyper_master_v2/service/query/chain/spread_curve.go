@@ -15,15 +15,21 @@ const (
 	// earlyCells 曲线上坏的开始可以比记下的开始早几格；stillCells 最后一格坏的离现在不超过几格算还在坏
 	earlyCells = 3
 	stillCells = 2
+	// apartCells 两段坏的之间，有数、又在平时附近的满几格就分成两段
+	apartCells = 3
 )
 
 type badSpan struct {
-	from, to    time.Time
-	going       bool
+	from, to time.Time
+	going    bool
+	// parts 起止之间坏着的各段；最后一段的止就是 to
+	parts       []timeSpan
 	peak, usual *float64
 }
 
-// curveSpan 曲线上真的坏着的那一段；曲线看不出坏（没有数、没比平时高多少）时 ok 为假
+type timeSpan struct{ from, to time.Time }
+
+// curveSpan 曲线上真的坏着的那一段（中间好过的分成几段）；曲线看不出坏（没有数、没比平时高多少）时 ok 为假
 func curveSpan(l *model.ChainLane, times []time.Time, step time.Duration, from, to time.Time, live bool) (badSpan, bool) {
 	if l.Metric == nil || len(l.Values) != len(times) {
 		return badSpan{}, false
@@ -56,22 +62,28 @@ func curveSpan(l *model.ChainLane, times []time.Time, step time.Duration, from, 
 	if !rises {
 		return badSpan{}, false
 	}
-	line, start, last, lastValue := usual+(peak-usual)*badShare, -1, -1, -1
+	line, last, lastValue, good := usual+(peak-usual)*badShare, -1, -1, 0
+	var parts []timeSpan
 	for i := first; i < len(l.Values); i++ {
-		if v := l.Values[i]; v != nil {
-			lastValue = i
-			if *v > line && !times[i].After(to.Add(step)) {
-				if start < 0 {
-					start = i
-				}
-				last = i
-			}
+		v := l.Values[i]
+		if v == nil {
+			continue
 		}
+		lastValue = i
+		if *v <= line || times[i].After(to.Add(step)) {
+			good++
+			continue
+		}
+		if len(parts) == 0 || good >= apartCells {
+			parts = append(parts, timeSpan{from: times[i]})
+		}
+		parts[len(parts)-1].to = times[i].Add(step)
+		last, good = i, 0
 	}
-	if start < 0 {
+	if len(parts) == 0 {
 		return badSpan{}, false
 	}
-	out := badSpan{from: times[start], to: times[last].Add(step), going: live && lastValue-last <= stillCells, peak: &peak}
+	out := badSpan{from: parts[0].from, to: times[last].Add(step), going: live && lastValue-last <= stillCells, parts: parts, peak: &peak}
 	if known {
 		out.usual = &usual
 	}

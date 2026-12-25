@@ -65,20 +65,45 @@ func WithSpread(c *model.IncidentChain, detail *aiops.IncidentDetail, facts Spre
 		(rowSpan{&row}).set(start, end, live)
 		s.Rows = append(s.Rows, row)
 	}
+	sameSite(s.Rows)
 	orderSpread(&s)
 	c.Spread = s
+}
+
+// sameSite 从外面打开的那一行与源头是同一个网址：说的是同一处坏了，不算被它带坏的
+func sameSite(rows []model.SpreadRow) {
+	sources := map[string]bool{}
+	for _, r := range rows {
+		if r.Role == model.SpreadSource && r.Type == "ingress" {
+			sources[r.Name] = true
+		}
+	}
+	for i := range rows {
+		if rows[i].Type == "external" && sources[rows[i].Name] {
+			rows[i].Role = model.SpreadSource
+		}
+	}
 }
 
 // rowSpan 一行的起止
 type rowSpan struct{ row *model.SpreadRow }
 
 func (r rowSpan) set(from, to time.Time, live bool) {
-	r.row.From = utc(from)
-	if live {
-		return
+	r.setParts([]timeSpan{{from, to}}, live)
+}
+
+// setParts 坏着的各段；live 时最后一段还没完
+func (r rowSpan) setParts(parts []timeSpan, live bool) {
+	r.row.Bad = make([]model.SpreadSpan, len(parts))
+	for i, p := range parts {
+		end := utc(p.to)
+		r.row.Bad[i] = model.SpreadSpan{From: utc(p.from), To: &end}
 	}
-	end := utc(to)
-	r.row.To = &end
+	last := &r.row.Bad[len(parts)-1]
+	if live {
+		last.To = nil
+	}
+	r.row.From, r.row.To = r.row.Bad[0].From, last.To
 }
 
 // subjectRow 坏的是工作负载的副本：几个副本合成一行，写断了几个；坏的不是副本、不知道有几个的为 nil
@@ -112,7 +137,8 @@ func laneRow(l *model.ChainLane, detail *aiops.IncidentDetail, signals []aiops.M
 		row.Metric = nil
 	} else if span, ok := curveSpan(l, times, step, search, to, going); ok {
 		row.Shape, row.Values, row.Peak, row.Usual = model.SpreadCurve, l.Values, span.peak, span.usual
-		from, to, going = span.from, span.to, span.going
+		(rowSpan{&row}).setParts(span.parts, span.going)
+		return row
 	}
 	(rowSpan{&row}).set(from, to, going)
 	return row
