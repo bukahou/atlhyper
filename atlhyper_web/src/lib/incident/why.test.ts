@@ -15,7 +15,7 @@ const inv = (direct: ReturnType<typeof cause>, root: ReturnType<typeof cause>, g
 describe("为什么", () => {
   it("大字写直接原因，下面写再往前；没查清的写可能", () => {
     expect(whyOf(inv(cause("接口一调就崩", true), cause("昨天的提交带上来的", true)), g.why)).toEqual({ lead: "接口一调就崩", further: "再往前：昨天的提交带上来的" });
-    expect(whyOf(inv(cause("隧道断了", true), cause("路由器定时重启", false)), g.why).further).toBe("再往前，可能是：路由器定时重启");
+    expect(whyOf(inv(cause("隧道断了", true), cause("路由器定时重启", false)), g.why).further).toBe("再往前（没证实）：路由器定时重启");
     expect(whyOf(inv(cause("数据库慢", false), cause("", false)), g.why)).toEqual({ lead: "最可能：数据库慢", further: "" });
     expect(whyOf(inv(cause("", false), cause("", false)), g.why).lead).toBe(g.why.unknown);
   });

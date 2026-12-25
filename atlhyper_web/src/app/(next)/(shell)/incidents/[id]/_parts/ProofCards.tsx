@@ -78,8 +78,10 @@ function SlowRequest({ x, chain, lane, now }: { x: IncidentDetail; chain: Incide
   const s = evidence.data?.tracedService;
   const service: ServiceRef | undefined = s ? { name: s.service, namespace: s.namespace || undefined, env: s.environment } : undefined;
   const range = { startTime: chain.window.from, endTime: chain.window.to };
+  // 说得出是哪个接口变慢的只看那个接口，不拿别的接口碰巧更慢的一次来说明
+  const operation = evidence.data?.slowOperation;
   const slowest = useQuery({
-    ...apmTracesQuery(x.clusterId, { service: service?.name, namespace: service?.namespace, ...(service?.env != null ? { env: service.env } : {}), sort: "duration_desc", limit: 1 }, range, ready && allowed),
+    ...apmTracesQuery(x.clusterId, { service: service?.name, namespace: service?.namespace, ...(service?.env != null ? { env: service.env } : {}), ...(operation ? { operation } : {}), sort: "duration_desc", limit: 1 }, range, ready && allowed),
     enabled: ready && allowed && !!service,
   });
   const top = slowest.data?.traces[0];

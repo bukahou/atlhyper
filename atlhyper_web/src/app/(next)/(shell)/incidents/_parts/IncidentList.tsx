@@ -69,7 +69,7 @@ function IncidentRow({ x, causesHidden }: { x: Incident; causesHidden: boolean }
           )}
         </div>
         <div role="cell" className={`cause${cause.dim ? " none" : ""}`}>
-          {cause.text}
+          <span className="clip" title={cause.text}>{cause.text}</span>
           {cause.gap && <small>{cause.gap}</small>}
         </div>
         <span role="cell" className="lasted">{x.endUnknown ? s.table.endUnknown : live ? fill(c.still, { d: lasted }) : lasted}</span>

@@ -9,7 +9,6 @@ import (
 	"AtlHyper/common/logger"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/slo"
@@ -21,6 +20,9 @@ type BriefSource interface {
 	GetAIOpsIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
 	GetAIOpsClusterRisk(ctx context.Context, clusterID string) (*aiops.ClusterRisk, error)
 	GetOverviewSignals(ctx context.Context, clusterID string) (*model.OverviewSignals, error)
+	// GetAIOpsIncidents、GetIncidentCauses 还在进行的各起，与它们的「为什么」（与事件列表同一份）
+	GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
+	GetIncidentCauses(ctx context.Context, clusterID string, incidentIDs []string) (map[string]*model.IncidentCause, error)
 	GetIncidentInvestigation(ctx context.Context, incidentID string, allow func(permission string) bool) (*model.IncidentInvestigation, error)
 	// GetPods 当前快照里的 Pod（成员 Pod 上一次重启的时刻从容器状态读）
 	GetPods(ctx context.Context, clusterID string, opts model.PodQueryOpts) ([]cluster.Pod, error)
@@ -28,7 +30,7 @@ type BriefSource interface {
 	GetSLOSummary(ctx context.Context, clusterID string) (*model.SLOSummary, error)
 }
 
-// BriefBuilder 生成总览简报（网关只认它）。withInvestigation：调用人有 ai.analyze，有事件时多一句调查定的根因
+// BriefBuilder 生成总览简报（网关只认它）。withInvestigation：调用人有 ai.analyze，有事件时多为什么、怎么办那两句的文字
 type BriefBuilder interface {
 	// Brief now 带看的人的时区：事件那一段的「最近 7 天」按它的日历切（与事件页的汇总同一个算法）；其余时刻一律按 UTC 写
 	Brief(ctx context.Context, clusterID string, now time.Time, withInvestigation bool) (*model.OverviewBrief, error)
@@ -76,34 +78,12 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 		failed(model.BriefPartSLO, err)
 		sloSum = nil
 	}
-	var detail *aiops.IncidentDetail
-	var restarts *memberRestarts
-	var findings []model.Phrase
+	var st incidentStory
 	if ov != nil && ov.Active > 0 && ov.ActiveLead != nil {
-		if detail, err = b.src.GetAIOpsIncidentDetail(ctx, ov.ActiveLead.ID); err != nil {
-			failed(model.BriefPartIncidentDetail, err)
-			detail = nil
-		}
-		if detail != nil && hasPodMember(detail) {
-			if pods, err := b.src.GetPods(ctx, clusterID, model.PodQueryOpts{}); err != nil {
-				failed(model.BriefPartIncidentDetail, err)
-			} else {
-				restarts = recentMemberRestarts(detail, pods, now.Add(-RecentTerminationWindow))
-			}
-		}
-		if withInvestigation {
-			inv, err := b.src.GetIncidentInvestigation(ctx, ov.ActiveLead.ID, nil) // 只用结论，不用步骤
-			if err != nil {
-				failed(model.BriefPartInvestigation, err)
-			} else {
-				findings = findingPhrases(inv, detail)
-			}
-		}
+		ov, st = b.incidentStory(ctx, clusterID, ov, now, withInvestigation, failed)
 	}
-	out := briefOf(ov, detail, restarts, risk, sig, sloSum, now)
-	if out.State == model.BriefStateIncident {
-		out.Body = append(out.Body, findings...)
-	}
+	out := briefOf(ov, st.detail, st.restarts, risk, sig, sloSum, now)
+	out.Lead, out.Others, out.OthersMore = st.lead, st.others, st.othersMore
 	if ov == nil && slices.Contains(missing, model.BriefPartIncidents) {
 		unknownBrief(out, sig)
 	}
@@ -113,48 +93,10 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 	return out, nil
 }
 
-// memberRestarts 上一次重启在窗口内（或时刻不知道）的成员 Pod：几个、它们累计重启几次
-type memberRestarts struct {
-	pods, restarts int
-}
-
-func hasPodMember(detail *aiops.IncidentDetail) bool {
-	for i := range detail.Members {
-		if detail.Members[i].EntityType == "pod" {
-			return true
-		}
-	}
-	return false
-}
-
-// recentMemberRestarts 成员 Pod 里近期重启过的（与资源抽屉、节点结论同一条规则 recentRestartOf）；一个都没有为 nil
-func recentMemberRestarts(detail *aiops.IncidentDetail, pods []cluster.Pod, cutoff time.Time) *memberRestarts {
-	byKey := make(map[string]*cluster.Pod, len(pods))
-	for i := range pods {
-		byKey[aiops.EntityKey(pods[i].Summary.Namespace, "pod", pods[i].Summary.Name)] = &pods[i]
-	}
-	out := memberRestarts{}
-	for i := range detail.Members {
-		m := &detail.Members[i]
-		pod, ok := byKey[m.EntityKey]
-		if m.EntityType != "pod" || !ok {
-			continue
-		}
-		if r, recent := recentRestartOf(pod, cutoff); recent {
-			out.pods++
-			out.restarts += int(r.restarts)
-		}
-	}
-	if out.pods == 0 {
-		return nil
-	}
-	return &out
-}
-
 // briefOf 规则本身（纯函数）。restarts 为 nil = 没有近期重启过的成员 Pod（或读不到），不说重启那句；sloSum 为 nil = 入口达标情况没读到（不说入口那句）
 func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, restarts *memberRestarts, risk *aiops.ClusterRisk, sig *model.OverviewSignals, sloSum *model.SLOSummary, now time.Time) *model.OverviewBrief {
 	grid := kpiGrid(sig, now)
-	out := &model.OverviewBrief{GeneratedAt: now.UTC().Format(time.RFC3339), Basis: sig.Basis, Body: []model.Phrase{}, Minutes: make([]string, len(grid)), KPIs: briefKPIs(sig, risk, grid, now),
+	out := &model.OverviewBrief{GeneratedAt: now.UTC().Format(time.RFC3339), Basis: sig.Basis, Body: []model.Phrase{}, Others: []model.IncidentRow{}, Minutes: make([]string, len(grid)), KPIs: briefKPIs(sig, risk, grid, now),
 		Unavailable: []string{}}
 	if out.Basis == nil {
 		out.Basis = []string{}
@@ -186,54 +128,6 @@ func unknownBrief(out *model.OverviewBrief, sig *model.OverviewSignals) {
 		}
 	}
 	out.Body = body
-}
-
-// incidentBrief 说的是 ActiveLead（开始最早的进行中事件，归在还在进行的源头下 / 是同组组员时取源头 / 代表）：
-// 标题、右边的链（IncidentID）、详情与调查结论都取它的
-func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail *aiops.IncidentDetail, restarts *memberRestarts) {
-	first := ov.ActiveLead
-	out.State = model.BriefStateIncident
-	out.Pill = model.BriefPillIncident
-	out.IncidentID = &first.ID
-	out.Tone = model.ToneWarn
-	if severity.Rank(first.Severity) >= severity.Rank(severity.High) {
-		out.Tone = model.ToneCrit
-	}
-	out.Title = model.NewPhrase(CodeBriefIncidentPlain, map[string]any{"subject": first.SubjectName})
-	if detail != nil && detail.Clearing != nil {
-		// 风险已回落、正在确认：不再说「进行中」，正文第一句写还要多久（秒数由后端给）
-		out.Pill, out.Tone = model.BriefPillClearing, model.ToneWarn
-		out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentClearing, map[string]any{"remainingSeconds": detail.Clearing.RemainingSeconds}))
-	}
-	if detail != nil {
-		since := detail.StartedAt.UTC().Format(time.RFC3339)
-		out.Since = &since
-		_, _, root := aiops.SplitEntityKey(detail.RootCause)
-		switch {
-		case detail.RootCause != "" && root != first.SubjectName:
-			out.Title = model.NewPhrase(CodeBriefIncidentRoot, map[string]any{"subject": first.SubjectName, "root": root})
-		case detail.Headline != nil:
-			out.Title = model.NewPhrase(CodeBriefIncidentSignal, map[string]any{"subject": first.SubjectName, "signal": detail.Headline.Signal})
-		}
-		if h := detail.Headline; h != nil && h.TotalMembers > 1 {
-			out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentMembers, map[string]any{"affected": h.AffectedMembers, "total": h.TotalMembers}))
-		}
-		if restarts != nil {
-			out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentRestarts,
-				map[string]any{"pods": restarts.pods, "count": restarts.restarts, "span": int(RecentTerminationWindow / time.Second)}))
-		}
-	}
-	// 是源头 / 同组代表时，标题改说归到它下面（同时出问题）的几起：源头的说法优先（因果），其次同组
-	switch {
-	case first.Impacted > 0:
-		out.Title = model.NewPhrase(CodeBriefIncidentGroup, map[string]any{"root": first.SubjectName, "impacted": first.Impacted})
-	case first.CoGroupOthers > 0:
-		out.Title = model.NewPhrase(CodeBriefIncidentCoGroup, map[string]any{"subject": first.SubjectName, "others": first.CoGroupOthers})
-	}
-	if ov.Active > 1 {
-		out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentMore, map[string]any{"count": ov.Active - 1}))
-	}
-	out.Suggestions = phrases(CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore)
 }
 
 func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiops.ClusterRisk, sig *model.OverviewSignals, sloSum *model.SLOSummary, now time.Time) {

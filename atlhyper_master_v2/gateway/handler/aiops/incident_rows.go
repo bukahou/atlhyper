@@ -8,13 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// incidentRow 列表的一行：事件，与它的「为什么」（没有权限看结论的只有查到哪一步）
-type incidentRow struct {
-	*aiops.Incident
-	Cause *model.IncidentCause `json:"cause"`
-}
-
-func (h *AIOpsIncidentHandler) withCauses(r *http.Request, clusterID string, list []*aiops.Incident) ([]incidentRow, error) {
+func (h *AIOpsIncidentHandler) withCauses(r *http.Request, clusterID string, list []*aiops.Incident) ([]model.IncidentRow, error) {
 	ids := make([]string, len(list))
 	for i, inc := range list {
 		ids[i] = inc.ID
@@ -23,13 +17,13 @@ func (h *AIOpsIncidentHandler) withCauses(r *http.Request, clusterID string, lis
 	if err != nil {
 		return nil, err
 	}
-	rows := make([]incidentRow, len(list))
+	rows := make([]model.IncidentRow, len(list))
 	for i, inc := range list {
 		cause := causes[inc.ID]
 		if !handler.CanReadInvestigation(r) {
 			cause = cause.WithoutText()
 		}
-		rows[i] = incidentRow{Incident: inc, Cause: cause}
+		rows[i] = model.IncidentRow{Incident: inc, Cause: cause}
 	}
 	return rows, nil
 }

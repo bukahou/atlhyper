@@ -21,11 +21,11 @@ export function factsOf(x: IncidentDetail, chain: Pick<IncidentChain, "spread"> 
   return { times: timesOf(x, chain, chainPending, now, t), dragged: draggedOf(x, t.copy) };
 }
 
-/** 这一起真的坏着的起止：故障链给了就用它，页面上各处说的是同一段；中间好过又坏的、没取到的用事件记下的 */
+/** 这一起真的坏着的起止：故障链给了就用它，页面上各处说的是同一段；中间好过又坏的、没取到的用事件记下的。还没好的没有结束，曲线暂时回到平时也不算 */
 export function ownSpan(x: Pick<IncidentDetail, "startedAt" | "activeSeconds" | "episodes" | "state" | "clearing">, chain: Pick<IncidentChain, "spread"> | undefined): { from: string; to: string | null } {
   const source = x.episodes > 1 ? undefined : chain?.spread.rows.find((r) => r.role === "source");
-  if (source) return { from: source.from, to: source.to };
   const live = isActive(x.state) && !x.clearing;
+  if (source) return { from: source.from, to: live ? null : source.to };
   return { from: x.startedAt, to: live ? null : new Date(Date.parse(x.startedAt) + x.activeSeconds * 1000).toISOString() };
 }
 

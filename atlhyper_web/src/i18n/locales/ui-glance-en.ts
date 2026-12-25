@@ -20,7 +20,7 @@ export const glanceEn: typeof glanceZh = {
     likely: "Most likely: {s}",
     unknown: "Not even a likely cause yet.",
     further: "Further back: {s}",
-    furtherLikely: "Further back, probably: {s}",
+    furtherLikely: "Further back (unconfirmed): {s}",
     see: "See the curve",
     more: "{n} more {n|point|points}",
     none: "No supporting points were given.",

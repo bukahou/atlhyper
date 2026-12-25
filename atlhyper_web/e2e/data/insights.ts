@@ -1,5 +1,6 @@
 /** 总览的简报与每页顶上那句结论 */
 import type { Handlers, Schemas } from "../support/routes";
+import { activeIncident } from "./incidents";
 import { ago, HOUR, MINUTE, NOW, rise, wave } from "./time";
 
 const insight = (scope: string, tone: Schemas["Insight"]["tone"], headline: Schemas["InsightPhrase"], detail: Schemas["InsightPhrase"][] = [], actions: Schemas["InsightAction"][] = []): Schemas["Insight"] => ({ scope, tone, headline, detail, actions });
@@ -16,8 +17,11 @@ export const insightsData = {
     basis: ["traces", "metrics", "logs", "k8s_events"],
     tone: "crit",
     title: { code: "brief.incident_plain", params: { subject: "checkout" } },
-    body: [{ code: "brief.ingress_status", params: { span: 7 * 24 * HOUR, total: 3, healthy: 2 } }],
+    body: [],
     incidentId: "inc-1001",
+    lead: { incident: activeIncident, advice: "Roll checkout back to 3.5.5", earlierAt: null },
+    others: [],
+    othersMore: 0,
     suggestions: [
       { code: "ask.how_to_fix", params: {} },
       { code: "ask.who_else_affected", params: {} },

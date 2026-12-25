@@ -20,7 +20,7 @@ export const glanceZh = {
     likely: "最可能：{s}",
     unknown: "说不出最可能是什么。",
     further: "再往前：{s}",
-    furtherLikely: "再往前，可能是：{s}",
+    furtherLikely: "再往前（没证实）：{s}",
     see: "看曲线",
     more: "还有 {n} 条依据",
     none: "没有列出依据。",

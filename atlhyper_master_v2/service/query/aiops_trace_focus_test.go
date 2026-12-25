@@ -196,3 +196,27 @@ func TestTraceFocus_LinkedLanes(t *testing.T) {
 		t.Errorf("那一起自己的事件：%+v", errs.asked[len(errs.asked)-1])
 	}
 }
+
+// 说得出是哪个接口变慢时，最慢的请求只看那个接口的；不是出事的那个服务、不是变慢的、说不出接口的都不分接口
+func TestTraceFocus_SlowOperation(t *testing.T) {
+	login := &aiops.WorseOperation{Name: "POST /login", Now: 700}
+	for _, c := range []struct {
+		name string
+		what *aiops.IncidentWhat
+		root string
+		want string
+	}{
+		{"登录接口变慢", &aiops.IncidentWhat{Kind: aiops.WhatSlow, Operation: login}, "shop/service/checkout", "POST /login"},
+		{"变慢的是别的服务", &aiops.IncidentWhat{Kind: aiops.WhatSlow, Operation: login}, "shop/service/orders", ""},
+		{"报错的接口", &aiops.IncidentWhat{Kind: aiops.WhatFailing, Operation: login}, "shop/service/checkout", ""},
+		{"说不出接口", &aiops.IncidentWhat{Kind: aiops.WhatSlow}, "shop/service/checkout", ""},
+		{"没存下出了什么事", nil, "shop/service/checkout", ""},
+	} {
+		q := focusQuery(aiops.MetricAPMHighP99Latency)
+		d := q.aiopsEngine.(*signalEngine).detail
+		d.What, d.RootCause = c.what, c.root
+		if ev := focusOf(t, q); ev.SlowOperation != c.want {
+			t.Errorf("%s：看的接口 %q，应为 %q", c.name, ev.SlowOperation, c.want)
+		}
+	}
+}

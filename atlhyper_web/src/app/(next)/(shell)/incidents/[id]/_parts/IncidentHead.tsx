@@ -16,7 +16,7 @@ import { incidentStateText, isActive, isPlanned, severityStrong } from "@/ui/inc
 import { useWhatTexts } from "@/ui/incidents/useWhat";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { Tag } from "@/ui/primitives/basic";
-import { OwnerActs, OwnerText } from "./OwnerActs";
+import { OwnerActs, OwnerText } from "@/ui/incidents/OwnerActs";
 
 /** 从多少慢到多少，标题里已经写了 */
 const LATENCY = "incident.impact_latency";

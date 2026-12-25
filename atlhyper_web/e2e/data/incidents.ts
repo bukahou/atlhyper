@@ -162,7 +162,7 @@ export const chain: Schemas["IncidentChain"] = {
 };
 
 const evidence: Schemas["LaneEvidence"] = {
-  investigationHeld: null, traceFocus: "latency", errorGroup: "", otherErrorGroups: null, errorsReason: "", errorsBasis: "", slowRequests: true,
+  investigationHeld: null, traceFocus: "latency", errorGroup: "", otherErrorGroups: null, errorsReason: "", errorsBasis: "", slowRequests: true, slowOperation: "",
   tracedService: { service: "checkout", namespace: "shop", environment: "prod" }, laneKey: "shop/service/checkout",
   why: { tone: "crit", phrase: { code: "why.root_first", params: {} }, source: "rules" },
   sections: [

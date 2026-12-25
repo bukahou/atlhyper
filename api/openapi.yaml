@@ -20249,7 +20249,7 @@ components:
     LaneEvidence:
       type: object
       additionalProperties: false
-      required: [laneKey, sections, why, traceFocus, errorGroup, otherErrorGroups, errorsReason, errorsBasis, slowRequests, tracedService, investigationHeld]
+      required: [laneKey, sections, why, traceFocus, errorGroup, otherErrorGroups, errorsReason, errorsBasis, slowRequests, slowOperation, tracedService, investigationHeld]
       properties:
         investigationHeld:
           type: object
@@ -20292,6 +20292,9 @@ components:
         slowRequests:
           type: boolean
           description: 画不画最慢的请求：时延异常的服务，或没有别的可看时；错误率异常而时延没异常时为 false
+        slowOperation:
+          type: string
+          description: 最慢的请求看哪个接口的：说得出是哪个接口变慢时给它的名字；空串 = 不分接口
         tracedService:
           type: object
           nullable: true
@@ -20415,7 +20418,7 @@ components:
     OverviewBrief:
       type: object
       additionalProperties: false
-      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis, unavailable, window]
+      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, lead, others, othersMore, minutes, kpis, unavailable, window]
       properties:
         window:
           $ref: '#/components/schemas/DataWindow'
@@ -20430,7 +20433,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: 有事件时 = 最早那起进行中事件开始的时刻；平静时 = 上一起事件异常结束的时刻（含恢复观察中的；14 天内没有为 null）
+          description: 有事件时 = 说的那一起开始的时刻；平静时 = 上一起事件异常结束的时刻（含恢复观察中的；14 天内没有为 null）
         generatedAt:
           type: string
           format: date-time
@@ -20455,7 +20458,19 @@ components:
         incidentId:
           type: string
           nullable: true
-          description: 有事件时指向最早那起进行中的事件
+          description: 有事件时指向说的那一起
+        lead:
+          nullable: true
+          description: 说的那一起：出了什么事、为什么、怎么办；没有事件、读不到时为 null（标题用 title）
+          allOf: [{$ref: '#/components/schemas/BriefLead'}]
+        others:
+          type: array
+          description: 同时还在进行的另外几起（归到源头下的不单列），更重的在前
+          items:
+            $ref: '#/components/schemas/AIOpsIncident'
+        othersMore:
+          type: integer
+          description: 没列出来的还有几起
         suggestions:
           type: array
           description: 建议的问题（点了等于在提问框里问这句）
@@ -20477,6 +20492,21 @@ components:
           items:
             type: string
             enum: [signals, incidents, risk, incident_detail, investigation, slo]
+    BriefLead:
+      type: object
+      additionalProperties: false
+      required: [incident, advice, earlierAt]
+      properties:
+        incident:
+          $ref: '#/components/schemas/AIOpsIncident'
+        advice:
+          type: string
+          description: 怎么办：调查给的第一条建议；没有建议、没查完、看的人没有 ai.analyze 时为空串
+        earlierAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 为什么那一句来自这一轮开始之前的调查时，是那次调查的时刻
     BriefAnomalies:
       type: object
       additionalProperties: false
@@ -24676,23 +24706,10 @@ components:
       - brief.calm_learning
       - brief.calm_anomalies
       - brief.calm_ingress
-      - brief.incident_members
-      - brief.incident_more
       - brief.incident_clearing
       - brief.incident_plain
-      - brief.incident_group
-      - brief.incident_cogroup
       - brief.incident_restarts
-      - brief.incident_root
-      - brief.incident_signal
       - brief.ingress_status
-      - brief.incident_investigation
-      - brief.incident_investigation_earlier
-      - brief.incident_root_cause
-      - brief.incident_direct_cause
-      - brief.incident_cause_likely
-      - brief.incident_cause_gap
-      - brief.incident_cause_earlier
       - brief.incidents_unknown
       - brief.quiet_week
       - brief.quiet_since

@@ -80,6 +80,22 @@ export function HomeServices({ clusterId }: { clusterId: string }) {
   );
 }
 
+/** 出事时：只列受影响的服务（后端判的），其余收成一句 */
+export function AffectedServices({ clusterId }: { clusterId: string }) {
+  const { t } = useI18n();
+  const h = t.ui.home.now;
+  const query = useQuery(serviceRowsQuery(clusterId, {}));
+  const bad = query.data?.items.filter((x) => x.status.tone !== "ok") ?? [];
+  const fine = (query.data?.items.length ?? 0) - bad.length;
+  return (
+    <Card title={<Titled title={h.affected} window={query.data ? windowText(query.data.window, t.ui.home.win) : ""} />} aside={<UiLink href={paths.services()}>{query.data ? fill(h.restFine, { n: fine }) : t.ui.home.services.asidePlain}</UiLink>} className="c8">
+      <QueryBlock signal="traces" query={query} requireCluster isEmpty={() => bad.length === 0} empty={fill(h.noneAffected, { n: fine })}>
+        {() => <ServicesTable compact rows={bad} />}
+      </QueryBlock>
+    </Card>
+  );
+}
+
 export function HomeIngress({ clusterId }: { clusterId: string }) {
   const { t } = useI18n();
   const h = t.ui.home.ingress;
@@ -112,7 +128,7 @@ export function HomeIngress({ clusterId }: { clusterId: string }) {
   );
 }
 
-export function HomeNodes({ clusterId }: { clusterId: string }) {
+export function HomeNodes({ clusterId, className }: { clusterId: string; className: string }) {
   const { t } = useI18n();
   const h = t.ui.home.nodes;
   const n = t.ui.infra.nodes;
@@ -126,7 +142,7 @@ export function HomeNodes({ clusterId }: { clusterId: string }) {
     </div>
   );
   return (
-    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.infra()}>{!query.data ? h.asidePlain : query.data.length > HOME_NODES ? fill(h.asideTop, { shown: HOME_NODES, n: query.data.length }) : fill(h.aside, { n: query.data.length })}</UiLink>} className="c5">
+    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.infra()}>{!query.data ? h.asidePlain : query.data.length > HOME_NODES ? fill(h.asideTop, { shown: HOME_NODES, n: query.data.length }) : fill(h.aside, { n: query.data.length })}</UiLink>} className={className}>
       <QueryBlock signal="metrics" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={h.empty}>
         {(all) => {
           const nodes = homeNodes(all);
@@ -161,7 +177,7 @@ export function HomeNodes({ clusterId }: { clusterId: string }) {
   );
 }
 
-export function HomeLogs({ clusterId }: { clusterId: string }) {
+export function HomeLogs({ clusterId, className }: { clusterId: string; className: string }) {
   const { t } = useI18n();
   const h = t.ui.home.logs;
   const summary = useQuery(logsSummaryQuery(clusterId));
@@ -181,7 +197,7 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
   return (
     <LogHistogram
       query={histogram}
-      className="c4"
+      className={className}
       title={<UiLink href={paths.logs()}>{h.title}</UiLink>}
       sub={parts.filter(Boolean).join(" · ")}
       after={
@@ -200,13 +216,13 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
   );
 }
 
-export function HomeIncidents({ clusterId }: { clusterId: string }) {
+export function HomeIncidents({ clusterId, className = "c3" }: { clusterId: string; className?: string }) {
   const { t } = useI18n();
   const h = t.ui.home.incidents;
   const now = useNow(60_000);
   const query = useQuery(incidentPageQuery(clusterId, 3));
   return (
-    <Card title={<Titled title={h.title} window={query.data ? fill(h.window, { n: query.data.incidents.length }) : ""} />} aside={<UiLink href={paths.incidents()}>{h.aside}</UiLink>} className="c3">
+    <Card title={<Titled title={h.title} window={query.data ? fill(h.window, { n: query.data.incidents.length }) : ""} />} aside={<UiLink href={paths.incidents()}>{h.aside}</UiLink>} className={className}>
       <QueryBlock query={query} requireCluster isEmpty={(d) => d.incidents.length === 0} empty={h.empty}>
         {(d) =>
           d.incidents.map((x) => {
@@ -231,7 +247,7 @@ export function HomeIncidents({ clusterId }: { clusterId: string }) {
 /** 总览：后端默认时间窗里的几条变更（window 写明），全部在变更页 */
 const HOME_CHANGES = 8;
 
-export function HomeChanges({ clusterId }: { clusterId: string }) {
+export function HomeChanges({ clusterId, className }: { clusterId: string; className: string }) {
   const { t } = useI18n();
   const h = t.ui.home.changes;
   const now = useNow(60_000);
@@ -240,7 +256,7 @@ export function HomeChanges({ clusterId }: { clusterId: string }) {
   // 不给时间窗：后端取默认的一段（window 写明）
   const win = query.data ? windowText(query.data.window, t.ui.home.win) : "";
   return (
-    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.changes()}>{total > 0 ? fill(h.asideCount, { window: win, n: total }) : h.aside}</UiLink>} className="c12">
+    <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.changes()}>{total > 0 ? fill(h.asideCount, { window: win, n: total }) : h.aside}</UiLink>} className={className}>
       <QueryBlock query={query} requireCluster isEmpty={(d) => d.rows.length === 0} empty={changesEmptyText(query.data, fill(h.empty, { window: win }), h.emptySince)}>
         {(d) => (
           <div className="chg-list">

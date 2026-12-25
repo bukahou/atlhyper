@@ -2,7 +2,6 @@
 import { LANGUAGES } from "@/i18n/language-preference";
 import type { Page } from "@playwright/test";
 import { ACTIVE_INCIDENT, halfInvestigation, incidentDetail, investigation, oldInvestigation, unclearInvestigation } from "./data/incidents";
-import { insightsData } from "./data/insights";
 import type { Schemas } from "./support/routes";
 import { expect, test } from "./support/test";
 import { fill } from "@/ui/format/template";
@@ -98,14 +97,6 @@ test("以前的调查：分两栏的写明是哪一样、把握说的就是那�
   await expect(item(t.ui.incidentPage.cause.lead.direct.replace("{s}", half.lead!.statement))).toContainText(pct(t.ui.incidents.investigation.confidence, half.lead!.confidence));
   await expect(item(old.rootCause)).toContainText(pct(t.ui.incidents.investigation.confidence, old.confidence));
   await expect(page.getByText(half.rootCause)).toHaveCount(0);
-});
-
-test("总览：调查那一句写明是根本原因还是直接原因", async ({ page, app, backend, t }) => {
-  const brief = insightsData["GET /api/v2/overview/brief"];
-  const lead = halfInvestigation.findings.causes!.direct.statement;
-  backend.on("GET /api/v2/overview/brief", { ...brief, body: [{ code: "brief.incident_direct_cause", params: { statement: lead } }] });
-  await app.open("/");
-  await expect(page.getByText(t.ui.insight.codes["brief.incident_direct_cause"].replace("{statement}", lead))).toBeVisible();
 });
 
 test.describe("没有读结论的权限", () => {
