@@ -2,6 +2,7 @@ package sustained
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -113,17 +114,15 @@ func (s *hourStore) table(hour, now time.Time) hourTable {
 	return s.tables[key]
 }
 
-// forget 丢掉用不到的：比 now 早 CompareDays 天以上的
-func (s *hourStore) forget(now time.Time) {
+// forget 丢掉用不到的：比 now 早 CompareDays 天以上的。begun 是还没好的几起各从什么时候起：
+// 它们之前的几个小时还要对照，丢了的话下一轮又得从库里读
+func (s *hourStore) forget(now time.Time, begun []time.Time) {
 	oldest := now.Add(-(CompareDays*24 + 3) * time.Hour).Unix()
-	for h := range s.tables {
-		if h < oldest {
-			delete(s.tables, h)
-		}
+	unused := func(h int64) bool {
+		return h < oldest && !slices.ContainsFunc(begun, func(at time.Time) bool {
+			return h <= at.Unix() && h >= at.Add(-(earlierHours+2)*time.Hour).Unix()
+		})
 	}
-	for h := range s.askedAt {
-		if h < oldest {
-			delete(s.askedAt, h)
-		}
-	}
+	maps.DeleteFunc(s.tables, func(h int64, _ hourTable) bool { return unused(h) })
+	maps.DeleteFunc(s.askedAt, func(h int64, _ time.Time) bool { return unused(h) })
 }

@@ -37,4 +37,12 @@ func TestStatefulSetRollingTo(t *testing.T) {
 			t.Errorf("%+v：%q，要 %q", c.s.Status, got, c.want)
 		}
 	}
+	// 三个副本、只换序号 2 的：还没换时在换，换了之后停着
+	for updated, want := range []string{"b", ""} {
+		canary, partition := sts("a", "b", "RollingUpdate"), int32(2)
+		canary.Spec.UpdateStrategy.Partition, canary.Summary.Replicas, canary.Status.UpdatedReplicas = &partition, 3, int32(updated)
+		if got := canary.RollingTo(); got != want {
+			t.Errorf("换了 %d 个：%q，要 %q", updated, got, want)
+		}
+	}
 }

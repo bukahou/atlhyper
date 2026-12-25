@@ -153,7 +153,22 @@ func (c *clusterTrack) collect(r Round) {
 			delete(c.usual, key)
 		}
 	}
-	c.hours.forget(r.At)
+	c.hours.forget(r.At, c.begun())
+}
+
+// begun 还没好的几起各从什么时候起
+func (c *clusterTrack) begun() (out []time.Time) {
+	for _, tr := range c.tracks {
+		if tr.loss != nil {
+			out = append(out, tr.loss.from)
+		}
+		for _, e := range tr.kinds {
+			if e != nil {
+				out = append(out, e.since)
+			}
+		}
+	}
+	return out
 }
 
 func (c *clusterTrack) track(key, entity string) *track {
