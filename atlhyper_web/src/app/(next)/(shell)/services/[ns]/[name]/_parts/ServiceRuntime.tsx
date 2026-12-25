@@ -16,7 +16,7 @@ import { drawableBand, type TimePoint } from "@/ui/charts/timechart";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime, spanText } from "@/ui/format/time";
-import { useUiRange } from "@/ui/hooks/useUiRange";
+import { useUiRange, useUiRangeSpan } from "@/ui/hooks/useUiRange";
 import { windowRangeOf } from "@/ui/hooks/windowRange";
 import { MeterValue, Tag } from "@/ui/primitives/basic";
 import { Card, CardBody, Kv } from "@/ui/primitives/layout";
@@ -58,6 +58,7 @@ function RuntimeView({ data: d }: { data: ServiceRuntime }) {
   const { t, r, count, poolName, ms } = useRuntimeText();
   const c = r.charts;
   // 平时的范围：能画时给带，还在学时在图头补一句
+  const span = useUiRangeSpan();
   const bandOf = (range: ServiceRuntime["goroutinesBand"]) => {
     const b = drawableBand(range);
     return b ? { ...b, label: c.band } : undefined;
@@ -81,6 +82,7 @@ function RuntimeView({ data: d }: { data: ServiceRuntime }) {
         >
           {/* 在用的连接为主线，在排队的为细线，上限为虚线（没报上限时不画） */}
           <TimeChart
+            span={span}
             points={pts(chartPool.usedSeries)}
             format={count}
             label={c.used}
@@ -91,15 +93,15 @@ function RuntimeView({ data: d }: { data: ServiceRuntime }) {
         </ChartCard>
       )}
       <ChartCard className="c6" title={jvm ? c.threads : c.goroutines} sub={c.goroutinesSub + learningOf(d.goroutinesBand)} value={goroutinesNow === undefined ? undefined : count(goroutinesNow)}>
-        <TimeChart points={pts(d.goroutines)} format={count} label={jvm ? c.threads : c.goroutines} empty={c.empty} band={bandOf(d.goroutinesBand)} />
+        <TimeChart span={span} points={pts(d.goroutines)} format={count} label={jvm ? c.threads : c.goroutines} empty={c.empty} band={bandOf(d.goroutinesBand)} />
       </ChartCard>
       <ChartCard className="c6" title={c.heap} sub={(jvm ? c.heapSubJvm : c.heapSubGo) + learningOf(d.heapBytesBand)} value={lastOf(d.heapBytes) === undefined ? undefined : formatBytes(lastOf(d.heapBytes) ?? 0, 1)}>
-        <TimeChart points={pts(d.heapBytes)} format={(v) => formatBytes(v, 0)} label={c.heap} empty={c.empty} band={bandOf(d.heapBytesBand)} scale="binary" />
+        <TimeChart span={span} points={pts(d.heapBytes)} format={(v) => formatBytes(v, 0)} label={c.heap} empty={c.empty} band={bandOf(d.heapBytesBand)} scale="binary" />
       </ChartCard>
       {/* Go 的约定里没有回收停顿，写明而不画空图；JVM 画每格的 P99，没报才是「没数据」 */}
       {jvm || d.gcPauseP99Ms !== null ? (
         <ChartCard className="c6" title={c.gc} sub={c.gcSub} value={d.gcPauseP99Ms === null ? undefined : ms(d.gcPauseP99Ms)}>
-          <TimeChart points={pts(d.gcPauseSeries)} format={ms} label={c.gc} empty={c.empty} />
+          <TimeChart span={span} points={pts(d.gcPauseSeries)} format={ms} label={c.gc} empty={c.empty} />
         </ChartCard>
       ) : (
         <ChartCard className="c6" title={c.gc} sub={c.gcSubNone}>

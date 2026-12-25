@@ -91,3 +91,20 @@ describe("drawableBand", () => {
     expect(drawableBand({ low: 1, high: 2, learning: false })).toEqual({ low: 1, high: 2 });
   });
 });
+
+describe("横轴照所看的那一段时间画", () => {
+  const at = Date.parse("2026-01-05T03:00:00Z");
+  const few = [{ t: at - 10_000, v: 1 }, { t: at, v: 2 }];
+
+  it("只有几秒的数据：四个刻度铺满一小时，曲线画在右边那一小段，左边空着", () => {
+    const g = timeChartGeometry(few, 640, 200, undefined, undefined, [], undefined, "decimal", { from: at - 3600_000, to: at })!;
+    expect(g.xTicks.map((x) => x.t)).toEqual([at - 3600_000, at - 2400_000, at - 1200_000, at]);
+    expect(g.coords[0].x).toBeGreaterThan(g.plot.right - 5);
+  });
+
+  it("点超出所看的那一段：照点的来；不给时和以前一样", () => {
+    const g = timeChartGeometry(few, 640, 200, undefined, undefined, [], undefined, "decimal", { from: at - 5_000, to: at - 1_000 })!;
+    expect([g.xTicks[0].t, g.xTicks[3].t]).toEqual([at - 10_000, at]);
+    expect(timeChartGeometry(few, 640, 200)!.xTicks[0].t).toBe(at - 10_000);
+  });
+});

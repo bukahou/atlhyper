@@ -75,12 +75,17 @@ function HeroChain({ incidentId }: { incidentId: string }) {
   );
 }
 
+/** 这张图看最近一小时（与后端给的分钟数一致）；主控刚启动、还没攒满时左边空着 */
+const P95_SPAN_MS = 3600_000;
+
 function HeroP95({ brief }: { brief: OverviewBrief }) {
   const { t } = useI18n();
   const noTelemetry = useNoTelemetry();
   const h = t.ui.home;
   const p95 = brief.kpis.find((k) => k.key === "p95");
   const points = (p95?.series ?? []).flatMap((v, i) => (v === null || v === undefined || !brief.minutes[i] ? [] : [{ t: Date.parse(brief.minutes[i]), v }]));
+  const last = brief.minutes.at(-1);
+  const to = last ? Date.parse(last) : undefined;
   return (
     <>
       <div className="chart-hd">
@@ -95,6 +100,7 @@ function HeroP95({ brief }: { brief: OverviewBrief }) {
         )}
       </div>
       <TimeChart
+        span={to === undefined ? undefined : { from: to - P95_SPAN_MS, to }}
         points={points}
         format={(v) => msText(v, t.ui.services.units)}
         label={h.p95.title}
