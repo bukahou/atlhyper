@@ -25,6 +25,10 @@ func (f *fakePodSeries) PodSeries(_ context.Context, clusterID, ns, pod, metric 
 	return f.view, f.err
 }
 
+func (f *fakePodSeries) WorkloadSeries(ctx context.Context, clusterID, ns, _, name, metric string, w podmetrics.Window) (*model.PodSeriesView, error) {
+	return f.PodSeries(ctx, clusterID, ns, name, metric, w)
+}
+
 var refsNow = time.Date(2026, 12, 1, 4, 0, 0, 0, time.UTC)
 
 func memoryView(limit *float64, n int) *model.PodSeriesView {
