@@ -53,7 +53,7 @@ export const servicesEn: typeof servicesZh = {
   },
   detail: {
     abnormal: {
-      none: "Compared with how it has looked lately, no metric is out of range.",
+      none: "Its metrics are all still within their recent usual range.",
       title: "Unusual metrics",
       aside: "Compared with its usual range",
       line: "now {now}, usually {usual}",

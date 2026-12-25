@@ -102,3 +102,14 @@ test("顶上那句说发布后变慢了：标题旁不标「正常」；图头�
   await expect(p.getByRole("heading", { level: 1 }).getByText(s.status.ok, { exact: true })).toHaveCount(0);
   await expect(p.locator(".card.cc", { hasText: s.detail.charts.latency }).locator(".cc-hd strong")).toHaveText(`75 毫秒${s.detail.charts.overall}`);
 });
+
+test("最慢的请求：选 7 天、时间带日期时，最右边的成功 / 出错也露在外面", async ({ page: p, app, t }) => {
+  await app.open(page);
+  await p.getByRole("button", { name: "7 天", exact: true }).click();
+  const table = p.getByRole("table", { name: t.ui.traces.list.title });
+  await expect(table.getByRole("link").first()).toContainText("02-01");
+  expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  const card = (await p.locator(".card", { has: table }).boundingBox())!;
+  const last = (await table.getByRole("link").first().locator(":scope > span").last().boundingBox())!;
+  expect(card.x + card.width - last.x - last.width, "右边留着卡片的边距").toBeGreaterThan(8);
+});

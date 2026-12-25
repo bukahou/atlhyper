@@ -53,7 +53,7 @@ export const servicesJa: typeof servicesZh = {
   },
   detail: {
     abnormal: {
-      none: "最近の普段の様子と比べて、異常な指標はありません。",
+      none: "各指標とも、最近の普段の範囲に収まっています。",
       title: "異常な指標",
       aside: "普段（ベースライン）との比較",
       line: "現在 {now}、普段 {usual}",

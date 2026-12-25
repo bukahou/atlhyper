@@ -61,7 +61,7 @@ export const servicesZh = {
   },
   detail: {
     abnormal: {
-      none: "和它最近平时的样子比，没有不正常的指标。",
+      none: "几项指标都还在它最近平时的范围里。",
       title: "不正常的指标",
       aside: "与它平时（基线）比",
       line: "现在 {now}，平时 {usual}",

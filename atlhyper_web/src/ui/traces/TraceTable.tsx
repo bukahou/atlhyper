@@ -25,9 +25,9 @@ export function TraceTable({ traces, withDate, showService }: { traces: TraceSum
       dense
       columns={[
         { key: "time", header: s.time, width: dated ? "128px" : "90px" },
-        { key: "operation", header: s.operation, width: "minmax(140px,1.3fr)" },
-        { key: "through", header: s.through, width: "minmax(120px,1fr)" },
-        { key: "duration", header: s.duration, width: "minmax(140px,1.5fr)" },
+        { key: "operation", header: s.operation, width: "minmax(110px,1.3fr)" },
+        { key: "through", header: s.through, width: "minmax(104px,1fr)" },
+        { key: "duration", header: s.duration, width: "minmax(120px,1.5fr)" },
         { key: "result", header: "", width: traces.some((x) => x.slowerThanUsual) ? "90px" : "60px", align: "right" },
       ]}
       rows={traces.map((x) => ({
