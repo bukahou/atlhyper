@@ -23,7 +23,7 @@ func (p *AlertPipeline) apply(incoming alert.Alert, now time.Time, timing reoccu
 	switch {
 	case state == nil:
 		p.openEpisode(incoming, now, timing)
-	case state.alert.Status == alert.StatusResolved && !state.resolveHeldUntil.IsZero():
+	case state.alert.Status == alert.StatusResolved && !state.resolveHeldUntil.IsZero() && state.reoccurrences > 0:
 		p.reopenWhileRecoveryHeld(state, incoming, now, timing)
 	case state.alert.Status == alert.StatusResolved:
 		p.reopenBeforeResolvedWasSent(state, incoming, now)
@@ -67,6 +67,7 @@ func (p *AlertPipeline) openEpisode(incoming alert.Alert, now time.Time, timing 
 // 否则几十秒内的一出一进会变成「恢复 + 复发」两条。比上一条通知说的重了的照发升级
 func (p *AlertPipeline) reopenBeforeResolvedWasSent(state *alertState, incoming alert.Alert, now time.Time) {
 	p.dequeue(state)
+	state.resolveHeldUntil = time.Time{} // 等着和别的一起说好了的也是
 	incoming.StartsAt = state.alert.StartsAt
 	state.alert = incoming
 	state.wantKind = ""
@@ -93,9 +94,7 @@ func (p *AlertPipeline) updateFiring(state *alertState, incoming alert.Alert, no
 		state.wantKind = alert.KindFiring
 	case raised:
 		incoming.Kind = alert.KindEscalated
-		if !state.announced() { // 还没告诉过人（归在源头下面时压着的）：第一条要说出了什么事，不只说变重了
-			incoming.SayProblemOf(previous)
-		}
+		incoming.SinceTold(previous, state.announced())
 		state.wantKind = alert.KindEscalated
 	default:
 		incoming.Kind = previous.Kind // 同样的事再报一次：只刷新内容
@@ -131,6 +130,7 @@ func (p *AlertPipeline) applyResolved(state *alertState, incoming alert.Alert, n
 		}
 		state.alert.Details = merged
 	}
+	state.alert.SayLasted()
 	state.wantKind = ""
 
 	// 安静结束（并不是真的恢复），或这次持续从没通知过人：不发恢复通知
@@ -141,6 +141,11 @@ func (p *AlertPipeline) applyResolved(state *alertState, incoming alert.Alert, n
 	}
 	if p.holdRecovery(state, now, timing) {
 		p.dequeue(state) // 还在分组里没发出去的「反复出现」等不发了：它已经结束
+		p.persist(state)
+		return
+	}
+	if p.coGroupOf(state) == "" && p.holdForParty(state, now) {
+		p.dequeue(state)
 		p.persist(state)
 		return
 	}

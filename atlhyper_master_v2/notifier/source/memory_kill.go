@@ -16,7 +16,7 @@ func memoryKilledFirst(t aiops.IncidentTransition) bool {
 func memoryKillAlert(t aiops.IncidentTransition, policy *database.NotifyPolicy) (a alert.Alert, produced, decided bool) {
 	switch {
 	case memoryKilledFirst(t):
-		a, produced = openingAlert(t, policy, alert.KindFiring, alert.SummaryFacts{Code: alert.SummaryMemoryKill, MemoryKill: t.MemoryKill})
+		a, produced = openingAlert(t, policy, alert.KindFiring, happened(alert.SummaryMemoryKill, t))
 		return a, produced, true
 	case t.MemoryKill == nil || !t.MemoryKill.Told:
 		return alert.Alert{}, false, false

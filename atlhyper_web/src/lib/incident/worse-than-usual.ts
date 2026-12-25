@@ -52,3 +52,14 @@ export function worseText(u: WorseThanUsual, copy: WorseCopy, msUnits: { ms: str
   if (u.accepted != null) usually.splice(0, usually.length, fill(copy.accepted, { v: amount(u.unit, u.accepted, msUnits) + suffix }));
   return fill(copy.sentence, { now: fill(copy.now[u.unit], { v: amount(u.unit, u.now, msUnits) }), usual: usually.join(copy.sep), since });
 }
+
+/** 主要是哪个接口比它自己平时差；后端说不出是哪一个时为空串 */
+export function worseOperationText(u: WorseThanUsual, copy: WorseCopy, msUnits: { ms: string; s: string }): string {
+  const op = u.operation;
+  if (!op) return "";
+  const suffix = u.unit === "percent" ? "%" : "";
+  const share = String(Number(op.sharePercent.toFixed(op.sharePercent < 1 ? 1 : 0)));
+  const now = amount(u.unit, op.now, msUnits) + suffix;
+  if (op.usual === null) return fill(copy.operationNew, { name: op.name, share, now });
+  return fill(copy.operation, { name: op.name, share, now, usual: amount(u.unit, op.usual, msUnits) + suffix });
+}

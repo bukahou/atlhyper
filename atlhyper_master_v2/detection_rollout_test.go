@@ -38,10 +38,10 @@ func TestStuckRollout_Told(t *testing.T) {
 			p.masterDown(time.Minute)
 			p.steady(20 * time.Minute)
 		}, []string{"发布卡住", "恢复"}, 11 * time.Minute},
-		{"拉不到镜像早就通知过了：到期限不因为卡住再发", func(p *detectionPlay) {
+		{"拉不到镜像早就通知过了：只是又重了一档、到期限卡住了，都不再发", func(p *detectionPlay) {
 			p.w.app("catalog").release(p.broke, neverPulls)
 			p.steady(30 * time.Minute)
-		}, []string{"Failed", "严重度升高", "恢复"}, 9 * time.Minute},
+		}, []string{"容器拉不到镜像，3 个副本现在都在，还接得了请求", "一共坏了"}, 9 * time.Minute},
 		{"关掉这一项：不通知", func(p *detectionPlay) {
 			if _, err := p.detectors.Set(context.Background(), model.DetectorRolloutStuck, false); err != nil {
 				t.Error(err)

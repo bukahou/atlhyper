@@ -39,6 +39,8 @@ type Finding struct {
 	// ModelDetail 交给模型的：同样的数，写明怎么比的
 	ModelDetail string
 	P99Ms       float64 // 现在的 P99（毫秒）
+	// OwnFault 它调用的早就坏着、没再变差，它晚了一刻钟以上才坏：不是那一处带的，是它自己的事
+	OwnFault bool
 }
 
 // Tracker 各集群各服务的变差；只在内存里，主控重启后进行中的由 Resume 放回来

@@ -255,4 +255,8 @@ export interface WorseCopy {
   /** 平时说的是人认下的水平 */
   accepted: string;
   sep: string;
+  /** 主要是哪个接口：{name} {share} {now} {usual} */
+  operation: string;
+  /** 同上，以前没见过这个接口：{name} {share} {now} */
+  operationNew: string;
 }

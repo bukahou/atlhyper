@@ -30,6 +30,8 @@ export const worseZh: WorseCopy = {
   earlier: "变差之前的几小时 {v}",
   accepted: "人认下的 {v}",
   sep: "，",
+  operation: "主要是接口 {name}（占请求的 {share}%）：现在 {now}，平时 {usual}",
+  operationNew: "主要是接口 {name}（占请求的 {share}%）：现在 {now}，以前没见过这个接口",
 };
 
 export const worseJa: WorseCopy = {
@@ -41,6 +43,8 @@ export const worseJa: WorseCopy = {
   earlier: "悪化する前の数時間は {v}",
   accepted: "新しい普段として登録した {v}",
   sep: "、",
+  operation: "主にエンドポイント {name}（リクエストの {share}%）：現在 {now}、普段は {usual}",
+  operationNew: "主にエンドポイント {name}（リクエストの {share}%）：現在 {now}、これまで見たことのないエンドポイントです",
 };
 
 export const worseEn: WorseCopy = {
@@ -52,4 +56,6 @@ export const worseEn: WorseCopy = {
   earlier: "{v} in the hours before it got worse",
   accepted: "{v}, accepted as the new usual",
   sep: ", ",
+  operation: "Mostly endpoint {name} ({share}% of requests): {now} now, usually {usual}",
+  operationNew: "Mostly endpoint {name} ({share}% of requests): {now} now, not seen before",
 };

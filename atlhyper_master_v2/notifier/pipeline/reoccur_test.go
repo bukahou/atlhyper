@@ -39,8 +39,8 @@ func TestReoccurringIsMerged(t *testing.T) {
 
 	h.flapOnce(a, 2*time.Minute) // 恢复压着；第 2 次复发：反复出现
 	messages := h.wantSent(4)
-	if !strings.Contains(messages[3].body, "反复出现，已第 2 次") {
-		t.Errorf("第 2 次复发应发「反复出现，已第 2 次」：%s", messages[3].body)
+	if !strings.Contains(messages[3].body, "反复出现，第 2 次了") {
+		t.Errorf("第 2 次复发应发「反复出现，第 2 次了」：%s", messages[3].body)
 	}
 	h.flapOnce(a, 2*time.Minute) // 第 3 次：距上一条反复不到 30 分钟，不发
 	h.flapOnce(a, 2*time.Minute)
@@ -52,7 +52,7 @@ func TestReoccurringIsMerged(t *testing.T) {
 	h.advance(30 * time.Minute)
 	h.flapOnce(a, 2*time.Minute) // 距上一条反复满 30 分钟：再发一条，第 5 次
 	messages = h.wantSent(5)
-	if !strings.Contains(messages[4].body, "反复出现，已第 5 次") {
+	if !strings.Contains(messages[4].body, "反复出现，第 5 次了") {
 		t.Errorf("满间隔后再发：%s", messages[4].body)
 	}
 

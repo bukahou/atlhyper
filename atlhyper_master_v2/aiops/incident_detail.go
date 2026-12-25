@@ -83,6 +83,8 @@ const (
 	SignalLogErrors           = "log_errors"
 	// SignalRequestDrop 请求比平时少很多（Reason 为 no_requests / few_requests）
 	SignalRequestDrop = "request_drop"
+	// SignalRequestVolume 每秒请求数和平时不一样（多了或少了，统计判的）
+	SignalRequestVolume = "request_volume"
 	// SignalAlertCondition 用户设的告警条件过线（证据按指标分行，Reason 为指标键，如 pod.memory_limit_pct）
 	SignalAlertCondition = "alert_condition"
 	// SignalRuntime 服务自己上报的运行时异常（协程、堆、连接池占满）

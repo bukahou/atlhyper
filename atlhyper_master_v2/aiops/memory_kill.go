@@ -18,6 +18,8 @@ type MemoryKill struct {
 	// Back 被终止的都已经自己起来、在接请求；Pods 这个工作负载一共几个 Pod 被终止
 	Back bool
 	Pods int
+	// Restarts 这个容器一共重启过几次（K8s 数的）；不知道为 0
+	Restarts int `json:",omitempty"`
 	// First 这个工作负载 24 小时里的第一次：还没升级也告诉人一次；之后的按「反复出现」的规矩
 	First bool
 	// Told 这一起里已经告诉过、之后没有新的事：别的副本也被终止了一次，都已经起来。不再发，恢复时也不发；
@@ -37,6 +39,9 @@ func (k MemoryKill) WordsIn(c *wording.Copy) string {
 	}
 	if !k.Back {
 		now = t.MemoryKillNotBack
+	}
+	if k.Limit != "" && k.Restarts >= 2 { // 不是头一回了：反复被终止比哪一刻被终止要紧
+		return wording.Fill(c.Now.MemoryKilledMany, "limit", k.Limit, "n", k.Restarts, "now", now)
 	}
 	return wording.Fill(sentence, "container", k.Container, "limit", k.Limit, "at", k.At.Format(wording.ShortTime), "pods", pods, "now", now)
 }

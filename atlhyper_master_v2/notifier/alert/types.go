@@ -122,6 +122,7 @@ const (
 	SignalClockOff = "clock_off"
 	// SignalTracesSampled 链路只剩平时的几成（同上）
 	SignalTracesSampled = "traces_sampled"
+	SignalRequestsFewer = "requests_fewer" // 几个服务的请求一起少了，分不清是采样改了还是没人访问
 )
 
 // CoGroupCheckCondition 组合成的那一条：由同一条告警条件开立（自带检测两项用 ProbeCheck* 的值）

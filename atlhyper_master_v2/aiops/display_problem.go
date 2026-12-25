@@ -34,12 +34,18 @@ func ProblemLabelIn(c *wording.Copy, signal, reason string) string {
 	if reason == "" {
 		return label
 	}
+	if signal == SignalContainerCrash && reason == reasonNotReady { // 没就绪不是「异常退出」：几种语言都只说没就绪
+		return c.Words.Signals[SignalNotReady]
+	}
 	return wording.Fill(c.Words.WithReason, "problem", label, "reason", ReasonWordsIn(c, signal, reason))
 }
 
+// reasonNotReady 容器在运行、没就绪
+const reasonNotReady = "NotReady"
+
 // ownContainerReasons 容器原因里 AtlHyper 自己的码（检测自己的判断、kubectl 状态一列的叫法；K8s 的 reason 字段里没有这些名字）。
 // 表里其余的是 K8s 自己的原因名
-var ownContainerReasons = map[string]bool{"RecentCrash": true, "NotReady": true, ReasonPodTerminating: true}
+var ownContainerReasons = map[string]bool{"RecentCrash": true, reasonNotReady: true, ReasonPodTerminating: true}
 
 // reasonTable 一个信号的码表：原因码 → 说法，以及哪些码是 AtlHyper 自己的（其余是 K8s 自己的原因名）
 type reasonTable struct {

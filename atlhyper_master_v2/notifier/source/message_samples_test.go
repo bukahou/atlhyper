@@ -28,6 +28,7 @@ type sample struct {
 	name   string
 	item   template.Item
 	notice *alert.Notice
+	more   []template.Item // 合在同一条消息里的另外几件
 }
 
 // messageSamples 常见的几种通知
@@ -35,7 +36,7 @@ func messageSamples(at time.Time) []sample {
 	policy := &database.NotifyPolicy{IncidentAlertsEnabled: true, NotifyResolved: true, WarningFlapThreshold: 3}
 	fired := func(change func(t *aiops.IncidentTransition)) alert.Alert {
 		tr := aiops.IncidentTransition{Kind: aiops.TransitionEscalated, IncidentID: "inc-1", ClusterID: "prod", SubjectKey: "shop/deployment/checkout",
-			ToState: aiops.StateIncident, Severity: "high", PeakRisk: 0.87, EpisodeStartedAt: at.Add(-25 * time.Minute), At: at,
+			ToState: aiops.StateIncident, Severity: "high", PeakRisk: 0.87, Serving: &aiops.WorkloadReplicas{Desired: 2, Available: 1}, EpisodeStartedAt: at.Add(-25 * time.Minute), At: at,
 			RootCause: "shop/pod/checkout-7d4b9", Members: []string{"shop/pod/checkout-7d4b9", "shop/service/checkout"},
 			Problem: &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: "CrashLoopBackOff"}}
 		change(&tr)
@@ -67,10 +68,27 @@ func messageSamples(at time.Time) []sample {
 		n.ClusterID, n.Subject = "prod", "shop/deployment/checkout"
 	}
 	item := func(a alert.Alert) template.Item { return template.Item{Alert: a, Kind: a.Kind} }
+	resolved.SayLasted()
+	unreachable.Details[alert.DetailLinkedRoot] = "shop/deployment/web"
+	unreachable.SummaryFacts.Behind = &aiops.EntryBehind{Subject: "shop/deployment/web", Desired: 2}
+	again := fired(func(t *aiops.IncidentTransition) {
+		t.Kind, t.ReachedIncident, t.Recurrence, t.Serving = aiops.TransitionRecurred, true, 1, &aiops.WorkloadReplicas{Desired: 3, Available: 2}
+	})
+	often, inner := again, *again.SummaryFacts
+	often.Kind = alert.KindReoccurring
+	often.Say(alert.SummaryFacts{Code: alert.SummaryReoccurring, Count: 3, Inner: &inner})
+	failing := func(op *aiops.WorseOperation) alert.Alert {
+		return fired(func(t *aiops.IncidentTransition) {
+			t.SubjectKey, t.RootCause = "shop/service/checkout", "shop/service/checkout"
+			t.Problem = &aiops.IncidentProblem{Signal: aiops.SignalAPMErrors, Reason: aiops.ReasonAboveUsual,
+				Usual: &aiops.WorseThanUsual{Unit: aiops.UsualPercent, Now: value(12), SameTime: value(0.3), Days: 7, Earlier: value(0.2), Since: at.Add(-25 * time.Minute), Operation: op}}
+		})
+	}
 	return []sample{
 		{name: "触发", item: template.Item{Alert: open, Kind: alert.KindFiring, Impacted: []string{"shop/service/cart"}, Affected: []string{"shop/ingress/web", "shop/service/pay"}}},
 		{name: "升级", item: item(fired(func(t *aiops.IncidentTransition) {
-			t.Kind, t.Severity, t.PeakRisk = aiops.TransitionSeverityRaised, "critical", 0.96
+			t.Kind, t.Severity, t.PreviousSeverity, t.PeakRisk = aiops.TransitionSeverityRaised, "critical", "high", 0.96
+			t.Serving = &aiops.WorkloadReplicas{Desired: 2}
 		}))},
 		{name: "恢复", item: item(resolved)},
 		{name: "重复提醒", item: template.Item{Alert: open, Kind: alert.KindRepeat}},
@@ -91,8 +109,27 @@ func messageSamples(at time.Time) []sample {
 			t.Problem = &aiops.IncidentProblem{Signal: aiops.SignalAPMLatency, Reason: aiops.ReasonAboveUsual,
 				Usual: &aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: value(480), SameTime: value(240), Days: 7, Earlier: value(230), Since: at.Add(-25 * time.Minute)}}
 		}))},
+		{name: "错误率升高，指得出接口", item: item(failing(&aiops.WorseOperation{Name: "POST /orders", SharePercent: 30, Now: 40, Usual: value(0.2)}))},
+		{name: "又出现了", item: item(again)},
+		{name: "反复出现", item: item(often)},
+		{name: "全集群错误日志", item: item(fired(func(t *aiops.IncidentTransition) {
+			t.SubjectKey, t.RootCause, t.Severity, t.Serving = "_cluster/logs/global", "_cluster/logs/global", "medium", nil
+			t.Problem = &aiops.IncidentProblem{Signal: aiops.SignalLogErrors, Level: &aiops.SignalLevel{Unit: aiops.UsualPer5Min, Now: 1200, Usual: value(90)}, LogServices: []string{"checkout", "cart"}}
+		}))},
+		{name: "内存快到上限", item: item(fired(func(t *aiops.IncidentTransition) {
+			t.Severity = "medium"
+			t.Problem = &aiops.IncidentProblem{Signal: aiops.SignalMemoryFilling, Memory: &aiops.MemoryFilling{Pod: "checkout-7d4b9", Container: "app", Pods: 1, NowBytes: 452 << 20, LimitBytes: 512 << 20,
+				PerHourBytes: 12 << 20, Since: at.Add(-9 * time.Hour), FullFrom: at.Add(5 * time.Hour), FullTo: at.Add(6 * time.Hour)}}
+		}))},
+		{name: "发布完读不到数据", item: item(fired(func(t *aiops.IncidentTransition) {
+			detector(t)
+			t.Kind, t.Severity, t.Detector.Value = aiops.TransitionExpectedOverdue, "critical", 0
+			t.Overdue = &aiops.ExpectedOverdueDetail{Kind: aiops.ExpectedKindRollout, Label: "web", Reason: aiops.OverdueCannotTell}
+		}))},
+		{name: "几件合成一条", item: item(failing(nil)), more: []template.Item{item(resolved), item(unreachable)}},
+		{name: "几件都好了", item: item(resolved), more: []template.Item{item(resolved)}},
 		{name: "备份失败", item: item(fired(func(t *aiops.IncidentTransition) {
-			t.SubjectKey, t.RootCause, t.Members = "shop/job/db-backup", "shop/job/db-backup", []string{"shop/job/db-backup"}
+			t.Serving, t.SubjectKey, t.RootCause, t.Members = nil, "shop/job/db-backup", "shop/job/db-backup", []string{"shop/job/db-backup"}
 			t.Problem = &aiops.IncidentProblem{Signal: aiops.SignalJobFailed, Reason: "BackoffLimitExceeded"}
 		}))},
 		{name: "告警条件", item: item(fired(func(t *aiops.IncidentTransition) {
@@ -120,7 +157,7 @@ func TestMessageSamples(t *testing.T) {
 		}
 		for _, s := range messageSamples(at) {
 			render := func(receiver string) (subject, body string) {
-				m, err := r.Render(receiver, []template.Item{s.item}, at)
+				m, err := r.Render(receiver, append([]template.Item{s.item}, s.more...), at)
 				if s.notice != nil {
 					m, err = r.RenderNotice(receiver, s.notice, at)
 				}

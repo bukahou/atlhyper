@@ -272,7 +272,7 @@ func TestIncidentAlert_RecoveryBecauseSubjectDeleted(t *testing.T) {
 		t.ReachedIncident, t.SubjectGone = true, true
 	})
 	got, ok := IncidentAlert(gone, database.DefaultNotifyPolicy())
-	if !ok || got.Status != alert.StatusResolved || got.Quiet || !strings.Contains(got.Summary, "对象已删除") {
+	if !ok || got.Status != alert.StatusResolved || got.Quiet || !strings.Contains(got.Summary, "对象已经删掉了") {
 		t.Errorf("对象删除应发恢复通知并写明原因: ok=%v %+v", ok, got)
 	}
 }
@@ -286,7 +286,7 @@ func TestIncidentAlert_ConditionIncident(t *testing.T) {
 	esc := base
 	esc.Kind = aiops.TransitionEscalated
 	a, ok := IncidentAlert(esc, policy)
-	if !ok || a.Summary != "告警条件「下单错误率」过线：现在 8.2%，高于 5.0%，已持续 5 分钟" {
+	if !ok || a.Summary != "「下单错误率」过线：现在 8.2%，高于 5.0%，已持续 5 分钟" {
 		t.Errorf("过线：%v %q", ok, a.Summary)
 	}
 	rec := base
@@ -296,7 +296,7 @@ func TestIncidentAlert_ConditionIncident(t *testing.T) {
 	}
 	back := base
 	back.Kind = aiops.TransitionRecoveryStarted
-	if a, ok := IncidentAlert(back, policy); !ok || a.Summary != "告警条件「下单错误率」回到线内，进入恢复观察" {
+	if a, ok := IncidentAlert(back, policy); !ok || a.Summary != "「下单错误率」回到线内了，一共坏了 不到 1 分钟" {
 		t.Errorf("回到线内：%v %q", ok, a.Summary)
 	}
 }
@@ -312,7 +312,7 @@ func TestIncidentAlert_DetectorIncident(t *testing.T) {
 	esc := base
 	esc.Kind = aiops.TransitionEscalated
 	a, ok := IncidentAlert(esc, policy)
-	if !ok || a.Title != "shop.example.com 从外面打不开" || a.Summary != "shop.example.com 从外面连续 4 次探测失败" {
+	if !ok || a.Title != "shop.example.com 从外面打不开" || a.Summary != "shop.example.com 从外面打不开，连着 4 次了" {
 		t.Errorf("过线：%v %q %q", ok, a.Title, a.Summary)
 	}
 	if a.Details[alert.DetailProbeHost] != "shop.example.com" || a.Details[alert.DetailProbeCheck] != alert.ProbeCheckUnreachable || a.Details[alert.DetailProbeFailures] != "4" {
@@ -329,7 +329,7 @@ func TestIncidentAlert_DetectorIncident(t *testing.T) {
 	back := base
 	back.Kind = aiops.TransitionRecoveryStarted
 	a, ok = IncidentAlert(back, policy)
-	if !ok || a.Summary != "shop.example.com 从外面打得开了，进入恢复观察" || a.Details[alert.DetailProbeFailures] != "" {
+	if !ok || a.Summary != "shop.example.com 从外面打得开了，一共坏了 不到 1 分钟" || a.Details[alert.DetailProbeFailures] != "" {
 		t.Errorf("回到线内：%v %q %v", ok, a.Summary, a.Details)
 	}
 
@@ -386,7 +386,7 @@ func TestIncidentAlert_MemoryKill(t *testing.T) {
 	}
 	noLimit := kill
 	noLimit.Limit, noLimit.Back, noLimit.Pods = "", false, 3
-	if got := noLimit.WordsIn(wording.Of(wording.Chinese)); !strings.Contains(got, "没设内存上限，节点的内存不够了") || !strings.Contains(got, "一共 3 个 Pod；还没都起来") {
+	if got := noLimit.WordsIn(wording.Of(wording.Chinese)); !strings.Contains(got, "节点的内存不够，容器 checkout（没设上限）") || !strings.Contains(got, "一共 3 个 Pod；还没都起来") {
 		t.Errorf("没设上限的写成了 %s", got)
 	}
 }

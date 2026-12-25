@@ -112,10 +112,10 @@ type ExpectedInterruptions interface {
 
 // ExpectedCauseText 原来算哪一种计划内：正在发布 checkout / 维护时段「每周重启路由器」 / 节点 node-3 先封锁再下线
 func ExpectedCauseText(kind, label string) string {
-	return expectedCauseIn(wording.Of(wording.Default), kind, label)
+	return expectedCause(wording.Of(wording.Default), kind, label)
 }
 
-func expectedCauseIn(c *wording.Copy, kind, label string) string {
+func expectedCause(c *wording.Copy, kind, label string) string {
 	cause, ok := c.Words.OverdueCause[kind]
 	if !ok {
 		cause = c.Words.OverdueCause[ExpectedKindRollout]
@@ -125,19 +125,20 @@ func expectedCauseIn(c *wording.Copy, kind, label string) string {
 
 // ExpectedOverdueText 转成正常故障的一句（给模型的时间线）
 func ExpectedOverdueText(d ExpectedOverdueDetail) string {
-	return ExpectedOverdueTextIn(wording.Of(wording.Default), d)
+	c := wording.Of(wording.Default)
+	return wording.Fill(c.Summary.OverdueWhy, "sentence", ExpectedOverdueWhyIn(c, d))
 }
 
-// ExpectedOverdueTextIn 同 ExpectedOverdueText，用一种语言写（通知正文）
-func ExpectedOverdueTextIn(c *wording.Copy, d ExpectedOverdueDetail) string {
-	t := &c.Summary
-	head := t.OverdueNotBack
-	if d.Reason == OverdueOtherSignal || d.Reason == OverdueNotCovered {
-		head = t.OverdueOther
+// ExpectedOverdueWhyIn 原来算哪一种计划内、为什么现在算故障：「维护时段「升级」结束了还没好」
+func ExpectedOverdueWhyIn(c *wording.Copy, d ExpectedOverdueDetail) string {
+	planned, known := c.Now.Planned[d.Kind]
+	if !known {
+		planned = c.Now.Planned[ExpectedKindRollout]
 	}
-	cause, why := expectedCauseIn(c, d.Kind, d.Label), c.Words.OverdueReasons[d.Reason]
-	if why == "" {
-		return wording.Fill(t.OverdueNoWhy, "head", head, "cause", cause)
+	cause := wording.Fill(planned, "label", d.Label)
+	why, ok := c.Words.OverdueReasons[d.Reason]
+	if !ok {
+		return cause
 	}
-	return wording.Fill(t.OverdueWhy, "head", head, "cause", cause, "why", why)
+	return wording.Fill(why, "cause", cause)
 }

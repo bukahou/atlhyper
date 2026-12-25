@@ -49,6 +49,8 @@ func SignalOf(metric string) string {
 		return aiops.SignalWorkloadUnavailable
 	case metric == "critical_event":
 		return aiops.SignalK8sEvent
+	case metric == aiops.MetricAPMRequests:
+		return aiops.SignalRequestVolume
 	case metric == "restart_count" || metric == "max_container_restarts":
 		return aiops.SignalRestarts
 	case metric == "not_ready_containers" || metric == "is_running":
@@ -253,5 +255,13 @@ func BuildHeadline(evidence []aiops.IncidentEvidence, totalMembers int) *aiops.I
 		}
 	}
 	top := evidence[0]
+	if top.Signal == aiops.SignalK8sEvent { // 容器自己的原因（拉不到镜像、起来就退出）比事件的名字（Failed、BackOff）说得清楚
+		for _, e := range evidence {
+			if e.Signal == aiops.SignalContainerCrash && e.Reason != "NotReady" {
+				top = e
+				break
+			}
+		}
+	}
 	return &aiops.IncidentHeadline{Signal: top.Signal, Reason: top.Reason, AffectedMembers: top.AffectedMembers, TotalMembers: totalMembers}
 }

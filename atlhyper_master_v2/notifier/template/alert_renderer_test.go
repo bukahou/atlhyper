@@ -16,7 +16,7 @@ func incidentItem(kind alert.Kind) Item {
 	return Item{Kind: kind, Alert: alert.Alert{
 		Fingerprint: "incident:inc-123", Source: alert.SourceIncident, ClusterID: "prod",
 		Severity: alert.SeverityHigh, Status: alert.StatusFiring, Kind: alert.KindFiring,
-		Title: "shop/deployment/api 风险异常", Summary: "风险持续偏高，已升级为事件",
+		Title: "shop/deployment/api 风险异常", Summary: "容器反复被终止，现在接不了请求",
 		Labels: map[string]string{alert.LabelNamespace: "shop", alert.LabelSubject: "shop/deployment/api", alert.LabelSubjectType: "deployment"},
 		Details: map[string]string{
 			alert.DetailIncidentID: "inc-123", alert.DetailRootCause: "shop/pod/api-7d9f", alert.DetailMemberCount: "3",
@@ -59,15 +59,15 @@ func TestRender_SingleSlack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if msg.Subject != "[prod] 高 · Deployment shop/api · 风险持续偏高，已升级为事件" {
+	if msg.Subject != "[prod] 高 · Deployment shop/api · 容器反复被终止，现在接不了请求" {
 		t.Errorf("标题应为「[集群] 严重度 · 类型 命名空间/名字 · 摘要」（与页面同一种说法），实际 %q", msg.Subject)
 	}
 	if msg.Format != "markdown" {
 		t.Errorf("Slack 消息格式应为 markdown，实际 %q", msg.Format)
 	}
 	assertContains(t, msg.Body,
-		"*变化:* 触发", "*主体:* Deployment shop/api", "*根因实体:* Pod shop/api-7d9f", "*成员数:* 3",
-		"*峰值风险:* 72", "*持续时间:* 1 小时 5 分钟", "*复发次数:* 2",
+		"*变化:* 触发", "*主体:* Deployment shop/api", "*根因实体:* Pod shop/api-7d9f",
+		"*持续时间:* 1 小时 5 分钟", "*复发次数:* 2",
 		"<https://atlhyper.example.com/incidents/inc-123|查看事件详情>")
 }
 
@@ -79,7 +79,7 @@ func TestRender_SingleEmail(t *testing.T) {
 	if msg.Format != "text" {
 		t.Errorf("邮件格式应为 text，实际 %q", msg.Format)
 	}
-	assertContains(t, msg.Body, "变化: 升级", "主体: Deployment shop/api", "峰值风险: 72",
+	assertContains(t, msg.Body, "变化: 升级", "主体: Deployment shop/api",
 		"事件详情: https://atlhyper.example.com/incidents/inc-123")
 	if strings.Contains(msg.Body, "*") || strings.Contains(msg.Body, "<https") {
 		t.Errorf("邮件正文不应带 Slack 标记：\n%s", msg.Body)
@@ -172,8 +172,8 @@ func TestRender_Group(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if msg.Subject != "[prod] 3 条通知（最高严重）" {
-			t.Errorf("%s：分组标题应为「[集群] N 条通知（最高严重度）」，实际 %q", receiverType, msg.Subject)
+		if msg.Subject != "[prod] 严重 · StatefulSet shop/db 风险异常，另有 2 件" {
+			t.Errorf("%s：分组标题应写最重的那一件与另有几件，实际 %q", receiverType, msg.Subject)
 		}
 		assertContains(t, msg.Body, "Deployment shop/api", "StatefulSet shop/db", "Agent 离线", "触发", "恢复", "1 小时")
 	}
@@ -207,7 +207,7 @@ func TestRender_LargeGroupIsTruncated(t *testing.T) {
 	if len([]rune(msg.Body)) > slackBodyLimit {
 		t.Errorf("Slack 正文超过上限：%d 个字符", len([]rune(msg.Body)))
 	}
-	assertContains(t, msg.Subject, "60 条通知")
+	assertContains(t, msg.Subject, "另有 59 件")
 	assertContains(t, msg.Body, "另有 40 条")
 }
 
@@ -218,25 +218,6 @@ func TestRender_UnsupportedReceiverTypeAndEmptyItems(t *testing.T) {
 	}
 	if _, err := renderer.Render("slack", nil, renderNow); err == nil {
 		t.Error("没有告警时应报错")
-	}
-}
-
-func TestFormatDuration(t *testing.T) {
-	cases := []struct {
-		d    time.Duration
-		want string
-	}{
-		{20 * time.Second, "不到 1 分钟"},
-		{5 * time.Minute, "5 分钟"},
-		{65 * time.Minute, "1 小时 5 分钟"},
-		{2 * time.Hour, "2 小时"},
-		{49*time.Hour + 30*time.Minute, "2 天 1 小时"},
-		{-time.Minute, "不到 1 分钟"},
-	}
-	for _, c := range cases {
-		if got := formatDuration(zh, c.d); got != c.want {
-			t.Errorf("formatDuration(%v) = %q，期望 %q", c.d, got, c.want)
-		}
 	}
 }
 
@@ -282,7 +263,7 @@ func TestRender_LinkedRoot(t *testing.T) {
 	} {
 		item := incidentItem(alert.KindFiring)
 		item.Alert.Details[alert.DetailLinkedRoot] = "shop/deployment/ledger"
-		if head := itemHead(wording.Of(lang), &item.Alert); !strings.HasSuffix(head, " · "+want) {
+		if head := itemHead(wording.Of(lang), &item, renderNow); !strings.HasSuffix(head, " · "+want) {
 			t.Errorf("%s：%s", lang, head)
 		}
 	}

@@ -9,7 +9,7 @@ import (
 	"AtlHyper/model_v3/slo"
 )
 
-// 四个服务的请求同一刻只剩两成：入口数到的没少才是采样改了；入口也少了、入口多失败了、没有入口可对的，照旧一个个报
+// 四个服务的请求同一刻只剩两成：入口数到的没少才是采样改了；入口也少了、入口多失败了的，照旧一个个报；没有入口可对的照旧一个个判，另外标出分不清（通知合成一条）
 func TestSampling_OnlyWhenTheEntryDisagrees(t *testing.T) {
 	const all = "map[cart:[2] front:[2] orders:[2] stock:[2]]"
 	for _, tc := range []struct {
@@ -19,11 +19,12 @@ func TestSampling_OnlyWhenTheEntryDisagrees(t *testing.T) {
 		share        float64
 		want         string
 		sampled      bool
+		unsure       bool
 	}{
 		{name: "入口照常", entry: 3, share: 0.2, want: "map[]", sampled: true},
 		{name: "入口也少了", entry: 0.6, share: 0.2, want: all},
 		{name: "请求在入口就失败了", entry: 3, fails: 80, share: 0.2, want: all},
-		{name: "没有入口的数可对", noEntry: true, share: 0.2, want: all},
+		{name: "没有入口的数可对", noEntry: true, share: 0.2, want: all, sampled: true, unsure: true},
 		{name: "一个请求都没有：不是采样", entry: 3, share: 0, want: "map[]"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -44,9 +45,9 @@ func TestSampling_OnlyWhenTheEntryDisagrees(t *testing.T) {
 			if tc.share > 0 {
 				want(t, tc.name, got, tc.want)
 			}
-			share, _, on := w.tracker.TracesKept("east")
-			if on != tc.sampled || on && (share < 0.15 || share > 0.3) {
-				t.Errorf("只剩几成：得 %.2f %v", share, on)
+			kept, on := w.tracker.TracesKept("east")
+			if on != tc.sampled || on && (kept.Share < 0.15 || kept.Share > 0.3 || kept.Unsure != tc.unsure) {
+				t.Errorf("只剩几成：得 %+v %v", kept, on)
 			}
 		})
 	}

@@ -75,7 +75,6 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 	if transition.Expected != nil {
 		return alert.Alert{}, false
 	}
-	peakRisk := riskPercent(transition.PeakRisk)
 	if a, produced, decided := memoryKillAlert(transition, policy); decided {
 		return a, produced
 	}
@@ -84,30 +83,30 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		if transition.ToState != aiops.StateIncident || transition.Overdue == nil {
 			return alert.Alert{}, false
 		}
-		summary := alert.SummaryFacts{Code: alert.SummaryOverdue, Overdue: transition.Overdue,
-			Condition: transition.Condition, Detector: transition.Detector, Problem: transition.Problem}
+		summary := happened(alert.SummaryOverdue, transition)
+		summary.Overdue = transition.Overdue
+		if transition.Overdue.Reason == aiops.OverdueCannotTell && incidentSeverity(transition.Severity).Rank() > alert.SeverityMedium.Rank() {
+			transition.Severity = string(alert.SeverityMedium) // 读不到数据、不知道好没好的，不写成严重
+		}
 		return openingAlert(transition, policy, alert.KindFiring, summary)
 
 	case aiops.TransitionEscalated:
-		if c := transition.Condition; c != nil {
-			return openingAlert(transition, policy, alert.KindFiring, alert.SummaryFacts{Code: alert.SummaryCondition, Condition: c})
+		code := alert.SummaryEscalated
+		if transition.Condition != nil {
+			code = alert.SummaryCondition
+		} else if transition.Detector != nil {
+			code = alert.SummaryDetector
 		}
-		if d := transition.Detector; d != nil {
-			return openingAlert(transition, policy, alert.KindFiring, alert.SummaryFacts{Code: alert.SummaryDetector, Detector: d})
-		}
-		return openingAlert(transition, policy, alert.KindFiring, alert.SummaryFacts{Code: alert.SummaryEscalated,
-			Problem: transition.Problem, PeakRisk: &peakRisk, MemoryKill: transition.MemoryKill, At: transition.At})
+		return openingAlert(transition, policy, alert.KindFiring, happened(code, transition))
 
 	case aiops.TransitionSeverityRaised:
 		if transition.ToState != aiops.StateIncident {
 			return alert.Alert{}, false
 		}
-		if kill := transition.MemoryKill; kill != nil { // 「内存快到上限」之后真的到了：写明是被终止了
-			return openingAlert(transition, policy, alert.KindEscalated, alert.SummaryFacts{Code: alert.SummaryMemoryKill, MemoryKill: kill})
-		}
-		raised := alert.SummaryFacts{Code: alert.SummarySeverityRaised, Severity: incidentSeverity(transition.Severity)}
-		if !severityBased(transition) {
-			raised.PeakRisk = &peakRisk
+		raised := happened(alert.SummarySeverityRaised, transition)
+		raised.Severity = incidentSeverity(transition.Severity)
+		if from, known := alert.ParseSeverity(transition.PreviousSeverity); known {
+			raised.From = from
 		}
 		return openingAlert(transition, policy, alert.KindEscalated, raised)
 
@@ -116,15 +115,17 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 			return alert.Alert{}, false // 条件（含自带条件）事件复发后紧接着升级，由升级那条通知（不重复发两条）
 		}
 		if transition.ReachedIncident {
-			return openingAlert(transition, policy, alert.KindRecurred,
-				alert.SummaryFacts{Code: alert.SummaryRecurred, Count: transition.Recurrence})
+			again := happened(alert.SummaryRecurred, transition)
+			again.Count = transition.Recurrence
+			return openingAlert(transition, policy, alert.KindRecurred, again)
 		}
 		threshold := policy.WarningFlapThreshold
 		if threshold <= 0 || transition.Occurrences24h < threshold {
 			return alert.Alert{}, false
 		}
-		return openingAlert(transition, policy, alert.KindFlapping,
-			alert.SummaryFacts{Code: alert.SummaryFlapping, Count: transition.Occurrences24h})
+		often := happened(alert.SummaryFlapping, transition)
+		often.Count = transition.Occurrences24h
+		return openingAlert(transition, policy, alert.KindFlapping, often)
 
 	case aiops.TransitionRecoveryStarted:
 		if !transition.ReachedIncident {
@@ -164,6 +165,12 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 	default:
 		return alert.Alert{}, false
 	}
+}
+
+// happened 出了什么事、现在怎样：各种「坏了」的变化共用
+func happened(code alert.SummaryCode, t aiops.IncidentTransition) alert.SummaryFacts {
+	return alert.SummaryFacts{Code: code, At: t.At, Problem: t.Problem, MemoryKill: t.MemoryKill, Condition: t.Condition, Detector: t.Detector,
+		Serving: t.Serving, Behind: t.Behind}
 }
 
 // openingAlert 一条「在持续」的告警；事件告警被策略关掉时不产生

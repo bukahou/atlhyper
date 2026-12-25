@@ -47,6 +47,10 @@ const (
 	UsualPercent   UsualUnit = "percent"    // 错误率，百分数
 	UsualPerMinute UsualUnit = "per_minute" // 每分钟请求数
 	UsualPer5Min   UsualUnit = "per_5m"     // 每 5 分钟的错误日志条数
+	// 下面几种只在通知里写现在的数（SignalLevel），「持续变差」不用
+	UsualP99Ms     UsualUnit = "p99_ms"     // P99，毫秒
+	UsualAverageMs UsualUnit = "avg_ms"     // 平均耗时，毫秒
+	UsualPerSecond UsualUnit = "per_second" // 每秒请求数
 )
 
 // WorseThanUsual 「比平时差」的几个数：现在多少、平时多少、从什么时候开始。页面、通知、调查都从这里取，不从文字里读
@@ -101,12 +105,14 @@ func ParseWorseThanUsual(stored string) *WorseThanUsual {
 	return u
 }
 
+func (u *WorseThanUsual) number(v float64) string { return u.Unit.number(v) }
+
 // number 一个数写成几位：零与不小于 10 的写整数，错误率不到 1% 写两位，其余写一位
-func (u *WorseThanUsual) number(v float64) string {
+func (unit UsualUnit) number(v float64) string {
 	digits := 0
 	switch size := math.Abs(v); {
 	case size == 0:
-	case size < 1 && u.Unit == UsualPercent:
+	case size < 1 && (unit == UsualPercent || unit == UsualPerSecond):
 		digits = 2
 	case size < 10:
 		digits = 1
@@ -132,6 +138,13 @@ func (u *WorseThanUsual) WordsIn(c *wording.Copy) string {
 	if u.Accepted != nil {
 		return wording.Fill(t.WorseThan, "now", now, "usual", wording.Fill(t.WorseAccepted, "v", amount(*u.Accepted)))
 	}
+	return wording.Fill(t.WorseThan, "now", now, "usual", u.usualWords(c))
+}
+
+// usualWords 平时多少：前几天这个时候的、变差之前几小时的
+func (u *WorseThanUsual) usualWords(c *wording.Copy) string {
+	t, unit := &c.Summary, string(u.Unit)
+	amount := func(v float64) string { return wording.Fill(t.WorseAmount[unit], "v", u.number(v)) }
 	var usual []string
 	if u.SameTime != nil {
 		extreme := t.WorseHighest
@@ -143,7 +156,7 @@ func (u *WorseThanUsual) WordsIn(c *wording.Copy) string {
 	if u.Earlier != nil {
 		usual = append(usual, wording.Fill(t.WorseEarlier, "v", amount(*u.Earlier)))
 	}
-	return wording.Fill(t.WorseThan, "now", now, "usual", strings.Join(usual, t.WorseSep))
+	return strings.Join(usual, t.WorseSep)
 }
 
 // LevelIn 只说现在多少：「P95 480 毫秒」；不知道时只说是哪一项
@@ -153,11 +166,6 @@ func (u *WorseThanUsual) LevelIn(c *wording.Copy) string {
 		return t.WorseItem[unit]
 	}
 	return wording.Fill(t.WorseNow[unit], "v", u.number(*u.Now))
-}
-
-// LastingWordsIn 几个数，与到 at 为止有多久了；numbersAt 非零时写明几个数是那时候的
-func (u *WorseThanUsual) LastingWordsIn(c *wording.Copy, at, numbersAt time.Time) string {
-	return wording.Fill(c.Summary.WorseLasting, "worse", AsOfThen(c, u.WordsIn(c), numbersAt), "span", spanWords(c, at.Sub(u.Since)))
 }
 
 // AsOfThen 一句话后面写明说的是什么时候的情况；numbersAt 为零值时原样

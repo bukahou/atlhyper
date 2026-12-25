@@ -130,7 +130,7 @@ func (r *AlertRenderer) Render(receiverType string, items []Item, now time.Time)
 	escape, format := outgoingText(receiverType)
 
 	c := wording.Of(r.language())
-	view := messageView{Title: escape(messageTitle(c, items)), LinkLabel: c.Message.LinkLabel, LinkText: c.Message.LinkText}
+	view := messageView{Title: escape(messageTitle(c, items, now)), LinkLabel: c.Message.LinkLabel, LinkText: c.Message.LinkText}
 	listed := items
 	if len(listed) > groupItemLimit {
 		view.Omitted = wording.Fill(c.Message.Omitted, "n", len(listed)-groupItemLimit)
@@ -163,28 +163,56 @@ func (r *AlertRenderer) RenderTest(receiverName string, now time.Time) *channel.
 	}
 }
 
-// messageTitle 单条：[集群] 严重度 · 主体 · 一句话摘要；分组：[集群] N 条通知（最高严重度）
-func messageTitle(c *wording.Copy, items []Item) string {
-	first := items[0].Alert
+// messageTitle 单条：[集群] 严重度 · 主体 · 一句话摘要。几条合成一条的，手机通知栏里只有这一句：写最重的那一件是什么事，与另有几件
+func messageTitle(c *wording.Copy, items []Item, now time.Time) string {
+	cluster := items[0].Alert.ClusterID
 	if len(items) == 1 {
-		return fmt.Sprintf("[%s] %s", first.ClusterID, itemHead(c, &first))
+		return fmt.Sprintf("[%s] %s", cluster, itemHead(c, &items[0], now))
 	}
-	highest := first.Severity
-	for _, item := range items[1:] {
-		highest = alert.MaxSeverity(highest, item.Alert.Severity)
+	lead, allRecovered := &items[0], true
+	for i := range items {
+		item := &items[i]
+		good, leadGood := item.recovers(), lead.recovers()
+		allRecovered = allRecovered && good
+		if leadGood && !good || leadGood == good && item.Alert.Severity.Rank() > lead.Alert.Severity.Rank() {
+			lead = item
+		}
 	}
-	return wording.Fill(c.Message.GroupTitle, "cluster", first.ClusterID, "n", len(items), "severity", severityText(c, highest))
+	first := headLabel(c, lead) + " · " + lead.Alert.TitleText(c)
+	sentence := c.Message.GroupTitle
+	if allRecovered {
+		sentence = c.Message.RecoveredTitle
+	}
+	return wording.Fill(sentence, "cluster", cluster, "first", first, "n", len(items)-1)
 }
 
-// itemHead 严重度 · 主体 · 摘要（· 归在哪个源头下）。主体写成「类型 命名空间/名字」（aiops.DescribeEntityIn，与页面同一种说法；
-// 不是实体键的如域名原样）；没有主体的告警（如心跳）用告警标题占位
-func itemHead(c *wording.Copy, a *alert.Alert) string {
+// recovers 这一条说的是不是好了
+func (i *Item) recovers() bool {
+	return i.Kind == alert.KindResolved && i.Alert.SummaryFacts.Recovers()
+}
+
+// headLabel 开头写什么：好了的写「好了」，其余写严重度
+func headLabel(c *wording.Copy, item *Item) string {
+	if item.recovers() {
+		return c.Message.Recovered
+	}
+	return severityText(c, item.Alert.Severity)
+}
+
+// itemHead 严重度（或「好了」）· 主体 · 摘要（· 归在哪个源头下）。主体写成「类型 命名空间/名字」（aiops.DescribeEntityIn，
+// 与页面同一种说法；不是实体键的如域名原样）；没有主体的告警（如心跳）用告警标题占位
+func itemHead(c *wording.Copy, item *Item, now time.Time) string {
+	a := &item.Alert
 	subject := aiops.DescribeEntityIn(c, a.Label(alert.LabelSubject))
 	if subject == "" {
 		subject = a.TitleText(c)
 	}
-	parts := []string{severityText(c, a.Severity), subject}
-	for _, part := range []string{a.SummaryText(c), linkedRootText(c, a)} {
+	summary := a.SummaryText(c)
+	if item.Kind == alert.KindRepeat && a.SummaryFacts != nil {
+		summary = a.SummaryFacts.StillBad(c, c.Duration(alertDuration(a, now)))
+	}
+	parts := []string{headLabel(c, item), subject}
+	for _, part := range []string{summary, linkedRootText(c, a)} {
 		if part != "" {
 			parts = append(parts, part)
 		}
@@ -196,7 +224,7 @@ func (r *AlertRenderer) itemView(c *wording.Copy, item Item, now time.Time, esca
 	a, label := &item.Alert, &c.Message.Labels
 	kind := fieldView{label.Kind, itemKindText(c, &item)}
 	fields := []fieldView{kind}
-	brief := []fieldView{kind} // 分组消息里每条只占一行：变化、根因、峰值风险、持续时间；源头恢复时还有影响对象
+	brief := []fieldView{kind} // 分组消息里每条只占一行：变化、根因、持续时间；源头恢复时还有影响对象
 	add := func(label, value string) {
 		if value != "" {
 			fields = append(fields, fieldView{label, escape(value)})
@@ -210,10 +238,12 @@ func (r *AlertRenderer) itemView(c *wording.Copy, item Item, now time.Time, esca
 	}
 	// 主体、根因实体、影响范围与标题同一种说法（aiops.DescribeEntityIn；不是实体键的如域名原样）
 	add(label.Subject, aiops.DescribeEntityIn(c, a.Label(alert.LabelSubject)))
-	addBrief(label.RootCause, aiops.DescribeEntityIn(c, a.Detail(alert.DetailRootCause)))
-	add(label.Members, a.Detail(alert.DetailMemberCount))
-	addBrief(label.PeakRisk, a.Detail(alert.DetailPeakRisk))
-	addBrief(label.Duration, formatDuration(c, alertDuration(a, now)))
+	if cause := a.Detail(alert.DetailRootCause); cause != a.Label(alert.LabelSubject) {
+		addBrief(label.RootCause, aiops.DescribeEntityIn(c, cause))
+	}
+	add(label.More, a.SummaryFacts.More(c))
+	add(label.UsualFrom, a.SummaryFacts.UsualFrom(c))
+	addBrief(label.Duration, c.Duration(alertDuration(a, now)))
 	if recurrence := a.Detail(alert.DetailRecurrence); recurrence != "0" {
 		add(label.Recurrence, recurrence)
 	}
@@ -246,7 +276,7 @@ func (r *AlertRenderer) itemView(c *wording.Copy, item Item, now time.Time, esca
 		briefTexts[i] = field.Label + ": " + field.Value
 	}
 	return itemView{
-		Head:   escape(itemHead(c, a)),
+		Head:   escape(itemHead(c, &item, now)),
 		Fields: fields,
 		Brief:  strings.Join(briefTexts, " · "),
 		Link:   r.incidentLink(a),
@@ -294,36 +324,6 @@ func severityText(c *wording.Copy, severity alert.Severity) string {
 	return string(severity)
 }
 
-// formatDuration 把时长写成「2 天 1 小时」「1 小时 5 分钟」「5 分钟」；最多两段
-func formatDuration(c *wording.Copy, d time.Duration) string {
-	m := &c.Message
-	if d < time.Minute {
-		return m.UnderMinute
-	}
-	days, hours, minutes := int(d/(24*time.Hour)), int(d/time.Hour)%24, int(d/time.Minute)%60
-	type part struct {
-		n           int
-		alone, then string // 只有这一段时、还有别的段时的写法
-	}
-	var parts []part
-	if days > 0 {
-		parts = append(parts, part{days, m.Day, m.DayThen})
-	}
-	if hours > 0 {
-		parts = append(parts, part{hours, m.Hour, m.HourThen})
-	}
-	if minutes > 0 && days == 0 {
-		parts = append(parts, part{minutes, m.Minute, m.MinuteThen})
-	}
-	texts := make([]string, len(parts))
-	for i, p := range parts {
-		if texts[i] = wording.Fill(p.then, "n", p.n); len(parts) == 1 {
-			texts[i] = wording.Fill(p.alone, "n", p.n)
-		}
-	}
-	return strings.Join(texts, " ")
-}
-
 // truncateRunes 按字符数截断，被截断时以省略号结尾
 func truncateRunes(text string, limit int) string {
 	runes := []rune(text)
@@ -350,20 +350,23 @@ func (r *AlertRenderer) formatStamp(stamp string) string {
 // maxImpactedListed 影响范围里最多列几个对象，其余写「等」
 const maxImpactedListed = 5
 
+// maxOutcomeListed 恢复时写它们各自怎样了，多列几个：各自说过的几起也在里面，不再单独说好了
+const maxOutcomeListed = 12
+
 // impactedText 「N 个对象：a、b、c 等」，每个写成「类型 命名空间/名字」；有被连带、没开事件的对象时接着写
 // 「另有 M 个对象被连带：…」（没有受影响的事件时写「M 个对象被连带：…」）；都没有时为空串（不显示这一行）
 func impactedText(c *wording.Copy, subjects, affected []string) string {
 	m := &c.Message
 	var parts []string
 	if len(subjects) > 0 {
-		parts = append(parts, wording.Fill(m.Impacted, "n", len(subjects), "list", listedSubjects(c, subjects)))
+		parts = append(parts, wording.Fill(m.Impacted, "n", len(subjects), "list", listedSubjects(c, subjects, maxImpactedListed)))
 	}
 	if len(affected) > 0 {
 		sentence := m.Affected
 		if len(subjects) > 0 {
 			sentence = m.AlsoAffected
 		}
-		parts = append(parts, wording.Fill(sentence, "n", len(affected), "list", listedSubjects(c, affected)))
+		parts = append(parts, wording.Fill(sentence, "n", len(affected), "list", listedSubjects(c, affected, maxImpactedListed)))
 	}
 	return strings.Join(parts, c.Words.ClauseSeparator)
 }
@@ -375,7 +378,7 @@ func impactOutcomeText(c *wording.Copy, a *alert.Alert) string {
 	for _, key := range []string{alert.DetailImpactRecovered, alert.DetailImpactClearing, alert.DetailImpactOngoing, alert.DetailImpactUnknown} {
 		if value := a.Detail(key); value != "" {
 			subjects := strings.Split(value, ",")
-			parts = append(parts, wording.Fill(c.Message.Outcomes[key], "n", len(subjects), "list", listedSubjects(c, subjects)))
+			parts = append(parts, wording.Fill(c.Message.Outcomes[key], "n", len(subjects), "list", listedSubjects(c, subjects, maxOutcomeListed)))
 		}
 	}
 	return strings.Join(parts, c.Words.ClauseSeparator)
@@ -392,11 +395,11 @@ func groupTargetsText(c *wording.Copy, a *alert.Alert) string {
 }
 
 // listedSubjects 「a、b、c 等」，每个写成「类型 命名空间/名字」，过多时只列前几个
-func listedSubjects(c *wording.Copy, subjects []string) string {
+func listedSubjects(c *wording.Copy, subjects []string, most int) string {
 	listed := subjects
 	suffix := ""
-	if len(listed) > maxImpactedListed {
-		listed, suffix = listed[:maxImpactedListed], c.Message.ListMore
+	if len(listed) > most {
+		listed, suffix = listed[:most], c.Message.ListMore
 	}
 	names := make([]string, len(listed))
 	for i, subject := range listed {

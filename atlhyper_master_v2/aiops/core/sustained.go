@@ -47,8 +47,8 @@ func (e *engine) observeSustained(clusterID string, snap *cluster.ClusterSnapsho
 	return found
 }
 
-// TracesKept 这个集群的链路只剩平时的几成（采样改了）、从什么时候起；没有这回事时 ok 为假。满足 notifier/source.TraceShareReader
-func (e *engine) TracesKept(clusterID string) (share float64, since time.Time, ok bool) {
+// TracesKept 这个集群的链路只剩平时的几成；没有这回事时 ok 为假。满足 notifier/source.TraceShareReader
+func (e *engine) TracesKept(clusterID string) (aiops.TracesKept, bool) {
 	return e.sustained.TracesKept(clusterID)
 }
 
@@ -65,7 +65,7 @@ func overlaySustained(subjectRisks map[string]*aiops.SubjectRisk, subjects map[s
 		}
 		usual := f.Usual
 		raiseSubject(subjectRisks, key, raised{risk: f.Risk, confirmed: min(f.Risk, sustainedOpensAt), since: f.Since, held: f.Held,
-			signal: aiops.RiskSignal{Metric: f.Kind.Metric(), Score: f.Risk, Detail: f.Detail, ModelDetail: f.ModelDetail, Reason: f.Reason, Usual: &usual}})
+			signal: aiops.RiskSignal{Metric: f.Kind.Metric(), Score: f.Risk, Detail: f.Detail, ModelDetail: f.ModelDetail, Reason: f.Reason, Usual: &usual, OwnFault: f.OwnFault}})
 	}
 }
 

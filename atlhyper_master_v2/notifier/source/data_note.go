@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
@@ -29,7 +30,7 @@ type ClockReader interface {
 
 // TraceShareReader 各集群的链路只剩平时的几成（aiops 引擎满足）；没有这回事时 ok 为假
 type TraceShareReader interface {
-	TracesKept(clusterID string) (share float64, since time.Time, ok bool)
+	TracesKept(clusterID string) (kept aiops.TracesKept, ok bool)
 }
 
 // AlertLookup 读一条告警现在的样子；没有时为 (nil, nil)
@@ -117,9 +118,13 @@ func (s *DataNoteSource) notesOf(clusterID string, now time.Time) (notes []dataN
 		}
 	}
 	if s.traces != nil {
-		share, since, on := s.traces.TracesKept(clusterID)
-		notes = append(notes, dataNote{on, since, noteAlert(clusterID, alert.SamplingFingerprint(clusterID), alert.SignalTracesSampled,
-			alert.SummaryFacts{Code: alert.SummaryTracesSampled, Count: max(int(math.Round(100*share)), 1)})})
+		kept, on := s.traces.TracesKept(clusterID)
+		code, signal := alert.SummaryTracesSampled, alert.SignalTracesSampled
+		if kept.Unsure {
+			code, signal = alert.SummaryRequestsFewer, alert.SignalRequestsFewer
+		}
+		notes = append(notes, dataNote{on, kept.Since, noteAlert(clusterID, alert.SamplingFingerprint(clusterID), signal,
+			alert.SummaryFacts{Code: code, Count: max(int(math.Round(100*kept.Share)), 1)})})
 	}
 	return notes
 }
@@ -145,6 +150,11 @@ func (s *DataNoteSource) check() {
 			case firing && !note.on:
 				a := note.alert
 				a.StartsAt, a.Status, a.Kind, a.EndsAt, a.Quiet = last.StartsAt, alert.StatusResolved, alert.KindResolved, &now, true
+				if facts := alert.ParseSummaryFacts(last.SummaryFacts); facts != nil && facts.Code == alert.SummaryRequestsFewer { // 可能是真的断过：好了也说一声
+					a.Quiet, a.Details[alert.DetailProblemSignal], a.Details[alert.DetailOnce] = false, alert.SignalRequestsFewer, alert.SignalRequestsFewer
+					a = a.Named()
+					a.Say(alert.SummaryFacts{Code: alert.SummaryRequestsBack})
+				}
 				submitAlert(s.submitter, a)
 			case !firing && note.on && now.Sub(note.since) >= noteSteady && (last == nil || now.Sub(last.StartsAt) >= noteAgainAfter) && (s.config.Enabled == nil || s.config.Enabled()):
 				note.alert.StartsAt = now

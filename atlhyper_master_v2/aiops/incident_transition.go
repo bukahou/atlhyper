@@ -99,6 +99,10 @@ type IncidentTransition struct {
 	ClearedAt time.Time
 	// MemoryKill 主体里有容器内存撑满被终止：是哪一次（建事件、复发、升档、升级时由引擎补上）；没有为 nil
 	MemoryKill *MemoryKill `json:",omitempty"`
+	// Serving 主体是工作负载：这一刻要几个副本、能用的几个（建事件、复发、升档、升级时由引擎补上）；别的主体、没采到为 nil
+	Serving *WorkloadReplicas `json:",omitempty"`
+	// Behind 从外面打不开的入口：背后哪个工作负载一个能接请求的副本都没有（引擎补上）；没有这样的、看不出来为 nil
+	Behind *EntryBehind `json:",omitempty"`
 	// MemoryEnd 进入恢复观察：主体说过「内存快到上限」的，是怎么结束的（引擎补上）；别的为 nil
 	MemoryEnd *MemoryEnd `json:",omitempty"`
 	// Expected 这起事件现在是计划内的中断：不通知、不自动调查、不写复盘。建事件时由开的一方带上，之后的变化由引擎补上；不是（含转过的）为 nil
@@ -146,6 +150,12 @@ type IncidentProblem struct {
 	NoPods *NoPods `json:",omitempty"`
 	// Memory 快到上限的内存；别的问题为 nil
 	Memory *MemoryFilling `json:",omitempty"`
+	// Level 主证据现在的数与平时的数；写不出数、或已经写在上面几项里的为 nil
+	Level *SignalLevel `json:",omitempty"`
+	// LogServices 集群错误日志主要来自哪几个服务（条数从多到少，最多 3 个）；别的问题为 nil
+	LogServices []string `json:",omitempty"`
+	// OwnFault 它调用的服务早就坏着，它后来才自己坏的：归在那一处下面也单独说一声
+	OwnFault bool `json:",omitempty"`
 }
 
 // DetectorTrigger 一项自带检测这一次的判断（通知与时间线用）

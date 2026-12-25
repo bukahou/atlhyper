@@ -56,6 +56,13 @@ func (p *AlertPipeline) route(state *alertState, kind alert.Kind, force bool, cu
 	if !force && !isResolved && kind != alert.KindRepeat && p.alreadyNotified(state, kind, decision.Timing, now) {
 		return
 	}
+	if link, linked := p.inhibitors[state.alert.Fingerprint]; linked && state.announced() && !isResolved && p.brokeOnItsOwn(state, link) && p.linkedTeller(state, link) != "" {
+		return // 自己坏的已经单独说过一次，其余的由源头那一条说
+	}
+	if kind == alert.KindEscalated && !force && state.queued == nil && p.onlyHeavier(state, now) {
+		log.Info("刚说过，这次只是严重度又升了一档，不另发", "fingerprint", state.alert.Fingerprint, "severity", string(state.alert.Severity), "toldAt", state.changeToldAt)
+		return
+	}
 	p.enqueue(state, groupKey{ruleID: decision.RuleID(), clusterID: state.alert.ClusterID}, kind, decision.Timing, now)
 }
 
@@ -77,7 +84,7 @@ func (p *AlertPipeline) updateHold(state *alertState, current *settings, now tim
 		suppressedBy = SuppressedByMaintenanceWindow
 	case p.heldByRoot(state):
 		suppressedBy = SuppressedByRootIncident
-	case p.heldByGroup(state):
+	case p.heldByGroup(state) || p.saidWithOthers(state):
 		suppressedBy = SuppressedByCoGroup
 	case p.coveredByRoot(state):
 		suppressedBy = SuppressedByRootCovered

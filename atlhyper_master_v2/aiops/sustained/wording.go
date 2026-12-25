@@ -31,7 +31,7 @@ func describe(f *Finding) {
 
 // finding 一段写成要报的样子
 func (t *track) finding(kind Kind, e *episode) Finding {
-	f := Finding{Service: t.key, Entity: t.entity, Kind: kind, Since: e.begun(), Held: e.held || e.easing, Risk: riskFloor, Usual: e.last.usual}
+	f := Finding{Service: t.key, Entity: t.entity, Kind: kind, Since: e.begun(), Held: e.held || e.easing, Risk: riskFloor, Usual: e.last.usual, OwnFault: e.ownFault}
 	if len(t.ring) > 0 {
 		f.P99Ms = t.ring[len(t.ring)-1].p99
 	}

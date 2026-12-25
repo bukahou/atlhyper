@@ -57,7 +57,7 @@ func (j *randomJudge) besidesClock() (rest []told) {
 	for _, item := range j.h.told {
 		switch {
 		case j.t.plan.skew.Abs() > time.Minute && strings.Contains(item.title, skewed) && expected(skewed, item.at):
-		case strings.Contains(item.title, "链路数据只剩") && slices.ContainsFunc(j.t.events, func(e *liveEvent) bool { return e.is(calmSampling) && item.at.After(e.from) }) && expected("采样", item.at):
+		case (strings.Contains(item.title, "链路数据只剩") || strings.Contains(item.title, "几个服务的请求一起少了")) && slices.ContainsFunc(j.t.events, func(e *liveEvent) bool { return e.is(calmSampling) && item.at.After(e.from) }) && expected("采样", item.at):
 		default:
 			rest = append(rest, item)
 		}

@@ -35,11 +35,12 @@ type alertState struct {
 	worsenedAt, firstToldAt, changeToldAt time.Time
 
 	// 只在内存里
-	lastAttemptAt time.Time  // 最近一次为它做通知决定的时刻；重复提醒从这里起算
-	settlesAt     time.Time  // 重启后恢复的：这一刻之前不发重复提醒，先等引擎看过还在不在（见 long_gap.go）
-	wantKind      alert.Kind // 等待路由的变化；空 = 没有
-	force         bool       // 这次路由跳过去重（静默 / 抑制解除后按新告警发出）
-	queued        *groupKey  // 它在哪个分组里有待发的内容；nil = 没有
+	toldFacts     *alert.SummaryFacts // 最近一次把变化告诉人时说的内容；重启后不知道
+	lastAttemptAt time.Time           // 最近一次为它做通知决定的时刻；重复提醒从这里起算
+	settlesAt     time.Time           // 重启后恢复的：这一刻之前不发重复提醒，先等引擎看过还在不在（见 long_gap.go）
+	wantKind      alert.Kind          // 等待路由的变化；空 = 没有
+	force         bool                // 这次路由跳过去重（静默 / 抑制解除后按新告警发出）
+	queued        *groupKey           // 它在哪个分组里有待发的内容；nil = 没有
 }
 
 // held 是否被静默或抑制压住

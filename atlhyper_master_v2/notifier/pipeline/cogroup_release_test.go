@@ -23,7 +23,7 @@ func TestCoGroupRelease_OneMessage(t *testing.T) {
 	h.advance(time.Second)
 	h.advance(groupWait)
 	messages := h.wantSent(1)
-	if !strings.Contains(messages[0].subject, "同一次发布的 7 个服务出了问题（shop，提交 abc1234）") {
+	if !strings.Contains(messages[0].subject, "发布 shop（abc1234）之后 7 个服务出了问题") {
 		t.Errorf("同一次发布的标题：%+v", messages[0])
 	}
 	d := h.deliveries(alert.CoGroupFingerprint("inc-1"))
