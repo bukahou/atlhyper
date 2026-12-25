@@ -52,7 +52,20 @@ func TestRandomScenarios(t *testing.T) {
 	if withoutRace.Rerun(t, "TestRandomScenarios") {
 		return
 	}
-	seeds := seedRange(t, cmp.Or(*randomSeeds, randomFixed))
+	results := playSeeds(t, seedRange(t, cmp.Or(*randomSeeds, randomFixed)))
+	if t.Failed() {
+		return
+	}
+	board := randomBoard(results, *randomSeeds == "")
+	if *randomSeeds != "" {
+		t.Log("\n" + board)
+		return
+	}
+	sameAsDetectionGolden(t, board, randomGolden)
+}
+
+// playSeeds 放这几个种子，按给的先后回来
+func playSeeds(t *testing.T, seeds []uint64) []*randomResult {
 	local := time.Local
 	time.Local = time.UTC
 	defer func() { time.Local = local }()
@@ -78,15 +91,7 @@ func TestRandomScenarios(t *testing.T) {
 			})
 		}
 	})
-	if t.Failed() {
-		return
-	}
-	board := randomBoard(results, *randomSeeds == "")
-	if *randomSeeds != "" {
-		t.Log("\n" + board)
-		return
-	}
-	sameAsDetectionGolden(t, board, randomGolden)
+	return results
 }
 
 func seedRange(t *testing.T, text string) (seeds []uint64) {
