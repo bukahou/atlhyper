@@ -25,12 +25,12 @@ func TestGoMemLimit_FollowsLimit(t *testing.T) {
 		name, set, agent, controller string
 	}{
 		{"默认", "", "460MiB", "460MiB"},
-		{"改成 1Gi", "agent.resources.limits.memory=1Gi", "921MiB", "460MiB"},
-		{"带小数", "agent.resources.limits.memory=1.5Gi", "1382MiB", "460MiB"},
-		{"十进制单位", "controller.resources.limits.memory=1000M", "460MiB", "858MiB"},
-		{"只写字节数", "agent.resources.limits.memory=536870912", "460MiB", "460MiB"},
-		{"去掉上限", "agent.resources.limits.memory=null", "", "460MiB"},
-		{"整个去掉", "agent.resources=null", "", "460MiB"},
+		{"改成 1Gi", "station.resources.limits.memory=1Gi", "921MiB", "460MiB"},
+		{"带小数", "station.resources.limits.memory=1.5Gi", "1382MiB", "460MiB"},
+		{"十进制单位", "master.resources.limits.memory=1000M", "460MiB", "858MiB"},
+		{"只写字节数", "station.resources.limits.memory=536870912", "460MiB", "460MiB"},
+		{"去掉上限", "station.resources.limits.memory=null", "", "460MiB"},
+		{"整个去掉", "station.resources=null", "", "460MiB"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := render{set: []string{"secrets.existingSecret=own"}}
@@ -50,7 +50,7 @@ func TestGoMemLimit_FollowsLimit(t *testing.T) {
 
 // 用户自己在 extraEnv 里写了 GOMEMLIMIT：只留他写的那一个，不出现两份
 func TestGoMemLimit_OwnValueWins(t *testing.T) {
-	ms := mustRender(t, render{set: []string{"secrets.existingSecret=own"}, values: "agent:\n  extraEnv:\n    - { name: GOMEMLIMIT, value: 300MiB }\n"})
+	ms := mustRender(t, render{set: []string{"secrets.existingSecret=own"}, values: "station:\n  extraEnv:\n    - { name: GOMEMLIMIT, value: 300MiB }\n"})
 	got, container := goMemLimit(t, ms, "atlhyper-agent")
 	n := 0
 	for _, e := range container.Env {

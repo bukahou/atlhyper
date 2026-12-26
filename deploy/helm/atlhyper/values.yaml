@@ -6,7 +6,7 @@ clusterId: ""
 image:
   registry: ghcr.io
   repository: bukahou/atlhyper
-  # Empty: the appVersion in Chart.yaml. A component can use another tag with <component>.imageTag.
+  # Empty: the appVersion in Chart.yaml. A component can use another tag: master.imageTag, web.imageTag, station.imageTag.
   tag: ""
   pullPolicy: IfNotPresent
 imagePullSecrets: []
@@ -27,12 +27,13 @@ persistence:
   # StorageClass of every volume. Empty: the cluster's default.
   storageClass: ""
 
-# false: install only the controller, the web UI and the Agent. Resources, events, changes and operations work;
+# false: install only the Master, the web UI and the Station without its Collector and ClickHouse. Resources, events, changes and operations work;
 # traces, logs, metrics and SLO need telemetry.
 telemetry:
   enabled: true
 
-controller:
+# The Master: judges, stores incidents, sends notifications, serves the API.
+master:
   imageTag: ""
   # Address users open AtlHyper at, e.g. https://atlhyper.example.com. Used for links in notifications.
   publicURL: ""
@@ -63,10 +64,11 @@ web:
   tolerations: []
   affinity: {}
 
-agent:
+# The Station: receives, stores and queries the telemetry of the cluster, reads its resources, carries out operations.
+station:
   imageTag: ""
   rbac:
-    # true: the Agent can only read. Restart, scale, update image, set resources, delete Pod and cordon are refused by Kubernetes.
+    # true: the Station can only read. Restart, scale, update image, set resources, delete Pod and cordon are refused by Kubernetes.
     readOnly: false
   # Further AGENT_* variables, as a Kubernetes env list.
   extraEnv: []
@@ -78,66 +80,62 @@ agent:
   nodeSelector: {}
   tolerations: []
   affinity: {}
-
-clickhouse:
-  # false: use the ClickHouse at externalEndpoint.
-  enabled: true
-  image: docker.io/clickhouse/clickhouse-server:24.8
-  # host:port of the native protocol (port 9000, without TLS). Used only when enabled is false.
-  # One ClickHouse database holds the data of one cluster: do not share it between clusters.
-  externalEndpoint: ""
-  externalUsername: default
-  # Required with externalEndpoint. Stored in the generated Secret; with secrets.existingSecret put it there as CLICKHOUSE_PASSWORD instead.
-  # Letters and digits only.
-  externalPassword: ""
-  # The Collector creates the database and its tables.
-  database: atlhyper
   # How long traces, logs and metrics are kept. Set once: applied when the tables are created.
   retention: 168h
-  persistence:
-    # Set once: a StatefulSet's volume claim cannot be changed.
-    size: 20Gi
-    existingClaim: ""
-  resources:
-    requests: { cpu: 500m, memory: 2Gi }
-    limits: { cpu: "6", memory: 8Gi }
-  nodeSelector: {}
-  tolerations: []
-  affinity: {}
 
-collector:
-  # The contrib distribution: the ClickHouse exporter is not in the core one.
-  image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
-  scrape:
-    # CPU and memory of Pods and containers, volume usage.
-    kubelet: true
-    # Ingress metrics for SLO, from the Envoy of the Cilium Gateway API. Other gateways are not supported yet: the SLO page then has no ingress data.
-    ciliumEnvoy: false
-    # Packets dropped on each node and why, from Cilium's Hubble (its "drop" metric must be on). Shown with node and ingress incidents.
-    ciliumDrops: false
-  resources:
-    requests: { cpu: 200m, memory: 512Mi }
-    limits: { cpu: "3", memory: 3Gi }
-  nodeSelector: {}
-  tolerations: []
-  affinity: {}
+  collector:
+    # The contrib distribution: the ClickHouse exporter is not in the core one.
+    image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
+    scrape:
+      # CPU and memory of Pods and containers, volume usage.
+      kubelet: true
+      # Ingress metrics for SLO, from the Envoy of the Cilium Gateway API. Other gateways are not supported yet: the SLO page then has no ingress data.
+      ciliumEnvoy: false
+      # Packets dropped on each node and why, from Cilium's Hubble (its "drop" metric must be on). Shown with node and ingress incidents.
+      ciliumDrops: false
+    resources:
+      requests: { cpu: 200m, memory: 512Mi }
+      limits: { cpu: "3", memory: 3Gi }
 
-nodeExporter:
-  # One Pod per node. It listens on port 9100 of the node's internal address, without authentication:
-  # block that port in the firewall when the address can be reached from outside.
-  # false when the cluster already runs node_exporter, then name its Service in existingService.
-  enabled: true
-  image: quay.io/prometheus/node-exporter:v1.8.2
-  # Without a Service (and with enabled: false) node metrics are not collected.
-  existingService:
-    namespace: ""
-    name: ""
-  resources:
-    requests: { cpu: 50m, memory: 32Mi }
-    limits: { cpu: 200m, memory: 128Mi }
+  clickhouse:
+    # false: use the ClickHouse at externalEndpoint.
+    enabled: true
+    image: docker.io/clickhouse/clickhouse-server:24.8
+    # host:port of the native protocol (port 9000, without TLS). Used only when enabled is false.
+    # One ClickHouse database holds the data of one cluster: do not share it between clusters.
+    externalEndpoint: ""
+    externalUsername: default
+    # Required with externalEndpoint. Stored in the generated Secret; with secrets.existingSecret put it there as CLICKHOUSE_PASSWORD instead.
+    # Letters and digits only.
+    externalPassword: ""
+    # The Collector creates the database and its tables.
+    database: atlhyper
+    persistence:
+      # Set once: a StatefulSet's volume claim cannot be changed.
+      size: 20Gi
+      existingClaim: ""
+    resources:
+      requests: { cpu: 500m, memory: 2Gi }
+      limits: { cpu: "6", memory: 8Gi }
+
+# The Agent: one Pod per node, reads what only that node knows.
+agent:
+  nodeExporter:
+    # It listens on port 9100 of the node's internal address, without authentication:
+    # block that port in the firewall when the address can be reached from outside.
+    # false when the cluster already runs node_exporter, then name its Service in existingService.
+    enabled: true
+    image: quay.io/prometheus/node-exporter:v1.8.2
+    # Without a Service (and with enabled: false) node metrics are not collected.
+    existingService:
+      namespace: ""
+      name: ""
+    resources:
+      requests: { cpu: 50m, memory: 32Mi }
+      limits: { cpu: 200m, memory: 128Mi }
 
 networkPolicy:
-  # Only the web UI and the Agent can reach the controller, only this namespace can reach ClickHouse.
+  # Only the web UI and the Station can reach the Master, only this namespace can reach ClickHouse.
   # Takes effect only when the cluster's network plugin enforces NetworkPolicy.
   enabled: true
 

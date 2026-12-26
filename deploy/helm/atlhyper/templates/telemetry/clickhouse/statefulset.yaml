@@ -1,4 +1,4 @@
-{{- if and .Values.telemetry.enabled .Values.clickhouse.enabled }}
+{{- if and .Values.telemetry.enabled .Values.station.clickhouse.enabled }}
 {{- $name := printf "%s-clickhouse" (include "atlhyper.fullname" .) }}
 apiVersion: apps/v1
 kind: StatefulSet
@@ -29,7 +29,7 @@ spec:
         {{- include "atlhyper.volumeOwner" 101 | nindent 8 }}
       containers:
         - name: clickhouse
-          image: {{ .Values.clickhouse.image }}
+          image: {{ .Values.station.clickhouse.image }}
           # 根文件系统不设只读：镜像的启动脚本要把账号写进 /etc/clickhouse-server/users.d
           securityContext:
             allowPrivilegeEscalation: false
@@ -42,7 +42,7 @@ spec:
             - name: CLICKHOUSE_PASSWORD
               {{- include "atlhyper.secretRef" (list . "CLICKHOUSE_PASSWORD") | nindent 14 }}
             - name: CLICKHOUSE_DB
-              value: {{ .Values.clickhouse.database | quote }}
+              value: {{ .Values.station.clickhouse.database | quote }}
           volumeMounts:
             - { name: data, mountPath: /var/lib/clickhouse }
             - { name: config, mountPath: /etc/clickhouse-server/config.d/atlhyper.xml, subPath: server.xml, readOnly: true }
@@ -58,16 +58,16 @@ spec:
           readinessProbe:
             httpGet: { path: /ping, port: http }
             periodSeconds: 5
-          resources: {{- toYaml .Values.clickhouse.resources | nindent 12 }}
+          resources: {{- toYaml .Values.station.clickhouse.resources | nindent 12 }}
       volumes:
         - name: config
           configMap: { name: {{ $name }} }
-        {{- with .Values.clickhouse.persistence.existingClaim }}
+        {{- with .Values.station.clickhouse.persistence.existingClaim }}
         - name: data
           persistentVolumeClaim: { claimName: {{ . }} }
         {{- end }}
-      {{- include "atlhyper.scheduling" .Values.clickhouse | nindent 6 }}
-  {{- if not .Values.clickhouse.persistence.existingClaim }}
+      {{- include "atlhyper.scheduling" .Values.station | nindent 6 }}
+  {{- if not .Values.station.clickhouse.persistence.existingClaim }}
   # 建好之后不能改；卸载时 K8s 不删它建的卷
   volumeClaimTemplates:
     - metadata:
@@ -77,6 +77,6 @@ spec:
         accessModes: [ReadWriteOnce]
         {{- include "atlhyper.storageClass" . | nindent 8 }}
         resources:
-          requests: { storage: {{ .Values.clickhouse.persistence.size }} }
+          requests: { storage: {{ .Values.station.clickhouse.persistence.size }} }
   {{- end }}
 {{- end }}

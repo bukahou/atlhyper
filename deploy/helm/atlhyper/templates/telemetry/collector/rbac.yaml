@@ -23,7 +23,7 @@ rules:
   - apiGroups: [""]
     resources: [services, endpoints, nodes]
     verbs: [get, list, watch]
-  {{- if .Values.collector.scrape.kubelet }}
+  {{- if .Values.station.collector.scrape.kubelet }}
   # 读 kubelet 的统计接口。⛔ 不给 nodes/proxy：那等于能在任何 Pod 里执行命令
   - apiGroups: [""]
     resources: [nodes/stats]

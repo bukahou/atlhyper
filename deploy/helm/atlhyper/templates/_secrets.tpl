@@ -11,7 +11,7 @@
 {{- end }}
 
 {{- define "atlhyper.controllerClaim" -}}
-{{- .Values.controller.persistence.existingClaim | default (printf "%s-controller-data" (include "atlhyper.fullname" .)) -}}
+{{- .Values.master.persistence.existingClaim | default (printf "%s-controller-data" (include "atlhyper.fullname" .)) -}}
 {{- end }}
 
 {{/* Secret 的 data 段。一次渲染里只算一次：第一次安装时是随机生成的，写进 Secret 的与算校验和的要是同一份 */}}
@@ -51,7 +51,7 @@ checksum/secret: {{ include "atlhyper.secretData" . | sha256sum }}
 {{- end -}}
 {{- else -}}
 {{- $claim := include "atlhyper.controllerClaim" . -}}
-{{- $ownClaim := not .Values.controller.persistence.existingClaim -}}
+{{- $ownClaim := not .Values.master.persistence.existingClaim -}}
 {{- $claimFound := lookup "v1" "PersistentVolumeClaim" $ns $claim -}}
 {{- if and .Release.IsUpgrade $ownClaim (not $claimFound) -}}
 {{- /* 第一次安装在建 Secret 之前就失败时，再跑 helm upgrade --install 也算升级，这时没有什么可恢复的 */ -}}
@@ -69,8 +69,8 @@ checksum/secret: {{ include "atlhyper.secretData" . | sha256sum }}
 {{- $_ := set $values "AGENT_MASTER_TOKEN" (printf "atlk_%s" (randAlphaNum 43) | b64enc) -}}
 {{- $_ := set $values "CLICKHOUSE_PASSWORD" (randAlphaNum 32 | b64enc) -}}
 {{- end -}}
-{{- if and .Values.telemetry.enabled (not .Values.clickhouse.enabled) .Values.clickhouse.externalPassword -}}
-{{- $_ := set $values "CLICKHOUSE_PASSWORD" (.Values.clickhouse.externalPassword | b64enc) -}}
+{{- if and .Values.telemetry.enabled (not .Values.station.clickhouse.enabled) .Values.station.clickhouse.externalPassword -}}
+{{- $_ := set $values "CLICKHOUSE_PASSWORD" (.Values.station.clickhouse.externalPassword | b64enc) -}}
 {{- end -}}
 {{- toYaml $values -}}
 {{- end }}

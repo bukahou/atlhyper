@@ -33,6 +33,7 @@ var baseValues = []string{"clusterId=shop", "image.tag=v1.0.0-abc1234"}
 
 // render 一次渲染要的东西
 type render struct {
+	chart              string   // 安装包的目录；空 = chartDir
 	release, namespace string   // 空 = releaseName / releaseNS
 	set                []string // --set 的「键=值」，在 baseValues 之后
 	values             string   // 一份 values 文件的内容；空 = 不带
@@ -57,7 +58,10 @@ func (r render) run(t *testing.T) (string, error) {
 	if r.namespace == "" {
 		r.namespace = releaseNS
 	}
-	args := []string{helmCommand, r.release, chartDir, "--namespace", r.namespace}
+	if r.chart == "" {
+		r.chart = chartDir
+	}
+	args := []string{helmCommand, r.release, r.chart, "--namespace", r.namespace}
 	set := r.set
 	if !r.bare {
 		set = append(append([]string{}, baseValues...), r.set...)

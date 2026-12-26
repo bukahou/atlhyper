@@ -1,4 +1,4 @@
-{{- if and .Values.telemetry.enabled .Values.clickhouse.enabled }}
+{{- if and .Values.telemetry.enabled .Values.station.clickhouse.enabled }}
 apiVersion: v1
 kind: Service
 metadata:

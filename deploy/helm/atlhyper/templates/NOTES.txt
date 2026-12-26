@@ -19,7 +19,7 @@ AtlHyper is being installed as "{{ $name }}" in namespace {{ .Release.Namespace 
 
    kubectl -n {{ .Release.Namespace }} get secret {{ include "atlhyper.secretName" . }} -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
 
-Cluster "{{ .Values.clusterId }}" is registered on first start; its Agent connects by itself.
+Cluster "{{ .Values.clusterId }}" is registered on first start; its Station connects by itself.
 {{ if .Values.telemetry.enabled }}
 Send traces, logs and metrics of your applications with OpenTelemetry to:
 
@@ -27,17 +27,17 @@ Send traces, logs and metrics of your applications with OpenTelemetry to:
    OTEL_EXPORTER_OTLP_ENDPOINT={{ include "atlhyper.otlpEndpoint" . | replace ":4317" ":4318" }}        (HTTP)
 {{- if not (include "atlhyper.nodeExporterService" . | fromYaml) }}
 
-Node metrics are not collected: node_exporter is not installed and nodeExporter.existingService is empty.
+Node metrics are not collected: node_exporter is not installed and agent.nodeExporter.existingService is empty.
 {{- end }}
-{{- if not .Values.collector.scrape.ciliumEnvoy }}
+{{- if not .Values.station.collector.scrape.ciliumEnvoy }}
 
-Ingress metrics (the SLO page) are off. They are available for the Cilium Gateway API: collector.scrape.ciliumEnvoy=true
+Ingress metrics (the SLO page) are off. They are available for the Cilium Gateway API: station.collector.scrape.ciliumEnvoy=true
 {{- end }}
 {{- else }}
 Installed without telemetry: resources, events, changes and operations work; traces, logs, metrics and SLO are not available.
 To add them later: helm upgrade with telemetry.enabled=true.
 {{- end }}
-{{- if .Values.agent.rbac.readOnly }}
+{{- if .Values.station.rbac.readOnly }}
 
-The Agent is read-only: operations started in the web UI are refused by Kubernetes.
+The Station is read-only: operations started in the web UI are refused by Kubernetes.
 {{- end }}

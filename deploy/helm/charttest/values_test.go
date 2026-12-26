@@ -20,16 +20,16 @@ func TestValues_Rejected(t *testing.T) {
 	}{
 		{"没给集群 ID", render{bare: true, set: []string{"image.tag=v1", secret}}, "clusterId is required"},
 		{"集群 ID 不合规", render{set: []string{"clusterId=Shop_1", secret}}, "/clusterId"},
-		{"键名写错", render{set: []string{"clickhouse.persistance.size=5Gi", secret}}, "persistance"},
+		{"键名写错", render{set: []string{"station.clickhouse.persistance.size=5Gi", secret}}, "persistance"},
 		{"给对象另起名字（数据卷也叫这个名字，改一次就换成一个空的库）", render{set: []string{"fullnameOverride=other", secret}}, "fullnameOverride"},
-		{"关了 ClickHouse 又没给外接地址", render{set: []string{"clickhouse.enabled=false", secret}}, "externalEndpoint"},
-		{"外接地址带了协议", render{set: []string{"clickhouse.enabled=false", "clickhouse.externalEndpoint=tcp://ch:9000", secret}}, "externalEndpoint"},
-		{"自带与外接都给了", render{set: []string{"clickhouse.externalEndpoint=ch:9000", secret}}, "clickhouse.enabled is true"},
-		{"外接 ClickHouse 没给密码（否则拿随机生成的去连）", render{cluster: newFakeCluster(t), set: []string{"clickhouse.enabled=false", "clickhouse.externalEndpoint=ch:9000"}}, "clickhouse.externalPassword is required"},
+		{"关了 ClickHouse 又没给外接地址", render{set: []string{"station.clickhouse.enabled=false", secret}}, "externalEndpoint"},
+		{"外接地址带了协议", render{set: []string{"station.clickhouse.enabled=false", "station.clickhouse.externalEndpoint=tcp://ch:9000", secret}}, "externalEndpoint"},
+		{"自带与外接都给了", render{set: []string{"station.clickhouse.externalEndpoint=ch:9000", secret}}, "station.clickhouse.enabled is true"},
+		{"外接 ClickHouse 没给密码（否则拿随机生成的去连）", render{cluster: newFakeCluster(t), set: []string{"station.clickhouse.enabled=false", "station.clickhouse.externalEndpoint=ch:9000"}}, "station.clickhouse.externalPassword is required"},
 		{"升级时改成外接、没给密码", render{cluster: newFakeCluster(t).withSecret(secretName, existingSecretData()), upgrade: true,
-			set: []string{"clickhouse.enabled=false", "clickhouse.externalEndpoint=ch:9000"}}, "clickhouse.externalPassword is required"},
-		{"外接 ClickHouse 的密码里有要转义的字符（会拼进连接地址）", render{set: []string{"clickhouse.enabled=false", "clickhouse.externalEndpoint=ch:9000", "clickhouse.externalPassword=pla/ceholder", secret}}, "externalPassword"},
-		{"已有的 node-exporter 只给了名字", render{set: []string{"nodeExporter.enabled=false", "nodeExporter.existingService.name=ne", secret}}, "both name and namespace"},
+			set: []string{"station.clickhouse.enabled=false", "station.clickhouse.externalEndpoint=ch:9000"}}, "station.clickhouse.externalPassword is required"},
+		{"外接 ClickHouse 的密码里有要转义的字符（会拼进连接地址）", render{set: []string{"station.clickhouse.enabled=false", "station.clickhouse.externalEndpoint=ch:9000", "station.clickhouse.externalPassword=pla/ceholder", secret}}, "externalPassword"},
+		{"已有的 node-exporter 只给了名字", render{set: []string{"agent.nodeExporter.enabled=false", "agent.nodeExporter.existingService.name=ne", secret}}, "both name and namespace"},
 		{"开了 Ingress 没给域名", render{set: []string{"ingress.enabled=true", secret}}, "ingress.host"},
 		{"开了 Gateway 没给挂哪个", render{set: []string{"gateway.enabled=true", secret}}, "gateway.parentRefs"},
 	}
@@ -67,7 +67,7 @@ func TestValues_DefaultImageTagIsAppVersion(t *testing.T) {
 
 // 不用正式版本时（开发版只构建改到的组件），三个镜像的标签可以不同：组件自己的标签优先
 func TestValues_ImageTagPerComponent(t *testing.T) {
-	ms := mustRender(t, render{set: []string{"secrets.existingSecret=s", "agent.imageTag=v1.0.0-def5678"}})
+	ms := mustRender(t, render{set: []string{"secrets.existingSecret=s", "station.imageTag=v1.0.0-def5678"}})
 	for component, want := range map[string]string{
 		"controller": "ghcr.io/bukahou/atlhyper-controller:v1.0.0-abc1234",
 		"web":        "ghcr.io/bukahou/atlhyper-web:v1.0.0-abc1234",

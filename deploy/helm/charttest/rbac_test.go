@@ -86,9 +86,9 @@ func TestRBAC_AgentMatchesCode(t *testing.T) {
 		}
 	}
 	for _, readOnly := range []bool{false, true} {
-		value := "agent.rbac.readOnly=false"
+		value := "station.rbac.readOnly=false"
 		if readOnly {
-			value = "agent.rbac.readOnly=true"
+			value = "station.rbac.readOnly=true"
 		}
 		ms := mustRender(t, render{set: []string{"secrets.existingSecret=s", value}})
 		given := grants(get[*rbacv1.ClusterRole](t, ms, "ClusterRole", releaseNS+"-"+releaseName+"-agent"))

@@ -390,6 +390,11 @@ spec:
             requests:
               cpu: 50m
               memory: 64Mi
+      
+      nodeSelector:
+        disk: ssd
+      tolerations:
+        - operator: Exists
 ---
 # Source: atlhyper/templates/controller/deployment.yaml
 apiVersion: apps/v1
@@ -598,6 +603,8 @@ spec:
       
       nodeSelector:
         disk: ssd
+      tolerations:
+        - operator: Exists
 ---
 # Source: atlhyper/templates/web/deployment.yaml
 apiVersion: apps/v1
@@ -752,6 +759,8 @@ spec:
         - name: data
           persistentVolumeClaim: { claimName: old-data }
       
+      nodeSelector:
+        disk: ssd
       tolerations:
         - operator: Exists
 ---

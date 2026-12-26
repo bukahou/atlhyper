@@ -1,4 +1,4 @@
-{{- if and .Values.telemetry.enabled .Values.nodeExporter.enabled }}
+{{- if and .Values.telemetry.enabled .Values.agent.nodeExporter.enabled }}
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -27,7 +27,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: node-exporter
-          image: {{ .Values.nodeExporter.image }}
+          image: {{ .Values.agent.nodeExporter.image }}
           securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
           args:
             - --path.procfs=/host/proc
@@ -46,7 +46,7 @@ spec:
             - { name: proc, mountPath: /host/proc, readOnly: true }
             - { name: sys, mountPath: /host/sys, readOnly: true }
             - { name: root, mountPath: /host/root, readOnly: true, mountPropagation: HostToContainer }
-          resources: {{- toYaml .Values.nodeExporter.resources | nindent 12 }}
+          resources: {{- toYaml .Values.agent.nodeExporter.resources | nindent 12 }}
       volumes:
         - { name: proc, hostPath: { path: /proc } }
         - { name: sys, hostPath: { path: /sys } }

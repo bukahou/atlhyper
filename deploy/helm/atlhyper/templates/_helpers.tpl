@@ -3,6 +3,7 @@
 ⛔ 不提供另起名字的设置：数据卷也用这个名字，升级时一改就换成一个空的库，而只渲染不连集群的（Argo CD）看不出来
 */}}
 {{- define "atlhyper.fullname" -}}
+{{- include "atlhyper.rejectRenamedValues" . -}}
 {{- if contains .Chart.Name .Release.Name -}}
 {{- .Release.Name | trunc 40 | trimSuffix "-" -}}
 {{- else -}}
@@ -30,13 +31,11 @@ app.kubernetes.io/managed-by: {{ $root.Release.Service }}
 helm.sh/chart: {{ printf "%s-%s" $root.Chart.Name $root.Chart.Version | replace "+" "_" }}
 {{- end }}
 
-{{/* AtlHyper 自己三个镜像的地址。参数：list . "组件"；标签的取法：组件的 imageTag → image.tag → appVersion */}}
+{{/* AtlHyper 自己三个镜像的地址。参数：list . "镜像名的后缀" 组件的values；标签的取法：组件的 imageTag → image.tag → appVersion */}}
 {{- define "atlhyper.image" -}}
 {{- $root := index . 0 -}}
-{{- $component := index . 1 -}}
-{{- $own := (index $root.Values $component).imageTag -}}
-{{- $tag := coalesce $own $root.Values.image.tag $root.Chart.AppVersion -}}
-{{- printf "%s/%s-%s:%s" $root.Values.image.registry $root.Values.image.repository $component $tag -}}
+{{- $tag := coalesce (index . 2).imageTag $root.Values.image.tag $root.Chart.AppVersion -}}
+{{- printf "%s/%s-%s:%s" $root.Values.image.registry $root.Values.image.repository (index . 1) $tag -}}
 {{- end }}
 
 {{/* 引用密钥里的一项。参数：list . "键" */}}
@@ -123,24 +122,24 @@ storageClassName: {{ . | quote }}
 
 {{/* ClickHouse 原生协议的 host:port */}}
 {{- define "atlhyper.clickhouseAddress" -}}
-{{- if .Values.clickhouse.enabled -}}
+{{- if .Values.station.clickhouse.enabled -}}
 {{- printf "%s-clickhouse.%s.svc:9000" (include "atlhyper.fullname" .) .Release.Namespace -}}
 {{- else -}}
-{{- .Values.clickhouse.externalEndpoint -}}
+{{- .Values.station.clickhouse.externalEndpoint -}}
 {{- end -}}
 {{- end }}
 
 {{- define "atlhyper.clickhouseUser" -}}
-{{- if .Values.clickhouse.enabled }}default{{ else }}{{ .Values.clickhouse.externalUsername }}{{ end -}}
+{{- if .Values.station.clickhouse.enabled }}default{{ else }}{{ .Values.station.clickhouse.externalUsername }}{{ end -}}
 {{- end }}
 
 {{/* 采集器去哪个 Service 找 node-exporter：自己装的，或指定的已有的；都没有时为空（不抓） */}}
 {{- define "atlhyper.nodeExporterService" -}}
-{{- if .Values.nodeExporter.enabled }}
+{{- if .Values.agent.nodeExporter.enabled }}
 namespace: {{ .Release.Namespace }}
 name: {{ include "atlhyper.fullname" . }}-node-exporter
-{{- else if .Values.nodeExporter.existingService.name }}
-namespace: {{ .Values.nodeExporter.existingService.namespace }}
-name: {{ .Values.nodeExporter.existingService.name }}
+{{- else if .Values.agent.nodeExporter.existingService.name }}
+namespace: {{ .Values.agent.nodeExporter.existingService.namespace }}
+name: {{ .Values.agent.nodeExporter.existingService.name }}
 {{- end }}
 {{- end }}

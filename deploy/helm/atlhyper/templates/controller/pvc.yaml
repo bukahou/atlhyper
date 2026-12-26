@@ -1,4 +1,4 @@
-{{- if not .Values.controller.persistence.existingClaim }}
+{{- if not .Values.master.persistence.existingClaim }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -11,5 +11,5 @@ spec:
   accessModes: [ReadWriteOnce]
   {{- include "atlhyper.storageClass" . | nindent 2 }}
   resources:
-    requests: { storage: {{ .Values.controller.persistence.size }} }
+    requests: { storage: {{ .Values.master.persistence.size }} }
 {{- end }}

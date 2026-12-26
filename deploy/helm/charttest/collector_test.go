@@ -224,7 +224,7 @@ func TestCollector_PacketDropsMatchAgent(t *testing.T) {
 	if c := collectorOf(t, mustRender(t, variants(t)["full"])); c.scrapeJob(job) != nil {
 		t.Error("默认不该抓丢包")
 	}
-	c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t), set: []string{"collector.scrape.ciliumDrops=true", "nodeExporter.enabled=false"}}))
+	c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t), set: []string{"station.collector.scrape.ciliumDrops=true", "agent.nodeExporter.enabled=false"}}))
 	scrape := c.scrapeJob(job)
 	if scrape == nil {
 		t.Fatalf("没有任务 %s", job)

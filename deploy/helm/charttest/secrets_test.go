@@ -92,7 +92,7 @@ func TestSecret_NeverRegeneratedSilently(t *testing.T) {
 		{"连不上集群（helm template、Argo CD）", render{}, "secrets.existingSecret is required"},
 		{"连不上集群时升级", render{upgrade: true}, "secrets.existingSecret is required"},
 		{"升级时 Secret 没了", render{cluster: newFakeCluster(t).withClaim(claimName), upgrade: true}, "is gone. Restore it"},
-		{"升级时 Secret 没了、数据卷是自己给的", render{cluster: newFakeCluster(t), upgrade: true, set: []string{"controller.persistence.existingClaim=mine"}}, "is gone. Restore it"},
+		{"升级时 Secret 没了、数据卷是自己给的", render{cluster: newFakeCluster(t), upgrade: true, set: []string{"master.persistence.existingClaim=mine"}}, "is gone. Restore it"},
 		// 第一次安装在建 Secret 之前就失败，再跑 helm upgrade --install 时 helm 按升级算
 		{"升级时 Secret 与数据卷都没有", render{cluster: newFakeCluster(t), upgrade: true}, "helm uninstall " + releaseName + " --namespace " + releaseNS},
 		{"重装时数据卷还在、Secret 没了", render{cluster: newFakeCluster(t).withClaim(claimName)}, "is gone"},
@@ -139,7 +139,7 @@ func TestSecret_ExistingSecretOnlyReferenced(t *testing.T) {
 func TestSecret_ExternalClickHousePassword(t *testing.T) {
 	cluster := newFakeCluster(t).withSecret(secretName, existingSecretData())
 	got := renderedSecret(t, render{cluster: cluster, upgrade: true, set: []string{
-		"clickhouse.enabled=false", "clickhouse.externalEndpoint=clickhouse.example.com:9000", "clickhouse.externalPassword=placeholder1"}})
+		"station.clickhouse.enabled=false", "station.clickhouse.externalEndpoint=clickhouse.example.com:9000", "station.clickhouse.externalPassword=placeholder1"}})
 	if got["CLICKHOUSE_PASSWORD"] != "placeholder1" || got["MASTER_JWT_SECRET"] != "kept-MASTER_JWT_SECRET" {
 		t.Errorf("应当只换 ClickHouse 的密码：%v", got)
 	}
@@ -159,7 +159,7 @@ func checksums(ms manifests) map[string]string {
 // 密钥在容器启动时读进环境变量，Secret 改了 Pod 不会跟着变：用到它的工作负载都记着校验和，密钥变了 Pod 模板就变、跟着重建；没变就不动
 func TestSecret_ChangeRestartsPods(t *testing.T) {
 	external := func(password string) []string {
-		return []string{"clickhouse.enabled=false", "clickhouse.externalEndpoint=clickhouse.example.com:9000", "clickhouse.externalPassword=" + password}
+		return []string{"station.clickhouse.enabled=false", "station.clickhouse.externalEndpoint=clickhouse.example.com:9000", "station.clickhouse.externalPassword=" + password}
 	}
 	cluster := newFakeCluster(t).withSecret(secretName, existingSecretData())
 	before := checksums(mustRender(t, render{cluster: cluster, upgrade: true, set: external("placeholder1")}))

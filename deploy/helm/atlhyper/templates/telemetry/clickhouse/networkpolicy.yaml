@@ -1,4 +1,4 @@
-{{- if and .Values.telemetry.enabled .Values.clickhouse.enabled .Values.networkPolicy.enabled }}
+{{- if and .Values.telemetry.enabled .Values.station.clickhouse.enabled .Values.networkPolicy.enabled }}
 # 链路与日志的原文都在这里：只让本命名空间连
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

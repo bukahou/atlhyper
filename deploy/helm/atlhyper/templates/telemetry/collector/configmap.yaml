@@ -15,7 +15,7 @@ data:
           grpc: { endpoint: 0.0.0.0:4317 }
           http: { endpoint: 0.0.0.0:4318 }
       {{- $nodeExporter := include "atlhyper.nodeExporterService" . | fromYaml }}
-      {{- $prometheus := or $nodeExporter .Values.collector.scrape.ciliumEnvoy .Values.collector.scrape.ciliumDrops }}
+      {{- $prometheus := or $nodeExporter .Values.station.collector.scrape.ciliumEnvoy .Values.station.collector.scrape.ciliumDrops }}
       {{- if $prometheus }}
       prometheus:
         config:
@@ -52,7 +52,7 @@ data:
                   regex: 'node_cpu_seconds_total|node_load1|node_load5|node_load15|node_memory_MemTotal_bytes|node_memory_MemAvailable_bytes|node_memory_MemFree_bytes|node_memory_Cached_bytes|node_memory_Buffers_bytes|node_memory_SwapTotal_bytes|node_memory_SwapFree_bytes|node_disk_read_bytes_total|node_disk_written_bytes_total|node_disk_reads_completed_total|node_disk_writes_completed_total|node_disk_io_time_seconds_total|node_disk_read_time_seconds_total|node_disk_write_time_seconds_total|node_disk_io_time_weighted_seconds_total|node_disk_flush_requests_total|node_disk_flush_requests_time_seconds_total|node_filesystem_size_bytes|node_filesystem_avail_bytes|node_filesystem_files|node_filesystem_files_free|node_filesystem_readonly|node_network_up|node_network_carrier_changes_total|node_network_speed_bytes|node_network_mtu_bytes|node_network_receive_bytes_total|node_network_transmit_bytes_total|node_network_receive_packets_total|node_network_transmit_packets_total|node_network_receive_errs_total|node_network_transmit_errs_total|node_network_receive_drop_total|node_network_transmit_drop_total|node_hwmon_chip_names|node_hwmon_temp_celsius|node_hwmon_temp_max_celsius|node_hwmon_temp_crit_celsius|node_hwmon_fan_rpm|node_hwmon_in_lcrit_alarm_volts|node_cooling_device_cur_state|node_cooling_device_max_state|node_cpu_scaling_frequency_hertz|node_cpu_scaling_frequency_max_hertz|node_pressure_cpu_waiting_seconds_total|node_pressure_memory_waiting_seconds_total|node_pressure_memory_stalled_seconds_total|node_pressure_io_waiting_seconds_total|node_pressure_io_stalled_seconds_total|node_netstat_Tcp_CurrEstab|node_sockstat_sockets_used|node_sockstat_TCP_alloc|node_sockstat_TCP_inuse|node_sockstat_TCP_tw|node_softnet_dropped_total|node_softnet_times_squeezed_total|node_nf_conntrack_entries|node_nf_conntrack_entries_limit|node_filefd_allocated|node_filefd_maximum|node_entropy_available_bits|node_arp_entries|node_procs_running|node_procs_blocked|node_timex_offset_seconds|node_timex_sync_status|node_vmstat_pgfault|node_vmstat_pgmajfault|node_vmstat_pswpin|node_vmstat_pswpout|node_vmstat_oom_kill|node_uname_info|node_boot_time_seconds'
                   action: keep
             {{- end }}
-            {{- if .Values.collector.scrape.ciliumEnvoy }}
+            {{- if .Values.station.collector.scrape.ciliumEnvoy }}
             # 入口指标：与入口的实现有关的只有这里与下面的 transform/ingress_normalize，Agent 只认 ingress_* 这一组名字
             - job_name: cilium-envoy
               scrape_interval: 15s
@@ -78,7 +78,7 @@ data:
                   regex: 'ingress/cilium-gateway-.*'
                   action: keep
             {{- end }}
-            {{- if .Values.collector.scrape.ciliumDrops }}
+            {{- if .Values.station.collector.scrape.ciliumDrops }}
             # 丢包：每台节点上 cilium 代理自己数的（要开着 Hubble 的 drop 指标）。同一个端口上别的指标都不要。
             # ⛔ 任务名与 node 标签不能改：Agent 按它们认，见 repository/ch/query/packet_drops_catalog.go
             - job_name: hubble-drop
@@ -98,7 +98,7 @@ data:
                   action: keep
             {{- end }}
       {{- end }}
-      {{- if .Values.collector.scrape.kubelet }}
+      {{- if .Values.station.collector.scrape.kubelet }}
       # Pod 与容器的 CPU、内存，存储卷用量：每个节点一份，新节点自动加上。节点自己的指标由 node-exporter 给。
       # ⛔ 不加 extra_metadata_labels：在没有细粒度 kubelet 授权的版本上它要 nodes/proxy。
       # insecure_skip_verify：kubelet 的服务证书一般是自签的
@@ -151,7 +151,7 @@ data:
         attributes:
           - { key: k8s.cluster.name, value: {{ .Values.clusterId | quote }}, action: insert }
           - { key: service.version, from_attribute: container.image.tag, action: insert }
-      {{- if .Values.collector.scrape.kubelet }}
+      {{- if .Values.station.collector.scrape.kubelet }}
       # 只留 Agent 查的六个指标，存储卷只留 PVC（命中即丢）
       filter/kubeletstats:
         error_mode: ignore
@@ -168,7 +168,7 @@ data:
           - context: resource
             statements:
               - set(attributes["net.host.name"], attributes["server.address"]) where attributes["service.name"] == "node-exporter"
-      {{- if .Values.collector.scrape.ciliumEnvoy }}
+      {{- if .Values.station.collector.scrape.ciliumEnvoy }}
       # 入口实现自己的指标 → Agent 认的一组名字：
       #   ingress_request_total{namespace, service, port, status_class}
       #   ingress_request_duration_bucket{namespace, service, port}（桶边界的单位是毫秒）
@@ -201,11 +201,11 @@ data:
         endpoint: tcp://{{ include "atlhyper.clickhouseAddress" . }}?dial_timeout=10s&compress=lz4
         username: {{ include "atlhyper.clickhouseUser" . | quote }}
         password: ${env:CLICKHOUSE_PASSWORD}
-        database: {{ .Values.clickhouse.database | quote }}
+        database: {{ .Values.station.clickhouse.database | quote }}
         traces_table_name: otel_traces
         metrics_table_name: otel_metrics
         logs_table_name: otel_logs
-        ttl: {{ .Values.clickhouse.retention }}
+        ttl: {{ .Values.station.retention }}
         timeout: 10s
         retry_on_failure:
           enabled: true
@@ -219,7 +219,7 @@ data:
 
     extensions:
       health_check: { endpoint: 0.0.0.0:13133 }
-      {{- if .Values.collector.scrape.kubelet }}
+      {{- if .Values.station.collector.scrape.kubelet }}
       k8s_observer:
         auth_type: serviceAccount
         observe_nodes: true
@@ -227,7 +227,7 @@ data:
       {{- end }}
 
     service:
-      extensions: [health_check{{ if .Values.collector.scrape.kubelet }}, k8s_observer{{ end }}]
+      extensions: [health_check{{ if .Values.station.collector.scrape.kubelet }}, k8s_observer{{ end }}]
       # k8sattributes 都在 batch 前面：它按连接认 Pod，攒成批之后连接就没有了
       pipelines:
         traces:
@@ -240,9 +240,9 @@ data:
           exporters: [clickhouse]
         metrics:
           receivers: [otlp{{ if $prometheus }}, prometheus{{ end }}]
-          processors: [memory_limiter, k8sattributes, transform/restore_instance{{ if .Values.collector.scrape.ciliumEnvoy }}, transform/ingress_normalize{{ end }}, batch/metrics, resource]
+          processors: [memory_limiter, k8sattributes, transform/restore_instance{{ if .Values.station.collector.scrape.ciliumEnvoy }}, transform/ingress_normalize{{ end }}, batch/metrics, resource]
           exporters: [clickhouse]
-        {{- if .Values.collector.scrape.kubelet }}
+        {{- if .Values.station.collector.scrape.kubelet }}
         metrics/kubeletstats:
           receivers: [receiver_creator/kubeletstats]
           processors: [memory_limiter, filter/kubeletstats, batch/metrics, resource]

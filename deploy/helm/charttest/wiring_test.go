@@ -67,19 +67,24 @@ func variants(t *testing.T) map[string]render {
 		"full":            {cluster: newFakeCluster(t)},
 		"lean":            {cluster: newFakeCluster(t), set: []string{"telemetry.enabled=false"}},
 		"existing-secret": {set: []string{"secrets.existingSecret=my-secret"}},
-		"external-clickhouse": {cluster: newFakeCluster(t), set: []string{"clickhouse.enabled=false",
-			"clickhouse.externalEndpoint=clickhouse.example.com:9000", "clickhouse.externalUsername=shop", "clickhouse.externalPassword=placeholder1"}},
-		"no-node-exporter": {cluster: newFakeCluster(t), set: []string{"nodeExporter.enabled=false"}},
+		"external-clickhouse": {cluster: newFakeCluster(t), set: []string{"station.clickhouse.enabled=false",
+			"station.clickhouse.externalEndpoint=clickhouse.example.com:9000", "station.clickhouse.externalUsername=shop", "station.clickhouse.externalPassword=placeholder1"}},
+		"no-node-exporter": {cluster: newFakeCluster(t), set: []string{"agent.nodeExporter.enabled=false"}},
 		"exposed": {cluster: newFakeCluster(t), values: `
-agent: { rbac: { readOnly: true }, extraEnv: [{ name: AGENT_LOG_LEVEL, value: debug }] }
-collector: { scrape: { ciliumEnvoy: true, kubelet: false }, nodeSelector: { disk: ssd } }
-controller:
+master:
   publicURL: https://atlhyper.example.com
   extraEnv: [{ name: MASTER_LOG_LEVEL, value: debug }]
   extraVolumes: [{ name: github-key, secret: { secretName: github-key } }]
   extraVolumeMounts: [{ name: github-key, mountPath: /app/secrets, readOnly: true }]
-clickhouse: { persistence: { existingClaim: old-data }, tolerations: [{ operator: Exists }] }
-nodeExporter: { enabled: false, existingService: { namespace: monitoring, name: node-exporter } }
+station:
+  rbac: { readOnly: true }
+  extraEnv: [{ name: AGENT_LOG_LEVEL, value: debug }]
+  nodeSelector: { disk: ssd }
+  tolerations: [{ operator: Exists }]
+  collector: { scrape: { ciliumEnvoy: true, kubelet: false } }
+  clickhouse: { persistence: { existingClaim: old-data } }
+agent:
+  nodeExporter: { enabled: false, existingService: { namespace: monitoring, name: node-exporter } }
 persistence: { storageClass: fast }
 imagePullSecrets: [{ name: registry }]
 ingress: { enabled: true, className: nginx, host: atlhyper.example.com, tlsSecret: atlhyper-tls, annotations: { example.com/a: b } }

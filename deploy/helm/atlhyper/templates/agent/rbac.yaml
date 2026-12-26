@@ -44,7 +44,7 @@ rules:
   - apiGroups: [argoproj.io]
     resources: [applications]
     verbs: [get, list]
-  {{- if not .Values.agent.rbac.readOnly }}
+  {{- if not .Values.station.rbac.readOnly }}
   # 运维操作：删 Pod；封锁 / 解封节点；重启、扩缩容、换镜像、改资源
   - apiGroups: [""]
     resources: [pods]
