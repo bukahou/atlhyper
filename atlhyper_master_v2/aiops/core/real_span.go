@@ -8,6 +8,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/sustained"
+	"AtlHyper/atlhyper_master_v2/clockdiff"
+	"AtlHyper/model_v3/cluster"
 )
 
 // byMinute 这条异常看得到每分钟的数：服务的错误率、P99 过线
@@ -35,11 +37,36 @@ func (e *engine) dropOver(clusterID string, results []*aiops.AnomalyResult) []*a
 	return results
 }
 
+// objectSpanWithin 就绪条件早在这之前就变了的，不当成这一起的开始：那时候没当它是问题（一直起不来的旧副本之类）
+const objectSpanWithin = 15 * time.Minute
+
 // realSpans 各服务主体真的坏着的起止
 type realSpans struct {
 	mu sync.Mutex
 	// others 集群 → 主体 → 最近一次还有别的信号（看不到每分钟的数的）撑着它的时刻
 	others map[string]map[string]time.Time
+}
+
+// attachObjectSpans 给工作负载、Pod、节点挂上 K8s 自己记的时刻：没就绪的从就绪条件变成 False 起，都就绪了的到最后一个变成就绪为止
+func attachObjectSpans(snap *cluster.ClusterSnapshot, subjectRisks map[string]*aiops.SubjectRisk, now time.Time) {
+	shift := clockdiff.Shift(snap.FetchedAt, now)
+	for key, sr := range subjectRisks {
+		if sr == nil {
+			continue
+		}
+		from, to, ok := aiops.ObjectSpan(key, snap)
+		if !ok {
+			continue
+		}
+		real := &aiops.RealSpan{}
+		if !from.IsZero() && now.Sub(from.Add(shift)) <= objectSpanWithin {
+			real.From = from.Add(shift)
+		}
+		if !to.IsZero() {
+			real.To = to.Add(shift)
+		}
+		sr.Real = real
+	}
 }
 
 // attachRealSpans 给服务主体挂上真的坏着的起止

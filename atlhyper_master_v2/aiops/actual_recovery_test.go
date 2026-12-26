@@ -119,3 +119,29 @@ func TestActualRecoveryOf_LostClosed(t *testing.T) {
 		}
 	}
 }
+
+// K8s 自己记的时刻：有没就绪的从最早那个没就绪起，都就绪了的到最后一个就绪为止；节点看它的就绪条件
+func TestObjectSpan(t *testing.T) {
+	at := func(m int) time.Time { return time.Date(2026, 1, 5, 9, m, 0, 0, time.UTC) }
+	node := func(status string, m int) *cluster.ClusterSnapshot {
+		return &cluster.ClusterSnapshot{Nodes: []cluster.Node{{Summary: cluster.NodeSummary{Name: "node-1"}, Conditions: []cluster.NodeCondition{{Type: "Ready", Status: status, LastTransitionTime: at(m)}}}}}
+	}
+	pods := func(list ...cluster.Pod) *cluster.ClusterSnapshot { return &cluster.ClusterSnapshot{Pods: list} }
+	for _, c := range []struct {
+		name, subject string
+		snap          *cluster.ClusterSnapshot
+		from, to      time.Time
+		ok            bool
+	}{
+		{"两个没就绪", "shop/statefulset/db", pods(readyPod("shop", "db-0", "StatefulSet", "db", false, at(5)), readyPod("shop", "db-1", "StatefulSet", "db", false, at(3)), readyPod("shop", "db-2", "StatefulSet", "db", true, at(9))), at(3), time.Time{}, true},
+		{"都就绪了", "shop/statefulset/db", pods(readyPod("shop", "db-0", "StatefulSet", "db", true, at(8)), readyPod("shop", "db-1", "StatefulSet", "db", true, at(7))), time.Time{}, at(8), true},
+		{"一个 Pod 都没有", "shop/statefulset/db", pods(), time.Time{}, time.Time{}, false},
+		{"节点不就绪", "_cluster/node/node-1", node("Unknown", 4), at(4), time.Time{}, true},
+		{"节点回来了", "_cluster/node/node-1", node("True", 6), time.Time{}, at(6), true},
+		{"服务没有就绪条件", "shop/service/checkout", pods(), time.Time{}, time.Time{}, false},
+	} {
+		if from, to, ok := ObjectSpan(c.subject, c.snap); !from.Equal(c.from) || !to.Equal(c.to) || ok != c.ok {
+			t.Errorf("%s：%v 到 %v %v", c.name, from, to, ok)
+		}
+	}
+}

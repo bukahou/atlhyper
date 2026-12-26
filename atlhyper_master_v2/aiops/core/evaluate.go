@@ -32,6 +32,7 @@ func (e *engine) evaluateSubjects(
 	e.markAllDown(clusterID, snap, subjectRisks, downs, e.clockNow())
 	overlayPlatformFaults(subjectRisks, e.observePlatform(clusterID, snap, downs, e.clockNow()))
 	overlaySustained(subjectRisks, subjects, worse)
+	attachObjectSpans(snap, subjectRisks, e.clockNow())
 	e.attachRealSpans(clusterID, subjectRisks, subjects, ev, worse)
 	e.overlayStuckRollouts(clusterID, snap, subjectRisks, e.clockNow())
 	e.overlayMemoryFilling(clusterID, snap, subjects, subjectRisks, e.clockNow())
