@@ -138,14 +138,6 @@ func oneCauseTitle(a Alert, check string, params map[string]string) (string, map
 	return TitleCoGroupTogether, params
 }
 
-// SharedName 共同的那一处的名字：有命名空间的带上
-func SharedName(s *aiops.SharedObject) string {
-	if s.Namespace == "" {
-		return s.Name
-	}
-	return s.Namespace + "/" + s.Name
-}
-
 // titleObjects 几个对象写成「类型|命名空间/名字」，逗号分隔；域名没有类型。实体键怎么拆只有后端一处，界面不自己拆
 func titleObjects(keys []string) string {
 	objects := make([]string, len(keys))

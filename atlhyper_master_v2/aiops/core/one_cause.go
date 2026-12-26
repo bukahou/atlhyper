@@ -5,7 +5,6 @@ package core
 import (
 	"context"
 	"slices"
-	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -78,8 +77,8 @@ func (e *engine) oneCauseRule(ctx context.Context, clusterID string, snap *clust
 	if same && cogroup.KindOf(had) == g.Kind {
 		return had
 	}
-	if kind, name, ok := strings.Cut(g.Blamed, "|"); ok {
-		return cogroup.OneCauseRule(g.Kind, &aiops.SharedObject{Kind: kind, Name: name})
+	if shared := e.blames.sharedOf(g.Blamed, open); shared != nil {
+		return cogroup.OneCauseRule(g.Kind, shared)
 	}
 	if ns, typ, name := aiops.SplitEntityKey(g.Component); name != "" {
 		return cogroup.OneCauseRule(g.Kind, &aiops.SharedObject{Kind: typ, Namespace: ns, Name: name})

@@ -1,10 +1,12 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"slices"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/blame"
 	"AtlHyper/atlhyper_master_v2/aiops/onecause"
 	"AtlHyper/atlhyper_master_v2/callgraph"
 	"AtlHyper/model_v3/cluster"
@@ -44,8 +46,11 @@ func (e *engine) sharedCallee(clusterID string, snap *cluster.ClusterSnapshot, s
 	if snap == nil || snap.OTel == nil || snap.OTel.APMTopology == nil {
 		return nil
 	}
-	calls, graph := callgraph.Build(snap, snap.OTel.APMTopology), e.corr.GetGraph(clusterID)
-	type callee struct{ kind, namespace, name string }
+	calls, graph, databases := callgraph.Build(snap, snap.OTel.APMTopology), e.corr.GetGraph(clusterID), blame.DatabasesOf(snap.OTel.APMTopology)
+	type callee struct {
+		kind, namespace, name string
+		place                 blame.Place // 数据库是哪一处：拓扑里库名相同的是一个节点，靠它分开
+	}
 	total, by := map[callee]int64{}, map[callee]int{}
 	for _, inc := range inside {
 		mine := aiops.ServiceNodeIDSet{}
@@ -57,7 +62,17 @@ func (e *engine) sharedCallee(clusterID string, snap *cluster.ClusterSnapshot, s
 		mine.AddKey(inc.Subject)
 		seen := map[callee]bool{}
 		for _, edge := range slices.Concat(calls.Edges, calls.External) {
-			if c := (callee{edge.Kind, edge.TargetNamespace, edge.TargetName}); mine.Has(edge.Source) {
+			if !mine.Has(edge.Source) {
+				continue
+			}
+			list := []callee{{kind: edge.Kind, namespace: edge.TargetNamespace, name: edge.TargetName}}
+			if edge.Kind == callgraph.KindDatabase {
+				list = nil
+				for _, p := range databases.CalledBy(edge.Source, edge.Target) {
+					list = append(list, callee{kind: edge.Kind, name: p.Name, place: p})
+				}
+			}
+			for _, c := range list {
 				total[c] += edge.Calls
 				if !seen[c] {
 					seen[c] = true
@@ -72,14 +87,14 @@ func (e *engine) sharedCallee(clusterID string, snap *cluster.ClusterSnapshot, s
 		if n < len(inside) {
 			continue
 		}
-		if best == nil || rank[c.kind] < rank[best.kind] || rank[c.kind] == rank[best.kind] && (total[c] > total[*best] || total[c] == total[*best] && c.name < best.name) {
+		if best == nil || rank[c.kind] < rank[best.kind] || rank[c.kind] == rank[best.kind] && (total[c] > total[*best] || total[c] == total[*best] && cmp.Or(cmp.Compare(c.name, best.name), blame.ComparePlaces(c.place, best.place)) < 0) {
 			best = &c
 		}
 	}
 	if best == nil {
 		return nil
 	}
-	return &aiops.SharedObject{Kind: best.kind, Namespace: best.namespace, Name: best.name}
+	return &aiops.SharedObject{Kind: best.kind, Namespace: best.namespace, Name: best.name, Address: databases.AddressToSay(best.place)}
 }
 
 // sharedNode 几处的 Pod 都在同一台节点上：是哪一台；集群只有一台、有一处不在那台上、或分在几台上的为空串

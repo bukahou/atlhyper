@@ -25,11 +25,15 @@ export interface CoGroupTexts {
   dependency?: Partial<CoGroupTexts>;
 }
 
+/** 一处写成话（{name}）：名字带上命名空间，或后端说要写的地址（redis@cache.shop） */
+export function placeText(place: { kind: string; name: string; namespace?: string; address?: string }, kinds: Record<string, string>): string {
+  const name = place.address ? `${place.name}@${place.address}` : place.namespace ? `${place.namespace}/${place.name}` : place.name;
+  return kinds[place.kind] ? fillTemplate(kinds[place.kind], { name }) : name;
+}
+
 /** 共同的那一处写成话：都调用数据库 X、都在节点 X 上；没有的为空串 */
 export function sharedText(shared: IncidentCoGroup["shared"], kinds: Record<string, string>): string {
-  if (!shared) return "";
-  const name = shared.namespace ? `${shared.namespace}/${shared.name}` : shared.name;
-  return kinds[shared.kind] ? fillTemplate(kinds[shared.kind], { name }) : name;
+  return shared ? placeText(shared, kinds) : "";
 }
 
 /** 按组的种类取文字：副本组用 replicas 里的几句，节点组用 node 里的几句，其余照旧 */

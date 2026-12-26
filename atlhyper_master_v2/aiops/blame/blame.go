@@ -5,7 +5,6 @@
 package blame
 
 import (
-	"cmp"
 	"maps"
 	"math"
 	"slices"
@@ -13,7 +12,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -47,13 +45,10 @@ type cell struct {
 
 type series map[int64]cell
 
-// target 一处数据库、外部地址
-type target struct{ kind, name string }
-
 // clusterCalls 一个集群的
 type clusterCalls struct {
-	services map[string]series            // 服务键 → 它收到的请求
-	calls    map[string]map[target]series // 服务键 → 它调的每一处
+	services map[string]series           // 服务键 → 它收到的请求
+	calls    map[string]map[Place]series // 服务键 → 它调的每一处
 }
 
 // Tracker 各集群最近一个多小时各服务的请求与它们调数据库、外部地址的（并发安全）
@@ -74,19 +69,23 @@ func (t *Tracker) Observe(clusterID string, otel *cluster.OTelSnapshot) {
 	defer t.mu.Unlock()
 	c := t.clusters[clusterID]
 	if c == nil {
-		c = &clusterCalls{services: map[string]series{}, calls: map[string]map[target]series{}}
+		c = &clusterCalls{services: map[string]series{}, calls: map[string]map[Place]series{}}
 		t.clusters[clusterID] = c
 	}
 	calling := map[string]bool{}
-	fresh := map[string]map[target]bool{} // 几组写法指向同一处的（端口不同）加在一起
+	fresh := map[string]map[Place]bool{} // 几组写法指向同一处的（端口不同）加在一起
 	for i := range otel.APMTopology.CallMinutes {
 		m := &otel.APMTopology.CallMinutes[i]
-		key, to := aiops.ServiceKey(m.Namespace, m.Service, m.Environment), targetOf(&m.ClientCallKey)
+		key := aiops.ServiceKey(m.Namespace, m.Service, m.Environment)
+		to, ok := PlaceOf(m)
+		if !ok {
+			continue
+		}
 		calling[key] = true
 		if c.calls[key] == nil {
-			c.calls[key], fresh[key] = map[target]series{}, map[target]bool{}
+			c.calls[key], fresh[key] = map[Place]series{}, map[Place]bool{}
 		} else if fresh[key] == nil {
-			fresh[key] = map[target]bool{}
+			fresh[key] = map[Place]bool{}
 		}
 		s := c.calls[key][to]
 		if s == nil {
@@ -140,13 +139,6 @@ func (c *clusterCalls) forget(before int64) {
 			delete(c.calls, key)
 		}
 	}
-}
-
-func targetOf(k *apm.ClientCallKey) target {
-	if k.DBSystem != "" {
-		return target{aiops.SharedDatabase, k.DBSystem + ":" + k.DBName}
-	}
-	return target{aiops.SharedExternal, k.PeerHost}
 }
 
 // sum [from, to) 里的合计
@@ -212,7 +204,7 @@ func (t *Tracker) Of(clusterID string, services []string, since, now time.Time, 
 	var most float64
 	for _, key := range services {
 		own := s.of(c.services[key])
-		for _, to := range slices.SortedFunc(maps.Keys(c.calls[key]), func(a, b target) int { return cmp.Or(cmp.Compare(a.kind, b.kind), cmp.Compare(a.name, b.name)) }) {
+		for _, to := range slices.SortedFunc(maps.Keys(c.calls[key]), ComparePlaces) {
 			dep := s.of(c.calls[key][to])
 			if !dep.known() {
 				continue
@@ -226,7 +218,7 @@ func (t *Tracker) Of(clusterID string, services []string, since, now time.Time, 
 				continue // 别的调用方调它照旧：慢的是这一个自己的查询
 			}
 			most = share
-			best = &aiops.DependencyBlame{Kind: to.kind, Name: to.name, Failing: failing, Since: since, NowMs: round(dep.worse.meanMs()), UsualMs: round(dep.usual.meanMs()),
+			best = &aiops.DependencyBlame{Kind: to.Kind, Name: to.Name, Address: to.addressToSay(c.places()), Place: to.key(), Failing: failing, Since: since, NowMs: round(dep.worse.meanMs()), UsualMs: round(dep.usual.meanMs()),
 				NowErrorPct: round(dep.worse.failing() * 100), UsualErrorPct: round(dep.usual.failing() * 100), Callers: callers, Worse: worse}
 			if !alone {
 				best.SharePct = int(math.Round(math.Min(share, 1) * 100))
@@ -260,8 +252,16 @@ func judge(own, dep change, alone bool) (failing bool, share float64) {
 	return false, 0
 }
 
+// places 眼下看得到的各处
+func (c *clusterCalls) places() (out []Place) {
+	for _, targets := range c.calls {
+		out = slices.AppendSeq(out, maps.Keys(targets))
+	}
+	return out
+}
+
 // others 看得到几个服务在调它、其中几个这时候也变慢（或失败）了；都含 self
-func (c *clusterCalls) others(self string, to target, s span, failing bool) (callers, worse int) {
+func (c *clusterCalls) others(self string, to Place, s span, failing bool) (callers, worse int) {
 	for key, targets := range c.calls {
 		one := s.of(targets[to])
 		if key != self && !one.known() {

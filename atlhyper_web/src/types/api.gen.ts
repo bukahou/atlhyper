@@ -5753,8 +5753,10 @@ export interface components {
         AIOpsDependencyBlame: {
             /** @enum {string} */
             kind: "database" | "external";
-            /** @description 数据库是「种类:库名」，外部地址是主机名 */
+            /** @description 数据库是「种类:库名」（没有库名的只有种类），外部地址是主机名 */
             name: string;
+            /** @description 数据库在哪个地址（写给人看时接在名字后面：redis@cache.shop）：没有库名、或同名的不止一处时才有；其余为空串 */
+            address: string;
             /** @description 它在出错；false = 变慢 */
             failing: boolean;
             /** Format: date-time */
@@ -5777,6 +5779,8 @@ export interface components {
             kind: string;
             namespace: string;
             name: string;
+            /** @description 数据库在哪个地址（写给人看时接在名字后面：redis@cache.shop）：没有库名、或同名的不止一处时才有；其余为空串 */
+            address: string;
             /** @description 它就是源头；false = 只看得出都和它有关，源头还不知道 */
             source: boolean;
         };
@@ -10081,6 +10085,7 @@ export interface components {
         SpreadRow: {
             /** @description 链上的哪一环（ChainLane.key，看证据用）；对不上为空串 */
             lane: string;
+            /** @description type 是 outside（源头是集群外面的一个地址）时是主机名 */
             name: string;
             type: string;
             /**

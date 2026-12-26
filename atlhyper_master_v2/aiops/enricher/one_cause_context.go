@@ -66,10 +66,7 @@ func ruleOfRows(rows []*database.AIOpsIncident) string {
 
 // sharedText 共同的那一处写成话：「都调用数据库 mysql:shop」
 func sharedText(s *aiops.SharedObject) string {
-	name := s.Name
-	if s.Namespace != "" {
-		name = s.Namespace + "/" + s.Name
-	}
+	name := s.Title()
 	if s.Source {
 		return map[string]string{aiops.SharedDatabase: "数据库 ", aiops.SharedExternal: "集群外面的地址 "}[s.Kind] + name
 	}
@@ -108,7 +105,7 @@ func describeBlamed(inc *database.AIOpsIncident) string {
 	if b == nil {
 		return ""
 	}
-	where := sharedText(&aiops.SharedObject{Kind: b.Kind, Name: b.Name, Source: true})
+	where := sharedText(b.Shared())
 	var t strings.Builder
 	if b.Failing {
 		fmt.Fprintf(&t, "这一起多出来的失败大半出在%s上：调它平时 %.1f%% 失败，出事之后 %.1f%%", where, b.UsualErrorPct, b.NowErrorPct)

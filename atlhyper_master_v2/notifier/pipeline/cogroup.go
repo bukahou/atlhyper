@@ -265,7 +265,7 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 	if g.oneCause != "" {
 		details[alert.DetailCoGroupRule] = g.rule
 		if g.shared != nil {
-			details[alert.DetailCoGroupShared], details[alert.DetailCoGroupSharedName] = g.shared.Kind, alert.SharedName(g.shared)
+			details[alert.DetailCoGroupShared], details[alert.DetailCoGroupSharedName] = g.shared.Kind, g.shared.Title()
 		}
 	}
 	if g.release != nil {

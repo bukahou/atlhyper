@@ -2,12 +2,12 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/blame"
+	"AtlHyper/atlhyper_master_v2/aiops/onecause"
 	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"AtlHyper/model_v3/cluster"
 )
@@ -37,6 +37,16 @@ func (b *dependencyBlames) blamedOf(incidentID string) *aiops.DependencyBlame {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.of[incidentID]
+}
+
+// sharedOf 这几起里说的是 key 那一处的，把它写成共同的源头（有一起写了地址的用它）；没有为 nil
+func (b *dependencyBlames) sharedOf(key string, open []onecause.Incident) (shared *aiops.SharedObject) {
+	for _, inc := range open {
+		if d := b.blamedOf(inc.ID); key != "" && d != nil && d.Key() == key && (shared == nil || shared.Address == "") {
+			shared = d.Shared()
+		}
+	}
+	return shared
 }
 
 // note 记下（启动时从库里读回、或刚看出来）；nil = 事件关闭，不再记着
@@ -87,13 +97,13 @@ func (e *engine) updateBlames(ctx context.Context, clusterID string, snap *clust
 		found.Since = started.UTC()
 		e.blames.note(en.IncidentID, found)
 		if had == nil {
-			log.Info("事件多出来的时间或失败都花在同一处", "cluster", clusterID, "incident", en.IncidentID, "subject", en.SubjectKey, "kind", found.Kind, "name", found.Name, "failing", found.Failing,
+			log.Info("事件多出来的时间或失败都花在同一处", "cluster", clusterID, "incident", en.IncidentID, "subject", en.SubjectKey, "kind", found.Kind, "name", found.Shared().Title(), "failing", found.Failing,
 				"callers", found.Callers, "worse", found.Worse)
 		}
-		raw, err := json.Marshal(found)
+		raw, err := found.Stored()
 		if err != nil {
 			continue
 		}
-		e.incidentStore.ApplyBlamed(ctx, en.IncidentID, string(raw))
+		e.incidentStore.ApplyBlamed(ctx, en.IncidentID, raw)
 	}
 }

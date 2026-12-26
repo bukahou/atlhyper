@@ -11,6 +11,8 @@ import (
 // sceneDependency 集群外面的一处：数据库（记的是种类与库名）或一个地址。它自己不上报，只有调用它的一侧记着
 type sceneDependency struct {
 	system, name, host string
+	// address 数据库的地址，照应用自己写的（db.data.svc）；空 = 应用没报
+	address string
 	// slower 比平时慢几倍；fails 失败的比例
 	slower, fails change
 }
@@ -83,6 +85,9 @@ func (w *sceneWorld) addDependencies(topo *apm.Topology, a *sceneApp, id string,
 			topo.CallerEdges = append(topo.CallerEdges, apm.CallerEdge{Namespace: a.ns, Service: a.name, Environment: "prod", K8sNamespace: a.ns, PeerHost: u.on.host, PeerPort: "443", Calls: total.calls, Errors: total.errors, P95Ms: avg * 2, DurationNs: total.sumMs * 1e6})
 		}
 		if one, err := apm.CallMinutesFromSums(key, minutes, calls, errs, sumNs); err == nil && !w.oldAgent {
+			if u.on.address != "" {
+				one.Addresses = []string{u.on.address}
+			}
 			topo.CallMinutes, topo.CallMinutesAt = append(topo.CallMinutes, one), now
 		}
 	}

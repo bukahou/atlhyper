@@ -54,6 +54,7 @@ describe("事件列表的一行", () => {
     const blamed = { kind: "database", name: "mysql:orders", failing: false } as Incident["blamed"];
     expect(rowText(incident({ what: what("slow"), blamed }), true, texts).notes).toContain("多出来的时间大半花在数据库 mysql:orders 上");
     expect(rowText(incident({ what: what("failing"), blamed: { ...blamed!, kind: "external", name: "pay.example.net", failing: true } }), true, texts).notes).toContain("失败大半出在集群外面的 pay.example.net 上");
+    expect(rowText(incident({ what: what("slow"), blamed: { ...blamed!, name: "redis", address: "cache.shop" } }), true, texts).notes).toContain("多出来的时间大半花在数据库 redis@cache.shop 上");
   });
   it("为什么：没查清写还差什么；没有权限只写查到哪一步；计划内的不写没查", () => {
     const unclear = { cause: { state: "unclear", statement: "可能是数据库", gap: "数据库的指标" } } as Pick<Incident, "cause">;

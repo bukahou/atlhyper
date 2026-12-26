@@ -82,7 +82,7 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		case f.Group.Recovered > 0:
 			return wording.Fill(c.OneCause.Partly, "n", f.Group.Recovered, "targets", GroupTargetsText(c, f.Group.Targets, f.Count-f.Group.Recovered))
 		case f.Group.Check == CoGroupCheckTogether && shared != nil:
-			return wording.Fill(c.OneCause.TogetherShared, "shared", wording.Fill(c.OneCause.Shared[shared.Kind], "name", SharedName(shared)), "targets", targets)
+			return wording.Fill(c.OneCause.TogetherShared, "shared", wording.Fill(c.OneCause.Shared[shared.Kind], "name", shared.Title()), "targets", targets)
 		case f.Group.Check == CoGroupCheckTogether:
 			return wording.Fill(c.OneCause.Together, "targets", targets)
 		}

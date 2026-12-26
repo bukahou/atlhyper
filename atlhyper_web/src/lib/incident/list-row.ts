@@ -7,7 +7,7 @@ import type { incidentListZh } from "@/i18n/locales/ui-incident-list-zh";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { durationLabel, type DurationUnits } from "@/ui/incidents/format";
-import { sharedText } from "./cogroup";
+import { placeText, sharedText } from "./cogroup";
 import { sayWhat, type IncidentWhat, type WhatTexts } from "./what";
 
 export type ListCopy = typeof incidentListZh;
@@ -67,7 +67,7 @@ function leftText(g: NonNullable<Incident["coGroup"]>, live: boolean, c: WhatTex
 /** 多出来的时间或失败大半花在哪一个数据库、集群外面的地址上；看不出为空串 */
 export function blamedText(b: Incident["blamed"], c: WhatTexts["copy"]): string {
   if (!b) return "";
-  return fill(b.failing ? c.blamedFailing : c.blamedSlow, { where: fill(c.blamedAt[b.kind] ?? "{name}", { name: b.name }) });
+  return fill(b.failing ? c.blamedFailing : c.blamedSlow, { where: placeText(b, c.blamedAt) });
 }
 
 function draggedText(list: { subject: string; subjectName?: string }[], c: WhatTexts["copy"]): string {

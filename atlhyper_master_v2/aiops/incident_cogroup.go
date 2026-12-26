@@ -38,8 +38,21 @@ type SharedObject struct {
 	Kind      string `json:"kind"`
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
+	// Address 数据库在哪个地址：没有库名、或同名的不止一处时才写；其余为空串
+	Address string `json:"address"`
 	// Source 它就是源头；假 = 只看得出都和它有关，源头还不知道
 	Source bool `json:"source"`
+}
+
+// Title 给人看的名字：有命名空间的带上（shop/cart），要写地址的数据库带上地址（redis@cache.shop）
+func (s *SharedObject) Title() string {
+	switch {
+	case s.Address != "":
+		return s.Name + "@" + s.Address
+	case s.Namespace != "":
+		return s.Namespace + "/" + s.Name
+	}
+	return s.Name
 }
 
 // 共同的那一处是什么（SharedObject.Kind）

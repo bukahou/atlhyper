@@ -84,7 +84,7 @@ func TestTracker_Of(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got := play(8*time.Minute, c.list...).Of("east", key("orders"), broke, broke.Add(8*time.Minute), c.alone)
-			if (got == nil) != (c.want == "") || got != nil && got.Key() != c.want {
+			if (got == nil) != (c.want == "") || got != nil && got.Kind+"|"+got.Name != c.want {
 				t.Fatalf("得 %+v，该 %q", got, c.want)
 			}
 			if got != nil && !c.check(got) {

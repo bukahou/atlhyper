@@ -18,13 +18,15 @@ func TestOneCauseRule_RoundTrip(t *testing.T) {
 		{model.CoGroupKindTogether, &aiops.SharedObject{Kind: aiops.SharedNode, Name: "node-1"}, false},
 		{model.CoGroupKindEntry, &aiops.SharedObject{Kind: "deployment", Namespace: "edge", Name: "tunnel"}, true},
 		{model.CoGroupKindDependency, &aiops.SharedObject{Kind: aiops.SharedDatabase, Name: "mysql:shop|main"}, true},
+		{model.CoGroupKindDependency, &aiops.SharedObject{Kind: aiops.SharedDatabase, Name: "redis", Address: "cache.shop"}, true},
+		{model.CoGroupKindTogether, &aiops.SharedObject{Kind: aiops.SharedExternal, Name: "pay.example.net"}, false},
 	} {
 		rule := OneCauseRule(c.kind, c.shared)
 		if KindOf(rule) != c.kind || !IsOneCauseRule(rule) {
 			t.Errorf("%s 写成 %q，读回 %q", c.kind, rule, KindOf(rule))
 		}
 		got := SharedOf(rule)
-		if (got == nil) != (c.shared == nil) || got != nil && (got.Kind != c.shared.Kind || got.Namespace != c.shared.Namespace || got.Name != c.shared.Name || got.Source != c.source) {
+		if (got == nil) != (c.shared == nil) || got != nil && (got.Kind != c.shared.Kind || got.Namespace != c.shared.Namespace || got.Name != c.shared.Name || got.Address != c.shared.Address || got.Source != c.source) {
 			t.Errorf("%q 读回 %+v", rule, got)
 		}
 	}

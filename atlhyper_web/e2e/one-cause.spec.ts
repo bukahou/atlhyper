@@ -27,15 +27,15 @@ test("同一分钟一起坏的：标题写几个一起坏、源头还不知道�
 
 test("共同的入口：标题写是哪个组件断了，说得出共同的那一处", async ({ page, app, backend }) => {
   backend.on("GET /api/v2/aiops/incidents/{id}/investigation", notInvestigated);
-  backend.on("GET /api/v2/aiops/incidents/{id}", { ...incidentDetail, ...self, showcase: [], impacts: [], impacted: [], coGroup: group({ kind: "entry", shared: { kind: "deployment", namespace: "edge", name: "tunnel", source: true } }) });
+  backend.on("GET /api/v2/aiops/incidents/{id}", { ...incidentDetail, ...self, showcase: [], impacts: [], impacted: [], coGroup: group({ kind: "entry", shared: { kind: "deployment", namespace: "edge", name: "tunnel", address: "", source: true } }) });
   await app.open(paths.incident(ACTIVE_INCIDENT));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("edge/tunnel 断了，经过它的入口从外面打不开，一共 4 个对象");
 });
 
 test("多出来的时间都花在一个数据库上的：标题下面写是哪一个", async ({ page, app, backend }) => {
   backend.on("GET /api/v2/aiops/incidents/{id}/investigation", notInvestigated);
-  const blamed: Schemas["AIOpsDependencyBlame"] = { kind: "database", name: "mysql:orders", failing: false, since: activeIncident.startedAt, nowMs: 246, usualMs: 6, nowErrorPct: 0, usualErrorPct: 0, sharePct: 98, callers: 1, worse: 1 };
+  const blamed: Schemas["AIOpsDependencyBlame"] = { kind: "database", name: "redis", address: "cache.shop", failing: false, since: activeIncident.startedAt, nowMs: 246, usualMs: 6, nowErrorPct: 0, usualErrorPct: 0, sharePct: 98, callers: 1, worse: 1 };
   backend.on("GET /api/v2/aiops/incidents/{id}", { ...incidentDetail, blamed });
   await app.open(paths.incident(ACTIVE_INCIDENT));
-  await expect(page.getByText("多出来的时间大半花在数据库 mysql:orders 上").first()).toBeVisible();
+  await expect(page.getByText("多出来的时间大半花在数据库 redis@cache.shop 上").first()).toBeVisible();
 });

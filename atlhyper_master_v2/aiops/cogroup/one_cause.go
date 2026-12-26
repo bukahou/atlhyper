@@ -10,7 +10,7 @@ import (
 )
 
 // one_cause.go 一个原因弄坏一片的几种（aiops/onecause 判）：同一分钟一起坏的、共同的入口、共同的数据库或外部地址。
-// 这里只记着它们属于哪一组；共同的那一处写在规则里（种类|命名空间|名字），随事件落库
+// 这里只记着它们属于哪一组；共同的那一处写在规则里（种类|命名空间|名字；数据库没有命名空间，中间写要带上的地址），随事件落库
 
 const (
 	togetherPrefix   = "together:"   // 同一分钟一起坏的；后面是它们共同的那一处，说不出为空
@@ -31,7 +31,11 @@ func OneCauseRule(kind string, shared *aiops.SharedObject) string {
 	if prefix == "" || shared == nil {
 		return prefix
 	}
-	return prefix + strings.Join([]string{shared.Kind, shared.Namespace, shared.Name}, sharedSep)
+	between := shared.Namespace
+	if shared.Kind == aiops.SharedDatabase {
+		between = shared.Address
+	}
+	return prefix + strings.Join([]string{shared.Kind, between, shared.Name}, sharedSep)
 }
 
 // IsOneCauseRule 是不是一个原因弄坏一片的那几种
@@ -53,7 +57,13 @@ func SharedOf(rule string) *aiops.SharedObject {
 	if kind == "" || len(parts) != 3 || parts[2] == "" {
 		return nil
 	}
-	return &aiops.SharedObject{Kind: parts[0], Namespace: parts[1], Name: parts[2], Source: kind != model.CoGroupKindTogether}
+	shared := &aiops.SharedObject{Kind: parts[0], Name: parts[2], Source: kind != model.CoGroupKindTogether}
+	if shared.Kind == aiops.SharedDatabase {
+		shared.Address = parts[1]
+	} else {
+		shared.Namespace = parts[1]
+	}
+	return shared
 }
 
 // OneCauseRuleOf 一组里各起存下的规则里，一个原因弄坏一片的那一条：合成之后又看出别处也一起坏的，以「同一分钟一起坏的」为准；没有为空串
