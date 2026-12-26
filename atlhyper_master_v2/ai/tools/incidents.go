@@ -146,12 +146,15 @@ func recentIncidents(ctx context.Context, d Deps, clusterID string, p recentInci
 		list = list[:limit]
 	}
 	conclusions := conclusionAllowed(ctx)
-	conditions := conditionSpecificsAllowed(ctx)
+	conditions, peers := conditionSpecificsAllowed(ctx), peersAllowed(ctx)
 	operators := operatorsAllowed(ctx)
 	items := make([]map[string]any, 0, len(list))
 	for _, inc := range list {
 		if !conditions {
 			inc = inc.WithoutNotifySettings()
+		}
+		if !peers {
+			inc = inc.WithoutPeers()
 		}
 		if !operators {
 			inc = inc.WithoutOperators()
@@ -270,6 +273,9 @@ func operatorsAllowed(ctx context.Context) bool {
 func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentDetail) map[string]any {
 	if !conditionSpecificsAllowed(ctx) {
 		detail = detail.WithoutNotifySettings()
+	}
+	if !peersAllowed(ctx) {
+		detail = detail.WithoutPeers()
 	}
 	if !operatorsAllowed(ctx) {
 		detail = detail.WithoutOperators()

@@ -28,6 +28,9 @@ export function numberText(v: number, unit: string, units: { ms: string; s: stri
   return String(Number(v.toFixed(1)));
 }
 
+/** 这一行是谁；没有权限看主机名的，写它是哪一种 */
+export const rowName = (row: Pick<SpreadRow, "name" | "type">, types: Record<string, string>): string => row.name || (types[row.type] ?? row.type);
+
 export function rowLines(row: SpreadRow, now: Date, t: Texts): { sub: string; value: string; note: string } {
   const c = t.copy;
   const late = row.lateSeconds;
@@ -42,7 +45,7 @@ export function rowLines(row: SpreadRow, now: Date, t: Texts): { sub: string; va
   if (row.replicas) return { sub: fill(c.replicas, { n: row.replicas.desired }), value: `${row.replicas.desired - row.replicas.down} / ${row.replicas.desired}`, note: when || span };
   if (row.type === "external") return { sub: row.failures > 0 ? fill(c.failures, { n: row.failures }) : c.unreachable, value: span, note: when };
   if (row.peakErrorPct !== null) return { sub: t.metrics["call.error_rate"] ?? "", value: fill(c.peak, { v: numberText(row.peakErrorPct, "percent", t.units) }), note: when || span };
-  return { sub: t.types[row.type] ?? row.type, value: span, note: when };
+  return { sub: row.name ? rowName({ name: "", type: row.type }, t.types) : "", value: span, note: when };
 }
 
 /** 时间轴里的几个时刻；在时间轴之前的发布另写一行 */

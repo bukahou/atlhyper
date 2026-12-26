@@ -213,6 +213,29 @@ func TestIncidentToolsHideConditionSpecifics(t *testing.T) {
 	}
 }
 
+// 被调方的主机：没有链路权限的调用人拿不到，与事件接口同一条规则；数据库的种类照给
+func TestIncidentToolsHidePeers(t *testing.T) {
+	const host, address = "pay.example.net", "cache.shop"
+	f := newQuestionFixture()
+	f.incidents[0].Blamed = &aiops.DependencyBlame{Kind: aiops.SharedExternal, Name: host}
+	f.incidents[0].CoGroup = &aiops.IncidentCoGroup{ID: "inc-0000000000000001", Representative: true, Size: 2, Kind: model.CoGroupKindDependency,
+		Shared: &aiops.SharedObject{Kind: aiops.SharedDatabase, Name: "redis", Address: address, Source: true}}
+	f.incidentDetail = &aiops.IncidentDetail{Incident: *f.incidents[0]}
+	noTraces := func(p string) bool { return p != aiops.PeersPermission }
+	for tool, params := range map[string]string{"get_recent_incidents": `{}`, "get_incident": `{"incident_id":"inc-0000000000000001"}`} {
+		raw, _ := json.Marshal(askTool(t, f, tool, params, noTraces))
+		full, _ := json.Marshal(askTool(t, f, tool, params, allowAll))
+		for _, secret := range []string{host, address} {
+			if strings.Contains(string(raw), secret) || !strings.Contains(string(full), secret) {
+				t.Errorf("%s 给不给 %q 不对：%s", tool, secret, raw)
+			}
+		}
+		if !strings.Contains(string(raw), `"redis"`) {
+			t.Errorf("%s 种类照给：%s", tool, raw)
+		}
+	}
+}
+
 // 维护时段的名字：没有通知设置权限的调用人（对话、MCP）在列表与详情里都拿不到，与事件接口同一条规则；发布的工作负载名照给
 func TestIncidentToolsHideWindowName(t *testing.T) {
 	const name = "示例时段名"

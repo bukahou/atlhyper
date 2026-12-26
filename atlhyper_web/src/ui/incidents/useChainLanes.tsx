@@ -40,7 +40,7 @@ export function useChainLanes(compact = false, showPeak = false): (chain: Incide
     const curve = l.status === "ok" && l.metric ? (c.metric[l.metric.key] ?? l.metric.key) : (c.reason[l.reason] ?? l.reason);
     const what = linked ? [l.metric ? curve : "", linked.what].filter(Boolean).join(" · ") : curve;
     const compactWhat = [type, what].filter(Boolean).join(" · ");
-    const label = laneNameText(l, g);
+    const label = laneNameText(l, g) || (s.subjectType[l.entity.kind] ?? "");
     const name = linked?.name ?? (href ? <UiLink href={href}>{label}</UiLink> : label);
     const tag = linked?.tag ?? local?.tag ?? (l.role === "root" ? { text: c.root, tone: "crit" as const } : null);
     const root = tag && <Tag tone={tag.tone}>{tag.text}</Tag>;

@@ -5753,9 +5753,9 @@ export interface components {
         AIOpsDependencyBlame: {
             /** @enum {string} */
             kind: "database" | "external";
-            /** @description 数据库是「种类:库名」（没有库名的只有种类），外部地址是主机名 */
+            /** @description 数据库是「种类:库名」（没有库名的只有种类），外部地址是主机名（没有链路权限 traces.read 时为空串） */
             name: string;
-            /** @description 数据库在哪个地址（写给人看时接在名字后面：redis@cache.shop）：没有库名、或同名的不止一处时才有；其余为空串 */
+            /** @description 数据库在哪个地址（写给人看时接在名字后面：redis@cache.shop）：没有库名、或同名的不止一处时才有；其余、没有链路权限（traces.read）时为空串 */
             address: string;
             /** @description 它在出错；false = 变慢 */
             failing: boolean;
@@ -5778,8 +5778,9 @@ export interface components {
             /** @description database（都调用同一个数据库，name 是「种类:库名」）/ external（都调用集群外面的同一个地址）/ service（都调用同一个服务）/ node（都在同一台节点上）/ release（都刚在 name 这个命名空间里一起发布过）/ namespace（都在 name 这个命名空间里）；kind = entry 的组写那个组件的类型（deployment、daemonset、statefulset） */
             kind: string;
             namespace: string;
+            /** @description 外部地址是主机名，没有链路权限（traces.read）时为空串 */
             name: string;
-            /** @description 数据库在哪个地址（写给人看时接在名字后面：redis@cache.shop）：没有库名、或同名的不止一处时才有；其余为空串 */
+            /** @description 数据库在哪个地址（写给人看时接在名字后面：redis@cache.shop）：没有库名、或同名的不止一处时才有；其余、没有链路权限（traces.read）时为空串 */
             address: string;
             /** @description 它就是源头；false = 只看得出都和它有关，源头还不知道 */
             source: boolean;
@@ -10085,7 +10086,7 @@ export interface components {
         SpreadRow: {
             /** @description 链上的哪一环（ChainLane.key，看证据用）；对不上为空串 */
             lane: string;
-            /** @description type 是 outside（源头是集群外面的一个地址）时是主机名 */
+            /** @description type 是 outside（源头是集群外面的一个地址）时是主机名，没有链路权限（traces.read）时为空串 */
             name: string;
             type: string;
             /**

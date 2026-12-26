@@ -1,8 +1,10 @@
 package tools
 
 import (
+	"context"
 	"strings"
 
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -29,8 +31,13 @@ var coGroupFieldText = func() string {
 		"除了写明 shared.source 为真的，组不表示谁引起了谁（因果上的源头看 rootIncidentId）；一组只自动调查代表那一起，调查结论看代表的。"
 }()
 
+// peersAllowed 调用人能不能看被调方的主机（与事件接口同一个权限：aiops.PeersPermission）
+func peersAllowed(ctx context.Context) bool {
+	return toolkit.FieldAllowed(ctx, toolkit.Access{Permission: aiops.PeersPermission, Sensitivity: toolkit.S1Content})
+}
+
 // blamedFieldText 事件的 blamed 是什么
-const blamedFieldText = "blamed 不为 null 的，这一起多出来的时间或失败大半花在同一个数据库或集群外面的地址上（kind、name，address 只在光看名字分不出是哪一个时才有；failing 是出错还是变慢，nowMs / usualMs、nowErrorPct / usualErrorPct 现在与平时，" +
+const blamedFieldText = "blamed 不为 null 的，这一起多出来的时间或失败大半花在同一个数据库或集群外面的地址上（kind、name，address 只在光看名字分不出是哪一个时才有，外部地址的 name 为空是没有权限看主机名；failing 是出错还是变慢，nowMs / usualMs、nowErrorPct / usualErrorPct 现在与平时，" +
 	"callers 看得到几个服务在调它、worse 其中几个一起变坏）：源头多半是那一处，它自己没有单独的检测；callers 为 1 时也可能是这个服务自己的查询。"
 
 // coGroupOf 归成的那一组（与事件接口的 coGroup 同一份）：组编号（= 代表的事件号）、这一起是不是代表、组里几起、种类（同一次发布的带是哪一次）；

@@ -11,7 +11,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { IncidentChain } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { roundAxisText } from "@/lib/incident/round";
-import { marksOnAxis, rowLines, type SpreadRow } from "@/lib/incident/spread";
+import { marksOnAxis, rowLines, rowName, type SpreadRow } from "@/lib/incident/spread";
 import { SpreadAxis, SpreadLane } from "@/ui/charts/SpreadLane";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -76,7 +76,7 @@ export function SpreadCard({ incidentId, clusterId, query, picked, onPick }: Pro
               {unchecked.length > 0 && <div className="g-li"><Dot />{names(unchecked, c.unchecked)}</div>}
               {x.round && <p className="g-li mut2 sm">{roundAxisText(x.round, t.ui.incidents.chain)}</p>}
               {lane && lane.type !== "more" && (
-                <EvidencePanel clusterId={clusterId} incidentId={incidentId} lane={lane.entity.key} name={lane.entity.host || lane.entity.name} kind={lane.entity.kind} namespace={lane.entity.namespace} present={lane.entity.present !== false} window={x.window} />
+                <EvidencePanel clusterId={clusterId} incidentId={incidentId} lane={lane.entity.key} name={lane.entity.host || rowName({ name: lane.entity.name, type: lane.entity.kind }, t.ui.incidents.subjectType)} kind={lane.entity.kind} namespace={lane.entity.namespace} present={lane.entity.present !== false} window={x.window} />
               )}
             </>
           );
@@ -89,14 +89,15 @@ export function SpreadCard({ incidentId, clusterId, query, picked, onPick }: Pro
 function Row({ row, chain, first, now, on, onPick }: { row: SpreadRow; chain: IncidentChain; first: boolean; now: Date; on: boolean; onPick: () => void }) {
   const { t } = useI18n();
   const c = t.ui.glance.spread;
+  const name = rowName(row, t.ui.incidents.subjectType);
   const text = rowLines(row, now, { copy: c, metrics: t.ui.incidents.chain.metric, types: t.ui.incidents.subjectType, units: t.ui.services.units, delay: t.ui.incidents.chain.delay });
   const body = (
     <>
       <div className="who">
-        <b title={row.name}>{row.name}</b>
+        <b title={name}>{name}</b>
         <small>{text.sub}</small> <Tag tone={row.role === "source" ? "crit" : "warn"}>{c[row.role]}</Tag>
       </div>
-      <SpreadLane row={row} times={chain.timestamps} window={chain.window} marks={first ? marksOnAxis(chain, c.marks) : []} label={`${row.name} ${text.sub} ${text.value}`} />
+      <SpreadLane row={row} times={chain.timestamps} window={chain.window} marks={first ? marksOnAxis(chain, c.marks) : []} label={`${name} ${text.sub} ${text.value}`} />
       <div className="val">
         <strong>{text.value}</strong>
         {text.note}

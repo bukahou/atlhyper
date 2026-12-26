@@ -11,7 +11,7 @@ import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
 import { homeSteps, nowAmount, splitAmount } from "@/lib/incident/home";
 import { causeText, rowText } from "@/lib/incident/list-row";
-import { marksOnAxis, rowLines } from "@/lib/incident/spread";
+import { marksOnAxis, rowLines, rowName } from "@/lib/incident/spread";
 import { incidentChainQuery, incidentDetailQuery } from "@/queries/aiops";
 import { plansQuery } from "@/queries/plans";
 import { setAskDraft } from "@/ui/ask/pending";
@@ -129,7 +129,7 @@ function Figure({ chain, brief: b, now }: { chain: IncidentChain; brief: Overvie
   const text = lines(row);
   const current = nowAmount(row, b.lead?.incident.what, t.ui.what);
   const [from, to] = [Date.parse(chain.window.from), Date.parse(chain.window.to)];
-  const label = fill(c.figure, { name: row.name, metric: text.sub });
+  const label = fill(c.figure, { name: rowName(row, t.ui.incidents.subjectType), metric: text.sub });
   return (
     <>
       <div className="g-fig-hd">
@@ -148,8 +148,9 @@ function Steps({ chain, fine, now }: { chain: IncidentChain; fine: number | null
   const steps = homeSteps(chain.spread, fine, {
     copy: t.ui.home.now.steps,
     listSep: t.ui.glance.facts.listSep,
+    name: (row) => rowName(row, t.ui.incidents.subjectType),
     at: (iso) => (new Date(iso).toDateString() === now.toDateString() ? shortDateTime(iso, now).slice(-5) : shortDateTime(iso, now)),
-    sub: (row) => { const l = lines(row); return `${l.sub} · ${l.value}`; },
+    sub: (row) => { const l = lines(row); return [l.sub, l.value].filter(Boolean).join(" · "); },
   });
   return (
     <ol className="g-path" aria-label={t.ui.glance.spread.title}>

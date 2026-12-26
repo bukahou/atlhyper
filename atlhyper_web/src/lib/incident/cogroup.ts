@@ -25,8 +25,9 @@ export interface CoGroupTexts {
   dependency?: Partial<CoGroupTexts>;
 }
 
-/** 一处写成话（{name}）：名字带上命名空间，或后端说要写的地址（redis@cache.shop） */
+/** 一处写成话（{name}）：名字带上命名空间，或后端说要写的地址（redis@cache.shop）；没有权限看主机名的写不带名字的那一句 */
 export function placeText(place: { kind: string; name: string; namespace?: string; address?: string }, kinds: Record<string, string>): string {
+  if (!place.name && kinds[`${place.kind}Hidden`]) return kinds[`${place.kind}Hidden`];
   const name = place.address ? `${place.name}@${place.address}` : place.namespace ? `${place.namespace}/${place.name}` : place.name;
   return kinds[place.kind] ? fillTemplate(kinds[place.kind], { name }) : name;
 }

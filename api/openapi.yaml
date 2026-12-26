@@ -12747,10 +12747,10 @@ components:
           enum: [database, external]
         name:
           type: string
-          description: 数据库是「种类:库名」（没有库名的只有种类），外部地址是主机名
+          description: 数据库是「种类:库名」（没有库名的只有种类），外部地址是主机名（没有链路权限 traces.read 时为空串）
         address:
           type: string
-          description: 数据库在哪个地址（写给人看时接在名字后面：redis@cache.shop）：没有库名、或同名的不止一处时才有；其余为空串
+          description: 数据库在哪个地址（写给人看时接在名字后面：redis@cache.shop）：没有库名、或同名的不止一处时才有；其余、没有链路权限（traces.read）时为空串
         failing:
           type: boolean
           description: 它在出错；false = 变慢
@@ -12788,9 +12788,10 @@ components:
           type: string
         name:
           type: string
+          description: 外部地址是主机名，没有链路权限（traces.read）时为空串
         address:
           type: string
-          description: 数据库在哪个地址（写给人看时接在名字后面：redis@cache.shop）：没有库名、或同名的不止一处时才有；其余为空串
+          description: 数据库在哪个地址（写给人看时接在名字后面：redis@cache.shop）：没有库名、或同名的不止一处时才有；其余、没有链路权限（traces.read）时为空串
         source:
           type: boolean
           description: 它就是源头；false = 只看得出都和它有关，源头还不知道
@@ -21019,7 +21020,7 @@ components:
           description: 链上的哪一环（ChainLane.key，看证据用）；对不上为空串
         name:
           type: string
-          description: type 是 outside（源头是集群外面的一个地址）时是主机名
+          description: type 是 outside（源头是集群外面的一个地址）时是主机名，没有链路权限（traces.read）时为空串
         type:
           type: string
         role:

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { incidentsEn } from "@/i18n/locales/ui-incidents-en";
+import { whatEn } from "@/i18n/locales/ui-what-en";
+import { whatJa } from "@/i18n/locales/ui-what-ja";
 import { whatZh } from "@/i18n/locales/ui-what-zh";
 import { enIncidentDetail } from "@/i18n/locales/incident-en";
 import { jaIncidentDetail } from "@/i18n/locales/incident-ja";
@@ -132,9 +134,11 @@ describe("一个原因弄坏一片", () => {
     expect(coGroupLines(one("entry", false, shared("deployment", "tunnel", "edge", true)), incidentsZh.coGroup, span, whatZh.shared).head).toBe("从外面进来都要经过的 edge/tunnel 坏了，这一起是它带的（一共 21 起），调查与复盘见那个组件的一起：");
     expect(coGroupLines(one("dependency", false, shared("database", "mysql:orders", "", true)), incidentsZh.coGroup, span, whatZh.shared).head).toContain("它们都调用数据库 mysql:orders，");
   });
-  it("同名的不止一处、没有库名的写出地址", () => {
+  it("同名的不止一处、没有库名的写出地址；没有权限看主机名的不编名字", () => {
     expect(sharedText(shared("database", "redis", "", false, "cache.shop"), whatZh.shared)).toBe("都调用数据库 redis@cache.shop");
     expect(sharedText(shared("database", "redis"), whatZh.shared)).toBe("都调用数据库 redis");
+    expect(sharedText(shared("external", ""), whatZh.shared)).toBe("都调用集群外面的同一个地址");
+    for (const what of [whatJa, whatEn]) expect(sharedText(shared("external", ""), what.shared)).toBe(what.shared.externalHidden);
   });
   it("时间线与复盘那一句三种语言、每一种都有", () => {
     for (const [detail, incidents] of [[zhIncidentDetail, incidentsZh], [jaIncidentDetail, incidentsJa], [enIncidentDetail, incidentsEn]] as const) {

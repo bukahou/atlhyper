@@ -61,5 +61,8 @@ func incidentFor(r *http.Request, inc *aiops.Incident) *aiops.Incident {
 	if !CanSeeConditionSpecifics(r) {
 		inc = inc.WithoutNotifySettings()
 	}
+	if !CanReadTraceContent(r) {
+		inc = inc.WithoutPeers()
+	}
 	return inc
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { IncidentChain, IncidentDetail, IncidentInvestigation } from "@/api/aiops";
 import { zh } from "@/i18n/locales/zh";
 import { factsOf } from "./facts";
-import { marksOnAxis, rowLines, type SpreadRow } from "./spread";
+import { marksOnAxis, rowLines, rowName, type SpreadRow } from "./spread";
 import { basisOf, whyOf } from "./why";
 
 const g = zh.ui.glance;
@@ -44,6 +44,11 @@ describe("怎么传开的一行", () => {
   it("副本断了的写还剩几个与从几点到几点，不写内存", () => {
     expect(rowLines(row({ replicas: { desired: 2, down: 2 } }), now, texts)).toEqual({ sub: "能用的副本 · 共 2 个", value: "0 / 2", note: `${at("2026-01-08T03:00:00Z")} – ${at("2026-01-08T03:06:00Z")}` });
     expect(rowLines(row({ type: "external", failures: 4, to: null }), now, texts)).toMatchObject({ sub: "从外面打不开 4 次", value: `${at("2026-01-08T03:00:00Z")} 起，还没好` });
+  });
+  it("集群外面的一个地址慢了：不写成从外面打不开；没有权限看主机名的写它是哪一种", () => {
+    expect(rowLines(row({ type: "outside", name: "pay.example.net" }), now, texts).sub).toBe("集群外面的地址");
+    expect(rowLines(row({ type: "outside", name: "" }), now, texts).sub).toBe("");
+    expect([rowName({ type: "outside", name: "pay.example.net" }, texts.types), rowName({ type: "outside", name: "" }, texts.types)]).toEqual(["pay.example.net", "集群外面的地址"]);
   });
   it("时间轴之外的时刻不画在图上", () => {
     const chain = { window: { from: "2026-01-08T02:52:00Z", to: "2026-01-08T03:20:00Z", stepSeconds: 60 }, spread: { marks: [{ kind: "release", at: "2026-01-08T01:00:00Z", name: "web" }, { kind: "found", at: "2026-01-08T03:03:00Z", name: "" }] } } as unknown as IncidentChain;

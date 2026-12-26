@@ -7,7 +7,7 @@ import type { IncidentWhat } from "./what";
 
 type Spread = IncidentChain["spread"];
 const row = (name: string, role: string, from: string) => ({ name, role, from }) as Spread["rows"][number];
-const texts = { copy: homeZh.now.steps, listSep: "、", at: (iso: string) => iso.slice(11, 16), sub: (r: Spread["rows"][number]) => `${r.name} 的数` };
+const texts = { copy: homeZh.now.steps, listSep: "、", name: (r: Spread["rows"][number]) => r.name, at: (iso: string) => iso.slice(11, 16), sub: (r: Spread["rows"][number]) => `${r.name} 的数` };
 const spread = (x: Partial<Spread>): Spread => ({ rows: [], more: 0, checked: [], unchecked: [], marks: [], ...x });
 
 describe("homeSteps", () => {

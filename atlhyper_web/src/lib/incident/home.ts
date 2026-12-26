@@ -31,6 +31,8 @@ export interface HomeStep {
 
 interface StepTexts {
   copy: NowCopy["steps"];
+  /** 一处是谁 */
+  name: (row: IncidentChain["spread"]["rows"][number]) => string;
   /** 几个名字之间的分隔 */
   listSep: string;
   at: (iso: string) => string;
@@ -48,13 +50,13 @@ export function homeSteps(spread: IncidentChain["spread"], fine: number | null, 
   const together = spread.rows.filter((r) => r.role === "together"); // 同一分钟一起坏的几处：源头还不知道，不挑一个写成源头
   const dragged = spread.rows.filter((r) => r.role === "dragged");
   if (release) steps.push({ tone: "acc", when: t.at(release.at), title: fill(c.release, { name: release.name }), sub: "" });
-  if (source) steps.push({ tone: "crit", when: fill(c.source, { at: t.at(source.from) }), title: fill(c.began, { name: source.name }), sub: t.sub(source) });
+  if (source) steps.push({ tone: "crit", when: fill(c.source, { at: t.at(source.from) }), title: fill(c.began, { name: t.name(source) }), sub: t.sub(source) });
   if (together.length > 0) {
-    steps.push({ tone: "crit", when: t.at(together[0].from), title: fill(c.together, { name: together[0].name, n: together.length + spread.more }), sub: t.sub(together[0]) });
+    steps.push({ tone: "crit", when: t.at(together[0].from), title: fill(c.together, { name: t.name(together[0]), n: together.length + spread.more }), sub: t.sub(together[0]) });
   }
   if (dragged.length > 0) {
     const n = dragged.length + (together.length > 0 ? 0 : spread.more);
-    steps.push({ tone: "warn", when: t.at(dragged[0].from), title: fill(n > 1 ? c.draggedMore : c.dragged, { name: dragged[0].name, n }), sub: t.sub(dragged[0]) });
+    steps.push({ tone: "warn", when: t.at(dragged[0].from), title: fill(n > 1 ? c.draggedMore : c.dragged, { name: t.name(dragged[0]), n }), sub: t.sub(dragged[0]) });
   }
   const checked = spread.checked.length > 0 ? fill(c.checked, { names: spread.checked.slice(0, 3).map((x) => x.name).join(t.listSep) }) : "";
   if (fine !== null && fine > 0) steps.push({ tone: "ok", when: c.fine, title: fill(c.rest, { n: fine }), sub: checked });
