@@ -26,6 +26,8 @@ type Summary struct {
 	// 按错误数从多到少，只含错误数最多的若干个服务（条数上限由 Agent 的查询定），没有错误的服务不在其中。
 	// 旧版 Agent 不带此字段，解出来是 nil
 	ServiceErrors []ServiceErrorCount `json:"serviceErrors"`
+	// ServiceErrorsAt ServiceErrors 查到哪一刻为止（Agent 的钟）；旧版 Agent 不带。随 cluster.ServiceMinutes 上报
+	ServiceErrorsAt time.Time `json:"-"`
 
 	// ByNamespace 按命名空间的日志条数（同一时间窗），从多到少，最多若干个；旧版 Agent 不带此字段，解出来是 nil
 	ByNamespace []NamespaceCount `json:"byNamespace"`
@@ -75,4 +77,12 @@ type ServiceErrorCount struct {
 	// Environment 日志带的环境；没报环境、或旧版 Agent（不按环境分）为空串，主控按这一轮的服务清单认环境
 	Environment string `json:"environment,omitempty"`
 	Count       int64  `json:"count"`
+	// Minutes 窗口里每一分钟自己的条数，从早到晚，没有的分钟不在里面；旧版 Agent 不带。另外上报（cluster.ServiceMinutes），不随这一行给页面
+	Minutes []MinuteCount `json:"-"`
+}
+
+// MinuteCount 一分钟里的条数
+type MinuteCount struct {
+	Start int64 `json:"t"` // 这一分钟从哪一刻起（Unix 秒，集群的钟）
+	Count int64 `json:"n"`
 }

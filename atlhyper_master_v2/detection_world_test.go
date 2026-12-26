@@ -87,12 +87,14 @@ type sceneWorld struct {
 	attempts map[string][]probe.Attempt
 	// queriesFail 遥测的存储查不了；collectorStopped 采集器停了：查得了，只是没有新数据；offline Agent 联系不上
 	queriesFail, collectorStopped, offline bool
+	// oldAgent 旧版 Agent：服务统计不带每一分钟自己的数
+	oldAgent bool
 }
 
 func newSceneWorld(seed uint64) *sceneWorld {
 	now := time.Now()
 	w := &sceneWorld{rng: rand.New(rand.NewPCG(seed, 7)), born: now.Add(-30 * 24 * time.Hour), attempts: map[string][]probe.Attempt{},
-		opened: now, hours: sceneHours{}, seed: seed}
+		opened: now, hours: sceneHours{}, seed: seed, oldAgent: *oldAgents}
 	for _, name := range []string{"node-1", "node-2", "node-3"} {
 		w.nodes = append(w.nodes, &sceneNode{name: name, readySince: w.born})
 	}

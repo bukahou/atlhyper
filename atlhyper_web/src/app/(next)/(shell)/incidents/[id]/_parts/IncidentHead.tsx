@@ -21,7 +21,7 @@ import { OwnerActs, OwnerText } from "@/ui/incidents/OwnerActs";
 /** 从多少慢到多少，标题里已经写了 */
 const LATENCY = "incident.impact_latency";
 
-export function IncidentHead({ x, chain, chainPending, now }: { x: IncidentDetail; chain: IncidentChain | undefined; chainPending: boolean; now: Date }) {
+export function IncidentHead({ x, chain, now }: { x: IncidentDetail; chain: IncidentChain | undefined; now: Date }) {
   const { t } = useI18n();
   const s = t.ui.incidents;
   const phrase = usePhraseText();
@@ -30,7 +30,7 @@ export function IncidentHead({ x, chain, chainPending, now }: { x: IncidentDetai
   // 真的好了的用绿的；失联关闭、当作新的平时的不是
   const over = !isActive(x.state) && !x.endUnknown && x.closeReason !== "new_usual";
   const said = rowText({ ...x, impacted: [] }, isActive(x.state) && !x.clearing, texts);
-  const facts = factsOf(x, chain, chainPending, now, { copy: t.ui.glance.facts, duration: s.duration, endUnknown: t.ui.incidentPage.span.unknownEnd });
+  const facts = factsOf(x, now, { copy: t.ui.glance.facts, duration: s.duration, endUnknown: t.ui.incidentPage.span.unknownEnd });
   const type = [s.subjectType[x.subjectType] ?? x.subjectType, x.subjectNamespace].filter(Boolean).join(" · ");
   return (
     <header className="ph c12 g-head">

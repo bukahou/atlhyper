@@ -169,6 +169,7 @@ func (p *processorImpl) takePending(clusterID string, ingest *clusterIngest) *ar
 	}
 	// 与上一次处理的是同一批请求的服务统计标出来（下游照样显示、不当新读数）：和上一次处理的比，中间没处理的不算
 	if next.snapshot.OTel != nil {
+		next.snapshot.OTel.UnpackMinutes()
 		ingest.apm.mark(next.snapshot.OTel.APMServices)
 	}
 	// 补上 Master 记下的（链路服务名对应等），之后读快照的各处看到同一份

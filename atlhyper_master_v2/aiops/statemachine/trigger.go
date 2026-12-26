@@ -87,7 +87,7 @@ func (sm *StateMachine) openingsDue(clusterID string, c *clusterEntries, subject
 		preview := *entry
 		sm.refreshExpected(&preview)
 		if to, due, _ := advance(&preview, risk, now); due && opensIncident(entry.CurrentState, to) {
-			openings = append(openings, Opening{ClusterID: clusterID, SubjectKey: subjectKey, Onset: time.Unix(onsetOfTransition(&preview, now), 0).In(now.Location()), At: now, Risk: risk})
+			openings = append(openings, Opening{ClusterID: clusterID, SubjectKey: subjectKey, Onset: time.Unix(realOnset(&preview, to, risk, onsetOfTransition(&preview, now)), 0).In(now.Location()), At: now, Risk: risk})
 		}
 	}
 	return openings
@@ -274,16 +274,9 @@ func advance(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk, now time.T
 		since := max(risk.Confirmed.Since.Unix(), entry.RecoveryStartedAt)
 		entry.ConditionMetSince = min(entry.ConditionMetSince, since)
 	}
+	followReal(entry, cond.to, risk)
 	due = (confirmed || now.Sub(time.Unix(entry.ConditionMetSince, 0)) >= cond.minDuration) && escalationBacked(entry, cond, risk)
 	return cond.to, due, false
-}
-
-// onsetOfTransition 这次转换的异常起点：条件开始满足的时刻（建事件要持续 2 分钟，起点比开事件早 2 分钟），不是转换这一刻
-func onsetOfTransition(entry *aiops.StateMachineEntry, now time.Time) int64 {
-	if entry.ConditionMetSince != 0 && entry.ConditionMetSince < now.Unix() {
-		return entry.ConditionMetSince
-	}
-	return now.Unix()
 }
 
 // conditionSupported 这一轮的数据撑不撑得起正在满足的出口：
@@ -336,7 +329,8 @@ func (sm *StateMachine) transition(
 	entry.CurrentState = to
 
 	// 通知、详情页与 AI 上下文的「开始时间 / 持续时间」都按它算
-	onset := onsetOfTransition(entry, now)
+	noticed := onsetOfTransition(entry, now)
+	onset := realOnset(entry, to, risk, noticed)
 
 	var kind aiops.TransitionKind
 	var adjust []func(*aiops.IncidentTransition)
@@ -367,7 +361,7 @@ func (sm *StateMachine) transition(
 		entry.ReachedIncident = false
 		entry.Recurrence = 0
 		entry.OccurrenceTimes = []int64{now.Unix()}
-		entry.EpisodeStartedAt, entry.WorsenedAt = onset, 0
+		entry.EpisodeStartedAt, entry.NoticedAt, entry.WorsenedAt = onset, noticed, 0
 		entry.RootCause, entry.RootOnset = "", 0 // 新的一起事件：源头重新取
 		entry.NewEvidenceSinceOpen = false
 		entry.SeverityCapNoted = false
@@ -381,7 +375,7 @@ func (sm *StateMachine) transition(
 		kind = aiops.TransitionRecoveryStarted
 		entry.RecoveryStartedAt = now.Unix()
 		// 异常的终点与起点对称：风险降到清除门槛以下、一直保持到现在的那一刻（保持期里回升过的，计时已清零，取最后一次）
-		clearedAt := time.Unix(onset, 0).In(now.Location())
+		clearedAt := time.Unix(realEnd(entry, risk, onset), 0).In(now.Location())
 		adjust = append(adjust, func(t *aiops.IncidentTransition) { t.ClearedAt = clearedAt })
 
 	case from == aiops.StateRecovery && to == aiops.StateWarning:
@@ -389,8 +383,8 @@ func (sm *StateMachine) transition(
 		entry.RecoveryStartedAt = 0 // 复发：观察期作废，下次恢复重新计
 		entry.Recurrence++
 		entry.OccurrenceTimes = append(recentOccurrences(entry.OccurrenceTimes, now), now.Unix())
-		entry.EpisodeStartedAt, entry.WorsenedAt = onset, 0 // 严重度是峰值、不回头降：复发后哪一刻又到这么重，看不出来
-		entry.NewEvidenceSinceOpen = false                  // 复发：新依据从这一次复发起重新记
+		entry.EpisodeStartedAt, entry.NoticedAt, entry.WorsenedAt = onset, noticed, 0 // 严重度是峰值、不回头降：复发后哪一刻又到这么重，看不出来
+		entry.NewEvidenceSinceOpen = false                                            // 复发：新依据从这一次复发起重新记
 	}
 
 	if kind != aiops.TransitionRecoveryStarted {
@@ -420,15 +414,6 @@ func (sm *StateMachine) transition(
 		"to", to,
 		"rFinal", risk.RFinal,
 	)
-}
-
-// recurOnset 恢复观察中这一次超门槛从什么时候开始：已经在计「回到警告」时取开始计的时刻，否则就是这一轮。
-// 另开一起还是并在同一起按它判（与 transition 里的 onset 同一个时刻）
-func recurOnset(entry *aiops.StateMachineEntry, now time.Time) int64 {
-	if entry.ConditionMetSince != 0 && entry.ConditionTarget == aiops.StateWarning {
-		return entry.ConditionMetSince
-	}
-	return now.Unix()
 }
 
 // reopensAfterRecovery 恢复观察中再出问题时要不要另开一起：按 aiops.RecurRuleOf 只看升级到过「事件中」的事件，与告警条件开的事件同一条规则
@@ -524,6 +509,9 @@ func (sm *StateMachine) emit(
 	}
 	if entry.EpisodeStartedAt != 0 {
 		transition.EpisodeStartedAt = time.Unix(entry.EpisodeStartedAt, 0).In(now.Location())
+	}
+	if entry.NoticedAt != 0 && entry.NoticedAt != entry.EpisodeStartedAt {
+		transition.NoticedAt = time.Unix(entry.NoticedAt, 0).In(now.Location())
 	}
 	if entry.WorsenedAt != 0 {
 		transition.WorsenedAt = time.Unix(entry.WorsenedAt, 0).In(now.Location())

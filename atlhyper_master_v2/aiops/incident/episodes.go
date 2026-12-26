@@ -15,11 +15,11 @@ import (
 // 没复发过的只有一段，时长沿用 durationS（同一个口径：开始 → 进入恢复观察 / 现在），不读时间线
 func ActivityOf(inc aiops.Incident, timeline []*database.AIOpsIncidentTimeline, now time.Time) aiops.IncidentEpisodes {
 	if inc.Recurrence == 0 {
-		return endUnknown(inc, aiops.IncidentEpisodes{LastActiveAt: inc.StartedAt, ActiveSeconds: max(inc.DurationS, 0), Episodes: 1, RoundStartedAt: inc.StartedAt, RoundFirstEpisode: 1})
+		return endUnknown(inc, aiops.IncidentEpisodes{LastActiveAt: inc.StartedAt, EndedAt: SegmentsOf(inc, nil)[0].EndedAt, ActiveSeconds: max(inc.DurationS, 0), Episodes: 1, RoundStartedAt: inc.StartedAt, RoundFirstEpisode: 1})
 	}
 	segments := SegmentsOf(inc, timeline)
 	round := RoundStart(segments)
-	out := aiops.IncidentEpisodes{LastActiveAt: segments[len(segments)-1].StartedAt, Episodes: len(segments),
+	out := aiops.IncidentEpisodes{LastActiveAt: segments[len(segments)-1].StartedAt, EndedAt: segments[len(segments)-1].EndedAt, Episodes: len(segments),
 		RoundStartedAt: segments[round].StartedAt, RoundFirstEpisode: round + 1}
 	out.ActiveSeconds = ActiveSecondsOf(segments, now)
 	return endUnknown(inc, out)
@@ -28,7 +28,7 @@ func ActivityOf(inc aiops.Incident, timeline []*database.AIOpsIncidentTimeline, 
 // endUnknown 失联关闭的事件不知道何时结束：出问题的时长不给数（列表、详情与给模型的同一个判断）
 func endUnknown(inc aiops.Incident, ep aiops.IncidentEpisodes) aiops.IncidentEpisodes {
 	if inc.Recovery().Lost {
-		ep.ActiveSeconds, ep.EndUnknown = 0, true
+		ep.ActiveSeconds, ep.EndedAt, ep.EndUnknown = 0, nil, true
 	}
 	return ep
 }

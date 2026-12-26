@@ -17,6 +17,7 @@ var log = logger.Module("AIOps.Sustained")
 
 // hourOf 一个服务的一个整点小时
 type hourOf struct {
+	at       int64 // 哪个整点（Unix 秒）
 	stats    apm.RequestStats
 	logs     float64 // 错误日志条数
 	logsRead bool
@@ -46,7 +47,7 @@ func tableOf(h *cluster.ServicesHour) hourTable {
 	names := aiops.NewServiceKeyIndex(nil)
 	for i := range h.Services {
 		s := &h.Services[i]
-		one := &hourOf{stats: s.RequestStats, logsRead: h.LogsStored}
+		one := &hourOf{at: s.Hour, stats: s.RequestStats, logsRead: h.LogsStored}
 		var c apm.LatencyCounts
 		if err := c.Add(s.Latency, s.MinNs, s.MaxNs); err == nil {
 			one.p95, one.p99 = c.QuantileMs(0.95), c.QuantileMs(0.99)

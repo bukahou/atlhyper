@@ -22,8 +22,10 @@ type Incident struct {
 	// PeakRiskLevel 峰值风险的等级（与实体风险同一分档，见 RiskLevel），出接口时填，前端只按它上色
 	PeakRiskLevel string `json:"peakRiskLevel"`
 	// RiskBasis 峰值风险与成员风险的来历（RiskBasisOf）：severity 时风险是按严重度换算的常数，页面不当风险显示，写严重度
-	RiskBasis   string     `json:"riskBasis"`
-	StartedAt   time.Time  `json:"startedAt"`
+	RiskBasis string    `json:"riskBasis"`
+	StartedAt time.Time `json:"startedAt"`
+	// TimesReal 开始、结束按真的坏着的那一段记的；以前的事件为假（记的是发现与风险回落的时刻）
+	TimesReal   bool       `json:"-"`
 	EscalatedAt *time.Time `json:"escalatedAt"` // 首次升级到「事件中」的时刻；从未升级为 null
 	ResolvedAt  *time.Time `json:"resolvedAt"`
 	CloseReason string     `json:"closeReason"` // "" 未关闭 / "recovered" 观察期满 / "stale" 失联

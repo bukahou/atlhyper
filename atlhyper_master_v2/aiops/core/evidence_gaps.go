@@ -26,6 +26,10 @@ type roundEvidence struct {
 	// 没有这类信号时都为 nil
 	lowTraffic map[string]bool
 	other      map[string]float64
+	// others 去掉看得到每分钟的数的那些信号（byMinute）之后各实体的风险：好没好、什么时候好的还要不要看它们（real_span.go）；
+	// sharp 错误率、P99 过了固定的线的实体
+	others map[string]float64
+	sharp  map[string]bool
 }
 
 // roundEvidence 这一轮各路的采集情况（K8s 按快照的 StaleKinds；OTel 按 Agent 标的 StaleSignals，整份没带时以前带过的各路算没采到），
@@ -51,6 +55,21 @@ func (e *engine) roundEvidence(clusterID string, snap *cluster.ClusterSnapshot, 
 			}
 		}
 	}
+	rescore := func(drop func(*aiops.AnomalyResult) bool) map[string]float64 {
+		current := results
+		if rerank != nil {
+			current = mergeAnomalyResults(slices.DeleteFunc(slices.Clone(results), drop), slices.DeleteFunc(slices.Clone(rerank), drop))
+		}
+		return e.scorer.FreshFinalRisks(clusterID, graph, current, func(a *aiops.AnomalyResult) bool { return !drop(a) })
+	}
+	if e.sustained != nil && slices.ContainsFunc(candidates, func(a *aiops.AnomalyResult) bool { return a.IsAnomaly && isServiceAnomaly(a) }) {
+		ev.others, ev.sharp = rescore(func(a *aiops.AnomalyResult) bool { return byMinute(a.MetricName) }), map[string]bool{}
+		for _, a := range candidates {
+			if a.IsAnomaly && byMinute(a.MetricName) && (a.AbsoluteBreach || a.MetricName != aiops.MetricAPMErrorRate) {
+				ev.sharp[a.EntityKey] = true
+			}
+		}
+	}
 	easing := e.easingAnomalies(clusterID, candidates)
 	if len(repeated) == 0 && len(slowOld) == 0 && len(easing) == 0 && len(ev.gaps) == 0 && ev.lowTraffic == nil {
 		return ev
@@ -71,13 +90,6 @@ func (e *engine) roundEvidence(clusterID string, snap *cluster.ClusterSnapshot, 
 		}
 		return source == aiops.SourceAPMServices && repeated[a.ReadingKey()]
 	}
-	rescore := func(drop func(*aiops.AnomalyResult) bool) map[string]float64 {
-		current := results
-		if rerank != nil {
-			current = mergeAnomalyResults(slices.DeleteFunc(slices.Clone(results), drop), slices.DeleteFunc(slices.Clone(rerank), drop))
-		}
-		return e.scorer.FreshFinalRisks(clusterID, graph, current, func(a *aiops.AnomalyResult) bool { return !drop(a) })
-	}
 	if slices.ContainsFunc(candidates, notNew) {
 		ev.fresh = rescore(notNew)
 	}
@@ -85,6 +97,11 @@ func (e *engine) roundEvidence(clusterID string, snap *cluster.ClusterSnapshot, 
 		ev.other = rescore(func(a *aiops.AnomalyResult) bool { return notNew(a) || weak(a) })
 	}
 	return ev
+}
+
+// isServiceAnomaly 这条异常落在一个服务上
+func isServiceAnomaly(a *aiops.AnomalyResult) bool {
+	return aiops.ExtractEntityType(a.EntityKey) == "service"
 }
 
 // lowTrafficRows 这一轮低流量的服务（aiops.IsLowTrafficService），按服务实体键

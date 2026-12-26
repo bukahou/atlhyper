@@ -4779,9 +4779,14 @@ export interface components {
             lastActiveAt: string;
             /**
              * Format: int64
-             * @description 实际出问题的时长：开始与每次复发各起一段、风险回落止一段（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件止于进入恢复观察），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）。endUnknown 为 true 时为 0（不给数）
+             * @description 实际出问题的时长：开始与每次复发各起一段、真的好了止一段（看不出来时是风险回落的那一刻），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）。endUnknown 为 true 时为 0（不给数）
              */
             activeSeconds: number;
+            /**
+             * Format: date-time
+             * @description 最后一段坏到哪一刻为止（真的好了的时刻，看不出来时是风险回落的时刻）；还没好、不知道何时结束的为 null
+             */
+            endedAt: string | null;
             /** @description 因失联关闭（closeReason = stale）：关闭时刻不是异常结束的时刻，不知道何时结束；页面写「不知道何时结束」，不写时长 */
             endUnknown: boolean;
             /** @description 出问题的段数（= 复发次数 + 1） */
@@ -5179,8 +5184,13 @@ export interface components {
              */
             lastActiveAt: string;
             /**
+             * Format: date-time
+             * @description 最后一段坏到哪一刻为止（真的好了的时刻，看不出来时是风险回落的时刻）；还没好、不知道何时结束的为 null
+             */
+            endedAt: string | null;
+            /**
              * Format: int64
-             * @description 实际出问题的时长：开始与每次复发各起一段、风险回落止一段（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件止于进入恢复观察），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）。endUnknown 为 true 时为 0（不给数）
+             * @description 实际出问题的时长：开始与每次复发各起一段、真的好了止一段（看不出来时是风险回落的那一刻），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）。endUnknown 为 true 时为 0（不给数）
              */
             activeSeconds: number;
             /** @description 因失联关闭（closeReason = stale）：关闭时刻不是异常结束的时刻，不知道何时结束；页面写「不知道何时结束」，不写时长 */

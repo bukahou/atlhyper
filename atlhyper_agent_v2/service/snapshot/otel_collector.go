@@ -165,7 +165,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		cached := s.otelDashboardCache.snapshot
 		snapshot.MetricsSummary = cached.MetricsSummary
 		snapshot.MetricsNodes = cached.MetricsNodes
-		snapshot.APMServices = cached.APMServices
+		snapshot.APMServices, snapshot.APMServicesAt = cached.APMServices, cached.APMServicesAt
 		snapshot.RuntimeNow = cached.RuntimeNow
 		snapshot.VolumesNow = cached.VolumesNow
 		snapshot.PacketDrops = cached.PacketDrops
@@ -224,7 +224,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 				result = []apm.APMService{} // 查询成功、窗口里没有服务：空切片，不按失败沿用上一份
 			}
 			mu.Lock()
-			snapshot.APMServices = result
+			snapshot.APMServices, snapshot.APMServicesAt = result, now.UTC()
 			mu.Unlock()
 		}()
 
@@ -335,6 +335,8 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		log.Warn("OTel 概览查询有失败，相关信号已沿用上一份",
 			"freshnessAttached", snapshot.Freshness != nil)
 	}
+
+	snapshot.PackMinutes()
 
 	// 更新缓存
 	if !summaryFresh {

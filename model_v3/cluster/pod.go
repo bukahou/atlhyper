@@ -126,6 +126,21 @@ func (p *Pod) IsReady() bool {
 	return false
 }
 
+// NotReadySince Pod 没就绪时，就绪条件最近一次变成 False 的时刻（从没就绪过的是它建出来的时候）；就绪着、或时刻读不到时 ok = false
+func (p *Pod) NotReadySince() (time.Time, bool) {
+	if p.IsReady() {
+		return time.Time{}, false
+	}
+	for _, c := range p.Status.Conditions {
+		if c.Type != "Ready" || c.Status == "True" {
+			continue
+		}
+		at, err := time.Parse(time.RFC3339, c.LastTransitionTime)
+		return at, err == nil && !at.IsZero() && at.Year() > 1
+	}
+	return time.Time{}, false
+}
+
 // ReadySince Pod 就绪时，就绪条件最近一次变成 True 的时刻（之后一直就绪）；没就绪、或时刻读不到（含零值）时 ok = false
 func (p *Pod) ReadySince() (time.Time, bool) {
 	for _, c := range p.Status.Conditions {

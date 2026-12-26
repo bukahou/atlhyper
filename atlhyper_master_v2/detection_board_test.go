@@ -51,7 +51,7 @@ func scoreBoard(test string, scores []detectionScore) string {
 	return b.String()
 }
 
-// writeTotals 合计与各类的小计，再加两个中位数
+// writeTotals 合计与各类的小计，再加各要多久的中位数
 func writeTotals(b *strings.Builder, scores []detectionScore) {
 	rows := [][]string{{"", "全对", "该报的报出", "其中没晚", "该告诉人的告诉了", "其中没晚", "不该开的", "没好就写已恢复", "好了没恢复", "通知太多"}}
 	for _, group := range append(slices.Clone(detectionGroups), "合计") {
@@ -75,6 +75,7 @@ func writeTotals(b *strings.Builder, scores []detectionScore) {
 	if len(took) > 0 && len(told) > 0 {
 		fmt.Fprintf(b, "报出来的，从出事到开事件的中位数 %s；告诉了人的，从出事到第一条通知的中位数 %s\n", spanText(took[len(took)/2]), spanText(told[len(told)/2]))
 	}
+	b.WriteString(timingTotals(timingsOf(scores)))
 }
 
 // totalsOf 一类（或合计）的一行

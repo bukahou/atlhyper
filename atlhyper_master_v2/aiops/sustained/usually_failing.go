@@ -16,7 +16,9 @@ func (t *Tracker) UsuallyFailing(clusterID, serviceKey, entity string, requests,
 			return h.errorRate(), true
 		})
 		if m := c.mixAt(serviceKey, now, before); ok && m != nil { // 平时就失败多的接口多了：照各接口平时的样子，这批请求就该失败这么多
-			if share := m.failingShare(); share > rate && float64(failures) <= usualSlack*share*float64(requests) {
+			// 各接口占几成是整个窗口（15 分钟）的，失败多少也按同一个窗口的比：requests 可能只是最近几分钟的
+			last := c.tracks[serviceKey].ring[len(c.tracks[serviceKey].ring)-1]
+			if share := m.failingShare(); share > rate && last.errs <= usualSlack*share*last.n {
 				return true
 			}
 		}

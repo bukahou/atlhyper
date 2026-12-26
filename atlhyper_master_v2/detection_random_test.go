@@ -56,6 +56,11 @@ func TestRandomScenarios(t *testing.T) {
 	if t.Failed() {
 		return
 	}
+	var timings []timed
+	for _, r := range results {
+		timings = append(timings, timedRandom(r)...)
+	}
+	saveTiming(t, timings)
 	board := randomBoard(results, *randomSeeds == "")
 	if *randomSeeds != "" {
 		t.Log("\n" + board)

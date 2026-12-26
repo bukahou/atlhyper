@@ -187,6 +187,9 @@ type StateMachineEntry struct {
 	// EpisodeStartedAt 这一轮异常开始的时刻（Unix 秒）：建事件或最近一次复发。
 	// 不从 OccurrenceTimes 推：那里只留 24 小时，持续更久的异常会丢掉起点
 	EpisodeStartedAt int64 `json:"episodeStartedAt,omitempty"`
+	// NoticedAt 这一轮的风险从哪一刻起过线（Unix 秒）。服务真的坏起的时刻（EpisodeStartedAt）按每分钟的数定，请求少的会差几分钟，
+	// 别的对象按秒看：归到谁下面、谁和谁一起坏的，拿同一种时刻比。只在内存里，0 = 用 EpisodeStartedAt
+	NoticedAt int64 `json:"-"`
 	// WorsenedAt 到现在这个严重度的时刻（Unix 秒）：开立，或最近一次升高。0 = 不知道（复发、重启之后）；只在内存里
 	WorsenedAt int64 `json:"-"`
 
@@ -205,6 +208,9 @@ type StateMachineEntry struct {
 	Expected         bool `json:"-"`
 	ExpectedClosable bool `json:"-"`
 }
+
+// RiskCleared 风险低于它算回落：警告 / 事件中 → 恢复观察
+const RiskCleared = 0.15
 
 // SeverityFromRisk 从 R_final 映射严重度
 func SeverityFromRisk(rFinal float64) string {

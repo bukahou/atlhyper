@@ -56,6 +56,8 @@ type AIOpsIncident struct {
 	ExpectedOverdueAt *time.Time
 	// HappenedJSON 出了什么事：最近一次与最重一次（aiops.HappenedRecord 的 JSON）；以前的事件为空串
 	HappenedJSON string
+	// TimesReal 开始、结束按真的坏着的那一段记的（看不出来时才按发现的时刻）；以前的事件为假
+	TimesReal bool
 }
 
 // IsExpected 现在按计划内的中断算：标了计划内、还没转成正常故障（与 repo 里 SQL 的 isExpected 同一个判断）

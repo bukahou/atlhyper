@@ -145,6 +145,9 @@ type OTelSnapshot struct {
 
 	// APM Dashboard
 	APMServices []apm.APMService `json:"apmServices,omitempty"`
+	// ServiceMinutes 各服务每一分钟自己的数，检测用（PackMinutes / UnpackMinutes）；旧版 Agent 不带。APMServicesAt 查到哪一刻为止（随它上报）
+	ServiceMinutes *ServiceMinutes `json:"serviceMinutes,omitempty"`
+	APMServicesAt  time.Time       `json:"-"`
 	// ServiceWorkloads 链路里见过的服务名 → 采集器标的 Deployment（服务名对应规则的第一步用，不依赖最近 15 分钟）：
 	// Agent 带最近 7 天的，Master 收到时补上自己记下的（Deployment 还在的）；旧版 Agent 不带
 	ServiceWorkloads []apm.ServiceWorkload `json:"serviceWorkloads,omitempty"`

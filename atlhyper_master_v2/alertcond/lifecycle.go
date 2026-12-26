@@ -46,6 +46,8 @@ type condState struct {
 	detector *aiops.DetectorTrigger
 	// probeOKAt 这一段回到线内（clearSince 起）失败之后第一次打得开的那次探测；只在内存里，重启后按下一轮的读数补
 	probeOKAt time.Time
+	// failingFrom 现在这一段连续失败从哪一次探测开始（只有看探测连续失败的有）；每轮按读数取
+	failingFrom time.Time
 	// exitHold 最近一轮判断时，事件进行中回到线内要保持多久才进入恢复观察（exitRule.hold）；只在内存里，重启后第一轮判断前为 0
 	exitHold time.Duration
 	// expected 自己开的这起现在是计划内的中断，closable 确认恢复后能不能关：每轮推进前按引擎的登记取（refreshExpected），只在内存里
@@ -140,7 +142,7 @@ func (st *condState) tick(now, since time.Time, has, breached bool, hold time.Du
 		}
 		if held {
 			st.phase, st.recurrence = phaseFiring, st.recurrence+1
-			st.occurrences = append(st.occurrences, st.breachSince)
+			st.occurrences = append(st.occurrences, st.began())
 			return advRecur, false
 		}
 		if st.observed(now) {
@@ -169,21 +171,9 @@ func (st *condState) exitRule(c *model.AlertCondition, v verdict) exitRule {
 	return out
 }
 
-// noteProbeOK 回到线内的这一段里记下失败之后第一次打得开的那次探测（读数带的，只有看探测连续失败的有）：
-// 回到线内的计时清零（又过线、又失败过）时一起清，下一段重新取；最后一次失败滚出最近几次后读数不再带，记下的不变
-func (st *condState) noteProbeOK(v verdict) {
-	if st.clearSince.IsZero() {
-		st.probeOKAt = time.Time{}
-		return
-	}
-	if st.probeOKAt.IsZero() && v.has {
-		st.probeOKAt = v.worst.recoveredAt
-	}
-}
-
-// fire 没有事件时过线够久、自己开一起：进入事件进行中，从连续过线的起点算第一次
+// fire 没有事件时过线够久、自己开一起：进入事件进行中，从坏起的时刻算第一次
 func (st *condState) fire() {
-	st.phase, st.occurrences = phaseFiring, []time.Time{st.breachSince}
+	st.phase, st.occurrences = phaseFiring, []time.Time{st.began()}
 	st.recurrence, st.recovering, st.recoveredAt = 0, time.Time{}, time.Time{}
 }
 
@@ -246,6 +236,7 @@ func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, tri
 	if wait {
 		return nil, false // 还说不准是不是计划内的：这一轮不开，连续过线的起点照记
 	}
+	st.failingFrom = v.worst.failingSince
 	adv, drop := st.tick(now, now, has, breached, hold, exit)
 	st.noteProbeOK(v)
 	switch adv {
@@ -332,10 +323,16 @@ func (st *condState) emit(kind aiops.TransitionKind, now time.Time, c *model.Ale
 	}
 	if n := len(st.occurrences); n > 0 {
 		t.EpisodeStartedAt = st.occurrences[n-1]
+		if st.breachSince.After(t.EpisodeStartedAt) {
+			t.NoticedAt = st.breachSince // 归组照旧按过线的时刻比先后
+		}
 	}
 	if kind == aiops.TransitionRecoveryStarted {
 		t.ClearedAt = st.clearSince // 异常的终点：回到线内、一直保持到现在的那一刻
 		t.ProbeOKAt = st.probeOKAt  // 服务恢复：失败之后第一次打得开的那次探测（只有看探测连续失败的有）
+		if !t.ProbeOKAt.IsZero() && t.ProbeOKAt.Before(t.ClearedAt) && t.ProbeOKAt.After(t.EpisodeStartedAt) {
+			t.ClearedAt = t.ProbeOKAt
+		}
 	}
 	out := emit{transition: t}
 	switch kind {

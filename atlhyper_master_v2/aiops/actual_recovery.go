@@ -28,23 +28,69 @@ func ObserveRecovery(subject string, snap *cluster.ClusterSnapshot, probeOK time
 		return time.Time{}, "", false
 	}
 	ns, subjectType, name := SplitEntityKey(subject)
-	var pods []*cluster.Pod
-	basis = ActualRecoveryPodsReady
-	if subjectType == "pod" {
-		basis = ActualRecoveryPodReady
-		for i := range snap.Pods {
-			if p := &snap.Pods[i]; p.Summary.Namespace == ns && p.Summary.Name == name {
-				pods = append(pods, p)
-			}
-		}
-	} else if kind, found := workloadOwnerKinds[subjectType]; found {
-		pods, _ = serviceresolve.Of(snap).PodsOwnedBy(ns, kind, name)
-	}
+	pods, basis := podsOf(subjectType, ns, name, snap)
 	at, ok = lastReady(pods)
 	if !ok {
 		return time.Time{}, "", false
 	}
 	return at, basis, true
+}
+
+// ObjectSpan K8s 自己记的时刻：主体（工作负载、Pod、节点）里没就绪的，最早从什么时候起没就绪；都就绪了的，最后一个什么时候就绪的。
+// 不是这几类、对象不在、时刻读不到时 ok 为假
+func ObjectSpan(subject string, snap *cluster.ClusterSnapshot) (from, to time.Time, ok bool) {
+	ns, subjectType, name := SplitEntityKey(subject)
+	if subjectType == "node" {
+		for i := range snap.Nodes {
+			if n := &snap.Nodes[i]; n.Summary.Name == name {
+				return nodeSpan(n)
+			}
+		}
+		return from, to, false
+	}
+	pods, _ := podsOf(subjectType, ns, name, snap)
+	for _, p := range pods {
+		if p.IsFinished() {
+			continue
+		}
+		if at, notReady := p.NotReadySince(); notReady && (from.IsZero() || at.Before(from)) {
+			from = at
+		}
+	}
+	if from.IsZero() {
+		to, ok = lastReady(pods)
+		return from, to, ok
+	}
+	return from, to, true
+}
+
+func nodeSpan(n *cluster.Node) (from, to time.Time, ok bool) {
+	for _, c := range n.Conditions {
+		if c.Type != "Ready" || c.LastTransitionTime.IsZero() {
+			continue
+		}
+		if c.Status == "True" {
+			return from, c.LastTransitionTime, true
+		}
+		return c.LastTransitionTime, to, true
+	}
+	return from, to, false
+}
+
+// podsOf 主体是 Pod 时它自己，是工作负载时名下的 Pod；basis 都就绪时恢复按哪一种说
+func podsOf(subjectType, ns, name string, snap *cluster.ClusterSnapshot) (pods []*cluster.Pod, basis string) {
+	if subjectType == "pod" {
+		for i := range snap.Pods {
+			if p := &snap.Pods[i]; p.Summary.Namespace == ns && p.Summary.Name == name {
+				pods = append(pods, p)
+			}
+		}
+		return pods, ActualRecoveryPodReady
+	}
+	if kind, found := workloadOwnerKinds[subjectType]; found {
+		pods, _ = serviceresolve.Of(snap).PodsOwnedBy(ns, kind, name)
+	}
+	return pods, ActualRecoveryPodsReady
 }
 
 // ActualRecoveryOf 服务实际恢复：风险还没回落时为 nil；回落了时先用进入恢复观察时记下的时刻，没记下（改版前的事件、
