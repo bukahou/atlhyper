@@ -9,7 +9,7 @@ import (
 // StationParams 与 ClickHouse 放在一起的那一个采集器：接应用发来的链路、日志、指标，抓入口与丢包的指标，
 // 读各节点 kubelet 的用量，写进 ClickHouse。都要给，没有藏着的默认值
 type StationParams struct {
-	// ClusterName 写进每条数据的 cluster.name
+	// ClusterName 写进每条数据的 cluster.name 与 k8s.cluster.name
 	ClusterName string
 	ClickHouse  ClickHouseParams
 	Scrape      ScrapeParams

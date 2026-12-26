@@ -128,6 +128,9 @@ processors:
     - key: cluster.name
       value: cluster-1
       action: upsert
+    - key: k8s.cluster.name
+      value: cluster-1
+      action: upsert
     - key: service.version
       from_attribute: container.image.tag
       action: insert
