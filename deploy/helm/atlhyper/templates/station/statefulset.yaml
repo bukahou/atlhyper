@@ -177,6 +177,9 @@ spec:
             {{- end }}
             - name: AGENT_CLICKHOUSE_DATABASE
               value: {{ .Values.station.clickhouse.database | quote }}
+            # 隔这么久才第一次核对该采的采到了没有：每台节点上的 Agent 一台一台换，一启动就查会把还没送到的报成没有采
+            - name: AGENT_CONTRACT_CHECK_DELAY
+              value: 5m
             # 外部探测的结果发给同一个 Pod 里的采集器
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://127.0.0.1:4317

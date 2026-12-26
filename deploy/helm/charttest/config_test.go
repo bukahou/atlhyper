@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -129,6 +130,10 @@ func TestConfig_ProgramsAcceptRenderedEnv(t *testing.T) {
 			}
 			if telemetry := name != "lean"; (a.ClickHouse.Endpoint != "") != telemetry || (a.Probe.OTLPEndpoint != "") != telemetry || (m.Telemetry.OTLPEndpoint != "") != telemetry {
 				t.Errorf("有没有遥测 = %v，与 Station、主控拿到的地址对不上", telemetry)
+			}
+			// 各台机器上的 Agent 与 Station 同时装、一台一台换：一启动就核对会把还没送到的指标报成没有采
+			if delay := a.ClickHouse.ContractCheckDelay; (delay >= 3*time.Minute) != (name != "lean") {
+				t.Errorf("启动后 %s 就核对采到了没有", delay)
 			}
 			for component, env := range map[string]map[string]string{"controller": masterEnv, "station": stationEnv} {
 				if env["POD_NAME"] != "from-metadata.name" || env["POD_NAMESPACE"] != "from-metadata.namespace" {
