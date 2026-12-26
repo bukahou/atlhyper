@@ -119,12 +119,15 @@ func sendLogsToStation(stationURL string) otlpHTTPExporter {
 	return otlpHTTPExporter{Endpoint: literal(stationURL), Timeout: "10s", Retry: retryForever(), Queue: noQueue{}}
 }
 
-// tidyContainerLogs 去掉只在读文件时用得到的两个属性：分段的标记，和文件的路径（命名空间、Pod、容器已经从里面取出来了）
-func tidyContainerLogs() transform {
-	return transform{ErrorMode: silentErrors, Logs: []statementsGroup{{Context: "log", Statements: []string{
+// shapeContainerLogs 写上级别，去掉只在读文件时用得到的两个属性：分段的标记，和文件的路径（命名空间、Pod、容器已经从里面取出来了）。
+// 正文不动。
+//
+// 一行看着像 JSON、解析不了是常有的事（断开的、本来就不是的），所以算不出来时不记日志
+func shapeContainerLogs() transform {
+	return transform{ErrorMode: silentErrors, Logs: []statementsGroup{{Context: "log", Statements: append(recognizeLogLevel(),
 		`delete_key(attributes, "logtag")`,
 		`delete_key(attributes, "log.file.path")`,
-	}}}}
+	)}}}
 }
 
 // addContainerLogs 单独一条管道。
@@ -134,7 +137,7 @@ func addContainerLogs(c *config, p AgentParams) {
 	c.Receivers[receiverContainerLogs] = readContainerLogs(p.Logs.Namespaces)
 	c.Processors[processorOldLogs] = dropOldLogs()
 	c.Processors[processorNode] = resourceProcessor{Attributes: []attributeAction{insertAttribute("k8s.node.name", p.NodeName)}}
-	c.Processors[processorContainerLogs] = tidyContainerLogs()
+	c.Processors[processorContainerLogs] = shapeContainerLogs()
 	c.Exporters[exporterStationLogs] = sendLogsToStation(p.StationURL)
 	c.Extensions[extensionLogPositions] = filePositions{Directory: literal(p.Logs.PositionDir), Recreate: true}
 	c.Service.Extensions = append(c.Service.Extensions, extensionLogPositions)

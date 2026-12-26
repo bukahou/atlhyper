@@ -42,6 +42,27 @@ processors:
     log_statements:
     - context: log
       statements:
+      - set(cache["json"], ParseJSON(body)) where IsMatch(body, "^\\{")
+      - set(cache["level"], cache["json"]["level"]) where cache["level"] == nil
+      - set(cache["level"], cache["json"]["severity"]) where cache["level"] == nil
+      - set(cache["level"], cache["json"]["lvl"]) where cache["level"] == nil
+      - set(cache["level"], cache["json"]["log.level"]) where cache["level"] == nil
+      - set(cache["level"], cache["json"]["levelname"]) where cache["level"] == nil
+      - set(cache["level"], ExtractPatterns(body, "^\\[[^\\[\\]]*[0-9]{2}:[0-9]{2}:[0-9]{2}[^\\[\\]]*\\] ?\\[(?P<level>[A-Za-z]+) *\\]")["level"]) where cache["level"] == nil
+      - set(cache["level"], ExtractPatterns(body, "^(?P<level>[IWEF])[0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]+ +[0-9]+ [^ ]+:[0-9]+\\]")["level"]) where cache["level"] == nil
+      - 'set(cache["level"], ExtractPatterns(body, "^(?:[A-Za-z0-9_.-]+=(?:\"(?:[^\"\\\\]|\\\\.)*\"|[^\" ]*) +)*?(?:level|lvl|severity)=\"?(?P<level>[A-Za-z]+)\"?(?: |$$)")["level"]) where cache["level"] == nil'
+      - set(severity_number, SEVERITY_NUMBER_TRACE) where IsMatch(cache["level"], "^(?i:t|trace)$$")
+      - set(severity_text, "TRACE") where severity_number == SEVERITY_NUMBER_TRACE
+      - set(severity_number, SEVERITY_NUMBER_DEBUG) where IsMatch(cache["level"], "^(?i:d|debug)$$")
+      - set(severity_text, "DEBUG") where severity_number == SEVERITY_NUMBER_DEBUG
+      - set(severity_number, SEVERITY_NUMBER_INFO) where IsMatch(cache["level"], "^(?i:i|info|information|informational|notice)$$")
+      - set(severity_text, "INFO") where severity_number == SEVERITY_NUMBER_INFO
+      - set(severity_number, SEVERITY_NUMBER_WARN) where IsMatch(cache["level"], "^(?i:w|warn|warning)$$")
+      - set(severity_text, "WARN") where severity_number == SEVERITY_NUMBER_WARN
+      - set(severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(cache["level"], "^(?i:e|err|error|severe|crit|alert|dpanic|panic)$$")
+      - set(severity_text, "ERROR") where severity_number == SEVERITY_NUMBER_ERROR
+      - set(severity_number, SEVERITY_NUMBER_FATAL) where IsMatch(cache["level"], "^(?i:f|fatal|critical|emerg|emergency)$$")
+      - set(severity_text, "FATAL") where severity_number == SEVERITY_NUMBER_FATAL
       - delete_key(attributes, "logtag")
       - delete_key(attributes, "log.file.path")
 exporters:
