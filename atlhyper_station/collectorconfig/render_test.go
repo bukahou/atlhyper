@@ -22,6 +22,7 @@ func sampleParams() Params {
 		Role:        RoleStation,
 		ClusterName: "cluster-1",
 		ClickHouse:  ClickHouseParams{Address: "127.0.0.1:9000", Database: "atlhyper", Retention: 168 * time.Hour},
+		Scrape:      ScrapeParams{Kubelet: true, CiliumEnvoy: true, CiliumDrops: true},
 		Memory:      MemoryParams{LimitMiB: 2200, SpikeLimitMiB: 500},
 		Queue:       QueueParams{Size: 1000, Consumers: 20},
 	}
@@ -90,11 +91,7 @@ func differences(got, want map[string]any) []string {
 }
 
 func TestRender_StationMatchesSample(t *testing.T) {
-	sample, err := os.ReadFile("testdata/station.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, d := range differences(renderTree(t, sampleParams()), parseTree(t, sample)) {
+	for _, d := range differences(renderTree(t, sampleParams()), stationSample(t)) {
 		t.Error(d)
 	}
 }
@@ -120,30 +117,34 @@ func TestDifferences_SeesEveryKindOfChange(t *testing.T) {
 	}
 }
 
-// 每个组件都在用、管道里写的每个编号都有定义：定义了没接上的组件采集器不会报错
+// 每个组件都在用、管道里写的每个编号都有定义、每条管道都有接收与导出：
+// 定义了没接上的组件采集器不会报错；用了没定义的、两头缺一头的它拒绝启动
 func TestRender_EveryComponentIsWired(t *testing.T) {
-	for role := range layouts {
+	for scrape, params := range everyScrape() {
 		p := sampleParams()
-		p.Role = role
-		c := layouts[role](p)
+		p.Scrape = params
+		c := stationConfig(p)
 		used := map[string][]string{"extensions": c.Service.Extensions}
-		for _, pl := range c.Service.Pipelines {
+		for name, pl := range c.Service.Pipelines {
+			if len(pl.Receivers) == 0 || len(pl.Exporters) == 0 {
+				t.Errorf("%s：管道 %s 缺接收或导出", scrape, name)
+			}
 			used["receivers"] = append(used["receivers"], pl.Receivers...)
 			used["processors"] = append(used["processors"], pl.Processors...)
 			used["exporters"] = append(used["exporters"], pl.Exporters...)
 		}
 		for section, defined := range map[string]components{"receivers": c.Receivers, "processors": c.Processors, "exporters": c.Exporters, "extensions": c.Extensions} {
 			if len(defined) == 0 {
-				t.Errorf("%s：%s 一个都没有", role, section)
+				t.Errorf("%s：%s 一个都没有", scrape, section)
 			}
 			for id := range defined {
 				if !slices.Contains(used[section], id) {
-					t.Errorf("%s：%s 里的 %s 没有接进管道", role, section, id)
+					t.Errorf("%s：%s 里的 %s 没有接进管道", scrape, section, id)
 				}
 			}
 			for _, id := range used[section] {
 				if _, ok := defined[id]; !ok {
-					t.Errorf("%s：管道用了 %s，%s 里没有", role, id, section)
+					t.Errorf("%s：管道用了 %s，%s 里没有", scrape, id, section)
 				}
 			}
 		}

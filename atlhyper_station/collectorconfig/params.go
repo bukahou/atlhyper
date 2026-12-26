@@ -26,14 +26,26 @@ type Params struct {
 	// ClusterName 写进每条数据的 cluster.name
 	ClusterName string
 	ClickHouse  ClickHouseParams
+	Scrape      ScrapeParams
 	Memory      MemoryParams
 	Queue       QueueParams
+}
+
+// ScrapeParams 主动去抓的三样，各自可以不抓。
+// 不抓的那一样，只有它用到的接收、处理、扩展与管道一起不写：没有接收方的管道采集器拒绝启动
+type ScrapeParams struct {
+	Kubelet     bool // 各节点 kubelet 的 Pod、容器与存储卷用量
+	CiliumEnvoy bool // 入口的请求数与耗时（Cilium Gateway 底下的 Envoy）
+	CiliumDrops bool // 丢包（Cilium 的 Hubble）
 }
 
 // ClickHouseParams 数据写到哪里、留多久
 type ClickHouseParams struct {
 	Address  string // 主机:端口（原生协议）
 	Database string
+	// Username 要登录的 ClickHouse 才写；空的就是不带账号。
+	// 密码不在参数里：配置里只写「从环境变量 CLICKHOUSE_PASSWORD 读」，采集器启动时自己读，不落在文件里
+	Username string
 	// Retention 链路、日志、指标各留多久。写进建表语句，过期的由 ClickHouse 自己删；表建好之后再改这里不起作用
 	Retention time.Duration
 }

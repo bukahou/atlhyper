@@ -24,6 +24,14 @@ type collectorEnv struct {
 	MemorySpikeMiB int           `env:"STATION_COLLECTOR_MEMORY_SPIKE_MIB,required,notEmpty"` // 给突增留的余量
 	QueueSize      int           `env:"STATION_COLLECTOR_QUEUE_SIZE,required,notEmpty"`       // 等着写进 ClickHouse 的最多排多少批
 	QueueConsumers int           `env:"STATION_COLLECTOR_QUEUE_CONSUMERS,required,notEmpty"`  // 同时写的有几路
+
+	// ClickHouse 要登录时写账号；密码由采集器自己从环境变量 CLICKHOUSE_PASSWORD 读，生成配置时用不到
+	ClickHouseUsername string `env:"STATION_CLICKHOUSE_USERNAME"`
+
+	// 主动去抓的三样，false = 不抓。没装 Cilium 的集群关掉后两样
+	ScrapeKubelet     bool `env:"STATION_SCRAPE_KUBELET" envDefault:"true"`
+	ScrapeCiliumEnvoy bool `env:"STATION_SCRAPE_CILIUM_ENVOY" envDefault:"true"`
+	ScrapeCiliumDrops bool `env:"STATION_SCRAPE_CILIUM_DROPS" envDefault:"true"`
 }
 
 // LoadCollectorParams 从环境变量读出 Station 里那一个采集器的参数；缺了、写错的一次说全，都写着变量名
@@ -42,9 +50,12 @@ func LoadCollectorParams() (collectorconfig.Params, error) {
 	return collectorconfig.Params{
 		Role:        collectorconfig.RoleStation,
 		ClusterName: cfg.Agent.ClusterID,
-		ClickHouse:  collectorconfig.ClickHouseParams{Address: address, Database: cfg.ClickHouse.Database, Retention: cfg.Retention},
-		Memory:      collectorconfig.MemoryParams{LimitMiB: cfg.MemoryLimitMiB, SpikeLimitMiB: cfg.MemorySpikeMiB},
-		Queue:       collectorconfig.QueueParams{Size: cfg.QueueSize, Consumers: cfg.QueueConsumers},
+		ClickHouse: collectorconfig.ClickHouseParams{
+			Address: address, Database: cfg.ClickHouse.Database, Retention: cfg.Retention, Username: cfg.ClickHouseUsername,
+		},
+		Scrape: collectorconfig.ScrapeParams{Kubelet: cfg.ScrapeKubelet, CiliumEnvoy: cfg.ScrapeCiliumEnvoy, CiliumDrops: cfg.ScrapeCiliumDrops},
+		Memory: collectorconfig.MemoryParams{LimitMiB: cfg.MemoryLimitMiB, SpikeLimitMiB: cfg.MemorySpikeMiB},
+		Queue:  collectorconfig.QueueParams{Size: cfg.QueueSize, Consumers: cfg.QueueConsumers},
 	}, nil
 }
 
@@ -59,7 +70,7 @@ func nativeAddress(endpoint string) (string, error) {
 		return "", errors.New("AGENT_CLICKHOUSE_ENDPOINT 不对：要写成 clickhouse://主机:端口（原生协议的端口，一般是 9000）")
 	}
 	if u.User != nil {
-		return "", errors.New("AGENT_CLICKHOUSE_ENDPOINT 里带了账号密码：生成的配置会写在磁盘上，不接受。Station 的 ClickHouse 只听本机，不用账号密码")
+		return "", errors.New("AGENT_CLICKHOUSE_ENDPOINT 里带了账号密码：生成的配置会写在磁盘上，不接受。要登录的 ClickHouse 把账号写在 STATION_CLICKHOUSE_USERNAME，密码由采集器从 CLICKHOUSE_PASSWORD 读")
 	}
 	return u.Host, nil
 }
