@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -215,6 +216,27 @@ func TestWatcher_QueryFails(t *testing.T) {
 	if len(never.asked) != tried {
 		t.Errorf("过了几个小时还在试：%d → %d", tried, len(never.asked))
 	}
+}
+
+// 主控的钟比集群快五分半：按集群的时刻等够了再查，不拿还没过完的一段下结论
+func TestWatcher_ClocksDiffer(t *testing.T) {
+	t.Parallel()
+	p := shipOne(t, app("checkout").slow(shipped+11, 9999))
+	p.ahead = 5*time.Minute + 30*time.Second
+	if p.until(shipped + 12); len(p.asked) != 0 {
+		t.Errorf("集群那边才过了 12 分钟就查了：%v", p.asked)
+	}
+	p.want(shipped+40, "1 | still_worse/slower checkout !")
+}
+
+// Station 取不到新的服务统计、给的还是好几分钟前的：不拿它改口，等有新的
+func TestWatcher_StaleStats(t *testing.T) {
+	t.Parallel()
+	a := app("checkout").slow(shipped, 9999)
+	a.perMin = between(shipped+4, shipped+20, .1, 20) // 旧的那一份里请求很少
+	p := shipOne(t, a)
+	p.stuck = shipped + 20
+	p.want(shipped+40, "1 | still_worse/slower checkout !")
 }
 
 // 没有链路的工作负载、以前的发布、别的种类：不写这一句

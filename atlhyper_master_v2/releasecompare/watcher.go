@@ -119,17 +119,21 @@ func (w *Watcher) CheckReleases(ctx context.Context) {
 }
 
 func (w *Watcher) checkCluster(ctx context.Context, clusterID string) error {
-	now := w.d.Now().UTC()
 	snap, err := w.d.Clusters.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return err
+	}
+	tried := w.d.Now().UTC()
+	now := tried // 发布的时刻、ClickHouse 里请求的时刻都是集群的钟：到没到时候按快照的时刻看
+	if !snap.FetchedAt.IsZero() {
+		now = snap.FetchedAt.UTC()
 	}
 	rows, err := w.d.Releases.List(ctx, database.ChangeEventQuery{ClusterID: clusterID, Since: now.Add(-FollowFor), Kinds: []string{changes.KindRollout}, Limit: maxFollowed})
 	if err != nil {
 		return err
 	}
 	stats := &windowStats{apm: w.d.APM, clusterID: clusterID, left: MaxQueriesPerRound, got: map[span][]apmRow{}}
-	if r := w.retry[clusterID]; now.Before(r.until) {
+	if r := w.retry[clusterID]; tried.Before(r.until) {
 		stats.left = 0
 	}
 	var failed error
@@ -152,7 +156,7 @@ func (w *Watcher) checkCluster(ctx context.Context, clusterID string) error {
 			return err
 		}
 	}
-	w.noteResult(clusterID, now, failed, stats.asked > 0)
+	w.noteResult(clusterID, tried, failed, stats.asked > 0)
 	return failed
 }
 

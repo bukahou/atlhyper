@@ -18,6 +18,9 @@ import (
 	"AtlHyper/model_v3/command"
 )
 
+// statsStaleAfter 快照里的服务统计旧过这么久就不拿来看好了没有
+const statsStaleAfter = 5 * time.Minute
+
 // followedRelease 跟着看的一次发布（一分钟内的几条合成一次）
 type followedRelease struct {
 	ids      []string // 合成这一次的各条
@@ -160,8 +163,8 @@ func (r *followedRelease) followUp(snap *cluster.ClusterSnapshot, now time.Time)
 	if r.check.ReplacedAt != "" || snap.OTel == nil || now.Sub(r.at) > FollowFor {
 		return false
 	}
-	if at := snap.OTel.APMServicesAt; !at.IsZero() && at.Add(-apm.SnapshotWindow).Before(r.at) {
-		return false // 这一段里还有发布前的请求
+	if at := snap.OTel.APMServicesAt; !at.IsZero() && (at.Add(-apm.SnapshotWindow).Before(r.at) || now.Sub(at) > statsStaleAfter) {
+		return false // 这一段里还有发布前的请求，或 Station 取不到新的、给的还是以前的
 	}
 	for i := range r.check.Services {
 		s := &r.check.Services[i]

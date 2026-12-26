@@ -83,6 +83,8 @@ type play struct {
 	atOnce   int
 	down     func(m int) bool // 这一分钟查不到
 	stopped  func(m int) bool // 这一分钟主控没在跑
+	ahead    time.Duration    // 主控的钟比集群快多少
+	stuck    int              // 从第几分钟起 Station 的服务统计取不到、一直是那时的（0 = 没有）
 }
 
 func newPlay(t testing.TB, apps ...*playApp) *play {
@@ -100,7 +102,7 @@ func newPlay(t testing.TB, apps ...*playApp) *play {
 // restart 主控重启：内存里的都没了，库还在
 func (p *play) restart() {
 	p.rec = changes.NewChangeRecorder(p.store, p.db.ChangeEvents).WithReleaseBaselines(releasecompare.NewReleaseBaselines(p, p))
-	p.watch = releasecompare.NewReleaseWatcher(releasecompare.WatchDeps{Releases: p.db.ChangeEvents, Clusters: p.store, APM: p, Now: p.now})
+	p.watch = releasecompare.NewReleaseWatcher(releasecompare.WatchDeps{Releases: p.db.ChangeEvents, Clusters: p.store, APM: p, Now: func() time.Time { return p.now().Add(p.ahead) }})
 }
 
 func (p *play) at(m int) time.Time { return p.t0.Add(time.Duration(m) * time.Minute) }
@@ -140,7 +142,11 @@ func (p *play) step(m int) {
 }
 
 func (p *play) snapshot() *cluster.ClusterSnapshot {
-	snap := &cluster.ClusterSnapshot{ClusterID: playCluster, FetchedAt: p.now(), OTel: &cluster.OTelSnapshot{APMServicesAt: p.now()}}
+	stats := p.now()
+	if p.stuck > 0 && p.min > p.stuck {
+		stats = p.at(p.stuck)
+	}
+	snap := &cluster.ClusterSnapshot{ClusterID: playCluster, FetchedAt: p.now(), OTel: &cluster.OTelSnapshot{APMServicesAt: stats}}
 	for _, a := range p.apps {
 		snap.Deployments = append(snap.Deployments, cluster.Deployment{
 			Summary:  cluster.DeploymentSummary{Name: a.name, Namespace: a.ns, Replicas: 1},
@@ -152,7 +158,7 @@ func (p *play) snapshot() *cluster.ClusterSnapshot {
 			snap.OTel.ServiceWorkloads = append(snap.OTel.ServiceWorkloads, apm.ServiceWorkload{Namespace: a.ns, Service: a.name, Workload: a.name, LastSeen: p.now()})
 		}
 	}
-	snap.OTel.APMServices = p.stats(p.now().Add(-apm.SnapshotWindow), p.now())
+	snap.OTel.APMServices = p.stats(stats.Add(-apm.SnapshotWindow), stats)
 	snap.OTel.APMTopology = &apm.Topology{}
 	for _, s := range snap.OTel.APMServices {
 		snap.OTel.APMTopology.Nodes = append(snap.OTel.APMTopology.Nodes, apm.TopologyNode{Id: apm.ServiceNodeID(s.Namespace, s.Name, ""), Name: s.Name, Namespace: s.Namespace, Type: "service", SuccessRate: 1})
