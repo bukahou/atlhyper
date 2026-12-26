@@ -88,6 +88,9 @@ type Engine interface {
 	// SetServiceHours 接上按整点小时的统计（须在 Start 之前调用）：「持续变差」拿前几天同一时刻当平时；不接时那一项不判
 	SetServiceHours(src ServiceHourReader)
 
+	// SetEntryComponents 接上从外面进来经过哪些组件（须在 Start 之前调用）：它们坏了、几个入口一起打不开时合成一件；不接时不按它合
+	SetEntryComponents(src EntryComponentSource)
+
 	// SubscribeImpacts 订阅被连带对象的变化（须在 Start 之前调用）：一起事件多了被连带的对象时发一次，带这起事件进行期间记下的全部
 	SubscribeImpacts(fn func(IncidentAffectedUpdate))
 
@@ -123,6 +126,17 @@ type Engine interface {
 
 	// Stop 停止引擎（最终 flush + 清理）
 	Stop() error
+}
+
+// EntryComponentSource 从外面进来要经过的组件（入口路径模块满足）：集群设置里声明的，与路由挂的网关背后的工作负载
+type EntryComponentSource interface {
+	EntryWorkloads(ctx context.Context, clusterID string) ([]EntryWorkload, error)
+}
+
+// EntryWorkload 从外面进来要经过的一个工作负载：主体键，与哪些域名经过它（声明的是全部，网关的只有挂在它上面的）
+type EntryWorkload struct {
+	Key    string
+	Covers func(host string) bool
 }
 
 // ProbeFailureSource 各域名最近读到的探测结果（探测模块满足）：只读已经读到的，不另查。

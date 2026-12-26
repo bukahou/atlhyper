@@ -185,6 +185,21 @@ func (s *Store) ApplyCoGroupRule(ctx context.Context, incidentID, rule string) {
 	}})
 }
 
+// TroubledTimes 这个对象 since 以来坏过几次：各起事件与它们的复发
+func (s *Store) TroubledTimes(ctx context.Context, clusterID, subjectKey string, since time.Time) (int, error) {
+	rows, err := s.repo.ListByEntity(ctx, clusterID, []string{subjectKey}, since)
+	if err != nil {
+		return 0, err
+	}
+	times := 0
+	for _, row := range rows {
+		if row.Subject == subjectKey {
+			times += 1 + row.Recurrence
+		}
+	}
+	return times, nil
+}
+
 // CoGroupRows 启动时放回归组判断要的事件（since 之后开立的、没关闭的组员）；读不到时为空（只留日志）
 func (s *Store) CoGroupRows(ctx context.Context, since time.Time) []*database.AIOpsIncident {
 	rows, err := s.repo.ListForCoGroups(ctx, since)

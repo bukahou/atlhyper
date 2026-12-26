@@ -34,11 +34,17 @@ const (
 	TitleCoGroupPlatform = "cogroup_platform"
 	// TitleCoGroupRelease 同一次发布带出的几起合成的那一条：{count} {targets} {app} {revision}
 	TitleCoGroupRelease = "cogroup_release"
+	// TitleCoGroupTogether 同一分钟一起坏的几处合成的那一条：{count} {targets}，说得出共同点时另带 {shared}（同 IncidentCoGroup.shared 的 kind）{sharedName}
+	TitleCoGroupTogether = "cogroup_together"
+	// TitleCoGroupEntry 从外面进来都要经过的组件坏了、几个入口一起打不开的那一条：{count} {targets} {type} {target}（那个组件）
+	TitleCoGroupEntry = "cogroup_entry"
+	// TitleCoGroupDependency 被同一个数据库、外部地址拖坏的几起合成的那一条：{count} {targets} {shared} {sharedName}
+	TitleCoGroupDependency = "cogroup_dependency"
 )
 
 // TitleCodes 全部标题代码（与规格的 NotifyTitle.code 一致，测试核对）
 var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleTelemetryGap, TitleClockOff, TitleTracesSampled, TitleRequestsFewer, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent,
-	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition, TitleCoGroupReplicas, TitleCoGroupNode, TitleCoGroupPlatform, TitleCoGroupRelease}
+	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition, TitleCoGroupReplicas, TitleCoGroupNode, TitleCoGroupPlatform, TitleCoGroupRelease, TitleCoGroupTogether, TitleCoGroupEntry, TitleCoGroupDependency}
 
 // TitlePhraseOf 告警的标题代码与参数：按来源与结构化字段取（⛔ 不解析 Title 原文）；认不出的来源给空代码
 func TitlePhraseOf(a Alert) (string, map[string]string) {
@@ -108,9 +114,36 @@ func coGroupTitle(a Alert, check string) (string, map[string]string) {
 	case CoGroupCheckRelease:
 		params["app"], params["revision"] = a.Details[DetailCoGroupApp], a.Details[DetailCoGroupRevision]
 		return TitleCoGroupRelease, params
+	case CoGroupCheckTogether, CoGroupCheckEntry, CoGroupCheckDependency:
+		return oneCauseTitle(a, check, params)
 	}
 	params["condition"] = a.Details[DetailConditionName]
 	return TitleCoGroupCondition, params
+}
+
+// oneCauseTitle 一个原因弄坏一片的几种
+func oneCauseTitle(a Alert, check string, params map[string]string) (string, map[string]string) {
+	kind, name := a.Details[DetailCoGroupShared], a.Details[DetailCoGroupSharedName]
+	if name == "" {
+		return TitleCoGroupTogether, params
+	}
+	if check == CoGroupCheckEntry {
+		params["type"], params["target"] = kind, name
+		return TitleCoGroupEntry, params
+	}
+	params["shared"], params["sharedName"] = kind, name
+	if check == CoGroupCheckDependency {
+		return TitleCoGroupDependency, params
+	}
+	return TitleCoGroupTogether, params
+}
+
+// SharedName 共同的那一处的名字：有命名空间的带上
+func SharedName(s *aiops.SharedObject) string {
+	if s.Namespace == "" {
+		return s.Name
+	}
+	return s.Namespace + "/" + s.Name
 }
 
 // titleObjects 几个对象写成「类型|命名空间/名字」，逗号分隔；域名没有类型。实体键怎么拆只有后端一处，界面不自己拆

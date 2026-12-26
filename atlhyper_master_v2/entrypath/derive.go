@@ -1,10 +1,13 @@
 package entrypath
 
 import (
+	"context"
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
@@ -135,4 +138,25 @@ func candidatesOf(snap *cluster.ClusterSnapshot, declared []model.EntryComponent
 		return a.Name < b.Name
 	})
 	return out
+}
+
+// EntryWorkloads 从外面进来要经过的工作负载：声明过的（全部域名都经过它），与路由挂的网关背后的（只有挂在它上面的域名）。
+// 满足 aiops.EntryComponentSource
+func (s *Service) EntryWorkloads(ctx context.Context, clusterID string) ([]aiops.EntryWorkload, error) {
+	declared, err := s.declared(ctx, clusterID)
+	if err != nil {
+		return nil, fmt.Errorf("读入口路径的声明: %w", err)
+	}
+	var out []aiops.EntryWorkload
+	for _, d := range declared {
+		out = append(out, aiops.EntryWorkload{Key: aiops.EntityKey(d.Namespace, strings.ToLower(d.Kind), d.Name), Covers: func(string) bool { return true }})
+	}
+	for _, g := range Derive(s.snapshotOf(clusterID)).Gateways {
+		if w := g.Workload; w != nil {
+			out = append(out, aiops.EntryWorkload{Key: aiops.EntityKey(w.Namespace, strings.ToLower(w.Kind), w.Name), Covers: func(host string) bool {
+				return slices.ContainsFunc(g.Hosts, func(pattern string) bool { return hostMatches(pattern, host) })
+			}})
+		}
+	}
+	return out, nil
 }

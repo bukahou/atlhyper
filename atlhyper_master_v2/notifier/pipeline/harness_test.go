@@ -116,6 +116,7 @@ type fakeIncidents struct {
 	mu       sync.Mutex
 	states   map[string]string
 	clearing map[string]bool
+	ended    map[string]time.Time // 恢复观察中的：异常是什么时候结束的
 }
 
 func (f *fakeIncidents) IncidentClearingSince(_, _, incidentID string) (time.Time, bool) {
@@ -141,7 +142,22 @@ func (f *fakeIncidents) GetByID(_ context.Context, id string) (*database.AIOpsIn
 	if !ok {
 		return nil, nil
 	}
-	return &database.AIOpsIncident{ID: id, State: state, Subject: "shop/deployment/" + id}, nil
+	row := &database.AIOpsIncident{ID: id, State: state, Subject: "shop/deployment/" + id}
+	if at := f.ended[id]; !at.IsZero() {
+		row.StartedAt, row.DurationS = at.Add(-time.Minute), 60
+	}
+	return row, nil
+}
+
+// setIncidentEnded 事件进入恢复观察，异常在 at 结束
+func (h *harness) setIncidentEnded(id string, at time.Time) {
+	h.setIncidentState(id, "recovery")
+	h.incidents.mu.Lock()
+	defer h.incidents.mu.Unlock()
+	if h.incidents.ended == nil {
+		h.incidents.ended = map[string]time.Time{}
+	}
+	h.incidents.ended[id] = at
 }
 
 // setIncidentState 登记事件的当前状态（warning / incident / recovery / stable）

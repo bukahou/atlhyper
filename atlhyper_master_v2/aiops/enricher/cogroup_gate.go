@@ -33,7 +33,7 @@ func (e *Enricher) coGroupGate(evt triggerEvent) (time.Duration, string) {
 	}
 	h := e.coGroups.CoGroupHold(evt.IncidentID)
 	if h.GroupID != "" && !h.Representative {
-		if h.Kind == model.CoGroupKindRelease && e.releaseMemberAlone(evt, h.GroupID) {
+		if h.Kind == model.CoGroupKindRelease && e.releaseMemberAlone(evt, h.GroupID) || oneCauseKinds[h.Kind] && e.representativeEnded(h.GroupID) {
 			return 0, ""
 		}
 		return 0, h.GroupID
@@ -61,6 +61,20 @@ func (e *Enricher) releaseMemberAlone(evt triggerEvent, groupID string) bool {
 		return true
 	}
 	return false
+}
+
+var oneCauseKinds = map[string]bool{model.CoGroupKindTogether: true, model.CoGroupKindEntry: true, model.CoGroupKindDependency: true}
+
+// representativeEnded 代表已经好了、这一起却又出了新的变化：它没跟着好，单独查。读不到代表时照组里的规则不查（只留日志）
+func (e *Enricher) representativeEnded(groupID string) bool {
+	ctx, cancel := context.WithTimeout(e.lifetime(), 10*time.Second)
+	defer cancel()
+	rep, err := e.incidentRepo.GetByID(ctx, groupID)
+	if err != nil || rep == nil {
+		log.Warn("读这一件的代表失败，照组里的规则不自动调查", "group", groupID, "err", err)
+		return false
+	}
+	return !incident.StillOpen(rep)
 }
 
 // skipGrouped 组里不是代表的这一起不自动调查：时间线记一条（调查在代表那一起、组里几起）。读不到组里几起时只少写这个数
@@ -107,6 +121,8 @@ func describeCoGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncident
 		return describeNodeGroup(inc, rows)
 	case model.CoGroupKindRelease:
 		return describeReleaseGroup(inc, rows)
+	case model.CoGroupKindTogether, model.CoGroupKindEntry, model.CoGroupKindDependency:
+		return describeOneCauseGroup(inc, rows, kind)
 	}
 	var b strings.Builder
 	first := rows[0].CreatedAt
@@ -217,6 +233,11 @@ func groupedSkipText(skip *aiops.InvestigationSkip) string {
 	}
 	if skip.GroupKind == model.CoGroupKindRelease {
 		return fmt.Sprintf("这一起与另外 %d 起是同一次发布带出的，归成一组，只自动调查代表那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)
+	}
+	if oneCauseKinds[skip.GroupKind] {
+		return fmt.Sprintf("这一起与另外 %d 起%s，合成一件，只自动调查代表那一起（%s）", max(skip.GroupSize-1, 0), map[string]string{
+			model.CoGroupKindTogether: "同一分钟一起坏", model.CoGroupKindEntry: "都是从外面进来要经过的一个组件坏了带的", model.CoGroupKindDependency: "被同一个数据库或外部地址拖坏",
+		}[skip.GroupKind], skip.GroupIncidentID)
 	}
 	if skip.GroupKind == model.CoGroupKindReplicas {
 		return fmt.Sprintf("这一起与另外 %d 起是同一组副本先后出同样的事，归成一组，只自动调查代表那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)

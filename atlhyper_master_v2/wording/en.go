@@ -175,7 +175,7 @@ var english = Copy{
 		GroupReplicas:  "{targets}",
 		GroupSameTime:  "{targets}",
 		GroupRecovered: "All of them recovered, {span}",
-		GroupMoved:     "These moved to the group of the node that has the problem. Further notifications come from that group",
+		GroupMoved:     "These were merged with others into one problem. Further notifications come from that one",
 	},
 	Titles: TitleCopy{
 		Risk:             "{object}: unusual risk",
@@ -194,6 +194,7 @@ var english = Copy{
 		GroupCert:        "Certificates of {n} {n|domain|domains} expire soon",
 		GroupCondition:   "{n} {n|object|objects} crossed alert condition “{condition}” at the same time",
 	},
+	OneCause: oneCauseEn,
 	Message: MessageCopy{
 		GroupTitle:     "[{cluster}] {first}, and {n} more",
 		RecoveredTitle: "[{cluster}] {first}, and {n} more recovered too",

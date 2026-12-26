@@ -327,3 +327,31 @@ func TestDescribeForModel(t *testing.T) {
 		t.Error("不是入口事件：没有这一节、没有关联理由")
 	}
 }
+
+// 从外面进来要经过的工作负载：声明的管全部域名，网关背后的只管挂在它上面的
+func TestEntryWorkloads(t *testing.T) {
+	repo := &fakeComponents{}
+	svc := newTestService(repo)
+	if _, err := svc.Declare(t.Context(), "c1", model.EntryComponentInput{Namespace: str("edge"), Kind: str("Deployment"), Name: str("tunnel")}, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	list, err := svc.EntryWorkloads(t.Context(), "c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	covers := map[string][2]bool{}
+	for _, w := range list {
+		covers[w.Key] = [2]bool{w.Covers("a.example.com"), w.Covers("elsewhere.example.org")}
+	}
+	if got := covers["edge/deployment/tunnel"]; got != [2]bool{true, true} {
+		t.Errorf("声明的组件：%v（%v）", got, covers)
+	}
+	if len(covers) != 2 {
+		t.Errorf("该有声明的与网关背后的两个：%v", covers)
+	}
+	for key, got := range covers {
+		if key != "edge/deployment/tunnel" && got[1] {
+			t.Errorf("网关 %s 只管挂在它上面的域名：%v", key, got)
+		}
+	}
+}

@@ -5,6 +5,7 @@ import type { components } from "@/types/api.gen";
 import type { ViewErrorCode } from "@/lib/view-error";
 import { causePartsZh } from "./ui-cause-zh";
 import { planHeldZh } from "./ui-plan-held-zh";
+import { oneCauseZh } from "./ui-one-cause-zh";
 type Schemas = components["schemas"];
 
 export const incidentsZh = {
@@ -582,5 +583,6 @@ export const incidentsZh = {
       aside: "同一个集群、同一个同步应用的同一个提交，开始前不久发布过、{window}之内开立的归成一组",
       postmortem: "这一起与同一次发布带出的几起归成一组，只自动起草代表那一起的复盘：",
     },
+    ...oneCauseZh,
   },
 };

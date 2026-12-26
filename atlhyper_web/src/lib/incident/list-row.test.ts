@@ -38,6 +38,18 @@ describe("事件列表的一行", () => {
     const x = incident({ what: what("container", { signal: "container_crash", reason: "ImagePullBackOff" }), coGroup: { id: "inc-1", representative: true, size: 7, kind: "release", release: { app: "shop", revision: "abc1234", origin: "argocd" }, windowSeconds: 600, members: [] } as unknown as Incident["coGroup"] });
     expect(rowText(x, false, texts).title).toBe("一次发布有 7 个对象出了问题：容器拉不到镜像");
   });
+  it("一个原因弄坏一片的：写几个一起坏、共同的那一处；代表好了、里面还有没好的写还剩谁", () => {
+    const group = (over: object) => ({ id: "inc-1", representative: true, size: 21, ongoing: 21, windowSeconds: 120, release: null, shared: null, members: [], ...over }) as unknown as Incident["coGroup"];
+    const together = incident({ what: what("no_pods"), coGroup: group({ kind: "together" }) });
+    expect(rowText(together, true, texts)).toEqual({ title: "21 个对象同一分钟一起坏了", notes: ["多半是同一个原因，源头还不知道"] });
+    const shared = incident({ what: what("no_pods"), coGroup: group({ kind: "together", shared: { kind: "node", namespace: "", name: "node-1", source: false } }) });
+    expect(rowText(shared, true, texts).notes).toEqual(["多半是同一个原因，源头还不知道；它们都在节点 node-1 上"]);
+    const tunnel = { kind: "deployment", namespace: "edge", name: "tunnel", source: true };
+    expect(rowText(incident({ what: what("no_pods"), coGroup: group({ kind: "entry", shared: tunnel }) }), true, texts).title).toBe("edge/tunnel 断了，经过它的入口从外面打不开，一共 21 个对象");
+    const left = group({ kind: "together", ongoing: 1, members: [{ ...member("i-a", "a", "2026-01-08T03:01:00Z"), state: "recovery" }, { ...member("i-b", "b", "2026-01-08T03:01:00Z"), state: "incident" }] });
+    expect(rowText(incident({ what: what("no_pods"), coGroup: left }), false, texts).notes).toContain("还有 1 个没好：b");
+    expect(rowText(incident({ what: what("no_pods"), coGroup: left }), true, texts).notes).not.toContain("还有 1 个没好：b");
+  });
   it("为什么：没查清写还差什么；没有权限只写查到哪一步；计划内的不写没查", () => {
     const unclear = { cause: { state: "unclear", statement: "可能是数据库", gap: "数据库的指标" } } as Pick<Incident, "cause">;
     expect(causeText(unclear, false, false, copy)).toEqual({ text: "没查清：数据库的指标", gap: "", dim: true });

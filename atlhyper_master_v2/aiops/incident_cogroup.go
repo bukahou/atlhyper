@@ -14,11 +14,16 @@ type IncidentCoGroup struct {
 	Representative bool `json:"representative"`
 	// Size 组里一共几起（含代表）
 	Size int `json:"size"`
+	// Ongoing 其中还在进行的几起（含代表）：代表好了、它不为 0 时，里面还有没跟着好的
+	Ongoing int `json:"ongoing"`
 	// Kind 哪一种组（model.CoGroupKind*）：simultaneous 同一时刻同一条检测一起触发；replicas 同一组副本先后出同样的事；
-	// node 节点不就绪或重启时出的事；release 同一次发布带出的几起
+	// node 节点不就绪或重启时出的事；release 同一次发布带出的几起；together 本来互不相干的几处同一分钟一起坏；
+	// entry 从外面进来都要经过的组件坏了、一起打不开的几个入口；dependency 被同一个数据库、外部地址拖慢或拖出错的几起
 	Kind string `json:"kind"`
 	// Release kind = release 时：是哪一次发布（同步的应用与提交号）；其余为 nil
 	Release *SyncedRelease `json:"release"`
+	// Shared 它们共同的那一处：entry 是那个组件，dependency 是那个数据库或外部地址，together 是都和它有关的一处（说不出为 nil）；其余为 nil
+	Shared *SharedObject `json:"shared"`
 	// WindowSeconds 开立时间相隔多久之内算一组（simultaneous = model.CoGroupWindowSeconds，replicas = model.ReplicaGroupWindowSeconds）
 	WindowSeconds int `json:"windowSeconds"`
 	// Members 组里各起（含代表，按开立先后）：详情总给；列表只在折叠视图、且这一起是代表时给，其余为空数组
@@ -26,6 +31,26 @@ type IncidentCoGroup struct {
 	// OpenedAt 组里各起开立的时刻（事件号 → 时刻；只在服务端用：调查结论之后又有几起加入）
 	OpenedAt map[string]time.Time `json:"-"`
 }
+
+// SharedObject 几起共同的那一处
+type SharedObject struct {
+	// Kind Shared* 之一；共同的入口写那个组件的类型（deployment、daemonset……）
+	Kind      string `json:"kind"`
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+	// Source 它就是源头；假 = 只看得出都和它有关，源头还不知道
+	Source bool `json:"source"`
+}
+
+// 共同的那一处是什么（SharedObject.Kind）
+const (
+	SharedDatabase  = "database"  // 都调用同一个数据库（Name 是「种类:库名」）
+	SharedExternal  = "external"  // 都调用集群外面的同一个地址
+	SharedService   = "service"   // 都调用同一个服务
+	SharedNode      = "node"      // 都在同一台节点上
+	SharedRelease   = "release"   // 都在同一个命名空间里刚一起发布过（Name 是命名空间）
+	SharedNamespace = "namespace" // 都在同一个命名空间里（Name 是命名空间）
+)
 
 // IncidentCoGroupMember 一起事件归进了某一组（发给订阅者：通知模块据此把一组的通知合成一条）。
 // 启动时把库里没关闭的组员逐条再发一次

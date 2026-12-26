@@ -52,11 +52,21 @@ export const whatJa: typeof whatZh = {
     release: "1 回のリリースで {n} 件に問題：{clause}",
     replicas: "{title}（{n} 件が続けて発生）",
     node: "{title}（合わせて {n} 件に問題）",
+    together: "{n} 件の対象が同じ 1 分間に問題",
+    entry: "{shared} が停止し、経由する入口に外部から接続できません（合わせて {n} 件）",
+    dependency: "{n} 件の対象に同時に問題：{shared}、そこが遅延またはエラー",
   },
+  shared: {
+    database: "すべてデータベース {name} を呼び出し", external: "すべてクラスター外の {name} を呼び出し", service: "すべてサービス {name} を呼び出し", node: "すべてノード {name} 上",
+    release: "名前空間 {name} で同時にリリース直後", namespace: "すべて名前空間 {name} 内",
+  },
+  togetherShared: "原因は同じ可能性が高いものの、発生元はまだ不明（{shared}）",
+  togetherUnknown: "原因は同じ可能性が高いものの、発生元はまだ不明",
+  left: "まだ {n} 件が未復旧：{names}",
   dragged: "巻き込まれた対象：{names}",
   draggedMore: "巻き込まれた対象：{names} など {n} 件",
   kinds: {
     failing: "リクエストの失敗", slow: "遅延", no_requests: "リクエストなし", few_requests: "リクエスト減少", requests_off: "リクエスト数の異変", error_logs: "エラーログの増加", container: "コンテナの問題", restarted: "コンテナの再起動",
-    event: "K8s が報告した問題", node: "ノードの問題", unavailable: "レプリカの停止", no_pods: "Pod なし", memory_killed: "メモリ上限到達", memory_filling: "メモリ逼迫", unreachable: "外部から接続不可", cert_expiring: "証明書の期限切れ間近", condition: "アラート条件の超過", release: "リリース時の問題",
+    event: "K8s が報告した問題", node: "ノードの問題", unavailable: "レプリカの停止", no_pods: "Pod なし", memory_killed: "メモリ上限到達", memory_filling: "メモリ逼迫", unreachable: "外部から接続不可", cert_expiring: "証明書の期限切れ間近", condition: "アラート条件の超過", release: "リリース時の問題", together: "同時に起きた問題", entry: "入口の経路の停止", dependency: "データベース・外部の問題",
   },
 };

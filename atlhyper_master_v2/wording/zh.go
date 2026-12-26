@@ -175,7 +175,7 @@ var chinese = Copy{
 		GroupReplicas:  "{targets}",
 		GroupSameTime:  "{targets}",
 		GroupRecovered: "全都好了，{span}",
-		GroupMoved:     "改归到出事的节点那一组，之后按那一组通知",
+		GroupMoved:     "和别的几起合成了一件，之后按那一件通知",
 	},
 	Titles: TitleCopy{
 		Risk:             "{object} 风险异常",
@@ -194,6 +194,7 @@ var chinese = Copy{
 		GroupCert:        "{n} 个域名的证书同时快到期",
 		GroupCondition:   "{n} 个对象同时触发告警条件「{condition}」",
 	},
+	OneCause: oneCauseZh,
 	Message: MessageCopy{
 		GroupTitle:     "[{cluster}] {first}，另有 {n} 件",
 		RecoveredTitle: "[{cluster}] {first}，另有 {n} 件也好了",

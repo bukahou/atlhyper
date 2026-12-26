@@ -140,6 +140,8 @@ func KindOf(rule string) string {
 		return model.CoGroupKindNode
 	case IsReleaseRule(rule):
 		return model.CoGroupKindRelease
+	case IsOneCauseRule(rule):
+		return oneCauseKind(rule)
 	}
 	return model.CoGroupKindSimultaneous
 }
@@ -415,6 +417,9 @@ func (t *Tracker) Hold(incidentID string) Hold {
 			kind = KindOf(rule)
 		}
 		if g == incidentID {
+			if IsOneCauseRule(t.ruleOf[g]) {
+				return Hold{Until: t.repAt[g].Add(oneCauseWait), GroupID: g, Representative: true, Kind: kind}
+			}
 			if lim := limitsOf(t.ruleOf[g]); lim.anchored {
 				return Hold{Until: t.repAt[g].Add(lim.wait), GroupID: g, Representative: true, Kind: kind}
 			} else if lim.waitWindow {

@@ -77,7 +77,16 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 	case SummaryNewUsual:
 		return wording.Fill(t.NewUsual, "who", f.NewUsual.Actor, "at", f.At.UTC().Format(wording.ShortTime), "levels", aiops.LevelsIn(c, f.NewUsual.Items))
 	case SummaryGroup:
-		return GroupTargetsText(c, f.Group.Targets, f.Count)
+		targets := GroupTargetsText(c, f.Group.Targets, f.Count)
+		switch shared := f.Group.Shared; {
+		case f.Group.Recovered > 0:
+			return wording.Fill(c.OneCause.Partly, "n", f.Group.Recovered, "targets", GroupTargetsText(c, f.Group.Targets, f.Count-f.Group.Recovered))
+		case f.Group.Check == CoGroupCheckTogether && shared != nil:
+			return wording.Fill(c.OneCause.TogetherShared, "shared", wording.Fill(c.OneCause.Shared[shared.Kind], "name", SharedName(shared)), "targets", targets)
+		case f.Group.Check == CoGroupCheckTogether:
+			return wording.Fill(c.OneCause.Together, "targets", targets)
+		}
+		return targets
 	case SummaryRaw:
 		return f.Raw
 	}

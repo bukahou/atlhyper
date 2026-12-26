@@ -4,6 +4,7 @@
 import { causePartsJa } from "./ui-cause-ja";
 import type { incidentsZh } from "./ui-incidents-zh";
 import { planHeldJa } from "./ui-plan-held-ja";
+import { oneCauseJa } from "./ui-one-cause-ja";
 export const incidentsJa: typeof incidentsZh = {
   crumb: "インシデント",
   title: "インシデント",
@@ -554,6 +555,7 @@ export const incidentsJa: typeof incidentsZh = {
       aside: "同じクラスター・同じ同期アプリの同じコミットで、開始の少し前にリリースされ、{window}以内に起票されたものを 1 グループにまとめます",
       postmortem: "このインシデントは同じリリースで起きたインシデントとグループにまとめられ、振り返りは代表のものだけ自動で起草します：",
     },
+    ...oneCauseJa,
     view: "代表のインシデントを見る",
   },
 };

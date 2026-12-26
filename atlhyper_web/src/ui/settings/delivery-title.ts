@@ -19,6 +19,6 @@ export function useDeliveryTitle(): (d: Pick<NotifyDelivery, "alertTitle" | "tit
     const reason = signalReasonText(signal as IncidentSignal, cause, reasonTexts);
     return (signalNames[signal] ?? signal) + (reason ? fill(t.ui.join.paren, { text: reason }) : "");
   };
-  const extras = { problem, planSuffix: t.ui.notify.titlePlanSuffix, planChanges: t.ui.resources.change.planChange };
+  const extras = { problem, planSuffix: t.ui.notify.titlePlanSuffix, planChanges: t.ui.resources.change.planChange, shared: t.ui.what.shared };
   return (d) => deliveryTitleText(d, t.ui.notify.titles, paramTexts, extras);
 }

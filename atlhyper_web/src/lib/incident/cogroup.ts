@@ -19,10 +19,24 @@ export interface CoGroupTexts {
   node?: Partial<CoGroupTexts>;
   /** 同一次发布带出的几起（{app}、{revision} 是哪一次发布）：替换上面同名的几句 */
   release?: Partial<CoGroupTexts>;
+  /** 一个原因弄坏一片的几种（{shared} 是共同的那一处，见 sharedText）：替换上面同名的几句 */
+  together?: Partial<CoGroupTexts> & { headShared: string };
+  entry?: Partial<CoGroupTexts>;
+  dependency?: Partial<CoGroupTexts>;
+}
+
+/** 共同的那一处写成话：都调用数据库 X、都在节点 X 上；没有的为空串 */
+export function sharedText(shared: IncidentCoGroup["shared"], kinds: Record<string, string>): string {
+  if (!shared) return "";
+  const name = shared.namespace ? `${shared.namespace}/${shared.name}` : shared.name;
+  return kinds[shared.kind] ? fillTemplate(kinds[shared.kind], { name }) : name;
 }
 
 /** 按组的种类取文字：副本组用 replicas 里的几句，节点组用 node 里的几句，其余照旧 */
-function textsFor(g: Pick<IncidentCoGroup, "kind">, texts: CoGroupTexts): CoGroupTexts {
+function textsFor(g: Pick<IncidentCoGroup, "kind" | "shared">, texts: CoGroupTexts): CoGroupTexts {
+  if (g.kind === "together" && texts.together) return { ...texts, ...texts.together, ...(g.shared ? { head: texts.together.headShared } : {}) };
+  if (g.kind === "entry" && texts.entry) return { ...texts, ...texts.entry };
+  if (g.kind === "dependency" && texts.dependency) return { ...texts, ...texts.dependency };
   if (g.kind === "replicas" && texts.replicas) return { ...texts, ...texts.replicas };
   if (g.kind === "node" && texts.node) return { ...texts, ...texts.node };
   if (g.kind === "release" && texts.release) return { ...texts, ...texts.release };
@@ -30,8 +44,8 @@ function textsFor(g: Pick<IncidentCoGroup, "kind">, texts: CoGroupTexts): CoGrou
 }
 
 /** 模板里组的参数：几起、另外几起；同一次发布另带应用与提交号（后端给的） */
-function groupParams(g: IncidentCoGroup): Record<string, string | number> {
-  return { n: g.size, others: g.size - 1, app: g.release?.app ?? "", revision: g.release?.revision ?? "" };
+function groupParams(g: IncidentCoGroup, kinds: Record<string, string>): Record<string, string | number> {
+  return { shared: sharedText(g.shared, kinds), n: g.size, others: g.size - 1, app: g.release?.app ?? "", revision: g.release?.revision ?? "" };
 }
 
 /** 事件页那一块的标题（按组的种类） */
@@ -44,12 +58,13 @@ export function coGroupLines(
   g: IncidentCoGroup,
   texts: CoGroupTexts,
   span: { minutes: string; hours: string; days: string },
+  kinds: Record<string, string> = {},
 ): { head: string; aside: string; representative: { id: string; name: string } | null } {
   texts = textsFor(g, texts);
   const aside = fillTemplate(texts.aside, { window: windowText(g.windowSeconds, span) });
-  if (g.representative) return { head: fillTemplate(texts.head, groupParams(g)), aside, representative: null };
+  if (g.representative) return { head: fillTemplate(texts.head, groupParams(g, kinds)), aside, representative: null };
   const rep = g.members.find((m) => m.incidentId === g.id);
-  return { head: fillTemplate(texts.member, groupParams(g)), aside, representative: { id: g.id, name: rep?.subjectName || rep?.subject || g.id } };
+  return { head: fillTemplate(texts.member, groupParams(g, kinds)), aside, representative: { id: g.id, name: rep?.subjectName || rep?.subject || g.id } };
 }
 
 /** 时间线里 grouped 那一条（没有自动调查：调查在代表那一起）；组里几起读不到时不写数 */
@@ -57,6 +72,9 @@ export function groupedSkipText(skip: { groupSize?: number; groupIncidentId?: st
   const t = texts.timelineInvestigationSkipped;
   if (skip.groupKind === "node") {
     return skip.groupSize ? fillTemplate(t.grouped_node, { others: skip.groupSize - 1 }) : t.grouped_node_unknown;
+  }
+  if (skip.groupKind === "together" || skip.groupKind === "entry" || skip.groupKind === "dependency") {
+    return skip.groupSize ? fillTemplate(t[`grouped_${skip.groupKind}`], { others: skip.groupSize - 1 }) : t[`grouped_${skip.groupKind}_unknown`];
   }
   if (skip.groupKind === "release") {
     return skip.groupSize ? fillTemplate(t.grouped_release, { others: skip.groupSize - 1 }) : t.grouped_release_unknown;

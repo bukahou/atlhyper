@@ -5,6 +5,7 @@ import { causePartsEn } from "./ui-cause-en";
 import { incidentOwnerEn, postmortemEn } from "./ui-incident-owner-en";
 import { incidentPlansEn } from "./ui-incident-plans-en";
 import type { incidentsZh } from "./ui-incidents-zh";
+import { oneCauseEn } from "./ui-one-cause-en";
 
 export const incidentsEn: typeof incidentsZh = {
   crumb: "Incidents",
@@ -230,5 +231,6 @@ export const incidentsEn: typeof incidentsZh = {
       aside: "Same cluster, same synced application and same commit, released shortly before and opened within {window}",
       postmortem: "This incident is grouped with others from the same release. Only the lead incident’s postmortem is drafted automatically: ",
     },
+    ...oneCauseEn,
   },
 };

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"strings"
 
 	"github.com/google/jsonschema-go/jsonschema"
 
@@ -71,25 +70,6 @@ const linksFieldText = "拓扑归并的关系带 root（这一起归到的源头
 	"impacts 是被这一起连带、自己没开事件的对象（entityKey、kind、via 经哪个对象、edge、failedCalls 失败次数、peakErrorPct 峰值错误率、" +
 	"source：caller_edge 调用方自己记的失败 / ingress_slo 入口 5xx / probe 外部探测连续失败，firstSeen / lastSeen）；它们不是事件。" +
 	"impactsStatus：ok 取到过证据（impacts 为空就是没有被连带的）、no_data 没取到调用数据（不是没有）、under_root 记在源头那一起、not_recorded 没算过（改版前就结束的事件）。"
-
-// coGroupKindText 各种组在工具说明里怎么说（每一种 model.CoGroupKinds 都要有）
-var coGroupKindText = map[string]string{
-	model.CoGroupKindSimultaneous: "同一条检测在几个对象上几乎同时触发（只是同时发生）",
-	model.CoGroupKindReplicas:     "同一组副本先后出了同样的问题",
-	model.CoGroupKindNode:         "一台节点出事（不就绪、重启，或 Pod 网络、磁盘、etcd 出了问题）时一起出的几起（代表是节点那一起）",
-	model.CoGroupKindRelease:      "同一次发布带出的几起（release 是哪一次发布：同步的应用与提交号）",
-}
-
-// coGroupFieldText 两个查事件的工具里 coGroup 字段的说明（种类按 model.CoGroupKinds 逐一写）
-var coGroupFieldText = func() string {
-	kinds := make([]string, 0, len(model.CoGroupKinds))
-	for _, k := range model.CoGroupKinds {
-		kinds = append(kinds, k+" "+coGroupKindText[k])
-	}
-	return "归成一组的带 coGroup（id 是组编号、即代表那一起的事件号，representative 这一起是不是代表，size 组里几起，kind 组的种类，详情另给 members 各起的事件号）。" +
-		"kind 的取值：" + strings.Join(kinds, "；") + "。" +
-		"组不表示谁引起了谁（因果上的源头看 rootIncidentId）；一组只自动调查代表那一起，调查结论看代表的。"
-}()
 
 func recentIncidentsTool(d Deps, listLimit func(string) func(*jsonschema.Schema)) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[recentIncidentsParams]{
@@ -236,23 +216,6 @@ func incidentRow(inc *aiops.Incident) map[string]any {
 		row["roundStartedAt"], row["roundFirstSegment"] = inc.RoundStartedAt, inc.RoundFirstEpisode
 	}
 	return row
-}
-
-// coGroupOf 归成的那一组（与事件接口的 coGroup 同一份）：组编号（= 代表的事件号）、这一起是不是代表、组里几起、种类（同一次发布的带是哪一次）；
-// 接口给了组里各起时带上它们的事件号
-func coGroupOf(g *aiops.IncidentCoGroup) map[string]any {
-	out := map[string]any{"id": g.ID, "representative": g.Representative, "size": g.Size, "kind": g.Kind}
-	if g.Release != nil {
-		out["release"] = g.Release
-	}
-	if len(g.Members) > 0 {
-		ids := make([]string, 0, len(g.Members))
-		for _, m := range g.Members {
-			ids = append(ids, m.IncidentID)
-		}
-		out["members"] = ids
-	}
-	return out
 }
 
 func incidentDetailTool(d Deps) *toolkit.Tool {

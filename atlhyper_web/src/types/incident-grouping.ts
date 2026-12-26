@@ -60,20 +60,25 @@ export interface IncidentListGrouping {
 }
 
 /**
- * 同一时刻一起出问题的一组：同一个集群、同一条检测、开立时间相隔很短的几起（规则在后端）。
- * 只是同时发生，不是因果上的源头（那是 root）；一组只自动调查、自动起草复盘代表那一起
+ * 合成一件的几起：同一时刻同一条检测的、同一组副本的、同一台节点的、同一次发布的，与一个原因弄坏一片的（规则在后端）。
+ * 除了写明 shared.source 的，只是同时发生，不是因果上的源头（那是 root）；一组只自动调查、自动起草复盘代表那一起
  */
 export interface IncidentCoGroup {
   /** 组编号 = 代表那一起的事件号 */
   id: string;
   representative: boolean;
   /** 哪一种组：simultaneous 同一时刻同一条检测一起触发；replicas 同一组副本先后出同样的事；node 节点不就绪或重启时出的事；
-   * release 同一次发布带出的几起。旧版主控不给，按 simultaneous */
-  kind?: "simultaneous" | "replicas" | "node" | "release";
+   * release 同一次发布带出的几起；together 本来互不相干的几处同一分钟一起坏；entry 从外面进来都要经过的组件坏了、一起打不开的入口；
+   * dependency 被同一个数据库、外部地址拖坏的几起。旧版主控不给，按 simultaneous */
+  kind?: components["schemas"]["AIOpsIncidentCoGroup"]["kind"];
   /** kind = release 时：是哪一次发布（同步的应用与提交号）；其余为 null。旧版主控不给 */
   release?: { origin: string; app: string; revision: string } | null;
+  /** 共同的那一处：entry、dependency 是源头，together 是看得出都和它有关的；说不出与其余几种为 null。旧版主控不给 */
+  shared?: components["schemas"]["AIOpsSharedObject"] | null;
   /** 组里一共几起（含代表） */
   size: number;
+  /** 其中还在进行的几起（含代表）。旧版主控不给 */
+  ongoing?: number;
   /** 开立时间相隔多久之内算同时 */
   windowSeconds: number;
   /** 组里各起（含代表，按开立先后）：详情总给；列表只在折叠视图、且这一起是代表时给 */

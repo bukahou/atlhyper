@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // happenedMemory 还没关闭的事件记着的「出了什么事」：每分钟比一次，有变化才写库
@@ -60,6 +61,11 @@ func (s *Store) keepHappened(ctx context.Context, incidentID string, next func(a
 	s.submit(ctx, pendingWrite{"记下出了什么事 " + incidentID, func(ctx context.Context) error {
 		return s.repo.SetHappened(ctx, incidentID, stored)
 	}})
+}
+
+// StillOpen 库里的这一起还在进行（警告 / 事件中）
+func StillOpen(row *database.AIOpsIncident) bool {
+	return row.State == string(aiops.StateWarning) || row.State == string(aiops.StateIncident)
 }
 
 // StoredWhat 库里一起事件的「出了什么事」（与页面同一句）；没有存下的为 nil

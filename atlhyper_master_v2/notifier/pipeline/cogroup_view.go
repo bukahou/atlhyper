@@ -28,6 +28,9 @@ type coGroupView struct {
 	replicas    bool                 // 同一组副本先后出同样的事（风险状态机开的）
 	node        string               // 节点不就绪或重启时出的事：哪台节点；其余为空串
 	release     *aiops.SyncedRelease // 同一次发布带出的：哪一次发布；其余为 nil
+	// oneCause 一个原因弄坏一片的哪一种（model.CoGroupKind*）、按什么规则、共同的那一处；其余为空（见 one_cause.go）
+	oneCause, rule string
+	shared         *aiops.SharedObject
 	// signal / reason 节点组：代表那一起出的什么问题（与单起事件的标题同一对）；还不知道为空串
 	signal, reason string
 }
@@ -46,4 +49,23 @@ func (p *AlertPipeline) coGroupTargets(g *coGroupView) []string {
 	}
 	sort.Slice(out, func(i, j int) bool { return aiops.DescribeEntity(out[i]) < aiops.DescribeEntity(out[j]) })
 	return out
+}
+
+// withDetail 改一项详情（复制一份，不改传入的）
+func withDetail(details map[string]string, key, value string) map[string]string {
+	out := make(map[string]string, len(details)+1)
+	for k, v := range details {
+		out[k] = v
+	}
+	out[key] = value
+	return out
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }

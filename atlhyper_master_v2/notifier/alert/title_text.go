@@ -1,6 +1,8 @@
 package alert
 
 import (
+	"strings"
+
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/wording"
 )
@@ -50,8 +52,20 @@ func (a *Alert) TitleText(c *wording.Copy) string {
 		return wording.Fill(t.GroupPlatform, "node", p["node"], "problem", problem(), "n", p["count"])
 	case TitleCoGroupRelease:
 		return wording.Fill(t.GroupRelease, "n", p["count"], "app", p["app"], "revision", p["revision"])
+	case TitleCoGroupTogether:
+		return wording.Fill(c.OneCause.TitleTogether, "n", p["count"])
+	case TitleCoGroupEntry:
+		return wording.Fill(c.OneCause.TitleEntry, "object", aiops.DescribeEntityIn(c, sharedKey(p["type"], p["target"])), "n", p["count"])
+	case TitleCoGroupDependency:
+		return wording.Fill(c.OneCause.TitleDependency, "shared", wording.Fill(c.OneCause.Shared[p["shared"]], "name", p["sharedName"]), "n", p["count"])
 	}
 	return a.Title // K8s 事件：类型、名字、原因本来就是原文
+}
+
+// sharedKey 类型与「命名空间/名字」→ 实体键
+func sharedKey(kind, target string) string {
+	namespace, name, _ := strings.Cut(target, "/")
+	return aiops.EntityKey(namespace, kind, name)
 }
 
 // Named 标题按这条告警的字段写上（默认语言的原文）

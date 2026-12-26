@@ -106,6 +106,10 @@ func (e *engine) restoreExternal(ctx context.Context, inc *aiops.Incident) bool 
 	if times := e.incidentStore.OccurrenceTimes(ctx, inc.ID, inc.StartedAt); len(times) > 0 {
 		started = time.Unix(times[len(times)-1], 0)
 	}
-	e.external.put(inc.ClusterID, externalIncident{incidentID: inc.ID, subjectKey: inc.Subject, startedAt: started, risk: inc.PeakRisk})
+	kept := externalIncident{incidentID: inc.ID, subjectKey: inc.Subject, startedAt: started, risk: inc.PeakRisk}
+	if inc.Detector != nil {
+		kept.detector = &aiops.DetectorTrigger{Key: inc.Detector.Key, Target: inc.Detector.Target}
+	}
+	e.external.put(inc.ClusterID, kept)
 	return true
 }

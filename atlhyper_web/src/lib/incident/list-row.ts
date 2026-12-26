@@ -7,6 +7,7 @@ import type { incidentListZh } from "@/i18n/locales/ui-incident-list-zh";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { durationLabel, type DurationUnits } from "@/ui/incidents/format";
+import { sharedText } from "./cogroup";
 import { sayWhat, type IncidentWhat, type WhatTexts } from "./what";
 
 export type ListCopy = typeof incidentListZh;
@@ -48,8 +49,19 @@ export function rowText(x: Incident, live: boolean, t: WhatTexts): RowText {
   if (!g || !g.representative || g.size < 2) return { title: said.title, notes: [...said.notes, dragged].filter(Boolean) };
   const site = g.kind === "simultaneous" && x.what?.kind === "unreachable";
   const template = c.group[g.kind === "simultaneous" && !site ? "simultaneousOther" : (g.kind ?? "simultaneous")];
-  const title = fill(template, { n: g.size, title: said.title, clause: said.clauses[0] ?? "" });
-  return { title, notes: site || g.kind === "release" ? [dragged].filter(Boolean) : [...said.notes, dragged].filter(Boolean) };
+  const shared = sharedText(g.shared, c.shared);
+  const title = fill(template, { n: g.size, title: said.title, clause: said.clauses[0] ?? "", shared });
+  const left = leftText(g, live, c);
+  if (g.kind === "together") return { title, notes: [shared ? fill(c.togetherShared, { shared }) : c.togetherUnknown, left].filter(Boolean) };
+  if (g.kind === "entry" || g.kind === "dependency") return { title, notes: [left].filter(Boolean) };
+  return { title, notes: site || g.kind === "release" ? [dragged, left].filter(Boolean) : [...said.notes, dragged, left].filter(Boolean) };
+}
+
+/** 代表那一起已经好了，里面还有没跟着好的：几个、是谁 */
+function leftText(g: NonNullable<Incident["coGroup"]>, live: boolean, c: WhatTexts["copy"]): string {
+  if (live || !g.ongoing) return "";
+  const names = g.members.filter((m) => m.state === "warning" || m.state === "incident").slice(0, NAMED).map((m) => whoOf(m, c)).join(c.listSep);
+  return fill(c.left, { n: g.ongoing, names });
 }
 
 function draggedText(list: { subject: string; subjectName?: string }[], c: WhatTexts["copy"]): string {
@@ -96,8 +108,9 @@ export function foldMembers(x: Incident, t: WhatTexts, copy: ListCopy, u: Durati
     const when = source ? copy.source : !m.startedAt ? "" : late > 0 ? fill(copy.after, { d: durationLabel(late, u) }) : copy.same;
     return { id: m.incidentId, who: memberName(m, t.copy), what: said.clauses.slice(0, 2).join(t.copy.sep), when };
   };
-  const self = row({ ...x, incidentId: x.id }, (x.impacted ?? []).length > 0);
-  return [{ ...self, when: (x.impacted ?? []).length > 0 ? copy.source : "" }, ...list.sort((a, b) => Date.parse(a.startedAt ?? "") - Date.parse(b.startedAt ?? "") || 0).map((m) => row(m, false))];
+  const isSource = (x.impacted ?? []).length > 0 || x.coGroup?.kind === "entry"; // 共同的入口由那个组件代表，它就是源头
+  const self = row({ ...x, incidentId: x.id }, isSource);
+  return [{ ...self, when: isSource ? copy.source : "" }, ...list.sort((a, b) => Date.parse(a.startedAt ?? "") - Date.parse(b.startedAt ?? "") || 0).map((m) => row(m, false))];
 }
 
 /** 计划内的中断收成的一行 */

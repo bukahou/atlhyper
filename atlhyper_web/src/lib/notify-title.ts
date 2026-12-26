@@ -26,6 +26,8 @@ export interface DeliveryTitleExtras {
   problem?: (signal: string, cause: string) => string;
   /** 方案的说明（参数里有 planChange）在标题后加的一段：{change} {target} */
   planSuffix?: string;
+  /** 几处共同的那一处是哪一种 → 话（{name}） */
+  shared?: Record<string, string>;
   /** 改动类型 → 话 */
   planChanges?: Record<string, string>;
 }
@@ -45,6 +47,7 @@ export function deliveryTitleText(
   const raw = d.title.params;
   const params: Record<string, string> = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, paramTexts[k]?.[v] ?? v]));
   if (raw.objects) params.targets = groupObjectsText(raw.objects, Number(raw.count), paramTexts.type ?? {});
+  if (raw.sharedName) params.shared = fill(extras.shared?.[raw.shared ?? ""] ?? "{name}", { name: raw.sharedName });
   if (PROBLEM_TITLES.has(d.title.code) && extras.problem) params.problem = extras.problem(raw.signal ?? "", raw.cause ?? "");
   let text = fill(template, params);
   if (raw.planChange && extras.planSuffix) {

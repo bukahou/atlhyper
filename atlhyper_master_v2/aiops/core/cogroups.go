@@ -41,6 +41,7 @@ func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition, r
 		}
 		return
 	case aiops.TransitionCreated:
+		e.oneCause.opened(t.IncidentID, t.At)
 	case aiops.TransitionRecurred:
 		// 节点那一起复发（又出事）：按复发的时刻重新算窗口，这一次的组员照样归到它下面
 		if rule := e.nodeRuleOf(t); cogroup.AnchorOf(rule, t.SubjectKey) {
@@ -105,6 +106,9 @@ func (e *engine) CoGroupHold(incidentID string) aiops.CoGroupHold {
 		return aiops.CoGroupHold{}
 	}
 	h := e.coGroups.Hold(incidentID)
+	if until := e.oneCause.holdOf(incidentID); h.GroupID == "" && until.After(h.Until) && until.After(e.clockNow()) {
+		h.Until = until
+	}
 	return aiops.CoGroupHold{Until: h.Until, GroupID: h.GroupID, Representative: h.Representative, Kind: h.Kind}
 }
 
@@ -121,7 +125,7 @@ func (e *engine) reloadCoGroups() {
 			continue // 计划内的中断不归组
 		}
 		rule := cogroup.RuleOf(row.Source, row.ConditionID, row.DetectorKey)
-		if rule == "" || cogroup.IsNodeRule(row.CoGroupRule) { // 检测开的、归到了节点那一组的，按存下的
+		if rule == "" || cogroup.IsNodeRule(row.CoGroupRule) || cogroup.IsOneCauseRule(row.CoGroupRule) { // 检测开的、归到了别的组的，按存下的
 			rule = row.CoGroupRule
 		}
 		if rule == "" && row.CoGroupID != "" {

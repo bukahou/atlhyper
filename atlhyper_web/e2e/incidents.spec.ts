@@ -93,7 +93,7 @@ test("没查过的事件：「已经知道」和标题是同一句，不写内�
   backend.on("GET /api/v2/aiops/incidents/{id}/investigation", notInvestigated);
   backend.on("GET /api/v2/aiops/incidents/{id}", {
     ...incidentDetail, subject: "shop/ingress/web", subjectType: "ingress", subjectName: "web", what: down("shop.example.com"), showcase: [], impacts: [],
-    coGroup: { id: ACTIVE_INCIDENT, representative: true, size: 3, kind: "simultaneous", release: null, windowSeconds: 120, members: [member(ACTIVE_INCIDENT, "web", "shop", "shop.example.com"), member("inc-2", "web", "staging", "staging.example.com"), member("inc-3", "web", "tools", "")] },
+    coGroup: { id: ACTIVE_INCIDENT, representative: true, size: 3, ongoing: 3, kind: "simultaneous", release: null, shared: null, windowSeconds: 120, members: [member(ACTIVE_INCIDENT, "web", "shop", "shop.example.com"), member("inc-2", "web", "staging", "staging.example.com"), member("inc-3", "web", "tools", "")] },
   });
   await app.open(paths.incident(ACTIVE_INCIDENT));
   const known = page.locator(".if-why", { hasText: t.ui.incidentPage.main.known });

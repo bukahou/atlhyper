@@ -52,11 +52,21 @@ export const whatEn: typeof whatZh = {
     release: "One release broke {n} {n|object|objects}: {clause}",
     replicas: "{title} ({n} in a row)",
     node: "{title} ({n} {n|object|objects} in trouble including it)",
+    together: "{n} {n|object|objects} broke within the same minute",
+    entry: "{shared} went down and the sites behind it won’t open from outside ({n} {n|object|objects} in total)",
+    dependency: "{n} {n|object|objects} broke together: they {shared}, which turned slow or started failing",
   },
+  shared: {
+    database: "all call database {name}", external: "all call {name} outside the cluster", service: "all call service {name}", node: "all run on node {name}",
+    release: "were all just released in namespace {name}", namespace: "are all in namespace {name}",
+  },
+  togetherShared: "Probably one cause, source not known yet; they {shared}",
+  togetherUnknown: "Probably one cause, source not known yet",
+  left: "{n} still not recovered: {names}",
   dragged: "also hit: {names}",
   draggedMore: "also hit: {names} and more, {n} in all",
   kinds: {
     failing: "failing requests", slow: "slowness", no_requests: "no requests", few_requests: "fewer requests", requests_off: "odd request volume", error_logs: "more error logs", container: "container problems", restarted: "container restarts",
-    event: "problems K8s reported", node: "node problems", unavailable: "replicas down", no_pods: "no Pods", memory_killed: "memory at its limit", memory_filling: "memory filling up", unreachable: "sites that won’t open", cert_expiring: "expiring certificates", condition: "alert conditions", release: "release problems",
+    event: "problems K8s reported", node: "node problems", unavailable: "replicas down", no_pods: "no Pods", memory_killed: "memory at its limit", memory_filling: "memory filling up", unreachable: "sites that won’t open", cert_expiring: "expiring certificates", condition: "alert conditions", release: "release problems", together: "breaking at the same minute", entry: "a broken way in", dependency: "a slow or failing dependency",
   },
 };

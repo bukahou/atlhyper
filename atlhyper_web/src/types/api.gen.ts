@@ -4677,10 +4677,10 @@ export interface components {
         };
         NotifyTitle: {
             /**
-             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 含它）/ cogroup_dependency {count, targets, shared, sharedName}（被同一个数据库或外部地址拖坏的几起）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
              * @enum {string}
              */
-            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "telemetry_gap" | "clock_off" | "traces_sampled" | "requests_fewer" | "probe_unreachable" | "cert_expiring" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas" | "cogroup_node" | "cogroup_platform" | "cogroup_release";
+            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "telemetry_gap" | "clock_off" | "traces_sampled" | "requests_fewer" | "probe_unreachable" | "cert_expiring" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas" | "cogroup_node" | "cogroup_platform" | "cogroup_release" | "cogroup_together" | "cogroup_entry" | "cogroup_dependency";
             params: {
                 [key: string]: string;
             };
@@ -5729,18 +5729,30 @@ export interface components {
             /** @description 这一起是不是代表 */
             representative: boolean;
             /**
-             * @description release = 同一次发布带出的几起（风险状态机开的事件：主体是工作负载，这一轮开始前 10 分钟之内到开始后 1 分钟有一次同步带来、带提交号的发布；同一个同步应用、同一个提交；哪一次发布在 release）；simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个工作负载、同一种问题且原因相同、同一个容器名）；node = 一台节点出事（不就绪、重启，或集群底层出了问题）时一起出的几起（代表是节点自己那一起；组员是对象在这台节点上的事件：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service；集群底层出事时还有同一时刻出事的别的节点、从外面打不开的入口）
+             * @description together = 本来互不相干的 3 处以上，真的坏起的时刻相差不超过 2 分钟（自己刚发布过的、平时就常常坏的、节点正在出事或腾空的不算）：多半是同一个原因，源头还不知道；entry = 从外面进来都要经过的组件（集群设置里声明的，或路由挂的网关背后的工作负载）坏了，同一时刻经过它的 2 个以上入口从外面打不开（代表是那个组件）；dependency = 同一刻被同一个数据库、集群外面的地址拖慢或拖出错的几起（那一处自己没有事件，在 shared）；release = 同一次发布带出的几起（风险状态机开的事件：主体是工作负载，这一轮开始前 10 分钟之内到开始后 1 分钟有一次同步带来、带提交号的发布；同一个同步应用、同一个提交；哪一次发布在 release）；simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个工作负载、同一种问题且原因相同、同一个容器名）；node = 一台节点出事（不就绪、重启，或集群底层出了问题）时一起出的几起（代表是节点自己那一起；组员是对象在这台节点上的事件：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service；集群底层出事时还有同一时刻出事的别的节点、从外面打不开的入口）
              * @enum {string}
              */
-            kind: "simultaneous" | "replicas" | "node" | "release";
+            kind: "simultaneous" | "replicas" | "node" | "release" | "together" | "entry" | "dependency";
             /** @description 组里一共几起（含代表） */
             size: number;
-            /** @description 开立时间相隔多久之内算一组（simultaneous 120 秒，replicas 30 分钟，node 在节点那一起开立前后 15 分钟，release 5 分钟） */
+            /** @description 其中还在进行（警告 / 事件中）的几起，含代表；代表已经好了、它不为 0 时，里面还有没跟着好的 */
+            ongoing: number;
+            /** @description 开立时间相隔多久之内算一组（simultaneous 120 秒，replicas 30 分钟，node 在节点那一起开立前后 15 分钟，release 5 分钟；together、entry、dependency 按真的坏起的时刻算，2 分钟） */
             windowSeconds: number;
             /** @description kind = release 时：是哪一次发布（服务的事件看它背后的工作负载是哪一次发布的）；其余为 null */
             release: components["schemas"]["AIOpsSyncedRelease"] | null;
+            /** @description 它们共同的那一处：entry 是那个组件，dependency 是那个数据库或外部地址（这两种它就是源头），together 是看得出都和它有关的一处（不是结论）；说不出与其余几种为 null */
+            shared: components["schemas"]["AIOpsSharedObject"] | null;
             /** @description 组里各起（含代表，按开立先后）：详情总给；列表只在 grouped=true、且这一起是代表时给，其余为空数组 */
             members: components["schemas"]["AIOpsIncidentLinkRef"][];
+        };
+        AIOpsSharedObject: {
+            /** @description database（都调用同一个数据库，name 是「种类:库名」）/ external（都调用集群外面的同一个地址）/ service（都调用同一个服务）/ node（都在同一台节点上）/ release（都刚在 name 这个命名空间里一起发布过）/ namespace（都在 name 这个命名空间里）；kind = entry 的组写那个组件的类型（deployment、daemonset、statefulset） */
+            kind: string;
+            namespace: string;
+            name: string;
+            /** @description 它就是源头；false = 只看得出都和它有关，源头还不知道 */
+            source: boolean;
         };
         AIOpsSyncedRelease: {
             /** @description 谁做的发布（变更的来源码，同变更时间线的 origin；现在只有 argocd） */
@@ -5777,7 +5789,7 @@ export interface components {
              * @description reason = grouped：哪一种组（同 AIOpsIncidentCoGroup.kind）；旧记录与读不到时不给，按 simultaneous 写
              * @enum {string}
              */
-            groupKind?: "simultaneous" | "replicas" | "node" | "release";
+            groupKind?: "simultaneous" | "replicas" | "node" | "release" | "together" | "entry" | "dependency";
             /** @description reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复 */
             budget?: components["schemas"]["AIBudgetExhaustion"];
             /**
@@ -7211,10 +7223,10 @@ export interface components {
             /** @description 这一起与另几起归成一组、它不是代表：复盘在代表那一起（事件号），只自动起草代表的；其余为空串 */
             groupedWith: string;
             /**
-             * @description groupedWith 不为空时是哪一种组（同一时刻同一条检测 / 同一组副本 / 节点 / 同一次发布），页面按它写那一句；其余为空串
+             * @description groupedWith 不为空时是哪一种组（同 AIOpsIncidentCoGroup.kind），页面按它写那一句；其余为空串
              * @enum {string}
              */
-            groupKind: "" | "simultaneous" | "replicas" | "node" | "release";
+            groupKind: "" | "simultaneous" | "replicas" | "node" | "release" | "together" | "entry" | "dependency";
             /** @description 这一起按依赖路径归到了源头下（与事件的 rootIncidentId 同一份，解除了也算）：复盘在源头那一起（事件号），只自动起草源头的；其余为空串 */
             linkedTo: string;
             /** @description 起草之后又有了新的调查或又复发了，稿子可能过时（只对待确认的稿） */
@@ -10423,7 +10435,7 @@ export interface components {
             medianSeconds: number | null;
             /** @description 最近 7 天最常见的是哪一种（至少两起）；没有为 null */
             common: {
-                /** @description IncidentWhat 的 kind，或 release（同一次发布带出的、发布卡住的） */
+                /** @description IncidentWhat 的 kind，release（同一次发布带出的、发布卡住的），或 together / entry / dependency（一个原因弄坏一片的几种，同 AIOpsIncidentCoGroup.kind） */
                 kind: string;
                 count: number;
             } | null;

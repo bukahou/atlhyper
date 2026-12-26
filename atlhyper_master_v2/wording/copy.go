@@ -5,15 +5,16 @@ package wording
 type Copy struct {
 	Language Language
 
-	Words   Words
-	Summary SummaryCopy
-	Titles  TitleCopy
-	Message MessageCopy
-	Notice  NoticeCopy
-	Memory  MemoryCopy
-	NoPods  NoPodsCopy
-	Clock   ClockCopy
-	Now     NowCopy
+	Words    Words
+	Summary  SummaryCopy
+	Titles   TitleCopy
+	Message  MessageCopy
+	Notice   NoticeCopy
+	Memory   MemoryCopy
+	NoPods   NoPodsCopy
+	Clock    ClockCopy
+	Now      NowCopy
+	OneCause OneCauseCopy
 }
 
 // Words 反复出现的叫法：代码值 → 说法

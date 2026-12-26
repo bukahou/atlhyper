@@ -55,11 +55,21 @@ export const whatZh = {
     release: "一次发布有 {n} 个对象出了问题：{clause}",
     replicas: "{title}，{n} 起先后都这样",
     node: "{title}，连同它一共 {n} 个对象出了问题",
+    together: "{n} 个对象同一分钟一起坏了",
+    entry: "{shared} 断了，经过它的入口从外面打不开，一共 {n} 个对象",
+    dependency: "{n} 个对象一起坏了：{shared}，它变慢或出错了",
   } as Record<string, string>,
+  shared: {
+    database: "都调用数据库 {name}", external: "都调用集群外面的 {name}", service: "都调用服务 {name}", node: "都在节点 {name} 上",
+    release: "刚在命名空间 {name} 里一起发布过", namespace: "都在命名空间 {name} 里",
+  } as Record<string, string>,
+  togetherShared: "多半是同一个原因，源头还不知道；它们{shared}",
+  togetherUnknown: "多半是同一个原因，源头还不知道",
+  left: "还有 {n} 个没好：{names}",
   dragged: "牵连 {names}",
   draggedMore: "牵连 {names} 等 {n} 个",
   kinds: {
     failing: "请求失败", slow: "变慢", no_requests: "没有请求", few_requests: "请求少了", requests_off: "请求量不对", error_logs: "错误日志多了", container: "容器出问题", restarted: "容器重启",
-    event: "K8s 报的问题", node: "节点出问题", unavailable: "副本断了", no_pods: "没有 Pod", memory_killed: "内存到上限", memory_filling: "内存快满", unreachable: "从外面打不开", cert_expiring: "证书快到期", condition: "告警条件过线", release: "发布时出的",
+    event: "K8s 报的问题", node: "节点出问题", unavailable: "副本断了", no_pods: "没有 Pod", memory_killed: "内存到上限", memory_filling: "内存快满", unreachable: "从外面打不开", cert_expiring: "证书快到期", condition: "告警条件过线", release: "发布时出的", together: "同一分钟一起坏的", entry: "进来的路断了", dependency: "数据库或外部地址带的",
   } as Record<string, string>,
 };

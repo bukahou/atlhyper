@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
+import { incidentsEn } from "@/i18n/locales/ui-incidents-en";
+import { whatZh } from "@/i18n/locales/ui-what-zh";
+import { enIncidentDetail } from "@/i18n/locales/incident-en";
+import { jaIncidentDetail } from "@/i18n/locales/incident-ja";
 import { zhIncidentDetail } from "@/i18n/locales/incident-zh";
 import { coGroupLines, coGroupPostmortemText, coGroupTitle, groupedSkipText, staleConclusionText } from "./cogroup";
 import type { IncidentCoGroup } from "@/types/incident-grouping";
@@ -111,5 +115,31 @@ describe("coGroupPostmortemText", () => {
     expect(coGroupPostmortemText("simultaneous", incidentsZh.coGroup)).toBe(incidentsZh.coGroup.postmortem);
     expect(coGroupPostmortemText("", incidentsZh.coGroup)).toBe(incidentsZh.coGroup.postmortem);
     expect(coGroupPostmortemText("release", incidentsJa.coGroup)).toContain("同じリリース");
+  });
+});
+
+// 一个原因弄坏一片的几种：说得出共同的那一处就写出来，说不出不编
+describe("一个原因弄坏一片", () => {
+  const shared = (kind: string, name: string, namespace = "", source = false) => ({ kind, namespace, name, source });
+  const one = (kind: IncidentCoGroup["kind"], representative: boolean, s: IncidentCoGroup["shared"]): IncidentCoGroup => ({ ...group(representative), kind, shared: s, size: 21 });
+
+  it("同一分钟一起坏的：看得出共同点与看不出各一句", () => {
+    expect(coGroupTitle(one("together", true, null), incidentsZh.coGroup)).toBe("同一分钟一起坏的");
+    expect(coGroupLines(one("together", true, null), incidentsZh.coGroup, span, whatZh.shared).head).toContain("21 起本来互不相干，却在同一分钟一起坏了，多半是同一个原因，源头还不知道；");
+    expect(coGroupLines(one("together", true, shared("database", "mysql:orders")), incidentsZh.coGroup, span, whatZh.shared).head).toContain("看得出它们都调用数据库 mysql:orders；");
+  });
+  it("共同的入口写出是哪个组件，共同的数据库写出是哪一个", () => {
+    expect(coGroupLines(one("entry", false, shared("deployment", "tunnel", "edge", true)), incidentsZh.coGroup, span, whatZh.shared).head).toBe("从外面进来都要经过的 edge/tunnel 坏了，这一起是它带的（一共 21 起），调查与复盘见那个组件的一起：");
+    expect(coGroupLines(one("dependency", false, shared("database", "mysql:orders", "", true)), incidentsZh.coGroup, span, whatZh.shared).head).toContain("它们都调用数据库 mysql:orders，");
+  });
+  it("时间线与复盘那一句三种语言、每一种都有", () => {
+    for (const [detail, incidents] of [[zhIncidentDetail, incidentsZh], [jaIncidentDetail, incidentsJa], [enIncidentDetail, incidentsEn]] as const) {
+      for (const kind of ["together", "entry", "dependency"] as const) {
+        const texts = [groupedSkipText({ groupSize: 4, groupKind: kind }, detail), groupedSkipText({ groupKind: kind }, detail), coGroupPostmortemText(kind, incidents.coGroup), coGroupTitle(one(kind, true, null), incidents.coGroup)];
+        for (const text of texts) expect(text).toBeTruthy();
+        expect(texts[0]).toContain("3");
+        expect(coGroupPostmortemText(kind, incidents.coGroup)).not.toBe(incidents.coGroup.postmortem);
+      }
+    }
   });
 });

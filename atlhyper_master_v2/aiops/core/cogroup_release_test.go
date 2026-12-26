@@ -28,6 +28,10 @@ func (f fakeReleases) SyncedReleaseOf(_ context.Context, _, key string, from, to
 	return found, nil
 }
 
+func (f fakeReleases) LastRolloutAt(context.Context, string, string, time.Time, time.Time) (time.Time, bool, error) {
+	return time.Time{}, false, nil
+}
+
 func (f fakeReleases) add(key string, at time.Time, app, rev string) {
 	f[key] = append(f[key], struct {
 		at time.Time

@@ -5,7 +5,6 @@
 package pipeline
 
 import (
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -32,8 +31,11 @@ type coMemberUpdate struct {
 	rule           string // 哪条检测（detector:<项> / condition:<编号>）
 	// closed 组员的事件关闭了（关闭是最终的：之后不会再复发、不会再有新告警）
 	closed bool
-	// seq 记下的先后（到了上限时先腾出最早记下的那一组）
-	seq uint64
+	// seq 记下的先后（到了上限时先腾出最早记下的那一组）；joinedAt 归进现在这一组的时刻
+	seq      uint64
+	joinedAt time.Time
+	// told 归进来之前已经告诉过人：它自己说过，或原来那一组说过
+	told bool
 }
 
 // applyCoMember 记下组员；它已有告警时打上组（之后读回仍不单独发），压不压住在下一轮统一判断。
@@ -46,12 +48,17 @@ func (p *AlertPipeline) applyCoMember(u coMemberUpdate) {
 		}
 		return
 	}
+	u.joinedAt = p.now()
 	if known, ok := p.coMembers[u.member]; ok {
 		if known.group != u.group {
 			p.coGroupsLeft[known.group] = true
+			u.told = p.toldAs(u.member, known.group)
+		} else {
+			u.joinedAt, u.told = known.joinedAt, known.told
 		}
 		u.seq, u.closed = known.seq, known.closed
 	} else {
+		u.told = p.toldAs(u.member, "")
 		p.makeRoomForCoMember()
 		p.coMemberSeq++
 		u.seq = p.coMemberSeq
@@ -102,6 +109,7 @@ func (p *AlertPipeline) pruneCoMembers() {
 func (p *AlertPipeline) dropCoGroup(group string) int {
 	n := 0
 	delete(p.coGroupsLeft, group)
+	delete(p.oneCauseOver, group)
 	for member, u := range p.coMembers {
 		if u.group == group {
 			delete(p.coMembers, member)
@@ -145,6 +153,7 @@ func (p *AlertPipeline) syncCoGroups(now time.Time, timing reoccurTiming) {
 	for member, u := range p.coMembers {
 		g := view(u.group)
 		g.subjects[member] = u.subject
+		g.note(u.rule)
 		g.replicas = g.replicas || cogroup.IsReplicaRule(u.rule)
 		if node, ok := cogroup.NodeOf(u.rule); ok {
 			g.node = node
@@ -157,6 +166,7 @@ func (p *AlertPipeline) syncCoGroups(now time.Time, timing reoccurTiming) {
 		state := p.alerts[fp]
 		if check := state.alert.Details[alert.DetailCoGroupCheck]; check != "" {
 			g := view(fp) // 组的那一条（重启后组员变化还没到、组员又都已结束时，靠它收尾）
+			g.note(state.alert.Details[alert.DetailCoGroupRule])
 			g.replicas = g.replicas || check == alert.CoGroupCheckReplicas
 			if check == alert.CoGroupCheckNode && g.node == "" {
 				g.node = state.alert.Details[alert.DetailCoGroupNode]
@@ -180,6 +190,9 @@ func (p *AlertPipeline) syncCoGroups(now time.Time, timing reoccurTiming) {
 	for _, fp := range sortedKeys(groups) {
 		g := groups[fp]
 		current := p.alerts[fp]
+		if g.oneCause != "" && p.syncOneCause(g, current, now, timing) {
+			continue
+		}
 		switch {
 		case len(g.firing) > 0:
 			next := p.coGroupAlert(g)
@@ -196,6 +209,9 @@ func (p *AlertPipeline) syncCoGroups(now time.Time, timing reoccurTiming) {
 			closing.Details = withDetail(closing.Details, alert.DetailCoGroupSize, strconv.Itoa(len(g.subjects)))
 			closing.Status, closing.Kind, closing.EndsAt = alert.StatusResolved, alert.KindResolved, nil
 			closing.Say(alert.SummaryFacts{Code: alert.SummaryGroupRecovered})
+			if g.oneCause != "" {
+				p.oneCauseOver[fp] = true
+			}
 			if len(g.subjects) == 0 && p.coGroupsLeft[fp] { // 组员都改归到了别的组（认出是节点出的事）：不是恢复，不发
 				closing.Quiet = true
 				closing.Say(alert.SummaryFacts{Code: alert.SummaryGroupMoved})
@@ -246,6 +262,12 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 			details[alert.DetailProblemSignal], details[alert.DetailProblemReason] = g.signal, g.reason
 		}
 	}
+	if g.oneCause != "" {
+		details[alert.DetailCoGroupRule] = g.rule
+		if g.shared != nil {
+			details[alert.DetailCoGroupShared], details[alert.DetailCoGroupSharedName] = g.shared.Kind, alert.SharedName(g.shared)
+		}
+	}
 	if g.release != nil {
 		details[alert.DetailCoGroupApp], details[alert.DetailCoGroupRevision] = g.release.App, g.release.Revision
 	}
@@ -264,23 +286,4 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 	}
 	group.Say(coGroupFacts(check, listed, count, g))
 	return group.Named()
-}
-
-// withDetail 改一项详情（复制一份，不改传入的）
-func withDetail(details map[string]string, key, value string) map[string]string {
-	out := make(map[string]string, len(details)+1)
-	for k, v := range details {
-		out[k] = v
-	}
-	out[key] = value
-	return out
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

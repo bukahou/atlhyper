@@ -174,7 +174,7 @@ var japanese = Copy{
 		GroupReplicas:  "{targets}",
 		GroupSameTime:  "{targets}",
 		GroupRecovered: "すべて直りました。{span}",
-		GroupMoved:     "問題が起きたノードのグループに移りました。以後はそのグループで通知します",
+		GroupMoved:     "ほかの件とまとめました。以後はまとめた 1 件で通知します",
 	},
 	Titles: TitleCopy{
 		Risk:             "{object} のリスク異常",
@@ -193,6 +193,7 @@ var japanese = Copy{
 		GroupCert:        "{n} 件のドメインの証明書が同時に期限間近",
 		GroupCondition:   "{n} 件の対象が同時にアラート条件「{condition}」を超過",
 	},
+	OneCause: oneCauseJa,
 	Message: MessageCopy{
 		GroupTitle:     "[{cluster}] {first}、ほか {n} 件",
 		RecoveredTitle: "[{cluster}] {first}、ほか {n} 件も復旧",

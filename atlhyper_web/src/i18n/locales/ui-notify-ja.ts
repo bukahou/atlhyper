@@ -211,6 +211,9 @@ export const notifyJa: typeof notifyZh = {
     cogroup_replicas: "{count} 件の Pod で同じ問題が相次いで発生：{problem}（{targets}）",
     cogroup_node: "ノード {node} が NotReady または再起動。ノードを含め {count} 件の対象に問題（{targets}）",
     cogroup_release: "{app}（{revision}）のリリース後に {count} 件のサービスで問題（{targets}）",
+    cogroup_together: "{count} 件の対象が同じ 1 分間に問題（{targets}）",
+    cogroup_entry: "{type} {target} が停止。経由する入口を含め {count} 件の対象に問題（{targets}）",
+    cogroup_dependency: "{count} 件の対象に同時に問題。{shared}、そこが遅延またはエラー（{targets}）",
   } as Record<string, string>,
   titlePlanSuffix: " · プラン（{change} · {target}）",
   errorKinds: {
