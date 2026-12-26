@@ -17,7 +17,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
-	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/aiops/sustained"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
@@ -27,7 +26,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/testtools"
 )
 
@@ -61,6 +59,7 @@ type engine struct {
 	sustained *sustained.Tracker // 各服务比平时差、一直没好的（sustained.go）；nil = 不判
 	newUsuals newUsuals          // 其中人认作了新的平时的（new_usual.go）
 	memory    memoryTrends       // 各容器的内存一天之内会不会涨到上限（memory_filling.go）
+	spans     realSpans          // 各服务真的坏着的起止（real_span.go）
 	amounts   windowAmounts      // 入口与日志最近一阵的合计：看是不是在好转（easing.go）
 	// memoryKills 各工作负载上一次因为内存撑满被终止告诉人是什么时候（memory_kill.go）
 	memoryKills memoryKills
@@ -183,13 +182,14 @@ func (e *engine) OnSnapshot(clusterID string) {
 	}
 
 	// 3. 提取指标并进行基线检测（路径 A: EMA+3σ）
-	points := baseline.ExtractMetrics(clusterID, snap, otel)
+	recent := aiops.RecentServices(otel) // 服务的错误率、P99 只看最近几分钟的（请求够多的）
+	points := baseline.ExtractMetrics(clusterID, snap, recent)
 	if len(points) == 0 && !e.watchesPlatform(snap) { // 底层出事时 K8s 与指标可能一起采不到，检查结果照样要判
 		return
 	}
 
 	results := e.stateManager.UpdateAt(clusterID, points, e.clockNow())
-	results = e.unlikeUsualFailures(clusterID, otel, results, targets)
+	results = e.unlikeUsualFailures(clusterID, recent, results, targets)
 	keepOpen := e.openIncidentEntities(clusterID, snap)
 	if !e.detectorOn(model.DetectorBaseline) {
 		results = quietBaselineAnomalies(results, keepOpen)
@@ -208,7 +208,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 	deterministicResults = append(deterministicResults, e.heldCronFailures(clusterID, snap, detectAt.Unix())...)
 	// Enhanced: OTel 确定性异常（APM 高错误率/高延迟、日志错误尖峰）
 	// otel==nil 时函数内部直接 return nil，不影响 Basic 层
-	otelDeterministic := e.unlikeUsualFailures(clusterID, otel, baseline.ExtractOTelDeterministicAnomalies(otel), targets)
+	otelDeterministic := e.unlikeUsualFailures(clusterID, recent, baseline.ExtractOTelDeterministicAnomalies(recent), targets)
 	// 链路里另一个名字的服务信号换到它归属的实体上；换过的这一轮状态机按原来的服务键过滤后重新取同一指标的最高分（roundEvidence）
 	var rerank []*aiops.AnomalyResult
 	routed := routeServiceSignals(targets, otelDeterministic) > 0
@@ -223,6 +223,10 @@ func (e *engine) OnSnapshot(clusterID string) {
 
 	e.amounts.observe(clusterID, otel, e.clockNow())
 	worse := e.observeSustained(clusterID, snap, graph, targets, telemetry, keepOpen)
+	results = e.dropOver(clusterID, results)
+	if rerank != nil {
+		rerank = e.dropOver(clusterID, rerank)
+	}
 	e.cacheAnomalies(clusterID, results, worse)
 	e.logWriters.observe(clusterID, otel, results, e.clockNow())
 	if len(results) > 0 || e.watchesPlatform(snap) {
@@ -253,43 +257,4 @@ func (e *engine) OnSnapshot(clusterID string) {
 			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), ev, e.observeNodeDowns(clusterID, snap, e.clockNow()), worse...)
 		}
 	}
-}
-
-// evaluateSubjects 把实体风险按主体聚合后交给状态机。
-// 风险计算、基线、依赖图仍以实体为单位；只有状态机与事件以主体为单位。
-// ev 是这一轮各路的采集情况与只按新证据算的实体风险（nil = 全部是新的），挂在各主体上交给状态机
-func (e *engine) evaluateSubjects(
-	clusterID string,
-	snap *cluster.ClusterSnapshot,
-	entityRisks map[string]*aiops.EntityRisk,
-	ev *roundEvidence,
-	downs []nodedown.Episode,
-	worse ...sustained.Finding,
-) {
-	subjects := subject.ResolveSubjects(snap)
-	relearning := e.legacyServices.alias(clusterID, entityRisks, subjects, e.sm, e.stateManager, e.clockNow())
-	subjectRisks := subject.AggregateBySubject(entityRisks, subjects)
-	ev.attach(subjectRisks, subjects)
-	attachServing(subjectRisks, snap)
-	e.blinks.hold(clusterID, subjectRisks, e.clockNow())
-	markRelearning(subjectRisks, relearning)
-	overlayNodeDowns(subjectRisks, snap, downs)
-	e.overlayNoPods(clusterID, snap, subjects, subjectRisks, e.clockNow())
-	e.markAllDown(clusterID, snap, subjectRisks, downs, e.clockNow())
-	overlayPlatformFaults(subjectRisks, e.observePlatform(clusterID, snap, downs, e.clockNow()))
-	overlaySustained(subjectRisks, subjects, worse)
-	e.overlayStuckRollouts(clusterID, snap, subjectRisks, e.clockNow())
-	e.overlayMemoryFilling(clusterID, snap, subjects, subjectRisks, e.clockNow())
-	e.sm.EvaluateWithAbsence(e.bgCtx, clusterID, subjectRisks, ev.absenceCheck())
-	e.reviewExpectedDetected(clusterID, subjectRisks)
-	now := e.clockNow()
-	e.recordActiveSignals(clusterID, subjectRisks, now)
-	e.newUsuals.noteSignals(clusterID, subjectRisks)
-	if e.corr != nil {
-		e.tenants.observe(clusterID, e.corr.GetGraph(clusterID), subjects, downs)
-	}
-	e.ended.observe(clusterID, snap, subjects, now)
-	round := e.updateLinks(clusterID, subjects, now)
-	e.updateImpacts(clusterID, snap, round, now)
-	e.recordK8sEvents(clusterID, snap, round, now)
 }

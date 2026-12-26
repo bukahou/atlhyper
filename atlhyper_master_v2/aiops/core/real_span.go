@@ -1,0 +1,106 @@
+// real_span.go 服务真的从哪一分钟坏起、哪一分钟好了：判成了异常的按每一分钟的数看着（sustained/watch.go），
+// 已经好了的不再当异常，起止交给状态机（事件的开始、结束与清除保持期都按它）
+package core
+
+import (
+	"sync"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/sustained"
+)
+
+// byMinute 这条异常看得到每分钟的数：服务的错误率、P99 过线
+func byMinute(metric string) bool {
+	return aiops.IsServiceErrorMetric(metric) || metric == aiops.MetricAPMHighP99Latency
+}
+
+// dropOver 服务的错误率、P99 判成异常的，按每分钟的数已经肯定好了的不算：窗口里剩下的是前面坏的那一段
+func (e *engine) dropOver(clusterID string, results []*aiops.AnomalyResult) []*aiops.AnomalyResult {
+	if e.sustained == nil {
+		return results
+	}
+	now := e.clockNow()
+	for i, r := range results {
+		if !r.IsAnomaly || !byMinute(r.MetricName) {
+			continue
+		}
+		e.sustained.Flagged(clusterID, r.ReadingKey(), r.MetricName, r.CurrentValue, now)
+		if look, ok := e.sustained.LookAt(clusterID, r.ReadingKey(), r.MetricName); ok && look.Settled {
+			quiet := *r // 复制：结果对象可能还被基线状态引用
+			quiet.IsAnomaly, quiet.AbsoluteBreach, quiet.Score = false, false, 0
+			results[i] = &quiet
+		}
+	}
+	return results
+}
+
+// realSpans 各服务主体真的坏着的起止
+type realSpans struct {
+	mu sync.Mutex
+	// others 集群 → 主体 → 最近一次还有别的信号（看不到每分钟的数的）撑着它的时刻
+	others map[string]map[string]time.Time
+}
+
+// attachRealSpans 给服务主体挂上真的坏着的起止
+func (e *engine) attachRealSpans(clusterID string, subjectRisks map[string]*aiops.SubjectRisk, subjects map[string]string, ev *roundEvidence, worse []sustained.Finding) {
+	if e.sustained == nil || ev == nil {
+		return
+	}
+	now := e.clockNow()
+	left := maxBySubject(ev.others, func(key string) string {
+		if s, ok := subjects[key]; ok {
+			return s
+		}
+		return key
+	})
+	e.spans.mu.Lock()
+	defer e.spans.mu.Unlock()
+	if e.spans.others == nil {
+		e.spans.others = map[string]map[string]time.Time{}
+	}
+	had, next := e.spans.others[clusterID], map[string]time.Time{}
+	entities := map[string][]string{}
+	for entity, subject := range subjects {
+		entities[subject] = append(entities[subject], entity)
+	}
+	for key, sr := range subjectRisks {
+		if sr == nil || aiops.ExtractEntityType(key) != "service" {
+			continue
+		}
+		look, ok := e.sustained.BadSpan(clusterID, key)
+		for _, entity := range entities[key] { // 事件照旧在旧的服务键上走的（service_key_change.go）
+			if one, found := e.sustained.BadSpan(clusterID, entity); found && !ok {
+				look, ok = one, true
+			}
+		}
+		if !ok {
+			continue
+		}
+		still, sharp, steady := left[key], ev.sharp[key], false
+		for _, f := range worse {
+			switch {
+			case f.Entity != key:
+			case !f.ByMinute:
+				still = max(still, f.Risk)
+			case f.Kind == sustained.KindErrors && f.Usual.Now != nil && *f.Usual.Now >= sustained.ManyErrorsPercent:
+				sharp = true
+			default:
+				steady = steady || !f.Held
+			}
+		}
+		if still >= aiops.RiskCleared {
+			next[key] = now
+		} else if at, seen := had[key]; seen {
+			next[key] = at
+		}
+		sr.Real = &aiops.RealSpan{ByMinute: true, From: look.From, Sharp: sharp && look.Going, Steady: steady && look.Going}
+		if !look.Going {
+			sr.Real.To = look.To
+			if at := next[key]; at.After(sr.Real.To) {
+				sr.Real.To = at
+			}
+		}
+	}
+	e.spans.others[clusterID] = next
+}

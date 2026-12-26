@@ -26,6 +26,8 @@ type reading struct {
 	meanMs, p50, p95, p99 float64
 	latest                int64         // 最新一个请求的时刻（Unix 纳秒，集群的钟）；没有请求、旧版 Agent 不带时为 0
 	shift                 time.Duration // 集群的钟加上它是主控的（clockdiff.Shift）
+	// exact 由每分钟的数加出来的：比某条线慢的有几个直接数；一份 15 分钟合计的为 nil，由分位数推
+	exact *apm.MinutesTotal
 }
 
 // lastRequest 最新一个请求的时刻（主控的钟）；没有时 ok 为假
@@ -56,6 +58,9 @@ const (
 
 // slower 这一份合计里比 line 毫秒慢的有几个：由 P50 / P95 / P99 推，点与点之间按对数正态连
 func (r reading) slower(line float64) float64 {
+	if r.exact != nil {
+		return min(r.exact.SlowerThan(line), r.n)
+	}
 	if r.n == 0 || r.p95 <= 0 || line <= 0 {
 		return 0
 	}

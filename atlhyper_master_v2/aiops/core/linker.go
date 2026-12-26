@@ -153,6 +153,8 @@ func linkCandidates(entries []aiops.StateMachineEntry, members map[string][]stri
 	for _, entry := range entries {
 		started := now
 		switch {
+		case entry.NoticedAt != 0:
+			started = time.Unix(entry.NoticedAt, 0)
 		case entry.EpisodeStartedAt != 0:
 			started = time.Unix(entry.EpisodeStartedAt, 0)
 		case len(entry.OccurrenceTimes) > 0:

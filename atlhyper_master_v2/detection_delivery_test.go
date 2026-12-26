@@ -12,6 +12,7 @@ import (
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	logmodel "AtlHyper/model_v3/log"
 )
 
 // 快照送到主控的路上不总是好的：集群的时钟与主控差几分钟、快照迟到、内存读数时有时无
@@ -131,6 +132,14 @@ func shiftTimes(v reflect.Value, by time.Duration) {
 			if at := v.Interface().(time.Time); !at.IsZero() && v.CanSet() {
 				v.Set(reflect.ValueOf(at.Add(by)))
 			}
+			return
+		}
+		if minute, ok := v.Addr().Interface().(*apm.MinuteStats); ok {
+			minute.Start += int64(by.Seconds())
+			return
+		}
+		if minute, ok := v.Addr().Interface().(*logmodel.MinuteCount); ok {
+			minute.Start += int64(by.Seconds())
 			return
 		}
 		for i := range v.NumField() {
