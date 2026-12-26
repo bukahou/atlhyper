@@ -18,6 +18,8 @@ collector.nodeSelector: station.nodeSelector
 collector.tolerations: station.tolerations
 collector.affinity: station.affinity
 nodeExporter: agent.nodeExporter
+nodeExporter.existingService.namespace: agent.nodeExporter.existingAddress (host:port seen from each node, instead of a Service)
+nodeExporter.existingService.name: agent.nodeExporter.existingAddress (host:port seen from each node, instead of a Service)
 {{- end }}
 
 {{/* 一份设置里写了的每一项，一行一个 a.b.c；null 不算写了。参数：list 前缀 设置 */}}

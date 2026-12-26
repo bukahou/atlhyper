@@ -104,32 +104,40 @@ func hasValue(values map[string]any, path []string) bool {
 	return isMap && hasValue(next, path[1:])
 }
 
-// README 写的「申请多少资源」与渲染出来的合计一致：全套（每节点的 node-exporter 另算）与不装遥测的
+// README 写的「申请多少资源」与渲染出来的合计一致：全套（每节点的 Agent 另算）与不装遥测的
 func TestREADME_ResourceTotals(t *testing.T) {
 	for _, tt := range []struct {
 		set                  []string
 		cpu, memory, storage string
+		perNode              string
 		inREADME             string
 	}{
-		{nil, "1100m", "2880Mi", "21Gi", "requests 1.1 CPU and 2.8 GiB of memory, plus 50m CPU and 32 MiB per node, and 21 GiB of volumes"},
-		{[]string{"telemetry.enabled=false"}, "400m", "320Mi", "1Gi", "without telemetry 0.4 CPU, 320 MiB and 1 GiB"},
+		{nil, "1100m", "2880Mi", "21Gi", "70m 128Mi", "requests 1.1 CPU and 2.8 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes"},
+		{[]string{"telemetry.enabled=false"}, "400m", "320Mi", "1Gi", "0 0", "without telemetry 0.4 CPU, 320 MiB and 1 GiB"},
 	} {
-		var cpu, memory, storage resource.Quantity
+		var cpu, memory, storage, nodeCPU, nodeMemory resource.Quantity
 		for _, m := range mustRender(t, render{cluster: newFakeCluster(t), set: tt.set}) {
 			if claim, ok := m.object.(*corev1.PersistentVolumeClaim); ok {
 				storage.Add(*claim.Spec.Resources.Requests.Storage())
 			}
 			template := podTemplate(m.object)
-			if _, perNode := m.object.(*appsv1.DaemonSet); template == nil || perNode {
+			if template == nil {
 				continue
 			}
+			toCPU, toMemory := &cpu, &memory
+			if _, perNode := m.object.(*appsv1.DaemonSet); perNode {
+				toCPU, toMemory = &nodeCPU, &nodeMemory
+			}
 			for _, c := range longRunning(template.Spec) {
-				cpu.Add(*c.Resources.Requests.Cpu())
-				memory.Add(*c.Resources.Requests.Memory())
+				toCPU.Add(*c.Resources.Requests.Cpu())
+				toMemory.Add(*c.Resources.Requests.Memory())
 			}
 		}
 		if cpu.Cmp(resource.MustParse(tt.cpu)) != 0 || memory.Cmp(resource.MustParse(tt.memory)) != 0 || storage.Cmp(resource.MustParse(tt.storage)) != 0 {
 			t.Errorf("%v：合计 %s CPU、%s 内存、%s 存储，want %s、%s、%s；改了默认值要一起改三份 README", tt.set, cpu.String(), memory.String(), storage.String(), tt.cpu, tt.memory, tt.storage)
+		}
+		if got := nodeCPU.String() + " " + nodeMemory.String(); got != tt.perNode {
+			t.Errorf("%v：每台节点合计 %s，want %s；改了默认值要一起改三份 README", tt.set, got, tt.perNode)
 		}
 		if !strings.Contains(installSection(t, readmes[0]), tt.inREADME) {
 			t.Errorf("README 里没有 %q", tt.inREADME)

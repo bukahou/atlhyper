@@ -88,7 +88,7 @@ station:
   retention: 168h
 
   collector:
-    # The contrib distribution: the ClickHouse exporter is not in the core one.
+    # The contrib distribution: the ClickHouse exporter is not in the core one. Also used by the Agent.
     image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
     scrape:
       # CPU and memory of Pods and containers, volume usage.
@@ -125,21 +125,24 @@ station:
       requests: { cpu: 500m, memory: 2Gi }
       limits: { cpu: "6", memory: 8Gi }
 
-# The Agent: one Pod per node, reads what only that node knows.
+# The Agent: one Pod per node, sends what only that node knows (CPU, memory, disks, network) to the Station. It has no access to the Kubernetes API.
+# It uses the ports 19100, 19133 and 19888 of the node's loopback address: they cannot be reached from outside the node.
 agent:
   nodeExporter:
-    # It listens on port 9100 of the node's internal address, without authentication:
-    # block that port in the firewall when the address can be reached from outside.
-    # false when the cluster already runs node_exporter, then name its Service in existingService.
+    # false: use the node_exporter already running on every node, at existingAddress. Without an address node metrics are not collected.
     enabled: true
     image: quay.io/prometheus/node-exporter:v1.8.2
-    # Without a Service (and with enabled: false) node metrics are not collected.
-    existingService:
-      namespace: ""
-      name: ""
+    # host:port as seen from the node itself: 127.0.0.1:9100, or $(NODE_IP):9100 when it listens only on the node's address
+    # (IPv6: [$(NODE_IP)]:9100). Plain HTTP, without sign-in.
+    existingAddress: ""
     resources:
       requests: { cpu: 50m, memory: 32Mi }
       limits: { cpu: 200m, memory: 128Mi }
+  # Keeps up to 15 minutes in memory while the Station cannot be reached. Its own limits (memory_limiter, GOMEMLIMIT) follow the limit here.
+  collector:
+    resources:
+      requests: { cpu: 20m, memory: 96Mi }
+      limits: { cpu: 500m, memory: 256Mi }
 
 networkPolicy:
   # Only the web UI and the Station can reach the Master, other Pods can reach only the ports of the Station that receive telemetry.

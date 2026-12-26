@@ -122,14 +122,3 @@ imagePullSecrets: {{- toYaml . | nindent 2 }}
 storageClassName: {{ . | quote }}
 {{- end }}
 {{- end }}
-
-{{/* 采集器去哪个 Service 找 node-exporter：自己装的，或指定的已有的；都没有时为空（不抓） */}}
-{{- define "atlhyper.nodeExporterService" -}}
-{{- if .Values.agent.nodeExporter.enabled }}
-namespace: {{ .Release.Namespace }}
-name: {{ include "atlhyper.fullname" . }}-node-exporter
-{{- else if .Values.agent.nodeExporter.existingService.name }}
-namespace: {{ .Values.agent.nodeExporter.existingService.namespace }}
-name: {{ .Values.agent.nodeExporter.existingService.name }}
-{{- end }}
-{{- end }}

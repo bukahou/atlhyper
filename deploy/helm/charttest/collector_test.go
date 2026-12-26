@@ -36,13 +36,19 @@ type collectorConfig struct {
 // 变量名写错、少给一个、值的写法不对，都在这里失败
 func collectorOf(t *testing.T, ms manifests) collectorConfig {
 	t.Helper()
+	return generated(t, ms, "station", stationconfig.LoadCollectorParams)
+}
+
+// generated 一个工作负载里 render-collector-config 会生成的配置。load 是它的 --role 对应的那一个
+func generated[P collectorconfig.Params](t *testing.T, ms manifests, component string, load func() (P, error)) collectorConfig {
+	t.Helper()
 	known := map[string]bool{}
 	for _, entry := range os.Environ() {
-		if key, _, _ := strings.Cut(entry, "="); strings.HasPrefix(key, "AGENT_") || strings.HasPrefix(key, "STATION_") {
+		if key, _, _ := strings.Cut(entry, "="); strings.HasPrefix(key, "AGENT_") || strings.HasPrefix(key, "STATION_") || strings.HasPrefix(key, "POD_") || key == "NODE_NAME" {
 			known[key] = true
 		}
 	}
-	params := loadWith(t, known, containerEnv(t, ms, "station", "render-collector-config"), stationconfig.LoadCollectorParams)
+	params := loadWith(t, known, containerEnv(t, ms, component, "render-collector-config"), load)
 	raw, err := collectorconfig.Render(params)
 	if err != nil {
 		t.Fatalf("程序不肯按这份环境变量生成配置：%v", err)

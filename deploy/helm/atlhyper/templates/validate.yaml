@@ -12,13 +12,8 @@
 {{- if not (or .Values.station.clickhouse.enabled .Values.station.clickhouse.externalPassword .Values.secrets.existingSecret) }}
 {{- fail "station.clickhouse.externalPassword is required with station.clickhouse.externalEndpoint: the chart cannot know the password of your ClickHouse. With secrets.existingSecret, put it there as CLICKHOUSE_PASSWORD" }}
 {{- end }}
-{{- with .Values.agent.nodeExporter }}
-{{- if and .enabled .existingService.name }}
-{{- fail "agent.nodeExporter.existingService is set while agent.nodeExporter.enabled is true: set agent.nodeExporter.enabled=false to use the existing one" }}
-{{- end }}
-{{- if ne (empty .existingService.name) (empty .existingService.namespace) }}
-{{- fail "agent.nodeExporter.existingService needs both name and namespace" }}
-{{- end }}
+{{- if and .Values.agent.nodeExporter.enabled .Values.agent.nodeExporter.existingAddress }}
+{{- fail "agent.nodeExporter.existingAddress is set while agent.nodeExporter.enabled is true: set agent.nodeExporter.enabled=false to use the existing one" }}
 {{- end }}
 {{- end }}
 {{- if and .Values.ingress.enabled (not .Values.ingress.host) }}

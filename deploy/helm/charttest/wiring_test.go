@@ -84,7 +84,7 @@ station:
   collector: { scrape: { ciliumEnvoy: true, kubelet: false } }
   clickhouse: { persistence: { existingClaim: old-data } }
 agent:
-  nodeExporter: { enabled: false, existingService: { namespace: monitoring, name: node-exporter } }
+  nodeExporter: { enabled: false, existingAddress: "$(NODE_IP):9100" }
 persistence: { storageClass: fast }
 imagePullSecrets: [{ name: registry }]
 ingress: { enabled: true, className: nginx, host: atlhyper.example.com, tlsSecret: atlhyper-tls, annotations: { example.com/a: b } }
@@ -229,6 +229,7 @@ func TestWiring_InternalAddresses(t *testing.T) {
 		{"station", "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317"},
 		{"station", "AGENT_CLICKHOUSE_ENDPOINT=clickhouse://127.0.0.1:9000"},
 		{"render-collector-config", "AGENT_CLICKHOUSE_ENDPOINT=clickhouse://127.0.0.1:9000"},
+		{"render-collector-config", "AGENT_STATION_URL=http://" + prefix + "-otel-collector." + releaseNS + ".svc:4318"},
 	} {
 		if !slices.Contains(env[want.container], want.variable) {
 			t.Errorf("%s 没有 %s：%v", want.container, want.variable, env[want.container])
@@ -315,23 +316,6 @@ func TestDefaults_NothingExposed(t *testing.T) {
 	if len(controller.Spec.Ingress) != len(want) {
 		t.Errorf("主控应当正好有 %d 条规则", len(want))
 	}
-}
-
-// 用节点网络的只听节点自己的内网地址（采集器经 Service 访问的就是它），不听全部网卡：节点另有公网网卡时，那边读不到。
-// 地址写在方括号里，IPv4、IPv6 都成立
-func TestDefaults_NodeExporterListensOnNodeAddress(t *testing.T) {
-	ms := mustRender(t, render{cluster: newFakeCluster(t)})
-	spec := get[*appsv1.DaemonSet](t, ms, "DaemonSet", releaseName+"-node-exporter").Spec.Template.Spec
-	container := spec.Containers[0]
-	if !spec.HostNetwork || !slices.Contains(container.Args, "--web.listen-address=[$(NODE_IP)]:9100") {
-		t.Errorf("应当只听节点的地址：%v", container.Args)
-	}
-	for _, e := range container.Env {
-		if e.Name == "NODE_IP" && e.ValueFrom != nil && e.ValueFrom.FieldRef != nil && e.ValueFrom.FieldRef.FieldPath == "status.hostIP" {
-			return
-		}
-	}
-	t.Errorf("NODE_IP 要从 K8s 拿节点的地址：%+v", container.Env)
 }
 
 // usesK8sAPI Station 里要访问 K8s 接口的容器；别处的都不用

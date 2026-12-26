@@ -38,11 +38,9 @@ data:
 ---
 # 与 full 相同：Service/atlhyper-otel-collector
 ---
-# 与 full 相同：Service/atlhyper-node-exporter
----
 # 与 full 相同：Service/atlhyper-web
 ---
-# 与 full 相同：DaemonSet/atlhyper-node-exporter
+# 与 full 相同：DaemonSet/atlhyper-agent
 ---
 # 与 full 相同：Deployment/atlhyper-controller
 ---
@@ -98,7 +96,7 @@ spec:
         - name: render-collector-config
           image: ghcr.io/bukahou/atlhyper-station:v1.0.0-abc1234
           imagePullPolicy: IfNotPresent
-          args: [render-collector-config, --output, /conf/collector.yaml]
+          args: [render-collector-config, --role, station, --output, /conf/collector.yaml]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

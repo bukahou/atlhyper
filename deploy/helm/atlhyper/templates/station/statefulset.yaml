@@ -48,7 +48,7 @@ spec:
         - name: render-collector-config
           image: {{ include "atlhyper.image" (list . "station" .Values.station) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          args: [render-collector-config, --output, /conf/collector.yaml]
+          args: [render-collector-config, --role, station, --output, /conf/collector.yaml]
           securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
           env:
             - name: AGENT_CLUSTER_ID
@@ -64,7 +64,7 @@ spec:
             {{- end }}
             - name: STATION_DATA_RETENTION
               value: {{ .Values.station.retention | quote }}
-            {{- include "atlhyper.collectorMemoryEnv" .Values.station.collector | nindent 12 }}
+            {{- include "atlhyper.memoryLimiterEnv" (dict "name" "station.collector" "values" .Values.station.collector "default" "3Gi" "variable" "STATION_COLLECTOR" "limit" 0.7 "spike" 0.15) | nindent 12 }}
             # 写入一卡，进来的都排在这里，排满了就丢。1000 批在每秒一万多条链路时够缓半分钟
             - name: STATION_COLLECTOR_QUEUE_SIZE
               value: "1000"

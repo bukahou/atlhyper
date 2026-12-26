@@ -94,6 +94,130 @@ rules:
 ---
 # 与 full 相同：Service/atlhyper-web
 ---
+# Source: atlhyper/templates/agent/daemonset.yaml
+# 每台节点一个，只采这台机器才有的数据，推给 Station：
+#
+#   node-exporter <──抓── collector ──OTLP/HTTP──> Station
+#
+# 没有集群权限：不挂账号凭据，节点名与 Pod 名由 K8s 填进环境变量
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: atlhyper-agent
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: agent
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atlhyper
+      app.kubernetes.io/instance: atlhyper
+      app.kubernetes.io/component: agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atlhyper
+        app.kubernetes.io/instance: atlhyper
+        app.kubernetes.io/component: agent
+    spec:
+      automountServiceAccountToken: false
+      
+      imagePullSecrets:
+        - name: registry
+      # 每台节点都要有，控制面也在内
+      tolerations:
+        - operator: Exists
+      # 用节点的网络与进程号空间：否则读到的是容器自己的网卡。节点上已有的 node-exporter 也要从节点的网络里才连得到
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet # 用节点的网络时，要写明才认得集群里的 Service 名
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: render-collector-config
+          image: ghcr.io/bukahou/atlhyper-station:v1.0.0-abc1234
+          imagePullPolicy: IfNotPresent
+          args: [render-collector-config, --role, agent, --output, /conf/collector.yaml]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          env:
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: POD_UID
+              valueFrom: { fieldRef: { fieldPath: metadata.uid } }
+            - name: NODE_IP # existingAddress 里可以写 $(NODE_IP)，由 K8s 换掉；要排在用它的前面
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+            - name: AGENT_NODE_EXPORTER_ADDRESS
+              value: "$(NODE_IP):9100"
+            - name: AGENT_COLLECTOR_HEALTH_ADDRESS
+              value: 127.0.0.1:19133
+            - name: AGENT_COLLECTOR_METRICS_ADDRESS
+              value: 127.0.0.1:19888
+            - name: AGENT_STATION_URL
+              value: http://atlhyper-otel-collector.observability.svc:4318
+            # Station 收不了时最多攒这么久，在内存里：一次抓取约 0.5 MiB，15 分钟约 30 MiB
+            - name: AGENT_BUFFER
+              value: 15m
+            - name: AGENT_COLLECTOR_MEMORY_LIMIT_MIB
+              value: "153"
+            - name: AGENT_COLLECTOR_MEMORY_SPIKE_MIB
+              value: "30"
+          volumeMounts:
+            - { name: collector-config, mountPath: /conf }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+      # 下面的端口都在节点上，只听本机。登记 hostPort：同一台上被别的 Pod 占了时，Pod 停在 Pending 并说出原因，而不是反复重启。
+      # 选在 30000 以下：NodePort 从 30000 起，内核给连接临时用的从 32768 起
+      containers:
+        - name: collector
+          image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
+          args: [--config=/conf/collector.yaml]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: health, containerPort: 19133, hostPort: 19133, hostIP: 127.0.0.1 }
+            - { name: self-metrics, containerPort: 19888, hostPort: 19888, hostIP: 127.0.0.1 }
+          env:
+            - name: GOMEMLIMIT
+              value: 204MiB
+            - name: GOMAXPROCS
+              valueFrom: { resourceFieldRef: { resource: limits.cpu } }
+          volumeMounts:
+            - { name: collector-config, mountPath: /conf, readOnly: true }
+          # 要写 host：不写时 kubelet 去连节点的地址，而它只听本机。Station 停着时它照样算好的，不会跟着反复重启
+          livenessProbe:
+            httpGet: { host: 127.0.0.1, path: /, port: 19133 }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { host: 127.0.0.1, path: /, port: 19133 }
+            periodSeconds: 10
+          resources:
+            limits:
+              cpu: 500m
+              memory: 256Mi
+            requests:
+              cpu: 20m
+              memory: 96Mi
+      volumes:
+        - name: collector-config
+          emptyDir: {}
+---
 # Source: atlhyper/templates/master/deployment.yaml
 apiVersion: apps/v1
 kind: Deployment
@@ -329,7 +453,7 @@ spec:
         - name: render-collector-config
           image: ghcr.io/bukahou/atlhyper-station:v1.0.0-abc1234
           imagePullPolicy: IfNotPresent
-          args: [render-collector-config, --output, /conf/collector.yaml]
+          args: [render-collector-config, --role, station, --output, /conf/collector.yaml]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -553,7 +677,3 @@ spec:
           port: 3000
 ---
 # full 里有、这里没有：PersistentVolumeClaim/atlhyper-station-data
----
-# full 里有、这里没有：Service/atlhyper-node-exporter
----
-# full 里有、这里没有：DaemonSet/atlhyper-node-exporter

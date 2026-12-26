@@ -17,18 +17,24 @@
 {{- .Values.station.clickhouse.persistence.existingClaim | default (printf "%s-station-data" (include "atlhyper.fullname" .)) -}}
 {{- end }}
 
+{{/* 装不装 Agent：没有 node-exporter 可抓时它没有事做 */}}
+{{- define "atlhyper.hasAgent" -}}
+{{- if and .Values.telemetry.enabled (or .Values.agent.nodeExporter.enabled .Values.agent.nodeExporter.existingAddress) }}true{{ end -}}
+{{- end }}
+
 {{/*
-采集器自己限的内存（memory_limiter）：容器上限的七成，其中一成半留给突增；快到时先拒收，而不是涨过去被系统终止。
-没有上限时按默认的 3Gi 算。写法认不出时失败，⛔ 不悄悄用一个对不上的数。参数：采集器的 values
+采集器自己限的内存（memory_limiter）：容器上限的几成，其中留一点给突增；快到时先拒收，而不是涨过去被系统终止。
+没有上限时按默认的上限算。写法认不出时失败，⛔ 不悄悄用一个对不上的数。
+参数：dict name=设置的名字 values=它的 values default=默认的上限 variable=变量名的前半 limit=几成 spike=突增几成
 */}}
-{{- define "atlhyper.collectorMemoryEnv" -}}
-{{- $limit := ((.resources).limits).memory | default "3Gi" -}}
-{{- $total := include "atlhyper.shareInMiB" (list $limit 0.7) -}}
-{{- if not $total -}}
-{{- fail (printf "station.collector.resources.limits.memory: %v is not understood. Write it with a unit, e.g. 3Gi" $limit) -}}
+{{- define "atlhyper.memoryLimiterEnv" -}}
+{{- $max := ((.values.resources).limits).memory | default .default -}}
+{{- $limit := include "atlhyper.shareInMiB" (list $max .limit) -}}
+{{- if not $limit -}}
+{{- fail (printf "%s.resources.limits.memory: %v is not understood. Write it with a unit, e.g. %s" .name $max .default) -}}
 {{- end -}}
-- name: STATION_COLLECTOR_MEMORY_LIMIT_MIB
-  value: {{ $total | quote }}
-- name: STATION_COLLECTOR_MEMORY_SPIKE_MIB
-  value: {{ include "atlhyper.shareInMiB" (list $limit 0.15) | quote }}
+- name: {{ .variable }}_MEMORY_LIMIT_MIB
+  value: {{ $limit | quote }}
+- name: {{ .variable }}_MEMORY_SPIKE_MIB
+  value: {{ include "atlhyper.shareInMiB" (list $max .spike) | quote }}
 {{- end }}

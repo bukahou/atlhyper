@@ -127,16 +127,18 @@
           "properties": {
             "enabled": { "type": "boolean" },
             "image": { "type": "string", "minLength": 1 },
-            "existingService": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "namespace": { "type": "string" },
-                "name": { "type": "string" }
-              }
+            "existingAddress": {
+              "type": "string",
+              "pattern": "^$|^([A-Za-z0-9.-]+|\\$\\(NODE_IP\\)|\\[([0-9A-Fa-f:]+|\\$\\(NODE_IP\\))\\]):[0-9]+$",
+              "description": "host:port as seen from the node, e.g. 127.0.0.1:9100 or $(NODE_IP):9100"
             },
             "resources": { "type": "object" }
           }
+        },
+        "collector": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "resources": { "type": "object" } }
         },
         "imageTag": { "$ref": "#/definitions/renamed" },
         "rbac": { "$ref": "#/definitions/renamed" },

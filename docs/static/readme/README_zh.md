@@ -271,12 +271,12 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 ht
 | `station.rbac.readOnly` | `false` | `true` 时 Agent 只能读：重启、扩缩容、换镜像、改资源、删 Pod、封锁节点都会被拒绝 |
 | `secrets.existingSecret` | - | 用自己的 Secret，不生成密钥 |
 | `station.clickhouse.enabled`、`station.clickhouse.externalEndpoint`、`station.clickhouse.externalPassword` | `true`、-、- | 接已有的 ClickHouse（`host:9000`，不带 TLS；一个集群一个库），必须给密码 |
-| `agent.nodeExporter.enabled`、`agent.nodeExporter.existingService` | `true`、- | 集群里已有 node_exporter 时关掉（都要用节点的 9100 端口），并写明它的 Service |
+| `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | 要用每台节点上已有的 node_exporter 时关掉，并写明从节点上看它的地址，如 `127.0.0.1:9100` |
 | `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用的入口指标；目前只支持 Cilium 的 Gateway API |
 | `station.collector.scrape.ciliumDrops` | `false` | 各节点丢了多少包、为什么，来自 Cilium 的 Hubble（要先打开它的 `drop` 指标）；只作参考，不会告警 |
 | `master.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如用 OpenID Connect 登录 |
 
-**大小。** 全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 50m CPU、32 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。默认值按一个 4 节点的集群量过，合计实际用约 0.3 核、1.5 GiB。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
+**大小。** 全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。默认值按一个 4 节点的集群量过，合计实际用约 0.3 核、1.5 GiB。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
 
 多大的集群给 Agent 与主控多少内存：
 

@@ -25,9 +25,9 @@ Send traces, logs and metrics of your applications with OpenTelemetry to:
 
    OTEL_EXPORTER_OTLP_ENDPOINT={{ include "atlhyper.otlpEndpoint" . }}        (gRPC)
    OTEL_EXPORTER_OTLP_ENDPOINT={{ include "atlhyper.otlpEndpoint" . | replace ":4317" ":4318" }}        (HTTP)
-{{- if not (include "atlhyper.nodeExporterService" . | fromYaml) }}
+{{- if not (include "atlhyper.hasAgent" .) }}
 
-Node metrics are not collected: node_exporter is not installed and agent.nodeExporter.existingService is empty.
+Node metrics are not collected: node_exporter is not installed and agent.nodeExporter.existingAddress is empty.
 {{- end }}
 {{- if not .Values.station.collector.scrape.ciliumEnvoy }}
 

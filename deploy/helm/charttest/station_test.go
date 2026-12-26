@@ -85,14 +85,21 @@ func TestStation_SwitchingOptionsCanUpgrade(t *testing.T) {
 	}
 }
 
-// 生成的配置写到哪，采集器就从哪读；中间那个目录是同一个卷，采集器那边只读
-func TestStation_CollectorReadsGeneratedConfig(t *testing.T) {
+// 两处采集器都一样：各生成各的，写到哪就从哪读；中间那个目录是同一个卷，采集器那边只读
+func TestCollector_ReadsGeneratedConfig(t *testing.T) {
 	ms := mustRender(t, render{cluster: newFakeCluster(t)})
-	generate, collector := containerOf(t, ms, "station", "render-collector-config"), containerOf(t, ms, "station", "collector")
-	if len(generate.Args) != 3 || !slices.Equal(generate.Args[:2], []string{"render-collector-config", "--output"}) {
+	for _, component := range []string{"station", "agent"} {
+		t.Run(component, func(t *testing.T) { checkGeneratedConfigIsRead(t, ms, component) })
+	}
+}
+
+func checkGeneratedConfigIsRead(t *testing.T, ms manifests, component string) {
+	t.Helper()
+	generate, collector := containerOf(t, ms, component, "render-collector-config"), containerOf(t, ms, component, "collector")
+	if len(generate.Args) != 5 || !slices.Equal(generate.Args[:4], []string{"render-collector-config", "--role", component, "--output"}) {
 		t.Fatalf("生成配置的命令不对：%v", generate.Args)
 	}
-	path := generate.Args[2]
+	path := generate.Args[4]
 	if !slices.Equal(collector.Args, []string{"--config=" + path}) {
 		t.Errorf("写到 %s，采集器读的是 %v", path, collector.Args)
 	}
@@ -102,6 +109,9 @@ func TestStation_CollectorReadsGeneratedConfig(t *testing.T) {
 		}) {
 			t.Errorf("%s 没有按要求挂上放配置的卷：%+v", c.Name, c.VolumeMounts)
 		}
+	}
+	if own := containerOf(t, ms, "station", "collector"); own.Image != collector.Image {
+		t.Errorf("两处采集器要是同一个版本：%s、%s", own.Image, collector.Image)
 	}
 	if station := containerOf(t, ms, "station", "station"); station.Image != generate.Image {
 		t.Errorf("生成配置用的要是 Station 自己的镜像 %s：%s", station.Image, generate.Image)

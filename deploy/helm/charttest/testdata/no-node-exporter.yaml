@@ -29,6 +29,4 @@
 ---
 # 与 full 相同：StatefulSet/atlhyper-station
 ---
-# full 里有、这里没有：Service/atlhyper-node-exporter
----
-# full 里有、这里没有：DaemonSet/atlhyper-node-exporter
+# full 里有、这里没有：DaemonSet/atlhyper-agent
