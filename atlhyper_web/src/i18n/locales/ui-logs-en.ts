@@ -21,7 +21,7 @@ export const logsEn: typeof logsZh = {
     noTraces: "{service} sends no traces, so there is no latency to compare",
     custom: "No comparison for custom time ranges (recent periods only)",
   },
-  facets: { levels: "Level", services: "Service", namespaces: "Namespace", none: "None." },
+  facets: { levels: "Level", services: "Service", namespaces: "Namespace", unnamed: "No service name (container logs)", none: "None." },
   list: {
     title: "Logs",
     hint: "Newest first · click a row to expand",
@@ -33,5 +33,5 @@ export const logsEn: typeof logsZh = {
     resume: "Back to latest",
     capped: "You can go back {max} logs at most. For older ones, narrow the time range or add filters.",
   },
-  fields: { service: "Service", time: "Time", timeUtc: "Time (original, UTC)", scope: "Source", trace: "Request", attributes: "Attributes" },
+  fields: { service: "Service", namespace: "Namespace", pod: "Pod", container: "Container", time: "Time", timeUtc: "Time (original, UTC)", scope: "Source", trace: "Request", attributes: "Attributes" },
 };

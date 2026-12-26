@@ -21,7 +21,7 @@ export const logsJa: typeof logsZh = {
     noTraces: "{service} はトレースに出てきていないため、比べられるレイテンシがありません",
     custom: "カスタム期間では比較できません（直近の期間のみ対応）",
   },
-  facets: { levels: "レベル", services: "サービス", namespaces: "名前空間", none: "ありません。" },
+  facets: { levels: "レベル", services: "サービス", namespaces: "名前空間", unnamed: "サービス名なし（コンテナのログ）", none: "ありません。" },
   list: {
     title: "ログ",
     hint: "新しいものが上 · 行をクリックで展開",
@@ -33,5 +33,5 @@ export const logsJa: typeof logsZh = {
     resume: "最新に戻る",
     capped: "さかのぼれるのは {max} 件までです。それより前は時間範囲を狭めるか絞り込んでください。",
   },
-  fields: { service: "サービス", time: "時刻", timeUtc: "時刻（UTC 原文）", scope: "発生元", trace: "属するリクエスト", attributes: "フィールド" },
+  fields: { service: "サービス", namespace: "名前空間", pod: "Pod", container: "コンテナ", time: "時刻", timeUtc: "時刻（UTC 原文）", scope: "発生元", trace: "属するリクエスト", attributes: "フィールド" },
 };
