@@ -1,6 +1,7 @@
 // atlhyper_master_v2/notifier/source/data_note.go
-// 监控数据的两件事 → 告警，各说一次就够：检测都已经换算过、照常判，但看数的人要知道。
+// 监控数据的几件事 → 告警，各说一次就够：检测都已经换算过、照常判，但看数的人要知道。
 //   - 集群的时钟与主控差得多：日志、链路、K8s 事件上写的时刻都差这么多
+//   - 一台节点的时钟与别的机器差得多：那台上写的时刻都差这么多
 //   - 链路只剩平时的几成，多半是采样改了：请求数、失败数都跟着少
 package source
 
@@ -26,6 +27,11 @@ const (
 // ClockReader 各集群的时钟与主控差多少（clockdiff.Memory 满足）
 type ClockReader interface {
 	Current(clusterID string) (clockdiff.Diff, bool)
+}
+
+// NodeClockReader 各台节点的时钟与别的机器差多少（clockdiff.Memory 满足）；ClockReader 同时满足它时才看
+type NodeClockReader interface {
+	Nodes(clusterID string) []clockdiff.NodeDiff
 }
 
 // TraceShareReader 各集群的链路只剩平时的几成（aiops 引擎满足）；没有这回事时 ok 为假
@@ -55,6 +61,9 @@ type DataNoteSource struct {
 	submitter AlertSubmitter
 	config    DataNoteConfig
 
+	// calm 上一轮看过没有在持续、也没有这回事的：不用每轮都去读库（各台节点各有一条）
+	calm map[string]bool
+
 	mu      sync.Mutex
 	running bool
 	stopCh  chan struct{}
@@ -69,7 +78,7 @@ func NewDataNoteSource(agents AgentLister, clocks ClockReader, traces TraceShare
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	return &DataNoteSource{agents: agents, clocks: clocks, traces: traces, alerts: alerts, submitter: submitter, config: cfg}
+	return &DataNoteSource{agents: agents, clocks: clocks, traces: traces, alerts: alerts, submitter: submitter, config: cfg, calm: map[string]bool{}}
 }
 
 // Start 启动检测协程。重复调用无效果
@@ -117,6 +126,16 @@ func (s *DataNoteSource) notesOf(clusterID string, now time.Time) (notes []dataN
 				alert.SummaryFacts{Code: code, Count: int(diff.Behind.Abs().Round(time.Second) / time.Second)})})
 		}
 	}
+	if nodes, ok := s.clocks.(NodeClockReader); ok {
+		for _, diff := range nodes.Nodes(clusterID) {
+			code := alert.SummaryNodeClockBehind
+			if diff.Behind < 0 {
+				code = alert.SummaryNodeClockAhead
+			}
+			notes = append(notes, dataNote{diff.Off(), diff.Since, nodeNote(clusterID, diff.Node, alert.NodeClockFingerprint(clusterID, diff.Node), alert.SignalNodeClockOff,
+				alert.SummaryFacts{Code: code, Count: int(diff.Behind.Abs().Round(time.Second) / time.Second)})})
+		}
+	}
 	if s.traces != nil {
 		kept, on := s.traces.TracesKept(clusterID)
 		code, signal := alert.SummaryTracesSampled, alert.SignalTracesSampled
@@ -141,12 +160,17 @@ func (s *DataNoteSource) check() {
 	now := s.config.Now()
 	for _, agent := range agents {
 		for _, note := range s.notesOf(agent.ClusterID, now) {
+			if !note.on && s.calm[note.alert.Fingerprint] {
+				continue
+			}
 			last, err := s.alerts.Get(ctx, note.alert.Fingerprint)
 			if err != nil {
 				log.Error("读取告警失败，这一件本轮不看", "fingerprint", note.alert.Fingerprint, "err", err)
 				continue
 			}
-			switch firing := last != nil && last.Status == string(alert.StatusFiring); {
+			firing := last != nil && last.Status == string(alert.StatusFiring)
+			s.calm[note.alert.Fingerprint] = !firing && !note.on
+			switch {
 			case firing && !note.on:
 				a := note.alert
 				a.StartsAt, a.Status, a.Kind, a.EndsAt, a.Quiet = last.StartsAt, alert.StatusResolved, alert.KindResolved, &now, true
@@ -162,6 +186,14 @@ func (s *DataNoteSource) check() {
 			}
 		}
 	}
+}
+
+// nodeNote 说的是一台节点的
+func nodeNote(clusterID, node, fingerprint, signal string, facts alert.SummaryFacts) alert.Alert {
+	a := noteAlert(clusterID, fingerprint, signal, facts)
+	subject := aiops.EntityKey(aiops.ClusterScope, "node", node)
+	a.Labels = map[string]string{alert.LabelSubject: subject, alert.LabelSubjectType: "node"}
+	return a.Named()
 }
 
 func noteAlert(clusterID, fingerprint, signal string, facts alert.SummaryFacts) alert.Alert {

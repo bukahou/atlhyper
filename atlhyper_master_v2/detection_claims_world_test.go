@@ -176,6 +176,14 @@ func (w *sceneWorld) writeResumes() {
 	}
 }
 
+// heartbeat 节点就绪条件里的心跳时刻：kubelet 五分钟写一次，按这台自己的钟；连不上之后不再写
+func (n *sceneNode) heartbeat(now time.Time) time.Time {
+	if n.lostAt.IsZero() && now.Sub(n.beatAt) >= 5*time.Minute {
+		n.beat, n.beatAt = now.Add(n.skew), now
+	}
+	return n.beat
+}
+
 // offClock 这个服务有几成请求落在时钟不对的那台节点上，差多少
 func (w *sceneWorld) offClock(a *sceneApp, at time.Time) (frac float64, skew time.Duration) {
 	return w.shareOn(a, at, func(n *sceneNode) bool {

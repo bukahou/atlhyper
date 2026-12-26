@@ -51,6 +51,7 @@ type track struct {
 	// minutes 每一分钟自己的数；旧版 Agent 没有。watches 判成了异常、按它看着的几种（watch.go）
 	minutes, logMinutes minuteLine
 	watches             map[watchKey]*watch
+	late                lateness // 请求晚多久才到得齐（arriving_late.go）
 	// logs 最近 5 分钟的错误日志条数；logsAt 什么时候读的；logsLately 最近这一阵的
 	logs       float64
 	logsAt     time.Time
@@ -256,7 +257,8 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at time.Time, data *a
 			last = at
 		}
 	}
-	if none := data.quietSince(last, at); !last.IsZero() && low*none.Seconds() >= minExpected {
+	settled := t.settledUpTo(at) // 之后的还没到齐，不拿来判
+	if none := data.quietSince(last, settled); !last.IsZero() && low*none.Seconds() >= minExpected {
 		wait := noGapWait
 		if gap, ok := t.ring.longestGap(last); ok {
 			wait = max(NoRequestFor, gapTimes*gap)
@@ -270,18 +272,18 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at time.Time, data *a
 		return verdict{} // 数据刚回来，合计里还缺一段
 	}
 	left := now.perSecond / low
-	if few := t.ring.recent(countOf); now.few {
-		left = few / recentSpan.Seconds() / low
-		if len(t.minutes) > 0 {
-			line, seconds := t.minutes.lately(t.ring[len(t.ring)-1].at)
-			left = line.reading(at).n / seconds / low
-		}
+	if now.few {
+		left = t.ring.recent(countOf) / recentSpan.Seconds() / low
+	}
+	if len(t.minutes) > 0 && (now.few || settled.Before(at)) {
+		left = t.settledRate(t.ring[len(t.ring)-1].at) / low
 	}
 	v.times, v.near = 1+(1-left), left >= 0.5
 	expected := low * recentSpan.Seconds()
 	if expected < minRecent {
 		v.hold = HoldFew
 	}
+	v.hold += at.Sub(settled) // 看到的是这么久以前的
 	got := left * expected
 	v.left, v.expected = left, expected
 	v.worse = left <= RequestsLeftPercent/100.0 && got+2*math.Sqrt(got) <= aboutHalf*expected && expected >= minExpectedLeft
@@ -289,11 +291,4 @@ func (t *track) judgeRequests(u *usual, now recentTraffic, at time.Time, data *a
 		v.usual.Now = ptr(left * low * 60)
 	}
 	return v
-}
-
-func later(a, b time.Time) time.Time {
-	if a.After(b) {
-		return a
-	}
-	return b
 }

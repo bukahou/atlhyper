@@ -42,6 +42,9 @@ const (
 	// 集群的时钟比主控慢 / 快 Count 秒
 	SummaryClockBehind SummaryCode = "clock_behind"
 	SummaryClockAhead  SummaryCode = "clock_ahead"
+	// 一台节点的时钟比别的机器慢 / 快 Count 秒
+	SummaryNodeClockBehind SummaryCode = "node_clock_behind"
+	SummaryNodeClockAhead  SummaryCode = "node_clock_ahead"
 	// SummaryTracesSampled 链路只剩平时的百分之 Count
 	SummaryTracesSampled SummaryCode = "traces_sampled"
 	// SummaryRequestsFewer 好几个服务的请求同一刻只剩平时的百分之 Count，没有入口可对：分不清是采样改了还是真的没人访问

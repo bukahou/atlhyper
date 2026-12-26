@@ -199,6 +199,7 @@ export const notifyJa: typeof notifyZh = {
     agent_offline: "Station オフライン（{cluster}）",
     telemetry_gap: "監視データが途絶（{cluster}）",
     clock_off: "クラスターの時計のずれ（{cluster}）",
+    node_clock_off: "ノード {node} の時計のずれ（{cluster}）",
     traces_sampled: "トレースが一部しか届いていません（{cluster}）",
     requests_fewer: "複数のサービスで同時にリクエスト減（{cluster}）",
     probe_unreachable: "{host} に外部から接続できません",

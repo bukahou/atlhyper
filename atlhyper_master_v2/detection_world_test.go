@@ -26,6 +26,8 @@ type sceneNode struct {
 	// blind 这台的 Agent 没了：节点读数、容器日志都没有；skew 这台的时钟快多少（负 = 慢）
 	blind bool
 	skew  time.Duration
+	// beat kubelet 最近一次用这台自己的钟写的「我还在」，beatAt 真的什么时候写的
+	beat, beatAt time.Time
 	// disk 磁盘用了几成（百分数；0 = 照平时）：只有这台的 Agent 看得到
 	disk float64
 	// lostAt 从什么时候起连不上；零 = 好着
@@ -339,7 +341,7 @@ func (w *sceneWorld) addNode(snap *cluster.ClusterSnapshot, n *sceneNode, now ti
 		status, since = "Unknown", n.lostAt.Add(nodeGrace)
 	}
 	node := cluster.Node{Summary: cluster.NodeSummary{Name: n.name, Ready: status, Schedulable: !n.cordoned, CreationTime: w.born}, Spec: cluster.NodeSpec{Unschedulable: n.cordoned},
-		Conditions: []cluster.NodeCondition{{Type: "Ready", Status: status, LastTransitionTime: since}}}
+		Conditions: []cluster.NodeCondition{{Type: "Ready", Status: status, LastTransitionTime: since, LastHeartbeatTime: n.heartbeat(now)}}}
 	if n.lostAt.IsZero() {
 		node.Metrics = &cluster.NodeResourceUsage{CPU: cluster.NodeResourceMetric{UtilPct: n.cpu}, Memory: cluster.NodeResourceMetric{UtilPct: n.mem}}
 	}

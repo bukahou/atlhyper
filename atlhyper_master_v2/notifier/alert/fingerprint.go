@@ -22,6 +22,11 @@ func ClockFingerprint(clusterID string) string {
 	return string(SourceTelemetry) + ":clock:" + clusterID
 }
 
+// NodeClockFingerprint 一台节点的时钟与别的机器差得多的告警的指纹：一台一条
+func NodeClockFingerprint(clusterID, node string) string {
+	return string(SourceTelemetry) + ":clock:" + clusterID + ":" + node
+}
+
 // SamplingFingerprint 链路只剩平时几成的告警的指纹：一个集群一条
 func SamplingFingerprint(clusterID string) string {
 	return string(SourceTelemetry) + ":sampling:" + clusterID

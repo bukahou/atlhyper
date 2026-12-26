@@ -120,6 +120,8 @@ const (
 	TelemetryGapQueryFailed = "query_failed" // 存监控数据的库查不了
 	// SignalClockOff 集群的时钟与主控差得多（DetailProblemSignal 的取值）
 	SignalClockOff = "clock_off"
+	// SignalNodeClockOff 一台节点的时钟与别的机器差得多
+	SignalNodeClockOff = "node_clock_off"
 	// SignalTracesSampled 链路只剩平时的几成（同上）
 	SignalTracesSampled = "traces_sampled"
 	SignalRequestsFewer = "requests_fewer" // 几个服务的请求一起少了，分不清是采样改了还是没人访问

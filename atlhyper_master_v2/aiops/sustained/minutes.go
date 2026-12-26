@@ -23,12 +23,20 @@ type minute struct {
 // minuteLine 从早到晚；没有请求的分钟不在里面
 type minuteLine []minute
 
-// take 接上一份：同一分钟留请求多的那一份（晚到的只会加，移出窗口的只会少）
-func (l *minuteLine) take(list []apm.MinuteStats, upTo time.Time, shift time.Duration) {
+// take 接上一份：同一分钟留请求多的那一份（晚到的只会加，移出窗口的只会少）。cover 是上一份为止看到了哪一段，
+// late 记下早就过完的一分钟又多出来的（arriving_late.go）；nil = 不记
+func (l *minuteLine) take(list []apm.MinuteStats, upTo time.Time, shift time.Duration, cover minuteCover, late *lateness) {
 	for _, one := range list {
 		from := time.Unix(one.Start, 0).Add(shift).UTC()
 		m := minute{from: from, to: minTime(from.Add(time.Minute), upTo), MinuteStats: one}
 		i, found := slices.BinarySearchFunc(*l, from, func(m minute, at time.Time) int { return m.from.Compare(at) })
+		if end := from.Add(time.Minute); late != nil && !from.Before(cover.from) && end.Before(cover.to) { // 上一份就看得到它的全部
+			before := int64(0)
+			if found {
+				before = (*l)[i].Count
+			}
+			late.note(before, one.Count, upTo.Sub(end), upTo)
+		}
 		switch {
 		case !found:
 			*l = slices.Insert(*l, i, m)
@@ -50,6 +58,13 @@ func minTime(a, b time.Time) time.Time {
 	return a
 }
 
+func later(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
 // since at 之后（含 at 所在的那一分钟）的
 func (l minuteLine) since(at time.Time) minuteLine {
 	i := 0
@@ -57,6 +72,15 @@ func (l minuteLine) since(at time.Time) minuteLine {
 		i++
 	}
 	return l[i:]
+}
+
+// until at 之前就过完的
+func (l minuteLine) until(at time.Time) minuteLine {
+	i := len(l)
+	for i > 0 && l[i-1].to.After(at) {
+		i--
+	}
+	return l[:i]
 }
 
 // lately 到 at 为止的最近 5 分钟：头一分钟取整分钟，一共多少秒
@@ -136,6 +160,9 @@ func (c *clusterTrack) lineOf(t *track, kind Kind) (*minuteLine, minuteCover) {
 func (c *clusterTrack) spells(t *track, m measure, from time.Time) spell.Spells {
 	all, cover := c.lineOf(t, m.kind)
 	from = later(from, cover.from)
+	if m.kind == KindRequests {
+		cover.to = t.settledUpTo(cover.to)
+	}
 	var out []spell.Minute
 	line := all.since(from)
 	if m.kind == KindErrors || m.kind == KindLatency {

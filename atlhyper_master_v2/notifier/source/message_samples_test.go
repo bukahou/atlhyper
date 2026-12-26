@@ -68,6 +68,7 @@ func messageSamples(at time.Time) []sample {
 	for _, n := range []*alert.Notice{&plan, &handed} {
 		n.ClusterID, n.Subject = "prod", "shop/deployment/checkout"
 	}
+	began := func(from time.Time, a alert.Alert) alert.Alert { a.StartsAt = from; return a }
 	item := func(a alert.Alert) template.Item { return template.Item{Alert: a, Kind: a.Kind} }
 	resolved.SayLasted()
 	unreachable.Details[alert.DetailLinkedRoot] = "shop/deployment/web"
@@ -110,6 +111,7 @@ func messageSamples(at time.Time) []sample {
 		{name: "归组", item: item(group)},
 		{name: "从外面打不开", item: item(unreachable)},
 		{name: "监控数据断了", item: item(telemetryGapAlert("prod", telemetrygap.State{LastDataAt: at.Add(-12 * time.Minute)}))},
+		{name: "一台节点的时钟慢", item: item(began(at.Add(-15*time.Minute), nodeNote("prod", "node-3", alert.NodeClockFingerprint("prod", "node-3"), alert.SignalNodeClockOff, alert.SummaryFacts{Code: alert.SummaryNodeClockBehind, Count: 245})))},
 		{name: "Agent 失联", item: item(heartbeatOfflineAlert(agentmodel.AgentInfo{ClusterID: "prod", LastHeartbeat: at.Add(-2 * time.Minute)}, at))},
 		{name: "发布卡住", item: item(fired(func(t *aiops.IncidentTransition) {
 			t.Problem = &aiops.IncidentProblem{Signal: aiops.SignalRolloutStuck, Reason: aiops.RolloutImagePull,

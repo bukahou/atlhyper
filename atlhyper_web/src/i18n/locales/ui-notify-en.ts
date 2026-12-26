@@ -46,6 +46,7 @@ export const notifyEn: typeof notifyZh = {
     agent_offline: "Station offline ({cluster})",
     telemetry_gap: "Monitoring data lost ({cluster})",
     clock_off: "Cluster clock is off ({cluster})",
+    node_clock_off: "Clock of node {node} is off ({cluster})",
     traces_sampled: "Only part of the traces are arriving ({cluster})",
     requests_fewer: "Several services lost requests together ({cluster})",
     probe_unreachable: "{host} won’t open from outside",

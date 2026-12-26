@@ -37,6 +37,10 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		return wording.Fill(c.Clock.Behind, "m", f.Count/60, "s", f.Count%60)
 	case SummaryClockAhead:
 		return wording.Fill(c.Clock.Ahead, "m", f.Count/60, "s", f.Count%60)
+	case SummaryNodeClockBehind:
+		return wording.Fill(c.Clock.NodeBehind, "m", f.Count/60, "s", f.Count%60)
+	case SummaryNodeClockAhead:
+		return wording.Fill(c.Clock.NodeAhead, "m", f.Count/60, "s", f.Count%60)
 	case SummaryTracesSampled:
 		return wording.Fill(c.Clock.Sampled, "n", f.Count)
 	case SummaryRequestsFewer:

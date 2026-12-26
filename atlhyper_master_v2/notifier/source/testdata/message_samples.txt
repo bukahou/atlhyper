@@ -75,6 +75,14 @@
 先去看: 采集器（OTel Collector）是不是停了，再看它往 ClickHouse 写有没有报错
 开始时间: 2026-12-24 03:18:00 UTC
 
+=== zh · 一台节点的时钟慢 ===
+[prod] 中 · 节点 node-3 · 时钟比别的机器慢 4 分 5 秒，它上面的日志、链路写的时刻都差这么多。不急，检测照常；请检查这台的对时（NTP）
+
+变化: 触发
+主体: 节点 node-3
+持续时间: 15 分钟
+开始时间: 2026-12-24 03:15:00 UTC
+
 === zh · Agent 失联 ===
 [prod] 严重 · Station 离线 · Station 联系不上了，这个集群现在看不到、也管不了：先看 Station 在不在跑、网络通不通
 
@@ -447,6 +455,14 @@
 最初に見る所: コレクター（OTel Collector）が止まっていないか、次に ClickHouse への書き込みでエラーが出ていないか
 開始時刻: 2026-12-24 03:18:00 UTC
 
+=== ja · 一台节点的时钟慢 ===
+[prod] 中 · ノード node-3 · 時計がほかのマシンより 4 分 5 秒遅れていて、このノード上のログ・トレースの時刻はその分ずれています。検知は通常どおりで、急ぎではありません。このノードの時刻同期（NTP）を確認してください
+
+変化: 発生
+対象: ノード node-3
+継続時間: 15 分
+開始時刻: 2026-12-24 03:15:00 UTC
+
 === ja · Agent 失联 ===
 [prod] 重大 · Station オフライン · Station に接続できません。このクラスターは今、監視も操作もできません。Station が動いているか、ネットワークが通じているかを確認してください
 
@@ -818,6 +834,14 @@ Duration: 12 min
 Not watched meanwhile: Error rate, latency, request volume and error logs of services, whether sites open from outside, and node disks: AtlHyper won’t notify you if these get worse. Pods, nodes and Jobs are still watched. Open incidents stay as they are and aren’t marked as recovered
 Check first: whether the collector (OTel Collector) has stopped, then whether it gets errors writing to ClickHouse
 Started: 2026-12-24 03:18:00 UTC
+
+=== en · 一台节点的时钟慢 ===
+[prod] Medium · Node node-3 · its clock is 4 min 5 s behind the other machines, so times on its logs and traces are off by that much. Not urgent, detection still works; check its time sync (NTP)
+
+Change: Triggered
+Object: Node node-3
+Duration: 15 min
+Started: 2026-12-24 03:15:00 UTC
 
 === en · Agent 失联 ===
 [prod] Critical · Station offline · The Station can’t be reached, so this cluster can’t be watched or operated right now. Check whether the Station is running and the network works

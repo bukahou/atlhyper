@@ -30,6 +30,8 @@ func (a *Alert) TitleText(c *wording.Copy) string {
 		return t.TelemetryGap
 	case TitleClockOff:
 		return c.Clock.Title
+	case TitleNodeClockOff:
+		return wording.Fill(c.Clock.NodeTitle, "object", object)
 	case TitleTracesSampled:
 		return c.Clock.SampledTitle
 	case TitleRequestsFewer:
