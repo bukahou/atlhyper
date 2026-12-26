@@ -180,10 +180,11 @@ func TestOldAgent(t *testing.T) {
 	w.refuse = command.CodeInvalidParams
 	s.live = newService(t, openDB(t), w, now).live
 	now = now.Add(time.Minute)
+	w.take()
 	if !isDirect(t, s, traces(command.TraceTopology)) {
 		t.Error("换回旧版之后应整段现查")
 	}
-	w.take()
+	w.takeAfter(t, 3) // 服务、调用两份按小时的，与整段现查
 	if !isDirect(t, s, traces(command.TraceTopology)) || names(w.take()) != "query_traces.get_topology" {
 		t.Error("它说过不认之后十分钟里不该再问按小时的")
 	}
