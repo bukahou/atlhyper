@@ -41,6 +41,7 @@ export const insightEn: typeof insightZh = {
     "infra.hardware_more": "{count} more {count|node has|nodes have} hardware worth checking.",
     "infra.nodes_no_reading": "{count} {count|node has|nodes have} no readings.",
     "infra.no_readings": "No node readings, so CPU, memory and disk usage are unknown right now.",
+    "infra.agents_unheard": "No node readings, so CPU, memory and disk usage are unknown right now. Every node has an Agent, so most likely the Agents cannot reach the Station.",
     "node.memory_tight": "Memory is at {pct}%.",
     "node.pressure_from": "The pressure comes from {pod}.",
     "node.disk": "The main disk is at {pct}%.",

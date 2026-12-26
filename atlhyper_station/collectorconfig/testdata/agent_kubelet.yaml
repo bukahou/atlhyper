@@ -1,0 +1,157 @@
+# 采本机的 kubelet 之后，每台机器上那一个采集器的配置比 agent.yaml 多出来的部分。盖到 agent.yaml 上要与生成的逐项相同。
+# 抓什么、留什么取自 Station 原来那几段（station.yaml 里的 receiver_creator/kubeletstats 与 kubelet_volumes）。
+receivers:
+  kubeletstats:
+    auth_type: serviceAccount
+    collection_interval: 30s
+    endpoint: 192.0.2.10:10250
+    insecure_skip_verify: true
+    metric_groups:
+    - container
+    - pod
+  prometheus/kubelet_volumes:
+    config:
+      scrape_configs:
+      - job_name: kubelet-volumes
+        scrape_interval: 1m
+        scheme: https
+        authorization:
+          credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        tls_config:
+          insecure_skip_verify: true
+        static_configs:
+        - targets:
+          - 192.0.2.10:10250
+        metric_relabel_configs:
+        - source_labels:
+          - __name__
+          regex: kubelet_volume_stats_available_bytes|kubelet_volume_stats_capacity_bytes
+          action: keep
+  prometheus/kubelet_throttling:
+    config:
+      scrape_configs:
+      - job_name: kubelet-cadvisor
+        scrape_interval: 1m
+        metrics_path: /metrics/cadvisor
+        enable_compression: false
+        scheme: https
+        authorization:
+          credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        tls_config:
+          insecure_skip_verify: true
+        static_configs:
+        - targets:
+          - 192.0.2.10:10250
+        metric_relabel_configs:
+        - source_labels:
+          - __name__
+          regex: container_cpu_cfs_periods_total|container_cpu_cfs_throttled_periods_total|container_cpu_cfs_throttled_seconds_total
+          action: keep
+        - source_labels:
+          - container
+          regex: .+
+          action: keep
+processors:
+  filter/kubelet_throttling:
+    error_mode: ignore
+    metric_conditions:
+    - metric.name != "container_cpu_cfs_periods_total" and metric.name != "container_cpu_cfs_throttled_periods_total" and metric.name != "container_cpu_cfs_throttled_seconds_total"
+    - datapoint.flags == FLAG_NO_RECORDED_VALUE
+  transform/kubelet_throttling:
+    error_mode: ignore
+    metric_statements:
+    - context: datapoint
+      statements:
+      - set(attributes["container.id"], ExtractPatterns(attributes["id"], "(?P<run>[0-9a-f]{64})")["run"])
+      - set(attributes["k8s.namespace.name"], attributes["namespace"])
+      - set(attributes["k8s.pod.name"], attributes["pod"])
+      - set(attributes["k8s.container.name"], attributes["container"])
+      - keep_keys(attributes, ["container.id", "k8s.namespace.name", "k8s.pod.name", "k8s.container.name"])
+    - context: metric
+      statements:
+      - set(name, "container.cpu.throttling_data.periods") where name == "container_cpu_cfs_periods_total"
+      - set(name, "container.cpu.throttling_data.throttled_periods") where name == "container_cpu_cfs_throttled_periods_total"
+      - set(name, "container.cpu.throttling_data.throttled_time") where name == "container_cpu_cfs_throttled_seconds_total"
+      - scale_metric(1000000000.0, "ns") where name == "container.cpu.throttling_data.throttled_time"
+    - context: resource
+      statements:
+      - keep_keys(attributes, ["k8s.node.name"])
+  groupbyattrs/kubelet_throttling:
+    keys:
+    - k8s.namespace.name
+    - k8s.pod.name
+    - k8s.container.name
+  filter/kubeletstats:
+    error_mode: ignore
+    metric_conditions:
+    - metric.name != "k8s.pod.cpu.usage" and metric.name != "k8s.pod.memory.working_set" and metric.name != "container.cpu.usage" and metric.name != "container.memory.working_set"
+  filter/kubelet_volumes:
+    error_mode: ignore
+    metric_conditions:
+    - metric.name != "kubelet_volume_stats_available_bytes" and metric.name != "kubelet_volume_stats_capacity_bytes"
+    - datapoint.flags == FLAG_NO_RECORDED_VALUE
+  transform/kubelet_volumes:
+    error_mode: ignore
+    metric_statements:
+    - context: datapoint
+      statements:
+      - set(attributes["k8s.namespace.name"], attributes["namespace"])
+      - set(attributes["k8s.persistentvolumeclaim.name"], attributes["persistentvolumeclaim"])
+      - delete_key(attributes, "namespace")
+      - delete_key(attributes, "persistentvolumeclaim")
+    - context: metric
+      statements:
+      - set(name, "k8s.volume.available") where name == "kubelet_volume_stats_available_bytes"
+      - set(name, "k8s.volume.capacity") where name == "kubelet_volume_stats_capacity_bytes"
+    - context: resource
+      statements:
+      - keep_keys(attributes, ["k8s.node.name"])
+  groupbyattrs/kubelet_volumes:
+    keys:
+    - k8s.namespace.name
+    - k8s.persistentvolumeclaim.name
+  resource/from_kubelet:
+    attributes:
+    - key: k8s.node.name
+      value: node-1
+      action: insert
+    - key: atlhyper.source
+      value: kubelet
+      action: insert
+exporters:
+  otlp_http:
+    sending_queue:
+      queue_size: 120
+service:
+  pipelines:
+    metrics/kubeletstats:
+      receivers:
+      - kubeletstats
+      processors:
+      - memory_limiter
+      - filter/kubeletstats
+      - resource/from_kubelet
+      exporters:
+      - otlp_http
+    metrics/kubelet_throttling:
+      receivers:
+      - prometheus/kubelet_throttling
+      processors:
+      - memory_limiter
+      - filter/kubelet_throttling
+      - transform/kubelet_throttling
+      - groupbyattrs/kubelet_throttling
+      - resource/from_kubelet
+      exporters:
+      - otlp_http
+    metrics/kubelet_volumes:
+      receivers:
+      - prometheus/kubelet_volumes
+      processors:
+      - memory_limiter
+      - filter/kubelet_volumes
+      - transform/kubelet_volumes
+      - groupbyattrs/kubelet_volumes
+      - resource/from_kubelet
+      exporters:
+      - otlp_http

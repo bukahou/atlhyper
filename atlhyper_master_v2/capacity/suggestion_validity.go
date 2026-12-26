@@ -9,7 +9,7 @@ import (
 )
 
 // rightsizingVersion 「申请的和实际用的」的算法版本，随结果存库；改了算建议的规则就加一，旧版本的记录在下一次计算前不给建议
-const rightsizingVersion = 2 // 2：调低申请要证明首末之间一直有读数（按整点小时，见 lowerProof）
+const rightsizingVersion = 3 // 2：调低申请要证明首末之间一直有读数（按整点小时，见 lowerProof）；3：CPU 经常被限流算上限不够（见 withThrottled）
 
 // rightsizingRecord 存库的「申请的和实际用的」：接口返回的结果加算法版本（改版前的记录没有 version，读出来为 0）
 type rightsizingRecord struct {

@@ -139,7 +139,7 @@ func TestContainerLogs_OffByDefault(t *testing.T) {
 // 没有 node-exporter 可抓、只收容器日志：照样装 Agent，里面只有采集器，不看节点的进程与别的文件；
 // 装完的说明仍然要说没有节点指标
 func TestContainerLogs_WithoutNodeExporter(t *testing.T) {
-	r := render{set: []string{"secrets.existingSecret=s", "agent.nodeExporter.enabled=false", "agent.containerLogs.namespaces={shop}"}}
+	r := render{set: []string{"secrets.existingSecret=s", "agent.nodeExporter.enabled=false", "agent.kubelet.enabled=false", "agent.containerLogs.namespaces={shop}"}}
 	spec, c := logsOf(t, r)
 	if got := containerNames(spec.Containers); !slices.Equal(got, []string{"collector"}) {
 		t.Errorf("容器是 %v", got)

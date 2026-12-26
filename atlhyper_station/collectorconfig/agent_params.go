@@ -7,17 +7,18 @@ import (
 	"time"
 )
 
-// AgentParams 每台机器上的那一个采集器：抓本机的 node-exporter、读本机容器的标准输出，推给 Station。
-// 这两样至少有一样；除了写明可以空着的，其余都要给
+// AgentParams 每台机器上的那一个采集器：抓本机的 node-exporter 与 kubelet、读本机容器的标准输出，推给 Station。
+// 这三样至少有一样；除了写明可以空着的，其余都要给
 type AgentParams struct {
 	// NodeName 这台机器的名字，在 K8s 里是节点名。查询按它认是哪台机器
 	NodeName     string
 	NodeExporter NodeExporterParams
+	Kubelet      KubeletParams
 	Logs         LogParams
 	Pod          PodParams
 	// StationURL Station 收数据的地址：http://主机:端口，OTLP/HTTP 的端口（一般是 4318）
 	StationURL string
-	// Buffer Station 收不了的时候，节点指标最多攒多久，攒在内存里；超过之后新抓到的丢掉。
+	// Buffer Station 收不了的时候，节点指标与 kubelet 的用量最多攒多久，攒在内存里；超过之后新抓到的丢掉。
 	// 容器日志不在此列：它停在文件里等，见 sendLogsToStation
 	Buffer time.Duration
 	Memory MemoryParams
@@ -31,6 +32,12 @@ type NodeExporterParams struct {
 	Address string // 主机:端口
 	// Container node-exporter 是这个 Pod 里的哪个容器；用机器上已有的那一个时空着
 	Container string
+}
+
+// KubeletParams 去哪抓本机的 kubelet：Pod、容器、存储卷的用量。空着 = 不抓，生成的配置里没有任何与它有关的东西。
+// 要给采集器一个能读 nodes/stats 与 nodes/metrics 的账号
+type KubeletParams struct {
+	Address string // 主机:端口，主机要是这台机器自己的地址
 }
 
 // LogParams 收哪些容器的标准输出
@@ -47,7 +54,7 @@ type PodParams struct {
 	Name, Namespace, UID string
 }
 
-// nodeScrapeInterval 多久抓一次。Station 攒批的间隔与它对齐，见 batchMetrics
+// nodeScrapeInterval 多久抓一次。Station 攒批的间隔与它对齐，见 metricFlush
 const nodeScrapeInterval = 15 * time.Second
 
 func (p AgentParams) Validate() error {
@@ -60,8 +67,11 @@ func (p AgentParams) Validate() error {
 		found.check(checkAddress("node-exporter 的地址", p.NodeExporter.Address))
 	case p.NodeExporter.Container != "":
 		found.add("写了 node-exporter 是容器 %q，没有写去哪抓：要给它的地址；不抓的话两项都不写", p.NodeExporter.Container)
-	case len(p.Logs.Namespaces) == 0:
-		found.add("没有可做的事：node-exporter 的地址与收日志的命名空间至少给一样")
+	case p.Kubelet.Address == "" && len(p.Logs.Namespaces) == 0:
+		found.add("没有可做的事：node-exporter 的地址、kubelet 的地址、收日志的命名空间至少给一样")
+	}
+	if p.Kubelet.Address != "" {
+		found.check(checkAddress("kubelet 的地址", p.Kubelet.Address))
 	}
 	if p.Pod.Name == "" || p.Pod.Namespace == "" || p.Pod.UID == "" {
 		found.add("采集器所在的 Pod 要给全：名字 %q、命名空间 %q、UID %q", p.Pod.Name, p.Pod.Namespace, p.Pod.UID)

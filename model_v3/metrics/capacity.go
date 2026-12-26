@@ -81,6 +81,8 @@ type ContainerUsage struct {
 	LastAt  string `json:"lastAt"`
 	// Sampled CPU、内存各自有读数的整点小时；旧版 Agent 不带（nil：证明不了首末之间一直有读数）
 	Sampled *UsageSampled `json:"sampled,omitempty"`
+	// Throttling 最近一天被限流的情况；null = 没有设 CPU 上限、没有采到，或旧版 Station
+	Throttling *ContainerThrottling `json:"throttling,omitempty"`
 }
 
 // UsageSampled 一个容器窗口内 CPU、内存各自有读数的整点小时，按连续的几段给（从早到晚）

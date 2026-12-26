@@ -1,6 +1,11 @@
 package collectorconfig
 
-import "AtlHyper/atlhyper_agent_v2/repository/ch/query"
+import (
+	"strings"
+	"time"
+
+	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+)
 
 // 应用把链路、日志、指标发到这两个端口；K8s 的 Service 与各应用的环境变量都写着它们
 const (
@@ -40,10 +45,12 @@ type prometheusConfig struct {
 type scrapeJob struct {
 	JobName  string `json:"job_name"`
 	Interval string `json:"scrape_interval"`
-	// 怎么抓：不写是 http、不带凭证
-	Scheme        string               `json:"scheme,omitempty"`
-	Authorization *scrapeAuthorization `json:"authorization,omitempty"`
-	TLS           *scrapeTLS           `json:"tls_config,omitempty"`
+	// 怎么抓：不写是 /metrics、http、不带凭证、要对方压缩
+	Path              string               `json:"metrics_path,omitempty"`
+	EnableCompression *bool                `json:"enable_compression,omitempty"`
+	Scheme            string               `json:"scheme,omitempty"`
+	Authorization     *scrapeAuthorization `json:"authorization,omitempty"`
+	TLS               *scrapeTLS           `json:"tls_config,omitempty"`
 	// 抓谁：从 K8s 里发现，或直接写死
 	Discovery []k8sDiscovery `json:"kubernetes_sd_configs,omitempty"`
 	Static    []staticTarget `json:"static_configs,omitempty"`
@@ -71,7 +78,7 @@ type k8sDiscovery struct {
 // staticTarget 写死的目标，与给它们带的标签
 type staticTarget struct {
 	Targets []string          `json:"targets"`
-	Labels  map[string]string `json:"labels"`
+	Labels  map[string]string `json:"labels,omitempty"`
 }
 
 type namespaceFilter struct {
@@ -100,6 +107,9 @@ func dropMatching(regex string, labels ...string) relabelRule {
 func copyLabel(from, to string) relabelRule {
 	return relabelRule{SourceLabels: []string{from}, TargetLabel: to}
 }
+
+// anyOf 写成规则里的「几个之一」
+func anyOf(names []string) string { return strings.Join(names, "|") }
 
 const (
 	labelMetricName = "__name__"
@@ -141,7 +151,8 @@ func scrape(jobs ...scrapeJob) prometheusReceiver {
 	return prometheusReceiver{Config: prometheusConfig{ScrapeConfigs: jobs}}
 }
 
-// ciliumNamespace Cilium 装在这里
+// ciliumNamespace Cilium 装在这里。这一个、单独跑成一组 Pod 的 Envoy（k8s-app=cilium-envoy）、它的指标端口 9964 都是 Cilium 的默认，
+// 改过的集群抓不到，README 写明了
 const ciliumNamespace = "kube-system"
 
 // ciliumEnvoyJob 入口的请求数与耗时，来自 Cilium Gateway 底下的 Envoy。
@@ -162,8 +173,8 @@ func ciliumEnvoyJob() scrapeJob {
 		MetricRelabel: []relabelRule{
 			// 只留算 SLO 要的三类：按状态码分的请求数、耗时分布、超时
 			keepMatching("envoy_cluster_upstream_rq_xx|envoy_cluster_upstream_rq_time_(bucket|count|sum)|envoy_cluster_upstream_rq_timeout", labelMetricName),
-			// 不要 Envoy 自己的：管理面、取配置的连接、网络策略用的出口
-			keepMatching("ingress/cilium-gateway-.*", "envoy_cluster_name"),
+			// 只要 Gateway 的后端，写法见 normalizeIngress。不要 Envoy 自己的：管理面、取配置的连接、网络策略用的出口
+			keepMatching("[^/]+/cilium-gateway-.*", "envoy_cluster_name"),
 		},
 	}
 }
@@ -200,24 +211,34 @@ type kubeletStatsReceive struct {
 	MetricGroups       []string `json:"metric_groups"`
 }
 
-// kubeletUsage Pod 与容器的 CPU、内存：向每台节点的 kubelet 要。存储卷的用量见 kubeletVolumesJob。
+// kubelet 的用量多久抓一次。存储卷的 kubelet 自己也是一分钟才算一遍
+const (
+	kubeletUsageInterval   = 30 * time.Second
+	kubeletVolumesInterval = time.Minute
+)
+
+// kubeletStats Pod 与容器的 CPU、内存：向 endpoint 上的 kubelet 要。存储卷的用量见 kubeletVolumesJob。
 //
-//   - 只有一个采集器，所以用发现节点的办法给每台节点各起一份。
 //   - 不要 node 那一组：节点的读数由节点上的采集给。
 //   - ⛔ 不加 extra_metadata_labels：它要多调 kubelet 的 /pods，在没有细粒度 kubelet 授权的版本上要 nodes/proxy，权限过大。
 //   - 不核对 kubelet 的证书：一般是自签的，不由集群的 CA 签发。
+func kubeletStats(endpoint string) kubeletStatsReceive {
+	return kubeletStatsReceive{
+		AuthType:           authServiceAccount,
+		CollectionInterval: shortDuration(kubeletUsageInterval),
+		Endpoint:           endpoint,
+		InsecureSkipVerify: true,
+		MetricGroups:       []string{"container", "pod"},
+	}
+}
+
+// kubeletUsage 由 Station 去抓：只有一个采集器，所以用发现节点的办法给每台节点各起一份
 func kubeletUsage() receiverCreator {
 	return receiverCreator{
 		WatchObservers: []string{extensionNodeObserver},
 		Receivers: map[string]receiverTemplate{"kubeletstats": {
-			Rule: `type == "k8s.node"`,
-			Config: kubeletStatsReceive{
-				AuthType:           authServiceAccount,
-				CollectionInterval: "30s",
-				Endpoint:           "`endpoint`:`kubelet_endpoint_port`", // 反引号里的由 receiver_creator 换成那台节点的
-				InsecureSkipVerify: true,
-				MetricGroups:       []string{"container", "pod"},
-			},
+			Rule:   `type == "k8s.node"`,
+			Config: kubeletStats("`endpoint`:`kubelet_endpoint_port`"), // 反引号里的由 receiver_creator 换成那台节点的
 		}},
 	}
 }

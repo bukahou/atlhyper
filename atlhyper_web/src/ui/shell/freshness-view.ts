@@ -21,11 +21,14 @@ export function headlineView(isError: boolean, data: FreshnessResponse | null | 
       return { kind: "clock_ahead", warn: true };
     case "live":
     case "stale":
-      return head.at ? { kind: head.status, at: head.at, warn: head.status === "stale" || data.clockBehindSeconds !== null } : { kind: "unknown", warn: true };
+      return head.at ? { kind: head.status, at: head.at, warn: head.status === "stale" || data.clockBehindSeconds !== null || losingData(data) } : { kind: "unknown", warn: true };
     default:
       return { kind: "unknown", warn: false };
   }
 }
+
+/** 刚丢过数据、或写库跟不上（后端判） */
+const losingData = (data: FreshnessResponse) => !!data.intake && (data.intake.recent || data.intake.queueFilling);
 
 /**
  * 弹层里一个信号那一行怎么说：没有装遥测的写没有装、不标黄；请求失败时（哪怕还留着上一次的结果）一律「未知」、黄点、不带安静 / 断流的附注，

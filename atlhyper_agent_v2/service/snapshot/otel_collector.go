@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/config"
+	chquery "AtlHyper/atlhyper_agent_v2/repository/ch/query"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
@@ -169,6 +170,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		snapshot.RuntimeNow = cached.RuntimeNow
 		snapshot.VolumesNow = cached.VolumesNow
 		snapshot.PacketDrops = cached.PacketDrops
+		snapshot.Intake = cached.Intake
 		snapshot.APMTopology = cached.APMTopology
 		snapshot.SLOSummary = cached.SLOSummary
 		snapshot.SLOIngress = cached.SLOIngress
@@ -330,6 +332,8 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 	if s.serviceWorkloads != nil {
 		snapshot.ServiceWorkloads = s.serviceWorkloads.observe(rootCtx, now, snapshot.APMServices)
 	}
+	// 查到了、一台都没有（nil 是没查到）
+	snapshot.NodeMetricsOverdue = snapshot.MetricsNodes != nil && len(snapshot.MetricsNodes) == 0 && chquery.NodeMetricsDue(s.nodeAgentsSince, now)
 	if hasError {
 		// 新鲜度必须反映本轮实测 —— 否则页面拿着旧数据却显示「数据正常」，自相矛盾。
 		log.Warn("OTel 概览查询有失败，相关信号已沿用上一份",

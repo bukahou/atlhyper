@@ -131,13 +131,13 @@ func New() (*Agent, error) {
 			logQueryRepo = chquery.NewLogQueryRepository(chClient)
 			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
 			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, repos.node)
-			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)))
+			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgentsSince(time.Now())))
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient)
 			runtimeRepo := chquery.NewRuntimeQueryRepository(chClient)
 			conformance = snapshotsvc.NewConformanceChecker(chquery.NewConformanceRepository(chClient), nil)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithRuntimeNow(runtimeRepo),
 				snapshotsvc.WithServiceWorkloads(chquery.NewServiceWorkloadRepository(chClient)),
-				snapshotsvc.WithConformance(conformance))
+				snapshotsvc.WithConformance(conformance), snapshotsvc.WithTelemetryIntake(chquery.NewCollectorIntakeRepository(chClient)))
 			commandOpts = append(commandOpts,
 				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
 				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithHourStatsQuery(chquery.NewHourStatsRepository(chClient)),
@@ -226,7 +226,7 @@ func New() (*Agent, error) {
 	return &Agent{
 		scheduler:     sched,
 		chClient:      chClient,
-		contractWith:  chquery.ContractObjects{Nodes: repos.node, Pods: repos.pod, Volumes: repos.pv},
+		contractWith:  chquery.ContractObjects{Nodes: repos.node, Pods: repos.pod, Volumes: repos.pv, NodeAgentsSince: cfg.ClickHouse.NodeAgentsSince(time.Now())},
 		probeExport:   cfg.Probe.OTLPEndpoint != "",
 		contractDelay: cfg.ClickHouse.ContractCheckDelay,
 		conformance:   conformance,

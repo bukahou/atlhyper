@@ -193,6 +193,17 @@ func TestInfraInsight_NoNodeReadings(t *testing.T) {
 	if got.Tone != model.ToneUnknown || got.Headline.Code != CodeInfraNoReadings || len(got.Detail) != 0 {
 		t.Errorf("没有读数：%+v", got)
 	}
+	// 各台节点上装了 Agent 却一次都没送到：换一句，说多半是送不到
+	overdue := none(&two, &one)
+	overdue.summary.NodeMetricsOverdue = true
+	if got = infraInsight(overdue); len(got.Detail) != 1 || got.Detail[0].Code != CodeInfraAgentsUnheard {
+		t.Errorf("有一台没就绪，Agent 也没送到：%+v", got)
+	}
+	overdue = none(&two, &two)
+	overdue.summary.NodeMetricsOverdue = true
+	if got = infraInsight(overdue); got.Headline.Code != CodeInfraAgentsUnheard || len(got.Detail) != 0 {
+		t.Errorf("Agent 没送到：%+v", got)
+	}
 	if got = infraInsight(none(nil, nil)); got.Headline.Code != CodeInfraNoReadings {
 		t.Errorf("有几台都不知道：%+v", got)
 	}

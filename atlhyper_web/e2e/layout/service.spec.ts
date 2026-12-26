@@ -2,7 +2,7 @@
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { changes, single } from "../data/changes";
-import { checkoutDetail, checkoutReleases } from "../data/services";
+import { checkoutDetail, checkoutReleases, usageSeries } from "../data/services";
 import { ago, DAY, HOUR } from "../data/time";
 import { expect, test } from "../support/test";
 import { contentHeights, expectOnFirstScreen, tops } from "./support";
@@ -113,6 +113,20 @@ test("最慢的请求：选 7 天、时间带日期时，最右边的成功 / �
   const card = (await p.locator(".card", { has: table }).boundingBox())!;
   const last = (await table.getByRole("link").first().locator(":scope > span").last().boundingBox())!;
   expect(card.x + card.width - last.x - last.width, "右边留着卡片的边距").toBeGreaterThan(8);
+});
+
+test("Pod CPU 图下面写着哪个容器被限流、占多少、哪个 Pod 最多；没被限的不占一行", async ({ page: p, app, backend, t }) => {
+  await app.open(page);
+  const texts = t.ui.podSeries;
+  const card = p.locator(".card", { hasText: texts.cpu }).first();
+  await expect(card.locator(".t-warn")).toHaveText(`${fill(texts.throttleHigh, { name: "app", pct: 26.4 })}${fill(texts.throttleWorst, { pod: "checkout-7d9f8b6c5-x2k4j", pct: 41.2 })}`);
+  await expect(card).not.toContainText("envoy");
+
+  // 旧版 Station 不带这一项：图照旧，一个字都不多写
+  backend.on("GET /api/v2/observe/metrics/workloads/{namespace}/{kind}/{name}/series", ({ query }) => ({ ...usageSeries(query.get("metric") ?? ""), throttling: null }));
+  await app.open(page);
+  await expect(card.locator("svg").first()).toBeVisible();
+  await expect(card.locator("p.sm")).toHaveCount(0);
 });
 
 test("配置页签：sidecar 的镜像与资源列出来、标明是 sidecar", async ({ page: p, app, t }) => {

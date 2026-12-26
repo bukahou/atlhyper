@@ -44,7 +44,7 @@ func generated[P collectorconfig.Params](t *testing.T, ms manifests, component s
 	t.Helper()
 	known := map[string]bool{}
 	for _, entry := range os.Environ() {
-		if key, _, _ := strings.Cut(entry, "="); strings.HasPrefix(key, "AGENT_") || strings.HasPrefix(key, "STATION_") || strings.HasPrefix(key, "POD_") || key == "NODE_NAME" {
+		if key, _, _ := strings.Cut(entry, "="); strings.HasPrefix(key, "AGENT_") || strings.HasPrefix(key, "STATION_") || strings.HasPrefix(key, "POD_") || key == "NODE_NAME" || key == "NODE_IP" {
 			known[key] = true
 		}
 	}
@@ -94,9 +94,9 @@ func TestCollector_PipelinesUseDeclaredComponents(t *testing.T) {
 				if p.Processors[0] != "memory_limiter" {
 					t.Errorf("流水线 %s 的 memory_limiter 要排第一", pipeline)
 				}
-				// 按连接认 Pod 的要在攒批之前：攒完批连接就没有了
-				if at, batch := slices.Index(p.Processors, "k8sattributes"), slices.IndexFunc(p.Processors, func(s string) bool { return strings.HasPrefix(s, "batch") }); at > batch {
-					t.Errorf("流水线 %s 的 k8sattributes 要在 batch 之前", pipeline)
+				// 攒批在写库的那一步做：batch 处理器之后没有连接、认不出是哪个 Pod 发来的，写不进去也不会告诉发送方
+				if slices.ContainsFunc(p.Processors, func(s string) bool { return strings.HasPrefix(s, "batch") }) {
+					t.Errorf("流水线 %s 不该有 batch 处理器", pipeline)
 				}
 			}
 			for section, declared := range map[string]map[string]component{"receivers": c.Receivers, "processors": c.Processors, "exporters": c.Exporters, "extensions": c.Extensions} {
@@ -128,20 +128,15 @@ func TestCollector_SettingsReachTheConfig(t *testing.T) {
 
 	job, _, _ := query.PacketDropScrape()
 	for name, tc := range map[string]struct {
-		set                     []string
-		kubelet, ingress, drops bool
+		set            []string
+		ingress, drops bool
 	}{
-		"默认": {nil, true, false, false},
-		"都开": {[]string{"station.collector.scrape.ciliumEnvoy=true", "station.collector.scrape.ciliumDrops=true"}, true, true, true},
-		"都关": {[]string{"station.collector.scrape.kubelet=false"}, false, false, false},
+		"默认": {nil, false, false},
+		"都开": {[]string{"station.collector.scrape.ciliumEnvoy=true", "station.collector.scrape.ciliumDrops=true"}, true, true},
 	} {
 		c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t), set: tc.set}))
-		_, kubelet := c.Service.Pipelines["metrics/kubeletstats"]
-		if _, volumes := c.Service.Pipelines["metrics/kubelet_volumes"]; volumes != tc.kubelet {
-			t.Errorf("%s：存储卷的用量收了 = %v", name, volumes)
-		}
-		if ingress, drops := c.scrapeJob("cilium-envoy") != nil, c.scrapeJob(job) != nil; kubelet != tc.kubelet || ingress != tc.ingress || drops != tc.drops {
-			t.Errorf("%s：抓 kubelet、入口、丢包 = %v %v %v，want %v %v %v", name, kubelet, ingress, drops, tc.kubelet, tc.ingress, tc.drops)
+		if ingress, drops := c.scrapeJob("cilium-envoy") != nil, c.scrapeJob(job) != nil; ingress != tc.ingress || drops != tc.drops {
+			t.Errorf("%s：抓入口、丢包 = %v %v，want %v %v", name, ingress, drops, tc.ingress, tc.drops)
 		}
 	}
 }
@@ -193,22 +188,6 @@ func TestCollector_PasswordStaysInSecret(t *testing.T) {
 }
 
 var quoted = regexp.MustCompile(`metric\.name != "([^"]+)"`)
-
-// kubelet 指标：留下的正好是 Agent 查的
-func TestCollector_KubeletMetricsMatchAgent(t *testing.T) {
-	c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t)}))
-	conditions := c.Processors["filter/kubeletstats"]["metric_conditions"].([]any)
-	var kept []string
-	for _, m := range quoted.FindAllStringSubmatch(conditions[0].(string), -1) {
-		kept = append(kept, m[1])
-	}
-	want := slices.Clone(query.KubeletStatsMetrics)
-	slices.Sort(kept)
-	slices.Sort(want)
-	if !slices.Equal(kept, want) {
-		t.Errorf("留下的是 %v，Agent 查的是 %v", kept, want)
-	}
-}
 
 // 入口指标：归一化之后的名字正是 Agent 查的（从 Agent 的源码里取，那边是包内常量）
 func TestCollector_IngressNamesMatchAgent(t *testing.T) {

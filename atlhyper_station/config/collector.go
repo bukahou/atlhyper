@@ -22,7 +22,7 @@ type collectorEnv struct {
 	Retention      time.Duration `env:"STATION_DATA_RETENTION,required,notEmpty"`             // 链路、日志、指标留多久，如 168h
 	MemoryLimitMiB int           `env:"STATION_COLLECTOR_MEMORY_LIMIT_MIB,required,notEmpty"` // 采集器自己限的内存，比容器的上限低
 	MemorySpikeMiB int           `env:"STATION_COLLECTOR_MEMORY_SPIKE_MIB,required,notEmpty"` // 给突增留的余量
-	QueueSize      int           `env:"STATION_COLLECTOR_QUEUE_SIZE,required,notEmpty"`       // 等着写进 ClickHouse 的最多排多少批
+	QueueSize      int           `env:"STATION_COLLECTOR_QUEUE_SIZE,required,notEmpty"`       // 等着写进 ClickHouse 的最多排多少批（一批 512 条，指标 2048 个点），满了就挡住发送方
 	QueueConsumers int           `env:"STATION_COLLECTOR_QUEUE_CONSUMERS,required,notEmpty"`  // 同时写的有几路
 
 	// ClickHouse 要登录时写账号；密码由采集器自己从环境变量 CLICKHOUSE_PASSWORD 读，生成配置时用不到

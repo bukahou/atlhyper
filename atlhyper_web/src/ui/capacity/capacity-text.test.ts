@@ -53,9 +53,9 @@ describe("容量的显示格式", () => {
   it("量与量条", () => {
     expect(amountText("cpu", 0.45, s)).toBe("0.45 核");
     expect(amountText("memory", 448 * 1024 ** 2, s)).toBe("448 MiB");
-    const bar = resourceBar({ request: 512, limit: 1024, p95: 256, max: 300, verdict: "over" });
+    const bar = resourceBar({ request: 512, limit: 1024, p95: 256, max: 300, verdict: "over", throttledPct: null });
     expect(bar).toEqual({ usePct: 25, reqPct: 50, tone: "" });
-    expect(resourceBar({ request: null, limit: null, p95: 100, max: 100, verdict: "no_request" }).reqPct).toBeNull();
-    expect(resourceBar({ request: 500, limit: 512, p95: 498, max: 510, verdict: "tight" }).tone).toBe("crit");
+    expect(resourceBar({ request: null, limit: null, p95: 100, max: 100, verdict: "no_request", throttledPct: null }).reqPct).toBeNull();
+    expect(resourceBar({ request: 500, limit: 512, p95: 498, max: 510, verdict: "tight", throttledPct: null }).tone).toBe("crit");
   });
 });

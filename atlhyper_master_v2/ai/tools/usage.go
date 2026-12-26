@@ -37,7 +37,7 @@ var usageKinds = map[string]string{"Pod": "pod", "Deployment": "deployment", "St
 // usageDescription query_cluster 说明里看用量的那几句
 var usageDescription = fmt.Sprintf("看 CPU、内存用了多少用 usage（kind 为 Pod、Deployment、StatefulSet、DaemonSet；since 或 start / end 给时间，不填为最近 1 小时，最长 %s）："+
 	"上限、申请、最高的一刻、现在与平均各占上限的百分之几，加一条压成最多 %d 个点的曲线（工作负载是各 Pod 的平均与最高的那个）；每格是平均，时间越长越平，找尖峰把时间缩到出事的那一阵。"+
-	"限流没有采集，结果里会写明，⛔ 不当成没有限流。", spanText(maxUsageSpan), maxUsagePoints)
+	"throttling 是各容器被限流（CPU 用完了上限那一份、停下来等）的时间段占百分之几、最厉害的是哪个 Pod；collected 为 false 是没有数，⛔ 不当成没有被限。", spanText(maxUsageSpan), maxUsagePoints)
 
 type usagePoint struct {
 	At  string  `json:"at"`
@@ -62,10 +62,6 @@ type usageCurve struct {
 	Points  []usagePoint `json:"points,omitempty"`
 	Note    string       `json:"note,omitempty"`
 }
-
-// throttlingNotCollected 限流没有任何一处采集：写明，⛔ 不让人当成没有限流
-var throttlingNotCollected = map[string]any{"collected": false,
-	"note": "容器被限流的次数没有采集，不能说没有被限流。用量是约 30 秒一次的平均：贴着上限时多半被限过，远低于上限也排除不了短时间用满被限"}
 
 // usageUnits 页面的单位 → 给模型的单位与除数（数是同一份，只换写法）
 var usageUnits = map[string]struct {
@@ -100,7 +96,7 @@ func queryUsage(ctx context.Context, d Deps, clusterID string, p queryClusterPar
 		return d.Pods.WorkloadSeries(ctx, clusterID, p.Namespace, kind, p.Name, metric, w)
 	}
 	out := map[string]any{"kind": p.Kind, "namespace": p.Namespace, "name": p.Name,
-		"from": from.Format(time.RFC3339), "to": to.Format(time.RFC3339), "throttling": throttlingNotCollected}
+		"from": from.Format(time.RFC3339), "to": to.Format(time.RFC3339), "throttling": usageThrottling{Note: throttlingNotFound}}
 	var failed []error
 	for _, metric := range []string{metrics.PodMetricCPU, metrics.PodMetricMemory} {
 		view, err := read(metric)
@@ -113,6 +109,9 @@ func queryUsage(ctx context.Context, d Deps, clusterID string, p queryClusterPar
 			continue
 		}
 		out[metric] = usageCurveOf(view)
+		if metric == metrics.PodMetricCPU {
+			out["throttling"] = throttlingOf(view.Throttling)
+		}
 	}
 	if len(failed) == 2 {
 		return "", errors.Join(failed...)

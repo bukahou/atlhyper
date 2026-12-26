@@ -41,6 +41,22 @@ func TestRender_AgentWithLogsMatchesSample(t *testing.T) {
 	}
 }
 
+// 内存上限是按整个进程算的，两条管道共用一个的话，日志把内存顶上去时节点指标也被拒收，而抓取不会重试。
+// 所以日志先停：它拒收时节点指标还有三分之一的余地；日志停在文件里等，不会少
+func TestContainerLogs_StopBeforeNodeMetrics(t *testing.T) {
+	c := logParams().layout()
+	refusesAt := func(pipelineID string) int {
+		limiter, ok := c.Processors[c.Service.Pipelines[pipelineID].Processors[0]].(memoryLimiter)
+		if !ok {
+			t.Fatalf("%s 要先过内存上限：%v", pipelineID, c.Service.Pipelines[pipelineID].Processors)
+		}
+		return limiter.LimitMiB - limiter.SpikeLimitMiB
+	}
+	if logs, metrics := refusesAt("logs"), refusesAt("metrics"); logs > metrics*2/3 || logs < metrics/2 {
+		t.Errorf("日志到 %d MiB 停，节点指标到 %d MiB 停", logs, metrics)
+	}
+}
+
 // logsOnlyParams 只收日志，没有 node-exporter 可抓
 func logsOnlyParams() AgentParams {
 	p := logParams()
@@ -56,6 +72,9 @@ func TestRender_AgentLogsOnly(t *testing.T) {
 	}
 	want := overlay(agentSample(t), parseTree(t, added))
 	delete(at(t, want, "receivers"), "prometheus")
+	processors := at(t, want, "processors")
+	processors["memory_limiter/logs"] = processors["memory_limiter"] // 不用给别的让地方
+	delete(processors, "memory_limiter")
 	delete(at(t, want, "processors"), "resource/pod")
 	delete(at(t, want, "exporters"), "otlp_http")
 	delete(at(t, want, "service", "pipelines"), "metrics")

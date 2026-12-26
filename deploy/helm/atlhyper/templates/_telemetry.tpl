@@ -22,9 +22,14 @@
 {{- if or .Values.agent.nodeExporter.enabled .Values.agent.nodeExporter.existingAddress }}true{{ end -}}
 {{- end }}
 
-{{/* 装不装 Agent：没有 node-exporter 可抓、也不收容器日志时，它没有事做 */}}
+{{/* 装不装 Agent：没有 node-exporter 可抓、不采 kubelet、也不收容器日志时，它没有事做 */}}
 {{- define "atlhyper.hasAgent" -}}
-{{- if and .Values.telemetry.enabled (or (include "atlhyper.hasNodeExporter" .) .Values.agent.containerLogs.namespaces) }}true{{ end -}}
+{{- if and .Values.telemetry.enabled (or (include "atlhyper.hasNodeExporter" .) .Values.agent.kubelet.enabled .Values.agent.containerLogs.namespaces) }}true{{ end -}}
+{{- end }}
+
+{{/* Agent 采不采本机的 kubelet：采的话它有一个自己的账号 */}}
+{{- define "atlhyper.agentReadsKubelet" -}}
+{{- if and .Values.telemetry.enabled .Values.agent.kubelet.enabled }}true{{ end -}}
 {{- end }}
 
 {{/*

@@ -3,6 +3,8 @@
 ---
 # 与 full 相同：NetworkPolicy/atlhyper-station
 ---
+# 与 full 相同：ServiceAccount/atlhyper-agent
+---
 # 与 full 相同：ServiceAccount/atlhyper-station
 ---
 # 与 full 相同：Secret/atlhyper-secrets
@@ -13,7 +15,11 @@
 ---
 # 与 full 相同：PersistentVolumeClaim/atlhyper-station-data
 ---
+# 与 full 相同：ClusterRole/observability-atlhyper-agent
+---
 # 与 full 相同：ClusterRole/observability-atlhyper-station
+---
+# 与 full 相同：ClusterRoleBinding/observability-atlhyper-agent
 ---
 # 与 full 相同：ClusterRoleBinding/observability-atlhyper-station
 ---
@@ -27,9 +33,10 @@
 # 每台节点一个，只采这台机器才有的数据，推给 Station：
 #
 #   node-exporter <──抓── collector ──OTLP/HTTP──> Station
+#   本机的 kubelet <──抓────┘
 #   容器的标准输出 <──读────┘
 #
-# 没有集群权限：不挂账号凭据，节点名与 Pod 名由 K8s 填进环境变量
+# 令牌只给 collector，只能读 kubelet 的用量（见 rbac.yaml），只连自己这台节点的。节点名与 Pod 名由 K8s 填进环境变量
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -54,6 +61,7 @@ spec:
         app.kubernetes.io/instance: atlhyper
         app.kubernetes.io/component: agent
     spec:
+      serviceAccountName: atlhyper-agent
       automountServiceAccountToken: false
       
       # 每台节点都要有，控制面也在内
@@ -86,6 +94,10 @@ spec:
               valueFrom: { fieldRef: { fieldPath: metadata.name } }
             - name: POD_UID
               valueFrom: { fieldRef: { fieldPath: metadata.uid } }
+            - name: NODE_IP # existingAddress 里可以写 $(NODE_IP)，由 K8s 换掉；要排在用它的前面
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+            - name: AGENT_KUBELET_PORT
+              value: "10250"
             - name: AGENT_NODE_EXPORTER_ADDRESS
               value: 127.0.0.1:19100
             - name: AGENT_NODE_EXPORTER_CONTAINER
@@ -100,7 +112,7 @@ spec:
               value: 127.0.0.1:19888
             - name: AGENT_STATION_URL
               value: http://atlhyper-otel-collector.observability.svc:4318
-            # Station 收不了时最多攒这么久，在内存里：一次抓取约 0.5 MiB，15 分钟约 30 MiB
+            # Station 收不了时节点指标与 kubelet 的用量最多攒这么久，在内存里：节点指标一次约 0.5 MiB，15 分钟约 30 MiB，kubelet 的只有几 MiB
             - name: AGENT_BUFFER
               value: 15m
             - name: AGENT_COLLECTOR_MEMORY_LIMIT_MIB
@@ -178,6 +190,7 @@ spec:
               valueFrom: { resourceFieldRef: { resource: limits.cpu } }
           volumeMounts:
             - { name: collector-config, mountPath: /conf, readOnly: true }
+            - { name: kubelet-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
             - { name: pod-logs, mountPath: /var/log/pods, readOnly: true }
             - { name: log-positions, mountPath: /var/lib/atlhyper-agent }
           # 要写 host：不写时 kubelet 去连节点的地址，而它只听本机。Station 停着时它照样算好的，不会跟着反复重启
@@ -198,6 +211,12 @@ spec:
       volumes:
         - name: collector-config
           emptyDir: {}
+        # 自动挂载会给每个容器都挂一份，所以关掉，这里只写采集器要的：令牌与集群的 CA
+        - name: kubelet-token
+          projected:
+            sources:
+              - serviceAccountToken: { path: token, expirationSeconds: 3607 }
+              - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
         - { name: proc, hostPath: { path: /proc } }
         - { name: sys, hostPath: { path: /sys } }
         - { name: root, hostPath: { path: / } }

@@ -93,8 +93,6 @@ station:
     # The contrib distribution: the ClickHouse exporter is not in the core one. Also used by the Agent.
     image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
     scrape:
-      # CPU and memory of Pods and containers, volume usage.
-      kubelet: true
       # Ingress metrics for SLO, from the Envoy of the Cilium Gateway API. Other gateways are not supported yet: the SLO page then has no ingress data.
       ciliumEnvoy: false
       # Packets dropped on each node and why, from Cilium's Hubble (its "drop" metric must be on). Shown with node and ingress incidents.
@@ -127,7 +125,7 @@ station:
       requests: { cpu: 500m, memory: 2Gi }
       limits: { cpu: "6", memory: 8Gi }
 
-# The Agent: one Pod per node, sends what only that node knows (CPU, memory, disks, network) to the Station. It has no access to the Kubernetes API.
+# The Agent: one Pod per node, sends what only that node knows (CPU, memory, disks, network, the usage of its Pods) to the Station.
 # It uses the ports 19100, 19133 and 19888 of the node's loopback address: they cannot be reached from outside the node.
 agent:
   nodeExporter:
@@ -140,6 +138,11 @@ agent:
     resources:
       requests: { cpu: 50m, memory: 32Mi }
       limits: { cpu: 200m, memory: 128Mi }
+  kubelet:
+    # CPU and memory of Pods and containers, volume usage: each Agent reads them from the kubelet of its own node. For this it has an account
+    # that can only get nodes/stats and nodes/metrics. false: no account, and no such data.
+    enabled: true
+    port: 10250
   # Collects what containers write to standard output and standard error, for the namespaces listed here, e.g. [shop, billing]. Empty: nothing.
   # Leave out namespaces whose applications already send their logs with OpenTelemetry: every line would be stored twice.
   # The namespace AtlHyper is installed in cannot be listed. Reading these logs needs Operator access, the same as the logs of a Pod.
@@ -147,7 +150,7 @@ agent:
   # has been read is remembered on the node under /var/lib/atlhyper-agent.
   containerLogs:
     namespaces: []
-  # Keeps up to 15 minutes of node metrics in memory while the Station cannot be reached. Its own limits (memory_limiter, GOMEMLIMIT) follow the limit here.
+  # Keeps up to 15 minutes of the metrics of the node and its Pods in memory while the Station cannot be reached or does not take them in. Its own limits (memory_limiter, GOMEMLIMIT) follow the limit here.
   collector:
     resources:
       requests: { cpu: 20m, memory: 96Mi }

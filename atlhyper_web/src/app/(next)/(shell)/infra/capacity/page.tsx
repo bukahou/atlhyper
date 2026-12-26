@@ -100,7 +100,7 @@ export default function CapacityPage() {
       </Card>
       {params && (
         <p className="c12 xs mut2">
-          {fill(s.note, { usage: params.usageWindowDays, history: params.historyDays, days: list?.dataDays ?? 0, min: params.minDays, jumpPct: params.jumpMinPct, jumpFactor: params.jumpFactor })}
+          {fill(s.note, { usage: params.usageWindowDays, history: params.historyDays, days: list?.dataDays ?? 0, min: params.minDays, jumpPct: params.jumpMinPct, jumpFactor: params.jumpFactor, throttledPct: params.throttledPct, throttledMinutes: params.throttledMinutes })}
           {list?.computedAt && ` ${fill(s.computedAt, { time: shortDateTime(list.computedAt, now) })}`}
         </p>
       )}

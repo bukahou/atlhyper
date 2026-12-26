@@ -6,12 +6,12 @@ import (
 	"time"
 )
 
-// layout 节点指标与容器日志各一条管道，给了哪样就有哪样，至少有一样；集群名由 Station 统一写
+// layout 节点指标、kubelet 的用量、容器日志各有各的管道，给了哪样就有哪样，至少有一样；集群名由 Station 统一写
 func (p AgentParams) layout() config {
 	metricsHost, metricsPort := splitAddress(p.MetricsAddress)
 	c := config{
 		Receivers:  components{},
-		Processors: components{processorMemory: limitMemory(p.Memory)},
+		Processors: components{},
 		Exporters:  components{},
 		Extensions: components{extensionHealth: listen{p.HealthAddress}},
 		Service: service{
@@ -20,10 +20,23 @@ func (p AgentParams) layout() config {
 			Telemetry:  exposeSelf(metricsHost, metricsPort),
 		},
 	}
+	var scrapes int // Station 收不了的这段时间里一共抓几次，每次是一批
 	if p.NodeExporter.Address != "" {
 		addNodeMetrics(&c, p)
+		scrapes += scrapesWithin(p.Buffer, nodeScrapeInterval)
+	}
+	if p.Kubelet.Address != "" {
+		addOwnKubelet(&c, p)
+		scrapes += kubeletScrapes(p.Buffer)
+	}
+	logMemory := p.Memory
+	if scrapes > 0 {
+		c.Processors[processorMemory] = limitMemory(p.Memory)
+		c.Exporters[exporterStation] = sendToStation(p.StationURL, scrapes)
+		logMemory = logMemory.twoThirds()
 	}
 	if len(p.Logs.Namespaces) > 0 {
+		c.Processors[processorMemoryLogs] = limitMemory(logMemory)
 		addContainerLogs(&c, p)
 	}
 	return c
@@ -33,7 +46,6 @@ func (p AgentParams) layout() config {
 func addNodeMetrics(c *config, p AgentParams) {
 	c.Receivers[receiverPrometheus] = scrape(nodeExporterScrape(p.NodeExporter.Address, p.NodeName))
 	c.Processors[processorOwnPod] = stampOwnPod(p)
-	c.Exporters[exporterStation] = sendToStation(p.StationURL, p.Buffer)
 	c.Service.Pipelines["metrics"] = pipeline{
 		Receivers:  []string{receiverPrometheus},
 		Processors: []string{processorMemory, processorOwnPod},
@@ -77,18 +89,18 @@ type otlpHTTPExporter struct {
 	Queue    any         `json:"sending_queue"` // sendingQueue 或 noQueue
 }
 
-// sendToStation 节点指标用 OTLP/HTTP 推给 Station。
+// sendToStation 节点指标与 kubelet 的用量用 OTLP/HTTP 推给 Station；batches 是最多排多少批。
 //
 //   - 不用 gRPC：它断线后自己决定多久再连，最长隔两分钟，采集器没有开放这个设置，Station 回来之后要多等这么久才接得上；
 //     HTTP 每次重试都重新连，隔多久由这里定。
 //   - 一直重试、不按时间放弃（max_elapsed_time 为 0）：攒多少由队列的长度管，排满之后新抓到的丢掉。
 //   - 一路一路地送：接上之后几十批几秒就送完，先后也不乱。
-func sendToStation(stationURL string, buffer time.Duration) otlpHTTPExporter {
+func sendToStation(stationURL string, batches int) otlpHTTPExporter {
 	return otlpHTTPExporter{
 		Endpoint: literal(stationURL),
 		Timeout:  "10s",
 		Retry:    retryForever(),
-		Queue:    sendingQueue{Size: scrapesWithin(buffer), Consumers: 1},
+		Queue:    sendingQueue{Size: batches, Consumers: 1},
 	}
 }
 
@@ -98,6 +110,6 @@ func retryForever() retryPolicy {
 }
 
 // scrapesWithin 这么长的时间里抓几次，不足一次的按一次算
-func scrapesWithin(d time.Duration) int {
-	return int((d + nodeScrapeInterval - 1) / nodeScrapeInterval)
+func scrapesWithin(d, interval time.Duration) int {
+	return int((d + interval - 1) / interval)
 }

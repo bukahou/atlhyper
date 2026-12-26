@@ -10424,11 +10424,59 @@ components:
       - platform.drops.partial
       - platform.drops.no_data
       description: 每个代码一个句子模板；platform.unknown.* 哪一行都可能用
+    TelemetryIntake:
+      type: object
+      additionalProperties: false
+      description: 最近一天里有没有收不下、写不进库的数据，由 Station 的采集器自己报。库写不进去的那段时间里它也进不来，恢复之后才补上
+      required: [lost, refused, queuePct, queueFilling, recent]
+      properties:
+        lost:
+          type: array
+          description: 收下了、一直没能写进库、最后丢掉的
+          items:
+            $ref: '#/components/schemas/IntakeLoss'
+        refused:
+          type: array
+          description: 没收下、退回发送方的，重发一次就再数一次。节点指标与容器日志会补上，应用发来的可能少一部分
+          items:
+            $ref: '#/components/schemas/IntakeLoss'
+        queuePct:
+          type: number
+          nullable: true
+          description: 等着写进库的占队列的百分之几，几条队列里取最满的；没有最近的读数时为 null
+        queueFilling:
+          type: boolean
+          description: 排到一半以上，写库跟不上；满了之后就不再收
+        recent:
+          type: boolean
+          description: 最近一小时里丢过、或没收下过
+    IntakeLoss:
+      type: object
+      additionalProperties: false
+      required: [signal, items, firstAt, lastAt]
+      properties:
+        signal:
+          type: string
+          enum: [traces, logs, metrics]
+        items:
+          type: integer
+          format: int64
+        firstAt:
+          type: string
+          format: date-time
+        lastAt:
+          type: string
+          format: date-time
     FreshnessResponse:
       type: object
       additionalProperties: false
-      required: [signals, collectorHealthy, headline, earliestAt, earliestReason, clockBehindSeconds]
+      required: [signals, collectorHealthy, headline, earliestAt, earliestReason, clockBehindSeconds, intake]
       properties:
+        intake:
+          allOf:
+            - $ref: '#/components/schemas/TelemetryIntake'
+          nullable: true
+          description: 最近一天里有没有丢过数据；null 表示采集器没有报（没装遥测、旧版 Station）
         clockBehindSeconds:
           type: integer
           format: int64
@@ -14363,7 +14411,11 @@ components:
       - requested
       - pods
       - namespaces
+      - nodeMetricsOverdue
       properties:
+        nodeMetricsOverdue:
+          description: 各台节点上装了 Agent、该送到了，却一台节点的读数都没有：多半是它们连不到 Station。没有装、旧版 Station 为 false
+          type: boolean
         totalNodes:
           description: 有几台节点；不知道时为 null（与 0 台分开）
           type: integer
@@ -16946,7 +16998,7 @@ components:
       type: object
       additionalProperties: false
       description: 容量的参数（后端定，页面上的说明按它写）
-      required: [historyDays, minDays, horizonDays, warnDays, critDays, alertPct, diskFullPct, usageWindowDays, minUsageHours, overRatio, tightRatio, suggestFactor, limitFactor, memStepBytes, cpuStepCores, jumpMinPct, jumpFactor]
+      required: [historyDays, minDays, horizonDays, warnDays, critDays, alertPct, diskFullPct, usageWindowDays, minUsageHours, overRatio, tightRatio, suggestFactor, limitFactor, memStepBytes, cpuStepCores, jumpMinPct, jumpFactor, throttledPct, throttledMinutes, throttledLimitFactor]
       properties:
         historyDays:
           type: integer
@@ -16986,6 +17038,14 @@ components:
         jumpFactor:
           type: number
           description: 且是平常每天变化（中位数）的这么多倍以上；连着两天往同一个方向大涨大降算持续的涨跌，不算跳变
+        throttledPct:
+          type: number
+          description: 最近一天里 CPU 被限流的时间段占到这么多（%），且合起来有 throttledMinutes 分钟：上限偏低
+        throttledMinutes:
+          type: number
+        throttledLimitFactor:
+          type: number
+          description: 因为被限流建议的上限 = 现在的上限 × 它
     CapacitySubject:
       type: object
       additionalProperties: false
@@ -17230,7 +17290,7 @@ components:
       type: object
       additionalProperties: false
       description: 一项资源（CPU 单位是核，内存是字节；没有为 null）
-      required: [request, limit, p95, max, verdict]
+      required: [request, limit, p95, max, verdict, throttledPct]
       properties:
         request:
           type: number
@@ -17247,6 +17307,10 @@ components:
         verdict:
           type: string
           enum: [tight, under, over, fine, no_request, no_data]
+        throttledPct:
+          type: number
+          nullable: true
+          description: 只有 CPU 有：最近一天里被限流的时间段占百分之几，几个 Pod 取最厉害的；不经常被限、没设上限、没采到时为 null
     RightsizingContainer:
       type: object
       additionalProperties: false
@@ -17264,7 +17328,7 @@ components:
     RightsizingSuggestion:
       type: object
       additionalProperties: false
-      required: [code, container, resource, from, to, savings]
+      required: [code, container, resource, from, to, savings, throttledPct]
       properties:
         code:
           type: string
@@ -17282,6 +17346,10 @@ components:
         savings:
           type: number
           description: 申请调低时所有 Pod 合计省下多少；其余为 0
+        throttledPct:
+          type: number
+          nullable: true
+          description: 因为经常被限流才建议调高上限的：最近一天里被限的时间段占百分之几；别的理由为 null
     RightsizingItem:
       type: object
       additionalProperties: false
@@ -17431,7 +17499,7 @@ components:
     PodSeriesView:
       type: object
       additionalProperties: false
-      required: [metric, unit, limit, request, stepSeconds, points, freshness]
+      required: [metric, unit, limit, request, stepSeconds, points, freshness, throttling]
       properties:
         metric:
           $ref: '#/components/schemas/PodSeriesMetric'
@@ -17455,6 +17523,11 @@ components:
             $ref: '#/components/schemas/PodSeriesPoint'
         freshness:
           $ref: '#/components/schemas/PodSeriesFreshness'
+        throttling:
+          allOf:
+            - $ref: '#/components/schemas/PodThrottling'
+          nullable: true
+          description: 同一段时间里被限流的情况，只有 CPU 曲线有；null 表示不是 CPU 曲线，或 Station 是旧版、不带这一项
     PodSeriesPoint:
       type: object
       additionalProperties: false
@@ -17483,6 +17556,59 @@ components:
         pods:
           type: integer
           description: 这一格里有数据的 Pod 数
+    ThrottlingLevel:
+      type: string
+      enum: [none, some, high]
+      description: 被限得有多厉害，看被限得最多的那个 Pod：high 到了 25%，some 到了 1%，none 不到 1%
+    PodThrottling:
+      type: object
+      additionalProperties: false
+      description: 各容器被限流的情况。K8s 按 100 毫秒一段给 CPU，一段里用完了上限那一份就停到下一段，这一段算被限过
+      required: [status, level, containers]
+      properties:
+        status:
+          type: string
+          enum: [measured, no_limit, no_data, failed]
+          description: measured 有数；no_limit 都没有设 CPU 上限，不会被限；no_data 设了上限、这段时间没有采到，不能当成没有被限；failed 这一次没查到
+        level:
+          allOf:
+            - $ref: '#/components/schemas/ThrottlingLevel'
+          nullable: true
+          description: 各容器里最厉害的；不是 measured 时为 null
+        containers:
+          type: array
+          description: 有数的在前、被限得多的在前，后面是没有上限的与没有采到的
+          items:
+            $ref: '#/components/schemas/ContainerThrottling'
+    ContainerThrottling:
+      type: object
+      additionalProperties: false
+      required: [name, status, level, pct, worstPod, worstPct, stoppedSeconds]
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          enum: [measured, no_limit, no_data]
+        level:
+          allOf:
+            - $ref: '#/components/schemas/ThrottlingLevel'
+          nullable: true
+        pct:
+          type: number
+          nullable: true
+          description: 被限过的时间段占百分之几（容器闲着的不数），各 Pod 合起来算
+        worstPod:
+          type: string
+          nullable: true
+          description: 占得最多的那个 Pod
+        worstPct:
+          type: number
+          nullable: true
+        stoppedSeconds:
+          type: number
+          nullable: true
+          description: 一共停了多少秒，各 Pod、各线程加起来，可以比这段时间长
     PodSeriesFreshness:
       type: object
       additionalProperties: false
@@ -24766,6 +24892,7 @@ components:
       - infra.hardware_more
       - infra.nodes_no_reading
       - infra.no_readings
+      - infra.agents_unheard
       - node.memory_tight
       - node.pressure_from
       - node.disk
@@ -25297,6 +25424,9 @@ components:
           description: 这段时间里满足条件的总条数（可能多于能翻到的 maxRows）
         facets:
           $ref: '#/components/schemas/LogFacets'
+        facetsFailed:
+          type: boolean
+          description: 分布这一次没查到，facets 是空的，不能当成没有；查到了时不给
         window:
           type: object
           nullable: true

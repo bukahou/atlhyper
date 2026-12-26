@@ -167,7 +167,7 @@ spec:
               value: 127.0.0.1:19888
             - name: AGENT_STATION_URL
               value: http://atlhyper-otel-collector.observability.svc:4318
-            # Station 收不了时最多攒这么久，在内存里：一次抓取约 0.5 MiB，15 分钟约 30 MiB
+            # Station 收不了时节点指标与 kubelet 的用量最多攒这么久，在内存里：节点指标一次约 0.5 MiB，15 分钟约 30 MiB，kubelet 的只有几 MiB
             - name: AGENT_BUFFER
               value: 15m
             - name: AGENT_COLLECTOR_MEMORY_LIMIT_MIB
@@ -471,11 +471,12 @@ spec:
               value: "2150"
             - name: STATION_COLLECTOR_MEMORY_SPIKE_MIB
               value: "460"
-            # 写入一卡，进来的都排在这里，排满了就丢。1000 批在每秒一万多条链路时够缓半分钟
+            # 写入一卡，进来的都排在这里，排满了就让发送方等着、由它重发。1000 批在每秒一万多条链路时够缓半分钟
             - name: STATION_COLLECTOR_QUEUE_SIZE
               value: "1000"
             - name: STATION_COLLECTOR_QUEUE_CONSUMERS
               value: "20"
+            # Pod、容器与存储卷的用量由每台节点上的 Agent 采
             - name: STATION_SCRAPE_KUBELET
               value: "false"
             - name: STATION_SCRAPE_CILIUM_ENVOY
@@ -585,6 +586,9 @@ spec:
             # 隔这么久才第一次核对该采的采到了没有：每台节点上的 Agent 一台一台换，一启动就查会把还没送到的报成没有采
             - name: AGENT_CONTRACT_CHECK_DELAY
               value: 5m
+            # 各台节点上的 Agent 会送节点指标来：5 分钟还一次都没收到，就说是送不到，不当成没有装
+            - name: AGENT_NODE_AGENTS_INSTALLED
+              value: "true"
             # 外部探测的结果发给同一个 Pod 里的采集器
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://127.0.0.1:4317
@@ -679,4 +683,10 @@ spec:
         - name: atlhyper-web
           port: 3000
 ---
+# full 里有、这里没有：ServiceAccount/atlhyper-agent
+---
 # full 里有、这里没有：PersistentVolumeClaim/atlhyper-station-data
+---
+# full 里有、这里没有：ClusterRole/observability-atlhyper-agent
+---
+# full 里有、这里没有：ClusterRoleBinding/observability-atlhyper-agent

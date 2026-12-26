@@ -10,6 +10,7 @@ import (
 
 // containerResources 一个容器的申请量与上限（K8s 原样的写法，如 "500m"、"512Mi"）
 type containerResources struct {
+	name             string
 	requests, limits map[string]string
 }
 
@@ -39,7 +40,7 @@ func totals(cs []containerResources, metric string) (request, limit *float64) {
 func podContainers(p *cluster.Pod) []containerResources {
 	out := make([]containerResources, 0, len(p.Containers))
 	for _, c := range p.Containers {
-		out = append(out, containerResources{c.Requests, c.Limits})
+		out = append(out, containerResources{c.Name, c.Requests, c.Limits})
 	}
 	return out
 }
@@ -47,7 +48,7 @@ func podContainers(p *cluster.Pod) []containerResources {
 func templateContainers(t *cluster.PodTemplate) []containerResources {
 	out := make([]containerResources, 0, len(t.Containers)+len(t.Sidecars))
 	for _, c := range t.LongRunning() { // 用量是整个 Pod 的合计，含 sidecar
-		out = append(out, containerResources{c.Requests, c.Limits})
+		out = append(out, containerResources{c.Name, c.Requests, c.Limits})
 	}
 	return out
 }

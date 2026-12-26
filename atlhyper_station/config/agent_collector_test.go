@@ -84,6 +84,34 @@ func TestLoadAgentCollectorParams_LogsOnly(t *testing.T) {
 	}
 }
 
+// 采本机的 kubelet：写了端口就采，地址是这台机器自己的；IPv6 的也认
+func TestLoadAgentCollectorParams_Kubelet(t *testing.T) {
+	for _, tc := range []struct {
+		ip, port, want string // want 以「!」开头的是报错里要有的
+	}{
+		{"192.0.2.10", "", ""}, // 只有机器的地址、没写端口：不采
+		{"192.0.2.10", "10250", "192.0.2.10:10250"},
+		{"2001:db8::10", "10250", "[2001:db8::10]:10250"},
+		{"", "10250", "!NODE_IP"},
+		{"192.0.2.10", "https", "!AGENT_KUBELET_PORT"},
+	} {
+		setAgentCollectorEnv(t, map[string]string{"NODE_IP": tc.ip, "AGENT_KUBELET_PORT": tc.port})
+		got, err := LoadAgentCollectorParams()
+		if missing, bad := strings.CutPrefix(tc.want, "!"); bad {
+			if err == nil || !strings.Contains(err.Error(), missing) {
+				t.Errorf("%+v：报错里要有 %s：%v", tc, missing, err)
+			}
+		} else if err != nil || got.Kubelet.Address != tc.want {
+			t.Errorf("%+v：读成 %q，err = %v", tc, got.Kubelet.Address, err)
+		}
+	}
+	// 没有 node-exporter、不收日志，只采 kubelet 也行
+	setAgentCollectorEnv(t, map[string]string{"AGENT_NODE_EXPORTER_ADDRESS": "", "AGENT_NODE_EXPORTER_CONTAINER": "", "NODE_IP": "192.0.2.10", "AGENT_KUBELET_PORT": "10250"})
+	if _, err := LoadAgentCollectorParams(); err != nil {
+		t.Error(err)
+	}
+}
+
 // 除了哪个容器、收哪些日志，都要写；收日志时可以没有 node-exporter。一个都没写时一次说全
 func TestLoadAgentCollectorParams_Problems(t *testing.T) {
 	required := []string{
@@ -100,7 +128,7 @@ func TestLoadAgentCollectorParams_Problems(t *testing.T) {
 		want    []string
 	}{
 		{"一个都没写", none, append(required, "AGENT_LOG_NAMESPACES")},
-		{"两样都没有", map[string]string{"AGENT_NODE_EXPORTER_ADDRESS": ""}, []string{"AGENT_NODE_EXPORTER_ADDRESS（", "AGENT_LOG_NAMESPACES（", "主机:端口", "命名空间"}},
+		{"哪样都没有", map[string]string{"AGENT_NODE_EXPORTER_ADDRESS": ""}, []string{"AGENT_NODE_EXPORTER_ADDRESS（", "AGENT_KUBELET_PORT（", "AGENT_LOG_NAMESPACES（", "主机:端口", "命名空间"}},
 		{"时长写错", map[string]string{"AGENT_BUFFER": "fifteen minutes"}, []string{"AGENT_BUFFER"}},
 		{"内存写错", map[string]string{"AGENT_COLLECTOR_MEMORY_LIMIT_MIB": "150Mi"}, []string{"AGENT_COLLECTOR_MEMORY_LIMIT_MIB"}},
 	} {

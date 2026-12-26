@@ -25,6 +25,11 @@ export const popsZh = {
   silentServices: "这几个服务的日志可能断了：{list}",
   silentServiceItem: "{service}（{ago}，平时最长空档 {gap}）",
   silentServiceSep: "、",
+  /** 最近一天有没有丢过数据（后端判） */
+  intakeLost: "最近一天有{list}没能写进库，已经丢了，最后一次是 {time}。",
+  intakeLostItem: "{signal} {n} 条",
+  intakeRefused: "{from} 到 {to} 之间有一阵收不下{signals}，退回了发送方。节点指标与容器日志会补上，应用发来的可能少了一部分。",
+  intakeFilling: "写库跟不上：等着写的已经占到队列的 {pct}%，满了之后就不再收。",
   collector: "指标采集",
   collectorUp: "在更新",
   collectorDown: "停了",

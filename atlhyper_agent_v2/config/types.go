@@ -58,6 +58,16 @@ type ClickHouseConfig struct {
 	// ContractCheckDelay 启动后隔多久第一次核对库里的数据与查询对不对得上。采集节点的部件比本程序晚起来时要隔一会儿，
 	// 不然会把「还没送到」报成「没有采」
 	ContractCheckDelay time.Duration `env:"AGENT_CONTRACT_CHECK_DELAY" envDefault:"0s"`
+	// NodeAgents 各台节点上装了往这里送节点指标的 Agent，由安装包告诉本程序：一直没收到时才说得出是送不到，而不是没有装
+	NodeAgents bool `env:"AGENT_NODE_AGENTS_INSTALLED" envDefault:"false"`
+}
+
+// NodeAgentsSince 从 now 起等各台节点上的 Agent；没有装时为零值
+func (c ClickHouseConfig) NodeAgentsSince(now time.Time) time.Time {
+	if !c.NodeAgents {
+		return time.Time{}
+	}
+	return now
 }
 
 // ProbeConfig 外部探测：定时从外面打开路由资源里的域名

@@ -93,7 +93,6 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "kubelet": { "type": "boolean" },
                 "ciliumEnvoy": { "type": "boolean" },
                 "ciliumDrops": { "type": "boolean" }
               }
@@ -133,6 +132,14 @@
               "description": "host:port as seen from the node, e.g. 127.0.0.1:9100 or $(NODE_IP):9100"
             },
             "resources": { "type": "object" }
+          }
+        },
+        "kubelet": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
           }
         },
         "containerLogs": {

@@ -89,8 +89,9 @@ export function RightsizingTable({ data }: { data: CapacityRightsizing }) {
       );
     }
     if (!sg) return <span className="mut2">{r.verdicts[it.verdict]}</span>;
-    return fill(r.advice[sg.code], {
+    return fill(sg.throttledPct === null ? r.advice[sg.code] : r.advice.raise_limit_throttled, {
       resource: r.resources[sg.resource],
+      pct: sg.throttledPct ?? 0,
       container: sg.container,
       to: amountText(sg.resource, sg.to, s),
       pods: it.pods,

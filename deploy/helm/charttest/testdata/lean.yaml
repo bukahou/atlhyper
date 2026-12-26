@@ -254,9 +254,15 @@ spec:
 ---
 # full 里有、这里没有：NetworkPolicy/atlhyper-station
 ---
+# full 里有、这里没有：ServiceAccount/atlhyper-agent
+---
 # full 里有、这里没有：ConfigMap/atlhyper-clickhouse
 ---
 # full 里有、这里没有：PersistentVolumeClaim/atlhyper-station-data
+---
+# full 里有、这里没有：ClusterRole/observability-atlhyper-agent
+---
+# full 里有、这里没有：ClusterRoleBinding/observability-atlhyper-agent
 ---
 # full 里有、这里没有：Service/atlhyper-otel-collector
 ---

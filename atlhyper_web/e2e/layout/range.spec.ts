@@ -26,7 +26,7 @@ for (const path of OWN_WINDOW) {
 }
 
 test("选了 7 天、数据只留 3 天：日志页提示前面一截是空的，设置页不提示；选的范围还在", async ({ page: p, app, backend, t }) => {
-  const freshness = { earliestAt: ago(3 * DAY), earliestReason: "expired" as const, clockBehindSeconds: null, signals: [], collectorHealthy: true, headline: { status: "live" as const, at: ago(12) } };
+  const freshness = { earliestAt: ago(3 * DAY), earliestReason: "expired" as const, clockBehindSeconds: null, intake: null, signals: [], collectorHealthy: true, headline: { status: "live" as const, at: ago(12) } };
   backend.on("GET /api/v2/observe/freshness", { message: "ok", data: freshness });
   await app.open(paths.logs());
   const week = p.getByRole("button", { name: t.ui.shell.ranges["7d"] });
@@ -43,7 +43,7 @@ test("选了 7 天、数据只留 3 天：日志页提示前面一截是空的�
 });
 
 test("刚装好、才收了几分钟：说从什么时候开始收，不说过了保留期", async ({ page: p, app, backend, t }) => {
-  const freshness = { earliestAt: ago(12 * 60), earliestReason: "started" as const, clockBehindSeconds: null, signals: [], collectorHealthy: true, headline: { status: "live" as const, at: ago(12) } };
+  const freshness = { earliestAt: ago(12 * 60), earliestReason: "started" as const, clockBehindSeconds: null, intake: null, signals: [], collectorHealthy: true, headline: { status: "live" as const, at: ago(12) } };
   backend.on("GET /api/v2/observe/freshness", { message: "ok", data: freshness });
   await app.open(paths.services());
   const [before, after] = t.ui.pops.rangeBeforeEarliest.started.split("{time}");

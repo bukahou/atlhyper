@@ -28,6 +28,10 @@ receivers:
       max_log_size: 49152
       on_error: drop
 processors:
+  memory_limiter/logs:
+    check_interval: 1s
+    limit_mib: 100
+    spike_limit_mib: 20
   filter/old_logs:
     error_mode: ignore
     log_conditions:
@@ -89,7 +93,7 @@ service:
       receivers:
       - file_log/containers
       processors:
-      - memory_limiter
+      - memory_limiter/logs
       - filter/old_logs
       - resource/node
       - transform/container_logs

@@ -59,6 +59,9 @@ func restoreMissingFromPrev(fresh, prev *cluster.OTelSnapshot) RestoredSignals {
 	if fresh.PacketDrops == nil {
 		fresh.PacketDrops = prev.PacketDrops
 	}
+	if fresh.Intake == nil {
+		fresh.Intake = prev.Intake
+	}
 	if fresh.RecentTraces == nil {
 		fresh.RecentTraces = prev.RecentTraces
 	}

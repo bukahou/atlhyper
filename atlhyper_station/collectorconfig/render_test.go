@@ -119,7 +119,7 @@ func TestDifferences_SeesEveryKindOfChange(t *testing.T) {
 // 每个组件都在用、管道里写的每个编号都有定义、每条管道都有接收与导出：
 // 定义了没接上的组件采集器不会报错；用了没定义的、两头缺一头的它拒绝启动
 func TestRender_EveryComponentIsWired(t *testing.T) {
-	layouts := map[string]config{"每台机器上的": agentParams().layout(), "每台机器上的，收日志": logParams().layout(), "每台机器上的，只收日志": logsOnlyParams().layout()}
+	layouts := map[string]config{"每台机器上的": agentParams().layout(), "每台机器上的，收日志": logParams().layout(), "每台机器上的，只收日志": logsOnlyParams().layout(), "每台机器上的，采 kubelet": kubeletParams().layout()}
 	for scrape, params := range everyScrape() {
 		p := sampleParams()
 		p.Scrape = params
@@ -178,15 +178,17 @@ func TestRender_ParamsLandInTheConfig(t *testing.T) {
 	got := map[string]string{}
 	leaves("", renderTree(t, p), got)
 	for path, want := range map[string]string{
-		".processors.resource.attributes[0].value":          "cost$$center", // 采集器会展开 $，两个才是一个
-		".processors.resource.attributes[1].value":          "cost$$center",
-		".exporters.clickhouse.endpoint":                    "tcp://ch.example.com:9440?compress=lz4&dial_timeout=10s",
-		".exporters.clickhouse.database":                    "otel",
-		".exporters.clickhouse.ttl":                         "1h30m",
-		".processors.memory_limiter.limit_mib":              "float64 700",
-		".processors.memory_limiter.spike_limit_mib":        "float64 150",
-		".exporters.clickhouse.sending_queue.queue_size":    "float64 50",
-		".exporters.clickhouse.sending_queue.num_consumers": "float64 3",
+		".processors.resource.attributes[0].value":                  "cost$$center", // 采集器会展开 $，两个才是一个
+		".processors.resource.attributes[1].value":                  "cost$$center",
+		".exporters.clickhouse.endpoint":                            "tcp://ch.example.com:9440?compress=lz4&dial_timeout=10s",
+		".exporters.clickhouse.database":                            "otel",
+		".exporters.clickhouse.ttl":                                 "1h30m",
+		".processors.memory_limiter.limit_mib":                      "float64 700",
+		".processors.memory_limiter.spike_limit_mib":                "float64 150",
+		".exporters.clickhouse.sending_queue.queue_size":            "float64 25600", // 50 批，一批 512 条
+		".exporters.clickhouse.sending_queue.num_consumers":         "float64 3",
+		".exporters.clickhouse/metrics.sending_queue.queue_size":    "float64 102400", // 指标放宽到 4 倍
+		".exporters.clickhouse/metrics.sending_queue.num_consumers": "float64 3",
 	} {
 		if got[path] != want {
 			t.Errorf("%s = %q，要 %q", path, got[path], want)

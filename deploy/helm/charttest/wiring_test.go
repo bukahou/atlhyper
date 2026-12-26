@@ -82,10 +82,11 @@ station:
   extraEnv: [{ name: AGENT_LOG_LEVEL, value: debug }]
   nodeSelector: { disk: ssd }
   tolerations: [{ operator: Exists }]
-  collector: { scrape: { ciliumEnvoy: true, kubelet: false } }
+  collector: { scrape: { ciliumEnvoy: true } }
   clickhouse: { persistence: { existingClaim: old-data } }
 agent:
   nodeExporter: { enabled: false, existingAddress: "$(NODE_IP):9100" }
+  kubelet: { enabled: false }
 persistence: { storageClass: fast }
 imagePullSecrets: [{ name: registry }]
 ingress: { enabled: true, className: nginx, host: atlhyper.example.com, tlsSecret: atlhyper-tls, annotations: { example.com/a: b } }
@@ -319,17 +320,27 @@ func TestDefaults_NothingExposed(t *testing.T) {
 	}
 }
 
-// usesK8sAPI Station 里要访问 K8s 接口的容器；别处的都不用
-var usesK8sAPI = map[string]bool{"station": true, "collector": true}
-
-// getsToken 容器里有没有账号的凭据：Pod 没关自动挂载，容器自己也没有用别的卷占住那个目录（占住了 K8s 就不再挂）
-func getsToken(pod corev1.PodSpec, c corev1.Container) bool {
-	if pod.AutomountServiceAccountToken != nil && !*pod.AutomountServiceAccountToken {
-		return false
+// usesToken 要带着账号的令牌去访问 K8s 的容器：Station 里的读 API Server，Agent 里的读本机的 kubelet（不采 kubelet 时没有）
+func usesToken(ms manifests, m manifest, container string) bool {
+	switch m.name {
+	case releaseName + "-station":
+		return container == "station" || container == "collector"
+	case releaseName + "-agent":
+		return container == "collector" && ms.find("ServiceAccount", m.name) != nil
 	}
-	return !slices.ContainsFunc(c.VolumeMounts, func(m corev1.VolumeMount) bool {
-		return m.MountPath == "/var/run/secrets/kubernetes.io/serviceaccount"
-	})
+	return false
+}
+
+// getsToken 容器里有没有账号的令牌：自己挂了一份；或者 Pod 没关自动挂载，容器也没有用别的卷占住那个目录（占住了 K8s 就不再挂）
+func getsToken(pod corev1.PodSpec, c corev1.Container) bool {
+	for _, m := range c.VolumeMounts {
+		if m.MountPath != tokenDir {
+			continue
+		}
+		i := slices.IndexFunc(pod.Volumes, func(v corev1.Volume) bool { return v.Name == m.Name })
+		return pod.Volumes[i].Projected != nil
+	}
+	return pod.AutomountServiceAccountToken == nil || *pod.AutomountServiceAccountToken
 }
 
 // 每个容器都不用 root、不要特权、根文件系统只读；只有写得出理由的例外
@@ -350,8 +361,8 @@ func TestDefaults_ContainerSecurity(t *testing.T) {
 				if user, _ := runsAs(template.Spec, c); user < 0 || (user == 0) != (asRoot[c.Name] != "") {
 					t.Errorf("%s/%s 应当写明用哪个用户，且不是 root：%d", m.name, c.Name, user)
 				}
-				if uses := m.name == releaseName+"-station" && usesK8sAPI[c.Name]; getsToken(template.Spec, c) != uses {
-					t.Errorf("%s/%s 访问 K8s 接口 = %v，账号凭据挂了 = %v", m.name, c.Name, uses, !uses)
+				if uses := usesToken(ms, m, c.Name); getsToken(template.Spec, c) != uses {
+					t.Errorf("%s/%s 要用令牌 = %v，令牌挂了 = %v", m.name, c.Name, uses, !uses)
 				}
 				sc := c.SecurityContext
 				if sc == nil || sc.AllowPrivilegeEscalation == nil || *sc.AllowPrivilegeEscalation || sc.Capabilities == nil || !slices.Equal(sc.Capabilities.Drop, []corev1.Capability{"ALL"}) {

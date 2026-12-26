@@ -3,6 +3,8 @@
 ---
 # 与 full 相同：NetworkPolicy/atlhyper-station
 ---
+# 与 full 相同：ServiceAccount/atlhyper-agent
+---
 # 与 full 相同：ServiceAccount/atlhyper-station
 ---
 # 与 full 相同：Secret/atlhyper-secrets
@@ -13,7 +15,11 @@
 ---
 # 与 full 相同：PersistentVolumeClaim/atlhyper-station-data
 ---
+# 与 full 相同：ClusterRole/observability-atlhyper-agent
+---
 # 与 full 相同：ClusterRole/observability-atlhyper-station
+---
+# 与 full 相同：ClusterRoleBinding/observability-atlhyper-agent
 ---
 # 与 full 相同：ClusterRoleBinding/observability-atlhyper-station
 ---
@@ -23,10 +29,358 @@
 ---
 # 与 full 相同：Service/atlhyper-web
 ---
+# Source: atlhyper/templates/agent/daemonset.yaml
+# 每台节点一个，只采这台机器才有的数据，推给 Station：
+#
+#   node-exporter <──抓── collector ──OTLP/HTTP──> Station
+#   本机的 kubelet <──抓────┘
+#
+# 令牌只给 collector，只能读 kubelet 的用量（见 rbac.yaml），只连自己这台节点的。节点名与 Pod 名由 K8s 填进环境变量
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: atlhyper-agent
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: agent
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atlhyper
+      app.kubernetes.io/instance: atlhyper
+      app.kubernetes.io/component: agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atlhyper
+        app.kubernetes.io/instance: atlhyper
+        app.kubernetes.io/component: agent
+    spec:
+      serviceAccountName: atlhyper-agent
+      automountServiceAccountToken: false
+      
+      # 每台节点都要有，控制面也在内
+      tolerations:
+        - operator: Exists
+      # 用节点的网络与进程号空间：否则读到的是容器自己的网卡。节点上已有的 node-exporter 也要从节点的网络里才连得到
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet # 用节点的网络时，要写明才认得集群里的 Service 名
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: render-collector-config
+          image: ghcr.io/bukahou/atlhyper-station:v1.0.0-abc1234
+          imagePullPolicy: IfNotPresent
+          args: [render-collector-config, --role, agent, --output, /conf/collector.yaml]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          env:
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: POD_UID
+              valueFrom: { fieldRef: { fieldPath: metadata.uid } }
+            - name: NODE_IP # existingAddress 里可以写 $(NODE_IP)，由 K8s 换掉；要排在用它的前面
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+            - name: AGENT_KUBELET_PORT
+              value: "10250"
+            - name: AGENT_COLLECTOR_HEALTH_ADDRESS
+              value: 127.0.0.1:19133
+            - name: AGENT_COLLECTOR_METRICS_ADDRESS
+              value: 127.0.0.1:19888
+            - name: AGENT_STATION_URL
+              value: http://atlhyper-otel-collector.observability.svc:4318
+            # Station 收不了时节点指标与 kubelet 的用量最多攒这么久，在内存里：节点指标一次约 0.5 MiB，15 分钟约 30 MiB，kubelet 的只有几 MiB
+            - name: AGENT_BUFFER
+              value: 15m
+            - name: AGENT_COLLECTOR_MEMORY_LIMIT_MIB
+              value: "153"
+            - name: AGENT_COLLECTOR_MEMORY_SPIKE_MIB
+              value: "30"
+          volumeMounts:
+            - { name: collector-config, mountPath: /conf }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+      # 下面的端口都在节点上，只听本机。登记 hostPort：同一台上被别的 Pod 占了时，Pod 停在 Pending 并说出原因，而不是反复重启。
+      # 选在 30000 以下：NodePort 从 30000 起，内核给连接临时用的从 32768 起
+      containers:
+        - name: collector
+          image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
+          args: [--config=/conf/collector.yaml]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: health, containerPort: 19133, hostPort: 19133, hostIP: 127.0.0.1 }
+            - { name: self-metrics, containerPort: 19888, hostPort: 19888, hostIP: 127.0.0.1 }
+          env:
+            - name: GOMEMLIMIT
+              value: 204MiB
+            - name: GOMAXPROCS
+              valueFrom: { resourceFieldRef: { resource: limits.cpu } }
+          volumeMounts:
+            - { name: collector-config, mountPath: /conf, readOnly: true }
+            - { name: kubelet-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+          # 要写 host：不写时 kubelet 去连节点的地址，而它只听本机。Station 停着时它照样算好的，不会跟着反复重启
+          livenessProbe:
+            httpGet: { host: 127.0.0.1, path: /, port: 19133 }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { host: 127.0.0.1, path: /, port: 19133 }
+            periodSeconds: 10
+          resources:
+            limits:
+              cpu: 500m
+              memory: 256Mi
+            requests:
+              cpu: 20m
+              memory: 96Mi
+      volumes:
+        - name: collector-config
+          emptyDir: {}
+        # 自动挂载会给每个容器都挂一份，所以关掉，这里只写采集器要的：令牌与集群的 CA
+        - name: kubelet-token
+          projected:
+            sources:
+              - serviceAccountToken: { path: token, expirationSeconds: 3607 }
+              - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
+---
 # 与 full 相同：Deployment/atlhyper-controller
 ---
 # 与 full 相同：Deployment/atlhyper-web
 ---
-# 与 full 相同：StatefulSet/atlhyper-station
----
-# full 里有、这里没有：DaemonSet/atlhyper-agent
+# Source: atlhyper/templates/station/statefulset.yaml
+# 应用 ──OTLP──> collector ──写──> clickhouse <──查── station ──> 主控
+#
+# 起：生成采集器的配置 → ClickHouse → 采集器 → Station。前一个的启动探针过了才起下一个，所以采集器建表时 ClickHouse 已经能用、Station 查的时候表已经在。
+# 停：倒着来，Station 停完了采集器才停，它把手里的数据写完 ClickHouse 才停
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: atlhyper-station
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: station
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  # 只能一份：数据卷只挂得了一处，抓取也由它做，多一份数字翻倍
+  replicas: 1
+  # 这几项建好后不能改，哪种装法都写同样的值
+  serviceName: atlhyper-otel-collector
+  # 默认的 OrderedReady：写错的设置让 Pod 起不来之后，改对了再升级它也不换掉坏的那个，要人去删
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atlhyper
+      app.kubernetes.io/instance: atlhyper
+      app.kubernetes.io/component: station
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atlhyper
+        app.kubernetes.io/instance: atlhyper
+        app.kubernetes.io/component: station
+      annotations:
+        # ClickHouse 的配置用 subPath 挂载，ConfigMap 改了 Pod 里的文件不会跟着变：靠这一行让 Pod 重建
+        checksum/config: 3fe396728e39fc455b11c6247f353e1fb4220ca01ba4155a26cdbec402572c60
+        checksum/secret: <密钥的校验和>
+    spec:
+      serviceAccountName: atlhyper-station
+      
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+        fsGroup: 101
+        fsGroupChangePolicy: OnRootMismatch
+      # 几个容器共用这段时间，到时还没停完的一起强制结束
+      terminationGracePeriodSeconds: 120
+      initContainers:
+        - name: render-collector-config
+          image: ghcr.io/bukahou/atlhyper-station:v1.0.0-abc1234
+          imagePullPolicy: IfNotPresent
+          args: [render-collector-config, --role, station, --output, /conf/collector.yaml]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          env:
+            - name: AGENT_CLUSTER_ID
+              value: "shop"
+            - name: AGENT_CLICKHOUSE_ENDPOINT
+              value: clickhouse://127.0.0.1:9000
+            - name: AGENT_CLICKHOUSE_DATABASE
+              value: "atlhyper"
+            - name: STATION_DATA_RETENTION
+              value: "168h"
+            - name: STATION_COLLECTOR_MEMORY_LIMIT_MIB
+              value: "2150"
+            - name: STATION_COLLECTOR_MEMORY_SPIKE_MIB
+              value: "460"
+            # 写入一卡，进来的都排在这里，排满了就让发送方等着、由它重发。1000 批在每秒一万多条链路时够缓半分钟
+            - name: STATION_COLLECTOR_QUEUE_SIZE
+              value: "1000"
+            - name: STATION_COLLECTOR_QUEUE_CONSUMERS
+              value: "20"
+            # Pod、容器与存储卷的用量由每台节点上的 Agent 采
+            - name: STATION_SCRAPE_KUBELET
+              value: "false"
+            - name: STATION_SCRAPE_CILIUM_ENVOY
+              value: "false"
+            - name: STATION_SCRAPE_CILIUM_DROPS
+              value: "false"
+          volumeMounts:
+            - { name: collector-config, mountPath: /conf }
+            - { name: no-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+        - name: clickhouse
+          image: docker.io/clickhouse/clickhouse-server:24.8
+          restartPolicy: Always # sidecar：一直跑，主容器停了才停
+          # 101 是官方镜像里的 clickhouse 用户；镜像的目录对任意用户可写，不需要 root。
+          # 根文件系统不设只读：镜像的启动脚本要写 /etc/clickhouse-server/users.d
+          securityContext:
+            runAsUser: 101
+            runAsGroup: 101
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/clickhouse }
+            - { name: clickhouse-config, mountPath: /etc/clickhouse-server/config.d/docker_related_config.xml, subPath: listen.xml, readOnly: true }
+            - { name: clickhouse-config, mountPath: /etc/clickhouse-server/config.d/atlhyper.xml, subPath: server.xml, readOnly: true }
+            - { name: clickhouse-config, mountPath: /etc/clickhouse-server/users.d/atlhyper.xml, subPath: users.xml, readOnly: true }
+            - { name: no-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+          # 只听本机，kubelet 从外面连不到：在容器里面查。最多等十分钟：要先装载已有的数据
+          startupProbe:
+            exec: { command: [wget, -q, -O, /dev/null, "http://127.0.0.1:8123/ping"] }
+            periodSeconds: 2
+            timeoutSeconds: 5
+            failureThreshold: 300
+          livenessProbe:
+            exec: { command: [wget, -q, -O, /dev/null, "http://127.0.0.1:8123/ping"] }
+            periodSeconds: 15
+            timeoutSeconds: 5
+          readinessProbe:
+            exec: { command: [wget, -q, -O, /dev/null, "http://127.0.0.1:8123/ping"] }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            limits:
+              cpu: "6"
+              memory: 8Gi
+            requests:
+              cpu: 500m
+              memory: 2Gi
+        - name: collector
+          image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
+          restartPolicy: Always
+          args: [--config=/conf/collector.yaml]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: otlp-grpc, containerPort: 4317 }
+            - { name: otlp-http, containerPort: 4318 }
+          env:
+            - name: GOMEMLIMIT
+              value: 2764MiB
+            - name: GOMAXPROCS
+              valueFrom: { resourceFieldRef: { resource: limits.cpu } }
+          volumeMounts:
+            - { name: collector-config, mountPath: /conf, readOnly: true }
+          # 13133 答应了就是各部分都起来了，表也建好了
+          startupProbe:
+            httpGet: { path: /, port: 13133 }
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /, port: 13133 }
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { path: /, port: 13133 }
+            periodSeconds: 10
+          resources:
+            limits:
+              cpu: "3"
+              memory: 3Gi
+            requests:
+              cpu: 200m
+              memory: 512Mi
+      containers:
+        - name: station
+          image: ghcr.io/bukahou/atlhyper-station:v1.0.0-abc1234
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: health, containerPort: 8082 }
+          env:
+            - name: AGENT_CLUSTER_ID
+              value: "shop"
+            - name: AGENT_MASTER_URL
+              value: http://atlhyper-controller:8081
+            - name: AGENT_MASTER_TOKEN
+              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: AGENT_MASTER_TOKEN } }
+            - name: AGENT_CLICKHOUSE_ENDPOINT
+              value: clickhouse://127.0.0.1:9000
+            - name: AGENT_CLICKHOUSE_DATABASE
+              value: "atlhyper"
+            # 隔这么久才第一次核对该采的采到了没有：每台节点上的 Agent 一台一台换，一启动就查会把还没送到的报成没有采
+            - name: AGENT_CONTRACT_CHECK_DELAY
+              value: 5m
+            # 外部探测的结果发给同一个 Pod 里的采集器
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://127.0.0.1:4317
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: GOMEMLIMIT
+              value: 460MiB
+          livenessProbe:
+            httpGet: { path: /health, port: health }
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: { path: /health, port: health }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+      volumes:
+        - name: collector-config
+          emptyDir: {}
+        # 占住放账号凭据的目录，K8s 就不再往里挂：不访问 K8s 接口的容器拿不到 Station 的权限
+        - name: no-token
+          emptyDir: {}
+        - name: clickhouse-config
+          configMap: { name: atlhyper-clickhouse }
+        - name: data
+          persistentVolumeClaim: { claimName: atlhyper-station-data }

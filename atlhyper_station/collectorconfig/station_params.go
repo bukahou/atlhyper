@@ -38,7 +38,7 @@ type ClickHouseParams struct {
 
 // QueueParams 等着写进 ClickHouse 的队列
 type QueueParams struct {
-	Size      int // 最多排多少批。太小时 ClickHouse 一卡就开始丢；内存上限要跟着它放大
+	Size      int // 最多排多少批：一批按 512 条链路或日志算，指标放宽到 4 倍（见 storeMetrics）。满了就挡住发送方；内存上限要跟着它放大
 	Consumers int // 同时写的有几路
 }
 

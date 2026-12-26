@@ -93,6 +93,7 @@ func shiftFreshness(resp *model.FreshnessResponse, shift time.Duration) *model.F
 			*at = moved(*at)
 		}
 	}
+	shiftIntake(resp.Intake, moved)
 	for i := range resp.Signals {
 		s := &resp.Signals[i]
 		s.LastDataAt = moved(s.LastDataAt)
@@ -149,6 +150,7 @@ func freshnessOf(snap *cluster.ClusterSnapshot, now time.Time, usual loggap.Base
 		},
 		CollectorHealthy: collectorHealthy,
 		Headline:         headline,
+		Intake:           intakeOf(otel, now),
 	}
 	if snap.TelemetryNotInstalled() {
 		for i := range resp.Signals {

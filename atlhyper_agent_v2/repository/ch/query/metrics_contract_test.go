@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/common/logger/loggertest"
 )
@@ -25,7 +26,7 @@ func TestVerifyMetricsCollected_NothingRecent(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			logs, _ := loggertest.CaptureExport(t)
-			VerifyMetricsCollected(context.Background(), &cannedRows{byText: tc.rows})
+			VerifyMetricsCollected(context.Background(), &cannedRows{byText: tc.rows}, false)
 			if _, got := logs.Find(nodeMetricsMissing); got != tc.wantError {
 				t.Errorf("报错 = %v，要 %v", got, tc.wantError)
 			}
@@ -36,11 +37,35 @@ func TestVerifyMetricsCollected_NothingRecent(t *testing.T) {
 	}
 }
 
+// 各台节点上装了 Agent、该到了却一次都没到：按警告记，说清多半是送不到；还没到时候、没装的只留一行说明
+func TestVerifyMetricsCollected_AgentsCannotReachUs(t *testing.T) {
+	started := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name  string
+		since time.Time
+		after time.Duration
+		want  bool
+	}{
+		{"装了，满 5 分钟", started, 5 * time.Minute, true},
+		{"装了，才起来 4 分钟", started, 4 * time.Minute, false},
+		{"没有装", time.Time{}, time.Hour, false},
+	} {
+		_, printed := loggertest.CaptureExport(t)
+		VerifyMetricsCollected(context.Background(), &cannedRows{}, NodeMetricsDue(tc.since, started.Add(tc.after)))
+		if warned := strings.Contains(printed.String(), "level=WARN"); warned != tc.want {
+			t.Errorf("%s：警告 = %v：%s", tc.name, warned, printed)
+		}
+		if tc.want && !strings.Contains(printed.String(), "4318") {
+			t.Errorf("要说去看什么：%s", printed)
+		}
+	}
+}
+
 // 近期的查询照常时不多查一次「从前有没有」
 func TestVerifyMetricsCollected_AsksEverOnlyWhenEmpty(t *testing.T) {
 	loggertest.CaptureExport(t)
 	client := &cannedRows{byText: map[string][][]any{"INTERVAL " + metricsCollectedWindow: {{"node_load1"}}}}
-	VerifyMetricsCollected(context.Background(), client)
+	VerifyMetricsCollected(context.Background(), client, false)
 	for _, q := range client.queries {
 		if strings.Contains(q, nodeMetricsEverQuery) {
 			t.Errorf("近期有数据还查了从前：%s", q)

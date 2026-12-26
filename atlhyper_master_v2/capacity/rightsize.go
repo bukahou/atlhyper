@@ -21,6 +21,7 @@ const (
 type usageAgg struct {
 	cpuP95, cpuMax float64
 	memP95, memMax float64
+	throttled      float64 // CPU 经常被限流：占百分之几，各 Pod 取最厉害的；0 = 不经常
 	first, last    time.Time
 	// hourly 每一行都带了按小时的样本情况（新版 Agent）；有一行没带就证明不了，调低申请只给估算
 	hourly  bool
@@ -59,6 +60,7 @@ func rightsize(idx *workloadIndex, usage []metrics.ContainerUsage, p model.Capac
 		}
 		a.cpuP95, a.cpuMax = math.Max(a.cpuP95, u.CPUP95), math.Max(a.cpuMax, u.CPUMax)
 		a.memP95, a.memMax = math.Max(a.memP95, float64(u.MemP95)), math.Max(a.memMax, float64(u.MemMax))
+		a.throttled = math.Max(a.throttled, throttledPct(u.Throttling, p))
 		first, errFirst := time.Parse(time.RFC3339, u.FirstAt)
 		if errFirst == nil && (a.first.IsZero() || first.Before(a.first)) {
 			a.first = first
@@ -171,7 +173,11 @@ func containerUse(c cluster.ContainerDetail, u *usageAgg, p model.CapacityParams
 	if u != nil && hours >= float64(p.MinUsageHours) {
 		cpu, mem = &usedAmount{u.cpuP95, u.cpuMax}, &usedAmount{u.memP95, u.memMax}
 	}
-	return model.RightsizingContainer{Name: c.Name, CPU: resourceUse(c, resourceCPU, cpu, p), Memory: resourceUse(c, resourceMemory, mem, p)}, hours
+	rc = model.RightsizingContainer{Name: c.Name, CPU: resourceUse(c, resourceCPU, cpu, p), Memory: resourceUse(c, resourceMemory, mem, p)}
+	if u != nil {
+		rc.CPU = withThrottled(rc.CPU, u.throttled)
+	}
+	return rc, hours
 }
 
 // usedAmount 一项资源的用量：95 分位与最大值
@@ -187,7 +193,7 @@ func resourceUse(c cluster.ContainerDetail, resource string, used *usedAmount, p
 	return judge(req, lim, used.p95, used.max, p)
 }
 
-// judge 一项资源的判断：顶着上限 > 比申请多 > 不到申请的 OverRatio > 合适
+// judge 一项资源的判断（CPU 另看有没有经常被限流，见 withThrottled）：顶着上限 > 比申请多 > 不到申请的 OverRatio > 合适
 func judge(req, lim *float64, p95, max float64, p model.CapacityParams) model.ResourceUse {
 	u := model.ResourceUse{Request: req, Limit: lim, P95: ptr(round3(p95)), Max: ptr(round3(max)), Verdict: model.RightsizeFine}
 	switch {
@@ -214,7 +220,10 @@ func suggest(container, resource string, u model.ResourceUse, step float64, pods
 		if u.Limit != nil && to <= *u.Limit {
 			to = roundUp(*u.Limit+step, step)
 		}
-		return &model.RightsizingSuggestion{Code: model.SuggestRaiseLimit, Container: container, Resource: resource, From: u.Limit, To: to}
+		if u.ThrottledPct != nil {
+			to = raisedForThrottling(u, to, step, p)
+		}
+		return &model.RightsizingSuggestion{Code: model.SuggestRaiseLimit, Container: container, Resource: resource, From: u.Limit, To: to, ThrottledPct: u.ThrottledPct}
 	case model.RightsizeUnder:
 		to := roundUp(*u.P95*p.SuggestFactor, step)
 		if u.Limit != nil && to > *u.Limit {

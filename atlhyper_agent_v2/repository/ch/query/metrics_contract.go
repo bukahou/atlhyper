@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/common/logger"
@@ -21,7 +22,9 @@ const metricsCollectedWindow = "15 MINUTE"
 // 页面上对应卡片空白且无任何报错。
 //
 // node-exporter 指标分布在 gauge 与 sum 两张表（counter 进 sum，瞬时值进 gauge），两张都查。
-func VerifyMetricsCollected(ctx context.Context, client sdk.ClickHouseClient) {
+//
+// due 各台节点上装了往这里送的 Agent、也该到了（见 NodeMetricsDue）：一次都没来过就不是「还没装」。
+func VerifyMetricsCollected(ctx context.Context, client sdk.ClickHouseClient, due bool) {
 	if client == nil {
 		return
 	}
@@ -41,6 +44,11 @@ func VerifyMetricsCollected(ctx context.Context, client sdk.ClickHouseClient) {
 		ever, err := nodeMetricsEverCollected(ctx, client)
 		if err != nil {
 			logger.Warn("[契约自检] 查从前有没有节点指标失败", "table", "otel_metrics_gauge", "err", err)
+			return
+		}
+		if !ever && due {
+			logger.Warn("[契约自检] 各台节点上装了 Agent，却一次节点指标都没有收到，多半是它们送不到这里", "影响", "节点的读数、曲线与硬件一栏显示「暂无数据」",
+				"处理", "看任意一台节点上 Agent 的 collector 日志：地址写错、集群里的名字解析不了、网络策略没放行收数据的端口（4318）")
 			return
 		}
 		if !ever {
@@ -66,6 +74,14 @@ func VerifyMetricsCollected(ctx context.Context, client sdk.ClickHouseClient) {
 	}
 	logger.Info("[契约自检] 通过", "table", "otel_metrics", "column", "MetricName",
 		"清单", len(NodeExporterMetrics), "缺失", 0)
+}
+
+// nodeMetricsDueAfter 起来之后多久还一次都没收到就不对了：Agent 一台一台换，每 15 秒抓一次，送不出去时攒着重发
+const nodeMetricsDueAfter = 5 * time.Minute
+
+// NodeMetricsDue 各台节点上的 Agent 该把节点指标送到了没有。since 是装了 Agent 的那种装法里 Station 起来的时刻，零值 = 没有装
+func NodeMetricsDue(since, now time.Time) bool {
+	return !since.IsZero() && now.Sub(since) >= nodeMetricsDueAfter
 }
 
 // nodeMetricsNever 一次都没来过不是漂移：采集节点的部件可以不装、可以晚装。来过之后又没了才是出了问题

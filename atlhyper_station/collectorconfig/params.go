@@ -32,6 +32,14 @@ func (p MemoryParams) check() error {
 	return nil
 }
 
+// twoThirds 容器日志与抓取的指标在同一个采集器里时，日志用这么多就先停。
+//
+// 上限是按整个进程算的，两边一样多的话，日志把内存顶上去时指标也一起被拒收，而抓取不会重试，那一次就没了；
+// 日志停在文件里等，不会少
+func (p MemoryParams) twoThirds() MemoryParams {
+	return MemoryParams{LimitMiB: p.LimitMiB * 2 / 3, SpikeLimitMiB: p.SpikeLimitMiB * 2 / 3}
+}
+
 // problems 攒着一份参数里不对的地方，最后一次说全
 type problems []error
 

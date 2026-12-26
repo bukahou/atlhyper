@@ -14,6 +14,7 @@ clickhouse.nodeSelector: station.nodeSelector
 clickhouse.tolerations: station.tolerations
 clickhouse.affinity: station.affinity
 collector: station.collector
+collector.scrape.kubelet: agent.kubelet.enabled
 collector.nodeSelector: station.nodeSelector
 collector.tolerations: station.tolerations
 collector.affinity: station.affinity

@@ -21,7 +21,10 @@ import (
 type kubeletStats struct {
 	params []command.QueryMetricsParams
 	empty  bool
-	fail   map[string]error // 按 metric
+	// throttling CPU 曲线带来的；nil = 旧版 Station 不带
+	throttling       []metrics.ContainerThrottling
+	throttlingFailed bool
+	fail             map[string]error // 按 metric
 }
 
 func (k *kubeletStats) RunInto(_ context.Context, _, _ string, q command.QueryParams, _ time.Duration, out any) error {
@@ -31,6 +34,9 @@ func (k *kubeletStats) RunInto(_ context.Context, _, _ string, q command.QueryPa
 		return err
 	}
 	s := out.(*metrics.PodSeries)
+	if p.Metric == metrics.PodMetricCPU {
+		s.Throttling, s.ThrottlingFailed = k.throttling, k.throttlingFailed
+	}
 	if k.empty {
 		return nil
 	}
@@ -64,7 +70,7 @@ func usageDeps(k *kubeletStats) Deps {
 	return Deps{Pods: podmetrics.NewPodMetricsService(k, fakeSnaps{authSnapshot()}), Snapshots: fakeSnaps{authSnapshot()}}
 }
 
-// 登录变慢：看得到这个 Pod 的 CPU 有一阵用到上限 300m 的 98%，曲线压成十几个点、最高的那一点不丢；限流写明没采集
+// 登录变慢：看得到这个 Pod 的 CPU 有一阵用到上限 300m 的 98%，曲线压成十几个点、最高的那一点不丢；旧版 Station 不带限流，要写明
 func TestUsage_PodCPUNearLimit(t *testing.T) {
 	d := usageDeps(&kubeletStats{})
 	const params = `{"action":"usage","kind":"Pod","namespace":"shop","name":"auth-7c9f-abcde","start":"%s","end":"%s"}`
@@ -92,6 +98,51 @@ func TestUsage_PodCPUNearLimit(t *testing.T) {
 	}
 	if th, _ := got["throttling"].(map[string]any); th["collected"] != false || th["note"] == "" {
 		t.Errorf("限流没采集要写明：%v", got["throttling"])
+	}
+}
+
+// 限流：说得出是哪个容器、占百分之几、哪个 Pod 最厉害；没有采到、没查到、没有上限分开说，没有数时 ⛔ 都不说成没有被限
+func TestUsage_Throttling(t *testing.T) {
+	const params = `{"action":"usage","kind":"Deployment","namespace":"shop","name":"auth"}`
+	k := &kubeletStats{throttling: []metrics.ContainerThrottling{
+		{Pod: "auth-7c9f-abcde", Container: "auth", Periods: 1000, ThrottledPeriods: 400, ThrottledSeconds: 20},
+		{Pod: "auth-7c9f-fghij", Container: "auth", Periods: 1000, ThrottledPeriods: 100, ThrottledSeconds: 3},
+	}}
+	th := callDig(t, usageDeps(k), "query_cluster", params)["throttling"].(map[string]any)
+	got, _ := json.Marshal(th["containers"])
+	const want = `[{"container":"auth","stoppedSeconds":23,"throttledPct":25,"worstPct":40,"worstPod":"auth-7c9f-abcde"}]`
+	if th["collected"] != true || string(got) != want {
+		t.Errorf("得到 %v %s", th["collected"], got)
+	}
+
+	k = &kubeletStats{throttling: []metrics.ContainerThrottling{{Pod: "auth-7c9f-abcde", Container: "auth", Periods: 1000}}}
+	th = callDig(t, usageDeps(k), "query_cluster", params)["throttling"].(map[string]any)
+	if th["collected"] != true || th["containers"].([]any)[0].(map[string]any)["throttledPct"] != 0.0 {
+		t.Errorf("真的没有被限，要说得出是 0：%v", th)
+	}
+
+	for name, tc := range map[string]struct {
+		k    *kubeletStats
+		want string
+	}{
+		"旧版 Station": {&kubeletStats{}, "没有采集"},
+		"没有采到":       {&kubeletStats{throttling: []metrics.ContainerThrottling{}}, "没有采到"},
+		"查询失败":       {&kubeletStats{throttlingFailed: true}, "没查到"},
+		"CPU 整项失败":   {&kubeletStats{fail: map[string]error{metrics.PodMetricCPU: errors.New("timeout")}}, "没查到"},
+	} {
+		th := callDig(t, usageDeps(tc.k), "query_cluster", params)["throttling"].(map[string]any)
+		note, _ := th["note"].(string)
+		if th["collected"] != false || !strings.Contains(note, tc.want) || !strings.Contains(note, "不能说没有被限") {
+			t.Errorf("%s：%v", name, th)
+		}
+	}
+
+	unlimited := authSnapshot()
+	delete(unlimited.Deployments[0].Template.Containers[0].Limits, "cpu")
+	d := Deps{Pods: podmetrics.NewPodMetricsService(&kubeletStats{throttling: []metrics.ContainerThrottling{}}, fakeSnaps{unlimited}), Snapshots: fakeSnaps{unlimited}}
+	th = callDig(t, d, "query_cluster", params)["throttling"].(map[string]any)
+	if note := th["containers"].([]any)[0].(map[string]any)["note"].(string); th["collected"] != true || !strings.Contains(note, "没有设 CPU 上限") {
+		t.Errorf("没有上限的不会被限：%v", th)
 	}
 }
 

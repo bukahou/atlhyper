@@ -36,7 +36,7 @@ receivers:
           action: keep
         - source_labels:
           - envoy_cluster_name
-          regex: ingress/cilium-gateway-.*
+          regex: '[^/]+/cilium-gateway-.*'
           action: keep
       - job_name: hubble-drop
         scrape_interval: 60s
@@ -73,11 +73,24 @@ receivers:
           metric_groups:
           - container
           - pod
+  prometheus/self:
+    config:
+      scrape_configs:
+      - job_name: collector-self
+        scrape_interval: 1m
+        static_configs:
+        - targets:
+          - 127.0.0.1:8888
+        metric_relabel_configs:
+        - source_labels:
+          - __name__
+          regex: otelcol_exporter_send_failed_spans|otelcol_exporter_send_failed_log_records|otelcol_exporter_send_failed_metric_points|otelcol_receiver_refused_spans|otelcol_receiver_refused_log_records|otelcol_receiver_refused_metric_points|otelcol_exporter_queue_size|otelcol_exporter_queue_capacity
+          action: keep
   prometheus/kubelet_volumes:
     config:
       scrape_configs:
       - job_name: kubelet-volumes
-        scrape_interval: 60s
+        scrape_interval: 1m
         scheme: https
         authorization:
           credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
@@ -95,12 +108,26 @@ processors:
     check_interval: 1s
     limit_mib: 2200
     spike_limit_mib: 500
-  batch:
-    send_batch_size: 512
-    timeout: 5s
-  batch/metrics:
-    send_batch_size: 8192
-    timeout: 15s
+  filter/self:
+    error_mode: ignore
+    metric_conditions:
+    - metric.name != "otelcol_exporter_send_failed_spans" and metric.name != "otelcol_exporter_send_failed_log_records" and metric.name != "otelcol_exporter_send_failed_metric_points" and metric.name != "otelcol_receiver_refused_spans" and metric.name != "otelcol_receiver_refused_log_records" and metric.name != "otelcol_receiver_refused_metric_points" and metric.name != "otelcol_exporter_queue_size" and metric.name != "otelcol_exporter_queue_capacity"
+    - datapoint.flags == FLAG_NO_RECORDED_VALUE
+  transform/self:
+    error_mode: ignore
+    metric_statements:
+    - context: resource
+      statements:
+      - keep_keys(attributes, ["k8s.node.name"])
+  filter/unwritable:
+    error_mode: ignore
+    trace_conditions:
+    - span.start_time < Now() - Duration("168h")
+    metric_conditions:
+    - metric.type == METRIC_DATA_TYPE_NONE
+    - datapoint.time < Now() - Duration("168h")
+    log_conditions:
+    - log.time_unix_nano != 0 and log.time < Now() - Duration("168h")
   k8sattributes:
     auth_type: serviceAccount
     extract:
@@ -115,6 +142,14 @@ processors:
       - k8s.pod.start_time
       - container.image.tag
     pod_association:
+    - sources:
+      - from: resource_attribute
+        name: k8s.pod.uid
+    - sources:
+      - from: resource_attribute
+        name: k8s.namespace.name
+      - from: resource_attribute
+        name: k8s.pod.name
     - sources:
       - from: resource_attribute
         name: k8s.pod.name
@@ -167,8 +202,14 @@ processors:
     error_mode: ignore
     traces:
       span:
-      - IsMatch(attributes["http.route"], "^/actuator/health(/.*)?$")
-      - IsMatch(attributes["url.path"], "^/actuator/health(/.*)?$")
+      - IsMatch(attributes["http.route"], "^(/actuator/health(/.*)?|/(healthz|livez|readyz)(/.*)?|(/q)?/health(/(live|ready|started))?|/-/(healthy|ready))$")
+      - IsMatch(attributes["url.path"], "^(/actuator/health(/.*)?|/(healthz|livez|readyz)(/.*)?|(/q)?/health(/(live|ready|started))?|/-/(healthy|ready))$")
+  transform/kubelet_as_is:
+    error_mode: ignore
+    metric_statements:
+    - context: resource
+      statements:
+      - keep_keys(attributes, ["k8s.node.name", "k8s.pod.uid", "k8s.namespace.name", "k8s.pod.name", "k8s.container.name", "k8s.persistentvolumeclaim.name"]) where attributes["atlhyper.source"] == "kubelet"
   transform/restore_instance:
     metric_statements:
     - context: datapoint
@@ -183,7 +224,7 @@ processors:
     - context: datapoint
       statements:
       - set(attributes["_cn"], attributes["envoy_cluster_name"]) where attributes["envoy_cluster_name"] != nil
-      - replace_pattern(attributes["_cn"], "^ingress/cilium-gateway-[^/]+/", "") where attributes["_cn"] != nil
+      - replace_pattern(attributes["_cn"], "^[^/]+/cilium-gateway-[^/]+/", "") where attributes["_cn"] != nil
       - set(attributes["namespace"], ExtractPatterns(attributes["_cn"], "^(?P<ns>[a-z0-9-]+)_")["ns"]) where attributes["_cn"] != nil
       - set(attributes["port"], ExtractPatterns(attributes["_cn"], "_(?P<p>[0-9]+)$")["p"]) where attributes["_cn"] != nil
       - set(attributes["service"], ExtractPatterns(attributes["_cn"], "^[a-z0-9-]+_(?P<svc>.+)_[0-9]+$")["svc"]) where attributes["_cn"] != nil
@@ -208,10 +249,36 @@ exporters:
       enabled: true
       initial_interval: 5s
       max_interval: 30s
-      max_elapsed_time: 300s
+      max_elapsed_time: 24h
     sending_queue:
-      queue_size: 1000
+      sizer: items
+      queue_size: 512000
       num_consumers: 20
+      block_on_overflow: true
+      batch:
+        flush_timeout: 5s
+        min_size: 512
+    timeout: 10s
+  clickhouse/metrics:
+    endpoint: tcp://127.0.0.1:9000?dial_timeout=10s&compress=lz4
+    database: atlhyper
+    traces_table_name: otel_traces
+    metrics_table_name: otel_metrics
+    logs_table_name: otel_logs
+    ttl: 168h
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 24h
+    sending_queue:
+      sizer: items
+      queue_size: 2048000
+      num_consumers: 20
+      block_on_overflow: true
+      batch:
+        flush_timeout: 15s
+        min_size: 8192
     timeout: 10s
 extensions:
   health_check:
@@ -230,10 +297,10 @@ service:
       - otlp
       processors:
       - memory_limiter
+      - filter/unwritable
       - k8sattributes
       - resource
       - filter/traces-health
-      - batch
       exporters:
       - clickhouse
     metrics:
@@ -242,23 +309,33 @@ service:
       - prometheus
       processors:
       - memory_limiter
+      - filter/unwritable
       - k8sattributes
+      - transform/kubelet_as_is
       - transform/restore_instance
       - transform/ingress_normalize
-      - batch/metrics
       - resource
       exporters:
-      - clickhouse
+      - clickhouse/metrics
+    metrics/self:
+      receivers:
+      - prometheus/self
+      processors:
+      - memory_limiter
+      - filter/self
+      - transform/self
+      - resource
+      exporters:
+      - clickhouse/metrics
     metrics/kubeletstats:
       receivers:
       - receiver_creator/kubeletstats
       processors:
       - memory_limiter
       - filter/kubeletstats
-      - batch/metrics
       - resource
       exporters:
-      - clickhouse
+      - clickhouse/metrics
     metrics/kubelet_volumes:
       receivers:
       - prometheus/kubelet_volumes
@@ -267,18 +344,17 @@ service:
       - filter/kubelet_volumes
       - transform/kubelet_volumes
       - groupbyattrs/kubelet_volumes
-      - batch/metrics
       - resource
       exporters:
-      - clickhouse
+      - clickhouse/metrics
     logs:
       receivers:
       - otlp
       processors:
       - memory_limiter
+      - filter/unwritable
       - k8sattributes
       - resource
-      - batch
       exporters:
       - clickhouse
   telemetry:
@@ -291,3 +367,6 @@ service:
             prometheus:
               host: 0.0.0.0
               port: 8888
+              without_scope_info: true
+              without_type_suffix: true
+              without_units: true

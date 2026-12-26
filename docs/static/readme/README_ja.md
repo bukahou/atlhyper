@@ -14,7 +14,7 @@ AtlHyper は Kubernetes 向けの SRE プラットフォームです。1 つま�
 
 - **Master** — 状態を持ち、どこに問題があるかを判断し、API と Web 画面を提供します。1 つだけです。
 - **Station** — クラスターごとに 1 つ。そのクラスターのトレース・ログ・メトリクスを受け取って保存し、Kubernetes を読み、コマンドを実行します。Station から Master に接続するので、クラスターでインバウンドのポートを開く必要はありません。
-- **Agent** — ノードごとに 1 つ。そのノードにしか分からないデータを Station に送ります。CPU、メモリ、ディスク、ネットワークと、有効にした場合はコンテナのログです。
+- **Agent** — ノードごとに 1 つ。そのノードにしか分からないデータを Station に送ります。CPU、メモリ、ディスク、ネットワーク、各 Pod の使用量と、有効にした場合はコンテナのログです。
 
 Station を設定する変数の名前は、いまも `AGENT_*` です。
 
@@ -94,7 +94,7 @@ AtlHyper にどこまで任せるかは、次の 4 段階のいずれかで決�
 |----------------|------|------|
 | **Master** | Go 1.26 + net/http + SQLite | API、状態、AIOps エンジン、AI、プラン、通知、MCP エンドポイント |
 | **Station** | Go 1.26 + client-go、OpenTelemetry Collector、ClickHouse | クラスターのスナップショット、コマンド実行、外形監視。トレース・ログ・メトリクスの受信、保存、クエリ |
-| **Agent** | node_exporter + OpenTelemetry Collector | 1 つのノードのメトリクス。有効にした場合はコンテナのログも |
+| **Agent** | node_exporter + OpenTelemetry Collector | 1 つのノードとその Pod のメトリクス。有効にした場合はコンテナのログも |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web 画面。グラフと依存グラフは SVG で描画 |
 | **AI** | OpenAI（と互換）/ Anthropic / Gemini / Ollama / AWS Bedrock | 調査、対話、要約、振り返りの下書き |
 
@@ -238,7 +238,7 @@ ClickHouse にしかないデータ（個々のトレース、ログ本文、長
 [トレース・ログ・メトリクス]  アプリケーション（OTLP） ─────▶ Collector ──▶ ClickHouse
 [ノードメトリクス]            node_exporter ──▶ Agent ──────▶ Collector ──▶ ClickHouse
 [コンテナのログ]              ログファイル ──▶ Agent ───────▶ Collector ──▶ ClickHouse
-[Pod メトリクス]              kubelet stats ────────────────▶ Collector ──▶ ClickHouse
+[Pod メトリクス]              kubelet ────────▶ Agent ──────▶ Collector ──▶ ClickHouse
 [入口メトリクス]              Ingress またはゲートウェイ ───▶ Collector ──▶ ClickHouse
 [プローブ結果]                Station のプローブ（OTLP） ───▶ Collector ──▶ ClickHouse
                                                               └──── Station の中 ────┘
@@ -283,7 +283,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 
 デフォルトでは Web UI と API にはクラスター内からしかアクセスできません。Ingress、NodePort、LoadBalancer は作成しません。Web UI を公開するには `ingress.*` または `gateway.*`（Gateway API）を使い、HTTPS で提供してください。ブラウザーがサインインを保持するのは HTTPS か localhost のときだけです。
 
-アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。
+アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。ヘルスチェックのトレースは保存しません：`/actuator/health`、`/healthz`、`/livez`、`/readyz`、`/health`、`/-/healthy`、`/-/ready`。
 
 #### インストールされるもの
 
@@ -311,7 +311,8 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 | `station.clickhouse.enabled`、`station.clickhouse.externalEndpoint`、`station.clickhouse.externalPassword` | `true`、-、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース）。パスワードは必須です |
 | `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | すでにある node_exporter を使います（[下](#すでにある-node_exporter-を使う)を参照） |
 | `agent.containerLogs.namespaces` | `[]` | コンテナの出力をログとして集める Namespace（[下](#コンテナのログを集める)を参照） |
-| `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用の入口メトリクス。現在は Cilium の Gateway API だけに対応しています |
+| `agent.kubelet.enabled` | `true` | Pod とコンテナの CPU・メモリの使用量、ボリュームの使用量。各 Agent が自分のノードの kubelet から読み取ります。`false` にすると収集せず、Agent は Kubernetes のアカウントを一切持ちません |
+| `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用の入口メトリクス。現在は Cilium の Gateway API だけに対応しています。Gateway はどの名前空間にあってもかまいません。Cilium 本体は `kube-system` にあり、Envoy が独立した DaemonSet（`cilium-envoy`）で動き、メトリクスのポートが 9964 であることが条件です。いずれも Cilium のデフォルトです |
 | `station.collector.scrape.ciliumDrops` | `false` | 各ノードで破棄されたパケットの数と理由。Cilium の Hubble から取得します（`drop` メトリクスを有効にしておく必要があります）。参考情報として表示するだけで、通知はしません |
 | `master.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（OpenID Connect でのサインインなど） |
 
@@ -351,7 +352,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 70m と 128 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。
 
-実際の使用量は、アプリケーションが送るデータの量で決まります。4 ノード、約 180 Pod のクラスターで、インストールして間もなく、アプリケーションがまだデータを送っていないとき、各プログラムのメモリは Master 38 MiB、Web UI 48 MiB、Station 306 MiB（`station` 30、`collector` 107、`clickhouse` 169）、Agent は 1 つにつき 42 MiB でした。`kubectl top` はファイルのキャッシュも数えるので、これより大きく表示されます。アプリケーションのデータがある場合は計測していません。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
+実際の使用量は、アプリケーションが送るデータの量で決まります。4 ノード、約 180 Pod のクラスターで、インストールして間もなく、アプリケーションがまだデータを送っていないとき、各プログラムのメモリは Master 38 MiB、Web UI 48 MiB、Station 306 MiB、Agent は 1 つにつき 42 MiB でした。その後 9 つのアプリケーションのサービスをつないだ状態で `kubectl top`（ファイルのキャッシュも数えます）を 1 回見たところ、Station は約 620 MiB（`station` 56、`collector` 194、`clickhouse` 373）、Agent は 1 つの名前空間のコンテナのログも集めていて 50〜70 MiB でした。おおよその値と考えてください。Agent が kubelet を読むようになったのはこのあとで、1 つにつき 10 MiB ほど増える見込みです。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
 
 クラスターの規模ごとの `station` コンテナと Master のメモリ：
 
@@ -365,7 +366,7 @@ v3（`station` コンテナのプログラムは、v3 では Agent でした）�
 
 #### 権限とポート
 
-**Station にできること。** 表示するすべてのオブジェクトを Secret の中身も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。`station.rbac.readOnly=true` で変更の権限を、`station.rbac.readSecrets=false` で Secret を読む権限を外せます。権限は Pod 全体に付くので、中の Collector も同じ権限を持ちます。ClickHouse は持ちません。Agent は Kubernetes の API を使えません。
+**Station にできること。** 表示するすべてのオブジェクトを Secret の中身も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。`station.rbac.readOnly=true` で変更の権限を、`station.rbac.readSecrets=false` で Secret を読む権限を外せます。権限は Pod 全体に付くので、中の Collector も同じ権限を持ちます。ClickHouse は持ちません。Agent は専用のアカウントを持ち、kubelet の使用量だけを読み取れます。トークンを受け取るのは Agent の Collector だけで、接続先も自分のノードの kubelet だけです。
 
 **接続できる場所。** NetworkPolicy により、Master に接続できるのは Web UI と Station だけです。Station で開いているのはテレメトリーを受け取る 2 つのポート（4317 と 4318）だけで、クラスター内のどの Pod からも認証なしで送れます。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。
 
@@ -396,7 +397,9 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 `git pull` のあとは、チャートが新しいバージョンを使います。自分で `image.tag` を指定した場合はその値が残るため、`--set image.tag=<new-tag>` を付けるか、`--set image.tag=` でチャートのバージョンに戻してください。
 
-**Station が再起動する間はテレメトリーを受け取れません。** アップグレードでは普通、Station が再起動します。4 ノードのクラスターで Station の Pod を削除し、別のノードで起動し直したときは約 13 秒でした。イメージの取得から始まる場合はもっとかかります。ノードのメトリクスは Agent がメモリに最大 15 分ためておき、あとで送ります。その間に Agent 自身も再起動すると、ためていた分は失われます。コンテナのログを集めている場合、ログはノードのファイルの中で待っています。アプリケーションがその間に送ったデータが届くかどうかは、SDK が送り直すかどうかによります。
+**Station が再起動する間はテレメトリーを受け取れません。** アップグレードでは普通、Station が再起動します。4 ノードのクラスターで Station の Pod を削除し、別のノードで起動し直したときは約 13 秒でした。イメージの取得から始まる場合はもっとかかります。ノードと Pod のメトリクスは Agent がメモリに最大 15 分ためておき、あとで送ります。その間に Agent 自身も再起動すると、ためていた分は失われます。コンテナのログを集めている場合、ログはノードのファイルの中で待っています。アプリケーションがその間に送ったデータが届くかどうかは、SDK が送り直すかどうかによります。
+
+**ClickHouse に書き込めないとき**（ボリュームがいっぱいのときなど）、Station は受け取ったデータをメモリに置き、最大 1 日のあいだ書き込みを試み続けます。待ち行列がいっぱいになると、それ以上は受け取らず、送信元が送り直すことになります。ノードと Pod のメトリクスは Agent が最大 15 分ためておき、コンテナのログはノードのファイルの中で待ち、アプリケーションのデータは SDK が送り直す間だけ待ちます。SDK はバックグラウンドで送るので、アプリケーションのリクエストは遅くなりません。アプリケーションを止めるときに数秒長くかかることがあるだけです。いつからデータがないかは、Web UI の上部にある、データの新しさの表示で分かります。ClickHouse が復旧すると、直近 1 日に失われた量もそこに出ます。
 
 **変わらないもの。** キーとボリュームです。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名（ボリュームと Secret の名前に使われます）、`clusterId`、`admin.username`、`station.retention`、ボリュームの StorageClass。
 
@@ -417,7 +420,7 @@ kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 
 #### v3 からのアップグレード
 
-v3 では、いまの Station の仕事をクラスターごとに 1 つの Agent が受け持ち、Collector、ClickHouse、node_exporter はそれぞれ別の Pod でした。アップグレードすると、これらは 1 つの Station と、各ノードの Agent に置き換わります。
+v3 では、いまの Station の仕事をクラスターごとに 1 つの Agent が受け持ち、Collector、ClickHouse、node_exporter はそれぞれ別の Pod でした。アップグレードすると、これらは 1 つの Station と、各ノードの Agent に置き換わります。Agent は専用のアカウントで、自分のノードの kubelet から各 Pod の使用量を読み取ります。
 
 - **残るもの：** ユーザー、設定、インシデント、監査ログ。アプリケーションがデータを送る先のアドレスは同じなので、アプリケーションの変更は不要です。
 - **空から始まるもの：** トレース・ログ・メトリクスと、SLO の履歴のように、画面がそこから計算しているもの。古いボリュームは削除されず、使われもしません。使い続ける方法は手順 4 にあります。外部の ClickHouse を使っている場合、この点は変わりません。
@@ -440,6 +443,7 @@ helm get values atlhyper --namespace atlhyper -o yaml > my-values.yaml
 | `controller.*` | `master.*` |
 | `agent.*` | `station.*` |
 | `collector.*` | `station.collector.*` |
+| `collector.scrape.kubelet` | `agent.kubelet.enabled`：各ノードの Agent が自分のノードの kubelet を読むようになりました |
 | `clickhouse.*` | `station.clickhouse.*` |
 | `clickhouse.retention` | `station.retention` |
 | `clickhouse.nodeSelector`、`clickhouse.tolerations`、`clickhouse.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
@@ -563,11 +567,13 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 
 | 見えること | 確認するところ |
 |------------|----------------|
-| クラスター全体がオフラインと表示される | Station。Web UI では Agent と呼んでいます。コンテナは 1 つずつ順に起動します。状態が `Init:1/3` なら ClickHouse を、`Init:2/3` なら Collector を待っています。ボリュームがいっぱいになったなどで ClickHouse が起動できない間は、テレメトリーだけでなくクラスター全体がオフラインのままです。いっぱいになったときは[アップグレード](#アップグレード)の「ボリュームを大きくする」を見てください |
+| クラスター全体がオフラインと表示される | Station。コンテナは 1 つずつ順に起動します。状態が `Init:1/3` なら ClickHouse を、`Init:2/3` なら Collector を待っています。ボリュームがいっぱいになったなどで ClickHouse が起動できない間は、テレメトリーだけでなくクラスター全体がオフラインのままです。いっぱいになったときは[アップグレード](#アップグレード)の「ボリュームを大きくする」を見てください |
 | あるアプリケーションのトレース・ログ・メトリクスがない | アプリケーションが送っている先のアドレス、次に Station の `collector` のログ |
 | あるノードのメトリクスやコンテナのログがない | そのノードの Agent。`Pending` で、`describe` に「didn't have free ports」とある場合は、そのノードの別の Pod が同じポート（19100、19133、19888）を使っています。再起動を繰り返す場合はログを見ます |
+| ノードのメトリクスはあるのに、Pod の使用量がない | Agent の `collector` のログで `kubeletstats` を含む行を見ます。kubelet がサービスアカウントのトークンを受け付け（デフォルト）、`agent.kubelet.port` で待ち受けている必要があります |
+| しばらくデータがない、またはデータの新しさの表示に「失われた」と出る | ClickHouse が書き込めなかったか、Station が再起動しています。Station の `clickhouse` のログと、ボリュームの空きを確認します（[アップグレード](#アップグレード)を参照） |
 | ボリュームの使用量が出ない | 実体がノードのディスク上のディレクトリであるボリュームには自分のサイズがなく、Kubernetes は使用量を報告しません。hostPath と local-path（k3s のデフォルト）がこれに当たります。代わりにそのノードのディスクを見てください |
-| SLO のページが空 | 入口メトリクスはデフォルトで無効で、対応しているのは Cilium の Gateway API だけです：`station.collector.scrape.ciliumEnvoy` |
+| SLO のページが空 | 入口メトリクスはデフォルトで無効で、対応しているのは Cilium の Gateway API だけです：`station.collector.scrape.ciliumEnvoy`。条件は設定の表にあります |
 
 **Station のノードが故障したとき。** Station には、同時に 1 つのノードでしか使えないボリュームがあります。ノードの電源やネットワークが切れると、Kubernetes には Station がまだそこで動いているかどうかが分からないため、別の場所では起動しません。ノードが戻るか、人が対処するまで、クラスターはオフラインと表示され、テレメトリーも受け取れません。
 

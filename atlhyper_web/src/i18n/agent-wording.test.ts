@@ -19,7 +19,10 @@ const AGENT = /agent|エージェント|智能体|代理程序/i;
  * 说的是每台节点上那个 Agent 的，登记在这里：哪一条、说的是谁。三种语言同一条。
  * 新写一条带「Agent」的文案时先想清楚说的是谁：上报、执行指令、读 K8s 的是 Station
  */
-const PER_NODE: Record<string, string> = {};
+const PER_NODE: Record<string, string> = {
+  "ui.insight.codes.infra.agents_unheard": "各台节点上的那个：连不到 Station",
+  "ui.infra.nodes.emptyUnheard": "同上",
+};
 
 const LOCALES = {
   zh: copyLeaves({ ...zh, podReasons: podReasonsZh }),

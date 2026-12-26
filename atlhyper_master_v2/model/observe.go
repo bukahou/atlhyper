@@ -57,6 +57,8 @@ type FreshnessResponse struct {
 	EarliestReason string `json:"earliestReason"`
 	// ClockBehindSeconds 集群的时钟比主控慢几秒（负 = 快）；差不到一分钟时为 null。上面各时刻已经换成主控的钟
 	ClockBehindSeconds *int64 `json:"clockBehindSeconds"`
+	// Intake 最近一天里有没有丢过数据；null = 采集器没有报（没装遥测、旧版 Station）
+	Intake *TelemetryIntake `json:"intake"`
 }
 
 // 最早的数据之前为什么没有

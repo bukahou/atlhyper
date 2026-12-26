@@ -3,14 +3,22 @@
 {{- $nodeExporter := .Values.agent.nodeExporter }}
 {{- $logNamespaces := .Values.agent.containerLogs.namespaces }}
 {{- $logPositions := "/var/lib/atlhyper-agent" }}
+{{- $kubelet := include "atlhyper.agentReadsKubelet" . }}
 # 每台节点一个，只采这台机器才有的数据，推给 Station：
 #
 #   node-exporter <──抓── collector ──OTLP/HTTP──> Station
+{{- if $kubelet }}
+#   本机的 kubelet <──抓────┘
+{{- end }}
 {{- if $logNamespaces }}
 #   容器的标准输出 <──读────┘
 {{- end }}
 #
+{{- if $kubelet }}
+# 令牌只给 collector，只能读 kubelet 的用量（见 rbac.yaml），只连自己这台节点的。节点名与 Pod 名由 K8s 填进环境变量
+{{- else }}
 # 没有集群权限：不挂账号凭据，节点名与 Pod 名由 K8s 填进环境变量
+{{- end }}
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -24,6 +32,9 @@ spec:
     metadata:
       labels: {{- include "atlhyper.selectorLabels" (list . "agent") | nindent 8 }}
     spec:
+      {{- if $kubelet }}
+      serviceAccountName: {{ $name }}
+      {{- end }}
       automountServiceAccountToken: false
       {{- include "atlhyper.imagePullSecrets" . | nindent 6 }}
       # 每台节点都要有，控制面也在内
@@ -48,14 +59,18 @@ spec:
             {{- include "atlhyper.podIdentityEnv" . | nindent 12 }}
             - name: POD_UID
               valueFrom: { fieldRef: { fieldPath: metadata.uid } }
+            - name: NODE_IP # existingAddress 里可以写 $(NODE_IP)，由 K8s 换掉；要排在用它的前面
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+            {{- if $kubelet }}
+            - name: AGENT_KUBELET_PORT
+              value: {{ .Values.agent.kubelet.port | quote }}
+            {{- end }}
             {{- if $nodeExporter.enabled }}
             - name: AGENT_NODE_EXPORTER_ADDRESS
               value: 127.0.0.1:19100
             - name: AGENT_NODE_EXPORTER_CONTAINER
               value: node-exporter
             {{- else if $nodeExporter.existingAddress }}
-            - name: NODE_IP # existingAddress 里可以写 $(NODE_IP)，由 K8s 换掉；要排在用它的前面
-              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
             - name: AGENT_NODE_EXPORTER_ADDRESS
               value: {{ $nodeExporter.existingAddress | quote }}
             {{- end }}
@@ -71,7 +86,7 @@ spec:
               value: 127.0.0.1:19888
             - name: AGENT_STATION_URL
               value: {{ include "atlhyper.otlpEndpoint" . | replace ":4317" ":4318" }}
-            # Station 收不了时最多攒这么久，在内存里：一次抓取约 0.5 MiB，15 分钟约 30 MiB
+            # Station 收不了时节点指标与 kubelet 的用量最多攒这么久，在内存里：节点指标一次约 0.5 MiB，15 分钟约 30 MiB，kubelet 的只有几 MiB
             - name: AGENT_BUFFER
               value: 15m
             {{- include "atlhyper.memoryLimiterEnv" (dict "name" "agent.collector" "values" .Values.agent.collector "default" "256Mi" "variable" "AGENT_COLLECTOR" "limit" 0.6 "spike" 0.12) | nindent 12 }}
@@ -143,6 +158,9 @@ spec:
               valueFrom: { resourceFieldRef: { resource: limits.cpu } }
           volumeMounts:
             - { name: collector-config, mountPath: /conf, readOnly: true }
+            {{- if $kubelet }}
+            - { name: kubelet-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+            {{- end }}
             {{- if $logNamespaces }}
             - { name: pod-logs, mountPath: /var/log/pods, readOnly: true }
             - { name: log-positions, mountPath: {{ $logPositions }} }
@@ -159,6 +177,14 @@ spec:
       volumes:
         - name: collector-config
           emptyDir: {}
+        {{- if $kubelet }}
+        # 自动挂载会给每个容器都挂一份，所以关掉，这里只写采集器要的：令牌与集群的 CA
+        - name: kubelet-token
+          projected:
+            sources:
+              - serviceAccountToken: { path: token, expirationSeconds: 3607 }
+              - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
+        {{- end }}
         {{- if $nodeExporter.enabled }}
         - { name: proc, hostPath: { path: /proc } }
         - { name: sys, hostPath: { path: /sys } }

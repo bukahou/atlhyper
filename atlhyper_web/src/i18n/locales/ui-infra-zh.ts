@@ -48,6 +48,8 @@ export const infraZh = {
     roles: { "control-plane": "控制面", worker: "工作节点" } as Record<string, string>,
     status: { memory_tight: "内存吃紧", disk: "磁盘", ok: "正常", unknown: "没有读数" } as Record<string, string>,
     empty: "还没有节点的指标。",
+    /** 各台节点上装着 Agent，却一直没送到（后端判） */
+    emptyUnheard: "还没有节点的指标。各台节点上都装着 Agent，多半是它们连不到 Station：看任意一个 Agent 的 collector 日志。",
     noReading: "—",
   },
   // 物理网卡最近断过没有（状态、次数、时刻由后端给）：节点表的一格（tags）与节点页网络那一块的一句（lines）

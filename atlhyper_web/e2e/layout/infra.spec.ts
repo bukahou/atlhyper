@@ -53,6 +53,14 @@ for (const [name, total, online] of [["K8s 知道有几台", 4, 3], ["有几台�
   });
 }
 
+test("各台节点上装着 Agent、却一直没送到：节点表空着的地方说多半是连不到 Station", async ({ page: p, app, backend, t }) => {
+  const summary = noNodeReadings(4, 4);
+  backend.on("GET /api/v2/observe/metrics/summary", { ...summary, data: { ...summary.data, nodeMetricsOverdue: true } });
+  backend.on("GET /api/v2/observe/metrics/nodes", { ...infraData["GET /api/v2/observe/metrics/nodes"], data: [] });
+  await app.open(paths.infra());
+  await expect(p.getByText(t.ui.infra.nodes.emptyUnheard)).toBeVisible();
+});
+
 test("命名空间很多：先列 12 个，另外的点开", async ({ page: p, app, backend, t }) => {
   const summary = infraData["GET /api/v2/observe/metrics/summary"];
   const namespaces = Array.from({ length: 25 }, (_, i) => ({ name: `team-${i}`, pods: 3, cpuPct: 4, memoryPct: 5 }));
@@ -88,6 +96,13 @@ test.describe("容量", () => {
     expect(Math.abs(a - b), `${a} 与 ${b}`).toBeLessThan(120);
     expect((await tops(table.locator(".tr"))).length).toBe(6);
   });
+});
+
+test("申请的和实际用的：因为经常被限流才建议调高 CPU 上限的，写明被限了多少", async ({ page: p, app, t }) => {
+  const r = t.ui.capacity.rightsizing;
+  await app.open(paths.capacity());
+  const row = p.getByRole("row", { name: /pricing/ });
+  await expect(row).toContainText(fill(r.advice.raise_limit_throttled, { resource: r.resources.cpu, pct: 38.5, container: "api", to: fill(r.cores, { n: 0.75 }) }));
 });
 
 test("申请的和实际用的：带 sidecar 的在建议下面写它的申请与用量，没有 sidecar 的不写", async ({ page: p, app, t }) => {

@@ -48,6 +48,7 @@ export const infraEn: typeof infraZh = {
     roles: { "control-plane": "Control plane", worker: "Worker node" },
     status: { memory_tight: "Low memory", disk: "Disk", ok: "OK", unknown: "No readings" },
     empty: "No node metrics yet.",
+    emptyUnheard: "No node metrics yet. Every node has an Agent, so most likely the Agents cannot reach the Station: check the collector log of any Agent.",
     noReading: "—",
   },
   nic: {

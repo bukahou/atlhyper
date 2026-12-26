@@ -26,7 +26,7 @@ export function NodesCard({ query, summary }: { query: UseQueryResult<NodeMetric
   const aside = total === null || online === null ? "" : fill(online === total ? s.allOnline : s.someOffline, { total, online });
   return (
     <Card title={s.title} aside={<span>{aside}</span>} className="c12">
-      <QueryBlock signal="metrics" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.empty}>
+      <QueryBlock signal="metrics" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={summary?.nodeMetricsOverdue ? s.emptyUnheard : s.empty}>
         {(nodes) => (
           <Table
             label={s.title}
