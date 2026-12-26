@@ -253,7 +253,7 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
-`clusterId` is the name of this cluster in AtlHyper. The images come from GitHub Container Registry (ghcr.io) and are those of the released version the chart names (`appVersion` in `Chart.yaml`). To use another build, set `image.tag` to a published tag of the [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller), [web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web) and [agent](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-agent) images; when their tags differ, set `master.imageTag`, `web.imageTag` and `station.imageTag`.
+`clusterId` is the name of this cluster in AtlHyper. The images come from GitHub Container Registry (ghcr.io) and are those of the released version the chart names (`appVersion` in `Chart.yaml`). To use another build, set `image.tag` to a published tag of the [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller), [web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web) and [station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) images; when their tags differ, set `master.imageTag`, `web.imageTag` and `station.imageTag`.
 
 Open the web UI and sign in as `admin` with the generated password:
 
@@ -316,7 +316,7 @@ After issuing a new Agent token in **Settings → Clusters**, put it into the Se
 
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
-kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 ```
 
 **Restore a backup**
@@ -363,8 +363,7 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
   --from-literal=MASTER_ADMIN_PASSWORD="$(openssl rand -hex 12)" \
   --from-literal=MASTER_JWT_SECRET="$(openssl rand -hex 32)" \
   --from-literal=MASTER_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
-  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)" \
-  --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
+  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)"
 ```
 
 The chart cannot see what is inside your own Secret, so Pods keep the old values when it changes. Restart them after changing it:

@@ -85,9 +85,9 @@ func TestREADME_CommandsMatchChart(t *testing.T) {
 	ms := mustRender(t, render{release: "atlhyper", cluster: newFakeCluster(t)})
 	commands := strings.Join(first, "\n")
 	for command, found := range map[string]bool{
-		"secret atlhyper-secrets":   ms.find("Secret", "atlhyper-secrets") != nil,
-		"svc/atlhyper-web":          ms.find("Service", "atlhyper-web") != nil,
-		"deployment/atlhyper-agent": ms.find("Deployment", "atlhyper-agent") != nil,
+		"secret atlhyper-secrets":      ms.find("Secret", "atlhyper-secrets") != nil,
+		"svc/atlhyper-web":             ms.find("Service", "atlhyper-web") != nil,
+		"statefulset/atlhyper-station": ms.find("StatefulSet", "atlhyper-station") != nil,
 	} {
 		if !strings.Contains(commands, command) || !found {
 			t.Errorf("README 的 %q 与装出来的名字对不上", command)
@@ -116,19 +116,14 @@ func TestREADME_ResourceTotals(t *testing.T) {
 	} {
 		var cpu, memory, storage resource.Quantity
 		for _, m := range mustRender(t, render{cluster: newFakeCluster(t), set: tt.set}) {
-			switch o := m.object.(type) {
-			case *corev1.PersistentVolumeClaim:
-				storage.Add(*o.Spec.Resources.Requests.Storage())
-			case *appsv1.StatefulSet:
-				for _, claim := range o.Spec.VolumeClaimTemplates {
-					storage.Add(*claim.Spec.Resources.Requests.Storage())
-				}
+			if claim, ok := m.object.(*corev1.PersistentVolumeClaim); ok {
+				storage.Add(*claim.Spec.Resources.Requests.Storage())
 			}
 			template := podTemplate(m.object)
 			if _, perNode := m.object.(*appsv1.DaemonSet); template == nil || perNode {
 				continue
 			}
-			for _, c := range template.Spec.Containers {
+			for _, c := range longRunning(template.Spec) {
 				cpu.Add(*c.Resources.Requests.Cpu())
 				memory.Add(*c.Resources.Requests.Memory())
 			}

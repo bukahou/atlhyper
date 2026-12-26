@@ -6,8 +6,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-
-	appsv1 "k8s.io/api/apps/v1"
 )
 
 // 写错、写漏、组合不成立的设置在渲染时失败，说清是哪一项
@@ -30,6 +28,7 @@ func TestValues_Rejected(t *testing.T) {
 			set: []string{"station.clickhouse.enabled=false", "station.clickhouse.externalEndpoint=ch:9000"}}, "station.clickhouse.externalPassword is required"},
 		{"外接 ClickHouse 的密码里有要转义的字符（会拼进连接地址）", render{set: []string{"station.clickhouse.enabled=false", "station.clickhouse.externalEndpoint=ch:9000", "station.clickhouse.externalPassword=pla/ceholder", secret}}, "externalPassword"},
 		{"已有的 node-exporter 只给了名字", render{set: []string{"agent.nodeExporter.enabled=false", "agent.nodeExporter.existingService.name=ne", secret}}, "both name and namespace"},
+		{"采集器的内存上限用了少见的写法（算不出它自己该限多少）", render{set: []string{"station.collector.resources.limits.memory=3e9", secret}}, "station.collector.resources.limits.memory"},
 		{"开了 Ingress 没给域名", render{set: []string{"ingress.enabled=true", secret}}, "ingress.host"},
 		{"开了 Gateway 没给挂哪个", render{set: []string{"gateway.enabled=true", secret}}, "gateway.parentRefs"},
 	}
@@ -57,9 +56,9 @@ func TestValues_DefaultImageTagIsAppVersion(t *testing.T) {
 		t.Fatal("Chart.yaml 的 appVersion 不是 v1.2.3 这种写法")
 	}
 	ms := mustRender(t, render{bare: true, set: []string{"clusterId=shop", "secrets.existingSecret=s"}})
-	for _, component := range []string{"controller", "web", "agent"} {
+	for _, component := range []string{"controller", "web", "station"} {
 		want := "ghcr.io/bukahou/atlhyper-" + component + ":" + string(found[1])
-		if got := get[*appsv1.Deployment](t, ms, "Deployment", releaseName+"-"+component).Spec.Template.Spec.Containers[0].Image; got != want {
+		if got := containerOf(t, ms, component, component).Image; got != want {
 			t.Errorf("%s 的镜像是 %s，want %s", component, got, want)
 		}
 	}
@@ -71,9 +70,9 @@ func TestValues_ImageTagPerComponent(t *testing.T) {
 	for component, want := range map[string]string{
 		"controller": "ghcr.io/bukahou/atlhyper-controller:v1.0.0-abc1234",
 		"web":        "ghcr.io/bukahou/atlhyper-web:v1.0.0-abc1234",
-		"agent":      "ghcr.io/bukahou/atlhyper-agent:v1.0.0-def5678",
+		"station":    "ghcr.io/bukahou/atlhyper-station:v1.0.0-def5678",
 	} {
-		if got := get[*appsv1.Deployment](t, ms, "Deployment", releaseName+"-"+component).Spec.Template.Spec.Containers[0].Image; got != want {
+		if got := containerOf(t, ms, component, component).Image; got != want {
 			t.Errorf("%s 的镜像是 %s，want %s", component, got, want)
 		}
 	}
@@ -82,8 +81,8 @@ func TestValues_ImageTagPerComponent(t *testing.T) {
 // 镜像自己搬到别的仓库的：三个组件都从那里拉
 func TestValues_OwnRegistry(t *testing.T) {
 	ms := mustRender(t, render{set: []string{"secrets.existingSecret=own", "image.registry=registry.example.com:5000", "image.repository=mirror/atlhyper"}})
-	for _, component := range []string{"controller", "web", "agent"} {
-		got := get[*appsv1.Deployment](t, ms, "Deployment", "atlhyper-"+component).Spec.Template.Spec.Containers[0].Image
+	for _, component := range []string{"controller", "web", "station"} {
+		got := containerOf(t, ms, component, component).Image
 		if want := "registry.example.com:5000/mirror/atlhyper-" + component + ":v1.0.0-abc1234"; got != want {
 			t.Errorf("%s 的镜像 = %s，期望 %s", component, got, want)
 		}

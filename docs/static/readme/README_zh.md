@@ -252,7 +252,7 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
-`clusterId` 是这个集群在 AtlHyper 里的名字。镜像从 GitHub 的容器仓库（ghcr.io）拉，用的是安装包写着的正式版本（`Chart.yaml` 的 `appVersion`）。要用别的版本时，把 `image.tag` 设成 [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web)、[agent](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-agent) 三个镜像已发布的标签；三个标签不同时，分别设 `master.imageTag`、`web.imageTag`、`station.imageTag`。
+`clusterId` 是这个集群在 AtlHyper 里的名字。镜像从 GitHub 的容器仓库（ghcr.io）拉，用的是安装包写着的正式版本（`Chart.yaml` 的 `appVersion`）。要用别的版本时，把 `image.tag` 设成 [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web)、[station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) 三个镜像已发布的标签；三个标签不同时，分别设 `master.imageTag`、`web.imageTag`、`station.imageTag`。
 
 打开页面，用 `admin` 和生成的密码登录：
 
@@ -315,7 +315,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
-kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 ```
 
 **还原备份**
@@ -362,8 +362,7 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
   --from-literal=MASTER_ADMIN_PASSWORD="$(openssl rand -hex 12)" \
   --from-literal=MASTER_JWT_SECRET="$(openssl rand -hex 32)" \
   --from-literal=MASTER_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
-  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)" \
-  --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
+  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)"
 ```
 
 安装包看不到你自己的 Secret 里是什么，改了它 Pod 仍用旧值。改完要自己重启：

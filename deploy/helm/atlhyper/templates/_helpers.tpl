@@ -43,7 +43,7 @@ helm.sh/chart: {{ printf "%s-%s" $root.Chart.Name $root.Chart.Version | replace 
 valueFrom: { secretKeyRef: { name: {{ include "atlhyper.secretName" (index . 0) }}, key: {{ index . 1 }} } }
 {{- end }}
 
-{{/* 自己所在的命名空间与 Pod：报 OpenTelemetry 时带上，Agent 还靠它认出自己在哪台节点 */}}
+{{/* 自己所在的命名空间与 Pod：报 OpenTelemetry 时带上，Station 还靠它认出自己在哪台节点 */}}
 {{- define "atlhyper.podIdentityEnv" -}}
 - name: POD_NAMESPACE
   valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
@@ -51,20 +51,28 @@ valueFrom: { secretKeyRef: { name: {{ include "atlhyper.secretName" (index . 0) 
   valueFrom: { fieldRef: { fieldPath: metadata.name } }
 {{- end }}
 
-{{/* Go 程序的内存目标（GOMEMLIMIT）：容器内存上限的九成，用户改了上限跟着变。快到顶时多回收几次，而不是一口气涨过去被系统终止。
-     没有上限、用户在 extraEnv 里自己写了、或上限用的是少见的写法（如 1e9）时不设。参数：组件的 values */}}
-{{- define "atlhyper.goMemLimitEnv" -}}
-{{- $limit := ((.resources).limits).memory -}}
-{{- $own := false -}}
-{{- range .extraEnv }}{{ if eq .name "GOMEMLIMIT" }}{{ $own = true }}{{ end }}{{ end -}}
-{{- if and $limit (not $own) -}}
+{{/* 一个内存量（K8s 的写法，如 3Gi）的几成是多少 MiB；少见的写法（如 1e9）认不出时为空。参数：list 内存量 几成 */}}
+{{- define "atlhyper.shareInMiB" -}}
+{{- $limit := index . 0 -}}
 {{- $text := ternary (printf "%.0f" (float64 $limit)) (toString $limit) (kindIs "float64" $limit) -}}
 {{- $number := regexFind "^[0-9]+([.][0-9]+)?" $text -}}
 {{- $units := dict "" 1.0 "k" 1e3 "M" 1e6 "G" 1e9 "T" 1e12 "Ki" 1024.0 "Mi" 1048576.0 "Gi" 1073741824.0 "Ti" 1099511627776.0 -}}
 {{- $unit := trimPrefix $number $text -}}
 {{- if and $number (hasKey $units $unit) -}}
+{{- printf "%d" (divf (mulf (float64 $number) (get $units $unit) (index . 1)) 1048576.0 | int64) -}}
+{{- end -}}
+{{- end }}
+
+{{/* Go 程序的内存目标（GOMEMLIMIT）：容器内存上限的九成，用户改了上限跟着变。快到顶时多回收几次，而不是一口气涨过去被系统终止。
+     没有上限、用户在 extraEnv 里自己写了、或上限用的是少见的写法时不设。参数：组件的 values */}}
+{{- define "atlhyper.goMemLimitEnv" -}}
+{{- $own := false -}}
+{{- range .extraEnv }}{{ if eq .name "GOMEMLIMIT" }}{{ $own = true }}{{ end }}{{ end -}}
+{{- $limit := ((.resources).limits).memory -}}
+{{- if and $limit (not $own) -}}
+{{- with include "atlhyper.shareInMiB" (list $limit 0.9) -}}
 - name: GOMEMLIMIT
-  value: {{ printf "%dMiB" (divf (mulf (float64 $number) (get $units $unit) 0.9) 1048576.0 | int64) }}
+  value: {{ . }}MiB
 {{- end -}}
 {{- end -}}
 {{- end }}
@@ -113,24 +121,6 @@ imagePullSecrets: {{- toYaml . | nindent 2 }}
 {{- with .Values.persistence.storageClass }}
 storageClassName: {{ . | quote }}
 {{- end }}
-{{- end }}
-
-{{/* 采集器接收应用数据的地址（OTLP gRPC） */}}
-{{- define "atlhyper.otlpEndpoint" -}}
-{{- printf "http://%s-otel-collector.%s.svc:4317" (include "atlhyper.fullname" .) .Release.Namespace -}}
-{{- end }}
-
-{{/* ClickHouse 原生协议的 host:port */}}
-{{- define "atlhyper.clickhouseAddress" -}}
-{{- if .Values.station.clickhouse.enabled -}}
-{{- printf "%s-clickhouse.%s.svc:9000" (include "atlhyper.fullname" .) .Release.Namespace -}}
-{{- else -}}
-{{- .Values.station.clickhouse.externalEndpoint -}}
-{{- end -}}
-{{- end }}
-
-{{- define "atlhyper.clickhouseUser" -}}
-{{- if .Values.station.clickhouse.enabled }}default{{ else }}{{ .Values.station.clickhouse.externalUsername }}{{ end -}}
 {{- end }}
 
 {{/* 采集器去哪个 Service 找 node-exporter：自己装的，或指定的已有的；都没有时为空（不抓） */}}

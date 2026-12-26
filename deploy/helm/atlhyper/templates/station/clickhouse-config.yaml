@@ -1,19 +1,24 @@
-{{- if and .Values.telemetry.enabled .Values.station.clickhouse.enabled }}
+{{- if include "atlhyper.ownClickhouse" . }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: {{ include "atlhyper.fullname" . }}-clickhouse
   namespace: {{ .Release.Namespace }}
-  labels: {{- include "atlhyper.labels" (list . "clickhouse") | nindent 4 }}
+  labels: {{- include "atlhyper.labels" (list . "station") | nindent 4 }}
 data:
   # ⚠️ ClickHouse 对不认识的配置项不报错：改完用 system.server_settings / system.settings 核对真的生效
+  # 盖掉镜像自带的 docker_related_config.xml（它写着听全部地址）。⛔ 不在 server.xml 里另写监听地址：两个文件都写时谁生效说不准
+  listen.xml: |
+    <clickhouse>
+      <!-- 只有同一个 Pod 里的采集器与 Station 连它：只听本机，没有密码 -->
+      <listen_host>127.0.0.1</listen_host>
+    </clickhouse>
   server.xml: |
     <clickhouse>
       <logger>
         <level>information</level>
         <console>1</console>
       </logger>
-      <listen_host>0.0.0.0</listen_host>
 
       <!-- 参数名是 max_server_memory_usage_to_ram_ratio（带 _to_ram）。
            取 0.7 而不是默认的 0.9：ClickHouse 只统计自己分配的内存，容器的上限还要算页缓存与内核的部分，
@@ -52,7 +57,7 @@ data:
     <clickhouse>
       <profiles>
         <default>
-          <!-- 只记超过 1 秒的查询：Agent 每小时有几万次常规查询，全记会让 query_log 比业务数据还大。
+          <!-- 只记超过 1 秒的查询：Station 每小时有几万次常规查询，全记会让 query_log 比业务数据还大。
                它是 profile 级的设置，⛔ 放进 server.xml 不生效 -->
           <log_queries_min_query_duration_ms>1000</log_queries_min_query_duration_ms>
         </default>

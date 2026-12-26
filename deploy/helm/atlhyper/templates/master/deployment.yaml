@@ -38,7 +38,7 @@ spec:
             - name: {{ . }}
               {{- include "atlhyper.secretRef" (list $ .) | nindent 14 }}
             {{- end }}
-            # 首次启动时登记这个集群，令牌与 Agent 用的是同一枚；之后不再起作用
+            # 首次启动时登记这个集群，令牌与 Station 用的是同一枚；之后不再起作用
             - name: MASTER_BOOTSTRAP_CLUSTER_ID
               value: {{ .Values.clusterId | quote }}
             - name: MASTER_BOOTSTRAP_AGENT_TOKEN

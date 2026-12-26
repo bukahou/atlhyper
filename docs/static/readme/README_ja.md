@@ -253,7 +253,7 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
-`clusterId` は AtlHyper でのこのクラスターの名前です。イメージは GitHub Container Registry（ghcr.io）から取得し、チャートに書かれた正式バージョン（`Chart.yaml` の `appVersion`）を使います。別のビルドを使う場合は、`image.tag` に [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web)、[agent](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-agent) イメージの公開済みタグを指定します。3 つのタグが異なる場合は `master.imageTag`、`web.imageTag`、`station.imageTag` を個別に指定します。
+`clusterId` は AtlHyper でのこのクラスターの名前です。イメージは GitHub Container Registry（ghcr.io）から取得し、チャートに書かれた正式バージョン（`Chart.yaml` の `appVersion`）を使います。別のビルドを使う場合は、`image.tag` に [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web)、[station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) イメージの公開済みタグを指定します。3 つのタグが異なる場合は `master.imageTag`、`web.imageTag`、`station.imageTag` を個別に指定します。
 
 Web UI を開き、`admin` と生成されたパスワードでサインインします。
 
@@ -316,7 +316,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
-kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 ```
 
 **バックアップからの復元**
@@ -363,8 +363,7 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
   --from-literal=MASTER_ADMIN_PASSWORD="$(openssl rand -hex 12)" \
   --from-literal=MASTER_JWT_SECRET="$(openssl rand -hex 32)" \
   --from-literal=MASTER_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
-  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)" \
-  --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
+  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)"
 ```
 
 チャートは自分で用意した Secret の中身を見られないため、変更しても Pod は古い値のままです。変更したら再起動してください。

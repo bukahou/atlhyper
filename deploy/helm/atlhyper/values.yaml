@@ -2,7 +2,7 @@
 # Set once: the cluster is registered under this name on first start.
 clusterId: ""
 
-# AtlHyper's own images: <registry>/<repository>-{controller,web,agent}:<tag>
+# AtlHyper's own images: <registry>/<repository>-{controller,web,station}:<tag>
 image:
   registry: ghcr.io
   repository: bukahou/atlhyper
@@ -17,8 +17,8 @@ admin:
 
 secrets:
   # Use this Secret instead of a generated one. Keys: MASTER_ADMIN_PASSWORD, MASTER_JWT_SECRET (32 bytes or more),
-  # MASTER_ENCRYPTION_KEY (32 bytes or more), AGENT_MASTER_TOKEN ("atlk_" followed by 43 or more letters, digits, "-" or "_"),
-  # CLICKHOUSE_PASSWORD (letters and digits only; not needed when telemetry.enabled is false).
+  # MASTER_ENCRYPTION_KEY (32 bytes or more), AGENT_MASTER_TOKEN ("atlk_" followed by 43 or more letters, digits, "-" or "_")
+  # and, only with an external ClickHouse, CLICKHOUSE_PASSWORD (letters and digits only).
   # Required when rendering without access to the cluster (Argo CD, helm template).
   # Pods read it when they start: restart them after changing it (with the generated Secret, helm upgrade restarts them).
   existingSecret: ""
@@ -77,6 +77,7 @@ station:
   resources:
     requests: { cpu: 50m, memory: 64Mi }
     limits: { memory: 512Mi }
+  # Where the whole Pod runs: the Station, its Collector and ClickHouse.
   nodeSelector: {}
   tolerations: []
   affinity: {}
@@ -93,11 +94,13 @@ station:
       ciliumEnvoy: false
       # Packets dropped on each node and why, from Cilium's Hubble (its "drop" metric must be on). Shown with node and ingress incidents.
       ciliumDrops: false
+    # The Collector's own limits (memory_limiter, GOMEMLIMIT, GOMAXPROCS) follow the limits here.
     resources:
       requests: { cpu: 200m, memory: 512Mi }
       limits: { cpu: "3", memory: 3Gi }
 
   clickhouse:
+    # It runs in the Station's Pod and listens only there: no Service, no password.
     # false: use the ClickHouse at externalEndpoint.
     enabled: true
     image: docker.io/clickhouse/clickhouse-server:24.8
@@ -111,8 +114,9 @@ station:
     # The Collector creates the database and its tables.
     database: atlhyper
     persistence:
-      # Set once: a StatefulSet's volume claim cannot be changed.
+      # Can be increased later when the StorageClass allows it; Kubernetes refuses to shrink a volume.
       size: 20Gi
+      # Use this PersistentVolumeClaim instead of creating one.
       existingClaim: ""
     resources:
       requests: { cpu: 500m, memory: 2Gi }
@@ -135,7 +139,7 @@ agent:
       limits: { cpu: 200m, memory: 128Mi }
 
 networkPolicy:
-  # Only the web UI and the Station can reach the Master, only this namespace can reach ClickHouse.
+  # Only the web UI and the Station can reach the Master, other Pods can reach only the ports of the Station that receive telemetry.
   # Takes effect only when the cluster's network plugin enforces NetworkPolicy.
   enabled: true
 
