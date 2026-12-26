@@ -21,6 +21,12 @@ export const services: Row[] = [
   service("recommendation-engine-worker", 6.4, 310, 0, "ok", "ok"),
 ];
 
+/** 几个正常、不正常、还说不准（后端数好的那一份） */
+export const healthOf = (rows: Row[]): Schemas["ServiceListView"]["facets"]["health"] => {
+  const count = (...tones: string[]) => rows.filter((r) => tones.includes(r.status.tone)).length;
+  return { ok: count("ok"), bad: count("warn", "crit"), unknown: count("unknown") };
+};
+
 const untraced = service("legacy-mailer", 0, 0, 0, "unknown", "unknown", { traced: false, environment: "", series: { rps: [], p95Ms: [] }, pods: { ready: 1, total: 1 }, alsoServices: ["legacy-mailer-metrics"] });
 
 const range = (metric: string, unit: Schemas["MetricRange"]["unit"], baseline: number, low: number, high: number): Schemas["MetricRange"] => ({ metric, unit, baseline, low, high, learning: false, samples: 400, learnAfter: 100 });
@@ -89,7 +95,7 @@ export const checkoutReleases: Schemas["ServiceReleases"] = {
 };
 
 export const servicesData = {
-  "GET /api/v2/observe/services": { window: lastHour, seriesStepSeconds: 120, items: services, untraced: [untraced], facets: { namespaces: [{ name: "shop", count: 6 }], environments: [{ name: "prod", count: 5 }] } },
+  "GET /api/v2/observe/services": { window: lastHour, seriesStepSeconds: 120, items: services, untraced: [untraced], facets: { health: healthOf(services), namespaces: [{ name: "shop", count: 6 }], environments: [{ name: "prod", count: 5 }] } },
   "GET /api/v2/observe/services/map": {
     window: lastHour, entryWindowSeconds: 5 * MINUTE, idleAfterSeconds: DAY, hosts: [{ node: "node-1", serviceIds: ["web", "catalog"], troubled: 1 }, { node: "node-2", serviceIds: ["checkout"], troubled: 1 }],
     nodes: [node("shop.example.com", "entry", "entry", 0, "crit", "errors_over_target"), node("web", "service", "edge", 0, "warn", "affected"), node("checkout", "service", "app", 0, "crit", "slow", { incidentId: "inc-1001" }), node("catalog", "service", "app", 0, "ok", "ok"), node("recommendation-engine-worker", "service", "app", 1, "ok", "ok"), node("orders-db", "database", "data", 0, "ok", "ok")],

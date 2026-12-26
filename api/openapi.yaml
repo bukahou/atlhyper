@@ -20860,7 +20860,7 @@ components:
           description: 这份简报里读不到的部分（其余照出）；都读到为空数组。slo = 入口达标情况（与 SLO 页同一份汇总）
           items:
             type: string
-            enum: [signals, incidents, risk, incident_detail, investigation, slo, freshness, nodes, releases]
+            enum: [signals, incidents, risk, incident_detail, investigation, slo, freshness, nodes, releases, services]
     BriefLead:
       type: object
       additionalProperties: false
@@ -20897,7 +20897,7 @@ components:
     BriefWatch:
       type: object
       additionalProperties: false
-      description: 不急但值得看一眼的几件：有异常信号还没到开事件的对象、没达标的入口
+      description: 不急但值得看一眼的几件：发布之后变差了还没好的服务、有异常信号还没到开事件的对象、没达标的入口
       required: [items, more, missing, outdated]
       properties:
         items:
@@ -20930,7 +20930,7 @@ components:
           description: 没取到的来源；都取到为空数组
           items:
             type: string
-            enum: [risk, slo]
+            enum: [services, risk, slo]
         outdated:
           type: boolean
           description: 数据不是现在的（失联、监控断了、读不到）：没有列出来不等于没有
@@ -21962,8 +21962,22 @@ components:
         facets:
           type: object
           additionalProperties: false
-          required: [namespaces, environments]
+          required: [namespaces, environments, health]
           properties:
+            health:
+              type: object
+              additionalProperties: false
+              description: 列出来的行里几个正常、几个不正常、几个还说不准（服务页那句、总览写的个数都是它）
+              required: [ok, bad, unknown]
+              properties:
+                ok:
+                  type: integer
+                bad:
+                  type: integer
+                  description: 状态是 warn / crit 的
+                unknown:
+                  type: integer
+                  description: 还没有它的风险数据（刚看到不久、刚改名），说不准
             namespaces:
               type: array
               description: 按服务个数从多到少（只数 items，即所选环境里的行）
@@ -25145,6 +25159,16 @@ components:
       - service.release_unclear
       - service.release_watching
       - map.release_worse
+      - watch.release_slower
+      - watch.release_slower_usual
+      - watch.release_errors
+      - brief.scope_but
+      - brief.release_slower
+      - brief.release_errors
+      - brief.release_worse
+      - brief.unsure
+      - services.ok_some
+      - services.unsure
       - service.no_requests
       - service.env_required
       - service.time_in

@@ -10,5 +10,21 @@ const (
 	CodeServiceReleaseWatching    = "service.release_watching"     // {at, minutes}：刚发布几分钟，还在看
 	CodeServiceReleaseUnread      = "service.release_unread"       // {}：最近一次发布之后有没有变差，没查到
 
+	// 总览「值得看一眼」
+	CodeWatchReleaseSlower      = "watch.release_slower"       // {at, metric, beforeMs, afterMs}
+	CodeWatchReleaseSlowerUsual = "watch.release_slower_usual" // {at, afterMs, usualMs}
+	CodeWatchReleaseErrors      = "watch.release_errors"       // {at, afterPct, usualPct}
+
+	// 总览最上面那几句：发布之后变差的点名，还说不准的写几个
+	CodeBriefScopeBut      = "brief.scope_but"      // {services, hosts, nodes}：除了后面说的都和平时一样
+	CodeBriefReleaseSlower = "brief.release_slower" // {name}
+	CodeBriefReleaseErrors = "brief.release_errors" // {name}
+	CodeBriefReleaseWorse  = "brief.release_worse"  // {name, count}：几个服务发布后变差了，先点一个
+	CodeBriefUnsure        = "brief.unsure"         // {count}：几个服务还说不准
+
+	// 服务页那一句：几个正常、几个还说不准
+	CodeServicesOKSome = "services.ok_some" // {ok}：几个正常（另有还说不准的，后面写）
+	CodeServicesUnsure = "services.unsure"  // {count}：几个还说不准
+
 	CodeMapReleaseWorse = "map.release_worse" // {count, first}：几个服务发布之后变差了，还没好
 )

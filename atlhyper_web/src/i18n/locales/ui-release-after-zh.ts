@@ -45,6 +45,16 @@ export const releaseAfterZh = {
 
 /** 服务详情顶上那句、总览「值得看一眼」、依赖图里关于发布的几句（usePhraseText 按代码取） */
 export const releaseCodesZh = {
+  "watch.release_slower": "{at} 发布后变慢了：{metric} 从 {beforeMs}变成 {afterMs}，还没到报警的程度",
+  "watch.release_slower_usual": "{at} 发布后变慢了：P99 到了 {afterMs}，平时最多 {usualMs}，还没到报警的程度",
+  "watch.release_errors": "{at} 发布后错误变多了：错误率到了 {afterPct}%，平时最多 {usualPct}%，还没到报警的程度",
+  "brief.scope_but": "{services} 个服务、{hosts} 个对外网址、{nodes} 台节点，除了下面说的都和平时一样。",
+  "brief.release_slower": "{name} 发布后变慢了，见下面。",
+  "brief.release_errors": "{name} 发布后错误变多了，见下面。",
+  "brief.release_worse": "{name} 等 {count} 个服务发布后变差了，见下面。",
+  "brief.unsure": "{count} 个服务还说不准，平时的样子还在学。",
+  "services.ok_some": "{ok} 个服务正常。",
+  "services.unsure": "{count} 个还说不准，平时的样子还在学。",
   "service.release_slower": "{at} 发布后变慢了：{metric} 从 {beforeMs} 到 {afterMs}（和发布前 {minutes} 分钟比）。",
   "service.release_slower_usual": "{at} 发布后变慢了：P99 到了 {afterMs}，平时最多 {usualMs}。",
   "service.release_errors": "{at} 发布后错误变多了：错误率到了 {afterPct}%，平时最多 {usualPct}%。",

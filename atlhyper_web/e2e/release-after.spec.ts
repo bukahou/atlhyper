@@ -1,9 +1,10 @@
 /** 每次发布之后有没有变差：服务清单、总览、变更三处写的是同一份 */
 import { releaseAfterText, releaseWorseText } from "@/ui/release/after-text";
+import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { after, changesData, checkoutRelease, releaseRow, releaseRows, single } from "./data/changes";
 import { calmBrief } from "./data/insights";
-import { cartRelease, services, servicesData } from "./data/services";
+import { cartRelease, healthOf, services, servicesData } from "./data/services";
 import { NOW } from "./data/time";
 import { OtherVersion } from "./support/routes";
 import { expect, test } from "./support/test";
@@ -54,4 +55,26 @@ test("总览与变更页：每条发布下面写几个服务、之后有没有�
     }
     await p.setViewportSize({ width: 1440, height: 900 });
   }
+});
+
+test("总览：最上面点名发布后变差的，下面列在值得看一眼；几个正常、几个还说不准与服务页是同一个数", async ({ page: p, app, backend, t }) => {
+  const codes = t.ui.insight.codes;
+  const list = servicesData["GET /api/v2/observe/services"];
+  const unsure = { ...services[4], name: "renamed", status: { tone: "unknown" as const, code: "unknown" } };
+  const items = [...services.slice(2), unsure]; // cart 变差了、两个正常、一个还说不准
+  const health = healthOf(items);
+  expect(health).toEqual({ ok: 2, bad: 1, unknown: 1 });
+  backend.on("GET /api/v2/observe/services", { ...list, items, facets: { ...list.facets, health } });
+  const slower = { code: "watch.release_slower" as const, params: { at: cartRelease.at, minutes: 30, metric: "P95", beforeMs: 52, afterMs: 193 } };
+  backend.on("GET /api/v2/overview/brief", {
+    ...calmBrief,
+    body: [{ code: "brief.scope_but", params: { services: 4, hosts: 3, nodes: 3 } }, { code: "brief.release_slower", params: { name: "cart" } }, { code: "brief.unsure", params: { count: 1 } }],
+    calm: { ...calmBrief.calm, watch: { ...calmBrief.calm.watch, items: [{ type: "service", namespace: "shop", name: "cart", host: "", notes: [slower] }] } },
+  });
+  await app.open(paths.home());
+  await expect(p.locator(".g-calm-p")).toHaveText("4 个服务、3 个对外网址、3 台节点，除了下面说的都和平时一样。cart 发布后变慢了，见下面。1 个服务还说不准，平时的样子还在学。");
+  await expect(p.locator(".g-watch")).toContainText("发布后变慢了：P95 从 52 毫秒变成 193 毫秒，还没到报警的程度");
+  const h = t.ui.home.services;
+  await expect(p.locator(".card", { has: p.getByRole("heading", { name: new RegExp(`^${h.title}`) }) })).toContainText([fill(h.ok, { n: 2 }), fill(h.bad, { n: 1 }), fill(h.unknown, { n: 1 })].join(t.ui.join.comma));
+  expect(codes["services.unsure"]).toContain("还说不准");
 });

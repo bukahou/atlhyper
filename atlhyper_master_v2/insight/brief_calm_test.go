@@ -3,6 +3,7 @@ package insight
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -22,8 +23,9 @@ type calmStub struct {
 	nodes    []model.NodeMetricsView
 	releases []model.ChangeRow
 	domains  []model.DomainSLOResponseV2
+	services []model.ServiceRow
 
-	ovErr, sigErr, freshErr, riskErr, nodesErr, domainsErr error
+	ovErr, sigErr, freshErr, riskErr, nodesErr, domainsErr, servicesErr error
 }
 
 func freshness(k8s, metricsStatus model.FreshnessStatus) *model.FreshnessResponse {
@@ -57,6 +59,14 @@ func (s *calmStub) ListNodeMetricsViews(context.Context, string) ([]model.NodeMe
 }
 func (s *calmStub) ListChangeRows(context.Context, model.ChangeListQuery) (*model.ChangeRowsResponse, error) {
 	return &model.ChangeRowsResponse{Rows: s.releases}, nil
+}
+
+func (s *calmStub) ListServiceRows(context.Context, string, *model.APMWindow, *string) (*model.ServiceListView, error) {
+	rows := s.services
+	for i := len(rows); i < 18 && s.services == nil; i++ {
+		rows = append(rows, model.ServiceRow{Name: fmt.Sprintf("svc-%d", i), Namespace: "shop", Status: stOK})
+	}
+	return &model.ServiceListView{Items: rows, Facets: model.ServiceFacets{Health: model.ServiceHealthOf(rows)}}, s.servicesErr
 }
 
 func (s *calmStub) GetSLODomains(context.Context, string, string) (*model.SLODomainsResponseV2, error) {

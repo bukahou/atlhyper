@@ -8,6 +8,30 @@ type ServiceFacets struct {
 	Namespaces []NamespaceFacet `json:"namespaces"`
 	// Environments 全部行按环境数（name 为空串 = 未标环境），按个数从多到少、同数按名字，未标环境排最后
 	Environments []EnvironmentFacet `json:"environments"`
+	// Health 列出来的行里几个正常、几个不正常、几个还说不准（服务页、总览各处写的个数都是它）
+	Health ServiceHealth `json:"health"`
+}
+
+// ServiceHealth 几个服务正常、不正常、还说不准（还没有它的风险数据：刚看到不久、刚改名）
+type ServiceHealth struct {
+	OK      int `json:"ok"`
+	Bad     int `json:"bad"`
+	Unknown int `json:"unknown"`
+}
+
+// ServiceHealthOf 按各行的状态数
+func ServiceHealthOf(rows []ServiceRow) (h ServiceHealth) {
+	for i := range rows {
+		switch rows[i].Status.Tone {
+		case ToneOK:
+			h.OK++
+		case ToneWarn, ToneCrit:
+			h.Bad++
+		default:
+			h.Unknown++
+		}
+	}
+	return h
 }
 
 // EnvironmentFacet 一个环境里有几行服务

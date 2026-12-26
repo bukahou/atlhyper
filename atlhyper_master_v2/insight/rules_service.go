@@ -28,54 +28,13 @@ func buildService(ctx context.Context, src ServicesSource, req Request) (*model.
 	return withSpan(serviceInsight(d), windowSpan(req, req.APM != nil, apm.SnapshotWindow)), nil
 }
 
-// releasePhrases 发布之后变差了、还没好的说法（错误在前、变慢在后）；没有变差、已经好了的为空。服务详情与总览「值得看一眼」共用
-func releasePhrases(o *model.ReleaseOutcome) (out []model.Phrase) {
-	if o == nil || o.State != model.ReleaseStillWorse {
-		return nil
-	}
-	for _, m := range o.Worse {
-		usual := 0.0
-		if m.Usual != nil {
-			usual = *m.Usual
-		}
-		switch {
-		case m.Kind == model.ReleaseWorseErrors:
-			out = append(out, model.NewPhrase(CodeServiceReleaseErrors, map[string]any{"at": o.At, "afterPct": m.After, "usualPct": usual}))
-		case m.Before == nil:
-			out = append(out, model.NewPhrase(CodeServiceReleaseSlowerUsual, map[string]any{"at": o.At, "afterMs": m.After, "usualMs": usual}))
-		default:
-			metric := map[string]string{"p95Ms": "P95", "p99Ms": "P99"}[m.Metric]
-			out = append(out, model.NewPhrase(CodeServiceReleaseSlower, map[string]any{"at": o.At, "minutes": m.Minutes, "metric": metric, "beforeMs": *m.Before, "afterMs": m.After}))
-		}
-	}
-	return out
-}
-
-// releaseNote 发布不影响现在这句结论时补的一句：刚发布还在看、变差过已经好了或看不出好没好、没查到；都不是时没有
-func releaseNote(o *model.ReleaseOutcome) (model.Phrase, bool) {
-	if o == nil {
-		return model.Phrase{}, false
-	}
-	switch o.State {
-	case model.ReleaseWatching:
-		return model.NewPhrase(CodeServiceReleaseWatching, map[string]any{"at": o.At, "minutes": o.Minutes}), true
-	case model.ReleaseRecovered:
-		return model.NewPhrase(CodeServiceReleaseRecovered, map[string]any{"at": o.At}), true
-	case model.ReleaseUnclear:
-		return model.NewPhrase(CodeServiceReleaseUnclear, map[string]any{"at": o.At}), true
-	case model.ReleaseUnread:
-		return model.NewPhrase(CodeServiceReleaseUnread, nil), true
-	}
-	return model.Phrase{}, false
-}
-
 func serviceInsight(d *model.ServiceDetailView) *model.Insight {
 	st := d.Service.Status
 	out := &model.Insight{Tone: st.Tone}
 	if d.Service.IncidentID != "" {
 		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: d.Service.IncidentID}})
 	}
-	worse := releasePhrases(d.Release)
+	worse := releasePhrases(d.Release, serviceReleaseWords)
 	switch {
 	case d.EnvironmentRequired:
 		out.Headline = model.NewPhrase(CodeServiceEnvRequired, map[string]any{"count": len(d.Environments)})

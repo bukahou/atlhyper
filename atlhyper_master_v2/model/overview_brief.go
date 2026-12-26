@@ -32,6 +32,7 @@ const (
 	BriefPartFreshness      = "freshness"       // 各信号多久没有新数据
 	BriefPartNodes          = "nodes"           // 各节点的用量
 	BriefPartReleases       = "releases"        // 最近的发布
+	BriefPartServices       = "services"        // 各服务的状态与发布之后有没有变差（与服务清单同一份）
 )
 
 // OverviewBrief 总览顶上的简报：状态、一句标题、几句正文、建议的问题、四个数。都按规则生成，后端只给代码和参数

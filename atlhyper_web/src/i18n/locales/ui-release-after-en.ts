@@ -33,6 +33,16 @@ export const releaseAfterEn: typeof releaseAfterZh = {
 };
 
 export const releaseCodesEn: typeof releaseCodesZh = {
+  "watch.release_slower": "Slower since the {at} release: {metric} went from {beforeMs} to {afterMs}, not enough to alert",
+  "watch.release_slower_usual": "Slower since the {at} release: P99 reached {afterMs}, usually {usualMs} at most, not enough to alert",
+  "watch.release_errors": "More errors since the {at} release: the error rate reached {afterPct}%, usually {usualPct}% at most, not enough to alert",
+  "brief.scope_but": "{services} {services|service|services}, {hosts} public {hosts|domain|domains} and {nodes} {nodes|node|nodes} look as usual, except for the following.",
+  "brief.release_slower": "{name} got slower after a release, see below.",
+  "brief.release_errors": "{name} has had more errors since a release, see below.",
+  "brief.release_worse": "{name} and others got worse after a release ({count} {count|service|services}), see below.",
+  "brief.unsure": "{count} {count|service is|services are} still learning {count|its|their} usual levels, so it’s too early to tell.",
+  "services.ok_some": "{ok} {ok|service is|services are} fine.",
+  "services.unsure": "{count} {count|is|are} still learning {count|its|their} usual levels, so it’s too early to tell.",
   "service.release_slower": "Slower since the {at} release: {metric} went from {beforeMs} to {afterMs} (compared with the {minutes} minutes before it).",
   "service.release_slower_usual": "Slower since the {at} release: P99 reached {afterMs}, against a usual maximum of {usualMs}.",
   "service.release_errors": "More errors since the {at} release: the error rate reached {afterPct}%, against a usual maximum of {usualPct}%.",

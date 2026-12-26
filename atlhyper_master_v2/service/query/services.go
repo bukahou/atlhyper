@@ -128,6 +128,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	for i, by := range model.DistinguishSameNames(ids) {
 		out.Items[i].DistinguishBy = by
 	}
+	out.Facets.Health = model.ServiceHealthOf(out.Items)
 	for _, g := range groupByWorkload(snap, untracedServices(snap)) {
 		target := serviceresolve.Of(snap).ResolveService(g.namespace, g.name)
 		row := serviceRow(g.namespace, g.name, nil, nil, servicePods(target.Pods), riskOf.of(g.namespace, g.name, nil))

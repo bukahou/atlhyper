@@ -13,24 +13,30 @@ var (
 )
 
 func TestServicesInsight(t *testing.T) {
-	bad := servicesInsight(&model.ServiceListView{Items: []model.ServiceRow{
+	bad := servicesOf([]model.ServiceRow{
 		{Name: "checkout", Status: stSlow}, {Name: "gateway", Status: stAff}, {Name: "auth", Status: stOK},
-	}})
+	})
 	if bad.Headline.Code != CodeServicesUnhealthy || bad.Headline.Params["bad"] != 2 || bad.Headline.Params["worst"] != "checkout" || bad.Tone != model.ToneCrit {
 		t.Errorf("有不正常的：%+v", bad.Headline)
 	}
 	if len(bad.Detail) != 1 || bad.Detail[0].Params["count"] != 1 {
 		t.Errorf("其余正常的个数：%+v", bad.Detail)
 	}
-	ok := servicesInsight(&model.ServiceListView{Items: []model.ServiceRow{
+	ok := servicesOf([]model.ServiceRow{
 		{Name: "gateway", RPS: 900, P95Ms: 20, Status: stOK}, {Name: "checkout", RPS: 30, P95Ms: 286, Status: stOK},
-	}})
+	})
 	if ok.Headline.Code != CodeServicesOK || len(ok.Detail) != 2 || ok.Detail[0].Params["name"] != "gateway" || ok.Detail[1].Params["name"] != "checkout" {
 		t.Errorf("都正常时说最忙与最慢的：%+v %+v", ok.Headline, ok.Detail)
 	}
 	if len(ok.Actions) != 1 || ok.Actions[0].Code != ActionViewMap {
 		t.Errorf("按钮：%+v", ok.Actions)
 	}
+}
+
+
+// servicesOf 这几行的清单（个数照清单自己数的）→ 服务页那句
+func servicesOf(rows []model.ServiceRow) *model.Insight {
+	return servicesInsight(&model.ServiceListView{Items: rows, Facets: model.ServiceFacets{Health: model.ServiceHealthOf(rows)}})
 }
 
 func TestServiceInsight(t *testing.T) {

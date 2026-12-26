@@ -33,6 +33,16 @@ export const releaseAfterJa: typeof releaseAfterZh = {
 };
 
 export const releaseCodesJa: typeof releaseCodesZh = {
+  "watch.release_slower": "{at} のリリース後に遅くなりました。{metric} が {beforeMs} から {afterMs} に。アラートを出すほどではありません",
+  "watch.release_slower_usual": "{at} のリリース後に遅くなりました。P99 が {afterMs} に（普段は最大 {usualMs}）。アラートを出すほどではありません",
+  "watch.release_errors": "{at} のリリース後にエラーが増えました。エラー率が {afterPct}% に（普段は最大 {usualPct}%）。アラートを出すほどではありません",
+  "brief.scope_but": "サービス {services} 件、公開ドメイン {hosts} 件、ノード {nodes} 台は、次の点を除いて普段どおりです。",
+  "brief.release_slower": "{name} がリリース後に遅くなりました（下を参照）。",
+  "brief.release_errors": "{name} でリリース後にエラーが増えました（下を参照）。",
+  "brief.release_worse": "{name} など {count} 件のサービスがリリース後に悪化しました（下を参照）。",
+  "brief.unsure": "サービス {count} 件は普段の値を学習中で、まだ判断できません。",
+  "services.ok_some": "{ok} 個のサービスは正常です。",
+  "services.unsure": "{count} 個は普段の値を学習中で、まだ判断できません。",
   "service.release_slower": "{at} のリリース後に遅くなりました。{metric} が {beforeMs} から {afterMs} になっています（リリース前 {minutes} 分との比較）。",
   "service.release_slower_usual": "{at} のリリース後に遅くなりました。P99 が {afterMs} になっています（普段は最大 {usualMs}）。",
   "service.release_errors": "{at} のリリース後にエラーが増えました。エラー率が {afterPct}% になっています（普段は最大 {usualPct}%）。",

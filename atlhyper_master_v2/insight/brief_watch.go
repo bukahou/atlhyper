@@ -15,11 +15,20 @@ import (
 // watchItems 「值得看一眼」最多列几件
 const watchItems = 5
 
-// watch 不急但值得看一眼的：有异常信号、还没到开事件的对象（风险高的在前），再是没达标的入口（与 SLO 页同一份，最差的在前）。
+// watch 不急但值得看一眼的：发布之后变差了、还没好的服务（与服务清单同一份），再是有异常信号、还没到开事件的对象（风险高的在前），
+// 最后是没达标的入口（与 SLO 页同一份，最差的在前）。
 // 只用别处已经判好的，这里不另定门槛；没取到的来源写进 Missing，不当成没有
 func (b *Briefer) watch(ctx context.Context, clusterID string, in calmInput) model.BriefWatch {
 	list := watchList{at: map[string]int{}}
 	out := model.BriefWatch{Missing: []string{}}
+	if in.services == nil {
+		out.Missing = append(out.Missing, model.BriefPartServices)
+	}
+	for _, r := range worseReleases(in.services) {
+		for _, note := range releasePhrases(r.Release, watchReleaseWords) {
+			list.add(model.BriefWatchItem{Type: "service", Namespace: r.Namespace, Name: r.Name}, note)
+		}
+	}
 	if in.risk == nil {
 		out.Missing = append(out.Missing, model.BriefPartRisk)
 	} else {
