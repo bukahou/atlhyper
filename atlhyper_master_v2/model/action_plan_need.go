@@ -46,8 +46,8 @@ var planNeedLabels = map[string]string{
 	PlanNeedChangeEvidence:   "这条改动指得到依据（调查证实了的判断里有一条说的就是它改的对象）",
 	PlanNeedLatestReport:     "调查是最新的",
 	PlanNeedAuthorized:       "仍在自己动手档与白名单里",
-	PlanNeedSequencedAgent:   "集群的快照带序号（Agent 不是旧版本）",
-	PlanNeedTargetUID:        "改的对象带 UID（Agent 不是旧版本；没有时只能按创建时间核对是不是同一个对象）",
+	PlanNeedSequencedAgent:   "集群的快照带序号（版本较旧的 Station 或 v3 的 Agent 不带）",
+	PlanNeedTargetUID:        "改的对象带 UID（版本较旧的 Station 或 v3 的 Agent 不带；没有时只能按创建时间核对是不是同一个对象）",
 	PlanNeedOwnerKnown:       "认得准对象归不归 Argo CD 管",
 	PlanNeedPreviousVerified: "同一对象上一次的执行结果已核实",
 }

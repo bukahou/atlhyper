@@ -84,7 +84,7 @@ func (h *CapacityHandler) RefreshForecast(w http.ResponseWriter, r *http.Request
 	case errors.Is(err, model.ErrClusterOffline):
 		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线")
 	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &agentErr) && agentErr.Code == command.CodeTimeout:
-		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Agent 结果超时")
+		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Station 结果超时")
 	case errors.As(err, &agentErr):
 		WriteViewError(w, http.StatusBadGateway, CodeUpstreamUnavailable, "暂时取不到每天的最大用量")
 	default:

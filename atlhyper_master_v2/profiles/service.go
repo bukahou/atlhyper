@@ -182,7 +182,7 @@ func (s *Service) CaptureFor(ctx context.Context, req model.ProfileCaptureReques
 	}
 	raw, err := base64.StdEncoding.DecodeString(res.Output)
 	if err != nil {
-		return nil, fmt.Errorf("Agent 交回的剖析文件: %w", err)
+		return nil, fmt.Errorf("Station 交回的剖析文件: %w", err)
 	}
 	parsed, err := Parse(raw, req.Kind, s.cls)
 	if err != nil {

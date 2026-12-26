@@ -194,7 +194,7 @@ func logPartsFor(parts []string) []string {
 func collectLive(action string, raw []byte, collect func(hourPayload)) error {
 	p, err := decodeAnswer(action, raw)
 	if err != nil {
-		log.Warn("Agent 给的按小时的统计用不了，改为整段现查", "err", err)
+		log.Warn("Station 给的按小时的统计用不了，改为整段现查", "err", err)
 		return errUseDirect
 	}
 	collect(p)
@@ -224,7 +224,7 @@ func decodeAnswer(action string, raw []byte) (hourPayload, error) {
 	}
 	switch {
 	case scheme != want:
-		return p, fmt.Errorf("%w：Agent 是第 %d 版，这里是第 %d 版", errOtherScheme, scheme, want)
+		return p, fmt.Errorf("%w：Station 是第 %d 版，这里是第 %d 版", errOtherScheme, scheme, want)
 	case cut:
 		return p, errTruncated
 	}

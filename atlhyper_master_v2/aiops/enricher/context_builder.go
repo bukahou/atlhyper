@@ -74,7 +74,7 @@ func incidentStateText(inc *database.AIOpsIncident) string {
 
 // lostClosedText 失联关闭的事件交给模型的写法：关闭时刻不是恢复时刻
 func lostClosedText(at time.Time) string {
-	return fmt.Sprintf("因失联关闭于 %s（主体长时间没有数据：对象已删除或 Agent 断连），实际何时恢复不知道", stamp(at))
+	return fmt.Sprintf("因失联关闭于 %s（主体长时间没有数据：对象已删除或 Station 断连），实际何时恢复不知道", stamp(at))
 }
 
 // describeActivePeriod 「异常持续」一行 + 恢复后的当前阶段；失联关闭的不写恢复时刻

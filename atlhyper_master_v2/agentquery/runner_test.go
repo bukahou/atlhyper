@@ -98,7 +98,7 @@ func TestRun_NotConfiguredIsNotLogged(t *testing.T) {
 	if _, err := NewAgentQueryRunner(cmds).Run(context.Background(), "cluster-a", command.ActionQueryMetrics, okQuery(), time.Minute); !errors.As(err, &failed) || failed.Code != command.CodeNotConfigured {
 		t.Fatalf("应当报出没有接入：%v", err)
 	}
-	if rec, ok := exported.Find("Agent 查询失败"); ok && rec.Level > slog.LevelDebug {
+	if rec, ok := exported.Find("Station 查询失败"); ok && rec.Level > slog.LevelDebug {
 		t.Errorf("不该按失败记：%v", rec.Level)
 	}
 }
@@ -111,7 +111,7 @@ func TestRun_AgentRawErrorStaysLocal(t *testing.T) {
 	if _, err := NewAgentQueryRunner(cmds).Run(context.Background(), "cluster-a", command.ActionQueryMetrics, okQuery(), time.Minute); err == nil {
 		t.Fatal("Agent 失败应报错")
 	}
-	rec, ok := exported.Find("Agent 查询失败")
+	rec, ok := exported.Find("Station 查询失败")
 	if !ok {
 		t.Fatal("失败应记一条日志")
 	}

@@ -104,6 +104,9 @@ func (s *PlanService) ProposeChange(ctx context.Context, clusterID, source strin
 	if err := change.Validate(); err != nil {
 		return nil, fmt.Errorf("%w：%v", model.ErrPlanInvalid, err)
 	}
+	if err := s.refuseSidecar(clusterID, change); err != nil {
+		return nil, err
+	}
 	open, err := s.repo.List(ctx, database.ActionPlanQuery{ClusterID: clusterID, Source: source, TargetKey: change.EntityKey(), Statuses: model.PlanOpenStatuses})
 	if err != nil {
 		return nil, err

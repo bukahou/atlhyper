@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/codelocate/source"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -225,16 +226,8 @@ func suspectOf(d *deployCandidate, onset time.Time) *model.ChainSuspect {
 		BeforeSeconds: int64(onset.Sub(d.at) / time.Second), From: from, To: to}
 }
 
-// RolloutTags 一次发布换镜像的前后标签（几个容器一起换时取第一个）；不是换镜像、镜像没有标签为空串
+// RolloutTags 一次发布换镜像的前后标签（几个容器一起换时取第一个，sidecar 不算）；不是换镜像、镜像没有标签为空串
 func RolloutTags(detail json.RawMessage) (from, to string) {
-	var d struct {
-		Images []struct {
-			From string `json:"from"`
-			To   string `json:"to"`
-		} `json:"images"`
-	}
-	if json.Unmarshal(detail, &d) != nil || len(d.Images) == 0 {
-		return "", ""
-	}
-	return source.ImageTag(d.Images[0].From), source.ImageTag(d.Images[0].To)
+	a, b := changes.FirstImageChange(detail)
+	return source.ImageTag(a), source.ImageTag(b)
 }

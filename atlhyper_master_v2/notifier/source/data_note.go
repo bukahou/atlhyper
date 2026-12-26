@@ -133,7 +133,7 @@ func (s *DataNoteSource) notesOf(clusterID string, now time.Time) (notes []dataN
 func (s *DataNoteSource) check() {
 	agents, err := s.agents.ListAgents()
 	if err != nil {
-		log.Error("获取 Agent 列表失败，本轮不看时钟与链路采样", "err", err)
+		log.Error("获取 Station 列表失败，本轮不看时钟与链路采样", "err", err)
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), sourceStoreTimeout)

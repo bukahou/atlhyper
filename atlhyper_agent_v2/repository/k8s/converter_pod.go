@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"AtlHyper/atlhyper_agent_v2/sdk"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 
@@ -237,7 +238,9 @@ func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 
 	// Containers（合并 spec 和 status）
 	for i := range running {
-		pod.Containers = append(pod.Containers, convertPodContainer(&running[i], statuses[running[i].Name]))
+		c := convertPodContainer(&running[i], statuses[running[i].Name])
+		c.Sidecar = sdk.IsSidecar(&running[i])
+		pod.Containers = append(pod.Containers, c)
 	}
 
 	// Init Containers

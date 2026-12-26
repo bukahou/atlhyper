@@ -35,11 +35,11 @@ export const opsZh = {
     timeout: "等待超时，请稍后重试。",
     forbidden: "没有权限做这个操作。",
     unknown: "没下发成功。",
-    agentForbidden: "Agent 的服务账号没有这项操作的 K8s 权限。",
-    agentTimeout: "Agent 执行超时，请稍后重试。",
-    agentUnavailable: "Agent 暂时连不上要读的数据，请稍后重试。",
-    agentRejected: "Agent 拒绝执行（来源或目标不在它允许的范围内）。",
-    agentFailed: "Agent 执行失败。",
+    agentForbidden: "Station 的服务账号没有这项操作的 K8s 权限。",
+    agentTimeout: "Station 执行超时，请稍后重试。",
+    agentUnavailable: "Station 暂时连不上要读的数据，请稍后重试。",
+    agentRejected: "Station 拒绝执行（来源或目标不在它允许的范围内）。",
+    agentFailed: "Station 执行失败。",
   },
   // 对象归 Argo CD 管时（与方案同一个判断；这里只提醒，照样能执行）
   argo: {
@@ -53,7 +53,7 @@ export const opsZh = {
   },
   previewLoading: "正在取现在的状态……",
   previewFailed: "取不到现在的状态，仍然可以执行。",
-  fields: { replicas: "副本数", container: "容器", image: "新镜像", imageNow: "现在是 {image}", replicasHint: "填 0 或正整数" },
+  fields: { replicas: "副本数", container: "容器", image: "新镜像", imageNow: "现在是 {image}", replicasHint: "填 0 或正整数", sidecarLocked: "{container} 是 sidecar，还不能在这里换镜像：改它的清单再部署。" },
   done: {
     scale: "已下发：{name} 的副本数调到 {n}",
     restart: "已下发：滚动重启 {name}",

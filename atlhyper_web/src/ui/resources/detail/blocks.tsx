@@ -11,7 +11,7 @@ import { formatBytes } from "@/lib/format";
 import { fill } from "@/ui/format/template";
 import { ago } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Dot, UiLink, type Tone } from "@/ui/primitives/basic";
+import { Dot, Tag, UiLink, type Tone } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
 import { Related } from "./Related";
 
@@ -69,6 +69,7 @@ export function ContainerCard({ c, tone = "", extra }: { c: DetailContainer; ton
         <span className="nm">
           <Dot tone={tone} />
           <b>{c.name}</b>
+          {c.sidecar && <Tag>{d.sidecar}</Tag>}
         </span>
         <span className="num end mono clip" title={c.image}>{c.image}</span>
       </div>

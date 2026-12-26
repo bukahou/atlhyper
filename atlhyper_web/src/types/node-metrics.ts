@@ -35,11 +35,14 @@ export interface Point {
 // 集群节点指标概览 — 对齐 Go Summary
 // ============================================================================
 export interface Summary {
-  totalNodes: number;
-  onlineNodes: number;
-  avgCpuPct: number;
-  avgMemPct: number;
-  maxCpuPct: number;
-  maxMemPct: number;
-  maxCpuTemp: number;
+  /** 有几台、几台在线；不知道时为 null（与 0 台分开） */
+  totalNodes: number | null;
+  onlineNodes: number | null;
+  /** 平均与最高：一台节点都没有读数时为 null，⛔ 不显示成 0 */
+  avgCpuPct: number | null;
+  avgMemPct: number | null;
+  maxCpuPct: number | null;
+  maxMemPct: number | null;
+  /** 没有节点报温度时为 null */
+  maxCpuTemp: number | null;
 }

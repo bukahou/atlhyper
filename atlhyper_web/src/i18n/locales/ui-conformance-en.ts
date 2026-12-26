@@ -10,8 +10,8 @@ export const conformanceEn: typeof conformanceZh = {
   summary: "{present} present · {legacy} old {legacy|name|names} · {missing} missing · {na} not applicable",
   truncated: "This service reports too many names. Only the first {limit} of each group are checked.",
   status: {
-    unsupported: "This cluster’s Agent doesn’t support the telemetry check yet. Upgrade the Agent to get it.",
-    pending: "The Agent supports the telemetry check, but there is no result yet (it runs every {minutes} min).",
+    unsupported: "This cluster’s Station or v3 Agent is an older version without the telemetry check. Upgrade it to get it.",
+    pending: "The Station supports the telemetry check, but there is no result yet (it runs every {minutes} min).",
     no_otel: "This cluster has no traces, so there is nothing to check.",
     not_seen: "The latest telemetry check found no traces from this service in its time window.",
     environment_required: "This service has several environments. Pick one in the title first.",
@@ -125,8 +125,8 @@ export const conformanceEn: typeof conformanceZh = {
     reasons: {
       rate_limited: "checked too often, try again later",
       cluster_offline: "the cluster is offline",
-      upstream_timeout: "the Agent took too long",
-      upstream_unavailable: "the Agent couldn’t run the check",
+      upstream_timeout: "the Station took too long",
+      upstream_unavailable: "the Station couldn’t run the check",
     },
   },
   runtime: "Telemetry check: runtime metrics “{state}”.",

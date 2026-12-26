@@ -46,6 +46,8 @@ type QueryResult struct {
 	Logs   []Entry `json:"logs"`
 	Total  int64   `json:"total"`
 	Facets Facets  `json:"facets"`
+	// ContainerLogs 见 HistogramResult.ContainerLogs
+	ContainerLogs *int64 `json:"containerLogs,omitempty"`
 }
 
 // HistogramBucket 单个直方图桶（服务端预聚合）
@@ -70,6 +72,9 @@ type HistogramResult struct {
 	Namespaces []NamespaceCount  `json:"namespaces"`
 	// Environments 同一个时间窗、同样筛选条件下按环境的条数（没报环境的是空串一项）：日志页的环境选项；旧版 Agent 不带，解出来是 nil
 	Environments []EnvironmentCount `json:"environments"`
+	// ContainerLogs 只要应用日志（command.LogKindApp）时给：同一个时间窗、同样的筛选条件下另有几条容器日志没算进来。
+	// 不按关键词数（按了就能逐个试出正文里有没有某个词）。没限定只要应用日志，或旧版 Agent 不认这一项时为 nil
+	ContainerLogs *int64 `json:"containerLogs,omitempty"`
 }
 
 // EnvironmentCount 一个环境的日志条数（空串 = 没报环境）

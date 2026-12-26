@@ -53,7 +53,7 @@ export const capacityZh = {
     refreshed: "已按最新的数据重算",
     refreshFailed: {
       cluster_offline: "重算没做成：集群不在线",
-      upstream_timeout: "重算没做成：等 Agent 超时，稍后再试",
+      upstream_timeout: "重算没做成：等 Station 超时，稍后再试",
       upstream_unavailable: "重算没做成：暂时取不到每天的最大用量",
       other: "重算没做成",
     } as Record<string, string>,
@@ -89,6 +89,8 @@ export const capacityZh = {
     sub: "{namespace} · {n} 个 Pod",
     bar: "申请 {req} · 实际 {p95}",
     barNoRequest: "没写申请 · 实际 {p95}",
+    /** 工作负载里的 sidecar：只列申请与实际用量，不给建议 */
+    sidecar: "sidecar {container}：CPU {cpu}；内存 {memory}",
     cores: "{n} 核",
     verdicts: { tight: "不够", under: "偏少", over: "多了", fine: "合适", no_request: "没写申请", no_data: "数据不够" } as Record<string, string>,
     advice: {
@@ -118,7 +120,7 @@ export const capacityZh = {
     confirm: "生成",
     /** 证明不了实际用量首末之间一直有读数、没给调低申请的建议：按原因码（数都由后端给） */
     lowerHeld: {
-      no_hourly: "{resource}看着多了，但这批读数没带按小时的样本情况（Agent 是旧版），证明不了 {container} 中间一直有读数，先不给建议",
+      no_hourly: "{resource}看着多了，但这批读数没带按小时的样本情况（Station 或 v3 的 Agent 版本较旧），证明不了 {container} 中间一直有读数，先不给建议",
       short: "{resource}看着多了，但 {container} 的实际用量只有 {coverage} 小时有读数，调低申请要至少 {need} 小时（还差 {short} 小时），先不给建议",
       gaps: "{resource}看着多了，但 {container} 从第一个读数到现在的 {span} 小时里只有 {coverage} 小时有读数，调低申请要中间至少 {pct}% 的小时都有，先不给建议",
       replica: "{resource}看着多了，但现在的 {pods} 个 Pod 里有 {uncovered} 个没有持续到现在的读数，证明不了 {container} 每个副本的用量，先不给建议",

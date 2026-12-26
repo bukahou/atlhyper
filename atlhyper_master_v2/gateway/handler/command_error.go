@@ -19,7 +19,7 @@ func WriteCommandError(w http.ResponseWriter, err error) {
 	case errors.Is(err, model.ErrInvalidCommand):
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 	case errors.Is(err, model.ErrClusterOffline):
-		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线：没有可接收指令的 Agent")
+		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线：没有可接收指令的 Station")
 	case errors.Is(err, mq.ErrQueryBacklogFull):
 		WriteQueryBacklogFull(w)
 	case errors.Is(err, model.ErrEnqueueFailed):
@@ -27,7 +27,7 @@ func WriteCommandError(w http.ResponseWriter, err error) {
 	case errors.Is(err, model.ErrHistoryNotRecorded):
 		WriteViewError(w, http.StatusServiceUnavailable, CodeHistoryUnavailable, "指令历史暂时写不进，为了留痕没有下发，请稍后重试")
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
-		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Agent 结果超时，请稍后重试")
+		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Station 结果超时，请稍后重试")
 	default:
 		WriteInternalError(w, "指令执行失败", err)
 	}
@@ -66,20 +66,20 @@ func WriteAgentFailure(w http.ResponseWriter, result *command.Result) {
 	if !command.IsKnownResultCode(code) {
 		code = command.CodeFailed
 	}
-	handlerLog.Warn("Agent 执行失败", "command", result.CommandID, "code", code, logger.KeyAgentError, result.Error)
+	handlerLog.Warn("Station 执行失败", "command", result.CommandID, "code", code, logger.KeyAgentError, result.Error)
 	WriteJSON(w, AgentFailureStatus(code), map[string]string{"error": agentFailureMessage[code], "code": code})
 }
 
 var agentFailureMessage = map[string]string{
-	command.CodeNotConfigured:   "Agent 没有接入所需的数据源",
+	command.CodeNotConfigured:   "Station 没有接入所需的数据源",
 	command.CodeInvalidParams:   "参数不合法",
-	command.CodeTimeout:         "Agent 执行超时",
+	command.CodeTimeout:         "Station 执行超时",
 	command.CodeUnavailable:     "暂时连不上数据源",
-	command.CodeRejected:        "Agent 拒绝执行",
-	command.CodeForbidden:       "Agent 的服务账号没有这项操作的 K8s 权限",
+	command.CodeRejected:        "Station 拒绝执行",
+	command.CodeForbidden:       "Station 的服务账号没有这项操作的 K8s 权限",
 	command.CodeNotFound:        "要读的对象不存在",
 	command.CodeTargetReplaced:  "对象已被删掉重建，不是下发时的那一个，没有执行",
 	command.CodeTargetChanged:   "对象的设定在下发之后被改过，没有执行",
 	command.CodeWriteUnverified: "没法确认写没写上，没有再写，请到集群里看一眼",
-	command.CodeFailed:          "Agent 执行失败",
+	command.CodeFailed:          "Station 执行失败",
 }

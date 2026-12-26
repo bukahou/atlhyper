@@ -10,7 +10,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// GetInfraSummary 基础设施页顶上四个数与「按命名空间」；节点指标还没上报时返回 ErrSnapshotNotReady
+// GetInfraSummary 基础设施页顶上四个数与「按命名空间」；集群还没上报时返回 ErrSnapshotNotReady，只是没有节点读数时那几项为空
 func (q *OTelQuery) GetInfraSummary(ctx context.Context, clusterID string) (*model.InfraSummary, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil {
@@ -23,14 +23,14 @@ func (q *OTelQuery) GetInfraSummary(ctx context.Context, clusterID string) (*mod
 	return out, nil
 }
 
-// infraSummary 各项合计，节点指标还没有时为 nil；K8s 自己存的数量都认得出，万一有认不出的那一项不计入合计
+// infraSummary 各项合计，集群还没上报时为 nil；K8s 自己存的数量都认得出，万一有认不出的那一项不计入合计
 func infraSummary(snap *cluster.ClusterSnapshot) *model.InfraSummary {
 	readings := nodeReadings(snap)
-	nodes := nodeSummary(snap, readings)
-	if nodes == nil {
+	usage := nodeUsage(snap, readings)
+	if usage == nil {
 		return nil
 	}
-	out := &model.InfraSummary{Summary: *nodes, Namespaces: []model.NamespaceUsage{}}
+	out := &model.InfraSummary{NodeUsage: *usage, Namespaces: []model.NamespaceUsage{}}
 
 	var capCPU, allocCPU, allocMem int64
 	addTo := func(total *int64, parse func(string) (int64, bool), quantity string) {

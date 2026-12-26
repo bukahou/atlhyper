@@ -1,7 +1,9 @@
 /** 服务表的状态在最前面、1440 宽不用横着滚；总览的事件卡把失联关闭的写成失联关闭，不写「持续多久后恢复」 */
 import { LANGUAGES } from "@/i18n/language-preference";
+import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { incidentsData, resolvedIncidents } from "../data/incidents";
+import { telemetryData } from "../data/telemetry";
 import { expect, test } from "../support/test";
 
 for (const language of LANGUAGES) {
@@ -31,3 +33,22 @@ for (const language of LANGUAGES) {
     });
   });
 }
+
+const HISTOGRAM = "GET /api/v2/observe/logs/histogram";
+
+test("日志卡片只数应用日志：总数、柱图与旁边那几个数同一个口径，容器日志另写一句；没有容器日志时不写", async ({ page, app, backend, t }) => {
+  const h = t.ui.home.logs;
+  const reply = telemetryData[HISTOGRAM];
+  let containers = 1204;
+  // 只要应用日志时 4,000 条、另给容器日志几条；不限定时两类一起数
+  backend.on(HISTOGRAM, ({ query }) => (query.get("kind") === "app" ? { ...reply, data: { ...reply.data, total: 4000, containerLogs: containers } } : { ...reply, data: { ...reply.data, total: 4000 + containers } }));
+  await app.open(paths.home());
+  const card = page.locator(".card.cc", { has: page.getByRole("link", { name: h.title, exact: true }) });
+  await expect(card.locator("strong").first()).toContainText("4,000");
+  await expect(card.getByText(fill(h.containers, { n: "1,204" }))).toBeVisible();
+  containers = 0;
+  await page.reload();
+  await app.settled();
+  await expect(card.locator("strong").first()).toContainText("4,000");
+  await expect(card.getByText(h.containers.split("{n}")[0].trim())).toHaveCount(0);
+});

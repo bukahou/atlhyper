@@ -64,7 +64,7 @@ export const tracesJa: typeof tracesZh = {
     repeatHide: "この {n} 件をまとめる",
     otherSpans: "ほか {n} 区間、合計 {ms}（クリックで表示）",
     onlySlowPath: "最も時間のかかった経路だけ表示",
-    oldAgent: "このクラスターの Agent は古いバージョンのため階層がなく、時刻順に並べています。",
+    oldAgent: "このクラスターの Station または v3 の Agent は古いバージョンのため階層がなく、時刻順に並べています。",
     selected: "選択したスパン",
     fields: { operation: "操作", spanName: "スパン名", kind: "種類", service: "サービス", peer: "呼び出し先", rpc: "RPC", start: "開始", startText: "リクエスト開始から {ms}", duration: "所要時間", status: "結果", statusCode: "ステータスコード {code}", db: "データベース", http: "HTTP", error: "エラー", statusMessage: "ステータスメッセージ", errorSource: "例外の出どころ", stacktrace: "コールスタック" },
     errorSources: { span_event: "span イベント", log_record: "このスパンのログレコード", status_message: "ステータスのみ", trace_log: "同じトレースのログ（参考）" },

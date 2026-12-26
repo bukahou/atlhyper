@@ -60,7 +60,7 @@ func (s *Service) Stop() {
 func (s *Service) refreshAll() {
 	agents, err := s.agents.ListAgents()
 	if err != nil {
-		log.Warn("列 Agent 失败，本轮跳过", "err", err)
+		log.Warn("列 Station 失败，本轮跳过", "err", err)
 		return
 	}
 	for _, a := range agents {

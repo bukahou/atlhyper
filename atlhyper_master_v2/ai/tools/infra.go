@@ -122,6 +122,9 @@ func nicOf(v model.NodeNICView) nicForModel {
 	return out
 }
 
+// noNodeReadings 一台节点都没有读数时说的话
+const noNodeReadings = "没有节点读数：各节点的 CPU、内存、磁盘、温度现在多少都不知道，⛔ 不要当成 0。多半是节点上采集读数的程序没在跑，或刚装好还没采到"
+
 func queryNodes(ctx context.Context, src NodeMetricsReader, clusterID, name string) (string, error) {
 	views, err := src.ListNodeMetricsViews(ctx, clusterID)
 	if errors.Is(err, model.ErrSnapshotNotReady) {
@@ -137,6 +140,9 @@ func queryNodes(ctx context.Context, src NodeMetricsReader, clusterID, name stri
 	out := map[string]any{}
 	if i := metrics.MostMemoryUsed(raw); i >= 0 {
 		out["mostMemoryUsed"] = map[string]any{"name": raw[i].NodeName, "memoryPct": raw[i].Memory.UsagePct}
+	}
+	if len(views) == 0 {
+		out["note"], name = noNodeReadings, "" // 点名问的那一台也不是「没有这个节点」
 	}
 	nodes := make([]nodeForModel, 0, len(views))
 	for i := range views {

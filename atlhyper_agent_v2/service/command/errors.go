@@ -34,6 +34,8 @@ func resultCode(err error) string {
 		return command.CodeTargetReplaced
 	case errors.Is(err, sdk.ErrTargetChanged):
 		return command.CodeTargetChanged
+	case errors.Is(err, sdk.ErrSidecarNotEditable):
+		return command.CodeRejected
 	case errors.As(err, &statusErr):
 		return statusErr.code()
 	case apierrors.IsNotFound(err), errors.Is(err, repository.ErrTraceNotFound):

@@ -90,6 +90,10 @@ func convertPodTemplate(spec *corev1.PodSpec) cluster.PodTemplate {
 	for _, c := range spec.Containers {
 		tpl.Containers = append(tpl.Containers, convertContainerDetail(&c))
 	}
+	tpl.Sidecars = []cluster.ContainerDetail{} // 没有也给空数组：与旧版不带的分得开
+	for _, c := range sidecarsOf(spec) {
+		tpl.Sidecars = append(tpl.Sidecars, convertContainerDetail(&c))
+	}
 
 	return tpl
 }

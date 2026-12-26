@@ -104,6 +104,9 @@ func TestQueryLogsParams_Validate(t *testing.T) {
 		{"offset 为负", QueryLogsParams{Offset: -1}, false},
 		{"往前翻到上限为止", QueryLogsParams{Limit: 50, Offset: MaxLogRows - 50}, true},
 		{"往前翻超过上限", QueryLogsParams{Limit: 50, Offset: MaxLogRows - 49}, false},
+		{"只要应用日志", QueryLogsParams{Kind: LogKindApp}, true},
+		{"两类都要", QueryLogsParams{Kind: LogKindAll}, true},
+		{"不认识的日志类别", QueryLogsParams{Kind: "container"}, false},
 	}
 	for _, c := range cases {
 		if err := c.p.Validate(); (err == nil) != c.ok {
@@ -190,6 +193,24 @@ func TestQueryTracesParams_UseFilter(t *testing.T) {
 	} {
 		if err := c.p.Validate(); (err == nil) != c.ok {
 			t.Errorf("%+v：%v", c.p, err)
+		}
+	}
+}
+
+// 看得到正文、或按关键词数条数（能试出正文里有没有某个词）的都算读正文；只数条数的不算
+func TestQueryLogsParams_ReadsBody(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		p    QueryLogsParams
+		want bool
+	}{
+		{"列表", QueryLogsParams{}, true},
+		{"按关键词的柱图", QueryLogsParams{SubAction: LogsHistogram, Query: "timeout"}, true},
+		{"柱图", QueryLogsParams{SubAction: LogsHistogram, Level: "ERROR"}, false},
+		{"按小时的条数", QueryLogsParams{SubAction: LogsHourStats}, false},
+	} {
+		if got := c.p.ReadsBody(); got != c.want {
+			t.Errorf("%s：ReadsBody() = %v", c.name, got)
 		}
 	}
 }

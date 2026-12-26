@@ -276,3 +276,19 @@ func TestReportTool_RollbackUnresolvedRejected(t *testing.T) {
 		}
 	}
 }
+
+// 报告里写了要改 sidecar：退回，说清 sidecar 还不能在这里改、能改的是哪几个，⛔ 不说成没有这个容器（模型会换个写法再试）
+func TestReportTool_SidecarRejected(t *testing.T) {
+	snap := sandboxSnap()
+	snap.Deployments[0].Template.Sidecars = []cluster.ContainerDetail{{Name: "store"}}
+	issues, err := submitWithTargets(t, &snapshotTargets{snap: snap}, fmt.Sprintf(sandboxResources, "store"))
+	if !errors.Is(err, toolkit.ErrInvalidParams) || len(issues) != 1 {
+		t.Fatalf("要退回、只有一处：%v %+v", err, issues)
+	}
+	is, _ := issueAt(issues, "proposals[0].change.container")
+	for _, w := range []string{"store 是 sidecar", "还不能在这里改", "web、sidecar"} {
+		if !strings.Contains(is.Detail, w) {
+			t.Errorf("说明 %q 里要有 %q", is.Detail, w)
+		}
+	}
+}

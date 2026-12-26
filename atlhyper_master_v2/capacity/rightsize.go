@@ -118,20 +118,8 @@ func rightsizeWorkload(spec *workloadSpec, usage map[string]*usageAgg, p model.C
 	bestRank := -1
 	for _, c := range spec.containers {
 		u := usage[c.Name]
-		hours := 0.0
-		if u != nil && !u.first.IsZero() {
-			hours = u.last.Sub(u.first).Hours()
-			item.DataHours = math.Max(item.DataHours, round1(hours))
-		}
-		enough := u != nil && hours >= float64(p.MinUsageHours)
-		rc := model.RightsizingContainer{Name: c.Name}
-		if enough {
-			rc.CPU = resourceUse(c, resourceCPU, &usedAmount{u.cpuP95, u.cpuMax}, p)
-			rc.Memory = resourceUse(c, resourceMemory, &usedAmount{u.memP95, u.memMax}, p)
-		} else {
-			rc.CPU = resourceUse(c, resourceCPU, nil, p)
-			rc.Memory = resourceUse(c, resourceMemory, nil, p)
-		}
+		rc, hours := containerUse(c, u, p)
+		item.DataHours = math.Max(item.DataHours, round1(hours))
 		item.Containers = append(item.Containers, rc)
 		for _, r := range []struct {
 			name string
@@ -162,11 +150,28 @@ func rightsizeWorkload(spec *workloadSpec, usage map[string]*usageAgg, p model.C
 			}
 		}
 	}
+	for _, c := range spec.sidecars { // 只列用量：不参与上面的判断与建议
+		rc, _ := containerUse(c, usage[c.Name], p)
+		rc.Sidecar = true
+		item.Containers = append(item.Containers, rc)
+	}
 	item.Suggestion = best
 	if item.Verdict == model.RightsizeOver && best == nil && item.LowerHeld == nil {
 		item.Verdict = model.RightsizeFine // 取整后建议值不比现在低：不算多
 	}
 	return item
+}
+
+// containerUse 一个容器两项资源的申请、上限与实际用量；hours 有多久的读数，不够久时判不了
+func containerUse(c cluster.ContainerDetail, u *usageAgg, p model.CapacityParams) (rc model.RightsizingContainer, hours float64) {
+	if u != nil && !u.first.IsZero() {
+		hours = u.last.Sub(u.first).Hours()
+	}
+	var cpu, mem *usedAmount
+	if u != nil && hours >= float64(p.MinUsageHours) {
+		cpu, mem = &usedAmount{u.cpuP95, u.cpuMax}, &usedAmount{u.memP95, u.memMax}
+	}
+	return model.RightsizingContainer{Name: c.Name, CPU: resourceUse(c, resourceCPU, cpu, p), Memory: resourceUse(c, resourceMemory, mem, p)}, hours
 }
 
 // usedAmount 一项资源的用量：95 分位与最大值

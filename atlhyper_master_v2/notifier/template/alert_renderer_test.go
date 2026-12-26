@@ -30,7 +30,7 @@ func heartbeatItem() Item {
 	return Item{Kind: alert.KindFiring, Alert: alert.Alert{
 		Fingerprint: "heartbeat:prod", Source: alert.SourceHeartbeat, ClusterID: "prod",
 		Severity: alert.SeverityCritical, Status: alert.StatusFiring, Kind: alert.KindFiring,
-		Title: "Agent 离线", Summary: "Agent 心跳超时，可能已离线或网络异常",
+		Title: "Station 离线", Summary: "Station 心跳超时，可能已离线或网络异常",
 		Details:  map[string]string{alert.DetailLastHeartbeat: "2026-11-15T11:58:00Z"},
 		StartsAt: renderNow.Add(-2 * time.Minute),
 	}}
@@ -152,7 +152,7 @@ func TestRender_LinkOnlyWhenPublicURLConfiguredAndIncident(t *testing.T) {
 	if strings.Contains(heartbeat.Body, "/aiops/incidents") {
 		t.Errorf("心跳告警没有事件详情页：\n%s", heartbeat.Body)
 	}
-	if heartbeat.Subject != "[prod] 严重 · Agent 离线 · Agent 心跳超时，可能已离线或网络异常" {
+	if heartbeat.Subject != "[prod] 严重 · Station 离线 · Station 心跳超时，可能已离线或网络异常" {
 		t.Errorf("没有主体的告警用告警标题占位，实际 %q", heartbeat.Subject)
 	}
 	assertContains(t, heartbeat.Body, "*最后心跳:* 2026-11-15 11:58:00 UTC")
@@ -175,7 +175,7 @@ func TestRender_Group(t *testing.T) {
 		if msg.Subject != "[prod] 严重 · StatefulSet shop/db 风险异常，另有 2 件" {
 			t.Errorf("%s：分组标题应写最重的那一件与另有几件，实际 %q", receiverType, msg.Subject)
 		}
-		assertContains(t, msg.Body, "Deployment shop/api", "StatefulSet shop/db", "Agent 离线", "触发", "恢复", "1 小时")
+		assertContains(t, msg.Body, "Deployment shop/api", "StatefulSet shop/db", "Station 离线", "触发", "恢复", "1 小时")
 	}
 }
 

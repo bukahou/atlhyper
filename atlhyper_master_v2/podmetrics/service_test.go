@@ -192,3 +192,12 @@ func TestAgentErrorsPassThrough(t *testing.T) {
 		t.Errorf("取数失败原样往上（不装成没有数据）：%v", err)
 	}
 }
+
+// 工作负载的申请与上限按整个 Pod 算：用量那条曲线是 Pod 的合计，漏了 sidecar 会画成远超上限
+func TestTemplateTotals_CountSidecars(t *testing.T) {
+	tpl := &cluster.PodTemplate{Containers: []cluster.ContainerDetail{ctr("128Mi", "256Mi")}, Sidecars: []cluster.ContainerDetail{ctr("1Gi", "4Gi")}}
+	req, lim := totals(templateContainers(tpl), metrics.PodMetricMemory)
+	if req == nil || *req != (1024+128)*(1<<20) || lim == nil || *lim != (4096+256)*(1<<20) {
+		t.Errorf("要把 sidecar 加进去：%v %v", req, lim)
+	}
+}

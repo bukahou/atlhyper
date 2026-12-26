@@ -103,7 +103,7 @@ func TestHeartbeatSource_FiringAlertContent(t *testing.T) {
 	newTestHeartbeatSource(&fakeAgents{agents: []agentmodel.AgentInfo{stale}}, &fakeFiringAlerts{}, submitter).check()
 
 	got := submitter.alerts[0]
-	if got.Kind != alert.KindFiring || got.Title != "Agent 离线" || got.Summary == "" || !got.StartsAt.Equal(sourceNow) ||
+	if got.Kind != alert.KindFiring || got.Title != "Station 离线" || got.Summary == "" || !got.StartsAt.Equal(sourceNow) ||
 		got.Details[alert.DetailLastHeartbeat] != "2026-11-15T09:58:00Z" {
 		t.Errorf("离线告警的内容不对: %+v", got)
 	}

@@ -43,7 +43,7 @@ const secretText = "alice@example.com"
 
 func traceQuery() *model.CreateCommandRequest {
 	return &model.CreateCommandRequest{ClusterID: "c1", Action: command.ActionQueryLogs, Source: command.SourceWeb,
-		Params: command.QueryLogsParams{SubAction: command.LogsHistogram, Query: secretText}.ToParams()}
+		Params: command.QueryLogsParams{SubAction: command.LogsHistogram, Query: secretText, Kind: command.LogKindAll}.ToParams()}
 }
 
 // 一条查询在请求的链路里看得出：排队多久、Agent 上多久、ClickHouse 等空位多久、哪条查询慢；段名与属性不带用户写的内容

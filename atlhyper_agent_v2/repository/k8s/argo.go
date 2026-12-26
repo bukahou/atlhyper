@@ -60,7 +60,7 @@ func (r *argoAppRepository) List(ctx context.Context) ([]cluster.ArgoApp, error)
 			r.mu.Lock()
 			if now := time.Now(); now.Sub(r.lastWarn) >= argoWarnEvery {
 				r.lastWarn = now
-				argoLog.Warn("读 Argo 应用被拒绝，方案认不出归 Argo 管的对象（检查 Agent 是否有 argoproj.io applications 的 list 权限）", "err", err)
+				argoLog.Warn("读 Argo 应用被拒绝，方案认不出归 Argo 管的对象（检查 Station 是否有 argoproj.io applications 的 list 权限）", "err", err)
 			}
 			r.mu.Unlock()
 			return []cluster.ArgoApp{}, nil

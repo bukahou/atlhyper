@@ -5198,7 +5198,7 @@ paths:
   /api/v2/observe/logs/histogram:
     get:
       operationId: getLogsHistogram
-      summary: 日志直方图（ClickHouse 聚合，约 30 个桶，按级别分组）；带关键词时要 logs.read
+      summary: 日志直方图（ClickHouse 聚合，约 30 个桶，按级别分组）；带关键词时要 logs.read，容器日志（没有服务名的）另要 pod.logs.read 才按关键词数进来
       x-permission: logs.stats.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -5211,6 +5211,7 @@ paths:
       - {name: level, in: query, schema: {type: string}}
       - {name: scope, in: query, schema: {type: string}}
       - {name: query, in: query, description: 关键词（要 logs.read）, schema: {type: string}}
+      - {name: kind, in: query, description: app = 只数应用日志，不数容器日志（没有服务名的）；containerLogs 给没数进来的有几条。不带 = 两类都数, schema: {type: string, enum: [app]}}
       responses:
         '200':
           description: 成功
@@ -5261,7 +5262,7 @@ paths:
   /api/v2/observe/logs/query:
     post:
       operationId: queryLogs
-      summary: 日志列表（正文，经 Agent 查 ClickHouse，不缓存）
+      summary: 日志列表（正文，经 Agent 查 ClickHouse，不缓存）；没有 pod.logs.read 时不含容器日志（没有服务名的），containerLogs 写明另有几条
       x-permission: logs.read
       requestBody:
         required: true
@@ -8260,7 +8261,7 @@ paths:
   /api/v2/insights/logs:
     get:
       operationId: getLogsInsight
-      summary: 日志页顶上那句结论（有没有错误、哪个服务最多；不给时间窗也不带筛选时用快照的日志摘要（错误最多的服务按全部环境算），给了时间窗或带了任何一项筛选时按窗口与筛选统计（与柱图同一组参数）、不点名服务；标题带 span）
+      summary: 日志页顶上那句结论（有没有错误、哪个服务最多；不给时间窗也不带筛选时用快照的日志摘要（只数应用日志；错误最多的服务按全部环境算），给了时间窗或带了任何一项筛选时按窗口与筛选统计（与柱图同一组参数）、不点名服务；标题带 span）
       x-permission: logs.stats.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -8288,7 +8289,7 @@ paths:
         in: query
         schema:
           type: string
-        description: 与柱图的 query 同样筛（按关键词数要 logs.read，没有时 403）
+        description: 与柱图的 query 同样筛（按关键词数要 logs.read，没有时 403；容器日志另要 pod.logs.read 才数进来）
       - name: env
         in: query
         required: false
@@ -9800,6 +9801,11 @@ components:
                 type: string
               to:
                 type: string
+        sidecars:
+          type: array
+          description: rollout：改到的 sidecar 容器（换镜像、改资源、改别的设置、加或减一个）；没改到 sidecar 时不给。images 里也列着它们，「发布到哪一版」（version）不看它们
+          items:
+            type: string
         resourcesChanged:
           type: boolean
           description: rollout：requests / limits 改过
@@ -14359,24 +14365,35 @@ components:
       - namespaces
       properties:
         totalNodes:
+          description: 有几台节点；不知道时为 null（与 0 台分开）
           type: integer
+          nullable: true
         onlineNodes:
+          description: 几台在线；不知道时为 null
           type: integer
+          nullable: true
         avgCpuPct:
+          description: 各节点的平均与最高（这四项）；一台节点都没有读数时为 null，不给 0
           type: number
           format: double
+          nullable: true
         avgMemPct:
           type: number
           format: double
+          nullable: true
         maxCpuPct:
           type: number
           format: double
+          nullable: true
         maxMemPct:
           type: number
           format: double
+          nullable: true
         maxCpuTemp:
+          description: 最高的 CPU 温度；没有节点报温度时为 null
           type: number
           format: double
+          nullable: true
         diskPct:
           description: 各节点主磁盘合计的已用比例；没有磁盘读数时为 null
           type: number
@@ -17233,10 +17250,13 @@ components:
     RightsizingContainer:
       type: object
       additionalProperties: false
-      required: [name, cpu, memory]
+      required: [name, sidecar, cpu, memory]
       properties:
         name:
           type: string
+        sidecar:
+          type: boolean
+          description: 是 sidecar（写成初始化容器、一直跑到 Pod 结束的），排在主容器后面；列出申请与实际用量，不参与判断、不给建议
         cpu:
           $ref: '#/components/schemas/ResourceUse'
         memory:
@@ -21907,7 +21927,7 @@ components:
               items:
                 type: object
                 additionalProperties: false
-                required: [name, image, cpuRequest, cpuLimit, memoryRequest, memoryLimit, envs, envFromSecrets]
+                required: [name, sidecar, image, cpuRequest, cpuLimit, memoryRequest, memoryLimit, envs, envFromSecrets]
                 description: 资源用 K8s 的写法（200m、512Mi），没写为空串
                 properties:
                   envs:
@@ -21922,6 +21942,9 @@ components:
                       type: string
                   name:
                     type: string
+                  sidecar:
+                    type: boolean
+                    description: 是 sidecar（写成初始化容器、一直跑到 Pod 结束的），排在主容器后面；还不能在这里改镜像、改资源
                   image:
                     type: string
                   cpuRequest:
@@ -22538,10 +22561,13 @@ components:
     DetailContainer:
       type: object
       additionalProperties: false
-      required: [name, image, requests, limits, ports, readiness, liveness]
+      required: [name, sidecar, image, requests, limits, ports, readiness, liveness]
       properties:
         name:
           type: string
+        sidecar:
+          type: boolean
+          description: 是 sidecar（写成初始化容器、一直跑到 Pod 结束的），排在主容器后面
         image:
           type: string
         requests:
@@ -22890,10 +22916,13 @@ components:
     PodDetailContainer:
       type: object
       additionalProperties: false
-      required: [name, image, requests, limits, ports, readiness, liveness, state, stateReason, ready, restarts, lastTermination, envs]
+      required: [name, sidecar, image, requests, limits, ports, readiness, liveness, state, stateReason, ready, restarts, lastTermination, envs]
       properties:
         name:
           type: string
+        sidecar:
+          type: boolean
+          description: 是 sidecar（写成初始化容器、一直跑到 Pod 结束的），排在主容器后面
         image:
           type: string
         requests:
@@ -23694,12 +23723,15 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [name, image]
+            required: [name, image, sidecar]
             properties:
               name:
                 type: string
               image:
                 type: string
+              sidecar:
+                type: boolean
+                description: 是 sidecar：列出来，还不能在这里换它的镜像
         argo:
           allOf:
           - $ref: '#/components/schemas/PlanArgo'
@@ -24733,6 +24765,7 @@ components:
       - infra.platform
       - infra.hardware_more
       - infra.nodes_no_reading
+      - infra.no_readings
       - node.memory_tight
       - node.pressure_from
       - node.disk
@@ -25284,6 +25317,9 @@ components:
         maxRows:
           type: integer
           description: 最多往前翻到第几条；更早的要缩小时间范围或加筛选
+        containerLogs:
+          type: integer
+          description: 没有 pod.logs.read 时给：同样的时间段与筛选下另有几条容器日志没给（不看关键词，免得能试出正文里有没有某个词）；0 = 没有。能看容器日志时不带
     LogHistogramBucket:
       type: object
       additionalProperties: false
@@ -25347,6 +25383,9 @@ components:
           type: integer
         levels:
           $ref: '#/components/schemas/LogLevelCounts'
+        containerLogs:
+          type: integer
+          description: 没算容器日志（没有服务名的）时给：同样的时间段与筛选下它们另有几条（不看关键词）。两类都数进来时不带
     LogLevelCounts:
       type: object
       additionalProperties: false

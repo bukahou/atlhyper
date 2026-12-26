@@ -46,7 +46,7 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 	case aiops.TimelineItemClosed:
 		return "恢复观察期满，事件关闭"
 	case aiops.TimelineItemClosedStale:
-		return "主体长时间没有数据（对象已删除或 Agent 断连），事件关闭"
+		return "主体长时间没有数据（对象已删除或 Station 断连），事件关闭"
 	case aiops.TimelineItemNewUsual:
 		return who(it.Actor) + " 把现在的水平认作新的平时（" + aiops.LevelsText(it.NewUsual) + "），这一起到此结束；不是恢复"
 	case aiops.TimelineItemNewUsualUndone:
@@ -196,7 +196,7 @@ func withdrawnTimelineText(it aiops.IncidentTimelineItem) string {
 	if it.Plan.Auto {
 		return "方案在执行之前撤回：" + planCodeText(it.Plan.Code)
 	}
-	return who(it.Actor) + " 撤回了方案，指令还没被 Agent 取走，没有执行"
+	return who(it.Actor) + " 撤回了方案，指令还没被 Station 取走，没有执行"
 }
 
 // captureTimelineText 抓剖析的方案（只读：没有观察、没有达标与改回）

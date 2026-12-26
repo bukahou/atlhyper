@@ -100,7 +100,7 @@ export const MOCK_NOTIFY_RULES: NotifyRule[] = [
   },
   {
     id: 2,
-    name: "Agent offline",
+    name: "Station offline",
     position: 2,
     enabled: true,
     clusterIds: [],

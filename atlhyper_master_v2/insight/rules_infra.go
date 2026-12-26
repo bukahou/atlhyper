@@ -49,24 +49,31 @@ type infraInput struct {
 	topRestart *podRestart           // 吃紧的节点上近期重启过的 Pod 里累计最多的；没有为 nil
 }
 
-// infraInput → 结论。优先级：有节点离线 > 有节点吃紧（内存先于磁盘，crit 先于 warn）> 底层或硬件有要留意的 > 都正常
+// infraInput → 结论。优先级：有节点离线 > 有节点吃紧（内存先于磁盘，crit 先于 warn）> 一台都没有读数 > 底层或硬件有要留意的 > 都正常
 func infraInsight(in infraInput) *model.Insight {
 	out := &model.Insight{Tone: model.ToneOK}
-	total, online := in.summary.TotalNodes, in.summary.OnlineNodes
+	usage := in.summary.NodeUsage
+	total := 0
+	if usage.TotalNodes != nil {
+		total = *usage.TotalNodes
+	}
 	tight := tightNode(in.views)
 	platformPhrase, platformTone := platformAttention(in.platform)
 	attention := append(platformPhrase, hardwarePhrases(in.health)...)
 
 	switch {
-	case online < total:
+	case usage.OnlineNodes != nil && *usage.OnlineNodes < total:
 		out.Tone = model.ToneCrit
-		out.Headline = model.NewPhrase(CodeInfraOffline, map[string]any{"offline": total - online, "total": total})
+		out.Headline = model.NewPhrase(CodeInfraOffline, map[string]any{"offline": total - *usage.OnlineNodes, "total": total})
 	case tight != nil && tight.Status.Code == model.NodeStatusMemoryTight:
 		out.Tone = tight.Status.Tone
 		out.Headline = model.NewPhrase(CodeInfraMemoryTight, map[string]any{"total": total, "node": tight.NodeName})
 	case tight != nil:
 		out.Tone = tight.Status.Tone
 		out.Headline = model.NewPhrase(CodeInfraDisk, map[string]any{"total": total, "node": tight.NodeName})
+	case !usage.HasReadings(): // 用到多少不知道：⛔ 不拿 0 判成够用
+		out.Tone = model.ToneUnknown
+		out.Headline = model.NewPhrase(CodeInfraNoReadings, nil)
 	case len(attention) > 0:
 		out.Headline = model.NewPhrase(CodeInfraAttention, map[string]any{"total": total})
 	default:
@@ -85,13 +92,17 @@ func infraInsight(in infraInput) *model.Insight {
 		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewNode, Target: model.InsightTarget{Kind: "node", Ref: tight.NodeName}})
 	}
 	out.Detail = append(out.Detail, attention...)
-	if tight == nil {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeInfraUsage, map[string]any{"cpuPct": round1(in.summary.AvgCPUPct), "memoryPct": round1(in.summary.AvgMemPct)}))
+	switch {
+	case tight != nil:
+	case usage.HasReadings():
+		out.Detail = append(out.Detail, model.NewPhrase(CodeInfraUsage, map[string]any{"cpuPct": round1(*usage.AvgCPUPct), "memoryPct": round1(*usage.AvgMemPct)}))
+	case out.Headline.Code != CodeInfraNoReadings:
+		out.Detail = append(out.Detail, model.NewPhrase(CodeInfraNoReadings, nil))
 	}
 	switch {
 	case platformTone == model.ToneCrit:
 		out.Tone = model.ToneCrit
-	case len(attention) > 0 && out.Tone == model.ToneOK:
+	case len(attention) > 0 && (out.Tone == model.ToneOK || out.Tone == model.ToneUnknown):
 		out.Tone = model.ToneWarn
 	}
 	if n := unknownNodes(in.views); n > 0 {

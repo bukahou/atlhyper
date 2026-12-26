@@ -46,6 +46,7 @@ export async function queryLogs(
     window: page?.window ?? null,
     nextOffset: page?.nextOffset ?? null,
     maxRows: page?.maxRows,
+    containerLogs: page?.containerLogs,
   };
 }
 
@@ -67,6 +68,7 @@ export async function queryLogHistogram(
       namespace: params.namespace,
       env: params.env,
       scope: singleSelected(params.scopes),
+      kind: params.kind,
       since: params.since,
       start_time: params.startTime,
       end_time: params.endTime,
@@ -84,6 +86,7 @@ export async function queryLogHistogram(
     services: histogram?.services,
     namespaces: histogram?.namespaces,
     environments: histogram?.environments,
+    containerLogs: histogram?.containerLogs,
     window: histogram?.window,
   };
 }

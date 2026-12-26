@@ -85,7 +85,7 @@ export const incidentOwnerEn: Incidents["owner"] = {
     plan_approved: "{actor} approved the plan: {change} · {object}",
     plan_approved_auto: "AtlHyper ran the plan itself (allowlist): {change} · {object}",
     plan_executed: "Watching the plan’s effect: {change} · {object}",
-    plan_executed_confirmed: "The Agent confirmed it ran; watching the plan’s effect: {change} · {object}",
+    plan_executed_confirmed: "The Station confirmed it ran; watching the plan’s effect: {change} · {object}",
     plan_executed_unknown: "No confirmation that it ran; watching the plan’s effect as usual: {change} · {object}",
     plan_succeeded: "Watch period over, criteria met, change kept: {change} · {object}",
     plan_succeeded_current_value: "Watch period over, criteria met. No confirmation that it ran, but the object’s current value matches the plan: {change} · {object}",

@@ -255,3 +255,34 @@ func TestServiceDetail_CallerSide(t *testing.T) {
 		t.Errorf("被调方的页面上谁调用它：%+v", callee)
 	}
 }
+
+// sidecar 的镜像与资源量也列出来（排在主容器后面、标明是 sidecar），它引用的 ConfigMap 也算「配置来自」
+func TestServiceDetail_Sidecars(t *testing.T) {
+	replicas := int32(1)
+	snap := &cluster.ClusterSnapshot{
+		StatefulSets: []cluster.StatefulSet{{
+			Summary: cluster.StatefulSetSummary{Namespace: "shop", Name: "checkout", Replicas: 1, Ready: 1},
+			Spec:    cluster.StatefulSetSpec{Replicas: &replicas},
+			Template: cluster.PodTemplate{
+				Containers: []cluster.ContainerDetail{{Name: "app", Image: "app:v2"}},
+				Sidecars: []cluster.ContainerDetail{{Name: "store", Image: "store:v1", Requests: map[string]string{"cpu": "300m"}, Limits: map[string]string{"memory": "4Gi"},
+					Envs: []cluster.EnvVar{{Name: "MODE", ValueFrom: "configmap:store-env"}}}},
+			},
+		}},
+		OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", SpanCount: 1}}},
+	}
+	d := serviceDetail(snap, "c1", "shop", "checkout", nil, nil)
+	if d == nil || d.Workload == nil {
+		t.Fatal("应当认出工作负载")
+	}
+	w := d.Workload
+	if len(w.Containers) != 2 || w.Containers[0].Name != "app" || w.Containers[0].Sidecar {
+		t.Fatalf("主容器在前：%+v", w.Containers)
+	}
+	if c := w.Containers[1]; c.Name != "store" || !c.Sidecar || c.Image != "store:v1" || c.CPURequest != "300m" || c.MemoryLimit != "4Gi" || len(c.Envs) != 1 {
+		t.Errorf("sidecar：%+v", c)
+	}
+	if len(w.ConfigMaps) != 1 || w.ConfigMaps[0] != "store-env" {
+		t.Errorf("sidecar 引用的 ConfigMap：%v", w.ConfigMaps)
+	}
+}

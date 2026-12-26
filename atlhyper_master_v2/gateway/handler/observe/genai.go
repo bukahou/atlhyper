@@ -146,9 +146,9 @@ func writeViewQueryError(w http.ResponseWriter, err error) {
 	case errors.As(err, &invalid):
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, invalid.reason)
 	case errors.Is(err, model.ErrClusterOffline):
-		handler.WriteViewError(w, http.StatusServiceUnavailable, handler.CodeClusterOffline, "集群不在线：没有可接收指令的 Agent")
+		handler.WriteViewError(w, http.StatusServiceUnavailable, handler.CodeClusterOffline, "集群不在线：没有可接收指令的 Station")
 	case errors.Is(err, context.DeadlineExceeded):
-		handler.WriteViewError(w, http.StatusGatewayTimeout, handler.CodeUpstreamTimeout, "等待 Agent 结果超时")
+		handler.WriteViewError(w, http.StatusGatewayTimeout, handler.CodeUpstreamTimeout, "等待 Station 结果超时")
 	case errors.As(err, &agentErr):
 		status, message := agentFailureResponse(agentErr.code)
 		code := handler.CodeUpstreamUnavailable

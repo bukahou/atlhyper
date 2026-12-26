@@ -105,7 +105,7 @@ func (s *MemoryStore) updateAgentStatus() {
 	for clusterID, agent := range s.agents {
 		if agent.LastHeartbeat.Before(cutoff) && agent.Status == agentmodel.StatusOnline {
 			agent.Status = agentmodel.StatusOffline
-			log.Warn("Agent 已标记为离线", "cluster", clusterID)
+			log.Warn("Station 已标记为离线", "cluster", clusterID)
 		}
 	}
 }

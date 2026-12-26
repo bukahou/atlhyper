@@ -76,7 +76,7 @@
 开始时间: 2026-12-24 03:18:00 UTC
 
 === zh · Agent 失联 ===
-[prod] 严重 · Agent 离线 · Agent 联系不上了，这个集群现在看不到、也管不了：先看 Agent 在不在跑、网络通不通
+[prod] 严重 · Station 离线 · Station 联系不上了，这个集群现在看不到、也管不了：先看 Station 在不在跑、网络通不通
 
 变化: 触发
 持续时间: 不到 1 分钟
@@ -448,7 +448,7 @@
 開始時刻: 2026-12-24 03:18:00 UTC
 
 === ja · Agent 失联 ===
-[prod] 重大 · Agent オフライン · Agent に接続できません。このクラスターは今、監視も操作もできません。Agent が動いているか、ネットワークが通じているかを確認してください
+[prod] 重大 · Station オフライン · Station に接続できません。このクラスターは今、監視も操作もできません。Station が動いているか、ネットワークが通じているかを確認してください
 
 変化: 発生
 継続時間: 1 分未満
@@ -820,7 +820,7 @@ Check first: whether the collector (OTel Collector) has stopped, then whether it
 Started: 2026-12-24 03:18:00 UTC
 
 === en · Agent 失联 ===
-[prod] Critical · Agent offline · The Agent can’t be reached, so this cluster can’t be watched or operated right now. Check whether the Agent is running and the network works
+[prod] Critical · Station offline · The Station can’t be reached, so this cluster can’t be watched or operated right now. Check whether the Station is running and the network works
 
 Change: Triggered
 Duration: less than 1 min

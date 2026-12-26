@@ -80,6 +80,8 @@ type LogsWindow struct {
 type LogsFilter struct {
 	Service, Namespace, Level, Query string
 	Env                              *string
+	// Kind 要哪一类日志（command.LogKind*；空 = 都数）：按关键词数时按看的人的权限给（LogKindFor），不是页面上的筛选
+	Kind string
 }
 
 // Any 有没有任何一项筛选

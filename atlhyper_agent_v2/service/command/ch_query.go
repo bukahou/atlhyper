@@ -163,6 +163,7 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 		Since:     p.SinceOr(logmodel.DefaultWindow),
 		// 测试工具名单的命名空间：查询里就排除，总数与条目都不含
 		ExcludeNamespaces: p.HiddenNamespaces,
+		AppOnly:           p.Kind == command.LogKindApp,
 		StartTime:         p.StartTime,
 		EndTime:           p.EndTime,
 	}

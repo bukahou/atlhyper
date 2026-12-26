@@ -75,7 +75,7 @@ export const aiAppsEn: typeof aiAppsZh = {
     empty: "No service’s AI called a tool in this period.",
     notes: {
       noTraces: "No traces of AtlHyper’s own model calls in the last 7 days, so calls in conversations and investigations are unknown (none were made, or traces aren’t exported).",
-      agentOutdated: "The Agent is an old version that doesn’t report individual tool calls, so calls in conversations and investigations are unknown. Upgrade the Agent to see them.",
+      agentOutdated: "This cluster’s Station or v3 Agent is an older version that doesn’t report individual tool calls, so calls in conversations and investigations are unknown. Upgrade it to see them.",
       mcpUnavailable: "Couldn’t read the audit log, so calls over MCP are unknown.",
       mcpNotCounted: "Calls over MCP aren’t counted while a service or model is selected.",
       truncated: "Too many calls. Only the latest ones are counted.",

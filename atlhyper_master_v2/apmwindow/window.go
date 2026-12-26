@@ -23,7 +23,7 @@ import (
 const MaxWindowMinutes = 30 * 24 * 60
 
 // ErrDecode Agent 返回的结果解析不了
-var ErrDecode = errors.New("Agent 返回的链路统计解析不了")
+var ErrDecode = errors.New("Station 返回的链路统计解析不了")
 
 // Querier 经 Agent 的只读查询（agentquery.Runner 满足）
 type Querier interface {

@@ -22,7 +22,7 @@ var sloFields = []struct{ key, text string }{
 	{"backends", "这个入口背后的各个后端在目标窗口里的读数"},
 	{"backendCoverage", "各组读数纳入了几个后端（inTargetWindow 目标窗口、burnRates 各档燃烧率、inViewWindow 这段时间）：included 算进了几个、expected 应有几个、" +
 		"missing 没算进的后端与原因（zero_traffic 这段时间有样本、没有请求；no_samples 一个样本都没有，没采到）、unattributed 这段时间有请求但归不到任何域名的后端个数；" +
-		"basis 为 observed_backends 时那组读数只是已观测的后端的，不能据此说整个入口安全；为 null 时不知道（Agent 没带样本情况）"},
+		"basis 为 observed_backends 时那组读数只是已观测的后端的，不能据此说整个入口安全；为 null 时不知道（Station 没带样本情况）"},
 }
 
 func sloDescription() string {

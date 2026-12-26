@@ -324,7 +324,7 @@ func heartbeatAlert(clusterID string) alert.Alert {
 	return alert.Alert{
 		Fingerprint: alert.HeartbeatFingerprint(clusterID), Source: alert.SourceHeartbeat, ClusterID: clusterID,
 		Severity: alert.SeverityCritical, Status: alert.StatusFiring, Kind: alert.KindFiring,
-		Title: "Agent 离线", Summary: "Agent 心跳超时",
+		Title: "Station 离线", Summary: "Station 心跳超时",
 	}
 }
 

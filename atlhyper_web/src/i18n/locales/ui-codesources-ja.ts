@@ -54,7 +54,7 @@ export const codeSourcesJa: typeof codeSourcesZh = {
   evidenceStatus: {
     found: "あり",
     absent: "なし",
-    unknown: "不明（Agent が古い、ヘルスチェックが未完了、またはイメージをまだ読んでいない）",
+    unknown: "不明（Station または v3 の Agent が古い、ヘルスチェックが未完了、またはイメージをまだ読んでいない）",
     ambiguous: "違う値が複数",
     not_readable: "読めません",
     no_annotation: "イメージは読めたが、この二つのアノテーションがない",

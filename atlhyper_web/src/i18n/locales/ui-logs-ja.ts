@@ -12,7 +12,7 @@ export const logsJa: typeof logsZh = {
   ask: "AtlHyper に探してもらう",
   topErrors: { title: "最も多いエラー", all: "全 {n} 種類", open: "エラーページへ", empty: "この期間、サーバー側のエラーはありません。" },
   filters: { level: "レベル", service: "サービス", namespace: "名前空間", chip: "{label}：{value}", searchChip: "“{q}”" },
-  chart: { title: "時間帯ごとのログ件数", sub: "レベル別に積み上げ", subUntil: "レベル別に積み上げ · {to} まで", empty: "この時間範囲にログはありません。", unit: "件", oldAgent: "このクラスターの Agent は古いバージョンのため、レベル別の集計がありません。" },
+  chart: { title: "時間帯ごとのログ件数", sub: "レベル別に積み上げ", subUntil: "レベル別に積み上げ · {to} まで", empty: "この時間範囲にログはありません。", unit: "件", oldAgent: "このクラスターの Station または v3 の Agent は古いバージョンのため、レベル別の集計がありません。" },
   levels: { error: "エラー", warn: "警告", info: "情報", other: "その他" },
   compare: {
     title: "比較 · {service} の P95 レイテンシ（上のログと同じ時間帯）",
@@ -27,6 +27,8 @@ export const logsJa: typeof logsZh = {
     hint: "新しいものが上 · 行をクリックで展開",
     more: "さらに前を読み込む",
     empty: "この時間範囲に条件に合うログはありません。",
+    containerHidden: "ほかにコンテナログが {n} 件ありますが、表示していません。本文の閲覧には{need}が必要です。",
+    containerNotSearched: "コンテナログは検索していません（この時間範囲に {n} 件）。本文の閲覧には{need}が必要です。",
     latest: "最新の {count} 件 · 行をクリックで展開",
     shownUntil: "{to} までの全 {total} 件中 {count} 件を表示",
     paused: "自動更新を一時停止中：行を開いたり過去を読み込んだりしている間は {to} までのログで止め、新しいログに押し出されません。",

@@ -15,6 +15,7 @@ export interface LogQueryResponse {
   window: { from: string; to: string } | null;
   nextOffset: number | null;
   maxRows: number;
+  containerLogs?: number;
 }
 
 /** 查询日志 (POST) */
@@ -47,6 +48,7 @@ export function getLogsHistogram(params: {
   level?: string;
   scope?: string;
   query?: string;
+  kind?: "app";
   start_time?: string;
   end_time?: string;
 }, signal?: AbortSignal) {

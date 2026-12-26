@@ -93,6 +93,7 @@ function changeParts(item: ChangeItem, s: Text): ChangeParts {
       if (d.envCount) sub.push(fill(c.env, { from: d.envCount.from, to: d.envCount.to }));
       if (d.envChanged) sub.push(c.envChanged);
       for (const p of d.parts ?? []) sub.push(c.part[p] ?? p);
+      if (d.sidecars?.length) sub.push(fill(c.sidecars, { names: [...new Set(d.sidecars)].sort().join(c.listSeparator) }));
       // 后端没认出改了什么（包括更早记下的发布）：写明镜像没变，不留空
       if (sub.length === 0 && images.length === 0) sub.push(c.otherSettings);
       break;

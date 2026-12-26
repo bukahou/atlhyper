@@ -99,7 +99,7 @@ var (
 	// ErrPlanIncidentChanged 同上，事件刚又复发（或状态变成了别的样子）：没有执行，方案留在待批准
 	ErrPlanIncidentChanged = errors.New("事件的状态刚变过（又出问题了），没有执行；方案还在，请看一眼现在的情况再批准一次")
 	// ErrPlanCommandTaken 要撤回时指令已被 Agent 取走：撤不掉，照常执行与观察
-	ErrPlanCommandTaken = errors.New("指令已经被 Agent 取走，撤不掉了；会照常执行并观察")
+	ErrPlanCommandTaken = errors.New("指令已经被 Station 取走，撤不掉了；会照常执行并观察")
 	// ErrPlanArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，这个改动会改清单：执行了也会被改回去，要去 git 里改
 	ErrPlanArgoManaged = errors.New("对象归 Argo CD 管且开了自动同步或自动纠偏，改动会被改回去，请在 git 里改")
 	// ErrPlanHPAManaged 调副本数而对象归 HPA 管：调的数会被 HPA 按指标改回，要改去调 HPA 的最少 / 最多副本数

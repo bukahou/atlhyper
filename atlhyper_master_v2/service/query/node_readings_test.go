@@ -78,7 +78,7 @@ func TestInfraSummary_WithoutTelemetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sum.TotalNodes != 2 || sum.OnlineNodes != 1 || sum.AvgCPUPct != 25 || sum.AvgMemPct != 25 || sum.DiskPct != nil || sum.Capacity.CPUCores != 16 {
+	if *sum.TotalNodes != 2 || *sum.OnlineNodes != 1 || *sum.AvgCPUPct != 25 || *sum.AvgMemPct != 25 || sum.DiskPct != nil || sum.Capacity.CPUCores != 16 {
 		t.Errorf("汇总不对：%+v", sum)
 	}
 	snap.Nodes = snap.Nodes[1:]
@@ -95,5 +95,15 @@ func TestNodeViews_InstalledButMissing(t *testing.T) {
 		if _, err := queryOver(snap).ListNodeMetricsViews(context.Background(), "c1"); !errors.Is(err, model.ErrSnapshotNotReady) {
 			t.Errorf("Agent 报 %q：%v", telemetry, err)
 		}
+	}
+}
+
+// 集群在上报、只是没有节点读数：节点表是空的，⛔ 不说成「这个集群还没有上报数据」
+func TestNodeViews_NoReadingsIsNotNoSnapshot(t *testing.T) {
+	snap := k8sOnlySnapshot()
+	snap.Telemetry, snap.OTel = cluster.TelemetryClickHouse, &cluster.OTelSnapshot{MetricsSummary: metrics.SummarizeNodes(nil)}
+	views, err := queryOver(snap).ListNodeMetricsViews(context.Background(), "c1")
+	if err != nil || views == nil || len(views) != 0 {
+		t.Errorf("要给空的一张表：%v %v", views, err)
 	}
 }

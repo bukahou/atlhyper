@@ -20,6 +20,13 @@ export const logs = [
   log("info", "catalog", '{"msg":"cache refreshed","entries":1204,"took_ms":18}', 31),
 ];
 
+/** 从容器的标准输出收来的一条：没有服务名，正文要 pod.logs.read */
+export const containerLog: Schemas["LogEntry"] = {
+  timestamp: ago(44), traceId: "", spanId: "", severity: "WARN", severityNum: 13, level: "warn", serviceName: "", body: "compaction is falling behind, 14 files at level 0", scopeName: "",
+  attributes: { "log.iostream": "stderr" }, resource: { "k8s.namespace.name": "database", "k8s.pod.name": "store-0", "k8s.container.name": "store" },
+};
+export const containerLogs = 1204;
+
 const facet = (value: string, count: number) => ({ value, count });
 
 const span = (spanId: string, parentSpanId: string, serviceName: string, operation: string, offsetMs: number, durationMs: number, depth: number, over: Partial<Schemas["APMSpan"]> = {}): Schemas["APMSpan"] => ({
@@ -73,7 +80,7 @@ export const telemetryData = {
     message: "ok",
     data: { window: lastHour, environments: [{ environment: "prod", count: total }], services: [{ service: "web", environment: "prod", count: 3012200, distinguishBy: "" }, { service: "checkout", environment: "prod", count: 141003, distinguishBy: "" }, { service: "recommendation-engine-worker", environment: "prod", count: 88034, distinguishBy: "" }], namespaces: [{ namespace: "shop", count: total }], buckets: [], intervalMs: 120000, points, total, levels: { error: 1290, warn: 1200, info: 558667, other: 0 } },
   },
-  "POST /api/v2/observe/logs/query": { message: "ok", data: { logs, total, facets: { services: [facet("web", 3012200), facet("checkout", 141003)], severities: [facet("INFO", 558667), facet("ERROR", 1290)], scopes: [facet("app", total)] }, window: { from: ago(HOUR), to: NOW }, nextOffset: 50, maxRows: 10000 } },
+  "POST /api/v2/observe/logs/query": { message: "ok", data: { logs: [...logs, containerLog], total, facets: { services: [facet("web", 3012200), facet("checkout", 141003)], severities: [facet("INFO", 558667), facet("ERROR", 1290)], scopes: [facet("app", total)] }, window: { from: ago(HOUR), to: NOW }, nextOffset: 50, maxRows: 10000 } },
   "GET /api/v2/observe/traces/overview": { service: "checkout", namespace: "shop", environment: "prod", requests: 45210, errorPct: 2.3, p95Ms: 1240, slowest: { name: "orders-db", type: "database", sharePct: 71 }, services: ["checkout", "web", "catalog", "cart", "recommendation-engine-worker"], environments: [{ name: "prod", count: 45210 }] },
   "GET /api/v2/observe/traces": ({ query }) => {
     const traces = Array.from({ length: 12 }, (_, i) => summaryOf(i));

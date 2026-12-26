@@ -54,7 +54,7 @@ func templateUses(t *cluster.PodTemplate, volumeType, envPrefix, name string) bo
 			return true
 		}
 	}
-	for _, c := range t.Containers {
+	for _, c := range t.LongRunning() {
 		for _, e := range c.Envs {
 			if e.ValueFrom == envPrefix+name || strings.HasPrefix(e.ValueFrom, envPrefix+name+"/") {
 				return true

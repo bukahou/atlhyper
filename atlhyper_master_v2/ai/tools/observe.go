@@ -12,7 +12,6 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/common/truncate"
 	"AtlHyper/model_v3/command"
 	slomodel "AtlHyper/model_v3/slo"
 )
@@ -126,6 +125,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 			Name: "query_logs",
 			Refs: func(p queryLogsParams) []toolkit.Ref { return serviceRefIn(p.Namespace, p.Service) },
 			Description: fmt.Sprintf("查询 OpenTelemetry 结构化日志：全文搜索，按服务 / 级别 / TraceId 过滤，最多 %d 条，日志正文截到 %d 个字符。"+
+				"没有服务名的是容器日志（从容器的标准输出收来，如数据库、中间件，按 resource 里的 Pod 认是谁打的），要能看 Pod 日志的权限；没有这项权限时不给，containerLogsHidden 是另有几条。"+
 				"属性只留结构字段（服务、K8s 对象、代码位置、异常类型与信息、HTTP 方法 / 路由 / 状态码、RPC、数据库与消息的系统与操作名），其余不给，每条的 droppedAttributes 是去掉的个数。"+
 				"时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。",
 				maxLogs, maxLogBodyRunes, spanText(maxAbsoluteSpan), spanText(absoluteRetention)),
@@ -149,6 +149,8 @@ func observeTools(d Deps) []*toolkit.Tool {
 					Query:      p.Query, Service: p.Service, Namespace: p.Namespace, Level: p.Level, TraceID: p.TraceID, Env: envFilter(p.Environment),
 					// 名单命名空间的日志由 Agent 在查询里就排除：总数与列出的都不含它们
 					HiddenNamespaces: hiddenOf(ctx).Namespaces,
+					// 容器日志的正文与 query_cluster 的 get_logs 同一项权限
+					Kind: model.LogKindFor(toolkit.FieldAllowed(ctx, podLogsAccess)),
 				}
 				if err := query.Validate(); err != nil {
 					return "", fmt.Errorf("%w: %v", toolkit.ErrInvalidParams, err)
@@ -159,7 +161,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 				if err != nil {
 					return "", err
 				}
-				return clipLogs(withoutHidden(ctx, out))
+				return logsForModel(ctx, withoutHidden(ctx, out))
 			},
 		}),
 		toolkit.MustDefine(toolkit.Spec[querySLOParams]{
@@ -194,39 +196,6 @@ func clipTraces(raw string) (string, error) {
 		traces = traces[:maxTraces]
 	}
 	return marshal(map[string]any{"traces": traces, "showing": len(traces)})
-}
-
-// clipLogs 日志最多留 maxLogs 条，正文按字符截断；解析不了报错（⛔ 原样交出）
-func clipLogs(raw string) (string, error) {
-	var qr struct {
-		Logs  []json.RawMessage `json:"logs"`
-		Total int64             `json:"total"`
-	}
-	if err := json.Unmarshal([]byte(raw), &qr); err != nil {
-		return "", fmt.Errorf("解析日志结果失败: %w", err)
-	}
-	logs := make([]json.RawMessage, 0, min(len(qr.Logs), maxLogs))
-	for _, entryRaw := range qr.Logs {
-		if len(logs) == maxLogs {
-			break
-		}
-		var entry map[string]any
-		if err := json.Unmarshal(entryRaw, &entry); err != nil {
-			return "", fmt.Errorf("解析日志条目失败: %w", err)
-		}
-		if body, ok := entry["body"].(string); ok {
-			entry["body"] = truncate.Runes(body, maxLogBodyRunes, "(truncated)")
-		}
-		clipped, err := json.Marshal(entry)
-		if err != nil {
-			return "", err
-		}
-		logs = append(logs, clipped)
-	}
-	return marshal(map[string]any{
-		"logs": logs, "total": qr.Total, "showing": len(logs),
-		"hint": fmt.Sprintf("共 %d 条日志，显示最近 %d 条", qr.Total, len(logs)),
-	})
 }
 
 func orDefaultString(v, def string) string {

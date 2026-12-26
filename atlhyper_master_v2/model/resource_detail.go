@@ -27,8 +27,10 @@ type DetailProbe struct {
 
 // DetailContainer 模板里的一个容器
 type DetailContainer struct {
-	Name      string          `json:"name"`
-	Image     string          `json:"image"`
+	Name  string `json:"name"`
+	Image string `json:"image"`
+	// Sidecar 写成初始化容器、一直跑到 Pod 结束的（排在主容器后面）
+	Sidecar   bool            `json:"sidecar"`
 	Requests  DetailResources `json:"requests"`
 	Limits    DetailResources `json:"limits"`
 	Ports     []DetailPort    `json:"ports"`

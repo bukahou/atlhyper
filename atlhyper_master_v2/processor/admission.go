@@ -122,7 +122,7 @@ func (p *processorImpl) clock() time.Time {
 // logIgnored 不收的快照记一条：同一进程的重复只记 Debug；另一个进程的每个进程记一次 Warn
 func logIgnored(c *clusterIngest, clusterID string, verdict admission, prev, next *cluster.ClusterSnapshot) {
 	if verdict == staleInSameRun {
-		log.Debug("同一 Agent 进程的快照重复送到或比已收下的更早，不再处理",
+		log.Debug("同一 Station 进程的快照重复送到或比已收下的更早，不再处理",
 			"cluster", clusterID, "run", next.AgentRunID, "seq", next.SnapshotSeq, "已收序号", prev.SnapshotSeq)
 		return
 	}
@@ -130,6 +130,6 @@ func logIgnored(c *clusterIngest, clusterID string, verdict admission, prev, nex
 		return
 	}
 	c.loggedRun = next.AgentRunID
-	log.Warn("另一个 Agent 进程的快照，正在收的进程还在上报，不收",
+	log.Warn("另一个 Station 进程的快照，正在收的进程还在上报，不收",
 		"cluster", clusterID, "run", next.AgentRunID, "seq", next.SnapshotSeq, "正在收", prev.AgentRunID)
 }

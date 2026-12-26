@@ -22,7 +22,7 @@ const (
 )
 
 // ErrProtocolHold 正在因协议版本被拒而暂停发送，这一次没有发（到点自动再试）
-var ErrProtocolHold = errors.New("Master 拒绝了本 Agent 的协议版本，暂停发送中")
+var ErrProtocolHold = errors.New("Master 拒绝了本 Station 的协议版本，暂停发送中")
 
 // IsProtocolRejection 这个错误是协议版本被拒、或正在因此暂停：暂停机制已统一记过日志，调用方不必再记
 func IsProtocolRejection(err error) bool {
@@ -190,10 +190,10 @@ func logProtocolHold(change holdChange, err error) {
 	}
 	switch change.event {
 	case holdStarted:
-		log.Error("Master 拒绝了本 Agent 的协议版本，暂停发送、到点重试（code 为 agent_protocol_too_new 时要先升级 Master，其余要升级 Agent）", attrs...)
+		log.Error("Master 拒绝了本 Station 的协议版本，暂停发送、到点重试（code 为 agent_protocol_too_new 时要先升级 Master，其余要升级 Station）", attrs...)
 	case holdExtended:
-		log.Warn("Master 仍拒绝本 Agent 的协议版本，继续暂停", append(attrs, "consecutiveRejects", change.rejects)...)
+		log.Warn("Master 仍拒绝本 Station 的协议版本，继续暂停", append(attrs, "consecutiveRejects", change.rejects)...)
 	case holdLifted:
-		log.Info("Master 已接受本 Agent 的协议版本，恢复发送")
+		log.Info("Master 已接受本 Station 的协议版本，恢复发送")
 	}
 }

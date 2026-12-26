@@ -38,7 +38,7 @@ export const checkoutDetail: Schemas["ServiceDetailView"] = {
   latencyTarget: { host: "shop.example.com", p95Ms: 300 }, service: services[0],
   workload: {
     kind: "deployment", name: "checkout", entity: "shop/deployment/checkout", ready: 3, desired: 3, configMaps: ["checkout-config"], envCount: 14,
-    containers: [{ name: "checkout", image: image("checkout", "3.5.6-abc1234"), cpuRequest: "250m", cpuLimit: "1", memoryRequest: "256Mi", memoryLimit: "512Mi", envFromSecrets: ["checkout-secrets"], envs: [{ name: "ORDERS_DB_HOST", value: "orders-db.data.svc.cluster.local" }, { name: "PAYMENT_API_KEY", valueFrom: "secret:checkout-secrets/payment-api-key" }, { name: "LOG_LEVEL", value: "info" }] }],
+    containers: [{ name: "checkout", image: image("checkout", "3.5.6-abc1234"), cpuRequest: "250m", cpuLimit: "1", memoryRequest: "256Mi", memoryLimit: "512Mi", envFromSecrets: ["checkout-secrets"], envs: [{ name: "ORDERS_DB_HOST", value: "orders-db.data.svc.cluster.local" }, { name: "PAYMENT_API_KEY", valueFrom: "secret:checkout-secrets/payment-api-key" }, { name: "LOG_LEVEL", value: "info" }], sidecar: false }, { name: "tls-proxy", sidecar: true, image: "registry.example.com/platform/tls-proxy:1.8.2", cpuRequest: "50m", cpuLimit: "", memoryRequest: "64Mi", memoryLimit: "128Mi", envFromSecrets: [], envs: [] }],
   },
   series: { stepSeconds: 120, at: steps, rps: wave(30, 42, 4), errorPct: rise(30, 0.3, 2.3, 10), p50Ms: rise(30, 90, 480, 10), p95Ms: rise(30, 230, 1200, 10), p99Ms: rise(30, 280, 1950, 10), p99Band: range("apm_p99_latency", "ms", 280, 240, 305) },
   operations: [

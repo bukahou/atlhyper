@@ -76,7 +76,7 @@ func TestInsightWindow_SameParamsAsPage(t *testing.T) {
 	NewObserveHandler(page, nil).LogsHistogram(httptest.NewRecorder(), req)
 	ins = &paramsOps{}
 	prod := "prod"
-	f := model.LogsFilter{Service: "checkout", Namespace: "shop", Level: "ERROR", Query: "timeout", Env: &prod}
+	f := model.LogsFilter{Service: "checkout", Namespace: "shop", Level: "ERROR", Query: "timeout", Env: &prod, Kind: command.LogKindApp} // 网关按 1 级的权限给的
 	if _, err := NewObserveHandler(ins, nil).LogsIn(context.Background(), "c1", command.TimeWindow{Since: "7d"}, f); err != nil {
 		t.Fatal(err)
 	}

@@ -9,14 +9,14 @@ import (
 )
 
 // ListNodeMetricsViews 节点指标附上派生值与等级（阈值见 metrics_thresholds.go）。
-// 集群还没有快照时返回 model.ErrSnapshotNotReady。
+// 集群还没有快照时返回 model.ErrSnapshotNotReady；在上报、只是一台节点都没有读数时是空的一张表。
 func (q *OTelQuery) ListNodeMetricsViews(_ context.Context, clusterID string) ([]model.NodeMetricsView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil {
 		return nil, err
 	}
 	readings := nodeReadings(snap)
-	if readings == nil {
+	if readings == nil && (snap == nil || snap.OTel == nil) {
 		return nil, model.ErrSnapshotNotReady
 	}
 	return buildNodeViews(snap, readings), nil

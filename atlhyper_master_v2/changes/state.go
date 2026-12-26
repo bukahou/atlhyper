@@ -60,6 +60,8 @@ type workloadState struct {
 	envFrom string // 各容器 envFrom 的签名
 	// hasEnvFrom 有容器带 envFrom
 	hasEnvFrom bool
+	// sidecars 各 sidecar 的状态（容器名 → 状态）；旧版 Agent 不带时为 nil（见 sidecar.go）
+	sidecars map[string]workloadState
 	// seenAt 最后一次真正采到它的快照时刻（这一类没采到、沿用旧状态时不变）：判扩缩容是谁调的从这里算起
 	seenAt time.Time
 	// trace 谁改过它的线索（判来源用）
@@ -169,7 +171,8 @@ func desiredReplicas(spec *int32, observed int32) int32 {
 }
 
 func newWorkloadState(replicas int32, scalable bool, tpl cluster.PodTemplate) workloadState {
-	ws := workloadState{replicas: replicas, scalable: scalable, images: map[string]string{}, resources: map[string]string{}}
+	ws := workloadState{replicas: replicas, scalable: scalable, images: map[string]string{}, resources: map[string]string{}, sidecars: newSidecarStates(tpl)}
+	tpl.Sidecars = nil // 另外比，不进下面这些签名
 	ws.template, ws.envFrom, ws.hasEnvFrom = templateSignatures(tpl)
 	ws.restartedAt = tpl.Annotations[restartedAtAnnotation]
 	ws.templateNoRestart, _, _ = templateSignatures(withoutRestartAnnotation(tpl))

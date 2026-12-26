@@ -1,0 +1,96 @@
+// Package wording 只有测试：主控与 Station 的程序写出来的话（通知、给模型的提示词与工具说明、接口的说明、日志）里，
+// 「Agent」只能说每台节点上只采本机数据的那个；集群里上报、读 K8s、执行操作的叫 Station。
+//
+// v3 里集群的那一个叫 Agent，v4 改了名。页面文案的同一条规则在 atlhyper_web/src/i18n/agent-wording.test.ts。
+package wording
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+const repoRoot = "../.."
+
+var (
+	agentWord = regexp.MustCompile(`\bAgents?\b`)
+	// 说的不是我们的 Agent（HTTP 头、别人的产品名），与说旧版的固定写法（连着这一版主控的可能是任意一种）
+	settled = regexp.MustCompile(`User-Agent|Java Agent|Station 或 v3 的 Agent|Station or v3 Agent|Station または v3 の Agent`)
+	scanned = []string{"atlhyper_master_v2", "atlhyper_agent_v2", "atlhyper_station", "cmd/atlhyper_station", "cmd/atlhyper_master_v2"}
+)
+
+// perNode 说的确实是每台节点上那个 Agent 的（或是不给人看的名字）：哪个文件的哪一句、说的是谁。
+// 新写一句带「Agent」的先想清楚说的是谁
+var perNode = map[string]string{
+	`atlhyper_agent_v2/agent.go: Agent`: "日志的模块名，不是话",
+}
+
+func TestAgentMeansTheOneOnEveryNode(t *testing.T) {
+	seen := map[string]bool{}
+	for _, dir := range scanned {
+		root := filepath.Join(repoRoot, dir)
+		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			fset := token.NewFileSet()
+			f, err := parser.ParseFile(fset, path, nil, 0)
+			if err != nil {
+				return err
+			}
+			rel, err := filepath.Rel(repoRoot, path)
+			if err != nil {
+				return err
+			}
+			ast.Inspect(f, func(n ast.Node) bool {
+				lit, ok := n.(*ast.BasicLit)
+				if !ok || lit.Kind != token.STRING {
+					return true
+				}
+				text, err := strconv.Unquote(lit.Value)
+				if err != nil || !agentWord.MatchString(settled.ReplaceAllString(text, "")) {
+					return true
+				}
+				key := filepath.ToSlash(rel) + ": " + text
+				if seen[key] = true; perNode[key] == "" {
+					t.Errorf("%s:%d 说到了 Agent：上报、执行指令、读 K8s 的那个叫 Station；说的确实是每台节点上那个的，在 perNode 里登记。\n%s", rel, fset.Position(lit.Pos()).Line, text)
+				}
+				return true
+			})
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for key := range perNode {
+		if !seen[key] {
+			t.Errorf("登记了、代码里已经没有的：%s", key)
+		}
+	}
+}
+
+// 对照：说错的认得出来，固定写法与别人的名字不算
+func TestAgentWordRecognized(t *testing.T) {
+	for text, want := range map[string]bool{
+		"等 Agent 超时":           true,
+		"The Agent is offline": true,
+		"这个集群的 Station 或 v3 的 Agent 版本较旧": false,
+		"User-Agent":    false,
+		"agent_offline": false,
+	} {
+		if got := agentWord.MatchString(settled.ReplaceAllString(text, "")); got != want {
+			t.Errorf("%q → %v", text, got)
+		}
+	}
+	if !slices.Contains(scanned, "atlhyper_master_v2") {
+		t.Error("主控的话要查")
+	}
+}

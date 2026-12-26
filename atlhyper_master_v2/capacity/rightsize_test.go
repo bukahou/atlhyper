@@ -1,6 +1,7 @@
 package capacity
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -145,5 +146,41 @@ func TestJudgeAndSuggest(t *testing.T) {
 	}
 	if roundUp(1, 64*mi) != 64*mi || roundUp(0.001, 0.05) != 0.05 {
 		t.Error("至少一个 step")
+	}
+}
+
+// sidecar：列出申请与实际用量、标明是 sidecar，⛔ 不影响判断与建议 —— 装上带 sidecar 的 Station 那一刻，
+// 建议与不带时逐条相同（用量早就有了，参与判断的话会一下子多出一批建议，而它还不能在这里改）
+func TestRightsize_SidecarsListedNotJudged(t *testing.T) {
+	const week = "2026-11-24T00:00:00Z"
+	usage := []metrics.ContainerUsage{
+		use("shop", "catalog-7d9f-aaaaa", "app", 0.2, 300, week), use("shop", "catalog-7d9f-bbbbb", "app", 0.2, 300, week),
+		use("shop", "fine-1111-ddddd", "app", 0.09, 120, week), use("shop", "fine-1111-ddddd", "store", 3, 4000, week),
+		use("shop", "catalog-7d9f-aaaaa", "store", 0.01, 10, week), use("shop", "catalog-7d9f-bbbbb", "store", 0.01, 10, week),
+	}
+	planable := func(string) bool { return true }
+	before := rightsize(indexWorkloads(rightsizeSnapshot()), usage, model.DefaultCapacityParams(), planable)
+	snap := rightsizeSnapshot()
+	for i := range snap.Deployments {
+		snap.Deployments[i].Template.Sidecars = []cluster.ContainerDetail{container("store", "1", "1", "1Gi", "4Gi")}
+	}
+	after := rightsize(indexWorkloads(snap), usage, model.DefaultCapacityParams(), planable)
+	if len(before.Items) == 0 || len(after.Items) != len(before.Items) || after.Rest != before.Rest {
+		t.Fatalf("多了或少了几行：%+v\n%+v", before, after)
+	}
+	for i := range after.Items {
+		a, b := after.Items[i], before.Items[i]
+		if a.Workload != b.Workload || a.Verdict != b.Verdict || a.Planable != b.Planable || !reflect.DeepEqual(a.Suggestion, b.Suggestion) || !reflect.DeepEqual(a.LowerHeld, b.LowerHeld) || a.DataHours != b.DataHours {
+			t.Errorf("判断与建议要相同：%+v\n%+v", a, b)
+		}
+		if a.Workload.Kind != "Deployment" {
+			continue
+		}
+		if len(a.Containers) != 2 || a.Containers[0].Sidecar || !a.Containers[1].Sidecar || a.Containers[1].Name != "store" || a.Containers[1].Memory.Request == nil {
+			t.Fatalf("sidecar 列在后面：%+v", a.Containers)
+		}
+		if u := a.Containers[1].Memory; a.Workload.Name == "catalog" && (u.P95 == nil || *u.P95 != 10*mi) {
+			t.Errorf("sidecar 的实际用量：%+v", u)
+		}
 	}
 }

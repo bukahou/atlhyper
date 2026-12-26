@@ -125,7 +125,7 @@ export const sloJa: typeof sloZh = {
     empty: "確認できる外部向けの入口がまだありません。",
     // 探測結果がない理由（バックエンドの理由コードで選ぶ）
     reasons: {
-      no_otlp_endpoint: "Agent に OTLP の送信先（環境変数 OTEL_EXPORTER_OTLP_ENDPOINT）が設定されていません。探測は動いていますが結果をコレクターへ送れないため、下にデータがありません。設定して Agent を再起動すると数分で表示されます。",
+      no_otlp_endpoint: "Station に OTLP の送信先（環境変数 OTEL_EXPORTER_OTLP_ENDPOINT）が設定されていません。探測は動いていますが結果をコレクターへ送れないため、下にデータがありません。設定して Station を再起動すると数分で表示されます。",
     } as Record<string, string>,
     colEntry: "入口",
     colPath: "アクセス先",
@@ -148,7 +148,7 @@ export const sloJa: typeof sloZh = {
       none: "{window}はすべて開けました",
       unverified: "{window}は毎回応答がありましたが、うち {n} 回は 4xx で、正常かどうかはわかりません（確認用のパスが未設定で、開けたことも一度もありません）",
       noAttempts: "{window}の確認結果はありません",
-      unknown: "{window}に {n} 回開けませんでした。最後の回の応答元は取得できませんでした（Agent が旧バージョン、またはこの回は取得できず）",
+      unknown: "{window}に {n} 回開けませんでした。最後の回の応答元は取得できませんでした（Station または v3 の Agent が古いバージョンか、この回は取得できず）",
       server: "応答ヘッダー Server：{server}",
       noServer: "応答に Server ヘッダーなし",
       contentType: "コンテンツタイプ {type}",
@@ -158,7 +158,7 @@ export const sloJa: typeof sloZh = {
         different: "通常時（{usual}）と異なる。アプリ自身の応答ではない可能性が高い",
         unknown: "比較できる正常な応答なし",
       },
-      noResponder: "応答元は記録されていません（旧バージョンの Agent による確認）",
+      noResponder: "応答元は記録されていません（古いバージョンの Station または v3 の Agent による確認）",
     },
     redirected: "接続可 · リダイレクト {code}",
     redirectedHint: "直近の応答は {code}（リダイレクト）でした。この入口は 2xx と 3xx の両方を接続可とする設定なので合格です。2xx のみにするには「確認設定を変更」から設定してください",
@@ -180,7 +180,7 @@ export const sloJa: typeof sloZh = {
       defaulted: "この入口は既定値を使っています",
       updated: "{by} が {at} に変更",
       save: "保存",
-      saved: "確認設定を保存しました。Agent には 1 分以内に反映されます",
+      saved: "確認設定を保存しました。Station には 1 分以内に反映されます",
       failed: "保存に失敗しました。入力内容を確認してください",
       problems: {
         not_absolute: "パスは / で始めてください",

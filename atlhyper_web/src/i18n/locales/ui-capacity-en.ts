@@ -51,7 +51,7 @@ export const capacityEn: typeof capacityZh = {
     refreshed: "Recalculated with the latest data",
     refreshFailed: {
       cluster_offline: "Couldn’t recalculate: the cluster is offline",
-      upstream_timeout: "Couldn’t recalculate: the Agent timed out. Try again later.",
+      upstream_timeout: "Couldn’t recalculate: the Station timed out. Try again later.",
       upstream_unavailable: "Couldn’t recalculate: the daily maximums can’t be read right now",
       other: "Couldn’t recalculate",
     },
@@ -87,6 +87,7 @@ export const capacityEn: typeof capacityZh = {
     sub: "{namespace} · {n} {n|Pod|Pods}",
     bar: "Requested {req} · used {p95}",
     barNoRequest: "No request · used {p95}",
+    sidecar: "Sidecar {container}: CPU {cpu}; memory {memory}",
     cores: "{n} {n|core|cores}",
     verdicts: { tight: "Too little", under: "A bit low", over: "Too much", fine: "Fits", no_request: "No request", no_data: "Too little data" },
     advice: {
@@ -115,7 +116,7 @@ export const capacityEn: typeof capacityZh = {
     confirmBody: "This doesn’t change the cluster yet. The plan runs only after you approve it below, under Plans created here. It is then watched for a while and reverted if it doesn’t meet the criteria.",
     confirm: "Create",
     lowerHeld: {
-      no_hourly: "{resource} looks over-requested, but these readings don’t say which hours have samples (old Agent version), so it isn’t certain that {container} was read all along. No suggestion yet.",
+      no_hourly: "{resource} looks over-requested, but these readings don’t say which hours have samples (an older Station or v3 Agent), so it isn’t certain that {container} was read all along. No suggestion yet.",
       short: "{resource} looks over-requested, but {container} has only {coverage} hours of usage readings. Lowering a request needs at least {need} hours ({short} more). No suggestion yet.",
       gaps: "{resource} looks over-requested, but {container} has readings for only {coverage} of the {span} hours since the first one. Lowering a request needs at least {pct}% of them. No suggestion yet.",
       replica: "{resource} looks over-requested, but {uncovered} of the {pods} current Pods have no readings up to now, so the usage of every {container} replica isn’t known. No suggestion yet.",

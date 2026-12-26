@@ -92,9 +92,11 @@ type ResourceUse struct {
 
 // RightsizingContainer 一个容器的 CPU 与内存
 type RightsizingContainer struct {
-	Name   string      `json:"name"`
-	CPU    ResourceUse `json:"cpu"`
-	Memory ResourceUse `json:"memory"`
+	Name string `json:"name"`
+	// Sidecar 写成初始化容器、一直跑到 Pod 结束的：列出申请与实际用量，不参与判断、不给建议（还不能在这里改它）
+	Sidecar bool        `json:"sidecar"`
+	CPU     ResourceUse `json:"cpu"`
+	Memory  ResourceUse `json:"memory"`
 }
 
 // RightsizingSuggestion 建议改成多少（只针对最要紧的一项）

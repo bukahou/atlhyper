@@ -25,7 +25,7 @@ func confirmedPlan(by string) *model.ActionPlan {
 // 给模型的方案上下文把三件事分开写：指令执行没有（有回执 / 只凭现值，可能是别处改成了同样的值）、指标达标没有；没执行过的不写。
 // 没有回执的，哪里都不写「执行完成」
 func TestBuildPlans_ConfirmedBy(t *testing.T) {
-	if got := buildPlans([]*model.ActionPlan{confirmedPlan(model.PlanConfirmedByReceipt)}, time.UTC); !strings.Contains(got, "指令：Agent 回报执行成功；指标：达标") {
+	if got := buildPlans([]*model.ActionPlan{confirmedPlan(model.PlanConfirmedByReceipt)}, time.UTC); !strings.Contains(got, "指令：Station 回报执行成功；指标：达标") {
 		t.Errorf("有回执：%s", got)
 	}
 	if got := buildPlans([]*model.ActionPlan{confirmedPlan(model.PlanConfirmedByCurrentValue)}, time.UTC); !strings.Contains(got, "指令：没有执行回执，只看到对象现值与它要设的相同") || strings.Contains(got, "执行完成") {

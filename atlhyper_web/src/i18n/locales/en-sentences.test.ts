@@ -90,7 +90,7 @@ describe("英文：方案、复盘、计划内的中断", () => {
 describe("英文：几句接在一起", () => {
   it("没采到时，原因接在后面、中间空一格", () => {
     const v = collectionView({ state: "not_collected", reason: "agent_silent", lastSuccessAt: "" } as never, states.collection, () => "10:05");
-    expect(v.empty).toBe("Not collected this round. The cluster may still have some. The Agent hasn’t reported for too long.");
+    expect(v.empty).toBe("Not collected this round. The cluster may still have some. The Station hasn’t reported for too long.");
   });
   it("演示数据的横幅", () => {
     const need = fill(states.lockedNeedSee, { level: "Viewer" });

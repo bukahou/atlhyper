@@ -103,13 +103,14 @@ export function ImageModal({ target, onSubmitted, onClose }: Props) {
   const [image, setImage] = useState("");
   const container = containers.find((c) => c.name === picked) ?? containers[0];
   const next = image.trim();
+  const locked = container?.sidecar ?? false; // sidecar 写在初始化容器里，还不能在这里改
   return (
     <OpsModal
       title={`${o.actions.image} · ${target.name}`}
       preview={preview}
       what={o.what.image}
       confirm={o.confirm.image}
-      disabled={!container || next === "" || next === container.image}
+      disabled={!container || locked || next === "" || next === container.image}
       submit={() => m.mutateAsync({ ...target, containerName: container?.name ?? "", oldImage: container?.image ?? "", newImage: next })}
       done={() => fill(o.done.image, { container: container?.name ?? "", image: next })}
       onSubmitted={onSubmitted}
@@ -120,14 +121,14 @@ export function ImageModal({ target, onSubmitted, onClose }: Props) {
           <select className="input" value={container?.name ?? ""} onChange={(e) => setPicked(e.target.value)} aria-label={o.fields.container}>
             {containers.map((c) => (
               <option key={c.name} value={c.name}>
-                {c.name}
+                {c.sidecar ? fill(t.ui.resources.detail.sidecarName, { name: c.name }) : c.name}
               </option>
             ))}
           </select>
         </Field>
       )}
-      <Field label={o.fields.image} hint={container ? fill(o.fields.imageNow, { image: container.image }) : undefined}>
-        <input className="input mono" type="text" value={image} onChange={(e) => setImage(e.target.value)} placeholder={container?.image ?? ""} aria-label={o.fields.image} autoComplete="off" spellCheck={false} />
+      <Field label={o.fields.image} hint={container ? fill(locked ? o.fields.sidecarLocked : o.fields.imageNow, { image: container.image, container: container.name }) : undefined}>
+        <input className="input mono" type="text" disabled={locked} value={image} onChange={(e) => setImage(e.target.value)} placeholder={container?.image ?? ""} aria-label={o.fields.image} autoComplete="off" spellCheck={false} />
       </Field>
     </OpsModal>
   );

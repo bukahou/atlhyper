@@ -31,7 +31,7 @@ func TestQueryPlatform(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.FromNode != "node-1" || got.CheckedAt == nil || len(got.Rows) != 2 || got.Rows[0] != (platformRowForModel{What: "磁盘写入", Status: "crit", Text: "node-1 的 sda 刷写平均要 7.8 秒", Subject: "_cluster/node/node-1", IncidentID: "inc-1"}) ||
-		got.Rows[1].Status != "unknown" || got.Rows[1].Text != "Agent 没有权限问 API server 的健康状态" {
+		got.Rows[1].Status != "unknown" || got.Rows[1].Text != "Station 没有权限问 API server 的健康状态" {
 		t.Errorf("%s", raw)
 	}
 	if got.PacketDrops != nil || strings.Contains(raw, "packetDrops") {

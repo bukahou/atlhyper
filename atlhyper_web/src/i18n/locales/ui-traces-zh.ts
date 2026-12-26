@@ -70,7 +70,7 @@ export const tracesZh = {
     // 事件页默认只画最费时的一条路
     otherSpans: "另外 {n} 段，一共 {ms}，点开看",
     onlySlowPath: "只看最费时的一条路",
-    oldAgent: "这个集群的 Agent 版本较旧，没有排好的层级，按时间顺序列出。",
+    oldAgent: "这个集群的 Station 或 v3 的 Agent 版本较旧，没有排好的层级，按时间顺序列出。",
     selected: "选中的这一段",
     fields: { operation: "操作", spanName: "段名", kind: "类型", service: "服务", peer: "调的是谁", rpc: "远程调用", start: "开始", startText: "请求开始后 {ms}", duration: "耗时", status: "结果", statusCode: "状态码 {code}", db: "数据库", http: "HTTP", error: "错误", statusMessage: "状态信息", errorSource: "异常来自", stacktrace: "调用栈" },
     // 错误证据来自哪里（后端给码）；trace_log 是同一条链路里别的日志，只作旁证

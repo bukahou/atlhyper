@@ -34,10 +34,10 @@ describe("按工具一栏的文字", () => {
     expect(toolTagsOf(item({ kind: "other", mcp: false, service: "assistant" }), aiAppsZh)).toContain("assistant");
     expect(toolTagsOf(item({ mcp: false }), aiAppsZh)).toBe("");
   });
-  it("不知道与没有分开写：没有链路、旧版 Agent、审计没读到、筛选后不算 MCP；沿用上一份结论的写省了多少", () => {
+  it("不知道与没有分开写：没有链路、旧版本、审计没读到、筛选后不算 MCP；沿用上一份结论的写省了多少", () => {
     expect(toolNotesOf(tools({}), false, aiAppsZh)).toEqual([]);
     expect(toolNotesOf(tools({ traces: "none" }), false, aiAppsZh).join()).toContain("不知道");
-    expect(toolNotesOf(tools({ traces: "agent_outdated" }), false, aiAppsZh).join()).toContain("升级 Agent");
+    expect(toolNotesOf(tools({ traces: "agent_outdated" }), false, aiAppsZh).join()).toContain("升级之后才有");
     expect(toolNotesOf(tools({ mcpCounted: false, mcpUnavailable: true }), false, aiAppsZh)).toHaveLength(1);
     expect(toolNotesOf(tools({ mcpCounted: false }), false, aiAppsZh).join()).toContain("不算经 MCP");
     expect(toolNotesOf(tools({}), true, aiAppsZh).join()).toContain("最新的一批");

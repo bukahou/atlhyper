@@ -74,7 +74,7 @@ func (p platformEvidence) describe(location *time.Location) string {
 	var b strings.Builder
 	b.WriteString("这是读上下文时最近一次的检查，不一定是事件开始时的样子")
 	if p.view.FromNode != "" {
-		fmt.Fprintf(&b, "；从 Agent 所在的 %s 往外看，另外两台节点之间不通看不到", p.view.FromNode)
+		fmt.Fprintf(&b, "；从 Station 所在的 %s 往外看，另外两台节点之间不通看不到", p.view.FromNode)
 	}
 	b.WriteString("：\n")
 	for _, row := range p.view.Rows {

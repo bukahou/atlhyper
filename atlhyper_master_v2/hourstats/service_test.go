@@ -256,3 +256,46 @@ func TestAnswers_Logs(t *testing.T) {
 		t.Errorf("按正文搜：%v %+v", err, res)
 	}
 }
+
+// 只要应用日志：由存下的小时合出来时也不含容器日志（没有服务名的），另给同样筛选下没算进来的有几条；不限定时两类都数、不给这个数
+func TestAnswers_LogsAppOnly(t *testing.T) {
+	w := newWorld(testNow.Add(-7*24*time.Hour), testNow, 12)
+	for i := range w.logs {
+		if i%5 == 0 {
+			w.logs[i].service, w.logs[i].ns, w.logs[i].env = "", "database", ""
+		}
+	}
+	s := newService(t, openDB(t), w, testNow)
+	fillAll(t, s)
+	to := testNow.Truncate(anchorStep)
+	count := func(keep func(fakeLog) bool) (n int64) {
+		for _, l := range w.logs {
+			if !l.at.Before(to.Add(-7*24*time.Hour)) && l.at.Before(to) && keep(l) {
+				n++
+			}
+		}
+		return n
+	}
+	p := command.QueryLogsParams{SubAction: command.LogsHistogram, TimeWindow: command.TimeWindow{Since: "10080m"}, Level: "error"}
+	isError := func(l fakeLog) bool { return l.severity == "ERROR" }
+	if both := ask[logmodel.HistogramResult](t, s, p); both.Total != count(isError) || both.ContainerLogs != nil {
+		t.Errorf("两类都数：%d %v", both.Total, both.ContainerLogs)
+	}
+	p.Kind = command.LogKindApp
+	got := ask[logmodel.HistogramResult](t, s, p)
+	if want := count(func(l fakeLog) bool { return isError(l) && l.service != "" }); got.Total != want || want == 0 {
+		t.Errorf("只数应用日志：%d，应为 %d", got.Total, want)
+	}
+	if want := count(func(l fakeLog) bool { return isError(l) && l.service == "" }); got.ContainerLogs == nil || *got.ContainerLogs != want || want == 0 {
+		t.Errorf("没算进来的容器日志：%v，应为 %d", got.ContainerLogs, want)
+	}
+	for _, x := range got.Services {
+		if x.Service == "" {
+			t.Errorf("分布里也不该有它们：%+v", got.Services)
+		}
+	}
+	p.Service = "checkout" // 按服务筛的里面本来就没有
+	if got := ask[logmodel.HistogramResult](t, s, p); got.ContainerLogs == nil || *got.ContainerLogs != 0 {
+		t.Errorf("按服务筛：%v", got.ContainerLogs)
+	}
+}

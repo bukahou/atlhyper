@@ -60,6 +60,11 @@ func callerCan(r *http.Request, perm middleware.Permission) bool {
 	return middleware.Allowed(middleware.GetPrincipal(r.Context()).Level, perm)
 }
 
+// LogKindOf 这次请求的人读得到哪一类日志的正文（model.LogKindFor）
+func LogKindOf(r *http.Request) string {
+	return model.LogKindFor(callerCan(r, middleware.PermPodLogsRead))
+}
+
 // List GET /api/v2/errors?cluster_id&since|from&to&service&namespace&state&class&env
 func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
@@ -173,9 +178,9 @@ func writeErrorGroupsError(w http.ResponseWriter, err error) {
 	case errors.Is(err, model.ErrClusterOffline):
 		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线")
 	case errors.Is(err, context.DeadlineExceeded):
-		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Agent 结果超时")
+		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Station 结果超时")
 	case errors.Is(err, errorgroups.ErrAgentQuery), errors.Is(err, model.ErrEnqueueFailed):
-		WriteViewError(w, http.StatusBadGateway, CodeUpstreamUnavailable, "Agent 查询失败")
+		WriteViewError(w, http.StatusBadGateway, CodeUpstreamUnavailable, "Station 查询失败")
 	default:
 		WriteError(w, http.StatusInternalServerError, "读取错误合并失败")
 	}

@@ -16,7 +16,7 @@ It has three parts:
 - **Station** — One per cluster. It receives and stores the traces, logs and metrics of the cluster, reads Kubernetes, and runs commands. It connects to the Master, so the cluster needs no open inbound port.
 - **Agent** — One per node. It sends what only that node knows to the Station: CPU, memory, disks, network and, if you turn it on, the logs of its containers.
 
-In the web UI and in variable names (`AGENT_*`) the Station is still called Agent.
+The variables that configure the Station are still named `AGENT_*`.
 
 ---
 
@@ -202,7 +202,7 @@ When volumes and memory will run out, and workloads whose requests differ from a
 ![Capacity](docs/static/img/09-infra-capacity.png)
 
 ### Logs
-Log counts over time by level and by service. Log entries are shown to users with Viewer access; guests see the counts.
+Log counts over time by level and by service. Log entries are shown to users with Viewer access, those [collected from containers](#collect-the-logs-of-containers) only with Operator access; guests see the counts.
 
 ![Logs](docs/static/img/10-logs.png)
 
@@ -342,7 +342,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 - Logs that are still on the nodes are collected too, up to 7 days back. While the Station cannot be reached, the Agents wait and then continue where they stopped; lost is only what the node has removed by then, such as the files of deleted Pods.
 - Every line is one entry, so a stack trace becomes several. The level is filled in only when the line states it in a common form (JSON, `level=…`, klog, `[time] [LEVEL]`).
 - On the Logs page, find them by namespace: they have no service name. For the same reason they do not count when AtlHyper looks for a rise in error logs.
-- Reading log entries needs Viewer access or higher, see [Permission levels](#permission-levels). Check what your containers print before you name a namespace.
+- Reading them needs Operator access or higher, the same as the logs of a Pod, see [Permission levels](#permission-levels). Viewers see how many there are, not the text. Check what your containers print before you name a namespace.
 - The Agents then also mount `/var/log/pods` of the node read-only, and their Collector gets the group root, which these files belong to. On every node they remember under `/var/lib/atlhyper-agent` how far they have read.
 
 The list replaces the previous one. `--set agent.containerLogs.namespaces=null` turns it off again.
@@ -836,8 +836,8 @@ The server is the only source of permissions. Every API declares the permission 
 | Level | Who | Can see and do |
 |-------|-----|----------------|
 | 0 | Visitors who are not signed in, and new members | Cluster state and shape: resources, events, metrics, hardware, SLO, service aggregates, AIOps, log counts |
-| 1 Viewer | Raised by an administrator | Plus content: log entries, traces, environment variable values, command history, profiles, code changes, the Ask page |
-| 2 Operator | Raised by an administrator | Plus credentials and changes: Secret and ConfigMap contents, Pod logs, cluster operations, approving plans, starting investigations, incident handling and postmortems, notifications, SLO targets, audit log, AI settings (read), recorded LLM prompts |
+| 1 Viewer | Raised by an administrator | Plus content: the log entries of applications, traces, environment variable values, command history, profiles, code changes, the Ask page |
+| 2 Operator | Raised by an administrator | Plus credentials and changes: Secret and ConfigMap contents, container logs, cluster operations, approving plans, starting investigations, incident handling and postmortems, notifications, SLO targets, audit log, AI settings (read), recorded LLM prompts |
 | 3 Admin | Raised by an administrator | Plus system settings: members and roles, AI settings, GitHub, cluster registry |
 
 Visitors who are not signed in have level 0. If that data should not be visible, limit access to the web address at the network level.

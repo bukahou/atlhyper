@@ -138,7 +138,7 @@ func (r *channelRig) startSlowLogSearch(t *testing.T) (wait func()) {
 	go func() {
 		defer close(done)
 		_, _ = r.cmds.ExecuteCommandSync(context.Background(), &model.CreateCommandRequest{ClusterID: "c1", Action: command.ActionQueryLogs,
-			Source: command.SourceWeb, Params: command.QueryLogsParams{Query: "timeout"}.ToParams()}, 10*time.Second)
+			Source: command.SourceWeb, Params: command.QueryLogsParams{Query: "timeout", Kind: command.LogKindApp}.ToParams()}, 10*time.Second)
 	}()
 	time.Sleep(40 * time.Millisecond) // 等它被取走、开始跑
 	return func() { <-done }

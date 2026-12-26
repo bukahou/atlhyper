@@ -8,7 +8,7 @@ import (
 	"AtlHyper/common/logger/loggertest"
 )
 
-const nodeMetricsMissing = "[契约漂移] Agent 查询的 node-exporter 指标未被采集，对应卡片将空白"
+const nodeMetricsMissing = "[契约漂移] Station 查询的 node-exporter 指标未被采集，对应卡片将空白"
 
 // 近期一个节点指标都没有时，看库里从前有没有：从来没有过的是还没装采集节点的部件，不报错；从前有、现在没有的照报
 func TestVerifyMetricsCollected_NothingRecent(t *testing.T) {

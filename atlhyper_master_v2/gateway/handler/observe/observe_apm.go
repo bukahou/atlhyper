@@ -152,7 +152,7 @@ func (h *ObserveHandler) writeTraceList(w http.ResponseWriter, r *http.Request, 
 	var traces []apm.TraceSummary
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &traces); err != nil {
-			handler.WriteInternalError(w, "Agent 返回的链路列表无法解析", err)
+			handler.WriteInternalError(w, "Station 返回的链路列表无法解析", err)
 			return
 		}
 	}
@@ -180,7 +180,7 @@ func (h *ObserveHandler) TracesDetail(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var parseErr *traceParseError
 		if errors.As(err, &parseErr) {
-			handler.WriteInternalError(w, "Agent 返回的链路详情无法解析", err)
+			handler.WriteInternalError(w, "Station 返回的链路详情无法解析", err)
 			return
 		}
 		writeQueryError(w, err)
@@ -280,7 +280,7 @@ func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &fromAgent); err != nil {
-			handler.WriteInternalError(w, "Agent 返回的服务时序无法解析", err)
+			handler.WriteInternalError(w, "Station 返回的服务时序无法解析", err)
 			return
 		}
 	}

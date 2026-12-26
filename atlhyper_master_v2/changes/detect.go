@@ -63,10 +63,13 @@ func diffStates(prev, curr snapshotState) []change {
 			continue
 		}
 		envFromChanged := prev.envFromSeen && curr.envFromSeen && before.envFrom != now.envFrom
-		if before.template != now.template || envFromChanged {
-			restartOnly := !envFromChanged && before.templateNoRestart == now.templateNoRestart &&
+		sidecars := sidecarsChanged(before.sidecars, now.sidecars)
+		if before.template != now.template || envFromChanged || len(sidecars) > 0 {
+			restartOnly := !envFromChanged && len(sidecars) == 0 && before.templateNoRestart == now.templateNoRestart &&
 				before.restartedAt != now.restartedAt && now.restartedAt != ""
-			out = append(out, change{kind: KindRollout, entityKey: key, detail: rolloutDetail(before, now, envFromChanged), since: before.seenAt, restartOnly: restartOnly})
+			detail := rolloutDetail(before, now, envFromChanged)
+			addSidecarDetail(detail, before.sidecars, now.sidecars, sidecars)
+			out = append(out, change{kind: KindRollout, entityKey: key, detail: detail, since: before.seenAt, restartOnly: restartOnly})
 		}
 		if now.scalable && before.replicas != now.replicas {
 			detail := map[string]any{"replicas": intChange{int64(before.replicas), int64(now.replicas)}}

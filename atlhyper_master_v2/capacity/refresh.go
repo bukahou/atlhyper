@@ -54,7 +54,7 @@ func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 		log.Warn("取每天的最大用量失败，沿用已有的历史", "cluster", clusterID, "err", dailyErr)
 	} else {
 		if daily.Truncated {
-			log.Warn("每天的最大用量到了 Agent 的行数上限，后面的节点 / PVC 这一轮没有新数据，也不删它们的预测", "cluster", clusterID, "nodes", len(daily.Nodes), "volumes", len(daily.Volumes))
+			log.Warn("每天的最大用量到了 Station 的行数上限，后面的节点 / PVC 这一轮没有新数据，也不删它们的预测", "cluster", clusterID, "nodes", len(daily.Nodes), "volumes", len(daily.Volumes))
 		}
 		collectDaily(fresh, &daily)
 	}

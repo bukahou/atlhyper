@@ -121,7 +121,7 @@ func (h *ObserveHandler) LogsIn(ctx context.Context, clusterID string, w command
 	}
 	var hist logmodel.HistogramResult
 	if err := json.Unmarshal(raw, &hist); err != nil {
-		return nil, &handler.WindowError{Status: http.StatusBadGateway, Code: string(handler.CodeUpstreamUnavailable), Message: "Agent 返回的日志统计解析不了"}
+		return nil, &handler.WindowError{Status: http.StatusBadGateway, Code: string(handler.CodeUpstreamUnavailable), Message: "Station 返回的日志统计解析不了"}
 	}
 	var c logmodel.LevelCounts
 	var total int64
@@ -154,11 +154,11 @@ func windowError(err error) error {
 	}
 	switch {
 	case errors.Is(err, apmwindow.ErrDecode):
-		return &handler.WindowError{Status: http.StatusBadGateway, Code: string(handler.CodeUpstreamUnavailable), Message: "Agent 返回的链路统计解析不了"}
+		return &handler.WindowError{Status: http.StatusBadGateway, Code: string(handler.CodeUpstreamUnavailable), Message: "Station 返回的链路统计解析不了"}
 	case errors.Is(err, model.ErrClusterOffline):
 		return &handler.WindowError{Status: http.StatusServiceUnavailable, Code: string(handler.CodeClusterOffline), Message: "集群不在线"}
 	case errors.Is(err, context.DeadlineExceeded):
-		return &handler.WindowError{Status: http.StatusGatewayTimeout, Code: string(handler.CodeUpstreamTimeout), Message: "等待 Agent 结果超时"}
+		return &handler.WindowError{Status: http.StatusGatewayTimeout, Code: string(handler.CodeUpstreamTimeout), Message: "等待 Station 结果超时"}
 	}
 	return &handler.WindowError{Status: http.StatusBadGateway, Code: string(handler.CodeUpstreamUnavailable), Message: "查询失败"}
 }

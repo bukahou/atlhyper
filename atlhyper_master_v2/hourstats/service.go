@@ -189,7 +189,7 @@ func (s *Service) markUnsupported(clusterID string) {
 		return
 	}
 	if s.unsupported[clusterID].IsZero() {
-		log.Info("Agent 不认按小时的统计（旧版），长时间范围照旧整段现查", "cluster", clusterID)
+		log.Info("Station 或 v3 的 Agent 版本较旧，不认按小时的统计，长时间范围照旧整段现查", "cluster", clusterID)
 	}
 	s.unsupported[clusterID] = s.now().Add(unsupportedFor)
 }

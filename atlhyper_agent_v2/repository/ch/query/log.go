@@ -19,7 +19,7 @@ func NewLogQueryRepository(client sdk.ClickHouseClient) repository.LogQueryRepos
 	return &logRepository{client: client}
 }
 
-// QueryLogs 查询日志（主查询 + 总数 + Facets）
+// QueryLogs 查询日志（主查询 + 总数 + Facets；只要应用日志时另数没给的容器日志）
 func (r *logRepository) QueryLogs(ctx context.Context, opts repository.LogQueryOptions) (*log.QueryResult, error) {
 	if opts.Limit <= 0 {
 		opts.Limit = 50
@@ -36,7 +36,7 @@ func (r *logRepository) QueryLogs(ctx context.Context, opts repository.LogQueryO
 		return nil, err
 	}
 
-	// 并行执行 3 类查询
+	// 并行执行 4 类查询
 	type logsResult struct {
 		entries []log.Entry
 		err     error
@@ -53,6 +53,11 @@ func (r *logRepository) QueryLogs(ctx context.Context, opts repository.LogQueryO
 	logsCh := make(chan logsResult, 1)
 	countCh := make(chan countResult, 1)
 	facetsCh := make(chan facetsResult, 1)
+	type withheldResult struct {
+		n   *int64
+		err error
+	}
+	withheldCh := make(chan withheldResult, 1)
 
 	// 主查询
 	go func() {
@@ -72,9 +77,16 @@ func (r *logRepository) QueryLogs(ctx context.Context, opts repository.LogQueryO
 		facetsCh <- facetsResult{facets, err}
 	}()
 
+	// 只要应用日志时，没给的容器日志有几条
+	go func() {
+		n, err := r.countWithheldContainerLogs(ctx, since, opts)
+		withheldCh <- withheldResult{n, err}
+	}()
+
 	lr := <-logsCh
 	cr := <-countCh
 	fr := <-facetsCh
+	wr := <-withheldCh
 
 	if lr.err != nil {
 		return nil, fmt.Errorf("query logs: %w", lr.err)
@@ -82,10 +94,14 @@ func (r *logRepository) QueryLogs(ctx context.Context, opts repository.LogQueryO
 	if cr.err != nil {
 		return nil, fmt.Errorf("query count: %w", cr.err)
 	}
+	if wr.err != nil {
+		return nil, wr.err
+	}
 
 	result := &log.QueryResult{
-		Logs:  lr.entries,
-		Total: cr.total,
+		Logs:          lr.entries,
+		Total:         cr.total,
+		ContainerLogs: wr.n,
 	}
 	if fr.err == nil {
 		result.Facets = fr.facets

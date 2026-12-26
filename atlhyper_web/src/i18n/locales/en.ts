@@ -9,17 +9,17 @@ import { uiEn } from "./ui-en";
 
 export const en: Translations = {
   observeFailure: {
-    notConfigured: "This cluster’s Agent isn’t connected to ClickHouse, so traces, logs and metrics can’t be queried",
+    notConfigured: "This cluster’s Station isn’t connected to ClickHouse, so traces, logs and metrics can’t be queried",
     invalidParams: "These filters aren’t valid. Change them and try again.",
     timeout: "The query timed out. Narrow the time range and try again.",
     unavailable: "The data source (ClickHouse) is unreachable right now. Try again later.",
-    rejected: "The Agent refused to run this query",
-    forbidden: "The Agent’s service account doesn’t have the Kubernetes permission for this",
+    rejected: "The Station refused to run this query",
+    forbidden: "The Station’s service account doesn’t have the Kubernetes permission for this",
     notFound: "The object doesn’t exist. It may have been deleted.",
-    targetReplaced: "The object was deleted and recreated with the same name, so it isn’t the one this was sent for. The Agent didn’t run it.",
-    targetChanged: "The object’s settings changed after this was sent. The Agent didn’t run it.",
+    targetReplaced: "The object was deleted and recreated with the same name, so it isn’t the one this was sent for. The Station didn’t run it.",
+    targetChanged: "The object’s settings changed after this was sent. The Station didn’t run it.",
     writeUnverified: "Can’t confirm whether the change was written, and it wasn’t written again. Check in the cluster.",
-    failed: "The Agent’s query failed. Try again later.",
+    failed: "The Station’s query failed. Try again later.",
   },
   ...settingsGroupsEn,
   notifications: enNotifications,

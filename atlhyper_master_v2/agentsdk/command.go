@@ -162,10 +162,10 @@ func (s *Server) claim(ctx context.Context, cmd *command.Command) (bool, error) 
 		case err != nil && write:
 			return false, fmt.Errorf("核对指令 %s 还该不该下发: %w", cmd.ID, err)
 		case err != nil:
-			log.WarnContext(ctx, "只读指令没能核对还该不该下发，照常交给 Agent", "cmd", cmd.ID, "err", err)
+			log.WarnContext(ctx, "只读指令没能核对还该不该下发，照常交给 Station", "cmd", cmd.ID, "err", err)
 		case !allowed:
-			log.InfoContext(ctx, "指令不该再下发，没有交给 Agent", "cmd", cmd.ID, "action", cmd.Action)
-			if _, err := s.cmdRepo.Revoke(ctx, cmd.ID, "交给 Agent 之前核对出不该再下发，已撤回，没有执行", time.Now()); err != nil {
+			log.InfoContext(ctx, "指令不该再下发，没有交给 Station", "cmd", cmd.ID, "action", cmd.Action)
+			if _, err := s.cmdRepo.Revoke(ctx, cmd.ID, "交给 Station 之前核对出不该再下发，已撤回，没有执行", time.Now()); err != nil {
 				log.ErrorContext(ctx, "指令没有交出去，历史没能记成已撤回", "cmd", cmd.ID, "err", err)
 			}
 			s.bus.WithdrawCommand(cmd.ID)
@@ -177,14 +177,14 @@ func (s *Server) claim(ctx context.Context, cmd *command.Command) (bool, error) 
 	case err != nil && write:
 		return false, fmt.Errorf("记指令 %s 已取走: %w", cmd.ID, err)
 	case err != nil:
-		log.WarnContext(ctx, "只读指令没能记成已取走，照常交给 Agent", "cmd", cmd.ID, "err", err)
+		log.WarnContext(ctx, "只读指令没能记成已取走，照常交给 Station", "cmd", cmd.ID, "err", err)
 		return true, nil
 	case claim == database.CommandClaimed, claim == database.CommandClaimNoRecord && !write:
 		return true, nil
 	case claim == database.CommandClaimNoRecord:
-		log.ErrorContext(ctx, "会改集群的指令没有历史，没有交给 Agent", "cmd", cmd.ID, "action", cmd.Action)
+		log.ErrorContext(ctx, "会改集群的指令没有历史，没有交给 Station", "cmd", cmd.ID, "action", cmd.Action)
 	default:
-		log.InfoContext(ctx, "指令已被撤回，没有交给 Agent", "cmd", cmd.ID, "action", cmd.Action)
+		log.InfoContext(ctx, "指令已被撤回，没有交给 Station", "cmd", cmd.ID, "action", cmd.Action)
 	}
 	s.bus.WithdrawCommand(cmd.ID)
 	return false, nil
@@ -206,7 +206,7 @@ func (s *Server) commandTTL() time.Duration {
 
 // expireCommand 把过期指令判为失败：唤醒同步等待方，并把历史记录标成 timeout
 func (s *Server) expireCommand(cmd *command.Command, age time.Duration) {
-	reason := fmt.Sprintf("指令已过期：创建后 %s 才被 Agent 取到（上限 %s），未执行",
+	reason := fmt.Sprintf("指令已过期：创建后 %s 才被 Station 取到（上限 %s），未执行",
 		age.Round(time.Second), s.commandTTL())
 	log.Warn("丢弃过期指令", "cmd", cmd.ID, "cluster", cmd.ClusterID, "action", cmd.Action, "age", age.Round(time.Second))
 

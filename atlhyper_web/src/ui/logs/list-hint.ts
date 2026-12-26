@@ -25,3 +25,12 @@ export function listHint({ total, shown, pausedTo }: { total: number; shown: num
 export function rowTimes(iso: string): { local: string; utc: string } {
   return { local: rowTime(iso, true, true), utc: iso };
 }
+
+/**
+ * 没有看容器日志的权限时的那一句（模板，{n} 几条、{need} 要什么权限）；看得到、或这段时间里一条都没有时为 null。
+ * hidden 是后端给的：同样的时间段与筛选下没列出来的有几条，不看关键词
+ */
+export function containerLogsNote(hidden: number | undefined, searching: boolean, w: { containerHidden: string; containerNotSearched: string }): string | null {
+  if (!hidden) return null;
+  return searching ? w.containerNotSearched : w.containerHidden;
+}

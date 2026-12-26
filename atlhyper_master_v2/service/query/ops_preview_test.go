@@ -65,6 +65,12 @@ func TestOpsPreview_Deployment(t *testing.T) {
 	if len(restart.Containers) != 0 || restart.Containers == nil {
 		t.Errorf("其余动作的容器是空数组：%+v", restart.Containers)
 	}
+	// sidecar 也列出来、标明：还不能在这里换它的镜像，页面照着说
+	findDeployment(snap, "shop", "checkout").Template.Sidecars = []cluster.ContainerDetail{{Name: "store", Image: "store:v1"}}
+	image, _ = opsPreview(snap, preq("deployment", "image", "shop", "checkout"))
+	if len(image.Containers) != 3 || image.Containers[0].Sidecar || image.Containers[2] != (model.PreviewContainer{Name: "store", Image: "store:v1", Sidecar: true}) {
+		t.Errorf("sidecar 排在最后、标明：%+v", image.Containers)
+	}
 }
 
 func TestOpsPreview_PodOwner(t *testing.T) {

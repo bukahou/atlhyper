@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/agentquery/logstation"
 	"AtlHyper/atlhyper_master_v2/ai"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
 	"AtlHyper/atlhyper_master_v2/auth/oidc"
@@ -29,6 +30,8 @@ type stubRouterSvc struct {
 
 	apiTokenIssuedFor []int64 // 记录签发访问令牌时收到的服务账号 id
 	apiTokenIssuedBy  string
+
+	logs *logstation.Station // 日志查询发给它
 }
 
 func (s *stubRouterSvc) IssueClusterToken(_ context.Context, clusterID string) (*model.ClusterTokenIssued, error) {

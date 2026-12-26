@@ -66,7 +66,7 @@ type QueryOTel interface {
 	ListNodeMetricsViews(ctx context.Context, clusterID string) ([]model.NodeMetricsView, error)
 	// GetNodeDetail 单个节点 + 硬件与系统；没有快照时 model.ErrSnapshotNotReady，没有这个节点时 (nil, nil)
 	GetNodeDetail(ctx context.Context, clusterID, nodeName string) (*model.NodeDetailView, error)
-	// GetInfraSummary 基础设施页顶上四个数与「按命名空间」；节点指标还没上报时返回 model.ErrSnapshotNotReady
+	// GetInfraSummary 基础设施页顶上四个数与「按命名空间」；集群还没上报时返回 model.ErrSnapshotNotReady，只是没有节点读数时那几项为空
 	GetInfraSummary(ctx context.Context, clusterID string) (*model.InfraSummary, error)
 	// GetSignalFreshness 各信号的数据新鲜度，用于区分「没有流量」和「采集挂了」
 	GetSignalFreshness(ctx context.Context, clusterID string) (*model.FreshnessResponse, error)

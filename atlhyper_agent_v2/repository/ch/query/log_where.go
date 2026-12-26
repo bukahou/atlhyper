@@ -3,6 +3,7 @@
 package query
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -42,6 +43,9 @@ func (r *logRepository) buildWhere(since int64, opts repository.LogQueryOptions)
 	if opts.Service != "" {
 		conditions = append(conditions, "ServiceName = ?")
 		args = append(args, opts.Service)
+	}
+	if opts.AppOnly {
+		conditions = append(conditions, logOfService)
 	}
 	if opts.Namespace != "" {
 		conditions = append(conditions, serviceNamespaceExpr("")+" = ?")
@@ -86,4 +90,26 @@ func (r *logRepository) buildWhere(since int64, opts repository.LogQueryOptions)
 		return "", args, nil
 	}
 	return "WHERE " + strings.Join(conditions, " AND "), args, nil
+}
+
+// countWithheldContainerLogs 只要应用日志时，同样的时间段与筛选下另有几条容器日志没给；没限定时为 nil。
+// ⛔ 不按关键词数：按了的话，看不到正文的人能逐个试出里面有没有某个词
+func (r *logRepository) countWithheldContainerLogs(ctx context.Context, since int64, opts repository.LogQueryOptions) (*int64, error) {
+	if !opts.AppOnly {
+		return nil, nil
+	}
+	var n int64
+	// 按服务、按链路或某一段筛的，里面本来就没有容器日志（采集器只知道是哪个容器打的）
+	if opts.Service != "" || opts.TraceId != "" || opts.SpanId != "" {
+		return &n, nil
+	}
+	opts.AppOnly, opts.Query = false, ""
+	where, args, err := r.buildWhere(since, opts)
+	if err != nil {
+		return nil, err
+	}
+	if n, err = r.queryCount(ctx, where+" AND "+logOfContainer, args); err != nil {
+		return nil, fmt.Errorf("query container log count: %w", err)
+	}
+	return &n, nil
 }

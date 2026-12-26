@@ -51,7 +51,7 @@ func TestMaintenance_HeartbeatHeldUntilWindowEnds(t *testing.T) {
 			h.wantSent(0)
 			continue
 		}
-		if messages := h.wantSent(1); !strings.Contains(messages[0].body, "Agent 离线") || !strings.Contains(messages[0].body, "触发") {
+		if messages := h.wantSent(1); !strings.Contains(messages[0].body, "Station 离线") || !strings.Contains(messages[0].body, "触发") {
 			t.Errorf("时段结束还没回来：按新告警发，得到 %+v", messages[0])
 		}
 		h.advance(groupInterval)

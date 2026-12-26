@@ -14,8 +14,8 @@ export const conformanceZh = {
   summary: "{present} 项有 · {legacy} 项是旧名 · {missing} 项缺 · {na} 项不适用",
   truncated: "这个服务报的名字太多，每组只看了前 {limit} 个。",
   status: {
-    unsupported: "这个集群的 Agent 还不支持接入体检，升级 Agent 后才有。",
-    pending: "Agent 支持接入体检，结果还没到（每 {minutes} 分钟自查一次）。",
+    unsupported: "这个集群的 Station 或 v3 的 Agent 版本较旧，不支持接入体检，升级之后才有。",
+    pending: "Station 支持接入体检，结果还没到（每 {minutes} 分钟自查一次）。",
     no_otel: "这个集群没有链路数据，没法体检。",
     not_seen: "最近一次自查的时间窗里没有这个服务的链路数据，体检没覆盖到。",
     environment_required: "这个服务有几个环境，先在标题里选一个。",
@@ -130,8 +130,8 @@ export const conformanceZh = {
     reasons: {
       rate_limited: "重查太频繁，稍后再试",
       cluster_offline: "集群不在线",
-      upstream_timeout: "等 Agent 现查超时",
-      upstream_unavailable: "Agent 现查失败",
+      upstream_timeout: "等 Station 现查超时",
+      upstream_unavailable: "Station 现查失败",
     } satisfies Partial<Table<ViewErrorCode>> as Partial<Table<ViewErrorCode>>,
   },
   runtime: "接入体检：运行时指标「{state}」。",

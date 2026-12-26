@@ -153,7 +153,7 @@ func (s *CommandService) markHistoryWithdrawn(cmdID string) {
 	}
 	now := time.Now()
 	history.Status = command.StatusTimeout
-	history.ErrorMessage = "Agent 没在时限内取走，已撤回，没有执行"
+	history.ErrorMessage = "Station 没在时限内取走，已撤回，没有执行"
 	history.FinishedAt = &now
 	if _, err := s.cmdRepo.UpdateFrom(ctx, history, command.StatusPending); err != nil {
 		log.Error("更新指令历史失败", "cmd", cmdID, "err", err)
@@ -174,6 +174,10 @@ func (s *CommandService) validateRequest(req *model.CreateCommandRequest) error 
 
 	// 「来源 × 动作」必须在允许名单里（Agent 执行前按同一份名单再核对一次）
 	if err := command.CheckSource(req.Action, req.Source); err != nil {
+		return err
+	}
+
+	if err := checkLogKind(req); err != nil {
 		return err
 	}
 
@@ -223,7 +227,7 @@ func (s *CommandService) ExecuteCommandSync(ctx context.Context, req *model.Crea
 	}
 	res, err := s.WaitCommandResult(ctx, resp.CommandID, timeout)
 	s.recordSpans(ctx, resp.CommandID, req.Action, req.Params, queuedAt, res, err)
-	return res, err
+	return withoutContainerLogs(req, res), err
 }
 
 // WaitCommandResult 等一条已入队指令的结果；到时限还没被取走的已撤回（ErrNotDelivered），历史记为超时
@@ -242,26 +246,6 @@ func (s *CommandService) WaitCommandResult(ctx context.Context, cmdID string, ti
 	return result, nil
 }
 
-// historySource 指令历史里记的来源：调用方另给了就用它（如 3 档自己执行的方案记 ai），否则同下发通道
-func historySource(req *model.CreateCommandRequest) string {
-	if req.HistorySource != "" {
-		return req.HistorySource
-	}
-	return req.Source
-}
-
-// issuer 指令的下发者，随指令带给 Agent 写进执行记录、存进指令历史：调用方给的（AI 工具经底座给出，如 chat:conv:<对话>:user:<id>），
-// 否则 "user:<id>" 或来源（ai / web）
-func issuer(req *model.CreateCommandRequest) string {
-	if req.Issuer != "" {
-		return req.Issuer
-	}
-	if req.UserID > 0 {
-		return fmt.Sprintf("user:%d", req.UserID)
-	}
-	return req.Source
-}
-
 // ResultUnknownAfter 本进程里建的指令，历史停在等待 / 执行中、内存队列也不再跟踪多久之后记结果未知（远长于写历史到入队之间）
 const ResultUnknownAfter = time.Minute
 
@@ -275,7 +259,7 @@ const lostResultPage = 200
 const lostResultMessage = "执行结果没记下来（主控重启过，或结果写不进指令历史）：指令可能已经执行"
 
 // neverTakenMessage 还没被 Agent 取走就不在队列里了的写指令
-const neverTakenMessage = "指令没被 Agent 取走就不在队列里了（主控重启过，或没能入队），没有执行"
+const neverTakenMessage = "指令没被 Station 取走就不在队列里了（主控重启过，或没能入队），没有执行"
 
 // resultLost 历史里这条指令的结果是不是已经没法再等到：结果未知的规则只在这里。
 // 历史停在等待 / 执行中，且内存队列不再跟踪它（没在排队、没在执行、也没有待写入的结果），

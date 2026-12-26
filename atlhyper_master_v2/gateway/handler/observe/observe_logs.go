@@ -76,6 +76,7 @@ func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	params := body.params()
+	params.Kind = handler.LogKindOf(r)
 	window, msg := pinLogsWindow(&params, time.Now())
 	if msg != "" {
 		writeInvalidQuery(w, msg)
@@ -92,7 +93,7 @@ func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
 	}
 	var page logsPage
 	if err := json.Unmarshal(raw, &page.QueryResult); err != nil {
-		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的日志无法解析")
+		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Station 返回的日志无法解析")
 		return
 	}
 	page.Window, page.MaxRows = window, command.MaxLogRows
@@ -173,10 +174,18 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	params.SubAction = command.LogsHistogram
+	kind := q.Get("kind")
+	if kind != "" && kind != command.LogKindApp {
+		writeInvalidQuery(w, "kind 只能是 app（只数应用日志）；不带时两类都数")
+		return
+	}
 	filter := model.LogsFilter{Service: q.Get("service"), Namespace: q.Get("namespace"), Level: q.Get("level"), Query: q.Get("query")}
 	if q.Has("env") { // 带了（含空值 = 未标环境）才按环境筛；长度由指令的 Validate 核对
 		env := q.Get("env")
 		filter.Env = &env
+	}
+	if filter.Kind = kind; kind == "" && filter.Query != "" {
+		filter.Kind = handler.LogKindOf(r) // 按关键词数：容器日志要 pod.logs.read 才数进来
 	}
 	applyLogsFilter(&params, filter)
 	params.Scope = q.Get("scope")
@@ -198,7 +207,7 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		Window   model.DataWindow        `json:"window"`
 	}
 	if err := json.Unmarshal(raw, &view.HistogramResult); err != nil {
-		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的柱图无法解析")
+		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Station 返回的柱图无法解析")
 		return
 	}
 	if view.Environments == nil {
@@ -215,7 +224,7 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 
 // applyLogsFilter 柱图的筛选条件写进指令：柱图与日志页那句结论走这同一处（参数相同，落到同一份缓存）
 func applyLogsFilter(p *command.QueryLogsParams, f model.LogsFilter) {
-	p.Service, p.Namespace, p.Level, p.Query, p.Env = f.Service, f.Namespace, f.Level, f.Query, f.Env
+	p.Service, p.Namespace, p.Level, p.Query, p.Env, p.Kind = f.Service, f.Namespace, f.Level, f.Query, f.Env, f.Kind
 }
 
 // defaultLogsSince 不给时间时的 since（logmodel.DefaultWindow）

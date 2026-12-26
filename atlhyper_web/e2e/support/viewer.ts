@@ -4,6 +4,7 @@
  * 同一个接口里按权限裁掉的内容（环境变量的值、错误的原文、谁做的……）照后端各处的规则做，规则在哪写在每一条旁边。
  */
 import { me } from "../data/session";
+import { containerLogs } from "../data/telemetry";
 import type { FakeBackend } from "./backend";
 import { Failure, type RouteKey, type Schemas } from "./routes";
 import { minLevelOf, permissionOf } from "./spec";
@@ -103,6 +104,12 @@ const TRIMS: Partial<Record<RouteKey, Trim>> = {
     // 事发时的日志是内容级（service/query/aiops_evidence.go）
     sections: (body.sections as Json[]).map((s) => ((s.title as Json).code === "evidence.logs_at_onset" && !can("logs.read") ? { ...s, items: [], locked: true, permission: "logs.read" } : s)),
   }),
+  // 容器日志（没有服务名的）的正文与看 Pod 日志同一项权限（model.LogKindFor）
+  "POST /api/v2/observe/logs/query": (body, can) => {
+    const data = body.data as Json;
+    if (can("pod.logs.read")) return body;
+    return { ...body, data: { ...data, logs: (data.logs as Json[]).filter((l) => l.serviceName !== ""), containerLogs } };
+  },
   "GET /api/v2/observe/services/{namespace}/{name}/conformance": (body, can) => (can("traces.read") ? body : { ...body, unrecognized: { ...(body.unrecognized as Json), hidden: true, names: [] } }),
   // model.ActionPlan.Redacted
   "GET /api/v2/plans": (body, can) => ({

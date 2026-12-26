@@ -55,6 +55,7 @@ func TestDescribe(t *testing.T) {
 		{KindRollout, `{}`, "发布", []string{"镜像没变，改的是 Pod 模板里的其它设置（如注解、探针、挂载）"}},
 		{KindRollout, `{"resourcesChanged":true,"restarted":true,"envChanged":true,"images":[{"container":"web","from":"a","to":"b"}]}`,
 			"发布", []string{"滚动重启", "web 的镜像从 a 换成 b", "改了资源申请或上限", "改了环境变量（个数没变）"}},
+		{KindRollout, `{"resourcesChanged":true,"sidecars":["store","proxy","store"]}`, "发布", []string{"改了资源申请或上限", "改到了 sidecar：proxy、store"}},
 		{KindRollout, `{"envCount":{"from":3,"to":4}}`, "发布", []string{"环境变量从 3 个变成 4 个"}},
 		{KindScale, `{"replicas":{"from":1,"to":2}}`, "副本数从 1 调到 2", nil},
 		{KindScale, `{}`, "发布", nil},

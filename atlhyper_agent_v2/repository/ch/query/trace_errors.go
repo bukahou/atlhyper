@@ -117,12 +117,12 @@ func sameSpanLog(evidence []traceErrorLog, spanID string) *traceErrorLog {
 var logExceptionCondition = "(" + hasKey("LogAttributes", apm.AttrExceptionType) + " OR " + hasKey("LogAttributes", apm.AttrExceptionMessage) + ") AND " +
 	"(LogAttributes[" + sqlString(apm.AttrExceptionType) + "] != '' OR LogAttributes[" + sqlString(apm.AttrExceptionMessage) + "] != '')"
 
-// traceErrorLogsQuery 一条 trace 里带异常的日志：WARN 及以上（logExceptionLevelCondition）、带 exception.*（logExceptionCondition），
+// traceErrorLogsQuery 一条 trace 里带异常的应用日志（logOfService）：WARN 及以上（logExceptionLevelCondition）、带 exception.*（logExceptionCondition），
 // 按链路的时间段（traceWindow）裁剪
 var traceErrorLogsQuery = `
 		SELECT Timestamp, SpanId, ServiceName, Body, LogAttributes
 		FROM otel_logs
-		WHERE TraceId = ? AND Timestamp >= ? AND Timestamp <= ? AND ` + logExceptionLevelCondition + ` AND ` + logExceptionCondition + `
+		WHERE TraceId = ? AND Timestamp >= ? AND Timestamp <= ? AND ` + logOfService + ` AND ` + logExceptionLevelCondition + ` AND ` + logExceptionCondition + `
 		ORDER BY Timestamp
 		LIMIT 50
 	`

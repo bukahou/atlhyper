@@ -74,7 +74,7 @@ export const aiAppsZh = {
     empty: "这段时间没有服务的 AI 调过工具。",
     notes: {
       noTraces: "最近 7 天没有 AtlHyper 自己调大模型的链路：对话与调查里调了几次不知道（没调过，或链路没有导出）。",
-      agentOutdated: "Agent 是旧版，不带每次工具的明细：对话与调查里调了几次不知道，升级 Agent 之后才有。",
+      agentOutdated: "这个集群的 Station 或 v3 的 Agent 版本较旧，不带每次工具的明细：对话与调查里调了几次不知道，升级之后才有。",
       mcpUnavailable: "审计没读到：经 MCP 调了几次不知道。",
       mcpNotCounted: "筛了服务或模型：不算经 MCP 的调用。",
       truncated: "调用太多，只统计了最新的一批。",

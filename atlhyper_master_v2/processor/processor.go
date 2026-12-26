@@ -145,7 +145,7 @@ func (p *processorImpl) ProcessSnapshot(ctx context.Context, clusterID string, s
 		return err
 	}
 	if replaced := ingest.accepted(prev, snapshot, now); replaced != "" {
-		log.InfoContext(ctx, "集群的 Agent 换了进程，之后只收新进程的快照", "cluster", clusterID, "之前", replaced, "现在", snapshot.AgentRunID)
+		log.InfoContext(ctx, "集群的 Station 换了进程，之后只收新进程的快照", "cluster", clusterID, "之前", replaced, "现在", snapshot.AgentRunID)
 	}
 	return nil
 }

@@ -164,7 +164,7 @@ func (s *Service) ErrorCountSeries(ctx context.Context, clusterID, fingerprint s
 		return nil, err
 	}
 	if res.StepSeconds != stepSeconds {
-		return nil, fmt.Errorf("Agent 没按 %d 秒分桶（收到 %d 秒），需要更新 Agent", stepSeconds, res.StepSeconds)
+		return nil, fmt.Errorf("Station 没按 %d 秒分桶（收到 %d 秒），要升级那边的 Station 或 v3 的 Agent", stepSeconds, res.StepSeconds)
 	}
 	out := &model.ErrorCountSeries{From: res.From, StepSeconds: res.StepSeconds}
 	if g, ok := ref.pick(res.Groups); ok && len(g.Buckets) > 0 {

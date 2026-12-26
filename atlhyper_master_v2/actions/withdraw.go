@@ -35,10 +35,10 @@ func (s *PlanService) Withdraw(ctx context.Context, id, actor string) (*model.Ac
 
 // withdrawReasons 撤回的原因写进指令历史的说明
 var withdrawReasons = map[string]string{
-	model.PlanCodeWithdrawn:          "批准后有人撤回，Agent 还没取走，没有执行",
-	model.PlanCodeIncidentRecovered:  "批准后事件已恢复或关闭，Agent 还没取走，已撤回，没有执行",
-	model.PlanCodeAutoDisabled:       "自动执行已关掉或不再允许这种改动，Agent 还没取走，已撤回，没有执行",
-	model.PlanCodePreviousUnverified: "同一对象上一次的执行结果变成了待核实，Agent 还没取走，已撤回，没有执行",
+	model.PlanCodeWithdrawn:          "批准后有人撤回，Station 还没取走，没有执行",
+	model.PlanCodeIncidentRecovered:  "批准后事件已恢复或关闭，Station 还没取走，已撤回，没有执行",
+	model.PlanCodeAutoDisabled:       "自动执行已关掉或不再允许这种改动，Station 还没取走，已撤回，没有执行",
+	model.PlanCodePreviousUnverified: "同一对象上一次的执行结果变成了待核实，Station 还没取走，已撤回，没有执行",
 }
 
 // withdraw 撤掉执行中的方案现在这条指令，方案记已撤回（code 是原因）。

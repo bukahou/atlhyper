@@ -51,7 +51,7 @@ export const capacityJa: typeof capacityZh = {
     refreshed: "最新のデータで再計算しました",
     refreshFailed: {
       cluster_offline: "再計算できませんでした：クラスタがオフラインです",
-      upstream_timeout: "再計算できませんでした：Agent の応答待ちがタイムアウトしました。しばらくしてから再試行してください",
+      upstream_timeout: "再計算できませんでした：Station の応答待ちがタイムアウトしました。しばらくしてから再試行してください",
       upstream_unavailable: "再計算できませんでした：日ごとの最大使用量を取得できません",
       other: "再計算できませんでした",
     },
@@ -87,6 +87,7 @@ export const capacityJa: typeof capacityZh = {
     sub: "{namespace} · Pod {n} 個",
     bar: "要求 {req} · 実際 {p95}",
     barNoRequest: "要求なし · 実際 {p95}",
+    sidecar: "サイドカー {container}：CPU {cpu}、メモリ {memory}",
     cores: "{n} コア",
     verdicts: { tight: "不足", under: "少なめ", over: "多すぎ", fine: "適正", no_request: "要求なし", no_data: "データ不足" } as Record<string, string>,
     advice: {
@@ -115,7 +116,7 @@ export const capacityJa: typeof capacityZh = {
     confirmBody: "作成してもすぐにはクラスターを変更しません。下の「ここから作成したプラン」で承認すると実行し、しばらく監視して、基準を満たさなければ元に戻します。",
     confirm: "作成",
     lowerHeld: {
-      no_hourly: "{resource}は多すぎるように見えますが、今回の値には時間ごとのサンプル情報がなく（Agent が旧版）、{container} の使用量が途中も途切れず記録されているか確認できません。今は提案しません",
+      no_hourly: "{resource}は多すぎるように見えますが、今回の値には時間ごとのサンプル情報がなく（Station または v3 の Agent が古いバージョン）、{container} の使用量が途中も途切れず記録されているか確認できません。今は提案しません",
       short: "{resource}は多すぎるように見えますが、{container} の実使用量は {coverage} 時間分しかありません。要求を下げるには少なくとも {need} 時間分が必要です（あと {short} 時間）。今は提案しません",
       gaps: "{resource}は多すぎるように見えますが、{container} は最初の記録から現在までの {span} 時間のうち {coverage} 時間しか記録がありません。要求を下げるには途中の {pct}% 以上の時間に記録が必要です。今は提案しません",
       replica: "{resource}は多すぎるように見えますが、現在の Pod {pods} 個のうち {uncovered} 個は現在まで続く記録がなく、{container} の各レプリカの使用量を確認できません。今は提案しません",

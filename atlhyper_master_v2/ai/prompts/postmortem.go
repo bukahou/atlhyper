@@ -94,7 +94,7 @@ func recoverUnknown(lostClosedAt string) string {
 	if lostClosedAt == "" {
 		return "算不出"
 	}
-	return "因失联关闭于 " + lostClosedAt + "（主体长时间没有数据：对象已删除或 Agent 断连），实际何时恢复不知道"
+	return "因失联关闭于 " + lostClosedAt + "（主体长时间没有数据：对象已删除或 Station 断连），实际何时恢复不知道"
 }
 
 func secondsText(s int64) string {

@@ -60,7 +60,7 @@ func (r *serviceRepository) warnSlices(err error) {
 	defer r.mu.Unlock()
 	if now := time.Now(); now.Sub(r.lastSliceWarn) >= sliceWarnEvery {
 		r.lastSliceWarn = now
-		serviceLog.Warn("读 EndpointSlice 失败，Service 的后端留空（检查 Agent 是否有 discovery.k8s.io endpointslices 的 list 权限）", "err", err)
+		serviceLog.Warn("读 EndpointSlice 失败，Service 的后端留空（检查 Station 是否有 discovery.k8s.io endpointslices 的 list 权限）", "err", err)
 	}
 }
 

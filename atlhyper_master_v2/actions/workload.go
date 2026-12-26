@@ -3,6 +3,7 @@ package actions
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -88,6 +89,11 @@ func (w *workload) container(name string) *cluster.ContainerDetail {
 		}
 	}
 	return nil
+}
+
+// hasSidecar 这个名字是不是它的 sidecar（不在主容器里，改不了）
+func (w *workload) hasSidecar(name string) bool {
+	return slices.ContainsFunc(w.template.Sidecars, func(c cluster.ContainerDetail) bool { return c.Name == name })
 }
 
 // previousImage 回到上一次的镜像：Deployment 名下的 ReplicaSet 按版本号从新到旧，第一个镜像与现在不同的。

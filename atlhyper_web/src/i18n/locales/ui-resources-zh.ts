@@ -212,7 +212,7 @@ export const resourcesZh = {
     updatedAt: "上次发布",
     paused: "已暂停发布",
     created: "创建于",
-    containers: "容器",
+    containers: "容器", sidecar: "sidecar", sidecarName: "{name}（sidecar）",
     pods: "Pod",
     noPods: "现在没有 Pod。",
     cpu: "CPU",
@@ -293,7 +293,7 @@ export const resourcesZh = {
     image: "{container} 的镜像从 {from} 换成 {to}",
     resources: "改了资源申请或上限",
     env: "环境变量从 {from} 个变成 {to} 个",
-    envChanged: "改了环境变量（个数没变）",
+    envChanged: "改了环境变量（个数没变）", sidecars: "改到了 sidecar：{names}",
     restarted: "滚动重启",
     // 发布里镜像、资源、环境变量与重启都没认出来时（包括更早记下的）
     otherSettings: "镜像没变，改的是 Pod 模板里的其它设置（如注解、探针、挂载）",

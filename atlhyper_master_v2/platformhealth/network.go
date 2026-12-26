@@ -122,12 +122,12 @@ func isolatedFault(from string, bad []badNode, now time.Time) aiops.PlatformFaul
 	}
 	return aiops.PlatformFault{SubjectKey: nodeSubject(from), Node: from, Metric: aiops.MetricPodNetwork, Reason: aiops.PlatformNodeIsolated,
 		Since: since, Risk: model.PlatformRiskHigh,
-		Detail: fmt.Sprintf("%s 和其他节点之间不通：从它这里（Agent 在这台上）连另外 %d %s连着 %d 轮一个都不通", from, len(bad), what, cluster.PlatformBadRounds)}
+		Detail: fmt.Sprintf("%s 和其他节点之间不通：从它这里（Station 在这台上）连另外 %d %s连着 %d 轮一个都不通", from, len(bad), what, cluster.PlatformBadRounds)}
 }
 
 func seenFrom(from string) string {
 	if from == "" {
-		return "Agent"
+		return "Station"
 	}
 	return from
 }

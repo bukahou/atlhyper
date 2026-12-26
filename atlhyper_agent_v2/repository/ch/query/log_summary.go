@@ -21,6 +21,9 @@ var logSummaryWindow = fmt.Sprintf("Timestamp >= now() - INTERVAL %d SECOND", in
 // 数进来的话，数据库、中间件打几行 ERROR、WARN，集群的「错误日志变多」就会响，而按服务的清单里又找不到是谁
 const logOfService = "ServiceName != ''"
 
+// logOfContainer 从容器的标准输出收来的日志：与 logOfService 正好分成两半
+const logOfContainer = "ServiceName = ''"
+
 // logErrorCondition 什么算错误：取自 model_v3/log 的级别类别表（与筛选、计数同一份）
 var logErrorCondition = severityInSQL("error")
 

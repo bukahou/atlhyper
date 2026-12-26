@@ -47,7 +47,7 @@ export const auditJa: typeof auditZh = {
     loading: "実行結果を取得しています…",
     missing: "このコマンドの記録が見つかりません（保持期間を過ぎた可能性があります）",
     failed: "実行結果を取得できませんでした",
-    clusterAgent: "クラスター {cluster} の Agent",
+    clusterAgent: "クラスター {cluster} の Station",
     took: "{status}、所要 {time}",
     planGaps: "プランの不足条件",
     planGapsNone: "自動実行に必要な条件はそろっていた",

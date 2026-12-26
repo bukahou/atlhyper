@@ -74,6 +74,8 @@ export interface LogHistogramResult {
   namespaces?: { namespace: string; count: number }[] | null;
   /** 按环境的条数（同一个时间窗、同样筛选条件；没报环境的是空串一项；旧版 Agent 没有）：两个以上时给环境筛选 */
   environments?: { environment: string; count: number }[] | null;
+  /** 没算容器日志时给：同样的时间段与筛选下它们另有几条（不看关键词） */
+  containerLogs?: number;
   /** 柱图取的哪段时间（后端给） */
   window?: { minutes: number; from: string; to: string };
 }
@@ -92,4 +94,6 @@ export interface LogQueryResult {
   nextOffset?: number | null;
   /** 最多往前翻到第几条 */
   maxRows?: number;
+  /** 没有看容器日志的权限时给：同样的时间段与筛选下另有几条容器日志没给（不看关键词） */
+  containerLogs?: number;
 }

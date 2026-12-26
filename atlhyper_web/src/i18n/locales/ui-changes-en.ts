@@ -14,6 +14,7 @@ export const changeEn: (typeof resourcesZh)["change"] = {
   resources: "Resource requests or limits changed",
   env: "Environment variables went from {from} to {to}",
   envChanged: "Environment variables changed (same number)",
+  sidecars: "Sidecar changed: {names}",
   restarted: "Rolling restart",
   otherSettings: "Same image; other settings in the Pod template changed (such as annotations, probes or mounts)",
   scale: "Replicas scaled from {from} to {to}",

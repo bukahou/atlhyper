@@ -34,7 +34,7 @@ func slowDiskHealth() *model.HardwareHealthResponse {
 }
 
 func summary(total, online int) *model.InfraSummary {
-	return &model.InfraSummary{Summary: metrics.Summary{TotalNodes: total, OnlineNodes: online, AvgCPUPct: 18.04, AvgMemPct: 54}}
+	return &model.InfraSummary{NodeUsage: model.NodeUsageOf(metrics.Summary{TotalNodes: total, OnlineNodes: online, AvgCPUPct: 18.04, AvgMemPct: 54})}
 }
 
 func asJSON(t *testing.T, v any) string {
@@ -179,5 +179,29 @@ func TestService_Build(t *testing.T) {
 	}
 	if len(s.Scopes()) != 2 || NewInsightService(Sources{}).Scopes() == nil {
 		t.Errorf("scopes %v", s.Scopes())
+	}
+}
+
+// 没有节点读数：说不知道，⛔ 不拿 0 判成「资源充裕」、不写「CPU 用了 0%」。集群底层、硬件那几句照说；
+// K8s 说有节点没就绪时照样先说离线；连有几台都不知道时也不说「0 个节点都在线」
+func TestInfraInsight_NoNodeReadings(t *testing.T) {
+	two, one := 2, 1
+	none := func(total, online *int) infraInput {
+		return infraInput{summary: &model.InfraSummary{NodeUsage: model.NodeUsage{TotalNodes: total, OnlineNodes: online}}, health: &model.HardwareHealthResponse{}}
+	}
+	got := infraInsight(none(&two, &two))
+	if got.Tone != model.ToneUnknown || got.Headline.Code != CodeInfraNoReadings || len(got.Detail) != 0 {
+		t.Errorf("没有读数：%+v", got)
+	}
+	if got = infraInsight(none(nil, nil)); got.Headline.Code != CodeInfraNoReadings {
+		t.Errorf("有几台都不知道：%+v", got)
+	}
+	if got = infraInsight(none(&two, &one)); got.Tone != model.ToneCrit || got.Headline.Code != CodeInfraOffline || len(got.Detail) != 1 || got.Detail[0].Code != CodeInfraNoReadings {
+		t.Errorf("有一台没就绪，读数也没有：%+v", got)
+	}
+	in := none(&two, &two)
+	in.platform = &model.PlatformHealth{Tone: model.ToneCrit, Rows: []model.PlatformRow{{Key: model.PlatformRowEtcd, Tone: model.ToneCrit}}}
+	if got = infraInsight(in); got.Tone != model.ToneCrit || got.Headline.Code != CodeInfraNoReadings || got.Detail[0].Code != CodeInfraPlatform {
+		t.Errorf("底层出事照说：%+v", got)
 	}
 }

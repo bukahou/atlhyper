@@ -58,7 +58,7 @@ func (s *Service) ask(ctx context.Context, clusterID string, sig signal, parts [
 // agentRefused Agent 执行了但失败（只带类别）
 type agentRefused struct{ code string }
 
-func (e *agentRefused) Error() string { return "Agent 查询失败: " + e.code }
+func (e *agentRefused) Error() string { return "Station 查询失败: " + e.code }
 
 // check 数一遍 ClickHouse 里每个整点有多少行，与存着的比：对不上的、没存的记为要备；没有数据的直接记成空的
 func (s *Service) check(ctx context.Context, clusterID string, sig signal, c *clusterFill, now, settled time.Time) error {

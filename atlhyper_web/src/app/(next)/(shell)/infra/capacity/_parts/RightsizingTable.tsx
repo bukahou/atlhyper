@@ -3,6 +3,7 @@
 /**
  * 申请的和实际用的：只列要处理的工作负载（判断、建议值、能省多少都由后端给）。量条的底是上限、蓝条是实际 P95、竖线是申请。
  * 申请看着多了、但后端证明不了实际用量首末之间一直有读数（lowerHeld）的不给调低的建议、没有「生成方案」，建议一栏按原因码写为什么、下面一行写估算（数都由后端给）。
+ * 带 sidecar 的工作负载在建议下面各写一行 sidecar 的申请与实际用量：它们还不能在这里改，没有建议。
  * 「生成方案」要 cluster.operate，点了先确认；后端判为不能生成方案（planable 为假）的对象不给按钮、写明原因。已有没结束的方案（后端给 planOpen 与它的编号）时不再给按钮，点过去看那一份。
  * 这一次计算的建议失效时后端不给建议、给原因码（suggestionsUnavailable），表上方按码写一句；生成方案被拒时按原因码说明。
  */
@@ -40,16 +41,27 @@ export function RightsizingTable({ data }: { data: CapacityRightsizing }) {
   const now = useNow();
   const unavailable = data.suggestionsUnavailable;
 
+  const amountsOf = (resource: "cpu" | "memory", u: ResourceUse) => {
+    const amount = (v: number | null) => (v === null ? "—" : amountText(resource, v, s));
+    return u.request === null ? fill(r.barNoRequest, { p95: amount(u.p95) }) : fill(r.bar, { req: amount(u.request), p95: amount(u.p95) });
+  };
+  /** 工作负载里的 sidecar：各一行，只说申请与实际用量（后端不给它们判断与建议） */
+  const sidecars = (it: RightsizingItem) =>
+    it.containers.filter((x) => x.sidecar).map((x) => (
+      <small key={x.name} className="mut2" style={{ display: "block" }}>
+        {fill(r.sidecar, { container: x.name, cpu: amountsOf("cpu", x.cpu), memory: amountsOf("memory", x.memory) })}
+      </small>
+    ));
+
   const bar = (resource: "cpu" | "memory", u: ResourceUse) => {
     const b = resourceBar(u);
-    const amount = (v: number | null) => (v === null ? "—" : amountText(resource, v, s));
     return (
       <span className="rs">
         <i className={b.tone}>
           <u style={{ width: `${b.usePct}%` }} />
           {b.reqPct !== null && <b style={{ left: `${Math.min(99, b.reqPct)}%` }} />}
         </i>
-        <small>{u.request === null ? fill(r.barNoRequest, { p95: amount(u.p95) }) : fill(r.bar, { req: amount(u.request), p95: amount(u.p95) })}</small>
+        <small>{amountsOf(resource, u)}</small>
       </span>
     );
   };
@@ -133,7 +145,7 @@ export function RightsizingTable({ data }: { data: CapacityRightsizing }) {
                 ),
                 cpu: c ? bar("cpu", c.cpu) : "—",
                 memory: c ? bar("memory", c.memory) : "—",
-                advice: advice(it),
+                advice: <span>{advice(it)}{sidecars(it)}</span>,
                 tag: <Tag tone={VERDICT_TONE[it.verdict] ?? ""}>{r.verdicts[it.verdict]}</Tag>,
                 plan: action(it),
               },

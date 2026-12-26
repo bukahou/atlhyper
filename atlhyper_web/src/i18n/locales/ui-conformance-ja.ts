@@ -10,8 +10,8 @@ export const conformanceJa: typeof conformanceZh = {
   summary: "あり {present} · 旧名 {legacy} · 不足 {missing} · 対象外 {na}",
   truncated: "このサービスが送る名前が多すぎるため、各グループ先頭の {limit} 個だけを見ています。",
   status: {
-    unsupported: "このクラスタの Agent は接続ヘルスチェックに未対応です。Agent を更新すると使えます。",
-    pending: "Agent は対応済みですが、結果がまだ届いていません（{minutes} 分ごとに自己チェック）。",
+    unsupported: "このクラスタの Station または v3 の Agent は古いバージョンで、接続ヘルスチェックに未対応です。更新すると使えます。",
+    pending: "Station は対応済みですが、結果がまだ届いていません（{minutes} 分ごとに自己チェック）。",
     no_otel: "このクラスタにはトレースデータがないため、チェックできません。",
     not_seen: "直近の自己チェックの時間枠にこのサービスのトレースがなく、チェック対象外でした。",
     environment_required: "このサービスには複数の環境があります。先にタイトルで環境を選んでください。",
@@ -125,8 +125,8 @@ export const conformanceJa: typeof conformanceZh = {
     reasons: {
       rate_limited: "再チェックの間隔が短すぎます。しばらくしてから再試行してください",
       cluster_offline: "クラスタがオフラインです",
-      upstream_timeout: "Agent の再チェックがタイムアウトしました",
-      upstream_unavailable: "Agent の再チェックに失敗しました",
+      upstream_timeout: "Station の再チェックがタイムアウトしました",
+      upstream_unavailable: "Station の再チェックに失敗しました",
     },
   },
   runtime: "接続ヘルスチェック：ランタイムメトリクスは「{state}」。",

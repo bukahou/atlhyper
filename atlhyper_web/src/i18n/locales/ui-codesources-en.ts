@@ -54,7 +54,7 @@ export const codeSourcesEn: typeof codeSourcesZh = {
   evidenceStatus: {
     found: "Given",
     absent: "Not given",
-    unknown: "Unknown (old Agent, telemetry check not finished, or image not read yet)",
+    unknown: "Unknown (older Station or v3 Agent, telemetry check not finished, or image not read yet)",
     ambiguous: "Several different values",
     not_readable: "Unreadable",
     no_annotation: "Image read, but it lacks both labels",

@@ -42,6 +42,12 @@ func ConvertReplicaSet(k8sRs *appsv1.ReplicaSet) cluster.ReplicaSet {
 	if cs := k8sRs.Spec.Template.Spec.Containers; len(cs) > 0 {
 		rs.Image = cs[0].Image
 	}
+	for _, c := range sidecarsOf(&k8sRs.Spec.Template.Spec) {
+		if rs.SidecarImages == nil {
+			rs.SidecarImages = map[string]string{}
+		}
+		rs.SidecarImages[c.Name] = c.Image
+	}
 
 	return rs
 }

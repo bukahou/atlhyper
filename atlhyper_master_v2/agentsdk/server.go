@@ -155,7 +155,7 @@ func (s *Server) Start() error {
 	}
 
 	if err := httpserve.Start(s.httpServer, func(err error) { log.Error("服务器错误", "err", err) }); err != nil {
-		return fmt.Errorf("启动 Agent 入口: %w", err)
+		return fmt.Errorf("启动 Station 入口: %w", err)
 	}
 	log.Info("启动服务器", "port", s.port, "authMode", s.authMode)
 	return nil
