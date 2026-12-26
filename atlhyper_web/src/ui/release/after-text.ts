@@ -21,14 +21,19 @@ export interface Joiners {
 /** 一条发布后面那一句；没有可说的（别的种类、以前的发布、背后没有看得到请求的服务）为空串 */
 export function releaseAfterText(after: ReleaseAfter | null | undefined, x: Texts, join: Joiners): string {
   if (!after) return "";
-  const said = after.parts.map((p) => {
-    const text = p.kind ? x.worse[p.state][p.kind] : p.state === "watching" && p.minutes === 0 ? x.justNow : fill(x.plain[p.state], { n: p.minutes });
-    if (after.services === 1) return text;
-    if (p.names.length > 0) return fill(p.more > 0 ? x.namedMore : x.named, { names: p.names.join(join.list), n: p.count, text });
-    return p.count < after.services ? fill(x.some, { n: p.count, text }) : text;
+  const said = after.parts.flatMap((p, i) => {
+    // 换版那一会儿主控可能比页面新：不认识的情形不写
+    const text = p.kind ? fill(x.worse[p.state]?.[p.kind] ?? "", { n: p.failed }) : p.state === "watching" && p.minutes === 0 ? x.justNow : fill(x.plain[p.state] ?? "", { n: p.minutes });
+    if (!text) return [];
+    // 换版时慢过、错过的，最后合起来说一句之后没有变差；接着就是没有变差的那几个时，那一句就是它
+    if (p.state === "fine" && after.parts[i - 1]?.state === "blip") return [text];
+    const over = p.state === "blip" && !["blip", "fine"].includes(after.parts[i + 1]?.state) ? [x.plain.fine] : [];
+    if (after.services === 1) return [text, ...over];
+    if (p.names.length > 0) return [fill(p.more > 0 ? x.namedMore : x.named, { names: p.names.join(join.list), n: p.count, text }), ...over];
+    return [p.count < after.services ? fill(x.some, { n: p.count, text }) : text, ...over];
   });
   const lead = after.services > 1 ? [fill(x.services, { n: after.services })] : [];
-  return [...lead, said.join(join.comma)].join(" · ");
+  return [...lead, said.join(join.comma)].filter(Boolean).join(" · ");
 }
 
 /** 服务清单行里那一句：什么时候发布的、哪几项从多少到多少；没有变差、已经好了的（后端不给）为空串 */

@@ -41,6 +41,10 @@ type playApp struct {
 	// usual 发布那一刻记下的平时范围（nil = 照平时的：错误率 1%、P99 200 毫秒）；untraced 没有链路
 	usual    func(m int) []model.ServiceMetricRange
 	untraced bool
+	// calls 不为 nil 时不按上面几项：第 m 分钟的每个请求各用了几毫秒
+	calls func(m int) []float64
+	// swapped 最近一版第几分钟换完（K8s 写在 Deployment 的状态里）；0 = 没报状态（旧版 Agent），看不出什么时候换完
+	swapped int
 }
 
 func steady(v float64) func(int) float64 { return func(int) float64 { return v } }
@@ -148,10 +152,14 @@ func (p *play) snapshot() *cluster.ClusterSnapshot {
 	}
 	snap := &cluster.ClusterSnapshot{ClusterID: playCluster, FetchedAt: p.now(), OTel: &cluster.OTelSnapshot{APMServicesAt: stats}}
 	for _, a := range p.apps {
-		snap.Deployments = append(snap.Deployments, cluster.Deployment{
+		d := cluster.Deployment{
 			Summary:  cluster.DeploymentSummary{Name: a.name, Namespace: a.ns, Replicas: 1},
 			Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "app", Image: a.image}}},
-		})
+		}
+		if a.swapped > 0 {
+			p.swap(&d, a)
+		}
+		snap.Deployments = append(snap.Deployments, d)
 	}
 	for _, a := range p.apps {
 		if !a.untraced {
@@ -164,6 +172,22 @@ func (p *play) snapshot() *cluster.ClusterSnapshot {
 		snap.OTel.APMTopology.Nodes = append(snap.OTel.APMTopology.Nodes, apm.TopologyNode{Id: apm.ServiceNodeID(s.Namespace, s.Name, ""), Name: s.Name, Namespace: s.Namespace, Type: "service", SuccessRate: 1})
 	}
 	return snap
+}
+
+// swap 四个副本一个个换：换的时候写正在换，换完了写什么时候换完的
+func (p *play) swap(d *cluster.Deployment, a *playApp) {
+	want := int32(4)
+	d.Spec.Replicas = &want
+	d.Summary.Replicas, d.Summary.Updated, d.Summary.Available = want, want, want
+	progress := cluster.DeploymentCondition{Type: "Progressing", Status: "True", Reason: "NewReplicaSetAvailable", LastUpdateTime: p.t0}
+	switch {
+	case a.image == a.name+":v0":
+	case p.now().Before(p.at(a.swapped)):
+		d.Summary.Updated, progress.Reason, progress.LastUpdateTime = 2, "ReplicaSetUpdated", p.now()
+	default:
+		progress.LastUpdateTime = p.at(a.swapped)
+	}
+	d.Status = cluster.DeploymentStatus{Replicas: want, UpdatedReplicas: d.Summary.Updated, AvailableReplicas: want, Conditions: []cluster.DeploymentCondition{progress}}
 }
 
 // stats 这段时间里各服务的统计：一分钟里 90% 是 ms、8% 是 1.5 倍、2% 是 3 倍
@@ -183,6 +207,14 @@ func (p *play) stats(from, to time.Time) []apm.APMService {
 			}
 			if end := p.at(m + 1); end.After(to) {
 				n *= float64(to.Sub(p.at(m))) / float64(time.Minute)
+			}
+			if a.calls != nil {
+				each := a.calls(m)
+				for _, ms := range each {
+					all = append(all, share{ms, n / a.perMin(m)})
+				}
+				total += n / a.perMin(m) * float64(len(each))
+				continue
 			}
 			total, failed = total+n, failed+n*a.errPct(m)/100
 			all = append(all, share{a.ms(m), n * .9}, share{a.ms(m) * 1.5, n * .08}, share{a.ms(m) * 3, n * .02})
@@ -296,6 +328,9 @@ func sayAfter(a *model.ReleaseAfter) string {
 		}
 		if p.More > 0 {
 			s += fmt.Sprintf(" +%d", p.More)
+		}
+		if p.Failed > 0 {
+			s += fmt.Sprintf(" (%d)", p.Failed)
 		}
 		if p.Minutes > 0 {
 			s += fmt.Sprintf(" @%d", p.Minutes)

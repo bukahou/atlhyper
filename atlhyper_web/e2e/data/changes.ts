@@ -19,7 +19,7 @@ export const checkoutRelease: Change = {
   version: { from: "3.5.5-1111111", to: "3.5.6-abc1234" },
   source: "k8s",
   origin: "argocd",
-  after: { tone: "ok", services: 1, parts: [{ state: "fine", kind: "", count: 1, names: [], more: 0, minutes: 0 }] },
+  after: { tone: "ok", services: 1, parts: [{ state: "fine", kind: "", count: 1, names: [], more: 0, minutes: 0, failed: 0 }] },
 };
 
 export const changes: Change[] = [
@@ -45,7 +45,7 @@ export const releaseRow = (minutesAgo: number, names: string[], from: string, to
 
 type AfterPart = NonNullable<Row["after"]>["parts"][number];
 /** 一次发布之后有没有变差：几个服务、哪一种情形 */
-export const after = (services: number, state: AfterPart["state"], over: Partial<AfterPart> = {}): NonNullable<Row["after"]> => ({ tone: state === "still_worse" ? "warn" : state === "fine" ? "ok" : "unknown", services, parts: [{ state, kind: "", count: services, names: [], more: 0, minutes: 0, ...over }] });
+export const after = (services: number, state: AfterPart["state"], over: Partial<AfterPart> = {}): NonNullable<Row["after"]> => ({ tone: state === "still_worse" ? "warn" : state === "fine" ? "ok" : "unknown", services, parts: [{ state, kind: "", count: services, names: [], more: 0, minutes: 0, failed: 0, ...over }] });
 
 /** 几次发布：刚发的还在看；一次带 12 个服务、两个变慢了；一次没有变差 */
 export const releaseRows: Row[] = [

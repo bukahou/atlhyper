@@ -5,7 +5,7 @@
 import type { components } from "@/types/api.gen";
 
 type State = components["schemas"]["ReleaseAfterState"];
-type Plain = Exclude<State, "still_worse" | "recovered" | "unclear" | "replaced_worse" | "already_worse" | "already_recovered">;
+type Plain = Exclude<State, "still_worse" | "recovered" | "unclear" | "replaced_worse" | "already_worse" | "already_recovered" | "blip">;
 type Worse = Exclude<State, Plain>;
 type Kind = "errors" | "slower";
 
@@ -23,6 +23,7 @@ export const releaseAfterZh = {
     fine: "之后没有变差",
     replaced: "{n} 分钟后又发了一版，没来得及看出来",
     few_samples: "请求太少，看不出",
+    few_after_switch: "换完之后的请求太少，看不出",
     no_requests: "之后没有请求",
     no_baseline: "还不知道平时的样子，比不出",
     unread: "之后怎么样没查到",
@@ -35,6 +36,8 @@ export const releaseAfterZh = {
     // 发布之前就在变差的：不是这次发布带来的
     already_worse: { errors: "发布前就在出错，之后没有更多", slower: "发布前就在变慢，之后没有更慢" },
     already_recovered: { errors: "发布前就在出错，之后好了", slower: "发布前就在变慢，之后好了" },
+    // 只在换版那几分钟：不算这次发布变差了，后面跟着 plain.fine；n 是失败了几个请求
+    blip: { errors: "换版时出过错（失败 {n} 个请求）", slower: "换版时慢了一下" },
   } satisfies Record<Worse, Record<Kind, string>> as Record<string, Record<Kind, string>>,
   // 服务清单行里那一句：什么时候发布的、哪一项、从多少到多少
   row: {

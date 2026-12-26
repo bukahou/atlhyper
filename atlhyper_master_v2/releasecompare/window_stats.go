@@ -29,6 +29,9 @@ type windowStats struct {
 
 func (s *windowStats) of(ctx context.Context, w span, id serviceresolve.TracedIdentity) (*model.ReleaseWindow, error) {
 	out := &model.ReleaseWindow{From: w.from.Format(time.RFC3339), To: w.to.Format(time.RFC3339)}
+	if !w.to.After(w.from) {
+		return out, nil
+	}
 	rows, ok := s.got[w]
 	if !ok {
 		if s.left <= 0 {

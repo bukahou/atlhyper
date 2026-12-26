@@ -165,6 +165,7 @@ func TestServiceReleases_VerdictUsesRangeAtRelease(t *testing.T) {
 	}
 	fa.stats[stamp(r1)] = svc99(200, 0.95, 300, 380)
 	fa.stats[stamp(r2)] = svc99(500, 0.99, 130, 900)
+	fa.stats[stamp(r2.Add(5*time.Minute))] = svc99(420, 0.99, 130, 900) // 换完之后还是这样
 	fa.stats[stamp(r3)] = svc99(500, 0.99, 130, 900)
 	fa.stats[stamp(r4)] = svc99(500, 0.99, 130, 900)
 	fa.stats[stamp(r5)] = svc99(500, 0.99, 130, 900)

@@ -55,6 +55,7 @@ describe("英文文案", () => {
       "ui.errors.detail.now.at.even_pods",
       "ui.errors.detail.now.at.several_pods",
       "ui.services.detail.releases.verdictFewSamples", // 门槛，配置里恒大于一
+      "ui.services.detail.releases.verdictFewAfterSwitch",
       "ui.logs.list.capped",
       "ui.incidents.plans.minSamples",
       "ui.platform.words.platform.network.broken_more", // 一台的另有 broken

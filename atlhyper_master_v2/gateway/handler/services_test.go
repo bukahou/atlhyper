@@ -22,7 +22,7 @@ type fakeServiceList struct {
 func slowerAfterRelease() *model.ReleaseOutcome {
 	before, usual := 52.0, 400.0
 	return &model.ReleaseOutcome{Namespace: "shop", Name: "checkout", Environment: "prod", At: "2026-11-30T05:00:00Z", State: model.ReleaseStillWorse,
-		Worse: []model.ReleaseWorseMetric{{Kind: model.ReleaseWorseSlower, Metric: "p95Ms", Before: &before, After: 193, Usual: &usual, Minutes: 30}}}
+		Worse: []model.ReleaseWorseMetric{{Kind: model.ReleaseWorseSlower, Metric: "p95Ms", Before: &before, After: 193, Usual: &usual, Minutes: 30}}, Switching: &model.ReleaseSwitching{Minutes: 4, Requests: 80, Failed: 12}}
 }
 
 func (f fakeServiceList) GetServiceMap(context.Context, string, *model.APMWindow) (*model.ServiceMapView, error) {

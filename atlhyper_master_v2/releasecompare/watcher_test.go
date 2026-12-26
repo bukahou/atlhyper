@@ -28,8 +28,8 @@ func TestWatcher_Slower(t *testing.T) {
 	p.want(shipped+6, "1 | watching @6")
 	p.want(shipped+17, "1 | still_worse/slower checkout !")
 	p.want(shipped+40, "1 | still_worse/slower checkout !")
-	if n := len(p.asked); n != 4 {
-		t.Errorf("变差了的多查一次发布前最后几分钟，一共 4 次：%d 次 %v", n, p.asked)
+	if n := len(p.asked); n != 6 {
+		t.Errorf("变差了的多查一次发布前最后几分钟，先看、定下来时各多查一次换完之后，一共 6 次：%d 次 %v", n, p.asked)
 	}
 }
 
@@ -89,13 +89,6 @@ func TestWatcher_RecoversByItself(t *testing.T) {
 	p.want(shipped+90, "1 | recovered/slower checkout")
 }
 
-// 刚换版那一两分钟错了几个：满 15 分钟时已经过去了
-func TestWatcher_BlipWhileSwitching(t *testing.T) {
-	t.Parallel()
-	p := shipOne(t, app("checkout").fails(shipped, shipped+2))
-	p.want(shipped+20, "1 | recovered/errors checkout")
-}
-
 // 变慢之后没什么请求了：说不出好没好，不一直黄着
 func TestWatcher_WorseThenQuiet(t *testing.T) {
 	t.Parallel()
@@ -145,7 +138,7 @@ func TestWatcher_TwelveInOneSync(t *testing.T) {
 	p.until(shipped-1).ship("v1", names...)
 	p.want(shipped+5, "12 | watching @5")
 	p.want(shipped+40, "12 | still_worse/slower x2 svc-03,svc-07 !")
-	if len(p.asked) != 4 || p.atOnce != 1 {
+	if len(p.asked) != 6 || p.atOnce != 1 {
 		t.Errorf("查了 %d 次、最多同时 %d 条", len(p.asked), p.atOnce)
 	}
 }

@@ -13,6 +13,7 @@ export const releaseAfterEn: typeof releaseAfterZh = {
     fine: "no worse since",
     replaced: "replaced by another release after {n} min, too soon to tell",
     few_samples: "too few requests to tell",
+    few_after_switch: "too few requests after the switchover to tell",
     no_requests: "no requests since",
     no_baseline: "usual levels not known yet, nothing to compare with",
     unread: "couldn’t check how it went",
@@ -24,6 +25,7 @@ export const releaseAfterEn: typeof releaseAfterZh = {
     replaced_worse: { errors: "failed more, then replaced by another release", slower: "got slower, then replaced by another release" },
     already_worse: { errors: "already failing before the release, no worse since", slower: "already slow before the release, no worse since" },
     already_recovered: { errors: "already failing before the release, fine since", slower: "already slow before the release, fine since" },
+    blip: { errors: "{n} {n|request|requests} failed during the switchover", slower: "briefly slower during the switchover" },
   },
   row: {
     lead: "Since the {at} release: {what}",

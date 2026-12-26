@@ -12,10 +12,15 @@ var usualOfWeb = map[string]model.ReleaseUsualRange{"errorPct": {Metric: "errorP
 
 func win(minutes int, requests int64, errorPct, p95, p99 float64) *model.ReleaseWindow {
 	from := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
-	return &model.ReleaseWindow{From: from.Format(time.RFC3339), To: from.Add(time.Duration(minutes) * time.Minute).Format(time.RFC3339), Requests: requests, ErrorPct: errorPct, P95Ms: p95, P99Ms: p99}
+	return &model.ReleaseWindow{From: from.Format(time.RFC3339), To: from.Add(time.Duration(minutes) * time.Minute).Format(time.RFC3339), Requests: requests, ErrorPct: errorPct, P50Ms: p95 / 3, P95Ms: p95, P99Ms: p99}
 }
 
-// 前后三段的数 → 判成什么；要不要多查发布前最后几分钟
+// reading 要用时才查的两段都给现成的
+func reading(lately, settled *model.ReleaseWindow) extraReads {
+	return extraReads{lately: func() (*model.ReleaseWindow, error) { return lately, nil }, settled: func() (*model.ReleaseWindow, error) { return settled, nil }}
+}
+
+// 前后三段的数 → 判成什么；要不要多查发布前最后几分钟。换完之后与整个发布后一样（换版没有另外带来什么）
 func TestJudgeCompare(t *testing.T) {
 	calm := win(30, 600, .1, 60, 120)
 	for name, c := range map[string]struct {
@@ -50,7 +55,7 @@ func TestJudgeCompare(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			reads := 0
 			got := &model.ReleaseCompare{Before: c.before, After: c.after}
-			if err := judgeCompare(got, usualOfWeb, true, func() (*model.ReleaseWindow, error) { reads++; return c.lately, nil }); err != nil {
+			if err := judgeCompare(got, usualOfWeb, true, extraReads{lately: func() (*model.ReleaseWindow, error) { reads++; return c.lately, nil }, settled: func() (*model.ReleaseWindow, error) { return c.after, nil }}); err != nil {
 				t.Fatal(err)
 			}
 			if got.Verdict.Status != c.status || reads != c.reads {
@@ -60,7 +65,7 @@ func TestJudgeCompare(t *testing.T) {
 	}
 	// 又慢又错、只有错是这次发布带来的：只点名错误
 	both := &model.ReleaseCompare{Before: win(30, 600, 0, 500, 1200), After: win(30, 600, 8, 550, 1100)}
-	_ = judgeCompare(both, usualOfWeb, true, func() (*model.ReleaseWindow, error) { return win(5, 100, 0, 600, 1200), nil })
+	_ = judgeCompare(both, usualOfWeb, true, reading(win(5, 100, 0, 600, 1200), both.After))
 	if got := worseMetrics(both); len(got) != 1 || got[0].Kind != model.ReleaseWorseErrors {
 		t.Errorf("%+v", got)
 	}
@@ -72,7 +77,7 @@ func TestWorseMetrics_NeverBackwards(t *testing.T) {
 		"发布前只有十几个请求":    {Before: win(30, 12, 0, 500, 1300), After: win(30, 600, 0, 500, 1200)},
 		"最后几分钟碰巧错一个高一些": {Before: win(30, 180, 1.2, 60, 120), Lately: win(5, 30, 3.33, 60, 120), After: win(30, 180, 2, 60, 120)},
 	} {
-		_ = judgeCompare(c, usualOfWeb, true, func() (*model.ReleaseWindow, error) { return nil, nil })
+		_ = judgeCompare(c, usualOfWeb, true, reading(nil, c.After))
 		got := worseMetrics(c)
 		if c.Verdict.Status != model.ReleaseVerdictWorse || len(got) != 1 || got[0].Before != nil || got[0].Usual == nil {
 			t.Errorf("%s：%s %+v", name, c.Verdict.Status, got)

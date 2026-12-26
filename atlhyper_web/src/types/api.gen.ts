@@ -4057,35 +4057,41 @@ export interface components {
          *     watching 刚发布，还没到看得出的时候；fine_so_far 头 15 分钟没有变差，还没定；fine 之后没有变差；
          *     still_worse 变差了，现在还没好；recovered 变差过，已经好了；unclear 变差过，现在的请求太少、看不出好了没有；replaced_worse 变差过，没等好又发了一版、和原来不一样了（后一版没带来变化的，仍是 still_worse）；
          *     already_worse 发布之前就在变差，之后没有更差，不是这次发布带来的；already_recovered 发布之前就在变差，之后好了；
+         *     blip 只在换版那几分钟慢了一下或出过错，换完之后没有变差；few_after_switch 看着变差，但换完之后剩下的请求太少，分不出是换版时的事还是新版的事；
          *     replaced 还没到看得出的时候又发了一版；few_samples 之后的请求太少；no_requests 之后一个请求也没有；no_baseline 发布那时还不知道它平时的样子；unread 前后的数没查到
          * @enum {string}
          */
-        ReleaseAfterState: "watching" | "fine_so_far" | "fine" | "still_worse" | "recovered" | "unclear" | "replaced_worse" | "already_worse" | "already_recovered" | "replaced" | "few_samples" | "no_requests" | "no_baseline" | "unread";
+        ReleaseAfterState: "watching" | "fine_so_far" | "fine" | "still_worse" | "recovered" | "unclear" | "replaced_worse" | "already_worse" | "already_recovered" | "blip" | "replaced" | "few_after_switch" | "few_samples" | "no_requests" | "no_baseline" | "unread";
         /** @description 一条发布（或合成一行的几个组件）之后有没有变差 */
         ReleaseAfter: {
             /**
-             * @description 有变差了、现在还没好的为 warn（只看最近 24 小时的发布）；没有变差为 ok；其余 unknown
+             * @description 有变差了、现在还没好的为 warn（只看最近 24 小时的发布）；没有变差（换版时慢了一下、出过错的也算）为 ok；其余 unknown
              * @enum {string}
              */
             tone: "ok" | "warn" | "unknown";
             /** @description 背后看得到请求的服务有几个 */
             services: number;
-            /** @description 要写出来的几句，最要紧的在前；有变差过的时不列其余没有变差的 */
+            /** @description 要写出来的几句，最要紧的在前；有变差过的时不列其余没有变差的，换版时出过错的照列 */
             parts: {
                 state: components["schemas"]["ReleaseAfterState"];
                 /**
-                 * @description 变差过的、发布前就在变差的是哪一样（错误变多 / 变慢）；都不是为空串
+                 * @description 变差过的、发布前就在变差的、只在换版时变差过的是哪一样（错误变多 / 变慢）；都不是为空串
                  * @enum {string}
                  */
                 kind: "" | "errors" | "slower";
                 /** @description 几个服务是这种情形 */
                 count: number;
-                /** @description 点名的几个服务（kind 不为空串的才点名，最多 3 个） */
+                /** @description 点名的几个服务（kind 不为空串的才点名，最多 3 个；换版时慢了一下的不点） */
                 names: string[];
                 /** @description 没点到名的还有几个 */
                 more: number;
                 /** @description watching 发布到现在几分钟；fine_so_far 看过的是头几分钟；replaced 几分钟后又发了一版；其余为 0 */
                 minutes: number;
+                /**
+                 * Format: int64
+                 * @description 换版时出过错的（state 为 blip、kind 为 errors）：这几个服务一共失败了几个请求；其余为 0
+                 */
+                failed: number;
             }[];
         };
         /** @description 一个服务在一次发布之后怎么样 */
@@ -4103,7 +4109,7 @@ export interface components {
             state: components["schemas"]["ReleaseAfterState"];
             /** @description watching 发布到现在几分钟；fine_so_far 看过的是头几分钟；replaced 几分钟后又发了一版；其余为 0 */
             minutes: number;
-            /** @description 变差过的、发布前就在变差的几项，错误在前；都没有为空数组 */
+            /** @description 变差过的、发布前就在变差的、只在换版时变差过的几项，错误在前；都没有为空数组 */
             worse: {
                 /** @enum {string} */
                 kind: "errors" | "slower";
@@ -4119,7 +4125,11 @@ export interface components {
                 usual: number | null;
                 /** @description before 取的是发布前最后几分钟（平常 30；那一段里坏过的取最后 5 分钟） */
                 minutes: number;
+                /** @description 换完之后是多少：只在换版时变差过的（state 为 blip）才有，其余为 null */
+                settled: number | null;
             }[];
+            /** @description 换版那几分钟：state 为 blip 时才有，其余为 null */
+            switching: components["schemas"]["ReleaseSwitching"] | null;
         };
         /** @description 几个组件合成一行时才有：同一个应用的几个组件 10 分钟内换到同一个版本 */
         ChangeRelease: {
@@ -4319,16 +4329,31 @@ export interface components {
             after: components["schemas"]["ReleaseWindow"] | null;
             /** @description 发布前最后 5 分钟：只在前后有一边高过平时时才查（看是不是发布前就那样）；没查为 null */
             lately: components["schemas"]["ReleaseWindow"] | null;
+            /** @description 换完之后那一段：只在整个发布后看着变差时才查，分清是换版那几分钟的事还是新版的事；没查为 null，到最后都没换完的请求数为 0 */
+            settled: components["schemas"]["ReleaseWindow"] | null;
+            /** @description 换版那几分钟（发布起到 settled 为止）；没查 settled 时为 null */
+            switching: components["schemas"]["ReleaseSwitching"] | null;
             /** @description 发布后变没变坏（查不到数时为 null） */
             verdict: components["schemas"]["ReleaseVerdict"] | null;
+        };
+        /** @description 换版那几分钟：从发布起，到换完后再过几分钟（刚起来的慢、旧的停下来时断掉的请求都算换版的事） */
+        ReleaseSwitching: {
+            minutes: number;
+            /** Format: int64 */
+            requests: number;
+            /**
+             * Format: int64
+             * @description 其中失败了几个
+             */
+            failed: number;
         };
         /** @description 发布后变没变坏：按这个服务平时的范围判（与服务详情「不正常的指标」同一个判据），只看错误率与 P99 往上走 */
         ReleaseVerdict: {
             /**
-             * @description 按发布那一刻记下的这个服务平时的范围判（记在发布的变更详情 usualAtRelease 里，结论不随基线后来的变化而变）： worse（发布后的错误率或 P99 高过当时平时范围的上沿，并且不是发布前就那样）/ already（发布前就高过，之后没有明显更高）/ better（发布前高过，之后回来了）/ normal（都在当时平时范围以内）/ few_samples（发布后的时长或请求数不满 verdictMinMinutes / verdictMinRequests：只给数，不下结论）/ no_baseline（发布那一刻这个服务还没有学好的平时范围：判不了）/ not_recorded（这次发布没有记下当时的平时范围，是记这一项之前的发布：只给数）
+             * @description 按发布那一刻记下的这个服务平时的范围判（记在发布的变更详情 usualAtRelease 里，结论不随基线后来的变化而变）： worse（发布后的错误率或 P99 高过当时平时范围的上沿，并且不是发布前就那样）/ already（发布前就高过，之后没有明显更高）/ better（发布前高过，之后回来了）/ blip（只在换版那几分钟高过，换完之后没有）/ normal（都在当时平时范围以内）/ few_samples（发布后的时长或请求数不满 verdictMinMinutes / verdictMinRequests，或看着变差、换完之后（settled）的请求数不满 verdictMinRequests：只给数，不下结论）/ no_baseline（发布那一刻这个服务还没有学好的平时范围：判不了）/ not_recorded（这次发布没有记下当时的平时范围，是记这一项之前的发布：只给数）
              * @enum {string}
              */
-            status: "worse" | "already" | "better" | "normal" | "few_samples" | "no_baseline" | "not_recorded";
+            status: "worse" | "already" | "better" | "blip" | "normal" | "few_samples" | "no_baseline" | "not_recorded";
             /** @description 判了的几项；样本不够、判不了时为空 */
             metrics: components["schemas"]["ReleaseVerdictMetric"][];
         };
@@ -4352,6 +4377,10 @@ export interface components {
             worse: boolean;
             /** @description 发布前就高过上沿：之后没有明显更高，或回来了 */
             already: boolean;
+            /** @description 只在换版那几分钟高过，换完之后没有 */
+            blip: boolean;
+            /** @description 高过上沿的只是碰巧几个请求，不算变慢、错误变多 */
+            byChance: boolean;
         };
         ReleaseWindow: {
             /** Format: date-time */
@@ -4367,6 +4396,8 @@ export interface components {
             requests: number;
             /** @description 错误率（0–100） */
             errorPct: number;
+            /** @description 以前算好存下的没有这一项，为 0 */
+            p50Ms: number;
             p95Ms: number;
             p99Ms: number;
         };

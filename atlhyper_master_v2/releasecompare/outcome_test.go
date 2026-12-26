@@ -39,6 +39,9 @@ func TestDescribeAfter(t *testing.T) {
 			before := 52.0
 			o.Worse = []model.ReleaseWorseMetric{{Kind: model.ReleaseWorseSlower, Metric: "p95Ms", Before: &before, After: 193, Minutes: 30}}
 		}
+		if state == model.ReleaseBlip {
+			o.Worse, o.Switching = append(o.Worse, model.ReleaseWorseMetric{Kind: model.ReleaseWorseSlower, Metric: "p99Ms", After: 131.6}), &model.ReleaseSwitching{Minutes: 5, Requests: 58, Failed: 5}
+		}
 		if got := DescribeOutcome(o); got == "" || strings.HasSuffix(got, "，") || strings.Contains(got, "%!") {
 			t.Errorf("%s：%q", state, got)
 		}

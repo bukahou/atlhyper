@@ -11,7 +11,7 @@ const service = (name: string, rps: number, p95Ms: number, errorPct: number, cod
 });
 
 /** cart 发布之后变慢了，还没到报警的程度 */
-export const cartRelease: Schemas["ReleaseOutcome"] = { namespace: "shop", name: "cart", environment: "prod", at: ago(70 * MINUTE), state: "still_worse", minutes: 0, worse: [{ kind: "slower", metric: "p95Ms", before: 52, after: 193, usual: null, minutes: 30 }] };
+export const cartRelease: Schemas["ReleaseOutcome"] = { namespace: "shop", name: "cart", environment: "prod", at: ago(70 * MINUTE), state: "still_worse", minutes: 0, worse: [{ kind: "slower", metric: "p95Ms", before: 52, after: 193, usual: null, minutes: 30, settled: null }], switching: null };
 
 export const services: Row[] = [
   service("checkout", 42.5, 1240, 2.31, "slow", "crit", { incidentId: "inc-1001" }),
@@ -91,7 +91,7 @@ const profileSummary: Schemas["ProfileSummary"] = { id: "prof-1", kind: "gorouti
 
 export const checkoutReleases: Schemas["ServiceReleases"] = {
   workload: "shop/deployment/checkout", sideMinutes: 30, verdictMinRequests: 100, verdictMinMinutes: 5,
-  releases: [{ at: checkoutRelease.at, change: checkoutRelease, compare: { status: "ok", lately: { from: ago(57 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 6800, errorPct: 0.2, p95Ms: 228, p99Ms: 276 }, before: { from: ago(82 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 74210, errorPct: 0.3, p95Ms: 230, p99Ms: 410 }, after: { from: ago(52 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 71004, errorPct: 2.2, p95Ms: 1180, p99Ms: 1950 }, verdict: { status: "worse", metrics: [{ metric: "p99Ms", after: 1950, high: 520, worse: true, already: false }, { metric: "errorPct", after: 2.2, high: 0.9, worse: true, already: false }] } } }],
+  releases: [{ at: checkoutRelease.at, change: checkoutRelease, compare: { status: "ok", lately: { from: ago(57 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 6800, errorPct: 0.2, p50Ms: 90, p95Ms: 228, p99Ms: 276 }, before: { from: ago(82 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 74210, errorPct: 0.3, p50Ms: 90, p95Ms: 230, p99Ms: 410 }, after: { from: ago(52 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 71004, errorPct: 2.2, p50Ms: 90, p95Ms: 1180, p99Ms: 1950 }, settled: { from: ago(47 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 59170, errorPct: 2.3, p50Ms: 90, p95Ms: 1190, p99Ms: 1960 }, switching: { minutes: 5, requests: 11834, failed: 201 }, verdict: { status: "worse", metrics: [{ metric: "p99Ms", after: 1950, high: 520, worse: true, already: false, blip: false, byChance: false }, { metric: "errorPct", after: 2.2, high: 0.9, worse: true, already: false, blip: false, byChance: false }] } } }],
 };
 
 export const servicesData = {
