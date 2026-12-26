@@ -6,28 +6,38 @@ import (
 	"time"
 )
 
-// layout 只有一条管道：抓一次就是一批，不用再攒；集群名由 Station 统一写
+// layout 节点指标与容器日志各一条管道，给了哪样就有哪样，至少有一样；集群名由 Station 统一写
 func (p AgentParams) layout() config {
 	metricsHost, metricsPort := splitAddress(p.MetricsAddress)
-	return config{
-		Receivers: components{receiverPrometheus: scrape(nodeExporterScrape(p.NodeExporter.Address, p.NodeName))},
-		Processors: components{
-			processorMemory: limitMemory(p.Memory),
-			processorOwnPod: stampOwnPod(p),
-		},
-		Exporters:  components{exporterStation: sendToStation(p.StationURL, p.Buffer)},
+	c := config{
+		Receivers:  components{},
+		Processors: components{processorMemory: limitMemory(p.Memory)},
+		Exporters:  components{},
 		Extensions: components{extensionHealth: listen{p.HealthAddress}},
 		Service: service{
 			Extensions: []string{extensionHealth},
-			Pipelines: map[string]pipeline{
-				"metrics": {
-					Receivers:  []string{receiverPrometheus},
-					Processors: []string{processorMemory, processorOwnPod},
-					Exporters:  []string{exporterStation},
-				},
-			},
-			Telemetry: exposeSelf(metricsHost, metricsPort),
+			Pipelines:  map[string]pipeline{},
+			Telemetry:  exposeSelf(metricsHost, metricsPort),
 		},
+	}
+	if p.NodeExporter.Address != "" {
+		addNodeMetrics(&c, p)
+	}
+	if len(p.Logs.Namespaces) > 0 {
+		addContainerLogs(&c, p)
+	}
+	return c
+}
+
+// addNodeMetrics 抓一次就是一批，不用再攒
+func addNodeMetrics(c *config, p AgentParams) {
+	c.Receivers[receiverPrometheus] = scrape(nodeExporterScrape(p.NodeExporter.Address, p.NodeName))
+	c.Processors[processorOwnPod] = stampOwnPod(p)
+	c.Exporters[exporterStation] = sendToStation(p.StationURL, p.Buffer)
+	c.Service.Pipelines["metrics"] = pipeline{
+		Receivers:  []string{receiverPrometheus},
+		Processors: []string{processorMemory, processorOwnPod},
+		Exporters:  []string{exporterStation},
 	}
 }
 
@@ -43,29 +53,31 @@ func splitAddress(address string) (host string, port int) {
 // 不写的话这些属性全都没有：Station 对 Pod 靠的是数据自己带的 Pod 名或连接的来源地址，而用宿主机网络的 Pod
 // 来源地址是机器的地址，对不上。采集器直接去抓 node-exporter 时这几个属性由 K8s 的服务发现给，键要和那时一样。
 func stampOwnPod(p AgentParams) resourceProcessor {
-	stamp := func(key, value string) attributeAction {
-		return attributeAction{Key: key, Value: literal(value), Action: "insert"}
-	}
 	attributes := []attributeAction{
-		stamp("k8s.node.name", p.NodeName),
-		stamp("k8s.namespace.name", p.Pod.Namespace),
-		stamp("k8s.pod.name", p.Pod.Name),
-		stamp("k8s.pod.uid", p.Pod.UID),
+		insertAttribute("k8s.node.name", p.NodeName),
+		insertAttribute("k8s.namespace.name", p.Pod.Namespace),
+		insertAttribute("k8s.pod.name", p.Pod.Name),
+		insertAttribute("k8s.pod.uid", p.Pod.UID),
 	}
 	if p.NodeExporter.Container != "" {
-		attributes = append(attributes, stamp("k8s.container.name", p.NodeExporter.Container)) // Station 按它找镜像标签
+		attributes = append(attributes, insertAttribute("k8s.container.name", p.NodeExporter.Container)) // Station 按它找镜像标签
 	}
 	return resourceProcessor{Attributes: attributes}
 }
 
-type otlpHTTPExporter struct {
-	Endpoint string       `json:"endpoint"`
-	Timeout  string       `json:"timeout"`
-	Retry    retryPolicy  `json:"retry_on_failure"`
-	Queue    sendingQueue `json:"sending_queue"`
+// insertAttribute 数据里没有这个属性时写上，已经有的不盖
+func insertAttribute(key, value string) attributeAction {
+	return attributeAction{Key: key, Value: literal(value), Action: "insert"}
 }
 
-// sendToStation 用 OTLP/HTTP 推给 Station。
+type otlpHTTPExporter struct {
+	Endpoint string      `json:"endpoint"`
+	Timeout  string      `json:"timeout"`
+	Retry    retryPolicy `json:"retry_on_failure"`
+	Queue    any         `json:"sending_queue"` // sendingQueue 或 noQueue
+}
+
+// sendToStation 节点指标用 OTLP/HTTP 推给 Station。
 //
 //   - 不用 gRPC：它断线后自己决定多久再连，最长隔两分钟，采集器没有开放这个设置，Station 回来之后要多等这么久才接得上；
 //     HTTP 每次重试都重新连，隔多久由这里定。
@@ -75,9 +87,14 @@ func sendToStation(stationURL string, buffer time.Duration) otlpHTTPExporter {
 	return otlpHTTPExporter{
 		Endpoint: literal(stationURL),
 		Timeout:  "10s",
-		Retry:    retryPolicy{Enabled: true, InitialInterval: "1s", MaxInterval: "10s", MaxElapsedTime: "0s"},
+		Retry:    retryForever(),
 		Queue:    sendingQueue{Size: scrapesWithin(buffer), Consumers: 1},
 	}
+}
+
+// retryForever 一直重试，最多隔 10 秒试一次
+func retryForever() retryPolicy {
+	return retryPolicy{Enabled: true, InitialInterval: "1s", MaxInterval: "10s", MaxElapsedTime: "0s"}
 }
 
 // scrapesWithin 这么长的时间里抓几次，不足一次的按一次算

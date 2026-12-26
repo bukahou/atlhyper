@@ -84,14 +84,14 @@ func diskDailyQuery() string {
 		LIMIT ` + fmt.Sprint(capacityDailyLimit)
 }
 
-// volumeDailyQuery PVC 每天已用的最大值（一个 PVC 挂在几个 Pod 上时每个 Pod 各报一份，平均后是同一个数）
+// volumeDailyQuery PVC 每天已用的最大值（一个 PVC 挂在几台机器上时每台各报一份，平均后是同一个数）
 // 外层的别名不能与子查询的列同名：ClickHouse 解析 max(capacity - avail) 时会先用同层的别名，成了聚合套聚合（错误 184）
 func volumeDailyQuery() string {
 	return `
 		SELECT ns, pvc, day, max(capacity - avail) AS max_used, max(capacity) AS max_capacity
 		FROM (
-			SELECT ResourceAttributes['` + kubeletAttrNamespace + `'] AS ns,
-			       ResourceAttributes['` + kubeletAttrPVC + `'] AS pvc,
+			SELECT ResourceAttributes['` + KubeletAttrNamespace + `'] AS ns,
+			       ResourceAttributes['` + KubeletAttrPVC + `'] AS pvc,
 			       toString(toDate(TimeUnix, 'UTC')) AS day,
 			       toStartOfFiveMinutes(TimeUnix) AS bucket,
 			       avgIf(Value, MetricName = '` + KubeletVolumeCapacity + `') AS capacity,
@@ -100,7 +100,7 @@ func volumeDailyQuery() string {
 			FROM otel_metrics_gauge
 			WHERE MetricName IN ('` + KubeletVolumeCapacity + `', '` + KubeletVolumeAvailable + `')
 			  AND TimeUnix >= now() - INTERVAL ? SECOND
-			  AND ResourceAttributes['` + kubeletAttrPVC + `'] != ''
+			  AND ResourceAttributes['` + KubeletAttrPVC + `'] != ''
 			GROUP BY ns, pvc, day, bucket
 			HAVING capacity > 0 AND n_avail > 0
 		)
@@ -114,7 +114,7 @@ func volumeDailyQuery() string {
 func containerUsageQuery(maxHours int) string {
 	hour := `toUInt64(intDiv(toUnixTimestamp(TimeUnix), 3600))`
 	return `
-		SELECT ResourceAttributes['` + kubeletAttrNamespace + `'] AS ns,
+		SELECT ResourceAttributes['` + KubeletAttrNamespace + `'] AS ns,
 		       ResourceAttributes['` + kubeletAttrPod + `'] AS pod,
 		       ResourceAttributes['` + kubeletAttrContainer + `'] AS ctr,
 		       quantileIf(0.95)(Value, MetricName = '` + KubeletContainerCPU + `') AS cpu_p95,
@@ -216,8 +216,8 @@ func volumeNowQuery() string {
 	return `
 		SELECT ns, pvc, max(capacity - avail) AS used_bytes, max(capacity) AS capacity_bytes
 		FROM (
-			SELECT ResourceAttributes['` + kubeletAttrNamespace + `'] AS ns,
-			       ResourceAttributes['` + kubeletAttrPVC + `'] AS pvc,
+			SELECT ResourceAttributes['` + KubeletAttrNamespace + `'] AS ns,
+			       ResourceAttributes['` + KubeletAttrPVC + `'] AS pvc,
 			       ResourceAttributes['` + kubeletAttrPod + `'] AS pod,
 			       argMaxIf(Value, TimeUnix, MetricName = '` + KubeletVolumeCapacity + `') AS capacity,
 			       argMaxIf(Value, TimeUnix, MetricName = '` + KubeletVolumeAvailable + `') AS avail,
@@ -226,7 +226,7 @@ func volumeNowQuery() string {
 			FROM otel_metrics_gauge
 			WHERE MetricName IN ('` + KubeletVolumeCapacity + `', '` + KubeletVolumeAvailable + `')
 			  AND TimeUnix >= now() - INTERVAL ? SECOND
-			  AND ResourceAttributes['` + kubeletAttrPVC + `'] != ''
+			  AND ResourceAttributes['` + KubeletAttrPVC + `'] != ''
 			GROUP BY ns, pvc, pod
 			HAVING n_cap > 0 AND n_avail > 0 AND capacity > 0
 		)
@@ -259,13 +259,13 @@ func (r *capacityRepository) LatestVolumeUsage(ctx context.Context) ([]metrics.V
 func volumeSeriesQuery(withPVC bool) string {
 	pvcCond := ""
 	if withPVC {
-		pvcCond = " AND ResourceAttributes['" + kubeletAttrPVC + "'] = ?"
+		pvcCond = " AND ResourceAttributes['" + KubeletAttrPVC + "'] = ?"
 	}
 	return `
 		SELECT ns, pvc, bucket, max(capacity - avail) AS used_bytes, max(capacity) AS capacity_bytes
 		FROM (
-			SELECT ResourceAttributes['` + kubeletAttrNamespace + `'] AS ns,
-			       ResourceAttributes['` + kubeletAttrPVC + `'] AS pvc,
+			SELECT ResourceAttributes['` + KubeletAttrNamespace + `'] AS ns,
+			       ResourceAttributes['` + KubeletAttrPVC + `'] AS pvc,
 			       ResourceAttributes['` + kubeletAttrPod + `'] AS pod,
 			       toStartOfInterval(TimeUnix, INTERVAL ? SECOND) AS bucket,
 			       avgIf(Value, MetricName = '` + KubeletVolumeCapacity + `') AS capacity,
@@ -274,8 +274,8 @@ func volumeSeriesQuery(withPVC bool) string {
 			FROM otel_metrics_gauge
 			WHERE MetricName IN ('` + KubeletVolumeCapacity + `', '` + KubeletVolumeAvailable + `')
 			  AND TimeUnix >= now() - INTERVAL ? SECOND
-			  AND ResourceAttributes['` + kubeletAttrNamespace + `'] = ?
-			  AND ResourceAttributes['` + kubeletAttrPVC + `'] != ''` + pvcCond + `
+			  AND ResourceAttributes['` + KubeletAttrNamespace + `'] = ?
+			  AND ResourceAttributes['` + KubeletAttrPVC + `'] != ''` + pvcCond + `
 			GROUP BY ns, pvc, pod, bucket
 			HAVING capacity > 0 AND n_avail > 0
 		)
@@ -347,12 +347,9 @@ func nodeNameOfHost(host string, ipToName map[string]string) string {
 	return host
 }
 
-// kubeletStatsCollectedQuery 近 15 分钟采到了哪些 kubeletstats 指标
+// kubeletStatsCollectedQuery 近 15 分钟采到了哪些 kubelet 用量
 func kubeletStatsCollectedQuery() string {
-	quoted := make([]string, len(KubeletStatsMetrics))
-	for i, m := range KubeletStatsMetrics {
-		quoted[i] = "'" + m + "'"
-	}
-	return "SELECT DISTINCT MetricName FROM otel_metrics_gauge WHERE MetricName IN (" + strings.Join(quoted, ", ") +
-		") AND TimeUnix > now() - INTERVAL " + metricsCollectedWindow
+	names := append(volumeMetricNames(), KubeletStatsMetrics...)
+	return "SELECT DISTINCT MetricName FROM otel_metrics_gauge WHERE MetricName IN ('" + strings.Join(names, "', '") +
+		"') AND TimeUnix > now() - INTERVAL " + metricsCollectedWindow
 }

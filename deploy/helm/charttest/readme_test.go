@@ -65,8 +65,9 @@ func TestREADME_CommandsMatchChart(t *testing.T) {
 			t.Errorf("%s 的命令与 %s 的不一样", path, readmes[0])
 		}
 		mentioned := valueName.FindAllStringSubmatch(section, -1)
+		old := oldNames(t, path) // 对照表里 v3 的名字，另有测试核对
 		for _, m := range append(mentioned, setFlag.FindAllStringSubmatch(section, -1)...) {
-			if !hasValue(defaults, strings.Split(m[1], ".")) {
+			if !hasValue(defaults, strings.Split(m[1], ".")) && !old[m[1]] {
 				t.Errorf("%s 提到的 %s 不在 values.yaml 里", path, m[1])
 			}
 		}

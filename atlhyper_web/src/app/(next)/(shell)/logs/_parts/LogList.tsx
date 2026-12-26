@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 日志正文（要 logs.read）：最新的在上面，点一行展开看服务、来源、所在请求与字段；「加载更早的」按后端给的下一页往前翻（到上限为止）。
+ * 日志正文（要 logs.read）：最新的在上面，点一行展开看服务、在哪个 Pod、来源、所在请求与字段；「加载更早的」按后端给的下一页往前翻（到上限为止）。
  * 展开一行或往前翻时列表暂停刷新（时间窗按后端给的起止固定住），顶上写明并给「回到最新」。
  * 暂停时显示的还是上一组条件的占位结果（waiting）：不显示它，先显示加载中，等这组条件的结果回来。
  */
@@ -16,6 +16,7 @@ import { grouped } from "@/ui/format/number";
 import { Btn, Skeleton, Tag } from "@/ui/primitives/basic";
 import { listHint, rowTimes } from "@/ui/logs/list-hint";
 import { logLevelTone } from "@/ui/logs/log-level";
+import { logOrigin, logSource } from "@/ui/logs/log-source";
 import { Kv } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import type { UiRange } from "@/ui/hooks/useUiRange";
@@ -31,7 +32,7 @@ function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onTo
       <button type="button" className={`logrow${open ? " open" : ""}${withDate ? " dated" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
         <span className="num">{rowTime(e.timestamp, withDate, true)}</span>
         <Tag tone={logLevelTone(e.level)}>{s.levels[e.level] ?? e.severity}</Tag>
-        <span className="mono mut">{e.serviceName}</span>
+        <span className="mono mut">{logSource(e)}</span>
         <code>{e.body}</code>
       </button>
       {open && (
@@ -41,6 +42,7 @@ function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onTo
               [s.fields.time, <span key="t" className="mono">{times.local}</span>],
               [s.fields.timeUtc, <span key="u" className="mono mut2">{times.utc}</span>],
               [s.fields.service, <span key="s" className="mono">{e.serviceName || "—"}</span>],
+              ...logOrigin(e).map(([field, value]): [string, React.ReactNode] => [s.fields[field], <span key={field} className="mono">{value}</span>]),
               [s.fields.scope, <span key="c" className="mono">{e.scopeName || "—"}</span>],
               [s.fields.trace, <span key="r" className="mono">{e.traceId || "—"}</span>],
               ...(attrs.length > 0 ? ([[s.fields.attributes, <span key="a" className="mono">{attrs.map(([k, v]) => `${k}=${v}`).join(" · ")}</span>]] as [string, React.ReactNode][]) : []),
@@ -53,8 +55,8 @@ function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onTo
   );
 }
 
-/** 服务名那一列给多宽（字符数）：放得下列出来的最长的那个，太长的到此为止、用省略号 */
-const serviceColumn = (rows: LogEntry[]) => Math.min(36, Math.max(10, ...rows.map((e) => e.serviceName.length))) + 1;
+/** 服务名（或 Pod 名）那一列给多宽（字符数）：放得下列出来的最长的那个，太长的到此为止、用省略号 */
+const serviceColumn = (rows: LogEntry[]) => Math.min(36, Math.max(10, ...rows.map((e) => logSource(e).length))) + 1;
 
 type Pages = InfiniteData<LogQueryResult, unknown>;
 

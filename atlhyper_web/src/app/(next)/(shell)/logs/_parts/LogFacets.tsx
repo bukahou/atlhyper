@@ -89,6 +89,8 @@ export function LogFacets({
         const byEnv = x.distinguishBy !== "";
         const tag = distinguishText({ ...x, namespace: "" }, t.ui.services);
         const on = service === x.service && (!byEnv || env === x.environment);
+        // 从容器收来的日志没有服务名：列出条数（不列的话各行加起来对不上总数），按服务筛不到它们，所以不能点
+        if (x.service === "") return <Facet key={`unnamed|${x.environment}`} label={s.facets.unnamed} count={x.count} max={svcMax} />;
         return (
           <Facet
             key={`${x.service}|${x.environment}`}

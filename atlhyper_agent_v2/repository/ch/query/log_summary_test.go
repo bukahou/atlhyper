@@ -45,6 +45,21 @@ func TestLogSummaryQueries_SameWindowAndErrorRule(t *testing.T) {
 	}
 }
 
+// 概况只数说得出是哪个服务的日志。从容器标准输出收来的没有服务名：它们打多少 ERROR、WARN，都不动总数、级别计数、
+// 最新一条的时间与日志最多的几个服务。主控拿级别计数判断「错误日志变多」，集群级与按服务的要数同一批日志。
+// 按命名空间的条数照样全数，看得出收到了没有
+func TestLogSummaryQueries_OnlyLogsOfServices(t *testing.T) {
+	const ofService = "ServiceName != ''"
+	for name, q := range map[string]string{"总数与级别": logSummaryAggQuery, "日志最多的服务": logTopServicesQuery, "按服务的错误数": serviceErrorsQuery} {
+		if _, where, _ := strings.Cut(q, "WHERE"); !strings.Contains(where, ofService) {
+			t.Errorf("%s数进了没有服务名的日志：\n%s", name, q)
+		}
+	}
+	if strings.Contains(logNamespacesQuery, ofService) {
+		t.Errorf("按命名空间的条数要全数：\n%s", logNamespacesQuery)
+	}
+}
+
 // 按「命名空间 + 服务名」分组（命名空间与 APM 服务同一取法，主控才能对上同一个服务实体），
 // 只取错误数最多的前 50 个；没有服务名的日志归不到任何服务，不计入
 func TestServiceErrorsQuery_Shape(t *testing.T) {

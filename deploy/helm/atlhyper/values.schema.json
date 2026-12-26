@@ -135,6 +135,17 @@
             "resources": { "type": "object" }
           }
         },
+        "containerLogs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "namespaces": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "type": "string", "maxLength": 63, "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" }
+            }
+          }
+        },
         "collector": {
           "type": "object",
           "additionalProperties": false,

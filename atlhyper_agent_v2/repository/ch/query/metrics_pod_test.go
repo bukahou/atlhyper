@@ -18,7 +18,7 @@ func TestPodSeriesQuery_OnePod(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, must := range []string{"FROM otel_metrics_gauge", "MetricName = ?", "TimeUnix >= ?", "TimeUnix < ?", "INTERVAL 60 SECOND", "LIMIT ",
-		"ResourceAttributes['" + kubeletAttrNamespace + "'] = ?", "ResourceAttributes['" + kubeletAttrPod + "'] = ?"} {
+		"ResourceAttributes['" + KubeletAttrNamespace + "'] = ?", "ResourceAttributes['" + kubeletAttrPod + "'] = ?"} {
 		if !strings.Contains(q, must) {
 			t.Errorf("缺 %q：\n%s", must, q)
 		}

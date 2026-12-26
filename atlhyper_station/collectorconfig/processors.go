@@ -80,10 +80,12 @@ type attributeAction struct {
 	Action        string `json:"action"`
 }
 
-// stampResource 每条都写上集群名；应用没有自己报版本的，用镜像的标签当版本（insert 不盖掉应用报的）
+// stampResource 每条都写上集群名；应用没有自己报版本的，用镜像的标签当版本（insert 不盖掉应用报的）。
+// 集群名写两个键：cluster.name 是一直在写的自定义键，k8s.cluster.name 是 OpenTelemetry 的标准键
 func stampResource(clusterName string) resourceProcessor {
 	return resourceProcessor{Attributes: []attributeAction{
 		{Key: "cluster.name", Value: literal(clusterName), Action: "upsert"},
+		{Key: "k8s.cluster.name", Value: literal(clusterName), Action: "upsert"},
 		{Key: "service.version", FromAttribute: attributeImageTag, Action: "insert"},
 	}}
 }
@@ -94,18 +96,19 @@ func literal(value string) string { return strings.ReplaceAll(value, "$", "$$") 
 // ignoreErrors 一条语句在某条数据上算不出来时跳过它，不丢数据
 const ignoreErrors = "ignore"
 
+// silentErrors 同 ignoreErrors，并且不记日志：给算不出来是常有的事的语句，不然一条数据一行，采集器自己的日志就刷满了
+const silentErrors = "silent"
+
 type metricFilter struct {
 	ErrorMode string `json:"error_mode"`
 	// Conditions 对得上任何一条的就丢掉
 	Conditions []string `json:"metric_conditions"`
 }
 
-// keepKubeletUsage kubelet 给的指标只留 Agent 查的这几个；存储卷只留 PVC 的，
-// 没有 PVC 名字的是 emptyDir、ConfigMap 之类，容量是节点的盘，算不了「快满了」
+// keepKubeletUsage kubelet 给的指标只留 Agent 查的这几个
 func keepKubeletUsage() metricFilter {
 	return metricFilter{ErrorMode: ignoreErrors, Conditions: []string{
-		`metric.name != "k8s.pod.cpu.usage" and metric.name != "k8s.pod.memory.working_set" and metric.name != "container.cpu.usage" and metric.name != "container.memory.working_set" and metric.name != "k8s.volume.available" and metric.name != "k8s.volume.capacity"`,
-		`(metric.name == "k8s.volume.available" or metric.name == "k8s.volume.capacity") and resource.attributes["k8s.persistentvolumeclaim.name"] == nil`,
+		`metric.name != "k8s.pod.cpu.usage" and metric.name != "k8s.pod.memory.working_set" and metric.name != "container.cpu.usage" and metric.name != "container.memory.working_set"`,
 	}}
 }
 
@@ -128,7 +131,8 @@ func dropHealthSpans() spanFilter {
 
 type transform struct {
 	ErrorMode string            `json:"error_mode,omitempty"`
-	Metrics   []statementsGroup `json:"metric_statements"`
+	Metrics   []statementsGroup `json:"metric_statements,omitempty"`
+	Logs      []statementsGroup `json:"log_statements,omitempty"`
 }
 
 type statementsGroup struct {

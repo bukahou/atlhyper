@@ -137,6 +137,9 @@ func TestCollector_SettingsReachTheConfig(t *testing.T) {
 	} {
 		c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t), set: tc.set}))
 		_, kubelet := c.Service.Pipelines["metrics/kubeletstats"]
+		if _, volumes := c.Service.Pipelines["metrics/kubelet_volumes"]; volumes != tc.kubelet {
+			t.Errorf("%s：存储卷的用量收了 = %v", name, volumes)
+		}
 		if ingress, drops := c.scrapeJob("cilium-envoy") != nil, c.scrapeJob(job) != nil; kubelet != tc.kubelet || ingress != tc.ingress || drops != tc.drops {
 			t.Errorf("%s：抓 kubelet、入口、丢包 = %v %v %v，want %v %v %v", name, kubelet, ingress, drops, tc.kubelet, tc.ingress, tc.drops)
 		}

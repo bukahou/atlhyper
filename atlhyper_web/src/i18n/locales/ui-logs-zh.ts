@@ -19,7 +19,7 @@ export const logsZh = {
     noTraces: "{service} 的链路里没有见过，没有延迟可对照",
     custom: "自定义时间段没有对照（只支持最近一段时间）",
   },
-  facets: { levels: "级别", services: "服务", namespaces: "命名空间", none: "没有。" },
+  facets: { levels: "级别", services: "服务", namespaces: "命名空间", unnamed: "没有服务名（容器日志）", none: "没有。" },
   list: {
     title: "日志",
     hint: "最新的在上面 · 点一行展开",
@@ -31,5 +31,5 @@ export const logsZh = {
     resume: "回到最新",
     capped: "最多往前翻到 {max} 条；更早的请缩小时间范围或加筛选。",
   },
-  fields: { service: "服务", time: "时间", timeUtc: "时间（UTC 原文）", scope: "来源", trace: "所在请求", attributes: "字段" },
+  fields: { service: "服务", namespace: "命名空间", pod: "Pod", container: "容器", time: "时间", timeUtc: "时间（UTC 原文）", scope: "来源", trace: "所在请求", attributes: "字段" },
 };

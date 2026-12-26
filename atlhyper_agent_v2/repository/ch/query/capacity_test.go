@@ -38,7 +38,7 @@ func TestCapacityQueries_BoundedAndCatalogued(t *testing.T) {
 			t.Errorf("容器用量查询没用 %s", m)
 		}
 	}
-	if !strings.Contains(queries["PVC"], "['"+kubeletAttrPVC+"'] != ''") {
+	if !strings.Contains(queries["PVC"], "['"+KubeletAttrPVC+"'] != ''") {
 		t.Error("PVC 查询要排除不是 PVC 的卷")
 	}
 	disk := queries["节点磁盘"]
@@ -51,7 +51,7 @@ func TestCapacityQueries_BoundedAndCatalogued(t *testing.T) {
 		t.Error("节点磁盘只看已挂载的真实文件系统（与节点详情的分区同一个过滤）")
 	}
 	q := kubeletStatsCollectedQuery()
-	for _, m := range KubeletStatsMetrics {
+	for _, m := range append(slices.Clone(KubeletStatsMetrics), KubeletVolumeAvailable, KubeletVolumeCapacity) {
 		if !strings.Contains(q, "'"+m+"'") {
 			t.Errorf("自检漏了 %s", m)
 		}

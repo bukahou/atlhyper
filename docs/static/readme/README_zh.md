@@ -10,7 +10,13 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 
 它要解决的是一个常见的问题：这些信号通常分散在不同的工具里，出故障时要靠值班的人自己把它们串起来。AtlHyper 把所有信号对到同一组对象上（入口、服务、Pod、节点），维护它们之间的依赖图，算出哪个问题先出现、又影响到了哪些地方。
 
-整体是 Master–Agent 结构：一个 Master 负责状态、API 和网页界面；每个集群一个 Agent，负责采集数据和执行指令。
+它由三部分组成：
+
+- **Master（主控）** — 保存状态、判断哪里有问题，提供 API 和网页界面。只有一个。
+- **Station** — 每个集群一个。接收并存放这个集群的链路、日志和指标，读 Kubernetes，执行指令。由它去连主控，所以集群不用开放入站端口。
+- **Agent** — 每台节点一个。把只有那台节点自己知道的数据发给 Station：CPU、内存、磁盘、网络，打开之后还有容器打印的日志。
+
+网页上和变量名里（`AGENT_*`），Station 仍然叫 Agent。
 
 ---
 
@@ -38,7 +44,7 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 - **日志** — 搜索与筛选、按级别统计的条数曲线、与链路关联的结构化日志。
 - **错误** — 按服务、错误类型和出错的操作把同一种错误合成一条，标明新出现、又出现、变多还是持续，并给出出错的位置、出错请求的共同点、样例和最近的代码改动。
 - **变更** — 一条时间线汇总发布、扩缩容、配置改动、Job、节点封锁与重启、Pod 镜像就地改动、AtlHyper 下发的指令和方案，以及设置的改动。能判断出来时标明是谁做的（AtlHyper、Argo CD、HPA、滚动重启、kubectl、定时任务）。
-- **SLO 与外部探测** — 按对外域名设定 SLO 目标，查看错误预算和延迟分布，数据来自入口的指标。Agent 还会探测每个对外域名，记录能否打开、证书何时到期。
+- **SLO 与外部探测** — 按对外域名设定 SLO 目标，查看错误预算和延迟分布，数据来自入口的指标。Station 还会探测每个对外域名，记录能否打开、证书何时到期。
 - **基础设施与容量** — 节点的硬件指标与健康状况、21 类 Kubernetes 资源；预测存储卷、节点内存和集群可调度内存什么时候用完；列出申请量与实际用量相差较大的工作负载（调整可以做成方案）。
 - **AI 应用** — 集群里调用大模型的服务（包括 AtlHyper 自己），数据来自遵循 OpenTelemetry GenAI 约定的链路：调用次数、token 用量、错误；服务记录了的话，还能看到提示词和回答。
 - **按需剖析** — 对容器上有名为 `pprof` 端口的 Pod 抓取 CPU、堆内存或协程剖析。
@@ -46,7 +52,7 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 
 ### 运维与管理
 
-- **多集群** — 登记集群，为每个 Agent 签发令牌。
+- **多集群** — 登记集群，为每个集群的 Station 签发令牌。
 - **集群操作** — 重启 Pod 和工作负载、扩缩容、更换镜像、封锁与解封节点。下发之前，弹窗会列出相关的事实与提醒。
 - **通知** — 邮件（SMTP）和 Slack（Webhook）。支持路由规则、静默、抑制、分组、重复提醒、重试和发送记录。系统自带的检测可以逐项关闭。
 - **权限与登录** — 四个权限等级；本地账号，也可以通过 OpenID Connect 提供方登录；服务账号的令牌用于 MCP 入口。
@@ -87,9 +93,9 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 | 组件 | 技术 | 说明 |
 |------|------|------|
 | **Master** | Go 1.26 + net/http + SQLite | API、状态、AIOps 引擎、AI、方案、通知、MCP 入口 |
-| **Agent** | Go 1.26 + client-go + ClickHouse 客户端 | 集群快照、ClickHouse 查询、外部探测、指令执行 |
+| **Station** | Go 1.26 + client-go；OpenTelemetry Collector；ClickHouse | 集群快照、指令执行、外部探测；接收、存放、查询链路、日志和指标 |
+| **Agent** | node_exporter + OpenTelemetry Collector | 一台节点的指标；打开之后还有容器日志 |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | 网页界面；图表与依赖图用 SVG 绘制 |
-| **遥测** | OpenTelemetry Collector + ClickHouse | 存放链路、日志和指标，由 Agent 查询 |
 | **AI** | OpenAI（及兼容）/ Anthropic / Gemini / Ollama / AWS Bedrock | 调查、对话、摘要和复盘初稿 |
 
 ---
@@ -111,24 +117,29 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 │   AIOps engine · AI (models, tools) · Plans · Notifications · Errors · Changes      │
 │   SLO · Capacity · Probes · Postmortems · Profiles · ...                            │
 │                                                                                     │
-│   AgentSDK (snapshots, commands, heartbeats)                                        │
+│   Station endpoint (snapshots, commands, heartbeats)                                │
 └────────────────────────────────────────▲────────────────────────────────────────────┘
                                          │  HTTP, one token per cluster
-              ┌──────────────────────────┼──────────────────────────┐
-              │                          │                          │
-     ┌────────┴────────┐        ┌────────┴────────┐        ┌────────┴────────┐
-     │ Agent (cluster A)│       │ Agent (cluster B)│       │ Agent (cluster N)│
-     │ Kubernetes API   │       │       ...        │       │       ...        │
-     │ ClickHouse query │       │                  │       │                  │
-     │ External probes  │       │                  │       │                  │
-     │ Commands         │       │                  │       │                  │
-     └────────┬─────────┘       └──────────────────┘       └──────────────────┘
-              │
-     ┌────────┴──────────────────────────────────────────────┐
-     │ Cluster: OpenTelemetry Collector ──▶ ClickHouse         │
-     │ (traces, logs, node and kubelet metrics, ingress        │
-     │  metrics, probe results)                                │
-     └─────────────────────────────────────────────────────────┘
+               ┌─────────────────────────┼─────────────────────────┐
+               │                         │                         │
+┌──────────────┴──────────────┐ ┌────────┴────────────┐ ┌──────────┴──────────┐
+│ Station (cluster A)         │ │ Station (cluster B) │ │ Station (cluster N) │
+│                             │ │                     │ │                     │
+│ Station program:            │ │         ...         │ │         ...         │
+│   Kubernetes API, commands, │ │                     │ │                     │
+│   external probes, queries  │ │                     │ │                     │
+│      ▼                      │ │                     │ │                     │
+│ ClickHouse ◀── Collector    │ │                     │ │                     │
+└────────────────────▲────────┘ └─────────────────────┘ └─────────────────────┘
+                     │ OTLP
+         ┌───────────┴────────────┐
+         │                        │
+┌────────┴────────┐  ┌────────────┴───────────┐
+│ Agent           │  │ Applications           │
+│ (every node)    │  │ (OpenTelemetry SDK)    │
+│ node_exporter,  │  │ traces, logs, metrics  │
+│ Collector       │  │                        │
+└─────────────────┘  └────────────────────────┘
 ```
 
 ---
@@ -204,18 +215,18 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 
 ## 数据流
 
-### Agent ↔ Master
+### Station ↔ Master
 
 ```
-[快照]   Agent ──▶ Master
+[快照]   Station ──▶ Master
          Kubernetes 资源与事件，加上从 ClickHouse 查出的按时间窗聚合的数据
          （服务、服务之间的调用、入口 SLO、节点指标、日志）
 
-[指令]   Master 队列 ◀── Agent 轮询 ──▶ 执行 ──▶ 结果 ──▶ Master
+[指令]   Master 队列 ◀── Station 轮询 ──▶ 执行 ──▶ 结果 ──▶ Master
          写：重启、扩缩容、更换镜像、调整资源、封锁 / 解封节点
          读：链路、日志、指标和探测结果的查询；Pod 日志；ConfigMap 与 Secret 的值；抓取剖析
 
-[心跳]   Agent ──▶ Master（连接状态）
+[心跳]   Station ──▶ Master（连接状态）
 ```
 
 只存在于 ClickHouse 里的数据（单条链路、日志正文、较长的时间范围）按需经指令通道取回，Master 自己从不连接 ClickHouse。
@@ -223,16 +234,16 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 ### 遥测管道
 
 ```
-[链路、日志]   应用 ─────────────────▶ OTel Collector ──▶ ClickHouse
-[节点指标]     node_exporter ────────▶ OTel Collector ──▶ ClickHouse
-[Pod 指标]     kubelet stats ────────▶ OTel Collector ──▶ ClickHouse
-[入口指标]     Ingress 或网关 ───────▶ OTel Collector ──▶ ClickHouse
-[探测结果]     Agent（OTLP）─────────▶ OTel Collector ──▶ ClickHouse
-
-               ClickHouse ◀── Agent 查询
+[链路、日志、指标]  应用（OTLP） ──────────────▶ Collector ──▶ ClickHouse
+[节点指标]          node_exporter ──▶ Agent ───▶ Collector ──▶ ClickHouse
+[容器日志]          日志文件 ──▶ Agent ────────▶ Collector ──▶ ClickHouse
+[Pod 指标]          kubelet stats ─────────────▶ Collector ──▶ ClickHouse
+[入口指标]          Ingress 或网关 ────────────▶ Collector ──▶ ClickHouse
+[探测结果]          Station 的探测（OTLP） ────▶ Collector ──▶ ClickHouse
+                                                 └── 都在 Station 里 ───┘
 ```
 
-Agent 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指标按中立的名字查询（`ingress_request_total`、`ingress_request_duration_bucket`），集群里用的是哪种 Ingress 或网关，都由 Collector 映射成这两个名字。服务之间的调用来自链路，因此不需要服务网格。
+Station 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指标按中立的名字查询（`ingress_request_total`、`ingress_request_duration_bucket`），由 Collector 把 Ingress 或网关的指标换成这两个名字；安装包目前只对 Cilium 的 Gateway API 做了这件事。服务之间的调用来自链路，因此不需要服务网格。容器日志只收你写明的命名空间。
 
 ---
 
@@ -240,9 +251,17 @@ Agent 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指标
 
 ### 装到 Kubernetes（Helm）
 
-一条命令把主控、网页、Agent、ClickHouse、OpenTelemetry Collector 和 node_exporter 装进一个命名空间，登记好集群，Agent 自己连上。
+一条命令把主控、网页、Station，以及每台节点一个的 Agent 装进一个命名空间，登记好集群并连上。
 
-需要：Helm 3.14 或更新；Kubernetes 1.23 或更新；有默认的 StorageClass（或指定 `persistence.storageClass`）；能建 ClusterRole 的权限。建议有 metrics-server：节点与 Pod 的 CPU、内存用量从它来。不需要 OpenTelemetry Operator 和 cert-manager。
+需要：
+
+- Kubernetes 1.29 或更新，Helm 3.14 或更新。
+- 有默认的 StorageClass（或指定 `persistence.storageClass`），能建共 21 GiB 的存储卷。
+- 能建 ClusterRole 的权限。
+- 建议有 metrics-server：节点与 Pod 的 CPU、内存用量从它来。
+- 集群启用了 Pod Security Standards 时，命名空间要设成 `privileged` 级别：Agent 要用节点的网络和文件系统。
+
+不需要 OpenTelemetry Operator 和 cert-manager。
 
 ```bash
 git clone https://github.com/bukahou/atlhyper.git && cd atlhyper
@@ -261,36 +280,101 @@ kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN
 kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 http://localhost:3000
 ```
 
-默认网页与接口只在集群内访问得到，不建 Ingress、NodePort、LoadBalancer（node_exporter 会在节点上开一个端口，见下面的**安全**）。要对外提供网页，用 `ingress.*` 或 `gateway.*`（Gateway API），并走 HTTPS：浏览器只在 HTTPS 或 localhost 下保留登录。应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。
+默认网页与接口只在集群内访问得到，不建 Ingress、NodePort、LoadBalancer。要对外提供网页，用 `ingress.*` 或 `gateway.*`（Gateway API），并走 HTTPS：浏览器只在 HTTPS 或 localhost 下保留登录。
 
-**常用设置**（全部说明在 `deploy/helm/atlhyper/values.yaml`）
+应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。
+
+#### 装了什么
+
+| Pod | 做什么 | 容器 | 存储卷 |
+|-----|--------|------|--------|
+| `atlhyper-controller-…` | 主控（Master） | `controller` | `atlhyper-controller-data` 1 GiB |
+| `atlhyper-web-…` | 网页 | `web` | - |
+| `atlhyper-station-0` | Station：接收遥测数据（`collector`）、存放（`clickhouse`）、读 Kubernetes 与执行指令（`station`） | `clickhouse`、`collector`、`station` | `atlhyper-station-data` 20 GiB |
+| `atlhyper-agent-…` | Agent，每台节点一个 | `node-exporter`、`collector` | - |
+
+安装包总是把一个主控和一个 Station 装在一起，还不能只装一个 Station、让它连到别的集群里的主控。
+
+#### 常用设置
+
+全部说明在 `deploy/helm/atlhyper/values.yaml`。以后要改哪一项，在[升级](#升级)的命令后面加上它，如 `--set station.rbac.readOnly=true`。
 
 | 设置 | 默认 | 说明 |
 |------|------|------|
-| `telemetry.enabled` | `true` | `false` 只装主控、网页、Agent：资源、事件、变更和操作可用；没有链路、日志、指标和 SLO |
-| `station.rbac.readOnly` | `false` | `true` 时 Agent 只能读：重启、扩缩容、换镜像、改资源、删 Pod、封锁节点都会被拒绝 |
+| `telemetry.enabled` | `true` | `false` 只装主控、网页，以及不带 Collector 和 ClickHouse 的 Station：资源、事件、变更和操作可用；没有链路、日志、指标和 SLO |
+| `station.rbac.readOnly` | `false` | `true` 时 Station 只能读：重启、扩缩容、换镜像、改资源、删 Pod、封锁节点都会被拒绝 |
+| `station.rbac.readSecrets` | `true` | `false` 时不给读 Secret 的权限：网页上没有 Secret 列表，看不了里面的内容，也不记录哪个 Secret 改过 |
 | `secrets.existingSecret` | - | 用自己的 Secret，不生成密钥 |
+| `station.retention` | `168h` | 链路、日志、指标留多久。第一次安装时设好，之后再改不起作用 |
+| `station.clickhouse.persistence.size` | `20Gi` | 存链路、日志、指标的卷有多大。只能加大，见[升级](#升级) |
 | `station.clickhouse.enabled`、`station.clickhouse.externalEndpoint`、`station.clickhouse.externalPassword` | `true`、-、- | 接已有的 ClickHouse（`host:9000`，不带 TLS；一个集群一个库），必须给密码 |
-| `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | 要用每台节点上已有的 node_exporter 时关掉，并写明从节点上看它的地址，如 `127.0.0.1:9100` |
+| `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | 用已有的 node_exporter，见[下面](#用已有的-node_exporter) |
+| `agent.containerLogs.namespaces` | `[]` | 收哪些命名空间里容器打印的日志，见[下面](#收容器的日志) |
 | `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用的入口指标；目前只支持 Cilium 的 Gateway API |
 | `station.collector.scrape.ciliumDrops` | `false` | 各节点丢了多少包、为什么，来自 Cilium 的 Hubble（要先打开它的 `drop` 指标）；只作参考，不会告警 |
 | `master.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如用 OpenID Connect 登录 |
 
-**大小。** 全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。默认值按一个 4 节点的集群量过，合计实际用约 0.3 核、1.5 GiB。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
+#### 用已有的 node_exporter
 
-多大的集群给 Agent 与主控多少内存：
+Agent 自带一个 node_exporter，听的端口（19100）和平常的不一样，两个可以同时跑。想改用你自己的那一个时，写明从节点上看它的地址：
+
+```bash
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set agent.nodeExporter.enabled=false \
+  --set agent.nodeExporter.existingAddress=127.0.0.1:9100
+```
+
+它只听节点自己的地址时，写 `'$(NODE_IP):9100'`，要带单引号：在每台节点上会换成那台的地址。IPv6 写 `'[$(NODE_IP)]:9100'`。
+
+它要在节点上用普通的 HTTP、不用登录就读得到。跑在 Pod 网络里、又没把端口开到节点上的接不了；只能用 HTTPS 或要登录的也接不了。哪台节点上没有 node_exporter，那台就没有硬件指标。
+
+#### 收容器的日志
+
+默认不收。应用已经用 OpenTelemetry 发日志的，用不着这一项。别的（比如数据库），写上它所在的命名空间，Agent 就会收那里的容器打印到标准输出和标准错误的内容：
+
+```bash
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set agent.containerLogs.namespaces='{database,shop}'
+```
+
+- 应用已经用 OpenTelemetry 发日志的命名空间不要写进来，否则每一行会存两份。AtlHyper 自己所在的命名空间不能写。
+- 节点上还留着的旧日志也会收，最多往回 7 天。连不上 Station 时 Agent 会等着，之后从停下的地方接着收；只有节点在这期间已经清掉的会丢，比如被删的 Pod 的日志文件。
+- 每一行是一条日志，所以一段堆栈会变成好几条。只有行里用常见的写法写明了级别（JSON、`level=…`、klog、`[时间] [级别]`）才会填上级别。
+- 在日志页按命名空间找它们：它们没有服务名。也因为这样，AtlHyper 判断错误日志有没有变多时不算它们。
+- 看日志正文要「查看者」以上的权限，见[权限等级](#权限等级)。写上一个命名空间之前，先看看那里的容器会打印些什么。
+- 打开之后，Agent 还会以只读方式挂上节点的 `/var/log/pods`，它的 Collector 会加进 root 组（这些文件归 root 组）。每台节点的 `/var/lib/atlhyper-agent` 下面会记着读到了哪里。
+
+再设一次会整个换掉原来的名单。`--set agent.containerLogs.namespaces=null` 重新关掉。
+
+#### 大小
+
+全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。
+
+实际用多少要看应用发多少数据。在一个 4 台节点、约 180 个 Pod 的集群上，刚装好、还没有应用发数据时，各程序占的内存是：主控 38 MiB、网页 48 MiB、Station 306 MiB（`station` 30、`collector` 107、`clickhouse` 169）、每个 Agent 42 MiB。`kubectl top` 显示的会更多，因为它把缓存的文件也算了进去。有应用数据时用多少还没有量过。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
+
+多大的集群给 `station` 容器与主控多少内存：
 
 | 集群里的 Pod 数 | `station.resources.limits.memory` | `master.resources.limits.memory` | 量到的 |
 |-----------------|---------------------------------|--------------------------------------|--------|
-| 3000 以内 | `512Mi`（默认） | `512Mi`（默认） | 3000 个 Pod 时，Agent 给 384 MiB、主控给 512 MiB 撑得住 |
-| 6000 | `1Gi` | `1Gi` | 不设上限时 Agent 最高用到 944 MB；主控给 512 MiB 撑得住，但几乎没有余量 |
-| 10000 | `2Gi` | `1Gi` | 给 1 GiB 时 Agent 被系统终止；不设上限时 Agent 最高用到 1574 MB，主控 795 MB |
+| 3000 以内 | `512Mi`（默认） | `512Mi`（默认） | 3000 个 Pod 时，`station` 容器给 384 MiB、主控给 512 MiB 撑得住 |
+| 6000 | `1Gi` | `1Gi` | 不设上限时 `station` 容器最高用到 944 MB；主控给 512 MiB 撑得住，但几乎没有余量 |
+| 10000 | `2Gi` | `1Gi` | 给 1 GiB 时 `station` 容器被系统终止；不设上限时它最高用到 1574 MB，主控 795 MB |
 
-在模拟的集群上量的，没有接遥测，每一档跑一两分钟。接了遥测 Agent 会用得更多，多多少没有量过，留些余量。`GOMEMLIMIT` 按上限的九成设，改了上限会跟着变。
+用 v3 在模拟的集群上量的（`station` 容器里的程序在 v3 里就是 Agent），没有接遥测，每一档跑一两分钟。接了遥测它会用得更多，多多少没有量过，留些余量。`GOMEMLIMIT` 按上限的九成设，改了上限会跟着变。
 
-**安全。** Agent 能读它展示的所有对象，包括 Secret；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。网络策略只让网页与 Agent 连主控、只让本命名空间连 ClickHouse，要集群的网络插件执行 NetworkPolicy 才生效。node_exporter 在每台节点的内网地址上监听 9100 端口，不用登录就能读：这个地址从集群外也访问得到时，在防火墙上挡掉这个端口，或设 `agent.nodeExporter.enabled=false`。
+#### 权限与端口
 
-**备份**（每次升级之前）
+**Station 能做什么。** 它能读它展示的所有对象，包括 Secret 的内容；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。`station.rbac.readOnly=true` 去掉改动的权限，`station.rbac.readSecrets=false` 去掉读 Secret 的权限。权限是给整个 Pod 的：里面的 Collector 有同样的权限，ClickHouse 没有。Agent 连不了 Kubernetes 的接口。
+
+**哪些地方连得到。** 网络策略只让网页与 Station 连主控；Station 只开着接收遥测数据的两个端口（4317 与 4318），集群里的任何 Pod 都能连，不用登录。要集群的网络插件执行 NetworkPolicy 才生效。
+
+**ClickHouse** 没有密码，只在 Station 的 Pod 里面听。谁能对这个 Pod 执行 `kubectl exec`，谁就能读到全部链路、日志和指标。
+
+**Agent** 用节点的网络，但只听节点的本机地址（端口 19100、19133、19888），从别的机器连不到。节点的文件系统以只读方式挂给 node_exporter。收容器日志时要多一点权限，见[上面](#收容器的日志)。
+
+#### 备份
+
+每次升级之前都做一次。
 
 ```bash
 kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
@@ -300,7 +384,9 @@ kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
 
 主控照常运行。备份里有用户、设置、事件、审计，没有 ClickHouse 里的遥测数据。它写在主控自己的卷上，第二条命令拷一份到你的机器：卷没了，上面的备份也一起没。不要写到 `/tmp`，换 Pod 时那里会清空。密钥不在备份里，没有它存着的凭据解不开；第三条命令把密钥存成一个能直接读出来的文件，要妥善保管。旧的备份不会自动删，`<name>` 每次要用新的。
 
-**升级**
+#### 升级
+
+从 v3 升级的，先看[从 v3 升级](#从-v3-升级)。
 
 ```bash
 git pull
@@ -309,16 +395,103 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 `git pull` 之后，安装包用的就是新版本。自己设过 `image.tag` 的会原样保留：加上 `--set image.tag=<new-tag>`，或用 `--set image.tag=` 改回安装包的版本。
 
-密钥与存储卷不变：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名（存储卷与 Secret 用它起名）、`clusterId`、`admin.username`、`station.retention`、ClickHouse 存储卷的大小与 StorageClass。
+**Station 重启的那一会儿收不到遥测数据**，而升级一般都会让它重启。在一个 4 台节点的集群上删掉它的 Pod、让它换到另一台节点重新起来，断了约 13 秒；镜像要现拉时会更久。节点指标由 Agent 攒在内存里，最多 15 分钟，之后补发；这段时间里 Agent 自己也重启了的话，它攒的就没了。收容器日志的，日志在节点的文件里等着。应用在这段时间发的数据到不到得了，要看它的 SDK 会不会重发。
 
-在**设置 → 集群**里换了 Agent 令牌之后，把它写进 Secret 并重启 Agent。`helm rollback` 会连 Secret 一起退回那一版：退到换令牌之前的，要把新令牌再写一次。
+**不会变的。** 密钥与存储卷：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名（存储卷与 Secret 用它起名）、`clusterId`、`admin.username`、`station.retention`、存储卷的 StorageClass。
+
+**加大存储卷。** StorageClass 允许时可以加大，不能缩小。主控的那个卷是 `master.persistence.size`。
+
+```bash
+kubectl get storageclass    # ALLOWVOLUMEEXPANSION 要是 true
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set station.clickhouse.persistence.size=40Gi
+```
+
+**换令牌。** 在**设置 → 集群**里给集群换了令牌之后，把它写进 Secret 并重启 Station。`helm rollback` 会连 Secret 一起退回那一版：退到换令牌之前的，要把新令牌再写一次。
 
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
 kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 ```
 
-**还原备份**
+#### 从 v3 升级
+
+在 v3 里，每个集群一个 Agent，做的是现在 Station 做的事；Collector、ClickHouse、node_exporter 各自是单独的 Pod。升级会把它们换成一个 Station，加上每台节点一个的 Agent。
+
+- **保留的：** 用户、设置、事件、审计。应用发数据的地址没变，应用不用改。
+- **从空的开始的：** 链路、日志、指标，以及页面从它们算出来的东西，如 SLO 的历史。旧的卷不会被删，也不再使用；想接着用，见第 4 步。用外部 ClickHouse 的，这一条没有变化。
+- **没有了的：** `atlhyper-clickhouse` 与 `atlhyper-node-exporter` 两个 Service，以及节点上的 9100 端口。你自己有别的东西在读它们（如 Grafana、Prometheus）时，先给它换一个来源。
+
+**1. 看集群行不行。** 要 Kubernetes 1.29 或更新，还要放得下第二个遥测数据卷（默认 20 GiB）。
+
+**2. 备份**，做法见[备份](#备份)。没有备份就退不回 v3。
+
+**3. 把你的设置存成文件，改好。**
+
+```bash
+helm get values atlhyper --namespace atlhyper -o yaml > my-values.yaml
+```
+
+去掉 `image.tag` 和每一个 `imageTag`：Station 的镜像没有 v3 的标签。再把改了名字的设置换成新名字：
+
+| v3 | v4 |
+|----|----|
+| `controller.*` | `master.*` |
+| `agent.*` | `station.*` |
+| `collector.*` | `station.collector.*` |
+| `clickhouse.*` | `station.clickhouse.*` |
+| `clickhouse.retention` | `station.retention` |
+| `clickhouse.nodeSelector`、`clickhouse.tolerations`、`clickhouse.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
+| `collector.nodeSelector`、`collector.tolerations`、`collector.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
+| `nodeExporter.*` | `agent.nodeExporter.*` |
+| `nodeExporter.existingService.namespace`、`nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`：以前写 Service，现在写地址，见[上面](#用已有的-node_exporter) |
+
+Collector、ClickHouse 和以前的 Agent 现在在同一个 Pod 里，所以它们只有一份 `nodeSelector`。其余的设置名字不变。漏改了也不要紧：升级会在动集群之前停下，把每个旧名字和它的新名字列出来。
+
+**4. 只有想保留旧的链路、日志、指标时才做：** 在文件里加上下面几行，并停掉旧的 ClickHouse，免得两个同时打开同一个卷。
+
+```yaml
+station:
+  clickhouse:
+    persistence:
+      existingClaim: data-atlhyper-clickhouse-0
+```
+
+```bash
+kubectl -n atlhyper scale statefulset/atlhyper-clickhouse --replicas=0
+kubectl -n atlhyper wait --for=delete pod/atlhyper-clickhouse-0 --timeout=5m
+```
+
+**5. 升级。**
+
+```bash
+git pull
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-values -f my-values.yaml
+kubectl -n atlhyper get pods --watch
+```
+
+Station 就绪之前收不到遥测数据。以后再升级，还是用[升级](#升级)里那条短的命令。
+
+**6. 删掉旧的卷**，要等你确定既不需要里面的数据、也不会退回 v3 了。删了就找不回来。第 4 步里接着用了它的，跳过这一步。
+
+```bash
+kubectl -n atlhyper delete pvc data-atlhyper-clickhouse-0
+```
+
+**用 Argo CD 的**，在 Application 里改设置，同步时要带上清理（prune），否则 v3 的 Agent 还在跑，和 Station 一起上报。想保留旧的卷，先标上不要清理：
+
+```bash
+kubectl -n atlhyper annotate pvc data-atlhyper-clickhouse-0 argocd.argoproj.io/sync-options=Prune=false
+```
+
+**退回 v3。** v4 升级过的库，v3 的主控不肯启动，所以要还原第 2 步的备份：照[还原备份](#还原备份)做，把最后一条命令换成下面两条。备份之后新记下的（事件、设置、用户）就没有了。旧的卷还在的话，v3 又读得到里面的链路、日志、指标；升级之后 Station 收到的留在 `atlhyper-station-data` 这个卷里，v3 不用它。
+
+```bash
+helm history atlhyper --namespace atlhyper                # 看 APP VERSION，找最后一个 v3 的版本号
+helm rollback atlhyper <revision> --namespace atlhyper
+```
+
+#### 还原备份
 
 ```bash
 kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=0    # 主控要先停
@@ -355,7 +528,9 @@ kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=1    # 要�
 kubectl -n atlhyper exec -i deployment/atlhyper-controller -- sh -c 'mkdir -p /app/data/backups && tar xzf - -C /app/data/backups' < atlhyper-<name>.tar.gz
 ```
 
-**Argo CD 等只渲染安装包的工具**读不到现有的 Secret，必须给 `secrets.existingSecret`。先建一次：
+#### Argo CD 等只渲染安装包的工具
+
+它们读不到现有的 Secret，必须给 `secrets.existingSecret`。先建一次：
 
 ```bash
 kubectl -n atlhyper create secret generic atlhyper-keys \
@@ -371,24 +546,64 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
 kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
 ```
 
-**卸载**
+#### 出了问题看哪里
+
+先看 Pod，再看不正常的那一个的日志：
+
+```bash
+kubectl -n atlhyper get pods -o wide
+kubectl -n atlhyper describe pod <pod>                           # 为什么起不来
+kubectl -n atlhyper logs atlhyper-station-0 -c station           # 读 Kubernetes、向主控上报
+kubectl -n atlhyper logs atlhyper-station-0 -c collector         # 接收与写入遥测数据
+kubectl -n atlhyper logs atlhyper-station-0 -c clickhouse
+kubectl -n atlhyper logs <agent-pod> -c collector                # 节点指标、容器日志
+kubectl -n atlhyper logs deployment/atlhyper-controller
+```
+
+| 看到的 | 去哪里看 |
+|--------|----------|
+| 整个集群显示离线 | 看 Station，网页上把它叫 Agent。它的几个容器是一个接一个起的：状态是 `Init:1/3` 时在等 ClickHouse，`Init:2/3` 时在等 Collector。只要 ClickHouse 起不来（比如卷满了），整个集群就一直离线，不只是没有遥测数据。卷满了见[升级](#升级)里的「加大存储卷」 |
+| 某个应用没有链路、日志或指标 | 先看应用发到哪个地址，再看 Station 里 `collector` 的日志 |
+| 某台节点没有指标，或没有容器日志 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19100、19133、19888）。反复重启：看它的日志 |
+| 看不到某个存储卷用了多少 | 卷其实是节点磁盘上的一个目录时，它没有自己的大小，Kubernetes 不报它的用量。hostPath 和 local-path（k3s 默认的那种）都是这样。改看那台节点的磁盘 |
+| SLO 页是空的 | 入口指标默认不收，而且只支持 Cilium 的 Gateway API：`station.collector.scrape.ciliumEnvoy` |
+
+**Station 所在的节点坏了。** Station 带着一个同一时间只能给一台节点用的卷。节点断电或断网时，Kubernetes 不知道 Station 是不是还在那边跑，所以不会在别处再起一个。在节点恢复或有人处理之前，这个集群显示离线，也收不到遥测数据。
+
+```bash
+kubectl -n atlhyper get pod atlhyper-station-0 -o wide    # NODE 是它所在的节点；过几分钟后一直停在 Terminating
+kubectl get nodes                                         # 那台节点是 NotReady
+```
+
+节点恢复了，Station 自己会接着跑。恢复不了时，先确认那台机器真的关机了：ClickHouse 要是还在那边跑，可能弄坏数据。然后告诉 Kubernetes 这台节点停用了，它会清掉那台节点上的 Pod、放开它们的卷，Station 就在别的节点上起来：
+
+```bash
+kubectl taint nodes <node> node.kubernetes.io/out-of-service=nodeshutdown:NoExecute
+kubectl taint nodes <node> node.kubernetes.io/out-of-service-                          # 以后节点修好了再执行
+```
+
+前提是别的节点也够得着这个存储。卷在坏掉的节点自己的磁盘上时搬不走：把节点修好，或者删掉 `atlhyper-station-data` 这个存储卷申请（PVC），再执行一次升级的命令，从空的开始。
+
+#### 卸载
 
 ```bash
 helm uninstall atlhyper --namespace atlhyper
 ```
 
-数据库、遥测数据和密钥会留下：用同一个名字再装，接着用。要连它们一起删：
+数据库、遥测数据和密钥会留下：用同一个名字再装，接着用。要连它们一起删（v3 留下的卷如果还在，也会一起删）：
 
 ```bash
 kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
 ```
 
+收过容器日志的，每台节点上会留下一个很小的目录 `/var/lib/atlhyper-agent`，到节点上删掉。
+
 ### 从源码运行的前置条件
 
 - Go 1.26（见 `go.mod`）
 - Node.js 24
-- 运行 Agent 的 Kubernetes 集群
-- 可选：写入 ClickHouse 的 OpenTelemetry Collector。没有它时 Agent 以纯 Kubernetes 模式运行（资源、事件、变更和操作可用；链路、日志、指标和 SLO 的页面写明没有装遥测）。
+- 运行 Station 的 Kubernetes 集群
+- 可选：写入 ClickHouse 的 OpenTelemetry Collector。没有它时 Station 以纯 Kubernetes 模式运行（资源、事件、变更和操作可用；链路、日志、指标和 SLO 的页面写明没有装遥测）。
 
 ### 快速开始（开发）
 
@@ -402,7 +617,7 @@ export MASTER_JWT_SECRET=$(openssl rand -base64 32)
 export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 go run ./cmd/atlhyper_master_v2
-# Web/API: :8080, Agent 入口: :8081
+# Web/API: :8080, Station 入口: :8081
 # SQLite 文件: data/master.db
 ```
 
@@ -414,9 +629,9 @@ API_URL=http://localhost:8080 npm run dev
 # 打开 http://localhost:3000
 ```
 
-**3. 登记集群并启动 Agent**
+**3. 登记集群并启动 Station**
 
-以管理员登录，打开 **设置 → 集群**，登记集群 ID 并签发令牌（令牌只显示一次）。没有令牌时 Agent 不会启动。
+以管理员登录，打开 **设置 → 集群**，登记集群 ID 并签发令牌（令牌只显示一次）。没有令牌时 Station 不会启动。
 ```bash
 export AGENT_MASTER_URL=http://localhost:8081
 export AGENT_MASTER_TOKEN=<issued-token>
@@ -424,7 +639,7 @@ export AGENT_CLUSTER_ID=my-cluster          # 必须与登记的集群 ID 一致
 export AGENT_KUBECONFIG=$HOME/.kube/config  # 在集群内运行时省略
 # 可选: export AGENT_CLICKHOUSE_ENDPOINT=clickhouse://localhost:9000
 
-go run ./cmd/atlhyper_agent_v2
+go run ./cmd/atlhyper_station
 ```
 
 ### 网页测试
@@ -442,9 +657,11 @@ Dockerfile 在 `deploy/docker/`，在仓库根目录构建：
 
 ```bash
 docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   # Master
-docker build -f deploy/docker/Dockerfile.agent      -t atlhyper-agent .
+docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
 docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 ```
+
+Agent 没有自己的镜像：它跑的是 node_exporter 与 OpenTelemetry Collector 的官方镜像。Collector 启动之前，由 Station 的镜像生成它们的配置（`render-collector-config`）。
 
 Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一个副本。在 Master 镜像里库默认是 `/app/data/master.db`：给 `/app/data` 挂持久卷，否则换容器后数据不会留下（启动日志会写明）。
 
@@ -465,7 +682,7 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_ENCRYPTION_PREVIOUS_KEYS` | 否 | - | 逗号分隔的旧密钥，只在轮换 `MASTER_ENCRYPTION_KEY` 时用于解密；启动时用当前密钥重新加密 |
 | `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE` | 否 | - | 只在加密密钥丢了时用，平时不设。见[加密密钥丢了](#加密密钥丢了) |
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
-| `MASTER_AGENTSDK_PORT` | 否 | `8081` | Agent 入口端口 |
+| `MASTER_AGENTSDK_PORT` | 否 | `8081` | Station 连接用的端口 |
 | `MASTER_DB_PATH` | 否 | `data/master.db` | SQLite 文件，相对工作目录（镜像里是 `/app/data/master.db`）；复发日志库 `incident-journal.db` 在同一目录 |
 | `MASTER_PUBLIC_URL` | 否 | - | 用户访问 AtlHyper 的地址（如 `https://atlhyper.example.com`），用于在通知里附上事件链接 |
 | `MASTER_TIMEZONE` | 否 | `UTC` | 通知里显示时间用的 IANA 时区；存储和接口一律用 UTC |
@@ -473,8 +690,8 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_MAX_BODY_KB` | 否 | 见配置 | Web API 的请求限制 |
 | `MASTER_SESSION_ACCESS_TTL`、`MASTER_SESSION_IDLE_TIMEOUT`、`MASTER_SESSION_MAX_LIFETIME` | 否 | 见配置 | 网页会话的有效期。页面在后台用 `HttpOnly` Cookie 里的刷新令牌续期访问令牌。退出登录或停用账号会立即结束其会话 |
 | `MASTER_OIDC_ISSUER` | 否 | - | 启用通过 OpenID Connect 提供方登录。设置后 `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_REDIRECT_URL`（`https://<web-host>/api/v2/auth/oidc/callback`）和 `MASTER_OIDC_COOKIE_SECRET`（至少 32 字节）为必填。`MASTER_OIDC_DISPLAY_NAME` 设置登录按钮的文字 |
-| `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Agent 令牌校验：`off` / `warn` / `enforce`，其他值启动失败 |
-| `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | 否 | - | 首次启动时登记一个集群，它的 Agent 不用先登录签发令牌就能连上；安装包用它。两个一起给，或都不给。令牌是 `atlk_` 后面至少 43 个字母、数字、`-` 或 `_`。登记过集群之后不再起作用 |
+| `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Station 令牌的校验：`off` / `warn` / `enforce`，其他值启动失败 |
+| `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | 否 | - | 首次启动时登记一个集群，它的 Station 不用先登录签发令牌就能连上；安装包用它。两个一起给，或都不给。令牌是 `atlk_` 后面至少 43 个字母、数字、`-` 或 `_`。登记过集群之后不再起作用 |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | 否 | 见配置 | 单份快照的大小上限 |
 | `MASTER_MCP_PORT` | 否 | `0` | MCP 入口的端口（`/mcp`，Streamable HTTP，只读工具）；`0` 表示不启用。请求要带服务账号的令牌（**设置 → 成员与权限**），设置了 `MASTER_MCP_OAUTH_*` 时也可以带 OAuth 访问令牌 |
 | `MASTER_MCP_OAUTH_ISSUER`、`MASTER_MCP_OAUTH_JWKS_URL`、`MASTER_MCP_OAUTH_RESOURCE` | 否 | - | 接受 OAuth 授权服务器签发的 JWT 访问令牌（RFC 9068、`RS256`、scope `read`），让 MCP 客户端通过登录来连接。三项要么都设，要么都不设。resource 是客户端连接的确切地址（如 `https://mcp.example.com/mcp`）；受保护资源元数据（RFC 9728）在 `/.well-known/oauth-protected-resource` 下提供。令牌的签发方和主体必须对应一个通过 `MASTER_OIDC_ISSUER` 网页登录建立的账号；工具按该成员当前的等级开放 |
@@ -483,22 +700,22 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | 否 | `3` | 自动深度调查同时最多几起，多出来的排队；人点的不排队、不占名额 |
 | `MASTER_AI_BEDROCK_REGION` | 否 | 见配置 | Bedrock 提供方使用的 AWS 区域 |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | 否 | - | AI 的 GitHub 工具可以读取的私有仓库（`owner/repo`，逗号分隔）；为空时只读公开仓库。不要放存有凭据的仓库 |
-| `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | 否 | - | 用于 GitHub 连接的 GitHub App；回调地址是 `<网页地址>/auth/github/callback` |
+| `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | 否 | 见配置 | 用于 GitHub 连接的 GitHub App；回调地址是 `<网页地址>/auth/github/callback` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | AtlHyper 自身链路、运行时指标与日志的 OTLP 地址。不设时，AtlHyper 自己不会出现在 AI 应用和服务的运行时页签里 |
-| `MASTER_PPROF_PORT` | 否 | `0` | 只提供 `/debug/pprof/` 的端口，让 Agent 可以对 Master 做剖析；`0` 表示不开 |
+| `MASTER_PPROF_PORT` | 否 | `0` | 只提供 `/debug/pprof/` 的端口，让 Station 可以对 Master 做剖析；`0` 表示不开 |
 | `MASTER_LOG_LEVEL`、`MASTER_LOG_FORMAT` | 否 | `info`、`text` | 日志级别与格式（`text` / `json`） |
 
-#### Agent
+#### Station
 
 | 变量 | 必填 | 默认值 | 说明 |
 |------|------|--------|------|
-| `AGENT_MASTER_URL` | 否 | `http://localhost:8081` | Master 的 Agent 入口 |
+| `AGENT_MASTER_URL` | 否 | `http://localhost:8081` | Master 的地址，端口是给 Station 用的那一个（`MASTER_AGENTSDK_PORT`） |
 | `AGENT_MASTER_TOKEN` | 是 | - | 在 **设置 → 集群** 签发的集群令牌，每个请求都以 `Authorization: Bearer` 发送。请当作凭据保管 |
 | `AGENT_CLUSTER_ID` | 否 | kube-system 的 UID | 集群 ID，必须与登记的一致 |
 | `AGENT_KUBECONFIG` | 否 | - | kubeconfig 路径；为空时取 `KUBECONFIG`，再为空则用集群内配置 |
 | `AGENT_CLICKHOUSE_ENDPOINT` | 否 | - | ClickHouse 地址（如 `clickhouse://localhost:9000`）；为空时是纯 Kubernetes 模式 |
 | `AGENT_CLICKHOUSE_DATABASE` | 否 | `atlhyper` | ClickHouse 数据库 |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | Agent 发送外部探测结果的地址。不设时探测照常运行，但 SLO 没有外部视角的数据 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | Station 发送外部探测结果的地址。不设时探测照常运行，但 SLO 没有外部视角的数据 |
 | `AGENT_PROBE_INTERVAL`、`AGENT_PROBE_TIMEOUT`、`AGENT_PROBE_CONFIG_INTERVAL` | 否 | 见配置 | 外部探测的时间设置；每个域名自己的间隔在网页上设定 |
 | `AGENT_HEALTH_ADDR` | 否 | `:8082` | 健康检查地址 |
 | `AGENT_LOG_LEVEL`、`AGENT_LOG_FORMAT` | 否 | `info`、`text` | 日志级别与格式 |
@@ -529,7 +746,7 @@ atlhyper/
 ├── atlhyper_master_v2/     # Master
 │   ├── gateway/            #   HTTP API、登录、权限表
 │   ├── service/            #   网关调用的查询与操作入口
-│   ├── agentsdk/           #   Agent 入口（快照、指令、心跳）
+│   ├── agentsdk/           #   Station 入口（快照、指令、心跳）
 │   ├── processor/          #   快照处理
 │   ├── datahub/            #   最新快照的内存存储
 │   ├── mq/                 #   指令队列
@@ -543,7 +760,8 @@ atlhyper/
 │   └── ...                 #   每个功能一个目录：changes、errorgroups、capacity、
 │                           #   probes、slo、postmortem、profiles、genai、insight、github ……
 │
-├── atlhyper_agent_v2/      # Agent
+├── atlhyper_station/       # Station：它的 Collector 与每个 Agent 里那一个的配置
+├── atlhyper_agent_v2/      # Station：读 Kubernetes、查询、执行指令的程序
 │   ├── sdk/                #   Kubernetes 与 ClickHouse 客户端
 │   ├── repository/         #   Kubernetes 资源与 ClickHouse 查询
 │   ├── service/            #   快照、指令、外部探测
@@ -557,10 +775,10 @@ atlhyper/
 │       ├── ui/             #   按页面区域划分的组件
 │       ├── queries/        #   取数
 │       ├── api/            #   API 客户端
-│       └── i18n/           #   中文与日文
+│       └── i18n/           #   中文、日文与英文
 │
 ├── api/                    # OpenAPI 规格（openapi.yaml），前端类型由它生成
-├── model_v3/               # Master 与 Agent 共用的数据模型
+├── model_v3/               # Master 与 Station 共用的数据模型
 ├── common/                 # 共用包（logger、crypto、gzip 等）
 ├── cmd/                    # 入口
 ├── deploy/docker/          # Dockerfile
@@ -626,11 +844,11 @@ Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
 ### 其他措施
 
 - **登录** — 本地账号（bcrypt），或 OpenID Connect 提供方。第一次通过 OIDC 登录时建立 0 级成员。每个请求都从数据库读取当前的等级和账号状态，不信任令牌里的内容。登录尝试有频率限制并记入审计。
-- **Secret** — Secret 的值只在 Operator 请求时经 Agent 读取，每次读取都写进审计日志。
+- **Secret** — Secret 的值只在 Operator 请求时经 Station 读取，每次读取都写进审计日志。
 - **审计** — 登录、操作、方案的批准、设置的改动以及敏感内容的读取都会记入审计。
 - **库中的凭据** — 模型 API Key 和通知用的凭据用 `MASTER_ENCRYPTION_KEY` 加密存储。集群令牌和服务账号令牌只存哈希，签发时只显示一次。
-- **AtlHyper 自己的遥测** — 设了 `OTEL_EXPORTER_OTLP_ENDPOINT` 时，AtlHyper 自己收请求的段不记客户端地址与 UA，导出的日志只带用户编号：不带用户名、角色、客户端地址和 Agent 的原始错误。主控的标准输出里仍有这些，只有能读它容器日志的人看得到；谁在什么时候从哪里做了什么，看审计。
-- **Agent** — Agent 的每个请求都带着所属集群的令牌；默认拒绝没有有效令牌的请求。
+- **AtlHyper 自己的遥测** — 设了 `OTEL_EXPORTER_OTLP_ENDPOINT` 时，AtlHyper 自己收请求的段不记客户端地址与 UA，导出的日志只带用户编号：不带用户名、角色、客户端地址和 Station 的原始错误。主控的标准输出里仍有这些，只有能读它容器日志的人看得到；谁在什么时候从哪里做了什么，看审计。
+- **Station** — Station 的每个请求都带着所属集群的令牌；默认拒绝没有有效令牌的请求。
 - **AI 的输出** — 发给外部模型和 MCP 客户端的文本，在发出前把形似凭据的字符串替换掉。从其他服务记录下来的提示词和回答只有 Operator 及以上可以查看，每次查看都记入审计。
 - **代码** — 代码里不硬编码任何凭据，所有凭据都来自环境变量或加密存储的设置。
 

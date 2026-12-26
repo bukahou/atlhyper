@@ -66,10 +66,10 @@ var expectedStatusClasses = []string{"1", "2", "3", "4", "5"}
 
 // RunEnumContractChecks 启动后隔 delay 执行第一次契约自检（0 = 马上），之后每 interval 重跑一次，直到 ctx 结束。
 // 供 Agent 启动时以 goroutine 调用；不阻塞、不返回错误 —— 可观测性缺失属于降级，
-// 不该让 Agent 起不来。nodes 为 nil 时跳过节点标识核对。
+// 不该让 Agent 起不来。objects 里没给的，靠它的那几项跳过。
 //
 // delay 给采集节点的部件比本程序晚起来的部署用：一启动就查，会把「还没送到」报成「没有采」。
-func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, nodes repository.NodeRepository, delay, interval time.Duration) {
+func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, objects ContractObjects, delay, interval time.Duration) {
 	if client == nil {
 		return
 	}
@@ -78,7 +78,7 @@ func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, nod
 		return
 	case <-time.After(delay):
 	}
-	verifyContracts(ctx, client, nodes)
+	verifyContracts(ctx, client, objects)
 
 	if interval <= 0 {
 		return
@@ -90,17 +90,24 @@ func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, nod
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			verifyContracts(ctx, client, nodes)
+			verifyContracts(ctx, client, objects)
 		}
 	}
 }
 
+// ContractObjects 自检时拿来对照的 K8s 对象
+type ContractObjects struct {
+	Nodes   repository.NodeRepository
+	Pods    repository.PodRepository
+	Volumes repository.PersistentVolumeRepository
+}
+
 // verifyContracts 全部自检各做一次
-func verifyContracts(ctx context.Context, client sdk.ClickHouseClient, nodes repository.NodeRepository) {
+func verifyContracts(ctx context.Context, client sdk.ClickHouseClient, objects ContractObjects) {
 	VerifyEnumContracts(ctx, client)
 	VerifyMetricsCollected(ctx, client)
-	VerifyKubeletStatsCollected(ctx, client)
-	VerifyNodeHostIDs(ctx, client, nodes)
+	VerifyKubeletStatsCollected(ctx, client, objects)
+	VerifyNodeHostIDs(ctx, client, objects.Nodes)
 	VerifyOptionalSignals(ctx, client)
 }
 
@@ -176,45 +183,6 @@ func diff(actual, expected []string) []string {
 		}
 	}
 	return unknown
-}
-
-// VerifyKubeletStatsCollected 核对容量查询用到的 kubeletstats 指标采到了没有。
-// 采集器没开 kubeletstats 时这里报警告：容量页的存储卷预测与「申请的和实际用的」会一直显示数据不够
-func VerifyKubeletStatsCollected(ctx context.Context, client sdk.ClickHouseClient) {
-	if client == nil {
-		return
-	}
-	rows, err := client.Query(ctx, kubeletStatsCollectedQuery())
-	if err != nil {
-		logger.Warn("[契约自检] kubeletstats 采集核对查询失败", "err", err)
-		return
-	}
-	defer rows.Close()
-	seen := map[string]bool{}
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			logger.Warn("[契约自检] kubeletstats 采集核对读结果失败", "err", err)
-			return
-		}
-		seen[name] = true
-	}
-	if err := rows.Err(); err != nil {
-		logger.Warn("[契约自检] kubeletstats 采集核对读结果失败", "err", err)
-		return
-	}
-	var missing []string
-	for _, m := range KubeletStatsMetrics {
-		if !seen[m] {
-			missing = append(missing, m)
-		}
-	}
-	if len(missing) > 0 {
-		logger.Warn("[契约自检] kubeletstats 指标没有采到，容量页的存储卷与实际用量显示数据不够",
-			"缺失", strings.Join(missing, ","), "处理", "核对采集器的 receiver_creator/kubeletstats 与 filter/kubeletstats")
-		return
-	}
-	logger.Info("[契约自检] 通过", "清单", "kubeletstats", "数量", len(KubeletStatsMetrics))
 }
 
 // ──────────────────────────────────────────────────────────────
