@@ -135,3 +135,28 @@ func TestContainerLogs_OffByDefault(t *testing.T) {
 		}
 	}
 }
+
+// 没有 node-exporter 可抓、只收容器日志：照样装 Agent，里面只有采集器，不看节点的进程与别的文件；
+// 装完的说明仍然要说没有节点指标
+func TestContainerLogs_WithoutNodeExporter(t *testing.T) {
+	r := render{set: []string{"secrets.existingSecret=s", "agent.nodeExporter.enabled=false", "agent.containerLogs.namespaces={shop}"}}
+	spec, c := logsOf(t, r)
+	if got := containerNames(spec.Containers); !slices.Equal(got, []string{"collector"}) {
+		t.Errorf("容器是 %v", got)
+	}
+	var fromNode []string
+	for _, v := range spec.Volumes {
+		if v.HostPath != nil {
+			fromNode = append(fromNode, v.Name)
+		}
+	}
+	if spec.HostPID || !slices.Equal(fromNode, []string{"pod-logs", "log-positions"}) {
+		t.Errorf("只该挂日志要的两个目录：%v，看得到节点的进程 = %v", fromNode, spec.HostPID)
+	}
+	if c.scrapeJob("node-exporter") != nil || len(c.Service.Pipelines) != 1 {
+		t.Errorf("只该有日志一条管道：%s", c.raw)
+	}
+	if !strings.Contains(notes(t, r), "Node metrics are not collected") {
+		t.Error("没有节点指标，说明里要写")
+	}
+}

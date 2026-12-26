@@ -14,7 +14,7 @@ AtlHyper は Kubernetes 向けの SRE プラットフォームです。1 つま�
 
 - **Master** — 状態を持ち、どこに問題があるかを判断し、API と Web 画面を提供します。1 つだけです。
 - **Station** — クラスターごとに 1 つ。そのクラスターのトレース・ログ・メトリクスを受け取って保存し、Kubernetes を読み、コマンドを実行します。Station から Master に接続するので、クラスターでインバウンドのポートを開く必要はありません。
-- **Agent** — ノードごとに 1 つ。そのノードにしか分からないデータ（CPU、メモリ、ディスク、ネットワーク）を Station に送ります。
+- **Agent** — ノードごとに 1 つ。そのノードにしか分からないデータを Station に送ります。CPU、メモリ、ディスク、ネットワークと、有効にした場合はコンテナのログです。
 
 Web 画面と変数名（`AGENT_*`）では、Station はまだ Agent と呼ばれています。
 
@@ -94,7 +94,7 @@ AtlHyper にどこまで任せるかは、次の 4 段階のいずれかで決�
 |----------------|------|------|
 | **Master** | Go 1.26 + net/http + SQLite | API、状態、AIOps エンジン、AI、プラン、通知、MCP エンドポイント |
 | **Station** | Go 1.26 + client-go、OpenTelemetry Collector、ClickHouse | クラスターのスナップショット、コマンド実行、外形監視。トレース・ログ・メトリクスの受信、保存、クエリ |
-| **Agent** | node_exporter + OpenTelemetry Collector | 1 つのノードのメトリクス |
+| **Agent** | node_exporter + OpenTelemetry Collector | 1 つのノードのメトリクス。有効にした場合はコンテナのログも |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web 画面。グラフと依存グラフは SVG で描画 |
 | **AI** | OpenAI（と互換）/ Anthropic / Gemini / Ollama / AWS Bedrock | 調査、対話、要約、振り返りの下書き |
 
@@ -237,13 +237,14 @@ ClickHouse にしかないデータ（個々のトレース、ログ本文、長
 ```
 [トレース・ログ・メトリクス]  アプリケーション（OTLP） ─────▶ Collector ──▶ ClickHouse
 [ノードメトリクス]            node_exporter ──▶ Agent ──────▶ Collector ──▶ ClickHouse
+[コンテナのログ]              ログファイル ──▶ Agent ───────▶ Collector ──▶ ClickHouse
 [Pod メトリクス]              kubelet stats ────────────────▶ Collector ──▶ ClickHouse
 [入口メトリクス]              Ingress またはゲートウェイ ───▶ Collector ──▶ ClickHouse
 [プローブ結果]                Station のプローブ（OTLP） ───▶ Collector ──▶ ClickHouse
                                                               └──── Station の中 ────┘
 ```
 
-Station は Collector の ClickHouse exporter が書く標準のテーブルを読みます。入口のメトリクスは特定の実装に依存しない名前（`ingress_request_total`、`ingress_request_duration_bucket`）でクエリし、Ingress やゲートウェイのメトリクスは Collector がこの名前に揃えます。Helm チャートがこれを行うのは、いまのところ Cilium の Gateway API だけです。サービス間の呼び出しはトレースから得るため、サービスメッシュは不要です。
+Station は Collector の ClickHouse exporter が書く標準のテーブルを読みます。入口のメトリクスは特定の実装に依存しない名前（`ingress_request_total`、`ingress_request_duration_bucket`）でクエリし、Ingress やゲートウェイのメトリクスは Collector がこの名前に揃えます。Helm チャートがこれを行うのは、いまのところ Cilium の Gateway API だけです。サービス間の呼び出しはトレースから得るため、サービスメッシュは不要です。コンテナのログは、指定した Namespace のものだけを集めます。
 
 ---
 
@@ -309,6 +310,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 | `station.clickhouse.persistence.size` | `20Gi` | トレース・ログ・メトリクスを保存するボリュームのサイズ。大きくすることだけができます（[アップグレード](#アップグレード)を参照） |
 | `station.clickhouse.enabled`、`station.clickhouse.externalEndpoint`、`station.clickhouse.externalPassword` | `true`、-、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース）。パスワードは必須です |
 | `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | すでにある node_exporter を使います（[下](#すでにある-node_exporter-を使う)を参照） |
+| `agent.containerLogs.namespaces` | `[]` | コンテナの出力をログとして集める Namespace（[下](#コンテナのログを集める)を参照） |
 | `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用の入口メトリクス。現在は Cilium の Gateway API だけに対応しています |
 | `station.collector.scrape.ciliumDrops` | `false` | 各ノードで破棄されたパケットの数と理由。Cilium の Hubble から取得します（`drop` メトリクスを有効にしておく必要があります）。参考情報として表示するだけで、通知はしません |
 | `master.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（OpenID Connect でのサインインなど） |
@@ -326,6 +328,24 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 ノードのアドレスだけで待ち受けている場合は、シングルクォートを付けて `'$(NODE_IP):9100'` と書きます。各ノードでそのノードのアドレスに置き換わります。IPv6 では `'[$(NODE_IP)]:9100'` と書きます。
 
 ノード上で、暗号化なしの HTTP で、認証なしに読める必要があります。Pod ネットワークで動いていてノードにポートを開いていないものは使えません。HTTPS だけのもの、認証が必要なものも使えません。node_exporter のないノードには、ハードウェアのメトリクスがありません。
+
+#### コンテナのログを集める
+
+デフォルトでは集めません。OpenTelemetry でログを送っているアプリケーションには必要ありません。データベースなど、それ以外のものについては、Namespace の名前を書くと、そこにあるコンテナが標準出力と標準エラーに書いた内容を Agent が集めます。
+
+```bash
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set agent.containerLogs.namespaces='{database,shop}'
+```
+
+- アプリケーションがすでに OpenTelemetry でログを送っている Namespace は書かないでください。すべての行が 2 つずつ保存されます。AtlHyper 自身の Namespace は書けません。
+- ノードにまだ残っているログも、7 日前までさかのぼって集めます。Station に接続できない間は待ち、あとで止まったところから続けます。失われるのは、その間にノードから消えたもの（削除された Pod のログファイルなど）だけです。
+- 1 行が 1 件のログになるので、スタックトレースは複数件に分かれます。レベルは、よくある形（JSON、`level=…`、klog、`[時刻] [レベル]`）で行に書かれている場合にだけ入ります。
+- ログのページでは Namespace で探してください。サービス名がないためです。同じ理由で、AtlHyper がエラーログの増加を調べるときには数えません。
+- ログの本文を見るには Viewer 以上の権限が必要です（[権限レベル](#権限レベル)を参照）。Namespace を書く前に、そこのコンテナが何を出力しているかを確認してください。
+- 有効にすると、Agent はノードの `/var/log/pods` も読み取り専用でマウントし、その Collector は root グループに入ります（これらのファイルが root グループのものだからです）。どこまで読んだかは、各ノードの `/var/lib/atlhyper-agent` に記録します。
+
+もう一度設定すると、前の一覧は置き換わります。`--set agent.containerLogs.namespaces=null` でまた無効になります。
 
 #### サイズ
 
@@ -351,7 +371,7 @@ v3（`station` コンテナのプログラムは、v3 では Agent でした）�
 
 **ClickHouse** にはパスワードがなく、Station の Pod の中だけで待ち受けます。この Pod に `kubectl exec` を実行できる人は、すべてのトレース・ログ・メトリクスを読めます。
 
-**Agent** はノードのネットワークを使いますが、ループバックアドレスだけで待ち受けるので（ポート 19100、19133、19888）、ほかのマシンからは接続できません。ノードのファイルシステムは、node_exporter のために読み取り専用でマウントします。
+**Agent** はノードのネットワークを使いますが、ループバックアドレスだけで待ち受けるので（ポート 19100、19133、19888）、ほかのマシンからは接続できません。ノードのファイルシステムは、node_exporter のために読み取り専用でマウントします。コンテナのログを集める場合に増える権限は[上](#コンテナのログを集める)にあります。
 
 #### バックアップ
 
@@ -376,7 +396,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 `git pull` のあとは、チャートが新しいバージョンを使います。自分で `image.tag` を指定した場合はその値が残るため、`--set image.tag=<new-tag>` を付けるか、`--set image.tag=` でチャートのバージョンに戻してください。
 
-**Station が再起動する間はテレメトリーを受け取れません。** アップグレードでは普通、Station が再起動します。4 ノードのクラスターで Station の Pod を削除し、別のノードで起動し直したときは約 13 秒でした。イメージの取得から始まる場合はもっとかかります。ノードのメトリクスは Agent がメモリに最大 15 分ためておき、あとで送ります。その間に Agent 自身も再起動すると、ためていた分は失われます。アプリケーションがその間に送ったデータが届くかどうかは、SDK が送り直すかどうかによります。
+**Station が再起動する間はテレメトリーを受け取れません。** アップグレードでは普通、Station が再起動します。4 ノードのクラスターで Station の Pod を削除し、別のノードで起動し直したときは約 13 秒でした。イメージの取得から始まる場合はもっとかかります。ノードのメトリクスは Agent がメモリに最大 15 分ためておき、あとで送ります。その間に Agent 自身も再起動すると、ためていた分は失われます。コンテナのログを集めている場合、ログはノードのファイルの中で待っています。アプリケーションがその間に送ったデータが届くかどうかは、SDK が送り直すかどうかによります。
 
 **変わらないもの。** キーとボリュームです。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名（ボリュームと Secret の名前に使われます）、`clusterId`、`admin.username`、`station.retention`、ボリュームの StorageClass。
 
@@ -537,7 +557,7 @@ kubectl -n atlhyper describe pod <pod>                           # 起動しな�
 kubectl -n atlhyper logs atlhyper-station-0 -c station           # Kubernetes の読み取り、Master への報告
 kubectl -n atlhyper logs atlhyper-station-0 -c collector         # テレメトリーの受信と保存
 kubectl -n atlhyper logs atlhyper-station-0 -c clickhouse
-kubectl -n atlhyper logs <agent-pod> -c collector                # ノードのメトリクス
+kubectl -n atlhyper logs <agent-pod> -c collector                # ノードのメトリクス、コンテナのログ
 kubectl -n atlhyper logs deployment/atlhyper-controller
 ```
 
@@ -545,7 +565,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 |------------|----------------|
 | クラスター全体がオフラインと表示される | Station。Web UI では Agent と呼んでいます。コンテナは 1 つずつ順に起動します。状態が `Init:1/3` なら ClickHouse を、`Init:2/3` なら Collector を待っています。ボリュームがいっぱいになったなどで ClickHouse が起動できない間は、テレメトリーだけでなくクラスター全体がオフラインのままです。いっぱいになったときは[アップグレード](#アップグレード)の「ボリュームを大きくする」を見てください |
 | あるアプリケーションのトレース・ログ・メトリクスがない | アプリケーションが送っている先のアドレス、次に Station の `collector` のログ |
-| あるノードのメトリクスがない | そのノードの Agent。`Pending` で、`describe` に「didn't have free ports」とある場合は、そのノードの別の Pod が同じポート（19100、19133、19888）を使っています。再起動を繰り返す場合はログを見ます |
+| あるノードのメトリクスやコンテナのログがない | そのノードの Agent。`Pending` で、`describe` に「didn't have free ports」とある場合は、そのノードの別の Pod が同じポート（19100、19133、19888）を使っています。再起動を繰り返す場合はログを見ます |
 | SLO のページが空 | 入口メトリクスはデフォルトで無効で、対応しているのは Cilium の Gateway API だけです：`station.collector.scrape.ciliumEnvoy` |
 
 **Station のノードが故障したとき。** Station には、同時に 1 つのノードでしか使えないボリュームがあります。ノードの電源やネットワークが切れると、Kubernetes には Station がまだそこで動いているかどうかが分からないため、別の場所では起動しません。ノードが戻るか、人が対処するまで、クラスターはオフラインと表示され、テレメトリーも受け取れません。
@@ -575,6 +595,8 @@ helm uninstall atlhyper --namespace atlhyper
 ```bash
 kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
 ```
+
+コンテナのログを集めていた場合、各ノードに小さなディレクトリ `/var/lib/atlhyper-agent` が残ります。ノード上で削除してください。
 
 ### ソースから実行する場合の前提条件
 

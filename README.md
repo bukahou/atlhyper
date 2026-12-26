@@ -14,7 +14,7 @@ It has three parts:
 
 - **Master** — Holds the state, decides what is a problem, and serves the API and the web UI. There is one.
 - **Station** — One per cluster. It receives and stores the traces, logs and metrics of the cluster, reads Kubernetes, and runs commands. It connects to the Master, so the cluster needs no open inbound port.
-- **Agent** — One per node. It sends what only that node knows (CPU, memory, disks, network) to the Station.
+- **Agent** — One per node. It sends what only that node knows to the Station: CPU, memory, disks, network and, if you turn it on, the logs of its containers.
 
 In the web UI and in variable names (`AGENT_*`) the Station is still called Agent.
 
@@ -94,7 +94,7 @@ The level 3 allowlist can only contain restarts, scaling, rolling back to the pr
 |-----------|------------|-------------|
 | **Master** | Go 1.26 + net/http + SQLite | API, state, AIOps engine, AI, plans, notifications, MCP endpoint |
 | **Station** | Go 1.26 + client-go; OpenTelemetry Collector; ClickHouse | Cluster snapshots, commands and external probes; receives, stores and queries traces, logs and metrics |
-| **Agent** | node_exporter + OpenTelemetry Collector | Metrics of one node |
+| **Agent** | node_exporter + OpenTelemetry Collector | Metrics and, if turned on, container logs of one node |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web UI; charts and the dependency map are drawn in SVG |
 | **AI** | OpenAI (and compatible) / Anthropic / Gemini / Ollama / AWS Bedrock | Investigation, chat, summaries and postmortem drafts |
 
@@ -237,13 +237,14 @@ Data that only exists in ClickHouse (single traces, log entries, long time range
 ```
 [Traces, logs, metrics]  Applications (OTLP) ───────▶ Collector ──▶ ClickHouse
 [Node metrics]           node_exporter ──▶ Agent ───▶ Collector ──▶ ClickHouse
+[Container logs]         log files ──▶ Agent ───────▶ Collector ──▶ ClickHouse
 [Pod metrics]            kubelet stats ─────────────▶ Collector ──▶ ClickHouse
 [Ingress metrics]        ingress or gateway ────────▶ Collector ──▶ ClickHouse
 [Probe results]          Station's probes (OTLP) ───▶ Collector ──▶ ClickHouse
                                                       └─── in the Station ───┘
 ```
 
-The Station reads the standard tables of the Collector's ClickHouse exporter. Ingress metrics are queried under neutral names (`ingress_request_total`, `ingress_request_duration_bucket`), so the Collector maps the metrics of the ingress or gateway onto those names; the Helm chart does this for the Cilium Gateway API so far. Calls between services come from traces, so no service mesh is required.
+The Station reads the standard tables of the Collector's ClickHouse exporter. Ingress metrics are queried under neutral names (`ingress_request_total`, `ingress_request_duration_bucket`), so the Collector maps the metrics of the ingress or gateway onto those names; the Helm chart does this for the Cilium Gateway API so far. Calls between services come from traces, so no service mesh is required. Container logs are collected only for the namespaces you name.
 
 ---
 
@@ -309,6 +310,7 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 | `station.clickhouse.persistence.size` | `20Gi` | Size of the volume for traces, logs and metrics. It can only be increased, see [Upgrade](#upgrade) |
 | `station.clickhouse.enabled`, `station.clickhouse.externalEndpoint`, `station.clickhouse.externalPassword` | `true`, -, - | Use an existing ClickHouse (`host:9000`, without TLS; one database per cluster). The password is required |
 | `agent.nodeExporter.enabled`, `agent.nodeExporter.existingAddress` | `true`, - | Use the node_exporter you already have, see [below](#use-the-node_exporter-you-already-have) |
+| `agent.containerLogs.namespaces` | `[]` | Namespaces whose containers' output is collected as logs, see [below](#collect-the-logs-of-containers) |
 | `station.collector.scrape.ciliumEnvoy` | `false` | Ingress metrics for SLO; only the Cilium Gateway API is supported so far |
 | `station.collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
 | `master.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as sign-in through OpenID Connect |
@@ -326,6 +328,24 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 When it listens only on the address of the node, write `'$(NODE_IP):9100'`, with the single quotes: the address is filled in on every node. For IPv6 write `'[$(NODE_IP)]:9100'`.
 
 It must be reachable on the node over plain HTTP and without a password. A node_exporter that runs in the Pod network without a port on the node cannot be used, nor one that is reachable only over HTTPS or with a sign-in. A node without a node_exporter has no hardware metrics.
+
+#### Collect the logs of containers
+
+This is off by default, and applications that send their logs with OpenTelemetry do not need it. For everything else, such as a database, name the namespaces, and the Agents collect what the containers there write to standard output and standard error:
+
+```bash
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set agent.containerLogs.namespaces='{database,shop}'
+```
+
+- Leave out namespaces whose applications already send their logs with OpenTelemetry: every line would be stored twice. The namespace AtlHyper is installed in cannot be named.
+- Logs that are still on the nodes are collected too, up to 7 days back. While the Station cannot be reached, the Agents wait and then continue where they stopped; lost is only what the node has removed by then, such as the files of deleted Pods.
+- Every line is one entry, so a stack trace becomes several. The level is filled in only when the line states it in a common form (JSON, `level=…`, klog, `[time] [LEVEL]`).
+- On the Logs page, find them by namespace: they have no service name. For the same reason they do not count when AtlHyper looks for a rise in error logs.
+- Reading log entries needs Viewer access or higher, see [Permission levels](#permission-levels). Check what your containers print before you name a namespace.
+- The Agents then also mount `/var/log/pods` of the node read-only, and their Collector gets the group root, which these files belong to. On every node they remember under `/var/lib/atlhyper-agent` how far they have read.
+
+The list replaces the previous one. `--set agent.containerLogs.namespaces=null` turns it off again.
 
 #### Size
 
@@ -351,7 +371,7 @@ Measured on a simulated cluster without telemetry, one to two minutes per size, 
 
 **ClickHouse** has no password and listens only inside the Pod of the Station. Whoever may run `kubectl exec` there can read all traces, logs and metrics.
 
-**The Agents** use the network of their node but listen only on its loopback address (ports 19100, 19133 and 19888), so other machines cannot reach them. The file system of the node is mounted read-only, for node_exporter.
+**The Agents** use the network of their node but listen only on its loopback address (ports 19100, 19133 and 19888), so other machines cannot reach them. The file system of the node is mounted read-only, for node_exporter. Collecting container logs needs a little more, see [above](#collect-the-logs-of-containers).
 
 #### Back up
 
@@ -376,7 +396,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 After `git pull` the chart installs the newer version. If you set `image.tag` yourself, it is kept: add `--set image.tag=<new-tag>`, or `--set image.tag=` to return to the version of the chart.
 
-**No telemetry is received while the Station restarts**, which an upgrade usually makes it do. Deleting its Pod on a cluster with 4 nodes, so that it started again on another node, took about 13 seconds; it takes longer when the images have to be pulled first. The Agents keep node metrics in memory for up to 15 minutes and send them afterwards; an Agent that is itself restarted in that time loses what it holds. Whether the data of your applications arrives depends on whether their SDK sends it again.
+**No telemetry is received while the Station restarts**, which an upgrade usually makes it do. Deleting its Pod on a cluster with 4 nodes, so that it started again on another node, took about 13 seconds; it takes longer when the images have to be pulled first. The Agents keep node metrics in memory for up to 15 minutes and send them afterwards; an Agent that is itself restarted in that time loses what it holds. Container logs, if you collect them, wait in the files on the nodes. Whether the data of your applications arrives depends on whether their SDK sends it again.
 
 **What stays the same.** The keys and the volumes: the chart reads the existing Secret, and rendering fails rather than generating new keys when it cannot find it. These values are fixed after the first installation: the release name (the volumes and the Secret are named after it), `clusterId`, `admin.username`, `station.retention`, and the StorageClass of the volumes.
 
@@ -537,7 +557,7 @@ kubectl -n atlhyper describe pod <pod>                           # why it does n
 kubectl -n atlhyper logs atlhyper-station-0 -c station           # reading Kubernetes, reporting to the Master
 kubectl -n atlhyper logs atlhyper-station-0 -c collector         # receiving and storing telemetry
 kubectl -n atlhyper logs atlhyper-station-0 -c clickhouse
-kubectl -n atlhyper logs <agent-pod> -c collector                # node metrics
+kubectl -n atlhyper logs <agent-pod> -c collector                # node metrics, container logs
 kubectl -n atlhyper logs deployment/atlhyper-controller
 ```
 
@@ -545,7 +565,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 |--------------|---------------|
 | The whole cluster is shown as offline | The Station. The web UI calls it Agent. Its containers start one after the other: with the status `Init:1/3` it waits for ClickHouse, with `Init:2/3` for the Collector. As long as ClickHouse cannot start, for example because its volume is full, the whole cluster stays offline, not just its telemetry. For a full volume see "A larger volume" under [Upgrade](#upgrade) |
 | Traces, logs or metrics of an application are missing | The address the application sends to, then the log of `collector` in the Station |
-| The metrics of one node are missing | The Agent on that node. `Pending` with "didn't have free ports" in `describe`: another Pod uses one of its ports (19100, 19133, 19888) on that node. Restarting again and again: its log |
+| The metrics or container logs of one node are missing | The Agent on that node. `Pending` with "didn't have free ports" in `describe`: another Pod uses one of its ports (19100, 19133, 19888) on that node. Restarting again and again: its log |
 | The SLO page is empty | Ingress metrics are off by default and are available only for the Cilium Gateway API: `station.collector.scrape.ciliumEnvoy` |
 
 **The node of the Station has failed.** The Station has a volume that only one node can use at a time. When its node loses power or the network, Kubernetes cannot know whether the Station still runs there, so it does not start it anywhere else. Until the node is back or you step in, the cluster is shown as offline and no telemetry is received.
@@ -575,6 +595,8 @@ This keeps the database, the telemetry data and the keys: installing again under
 ```bash
 kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
 ```
+
+If you collected container logs, the small directory `/var/lib/atlhyper-agent` stays on every node; delete it there.
 
 ### Prerequisites for running from source
 

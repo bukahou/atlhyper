@@ -14,7 +14,7 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 
 - **Master（主控）** — 保存状态、判断哪里有问题，提供 API 和网页界面。只有一个。
 - **Station** — 每个集群一个。接收并存放这个集群的链路、日志和指标，读 Kubernetes，执行指令。由它去连主控，所以集群不用开放入站端口。
-- **Agent** — 每台节点一个。把只有那台节点自己知道的数据（CPU、内存、磁盘、网络）发给 Station。
+- **Agent** — 每台节点一个。把只有那台节点自己知道的数据发给 Station：CPU、内存、磁盘、网络，打开之后还有容器打印的日志。
 
 网页上和变量名里（`AGENT_*`），Station 仍然叫 Agent。
 
@@ -94,7 +94,7 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 |------|------|------|
 | **Master** | Go 1.26 + net/http + SQLite | API、状态、AIOps 引擎、AI、方案、通知、MCP 入口 |
 | **Station** | Go 1.26 + client-go；OpenTelemetry Collector；ClickHouse | 集群快照、指令执行、外部探测；接收、存放、查询链路、日志和指标 |
-| **Agent** | node_exporter + OpenTelemetry Collector | 一台节点的指标 |
+| **Agent** | node_exporter + OpenTelemetry Collector | 一台节点的指标；打开之后还有容器日志 |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | 网页界面；图表与依赖图用 SVG 绘制 |
 | **AI** | OpenAI（及兼容）/ Anthropic / Gemini / Ollama / AWS Bedrock | 调查、对话、摘要和复盘初稿 |
 
@@ -236,13 +236,14 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 ```
 [链路、日志、指标]  应用（OTLP） ──────────────▶ Collector ──▶ ClickHouse
 [节点指标]          node_exporter ──▶ Agent ───▶ Collector ──▶ ClickHouse
+[容器日志]          日志文件 ──▶ Agent ────────▶ Collector ──▶ ClickHouse
 [Pod 指标]          kubelet stats ─────────────▶ Collector ──▶ ClickHouse
 [入口指标]          Ingress 或网关 ────────────▶ Collector ──▶ ClickHouse
 [探测结果]          Station 的探测（OTLP） ────▶ Collector ──▶ ClickHouse
                                                  └── 都在 Station 里 ───┘
 ```
 
-Station 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指标按中立的名字查询（`ingress_request_total`、`ingress_request_duration_bucket`），由 Collector 把 Ingress 或网关的指标换成这两个名字；安装包目前只对 Cilium 的 Gateway API 做了这件事。服务之间的调用来自链路，因此不需要服务网格。
+Station 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指标按中立的名字查询（`ingress_request_total`、`ingress_request_duration_bucket`），由 Collector 把 Ingress 或网关的指标换成这两个名字；安装包目前只对 Cilium 的 Gateway API 做了这件事。服务之间的调用来自链路，因此不需要服务网格。容器日志只收你写明的命名空间。
 
 ---
 
@@ -308,6 +309,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 ht
 | `station.clickhouse.persistence.size` | `20Gi` | 存链路、日志、指标的卷有多大。只能加大，见[升级](#升级) |
 | `station.clickhouse.enabled`、`station.clickhouse.externalEndpoint`、`station.clickhouse.externalPassword` | `true`、-、- | 接已有的 ClickHouse（`host:9000`，不带 TLS；一个集群一个库），必须给密码 |
 | `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | 用已有的 node_exporter，见[下面](#用已有的-node_exporter) |
+| `agent.containerLogs.namespaces` | `[]` | 收哪些命名空间里容器打印的日志，见[下面](#收容器的日志) |
 | `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用的入口指标；目前只支持 Cilium 的 Gateway API |
 | `station.collector.scrape.ciliumDrops` | `false` | 各节点丢了多少包、为什么，来自 Cilium 的 Hubble（要先打开它的 `drop` 指标）；只作参考，不会告警 |
 | `master.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如用 OpenID Connect 登录 |
@@ -325,6 +327,24 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 它只听节点自己的地址时，写 `'$(NODE_IP):9100'`，要带单引号：在每台节点上会换成那台的地址。IPv6 写 `'[$(NODE_IP)]:9100'`。
 
 它要在节点上用普通的 HTTP、不用登录就读得到。跑在 Pod 网络里、又没把端口开到节点上的接不了；只能用 HTTPS 或要登录的也接不了。哪台节点上没有 node_exporter，那台就没有硬件指标。
+
+#### 收容器的日志
+
+默认不收。应用已经用 OpenTelemetry 发日志的，用不着这一项。别的（比如数据库），写上它所在的命名空间，Agent 就会收那里的容器打印到标准输出和标准错误的内容：
+
+```bash
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set agent.containerLogs.namespaces='{database,shop}'
+```
+
+- 应用已经用 OpenTelemetry 发日志的命名空间不要写进来，否则每一行会存两份。AtlHyper 自己所在的命名空间不能写。
+- 节点上还留着的旧日志也会收，最多往回 7 天。连不上 Station 时 Agent 会等着，之后从停下的地方接着收；只有节点在这期间已经清掉的会丢，比如被删的 Pod 的日志文件。
+- 每一行是一条日志，所以一段堆栈会变成好几条。只有行里用常见的写法写明了级别（JSON、`level=…`、klog、`[时间] [级别]`）才会填上级别。
+- 在日志页按命名空间找它们：它们没有服务名。也因为这样，AtlHyper 判断错误日志有没有变多时不算它们。
+- 看日志正文要「查看者」以上的权限，见[权限等级](#权限等级)。写上一个命名空间之前，先看看那里的容器会打印些什么。
+- 打开之后，Agent 还会以只读方式挂上节点的 `/var/log/pods`，它的 Collector 会加进 root 组（这些文件归 root 组）。每台节点的 `/var/lib/atlhyper-agent` 下面会记着读到了哪里。
+
+再设一次会整个换掉原来的名单。`--set agent.containerLogs.namespaces=null` 重新关掉。
 
 #### 大小
 
@@ -350,7 +370,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 **ClickHouse** 没有密码，只在 Station 的 Pod 里面听。谁能对这个 Pod 执行 `kubectl exec`，谁就能读到全部链路、日志和指标。
 
-**Agent** 用节点的网络，但只听节点的本机地址（端口 19100、19133、19888），从别的机器连不到。节点的文件系统以只读方式挂给 node_exporter。
+**Agent** 用节点的网络，但只听节点的本机地址（端口 19100、19133、19888），从别的机器连不到。节点的文件系统以只读方式挂给 node_exporter。收容器日志时要多一点权限，见[上面](#收容器的日志)。
 
 #### 备份
 
@@ -375,7 +395,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 `git pull` 之后，安装包用的就是新版本。自己设过 `image.tag` 的会原样保留：加上 `--set image.tag=<new-tag>`，或用 `--set image.tag=` 改回安装包的版本。
 
-**Station 重启的那一会儿收不到遥测数据**，而升级一般都会让它重启。在一个 4 台节点的集群上删掉它的 Pod、让它换到另一台节点重新起来，断了约 13 秒；镜像要现拉时会更久。节点指标由 Agent 攒在内存里，最多 15 分钟，之后补发；这段时间里 Agent 自己也重启了的话，它攒的就没了。应用在这段时间发的数据到不到得了，要看它的 SDK 会不会重发。
+**Station 重启的那一会儿收不到遥测数据**，而升级一般都会让它重启。在一个 4 台节点的集群上删掉它的 Pod、让它换到另一台节点重新起来，断了约 13 秒；镜像要现拉时会更久。节点指标由 Agent 攒在内存里，最多 15 分钟，之后补发；这段时间里 Agent 自己也重启了的话，它攒的就没了。收容器日志的，日志在节点的文件里等着。应用在这段时间发的数据到不到得了，要看它的 SDK 会不会重发。
 
 **不会变的。** 密钥与存储卷：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名（存储卷与 Secret 用它起名）、`clusterId`、`admin.username`、`station.retention`、存储卷的 StorageClass。
 
@@ -536,7 +556,7 @@ kubectl -n atlhyper describe pod <pod>                           # 为什么起�
 kubectl -n atlhyper logs atlhyper-station-0 -c station           # 读 Kubernetes、向主控上报
 kubectl -n atlhyper logs atlhyper-station-0 -c collector         # 接收与写入遥测数据
 kubectl -n atlhyper logs atlhyper-station-0 -c clickhouse
-kubectl -n atlhyper logs <agent-pod> -c collector                # 节点指标
+kubectl -n atlhyper logs <agent-pod> -c collector                # 节点指标、容器日志
 kubectl -n atlhyper logs deployment/atlhyper-controller
 ```
 
@@ -544,7 +564,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 |--------|----------|
 | 整个集群显示离线 | 看 Station，网页上把它叫 Agent。它的几个容器是一个接一个起的：状态是 `Init:1/3` 时在等 ClickHouse，`Init:2/3` 时在等 Collector。只要 ClickHouse 起不来（比如卷满了），整个集群就一直离线，不只是没有遥测数据。卷满了见[升级](#升级)里的「加大存储卷」 |
 | 某个应用没有链路、日志或指标 | 先看应用发到哪个地址，再看 Station 里 `collector` 的日志 |
-| 某台节点没有指标 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19100、19133、19888）。反复重启：看它的日志 |
+| 某台节点没有指标，或没有容器日志 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19100、19133、19888）。反复重启：看它的日志 |
 | SLO 页是空的 | 入口指标默认不收，而且只支持 Cilium 的 Gateway API：`station.collector.scrape.ciliumEnvoy` |
 
 **Station 所在的节点坏了。** Station 带着一个同一时间只能给一台节点用的卷。节点断电或断网时，Kubernetes 不知道 Station 是不是还在那边跑，所以不会在别处再起一个。在节点恢复或有人处理之前，这个集群显示离线，也收不到遥测数据。
@@ -574,6 +594,8 @@ helm uninstall atlhyper --namespace atlhyper
 ```bash
 kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
 ```
+
+收过容器日志的，每台节点上会留下一个很小的目录 `/var/lib/atlhyper-agent`，到节点上删掉。
 
 ### 从源码运行的前置条件
 
