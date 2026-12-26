@@ -336,6 +336,8 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			"freshnessAttached", snapshot.Freshness != nil)
 	}
 
+	snapshot.PackMinutes()
+
 	// 更新缓存
 	if !summaryFresh {
 		s.otelCacheTime = now

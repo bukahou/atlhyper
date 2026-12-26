@@ -71,10 +71,15 @@ var logNamespacesQuery = `
 		LIMIT ` + strconv.Itoa(maxLogNamespaces) + `
 	`
 
+// logMinuteCounts 第几分钟（从纪元起）→ 条数
+const logMinuteCounts = "sumMap([toUInt64(intDiv(toUnixTimestamp64Nano(Timestamp), 60000000000))], [toUInt64(1)])"
+
 // serviceErrorsQuery 按服务的 ERROR 日志数：错误数最多的前 log.MaxServiceErrors 个服务，同数时按名字排（截断处稳定）。
-// 命名空间、环境与 APM 服务同一取法，主控据此拼服务实体键（同名服务两个环境是两行）；没有服务名的日志归不到任何服务，不计入
+// 命名空间、环境与 APM 服务同一取法，主控据此拼服务实体键（同名服务两个环境是两行）；没有服务名的日志归不到任何服务，不计入。
+// 每一分钟自己的条数在同一次分组里一起数：读的行与列不变
 var serviceErrorsQuery = `
-		SELECT ServiceName, ` + serviceNamespaceExpr("") + ` AS ns, ` + envExpr("") + ` AS env, count() AS errors
+		SELECT ServiceName, ` + serviceNamespaceExpr("") + ` AS ns, ` + envExpr("") + ` AS env, count() AS errors,
+		       tupleElement(` + logMinuteCounts + `, 1) AS minutes, tupleElement(` + logMinuteCounts + `, 2) AS minuteCounts
 		FROM otel_logs
 		WHERE ` + logSummaryWindow + ` AND ` + logErrorCondition + ` AND ServiceName != ''
 		GROUP BY ServiceName, ns, env
@@ -116,6 +121,7 @@ func (r *logRepository) GetSummary(ctx context.Context) (*log.Summary, error) {
 	}
 
 	// 按服务的错误数（口径同上面的 ERROR 计数）
+	summary.ServiceErrorsAt = time.Now().UTC()
 	serviceErrors, err := r.queryServiceErrors(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("日志按服务错误数查询: %w", err)
@@ -197,9 +203,13 @@ func scanServiceErrors(rows sdk.Rows, skips *scanSkips) ([]log.ServiceErrorCount
 	result := []log.ServiceErrorCount{}
 	for rows.Next() {
 		var se log.ServiceErrorCount
-		if err := rows.Scan(&se.Service, &se.Namespace, &se.Environment, &se.Count); err != nil {
+		var minutes, counts []uint64
+		if err := rows.Scan(&se.Service, &se.Namespace, &se.Environment, &se.Count, &minutes, &counts); err != nil {
 			skips.add(err)
 			continue
+		}
+		for i := range min(len(minutes), len(counts)) {
+			se.Minutes = append(se.Minutes, log.MinuteCount{Start: int64(minutes[i]) * 60, Count: int64(counts[i])})
 		}
 		result = append(result, se)
 	}

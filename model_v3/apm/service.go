@@ -38,8 +38,8 @@ type APMService struct {
 	// 0 = 窗口里没有慢请求，或旧版 Agent 不带；P99 超过同一条线时窗口里一定有慢请求，那时的 0 只能是旧版 Agent
 	LatestSlowUnixNano int64 `json:"latestSlowUnixNano,omitempty"`
 	// Minutes 窗口里每一分钟自己的数，从早到晚，没有请求的分钟不在里面；最早与最近的一分钟都可能不满。
-	// 只有快照里请求最多的 MaxMinuteServices 个服务带；旧版 Agent 不带
-	Minutes []MinuteStats `json:"minutes,omitempty"`
+	// 只有快照里请求最多的 MaxMinuteServices 个服务带；旧版 Agent 不带。另外上报（cluster.ServiceMinutes），不随这一行给页面
+	Minutes []MinuteStats `json:"-"`
 	// Repeated 接收方自己判定、不随数据传：这一行与上一次收到的是同一批请求（最新 span 时间没往前走）。
 	// 照样给页面显示，但不当新读数学基线、推进状态机、进时序
 	Repeated bool `json:"-"`
