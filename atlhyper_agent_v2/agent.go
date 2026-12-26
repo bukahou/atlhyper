@@ -49,7 +49,7 @@ var log = logger.Module("Agent")
 type Agent struct {
 	scheduler     *scheduler.Scheduler
 	chClient      sdkpkg.ClickHouseClient         // 可选，nil 时不启动
-	nodeRepo      repository.NodeRepository       // 契约自检核对节点标识用
+	contractWith  chquery.ContractObjects         // 契约自检拿来对照的 K8s 对象
 	probeExport   bool                            // 外部探测的结果有没有发出（发出时契约自检核对它们进了 ClickHouse）
 	contractDelay time.Duration                   // 启动后隔多久第一次契约自检
 	conformance   *snapshotsvc.ConformanceChecker // 接入体检的自查（有 ClickHouse 时才有）
@@ -226,7 +226,7 @@ func New() (*Agent, error) {
 	return &Agent{
 		scheduler:     sched,
 		chClient:      chClient,
-		nodeRepo:      repos.node,
+		contractWith:  chquery.ContractObjects{Nodes: repos.node, Pods: repos.pod, Volumes: repos.pv},
 		probeExport:   cfg.Probe.OTLPEndpoint != "",
 		contractDelay: cfg.ClickHouse.ContractCheckDelay,
 		conformance:   conformance,
