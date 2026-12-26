@@ -179,6 +179,7 @@ func TestRender_ParamsLandInTheConfig(t *testing.T) {
 	leaves("", renderTree(t, p), got)
 	for path, want := range map[string]string{
 		".processors.resource.attributes[0].value":          "cost$$center", // 采集器会展开 $，两个才是一个
+		".processors.resource.attributes[1].value":          "cost$$center",
 		".exporters.clickhouse.endpoint":                    "tcp://ch.example.com:9440?compress=lz4&dial_timeout=10s",
 		".exporters.clickhouse.database":                    "otel",
 		".exporters.clickhouse.ttl":                         "1h30m",

@@ -30,7 +30,7 @@ var directScrape = []string{
 	"service.name", "service.instance.id", "server.address", "server.port", "url.scheme",
 	"k8s.pod.name", "k8s.pod.uid", "k8s.container.name", "k8s.namespace.name", "k8s.node.name", "k8s.daemonset.name",
 	"k8s.pod.start_time", "container.image.tag",
-	"net.host.name", "cluster.name", "service.version",
+	"net.host.name", "cluster.name", "k8s.cluster.name", "service.version",
 }
 
 // pushedNodeMetric 一条节点指标从 node-exporter 到入库前：资源属性、数据点上的属性、Station 认不认得出它来自哪个 Pod

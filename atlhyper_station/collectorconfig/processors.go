@@ -80,10 +80,12 @@ type attributeAction struct {
 	Action        string `json:"action"`
 }
 
-// stampResource 每条都写上集群名；应用没有自己报版本的，用镜像的标签当版本（insert 不盖掉应用报的）
+// stampResource 每条都写上集群名；应用没有自己报版本的，用镜像的标签当版本（insert 不盖掉应用报的）。
+// 集群名写两个键：cluster.name 是一直在写的自定义键，k8s.cluster.name 是 OpenTelemetry 的标准键
 func stampResource(clusterName string) resourceProcessor {
 	return resourceProcessor{Attributes: []attributeAction{
 		{Key: "cluster.name", Value: literal(clusterName), Action: "upsert"},
+		{Key: "k8s.cluster.name", Value: literal(clusterName), Action: "upsert"},
 		{Key: "service.version", FromAttribute: attributeImageTag, Action: "insert"},
 	}}
 }
