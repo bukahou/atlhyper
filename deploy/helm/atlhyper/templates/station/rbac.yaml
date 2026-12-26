@@ -16,10 +16,12 @@ rules:
   - apiGroups: [""]
     resources: [pods, nodes, services, configmaps, namespaces, events, persistentvolumes, persistentvolumeclaims, resourcequotas, limitranges, serviceaccounts]
     verbs: [get, list]
+  {{- if .Values.station.rbac.readSecrets }}
   # 快照只取元数据，内容在有权限的人打开时才读；但「能列出」就等于能读到全集群 Secret 的值，是这里最大的一项
   - apiGroups: [""]
     resources: [secrets]
     verbs: [get, list]
+  {{- end }}
   - apiGroups: [""]
     resources: [pods/log]
     verbs: [get]

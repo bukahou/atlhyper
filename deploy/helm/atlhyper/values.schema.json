@@ -76,7 +76,7 @@
         "rbac": {
           "type": "object",
           "additionalProperties": false,
-          "properties": { "readOnly": { "type": "boolean" } }
+          "properties": { "readOnly": { "type": "boolean" }, "readSecrets": { "type": "boolean" } }
         },
         "extraEnv": { "$ref": "#/definitions/env" },
         "resources": { "type": "object" },

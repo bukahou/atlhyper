@@ -70,6 +70,9 @@ station:
   rbac:
     # true: the Station can only read. Restart, scale, update image, set resources, delete Pod and cordon are refused by Kubernetes.
     readOnly: false
+    # false: the Station cannot read Secrets, neither their names nor their contents. Without it the web UI has no list of Secrets,
+    # cannot show what is in one, and does not record that one changed. It also logs a warning at every snapshot.
+    readSecrets: true
   # Further AGENT_* variables, as a Kubernetes env list.
   extraEnv: []
   # No CPU limit: throttling stretches the timings of external probes and slows down snapshots.

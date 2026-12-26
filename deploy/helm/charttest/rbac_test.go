@@ -145,3 +145,16 @@ func TestRBAC_NoNodesProxy(t *testing.T) {
 		}
 	}
 }
+
+// 关掉读 Secret：只少这一样，别的不变
+func TestRBAC_WithoutSecrets(t *testing.T) {
+	all, without := stationGrants(t), stationGrants(t, "station.rbac.readSecrets=false")
+	for g := range all {
+		if want := !strings.HasPrefix(g, "/secrets"); without[g] != want {
+			t.Errorf("%q 给了 = %v，want %v", g, without[g], want)
+		}
+	}
+	if len(all) != len(without)+2 {
+		t.Errorf("应当只少 get 与 list 两项：%d → %d", len(all), len(without))
+	}
+}
