@@ -76,18 +76,12 @@ func isWrite(grant string) bool {
 	return !strings.HasSuffix(grant, " get") && !strings.HasSuffix(grant, " list") && !strings.HasSuffix(grant, " watch")
 }
 
-// collectorGrants 采集器要的：给应用发来的数据标上 Pod、工作负载（k8sattributes）、按 Pod 找抓取目标；抓 kubelet 时还要发现节点、
-// 读它的统计接口（Pod 与容器的用量）与 /metrics（存储卷的用量）
-func collectorGrants(kubelet bool) map[string]bool {
+// collectorGrants 采集器要的：给应用发来的数据标上 Pod、工作负载（k8sattributes）、按 Pod 找抓取目标。kubelet 由每台节点上的 Agent 采
+func collectorGrants() map[string]bool {
 	out := map[string]bool{}
 	for _, resource := range []string{"/pods", "/namespaces", "apps/replicasets"} {
 		for _, verb := range []string{" get", " list", " watch"} {
 			out[resource+verb] = true
-		}
-	}
-	if kubelet {
-		for _, grant := range []string{"/nodes get", "/nodes list", "/nodes watch", "/nodes/stats get", "/nodes/metrics get"} {
-			out[grant] = true
 		}
 	}
 	return out
@@ -112,9 +106,8 @@ func TestRBAC_StationMatchesCode(t *testing.T) {
 		readOnly  bool
 		collector map[string]bool
 	}{
-		{nil, false, collectorGrants(true)},
-		{[]string{"station.rbac.readOnly=true"}, true, collectorGrants(true)},
-		{[]string{"station.collector.scrape.kubelet=false"}, false, collectorGrants(false)},
+		{nil, false, collectorGrants()},
+		{[]string{"station.rbac.readOnly=true"}, true, collectorGrants()},
 		{[]string{"telemetry.enabled=false"}, false, nil},
 	} {
 		given := stationGrants(t, tc.set...)
@@ -138,13 +131,15 @@ func TestRBAC_StationMatchesCode(t *testing.T) {
 	}
 }
 
-// 等于能进任何 Pod 的 nodes/proxy 在哪一档都没有
+// 等于能进任何 Pod 的 nodes/proxy，谁都没有
 func TestRBAC_NoNodesProxy(t *testing.T) {
-	for g := range stationGrants(t) {
-		if strings.HasPrefix(g, "/nodes/proxy") {
-			t.Errorf("不该有 %q", g)
+	eachVariant(t, func(t *testing.T, ms manifests) {
+		for _, m := range ms {
+			if role, ok := m.object.(*rbacv1.ClusterRole); ok && grants(role)["/nodes/proxy get"] {
+				t.Errorf("%s 不该有 nodes/proxy", m.name)
+			}
 		}
-	}
+	})
 }
 
 // 关掉读 Secret：只少这一样，别的不变

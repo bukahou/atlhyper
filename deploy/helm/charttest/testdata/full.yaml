@@ -63,6 +63,22 @@ spec:
         - { port: 4317, protocol: TCP }
         - { port: 4318, protocol: TCP }
 ---
+# Source: atlhyper/templates/agent/rbac.yaml
+# Agent 的账号，只有它的采集器用：读 kubelet 的统计接口（Pod 与容器的用量）与 /metrics（存储卷的用量）。
+# ⛔ 不给 nodes/proxy：那等于能在任何 Pod 里执行命令
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: atlhyper-agent
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: agent
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+automountServiceAccountToken: false
+---
 # Source: atlhyper/templates/station/rbac.yaml
 # Station 的权限：同一个 Pod 里的容器共用一个账号，所以是它自己要的与采集器要的合在一起。逐条对着代码里的调用列出（deploy/helm/charttest 核对）
 apiVersion: v1
@@ -211,6 +227,22 @@ spec:
   resources:
     requests: { storage: 20Gi }
 ---
+# Source: atlhyper/templates/agent/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: observability-atlhyper-agent
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: agent
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+rules:
+  - apiGroups: [""]
+    resources: [nodes/stats, nodes/metrics]
+    verbs: [get]
+---
 # Source: atlhyper/templates/station/rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -276,13 +308,26 @@ rules:
   - apiGroups: [apps]
     resources: [replicasets]
     verbs: [get, list, watch]
-  # 采集器：发现有哪些节点，读 kubelet 的统计接口（Pod 与容器的用量）与 /metrics（存储卷的用量）。⛔ 不给 nodes/proxy：那等于能在任何 Pod 里执行命令
-  - apiGroups: [""]
-    resources: [nodes]
-    verbs: [get, list, watch]
-  - apiGroups: [""]
-    resources: [nodes/stats, nodes/metrics]
-    verbs: [get]
+---
+# Source: atlhyper/templates/agent/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: observability-atlhyper-agent
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: agent
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: observability-atlhyper-agent
+subjects:
+  - kind: ServiceAccount
+    name: atlhyper-agent
+    namespace: observability
 ---
 # Source: atlhyper/templates/station/rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -377,8 +422,9 @@ spec:
 # 每台节点一个，只采这台机器才有的数据，推给 Station：
 #
 #   node-exporter <──抓── collector ──OTLP/HTTP──> Station
+#   本机的 kubelet <──抓────┘
 #
-# 没有集群权限：不挂账号凭据，节点名与 Pod 名由 K8s 填进环境变量
+# 令牌只给 collector，只能读 kubelet 的用量（见 rbac.yaml），只连自己这台节点的。节点名与 Pod 名由 K8s 填进环境变量
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -403,6 +449,7 @@ spec:
         app.kubernetes.io/instance: atlhyper
         app.kubernetes.io/component: agent
     spec:
+      serviceAccountName: atlhyper-agent
       automountServiceAccountToken: false
       
       # 每台节点都要有，控制面也在内
@@ -435,6 +482,10 @@ spec:
               valueFrom: { fieldRef: { fieldPath: metadata.name } }
             - name: POD_UID
               valueFrom: { fieldRef: { fieldPath: metadata.uid } }
+            - name: NODE_IP # existingAddress 里可以写 $(NODE_IP)，由 K8s 换掉；要排在用它的前面
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+            - name: AGENT_KUBELET_PORT
+              value: "10250"
             - name: AGENT_NODE_EXPORTER_ADDRESS
               value: 127.0.0.1:19100
             - name: AGENT_NODE_EXPORTER_CONTAINER
@@ -505,6 +556,7 @@ spec:
               valueFrom: { resourceFieldRef: { resource: limits.cpu } }
           volumeMounts:
             - { name: collector-config, mountPath: /conf, readOnly: true }
+            - { name: kubelet-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
           # 要写 host：不写时 kubelet 去连节点的地址，而它只听本机。Station 停着时它照样算好的，不会跟着反复重启
           livenessProbe:
             httpGet: { host: 127.0.0.1, path: /, port: 19133 }
@@ -523,6 +575,12 @@ spec:
       volumes:
         - name: collector-config
           emptyDir: {}
+        # 自动挂载会给每个容器都挂一份，所以关掉，这里只写采集器要的：令牌与集群的 CA
+        - name: kubelet-token
+          projected:
+            sources:
+              - serviceAccountToken: { path: token, expirationSeconds: 3607 }
+              - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
         - { name: proc, hostPath: { path: /proc } }
         - { name: sys, hostPath: { path: /sys } }
         - { name: root, hostPath: { path: / } }
@@ -769,8 +827,9 @@ spec:
               value: "1000"
             - name: STATION_COLLECTOR_QUEUE_CONSUMERS
               value: "20"
+            # Pod、容器与存储卷的用量由每台节点上的 Agent 采
             - name: STATION_SCRAPE_KUBELET
-              value: "true"
+              value: "false"
             - name: STATION_SCRAPE_CILIUM_ENVOY
               value: "false"
             - name: STATION_SCRAPE_CILIUM_DROPS

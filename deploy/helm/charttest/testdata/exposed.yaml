@@ -476,6 +476,7 @@ spec:
               value: "1000"
             - name: STATION_COLLECTOR_QUEUE_CONSUMERS
               value: "20"
+            # Pod、容器与存储卷的用量由每台节点上的 Agent 采
             - name: STATION_SCRAPE_KUBELET
               value: "false"
             - name: STATION_SCRAPE_CILIUM_ENVOY
@@ -679,4 +680,10 @@ spec:
         - name: atlhyper-web
           port: 3000
 ---
+# full 里有、这里没有：ServiceAccount/atlhyper-agent
+---
 # full 里有、这里没有：PersistentVolumeClaim/atlhyper-station-data
+---
+# full 里有、这里没有：ClusterRole/observability-atlhyper-agent
+---
+# full 里有、这里没有：ClusterRoleBinding/observability-atlhyper-agent

@@ -14,7 +14,7 @@ It has three parts:
 
 - **Master** — Holds the state, decides what is a problem, and serves the API and the web UI. There is one.
 - **Station** — One per cluster. It receives and stores the traces, logs and metrics of the cluster, reads Kubernetes, and runs commands. It connects to the Master, so the cluster needs no open inbound port.
-- **Agent** — One per node. It sends what only that node knows to the Station: CPU, memory, disks, network and, if you turn it on, the logs of its containers.
+- **Agent** — One per node. It sends what only that node knows to the Station: CPU, memory, disks, network, how much each Pod uses and, if you turn it on, the logs of its containers.
 
 The variables that configure the Station are still named `AGENT_*`.
 
@@ -94,7 +94,7 @@ The level 3 allowlist can only contain restarts, scaling, rolling back to the pr
 |-----------|------------|-------------|
 | **Master** | Go 1.26 + net/http + SQLite | API, state, AIOps engine, AI, plans, notifications, MCP endpoint |
 | **Station** | Go 1.26 + client-go; OpenTelemetry Collector; ClickHouse | Cluster snapshots, commands and external probes; receives, stores and queries traces, logs and metrics |
-| **Agent** | node_exporter + OpenTelemetry Collector | Metrics and, if turned on, container logs of one node |
+| **Agent** | node_exporter + OpenTelemetry Collector | Metrics of one node and its Pods and, if turned on, container logs |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web UI; charts and the dependency map are drawn in SVG |
 | **AI** | OpenAI (and compatible) / Anthropic / Gemini / Ollama / AWS Bedrock | Investigation, chat, summaries and postmortem drafts |
 
@@ -238,7 +238,7 @@ Data that only exists in ClickHouse (single traces, log entries, long time range
 [Traces, logs, metrics]  Applications (OTLP) ───────▶ Collector ──▶ ClickHouse
 [Node metrics]           node_exporter ──▶ Agent ───▶ Collector ──▶ ClickHouse
 [Container logs]         log files ──▶ Agent ───────▶ Collector ──▶ ClickHouse
-[Pod metrics]            kubelet stats ─────────────▶ Collector ──▶ ClickHouse
+[Pod metrics]            kubelet ────────▶ Agent ───▶ Collector ──▶ ClickHouse
 [Ingress metrics]        ingress or gateway ────────▶ Collector ──▶ ClickHouse
 [Probe results]          Station's probes (OTLP) ───▶ Collector ──▶ ClickHouse
                                                       └─── in the Station ───┘
@@ -311,6 +311,7 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 | `station.clickhouse.enabled`, `station.clickhouse.externalEndpoint`, `station.clickhouse.externalPassword` | `true`, -, - | Use an existing ClickHouse (`host:9000`, without TLS; one database per cluster). The password is required |
 | `agent.nodeExporter.enabled`, `agent.nodeExporter.existingAddress` | `true`, - | Use the node_exporter you already have, see [below](#use-the-node_exporter-you-already-have) |
 | `agent.containerLogs.namespaces` | `[]` | Namespaces whose containers' output is collected as logs, see [below](#collect-the-logs-of-containers) |
+| `agent.kubelet.enabled` | `true` | How much CPU and memory Pods and containers use and how full volumes are, read by each Agent from the kubelet of its own node; `false` turns this off, and the Agents have no Kubernetes account at all |
 | `station.collector.scrape.ciliumEnvoy` | `false` | Ingress metrics for SLO; only the Cilium Gateway API is supported so far |
 | `station.collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
 | `master.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as sign-in through OpenID Connect |
@@ -365,7 +366,7 @@ Measured on a simulated cluster without telemetry, one to two minutes per size, 
 
 #### Permissions and ports
 
-**What the Station may do.** It can read every object it shows, including the contents of Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. `station.rbac.readOnly=true` takes away the changes, `station.rbac.readSecrets=false` the Secrets. The permissions belong to the Pod: its Collector has the same ones, ClickHouse gets none. The Agents have no access to the Kubernetes API.
+**What the Station may do.** It can read every object it shows, including the contents of Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. `station.rbac.readOnly=true` takes away the changes, `station.rbac.readSecrets=false` the Secrets. The permissions belong to the Pod: its Collector has the same ones, ClickHouse gets none. The Agents have an account of their own that can read the usage figures of the kubelet and nothing else; only their Collector gets its token, and it connects only to the kubelet of its own node.
 
 **What can be reached.** Network policies allow only the web UI and the Station to reach the Master. On the Station they leave open only the two ports that receive telemetry (4317 and 4318), to every Pod of the cluster and without a sign-in. They take effect only if the cluster's network plugin enforces NetworkPolicy.
 
@@ -396,7 +397,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 After `git pull` the chart installs the newer version. If you set `image.tag` yourself, it is kept: add `--set image.tag=<new-tag>`, or `--set image.tag=` to return to the version of the chart.
 
-**No telemetry is received while the Station restarts**, which an upgrade usually makes it do. Deleting its Pod on a cluster with 4 nodes, so that it started again on another node, took about 13 seconds; it takes longer when the images have to be pulled first. The Agents keep node metrics in memory for up to 15 minutes and send them afterwards; an Agent that is itself restarted in that time loses what it holds. Container logs, if you collect them, wait in the files on the nodes. Whether the data of your applications arrives depends on whether their SDK sends it again.
+**No telemetry is received while the Station restarts**, which an upgrade usually makes it do. Deleting its Pod on a cluster with 4 nodes, so that it started again on another node, took about 13 seconds; it takes longer when the images have to be pulled first. The Agents keep the metrics of nodes and Pods in memory for up to 15 minutes and send them afterwards; an Agent that is itself restarted in that time loses what it holds. Container logs, if you collect them, wait in the files on the nodes. Whether the data of your applications arrives depends on whether their SDK sends it again.
 
 **What stays the same.** The keys and the volumes: the chart reads the existing Secret, and rendering fails rather than generating new keys when it cannot find it. These values are fixed after the first installation: the release name (the volumes and the Secret are named after it), `clusterId`, `admin.username`, `station.retention`, and the StorageClass of the volumes.
 
@@ -440,6 +441,7 @@ Take out `image.tag` and every `imageTag`: there is no Station image with a v3 t
 | `controller.*` | `master.*` |
 | `agent.*` | `station.*` |
 | `collector.*` | `station.collector.*` |
+| `collector.scrape.kubelet` | `agent.kubelet.enabled`: the Agents read the kubelet now, each on its own node |
 | `clickhouse.*` | `station.clickhouse.*` |
 | `clickhouse.retention` | `station.retention` |
 | `clickhouse.nodeSelector`, `clickhouse.tolerations`, `clickhouse.affinity` | `station.nodeSelector`, `station.tolerations`, `station.affinity` |

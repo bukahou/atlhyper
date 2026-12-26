@@ -10,7 +10,6 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	rbacv1 "k8s.io/api/rbac/v1"
 
 	stationconfig "AtlHyper/atlhyper_station/config"
 )
@@ -108,18 +107,9 @@ func TestAgent_ListensOnlyOnLoopback(t *testing.T) {
 	}
 }
 
-// 没有集群权限：不挂账号的凭据，也没有给它建账号、绑角色
-func TestAgent_HasNoClusterAccess(t *testing.T) {
+// 拿不到任何密钥（它的账号能做什么见 TestKubelet_TokenBelongsToTheSmallAccount）
+func TestAgent_GetsNoSecrets(t *testing.T) {
 	ms := mustRender(t, render{cluster: newFakeCluster(t)})
-	spec := agentOf(t, ms)
-	if spec.AutomountServiceAccountToken == nil || *spec.AutomountServiceAccountToken || spec.ServiceAccountName != "" {
-		t.Errorf("不该有账号：%q", spec.ServiceAccountName)
-	}
-	for _, m := range ms {
-		if b, ok := m.object.(*rbacv1.ClusterRoleBinding); ok && m.name != releaseNS+"-"+releaseName+"-station" {
-			t.Errorf("只有 Station 该有集群权限：%+v", b)
-		}
-	}
 	if refs := secretRefs(get[*appsv1.DaemonSet](t, ms, "DaemonSet", releaseName+"-agent")); len(refs) > 0 {
 		t.Errorf("不该拿到密钥：%v", refs)
 	}
@@ -147,11 +137,19 @@ func TestAgent_ExistingNodeExporter(t *testing.T) {
 	}
 }
 
-// 不装遥测、或不要节点指标时没有 Agent
+// 不装遥测、或没有可采的时候没有 Agent；没有 node-exporter 时还有 kubelet 可采
 func TestAgent_NotInstalledWhenNothingToCollect(t *testing.T) {
-	for _, name := range []string{"lean", "no-node-exporter"} {
-		if mustRender(t, variants(t)[name]).find("DaemonSet", releaseName+"-agent") != nil {
-			t.Errorf("%s：不该有 Agent", name)
+	nothing := render{cluster: newFakeCluster(t), set: []string{"agent.nodeExporter.enabled=false", "agent.kubelet.enabled=false"}}
+	for name, tc := range map[string]struct {
+		render
+		installed bool
+	}{"不装遥测": {variants(t)["lean"], false}, "没有可采的": {nothing, false}, "只有 kubelet": {variants(t)["no-node-exporter"], true}} {
+		ms := mustRender(t, tc.render)
+		if installed := ms.find("DaemonSet", releaseName+"-agent") != nil; installed != tc.installed {
+			t.Errorf("%s：装了 Agent = %v", name, installed)
+		}
+		if !tc.installed && ms.find("ServiceAccount", releaseName+"-agent") != nil {
+			t.Errorf("%s：没有 Agent，不该留着它的账号", name)
 		}
 	}
 }

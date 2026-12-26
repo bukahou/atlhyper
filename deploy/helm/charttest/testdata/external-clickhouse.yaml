@@ -3,6 +3,8 @@
 ---
 # 与 full 相同：NetworkPolicy/atlhyper-station
 ---
+# 与 full 相同：ServiceAccount/atlhyper-agent
+---
 # 与 full 相同：ServiceAccount/atlhyper-station
 ---
 # Source: atlhyper/templates/secret.yaml
@@ -30,7 +32,11 @@ data:
 ---
 # 与 full 相同：PersistentVolumeClaim/atlhyper-controller-data
 ---
+# 与 full 相同：ClusterRole/observability-atlhyper-agent
+---
 # 与 full 相同：ClusterRole/observability-atlhyper-station
+---
+# 与 full 相同：ClusterRoleBinding/observability-atlhyper-agent
 ---
 # 与 full 相同：ClusterRoleBinding/observability-atlhyper-station
 ---
@@ -122,8 +128,9 @@ spec:
               value: "1000"
             - name: STATION_COLLECTOR_QUEUE_CONSUMERS
               value: "20"
+            # Pod、容器与存储卷的用量由每台节点上的 Agent 采
             - name: STATION_SCRAPE_KUBELET
-              value: "true"
+              value: "false"
             - name: STATION_SCRAPE_CILIUM_ENVOY
               value: "false"
             - name: STATION_SCRAPE_CILIUM_DROPS

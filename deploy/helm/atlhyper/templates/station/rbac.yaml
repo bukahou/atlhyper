@@ -70,15 +70,6 @@ rules:
   - apiGroups: [apps]
     resources: [replicasets]
     verbs: [get, list, watch]
-  {{- if .Values.station.collector.scrape.kubelet }}
-  # 采集器：发现有哪些节点，读 kubelet 的统计接口（Pod 与容器的用量）与 /metrics（存储卷的用量）。⛔ 不给 nodes/proxy：那等于能在任何 Pod 里执行命令
-  - apiGroups: [""]
-    resources: [nodes]
-    verbs: [get, list, watch]
-  - apiGroups: [""]
-    resources: [nodes/stats, nodes/metrics]
-    verbs: [get]
-  {{- end }}
   {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
