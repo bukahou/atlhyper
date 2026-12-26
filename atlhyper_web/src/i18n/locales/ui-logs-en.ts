@@ -12,7 +12,7 @@ export const logsEn: typeof logsZh = {
   ask: "Let AtlHyper search",
   topErrors: { title: "Most frequent errors", all: "All {n} kinds", open: "Errors page", empty: "No server-side errors in this period." },
   filters: { level: "Level", service: "Service", namespace: "Namespace", chip: "{label}: {value}", searchChip: "“{q}”" },
-  chart: { title: "Logs over time", sub: "Stacked by level", subUntil: "Stacked by level · up to {to}", empty: "No logs in this time range.", unit: "", oldAgent: "This cluster’s Agent is an older version and doesn’t count logs by level." },
+  chart: { title: "Logs over time", sub: "Stacked by level", subUntil: "Stacked by level · up to {to}", empty: "No logs in this time range.", unit: "", oldAgent: "This cluster’s Station or v3 Agent is an older version and doesn’t count logs by level." },
   levels: { error: "Error", warn: "Warning", info: "Info", other: "Other" },
   compare: {
     title: "Compare · P95 latency of {service}, same period as the logs above",

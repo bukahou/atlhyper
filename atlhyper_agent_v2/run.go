@@ -17,7 +17,7 @@ func RunFromEnv(ctx context.Context) error {
 		Level:  config.GlobalConfig.Log.Level,
 		Format: config.GlobalConfig.Log.Format,
 	})
-	log.Info("Starting AtlHyper Agent V2...")
+	log.Info("Starting AtlHyper Station V2...")
 
 	a, err := New()
 	if err != nil {
@@ -26,6 +26,6 @@ func RunFromEnv(ctx context.Context) error {
 	if err := a.Run(ctx); err != nil {
 		return fmt.Errorf("运行错误: %w", err)
 	}
-	log.Info("Agent 已停止")
+	log.Info("Station 已停止")
 	return nil
 }

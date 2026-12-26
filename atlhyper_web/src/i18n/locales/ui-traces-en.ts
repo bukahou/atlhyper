@@ -64,7 +64,7 @@ export const tracesEn: typeof tracesZh = {
     repeatHide: "Hide these {n} {n|span|spans}",
     otherSpans: "{n} more {n|span|spans}, {ms} in total (click to show)",
     onlySlowPath: "Show only the slowest path",
-    oldAgent: "This cluster’s Agent is an older version and doesn’t send the hierarchy, so spans are listed by time.",
+    oldAgent: "This cluster’s Station or v3 Agent is an older version and doesn’t send the hierarchy, so spans are listed by time.",
     selected: "Selected span",
     fields: { operation: "Operation", spanName: "Span name", kind: "Kind", service: "Service", peer: "Calls", rpc: "RPC", start: "Start", startText: "{ms} after the request started", duration: "Duration", status: "Result", statusCode: "status {code}", db: "Database", http: "HTTP", error: "Error", statusMessage: "Status message", errorSource: "Exception from", stacktrace: "Stack trace" },
     errorSources: { span_event: "span event", log_record: "log record of this span", status_message: "status only", trace_log: "another log from the same trace (supporting evidence)" },

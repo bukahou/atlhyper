@@ -16,7 +16,7 @@ It has three parts:
 - **Station** — One per cluster. It receives and stores the traces, logs and metrics of the cluster, reads Kubernetes, and runs commands. It connects to the Master, so the cluster needs no open inbound port.
 - **Agent** — One per node. It sends what only that node knows to the Station: CPU, memory, disks, network and, if you turn it on, the logs of its containers.
 
-In the web UI and in variable names (`AGENT_*`) the Station is still called Agent.
+The variables that configure the Station are still named `AGENT_*`.
 
 ---
 

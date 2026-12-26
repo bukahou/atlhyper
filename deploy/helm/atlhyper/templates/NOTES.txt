@@ -21,7 +21,7 @@ AtlHyper is being installed as "{{ $name }}" in namespace {{ .Release.Namespace 
 
    kubectl -n {{ .Release.Namespace }} get secret {{ include "atlhyper.secretName" . }} -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
 
-Cluster "{{ .Values.clusterId }}" is registered on first start; its Station connects by itself. The web UI calls the Station "Agent".
+Cluster "{{ .Values.clusterId }}" is registered on first start; its Station connects by itself.
 {{ if .Values.telemetry.enabled }}
 Send traces, logs and metrics of your applications with OpenTelemetry to:
 

@@ -188,7 +188,7 @@ func (s *Server) retryPersist(reporter string, result *command.Result, wake bool
 				return
 			}
 		}
-		log.Error("执行结果重试到上限仍没记入历史，Agent 不再报的话之后按结果未知处理", "cmd", cmdID, "attempts", len(delays)+1)
+		log.Error("执行结果重试到上限仍没记入历史，Station 不再报的话之后按结果未知处理", "cmd", cmdID, "attempts", len(delays)+1)
 	}()
 }
 

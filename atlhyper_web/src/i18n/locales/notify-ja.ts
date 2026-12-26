@@ -208,7 +208,7 @@ export const jaNotifications: NotificationsTranslations = {
     comment: "コメント",
     commentPlaceholder: "サイレンスの理由（例：データベースのアップグレード）",
     createdBy: "作成者",
-    heartbeatHint: "3 つの条件をすべて満たした場合に一致します（空欄の条件は満たしたものとみなします）。Agent オフラインの通知はクラスターのみで照合されます。",
+    heartbeatHint: "3 つの条件をすべて満たした場合に一致します（空欄の条件は満たしたものとみなします）。Station オフラインの通知はクラスターのみで照合されます。",
     allAlertsWarning: "3 つの条件がすべて空欄です。サイレンス期間中はすべての通知が送信されません。",
     expire: "早期終了",
     expireConfirmTitle: "サイレンスの早期終了",
@@ -235,7 +235,7 @@ export const jaNotifications: NotificationsTranslations = {
     timingSection: "グループ化と再通知",
     incidentAlertsEnabled: "インシデントの通知を送る",
     incidentAlertsEnabledHint:
-      "AIOps インシデントのエスカレーション・再発・復旧時に通知します。無効にするとインシデントの通知は送られません。Agent オフラインの通知は影響を受けません。",
+      "AIOps インシデントのエスカレーション・再発・復旧時に通知します。無効にするとインシデントの通知は送られません。Station オフラインの通知は影響を受けません。",
     minSeverity: "最低重大度",
     minSeverityHint: "この重大度を下回るものは通知されません。一致するルーティングルールがない場合の判定に使われます。",
     notifyResolved: "復旧通知",

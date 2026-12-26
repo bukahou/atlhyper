@@ -55,7 +55,7 @@ func describePod(raw string) (string, error) {
 		return "", fmt.Errorf("解析 Pod 对象失败: %w", err)
 	}
 	if pod.Name == "" {
-		return "", fmt.Errorf("Agent 给的不是 Pod 对象")
+		return "", fmt.Errorf("Station 给的不是 Pod 对象")
 	}
 	return briefOfPod(&pod).text(), nil
 }

@@ -31,7 +31,7 @@ func ParseAuthMode(value string) (AuthMode, error) {
 	case AuthModeOff, AuthModeWarn, AuthModeEnforce:
 		return mode, nil
 	}
-	return "", fmt.Errorf("未知的 Agent 认证模式 %q（可选 off / warn / enforce）", value)
+	return "", fmt.Errorf("未知的 Station 认证模式 %q（可选 off / warn / enforce）", value)
 }
 
 // authModeOrEnforce 没给认证模式时取最严的 enforce（安全开关默认取安全的一边；关闭必须显式写 off）
@@ -156,7 +156,7 @@ func (s *Server) warnUnauthenticated(clusterID, reason string) {
 	if s.warnings == nil || !s.warnings.allow(clusterID+"|"+reason) {
 		return
 	}
-	log.Warn("Agent 请求没有通过令牌认证，当前为告警模式，已照常接收",
+	log.Warn("Station 请求没有通过令牌认证，当前为告警模式，已照常接收",
 		"cluster", clusterID, "reason", reason)
 }
 

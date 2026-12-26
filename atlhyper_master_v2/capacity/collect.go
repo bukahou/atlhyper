@@ -145,7 +145,7 @@ func (s *Service) query(ctx context.Context, clusterID, sub string, since time.D
 		return err
 	}
 	if !res.Success {
-		return fmt.Errorf("Agent 查询失败: %s", res.Error)
+		return fmt.Errorf("Station 查询失败: %s", res.Error)
 	}
 	return json.Unmarshal([]byte(res.Output), out)
 }

@@ -12,7 +12,7 @@ export const logsJa: typeof logsZh = {
   ask: "AtlHyper に探してもらう",
   topErrors: { title: "最も多いエラー", all: "全 {n} 種類", open: "エラーページへ", empty: "この期間、サーバー側のエラーはありません。" },
   filters: { level: "レベル", service: "サービス", namespace: "名前空間", chip: "{label}：{value}", searchChip: "“{q}”" },
-  chart: { title: "時間帯ごとのログ件数", sub: "レベル別に積み上げ", subUntil: "レベル別に積み上げ · {to} まで", empty: "この時間範囲にログはありません。", unit: "件", oldAgent: "このクラスターの Agent は古いバージョンのため、レベル別の集計がありません。" },
+  chart: { title: "時間帯ごとのログ件数", sub: "レベル別に積み上げ", subUntil: "レベル別に積み上げ · {to} まで", empty: "この時間範囲にログはありません。", unit: "件", oldAgent: "このクラスターの Station または v3 の Agent は古いバージョンのため、レベル別の集計がありません。" },
   levels: { error: "エラー", warn: "警告", info: "情報", other: "その他" },
   compare: {
     title: "比較 · {service} の P95 レイテンシ（上のログと同じ時間帯）",

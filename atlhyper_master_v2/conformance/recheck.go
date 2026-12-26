@@ -35,7 +35,7 @@ func (e *RecheckTooSoonError) Is(target error) bool { return target == ErrRechec
 // RecheckAgentError Agent 执行了现查但失败（只带失败类别；原始错误只进日志）
 type RecheckAgentError struct{ Code string }
 
-func (e *RecheckAgentError) Error() string { return "Agent 现查失败: " + e.Code }
+func (e *RecheckAgentError) Error() string { return "Station 现查失败: " + e.Code }
 
 // CommandRunner 下发指令并等结果（operations.CommandService 满足）
 type CommandRunner interface {
@@ -97,12 +97,12 @@ func (r *Rechecker) Recheck(ctx context.Context, clusterID, namespace, name stri
 		if !command.IsKnownResultCode(code) {
 			code = command.CodeFailed
 		}
-		log.Warn("Agent 现查接入体检失败", "cluster", clusterID, "command", res.CommandID, "code", code, logger.KeyAgentError, res.Error)
+		log.Warn("Station 现查接入体检失败", "cluster", clusterID, "command", res.CommandID, "code", code, logger.KeyAgentError, res.Error)
 		return nil, &RecheckAgentError{Code: code}
 	}
 	var report apm.ConformanceReport
 	if err := json.Unmarshal([]byte(res.Output), &report); err != nil {
-		return nil, fmt.Errorf("解析 Agent 的现查结果: %w", err)
+		return nil, fmt.Errorf("解析 Station 的现查结果: %w", err)
 	}
 	report.Full = true
 	for i := range report.Services {

@@ -58,7 +58,7 @@ func VerifyMetricsCollected(ctx context.Context, client sdk.ClickHouseClient) {
 			"指标", strings.Join(hardwareAbsent, ","))
 	}
 	if len(missing) > 0 {
-		logger.Error("[契约漂移] Agent 查询的 node-exporter 指标未被采集，对应卡片将空白",
+		logger.Error("[契约漂移] Station 查询的 node-exporter 指标未被采集，对应卡片将空白",
 			"缺失数", len(missing),
 			"缺失", strings.Join(missing, ","),
 			"处理", "看各台机器上抓 node-exporter 的采集器在不在；在的话它的配置是旧的，用这个版本的 render-collector-config 重新生成")

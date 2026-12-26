@@ -93,7 +93,7 @@ func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
 	}
 	var page logsPage
 	if err := json.Unmarshal(raw, &page.QueryResult); err != nil {
-		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的日志无法解析")
+		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Station 返回的日志无法解析")
 		return
 	}
 	page.Window, page.MaxRows = window, command.MaxLogRows
@@ -202,7 +202,7 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		Window   model.DataWindow        `json:"window"`
 	}
 	if err := json.Unmarshal(raw, &view.HistogramResult); err != nil {
-		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的柱图无法解析")
+		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Station 返回的柱图无法解析")
 		return
 	}
 	if view.Environments == nil {

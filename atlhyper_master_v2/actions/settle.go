@@ -27,10 +27,10 @@ func (s *PlanService) settle(id, cmdID string, err error) {
 	case errors.Is(err, mq.ErrWithdrawn):
 		log.Info("方案的指令在被取走之前撤回了", "plan", id) // 撤回时方案已一并改成已撤回（同一个事务）
 	case errors.Is(err, mq.ErrNotDelivered):
-		log.Warn("方案的指令没被 Agent 取走，已撤回", "plan", id)
+		log.Warn("方案的指令没被 Station 取走，已撤回", "plan", id)
 		s.settleStep(id, model.PlanExecuting, model.PlanFailed, cmdID, model.PlanCodeNotDelivered)
 	case errors.Is(err, mq.ErrWaitTimeout), errors.Is(err, errWriteUnverified):
-		log.Warn("方案的指令已被取走，结果没回来或 Agent 没法确认写没写上，照常观察", "plan", id, "err", err)
+		log.Warn("方案的指令已被取走，结果没回来或 Station 没法确认写没写上，照常观察", "plan", id, "err", err)
 		s.settleStep(id, model.PlanExecuting, model.PlanWatching, cmdID, model.PlanCodeResultUnknown)
 		s.noteRecoveredAfterTaken(id)
 	default:

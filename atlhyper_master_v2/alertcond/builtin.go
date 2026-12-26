@@ -87,7 +87,7 @@ func (s *Service) builtinItems(views *readingViews) map[string]builtinItem {
 	routed := map[string]map[string]bool{} // 集群 → 现在路由里的域名（小写）；读不到快照的集群不在里面
 	agents, err := s.agents.ListAgents()
 	if err != nil {
-		log.Warn("读 Agent 列表失败，这一轮自带检测只接着判已有的", "err", err)
+		log.Warn("读 Station 列表失败，这一轮自带检测只接着判已有的", "err", err)
 	}
 	for _, a := range agents {
 		if a.Status == agentmodel.StatusOffline {

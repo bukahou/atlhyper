@@ -10,7 +10,7 @@ export const logsZh = {
   ask: "让 AtlHyper 帮我找",
   topErrors: { title: "出现最多的错误", all: "全部 {n} 种", open: "去错误页", empty: "这段时间服务端没有出错。" },
   filters: { level: "级别", service: "服务", namespace: "命名空间", chip: "{label}：{value}", searchChip: "“{q}”" },
-  chart: { title: "每个时段的日志条数", sub: "按级别叠起来", subUntil: "按级别叠起来 · 到 {to} 为止", empty: "这个时间范围里没有日志。", unit: "条", oldAgent: "这个集群的 Agent 版本较旧，没有按级别的汇总。" },
+  chart: { title: "每个时段的日志条数", sub: "按级别叠起来", subUntil: "按级别叠起来 · 到 {to} 为止", empty: "这个时间范围里没有日志。", unit: "条", oldAgent: "这个集群的 Station 或 v3 的 Agent 版本较旧，没有按级别的汇总。" },
   levels: { error: "错误", warn: "警告", info: "信息", other: "其他" } as Record<string, string>,
   compare: {
     title: "对照 · {service} 的 P95 延迟，和上面的日志是同一段时间",

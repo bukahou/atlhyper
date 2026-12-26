@@ -108,7 +108,7 @@ func (r *Runner) Run(ctx context.Context, clusterID, action string, q command.Qu
 			if code == command.CodeNotConfigured {
 				record = log.Debug // 这个集群没有装遥测，本来就没有；定时的检测每分钟都会问到
 			}
-			record("Agent 查询失败", "cluster", clusterID, "action", action, "command", res.CommandID, "code", code, logger.KeyAgentError, res.Error)
+			record("Station 查询失败", "cluster", clusterID, "action", action, "command", res.CommandID, "code", code, logger.KeyAgentError, res.Error)
 			return a, &AgentError{Code: code}
 		}
 		a.data = json.RawMessage(res.Output)
@@ -151,7 +151,7 @@ func (r *Runner) RunInto(ctx context.Context, clusterID, action string, q comman
 		return err
 	}
 	if err := json.Unmarshal(raw, out); err != nil {
-		return fmt.Errorf("解析 Agent 的结果（%s）: %w", action, err)
+		return fmt.Errorf("解析 Station 的结果（%s）: %w", action, err)
 	}
 	return nil
 }

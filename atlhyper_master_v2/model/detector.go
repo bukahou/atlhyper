@@ -39,7 +39,7 @@ var detectorLabels = map[DetectorKey]string{
 	DetectorJobFailed:        "Job 失败",
 	DetectorRolloutStuck:     "发布卡住",
 	DetectorMemoryFilling:    "内存快到上限",
-	DetectorAgentOffline:     "Agent 失联",
+	DetectorAgentOffline:     "Station 失联",
 	DetectorTelemetryGap:     "监控数据断了",
 	DetectorProbeUnreachable: "从外面打不开",
 	DetectorCertExpiring:     "证书快到期",

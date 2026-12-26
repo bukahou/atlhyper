@@ -50,7 +50,7 @@ func withoutContainerLogs(req *model.CreateCommandRequest, res *command.Result) 
 			return withheld("日志柱图解析不了")
 		}
 		if h.ContainerLogs == nil && slices.ContainsFunc(h.Services, func(s logmodel.ServiceEnvCount) bool { return s.Service == "" }) {
-			return withheld("这个集群的 Station 是旧版，分不开容器日志：要升级 Station")
+			return withheld("这个集群的 Station 版本较旧，分不开容器日志：升级之后才能按关键词统计")
 		}
 		return res
 	}

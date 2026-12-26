@@ -242,7 +242,7 @@ func hostRoutes(snap *cluster.ClusterSnapshot, host string, hidden testtools.Lis
 	}
 	out := map[string]any{"routes": routes, "count": len(routes)}
 	if len(snap.Routes) == 0 {
-		out["note"] = "集群快照里没有入口路由（Agent 版本较旧时不上报）"
+		out["note"] = "集群快照里没有入口路由（Station 或 v3 的 Agent 版本较旧时不上报）"
 	}
 	return out
 }

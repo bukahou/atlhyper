@@ -89,12 +89,12 @@ func agentFailureResponse(code string) (int, string) {
 
 // queryFailureMessage 观测查询失败时的说明（状态码与指令通道的读操作共用 handler.AgentFailureStatus）
 var queryFailureMessage = map[string]string{
-	command.CodeNotConfigured: "该集群的 Agent 没有接入 ClickHouse，无法查询",
+	command.CodeNotConfigured: "该集群的 Station 没有接入 ClickHouse，无法查询",
 	command.CodeInvalidParams: "查询条件不合法",
 	command.CodeTimeout:       "查询超时，请缩小时间范围后重试",
 	command.CodeUnavailable:   "暂时连不上数据源，请稍后重试",
-	command.CodeRejected:      "Agent 拒绝执行这次查询",
-	command.CodeForbidden:     "Agent 的服务账号没有这项操作的 K8s 权限",
+	command.CodeRejected:      "Station 拒绝执行这次查询",
+	command.CodeForbidden:     "Station 的服务账号没有这项操作的 K8s 权限",
 	command.CodeNotFound:      "要查的对象不存在",
 	command.CodeFailed:        "查询失败",
 }

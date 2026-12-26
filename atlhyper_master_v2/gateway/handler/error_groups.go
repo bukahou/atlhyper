@@ -178,9 +178,9 @@ func writeErrorGroupsError(w http.ResponseWriter, err error) {
 	case errors.Is(err, model.ErrClusterOffline):
 		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线")
 	case errors.Is(err, context.DeadlineExceeded):
-		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Agent 结果超时")
+		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Station 结果超时")
 	case errors.Is(err, errorgroups.ErrAgentQuery), errors.Is(err, model.ErrEnqueueFailed):
-		WriteViewError(w, http.StatusBadGateway, CodeUpstreamUnavailable, "Agent 查询失败")
+		WriteViewError(w, http.StatusBadGateway, CodeUpstreamUnavailable, "Station 查询失败")
 	default:
 		WriteError(w, http.StatusInternalServerError, "读取错误合并失败")
 	}

@@ -93,7 +93,7 @@ func (s *TelemetryGapSource) Stop() error {
 func (s *TelemetryGapSource) check() {
 	agents, err := s.agents.ListAgents()
 	if err != nil {
-		log.Error("获取 Agent 列表失败，本轮不看监控数据断没断", "err", err)
+		log.Error("获取 Station 列表失败，本轮不看监控数据断没断", "err", err)
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), sourceStoreTimeout)

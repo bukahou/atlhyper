@@ -48,7 +48,7 @@ export const auditZh = {
     loading: "正在取执行结果…",
     missing: "没找到这条指令的记录（可能已超过保留期）",
     failed: "没取到执行结果",
-    clusterAgent: "集群 {cluster} 的 Agent",
+    clusterAgent: "集群 {cluster} 的 Station",
     took: "{status}，用时 {time}",
     planGaps: "方案缺项",
     planGapsNone: "自动执行要的几项都齐",

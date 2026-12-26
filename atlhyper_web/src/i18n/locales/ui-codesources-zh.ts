@@ -63,7 +63,7 @@ export const codeSourcesZh = {
   evidenceStatus: {
     found: "给了",
     absent: "没给",
-    unknown: "不知道（Agent 版本旧、体检还没查完，或镜像还没读）",
+    unknown: "不知道（Station 或 v3 的 Agent 版本较旧、体检还没查完，或镜像还没读）",
     ambiguous: "给了几个不同的",
     not_readable: "读不了",
     no_annotation: "读到了镜像，没有这两个标注",

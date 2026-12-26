@@ -141,7 +141,7 @@ func NewMaster() (*Master, error) {
 	// 0. 校验 Agent 入口配置：认证模式写错时在打开任何资源之前就失败
 	agentEntry, err := resolveAgentEntrySettings(cfg.AgentSDK)
 	if err != nil {
-		return nil, fmt.Errorf("Agent 入口配置无效: %w", err)
+		return nil, fmt.Errorf("Station 入口配置无效: %w", err)
 	}
 	// 运维时区写错同样启动即失败（不静默退回 UTC）
 	opsLocation, err := cfg.Server.Location()
@@ -241,7 +241,7 @@ func NewMaster() (*Master, error) {
 	serviceWorkloads := serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
 	conformanceMemory := conformance.NewReportMemory().WithStore(db.ConformanceReport)
 	if err := conformanceMemory.Restore(context.Background()); err != nil {
-		log.Warn("接入体检的上一次结果没读回来，等 Agent 下一次带", "err", err)
+		log.Warn("接入体检的上一次结果没读回来，等 Station 下一次带", "err", err)
 	}
 	logGaps := loggap.NewGapMemory() // 日志平时最长的空档（日志新鲜度判断流用），只在内存里
 

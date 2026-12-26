@@ -185,7 +185,7 @@ func nodeHistoryFailure(err error) string {
 	case errors.Is(err, model.ErrClusterOffline):
 		return "查节点历史失败：集群离线"
 	case errors.As(err, &agentErr):
-		return "查节点历史失败（Agent 报 " + agentErr.Code + "）"
+		return "查节点历史失败（Station 报 " + agentErr.Code + "）"
 	}
 	return "查节点历史失败"
 }

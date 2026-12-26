@@ -66,7 +66,7 @@ web:
   affinity: {}
 
 # The Station: receives, stores and queries the telemetry of the cluster, reads its resources, carries out operations.
-# The web UI and the AGENT_* variables still call it Agent.
+# The variables that configure it are still named AGENT_*.
 station:
   imageTag: ""
   rbac:

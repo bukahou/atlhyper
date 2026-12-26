@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
 
-// 抑制：集群的 Agent 离线告警在持续时，该集群的其他告警不发；别的集群不受影响
+// 抑制：集群的 Station 离线告警在持续时，该集群的其他告警不发；别的集群不受影响
 func TestClusterOfflineSuppressesOtherAlerts(t *testing.T) {
 	h := newHarness(t)
 	h.addReceiver("值班频道")
@@ -19,7 +19,7 @@ func TestClusterOfflineSuppressesOtherAlerts(t *testing.T) {
 	h.advance(groupWait)
 
 	messages := h.wantSent(2)
-	if !strings.Contains(messages[0].subject, "[prod] 严重 · Agent 离线") || !strings.Contains(messages[1].subject, "[test]") {
+	if !strings.Contains(messages[0].subject, "[prod] 严重 · Station 离线") || !strings.Contains(messages[1].subject, "[test]") {
 		t.Errorf("应只发出 prod 的离线告警与 test 的事件告警: %+v", messages)
 	}
 	h.wantDeliveries("incident:api")
@@ -227,7 +227,7 @@ func TestIncidentAlertsDisabledStopsNotifications(t *testing.T) {
 	h.advance(repeatEvery)
 	h.advance(groupWait)
 	messages := h.wantSent(3)
-	if !strings.Contains(messages[2].subject, "Agent 离线") {
+	if !strings.Contains(messages[2].subject, "Station 离线") {
 		t.Errorf("只有心跳告警继续提醒: %+v", messages[2])
 	}
 	h.wantDeliveries("incident:api", "firing/success")

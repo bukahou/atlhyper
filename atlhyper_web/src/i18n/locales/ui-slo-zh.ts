@@ -132,7 +132,7 @@ export const sloZh = {
     empty: "还没有对外入口可以探测。",
     // 探测结果为什么没有（按后端给的原因代码）
     reasons: {
-      no_otlp_endpoint: "Agent 没配 OTLP 出口（环境变量 OTEL_EXPORTER_OTLP_ENDPOINT）：探测照跑，结果发不到采集器，所以下面没有数据。配上后重启 Agent，几分钟内就有。",
+      no_otlp_endpoint: "Station 没配 OTLP 出口（环境变量 OTEL_EXPORTER_OTLP_ENDPOINT）：探测照跑，结果发不到采集器，所以下面没有数据。配上后重启 Station，几分钟内就有。",
     } as Record<string, string>,
     colEntry: "入口",
     colPath: "打开哪个地址",
@@ -155,7 +155,7 @@ export const sloZh = {
       none: "{window}都打开了",
       unverified: "{window}都有回应，其中 {n} 次回的是 4xx，不知道算不算好（没人填过检查地址，也从来没打开成功过）",
       noAttempts: "{window}没有探测结果",
-      unknown: "{window}有 {n} 次没打开；没取到最近那一次是谁回的（Agent 版本较旧，或这次没查到）",
+      unknown: "{window}有 {n} 次没打开；没取到最近那一次是谁回的（Station 或 v3 的 Agent 版本较旧，或这次没查到）",
       server: "回应头 Server：{server}",
       noServer: "回应里没有 Server 头",
       contentType: "内容类型 {type}",
@@ -165,7 +165,7 @@ export const sloZh = {
         different: "与正常时（{usual}）不同，多半不是应用自己回的",
         unknown: "没有可比的正常回应",
       } satisfies Record<Schemas["ProbeResponder"]["contentTypeMatch"], string> as Record<Schemas["ProbeResponder"]["contentTypeMatch"], string>,
-      noResponder: "这次没记下是谁回的（旧版本的 Agent 探测的）",
+      noResponder: "这次没记下是谁回的（探测它的 Station 或 v3 的 Agent 版本较旧）",
     },
     redirected: "打得开 · 跳转 {code}",
     redirectedHint: "最近一次回的是 {code}（跳转）。这个入口设成 2xx 和 3xx 都算打得开，所以算通过；要只认 2xx，点「改探测」",
@@ -187,7 +187,7 @@ export const sloZh = {
       defaulted: "这个入口还在用默认值",
       updated: "{by} 在 {at} 改过",
       save: "保存",
-      saved: "探测配置已保存，Agent 一分钟内用上",
+      saved: "探测配置已保存，Station 一分钟内用上",
       failed: "保存失败，请检查填写的内容",
       problems: {
         not_absolute: "路径要以 / 开头",

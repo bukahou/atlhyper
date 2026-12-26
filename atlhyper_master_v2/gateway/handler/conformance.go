@@ -128,11 +128,11 @@ func (h *ConformanceHandler) Recheck(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, model.ErrInvalidCommand):
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "服务名不合格")
 	case errors.Is(err, model.ErrClusterOffline):
-		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线：没有可接收指令的 Agent")
+		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线：没有可接收指令的 Station")
 	case errors.Is(err, mq.ErrWaitTimeout), errors.Is(err, mq.ErrNotDelivered), errors.Is(err, context.DeadlineExceeded):
-		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Agent 现查超时，请稍后重试")
+		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Station 现查超时，请稍后重试")
 	case errors.As(err, &agentErr):
-		WriteViewError(w, http.StatusBadGateway, CodeUpstreamUnavailable, "Agent 现查失败")
+		WriteViewError(w, http.StatusBadGateway, CodeUpstreamUnavailable, "Station 现查失败")
 	default:
 		WriteInternalError(w, "立刻重查失败", err)
 	}

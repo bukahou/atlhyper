@@ -69,7 +69,7 @@ func TestOutlook_AgentNodeCutOff(t *testing.T) {
 	got := l.step(1)
 	l.expect(got, fault(node("node-3"), aiops.PlatformDNSOnBadNode, model.PlatformRiskEvidence),
 		fault(node("node-3"), aiops.PlatformAPIBeyondBreak, model.PlatformRiskEvidence), fault(node("node-3"), aiops.PlatformNodeIsolated, high))
-	if want := "node-3 和其他节点之间不通：从它这里（Agent 在这台上）连另外 2 台，节点与上面的 Pod 连着 3 轮一个都不通"; got[2].Detail != want {
+	if want := "node-3 和其他节点之间不通：从它这里（Station 在这台上）连另外 2 台，节点与上面的 Pod 连着 3 轮一个都不通"; got[2].Detail != want {
 		t.Error(got[2].Detail)
 	}
 	if r := l.expectRow(network, model.ToneCrit, model.PlatformNetworkIsolated); r.Subject != node("node-3") {

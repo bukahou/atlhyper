@@ -120,7 +120,7 @@ func describeCoGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncident
 		fmt.Fprintf(&b, "- %s：对象 %s，检测目标 %s，%s 开立\n", row.ID, aiops.DescribeEntity(row.Subject), target, stamp(row.CreatedAt))
 	}
 	if inc.Source == database.IncidentSourceDetector && model.DetectorKey(inc.DetectorKey) == model.DetectorProbeUnreachable {
-		b.WriteString("这些探测都是从集群里的 Agent 发出、经公网访问各域名的：几个域名同时打不开，多半是它们共用的一段（集群的出口网络、DNS、入口网关或隧道、证书等）出了问题，而不是各个服务各自坏了。\n")
+		b.WriteString("这些探测都是从集群里的 Station 发出、经公网访问各域名的：几个域名同时打不开，多半是它们共用的一段（集群的出口网络、DNS、入口网关或隧道、证书等）出了问题，而不是各个服务各自坏了。\n")
 	}
 	if inc.ID == inc.CoGroupID {
 		b.WriteString("这一起是代表：这一组只调查这一次，请找这几个对象共同的原因（入口路径上的共用组件见「从外面到这个入口经过的组件」一节），不要只看这一个对象。")

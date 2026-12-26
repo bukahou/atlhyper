@@ -41,10 +41,10 @@ func expectOf(p *model.ActionPlan, snap *cluster.ClusterSnapshot) *command.Targe
 // agentFailure Agent 回报执行失败；code 是它给的失败类别（旧版 Agent 不带为空串）
 type agentFailure struct{ code, msg string }
 
-func (e *agentFailure) Error() string { return "Agent 执行失败: " + e.msg }
+func (e *agentFailure) Error() string { return "Station 执行失败: " + e.msg }
 
 // errWriteUnverified Agent 说写没写上分不清（command.CodeWriteUnverified）：与等不到结果一样按结果未知处理
-var errWriteUnverified = errors.New("Agent 没法确认写没写上")
+var errWriteUnverified = errors.New("Station 没法确认写没写上")
 
 // failedResult 把失败的执行结果变成错误（成功时为 nil）
 func failedResult(res *command.Result) error {

@@ -95,8 +95,8 @@ describe("detectorHow", () => {
     );
   });
 
-  it("Agent 失联不足一分钟时写秒", () => {
-    expect(detectorHow({ key: "agent_offline", enabled: true, opens: "alert", params: { offlineSeconds: 45 } }, uiZh.notify)).toBe("Agent 超过 45 秒没有上报心跳：Agent 停了，或它所在的那台节点和主控之间不通");
+  it("Station 失联不足一分钟时写秒", () => {
+    expect(detectorHow({ key: "agent_offline", enabled: true, opens: "alert", params: { offlineSeconds: 45 } }, uiZh.notify)).toBe("Station 超过 45 秒没有上报心跳：Station 停了，或它所在的那台节点和主控之间不通");
   });
 
   it("监控数据断了：断多久才说、连着来多久才算恢复", () => {
@@ -120,7 +120,7 @@ describe("detectorHow", () => {
       params: { platformIntervalSeconds: 30, platformBadRounds: 3, platformSlowMs: 1000, diskWriteHighMs: 100, diskWriteHighSeconds: 120, diskWriteCriticalMs: 1000, diskWriteCriticalSeconds: 60 },
     };
     const zh = detectorHow(d, uiZh.notify);
-    expect(zh).toContain("Agent 每 30 秒从自己那台往外看一遍");
+    expect(zh).toContain("Station 每 30 秒从自己那台往外看一遍");
     expect(zh).toContain("连着 3 轮不答或慢过 1 秒");
     expect(zh).toContain("平时快的盘过 100 毫秒、满 2 分钟，所有的盘过 1 秒、满 1 分钟");
     expect(detectorHow(d, uiJa.notify)).toContain("100 ミリ秒 を超えて 2 分");

@@ -239,7 +239,7 @@ func (s *PlanService) settleRollback(id, cmdID string, err error) {
 	case s.ctx.Err() != nil:
 		log.Info("停机打断了改回去，重启后接着处理", "plan", id)
 	case errors.Is(err, errWriteUnverified), errors.Is(err, mq.ErrWaitTimeout):
-		log.Warn("改回去的指令结果没回来或 Agent 没法确认写没写上，留在改回去中，下一轮按现值与指令号核对", "plan", id, "err", err)
+		log.Warn("改回去的指令结果没回来或 Station 没法确认写没写上，留在改回去中，下一轮按现值与指令号核对", "plan", id, "err", err)
 	default:
 		log.Warn("改回去失败", "plan", id, "err", err)
 		code, stepCmd := errPlanCode(err), cmdID

@@ -41,7 +41,7 @@ func (m *Memory) Restore(ctx context.Context) error {
 	for _, row := range rows {
 		report := &apm.ConformanceReport{}
 		if err := json.Unmarshal([]byte(row.ReportJSON), report); err != nil || !report.Full {
-			log.Warn("存着的接入体检结果读不出来，等 Agent 下一次带", "cluster", row.ClusterID, "err", err)
+			log.Warn("存着的接入体检结果读不出来，等 Station 下一次带", "cluster", row.ClusterID, "err", err)
 			continue
 		}
 		report.CheckedAt = row.CheckedAt
@@ -65,7 +65,7 @@ func (m *Memory) save(clusterID string, report *apm.ConformanceReport) {
 			err = m.store.Save(ctx, &database.ConformanceReport{ClusterID: clusterID, CheckedAt: report.CheckedAt, ReportJSON: string(b)})
 		}
 		if err != nil {
-			log.Warn("接入体检的结果没存下来，主控重启后要等 Agent 下一次带", "cluster", clusterID, "err", err)
+			log.Warn("接入体检的结果没存下来，主控重启后要等 Station 下一次带", "cluster", clusterID, "err", err)
 		}
 	})
 }

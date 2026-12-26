@@ -62,7 +62,7 @@ export const maintenanceEn: typeof maintenanceZh = {
       { when: "New problems during the window", what: "They are recorded as planned downtime; choose Planned on the Incidents page to see them. No notifications, no automatic investigation, not in the incident statistics." },
       { when: "Problems from before the window", what: "Not affected. Notifications go out as usual." },
       { when: "Still down when the window ends", what: "It becomes a normal incident, with a notification right away and investigation as usual." },
-      { when: "“Agent offline” and Kubernetes event notifications", what: "These wait during the window too. If the problem is still there when it ends, they go out." },
+      { when: "“Station offline” and Kubernetes event notifications", what: "These wait during the window too. If the problem is still there when it ends, they go out." },
     ],
   },
   add: "New maintenance window",

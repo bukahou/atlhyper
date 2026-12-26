@@ -39,7 +39,7 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 			}
 			return kindRef(p.Kind, p.Namespace, p.Name)
 		},
-		Description: "经集群里的 AtlHyper Agent 读取 Kubernetes 的实时数据（只读）：资源对象与最近的事件。" +
+		Description: "经集群里的 AtlHyper Station 读取 Kubernetes 的实时数据（只读）：资源对象与最近的事件。" +
 			"排查具体资源的当前状态时用；同一回复里可以并行调用多次。" +
 			"看 Pod 的状态、重启次数、上次被终止的原因与退出码、资源上下限，用 describe（给整理好的要点）；要原始对象时才用 get。" +
 			"一个工作负载为什么老重启、起不来，对 Deployment / StatefulSet / DaemonSet 用一次 describe 就够，不用逐个 Pod 查：" +
@@ -216,7 +216,7 @@ func agentFailure(result *command.Result) error {
 	case command.CodeInvalidParams:
 		return fmt.Errorf("%w：%s", toolkit.ErrInvalidParams, result.Error)
 	case command.CodeTimeout:
-		return fmt.Errorf("Agent 执行超时: %s: %w", result.Error, context.DeadlineExceeded)
+		return fmt.Errorf("Station 执行超时: %s: %w", result.Error, context.DeadlineExceeded)
 	}
 	return fmt.Errorf("执行失败: %s", result.Error)
 }
@@ -254,7 +254,7 @@ func narrowForAI(req *model.CreateCommandRequest, out string) (string, command.N
 		return out, n, nil
 	}
 	if err != nil {
-		return "", command.Narrowing{}, fmt.Errorf("按名单收窄 Agent 的结果失败: %w", err)
+		return "", command.Narrowing{}, fmt.Errorf("按名单收窄 Station 的结果失败: %w", err)
 	}
 	return string(b), n, nil
 }

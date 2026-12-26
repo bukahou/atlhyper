@@ -79,7 +79,9 @@ export const GLOSSARY: GlossaryTerm[] = [
 
   // ── 检测与通知 ──
   { zh: "告警条件", en: "alert condition", also: ["condition"], strict: true },
-  { zh: "Agent 失联", en: "Agent offline", avoid: ["agent lost"], strict: true },
+  { zh: "Station", en: "Station", note: "每个集群一个：接收并存放遥测、读 K8s、执行操作、向主控上报。v3 里叫 Agent，说旧版的写「Station 或 v3 的 Agent」" },
+  { zh: "Agent", en: "Agent", note: "每台节点一个，只采本机数据；⛔ 不拿来说上报、执行操作的那个（守着：agent-wording.test.ts）" },
+  { zh: "Station 失联", en: "Station offline", avoid: ["station lost", "agent lost", "agent offline"], strict: true },
   { zh: "自带检测", en: "built-in detector", also: ["detector"], strict: true },
   { zh: "平时（的范围）", en: "usual (range)", avoid: ["baseline"], note: "界面上不说 baseline" },
   { zh: "外部探测", en: "external probe", also: ["probe"], strict: true },
@@ -139,7 +141,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   { zh: "总览", en: "overview" },
   { zh: "登录", en: "sign in", avoid: ["log in", "login", "log out", "logout"], note: "名词 sign-in，退出 sign out" },
   { zh: "访客 / 成员 / 查看者 / 运维 / 管理员", en: "guest / member / viewer / operator / admin" },
-  { zh: "权限", en: "access / permission", note: "人能看什么写 access；Agent 在 K8s 里的权限写 permission" },
+  { zh: "权限", en: "access / permission", note: "人能看什么写 access；Station 在 K8s 里的权限写 permission" },
   { zh: "令牌", en: "token" },
   { zh: "签发 / 轮换 / 吊销（令牌）", en: "issue / rotate / revoke" },
   { zh: "登记（集群、代码来源）", en: "register" },
@@ -148,5 +150,5 @@ export const GLOSSARY: GlossaryTerm[] = [
   { zh: "审计", en: "audit log" },
 ];
 
-/** 英文文案里的固定写法：Pod、Agent、Master 是专名，大写；美式拼写 */
-export const SPELLING_AVOID = ["cancelled", "colour", "behaviour", "recognised", "analyse", "pod", "pods", "agent", "master", "please", "e.g", "via the", "(s)"];
+/** 英文文案里的固定写法：Pod、Station、Agent、Master 是专名，大写；美式拼写 */
+export const SPELLING_AVOID = ["cancelled", "colour", "behaviour", "recognised", "analyse", "pod", "pods", "station", "agent", "master", "please", "e.g", "via the", "(s)"];

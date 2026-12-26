@@ -78,7 +78,7 @@ func TestRowText(t *testing.T) {
 		{row(model.PlatformDiskSlow, map[string]any{"node": "node-1", "device": "sda", "measure": "flush", "ms": 7798.0}), "node-1 的 sda 刷写平均要 7.8 秒"},
 		{row(model.PlatformDiskOK, map[string]any{"node": "node-1", "device": "sda", "measure": "write", "ms": 0.43}), "最慢的是 node-1 的 sda，写入平均 0.4 毫秒"},
 		{row(model.PlatformEtcdFailed, map[string]any{"node": ""}), "控制面 上的 API server 说 etcd 没答"},
-		{row(model.PlatformDNSNeverAnswered, map[string]any{"since": "2026-01-01T00:00:00Z"}), "从 01-01 09:00 Agent 启动起，DNS 一次都没答过"},
+		{row(model.PlatformDNSNeverAnswered, map[string]any{"since": "2026-01-01T00:00:00Z"}), "从 01-01 09:00 Station 启动起，DNS 一次都没答过"},
 	} {
 		if got := RowText(c.row, jst); got != c.want {
 			t.Errorf("得到「%s」，应为「%s」", got, c.want)

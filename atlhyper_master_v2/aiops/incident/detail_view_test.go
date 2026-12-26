@@ -158,7 +158,7 @@ func TestBuildTimelineView(t *testing.T) {
 		entry(20*time.Minute, aiops.TimelineRecurrence, "复发 (风险 60)"),
 		entry(25*time.Minute, aiops.TimelineRootCauseIdentified, "旧版本写下的记录"),
 		entry(30*time.Minute, aiops.TimelineStateChange, "事件已关闭: 恢复观察期满"),
-		entry(31*time.Minute, aiops.TimelineStateChange, "事件已关闭: 主体长时间没有数据（对象已删除或 Agent 断连）"),
+		entry(31*time.Minute, aiops.TimelineStateChange, "事件已关闭: 主体长时间没有数据（对象已删除或 Station 断连）"),
 	}
 	view := BuildTimelineView(timeline)
 	kinds := []string{aiops.TimelineItemCreated, aiops.TimelineItemSeverityRaised, aiops.TimelineItemEscalated,

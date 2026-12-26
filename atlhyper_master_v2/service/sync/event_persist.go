@@ -260,7 +260,7 @@ func (s *EventPersistService) cleanup() {
 	// 获取所有 Agent
 	agents, err := s.store.ListAgents()
 	if err != nil {
-		log.Error("获取 Agent 列表失败", "err", err)
+		log.Error("获取 Station 列表失败", "err", err)
 		return
 	}
 

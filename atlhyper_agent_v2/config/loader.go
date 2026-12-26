@@ -49,7 +49,7 @@ func LoadConfig() {
 		kube = "in-cluster"
 	}
 	// 令牌是凭证：日志只说明有没有配置，不打印内容
-	log.Printf("[config] Agent 配置加载完成: ClusterID=%s, MasterURL=%s, MasterToken=%s, Kube=%s, CH=%s/%s",
+	log.Printf("[config] Station 配置加载完成: ClusterID=%s, MasterURL=%s, MasterToken=%s, Kube=%s, CH=%s/%s",
 		cfg.Agent.ClusterID, cfg.Master.URL, describeSecretPresence(cfg.Master.Token), kube,
 		RedactedEndpoint(cfg.ClickHouse.Endpoint), cfg.ClickHouse.Database)
 }

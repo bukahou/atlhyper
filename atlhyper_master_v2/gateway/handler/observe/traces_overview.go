@@ -77,7 +77,7 @@ func (h *ObserveHandler) TracesOverview(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		if err := json.Unmarshal(raw, &services); err != nil {
-			handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的服务统计解析不了")
+			handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Station 返回的服务统计解析不了")
 			return
 		}
 		if topoErr != nil {

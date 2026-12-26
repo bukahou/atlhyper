@@ -19,7 +19,7 @@ import (
 const pageCacheTTL = 30 * time.Second
 
 // ErrAgentQuery Agent 执行了查询但失败（原因只进日志，⛔ 不往外传：原文里可能有 SQL 片段）
-var ErrAgentQuery = errors.New("Agent 查询失败")
+var ErrAgentQuery = errors.New("Station 查询失败")
 
 // ErrInvalidQuery 查询条件不合格（指令参数校验没过）
 var ErrInvalidQuery = errors.New("查询条件不合格")

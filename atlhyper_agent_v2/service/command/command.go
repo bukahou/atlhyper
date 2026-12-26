@@ -123,7 +123,7 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 	// 没带集群的指令照常执行（早于本字段的 Master 不填它）
 	if cmd.ClusterID != "" && cmd.ClusterID != s.clusterID {
 		result.Success = false
-		result.Error = fmt.Sprintf("指令属于集群 %q，本 Agent 属于集群 %q，集群不符，未执行", cmd.ClusterID, s.clusterID)
+		result.Error = fmt.Sprintf("指令属于集群 %q，本 Station 属于集群 %q，集群不符，未执行", cmd.ClusterID, s.clusterID)
 		result.Code = command.CodeRejected
 		result.ExecTime = time.Since(start)
 		return result

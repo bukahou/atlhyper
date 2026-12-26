@@ -260,7 +260,7 @@ func classifyFailure(err error) (code, message string) {
 	case errors.Is(err, context.DeadlineExceeded):
 		return CodeTimeout, "工具执行超时，请缩小查询范围后重试"
 	case errors.Is(err, model.ErrClusterOffline):
-		return CodeUnavailable, "集群不在线：没有可接收指令的 Agent"
+		return CodeUnavailable, "集群不在线：没有可接收指令的 Station"
 	}
 	return CodeFailed, truncate.Runes(err.Error(), maxErrorRunes, "…")
 }

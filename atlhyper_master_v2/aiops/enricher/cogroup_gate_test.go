@@ -115,7 +115,7 @@ func TestDescribeCoGroup(t *testing.T) {
 	at := time.Date(2026, 12, 7, 13, 10, 14, 0, time.UTC)
 	rows := []*database.AIOpsIncident{probeIncident("inc-a", "a.example.com", at), probeIncident("inc-b", "b.example.com", at), probeIncident("inc-c", "c.example.com", at.Add(40*time.Second))}
 	got := describeCoGroup(rows[0], rows, "")
-	for _, want := range []string{"3 起", "从外面打不开", "a.example.com", "b.example.com", "c.example.com", "集群里的 Agent", "共同的原因", "这一起是代表"} {
+	for _, want := range []string{"3 起", "从外面打不开", "a.example.com", "b.example.com", "c.example.com", "集群里的 Station", "共同的原因", "这一起是代表"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺「%s」：\n%s", want, got)
 		}

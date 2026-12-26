@@ -138,7 +138,7 @@ func writeProbeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, model.ErrClusterOffline):
 		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线")
 	case errors.Is(err, context.DeadlineExceeded):
-		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Agent 结果超时")
+		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Station 结果超时")
 	case errors.As(err, &agentErr):
 		switch agentErr.Code {
 		case command.CodeTimeout:

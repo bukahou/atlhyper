@@ -258,7 +258,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		return fmt.Errorf("健康检查服务: %w", err)
 	}
 
-	log.Info("Agent 启动成功", "healthAddr", healthAddr)
+	log.Info("Station 启动成功", "healthAddr", healthAddr)
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)

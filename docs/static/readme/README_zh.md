@@ -16,7 +16,7 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 - **Station** — 每个集群一个。接收并存放这个集群的链路、日志和指标，读 Kubernetes，执行指令。由它去连主控，所以集群不用开放入站端口。
 - **Agent** — 每台节点一个。把只有那台节点自己知道的数据发给 Station：CPU、内存、磁盘、网络，打开之后还有容器打印的日志。
 
-网页上和变量名里（`AGENT_*`），Station 仍然叫 Agent。
+配置 Station 的变量仍然叫 `AGENT_*`。
 
 ---
 

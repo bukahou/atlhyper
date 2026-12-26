@@ -85,7 +85,7 @@ func (s *HeartbeatSource) Stop() error {
 func (s *HeartbeatSource) check() {
 	agents, err := s.agents.ListAgents()
 	if err != nil {
-		log.Error("获取 Agent 列表失败，本轮跳过", "err", err)
+		log.Error("获取 Station 列表失败，本轮跳过", "err", err)
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), sourceStoreTimeout)

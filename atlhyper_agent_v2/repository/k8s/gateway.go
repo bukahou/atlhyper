@@ -49,7 +49,7 @@ func (g *gatewayLister) list(ctx context.Context, cfg *rest.Config) ([]cluster.G
 			g.mu.Lock()
 			if now := time.Now(); now.Sub(g.lastWarn) >= gatewayWarnEvery {
 				g.lastWarn = now
-				gatewayLog.Info("没有读 Gateway 的权限，资源页的 Gateway 一类标为没采到（要列出时给 Agent 加 gateway.networking.k8s.io gateways 的 get / list）")
+				gatewayLog.Info("没有读 Gateway 的权限，资源页的 Gateway 一类标为没采到（要列出时给 Station 加 gateway.networking.k8s.io gateways 的 get / list）")
 			}
 			g.mu.Unlock()
 			return []cluster.Gateway{}, false, nil

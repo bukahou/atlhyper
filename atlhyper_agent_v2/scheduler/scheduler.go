@@ -204,7 +204,7 @@ func durationOr(configured, fallback time.Duration) time.Duration {
 // 后者等网络恢复即可。文案里直接点明，排查时不必去读错误详情。
 func masterFailureMessage(action string, err error) string {
 	if errors.Is(err, gateway.ErrMasterRejectedIdentity) {
-		return action + "：Master 拒绝了本 Agent 的身份（认证问题，不是网络故障）"
+		return action + "：Master 拒绝了本 Station 的身份（认证问题，不是网络故障）"
 	}
 	return action
 }

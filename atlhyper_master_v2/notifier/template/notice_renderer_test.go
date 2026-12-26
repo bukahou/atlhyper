@@ -107,7 +107,7 @@ func TestNoticeSentenceNamesPlanChange(t *testing.T) {
 		t.Errorf("没有回执: %s", got)
 	}
 	n.Kind, n.Details[alert.NoticeDetailPlanExecution] = aiops.ActivityPlanRolledBack, model.PlanExecConfirmed
-	if got := NoticeSentence(zh, n); !strings.Contains(got, "已改回原值；改回去的指令：Agent 回报执行成功") {
+	if got := NoticeSentence(zh, n); !strings.Contains(got, "已改回原值；改回去的指令：Station 回报执行成功") {
 		t.Errorf("已改回: %s", got)
 	}
 }

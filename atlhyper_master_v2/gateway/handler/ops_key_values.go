@@ -69,7 +69,7 @@ func (h *OpsHandler) readKeyValues(w http.ResponseWriter, r *http.Request, actio
 
 	values, err := decodeKeyValues(result.Output)
 	if err != nil {
-		WriteInternalError(w, "Agent 返回的内容无法解析", err)
+		WriteInternalError(w, "Station 返回的内容无法解析", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, opsReadResponse[map[string]string]{Message: "获取成功", Data: values})
