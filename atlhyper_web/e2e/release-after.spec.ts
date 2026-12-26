@@ -4,7 +4,8 @@ import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { after, changesData, checkoutRelease, releaseRow, releaseRows, single } from "./data/changes";
 import { calmBrief } from "./data/insights";
-import { cartRelease, healthOf, services, servicesData } from "./data/services";
+import { cartRelease, checkoutReleases, healthOf, services, servicesData } from "./data/services";
+import { ago, MINUTE } from "./data/time";
 import { OtherVersion } from "./support/routes";
 import { expect, test } from "./support/test";
 
@@ -34,16 +35,17 @@ test("总览与变更页：每条发布下面写几个服务、之后有没有�
   const recovered = releaseRow(180, ["ledger", "audit"], "0000001", "0000002", after(1, "recovered", { kind: "slower", names: ["ledger"] }));
   const old = releaseRow(300, ["mail", "sms"], "0000003", "0000004"); // 以前的发布没有这一份
   const already = releaseRow(240, ["search", "index"], "0000005", "0000006", after(1, "already_worse", { kind: "slower", names: ["search"] })); // 发布前就慢着：不是黄的
-  const rows = [...releaseRows, single(checkoutRelease), recovered, already, old];
+  const failed = releaseRow(210, ["cart", "catalog"], "0000007", "0000008", { tone: "ok", services: 4, parts: [{ state: "blip", kind: "errors", count: 1, names: ["cart"], more: 0, minutes: 0, failed: 12 }, { state: "blip", kind: "slower", count: 2, names: [], more: 0, minutes: 0, failed: 0 }, { state: "fine", kind: "", count: 1, names: [], more: 0, minutes: 0, failed: 0 }] }); // 换版时出过错：不是黄的
+  const rows = [...releaseRows, single(checkoutRelease), recovered, already, failed, old];
   backend.on("GET /api/v2/overview/brief", calmBrief);
   backend.on("GET /api/v2/changes", { ...list, rows });
   const said = (i: number) => releaseAfterText(rows[i].after, t.ui.releaseAfter, t.ui.join);
-  expect([0, 1, 2, 3, 4, 5].map(said)).toEqual(["3 个服务 · 刚发布 6 分钟，还在看", "12 个服务 · cart、search 变慢了", "之后没有变差", "变慢过，已经好了", "发布前就在变慢，之后没有更慢", ""]);
+  expect([0, 1, 2, 3, 4, 5, 6].map(said)).toEqual(["3 个服务 · 刚发布 6 分钟，还在看", "12 个服务 · cart、search 变慢了", "之后没有变差", "变慢过，已经好了", "发布前就在变慢，之后没有更慢", "4 个服务 · cart 换版时出过错（失败 12 个请求），2 个换版时慢了一下，之后没有变差", ""]);
   for (const path of [paths.home(), paths.changes()]) {
     await app.open(path);
     const lines = p.locator(".chg");
-    for (const i of [0, 1, 2, 3, 4]) await expect(lines.nth(i).locator(".chg-after"), `${path} 第 ${i + 1} 条`).toHaveText(said(i));
-    await expect(lines.nth(5).locator(".chg-after")).toHaveCount(0);
+    for (const i of [0, 1, 2, 3, 4, 5]) await expect(lines.nth(i).locator(".chg-after"), `${path} 第 ${i + 1} 条`).toHaveText(said(i));
+    await expect(lines.nth(6).locator(".chg-after")).toHaveCount(0);
     await expect(p.locator(".chg-after.warn")).toHaveCount(1);
     for (const width of [1440, 390]) {
       await p.setViewportSize({ width, height: 900 });
@@ -83,4 +85,21 @@ test("发布卡片：查过发布前最后几分钟的多一行，看得出是�
   await app.open(paths.service("shop", "checkout"));
   const row = p.locator(".tr", { hasText: fill(r.lately, { m: 5 }) });
   await expect(row).toContainText("276 毫秒");
+});
+
+test("发布卡片：只在换版那几分钟出过错的写失败了几个，多一行换完之后的数，不是红的；手机上看得全", async ({ page: p, app, backend, t }) => {
+  const r = t.ui.services.detail.releases;
+  const one = checkoutReleases.releases[0];
+  const metrics = [{ metric: "errorPct" as const, after: 2, high: 0.9, worse: false, already: false, blip: true, byChance: false }, { metric: "p99Ms" as const, after: 410, high: 520, worse: false, already: false, blip: false, byChance: false }];
+  const compare = { ...one.compare!, settled: { ...one.compare!.after!, from: ago(48 * MINUTE), requests: 520, errorPct: 0 }, switching: { minutes: 4, requests: 80, failed: 12 }, verdict: { status: "blip" as const, metrics } };
+  backend.on("GET /api/v2/observe/services/{namespace}/{name}/releases", { ...checkoutReleases, releases: [{ ...one, compare }] });
+  await app.open(paths.service("shop", "checkout"));
+  await expect(p.locator(".tr", { hasText: fill(r.settled, { m: 26 }) })).toContainText("520");
+  const said = p.getByText("换版那 4 分钟出过错：80 个请求失败了 12 个。换完之后没有变差。");
+  await expect(said).toBeVisible();
+  await expect(said).not.toHaveClass(/hot/);
+  await p.setViewportSize({ width: 390, height: 900 });
+  await app.settled();
+  const box = (await said.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
 });

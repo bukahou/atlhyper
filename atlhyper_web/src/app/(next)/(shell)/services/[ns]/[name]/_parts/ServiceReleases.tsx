@@ -88,7 +88,7 @@ function ReleaseDetail({ release, limits, now }: { release: ServiceRelease; limi
   const r = t.ui.services.detail.releases;
   const units = t.ui.services.units;
   const cmp = release.compare;
-  const verdict = releaseVerdictText(cmp?.verdict, limits, r, units);
+  const verdict = releaseVerdictText(cmp, limits, r, units);
   const cell = (w: NonNullable<NonNullable<ServiceRelease["compare"]>["before"]>, pick: "requests" | "errorPct" | "p95Ms" | "p99Ms") => {
     if (w.requests === 0) return pick === "requests" ? "0" : "—";
     if (pick === "requests") return String(w.requests);
@@ -112,6 +112,8 @@ function ReleaseDetail({ release, limits, now }: { release: ServiceRelease; limi
             // 前后有一边高过平时时后端才给：看是不是发布前就那样
             ...(cmp.lately ? [{ key: "lately", when: fill(r.lately, { m: minutesOf(cmp.lately) }), w: cmp.lately }] : []),
             { key: "after", when: fill(r.after, { m: minutesOf(cmp.after) }), w: cmp.after },
+            // 整个发布后看着变差时后端才给：看是换版那几分钟的事还是新版的事
+            ...(cmp.settled ? [{ key: "settled", when: fill(r.settled, { m: minutesOf(cmp.settled) }), w: cmp.settled }] : []),
           ].map(({ key, when, w }) => ({ key, cells: { when, ...Object.fromEntries(METRICS.map((k) => [k, <span key={k} className="mono">{cell(w, k)}</span>])) } }))}
         />
       )}
