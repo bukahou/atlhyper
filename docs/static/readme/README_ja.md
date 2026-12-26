@@ -351,7 +351,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 70m と 128 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。
 
-実際の使用量は、アプリケーションが送るデータの量で決まります。4 ノード、約 180 Pod のクラスターで、アプリケーションがまだデータを送っていないとき、各プログラムのメモリは Master 38 MiB、Web UI 48 MiB、Station 306 MiB（`station` 30、`collector` 107、`clickhouse` 169）、Agent は 1 つにつき 42 MiB でした。`kubectl top` はファイルのキャッシュも数えるので、これより大きく表示されます。アプリケーションのデータがある場合は計測していません。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
+実際の使用量は、アプリケーションが送るデータの量で決まります。4 ノード、約 180 Pod のクラスターで、インストールして間もなく、アプリケーションがまだデータを送っていないとき、各プログラムのメモリは Master 38 MiB、Web UI 48 MiB、Station 306 MiB（`station` 30、`collector` 107、`clickhouse` 169）、Agent は 1 つにつき 42 MiB でした。`kubectl top` はファイルのキャッシュも数えるので、これより大きく表示されます。アプリケーションのデータがある場合は計測していません。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
 
 クラスターの規模ごとの `station` コンテナと Master のメモリ：
 

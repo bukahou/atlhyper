@@ -350,7 +350,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。
 
-实际用多少要看应用发多少数据。在一个 4 台节点、约 180 个 Pod 的集群上，还没有应用发数据时，各程序占的内存是：主控 38 MiB、网页 48 MiB、Station 306 MiB（`station` 30、`collector` 107、`clickhouse` 169）、每个 Agent 42 MiB。`kubectl top` 显示的会更多，因为它把缓存的文件也算了进去。有应用数据时用多少还没有量过。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
+实际用多少要看应用发多少数据。在一个 4 台节点、约 180 个 Pod 的集群上，刚装好、还没有应用发数据时，各程序占的内存是：主控 38 MiB、网页 48 MiB、Station 306 MiB（`station` 30、`collector` 107、`clickhouse` 169）、每个 Agent 42 MiB。`kubectl top` 显示的会更多，因为它把缓存的文件也算了进去。有应用数据时用多少还没有量过。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
 
 多大的集群给 `station` 容器与主控多少内存：
 

@@ -351,7 +351,7 @@ The list replaces the previous one. `--set agent.containerLogs.namespaces=null` 
 
 The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB.
 
-How much is really used depends on what your applications send. On a cluster with 4 nodes and about 180 Pods, before any application sent data, the programs held this much memory: Master 38 MiB, web UI 48 MiB, Station 306 MiB (`station` 30, `collector` 107, `clickhouse` 169) and each Agent 42 MiB. `kubectl top` shows more, because it also counts cached files. With data from applications it has not been measured. With thousands of spans per second raise `station.clickhouse.resources` and `station.collector.resources`.
+How much is really used depends on what your applications send. On a cluster with 4 nodes and about 180 Pods, shortly after the installation and before any application sent data, the programs held this much memory: Master 38 MiB, web UI 48 MiB, Station 306 MiB (`station` 30, `collector` 107, `clickhouse` 169) and each Agent 42 MiB. `kubectl top` shows more, because it also counts cached files. With data from applications it has not been measured. With thousands of spans per second raise `station.clickhouse.resources` and `station.collector.resources`.
 
 Memory of the `station` container and the Master by cluster size:
 
