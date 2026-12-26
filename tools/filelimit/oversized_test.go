@@ -24,7 +24,7 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/ai/llm/ollama/client.go":                350,
 	"atlhyper_master_v2/ai/llm/openai/client.go":                446,
 	"atlhyper_master_v2/ai/toolkit/toolkit.go":                  394,
-	"atlhyper_master_v2/ai/tools/incidents.go":                  416,
+	"atlhyper_master_v2/ai/tools/incidents.go":                  377,
 	"atlhyper_master_v2/ai/tools/refs.go":                       361,
 	"atlhyper_master_v2/ai/tools/workload_describe.go":          490,
 	"atlhyper_master_v2/ai/tools/workload_lookup.go":            347,
