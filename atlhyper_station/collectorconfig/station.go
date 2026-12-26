@@ -13,7 +13,7 @@ const (
 	processorMemoryLogs      = "memory_limiter/logs"
 	processorPodInfo         = "k8sattributes"
 	processorResource        = "resource"
-	processorUntyped         = "filter/untyped_metrics"
+	processorUnwritable      = "filter/unwritable"
 	processorKubelet         = "filter/kubeletstats"
 	processorHealthSpans     = "filter/traces-health"
 	processorRestoreInstance = "transform/restore_instance"
@@ -45,7 +45,7 @@ func (p StationParams) layout() config {
 			processorPodInfo:         attachPodInfo(),
 			processorResource:        stampResource(p.ClusterName),
 			processorHealthSpans:     dropHealthSpans(),
-			processorUntyped:         dropUntypedMetrics(),
+			processorUnwritable:      dropUnwritable(p.ClickHouse.Retention),
 			processorRestoreInstance: restoreInstance(),
 		},
 		Exporters: components{
@@ -58,12 +58,12 @@ func (p StationParams) layout() config {
 			Pipelines: map[string]pipeline{
 				"traces": {
 					Receivers:  []string{receiverOTLP},
-					Processors: []string{processorMemory, processorPodInfo, processorResource, processorHealthSpans},
+					Processors: []string{processorMemory, processorUnwritable, processorPodInfo, processorResource, processorHealthSpans},
 					Exporters:  []string{exporterClickHouse},
 				},
 				"logs": {
 					Receivers:  []string{receiverOTLP},
-					Processors: []string{processorMemory, processorPodInfo, processorResource},
+					Processors: []string{processorMemory, processorUnwritable, processorPodInfo, processorResource},
 					Exporters:  []string{exporterClickHouse},
 				},
 			},
@@ -83,7 +83,7 @@ func (p StationParams) layout() config {
 // 应用推来的按连接对上 Pod；抓来的没有连接、也不带 Pod 名，对不上就原样通过
 func addMetrics(c *config, opts ScrapeParams) {
 	receivers := []string{receiverOTLP}
-	processors := []string{processorMemory, processorUntyped, processorPodInfo, processorKubeletAsIs, processorRestoreInstance}
+	processors := []string{processorMemory, processorUnwritable, processorPodInfo, processorKubeletAsIs, processorRestoreInstance}
 	var jobs []scrapeJob
 	if opts.CiliumEnvoy {
 		jobs = append(jobs, ciliumEnvoyJob())

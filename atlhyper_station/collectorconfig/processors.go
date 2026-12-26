@@ -1,6 +1,9 @@
 package collectorconfig
 
-import "strings"
+import (
+	"strings"
+	"time"
+)
 
 type memoryLimiter struct {
 	CheckInterval string `json:"check_interval"`
@@ -103,9 +106,29 @@ type metricFilter struct {
 	Conditions []string `json:"metric_conditions"`
 }
 
-// dropUntypedMetrics 没有类型的指标不要：里面没有数，而写库的那一步遇到一个就把整批退回来
-func dropUntypedMetrics() metricFilter {
-	return metricFilter{ErrorMode: ignoreErrors, Conditions: []string{`metric.type == METRIC_DATA_TYPE_NONE`}}
+// unwritableFilter 几种信号各自对得上任何一条的就丢掉
+type unwritableFilter struct {
+	ErrorMode string   `json:"error_mode"`
+	Traces    []string `json:"trace_conditions"`
+	Metrics   []string `json:"metric_conditions"`
+	Logs      []string `json:"log_conditions"`
+}
+
+// oldestStorable 保留期再长，早于这么久的也不收
+const oldestStorable = 90 * 24 * time.Hour
+
+// dropUnwritable 会让整批写不进去的先滤掉，别的照写：
+//   - 没有类型的指标：里面没有数，写库的那一步遇到一个就把整批退回来。
+//   - 早于保留期的：表按天分区，一次写入跨 100 天以上 ClickHouse 整批拒绝（应用补发很久以前的数据时会这样）；收下了也马上会被删掉。
+//     没写时刻的日志留着，库里用的是收到它的时刻。
+func dropUnwritable(retention time.Duration) unwritableFilter {
+	expired := ` < Now() - Duration("` + shortDuration(min(retention, oldestStorable)) + `")`
+	return unwritableFilter{
+		ErrorMode: ignoreErrors,
+		Traces:    []string{`span.start_time` + expired},
+		Metrics:   []string{`metric.type == METRIC_DATA_TYPE_NONE`, `datapoint.time` + expired},
+		Logs:      []string{`log.time_unix_nano != 0 and log.time` + expired},
+	}
 }
 
 // keepKubeletUsage kubelet 给的指标只留 Agent 查的这几个

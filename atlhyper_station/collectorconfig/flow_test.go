@@ -58,7 +58,7 @@ func runPipeline(t *testing.T, c config, pipelineID string, points []flowPoint) 
 			for i := range out {
 				attachPod(p, out[i].resource)
 			}
-		case memoryLimiter: // 不改数据
+		case memoryLimiter, unwritableFilter: // 不改数据；这里的数据点都有类型、都是刚采的
 		default:
 			t.Fatalf("不认识的处理 %s（%T），这里的模拟要跟着改", id, p)
 		}
@@ -118,7 +118,6 @@ func attachPod(p k8sAttributes, resource map[string]string) {
 }
 
 var (
-	untyped    = `metric.type == METRIC_DATA_TYPE_NONE`
 	notNamed   = regexp.MustCompile(`metric\.name != "([^"]+)"`)
 	copyAttr   = regexp.MustCompile(`^set\(attributes\["([^"]+)"\], attributes\["([^"]+)"\]\)$`)
 	deleteAttr = regexp.MustCompile(`^delete_key\(attributes, "([^"]+)"\)$`)
@@ -134,9 +133,6 @@ var (
 func dropped(t *testing.T, f metricFilter, p flowPoint) bool {
 	t.Helper()
 	for _, condition := range f.Conditions {
-		if condition == untyped {
-			continue // 这里的数据点都有类型
-		}
 		if names := notNamed.FindAllStringSubmatch(condition, -1); names != nil {
 			if !slices.ContainsFunc(names, func(m []string) bool { return m[1] == p.name }) {
 				return true

@@ -1,9 +1,11 @@
 package collectorconfig
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
 )
@@ -86,5 +88,33 @@ func TestStation_ScrapesItself(t *testing.T) {
 		if p.resource["service.name"] != "" || p.resource["cluster.name"] == "" || p.attrs["exporter"] != "clickhouse" {
 			t.Errorf("%s：资源属性 %v，数据点属性 %v", p.name, p.resource, p.attrs)
 		}
+	}
+}
+
+// 整批写不进去的先滤掉：没有类型的指标；早于保留期的（库收下也马上会删）—— 一次写入跨 100 天以上，ClickHouse 整批拒绝。
+// 应用推来的三种信号都要经过；没写时刻的日志留着，库里用收到的时刻
+func TestStation_DropsWhatCannotBeStored(t *testing.T) {
+	p := sampleParams()
+	p.ClickHouse.Retention = 48 * time.Hour
+	c := p.layout()
+	for _, id := range []string{"traces", "logs", "metrics"} {
+		if at := slices.Index(c.Service.Pipelines[id].Processors, processorUnwritable); at != 1 {
+			t.Errorf("%s 要一进来就滤（内存上限之后）：%v", id, c.Service.Pipelines[id].Processors)
+		}
+	}
+	const old = ` < Now() - Duration("48h")`
+	got := c.Processors[processorUnwritable].(unwritableFilter)
+	want := unwritableFilter{
+		ErrorMode: ignoreErrors,
+		Traces:    []string{`span.start_time` + old},
+		Metrics:   []string{`metric.type == METRIC_DATA_TYPE_NONE`, `datapoint.time` + old},
+		Logs:      []string{`log.time_unix_nano != 0 and log.time` + old},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("得到 %+v\n要   %+v", got, want)
+	}
+	p.ClickHouse.Retention = 365 * 24 * time.Hour // 留得再久，一批里也不能有 100 天以上的
+	if got := p.layout().Processors[processorUnwritable].(unwritableFilter).Traces[0]; !strings.Contains(got, `"2160h"`) {
+		t.Errorf("最多 90 天：%s", got)
 	}
 }
