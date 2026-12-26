@@ -16,8 +16,9 @@ import (
 	"time"
 )
 
-// rerunLimit 另起的那一次最多跑多久
-const rerunLimit = 10 * time.Minute
+// rerunLimit 另起的那一次最多跑多久。流水线的机器快慢能差一倍；再加上带竞态检测的那一半（慢机器上六七分钟），
+// 要装得进流水线给整个包的 20 分钟
+const rerunLimit = 13 * time.Minute
 
 // Enabled 这一次是不是带着竞态检测编译的
 const Enabled = raceEnabled
