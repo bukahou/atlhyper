@@ -96,7 +96,7 @@ func podSeriesQuery(f podSeriesFilter) (string, []any, error) {
 		)
 		GROUP BY bucket
 		ORDER BY bucket
-		LIMIT %[5]d`, podNameExpr, stepSec, kubeletAttrNamespace, podCond, maxPodSeriesRows)
+		LIMIT %[5]d`, podNameExpr, stepSec, KubeletAttrNamespace, podCond, maxPodSeriesRows)
 	return q, args, nil
 }
 

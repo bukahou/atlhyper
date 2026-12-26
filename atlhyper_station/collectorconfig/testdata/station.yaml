@@ -1,4 +1,5 @@
-# Station 里那一个采集器的完整配置：从长期运行、压测过的一份取下来，标识换成占位名。生成的配置要与它逐项相同。
+# Station 里那一个采集器的完整配置：从长期运行、压测过的一份取下来，标识换成占位名；kubelet_volumes 那几段是后来加的。
+# 生成的配置要与它逐项相同。
 receivers:
   otlp:
     protocols:
@@ -72,7 +73,23 @@ receivers:
           metric_groups:
           - container
           - pod
-          - volume
+  prometheus/kubelet_volumes:
+    config:
+      scrape_configs:
+      - job_name: kubelet-volumes
+        scrape_interval: 60s
+        scheme: https
+        authorization:
+          credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        tls_config:
+          insecure_skip_verify: true
+        kubernetes_sd_configs:
+        - role: node
+        metric_relabel_configs:
+        - source_labels:
+          - __name__
+          regex: kubelet_volume_stats_available_bytes|kubelet_volume_stats_capacity_bytes
+          action: keep
 processors:
   memory_limiter:
     check_interval: 1s
@@ -117,8 +134,32 @@ processors:
   filter/kubeletstats:
     error_mode: ignore
     metric_conditions:
-    - metric.name != "k8s.pod.cpu.usage" and metric.name != "k8s.pod.memory.working_set" and metric.name != "container.cpu.usage" and metric.name != "container.memory.working_set" and metric.name != "k8s.volume.available" and metric.name != "k8s.volume.capacity"
-    - (metric.name == "k8s.volume.available" or metric.name == "k8s.volume.capacity") and resource.attributes["k8s.persistentvolumeclaim.name"] == nil
+    - metric.name != "k8s.pod.cpu.usage" and metric.name != "k8s.pod.memory.working_set" and metric.name != "container.cpu.usage" and metric.name != "container.memory.working_set"
+  filter/kubelet_volumes:
+    error_mode: ignore
+    metric_conditions:
+    - metric.name != "kubelet_volume_stats_available_bytes" and metric.name != "kubelet_volume_stats_capacity_bytes"
+    - datapoint.flags == FLAG_NO_RECORDED_VALUE
+  transform/kubelet_volumes:
+    error_mode: ignore
+    metric_statements:
+    - context: datapoint
+      statements:
+      - set(attributes["k8s.namespace.name"], attributes["namespace"])
+      - set(attributes["k8s.persistentvolumeclaim.name"], attributes["persistentvolumeclaim"])
+      - delete_key(attributes, "namespace")
+      - delete_key(attributes, "persistentvolumeclaim")
+    - context: metric
+      statements:
+      - set(name, "k8s.volume.available") where name == "kubelet_volume_stats_available_bytes"
+      - set(name, "k8s.volume.capacity") where name == "kubelet_volume_stats_capacity_bytes"
+    - context: resource
+      statements:
+      - keep_keys(attributes, ["k8s.node.name"])
+  groupbyattrs/kubelet_volumes:
+    keys:
+    - k8s.namespace.name
+    - k8s.persistentvolumeclaim.name
   filter/traces-health:
     error_mode: ignore
     traces:
@@ -218,6 +259,18 @@ service:
       processors:
       - memory_limiter
       - filter/kubeletstats
+      - batch/metrics
+      - resource
+      exporters:
+      - clickhouse
+    metrics/kubelet_volumes:
+      receivers:
+      - prometheus/kubelet_volumes
+      processors:
+      - memory_limiter
+      - filter/kubelet_volumes
+      - transform/kubelet_volumes
+      - groupbyattrs/kubelet_volumes
       - batch/metrics
       - resource
       exporters:
