@@ -39,7 +39,6 @@ import (
 	"AtlHyper/common/httpserve"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/selfresource"
-	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -48,11 +47,12 @@ var log = logger.Module("Agent")
 // Agent 是 Agent V2 的主结构体
 // 封装调度器，提供启动/运行/停止接口
 type Agent struct {
-	scheduler   *scheduler.Scheduler
-	chClient    sdkpkg.ClickHouseClient         // 可选，nil 时不启动
-	nodeRepo    repository.NodeRepository       // 契约自检核对节点标识用
-	probeExport bool                            // 外部探测的结果有没有发出（发出时契约自检核对它们进了 ClickHouse）
-	conformance *snapshotsvc.ConformanceChecker // 接入体检的自查（有 ClickHouse 时才有）
+	scheduler     *scheduler.Scheduler
+	chClient      sdkpkg.ClickHouseClient         // 可选，nil 时不启动
+	nodeRepo      repository.NodeRepository       // 契约自检核对节点标识用
+	probeExport   bool                            // 外部探测的结果有没有发出（发出时契约自检核对它们进了 ClickHouse）
+	contractDelay time.Duration                   // 启动后隔多久第一次契约自检
+	conformance   *snapshotsvc.ConformanceChecker // 接入体检的自查（有 ClickHouse 时才有）
 }
 
 // New 创建并初始化 Agent 实例
@@ -224,11 +224,12 @@ func New() (*Agent, error) {
 	sched.SetPlatformCheckService(platformSvc)
 
 	return &Agent{
-		scheduler:   sched,
-		chClient:    chClient,
-		nodeRepo:    repos.node,
-		probeExport: cfg.Probe.OTLPEndpoint != "",
-		conformance: conformance,
+		scheduler:     sched,
+		chClient:      chClient,
+		nodeRepo:      repos.node,
+		probeExport:   cfg.Probe.OTLPEndpoint != "",
+		contractDelay: cfg.ClickHouse.ContractCheckDelay,
+		conformance:   conformance,
 	}, nil
 }
 
@@ -247,19 +248,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		return err
 	}
 
-	// 契约自检: otel_traces / otel_logs 的枚举字符串、node-exporter 指标清单、节点的主机标识
-	// 都由 Collector exporter 或上报方 SDK 决定，对不上时查询会静默返回空行。启动时查一次并
-	// 每 10 分钟重跑 —— 被观测应用往往在 Agent 启动之后才开始上报，只查一次会错过。
-	if a.chClient != nil {
-		go chquery.RunEnumContractChecks(ctx, a.chClient, a.nodeRepo, 10*time.Minute)
-		if a.probeExport {
-			go chquery.RunProbeContractChecks(ctx, a.chClient, 10*time.Minute)
-		}
-	}
-	// 接入体检：每 10 分钟自查一次各服务报了哪些属性名、指标名，结果随快照带给主控
-	if a.conformance != nil {
-		go a.conformance.Run(ctx, apm.ConformanceInterval)
-	}
+	a.startSelfChecks(ctx)
 
 	// 健康检查服务：先确认端口监听成功，失败即启动失败（不留一个探针永远连不上的进程）
 	healthAddr := config.GlobalConfig.Agent.HealthAddr

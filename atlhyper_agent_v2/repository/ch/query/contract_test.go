@@ -1,9 +1,14 @@
 package query
 
 import (
+	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
+
+	"AtlHyper/common/logger/loggertest"
 )
 
 func TestDiff(t *testing.T) {
@@ -22,6 +27,30 @@ func TestDiff(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := diff(tt.actual, tt.expected); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("diff() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// 第一次自检照给的时间等：采集节点的部件在本程序之后才起来的，一启动就查会把「还没送到」报成「没有采」。没给就马上查
+func TestRunEnumContractChecks_FirstCheckWaits(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		delay time.Duration
+		want  bool // 停下来之前查过没有
+	}{
+		{"不等", 0, true},
+		{"等的时间到了", time.Millisecond, true},
+		{"还没到时间就停了", time.Hour, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			loggertest.CaptureExport(t)
+			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+			defer cancel()
+			client := &cannedRows{fail: errors.New("没有连上")}
+			RunEnumContractChecks(ctx, client, nil, tc.delay, 0)
+			if got := len(client.queries) > 0; got != tc.want {
+				t.Errorf("查过 = %v，要 %v", got, tc.want)
 			}
 		})
 	}

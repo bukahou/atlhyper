@@ -64,18 +64,21 @@ var enumContracts = []enumContract{
 // expectedStatusClasses 是 ingress_request_total 的 status_class 取值域。
 var expectedStatusClasses = []string{"1", "2", "3", "4", "5"}
 
-// RunEnumContractChecks 立即执行一次契约自检，之后每 interval 重跑一次，直到 ctx 结束。
+// RunEnumContractChecks 启动后隔 delay 执行第一次契约自检（0 = 马上），之后每 interval 重跑一次，直到 ctx 结束。
 // 供 Agent 启动时以 goroutine 调用；不阻塞、不返回错误 —— 可观测性缺失属于降级，
 // 不该让 Agent 起不来。nodes 为 nil 时跳过节点标识核对。
-func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, nodes repository.NodeRepository, interval time.Duration) {
+//
+// delay 给采集节点的部件比本程序晚起来的部署用：一启动就查，会把「还没送到」报成「没有采」。
+func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, nodes repository.NodeRepository, delay, interval time.Duration) {
 	if client == nil {
 		return
 	}
-	VerifyEnumContracts(ctx, client)
-	VerifyMetricsCollected(ctx, client)
-	VerifyKubeletStatsCollected(ctx, client)
-	VerifyNodeHostIDs(ctx, client, nodes)
-	VerifyOptionalSignals(ctx, client)
+	select {
+	case <-ctx.Done():
+		return
+	case <-time.After(delay):
+	}
+	verifyContracts(ctx, client, nodes)
 
 	if interval <= 0 {
 		return
@@ -87,13 +90,18 @@ func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, nod
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			VerifyEnumContracts(ctx, client)
-			VerifyMetricsCollected(ctx, client)
-			VerifyKubeletStatsCollected(ctx, client)
-			VerifyNodeHostIDs(ctx, client, nodes)
-			VerifyOptionalSignals(ctx, client)
+			verifyContracts(ctx, client, nodes)
 		}
 	}
+}
+
+// verifyContracts 全部自检各做一次
+func verifyContracts(ctx context.Context, client sdk.ClickHouseClient, nodes repository.NodeRepository) {
+	VerifyEnumContracts(ctx, client)
+	VerifyMetricsCollected(ctx, client)
+	VerifyKubeletStatsCollected(ctx, client)
+	VerifyNodeHostIDs(ctx, client, nodes)
+	VerifyOptionalSignals(ctx, client)
 }
 
 // VerifyEnumContracts 检查每个契约列实际出现的取值是否都在预期集合内。

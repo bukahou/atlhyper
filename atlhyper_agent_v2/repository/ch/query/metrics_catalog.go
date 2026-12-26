@@ -1,7 +1,7 @@
 // metrics_catalog.go 是 Agent 依赖的 node-exporter 指标全集 —— 采集与查询两端的唯一对齐点。
 //
 // 两个消费方：
-//   - Collector 的 keep regex 由 NodeExporterKeepRegex() 生成（config 仓 collector.yaml），决定"采什么"
+//   - 采集器只留清单里的：生成它的配置时（atlhyper_station/collectorconfig）用 NodeExporterKeepRegex()，决定"采什么"
 //   - 契约自检 VerifyMetricsCollected 按本清单核对 ClickHouse 里"采到了没有"
 //
 // 为什么需要它：
@@ -14,7 +14,7 @@
 // 维护规则（由 metrics_catalog_test.go 强制）：
 //   - metrics*.go / summary.go 的 SQL 每引用一个新 node_* 指标，必须同步加进本清单
 //   - 清单里的每一项必须在 SQL 中被实际使用（不允许"预留"）
-//   - 改完清单后重新生成 keep regex 更新 collector.yaml
+//   - 改完清单后各台机器上的采集器要换成同一个版本生成的配置，新加的指标才采得到
 //
 // 为什么不给 node_* 做契约层（像 ingress_* 那样）：
 //
@@ -165,7 +165,7 @@ func missingMetrics(collected map[string]struct{}) (drifted, hardwareAbsent, opt
 }
 
 // NodeExporterKeepRegex 生成 Collector metric_relabel_configs 用的 keep 正则（不含首尾锚点，
-// Prometheus relabel 会自动做全匹配）。直接复制输出到 collector.yaml 的 node-exporter job。
+// Prometheus relabel 会自动做全匹配）。
 func NodeExporterKeepRegex() string {
 	return strings.Join(NodeExporterMetrics, "|")
 }
