@@ -21,9 +21,9 @@ const toneOf = (tone: string): Tone => (tone === "warn" || tone === "crit" || to
 export function NodesCard({ query, summary }: { query: UseQueryResult<NodeMetricsView[]>; summary?: InfraSummary }) {
   const { t } = useI18n();
   const s = t.ui.infra.nodes;
-  const aside = summary
-    ? fill(summary.onlineNodes === summary.totalNodes ? s.allOnline : s.someOffline, { total: summary.totalNodes, online: summary.onlineNodes })
-    : "";
+  const { totalNodes: total = null, onlineNodes: online = null } = summary ?? {};
+  // 不知道有几台时不写（「0 个在线」与「不知道」分得开）
+  const aside = total === null || online === null ? "" : fill(online === total ? s.allOnline : s.someOffline, { total, online });
   return (
     <Card title={s.title} aside={<span>{aside}</span>} className="c12">
       <QueryBlock signal="metrics" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.empty}>

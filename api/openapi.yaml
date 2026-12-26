@@ -14359,24 +14359,35 @@ components:
       - namespaces
       properties:
         totalNodes:
+          description: 有几台节点；不知道时为 null（与 0 台分开）
           type: integer
+          nullable: true
         onlineNodes:
+          description: 几台在线；不知道时为 null
           type: integer
+          nullable: true
         avgCpuPct:
+          description: 各节点的平均与最高（这四项）；一台节点都没有读数时为 null，不给 0
           type: number
           format: double
+          nullable: true
         avgMemPct:
           type: number
           format: double
+          nullable: true
         maxCpuPct:
           type: number
           format: double
+          nullable: true
         maxMemPct:
           type: number
           format: double
+          nullable: true
         maxCpuTemp:
+          description: 最高的 CPU 温度；没有节点报温度时为 null
           type: number
           format: double
+          nullable: true
         diskPct:
           description: 各节点主磁盘合计的已用比例；没有磁盘读数时为 null
           type: number
@@ -24733,6 +24744,7 @@ components:
       - infra.platform
       - infra.hardware_more
       - infra.nodes_no_reading
+      - infra.no_readings
       - node.memory_tight
       - node.pressure_from
       - node.disk

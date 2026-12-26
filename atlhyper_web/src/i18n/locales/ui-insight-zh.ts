@@ -41,6 +41,7 @@ export const insightZh = {
     "infra.platform": "集群底层有 {count} 项不对劲，先看{platformRow}。",
     "infra.hardware_more": "另外还有 {count} 个节点的硬件要注意。",
     "infra.nodes_no_reading": "{count} 个节点没有读数。",
+    "infra.no_readings": "没有节点读数，CPU、内存、磁盘现在用到多少不知道。",
     "node.memory_tight": "内存用到 {pct}%。",
     "node.pressure_from": "压力来自 {pod}。",
     "node.disk": "主磁盘用到 {pct}%。",

@@ -40,6 +40,7 @@ export const insightEn: typeof insightZh = {
     "infra.platform": "{count} {count|part|parts} of the cluster foundation {count|isn’t|aren’t} right. Start with {platformRow}.",
     "infra.hardware_more": "{count} more {count|node has|nodes have} hardware worth checking.",
     "infra.nodes_no_reading": "{count} {count|node has|nodes have} no readings.",
+    "infra.no_readings": "No node readings, so CPU, memory and disk usage are unknown right now.",
     "node.memory_tight": "Memory is at {pct}%.",
     "node.pressure_from": "The pressure comes from {pod}.",
     "node.disk": "The main disk is at {pct}%.",

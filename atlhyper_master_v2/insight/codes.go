@@ -47,6 +47,7 @@ const (
 	CodeInfraPlatform          = "infra.platform"            // {count, platformRow}：集群底层有几项不对劲，最重的是哪一项（PlatformRow* 或 drops）
 	CodeInfraHardwareMore      = "infra.hardware_more"       // {count}：另外还有几个节点硬件要注意
 	CodeInfraNodesNoData       = "infra.nodes_no_reading"    // {count}：几个节点没有读数
+	CodeInfraNoReadings        = "infra.no_readings"         // {}：一台节点都没有读数，用到多少不知道
 
 	// 节点详情
 	CodeNodeMemoryTight     = "node.memory_tight"     // {pct}：内存用到多少
@@ -446,7 +447,7 @@ func AllCodes() []string {
 		CodeIncidentKnownErrorRate, CodeIncidentKnownErrorRateAt, CodeIncidentKnownLatency, CodeIncidentKnownLatencyAt, CodeIncidentKnownDeploy, CodeIncidentKnownDeployPlain,
 		CodeInfraOffline, CodeInfraMemoryTight, CodeInfraDisk, CodeInfraOK, CodeInfraAttention,
 		CodeInfraNodeMemory, CodeInfraNodeDisk, CodeInfraPodRestarting, CodeInfraPodRestartedAt, CodeInfraUsage,
-		CodeInfraHardware, CodeInfraHardwareTemp, CodeInfraHardwareTempAbove, CodeInfraPlatform, CodeInfraHardwareMore, CodeInfraNodesNoData,
+		CodeInfraHardware, CodeInfraHardwareTemp, CodeInfraHardwareTempAbove, CodeInfraPlatform, CodeInfraHardwareMore, CodeInfraNodesNoData, CodeInfraNoReadings,
 		CodeNodeMemoryTight, CodeNodePressureFrom, CodeNodeDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage,
 		CodeNodePodRestarting, CodeNodePodRestartedAt, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeNICDropped, CodeNodeNICDown, CodeNodeHardware, CodeNodeHardwareOK,
 		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodOOMEarlier, CodeResourcePodCrashLoop,

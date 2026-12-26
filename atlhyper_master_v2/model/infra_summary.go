@@ -4,9 +4,9 @@ package model
 
 import "AtlHyper/model_v3/metrics"
 
-// InfraSummary 内嵌上报的节点指标概要（原有字段在 JSON 里保持不变），再补上从 K8s 快照算的
+// InfraSummary 节点读数的概要，与从 K8s 快照算的
 type InfraSummary struct {
-	metrics.Summary
+	NodeUsage
 	// DiskPct 各节点主磁盘合计的已用比例；没有磁盘读数时为 null
 	DiskPct    *float64         `json:"diskPct"`
 	Capacity   InfraCapacity    `json:"capacity"`
@@ -14,6 +14,32 @@ type InfraSummary struct {
 	Pods       InfraPods        `json:"pods"`
 	Namespaces []NamespaceUsage `json:"namespaces"` // 按 CPU、内存占比中较大的一个从高到低
 }
+
+// NodeUsage 有几台节点、平均与最高用到多少。没有读数的那几项为 null，⛔ 不给 0：没有数与真的是 0 要分得开
+type NodeUsage struct {
+	// TotalNodes / OnlineNodes 有几台、几台在线；不知道时为 null
+	TotalNodes  *int `json:"totalNodes"`
+	OnlineNodes *int `json:"onlineNodes"`
+	// 各节点的平均与最高；一台都没有读数时为 null
+	AvgCPUPct *float64 `json:"avgCpuPct"`
+	AvgMemPct *float64 `json:"avgMemPct"`
+	MaxCPUPct *float64 `json:"maxCpuPct"`
+	MaxMemPct *float64 `json:"maxMemPct"`
+	// MaxCPUTemp 最高的 CPU 温度；没有节点报温度时为 null
+	MaxCPUTemp *float64 `json:"maxCpuTemp"`
+}
+
+// NodeUsageOf 有读数时的概要
+func NodeUsageOf(s metrics.Summary) NodeUsage {
+	u := NodeUsage{TotalNodes: &s.TotalNodes, OnlineNodes: &s.OnlineNodes, AvgCPUPct: &s.AvgCPUPct, AvgMemPct: &s.AvgMemPct, MaxCPUPct: &s.MaxCPUPct, MaxMemPct: &s.MaxMemPct}
+	if s.MaxCPUTemp > 0 {
+		u.MaxCPUTemp = &s.MaxCPUTemp
+	}
+	return u
+}
+
+// HasReadings 有没有节点的 CPU、内存读数
+func (u NodeUsage) HasReadings() bool { return u.AvgCPUPct != nil && u.AvgMemPct != nil }
 
 // InfraCapacity 集群总量
 type InfraCapacity struct {

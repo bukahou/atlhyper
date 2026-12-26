@@ -73,13 +73,18 @@ func buildNodeViews(snap *cluster.ClusterSnapshot, readings []metrics.NodeMetric
 	return views
 }
 
-// nodeSummary 各节点的平均与最高；还没有时为 nil。没有装遥测时平均只算量到用量的节点（一台都没有就是没有，不给 0%），在线按 K8s 的就绪数
-func nodeSummary(snap *cluster.ClusterSnapshot, readings []metrics.NodeMetrics) *metrics.Summary {
+// nodeUsage 有几台、平均与最高；还没有时为 nil。没有装遥测时平均只算量到用量的节点（一台都没有就是没有，不给 0%），在线按 K8s 的就绪数。
+// 装了而一台都没有读数时，报上来的是全零的概览：平均与最高给空，有几台、几台在线按 K8s 的
+func nodeUsage(snap *cluster.ClusterSnapshot, readings []metrics.NodeMetrics) *model.NodeUsage {
 	if !snap.TelemetryNotInstalled() {
-		if snap == nil || snap.OTel == nil {
+		if snap == nil || snap.OTel == nil || snap.OTel.MetricsSummary == nil {
 			return nil
 		}
-		return snap.OTel.MetricsSummary
+		if snap.OTel.MetricsSummary.TotalNodes == 0 {
+			return &model.NodeUsage{TotalNodes: nodesInK8s(snap), OnlineNodes: nodesReady(snap)}
+		}
+		usage := model.NodeUsageOf(*snap.OTel.MetricsSummary)
+		return &usage
 	}
 	var measured []metrics.NodeMetrics
 	for i := range readings {
@@ -90,12 +95,30 @@ func nodeSummary(snap *cluster.ClusterSnapshot, readings []metrics.NodeMetrics) 
 	if len(measured) == 0 {
 		return nil
 	}
-	sum := metrics.SummarizeNodes(measured)
-	sum.TotalNodes, sum.OnlineNodes = len(snap.Nodes), 0
+	usage := model.NodeUsageOf(*metrics.SummarizeNodes(measured))
+	usage.TotalNodes, usage.OnlineNodes = nodesInK8s(snap), nodesReady(snap)
+	return &usage
+}
+
+// nodesInK8s K8s 里有几台节点；一台都没列到（这一轮没采到）时为 nil：不知道，不是 0 台
+func nodesInK8s(snap *cluster.ClusterSnapshot) *int {
+	if len(snap.Nodes) == 0 {
+		return nil
+	}
+	n := len(snap.Nodes)
+	return &n
+}
+
+// nodesReady 其中几台就绪；同上
+func nodesReady(snap *cluster.ClusterSnapshot) *int {
+	if len(snap.Nodes) == 0 {
+		return nil
+	}
+	ready := 0
 	for i := range snap.Nodes {
 		if snap.Nodes[i].IsReady() {
-			sum.OnlineNodes++
+			ready++
 		}
 	}
-	return sum
+	return &ready
 }

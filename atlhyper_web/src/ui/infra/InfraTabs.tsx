@@ -28,7 +28,7 @@ export function InfraTabs({ on }: { on: InfraTab }) {
   const summary = useQuery(infraSummaryQuery(clusterId));
   const capacity = paths.capacity();
 
-  const tabs: { key: InfraTab; href: string; count?: number; gaps?: string | null }[] = [{ key: "nodes", href: paths.infra(), count: summary.data?.totalNodes }];
+  const tabs: { key: InfraTab; href: string; count?: number; gaps?: string | null }[] = [{ key: "nodes", href: paths.infra(), count: summary.data?.totalNodes ?? undefined }];
   if (capacity) tabs.push({ key: "capacity", href: capacity });
   const kindLabel = (kind: string) => (t.ui.resources.kinds as Record<string, string>)[kind] ?? kind;
   const time = (iso: string) => shortDateTime(iso, new Date());

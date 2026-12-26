@@ -41,8 +41,8 @@ func TestInfraSummary(t *testing.T) {
 	}
 	got := infraSummary(snap)
 
-	if got.TotalNodes != 2 || got.AvgCPUPct != 18 {
-		t.Errorf("原有字段要保留：%+v", got.Summary)
+	if *got.TotalNodes != 2 || *got.AvgCPUPct != 18 || got.MaxCPUTemp != nil {
+		t.Errorf("节点那几项照上报的；没有节点报温度时为 null：%+v", got.NodeUsage)
 	}
 	if got.Capacity.CPUCores != 8 || got.Capacity.MemoryBytes != 16<<30 || got.Capacity.DiskBytes != 400 {
 		t.Errorf("总量 %+v", got.Capacity)
@@ -79,5 +79,27 @@ func TestInfraSummary_NoDisks(t *testing.T) {
 	got := infraSummary(&cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{MetricsSummary: &metrics.Summary{}}})
 	if got.DiskPct != nil || got.Requested.CPUPct != 0 || len(got.Namespaces) != 0 {
 		t.Errorf("%+v", got)
+	}
+}
+
+// 装了遥测而没有节点读数（刚装好、节点上的采集停了）：上报来的是全零的概览。平均与最高给空，⛔ 不说成 0%；
+// 有几台、几台在线 K8s 知道，照它说；连节点都没列到时两项也给空：「0 台在线」与「不知道有几台」分得开
+func TestInfraSummary_NoNodeReadings(t *testing.T) {
+	ready := cluster.Node{Summary: cluster.NodeSummary{Ready: "True"}, Capacity: cluster.NodeResources{CPU: "4", Memory: "8Gi"}}
+	snap := &cluster.ClusterSnapshot{Telemetry: cluster.TelemetryClickHouse, Nodes: []cluster.Node{ready, {}},
+		OTel: &cluster.OTelSnapshot{MetricsSummary: metrics.SummarizeNodes(nil)}}
+	got := infraSummary(snap)
+	if got == nil {
+		t.Fatal("K8s 那几项照样给")
+	}
+	if got.HasReadings() || got.AvgCPUPct != nil || got.AvgMemPct != nil || got.MaxCPUPct != nil || got.MaxMemPct != nil || got.MaxCPUTemp != nil {
+		t.Errorf("没有读数的要给空：%+v", got.NodeUsage)
+	}
+	if got.TotalNodes == nil || *got.TotalNodes != 2 || got.OnlineNodes == nil || *got.OnlineNodes != 1 || got.Capacity.CPUCores != 4 {
+		t.Errorf("有几台、几台在线按 K8s：%+v %+v", got.NodeUsage, got.Capacity)
+	}
+	snap.Nodes = nil
+	if got = infraSummary(snap); got.TotalNodes != nil || got.OnlineNodes != nil {
+		t.Errorf("不知道有几台：%+v", got.NodeUsage)
 	}
 }

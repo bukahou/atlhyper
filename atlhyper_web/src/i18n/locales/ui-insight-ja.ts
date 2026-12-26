@@ -40,6 +40,7 @@ export const insightJa: typeof insightZh = {
     "infra.platform": "クラスタ基盤の {count} 項目に異常があります。まず{platformRow}を確認してください。",
     "infra.hardware_more": "ほかに {count} 台のノードでハードウェアに注意が必要です。",
     "infra.nodes_no_reading": "{count} 台のノードで測定値がありません。",
+    "infra.no_readings": "ノードの測定値がないため、CPU、メモリ、ディスクの使用量は今わかりません。",
     "node.memory_tight": "メモリ使用率が {pct}% に達しています。",
     "node.pressure_from": "負荷の原因は {pod} です。",
     "node.disk": "メインディスクの使用率が {pct}% に達しています。",
