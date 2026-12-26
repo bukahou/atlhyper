@@ -1,0 +1,88 @@
+# 每台机器上那一个采集器的完整配置。抓取与丢弃的规则取自长期运行的那一份（原来由集中的一个采集器去抓各台机器），
+# 其余的是推给 Station 要的。标识换成占位名；保留名单由代码生成，这里只写占位。生成的配置要与它逐项相同。
+receivers:
+  prometheus:
+    config:
+      scrape_configs:
+      - job_name: node-exporter
+        scrape_interval: 15s
+        static_configs:
+        - targets:
+          - 127.0.0.1:19100
+          labels:
+            instance: node-1
+            nodename: node-1
+        metric_relabel_configs:
+        - source_labels:
+          - __name__
+          - device
+          regex: node_network_.*;(lxc.*|cilium_.*|veth.*|docker.*|flannel.*|cali.*|tunl.*|vxlan.*|lo)
+          action: drop
+        - source_labels:
+          - __name__
+          - device
+          regex: node_disk_.*;nbd[0-9]+
+          action: drop
+        - source_labels:
+          - __name__
+          regex: KEEP_LIST
+          action: keep
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 150
+    spike_limit_mib: 30
+  resource/pod:
+    attributes:
+    - key: k8s.node.name
+      value: node-1
+      action: insert
+    - key: k8s.namespace.name
+      value: observability
+      action: insert
+    - key: k8s.pod.name
+      value: agent-x7k2p
+      action: insert
+    - key: k8s.pod.uid
+      value: 00000000-0000-0000-0000-000000000001
+      action: insert
+    - key: k8s.container.name
+      value: node-exporter
+      action: insert
+exporters:
+  otlp_http:
+    endpoint: http://station.example.com:4318
+    timeout: 10s
+    retry_on_failure:
+      enabled: true
+      initial_interval: 1s
+      max_interval: 10s
+      max_elapsed_time: 0s
+    sending_queue:
+      queue_size: 60
+      num_consumers: 1
+extensions:
+  health_check:
+    endpoint: 127.0.0.1:19133
+service:
+  extensions:
+  - health_check
+  pipelines:
+    metrics:
+      receivers:
+      - prometheus
+      processors:
+      - memory_limiter
+      - resource/pod
+      exporters:
+      - otlp_http
+  telemetry:
+    logs:
+      level: info
+    metrics:
+      readers:
+      - pull:
+          exporter:
+            prometheus:
+              host: 127.0.0.1
+              port: 19888

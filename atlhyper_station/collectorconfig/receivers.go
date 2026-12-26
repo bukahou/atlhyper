@@ -40,10 +40,11 @@ type prometheusConfig struct {
 type scrapeJob struct {
 	JobName  string `json:"job_name"`
 	Interval string `json:"scrape_interval"`
-	// Discovery 抓谁：从 K8s 里发现
-	Discovery []podDiscovery `json:"kubernetes_sd_configs"`
+	// 抓谁：从 K8s 里发现，或直接写死
+	Discovery []podDiscovery `json:"kubernetes_sd_configs,omitempty"`
+	Static    []staticTarget `json:"static_configs,omitempty"`
 	// Relabel 抓之前：挑哪些目标、给目标带什么标签
-	Relabel []relabelRule `json:"relabel_configs"`
+	Relabel []relabelRule `json:"relabel_configs,omitempty"`
 	// MetricRelabel 抓到之后：留哪些指标
 	MetricRelabel []relabelRule `json:"metric_relabel_configs"`
 }
@@ -51,6 +52,12 @@ type scrapeJob struct {
 type podDiscovery struct {
 	Role       string          `json:"role"`
 	Namespaces namespaceFilter `json:"namespaces"`
+}
+
+// staticTarget 写死的目标，与给它们带的标签
+type staticTarget struct {
+	Targets []string          `json:"targets"`
+	Labels  map[string]string `json:"labels"`
 }
 
 type namespaceFilter struct {
@@ -70,6 +77,11 @@ func keepMatching(regex string, labels ...string) relabelRule {
 	return relabelRule{SourceLabels: labels, Regex: regex, Action: "keep"}
 }
 
+// dropMatching 丢掉对得上的，写法同 keepMatching
+func dropMatching(regex string, labels ...string) relabelRule {
+	return relabelRule{SourceLabels: labels, Regex: regex, Action: "drop"}
+}
+
 // copyLabel 把 from 的值写进 to
 func copyLabel(from, to string) relabelRule {
 	return relabelRule{SourceLabels: []string{from}, TargetLabel: to}
@@ -77,12 +89,35 @@ func copyLabel(from, to string) relabelRule {
 
 const (
 	labelMetricName = "__name__"
+	labelInstance   = "instance"
 	labelAddress    = "__address__"
 	labelPodApp     = "__meta_kubernetes_pod_label_k8s_app"
 	labelPodIP      = "__meta_kubernetes_pod_ip"
 	labelPodNode    = "__meta_kubernetes_pod_node_name"
 	labelPodPort    = "__meta_kubernetes_pod_container_port_name"
 )
+
+// nodeExporterJob 节点指标的任务名。它会成为 service.name，Station 按它把机器名写进 net.host.name（见 restoreInstance）
+const nodeExporterJob = "node-exporter"
+
+// nodeExporterScrape 本机的 CPU、内存、磁盘、网卡、温度。
+//
+// 标签 instance 与 nodename 写成机器名：查询按它们认是哪台机器，写成抓取的地址就全是 127.0.0.1 了。
+func nodeExporterScrape(address, nodeName string) scrapeJob {
+	node := literal(nodeName)
+	return scrapeJob{
+		JobName:  nodeExporterJob,
+		Interval: shortDuration(nodeScrapeInterval),
+		Static:   []staticTarget{{Targets: []string{literal(address)}, Labels: map[string]string{labelInstance: node, "nodename": node}}},
+		MetricRelabel: []relabelRule{
+			// 容器的虚拟网卡：每个 Pod 一块，数量跟着 Pod 涨，节点的网络只看物理网卡
+			dropMatching("node_network_.*;(lxc.*|cilium_.*|veth.*|docker.*|flannel.*|cali.*|tunl.*|vxlan.*|lo)", labelMetricName, "device"),
+			// nbd 是空设备：内核模块一加载就是 16 个，每个都有全套磁盘指标
+			dropMatching("node_disk_.*;nbd[0-9]+", labelMetricName, "device"),
+			keepMatching(query.NodeExporterKeepRegex(), labelMetricName),
+		},
+	}
+}
 
 func podsIn(namespace string) []podDiscovery {
 	return []podDiscovery{{Role: "pod", Namespaces: namespaceFilter{Names: []string{namespace}}}}

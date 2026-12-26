@@ -28,6 +28,14 @@ var collectorEnv = []string{
 	"STATION_COLLECTOR_QUEUE_SIZE=1000", "STATION_COLLECTOR_QUEUE_CONSUMERS=20",
 }
 
+var agentCollectorEnv = []string{
+	"NODE_NAME=node-1", "POD_NAME=agent-x7k2p", "POD_NAMESPACE=observability", "POD_UID=00000000-0000-0000-0000-000000000001",
+	"AGENT_NODE_EXPORTER_ADDRESS=127.0.0.1:19100", "AGENT_NODE_EXPORTER_CONTAINER=node-exporter",
+	"AGENT_STATION_URL=http://station.example.com:4318", "AGENT_BUFFER=15m",
+	"AGENT_COLLECTOR_MEMORY_LIMIT_MIB=150", "AGENT_COLLECTOR_MEMORY_SPIKE_MIB=30",
+	"AGENT_COLLECTOR_HEALTH_ADDRESS=127.0.0.1:19133", "AGENT_COLLECTOR_METRICS_ADDRESS=127.0.0.1:19888",
+}
+
 // runProgram 只带给的环境变量跑一次
 func runProgram(t *testing.T, environ []string, args ...string) (string, error) {
 	t.Helper()
@@ -51,24 +59,45 @@ func TestMain_RunsAgentUnlessSubcommand(t *testing.T) {
 	}
 }
 
+// 每个部署位置各生成各的，只要自己那一组环境变量；不写 --role 就是 Station 的
 func TestRenderCollectorConfig_WritesFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "collector.yaml")
-	if out, err := runProgram(t, collectorEnv, "render-collector-config", "--output", path); err != nil {
-		t.Fatalf("%v\n%s", err, out)
+	loadStation := func() (collectorconfig.Params, error) { return config.LoadCollectorParams() }
+	loadAgent := func() (collectorconfig.Params, error) { return config.LoadAgentCollectorParams() }
+	for _, tc := range []struct {
+		name    string
+		environ []string
+		args    []string
+		load    func() (collectorconfig.Params, error)
+	}{
+		{"不写部署位置", collectorEnv, nil, loadStation},
+		{"Station", collectorEnv, []string{"--role", "station"}, loadStation},
+		{"Agent", agentCollectorEnv, []string{"--role", "agent"}, loadAgent},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "collector.yaml")
+			if out, err := runProgram(t, tc.environ, append([]string{"render-collector-config", "--output", path}, tc.args...)...); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			for _, kv := range tc.environ {
+				k, v, _ := strings.Cut(kv, "=")
+				t.Setenv(k, v)
+			}
+			params, err := tc.load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := collectorconfig.Render(params)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkWritten(t, path, want)
+		})
 	}
+}
+
+func checkWritten(t *testing.T, path string, want []byte) {
+	t.Helper()
 	got, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, kv := range collectorEnv {
-		k, v, _ := strings.Cut(kv, "=")
-		t.Setenv(k, v)
-	}
-	params, err := config.LoadCollectorParams()
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := collectorconfig.Render(params)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,6 +130,8 @@ func TestRenderCollectorConfig_Problems(t *testing.T) {
 	}{
 		{"什么都没给", nil, []string{"--output", path}, []string{"AGENT_CLUSTER_ID", "AGENT_CLICKHOUSE_ENDPOINT", "STATION_DATA_RETENTION", "STATION_COLLECTOR_MEMORY_LIMIT_MIB"}},
 		{"突增余量比上限大", append(collectorEnv[:len(collectorEnv):len(collectorEnv)], "STATION_COLLECTOR_MEMORY_SPIKE_MIB=9999"), []string{"--output", path}, []string{"突增余量"}},
+		{"Agent 的什么都没给", nil, []string{"--role", "agent", "--output", path}, []string{"NODE_NAME", "AGENT_NODE_EXPORTER_ADDRESS", "AGENT_STATION_URL"}},
+		{"部署位置写错", collectorEnv, []string{"--role", "node", "--output", path}, []string{`"node"`, "station", "agent"}},
 		{"没说写到哪", collectorEnv, nil, []string{"--output"}},
 		{"多写了参数", collectorEnv, []string{"--output", path, "extra"}, []string{"extra"}},
 		{"目录不存在", collectorEnv, []string{"--output", filepath.Join(path, "none", "collector.yaml")}, []string{"collector.yaml"}},

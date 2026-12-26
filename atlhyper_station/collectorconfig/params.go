@@ -1,7 +1,7 @@
 // Package collectorconfig 生成官方采集器（OpenTelemetry Collector contrib）的配置文件。
 //
 // 对外只有 Render：给一份参数，得到配置文件的内容。部署时在采集器启动之前生成一次，参数变了重新生成。
-// 同一个采集器程序放在不同的位置，接的数据不同，配置也不同：一个部署位置一种参数（StationParams）。
+// 同一个采集器程序放在不同的位置，接的数据不同，配置也不同：一个部署位置一种参数（StationParams、AgentParams）。
 package collectorconfig
 
 import (

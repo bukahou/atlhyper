@@ -13,9 +13,11 @@
 //
 // 子命令：
 //
-//	render-collector-config --output <路径>   按环境变量生成采集器的配置文件，写完就退出（采集器启动之前跑一次）
+//	render-collector-config [--role station|agent] --output <路径>
+//	    按环境变量生成采集器的配置文件，写完就退出（采集器启动之前跑一次）。
+//	    station（不写时）是 Station 里的那一个采集器，agent 是每台机器上的那一个。
 //
-// 生成配置要的环境变量见 atlhyper_station/config/collector.go。
+// 生成配置要的环境变量见 atlhyper_station/config：collector.go（station）、agent_collector.go（agent）。
 package main
 
 import (
@@ -31,8 +33,10 @@ import (
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 const usage = `用法：
-  atlhyper-station                                           跑 Station 的壳（配置都来自环境变量）
-  atlhyper-station render-collector-config --output <路径>   按环境变量生成采集器的配置文件
+  atlhyper-station
+      跑 Station 的壳（配置都来自环境变量）
+  atlhyper-station render-collector-config [--role station|agent] --output <路径>
+      按环境变量生成采集器的配置文件：station（不写时）是 Station 里的那一个，agent 是每台机器上的那一个
 `
 
 // run 返回进程的退出码：0 成功，1 做的时候出错，2 命令写错了
