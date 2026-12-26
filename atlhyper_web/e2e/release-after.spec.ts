@@ -1,11 +1,10 @@
 /** 每次发布之后有没有变差：服务清单、总览、变更三处写的是同一份 */
-import { releaseAfterText, releaseWorseText } from "@/ui/release/after-text";
+import { releaseAfterText } from "@/ui/release/after-text";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { after, changesData, checkoutRelease, releaseRow, releaseRows, single } from "./data/changes";
 import { calmBrief } from "./data/insights";
 import { cartRelease, healthOf, services, servicesData } from "./data/services";
-import { NOW } from "./data/time";
 import { OtherVersion } from "./support/routes";
 import { expect, test } from "./support/test";
 
@@ -13,9 +12,8 @@ test("服务清单：变差了、还没好的写出什么时候发布、从多�
   await app.open(paths.services());
   const s = t.ui.services;
   const row = p.locator("a.tr", { hasText: "cart" });
-  const text = releaseWorseText(cartRelease, t.ui.releaseAfter, s.units, t.ui.join, new Date(NOW));
-  expect(text).toContain("P95 52 毫秒 → 193 毫秒");
-  await expect(row.locator(".tr-note")).toHaveText(text);
+  // 时刻按页面的时区（playwright.config.ts 的 timezoneId），跑测试的机器在哪个时区都一样
+  await expect(row.locator(".tr-note")).toHaveText("02-01 10:50 发布后变慢了：P95 52 毫秒 → 193 毫秒");
   await expect(row).toContainText(s.status.release_worse);
   await expect(p.locator(".tr-note")).toHaveCount(1);
   await p.setViewportSize({ width: 390, height: 900 });
