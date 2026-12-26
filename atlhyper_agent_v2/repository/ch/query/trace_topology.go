@@ -14,6 +14,15 @@ import (
 
 // GetTopology 获取服务拓扑图
 func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.Topology, error) {
+	return r.topology(ctx, since, startTime, endTime, false)
+}
+
+// GetTopologyByMinute 同几条查询；调用一侧的那条另带每一分钟自己的数，调用最多的 apm.MaxMinuteCalls 组带
+func (r *traceRepository) GetTopologyByMinute(ctx context.Context, since time.Duration) (*apm.Topology, error) {
+	return r.topology(ctx, since, "", "", true)
+}
+
+func (r *traceRepository) topology(ctx context.Context, since time.Duration, startTime, endTime string, byMinute bool) (*apm.Topology, error) {
 	sec := traceTimeSec(since, startTime, endTime)
 	timeConds, timeArgs := traceTimeCondition("Timestamp", since, startTime, endTime)
 
@@ -111,7 +120,10 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 
 	// 调用一侧的段（一次扫描）：数据库调用成数据库节点与服务 → 数据库的边，其余成调用一侧的边（CallerEdges）
 	topo := &apm.Topology{CallerEdges: []apm.CallerEdge{}}
-	clientRows, err := r.client.Query(ctx, topologyClientQuery(timeConds), timeArgs...)
+	if byMinute {
+		topo.CallMinutesAt = time.Now()
+	}
+	clientRows, err := r.client.Query(ctx, topologyClientQuery(timeConds, byMinute), timeArgs...)
 	if err != nil {
 		// 取不到时服务之间的图照样返回（只有被调方记的边、没有数据库节点），但要留痕；CallerSide 为 false
 		skips.add(fmt.Errorf("拓扑调用一侧的查询: %w", err))
@@ -124,10 +136,22 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 				break
 			}
 			var c apm.ClientCallGroup
-			if err := clientRows.Scan(&c.Service, &c.Namespace, &c.Environment, &c.K8sNamespace, &c.DBSystem, &c.DBName, &c.PeerService, &c.PeerHost, &c.PeerPort,
-				&c.Calls, &c.ErrorSpans, &c.Failures, &c.P95Ms, &c.P99Ms, &c.MaxMs, &c.DurationNs); err != nil {
+			var minutes, minuteCalls, minuteErrors, minuteNs []uint64
+			dest := []any{&c.Service, &c.Namespace, &c.Environment, &c.K8sNamespace, &c.DBSystem, &c.DBName, &c.PeerService, &c.PeerHost, &c.PeerPort,
+				&c.Calls, &c.ErrorSpans, &c.Failures, &c.P95Ms, &c.P99Ms, &c.MaxMs, &c.DurationNs}
+			if byMinute {
+				dest = append(dest, &minutes, &minuteCalls, &minuteErrors, &minuteNs)
+			}
+			if err := clientRows.Scan(dest...); err != nil {
 				skips.add(err)
 				continue
+			}
+			if byMinute && len(topo.CallMinutes) < apm.MaxMinuteCalls && c.Outside() {
+				if one, err := apm.CallMinutesFromSums(c.ClientCallKey, minutes, minuteCalls, minuteErrors, minuteNs); err != nil {
+					skips.add(err) // 合计照用，只少了每分钟的
+				} else {
+					topo.CallMinutes = append(topo.CallMinutes, one)
+				}
 			}
 			groups = append(groups, c)
 		}

@@ -15,6 +15,9 @@ type ServiceMinutes struct {
 	LogsAt time.Time         `json:"logsAt,omitzero"`
 	List   []MinutesOfOne    `json:"list,omitempty"`
 	Logs   []LogMinutesOfOne `json:"logs,omitempty"`
+	// Calls 各服务调数据库、集群外面的地址；CallsAt 查到哪一刻为止。旧版 Agent 不带
+	Calls   []apm.CallMinutes `json:"calls,omitempty"`
+	CallsAt time.Time         `json:"callsAt,omitzero"`
 }
 
 // MinutesOfOne 一个服务（命名空间，服务名，环境）每一分钟的请求
@@ -50,7 +53,10 @@ func (o *OTelSnapshot) PackMinutes() {
 			}
 		}
 	}
-	if o.ServiceMinutes = &out; out.At.IsZero() && out.LogsAt.IsZero() {
+	if t := o.APMTopology; t != nil && len(t.CallMinutes) > 0 {
+		out.Calls, out.CallsAt = t.CallMinutes, t.CallMinutesAt
+	}
+	if o.ServiceMinutes = &out; out.At.IsZero() && out.LogsAt.IsZero() && out.CallsAt.IsZero() {
 		o.ServiceMinutes = nil
 	}
 }
@@ -62,6 +68,9 @@ func (o *OTelSnapshot) UnpackMinutes() {
 	}
 	in := o.ServiceMinutes
 	o.APMServicesAt = in.At
+	if o.APMTopology != nil {
+		o.APMTopology.CallMinutes, o.APMTopology.CallMinutesAt = in.Calls, in.CallsAt
+	}
 	requests := make(map[apm.ServiceRef][]apm.MinuteStats, len(in.List))
 	for _, one := range in.List {
 		requests[apm.ServiceRef{Namespace: one.Namespace, Name: one.Name, Environment: one.Environment}] = one.Minutes

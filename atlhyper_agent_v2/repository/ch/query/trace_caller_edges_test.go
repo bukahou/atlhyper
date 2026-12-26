@@ -14,7 +14,7 @@ import (
 // 对端的主机与端口新旧名都认（没有 server.address 时取 url.full 里的），失败按服务错误率同一条规则数
 func TestTopologyClientQuery_Shape(t *testing.T) {
 	conds, _ := traceTimeCondition("Timestamp", 15*time.Minute, "", "")
-	q := topologyClientQuery(conds)
+	q := topologyClientQuery(conds, false)
 	for _, must := range []string{
 		"SpanKind = " + apm.SQLSpanKindClient,
 		"Timestamp >= now() - INTERVAL 900 SECOND",
@@ -81,7 +81,7 @@ func TestGetTopology_CallerEdges(t *testing.T) {
 		topologyNodesQuery(sec, svcWhere): `SELECT 'gateway', 'shop', '', 1.0, 1.0, 0, 1.0, 2.0, 1.0 WHERE 0`,
 		topologyEdgesQuery(edgeWhere):     `SELECT 'shop', 'a', '', 'shop', 'b', '', 1, 1.0, 1.0, 1.0, 0.0, 1.0 WHERE 0`,
 	}
-	clientQ := topologyClientQuery(timeConds)
+	clientQ := topologyClientQuery(timeConds, false)
 	run := func(t *testing.T, clientRows string) *apm.Topology {
 		t.Helper()
 		canned := map[string]string{}
@@ -218,5 +218,23 @@ func TestGetTopology_ByEnvironment(t *testing.T) {
 	}
 	if len(callers) != 1 || callers[0].Environment != "dev" || callers[0].K8sNamespace != "shop-dev" {
 		t.Errorf("调用一侧的边带环境与 K8s 命名空间：%+v", callers)
+	}
+}
+
+// 快照的那一条：每一分钟自己的数与合计在同一条汇总里，只扫一遍、分组与上限不变；页面现查的不带
+func TestTopologyClientQuery_ByMinute(t *testing.T) {
+	conds := []string{"Timestamp >= now() - INTERVAL 900 SECOND"}
+	plain, byMinute := topologyClientQuery(conds, false), topologyClientQuery(conds, true)
+	if strings.Contains(plain, "minutes") {
+		t.Errorf("页面现查的不该带每分钟的数：\n%s", plain)
+	}
+	for _, want := range []string{"AS minutes", "AS minuteCalls", "AS minuteErrors", "AS minuteNs"} {
+		if !strings.Contains(byMinute, want) {
+			t.Errorf("缺 %q：\n%s", want, byMinute)
+		}
+	}
+	tail := func(q string) string { return q[strings.Index(q, "FROM otel_traces"):] }
+	if strings.Count(byMinute, "SELECT") != 1 || tail(plain) != tail(byMinute) {
+		t.Errorf("读的范围、分组、上限该与原来相同：\n%s", byMinute)
 	}
 }

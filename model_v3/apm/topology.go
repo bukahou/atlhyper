@@ -2,7 +2,11 @@
 
 package apm
 
-import model_v3 "AtlHyper/model_v3"
+import (
+	"time"
+
+	model_v3 "AtlHyper/model_v3"
+)
 
 // ============================================================
 // APM 服务拓扑
@@ -51,6 +55,11 @@ type Topology struct {
 	// CallerK8s 调用一侧的聚合带了调用方的 K8s 命名空间（CallerEdge.K8sNamespace；为空 = 调用方不在 K8s 里）。
 	// 旧版 Agent 为 false：调用方的 K8s 命名空间只能按它的服务命名空间算
 	CallerK8s bool `json:"callerK8s,omitempty"`
+
+	// CallMinutes 调数据库、集群外面的地址，每一分钟自己的数（只有快照里的那一份带）；CallMinutesAt 查到哪一刻为止。
+	// 另外上报（cluster.ServiceMinutes），不随拓扑给页面
+	CallMinutes   []CallMinutes `json:"-"`
+	CallMinutesAt time.Time     `json:"-"`
 }
 
 // CallerEdge 调用方（Namespace/Service）记下的、调一个对端的段的统计。

@@ -184,6 +184,8 @@ type TraceQueryRepository interface {
 	// ListServicesByMinute 同一条汇总，另带每一分钟自己的数（APMService.Minutes）
 	ListServicesByMinute(ctx context.Context, since time.Duration) ([]apm.APMService, error)
 	GetTopology(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.Topology, error)
+	// GetTopologyByMinute 同几条查询，另带调数据库、集群外面的地址每一分钟自己的数（Topology.CallMinutes）
+	GetTopologyByMinute(ctx context.Context, since time.Duration) (*apm.Topology, error)
 	ListOperations(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.OperationStats, error)
 	GetHTTPStats(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error)
 	GetDBStats(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error)

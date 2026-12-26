@@ -56,7 +56,7 @@ func (r *dashboardRepository) ListAPMServices(ctx context.Context) ([]apm.APMSer
 }
 
 func (r *dashboardRepository) GetAPMTopology(ctx context.Context) (*apm.Topology, error) {
-	return r.trace.GetTopology(ctx, apm.SnapshotWindow, "", "")
+	return r.trace.GetTopologyByMinute(ctx, apm.SnapshotWindow)
 }
 func (r *dashboardRepository) ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, *slo.SLOWindowCoverage, error) {
 	return r.slo.ListIngressSLO(ctx, since)
