@@ -6,6 +6,8 @@ const (
 	receiverPrometheus = "prometheus"
 	receiverKubelet    = "receiver_creator/kubeletstats"
 
+	receiverContainerLogs = "file_log/containers"
+
 	processorMemory          = "memory_limiter"
 	processorBatch           = "batch"
 	processorBatchMetrics    = "batch/metrics"
@@ -16,14 +18,20 @@ const (
 	processorRestoreInstance = "transform/restore_instance"
 	processorIngress         = "transform/ingress_normalize"
 	processorOwnPod          = "resource/pod"
+	processorNode            = "resource/node"
+	processorOldLogs         = "filter/old_logs"
+	processorContainerLogs   = "transform/container_logs"
 
 	exporterDebug      = "debug"
 	exporterPrometheus = "prometheus"
 	exporterClickHouse = "clickhouse"
 	exporterStation    = "otlp_http"
 
+	exporterStationLogs = "otlp_http/logs"
+
 	extensionHealth       = "health_check"
 	extensionNodeObserver = "k8s_observer"
+	extensionLogPositions = "file_storage/log_positions"
 )
 
 // layout 每条管道都先过内存上限；带 Pod 信息要在攒批之前（攒批之后没有连接，认不出是哪个 Pod 发来的）
