@@ -24,10 +24,8 @@ const (
 	extensionNodeObserver = "k8s_observer"
 )
 
-// stationConfig 放在 ClickHouse 旁边的那一个采集器。
-//
-// 每条管道都先过内存上限；带 Pod 信息要在攒批之前（攒批之后没有连接，认不出是哪个 Pod 发来的）。
-func stationConfig(p Params) config {
+// layout 每条管道都先过内存上限；带 Pod 信息要在攒批之前（攒批之后没有连接，认不出是哪个 Pod 发来的）
+func (p StationParams) layout() config {
 	c := config{
 		Receivers: components{receiverOTLP: receiveOTLP()},
 		Processors: components{

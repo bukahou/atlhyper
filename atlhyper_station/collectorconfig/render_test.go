@@ -17,9 +17,8 @@ import (
 )
 
 // sampleParams 与 testdata/station.yaml 对应的参数
-func sampleParams() Params {
-	return Params{
-		Role:        RoleStation,
+func sampleParams() StationParams {
+	return StationParams{
 		ClusterName: "cluster-1",
 		ClickHouse:  ClickHouseParams{Address: "127.0.0.1:9000", Database: "atlhyper", Retention: 168 * time.Hour},
 		Scrape:      ScrapeParams{Kubelet: true, CiliumEnvoy: true, CiliumDrops: true},
@@ -123,7 +122,7 @@ func TestRender_EveryComponentIsWired(t *testing.T) {
 	for scrape, params := range everyScrape() {
 		p := sampleParams()
 		p.Scrape = params
-		c := stationConfig(p)
+		c := p.layout()
 		used := map[string][]string{"extensions": c.Service.Extensions}
 		for name, pl := range c.Service.Pipelines {
 			if len(pl.Receivers) == 0 || len(pl.Exporters) == 0 {
@@ -194,20 +193,19 @@ func TestRender_ParamsLandInTheConfig(t *testing.T) {
 func TestValidate(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
-		change func(p *Params)
+		change func(p *StationParams)
 		want   []string // 报错里要有的
 	}{
-		{"都对", func(*Params) {}, nil},
-		{"什么都没给", func(p *Params) { *p = Params{} }, []string{"角色", "集群名", "地址", "库名", "保留时长", "内存上限", "发送队列"}},
-		{"角色还没有", func(p *Params) { p.Role = "agent" }, []string{`角色 "agent"`, "station"}},
-		{"集群名只有空白", func(p *Params) { p.ClusterName = " \n" }, []string{"集群名"}},
-		{"地址没有端口", func(p *Params) { p.ClickHouse.Address = "127.0.0.1" }, []string{"主机:端口"}},
-		{"端口不是数", func(p *Params) { p.ClickHouse.Address = "127.0.0.1:native" }, []string{"端口不对"}},
-		{"地址没有主机", func(p *Params) { p.ClickHouse.Address = ":9000" }, []string{"主机:端口"}},
-		{"库名里有别的字符", func(p *Params) { p.ClickHouse.Database = "a-b" }, []string{"库名"}},
-		{"保留时长写错单位", func(p *Params) { p.ClickHouse.Retention = 168 * time.Second }, []string{"保留时长"}},
-		{"突增余量比上限大", func(p *Params) { p.Memory.SpikeLimitMiB = 2200 }, []string{"突增余量"}},
-		{"队列为零", func(p *Params) { p.Queue.Size = 0 }, []string{"发送队列"}},
+		{"都对", func(*StationParams) {}, nil},
+		{"什么都没给", func(p *StationParams) { *p = StationParams{} }, []string{"集群名", "地址", "库名", "保留时长", "内存上限", "发送队列"}},
+		{"集群名只有空白", func(p *StationParams) { p.ClusterName = " \n" }, []string{"集群名"}},
+		{"地址没有端口", func(p *StationParams) { p.ClickHouse.Address = "127.0.0.1" }, []string{"主机:端口"}},
+		{"端口不是数", func(p *StationParams) { p.ClickHouse.Address = "127.0.0.1:native" }, []string{"端口不对"}},
+		{"地址没有主机", func(p *StationParams) { p.ClickHouse.Address = ":9000" }, []string{"主机:端口"}},
+		{"库名里有别的字符", func(p *StationParams) { p.ClickHouse.Database = "a-b" }, []string{"库名"}},
+		{"保留时长写错单位", func(p *StationParams) { p.ClickHouse.Retention = 168 * time.Second }, []string{"保留时长"}},
+		{"突增余量比上限大", func(p *StationParams) { p.Memory.SpikeLimitMiB = 2200 }, []string{"突增余量"}},
+		{"队列为零", func(p *StationParams) { p.Queue.Size = 0 }, []string{"发送队列"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := sampleParams()

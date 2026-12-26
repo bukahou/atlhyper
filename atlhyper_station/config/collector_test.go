@@ -30,12 +30,12 @@ func TestLoadCollectorParams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := collectorconfig.Params{
-		Role: collectorconfig.RoleStation, ClusterName: "cluster-1",
-		ClickHouse: collectorconfig.ClickHouseParams{Address: "127.0.0.1:9000", Database: "atlhyper", Retention: 168 * time.Hour},
-		Scrape:     collectorconfig.ScrapeParams{Kubelet: true, CiliumEnvoy: true, CiliumDrops: true}, // 没写就都抓
-		Memory:     collectorconfig.MemoryParams{LimitMiB: 2200, SpikeLimitMiB: 500},
-		Queue:      collectorconfig.QueueParams{Size: 1000, Consumers: 20},
+	want := collectorconfig.StationParams{
+		ClusterName: "cluster-1",
+		ClickHouse:  collectorconfig.ClickHouseParams{Address: "127.0.0.1:9000", Database: "atlhyper", Retention: 168 * time.Hour},
+		Scrape:      collectorconfig.ScrapeParams{Kubelet: true, CiliumEnvoy: true, CiliumDrops: true}, // 没写就都抓
+		Memory:      collectorconfig.MemoryParams{LimitMiB: 2200, SpikeLimitMiB: 500},
+		Queue:       collectorconfig.QueueParams{Size: 1000, Consumers: 20},
 	}
 	if got != want {
 		t.Errorf("得到 %+v\n要   %+v", got, want)

@@ -35,7 +35,7 @@ type collectorEnv struct {
 }
 
 // LoadCollectorParams 从环境变量读出 Station 里那一个采集器的参数；缺了、写错的一次说全，都写着变量名
-func LoadCollectorParams() (collectorconfig.Params, error) {
+func LoadCollectorParams() (collectorconfig.StationParams, error) {
 	cfg, err := env.ParseAs[collectorEnv]()
 	problems := []error{envkeys.Named(err, collectorEnv{})}
 	if cfg.Agent.ClusterID == "" {
@@ -45,10 +45,9 @@ func LoadCollectorParams() (collectorconfig.Params, error) {
 	address, err := nativeAddress(cfg.ClickHouse.Endpoint)
 	problems = append(problems, err)
 	if err := errors.Join(problems...); err != nil {
-		return collectorconfig.Params{}, err
+		return collectorconfig.StationParams{}, err
 	}
-	return collectorconfig.Params{
-		Role:        collectorconfig.RoleStation,
+	return collectorconfig.StationParams{
 		ClusterName: cfg.Agent.ClusterID,
 		ClickHouse: collectorconfig.ClickHouseParams{
 			Address: address, Database: cfg.ClickHouse.Database, Retention: cfg.Retention, Username: cfg.ClickHouseUsername,
