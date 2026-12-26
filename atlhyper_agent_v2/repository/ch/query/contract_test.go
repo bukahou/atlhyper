@@ -48,7 +48,7 @@ func TestRunEnumContractChecks_FirstCheckWaits(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 			defer cancel()
 			client := &cannedRows{fail: errors.New("没有连上")}
-			RunEnumContractChecks(ctx, client, nil, tc.delay, 0)
+			RunEnumContractChecks(ctx, client, ContractObjects{}, tc.delay, 0)
 			if got := len(client.queries) > 0; got != tc.want {
 				t.Errorf("查过 = %v，要 %v", got, tc.want)
 			}

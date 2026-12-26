@@ -349,6 +349,7 @@ func nodeNameOfHost(host string, ipToName map[string]string) string {
 
 // kubeletStatsCollectedQuery 近 15 分钟采到了哪些 kubelet 用量
 func kubeletStatsCollectedQuery() string {
-	return "SELECT DISTINCT MetricName FROM otel_metrics_gauge WHERE MetricName IN ('" + strings.Join(kubeletUsageNames(), "', '") +
+	names := append(volumeMetricNames(), KubeletStatsMetrics...)
+	return "SELECT DISTINCT MetricName FROM otel_metrics_gauge WHERE MetricName IN ('" + strings.Join(names, "', '") +
 		"') AND TimeUnix > now() - INTERVAL " + metricsCollectedWindow
 }

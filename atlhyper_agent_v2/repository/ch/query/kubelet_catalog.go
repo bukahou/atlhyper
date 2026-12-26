@@ -3,14 +3,10 @@
 // 采集端：atlhyper_station/collectorconfig。Pod 与容器的来自官方的 kubeletstats 接收器（receiver_creator/kubeletstats +
 // filter/kubeletstats，只放行这几个指标）；存储卷的来自 kubelet 自己的 /metrics，改成这里的名字再入库（kubelet_volumes.go）。
 // 查询端：容量查询（capacity.go）与 Pod 曲线（metrics_pod.go）只认这里的常量；采集器那边改名时只改这一处。
-// 自检：VerifyKubeletStatsCollected 核对 ClickHouse 里采到了没有。
+// 自检：VerifyKubeletStatsCollected（kubelet_contract.go）核对 ClickHouse 里采到了没有。
 package query
 
-import (
-	"slices"
-
-	"AtlHyper/model_v3/metrics"
-)
+import "AtlHyper/model_v3/metrics"
 
 // 用到的 kubelet 用量（都是 gauge，进 otel_metrics_gauge），名字都照 kubeletstats 的写法
 const (
@@ -34,9 +30,8 @@ var KubeletVolumeMetrics = []VolumeMetric{
 	{KubeletVolumeCapacity, "kubelet_volume_stats_capacity_bytes"},
 }
 
-// kubeletUsageNames 上面两份在库里的全部名字
-func kubeletUsageNames() []string {
-	names := slices.Clone(KubeletStatsMetrics)
+// volumeMetricNames 存储卷指标在库里的名字
+func volumeMetricNames() (names []string) {
 	for _, metric := range KubeletVolumeMetrics {
 		names = append(names, metric.Name)
 	}

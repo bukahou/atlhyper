@@ -14,7 +14,7 @@ func (a *Agent) startSelfChecks(ctx context.Context) {
 	// 都由 Collector exporter 或上报方 SDK 决定，对不上时查询会静默返回空行。启动后查一次并
 	// 每 10 分钟重跑 —— 被观测应用往往在 Agent 启动之后才开始上报，只查一次会错过。
 	if a.chClient != nil {
-		go chquery.RunEnumContractChecks(ctx, a.chClient, a.nodeRepo, a.contractDelay, 10*time.Minute)
+		go chquery.RunEnumContractChecks(ctx, a.chClient, a.contractWith, a.contractDelay, 10*time.Minute)
 		if a.probeExport {
 			go chquery.RunProbeContractChecks(ctx, a.chClient, 10*time.Minute)
 		}
