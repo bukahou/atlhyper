@@ -137,10 +137,11 @@ func (r *traceRepository) topology(ctx context.Context, since time.Duration, sta
 			}
 			var c apm.ClientCallGroup
 			var minutes, minuteCalls, minuteErrors, minuteNs []uint64
+			var addresses []string
 			dest := []any{&c.Service, &c.Namespace, &c.Environment, &c.K8sNamespace, &c.DBSystem, &c.DBName, &c.PeerService, &c.PeerHost, &c.PeerPort,
 				&c.Calls, &c.ErrorSpans, &c.Failures, &c.P95Ms, &c.P99Ms, &c.MaxMs, &c.DurationNs}
 			if byMinute {
-				dest = append(dest, &minutes, &minuteCalls, &minuteErrors, &minuteNs)
+				dest = append(dest, &minutes, &minuteCalls, &minuteErrors, &minuteNs, &addresses)
 			}
 			if err := clientRows.Scan(dest...); err != nil {
 				skips.add(err)
@@ -150,6 +151,7 @@ func (r *traceRepository) topology(ctx context.Context, since time.Duration, sta
 				if one, err := apm.CallMinutesFromSums(c.ClientCallKey, minutes, minuteCalls, minuteErrors, minuteNs); err != nil {
 					skips.add(err) // 合计照用，只少了每分钟的
 				} else {
+					one.Addresses = addresses
 					topo.CallMinutes = append(topo.CallMinutes, one)
 				}
 			}

@@ -19,7 +19,7 @@ const maxCallerEdgeRows = apm.MaxCallerEdges
 func topologyClientQuery(timeConds []string, byMinute bool) string {
 	q, minutes := "quantiles(0.95, 0.99)(Duration)", ""
 	if byMinute { // 同样的行只扫一遍，多几个按分钟的合计列
-		minutes = ",\n\t\t       " + apm.SQLCallMinutes(serverFailureCond())
+		minutes = ",\n\t\t       " + apm.SQLCallMinutes(serverFailureCond()) + ",\n\t\t       " + dbAddressesCol()
 	}
 	return fmt.Sprintf(`
 		SELECT `+clientCallCols()+`,
@@ -36,6 +36,13 @@ func topologyClientQuery(timeConds []string, byMinute bool) string {
 		ORDER BY calls DESC
 		LIMIT %d
 	`, minutes, strings.Join(timeConds, " AND "), maxCallerEdgeRows+1)
+}
+
+// dbAddressesCol 这一组数据库调用调到了哪几个地址（库名相同的两个库靠它分开；分组不按它，数据库节点的分位数才不变）
+func dbAddressesCol() string {
+	host := peerHostExpr()
+	return fmt.Sprintf("arraySort(groupUniqArrayIf(%d)(%s, %s != '' AND %s != '')) AS addresses",
+		apm.MaxCallAddresses+1, host, spanAttrExpr(apm.AttrDBSystem), host)
 }
 
 // clientCallKeys 调用一侧按什么分组（clientCallCols 的别名，与 apm.ClientCallKey 同序）

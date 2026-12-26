@@ -228,7 +228,10 @@ func TestTopologyClientQuery_ByMinute(t *testing.T) {
 	if strings.Contains(plain, "minutes") {
 		t.Errorf("页面现查的不该带每分钟的数：\n%s", plain)
 	}
-	for _, want := range []string{"AS minutes", "AS minuteCalls", "AS minuteErrors", "AS minuteNs"} {
+	if strings.Contains(plain, "addresses") {
+		t.Errorf("页面现查的不该带地址：\n%s", plain)
+	}
+	for _, want := range []string{"AS minutes", "AS minuteCalls", "AS minuteErrors", "AS minuteNs", "AS addresses"} {
 		if !strings.Contains(byMinute, want) {
 			t.Errorf("缺 %q：\n%s", want, byMinute)
 		}

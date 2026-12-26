@@ -18,7 +18,13 @@ type CallMinutes struct {
 	Count  []int64 `json:"n"`
 	Errors []int64 `json:"e,omitempty"` // 没有失败的不带
 	SumUs  []int64 `json:"d"`           // 耗时合计（微秒）
+	// Addresses 数据库调用：这一组调到的地址，照应用自己写的、去重排序；没报的、旧版 Station 为空，超过 MaxCallAddresses 个的只有一部分。
+	// 不在分组键里：一个库分几个地址调时，拓扑里照旧是一组
+	Addresses []string `json:"a,omitempty"`
 }
+
+// MaxCallAddresses 一组调用最多认几个地址；多于它的取到 MaxCallAddresses+1 个为止，看得出没取全
+const MaxCallAddresses = 8
 
 // CallMinute 其中一分钟
 type CallMinute struct {

@@ -12,6 +12,7 @@ func TestCallMinutes_FromSums(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	got.Addresses = []string{"db.data.svc"}
 	raw, _ := json.Marshal(got)
 	var back CallMinutes
 	if err := json.Unmarshal(raw, &back); err != nil || !reflect.DeepEqual(got, back) {
