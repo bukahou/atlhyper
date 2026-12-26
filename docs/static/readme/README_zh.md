@@ -10,7 +10,13 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 
 它要解决的是一个常见的问题：这些信号通常分散在不同的工具里，出故障时要靠值班的人自己把它们串起来。AtlHyper 把所有信号对到同一组对象上（入口、服务、Pod、节点），维护它们之间的依赖图，算出哪个问题先出现、又影响到了哪些地方。
 
-整体是 Master–Agent 结构：一个 Master 负责状态、API 和网页界面；每个集群一个 Agent，负责采集数据和执行指令。
+它由三部分组成：
+
+- **Master（主控）** — 保存状态、判断哪里有问题，提供 API 和网页界面。只有一个。
+- **Station** — 每个集群一个。接收并存放这个集群的链路、日志和指标，读 Kubernetes，执行指令。由它去连主控，所以集群不用开放入站端口。
+- **Agent** — 每台节点一个。把只有那台节点自己知道的数据（CPU、内存、磁盘、网络）发给 Station。
+
+网页上和变量名里（`AGENT_*`），Station 仍然叫 Agent。
 
 ---
 
@@ -38,7 +44,7 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 - **日志** — 搜索与筛选、按级别统计的条数曲线、与链路关联的结构化日志。
 - **错误** — 按服务、错误类型和出错的操作把同一种错误合成一条，标明新出现、又出现、变多还是持续，并给出出错的位置、出错请求的共同点、样例和最近的代码改动。
 - **变更** — 一条时间线汇总发布、扩缩容、配置改动、Job、节点封锁与重启、Pod 镜像就地改动、AtlHyper 下发的指令和方案，以及设置的改动。能判断出来时标明是谁做的（AtlHyper、Argo CD、HPA、滚动重启、kubectl、定时任务）。
-- **SLO 与外部探测** — 按对外域名设定 SLO 目标，查看错误预算和延迟分布，数据来自入口的指标。Agent 还会探测每个对外域名，记录能否打开、证书何时到期。
+- **SLO 与外部探测** — 按对外域名设定 SLO 目标，查看错误预算和延迟分布，数据来自入口的指标。Station 还会探测每个对外域名，记录能否打开、证书何时到期。
 - **基础设施与容量** — 节点的硬件指标与健康状况、21 类 Kubernetes 资源；预测存储卷、节点内存和集群可调度内存什么时候用完；列出申请量与实际用量相差较大的工作负载（调整可以做成方案）。
 - **AI 应用** — 集群里调用大模型的服务（包括 AtlHyper 自己），数据来自遵循 OpenTelemetry GenAI 约定的链路：调用次数、token 用量、错误；服务记录了的话，还能看到提示词和回答。
 - **按需剖析** — 对容器上有名为 `pprof` 端口的 Pod 抓取 CPU、堆内存或协程剖析。
@@ -46,7 +52,7 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 
 ### 运维与管理
 
-- **多集群** — 登记集群，为每个 Agent 签发令牌。
+- **多集群** — 登记集群，为每个集群的 Station 签发令牌。
 - **集群操作** — 重启 Pod 和工作负载、扩缩容、更换镜像、封锁与解封节点。下发之前，弹窗会列出相关的事实与提醒。
 - **通知** — 邮件（SMTP）和 Slack（Webhook）。支持路由规则、静默、抑制、分组、重复提醒、重试和发送记录。系统自带的检测可以逐项关闭。
 - **权限与登录** — 四个权限等级；本地账号，也可以通过 OpenID Connect 提供方登录；服务账号的令牌用于 MCP 入口。
@@ -87,9 +93,9 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 | 组件 | 技术 | 说明 |
 |------|------|------|
 | **Master** | Go 1.26 + net/http + SQLite | API、状态、AIOps 引擎、AI、方案、通知、MCP 入口 |
-| **Agent** | Go 1.26 + client-go + ClickHouse 客户端 | 集群快照、ClickHouse 查询、外部探测、指令执行 |
+| **Station** | Go 1.26 + client-go；OpenTelemetry Collector；ClickHouse | 集群快照、指令执行、外部探测；接收、存放、查询链路、日志和指标 |
+| **Agent** | node_exporter + OpenTelemetry Collector | 一台节点的指标 |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | 网页界面；图表与依赖图用 SVG 绘制 |
-| **遥测** | OpenTelemetry Collector + ClickHouse | 存放链路、日志和指标，由 Agent 查询 |
 | **AI** | OpenAI（及兼容）/ Anthropic / Gemini / Ollama / AWS Bedrock | 调查、对话、摘要和复盘初稿 |
 
 ---
@@ -111,24 +117,29 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 │   AIOps engine · AI (models, tools) · Plans · Notifications · Errors · Changes      │
 │   SLO · Capacity · Probes · Postmortems · Profiles · ...                            │
 │                                                                                     │
-│   AgentSDK (snapshots, commands, heartbeats)                                        │
+│   Station endpoint (snapshots, commands, heartbeats)                                │
 └────────────────────────────────────────▲────────────────────────────────────────────┘
                                          │  HTTP, one token per cluster
-              ┌──────────────────────────┼──────────────────────────┐
-              │                          │                          │
-     ┌────────┴────────┐        ┌────────┴────────┐        ┌────────┴────────┐
-     │ Agent (cluster A)│       │ Agent (cluster B)│       │ Agent (cluster N)│
-     │ Kubernetes API   │       │       ...        │       │       ...        │
-     │ ClickHouse query │       │                  │       │                  │
-     │ External probes  │       │                  │       │                  │
-     │ Commands         │       │                  │       │                  │
-     └────────┬─────────┘       └──────────────────┘       └──────────────────┘
-              │
-     ┌────────┴──────────────────────────────────────────────┐
-     │ Cluster: OpenTelemetry Collector ──▶ ClickHouse         │
-     │ (traces, logs, node and kubelet metrics, ingress        │
-     │  metrics, probe results)                                │
-     └─────────────────────────────────────────────────────────┘
+               ┌─────────────────────────┼─────────────────────────┐
+               │                         │                         │
+┌──────────────┴──────────────┐ ┌────────┴────────────┐ ┌──────────┴──────────┐
+│ Station (cluster A)         │ │ Station (cluster B) │ │ Station (cluster N) │
+│                             │ │                     │ │                     │
+│ Station program:            │ │         ...         │ │         ...         │
+│   Kubernetes API, commands, │ │                     │ │                     │
+│   external probes, queries  │ │                     │ │                     │
+│      ▼                      │ │                     │ │                     │
+│ ClickHouse ◀── Collector    │ │                     │ │                     │
+└────────────────────▲────────┘ └─────────────────────┘ └─────────────────────┘
+                     │ OTLP
+         ┌───────────┴────────────┐
+         │                        │
+┌────────┴────────┐  ┌────────────┴───────────┐
+│ Agent           │  │ Applications           │
+│ (every node)    │  │ (OpenTelemetry SDK)    │
+│ node_exporter,  │  │ traces, logs, metrics  │
+│ Collector       │  │                        │
+└─────────────────┘  └────────────────────────┘
 ```
 
 ---
@@ -204,18 +215,18 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 
 ## 数据流
 
-### Agent ↔ Master
+### Station ↔ Master
 
 ```
-[快照]   Agent ──▶ Master
+[快照]   Station ──▶ Master
          Kubernetes 资源与事件，加上从 ClickHouse 查出的按时间窗聚合的数据
          （服务、服务之间的调用、入口 SLO、节点指标、日志）
 
-[指令]   Master 队列 ◀── Agent 轮询 ──▶ 执行 ──▶ 结果 ──▶ Master
+[指令]   Master 队列 ◀── Station 轮询 ──▶ 执行 ──▶ 结果 ──▶ Master
          写：重启、扩缩容、更换镜像、调整资源、封锁 / 解封节点
          读：链路、日志、指标和探测结果的查询；Pod 日志；ConfigMap 与 Secret 的值；抓取剖析
 
-[心跳]   Agent ──▶ Master（连接状态）
+[心跳]   Station ──▶ Master（连接状态）
 ```
 
 只存在于 ClickHouse 里的数据（单条链路、日志正文、较长的时间范围）按需经指令通道取回，Master 自己从不连接 ClickHouse。
@@ -223,16 +234,15 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 ### 遥测管道
 
 ```
-[链路、日志]   应用 ─────────────────▶ OTel Collector ──▶ ClickHouse
-[节点指标]     node_exporter ────────▶ OTel Collector ──▶ ClickHouse
-[Pod 指标]     kubelet stats ────────▶ OTel Collector ──▶ ClickHouse
-[入口指标]     Ingress 或网关 ───────▶ OTel Collector ──▶ ClickHouse
-[探测结果]     Agent（OTLP）─────────▶ OTel Collector ──▶ ClickHouse
-
-               ClickHouse ◀── Agent 查询
+[链路、日志、指标]  应用（OTLP） ──────────────▶ Collector ──▶ ClickHouse
+[节点指标]          node_exporter ──▶ Agent ───▶ Collector ──▶ ClickHouse
+[Pod 指标]          kubelet stats ─────────────▶ Collector ──▶ ClickHouse
+[入口指标]          Ingress 或网关 ────────────▶ Collector ──▶ ClickHouse
+[探测结果]          Station 的探测（OTLP） ────▶ Collector ──▶ ClickHouse
+                                                 └── 都在 Station 里 ───┘
 ```
 
-Agent 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指标按中立的名字查询（`ingress_request_total`、`ingress_request_duration_bucket`），集群里用的是哪种 Ingress 或网关，都由 Collector 映射成这两个名字。服务之间的调用来自链路，因此不需要服务网格。
+Station 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指标按中立的名字查询（`ingress_request_total`、`ingress_request_duration_bucket`），由 Collector 把 Ingress 或网关的指标换成这两个名字；安装包目前只对 Cilium 的 Gateway API 做了这件事。服务之间的调用来自链路，因此不需要服务网格。
 
 ---
 
@@ -387,8 +397,8 @@ kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
 
 - Go 1.26（见 `go.mod`）
 - Node.js 24
-- 运行 Agent 的 Kubernetes 集群
-- 可选：写入 ClickHouse 的 OpenTelemetry Collector。没有它时 Agent 以纯 Kubernetes 模式运行（资源、事件、变更和操作可用；链路、日志、指标和 SLO 的页面写明没有装遥测）。
+- 运行 Station 的 Kubernetes 集群
+- 可选：写入 ClickHouse 的 OpenTelemetry Collector。没有它时 Station 以纯 Kubernetes 模式运行（资源、事件、变更和操作可用；链路、日志、指标和 SLO 的页面写明没有装遥测）。
 
 ### 快速开始（开发）
 
@@ -402,7 +412,7 @@ export MASTER_JWT_SECRET=$(openssl rand -base64 32)
 export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 go run ./cmd/atlhyper_master_v2
-# Web/API: :8080, Agent 入口: :8081
+# Web/API: :8080, Station 入口: :8081
 # SQLite 文件: data/master.db
 ```
 
@@ -414,9 +424,9 @@ API_URL=http://localhost:8080 npm run dev
 # 打开 http://localhost:3000
 ```
 
-**3. 登记集群并启动 Agent**
+**3. 登记集群并启动 Station**
 
-以管理员登录，打开 **设置 → 集群**，登记集群 ID 并签发令牌（令牌只显示一次）。没有令牌时 Agent 不会启动。
+以管理员登录，打开 **设置 → 集群**，登记集群 ID 并签发令牌（令牌只显示一次）。没有令牌时 Station 不会启动。
 ```bash
 export AGENT_MASTER_URL=http://localhost:8081
 export AGENT_MASTER_TOKEN=<issued-token>
@@ -424,7 +434,7 @@ export AGENT_CLUSTER_ID=my-cluster          # 必须与登记的集群 ID 一致
 export AGENT_KUBECONFIG=$HOME/.kube/config  # 在集群内运行时省略
 # 可选: export AGENT_CLICKHOUSE_ENDPOINT=clickhouse://localhost:9000
 
-go run ./cmd/atlhyper_agent_v2
+go run ./cmd/atlhyper_station
 ```
 
 ### 网页测试
@@ -442,9 +452,11 @@ Dockerfile 在 `deploy/docker/`，在仓库根目录构建：
 
 ```bash
 docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   # Master
-docker build -f deploy/docker/Dockerfile.agent      -t atlhyper-agent .
+docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
 docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 ```
+
+Agent 没有自己的镜像：它跑的是 node_exporter 与 OpenTelemetry Collector 的官方镜像。Collector 启动之前，由 Station 的镜像生成它们的配置（`render-collector-config`）。
 
 Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一个副本。在 Master 镜像里库默认是 `/app/data/master.db`：给 `/app/data` 挂持久卷，否则换容器后数据不会留下（启动日志会写明）。
 
@@ -465,7 +477,7 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_ENCRYPTION_PREVIOUS_KEYS` | 否 | - | 逗号分隔的旧密钥，只在轮换 `MASTER_ENCRYPTION_KEY` 时用于解密；启动时用当前密钥重新加密 |
 | `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE` | 否 | - | 只在加密密钥丢了时用，平时不设。见[加密密钥丢了](#加密密钥丢了) |
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
-| `MASTER_AGENTSDK_PORT` | 否 | `8081` | Agent 入口端口 |
+| `MASTER_AGENTSDK_PORT` | 否 | `8081` | Station 连接用的端口 |
 | `MASTER_DB_PATH` | 否 | `data/master.db` | SQLite 文件，相对工作目录（镜像里是 `/app/data/master.db`）；复发日志库 `incident-journal.db` 在同一目录 |
 | `MASTER_PUBLIC_URL` | 否 | - | 用户访问 AtlHyper 的地址（如 `https://atlhyper.example.com`），用于在通知里附上事件链接 |
 | `MASTER_TIMEZONE` | 否 | `UTC` | 通知里显示时间用的 IANA 时区；存储和接口一律用 UTC |
@@ -473,8 +485,8 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_MAX_BODY_KB` | 否 | 见配置 | Web API 的请求限制 |
 | `MASTER_SESSION_ACCESS_TTL`、`MASTER_SESSION_IDLE_TIMEOUT`、`MASTER_SESSION_MAX_LIFETIME` | 否 | 见配置 | 网页会话的有效期。页面在后台用 `HttpOnly` Cookie 里的刷新令牌续期访问令牌。退出登录或停用账号会立即结束其会话 |
 | `MASTER_OIDC_ISSUER` | 否 | - | 启用通过 OpenID Connect 提供方登录。设置后 `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_REDIRECT_URL`（`https://<web-host>/api/v2/auth/oidc/callback`）和 `MASTER_OIDC_COOKIE_SECRET`（至少 32 字节）为必填。`MASTER_OIDC_DISPLAY_NAME` 设置登录按钮的文字 |
-| `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Agent 令牌校验：`off` / `warn` / `enforce`，其他值启动失败 |
-| `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | 否 | - | 首次启动时登记一个集群，它的 Agent 不用先登录签发令牌就能连上；安装包用它。两个一起给，或都不给。令牌是 `atlk_` 后面至少 43 个字母、数字、`-` 或 `_`。登记过集群之后不再起作用 |
+| `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Station 令牌的校验：`off` / `warn` / `enforce`，其他值启动失败 |
+| `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | 否 | - | 首次启动时登记一个集群，它的 Station 不用先登录签发令牌就能连上；安装包用它。两个一起给，或都不给。令牌是 `atlk_` 后面至少 43 个字母、数字、`-` 或 `_`。登记过集群之后不再起作用 |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | 否 | 见配置 | 单份快照的大小上限 |
 | `MASTER_MCP_PORT` | 否 | `0` | MCP 入口的端口（`/mcp`，Streamable HTTP，只读工具）；`0` 表示不启用。请求要带服务账号的令牌（**设置 → 成员与权限**），设置了 `MASTER_MCP_OAUTH_*` 时也可以带 OAuth 访问令牌 |
 | `MASTER_MCP_OAUTH_ISSUER`、`MASTER_MCP_OAUTH_JWKS_URL`、`MASTER_MCP_OAUTH_RESOURCE` | 否 | - | 接受 OAuth 授权服务器签发的 JWT 访问令牌（RFC 9068、`RS256`、scope `read`），让 MCP 客户端通过登录来连接。三项要么都设，要么都不设。resource 是客户端连接的确切地址（如 `https://mcp.example.com/mcp`）；受保护资源元数据（RFC 9728）在 `/.well-known/oauth-protected-resource` 下提供。令牌的签发方和主体必须对应一个通过 `MASTER_OIDC_ISSUER` 网页登录建立的账号；工具按该成员当前的等级开放 |
@@ -483,22 +495,22 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | 否 | `3` | 自动深度调查同时最多几起，多出来的排队；人点的不排队、不占名额 |
 | `MASTER_AI_BEDROCK_REGION` | 否 | 见配置 | Bedrock 提供方使用的 AWS 区域 |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | 否 | - | AI 的 GitHub 工具可以读取的私有仓库（`owner/repo`，逗号分隔）；为空时只读公开仓库。不要放存有凭据的仓库 |
-| `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | 否 | - | 用于 GitHub 连接的 GitHub App；回调地址是 `<网页地址>/auth/github/callback` |
+| `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | 否 | 见配置 | 用于 GitHub 连接的 GitHub App；回调地址是 `<网页地址>/auth/github/callback` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | AtlHyper 自身链路、运行时指标与日志的 OTLP 地址。不设时，AtlHyper 自己不会出现在 AI 应用和服务的运行时页签里 |
-| `MASTER_PPROF_PORT` | 否 | `0` | 只提供 `/debug/pprof/` 的端口，让 Agent 可以对 Master 做剖析；`0` 表示不开 |
+| `MASTER_PPROF_PORT` | 否 | `0` | 只提供 `/debug/pprof/` 的端口，让 Station 可以对 Master 做剖析；`0` 表示不开 |
 | `MASTER_LOG_LEVEL`、`MASTER_LOG_FORMAT` | 否 | `info`、`text` | 日志级别与格式（`text` / `json`） |
 
-#### Agent
+#### Station
 
 | 变量 | 必填 | 默认值 | 说明 |
 |------|------|--------|------|
-| `AGENT_MASTER_URL` | 否 | `http://localhost:8081` | Master 的 Agent 入口 |
+| `AGENT_MASTER_URL` | 否 | `http://localhost:8081` | Master 的地址，端口是给 Station 用的那一个（`MASTER_AGENTSDK_PORT`） |
 | `AGENT_MASTER_TOKEN` | 是 | - | 在 **设置 → 集群** 签发的集群令牌，每个请求都以 `Authorization: Bearer` 发送。请当作凭据保管 |
 | `AGENT_CLUSTER_ID` | 否 | kube-system 的 UID | 集群 ID，必须与登记的一致 |
 | `AGENT_KUBECONFIG` | 否 | - | kubeconfig 路径；为空时取 `KUBECONFIG`，再为空则用集群内配置 |
 | `AGENT_CLICKHOUSE_ENDPOINT` | 否 | - | ClickHouse 地址（如 `clickhouse://localhost:9000`）；为空时是纯 Kubernetes 模式 |
 | `AGENT_CLICKHOUSE_DATABASE` | 否 | `atlhyper` | ClickHouse 数据库 |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | Agent 发送外部探测结果的地址。不设时探测照常运行，但 SLO 没有外部视角的数据 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | Station 发送外部探测结果的地址。不设时探测照常运行，但 SLO 没有外部视角的数据 |
 | `AGENT_PROBE_INTERVAL`、`AGENT_PROBE_TIMEOUT`、`AGENT_PROBE_CONFIG_INTERVAL` | 否 | 见配置 | 外部探测的时间设置；每个域名自己的间隔在网页上设定 |
 | `AGENT_HEALTH_ADDR` | 否 | `:8082` | 健康检查地址 |
 | `AGENT_LOG_LEVEL`、`AGENT_LOG_FORMAT` | 否 | `info`、`text` | 日志级别与格式 |
@@ -529,7 +541,7 @@ atlhyper/
 ├── atlhyper_master_v2/     # Master
 │   ├── gateway/            #   HTTP API、登录、权限表
 │   ├── service/            #   网关调用的查询与操作入口
-│   ├── agentsdk/           #   Agent 入口（快照、指令、心跳）
+│   ├── agentsdk/           #   Station 入口（快照、指令、心跳）
 │   ├── processor/          #   快照处理
 │   ├── datahub/            #   最新快照的内存存储
 │   ├── mq/                 #   指令队列
@@ -543,7 +555,8 @@ atlhyper/
 │   └── ...                 #   每个功能一个目录：changes、errorgroups、capacity、
 │                           #   probes、slo、postmortem、profiles、genai、insight、github ……
 │
-├── atlhyper_agent_v2/      # Agent
+├── atlhyper_station/       # Station：它的 Collector 与每个 Agent 里那一个的配置
+├── atlhyper_agent_v2/      # Station：读 Kubernetes、查询、执行指令的程序
 │   ├── sdk/                #   Kubernetes 与 ClickHouse 客户端
 │   ├── repository/         #   Kubernetes 资源与 ClickHouse 查询
 │   ├── service/            #   快照、指令、外部探测
@@ -557,10 +570,10 @@ atlhyper/
 │       ├── ui/             #   按页面区域划分的组件
 │       ├── queries/        #   取数
 │       ├── api/            #   API 客户端
-│       └── i18n/           #   中文与日文
+│       └── i18n/           #   中文、日文与英文
 │
 ├── api/                    # OpenAPI 规格（openapi.yaml），前端类型由它生成
-├── model_v3/               # Master 与 Agent 共用的数据模型
+├── model_v3/               # Master 与 Station 共用的数据模型
 ├── common/                 # 共用包（logger、crypto、gzip 等）
 ├── cmd/                    # 入口
 ├── deploy/docker/          # Dockerfile
@@ -626,11 +639,11 @@ Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
 ### 其他措施
 
 - **登录** — 本地账号（bcrypt），或 OpenID Connect 提供方。第一次通过 OIDC 登录时建立 0 级成员。每个请求都从数据库读取当前的等级和账号状态，不信任令牌里的内容。登录尝试有频率限制并记入审计。
-- **Secret** — Secret 的值只在 Operator 请求时经 Agent 读取，每次读取都写进审计日志。
+- **Secret** — Secret 的值只在 Operator 请求时经 Station 读取，每次读取都写进审计日志。
 - **审计** — 登录、操作、方案的批准、设置的改动以及敏感内容的读取都会记入审计。
 - **库中的凭据** — 模型 API Key 和通知用的凭据用 `MASTER_ENCRYPTION_KEY` 加密存储。集群令牌和服务账号令牌只存哈希，签发时只显示一次。
-- **AtlHyper 自己的遥测** — 设了 `OTEL_EXPORTER_OTLP_ENDPOINT` 时，AtlHyper 自己收请求的段不记客户端地址与 UA，导出的日志只带用户编号：不带用户名、角色、客户端地址和 Agent 的原始错误。主控的标准输出里仍有这些，只有能读它容器日志的人看得到；谁在什么时候从哪里做了什么，看审计。
-- **Agent** — Agent 的每个请求都带着所属集群的令牌；默认拒绝没有有效令牌的请求。
+- **AtlHyper 自己的遥测** — 设了 `OTEL_EXPORTER_OTLP_ENDPOINT` 时，AtlHyper 自己收请求的段不记客户端地址与 UA，导出的日志只带用户编号：不带用户名、角色、客户端地址和 Station 的原始错误。主控的标准输出里仍有这些，只有能读它容器日志的人看得到；谁在什么时候从哪里做了什么，看审计。
+- **Station** — Station 的每个请求都带着所属集群的令牌；默认拒绝没有有效令牌的请求。
 - **AI 的输出** — 发给外部模型和 MCP 客户端的文本，在发出前把形似凭据的字符串替换掉。从其他服务记录下来的提示词和回答只有 Operator 及以上可以查看，每次查看都记入审计。
 - **代码** — 代码里不硬编码任何凭据，所有凭据都来自环境变量或加密存储的设置。
 
