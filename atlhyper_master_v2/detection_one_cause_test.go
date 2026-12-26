@@ -99,9 +99,12 @@ func (p *detectionPlay) spreadOf(id string) map[string]string {
 }
 
 func (s oneCauseSeen) describe(broke time.Time) string {
-	var b strings.Builder
+	var b, b2 strings.Builder
 	fmt.Fprintf(&b, "列表 %d 行，通知 %d 条，自动深入调查 %d 起\n", len(s.rows), len(s.told), len(s.studied))
 	for _, r := range s.rows {
+		if b := r.Blamed; b != nil {
+			fmt.Fprintf(&b2, "  %s 是 %s 带的：失败 %v，平时 %v 毫秒 %v%%，现在 %v 毫秒 %v%%，占 %d%%，%d 个调用方里 %d 个坏\n", r.Subject, b.Key(), b.Failing, b.UsualMs, b.UsualErrorPct, b.NowMs, b.NowErrorPct, b.SharePct, b.Callers, b.Worse)
+		}
 		kind, size := "", 0
 		if r.CoGroup != nil {
 			kind, size = r.CoGroup.Kind, r.CoGroup.Size
@@ -112,7 +115,7 @@ func (s oneCauseSeen) describe(broke time.Time) string {
 		fmt.Fprintf(&b, "  %s 通知：%s\n", spanText(l.at.Sub(broke)), strings.ReplaceAll(fmt.Sprint(l.detail), "\n", "\n      "))
 	}
 	fmt.Fprintf(&b, "  调查：%s\n", strings.Join(s.studied, "、"))
-	return b.String()
+	return b.String() + b2.String()
 }
 
 // oneCauseCase 一个例子与该看到的
@@ -124,6 +127,8 @@ type oneCauseCase struct {
 	rows, told, studied int
 	// kind 合成的那一行算哪一种；head 那一行是谁（对象的名字）；空 = 不看
 	kind, head string
+	// blamed 那一行（只有一行时是第一行）写成哪个数据库、外部地址带的；"-" = 不许写是谁带的
+	blamed string
 	// inside 至少合进去几起
 	inside int
 	// apart 反例：这几个各是各的，任何两个都不在一件里
@@ -138,7 +143,7 @@ func TestOneCause(t *testing.T) {
 	local := time.Local
 	time.Local = time.UTC
 	defer func() { time.Local = local }()
-	for _, c := range slices.Concat(sameMinuteCases, entryCases) {
+	for _, c := range slices.Concat(sameMinuteCases, entryCases, dependencyCases) {
 		t.Run(c.name, func(t *testing.T) {
 			var s oneCauseSeen
 			out := playDetection(t, detectionScenario{name: "一个原因：" + c.name, group: groupTogether, usual: shortUsual, world: c.world, play: func(p *detectionPlay) {
@@ -170,6 +175,14 @@ func (c oneCauseCase) judge(t *testing.T, s oneCauseSeen, out detectionOutcome) 
 			t.Errorf("没有合成「%s」的那一行", c.kind)
 		} else if r := s.rows[i]; r.CoGroup.Size < c.inside || c.head != "" && nameOf(r.Subject) != c.head {
 			t.Errorf("合成的那一行是 %s、%d 起，该是 %s、至少 %d 起", r.Subject, r.CoGroup.Size, cmp.Or(c.head, "随便谁"), c.inside)
+		}
+	}
+	for _, r := range s.rows {
+		switch got := r.Blamed; {
+		case c.blamed == "-" && got != nil:
+			t.Errorf("%s 写成 %s 带的", r.Subject, got.Key())
+		case c.blamed != "" && c.blamed != "-" && len(s.rows) == 1 && (got == nil || got.Name != c.blamed):
+			t.Errorf("%s 该写成 %s 带的：%+v", r.Subject, c.blamed, got)
 		}
 	}
 	for i, a := range c.apart {

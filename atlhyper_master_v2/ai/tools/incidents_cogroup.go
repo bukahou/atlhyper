@@ -29,6 +29,10 @@ var coGroupFieldText = func() string {
 		"除了写明 shared.source 为真的，组不表示谁引起了谁（因果上的源头看 rootIncidentId）；一组只自动调查代表那一起，调查结论看代表的。"
 }()
 
+// blamedFieldText 事件的 blamed 是什么
+const blamedFieldText = "blamed 不为 null 的，这一起多出来的时间或失败大半花在同一个数据库或集群外面的地址上（kind、name，failing 是出错还是变慢，nowMs / usualMs、nowErrorPct / usualErrorPct 现在与平时，" +
+	"callers 看得到几个服务在调它、worse 其中几个一起变坏）：源头多半是那一处，它自己没有单独的检测；callers 为 1 时也可能是这个服务自己的查询。"
+
 // coGroupOf 归成的那一组（与事件接口的 coGroup 同一份）：组编号（= 代表的事件号）、这一起是不是代表、组里几起、种类（同一次发布的带是哪一次）；
 // 接口给了组里各起时带上它们的事件号
 func coGroupOf(g *aiops.IncidentCoGroup) map[string]any {
@@ -47,4 +51,14 @@ func coGroupOf(g *aiops.IncidentCoGroup) map[string]any {
 		out["members"] = ids
 	}
 	return out
+}
+
+// withGroup 一起事件的 coGroup 与 blamed；没有的不带
+func withGroup(row map[string]any, inc *aiops.Incident) {
+	if g := inc.CoGroup; g != nil {
+		row["coGroup"] = coGroupOf(g)
+	}
+	if inc.Blamed != nil {
+		row["blamed"] = inc.Blamed
+	}
 }

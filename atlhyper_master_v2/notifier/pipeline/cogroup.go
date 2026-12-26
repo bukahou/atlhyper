@@ -210,7 +210,7 @@ func (p *AlertPipeline) syncCoGroups(now time.Time, timing reoccurTiming) {
 			closing.Status, closing.Kind, closing.EndsAt = alert.StatusResolved, alert.KindResolved, nil
 			closing.Say(alert.SummaryFacts{Code: alert.SummaryGroupRecovered})
 			if g.oneCause != "" {
-				p.oneCauseOver[fp] = true
+				p.oneCauseOver[fp], closing.EndsAt = true, p.lastEnded(g)
 			}
 			if len(g.subjects) == 0 && p.coGroupsLeft[fp] { // 组员都改归到了别的组（认出是节点出的事）：不是恢复，不发
 				closing.Quiet = true

@@ -8,7 +8,7 @@ var english = Copy{
 			"pod": "Pod", "node": "Node", "service": "Service", "ingress": "Ingress",
 			"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet", "job": "Job", "cronjob": "CronJob",
 			"configmap": "ConfigMap", "secret": "Secret", "logs": "Cluster-wide error logs",
-			"host": "Public domain", "alert_condition": "Alert condition", "detector": "Built-in detector", "setting": "Setting",
+			"host": "Public domain", "database": "Database", "external": "External address", "alert_condition": "Alert condition", "detector": "Built-in detector", "setting": "Setting",
 		},
 		Signals: map[string]string{
 			"container_crash": "Container crash", "workload_unavailable": "Workload unavailable", "k8s_event": "Kubernetes event", "restarts": "Unusual restarts",

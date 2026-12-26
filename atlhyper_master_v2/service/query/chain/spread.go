@@ -39,6 +39,8 @@ func WithSpread(c *model.IncidentChain, detail *aiops.IncidentDetail, facts Spre
 	for i := range c.Lanes {
 		l := &c.Lanes[i]
 		switch {
+		case l.Blamed != nil:
+			continue // 源头那一行另写（blamedRow）
 		case l.Type == model.ChainLaneTypeMore:
 			s.More += l.Linked.More
 			continue
@@ -65,6 +67,7 @@ func WithSpread(c *model.IncidentChain, detail *aiops.IncidentDetail, facts Spre
 		(rowSpan{&row}).setParts(ownParts(detail, nil, end), live)
 		s.Rows = append(s.Rows, row)
 	}
+	s.Rows = withBlamedRow(c, s.Rows, detail.Blamed, start, end, live)
 	sameSite(s.Rows)
 	orderSpread(&s, entriesLast(detail))
 	markTogether(&s, detail)

@@ -155,7 +155,7 @@ func (p *AlertPipeline) incidentClearing(row *database.AIOpsIncident) bool {
 // noteLinkedRoot 要发出的这一条归在源头下面时，写进是哪个源头：源头要再等几分钟才升级，先从外面看到的（入口打不开）发得早，
 // 收到的人不用自己去找是谁引起的。不归在谁下面时去掉上一次写的
 func (p *AlertPipeline) noteLinkedRoot(state *alertState) {
-	root := ""
+	root := p.blamedBy(state)
 	if link, ok := p.inhibitors[state.alert.Fingerprint]; ok {
 		if row := p.incidentRow(strings.TrimPrefix(cmp.Or(p.coveringRoot(state, link), link.root), alert.IncidentFingerprint(""))); row != nil && isActiveIncident(row) {
 			root = row.Subject

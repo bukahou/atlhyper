@@ -37,7 +37,7 @@ export const incidentsZh = {
   stateClearing: "已回落，确认中",
   /** 因失联（主体长时间没有数据）而关闭的：关闭不等于恢复 */
   stateLost: "失联关闭",
-  subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "服务", node: "节点", ingress: "入口", dependency: "依赖", external: "外部", runtime: "运行时", logs: "日志", host: "域名" } as Record<string, string>,
+  subjectType: { database: "数据库", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "服务", node: "节点", ingress: "入口", dependency: "依赖", external: "外部", runtime: "运行时", logs: "日志", host: "域名" } as Record<string, string>,
   detail: { notFound: "找不到这起事件（可能已经过了保留期）。" },
   chain: {
     title: "故障链",

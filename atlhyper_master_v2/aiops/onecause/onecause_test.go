@@ -26,6 +26,11 @@ func with(inc Incident, change func(*Incident)) Incident {
 	return inc
 }
 
+func byDB(inc Incident, name string) Incident {
+	inc.Blamed = "database|" + name
+	return inc
+}
+
 // released 名字以 released- 开头的一分钟前自己发布过
 func released(inc Incident) time.Time {
 	if strings.HasPrefix(inc.ID, "released-") {
@@ -84,6 +89,13 @@ func TestDecide(t *testing.T) {
 		{"入口十分钟之后才打不开", []Incident{entry("a", 10*m), entry("b", 10*m), tunnel}, "", 0},
 		{"入口背后自己坏着的不算组件带的", []Incident{workload("a", 0), with(entry("a", 0), func(i *Incident) { i.Root = "a" }), workload("b", 0), with(entry("b", 0), func(i *Incident) { i.Root = "b" }), with(tunnel, func(i *Incident) { i.StartedAt = broke.Add(-150 * s) })}, "", 0},
 		{"组件、入口之外还有两处：合成一件，组件代表", []Incident{entry("a", 0), entry("b", 20*s), tunnel, workload("c", 30*s), workload("d", 30*s)}, "together tunnel：tunnel entry-a entry-b c d", 0},
+		{"两个被同一个数据库拖坏", []Incident{byDB(workload("a", 0), "db1"), byDB(workload("b", 4*m), "db1"), workload("c", 0)}, "dependency a：a b", 0},
+		{"被两个不同的数据库拖坏", []Incident{byDB(workload("a", 0), "db1"), byDB(workload("b", 0), "db2")}, "", 0},
+		{"只有一个被数据库拖坏", []Incident{byDB(workload("a", 0), "db1"), workload("b", 0)}, "", 0},
+		{"同一个数据库，隔了二十分钟", []Incident{byDB(workload("a", 0), "db1"), byDB(workload("b", 20*m), "db1")}, "", 0},
+		{"被同一个数据库拖坏的三个，只算一处：旁边一个不相干的不合进来", []Incident{byDB(workload("a", 0), "db1"), byDB(workload("b", 0), "db1"), byDB(workload("c", 0), "db1"), workload("d", 30*s)}, "dependency a：a b c", 0},
+		{"组件与入口只算一处：旁边一个不相干的不合进来", []Incident{entry("a", 0), entry("b", 0), tunnel, workload("d", 30*s)}, "entry tunnel：tunnel entry-a entry-b", 0},
+		{"一片入口与一片被同一处拖坏的，同一刻：是一件", []Incident{entry("a", 0), entry("b", 0), entry("e", 0), byDB(workload("c", 20*s), "db1"), byDB(workload("d", 30*s), "db1")}, "together c：entry-a entry-b entry-e c d", 0},
 		{"先看出组件与入口，再看出别处", []Incident{inGroup(entry("a", 0), "tunnel", byEntry), inGroup(entry("b", 0), "tunnel", byEntry), inGroup(tunnel, "tunnel", byEntry), workload("c", 30*s), workload("d", 30*s)}, "together tunnel：tunnel entry-a entry-b c d", 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {

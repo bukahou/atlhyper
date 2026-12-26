@@ -8,7 +8,7 @@ var japanese = Copy{
 			"pod": "Pod", "node": "ノード", "service": "サービス", "ingress": "入口",
 			"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet", "job": "Job", "cronjob": "CronJob",
 			"configmap": "ConfigMap", "secret": "Secret", "logs": "クラスター全体のエラーログ",
-			"host": "公開ドメイン", "alert_condition": "アラート条件", "detector": "組み込み検知", "setting": "設定",
+			"host": "公開ドメイン", "database": "データベース", "external": "クラスター外のアドレス", "alert_condition": "アラート条件", "detector": "組み込み検知", "setting": "設定",
 		},
 		Signals: map[string]string{
 			"container_crash": "コンテナ異常", "workload_unavailable": "ワークロード利用不可", "k8s_event": "K8s イベント", "restarts": "再起動回数の異常",

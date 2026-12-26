@@ -90,6 +90,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		memory:        memoryTrends{tracker: memoryfill.NewTracker(), repo: cfg.MemoryTrends},
 		anomalyCache:  make(map[string][]*aiops.AnomalyResult),
 		coGroups:      cogroup.NewTracker(),
+		blames:        newDependencyBlames(),
 		impacts:       impact.NewTracker(),
 		k8sEvents:     k8sevents.NewTracker(),
 		testTools:     cfg.TestTools,

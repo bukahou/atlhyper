@@ -32,7 +32,7 @@ export const incidentsJa: typeof incidentsZh = {
   state: { warning: "進行中", incident: "進行中", recovery: "回復観察中", stable: "回復済み", healthy: "回復済み" },
   stateClearing: "低下済み・確認中",
   stateLost: "連絡途絶でクローズ",
-  subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "サービス", node: "ノード", ingress: "入口", dependency: "依存先", external: "外部", runtime: "ランタイム", logs: "ログ", host: "ドメイン" },
+  subjectType: { database: "データベース", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "サービス", node: "ノード", ingress: "入口", dependency: "依存先", external: "外部", runtime: "ランタイム", logs: "ログ", host: "ドメイン" },
   detail: { notFound: "このインシデントは見つかりません（保存期間を過ぎた可能性があります）。" },
   chain: {
     title: "障害チェーン",

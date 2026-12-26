@@ -71,6 +71,7 @@ func (e *engine) reloadActiveIncidents(ctx context.Context) error {
 			continue
 		}
 		e.restoreExpected(inc)
+		e.blames.note(inc.ID, inc.Blamed)
 		if e.restoreExternal(ctx, inc) {
 			continue // 告警条件、自带检测（外部探测）开的事件由条件模块自己恢复，不交给状态机；还在进行的放回归并的候选
 		}

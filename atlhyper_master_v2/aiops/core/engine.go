@@ -97,6 +97,7 @@ type engine struct {
 
 	// 一个原因弄坏一片（one_cause.go）：判断要记着的，与从外面进来经过哪些组件
 	oneCause oneCauseMemory
+	blames   dependencyBlames
 	entries  entryComponents
 
 	// 节点不就绪或重启当根因：各节点正在算的那一段；reboots 变更记录器比出来的重启（nil = 只看 Ready 条件）

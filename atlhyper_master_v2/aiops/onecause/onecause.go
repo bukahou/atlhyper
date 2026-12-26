@@ -32,6 +32,8 @@ const (
 	formsWithin = 30 * time.Minute
 	// releasedTogether 几个工作负载的发布相差不超过这么久，算一起发的
 	releasedTogether = time.Minute
+	// dependencyWithin 被同一处拖坏的几起，坏起的时刻相差多久以内：各服务请求多少不同，看出从哪一分钟坏起会差几分钟
+	dependencyWithin = 5 * time.Minute
 	// companyWithin 坏起之后这么久里还可能看出别处也是那时候坏的：一起坏的最多差 SameMinute，看出来还要两三分钟
 	companyWithin = 5 * time.Minute
 	// logsLate 全集群的错误日志变多晚这么久以内的，也是跟着这一片来的
@@ -49,6 +51,8 @@ type Incident struct {
 	Root, Group, Kind string
 	// Host 从外面打不开的是哪个域名；别的为空
 	Host string
+	// Blamed 多出来的时间或失败都花在哪一个数据库、外部地址上（aiops.DependencyBlame.Key）；看不出为空
+	Blamed string
 	// Unreachable 从外面打不开的入口；Node 主体是节点；Logs 全集群的错误日志
 	Unreachable, Node, Logs bool
 	// Slight 轻的（低）：不拿来凑数，凑够了跟着合进来
@@ -74,9 +78,9 @@ type Around struct {
 // Group 该合成的一件：编号（代表那一起）、哪一种、该在里面的全部几起
 type Group struct {
 	ID, Kind string
-	// Component 共同的入口：那个组件（主体键）；别的为空
-	Component string
-	Members   []string
+	// Component 共同的入口：那个组件（主体键）；Blamed 共同的数据库、外部地址是哪一处。别的为空
+	Component, Blamed string
+	Members           []string
 }
 
 // Decide 现在开着的这些里，哪几处该合成一件。已经合好、没有变化的也照样给出（调用方只落变了的）
@@ -85,9 +89,16 @@ func Decide(open []Incident, around Around, now time.Time) []Group {
 	var out []Group
 	taken := map[*place]bool{}
 	for _, p := range places {
-		if g, with := entryGroup(p, places, around); g != nil {
-			if whole := sameMinuteWith(with, places, around, now); whole != nil { // 不止入口：一起坏的还有别处
-				g.Kind, g.Component, with = model.CoGroupKindTogether, "", whole
+		if taken[p] {
+			continue
+		}
+		g, with := entryGroup(p, places, around)
+		if g == nil {
+			g, with = dependencyGroup(p, places)
+		}
+		if g != nil {
+			if whole := sameMinuteWith(with, places, around, now); whole != nil { // 不止这几处：一起坏的还有别的
+				g.Kind, g.Component, g.Blamed, with = model.CoGroupKindTogether, "", "", whole
 				g.Members = topsOf(whole, g.ID)
 			}
 			for _, one := range with {
@@ -148,6 +159,37 @@ func entryGroup(p *place, places []*place, around Around) (*Group, []*place) {
 	id, _ := p.group(model.CoGroupKindEntry, model.CoGroupKindTogether)
 	id = cmp.Or(id, component.ID)
 	return &Group{ID: id, Kind: model.CoGroupKindEntry, Component: component.Object, Members: topsOf(with, id)}, with
+}
+
+// blamed 这一处最上面的几起都说的是哪一处数据库、外部地址；没说、说的不同为空
+func (p *place) blamed() string {
+	found := p.tops[0].Blamed
+	for _, inc := range p.tops {
+		if inc.Blamed != found && !inc.Unreachable && !inc.Logs {
+			return ""
+		}
+	}
+	return found
+}
+
+// dependencyGroup p 与别的几处都是同一个数据库、外部地址带的，坏起的时刻差不多：合成的一件与包含的几处；不是为 nil
+func dependencyGroup(p *place, places []*place) (*Group, []*place) {
+	blamed := p.blamed()
+	if blamed == "" || p.settled() {
+		return nil, nil
+	}
+	with := []*place{p}
+	for _, other := range places {
+		if other != p && other.blamed() == blamed && !other.settled() && other.from.Sub(p.from).Abs() <= dependencyWithin {
+			with = append(with, other)
+		}
+	}
+	id, kind := p.group(model.CoGroupKindDependency, model.CoGroupKindTogether)
+	if len(with) < 2 && kind != model.CoGroupKindDependency {
+		return nil, nil
+	}
+	id = cmp.Or(id, p.tops[0].ID)
+	return &Group{ID: id, Kind: model.CoGroupKindDependency, Blamed: blamed, Members: topsOf(with, id)}, with
 }
 
 // representative 合成的一件由谁代表：已经合过的照旧；不然取不是入口的里最早坏起的（入口打不开是结果，不是原因）

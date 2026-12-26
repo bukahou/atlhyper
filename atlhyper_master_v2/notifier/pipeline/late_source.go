@@ -6,6 +6,7 @@
 package pipeline
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -88,6 +89,19 @@ func (p *AlertPipeline) markTold(state *alertState, severity alert.Severity, now
 	state.lastNotifiedKind, state.lastNotifiedSeverity, state.toldFacts = alert.KindFiring, severity, state.alert.SummaryFacts
 	state.lastNotifiedAt, state.firstToldAt, state.changeToldAt = now, now, now
 	p.persist(state)
+}
+
+// blamedBy 这一起多出来的时间或失败都花在哪一个数据库、外部地址上（实体键）：说的时候写明源头是它；看不出为空串
+func (p *AlertPipeline) blamedBy(state *alertState) string {
+	row := p.incidentRow(state.alert.Detail(alert.DetailIncidentID))
+	if row == nil || row.BlamedJSON == "" || state.alert.Details[alert.DetailCoGroupCheck] != "" {
+		return ""
+	}
+	b := aiops.DependencyBlame{}
+	if json.Unmarshal([]byte(row.BlamedJSON), &b) != nil || b.Name == "" {
+		return ""
+	}
+	return b.EntityKey()
 }
 
 // names 那一条说的时候写明了源头是它：写了「源头：」，或「背后的……一个就绪的都没有」

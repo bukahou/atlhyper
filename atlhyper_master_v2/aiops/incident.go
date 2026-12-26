@@ -25,14 +25,16 @@ type Incident struct {
 	RiskBasis string    `json:"riskBasis"`
 	StartedAt time.Time `json:"startedAt"`
 	// TimesReal 开始、结束按真的坏着的那一段记的；以前的事件为假（记的是发现与风险回落的时刻）
-	TimesReal   bool       `json:"-"`
-	EscalatedAt *time.Time `json:"escalatedAt"` // 首次升级到「事件中」的时刻；从未升级为 null
-	ResolvedAt  *time.Time `json:"resolvedAt"`
-	CloseReason string     `json:"closeReason"` // "" 未关闭 / "recovered" 观察期满 / "stale" 失联
-	DurationS   int64      `json:"durationS"`
-	Recurrence  int        `json:"recurrence"`
-	Summary     string     `json:"summary"`
-	CreatedAt   time.Time  `json:"createdAt"`
+	TimesReal bool `json:"-"`
+	// Blamed 多出来的时间或失败，大半花在哪一个数据库、集群外面的地址上：源头是它，它自己没有单独的检测；看不出为 null
+	Blamed      *DependencyBlame `json:"blamed"`
+	EscalatedAt *time.Time       `json:"escalatedAt"` // 首次升级到「事件中」的时刻；从未升级为 null
+	ResolvedAt  *time.Time       `json:"resolvedAt"`
+	CloseReason string           `json:"closeReason"` // "" 未关闭 / "recovered" 观察期满 / "stale" 失联
+	DurationS   int64            `json:"durationS"`
+	Recurrence  int              `json:"recurrence"`
+	Summary     string           `json:"summary"`
+	CreatedAt   time.Time        `json:"createdAt"`
 	// Source detected（系统自己发现）/ condition（告警条件过线）/ detector（自带检测：从外面打不开、证书快到期）；
 	// ConditionID 是开立它的条件，Detector 是开立它的那项自带检测（其余来源为 null）
 	Source      string            `json:"source"`

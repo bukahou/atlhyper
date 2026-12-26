@@ -36,6 +36,7 @@ func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition, r
 	}
 	switch t.Kind {
 	case aiops.TransitionClosed, aiops.TransitionClosedStale, aiops.TransitionNewUsual:
+		e.blames.note(t.IncidentID, nil)
 		if group := e.coGroups.Release(t.IncidentID); group != "" {
 			e.publishCoGroup(aiops.IncidentCoGroupMember{ClusterID: t.ClusterID, IncidentID: t.IncidentID, GroupID: group, Closed: true})
 		}

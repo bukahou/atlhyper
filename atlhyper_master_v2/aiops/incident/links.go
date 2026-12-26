@@ -178,6 +178,13 @@ func (s *Store) ApplyCoGroup(ctx context.Context, groupID string, incidentIDs []
 	}})
 }
 
+// ApplyBlamed 记下一起事件多出来的时间或失败花在哪一处（经写入队列）
+func (s *Store) ApplyBlamed(ctx context.Context, incidentID, blamed string) {
+	s.submit(ctx, pendingWrite{"记下事件 " + incidentID + " 是哪一处带的", func(ctx context.Context) error {
+		return s.repo.SetBlamed(ctx, incidentID, blamed)
+	}})
+}
+
 // ApplyCoGroupRule 记下一起事件按副本归组的规则（排进同一个写入队列，在记组之前）
 func (s *Store) ApplyCoGroupRule(ctx context.Context, incidentID, rule string) {
 	s.submit(ctx, pendingWrite{"记下事件 " + incidentID + " 的归组规则", func(ctx context.Context) error {

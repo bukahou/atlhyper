@@ -40,6 +40,8 @@ type AIOpsIncidentRepository interface {
 	SetCoGroup(ctx context.Context, groupID string, incidentIDs []string) error
 	// SetHappened 记下（覆盖）一起事件出了什么事（aiops.HappenedRecord 的 JSON）
 	SetHappened(ctx context.Context, incidentID, happened string) error
+	// SetBlamed 记下多出来的时间或失败花在哪一处（aiops.DependencyBlame 的 JSON）
+	SetBlamed(ctx context.Context, incidentID, blamed string) error
 	// SetCoGroupRule 记下一起事件按副本归组的规则（重启后放回时照它判断）
 	SetCoGroupRule(ctx context.Context, incidentID, rule string) error
 	// ListCoGroup 一组里的各起（含代表），按开立先后；没有这一组为空
@@ -147,6 +149,7 @@ type AIOpsIncidentDialect interface {
 	SelectFollowing(id string) (string, []any)
 	SetCoGroup(groupID string, incidentIDs []string) (string, []any)
 	SetHappened(incidentID, happened string) (string, []any)
+	SetBlamed(incidentID, blamed string) (string, []any)
 	SetCoGroupRule(incidentID, rule string) (string, []any)
 	SelectCoGroup(groupID string) (string, []any)
 	SelectForCoGroups(since time.Time) (string, []any)

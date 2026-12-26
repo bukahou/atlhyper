@@ -5,6 +5,7 @@ package core
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -77,6 +78,9 @@ func (e *engine) oneCauseRule(ctx context.Context, clusterID string, snap *clust
 	if same && cogroup.KindOf(had) == g.Kind {
 		return had
 	}
+	if kind, name, ok := strings.Cut(g.Blamed, "|"); ok {
+		return cogroup.OneCauseRule(g.Kind, &aiops.SharedObject{Kind: kind, Name: name})
+	}
 	if ns, typ, name := aiops.SplitEntityKey(g.Component); name != "" {
 		return cogroup.OneCauseRule(g.Kind, &aiops.SharedObject{Kind: typ, Namespace: ns, Name: name})
 	}
@@ -89,6 +93,13 @@ func (e *engine) oneCauseRule(ctx context.Context, clusterID string, snap *clust
 	return cogroup.OneCauseRule(g.Kind, e.sharedBy(ctx, clusterID, snap, subjects, inside))
 }
 
+func blamedKey(b *aiops.DependencyBlame) string {
+	if b == nil {
+		return ""
+	}
+	return b.Key()
+}
+
 // openForOneCause 状态机与引擎外开的、还在进行的事件
 func (e *engine) openForOneCause(clusterID string, snap *cluster.ClusterSnapshot, subjects map[string]string, since time.Time) []onecause.Incident {
 	graph := e.corr.GetGraph(clusterID)
@@ -97,7 +108,7 @@ func (e *engine) openForOneCause(clusterID string, snap *cluster.ClusterSnapshot
 		_, typ, _ := aiops.SplitEntityKey(subjectKey)
 		group, rule := e.coGroups.Member(id)
 		inc := onecause.Incident{ID: id, Subject: subjectKey, Object: objectBehind(graph, subjects, subjectKey), StartedAt: started, Root: e.links.rootOf(id), Group: group,
-			Unreachable: host != "", Host: host, Node: typ == "node", Logs: subjectKey == correlator.LogsGlobalKey, Slight: !severity.AtLeast(sev, severity.Medium), Planned: e.expected.has(id),
+			Blamed: blamedKey(e.blames.blamedOf(id)), Unreachable: host != "", Host: host, Node: typ == "node", Logs: subjectKey == correlator.LogsGlobalKey, Slight: !severity.AtLeast(sev, severity.Medium), Planned: e.expected.has(id),
 			Vague: !started.Before(since) && started.Before(since.Add(firstLook))}
 		if group != "" {
 			inc.Kind = cogroup.KindOf(rule)

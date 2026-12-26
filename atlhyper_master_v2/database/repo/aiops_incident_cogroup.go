@@ -26,6 +26,13 @@ func (r *aiopsIncidentRepo) SetHappened(ctx context.Context, incidentID, happene
 	return err
 }
 
+// SetBlamed 记下一起事件多出来的时间或失败花在哪一处
+func (r *aiopsIncidentRepo) SetBlamed(ctx context.Context, incidentID, blamed string) error {
+	query, args := r.dialect.SetBlamed(incidentID, blamed)
+	_, err := r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
 // SetCoGroupRule 记下一起事件按副本归组的规则
 func (r *aiopsIncidentRepo) SetCoGroupRule(ctx context.Context, incidentID, rule string) error {
 	query, args := r.dialect.SetCoGroupRule(incidentID, rule)

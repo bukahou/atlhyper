@@ -118,6 +118,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 		chain.WithExternal(ctx, c, detail, signals, probeSeries, now)
 		chain.WithRuntime(ctx, c, detail, signals, nil, now)
 		chain.WithLinked(ctx, c, detail, signals, nil, snap, now) // 只排行，不取曲线（取证据时要找得到这几行）
+		chain.WithBlamed(c, detail)
 		chain.MarkEmpty(c, detail)
 		c.RootDisagreement = disagree
 		return c, snap, detail.ClusterID, nil
@@ -131,6 +132,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	chain.WithExternal(ctx, c, detail, signals, probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
 	chain.WithRuntime(ctx, c, detail, signals, q.runtime, now)
 	chain.WithLinked(ctx, c, detail, signals, q.history, snap, now)
+	chain.WithBlamed(c, detail)
 	chain.MarkEmpty(c, detail)
 	q.withChainChanges(ctx, c, detail, signals, snap, hosts)
 	chain.WithBrief(c, detail, q.chainLines(ctx, detail, signals))

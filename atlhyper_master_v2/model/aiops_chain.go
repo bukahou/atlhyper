@@ -2,7 +2,11 @@
 // 故障链（GET /api/v2/aiops/incidents/{id}/chain）：一起事件涉及的实体，一环一行，共用时间轴
 package model
 
-import "errors"
+import (
+	"errors"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+)
 
 // ErrIncidentNotFound 没有这起事件
 var ErrIncidentNotFound = errors.New("找不到这起事件")
@@ -156,6 +160,8 @@ type ChainLane struct {
 	// ViaName、ViaEnvironment 依赖行：Via 显示用的服务名与环境（页面不拆节点 Id）；其余行不给
 	ViaName        string `json:"viaName,omitempty"`
 	ViaEnvironment string `json:"viaEnvironment,omitempty"`
+	// Blamed 依赖行：这起事件多出来的时间或失败都花在它身上，它是源头；别的行为 nil（只在服务端用，说法在证据的「为什么」里）
+	Blamed *aiops.DependencyBlame `json:"-"`
 	// Metric 这一行画的是什么；取不到曲线时为 null
 	Metric *ChainMetric `json:"metric"`
 	// Values 与 Timestamps 一一对应，缺的点为 null

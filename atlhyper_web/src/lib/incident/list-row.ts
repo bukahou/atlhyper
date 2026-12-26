@@ -45,7 +45,7 @@ export function rowText(x: Incident, live: boolean, t: WhatTexts): RowText {
   const c = t.copy;
   const said = sayWhat(x.what, whoOf(x, c), live, t);
   const g = x.coGroup;
-  const dragged = draggedText(x.impacted ?? [], c);
+  const dragged = [blamedText(x.blamed, c), draggedText(x.impacted ?? [], c)].filter(Boolean).join(c.sep);
   if (!g || !g.representative || g.size < 2) return { title: said.title, notes: [...said.notes, dragged].filter(Boolean) };
   const site = g.kind === "simultaneous" && x.what?.kind === "unreachable";
   const template = c.group[g.kind === "simultaneous" && !site ? "simultaneousOther" : (g.kind ?? "simultaneous")];
@@ -62,6 +62,12 @@ function leftText(g: NonNullable<Incident["coGroup"]>, live: boolean, c: WhatTex
   if (live || !g.ongoing) return "";
   const names = g.members.filter((m) => m.state === "warning" || m.state === "incident").slice(0, NAMED).map((m) => whoOf(m, c)).join(c.listSep);
   return fill(c.left, { n: g.ongoing, names });
+}
+
+/** 多出来的时间或失败大半花在哪一个数据库、集群外面的地址上；看不出为空串 */
+export function blamedText(b: Incident["blamed"], c: WhatTexts["copy"]): string {
+  if (!b) return "";
+  return fill(b.failing ? c.blamedFailing : c.blamedSlow, { where: fill(c.blamedAt[b.kind] ?? "{name}", { name: b.name }) });
 }
 
 function draggedText(list: { subject: string; subjectName?: string }[], c: WhatTexts["copy"]): string {

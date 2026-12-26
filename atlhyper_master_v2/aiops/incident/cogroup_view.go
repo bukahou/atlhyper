@@ -4,6 +4,7 @@ package incident
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -94,6 +95,18 @@ func CoGroupKindOf(rows []*database.AIOpsIncident) (string, int) {
 		}
 	}
 	return model.CoGroupKindSimultaneous, model.CoGroupWindowSeconds
+}
+
+// BlamedOf 库里记的「多出来的时间或失败花在哪一处」；没有、读不了为 nil
+func BlamedOf(row *database.AIOpsIncident) *aiops.DependencyBlame {
+	if row.BlamedJSON == "" {
+		return nil
+	}
+	b := &aiops.DependencyBlame{}
+	if json.Unmarshal([]byte(row.BlamedJSON), b) != nil || b.Name == "" {
+		return nil
+	}
+	return b
 }
 
 // oneCauseRuleOf 组里存下的「一个原因弄坏一片」的规则；不是这几种为空串

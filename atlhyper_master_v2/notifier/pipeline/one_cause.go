@@ -140,6 +140,24 @@ func (p *AlertPipeline) heavierByJoined(g *coGroupView, current *alertState) boo
 	return false
 }
 
+// lastEnded 里面最后一个好了的是什么时候（按各起事件记下的结束）；有还没记下的为 nil，按现在算
+func (p *AlertPipeline) lastEnded(g *coGroupView) *time.Time {
+	var last time.Time
+	for member := range g.subjects {
+		row := p.incidentRow(strings.TrimPrefix(member, alert.IncidentFingerprint("")))
+		if row == nil || isActiveIncident(row) || row.DurationS <= 0 {
+			return nil
+		}
+		if at := row.StartedAt.Add(time.Duration(row.DurationS) * time.Second); at.After(last) {
+			last = at
+		}
+	}
+	if last.IsZero() {
+		return nil
+	}
+	return &last
+}
+
 // leftOf 有的已经好了满 togetherWait、有的还没好时，还没好的是谁（实体键或域名，按名字排）；还不该说的为空
 func (p *AlertPipeline) leftOf(g *coGroupView, current *alertState, now time.Time) []string {
 	var firstRecovered time.Time

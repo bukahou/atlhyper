@@ -46,6 +46,7 @@ func (e *engine) evaluateSubjects(
 	}
 	e.ended.observe(clusterID, snap, subjects, now)
 	round := e.updateLinks(clusterID, subjects, now)
+	e.updateBlames(e.bgCtx, clusterID, snap, subjects, now)
 	e.updateOneCause(e.bgCtx, clusterID, snap, subjects, now)
 	e.updateImpacts(clusterID, snap, round, now)
 	e.recordK8sEvents(clusterID, snap, round, now)

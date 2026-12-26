@@ -258,6 +258,7 @@ func toAIOpsIncident(inc *database.AIOpsIncident) aiops.Incident {
 		RiskBasis:        aiops.RiskBasisOf(inc.Source),
 		Expected:         expectedOf(inc),
 		TimesReal:        inc.TimesReal,
+		Blamed:           BlamedOf(inc),
 		What:             whatOf(aiops.EntityState(inc.State), inc.HappenedJSON),
 	}
 }

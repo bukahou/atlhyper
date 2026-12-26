@@ -9,7 +9,7 @@ var chinese = Copy{
 			"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet", "job": "Job", "cronjob": "CronJob",
 			"configmap": "ConfigMap", "secret": "Secret", "logs": "全集群的错误日志",
 			// 变更时间线里设置的修改关联的对象
-			"host": "对外域名", "alert_condition": "告警条件", "detector": "自带检测", "setting": "设置",
+			"host": "对外域名", "database": "数据库", "external": "集群外面的地址", "alert_condition": "告警条件", "detector": "自带检测", "setting": "设置",
 		},
 		Signals: map[string]string{
 			"container_crash": "容器异常", "workload_unavailable": "工作负载不可用", "k8s_event": "K8s 事件", "restarts": "重启次数异常",

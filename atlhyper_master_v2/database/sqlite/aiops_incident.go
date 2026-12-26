@@ -19,7 +19,7 @@ var incidentColumns = []string{
 	"id", "cluster_id", "state", "severity", "subject", "root_cause", "peak_risk",
 	"started_at", "escalated_at", "resolved_at", "close_reason", "duration_s", "recurrence", "summary", "created_at",
 	"source", "condition_id", "detector_key", "detector_target", "previous_incident_id", "cogroup_id", "cogroup_rule",
-	"expected_kind", "expected_ref", "expected_label", "expected_until", "expected_overdue_at", "happened", "times_real",
+	"expected_kind", "expected_ref", "expected_label", "expected_until", "expected_overdue_at", "happened", "times_real", "blamed",
 }
 
 func (d *aIOpsIncidentDialect) IncidentColumns(prefix string) string {
@@ -71,6 +71,11 @@ func (d *aIOpsIncidentDialect) SetCoGroup(groupID string, incidentIDs []string) 
 		args = append(args, id)
 	}
 	return `UPDATE aiops_incidents SET cogroup_id = ? WHERE id IN (?` + strings.Repeat(", ?", len(incidentIDs)-1) + `)`, args
+}
+
+// SetBlamed 记下一起事件多出来的时间或失败花在哪一处
+func (d *aIOpsIncidentDialect) SetBlamed(incidentID, blamed string) (string, []any) {
+	return `UPDATE aiops_incidents SET blamed = ? WHERE id = ?`, []any{blamed, incidentID}
 }
 
 // SetCoGroupRule 记下一起事件按副本归组的规则
@@ -255,7 +260,7 @@ func (d *aIOpsIncidentDialect) ScanIncident(rows *sql.Rows) (*database.AIOpsInci
 	err := rows.Scan(&inc.ID, &inc.ClusterID, &inc.State, &inc.Severity, &inc.Subject, &rootCause, &inc.PeakRisk,
 		&startedAt, &escalatedAt, &resolvedAt, &inc.CloseReason, &inc.DurationS, &inc.Recurrence, &summary, &createdAt,
 		&inc.Source, &inc.ConditionID, &inc.DetectorKey, &inc.DetectorTarget, &inc.PreviousIncidentID, &inc.CoGroupID, &inc.CoGroupRule,
-		&inc.ExpectedKind, &inc.ExpectedRef, &inc.ExpectedLabel, &expectedUntil, &expectedOverdueAt, &inc.HappenedJSON, &inc.TimesReal)
+		&inc.ExpectedKind, &inc.ExpectedRef, &inc.ExpectedLabel, &expectedUntil, &expectedOverdueAt, &inc.HappenedJSON, &inc.TimesReal, &inc.BlamedJSON)
 	if err != nil {
 		return nil, err
 	}

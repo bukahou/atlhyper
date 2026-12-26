@@ -71,6 +71,7 @@ func (w *sceneWorld) query(now time.Time) *cluster.OTelSnapshot {
 		if !w.collectorStopped {
 			out.RuntimeNow = append(out.RuntimeNow, w.runtime(a, now, row.RPS))
 		}
+		w.addDependencies(out.APMTopology, a, id(a), now)
 		for _, name := range slices.Sorted(maps.Keys(a.calls)) {
 			callee, calls := w.app(name), int64(float64(row.SpanCount)*a.calls[name])
 			failed := int64(float64(calls) * float64(callee.window.errors) / float64(max(callee.window.calls, 1)))

@@ -198,9 +198,8 @@ func incidentRow(inc *aiops.Incident) map[string]any {
 	if inc.Expected != nil {
 		row["expected"] = inc.Expected // 计划内的中断：哪一种、叫什么、到什么时候、转成正常故障的时刻
 	}
-	if g := inc.CoGroup; g != nil {
-		row["coGroup"] = coGroupOf(g)
-	}
+	withGroup(row, inc)
+
 	if len(inc.EvidenceGaps) > 0 {
 		// 这一项证据不足：哪一路（source）、沿用还是没采到（state）、最后可信时间；采集恢复前状态停在原处
 		row["evidenceGaps"] = inc.EvidenceGaps

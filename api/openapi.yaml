@@ -11088,7 +11088,7 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endedAt, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps, what]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endedAt, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, blamed, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps, what]
       properties:
         cause:
           description: 为什么（只在事件列表里给）；看的人没有权限看结论时只有查到哪一步
@@ -11239,6 +11239,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+        blamed:
+          nullable: true
+          description: 多出来的时间或失败，大半花在哪一个数据库、集群外面的地址上（按调用它的一侧记的算，它自己没有单独的检测）：源头是它；看不出为 null
+          allOf:
+          - $ref: '#/components/schemas/AIOpsDependencyBlame'
         coGroup:
           nullable: true
           description: 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root）
@@ -11628,7 +11633,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, what, showcase, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endedAt, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState, newUsual]
+      required: [id, what, showcase, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endedAt, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, blamed, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState, newUsual]
       properties:
         showcase:
           type: array
@@ -11904,6 +11909,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+        blamed:
+          nullable: true
+          description: 多出来的时间或失败，大半花在哪一个数据库、集群外面的地址上（按调用它的一侧记的算，它自己没有单独的检测）：源头是它；看不出为 null
+          allOf:
+          - $ref: '#/components/schemas/AIOpsDependencyBlame'
         coGroup:
           nullable: true
           description: 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root）
@@ -12727,6 +12737,42 @@ components:
           description: 组里各起（含代表，按开立先后）：详情总给；列表只在 grouped=true、且这一起是代表时给，其余为空数组
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+    AIOpsDependencyBlame:
+      type: object
+      additionalProperties: false
+      required: [kind, name, failing, since, nowMs, usualMs, nowErrorPct, usualErrorPct, sharePct, callers, worse]
+      properties:
+        kind:
+          type: string
+          enum: [database, external]
+        name:
+          type: string
+          description: 数据库是「种类:库名」，外部地址是主机名
+        failing:
+          type: boolean
+          description: 它在出错；false = 变慢
+        since:
+          type: string
+          format: date-time
+        nowMs:
+          type: number
+          description: 调它一次平均多少毫秒：出事之后；usualMs 是出事之前
+        usualMs:
+          type: number
+        nowErrorPct:
+          type: number
+          description: 调它失败的百分比：出事之后；usualErrorPct 是出事之前
+        usualErrorPct:
+          type: number
+        sharePct:
+          type: integer
+          description: 多出来的时间（或失败）里它占百分之几；说不出为 0
+        callers:
+          type: integer
+          description: 看得到几个服务在调它（含这一个）；1 = 可能是它，也可能是这个服务自己的查询
+        worse:
+          type: integer
+          description: 其中几个这时候也变慢或失败了（含这一个）
     AIOpsSharedObject:
       type: object
       additionalProperties: false
@@ -25102,6 +25148,10 @@ components:
       - why.investigation_ruled_out
       - why.investigation_open
       - why.dependency
+      - why.blamed_slow
+      - why.blamed_slow_only
+      - why.blamed_failing
+      - why.blamed_failing_only
       - why.before_root
       - why.external_reachable
       - why.external_no_data

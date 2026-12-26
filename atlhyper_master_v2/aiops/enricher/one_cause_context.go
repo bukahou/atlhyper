@@ -101,3 +101,28 @@ func howBroken(row *database.AIOpsIncident) string {
 	}
 	return strings.Join(parts, "，")
 }
+
+// describeBlamed 这一起多出来的时间或失败都花在哪一处：调用一侧记的平时与现在，看得到几个调用方；看不出为空串
+func describeBlamed(inc *database.AIOpsIncident) string {
+	b := incident.BlamedOf(inc)
+	if b == nil {
+		return ""
+	}
+	where := sharedText(&aiops.SharedObject{Kind: b.Kind, Name: b.Name, Source: true})
+	var t strings.Builder
+	if b.Failing {
+		fmt.Fprintf(&t, "这一起多出来的失败大半出在%s上：调它平时 %.1f%% 失败，出事之后 %.1f%%", where, b.UsualErrorPct, b.NowErrorPct)
+	} else {
+		fmt.Fprintf(&t, "这一起多出来的时间大半花在%s上：调它一次平时 %.1f 毫秒，出事之后 %.1f 毫秒", where, b.UsualMs, b.NowMs)
+	}
+	if b.SharePct > 0 {
+		fmt.Fprintf(&t, "，占多出来的 %d%%", b.SharePct)
+	}
+	if b.OnlyCaller() {
+		t.WriteString("。只看得到这一个服务在调它：可能是那一处出了问题，也可能是这个服务自己的查询或调用方式，请两边都核对，不要只凭这一条就断定是那一处。")
+	} else {
+		fmt.Fprintf(&t, "。看得到 %d 个服务在调它，其中 %d 个这时候一起变坏，多半是那一处自己的问题。", b.Callers, b.Worse)
+	}
+	t.WriteString("那一处自己没有单独的检测与链路，这些数是调用它的一侧记的。")
+	return t.String()
+}

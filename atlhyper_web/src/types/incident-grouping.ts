@@ -57,6 +57,8 @@ export interface IncidentListGrouping {
   impacted: IncidentLinkSummary[];
   /** 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。旧版主控不给 */
   coGroup?: IncidentCoGroup | null;
+  /** 多出来的时间或失败，大半花在哪一个数据库、集群外面的地址上；看不出为 null。旧版主控不给 */
+  blamed?: components["schemas"]["AIOpsDependencyBlame"] | null;
 }
 
 /**

@@ -63,7 +63,8 @@ type sceneApp struct {
 	newPod func(created time.Time) podLife
 	// calls 它的请求里有几成会去调用谁
 	calls map[string]float64
-	host  string // 对外域名；空 = 不对外
+	uses  []*sceneUse // 它调的数据库、集群外面的地址
+	host  string      // 对外域名；空 = 不对外
 
 	// 平时的请求：每秒几个（一天的平均）、一天里起伏多大、耗时中位数与离散程度、失败的比例
 	rps, swing, medianMs, spread, failing float64
