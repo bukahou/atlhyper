@@ -367,6 +367,8 @@ Master は動いたままで構いません。バックアップにはユーザ�
 
 #### アップグレード
 
+v3 からの場合は、先に [v3 からのアップグレード](#v3-からのアップグレード)を読んでください。
+
 ```bash
 git pull
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values
@@ -391,6 +393,83 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
 kubectl -n atlhyper rollout restart statefulset/atlhyper-station
+```
+
+#### v3 からのアップグレード
+
+v3 では、いまの Station の仕事をクラスターごとに 1 つの Agent が受け持ち、Collector、ClickHouse、node_exporter はそれぞれ別の Pod でした。アップグレードすると、これらは 1 つの Station と、各ノードの Agent に置き換わります。
+
+- **残るもの：** ユーザー、設定、インシデント、監査ログ。アプリケーションがデータを送る先のアドレスは同じなので、アプリケーションの変更は不要です。
+- **空から始まるもの：** トレース・ログ・メトリクスと、SLO の履歴のように、画面がそこから計算しているもの。古いボリュームは削除されず、使われもしません。使い続ける方法は手順 4 にあります。外部の ClickHouse を使っている場合、この点は変わりません。
+- **なくなるもの：** Service の `atlhyper-clickhouse` と `atlhyper-node-exporter`、ノードのポート 9100。Grafana や Prometheus など、これらを読んでいるものがあれば、先に別の取得元に切り替えてください。
+
+**1. クラスターを確認します。** Kubernetes 1.29 以降と、もう 1 つのテレメトリー用ボリューム（デフォルトで 20 GiB）の空きが必要です。
+
+**2. バックアップを取ります。** 方法は[バックアップ](#バックアップ)にあります。バックアップがないと v3 には戻せません。
+
+**3. 設定をファイルに保存して直します。**
+
+```bash
+helm get values atlhyper --namespace atlhyper -o yaml > my-values.yaml
+```
+
+`image.tag` とすべての `imageTag` を消します。Station のイメージには v3 のタグがありません。次に、名前の変わった設定を新しい名前に直します。
+
+| v3 | v4 |
+|----|----|
+| `controller.*` | `master.*` |
+| `agent.*` | `station.*` |
+| `collector.*` | `station.collector.*` |
+| `clickhouse.*` | `station.clickhouse.*` |
+| `clickhouse.retention` | `station.retention` |
+| `clickhouse.nodeSelector`、`clickhouse.tolerations`、`clickhouse.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
+| `collector.nodeSelector`、`collector.tolerations`、`collector.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
+| `nodeExporter.*` | `agent.nodeExporter.*` |
+| `nodeExporter.existingService.namespace`、`nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`：Service ではなくアドレスを書きます（[上](#すでにある-node_exporter-を使う)を参照） |
+
+Collector、ClickHouse と以前の Agent は 1 つの Pod になったので、`nodeSelector` も 1 つだけです。ほかの設定の名前は変わりません。直し忘れがあっても、アップグレードはクラスターを変更する前に止まり、古い名前と新しい名前をすべて表示します。
+
+**4. 古いトレース・ログ・メトリクスを残したい場合だけ：** ファイルに次の行を加え、古い ClickHouse を止めます。2 つの ClickHouse が同じボリュームを同時に開かないようにするためです。
+
+```yaml
+station:
+  clickhouse:
+    persistence:
+      existingClaim: data-atlhyper-clickhouse-0
+```
+
+```bash
+kubectl -n atlhyper scale statefulset/atlhyper-clickhouse --replicas=0
+kubectl -n atlhyper wait --for=delete pod/atlhyper-clickhouse-0 --timeout=5m
+```
+
+**5. アップグレードします。**
+
+```bash
+git pull
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-values -f my-values.yaml
+kubectl -n atlhyper get pods --watch
+```
+
+Station の準備ができるまで、テレメトリーは受け取れません。次からのアップグレードは、また[アップグレード](#アップグレード)の短いコマンドで行います。
+
+**6. 古いボリュームを削除します。** 中のデータも v3 に戻ることも、もう必要ないと確かめてからにしてください。元には戻せません。手順 4 で使い続けている場合は飛ばします。
+
+```bash
+kubectl -n atlhyper delete pvc data-atlhyper-clickhouse-0
+```
+
+**Argo CD の場合**は、Application の設定を直し、prune を付けて同期します。付けないと v3 の Agent が動き続け、Station と一緒に報告します。古いボリュームを残したい場合は、先に prune の対象から外しておきます。
+
+```bash
+kubectl -n atlhyper annotate pvc data-atlhyper-clickhouse-0 argocd.argoproj.io/sync-options=Prune=false
+```
+
+**v3 に戻す。** v4 が更新したデータベースでは v3 の Master は起動しないため、手順 2 のバックアップを復元します。[バックアップからの復元](#バックアップからの復元)のとおりに進め、最後のコマンドの代わりに次の 2 つを実行してください。バックアップより後に記録されたもの（インシデント、設定、ユーザー）は失われます。古いボリュームが残っていれば、v3 はその中のトレース・ログ・メトリクスをまた読めます。アップグレード後に Station が受け取ったものは、v3 が使わないボリューム `atlhyper-station-data` に残ります。
+
+```bash
+helm history atlhyper --namespace atlhyper                # APP VERSION を見て、最後の v3 のリビジョンを探す
+helm rollback atlhyper <revision> --namespace atlhyper
 ```
 
 #### バックアップからの復元

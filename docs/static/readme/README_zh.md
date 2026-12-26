@@ -366,6 +366,8 @@ kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
 
 #### 升级
 
+从 v3 升级的，先看[从 v3 升级](#从-v3-升级)。
+
 ```bash
 git pull
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values
@@ -390,6 +392,83 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
 kubectl -n atlhyper rollout restart statefulset/atlhyper-station
+```
+
+#### 从 v3 升级
+
+在 v3 里，每个集群一个 Agent，做的是现在 Station 做的事；Collector、ClickHouse、node_exporter 各自是单独的 Pod。升级会把它们换成一个 Station，加上每台节点一个的 Agent。
+
+- **保留的：** 用户、设置、事件、审计。应用发数据的地址没变，应用不用改。
+- **从空的开始的：** 链路、日志、指标，以及页面从它们算出来的东西，如 SLO 的历史。旧的卷不会被删，也不再使用；想接着用，见第 4 步。用外部 ClickHouse 的，这一条没有变化。
+- **没有了的：** `atlhyper-clickhouse` 与 `atlhyper-node-exporter` 两个 Service，以及节点上的 9100 端口。你自己有别的东西在读它们（如 Grafana、Prometheus）时，先给它换一个来源。
+
+**1. 看集群行不行。** 要 Kubernetes 1.29 或更新，还要放得下第二个遥测数据卷（默认 20 GiB）。
+
+**2. 备份**，做法见[备份](#备份)。没有备份就退不回 v3。
+
+**3. 把你的设置存成文件，改好。**
+
+```bash
+helm get values atlhyper --namespace atlhyper -o yaml > my-values.yaml
+```
+
+去掉 `image.tag` 和每一个 `imageTag`：Station 的镜像没有 v3 的标签。再把改了名字的设置换成新名字：
+
+| v3 | v4 |
+|----|----|
+| `controller.*` | `master.*` |
+| `agent.*` | `station.*` |
+| `collector.*` | `station.collector.*` |
+| `clickhouse.*` | `station.clickhouse.*` |
+| `clickhouse.retention` | `station.retention` |
+| `clickhouse.nodeSelector`、`clickhouse.tolerations`、`clickhouse.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
+| `collector.nodeSelector`、`collector.tolerations`、`collector.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
+| `nodeExporter.*` | `agent.nodeExporter.*` |
+| `nodeExporter.existingService.namespace`、`nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`：以前写 Service，现在写地址，见[上面](#用已有的-node_exporter) |
+
+Collector、ClickHouse 和以前的 Agent 现在在同一个 Pod 里，所以它们只有一份 `nodeSelector`。其余的设置名字不变。漏改了也不要紧：升级会在动集群之前停下，把每个旧名字和它的新名字列出来。
+
+**4. 只有想保留旧的链路、日志、指标时才做：** 在文件里加上下面几行，并停掉旧的 ClickHouse，免得两个同时打开同一个卷。
+
+```yaml
+station:
+  clickhouse:
+    persistence:
+      existingClaim: data-atlhyper-clickhouse-0
+```
+
+```bash
+kubectl -n atlhyper scale statefulset/atlhyper-clickhouse --replicas=0
+kubectl -n atlhyper wait --for=delete pod/atlhyper-clickhouse-0 --timeout=5m
+```
+
+**5. 升级。**
+
+```bash
+git pull
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-values -f my-values.yaml
+kubectl -n atlhyper get pods --watch
+```
+
+Station 就绪之前收不到遥测数据。以后再升级，还是用[升级](#升级)里那条短的命令。
+
+**6. 删掉旧的卷**，要等你确定既不需要里面的数据、也不会退回 v3 了。删了就找不回来。第 4 步里接着用了它的，跳过这一步。
+
+```bash
+kubectl -n atlhyper delete pvc data-atlhyper-clickhouse-0
+```
+
+**用 Argo CD 的**，在 Application 里改设置，同步时要带上清理（prune），否则 v3 的 Agent 还在跑，和 Station 一起上报。想保留旧的卷，先标上不要清理：
+
+```bash
+kubectl -n atlhyper annotate pvc data-atlhyper-clickhouse-0 argocd.argoproj.io/sync-options=Prune=false
+```
+
+**退回 v3。** v4 升级过的库，v3 的主控不肯启动，所以要还原第 2 步的备份：照[还原备份](#还原备份)做，把最后一条命令换成下面两条。备份之后新记下的（事件、设置、用户）就没有了。旧的卷还在的话，v3 又读得到里面的链路、日志、指标；升级之后 Station 收到的留在 `atlhyper-station-data` 这个卷里，v3 不用它。
+
+```bash
+helm history atlhyper --namespace atlhyper                # 看 APP VERSION，找最后一个 v3 的版本号
+helm rollback atlhyper <revision> --namespace atlhyper
 ```
 
 #### 还原备份

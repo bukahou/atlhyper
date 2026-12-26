@@ -367,6 +367,8 @@ The Master keeps running. The backup holds users, settings, incidents and the au
 
 #### Upgrade
 
+From v3, read [Upgrade from v3](#upgrade-from-v3) first.
+
 ```bash
 git pull
 helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values
@@ -391,6 +393,83 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
 kubectl -n atlhyper rollout restart statefulset/atlhyper-station
+```
+
+#### Upgrade from v3
+
+In v3 one Agent per cluster did what the Station does now, next to separate Pods for the Collector, ClickHouse and node_exporter. The upgrade replaces these with the Station and an Agent on every node.
+
+- **What stays:** users, settings, incidents and the audit log. The address applications send their data to is the same, so they need no change.
+- **What starts empty:** traces, logs and metrics, with everything the pages calculate from them, such as the SLO history. The old volume is neither deleted nor used. Step 4 shows how to keep using it. With an external ClickHouse nothing changes here.
+- **What is gone:** the Services `atlhyper-clickhouse` and `atlhyper-node-exporter`, and port 9100 on the nodes. If something of yours reads them, such as Grafana or Prometheus, give it another source first.
+
+**1. Check the cluster.** It needs Kubernetes 1.29 or later, and room for a second telemetry volume (20 GiB by default).
+
+**2. Back up** as described under [Back up](#back-up). Without a backup there is no way back to v3.
+
+**3. Save your settings to a file and correct them.**
+
+```bash
+helm get values atlhyper --namespace atlhyper -o yaml > my-values.yaml
+```
+
+Take out `image.tag` and every `imageTag`: there is no Station image with a v3 tag. Then write the renamed settings under their new names:
+
+| v3 | v4 |
+|----|----|
+| `controller.*` | `master.*` |
+| `agent.*` | `station.*` |
+| `collector.*` | `station.collector.*` |
+| `clickhouse.*` | `station.clickhouse.*` |
+| `clickhouse.retention` | `station.retention` |
+| `clickhouse.nodeSelector`, `clickhouse.tolerations`, `clickhouse.affinity` | `station.nodeSelector`, `station.tolerations`, `station.affinity` |
+| `collector.nodeSelector`, `collector.tolerations`, `collector.affinity` | `station.nodeSelector`, `station.tolerations`, `station.affinity` |
+| `nodeExporter.*` | `agent.nodeExporter.*` |
+| `nodeExporter.existingService.namespace`, `nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`: an address instead of a Service, see [above](#use-the-node_exporter-you-already-have) |
+
+The Collector, ClickHouse and the former Agent are now one Pod, so there is only one `nodeSelector` for them. The other settings keep their names. If you miss one, the upgrade stops before it changes anything and lists every old name with its new one.
+
+**4. Only if you want to keep the old traces, logs and metrics:** add these lines to the file, and stop the old ClickHouse so that two of them never open the same volume.
+
+```yaml
+station:
+  clickhouse:
+    persistence:
+      existingClaim: data-atlhyper-clickhouse-0
+```
+
+```bash
+kubectl -n atlhyper scale statefulset/atlhyper-clickhouse --replicas=0
+kubectl -n atlhyper wait --for=delete pod/atlhyper-clickhouse-0 --timeout=5m
+```
+
+**5. Upgrade.**
+
+```bash
+git pull
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-values -f my-values.yaml
+kubectl -n atlhyper get pods --watch
+```
+
+No telemetry is received until the Station is ready. Later upgrades use the short command under [Upgrade](#upgrade) again.
+
+**6. Delete the old volume** once you are sure that you need neither its data nor v3. This cannot be undone. Skip this step if you kept using it in step 4.
+
+```bash
+kubectl -n atlhyper delete pvc data-atlhyper-clickhouse-0
+```
+
+**With Argo CD**, change the settings in the Application and sync with prune, otherwise the v3 Agent keeps running and reports next to the Station. If you want to keep the old volume, protect it from being pruned first:
+
+```bash
+kubectl -n atlhyper annotate pvc data-atlhyper-clickhouse-0 argocd.argoproj.io/sync-options=Prune=false
+```
+
+**Back to v3.** The v3 Master does not start with a database that v4 has upgraded, so the backup from step 2 has to be restored: follow [Restore a backup](#restore-a-backup), and instead of its last command run the two below. What was recorded after the backup (incidents, settings, users) is lost. If the old volume is still there, v3 finds its traces, logs and metrics in it again; what the Station received since the upgrade stays in the volume `atlhyper-station-data`, which v3 does not use.
+
+```bash
+helm history atlhyper --namespace atlhyper                # APP VERSION shows the last revision with v3
+helm rollback atlhyper <revision> --namespace atlhyper
 ```
 
 #### Restore a backup
