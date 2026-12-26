@@ -24,6 +24,8 @@ const (
 	MaxQueriesPerRound = 6
 
 	watchEvery = time.Minute
+	// roundTimeout 一个集群一轮最多看这么久：查询卡住时到点放手，下一轮照常开始
+	roundTimeout = 45 * time.Second
 	// ingestDelay 一段时间过完再等这么久才查：请求的记录到 ClickHouse 要一会儿
 	ingestDelay = time.Minute
 	// giveUpAfter 满 Side 之后再过这么久还查不到就不再试
@@ -58,8 +60,10 @@ type WatchDeps struct {
 // 要做什么每一轮都从库里读出来，主控重启、Station 断线之后照样补得上；内存里只有查失败之后等到什么时候再试
 type Watcher struct {
 	d      WatchDeps
-	retry  map[string]retryState
+	round  time.Duration
 	cancel context.CancelFunc
+	mu     sync.Mutex
+	retry  map[string]retryState // 集群 → 查失败之后等到什么时候再试
 	wg     sync.WaitGroup
 }
 
@@ -73,7 +77,7 @@ func NewReleaseWatcher(d WatchDeps) *Watcher {
 	if d.Now == nil {
 		d.Now = time.Now
 	}
-	return &Watcher{d: d, retry: map[string]retryState{}}
+	return &Watcher{d: d, round: roundTimeout, retry: map[string]retryState{}}
 }
 
 // Start 开始每分钟看一遍；随 ctx 或 Stop 结束
@@ -101,21 +105,27 @@ func (w *Watcher) Stop() {
 	w.wg.Wait()
 }
 
-// CheckReleases 在线的集群逐个看一遍
+// CheckReleases 在线的集群各看一遍，互不等：一个集群的 Station 卡住时，别的照常（各集群查的是各自的 ClickHouse）
 func (w *Watcher) CheckReleases(ctx context.Context) {
 	agents, err := w.d.Clusters.ListAgents()
 	if err != nil {
 		watchLog.Warn("读在线的集群失败，下一轮再看", "err", err)
 		return
 	}
+	var all sync.WaitGroup
 	for _, a := range agents {
-		if a.Status != agentmodel.StatusOnline || ctx.Err() != nil {
+		if a.Status != agentmodel.StatusOnline {
 			continue
 		}
-		if err := w.checkCluster(ctx, a.ClusterID); err != nil {
-			watchLog.Warn("看发布之后有没有变差：这一轮没看完，之后接着", "cluster", a.ClusterID, "err", err)
-		}
+		all.Go(func() {
+			round, done := context.WithTimeout(ctx, w.round)
+			defer done()
+			if err := w.checkCluster(round, a.ClusterID); err != nil && ctx.Err() == nil {
+				watchLog.Warn("看发布之后有没有变差：这一轮没看完，之后接着", "cluster", a.ClusterID, "err", err)
+			}
+		})
 	}
+	all.Wait()
 }
 
 func (w *Watcher) checkCluster(ctx context.Context, clusterID string) error {
@@ -133,14 +143,11 @@ func (w *Watcher) checkCluster(ctx context.Context, clusterID string) error {
 		return err
 	}
 	stats := &windowStats{apm: w.d.APM, clusterID: clusterID, left: MaxQueriesPerRound, got: map[span][]apmRow{}}
-	if r := w.retry[clusterID]; tried.Before(r.until) {
+	if w.waiting(clusterID, tried) {
 		stats.left = 0
 	}
 	var failed error
 	for _, r := range followed(rows) {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
 		changed, err := r.advance(ctx, snap, stats, now)
 		if err != nil && !errors.Is(err, errNoMoreQueries) {
 			failed, stats.left = err, 0 // 这一轮不再查；不用查的（好了没有）照看
@@ -150,7 +157,7 @@ func (w *Watcher) checkCluster(ctx context.Context, clusterID string) error {
 		}
 		check, err := json.Marshal(r.check)
 		if err == nil {
-			err = w.d.Releases.SetReleaseCheck(ctx, r.ids, string(check))
+			err = w.d.Releases.SetReleaseCheck(context.WithoutCancel(ctx), r.ids, string(check)) // 到时限了，算好的照样写回
 		}
 		if err != nil {
 			return err
@@ -160,8 +167,17 @@ func (w *Watcher) checkCluster(ctx context.Context, clusterID string) error {
 	return failed
 }
 
+// waiting 刚查失败过，还没到再试的时候
+func (w *Watcher) waiting(clusterID string, now time.Time) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return now.Before(w.retry[clusterID].until)
+}
+
 // noteResult 查失败了隔一会儿再试，一次比一次隔得久；查成了从头算
 func (w *Watcher) noteResult(clusterID string, now time.Time, failed error, asked bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	switch {
 	case failed != nil:
 		after := min(max(2*w.retry[clusterID].after, watchEvery), maxRetryAfter)
