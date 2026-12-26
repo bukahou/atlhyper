@@ -57,7 +57,7 @@
   没有故障却开了中以上的事件：data/service/birch@prod 1时22分，高，request_drop few_requests
   没有故障却发了通知：birch 1时24分，[east] 中 · 服务 data/birch · 每分钟请求数 21 个，平时至少 179 个，已经 12 分钟
   没有故障却发了通知：birch 2时04分，[east] 好了 · 服务 data/birch · 一共坏了 42 分钟（请求比平时少很多）
-  没有故障却发了通知：birch 2时56分，[east] 中 · 服务 data/birch · 又出现了：每分钟请求数 28 个，平时至少 185 个，已经 52 分钟
+  没有故障却发了通知：birch 3时01分，[east] 中 · 服务 data/birch · 又出现了：每分钟请求数 36 个，平时至少 185 个，已经 10 分钟
   一件故障开成互不相干的几起：dahlia 5时00分，2 团：data/ingress/birch 严重（5时02分 开）←data/service/birch@prod，ops/statefulset/dahlia 高（5时02分 开），_cluster/logs/global 中（5时04分 开）←data/service/birch@prod，data/service/cedar@prod 中（5时27分 开）←ops/statefulset/dahlia，data/service/alder@prod 中（5时33分 开）←ops/statefulset/dahlia；5时00分 就绪探测不过 dahlia 1 个副本 一直没好
 
 种子 10023：0 件故障，0 处明显；开了 0 起，0 条通知

@@ -255,8 +255,11 @@ func (c *clusterTrack) byMinutes(tr *track, key watchKey, e *episode, v *verdict
 		v.worse, v.since = v.worse && look.Going, look.From
 	}
 	v.easing = !look.Going
-	if look.Settled {
+	switch {
+	case look.Settled:
 		v.near = true
+	case look.Going && !tr.traffic().few: // 坏得不重的，碰巧几分钟没坏不等于好了；请求少的看整个窗口，够长了照旧算
+		v.near = false
 	}
 	if v.counted != nil {
 		since, sum := look.From, 0.0
