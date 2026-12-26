@@ -93,7 +93,6 @@ export const servicesJa: typeof servicesZh = {
       marksText: "リリース {n} 回",
       before: "リリース前 {m} 分",
       after: "リリース後 {m} 分",
-      afterPartial: "リリース後（現在まで {m} 分のみ）",
       requests: "リクエスト数",
       errorPct: "エラー率",
       p95Ms: "P95",

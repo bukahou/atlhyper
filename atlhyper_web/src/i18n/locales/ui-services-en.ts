@@ -93,7 +93,6 @@ export const servicesEn: typeof servicesZh = {
       marksText: "{n} releases",
       before: "{m} min before",
       after: "{m} min after",
-      afterPartial: "After (only {m} min so far)",
       requests: "Requests",
       errorPct: "Error rate",
       p95Ms: "P95",

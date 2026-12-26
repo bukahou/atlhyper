@@ -6292,8 +6292,9 @@ paths:
       operationId: getServiceReleases
       summary: 服务详情图上的发布标记：服务背后的工作负载在这段时间里的发布（与变更时间线同一份记录，同一个对象一分钟内的几次合成一次），新的在前
       description: >-
-        最新的 10 次带前后对比：发布前、后各 sideMinutes 分钟的请求量、错误率、P95（按时间窗现查服务统计）。发布后还不够这么久的只算到现在（partial）；
-        那段时间没有请求时请求量为 0；查不到时 status 为 failed。只给数，不下「变坏」的结论。时间窗与服务详情同一种写法，默认最近 15 分钟
+        最新的 10 次带前后对比：发布前、后各 sideMinutes 分钟的请求量、错误率、P95、P99，与变没变坏。后台算好、跟着那条发布存着的用存着的那一份
+        （与总览、变更、服务列表同一份），刚发布还没算到的与以前的发布按时间窗现查。两边都不越过相邻的发布；发布后不满这么久的 partial 为 true；
+        那段时间没有请求时请求量为 0；查不到时 status 为 failed。时间窗与服务详情同一种写法，默认最近 15 分钟
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'

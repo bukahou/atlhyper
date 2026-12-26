@@ -101,7 +101,6 @@ export const servicesZh = {
       marksText: "{n} 次发布",
       before: "发布前 {m} 分钟",
       after: "发布后 {m} 分钟",
-      afterPartial: "发布后（到现在只有 {m} 分钟）",
       requests: "请求数",
       errorPct: "错误率",
       p95Ms: "P95",

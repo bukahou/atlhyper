@@ -68,7 +68,7 @@ export function ServiceChartsWithReleases({ detail: v }: { detail: ServiceDetail
                     ))}
                   </div>
                   {times.more}
-                  {selected && <ReleaseDetail release={selected} side={d.sideMinutes} limits={{ minutes: d.verdictMinMinutes, requests: d.verdictMinRequests }} now={now} />}
+                  {selected && <ReleaseDetail release={selected} limits={{ minutes: d.verdictMinMinutes, requests: d.verdictMinRequests }} now={now} />}
                 </div>
               )}
             </QueryBlock>
@@ -81,7 +81,9 @@ export function ServiceChartsWithReleases({ detail: v }: { detail: ServiceDetail
 
 const METRICS = ["requests", "errorPct", "p95Ms", "p99Ms"] as const;
 
-function ReleaseDetail({ release, side, limits, now }: { release: ServiceRelease; side: number; limits: { minutes: number; requests: number }; now: Date }) {
+const minutesOf = (w: { from: string; to: string }) => Math.max(0, Math.round((Date.parse(w.to) - Date.parse(w.from)) / 60_000));
+
+function ReleaseDetail({ release, limits, now }: { release: ServiceRelease; limits: { minutes: number; requests: number }; now: Date }) {
   const { t } = useI18n();
   const r = t.ui.services.detail.releases;
   const units = t.ui.services.units;
@@ -105,12 +107,9 @@ function ReleaseDetail({ release, side, limits, now }: { release: ServiceRelease
           label={r.title}
           columns={[{ key: "when", header: "", width: "minmax(150px,1.6fr)", wrap: true }, ...METRICS.map((k) => ({ key: k, header: r[k], width: "minmax(64px,1fr)", align: "right" as const }))]}
           rows={[
-            { key: "before", when: fill(r.before, { m: side }), w: cmp.before },
-            {
-              key: "after",
-              when: cmp.after.partial ? fill(r.afterPartial, { m: Math.max(0, Math.round((Date.parse(cmp.after.to) - Date.parse(cmp.after.from)) / 60_000)) }) : fill(r.after, { m: side }),
-              w: cmp.after,
-            },
+            // 几分钟照后端取的那一段写：刚发布的只到现在，后面又发了一版的只到那一版
+            { key: "before", when: fill(r.before, { m: minutesOf(cmp.before) }), w: cmp.before },
+            { key: "after", when: fill(r.after, { m: minutesOf(cmp.after) }), w: cmp.after },
           ].map(({ key, when, w }) => ({ key, cells: { when, ...Object.fromEntries(METRICS.map((k) => [k, <span key={k} className="mono">{cell(w, k)}</span>])) } }))}
         />
       )}

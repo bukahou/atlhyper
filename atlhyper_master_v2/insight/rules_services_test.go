@@ -33,7 +33,6 @@ func TestServicesInsight(t *testing.T) {
 	}
 }
 
-
 // servicesOf 这几行的清单（个数照清单自己数的）→ 服务页那句
 func servicesOf(rows []model.ServiceRow) *model.Insight {
 	return servicesInsight(&model.ServiceListView{Items: rows, Facets: model.ServiceFacets{Health: model.ServiceHealthOf(rows)}})
