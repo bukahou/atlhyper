@@ -17,6 +17,10 @@ import (
 // 错误数都由这两段拼出，同一批日志在两处的数才对得上
 var logSummaryWindow = fmt.Sprintf("Timestamp >= now() - INTERVAL %d SECOND", int64(log.SummaryWindow.Seconds()))
 
+// logOfService 说得出是哪个服务的日志。概况只数这些：从容器标准输出收来的没有服务名（采集器只知道是哪个容器打的），
+// 数进来的话，数据库、中间件打几行 ERROR、WARN，集群的「错误日志变多」就会响，而按服务的清单里又找不到是谁
+const logOfService = "ServiceName != ''"
+
 // logErrorCondition 什么算错误：取自 model_v3/log 的级别类别表（与筛选、计数同一份）
 var logErrorCondition = severityInSQL("error")
 
@@ -34,7 +38,7 @@ func severityInSQL(levels ...string) string {
 	return "SeverityText IN (" + strings.Join(quoted, ", ") + ")"
 }
 
-// logSummaryAggQuery 日志概要的聚合：总数 + 各级别计数 + 最新时间
+// logSummaryAggQuery 日志概要的聚合：总数 + 各级别计数 + 最新时间，只数说得出服务的
 var logSummaryAggQuery = `
 		SELECT count() AS total,
 		       countIf(` + logErrorCondition + `) AS errors,
@@ -43,7 +47,7 @@ var logSummaryAggQuery = `
 		       countIf(SeverityText = 'DEBUG') AS debugs,
 		       max(Timestamp) AS latest_at
 		FROM otel_logs
-		WHERE ` + logSummaryWindow + `
+		WHERE ` + logSummaryWindow + ` AND ` + logOfService + `
 	`
 
 // logTopServicesQuery 按服务的日志量与最新一条的时间（同一时间窗、同一次分组），从多到少、同数按名字排，最多 log.MaxLogServices 个：
@@ -52,7 +56,7 @@ var logSummaryAggQuery = `
 var logTopServicesQuery = `
 		SELECT ServiceName, count() AS cnt, max(Timestamp) AS latest_at
 		FROM otel_logs
-		WHERE ` + logSummaryWindow + `
+		WHERE ` + logSummaryWindow + ` AND ` + logOfService + `
 		GROUP BY ServiceName
 		ORDER BY cnt DESC, ServiceName
 		LIMIT ` + strconv.Itoa(log.MaxLogServices) + `
@@ -61,7 +65,7 @@ var logTopServicesQuery = `
 // maxLogNamespaces 日志概要里按命名空间的条数最多带几个命名空间
 const maxLogNamespaces = 20
 
-// logNamespacesQuery 按命名空间的日志条数（命名空间与 APM 服务同一取法），同数时按名字排
+// logNamespacesQuery 按命名空间的日志条数（命名空间与 APM 服务同一取法），同数时按名字排。没有服务名的也数：这里看的是收到了哪些
 var logNamespacesQuery = `
 		SELECT ` + serviceNamespaceExpr("") + ` AS ns, count() AS cnt
 		FROM otel_logs
@@ -81,7 +85,7 @@ var serviceErrorsQuery = `
 		SELECT ServiceName, ` + serviceNamespaceExpr("") + ` AS ns, ` + envExpr("") + ` AS env, count() AS errors,
 		       tupleElement(` + logMinuteCounts + `, 1) AS minutes, tupleElement(` + logMinuteCounts + `, 2) AS minuteCounts
 		FROM otel_logs
-		WHERE ` + logSummaryWindow + ` AND ` + logErrorCondition + ` AND ServiceName != ''
+		WHERE ` + logSummaryWindow + ` AND ` + logErrorCondition + ` AND ` + logOfService + `
 		GROUP BY ServiceName, ns, env
 		ORDER BY errors DESC, ServiceName, ns, env
 		LIMIT ` + strconv.Itoa(log.MaxServiceErrors) + `
