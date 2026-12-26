@@ -12146,6 +12146,8 @@ export interface components {
             /** @description 这段时间里满足条件的总条数（可能多于能翻到的 maxRows） */
             total: number;
             facets: components["schemas"]["LogFacets"];
+            /** @description 分布这一次没查到，facets 是空的，不能当成没有；查到了时不给 */
+            facetsFailed?: boolean;
             /** @description 这一页取的哪段时间；按链路查、不带时间窗时为 null */
             window: {
                 /** Format: date-time */

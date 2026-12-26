@@ -6,6 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/log"
 )
 
@@ -105,6 +106,9 @@ func (r *logRepository) QueryLogs(ctx context.Context, opts repository.LogQueryO
 	}
 	if fr.err == nil {
 		result.Facets = fr.facets
+	} else { // 分布只是附带的：正文照给，说明这一块没查到
+		result.FacetsFailed = true
+		logger.Warn("日志的分布没查到", "err", fr.err)
 	}
 
 	return result, nil

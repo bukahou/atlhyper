@@ -46,6 +46,8 @@ type QueryResult struct {
 	Logs   []Entry `json:"logs"`
 	Total  int64   `json:"total"`
 	Facets Facets  `json:"facets"`
+	// FacetsFailed 按服务、级别的分布这一次没查到：Facets 是空的，⛔ 不当成没有
+	FacetsFailed bool `json:"facetsFailed,omitempty"`
 	// ContainerLogs 见 HistogramResult.ContainerLogs
 	ContainerLogs *int64 `json:"containerLogs,omitempty"`
 }
