@@ -101,6 +101,7 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 	// 计划内的中断不当源头、也不挂到别人下面：别的对象的故障挂过去就跟着不通知、不调查了。被连带的对象照常记
 	unplanned := slices.DeleteFunc(slices.Clone(candidates), func(c grouping.Candidate) bool { return e.expected.has(c.IncidentID) })
 	grouped := grouping.Group(unplanned, graph)
+	certsUnderExpired(grouped, unplanned, e.external.list(clusterID))
 	e.links.holdLinks(clusterID, grouped, unplanned, now)
 	e.links.holdNear(clusterID, grouped, unplanned)
 	round := &linkRound{graph: graph, candidates: candidates, links: grouped}

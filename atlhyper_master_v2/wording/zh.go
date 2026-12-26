@@ -156,6 +156,7 @@ var chinese = Copy{
 		CertExpiring:       "{host} 的证书还剩 {n} 天，没有续期的迹象",
 		CertRenewed:        "{host} 的证书已经续期",
 		ProbeFailing:       "{host} 从外面打不开，连着 {n} 次了",
+		ProbeCertExpired:   "证书过期了",
 		ProbeOpensAgain:    "{host} 从外面打得开了，{span}",
 		SubjectGone:        "对象已经删掉了，不用管了（同名的再出问题会另外通知）",
 		NextIncidentOpened: "好了一阵之后又出了问题，另开了一起，这一起已结束",

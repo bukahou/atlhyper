@@ -124,6 +124,7 @@ export function sayWhat(w: IncidentWhat | null | undefined, who: string, live: b
   // 副本断了几个放进标题：还接不接得了请求是最要紧的；一个 Pod 都没有的已经说过
   const lead = [...broken, w.kind === "no_pods" ? "" : down].filter(Boolean);
   const template = c.title[w.kind] ?? c.title.plain;
-  const notes = [line, behind, ...extra].filter(Boolean);
+  const why = w.kind === "unreachable" && w.reason === "cert_expired" ? c.certExpired : "";
+  const notes = [line, why, behind, ...extra].filter(Boolean);
   return { title: lead.length ? fill(template, { who, clause: lead.join(c.sep) }) : fill(c.title.unknown, { who }), notes, clauses: [...lead, ...notes] };
 }

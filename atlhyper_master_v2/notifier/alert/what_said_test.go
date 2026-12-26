@@ -67,6 +67,7 @@ func whatCases() map[string]aiops.Happened {
 		"19 no pods":        problem(aiops.IncidentProblem{Signal: aiops.SignalWorkloadUnavailable, NoPods: &aiops.NoPods{Desired: 2, Since: at}}),
 		"20 memory killed":  {At: at, Problem: &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: aiops.ReasonOOMKilled}, MemoryKill: &aiops.MemoryKill{Container: "checkout", Limit: "512Mi", At: at, Restarts: 3, Back: true}},
 		"21 unreachable":    {At: at, Detector: &aiops.DetectorTrigger{Key: "probe_unreachable", Target: "shop.example.com", Value: 3}, Behind: &aiops.EntryBehind{Subject: "shop/deployment/web", Desired: 2}},
+		"27 cert expired":   {At: at, Detector: &aiops.DetectorTrigger{Key: "probe_unreachable", Target: "shop.example.com", Value: 3, Reason: "cert_expired"}},
 		"22 certificate":    {At: at, Detector: &aiops.DetectorTrigger{Key: ProbeCheckCertExpiring, Target: "shop.example.com", Value: 6}},
 		"23 condition":      {At: at, Condition: &aiops.ConditionTrigger{Name: "checkout P99", Metric: "service.p99_ms", Op: aiops.ConditionOpAbove, Threshold: 800, Value: 1240, Unit: "ms"}},
 		"24 no own signal":  {At: at, Problem: nil, Serving: nil, Condition: nil, MemoryKill: &aiops.MemoryKill{}},

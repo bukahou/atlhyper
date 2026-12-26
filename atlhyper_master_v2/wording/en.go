@@ -156,6 +156,7 @@ var english = Copy{
 		CertExpiring:       "The certificate of {host} has {n} {n|day|days} left, with no sign of renewal",
 		CertRenewed:        "The certificate of {host} was renewed",
 		ProbeFailing:       "{host} won’t open from outside, {n} {n|failure|failures} in a row",
+		ProbeCertExpired:   "its certificate has expired",
 		ProbeOpensAgain:    "{host} opens from outside again, {span}",
 		SubjectGone:        "The object was deleted, nothing left to do (you will hear again if one with the same name has problems)",
 		NextIncidentOpened: "It was fine for a while, then had problems again, so a new incident was opened. This one has ended",

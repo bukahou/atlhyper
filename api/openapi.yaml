@@ -11605,7 +11605,7 @@ components:
           description: 是哪一类信号（同证据的 signal）；没有为空串
         reason:
           type: string
-          description: 原因码；没有为空串
+          description: 原因码；没有为空串。从外面打不开的，探测说得清为什么时是 cert_expired（证书过期）
         host:
           type: string
           description: 从外面打不开、证书快到期的域名；其余为空串

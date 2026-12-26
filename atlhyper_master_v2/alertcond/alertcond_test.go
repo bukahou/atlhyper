@@ -356,7 +356,7 @@ func TestService_MergesIntoOpenIncidentOfSameSubject(t *testing.T) {
 	}
 	h.sink.open = []*aiops.Incident{
 		{ID: "inc-other-cluster", ClusterID: "c2", State: aiops.StateIncident, Subject: "shop/service/checkout", StartedAt: h.clock},
-		{ID: "inc-host", ClusterID: "c1", State: aiops.StateIncident, Subject: "shop/service/checkout", Source: database.IncidentSourceDetected, StartedAt: h.clock},
+		{ID: "inc-host", ClusterID: "c1", State: aiops.StateIncident, Subject: "shop/service/checkout", Severity: severity.Critical, Source: database.IncidentSourceDetected, StartedAt: h.clock},
 	}
 	h.snaps.snap = snapWith(8)
 	h.advance(0)

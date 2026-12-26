@@ -42,6 +42,7 @@ export const whatZh = {
   memoryKilledMany: "反复被系统终止",
   memoryFilling: "内存快到上限（现在 {now}，上限 {limit}）",
   unreachable: "从外面打不开",
+  certExpired: "证书过期了",
   behind: "背后的 {name} 一个就绪的都没有",
   cert: "还剩 {n} 天",
   condition: "「{name}」过线：现在 {v}",

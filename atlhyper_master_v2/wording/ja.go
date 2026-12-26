@@ -155,6 +155,7 @@ var japanese = Copy{
 		CertExpiring:       "{host} の証明書の残りは {n} 日で、更新の形跡がありません",
 		CertRenewed:        "{host} の証明書が更新されました",
 		ProbeFailing:       "{host} に外部から接続できません（{n} 回連続で失敗）",
+		ProbeCertExpired:   "証明書の期限が切れています",
 		ProbeOpensAgain:    "{host} に外部から接続できるようになりました。{span}",
 		SubjectGone:        "対象は削除されました。対応は不要です（同じ名前の対象で再び問題が起きたら改めて通知します）",
 		NextIncidentOpened: "いったん直って安定した後に再び問題が起きたため、別のインシデントを開きました。このインシデントは終了です",

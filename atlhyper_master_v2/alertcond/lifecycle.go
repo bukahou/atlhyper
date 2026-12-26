@@ -23,7 +23,7 @@ const (
 	phaseAttached                // 并进了同一对象已有的事件（incidentID 是那起事件，不归这条条件管）
 )
 
-// hostLookup 同一对象正在进行的事件编号（不含这条条件自己的）；没有为空串
+// hostLookup 同一对象正在进行、替得了这条条件说的事件编号（不含这条条件自己的，见 hosts.go）；没有为空串
 type hostLookup func(subject string) string
 
 // condState 一条条件的判断进度（每轮整体存进库，重启后按存的进度接着判，并与没关闭的条件事件对账）
@@ -227,7 +227,7 @@ func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, tri
 		return nil, false
 	}
 	if st.phase == phaseAttached && has && host(st.subject) != st.incidentID {
-		// 那起事件已不在进行（恢复、关闭或换了一起）：不再挂着，按条件自己的进度接着判（仍满足就开自己的或并进新的）
+		// 那起事件已不在进行（恢复、关闭或换了一起），或替不了它说：不再挂着，按条件自己的进度接着判（仍满足就开自己的或并进新的）
 		st.phase, st.incidentID = phaseIdle, ""
 	}
 	exit := st.exitRule(c, v)

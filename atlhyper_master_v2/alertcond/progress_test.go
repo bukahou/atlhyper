@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
@@ -78,7 +79,7 @@ func TestService_RestartKeepsAttachment(t *testing.T) {
 	if _, err := h.svc.Create(context.Background(), errorRateInput(0), "alice"); err != nil {
 		t.Fatal(err)
 	}
-	h.sink.open = []*aiops.Incident{{ID: "inc-host", ClusterID: "c1", State: aiops.StateIncident, Subject: "shop/service/checkout", Source: database.IncidentSourceDetected, StartedAt: h.clock}}
+	h.sink.open = []*aiops.Incident{{ID: "inc-host", ClusterID: "c1", State: aiops.StateIncident, Subject: "shop/service/checkout", Severity: severity.Critical, Source: database.IncidentSourceDetected, StartedAt: h.clock}}
 	h.snaps.snap = snapWith(8)
 	h.advance(0)
 	if k := h.sink.kinds(); len(k) != 1 || k[0] != aiops.TransitionConditionMatched {

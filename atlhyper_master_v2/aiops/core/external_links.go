@@ -4,14 +4,18 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/grouping"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/probe"
 )
 
 // externalIncident 一起引擎外开的、还在进行（警告 / 事件中）的事件
@@ -94,6 +98,31 @@ func externalCandidates(incidents []externalIncident, members map[string][]strin
 	return out
 }
 
+// certsUnderExpired 证书过期了、网址因此打不开：「证书快到期」那一起归到打不开的那一起下面（那一起自己归在别处的，跟着归过去）
+func certsUnderExpired(links map[string]grouping.Link, candidates []grouping.Candidate, incidents []externalIncident) {
+	open := map[string]bool{}
+	for _, c := range candidates {
+		open[c.IncidentID] = true
+	}
+	for _, cert := range incidents {
+		if !cert.is(model.DetectorCertExpiring) || !open[cert.incidentID] {
+			continue
+		}
+		for _, down := range incidents {
+			if !down.is(model.DetectorProbeUnreachable) || down.detector.Reason != probe.ErrorCertExpired || !strings.EqualFold(down.detector.Target, cert.detector.Target) || !open[down.incidentID] {
+				continue
+			}
+			links[cert.incidentID] = grouping.Link{RootIncidentID: cmp.Or(links[down.incidentID].RootIncidentID, down.incidentID), Path: []aiops.LinkPathStep{{EntityKey: cert.subjectKey}}}
+			break
+		}
+	}
+}
+
+// is 是不是这一项自带检测开的
+func (inc externalIncident) is(key model.DetectorKey) bool {
+	return inc.detector != nil && model.DetectorKey(inc.detector.Key) == key
+}
+
 // restoreExternal 启动时放回库里引擎外开的、还在进行的事件（开始时刻取最近一次「发生」，与状态机条目同一个口径）
 func (e *engine) restoreExternal(ctx context.Context, inc *aiops.Incident) bool {
 	if inc.Source != database.IncidentSourceCondition && inc.Source != database.IncidentSourceDetector {
@@ -109,6 +138,9 @@ func (e *engine) restoreExternal(ctx context.Context, inc *aiops.Incident) bool 
 	kept := externalIncident{incidentID: inc.ID, subjectKey: inc.Subject, startedAt: started, risk: inc.PeakRisk}
 	if inc.Detector != nil {
 		kept.detector = &aiops.DetectorTrigger{Key: inc.Detector.Key, Target: inc.Detector.Target}
+		if inc.What != nil {
+			kept.detector.Reason = inc.What.Reason
+		}
 	}
 	e.external.put(inc.ClusterID, kept)
 	return true

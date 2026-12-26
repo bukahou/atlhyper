@@ -100,6 +100,7 @@ type SummaryCopy struct {
 	CertExpiring       string // {host} {n}
 	CertRenewed        string // {host}
 	ProbeFailing       string // {host} {n}
+	ProbeCertExpired   string // 打不开的原因：证书过期
 	ProbeOpensAgain    string // {host} {span}
 	SubjectGone        string
 	NextIncidentOpened string
