@@ -17,9 +17,14 @@
 {{- .Values.station.clickhouse.persistence.existingClaim | default (printf "%s-station-data" (include "atlhyper.fullname" .)) -}}
 {{- end }}
 
-{{/* 装不装 Agent：没有 node-exporter 可抓时它没有事做 */}}
+{{/* 有没有 node-exporter 可抓：自带的，或节点上已有的 */}}
+{{- define "atlhyper.hasNodeExporter" -}}
+{{- if or .Values.agent.nodeExporter.enabled .Values.agent.nodeExporter.existingAddress }}true{{ end -}}
+{{- end }}
+
+{{/* 装不装 Agent：没有 node-exporter 可抓、也不收容器日志时，它没有事做 */}}
 {{- define "atlhyper.hasAgent" -}}
-{{- if and .Values.telemetry.enabled (or .Values.agent.nodeExporter.enabled .Values.agent.nodeExporter.existingAddress) }}true{{ end -}}
+{{- if and .Values.telemetry.enabled (or (include "atlhyper.hasNodeExporter" .) .Values.agent.containerLogs.namespaces) }}true{{ end -}}
 {{- end }}
 
 {{/*

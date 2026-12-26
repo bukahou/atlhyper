@@ -15,6 +15,9 @@
 {{- if and .Values.agent.nodeExporter.enabled .Values.agent.nodeExporter.existingAddress }}
 {{- fail "agent.nodeExporter.existingAddress is set while agent.nodeExporter.enabled is true: set agent.nodeExporter.enabled=false to use the existing one" }}
 {{- end }}
+{{- if has .Release.Namespace .Values.agent.containerLogs.namespaces }}
+{{- fail (printf "agent.containerLogs.namespaces cannot include %s, the namespace AtlHyper is installed in: every error the Collector writes would be collected again and cause the next one" .Release.Namespace) }}
+{{- end }}
 {{- end }}
 {{- if and .Values.ingress.enabled (not .Values.ingress.host) }}
 {{- fail "ingress.host is required when ingress.enabled is true" }}

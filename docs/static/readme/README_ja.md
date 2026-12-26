@@ -10,7 +10,13 @@ AtlHyper は Kubernetes 向けの SRE プラットフォームです。1 つま�
 
 解決したいのはよくある問題です。これらのシグナルは普通ばらばらのツールにあり、障害のときにそれをつなぎ合わせるのは当番の人の仕事になっています。AtlHyper はすべてのシグナルを同じ対象（入口・サービス・Pod・ノード）に結び付け、対象同士の依存グラフを持ち、どの問題が最初に起き、何に影響したかを割り出します。
 
-構成は Master–Agent です。Master が 1 つで状態・API・Web 画面を受け持ち、クラスターごとに 1 つの Agent がデータを集めてコマンドを実行します。
+3 つの部分からできています。
+
+- **Master** — 状態を持ち、どこに問題があるかを判断し、API と Web 画面を提供します。1 つだけです。
+- **Station** — クラスターごとに 1 つ。そのクラスターのトレース・ログ・メトリクスを受け取って保存し、Kubernetes を読み、コマンドを実行します。Station から Master に接続するので、クラスターでインバウンドのポートを開く必要はありません。
+- **Agent** — ノードごとに 1 つ。そのノードにしか分からないデータを Station に送ります。CPU、メモリ、ディスク、ネットワークと、有効にした場合はコンテナのログです。
+
+Web 画面と変数名（`AGENT_*`）では、Station はまだ Agent と呼ばれています。
 
 ---
 
@@ -38,7 +44,7 @@ AtlHyper は Kubernetes 向けの SRE プラットフォームです。1 つま�
 - **ログ** — 検索と絞り込み、レベル別の件数の推移、トレースとつながった構造化ログ。
 - **エラー** — サービス・エラーの種類・操作ごとに同じエラーを 1 件にまとめ、新規・再発・増加・継続を示し、発生箇所、失敗したリクエストの共通点、サンプル、最近のコード変更を添えます。
 - **変更** — ロールアウト、スケール、設定の変更、Job、ノードの cordon と再起動、Pod イメージのその場での変更、AtlHyper が送ったコマンドとプラン、設定の変更を 1 本のタイムラインにまとめます。判別できる場合は誰が行ったか（AtlHyper、Argo CD、HPA、ロールアウト再起動、kubectl、スケジュール）を示します。
-- **SLO と外形監視** — 公開ドメインごとの SLO 目標、エラーバジェット、レイテンシ分布を、入口のメトリクスから出します。Agent は各公開ドメインへのプローブも行い、開けるかどうかと証明書の期限を記録します。
+- **SLO と外形監視** — 公開ドメインごとの SLO 目標、エラーバジェット、レイテンシ分布を、入口のメトリクスから出します。Station は各公開ドメインへのプローブも行い、開けるかどうかと証明書の期限を記録します。
 - **インフラと容量** — ノードのハードウェアメトリクスと健全性、21 種類の Kubernetes リソース。ボリューム・ノードのメモリ・スケジュール可能なメモリがいつ尽きるかの予測と、リクエスト量と実際の使用量が離れているワークロード（直す変更をプランにできます）。
 - **AI アプリ** — クラスター内で LLM を呼び出しているサービス（AtlHyper 自身を含む）。OpenTelemetry の GenAI の規約に沿ったトレースから、呼び出し回数、トークン使用量、エラー、サービスが記録していればプロンプトと応答を表示します。
 - **オンデマンドのプロファイル** — コンテナに `pprof` という名前のポートを持つ Pod から、CPU・ヒープ・goroutine のプロファイルを取得します。
@@ -46,7 +52,7 @@ AtlHyper は Kubernetes 向けの SRE プラットフォームです。1 つま�
 
 ### 運用と管理
 
-- **マルチクラスター** — クラスターを登録し、Agent ごとにトークンを発行します。
+- **マルチクラスター** — クラスターを登録し、それぞれの Station にトークンを発行します。
 - **クラスター操作** — Pod とワークロードの再起動、スケール、イメージの更新、ノードの cordon / uncordon。送る前に、関係する事実と注意点をダイアログに表示します。
 - **通知** — メール（SMTP）と Slack（Webhook）。ルーティングルール、サイレンス、抑制、グループ化、繰り返し通知、再送、送信履歴に対応します。組み込みの検知は 1 つずつ止められます。
 - **権限とログイン** — 4 段階の権限レベル。ローカルアカウントと OpenID Connect プロバイダーでのログイン。サービスアカウントのトークンは MCP エンドポイントで使います。
@@ -87,9 +93,9 @@ AtlHyper にどこまで任せるかは、次の 4 段階のいずれかで決�
 | コンポーネント | 技術 | 説明 |
 |----------------|------|------|
 | **Master** | Go 1.26 + net/http + SQLite | API、状態、AIOps エンジン、AI、プラン、通知、MCP エンドポイント |
-| **Agent** | Go 1.26 + client-go + ClickHouse クライアント | クラスターのスナップショット、ClickHouse クエリ、外形監視、コマンド実行 |
+| **Station** | Go 1.26 + client-go、OpenTelemetry Collector、ClickHouse | クラスターのスナップショット、コマンド実行、外形監視。トレース・ログ・メトリクスの受信、保存、クエリ |
+| **Agent** | node_exporter + OpenTelemetry Collector | 1 つのノードのメトリクス。有効にした場合はコンテナのログも |
 | **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web 画面。グラフと依存グラフは SVG で描画 |
-| **テレメトリ** | OpenTelemetry Collector + ClickHouse | トレース・ログ・メトリクスの保存先。Agent がクエリします |
 | **AI** | OpenAI（と互換）/ Anthropic / Gemini / Ollama / AWS Bedrock | 調査、対話、要約、振り返りの下書き |
 
 ---
@@ -111,24 +117,29 @@ AtlHyper にどこまで任せるかは、次の 4 段階のいずれかで決�
 │   AIOps engine · AI (models, tools) · Plans · Notifications · Errors · Changes      │
 │   SLO · Capacity · Probes · Postmortems · Profiles · ...                            │
 │                                                                                     │
-│   AgentSDK (snapshots, commands, heartbeats)                                        │
+│   Station endpoint (snapshots, commands, heartbeats)                                │
 └────────────────────────────────────────▲────────────────────────────────────────────┘
                                          │  HTTP, one token per cluster
-              ┌──────────────────────────┼──────────────────────────┐
-              │                          │                          │
-     ┌────────┴────────┐        ┌────────┴────────┐        ┌────────┴────────┐
-     │ Agent (cluster A)│       │ Agent (cluster B)│       │ Agent (cluster N)│
-     │ Kubernetes API   │       │       ...        │       │       ...        │
-     │ ClickHouse query │       │                  │       │                  │
-     │ External probes  │       │                  │       │                  │
-     │ Commands         │       │                  │       │                  │
-     └────────┬─────────┘       └──────────────────┘       └──────────────────┘
-              │
-     ┌────────┴──────────────────────────────────────────────┐
-     │ Cluster: OpenTelemetry Collector ──▶ ClickHouse         │
-     │ (traces, logs, node and kubelet metrics, ingress        │
-     │  metrics, probe results)                                │
-     └─────────────────────────────────────────────────────────┘
+               ┌─────────────────────────┼─────────────────────────┐
+               │                         │                         │
+┌──────────────┴──────────────┐ ┌────────┴────────────┐ ┌──────────┴──────────┐
+│ Station (cluster A)         │ │ Station (cluster B) │ │ Station (cluster N) │
+│                             │ │                     │ │                     │
+│ Station program:            │ │         ...         │ │         ...         │
+│   Kubernetes API, commands, │ │                     │ │                     │
+│   external probes, queries  │ │                     │ │                     │
+│      ▼                      │ │                     │ │                     │
+│ ClickHouse ◀── Collector    │ │                     │ │                     │
+└────────────────────▲────────┘ └─────────────────────┘ └─────────────────────┘
+                     │ OTLP
+         ┌───────────┴────────────┐
+         │                        │
+┌────────┴────────┐  ┌────────────┴───────────┐
+│ Agent           │  │ Applications           │
+│ (every node)    │  │ (OpenTelemetry SDK)    │
+│ node_exporter,  │  │ traces, logs, metrics  │
+│ Collector       │  │                        │
+└─────────────────┘  └────────────────────────┘
 ```
 
 ---
@@ -204,19 +215,19 @@ LLM を呼び出しているサービス。用途ごとの呼び出し回数、�
 
 ## データフロー
 
-### Agent ↔ Master
+### Station ↔ Master
 
 ```
-[スナップショット]  Agent ──▶ Master
+[スナップショット]  Station ──▶ Master
                     Kubernetes のリソースとイベントに、ClickHouse から取得した時間窓ごとの集計
                     （サービス、サービス間の呼び出し、入口の SLO、ノードのメトリクス、ログ）を加えたもの
 
-[コマンド]          Master のキュー ◀── Agent がポーリング ──▶ 実行 ──▶ 結果 ──▶ Master
+[コマンド]          Master のキュー ◀── Station がポーリング ──▶ 実行 ──▶ 結果 ──▶ Master
                     書き込み：再起動、スケール、イメージの更新、リソースの設定、cordon / uncordon
                     読み取り：トレース・ログ・メトリクス・プローブ結果のクエリ、Pod のログ、
                               ConfigMap と Secret の値、プロファイルの取得
 
-[ハートビート]      Agent ──▶ Master（接続状態）
+[ハートビート]      Station ──▶ Master（接続状態）
 ```
 
 ClickHouse にしかないデータ（個々のトレース、ログ本文、長い時間範囲）は必要なときにコマンド経路で取り寄せるので、Master 自身が ClickHouse に接続することはありません。
@@ -224,16 +235,16 @@ ClickHouse にしかないデータ（個々のトレース、ログ本文、長
 ### テレメトリパイプライン
 
 ```
-[トレース・ログ]    アプリケーション ─────────▶ OTel Collector ──▶ ClickHouse
-[ノードメトリクス]  node_exporter ────────────▶ OTel Collector ──▶ ClickHouse
-[Pod メトリクス]    kubelet stats ────────────▶ OTel Collector ──▶ ClickHouse
-[入口メトリクス]    Ingress またはゲートウェイ ─▶ OTel Collector ──▶ ClickHouse
-[プローブ結果]      Agent（OTLP）─────────────▶ OTel Collector ──▶ ClickHouse
-
-                    ClickHouse ◀── Agent がクエリ
+[トレース・ログ・メトリクス]  アプリケーション（OTLP） ─────▶ Collector ──▶ ClickHouse
+[ノードメトリクス]            node_exporter ──▶ Agent ──────▶ Collector ──▶ ClickHouse
+[コンテナのログ]              ログファイル ──▶ Agent ───────▶ Collector ──▶ ClickHouse
+[Pod メトリクス]              kubelet stats ────────────────▶ Collector ──▶ ClickHouse
+[入口メトリクス]              Ingress またはゲートウェイ ───▶ Collector ──▶ ClickHouse
+[プローブ結果]                Station のプローブ（OTLP） ───▶ Collector ──▶ ClickHouse
+                                                              └──── Station の中 ────┘
 ```
 
-Agent は Collector の ClickHouse exporter が書く標準のテーブルを読みます。入口のメトリクスは特定の実装に依存しない名前（`ingress_request_total`、`ingress_request_duration_bucket`）でクエリするので、クラスターがどの Ingress やゲートウェイを使っていても、Collector 側でこの名前に揃えます。サービス間の呼び出しはトレースから得るため、サービスメッシュは不要です。
+Station は Collector の ClickHouse exporter が書く標準のテーブルを読みます。入口のメトリクスは特定の実装に依存しない名前（`ingress_request_total`、`ingress_request_duration_bucket`）でクエリし、Ingress やゲートウェイのメトリクスは Collector がこの名前に揃えます。Helm チャートがこれを行うのは、いまのところ Cilium の Gateway API だけです。サービス間の呼び出しはトレースから得るため、サービスメッシュは不要です。コンテナのログは、指定した Namespace のものだけを集めます。
 
 ---
 
@@ -241,9 +252,17 @@ Agent は Collector の ClickHouse exporter が書く標準のテーブルを読
 
 ### Kubernetes へのインストール（Helm）
 
-コマンド 1 つで、Master、Web UI、Agent、ClickHouse、OpenTelemetry Collector、node_exporter を 1 つの Namespace にインストールし、クラスターを登録して Agent を接続します。
+コマンド 1 つで、Master、Web UI、Station、そして各ノードに 1 つずつの Agent を 1 つの Namespace にインストールし、クラスターを登録して接続します。
 
-必要なもの：Helm 3.14 以降、Kubernetes 1.23 以降、デフォルトの StorageClass（または `persistence.storageClass`）、ClusterRole を作成できる権限。metrics-server を推奨します（ノードと Pod の CPU・メモリ使用量の取得元です）。OpenTelemetry Operator と cert-manager は不要です。
+必要なもの：
+
+- Kubernetes 1.29 以降、Helm 3.14 以降。
+- デフォルトの StorageClass（または `persistence.storageClass`）と、合計 21 GiB のボリューム。
+- ClusterRole を作成できる権限。
+- metrics-server を推奨します。ノードと Pod の CPU・メモリ使用量はここから取得します。
+- クラスターで Pod Security Standards を有効にしている場合は、レベルが `privileged` の Namespace。Agent がノードのネットワークとファイルシステムを使うためです。
+
+OpenTelemetry Operator と cert-manager は不要です。
 
 ```bash
 git clone https://github.com/bukahou/atlhyper.git && cd atlhyper
@@ -262,36 +281,101 @@ kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN
 kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhost:3000 を開く
 ```
 
-デフォルトでは Web UI と API にはクラスター内からしかアクセスできません。Ingress、NodePort、LoadBalancer は作成しません（node_exporter はノードのポートを 1 つ使います。下の**セキュリティ**を参照）。Web UI を公開するには `ingress.*` または `gateway.*`（Gateway API）を使い、HTTPS で提供してください。ブラウザーがサインインを保持するのは HTTPS か localhost のときだけです。アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。
+デフォルトでは Web UI と API にはクラスター内からしかアクセスできません。Ingress、NodePort、LoadBalancer は作成しません。Web UI を公開するには `ingress.*` または `gateway.*`（Gateway API）を使い、HTTPS で提供してください。ブラウザーがサインインを保持するのは HTTPS か localhost のときだけです。
 
-**よく使う設定**（すべての説明は `deploy/helm/atlhyper/values.yaml` にあります）
+アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。
+
+#### インストールされるもの
+
+| Pod | 役割 | コンテナ | ボリューム |
+|-----|------|----------|------------|
+| `atlhyper-controller-…` | Master | `controller` | `atlhyper-controller-data` 1 GiB |
+| `atlhyper-web-…` | Web UI | `web` | - |
+| `atlhyper-station-0` | Station：テレメトリーを受け取り（`collector`）、保存し（`clickhouse`）、Kubernetes を読んでコマンドを実行します（`station`） | `clickhouse`、`collector`、`station` | `atlhyper-station-data` 20 GiB |
+| `atlhyper-agent-…` | Agent。ノードごとに 1 つ | `node-exporter`、`collector` | - |
+
+チャートは常に Master 1 つと Station 1 つを一緒にインストールします。Station だけをインストールして、別のクラスターの Master に接続することはまだできません。
+
+#### よく使う設定
+
+すべての説明は `deploy/helm/atlhyper/values.yaml` にあります。あとで変更するときは、[アップグレード](#アップグレード)のコマンドに `--set station.rbac.readOnly=true` のように付け加えます。
 
 | 設定 | デフォルト | 説明 |
 |------|------------|------|
-| `telemetry.enabled` | `true` | `false` にすると Master、Web UI、Agent だけをインストールします。リソース、インシデント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO はありません |
-| `station.rbac.readOnly` | `false` | `true` にすると Agent は読み取りだけになります。再起動、スケール、イメージ更新、リソース変更、Pod 削除、cordon は拒否されます |
+| `telemetry.enabled` | `true` | `false` にすると Master、Web UI と、Collector と ClickHouse を含まない Station だけをインストールします。リソース、インシデント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO はありません |
+| `station.rbac.readOnly` | `false` | `true` にすると Station は読み取りだけになります。再起動、スケール、イメージ更新、リソース変更、Pod 削除、cordon は拒否されます |
+| `station.rbac.readSecrets` | `true` | `false` にすると Secret を読む権限を与えません。Web UI に Secret の一覧がなくなり、中身も見られず、Secret が変わったことも記録されません |
 | `secrets.existingSecret` | - | キーを生成せず、自分の Secret を使います |
+| `station.retention` | `168h` | トレース・ログ・メトリクスの保持期間。最初のインストールのときに決めます。あとから変えても効きません |
+| `station.clickhouse.persistence.size` | `20Gi` | トレース・ログ・メトリクスを保存するボリュームのサイズ。大きくすることだけができます（[アップグレード](#アップグレード)を参照） |
 | `station.clickhouse.enabled`、`station.clickhouse.externalEndpoint`、`station.clickhouse.externalPassword` | `true`、-、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース）。パスワードは必須です |
-| `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | 各ノードですでに動いている node_exporter を使う場合は無効にし、ノードから見たそのアドレス（`127.0.0.1:9100` など）を指定します |
+| `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | すでにある node_exporter を使います（[下](#すでにある-node_exporter-を使う)を参照） |
+| `agent.containerLogs.namespaces` | `[]` | コンテナの出力をログとして集める Namespace（[下](#コンテナのログを集める)を参照） |
 | `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用の入口メトリクス。現在は Cilium の Gateway API だけに対応しています |
 | `station.collector.scrape.ciliumDrops` | `false` | 各ノードで破棄されたパケットの数と理由。Cilium の Hubble から取得します（`drop` メトリクスを有効にしておく必要があります）。参考情報として表示するだけで、通知はしません |
 | `master.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（OpenID Connect でのサインインなど） |
 
-**サイズ。** 全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 70m と 128 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。デフォルト値は 4 ノードのクラスターで計測したもので、実際の使用量は合計で約 0.3 コア、1.5 GiB でした。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
+#### すでにある node_exporter を使う
 
-クラスターの規模ごとの Agent と Master のメモリ：
+Agent には node_exporter が含まれています。普通とは別のポート（19100）で待ち受けるので、両方を同時に動かせます。自分の node_exporter を使う場合は、ノード自身から見たアドレスを指定します。
+
+```bash
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set agent.nodeExporter.enabled=false \
+  --set agent.nodeExporter.existingAddress=127.0.0.1:9100
+```
+
+ノードのアドレスだけで待ち受けている場合は、シングルクォートを付けて `'$(NODE_IP):9100'` と書きます。各ノードでそのノードのアドレスに置き換わります。IPv6 では `'[$(NODE_IP)]:9100'` と書きます。
+
+ノード上で、暗号化なしの HTTP で、認証なしに読める必要があります。Pod ネットワークで動いていてノードにポートを開いていないものは使えません。HTTPS だけのもの、認証が必要なものも使えません。node_exporter のないノードには、ハードウェアのメトリクスがありません。
+
+#### コンテナのログを集める
+
+デフォルトでは集めません。OpenTelemetry でログを送っているアプリケーションには必要ありません。データベースなど、それ以外のものについては、Namespace の名前を書くと、そこにあるコンテナが標準出力と標準エラーに書いた内容を Agent が集めます。
+
+```bash
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set agent.containerLogs.namespaces='{database,shop}'
+```
+
+- アプリケーションがすでに OpenTelemetry でログを送っている Namespace は書かないでください。すべての行が 2 つずつ保存されます。AtlHyper 自身の Namespace は書けません。
+- ノードにまだ残っているログも、7 日前までさかのぼって集めます。Station に接続できない間は待ち、あとで止まったところから続けます。失われるのは、その間にノードから消えたもの（削除された Pod のログファイルなど）だけです。
+- 1 行が 1 件のログになるので、スタックトレースは複数件に分かれます。レベルは、よくある形（JSON、`level=…`、klog、`[時刻] [レベル]`）で行に書かれている場合にだけ入ります。
+- ログのページでは Namespace で探してください。サービス名がないためです。同じ理由で、AtlHyper がエラーログの増加を調べるときには数えません。
+- ログの本文を見るには Viewer 以上の権限が必要です（[権限レベル](#権限レベル)を参照）。Namespace を書く前に、そこのコンテナが何を出力しているかを確認してください。
+- 有効にすると、Agent はノードの `/var/log/pods` も読み取り専用でマウントし、その Collector は root グループに入ります（これらのファイルが root グループのものだからです）。どこまで読んだかは、各ノードの `/var/lib/atlhyper-agent` に記録します。
+
+もう一度設定すると、前の一覧は置き換わります。`--set agent.containerLogs.namespaces=null` でまた無効になります。
+
+#### サイズ
+
+全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 70m と 128 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。
+
+実際の使用量は、アプリケーションが送るデータの量で決まります。4 ノード、約 180 Pod のクラスターで、インストールして間もなく、アプリケーションがまだデータを送っていないとき、各プログラムのメモリは Master 38 MiB、Web UI 48 MiB、Station 306 MiB（`station` 30、`collector` 107、`clickhouse` 169）、Agent は 1 つにつき 42 MiB でした。`kubectl top` はファイルのキャッシュも数えるので、これより大きく表示されます。アプリケーションのデータがある場合は計測していません。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
+
+クラスターの規模ごとの `station` コンテナと Master のメモリ：
 
 | クラスターの Pod 数 | `station.resources.limits.memory` | `master.resources.limits.memory` | 計測結果 |
 |---------------------|---------------------------------|--------------------------------------|----------|
-| 3,000 まで | `512Mi`（デフォルト） | `512Mi`（デフォルト） | 3,000 Pod のとき、Agent は 384 MiB、Master は 512 MiB で動作しました |
-| 6,000 | `1Gi` | `1Gi` | 上限なしでの Agent の最大は 944 MB。Master は 512 MiB で動作しましたが、余裕はほとんどありません |
-| 10,000 | `2Gi` | `1Gi` | 1 GiB では Agent が強制終了されました。上限なしでの最大は Agent が 1,574 MB、Master が 795 MB |
+| 3,000 まで | `512Mi`（デフォルト） | `512Mi`（デフォルト） | 3,000 Pod のとき、`station` コンテナは 384 MiB、Master は 512 MiB で動作しました |
+| 6,000 | `1Gi` | `1Gi` | 上限なしでの `station` コンテナの最大は 944 MB。Master は 512 MiB で動作しましたが、余裕はほとんどありません |
+| 10,000 | `2Gi` | `1Gi` | 1 GiB では `station` コンテナが強制終了されました。上限なしでの最大は `station` コンテナが 1,574 MB、Master が 795 MB |
 
-テレメトリーなしの模擬クラスターで、規模ごとに 1〜2 分計測した値です。テレメトリーを使うと Agent の使用量は増えますが、どれだけ増えるかは計測していないため、余裕を持たせてください。`GOMEMLIMIT` は上限の 90% に設定され、上限を変えると一緒に変わります。
+v3（`station` コンテナのプログラムは、v3 では Agent でした）を使い、テレメトリーなしの模擬クラスターで、規模ごとに 1〜2 分計測した値です。テレメトリーを使うと使用量は増えますが、どれだけ増えるかは計測していないため、余裕を持たせてください。`GOMEMLIMIT` は上限の 90% に設定され、上限を変えると一緒に変わります。
 
-**セキュリティ。** Agent は表示するすべてのオブジェクトを Secret も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。NetworkPolicy により、Master に接続できるのは Web UI と Agent だけ、ClickHouse に接続できるのはこの Namespace だけです。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。node_exporter は各ノードの内部アドレスの 9100 番ポートで、認証なしで待ち受けます。このアドレスにクラスター外から到達できる場合は、ファイアウォールでこのポートを塞ぐか、`agent.nodeExporter.enabled=false` にしてください。
+#### 権限とポート
 
-**バックアップ**（アップグレードの前に毎回）
+**Station にできること。** 表示するすべてのオブジェクトを Secret の中身も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。`station.rbac.readOnly=true` で変更の権限を、`station.rbac.readSecrets=false` で Secret を読む権限を外せます。権限は Pod 全体に付くので、中の Collector も同じ権限を持ちます。ClickHouse は持ちません。Agent は Kubernetes の API を使えません。
+
+**接続できる場所。** NetworkPolicy により、Master に接続できるのは Web UI と Station だけです。Station で開いているのはテレメトリーを受け取る 2 つのポート（4317 と 4318）だけで、クラスター内のどの Pod からも認証なしで送れます。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。
+
+**ClickHouse** にはパスワードがなく、Station の Pod の中だけで待ち受けます。この Pod に `kubectl exec` を実行できる人は、すべてのトレース・ログ・メトリクスを読めます。
+
+**Agent** はノードのネットワークを使いますが、ループバックアドレスだけで待ち受けるので（ポート 19100、19133、19888）、ほかのマシンからは接続できません。ノードのファイルシステムは、node_exporter のために読み取り専用でマウントします。コンテナのログを集める場合に増える権限は[上](#コンテナのログを集める)にあります。
+
+#### バックアップ
+
+アップグレードの前に毎回実行してください。
 
 ```bash
 kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
@@ -301,7 +385,9 @@ kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
 
 Master は動いたままで構いません。バックアップにはユーザー、設定、インシデント、監査ログが入り、ClickHouse のテレメトリーは入りません。書き込み先は Master 自身のボリュームです。ボリュームを失うとバックアップも失われるため、2 行目で手元のマシンにコピーします。`/tmp` には書かないでください。Pod が入れ替わると空になります。キーはバックアップに含まれず、キーがないと保存済みの認証情報を復号できません。3 行目はキーをそのまま読める形で保存するので、ファイルは安全に保管してください。古いバックアップは自動では削除されず、`<name>` は毎回新しい名前にします。
 
-**アップグレード**
+#### アップグレード
+
+v3 からの場合は、先に [v3 からのアップグレード](#v3-からのアップグレード)を読んでください。
 
 ```bash
 git pull
@@ -310,16 +396,103 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 `git pull` のあとは、チャートが新しいバージョンを使います。自分で `image.tag` を指定した場合はその値が残るため、`--set image.tag=<new-tag>` を付けるか、`--set image.tag=` でチャートのバージョンに戻してください。
 
-キーとボリュームは変わりません。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名（ボリュームと Secret の名前に使われます）、`clusterId`、`admin.username`、`station.retention`、ClickHouse ボリュームのサイズと StorageClass。
+**Station が再起動する間はテレメトリーを受け取れません。** アップグレードでは普通、Station が再起動します。4 ノードのクラスターで Station の Pod を削除し、別のノードで起動し直したときは約 13 秒でした。イメージの取得から始まる場合はもっとかかります。ノードのメトリクスは Agent がメモリに最大 15 分ためておき、あとで送ります。その間に Agent 自身も再起動すると、ためていた分は失われます。コンテナのログを集めている場合、ログはノードのファイルの中で待っています。アプリケーションがその間に送ったデータが届くかどうかは、SDK が送り直すかどうかによります。
 
-**設定 → クラスター**で Agent のトークンを再発行したら、Secret に書き込んで Agent を再起動します。`helm rollback` は Secret もそのリビジョンに戻します。トークン変更より前に戻した場合は、新しいトークンをもう一度書き込んでください。
+**変わらないもの。** キーとボリュームです。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名（ボリュームと Secret の名前に使われます）、`clusterId`、`admin.username`、`station.retention`、ボリュームの StorageClass。
+
+**ボリュームを大きくする。** StorageClass が対応していれば大きくできます。小さくはできません。Master のボリュームは `master.persistence.size` です。
+
+```bash
+kubectl get storageclass    # ALLOWVOLUMEEXPANSION が true であること
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set station.clickhouse.persistence.size=40Gi
+```
+
+**新しいトークン。** **設定 → クラスター**でクラスターのトークンを再発行したら、Secret に書き込んで Station を再起動します。`helm rollback` は Secret もそのリビジョンに戻します。トークン変更より前に戻した場合は、新しいトークンをもう一度書き込んでください。
 
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
 kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 ```
 
-**バックアップからの復元**
+#### v3 からのアップグレード
+
+v3 では、いまの Station の仕事をクラスターごとに 1 つの Agent が受け持ち、Collector、ClickHouse、node_exporter はそれぞれ別の Pod でした。アップグレードすると、これらは 1 つの Station と、各ノードの Agent に置き換わります。
+
+- **残るもの：** ユーザー、設定、インシデント、監査ログ。アプリケーションがデータを送る先のアドレスは同じなので、アプリケーションの変更は不要です。
+- **空から始まるもの：** トレース・ログ・メトリクスと、SLO の履歴のように、画面がそこから計算しているもの。古いボリュームは削除されず、使われもしません。使い続ける方法は手順 4 にあります。外部の ClickHouse を使っている場合、この点は変わりません。
+- **なくなるもの：** Service の `atlhyper-clickhouse` と `atlhyper-node-exporter`、ノードのポート 9100。Grafana や Prometheus など、これらを読んでいるものがあれば、先に別の取得元に切り替えてください。
+
+**1. クラスターを確認します。** Kubernetes 1.29 以降と、もう 1 つのテレメトリー用ボリューム（デフォルトで 20 GiB）の空きが必要です。
+
+**2. バックアップを取ります。** 方法は[バックアップ](#バックアップ)にあります。バックアップがないと v3 には戻せません。
+
+**3. 設定をファイルに保存して直します。**
+
+```bash
+helm get values atlhyper --namespace atlhyper -o yaml > my-values.yaml
+```
+
+`image.tag` とすべての `imageTag` を消します。Station のイメージには v3 のタグがありません。次に、名前の変わった設定を新しい名前に直します。
+
+| v3 | v4 |
+|----|----|
+| `controller.*` | `master.*` |
+| `agent.*` | `station.*` |
+| `collector.*` | `station.collector.*` |
+| `clickhouse.*` | `station.clickhouse.*` |
+| `clickhouse.retention` | `station.retention` |
+| `clickhouse.nodeSelector`、`clickhouse.tolerations`、`clickhouse.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
+| `collector.nodeSelector`、`collector.tolerations`、`collector.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
+| `nodeExporter.*` | `agent.nodeExporter.*` |
+| `nodeExporter.existingService.namespace`、`nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`：Service ではなくアドレスを書きます（[上](#すでにある-node_exporter-を使う)を参照） |
+
+Collector、ClickHouse と以前の Agent は 1 つの Pod になったので、`nodeSelector` も 1 つだけです。ほかの設定の名前は変わりません。直し忘れがあっても、アップグレードはクラスターを変更する前に止まり、古い名前と新しい名前をすべて表示します。
+
+**4. 古いトレース・ログ・メトリクスを残したい場合だけ：** ファイルに次の行を加え、古い ClickHouse を止めます。2 つの ClickHouse が同じボリュームを同時に開かないようにするためです。
+
+```yaml
+station:
+  clickhouse:
+    persistence:
+      existingClaim: data-atlhyper-clickhouse-0
+```
+
+```bash
+kubectl -n atlhyper scale statefulset/atlhyper-clickhouse --replicas=0
+kubectl -n atlhyper wait --for=delete pod/atlhyper-clickhouse-0 --timeout=5m
+```
+
+**5. アップグレードします。**
+
+```bash
+git pull
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-values -f my-values.yaml
+kubectl -n atlhyper get pods --watch
+```
+
+Station の準備ができるまで、テレメトリーは受け取れません。次からのアップグレードは、また[アップグレード](#アップグレード)の短いコマンドで行います。
+
+**6. 古いボリュームを削除します。** 中のデータも v3 に戻ることも、もう必要ないと確かめてからにしてください。元には戻せません。手順 4 で使い続けている場合は飛ばします。
+
+```bash
+kubectl -n atlhyper delete pvc data-atlhyper-clickhouse-0
+```
+
+**Argo CD の場合**は、Application の設定を直し、prune を付けて同期します。付けないと v3 の Agent が動き続け、Station と一緒に報告します。古いボリュームを残したい場合は、先に prune の対象から外しておきます。
+
+```bash
+kubectl -n atlhyper annotate pvc data-atlhyper-clickhouse-0 argocd.argoproj.io/sync-options=Prune=false
+```
+
+**v3 に戻す。** v4 が更新したデータベースでは v3 の Master は起動しないため、手順 2 のバックアップを復元します。[バックアップからの復元](#バックアップからの復元)のとおりに進め、最後のコマンドの代わりに次の 2 つを実行してください。バックアップより後に記録されたもの（インシデント、設定、ユーザー）は失われます。古いボリュームが残っていれば、v3 はその中のトレース・ログ・メトリクスをまた読めます。アップグレード後に Station が受け取ったものは、v3 が使わないボリューム `atlhyper-station-data` に残ります。
+
+```bash
+helm history atlhyper --namespace atlhyper                # APP VERSION を見て、最後の v3 のリビジョンを探す
+helm rollback atlhyper <revision> --namespace atlhyper
+```
+
+#### バックアップからの復元
 
 ```bash
 kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=0    # 先に Master を止める
@@ -356,7 +529,9 @@ kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=1    # 古�
 kubectl -n atlhyper exec -i deployment/atlhyper-controller -- sh -c 'mkdir -p /app/data/backups && tar xzf - -C /app/data/backups' < atlhyper-<name>.tar.gz
 ```
 
-**Argo CD などチャートをレンダリングするだけのツール**は既存の Secret を読めないため、`secrets.existingSecret` が必須です。Secret を一度だけ作成します。
+#### Argo CD などチャートをレンダリングするだけのツール
+
+既存の Secret を読めないため、`secrets.existingSecret` が必須です。Secret を一度だけ作成します。
 
 ```bash
 kubectl -n atlhyper create secret generic atlhyper-keys \
@@ -372,24 +547,64 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
 kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
 ```
 
-**アンインストール**
+#### うまく動かないとき
+
+まず Pod を見て、次に正常でない Pod のログを見ます。
+
+```bash
+kubectl -n atlhyper get pods -o wide
+kubectl -n atlhyper describe pod <pod>                           # 起動しない理由
+kubectl -n atlhyper logs atlhyper-station-0 -c station           # Kubernetes の読み取り、Master への報告
+kubectl -n atlhyper logs atlhyper-station-0 -c collector         # テレメトリーの受信と保存
+kubectl -n atlhyper logs atlhyper-station-0 -c clickhouse
+kubectl -n atlhyper logs <agent-pod> -c collector                # ノードのメトリクス、コンテナのログ
+kubectl -n atlhyper logs deployment/atlhyper-controller
+```
+
+| 見えること | 確認するところ |
+|------------|----------------|
+| クラスター全体がオフラインと表示される | Station。Web UI では Agent と呼んでいます。コンテナは 1 つずつ順に起動します。状態が `Init:1/3` なら ClickHouse を、`Init:2/3` なら Collector を待っています。ボリュームがいっぱいになったなどで ClickHouse が起動できない間は、テレメトリーだけでなくクラスター全体がオフラインのままです。いっぱいになったときは[アップグレード](#アップグレード)の「ボリュームを大きくする」を見てください |
+| あるアプリケーションのトレース・ログ・メトリクスがない | アプリケーションが送っている先のアドレス、次に Station の `collector` のログ |
+| あるノードのメトリクスやコンテナのログがない | そのノードの Agent。`Pending` で、`describe` に「didn't have free ports」とある場合は、そのノードの別の Pod が同じポート（19100、19133、19888）を使っています。再起動を繰り返す場合はログを見ます |
+| ボリュームの使用量が出ない | 実体がノードのディスク上のディレクトリであるボリュームには自分のサイズがなく、Kubernetes は使用量を報告しません。hostPath と local-path（k3s のデフォルト）がこれに当たります。代わりにそのノードのディスクを見てください |
+| SLO のページが空 | 入口メトリクスはデフォルトで無効で、対応しているのは Cilium の Gateway API だけです：`station.collector.scrape.ciliumEnvoy` |
+
+**Station のノードが故障したとき。** Station には、同時に 1 つのノードでしか使えないボリュームがあります。ノードの電源やネットワークが切れると、Kubernetes には Station がまだそこで動いているかどうかが分からないため、別の場所では起動しません。ノードが戻るか、人が対処するまで、クラスターはオフラインと表示され、テレメトリーも受け取れません。
+
+```bash
+kubectl -n atlhyper get pod atlhyper-station-0 -o wide    # NODE が動いている場所。数分後からは Terminating のまま
+kubectl get nodes                                         # そのノードは NotReady
+```
+
+ノードが戻れば、Station はそのまま続けて動きます。戻らない場合は、まずそのマシンの電源が本当に切れていることを確かめてください。ClickHouse がまだ動いていると、データが壊れるおそれがあります。そのうえで、ノードが使えないことを Kubernetes に伝えます。Kubernetes はそのノードの Pod を取り除いてボリュームを解放し、Station は別のノードで起動します。
+
+```bash
+kubectl taint nodes <node> node.kubernetes.io/out-of-service=nodeshutdown:NoExecute
+kubectl taint nodes <node> node.kubernetes.io/out-of-service-                          # あとで、ノードが直ったら
+```
+
+これには、ほかのノードからも届くストレージが必要です。ボリュームが故障したノード自身のディスクにある場合は移せません。ノードを直すか、ボリューム要求（PVC）`atlhyper-station-data` を削除してアップグレードのコマンドをもう一度実行し、空から始めてください。
+
+#### アンインストール
 
 ```bash
 helm uninstall atlhyper --namespace atlhyper
 ```
 
-データベース、テレメトリーデータ、キーは残ります。同じ名前で再インストールすると続きから使えます。これらも削除するには：
+データベース、テレメトリーデータ、キーは残ります。同じ名前で再インストールすると続きから使えます。これらも（v3 のボリュームが残っていればそれも）削除するには：
 
 ```bash
 kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
 ```
 
+コンテナのログを集めていた場合、各ノードに小さなディレクトリ `/var/lib/atlhyper-agent` が残ります。ノード上で削除してください。
+
 ### ソースから実行する場合の前提条件
 
 - Go 1.26（`go.mod` を参照）
 - Node.js 24
-- Agent を動かす Kubernetes クラスター
-- 任意：ClickHouse に書き込む OpenTelemetry Collector。ない場合、Agent は Kubernetes のみのモードで動きます（リソース、イベント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO のページにはテレメトリー未導入と表示されます）。
+- Station を動かす Kubernetes クラスター
+- 任意：ClickHouse に書き込む OpenTelemetry Collector。ない場合、Station は Kubernetes のみのモードで動きます（リソース、イベント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO のページにはテレメトリー未導入と表示されます）。
 
 ### クイックスタート（開発）
 
@@ -403,7 +618,7 @@ export MASTER_JWT_SECRET=$(openssl rand -base64 32)
 export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 go run ./cmd/atlhyper_master_v2
-# Web/API: :8080, Agent エンドポイント: :8081
+# Web/API: :8080, Station エンドポイント: :8081
 # SQLite ファイル: data/master.db
 ```
 
@@ -415,9 +630,9 @@ API_URL=http://localhost:8080 npm run dev
 # http://localhost:3000 を開く
 ```
 
-**3. クラスターを登録して Agent を起動**
+**3. クラスターを登録して Station を起動**
 
-管理者でログインし、**設定 → クラスター** でクラスター ID を登録してトークンを発行します（トークンは一度だけ表示されます）。トークンがないと Agent は起動しません。
+管理者でログインし、**設定 → クラスター** でクラスター ID を登録してトークンを発行します（トークンは一度だけ表示されます）。トークンがないと Station は起動しません。
 ```bash
 export AGENT_MASTER_URL=http://localhost:8081
 export AGENT_MASTER_TOKEN=<issued-token>
@@ -425,7 +640,7 @@ export AGENT_CLUSTER_ID=my-cluster          # 登録したクラスター ID と
 export AGENT_KUBECONFIG=$HOME/.kube/config  # クラスター内で動かす場合は不要
 # 任意: export AGENT_CLICKHOUSE_ENDPOINT=clickhouse://localhost:9000
 
-go run ./cmd/atlhyper_agent_v2
+go run ./cmd/atlhyper_station
 ```
 
 ### Web のテスト
@@ -443,9 +658,11 @@ Dockerfile は `deploy/docker/` にあります。リポジトリのルートで
 
 ```bash
 docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   # Master
-docker build -f deploy/docker/Dockerfile.agent      -t atlhyper-agent .
+docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
 docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 ```
+
+Agent に専用のイメージはなく、node_exporter と OpenTelemetry Collector の公式イメージを動かします。Collector が起動する前に、Station のイメージがその設定を生成します（`render-collector-config`）。
 
 Master のデータベースは 1 つの SQLite ファイルなので、同時に動かせるレプリカは 1 つだけです。Master イメージではデータベースの既定は `/app/data/master.db` です。`/app/data` に永続ボリュームをマウントしてください。マウントしないとコンテナを入れ替えたときにデータが残りません（起動ログに出ます）。
 
@@ -466,7 +683,7 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 | `MASTER_ENCRYPTION_PREVIOUS_KEYS` | いいえ | - | カンマ区切りの古い鍵。`MASTER_ENCRYPTION_KEY` のローテーション中に復号だけに使い、起動時に現在の鍵で暗号化し直します |
 | `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE` | いいえ | - | 暗号化の鍵をなくしたときだけ使い、普段は設定しません。[暗号化の鍵をなくしたとき](#暗号化の鍵をなくしたとき)を参照 |
 | `MASTER_GATEWAY_PORT` | いいえ | `8080` | Web/API のポート |
-| `MASTER_AGENTSDK_PORT` | いいえ | `8081` | Agent エンドポイントのポート |
+| `MASTER_AGENTSDK_PORT` | いいえ | `8081` | Station が接続するポート |
 | `MASTER_DB_PATH` | いいえ | `data/master.db` | SQLite ファイル。作業ディレクトリからの相対パス（イメージでは `/app/data/master.db`）。再発ジャーナル `incident-journal.db` も同じディレクトリに置かれます |
 | `MASTER_PUBLIC_URL` | いいえ | - | ユーザーが AtlHyper を開くアドレス（例 `https://atlhyper.example.com`）。通知にインシデントへのリンクを付けるのに使います |
 | `MASTER_TIMEZONE` | いいえ | `UTC` | 通知で時刻を表示する IANA タイムゾーン。保存と API は常に UTC |
@@ -474,8 +691,8 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 | `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_MAX_BODY_KB` | いいえ | 設定を参照 | Web API のリクエスト制限 |
 | `MASTER_SESSION_ACCESS_TTL`、`MASTER_SESSION_IDLE_TIMEOUT`、`MASTER_SESSION_MAX_LIFETIME` | いいえ | 設定を参照 | Web セッションの有効期間。画面は `HttpOnly` Cookie のリフレッシュトークンでアクセストークンをバックグラウンドで更新します。ログアウトやアカウントの停止で、そのセッションはすぐに終わります |
 | `MASTER_OIDC_ISSUER` | いいえ | - | OpenID Connect プロバイダーでのログインを有効にします。設定すると `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_REDIRECT_URL`（`https://<web-host>/api/v2/auth/oidc/callback`）、`MASTER_OIDC_COOKIE_SECRET`（32 バイト以上）が必須になります。`MASTER_OIDC_DISPLAY_NAME` でログインボタンの文言を設定します |
-| `MASTER_AGENT_AUTH_MODE` | いいえ | `enforce` | Agent トークンの検証：`off` / `warn` / `enforce`。それ以外の値では起動に失敗します |
-| `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | いいえ | - | 初回起動時にクラスターを 1 つ登録します。先にサインインしてトークンを発行しなくても Agent が接続できます（Helm チャートが使用）。両方を指定するか、どちらも指定しません。トークンは `atlk_` の後に英数字、`-`、`_` が 43 文字以上続く形式です。クラスターが一度登録された後は無視されます |
+| `MASTER_AGENT_AUTH_MODE` | いいえ | `enforce` | Station が送るトークンの検証：`off` / `warn` / `enforce`。それ以外の値では起動に失敗します |
+| `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | いいえ | - | 初回起動時にクラスターを 1 つ登録します。先にサインインしてトークンを発行しなくても Station が接続できます（Helm チャートが使用）。両方を指定するか、どちらも指定しません。トークンは `atlk_` の後に英数字、`-`、`_` が 43 文字以上続く形式です。クラスターが一度登録された後は無視されます |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | いいえ | 設定を参照 | スナップショット 1 件の最大サイズ |
 | `MASTER_MCP_PORT` | いいえ | `0` | MCP エンドポイント（`/mcp`、Streamable HTTP、読み取り専用ツール）のポート。`0` で無効。リクエストにはサービスアカウントのトークン（**設定 → メンバーと権限**）か、`MASTER_MCP_OAUTH_*` を設定した場合は OAuth のアクセストークンを付けます |
 | `MASTER_MCP_OAUTH_ISSUER`、`MASTER_MCP_OAUTH_JWKS_URL`、`MASTER_MCP_OAUTH_RESOURCE` | いいえ | - | OAuth 認可サーバーが発行する JWT アクセストークン（RFC 9068、`RS256`、scope `read`）を受け付け、MCP クライアントがログインして接続できるようにします。3 つとも設定するか、どれも設定しないかのどちらかです。resource はクライアントが接続する正確な URL（例 `https://mcp.example.com/mcp`）。保護リソースのメタデータ（RFC 9728）は `/.well-known/oauth-protected-resource` 以下で提供します。トークンの発行者と主体は、`MASTER_OIDC_ISSUER` での Web ログインで作られたアカウントと一致する必要があり、ツールはそのメンバーの現在のレベルに従います |
@@ -484,22 +701,22 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 | `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | いいえ | `3` | 自動の詳細調査を同時に実行する上限。超えた分は順番待ちになります。人が始めた調査は待たず、件数にも含めません |
 | `MASTER_AI_BEDROCK_REGION` | いいえ | 設定を参照 | Bedrock プロバイダーが使う AWS リージョン |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | いいえ | - | AI の GitHub ツールが読めるプライベートリポジトリ（`owner/repo`、カンマ区切り）。空なら公開リポジトリのみ。認証情報を置いているリポジトリは入れないでください |
-| `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | いいえ | - | GitHub 接続に使う GitHub App。コールバックは `<Web のアドレス>/auth/github/callback` |
+| `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | いいえ | 設定を参照 | GitHub 接続に使う GitHub App。コールバックは `<Web のアドレス>/auth/github/callback` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | いいえ | - | AtlHyper 自身のトレース、ランタイムメトリクスとログを送る OTLP エンドポイント。未設定のときは、AtlHyper 自身は AI アプリにもサービスのランタイムタブにも出ません |
-| `MASTER_PPROF_PORT` | いいえ | `0` | `/debug/pprof/` だけを提供するポート。Agent が Master をプロファイルできるようにします。`0` で無効 |
+| `MASTER_PPROF_PORT` | いいえ | `0` | `/debug/pprof/` だけを提供するポート。Station が Master をプロファイルできるようにします。`0` で無効 |
 | `MASTER_LOG_LEVEL`、`MASTER_LOG_FORMAT` | いいえ | `info`、`text` | ログレベルと形式（`text` / `json`） |
 
-#### Agent
+#### Station
 
 | 変数 | 必須 | デフォルト | 説明 |
 |------|------|------------|------|
-| `AGENT_MASTER_URL` | いいえ | `http://localhost:8081` | Master の Agent エンドポイント |
+| `AGENT_MASTER_URL` | いいえ | `http://localhost:8081` | Master のアドレス。ポートは Station 用のもの（`MASTER_AGENTSDK_PORT`） |
 | `AGENT_MASTER_TOKEN` | はい | - | **設定 → クラスター** で発行したクラスタートークン。すべてのリクエストで `Authorization: Bearer` として送ります。認証情報として扱ってください |
 | `AGENT_CLUSTER_ID` | いいえ | kube-system の UID | クラスター ID。登録したものと一致させます |
 | `AGENT_KUBECONFIG` | いいえ | - | kubeconfig のパス。空なら `KUBECONFIG`、それも空ならクラスター内の設定を使います |
 | `AGENT_CLICKHOUSE_ENDPOINT` | いいえ | - | ClickHouse のアドレス（例 `clickhouse://localhost:9000`）。空なら Kubernetes のみのモード |
 | `AGENT_CLICKHOUSE_DATABASE` | いいえ | `atlhyper` | ClickHouse のデータベース |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | いいえ | - | Agent が外形監視の結果を送る先。未設定でもプローブは動きますが、SLO に外からの視点のデータが出ません |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | いいえ | - | Station が外形監視の結果を送る先。未設定でもプローブは動きますが、SLO に外からの視点のデータが出ません |
 | `AGENT_PROBE_INTERVAL`、`AGENT_PROBE_TIMEOUT`、`AGENT_PROBE_CONFIG_INTERVAL` | いいえ | 設定を参照 | 外形監視のタイミング。ドメインごとの間隔は Web 画面で設定します |
 | `AGENT_HEALTH_ADDR` | いいえ | `:8082` | ヘルスチェックのアドレス |
 | `AGENT_LOG_LEVEL`、`AGENT_LOG_FORMAT` | いいえ | `info`、`text` | ログレベルと形式 |
@@ -530,7 +747,7 @@ atlhyper/
 ├── atlhyper_master_v2/     # Master
 │   ├── gateway/            #   HTTP API、ログイン、権限表
 │   ├── service/            #   ゲートウェイが使うクエリと操作の入口
-│   ├── agentsdk/           #   Agent エンドポイント（スナップショット、コマンド、ハートビート）
+│   ├── agentsdk/           #   Station エンドポイント（スナップショット、コマンド、ハートビート）
 │   ├── processor/          #   スナップショットの処理
 │   ├── datahub/            #   最新スナップショットのメモリ上の保存先
 │   ├── mq/                 #   コマンドキュー
@@ -544,7 +761,8 @@ atlhyper/
 │   └── ...                 #   機能ごとに 1 ディレクトリ：changes、errorgroups、capacity、
 │                           #   probes、slo、postmortem、profiles、genai、insight、github など
 │
-├── atlhyper_agent_v2/      # Agent
+├── atlhyper_station/       # Station：その Collector と、各 Agent の Collector の設定
+├── atlhyper_agent_v2/      # Station：Kubernetes を読み、クエリとコマンドを実行するプログラム
 │   ├── sdk/                #   Kubernetes と ClickHouse のクライアント
 │   ├── repository/         #   Kubernetes リソースと ClickHouse クエリ
 │   ├── service/            #   スナップショット、コマンド、外形監視
@@ -558,10 +776,10 @@ atlhyper/
 │       ├── ui/             #   画面の領域ごとのコンポーネント
 │       ├── queries/        #   データ取得
 │       ├── api/            #   API クライアント
-│       └── i18n/           #   中国語と日本語
+│       └── i18n/           #   中国語、日本語、英語
 │
 ├── api/                    # OpenAPI 仕様（openapi.yaml）。フロントエンドの型はここから生成
-├── model_v3/               # Master と Agent が共有するデータモデル
+├── model_v3/               # Master と Station が共有するデータモデル
 ├── common/                 # 共通パッケージ（logger、crypto、gzip など）
 ├── cmd/                    # エントリーポイント
 ├── deploy/docker/          # Dockerfile
@@ -627,11 +845,11 @@ Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
 ### その他の対策
 
 - **ログイン** — ローカルアカウント（bcrypt）または OpenID Connect プロバイダー。OIDC で初めてログインするとレベル 0 のメンバーが作られます。レベルとアカウントの状態はリクエストのたびにデータベースから読み、トークンの中身は信用しません。ログインの試行には回数の制限があり、監査に記録されます。
-- **Secret** — Secret の値は Operator が求めたときにだけ Agent 経由で読み取り、読み取りのたびに監査ログに書きます。
+- **Secret** — Secret の値は Operator が求めたときにだけ Station 経由で読み取り、読み取りのたびに監査ログに書きます。
 - **監査** — ログイン、操作、プランの承認、設定の変更、機密性の高い内容の閲覧を監査に記録します。
 - **保存する認証情報** — モデルの API キーと通知用の認証情報は `MASTER_ENCRYPTION_KEY` で暗号化して保存します。クラスタートークンとサービスアカウントのトークンはハッシュだけを保存し、発行時に一度だけ表示します。
-- **AtlHyper 自身のテレメトリー** — `OTEL_EXPORTER_OTLP_ENDPOINT` を設定したとき、AtlHyper 自身がリクエストを受けるスパンにはクライアントのアドレスと UA を記録せず、送り出すログにはユーザー ID だけを載せます（ユーザー名、ロール、クライアントのアドレス、Agent の生のエラーは載せません）。マスターの標準出力にはこれらが残り、コンテナーのログを読める人だけが見られます。誰がいつどこから何をしたかは監査で確認します。
-- **Agent** — Agent のすべてのリクエストは自分のクラスターのトークンを付けます。有効なトークンのないリクエストは既定で拒否します。
+- **AtlHyper 自身のテレメトリー** — `OTEL_EXPORTER_OTLP_ENDPOINT` を設定したとき、AtlHyper 自身がリクエストを受けるスパンにはクライアントのアドレスと UA を記録せず、送り出すログにはユーザー ID だけを載せます（ユーザー名、ロール、クライアントのアドレス、Station の生のエラーは載せません）。マスターの標準出力にはこれらが残り、コンテナーのログを読める人だけが見られます。誰がいつどこから何をしたかは監査で確認します。
+- **Station** — Station のすべてのリクエストは自分のクラスターのトークンを付けます。有効なトークンのないリクエストは既定で拒否します。
 - **AI への出力** — 外部のモデルや MCP クライアントに渡すテキストは、送る前に認証情報らしい文字列を置き換えます。他のサービスから記録したプロンプトと応答は Operator 以上だけが見られ、閲覧のたびに監査に記録します。
 - **コード** — コードに認証情報を書き込みません。認証情報はすべて環境変数か、暗号化して保存した設定から来ます。
 

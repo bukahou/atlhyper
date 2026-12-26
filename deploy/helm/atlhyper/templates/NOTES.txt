@@ -5,6 +5,8 @@ AtlHyper is being installed as "{{ $name }}" in namespace {{ .Release.Namespace 
 
    kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }} --watch
 
+   If one does not become ready, see "When something is wrong" in the README.
+
 2. Open the web UI:
 {{ if .Values.ingress.enabled }}
    http{{ if .Values.ingress.tlsSecret }}s{{ end }}://{{ .Values.ingress.host }}
@@ -19,13 +21,13 @@ AtlHyper is being installed as "{{ $name }}" in namespace {{ .Release.Namespace 
 
    kubectl -n {{ .Release.Namespace }} get secret {{ include "atlhyper.secretName" . }} -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
 
-Cluster "{{ .Values.clusterId }}" is registered on first start; its Station connects by itself.
+Cluster "{{ .Values.clusterId }}" is registered on first start; its Station connects by itself. The web UI calls the Station "Agent".
 {{ if .Values.telemetry.enabled }}
 Send traces, logs and metrics of your applications with OpenTelemetry to:
 
    OTEL_EXPORTER_OTLP_ENDPOINT={{ include "atlhyper.otlpEndpoint" . }}        (gRPC)
    OTEL_EXPORTER_OTLP_ENDPOINT={{ include "atlhyper.otlpEndpoint" . | replace ":4317" ":4318" }}        (HTTP)
-{{- if not (include "atlhyper.hasAgent" .) }}
+{{- if not (include "atlhyper.hasNodeExporter" .) }}
 
 Node metrics are not collected: node_exporter is not installed and agent.nodeExporter.existingAddress is empty.
 {{- end }}
@@ -34,9 +36,10 @@ Node metrics are not collected: node_exporter is not installed and agent.nodeExp
 {{- if and (include "atlhyper.ownClickhouse" .) (not .Values.station.clickhouse.persistence.existingClaim) }}
 {{- if lookup "v1" "PersistentVolumeClaim" .Release.Namespace $unused }}
 
-The volume {{ $unused }}, created by an earlier version, is still here but no longer used: traces, logs and metrics start empty.
-To keep its data, upgrade with station.clickhouse.persistence.existingClaim={{ $unused }}
-To delete it with its data: kubectl -n {{ .Release.Namespace }} delete pvc {{ $unused }}
+The volume {{ $unused }}, created by v3, is still here but no longer used: traces, logs and metrics start empty.
+To use it again, run helm upgrade once more with --set station.clickhouse.persistence.existingClaim={{ $unused }}
+What the Station has received until then stays in the volume {{ include "atlhyper.stationClaim" . }}.
+To delete the old volume with its data: kubectl -n {{ .Release.Namespace }} delete pvc {{ $unused }}
 {{- end }}
 {{- end }}
 {{- if not .Values.station.collector.scrape.ciliumEnvoy }}

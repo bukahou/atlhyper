@@ -55,6 +55,6 @@ nodeExporter.existingService.name: agent.nodeExporter.existingAddress (host:port
 {{- end -}}
 {{- end -}}
 {{- if $found -}}
-{{- fail (printf "\n\nThese values have new names. Write them under the new name:\n\n%s\n\nUpgrading from v3: \"helm get values <release> -n <namespace>\" prints the values you set. Save them to a file, rename them there, and upgrade with \"-f <file> --reset-values\". --reuse-values and --reset-then-reuse-values bring the old names back.\n" (join "\n" $found)) -}}
+{{- fail (printf "\n\nThese values have new names. Write them under the new name:\n\n%s\n\nUpgrading from v3 (the whole procedure is in the README, \"Upgrade from v3\"): save the values you set to a file with\n\n  helm get values <release> -n <namespace> -o yaml > my-values.yaml\n\nrename them there, take out image.tag and every imageTag, and upgrade with \"-f my-values.yaml --reset-values\". --reuse-values and --reset-then-reuse-values bring the old names back.\n" (join "\n" $found)) -}}
 {{- end -}}
 {{- end }}

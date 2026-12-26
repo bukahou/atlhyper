@@ -143,7 +143,7 @@ func TestRenamed_ReuseValuesFromOldVersion(t *testing.T) {
 	if err == nil {
 		t.Fatal("应当失败")
 	}
-	for _, want := range []string{"controller.timezone -> master.timezone", "nodeExporter.image -> agent.nodeExporter.image", "nodeExporter.existingService.name -> agent.nodeExporter.existingAddress", "--reuse-values", "helm get values"} {
+	for _, want := range []string{"controller.timezone -> master.timezone", "nodeExporter.image -> agent.nodeExporter.image", "nodeExporter.existingService.name -> agent.nodeExporter.existingAddress", "--reuse-values", "helm get values", "-o yaml"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("没有说 %q：%v", want, err)
 		}

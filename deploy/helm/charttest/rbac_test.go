@@ -76,7 +76,8 @@ func isWrite(grant string) bool {
 	return !strings.HasSuffix(grant, " get") && !strings.HasSuffix(grant, " list") && !strings.HasSuffix(grant, " watch")
 }
 
-// collectorGrants 采集器要的：给应用发来的数据标上 Pod、工作负载（k8sattributes）、按 Pod 找抓取目标；抓 kubelet 时还要发现节点、读统计接口
+// collectorGrants 采集器要的：给应用发来的数据标上 Pod、工作负载（k8sattributes）、按 Pod 找抓取目标；抓 kubelet 时还要发现节点、
+// 读它的统计接口（Pod 与容器的用量）与 /metrics（存储卷的用量）
 func collectorGrants(kubelet bool) map[string]bool {
 	out := map[string]bool{}
 	for _, resource := range []string{"/pods", "/namespaces", "apps/replicasets"} {
@@ -85,7 +86,7 @@ func collectorGrants(kubelet bool) map[string]bool {
 		}
 	}
 	if kubelet {
-		for _, grant := range []string{"/nodes get", "/nodes list", "/nodes watch", "/nodes/stats get"} {
+		for _, grant := range []string{"/nodes get", "/nodes list", "/nodes watch", "/nodes/stats get", "/nodes/metrics get"} {
 			out[grant] = true
 		}
 	}
