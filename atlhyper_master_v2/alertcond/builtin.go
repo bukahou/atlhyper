@@ -2,6 +2,8 @@ package alertcond
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -166,7 +168,8 @@ func (v *readingViews) builtinVerdict(it builtinItem) verdict {
 // stepBuiltins 判一轮自带条件（调用方持锁）：返回要发出的变化与还有进度的条目
 // rest 是这一轮没有变化的条目，交给 reviewExpected
 func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts openHosts, items map[string]builtinItem, now time.Time) (out []emit, kept []string, rest []stepped) {
-	for id, it := range items {
+	for _, id := range slices.Sorted(maps.Keys(items)) { // 同一轮开的几起按同样的先后编号、发出
+		it := items[id]
 		st := s.states[id]
 		enabled := s.gate.Enabled(it.spec.key)
 		if !enabled && (st == nil || st.phase == phaseIdle) {
