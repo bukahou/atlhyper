@@ -35,7 +35,7 @@ export const notifyZh = {
       aside: "不用配，可以关",
       colWhat: "发现什么",
       colHow: "怎么判断",
-      names: { baseline: "和平时比", sustained: "持续变差", container: "容器出问题", memory_filling: "内存快到上限", rollout_stuck: "发布卡住", job_failed: "Job 失败", agent_offline: "Agent 失联", telemetry_gap: "监控数据断了", platform_health: "集群底层", probe_unreachable: "从外面打不开", cert_expiring: "证书快到期", plan_waiting: "方案等你批准" },
+      names: { baseline: "和平时比", sustained: "持续变差", container: "容器出问题", memory_filling: "内存快到上限", rollout_stuck: "发布卡住", job_failed: "Job 失败", agent_offline: "Agent 失联", telemetry_gap: "监控数据断了", platform_health: "集群底层", probe_unreachable: "从外面打不开", cert_expiring: "证书快到期", plan_waiting: "方案等你处理" },
       how: {
         baseline: "每个服务、Pod、节点的每项指标，和它自己最近约 {window} 次采样的平均水平比，偏离超过 {sigma} 倍标准差就算异常（错误率、耗时、错误与警告日志只算比平时高的）；波动很小时，标准差至少按平时值的 {floorPct}% 算（错误率至少 {errorFloor} 个百分点，日志条数至少按平时条数的平方根算，累计重启次数不设下限）；新出现的对象先学 {warmup} 次采样再判\n另有两条固定的线，过了就算：服务的 P99 过 {p99Line}，集群 {logSpan}里的错误日志过 {logLine} 条。平时本来就在线上下的，要到平时的 {usualTimes} 倍才算；没有平时可比的（新服务、刚装上）过线就算",
         sustained: "比前 {days} 天的同一时刻差很多，比变差之前的几小时也差很多，而且一直没好。回到平时附近才算恢复。\n错误率（到 {errorPct}% 以上、是平时的 {errorTimes} 倍）、延迟（P95 是平时的 {latencyTimes} 倍、多出 {slower}以上）或错误日志（是平时的 {logTimes} 倍），这样满 {hold}就算；错误率过了 {many}% 的满 {holdMany}就算。总量还没超过平时一整个小时的不算。\n请求：平时一直有人来，现在满 {none}一个都没有，或满 {hold}只剩不到 {left}%。\n请求少的服务看得更久；请求也涨了的，延迟要涨得更多才算。被别的服务拖慢、拖错的，只报源头",
@@ -48,7 +48,7 @@ export const notifyZh = {
         platform_health: "Agent 每 {d}从自己那台往外看一遍：别的节点上的 Pod 连着 {n} 轮一个都连不上（节点本身是通的）、etcd 或集群 DNS 连着 {n} 轮不答或慢过 {slow}；磁盘刷写（把数据真正落盘）最近 1 分钟的平均耗时，采集器没给这个数时看写入最近 5 分钟的平均，平时快的盘过 {high}、满 {highFor}，所有的盘过 {critical}、满 {criticalFor}。从来没连上过的、没有权限问的不算",
         probe_unreachable: "从外面打开同一个入口，连续 {n} 次失败（默认每 {d}一次，每个入口可以在 SLO 页单独改）；之后 {r}里每一次都打得开才算恢复，中间失败一次重新计时（时好时坏时事件一直进行中）。没人填过检查地址、从来没打开成功过、只回 4xx 的入口不算失败：有应用回应，但不知道好不好（SLO 页会列出来，填上检查地址后照常算）",
         cert_expiring: "入口的证书还剩不到 {days} 天，而且最近 {lookback} 天没有续期的迹象",
-        plan_waiting: "AtlHyper 给出了一份方案，要人批准才能动手：说一声要改什么、为了哪件事。同一份只说一次，几份一起来的合成一条；自己执行的不说。「AI」里的档位到「批准后动手」以上才会有方案",
+        plan_waiting: "AtlHyper 给出了一份方案，要人批准才能动手，或者对象归 Argo CD、HPA 管，要人去那边改：说一声要改什么、为了哪件事，要去别处改的写明改哪里。同一份只说一次，几份一起来的合成一条；自己执行的不说。「AI」里的档位到「批准后动手」以上才会有方案",
       },
       /** 靠从外面探测的两项：没有装遥测时探测结果没处存 */
       noProbes: "。当前集群没有装遥测（采集器与 ClickHouse），存不下从外面探测的结果，这一项现在判不了",
@@ -65,7 +65,7 @@ export const notifyZh = {
         NotReady: "就绪检查没过",
       },
       reasonSep: "、",
-      note: "关掉后不再因此开事件（Agent 失联、方案等你批准是不再发通知），已经开着的照常走完。K8s 的关键事件、节点资源紧张、Deployment 里的 Pod 不健康、链路错误率或延迟过高、日志错误突增不在这里，一直在判。",
+      note: "关掉后不再因此开事件（Agent 失联、方案等你处理是不再发通知），已经开着的照常走完。K8s 的关键事件、节点资源紧张、Deployment 里的 Pod 不健康、链路错误率或延迟过高、日志错误突增不在这里，一直在判。",
       enabledToast: "已开启「{name}」",
       disabledToast: "已关闭「{name}」",
       failed: "没保存成功，请重试",

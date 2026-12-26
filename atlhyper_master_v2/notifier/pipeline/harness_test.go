@@ -107,7 +107,7 @@ type harness struct {
 	incidents *fakeIncidents
 	// plans 方案的当前状态（假的）：编号 → 状态；没登记的读作不存在
 	plans *fakePlans
-	// planWaitingOff 「方案等你批准」的开关关着
+	// planWaitingOff 「方案等你处理」的开关关着
 	planWaitingOff bool
 }
 

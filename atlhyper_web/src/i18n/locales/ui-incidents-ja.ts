@@ -151,6 +151,10 @@ export const incidentsJa: typeof incidentsZh = {
     noteSep: " ",
     hintDone: "このインシデントで実行したプランと結果",
     hint: "AtlHyper が提案する具体的な変更です。承認すると AtlHyper が実行してしばらく監視し、目標に届かなければ自動で元に戻します",
+    manual: {
+      hint: "AtlHyper が提案する具体的な変更です。対象は Argo CD または HPA の管理下にあり、クラスター側で変えても元に戻されるため、そちらで変更してください。AtlHyper は実行しません",
+      todo: { git: "git での変更が必要", hpa: "HPA の変更が必要" },
+    },
     steps: { proposed: "プランを作成", approve: "承認待ち", execute: "実行", capture: "取得" },
     captureStatus: { executing: "取得中", succeeded: "取得済み", failed: "取得できず" } as Record<string, string>,
     capture: {

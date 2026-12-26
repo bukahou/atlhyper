@@ -6997,6 +6997,11 @@ export interface components {
             } | null;
             /** @description 调副本数而对象归 HPA 管：调的数会被 HPA 改回，方案不执行（批准 409 hpa_managed；3 档白名单里的也不自动执行），要改去调 HPA 的最少 / 最多副本数；不是调副本数、不归 HPA 管或不是待批准时为 null */
             hpa: components["schemas"]["PlanHPA"] | null;
+            /**
+             * @description 待批准、但批准了也不会执行的方案要人去哪里改：git 归开了自动同步或自动纠偏的 Argo CD 管，去 git 里改（改哪几处见 argo.gitEdits）；hpa 调副本数而对象归 HPA 管，去改它的最少 / 最多副本数。批准了就会执行、不是待批准时为空串
+             * @enum {string}
+             */
+            manualEdit: "" | "git" | "hpa";
             /** @description 怎么算达标。默认两条（副本全部可用、没有容器被终止）；后端按事件里出过的信号另加（被 OOM 杀 → 不再被杀；延迟 / 错误率异常 → 回到平时上沿） */
             criteria: {
                 /** @enum {string} */
@@ -7751,7 +7756,7 @@ export interface components {
             seconds: number;
         };
         /**
-         * @description baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期；plan_waiting 方案等你批准（不是检测，是一样能关的通知：建好了方案、要人批准才能动手时说一声）
+         * @description baseline 和平时比；sustained 持续变差（一个服务和前几天同一时刻、和变差之前都比，差得多并且一直没好）；container 容器出问题；memory_filling 内存快到上限（设了内存上限的容器一直在涨，照这样一天之内会到）；rollout_stuck 发布卡住（一次发布过了期限还没完成）；job_failed Job 失败；agent_offline Agent 失联；telemetry_gap 监控数据断了（采集器停了、存监控数据的库查不了）；platform_health 集群底层（节点之间不通、磁盘写入很慢、etcd 或集群 DNS 不正常）；probe_unreachable 从外面打不开；cert_expiring 证书快到期；plan_waiting 方案等你处理（不是检测，是一样能关的通知：建好了方案、要人批准才能动手时说一声）
          * @enum {string}
          */
         DetectorKey: "baseline" | "sustained" | "container" | "memory_filling" | "rollout_stuck" | "job_failed" | "agent_offline" | "telemetry_gap" | "platform_health" | "probe_unreachable" | "cert_expiring" | "plan_waiting";

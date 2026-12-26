@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 「怎么办」：逐条，最要紧的在前。有方案在等批准的排第一（方案本身在下面通栏）；调查给的建议带命令可复制；
+ * 「怎么办」：逐条，最要紧的在前。有方案在等人的排第一，写明是等批准还是要去 git、HPA 里改（方案本身在下面通栏）；调查给的建议带命令可复制；
  * 有改代码的建议时指到下面那几行；一直没回到原来水平的可以认作新的平时；没查清的可以补充说明再查一次
  */
 import type { ReactNode } from "react";
@@ -11,9 +11,9 @@ import type { ActionPlan } from "@/api/plans";
 import { useI18n } from "@/i18n/context";
 import { adviceNote, adviceWrittenAt } from "@/lib/incident/advice";
 import type { MainKind } from "@/lib/incident/page";
-import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { Btn } from "@/ui/primitives/basic";
+import { plansWaitingText } from "@/ui/plans/waiting-text";
 import { Card } from "@/ui/primitives/layout";
 import { NewUsualItem } from "./NewUsualItem";
 import { ReinvestigateButton } from "./ReinvestigateButton";
@@ -39,13 +39,13 @@ export function TodoCard({ x, kind, investigation, plans, now }: Props) {
   const items: ReactNode[] = [];
   if (waiting.length > 0) {
     items.push(
-      <Item key="plans" title={waiting.length > 1 ? fill(c.plansWaiting, { n: waiting.length }) : c.planWaiting} body={waiting[0].title}>
+      <Item key="plans" title={plansWaitingText(waiting, c)} body={waiting[0].title}>
         <Btn small variant="primary" href={`#${PLANS_ANCHOR}`}>{c.seePlan}</Btn>
       </Item>,
     );
   }
   for (const p of proposals) {
-    if (waiting.some((w) => w.title === p.title)) continue; // 已经建成方案、在等批准的只说一遍
+    if (waiting.some((w) => w.title === p.title)) continue; // 已经建成方案、在等人的只说一遍
     items.push(<Item key={p.title} title={p.title} body={p.rationale}>{p.command && <Command text={p.command} />}</Item>);
   }
   if (fix) items.push(<Item key="code" title={fix.title} body={fix.rationale}><Btn small href={`#${CODE_ANCHOR}`}>{c.seeCode}</Btn></Item>);

@@ -266,7 +266,8 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 			conclusionFieldText+"没有权限时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果；没结束的都在，已结束的最多 %d 个、没列的几个在 plansFinishedOmitted；"+
 			"plansStatus 为 unavailable 是没读到，不是没有方案；previousPlans 是同一对象上一起事件（incidentId）留下的改动：没达标、但因为另开了这一起而没有自动改回，changeGone 为真的后来又被别处改过；"+
 			"changesTarget 为假的没有改过对象，如只抓了剖析的：它的 succeeded 是抓到了，不是达标，也不是它让事件恢复的；"+
-			"facts 把三件事分开写：execution 改动的指令执行没有（confirmed 有执行回执 / observed 看到新起的 Pod / current_value 没有回执、只是现值相同 / unknown / conflicting / not_executed / verified、verified_not 有人核实过），criteria 指标达标没有，recovery 事件的恢复能不能算它的作用（after_change 可以 / before_change 执行完之前就恢复了 / unclear 说不清 / not_yet 还没恢复）——不能用一件代替另一件；needsVerification 不为空的还没人核实，不能当成已经确认）。"+
+			"facts 把三件事分开写：execution 改动的指令执行没有（confirmed 有执行回执 / observed 看到新起的 Pod / current_value 没有回执、只是现值相同 / unknown / conflicting / not_executed / verified、verified_not 有人核实过），criteria 指标达标没有，recovery 事件的恢复能不能算它的作用（after_change 可以 / before_change 执行完之前就恢复了 / unclear 说不清 / not_yet 还没恢复）——不能用一件代替另一件；needsVerification 不为空的还没人核实，不能当成已经确认；"+
+			"manualEdit 不为空的批准了也不会执行，要人去别处改：git 归 Argo CD 管、去 git 里改，hpa 归 HPA 管、去改它的最少 / 最多副本数）。"+
 			"问某起事件的原因、现在怎么样时先用它，已经有的结论与方案不要重查一遍。",
 			maxIncidentEvidence, maxIncidentTimeline, maxIncidentPlans),
 		Mentions: []toolkit.Mention{
@@ -345,46 +346,6 @@ func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentD
 	}
 	return out
 }
-
-// addPlans 方案几项：plansStatus 读到没有（unavailable 时 plans 也是这个状态，不是空数组）；plans 没结束的都在、已结束的最多 maxIncidentPlans 份，
-// 没列的几份在 plansFinishedOmitted；previousPlans 同一对象上一起事件留下、没有自动改回的
-func addPlans(ctx context.Context, d Deps, detail *aiops.IncidentDetail, out map[string]any) {
-	listing, err := d.Plans.ListPlans(ctx, detail.ClusterID, detail.ID, maxIncidentPlans)
-	if err != nil {
-		log.Warn("读事件的方案失败，工具结果写明没读到", "incident", detail.ID, "err", err)
-		out["plansStatus"], out["plans"] = plansUnavailable, map[string]any{"status": plansUnavailable}
-		return
-	}
-	// AI 写的标题与页面同一档权限：没有 ai.analyze 时不给
-	reasoning := toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermAIAnalyze, Sensitivity: toolkit.S0Shape})
-	row := func(pl *model.ActionPlan) map[string]any {
-		title := pl.Title
-		if !reasoning {
-			title = ""
-		}
-		return map[string]any{"id": pl.ID, "title": title, "status": pl.Status, "change": pl.Change,
-			// 与事件「按方案恢复」同一个判断：只抓剖析的（只读）、种类认不出的为 false
-			"changesTarget": pl.Change.ChangesTarget(),
-			"approvedBy":    pl.ApprovedBy, "approvedAt": pl.ApprovedAt, "steps": pl.Steps,
-			// 待核实：不知道那条指令到底执行没执行，不能当成已经确认（原因 model.PlanVerify*，没有为空串）
-			// 三件事分开给：指令执行没有、指标达标没有、事件的恢复能不能算它的作用（model.PlanFacts）
-			"facts":             pl.Facts,
-			"needsVerification": pl.NeedsVerification, "previousUnverified": pl.PreviousUnverified}
-	}
-	plans, previous := make([]map[string]any, 0, len(listing.Plans)), make([]map[string]any, 0, len(listing.Leftover))
-	for _, pl := range listing.Plans {
-		plans = append(plans, row(pl))
-	}
-	for _, pl := range listing.Leftover {
-		r := row(pl)
-		r["incidentId"], r["changeGone"] = pl.IncidentID, pl.ChangeGone
-		previous = append(previous, r)
-	}
-	out["plansStatus"], out["plans"], out["plansFinishedOmitted"], out["previousPlans"] = "ok", plans, listing.FinishedOmitted, previous
-}
-
-// plansUnavailable 方案没读到（读库失败）
-const plansUnavailable = "unavailable"
 
 // affectedOf 被这一起连带、自己没开事件的对象（与事件详情的 impacts 同一份）；在测试工具名单命名空间里的去掉
 func affectedOf(l testtools.List, detail *aiops.IncidentDetail) []aiops.IncidentAffected {

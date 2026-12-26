@@ -208,7 +208,7 @@ var japanese = Copy{
 			ProbeFailures: "連続失敗回数", ProbeError: "直近の失敗", CertDaysLeft: "証明書の残り日数", CertNotAfter: "証明書の有効期限",
 			GroupTargets: "同時に問題が起きた対象", StartedAt: "開始時刻", Impact: "影響範囲", ImpactOutcome: "影響を受けた対象",
 			Note: "メッセージ", Plan: "プラン", PlanTarget: "変更対象", At: "時刻",
-			PlanDoes: "変更内容", PlanFor: "きっかけ", PlanUntil: "有効期限",
+			PlanDoes: "変更内容", PlanWhere: "変更する場所", PlanFor: "きっかけ", PlanUntil: "有効期限",
 		},
 		Omitted:   "ほか {n} 件は省略",
 		LinkLabel: "インシデントの詳細",
@@ -244,7 +244,7 @@ var japanese = Copy{
 	},
 	Notice: NoticeCopy{
 		Kinds: map[string]string{
-			"owner_claimed": "担当", "owner_handed_off": "引き継ぎ", "owner_released": "担当解除", "plan_auto_executed": "プラン自動実行", "plan_waiting": "プランの承認待ち",
+			"owner_claimed": "担当", "owner_handed_off": "引き継ぎ", "owner_released": "担当解除", "plan_auto_executed": "プラン自動実行", "plan_waiting": "プランの対応待ち",
 			"plan_succeeded": "プラン達成", "plan_failed": "プラン失敗", "plan_rolled_back": "プラン差し戻し済み", "plan_rollback_failed": "プラン差し戻し失敗",
 			"plan_rollback_not_recovered": "差し戻し後も未回復", "plan_rollback_unjudged": "差し戻し後の回復を判定できず",
 		},

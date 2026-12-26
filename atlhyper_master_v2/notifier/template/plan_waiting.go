@@ -1,4 +1,4 @@
-// 「有方案等你批准」怎么写：第一行说清有方案在等、要改什么、为了哪件事；下面是方案叫什么、改动写全、多久作废与去方案的链接
+// 「有方案等你」怎么写：第一行说清是等批准还是要去别处改、要改什么、为了哪件事；下面是方案叫什么、改动写全、去哪改、多久作废与去方案的链接
 package template
 
 import (
@@ -21,11 +21,34 @@ func plansWaitingSentence(c *wording.Copy, n *alert.Notice) string {
 	if len(n.Waiting) == 0 {
 		return NoticeKindText(c, n.Kind)
 	}
-	first := planBecause(c, n, &n.Waiting[0])
+	first, todo := planBecause(c, n, &n.Waiting[0]), n.Waiting[0].ManualEdit
 	if len(n.Waiting) == 1 {
-		return wording.Fill(c.Notice.Waiting.One, "change", first)
+		return wording.Fill(c.Notice.Waiting.One[todo], "change", first)
 	}
-	return wording.Fill(c.Notice.Waiting.Many, "n", len(n.Waiting), "change", first, "more", len(n.Waiting)-1)
+	if slices.ContainsFunc(n.Waiting, func(w aiops.WaitingPlan) bool { return w.ManualEdit != todo }) {
+		todo = wording.PlanWaitingMixed
+	}
+	return wording.Fill(c.Notice.Waiting.Many[todo], "n", len(n.Waiting), "change", first, "more", len(n.Waiting)-1)
+}
+
+// planWhere 批准了也不会执行的方案要去哪里改、改哪几处；等批准的为空串
+func planWhere(c *wording.Copy, w *aiops.WaitingPlan) string {
+	t := &c.Notice.Waiting
+	switch {
+	case w.HPA != nil:
+		return wording.Fill(t.WhereHPA, "name", w.HPA.Name, "min", w.HPA.Min, "max", w.HPA.Max, "current", w.HPA.Current)
+	case w.Git != nil:
+		edits := make([]string, len(w.Git.Edits))
+		for i, e := range w.Git.Edits {
+			edits[i] = wording.Fill(t.WhereEdit, "field", e.Field, "value", e.Value)
+		}
+		where := t.Where
+		if w.Git.Repo != "" && w.Git.Path != "" {
+			where = t.WhereRepo
+		}
+		return wording.Fill(where, "repo", w.Git.Repo, "path", w.Git.Path, "edits", strings.Join(edits, c.Words.ListSeparator))
+	}
+	return ""
 }
 
 // planBecause 要改什么（短的），因为哪件事；那起事件的告警读不到时只写要改什么
@@ -88,7 +111,10 @@ func (r *AlertRenderer) planWaitingItems(c *wording.Copy, n *alert.Notice, now t
 	for i := range n.Waiting {
 		w := &n.Waiting[i]
 		until := c.Notice.Waiting.Until
-		if w.Superseded {
+		switch {
+		case w.ManualEdit != "":
+			until = c.Notice.Waiting.UntilManual
+		case w.Superseded:
 			until = c.Notice.Waiting.UntilNew
 		}
 		item := itemView{Head: escape(planBecause(c, n, w)), Link: r.planLink(w.IncidentID)}
@@ -97,9 +123,10 @@ func (r *AlertRenderer) planWaitingItems(c *wording.Copy, n *alert.Notice, now t
 				item.Fields = append(item.Fields, fieldView{label, escape(value)})
 			}
 		}
-		add(label.Kind, NoticeKindText(c, n.Kind))
+		add(label.Kind, c.Notice.Waiting.Kind[w.ManualEdit])
 		add(label.Plan, w.Title)
 		add(label.PlanDoes, planChangeText(c, w, false))
+		add(label.PlanWhere, planWhere(c, w))
 		if incident := n.About[w.ForIncident]; incident != nil {
 			said := incident.AsOf(now.In(r.location)) // 「已经多久」按发的这一刻写
 			add(label.PlanFor, aiops.DescribeEntityIn(c, incident.Label(alert.LabelSubject))+" · "+said.SummaryText(c))
@@ -107,7 +134,7 @@ func (r *AlertRenderer) planWaitingItems(c *wording.Copy, n *alert.Notice, now t
 		add(label.PlanUntil, until)
 		brief := make([]string, 0, len(item.Fields))
 		for _, f := range item.Fields {
-			if f.Label == label.Plan || f.Label == label.PlanDoes || f.Label == label.PlanUntil {
+			if f.Label == label.Plan || f.Label == label.PlanDoes || f.Label == label.PlanWhere || f.Label == label.PlanUntil {
 				brief = append(brief, f.Label+": "+f.Value)
 			}
 		}

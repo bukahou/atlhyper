@@ -39,6 +39,12 @@ var readOnlyStatusLabels = map[string]string{
 	model.PlanFailed:    "没抓到剖析",
 }
 
+// planManualTexts 批准了也不会执行的方案：要人去哪里改（model.PlanEdit*）
+var planManualTexts = map[string]string{
+	model.PlanEditGit: "这份批准了也不会执行：对象归开了自动同步的 Argo CD 管，在集群里改会被改回，要人去 git 里改",
+	model.PlanEditHPA: "这份批准了也不会执行：副本数归 HPA 管，直接调会被改回，要人去改 HPA 的最少 / 最多副本数",
+}
+
 // planStatusText 方案的状态写成短句。「达标、改动保留」只说动过对象的方案，与事件「按方案恢复」同一个判断（PlanChange.ChangesTarget）
 func planStatusText(c model.PlanChange, status string) string {
 	switch {
@@ -242,6 +248,9 @@ func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 	var b strings.Builder
 	for _, p := range plans {
 		fmt.Fprintf(&b, "- 「%s」：%s\n  现在：%s\n", untrusted.Line(p.Title), describePlanChange(p.Change), planStatusText(p.Change, p.Status)+afterRollbackNow[p.AfterRollback]+planStatusNote(p.Change, p.Status))
+		if text, ok := planManualTexts[p.ManualEdit]; ok {
+			fmt.Fprintf(&b, "  %s\n", text)
+		}
 		if p.NeedsVerification != "" {
 			fmt.Fprintf(&b, "  待核实：%s。改动到底有没有生效要有人去集群里看过才算数，不能当成已经确认；核实之前 AtlHyper 不会自动动这个对象\n", planVerifyTexts[p.NeedsVerification])
 		}
@@ -267,7 +276,7 @@ func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 			fmt.Fprintf(&b, "  经过：%s\n", strings.Join(steps, " → "))
 		}
 		// 缺项：待批准的按现在的数据（自动执行缺任何一项就不执行），批准过的按批准那一刻记下的
-		if p.Status == model.PlanProposed && len(p.Gaps) > 0 {
+		if p.Status == model.PlanProposed && p.ManualEdit == "" && len(p.Gaps) > 0 {
 			fmt.Fprintf(&b, "  自动执行要的几项现在缺：%s（所以 AtlHyper 没有自己执行；人批准照常执行）\n", model.PlanNeedGapsText(p.Gaps))
 		}
 		if len(p.ApprovalGaps) > 0 {

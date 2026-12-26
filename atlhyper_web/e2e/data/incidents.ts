@@ -271,10 +271,15 @@ export const rollbackPlan: Schemas["ActionPlan"] = {
   before: { kind: "update_image", target: { kind: "Deployment", namespace: "shop", name: "checkout" }, container: "checkout", image: image("checkout", "3.5.6-abc1234") },
   impact: { recreate: 3, add: 0, remove: 0, podCpuMilli: 250, podMemoryBytes: 268435456, need: 1, fits: "yes", room: [{ node: "node-1", cpuFreeMilli: 1800, memoryFreeBytes: 4294967296, fits: 7 }], short: [], warnings: [] },
   argo: { app: "shop", policyKnown: true, autoSync: true, selfHeal: false, blocked: false, reverted: true, gitEdits: [{ field: "image", value: image("checkout", "3.5.5-1111111") }], repoUrl: "https://github.com/example-org/cluster-config", path: "apps/shop" },
-  hpa: null, repositoryChange: null,
+  hpa: null, manualEdit: "", repositoryChange: null,
   criteria: [{ metric: "service.p99_ms", entityKey: "shop/service/checkout", op: "lte", value: 600, source: "incident", service: "checkout", baseline: 410, minSamples: 50 }],
   watchSeconds: 10 * MINUTE, watchFrom: "rollout_done", criteriaNote: "", reversible: true, irreversibleReason: "", status: "proposed",
   createdAt: ago(32 * MINUTE), updatedAt: ago(32 * MINUTE), approvedBy: "", approvedAt: "", expiresAt: ago(-3 * HOUR), steps: [{ at: ago(32 * MINUTE), status: "proposed", actor: "", commandId: "", code: "", unmet: [], note: "", takenOver: null }], reasonHidden: false, reason: null, result: null,
+};
+
+/** 归开了自动同步的 Argo CD 管：批准了也不会执行，要去 git 里改 */
+export const gitPlan: Schemas["ActionPlan"] = {
+  ...rollbackPlan, id: "plan-703", manualEdit: "git", argo: { ...rollbackPlan.argo!, blocked: true, reverted: false }, gaps: [{ need: "owner_known", unverified: false }],
 };
 
 /** 执行过、一个服务没达标、已改回、改回后还没恢复的方案 */

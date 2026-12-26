@@ -4,7 +4,8 @@
  * 方案列表（事件的「下一步」与容量页共用）：每个方案一行——改动、理由、怎么算达标（后端给的条件逐条写成话）、
  * 四步进度（方案已生成 → 等你批准 → 执行 → 执行后 / 滚动完成后盯 N 分钟），结束后写结果。批准并执行、只要方案要 cluster.operate（没有时上锁）；批准前弹窗说清会做什么、怎么算达标、没达标会怎样。
  * 抓剖析的方案（只读）：三步（已生成 → 等你批准 → 抓取），不写达标条件，写会连哪个 Pod 抓、抓到了什么（PlanCapture）。
- * 调副本数而对象归 HPA 管（后端给 hpa）：写明会被 HPA 改回、去哪里改，不给批准按钮。
+ * 批准了也不会执行的（后端给 manualEdit：归 Argo CD 管的去 git 里改，归 HPA 管的去改 HPA）：状态与进度写要去哪里改，不给批准按钮，
+ * 也不写达标条件与自动执行缺的几项——AtlHyper 不执行、不观察。
  * 自动执行要的几项（后端按码给）：待批准时写现在缺的（AtlHyper 不会自己执行，人批准照常执行），批准后写批准时缺的。
  */
 import { useState } from "react";
@@ -59,8 +60,9 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
   const row = (p: ActionPlan) => {
     const capture = p.change.kind === "capture_profile";
     const at = capture ? (CAPTURE_STEP_OF[p.status] ?? 3) : (STEP_OF[p.status] ?? 4);
-    const steps = capture ? [s.steps.proposed, s.steps.approve, s.steps.capture] : [s.steps.proposed, s.steps.approve, s.steps.execute, watchText(p, s)];
-    const status = (capture && s.captureStatus[p.status]) || s.status[p.status] || p.status;
+    const manual = p.manualEdit ? s.manual.todo[p.manualEdit] : "";
+    const steps = manual ? [s.steps.proposed, manual] : capture ? [s.steps.proposed, s.steps.approve, s.steps.capture] : [s.steps.proposed, s.steps.approve, s.steps.execute, watchText(p, s)];
+    const status = manual || (capture && s.captureStatus[p.status]) || s.status[p.status] || p.status;
     return (
       <div key={p.id} id={planAnchor(p.id)} className="plan">
         <div className="plan-hd">
@@ -87,7 +89,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           </div>
         )}
         {p.status === "proposed" && p.impact && <PlanImpact impact={p.impact} />}
-        {!capture && !NOT_EXECUTED.has(p.status) && (
+        {!capture && !manual && !NOT_EXECUTED.has(p.status) && (
           <details className="xs mut2">
             <summary>{fill(s.criteriaTitle, { watch: watchText(p, s) })}</summary>
             <ul>
@@ -123,7 +125,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           return note ? <p className="xs mut2">{note}</p> : null;
         })()}
         {(() => {
-          const gaps = planGapsNote(p, s.gaps);
+          const gaps = manual ? "" : planGapsNote(p, s.gaps);
           return gaps ? <p className={p.status === "proposed" ? "xs warn" : "xs mut2"}>{gaps}</p> : null;
         })()}
         {!NOT_EXECUTED.has(p.status) && (
@@ -159,7 +161,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           {p.status === "proposed" &&
             (operate ? (
               <>
-                {!p.argo?.blocked && !p.hpa && (
+                {!manual && (
                   <Btn small variant="primary" onClick={() => setConfirming(p)} disabled={approve.isPending}>
                     {s.approve}
                   </Btn>
@@ -178,7 +180,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
                 </Btn>
               </>
             ) : (
-              <LockedAction need="cluster.operate">{s.approve}</LockedAction>
+              <LockedAction need="cluster.operate">{manual ? s.keep : s.approve}</LockedAction>
             ))}
         </div>
       </div>

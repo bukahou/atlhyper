@@ -112,6 +112,8 @@ type ActionPlan struct {
 	Argo *PlanArgo `json:"argo"`
 	// HPA 调副本数而对象归 HPA 管时（调的数会被改回：方案不执行，3 档也不自动执行）；不是调副本数、不归 HPA 管或不是待批准时为 null
 	HPA *PlanHPA `json:"hpa"`
+	// ManualEdit 待批准、但批准了也不会执行的方案要人去哪里改（PlanEdit*）；批准了就会执行、不是待批准时为空串
+	ManualEdit string `json:"manualEdit"`
 	// RepositoryChange 待批准的换镜像方案：镜像仓库和现在的不同（只提醒，不拦）；同一个仓库、别的改动与不是待批准时为 null
 	RepositoryChange *PlanRepositoryChange `json:"repositoryChange"`
 	Criteria         []PlanCriterion       `json:"criteria"`

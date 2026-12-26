@@ -48,6 +48,7 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 		} else if snap, snapErr = s.snaps.GetSnapshot(p.ClusterID); snapErr == nil {
 			if snap != nil {
 				p.Impact, p.Argo, p.HPA = impactOf(snap, p.Change), argoOf(snap, p.Change), HPAFor(snap, p.Change)
+				p.ManualEdit = model.PlanManualEdit(p.Argo, p.HPA)
 				p.RepositoryChange = repositoryChange(beforeOf(snap, p.Change), p.Change)
 			}
 			// 还没有快照时批准照样执行、记不下原值，与这一类没采到同样说核对不了

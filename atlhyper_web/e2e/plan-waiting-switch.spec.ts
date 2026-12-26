@@ -1,4 +1,4 @@
-/** 「方案等你批准」的开关：默认开着，关掉后记得住 */
+/** 「方案等你处理」的开关：默认开着，关掉后记得住 */
 import { MOCK_DETECTORS } from "@/mock/notify/detectors";
 import { paths } from "@/ui/paths";
 import { expect, test } from "./support/test";

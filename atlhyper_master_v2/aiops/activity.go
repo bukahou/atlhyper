@@ -10,7 +10,7 @@ const (
 	ActivityHandedOff ActivityKind = "owner_handed_off"   // 转交
 	ActivityReleased  ActivityKind = "owner_released"     // 放手
 	ActivityPlanAuto  ActivityKind = "plan_auto_executed" // 3 档白名单里的方案，AtlHyper 没等批准就执行了
-	// ActivityPlanWaiting 建好了方案、要人批准才能动手（Waiting）
+	// ActivityPlanWaiting 建好了方案、要人批准或要人去别处改（Waiting）
 	ActivityPlanWaiting ActivityKind = "plan_waiting"
 	// 方案执行后的结果
 	ActivityPlanSucceeded      ActivityKind = "plan_succeeded"       // 观察期满，达标
@@ -38,10 +38,10 @@ type IncidentActivity struct {
 	To         string // 转交给谁
 	Note       string // 转交时的留言
 	Plan       *PlanActivity
-	Waiting    []WaitingPlan // 在等人批准的几份（ActivityPlanWaiting）；一次调查给的合在一起
+	Waiting    []WaitingPlan // 在等人的几份（ActivityPlanWaiting）；一次调查给的合在一起
 }
 
-// WaitingPlan 一份在等人批准的方案
+// WaitingPlan 一份在等人的方案：等批准，或批准了也不会执行、要人去别处改（ManualEdit）
 type WaitingPlan struct {
 	ID         string `json:"id"`
 	IncidentID string `json:"incidentId"` // 方案挂的事件：可能不是调查的那一起（改动的对象有自己的事件时挂那起）
@@ -54,6 +54,31 @@ type WaitingPlan struct {
 	// Superseded 有了新的调查结论就作废（调查给的；规则提的抓剖析不会）
 	Superseded bool            `json:"superseded,omitempty"`
 	Repository *PlanRepository `json:"repository,omitempty"` // 换镜像时镜像仓库也变了
+	// ManualEdit 批准了也不会执行、要人去哪里改（model.PlanEdit*）；批准了就会执行的为空
+	ManualEdit string        `json:"manualEdit,omitempty"`
+	Git        *PlanGitPlace `json:"git,omitempty"` // 去 git 里改的：哪个仓库、哪些字段
+	HPA        *PlanHPARange `json:"hpa,omitempty"` // 去改 HPA 的：是哪个、现在的范围
+}
+
+// PlanGitPlace git 里要改的地方；读不到仓库与目录时为空
+type PlanGitPlace struct {
+	Repo  string        `json:"repo,omitempty"`
+	Path  string        `json:"path,omitempty"`
+	Edits []PlanGitEdit `json:"edits"`
+}
+
+// PlanGitEdit 对象里的一个字段改成什么
+type PlanGitEdit struct {
+	Field string `json:"field"`
+	Value string `json:"value"`
+}
+
+// PlanHPARange 管着这个对象的 HPA 与它现在的副本数范围
+type PlanHPARange struct {
+	Name    string `json:"name"`
+	Min     int32  `json:"min"`
+	Max     int32  `json:"max"`
+	Current int32  `json:"current"`
 }
 
 // PlanActivity 方案那几种的内容

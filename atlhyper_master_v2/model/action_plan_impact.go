@@ -77,6 +77,23 @@ type PlanArgo struct {
 	Path    string `json:"path"`
 }
 
+// 批准了也不会执行的方案要人去哪里改（ActionPlan.ManualEdit）
+const (
+	PlanEditGit = "git" // 归开了自动同步或自动纠偏的 Argo CD 管：去 git 里改
+	PlanEditHPA = "hpa" // 调副本数而对象归 HPA 管：去改 HPA 的最少 / 最多副本数
+)
+
+// PlanManualEdit 按归谁管写明要人去哪里改；批准了就会执行的为空串
+func PlanManualEdit(argo *PlanArgo, hpa *PlanHPA) string {
+	switch {
+	case argo != nil && argo.Blocked:
+		return PlanEditGit
+	case hpa != nil:
+		return PlanEditHPA
+	}
+	return ""
+}
+
 // PlanGitEdit git 里的一个字段改成什么（Field 是对象里的路径，容器按名字写成 containers[name=…]）
 type PlanGitEdit struct {
 	Field string `json:"field"`

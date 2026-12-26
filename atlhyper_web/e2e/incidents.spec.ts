@@ -1,5 +1,5 @@
 /** 事件：计划内的单独看得见；详情页第一屏就有原因与怎么办，序号与标题在同一行 */
-import { ACTIVE_INCIDENT, activeIncident, chain, incidentDetail, investigation, notInvestigated, plannedDetail, plannedIncident, resolvedIncidents, rolledBackPlan, rollbackPlan, unverifiedPlan } from "./data/incidents";
+import { ACTIVE_INCIDENT, activeIncident, chain, gitPlan, incidentDetail, investigation, notInvestigated, plannedDetail, plannedIncident, resolvedIncidents, rolledBackPlan, rollbackPlan, unverifiedPlan } from "./data/incidents";
 import { infraData } from "./data/infra";
 import { ago, MINUTE } from "./data/time";
 import { longTrace, TRACE_ID } from "./data/telemetry";
@@ -121,20 +121,36 @@ test("反复出现：数的是几个对象，一个对象一行，写几天里�
 test("「怎么办」逐条：有方案等批准的排第一，点得到方案；序号和标题在同一行", async ({ page, app, t }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));
   const todo = page.locator(".g-todo");
-  await expect(todo.getByRole("listitem").first()).toContainText(t.ui.glance.todo.planWaiting);
+  await expect(todo.getByRole("listitem").first()).toContainText(t.ui.glance.todo.planWaiting[""]);
   await expect(todo.getByRole("link", { name: t.ui.glance.todo.seePlan })).toHaveAttribute("href", "#incident-plans");
   await expect(page.locator("#incident-plans").getByText(rollbackPlan.title, { exact: true })).toBeVisible();
-  for (const title of [t.ui.glance.todo.planWaiting, "Raise the memory limit of orders-db"]) {
+  for (const title of [t.ui.glance.todo.planWaiting[""], "Raise the memory limit of orders-db"]) {
     const item = todo.getByRole("listitem").filter({ hasText: title }).last();
     const [row, text] = [(await item.boundingBox())!, (await item.getByText(title, { exact: true }).boundingBox())!];
     expect(text.y - row.y, `「${title}」前面的序号没有单独占一行`).toBeLessThan(text.height / 2);
   }
 });
 
+test("方案归 Argo CD 管：写去哪改、改什么，不给批准按钮，也不说由 AtlHyper 执行", async ({ page, app, backend, t }) => {
+  backend.on("GET /api/v2/plans", { plans: [gitPlan], finishedOmitted: 0, leftover: [] });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  const s = t.ui.incidents.plans;
+  await expect(page.locator(".g-todo").getByRole("listitem").first()).toContainText(t.ui.glance.todo.planWaiting.git);
+  const card = page.locator("#incident-plans");
+  await expect(card.getByText(s.manual.hint)).toBeVisible();
+  const plan = card.locator(".plan").filter({ hasText: gitPlan.title });
+  await expect(plan.getByText(s.manual.todo.git, { exact: true })).toHaveCount(2); // 状态与进度里那一步
+  await expect(plan).toContainText(gitPlan.argo!.path);
+  await expect(plan).toContainText(gitPlan.argo!.gitEdits[0].value);
+  await expect(plan.getByRole("button", { name: s.approve })).toHaveCount(0);
+  await expect(plan.getByRole("button", { name: s.keep })).toBeVisible();
+  await expect(card).not.toContainText(s.status.proposed);
+});
+
 test("事件详情：不用滚动就看得到原因与怎么办；改代码的建议写出改哪几个字", async ({ page, app, t }) => {
   await app.open(paths.incident(ACTIVE_INCIDENT));
   const fold = page.viewportSize()!.height;
-  for (const text of [causes.direct.statement, causes.root.statement, t.ui.glance.todo.planWaiting]) {
+  for (const text of [causes.direct.statement, causes.root.statement, t.ui.glance.todo.planWaiting[""]]) {
     const box = (await page.getByText(text).first().boundingBox())!;
     expect(box.y + box.height, `「${text}」在第一屏`).toBeLessThan(fold);
   }

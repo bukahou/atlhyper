@@ -1,7 +1,7 @@
 /** 总览出事时：谁坏成什么样、为什么、怎么办、怎么传开的，与同时还有的几件 */
 import { existsSync } from "node:fs";
 import { insightsData } from "./data/insights";
-import { activeIncident, resolvedIncidents } from "./data/incidents";
+import { activeIncident, gitPlan, resolvedIncidents } from "./data/incidents";
 import { paths } from "../src/ui/paths";
 import { expect, test } from "./support/test";
 
@@ -18,11 +18,19 @@ test("标题写坏成什么样，数标红；为什么、怎么办、怎么传�
   await expect(hero.getByRole("heading", { level: 1 })).toContainText("checkout");
   await expect(hero.locator("h1 em")).not.toBeEmpty();
   await expect(hero.getByText(activeIncident.cause!.statement)).toBeVisible();
-  await expect(hero.getByText(t.ui.glance.todo.planWaiting)).toBeVisible();
+  await expect(hero.getByText(t.ui.glance.todo.planWaiting[""])).toBeVisible();
   await expect(hero.getByRole("list", { name: t.ui.glance.spread.title }).getByRole("listitem").first()).toBeVisible();
   await expect(hero.getByRole("link", { name: t.ui.home.now.see })).toHaveAttribute("href", paths.incident("inc-1001"));
   await expect(page.getByText(t.ui.home.now.affected)).toBeVisible();
   await shoot(page, "总览-出事时");
+});
+
+test("方案归 Argo CD 管：说去 git 里改，不说等你批准", async ({ page, app, backend, t }) => {
+  backend.on("GET /api/v2/plans", { plans: [gitPlan], finishedOmitted: 0, leftover: [] });
+  await app.open(paths.home());
+  const c = t.ui.glance.todo.planWaiting;
+  await expect(page.locator(".g-now").getByRole("link", { name: c.git })).toHaveAttribute("href", `${paths.incident("inc-1001")}#incident-plans`);
+  await expect(page.getByText(c[""])).toHaveCount(0);
 });
 
 test("同时有几件：说一件，其余各一句，没列出来的写还有几件", async ({ page, app, backend, t }) => {
