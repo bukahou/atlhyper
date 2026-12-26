@@ -6,20 +6,6 @@ import (
 	"time"
 )
 
-type debugExporter struct {
-	Verbosity string `json:"verbosity"`
-}
-
-type prometheusExporter struct {
-	Endpoint  string `json:"endpoint"`
-	Namespace string `json:"namespace"`
-}
-
-// exposeMetrics 把收到的指标再摆出来，给别的 Prometheus 抓
-func exposeMetrics() prometheusExporter {
-	return prometheusExporter{Endpoint: "0.0.0.0:8889", Namespace: "otel"}
-}
-
 type clickhouseExporter struct {
 	Endpoint     string       `json:"endpoint"`
 	Username     string       `json:"username,omitempty"`
