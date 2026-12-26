@@ -44,7 +44,7 @@ export const homeJa: typeof homeZh = {
   services: { title: "サービス", sum: "正常 {ok} 個、異常 {bad} 個", fine: "{n} 個すべて正常", shown: "上位 {shown} 個を表示", all: "すべて →", empty: "{window}のサービスのトレースがありません。" },
   ingress: { title: "外部向けの入口", aside: "{n} 個 · SLO →", asidePlain: "SLO →", empty: "入口の SLO データがまだありません。", rest: "ほか {n} 個", quiet: "{n} 個は目標期間内にリクエストなし", sep: "、", window: "達成は目標期間（{target}）で判定 · 帯は{bars}" },
   nodes: { title: "ノード", aside: "{n} 台 · インフラ →", asideTop: "{shown} 台を表示（全 {n} 台） · インフラ →", asidePlain: "インフラ →", cpu: "CPU", mem: "メモリ", disk: "ディスク", temp: "CPU {n} °C", pods: "Pod {n} 個", empty: "ノードのメトリクスがまだありません。" },
-  logs: { title: "ログ", total: "{window} {n} 件", errors: "うちエラー {n} 件", chart: "グラフは{window}", topError: "{window}で最も多いエラー · {service} · {n} 回", noErrors: "{window}、エラーはありません。", totalFailed: "件数を取得できませんでした", topErrorFailed: "最も多いエラーを取得できませんでした" },
+  logs: { title: "ログ", total: "{window} {n} 件", errors: "うちエラー {n} 件", chart: "グラフは{window}", containers: "ほかにコンテナログ {n} 件（含めていません）", topError: "{window}で最も多いエラー · {service} · {n} 回", noErrors: "{window}、エラーはありません。", totalFailed: "件数を取得できませんでした", topErrorFailed: "最も多いエラーを取得できませんでした" },
   recent: { title: "最近起きたこと", all: "すべて →", week: "直近 7 日で {n} 件 · すべて →", empty: "最近は何も起きていません。", over: "{d}後に回復", live: "未回復、{d}経過" },
   changes: { title: "最近の変更", aside: "すべて →", asideCount: "{window}で {n} 件 · すべて →", empty: "{window}に変更はありません。", emptySince: "変更の記録はありません。このクラスタの監視は {at} に始まったため、それより前の変更は分かりません。" },
 };

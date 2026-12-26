@@ -78,18 +78,22 @@ func (h *InsightHandler) insightWindow(r *http.Request, def time.Duration) (insi
 // snapshotSpan 快照里这一页的数覆盖多长；0 = 这一页的结论不按窗口现查
 func snapshotSpan(scope string) time.Duration {
 	switch scope {
-	case insight.ScopeLogs:
-		return logmodel.SummaryWindow
 	case insight.ScopeTraces, insight.ScopeServices, insight.ScopeMap, insight.ScopeService:
 		return apm.SnapshotWindow
 	}
 	return 0
 }
 
-// windowed 页面给了时间窗、且快照不是这段时间的数（终点不在现在，或比快照覆盖的长）时为 true
+// windowed 页面给了时间窗、且快照不是这段时间的数（终点不在现在，或比快照覆盖的长）时为 true；日志页给了就为 true
 func (h *InsightHandler) windowed(scope string, rng insightRange) bool {
+	if h.window == nil || !rng.given {
+		return false
+	}
+	if scope == insight.ScopeLogs {
+		return true // 快照的摘要只数应用日志，页面的柱图两类都数：一律与柱图同一个查询，两处才对得上
+	}
 	snap := snapshotSpan(scope)
-	if h.window == nil || snap == 0 || !rng.given {
+	if snap == 0 {
 		return false
 	}
 	return h.now().Sub(rng.to) > time.Minute || rng.to.Sub(rng.from) > snap+time.Minute

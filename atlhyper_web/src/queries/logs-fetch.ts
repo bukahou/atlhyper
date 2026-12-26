@@ -68,6 +68,7 @@ export async function queryLogHistogram(
       namespace: params.namespace,
       env: params.env,
       scope: singleSelected(params.scopes),
+      kind: params.kind,
       since: params.since,
       start_time: params.startTime,
       end_time: params.endTime,

@@ -127,13 +127,15 @@ func TestInsight_FollowWindow(t *testing.T) {
 		"日志 6 小时": {"logs", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 1, 0, apmwindow.Parts{}},
 		"链路 6 小时": {"traces", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 0, 1, apmwindow.Parts{Topology: true}},
 		"日志最近 15 分钟（摘要只有 5 分钟）": {"logs", "&from=2026-12-02T11:45:00Z&to=2026-12-02T12:00:00Z", 1, 0, apmwindow.Parts{}},
-		"链路最近 15 分钟":            {"traces", "&from=2026-12-02T11:45:00Z&to=2026-12-02T12:00:00Z", 0, 0, apmwindow.Parts{}},
-		"不给时间窗":                 {"traces", "", 0, 0, apmwindow.Parts{}},
-		"服务列表 7 天":              {"services", "&since=7d", 0, 1, apmwindow.Parts{}},
-		"依赖图 24 小时":             {"map", "&since=24h", 0, 1, apmwindow.Parts{Topology: true}},
-		"服务详情 1 小时（要接口统计）":      {"service", "&key=shop/api&since=1h", 0, 1, apmwindow.Parts{Topology: true, Operations: true}},
-		"服务列表最近 15 分钟":          {"services", "&since=15m", 0, 0, apmwindow.Parts{}},
-		"别的页不现查":                {"infra", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 0, 0, apmwindow.Parts{}},
+		// 快照的摘要只数应用日志，柱图两类都数：日志页一律与柱图同一个查询，两处的条数才对得上
+		"日志最近 5 分钟":        {"logs", "&since=5m", 1, 0, apmwindow.Parts{}},
+		"链路最近 15 分钟":       {"traces", "&from=2026-12-02T11:45:00Z&to=2026-12-02T12:00:00Z", 0, 0, apmwindow.Parts{}},
+		"不给时间窗":            {"traces", "", 0, 0, apmwindow.Parts{}},
+		"服务列表 7 天":         {"services", "&since=7d", 0, 1, apmwindow.Parts{}},
+		"依赖图 24 小时":        {"map", "&since=24h", 0, 1, apmwindow.Parts{Topology: true}},
+		"服务详情 1 小时（要接口统计）": {"service", "&key=shop/api&since=1h", 0, 1, apmwindow.Parts{Topology: true, Operations: true}},
+		"服务列表最近 15 分钟":     {"services", "&since=15m", 0, 0, apmwindow.Parts{}},
+		"别的页不现查":           {"infra", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 0, 0, apmwindow.Parts{}},
 	} {
 		b := &fakeBuilder{out: &model.Insight{}}
 		f := &fakeInsightWindow{}

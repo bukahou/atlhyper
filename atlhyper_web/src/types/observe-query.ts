@@ -43,10 +43,12 @@ export interface LogHistogramParams extends TimeRangeParams {
   env?: string;
   severities?: string[];
   scopes?: string[];
+  /** app = 只数应用日志，不数容器日志（没有服务名的）；不给 = 两类都数 */
+  kind?: "app";
 }
 
 /** 日志列表的查询条件：在筛选条件之上再加分页与跨信号关联 */
-export interface LogQueryParams extends LogHistogramParams {
+export interface LogQueryParams extends Omit<LogHistogramParams, "kind"> {
   limit?: number;
   offset?: number;
   /** 跨信号关联：按 TraceId 过滤 */

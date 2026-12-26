@@ -174,12 +174,17 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	params.SubAction = command.LogsHistogram
+	kind := q.Get("kind")
+	if kind != "" && kind != command.LogKindApp {
+		writeInvalidQuery(w, "kind 只能是 app（只数应用日志）；不带时两类都数")
+		return
+	}
 	filter := model.LogsFilter{Service: q.Get("service"), Namespace: q.Get("namespace"), Level: q.Get("level"), Query: q.Get("query")}
 	if q.Has("env") { // 带了（含空值 = 未标环境）才按环境筛；长度由指令的 Validate 核对
 		env := q.Get("env")
 		filter.Env = &env
 	}
-	if filter.Query != "" {
+	if filter.Kind = kind; kind == "" && filter.Query != "" {
 		filter.Kind = handler.LogKindOf(r) // 按关键词数：容器日志要 pod.logs.read 才数进来
 	}
 	applyLogsFilter(&params, filter)

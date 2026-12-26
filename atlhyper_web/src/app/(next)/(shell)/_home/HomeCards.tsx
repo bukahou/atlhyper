@@ -180,7 +180,8 @@ export function HomeLogs({ clusterId, className }: { clusterId: string; classNam
   const { t } = useI18n();
   const h = t.ui.home.logs;
   const summary = useQuery(logsSummaryQuery(clusterId));
-  const histogram = useQuery(logHistogramQuery(clusterId, LAST_HOUR));
+  // 摘要只数应用日志，柱图与总数跟它同一个口径；容器日志另写一句（日志页两类都看得到）
+  const histogram = useQuery(logHistogramQuery(clusterId, { ...LAST_HOUR, kind: "app" }));
   const errors = useQuery(errorListQuery(clusterId, LAST_HOUR, {}));
   const noTelemetry = useNoTelemetry();
   const s = summary.data;
@@ -191,6 +192,7 @@ export function HomeLogs({ clusterId, className }: { clusterId: string; classNam
     notFetched(summary) ? h.totalFailed : "",
     s ? `${fill(h.total, { window: windowText(s.window, w), n: grouped(s.totalEntries) })} · ${fill(h.errors, { n: grouped(s.severityCounts.ERROR ?? 0) })}` : "",
     histogram.data?.window ? fill(h.chart, { window: windowText(histogram.data.window, w) }) : "",
+    histogram.data?.containerLogs ? fill(h.containers, { n: grouped(histogram.data.containerLogs) }) : "",
   ];
   const errorsWindow = errors.data ? windowText(errors.data.window, w) : "";
   return (

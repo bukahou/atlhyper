@@ -21,10 +21,15 @@ func histogramOf(g *gathered, step int64, p command.QueryLogsParams) *logmodel.H
 	type serviceEnv struct{ service, env string }
 	type nsEnv struct{ ns, env string }
 	cells, services, namespaces := map[cell]int64{}, map[serviceEnv]int64{}, map[nsEnv]int64{}
+	var containers int64 // 只要应用日志时，没算进来的容器日志（没有服务名的）
 	for _, h := range g.logs {
 		for i := range h.Levels {
 			l := &h.Levels[i]
 			if !wantLog(p, l) {
+				continue
+			}
+			if p.Kind == command.LogKindApp && l.Service == "" {
+				containers += l.Count
 				continue
 			}
 			cells[cell{bucketOf(l.Hour, step), l.Severity}] += l.Count
@@ -33,6 +38,9 @@ func histogramOf(g *gathered, step int64, p command.QueryLogsParams) *logmodel.H
 		}
 	}
 	out := &logmodel.HistogramResult{IntervalMs: step * 1000, Buckets: make([]logmodel.HistogramBucket, 0, len(cells)), Services: make([]logmodel.ServiceEnvCount, 0, len(services))}
+	if p.Kind == command.LogKindApp {
+		out.ContainerLogs = &containers
+	}
 	for c, n := range cells {
 		out.Buckets = append(out.Buckets, logmodel.HistogramBucket{Timestamp: time.Unix(c.bucket, 0).UTC(), Severity: c.severity, Count: n})
 	}

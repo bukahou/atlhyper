@@ -48,6 +48,7 @@ export function getLogsHistogram(params: {
   level?: string;
   scope?: string;
   query?: string;
+  kind?: "app";
   start_time?: string;
   end_time?: string;
 }, signal?: AbortSignal) {

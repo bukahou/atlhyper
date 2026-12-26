@@ -67,3 +67,23 @@ func TestLogsDefaultWindow_OneDefinition(t *testing.T) {
 		t.Errorf("列表默认：%+v %s", w, msg)
 	}
 }
+
+// 总览的日志卡片只数应用日志：kind=app 谁都能要（只是少数一些）；带关键词时权限照旧另判、不会因此多给；别的写法不收
+func TestLogsHistogram_AppOnly(t *testing.T) {
+	for _, level := range []int{middleware.RoleMember, middleware.RoleOperator} {
+		if rec, ops := serveHistogram(level, "&kind=app"); rec.Code != http.StatusOK || ops.params["kind"] != command.LogKindApp {
+			t.Errorf("%d 级：%d %v", level, rec.Code, ops.params["kind"])
+		}
+	}
+	if _, ops := serveHistogram(middleware.RoleMember, ""); ops.params["kind"] != nil {
+		t.Errorf("不带时两类都数：%v", ops.params["kind"])
+	}
+	if _, ops := serveHistogram(middleware.RoleOperator, "&kind=app&query=x"); ops.params["kind"] != command.LogKindApp {
+		t.Errorf("看得到容器日志的人也能只要应用日志：%v", ops.params["kind"])
+	}
+	for _, bad := range []string{"&kind=all", "&kind=container"} {
+		if rec, ops := serveHistogram(middleware.RoleViewer, bad+"&query=x"); rec.Code != http.StatusBadRequest || ops.params != nil {
+			t.Errorf("%s 不收：%d", bad, rec.Code)
+		}
+	}
+}
