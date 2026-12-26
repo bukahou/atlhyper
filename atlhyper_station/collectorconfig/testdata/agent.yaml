@@ -86,3 +86,6 @@ service:
             prometheus:
               host: 127.0.0.1
               port: 19888
+              without_scope_info: true
+              without_type_suffix: true
+              without_units: true

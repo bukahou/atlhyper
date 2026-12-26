@@ -73,6 +73,19 @@ receivers:
           metric_groups:
           - container
           - pod
+  prometheus/self:
+    config:
+      scrape_configs:
+      - job_name: collector-self
+        scrape_interval: 1m
+        static_configs:
+        - targets:
+          - 127.0.0.1:8888
+        metric_relabel_configs:
+        - source_labels:
+          - __name__
+          regex: otelcol_exporter_send_failed_spans|otelcol_exporter_send_failed_log_records|otelcol_exporter_send_failed_metric_points|otelcol_receiver_refused_spans|otelcol_receiver_refused_log_records|otelcol_receiver_refused_metric_points|otelcol_exporter_queue_size|otelcol_exporter_queue_capacity
+          action: keep
   prometheus/kubelet_volumes:
     config:
       scrape_configs:
@@ -95,12 +108,21 @@ processors:
     check_interval: 1s
     limit_mib: 2200
     spike_limit_mib: 500
-  batch:
-    send_batch_size: 512
-    timeout: 5s
-  batch/metrics:
-    send_batch_size: 8192
-    timeout: 15s
+  filter/self:
+    error_mode: ignore
+    metric_conditions:
+    - metric.name != "otelcol_exporter_send_failed_spans" and metric.name != "otelcol_exporter_send_failed_log_records" and metric.name != "otelcol_exporter_send_failed_metric_points" and metric.name != "otelcol_receiver_refused_spans" and metric.name != "otelcol_receiver_refused_log_records" and metric.name != "otelcol_receiver_refused_metric_points" and metric.name != "otelcol_exporter_queue_size" and metric.name != "otelcol_exporter_queue_capacity"
+    - datapoint.flags == FLAG_NO_RECORDED_VALUE
+  transform/self:
+    error_mode: ignore
+    metric_statements:
+    - context: resource
+      statements:
+      - keep_keys(attributes, ["k8s.node.name"])
+  filter/untyped_metrics:
+    error_mode: ignore
+    metric_conditions:
+    - metric.type == METRIC_DATA_TYPE_NONE
   k8sattributes:
     auth_type: serviceAccount
     extract:
@@ -214,10 +236,36 @@ exporters:
       enabled: true
       initial_interval: 5s
       max_interval: 30s
-      max_elapsed_time: 300s
+      max_elapsed_time: 24h
     sending_queue:
-      queue_size: 1000
+      sizer: items
+      queue_size: 512000
       num_consumers: 20
+      block_on_overflow: true
+      batch:
+        flush_timeout: 5s
+        min_size: 512
+    timeout: 10s
+  clickhouse/metrics:
+    endpoint: tcp://127.0.0.1:9000?dial_timeout=10s&compress=lz4
+    database: atlhyper
+    traces_table_name: otel_traces
+    metrics_table_name: otel_metrics
+    logs_table_name: otel_logs
+    ttl: 168h
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 24h
+    sending_queue:
+      sizer: items
+      queue_size: 2048000
+      num_consumers: 20
+      block_on_overflow: true
+      batch:
+        flush_timeout: 15s
+        min_size: 8192
     timeout: 10s
 extensions:
   health_check:
@@ -239,7 +287,6 @@ service:
       - k8sattributes
       - resource
       - filter/traces-health
-      - batch
       exporters:
       - clickhouse
     metrics:
@@ -248,24 +295,33 @@ service:
       - prometheus
       processors:
       - memory_limiter
+      - filter/untyped_metrics
       - k8sattributes
       - transform/kubelet_as_is
       - transform/restore_instance
       - transform/ingress_normalize
-      - batch/metrics
       - resource
       exporters:
-      - clickhouse
+      - clickhouse/metrics
+    metrics/self:
+      receivers:
+      - prometheus/self
+      processors:
+      - memory_limiter
+      - filter/self
+      - transform/self
+      - resource
+      exporters:
+      - clickhouse/metrics
     metrics/kubeletstats:
       receivers:
       - receiver_creator/kubeletstats
       processors:
       - memory_limiter
       - filter/kubeletstats
-      - batch/metrics
       - resource
       exporters:
-      - clickhouse
+      - clickhouse/metrics
     metrics/kubelet_volumes:
       receivers:
       - prometheus/kubelet_volumes
@@ -274,10 +330,9 @@ service:
       - filter/kubelet_volumes
       - transform/kubelet_volumes
       - groupbyattrs/kubelet_volumes
-      - batch/metrics
       - resource
       exporters:
-      - clickhouse
+      - clickhouse/metrics
     logs:
       receivers:
       - otlp
@@ -285,7 +340,6 @@ service:
       - memory_limiter
       - k8sattributes
       - resource
-      - batch
       exporters:
       - clickhouse
   telemetry:
@@ -298,3 +352,6 @@ service:
             prometheus:
               host: 0.0.0.0
               port: 8888
+              without_scope_info: true
+              without_type_suffix: true
+              without_units: true

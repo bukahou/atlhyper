@@ -94,9 +94,9 @@ func TestCollector_PipelinesUseDeclaredComponents(t *testing.T) {
 				if p.Processors[0] != "memory_limiter" {
 					t.Errorf("流水线 %s 的 memory_limiter 要排第一", pipeline)
 				}
-				// 按连接认 Pod 的要在攒批之前：攒完批连接就没有了
-				if at, batch := slices.Index(p.Processors, "k8sattributes"), slices.IndexFunc(p.Processors, func(s string) bool { return strings.HasPrefix(s, "batch") }); at > batch {
-					t.Errorf("流水线 %s 的 k8sattributes 要在 batch 之前", pipeline)
+				// 攒批在写库的那一步做：batch 处理器之后没有连接、认不出是哪个 Pod 发来的，写不进去也不会告诉发送方
+				if slices.ContainsFunc(p.Processors, func(s string) bool { return strings.HasPrefix(s, "batch") }) {
+					t.Errorf("流水线 %s 不该有 batch 处理器", pipeline)
 				}
 			}
 			for section, declared := range map[string]map[string]component{"receivers": c.Receivers, "processors": c.Processors, "exporters": c.Exporters, "extensions": c.Extensions} {

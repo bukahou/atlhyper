@@ -123,7 +123,7 @@ spec:
               value: "2150"
             - name: STATION_COLLECTOR_MEMORY_SPIKE_MIB
               value: "460"
-            # 写入一卡，进来的都排在这里，排满了就丢。1000 批在每秒一万多条链路时够缓半分钟
+            # 写入一卡，进来的都排在这里，排满了就让发送方等着、由它重发。1000 批在每秒一万多条链路时够缓半分钟
             - name: STATION_COLLECTOR_QUEUE_SIZE
               value: "1000"
             - name: STATION_COLLECTOR_QUEUE_CONSUMERS

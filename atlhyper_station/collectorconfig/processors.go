@@ -12,21 +12,6 @@ func limitMemory(p MemoryParams) memoryLimiter {
 	return memoryLimiter{CheckInterval: "1s", LimitMiB: p.LimitMiB, SpikeLimitMiB: p.SpikeLimitMiB}
 }
 
-type batch struct {
-	SendBatchSize int    `json:"send_batch_size"`
-	Timeout       string `json:"timeout"`
-}
-
-// batchEvents 链路与日志攒成批再写
-func batchEvents() batch { return batch{SendBatchSize: 512, Timeout: "5s"} }
-
-// batchMetrics 指标单独攒，与抓取的间隔（15 秒）对齐：批的大小写到一个周期装不满，完全由时间决定，每 15 秒发一批。
-//
-// 与链路、日志用同一个批（512 条、5 秒）时，一个周期的指标会被切成好几个很小的写入，ClickHouse 每次都要拿它与已有的
-// 大块重新合并：合并的选择对远小于 5 MiB 的块不设防，写进几百行就把几十万行重写一遍，CPU 长期被合并占着。
-// 代价是数据晚到最多约 30 秒；Agent 最短的查询窗口是 2 分钟，不受影响。
-func batchMetrics() batch { return batch{SendBatchSize: 8192, Timeout: "15s"} }
-
 type k8sAttributes struct {
 	AuthType       string           `json:"auth_type"`
 	Extract        k8sExtract       `json:"extract"`
@@ -50,7 +35,7 @@ const attributeImageTag = "container.image.tag"
 
 // attachPodInfo 按来源的 Pod 给数据带上 K8s 的名字。
 //
-//   - 对 Pod 的办法依次是：数据自己带的 Pod 名、自己带的 Pod IP、连过来的地址。最后一种要在攒批之前，攒批之后就没有连接了。
+//   - 对 Pod 的办法依次是：数据自己带的 Pod 名、自己带的 Pod IP、连过来的地址。最后一种要在排队攒批（见 storeInClickHouse）之前，之后就没有连接了。
 //   - ⛔ 不加 filter.node_from_env_var：那是每台节点一个采集器时的写法，只有一个时加了就只认得自己那台节点上的 Pod。
 //   - 三种工作负载的名字都要：Agent 认服务落在哪，是按工作负载对 K8s 对象的。
 func attachPodInfo() k8sAttributes {
@@ -105,12 +90,33 @@ type metricFilter struct {
 	Conditions []string `json:"metric_conditions"`
 }
 
+// dropUntypedMetrics 没有类型的指标不要：里面没有数，而写库的那一步遇到一个就把整批退回来
+func dropUntypedMetrics() metricFilter {
+	return metricFilter{ErrorMode: ignoreErrors, Conditions: []string{`metric.type == METRIC_DATA_TYPE_NONE`}}
+}
+
 // keepKubeletUsage kubelet 给的指标只留 Agent 查的这几个
 func keepKubeletUsage() metricFilter {
 	return metricFilter{ErrorMode: ignoreErrors, Conditions: []string{
 		`metric.name != "k8s.pod.cpu.usage" and metric.name != "k8s.pod.memory.working_set" and metric.name != "container.cpu.usage" and metric.name != "container.memory.working_set"`,
 	}}
 }
+
+// keepScraped 从抓来的里只留这几个指标：抓取自己附带的几个（up、scrape_*）不要；上一次有、这一次没有的序列会补一个标着
+// 「没有读数」的点，数值是 0，也不要：入库后会被当成真的是 0
+func keepScraped(names []string) metricFilter {
+	var others []string
+	for _, name := range names {
+		others = append(others, `metric.name != "`+name+`"`)
+	}
+	return metricFilter{ErrorMode: ignoreErrors, Conditions: []string{
+		strings.Join(others, " and "),
+		`datapoint.flags == FLAG_NO_RECORDED_VALUE`,
+	}}
+}
+
+// dropScrapeIdentity 抓取给资源写的任务名、地址不要，用不到
+const dropScrapeIdentity = `keep_keys(attributes, ["k8s.node.name"])`
 
 type spanFilter struct {
 	ErrorMode string         `json:"error_mode"`

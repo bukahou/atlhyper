@@ -34,7 +34,7 @@ func kubeletThrottlingJob() scrapeJob {
 		Authorization:     &scrapeAuthorization{CredentialsFile: serviceAccountToken},
 		TLS:               &scrapeTLS{InsecureSkipVerify: true},
 		MetricRelabel: []relabelRule{
-			keepMatching(kubeletNames(query.KubeletThrottlingMetrics), labelMetricName),
+			keepMatching(anyOf(kubeletNames(query.KubeletThrottlingMetrics)), labelMetricName),
 			keepMatching(".+", "container"), // Pod 一级的合计与 Pod 的沙箱没有容器名
 		},
 	}
@@ -57,7 +57,7 @@ func nameThrottling() transform {
 		{Context: "metric", Statements: append(renamed(query.KubeletThrottlingMetrics),
 			`scale_metric(1000000000.0, "ns") where name == "`+query.KubeletThrottledTime+`"`, // kubelet 给的是秒
 		)},
-		{Context: "resource", Statements: []string{`keep_keys(attributes, ["k8s.node.name"])`}}, // 任务名、抓取的地址用不到
+		{Context: "resource", Statements: []string{dropScrapeIdentity}},
 	}}
 }
 
@@ -67,32 +67,18 @@ func throttlingResourceKeys() []string {
 
 // addThrottlingProcessors 从抓到的到能入库的，返回依次经过哪几个处理
 func addThrottlingProcessors(c *config) []string {
-	c.Processors[processorThrottlingFilter] = keepScraped(query.KubeletThrottlingMetrics)
+	c.Processors[processorThrottlingFilter] = keepScraped(kubeletNames(query.KubeletThrottlingMetrics))
 	c.Processors[processorThrottlingNames] = nameThrottling()
 	c.Processors[processorThrottlingGroup] = groupByAttributes{Keys: throttlingResourceKeys()}
 	return []string{processorThrottlingFilter, processorThrottlingNames, processorThrottlingGroup}
 }
 
-// kubeletNames 这几个指标在 kubelet 那里的名字，写成抓取规则里的「几个之一」
-func kubeletNames(metrics []query.RenamedMetric) string {
-	var names []string
+// kubeletNames 这几个指标在 kubelet 那里的名字
+func kubeletNames(metrics []query.RenamedMetric) (names []string) {
 	for _, metric := range metrics {
 		names = append(names, metric.KubeletName)
 	}
-	return strings.Join(names, "|")
-}
-
-// keepScraped 只留这几个指标：抓取自己附带的几个（up、scrape_*）不要；上一次有、这一次没有的序列会补一个标着「没有读数」的点，
-// 数值是 0，也不要：入库后会被当成真的是 0
-func keepScraped(metrics []query.RenamedMetric) metricFilter {
-	var others []string
-	for _, metric := range metrics {
-		others = append(others, `metric.name != "`+metric.KubeletName+`"`)
-	}
-	return metricFilter{ErrorMode: ignoreErrors, Conditions: []string{
-		strings.Join(others, " and "),
-		`datapoint.flags == FLAG_NO_RECORDED_VALUE`,
-	}}
+	return names
 }
 
 // renamed 把 kubelet 那里的名字换成入库的

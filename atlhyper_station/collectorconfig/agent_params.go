@@ -54,7 +54,7 @@ type PodParams struct {
 	Name, Namespace, UID string
 }
 
-// nodeScrapeInterval 多久抓一次。Station 攒批的间隔与它对齐，见 batchMetrics
+// nodeScrapeInterval 多久抓一次。Station 攒批的间隔与它对齐，见 metricFlush
 const nodeScrapeInterval = 15 * time.Second
 
 func (p AgentParams) Validate() error {

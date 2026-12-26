@@ -10,10 +10,10 @@ const (
 	receiverContainerLogs = "file_log/containers"
 
 	processorMemory          = "memory_limiter"
-	processorBatch           = "batch"
-	processorBatchMetrics    = "batch/metrics"
+	processorMemoryLogs      = "memory_limiter/logs"
 	processorPodInfo         = "k8sattributes"
 	processorResource        = "resource"
+	processorUntyped         = "filter/untyped_metrics"
 	processorKubelet         = "filter/kubeletstats"
 	processorHealthSpans     = "filter/traces-health"
 	processorRestoreInstance = "transform/restore_instance"
@@ -25,8 +25,9 @@ const (
 	processorOldLogs         = "filter/old_logs"
 	processorContainerLogs   = "transform/container_logs"
 
-	exporterClickHouse = "clickhouse"
-	exporterStation    = "otlp_http"
+	exporterClickHouse        = "clickhouse"
+	exporterClickHouseMetrics = "clickhouse/metrics"
+	exporterStation           = "otlp_http"
 
 	exporterStationLogs = "otlp_http/logs"
 
@@ -35,39 +36,42 @@ const (
 	extensionLogPositions = "file_storage/log_positions"
 )
 
-// layout 每条管道都先过内存上限；带 Pod 信息要在攒批之前（攒批之后没有连接，认不出是哪个 Pod 发来的）
+// layout 每条管道都先过内存上限；攒批在导出那一步（见 storeInClickHouse）
 func (p StationParams) layout() config {
 	c := config{
 		Receivers: components{receiverOTLP: receiveOTLP()},
 		Processors: components{
 			processorMemory:          limitMemory(p.Memory),
-			processorBatch:           batchEvents(),
-			processorBatchMetrics:    batchMetrics(),
 			processorPodInfo:         attachPodInfo(),
 			processorResource:        stampResource(p.ClusterName),
 			processorHealthSpans:     dropHealthSpans(),
+			processorUntyped:         dropUntypedMetrics(),
 			processorRestoreInstance: restoreInstance(),
 		},
-		Exporters:  components{exporterClickHouse: storeInClickHouse(p.ClickHouse, p.Queue)},
+		Exporters: components{
+			exporterClickHouse:        storeEvents(p.ClickHouse, p.Queue),
+			exporterClickHouseMetrics: storeMetrics(p.ClickHouse, p.Queue),
+		},
 		Extensions: components{extensionHealth: listen{"0.0.0.0:13133"}},
 		Service: service{
 			Extensions: []string{extensionHealth},
 			Pipelines: map[string]pipeline{
 				"traces": {
 					Receivers:  []string{receiverOTLP},
-					Processors: []string{processorMemory, processorPodInfo, processorResource, processorHealthSpans, processorBatch},
+					Processors: []string{processorMemory, processorPodInfo, processorResource, processorHealthSpans},
 					Exporters:  []string{exporterClickHouse},
 				},
 				"logs": {
 					Receivers:  []string{receiverOTLP},
-					Processors: []string{processorMemory, processorPodInfo, processorResource, processorBatch},
+					Processors: []string{processorMemory, processorPodInfo, processorResource},
 					Exporters:  []string{exporterClickHouse},
 				},
 			},
-			Telemetry: exposeSelf("0.0.0.0", 8888), // 不写时只听本机，Pod 外面看不到
+			Telemetry: exposeSelf("0.0.0.0", selfMetricsPort), // 不写时只听本机，Pod 外面看不到
 		},
 	}
 	addMetrics(&c, p.Scrape)
+	addSelf(&c)
 	if p.Scrape.Kubelet {
 		addKubeletUsage(&c)
 		addKubeletVolumes(&c)
@@ -79,7 +83,7 @@ func (p StationParams) layout() config {
 // 应用推来的按连接对上 Pod；抓来的没有连接、也不带 Pod 名，对不上就原样通过
 func addMetrics(c *config, opts ScrapeParams) {
 	receivers := []string{receiverOTLP}
-	processors := []string{processorMemory, processorPodInfo, processorKubeletAsIs, processorRestoreInstance}
+	processors := []string{processorMemory, processorUntyped, processorPodInfo, processorKubeletAsIs, processorRestoreInstance}
 	var jobs []scrapeJob
 	if opts.CiliumEnvoy {
 		jobs = append(jobs, ciliumEnvoyJob())
@@ -96,8 +100,8 @@ func addMetrics(c *config, opts ScrapeParams) {
 	c.Processors[processorKubeletAsIs] = keepKubeletAsIs()
 	c.Service.Pipelines["metrics"] = pipeline{
 		Receivers:  receivers,
-		Processors: append(processors, processorBatchMetrics, processorResource),
-		Exporters:  []string{exporterClickHouse},
+		Processors: append(processors, processorResource),
+		Exporters:  []string{exporterClickHouseMetrics},
 	}
 }
 
@@ -109,8 +113,8 @@ func addKubeletUsage(c *config) {
 	c.Service.Extensions = append(c.Service.Extensions, extensionNodeObserver)
 	c.Service.Pipelines["metrics/kubeletstats"] = pipeline{
 		Receivers:  []string{receiverKubelet},
-		Processors: []string{processorMemory, processorKubelet, processorBatchMetrics, processorResource},
-		Exporters:  []string{exporterClickHouse},
+		Processors: []string{processorMemory, processorKubelet, processorResource},
+		Exporters:  []string{exporterClickHouseMetrics},
 	}
 }
 
@@ -150,12 +154,17 @@ type selfExporter struct {
 type selfPrometheus struct {
 	Host string `json:"host"`
 	Port int    `json:"port"`
+	// 名字照采集器自己的，不加 _total 之类的后缀与说明来自哪个部件的标签。要写明：不写时各版本的默认不一样（0.152.0 改过）
+	WithoutScopeInfo  bool `json:"without_scope_info"`
+	WithoutTypeSuffix bool `json:"without_type_suffix"`
+	WithoutUnits      bool `json:"without_units"`
 }
 
 // exposeSelf 采集器自己的指标（收了多少、丢了多少、队列多长）摆在哪
 func exposeSelf(host string, port int) selfTelemetry {
+	prometheus := selfPrometheus{Host: host, Port: port, WithoutScopeInfo: true, WithoutTypeSuffix: true, WithoutUnits: true}
 	return selfTelemetry{
 		Logs:    selfLogs{Level: "info"},
-		Metrics: selfMetrics{Readers: []selfReader{{Pull: selfPull{Exporter: selfExporter{Prometheus: selfPrometheus{Host: host, Port: port}}}}}},
+		Metrics: selfMetrics{Readers: []selfReader{{Pull: selfPull{Exporter: selfExporter{Prometheus: prometheus}}}}},
 	}
 }

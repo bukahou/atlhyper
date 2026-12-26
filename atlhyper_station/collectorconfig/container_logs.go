@@ -143,7 +143,7 @@ func addContainerLogs(c *config, p AgentParams) {
 	c.Service.Extensions = append(c.Service.Extensions, extensionLogPositions)
 	c.Service.Pipelines["logs"] = pipeline{
 		Receivers:  []string{receiverContainerLogs},
-		Processors: []string{processorMemory, processorOldLogs, processorNode, processorContainerLogs},
+		Processors: []string{processorMemoryLogs, processorOldLogs, processorNode, processorContainerLogs},
 		Exporters:  []string{exporterStationLogs},
 	}
 }

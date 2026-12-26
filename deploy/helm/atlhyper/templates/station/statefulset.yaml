@@ -65,7 +65,7 @@ spec:
             - name: STATION_DATA_RETENTION
               value: {{ .Values.station.retention | quote }}
             {{- include "atlhyper.memoryLimiterEnv" (dict "name" "station.collector" "values" .Values.station.collector "default" "3Gi" "variable" "STATION_COLLECTOR" "limit" 0.7 "spike" 0.15) | nindent 12 }}
-            # 写入一卡，进来的都排在这里，排满了就丢。1000 批在每秒一万多条链路时够缓半分钟
+            # 写入一卡，进来的都排在这里，排满了就让发送方等着、由它重发。1000 批在每秒一万多条链路时够缓半分钟
             - name: STATION_COLLECTOR_QUEUE_SIZE
               value: "1000"
             - name: STATION_COLLECTOR_QUEUE_CONSUMERS

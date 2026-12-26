@@ -11,7 +11,7 @@ func (p AgentParams) layout() config {
 	metricsHost, metricsPort := splitAddress(p.MetricsAddress)
 	c := config{
 		Receivers:  components{},
-		Processors: components{processorMemory: limitMemory(p.Memory)},
+		Processors: components{},
 		Exporters:  components{},
 		Extensions: components{extensionHealth: listen{p.HealthAddress}},
 		Service: service{
@@ -29,10 +29,14 @@ func (p AgentParams) layout() config {
 		addOwnKubelet(&c, p)
 		scrapes += kubeletScrapes(p.Buffer)
 	}
+	logMemory := p.Memory
 	if scrapes > 0 {
+		c.Processors[processorMemory] = limitMemory(p.Memory)
 		c.Exporters[exporterStation] = sendToStation(p.StationURL, scrapes)
+		logMemory = logMemory.twoThirds()
 	}
 	if len(p.Logs.Namespaces) > 0 {
+		c.Processors[processorMemoryLogs] = limitMemory(logMemory)
 		addContainerLogs(&c, p)
 	}
 	return c

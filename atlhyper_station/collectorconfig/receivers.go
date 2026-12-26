@@ -1,6 +1,7 @@
 package collectorconfig
 
 import (
+	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
@@ -106,6 +107,9 @@ func dropMatching(regex string, labels ...string) relabelRule {
 func copyLabel(from, to string) relabelRule {
 	return relabelRule{SourceLabels: []string{from}, TargetLabel: to}
 }
+
+// anyOf 写成规则里的「几个之一」
+func anyOf(names []string) string { return strings.Join(names, "|") }
 
 const (
 	labelMetricName = "__name__"
