@@ -22,8 +22,6 @@ const (
 	processorOldLogs         = "filter/old_logs"
 	processorContainerLogs   = "transform/container_logs"
 
-	exporterDebug      = "debug"
-	exporterPrometheus = "prometheus"
 	exporterClickHouse = "clickhouse"
 	exporterStation    = "otlp_http"
 
@@ -47,11 +45,7 @@ func (p StationParams) layout() config {
 			processorHealthSpans:     dropHealthSpans(),
 			processorRestoreInstance: restoreInstance(),
 		},
-		Exporters: components{
-			exporterDebug:      debugExporter{Verbosity: "basic"},
-			exporterPrometheus: exposeMetrics(),
-			exporterClickHouse: storeInClickHouse(p.ClickHouse, p.Queue),
-		},
+		Exporters:  components{exporterClickHouse: storeInClickHouse(p.ClickHouse, p.Queue)},
 		Extensions: components{extensionHealth: listen{"0.0.0.0:13133"}},
 		Service: service{
 			Extensions: []string{extensionHealth},
@@ -99,7 +93,7 @@ func addMetrics(c *config, opts ScrapeParams) {
 	c.Service.Pipelines["metrics"] = pipeline{
 		Receivers:  receivers,
 		Processors: append(processors, processorBatchMetrics, processorResource),
-		Exporters:  []string{exporterDebug, exporterPrometheus, exporterClickHouse},
+		Exporters:  []string{exporterClickHouse},
 	}
 }
 

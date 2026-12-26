@@ -197,11 +197,6 @@ processors:
       - set(name, "ingress_request_timeout_total")   where name == "envoy_cluster_upstream_rq_timeout"
       - set(name, "ingress_request_duration_bucket") where name == "envoy_cluster_upstream_rq_time"
 exporters:
-  debug:
-    verbosity: basic
-  prometheus:
-    endpoint: 0.0.0.0:8889
-    namespace: otel
   clickhouse:
     endpoint: tcp://127.0.0.1:9000?dial_timeout=10s&compress=lz4
     database: atlhyper
@@ -253,8 +248,6 @@ service:
       - batch/metrics
       - resource
       exporters:
-      - debug
-      - prometheus
       - clickhouse
     metrics/kubeletstats:
       receivers:
