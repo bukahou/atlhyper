@@ -565,6 +565,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | 整个集群显示离线 | 看 Station，网页上把它叫 Agent。它的几个容器是一个接一个起的：状态是 `Init:1/3` 时在等 ClickHouse，`Init:2/3` 时在等 Collector。只要 ClickHouse 起不来（比如卷满了），整个集群就一直离线，不只是没有遥测数据。卷满了见[升级](#升级)里的「加大存储卷」 |
 | 某个应用没有链路、日志或指标 | 先看应用发到哪个地址，再看 Station 里 `collector` 的日志 |
 | 某台节点没有指标，或没有容器日志 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19100、19133、19888）。反复重启：看它的日志 |
+| 看不到某个存储卷用了多少 | 卷其实是节点磁盘上的一个目录时，它没有自己的大小，Kubernetes 不报它的用量。hostPath 和 local-path（k3s 默认的那种）都是这样。改看那台节点的磁盘 |
 | SLO 页是空的 | 入口指标默认不收，而且只支持 Cilium 的 Gateway API：`station.collector.scrape.ciliumEnvoy` |
 
 **Station 所在的节点坏了。** Station 带着一个同一时间只能给一台节点用的卷。节点断电或断网时，Kubernetes 不知道 Station 是不是还在那边跑，所以不会在别处再起一个。在节点恢复或有人处理之前，这个集群显示离线，也收不到遥测数据。
