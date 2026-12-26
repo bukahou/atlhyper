@@ -24,25 +24,6 @@ type Round struct {
 	Around Around
 }
 
-// Finding 一个服务的一种持续变差
-type Finding struct {
-	Service string // 服务键
-	Entity  string // 实体键
-	Kind    Kind
-	Risk    float64
-	Since   time.Time
-	// Held 这一轮没有新证据：判不了（没有新数据），或在好转（没有新的坏的进来）
-	Held   bool
-	Usual  aiops.WorseThanUsual
-	Reason string // 原因码（aiops.Reason*）
-	Detail string
-	// ModelDetail 交给模型的：同样的数，写明怎么比的
-	ModelDetail string
-	P99Ms       float64 // 现在的 P99（毫秒）
-	// OwnFault 它调用的早就坏着、没再变差，它晚了一刻钟以上才坏：不是那一处带的，是它自己的事
-	OwnFault bool
-}
-
 // Tracker 各集群各服务的变差；只在内存里，主控重启后进行中的由 Resume 放回来
 type Tracker struct {
 	mu       sync.Mutex
@@ -54,7 +35,9 @@ type clusterTrack struct {
 	hours  *hourStore
 	tracks map[string]*track
 	arrival
-	newest time.Time // 这一份里各服务最新一个请求的时刻
+	minuteCover
+	logCover minuteCover // 各服务每分钟的错误日志看到了哪一段
+	newest   time.Time   // 这一份里各服务最新一个请求的时刻
 	// usual 没有在变差的服务平时的样子（按哪个整点算的）；没有哪一段不能当平时的，四种共用一份（kind 为 kindCount）
 	usual map[kindOfService]*episode
 	// over 过了固定的线、过得不像平时的：对象 → 从什么时候起（usually.go）
@@ -139,6 +122,10 @@ func (c *clusterTrack) collect(r Round) {
 		c.noteOperations(r.OTel)
 		c.noteEntries(r)
 		c.newest = time.Time{}
+		upTo := r.OTel.APMServicesAt.Add(r.Shift)
+		if !r.OTel.APMServicesAt.IsZero() {
+			c.minuteCover.extend(upTo, apm.SnapshotWindow)
+		}
 		for i := range r.OTel.APMServices {
 			row := &r.OTel.APMServices[i]
 			one := readingOf(row, r.At, r.Shift)
@@ -146,7 +133,9 @@ func (c *clusterTrack) collect(r Round) {
 				c.newest = later(c.newest, at)
 			}
 			key := aiops.ServiceKey(row.Namespace, row.Name, row.Environment)
-			c.track(key, entity(key)).ring.push(one)
+			tr := c.track(key, entity(key))
+			tr.ring.push(one)
+			tr.minutes.take(row.Minutes, upTo, r.Shift)
 			seen[key] = true
 		}
 		for key, tr := range c.tracks {
@@ -160,10 +149,15 @@ func (c *clusterTrack) collect(r Round) {
 		for _, tr := range c.tracks {
 			tr.logs, tr.logsAt = 0, r.At
 		}
+		upTo := r.OTel.LogsSummary.ServiceErrorsAt.Add(r.Shift)
+		if !r.OTel.LogsSummary.ServiceErrorsAt.IsZero() {
+			c.logCover.extend(upTo, recentSpan)
+		}
 		for _, e := range r.OTel.LogsSummary.ServiceErrors {
 			key := names.ResolveReported(e.Namespace, e.Service, e.Environment).Key()
 			if tr := c.track(key, entity(key)); tr != nil {
 				tr.logs, tr.logsAt = float64(e.Count), r.At
+				tr.logMinutes.take(minutesOfLogs(e.Minutes), upTo, r.Shift)
 			}
 		}
 		for _, tr := range c.tracks {
@@ -171,8 +165,11 @@ func (c *clusterTrack) collect(r Round) {
 		}
 	}
 	c.adopt()
+	for _, tr := range c.tracks {
+		tr.review(c, r)
+	}
 	for key, tr := range c.tracks { // 一小时没有请求、没有错误日志，也没有在变差的：忘掉
-		if !tr.active() && tr.loss == nil && tr.logs == 0 && tr.ring.empty() {
+		if !tr.active() && tr.loss == nil && tr.logs == 0 && len(tr.watches) == 0 && tr.ring.empty() {
 			delete(c.tracks, key)
 			maps.DeleteFunc(c.usual, func(of kindOfService, _ *episode) bool { return of.key == key })
 		}
@@ -268,21 +265,4 @@ func (c *clusterTrack) judge(r Round) {
 	c.watchSampling(r)
 	c.explain(r)
 	c.noteCalls(r)
-}
-
-// findings 现在要报的，按实体与种类排好
-func (c *clusterTrack) findings() []Finding {
-	var out []Finding
-	for _, tr := range c.tracks {
-		for kind, e := range tr.kinds {
-			if e = e.open(); e == nil || !e.confirmed || e.quiet || e.explained {
-				continue
-			}
-			e.told = true
-			out = append(out, tr.finding(Kind(kind), e))
-		}
-	}
-	slices.SortFunc(out, compareFindings)
-	raiseTogether(out)
-	return out
 }

@@ -82,6 +82,7 @@ func scoreScenarios(t *testing.T, scenarios []detectionScenario, golden string) 
 		return
 	}
 	scores = slices.DeleteFunc(scores, func(s detectionScore) bool { return s.sc.name == "" })
+	saveTiming(t, timingsOf(scores))
 	switch board := scoreBoard(t.Name(), scores); {
 	case *onlyScenario != "":
 		t.Log("\n" + board)

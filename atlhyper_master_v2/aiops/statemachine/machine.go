@@ -29,9 +29,9 @@ type TransitionHandler interface {
 
 // 转换条件的阈值与持续时间
 const (
-	riskRaised    = 0.2  // 高于它：健康 → 警告、恢复观察 → 警告（复发）
-	riskEscalated = 0.5  // 高于它：警告 → 事件中
-	riskCleared   = 0.15 // 低于它：警告 / 事件中 → 恢复观察
+	riskRaised    = 0.2               // 高于它：健康 → 警告、恢复观察 → 警告（复发）
+	riskEscalated = 0.5               // 高于它：警告 → 事件中
+	riskCleared   = aiops.RiskCleared // 低于它：警告 / 事件中 → 恢复观察
 
 	raisedHold          = 2 * time.Minute  // 建事件，以及没升级过的事件复发
 	escalatedHold       = 5 * time.Minute  // 升级

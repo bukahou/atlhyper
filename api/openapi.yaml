@@ -11034,7 +11034,7 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps, what]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endedAt, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps, what]
       properties:
         cause:
           description: 为什么（只在事件列表里给）；看的人没有权限看结论时只有查到哪一步
@@ -11124,7 +11124,12 @@ components:
         activeSeconds:
           type: integer
           format: int64
-          description: 实际出问题的时长：开始与每次复发各起一段、风险回落止一段（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件止于进入恢复观察），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）。endUnknown 为 true 时为 0（不给数）
+          description: 实际出问题的时长：开始与每次复发各起一段、真的好了止一段（看不出来时是风险回落的那一刻），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）。endUnknown 为 true 时为 0（不给数）
+        endedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 最后一段坏到哪一刻为止（真的好了的时刻，看不出来时是风险回落的时刻）；还没好、不知道何时结束的为 null
         endUnknown:
           type: boolean
           description: 因失联关闭（closeReason = stale）：关闭时刻不是异常结束的时刻，不知道何时结束；页面写「不知道何时结束」，不写时长
@@ -11569,7 +11574,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, what, showcase, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState, newUsual]
+      required: [id, what, showcase, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endedAt, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState, newUsual]
       properties:
         showcase:
           type: array
@@ -11784,10 +11789,15 @@ components:
           type: string
           format: date-time
           description: 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它从新到旧排）
+        endedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 最后一段坏到哪一刻为止（真的好了的时刻，看不出来时是风险回落的时刻）；还没好、不知道何时结束的为 null
         activeSeconds:
           type: integer
           format: int64
-          description: 实际出问题的时长：开始与每次复发各起一段、风险回落止一段（风险降到清除门槛以下、之后保持到进入恢复观察的那一刻；旧事件止于进入恢复观察），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）。endUnknown 为 true 时为 0（不给数）
+          description: 实际出问题的时长：开始与每次复发各起一段、真的好了止一段（看不出来时是风险回落的那一刻），各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）。endUnknown 为 true 时为 0（不给数）
         endUnknown:
           type: boolean
           description: 因失联关闭（closeReason = stale）：关闭时刻不是异常结束的时刻，不知道何时结束；页面写「不知道何时结束」，不写时长

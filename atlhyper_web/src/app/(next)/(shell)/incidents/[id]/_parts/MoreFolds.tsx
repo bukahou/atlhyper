@@ -5,7 +5,6 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { IncidentChain, IncidentDetail, IncidentInvestigation } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { observationText, recurRuleText } from "@/lib/incident/round";
-import { momentsWithSpan, ownSpan } from "@/lib/incident/facts";
 import { verdictMetaParts } from "@/lib/incident/view-format";
 import { isPlanned } from "@/ui/incidents/format";
 import { EffectsFold } from "./EffectsFold";
@@ -21,7 +20,7 @@ export function MoreFolds({ x, investigation, chain, now }: { x: IncidentDetail;
   const d = t.aiops.detail;
   return (
     <section className="card c12">
-      <TimelineFold query={chain} own={x.timelineView} moments={momentsWithSpan(investigation?.status === "done" ? investigation.moments : x.moments, ownSpan(x, chain.data), x.episodes)} planned={isPlanned(x)} now={now}>
+      <TimelineFold query={chain} own={x.timelineView} moments={(investigation?.status === "done" ? investigation.moments : x.moments) ?? []} planned={isPlanned(x)} now={now}>
         <div className="card-bd sm mut">
           <p>{recurRuleText(x, d, t.ui.insight.span)}</p>
           {x.observation && <p>{observationText(x.observation, d, now)}</p>}

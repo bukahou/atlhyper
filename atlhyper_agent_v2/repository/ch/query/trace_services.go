@@ -5,6 +5,7 @@ package query
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"AtlHyper/model_v3/apm"
@@ -15,6 +16,19 @@ const maxListServices = 2000
 
 // listServicesQuery 服务端的段按（服务名，命名空间，环境）聚合；带出 K8s 落点（K8s 命名空间、工作负载、任一个 Pod）
 func listServicesQuery(sec int64, whereClause string) string {
+	return servicesQuery(sec, whereClause, "")
+}
+
+// servicesByMinuteQuery 同一条汇总多带每一分钟自己的数：同样的行只扫一遍，请求多的排前面
+func servicesByMinuteQuery(sec int64, whereClause string) string {
+	return servicesQuery(sec, whereClause, apm.SQLMinuteSums(serverFailureCond()))
+}
+
+func servicesQuery(sec int64, whereClause, minutes string) string {
+	order := ""
+	if minutes != "" {
+		minutes, order = ",\n\t\t       "+minutes, "ORDER BY spanCount DESC"
+	}
 	return fmt.Sprintf(`
 		SELECT ServiceName,
 		       `+serviceNamespaceExpr("")+` AS ns,
@@ -32,26 +46,35 @@ func listServicesQuery(sec int64, whereClause string) string {
 		       arrayElement(quantiles(0.50, 0.95, 0.99)(Duration), 3) / 1e6 AS p99Ms,
 		       count() / %d AS rps,
 		       max(Timestamp) AS latestSpan,
-		       maxIf(Timestamp, Duration > %d) AS latestSlow
+		       maxIf(Timestamp, Duration > %d) AS latestSlow%s
 		FROM otel_traces
 		WHERE %s
 		GROUP BY ServiceName, ns, env
+		%s
 		LIMIT %d
-	`, sec, int64(apm.HighP99LatencyMs*time.Millisecond), whereClause, maxListServices)
+	`, sec, int64(apm.HighP99LatencyMs*time.Millisecond), minutes, whereClause, order, maxListServices)
 }
 
 // ListServices 查询服务列表（聚合统计）：一行 =（服务名，命名空间，环境）
 func (r *traceRepository) ListServices(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error) {
-	sec := traceTimeSec(since, startTime, endTime)
-	timeConds, timeArgs := traceTimeCondition("Timestamp", since, startTime, endTime)
+	where, args := serverSpansWhere(since, startTime, endTime)
+	return r.readServices(ctx, listServicesQuery(traceTimeSec(since, startTime, endTime), where), args, false)
+}
 
-	whereClause := "SpanKind = " + apm.SQLSpanKindServer
-	for _, c := range timeConds {
-		whereClause += " AND " + c
-	}
-	query := listServicesQuery(sec, whereClause)
+// ListServicesByMinute 同一条汇总，另带每一分钟自己的数；请求最多的 apm.MaxMinuteServices 个服务带，其余的只有合计
+func (r *traceRepository) ListServicesByMinute(ctx context.Context, since time.Duration) ([]apm.APMService, error) {
+	where, args := serverSpansWhere(since, "", "")
+	return r.readServices(ctx, servicesByMinuteQuery(traceTimeSec(since, "", ""), where), args, true)
+}
 
-	rows, err := r.client.Query(ctx, query, timeArgs...)
+// serverSpansWhere 这段时间里服务端的段
+func serverSpansWhere(since time.Duration, startTime, endTime string) (where string, args []any) {
+	conds, args := traceTimeCondition("Timestamp", since, startTime, endTime)
+	return strings.Join(append([]string{"SpanKind = " + apm.SQLSpanKindServer}, conds...), " AND "), args
+}
+
+func (r *traceRepository) readServices(ctx context.Context, query string, args []any, byMinute bool) ([]apm.APMService, error) {
+	rows, err := r.client.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list services: %w", err)
 	}
@@ -64,12 +87,20 @@ func (r *traceRepository) ListServices(ctx context.Context, since time.Duration,
 		var s apm.APMService
 		var latestSpan, latestSlow time.Time
 		var workloadRef string
-		if err := rows.Scan(
-			&s.Name, &s.Namespace, &s.Environment, &s.Workload, &s.K8sNamespace, &workloadRef, &s.Pod, &s.SpanCount, &s.ErrorCount,
-			&s.SuccessRate, &s.AvgDurationMs, &s.P50Ms, &s.P95Ms, &s.P99Ms, &s.RPS, &latestSpan, &latestSlow,
-		); err != nil {
+		var minutes, minuteErrors, minuteNs, minuteBuckets, minuteCounts []uint64
+		dest := []any{&s.Name, &s.Namespace, &s.Environment, &s.Workload, &s.K8sNamespace, &workloadRef, &s.Pod, &s.SpanCount, &s.ErrorCount,
+			&s.SuccessRate, &s.AvgDurationMs, &s.P50Ms, &s.P95Ms, &s.P99Ms, &s.RPS, &latestSpan, &latestSlow}
+		if byMinute {
+			dest = append(dest, &minutes, &minuteErrors, &minuteNs, &minuteBuckets, &minuteCounts)
+		}
+		if err := rows.Scan(dest...); err != nil {
 			skips.add(err)
 			continue
+		}
+		if byMinute && len(result) < apm.MaxMinuteServices {
+			if s.Minutes, err = apm.MinutesFromSums(minutes, minuteErrors, minuteNs, minuteBuckets, minuteCounts); err != nil {
+				skips.add(err) // 合计照用，只少了每分钟的
+			}
 		}
 		s.WorkloadKind, s.WorkloadName = apm.SplitWorkloadRef(workloadRef)
 		s.LatestSpanUnixNano = latestSpan.UnixNano()

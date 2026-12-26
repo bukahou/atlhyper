@@ -40,7 +40,7 @@ func (e *engine) releaseRule(ctx context.Context, t aiops.IncidentTransition) (r
 	} else if !releaseSubjectTypes[typ] {
 		return "", ""
 	}
-	start := t.EpisodeStartedAt
+	start := t.SeenFrom()
 	if start.IsZero() {
 		start = t.At
 	}

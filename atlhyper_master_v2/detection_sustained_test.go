@@ -121,7 +121,8 @@ func TestSustained_AfterRelease(t *testing.T) {
 		}
 	}}
 	out := playDetection(t, sc)
-	if late := started.Sub(out.broke); late < 2*time.Minute || late > 8*time.Minute {
+	// 发布之后第 2 分钟起变慢；半分钟一格的请求记在格尾，早半分钟
+	if late := started.Sub(out.broke); late < 90*time.Second || late > 3*time.Minute {
 		t.Errorf("事件从发布之后 %v 算起", late)
 	}
 	if usual == nil || usual.Now == nil || usual.SameTime == nil || usual.Earlier == nil || usual.Days != 7 || *usual.Now < 1.6*max(*usual.SameTime, *usual.Earlier) {

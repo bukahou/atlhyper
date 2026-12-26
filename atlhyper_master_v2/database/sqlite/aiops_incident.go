@@ -19,7 +19,7 @@ var incidentColumns = []string{
 	"id", "cluster_id", "state", "severity", "subject", "root_cause", "peak_risk",
 	"started_at", "escalated_at", "resolved_at", "close_reason", "duration_s", "recurrence", "summary", "created_at",
 	"source", "condition_id", "detector_key", "detector_target", "previous_incident_id", "cogroup_id", "cogroup_rule",
-	"expected_kind", "expected_ref", "expected_label", "expected_until", "expected_overdue_at", "happened",
+	"expected_kind", "expected_ref", "expected_label", "expected_until", "expected_overdue_at", "happened", "times_real",
 }
 
 func (d *aIOpsIncidentDialect) IncidentColumns(prefix string) string {
@@ -32,11 +32,11 @@ func (d *aIOpsIncidentDialect) InsertIncident(inc *database.AIOpsIncident) (stri
 		source = database.IncidentSourceDetected
 	}
 	return `INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, summary, created_at, source, condition_id, detector_key, detector_target, previous_incident_id,
-			expected_kind, expected_ref, expected_label, expected_until)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			expected_kind, expected_ref, expected_label, expected_until, times_real)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		[]any{inc.ID, inc.ClusterID, inc.State, inc.Severity, inc.Subject, inc.RootCause, inc.PeakRisk,
 			utcStamp(inc.StartedAt), inc.Summary, utcStamp(inc.CreatedAt), source, inc.ConditionID, inc.DetectorKey, inc.DetectorTarget, inc.PreviousIncidentID,
-			inc.ExpectedKind, inc.ExpectedRef, inc.ExpectedLabel, stampOrNull(inc.ExpectedUntil)}
+			inc.ExpectedKind, inc.ExpectedRef, inc.ExpectedLabel, stampOrNull(inc.ExpectedUntil), inc.TimesReal}
 }
 
 // stampOrNull 没有时刻时写 NULL
@@ -255,7 +255,7 @@ func (d *aIOpsIncidentDialect) ScanIncident(rows *sql.Rows) (*database.AIOpsInci
 	err := rows.Scan(&inc.ID, &inc.ClusterID, &inc.State, &inc.Severity, &inc.Subject, &rootCause, &inc.PeakRisk,
 		&startedAt, &escalatedAt, &resolvedAt, &inc.CloseReason, &inc.DurationS, &inc.Recurrence, &summary, &createdAt,
 		&inc.Source, &inc.ConditionID, &inc.DetectorKey, &inc.DetectorTarget, &inc.PreviousIncidentID, &inc.CoGroupID, &inc.CoGroupRule,
-		&inc.ExpectedKind, &inc.ExpectedRef, &inc.ExpectedLabel, &expectedUntil, &expectedOverdueAt, &inc.HappenedJSON)
+		&inc.ExpectedKind, &inc.ExpectedRef, &inc.ExpectedLabel, &expectedUntil, &expectedOverdueAt, &inc.HappenedJSON, &inc.TimesReal)
 	if err != nil {
 		return nil, err
 	}

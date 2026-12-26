@@ -190,8 +190,10 @@ type openedIncident struct {
 	escalated             bool
 	// recovered 每次写成「已恢复」的时刻；lost 按失联关闭的时刻
 	recovered []time.Time
-	lost      time.Time
-	recurred  int
+	// said 说的每一段从什么时候坏到什么时候
+	said     []saidSpan
+	lost     time.Time
+	recurred int
 	// expected 开的时候算计划内的中断（不通知）；overdue 后来转成正常故障的时刻
 	expected bool
 	overdue  time.Time
@@ -269,7 +271,7 @@ func (p *detectionPlay) outcome() detectionOutcome {
 				out.incidents = append(out.incidents, inc)
 			}
 		}
-		inc.severity = t.Severity
+		inc.severity, inc.said = t.Severity, noteSaid(inc.said, t)
 		switch t.Kind {
 		case aiops.TransitionEscalated:
 			inc.escalated = true

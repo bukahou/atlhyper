@@ -181,6 +181,8 @@ type TraceQueryRepository interface {
 	ListProblemTraces(ctx context.Context, p command.QueryTracesParams, limit int, since time.Duration) ([]apm.TraceSummary, error)
 	GetTraceDetail(ctx context.Context, traceID string) (*apm.TraceDetail, error)
 	ListServices(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error)
+	// ListServicesByMinute 同一条汇总，另带每一分钟自己的数（APMService.Minutes）
+	ListServicesByMinute(ctx context.Context, since time.Duration) ([]apm.APMService, error)
 	GetTopology(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.Topology, error)
 	ListOperations(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.OperationStats, error)
 	GetHTTPStats(ctx context.Context, service string, scope apm.ServiceScope, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error)

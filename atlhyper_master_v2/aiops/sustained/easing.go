@@ -77,6 +77,9 @@ func (t *Tracker) Easing(clusterID, serviceKey, metric string) bool {
 	if c == nil || c.tracks[serviceKey] == nil {
 		return false
 	}
+	if w := c.tracks[serviceKey].watches[metricWatch(metric)]; w != nil && !w.look.Going {
+		return true // 请求少的，每分钟的数还说不清时照旧看下面的
+	}
 	r := c.tracks[serviceKey].ring
 	switch {
 	case aiops.IsServiceErrorMetric(metric):

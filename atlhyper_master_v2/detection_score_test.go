@@ -94,6 +94,7 @@ type detectionScore struct {
 	// things 到修好的时候，开了的几起归成了几组（计划内的不算）
 	things    int
 	incidents string
+	timing    []timed // 开在对的对象上的第一起，从真的坏、真的好算起各要多久；没有为空
 }
 
 func (s detectionScore) has(verdict string) bool { return slices.Contains(s.verdicts, verdict) }
@@ -108,6 +109,9 @@ func scoreDetection(sc detectionScenario, out detectionOutcome) detectionScore {
 	s := detectionScore{sc: sc, opened: -1, told: -1, notices: len(out.told)}
 	if len(out.told) > 0 {
 		s.told = out.told[0].at.Sub(out.broke)
+	}
+	if one, ok := timedOf(sc, out); ok {
+		s.timing = []timed{one}
 	}
 	want := sc.want
 	var right []*openedIncident

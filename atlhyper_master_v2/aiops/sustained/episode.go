@@ -5,6 +5,7 @@ import "time"
 // episode 一个服务的一种，从开始比平时差到好了为止
 type episode struct {
 	since, lastWorse, judged time.Time
+	seen                     time.Time // 头一次看出来是什么时候（since 可以早得多）
 	// blind 数据在来、却连着判不了多久了（请求太少、归零之后要重新数）；blindAt 上一次判不了的时刻
 	blind     time.Duration
 	blindAt   time.Time
@@ -81,7 +82,7 @@ func (e *episode) step(v verdict, now time.Time) *episode {
 		if !v.since.IsZero() {
 			since = v.since
 		}
-		e = &episode{since: since, lastWorse: now, judged: now}
+		e = &episode{since: since, seen: now, lastWorse: now, judged: now}
 	}
 	e.held = !v.ok
 	if !v.ok {
@@ -94,7 +95,9 @@ func (e *episode) step(v verdict, now time.Time) *episode {
 		return e
 	}
 	e.blind, e.blindAt = 0, time.Time{}
-	if passed := now.Sub(e.judged); !e.judged.IsZero() && passed > 0 {
+	if v.badSum != nil {
+		e.bad = *v.badSum
+	} else if passed := now.Sub(e.judged); !e.judged.IsZero() && passed > 0 {
 		e.bad += v.badPerSecond * min(passed, readingGap).Seconds()
 	}
 	e.judged, e.last = now, v
@@ -107,13 +110,21 @@ func (e *episode) step(v verdict, now time.Time) *episode {
 		if now.Sub(e.lastWorse) > dipFor {
 			return nil
 		}
-		e.confirmed = !e.easing && now.Sub(e.since) >= v.hold && v.enough(e.bad)
+		from := e.since
+		if v.look != nil && v.hold > 0 { // 看出来之前轻轻差着的那一阵不算进要等的：最近 5 分钟的合计过线，最多晚 5 分钟；看出来之后至少再看 dipFor
+			from, v.late = later(from, e.seen.Add(-recentSpan)), 0
+			v.hold = max(v.hold, e.seen.Add(dipFor).Sub(from))
+		}
+		e.confirmed = !e.easing && now.Sub(from) >= v.hold-v.late && v.enough(e.bad)
 		return e
 	}
 	near := v.near && !(v.idle && e.accepted != nil) // 平时这时候也没人用，说明不了它回来了
 	switch {
 	case near && e.near.IsZero():
 		e.near = now
+		if v.look != nil && v.look.Settled && v.look.To.After(e.since) {
+			e.near = v.look.To // 从真的好了的那一刻算
+		}
 	case !near:
 		e.near = time.Time{}
 	}

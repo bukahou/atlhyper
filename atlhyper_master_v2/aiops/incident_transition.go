@@ -21,6 +21,22 @@ type SubjectRisk struct {
 	Confirmed *ConfirmedRisk
 	// AllDown 确定全断：工作负载一个能接请求的副本都没有、节点失联，已经满了该等的时间。升级不再等保持期，严重度至少「高」
 	AllDown bool
+	// Real 真的从哪一刻坏起、好了的是哪一刻：服务按每一分钟的数，工作负载与 Pod 按就绪条件变的时刻，节点按它的就绪条件；
+	// nil = 看不出来，按风险过线的时刻
+	Real *RealSpan
+}
+
+// RealSpan 真的坏着的起止
+type RealSpan struct {
+	From time.Time
+	// To 已经好了的：最后坏到哪一刻；零 = 还坏着，或说不准
+	To time.Time
+	// ByMinute 一分钟一分钟看着的：该等的时间从真的那一刻算起。别的只用来写起止，照旧从风险过线、回落的时刻等
+	ByMinute bool
+	// Sharp 坏得明显（错误率、P99 过了固定的线），现在还坏着：升级要看的那几分钟从真的坏起算
+	Sharp bool
+	// Steady 不明显、可是一分钟一分钟看下来一直没好（持续变差，已经看满了要看的时间），现在还坏着
+	Steady bool
 }
 
 // ConfirmedRisk 已经连续确认过的风险：有多高、从什么时候开始
@@ -72,6 +88,8 @@ type IncidentTransition struct {
 	ReachedIncident bool
 	// EpisodeStartedAt 这一轮异常开始的时刻（建事件或最近一次复发）；通知里的开始时间与持续时间按它算
 	EpisodeStartedAt time.Time
+	// NoticedAt 这一轮的风险从哪一刻起过线（StateMachineEntry.NoticedAt）；归组按它比先后。与 EpisodeStartedAt 相同、不知道时为零值
+	NoticedAt time.Time `json:"-"`
 	// WorsenedAt 坏到现在这个严重度的时刻（开立，或最近一次升高；可能比升级早）；不知道时为零值
 	WorsenedAt time.Time
 	// SubjectGone 这次进入恢复观察是因为主体的对象已被删除（不是风险回落）
@@ -117,6 +135,14 @@ type IncidentTransition struct {
 	// NewUsual new_usual：谁认的、认的是哪几项；其余变化为 nil
 	NewUsual *NewUsualDetail `json:",omitempty"`
 	At       time.Time
+}
+
+// SeenFrom 归组比先后用的开始：风险过线的时刻，没有时用 EpisodeStartedAt
+func (t IncidentTransition) SeenFrom() time.Time {
+	if !t.NoticedAt.IsZero() {
+		return t.NoticedAt
+	}
+	return t.EpisodeStartedAt
 }
 
 // AnomalyEndedAt 这一轮异常结束的时刻，与开始对称：开始扣回了建事件要持续的时间，结束也扣回清除保持期。

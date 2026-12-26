@@ -112,7 +112,7 @@ func TestScanServiceErrors(t *testing.T) {
 			defer rows.Close()
 
 			skips := newScanSkips("test")
-			got, err := scanServiceErrors(rows, skips)
+			got, err := scanServiceErrors(withArrays{Rows: rows}, skips)
 			if err != nil {
 				t.Fatalf("scanServiceErrors: %v", err)
 			}
@@ -257,7 +257,47 @@ func (c *cannedClient) Query(ctx context.Context, query string, args ...any) (sd
 	if err != nil {
 		return nil, err
 	}
-	return c.db.QueryContext(ctx, standIn)
+	rows, err := c.db.QueryContext(ctx, standIn)
+	return withArrays{Rows: rows}, err
+}
+
+// withArrays SQLite 没有数组列：数组的几列由 arrays 依次给（没给的留空），其余照读
+type withArrays struct {
+	sdk.Rows
+	arrays [][]uint64
+}
+
+func (r withArrays) Scan(dest ...any) error {
+	var plain []any
+	n := 0
+	for _, d := range dest {
+		if list, ok := d.(*[]uint64); ok {
+			if n < len(r.arrays) {
+				*list = r.arrays[n]
+			}
+			n++
+			continue
+		}
+		plain = append(plain, d)
+	}
+	return r.Rows.Scan(plain...)
+}
+
+// 每一分钟自己的条数：与按服务的错误数在同一次分组里数，读出来写成那一分钟的起点
+func TestScanServiceErrors_Minutes(t *testing.T) {
+	if !strings.Contains(serviceErrorsQuery, "sumMap([toUInt64(intDiv(toUnixTimestamp64Nano(Timestamp), 60000000000))], [toUInt64(1)])") || strings.Count(serviceErrorsQuery, "SELECT") != 1 {
+		t.Errorf("应在同一条查询里按分钟数：\n%s", serviceErrorsQuery)
+	}
+	rows, err := sqliteDB(t).Query(`SELECT 'checkout', 'shop', 'prod', 42`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	got, err := scanServiceErrors(withArrays{Rows: rows, arrays: [][]uint64{{100, 101}, {40, 2}}}, newScanSkips("test"))
+	want := []log.ServiceErrorCount{{Namespace: "shop", Service: "checkout", Environment: "prod", Count: 42, Minutes: []log.MinuteCount{{Start: 6000, Count: 40}, {Start: 6060, Count: 2}}}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("%+v %v，应为 %+v", got, err, want)
+	}
 }
 
 func (c *cannedClient) QueryRow(ctx context.Context, query string, args ...any) sdk.Row {

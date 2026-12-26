@@ -131,6 +131,42 @@ func (u *usual) slowerInHour(ms float64) float64 {
 	return v
 }
 
+// moreSlow 比 ms 毫秒慢的比平时多出来几个：平时占几成取各小时里偏低的（从低到高四分之一处：几个小时里可能有一半跑着批处理）；一共要多出来多少才够，按平时一整个小时里多出来最多的，
+// 与前几天同一时刻、[since, until] 跨到的那几个小时加起来最多的（每天一次的批处理会跨两个小时）
+func (u *usual) moreSlow(ms float64, since, until time.Time) (count func(reading) float64, need float64) {
+	var shares []float64
+	slow := map[*hourOf]float64{}
+	for _, day := range append(slices.Clone(u.sameTime), u.earlier) {
+		for _, h := range day {
+			if h != nil && enoughRequests(h) {
+				slow[h] = h.slower(ms)
+				shares = append(shares, slow[h]/float64(h.stats.Count))
+			}
+		}
+	}
+	usually := 0.0
+	if len(shares) > 0 {
+		slices.Sort(shares)
+		usually = shares[len(shares)/4]
+	}
+	more := func(h *hourOf) float64 { return max(slow[h]-usually*float64(h.stats.Count), 0) }
+	for h := range slow {
+		need = max(need, more(h))
+	}
+	for _, day := range u.sameTime {
+		sum := 0.0
+		for _, h := range day {
+			at := time.Unix(h.at, 0)
+			at = at.Add(until.Sub(at).Round(24 * time.Hour)) // 挪到今天
+			if _, ok := slow[h]; ok && at.Before(until) && at.Add(time.Hour).After(since) {
+				sum += more(h)
+			}
+		}
+		need = max(need, sum)
+	}
+	return func(r reading) float64 { return r.slower(ms) - usually*r.n }, need
+}
+
 func enoughRequests(h *hourOf) bool { return h.stats.Count >= minHour }
 
 // busiest 平时每秒最多几个请求（按整点小时算）

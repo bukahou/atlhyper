@@ -85,6 +85,10 @@ func (m *TraceQueryRepository) GetTraceDetail(ctx context.Context, traceID strin
 	return nil, nil
 }
 
+func (m *TraceQueryRepository) ListServicesByMinute(ctx context.Context, since time.Duration) ([]apm.APMService, error) {
+	return m.ListServices(ctx, since, "", "")
+}
+
 func (m *TraceQueryRepository) ListServices(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error) {
 	if m.ListServicesFn != nil {
 		return m.ListServicesFn(ctx, since, startTime, endTime)

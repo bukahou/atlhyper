@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
+	"AtlHyper/atlhyper_master_v2/aiops/sustained"
 )
 
 // SubscribeTransitions 订阅事件变化（须在 Start 之前调用）
@@ -59,6 +60,7 @@ func (e *engine) applyTransition(ctx context.Context, transition aiops.IncidentT
 	if transition.Problem == nil {
 		transition.Problem = incident.ProblemOf(risk) // 通知标题写「什么问题」：与事件页的主证据同一个判断
 	}
+	sinceEpisode(&transition)
 	e.describeNow(&transition)
 	e.incidentStore.RecordHappened(ctx, transition)
 	if (transition.Kind == aiops.TransitionCreated || transition.Kind == aiops.TransitionExpectedOverdue) && risk != nil {
@@ -67,6 +69,18 @@ func (e *engine) applyTransition(ctx context.Context, transition aiops.IncidentT
 	e.incidentStore.AfterPendingWrites(ctx, "发出事件变化 "+string(transition.Kind)+" "+transition.IncidentID, func() {
 		e.publishTransition(transition)
 	})
+}
+
+// sinceEpisode 「已经多久」从事件这一段的开始算：持续变差自己记的开始与它差不到几分钟的是同一段，别写成两个数；
+// 比它还早的（中间恢复过）也从这一段算；晚得多的（一起事件里后来又变差的另一种）照自己的
+func sinceEpisode(t *aiops.IncidentTransition) {
+	p := t.Problem
+	if p == nil || p.Usual == nil || p.Usual.Since.IsZero() || t.EpisodeStartedAt.IsZero() || p.Usual.Since.Sub(t.EpisodeStartedAt) > sustained.JoinedWithin {
+		return
+	}
+	problem, usual := *p, *p.Usual
+	usual.Since, problem.Usual = t.EpisodeStartedAt, &usual
+	t.Problem = &problem
 }
 
 // RecordExternalTransition 见 aiops.Engine：与状态机的变化走同一条路（先落库，再发给订阅者）

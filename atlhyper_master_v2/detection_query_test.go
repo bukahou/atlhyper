@@ -48,7 +48,10 @@ func (w *sceneWorld) query(now time.Time) *cluster.OTelSnapshot {
 		recent := a.window.recent(recentSlots)
 		if recent.logErrors > 0 {
 			out.LogsSummary.SeverityCounts["ERROR"] += recent.logErrors
-			out.LogsSummary.ServiceErrors = append(out.LogsSummary.ServiceErrors, logmodel.ServiceErrorCount{Namespace: a.ns, Service: a.name, Environment: "prod", Count: recent.logErrors})
+			out.LogsSummary.ServiceErrors = append(out.LogsSummary.ServiceErrors, logmodel.ServiceErrorCount{Namespace: a.ns, Service: a.name, Environment: "prod", Count: recent.logErrors, Minutes: w.logMinutes(a)})
+			if !w.oldAgent {
+				out.LogsSummary.ServiceErrorsAt = now
+			}
 		}
 		if seen := a.entered.recent(recentSlots); a.host != "" && seen.calls > 0 {
 			failed := 100 * float64(seen.errors) / float64(seen.calls)
@@ -58,6 +61,9 @@ func (w *sceneWorld) query(now time.Time) *cluster.OTelSnapshot {
 		row, ok := a.window.row(a)
 		if !ok {
 			continue
+		}
+		if !w.oldAgent {
+			row.Minutes, out.APMServicesAt = a.window.minutes(w.filled), now
 		}
 		out.APMServices = append(out.APMServices, row)
 		out.APMOperations = append(out.APMOperations, a.operationRows()...)
@@ -76,6 +82,7 @@ func (w *sceneWorld) query(now time.Time) *cluster.OTelSnapshot {
 				PeerHost: name + "." + callee.ns + ".svc.cluster.local", Calls: calls, Errors: failed})
 		}
 	}
+	out.PackMinutes()
 	if w.collectorStopped {
 		return out
 	}

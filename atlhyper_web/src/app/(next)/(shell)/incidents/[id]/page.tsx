@@ -86,7 +86,7 @@ function IncidentBody({ id, x }: { id: string; x: IncidentDetail }) {
   };
   return (
     <main className="content if-page">
-      <IncidentHead x={x} chain={chain.data} chainPending={chain.isPending} now={now} />
+      <IncidentHead x={x} chain={chain.data} now={now} />
       <EvidenceGapsBar detail={x} now={now} />
       <IncidentRootBar detail={x} />
       {kind !== "planned" && <ExpectedBar detail={x} now={now} />}

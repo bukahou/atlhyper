@@ -49,6 +49,8 @@ type IncidentEpisodes struct {
 	LastActiveAt time.Time `json:"lastActiveAt"`
 	// ActiveSeconds 各段出问题的时长相加（不含两段之间已恢复的时间）；还在异常中的那段算到现在。EndUnknown 时为 0（不给数）
 	ActiveSeconds int64 `json:"activeSeconds"`
+	// EndedAt 最后一段坏到哪一刻为止；还没好、不知道何时结束的为 null
+	EndedAt *time.Time `json:"endedAt"`
 	// EndUnknown 因失联关闭（ClosedLost）：关闭时刻不是异常结束的时刻，不知道何时结束，出问题的时长不给数
 	EndUnknown bool `json:"endUnknown"`
 	// Episodes 几段（= 复发次数 + 1）
