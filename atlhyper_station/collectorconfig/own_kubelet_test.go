@@ -126,7 +126,7 @@ func TestRender_AgentKubeletOnly(t *testing.T) {
 	if err := p.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := c.Service.Pipelines["metrics"]; ok || len(c.Service.Pipelines) != 2 {
+	if _, ok := c.Service.Pipelines["metrics"]; ok || len(c.Service.Pipelines) != 3 {
 		t.Errorf("管道 %v", slices.Sorted(maps.Keys(c.Service.Pipelines)))
 	}
 }

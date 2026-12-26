@@ -125,6 +125,8 @@ var (
 	keepKeys   = regexp.MustCompile(`^keep_keys\(attributes, \[([^\]]*)\]\)(?: where attributes\["([^"]+)"\] == "([^"]+)")?$`)
 	setFrom    = regexp.MustCompile(`^set\(attributes\["([^"]+)"\], resource\.attributes\["([^"]+)"\]\) where resource\.attributes\["([^"]+)"\] != nil$`)
 	setWhere   = regexp.MustCompile(`^set\(attributes\["([^"]+)"\], attributes\["([^"]+)"\]\) where attributes\["([^"]+)"\] (==|!=) (nil|"[^"]*")$`)
+	extractTo  = regexp.MustCompile(`^set\(attributes\["([^"]+)"\], ExtractPatterns\(attributes\["([^"]+)"\], ("(?:\\.|[^"\\])*")\)\["([^"]+)"\]\)$`)
+	scales     = regexp.MustCompile(`^scale_metric\([0-9.]+, "[^"]+"\) where name == "[^"]+"$`) // 只改数值
 	onlyFor    = regexp.MustCompile(` where attributes\["([^"]+)"\] != nil$`)
 )
 
@@ -169,6 +171,12 @@ func transformed(t *testing.T, tr transform, p flowPoint) flowPoint {
 				if value, exists := attrs[m[2]]; exists && matches == (m[4] == "==") {
 					attrs[m[1]] = value
 				}
+			} else if m := extractTo.FindStringSubmatch(statement); m != nil {
+				pattern := regexp.MustCompile(ottlString(t, m[3]))
+				if found := pattern.FindStringSubmatch(attrs[m[2]]); found != nil {
+					attrs[m[1]] = found[pattern.SubexpIndex(m[4])]
+				}
+			} else if scales.MatchString(statement) && group.Context == "metric" {
 			} else if m := deleteAttr.FindStringSubmatch(statement); m != nil {
 				delete(attrs, m[1])
 			} else if m := rename.FindStringSubmatch(statement); m != nil && group.Context == "metric" {

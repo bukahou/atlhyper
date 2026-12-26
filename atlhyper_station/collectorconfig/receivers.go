@@ -44,10 +44,12 @@ type prometheusConfig struct {
 type scrapeJob struct {
 	JobName  string `json:"job_name"`
 	Interval string `json:"scrape_interval"`
-	// 怎么抓：不写是 http、不带凭证
-	Scheme        string               `json:"scheme,omitempty"`
-	Authorization *scrapeAuthorization `json:"authorization,omitempty"`
-	TLS           *scrapeTLS           `json:"tls_config,omitempty"`
+	// 怎么抓：不写是 /metrics、http、不带凭证、要对方压缩
+	Path              string               `json:"metrics_path,omitempty"`
+	EnableCompression *bool                `json:"enable_compression,omitempty"`
+	Scheme            string               `json:"scheme,omitempty"`
+	Authorization     *scrapeAuthorization `json:"authorization,omitempty"`
+	TLS               *scrapeTLS           `json:"tls_config,omitempty"`
 	// 抓谁：从 K8s 里发现，或直接写死
 	Discovery []k8sDiscovery `json:"kubernetes_sd_configs,omitempty"`
 	Static    []staticTarget `json:"static_configs,omitempty"`

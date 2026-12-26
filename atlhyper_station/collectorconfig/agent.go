@@ -27,7 +27,7 @@ func (p AgentParams) layout() config {
 	}
 	if p.Kubelet.Address != "" {
 		addOwnKubelet(&c, p)
-		scrapes += scrapesWithin(p.Buffer, kubeletUsageInterval) + scrapesWithin(p.Buffer, kubeletVolumesInterval)
+		scrapes += kubeletScrapes(p.Buffer)
 	}
 	if scrapes > 0 {
 		c.Exporters[exporterStation] = sendToStation(p.StationURL, scrapes)

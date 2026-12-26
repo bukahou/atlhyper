@@ -2,11 +2,13 @@ package collectorconfig
 
 import (
 	"strings"
+	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
 )
 
-// 每台机器上的采集器抓本机的 kubelet，推给 Station。抓什么、留什么与 Station 自己去抓时是同一份（kubeletStats、kubeletVolumesJob）。
+// 每台机器上的采集器抓本机的 kubelet，推给 Station。抓什么、留什么与 Station 自己去抓时是同一份（kubeletStats、kubeletVolumesJob），
+// 另外多一样容器被限流的（kubeletThrottlingJob）。
 //
 // 用采集器自己的账号，只要 nodes/stats 与 nodes/metrics 的读权限；连的是这台机器自己的地址。
 // ⛔ 不用 auth_type: kubeConfig：那是经 API Server 转，要 nodes/proxy，等于能进任何 Pod。
@@ -17,13 +19,22 @@ const (
 	sourceKubelet   = "kubelet"
 )
 
+// kubeletScrapes 这么长的时间里一共抓几次
+func kubeletScrapes(d time.Duration) (total int) {
+	for _, interval := range []time.Duration{kubeletUsageInterval, kubeletVolumesInterval, kubeletThrottlingInterval} {
+		total += scrapesWithin(d, interval)
+	}
+	return total
+}
+
 func addOwnKubelet(c *config, p AgentParams) {
 	c.Receivers[receiverOwnKubelet] = kubeletStats(literal(p.Kubelet.Address))
 	c.Processors[processorKubelet] = keepKubeletUsage()
 
-	volumes := kubeletVolumesJob()
-	volumes.Static = []staticTarget{{Targets: []string{literal(p.Kubelet.Address)}}}
-	c.Receivers[receiverKubeletVolumes] = scrape(volumes)
+	own := []staticTarget{{Targets: []string{literal(p.Kubelet.Address)}}}
+	volumes, throttling := kubeletVolumesJob(), kubeletThrottlingJob()
+	volumes.Static, throttling.Static = own, own
+	c.Receivers[receiverKubeletVolumes], c.Receivers[receiverKubeletThrottling] = scrape(volumes), scrape(throttling)
 
 	// 机器名：Station 去抓时由发现到的节点给
 	c.Processors[processorFromKubelet] = resourceProcessor{Attributes: []attributeAction{
@@ -39,6 +50,7 @@ func addOwnKubelet(c *config, p AgentParams) {
 	}
 	c.Service.Pipelines["metrics/kubeletstats"] = pushed(receiverOwnKubelet, processorKubelet)
 	c.Service.Pipelines["metrics/kubelet_volumes"] = pushed(receiverKubeletVolumes, addVolumeProcessors(c)...)
+	c.Service.Pipelines["metrics/kubelet_throttling"] = pushed(receiverKubeletThrottling, addThrottlingProcessors(c)...)
 }
 
 // keepKubeletAsIs Station 收到 kubelet 的用量时，只留它自己带来的那几个资源属性。
