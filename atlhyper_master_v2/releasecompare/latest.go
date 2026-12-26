@@ -26,26 +26,17 @@ func (c *Comparer) LatestRelease(ctx context.Context, clusterID, namespace, name
 		return nil, fmt.Errorf("发布时刻 %q: %w", it.At, err)
 	}
 	out := &model.LatestRelease{ServiceRelease: model.ServiceRelease{At: it.At, Change: it, Compare: c.judge(ctx, snap, clusterID, namespace, name, it, at, c.d.Now().UTC())}}
-	out.Now = nowVersus(out.Compare.Verdict, snap, namespace, name)
+	out.Now = nowOf(out.Compare.Verdict, snap, namespace, name)
 	return out, nil
 }
 
-// nowVersus 判成变坏的那几项，现在（快照那一段的统计）还高不高过当时的上沿；现在的请求数不满样本门槛时说不出
-func nowVersus(v *model.ReleaseVerdict, snap *cluster.ClusterSnapshot, namespace, name string) string {
-	if v == nil || v.Status != model.ReleaseVerdictWorse || snap.OTel == nil {
+// nowOf 现在怎么样；现在的请求太少说不出时为空串
+func nowOf(v *model.ReleaseVerdict, snap *cluster.ClusterSnapshot, namespace, name string) string {
+	if snap.OTel == nil {
 		return ""
 	}
-	var now model.ReleaseWindow
-	fillWindow(&now, snap.OTel.APMServices, namespace, name)
-	if now.Requests < int64(VerdictMinRequests) {
-		return ""
+	if st := nowVersus(v, snap, model.CheckedService{Namespace: namespace, Name: name}); st != model.ReleaseUnclear {
+		return st
 	}
-	for _, judged := range v.Metrics {
-		for _, m := range verdictMetrics {
-			if judged.Worse && m.name == judged.Metric && m.after(&now) > judged.High {
-				return model.ReleaseStillWorse
-			}
-		}
-	}
-	return model.ReleaseRecovered
+	return ""
 }

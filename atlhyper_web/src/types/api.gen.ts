@@ -4049,6 +4049,43 @@ export interface components {
             /** @description 几个组件时最晚的在前 */
             items: components["schemas"]["ChangeItem"][];
             release?: components["schemas"]["ChangeRelease"];
+            /** @description 发布之后有没有变差（几个组件合起来说）；别的种类、以前没算过的发布、背后没有看得到请求的服务时不给 */
+            after?: components["schemas"]["ReleaseAfter"];
+        };
+        /**
+         * @description 一次发布之后怎么样。每次发布后台算一次、跟着那条发布存着，各处读的是同一份：满 15 分钟先看一次，满 30 分钟（或同一个对象又发了一版）定下来。
+         *     watching 刚发布，还没到看得出的时候；fine_so_far 头 15 分钟没有变差，还没定；fine 之后没有变差；
+         *     still_worse 变差了，现在还没好；recovered 变差过，已经好了；unclear 变差过，现在的请求太少、看不出好了没有；replaced_worse 变差过，没等好又发了一版；
+         *     replaced 还没到看得出的时候又发了一版；few_samples 之后的请求太少；no_requests 之后一个请求也没有；no_baseline 发布那时还不知道它平时的样子；unread 前后的数没查到
+         * @enum {string}
+         */
+        ReleaseAfterState: "watching" | "fine_so_far" | "fine" | "still_worse" | "recovered" | "unclear" | "replaced_worse" | "replaced" | "few_samples" | "no_requests" | "no_baseline" | "unread";
+        /** @description 一条发布（或合成一行的几个组件）之后有没有变差 */
+        ReleaseAfter: {
+            /**
+             * @description 有变差了、现在还没好的为 warn（只看最近 24 小时的发布）；没有变差为 ok；其余 unknown
+             * @enum {string}
+             */
+            tone: "ok" | "warn" | "unknown";
+            /** @description 背后看得到请求的服务有几个 */
+            services: number;
+            /** @description 要写出来的几句，最要紧的在前；有变差过的时不列其余没有变差的 */
+            parts: {
+                state: components["schemas"]["ReleaseAfterState"];
+                /**
+                 * @description 变差过的是哪一样（错误变多 / 变慢）；没有变差为空串
+                 * @enum {string}
+                 */
+                kind: "" | "errors" | "slower";
+                /** @description 几个服务是这种情形 */
+                count: number;
+                /** @description 点名的几个服务（变差过的才点名，最多 3 个） */
+                names: string[];
+                /** @description 没点到名的还有几个 */
+                more: number;
+                /** @description watching 发布到现在几分钟；fine_so_far 看过的是头几分钟；replaced 几分钟后又发了一版；其余为 0 */
+                minutes: number;
+            }[];
         };
         /** @description 几个组件合成一行时才有：同一个应用的几个组件 10 分钟内换到同一个版本 */
         ChangeRelease: {
@@ -4073,6 +4110,8 @@ export interface components {
             detail: components["schemas"]["ChangeDetail"];
             /** @description 只在 rollout：换了镜像时的前后两版；没换镜像、只换了镜像仓库时不给 */
             version?: components["schemas"]["ChangeVersion"];
+            /** @description 只在 rollout：这一条之后有没有变差；以前没算过的、背后没有看得到请求的服务时不给 */
+            after?: components["schemas"]["ReleaseAfter"];
             /** @description 操作人（经 AtlHyper 下发的人、Argo 手动同步时 Argo 记下的发起人；设置的修改要 audit.read）；认不出、或调用方无权看时为空串 */
             actor: string;
             /**

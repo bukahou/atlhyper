@@ -310,6 +310,7 @@ type QueryServiceDeps struct {
 	ActionPlanRepo   database.ActionPlanRepository         // 可选（变更时间线里的方案执行 / 已改回），nil = 不列
 	Evidence         EvidenceSources                       // 可选（故障链证据：探测、接口与语句统计、日志、剖析、容量），没接的那类环只有快照里的几节
 	AIToolView       toolbase.ViewPolicy                   // 调查步骤读回的规则（内容档的保留期），与 AI 对话同一份
+	Now              func() time.Time                      // 可选：「刚发布几分钟」按它算，nil = time.Now
 }
 
 // NewQueryService 创建 QueryService：按依赖构造各功能域小服务并组合
@@ -331,6 +332,9 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	q.ChangeQuery.plans = deps.ActionPlanRepo
+	if deps.Now != nil {
+		q.ChangeQuery.clock = deps.Now
+	}
 	q.ChangeQuery.watch, q.AIOpsQuery.watch = deps.WatchStart, deps.WatchStart
 	if deps.AdminRepos.Audit != nil {
 		q.ChangeQuery.audit = deps.AdminRepos.Audit

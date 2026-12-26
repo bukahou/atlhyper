@@ -166,14 +166,14 @@ func (c *Comparer) window(ctx context.Context, clusterID, namespace, name string
 	if err != nil {
 		return nil, err
 	}
-	fillWindow(w, services, namespace, name)
+	fillWindow(w, services, serviceresolve.TracedIdentity{Namespace: namespace, Name: name})
 	return w, nil
 }
 
-// fillWindow 把这个服务的统计写进 w；没有它的请求时不动
-func fillWindow(w *model.ReleaseWindow, services []apm.APMService, namespace, name string) {
+// fillWindow 把这个服务的统计写进 w；没有它的请求时不动。认不准环境（为空串）而有几行时取请求最多的那一行
+func fillWindow(w *model.ReleaseWindow, services []apm.APMService, id serviceresolve.TracedIdentity) {
 	for _, s := range services {
-		if s.Name == name && s.Namespace == namespace && s.SpanCount > 0 {
+		if s.Name == id.Name && s.Namespace == id.Namespace && (id.Env == "" || s.Environment == id.Env) && s.SpanCount > w.Requests {
 			w.Requests = s.SpanCount
 			w.ErrorPct = round2((1 - s.SuccessRate) * 100)
 			w.P95Ms = round2(s.P95Ms)

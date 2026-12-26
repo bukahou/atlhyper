@@ -37,8 +37,11 @@ func TestRecorder_RolloutRecordsUsualAtRelease(t *testing.T) {
 	if repo.events[0].Kind != KindRollout || !strings.Contains(repo.events[0].Detail, want) {
 		t.Errorf("发布的详情里应记下当时的平时范围：%s", repo.events[0].Detail)
 	}
-	if strings.Contains(repo.events[1].Detail, "usualAtRelease") {
-		t.Errorf("扩缩容不记：%s", repo.events[1].Detail)
+	if strings.Contains(repo.events[1].Detail, "usualAtRelease") || repo.events[1].ReleaseCheck != "" {
+		t.Errorf("扩缩容不记、也不等着看有没有变差：%s %q", repo.events[1].Detail, repo.events[1].ReleaseCheck)
+	}
+	if repo.events[0].ReleaseCheck != model.ReleaseCheckPending {
+		t.Errorf("发布标上等着看有没有变差：%q", repo.events[0].ReleaseCheck)
 	}
 	if len(b.calls) != 1 || b.calls[0] != "c1 shop/deployment/checkout" {
 		t.Errorf("只为发布取一次：%v", b.calls)
@@ -55,7 +58,7 @@ func TestOnSnapshot_BackfilledRolloutRecordsUsualAtRelease(t *testing.T) {
 	r := NewChangeRecorder(&fakeSource{snap: snap}, repo).WithReleaseBaselines(b)
 	r.now = func() time.Time { return now }
 	r.OnSnapshot("c1")
-	if len(repo.events) != 1 || !strings.Contains(repo.events[0].Detail, `"usualAtRelease":{"checkout"`) {
+	if len(repo.events) != 1 || repo.events[0].ReleaseCheck != model.ReleaseCheckPending || !strings.Contains(repo.events[0].Detail, `"usualAtRelease":{"checkout"`) {
 		t.Errorf("补记的发布也记下平时的范围：%+v", repo.events)
 	}
 }

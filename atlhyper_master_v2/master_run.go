@@ -57,6 +57,8 @@ func (m *Master) Run(ctx context.Context) error {
 	m.errorGroups.Start()
 	// 按小时的统计：读回存着的，等一会儿再在后台接着备
 	m.hourStats.Start(ctx)
+	// 每次发布之后有没有变差：每分钟看一遍，结果写回那条发布
+	m.releaseWatch.Start(ctx)
 
 	// 只增不减的数据按保留期定期清理（随 ctx 结束）
 	go runRetention(ctx, m.retentionJobs)
@@ -145,6 +147,7 @@ func (m *Master) Stop() error {
 	m.capacity.Stop()
 	m.errorGroups.Stop()
 	m.hourStats.Stop()
+	m.releaseWatch.Stop()
 	if m.aiopsEngine != nil {
 		if err := m.aiopsEngine.Stop(); err != nil {
 			log.Error("停止 AIOps 引擎失败", "err", err)
