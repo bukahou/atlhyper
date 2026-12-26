@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -143,20 +144,24 @@ func TestOneCause(t *testing.T) {
 	local := time.Local
 	time.Local = time.UTC
 	defer func() { time.Local = local }()
-	for _, c := range slices.Concat(sameMinuteCases, entryCases, dependencyCases) {
-		t.Run(c.name, func(t *testing.T) {
-			var s oneCauseSeen
-			out := playDetection(t, detectionScenario{name: "一个原因：" + c.name, group: groupTogether, usual: shortUsual, world: c.world, play: func(p *detectionPlay) {
-				c.play(p)
-				s = p.seen()
-				if c.check != nil {
-					c.check(t, p, s)
-				}
-			}})
-			t.Log("\n" + s.describe(out.broke))
-			c.judge(t, s, out)
-		})
-	}
+	defer debug.SetGCPercent(debug.SetGCPercent(400)) // 每一轮都在编解码快照，垃圾多、活的少
+	t.Run("例子", func(t *testing.T) {                  // 并着放；外面这一层等全部放完，才把时区换回去
+		for _, c := range slices.Concat(sameMinuteCases, entryCases, dependencyCases) {
+			t.Run(c.name, func(t *testing.T) {
+				t.Parallel()
+				var s oneCauseSeen
+				out := playDetection(t, detectionScenario{name: "一个原因：" + c.name, group: groupTogether, usual: shortUsual, world: c.world, play: func(p *detectionPlay) {
+					c.play(p)
+					s = p.seen()
+					if c.check != nil {
+						c.check(t, p, s)
+					}
+				}})
+				t.Log("\n" + s.describe(out.broke))
+				c.judge(t, s, out)
+			})
+		}
+	})
 }
 
 func (c oneCauseCase) judge(t *testing.T, s oneCauseSeen, out detectionOutcome) {
