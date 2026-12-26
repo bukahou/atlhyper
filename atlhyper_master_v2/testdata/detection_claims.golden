@@ -1,4 +1,4 @@
-平台说得对不对的例子：35 个，其中 16 个现在说得不对（判定写着哪里不对）。真相写在例子里，不照结果改。
+平台说得对不对的例子：35 个，其中 15 个现在说得不对（判定写着哪里不对）。真相写在例子里，不照结果改。
 重写：go test ./atlhyper_master_v2 -run TestClaims -update-detection
 
 两分钟里三件不相干的：一个内存超限、一个拉不到镜像、一个开始报错
@@ -12,13 +12,11 @@
     45分50秒 [east] 好了 · Deployment pay/billing · 一共坏了 30 分钟（容器反复被终止），一起坏的另外 1 个也好了
 
 两分钟里三件不相干的：都是没就绪，两个是老毛病
-  判定：合错：billing 与 contacts 是两件事，合成了一件
-  列表 1 行，通知 4 条，自动深入调查 2 起
+  判定：合错：billing 与 cart 是两件事，合成了一件；合错：billing 与 contacts 是两件事，合成了一件；合错：contacts 与 cart 是两件事，合成了一件
+  列表 0 行，通知 3 条，自动深入调查 1 起
     30秒 [east] 高 · Deployment pay/billing · 又出现了：容器未就绪，唯一的副本断了，现在接不了请求
-    5分30秒 [east] 严重 · 3 个对象同一分钟一起坏了 · 多半是同一个原因，源头还不知道：Deployment crm/contacts、Deployment pay/billing、cart.example.com
-    10分30秒 [east] 高 · Deployment shop/cart · 容器没就绪，唯一的副本断了，现在接不了请求
-    35分50秒 好了 · Deployment shop/cart · 一共坏了 23 分钟（容器没就绪），一起坏的另外 2 个也好了
-    35分50秒 好了 · 3 个对象同一分钟一起坏了 · 全都好了，一共坏了 25 分钟
+    5分30秒 [east] 严重 · 4 个对象同一分钟一起坏了 · 多半是同一个原因，源头还不知道：Deployment crm/contacts、Deployment pay/billing、Deployment shop/cart、cart.example.com
+    36分15秒 [east] 好了 · 4 个对象同一分钟一起坏了 · 全都好了，一共坏了 25 分钟，一起坏的另外 1 个也好了
 
 两个服务的数据库慢了，同一分钟另外两个各自坏了
   判定：合错：cart 与 catalog 是两件事，合成了一件；合错：cart 与 gallery 是两件事，合成了一件；合错：catalog 与 gallery 是两件事，合成了一件
@@ -44,12 +42,10 @@
     45分55秒 [east] 好了 · Deployment shop/catalog · 一共坏了 24 分钟（容器反复被终止），一起坏的另外 4 个也好了
 
 三处一起断，第三处是入口先发现的
-  判定：漏合：同一个原因的列成 2 件（billing、contacts ／ gallery）
-  列表 2 行，通知 3 条，自动深入调查 2 起
+  判定：对
+  列表 1 行，通知 2 条，自动深入调查 1 起
     3分15秒 [east] 严重 · 3 个对象同一分钟一起坏了 · 多半是同一个原因，源头还不知道：Deployment crm/contacts、Deployment pay/billing、gallery.example.com
-    9分 [east] 高 · Deployment media/gallery · 容器没就绪，唯一的副本断了，现在接不了请求
-    40分50秒 好了 · Deployment media/gallery · 一共坏了 28 分钟（容器没就绪），一起坏的另外 2 个也好了
-    40分50秒 好了 · 3 个对象同一分钟一起坏了 · 全都好了，一共坏了 29 分钟
+    41分15秒 [east] 好了 · 4 个对象同一分钟一起坏了 · 全都好了，一共坏了 29 分钟，一起坏的另外 1 个也好了
 
 四处一起断，两两互相调用
   判定：漏合：同一个原因的列成 4 件（billing ／ cart ／ contacts ／ gallery）

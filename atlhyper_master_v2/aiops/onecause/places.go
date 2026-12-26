@@ -116,14 +116,14 @@ func (p *place) running(id string) bool {
 }
 
 // stillWhole 这一处就是合成过的「同一分钟一起坏的」一件，代表与够数的几个还都坏着：后来才看出来的可以接着收。
-// 只剩一两个没好、或隔了很久只有一个又坏的，不算
+// 只剩一两个没好、或隔了很久只有一个又坏的，不算。先由入口合进来、后来改归到自己的工作负载下面的那一处照样数
 func (p *place) stillWhole() bool {
 	id, _ := p.group(model.CoGroupKindTogether)
 	if id == "" || !p.running(id) {
 		return false
 	}
 	objects := map[string]bool{}
-	for _, inc := range p.tops {
+	for _, inc := range p.all {
 		if inc.Group == id && inc.StartedAt.Sub(p.from) <= 2*SameMinute {
 			objects[inc.Object] = true
 		}
