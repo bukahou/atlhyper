@@ -90,6 +90,13 @@ test.describe("容量", () => {
   });
 });
 
+test("申请的和实际用的：因为经常被限流才建议调高 CPU 上限的，写明被限了多少", async ({ page: p, app, t }) => {
+  const r = t.ui.capacity.rightsizing;
+  await app.open(paths.capacity());
+  const row = p.getByRole("row", { name: /pricing/ });
+  await expect(row).toContainText(fill(r.advice.raise_limit_throttled, { resource: r.resources.cpu, pct: 38.5, container: "api", to: fill(r.cores, { n: 0.75 }) }));
+});
+
 test("申请的和实际用的：带 sidecar 的在建议下面写它的申请与用量，没有 sidecar 的不写", async ({ page: p, app, t }) => {
   const r = t.ui.capacity.rightsizing;
   await app.open(paths.capacity());

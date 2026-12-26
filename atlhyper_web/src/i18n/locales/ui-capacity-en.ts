@@ -92,6 +92,7 @@ export const capacityEn: typeof capacityZh = {
     verdicts: { tight: "Too little", under: "A bit low", over: "Too much", fine: "Fits", no_request: "No request", no_data: "Too little data" },
     advice: {
       raise_limit: "{resource} is up against its limit. Raise the limit of {container} to {to}",
+      raise_limit_throttled: "{resource} is often throttled: in {pct}% of the time slices of the last day it used up the limit and had to wait. Raise the limit of {container} to {to}",
       raise_request: "{resource} request is on the low side, so it gets squeezed when the node is busy. Raise the request of {container} to {to}",
       lower_request: "{resource} request is too high. Lower the request of {container} to {to}, which frees {saves} across {pods} {pods|Pod|Pods}",
     },
@@ -133,6 +134,6 @@ export const capacityEn: typeof capacityZh = {
     aside: "They run after approval, are watched for a while, and are reverted if they don’t meet the criteria",
     none: "None yet.",
   },
-  note: "How these numbers are calculated: “Now” is a live reading (for nodes, the same as on the node page). “Used” is the P95 of each container over the last {usage} days (the highest of its Pods). “Runs out in” extends a straight line through the daily maximums (up to the last {history} days; {days} days at most are available now), and the shaded area is the 80% likely range. Nothing is predicted from fewer than {min} days. A change of {jumpPct} points or more within a day, at least {jumpFactor} times the typical daily change, counts as a one-off jump (such as moving data) and not as growth; right after a jump there is no estimate until new data comes in. For over-requested workloads only the request is lowered, never the limit. Suggestions only create plans; nothing changes without your approval.",
+  note: "How these numbers are calculated: “Now” is a live reading (for nodes, the same as on the node page). “Used” is the P95 of each container over the last {usage} days (the highest of its Pods). “Runs out in” extends a straight line through the daily maximums (up to the last {history} days; {days} days at most are available now), and the shaded area is the 80% likely range. Nothing is predicted from fewer than {min} days. A change of {jumpPct} points or more within a day, at least {jumpFactor} times the typical daily change, counts as a one-off jump (such as moving data) and not as growth; right after a jump there is no estimate until new data comes in. A CPU limit counts as too low, whatever the average use, when the container was throttled in at least {throttledPct}% of the time slices of the last day and for {throttledMinutes} minutes in total. For over-requested workloads only the request is lowered, never the limit. Suggestions only create plans; nothing changes without your approval.",
   computedAt: "Calculated {time}",
 };

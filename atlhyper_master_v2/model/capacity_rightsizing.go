@@ -9,7 +9,7 @@ import (
 
 // 申请的和实际用的：一项资源的判断
 const (
-	RightsizeTight     = "tight"      // 实际 P95 顶着上限
+	RightsizeTight     = "tight"      // 实际 P95 顶着上限，或 CPU 经常被限流
 	RightsizeUnder     = "under"      // 实际 P95 超过申请
 	RightsizeOver      = "over"       // 实际 P95 不到申请的 OverRatio
 	RightsizeFine      = "fine"       // 合适
@@ -19,7 +19,7 @@ const (
 
 // 建议的代码
 const (
-	SuggestRaiseLimit   = "raise_limit"   // 上限调高（顶着上限在用）
+	SuggestRaiseLimit   = "raise_limit"   // 上限调高（顶着上限在用，或 CPU 经常被限流）
 	SuggestRaiseRequest = "raise_request" // 申请调高（实际比申请多）
 	SuggestLowerRequest = "lower_request" // 申请调低（实际不到一半）；只降申请，不降上限
 )
@@ -88,6 +88,9 @@ type ResourceUse struct {
 	P95     *float64 `json:"p95"`
 	Max     *float64 `json:"max"`
 	Verdict string   `json:"verdict"`
+	// ThrottledPct 只有 CPU 有：最近一天里被限流的时间段占百分之几，几个 Pod 取最厉害的。
+	// 不经常被限（见 CapacityParams.ThrottledPct、ThrottledMinutes）、没设上限、没采到时为 null
+	ThrottledPct *float64 `json:"throttledPct"`
 }
 
 // RightsizingContainer 一个容器的 CPU 与内存
@@ -108,6 +111,8 @@ type RightsizingSuggestion struct {
 	To        float64  `json:"to"`
 	// Savings 申请调低时所有 Pod 合计省下多少（CPU 是核，内存是字节）；其余为 0
 	Savings float64 `json:"savings"`
+	// ThrottledPct 因为经常被限流才建议调高上限的：最近一天里被限的时间段占百分之几；别的理由为 null
+	ThrottledPct *float64 `json:"throttledPct"`
 }
 
 // RightsizingItem 一个工作负载

@@ -45,6 +45,12 @@ type CapacityParams struct {
 	// 且是平常每天变化（中位数）的 JumpFactor 倍以上。跳变不算进涨速；连着两天往同一个方向大涨大降算持续的涨跌，不算跳变
 	JumpMinPct float64 `json:"jumpMinPct"`
 	JumpFactor float64 `json:"jumpFactor"`
+	// ThrottledPct / ThrottledMinutes 最近一天里 CPU 被限流的时间段占到 ThrottledPct %、合起来有 ThrottledMinutes 分钟：上限偏低。
+	// 实际用量是 30 秒一次的平均，几百毫秒的尖峰看不出来，要靠这一项。只在启动那几分钟被限的够不到 ThrottledMinutes，不算
+	ThrottledPct     float64 `json:"throttledPct"`
+	ThrottledMinutes float64 `json:"throttledMinutes"`
+	// ThrottledLimitFactor 因为被限流建议的上限 = 现在的上限 × 它（被压住的那部分量不出来，先加一半再看）
+	ThrottledLimitFactor float64 `json:"throttledLimitFactor"`
 }
 
 // DefaultCapacityParams 设计文档的取值；实际用量的窗口受 ClickHouse 保留期（7 天）限制
@@ -55,6 +61,7 @@ func DefaultCapacityParams() CapacityParams {
 		OverRatio: 0.5, TightRatio: 0.95, SuggestFactor: 1.3, LimitFactor: 1.2,
 		MemStepBytes: 64 << 20, CPUStepCores: 0.05,
 		JumpMinPct: 5, JumpFactor: 5,
+		ThrottledPct: ThrottlingHighPct, ThrottledMinutes: 10, ThrottledLimitFactor: 1.5,
 	}
 }
 

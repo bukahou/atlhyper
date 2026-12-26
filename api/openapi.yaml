@@ -16946,7 +16946,7 @@ components:
       type: object
       additionalProperties: false
       description: 容量的参数（后端定，页面上的说明按它写）
-      required: [historyDays, minDays, horizonDays, warnDays, critDays, alertPct, diskFullPct, usageWindowDays, minUsageHours, overRatio, tightRatio, suggestFactor, limitFactor, memStepBytes, cpuStepCores, jumpMinPct, jumpFactor]
+      required: [historyDays, minDays, horizonDays, warnDays, critDays, alertPct, diskFullPct, usageWindowDays, minUsageHours, overRatio, tightRatio, suggestFactor, limitFactor, memStepBytes, cpuStepCores, jumpMinPct, jumpFactor, throttledPct, throttledMinutes, throttledLimitFactor]
       properties:
         historyDays:
           type: integer
@@ -16986,6 +16986,14 @@ components:
         jumpFactor:
           type: number
           description: 且是平常每天变化（中位数）的这么多倍以上；连着两天往同一个方向大涨大降算持续的涨跌，不算跳变
+        throttledPct:
+          type: number
+          description: 最近一天里 CPU 被限流的时间段占到这么多（%），且合起来有 throttledMinutes 分钟：上限偏低
+        throttledMinutes:
+          type: number
+        throttledLimitFactor:
+          type: number
+          description: 因为被限流建议的上限 = 现在的上限 × 它
     CapacitySubject:
       type: object
       additionalProperties: false
@@ -17230,7 +17238,7 @@ components:
       type: object
       additionalProperties: false
       description: 一项资源（CPU 单位是核，内存是字节；没有为 null）
-      required: [request, limit, p95, max, verdict]
+      required: [request, limit, p95, max, verdict, throttledPct]
       properties:
         request:
           type: number
@@ -17247,6 +17255,10 @@ components:
         verdict:
           type: string
           enum: [tight, under, over, fine, no_request, no_data]
+        throttledPct:
+          type: number
+          nullable: true
+          description: 只有 CPU 有：最近一天里被限流的时间段占百分之几，几个 Pod 取最厉害的；不经常被限、没设上限、没采到时为 null
     RightsizingContainer:
       type: object
       additionalProperties: false
@@ -17264,7 +17276,7 @@ components:
     RightsizingSuggestion:
       type: object
       additionalProperties: false
-      required: [code, container, resource, from, to, savings]
+      required: [code, container, resource, from, to, savings, throttledPct]
       properties:
         code:
           type: string
@@ -17282,6 +17294,10 @@ components:
         savings:
           type: number
           description: 申请调低时所有 Pod 合计省下多少；其余为 0
+        throttledPct:
+          type: number
+          nullable: true
+          description: 因为经常被限流才建议调高上限的：最近一天里被限的时间段占百分之几；别的理由为 null
     RightsizingItem:
       type: object
       additionalProperties: false

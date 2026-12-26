@@ -95,6 +95,7 @@ export const capacityZh = {
     verdicts: { tight: "不够", under: "偏少", over: "多了", fine: "合适", no_request: "没写申请", no_data: "数据不够" } as Record<string, string>,
     advice: {
       raise_limit: "{resource}顶着上限在用。把 {container} 的上限调到 {to}",
+      raise_limit_throttled: "{resource}经常被限流：最近一天有 {pct}% 的时间段用完了上限、停下来等。把 {container} 的上限调到 {to}",
       raise_request: "{resource}申请得偏少，节点忙的时候会被挤。{container} 的申请调到 {to}",
       lower_request: "{resource}申请多了。{container} 的申请降到 {to}，{pods} 个 Pod 共省 {saves}",
     },
@@ -137,6 +138,6 @@ export const capacityZh = {
     aside: "批准后执行，盯一段时间；没达标会改回去",
     none: "还没有。",
   },
-  note: "这些数怎么算的：「现在」是实时读数（节点的与节点页同一个）。「实际用的」取每个容器最近 {usage} 天的 P95（几个 Pod 取最大的）。「多久用完」用每天的最大值（最多看最近 {history} 天，现在最长有 {days} 天）做直线拟合往后推，阴影是 80% 可能的范围；数据不到 {min} 天的不预测。一天之内涨或降 {jumpPct} 个百分点以上、且是平常每天变化 {jumpFactor} 倍以上的算一次性的跳变（如搬运数据），不算进涨速；刚跳上去、之后还没有数据时先不估。申请多了只降申请、不降上限。建议只给方案，动手要你批准。",
+  note: "这些数怎么算的：「现在」是实时读数（节点的与节点页同一个）。「实际用的」取每个容器最近 {usage} 天的 P95（几个 Pod 取最大的）。「多久用完」用每天的最大值（最多看最近 {history} 天，现在最长有 {days} 天）做直线拟合往后推，阴影是 80% 可能的范围；数据不到 {min} 天的不预测。一天之内涨或降 {jumpPct} 个百分点以上、且是平常每天变化 {jumpFactor} 倍以上的算一次性的跳变（如搬运数据），不算进涨速；刚跳上去、之后还没有数据时先不估。最近一天里 {throttledPct}% 以上的时间段被限流、合起来有 {throttledMinutes} 分钟的，不管平均用了多少都算 CPU 上限不够。申请多了只降申请、不降上限。建议只给方案，动手要你批准。",
   computedAt: "上次算：{time}",
 };

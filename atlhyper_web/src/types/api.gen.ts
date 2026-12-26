@@ -8077,6 +8077,11 @@ export interface components {
             jumpMinPct: number;
             /** @description 且是平常每天变化（中位数）的这么多倍以上；连着两天往同一个方向大涨大降算持续的涨跌，不算跳变 */
             jumpFactor: number;
+            /** @description 最近一天里 CPU 被限流的时间段占到这么多（%），且合起来有 throttledMinutes 分钟：上限偏低 */
+            throttledPct: number;
+            throttledMinutes: number;
+            /** @description 因为被限流建议的上限 = 现在的上限 × 它 */
+            throttledLimitFactor: number;
         };
         CapacitySubject: {
             namespace: string;
@@ -8213,6 +8218,8 @@ export interface components {
             max: number | null;
             /** @enum {string} */
             verdict: "tight" | "under" | "over" | "fine" | "no_request" | "no_data";
+            /** @description 只有 CPU 有：最近一天里被限流的时间段占百分之几，几个 Pod 取最厉害的；不经常被限、没设上限、没采到时为 null */
+            throttledPct: number | null;
         };
         RightsizingContainer: {
             name: string;
@@ -8231,6 +8238,8 @@ export interface components {
             to: number;
             /** @description 申请调低时所有 Pod 合计省下多少；其余为 0 */
             savings: number;
+            /** @description 因为经常被限流才建议调高上限的：最近一天里被限的时间段占百分之几；别的理由为 null */
+            throttledPct: number | null;
         };
         RightsizingItem: {
             workload: components["schemas"]["CapacityWorkload"];
