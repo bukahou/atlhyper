@@ -209,7 +209,7 @@ var chinese = Copy{
 			ProbeFailures: "连续失败次数", ProbeError: "最近一次失败", CertDaysLeft: "证书还剩天数", CertNotAfter: "证书到期时间",
 			GroupTargets: "同时出问题的对象", StartedAt: "开始时间", Impact: "影响范围", ImpactOutcome: "影响对象",
 			Note: "留言", Plan: "方案", PlanTarget: "对象", At: "时间",
-			PlanDoes: "要改什么", PlanFor: "为了哪件事", PlanUntil: "多久作废",
+			PlanDoes: "要改什么", PlanWhere: "去哪改", PlanFor: "为了哪件事", PlanUntil: "多久作废",
 		},
 		Omitted:   "另有 {n} 条未列出",
 		LinkLabel: "事件详情",
@@ -245,7 +245,7 @@ var chinese = Copy{
 	},
 	Notice: NoticeCopy{
 		Kinds: map[string]string{
-			"owner_claimed": "认领", "owner_handed_off": "转交", "owner_released": "放手", "plan_auto_executed": "自己执行方案", "plan_waiting": "方案等你批准",
+			"owner_claimed": "认领", "owner_handed_off": "转交", "owner_released": "放手", "plan_auto_executed": "自己执行方案", "plan_waiting": "方案等你处理",
 			"plan_succeeded": "方案达标", "plan_failed": "方案失败", "plan_rolled_back": "方案已改回", "plan_rollback_failed": "方案改回失败",
 			"plan_rollback_not_recovered": "改回后还没恢复", "plan_rollback_unjudged": "改回后没法判断恢复没有",
 		},

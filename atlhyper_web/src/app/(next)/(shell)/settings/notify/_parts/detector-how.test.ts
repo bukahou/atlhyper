@@ -105,9 +105,10 @@ describe("detectorHow", () => {
     expect(detectorHow(d, uiZh.notify)).toContain("数据连着来满 5 分钟才算恢复");
   });
 
-  it("方案等你批准：没有参数，写明什么时候说、哪一档才会有", () => {
+  it("方案等你处理：没有参数，写明什么时候说、哪一档才会有", () => {
     const d: Detector = { key: "plan_waiting", enabled: true, opens: "alert", params: {} };
     expect(detectorHow(d, uiZh.notify)).toContain("要人批准才能动手");
+    expect(detectorHow(d, uiZh.notify)).toContain("要去别处改的写明改哪里");
     expect(detectorHow(d, uiZh.notify)).toContain("「批准后动手」以上才会有方案");
   });
 

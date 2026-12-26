@@ -100,6 +100,6 @@ export const askEn: typeof askZh = {
     refReady: "{n} / {of}",
     youCan: "You can also",
     plansUnread: "Couldn’t check for plans waiting for your approval. See the Incidents page.",
-    actions: { review_plan: "Review and approve the plan", view_chain: "View fault chain", scale: "Scale · {ref}" },
+    actions: { review_plan: "See the plan", view_chain: "View fault chain", scale: "Scale · {ref}" },
   },
 };

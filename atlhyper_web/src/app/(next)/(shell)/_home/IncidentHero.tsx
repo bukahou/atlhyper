@@ -25,6 +25,7 @@ import { OwnerActs } from "@/ui/incidents/OwnerActs";
 import { useWhatTexts } from "@/ui/incidents/useWhat";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { paths } from "@/ui/paths";
+import { plansWaitingText } from "@/ui/plans/waiting-text";
 import { Btn, Dot, Pill, Skeleton, UiLink } from "@/ui/primitives/basic";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 
@@ -87,7 +88,7 @@ function WhyAndTodo({ brief: b, clusterId, id, now }: { brief: OverviewBrief; cl
   const readable = can("ai.analyze");
   const allowed = can("commands.read");
   const plans = useQuery({ ...plansQuery(clusterId, id), enabled: allowed });
-  const waiting = allowed ? (plans.data?.plans ?? []).filter((p) => p.status === "proposed").length : 0;
+  const waiting = plansWaitingText(allowed ? (plans.data?.plans ?? []).filter((p) => p.status === "proposed") : [], g.todo);
   const cause = b.lead?.incident.cause;
   // 没查清的先说最可能的，还差什么在事件页看
   const why = readable && cause?.state === "unclear" && cause.statement ? { text: fill(g.why.likely, { s: cause.statement }), gap: "", dim: false } : causeText({ cause }, !readable, false, t.ui.incidentList);
@@ -102,10 +103,10 @@ function WhyAndTodo({ brief: b, clusterId, id, now }: { brief: OverviewBrief; cl
         {why.text || c.causeNone}
         {readable ? small && <small>{small}</small> : <small>{lock.title}</small>}
       </dd>
-      {(readable || waiting > 0) && (
+      {(readable || waiting) && (
         <>
           <dt>{c.todo}</dt>
-          <dd>{waiting > 0 ? <UiLink className="ed-link" href={`${paths.incident(id)}#incident-plans`}>{waiting > 1 ? fill(g.todo.plansWaiting, { n: waiting }) : g.todo.planWaiting}</UiLink> : advice}</dd>
+          <dd>{waiting ? <UiLink className="ed-link" href={`${paths.incident(id)}#incident-plans`}>{waiting}</UiLink> : advice}</dd>
         </>
       )}
     </dl>

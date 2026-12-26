@@ -8,6 +8,10 @@ export const incidentPlansEn: (typeof incidentsZh)["plans"] = {
   noteSep: " ",
   hintDone: "Plans run in this incident, and their results",
   hint: "Specific changes suggested by AtlHyper. Once you approve one, AtlHyper runs it, watches the result for a while, and reverts it if the criteria aren’t met.",
+  manual: {
+    hint: "Specific changes suggested by AtlHyper. Argo CD or an HPA manages these objects and would revert a change made in the cluster, so make the change there. AtlHyper won’t run it.",
+    todo: { git: "Needs a change in git", hpa: "Needs a change to the HPA" },
+  },
   steps: { proposed: "Plan", approve: "Approve", execute: "Run", capture: "Capture" },
   captureStatus: { executing: "Capturing", succeeded: "Captured", failed: "Not captured" },
   capture: {

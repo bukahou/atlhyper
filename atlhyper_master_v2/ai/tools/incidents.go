@@ -266,7 +266,8 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 			conclusionFieldText+"没有权限时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果；没结束的都在，已结束的最多 %d 个、没列的几个在 plansFinishedOmitted；"+
 			"plansStatus 为 unavailable 是没读到，不是没有方案；previousPlans 是同一对象上一起事件（incidentId）留下的改动：没达标、但因为另开了这一起而没有自动改回，changeGone 为真的后来又被别处改过；"+
 			"changesTarget 为假的没有改过对象，如只抓了剖析的：它的 succeeded 是抓到了，不是达标，也不是它让事件恢复的；"+
-			"facts 把三件事分开写：execution 改动的指令执行没有（confirmed 有执行回执 / observed 看到新起的 Pod / current_value 没有回执、只是现值相同 / unknown / conflicting / not_executed / verified、verified_not 有人核实过），criteria 指标达标没有，recovery 事件的恢复能不能算它的作用（after_change 可以 / before_change 执行完之前就恢复了 / unclear 说不清 / not_yet 还没恢复）——不能用一件代替另一件；needsVerification 不为空的还没人核实，不能当成已经确认）。"+
+			"facts 把三件事分开写：execution 改动的指令执行没有（confirmed 有执行回执 / observed 看到新起的 Pod / current_value 没有回执、只是现值相同 / unknown / conflicting / not_executed / verified、verified_not 有人核实过），criteria 指标达标没有，recovery 事件的恢复能不能算它的作用（after_change 可以 / before_change 执行完之前就恢复了 / unclear 说不清 / not_yet 还没恢复）——不能用一件代替另一件；needsVerification 不为空的还没人核实，不能当成已经确认；"+
+			"manualEdit 不为空的批准了也不会执行，要人去别处改：git 归 Argo CD 管、去 git 里改，hpa 归 HPA 管、去改它的最少 / 最多副本数）。"+
 			"问某起事件的原因、现在怎么样时先用它，已经有的结论与方案不要重查一遍。",
 			maxIncidentEvidence, maxIncidentTimeline, maxIncidentPlans),
 		Mentions: []toolkit.Mention{
@@ -368,7 +369,9 @@ func addPlans(ctx context.Context, d Deps, detail *aiops.IncidentDetail, out map
 			"approvedBy":    pl.ApprovedBy, "approvedAt": pl.ApprovedAt, "steps": pl.Steps,
 			// 待核实：不知道那条指令到底执行没执行，不能当成已经确认（原因 model.PlanVerify*，没有为空串）
 			// 三件事分开给：指令执行没有、指标达标没有、事件的恢复能不能算它的作用（model.PlanFacts）
-			"facts":             pl.Facts,
+			"facts": pl.Facts,
+			// 批准了也不会执行、要人去哪里改（model.PlanEdit*）；空串 = 批准了就会执行，或不在等批准
+			"manualEdit":        pl.ManualEdit,
 			"needsVerification": pl.NeedsVerification, "previousUnverified": pl.PreviousUnverified}
 	}
 	plans, previous := make([]map[string]any, 0, len(listing.Plans)), make([]map[string]any, 0, len(listing.Leftover))

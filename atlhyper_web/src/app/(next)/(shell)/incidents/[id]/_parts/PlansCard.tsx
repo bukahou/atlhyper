@@ -39,9 +39,12 @@ export function PlansCard({ query, recovered }: { query: UseQueryResult<Listing>
   const shown = query.isError || (listing?.plans.length ?? 0) > 0;
   // 还有等批准的方案时按「能执行的改动」列；都处理过了、事件也恢复了才说做了什么
   const done = recovered && !listing?.plans.some((p) => p.status === "proposed");
+  const waiting = listing?.plans.filter((p) => p.status === "proposed") ?? [];
+  // 都要去别处改的，不说「批准后由它执行」
+  const hint = waiting.length > 0 && waiting.every((p) => p.manualEdit) ? s.manual.hint : s.hint;
   if (!shown && leftover.length === 0) return null;
   return (
-    <Card id={PLANS_ANCHOR} title={done ? n.plansDone : n.plans} aside={<span>{done ? s.hintDone : s.hint}</span>} className="c12 g-plans">
+    <Card id={PLANS_ANCHOR} title={done ? n.plansDone : n.plans} aside={<span>{done ? s.hintDone : hint}</span>} className="c12 g-plans">
       <div className="card-bd if-plans">
         {shown && (
           <QueryBlock query={query} requireCluster>

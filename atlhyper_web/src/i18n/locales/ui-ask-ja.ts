@@ -169,6 +169,6 @@ export const askJa: typeof askZh = {
     refReady: "{n} / {of}",
     youCan: "次にできること",
     plansUnread: "承認待ちのプランがあるかどうかを読み込めませんでした。インシデントのページで確認してください。",
-    actions: { review_plan: "プランを確認して承認", view_chain: "障害チェーンを見る", scale: "レプリカ数を変更 · {ref}" },
+    actions: { review_plan: "プランを見る", view_chain: "障害チェーンを見る", scale: "レプリカ数を変更 · {ref}" },
   },
 };

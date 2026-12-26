@@ -15,7 +15,7 @@ export const jaNotifications: NotificationsTranslations = {
     owner_handed_off: "引き継ぎ",
     owner_released: "担当解除",
     plan_auto_executed: "プラン自動実行",
-    plan_waiting: "プランの承認待ち",
+    plan_waiting: "プランの対応待ち",
     plan_succeeded: "プラン達成",
     plan_failed: "プラン失敗",
     plan_rolled_back: "プラン差し戻し済み",

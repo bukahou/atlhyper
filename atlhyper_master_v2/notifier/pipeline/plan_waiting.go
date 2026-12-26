@@ -1,4 +1,4 @@
-// 「有方案等你批准」：跟着那起事件的告警路由，进自己的分组，等满分组等待、距上次说满分组间隔，同组的合成一条。
+// 「有方案等你处理」：跟着那起事件的告警路由，进自己的分组，等满分组等待、距上次说满分组间隔，同组的合成一条。
 //
 // 与告警分开算间隔：说它不推迟后面的告警，也不混在告警的那一条里（第一行就要说清要批准什么）。
 // 被静默的先留着，静默结束还在等的再说。发之前按现在的样子重看：不在等批准了的、事件已经好了的去掉，不补说。
@@ -107,7 +107,7 @@ func (p *AlertPipeline) restorePlansWaiting() {
 	defer cancel()
 	rows, err := p.repos.Notices.ListUndelivered(ctx, string(aiops.ActivityPlanWaiting))
 	if err != nil {
-		log.Error("恢复还没说的「有方案等你批准」失败", "err", err)
+		log.Error("恢复还没说的「有方案等你处理」失败", "err", err)
 		return
 	}
 	for _, row := range rows {
@@ -182,7 +182,7 @@ func (p *AlertPipeline) dropPlanWaiting(n alert.Notice) {
 	ctx, cancel := p.storeContext()
 	defer cancel()
 	if err := p.repos.Notices.Delete(ctx, n.ID); err != nil {
-		log.Error("删「有方案等你批准」的说明失败，主控重启后可能再说一次", "notice", n.ID, "err", err)
+		log.Error("删「有方案等你处理」的说明失败，主控重启后可能再说一次", "notice", n.ID, "err", err)
 	}
 }
 

@@ -161,6 +161,11 @@ export const incidentsZh = {
     noteSep: " ",
     hintDone: "这起事件里执行过的方案和结果",
     hint: "AtlHyper 给出的具体改动：批准后由它执行，盯一段时间，没达标会自动改回去",
+    /** 批准了也不会执行、要人去别处改的（后端给 manualEdit）：卡片上边那句、状态与进度里那一步 */
+    manual: {
+      hint: "AtlHyper 给出的具体改动。对象归 Argo CD 或 HPA 管，在集群里改会被改回，要你去那边改，AtlHyper 不执行",
+      todo: { git: "要你去 git 里改", hpa: "要你去改 HPA" },
+    },
     steps: { proposed: "方案已生成", approve: "等你批准", execute: "执行", capture: "抓取" },
     // 抓剖析（只读）的状态另有说法：没有观察、没有改回
     captureStatus: { executing: "正在抓", succeeded: "抓到了", failed: "没抓到" } as Record<string, string>,

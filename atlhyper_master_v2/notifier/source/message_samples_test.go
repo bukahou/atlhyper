@@ -163,6 +163,10 @@ func messageSamples(at time.Time) []sample {
 		{name: "方案失败", notice: &plan},
 		{name: "有一个方案等你批准", notice: waitingNotice(at, &open, 1)},
 		{name: "有几个方案等你批准", notice: waitingNotice(at, &open, 6)},
+		{name: "有一个方案要你去 git 里改", notice: elsewhereNotice(waitingNotice(at, &open, 1), model.PlanEditGit)},
+		{name: "有两个方案要你去 git 里改", notice: elsewhereNotice(waitingNotice(at, &open, 2), model.PlanEditGit, model.PlanEditGit)},
+		{name: "有一个方案要你去改 HPA", notice: elsewhereNotice(waitingNotice(at, &open, 2), "", model.PlanEditHPA)},
+		{name: "几个方案有的等批准、有的要去 git 里改", notice: elsewhereNotice(waitingNotice(at, &open, 2), model.PlanEditGit, "")},
 	}
 }
 
@@ -194,6 +198,25 @@ func waitingNotice(at time.Time, about *alert.Alert, n int) *alert.Notice {
 	notice := ActivityNotice(activity)
 	notice.ClusterID, notice.Subject, notice.About = "prod", "shop/deployment/checkout", map[string]*alert.Alert{"inc-1": about}
 	return &notice
+}
+
+// elsewhereNotice 逐份标上要去哪里改（空串 = 等批准）；只有一份要去改 HPA 时去掉前面那份
+func elsewhereNotice(n *alert.Notice, where ...string) *alert.Notice {
+	for i, place := range where {
+		w := &n.Waiting[i]
+		w.ManualEdit = place
+		switch place {
+		case model.PlanEditGit:
+			w.Git = &aiops.PlanGitPlace{Repo: "https://git.example.com/infra.git", Path: "apps/shop", Edits: []aiops.PlanGitEdit{{Field: "spec.replicas", Value: "4"}}}
+			if i == 0 {
+				w.Git.Edits = []aiops.PlanGitEdit{{Field: "spec.template.spec.containers[name=app].image", Value: "registry.example.com/shop/checkout:1.4.1"}}
+			}
+		case model.PlanEditHPA:
+			w.HPA = &aiops.PlanHPARange{Name: "checkout", Min: 2, Max: 3, Current: 3}
+			n.Waiting = n.Waiting[i:]
+		}
+	}
+	return n
 }
 
 // 常见的几种通知，中日英各写一遍：与存着的样子逐字相同（改了文案用 -update-samples 重写，看过差别再提交）；

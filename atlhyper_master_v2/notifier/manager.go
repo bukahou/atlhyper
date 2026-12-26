@@ -47,7 +47,7 @@ type Config struct {
 	TraceShare source.TraceShareReader
 	// TelemetryGapEnabled 「监控数据断了」这项自带检测此刻开没开；nil = 开着
 	TelemetryGapEnabled func() bool
-	// PlanWaitingEnabled 「方案等你批准」此刻开没开；nil = 开着
+	// PlanWaitingEnabled 「方案等你处理」此刻开没开；nil = 开着
 	PlanWaitingEnabled    func() bool
 	K8sEventCheckInterval time.Duration // K8s 事件轮询间隔；0 = 30 秒
 
