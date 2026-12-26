@@ -29,6 +29,8 @@ type detectionPlay struct {
 	// second 另一件不相干的事什么时候出的（零 = 与第一件同时）；fine 中间好过的几段（坏一阵好一阵的）
 	second time.Time
 	fine   []flowSpan
+	// worst 修好之前那一刻的事件列表（归并视图）
+	worst []*aiops.Incident
 }
 
 // flowSpan 一段时间 [from, to)
@@ -165,7 +167,11 @@ func (w *sceneWorld) ExecuteCommandSync(_ context.Context, req *model.CreateComm
 	case command.ProbesLatest:
 		rows := []probe.HostLatest{}
 		for host, attempts := range w.attempts {
-			rows = append(rows, probe.HostLatest{Host: host, Attempts: attempts})
+			one := probe.HostLatest{Host: host, Attempts: attempts}
+			if until, ok := w.certs[host]; ok && time.Now().Before(until) {
+				one.CertNotAfter = until.UTC().Format(time.RFC3339)
+			}
+			rows = append(rows, one)
 		}
 		slices.SortFunc(rows, func(a, b probe.HostLatest) int { return strings.Compare(a.Host, b.Host) })
 		out = rows

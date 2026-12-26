@@ -41,6 +41,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/processor"
+	"AtlHyper/atlhyper_master_v2/releasecompare"
 	"AtlHyper/atlhyper_master_v2/service/operations"
 	eventsync "AtlHyper/atlhyper_master_v2/service/sync"
 	"AtlHyper/atlhyper_master_v2/serviceworkload"
@@ -104,7 +105,8 @@ type flowMaster struct {
 	platform   *platformhealth.Tracker
 	telemetry  *telemetrygap.Memory
 	clocks     *clockdiff.Memory
-	conditions *alertcond.Service // 没接时为 nil
+	conditions *alertcond.Service      // 没接时为 nil
+	releases   *releasecompare.Watcher // 只有要看发布之后的情形才接
 	detectors  *detector.SwitchService
 	stopped    bool
 }
@@ -190,6 +192,7 @@ func (r *flowRig) assemble() {
 	m.engine = aiopscore.NewEngine(aiopscore.EngineConfig{RecurrenceJournal: journal, Detectors: detectors, Store: m.store, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline,
 		IncidentRepo: r.incidents, NewUsuals: db.NewUsuals, MemoryTrends: db.MemoryTrends, SLORepo: db.SLO, RiskHistoryRepo: db.AIOpsRiskHistory, FlushInterval: 2 * time.Hour, NodeReboots: recorder, Platform: m.platform, Telemetry: m.telemetry, Releases: recorder, Expected: interruptionSources(db, m.store, recorder)})
 	entryPaths := newEntryPaths(db, m.store, m.engine)
+	m.releases = watchScene(r.probed, m, recorder)
 	m.workloads = serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
 	m.proc = processor.NewProcessor(processor.Config{Store: m.store, Enricher: processor.ChainEnrichers(m.workloads, m.clocks), OnSnapshotReceived: func(clusterID string) {
 		if err := m.events.Sync(clusterID); err != nil {

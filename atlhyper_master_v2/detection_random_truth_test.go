@@ -14,6 +14,7 @@ type randomTruth struct {
 	apps         map[string][]truthSample
 	nodes        map[string][]string // 各台节点上放过谁的 Pod
 	moreTruth
+	claimTruth
 }
 
 // truthSample 一个服务在一个时刻的真相
@@ -27,6 +28,8 @@ type truthSample struct {
 	coming, usual float64
 	// seen 链路只采了几成：平台只看得到这么多请求
 	seen float64
+	// newer 接请求的副本里几成是差的那个新版本
+	newer float64
 }
 
 func (t *randomTruth) sample(w *sceneWorld, now time.Time) {
@@ -36,6 +39,7 @@ func (t *randomTruth) sample(w *sceneWorld, now time.Time) {
 	for _, a := range w.apps {
 		total, slowerOp, failingOp := a.mixAt(now)
 		s := truthSample{at: now, want: a.want, slower: a.slower.at(now, 1) * slowerOp, seen: w.sampled.at(now, 1)}
+		w.claimTruth(a, now, &s)
 		var blackhole float64
 		s.alive, blackhole = w.capacity(a, now)
 		level := a.rps * daily(now, a.swing)

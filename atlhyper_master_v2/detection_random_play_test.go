@@ -16,6 +16,7 @@ type randomPlay struct {
 	events []*liveEvent
 	truth  *randomTruth
 	steps  []randomStep
+	places map[string]*sceneDependency // 外面的几处
 }
 
 // liveEvent 一件事与它真的从什么时候到什么时候；to 零 = 到最后都没好
@@ -80,6 +81,7 @@ func (r *randomPlay) build(w *sceneWorld) {
 	}
 	east := w
 	r.buildMore(w)
+	r.buildClaims(w)
 	for i := range r.plan.apps {
 		a := &r.plan.apps[i]
 		if w = east; a.west {
@@ -102,6 +104,7 @@ func (r *randomPlay) build(w *sceneWorld) {
 		}
 		r.drive(w, app, a)
 		r.driveMore(app, a)
+		r.driveClaims(w, app, a)
 	}
 	w = east
 	for _, c := range r.plan.crons {
@@ -235,6 +238,7 @@ func (r *randomPlay) runCron(w *sceneWorld, c randomCron, broke time.Time) {
 func (r *randomPlay) play() {
 	for _, e := range r.events {
 		r.arrange(e)
+		r.lookAround(e)
 	}
 	slices.SortStableFunc(r.steps, func(a, b randomStep) int { return a.at.Compare(b.at) })
 	end := r.broke.Add(r.plan.lasts)
@@ -256,6 +260,7 @@ func (r *randomPlay) play() {
 		if now.Equal(now.Truncate(liveStep)) {
 			r.killFull(now)
 			r.roundOrBeat(now, step)
+			r.lookAtReleases(now)
 			if r.c.silent { // Agent 断开时集群照常在变，只是没人报
 				r.w.attach(&cluster.ClusterSnapshot{}, now)
 			}

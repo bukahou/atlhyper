@@ -29,7 +29,8 @@ type randomVerdict struct {
 	unclear  map[string]int
 	// faults 安排了几件故障；obvious 其中明显的有几处
 	faults, obvious, incidents, messages int
-	idle                                 []string // 没再坏却说复发的（看细节用）
+	idle                                 []string       // 没再坏却说复发的（看细节用）
+	claims                               map[string]int // 20001 号起另外数的
 }
 
 func (v *randomVerdict) kinds() (kinds []string) {
@@ -84,6 +85,8 @@ func (e *liveEvent) own(t *randomTruth) []string {
 		return hosted
 	case e.is(faultLogs):
 		return []string{e.target, "logs"}
+	case e.dep != "":
+		return slices.Clone(e.also)
 	}
 	return append([]string{e.target}, e.also...)
 }

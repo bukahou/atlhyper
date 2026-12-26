@@ -14,6 +14,8 @@ var troublesOf = map[string][]string{
 	faultUnready: {troubleDown.name}, faultCrash: {troubleDown.name}, faultRelease: {troubleDown.name}, faultBlink: {troubleDown.name},
 	faultFails: {troubleFailing.name}, faultTogether: {troubleDown.name, troubleFailing.name}, faultSlow: {troubleSlow.name}, faultDrop: {troubleSilent.name},
 	faultOpSlow: {troubleSlow.name}, faultOpFails: {troubleFailing.name}, faultQuota: {troubleDown.name}, faultRollback: {troubleDown.name},
+	faultSpread: {troubleDown.name}, faultDepSlow: {troubleSlow.name}, faultDepFails: {troubleFailing.name}, faultOwnQuery: {troubleSlow.name}, faultMoreCalls: {troubleSlow.name}, faultPool: {troubleSlow.name},
+	faultNewWorse: {troubleSlow.name, troubleFailing.name}, faultNewSilent: {troubleSilent.name},
 }
 
 // ownSpell 一段明显坏着的时间，与坏的是谁

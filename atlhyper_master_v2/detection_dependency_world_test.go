@@ -1,6 +1,7 @@
 package atlhyper_master_v2
 
 import (
+	"cmp"
 	"math"
 	"math/rand/v2"
 	"time"
@@ -29,8 +30,11 @@ type sceneUse struct {
 	on      *sceneDependency
 	per, ms float64
 	own     change
-	slots   [serviceSlots]callSlot
-	next    int
+	// more 每个请求调它的次数是平时的几倍；pool 每个请求另外等连接等几毫秒（调用的那一段里看不到）；address 这个应用自己写的地址，空 = 与别人一样
+	more, pool change
+	address    string
+	slots      [serviceSlots]callSlot
+	next       int
 }
 
 type callSlot struct {
@@ -41,11 +45,13 @@ type callSlot struct {
 func (u *sceneUse) msAt(at time.Time) float64 { return u.ms * u.on.slower.at(at, 1) * u.own.at(at, 1) }
 
 // waiting 一个请求比平时多等多少毫秒
-func (u *sceneUse) waiting(at time.Time) float64 { return u.per * (u.msAt(at) - u.ms) }
+func (u *sceneUse) waiting(at time.Time) float64 {
+	return u.per*(u.more.at(at, 1)*u.msAt(at)-u.ms) + u.pool.at(at, 0)
+}
 
 // push 这一格里的调用：请求带来的，加上就绪检查每十秒一次的
 func (u *sceneUse) push(rng *rand.Rand, at time.Time, requests int64) {
-	s := callSlot{calls: poisson(rng, float64(requests)*u.per) + 3}
+	s := callSlot{calls: poisson(rng, float64(requests)*u.per*u.more.at(at, 1)) + 3}
 	s.errors = min(poisson(rng, float64(s.calls)*u.on.fails.at(at, 0)), s.calls)
 	if u.on.fails.at(at, 0) >= 1 {
 		s.errors = s.calls
@@ -85,8 +91,8 @@ func (w *sceneWorld) addDependencies(topo *apm.Topology, a *sceneApp, id string,
 			topo.CallerEdges = append(topo.CallerEdges, apm.CallerEdge{Namespace: a.ns, Service: a.name, Environment: "prod", K8sNamespace: a.ns, PeerHost: u.on.host, PeerPort: "443", Calls: total.calls, Errors: total.errors, P95Ms: avg * 2, DurationNs: total.sumMs * 1e6})
 		}
 		if one, err := apm.CallMinutesFromSums(key, minutes, calls, errs, sumNs); err == nil && !w.oldAgent {
-			if u.on.address != "" {
-				one.Addresses = []string{u.on.address}
+			if address := cmp.Or(u.address, u.on.address); address != "" {
+				one.Addresses = []string{address}
 			}
 			topo.CallMinutes, topo.CallMinutesAt = append(topo.CallMinutes, one), now
 		}

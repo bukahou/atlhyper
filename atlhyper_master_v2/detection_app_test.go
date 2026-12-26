@@ -84,6 +84,10 @@ type sceneApp struct {
 	// argoApp 由 Argo CD 的哪个应用管；syncedAt 最近一次同步的时刻
 	argoApp  string
 	syncedAt time.Time
+	// worseRevs 哪几个版本比原来差；holdPods、holdUntil 换到这么多个新的就停到什么时候
+	worseRevs map[int]newerWorse
+	holdPods  int
+	holdUntil time.Time
 	// rolledOut 换完过的最新一个版本（第几个，从 1 数）
 	rolledOut int
 
@@ -186,6 +190,7 @@ func (w *sceneWorld) reconcile(a *sceneApp, now time.Time) {
 		for len(fresh) < a.want && !a.overQuota {
 			fresh = append(fresh, w.startPod(a, now))
 		}
+	case a.holding(now) && len(fresh) >= a.holdPods && ready <= a.want: // 停在一半
 	case len(fresh)+len(old) <= a.want: // 多起一个
 		w.startPod(a, now)
 	case ready > a.want: // 新的就绪了，停一个旧的
