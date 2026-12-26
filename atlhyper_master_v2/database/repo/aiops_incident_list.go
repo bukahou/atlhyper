@@ -121,11 +121,12 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		if opts.Phase == "active" || opts.Unowned {
 			// 只看进行中的：源头也在进行中才折叠到它下面。归组只在进行中的事件之间做，源头一进恢复观察，
 			// 受影响的那起就解除关联、自己接着进行；这时源头不在这份清单里，再折叠它就哪里都不算了
-			conditions = append(conditions, "id NOT IN (SELECT l.incident_id FROM aiops_incident_links l JOIN aiops_incidents r ON r.id = l.root_incident_id WHERE r."+activeStates+")")
+			conditions = append(conditions, "id NOT IN (SELECT l.incident_id FROM aiops_incident_links l JOIN aiops_incidents r ON r.id = l.root_incident_id WHERE r."+activeStates+" AND r.cogroup_id != l.incident_id)")
 			// 同一时刻一起出问题的一组：代表也在进行中才折叠到它下面（代表恢复了、这一起还在进行时单独列出）
 			conditions = append(conditions, "NOT (cogroup_id != '' AND cogroup_id != id AND cogroup_id IN (SELECT r.id FROM aiops_incidents r WHERE r."+activeStates+"))")
 		} else {
-			conditions = append(conditions, "id NOT IN (SELECT incident_id FROM aiops_incident_links)") // 解除了的也算归并过
+			// 解除了的也算归并过。源头就在它代表的那一组里的不折叠：源头已经折叠到它下面了，它再折叠到源头下面，两起就都看不到
+			conditions = append(conditions, "id NOT IN (SELECT l.incident_id FROM aiops_incident_links l LEFT JOIN aiops_incidents r ON r.id = l.root_incident_id WHERE COALESCE(r.cogroup_id, '') != l.incident_id)")
 			conditions = append(conditions, "(cogroup_id = '' OR cogroup_id = id)")
 		}
 	}
