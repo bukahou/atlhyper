@@ -1,0 +1,16 @@
+{{- if and (include "atlhyper.ownClickhouse" .) (not .Values.station.clickhouse.persistence.existingClaim) }}
+# 链路、日志、指标。不用 StatefulSet 的 volumeClaimTemplates：那一段建好后不能改，换成外接的 ClickHouse、关掉遥测、加大容量都会让升级被 K8s 拒绝
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "atlhyper.stationClaim" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . "station") | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- include "atlhyper.storageClass" . | nindent 2 }}
+  resources:
+    requests: { storage: {{ .Values.station.clickhouse.persistence.size }} }
+{{- end }}

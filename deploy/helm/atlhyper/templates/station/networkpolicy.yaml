@@ -1,0 +1,18 @@
+{{- if and .Values.telemetry.enabled .Values.networkPolicy.enabled }}
+# 只放接收应用数据的两个端口，应用可以在任何命名空间。采集器还开着健康检查与自己的指标，不给别的 Pod 看；
+# ClickHouse 只听本机，不用在这里挡。kubelet 的探针从本节点来，不受 NetworkPolicy 限制
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "atlhyper.fullname" . }}-station
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . "station") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "atlhyper.selectorLabels" (list . "station") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { port: 4317, protocol: TCP }
+        - { port: 4318, protocol: TCP }
+{{- end }}

@@ -1,0 +1,131 @@
+{{- if include "atlhyper.hasAgent" . }}
+{{- $name := printf "%s-agent" (include "atlhyper.fullname" .) }}
+{{- $nodeExporter := .Values.agent.nodeExporter }}
+# 每台节点一个，只采这台机器才有的数据，推给 Station：
+#
+#   node-exporter <──抓── collector ──OTLP/HTTP──> Station
+#
+# 没有集群权限：不挂账号凭据，节点名与 Pod 名由 K8s 填进环境变量
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . "agent") | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "atlhyper.selectorLabels" (list . "agent") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "atlhyper.selectorLabels" (list . "agent") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "atlhyper.imagePullSecrets" . | nindent 6 }}
+      # 每台节点都要有，控制面也在内
+      tolerations:
+        - operator: Exists
+      # 用节点的网络与进程号空间：否则读到的是容器自己的网卡。节点上已有的 node-exporter 也要从节点的网络里才连得到
+      hostNetwork: true
+      {{- if $nodeExporter.enabled }}
+      hostPID: true
+      {{- end }}
+      dnsPolicy: ClusterFirstWithHostNet # 用节点的网络时，要写明才认得集群里的 Service 名
+      securityContext: {{- include "atlhyper.podSecurity" 10001 | nindent 8 }}
+      initContainers:
+        - name: render-collector-config
+          image: {{ include "atlhyper.image" (list . "station" .Values.station) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [render-collector-config, --role, agent, --output, /conf/collector.yaml]
+          securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
+          env:
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+            {{- include "atlhyper.podIdentityEnv" . | nindent 12 }}
+            - name: POD_UID
+              valueFrom: { fieldRef: { fieldPath: metadata.uid } }
+            {{- if $nodeExporter.enabled }}
+            - name: AGENT_NODE_EXPORTER_ADDRESS
+              value: 127.0.0.1:19100
+            - name: AGENT_NODE_EXPORTER_CONTAINER
+              value: node-exporter
+            {{- else }}
+            - name: NODE_IP # existingAddress 里可以写 $(NODE_IP)，由 K8s 换掉；要排在用它的前面
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+            - name: AGENT_NODE_EXPORTER_ADDRESS
+              value: {{ $nodeExporter.existingAddress | quote }}
+            {{- end }}
+            - name: AGENT_COLLECTOR_HEALTH_ADDRESS
+              value: 127.0.0.1:19133
+            - name: AGENT_COLLECTOR_METRICS_ADDRESS
+              value: 127.0.0.1:19888
+            - name: AGENT_STATION_URL
+              value: {{ include "atlhyper.otlpEndpoint" . | replace ":4317" ":4318" }}
+            # Station 收不了时最多攒这么久，在内存里：一次抓取约 0.5 MiB，15 分钟约 30 MiB
+            - name: AGENT_BUFFER
+              value: 15m
+            {{- include "atlhyper.memoryLimiterEnv" (dict "name" "agent.collector" "values" .Values.agent.collector "default" "256Mi" "variable" "AGENT_COLLECTOR" "limit" 0.6 "spike" 0.12) | nindent 12 }}
+          volumeMounts:
+            - { name: collector-config, mountPath: /conf }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+      # 下面的端口都在节点上，只听本机。登记 hostPort：同一台上被别的 Pod 占了时，Pod 停在 Pending 并说出原因，而不是反复重启。
+      # 选在 30000 以下：NodePort 从 30000 起，内核给连接临时用的从 32768 起
+      containers:
+        {{- if $nodeExporter.enabled }}
+        - name: node-exporter
+          image: {{ $nodeExporter.image }}
+          securityContext:
+            runAsUser: 65534
+            runAsGroup: 65534
+            {{- include "atlhyper.containerSecurity" . | nindent 12 }}
+          args:
+            - --path.procfs=/host/proc
+            - --path.sysfs=/host/sys
+            - --path.rootfs=/host/root
+            - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+            - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$
+            - --web.listen-address=127.0.0.1:19100
+          ports:
+            - { name: metrics, containerPort: 19100, hostPort: 19100, hostIP: 127.0.0.1 }
+          volumeMounts:
+            - { name: proc, mountPath: /host/proc, readOnly: true }
+            - { name: sys, mountPath: /host/sys, readOnly: true }
+            - { name: root, mountPath: /host/root, readOnly: true, mountPropagation: HostToContainer }
+          resources: {{- toYaml $nodeExporter.resources | nindent 12 }}
+        {{- end }}
+        - name: collector
+          image: {{ .Values.station.collector.image }}
+          args: [--config=/conf/collector.yaml]
+          securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
+          ports:
+            - { name: health, containerPort: 19133, hostPort: 19133, hostIP: 127.0.0.1 }
+            - { name: self-metrics, containerPort: 19888, hostPort: 19888, hostIP: 127.0.0.1 }
+          env:
+            {{- /* 比别处的九成低：上限小，Go 堆以外的部分占得多 */}}
+            {{- with ((.Values.agent.collector.resources).limits).memory }}
+            - name: GOMEMLIMIT
+              value: {{ include "atlhyper.shareInMiB" (list . 0.8) }}MiB
+            {{- end }}
+            - name: GOMAXPROCS
+              valueFrom: { resourceFieldRef: { resource: limits.cpu } }
+          volumeMounts:
+            - { name: collector-config, mountPath: /conf, readOnly: true }
+          # 要写 host：不写时 kubelet 去连节点的地址，而它只听本机。Station 停着时它照样算好的，不会跟着反复重启
+          livenessProbe:
+            httpGet: { host: 127.0.0.1, path: /, port: 19133 }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { host: 127.0.0.1, path: /, port: 19133 }
+            periodSeconds: 10
+          resources: {{- toYaml .Values.agent.collector.resources | nindent 12 }}
+      volumes:
+        - name: collector-config
+          emptyDir: {}
+        {{- if $nodeExporter.enabled }}
+        - { name: proc, hostPath: { path: /proc } }
+        - { name: sys, hostPath: { path: /sys } }
+        - { name: root, hostPath: { path: / } }
+        {{- end }}
+{{- end }}

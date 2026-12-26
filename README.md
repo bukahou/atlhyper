@@ -253,7 +253,7 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
-`clusterId` is the name of this cluster in AtlHyper. The images come from GitHub Container Registry (ghcr.io) and are those of the released version the chart names (`appVersion` in `Chart.yaml`). To use another build, set `image.tag` to a published tag of the [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller), [web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web) and [agent](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-agent) images; when their tags differ, set `controller.imageTag`, `web.imageTag` and `agent.imageTag`.
+`clusterId` is the name of this cluster in AtlHyper. The images come from GitHub Container Registry (ghcr.io) and are those of the released version the chart names (`appVersion` in `Chart.yaml`). To use another build, set `image.tag` to a published tag of the [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller), [web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web) and [station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) images; when their tags differ, set `master.imageTag`, `web.imageTag` and `station.imageTag`.
 
 Open the web UI and sign in as `admin` with the generated password:
 
@@ -269,19 +269,19 @@ By default the web UI and the API are reachable only inside the cluster: no Ingr
 | Value | Default | Description |
 |-------|---------|-------------|
 | `telemetry.enabled` | `true` | `false` installs only the Master, the web UI and the Agent: resources, incidents, changes and operations work; traces, logs, metrics and SLO are not available |
-| `agent.rbac.readOnly` | `false` | `true` lets the Agent only read: restart, scale, update image, set resources, delete Pod and cordon are refused |
+| `station.rbac.readOnly` | `false` | `true` lets the Agent only read: restart, scale, update image, set resources, delete Pod and cordon are refused |
 | `secrets.existingSecret` | - | Use your own Secret instead of generated keys |
-| `clickhouse.enabled`, `clickhouse.externalEndpoint`, `clickhouse.externalPassword` | `true`, -, - | Use an existing ClickHouse (`host:9000`, without TLS; one database per cluster). The password is required |
-| `nodeExporter.enabled`, `nodeExporter.existingService` | `true`, - | Turn it off when the cluster already runs node_exporter (both use port 9100 of the node) and name its Service |
-| `collector.scrape.ciliumEnvoy` | `false` | Ingress metrics for SLO; only the Cilium Gateway API is supported so far |
-| `collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
-| `controller.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as sign-in through OpenID Connect |
+| `station.clickhouse.enabled`, `station.clickhouse.externalEndpoint`, `station.clickhouse.externalPassword` | `true`, -, - | Use an existing ClickHouse (`host:9000`, without TLS; one database per cluster). The password is required |
+| `agent.nodeExporter.enabled`, `agent.nodeExporter.existingAddress` | `true`, - | Turn it off to use the node_exporter already running on every node, and give its address as seen from the node, such as `127.0.0.1:9100` |
+| `station.collector.scrape.ciliumEnvoy` | `false` | Ingress metrics for SLO; only the Cilium Gateway API is supported so far |
+| `station.collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
+| `master.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as sign-in through OpenID Connect |
 
-**Size.** The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 50m CPU and 32 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB. The defaults were measured on a 4-node cluster, where everything together used about 0.3 CPU and 1.5 GiB. With thousands of spans per second raise `clickhouse.resources` and `collector.resources`.
+**Size.** The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB. The defaults were measured on a 4-node cluster, where everything together used about 0.3 CPU and 1.5 GiB. With thousands of spans per second raise `station.clickhouse.resources` and `station.collector.resources`.
 
 Memory of the Agent and the Master by cluster size:
 
-| Pods in the cluster | `agent.resources.limits.memory` | `controller.resources.limits.memory` | What was measured |
+| Pods in the cluster | `station.resources.limits.memory` | `master.resources.limits.memory` | What was measured |
 |---------------------|---------------------------------|--------------------------------------|-------------------|
 | Up to 3,000 | `512Mi` (default) | `512Mi` (default) | At 3,000 Pods the Agent ran with 384 MiB and the Master with 512 MiB |
 | 6,000 | `1Gi` | `1Gi` | Without a limit the Agent peaked at 944 MB. The Master ran with 512 MiB, with almost nothing to spare |
@@ -289,7 +289,7 @@ Memory of the Agent and the Master by cluster size:
 
 Measured on a simulated cluster without telemetry, one to two minutes per size. With telemetry the Agent needs more; how much more has not been measured, so leave room. `GOMEMLIMIT` is set to 90% of each limit, so it follows the limit you choose.
 
-**Security.** The Agent can read every object it shows, including Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. Network policies allow only the web UI and the Agent to reach the Master, and only this namespace to reach ClickHouse; they take effect only if the cluster's network plugin enforces NetworkPolicy. node_exporter listens on port 9100 of every node, on the node's internal address and without authentication: when that address can be reached from outside the cluster, block the port in the firewall or set `nodeExporter.enabled=false`.
+**Security.** The Agent can read every object it shows, including Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. Network policies allow only the web UI and the Agent to reach the Master, and only this namespace to reach ClickHouse; they take effect only if the cluster's network plugin enforces NetworkPolicy. node_exporter listens on port 9100 of every node, on the node's internal address and without authentication: when that address can be reached from outside the cluster, block the port in the firewall or set `agent.nodeExporter.enabled=false`.
 
 **Back up** (before every upgrade)
 
@@ -310,13 +310,13 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 After `git pull` the chart installs the newer version. If you set `image.tag` yourself, it is kept: add `--set image.tag=<new-tag>`, or `--set image.tag=` to return to the version of the chart.
 
-The keys and the volumes stay the same: the chart reads the existing Secret, and rendering fails rather than generating new keys when it cannot find it. These values are fixed after the first installation: the release name (the volumes and the Secret are named after it), `clusterId`, `admin.username`, `clickhouse.retention`, and the size and StorageClass of the ClickHouse volume.
+The keys and the volumes stay the same: the chart reads the existing Secret, and rendering fails rather than generating new keys when it cannot find it. These values are fixed after the first installation: the release name (the volumes and the Secret are named after it), `clusterId`, `admin.username`, `station.retention`, and the size and StorageClass of the ClickHouse volume.
 
 After issuing a new Agent token in **Settings → Clusters**, put it into the Secret and restart the Agent. `helm rollback` also restores the Secret of that revision: after rolling back past a token change, put the new token in again.
 
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
-kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 ```
 
 **Restore a backup**
@@ -363,8 +363,7 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
   --from-literal=MASTER_ADMIN_PASSWORD="$(openssl rand -hex 12)" \
   --from-literal=MASTER_JWT_SECRET="$(openssl rand -hex 32)" \
   --from-literal=MASTER_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
-  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)" \
-  --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
+  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)"
 ```
 
 The chart cannot see what is inside your own Secret, so Pods keep the old values when it changes. Restart them after changing it:

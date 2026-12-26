@@ -69,7 +69,7 @@ func expand(t *testing.T, s string, values map[string]string) string {
 const recorder = `#!/usr/bin/env bash
 printf '%s' "$(basename "$0")" >>"$CALLS"; printf ' %s' "$@" >>"$CALLS"; echo >>"$CALLS"
 case "$(basename "$0") $*" in
-  "git clone"*) mkdir -p "$FAKE_CONFIG/clusters/requiem/apps/atlhyper/"{dev,prod} ;;
+  "git clone"*) mkdir -p "$FAKE_CONFIG/clusters/requiem/apps/atlhyper/"{next,prod} ;;
   "git diff --cached --quiet") exit 1 ;;
   "docker buildx imagetools inspect --raw"*) echo '{"manifests":[{"platform":{"architecture":"arm64"}},{"platform":{"architecture":"amd64"}}]}' ;;
 esac
@@ -85,7 +85,7 @@ func playStep(t *testing.T, branch, job, name string) (calls []string, dir strin
 	t.Helper()
 	w, _ := readWorkflow(t)
 	step := w.step(t, job, name)
-	envDir, prefix := "dev", "dev"
+	envDir, prefix := "next", "dev"
 	if branch == "main" {
 		envDir, prefix = "prod", "v1.2.3"
 	}
@@ -135,7 +135,7 @@ func playStep(t *testing.T, branch, job, name string) (calls []string, dir strin
 
 // 回写进 config 仓的内容：Pod 从 GHCR 拉，等号左边（kustomize 按它匹配清单）不带仓库
 func TestWorkflow_ConfigWriteBack(t *testing.T) {
-	for branch, want := range map[string]struct{ dir, tag string }{"dev": {"dev", "dev-0123456"}, "main": {"prod", "v1.2.3-0123456"}} {
+	for branch, want := range map[string]struct{ dir, tag string }{"dev": {"next", "dev-0123456"}, "main": {"prod", "v1.2.3-0123456"}} {
 		t.Run(branch, func(t *testing.T) {
 			calls, dir := playStep(t, branch, "publish", "Update config repo")
 			for _, c := range []string{
@@ -204,5 +204,33 @@ func TestWorkflow_OnlyGHCR(t *testing.T) {
 	}
 	if got := expand(t, w.step(t, "release-tag", "Tag release version").Env["REGISTRIES"], values); got != "ghcr.io" {
 		t.Errorf("正式版本的标签打在 %q", got)
+	}
+}
+
+// 流水线分的组件与 plan.sh 收的一致，每个都有自己的 Dockerfile；装进镜像的代码改了就要重新构建
+func TestWorkflow_ComponentFilters(t *testing.T) {
+	w, _ := readWorkflow(t)
+	var filters map[string][]any
+	raw, _ := w.step(t, "plan", "Path filter").With["filters"].(string)
+	if err := yaml.Unmarshal([]byte(raw), &filters); err != nil {
+		t.Fatal(err)
+	}
+	delete(filters, "shared") // 只是给别的几条引用的
+	if len(filters) != len(components) {
+		t.Errorf("过滤器有 %d 个组件，应为 %v", len(filters), components)
+	}
+	pack := w.step(t, "plan", "Decide components & tags")
+	for _, c := range components {
+		if want := "${{ steps.filter.outputs." + c + " }}"; pack.Env[strings.ToUpper(c)] != want {
+			t.Errorf("%s 改没改没有传给 plan.sh：%q", c, pack.Env[strings.ToUpper(c)])
+		}
+		if _, err := os.Stat("../../deploy/docker/Dockerfile." + c); err != nil {
+			t.Error(err)
+		}
+	}
+	for _, path := range []string{"atlhyper_station/**", "atlhyper_agent_v2/**", "cmd/atlhyper_station/**", "cmd/atlhyper_agent_v2/**"} {
+		if !slices.Contains(filters["station"], any(path)) {
+			t.Errorf("改了 %s 没有重新构建 Station", path)
+		}
 	}
 }

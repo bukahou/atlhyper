@@ -5,9 +5,9 @@ type: application
 version: 0.1.0
 # 正式版本号，只写在这一处：三个 AtlHyper 镜像默认用的标签；合进 main 后发布流水线给三个镜像打上它（tools/releaseplan）。
 # 发过的版本不会被改，发新的要换一个没用过的号；⛔ 不写 latest（升级、重装拿到的不是同一个东西）
-appVersion: "v3.0.0"
-# 用到的接口里最晚稳定的是 autoscaling/v2（1.23）
-kubeVersion: ">=1.23.0-0"
+appVersion: "v4.0.0"
+# Station 里先后起来的几个容器用启动前容器一直开着的写法（restartPolicy: Always），1.29 起默认认得；更早的会停在第一个上
+kubeVersion: ">=1.29.0-0"
 home: https://github.com/bukahou/atlhyper
 sources:
   - https://github.com/bukahou/atlhyper

@@ -64,18 +64,21 @@ var enumContracts = []enumContract{
 // expectedStatusClasses 是 ingress_request_total 的 status_class 取值域。
 var expectedStatusClasses = []string{"1", "2", "3", "4", "5"}
 
-// RunEnumContractChecks 立即执行一次契约自检，之后每 interval 重跑一次，直到 ctx 结束。
+// RunEnumContractChecks 启动后隔 delay 执行第一次契约自检（0 = 马上），之后每 interval 重跑一次，直到 ctx 结束。
 // 供 Agent 启动时以 goroutine 调用；不阻塞、不返回错误 —— 可观测性缺失属于降级，
 // 不该让 Agent 起不来。nodes 为 nil 时跳过节点标识核对。
-func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, nodes repository.NodeRepository, interval time.Duration) {
+//
+// delay 给采集节点的部件比本程序晚起来的部署用：一启动就查，会把「还没送到」报成「没有采」。
+func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, nodes repository.NodeRepository, delay, interval time.Duration) {
 	if client == nil {
 		return
 	}
-	VerifyEnumContracts(ctx, client)
-	VerifyMetricsCollected(ctx, client)
-	VerifyKubeletStatsCollected(ctx, client)
-	VerifyNodeHostIDs(ctx, client, nodes)
-	VerifyOptionalSignals(ctx, client)
+	select {
+	case <-ctx.Done():
+		return
+	case <-time.After(delay):
+	}
+	verifyContracts(ctx, client, nodes)
 
 	if interval <= 0 {
 		return
@@ -87,13 +90,18 @@ func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, nod
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			VerifyEnumContracts(ctx, client)
-			VerifyMetricsCollected(ctx, client)
-			VerifyKubeletStatsCollected(ctx, client)
-			VerifyNodeHostIDs(ctx, client, nodes)
-			VerifyOptionalSignals(ctx, client)
+			verifyContracts(ctx, client, nodes)
 		}
 	}
+}
+
+// verifyContracts 全部自检各做一次
+func verifyContracts(ctx context.Context, client sdk.ClickHouseClient, nodes repository.NodeRepository) {
+	VerifyEnumContracts(ctx, client)
+	VerifyMetricsCollected(ctx, client)
+	VerifyKubeletStatsCollected(ctx, client)
+	VerifyNodeHostIDs(ctx, client, nodes)
+	VerifyOptionalSignals(ctx, client)
 }
 
 // VerifyEnumContracts 检查每个契约列实际出现的取值是否都在预期集合内。
@@ -170,55 +178,6 @@ func diff(actual, expected []string) []string {
 	return unknown
 }
 
-// ──────────────────────────────────────────────────────────────
-// 指标采集契约：Agent 查的 node_* 指标，Collector 是否都采到了
-// ──────────────────────────────────────────────────────────────
-
-// metricsCollectedWindow 是判定"已采集"的时间窗口。node-exporter 每 15s 一轮，
-// 15 分钟内没有任何一行即视为未采集（留足 Collector 重启 / 网络抖动的余量）。
-const metricsCollectedWindow = "15 MINUTE"
-
-// VerifyMetricsCollected 核对 NodeExporterMetrics 清单里的每个指标近期在 ClickHouse 是否有数据。
-//
-// 缺失的指标意味着 Collector 的 keep regex 与 Agent 查询漂移 —— 查询会静默返回空，
-// 页面上对应卡片空白且无任何报错。2026-08 实测有 39 个指标处于此状态达数月。
-//
-// node-exporter 指标分布在 gauge 与 sum 两张表（counter 进 sum，瞬时值进 gauge），两张都查。
-func VerifyMetricsCollected(ctx context.Context, client sdk.ClickHouseClient) {
-	if client == nil {
-		return
-	}
-	collected := make(map[string]struct{})
-	for _, table := range []string{"otel_metrics_gauge", "otel_metrics_sum"} {
-		names, err := recentMetricNames(ctx, client, table)
-		if err != nil {
-			logger.Warn("[契约自检] 指标采集核对查询失败", "table", table, "err", err)
-			return // 一张表查不了就没法下结论，避免误报大批"未采集"
-		}
-		for _, n := range names {
-			collected[n] = struct{}{}
-		}
-	}
-
-	missing, hardwareAbsent, optionalAbsent := missingMetrics(collected)
-	for _, name := range optionalAbsent {
-		logger.Info("[契约自检] 可以没有的指标没有采到", "指标", name, "没有时", optionalMetrics[name])
-	}
-	if len(hardwareAbsent) > 0 {
-		logger.Info("[契约自检] 部分指标当前节点硬件不提供，对应卡片显示「无数据」",
-			"指标", strings.Join(hardwareAbsent, ","))
-	}
-	if len(missing) > 0 {
-		logger.Error("[契约漂移] Agent 查询的 node-exporter 指标未被采集，对应卡片将空白",
-			"缺失数", len(missing),
-			"缺失", strings.Join(missing, ","),
-			"处理", "用 NodeExporterKeepRegex() 重新生成 collector.yaml 的 keep regex")
-		return
-	}
-	logger.Info("[契约自检] 通过", "table", "otel_metrics", "column", "MetricName",
-		"清单", len(NodeExporterMetrics), "缺失", 0)
-}
-
 // VerifyKubeletStatsCollected 核对容量查询用到的 kubeletstats 指标采到了没有。
 // 采集器没开 kubeletstats 时这里报警告：容量页的存储卷预测与「申请的和实际用的」会一直显示数据不够
 func VerifyKubeletStatsCollected(ctx context.Context, client sdk.ClickHouseClient) {
@@ -256,32 +215,6 @@ func VerifyKubeletStatsCollected(ctx context.Context, client sdk.ClickHouseClien
 		return
 	}
 	logger.Info("[契约自检] 通过", "清单", "kubeletstats", "数量", len(KubeletStatsMetrics))
-}
-
-// recentMetricNames 取某表近期出现过的 node_* 指标名。
-func recentMetricNames(ctx context.Context, client sdk.ClickHouseClient, table string) ([]string, error) {
-	skips := newScanSkips("recentMetricNames")
-	defer skips.report()
-	// table 来自本文件白名单，非外部输入。
-	q := fmt.Sprintf(
-		"SELECT DISTINCT MetricName FROM %s WHERE MetricName LIKE 'node_%%' AND TimeUnix > now() - INTERVAL %s",
-		table, metricsCollectedWindow)
-	rows, err := client.Query(ctx, q)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var names []string
-	for rows.Next() {
-		var n string
-		if err := rows.Scan(&n); err != nil {
-			skips.add(err)
-			continue
-		}
-		names = append(names, n)
-	}
-	return names, rows.Err()
 }
 
 // ──────────────────────────────────────────────────────────────

@@ -32,12 +32,12 @@ func chartWith(t *testing.T, appVersion string) string {
 	return path
 }
 
-func planEnv(branch string, agent, controller, web bool) []string {
-	return []string{"REF=refs/heads/" + branch, fmt.Sprint("AGENT=", agent), fmt.Sprint("CONTROLLER=", controller), fmt.Sprint("WEB=", web)}
+func planEnv(branch string, station, controller, web bool) []string {
+	return []string{"REF=refs/heads/" + branch, fmt.Sprint("STATION=", station), fmt.Sprint("CONTROLLER=", controller), fmt.Sprint("WEB=", web)}
 }
 
 func TestPlan(t *testing.T) {
-	const all = `services=["agent","controller","web"]`
+	const all = `services=["station","controller","web"]`
 	for name, c := range map[string]struct {
 		env        []string
 		appVersion string
@@ -45,8 +45,9 @@ func TestPlan(t *testing.T) {
 	}{
 		"main 只改了主控也三个都构建":  {planEnv("main", false, true, false), `"v1.2.3"`, []string{"env_dir=prod", "tag_prefix=v1.2.3", "release_version=v1.2.3", all}},
 		"版本号不带引号":           {planEnv("main", true, true, true), "v1.2.3", []string{"env_dir=prod", "tag_prefix=v1.2.3", "release_version=v1.2.3", all}},
-		"dev 只构建改到的，不打正式版本": {planEnv("dev", false, true, true), `"v1.2.3"`, []string{"env_dir=dev", "tag_prefix=dev", "release_version=", `services=["controller","web"]`}},
-		"dev 什么都没改":         {planEnv("dev", false, false, false), `"v1.2.3"`, []string{"env_dir=dev", "tag_prefix=dev", "release_version=", "services=[]"}},
+		"dev 只构建改到的，不打正式版本": {planEnv("dev", false, true, true), `"v1.2.3"`, []string{"env_dir=next", "tag_prefix=dev", "release_version=", `services=["controller","web"]`}},
+		"dev 只改了 Station":   {planEnv("dev", true, false, false), `"v1.2.3"`, []string{"env_dir=next", "tag_prefix=dev", "release_version=", `services=["station"]`}},
+		"dev 什么都没改":         {planEnv("dev", false, false, false), `"v1.2.3"`, []string{"env_dir=next", "tag_prefix=dev", "release_version=", "services=[]"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			out, errOut, ok := run(t, c.env, "plan.sh", chartWith(t, c.appVersion))
@@ -109,7 +110,7 @@ func newFakeRegistry(t *testing.T) *fakeRegistry {
 
 var (
 	registries = []string{"docker.io", "ghcr.io"}
-	components = []string{"agent", "controller", "web"}
+	components = []string{"station", "controller", "web"}
 )
 
 func imageOf(registry, component string) string {
@@ -216,7 +217,7 @@ func TestTagRelease_LookupFailureIsNotMissing(t *testing.T) {
 			if out, ok := f.release(); ok || !strings.Contains(out, "429") {
 				t.Errorf("该失败并写明 429：%s", out)
 			}
-			if got := f.get(imageOf("docker.io", "agent"), "v1.2.3"); got != "" {
+			if got := f.get(imageOf("docker.io", "station"), "v1.2.3"); got != "" {
 				t.Errorf("不该打上任何一个：%s", got)
 			}
 		})

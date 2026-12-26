@@ -33,12 +33,14 @@ var baseValues = []string{"clusterId=shop", "image.tag=v1.0.0-abc1234"}
 
 // render 一次渲染要的东西
 type render struct {
+	chart              string   // 安装包的目录；空 = chartDir
 	release, namespace string   // 空 = releaseName / releaseNS
 	set                []string // --set 的「键=值」，在 baseValues 之后
 	values             string   // 一份 values 文件的内容；空 = 不带
 	bare               bool     // 不带 baseValues
 	cluster            *fakeCluster
 	upgrade            bool
+	kubeVersion        string // 空 = 没有集群时用 helm 自带的那一版
 }
 
 // helmCommand 渲染用的子命令
@@ -57,7 +59,10 @@ func (r render) run(t *testing.T) (string, error) {
 	if r.namespace == "" {
 		r.namespace = releaseNS
 	}
-	args := []string{helmCommand, r.release, chartDir, "--namespace", r.namespace}
+	if r.chart == "" {
+		r.chart = chartDir
+	}
+	args := []string{helmCommand, r.release, r.chart, "--namespace", r.namespace}
 	set := r.set
 	if !r.bare {
 		set = append(append([]string{}, baseValues...), r.set...)
@@ -80,6 +85,9 @@ func (r render) run(t *testing.T) (string, error) {
 	}
 	if r.upgrade {
 		args = append(args, "--is-upgrade")
+	}
+	if r.kubeVersion != "" {
+		args = append(args, "--kube-version", r.kubeVersion)
 	}
 	cmd := exec.Command(helm, args...)
 	home := t.TempDir()

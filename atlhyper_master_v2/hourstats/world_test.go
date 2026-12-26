@@ -286,6 +286,23 @@ func (w *world) take() []*model.CreateCommandRequest {
 	return out
 }
 
+// takeAfter 等记下了 n 条再取走。几份并行地问、一份被拒时，调用方不等其余的就往下走，它们晚一点才记下：
+// 直接 take 会漏掉，落进下一次
+func (w *world) takeAfter(t testing.TB, n int) []*model.CreateCommandRequest {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		w.mu.Lock()
+		asked := len(w.asked)
+		w.mu.Unlock()
+		if asked >= n {
+			return w.take()
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("等了 5 秒只问了 %d 条，应为 %d", asked, n)
+		}
+	}
+}
+
 func names(reqs []*model.CreateCommandRequest) string {
 	var out []string
 	for _, r := range reqs {

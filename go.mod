@@ -44,6 +44,7 @@ require (
 	k8s.io/client-go v0.33.1
 	modernc.org/sqlite v1.57.0
 	oras.land/oras-go/v2 v2.7.1
+	sigs.k8s.io/yaml v1.4.0
 )
 
 require (
@@ -164,5 +165,4 @@ require (
 	sigs.k8s.io/json v0.0.0-20241010143419-9aa6b5e7a4b3 // indirect
 	sigs.k8s.io/randfill v1.0.0 // indirect
 	sigs.k8s.io/structured-merge-diff/v4 v4.6.0 // indirect
-	sigs.k8s.io/yaml v1.4.0 // indirect
 )

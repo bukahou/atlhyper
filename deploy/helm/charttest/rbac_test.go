@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 
@@ -77,48 +76,85 @@ func isWrite(grant string) bool {
 	return !strings.HasSuffix(grant, " get") && !strings.HasSuffix(grant, " list") && !strings.HasSuffix(grant, " watch")
 }
 
-// Agent 的权限正好是代码用到的：用到的都给了；多给的只能是读，且是代码会读的资源。只读那一档一项写权限都没有
-func TestRBAC_AgentMatchesCode(t *testing.T) {
+// collectorGrants 采集器要的：给应用发来的数据标上 Pod、工作负载（k8sattributes）、按 Pod 找抓取目标；抓 kubelet 时还要发现节点、读统计接口
+func collectorGrants(kubelet bool) map[string]bool {
+	out := map[string]bool{}
+	for _, resource := range []string{"/pods", "/namespaces", "apps/replicasets"} {
+		for _, verb := range []string{" get", " list", " watch"} {
+			out[resource+verb] = true
+		}
+	}
+	if kubelet {
+		for _, grant := range []string{"/nodes get", "/nodes list", "/nodes watch", "/nodes/stats get"} {
+			out[grant] = true
+		}
+	}
+	return out
+}
+
+func stationGrants(t *testing.T, set ...string) map[string]bool {
+	t.Helper()
+	ms := mustRender(t, render{set: append([]string{"secrets.existingSecret=s"}, set...)})
+	return grants(get[*rbacv1.ClusterRole](t, ms, "ClusterRole", releaseNS+"-"+releaseName+"-station"))
+}
+
+// Station 的权限正好是代码与采集器用到的：用到的都给了；多给的只能是读，且是代码会读的资源。只读那一档一项写权限都没有
+func TestRBAC_StationMatchesCode(t *testing.T) {
 	calls := agentCalls(t)
 	for _, must := range []string{"/pods delete", "/nodes patch", "/pods/log get", "apps/statefulsets patch", "metrics.k8s.io/nodes list", "argoproj.io/applications list"} {
 		if !calls[must] {
 			t.Fatalf("没有从代码里认出 %q，这条测试的认法过时了：%v", must, calls)
 		}
 	}
-	for _, readOnly := range []bool{false, true} {
-		value := "agent.rbac.readOnly=false"
-		if readOnly {
-			value = "agent.rbac.readOnly=true"
-		}
-		ms := mustRender(t, render{set: []string{"secrets.existingSecret=s", value}})
-		given := grants(get[*rbacv1.ClusterRole](t, ms, "ClusterRole", releaseNS+"-"+releaseName+"-agent"))
+	for _, tc := range []struct {
+		set       []string
+		readOnly  bool
+		collector map[string]bool
+	}{
+		{nil, false, collectorGrants(true)},
+		{[]string{"station.rbac.readOnly=true"}, true, collectorGrants(true)},
+		{[]string{"station.collector.scrape.kubelet=false"}, false, collectorGrants(false)},
+		{[]string{"telemetry.enabled=false"}, false, nil},
+	} {
+		given := stationGrants(t, tc.set...)
 		for call := range calls {
-			if given[call] == (readOnly && isWrite(call)) {
-				t.Errorf("只读 = %v 时，代码用到的 %q 给了 = %v", readOnly, call, given[call])
+			if given[call] == (tc.readOnly && isWrite(call)) {
+				t.Errorf("%v：代码用到的 %q 给了 = %v", tc.set, call, given[call])
+			}
+		}
+		for need := range tc.collector {
+			if !given[need] {
+				t.Errorf("%v：采集器缺 %q", tc.set, need)
 			}
 		}
 		for g := range given {
 			resource, _, _ := strings.Cut(g, " ")
-			used := slices.ContainsFunc([]string{" get", " list"}, func(verb string) bool { return calls[resource+verb] })
-			if isWrite(g) && !calls[g] || !used {
-				t.Errorf("只读 = %v 时多给了 %q", readOnly, g)
+			read := !isWrite(g) && !strings.HasSuffix(g, " watch") && (calls[resource+" get"] || calls[resource+" list"])
+			if !calls[g] && !read && !tc.collector[g] {
+				t.Errorf("%v：多给了 %q", tc.set, g)
 			}
 		}
 	}
 }
 
-// 采集器只读，且没有等于能进任何 Pod 的 nodes/proxy，也读不到 Secret
-func TestRBAC_CollectorReadsOnly(t *testing.T) {
-	ms := mustRender(t, render{set: []string{"secrets.existingSecret=s"}})
-	given := grants(get[*rbacv1.ClusterRole](t, ms, "ClusterRole", releaseNS+"-"+releaseName+"-otel-collector"))
-	for g := range given {
-		if isWrite(g) || strings.HasPrefix(g, "/nodes/proxy") || strings.HasPrefix(g, "/secrets") {
-			t.Errorf("采集器不该有 %q", g)
+// 等于能进任何 Pod 的 nodes/proxy 在哪一档都没有
+func TestRBAC_NoNodesProxy(t *testing.T) {
+	for g := range stationGrants(t) {
+		if strings.HasPrefix(g, "/nodes/proxy") {
+			t.Errorf("不该有 %q", g)
 		}
 	}
-	for _, need := range []string{"/pods watch", "/namespaces watch", "apps/replicasets watch", "/endpoints watch", "/nodes watch", "/nodes/stats get"} {
-		if !given[need] {
-			t.Errorf("采集器缺 %q", need)
+}
+
+// 关掉读 Secret：只少这一样，别的不变
+func TestRBAC_WithoutSecrets(t *testing.T) {
+	all, without := stationGrants(t), stationGrants(t, "station.rbac.readSecrets=false")
+	for g := range all {
+		if want := !strings.HasPrefix(g, "/secrets"); without[g] != want {
+			t.Errorf("%q 给了 = %v，want %v", g, without[g], want)
 		}
+	}
+	if len(all) != len(without)+2 {
+		t.Errorf("应当只少 get 与 list 两项：%d → %d", len(all), len(without))
 	}
 }

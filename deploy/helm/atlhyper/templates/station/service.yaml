@@ -1,0 +1,18 @@
+{{- if .Values.telemetry.enabled }}
+# 应用把链路、日志、指标发到这里（OTLP）
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "atlhyper.fullname" . }}-otel-collector
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . "station") | nindent 4 }}
+spec:
+  type: ClusterIP
+  # 收数据不看 Station 自己好没好：它没就绪或正在停的时候，采集器是能收的
+  publishNotReadyAddresses: true
+  selector: {{- include "atlhyper.selectorLabels" (list . "station") | nindent 4 }}
+  # 目标端口写数字：采集器是 sidecar，它的端口名不是每个版本的 K8s 都找得到
+  ports:
+    - { name: otlp-grpc, port: 4317, targetPort: 4317, appProtocol: grpc }
+    - { name: otlp-http, port: 4318, targetPort: 4318 }
+{{- end }}

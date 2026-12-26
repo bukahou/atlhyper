@@ -4,12 +4,12 @@ package config
 
 import (
 	"errors"
-	"fmt"
 	"log"
 	"net/url"
 	"os"
-	"reflect"
 	"strings"
+
+	"AtlHyper/common/envkeys"
 
 	"github.com/caarlos0/env/v11"
 )
@@ -19,7 +19,7 @@ import (
 func Load() (AppConfig, error) {
 	cfg, err := env.ParseAs[AppConfig]()
 	if err != nil {
-		return AppConfig{}, withEnvKeys(err)
+		return AppConfig{}, envkeys.Named(err, AppConfig{})
 	}
 	// 从文件或 Secret 注入的令牌常带换行，而带换行的值放不进请求头
 	cfg.Master.Token = strings.TrimSpace(cfg.Master.Token)
@@ -70,37 +70,4 @@ func describeSecretPresence(value string) string {
 		return "未配置"
 	}
 	return "已配置"
-}
-
-// withEnvKeys 解析错误只带 Go 字段名，换成运维认得的环境变量名
-func withEnvKeys(err error) error {
-	var agg env.AggregateError
-	if !errors.As(err, &agg) {
-		return err
-	}
-	keys := map[string][]string{}
-	envKeysByField(reflect.TypeOf(AppConfig{}), keys)
-	out := make([]error, 0, len(agg.Errors))
-	for _, e := range agg.Errors {
-		var pe env.ParseError
-		if errors.As(e, &pe) && len(keys[pe.Name]) > 0 {
-			out = append(out, fmt.Errorf("%s: 格式不对: %w", strings.Join(keys[pe.Name], " / "), pe.Err))
-			continue
-		}
-		out = append(out, e)
-	}
-	return errors.Join(out...)
-}
-
-func envKeysByField(t reflect.Type, out map[string][]string) {
-	for i := 0; i < t.NumField(); i++ {
-		f := t.Field(i)
-		if f.Type.Kind() == reflect.Struct && f.Tag.Get("env") == "" && f.Type.PkgPath() == t.PkgPath() {
-			envKeysByField(f.Type, out)
-			continue
-		}
-		if key, _, _ := strings.Cut(f.Tag.Get("env"), ","); key != "" {
-			out[f.Name] = append(out[f.Name], key)
-		}
-	}
 }

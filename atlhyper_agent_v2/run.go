@@ -1,0 +1,31 @@
+package atlhyper_agent_v2
+
+import (
+	"context"
+	"fmt"
+
+	"AtlHyper/atlhyper_agent_v2/config"
+	"AtlHyper/common/logger"
+)
+
+// RunFromEnv 按环境变量启动 Agent，一直跑到收到停止信号；配置无效时直接退出。
+// 几个程序入口（单独的 Agent、Station 的壳）跑的是同一个 Agent，都调这一个函数
+func RunFromEnv(ctx context.Context) error {
+	// 先读配置：日志的级别与格式也在里面
+	config.LoadConfig()
+	logger.Init(logger.Config{
+		Level:  config.GlobalConfig.Log.Level,
+		Format: config.GlobalConfig.Log.Format,
+	})
+	log.Info("Starting AtlHyper Agent V2...")
+
+	a, err := New()
+	if err != nil {
+		return fmt.Errorf("初始化失败: %w", err)
+	}
+	if err := a.Run(ctx); err != nil {
+		return fmt.Errorf("运行错误: %w", err)
+	}
+	log.Info("Agent 已停止")
+	return nil
+}

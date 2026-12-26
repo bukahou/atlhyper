@@ -5,7 +5,7 @@
 ##    dev 只跑快的；main 跑全套，另加竞态检测与浏览器测试（各跑什么见 test.yml 开头）。
 ##
 ## 分支决定环境（同一套流程，两个出口）：
-##   push dev  → tag `dev-<sha7>`    → 写 config 仓 apps/atlhyper/dev/
+##   push dev  → tag `dev-<sha7>`    → 写 config 仓 apps/atlhyper/next/
 ##   push main → tag `<正式版本号>-<sha7>` → 写 config 仓 apps/atlhyper/prod/
 ##
 ## 构建哪些组件：dev 只构建改到的；main 三个都构建，一次发布里三个镜像同一个标签（安装包只填一个版本）。
@@ -54,7 +54,7 @@ env:
 
 jobs:
   # ────────────────────────────────────────────────────────────
-  # ① 判断改了哪些组件 + 这次是 dev 还是 prod
+  # ① 判断改了哪些组件 + 这次写 next 还是 prod
   # ────────────────────────────────────────────────────────────
   plan:
     name: plan
@@ -109,8 +109,11 @@ jobs:
               - 'model_v3/**'
               - 'deploy/docker/**'
               - '.github/workflows/release.yml'
-            agent:
+            # Station 的壳就是 atlhyper_agent_v2，它改了 Station 也要重新构建
+            station:
               - *shared
+              - 'atlhyper_station/**'
+              - 'cmd/atlhyper_station/**'
               - 'atlhyper_agent_v2/**'
               - 'cmd/atlhyper_agent_v2/**'
             controller:
@@ -128,7 +131,7 @@ jobs:
         id: pack
         env:
           REF: ${{ github.ref }}
-          AGENT: ${{ steps.filter.outputs.agent }}
+          STATION: ${{ steps.filter.outputs.station }}
           CONTROLLER: ${{ steps.filter.outputs.controller }}
           WEB: ${{ steps.filter.outputs.web }}
         run: |

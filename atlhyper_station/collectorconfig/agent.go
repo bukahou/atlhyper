@@ -1,0 +1,86 @@
+package collectorconfig
+
+import (
+	"net"
+	"strconv"
+	"time"
+)
+
+// layout 只有一条管道：抓一次就是一批，不用再攒；集群名由 Station 统一写
+func (p AgentParams) layout() config {
+	metricsHost, metricsPort := splitAddress(p.MetricsAddress)
+	return config{
+		Receivers: components{receiverPrometheus: scrape(nodeExporterScrape(p.NodeExporter.Address, p.NodeName))},
+		Processors: components{
+			processorMemory: limitMemory(p.Memory),
+			processorOwnPod: stampOwnPod(p),
+		},
+		Exporters:  components{exporterStation: sendToStation(p.StationURL, p.Buffer)},
+		Extensions: components{extensionHealth: listen{p.HealthAddress}},
+		Service: service{
+			Extensions: []string{extensionHealth},
+			Pipelines: map[string]pipeline{
+				"metrics": {
+					Receivers:  []string{receiverPrometheus},
+					Processors: []string{processorMemory, processorOwnPod},
+					Exporters:  []string{exporterStation},
+				},
+			},
+			Telemetry: exposeSelf(metricsHost, metricsPort),
+		},
+	}
+}
+
+// splitAddress 拆开已经由 checkAddress 核对过的「主机:端口」
+func splitAddress(address string) (host string, port int) {
+	host, digits, _ := net.SplitHostPort(address)
+	port, _ = strconv.Atoi(digits)
+	return host, port
+}
+
+// stampOwnPod 写明数据来自哪个 Pod，Station 按 Pod 名补上其余的（工作负载、启动时间、镜像标签）。
+//
+// 不写的话这些属性全都没有：Station 对 Pod 靠的是数据自己带的 Pod 名或连接的来源地址，而用宿主机网络的 Pod
+// 来源地址是机器的地址，对不上。采集器直接去抓 node-exporter 时这几个属性由 K8s 的服务发现给，键要和那时一样。
+func stampOwnPod(p AgentParams) resourceProcessor {
+	stamp := func(key, value string) attributeAction {
+		return attributeAction{Key: key, Value: literal(value), Action: "insert"}
+	}
+	attributes := []attributeAction{
+		stamp("k8s.node.name", p.NodeName),
+		stamp("k8s.namespace.name", p.Pod.Namespace),
+		stamp("k8s.pod.name", p.Pod.Name),
+		stamp("k8s.pod.uid", p.Pod.UID),
+	}
+	if p.NodeExporter.Container != "" {
+		attributes = append(attributes, stamp("k8s.container.name", p.NodeExporter.Container)) // Station 按它找镜像标签
+	}
+	return resourceProcessor{Attributes: attributes}
+}
+
+type otlpHTTPExporter struct {
+	Endpoint string       `json:"endpoint"`
+	Timeout  string       `json:"timeout"`
+	Retry    retryPolicy  `json:"retry_on_failure"`
+	Queue    sendingQueue `json:"sending_queue"`
+}
+
+// sendToStation 用 OTLP/HTTP 推给 Station。
+//
+//   - 不用 gRPC：它断线后自己决定多久再连，最长隔两分钟，采集器没有开放这个设置，Station 回来之后要多等这么久才接得上；
+//     HTTP 每次重试都重新连，隔多久由这里定。
+//   - 一直重试、不按时间放弃（max_elapsed_time 为 0）：攒多少由队列的长度管，排满之后新抓到的丢掉。
+//   - 一路一路地送：接上之后几十批几秒就送完，先后也不乱。
+func sendToStation(stationURL string, buffer time.Duration) otlpHTTPExporter {
+	return otlpHTTPExporter{
+		Endpoint: literal(stationURL),
+		Timeout:  "10s",
+		Retry:    retryPolicy{Enabled: true, InitialInterval: "1s", MaxInterval: "10s", MaxElapsedTime: "0s"},
+		Queue:    sendingQueue{Size: scrapesWithin(buffer), Consumers: 1},
+	}
+}
+
+// scrapesWithin 这么长的时间里抓几次，不足一次的按一次算
+func scrapesWithin(d time.Duration) int {
+	return int((d + nodeScrapeInterval - 1) / nodeScrapeInterval)
+}

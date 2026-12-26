@@ -1,0 +1,15 @@
+{{- if not .Values.master.persistence.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "atlhyper.controllerClaim" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . "controller") | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- include "atlhyper.storageClass" . | nindent 2 }}
+  resources:
+    requests: { storage: {{ .Values.master.persistence.size }} }
+{{- end }}

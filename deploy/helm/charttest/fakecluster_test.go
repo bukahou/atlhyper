@@ -19,7 +19,7 @@ import (
 type fakeCluster struct {
 	server *httptest.Server
 	secret *corev1.Secret // releaseNS 里的
-	claim  *corev1.PersistentVolumeClaim
+	claims map[string]*corev1.PersistentVolumeClaim
 	// forbidSecrets 装的人没有读 Secret 的权限
 	forbidSecrets bool
 }
@@ -52,7 +52,7 @@ func clusterKind(plural, kind string) metav1.APIResource {
 
 func newFakeCluster(t *testing.T) *fakeCluster {
 	t.Helper()
-	c := &fakeCluster{}
+	c := &fakeCluster{claims: map[string]*corev1.PersistentVolumeClaim{}}
 	mux := http.NewServeMux()
 	answer := func(path string, body any) {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, body) })
@@ -85,11 +85,12 @@ func newFakeCluster(t *testing.T) *fakeCluster {
 		}
 	})
 	mux.HandleFunc("GET /api/v1/namespaces/"+releaseNS+"/persistentvolumeclaims/{name}", func(w http.ResponseWriter, r *http.Request) {
-		if c.claim == nil || c.claim.Name != r.PathValue("name") {
+		claim := c.claims[r.PathValue("name")]
+		if claim == nil {
 			writeJSON(w, http.StatusNotFound, status(http.StatusNotFound, metav1.StatusReasonNotFound))
 			return
 		}
-		writeJSON(w, http.StatusOK, c.claim)
+		writeJSON(w, http.StatusOK, claim)
 	})
 	c.server = httptest.NewServer(mux)
 	t.Cleanup(c.server.Close)
@@ -112,7 +113,7 @@ func (c *fakeCluster) withSecret(name string, data map[string]string) *fakeClust
 }
 
 func (c *fakeCluster) withClaim(name string) *fakeCluster {
-	c.claim = &corev1.PersistentVolumeClaim{TypeMeta: metav1.TypeMeta{Kind: "PersistentVolumeClaim", APIVersion: "v1"}, ObjectMeta: leftBehind(name)}
+	c.claims[name] = &corev1.PersistentVolumeClaim{TypeMeta: metav1.TypeMeta{Kind: "PersistentVolumeClaim", APIVersion: "v1"}, ObjectMeta: leftBehind(name)}
 	return c
 }
 
