@@ -30,29 +30,29 @@ func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 		ownerName = owner.Name
 	}
 
-	// 构建容器状态映射（用于合并 spec 和 status）
-	containerStatusMap := make(map[string]corev1.ContainerStatus)
+	// 容器状态（用于合并 spec 和 status）；容器名在主容器与初始化容器之间不重复
+	statuses := make(map[string]corev1.ContainerStatus)
 	for _, cs := range k8sPod.Status.ContainerStatuses {
-		containerStatusMap[cs.Name] = cs
+		statuses[cs.Name] = cs
 	}
-	initContainerStatusMap := make(map[string]corev1.ContainerStatus)
 	for _, cs := range k8sPod.Status.InitContainerStatuses {
-		initContainerStatusMap[cs.Name] = cs
+		statuses[cs.Name] = cs
 	}
+	running, setup := splitContainers(&k8sPod.Spec)
 
 	// 计算 ready 字符串和总重启次数
-	totalContainers := len(k8sPod.Spec.Containers)
 	readyContainers := 0
-	var totalRestarts int32 = 0
-	for _, cs := range k8sPod.Status.ContainerStatuses {
+	var totalRestarts int32
+	for i := range running {
+		cs := statuses[running[i].Name]
 		if cs.Ready {
 			readyContainers++
 		}
 		totalRestarts += cs.RestartCount
 	}
 	readyStr := ""
-	if totalContainers > 0 {
-		readyStr = strconv.Itoa(readyContainers) + "/" + strconv.Itoa(totalContainers)
+	if len(running) > 0 {
+		readyStr = strconv.Itoa(readyContainers) + "/" + strconv.Itoa(len(running))
 	}
 
 	// 获取 PodIPs
@@ -95,6 +95,11 @@ func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 		}
 		if reason == "" && sidecarReason != "" {
 			reason, message = sidecarReason, sidecarMessage
+		}
+		if reason == podInitializing {
+			if r, m := blockingSidecar(running, statuses); r != "" {
+				reason, message = r, m
+			}
 		}
 	}
 
@@ -231,13 +236,13 @@ func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 	}
 
 	// Containers（合并 spec 和 status）
-	for _, c := range k8sPod.Spec.Containers {
-		pod.Containers = append(pod.Containers, convertPodContainer(&c, containerStatusMap[c.Name]))
+	for i := range running {
+		pod.Containers = append(pod.Containers, convertPodContainer(&running[i], statuses[running[i].Name]))
 	}
 
 	// Init Containers
-	for _, c := range k8sPod.Spec.InitContainers {
-		pod.InitContainers = append(pod.InitContainers, convertPodContainer(&c, initContainerStatusMap[c.Name]))
+	for i := range setup {
+		pod.InitContainers = append(pod.InitContainers, convertPodContainer(&setup[i], statuses[setup[i].Name]))
 	}
 
 	return pod
