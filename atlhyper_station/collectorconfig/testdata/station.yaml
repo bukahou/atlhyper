@@ -77,7 +77,7 @@ receivers:
     config:
       scrape_configs:
       - job_name: kubelet-volumes
-        scrape_interval: 60s
+        scrape_interval: 1m
         scheme: https
         authorization:
           credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
@@ -169,6 +169,12 @@ processors:
       span:
       - IsMatch(attributes["http.route"], "^/actuator/health(/.*)?$")
       - IsMatch(attributes["url.path"], "^/actuator/health(/.*)?$")
+  transform/kubelet_as_is:
+    error_mode: ignore
+    metric_statements:
+    - context: resource
+      statements:
+      - keep_keys(attributes, ["k8s.node.name", "k8s.pod.uid", "k8s.namespace.name", "k8s.pod.name", "k8s.container.name", "k8s.persistentvolumeclaim.name"]) where attributes["atlhyper.source"] == "kubelet"
   transform/restore_instance:
     metric_statements:
     - context: datapoint
@@ -243,6 +249,7 @@ service:
       processors:
       - memory_limiter
       - k8sattributes
+      - transform/kubelet_as_is
       - transform/restore_instance
       - transform/ingress_normalize
       - batch/metrics

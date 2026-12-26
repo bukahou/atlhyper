@@ -4,7 +4,8 @@ package collectorconfig
 const (
 	receiverOTLP       = "otlp"
 	receiverPrometheus = "prometheus"
-	receiverKubelet    = "receiver_creator/kubeletstats"
+	receiverKubelet    = "receiver_creator/kubeletstats" // Station 去各台机器抓
+	receiverOwnKubelet = "kubeletstats"                  // 每台机器上的采集器只抓本机的
 
 	receiverContainerLogs = "file_log/containers"
 
@@ -18,6 +19,8 @@ const (
 	processorRestoreInstance = "transform/restore_instance"
 	processorIngress         = "transform/ingress_normalize"
 	processorOwnPod          = "resource/pod"
+	processorFromKubelet     = "resource/from_kubelet"
+	processorKubeletAsIs     = "transform/kubelet_as_is"
 	processorNode            = "resource/node"
 	processorOldLogs         = "filter/old_logs"
 	processorContainerLogs   = "transform/container_logs"
@@ -72,11 +75,11 @@ func (p StationParams) layout() config {
 	return c
 }
 
-// addMetrics 应用推来的指标，与按 opts 去抓的入口、丢包。
+// addMetrics 应用与各台机器上的采集器推来的指标，与按 opts 去抓的入口、丢包。
 // 应用推来的按连接对上 Pod；抓来的没有连接、也不带 Pod 名，对不上就原样通过
 func addMetrics(c *config, opts ScrapeParams) {
 	receivers := []string{receiverOTLP}
-	processors := []string{processorMemory, processorPodInfo, processorRestoreInstance}
+	processors := []string{processorMemory, processorPodInfo, processorKubeletAsIs, processorRestoreInstance}
 	var jobs []scrapeJob
 	if opts.CiliumEnvoy {
 		jobs = append(jobs, ciliumEnvoyJob())
@@ -90,6 +93,7 @@ func addMetrics(c *config, opts ScrapeParams) {
 		c.Receivers[receiverPrometheus] = scrape(jobs...)
 		receivers = append(receivers, receiverPrometheus)
 	}
+	c.Processors[processorKubeletAsIs] = keepKubeletAsIs()
 	c.Service.Pipelines["metrics"] = pipeline{
 		Receivers:  receivers,
 		Processors: append(processors, processorBatchMetrics, processorResource),

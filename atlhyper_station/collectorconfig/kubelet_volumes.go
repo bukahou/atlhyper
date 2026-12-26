@@ -6,9 +6,9 @@ import (
 	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
 )
 
-// 存储卷还剩多少：抓各台机器的 kubelet 自己的 /metrics，里面只有 PVC 的卷，一个 PVC 一条，带着命名空间与 PVC 的名字。
+// 存储卷还剩多少：抓 kubelet 自己的 /metrics，里面只有 PVC 的卷，一个 PVC 一条，带着命名空间与 PVC 的名字。
 //
-// 为什么不用 kubeletstats 顺带取（见 kubeletUsage）：它报的是每个 Pod 的每一个卷（ConfigMap、Secret、emptyDir 都算，
+// 为什么不用 kubeletstats 顺带取（见 kubeletStats）：它报的是每个 Pod 的每一个卷（ConfigMap、Secret、emptyDir 都算，
 // 一台机器上百个），而且不说是哪个 PVC。要它说出来就得多调 kubelet 的 /pods，在没有细粒度 kubelet 授权的版本上要 nodes/proxy，
 // 那等于能进任何 Pod。这里只要 nodes/metrics。
 //
@@ -31,8 +31,7 @@ const (
 // serviceAccountToken 服务账号的令牌，K8s 会定期换，采集器每次抓都重新读
 const serviceAccountToken = "/var/run/secrets/kubernetes.io/serviceaccount/token"
 
-// kubeletVolumesJob 每分钟一次：kubelet 自己也是一分钟才算一遍各个卷的用量。
-// 按机器发现，地址就是那台机器的 kubelet；不核对证书的理由同 kubeletUsage
+// kubeletVolumesJob 抓谁由调用的一方填；不核对证书的理由同 kubeletStats
 func kubeletVolumesJob() scrapeJob {
 	var names []string
 	for _, metric := range query.KubeletVolumeMetrics {
@@ -40,11 +39,10 @@ func kubeletVolumesJob() scrapeJob {
 	}
 	return scrapeJob{
 		JobName:       "kubelet-volumes",
-		Interval:      "60s",
+		Interval:      shortDuration(kubeletVolumesInterval),
 		Scheme:        "https",
 		Authorization: &scrapeAuthorization{CredentialsFile: serviceAccountToken},
 		TLS:           &scrapeTLS{InsecureSkipVerify: true},
-		Discovery:     []k8sDiscovery{{Role: "node"}},
 		MetricRelabel: []relabelRule{keepMatching(strings.Join(names, "|"), labelMetricName)},
 	}
 }
@@ -85,18 +83,23 @@ type groupByAttributes struct {
 	Keys []string `json:"keys"`
 }
 
-// addKubeletVolumes 单独一条管道，只写 ClickHouse。
+// addVolumeProcessors 从抓到的到能入库的，返回依次经过哪几个处理。
 // 抓来的一台机器上全部的卷在同一个资源下，而查询按资源属性认 PVC，所以要分开
-func addKubeletVolumes(c *config) {
-	c.Receivers[receiverKubeletVolumes] = scrape(kubeletVolumesJob())
+func addVolumeProcessors(c *config) []string {
 	c.Processors[processorVolumeFilter] = keepVolumeUsage()
 	c.Processors[processorVolumeNames] = nameVolumeUsage()
 	c.Processors[processorVolumeGroup] = groupByAttributes{Keys: []string{query.KubeletAttrNamespace, query.KubeletAttrPVC}}
+	return []string{processorVolumeFilter, processorVolumeNames, processorVolumeGroup}
+}
+
+// addKubeletVolumes 由 Station 去抓：按机器发现，地址就是那台机器的 kubelet。单独一条管道，只写 ClickHouse
+func addKubeletVolumes(c *config) {
+	job := kubeletVolumesJob()
+	job.Discovery = []k8sDiscovery{{Role: "node"}}
+	c.Receivers[receiverKubeletVolumes] = scrape(job)
 	c.Service.Pipelines["metrics/kubelet_volumes"] = pipeline{
-		Receivers: []string{receiverKubeletVolumes},
-		Processors: []string{
-			processorMemory, processorVolumeFilter, processorVolumeNames, processorVolumeGroup, processorBatchMetrics, processorResource,
-		},
-		Exporters: []string{exporterClickHouse},
+		Receivers:  []string{receiverKubeletVolumes},
+		Processors: append(append([]string{processorMemory}, addVolumeProcessors(c)...), processorBatchMetrics, processorResource),
+		Exporters:  []string{exporterClickHouse},
 	}
 }

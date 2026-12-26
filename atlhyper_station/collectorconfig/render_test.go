@@ -119,7 +119,7 @@ func TestDifferences_SeesEveryKindOfChange(t *testing.T) {
 // 每个组件都在用、管道里写的每个编号都有定义、每条管道都有接收与导出：
 // 定义了没接上的组件采集器不会报错；用了没定义的、两头缺一头的它拒绝启动
 func TestRender_EveryComponentIsWired(t *testing.T) {
-	layouts := map[string]config{"每台机器上的": agentParams().layout(), "每台机器上的，收日志": logParams().layout(), "每台机器上的，只收日志": logsOnlyParams().layout()}
+	layouts := map[string]config{"每台机器上的": agentParams().layout(), "每台机器上的，收日志": logParams().layout(), "每台机器上的，只收日志": logsOnlyParams().layout(), "每台机器上的，采 kubelet": kubeletParams().layout()}
 	for scrape, params := range everyScrape() {
 		p := sampleParams()
 		p.Scrape = params

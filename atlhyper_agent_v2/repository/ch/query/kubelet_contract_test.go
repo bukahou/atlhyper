@@ -47,7 +47,7 @@ func TestVerifyKubeletStatsCollected_Volumes(t *testing.T) {
 		{"有一个不是本机目录", usage, []cluster.Pod{podWith("Running", claim("cache"), claim("db-data"))}, nil,
 			[]cluster.PersistentVolume{volume("HostPath", "cache"), volume("CSI", "db-data")}, []string{KubeletVolumeCapacity}},
 		{"读不到 Pod，说不出该不该有", usage, nil, errors.New("没有权限"), nil, []string{"没有权限"}},
-		{"Pod 与容器的没采到", volumes, nil, nil, nil, []string{KubeletContainerCPU, KubeletPodMemory, "receiver_creator/kubeletstats"}},
+		{"Pod 与容器的没采到", volumes, nil, nil, nil, []string{KubeletContainerCPU, KubeletPodMemory, "每台节点", "kubeletstats", "nodes/stats"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, printed := loggertest.CaptureExport(t)

@@ -30,6 +30,7 @@ var (
 // 新写一句带「Agent」的先想清楚说的是谁
 var perNode = map[string]string{
 	`atlhyper_agent_v2/agent.go: Agent`: "日志的模块名，不是话",
+	`atlhyper_agent_v2/repository/ch/query/kubelet_contract.go: 由每台节点上的 Agent 采，看它的采集器日志里 kubeletstats 与 prometheus/kubelet_volumes 的报错，和它的账号有没有 nodes/stats、nodes/metrics 的读权限`: "每台节点上的那个",
 }
 
 func TestAgentMeansTheOneOnEveryNode(t *testing.T) {

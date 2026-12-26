@@ -1,7 +1,7 @@
 // kubelet_catalog.go 是 Agent 依赖的 kubelet 用量（Pod、容器、存储卷）的指标与资源属性 —— 采集与查询两端的对齐点。
 //
-// 采集端：atlhyper_station/collectorconfig。Pod 与容器的来自官方的 kubeletstats 接收器（receiver_creator/kubeletstats +
-// filter/kubeletstats，只放行这几个指标）；存储卷的来自 kubelet 自己的 /metrics，改成这里的名字再入库（kubelet_volumes.go）。
+// 采集端：atlhyper_station/collectorconfig，由每台节点上的 Agent 采本机的（own_kubelet.go）。Pod 与容器的来自官方的 kubeletstats
+// 接收器，只放行这几个指标（filter/kubeletstats）；存储卷的来自 kubelet 自己的 /metrics，改成这里的名字再入库（kubelet_volumes.go）。
 // 查询端：容量查询（capacity.go）与 Pod 曲线（metrics_pod.go）只认这里的常量；采集器那边改名时只改这一处。
 // 自检：VerifyKubeletStatsCollected（kubelet_contract.go）核对 ClickHouse 里采到了没有。
 package query
@@ -47,7 +47,7 @@ var podMetricNames = map[string]string{
 // kubelet 用量的资源属性。存储卷的只有命名空间与 PVC，不说挂在哪个 Pod 上
 const (
 	KubeletAttrNamespace = "k8s.namespace.name"
-	kubeletAttrPod       = "k8s.pod.name"
-	kubeletAttrContainer = "k8s.container.name"
+	KubeletAttrPod       = "k8s.pod.name"
+	KubeletAttrContainer = "k8s.container.name"
 	KubeletAttrPVC       = "k8s.persistentvolumeclaim.name"
 )

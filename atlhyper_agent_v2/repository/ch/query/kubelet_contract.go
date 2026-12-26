@@ -11,6 +11,9 @@ import (
 	"AtlHyper/common/logger"
 )
 
+// kubeletUsageRemedy 没采到时去看哪里
+const kubeletUsageRemedy = "由每台节点上的 Agent 采，看它的采集器日志里 kubeletstats 与 prometheus/kubelet_volumes 的报错，和它的账号有没有 nodes/stats、nodes/metrics 的读权限"
+
 // VerifyKubeletStatsCollected 核对容量查询与 Pod 曲线用到的 kubelet 用量采到了没有。
 // 没采到时这里报警告：容量页的存储卷预测与「申请的和实际用的」会一直显示数据不够。
 // 存储卷的只在集群里有 kubelet 该报的卷时才算没采到
@@ -29,7 +32,7 @@ func VerifyKubeletStatsCollected(ctx context.Context, client sdk.ClickHouseClien
 
 	if lost := missing(KubeletStatsMetrics); len(lost) > 0 {
 		logger.Warn("[契约自检] Pod 与容器的用量没有采到，容量页的实际用量与 Pod 曲线显示数据不够",
-			"缺失", strings.Join(lost, ","), "处理", "核对采集器的 receiver_creator/kubeletstats 与 filter/kubeletstats")
+			"缺失", strings.Join(lost, ","), "处理", kubeletUsageRemedy)
 	} else {
 		logger.Info("[契约自检] 通过", "清单", "kubeletstats", "数量", len(KubeletStatsMetrics))
 	}
@@ -47,7 +50,7 @@ func VerifyKubeletStatsCollected(ctx context.Context, client sdk.ClickHouseClien
 		logger.Info("[契约自检] 跳过：没有挂着的 PVC，或者都是本机目录类的卷（kubelet 不报它们的用量）", "清单", "存储卷用量")
 	default:
 		logger.Warn("[契约自检] 存储卷用量没有采到，容量页的存储卷显示数据不够",
-			"缺失", strings.Join(lost, ","), "挂着的 PVC", len(claims), "处理", "核对采集器的 prometheus/kubelet_volumes，与它的账号有没有 nodes/metrics 的读权限")
+			"缺失", strings.Join(lost, ","), "挂着的 PVC", len(claims), "处理", kubeletUsageRemedy)
 	}
 }
 

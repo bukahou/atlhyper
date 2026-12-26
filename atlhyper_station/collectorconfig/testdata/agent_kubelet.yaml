@@ -1,0 +1,93 @@
+# 采本机的 kubelet 之后，每台机器上那一个采集器的配置比 agent.yaml 多出来的部分。盖到 agent.yaml 上要与生成的逐项相同。
+# 抓什么、留什么取自 Station 原来那几段（station.yaml 里的 receiver_creator/kubeletstats 与 kubelet_volumes）。
+receivers:
+  kubeletstats:
+    auth_type: serviceAccount
+    collection_interval: 30s
+    endpoint: 192.0.2.10:10250
+    insecure_skip_verify: true
+    metric_groups:
+    - container
+    - pod
+  prometheus/kubelet_volumes:
+    config:
+      scrape_configs:
+      - job_name: kubelet-volumes
+        scrape_interval: 1m
+        scheme: https
+        authorization:
+          credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        tls_config:
+          insecure_skip_verify: true
+        static_configs:
+        - targets:
+          - 192.0.2.10:10250
+        metric_relabel_configs:
+        - source_labels:
+          - __name__
+          regex: kubelet_volume_stats_available_bytes|kubelet_volume_stats_capacity_bytes
+          action: keep
+processors:
+  filter/kubeletstats:
+    error_mode: ignore
+    metric_conditions:
+    - metric.name != "k8s.pod.cpu.usage" and metric.name != "k8s.pod.memory.working_set" and metric.name != "container.cpu.usage" and metric.name != "container.memory.working_set"
+  filter/kubelet_volumes:
+    error_mode: ignore
+    metric_conditions:
+    - metric.name != "kubelet_volume_stats_available_bytes" and metric.name != "kubelet_volume_stats_capacity_bytes"
+    - datapoint.flags == FLAG_NO_RECORDED_VALUE
+  transform/kubelet_volumes:
+    error_mode: ignore
+    metric_statements:
+    - context: datapoint
+      statements:
+      - set(attributes["k8s.namespace.name"], attributes["namespace"])
+      - set(attributes["k8s.persistentvolumeclaim.name"], attributes["persistentvolumeclaim"])
+      - delete_key(attributes, "namespace")
+      - delete_key(attributes, "persistentvolumeclaim")
+    - context: metric
+      statements:
+      - set(name, "k8s.volume.available") where name == "kubelet_volume_stats_available_bytes"
+      - set(name, "k8s.volume.capacity") where name == "kubelet_volume_stats_capacity_bytes"
+    - context: resource
+      statements:
+      - keep_keys(attributes, ["k8s.node.name"])
+  groupbyattrs/kubelet_volumes:
+    keys:
+    - k8s.namespace.name
+    - k8s.persistentvolumeclaim.name
+  resource/from_kubelet:
+    attributes:
+    - key: k8s.node.name
+      value: node-1
+      action: insert
+    - key: atlhyper.source
+      value: kubelet
+      action: insert
+exporters:
+  otlp_http:
+    sending_queue:
+      queue_size: 105
+service:
+  pipelines:
+    metrics/kubeletstats:
+      receivers:
+      - kubeletstats
+      processors:
+      - memory_limiter
+      - filter/kubeletstats
+      - resource/from_kubelet
+      exporters:
+      - otlp_http
+    metrics/kubelet_volumes:
+      receivers:
+      - prometheus/kubelet_volumes
+      processors:
+      - memory_limiter
+      - filter/kubelet_volumes
+      - transform/kubelet_volumes
+      - groupbyattrs/kubelet_volumes
+      - resource/from_kubelet
+      exporters:
+      - otlp_http

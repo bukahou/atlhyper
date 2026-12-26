@@ -2,6 +2,8 @@ package config
 
 import (
 	"errors"
+	"net"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,16 +22,20 @@ type agentCollectorEnv struct {
 	PodNamespace string `env:"POD_NAMESPACE,required,notEmpty"`
 	PodUID       string `env:"POD_UID,required,notEmpty"`
 
-	// 节点指标与容器日志，至少有一样
+	// 节点指标、kubelet 的用量、容器日志，至少有一样
 	NodeExporterAddress   string `env:"AGENT_NODE_EXPORTER_ADDRESS"`   // 去哪抓 node-exporter，主机:端口；没有可抓的、只收日志时不写
 	NodeExporterContainer string `env:"AGENT_NODE_EXPORTER_CONTAINER"` // node-exporter 是这个 Pod 里的哪个容器；用机器上已有的那一个时不写
+	// 本机 kubelet 的端口，一般是 10250；不写 = 不采 Pod、容器与存储卷的用量（由 Station 去抓的那种装法）。
+	// 采的话要写 NODE_IP，还要给采集器一个能读 nodes/stats 与 nodes/metrics 的账号
+	KubeletPort uint16 `env:"AGENT_KUBELET_PORT"`
+	NodeIP      string `env:"NODE_IP"` // 这台机器自己的地址，由 K8s 填进来（status.hostIP）
 	// 收哪些命名空间里容器的标准输出，逗号分隔；不写 = 不收。不能有自己所在的那一个
 	LogNamespaces []string `env:"AGENT_LOG_NAMESPACES"`
 	// 各个日志文件读到哪了记在哪个目录：换一个 Pod 之后还要在，所以要挂宿主机的目录；采集器要写得进去。不收日志时用不到
 	LogPositionDir string `env:"AGENT_LOG_POSITION_DIR" envDefault:"/var/lib/atlhyper-agent"`
 
 	StationURL string        `env:"AGENT_STATION_URL,required,notEmpty"` // Station 收数据的地址，如 http://otel-collector:4318
-	Buffer     time.Duration `env:"AGENT_BUFFER,required,notEmpty"`      // Station 收不了的时候节点指标最多攒多久，如 15m；攒得越久内存用得越多
+	Buffer     time.Duration `env:"AGENT_BUFFER,required,notEmpty"`      // Station 收不了的时候节点指标与 kubelet 的用量最多攒多久，如 15m；攒得越久内存用得越多
 
 	MemoryLimitMiB int    `env:"AGENT_COLLECTOR_MEMORY_LIMIT_MIB,required,notEmpty"` // 采集器自己限的内存，比容器的上限低
 	MemorySpikeMiB int    `env:"AGENT_COLLECTOR_MEMORY_SPIKE_MIB,required,notEmpty"` // 给突增留的余量
@@ -41,8 +47,12 @@ type agentCollectorEnv struct {
 func LoadAgentCollectorParams() (collectorconfig.AgentParams, error) {
 	cfg, err := env.ParseAs[agentCollectorEnv]()
 	problems := []error{envkeys.Named(err, agentCollectorEnv{})}
-	if cfg.NodeExporterAddress == "" && len(cfg.LogNamespaces) == 0 {
-		problems = append(problems, errors.New("AGENT_NODE_EXPORTER_ADDRESS（去哪抓 node-exporter，主机:端口）与 AGENT_LOG_NAMESPACES（收哪些命名空间的容器日志，逗号分隔）都没有配：至少要有一样"))
+	if cfg.NodeExporterAddress == "" && cfg.KubeletPort == 0 && len(cfg.LogNamespaces) == 0 {
+		problems = append(problems, errors.New("AGENT_NODE_EXPORTER_ADDRESS（去哪抓 node-exporter，主机:端口）、AGENT_KUBELET_PORT（本机 kubelet 的端口）"+
+			"与 AGENT_LOG_NAMESPACES（收哪些命名空间的容器日志，逗号分隔）都没有配：至少要有一样"))
+	}
+	if cfg.KubeletPort != 0 && cfg.NodeIP == "" {
+		problems = append(problems, errors.New("写了 AGENT_KUBELET_PORT，没有写 NODE_IP：要给这台机器自己的地址（status.hostIP）"))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return collectorconfig.AgentParams{}, err
@@ -50,9 +60,14 @@ func LoadAgentCollectorParams() (collectorconfig.AgentParams, error) {
 	for i, namespace := range cfg.LogNamespaces { // 逗号后面习惯空一格
 		cfg.LogNamespaces[i] = strings.TrimSpace(namespace)
 	}
+	var kubelet collectorconfig.KubeletParams
+	if cfg.KubeletPort != 0 {
+		kubelet.Address = net.JoinHostPort(cfg.NodeIP, strconv.Itoa(int(cfg.KubeletPort)))
+	}
 	return collectorconfig.AgentParams{
 		NodeName:       cfg.NodeName,
 		NodeExporter:   collectorconfig.NodeExporterParams{Address: cfg.NodeExporterAddress, Container: cfg.NodeExporterContainer},
+		Kubelet:        kubelet,
 		Logs:           collectorconfig.LogParams{Namespaces: cfg.LogNamespaces, PositionDir: cfg.LogPositionDir},
 		Pod:            collectorconfig.PodParams{Name: cfg.PodName, Namespace: cfg.PodNamespace, UID: cfg.PodUID},
 		StationURL:     cfg.StationURL,

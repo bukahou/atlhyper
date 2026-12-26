@@ -1,6 +1,10 @@
 package collectorconfig
 
-import "AtlHyper/atlhyper_agent_v2/repository/ch/query"
+import (
+	"time"
+
+	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+)
 
 // 应用把链路、日志、指标发到这两个端口；K8s 的 Service 与各应用的环境变量都写着它们
 const (
@@ -71,7 +75,7 @@ type k8sDiscovery struct {
 // staticTarget 写死的目标，与给它们带的标签
 type staticTarget struct {
 	Targets []string          `json:"targets"`
-	Labels  map[string]string `json:"labels"`
+	Labels  map[string]string `json:"labels,omitempty"`
 }
 
 type namespaceFilter struct {
@@ -200,24 +204,34 @@ type kubeletStatsReceive struct {
 	MetricGroups       []string `json:"metric_groups"`
 }
 
-// kubeletUsage Pod 与容器的 CPU、内存：向每台节点的 kubelet 要。存储卷的用量见 kubeletVolumesJob。
+// kubelet 的用量多久抓一次。存储卷的 kubelet 自己也是一分钟才算一遍
+const (
+	kubeletUsageInterval   = 30 * time.Second
+	kubeletVolumesInterval = time.Minute
+)
+
+// kubeletStats Pod 与容器的 CPU、内存：向 endpoint 上的 kubelet 要。存储卷的用量见 kubeletVolumesJob。
 //
-//   - 只有一个采集器，所以用发现节点的办法给每台节点各起一份。
 //   - 不要 node 那一组：节点的读数由节点上的采集给。
 //   - ⛔ 不加 extra_metadata_labels：它要多调 kubelet 的 /pods，在没有细粒度 kubelet 授权的版本上要 nodes/proxy，权限过大。
 //   - 不核对 kubelet 的证书：一般是自签的，不由集群的 CA 签发。
+func kubeletStats(endpoint string) kubeletStatsReceive {
+	return kubeletStatsReceive{
+		AuthType:           authServiceAccount,
+		CollectionInterval: shortDuration(kubeletUsageInterval),
+		Endpoint:           endpoint,
+		InsecureSkipVerify: true,
+		MetricGroups:       []string{"container", "pod"},
+	}
+}
+
+// kubeletUsage 由 Station 去抓：只有一个采集器，所以用发现节点的办法给每台节点各起一份
 func kubeletUsage() receiverCreator {
 	return receiverCreator{
 		WatchObservers: []string{extensionNodeObserver},
 		Receivers: map[string]receiverTemplate{"kubeletstats": {
-			Rule: `type == "k8s.node"`,
-			Config: kubeletStatsReceive{
-				AuthType:           authServiceAccount,
-				CollectionInterval: "30s",
-				Endpoint:           "`endpoint`:`kubelet_endpoint_port`", // 反引号里的由 receiver_creator 换成那台节点的
-				InsecureSkipVerify: true,
-				MetricGroups:       []string{"container", "pod"},
-			},
+			Rule:   `type == "k8s.node"`,
+			Config: kubeletStats("`endpoint`:`kubelet_endpoint_port`"), // 反引号里的由 receiver_creator 换成那台节点的
 		}},
 	}
 }

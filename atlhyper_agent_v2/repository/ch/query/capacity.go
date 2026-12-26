@@ -115,8 +115,8 @@ func containerUsageQuery(maxHours int) string {
 	hour := `toUInt64(intDiv(toUnixTimestamp(TimeUnix), 3600))`
 	return `
 		SELECT ResourceAttributes['` + KubeletAttrNamespace + `'] AS ns,
-		       ResourceAttributes['` + kubeletAttrPod + `'] AS pod,
-		       ResourceAttributes['` + kubeletAttrContainer + `'] AS ctr,
+		       ResourceAttributes['` + KubeletAttrPod + `'] AS pod,
+		       ResourceAttributes['` + KubeletAttrContainer + `'] AS ctr,
 		       quantileIf(0.95)(Value, MetricName = '` + KubeletContainerCPU + `') AS cpu_p95,
 		       maxIf(Value, MetricName = '` + KubeletContainerCPU + `') AS cpu_max,
 		       quantileIf(0.95)(Value, MetricName = '` + KubeletContainerMemory + `') AS mem_p95,
@@ -128,7 +128,7 @@ func containerUsageQuery(maxHours int) string {
 		FROM otel_metrics_gauge
 		WHERE MetricName IN ('` + KubeletContainerCPU + `', '` + KubeletContainerMemory + `')
 		  AND TimeUnix >= now() - INTERVAL ? SECOND
-		  AND ResourceAttributes['` + kubeletAttrContainer + `'] != ''
+		  AND ResourceAttributes['` + KubeletAttrContainer + `'] != ''
 		GROUP BY ns, pod, ctr
 		ORDER BY ns, pod, ctr
 		LIMIT ` + fmt.Sprint(capacityUsageLimit)
@@ -218,7 +218,7 @@ func volumeNowQuery() string {
 		FROM (
 			SELECT ResourceAttributes['` + KubeletAttrNamespace + `'] AS ns,
 			       ResourceAttributes['` + KubeletAttrPVC + `'] AS pvc,
-			       ResourceAttributes['` + kubeletAttrPod + `'] AS pod,
+			       ResourceAttributes['` + KubeletAttrPod + `'] AS pod,
 			       argMaxIf(Value, TimeUnix, MetricName = '` + KubeletVolumeCapacity + `') AS capacity,
 			       argMaxIf(Value, TimeUnix, MetricName = '` + KubeletVolumeAvailable + `') AS avail,
 			       countIf(MetricName = '` + KubeletVolumeCapacity + `') AS n_cap,
@@ -266,7 +266,7 @@ func volumeSeriesQuery(withPVC bool) string {
 		FROM (
 			SELECT ResourceAttributes['` + KubeletAttrNamespace + `'] AS ns,
 			       ResourceAttributes['` + KubeletAttrPVC + `'] AS pvc,
-			       ResourceAttributes['` + kubeletAttrPod + `'] AS pod,
+			       ResourceAttributes['` + KubeletAttrPod + `'] AS pod,
 			       toStartOfInterval(TimeUnix, INTERVAL ? SECOND) AS bucket,
 			       avgIf(Value, MetricName = '` + KubeletVolumeCapacity + `') AS capacity,
 			       avgIf(Value, MetricName = '` + KubeletVolumeAvailable + `') AS avail,

@@ -51,7 +51,7 @@ type podSeriesFilter struct {
 	step       time.Duration
 }
 
-const podNameExpr = "ResourceAttributes['" + kubeletAttrPod + "']"
+const podNameExpr = "ResourceAttributes['" + KubeletAttrPod + "']"
 
 // podSeriesQuery SQL 与参数（SQL 里只有常量与占位符）
 func podSeriesQuery(f podSeriesFilter) (string, []any, error) {
