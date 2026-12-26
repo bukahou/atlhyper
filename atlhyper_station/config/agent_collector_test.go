@@ -72,7 +72,19 @@ func TestLoadAgentCollectorParams_LogNamespaces(t *testing.T) {
 	}
 }
 
-// 除了哪个容器、收哪些日志，都要写。一个都没写时一次说全
+// 只收日志：去哪抓 node-exporter 可以不写
+func TestLoadAgentCollectorParams_LogsOnly(t *testing.T) {
+	setAgentCollectorEnv(t, map[string]string{"AGENT_NODE_EXPORTER_ADDRESS": "", "AGENT_NODE_EXPORTER_CONTAINER": "", "AGENT_LOG_NAMESPACES": "shop"})
+	got, err := LoadAgentCollectorParams()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.NodeExporter != (collectorconfig.NodeExporterParams{}) || !reflect.DeepEqual(got.Logs.Namespaces, []string{"shop"}) {
+		t.Errorf("读成 %+v", got)
+	}
+}
+
+// 除了哪个容器、收哪些日志，都要写；收日志时可以没有 node-exporter。一个都没写时一次说全
 func TestLoadAgentCollectorParams_Problems(t *testing.T) {
 	required := []string{
 		"NODE_NAME", "POD_NAME", "POD_NAMESPACE", "POD_UID", "AGENT_NODE_EXPORTER_ADDRESS", "AGENT_STATION_URL", "AGENT_BUFFER",
@@ -87,7 +99,8 @@ func TestLoadAgentCollectorParams_Problems(t *testing.T) {
 		changes map[string]string
 		want    []string
 	}{
-		{"一个都没写", none, required},
+		{"一个都没写", none, append(required, "AGENT_LOG_NAMESPACES")},
+		{"两样都没有", map[string]string{"AGENT_NODE_EXPORTER_ADDRESS": ""}, []string{"AGENT_NODE_EXPORTER_ADDRESS（", "AGENT_LOG_NAMESPACES（", "主机:端口", "命名空间"}},
 		{"时长写错", map[string]string{"AGENT_BUFFER": "fifteen minutes"}, []string{"AGENT_BUFFER"}},
 		{"内存写错", map[string]string{"AGENT_COLLECTOR_MEMORY_LIMIT_MIB": "150Mi"}, []string{"AGENT_COLLECTOR_MEMORY_LIMIT_MIB"}},
 	} {

@@ -6,33 +6,39 @@ import (
 	"time"
 )
 
-// layout 节点指标一条管道：抓一次就是一批，不用再攒；集群名由 Station 统一写。点名了命名空间时再加容器日志那一条
+// layout 节点指标与容器日志各一条管道，给了哪样就有哪样，至少有一样；集群名由 Station 统一写
 func (p AgentParams) layout() config {
 	metricsHost, metricsPort := splitAddress(p.MetricsAddress)
 	c := config{
-		Receivers: components{receiverPrometheus: scrape(nodeExporterScrape(p.NodeExporter.Address, p.NodeName))},
-		Processors: components{
-			processorMemory: limitMemory(p.Memory),
-			processorOwnPod: stampOwnPod(p),
-		},
-		Exporters:  components{exporterStation: sendToStation(p.StationURL, p.Buffer)},
+		Receivers:  components{},
+		Processors: components{processorMemory: limitMemory(p.Memory)},
+		Exporters:  components{},
 		Extensions: components{extensionHealth: listen{p.HealthAddress}},
 		Service: service{
 			Extensions: []string{extensionHealth},
-			Pipelines: map[string]pipeline{
-				"metrics": {
-					Receivers:  []string{receiverPrometheus},
-					Processors: []string{processorMemory, processorOwnPod},
-					Exporters:  []string{exporterStation},
-				},
-			},
-			Telemetry: exposeSelf(metricsHost, metricsPort),
+			Pipelines:  map[string]pipeline{},
+			Telemetry:  exposeSelf(metricsHost, metricsPort),
 		},
+	}
+	if p.NodeExporter.Address != "" {
+		addNodeMetrics(&c, p)
 	}
 	if len(p.Logs.Namespaces) > 0 {
 		addContainerLogs(&c, p)
 	}
 	return c
+}
+
+// addNodeMetrics 抓一次就是一批，不用再攒
+func addNodeMetrics(c *config, p AgentParams) {
+	c.Receivers[receiverPrometheus] = scrape(nodeExporterScrape(p.NodeExporter.Address, p.NodeName))
+	c.Processors[processorOwnPod] = stampOwnPod(p)
+	c.Exporters[exporterStation] = sendToStation(p.StationURL, p.Buffer)
+	c.Service.Pipelines["metrics"] = pipeline{
+		Receivers:  []string{receiverPrometheus},
+		Processors: []string{processorMemory, processorOwnPod},
+		Exporters:  []string{exporterStation},
+	}
 }
 
 // splitAddress 拆开已经由 checkAddress 核对过的「主机:端口」

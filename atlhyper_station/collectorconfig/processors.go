@@ -94,7 +94,7 @@ func literal(value string) string { return strings.ReplaceAll(value, "$", "$$") 
 // ignoreErrors 一条语句在某条数据上算不出来时跳过它，不丢数据
 const ignoreErrors = "ignore"
 
-// silentErrors 同 ignoreErrors，并且不记日志：算不出来是常有的事，一条数据记一行会把采集器自己的日志刷满
+// silentErrors 同 ignoreErrors，并且不记日志：给算不出来是常有的事的语句，不然一条数据一行，采集器自己的日志就刷满了
 const silentErrors = "silent"
 
 type metricFilter struct {

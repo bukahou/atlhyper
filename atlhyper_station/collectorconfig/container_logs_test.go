@@ -41,6 +41,29 @@ func TestRender_AgentWithLogsMatchesSample(t *testing.T) {
 	}
 }
 
+// logsOnlyParams 只收日志，没有 node-exporter 可抓
+func logsOnlyParams() AgentParams {
+	p := logParams()
+	p.NodeExporter = NodeExporterParams{}
+	return p
+}
+
+// 没有 node-exporter 可抓：只剩容器日志那一条管道，节点指标用的接收、处理、导出与管道一个都不留
+func TestRender_AgentLogsOnly(t *testing.T) {
+	added, err := os.ReadFile("testdata/agent_logs.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := overlay(agentSample(t), parseTree(t, added))
+	delete(at(t, want, "receivers"), "prometheus")
+	delete(at(t, want, "processors"), "resource/pod")
+	delete(at(t, want, "exporters"), "otlp_http")
+	delete(at(t, want, "service", "pipelines"), "metrics")
+	for _, d := range differences(renderTree(t, logsOnlyParams()), want) {
+		t.Error(d)
+	}
+}
+
 // 没有点名命名空间：写了位置目录也一处都不多
 func TestRender_AgentWithoutLogNamespaces(t *testing.T) {
 	p := agentParams()
