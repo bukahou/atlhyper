@@ -302,3 +302,63 @@ func containsArgs(args []any, want ...any) bool {
 	}
 	return i == len(want)
 }
+
+// 快照那一条服务统计：每一分钟自己的数与合计在同一条汇总里（只扫一遍、照样有时间范围与上限），页面现查的那一条不带
+func TestServicesByMinute_SameQuerySameScan(t *testing.T) {
+	c := newSQLCapture(t)
+	_, _ = (&traceRepository{client: c}).ListServicesByMinute(context.Background(), apm.SnapshotWindow)
+	if len(c.queries) != 1 {
+		t.Fatalf("应只查一条：%d 条", len(c.queries))
+	}
+	q := c.queries[0]
+	assertTimeAndLimit(t, "快照的服务统计", q)
+	if n := strings.Count(q, "SELECT"); n != 1 || strings.Contains(q, "GROUP BY ServiceName, ns, env,") {
+		t.Errorf("应只扫一遍、还是一个服务一行：\n%s", q)
+	}
+	for _, want := range []string{"AS minutes", "AS minuteErrors", "AS minuteNs", "AS minuteBuckets", "AS minuteCounts", serverFailureCond() + ")], [toUInt64(Duration)]", "ORDER BY spanCount DESC"} {
+		if !strings.Contains(q, want) {
+			t.Errorf("缺 %q：\n%s", want, q)
+		}
+	}
+	if plain := listServicesQuery(900, "SpanKind = 'x'"); strings.Contains(plain, "minutes") {
+		t.Errorf("页面现查的那一条不该带每分钟的数：\n%s", plain)
+	}
+}
+
+// 读出来的每分钟的数落在各自的服务上；请求最多的 MaxMinuteServices 个之外的只有合计
+func TestReadServices_Minutes(t *testing.T) {
+	at := int64(1_767_000_000 / 60)
+	rows := &serviceRows{n: apm.MaxMinuteServices + 1, minutes: []any{
+		[]uint64{uint64(at), uint64(at + 1)}, []uint64{0, 2}, []uint64{3_000_000, 90_000_000},
+		[]uint64{apm.MinuteLatencyKey(at*60, 1_000_000), apm.MinuteLatencyKey(at*60+60, 30_000_000)}, []uint64{3, 3}}}
+	list, err := (&traceRepository{client: rows}).ListServicesByMinute(context.Background(), apm.SnapshotWindow)
+	if err != nil || len(list) != rows.n {
+		t.Fatalf("%d 行 %v", len(list), err)
+	}
+	m := list[0].Minutes
+	if len(m) != 2 || m[0].Start != at*60 || m[0].Count != 3 || m[0].Errors != 0 || m[1].Count != 3 || m[1].Errors != 2 || m[1].SumNs != 90_000_000 {
+		t.Errorf("每分钟的数：%+v", m)
+	}
+	if last := list[rows.n-1]; last.Minutes != nil || last.SpanCount != 7 {
+		t.Errorf("第 %d 个应只有合计：%+v", rows.n, last)
+	}
+}
+
+// serviceRows 查服务统计的假结果：n 行都一样
+type serviceRows struct {
+	sdk.ClickHouseClient
+	n, at   int
+	minutes []any
+}
+
+func (r *serviceRows) Query(context.Context, string, ...any) (sdk.Rows, error) { return r, nil }
+func (r *serviceRows) Next() bool                                              { r.at++; return r.at <= r.n }
+func (r *serviceRows) Close() error                                            { return nil }
+func (r *serviceRows) Err() error                                              { return nil }
+func (r *serviceRows) Scan(dest ...any) error {
+	*dest[0].(*string), *dest[7].(*int64) = "checkout", 7
+	for i, v := range r.minutes {
+		*dest[17+i].(*[]uint64) = v.([]uint64)
+	}
+	return nil
+}

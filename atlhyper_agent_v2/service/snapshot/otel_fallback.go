@@ -40,7 +40,7 @@ func restoreMissingFromPrev(fresh, prev *cluster.OTelSnapshot) RestoredSignals {
 		r.MetricsNodes = true
 	}
 	if fresh.APMServices == nil {
-		fresh.APMServices = prev.APMServices
+		fresh.APMServices, fresh.APMServicesAt = prev.APMServices, prev.APMServicesAt
 		r.APMServices = true
 	}
 	if fresh.SLOIngress == nil {

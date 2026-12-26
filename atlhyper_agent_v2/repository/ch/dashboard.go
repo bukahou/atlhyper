@@ -52,7 +52,7 @@ func (r *dashboardRepository) ListAllNodeMetrics(ctx context.Context) ([]metrics
 }
 
 func (r *dashboardRepository) ListAPMServices(ctx context.Context) ([]apm.APMService, error) {
-	return r.trace.ListServices(ctx, apm.SnapshotWindow, "", "")
+	return r.trace.ListServicesByMinute(ctx, apm.SnapshotWindow)
 }
 
 func (r *dashboardRepository) GetAPMTopology(ctx context.Context) (*apm.Topology, error) {
