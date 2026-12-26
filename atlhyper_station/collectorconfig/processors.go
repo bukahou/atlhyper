@@ -103,12 +103,10 @@ type metricFilter struct {
 	Conditions []string `json:"metric_conditions"`
 }
 
-// keepKubeletUsage kubelet 给的指标只留 Agent 查的这几个；存储卷只留 PVC 的，
-// 没有 PVC 名字的是 emptyDir、ConfigMap 之类，容量是节点的盘，算不了「快满了」
+// keepKubeletUsage kubelet 给的指标只留 Agent 查的这几个
 func keepKubeletUsage() metricFilter {
 	return metricFilter{ErrorMode: ignoreErrors, Conditions: []string{
-		`metric.name != "k8s.pod.cpu.usage" and metric.name != "k8s.pod.memory.working_set" and metric.name != "container.cpu.usage" and metric.name != "container.memory.working_set" and metric.name != "k8s.volume.available" and metric.name != "k8s.volume.capacity"`,
-		`(metric.name == "k8s.volume.available" or metric.name == "k8s.volume.capacity") and resource.attributes["k8s.persistentvolumeclaim.name"] == nil`,
+		`metric.name != "k8s.pod.cpu.usage" and metric.name != "k8s.pod.memory.working_set" and metric.name != "container.cpu.usage" and metric.name != "container.memory.working_set"`,
 	}}
 }
 

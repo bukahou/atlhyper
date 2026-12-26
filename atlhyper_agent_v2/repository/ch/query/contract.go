@@ -204,7 +204,7 @@ func VerifyKubeletStatsCollected(ctx context.Context, client sdk.ClickHouseClien
 		return
 	}
 	var missing []string
-	for _, m := range KubeletStatsMetrics {
+	for _, m := range kubeletUsageNames() {
 		if !seen[m] {
 			missing = append(missing, m)
 		}
@@ -214,7 +214,7 @@ func VerifyKubeletStatsCollected(ctx context.Context, client sdk.ClickHouseClien
 			"缺失", strings.Join(missing, ","), "处理", "核对采集器的 receiver_creator/kubeletstats 与 filter/kubeletstats")
 		return
 	}
-	logger.Info("[契约自检] 通过", "清单", "kubeletstats", "数量", len(KubeletStatsMetrics))
+	logger.Info("[契约自检] 通过", "清单", "kubeletstats", "数量", len(kubeletUsageNames()))
 }
 
 // ──────────────────────────────────────────────────────────────

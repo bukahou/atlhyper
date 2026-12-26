@@ -40,8 +40,12 @@ type prometheusConfig struct {
 type scrapeJob struct {
 	JobName  string `json:"job_name"`
 	Interval string `json:"scrape_interval"`
+	// 怎么抓：不写是 http、不带凭证
+	Scheme        string               `json:"scheme,omitempty"`
+	Authorization *scrapeAuthorization `json:"authorization,omitempty"`
+	TLS           *scrapeTLS           `json:"tls_config,omitempty"`
 	// 抓谁：从 K8s 里发现，或直接写死
-	Discovery []podDiscovery `json:"kubernetes_sd_configs,omitempty"`
+	Discovery []k8sDiscovery `json:"kubernetes_sd_configs,omitempty"`
 	Static    []staticTarget `json:"static_configs,omitempty"`
 	// Relabel 抓之前：挑哪些目标、给目标带什么标签
 	Relabel []relabelRule `json:"relabel_configs,omitempty"`
@@ -49,9 +53,19 @@ type scrapeJob struct {
 	MetricRelabel []relabelRule `json:"metric_relabel_configs"`
 }
 
-type podDiscovery struct {
-	Role       string          `json:"role"`
-	Namespaces namespaceFilter `json:"namespaces"`
+// scrapeAuthorization 带上文件里的令牌（Bearer）
+type scrapeAuthorization struct {
+	CredentialsFile string `json:"credentials_file"`
+}
+
+type scrapeTLS struct {
+	InsecureSkipVerify bool `json:"insecure_skip_verify"`
+}
+
+// k8sDiscovery 从 K8s 里发现哪一种对象；机器不分命名空间
+type k8sDiscovery struct {
+	Role       string           `json:"role"`
+	Namespaces *namespaceFilter `json:"namespaces,omitempty"`
 }
 
 // staticTarget 写死的目标，与给它们带的标签
@@ -119,8 +133,8 @@ func nodeExporterScrape(address, nodeName string) scrapeJob {
 	}
 }
 
-func podsIn(namespace string) []podDiscovery {
-	return []podDiscovery{{Role: "pod", Namespaces: namespaceFilter{Names: []string{namespace}}}}
+func podsIn(namespace string) []k8sDiscovery {
+	return []k8sDiscovery{{Role: "pod", Namespaces: &namespaceFilter{Names: []string{namespace}}}}
 }
 
 func scrape(jobs ...scrapeJob) prometheusReceiver {
@@ -186,7 +200,7 @@ type kubeletStatsReceive struct {
 	MetricGroups       []string `json:"metric_groups"`
 }
 
-// kubeletUsage Pod 与容器的 CPU、内存，存储卷的用量：向每台节点的 kubelet 要。
+// kubeletUsage Pod 与容器的 CPU、内存：向每台节点的 kubelet 要。存储卷的用量见 kubeletVolumesJob。
 //
 //   - 只有一个采集器，所以用发现节点的办法给每台节点各起一份。
 //   - 不要 node 那一组：节点的读数由节点上的采集给。
@@ -202,7 +216,7 @@ func kubeletUsage() receiverCreator {
 				CollectionInterval: "30s",
 				Endpoint:           "`endpoint`:`kubelet_endpoint_port`", // 反引号里的由 receiver_creator 换成那台节点的
 				InsecureSkipVerify: true,
-				MetricGroups:       []string{"container", "pod", "volume"},
+				MetricGroups:       []string{"container", "pod"},
 			},
 		}},
 	}

@@ -59,6 +59,11 @@ func TestRender_StationWithoutSomeScrapes(t *testing.T) {
 		remove(t, sample, "extensions", "k8s_observer")
 		remove(t, sample, "service", "pipelines", "metrics/kubeletstats")
 		removeItem(t, at(t, sample, "service"), "extensions", is("k8s_observer"))
+		remove(t, sample, "receivers", "prometheus/kubelet_volumes")
+		for _, id := range []string{"filter/kubelet_volumes", "transform/kubelet_volumes", "groupbyattrs/kubelet_volumes"} {
+			remove(t, sample, "processors", id)
+		}
+		remove(t, sample, "service", "pipelines", "metrics/kubelet_volumes")
 	}
 	withoutJob := func(t *testing.T, sample map[string]any, job string) {
 		removeItem(t, at(t, sample, "receivers", "prometheus", "config"), "scrape_configs", jobNamed(job))

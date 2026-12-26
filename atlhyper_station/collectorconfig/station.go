@@ -73,6 +73,7 @@ func (p StationParams) layout() config {
 	addMetrics(&c, p.Scrape)
 	if p.Scrape.Kubelet {
 		addKubeletUsage(&c)
+		addKubeletVolumes(&c)
 	}
 	return c
 }
