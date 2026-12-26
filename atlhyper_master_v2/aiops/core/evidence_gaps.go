@@ -7,13 +7,14 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
+	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
-// evidenceKinds 状态机判断要看的 K8s 几类（采集器类别名）：Pod 的异常与归属、事件、Job、节点，判对象在不在用的 Service、Ingress
+// evidenceKinds 状态机判断要看的 K8s 几类（采集器类别名）：Pod 的异常与归属、事件、Job 与定时任务、节点，判对象在不在用的 Service、Ingress
 var evidenceKinds = []string{
-	cluster.StaleKindPods, cluster.StaleKindReplicaSets, cluster.StaleKindEvents, cluster.StaleKindJobs,
+	cluster.StaleKindPods, cluster.StaleKindReplicaSets, cluster.StaleKindEvents, cluster.StaleKindJobs, cluster.StaleKindCronJobs,
 	cluster.StaleKindNodes, cluster.StaleKindServices, cluster.StaleKindIngresses,
 }
 
@@ -28,13 +29,13 @@ type roundEvidence struct {
 }
 
 // roundEvidence 这一轮各路的采集情况（K8s 按快照的 StaleKinds；OTel 按 Agent 标的 StaleSignals，整份没带时以前带过的各路算没采到），
-// 并把没有新证据的异常（同一批请求再读到的服务统计、没有新的慢请求的 P99、来自采集断了的那一路）拿掉重算一遍风险；
+// 并把没有新证据的异常（同一批请求再读到的服务统计、没有新的慢请求的 P99、在好转的、来自采集断了的那一路）拿掉重算一遍风险；
 // 有低流量服务的失败信号时，再把它们也拿掉算一遍（升级的依据，见 aiops.LowTrafficEvidence）。
 // 判同一批请求、有没有新的慢请求、低流量都按信号读自的服务（AnomalyResult.ReadingKey）。rerank 不为 nil 时有服务信号从别的名字换到了实体上
 // （routeServiceSignals，值是换过的全部服务信号）：重算时先按各自读自的服务拿掉，再在剩下的里取同一实体同一指标的最高分，
 // 一条旧读数的高分不会盖住另一个名字的新失败
-func (e *engine) roundEvidence(clusterID string, snap *cluster.ClusterSnapshot, graph *aiops.DependencyGraph, results, rerank []*aiops.AnomalyResult) *roundEvidence {
-	ev := &roundEvidence{gaps: sourceGaps(snap, e.otelSeen.observe(clusterID, snap, e.clockNow()))}
+func (e *engine) roundEvidence(clusterID string, snap *cluster.ClusterSnapshot, telemetry telemetrygap.State, graph *aiops.DependencyGraph, results, rerank []*aiops.AnomalyResult) *roundEvidence {
+	ev := &roundEvidence{gaps: sourceGaps(snap, e.otelSeen.observe(clusterID, snap, e.clockNow()), telemetry)}
 	repeated, slowOld := repeatedServiceKeys(snap.OTel), slowNotNewKeys(snap.OTel)
 	low := lowTrafficRows(snap.OTel)
 	weak := func(a *aiops.AnomalyResult) bool { return aiops.IsLowTrafficFailure(a, low) }
@@ -50,12 +51,16 @@ func (e *engine) roundEvidence(clusterID string, snap *cluster.ClusterSnapshot, 
 			}
 		}
 	}
-	if len(repeated) == 0 && len(slowOld) == 0 && len(ev.gaps) == 0 && ev.lowTraffic == nil {
+	easing := e.easingAnomalies(clusterID, candidates)
+	if len(repeated) == 0 && len(slowOld) == 0 && len(easing) == 0 && len(ev.gaps) == 0 && ev.lowTraffic == nil {
 		return ev
 	}
 	notNew := func(a *aiops.AnomalyResult) bool {
 		if !a.IsAnomaly {
 			return false
+		}
+		if easing[a] {
+			return true
 		}
 		source := aiops.SourceOfMetric(a.MetricName)
 		if _, gap := ev.gaps[source]; gap && source != "" {
@@ -100,8 +105,9 @@ func lowTrafficRows(otel *cluster.OTelSnapshot) map[string]apm.APMService {
 	return rows
 }
 
-// sourceGaps 这一轮采集断了的几路。otelLast 是以前最近一次带了 OTel 的时刻（零值 = 从没带过：没接 OTel，不算断）
-func sourceGaps(snap *cluster.ClusterSnapshot, otelLast time.Time) map[aiops.EvidenceSource]aiops.EvidenceGap {
+// sourceGaps 这一轮采集断了的几路。otelLast 是以前最近一次带了 OTel 的时刻（零值 = 从没带过：没接 OTel，不算断）；
+// telemetry 判成断着时（采集器停了：查得到、没有新数据），OTel 各路都算没采到 —— 统计窗口走空与真的好了从数值上分不出来
+func sourceGaps(snap *cluster.ClusterSnapshot, otelLast time.Time, telemetry telemetrygap.State) map[aiops.EvidenceSource]aiops.EvidenceGap {
 	gaps := map[aiops.EvidenceSource]aiops.EvidenceGap{}
 	for _, kind := range evidenceKinds {
 		c := snap.CollectionOf(kind, snap.FetchedAt) // 刚收下的快照：不按整份太旧判
@@ -112,6 +118,11 @@ func sourceGaps(snap *cluster.ClusterSnapshot, otelLast time.Time) map[aiops.Evi
 	if snap.OTel == nil && !otelLast.IsZero() {
 		for _, source := range aiops.OTelSources {
 			gaps[source] = aiops.EvidenceGap{Source: source, State: aiops.EvidenceNotCollected, LastSuccessAt: timeOrNil(otelLast)}
+		}
+	}
+	if snap.OTel != nil && telemetry.Broken {
+		for _, source := range aiops.OTelSources {
+			gaps[source] = aiops.EvidenceGap{Source: source, State: aiops.EvidenceNotCollected, LastSuccessAt: timeOrNil(telemetry.LastDataAt)}
 		}
 	}
 	if snap.OTel != nil {

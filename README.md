@@ -48,12 +48,12 @@ It uses a Master–Agent design: one Master holds the state, the API and the web
 
 - **Multi-cluster** — Register clusters and issue a token for each Agent.
 - **Cluster operations** — Restart Pods and workloads, scale, update an image, cordon and uncordon nodes. A dialog shows the relevant facts before anything is sent.
-- **Notifications** — Email (SMTP) and Slack (webhook). Routing rules, silences, inhibition, grouping, repeat reminders, retries and a delivery log. Built-in detectors can be switched off one by one.
+- **Notifications** — Email (SMTP) and Slack (webhook). Routing rules, silences, inhibition, grouping, repeat reminders, retries and a list of what was sent. Built-in detectors can be switched off one by one.
 - **Permissions and sign-in** — Four permission levels; local accounts and sign-in through an OpenID Connect provider; service accounts with tokens for the MCP endpoint.
-- **Audit log** — Who did what and when, with the result.
+- **Audit log** — Who did what, when, and how it turned out.
 - **MCP server** — An optional endpoint that lets external AI clients use AtlHyper's read-only tools.
 - **GitHub** — Connect a GitHub App so that the AI can read code and commits, and releases show the commits they brought in.
-- **Languages** — The web UI is available in Chinese and Japanese.
+- **Languages** — The web UI is available in Chinese, Japanese and English.
 
 ---
 
@@ -63,22 +63,22 @@ All AI features need a model. They stay off until an administrator adds a model 
 
 | Role | Used for |
 |------|----------|
-| background | Short incident summaries |
-| chat | The Ask page |
-| analysis | Incident investigations and postmortem drafts |
+| Incident summary (`background`) | Short incident summaries |
+| Investigation (questions) (`chat`) | The Ask page |
+| Deep analysis (`analysis`) | Incident investigations and postmortem drafts |
 
-Each role has its own provider, daily and monthly token and call limits, and an optional fallback provider.
+Each role has its own provider, daily and monthly token and call limits, and an optional model to use when the limit is reached.
 
 How far AtlHyper may go is set by one of four levels:
 
 | Level | What happens | Default |
 |-------|--------------|---------|
 | 0 Watch | No automatic investigation; investigations are started by hand | |
-| 1 Investigate | Incidents at or above a chosen severity are investigated automatically; no plans are created | Yes, once a model is assigned to `analysis` |
+| 1 Investigate | Incidents at or above a chosen severity are investigated automatically; no plans are created | Yes, once a model is assigned to Deep analysis |
 | 2 Propose | Changes suggested by an investigation become plans that wait for approval | Off; an administrator turns it on |
 | 3 Act | Plans that match an allowlist run without waiting for approval; others wait as in level 2 | Off; an administrator turns it on |
 
-The level 3 allowlist can only contain restarts, scaling, rolling back to the previous image and capturing a profile, each limited to chosen object kinds and namespaces. Updating an image and changing resources always need a person to approve.
+The level 3 allowlist can only contain restarts, scaling, rolling back to the previous image and capturing a profile, each limited to chosen object kinds and namespaces. Updating an image and changing resources always need a person to approve. So do, even when allowlisted, changes in `kube-*` namespaces or AtlHyper's own namespace, scaling to 0, and changes to objects that AtlHyper's own records do not connect to the incident it investigated.
 
 ---
 
@@ -136,17 +136,17 @@ The level 3 allowlist can only contain restarts, scaling, rolling back to the pr
 ## Screenshots
 
 ### Overview
-The brief at the top, request volume, error rate, P95 latency and risk score, and the services, entry points, nodes, logs, incidents and changes that need attention.
+The brief at the top, request volume, error rate, P95 latency and risk score, and the services, public domains, nodes, logs, incidents and changes that need attention.
 
 ![Overview](docs/static/img/01-overview.png)
 
 ### Incidents
-Ongoing and recovered incidents, incidents per day for the last 7 days, and subjects that keep coming back.
+Ongoing and recovered incidents, incidents per day for the last 7 days, and objects that keep having problems.
 
 ![Incidents](docs/static/img/02-incidents.png)
 
 ### Incident Detail
-Impact scope, the fault chain on one time axis (the root cause, its dependencies and the incidents grouped under it), and the evidence behind each step.
+Impact scope, the fault chain on one time axis (the source, its dependencies and the incidents grouped under it), and the evidence behind each step.
 
 ![Incident Detail](docs/static/img/03-incident-detail.png)
 
@@ -176,7 +176,7 @@ Errors grouped by service, type and operation, marked as new, returning, increas
 ![Errors](docs/static/img/07-errors.png)
 
 ### AI Apps
-Services that call LLMs: calls, token use and errors by purpose.
+Services that call LLMs: calls, token use and errors by use.
 
 ![AI Apps](docs/static/img/08-ai-apps.png)
 
@@ -191,12 +191,12 @@ When volumes and memory will run out, and workloads whose requests differ from a
 ![Capacity](docs/static/img/09-infra-capacity.png)
 
 ### Logs
-Log counts over time by level and by service. Log entries are shown to users with the Viewer role; guests see the counts.
+Log counts over time by level and by service. Log entries are shown to users with Viewer access; guests see the counts.
 
 ![Logs](docs/static/img/10-logs.png)
 
 ### Traces
-Request count, error rate, P95 and the slowest span of a service. Trace lists and details are shown to users with the Viewer role.
+Request count, error rate, P95 and the slowest span of a service. Trace lists and details are shown to users with Viewer access.
 
 ![Traces](docs/static/img/11-traces.png)
 
@@ -239,12 +239,158 @@ The Agent reads the standard tables of the Collector's ClickHouse exporter. Ingr
 
 ## Deployment
 
-### Prerequisites
+### Install on Kubernetes (Helm)
+
+One command installs the Master, the web UI, the Agent, ClickHouse, an OpenTelemetry Collector and node_exporter into one namespace, registers the cluster and connects the Agent.
+
+You need Helm 3.14 or later, Kubernetes 1.23 or later, a default StorageClass (or `persistence.storageClass`), and permission to create ClusterRoles. metrics-server is recommended: it provides the CPU and memory use of nodes and Pods. The OpenTelemetry Operator and cert-manager are not needed.
+
+```bash
+git clone https://github.com/bukahou/atlhyper.git && cd atlhyper
+
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper --create-namespace \
+  --set clusterId=my-cluster
+```
+
+`clusterId` is the name of this cluster in AtlHyper. The images come from GitHub Container Registry (ghcr.io) and are those of the released version the chart names (`appVersion` in `Chart.yaml`). To use another build, set `image.tag` to a published tag of the [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller), [web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web) and [agent](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-agent) images; when their tags differ, set `controller.imageTag`, `web.imageTag` and `agent.imageTag`.
+
+Open the web UI and sign in as `admin` with the generated password:
+
+```bash
+kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
+kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # then open http://localhost:3000
+```
+
+By default the web UI and the API are reachable only inside the cluster: no Ingress, NodePort or LoadBalancer is created. (node_exporter opens a port on the nodes, see **Security** below.) To publish the web UI, use `ingress.*` or `gateway.*` (Gateway API) and serve it over HTTPS: browsers keep the sign-in only over HTTPS or on localhost. Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-collector.atlhyper.svc:4317` (gRPC) or `:4318` (HTTP).
+
+**Common settings** (all of them are explained in `deploy/helm/atlhyper/values.yaml`)
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `telemetry.enabled` | `true` | `false` installs only the Master, the web UI and the Agent: resources, incidents, changes and operations work; traces, logs, metrics and SLO are not available |
+| `agent.rbac.readOnly` | `false` | `true` lets the Agent only read: restart, scale, update image, set resources, delete Pod and cordon are refused |
+| `secrets.existingSecret` | - | Use your own Secret instead of generated keys |
+| `clickhouse.enabled`, `clickhouse.externalEndpoint`, `clickhouse.externalPassword` | `true`, -, - | Use an existing ClickHouse (`host:9000`, without TLS; one database per cluster). The password is required |
+| `nodeExporter.enabled`, `nodeExporter.existingService` | `true`, - | Turn it off when the cluster already runs node_exporter (both use port 9100 of the node) and name its Service |
+| `collector.scrape.ciliumEnvoy` | `false` | Ingress metrics for SLO; only the Cilium Gateway API is supported so far |
+| `collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
+| `controller.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as sign-in through OpenID Connect |
+
+**Size.** The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 50m CPU and 32 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB. The defaults were measured on a 4-node cluster, where everything together used about 0.3 CPU and 1.5 GiB. With thousands of spans per second raise `clickhouse.resources` and `collector.resources`.
+
+Memory of the Agent and the Master by cluster size:
+
+| Pods in the cluster | `agent.resources.limits.memory` | `controller.resources.limits.memory` | What was measured |
+|---------------------|---------------------------------|--------------------------------------|-------------------|
+| Up to 3,000 | `512Mi` (default) | `512Mi` (default) | At 3,000 Pods the Agent ran with 384 MiB and the Master with 512 MiB |
+| 6,000 | `1Gi` | `1Gi` | Without a limit the Agent peaked at 944 MB. The Master ran with 512 MiB, with almost nothing to spare |
+| 10,000 | `2Gi` | `1Gi` | With 1 GiB the Agent was killed; without a limit it peaked at 1,574 MB and the Master at 795 MB |
+
+Measured on a simulated cluster without telemetry, one to two minutes per size. With telemetry the Agent needs more; how much more has not been measured, so leave room. `GOMEMLIMIT` is set to 90% of each limit, so it follows the limit you choose.
+
+**Security.** The Agent can read every object it shows, including Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. Network policies allow only the web UI and the Agent to reach the Master, and only this namespace to reach ClickHouse; they take effect only if the cluster's network plugin enforces NetworkPolicy. node_exporter listens on port 9100 of every node, on the node's internal address and without authentication: when that address can be reached from outside the cluster, block the port in the firewall or set `nodeExporter.enabled=false`.
+
+**Back up** (before every upgrade)
+
+```bash
+kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
+kubectl -n atlhyper exec deployment/atlhyper-controller -- tar czf - -C /app/data/backups <name> > atlhyper-<name>.tar.gz
+kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
+```
+
+The Master keeps running. The backup holds users, settings, incidents and the audit log, not the telemetry in ClickHouse. It is written to the Master's own volume, and the second command copies it to your machine, because a lost volume takes its backups with it. Do not write it to `/tmp`: that directory is emptied when the Pod is replaced. The keys are not in the backup, and without them stored credentials cannot be decrypted; the third command saves them in readable form, so keep that file safe. Old backups are not deleted, and `<name>` must be new each time.
+
+**Upgrade**
+
+```bash
+git pull
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values
+```
+
+After `git pull` the chart installs the newer version. If you set `image.tag` yourself, it is kept: add `--set image.tag=<new-tag>`, or `--set image.tag=` to return to the version of the chart.
+
+The keys and the volumes stay the same: the chart reads the existing Secret, and rendering fails rather than generating new keys when it cannot find it. These values are fixed after the first installation: the release name (the volumes and the Secret are named after it), `clusterId`, `admin.username`, `clickhouse.retention`, and the size and StorageClass of the ClickHouse volume.
+
+After issuing a new Agent token in **Settings → Clusters**, put it into the Secret and restart the Agent. `helm rollback` also restores the Secret of that revision: after rolling back past a token change, put the new token in again.
+
+```bash
+kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
+kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+```
+
+**Restore a backup**
+
+```bash
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=0    # the Master must be stopped
+kubectl -n atlhyper wait --for=delete pod -l app.kubernetes.io/instance=atlhyper,app.kubernetes.io/component=controller --timeout=2m
+IMAGE=$(kubectl -n atlhyper get deployment/atlhyper-controller -o jsonpath='{.spec.template.spec.containers[0].image}')
+kubectl -n atlhyper apply -f - <<EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: atlhyper-restore
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: { runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001 }
+  containers:
+    - name: restore
+      image: $IMAGE
+      args: [restore, /app/data/backups/<name>]
+      volumeMounts:
+        - { name: data, mountPath: /app/data }
+  volumes:
+    - name: data
+      persistentVolumeClaim: { claimName: atlhyper-controller-data }
+EOF
+kubectl -n atlhyper wait --for=jsonpath='{.status.phase}'=Succeeded pod/atlhyper-restore --timeout=5m
+kubectl -n atlhyper logs atlhyper-restore    # says whether it worked
+kubectl -n atlhyper delete pod atlhyper-restore
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=1    # to go back to an older version, run helm rollback here instead
+```
+
+The database that was there is moved to `/app/data/before-restore-<time>` and can be deleted once everything works. An older version does not start with a database that a newer version has upgraded, so `helm rollback` alone is not enough after such an upgrade: restore the backup from before the upgrade first. Change plans that were unfinished when the backup was made are not continued automatically when they are too old; they are marked for a person to check. With an auto-syncing Argo CD application, pause the sync during the restore, otherwise it starts the Master again. A backup kept only outside the cluster has to go back onto the volume before the Master is stopped:
+
+```bash
+kubectl -n atlhyper exec -i deployment/atlhyper-controller -- sh -c 'mkdir -p /app/data/backups && tar xzf - -C /app/data/backups' < atlhyper-<name>.tar.gz
+```
+
+**Argo CD and other tools that only render the chart** cannot read the existing Secret, so `secrets.existingSecret` is required. Create the Secret once:
+
+```bash
+kubectl -n atlhyper create secret generic atlhyper-keys \
+  --from-literal=MASTER_ADMIN_PASSWORD="$(openssl rand -hex 12)" \
+  --from-literal=MASTER_JWT_SECRET="$(openssl rand -hex 32)" \
+  --from-literal=MASTER_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)" \
+  --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
+```
+
+The chart cannot see what is inside your own Secret, so Pods keep the old values when it changes. Restart them after changing it:
+
+```bash
+kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
+```
+
+**Uninstall**
+
+```bash
+helm uninstall atlhyper --namespace atlhyper
+```
+
+This keeps the database, the telemetry data and the keys: installing again under the same name continues where it stopped. To delete them too:
+
+```bash
+kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
+```
+
+### Prerequisites for running from source
 
 - Go 1.26 (see `go.mod`)
-- Node.js 20
+- Node.js 24
 - A Kubernetes cluster for the Agent
-- Optional: an OpenTelemetry Collector writing to ClickHouse. Without it the Agent runs in Kubernetes-only mode (resources, events, changes and operations work; traces, logs, metrics and SLO stay empty).
+- Optional: an OpenTelemetry Collector writing to ClickHouse. Without it the Agent runs in Kubernetes-only mode (resources, events, changes and operations work; the pages for traces, logs, metrics and SLO say that telemetry is not installed).
 
 ### Quick start (development)
 
@@ -283,6 +429,15 @@ export AGENT_KUBECONFIG=$HOME/.kube/config  # omit when running inside the clust
 go run ./cmd/atlhyper_agent_v2
 ```
 
+### Web tests
+
+```bash
+cd atlhyper_web
+npm test                                       # unit tests
+npm run test:e2e:browser                       # once: the headless browser
+npm run test:e2e                               # build, then open every page against a fake backend
+```
+
 ### Container images
 
 The Dockerfiles are in `deploy/docker/`. Build from the repository root:
@@ -294,6 +449,8 @@ docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 ```
 
 Only one Master replica can run at a time, because its database is a single SQLite file. In the Master image the database is `/app/data/master.db` by default: mount a persistent volume at `/app/data`, otherwise the data is lost when the container is replaced (the startup log says so).
+
+The Master runs as user 10001 (group 10001) and must be able to write to that volume; earlier images ran as root, so volumes filled by them belong to root. On Kubernetes set `fsGroup: 10001` in the Pod's `securityContext`. Storage that ignores `fsGroup` (hostPath and similar) and Docker bind mounts need `chown -R 10001:10001 <directory>` on the machine that holds the data, with the Master stopped. When the Master cannot write its database, it does not start, and the error names the file, its owner and what to do. The Helm chart sets `fsGroup` itself.
 
 ### Configuration reference
 
@@ -319,11 +476,13 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_SESSION_ACCESS_TTL`, `MASTER_SESSION_IDLE_TIMEOUT`, `MASTER_SESSION_MAX_LIFETIME` | No | see config | Web session lifetimes. The page renews the access token in the background with a refresh token in an `HttpOnly` cookie. Logging out or disabling an account ends its sessions immediately |
 | `MASTER_OIDC_ISSUER` | No | - | Enables sign-in through an OpenID Connect provider. When set, `MASTER_OIDC_CLIENT_ID`, `MASTER_OIDC_CLIENT_SECRET`, `MASTER_OIDC_REDIRECT_URL` (`https://<web-host>/api/v2/auth/oidc/callback`) and `MASTER_OIDC_COOKIE_SECRET` (at least 32 bytes) are required. `MASTER_OIDC_DISPLAY_NAME` sets the button text |
 | `MASTER_AGENT_AUTH_MODE` | No | `enforce` | Agent token check: `off` / `warn` / `enforce`. Any other value fails startup |
+| `MASTER_BOOTSTRAP_CLUSTER_ID`, `MASTER_BOOTSTRAP_AGENT_TOKEN` | No | - | Register one cluster on first start, so its Agent can connect without signing in first; used by the Helm chart. Set both or none. The token is `atlk_` followed by 43 or more letters, digits, `-` or `_`. Ignored once a cluster has been registered |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | No | see config | Maximum size of one snapshot |
 | `MASTER_MCP_PORT` | No | `0` | Port of the MCP endpoint (`/mcp`, Streamable HTTP, read-only tools); `0` disables it. Requests carry a service-account token (**Settings → Members**) or, with `MASTER_MCP_OAUTH_*` set, an OAuth access token |
 | `MASTER_MCP_OAUTH_ISSUER`, `MASTER_MCP_OAUTH_JWKS_URL`, `MASTER_MCP_OAUTH_RESOURCE` | No | - | Accept JWT access tokens (RFC 9068, `RS256`, scope `read`) from an OAuth authorization server, so MCP clients connect by signing in. Set all three or none. The resource is the exact URL clients connect to (e.g. `https://mcp.example.com/mcp`); protected resource metadata (RFC 9728) is served under `/.well-known/oauth-protected-resource`. The token's issuer and subject must match an account created by web sign-in through `MASTER_OIDC_ISSUER`; tools follow that member's current role |
 | `MASTER_MCP_RATE_LIMIT_PER_MINUTE`, `MASTER_MCP_MAX_RESULT_CHARS` | No | see config | Limits of the MCP endpoint |
 | `MASTER_AI_SEED_PROVIDER`, `MASTER_AI_SEED_NAME`, `MASTER_AI_SEED_MODEL`, `MASTER_AI_SEED_API_KEY`, `MASTER_AI_SEED_BASE_URL` | No | - | Create one model provider on first start when none exists (`gemini` / `openai` / `anthropic` / `ollama`). Roles are still assigned in **Settings → AI** |
+| `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | No | `3` | How many automatic deep investigations may run at the same time; the rest wait in a queue. Investigations started by a person never wait and do not count |
 | `MASTER_AI_BEDROCK_REGION` | No | see config | AWS region for Bedrock providers |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | No | - | Private repositories (`owner/repo`, comma-separated) the AI's GitHub tools may read; empty means public repositories only. Do not list repositories that hold credentials |
 | `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_PRIVATE_KEY_PATH`, `GITHUB_CALLBACK_URL` | No | - | GitHub App used for the GitHub connection; the callback is `<web-address>/auth/github/callback` |
@@ -350,7 +509,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `API_URL` | No | `http://localhost:8080` | Master Web/API address. Read at runtime; requests under `/api/v2` and `/api/github` are forwarded to it |
+| `API_URL` | Yes | `npm run dev` only: `http://localhost:8080` | Master Web/API address (`http://` or `https://`). Read at runtime; a production build does not start without it. Requests under `/api/v2` and `/api/github` are forwarded to it |
 
 ### Lost encryption key
 
@@ -407,6 +566,7 @@ atlhyper/
 ├── common/                 # Shared packages (logger, crypto, gzip, ...)
 ├── cmd/                    # Entry points
 ├── deploy/docker/          # Dockerfiles
+├── deploy/helm/            # Helm chart and its tests
 ├── tools/                  # Developer tools
 └── docs/                   # Screenshots and translations
 ```

@@ -42,7 +42,7 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
   const now = useNow(60_000);
   const test = useMutation(testNotifyReceiverMutation());
   const save = useMutation(saveNotifyReceiverMutation());
-  const failure = (e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors)}`);
+  const failure = (e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors, t.ui.join.paren)}`);
 
   const toggle = (r: NotifyReceiver, enabled: boolean) =>
     save.mutate(
@@ -64,7 +64,7 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
                 ]}
               />
             ) : (
-              <p className="sm mut">{n.smtp.notConfigured}。{n.smtp.notConfiguredHint}</p>
+              <p className="sm mut">{n.smtp.notConfigured}{t.ui.join.stop + t.ui.join.sentence}{n.smtp.notConfiguredHint}</p>
             )}
           </div>
           {real ? <Btn small onClick={() => onEditSmtp(smtp)}>{smtp.configured ? u.modify : n.smtp.configure}</Btn> : <LockedAction need="notify.manage">{u.modify}</LockedAction>}
@@ -72,23 +72,28 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
       </Card>
       <Card title={u.receivers} aside={<span>{fill(u.count, { n: receivers.length })}</span>}>
         {receivers.length === 0 ? (
-          <div className="empty">{n.receivers.empty}。{n.receivers.emptyHint}</div>
+          <div className="empty">{n.receivers.empty}{t.ui.join.stop + t.ui.join.sentence}{n.receivers.emptyHint}</div>
         ) : (
           <Table
             label={u.receivers}
+            dense
             columns={[
-              { key: "name", header: n.receivers.name, width: "minmax(120px,1fr)" },
-              { key: "type", header: n.receivers.type, width: "70px" },
-              { key: "target", header: n.receivers.target, width: "minmax(160px,1.4fr)" },
+              // 类型写在名字下面：单独一列时最右边的按钮要横着滚才看得到
+              { key: "name", header: `${n.receivers.name} · ${n.receivers.type}`, width: "minmax(110px,1fr)", wrap: true },
+              { key: "target", header: n.receivers.target, width: "minmax(150px,1.3fr)", wrap: true },
               { key: "enabled", header: n.receivers.enabled, width: "50px" },
-              { key: "last", header: u.lastDelivery, width: "minmax(140px,1fr)" },
-              { key: "ops", header: "", width: "minmax(200px,auto)", align: "right" },
+              { key: "last", header: u.lastDelivery, width: "minmax(150px,1.3fr)", wrap: true },
+              { key: "ops", header: "", width: "minmax(214px,auto)", align: "right" },
             ]}
             rows={receivers.map((r) => ({
               key: String(r.id),
               cells: {
-                name: <b className="w5">{r.name}</b>,
-                type: r.type === "slack" ? n.receivers.typeSlack : n.receivers.typeEmail,
+                name: (
+                  <span className="stack">
+                    <b className="w5">{r.name}</b>
+                    <span className="sm mut2">{r.type === "slack" ? n.receivers.typeSlack : n.receivers.typeEmail}</span>
+                  </span>
+                ),
                 target:
                   r.type === "slack" ? (
                     <span className="mut2">{r.slack?.webhookConfigured ? u.webhookKept : n.receivers.webhookNotConfigured}</span>

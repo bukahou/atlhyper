@@ -37,9 +37,12 @@ export function shouldReportRequestFailure(error: unknown): boolean {
 // ============================================================
 // Axios 实例配置
 // ============================================================
+/** 等多久没有回应就放弃。要比主控等 Agent 的上限（30 秒）长：让主控先说清是等谁超时了，不是页面先断开 */
+const REQUEST_TIMEOUT_MS = 40_000;
+
 const request: AxiosInstance = axios.create({
   baseURL: env.apiUrl,
-  timeout: 30000,
+  timeout: REQUEST_TIMEOUT_MS,
   headers: {
     "Content-Type": "application/json",
   },

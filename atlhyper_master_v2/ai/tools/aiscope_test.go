@@ -134,7 +134,7 @@ func TestEventHistoryHidesSystemNamespaces(t *testing.T) {
 		{InvolvedKind: "Pod", InvolvedNamespace: "shop", InvolvedName: "web-1", Reason: "BackOff", LastTimestamp: now},
 	}}
 	reg := toolkit.NewRegistry()
-	reg.Register(eventHistoryTool(log))
+	reg.Register(eventHistoryTool(log, nil))
 	out, inv, err := execToolWith(reg, "get_event_history", `{}`)
 	if err != nil || strings.Contains(out, "coredns") || !strings.Contains(out, "web-1") || inv.Narrowed().Rows != 1 {
 		t.Errorf("%v %+v %s", err, inv.Narrowed(), out)

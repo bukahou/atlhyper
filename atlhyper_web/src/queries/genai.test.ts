@@ -18,7 +18,7 @@ describe("AI 应用的取数", () => {
   });
 
   it("汇总带命名空间", async () => {
-    api.getGenAIUses.mockResolvedValue({});
+    api.getGenAIUses.mockResolvedValue({ insight: {}, items: [], summary: {} });
     await run(genaiUsesQuery("c1", range, { namespace: "team-b", service: "worker", model: "" }, "Asia/Tokyo"));
     expect(api.getGenAIUses.mock.calls[0][2]).toEqual({ namespace: "team-b", service: "worker", model: "" });
   });

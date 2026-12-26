@@ -1,0 +1,43 @@
+/** 障害一覧の日本語文言。形は ui-incident-list-zh.ts と同じ */
+import type { incidentListZh } from "./ui-incident-list-zh";
+
+export const incidentListJa: typeof incidentListZh = {
+  live: "現在 {n} 件がまだ直っていません。",
+  calm: "現在インシデントはありません。{d}何も起きていません。",
+  calmPlain: "現在インシデントはありません。",
+  sum: { total: "{n} 件 · 直近 7 日", known: "{n} 件は原因が判明", median: "多くは {d}以内に復旧", common: "最も多いのは {kind}（{n} 件）" },
+  filters: { all: "すべて", active: "未復旧", unclear: "原因不明", repeated: "繰り返し", planned: "計画内", more: "その他", resolved: "終了済み", unowned: "担当者なし", postmortem: "ポストモーテム待ち" },
+  repeatedHint: "同じ対象の同じ種類の問題が {days} 日間に {n} 回以上、かつ直近 {again} 日にも起きたもの（計画内を除く）",
+  objects: "{n} 対象",
+  repeat: "{days} 日間に {n} 回、前回は {at}",
+  repeatOne: "{days} 日間に {n} 回、すべてこの 1 件の中",
+  col: { when: "いつ", what: "何が起きたか", why: "なぜ", lasted: "続いた時間", severity: "重大度" },
+  today: "今日 {time}",
+  again: "復旧後に {n} 回再発、直近 {at}",
+  still: "{d}、未復旧",
+  stillOne: "未復旧",
+  cause: {
+    unclear: "原因不明：{s}", gap: "不足：{s}", none: "未調査", running: "調査中", failed: "調査未完了",
+    planned: "事前に分かっている中断のため、通知も調査もしません",
+    state: { none: "未調査", running: "調査中", failed: "調査未完了", found: "原因判明", partial: "一部判明", unclear: "原因不明" },
+  },
+  hidden: "原因を見るには「{need}」の権限が必要です。",
+  owner: "{name} が対応中",
+  assigned: "{name} に割り当て済み",
+  waiting: "担当者なし、通知から {d}経過",
+  fold: "合わせて {n} 件、開いて見る",
+  foldClose: "閉じる",
+  source: "発生源",
+  after: "{d}後",
+  same: "同時",
+  planned: {
+    times: "{days} 日で {n} 回",
+    rollout: "{name} はリリースのたびに約 {d}止まります", rolloutPlain: "{name} のリリース時に停止",
+    window: "メンテナンス時間帯「{name}」に約 {d}停止", windowPlain: "メンテナンス時間帯「{name}」に停止", windowHidden: "メンテナンス時間帯に停止",
+    cordon: "ノード {name} の作業で約 {d}停止", cordonPlain: "ノード {name} の作業時に停止",
+    last: "直近 {at}", lastObjects: "直近 {at}、{n} 件が停止", ongoing: "現在も {n} 件が停止中",
+    each: "毎回約 {d}",
+  },
+  stats: "その他の統計",
+  statsHint: "日ごとの件数、よく起きる対象、平均復旧時間",
+};

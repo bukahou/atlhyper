@@ -16,12 +16,13 @@ import {
 import { sloKeys } from "./keys";
 import { insightKeys } from "./keys-ui";
 import { REFRESH } from "./refresh";
+import { withFields } from "@/lib/unreadable";
 
 /** 域名 SLO 清单 + 汇总 */
 export function sloDomainsQuery(clusterId: string, window: string) {
   return queryOptions({
     queryKey: sloKeys.domains(clusterId, window),
-    queryFn: ({ signal }) => getSLODomains({ clusterId, timeRange: window }, signal),
+    queryFn: async ({ signal }) => withFields(await getSLODomains({ clusterId, timeRange: window }, signal), "domains", "summary"),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "",
@@ -44,7 +45,7 @@ export function sloDomainsForRangeQuery(clusterId: string, range: TimeRangeParam
 export function sloDomainHistoryQuery(clusterId: string, host: string, window: string) {
   return queryOptions({
     queryKey: sloKeys.domainHistory(clusterId, host, window),
-    queryFn: async ({ signal }) => await getSLODomainHistory({ clusterId, host, timeRange: window }, signal),
+    queryFn: async ({ signal }) => withFields(await getSLODomainHistory({ clusterId, host, timeRange: window }, signal), "history"),
     enabled: clusterId !== "" && host !== "",
   });
 }
@@ -62,7 +63,7 @@ export function sloLatencyDistributionQuery(clusterId: string, domain: string, w
 export function sloDomainErrorsQuery(clusterId: string, host: string, window: string) {
   return queryOptions({
     queryKey: sloKeys.errors(clusterId, host, window),
-    queryFn: ({ signal }) => getSLODomainErrors({ clusterId, host, timeRange: window }, signal),
+    queryFn: async ({ signal }) => withFields(await getSLODomainErrors({ clusterId, host, timeRange: window }, signal), "buckets"),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "" && host !== "",

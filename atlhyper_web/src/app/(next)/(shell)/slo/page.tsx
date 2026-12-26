@@ -7,7 +7,9 @@
  * 对不上时页头写明显示的是哪一档；页面其余 SLO 查询都用这一档）。页头把两个窗口都写明。
  */
 import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { DomainSLOV2 } from "@/types/slo";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { sloDomainsForRangeQuery } from "@/queries/observe-slo";
@@ -22,8 +24,10 @@ import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { DomainDetail } from "./_parts/DomainDetail";
 import { DomainsTable } from "@/ui/slo/DomainsTable";
+import { splitQuiet } from "@/ui/slo/quiet";
 import { SloStats } from "./_parts/SloStats";
 import { ProbesCard } from "./_parts/ProbesCard";
+import { BlockBoundary } from "@/ui/states/BlockBoundary";
 
 /** 选中入口的详情从这里开始（点表里一行后滚到这里） */
 const DETAIL_ID = "slo-domain-detail";
@@ -40,7 +44,7 @@ export default function SloPage() {
   const window = query.data?.window ?? "";
   const note = query.data?.windowNote ? s.windowNote[query.data.windowNote] : "";
   const windowName = s.windows[window] ?? window;
-  const insight = useQuery(sloInsightQuery(clusterId, window));
+  const insight = useQuery(sloInsightQuery(clusterId));
   const domains = query.data?.domains ?? [];
   // 没点名时默认选预算最紧的（后端在有数据的入口里挑）
   const selected = selectedDomain(domains, host, query.data?.summary.tightestBudget?.host);
@@ -51,14 +55,14 @@ export default function SloPage() {
       <PageHeader
         className="c12"
         title={s.title}
-        desc={`${s.desc}${window ? ` ${basis}${fill(s.window, { window: windowName })}${note}` : ""}`}
+        desc={`${s.desc}${window ? ` ${basis}${t.ui.join.sentence}${fill(s.window, { window: windowName })}${note}` : ""}`}
       />
       <InsightLine query={insight} />
-      <SloStats summary={query.data?.summary} failed={query.isError} />
-      <Card title={s.table.title} aside={<span>{fill(s.table.hint, { count: domains.length })}</span>} className="c12">
+      <BlockBoundary card="c12"><SloStats summary={query.data?.summary} error={query.error} /></BlockBoundary>
+      <Card title={s.table.title} aside={query.data && <span>{fill(s.table.hint, { count: domains.length })}</span>} className="c12">
         <QueryBlock signal="slo" query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={s.table.empty}>
           {(d) => (
-            <DomainsTable
+            <EntryRows
               domains={d.domains}
               windowDays={d.summary.windowDays}
               selected={selected?.domain ?? ""}
@@ -74,5 +78,24 @@ export default function SloPage() {
       <ProbesCard />
       {selected && <DomainDetail id={DETAIL_ID} domain={selected} window={window} windowOptions={query.data?.windowOptions ?? []} />}
     </main>
+  );
+}
+
+/** 入口表：顺序由后端给（没达标的在最前）；没有请求的收成最后一行，点开才列。选中的正好是没有请求的就一直列着 */
+function EntryRows({ domains, windowDays, ...table }: { domains: DomainSLOV2[]; windowDays: number; selected: string; onSelect: (host: string) => void }) {
+  const { t } = useI18n();
+  const s = t.ui.slo;
+  const [open, setOpen] = useState(false);
+  const { busy, quiet } = splitQuiet(domains);
+  const all = open || busy.length === 0 || quiet.some((d) => d.domain === table.selected);
+  return (
+    <>
+      <DomainsTable {...table} domains={all ? [...busy, ...quiet] : busy} windowDays={windowDays} />
+      {!all && quiet.length > 0 && (
+        <button type="button" className="more-rows" aria-expanded={false} onClick={() => setOpen(true)}>
+          {fill(s.table.quiet, { n: quiet.length, target: targetSpanText(windowDays, s.targetSpan) })}
+        </button>
+      )}
+    </>
   );
 }

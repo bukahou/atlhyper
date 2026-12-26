@@ -29,6 +29,14 @@ func (e *engine) recordK8sEvents(clusterID string, snap *cluster.ClusterSnapshot
 	}
 }
 
+// IncidentsHavingTimeline 见 aiops.Engine
+func (e *engine) IncidentsHavingTimeline(ctx context.Context, incidentIDs []string, eventType string) (map[string]bool, error) {
+	if e.incidentStore == nil {
+		return map[string]bool{}, nil
+	}
+	return e.incidentStore.HavingTimeline(ctx, incidentIDs, eventType)
+}
+
 // IncidentK8sEvents 见 aiops.Engine
 func (e *engine) IncidentK8sEvents(ctx context.Context, incidentID string) []aiops.IncidentK8sEvent {
 	if e.incidentStore == nil {

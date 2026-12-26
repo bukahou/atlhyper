@@ -32,11 +32,23 @@ type Config struct {
 	PublicURL string
 	// Location 通知里时间的显示时区（由 MASTER_TIMEZONE 解析而来）；nil = UTC
 	Location *time.Location
+	// Language 此刻用哪种语言写（后台写作语言的设置）；nil = 默认语言
+	Language template.LanguageSource
 
 	HeartbeatCheckInterval time.Duration // 心跳检测间隔；0 = 30 秒
 	HeartbeatOfflineAfter  time.Duration // 心跳多久没更新算离线；0 = 60 秒
 	// HeartbeatEnabled 「Agent 失联」这项自带检测此刻开没开；nil = 开着
-	HeartbeatEnabled      func() bool
+	HeartbeatEnabled func() bool
+	// Telemetry 各集群监控数据断没断；nil = 不看
+	Telemetry source.TelemetryGapReader
+	// Clocks 各集群的时钟与主控差多少；nil = 不看
+	Clocks source.ClockReader
+	// TraceShare 各集群的链路只剩平时的几成；nil = 不看
+	TraceShare source.TraceShareReader
+	// TelemetryGapEnabled 「监控数据断了」这项自带检测此刻开没开；nil = 开着
+	TelemetryGapEnabled func() bool
+	// PlanWaitingEnabled 「方案等你处理」此刻开没开；nil = 开着
+	PlanWaitingEnabled    func() bool
 	K8sEventCheckInterval time.Duration // K8s 事件轮询间隔；0 = 30 秒
 
 	// 以下两项只在测试里设置
@@ -49,6 +61,8 @@ type Manager struct {
 	pipeline  *pipeline.AlertPipeline
 	incidents *source.IncidentSource
 	heartbeat *source.HeartbeatSource
+	telemetry *source.TelemetryGapSource
+	notes     *source.DataNoteSource
 	k8sEvents *source.K8sEventSource
 
 	receivers receiverReader
@@ -72,7 +86,7 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 	if location == nil {
 		location = time.UTC
 	}
-	renderer, err := template.NewAlertRenderer(publicURL, location)
+	renderer, err := template.NewAlertRenderer(publicURL, location, cfg.Language)
 	if err != nil {
 		return nil, err
 	}
@@ -86,6 +100,8 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 		Sender:       sender,
 		Renderer:     renderer,
 		TickInterval: cfg.PipelineTickInterval,
+
+		PlanWaitingEnabled: cfg.PlanWaitingEnabled,
 	})
 	return &Manager{
 		pipeline:  alertPipeline,
@@ -95,6 +111,12 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 			OfflineAfter:  cfg.HeartbeatOfflineAfter,
 			Enabled:       cfg.HeartbeatEnabled,
 		}),
+		telemetry: source.NewTelemetryGapSource(cfg.Agents, cfg.Telemetry, cfg.Repos.Alerts, alertPipeline, source.TelemetryGapConfig{
+			CheckInterval: cfg.HeartbeatCheckInterval,
+			OfflineAfter:  cfg.HeartbeatOfflineAfter,
+			Enabled:       cfg.TelemetryGapEnabled,
+		}),
+		notes: source.NewDataNoteSource(cfg.Agents, cfg.Clocks, cfg.TraceShare, cfg.Repos.Alerts, alertPipeline, source.DataNoteConfig{CheckInterval: cfg.HeartbeatCheckInterval, Enabled: cfg.TelemetryGapEnabled}),
 		k8sEvents: source.NewK8sEventSource(cfg.Events, cfg.Repos.Policy, cfg.Repos.Alerts, alertPipeline, source.K8sEventConfig{
 			CheckInterval: cfg.K8sEventCheckInterval,
 		}),
@@ -105,12 +127,18 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 	}, nil
 }
 
-// Start 先启动管道（恢复状态），再启动两个轮询来源。重复调用无效果
+// Start 先启动管道（恢复状态），再启动几个轮询来源。重复调用无效果
 func (m *Manager) Start() error {
 	if err := m.pipeline.Start(); err != nil {
 		return err
 	}
 	if err := m.heartbeat.Start(); err != nil {
+		return err
+	}
+	if err := m.telemetry.Start(); err != nil {
+		return err
+	}
+	if err := m.notes.Start(); err != nil {
 		return err
 	}
 	if err := m.k8sEvents.Start(); err != nil {
@@ -124,6 +152,12 @@ func (m *Manager) Start() error {
 func (m *Manager) Stop() {
 	if err := m.k8sEvents.Stop(); err != nil {
 		log.Error("停止 K8s 事件告警来源失败", "err", err)
+	}
+	if err := m.notes.Stop(); err != nil {
+		log.Error("停止时钟与链路采样的告警来源失败", "err", err)
+	}
+	if err := m.telemetry.Stop(); err != nil {
+		log.Error("停止监控数据告警来源失败", "err", err)
 	}
 	if err := m.heartbeat.Stop(); err != nil {
 		log.Error("停止心跳告警来源失败", "err", err)
@@ -147,11 +181,13 @@ func (m *Manager) OnIncidentTransition(transition aiops.IncidentTransition) {
 
 // OnIncidentLink 拓扑归并的关联变化：只入队
 func (m *Manager) OnIncidentLink(link aiops.IncidentLink) {
-	root := ""
-	if link.RootIncidentID != "" {
-		root = alert.IncidentFingerprint(link.RootIncidentID)
+	fingerprint := func(incidentID string) string {
+		if incidentID == "" {
+			return ""
+		}
+		return alert.IncidentFingerprint(incidentID)
 	}
-	notQueued(m.pipeline.SubmitLink(alert.IncidentFingerprint(link.IncidentID), root, link.Subject), "link", link.IncidentID)
+	notQueued(m.pipeline.SubmitLink(fingerprint(link.IncidentID), fingerprint(link.RootIncidentID), fingerprint(link.NearIncidentID), link.Subject), "link", link.IncidentID)
 }
 
 // OnIncidentImpacts 一起事件的被连带对象多了：只入队（源头那条的影响范围写上，不单独发）

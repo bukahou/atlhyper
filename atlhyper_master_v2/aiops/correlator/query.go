@@ -3,6 +3,8 @@
 package correlator
 
 import (
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -104,7 +106,8 @@ func (c *Correlator) Update(clusterID string, newGraph *aiops.DependencyGraph) {
 	injected := 0
 	byName := envKeyedServices(newGraph)
 	moved := map[string]*callsEdgeEntry{}
-	for eKey, entry := range cache {
+	for _, eKey := range slices.Sorted(maps.Keys(cache)) { // 边的次序定了，等长的路走哪一条才定得下来
+		entry := cache[eKey]
 		if src, dst := rekeyLegacy(newGraph, byName, entry.srcKey), rekeyLegacy(newGraph, byName, entry.dstKey); src != entry.srcKey || dst != entry.dstKey {
 			delete(cache, eKey) // 换到新键上：新图里已有这条边就不再补；没有的话下面按新键补，缓存按新键记（循环结束后放回）
 			rekeyed := *entry
@@ -168,17 +171,6 @@ func (c *Correlator) GetGraph(clusterID string) *aiops.DependencyGraph {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.graphs[clusterID]
-}
-
-// ListClusters 返回所有集群 ID
-func (c *Correlator) ListClusters() []string {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	ids := make([]string, 0, len(c.graphs))
-	for id := range c.graphs {
-		ids = append(ids, id)
-	}
-	return ids
 }
 
 // Trace 从指定实体出发，BFS 遍历上游或下游链路

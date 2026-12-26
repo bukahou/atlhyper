@@ -40,9 +40,6 @@ func TestOverviewSignals_SiteSeries(t *testing.T) {
 	if s.Ingresses[0].Name != "b" || s.Ingresses[1].Name != "shop.example.com" {
 		t.Errorf("入口按 P95 从高到低、没有显示名用服务键：%+v", s.Ingresses)
 	}
-	if s.Tightest == nil || s.Tightest.Name != "n2" {
-		t.Errorf("最吃紧的节点：%+v", s)
-	}
 	if len(s.Basis) != 1 || s.Basis[0] != "metrics" {
 		t.Errorf("依据：%v", s.Basis)
 	}
@@ -50,7 +47,7 @@ func TestOverviewSignals_SiteSeries(t *testing.T) {
 
 func TestOverviewSignals_NoOTel(t *testing.T) {
 	s := overviewSignals(&cluster.ClusterSnapshot{Events: []cluster.Event{{Reason: "BackOff"}}})
-	if len(s.Minutes) != 0 || s.Tightest != nil || len(s.Basis) != 1 || s.Basis[0] != "k8s_events" {
+	if len(s.Minutes) != 0 || len(s.Basis) != 1 || s.Basis[0] != "k8s_events" {
 		t.Errorf("%+v", s)
 	}
 }
@@ -69,5 +66,18 @@ func TestOverviewSignals_AgentSiteSeries(t *testing.T) {
 	s := overviewSignals(snap)
 	if len(s.Minutes) != 60 || *s.RPS[59] != 10 || *s.ErrorPct[59] != 1 || *s.P95Ms[59] != 75 || *s.RPS[58] != 8 || s.P95Ms[58] != nil || s.RPS[57] != nil {
 		t.Errorf("全站时序：%v %v %v / %v %v", *s.RPS[59], *s.ErrorPct[59], s.P95Ms[59], s.RPS[58], s.P95Ms[58])
+	}
+}
+
+// 入口对应的域名：对得上路由的给，对不上的不在里面
+func TestOverviewSignals_EntryHosts(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{
+		Ingresses: []cluster.Ingress{{Summary: cluster.IngressSummary{Name: "web", Namespace: "shop"}, Spec: cluster.IngressSpec{Rules: []cluster.IngressRule{
+			{Host: "shop.example.com", Paths: []cluster.IngressPath{{Path: "/", Backend: &cluster.IngressBackend{Service: &cluster.IngressServiceBackend{Name: "web"}}}}},
+		}}}},
+		OTel: &cluster.OTelSnapshot{SLOIngress: []slo.IngressSLO{{ServiceKey: slo.ServiceKey("shop", "web")}, {ServiceKey: slo.ServiceKey("shop", "gone")}}},
+	}
+	if got := overviewSignals(snap).EntryHosts; len(got) != 1 || got[slo.ServiceKey("shop", "web")] != "shop.example.com" {
+		t.Errorf("%v", got)
 	}
 }

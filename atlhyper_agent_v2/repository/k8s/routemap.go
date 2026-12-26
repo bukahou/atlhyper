@@ -2,7 +2,7 @@
 //
 // 为什么需要：
 //
-//	SLO 的 displayName 要显示真实域名（geass-api.bukahou.com），但任何 ingress
+//	SLO 的 displayName 要显示真实域名（shop-api.example.com），但任何 ingress
 //	实现的【指标】都不带域名维度 —— 实测 Cilium Envoy 未启用 vhost 统计、
 //	Hubble 的 httpV2 无 host label、Traefik 也只有 service 名。
 //
@@ -44,6 +44,10 @@ type RouteEntry struct {
 	Hostnames []string
 	// Backends 是后端服务标识，格式 "namespace/service"，与 SLO 的 serviceKey 一致。
 	Backends []string
+	// Parents HTTPRoute 挂在哪些 Gateway 上（Ingress 没有）；PlainHTTP 是 Ingress 没给这个域名写 tls 段。
+	// 两项都只用来判断声明里有没有 TLS（见 PlainHTTPHosts）
+	Parents   []GatewayRef
+	PlainHTTP bool
 }
 
 // BuildRouteMap 汇总多条路由，产出 serviceKey → 域名字符串 的映射。
@@ -165,7 +169,7 @@ func FetchHTTPRoutes(ctx context.Context, cfg *rest.Config) ([]RouteEntry, error
 // 这是 Gateway API 的规范行为，必须补全否则 serviceKey 对不上。
 func httpRouteToEntry(u *unstructured.Unstructured) RouteEntry {
 	ns := u.GetNamespace()
-	var e RouteEntry
+	e := RouteEntry{Parents: httpRouteParents(u)}
 
 	hosts, _, _ := unstructured.NestedStringSlice(u.Object, "spec", "hostnames")
 	e.Hostnames = hosts
@@ -210,7 +214,7 @@ func IngressesToRouteEntries(ingresses []cluster.Ingress) []RouteEntry {
 	hosts := cluster.IngressHostBackends(ingresses)
 	entries := make([]RouteEntry, 0, len(hosts))
 	for host, backends := range hosts {
-		entries = append(entries, RouteEntry{Hostnames: []string{host}, Backends: backends})
+		entries = append(entries, RouteEntry{Hostnames: []string{host}, Backends: backends, PlainHTTP: ingressPlainHTTP(ingresses, host)})
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Hostnames[0] < entries[j].Hostnames[0] })
 	return entries

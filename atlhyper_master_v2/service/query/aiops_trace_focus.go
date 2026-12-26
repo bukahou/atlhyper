@@ -36,10 +36,15 @@ func (q *AIOpsQuery) traceEvidence(ctx context.Context, ev *model.LaneEvidence, 
 	if lane.Linked != nil && lane.Linked.IncidentID != "" { // 源头 / 受影响那一行：看那一起的信号与错误
 		incidentID = lane.Linked.IncidentID
 	}
-	detail := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	detail, err := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	if err != nil {
+		chainLog.Warn("读事件详情失败，链路证据只看最慢的请求", "incident", incidentID, "lane", lane.Entity.Key, "err", err)
+		return
+	}
 	if detail == nil {
 		return
 	}
+	ev.SlowOperation = slowOperation(&detail.Incident, lane.Entity.Key)
 	signals, err := q.aiopsEngine.GetIncidentSignals(ctx, incidentID)
 	if err != nil {
 		chainLog.Warn("读事件的信号失败，链路证据只看最慢的请求", "incident", incidentID, "lane", lane.Entity.Key, "err", err)
@@ -93,6 +98,15 @@ func (q *AIOpsQuery) traceEvidence(ctx context.Context, ev *model.LaneEvidence, 
 		}
 		ev.OtherErrorGroups = &others
 	}
+}
+
+// slowOperation 这一环就是变慢的那个服务、又说得出是哪个接口时，给接口名：别的接口碰巧更慢的一次说明不了这一起
+func slowOperation(inc *aiops.Incident, laneKey string) string {
+	w := inc.What
+	if w == nil || w.Kind != aiops.WhatSlow || w.Operation == nil || (laneKey != inc.RootCause && laneKey != inc.Subject) {
+		return ""
+	}
+	return w.Operation.Name
 }
 
 // laneErrors 挂在这起事件上、出在这一环的错误；没接上、失败或超时为 nil（原因记日志）

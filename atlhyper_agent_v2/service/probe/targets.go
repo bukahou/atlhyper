@@ -10,17 +10,23 @@ import (
 // maxHostLength DNS 名字的上限
 const maxHostLength = 253
 
+// target 一个探测目标；NoTLS 是路由资源里看不到 TLS（见 opening.go）
+type target struct {
+	probe.Target
+	NoTLS bool
+}
+
 // composeTargets 探测目标 = 路由资源里的域名（去掉通配与不合格的名字），配置取 Master 上的（没配的用默认值）。
 // 配置里有、路由里没有的域名一律不打：Master 的配置不能让 Agent 去连路由之外的地址（G9）
-func composeTargets(hosts map[string][]string, configured []probe.Target) []probe.Target {
+func composeTargets(hosts map[string]bool, configured []probe.Target) []target {
 	byHost := make(map[string]probe.Target, len(configured))
 	for _, t := range configured {
 		if t.Validate() == nil {
 			byHost[strings.ToLower(t.Host)] = t
 		}
 	}
-	out := make([]probe.Target, 0, len(hosts))
-	for host := range hosts {
+	out := make([]target, 0, len(hosts))
+	for host, noTLS := range hosts {
 		h := strings.ToLower(host)
 		if !validHost(h) {
 			continue
@@ -30,7 +36,7 @@ func composeTargets(hosts map[string][]string, configured []probe.Target) []prob
 			t = probe.DefaultTarget(h)
 		}
 		t.Host = h
-		out = append(out, t)
+		out = append(out, target{Target: t, NoTLS: noTLS})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Host < out[j].Host })
 	return out

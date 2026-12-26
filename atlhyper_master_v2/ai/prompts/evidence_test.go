@@ -146,3 +146,18 @@ func TestSubmitPrompts_NoToolNameWhenSayingWhatWasChecked(t *testing.T) {
 		t.Error("对话没有交报告这一步，不写会退回")
 	}
 }
+
+// 自己能查的不写成叫人去查：深度分析的提示词说清先自己查、查不到写为什么；不再要求「给出下一步应查什么」
+func TestAnalysisPrompt_DigsItself(t *testing.T) {
+	p := BuildAnalysisPrompt(5, "submit_report", CodeReading{}, nil)
+	for _, want := range []string{"你手上的工具能查的", "不写成叫人", "没有采集、没有权限、过了保留期、这一次查询失败", "只看过平均不说「不在下游」", "占上限多少", "那次发布前后", "按来源数个数"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("深度分析的提示词缺「%s」", want)
+		}
+	}
+	for role, p := range map[string]string{"chat": BuildChatPrompt(5), "analysis": p, "background": BuildBackgroundPrompt(&IncidentPromptContext{}).System} {
+		if strings.Contains(p, "下一步应查什么") {
+			t.Errorf("%s：还在要求把该查的写成建议", role)
+		}
+	}
+}

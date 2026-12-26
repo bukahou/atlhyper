@@ -3,6 +3,7 @@
  */
 import type { Detector, DetectorReason } from "@/api/detectors";
 import type { UiTranslations } from "@/types/i18n-ui";
+import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { spanText } from "@/ui/format/time";
 
@@ -12,6 +13,7 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
   const b = copy.cond.builtin;
   // 心跳的门槛常在一分钟以内（如 45 秒）：不足一分钟时写秒，⛔ 不四舍五入成「1 分钟」
   const span = (s: number) => (s < 60 ? fill(copy.duration.seconds, { n: s }) : spanText(s, copy.duration));
+  const msUnits = { ms: copy.duration.ms, s: copy.duration.seconds };
   const p = d.params;
   switch (d.key) {
     case "baseline":
@@ -21,6 +23,24 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
         warmup: p.warmupSamples ?? 0,
         floorPct: p.sigmaFloorPercent ?? 0,
         errorFloor: p.errorRateSigmaFloorPoints ?? 0,
+        p99Line: msText(p.slowP99Ms ?? 0, msUnits),
+        logSpan: span(p.errorLogSeconds ?? 0),
+        logLine: p.errorLogCount ?? 0,
+        usualTimes: p.overUsualTimes ?? 0,
+      });
+    case "sustained":
+      return fill(b.how.sustained, {
+        days: p.worseDays ?? 0,
+        errorPct: p.worseErrorPercent ?? 0,
+        errorTimes: p.worseErrorTimes ?? 0,
+        latencyTimes: p.worseLatencyTimes ?? 0,
+        slower: msText(p.worseSlowerMs ?? 0, msUnits),
+        logTimes: p.worseLogTimes ?? 0,
+        left: p.worseRequestsPercent ?? 0,
+        hold: span(p.worseHoldSeconds ?? 0),
+        many: p.worseManyErrorsPercent ?? 0,
+        holdMany: span(p.worseHoldManySeconds ?? 0),
+        none: span(p.worseNoRequestSeconds ?? 0),
       });
     case "container": {
       // 两个代码同一个说法（拉不到镜像）时只写一次
@@ -33,13 +53,39 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
       );
       return fill(b.how.container, { reasons: Array.from(new Set(labels)).join(b.reasonSep) });
     }
+    case "memory_filling":
+      return fill(b.how.memory_filling, {
+        ahead: span(p.memoryAheadSeconds ?? 0),
+        rise: span(p.memoryRiseSeconds ?? 0),
+        near: p.memoryNearPercent ?? 0,
+        fresh: p.memoryNewPercent ?? 0,
+        days: p.memoryKnownDays ?? 0,
+        long: p.memoryLongRisePercent ?? 0,
+        usualDays: p.memoryUsualDays ?? 0,
+      });
+    case "rollout_stuck":
+      return fill(b.how.rollout_stuck, { d: span(p.rolloutDeadlineSeconds ?? 0) });
     case "job_failed":
       return fill(b.how.job_failed, { d: span(p.jobFailedWindowSeconds ?? 0) });
     case "agent_offline":
       return fill(b.how.agent_offline, { d: span(p.offlineSeconds ?? 0) });
+    case "telemetry_gap":
+      return fill(b.how.telemetry_gap, { d: span(p.telemetryGapSeconds ?? 0), r: span(p.telemetrySteadySeconds ?? 0) });
+    case "platform_health":
+      return fill(b.how.platform_health, {
+        d: span(p.platformIntervalSeconds ?? 0),
+        n: p.platformBadRounds ?? 0,
+        slow: msText(p.platformSlowMs ?? 0, msUnits),
+        high: msText(p.diskWriteHighMs ?? 0, msUnits),
+        highFor: span(p.diskWriteHighSeconds ?? 0),
+        critical: msText(p.diskWriteCriticalMs ?? 0, msUnits),
+        criticalFor: span(p.diskWriteCriticalSeconds ?? 0),
+      });
     case "probe_unreachable":
       return fill(b.how.probe_unreachable, { n: p.failAfter ?? 0, d: span(p.probeIntervalSeconds ?? 0), r: span(p.recoverSeconds ?? 0) });
     case "cert_expiring":
       return fill(b.how.cert_expiring, { days: p.certWarnDays ?? 0, lookback: p.certRenewLookbackDays ?? 0 });
+    case "plan_waiting":
+      return b.how.plan_waiting;
   }
 }

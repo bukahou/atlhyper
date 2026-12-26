@@ -14,12 +14,22 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { Icon } from "@/ui/primitives/icons";
 
+/** 这个信号在后端的新鲜度；没传信号、还没取到时为 undefined */
+function useSignalFreshness(signal?: FreshnessSignal) {
+  const { clusterId } = useCurrentCluster();
+  const fresh = useQuery({ ...signalFreshnessQuery(clusterId), enabled: signal !== undefined && clusterId !== "" });
+  return signal ? fresh.data?.signals.find((x) => x.signal === signal) : undefined;
+}
+
+/** 这个信号从来没有过数据（刚接上、或没接入） */
+export function useSignalNever(signal?: FreshnessSignal): boolean {
+  return useSignalFreshness(signal)?.status === "absent";
+}
+
 /** 这个信号断了时给那句「数据旧了 · 最后是…」；没断、没传信号、还没取到时为 null */
 export function useSignalStale(signal?: FreshnessSignal): string | null {
   const { t } = useI18n();
-  const { clusterId } = useCurrentCluster();
-  const fresh = useQuery({ ...signalFreshnessQuery(clusterId), enabled: signal !== undefined && clusterId !== "" });
-  const sig = signal ? fresh.data?.signals.find((x) => x.signal === signal) : undefined;
+  const sig = useSignalFreshness(signal);
   if (sig?.status !== "stale") return null;
   return sig.lastDataAt ? fill(t.ui.states.stale, { time: shortDateTime(sig.lastDataAt, new Date()) }) : t.ui.states.staleNever;
 }

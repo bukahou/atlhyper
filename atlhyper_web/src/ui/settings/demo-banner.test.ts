@@ -6,14 +6,14 @@ const s = uiZh.states;
 
 describe("设置页的演示数据横幅", () => {
   it("没登录：说要哪一级、登录后由管理员开通，给「登录」", () => {
-    const b = demoBannerParts({ title: "要「管理员」权限才能看", hint: s.lockedLogin, loggedIn: false }, s);
+    const b = demoBannerParts({ title: "要「管理员」权限才能看", need: "", hint: s.lockedLogin, loggedIn: false }, s);
     expect(b.showLogin).toBe(true);
     expect(b.text).toContain("「管理员」");
     expect(b.text).toContain(s.lockedLogin);
   });
 
   it("已登录但等级不够：不叫人去登录，请管理员开通", () => {
-    const b = demoBannerParts({ title: "要「管理员」权限才能看", hint: s.lockedAskAdmin, loggedIn: true }, s);
+    const b = demoBannerParts({ title: "要「管理员」权限才能看", need: "", hint: s.lockedAskAdmin, loggedIn: true }, s);
     expect(b.showLogin).toBe(false);
     expect(b.text).toContain(s.lockedAskAdmin);
     expect(b.text).not.toContain("登录");

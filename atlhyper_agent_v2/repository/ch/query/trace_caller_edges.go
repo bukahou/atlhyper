@@ -1,0 +1,51 @@
+// trace_caller_edges.go 拓扑里只有调用一侧上报的那部分：数据库与没有对应服务端段的对端。
+
+package query
+
+import (
+	"fmt"
+	"strings"
+
+	"AtlHyper/model_v3/apm"
+)
+
+// maxCallerEdgeRows 调用一侧的查询最多读多少行（按调用次数从多到少；dev / prod 共用 ClickHouse）
+const maxCallerEdgeRows = apm.MaxCallerEdges
+
+// topologyClientQuery 调用一侧的段按（调用方的命名空间、服务名，数据库种类与库名，对端的 peer.service、主机、端口）一次扫描聚合。
+// 数据库调用只按数据库分组（对端几列为空），别的调用只按对端分组（数据库两列为空），各组的分位数都是精确的。
+// 失败数两种：errAll 是标了出错的（数据库的错误率照旧按它），failures 是不算调用方的问题的（与服务的错误率同一条规则）。
+// 按调用次数从多到少，多取一行看是否到了上限
+func topologyClientQuery(timeConds []string) string {
+	q := "quantiles(0.95, 0.99)(Duration)"
+	return fmt.Sprintf(`
+		SELECT `+clientCallCols()+`,
+		       count() AS calls,
+		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) AS errAll,
+		       countIf(`+serverFailureCond()+`) AS failures,
+		       arrayElement(`+q+`, 1) / 1e6 AS p95Ms,
+		       arrayElement(`+q+`, 2) / 1e6 AS p99Ms,
+		       max(Duration) / 1e6 AS maxMs,
+		       toFloat64(sum(Duration)) AS durNs
+		FROM otel_traces
+		WHERE SpanKind = `+apm.SQLSpanKindClient+` AND %s
+		GROUP BY `+clientCallKeys+`
+		ORDER BY calls DESC
+		LIMIT %d
+	`, strings.Join(timeConds, " AND "), maxCallerEdgeRows+1)
+}
+
+// clientCallKeys 调用一侧按什么分组（clientCallCols 的别名，与 apm.ClientCallKey 同序）
+const clientCallKeys = "ServiceName, ns, env, k8sNs, dbSystem, dbName, peerService, peerHost, peerPort"
+
+// clientCallCols 分组键的九列：数据库调用只按数据库分（对端几列为空），别的调用只按对端分（数据库两列为空）
+func clientCallCols() string {
+	return strings.Join([]string{
+		"ServiceName", serviceNamespaceExpr("") + " AS ns", envExpr("") + " AS env", k8sNamespaceExpr("") + " AS k8sNs",
+		spanAttrExpr(apm.AttrDBSystem) + " AS dbSystem",
+		"if(dbSystem != '', " + spanAttrExpr(apm.AttrDBNamespace) + ", '') AS dbName",
+		"if(dbSystem = '', " + peerServiceExpr() + ", '') AS peerService",
+		"if(dbSystem = '', " + peerHostExpr() + ", '') AS peerHost",
+		"if(dbSystem = '', " + peerPortExpr() + ", '') AS peerPort",
+	}, ",\n\t\t       ")
+}

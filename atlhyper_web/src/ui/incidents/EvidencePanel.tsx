@@ -26,7 +26,9 @@ const tone = (t: string) => (t === "warn" || t === "crit" ? t : "");
 /** 事件详情页上调查卡的锚点（证据栏提到调查时链过去） */
 export const INVESTIGATION_ANCHOR = "incident-investigation";
 
-export function EvidencePanel({ incidentId, lane, name, kind, namespace, present, window }: {
+export function EvidencePanel({ clusterId, incidentId, lane, name, kind, namespace, present, window }: {
+  /** 事件自己的集群，不是现在选中的 */
+  clusterId: string;
   incidentId: string;
   lane: string;
   name: string;
@@ -94,7 +96,7 @@ export function EvidencePanel({ incidentId, lane, name, kind, namespace, present
                         <li key={j}>
                           <Dot tone={tone(it.tone)} />
                           <span>
-                            {text(it.text)}
+                            <span className="clamp6">{text(it.text)}</span>
                             {/* K8s 事件最近一次的消息（后端单独给）：一行放不下截断，悬停看全文 */}
                             {it.message && <small className="mono clip" title={it.message}>{it.message}</small>}
                             {it.sub && <small>{text(it.sub)}</small>}
@@ -120,7 +122,7 @@ export function EvidencePanel({ incidentId, lane, name, kind, namespace, present
                 </section>
               ))}
               {/* 链路证据看什么由后端定：挂在这起事件上的那种错误、没认出来时失败的请求、时延异常时最慢的请求 */}
-              {kind === "service" && <ServiceLaneFocus evidence={x} name={name} namespace={namespace} window={window} />}
+              {kind === "service" && <ServiceLaneFocus clusterId={clusterId} evidence={x} name={name} namespace={namespace} window={window} />}
               {kind === "pod" && namespace && present && (
                 // 容器日志要 pod.logs.read，经已有的带审计的日志接口按需取（不随证据一起取、不落库）
                 <section>

@@ -10,7 +10,7 @@ import (
 // ──────────────────────────────────────────────────────────────
 //
 // 历史（2026-08-28）：ListTraces 的过滤条件（service/operation 等）直接写在
-// 聚合查询的 WHERE 里，作用在 GROUP BY TraceId 之前 —— 于是从 geass-user
+// 聚合查询的 WHERE 里，作用在 GROUP BY TraceId 之前 —— 于是从 checkout
 // 进入时其他服务的 span 先被剔除，spanCount/serviceCount/rootService
 // 全部基于残缺集合计算。实测同一条 trace：过滤后聚合得 1 span / 1 服务，
 // 真实为 3 span / 2 服务，且 rootService 被错判为叶子服务。
@@ -73,6 +73,30 @@ func TestListTracesQuery_LimitClamp(t *testing.T) {
 	}
 	if !strings.Contains(q, "ORDER BY durationMs DESC") {
 		t.Errorf("排序参数未生效\nSQL:\n%s", q)
+	}
+}
+
+// TestListTracesQuery_DetailsOnlyForPicked 先只按排序用的列挑出前 N 条，再给这 N 条收集明细：
+// 时间范围长、请求多的服务有上百万条链路，给每一条都收集明细会用满 ClickHouse 的内存
+func TestListTracesQuery_DetailsOnlyForPicked(t *testing.T) {
+	for _, orderBy := range []string{"ts DESC", "durationMs DESC"} {
+		q := buildListTracesQuery("Timestamp >= now() - INTERVAL 7 DAY AND ServiceName = ?", orderBy, 50)
+		details, picked, ok := strings.Cut(q, "WHERE TraceId IN (")
+		if !ok {
+			t.Fatalf("明细只取挑出来的那几条\nSQL:\n%s", q)
+		}
+		if !strings.Contains(details, "groupArray(SpanId) AS ids") {
+			t.Errorf("明细在外层收集\nSQL:\n%s", q)
+		}
+		pick, _, _ := strings.Cut(picked, "LIMIT 50")
+		if !strings.Contains(pick, "ORDER BY "+orderBy) || strings.Count(q, "LIMIT 50") != 2 {
+			t.Errorf("挑的时候就排好序、只留前 50 条\nSQL:\n%s", q)
+		}
+		for _, heavy := range []string{"groupArray", "Events.", "SpanName", "DISTINCT ServiceName"} {
+			if strings.Contains(picked[:strings.LastIndex(picked, "GROUP BY TraceId")], heavy) {
+				t.Errorf("挑的时候不收集明细（%s）\nSQL:\n%s", heavy, q)
+			}
+		}
 	}
 }
 

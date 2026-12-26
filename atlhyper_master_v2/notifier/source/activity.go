@@ -23,6 +23,15 @@ func ActivityNotice(activity aiops.IncidentActivity) alert.Notice {
 		put(alert.NoticeDetailPlanTarget, plan.Target)
 		put(alert.NoticeDetailPlanCode, plan.Code)
 		put(alert.NoticeDetailPlanChange, plan.Change)
+		put(alert.NoticeDetailPlanExecution, plan.Execution)
+		if r := plan.Repository; r != nil {
+			put(alert.NoticeDetailRepositoryFrom, r.From)
+			put(alert.NoticeDetailRepositoryTo, r.To)
+		}
+		if by := plan.TakenOver; by != nil {
+			put(alert.NoticeDetailTakenOverKind, by.Kind)
+			put(alert.NoticeDetailTakenOverBy, by.By)
+		}
 	}
-	return alert.Notice{Kind: activity.Kind, IncidentID: activity.IncidentID, Details: details, CreatedAt: activity.At}
+	return alert.Notice{Kind: activity.Kind, IncidentID: activity.IncidentID, Details: details, CreatedAt: activity.At, Waiting: activity.Waiting}
 }

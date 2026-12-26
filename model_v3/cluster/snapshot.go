@@ -20,6 +20,8 @@ type ClusterSnapshot struct {
 	// 主控据此认出同一进程重复送到的、比已收下的更早采集的快照。旧版 Agent 不带（两者都为零值）
 	AgentRunID  string `json:"agentRunId,omitempty"`
 	SnapshotSeq uint64 `json:"snapshotSeq,omitempty"`
+	// AgentNamespace Agent 自己所在的 K8s 命名空间；不在集群里跑、旧版 Agent 为空
+	AgentNamespace string `json:"agentNamespace,omitempty"`
 
 	// StaleKinds 本轮没采到、用了旧数据或留空的资源类别（全部采到时为空）
 	StaleKinds []StaleKind `json:"staleKinds,omitempty"`
@@ -51,6 +53,10 @@ type ClusterSnapshot struct {
 	HPAs []HorizontalPodAutoscaler `json:"hpas"`
 	// ProbeExport Agent 的外部探测结果发不发得出去（ProbeExportOTLP / ProbeExportNone）；旧版 Agent 不带为空串
 	ProbeExport string `json:"probeExport,omitempty"`
+	// Telemetry Agent 接没接遥测的存储（TelemetryClickHouse / TelemetryNone）；旧版 Agent 不带为空串
+	Telemetry string `json:"telemetry,omitempty"`
+	// Platform 集群底层的检查（节点之间、etcd、DNS）；旧版 Agent 不带为 nil（不知道，不是正常）
+	Platform *PlatformChecks `json:"platform,omitempty"`
 
 	// 配置
 	Namespaces []Namespace `json:"namespaces"`
@@ -76,69 +82,6 @@ type ClusterSnapshot struct {
 
 	// 摘要
 	Summary ClusterSummary `json:"summary"`
-}
-
-// ProbeExport 的取值
-const (
-	// ProbeExportOTLP 结果以 OTLP 指标发给采集器
-	ProbeExportOTLP = "otlp"
-	// ProbeExportNone 没配 OTLP 出口：探测照跑，结果不发出（页面上没有数据）
-	ProbeExportNone = "none"
-)
-
-// ClusterSummary 集群摘要统计
-type ClusterSummary struct {
-	TotalNodes         int `json:"totalNodes"`
-	ReadyNodes         int `json:"readyNodes"`
-	TotalPods          int `json:"totalPods"`
-	RunningPods        int `json:"runningPods"`
-	PendingPods        int `json:"pendingPods"`
-	FailedPods         int `json:"failedPods"`
-	TotalDeployments   int `json:"totalDeployments"`
-	HealthyDeployments int `json:"healthyDeployments"`
-	TotalStatefulSets  int `json:"totalStatefulSets"`
-	TotalDaemonSets    int `json:"totalDaemonSets"`
-	TotalServices      int `json:"totalServices"`
-	TotalIngresses     int `json:"totalIngresses"`
-	TotalNamespaces    int `json:"totalNamespaces"`
-	TotalEvents        int `json:"totalEvents"`
-	WarningEvents      int `json:"warningEvents"`
-}
-
-func (s *ClusterSnapshot) GenerateSummary() ClusterSummary {
-	sum := ClusterSummary{
-		TotalNodes: len(s.Nodes), TotalPods: len(s.Pods),
-		TotalDeployments: len(s.Deployments), TotalStatefulSets: len(s.StatefulSets),
-		TotalDaemonSets: len(s.DaemonSets), TotalServices: len(s.Services),
-		TotalIngresses: len(s.Ingresses), TotalNamespaces: len(s.Namespaces),
-		TotalEvents: len(s.Events),
-	}
-	for _, n := range s.Nodes {
-		if n.IsReady() {
-			sum.ReadyNodes++
-		}
-	}
-	for _, p := range s.Pods {
-		switch p.Status.Phase {
-		case "Running":
-			sum.RunningPods++
-		case "Pending":
-			sum.PendingPods++
-		case "Failed":
-			sum.FailedPods++
-		}
-	}
-	for _, d := range s.Deployments {
-		if d.IsHealthy() {
-			sum.HealthyDeployments++
-		}
-	}
-	for _, e := range s.Events {
-		if e.IsWarning() {
-			sum.WarningEvents++
-		}
-	}
-	return sum
 }
 
 func (s *ClusterSnapshot) GetNodeReadyPercent() float64 {
@@ -197,6 +140,8 @@ type OTelSnapshot struct {
 	MetricsNodes   []metrics.NodeMetrics `json:"metricsNodes,omitempty"`
 	// VolumesNow 各 PVC 现在的用量（kubelet 统计，最近几分钟），告警条件按它判存储卷用量；旧版 Agent 不带
 	VolumesNow []metrics.VolumeUsageNow `json:"volumesNow,omitempty"`
+	// PacketDrops 各节点的网络层最近丢了多少包、为什么（只作证据，不进检测）；nil = 还没查到过，或旧版 Agent
+	PacketDrops *metrics.PacketDrops `json:"packetDrops,omitempty"`
 
 	// APM Dashboard
 	APMServices []apm.APMService `json:"apmServices,omitempty"`
@@ -256,16 +201,6 @@ type OTelSnapshot struct {
 	StaleSignals []StaleKind `json:"staleSignals,omitempty"`
 }
 
-// OTel 各路在 OTelSnapshot.StaleSignals 里的名字
-const (
-	OTelSignalAPMServices = "apm_services" // 服务列表（APMServices）
-	OTelSignalLogs        = "logs"         // 日志概要（LogsSummary）
-	OTelSignalRuntime     = "runtime"      // 各服务运行时（RuntimeNow）
-	OTelSignalNodeMetrics = "node_metrics" // 节点指标（MetricsNodes）
-	OTelSignalIngressSLO  = "ingress_slo"  // 入口 SLO（SLOIngress）
-	OTelSignalTopology    = "apm_topology" // 服务拓扑（APMTopology）
-)
-
 // SignalFreshness 各信号最近一条数据的时间戳。
 //
 // 之所以三个信号都要：metrics 是 Collector 主动拉取的，只要节点活着就一定有数据；
@@ -275,8 +210,11 @@ type SignalFreshness struct {
 	MetricsAt time.Time `json:"metricsAt"`
 	TracesAt  time.Time `json:"tracesAt"`
 	LogsAt    time.Time `json:"logsAt"`
-	// EarliestAt 三个信号都还留着的最早时间（各表最早一条里取最晚的；更早的已过保留期）；查不到为零值
+	// EarliestAt 三个信号都还留着的最早时间（各表最早一条里取最晚的）；查不到为零值
 	EarliestAt time.Time `json:"earliestAt"`
+	// EarliestRetentionSeconds EarliestAt 所在那张表的数据留多久（按表自己的 TTL）：主控据此分清更早的是过了保留期、还是那时没在收。
+	// 0 = 没设保留期、不会删；旧版 Agent 不报为 nil
+	EarliestRetentionSeconds *int64 `json:"earliestRetentionSeconds,omitempty"`
 }
 
 // NodeMetricsTimeSeries 单节点预聚合时序

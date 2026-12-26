@@ -39,8 +39,8 @@ func TestIncidentsOverview(t *testing.T) {
 	if o.Daily[0].Day != "2026-11-24" || o.Daily[0].Warning != 1 || o.Daily[6].Day != "2026-11-30" || o.Daily[6].Critical != 1 || o.Daily[2].Warning != 1 {
 		t.Errorf("按东京的日历切天：%+v", o.Daily)
 	}
-	if len(o.Recurring) != 2 || o.Recurring[0].Name != "inventory-db-0" {
-		t.Errorf("反复出现的：%+v", o.Recurring)
+	if len(o.Recurring) != 2 || o.Recurring[0].Name != "inventory-db-0" || o.Recurring[0].Type != "pod" || o.Recurring[0].Namespace == "" {
+		t.Errorf("反复出现的带类型与命名空间（同名的入口与工作负载分得开）：%+v", o.Recurring)
 	}
 	if deref(o.LastResolvedAt) != "2026-11-24T03:25:00Z" {
 		t.Errorf("最后一起结束的是并进源头的 child（03:05 + 20 分钟）：%s", deref(o.LastResolvedAt))

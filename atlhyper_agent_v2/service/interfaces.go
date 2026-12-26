@@ -6,6 +6,8 @@
 // 主要服务:
 //   - SnapshotService: 集群快照采集
 //   - CommandService: 指令执行
+//   - ProbeService: 从外面打开对外域名
+//   - PlatformCheckService: 集群底层（节点之间、etcd、DNS）
 package service
 
 import (
@@ -37,4 +39,14 @@ type ProbeService interface {
 	ProbeDue(ctx context.Context, now time.Time)
 	// Close 发出最后一批并关掉导出连接
 	Close(ctx context.Context) error
+}
+
+// PlatformCheckService 集群底层的检查：从 Agent 这台往外看节点之间通不通、etcd 与 DNS 答不答
+type PlatformCheckService interface {
+	// UpdateTargets 按刚采好的快照更新要查的东西；只从里面取，不留着它、不改它
+	UpdateTargets(snapshot *cluster.ClusterSnapshot)
+	// CheckOnce 查一轮；有时限，ctx 取消即返回
+	CheckOnce(ctx context.Context)
+	// Latest 最近一轮的结果（不可改）；还没查完第一轮时 CheckedAt 为零值
+	Latest() *cluster.PlatformChecks
 }

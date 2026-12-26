@@ -1,7 +1,6 @@
 package codelocate
 
 import (
-	"context"
 	"slices"
 	"sort"
 	"time"
@@ -84,6 +83,9 @@ func fixOf(reasons []string) string {
 	return model.CodeFixNone
 }
 
+// OriginMoments 写那几行的提交、上线、第一次出现（事件的调查结果用，与错误页的来龙去脉同一套判断）
+func OriginMoments(o model.CodeOrigin) []model.ErrorCodeMoment { return timelineOf(o, time.Time{}) }
+
 // timelineOf 来龙去脉的几个时刻，按先后排（先后顺序就是新旧判断的依据）；不知道的不列。episode 是这一回开始的时刻（零值 = 没有记下的回合）
 func timelineOf(o model.CodeOrigin, episode time.Time) []model.ErrorCodeMoment {
 	out := []model.ErrorCodeMoment{}
@@ -111,11 +113,8 @@ func timelineOf(o model.CodeOrigin, episode time.Time) []model.ErrorCodeMoment {
 }
 
 // episodeReleases 这一回开始之前最近的发布里、还没列在「第一次出现之前」里的（老错误又出现时，要看的是这几次）
-func (lc *locating) episodeReleases(ctx context.Context, hist []origin.Revision, episode time.Time, stackFiles []string) {
-	if episode.IsZero() || len(hist) < 2 {
-		return
-	}
-	for _, r := range lc.nearReleases(ctx, hist, episode, stackFiles) {
+func (lc *locating) episodeReleases(near []model.CodeReleaseNear) {
+	for _, r := range near {
 		listed := slices.ContainsFunc(lc.out.Origin.ReleasesBefore, func(b model.CodeReleaseNear) bool {
 			return b.At == r.At && b.ToRevision == r.ToRevision
 		})

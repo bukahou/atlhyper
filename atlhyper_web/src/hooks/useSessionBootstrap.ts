@@ -38,7 +38,6 @@ export function useSessionBootstrap() {
   useEffect(() => resetQueriesWhenIdentityChanges(queryClient), [queryClient]);
 
   const setClusterIds = useClusterStore((state) => state.setClusterIds);
-  const setOTelAvailableMap = useClusterStore((state) => state.setOTelAvailableMap);
   const setListState = useClusterStore((state) => state.setListState);
   const { data: clusters, isError } = useQuery(clusterListQuery());
 
@@ -64,10 +63,7 @@ export function useSessionBootstrap() {
   useEffect(() => {
     if (!clusters) return;
     setClusterIds(clusters.map((cluster) => cluster.clusterId));
-    setOTelAvailableMap(
-      Object.fromEntries(clusters.map((cluster) => [cluster.clusterId, cluster.otelAvailable ?? false])),
-    );
-  }, [clusters, setClusterIds, setOTelAvailableMap]);
+  }, [clusters, setClusterIds]);
 
   useEffect(() => {
     setListState({ loaded: clusters !== undefined, failed: clusters === undefined && isError });

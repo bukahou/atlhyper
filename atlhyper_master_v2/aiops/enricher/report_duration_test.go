@@ -14,6 +14,10 @@ type captureReportRepo struct {
 	saved []*database.AIReport
 }
 
+func (c *captureReportRepo) ListByIncident(context.Context, string) ([]*database.AIReport, error) {
+	return nil, nil
+}
+
 func (c *captureReportRepo) Create(_ context.Context, r *database.AIReport) error {
 	c.saved = append(c.saved, r)
 	return nil
@@ -89,4 +93,8 @@ func TestTriggerAnalysis_RecordsTriggerSource(t *testing.T) {
 			t.Errorf("trigger = %+v，want %s", reports.saved, trigger)
 		}
 	}
+}
+
+func (c *captureReportRepo) CreateIfIncident(ctx context.Context, rep *database.AIReport, _ database.IncidentMark) (bool, error) {
+	return true, c.Create(ctx, rep)
 }

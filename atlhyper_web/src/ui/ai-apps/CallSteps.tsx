@@ -9,6 +9,7 @@ import { compactNumber, grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Card } from "@/ui/primitives/layout";
 import { useGenAIText } from "./text";
+import { pickable } from "@/ui/primitives/pickable";
 
 export function stepLabel(step: GenAIStep, t: ReturnType<typeof useGenAIText>): string {
   const c = t.a.call;
@@ -21,7 +22,7 @@ export function stepLabel(step: GenAIStep, t: ReturnType<typeof useGenAIText>): 
   // 工具那一步失败时把原因写在这一步上（退回给模型的也写，标明是退回）
   if (step.kind === "tool" && step.failed) {
     const why = c.toolError[step.errorType] ?? (step.errorType || t.reason(step.reason || "other"));
-    return `${step.name} · ${step.returned ? `${c.selected.returned}：${why}` : why}`;
+    return `${step.name} · ${step.returned ? `${c.selected.returned}${t.join.colon}${why}` : why}`;
   }
   return step.name;
 }
@@ -51,11 +52,11 @@ export function StepsCard({ call, selected, onSelect }: { call: GenAICall; selec
           <span key={i}>{q}</span>
         ))}
       </div>
-      <div className="wf wfull" role="list">
+      <div className="wf wfull" role="group" aria-label={c.steps.title}>
         {call.steps.map((s) => {
           const cls = [s.kind === "chat" ? "llm" : "", s.failed && !s.returned ? "slow" : "", s.spanId === selected ? "sel" : ""].filter(Boolean).join(" ");
           return (
-            <div key={s.spanId} role="listitem" className={cls} onClick={() => onSelect(s.spanId)} style={{ cursor: "pointer" }} title={stepLabel(s, text)}>
+            <div key={s.spanId} className={cls} {...pickable(() => onSelect(s.spanId), s.spanId === selected)} style={{ cursor: "pointer" }} title={stepLabel(s, text)}>
               <span style={{ paddingLeft: s.depth * 14 }}>{stepLabel(s, text)}</span>
               <i>
                 <u style={{ left: `${s.startPct}%`, width: `${Math.max(s.widthPct, 0.3)}%` }} />
@@ -84,7 +85,7 @@ export function UsualCard({ call }: { call: GenAICall }) {
             <span>{u.rounds}</span>
             <strong>
               {call.rounds}
-              <small>{u.roundsUnit}</small>
+              <small>{fill(u.roundsUnit, { n: call.rounds })}</small>
             </strong>
             <p>{fill(u.usualRounds, { n: usual.rounds })}</p>
           </div>

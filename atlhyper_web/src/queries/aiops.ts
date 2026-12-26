@@ -5,18 +5,21 @@
  * 集群由调用方用 useCurrentCluster 得到；没有选定集群时不启用。
  * AI 报告与深度分析在 aiops-ai.ts。
  */
+import { getIncidentPage, type IncidentListParams } from "@/api/incident-list";
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getLaneEvidence, getIncidentInvestigation, claimIncident, handoffIncident, releaseIncident, listAssignable, getIncidentPage, type IncidentListParams, getIncidentStats } from "@/api/aiops";
+import { getIncidentsOverview, getIncidentDetail, getIncidentChain, getIncidentCodeFixes, getLaneEvidence, getIncidentInvestigation, claimIncident, handoffIncident, releaseIncident, listAssignable, getIncidentStats } from "@/api/aiops";
+import { acceptNewUsual, undoNewUsual } from "@/api/new-usual";
 import { aiopsKeys } from "./keys";
 import { isSameFilterOtherPage } from "./previous-data";
 import { REFRESH } from "./refresh";
+import { withFields } from "@/lib/unreadable";
 
 /** 事件统计（近 7 天，由后端取默认周期） */
 export function incidentStatsQuery(clusterId: string) {
   return queryOptions({
     queryKey: aiopsKeys.incidentStats(clusterId),
-    queryFn: ({ signal }) => getIncidentStats(clusterId, undefined, signal),
+    queryFn: async ({ signal }) => withFields(await getIncidentStats(clusterId, undefined, signal), "activeIncidents"),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "",
@@ -36,7 +39,7 @@ export function incidentDetailQuery(incidentId: string) {
 export function incidentsOverviewQuery(clusterId: string, tz: string) {
   return queryOptions({
     queryKey: aiopsKeys.incidentsOverview(clusterId, tz),
-    queryFn: ({ signal }) => getIncidentsOverview(clusterId, tz, signal),
+    queryFn: async ({ signal }) => withFields(await getIncidentsOverview(clusterId, tz, signal), "daily", "recurring"),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "",
@@ -55,17 +58,19 @@ export function incidentChainQuery(incidentId: string) {
 }
 
 /** 事件列表页的筛选：后端按它筛，各筛选的个数随列表一起返回 */
-export type IncidentFilter = "all" | "active" | "resolved" | "unowned" | "postmortem";
+export type IncidentFilter = "all" | "active" | "unclear" | "repeated" | "resolved" | "unowned" | "postmortem";
 const FILTER_PARAMS: Record<IncidentFilter, Partial<IncidentListParams>> = {
   all: {},
   active: { phase: "active" },
+  unclear: { cause: "unclear" },
+  repeated: { repeated: true },
   resolved: { phase: "resolved" },
   unowned: { owner: "none" },
   postmortem: { postmortem: "pending" },
 };
 
 /** 事件列表：前 limit 起（按开始时间倒序，受影响的折叠进源头）与总数；加载更多时 limit 变大，换页期间保留上一份。
- * 计划内的中断默认不列（同样筛选条件下有几起在 expectedCount），expected = only 时只列它们 */
+ * 计划内的中断默认不列（收成的几行随列表给），expected = only 时只列它们 */
 export function incidentPageQuery(clusterId: string, limit: number, filter: IncidentFilter = "all", expected: "exclude" | "only" = "exclude") {
   return queryOptions({
     queryKey: aiopsKeys.incidentPage(clusterId, limit, filter, expected),
@@ -91,6 +96,16 @@ export function laneEvidenceQuery(incidentId: string, lane: string) {
 }
 
 /** 事件最近一次调查：正在查时 3 秒一刷，否则慢档；没有 ai.analyze 时不取 */
+/** 读原文要调代码托管，与调查结果分开取；键跟着报告走，换了结论才重取 */
+export function incidentCodeFixesQuery(incidentId: string, reportId: number, enabled: boolean) {
+  return queryOptions({
+    queryKey: aiopsKeys.codeFixes(incidentId, reportId),
+    queryFn: ({ signal }) => getIncidentCodeFixes(incidentId, signal),
+    staleTime: REFRESH.slow,
+    enabled: enabled && incidentId !== "",
+  });
+}
+
 export function investigationQuery(incidentId: string, enabled: boolean) {
   return queryOptions({
     queryKey: aiopsKeys.investigation(incidentId),
@@ -108,6 +123,22 @@ export function assignableQuery(enabled: boolean) {
     queryFn: ({ signal }) => listAssignable(signal),
     staleTime: REFRESH.slow,
     enabled,
+  });
+}
+
+/** 就当新的平时 / 撤回：成功后重取这起事件与事件列表；后端说事件已经不是看到的样子（409）时同样重取 */
+export function incidentNewUsualMutation(incidentId: string) {
+  const refresh = (client: QueryClient) => {
+    void client.invalidateQueries({ queryKey: aiopsKeys.incidentDetail(incidentId) });
+    void client.invalidateQueries({ queryKey: ["aiops", "incident-page"] });
+  };
+  return mutationOptions({
+    mutationFn: (action: { kind: "accept"; items: Parameters<typeof acceptNewUsual>[1] } | { kind: "undo" }) =>
+      action.kind === "accept" ? acceptNewUsual(incidentId, action.items) : undoNewUsual(incidentId),
+    onSuccess: (_done, _action, _r, context) => refresh(context.client),
+    onError: (e, _action, _r, context) => {
+      if (isAxiosError(e) && e.response?.status === 409) refresh(context.client);
+    },
   });
 }
 

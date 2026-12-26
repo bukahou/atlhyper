@@ -22,6 +22,13 @@ type Reading struct {
 	Partial bool
 }
 
+// readingKey 一个读数是哪个对象的哪个指标：一个改动背后有几个服务时，同一个指标每个服务各有一份读数
+type readingKey struct{ metric, entityKey, service string }
+
+func readingKeyOf(c model.PlanCriterion) readingKey {
+	return readingKey{metric: c.Metric, entityKey: c.EntityKey, service: c.Service}
+}
+
 // Outcome 一个条件（或整个方案）这一轮的结果
 type Outcome int
 
@@ -103,18 +110,19 @@ func combineOutcomes(outcomes []Outcome) Outcome {
 
 // evaluate 一轮判断：工作负载指标从快照读（重启与内存超限从 countFrom 起数），服务指标用期满时现查的读数（没查时为读不到）。
 // rolloutDone 滚动完成的时刻（还没完为零值）：之后才建的 Pod 是被删掉重建的，重启与内存超限看不全。
-// 要用的数据这一轮没采到的条件按读不到算（见 criterionCollected）。对象不在快照里时 missing = true（调用方先用 judgeable 核过这一类采到了）
-func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []model.PlanCriterion, countFrom, rolloutDone time.Time, due bool, service map[string]Reading) (Outcome, bool) {
+// 要用的数据这一轮没采到的条件按读不到算（见 criterionCollected）。对象不在快照里时 missing = true（调用方先用 judgeable 核过这一类采到了）。
+// unmet 是已经有结论、但没算达标的条件（没达标、读不到、看不全、请求太少），还在等的不列
+func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []model.PlanCriterion, countFrom, rolloutDone time.Time, due bool, service map[readingKey]Reading) (outcome Outcome, unmet []model.PlanCriterionResult, missing bool) {
 	w := findWorkload(snap, c.Target.Kind, c.Target.Namespace, c.Target.Name)
 	if w == nil {
-		return OutcomeNotMet, true
+		return OutcomeNotMet, nil, true
 	}
 	outcomes := make([]Outcome, 0, len(criteria))
 	for _, cr := range criteria {
 		var r Reading
 		switch {
 		case model.IsServiceCriterion(cr.Metric):
-			r = service[cr.Metric] // 没现查（还没到期）时为读不到：期满前判「等」
+			r = service[readingKeyOf(cr)] // 没现查（还没到期）时为读不到：期满前判「等」
 		case !criterionCollected(snap, c.Target, cr.Metric):
 			// 读不到：沿用的记录可能漏了新的终止，留空的会数成零
 		default:
@@ -122,9 +130,27 @@ func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []mode
 				r = Reading{Value: v, Known: true, Samples: -1, Partial: readsTerminations[cr.Metric] && rebuiltSince(snap, c.Target, rolloutDone)}
 			}
 		}
-		outcomes = append(outcomes, JudgeCriterion(cr, r, due))
+		o := JudgeCriterion(cr, r, due)
+		outcomes = append(outcomes, o)
+		if code, listed := unmetOutcome[o]; listed {
+			unmet = append(unmet, unmetResult(cr, r, code))
+		}
 	}
-	return combineOutcomes(outcomes), false
+	return combineOutcomes(outcomes), unmet, false
+}
+
+// unmetOutcome 有结论但没算达标的几种 → 记进步骤的写法
+var unmetOutcome = map[Outcome]string{
+	OutcomeNotMet: model.PlanUnmetNotMet, OutcomeNoData: model.PlanUnmetNoData,
+	OutcomePartial: model.PlanUnmetPartial, OutcomeTooFew: model.PlanUnmetTooFew,
+}
+
+func unmetResult(cr model.PlanCriterion, r Reading, outcome string) model.PlanCriterionResult {
+	out := model.PlanCriterionResult{Metric: cr.Metric, EntityKey: cr.EntityKey, Service: cr.Service, Op: cr.Op, Value: cr.Value, Outcome: outcome}
+	if r.Known {
+		out.Actual, out.Samples = &r.Value, max(r.Samples, 0)
+	}
+	return out
 }
 
 // rolledOut 滚动完了没有：可用副本全部满足（与 workload.available 同一个判断）

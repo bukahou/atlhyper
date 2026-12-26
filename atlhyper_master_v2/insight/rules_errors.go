@@ -45,7 +45,7 @@ func buildErrors(ctx context.Context, src ErrorsSource, req Request) (*model.Ins
 }
 
 // errorsInsight class 为空 = 两类都看；选了一类时几种、几次、出现最多的服务都只算这一类（List 已按类别汇总），
-// 服务端的不再提调用方的问题，调用方的不说新出现 / 又出现 / 变多（那些只看服务端的）
+// 服务端的不再提调用方的问题，调用方的语气不变（只看服务端的）
 func errorsInsight(l *model.ErrorGroupList, class string) *model.Insight {
 	out := &model.Insight{Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
 	if l.Summary.Kinds == 0 {
@@ -53,12 +53,13 @@ func errorsInsight(l *model.ErrorGroupList, class string) *model.Insight {
 		return out
 	}
 	out.Headline = model.NewPhrase(CodeErrorsSome, map[string]any{"kinds": l.Summary.Kinds, "occurrences": l.Summary.Occurrences})
-	// 新出现 / 又出现 / 变多与语气只看服务端的：调用方的问题（4xx、被退回）对调用方而言没成功，但不等于服务坏了
-	var c model.ErrorStateCounts
-	if class != model.ErrorClassClient {
-		c = l.Summary.ByClass.Server.ByState
-	}
-	if c.New > 0 {
+	// 几种新出现 / 又出现 / 变多与页面的筛选、卡片同一个数（两类都算）；语气只看服务端的：
+	// 调用方的问题（4xx、被退回）对调用方而言没成功，但不等于服务坏了
+	c, client := l.Summary.ByState, l.Summary.ByClass.Client.ByState
+	switch {
+	case c.New > 0 && client.New > 0 && class == "":
+		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsFreshClient, map[string]any{"n": c.New, "client": client.New}))
+	case c.New > 0:
 		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsFresh, map[string]any{"n": c.New}))
 	}
 	if c.Back > 0 {
@@ -67,10 +68,15 @@ func errorsInsight(l *model.ErrorGroupList, class string) *model.Insight {
 	if c.Rising > 0 {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsRising, map[string]any{"n": c.Rising, "factor": l.Rules.RisingFactor, "days": l.Rules.BaselineDays}))
 	}
-	if c.New+c.Back+c.Rising > 0 {
+	srv := l.Summary.ByClass.Server
+	switch {
+	case class != model.ErrorClassClient && srv.ByState.New+srv.ByState.Back+srv.ByState.Rising > 0:
 		out.Tone = model.ToneWarn
-	} else if class != model.ErrorClassClient && l.Summary.ByClass.Server.Kinds > 0 {
+	case class == model.ErrorClassClient || srv.Kinds == 0 || c.New+c.Back+c.Rising > 0:
+	case l.Rules.RisingApplies:
 		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsCalm, nil))
+	default:
+		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsOld, nil))
 	}
 	if cl := l.Summary.ByClass.Client; class != model.ErrorClassServer && cl.Kinds > 0 {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsClient, map[string]any{"kinds": cl.Kinds, "occurrences": cl.Occurrences}))

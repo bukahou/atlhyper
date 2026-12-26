@@ -61,8 +61,8 @@ func TestEnqueueCommand_RejectsUnknownTopic(t *testing.T) {
 	if _, err := bus.WaitCommand(context.Background(), "c1", "anything", time.Millisecond); !errors.Is(err, mq.ErrUnknownTopic) {
 		t.Fatalf("WaitCommand err = %v, want ErrUnknownTopic", err)
 	}
-	if len(bus.queues) != 0 {
-		t.Errorf("未知话题不应建队列，实际 %d 个", len(bus.queues))
+	if len(bus.boxes) != 0 {
+		t.Errorf("未知话题不应建队列，实际 %d 个", len(bus.boxes))
 	}
 }
 
@@ -94,10 +94,10 @@ func TestCleanup_IdleQueuesAndStaleStatuses(t *testing.T) {
 	enqueued(t, bus, "c1", "stuck")
 
 	bus.cleanup(now.Add(bus.idleQueueTTL + time.Minute))
-	if _, ok := bus.queues[queueKey("ghost", mq.TopicOps)]; ok {
+	if _, ok := bus.boxes["ghost"]; ok {
 		t.Error("空闲的空队列应被删除")
 	}
-	if _, ok := bus.queues[queueKey("c1", mq.TopicOps)]; !ok {
+	if _, ok := bus.boxes["c1"]; !ok {
 		t.Error("还有指令的队列不应被删除")
 	}
 

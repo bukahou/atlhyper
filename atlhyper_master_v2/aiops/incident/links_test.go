@@ -66,25 +66,25 @@ func TestLinks_ListAndDetail(t *testing.T) {
 	}
 
 	// 详情：受影响的带源头与路径；源头带受影响事件与路径
-	child := s.GetIncident(ctx, "inc-svc")
+	child, _ := s.GetIncident(ctx, "inc-svc")
 	if child.Root == nil || child.Root.IncidentID != "inc-root" || child.Root.Subject != "shop/deployment/api" ||
 		len(child.Root.Path) != 2 || child.Root.LinkedAt == nil {
 		t.Errorf("受影响事件的详情应带源头与路径: %+v", child.Root)
 	}
-	root := s.GetIncident(ctx, "inc-root")
+	root, _ := s.GetIncident(ctx, "inc-root")
 	if root.Root != nil || root.LinkedCount != 1 || len(root.Impacted) != 1 || len(root.Impacted[0].Path) != 2 {
 		t.Errorf("源头的详情应带受影响事件与路径: root=%+v impacted=%+v", root.Root, root.Impacted)
 	}
 
 	// 解除后（恢复时）：归并过的一直算在源头下 —— 详情仍带源头、源头仍带它；只是不再是有效关联（启动恢复不接管）
 	s.ApplyLinks(ctx, []aiops.IncidentLink{{ClusterID: "c1", IncidentID: "inc-svc", At: transitionEpoch.Add(5 * time.Minute)}})
-	if detail := s.GetIncident(ctx, "inc-svc"); detail.Root == nil || detail.RootIncidentID != "inc-root" {
+	if detail, _ := s.GetIncident(ctx, "inc-svc"); detail.Root == nil || detail.RootIncidentID != "inc-root" {
 		t.Errorf("解除后仍算在源头下: %+v", detail.Root)
 	}
-	if root := s.GetIncident(ctx, "inc-root"); root.LinkedCount != 1 {
+	if root, _ := s.GetIncident(ctx, "inc-root"); root.LinkedCount != 1 {
 		t.Errorf("源头仍带着它: %d", root.LinkedCount)
 	}
-	if active := s.ActiveLinks(ctx); len(active) != 0 {
+	if active := s.ActiveLinksWithSubjects(ctx); len(active) != 0 {
 		t.Errorf("解除后不应有有效关联: %+v", active)
 	}
 }
@@ -101,7 +101,7 @@ func TestIncidentLinks_SameAsDetail(t *testing.T) {
 	s.ApplyLinks(ctx, []aiops.IncidentLink{{ClusterID: "c1", IncidentID: "inc-svc", At: transitionEpoch.Add(5 * time.Minute)}}) // 解除
 
 	for _, id := range []string{"inc-root", "inc-svc", "inc-solo"} {
-		detail := s.GetIncident(ctx, id)
+		detail, _ := s.GetIncident(ctx, id)
 		root, impacted := s.IncidentLinks(ctx, "c1", id)
 		if mustJSON(t, root) != mustJSON(t, detail.Root) || mustJSON(t, impacted) != mustJSON(t, detail.Impacted) {
 			t.Errorf("%s：IncidentLinks = %s / %s，详情 = %s / %s", id, mustJSON(t, root), mustJSON(t, impacted), mustJSON(t, detail.Root), mustJSON(t, detail.Impacted))

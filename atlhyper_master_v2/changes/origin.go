@@ -22,7 +22,7 @@ const (
 	OriginManual   = "manual"   // 手动：kubectl 等交互式客户端
 	OriginSchedule = "schedule" // 定时任务按时起的 Job、它跑完
 	OriginUnknown  = "unknown"  // 认不出
-	// OriginNone 作业的开始与结束不是「谁改了什么」：既不是定时任务起的、也认不出是手动建的，不写来源（不在筛选里）
+	// OriginNone 作业的开始与结束、网卡断开不是「谁改了什么」：作业既不是定时任务起的、也认不出是手动建的，不写来源（不在筛选里）
 	OriginNone = "none"
 )
 
@@ -184,7 +184,7 @@ func (r *ChangeRecorder) findCommand(ctx context.Context, clusterID string, c ch
 		return nil
 	}
 	for _, row := range rows {
-		if row.Status != command.StatusFailed && row.Status != command.StatusTimeout {
+		if row.Status != command.StatusFailed && !command.NotExecuted(row.Status) {
 			return row
 		}
 	}

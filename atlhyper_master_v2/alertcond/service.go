@@ -19,10 +19,11 @@ var log = logger.Module("AlertCond")
 
 // Service Conditions 的实现，也负责每 30 秒的判断（Start 之后）
 type Service struct {
-	repo  database.AlertConditionRepository
-	sink  IncidentSink
-	snaps SnapshotReader
-	now   func() time.Time
+	repo    database.AlertConditionRepository
+	sink    IncidentSink
+	entries EntryVerdicts // nil = 不知道入口后面的服务怎么样
+	snaps   SnapshotReader
+	now     func() time.Time
 
 	mu     sync.Mutex
 	states map[string]*condState // 条件 ID → 判断进度（每轮之后存进库，重启时读回）
@@ -43,12 +44,15 @@ type Service struct {
 	wg     sync.WaitGroup
 	// retrySleep 启动恢复重试之间的等待；nil = 真等（测试换成不等的）
 	retrySleep func(ctx context.Context, d time.Duration) error
+	// newRound 一轮的时限；nil = tickTimeout（测试换成到点由自己定的）
+	newRound func(parent context.Context) (context.Context, context.CancelFunc)
 }
 
 // NewConditionService 创建告警条件服务；Start 之后才判断
 func NewConditionService(repo database.AlertConditionRepository, sink IncidentSink, snaps SnapshotReader) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Service{repo: repo, sink: sink, snaps: snaps, now: time.Now, states: map[string]*condState{}, ctx: ctx, cancel: cancel}
+	entries, _ := sink.(EntryVerdicts)
+	return &Service{repo: repo, entries: entries, sink: sink, snaps: snaps, now: time.Now, states: map[string]*condState{}, ctx: ctx, cancel: cancel}
 }
 
 // List 见 Conditions

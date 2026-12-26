@@ -33,7 +33,7 @@ func NewIncidentID(now time.Time) string {
 // ApplyTransition 把一次事件变化落库。
 //
 // risk 是触发这次变化的那一轮主体风险；关闭类变化没有对应的评估，为 nil。
-// 写入一律走重试队列（见 write_queue.go），本方法不阻塞在数据库上。
+// 写入一律走重试队列（见 write_queue.go）：平时入队后当场执行完才返回；写锁被占住时留在队里稍后重试，不丢。
 func (s *Store) ApplyTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
 	if transition.IncidentID == "" {
 		return
@@ -59,10 +59,14 @@ func (s *Store) ApplyTransition(ctx context.Context, transition aiops.IncidentTr
 		writes = s.closedWrites(transition, aiops.CloseReasonRecovered, "事件已关闭: 恢复观察期满")
 	case aiops.TransitionClosedStale:
 		writes = s.closedWrites(transition, aiops.CloseReasonStale, "事件已关闭: 主体长时间没有数据（对象已删除或 Agent 断连）")
+	case aiops.TransitionNewUsual:
+		writes = s.newUsualWrites(transition)
 	case aiops.TransitionConditionMatched:
 		writes = s.conditionMatchedWrites(transition, risk)
 	case aiops.TransitionExpectedOverdue:
 		writes = s.expectedOverdueWrites(transition)
+	case aiops.TransitionStillDown:
+		return // 状态、严重度都没变，只告诉订阅者
 	case aiops.TransitionSeverityCapped:
 		writes = s.severityCappedWrites(transition)
 	default:
@@ -260,13 +264,6 @@ func (s *Store) expectedOverdueWrites(t aiops.IncidentTransition) []pendingWrite
 		{"计划内的中断转成正常故障 " + id, func(ctx context.Context) error { return s.repo.MarkExpectedOverdue(ctx, id, t.At) }},
 		s.timelineWrite(id, t.At, aiops.TimelineExpectedOverdue, t.RootCause, string(raw)),
 	}
-}
-
-// SetExpected 计划内的中断的起止有变（发布完成后截止时刻提前、期间又发布了一次）
-func (s *Store) SetExpected(ctx context.Context, incidentID string, e aiops.ExpectedInterruption) {
-	s.submit(ctx, pendingWrite{"更新计划内的中断 " + incidentID, func(ctx context.Context) error {
-		return s.repo.SetExpected(ctx, incidentID, e.Ref, e.Label, e.Until)
-	}})
 }
 
 // ==================== 单步写入 ====================

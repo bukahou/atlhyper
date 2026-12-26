@@ -60,12 +60,16 @@ export interface SLOSummary {
   /** 新界面的四个数（后端给）：达标几个、一共几个、预算剩得最少的入口、P95 最慢的入口；没有判得出的入口时后两项为 null */
   passing: number;
   total: number;
-  /** 判得出达没达标的入口 = total − noData − notCollected */
+  /** 判得出达没达标的入口 = total − noData − notCollected − tooEarly */
   judged: number;
   /** 目标窗口里没有请求的入口（不算达标也不算没达标） */
   noData: number;
   /** 这一轮没读到目标窗口数据的入口 */
   notCollected: number;
+  /** 数据还太少、先不下结论的入口 */
+  tooEarly: number;
+  /** 数据不满目标窗口时实际有多久的（秒）；都满了为 null */
+  dataSpanSeconds: number | null;
   /** 各入口的目标窗口（天）都一样时是那个天数，不一样时为 0 */
   windowDays: number;
   tightestBudget: SLOHostValue | null;
@@ -136,6 +140,8 @@ export interface DomainSLOV2 {
   targetSummary: SLOMetrics | null;
   /** 这一轮有没有读到目标窗口的数据 */
   targetWindowCollected: boolean;
+  /** 数据还不满目标窗口时给：实际有多久、够不够判；满了为 null */
+  partialData: { spanSeconds: number; enough: boolean } | null;
   target: SLOTargetSpec;           // 该域名的 SLO 目标
   budget?: SLOBudget;              // 错误预算与燃烧率（目标窗口）
   status: SLOStatus;               // 域名状态（目标窗口）

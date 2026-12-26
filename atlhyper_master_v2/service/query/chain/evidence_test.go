@@ -65,8 +65,8 @@ func TestEvidence_Pod(t *testing.T) {
 
 func TestEvidence_Node(t *testing.T) {
 	ok := Evidence(laneOf("node", "", "worker-1", model.ChainRoleContext), evidenceSnap(), evidenceWindow)
-	if len(ok.Sections) != 2 || len(ok.Sections[0].Rows) != 2 {
-		t.Fatalf("只列 Ready 与压力类的状况：%+v", ok.Sections)
+	if len(ok.Sections) != 3 || len(ok.Sections[0].Rows) != 2 {
+		t.Fatalf("状况（只列 Ready 与压力类）、上面的 Pod、网卡三节：%+v", ok.Sections)
 	}
 	if items := ok.Sections[1].Items; len(items) != 1 || items[0].Text.Params["ok"] != 2 || items[0].Text.Params["total"] != 2 {
 		t.Errorf("节点上的 Pod：%+v", items)

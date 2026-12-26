@@ -27,7 +27,7 @@ type AlertManager interface {
 	OnIncidentImpacts(update aiops.IncidentAffectedUpdate)
 	// OnIncidentCoGroup 同一时刻一起出问题的一组多了一个组员：组员的告警不单独发，组合成一条（全组都结束才发恢复）。只入队
 	OnIncidentCoGroup(member aiops.IncidentCoGroupMember)
-	// OnIncidentActivity 事件处理的一步（认领、转交、放手、方案的结果）：跟着事件告警的路由发一条说明。只入队
+	// OnIncidentActivity 事件处理的一步（认领、转交、放手、方案在等批准、方案的结果）：跟着事件告警的路由发一条说明。只入队
 	OnIncidentActivity(activity aiops.IncidentActivity)
 	// TestReceiver 给指定接收人发一条测试消息（不管它是否启用）。
 	// 接收人不存在 → ErrReceiverNotFound；配置不完整 → ErrReceiverConfigIncomplete；
@@ -40,6 +40,13 @@ var (
 	ErrReceiverNotFound = errors.New("接收人不存在")
 	// ErrReceiverConfigIncomplete 接收人的配置缺少必填项（含配置解密失败的情况）
 	ErrReceiverConfigIncomplete = channel.ErrReceiverConfigIncomplete
+	// 缺的是哪一样（都属于 ErrReceiverConfigIncomplete）
+	ErrSMTPNotConfigured = channel.ErrSMTPNotConfigured
+	ErrWebhookMissing    = channel.ErrWebhookMissing
+	ErrRecipientsMissing = channel.ErrRecipientsMissing
 	// ErrUnsupportedReceiverType 没有对应发送器的接收人类型
 	ErrUnsupportedReceiverType = channel.ErrUnsupportedReceiverType
 )
+
+// SendErrorKindOf 测试发送失败的类别（channel.SendError*）
+func SendErrorKindOf(err error) string { return channel.ErrorKindOf(err) }

@@ -7,7 +7,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// WhyFromInvestigation 调查结论里关于这个实体的那条（按实体键对）：根因 > 排除 > 证实 > 不确定；对不上返回 nil。
+// WhyFromInvestigation 调查结论里关于这个实体的那条（按实体键对）：原因 > 排除 > 证实 > 不确定；对不上返回 nil。
 // 每条都带调查的把握（pct，百分数）：模型写的结论只是这次调查的判断，页面按把握写，不当成定论
 func WhyFromInvestigation(entityKey string, f model.InvestigationFindings) *model.EvidenceWhy {
 	why, _ := investigationWhy(entityKey, f)
@@ -28,17 +28,54 @@ func InvestigationWhy(entityKey string, f model.InvestigationFindings) (*model.E
 	return why, nil
 }
 
+// placedCause 说得出在哪个实体上的一样原因
+type placedCause struct {
+	code, statement, entityKey string
+	confidence                 float64
+}
+
+// placedCauses 先对的（settled）、别的判断都对不上时才对的（guesses）、别的判断用的把握。
+// 分两栏的：查清了的先对（先根本原因），没查清的那一样排在最后；别的判断按两样里高的那个把握算——根本原因还不确定不压下已经查清的一层。
+// 以前只有一句的：就是那一句，把握只有一个
+func placedCauses(f model.InvestigationFindings) (settled, guesses []placedCause, rest float64) {
+	c := f.Causes
+	if c == nil {
+		return []placedCause{{insight.CodeWhyInvestigationRoot, f.RootCause.Statement, f.RootCause.EntityKey, f.Confidence}}, nil, f.Confidence
+	}
+	for _, x := range []struct {
+		code string
+		model.InvestigationCause
+	}{{insight.CodeWhyInvestigationRoot, c.Root}, {insight.CodeWhyInvestigationDirect, c.Direct}} {
+		p := placedCause{x.code, x.Statement, x.EntityKey, x.Confidence}
+		if x.Clear {
+			settled = append(settled, p)
+		} else {
+			guesses = append(guesses, p)
+		}
+	}
+	return settled, guesses, max(c.Direct.Confidence, c.Root.Confidence)
+}
+
 func investigationWhy(entityKey string, f model.InvestigationFindings) (*model.EvidenceWhy, int) {
-	pct := int(math.Round(f.Confidence * 100))
+	percent := func(v float64) int { return int(math.Round(v * 100)) }
+	settled, guesses, confidence := placedCauses(f)
+	pct := percent(confidence)
 	why := func(tone model.Tone, code string, params map[string]any) *model.EvidenceWhy {
-		params["pct"] = pct
 		return &model.EvidenceWhy{Tone: tone, Phrase: model.NewPhrase(code, params), Source: "investigation"}
 	}
 	if entityKey == "" {
 		return nil, pct
 	}
-	if f.RootCause.EntityKey == entityKey && f.RootCause.Statement != "" {
-		return why(model.ToneCrit, insight.CodeWhyInvestigationRoot, map[string]any{"statement": f.RootCause.Statement}), pct
+	causeAt := func(list []placedCause) (*model.EvidenceWhy, int) {
+		for _, c := range list {
+			if c.entityKey == entityKey && c.statement != "" {
+				return why(model.ToneCrit, c.code, map[string]any{"statement": c.statement, "pct": percent(c.confidence)}), percent(c.confidence)
+			}
+		}
+		return nil, pct
+	}
+	if w, p := causeAt(settled); w != nil {
+		return w, p
 	}
 	for _, g := range []struct {
 		points []model.InvestigationPoint
@@ -51,14 +88,15 @@ func investigationWhy(entityKey string, f model.InvestigationFindings) (*model.E
 	} {
 		for _, p := range g.points {
 			if p.EntityKey == entityKey {
-				return why(g.tone, g.code, map[string]any{"statement": p.Statement, "basis": p.Basis}), pct
+				return why(g.tone, g.code, map[string]any{"statement": p.Statement, "basis": p.Basis, "pct": pct}), pct
 			}
 		}
 	}
-	return nil, pct
+	return causeAt(guesses)
 }
 
-// whyOf 规则：源头被终止过几次 / 是集群里最早出问题的；外部探测比源头早时说外部先发现；其余说比源头晚（或早）多久；节点没有压力且其它 Pod 都正常就排除它；
+// whyOf 规则：源头被终止过几次 / 是集群里最早出问题的；外部探测比源头早时说外部先发现；其余说比源头晚（或早）多久；节点的网卡这段时间断过时说不能排除；
+// 节点没有压力且其它 Pod 都正常就排除它；
 // 什么信号都没有的说明只是事件成员
 func whyOf(lane *model.ChainLane, node *nodeHealth) *model.EvidenceWhy {
 	why := func(tone model.Tone, code string, params map[string]any) *model.EvidenceWhy {
@@ -86,6 +124,8 @@ func whyOf(lane *model.ChainLane, node *nodeHealth) *model.EvidenceWhy {
 		return why(model.ToneWarn, insight.CodeWhyBeforeRoot, map[string]any{"leadSeconds": -*lane.DelayFromRootSeconds})
 	case lane.Role == model.ChainRolePropagated && lane.DelayFromRootSeconds != nil:
 		return why(model.ToneWarn, insight.CodeWhyPropagated, map[string]any{"delaySeconds": *lane.DelayFromRootSeconds})
+	case node != nil && node.nicDropped:
+		return why(model.ToneWarn, insight.CodeWhyNodeNICDropped, nil)
 	case node != nil && !node.pressured && node.podsOK == node.podsTotal:
 		return why(model.ToneOK, insight.CodeWhyNodeRuledOut, map[string]any{"ok": node.podsOK})
 	case lane.OnsetIndex == nil:

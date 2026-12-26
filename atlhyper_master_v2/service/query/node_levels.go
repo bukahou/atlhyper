@@ -10,27 +10,22 @@ import (
 
 // ListNodeMetricsViews 节点指标附上派生值与等级（阈值见 metrics_thresholds.go）。
 // 集群还没有快照时返回 model.ErrSnapshotNotReady。
-func (q *OTelQuery) ListNodeMetricsViews(ctx context.Context, clusterID string) ([]model.NodeMetricsView, error) {
-	otel, err := q.GetOTelSnapshot(ctx, clusterID)
+func (q *OTelQuery) ListNodeMetricsViews(_ context.Context, clusterID string) ([]model.NodeMetricsView, error) {
+	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil {
 		return nil, err
 	}
-	if otel == nil || otel.MetricsNodes == nil {
+	readings := nodeReadings(snap)
+	if readings == nil {
 		return nil, model.ErrSnapshotNotReady
 	}
-	views := make([]model.NodeMetricsView, 0, len(otel.MetricsNodes))
-	for i := range otel.MetricsNodes {
-		views = append(views, nodeMetricsView(&otel.MetricsNodes[i]))
-	}
-	snap, _ := q.store.GetSnapshot(clusterID) // 上面已读到 OTel，快照一定在
-	fillNodeRows(views, snap)
-	return views, nil
+	return buildNodeViews(snap, readings), nil
 }
 
 // nodeMetricsView 单节点：采集项没采到的读数等级为 unknown，⛔ 不按零值判成正常
 func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
 	un := unavailableSections(nm)
-	view := model.NodeMetricsView{NodeMetrics: withEmptyArrays(*nm)}
+	view := model.NodeMetricsView{NodeMetrics: withEmptyArrays(*nm), NIC: nodeNICView(nm)}
 	if i := nm.PrimaryDiskIndex(); i >= 0 {
 		view.PrimaryDiskIndex = &i
 	}

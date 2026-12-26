@@ -15,6 +15,10 @@ func (p *AlertPipeline) apply(incoming alert.Alert, now time.Time, timing reoccu
 		p.applyResolved(state, incoming, now, timing)
 		return
 	}
+	if incoming.AfterCannotTell {
+		p.applyStillDown(state, incoming, now)
+		return
+	}
 
 	incoming.Status, incoming.EndsAt, incoming.UpdatedAt, incoming.Quiet = alert.StatusFiring, nil, now, false
 	if incoming.Kind == "" || incoming.Kind == alert.KindResolved || incoming.Kind == alert.KindRepeat {
@@ -23,12 +27,12 @@ func (p *AlertPipeline) apply(incoming alert.Alert, now time.Time, timing reoccu
 	switch {
 	case state == nil:
 		p.openEpisode(incoming, now, timing)
-	case state.alert.Status == alert.StatusResolved && !state.resolveHeldUntil.IsZero():
+	case state.alert.Status == alert.StatusResolved && !state.resolveHeldUntil.IsZero() && state.reoccurrences > 0:
 		p.reopenWhileRecoveryHeld(state, incoming, now, timing)
 	case state.alert.Status == alert.StatusResolved:
-		p.reopenBeforeResolvedWasSent(state, incoming)
+		p.reopenBeforeResolvedWasSent(state, incoming, now)
 	default:
-		p.updateFiring(state, incoming)
+		p.updateFiring(state, incoming, now)
 	}
 }
 
@@ -37,7 +41,7 @@ func (p *AlertPipeline) openEpisode(incoming alert.Alert, now time.Time, timing 
 	if incoming.StartsAt.IsZero() {
 		incoming.StartsAt = now
 	}
-	state := &alertState{alert: incoming, lastAttemptAt: now, wantKind: incoming.Kind}
+	state := &alertState{alert: incoming, lastAttemptAt: now, wantKind: incoming.Kind, worsenedAt: firstSet(incoming.WorsenedAt, now)}
 
 	// 同一个指纹以前出现过（已结束）：累计通知次数与上次通知时间接着算
 	ctx, cancel := p.storeContext()
@@ -64,31 +68,37 @@ func (p *AlertPipeline) openEpisode(incoming alert.Alert, now time.Time, timing 
 // reopenBeforeResolvedWasSent 告警结束了、恢复通知还在分组里没发出去，它又触发了。
 //
 // 收件人眼里它一直在持续：撤掉那条没发出去的恢复，告警接着算作同一次持续，不另发通知 ——
-// 否则几十秒内的一出一进会变成「恢复 + 复发」两条
-func (p *AlertPipeline) reopenBeforeResolvedWasSent(state *alertState, incoming alert.Alert) {
+// 否则几十秒内的一出一进会变成「恢复 + 复发」两条。比上一条通知说的重了的照发升级
+func (p *AlertPipeline) reopenBeforeResolvedWasSent(state *alertState, incoming alert.Alert, now time.Time) {
 	p.dequeue(state)
+	state.resolveHeldUntil = time.Time{} // 等着和别的一起说好了的也是
 	incoming.StartsAt = state.alert.StartsAt
 	state.alert = incoming
 	state.wantKind = ""
+	if incoming.Severity.Rank() > state.lastNotifiedSeverity.Rank() {
+		state.worsenedAt = firstSet(incoming.WorsenedAt, now)
+		state.alert.Kind, state.wantKind = alert.KindEscalated, alert.KindEscalated
+	}
 	p.persist(state)
 }
 
 // updateFiring 持续中的告警又收到一次提交：更新内容；只有两种情况算「有变化、要通知」——
 // 警告级的反复升级成了真正的事件，或严重度升高了
-func (p *AlertPipeline) updateFiring(state *alertState, incoming alert.Alert) {
+func (p *AlertPipeline) updateFiring(state *alertState, incoming alert.Alert, now time.Time) {
 	previous := state.alert
 	promoted := incoming.Kind == alert.KindFiring && previous.Kind == alert.KindFlapping
 	raised := incoming.Severity.Rank() > previous.Severity.Rank()
 
 	incoming.StartsAt = previous.StartsAt
 	if promoted || raised {
-		state.rootCovered = false // 它自己的新变化：不再算在源头的通知里（还归在持续中的源头下面时照样被压住）
+		state.rootCovered, state.worsenedAt = false, firstSet(incoming.WorsenedAt, now) // 它自己的新变化：不再算在源头以前的通知里
 	}
 	switch {
 	case promoted:
 		state.wantKind = alert.KindFiring
 	case raised:
 		incoming.Kind = alert.KindEscalated
+		incoming.SinceTold(previous, state.announced())
 		state.wantKind = alert.KindEscalated
 	default:
 		incoming.Kind = previous.Kind // 同样的事再报一次：只刷新内容
@@ -102,6 +112,9 @@ func (p *AlertPipeline) applyResolved(state *alertState, incoming alert.Alert, n
 	if state == nil || state.alert.Status != alert.StatusFiring {
 		return
 	}
+	if saying := state.alert.SummaryFacts; incoming.OnlyIfSaying != "" && (saying == nil || saying.Code != incoming.OnlyIfSaying) {
+		return
+	}
 	endsAt := now
 	if incoming.EndsAt != nil {
 		endsAt = *incoming.EndsAt
@@ -109,7 +122,7 @@ func (p *AlertPipeline) applyResolved(state *alertState, incoming alert.Alert, n
 	state.alert.Status, state.alert.Kind = alert.StatusResolved, alert.KindResolved
 	state.alert.EndsAt, state.alert.UpdatedAt = &endsAt, now
 	if incoming.Summary != "" {
-		state.alert.Summary = incoming.Summary
+		state.alert.Summary, state.alert.SummaryFacts = incoming.Summary, incoming.SummaryFacts
 	}
 	if len(incoming.Details) > 0 {
 		merged := make(map[string]string, len(state.alert.Details)+len(incoming.Details))
@@ -121,6 +134,7 @@ func (p *AlertPipeline) applyResolved(state *alertState, incoming alert.Alert, n
 		}
 		state.alert.Details = merged
 	}
+	state.alert.SayLasted()
 	state.wantKind = ""
 
 	// 安静结束（并不是真的恢复），或这次持续从没通知过人：不发恢复通知
@@ -131,6 +145,11 @@ func (p *AlertPipeline) applyResolved(state *alertState, incoming alert.Alert, n
 	}
 	if p.holdRecovery(state, now, timing) {
 		p.dequeue(state) // 还在分组里没发出去的「反复出现」等不发了：它已经结束
+		p.persist(state)
+		return
+	}
+	if p.coGroupOf(state) == "" && p.holdForParty(state, now) {
+		p.dequeue(state)
 		p.persist(state)
 		return
 	}

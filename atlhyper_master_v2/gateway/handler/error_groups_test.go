@@ -70,7 +70,7 @@ func (f *fakeErrorGroups) Detail(_ context.Context, q errorgroups.DetailQuery) (
 		Concentration: model.ErrorConcentration{Kind: model.ErrorAtOnePod, Pod: "checkout-1", Node: "node-a", Pods: 1},
 		Recurrence:    model.ErrorRecurrence{Current: &model.ErrorEpisodeView{StartedAt: "2026-12-01T02:10:00Z", Count: 40}, Previous: &model.ErrorEpisodeView{StartedAt: "2026-11-26T19:05:00Z", EndedAt: "2026-11-26T19:22:00Z", Count: 96}, Earlier: 1},
 		SampleCommon:  model.ErrorSampleCommon{SameMessage: true, Message: "timeout", SameRequest: true, RootService: "gateway", RootOperation: "GET /shop"},
-		Incident:      &model.ErrorIncidentView{ID: "inc-1", SubjectName: "checkout", State: "incident", Investigation: model.InvestigationDone, ConfidencePct: 90, HasFix: true},
+		Incident:      &model.ErrorIncidentView{ID: "inc-1", SubjectName: "checkout", State: "incident", Investigation: model.InvestigationDone, ConfidencePct: 40, HasFix: true, CauseKind: model.CauseKindDirect, CausePct: 90},
 	}
 	if f.edit != nil {
 		f.edit(out)

@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { NodePodRow, NodePodSort } from "@/api/pod";
 import { useI18n } from "@/i18n/context";
 import { nodePodsQuery } from "@/queries/infra";
-import { fill } from "@/ui/format/template";
+import { capitalized, fill } from "@/ui/format/template";
 import { Btn, Dot, MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { SortHeader } from "@/ui/primitives/SortHeader";
@@ -29,7 +29,7 @@ export function NodePodsCard({ clusterId, name, counts }: { clusterId: string; n
   const [showFinished, setShowFinished] = useState(false);
   const query = useQuery(nodePodsQuery(clusterId, name, sort));
   const view = useCollectionView(query.data?.collection);
-  const statusText = (p: NodePodRow) => (p.statusReason && s.reasons[p.statusReason]) || s.phases[p.phase] || p.phase;
+  const statusText = (p: NodePodRow) => capitalized((p.statusReason && s.reasons[p.statusReason]) || s.phases[p.phase] || p.phase);
   const head = (key: NodePodSort) => <SortHeader label={s.cols[SORT_COL[key]]} sortKey={key} current={sort} onSort={setSort} hint={s.sortHint} />;
   const pct = (v: number | null) => (v === null ? null : <MeterValue value={v}>{Math.round(v)}%</MeterValue>);
   const row = (p: NodePodRow): Row => {
@@ -62,7 +62,7 @@ export function NodePodsCard({ clusterId, name, counts }: { clusterId: string; n
       className="c8"
     >
       {/* 整份快照旧了也在 collection 里（agent_silent），不再另挂 K8s 新鲜度 */}
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.pods.length + d.finished.length === 0} empty={collectionEmpty(view, s.empty)}>
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.pods.length + d.finished.length === 0} empty={collectionEmpty(view, s.empty, t.ui.states.collection.emptyWithNote)}>
         {(d) => (
           <CollectedBody view={view}>
             <Table

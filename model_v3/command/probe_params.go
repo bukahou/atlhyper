@@ -14,6 +14,8 @@ const (
 	ProbesSeries = "series" // 一个入口按时间分格的次数与平均耗时
 	// ProbesLastFailure 一个入口在这段时间里最近一次没打开的（按 expect 判；回 0 或 1 次）
 	ProbesLastFailure = "last_failure"
+	// ProbesFirstOpened 每个入口在这段时间里第一次打开成功（2xx 或 3xx）的时刻；没有打开成功过的不列
+	ProbesFirstOpened = "first_opened"
 )
 
 // 取值范围（Agent 侧也按这些截断）
@@ -25,7 +27,9 @@ const (
 	MaxProbeSince       = 8 * 24 * time.Hour
 )
 
-var probeSubActions = setOf(ProbesLatest, ProbesBars, ProbesSeries, ProbesLastFailure)
+var probeSubActions = setOf(ProbesLatest, ProbesBars, ProbesSeries, ProbesLastFailure, ProbesFirstOpened)
+
+var probeExpects = setOf(probe.Expect2xx, probe.Expect2xx3xx, probe.ExpectAnswered)
 
 // QueryProbesParams query_probes 指令的参数
 type QueryProbesParams struct {
@@ -64,8 +68,8 @@ func (p QueryProbesParams) Validate() error {
 	if (action == ProbesSeries || action == ProbesLastFailure) && p.Host == "" {
 		return fmt.Errorf("%s 须给出 host", action)
 	}
-	if p.Expect != "" && p.Expect != probe.Expect2xx && p.Expect != probe.Expect2xx3xx {
-		return fmt.Errorf("expect 只能是 %s / %s", probe.Expect2xx, probe.Expect2xx3xx)
+	if p.Expect != "" && !probeExpects[p.Expect] {
+		return fmt.Errorf("expect 只能是 %s / %s / %s", probe.Expect2xx, probe.Expect2xx3xx, probe.ExpectAnswered)
 	}
 	if p.Attempts < 0 || p.Attempts > MaxProbeAttempts {
 		return fmt.Errorf("attempts 须在 0–%d 之间", MaxProbeAttempts)

@@ -22,3 +22,12 @@ export const planChangeKindsJa: Record<PlanChangeKind, string> = {
   rollback_image: "前回のイメージに戻す",
   capture_profile: "goroutine プロファイルを取得",
 };
+
+export const planChangeKindsEn: Record<PlanChangeKind, string> = {
+  scale: "Scale",
+  update_image: "Update image",
+  restart: "Rolling restart",
+  set_resources: "Set CPU / memory",
+  rollback_image: "Roll back image",
+  capture_profile: "Capture profile",
+};

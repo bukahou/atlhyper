@@ -70,6 +70,10 @@ func TestExternalSections(t *testing.T) {
 	if it := ok[1].Items[0]; it.Text.Code != insight.CodeEvidenceDNSOK || it.Text.Params["dnsMs"] != 8.0 {
 		t.Errorf("解析正常：%+v", it)
 	}
+	plain := ExternalSections(&model.ProbeHostEvidence{Host: "shop.example.com", Last: &model.ProbeLast{Scheme: probe.SchemeHTTP}}, nil, ProbeWindow{})
+	if it := plain[2].Items[0]; it.Text.Code != insight.CodeEvidenceCertPlainHTTP || it.Tone != model.ToneOK {
+		t.Errorf("只有 http 的入口没有证书：%+v", it)
+	}
 	if it := ok[2].Items[0]; it.Text.Code != insight.CodeEvidenceCertNone {
 		t.Errorf("没拿到证书：%+v", it)
 	}
@@ -77,6 +81,22 @@ func TestExternalSections(t *testing.T) {
 	failed := ExternalSections(nil, errors.New("agent down"), ProbeWindow{})
 	if len(failed) != 1 || failed[0].Items[0].Text.Code != insight.CodeEvidenceQueryFailed {
 		t.Errorf("读不到时一节写查询出错：%+v", failed)
+	}
+}
+
+// 有回应但不知道好不好的：不标红、写明哪个地址回了什么；为什么一栏只排除「连不上」，不说打得开
+func TestExternal_Unverified(t *testing.T) {
+	ev := &model.ProbeHostEvidence{Attempts: []model.ProbeAttemptView{{Path: "/", Unverified: true, StatusCode: 404}}}
+	win := ProbeWindow{Known: true, Count: 40, Unverified: 40}
+	items := ExternalSections(ev, nil, win)[0].Items
+	if items[0].Text.Code != insight.CodeEvidenceProbeWindowUnverified || items[0].Text.Params["unverified"] != int64(40) || items[0].Tone != model.ToneOK {
+		t.Errorf("这段时间的汇总：%+v", items[0])
+	}
+	if items[1].Text.Code != insight.CodeEvidenceProbeUnverified || items[1].Text.Params["path"] != "/" || items[1].Text.Params["status"] != 404 || items[1].Tone != model.ToneOK {
+		t.Errorf("最近一次：%+v", items[1])
+	}
+	if w := ExternalWhy(&model.ChainLane{}, win); w.Phrase.Code != insight.CodeWhyExternalUnverified || w.Phrase.Params["count"] != int64(40) {
+		t.Errorf("为什么：%+v", w)
 	}
 }
 

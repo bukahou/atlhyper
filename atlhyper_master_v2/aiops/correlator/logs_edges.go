@@ -2,7 +2,11 @@
 // 日志汇总节点（logs/global）到「此刻错误日志明显变多的服务」的边：集群级的错误日志激增经它们沿依赖方向走到源头
 package correlator
 
-import "AtlHyper/atlhyper_master_v2/aiops"
+import (
+	"slices"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+)
 
 // EdgeLogsFrom logs/global → 服务：集群的错误日志里有一部分来自这个服务（方向与依赖相同：日志汇总的异常取决于它）
 const EdgeLogsFrom = "logs_from"
@@ -24,6 +28,26 @@ func WithLogSources(g *aiops.DependencyGraph, services []string) *aiops.Dependen
 		}
 		added = append(added, &aiops.GraphEdge{From: LogsGlobalKey, To: key, Type: EdgeLogsFrom, Weight: 1.0})
 	}
+	return WithEdges(g, added)
+}
+
+// WithoutEdges 去掉 drop 认出的边的一份（节点表与原图共用，只读）；一条都没去掉时原样返回
+func WithoutEdges(g *aiops.DependencyGraph, drop func(*aiops.GraphEdge) bool) *aiops.DependencyGraph {
+	if g == nil || !slices.ContainsFunc(g.Edges, drop) {
+		return g
+	}
+	out := &aiops.DependencyGraph{ClusterID: g.ClusterID, Nodes: g.Nodes, UpdatedAt: g.UpdatedAt}
+	out.Edges = slices.DeleteFunc(slices.Clone(g.Edges), drop)
+	out.RebuildIndex()
+	return out
+}
+
+// WithEdges 加上这几条边的一份（节点表与原图共用，只读）；两头有一头不在图上的不加，一条都没加时原样返回
+func WithEdges(g *aiops.DependencyGraph, added []*aiops.GraphEdge) *aiops.DependencyGraph {
+	if g == nil {
+		return g
+	}
+	added = slices.DeleteFunc(added, func(e *aiops.GraphEdge) bool { return g.Nodes[e.From] == nil || g.Nodes[e.To] == nil })
 	if len(added) == 0 {
 		return g
 	}

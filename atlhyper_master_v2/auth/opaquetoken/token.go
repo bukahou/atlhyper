@@ -10,6 +10,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -34,12 +35,42 @@ func Generate(prefix string) (Issued, error) {
 	if _, err := rand.Read(random); err != nil {
 		return Issued{}, fmt.Errorf("生成令牌随机数: %w", err)
 	}
-	plaintext := prefix + base64.RawURLEncoding.EncodeToString(random)
+	return newIssued(prefix, prefix+base64.RawURLEncoding.EncodeToString(random)), nil
+}
+
+// maxPlaintextChars 外面给的令牌最长多少个字符：它要放进请求头
+const maxPlaintextChars = 256
+
+// ErrMalformed 外面给的令牌形状不对。⛔ 错误里不带令牌
+var ErrMalformed = errors.New("令牌格式不对")
+
+// FromPlaintext 收下一枚在别处生成的令牌：形状要与 Generate 出来的一样（prefix 开头，后面至少与 32 字节随机数等长，
+// 只有 base64url 的字符），随机部分更长可以。形状不对返回 ErrMalformed，写明要求、不带令牌本身
+func FromPlaintext(prefix, plaintext string) (Issued, error) {
+	minRandom := base64.RawURLEncoding.EncodedLen(randomBytes)
+	malformed := fmt.Errorf("%w：应以 %s 开头，后面至少 %d 个字母、数字、- 或 _", ErrMalformed, prefix, minRandom)
+	random, ok := strings.CutPrefix(plaintext, prefix)
+	if !ok || len(random) < minRandom || len(plaintext) > maxPlaintextChars {
+		return Issued{}, malformed
+	}
+	for i := 0; i < len(random); i++ {
+		if !isBase64URL(random[i]) {
+			return Issued{}, malformed
+		}
+	}
+	return newIssued(prefix, plaintext), nil
+}
+
+func isBase64URL(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_'
+}
+
+func newIssued(prefix, plaintext string) Issued {
 	return Issued{
 		Plaintext: plaintext,
 		Hash:      Hash(plaintext),
 		Prefix:    plaintext[:len(prefix)+displayRandomChars],
-	}, nil
+	}
 }
 
 // Hash 计算令牌的入库哈希。

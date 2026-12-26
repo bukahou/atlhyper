@@ -27,23 +27,34 @@ func TestAskerLineLanguage(t *testing.T) {
 	if line := AskerLine(nil, now, "ja"); !strings.Contains(line, "日本語") || !strings.Contains(line, "2026-12-05T13:36:00+00:00") || !strings.Contains(line, "UTC") {
 		t.Errorf("日文界面：%q", line)
 	}
-	if line := AskerLine(nil, now, "fr"); strings.Contains(line, "回答用") {
+	if line := AskerLine(nil, now, "en"); !strings.Contains(line, "没有明说用哪种语言回答时，用English写") {
+		t.Errorf("英文界面：%q", line)
+	}
+	if line := AskerLine(nil, now, "fr"); strings.Contains(line, "语言回答") {
 		t.Errorf("认不出的语言不写：%q", line)
 	}
 }
 
 // 后台写作语言：一张表管可选项与给模型的写法；认不出的按默认语言；对话的语言行用同一张表
 func TestWritingLanguageLine(t *testing.T) {
-	if got := WritingLanguages(); len(got) != 2 || got[0] != "zh" || got[1] != "ja" {
+	if got := WritingLanguages(); len(got) != 3 || got[0] != "zh" || got[1] != "ja" || got[2] != "en" {
 		t.Fatalf("可选项：%v", got)
 	}
 	if line := WritingLanguageLine("ja"); !strings.Contains(line, "用日本語写") || !strings.HasPrefix(line, "\n\n[写作语言]") {
 		t.Errorf("日文：%q", line)
 	}
+	if line := WritingLanguageLine("en"); !strings.Contains(line, "用English写") {
+		t.Errorf("英文：%q", line)
+	}
+	for _, code := range WritingLanguages() {
+		if _, ok := alertTextsByLanguage[code]; !ok {
+			t.Errorf("告警分析消息没有 %s 的文案", code)
+		}
+	}
 	if WritingLanguageLine("fr") != WritingLanguageLine(DefaultWritingLanguage) || !strings.Contains(WritingLanguageLine("zh"), "用中文写") {
 		t.Error("认不出的按默认语言")
 	}
-	if !strings.Contains(AskerLine(nil, time.Now(), "ja"), "回答用日本語写") {
+	if !strings.Contains(AskerLine(nil, time.Now(), "ja"), "回答时，用日本語写") {
 		t.Error("对话的语言行同一张表")
 	}
 }

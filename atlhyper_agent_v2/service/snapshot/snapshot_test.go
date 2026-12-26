@@ -766,6 +766,7 @@ type fakeRoutes struct {
 }
 
 func (f fakeRoutes) GetServiceHostMap(context.Context) (map[string]string, error) { return nil, nil }
+func (f fakeRoutes) ProbeHosts(context.Context) (map[string]bool, error)          { return nil, nil }
 func (f fakeRoutes) GetHostBackends(context.Context) (map[string][]string, error) {
 	return f.hostBackends, nil
 }
@@ -867,5 +868,22 @@ func TestCollect_HPAs(t *testing.T) {
 	repo.items, repo.err = []cluster.HorizontalPodAutoscaler{}, nil
 	if snap, _ = svc.Collect(context.Background()); snap.HPAs == nil || !snap.HPAsCollected() {
 		t.Errorf("没有 HPA 时是空数组（与旧版 Agent 不带分得开）：%#v", snap.HPAs)
+	}
+}
+
+// 有没有接遥测的存储随快照带上：页面据此分清「没有装」与「装了但现在查不到」
+func TestCollect_Telemetry(t *testing.T) {
+	for _, c := range []struct {
+		installed bool
+		want      string
+	}{{true, cluster.TelemetryClickHouse}, {false, cluster.TelemetryNone}} {
+		svc := newTestService(WithTelemetry(c.installed))
+		snap, err := svc.Collect(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if snap.Telemetry != c.want || snap.TelemetryNotInstalled() == c.installed {
+			t.Errorf("installed=%v：%q，want %q", c.installed, snap.Telemetry, c.want)
+		}
 	}
 }

@@ -21,7 +21,7 @@ import (
 
 const liveReportPrompt = `这是一次合成的测试，不涉及真实集群。
 事件：Deployment demo/web-app 的容器 web 最近 1 小时因内存超限被终止 12 次，当前 limits.memory 为 32Mi。
-请直接调用 submit_report 交报告：summary、rootCause 简短写；confirmed 写一条（依据写「最近 1 小时被终止 12 次」），ruledOut、open 交空数组；confidence 0.8。
+请直接调用 submit_report 交报告：summary 简短写；causes 的直接原因写被内存超限终止（把握 0.95）、根本原因写上限太小（把握 0.8）、gap 交空串；confirmed 写一条（依据写「最近 1 小时被终止 12 次」），ruledOut、open 交空数组。
 proposals 给一条：改动类型 set_resources，对象 Deployment demo/web-app，容器名 web，limits 的 memory 改成 64Mi（requests 不改）。`
 
 func TestLiveReportToolChange(t *testing.T) {

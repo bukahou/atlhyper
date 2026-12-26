@@ -29,7 +29,7 @@ type ServiceListView struct {
 	Facets ServiceFacets `json:"facets"`
 	// SeriesStepSeconds 每行迷你曲线每点覆盖多长（秒）
 	SeriesStepSeconds int64 `json:"seriesStepSeconds"`
-	// Window 数与曲线取的哪段时间
+	// Window 数与曲线取的哪段时间；终点是数据的时刻（同一份结果会共用一小段时间），不是请求的时刻
 	Window DataWindow `json:"window"`
 }
 
@@ -139,6 +139,8 @@ type ServiceDetailView struct {
 	// SeenInTraces 链路里有没有这个服务（服务清单，或最近见过的对应里有）。它为 true 而 service.traced 为 false
 	// = 有链路数据，只是所选时段里没有请求（或要先选环境）；两者都为 false = 没有链路数据
 	SeenInTraces bool `json:"seenInTraces"`
+	// Window 链路那几部分（统计、曲线、接口、上下游）取的哪段时间；终点是数据的时刻
+	Window DataWindow `json:"window"`
 	// Environments 同一个（命名空间，服务名）在所选时段里有数据的环境（按名字排，未标环境排最后；请求里指定了、但这段时间没有数据的也列上）
 	Environments []ServiceEnvironment `json:"environments"`
 	// EnvironmentRequired 没指定环境而这个服务有几个环境：链路那几部分（统计、曲线、接口）不合在一起算、为空，页面先让人选环境
@@ -271,12 +273,12 @@ type ServiceCall struct {
 	AvgMs     float64 `json:"avgMs"`
 	ErrorPct  float64 `json:"errorPct"`
 	P95Ms     float64 `json:"p95Ms"`
+	MaxMs     float64 `json:"-"` // 最慢的一次，只给 AI 的服务详情用（不进页面接口）；没有这个数时为 0
 	// TimeSharePct 只有 callees 有意义：它处理请求的时间里花在这个下游上的占比（0–100）
 	TimeSharePct float64 `json:"timeSharePct"`
 	// Basis 上面几个数按谁的记录算：CallBasisCaller（调用方记的出站段）/ CallBasisCallee（只有被调方记的，调用失败可能漏算）
 	Basis string `json:"basis"`
-	// CalleeCalls 被调方自己记到的这条调用的次数（Basis 为 caller、被调方有链路数据时才有；被调方一次都没记到时为 0）；
-	// 没有可对照的记录时为 null
+	// CalleeCalls 被调方自己记到的这条调用的次数（Basis 为 caller、被调方有链路数据时才有；被调方一次都没记到时为 0）；没有可对照的记录时为 null
 	CalleeCalls *int64 `json:"calleeCalls"`
 	// CalleeErrorPct / CalleeP95Ms 被调方自己记的错误率与 P95；CalleeCalls 为 null 或 0 时为 null
 	CalleeErrorPct *float64 `json:"calleeErrorPct"`
@@ -297,18 +299,18 @@ const (
 	CallMismatchResponseLost = "response_lost" // 被调方记到了、多数成功，调用方却失败：回包可能没回来
 )
 
-// 判对不上的门槛：调用方失败至少 CallMismatchMinFailures 次，且被调方记的失败不到调用方的 CallMismatchRatio；
+// 判对不上的门槛：调用方失败够多（CallFailing），且被调方记的失败不到调用方的 CallMismatchRatio；
 // 再按被调方记到的次数是否不到调用方的 CallMismatchRatio 分成没到被调方 / 回包没回来
 const (
 	CallMismatchMinFailures = 5
 	CallMismatchRatio       = 0.5
 )
 
-// CallErrorWarnRate 一条调用失败够多（CallMismatchMinFailures）且错误率到这个比例时，故障链依赖行的错误率标注意
+// CallErrorWarnRate 一条调用的错误率（0–1）到这个比例才算有问题：几万次里失败几次，次数够了比例却极低，不算
 const CallErrorWarnRate = 0.01
 
 // CallFailing 一条调用（或一个入口的请求）失败够多：失败至少 CallMismatchMinFailures 次且错误率（0–1）至少 CallErrorWarnRate。
-// 故障链依赖行的色调、事件的被连带对象（调用方、入口）都按它判
+// 依赖图的线与数据库方块、服务详情里「两边对不上」的说明、故障链依赖行的色调、事件的被连带对象（调用方、入口）都按它判
 func CallFailing(failures int64, errorRate float64) bool {
 	return failures >= CallMismatchMinFailures && errorRate >= CallErrorWarnRate
 }
@@ -339,6 +341,8 @@ type ServiceMapView struct {
 	IdleAfterSeconds int `json:"idleAfterSeconds"`
 	// EntryWindowSeconds 入口的状态按最近多长一段的错误率与 P95 判（slo.IngressRecentWindow），入口的说明用
 	EntryWindowSeconds int `json:"entryWindowSeconds"`
+	// Window 图上的数取的哪段时间；终点是数据的时刻
+	Window DataWindow `json:"window"`
 }
 
 // ServiceMapHost 一个 K8s 节点与跑在它上面的服务
@@ -371,6 +375,14 @@ type ServiceMapNode struct {
 	// Depth 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算），
 	// 最多 4 列；其余层为 0
 	Depth int `json:"depth"`
+	// RandomDatabase 数据库的库名是程序随机起的（一个 UUID）时，给人看的写法用它；其余没有
+	RandomDatabase *RandomDatabase `json:"randomDatabase,omitempty"`
+}
+
+// RandomDatabase 库名是随机起的数据库：是哪种数据库、编号的前 8 位
+type RandomDatabase struct {
+	System string `json:"system"`
+	Short  string `json:"short"`
 }
 
 // ServiceMapEdge 一条调用（入口 → 服务的边只有 source / target）

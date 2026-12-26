@@ -7,6 +7,7 @@ package enricher
 
 import (
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+	"AtlHyper/atlhyper_master_v2/ai/untrusted"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/common/truncate"
 	"context"
@@ -111,7 +112,7 @@ func renderEvents(rows []*database.ClusterEvent, total int, failed bool, loc *ti
 		fmt.Fprintf(&b, "- [%s %s] %s（累计 %d 次，首次 %s，最近 %s）\n  %s\n",
 			ev.InvolvedKind, target, ev.Reason, ev.Count,
 			modeltime.Stamp(ev.FirstTimestamp, loc), modeltime.Stamp(ev.LastTimestamp, loc),
-			truncate.Runes(strings.TrimSpace(ev.Message), maxEventMessageRunes, "…"))
+			truncate.Runes(untrusted.Line(ev.Message), maxEventMessageRunes, "…"))
 	}
 	if omitted := total - len(rows); omitted > 0 {
 		fmt.Fprintf(&b, "… 另有 %d 条因长度限制省略\n", omitted)
@@ -124,27 +125,28 @@ func renderEvents(rows []*database.ClusterEvent, total int, failed bool, loc *ti
 
 // collectConcurrent 同集群、开始时间（复发过的是这一轮的起点）前后 15 分钟内的其他事件。
 // started_at 以 RFC3339 字符串比较：上下界与库中同为 UTC
-func (e *Enricher) collectConcurrent(ctx context.Context, inc *database.AIOpsIncident, start time.Time) []*database.AIOpsIncident {
+func (ev *incidentEvidence) collectConcurrent(ctx context.Context, repo database.AIOpsIncidentRepository, start time.Time) {
 	start = start.UTC()
-	list, err := e.incidentRepo.List(ctx, database.AIOpsIncidentQueryOpts{
-		ClusterID: inc.ClusterID,
+	list, err := repo.List(ctx, database.AIOpsIncidentQueryOpts{
+		ClusterID: ev.incident.ClusterID,
 		From:      start.Add(-concurrentWindow),
 		To:        start.Add(concurrentWindow),
-		Limit:     MaxConcurrentEntries + 1, // 多取一条给自身
+		Limit:     MaxConcurrentEntries + 2, // 多取两条：给自身，与看还有没有更多
 	})
 	if err != nil {
-		log.Warn("查询同时段事件失败", "incident", inc.ID, "err", err)
-		return nil
+		log.Warn("查询同时段事件失败，上下文写明没读到", "incident", ev.incident.ID, "err", err)
+		ev.concurrentFailed = true
+		return
 	}
-	others := excludeIncident(list, inc.ID)
-	if len(others) > MaxConcurrentEntries {
+	others := excludeIncident(list, ev.incident.ID)
+	if ev.concurrentMore = len(others) > MaxConcurrentEntries; ev.concurrentMore {
 		others = others[:MaxConcurrentEntries]
 	}
-	return others
+	ev.concurrent = others
 }
 
-// buildConcurrent total = 截断前的条数。多个不同命名空间同时出事只陈述事实，推断交给规则约束下的模型
-func buildConcurrent(self *database.AIOpsIncident, others []*database.AIOpsIncident, total int) string {
+// buildConcurrent total = 截断前的条数，more = 查的时候就没取全。多个不同命名空间同时出事只陈述事实，推断交给规则约束下的模型
+func buildConcurrent(self *database.AIOpsIncident, others []*database.AIOpsIncident, total int, more bool) string {
 	if total == 0 {
 		return "同时段（开始前后 15 分钟）无其他事件"
 	}
@@ -153,7 +155,11 @@ func buildConcurrent(self *database.AIOpsIncident, others []*database.AIOpsIncid
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "同时段（开始前后 15 分钟）其他事件 (%d 个):\n", total)
+	count := fmt.Sprintf("%d 个", total)
+	if more {
+		count = fmt.Sprintf("%d 个以上，只取了 %d 个", total, total)
+	}
+	fmt.Fprintf(&b, "同时段（开始前后 15 分钟）其他事件 (%s):\n", count)
 	namespaces := map[string]bool{namespaceOf(self.RootCause): true}
 	for _, inc := range others {
 		namespaces[namespaceOf(inc.RootCause)] = true

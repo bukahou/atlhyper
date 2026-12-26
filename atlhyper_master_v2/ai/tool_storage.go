@@ -87,6 +87,9 @@ func (s *aiServiceImpl) replayMessages(ctx context.Context, dbMsgs []*database.A
 	messages := make([]llm.Message, 0, len(dbMsgs))
 	for _, m := range dbMsgs {
 		msg := decodeStoredMessage(m)
+		if m.Role == "user" {
+			msg.Content = toolbase.ScrubPrompt(ctx, toolbase.ChannelChat, "replay", msg.Content) // 库里存的是原话
+		}
 		if msg.ToolResult != nil {
 			viewed, _ := s.viewedToolResult(m, msg.ToolResult, allow, now)
 			tr := viewed.ToolResult
@@ -95,6 +98,9 @@ func (s *aiServiceImpl) replayMessages(ctx context.Context, dbMsgs []*database.A
 			} else {
 				// 早于出口兜底存下的结果没换过：回放给模型之前补过一遍（已换过的不变）
 				tr.Content = toolbase.ScrubPrompt(ctx, toolbase.ChannelChat, "replay", tr.Content)
+				if queriedResult(&tr) {
+					tr.Content = wrapToolResult(tr.Content)
+				}
 			}
 			msg.ToolResult = &tr
 		}
@@ -102,6 +108,9 @@ func (s *aiServiceImpl) replayMessages(ctx context.Context, dbMsgs []*database.A
 	}
 	return messages
 }
+
+// queriedResult 存下的这一条是查来的（成功的，或带失败类别的）；按规则没执行的说明是失败、却没有类别
+func queriedResult(tr *llm.ToolResult) bool { return !tr.IsError || tr.ErrorKind != "" }
 
 // storedRedactions 库里一条 tool 消息存下的出口遮挡计数；没有或解析不了为 nil（只是计数，解析不了不影响内容）
 func storedRedactions(m *database.AIMessage) []scrub.Count {

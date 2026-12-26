@@ -10,12 +10,19 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/loggap"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/command"
 )
 
 // LogGapReader 各集群日志平时最长的空档（loggap.Memory 满足）
 type LogGapReader interface {
 	UsualGap(clusterID string, now time.Time) loggap.Baseline
+}
+
+// ClockReader 看集群写的时刻时要加多少才是主控的时刻（clockdiff.Memory 满足）；两边的时钟差不到一分钟时为零
+type ClockReader interface {
+	ShiftOf(clusterID string) time.Duration
 }
 
 // 各信号的陈旧阈值。
@@ -24,13 +31,28 @@ type LogGapReader interface {
 // traces / logs / SLO 由请求触发，凌晨安静一小时完全正常，阈值放宽到 15 分钟，
 // 而且超了也只是 idle 而非故障。
 const (
-	metricsStaleAfter = 5 * time.Minute
+	metricsStaleAfter = telemetrygap.StaleAfter
 	eventStaleAfter   = 15 * time.Minute
 	// K8s 快照多久没新的算断了：与方案观察同一个阈值
 	k8sStaleAfter = cluster.SnapshotStaleAfter
 	// clockSkewTolerance 数据时刻最多比主控现在晚多少仍算正常（节点时钟有对时，正常相差不到一秒；超过它是来源时钟异常）
 	clockSkewTolerance = time.Minute
+	// retentionSlack 最早的数据离保留期的边界多近算顶着边界（更早的是删掉的）：按天分区删、两条数据之间有空档，边界不是一条齐的线
+	retentionSlack = time.Hour
 )
+
+// earliestReason 最早的数据之前为什么没有：离现在快到保留期那么久的是删掉了，否则是那时还没有数据。
+// retention 是那张表自己的保留期（秒，0 = 不会删）；旧版 Agent 不报时按默认的保留期
+func earliestReason(earliest, now time.Time, retention *int64) string {
+	keep := command.TelemetryRetention
+	if retention != nil {
+		keep = time.Duration(*retention) * time.Second
+	}
+	if keep > 0 && now.Sub(earliest) >= keep-retentionSlack {
+		return model.EarliestExpired
+	}
+	return model.EarliestStarted
+}
 
 // GetSignalFreshness 汇报各信号的数据新鲜度：指标 / 链路 / 日志（Agent 查 ClickHouse 得到）、
 // SLO（SLO 时序里最近一个有流量的点）、K8s（快照的采集时间）。
@@ -47,7 +69,38 @@ func (q *OTelQuery) GetSignalFreshness(ctx context.Context, clusterID string) (*
 	if q.logGaps != nil {
 		usual = q.logGaps.UsualGap(clusterID, now)
 	}
+	if q.clocks != nil {
+		if shift := q.clocks.ShiftOf(clusterID); shift != 0 { // 快照里的时刻是集群的钟：按它的钟判，写出去的换成主控的
+			return shiftFreshness(freshnessOf(snap, now.Add(-shift), usual), shift), nil
+		}
+	}
 	return freshnessOf(snap, now, usual), nil
+}
+
+// shiftFreshness 响应里的各时刻换成主控的钟，并写上两边差多少
+func shiftFreshness(resp *model.FreshnessResponse, shift time.Duration) *model.FreshnessResponse {
+	moved := func(at string) string {
+		t, err := time.Parse(time.RFC3339, at)
+		if err != nil {
+			return at
+		}
+		return t.Add(shift).UTC().Format(time.RFC3339)
+	}
+	behind := int64(shift.Round(time.Second) / time.Second)
+	resp.ClockBehindSeconds = &behind
+	for _, at := range []*string{resp.EarliestAt, resp.Headline.At} {
+		if at != nil {
+			*at = moved(*at)
+		}
+	}
+	for i := range resp.Signals {
+		s := &resp.Signals[i]
+		s.LastDataAt = moved(s.LastDataAt)
+		for j := range s.SilentServices {
+			s.SilentServices[j].LastDataAt = moved(s.SilentServices[j].LastDataAt)
+		}
+	}
+	return resp
 }
 
 // freshnessOf 按一份快照判各信号到 now 为止的新鲜度（snap 为 nil = 还没有快照）；usual 是这个集群日志平时最长的空档
@@ -79,13 +132,14 @@ func freshnessOf(snap *cluster.ClusterSnapshot, now time.Time, usual loggap.Base
 		headline.At = &at
 	}
 	var earliest *string
+	reason := ""
 	// 比主控现在还晚、超过容许的时钟偏差的最早时间是来源时钟异常，不当作保留期的下界
 	if !f.EarliestAt.IsZero() && f.EarliestAt.Sub(now) <= clockSkewTolerance {
 		e := f.EarliestAt.UTC().Format(time.RFC3339)
-		earliest = &e
+		earliest, reason = &e, earliestReason(f.EarliestAt, now, f.EarliestRetentionSeconds)
 	}
-	return &model.FreshnessResponse{
-		EarliestAt: earliest,
+	resp := &model.FreshnessResponse{
+		EarliestAt: earliest, EarliestReason: reason,
 		Signals: []model.SignalFreshnessItem{
 			metrics,
 			traces,
@@ -96,6 +150,14 @@ func freshnessOf(snap *cluster.ClusterSnapshot, now time.Time, usual loggap.Base
 		CollectorHealthy: collectorHealthy,
 		Headline:         headline,
 	}
+	if snap.TelemetryNotInstalled() {
+		for i := range resp.Signals {
+			if s := &resp.Signals[i]; s.Signal != k8s.Signal {
+				s.Status = model.FreshnessNotInstalled
+			}
+		}
+	}
+	return resp
 }
 
 // latestSLOTraffic SLO 时序里最近一个有请求的点；没有时为零值（absent）

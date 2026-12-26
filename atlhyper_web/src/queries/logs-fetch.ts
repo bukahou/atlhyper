@@ -5,6 +5,7 @@
 import * as observeApi from "@/api/observe-logs";
 import type { LogQueryResult, LogHistogramResult } from "@/types/model/log";
 import type { LogHistogramParams, LogQueryParams } from "@/types/observe-query";
+import { listField } from "@/lib/unreadable";
 
 /** 后端的多选筛选目前只支持单值：恰好选了一个才下推，否则不过滤 */
 function singleSelected(values?: string[]): string | undefined {
@@ -39,7 +40,7 @@ export async function queryLogs(
 
   const page = response.data.data;
   return {
-    logs: page?.logs || [],
+    logs: listField(page?.logs),
     total: page?.total || 0,
     facets: page?.facets || { services: [], severities: [], scopes: [] },
     window: page?.window ?? null,
@@ -75,7 +76,7 @@ export async function queryLogHistogram(
 
   const histogram = response.data.data;
   return {
-    buckets: histogram?.buckets || [],
+    buckets: listField(histogram?.buckets),
     intervalMs: histogram?.intervalMs || 0,
     points: histogram?.points,
     total: histogram?.total,

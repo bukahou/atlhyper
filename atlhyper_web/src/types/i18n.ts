@@ -10,25 +10,10 @@ import type { IncidentDetailTranslations, IncidentGroupingTranslations } from ".
 
 // Roles 页面翻译
 interface RolesTranslations {
-  pageDescription: string;
-  // 角色（名称 + 描述，按等级 0-3）
-  memberName: string;
   memberDescription: string;
   viewerDescription: string;
   operatorDescription: string;
   adminDescription: string;
-  // 权限表
-  permissionMatrix: string;
-  permissionMatrixDescription: string;
-  permissionColumn: string;
-  granted: string;
-  notGranted: string;
-  loadFailed: string;
-  // 分组：按授予等级（0-3）
-  tierMember: string;
-  tierViewer: string;
-  tierOperator: string;
-  tierAdmin: string;
   // 权限名称（键 = 后端权限名；后端新增而这里没有的，页面直接显示权限名）
   /** 每项权限都要有文案（缺一项类型检查不过） */
   permissionLabels: Record<Permission, string>;
@@ -36,38 +21,11 @@ interface RolesTranslations {
 
 // 集群管理页（集群注册表与 Agent 令牌）翻译
 interface ClusterRegistryTranslations {
-  pageDescription: string;
-  demoHint: string;
   // 表头
   clusterId: string;
   displayName: string;
   description: string;
-  status: string;
-  lastSeen: string;
-  registration: string;
-  token: string;
-  agentAuth: string;
-  // 单元格
-  statusOnline: string;
-  statusOffline: string;
-  statusNever: string;
-  neverReported: string;
-  registered: string;
-  unregistered: string;
-  unregisteredHint: string;
-  tokenNotIssued: string;
-  tokenIssuedAt: string;
-  agentAuthenticated: string;
-  agentUnauthenticated: string;
-  // 操作
-  registerCluster: string;
   register: string;
-  editProfile: string;
-  issueToken: string;
-  rotateToken: string;
-  unregister: string;
-  empty: string;
-  emptyHint: string;
   // 登记 / 编辑弹窗
   registerTitle: string;
   editTitle: string;
@@ -75,10 +33,6 @@ interface ClusterRegistryTranslations {
   clusterIdMatchHint: string;
   displayNameHint: string;
   descriptionHint: string;
-  registering: string;
-  saving: string;
-  // 操作结果
-  registeredToast: string;
   updatedToast: string;
   unregisteredToast: string;
   errors: {
@@ -96,15 +50,8 @@ interface ClusterRegistryTranslations {
   // 轮换确认
   rotateConfirmTitle: string;
   rotateConfirmMessage: string;
-  // 令牌一次性显示弹窗
-  tokenDialogTitle: string;
-  tokenOnceWarning: string;
   tokenUsageHint: string;
   tokenFor: string;
-  copyToken: string;
-  tokenCopied: string;
-  tokenCopyFailed: string;
-  tokenDialogClose: string;
   // 删除登记确认
   unregisterConfirmTitle: string;
   unregisterConfirmMessage: string;
@@ -112,36 +59,17 @@ interface ClusterRegistryTranslations {
 
 // 服务账号管理页（服务账号与访问令牌）翻译
 interface ServiceAccountsTranslations {
-  pageDescription: string;
-  demoHint: string;
-  createAccount: string;
-  create: string;
   empty: string;
   emptyHint: string;
   // 账号卡片
   name: string;
   displayName: string;
   role: string;
-  enabled: string;
-  disabled: string;
-  createdAt: string;
-  lastUsed: string;
-  neverUsed: string;
-  editAccount: string;
-  deleteAccount: string;
   issueToken: string;
   tokenLimitReached: string;
-  // 令牌表
-  tokens: string;
   noTokens: string;
   tokenName: string;
-  tokenPrefix: string;
-  tokenStatus: string;
-  tokenCreated: string;
-  tokenExpires: string;
   tokenNeverExpires: string;
-  tokenLastUsed: string;
-  tokenRevokedAt: string;
   statusActive: string;
   statusExpired: string;
   statusRevoked: string;
@@ -154,8 +82,6 @@ interface ServiceAccountsTranslations {
   roleHint: string;
   enabledLabel: string;
   enabledHint: string;
-  creating: string;
-  saving: string;
   // 签发弹窗
   issueTitle: string;
   issueFor: string;
@@ -164,15 +90,7 @@ interface ServiceAccountsTranslations {
   expiryNever: string;
   expiryDays: string;
   expiryDaysHint: string;
-  issuing: string;
-  // 令牌一次性显示
-  tokenDialogTitle: string;
-  tokenOnceWarning: string;
   tokenUsageHint: string;
-  copyToken: string;
-  tokenCopied: string;
-  tokenCopyFailed: string;
-  tokenDialogClose: string;
   // 确认
   deleteConfirmTitle: string;
   deleteConfirmMessage: string;
@@ -204,27 +122,6 @@ export type { NotificationsTranslations } from "./i18n-notify";
 
 // Commands 页面翻译
 interface CommandsTranslations {
-  pageDescription: string;
-  searchPlaceholder: string;
-  allSources: string;
-  allStatus: string;
-  allActions: string;
-  source: string;
-  target: string;
-  params: string;
-  result: string;
-  duration: string;
-  noCommands: string;
-  viewDetails: string;
-  commandId: string;
-  errorMessage: string;
-  createdAt: string;
-  startedAt: string;
-  finishedAt: string;
-  sources: {
-    web: string;
-    ai: string;
-  };
   statuses: {
     pending: string;
     running: string;
@@ -232,18 +129,11 @@ interface CommandsTranslations {
     failed: string;
     timeout: string;
   };
-  actions: {
-    restart: string;
-    scale: string;
-    delete_pod: string;
-    cordon: string;
-    uncordon: string;
-    update_image: string;
-  };
   /** 写操作下发后指令执行失败（{error} 为 Agent 回报的原因） */
   outcomeFailed: string;
   /** 等到上限指令仍未结束 */
   outcomeStillRunning: string;
+  outcomeUnknown: string;
 }
 
 // AI Settings 页面翻译
@@ -272,112 +162,6 @@ interface AIChatPageTranslations {
 
 // AIOps 翻译
 interface AIOpsTranslations {
-  // 页面标题
-  riskDashboard: string;
-  incidents: string;
-  topology: string;
-  pageDescription: string;
-
-  // 风险等级
-  riskLevel: {
-    healthy: string;
-    low: string;
-    medium: string;
-    high: string;
-    critical: string;
-  };
-
-  // 风险仪表盘
-  clusterRisk: string;
-  riskScore: string;
-  riskTrend: string;
-  topRiskEntities: string;
-  anomalyCount: string;
-  totalEntities: string;
-
-  // 实体风险
-  entityKey: string;
-  entityType: string;
-  rLocal: string;
-  rFinal: string;
-  riskLevelLabel: string;
-  firstAnomaly: string;
-  noAnomaly: string;
-  noAnomalyDetail: string;
-  depTrace: string;
-  depUpstream: string;
-  depDownstream: string;
-  depNone: string;
-  patternTitle: string;
-  patternRecur: string;
-  patternAvgDuration: string;
-  patternLast: string;
-  patternFirst: string;
-  metricName: string;
-  currentValue: string;
-  baseline: string;
-  baselineTitle: string;
-  baselineDesc: string;
-  baselineLearning: string;
-  baselineReady: string;
-  baselineNormal: string;
-  baselineFluctuation: string;
-  baselineSamples: string;
-  baselineStable: string;
-  baselineUnavailable: string;
-  baselineLoadFailed: string;
-  deviation: string;
-  isAnomaly: string;
-  absoluteBreach: string;
-  absoluteBreachHint: string;
-
-  // 事件
-  incidentId: string;
-  incidentState: string;
-  severity: string;
-  /** 事件列表里主体下方那一行：风险最高的成员（不是分析出来的原因） */
-  leadMember: string;
-  peakRisk: string;
-  startedAt: string;
-  resolvedAt: string;
-  duration: string;
-  recurrence: string;
-  timeline: string;
-  role: string;
-
-  // 事件的主体与成员（事件按主体收敛：同一工作负载的 Pod 归到一个事件）
-  subject: string;
-  subjectTypeLabel: {
-    pod: string;
-    node: string;
-    service: string;
-    ingress: string;
-    deployment: string;
-    statefulset: string;
-    daemonset: string;
-    job: string;
-    cronjob: string;
-  };
-  memberEntities: string;
-  noMemberEntities: string;
-  escalatedAt: string;
-  notEscalated: string;
-  closeReason: string;
-  closeReasonLabel: {
-    open: string;
-    recovered: string;
-    stale: string;
-  };
-  closeReasonStaleHint: string;
-
-  // 事件状态
-  state: {
-    warning: string;
-    incident: string;
-    recovery: string;
-    stable: string;
-  };
-
   // 严重度
   severityLevel: {
     low: string;
@@ -385,69 +169,14 @@ interface AIOpsTranslations {
     high: string;
     critical: string;
   };
-  severityDesc: {
-    low: string;
-    medium: string;
-    high: string;
-    critical: string;
-  };
-  incidentStateTooltip: string;
-  severityTooltip: string;
-
-  // 统计
-  stats: {
-    total: string;
-    active: string;
-    mttr: string;
-    recurrenceRate: string;
-    bySeverity: string;
-    topRootCauses: string;
-  };
 
   // 事件详情弹窗（结论、证据、下一步、成员、时间线）：文案量大，单放在 i18n-incident.ts
   detail: IncidentDetailTranslations;
   // 拓扑归并：列表按组折叠、详情的源头与影响范围
   grouping: IncidentGroupingTranslations;
 
-  // 拓扑图
-  dependencyGraph: string;
-  nodeDetail: string;
-  upstream: string;
-  downstream: string;
-  causalTree: string;
-  propagation: string;
-  selectNode: string;
-  viewService: string;
-  viewAnomaly: string;
-  viewFull: string;
-  noAnomalies: string;
-  // topology legend
-  nodeTypeService: string;
-  nodeTypeIngress: string;
-  nodeTypePod: string;
-  nodeTypeNode: string;
-  legendHealthy: string;
-  legendWarning: string;
-  legendCritical: string;
-  pauseAutoRefresh: string;
-  resumeAutoRefresh: string;
-
-  // 通用
-  noData: string;
-  loading: string;
-  autoRefresh: string;
-  lastUpdate: string;
-  loadFailed: string;
-  retry: string;
-  minutesAgo: string;
-  hoursAgo: string;
-  justNow: string;
-  minutes: string;
-
   // AI 增强
   ai: {
-    analyze: string;
-    analyzing: string;
     analysisFailed: string;
     // 按后端错误码给出可操作的提示（gateway/handler/aiops/ai_error.go）
     errorRoleUnassigned: string;
@@ -471,42 +200,6 @@ interface AIOpsTranslations {
     errorInputBudget: string;
     errorTimeout: string;
     analysisInterrupted: string;
-    summary: string;
-    rootCauseAnalysis: string;
-    recommendations: string;
-    similarIncidents: string;
-    priority: string;
-    action: string;
-    reason: string;
-    impact: string;
-    noSimilar: string;
-    generatedAt: string;
-    regenerate: string;
-    // AI 报告
-    aiReports: string;
-    noReports: string;
-    generateAnalysis: string;
-    reanalyze: string;
-    triggerDeepAnalysis: string;
-    analysisSubmitted: string;
-    analysisInProgress: string;
-    fromBackground: string;
-    fromAnalysis: string;
-    fromManual: string;
-    triggerIncidentCreated: string;
-    triggerStateChanged: string;
-    triggerManual: string;
-    triggerStateEscalated: string;
-    triggerAutoEscalation: string;
-    investigationSteps: string;
-    evidenceChain: string;
-    round: string;
-    toolCalls: string;
-    tokens: string;
-    duration: string;
-    expandSteps: string;
-    collapseSteps: string;
-    fromCache: string;
   };
 }
 
@@ -528,6 +221,7 @@ export interface ObserveFailureTranslations {
   notFound: string;
   targetReplaced: string;
   targetChanged: string;
+  writeUnverified: string;
   failed: string;
 }
 

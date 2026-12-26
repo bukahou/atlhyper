@@ -8,7 +8,6 @@
  */
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import type { ServiceDetailView } from "@/api/observe-services";
@@ -16,10 +15,13 @@ import { insightQuery } from "@/queries/insight";
 import { serviceDetailQuery } from "@/queries/services";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
+import { useNow } from "@/ui/hooks/useNow";
+import { asOfText } from "@/ui/services/as-of";
 import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
 import { Card, Empty, PageHeader, Tabs } from "@/ui/primitives/layout";
 import { RecentChanges } from "@/ui/resources/RecentChanges";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { isNotFound } from "@/lib/view-error";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths, SERVICE_TABS, type ServiceTab } from "@/ui/paths";
 import { ServiceCalls } from "./_parts/ServiceCalls";
@@ -58,6 +60,7 @@ export default function ServiceDetailPage() {
   const env = search.has("env") ? (search.get("env") ?? "") : undefined;
   useCrumbs([{ label: s.crumb, href: paths.services() }, { label: name }]);
   const { clusterId } = useCurrentCluster();
+  const now = useNow(60_000);
   const [range] = useUiRange();
   const query = useQuery(serviceDetailQuery(clusterId, ns, name, uiRangeParams(range), env));
   const insight = useQuery(insightQuery("service", clusterId, `${ns}/${name}`, true, uiRangeParams(range), env !== undefined ? { env } : undefined));
@@ -68,12 +71,15 @@ export default function ServiceDetailPage() {
   const shownNs = detail?.service.namespace ?? ns;
   const shownName = detail?.service.name ?? name;
   // 只有 404 算「没有这个服务」；其余错误照常显示取数失败与重试
-  const notFound = !detail && query.isError && isAxiosError(query.error) && query.error.response?.status === 404;
+  const notFound = !detail && isNotFound(query.error);
+
+  // 顶上那句说有问题时，标题旁不标「正常」（状态只看风险分，那句还看发布后变没变坏、Pod 与用量）
+  const doubted = status?.tone === "ok" && (insight.data?.tone === "warn" || insight.data?.tone === "crit");
 
   const title = (
     <span className="row wrap">
       <span className="mono">{shownName}</span>
-      {status && <Pill tone={toneOf(status.tone)}>{s.status[status.code] ?? status.code}</Pill>}
+      {status && !doubted && <Pill tone={toneOf(status.tone)}>{s.status[status.code] ?? status.code}</Pill>}
       {detail && !detail.service.traced && !detail.environmentRequired && <Tag>{detail.seenInTraces ? s.untraced.idleTag : s.untraced.tag}</Tag>}
       <Tag line>{shownNs}</Tag>
       {detail?.viaK8sService && <Tag line>{fill(s.k8s.via, { name: `${detail.viaK8sService.namespace}/${detail.viaK8sService.name}` })}</Tag>}
@@ -87,10 +93,11 @@ export default function ServiceDetailPage() {
       <PageHeader
         className="c12"
         title={title}
+        desc={detail?.seenInTraces ? asOfText(detail.window, s.asOf, now) : ""}
         actions={
           <span className="row wrap">
-            <Btn small icon="trace" href={paths.traces(shownName)}>{d.traces}</Btn>
-            <Btn small icon="logs" href={paths.logs(shownName)}>{d.logs}</Btn>
+            <Btn small icon="trace" href={paths.traces({ name: shownName, namespace: ns, env })}>{d.traces}</Btn>
+            <Btn small icon="logs" href={paths.logs({ name: shownName, namespace: ns, env })}>{d.logs}</Btn>
             <AskButton>{d.ask}</AskButton>
           </span>
         }
@@ -118,7 +125,7 @@ export default function ServiceDetailPage() {
         </Card>
       ) : !detail ? (
         <Card className="c12">
-          <QueryBlock query={query} requireCluster>
+          <QueryBlock query={query} range={range} requireCluster>
             {() => null}
           </QueryBlock>
         </Card>
@@ -156,9 +163,9 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
       )}
       <ServicePodResources namespace={k8sNs} workload={v.workload} />
       <ServiceCalls callers={v.callers} callees={v.callees} unresolved={v.calleesUnresolved} truncated={v.callsTruncated} entryHosts={v.entryHosts} />
-      <ServiceOperations operations={v.operations} limit={5} className="c7" />
+      <ServiceOperations operations={v.operations} limit={8} className="c7" />
       <ServiceSlowTraces service={v.service.name} namespace={ns} env={currentEnv(v)} />
-      <Card title={d.changes} className="c5">
+      <Card title={d.changes} aside={<span>{d.changesWindow}</span>} className="c5">
         {v.workload ? (
           <RecentChanges entity={v.workload.entity} inCard />
         ) : (

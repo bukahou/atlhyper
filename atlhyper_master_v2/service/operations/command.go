@@ -127,9 +127,10 @@ func (s *CommandService) CreateCommand(ctx context.Context, req *model.CreateCom
 	}, nil
 }
 
-// PurgeHistoryBefore 删除早于 before 的指令历史，返回删除的行数
+// PurgeHistoryBefore 删除早于 before 的指令历史，返回删除的行数。还没结束的方案下发过的指令留着：主控重启后接手时按它核对
+// 上一条指令，清掉了会被当成没发过、再下发一次；方案结束后照常清
 func (s *CommandService) PurgeHistoryBefore(ctx context.Context, before time.Time) (int64, error) {
-	return s.cmdRepo.DeleteBefore(ctx, before)
+	return s.cmdRepo.DeleteBefore(ctx, before, model.PlanOpenStatuses)
 }
 
 // markHistoryFailed 指令没能入队时，把已写下的历史标成失败
@@ -138,7 +139,7 @@ func (s *CommandService) markHistoryFailed(history *database.CommandHistory, cau
 	history.Status = command.StatusFailed
 	history.ErrorMessage = "指令未能入队: " + cause.Error()
 	history.FinishedAt = &now
-	if err := s.cmdRepo.Update(context.Background(), history); err != nil {
+	if _, err := s.cmdRepo.UpdateFrom(context.Background(), history, command.StatusPending); err != nil {
 		log.Error("更新指令历史失败", "cmd", history.CommandID, "err", err)
 	}
 }
@@ -154,10 +155,13 @@ func (s *CommandService) markHistoryWithdrawn(cmdID string) {
 	history.Status = command.StatusTimeout
 	history.ErrorMessage = "Agent 没在时限内取走，已撤回，没有执行"
 	history.FinishedAt = &now
-	if err := s.cmdRepo.Update(ctx, history); err != nil {
+	if _, err := s.cmdRepo.UpdateFrom(ctx, history, command.StatusPending); err != nil {
 		log.Error("更新指令历史失败", "cmd", cmdID, "err", err)
 	}
 }
+
+// WithdrawCommand 指令历史里已记为撤回的指令：从队列里拿掉、唤醒等结果的一方（撤不撤得掉由历史那一行定，见 mq.Producer）
+func (s *CommandService) WithdrawCommand(cmdID string) { s.bus.WithdrawCommand(cmdID) }
 
 // validateRequest 校验请求
 func (s *CommandService) validateRequest(req *model.CreateCommandRequest) error {
@@ -212,11 +216,14 @@ func (s *CommandService) validateRequest(req *model.CreateCommandRequest) error 
 
 // ExecuteCommandSync 创建指令并同步等待 Agent 执行结果
 func (s *CommandService) ExecuteCommandSync(ctx context.Context, req *model.CreateCommandRequest, timeout time.Duration) (*command.Result, error) {
+	queuedAt := time.Now()
 	resp, err := s.CreateCommand(ctx, req)
 	if err != nil {
 		return nil, err
 	}
-	return s.WaitCommandResult(ctx, resp.CommandID, timeout)
+	res, err := s.WaitCommandResult(ctx, resp.CommandID, timeout)
+	s.recordSpans(ctx, resp.CommandID, req.Action, req.Params, queuedAt, res, err)
+	return res, err
 }
 
 // WaitCommandResult 等一条已入队指令的结果；到时限还没被取走的已撤回（ErrNotDelivered），历史记为超时
@@ -267,6 +274,9 @@ const lostResultPage = 200
 // lostResultMessage 记为结果未知时写进历史的说明
 const lostResultMessage = "执行结果没记下来（主控重启过，或结果写不进指令历史）：指令可能已经执行"
 
+// neverTakenMessage 还没被 Agent 取走就不在队列里了的写指令
+const neverTakenMessage = "指令没被 Agent 取走就不在队列里了（主控重启过，或没能入队），没有执行"
+
 // resultLost 历史里这条指令的结果是不是已经没法再等到：结果未知的规则只在这里。
 // 历史停在等待 / 执行中，且内存队列不再跟踪它（没在排队、没在执行、也没有待写入的结果），
 // 且它建于本进程开始之前（重启丢了队列）或建了超过 ResultUnknownAfter。
@@ -278,7 +288,17 @@ func resultLost(row *database.CommandHistory, tracked bool, bootAt, now time.Tim
 	return row.CreatedAt.Before(bootAt) || now.Sub(row.CreatedAt) >= ResultUnknownAfter
 }
 
-// MarkLostResults 把结果已经没法再等到的指令在历史里记为结果未知，返回记了几条
+// settleLost 结果没法再等到的指令记成什么：会改集群的指令交给 Agent 之前必定先记执行中（见 agentsdk 的 claim），
+// 还停在等待中的就是没被取走 → 超时（确定没执行）；其余 → 结果未知（可能已经执行）
+func settleLost(row *database.CommandHistory, now time.Time) {
+	if row.Status == command.StatusPending && command.IsWriteAction(row.Action) {
+		row.Status, row.ErrorMessage, row.FinishedAt = command.StatusTimeout, neverTakenMessage, &now
+		return
+	}
+	row.Status, row.ErrorMessage = command.StatusUnknown, lostResultMessage
+}
+
+// MarkLostResults 把结果已经没法再等到的指令在历史里记下结论（见 settleLost），返回记了几条
 func (s *CommandService) MarkLostResults(ctx context.Context, now time.Time) (int, error) {
 	// 只看建于本进程开始之前、或建了超过 ResultUnknownAfter 的；更新的那些要么还在队列里，要么还在写历史到入队之间
 	until := now.Add(-ResultUnknownAfter)
@@ -302,12 +322,14 @@ func (s *CommandService) MarkLostResults(ctx context.Context, now time.Time) (in
 					offset++
 					continue
 				}
-				row.Status = command.StatusUnknown
-				row.ErrorMessage = lostResultMessage
-				if err := s.cmdRepo.Update(ctx, row); err != nil {
+				settleLost(row, now)
+				ok, err := s.cmdRepo.UpdateFrom(ctx, row, status)
+				if err != nil {
 					return marked, fmt.Errorf("记结果未知 %s: %w", row.CommandID, err)
 				}
-				marked++
+				if ok { // 影响 0 行 = 取出列表之后回执刚到：以回执为准，已不再是这个状态，不占位置
+					marked++
+				}
 			}
 			if len(rows) < lostResultPage {
 				break
@@ -325,7 +347,7 @@ func (s *CommandService) RunLostResultSweep(ctx context.Context) {
 		case err != nil && ctx.Err() == nil:
 			log.Error("把结果没记下来的指令记为结果未知失败，下一轮再试", "marked", n, "err", err)
 		case n > 0:
-			log.Warn("指令的执行结果没记下来，已记为结果未知", "count", n)
+			log.Warn("指令的执行结果没记下来，已记下结论（没被取走的写指令记超时，其余记结果未知）", "count", n)
 		}
 	}
 	sweep()

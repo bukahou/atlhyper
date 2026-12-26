@@ -33,6 +33,10 @@ type AnalysisJob struct {
 	ErrorCode  string     `json:"errorCode,omitempty"` // 失败时：ai.Code*
 	StartedAt  time.Time  `json:"startedAt"`
 	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+	// QueuedBehind > 0 = 还没开始：自动调查同时最多查这么多起，在等前面的结束（State 仍是 running）；开始后为 0
+	QueuedBehind int `json:"queuedBehind,omitempty"`
+	// replaced 排队时被人点的那次接过去即关闭
+	replaced chan struct{}
 	// RequestedBy 手动发起的人（自动触发为空）；Note 发起时补充的说明
 	RequestedBy string `json:"requestedBy,omitempty"`
 	Note        string `json:"note,omitempty"`
@@ -53,16 +57,49 @@ func newAnalysisJobs(now func() time.Time) *analysisJobs {
 	return &analysisJobs{jobs: map[string]*AnalysisJob{}, now: now}
 }
 
-// start 登记开始；同一事件已在进行中则返回 false（不重复启动，说明也不排队）
-func (a *analysisJobs) start(req AnalysisRequest) bool {
+// start 登记一次分析；queuedBehind > 0 = 自动调查的名额满了，先排队（值是同时最多几起）。
+// 同一事件已在进行中则返回 nil（不重复启动，说明也不排队）；还在排队、而这次是人点的，由这次接过去（排着的那次经 replaced 得知）
+func (a *analysisJobs) start(req AnalysisRequest, queuedBehind int) *AnalysisJob {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.pruneLocked()
 	if j, ok := a.jobs[req.IncidentID]; ok && j.State == JobRunning {
+		if j.QueuedBehind == 0 || req.Trigger != TriggerManual {
+			return nil
+		}
+		close(j.replaced)
+	}
+	entry := &AnalysisJob{IncidentID: req.IncidentID, State: JobRunning, StartedAt: a.now(), QueuedBehind: queuedBehind,
+		RequestedBy: req.RequestedBy, Note: req.Note, replaced: make(chan struct{})}
+	a.jobs[req.IncidentID] = entry
+	return entry
+}
+
+// begin 排队的轮到了：开始时刻从现在算。等的期间已被人点的那次接过去时返回 false
+func (a *analysisJobs) begin(entry *AnalysisJob) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.jobs[entry.IncidentID] != entry {
 		return false
 	}
-	a.jobs[req.IncidentID] = &AnalysisJob{IncidentID: req.IncidentID, State: JobRunning, StartedAt: a.now(), RequestedBy: req.RequestedBy, Note: req.Note}
+	entry.QueuedBehind, entry.StartedAt = 0, a.now()
 	return true
+}
+
+// isCurrent 这起事件现在登记的还是不是这一次（没被人点的那次接过去）
+func (a *analysisJobs) isCurrent(entry *AnalysisJob) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.jobs[entry.IncidentID] == entry
+}
+
+// drop 排着的这一次不查了：拿掉登记（没开始，不算成功也不算失败）；已被人点的那次接过去的不动
+func (a *analysisJobs) drop(entry *AnalysisJob) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.jobs[entry.IncidentID] == entry {
+		delete(a.jobs, entry.IncidentID)
+	}
 }
 
 // finish 登记结束：err 为 nil → succeeded，否则 failed + 错误码

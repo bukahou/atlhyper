@@ -2,7 +2,7 @@
 
 /**
  * ⌘K 面板：问 AtlHyper（带上输入的话）、对象（后端搜索，C7）、跳转到页面。
- * 输入的字对上某个对象的名字时默认选中它，否则选「问 AtlHyper」；上下键挑过之后按挑的那一个。
+ * 输入的字正好是某一页的名字时默认选中那一页，对上某个对象的名字时选那个对象，否则选「问 AtlHyper」；上下键挑过之后按挑的那一个。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -17,7 +17,8 @@ import { Icon, type IconName } from "@/ui/primitives/icons";
 import { paths, isInternalPath, SETTINGS_SECTIONS } from "@/ui/paths";
 import { NAV } from "./nav";
 import { useEscapeLayer } from "@/ui/overlays/useEscapeLayer";
-import { defaultHit, hitHref, hitIcon, hitSubtitle } from "./search-hits";
+import { useFocusScope } from "@/ui/overlays/useFocusScope";
+import { defaultHit, defaultPage, hitHref, hitIcon, hitSubtitle } from "./search-hits";
 import { fill } from "@/ui/format/template";
 
 interface Item {
@@ -28,6 +29,8 @@ interface Item {
   href: string;
   ai?: boolean;
   tone?: string;
+  /** 页面的几种叫法 */
+  names?: string[];
 }
 
 const hitKey = (h: SearchHit) => `hit-${h.kind}-${h.entity.resourceKind}-${h.entity.namespace}-${h.entity.name}-${h.entity.id}`;
@@ -36,7 +39,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const s = t.ui.palette;
   const router = useRouter();
-  const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState("");
   /** 上下键挑的那一项；没挑过为 null（按默认的） */
   const [picked, setPicked] = useState<string | null>(null);
@@ -47,11 +50,9 @@ export function Palette({ onClose }: { onClose: () => void }) {
   const found = useQuery(searchQuery(clusterId, needleForSearch));
 
   useEscapeLayer(onClose);
-  useEffect(() => {
-    input.current?.focus();
-  }, []);
+  useFocusScope(box, { first: "input" });
 
-  const groups = useMemo(() => {
+  const { groups, byPage } = useMemo(() => {
     // 没有 ai.chat 也列出：提问页会显示锁与提示（⛔ 整组藏掉）
     const ask: Item[] = [{ key: "ask", label: q.trim() ? q.trim() : s.askNew, hint: s.askHint, icon: "spark", href: paths.ask(), ai: true }];
     const pods = t.ui.infra.node.pods;
@@ -66,24 +67,29 @@ export function Palette({ onClose }: { onClose: () => void }) {
         : [];
     const pages: Item[] = [
       ...NAV.filter((n) => n.href).map((n) => ({ key: n.key, label: t.ui.shell.nav[n.key], hint: s.page, icon: n.icon, href: n.href as string })),
-      ...SETTINGS_SECTIONS.map((sec) => ({ key: `settings-${sec}`, label: `${t.ui.shell.settings} · ${t.ui.settings.sections[sec].title}`, hint: s.page, icon: "set" as IconName, href: paths.settings(sec) })),
+      { key: "settings", label: t.ui.shell.settings, hint: s.page, icon: "set", href: paths.settings() },
+      ...SETTINGS_SECTIONS.map((sec) => {
+        const title = t.ui.settings.sections[sec].title;
+        return { key: `settings-${sec}`, label: `${t.ui.shell.settings} · ${title}`, names: [title], hint: s.page, icon: "set" as IconName, href: paths.settings(sec) };
+      }),
     ];
+    const byPage = defaultPage(q, pages.map((p) => ({ key: p.key, names: [p.label, ...(p.names ?? [])] })));
     const needle = q.trim().toLowerCase();
     const match = (i: Item) => !needle || i.label.toLowerCase().includes(needle);
-    return [
-      { title: s.groupAsk, items: ask },
-      { title: s.groupEntities, items: entities },
-      { title: s.groupPages, items: pages.filter(match) },
-    ].filter((g) => g.items.length > 0);
+    const objects = { title: s.groupEntities, items: entities };
+    const pageGroup = { title: s.groupPages, items: [...pages.filter((p) => p.key === byPage), ...pages.filter((p) => p.key !== byPage && match(p))] };
+    // 输入的正好是页面的名字：那一页紧跟在「问 AtlHyper」下面，按一下上键就是提问
+    const groups = [{ title: s.groupAsk, items: ask }, ...(byPage ? [pageGroup, objects] : [objects, pageGroup])].filter((g) => g.items.length > 0);
+    return { groups, byPage };
   }, [q, s, t, found.data]);
 
   const flat = groups.flatMap((g) => g.items);
   const byName = q.trim() && found.data ? defaultHit(q, found.data.hits) : null;
-  const wanted = picked ?? (byName ? hitKey(byName) : null);
+  const wanted = picked ?? byPage ?? (byName ? hitKey(byName) : null);
   const cursor = Math.max(0, flat.findIndex((i) => i.key === wanted));
   const move = (step: number) => setPicked(flat[Math.min(flat.length - 1, Math.max(0, cursor + step))]?.key ?? null);
-  // 这个词的搜索结果到了没有（不用搜的、搜不出来的也算）：没到时不知道有没有同名的对象
-  const settled = q.trim() === "" || q.trim().length > MAX_SEARCH_QUERY || clusterId === "" || (needleForSearch === q.trim() && !found.isPlaceholderData && !found.isPending);
+  // 这个词的搜索结果到了没有（不用搜的、搜不出来的、已经对上页面的也算）：没到时不知道有没有同名的对象
+  const settled = byPage !== null || q.trim() === "" || q.trim().length > MAX_SEARCH_QUERY || clusterId === "" || (needleForSearch === q.trim() && !found.isPlaceholderData && !found.isPending);
   const go = (item: Item) => {
     onClose();
     if (item.ai && q.trim()) setAskDraft(q.trim()); // 带上输入的那句，调查页接着用
@@ -105,7 +111,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <div className="palette" role="dialog" aria-modal="true" aria-label={t.ui.shell.searchOrAsk}>
+      <div ref={box} tabIndex={-1} className="palette" role="dialog" aria-modal="true" aria-label={t.ui.shell.searchOrAsk}>
         <form
           className="ask"
           onSubmit={(e) => {
@@ -117,7 +123,6 @@ export function Palette({ onClose }: { onClose: () => void }) {
           <label className="ask-box">
             <Icon name="search" />
             <input
-              ref={input}
               type="text"
               value={q}
               placeholder={s.placeholder}

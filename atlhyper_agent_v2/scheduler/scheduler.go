@@ -8,12 +8,11 @@ import (
 	"time"
 
 	"k8s.io/apimachinery/pkg/util/wait"
-	"k8s.io/client-go/util/retry"
 
 	"AtlHyper/atlhyper_agent_v2/gateway"
 	"AtlHyper/atlhyper_agent_v2/service"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/agentproto"
 )
 
 var log = logger.Module("Scheduler")
@@ -57,6 +56,9 @@ type Config struct {
 	ProbeInterval time.Duration
 	// ProbeConfigInterval 外部探测：多久重读一次路由与 Master 上的配置
 	ProbeConfigInterval time.Duration
+
+	// PlatformCheckInterval 集群底层的检查：多久查一轮
+	PlatformCheckInterval time.Duration
 }
 
 // Scheduler 调度器
@@ -72,7 +74,8 @@ type Scheduler struct {
 	snapshotSvc service.SnapshotService
 	commandSvc  service.CommandService
 	masterGw    gateway.MasterGateway
-	probeSvc    service.ProbeService // 可选，nil = 不探测
+	probeSvc    service.ProbeService         // 可选，nil = 不探测
+	platformSvc service.PlatformCheckService // 可选，nil = 不查集群底层
 
 	// 生命周期控制
 	ctx    context.Context
@@ -89,12 +92,12 @@ type Scheduler struct {
 	lastLoopDone atomic.Int64
 	lastPushOK   atomic.Int64
 
+	// outbox 当场没报成的写指令结果，留着按退避重报
+	outbox resultOutbox
+
 	// reportBackoff 指令结果回报的重试节奏（零值用 defaultReportBackoff）
 	reportBackoff wait.Backoff
 }
-
-// defaultReportBackoff 回报重试：最多 4 次，间隔 0.5s → 1s → 2s
-var defaultReportBackoff = wait.Backoff{Duration: 500 * time.Millisecond, Factor: 2, Jitter: 0.1, Steps: 4}
 
 // New 创建调度器
 //
@@ -120,21 +123,29 @@ func New(
 // SetProbeService 接上外部探测（须在 Start 之前调用）
 func (s *Scheduler) SetProbeService(svc service.ProbeService) { s.probeSvc = svc }
 
+// SetPlatformCheckService 接上集群底层的检查（须在 Start 之前调用）
+func (s *Scheduler) SetPlatformCheckService(svc service.PlatformCheckService) { s.platformSvc = svc }
+
 // Start 启动调度器
 func (s *Scheduler) Start(ctx context.Context) error {
 	s.ctx, s.cancel = context.WithCancel(ctx)
 	s.startedAt.Store(time.Now().UnixNano())
 
-	// 启动后台任务: 快照 + OTel 刷新 + ops轮询 + ai轮询 + 心跳
-	s.wg.Add(5)
-	go s.runSnapshotLoop()     // K8s 快照采集与推送（附上最近一次的 OTel 概览）
-	go s.runOTelLoop()         // OTel 概览刷新（ClickHouse 查询，慢也不拖住快照）
-	go s.runCommandLoop("ops") // 系统操作指令轮询
-	go s.runCommandLoop("ai")  // AI 查询指令轮询
-	go s.runHeartbeatLoop()    // 心跳
+	// 启动后台任务: 快照 + OTel 刷新 + ops轮询 + ai轮询 + 心跳 + 没报成的结果重报
+	s.wg.Add(6)
+	go s.runOutboxLoop()
+	go s.runSnapshotLoop()                   // K8s 快照采集与推送（附上最近一次的 OTel 概览）
+	go s.runOTelLoop()                       // OTel 概览刷新（ClickHouse 查询，慢也不拖住快照）
+	go s.runCommandLoop(agentproto.TopicOps) // 系统操作指令轮询（只读指令的通道由它开）
+	go s.runCommandLoop(agentproto.TopicAI)  // AI 查询指令轮询
+	go s.runHeartbeatLoop()                  // 心跳
 	if s.probeSvc != nil {
 		s.wg.Add(1)
 		go s.runProbeLoop() // 外部探测
+	}
+	if s.platformSvc != nil {
+		s.wg.Add(1)
+		go s.runPlatformLoop() // 集群底层的检查
 	}
 
 	log.Info("调度器已启动")
@@ -147,6 +158,7 @@ func (s *Scheduler) Stop() error {
 		s.cancel() // 通知所有 goroutine 停止
 	}
 	s.wg.Wait() // 等待所有 goroutine 退出
+	s.flushOutbox()
 	if s.probeSvc != nil {
 		if err := s.probeSvc.Close(context.Background()); err != nil {
 			log.Warn("关闭外部探测的导出连接失败", "err", err)
@@ -154,87 +166,6 @@ func (s *Scheduler) Stop() error {
 	}
 	log.Info("调度器已停止")
 	return nil
-}
-
-// runProbeLoop 外部探测：每 ProbeConfigInterval 重读目标，每 ProbeInterval 打到时间的域名。
-// 一轮探测受调度器的取消约束，不另起 context
-// probeRefreshTimeout 刷新探测目标（读路由、向 Master 拉配置）一次的上限
-const probeRefreshTimeout = 30 * time.Second
-
-// refreshProbeTargets 刷新探测目标，受调度器取消与 probeRefreshTimeout 约束：卡住的请求不会让探测循环停在这里
-func (s *Scheduler) refreshProbeTargets() {
-	ctx, cancel := context.WithTimeout(s.ctx, probeRefreshTimeout)
-	defer cancel()
-	s.probeSvc.RefreshTargets(ctx)
-}
-
-func (s *Scheduler) runProbeLoop() {
-	defer s.wg.Done()
-
-	probeTicker := time.NewTicker(s.config.ProbeInterval)
-	defer probeTicker.Stop()
-	configTicker := time.NewTicker(s.config.ProbeConfigInterval)
-	defer configTicker.Stop()
-
-	s.refreshProbeTargets()
-	s.probeSvc.ProbeDue(s.ctx, time.Now())
-	for {
-		select {
-		case <-s.ctx.Done():
-			return
-		case <-configTicker.C:
-			s.refreshProbeTargets()
-		case now := <-probeTicker.C:
-			s.probeSvc.ProbeDue(s.ctx, now)
-		}
-	}
-}
-
-// =============================================================================
-// 快照采集循环
-// =============================================================================
-
-// runSnapshotLoop 快照采集循环
-//
-// 工作流程:
-//  1. 启动时立即采集一次
-//  2. 之后每隔 SnapshotInterval 采集一次
-//  3. 采集失败只记录日志，不中断循环
-func (s *Scheduler) runSnapshotLoop() {
-	defer s.wg.Done()
-
-	ticker := time.NewTicker(s.config.SnapshotInterval)
-	defer ticker.Stop()
-
-	// 立即执行一次
-	s.collectAndPushSnapshot()
-
-	for {
-		select {
-		case <-s.ctx.Done():
-			return
-		case <-ticker.C:
-			s.collectAndPushSnapshot()
-		}
-	}
-}
-
-// runOTelLoop OTel 概览刷新循环：与快照循环同节奏，ctx 随调度器取消
-func (s *Scheduler) runOTelLoop() {
-	defer s.wg.Done()
-
-	ticker := time.NewTicker(s.config.SnapshotInterval)
-	defer ticker.Stop()
-
-	s.snapshotSvc.RefreshOTel(s.ctx)
-	for {
-		select {
-		case <-s.ctx.Done():
-			return
-		case <-ticker.C:
-			s.snapshotSvc.RefreshOTel(s.ctx)
-		}
-	}
 }
 
 // maxLoopSilence 快照循环多久没完成一轮就判为不存活：三个间隔加上采集与推送的超时
@@ -260,227 +191,6 @@ func (s *Scheduler) LastPushOK() time.Time {
 	return time.Time{}
 }
 
-// collectAndPushSnapshot 采集并推送快照
-//
-// Collect 和 Push 使用独立 ctx，互不干扰：
-//   - Collect ctx 超时只影响采集本身
-//   - Push ctx 拥有全新的超时预算，即使 Collect 耗时较长也能正常发送
-func (s *Scheduler) collectAndPushSnapshot() {
-	defer func() { s.lastLoopDone.Store(time.Now().UnixNano()) }()
-
-	// 采集快照（独立超时）
-	collectCtx, cancelCollect := context.WithTimeout(s.ctx, s.config.SnapshotTimeout)
-	snapshot, err := s.snapshotSvc.Collect(collectCtx)
-	cancelCollect()
-	if err != nil {
-		log.Error("采集快照失败", "err", err)
-		return
-	}
-
-	// 推送到 Master（独立超时，不受 Collect 耗时影响）
-	pushCtx, cancelPush := context.WithTimeout(s.ctx, s.config.SnapshotPushTimeout)
-	defer cancelPush()
-	if err := s.masterGw.PushSnapshot(pushCtx, snapshot); err != nil {
-		if !gateway.IsProtocolRejection(err) { // 协议版本被拒由网关统一记、统一暂停
-			log.Error(masterFailureMessage("推送快照失败", err), "err", err)
-		}
-		return
-	}
-	s.lastPushOK.Store(time.Now().UnixNano())
-
-	// 检测资源数量变化
-	podCount := len(snapshot.Pods)
-	nodeCount := len(snapshot.Nodes)
-	deploymentCount := len(snapshot.Deployments)
-
-	if podCount != s.lastPodCount || nodeCount != s.lastNodeCount || deploymentCount != s.lastDeploymentCount {
-		// 资源数量变化，输出 INFO 日志
-		log.Info("快照已推送（资源变化）",
-			"pods", podCount,
-			"nodes", nodeCount,
-			"deployments", deploymentCount,
-		)
-		s.lastPodCount = podCount
-		s.lastNodeCount = nodeCount
-		s.lastDeploymentCount = deploymentCount
-	} else {
-		// 无变化，输出 DEBUG 日志
-		log.Debug("快照已推送",
-			"pods", podCount,
-			"nodes", nodeCount,
-			"deployments", deploymentCount,
-		)
-	}
-}
-
-// =============================================================================
-// 指令轮询循环
-// =============================================================================
-
-// runCommandLoop 指令轮询循环
-//
-// 每个 topic 独立运行一个循环，互不阻塞。
-// 工作流程:
-//  1. 长轮询获取 Master 指令 (超时 60s)
-//  2. 执行每个指令
-//  3. 上报执行结果
-//  4. 有指令时立即再 poll（排空队列），无指令时等待间隔
-func (s *Scheduler) runCommandLoop(topic string) {
-	defer s.wg.Done()
-
-	backoff := s.config.CommandPollInterval
-	maxBackoff := 30 * time.Second
-	var failCount int
-	var lastWarnTime time.Time
-
-	for {
-		select {
-		case <-s.ctx.Done():
-			return
-		default:
-			ok, pollErr := s.pollAndExecuteCommands(topic)
-			if ok {
-				backoff = s.config.CommandPollInterval
-				failCount = 0
-				continue // 有指令，立即再 poll（排空队列）
-			}
-
-			if pollErr != nil {
-				failCount++
-				// 首次失败 + 之后每 30s 打一次 WARN，避免刷屏。
-				// 身份被拒也只记录并继续重试、不退出：令牌在 Master 侧补签或登记后即可自行恢复。
-				// 协议版本被拒由网关统一记、统一暂停
-				if !gateway.IsProtocolRejection(pollErr) && (failCount == 1 || time.Since(lastWarnTime) >= 30*time.Second) {
-					log.Warn(masterFailureMessage("拉取指令失败，等待重试", pollErr),
-						"topic", topic, "consecutiveFails", failCount, "err", pollErr)
-					lastWarnTime = time.Now()
-				}
-				// 指数退避: 100ms → 200ms → 400ms → ... → 30s
-				backoff = min(backoff*2, maxBackoff)
-			} else {
-				backoff = s.config.CommandPollInterval
-				if failCount > 0 {
-					log.Info("指令轮询恢复", "topic", topic, "previousFails", failCount)
-					failCount = 0
-				}
-			}
-
-			select {
-			case <-s.ctx.Done():
-				return
-			case <-time.After(backoff):
-			}
-		}
-	}
-}
-
-// pollAndExecuteCommands 轮询并执行指令
-// 返回 (hasCommands, pollErr)；pollErr 非 nil 表示这一轮没能从 Master 拉到指令，由调用方限频记录并退避
-func (s *Scheduler) pollAndExecuteCommands(topic string) (bool, error) {
-	// 三个阶段各用各的时间预算：长轮询可能等到快超时才拿到指令，
-	// 执行与回报不能只剩它用剩下的那点时间。
-	pollCtx, cancelPoll := context.WithTimeout(s.ctx, s.config.CommandPollTimeout)
-	commands, err := s.masterGw.PollCommands(pollCtx, topic)
-	cancelPoll()
-	if err != nil {
-		return false, err
-	}
-
-	if len(commands) == 0 {
-		return false, nil
-	}
-
-	// 并发执行所有指令
-	var wg sync.WaitGroup
-	for i := range commands {
-		cmd := &commands[i]
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			start := time.Now()
-			execCtx, cancelExec := context.WithTimeout(s.ctx, durationOr(s.config.CommandExecTimeout, defaultCommandExecTimeout))
-			result := s.commandSvc.Execute(execCtx, cmd)
-			cancelExec()
-			elapsed := time.Since(start)
-
-			// 构建可读的 action 标识
-			action := cmd.Action
-			if sub, ok := cmd.Params["sub_action"].(string); ok && sub != "" {
-				action += "/" + sub
-			}
-
-			// 执行记录带上指令 ID、来源、下发者与目标：出了事能对上主控的指令历史与审计
-			record := []any{
-				"command", cmd.ID, "action", action, "source", cmd.Source, "createdBy", cmd.CreatedBy,
-				"elapsed", elapsed.Round(time.Millisecond),
-			}
-			if target := commandTarget(cmd); target != "" {
-				record = append(record, "target", target)
-			}
-			// 上报结果（独立预算：执行超时后也要能报回去；失败按退避重试）
-			if err := s.reportResult(result); err != nil {
-				log.Error(masterFailureMessage("指令结果回报失败", err), append(record, "err", err)...)
-			} else if !result.Success {
-				log.Warn("指令执行失败", append(record, "error", result.Error)...)
-			} else {
-				log.Info("指令完成", record...)
-			}
-		}()
-	}
-	wg.Wait()
-	return true, nil
-}
-
-// reportResult 回报指令结果：每次尝试有自己的超时，网络类失败按退避重试；
-// 身份或协议版本被拒不重试（重试也不会好）。Master 按指令 ID 落结果，重复回报是幂等的
-func (s *Scheduler) reportResult(result *command.Result) error {
-	backoff := s.reportBackoff
-	if backoff.Steps == 0 {
-		backoff = defaultReportBackoff
-	}
-	retriable := func(err error) bool {
-		return s.ctx.Err() == nil && !errors.Is(err, gateway.ErrMasterRejectedIdentity) && !gateway.IsProtocolRejection(err)
-	}
-	return retry.OnError(backoff, retriable, func() error {
-		reportCtx, cancel := context.WithTimeout(s.ctx, durationOr(s.config.CommandReportTimeout, defaultCommandReportTimeout))
-		defer cancel()
-		return s.masterGw.ReportResult(reportCtx, result)
-	})
-}
-
-// =============================================================================
-// 心跳循环
-// =============================================================================
-
-// runHeartbeatLoop 心跳循环
-//
-// 定时向 Master 发送心跳，让 Master 知道 Agent 存活
-func (s *Scheduler) runHeartbeatLoop() {
-	defer s.wg.Done()
-
-	ticker := time.NewTicker(s.config.HeartbeatInterval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-s.ctx.Done():
-			return
-		case <-ticker.C:
-			ctx, cancel := context.WithTimeout(s.ctx, s.config.HeartbeatTimeout)
-			if err := s.masterGw.Heartbeat(ctx); err != nil && !gateway.IsProtocolRejection(err) {
-				log.Warn(masterFailureMessage("心跳发送失败", err), "err", err)
-			}
-			cancel()
-		}
-	}
-}
-
-// 指令执行 / 回报超时的兜底值（配置未给出时使用）
-const (
-	defaultCommandExecTimeout   = 60 * time.Second
-	defaultCommandReportTimeout = 10 * time.Second
-)
-
 func durationOr(configured, fallback time.Duration) time.Duration {
 	if configured > 0 {
 		return configured
@@ -497,19 +207,4 @@ func masterFailureMessage(action string, err error) string {
 		return action + "：Master 拒绝了本 Agent 的身份（认证问题，不是网络故障）"
 	}
 	return action
-}
-
-// commandTarget 指令目标的可读写法（Kind 命名空间/名称）；查询类指令没有目标，返回空
-func commandTarget(cmd *command.Command) string {
-	if cmd.Name == "" {
-		return ""
-	}
-	target := cmd.Name
-	if cmd.Namespace != "" {
-		target = cmd.Namespace + "/" + target
-	}
-	if cmd.Kind != "" {
-		target = cmd.Kind + " " + target
-	}
-	return target
 }

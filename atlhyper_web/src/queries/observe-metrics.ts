@@ -33,7 +33,7 @@ export function nodeMetricsHistoryQuery(clusterId: string, nodeName: string, hou
     queryKey: metricsKeys.nodeHistory(clusterId, nodeName, hours),
     queryFn: async ({ signal }) => {
       const r = await getNodeMetricsHistory(clusterId, nodeName, hours, signal);
-      return { series: r.data, diskIOUnavailable: r.diskIOUnavailable ?? null };
+      return { series: r.data, diskIOUnavailable: r.diskIOUnavailable ?? null, nicDrops: r.nicDrops };
     },
     refetchInterval: REFRESH.minute,
     staleTime: REFRESH.minute,

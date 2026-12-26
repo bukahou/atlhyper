@@ -128,7 +128,7 @@ func TestCapture_ApproveCaptures(t *testing.T) {
 	if kinds := timelineTypes(timeline); len(kinds) != 2 || kinds[0] != aiops.TimelinePlanApproved || kinds[1] != aiops.TimelinePlanSucceeded {
 		t.Errorf("时间线：%v", kinds)
 	}
-	if got := h.activity.kinds(); len(got) != 1 || got[0] != "plan_succeeded/profile_captured" || h.activity.list[0].Plan.Change != model.ChangeCaptureProfile || h.activity.list[0].Plan.Title == "" {
+	if got := h.activity.kinds(); len(got) != 1 || got[0] != "plan_succeeded/profile_captured" || h.activity.list[0].Plan.Change != model.ChangeCaptureProfile || h.activity.list[0].Plan.Title != "" {
 		t.Errorf("通知：%v %+v", got, h.activity.list)
 	}
 	// 过了保留期（剖析删了）：结果标过期
@@ -216,7 +216,7 @@ func TestCapture_AdoptAfterRestart(t *testing.T) {
 	if _, err := h.svc.repo.Transition(ctx, row, model.PlanProposed, database.ActionPlanStep{At: h.clock, Status: model.PlanExecuting, Actor: "alice", CommandID: "cmd-old"}); err != nil {
 		t.Fatal(err)
 	}
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	h.svc.wg.Wait()
 	got, _ := h.svc.Get(ctx, p.ID)
 	if got.Status != model.PlanSucceeded || len(profiles.captured) != 1 {
@@ -239,7 +239,7 @@ func TestCapture_NotFromInvestigation(t *testing.T) {
 	if err := h.svc.ProposeFromReport(context.Background(), "c1", "inc-1", 7, []model.InvestigationProposal{{Title: "抓一下", Change: &c}}); err != nil {
 		t.Fatal(err)
 	}
-	if list, _ := h.svc.List(context.Background(), "c1", "inc-1"); len(list) != 0 {
+	if list, _ := plansIn(h.svc, context.Background(), "c1", "inc-1"); len(list) != 0 {
 		t.Errorf("调查提的抓剖析不建：%+v", list)
 	}
 }

@@ -124,9 +124,13 @@ func migrateDownTo(t *testing.T, db *sql.DB, version int64) {
 
 // 存的每一版都停在那一版、文件完好；挑几版与「空库一次直接迁到那一版」的逐项比：表结构、每张表的每一行、库的设置都一样
 func TestSchemaImage_SameAsDirectMigration(t *testing.T) {
+	if withoutRace.Rerun(t, "TestSchemaImage_SameAsDirectMigration") {
+		return
+	}
 	t.Parallel()
-	latest := latestVersion(t)
-	for v := int64(1); v <= latest; v++ {
+	versions := schemaVersions(t)
+	latest, previous := versions[len(versions)-1], versions[len(versions)-2]
+	for _, v := range versions {
 		db := openTestDBAt(t, v)
 		if got := schemaVersion(t, db); got != v {
 			t.Errorf("第 %d 版那一份停在第 %d 版", v, got)
@@ -136,7 +140,7 @@ func TestSchemaImage_SameAsDirectMigration(t *testing.T) {
 		}
 		_ = db.Close()
 	}
-	for _, v := range []int64{1, latest / 2, latest - 1, latest} {
+	for _, v := range []int64{1, versions[len(versions)/2], previous, latest} {
 		t.Run(fmt.Sprintf("v%d", v), func(t *testing.T) {
 			t.Parallel()
 			direct := openTestDB(t)
@@ -151,7 +155,7 @@ func TestSchemaImage_SameAsDirectMigration(t *testing.T) {
 		})
 	}
 	// 阳性对照：差一版就比得出来
-	if slices.Equal(dumpDatabase(t, openTestDBAt(t, latest)), dumpDatabase(t, openTestDBAt(t, latest-1))) {
+	if slices.Equal(dumpDatabase(t, openTestDBAt(t, latest)), dumpDatabase(t, openTestDBAt(t, previous))) {
 		t.Error("差一版应比得出不同")
 	}
 }

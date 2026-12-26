@@ -141,14 +141,14 @@ func TestListServiceAccounts_ReadFailures(t *testing.T) {
 
 func TestGetServiceAccount(t *testing.T) {
 	q := newServiceAccountQueryForTest(
-		&fakeServiceAccountReader{accounts: []*database.User{serviceAccount(1, "haro"), serviceAccount(2, "other")}},
+		&fakeServiceAccountReader{accounts: []*database.User{serviceAccount(1, "chatbot"), serviceAccount(2, "other")}},
 		&fakeAPITokenReader{tokens: append(tokensFor(1, 2, 0), tokensFor(2, 1, 0)...)},
 	)
 	view, err := q.GetServiceAccount(context.Background(), 1)
 	if err != nil || view == nil {
 		t.Fatalf("GetServiceAccount = %v, %v", view, err)
 	}
-	if view.Name != "haro" || len(view.Tokens) != 2 || !view.CanIssueToken {
+	if view.Name != "chatbot" || len(view.Tokens) != 2 || !view.CanIssueToken {
 		t.Errorf("view = %+v", view)
 	}
 	if missing, err := q.GetServiceAccount(context.Background(), 999); err != nil || missing != nil {

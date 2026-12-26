@@ -31,7 +31,7 @@ func (q *AIOpsQuery) GetIncidentsOverviewExcluding(ctx context.Context, clusterI
 	// 计划内的中断都不算（转成正常故障的才算），另给一个起数
 	today := time.Date(now.In(loc).Year(), now.In(loc).Month(), now.In(loc).Day(), 0, 0, 0, 0, loc)
 	weekStart := today.AddDate(0, 0, -6)
-	thisWeek, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart, Grouped: true, Expected: aiops.ExpectedExclude, ExcludeSubjectNamespaces: exclude})
+	thisWeek, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart, Grouped: true, Expected: aiops.ExpectedExclude, ExcludeSubjectNamespaces: exclude, Described: true})
 	if err != nil {
 		return nil, err
 	}
@@ -56,6 +56,14 @@ func (q *AIOpsQuery) GetIncidentsOverviewExcluding(ctx context.Context, clusterI
 	stats := q.aiopsEngine.GetIncidentStats(ctx, clusterID, now.AddDate(0, 0, -30))
 	out := incidentsOverview(thisWeek, prevWeek, active, ended, stats, weekStart, loc)
 	out.ExpectedLast7d = planned
+	causes, err := q.concludedCauses(ctx, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	withWeekSummary(out, thisWeek, causes)
+	if out.WatchedSince, err = watchedWithin(ctx, q.watch, clusterID, weekStart); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -128,8 +136,8 @@ func incidentsOverview(thisWeek, prevWeek, active, ended []*aiops.Incident, stat
 			if i == 3 {
 				break
 			}
-			_, _, name := aiops.SplitEntityKey(rc.EntityKey)
-			out.Recurring = append(out.Recurring, model.SubjectCount{EntityKey: rc.EntityKey, Name: name, Count: rc.Count})
+			ns, typ, name := aiops.SplitEntityKey(rc.EntityKey)
+			out.Recurring = append(out.Recurring, model.SubjectCount{EntityKey: rc.EntityKey, Type: typ, Namespace: ns, Name: name, Count: rc.Count})
 		}
 	}
 	return out
@@ -186,6 +194,9 @@ func meanRecovery(list []*aiops.Incident) (span, active *float64, basis model.Re
 		switch {
 		case r.Lost:
 			basis.Lost++
+			continue
+		case r.NewUsual:
+			basis.NewUsual++
 			continue
 		case !r.Recovered:
 			basis.Ongoing++

@@ -7,6 +7,11 @@
 ##   - 被 release.yml 调用          （push dev / main 出镜像之前先过这里，测试不过就不出镜像）
 ##   ⚠️ dev 不在 push 触发里：push dev 时由 release.yml 调用本文件，避免同一次提交跑两遍
 ##
+## 跑多少（FULL）：
+##   - 快的（push 到开发分支与 dev）：编译、vet、Go 测试、类型与 lint、前端单测与构建、接口对账
+##   - 全套（PR 到 main、push main、手动触发）：另加竞态检测（Go 测试带 -race）与浏览器测试，两样最慢，各拆成几份同时跑
+##   - 手动触发时给 seeds：只放这几段随机生成的故障情形，把分数写进日志（两个分支各触发一次就能对照）
+##
 ## ⛔ 刻意【不】构建镜像：多架构镜像构建慢且占额度，
 ##    feature 分支上每 commit 一次就烧一次是浪费。镜像只在 release.yml 出。
 ## ============================================================
@@ -25,16 +30,39 @@ on:
   pull_request:
     branches: [main]
   workflow_call:
+    inputs:
+      full:
+        description: 跑全套（竞态检测与浏览器测试），还是只跑快的
+        type: boolean
+        default: true
+      seeds:
+        type: string
+        default: ""
   workflow_dispatch:
+    inputs:
+      full:
+        description: 跑全套（竞态检测与浏览器测试），还是只跑快的
+        type: boolean
+        default: true
+      seeds:
+        description: '只放随机故障情形的这几段种子，如 ["1-100","101-200"]；空 = 照常跑测试'
+        type: string
+        default: ""
+
+env:
+  # PR 总是全套；被调用与手动触发时看给的 full；直接 push 到开发分支时没有这个输入，只跑快的。
+  # 整个 job 只在全套里跑的（race、browser）写不了 env，照抄这一句
+  FULL: ${{ github.event_name == 'pull_request' || inputs.full == true }}
 
 concurrency:
   # 被 release.yml 调用时 github.workflow 是调用方的名字，与单独触发的门禁分成两组，互不取消
-  group: test-${{ github.workflow }}-${{ github.ref }}
+  group: test-${{ github.workflow }}-${{ github.ref }}-${{ inputs.seeds }}
   cancel-in-progress: true # 门禁可以取消：只关心最后一次的结果
 
 jobs:
   go:
     name: go build, vet & test
+    if: ${{ !inputs.seeds }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -57,14 +85,64 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-      # -race 需要 cgo，ubuntu-latest 自带 gcc；-count=1 不用缓存结果，每次真跑。
-      # -timeout 20m：go test 默认每个包 10 分钟；带竞态检测时用 SQLite 的几个包（database/sqlite、actions、database/repo）
-      # 单包已接近 10 分钟，到点会被当成失败
+      # -count=1 不用缓存结果，每次真跑
       - name: Test
-        run: go test -race -count=1 -timeout 20m ./...
+        if: env.FULL != 'true'
+        run: go test -count=1 -timeout 10m ./...
+
+  # 带竞态检测的 Go 测试，按包分几份同时跑（怎么分见 tools/releaseplan/race_packages.sh）。
+  # -race 需要 cgo，ubuntu-latest 自带 gcc。
+  # -timeout 20m：go test 默认每个包 10 分钟，用 SQLite 的几个包带竞态检测时接近这个数，到点会被当成失败
+  race:
+    name: go test -race (${{ matrix.group }})
+    if: ${{ !inputs.seeds && (github.event_name == 'pull_request' || inputs.full == true) }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # 一份失败时别的照样跑完，一次看全
+      matrix:
+        group: [master, storage, aiops, rest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Test (race)
+        run: go test -race -count=1 -timeout 20m $(bash tools/releaseplan/race_packages.sh ${{ matrix.group }})
+
+  # 随机生成的故障情形：每段种子一份，分数在日志里
+  seeds:
+    name: random faults (${{ matrix.range }})
+    if: ${{ inputs.seeds }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        range: ${{ fromJSON(inputs.seeds || '["-"]') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Play
+        env:
+          RANGE: ${{ matrix.range }}
+        run: |
+          set -o pipefail
+          go test ./atlhyper_master_v2 -count=1 -timeout 30m -run 'TestRandomScenarios$' -seeds "${RANGE}" -show -v 2>&1 | grep -avE '^(time=|=== )'
 
   web:
     name: next build
+    if: ${{ !inputs.seeds }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -76,7 +154,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20 # 与 deploy/docker/Dockerfile.web 的 NODE_VERSION 对齐
+          node-version: 24 # 与 deploy/docker/Dockerfile.web 的 NODE_VERSION 相同（scripts/node-version.test.ts 核对）
           cache: npm
           cache-dependency-path: atlhyper_web/package-lock.json
 
@@ -114,3 +192,51 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # 浏览器测试：打开构建好的页面，连测试自带的假后端，不连任何环境（说明见 atlhyper_web/playwright.config.ts）。
+  browser:
+    name: browser tests (${{ matrix.shard }}/3)
+    if: ${{ !inputs.seeds && (github.event_name == 'pull_request' || inputs.full == true) }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: atlhyper_web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: atlhyper_web/package-lock.json
+
+      - name: Install
+        run: npm ci --legacy-peer-deps
+
+      - name: Build
+        run: npm run build
+
+      # 只下载无界面的 Chromium；它要的系统库 runner 自带，⛔ 不加 --with-deps（会另装系统包）
+      - name: Install headless browser
+        run: npm run test:e2e:browser
+
+      - name: Browser tests
+        run: npx playwright test --shard=${{ matrix.shard }}/3
+
+      # 失败时的截图、录像与结果页，在这次运行的页面上下载
+      - name: Upload browser test results
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-test-results-${{ matrix.shard }}
+          path: |
+            atlhyper_web/e2e-results
+            atlhyper_web/e2e-report
+          if-no-files-found: ignore
+          retention-days: 7

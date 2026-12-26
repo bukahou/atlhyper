@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"sync"
 	"testing"
@@ -15,7 +16,7 @@ import (
 	"AtlHyper/model_v3/command"
 )
 
-// historyTable 按 List 的筛选（状态、创建时间早于、分页，新的在前）与 Update 工作的指令历史
+// historyTable 按 List 的筛选（状态、创建时间早于、分页，新的在前）与 UpdateFrom 工作的指令历史
 type historyTable struct {
 	mockCommandRepo
 	mu   sync.Mutex
@@ -59,12 +60,15 @@ func (h *historyTable) Create(_ context.Context, cmd *database.CommandHistory) e
 	return nil
 }
 
-func (h *historyTable) Update(_ context.Context, cmd *database.CommandHistory) error {
+func (h *historyTable) UpdateFrom(_ context.Context, cmd *database.CommandHistory, from ...string) (bool, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if r, ok := h.rows[cmd.CommandID]; !ok || !slices.Contains(from, r.Status) {
+		return false, nil
+	}
 	cp := *cmd
 	h.rows[cmd.CommandID] = &cp
-	return nil
+	return true, nil
 }
 
 func (h *historyTable) GetByCommandID(_ context.Context, id string) (*database.CommandHistory, error) {
@@ -87,28 +91,33 @@ func row(id, status string, created time.Time) *database.CommandHistory {
 	return &database.CommandHistory{CommandID: id, ClusterID: "c1", Action: command.ActionRestart, Status: status, CreatedAt: created}
 }
 
-// 主控重启：新建的服务、历史里留着等待中的指令、内存队列是空的 → 记为结果未知，不再显示等待执行
+// 主控重启：新建的服务、历史里留着没结束的指令、内存队列是空的 → 已被取走的记结果未知；
+// 还停在等待中的写指令没被取走过（取走必先记执行中）→ 记超时、确定没执行；等待中的只读指令分不清，记结果未知
 func TestMarkLostResults_AfterRestart(t *testing.T) {
 	now := time.Now()
 	table := newHistoryTable(row("old", command.StatusPending, now.Add(-10*time.Minute)),
 		row("just-before-restart", command.StatusPending, now.Add(-5*time.Second)),
 		row("running", command.StatusRunning, now.Add(-time.Hour)))
+	read := row("read", command.StatusPending, now.Add(-time.Hour))
+	read.Action = command.ActionGetLogs
+	table.rows["read"] = read
 	svc := NewCommandService(memory.NewMemoryBus(), table, presenceStub{})
 
 	n, err := svc.MarkLostResults(context.Background(), now)
-	if err != nil || n != 3 {
-		t.Fatalf("应记 3 条：n=%d err=%v", n, err)
+	if err != nil || n != 4 {
+		t.Fatalf("应记 4 条：n=%d err=%v", n, err)
 	}
-	for _, id := range []string{"old", "just-before-restart", "running"} {
+	for id, want := range map[string]string{"old": command.StatusTimeout, "just-before-restart": command.StatusTimeout,
+		"running": command.StatusUnknown, "read": command.StatusUnknown} {
 		got, _ := table.GetByCommandID(context.Background(), id)
-		if got.Status != command.StatusUnknown || got.ErrorMessage == "" {
-			t.Errorf("%s：status=%q msg=%q，期望 unknown 并写明原因", id, got.Status, got.ErrorMessage)
+		if got.Status != want || got.ErrorMessage == "" {
+			t.Errorf("%s：status=%q msg=%q，期望 %s 并写明原因", id, got.Status, got.ErrorMessage, want)
 		}
 	}
 }
 
 // 本进程里：内存队列还在跟踪的（排队中、执行中、结果还在重试写入）不动；刚建的（写历史到入队之间）不动；
-// 没在跟踪、建了超过 ResultUnknownAfter 的才记结果未知
+// 没在跟踪、建了超过 ResultUnknownAfter 的才记结论
 func TestMarkLostResults_SkipsTrackedAndFresh(t *testing.T) {
 	boot := time.Now().Add(-time.Hour)
 	now := time.Now()
@@ -125,7 +134,7 @@ func TestMarkLostResults_SkipsTrackedAndFresh(t *testing.T) {
 	if n, err := svc.MarkLostResults(context.Background(), now); err != nil || n != 1 {
 		t.Fatalf("只应记 lost 一条：n=%d err=%v", n, err)
 	}
-	if table.status("tracked") != command.StatusPending || table.status("fresh") != command.StatusPending || table.status("lost") != command.StatusUnknown {
+	if table.status("tracked") != command.StatusPending || table.status("fresh") != command.StatusPending || table.status("lost") != command.StatusTimeout {
 		t.Errorf("tracked=%s fresh=%s lost=%s", table.status("tracked"), table.status("fresh"), table.status("lost"))
 	}
 }
@@ -183,13 +192,13 @@ func TestMarkLostResults_Pages(t *testing.T) {
 	}
 }
 
-// 用 SQLite 的指令历史跑一遍：重启前留下的等待中记为结果未知，之后到的结果照常补上不受影响的行
+// 用 SQLite 的指令历史跑一遍：重启前已被取走的记为结果未知，已有结论的不动
 func TestMarkLostResults_SQLite(t *testing.T) {
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	ctx := context.Background()
 	now := time.Now()
-	for _, r := range []*database.CommandHistory{row("before-restart", command.StatusPending, now.Add(-3*time.Minute)), row("done", command.StatusSuccess, now.Add(-3*time.Minute))} {
+	for _, r := range []*database.CommandHistory{row("before-restart", command.StatusRunning, now.Add(-3*time.Minute)), row("done", command.StatusSuccess, now.Add(-3*time.Minute))} {
 		if err := db.Command.Create(ctx, r); err != nil {
 			t.Fatal(err)
 		}

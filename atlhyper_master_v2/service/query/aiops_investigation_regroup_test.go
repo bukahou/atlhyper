@@ -13,10 +13,15 @@ import (
 type groupEngine struct {
 	aiops.Engine
 	detail *aiops.IncidentDetail
+	err    error
 }
 
-func (g groupEngine) GetIncidentDetail(context.Context, string) *aiops.IncidentDetail {
-	return g.detail
+func (g groupEngine) GetIncidentDetail(context.Context, string) (*aiops.IncidentDetail, error) {
+	return g.detail, g.err
+}
+
+func (g groupEngine) IncidentRecordedRecovery(context.Context, string) *aiops.RecordedRecovery {
+	return nil
 }
 
 // 代表的结论之后又有组员加入（没有自动重查、或重查没做成）：调查结果写之后加入了几起，页面标「可能过时」；

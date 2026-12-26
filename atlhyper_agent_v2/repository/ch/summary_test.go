@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"AtlHyper/atlhyper_agent_v2/sdk"
+
 	_ "modernc.org/sqlite"
 )
 
@@ -13,10 +15,10 @@ import (
 // 正好用来检查「查询失败」有没有被当成「结果是 0」吞掉
 type sqliteClient struct{ db *sql.DB }
 
-func (c sqliteClient) Query(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
+func (c sqliteClient) Query(ctx context.Context, q string, args ...any) (sdk.Rows, error) {
 	return c.db.QueryContext(ctx, q, args...)
 }
-func (c sqliteClient) QueryRow(ctx context.Context, q string, args ...any) *sql.Row {
+func (c sqliteClient) QueryRow(ctx context.Context, q string, args ...any) sdk.Row {
 	return c.db.QueryRowContext(ctx, q, args...)
 }
 func (c sqliteClient) Ping(ctx context.Context) error { return c.db.PingContext(ctx) }

@@ -48,7 +48,7 @@ type CapacityOverRequested struct {
 // CapacityUnderRequested 申请不够或顶着上限的工作负载
 type CapacityUnderRequested struct {
 	Count int                      `json:"count"`
-	Items []CapacityListedWorkload `json:"items"`
+	Items []CapacityListedWorkload `json:"items"` // 最要紧的两个，全部在 rightsizing 表里
 }
 
 // CapacityListedWorkload 列给人看的工作负载：Label 是显示的名字（命名空间/名字；同一命名空间里有同名的不同类型时为 命名空间/类型/名字），一份列表里互不相同
@@ -118,8 +118,10 @@ type RightsizingItem struct {
 	// Planable 能不能直接生成方案（对象类型在方案能改的类型里，见 PlanTargetKinds）
 	Planable bool `json:"planable"`
 	// PlanOpen 这一项已有从容量页生成、还没结束的方案（看不到方案的人一律 false）
-	PlanOpen  bool    `json:"planOpen"`
-	DataHours float64 `json:"dataHours"` // 实际用量从最早到最晚的读数跨了多少小时
+	PlanOpen bool `json:"planOpen"`
+	// OpenPlanID 那一份方案的编号；没有、或看不到方案的人为空串
+	OpenPlanID string  `json:"openPlanId"`
+	DataHours  float64 `json:"dataHours"` // 实际用量从最早到最晚的读数跨了多少小时
 	// LowerHeld 某项资源申请多了、但证明不了实际用量首末之间一直有读数，没给调低申请的建议（只给估算）；没有这种情况为 null。
 	// 原因与数见 RightsizingHeld；按整点小时算，CPU 与内存各算各的
 	LowerHeld *RightsizingHeld `json:"lowerHeld"`

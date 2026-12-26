@@ -38,7 +38,7 @@ func TestPostmortem_QuickSelfRecoveryNotDrafted(t *testing.T) {
 		if level == 0 {
 			continue
 		}
-		if _, err := s.Draft(context.Background(), "inc-1", toolbase.Actor{}); err != nil {
+		if _, err := s.Draft(context.Background(), "inc-1", toolbase.Actor{}, false); err != nil {
 			t.Fatalf("人点起草照常：%v", err)
 		}
 		s.wg.Wait()

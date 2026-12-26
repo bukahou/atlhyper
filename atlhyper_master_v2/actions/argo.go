@@ -2,6 +2,7 @@ package actions
 
 import (
 	"fmt"
+	"net/url"
 	"sort"
 	"strconv"
 
@@ -43,7 +44,7 @@ func argoOf(snap *cluster.ClusterSnapshot, c model.PlanChange) *model.PlanArgo {
 		}
 		return out
 	}
-	out.AutoSync, out.SelfHeal, out.RepoURL, out.Path = app.AutoSync, app.SelfHeal, app.RepoURL, app.Path
+	out.AutoSync, out.SelfHeal, out.RepoURL, out.Path = app.AutoSync, app.SelfHeal, withoutCredentials(app.RepoURL), app.Path
 	for _, e := range edits {
 		ignored := app.Ignores("apps", w.kind, w.namespace, w.name, e.pointer)
 		switch {
@@ -56,6 +57,16 @@ func argoOf(snap *cluster.ClusterSnapshot, c model.PlanChange) *model.PlanArgo {
 	}
 	out.Reverted = !out.Blocked && len(out.GitEdits) > 0
 	return out
+}
+
+// withoutCredentials 去掉 http(s) 仓库地址里的用户名与令牌：这个地址会显示在页面上、写进通知。别的写法（ssh）原样返回
+func withoutCredentials(repo string) string {
+	u, err := url.Parse(repo)
+	if err != nil || u.User == nil || (u.Scheme != "https" && u.Scheme != "http") {
+		return repo
+	}
+	u.User = nil
+	return u.String()
 }
 
 // gitEdit git 里要改的一个字段，带它在对象里的 JSON Pointer（与 Argo 的忽略规则比对用）

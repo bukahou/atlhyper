@@ -6,15 +6,17 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
-// 计划内的中断：事先就知道会断的（策略只能停旧起新的发布、人设好的维护时段）。照样记成事件，但不通知、不自动调查、不算进统计；
+// 计划内的中断：事先就知道会断的（策略只能停旧起新的发布、人设好的维护时段、先封锁再下线的节点）。照样记成事件，但不通知、不自动调查、不算进统计；
 // 到点没恢复就转成正常故障。判断在 aiops/expected，引擎记着哪几起是计划内的
 
 // 计划内的中断从哪来
 const (
 	ExpectedKindRollout = "rollout" // 发布时注定的中断
 	ExpectedKindWindow  = "window"  // 维护时段
+	ExpectedKindCordon  = "cordon"  // 先封锁再下线的节点
 )
 
 // 事件列表按计划内的中断筛选（IncidentQueryOpts.Expected）
@@ -26,8 +28,8 @@ const (
 // ExpectedInterruption 一起计划内的中断
 type ExpectedInterruption struct {
 	Kind  string
-	Ref   string // 来源自己认的编号（发布：哪几个工作负载；维护时段：时段编号）；只有写它的来源读
-	Label string // 给人看的名字（发布：工作负载名；维护时段：时段名）
+	Ref   string // 来源自己认的编号（发布：哪几个工作负载；维护时段：时段编号；节点：节点名）；只有写它的来源读
+	Label string // 给人看的名字（发布：工作负载名；维护时段：时段名；节点：节点名）
 	// Until 到这一刻还没恢复就转成正常故障
 	Until time.Time
 }
@@ -85,6 +87,7 @@ const (
 	OverdueOtherSignal   = "other_signal"   // 同一个对象又出了别的问题（错误率、延迟、资源……）
 	OverdueCannotTell    = "cannot_tell"    // 到点了，读不到数据、认不出有没有恢复
 	OverdueWindowEnded   = "window_ended"   // 维护时段结束时还断着
+	OverdueNodeNotBack   = "node_not_back"  // 封锁着下线的节点满 15 分钟还没回来
 )
 
 // InterruptionReview 复查的结论
@@ -105,36 +108,39 @@ type ExpectedInterruptions interface {
 	NoteOtherSignal(incidentID string)
 	// ExpectedState 这一起现在是不是计划内的、确认恢复后能不能关
 	ExpectedState(incidentID string) (expected, closable bool)
+	// CouldNotTell 这一起转成正常故障时读不到数据，之后还没确认它好没好；数据回来还坏着的，开它的一方发一次 TransitionStillDown
+	CouldNotTell(incidentID string) bool
 }
 
-// overdueReasonText 为什么转成正常故障（给人与模型看；程序判断只用 Overdue*）
-var overdueReasonText = map[string]string{
-	OverdueRolloutFailed: "发布失败",
-	OverdueStillDown:     "发布已完成 2 分钟，还没恢复",
-	OverdueDeadline:      "超过发布的期限还没完成",
-	OverdueNotCovered:    "恢复之后又断了一次，这一次不在计划内",
-	OverdueOtherSignal:   "同一个对象又出了别的问题",
-	OverdueCannotTell:    "到点了，读不到数据，确认不了有没有恢复",
-	OverdueWindowEnded:   "维护时段结束时还没恢复",
-}
-
-// ExpectedCauseText 原来算哪一种计划内：正在发布 checkout / 维护时段「每周重启路由器」
+// ExpectedCauseText 原来算哪一种计划内：正在发布 checkout / 维护时段「每周重启路由器」 / 节点 node-3 先封锁再下线
 func ExpectedCauseText(kind, label string) string {
-	if kind == ExpectedKindWindow {
-		return "维护时段「" + label + "」"
-	}
-	return "正在发布 " + label
+	return expectedCause(wording.Of(wording.Default), kind, label)
 }
 
-// ExpectedOverdueText 转成正常故障的一句（通知正文、给模型的时间线）
+func expectedCause(c *wording.Copy, kind, label string) string {
+	cause, ok := c.Words.OverdueCause[kind]
+	if !ok {
+		cause = c.Words.OverdueCause[ExpectedKindRollout]
+	}
+	return wording.Fill(cause, "label", label)
+}
+
+// ExpectedOverdueText 转成正常故障的一句（给模型的时间线）
 func ExpectedOverdueText(d ExpectedOverdueDetail) string {
-	head := "计划内的中断到点没恢复，转成正常故障"
-	if d.Reason == OverdueOtherSignal || d.Reason == OverdueNotCovered {
-		head = "计划内的中断转成正常故障"
+	c := wording.Of(wording.Default)
+	return wording.Fill(c.Summary.OverdueWhy, "sentence", ExpectedOverdueWhyIn(c, d))
+}
+
+// ExpectedOverdueWhyIn 原来算哪一种计划内、为什么现在算故障：「维护时段「升级」结束了还没好」
+func ExpectedOverdueWhyIn(c *wording.Copy, d ExpectedOverdueDetail) string {
+	planned, known := c.Now.Planned[d.Kind]
+	if !known {
+		planned = c.Now.Planned[ExpectedKindRollout]
 	}
-	text := head + "（" + ExpectedCauseText(d.Kind, d.Label)
-	if why := overdueReasonText[d.Reason]; why != "" {
-		text += "；" + why
+	cause := wording.Fill(planned, "label", d.Label)
+	why, ok := c.Words.OverdueReasons[d.Reason]
+	if !ok {
+		return cause
 	}
-	return text + "）"
+	return wording.Fill(why, "cause", cause)
 }

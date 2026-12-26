@@ -7,10 +7,13 @@
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { coGroupLines, coGroupTitle } from "@/lib/incident/cogroup";
+import { memberName } from "@/lib/incident/list-row";
 import { Dot, Tag, UiLink } from "@/ui/primitives/basic";
-import { Card } from "@/ui/primitives/layout";
 import { SEVERITY_TONE } from "@/ui/incidents/format";
 import { paths } from "@/ui/paths";
+import { Fold } from "./Fold";
+
+export const COGROUP_ANCHOR = "incident-cogroup";
 
 export function IncidentCoGroupCard({ detail }: { detail: IncidentDetail }) {
   const { t } = useI18n();
@@ -19,7 +22,7 @@ export function IncidentCoGroupCard({ detail }: { detail: IncidentDetail }) {
   if (!g) return null;
   const lines = coGroupLines(g, c, t.ui.insight.span);
   return (
-    <Card title={coGroupTitle(g, c)} aside={<span>{lines.aside}</span>} className="c12">
+    <Fold id={COGROUP_ANCHOR} title={coGroupTitle(g, c)} aside={<span>{lines.aside}</span>}>
       <div className="card-bd">
         <p className="sm">
           {lines.head}
@@ -33,12 +36,12 @@ export function IncidentCoGroupCard({ detail }: { detail: IncidentDetail }) {
         {g.members.map((m) => (
           <UiLink key={m.incidentId} href={paths.incident(m.incidentId)} className="inc">
             <Dot tone={SEVERITY_TONE[m.severity] ?? ""} />
-            <b>{m.subjectName || m.subject}</b>
+            <b>{memberName(m, t.ui.what)}</b>
             <span className="mut2">{t.ui.incidents.state[m.state] ?? m.state}</span>
             {m.incidentId === g.id && <Tag>{c.repTag}</Tag>}
           </UiLink>
         ))}
       </div>
-    </Card>
+    </Fold>
   );
 }

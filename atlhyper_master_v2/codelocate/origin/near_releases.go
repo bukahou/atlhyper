@@ -3,6 +3,7 @@ package origin
 import (
 	"context"
 	"slices"
+	"sync"
 	"time"
 )
 
@@ -28,16 +29,26 @@ func NearReleases(ctx context.Context, cmp Comparer, repo string, revs []Revisio
 		if revs[i].FirstSeen.After(firstSeen) {
 			continue
 		}
-		r := Release{At: revs[i].FirstSeen, FromRevision: revs[i-1].Revision, ToRevision: revs[i].Revision, TouchedStackFiles: []string{}}
-		if c, err := cmp.CompareCommits(ctx, repo, r.FromRevision, r.ToRevision); err == nil {
-			r.Compared, r.Commits = true, len(c.Commits)
-			for _, f := range c.Files {
-				if slices.Contains(stackFiles, f.Path) && !slices.Contains(r.TouchedStackFiles, f.Path) {
-					r.TouchedStackFiles = append(r.TouchedStackFiles, f.Path)
-				}
-			}
-		}
-		out = append(out, r)
+		out = append(out, Release{At: revs[i].FirstSeen, FromRevision: revs[i-1].Revision, ToRevision: revs[i].Revision, TouchedStackFiles: []string{}})
 	}
+	var wg sync.WaitGroup
+	for i := range out { // 各次发布互不相干，一起比
+		wg.Go(func() { out[i].compare(ctx, cmp, repo, stackFiles) })
+	}
+	wg.Wait()
 	return out
+}
+
+// compare 这次发布带进来几个提交、动没动栈上的文件；比不了时照旧列出（Compared 为假）
+func (r *Release) compare(ctx context.Context, cmp Comparer, repo string, stackFiles []string) {
+	c, err := cmp.CompareCommits(ctx, repo, r.FromRevision, r.ToRevision)
+	if err != nil {
+		return
+	}
+	r.Compared, r.Commits = true, len(c.Commits)
+	for _, f := range c.Files {
+		if slices.Contains(stackFiles, f.Path) && !slices.Contains(r.TouchedStackFiles, f.Path) {
+			r.TouchedStackFiles = append(r.TouchedStackFiles, f.Path)
+		}
+	}
 }

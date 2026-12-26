@@ -82,6 +82,12 @@ func TestPlan_AdoptChecksPreviousCommand(t *testing.T) {
 		{"结果未知、宽限期内：先不重发", command.StatusUnknown, false, func() *cluster.ClusterSnapshot { return deploySnap(2, "512Mi") }, time.Minute, model.PlanExecuting, "", 0},
 		{"结果未知、过了宽限期：等人看", command.StatusUnknown, false, func() *cluster.ClusterSnapshot { return deploySnap(2, "512Mi") }, 11 * time.Minute, model.PlanFailed, model.PlanCodeResumeUnverified, 0},
 		{"历史里查不到、过了宽限期：等人看", "", false, func() *cluster.ClusterSnapshot { return deploySnap(2, "512Mi") }, 11 * time.Minute, model.PlanFailed, model.PlanCodeResumeUnverified, 0},
+		// 现值正好已是方案设的值（三个副本）：明确失败、没被取走的指令没改过东西，不当成它做成的；结果未知、查不到的仍按现值接着观察
+		{"已回报失败、现值正好相符：记失败", command.StatusFailed, false, scaledToThree, 0, model.PlanFailed, model.PlanCodeCommandFailed, 0},
+		{"没被取走、现值正好相符：记没送达、不重发", command.StatusTimeout, false, scaledToThree, 0, model.PlanFailed, model.PlanCodeNotDelivered, 0},
+		{"结果未知、现值相符：接着观察", command.StatusUnknown, false, scaledToThree, 0, model.PlanWatching, model.PlanCodeResumed, 0},
+		{"历史里查不到、现值相符：接着观察", "", false, scaledToThree, 0, model.PlanWatching, model.PlanCodeResumed, 0},
+		{"查历史出错、现值相符：接着观察", command.StatusFailed, true, scaledToThree, 0, model.PlanWatching, model.PlanCodeResumed, 0},
 		{"查历史出错、宽限期内：先不重发", command.StatusTimeout, true, func() *cluster.ClusterSnapshot { return deploySnap(2, "512Mi") }, time.Minute, model.PlanExecuting, "", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -93,7 +99,7 @@ func TestPlan_AdoptChecksPreviousCommand(t *testing.T) {
 			}
 			h.clock = h.clock.Add(tc.wait)
 			h.setSnap(takenAt(tc.snap(), h.clock, false))
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			h.svc.wg.Wait()
 			got := h.get(t, p.ID)
 			code := ""
@@ -129,7 +135,7 @@ func TestPlan_AdoptRestartByPreviousCommand(t *testing.T) {
 		h := newHarness(t)
 		p := h.propose(t, restartChange())
 		h.orphanExecuting(t, p.ID, tc.prev)
-		h.svc.tick()
+		tickAndSettle(h.svc)
 		h.svc.wg.Wait()
 		if got := h.get(t, p.ID); got.Status != tc.wantStat || lastCode(got) != tc.wantCode || h.issued() != 0 {
 			t.Errorf("%s：%s %q 下发 %d", tc.prev, got.Status, lastCode(got), h.issued())
@@ -157,7 +163,7 @@ func TestPlan_RestartAfterUnsavedResultDoesNotReissue(t *testing.T) {
 	t.Cleanup(next.Stop)
 	h.clock = h.clock.Add(30 * time.Second)
 	h.setSnap(takenAt(deploySnap(2, "512Mi"), h.clock, false))
-	next.tick()
+	tickAndSettle(next)
 	next.wg.Wait()
 	got, err := next.Get(context.Background(), p.ID)
 	if err != nil {
@@ -166,4 +172,13 @@ func TestPlan_RestartAfterUnsavedResultDoesNotReissue(t *testing.T) {
 	if got.Status != model.PlanWatching || lastCode(got) != model.PlanCodeResumed || h.issued() != 1 {
 		t.Errorf("只恢复观察、不重发：%s %q 下发 %d", got.Status, lastCode(got), h.issued())
 	}
+}
+
+// scaledToThree 对象已是三个副本（方案要设的值），HPA 一类采到了、没有 HPA
+func scaledToThree() *cluster.ClusterSnapshot {
+	s := deploySnap(2, "512Mi")
+	three := int32(3)
+	s.Deployments[0].Spec.Replicas = &three
+	s.HPAs = []cluster.HorizontalPodAutoscaler{}
+	return s
 }

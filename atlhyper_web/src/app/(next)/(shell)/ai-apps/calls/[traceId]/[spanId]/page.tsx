@@ -4,7 +4,6 @@
  * 一次大模型调用（/ai-apps/calls/{traceId}/{spanId}?service=）：每一步花了多久、选中的那一步、
  * 和平时比、token 用在哪一轮、提示词和回答（服务采集了才有）。要 traces.read。
  */
-import { isAxiosError } from "axios";
 import { useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -23,6 +22,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Pill, Tag } from "@/ui/primitives/basic";
 import { AiLine } from "@/ui/primitives/layout";
 import { paths } from "@/ui/paths";
+import { isNotFound } from "@/lib/view-error";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -56,7 +56,7 @@ export default function AICallPage() {
     return (
       <main className="content">
         <section className="card c12">
-          {isAxiosError(call.error) && call.error.response?.status === 404 ? (
+          {isNotFound(call.error) ? (
             <div className="empty">{c.notFound}</div>
           ) : (
             <QueryBlock query={call} requireCluster empty={c.notFound}>
@@ -108,6 +108,7 @@ export default function AICallPage() {
       {longest && (
         <AiLine className="c12">
           <b>{fill(c.line, { duration: text.duration(d.durationMs), waiting: text.duration(d.waitingModelMs), round: longest.round, longest: text.duration(longest.durationMs) })}</b>
+          {t.ui.join.sentence}
           {vs}
         </AiLine>
       )}

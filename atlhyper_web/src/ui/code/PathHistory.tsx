@@ -10,6 +10,7 @@ import { codeHistoryQuery } from "@/queries/code";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 const LIMIT = 20;
 
@@ -19,7 +20,7 @@ export function PathHistory({ clusterId, target, path }: { clusterId: string; ta
   const now = useNow(60_000);
   const q = useQuery(codeHistoryQuery(clusterId, target, path, LIMIT));
   if (q.isPending) return <div className="code-how">{x.loading}</div>;
-  if (q.isError || !q.data) return <div className="code-how">{x.failed}</div>;
+  if (q.isError || !q.data) return <div className="code-how"><LoadFailed query={q} line what={x.failed} /></div>;
   if (q.data.items.length === 0) return <div className="code-how">{x.empty}</div>;
   return (
     <ul className="code-commits code-how">

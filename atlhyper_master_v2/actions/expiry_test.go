@@ -48,13 +48,13 @@ func TestPlan_ExpiresWhenIncidentClosed(t *testing.T) {
 	watching := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
 	pending := h.propose(t, &model.PlanChange{Kind: model.ChangeRestart, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "db"}})
 
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if got, _ := h.svc.Get(ctx, pending.ID); got.Status != model.PlanProposed {
 		t.Fatalf("事件还在进行：仍待批准，实际 %s", got.Status)
 	}
 
 	h.incidents.close("inc-1")
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	got, err := h.svc.Get(ctx, pending.ID)
 	if err != nil || got.Status != model.PlanExpired || lastCode(got) != model.PlanCodeIncidentClosed {
 		t.Fatalf("事件关了：待批准的方案变已过期，实际 %+v %v", got, err)
@@ -101,7 +101,7 @@ func TestPlan_DetachedProposalExpiresAfterSevenDays(t *testing.T) {
 	}
 
 	h.clock = created.Add(7*24*time.Hour - time.Minute)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if got, _ := h.svc.Get(ctx, p.ID); got.Status != model.PlanProposed {
 		t.Fatalf("还没满 7 天：%s", got.Status)
 	}
@@ -132,7 +132,7 @@ func TestPlan_DetachedProposalExpiredByTick(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.clock = h.clock.Add(8 * 24 * time.Hour)
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if got, _ := h.svc.Get(ctx, p.ID); got.Status != model.PlanExpired || lastCode(got) != model.PlanCodeNotApprovedInTime {
 		t.Errorf("期满：%s %q", got.Status, lastCode(got))
 	}
@@ -150,7 +150,7 @@ func TestPlan_SupersedeEarlierProposals(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	list, _ := h.svc.List(ctx, "c1", "inc-1")
+	list, _ := plansIn(h.svc, ctx, "c1", "inc-1")
 	fresh := list[0]
 
 	if err := h.svc.SupersedeProposals(ctx, "c1", "inc-1", 8); err != nil {

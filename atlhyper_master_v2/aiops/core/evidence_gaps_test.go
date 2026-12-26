@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -84,7 +85,7 @@ func TestEvidenceGap_PodsNotCollectedNotGone(t *testing.T) {
 				}
 				m.round(t, snap)
 			}
-			row := m.incidentStore.GetIncident(context.Background(), id)
+			row, _ := m.incidentStore.GetIncident(context.Background(), id)
 			if row == nil {
 				t.Fatal("前置条件：事件应在库里")
 			}
@@ -119,7 +120,7 @@ func TestEvidenceGap_MissingOTelNotRecovery(t *testing.T) {
 				snap.OTel = nil
 				m.round(t, snap)
 			}
-			stored := m.incidentStore.GetIncident(context.Background(), id)
+			stored, _ := m.incidentStore.GetIncident(context.Background(), id)
 			if stored == nil {
 				t.Fatal("前置条件：事件应在库里")
 			}
@@ -128,7 +129,7 @@ func TestEvidenceGap_MissingOTelNotRecovery(t *testing.T) {
 				t.Error("缺 OTel 不能当成服务恢复或已删除")
 			}
 			// 事件详情（与 AI 读到的同一份）带上这一项证据不足：服务统计没采到、最后可信时间
-			detail := m.GetIncidentDetail(context.Background(), id)
+			detail, _ := m.GetIncidentDetail(context.Background(), id)
 			if detail == nil || len(detail.EvidenceGaps) == 0 || detail.EvidenceGaps[0].Source != aiops.SourceAPMServices ||
 				detail.EvidenceGaps[0].State != aiops.EvidenceNotCollected || detail.EvidenceGaps[0].LastSuccessAt == nil {
 				t.Errorf("事件详情应带服务统计没采到与最后可信时间：%+v", detail.EvidenceGaps)
@@ -137,7 +138,7 @@ func TestEvidenceGap_MissingOTelNotRecovery(t *testing.T) {
 	}
 }
 
-// 升级后风险回落，两个低风险样本之间 12 分钟没有任何评估（超过 10 分钟的保持期、短于 30 分钟的失联门槛）：
+// 升级后风险回落，两个低风险样本之间 12 分钟没有任何评估（超过 10 分钟的保持期、短于失联门槛）：
 // 第二个样本不直接完成恢复；从它起重新计保持期
 func TestEvidenceGap_LongSilenceRestartsHold(t *testing.T) {
 	e := newIncidentEngine(openIncidentRepo(t))
@@ -195,8 +196,8 @@ func TestEvidenceGap_ShortGapKeepsHold(t *testing.T) {
 	}
 }
 
-// 长缺口重新计时：中间 Pod 沿用 2 分钟（12 份），新证据回来后从那一轮重新计 2 分钟，不立即开立
-func TestEvidenceGap_LongGapRestartsHold(t *testing.T) {
+// 长缺口停表：中间 Pod 沿用 2 分钟（12 份），这 2 分钟不算进保持期，新证据回来后接着计，不立即开立
+func TestEvidenceGap_LongGapPausesHold(t *testing.T) {
 	const key = "shop/deployment/gateway"
 	m, base := podsRun(t, 21, func(i int, base time.Time, snap *cluster.ClusterSnapshot) {
 		if i >= 3 && i <= 14 {
@@ -206,10 +207,11 @@ func TestEvidenceGap_LongGapRestartsHold(t *testing.T) {
 	entry := m.sm.GetEntry(mergeCluster, key)
 	t.Logf("3m20s 时：开立 %v、计时起点 %s", m.createdSubjects(), time.Unix(entry.ConditionMetSince, 0).Sub(base.Truncate(time.Second)))
 	if len(m.createdSubjects()) != 0 {
-		t.Error("沿用 2 分钟超过容许的缺口，新证据回来后应重新计时（从 Pod 传到风险的服务也一样）")
+		t.Error("沿用的 2 分钟不该算进保持期（从 Pod 传到风险的服务也一样）")
 	}
-	if got := time.Unix(entry.ConditionMetSince, 0); got.Before(base.Add(150 * time.Second).Truncate(time.Second)) {
-		t.Errorf("计时起点 %v 应是新证据回来那一轮（2m30s）", got.Sub(base))
+	// 沿用之前看到了 20 秒，新证据在 2m30s 回来：起点往后挪到 2m10s
+	if got := time.Unix(entry.ConditionMetSince, 0).Sub(base); got < 128*time.Second || got > 132*time.Second {
+		t.Errorf("计时起点 %v 应是 2m10s 前后", got)
 	}
 }
 
@@ -307,16 +309,16 @@ func TestEvidenceGap_OTelNeverSeenIsNotAGap(t *testing.T) {
 	var seen otelPresence
 	snap := mergeSnap("")
 	snap.OTel = nil
-	if gaps := sourceGaps(snap, seen.observe("c1", snap, time.Now())); len(gaps) != 0 {
+	if gaps := sourceGaps(snap, seen.observe("c1", snap, time.Now()), telemetrygap.State{}); len(gaps) != 0 {
 		t.Fatalf("从没带过 OTel 不算断：%v", gaps)
 	}
 	withOTel := mergeSnap("")
 	seen.observe("c1", withOTel, time.Now())
-	gaps := sourceGaps(snap, seen.observe("c1", snap, time.Now()))
+	gaps := sourceGaps(snap, seen.observe("c1", snap, time.Now()), telemetrygap.State{})
 	if g, ok := gaps[aiops.SourceAPMServices]; !ok || g.State != aiops.EvidenceNotCollected || g.LastSuccessAt == nil {
 		t.Fatalf("带过之后没带应算没采到、带最后可信时间：%+v", gaps)
 	}
-	if gaps := sourceGaps(snap, seen.observe("c2", snap, time.Now())); len(gaps) != 0 {
+	if gaps := sourceGaps(snap, seen.observe("c2", snap, time.Now()), telemetrygap.State{}); len(gaps) != 0 {
 		t.Fatalf("各集群各记：%v", gaps)
 	}
 }
@@ -357,7 +359,11 @@ func TestEvidenceGap_AgentMarkedReusedServices(t *testing.T) {
 				t.Errorf("旧版 Agent 应与现在一样进入恢复观察：%v", kinds)
 			}
 			if marked {
-				gaps := m.GetIncidentDetail(context.Background(), id).EvidenceGaps
+				detail, err := m.GetIncidentDetail(context.Background(), id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				gaps := detail.EvidenceGaps
 				if len(gaps) == 0 || gaps[0].State != aiops.EvidenceReused || gaps[0].LastSuccessAt == nil {
 					t.Errorf("详情应带服务统计沿用与最后可信时间：%+v", gaps)
 				}

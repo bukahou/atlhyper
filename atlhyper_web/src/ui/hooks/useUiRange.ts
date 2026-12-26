@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from "react";
 import { crossesDays } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
+import { useRangeInUse } from "@/ui/shell/range-use";
 import { createLocalPreferenceStore } from "@/lib/local-preference-store";
 import type { TimeRangeParams } from "@/lib/time-range";
 
@@ -49,9 +50,16 @@ export function fixedRangeOf(from: string, to: string): Extract<UiRange, { kind:
   return { kind: "custom", from, to };
 }
 
-export function useUiRange(): [UiRange, (raw: string) => void] {
+/** 顶栏现在选的范围，只读值（外壳用）；页面里跟着它走的块用 useUiRange */
+export function useUiRangeValue(): [UiRange, (raw: string) => void] {
   const raw = useSyncExternalStore(uiRangeStore.subscribe, uiRangeStore.getSnapshot, uiRangeStore.getServerSnapshot);
   return [parseUiRange(raw), uiRangeStore.set];
+}
+
+/** 跟着顶栏的时间范围走的块用它：同时登记「这一页用得上」，顶栏才显示这一项。active 为假时不登记（这一页带着自己的一段时间） */
+export function useUiRange(active = true): [UiRange, (raw: string) => void] {
+  useRangeInUse(active);
+  return useUiRangeValue();
 }
 
 /** 顶栏的时间范围 → 查询参数（预设传描述，查询键稳定；自定义传起止） */
@@ -67,11 +75,14 @@ export function uiRangeWindow(range: UiRange, now: number): [number, number] {
   return [now - (PRESET_MS[range.preset] ?? 3600_000), now];
 }
 
-/** 时间窗的开始早于数据还留着的最早时间（后端给）：前面一截会是空的 */
-export function startsBeforeRetention(range: UiRange, earliestAt: string | null | undefined, now: number): boolean {
+/** 「最早的数据」是取数那一刻往前推的，页面过一会儿才再取：正好选到保留期那么长时，差这么一点不算超出 */
+const RETENTION_SLACK_MS = 10 * 60_000;
+
+/** 时间窗的开始早于最早的数据（后端给）：前面一截会是空的 */
+export function startsBeforeEarliest(range: UiRange, earliestAt: string | null | undefined, now: number): boolean {
   if (!earliestAt) return false;
   const earliest = Date.parse(earliestAt);
-  return !Number.isNaN(earliest) && uiRangeWindow(range, now)[0] < earliest;
+  return !Number.isNaN(earliest) && uiRangeWindow(range, now)[0] < earliest - RETENTION_SLACK_MS;
 }
 
 /** 顶栏的时间窗跨不跨天（列表的每行时间据此带不带日期） */
@@ -80,4 +91,12 @@ export function useRangeCrossesDays(): boolean {
   const now = useNow(60_000).getTime();
   const [from, to] = uiRangeWindow(range, now);
   return crossesDays(from, to);
+}
+
+/** 顶栏现在选的那一段时间，给画图的横轴用（TimeChart 的 span） */
+export function useUiRangeSpan(): { from: number; to: number } {
+  const [range] = useUiRangeValue();
+  const now = useNow(60_000).getTime();
+  const [from, to] = uiRangeWindow(range, now);
+  return { from, to };
 }

@@ -13,7 +13,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
-	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/slo"
@@ -28,10 +27,11 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 	if err != nil || snap == nil {
 		return nil, err
 	}
+	window := apmDataWindow(snap, win)
 	snap = withAPMWindow(snap, win)
 	if snap.OTel == nil || snap.OTel.APMTopology == nil {
 		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{},
-			IdleAfterSeconds: idleAfterSeconds, EntryWindowSeconds: entryWindowSeconds}, nil
+			IdleAfterSeconds: idleAfterSeconds, EntryWindowSeconds: entryWindowSeconds, Window: window}, nil
 	}
 	risks := map[string]*aiops.EntityRisk{}
 	if q.aiopsEngine != nil {
@@ -41,11 +41,13 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 	}
 	m := serviceMap(snap, risks, q.entryJudge(ctx, clusterID, snap))
 	markIncidentPath(m, activeIncidentRoots(ctx, q.aiopsEngine, clusterID).byNode(snap, m))
+	m.Hosts = mapHosts(m.Nodes) // 标完源头再归组：有几个异常的服务按最后的状态数
 	var graph *aiops.DependencyGraph
 	if q.aiopsEngine != nil {
 		graph = q.aiopsEngine.GetGraph(clusterID)
 	}
 	markIdleCalls(m, snap, graph)
+	m.Window = window
 	return m, nil
 }
 
@@ -130,12 +132,16 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 
 	status := map[string]model.ViewStatus{}
 	riskOf := newServiceRiskIndex(snap, risks)
+	calls := callgraph.Build(snap, topo).Edges
 	for _, n := range topo.Nodes {
 		node := model.ServiceMapNode{ID: n.Id, Name: n.Name, Namespace: n.Namespace, RPS: n.RPS, ErrorPct: round2((1 - n.SuccessRate) * 100), P95Ms: n.P95Ms,
 			NodeNames: []string{}}
 		if n.Type == "database" {
 			node.Kind, node.Tier, node.Namespace = "database", model.MapTierData, ""
-			node.Status = healthStatus(n.Status)
+			node.Status = databaseStatus(n, calls)
+			if system, short, ok := apm.RandomDatabase(n.Name); ok {
+				node.RandomDatabase = &model.RandomDatabase{System: system, Short: short}
+			}
 		} else {
 			node.Kind, node.Tier = "service", model.MapTierApp
 			if edgeTier[n.Id] {
@@ -152,7 +158,6 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 		out.Nodes = append(out.Nodes, node)
 	}
 	// 线读合成的调用边（callgraph）：调用方记的为准；被调方这段时间没有自己的段（没起来）时补上它的方块，线照样连上
-	calls := callgraph.Build(snap, topo).Edges
 	depthEdges := make([]apm.TopologyEdge, 0, len(calls))
 	for _, e := range calls {
 		if !inTopo[e.Source] {
@@ -262,32 +267,6 @@ func mapHosts(nodes []model.ServiceMapNode) []model.ServiceMapHost {
 		return out[i].Node < out[j].Node
 	})
 	return out
-}
-
-// entryStatus 入口按 SLO 目标判出的状态（sloview.EntryJudge）→ 界面状态
-func entryStatus(sloStatus string) model.ViewStatus {
-	switch model_v3.HealthStatus(sloStatus) {
-	case model_v3.HealthStatusCritical:
-		return model.ViewStatus{Tone: model.ToneCrit, Code: model.EntryErrorsOverTarget}
-	case model_v3.HealthStatusWarning:
-		return model.ViewStatus{Tone: model.ToneWarn, Code: model.EntrySlowOverTarget}
-	case model_v3.HealthStatusHealthy:
-		return model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}
-	}
-	return model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}
-}
-
-// healthStatus 拓扑里数据库节点的健康（Agent 按成功率给）→ 界面状态
-func healthStatus(h model_v3.HealthStatus) model.ViewStatus {
-	switch h {
-	case model_v3.HealthStatusCritical:
-		return model.ViewStatus{Tone: model.ToneCrit, Code: model.ServiceSlow}
-	case model_v3.HealthStatusWarning:
-		return model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceSlow}
-	case model_v3.HealthStatusHealthy:
-		return model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}
-	}
-	return model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}
 }
 
 // envOrUnknown 调用边一端的环境：空串是「认不准」（对端解析没认出环境），按 nil（这一轮只有一个环境时就是它）

@@ -40,6 +40,14 @@ type IncidentSink interface {
 	IncidentRecoveryStartedAt(ctx context.Context, incidentID string) (time.Time, bool)
 }
 
+// EntryVerdicts 对外入口后面的服务怎么样（aiops 引擎满足）。sink 同时满足它时，应该打不开的、碰巧连着失败几次的不开事件
+type EntryVerdicts interface {
+	// EntryEmptied 后面的服务全被人缩到了 0
+	EntryEmptied(clusterID, ingressKey string) bool
+	// EntryFailuresByChance 后面的服务有人认下过错误率的，碰巧连着失败几次还不算稀奇；没认过为 0
+	EntryFailuresByChance(clusterID, ingressKey string) int
+}
+
 // ProbeReader 从外面探测（S1）：各域名的最新状态（每轮判断）与分桶结果（回放）；probes.Service 满足，自带短缓存
 type ProbeReader interface {
 	ProbeStatuses(ctx context.Context, clusterID string) ([]model.ProbeHostStatus, error)

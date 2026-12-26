@@ -90,6 +90,10 @@ func (s *Service) reviewExpected(ctx context.Context, round []stepped, now time.
 	}
 	var out []emit
 	for _, r := range round {
+		// 转的时候读不到数据、不知道好没好的：这一轮看得到、还断着，说一次（见 aiops.TransitionStillDown）
+		if !r.st.expected && r.st.phase == phaseFiring && s.expected.CouldNotTell(r.st.incidentID) && r.st.interruptionState(r.v) == aiops.InterruptionDown {
+			out = append(out, r.st.unchanged(aiops.TransitionStillDown, now, r.c, r.v, r.trigger))
+		}
 		if !r.st.expected || (r.st.phase != phaseFiring && r.st.phase != phaseRecovering) {
 			continue
 		}
@@ -118,12 +122,18 @@ func (st *condState) interruptionState(v verdict) aiops.InterruptionState {
 
 // overdue 转成正常故障的那次变化：阶段不变，成员与信号按这一轮的读数
 func (st *condState) overdue(now time.Time, c *model.AlertCondition, v verdict, trigger *aiops.ConditionTrigger, reason string) emit {
-	out := st.emit(aiops.TransitionExpectedOverdue, now, c, v, trigger)
+	out := st.unchanged(aiops.TransitionExpectedOverdue, now, c, v, trigger)
+	out.transition.Overdue = &aiops.ExpectedOverdueDetail{Reason: reason}
+	return out
+}
+
+// unchanged 不改状态的一次变化
+func (st *condState) unchanged(kind aiops.TransitionKind, now time.Time, c *model.AlertCondition, v verdict, trigger *aiops.ConditionTrigger) emit {
+	out := st.emit(kind, now, c, v, trigger)
 	state := aiops.StateIncident
 	if st.phase == phaseRecovering {
 		state = aiops.StateRecovery
 	}
 	out.transition.FromState, out.transition.ToState = state, state
-	out.transition.Overdue = &aiops.ExpectedOverdueDetail{Reason: reason}
 	return out
 }

@@ -25,10 +25,12 @@ func (d *aiConversationDialect) Insert(conv *database.AIConversation) (string, [
 	return query, args
 }
 
-func (d *aiConversationDialect) Update(conv *database.AIConversation) (string, []any) {
-	query := `UPDATE ai_conversations SET title = ?, message_count = ?, total_input_tokens = ?, total_output_tokens = ?, total_tool_calls = ?, updated_at = ? WHERE id = ?`
-	args := []any{conv.Title, conv.MessageCount, conv.TotalInputTokens, conv.TotalOutputTokens, conv.TotalToolCalls, utcStamp(conv.UpdatedAt), conv.ID}
-	return query, args
+func (d *aiConversationDialect) RecordActivity(id int64, usage database.AIConversationUsage, at time.Time) (string, []any) {
+	query := `UPDATE ai_conversations SET
+		message_count = (SELECT COUNT(*) FROM ai_messages WHERE conversation_id = ai_conversations.id),
+		total_input_tokens = total_input_tokens + ?, total_output_tokens = total_output_tokens + ?, total_tool_calls = total_tool_calls + ?,
+		updated_at = ? WHERE id = ?`
+	return query, []any{usage.InputTokens, usage.OutputTokens, usage.ToolCalls, utcStamp(at), id}
 }
 
 func (d *aiConversationDialect) Delete(id int64) (string, []any) {

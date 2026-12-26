@@ -48,6 +48,19 @@ describe("windowText", () => {
   ])("%d 秒 → %s", (sec, want) => expect(windowText(sec, text)).toBe(want));
 });
 
+describe("英文的单位", () => {
+  const en = { justNow: "just now", seconds: "{n}s ago", minutes: "{n} min ago", hours: "{n}h ago", days: "{n} {n|day|days} ago" };
+  const span = { minutes: "{n} min", hours: "{n}h", days: "{n} {n|day|days}" };
+  it("天数分单复数，其余用缩写", () => {
+    expect(ago("2026-11-30T05:20:00Z", now, en)).toBe("12 min ago");
+    expect(ago("2026-11-29T05:32:00Z", now, en)).toBe("1 day ago");
+    expect(ago("2026-11-27T05:32:00Z", now, en)).toBe("3 days ago");
+    expect(spanText(86400, span)).toBe("1 day");
+    expect(windowText(604800, span)).toBe("7 days");
+    expect(windowText(3600, span)).toBe("1h");
+  });
+});
+
 describe("跨天的时间轴带日期", () => {
   const at = (h: number, m = 0) => new Date(2026, 11, 3, h, m).getTime(); // 本地时间 12-03
   it("起止不在同一天时要带日期", () => {

@@ -49,5 +49,8 @@ type ClusterLister interface {
 // PlanProposer 方案服务（actions.PlanService 满足）
 type PlanProposer interface {
 	ProposeChange(ctx context.Context, clusterID, source string, change model.PlanChange, actor string) (*model.ActionPlan, error)
-	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
+	// OpenByTarget 某个来源还没结束的方案：改的对象（实体键）→ 方案编号（与 ProposeChange 去重同一判法）
+	OpenByTarget(ctx context.Context, clusterID, source string) (map[string]string, error)
+	// ListSourcePlans 这个来源没结束的全部方案，与最近结束的 finished 份
+	ListSourcePlans(ctx context.Context, clusterID, source string, finished int) (*model.PlanListing, error)
 }

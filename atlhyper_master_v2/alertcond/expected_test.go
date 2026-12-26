@@ -172,7 +172,11 @@ func (w *releaseWorld) checkOverdue(id string, started time.Time, reason string)
 		w.t.Errorf("只转一次，得到 %d 次：%v", n, w.kinds())
 	}
 	var got *aiops.ExpectedOverdueDetail
-	for _, x := range w.engine.GetIncidentDetail(context.Background(), id).TimelineView {
+	detail, err := w.engine.GetIncidentDetail(context.Background(), id)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	for _, x := range detail.TimelineView {
 		if x.Expected != nil {
 			got = x.Expected
 		}

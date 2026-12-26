@@ -42,14 +42,31 @@ func schemaVersion(t *testing.T, db *sql.DB) int64 {
 	return v
 }
 
-func latestVersion(t *testing.T) int64 {
+// schemaVersions 有迁移的各版，小 → 大。版本号只增、不一定连着（几路同时开发时各自留了号段）
+func schemaVersions(t *testing.T) []int64 {
 	t.Helper()
 	p, err := goose.NewProvider(goose.DialectSQLite3, openTestDB(t), schema.FS)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sources := p.ListSources()
-	return sources[len(sources)-1].Version
+	var out []int64
+	for _, src := range p.ListSources() {
+		out = append(out, src.Version)
+	}
+	return out
+}
+
+func latestVersion(t *testing.T) int64 {
+	t.Helper()
+	vs := schemaVersions(t)
+	return vs[len(vs)-1]
+}
+
+// previousVersion 最新的前一版
+func previousVersion(t *testing.T) int64 {
+	t.Helper()
+	vs := schemaVersions(t)
+	return vs[len(vs)-2]
 }
 
 func scalar(t *testing.T, db *sql.DB, query string, args ...any) string {
@@ -291,7 +308,7 @@ func TestMigrate_ServiceAccounts_ExistingV5Database(t *testing.T) {
 func TestMigrate_ServiceAccounts_Down(t *testing.T) {
 	t.Parallel()
 	db := openTestDBAt(t, 6)
-	for _, row := range []struct{ name, kind string }{{"ops", "human"}, {"haro", "service"}} {
+	for _, row := range []struct{ name, kind string }{{"ops", "human"}, {"chatbot", "service"}} {
 		if _, err := db.Exec(`INSERT INTO users (username, password_hash, kind, created_at, updated_at)
 			VALUES (?, 'x', ?, '2026-11-26T00:00:00Z', '2026-11-26T00:00:00Z')`, row.name, row.kind); err != nil {
 			t.Fatal(err)
@@ -515,12 +532,12 @@ func TestMigrate_PlanStepsIntoIncidentTimeline(t *testing.T) {
 		`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source)
 			VALUES ('inc-1', 'c1', 'recovery', 'critical', 'ns/deployment/web', 'ns/pod/web-a', 0.9, '2026-12-04T11:39:42Z', '2026-12-04T11:41:42Z', 'detected')`,
 		`INSERT INTO action_plans (id, cluster_id, incident_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at, approved_by, approved_at)
-			VALUES ('plan-1', 'c1', 'inc-1', 'investigation', '调大内存', '{"kind":"set_resources"}', 600, 1, 'succeeded', 'ns/deployment/web', '2026-12-04T14:31:00Z', '2026-12-04T14:42:51Z', 'bukahou', '2026-12-04T14:32:50Z')`,
+			VALUES ('plan-1', 'c1', 'inc-1', 'investigation', '调大内存', '{"kind":"set_resources"}', 600, 1, 'succeeded', 'ns/deployment/web', '2026-12-04T14:31:00Z', '2026-12-04T14:42:51Z', 'alice', '2026-12-04T14:32:50Z')`,
 		`INSERT INTO action_plans (id, cluster_id, incident_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at)
 			VALUES ('plan-2', 'c1', '', 'capacity', '容量', '{"kind":"set_resources"}', 600, 1, 'succeeded', 'ns/deployment/web', '2026-12-04T14:31:00Z', '2026-12-04T14:42:51Z')`,
 		`INSERT INTO action_plan_steps (plan_id, seq, at, status, actor, code) VALUES
 			('plan-1', 1, '2026-12-04T14:31:00Z', 'proposed', 'atlhyper', ''),
-			('plan-1', 2, '2026-12-04T14:32:50Z', 'executing', 'bukahou', ''),
+			('plan-1', 2, '2026-12-04T14:32:50Z', 'executing', 'alice', ''),
 			('plan-1', 3, '2026-12-04T14:32:51Z', 'watching', 'atlhyper', ''),
 			('plan-1', 4, '2026-12-04T14:33:20Z', 'watching', 'atlhyper', 'rollout_done'),
 			('plan-1', 5, '2026-12-04T14:42:51Z', 'succeeded', 'atlhyper', 'criteria_met'),
@@ -550,7 +567,7 @@ func TestMigrate_PlanStepsIntoIncidentTimeline(t *testing.T) {
 		got = append(got, strings.Join([]string{at, kind, entity, plan, change, actor, code}, "|"))
 	}
 	want := []string{
-		"2026-12-04T14:32:50Z|plan_approved|ns/deployment/web|plan-1|set_resources|bukahou|",
+		"2026-12-04T14:32:50Z|plan_approved|ns/deployment/web|plan-1|set_resources|alice|",
 		"2026-12-04T14:32:51Z|plan_executed|ns/deployment/web|plan-1|set_resources||",
 		"2026-12-04T14:42:51Z|plan_succeeded|ns/deployment/web|plan-1|set_resources||criteria_met",
 	}

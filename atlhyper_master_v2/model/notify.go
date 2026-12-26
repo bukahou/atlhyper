@@ -4,6 +4,8 @@
 // 时间一律是 RFC 3339 字符串（UTC），「没有」时为空串；列表恒为数组（不为 null）
 package model
 
+import "strings"
+
 // NotifyPolicy 全局通知策略
 type NotifyPolicy struct {
 	IncidentAlertsEnabled bool    `json:"incidentAlertsEnabled"`
@@ -24,7 +26,7 @@ type NotifyPolicy struct {
 // NotifyAlert 一条告警
 type NotifyAlert struct {
 	Fingerprint    string `json:"fingerprint"`
-	Source         string `json:"source"` // incident / heartbeat / k8s_event / probe
+	Source         string `json:"source"` // incident / heartbeat / telemetry / k8s_event / probe
 	ClusterID      string `json:"clusterId"`
 	Severity       string `json:"severity"` // low / medium / high / critical
 	Status         string `json:"status"`   // firing / resolved
@@ -41,7 +43,7 @@ type NotifyAlert struct {
 	SilencedBy     int64  `json:"silencedBy"`   // 命中的静默 id；0 = 没有
 }
 
-// NotifyTitle 送达记录的标题：代码（incident_risk / agent_offline / probe_unreachable / cert_expiring / k8s_event）与参数
+// NotifyTitle 送达记录的标题：代码（incident_risk / agent_offline / telemetry_gap / probe_unreachable / cert_expiring / k8s_event）与参数
 type NotifyTitle struct {
 	Code   string            `json:"code"`
 	Params map[string]string `json:"params"`
@@ -182,16 +184,17 @@ type NotifySilence struct {
 
 // NotifyReceiverInUseError 要删除的接收人仍被引用
 type NotifyReceiverInUseError struct {
-	References []string // 引用它的对象的说法，如「路由规则「生产高严重度」」「默认策略」
+	Rules         []string // 引用它的路由规则的名字
+	DefaultPolicy bool     // 默认策略也在用
 }
 
 func (e *NotifyReceiverInUseError) Error() string {
-	text := "接收人仍被引用，不能删除："
-	for index, reference := range e.References {
-		if index > 0 {
-			text += "、"
-		}
-		text += reference
+	var references []string
+	for _, rule := range e.Rules {
+		references = append(references, "路由规则「"+rule+"」")
 	}
-	return text
+	if e.DefaultPolicy {
+		references = append(references, "默认策略")
+	}
+	return "接收人仍被引用，不能删除：" + strings.Join(references, "、")
 }

@@ -81,14 +81,3 @@ func TestTrace_NonExistentCluster(t *testing.T) {
 		t.Fatalf("should have 0 nodes, got %d", len(result.Nodes))
 	}
 }
-
-func TestCorrelator_ListClusters(t *testing.T) {
-	c := NewCorrelator()
-	c.Update("cluster-a", makeTestGraph())
-	c.Update("cluster-b", makeTestGraph())
-
-	ids := c.ListClusters()
-	if len(ids) != 2 {
-		t.Fatalf("should list 2 clusters, got %d", len(ids))
-	}
-}

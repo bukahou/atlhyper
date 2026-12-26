@@ -1,4 +1,4 @@
-// probe_catalog.go 外部探测的统一名：Agent 发出（service/probe）与查询（probe.go）只认这里。
+// probe_catalog.go 外部探测的统一名：Agent 发出（service/probe）与查询（probe*.go）只认这里。
 //
 // 指标名对齐采集器自带的拨测接收器（httpcheck）与证书检查接收器（tlscheck）的叫法，
 // 将来换成采集器探测时查询不用改；属性名取 OpenTelemetry 的语义约定（server.address、url.path、error.type）。
@@ -23,6 +23,7 @@ const (
 const (
 	ProbeAttrHost        = "server.address"    // 域名
 	ProbeAttrPath        = "url.path"          // 打开的路径
+	ProbeAttrScheme      = "url.scheme"        // https / http；改版前的 Agent 不带（只打 https）
 	ProbeAttrPhase       = "phase"             // httpcheck.duration 的段
 	ProbeAttrStatusCode  = "http.status_code"  // 如 "200"；没收到回应为空
 	ProbeAttrStatusClass = "http.status_class" // 如 "2xx"；没收到回应为空

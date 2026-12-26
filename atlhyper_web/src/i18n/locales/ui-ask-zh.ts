@@ -16,6 +16,7 @@ export const askZh = {
     query_service: "看服务的详情",
     query_errors: "查错误",
     query_nodes: "看节点",
+    query_platform: "看集群底层",
     query_capacity: "看容量",
     get_incident: "看事件的详情",
     code_source: "查服务的代码来源与线上提交",
@@ -53,6 +54,7 @@ export const askZh = {
     query_service: "服务",
     query_errors: "错误",
     query_nodes: "节点",
+    query_platform: "集群底层",
     query_capacity: "容量",
     get_incident: "事件",
     code_source: "代码",
@@ -113,7 +115,8 @@ export const askZh = {
   recentMeta: "{time} · {n} 条消息",
   noRecent: "还没有调查过。",
   autoDelete: "{n} 天没有再提问的对话会自动删除。",
-  notReady: "AI 还没配置好（没给对话分配模型），先到设置里配置。",
+  notReady: "还不能提问：没有给对话分配模型。",
+  notReadyAskAdmin: "请管理员到设置里分配。",
   settings: "去设置",
   suggestions: [
     { icon: "alert", q: "现在有什么需要我注意的？", sub: "看风险最高的实体和进行中的事件" },
@@ -136,7 +139,7 @@ export const askZh = {
   thread: {
     meta: "{time} · 查了 {n} 处数据",
     metaNoTools: "{time}",
-    steps: "查了 {n} 处数据",
+    questionRedacted: "这句话里有 {n} 处像密码或密钥，交给 AI 之前换成了占位。这里显示的是你的原话",
     running: "正在查…",
     failed: "执行失败",
     // 失败的类别（后端给）：没列到的写「执行失败」
@@ -156,6 +159,7 @@ export const askZh = {
     incomplete: "这次提问有一部分没存上（提问或查询的步骤），上面的历史可能不全。",
     notSaved: "这次的回答没存上：刷新页面或换到别的对话后就看不到了。",
     notFound: "找不到这个调查。",
+    noQuestion: "这个对话里还没有提问。可以在下面接着问，也可以删掉。",
     delete: "删除",
     deleteTitle: "删除这次调查？",
     deleteBody: "「{title}」的提问和回答会全部删掉，不能恢复。",
@@ -168,6 +172,7 @@ export const askZh = {
     refPod: "{status} · 重启 {n} 次",
     refReady: "{n} / {of}",
     youCan: "你还可以",
-    actions: { review_plan: "看方案并批准", view_chain: "看故障链", scale: "调副本数 · {ref}" } as Record<string, string>,
+    plansUnread: "有没有等你批准的方案没读到，去事件页看。",
+    actions: { review_plan: "看方案", view_chain: "看故障链", scale: "调副本数 · {ref}" } as Record<string, string>,
   },
 };

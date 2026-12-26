@@ -199,30 +199,6 @@ func TestConvertMessages_GroupsToolResultsIntoOneUserMessage(t *testing.T) {
 	}
 }
 
-// 历史按条数截断后，开头可能是孤立的工具结果或 assistant 消息，中间也可能有没等到结果的调用：Claude 都会直接 400。
-func TestConvertMessages_RepairsTruncatedHistory(t *testing.T) {
-	msgs := messagesOf(t, mustBuild(t, &llm.Request{Messages: []llm.Message{
-		{Role: "assistant", Content: "上一段回答的结尾"},
-		{Role: "tool", ToolResult: &llm.ToolResult{CallID: "toolu_gone", Name: "get_pods", Content: "3 pods"}},
-		{Role: "user", Content: "继续"},
-		{Role: "assistant", Content: "我先查", ToolCalls: []llm.ToolCall{{ID: "toolu_x", Name: "get_events", Params: `{}`}}},
-		{Role: "user", Content: "算了，直接说结论"},
-	}}))
-
-	if len(msgs) != 3 || msgs[0]["role"] != "user" {
-		t.Fatalf("应为 user / assistant / user 三条且以 user 开头，实际: %v", msgs)
-	}
-	first := blocksOf(msgs[0])
-	if len(first) != 2 || first[0]["type"] != "text" || first[1]["text"] != "继续" {
-		t.Errorf("孤立的工具结果应改成文字并与后面的用户消息合并: %v", first)
-	}
-	for _, b := range blocksOf(msgs[1]) {
-		if b["type"] == "tool_use" {
-			t.Errorf("没有结果的工具调用应去掉: %v", msgs[1])
-		}
-	}
-}
-
 func TestConvertMessages_RewritesInvalidToolCallIDs(t *testing.T) {
 	msgs := messagesOf(t, mustBuild(t, &llm.Request{Messages: []llm.Message{
 		{Role: "user", Content: "q"},

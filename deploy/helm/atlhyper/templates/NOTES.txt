@@ -1,0 +1,43 @@
+{{- $name := include "atlhyper.fullname" . -}}
+AtlHyper is being installed as "{{ $name }}" in namespace {{ .Release.Namespace }}. The first start takes a few minutes.
+
+1. Wait until every Pod is ready:
+
+   kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }} --watch
+
+2. Open the web UI:
+{{ if .Values.ingress.enabled }}
+   http{{ if .Values.ingress.tlsSecret }}s{{ end }}://{{ .Values.ingress.host }}
+{{- else if and .Values.gateway.enabled .Values.gateway.hostnames }}
+   https://{{ first .Values.gateway.hostnames }}
+{{- else }}
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $name }}-web 3000:3000
+   http://localhost:3000
+{{- end }}
+
+3. Sign in as "{{ .Values.admin.username }}". The password is the one generated at the first installation:
+
+   kubectl -n {{ .Release.Namespace }} get secret {{ include "atlhyper.secretName" . }} -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
+
+Cluster "{{ .Values.clusterId }}" is registered on first start; its Agent connects by itself.
+{{ if .Values.telemetry.enabled }}
+Send traces, logs and metrics of your applications with OpenTelemetry to:
+
+   OTEL_EXPORTER_OTLP_ENDPOINT={{ include "atlhyper.otlpEndpoint" . }}        (gRPC)
+   OTEL_EXPORTER_OTLP_ENDPOINT={{ include "atlhyper.otlpEndpoint" . | replace ":4317" ":4318" }}        (HTTP)
+{{- if not (include "atlhyper.nodeExporterService" . | fromYaml) }}
+
+Node metrics are not collected: node_exporter is not installed and nodeExporter.existingService is empty.
+{{- end }}
+{{- if not .Values.collector.scrape.ciliumEnvoy }}
+
+Ingress metrics (the SLO page) are off. They are available for the Cilium Gateway API: collector.scrape.ciliumEnvoy=true
+{{- end }}
+{{- else }}
+Installed without telemetry: resources, events, changes and operations work; traces, logs, metrics and SLO are not available.
+To add them later: helm upgrade with telemetry.enabled=true.
+{{- end }}
+{{- if .Values.agent.rbac.readOnly }}
+
+The Agent is read-only: operations started in the web UI are refused by Kubernetes.
+{{- end }}

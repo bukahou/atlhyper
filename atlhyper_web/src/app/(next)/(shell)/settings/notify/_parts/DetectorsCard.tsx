@@ -14,6 +14,7 @@ import { fill } from "@/ui/format/template";
 import { Switch } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
+import { useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { detectorHow } from "./detector-how";
 import type { Mode } from "./mode";
@@ -25,9 +26,13 @@ export function DetectorsCard({ mode }: { mode: Mode }) {
   return <QueryBlock query={list}>{(l) => <DetectorsView list={l} real />}</QueryBlock>;
 }
 
+/** 靠从外面探测的结果判的两项 */
+const FROM_OUTSIDE = new Set<Detector["key"]>(["probe_unreachable", "cert_expiring"]);
+
 function DetectorsView({ list, real }: { list: DetectorList; real: boolean }) {
   const { t } = useI18n();
   const b = t.ui.notify.cond.builtin;
+  const noTelemetry = useNoTelemetry() && real;
   const save = useMutation(setDetectorMutation());
   const toggle = (d: Detector, enabled: boolean) =>
     save.mutate(
@@ -51,7 +56,8 @@ function DetectorsView({ list, real }: { list: DetectorList; real: boolean }) {
           key: d.key,
           cells: {
             what: <b>{b.names[d.key]}</b>,
-            how: fill(b.withOpens, { how: detectorHow(d, t.ui.notify), opens: b.opens[d.opens] ?? "" }),
+            // 判断的话按句分行写（文案里的换行）
+            how: <span className="lines">{fill(b.withOpens, { how: detectorHow(d, t.ui.notify), opens: b.opens[d.opens] ?? "" }) + (noTelemetry && FROM_OUTSIDE.has(d.key) ? b.noProbes : "")}</span>,
             on: (
               <Switch
                 on={d.enabled}

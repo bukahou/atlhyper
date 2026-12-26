@@ -6,7 +6,6 @@ package model
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -39,8 +38,8 @@ const (
 	maxNotifyReoccur = 86400
 )
 
-func invalidNotify(format string, args ...any) error {
-	return fmt.Errorf("%w：%s", ErrInvalidNotifyInput, fmt.Sprintf(format, args...))
+func invalidNotify(field, problem string, params map[string]any, format string, args ...any) error {
+	return NewInputProblem(ErrInvalidNotifyInput, field, problem, params, format, args...)
 }
 
 // ValidateNotifyPolicy 校验策略：十二个字段都必须给出，取值在范围内。
@@ -48,29 +47,29 @@ func invalidNotify(format string, args ...any) error {
 func ValidateNotifyPolicy(req *UpdateNotifyPolicyRequest) error {
 	switch {
 	case req.IncidentAlertsEnabled == nil:
-		return invalidNotify("缺少 incidentAlertsEnabled")
+		return invalidNotify("incidentAlertsEnabled", ProblemRequired, nil, "缺少 incidentAlertsEnabled")
 	case req.MinSeverity == nil:
-		return invalidNotify("缺少 minSeverity")
+		return invalidNotify("minSeverity", ProblemRequired, nil, "缺少 minSeverity")
 	case req.NotifyResolved == nil:
-		return invalidNotify("缺少 notifyResolved")
+		return invalidNotify("notifyResolved", ProblemRequired, nil, "缺少 notifyResolved")
 	case req.WarningFlapThreshold == nil:
-		return invalidNotify("缺少 warningFlapThreshold")
+		return invalidNotify("warningFlapThreshold", ProblemRequired, nil, "缺少 warningFlapThreshold")
 	case req.GroupWaitSeconds == nil:
-		return invalidNotify("缺少 groupWaitSeconds")
+		return invalidNotify("groupWaitSeconds", ProblemRequired, nil, "缺少 groupWaitSeconds")
 	case req.GroupIntervalSeconds == nil:
-		return invalidNotify("缺少 groupIntervalSeconds")
+		return invalidNotify("groupIntervalSeconds", ProblemRequired, nil, "缺少 groupIntervalSeconds")
 	case req.RepeatIntervalSeconds == nil:
-		return invalidNotify("缺少 repeatIntervalSeconds")
+		return invalidNotify("repeatIntervalSeconds", ProblemRequired, nil, "缺少 repeatIntervalSeconds")
 	case req.K8sEventAlertsEnabled == nil:
-		return invalidNotify("缺少 k8sEventAlertsEnabled")
+		return invalidNotify("k8sEventAlertsEnabled", ProblemRequired, nil, "缺少 k8sEventAlertsEnabled")
 	case req.DefaultReceiverIDs == nil:
-		return invalidNotify("缺少 defaultReceiverIds")
+		return invalidNotify("defaultReceiverIds", ProblemRequired, nil, "缺少 defaultReceiverIds")
 	case req.ReoccurWindowSeconds == nil:
-		return invalidNotify("缺少 reoccurWindowSeconds")
+		return invalidNotify("reoccurWindowSeconds", ProblemRequired, nil, "缺少 reoccurWindowSeconds")
 	case req.ReoccurSettleSeconds == nil:
-		return invalidNotify("缺少 reoccurSettleSeconds")
+		return invalidNotify("reoccurSettleSeconds", ProblemRequired, nil, "缺少 reoccurSettleSeconds")
 	case req.ReoccurNoticeIntervalSeconds == nil:
-		return invalidNotify("缺少 reoccurNoticeIntervalSeconds")
+		return invalidNotify("reoccurNoticeIntervalSeconds", ProblemRequired, nil, "缺少 reoccurNoticeIntervalSeconds")
 	}
 	for field, value := range map[string]int{"reoccurWindowSeconds": *req.ReoccurWindowSeconds, "reoccurSettleSeconds": *req.ReoccurSettleSeconds,
 		"reoccurNoticeIntervalSeconds": *req.ReoccurNoticeIntervalSeconds} {
@@ -112,24 +111,24 @@ func validateNotifyTiming(groupWait, groupInterval, repeatInterval *int) error {
 
 func validateNotifyRange(field string, value, min, max int) error {
 	if value < min || value > max {
-		return invalidNotify("%s 须在 %d–%d 之间", field, min, max)
+		return invalidNotify(field, ProblemOutOfRange, map[string]any{"min": min, "max": max}, "%s 须在 %d–%d 之间", field, min, max)
 	}
 	return nil
 }
 
 func validateNotifySeverity(field, value string) error {
 	if _, known := alert.ParseSeverity(value); !known {
-		return invalidNotify("%s 须为 low / medium / high / critical 之一", field)
+		return invalidNotify(field, ProblemNotAllowed, nil, "%s 须为 low / medium / high / critical 之一", field)
 	}
 	return nil
 }
 
 func validateNotifySource(field, value string) error {
 	switch alert.Source(value) {
-	case alert.SourceIncident, alert.SourceHeartbeat, alert.SourceK8sEvent, alert.SourceProbe:
+	case alert.SourceIncident, alert.SourceHeartbeat, alert.SourceTelemetry, alert.SourceK8sEvent, alert.SourceProbe:
 		return nil
 	}
-	return invalidNotify("%s 须为 incident / heartbeat / k8s_event / probe 之一", field)
+	return invalidNotify(field, ProblemNotAllowed, nil, "%s 须为 incident / heartbeat / telemetry / k8s_event / probe 之一", field)
 }
 
 // validateNotifyReceiverIDs id 须为正数且不重复
@@ -137,10 +136,10 @@ func validateNotifyReceiverIDs(field string, ids []int64) error {
 	seen := make(map[int64]bool, len(ids))
 	for _, id := range ids {
 		if id <= 0 {
-			return invalidNotify("%s 里的接收人 id 须为正数", field)
+			return invalidNotify(field, ProblemReceiverMissing, nil, "%s 里的接收人 id 须为正数", field)
 		}
 		if seen[id] {
-			return invalidNotify("%s 里的接收人不能重复", field)
+			return invalidNotify(field, ProblemDuplicate, nil, "%s 里的接收人不能重复", field)
 		}
 		seen[id] = true
 	}
@@ -151,11 +150,11 @@ func validateNotifyReceiverIDs(field string, ids []int64) error {
 func validateNotifyName(name string) error {
 	switch {
 	case strings.TrimSpace(name) == "":
-		return invalidNotify("名称不能为空")
+		return invalidNotify("name", ProblemRequired, nil, "名称不能为空")
 	case utf8.RuneCountInString(name) > maxNotifyNameRunes:
-		return invalidNotify("名称不能超过 %d 个字", maxNotifyNameRunes)
+		return invalidNotify("name", ProblemTooLong, map[string]any{"max": maxNotifyNameRunes}, "名称不能超过 %d 个字", maxNotifyNameRunes)
 	case containsControlRune(name):
-		return invalidNotify("名称不能包含控制字符")
+		return invalidNotify("name", ProblemControlChar, nil, "名称不能包含控制字符")
 	}
 	return nil
 }
@@ -172,11 +171,11 @@ func ValidateNotifyRule(req *NotifyRuleRequest) error {
 		}
 	}
 	if len(req.ClusterIDs) > maxNotifyRuleClusters {
-		return invalidNotify("clusterIds 不能超过 %d 个", maxNotifyRuleClusters)
+		return invalidNotify("clusterIds", ProblemTooMany, map[string]any{"max": maxNotifyRuleClusters}, "clusterIds 不能超过 %d 个", maxNotifyRuleClusters)
 	}
 	for _, clusterID := range req.ClusterIDs {
 		if clusterID == "" {
-			return invalidNotify("clusterIds 里不能有空串")
+			return invalidNotify("clusterIds", ProblemRequired, nil, "clusterIds 里不能有空串")
 		}
 		if err := validateNotifyMatcher("clusterIds", clusterID); err != nil {
 			return err
@@ -195,22 +194,19 @@ func ValidateNotifyRule(req *NotifyRuleRequest) error {
 
 // validateNotifyMatcher 匹配条件（集群 ID、命名空间、主体键）
 func validateNotifyMatcher(field, value string) error {
-	if why := ScopeFieldProblem(value); why != "" {
-		return invalidNotify("%s %s", field, why)
-	}
-	return nil
+	return CheckScopeField(ErrInvalidNotifyInput, field, value)
 }
 
-// ScopeFieldProblem 范围里的一项（集群 ID、命名空间、主体键；静默、路由规则、维护时段共用）哪里不合规：
-// 有长度上限、不含控制字符。合规为空串
-func ScopeFieldProblem(value string) string {
+// CheckScopeField 范围里的一项（集群 ID、命名空间、主体键；静默、路由规则、维护时段共用）：有长度上限、不含控制字符。
+// 不合规时是 kind 那一类的 InputProblem
+func CheckScopeField(kind error, field, value string) error {
 	switch {
 	case len(value) > maxNotifyMatcherLength:
-		return "过长"
+		return NewInputProblem(kind, field, ProblemTooLong, map[string]any{"max": maxNotifyMatcherLength}, "%s 过长", field)
 	case containsControlRune(value):
-		return "不能包含控制字符"
+		return NewInputProblem(kind, field, ProblemControlChar, nil, "%s 不能包含控制字符", field)
 	}
-	return ""
+	return nil
 }
 
 // ValidateNotifyRuleMatch 校验试匹配的输入
@@ -228,8 +224,8 @@ func ValidateNotifyRuleMatch(req *NotifyRuleMatchRequest) error {
 //
 // 开始时间留空 = 现在；结束须晚于开始、晚于现在；时长不超过 30 天；说明必填、不超过 256 字
 func ParseNotifySilence(req *CreateNotifySilenceRequest, now time.Time) (startsAt, endsAt time.Time, err error) {
-	fail := func(format string, args ...any) (time.Time, time.Time, error) {
-		return time.Time{}, time.Time{}, invalidNotify(format, args...)
+	fail := func(field, problem string, params map[string]any, format string, args ...any) (time.Time, time.Time, error) {
+		return time.Time{}, time.Time{}, invalidNotify(field, problem, params, format, args...)
 	}
 	for field, value := range map[string]string{"clusterId": req.ClusterID, "namespace": req.Namespace, "subject": req.Subject} {
 		if err := validateNotifyMatcher(field, value); err != nil {
@@ -239,29 +235,29 @@ func ParseNotifySilence(req *CreateNotifySilenceRequest, now time.Time) (startsA
 	comment := strings.TrimSpace(req.Comment)
 	switch {
 	case comment == "":
-		return fail("说明不能为空")
+		return fail("comment", ProblemRequired, nil, "说明不能为空")
 	case utf8.RuneCountInString(comment) > maxNotifyCommentRunes:
-		return fail("说明不能超过 %d 个字", maxNotifyCommentRunes)
+		return fail("comment", ProblemTooLong, map[string]any{"max": maxNotifyCommentRunes}, "说明不能超过 %d 个字", maxNotifyCommentRunes)
 	case containsControlRune(comment):
-		return fail("说明不能包含控制字符")
+		return fail("comment", ProblemControlChar, nil, "说明不能包含控制字符")
 	}
 
 	startsAt = now
 	if req.StartsAt != "" {
 		if startsAt, err = time.Parse(time.RFC3339, req.StartsAt); err != nil {
-			return fail("startsAt 须为 RFC 3339 时间")
+			return fail("startsAt", ProblemFormat, nil, "startsAt 须为 RFC 3339 时间")
 		}
 	}
 	if endsAt, err = time.Parse(time.RFC3339, req.EndsAt); err != nil {
-		return fail("endsAt 须为 RFC 3339 时间")
+		return fail("endsAt", ProblemFormat, nil, "endsAt 须为 RFC 3339 时间")
 	}
 	switch {
 	case !endsAt.After(startsAt):
-		return fail("结束时间须晚于开始时间")
+		return fail("endsAt", ProblemNotAfterStart, nil, "结束时间须晚于开始时间")
 	case !endsAt.After(now):
-		return fail("结束时间须晚于现在")
+		return fail("endsAt", ProblemInThePast, nil, "结束时间须晚于现在")
 	case endsAt.Sub(startsAt) > maxNotifySilencePeriod:
-		return fail("静默时长不能超过 30 天")
+		return fail("endsAt", ProblemTooFar, map[string]any{"days": int(maxNotifySilencePeriod / (24 * time.Hour))}, "静默时长不能超过 30 天")
 	}
 	return startsAt.UTC(), endsAt.UTC(), nil
 }

@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // ViewErrorCode 新接口出错时的原因（与规格里的 ViewErrorCode 枚举一致）；前端只按它显示原因
@@ -34,10 +35,20 @@ const (
 	CodePlanState ViewErrorCode = "plan_state"
 	// CodeOwnerChanged 认领 / 转交 / 放手时，提交的人看到的处理人已经过时（期间有人认领、转交、接手或放手）：刷新后再操作
 	CodeOwnerChanged ViewErrorCode = "owner_changed"
+	// CodeNewUsualChanged 认作新的平时、撤回时，事件已经不是提交的人看到的样子（已经结束、多了一项、出了别的问题、早就不算数了）：刷新后再看
+	CodeNewUsualChanged ViewErrorCode = "new_usual_changed"
 	// CodePlanExpired 方案已作废：挂的事件已关闭，或不挂事件的方案过了批准期限
 	CodePlanExpired ViewErrorCode = "plan_expired"
 	// CodePlanSuperseded 批准时方案来源的调查已被更新的调查取代：方案已作废，没有执行
 	CodePlanSuperseded ViewErrorCode = "plan_superseded"
+	// CodePlanIncidentRecovered 批准的那一刻方案挂的事件刚恢复：没有执行，方案留在待批准
+	CodePlanIncidentRecovered ViewErrorCode = "plan_incident_recovered"
+	// CodePlanIncidentChanged 批准的那一刻方案挂的事件刚又复发（状态变了）：没有执行，方案留在待批准
+	CodePlanIncidentChanged ViewErrorCode = "plan_incident_changed"
+	// CodePlanCommandTaken 要撤回时指令已被 Agent 取走：撤不掉，照常执行与观察
+	CodePlanCommandTaken ViewErrorCode = "plan_command_taken"
+	// CodePlanNotToVerify 要核实的方案现在不用核实：没有待核实、还没结束，或刚被别人核实过
+	CodePlanNotToVerify ViewErrorCode = "plan_not_to_verify"
 	// CodeTargetBusy 同一个对象上已经有方案在执行或观察
 	CodeTargetBusy ViewErrorCode = "target_busy"
 	// CodeArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，改动要去 git 里改
@@ -56,6 +67,8 @@ const (
 	CodePlanResultPending ViewErrorCode = "plan_result_pending"
 	// CodePostmortemState 事件还没恢复，或复盘已确认
 	CodePostmortemState ViewErrorCode = "postmortem_state"
+	// CodePostmortemEdited 现在的稿有人写过或改过，重新起草要先确认
+	CodePostmortemEdited ViewErrorCode = "postmortem_edited"
 	// CodeDrafting 这起事件的复盘正在起草
 	CodeDrafting ViewErrorCode = "drafting"
 	// CodeInternal 服务端出错（原因只进日志）
@@ -101,6 +114,11 @@ func WriteFieldError(w http.ResponseWriter, field, message string) {
 // WriteFieldProblem 某一项不合格，并给出原因代码与参数
 func WriteFieldProblem(w http.ResponseWriter, field, problem string, params map[string]any, message string) {
 	WriteJSON(w, http.StatusBadRequest, FieldError{Error: message, Code: CodeInvalidParams, Field: field, Problem: problem, Params: params})
+}
+
+// WriteInputProblem 输入里不合格的一项（400，或与已有的冲突时 409）：字段、原因代码与参数，页面照着写成话
+func WriteInputProblem(w http.ResponseWriter, status int, p *model.InputProblem) {
+	WriteJSON(w, status, FieldError{Error: p.Error(), Code: CodeInvalidParams, Field: p.Field, Problem: p.Problem, Params: p.Params})
 }
 
 // WriteViewError 写带原因代码的出错响应

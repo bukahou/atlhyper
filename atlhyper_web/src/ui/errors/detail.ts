@@ -28,7 +28,7 @@ export function headlineView(v: ErrorCodeView, w: { main: Words["main"]; reasons
     case "code_unchanged":
       return { lead, warn: false, rest: unchangedSeconds === null ? w.main.codeUnchangedPlain : fill(w.main.codeUnchanged, { span: spanText(unchangedSeconds, w.span) }) };
     default:
-      return { lead, warn: false, rest: v.origin.reasons.map((r) => w.reasons[r]).join("；") };
+      return { lead, warn: false, rest: v.origin.reasons.map((r) => w.reasons[r]).join(w.main.reasonSep) };
   }
 }
 
@@ -57,7 +57,7 @@ export function notLocatedView(v: ErrorCodeView, w: Words["miss"], reasons: Code
   const { fix } = v.headline;
   const n = v.candidates.length;
   return {
-    why: w.why[fix] || `${v.reasons.map((r) => reasons[r]).join("；")}。`,
+    why: w.why[fix] || fill(w.reasons, { list: v.reasons.map((r) => reasons[r]).join(w.reasonSep) }),
     how: w.how[fix],
     toSources: fix === "register_source" || fix === "allow_repo",
     lead: n === 0 ? "" : fill(v.method === "search" ? w.bySearch : w.byMatch, { n }),
@@ -127,8 +127,9 @@ export function recurrenceText(r: ErrorGroupDetail["recurrence"], firstSeen: str
   return fill(atLeast ? w.manyAtLeast : w.many, { n: r.earlier, at: first });
 }
 
-/** 挂着的事件查到哪一步；没有读结论的权限时为空串 */
+/** 挂着的事件查到哪一步；只查清了直接原因的写明是哪一样、根本原因还不确定；没有读结论的权限时为空串 */
 export function incidentNote(i: NonNullable<ErrorGroupDetail["incident"]>, w: Words["now"]): string {
+  if (i.causeKind === "direct") return fill(i.hasFix ? w.partialFix : w.partial, { pct: i.causePct });
   return fill(i.investigation === "done" && i.hasFix ? w.doneFix : w.investigation[i.investigation], { pct: i.confidencePct });
 }
 

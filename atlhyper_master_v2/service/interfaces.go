@@ -90,8 +90,7 @@ type QueryAIOps interface {
 	GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
 	// GetAIOpsIncidentCounts 事件列表各筛选的个数（全部 / 进行中 / 已恢复 / 没人认领 / 等复盘）
 	GetAIOpsIncidentCounts(ctx context.Context, clusterID string, grouped bool) (*aiops.IncidentCounts, error)
-	// GetAIOpsLatestExpectedRound 最近一次计划内的中断合起来说（同一次维护时段、同一次发布带出的几起）；没有计划内的为 nil
-	GetAIOpsLatestExpectedRound(ctx context.Context, clusterID string, grouped bool) (*aiops.ExpectedRound, error)
+	QueryIncidentList // 列表另要的几样，见 incident_list.go
 	GetAIOpsIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
 	// GetIncidentConditionTarget 条件开的事件：条件盯的对象（内容完整，给谁看由调用方按 traces.read 裁）；不是条件开的为 nil
 	GetIncidentConditionTarget(ctx context.Context, inc *aiops.Incident) *model.ConditionTargetView
@@ -330,6 +329,8 @@ type QueryConformance interface {
 type QueryChanges interface {
 	// ListChanges 快照比对发现的变更 + AtlHyper 下发的写指令，合并后按时间倒序
 	ListChanges(ctx context.Context, q model.ChangeListQuery) (*model.ChangeListResponse, error)
+	// ListChangeRows 同上，同一次发布的几个组件合成一行；offset 与 limit 按行数
+	ListChangeRows(ctx context.Context, q model.ChangeListQuery) (*model.ChangeRowsResponse, error)
 	// LatestChangeAt 每个对象最近一次某种变更的时间（实体键 → 时间；工作负载列表的「上次更新」用）
 	LatestChangeAt(ctx context.Context, clusterID, kind string) (map[string]time.Time, error)
 }

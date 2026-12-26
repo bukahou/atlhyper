@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/insight"
 )
@@ -36,10 +37,29 @@ func (h *OverviewBriefHandler) Brief(w http.ResponseWriter, r *http.Request) {
 	out, err := h.briefs.Brief(r.Context(), clusterID, time.Now().In(loc), withInvestigation)
 	switch {
 	case errors.Is(err, insight.ErrNotReady):
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有数据")
+		WriteViewError(w, http.StatusNotFound, CodeNoSnapshot, "这个集群还没有数据")
 	case err != nil:
 		WriteInternalError(w, "生成简报失败", err)
 	default:
+		if out.Lead != nil {
+			out.Lead.Incident.Incident = incidentFor(r, out.Lead.Incident.Incident)
+		}
+		for i := range out.Others {
+			out.Others[i].Incident = incidentFor(r, out.Others[i].Incident)
+		}
 		WriteJSON(w, http.StatusOK, out)
 	}
+}
+
+// incidentFor 看的人没有权限的几样去掉：操作人、告警条件的细节（与事件列表同一套）
+func incidentFor(r *http.Request, inc *aiops.Incident) *aiops.Incident {
+	viewer, _ := middleware.GetUserID(r.Context())
+	inc = inc.ForViewer(viewer)
+	if !CanSeeOperators(r) {
+		inc = inc.WithoutOperators()
+	}
+	if !CanSeeConditionSpecifics(r) {
+		inc = inc.WithoutNotifySettings()
+	}
+	return inc
 }

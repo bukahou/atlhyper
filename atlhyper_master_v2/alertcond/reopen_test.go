@@ -140,11 +140,11 @@ func TestReplay_RetriggerAfterWindowIsNewIncident(t *testing.T) {
 			pts = append(pts, sample{at: base.Add(d), value: v})
 		}
 	}
-	add(0, 10*time.Minute, 9)                 // 过线：开一起
-	add(10*time.Minute, 30*time.Minute, 1)    // 回到线内：恢复观察
-	add(30*time.Minute, 40*time.Minute, 9)    // 恢复后 15 分钟再过线：同一起复发
-	add(40*time.Minute, 200*time.Minute, 1)   // 回到线内，稳定两个多小时
-	add(200*time.Minute, 210*time.Minute, 9)  // 再过线：另开一起
+	add(0, 10*time.Minute, 9)                // 过线：开一起
+	add(10*time.Minute, 30*time.Minute, 1)   // 回到线内：恢复观察
+	add(30*time.Minute, 40*time.Minute, 9)   // 恢复后 15 分钟再过线：同一起复发
+	add(40*time.Minute, 200*time.Minute, 1)  // 回到线内，稳定两个多小时
+	add(200*time.Minute, 210*time.Minute, 9) // 再过线：另开一起
 	add(210*time.Minute, 220*time.Minute, 1)
 	_, fires := replayRun([][]sample{pts}, "service.error_rate", model.ConditionOpAbove, 5, 120)
 	if len(fires) != 3 {

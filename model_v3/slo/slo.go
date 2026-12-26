@@ -98,6 +98,10 @@ type SLOWindowData struct {
 type SLOWindowCoverage struct {
 	// IdleBackends 这段时间有样本、但请求数没有增加的后端（看到了零流量；服务键，已排序）
 	IdleBackends []string `json:"idleBackends"`
+	// FirstAt / LastAt 这段时间里入口指标最早与最晚的样本（不分后端）：两者相隔比窗口短 = 数据还不满这个窗口。
+	// 没有样本、查不到、旧版 Agent 时为 nil
+	FirstAt *time.Time `json:"firstAt,omitempty"`
+	LastAt  *time.Time `json:"lastAt,omitempty"`
 }
 
 // SLOHistoryPoint 时序数据点（按桶聚合）

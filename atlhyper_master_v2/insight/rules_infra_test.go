@@ -51,14 +51,53 @@ func TestInfraInsight_Calm(t *testing.T) {
 	if got.Tone != model.ToneWarn {
 		t.Errorf("硬件要注意时是 warn：%s", got.Tone)
 	}
-	if h := asJSON(t, got.Headline); h != `{"code":"infra.ok","params":{"total":6}}` {
-		t.Errorf("headline %s", h)
+	if h := asJSON(t, got.Headline); h != `{"code":"infra.attention","params":{"total":6}}` {
+		t.Errorf("硬件要注意时不只说资源充裕：%s", h)
 	}
-	if d := asJSON(t, got.Detail); d != `[{"code":"infra.usage","params":{"cpuPct":18,"memoryPct":54}},{"code":"infra.hardware","params":{"node":"node-03","part":"disk_await"}}]` {
-		t.Errorf("detail %s", d)
+	if d := asJSON(t, got.Detail); d != `[{"code":"infra.hardware","params":{"node":"node-03","part":"disk_await"}},{"code":"infra.usage","params":{"cpuPct":18,"memoryPct":54}}]` {
+		t.Errorf("要留意的先说：%s", d)
 	}
 	if a := asJSON(t, got.Actions); a != `[{"code":"view_capacity","target":{"kind":"capacity","ref":""}}]` {
 		t.Errorf("actions %s", a)
+	}
+}
+
+// 集群底层写着「留意」时，顶上那句不只说资源充裕：说几项、先看哪一项（重的在前）；丢包比平时多也算
+func TestInfraInsight_PlatformAttention(t *testing.T) {
+	calm := infraInput{summary: summary(6, 6), views: okViews(), health: &model.HardwareHealthResponse{}}
+	if got := infraInsight(calm); got.Headline.Code != CodeInfraOK || got.Tone != model.ToneOK {
+		t.Errorf("都没事：%+v", got)
+	}
+	fine := calm
+	fine.platform = &model.PlatformHealth{Tone: model.ToneUnknown, Rows: []model.PlatformRow{{Key: model.PlatformRowDNS, Tone: model.ToneUnknown}}, Drops: &model.PlatformDrops{Tone: model.ToneOK}}
+	if got := infraInsight(fine); got.Headline.Code != CodeInfraOK {
+		t.Errorf("只是不知道的不算要留意：%+v", got.Headline)
+	}
+	drops := calm
+	drops.platform = &model.PlatformHealth{Tone: model.ToneOK, Rows: []model.PlatformRow{{Key: model.PlatformRowEtcd, Tone: model.ToneOK}}, Drops: &model.PlatformDrops{Tone: model.ToneWarn}}
+	got := infraInsight(drops)
+	if got.Headline.Code != CodeInfraAttention || got.Tone != model.ToneWarn || got.Detail[0].Code != CodeInfraPlatform || got.Detail[0].Params["platformRow"] != "drops" || got.Detail[0].Params["count"] != 1 {
+		t.Errorf("丢包比平时多：%s %+v %+v", got.Tone, got.Headline, got.Detail)
+	}
+	down := calm
+	down.platform = &model.PlatformHealth{Tone: model.ToneCrit, Rows: []model.PlatformRow{{Key: model.PlatformRowDiskWrite, Tone: model.ToneWarn}, {Key: model.PlatformRowEtcd, Tone: model.ToneCrit}}}
+	got = infraInsight(down)
+	if got.Tone != model.ToneCrit || got.Detail[0].Params["platformRow"] != model.PlatformRowEtcd || got.Detail[0].Params["count"] != 2 {
+		t.Errorf("出事的先说：%s %+v", got.Tone, got.Detail)
+	}
+}
+
+// 温度偏高：写多少度、比别的节点高多少；没有别的节点可比时只写多少度
+func TestInfraInsight_Temperature(t *testing.T) {
+	deg, above := 78.4, 24.0
+	in := infraInput{summary: summary(6, 6), views: okViews(), health: &model.HardwareHealthResponse{Issues: []model.HardwareIssue{
+		{NodeName: "node-02", Part: model.HardwarePartCPUTemp, Status: model.HardwareWarn, Value: &deg, Unit: "celsius", AboveOthers: &above}}}}
+	if d := asJSON(t, infraInsight(in).Detail[0]); d != `{"code":"infra.hardware_temp_above","params":{"above":24,"celsius":78.4,"node":"node-02","part":"cpu_temp"}}` {
+		t.Errorf("%s", d)
+	}
+	in.health.Issues[0].AboveOthers = nil
+	if d := asJSON(t, infraInsight(in).Detail[0]); d != `{"code":"infra.hardware_temp","params":{"celsius":78.4,"node":"node-02","part":"cpu_temp"}}` {
+		t.Errorf("%s", d)
 	}
 }
 

@@ -1,0 +1,43 @@
+/** English copy for the incident list. Same shape as ui-incident-list-zh.ts */
+import type { incidentListZh } from "./ui-incident-list-zh";
+
+export const incidentListEn: typeof incidentListZh = {
+  live: "{n} {n|incident|incidents} not fixed yet.",
+  calm: "Nothing is wrong right now. Quiet for {d}.",
+  calmPlain: "Nothing is wrong right now.",
+  sum: { total: "{n} in the last 7 days", known: "{n} with a known cause", median: "Most are over within {d}", common: "Most common: {kind} ({n})" },
+  filters: { all: "All", active: "Not fixed", unclear: "Cause unclear", repeated: "Recurring", planned: "Planned", more: "More", resolved: "Ended", unowned: "Unassigned", postmortem: "Postmortem due" },
+  repeatedHint: "The same problem on the same object, at least {n} {n|time|times} in {days} {days|day|days} and again in the last {again} {again|day|days}; planned ones excluded",
+  objects: "{n} {n|object|objects}",
+  repeat: "{n} {n|time|times} in {days} {days|day|days}, previously {at}",
+  repeatOne: "{n} {n|time|times} in {days} {days|day|days}, all within this incident",
+  col: { when: "When", what: "What happened", why: "Why", lasted: "How long", severity: "Severity" },
+  today: "Today {time}",
+  again: "Came back {n} {n|time|times}, last at {at}",
+  still: "{d}, not fixed",
+  stillOne: "Not fixed",
+  cause: {
+    unclear: "Cause unclear: {s}", gap: "Still missing: {s}", none: "Not investigated", running: "Investigating", failed: "Investigation didn’t finish",
+    planned: "Known in advance: no notifications, no investigation",
+    state: { none: "Not investigated", running: "Investigating", failed: "Investigation didn’t finish", found: "Cause found", partial: "Cause partly found", unclear: "Cause unclear" },
+  },
+  hidden: "Seeing causes needs the “{need}” permission.",
+  owner: "{name} is on it",
+  assigned: "Assigned to {name}",
+  waiting: "Unassigned, notified {d} ago",
+  fold: "{n} {n|object|objects} together, open to see",
+  foldClose: "Close",
+  source: "source",
+  after: "{d} later",
+  same: "same moment",
+  planned: {
+    times: "{n} {n|time|times} in {days} days",
+    rollout: "{name} goes down for about {d} on every release", rolloutPlain: "{name} went down during a release",
+    window: "Down for about {d} in maintenance window “{name}”", windowPlain: "Down in maintenance window “{name}”", windowHidden: "Down in a maintenance window",
+    cordon: "Down for about {d} during maintenance on node {name}", cordonPlain: "Down during maintenance on node {name}",
+    last: "Last time {at}", lastObjects: "Last time {at}, {n} {n|object|objects}", ongoing: "{n} still down",
+    each: "About {d} each",
+  },
+  stats: "More statistics",
+  statsHint: "Incidents per day, who breaks most, average time to recover",
+};

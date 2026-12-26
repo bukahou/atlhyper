@@ -56,6 +56,13 @@ func (p *AlertPipeline) route(state *alertState, kind alert.Kind, force bool, cu
 	if !force && !isResolved && kind != alert.KindRepeat && p.alreadyNotified(state, kind, decision.Timing, now) {
 		return
 	}
+	if link, linked := p.inhibitors[state.alert.Fingerprint]; linked && state.announced() && !isResolved && p.brokeOnItsOwn(state, link) && p.linkedTeller(state, link) != "" {
+		return // 自己坏的已经单独说过一次，其余的由源头那一条说
+	}
+	if kind == alert.KindEscalated && !force && state.queued == nil && p.onlyHeavier(state, now) {
+		log.Info("刚说过，这次只是严重度又升了一档，不另发", "fingerprint", state.alert.Fingerprint, "severity", string(state.alert.Severity), "toldAt", state.changeToldAt)
+		return
+	}
 	p.enqueue(state, groupKey{ruleID: decision.RuleID(), clusterID: state.alert.ClusterID}, kind, decision.Timing, now)
 }
 
@@ -71,13 +78,13 @@ func (p *AlertPipeline) updateHold(state *alertState, current *settings, now tim
 	silencedBy := silence.Match(current.silences, &state.alert, now)
 	suppressedBy := ""
 	switch {
-	case state.alert.Source != alert.SourceHeartbeat && p.clusterOffline(state.alert.ClusterID):
+	case state.alert.Source != alert.SourceHeartbeat && p.clusterOffline(state):
 		suppressedBy = SuppressedByClusterOffline
 	case p.inMaintenance(&state.alert, current, now):
 		suppressedBy = SuppressedByMaintenanceWindow
 	case p.heldByRoot(state):
 		suppressedBy = SuppressedByRootIncident
-	case p.coGroupOf(state) != "":
+	case p.heldByGroup(state) || p.saidWithOthers(state):
 		suppressedBy = SuppressedByCoGroup
 	case p.coveredByRoot(state):
 		suppressedBy = SuppressedByRootCovered
@@ -89,11 +96,11 @@ func (p *AlertPipeline) updateHold(state *alertState, current *settings, now tim
 	return state.held()
 }
 
-// clusterOffline 该集群的 Agent 离线告警是否正在持续。它自己被维护时段压着时不算：没有人收到「集群失联」，
-// 再把别的告警压掉，时段前就有的故障也没人通知了
-func (p *AlertPipeline) clusterOffline(clusterID string) bool {
-	heartbeat := p.alerts[alert.HeartbeatFingerprint(clusterID)]
-	return heartbeat != nil && heartbeat.alert.Status == alert.StatusFiring && heartbeat.suppressedBy != SuppressedByMaintenanceWindow
+// clusterOffline 这条告警所在集群的 Agent 离线告警是否正在持续、说过或正要说，并且发得到这条告警该发到的人。它自己说不出去（被维护时段压着、被静默）时不算：
+// 没有人收到「集群失联」，再把别的告警压掉，原来就有的故障也没人通知了
+func (p *AlertPipeline) clusterOffline(state *alertState) bool {
+	heartbeat := p.alerts[alert.HeartbeatFingerprint(state.alert.ClusterID)]
+	return heartbeat != nil && heartbeat.alert.Status == alert.StatusFiring && heartbeat.suppressedBy != SuppressedByMaintenanceWindow && p.spokenFor(heartbeat) && p.reaches(heartbeat, state)
 }
 
 // refreshHolds 每一轮重新判断全部告警的静默与抑制。
@@ -124,15 +131,22 @@ func (p *AlertPipeline) refreshHolds(current *settings, now time.Time) {
 func (p *AlertPipeline) scheduleRepeats(current *settings, now time.Time) {
 	for _, fingerprint := range p.sortedFingerprints() {
 		state := p.alerts[fingerprint]
-		if state.alert.Status != alert.StatusFiring || state.held() || state.queued != nil || state.wantKind != "" {
+		if state.alert.Status != alert.StatusFiring || state.held() || state.queued != nil || state.wantKind != "" || now.Before(state.settlesAt) {
+			continue
+		}
+		if state.announced() && state.alert.ToldOnce() {
 			continue
 		}
 		interval := current.route(&state.alert).Timing.RepeatInterval
+		if state.announced() { // 还没人收到过的照原来的间隔补发
+			interval = state.alert.RepeatInterval(interval, now)
+		}
 		if interval <= 0 || now.Sub(state.lastAttemptAt) < interval {
 			continue
 		}
 		if state.announced() {
 			state.wantKind = alert.KindRepeat
+			p.refreshMemory(&state.alert, now)
 		} else {
 			state.wantKind = state.alert.Kind
 		}

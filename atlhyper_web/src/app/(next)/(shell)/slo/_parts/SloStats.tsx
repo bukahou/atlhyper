@@ -11,10 +11,10 @@ import { Stat } from "@/ui/primitives/layout";
 import { PendingStats } from "@/ui/states/PendingStats";
 import { budgetLeft } from "@/ui/slo/budget";
 
-export function SloStats({ summary, failed = false }: { summary?: SLOSummary; failed?: boolean }) {
+export function SloStats({ summary, error }: { summary?: SLOSummary; error?: unknown }) {
   const { t } = useI18n();
   const s = t.ui.slo.stats;
-  if (!summary) return <PendingStats labels={[s.passing, s.avg, s.tightest, s.slowest]} failed={failed} />;
+  if (!summary) return <PendingStats labels={[s.passing, s.avg, s.tightest, s.slowest]} error={error} />;
   const units = t.ui.services.units;
   const total = summary.total;
   // 分母只算判得出的入口（目标窗口里有请求）；没有请求、没读到的另外说
@@ -22,6 +22,7 @@ export function SloStats({ summary, failed = false }: { summary?: SLOSummary; fa
   const passing = summary.passing;
   const note =
     (summary.noData > 0 ? fill(s.passingNoteQuiet, { total, n: summary.noData }) : fill(s.passingNote, { total })) +
+    (summary.tooEarly > 0 ? fill(s.passingNoteEarly, { n: summary.tooEarly }) : "") +
     (summary.notCollected > 0 ? fill(s.passingNoteMissing, { n: summary.notCollected }) : "");
   const slowest = summary?.slowest ? msText(summary.slowest.value, units).split(" ") : null;
   const tightest = summary.tightestBudget ? budgetLeft(summary.tightestBudget.value, t.ui.slo.budgetExhausted) : null;

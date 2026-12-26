@@ -3,6 +3,7 @@
 package core
 
 import (
+	"slices"
 	"time"
 
 	"go.opentelemetry.io/otel/metric"
@@ -15,12 +16,15 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/impact"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/aiops/k8sevents"
+	"AtlHyper/atlhyper_master_v2/aiops/memoryfill"
 	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/atlhyper_master_v2/platformhealth"
+	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/model_v3/testtools"
 )
 
@@ -31,6 +35,10 @@ type EngineConfig struct {
 	BaselineRepo database.AIOpsBaselineRepository
 	IncidentRepo database.AIOpsIncidentRepository
 	SLORepo      database.SLORepository
+	// NewUsuals 「持续变差」里被人认作新的平时的几项；nil = 不能认
+	NewUsuals database.NewUsualRepository
+	// MemoryTrends 各容器的内存走势落在哪里；nil = 不落库，主控重启后从头看起
+	MemoryTrends database.MemoryTrendRepository
 	// RiskHistoryRepo 集群风险分的历史；为 nil 时不记
 	RiskHistoryRepo database.AIOpsRiskHistoryRepository
 	FlushInterval   time.Duration
@@ -38,10 +46,14 @@ type EngineConfig struct {
 	Detectors detector.Gate
 	// NodeReboots 变更记录器比出来的节点重启（节点不就绪或重启当根因）；nil = 只看节点的 Ready 条件
 	NodeReboots NodeReboots
+	// Platform 集群底层的判断（节点之间、磁盘写入、etcd、DNS）；nil = 不看
+	Platform platformhealth.Watcher
 	// Releases 变更记录里工作负载的发布（同一次发布带出的几起归成一组）；nil = 不按发布归组
 	Releases Releases
-	// Expected 判断一起中断是不是计划内的；nil = 一律按正常故障
-	Expected expected.Judge
+	// Expected 判断一起中断是不是计划内的；先封锁再下线的节点由引擎自己判，总是在内
+	Expected expected.Judges
+	// Telemetry 监控数据断没断的判断（通知模块读同一份）；nil = 不判
+	Telemetry *telemetrygap.Memory
 	// TestTools 测试工具名单：来源命中名单前缀的 K8s 事件不记进事件（与 K8s 事件落库同一份）；空 = 都记
 	TestTools testtools.List
 	// RecurrenceJournal 复发日志（主库旁边另一个 SQLite 文件）：复发写进主库之前先记下，停机时没写成的下次启动补写；nil = 不记
@@ -63,6 +75,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		incStore.ExportMetrics(cfg.Meter)
 	}
 
+	nodeDowns := nodedown.NewTracker()
 	e := &engine{
 		store:         cfg.Store,
 		corr:          correlator.NewCorrelator(),
@@ -73,24 +86,28 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		sloRepo:       cfg.SLORepo,
 		riskRepo:      cfg.RiskHistoryRepo,
 		detectors:     cfg.Detectors,
+		newUsuals:     newUsuals{repo: cfg.NewUsuals},
+		memory:        memoryTrends{tracker: memoryfill.NewTracker(), repo: cfg.MemoryTrends},
 		anomalyCache:  make(map[string][]*aiops.AnomalyResult),
 		coGroups:      cogroup.NewTracker(),
 		impacts:       impact.NewTracker(),
 		k8sEvents:     k8sevents.NewTracker(),
 		testTools:     cfg.TestTools,
-		nodeDowns:     nodedown.NewTracker(),
+		nodeDowns:     nodeDowns,
+		telemetry:     cfg.Telemetry,
 		crashes:       baseline.NewCrashMemory(),
 		reboots:       cfg.NodeReboots,
+		platform:      cfg.Platform,
 		releases:      cfg.Releases,
-		expected:      expectedIncidents{judge: cfg.Expected},
+		expected:      expectedIncidents{judge: append(slices.Clone(cfg.Expected), expected.NewCordonJudge(nodeDowns))},
 		flushInterval: cfg.FlushInterval,
 	}
 
 	// 已挂到因果源头下的事件不归进「同时 / 先后出同样的事」的组
 	e.coGroups.SetExclude(e.links.hasCausalRoot)
 
-	// 创建状态机，engine 本身作为 TransitionHandler；事件号由事件存储一侧分配
-	e.sm = statemachine.NewStateMachine(e, incident.NewIncidentID)
+	// 创建状态机，它的变化经 smTransitions 接进引擎；事件号由事件存储一侧分配
+	e.sm = statemachine.NewStateMachine(smTransitions{e}, incident.NewIncidentID)
 	e.sm.SetExpected(e.ExpectedState, e.expectDetected)
 	if cfg.Now != nil {
 		e.now = cfg.Now

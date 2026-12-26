@@ -12,7 +12,7 @@
 //	根因都是两端各自演进、没有单一对齐点。
 //
 // 维护规则（由 metrics_catalog_test.go 强制）：
-//   - metrics.go / summary.go 的 SQL 每引用一个新 node_* 指标，必须同步加进本清单
+//   - metrics*.go / summary.go 的 SQL 每引用一个新 node_* 指标，必须同步加进本清单
 //   - 清单里的每一项必须在 SQL 中被实际使用（不允许"预留"）
 //   - 改完清单后重新生成 keep regex 更新 collector.yaml
 //
@@ -31,6 +31,13 @@ import "strings"
 // 没有数据，自检据此把它们与「采集配置漂移」分开，不报错。
 var hardwareDependentMetrics = map[string]string{
 	"node_hwmon_in_lcrit_alarm_volts": "带欠压告警位的板子（如树莓派）",
+}
+
+// optionalMetrics 可以没有的指标（值为没有时怎样）：照常列在清单里、照常采集，但采集器的配置还没更新、
+// 或内核太旧（5.5 之前不记刷写）时没有，查询那边会改用别的数，契约自检不报错。
+var optionalMetrics = map[string]string{
+	metricDiskFlushes:      "磁盘写入慢不慢改看写入平均",
+	metricDiskFlushSeconds: "磁盘写入慢不慢改看写入平均",
 }
 
 // NodeExporterMetrics 按 node-exporter collector 分组。顺序仅为阅读方便，无语义。
@@ -59,6 +66,8 @@ var NodeExporterMetrics = []string{
 	"node_disk_read_time_seconds_total",        // ÷ reads_completed = 平均读延迟
 	"node_disk_write_time_seconds_total",       // ÷ writes_completed = 平均写延迟
 	"node_disk_io_time_weighted_seconds_total", // 速率 = 平均队列深度
+	metricDiskFlushes,                          // 刷写次数
+	metricDiskFlushSeconds,                     // ÷ 刷写次数 = 平均刷写耗时（metrics_disk_flush.go）
 	"node_filesystem_size_bytes",
 	"node_filesystem_avail_bytes",
 	"node_filesystem_files",      // inode 总数
@@ -67,6 +76,7 @@ var NodeExporterMetrics = []string{
 
 	// ── netdev / netclass ──
 	"node_network_up",
+	"node_network_carrier_changes_total", // 断开、连回各加 1，开机清零：增量 = 断过几次（nic_carrier.go）
 	"node_network_speed_bytes",
 	"node_network_mtu_bytes",
 	"node_network_receive_bytes_total",
@@ -132,6 +142,26 @@ var NodeExporterMetrics = []string{
 	// ── uname / boot ──
 	"node_uname_info",
 	"node_boot_time_seconds",
+}
+
+// missingMetrics 把清单里近期没有数据的指标分成三类：
+//   - drifted：任何节点都应该有，缺了说明 Collector 的 keep regex 与清单漂移
+//   - hardwareAbsent：只有特定硬件才提供，集群里没有这种硬件时必然缺席，不是漂移
+//   - optionalAbsent：可以没有（optionalMetrics），查询那边改用别的数
+func missingMetrics(collected map[string]struct{}) (drifted, hardwareAbsent, optionalAbsent []string) {
+	for _, name := range NodeExporterMetrics {
+		if _, ok := collected[name]; ok {
+			continue
+		}
+		if _, hardwareDependent := hardwareDependentMetrics[name]; hardwareDependent {
+			hardwareAbsent = append(hardwareAbsent, name)
+		} else if _, optional := optionalMetrics[name]; optional {
+			optionalAbsent = append(optionalAbsent, name)
+		} else {
+			drifted = append(drifted, name)
+		}
+	}
+	return drifted, hardwareAbsent, optionalAbsent
 }
 
 // NodeExporterKeepRegex 生成 Collector metric_relabel_configs 用的 keep 正则（不含首尾锚点，

@@ -12,8 +12,8 @@ export type NotifySeverity = "low" | "medium" | "high" | "critical";
 export const NOTIFY_SEVERITIES: readonly NotifySeverity[] = ["low", "medium", "high", "critical"];
 
 /** 告警来源：AIOps 事件 / Agent 心跳 / 旧的逐条 K8s Warning 事件 */
-export type NotifyAlertSource = "incident" | "heartbeat" | "k8s_event" | "probe";
-export const NOTIFY_ALERT_SOURCES: readonly NotifyAlertSource[] = ["incident", "heartbeat", "k8s_event", "probe"];
+export type NotifyAlertSource = "incident" | "heartbeat" | "telemetry" | "k8s_event" | "probe";
+export const NOTIFY_ALERT_SOURCES: readonly NotifyAlertSource[] = ["incident", "heartbeat", "telemetry", "k8s_event", "probe"];
 
 // ============================================================
 // 通知策略
@@ -81,10 +81,13 @@ type NotifyNoticeKind =
   | "owner_handed_off"
   | "owner_released"
   | "plan_auto_executed"
+  | "plan_waiting"
   | "plan_succeeded"
   | "plan_failed"
   | "plan_rolled_back"
-  | "plan_rollback_failed";
+  | "plan_rollback_failed"
+  | "plan_rollback_not_recovered"
+  | "plan_rollback_unjudged";
 
 /** 一条送达记录对应的变化；repeat = 重复提醒；说明类消息的指纹是 notice:<编号> */
 export type NotifyDeliveryKind = NotifyAlertKind | "repeat" | NotifyNoticeKind;

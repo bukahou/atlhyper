@@ -1,0 +1,162 @@
+// trace_services.go 按服务、按接口的聚合统计。
+
+package query
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"AtlHyper/model_v3/apm"
+)
+
+// maxListServices 服务列表一次最多几行（命名空间 × 服务 × 环境），远多于正常集群
+const maxListServices = 2000
+
+// listServicesQuery 服务端的段按（服务名，命名空间，环境）聚合；带出 K8s 落点（K8s 命名空间、工作负载、任一个 Pod）
+func listServicesQuery(sec int64, whereClause string) string {
+	return fmt.Sprintf(`
+		SELECT ServiceName,
+		       `+serviceNamespaceExpr("")+` AS ns,
+		       `+envExpr("")+` AS env,
+		       anyLast(`+resourceAttrExpr("", apm.ResAttrK8sDeployment)+`) AS workload,
+		       anyLast(`+k8sNamespaceExpr("")+`) AS k8sNs,
+		       anyLast(`+workloadRefExpr()+`) AS workloadRef,
+		       anyLast(`+resourceAttrExpr("", apm.ResAttrK8sPod)+`) AS pod,
+		       count() AS spanCount,
+		       countIf(`+serverFailureCond()+`) AS errorCount,
+		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
+		       avg(Duration) / 1e6 AS avgMs,
+		       arrayElement(quantiles(0.50, 0.95, 0.99)(Duration), 1) / 1e6 AS p50Ms,
+		       arrayElement(quantiles(0.50, 0.95, 0.99)(Duration), 2) / 1e6 AS p95Ms,
+		       arrayElement(quantiles(0.50, 0.95, 0.99)(Duration), 3) / 1e6 AS p99Ms,
+		       count() / %d AS rps,
+		       max(Timestamp) AS latestSpan,
+		       maxIf(Timestamp, Duration > %d) AS latestSlow
+		FROM otel_traces
+		WHERE %s
+		GROUP BY ServiceName, ns, env
+		LIMIT %d
+	`, sec, int64(apm.HighP99LatencyMs*time.Millisecond), whereClause, maxListServices)
+}
+
+// ListServices 查询服务列表（聚合统计）：一行 =（服务名，命名空间，环境）
+func (r *traceRepository) ListServices(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error) {
+	sec := traceTimeSec(since, startTime, endTime)
+	timeConds, timeArgs := traceTimeCondition("Timestamp", since, startTime, endTime)
+
+	whereClause := "SpanKind = " + apm.SQLSpanKindServer
+	for _, c := range timeConds {
+		whereClause += " AND " + c
+	}
+	query := listServicesQuery(sec, whereClause)
+
+	rows, err := r.client.Query(ctx, query, timeArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("list services: %w", err)
+	}
+	defer rows.Close()
+
+	skips := newScanSkips("listServices")
+	defer skips.report()
+	var result []apm.APMService
+	for rows.Next() {
+		var s apm.APMService
+		var latestSpan, latestSlow time.Time
+		var workloadRef string
+		if err := rows.Scan(
+			&s.Name, &s.Namespace, &s.Environment, &s.Workload, &s.K8sNamespace, &workloadRef, &s.Pod, &s.SpanCount, &s.ErrorCount,
+			&s.SuccessRate, &s.AvgDurationMs, &s.P50Ms, &s.P95Ms, &s.P99Ms, &s.RPS, &latestSpan, &latestSlow,
+		); err != nil {
+			skips.add(err)
+			continue
+		}
+		s.WorkloadKind, s.WorkloadName = apm.SplitWorkloadRef(workloadRef)
+		s.LatestSpanUnixNano = latestSpan.UnixNano()
+		if latestSlow.Unix() > 0 { // 一个慢请求都没有时 maxIf 给的是 1970-01-01
+			s.LatestSlowUnixNano = latestSlow.UnixNano()
+		}
+		s.SuccessRate = roundTo(s.SuccessRate, 4)
+		s.AvgDurationMs = roundTo(s.AvgDurationMs, 2)
+		s.P50Ms = roundTo(s.P50Ms, 2)
+		s.P95Ms = roundTo(s.P95Ms, 2)
+		s.P99Ms = roundTo(s.P99Ms, 2)
+		s.RPS = roundRPS(s.RPS)
+		result = append(result, s)
+	}
+	if result == nil {
+		result = []apm.APMService{}
+	}
+	return result, rows.Err()
+}
+
+// maxListOperations 接口统计一次最多几行（按请求数从多到少）
+const maxListOperations = apm.MaxListOperations
+
+// listOperationsQuery 服务端的段按（服务名，命名空间，环境，操作名）聚合：两个命名空间（或两个环境）里同名的服务各算各的
+func listOperationsQuery(sec int64, whereClause string) string {
+	return fmt.Sprintf(`
+		SELECT ServiceName,
+		       `+serviceNamespaceExpr("")+` AS ns,
+		       `+envExpr("")+` AS env,
+		       `+operationExpr()+` AS operation,
+		       count() AS spanCount,
+		       countIf(`+serverFailureCond()+`) AS errorCount,
+		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
+		       avg(Duration) / 1e6 AS avgMs,
+		       quantiles(0.50, 0.95, 0.99)(Duration) AS qs,
+		       qs[1] / 1e6 AS p50Ms,
+		       qs[2] / 1e6 AS p95Ms,
+		       qs[3] / 1e6 AS p99Ms,
+		       count() / %d AS rps
+		FROM otel_traces
+		WHERE %s
+		GROUP BY ServiceName, ns, env, operation
+		ORDER BY spanCount DESC
+		LIMIT %d
+	`, sec, whereClause, maxListOperations)
+}
+
+// ListOperations 查询操作级聚合统计（按服务名、命名空间、环境、操作名）
+func (r *traceRepository) ListOperations(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.OperationStats, error) {
+	sec := traceTimeSec(since, startTime, endTime)
+	timeConds, timeArgs := traceTimeCondition("Timestamp", since, startTime, endTime)
+
+	whereClause := "SpanKind = " + apm.SQLSpanKindServer
+	for _, c := range timeConds {
+		whereClause += " AND " + c
+	}
+	query := listOperationsQuery(sec, whereClause)
+
+	rows, err := r.client.Query(ctx, query, timeArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("list operations: %w", err)
+	}
+	defer rows.Close()
+
+	skips := newScanSkips("listOperations")
+	defer skips.report()
+	var result []apm.OperationStats
+	for rows.Next() {
+		var o apm.OperationStats
+		var qs []float64
+		if err := rows.Scan(
+			&o.ServiceName, &o.Namespace, &o.Environment, &o.OperationName, &o.SpanCount, &o.ErrorCount,
+			&o.SuccessRate, &o.AvgDurationMs, &qs, &o.P50Ms, &o.P95Ms, &o.P99Ms, &o.RPS,
+		); err != nil {
+			skips.add(err)
+			continue
+		}
+		o.SuccessRate = roundTo(o.SuccessRate, 4)
+		o.AvgDurationMs = roundTo(o.AvgDurationMs, 2)
+		o.P50Ms = roundTo(o.P50Ms, 2)
+		o.P95Ms = roundTo(o.P95Ms, 2)
+		o.P99Ms = roundTo(o.P99Ms, 2)
+		o.RPS = roundRPS(o.RPS)
+		result = append(result, o)
+	}
+	if result == nil {
+		result = []apm.OperationStats{}
+	}
+	return result, rows.Err()
+}

@@ -18,22 +18,25 @@ func allowAll(string) bool { return true }
 
 const goodReport = `{
   "summary": "inventory-db-0 内存不够，被反复终止",
-  "rootCause": {"statement": "内存上限 512Mi 不够用", "entityKey": "data/pod/inventory-db-0"},
+  "causes": {
+    "direct": {"statement": "容器内存超限被终止", "entityKey": "data/pod/inventory-db-0", "confidence": 0.95},
+    "root": {"statement": "内存上限 512Mi 不够用", "entityKey": "data/statefulset/inventory-db", "confidence": 0.8},
+    "gap": ""
+  },
   "confirmed": [{"statement": "它最早出问题", "basis": "比 checkout 早 1 分钟", "key": "db-first"}],
   "ruledOut": [{"statement": "不是发布引起的", "basis": "最近 24 小时没有变更", "key": "recent-deploy"}],
   "open": [],
-  "proposals": [{"title": "内存上限调到 1Gi", "rationale": "按数据量估算要 800Mi", "command": "kubectl set resources ..."}],
-  "confidence": 0.8
+  "proposals": [{"title": "内存上限调到 1Gi", "rationale": "按数据量估算要 800Mi", "command": "kubectl set resources ..."}]
 }`
 
 func TestReportTool_ValidatesAndKeeps(t *testing.T) {
 	box := &reportBox{}
 	tool := newReportTool(box, "", nil, reportCode{})
-	if tool.Name() != ReportName || !strings.Contains(string(tool.InputSchema()), `"rootCause"`) {
+	if tool.Name() != ReportName || !strings.Contains(string(tool.InputSchema()), `"causes"`) {
 		t.Fatalf("schema：%s", tool.InputSchema())
 	}
 	for name, raw := range map[string]string{
-		"缺根因":     `{"summary":"x","confirmed":[],"ruledOut":[],"open":[],"proposals":[],"confidence":0.5}`,
+		"缺原因":     `{"summary":"x","confirmed":[],"ruledOut":[],"open":[],"proposals":[]}`,
 		"把握超出范围":  strings.Replace(goodReport, `"confidence": 0.8`, `"confidence": 3`, 1),
 		"未知字段":    strings.Replace(goodReport, `"summary"`, `"extra": 1, "summary"`, 1),
 		"根因一句话太长": strings.Replace(goodReport, "内存上限 512Mi 不够用", strings.Repeat("长", maxStatement+1), 1),
@@ -49,14 +52,14 @@ func TestReportTool_ValidatesAndKeeps(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := box.take()
-	if r == nil || r.RootCause.EntityKey != "data/pod/inventory-db-0" || len(r.Confirmed) != 1 || len(r.Proposals) != 1 {
+	if r == nil || r.RootCause.EntityKey != "data/statefulset/inventory-db" || r.Confidence != 0.8 || len(r.Confirmed) != 1 || len(r.Proposals) != 1 {
 		t.Fatalf("收下的报告：%+v", r)
 	}
 	findings, proposals, err := storedReport(r)
 	if err != nil || !strings.Contains(findings, `"ruledOut":[{"statement":"不是发布引起的"`) || !strings.HasPrefix(proposals, `[{"title":"内存上限调到 1Gi"`) {
 		t.Errorf("存库形态：%s / %s / %v", findings, proposals, err)
 	}
-	if s := reportAsSummary(r, "inc-1"); s.RootCauseAnalysis != "内存上限 512Mi 不够用" || s.Recommendations[0].Action != "内存上限调到 1Gi" {
+	if s := reportAsSummary(r, "inc-1"); s.RootCauseAnalysis != "直接原因：容器内存超限被终止。根本原因：内存上限 512Mi 不够用。" || s.Recommendations[0].Action != "内存上限调到 1Gi" {
 		t.Errorf("旧三列：%+v", s)
 	}
 }
@@ -170,7 +173,7 @@ func TestReportTool_RejectionsSayWhereAndWhy(t *testing.T) {
 		"依据太长":      {strings.Replace(goodReport, "比 checkout 早 1 分钟", long, 1), "confirmed[0].basis", toolkit.IssueTooLong},
 		"不确定的没写依据":  {strings.Replace(goodReport, `"open": []`, `"open": [{"statement": "是否还有别的原因", "basis": "", "key": "other-cause"}]`, 1), "open[0].basis", toolkit.IssueEmpty},
 		"证实了的太多":    {strings.Replace(goodReport, `"confirmed": [{"statement": "它最早出问题", "basis": "比 checkout 早 1 分钟", "key": "db-first"}]`, `"confirmed": [`+nine+`]`, 1), "confirmed", toolkit.IssueTooMany},
-		"把握超出范围":    {strings.Replace(goodReport, `"confidence": 0.8`, `"confidence": 3`, 1), "confidence", toolkit.IssueOutOfRange},
+		"把握超出范围":    {strings.Replace(goodReport, `"confidence": 0.8`, `"confidence": 3`, 1), "causes.root.confidence", toolkit.IssueOutOfRange},
 		"改资源没写改成多少": {strings.Replace(goodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {}}`, 1), "proposals[0].change", toolkit.IssueInvalidValue},
 	} {
 		box := &reportBox{}

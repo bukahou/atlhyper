@@ -71,7 +71,9 @@ export function DomainDetail({ id, domain, window, windowOptions }: { id?: strin
   const history = useQuery(sloDomainHistoryQuery(clusterId, domain.domain, window));
   const latency = useQuery(sloLatencyDistributionQuery(clusterId, domain.domain, window));
   const insight = useQuery(sloDomainInsightQuery(clusterId, domain.domain, window));
-  const points = (history.data?.history ?? []).map((p) => ({ t: Date.parse(p.timestamp), v: p.errorBudget }));
+  // 后端说数据还太少、先不下结论时，预算曲线也不画
+  const early = domain.partialData?.enough === false && domain.targetSummary !== null;
+  const points = (early ? [] : (history.data?.history ?? [])).map((p) => ({ t: Date.parse(p.timestamp), v: p.errorBudget }));
   const last = points.length > 0 ? points[points.length - 1].v : undefined;
   const lastLeft = last === undefined ? undefined : budgetLeft(last, t.ui.slo.budgetExhausted);
   const services = domain.services.map((x) => x.serviceName).filter(Boolean);
@@ -82,7 +84,7 @@ export function DomainDetail({ id, domain, window, windowOptions }: { id?: strin
         id={id}
         className="c12 subh"
         title={<span className="mono">{domain.domain}</span>}
-        desc={services.length > 0 ? fill(s.through, { services: services.join("、") }) : ""}
+        desc={services.length > 0 ? fill(s.through, { services: services.join(t.ui.join.list) }) : ""}
         actions={
           can("slo.manage") ? (
             <Btn small onClick={() => setEditing(true)}>{t.ui.slo.target.edit}</Btn>
@@ -103,7 +105,7 @@ export function DomainDetail({ id, domain, window, windowOptions }: { id?: strin
       >
         <QueryBlock signal="slo" query={history} requireCluster>
           {/* 刻度（0 / 50 / 100）照写百分数；超支时的读数（负数）写「已用完」 */}
-          {() => <TimeChart points={points} yMax={100} format={(v) => (v < 0 ? budgetLeftText(v, t.ui.slo.budgetExhausted) : `${Math.round(v)}%`)} label={s.budget} empty={s.empty} />}
+          {() => <TimeChart points={points} yMax={100} format={(v) => (v < 0 ? budgetLeftText(v, t.ui.slo.budgetExhausted) : `${Math.round(v)}%`)} label={s.budget} empty={early ? t.ui.slo.tooEarly : s.empty} />}
         </QueryBlock>
       </ChartCard>
       <Card title={s.latency} aside={<span>{fill(s.latencySub, { window: windowName })}</span>} className="c4" pad>

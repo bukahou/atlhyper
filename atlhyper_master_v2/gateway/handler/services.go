@@ -5,7 +5,9 @@ import (
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/telemetry"
 )
 
 // serviceListReader 只用这几个方法（service.Query 满足）
@@ -33,10 +35,10 @@ type APMWindowFetcher interface {
 	FetchAPMWindow(r *http.Request, clusterID string, want APMRequest) (*model.APMWindow, error)
 }
 
-// APMRequest 这一页要哪些：Detail 另查接口统计；Series 查同一个时间窗的分桶曲线（Service 非空时只查这个服务的，
+// APMRequest 这一页要哪些：服务统计之外的 Parts；Series 查同一个时间窗的分桶曲线（Service 非空时只查这个服务的，
 // Env 非 nil 时只查这个环境的）
 type APMRequest struct {
-	Detail             bool
+	Parts              apmwindow.Parts
 	Series             bool
 	Service, Namespace string
 	Env                *string
@@ -111,7 +113,9 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out, err := h.svc.ListServiceRows(r.Context(), clusterID, win, env)
+	ctx, done := telemetry.Step(r.Context(), "assemble services.list")
+	out, err := h.svc.ListServiceRows(ctx, clusterID, win, env)
+	done(err)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取服务列表失败")
 		return
@@ -141,11 +145,13 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "读取服务详情失败")
 		return
 	}
-	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Detail: true, Series: true, Service: tracedName, Namespace: tracedNs, Env: tracedEnv})
+	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Parts: apmwindow.Parts{Topology: true, Operations: true}, Series: true, Service: tracedName, Namespace: tracedNs, Env: tracedEnv})
 	if !ok {
 		return
 	}
-	out, err := h.svc.GetServiceDetail(r.Context(), clusterID, ns, name, win, env)
+	ctx, done := telemetry.Step(r.Context(), "assemble services.detail")
+	out, err := h.svc.GetServiceDetail(ctx, clusterID, ns, name, win, env)
+	done(err)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取服务详情失败")
 		return
@@ -164,11 +170,13 @@ func (h *ServicesHandler) Map(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
 		return
 	}
-	win, ok := h.apmWindow(w, r, clusterID, APMRequest{})
+	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Parts: apmwindow.Parts{Topology: true}})
 	if !ok {
 		return
 	}
-	out, err := h.svc.GetServiceMap(r.Context(), clusterID, win)
+	ctx, done := telemetry.Step(r.Context(), "assemble services.map")
+	out, err := h.svc.GetServiceMap(ctx, clusterID, win)
+	done(err)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取依赖图失败")
 		return

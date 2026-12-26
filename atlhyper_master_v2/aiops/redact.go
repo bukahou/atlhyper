@@ -2,6 +2,7 @@ package aiops
 
 import (
 	"encoding/json"
+	"slices"
 
 	"AtlHyper/atlhyper_master_v2/database"
 )
@@ -15,7 +16,7 @@ func (inc *Incident) WithoutOperators() *Incident {
 		cp.Owner = &IncidentOwner{ClaimedAt: inc.Owner.ClaimedAt, Awaiting: inc.Owner.Awaiting, Mine: inc.Owner.Mine} // 「是不是你」不带别人的名字
 	}
 	if inc.PlanRecovery != nil {
-		cp.PlanRecovery = &IncidentPlanRecovery{Plans: inc.PlanRecovery.Plans, ApprovedBy: []string{}, Auto: inc.PlanRecovery.Auto}
+		cp.PlanRecovery = &IncidentPlanRecovery{Plans: inc.PlanRecovery.Plans, ApprovedBy: []string{}, Auto: inc.PlanRecovery.Auto, Unclear: inc.PlanRecovery.Unclear}
 	}
 	return &cp
 }
@@ -33,8 +34,8 @@ func (d *IncidentDetail) WithoutOperators() *IncidentDetail {
 			}
 			tc := *t
 			switch t.EventType {
-			case TimelineClaimed, TimelineHandedOff, TimelineReleased, TimelinePlanApproved:
-				tc.Detail = "" // 方案批准那一条的原文带着批准人
+			case TimelineClaimed, TimelineHandedOff, TimelineReleased, TimelinePlanApproved, TimelinePlanWithdrawn, TimelinePlanVerified, TimelineNewUsual, TimelineNewUsualUndone:
+				tc.Detail = "" // 方案批准、撤回、核实那几条的原文带着是谁
 			case TimelineInvestigationFailed:
 				tc.Detail = investigationFailedWithoutOperators(t.Detail)
 			}
@@ -47,6 +48,11 @@ func (d *IncidentDetail) WithoutOperators() *IncidentDetail {
 			it.Actor, it.Target, it.Note = "", "", ""
 			cp.TimelineView[i] = it
 		}
+	}
+	if d.NewUsual != nil {
+		n := *d.NewUsual
+		n.AcceptedBy, n.UndoneBy = "", ""
+		cp.NewUsual = &n
 	}
 	return &cp
 }
@@ -116,7 +122,27 @@ func (inc *Incident) WithoutNotifySettings() *Incident {
 		x := inc.Expected.withoutWindowName()
 		cp.Expected = &x
 	}
+	cp.What = inc.What.WithoutCondition()
+	if inc.Root != nil {
+		root := withoutConditions([]IncidentLinkRef{*inc.Root})[0]
+		cp.Root = &root
+	}
+	cp.Impacted = withoutConditions(inc.Impacted)
+	if inc.CoGroup != nil {
+		g := *inc.CoGroup
+		g.Members = withoutConditions(g.Members)
+		cp.CoGroup = &g
+	}
 	return &cp
+}
+
+// withoutConditions 关联的几起里，条件开的不带条件的名字与数
+func withoutConditions(refs []IncidentLinkRef) []IncidentLinkRef {
+	out := slices.Clone(refs)
+	for i := range out {
+		out[i].What = out[i].What.WithoutCondition()
+	}
+	return out
 }
 
 // withoutWindowName 去掉维护时段的名字与编号；发布的原样

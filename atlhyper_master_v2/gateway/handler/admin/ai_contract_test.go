@@ -67,7 +67,6 @@ func TestAISettingsEndpoints_MatchSpec(t *testing.T) {
 		full               bool
 	}{
 		{http.MethodGet, "/api/v2/ai/providers", "", h.ProvidersHandler, 200, true},
-		{http.MethodGet, "/api/v2/ai/settings", "", h.SettingsHandler, 200, true},
 		{http.MethodGet, "/api/v2/ai/budgets", "", h.BudgetsHandler, 200, true},
 		{http.MethodPost, "/api/v2/ai/providers", `{"name":"备用","provider":"ollama","model":"llama3","baseUrl":"http://ollama.example.com:11434"}`, h.ProvidersHandler, 201, false},
 		{http.MethodPost, "/api/v2/ai/providers", `{"name":"备用","provider":"nope","model":"x"}`, h.ProvidersHandler, 400, false},

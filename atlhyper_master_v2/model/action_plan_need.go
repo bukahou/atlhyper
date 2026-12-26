@@ -16,6 +16,8 @@ const (
 	PlanNeedIncidentOpen = "incident_open"
 	// PlanNeedEvidence 动作有依据：给出建议的调查报告是结构化的、有证实了的判断、对根因的把握不低于 PlanAutoMinConfidence
 	PlanNeedEvidence = "evidence"
+	// PlanNeedChangeEvidence 这条改动指得到依据：来源报告里有一条证实了的判断说的就是它改的对象（按实体键对，见 actions/change_evidence.go）
+	PlanNeedChangeEvidence = "change_evidence"
 	// PlanNeedLatestReport 给出建议的调查报告仍是那起事件最新的深度分析（没被更新的调查取代）
 	PlanNeedLatestReport = "latest_report"
 	// PlanNeedAuthorized 执行那一刻档位仍是「自己动手」、白名单仍含这一类（只对自动执行核对）
@@ -26,20 +28,28 @@ const (
 	// PlanNeedTargetUID 改的对象带 UID（Agent 不是旧版本）：旧版 Agent 不带 UID，是不是同一个对象只能按创建时间核对（弱核对：
 	// 同一秒删掉重建的认不出）
 	PlanNeedTargetUID = "target_uid"
+	// PlanNeedOwnerKnown 认得准对象归不归 Argo CD 管、它会不会把改动改回：读不到应用、读到的不是最新的、几个应用同名分不清时缺
+	// （认不准按归它管，不自动动手；人批准照常放行）
+	PlanNeedOwnerKnown = "owner_known"
+	// PlanNeedPreviousVerified 同一对象上一次的执行结果已核实（没有待核实的方案）：没弄清上一次改没改成之前不再自动动手
+	PlanNeedPreviousVerified = "previous_verified"
 )
 
 // PlanNeeds 全部几项（规格的枚举与页面的说法按它）
-var PlanNeeds = []string{PlanNeedFreshData, PlanNeedSequencedAgent, PlanNeedTargetUID, PlanNeedIncidentOpen, PlanNeedEvidence, PlanNeedLatestReport, PlanNeedAuthorized}
+var PlanNeeds = []string{PlanNeedFreshData, PlanNeedSequencedAgent, PlanNeedTargetUID, PlanNeedOwnerKnown, PlanNeedPreviousVerified, PlanNeedIncidentOpen, PlanNeedEvidence, PlanNeedChangeEvidence, PlanNeedLatestReport, PlanNeedAuthorized}
 
 // planNeedLabels 几项的叫法（给模型的时间线文字用；页面按码取中日文）
 var planNeedLabels = map[string]string{
-	PlanNeedFreshData:      "目标数据是新的",
-	PlanNeedIncidentOpen:   "事件仍需处理",
-	PlanNeedEvidence:       "调查有依据",
-	PlanNeedLatestReport:   "调查是最新的",
-	PlanNeedAuthorized:     "仍在自己动手档与白名单里",
-	PlanNeedSequencedAgent: "集群的快照带序号（Agent 不是旧版本）",
-	PlanNeedTargetUID:      "改的对象带 UID（Agent 不是旧版本；没有时只能按创建时间核对是不是同一个对象）",
+	PlanNeedFreshData:        "目标数据是新的",
+	PlanNeedIncidentOpen:     "事件仍需处理",
+	PlanNeedEvidence:         "调查有依据",
+	PlanNeedChangeEvidence:   "这条改动指得到依据（调查证实了的判断里有一条说的就是它改的对象）",
+	PlanNeedLatestReport:     "调查是最新的",
+	PlanNeedAuthorized:       "仍在自己动手档与白名单里",
+	PlanNeedSequencedAgent:   "集群的快照带序号（Agent 不是旧版本）",
+	PlanNeedTargetUID:        "改的对象带 UID（Agent 不是旧版本；没有时只能按创建时间核对是不是同一个对象）",
+	PlanNeedOwnerKnown:       "认得准对象归不归 Argo CD 管",
+	PlanNeedPreviousVerified: "同一对象上一次的执行结果已核实",
 }
 
 // PlanNeedGapsText 缺的几项写成一句（给模型看）：「目标数据是新的、调查有依据（核对不了）」
@@ -72,4 +82,8 @@ var (
 	ErrPlanSuperseded = errors.New("方案来自的调查已被更新的调查取代，方案已作废，没有执行")
 	// ErrPlanAutoHeld 自动执行要的几项没齐：没有自动执行，方案留在待批准（只记进审计，不对外返回）
 	ErrPlanAutoHeld = errors.New("自动执行要的几项没齐，没有自动执行，方案留在待批准")
+	// 只拦自动执行的三道（人批准不经过）：方案留在待批准
+	ErrPlanSystemNamespace = errors.New("对象在系统命名空间或 AtlHyper 自己的命名空间里，不自动执行")
+	ErrPlanScaleToZero     = errors.New("要把副本调到 0，不自动执行")
+	ErrPlanUnrelated       = errors.New("对象与调查的事件没有记录上的关系，不自动执行")
 )

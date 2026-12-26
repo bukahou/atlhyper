@@ -1,8 +1,8 @@
 // atlhyper_master_v2/notifier/pipeline/pipeline.go
 // 通知管道：告警入队 → 路由 → 静默 → 抑制 → 分组 → 重复提醒 → 发送与重试 → 送达记录。
-// 说明类消息（认领、方案的结果）走旁边一条短路：跟着事件告警路由，直接成批次发出（见 notice.go）
+// 说明类消息（认领、方案的结果）走旁边一条短路：跟着事件告警路由，直接成批次发出（见 notice.go、plan_waiting.go）
 //
-// 并发模型：全部状态由一个后台协程独占，不加锁。外部只通过 Submit / SubmitDeferred 往有界队列里放东西，
+// 并发模型：全部状态由一个后台协程独占，不加锁；发送在另外的协程里做，结果送回来由它记。外部只通过 Submit / SubmitDeferred 往有界队列里放东西，
 // 放不进去就丢弃并计数 —— 调用方（快照处理主路径）永远不会被通知拖住。
 package pipeline
 
@@ -24,9 +24,13 @@ import (
 var log = logger.Module("NotifyPipeline")
 
 const (
-	defaultQueueSize       = 1024
-	defaultTickInterval    = time.Second
-	defaultSendConcurrency = 4
+	defaultQueueSize    = 1024
+	defaultTickInterval = time.Second
+	// defaultSendConcurrency 同时在发的最多几条（每个接收人最多占一条）
+	defaultSendConcurrency = 8
+	// defaultStopGrace 停机时正在发的最多再等多久；sendAbortGrace 打断之后再等多久收结果
+	defaultStopGrace = 10 * time.Second
+	sendAbortGrace   = time.Second
 
 	// storeTimeout 单次读写库的超时
 	storeTimeout = 10 * time.Second
@@ -87,17 +91,15 @@ type Repos struct {
 	Incidents IncidentStateReader
 	// Clearing 进行中的事件风险是否已回落、在确认中（只读）：源头恢复通知里把这样的影响对象写成「已回落，确认中」；nil = 不分
 	Clearing IncidentClearingReader
+	// Plans 方案现在的状态（只读）：说「有方案等你处理」之前核对还在不在等；nil = 不核对
+	Plans PlanReader
+	// Memory 「内存快到上限」现在的几个数：再提醒时按它写，不重复一天前的；nil = 照原来的
+	Memory MemoryFillingReader
 }
 
 // IncidentStateReader 按事件号读事件（只用它的当前状态）；没有为 nil, nil
 type IncidentStateReader interface {
 	GetByID(ctx context.Context, id string) (*database.AIOpsIncident, error)
-}
-
-// IncidentClearingReader 进行中（警告 / 事件中）的这起事件风险是否已降到清除门槛以下、正在等保持期进入恢复观察
-// （与事件页「已回落，确认中」同一个判断）；是时返回回落的时刻
-type IncidentClearingReader interface {
-	IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool)
 }
 
 // Config 管道的依赖与参数。时钟与发送器可替换，便于测试
@@ -111,8 +113,10 @@ type Config struct {
 	QueueSize int
 	// TickInterval 后台协程多久跑一轮（分组到期、重试、重复提醒都在这一轮里检查）；0 = 1 秒
 	TickInterval time.Duration
-	// SendConcurrency 同一轮里并行发送的批次数上限；0 = 4
+	// SendConcurrency 同时在发的批次数上限；0 = 8
 	SendConcurrency int
+	// PlanWaitingEnabled 「有方案等你处理」此刻开没开；nil = 开着
+	PlanWaitingEnabled func() bool
 }
 
 // submission 队列里的一项：一条告警、一个「拿到当前策略后再产出告警」的构造函数、一条拓扑关联变化，或一条说明
@@ -125,13 +129,6 @@ type submission struct {
 	notice   *alert.Notice
 }
 
-// linkUpdate 拓扑归并的关联变化：child 归到 root（root 为空 = 解除）。subject 是受影响事件的主体，用于源头消息的影响范围
-type linkUpdate struct {
-	child   string // 受影响事件的告警指纹
-	root    string // 源头事件的告警指纹
-	subject string
-}
-
 // AlertPipeline 通知管道
 type AlertPipeline struct {
 	repos           Repos
@@ -140,6 +137,12 @@ type AlertPipeline struct {
 	now             func() time.Time
 	tickInterval    time.Duration
 	sendConcurrency int
+
+	// 后台发送：结果送回 results；cancelSends 打断还在发的（停机）
+	results     chan sendResult
+	sendCtx     context.Context
+	cancelSends context.CancelFunc
+	stopGrace   time.Duration
 
 	queue       chan submission
 	dropped     atomic.Uint64
@@ -155,11 +158,15 @@ type AlertPipeline struct {
 	alerts        map[string]*alertState   // 持续中的告警，以及恢复通知还没发出去的已结束告警
 	groups        map[groupKey]*groupState // 分组：同一条规则 + 同一个集群
 	batches       map[string]*batchState   // 还没有定论的批次（待发 / 等重试）
+	plansWaiting  plansWaiting             // 在等着说的「有方案等你处理」（见 plan_waiting.go）
 	batchSeq      int                      // 批次的创建序号，保证处理顺序稳定
+	sending       map[int64]bool           // 正在给哪些接收人发（各一条）
 	lastCleanupAt time.Time
 
 	// inhibitors 拓扑归并：受影响告警指纹 → 归到的源头（与受影响主体）。源头告警持续时，受影响告警被抑制
 	inhibitors map[string]linkUpdate
+	// current 最近一次读到的配置（loadSettings）：判断由别人替它说的那一条发不发得到该收到的人
+	current *settings
 	// rootImpacts 源头告警指纹 → 归到它下面过的受影响告警指纹 → 主体（关联解除后仍记着，源头恢复时写影响对象；见 root_cover.go）
 	rootImpacts map[string]map[string]string
 	// rootAffected 告警指纹 → 被这一起连带、自己没开事件的对象（源头那条的影响范围写上；见 affected.go）
@@ -167,6 +174,7 @@ type AlertPipeline struct {
 	// coMembers 同一时刻一起出问题的一组：组员告警指纹 → 组（组员一律不单独发，组合成一条）。
 	// 一组收尾后清掉，最多记 coMemberLimit 个（见 cogroup.go）
 	coMembers     map[string]coMemberUpdate
+	coGroupsLeft  map[string]bool // 有组员改归到别的组去的那几组
 	coMemberSeq   uint64
 	coMemberLimit int
 
@@ -190,8 +198,14 @@ func NewAlertPipeline(cfg Config) *AlertPipeline {
 	if cfg.SendConcurrency <= 0 {
 		cfg.SendConcurrency = defaultSendConcurrency
 	}
+	sendCtx, cancelSends := context.WithCancel(context.Background())
 	return &AlertPipeline{
 		repos:           cfg.Repos,
+		results:         make(chan sendResult, cfg.SendConcurrency),
+		sendCtx:         sendCtx,
+		cancelSends:     cancelSends,
+		stopGrace:       defaultStopGrace,
+		sending:         make(map[int64]bool),
 		sender:          cfg.Sender,
 		renderer:        cfg.Renderer,
 		now:             cfg.Now,
@@ -203,10 +217,12 @@ func NewAlertPipeline(cfg Config) *AlertPipeline {
 		alerts:          make(map[string]*alertState),
 		groups:          make(map[groupKey]*groupState),
 		batches:         make(map[string]*batchState),
+		plansWaiting:    newPlansWaiting(cfg.PlanWaitingEnabled),
 		inhibitors:      make(map[string]linkUpdate),
 		rootImpacts:     make(map[string]map[string]string),
 		rootAffected:    make(map[string]*affectedEntry),
 		coMembers:       make(map[string]coMemberUpdate),
+		coGroupsLeft:    make(map[string]bool),
 		coMemberLimit:   defaultCoMemberLimit,
 
 		noReceiverWarnings: newRepeatLogLimiter(noReceiverWarnWindow, cfg.Now),
@@ -229,7 +245,7 @@ func (p *AlertPipeline) Start() error {
 	return nil
 }
 
-// Stop 停止后台协程并等它退出。停止后不再接受新的告警；重复调用无效果
+// Stop 停止后台协程并等它退出（正在发的等它们收尾，见 drainSends）。停止后不再接受新的告警；重复调用无效果
 func (p *AlertPipeline) Stop() {
 	p.lifecycle.Lock()
 	defer p.lifecycle.Unlock()
@@ -250,7 +266,10 @@ func (p *AlertPipeline) loop() {
 	for {
 		select {
 		case <-p.stopCh:
+			p.drainSends()
 			return
+		case r := <-p.results:
+			p.afterSend(r)
 		case item := <-p.queue:
 			p.process(item)
 		case <-ticker.C:
@@ -272,19 +291,9 @@ func (p *AlertPipeline) SubmitDeferred(build func(policy *database.NotifyPolicy)
 	return p.offer(submission{build: build})
 }
 
-// SubmitLink 提交一条拓扑归并的关联变化（root 为空 = 解除）。只做入队
-func (p *AlertPipeline) SubmitLink(child, root, subject string) bool {
-	return p.offer(submission{link: &linkUpdate{child: child, root: root, subject: subject}})
-}
-
-// SubmitCoGroupMember 提交一条组员变化：member 归进 group（同一时刻一起出问题的一组）。只做入队
-func (p *AlertPipeline) SubmitCoGroupMember(member, group, representative, subject, rule string) bool {
-	return p.offer(submission{coMember: &coMemberUpdate{member: member, group: group, representative: representative, subject: subject, rule: rule}})
-}
-
-// SubmitCoGroupMemberClosed 提交「组员的事件关闭了」：这一组整个收尾后组员表里清掉。只做入队
-func (p *AlertPipeline) SubmitCoGroupMemberClosed(member, group string) bool {
-	return p.offer(submission{coMember: &coMemberUpdate{member: member, group: group, closed: true}})
+// SubmitLink 提交一条拓扑归并的关联变化（root 为空 = 解除；near 见 linkUpdate）。只做入队
+func (p *AlertPipeline) SubmitLink(child, root, near, subject string) bool {
+	return p.offer(submission{link: &linkUpdate{child: child, root: root, near: near, subject: subject}})
 }
 
 // Dropped 因队列已满（或管道已停止）而丢弃的提交总数
@@ -388,13 +397,14 @@ func (p *AlertPipeline) tick() {
 	p.releaseHeldRecoveries(now)
 	p.routePending(current, now)
 	p.flushDueGroups(current, now)
+	p.flushPlansWaiting(current, now)
 	p.sendDueBatches(current, now)
 	p.pruneIdleGroups(now)
 }
 
 // idle 没有任何告警、分组里没有待发内容、也没有待处理的批次
 func (p *AlertPipeline) idle() bool {
-	return len(p.alerts) == 0 && len(p.batches) == 0
+	return len(p.alerts) == 0 && len(p.batches) == 0 && p.plansWaiting.none()
 }
 
 // storeContext 读写库用的上下文

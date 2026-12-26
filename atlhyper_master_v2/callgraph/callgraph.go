@@ -40,6 +40,7 @@ type Edge struct {
 	Kind                 string // KindService / KindDatabase
 	Calls                int64
 	RPS, AvgMs, P95Ms    float64
+	MaxMs                float64 // 最慢的一次；没有这个数时为 0
 	ErrorRate            float64 // 0–1
 	TimeSharePct         float64
 	// Basis model.CallBasisCaller / model.CallBasisCallee
@@ -96,7 +97,7 @@ func Build(snap *cluster.ClusterSnapshot, topo *apm.Topology) *Graph {
 			srcNs, srcName, srcEnv := nameOf(e.Source)
 			g.Edges = append(g.Edges, Edge{
 				Source: e.Source, Target: e.Target, SourceNamespace: srcNs, SourceName: srcName, SourceEnv: srcEnv, TargetName: e.Target, Kind: KindDatabase,
-				Calls: e.CallCount, RPS: e.RPS, AvgMs: e.AvgMs, P95Ms: e.P95Ms, ErrorRate: e.ErrorRate, TimeSharePct: e.TimeSharePct,
+				Calls: e.CallCount, RPS: e.RPS, AvgMs: e.AvgMs, P95Ms: e.P95Ms, MaxMs: e.MaxMs, ErrorRate: e.ErrorRate, TimeSharePct: e.TimeSharePct,
 				Basis: model.CallBasisCaller,
 			})
 			continue
@@ -140,7 +141,7 @@ func Build(snap *cluster.ClusterSnapshot, topo *apm.Topology) *Graph {
 		g.Edges = append(g.Edges, Edge{
 			Source: j.Source, Target: j.Target, SourceNamespace: srcNs, SourceName: srcName, TargetNamespace: dstNs, TargetName: dstName,
 			SourceEnv: srcEnv, TargetEnv: dstEnv,
-			Kind: KindService, Calls: j.CallCount, RPS: j.RPS, AvgMs: j.AvgMs, P95Ms: j.P95Ms, ErrorRate: j.ErrorRate, TimeSharePct: j.TimeSharePct,
+			Kind: KindService, Calls: j.CallCount, RPS: j.RPS, AvgMs: j.AvgMs, P95Ms: j.P95Ms, MaxMs: j.MaxMs, ErrorRate: j.ErrorRate, TimeSharePct: j.TimeSharePct,
 			Basis: model.CallBasisCallee,
 		})
 	}
@@ -153,11 +154,11 @@ func Build(snap *cluster.ClusterSnapshot, topo *apm.Topology) *Graph {
 	return g
 }
 
-// MismatchOf 调用方与被调方的记录对不上时的说法码（门槛见 model.CallMismatch*）：
-// 调用方失败够多、被调方自己记的失败不到一半时，被调方记到的次数不到一半 ⇒ 请求可能没到被调方，否则 ⇒ 回包可能没回来。
+// MismatchOf 调用方与被调方的记录对不上时的说法码（门槛见 model.CallFailing 与 model.CallMismatchRatio）：
+// 调用方失败够多且占比也够（几万次里零星几次不算）、被调方自己记的失败不到一半时，被调方记到的次数不到一半 ⇒ 请求可能没到被调方，否则 ⇒ 回包可能没回来。
 // 没有可对照的被调方记录时为空串
 func MismatchOf(callerCalls, callerErrors int64, callee *CalleeRecord) string {
-	if callee == nil || callerErrors < model.CallMismatchMinFailures {
+	if callee == nil || callerCalls <= 0 || !model.CallFailing(callerErrors, float64(callerErrors)/float64(callerCalls)) {
 		return ""
 	}
 	if callee.ErrorRate*float64(callee.Calls) >= float64(callerErrors)*model.CallMismatchRatio {
@@ -174,8 +175,8 @@ func (e Edge) Failures() int64 {
 	return int64(math.Round(float64(e.Calls) * e.ErrorRate))
 }
 
-// Tone 这条调用的色调（故障链依赖行的错误率、依赖图的线）：两边对不上 ⇒ 出问题；
-// 失败够多（model.CallFailing）⇒ 注意；其余正常
+// Tone 这条调用的色调（故障链依赖行的错误率、依赖图的线）：失败够多（model.CallFailing）⇒ 注意；
+// 失败够多、两边又对不上 ⇒ 出问题；其余正常
 func (e Edge) Tone() model.Tone {
 	switch {
 	case e.Mismatch != "":
@@ -184,80 +185,6 @@ func (e Edge) Tone() model.Tone {
 		return model.ToneWarn
 	}
 	return model.ToneOK
-}
-
-// callerAgg 调用方对一个已认出的服务的各组之和
-type callerAgg struct {
-	srcNs, srcName, srcEnv, dstNs, dstName, dstEnv string
-	calls, errors                                  int64
-	rps, durNs, share, p95                         float64
-}
-
-func (c *callerAgg) edge() Edge {
-	e := Edge{
-		Source: apm.ServiceNodeID(c.srcNs, c.srcName, c.srcEnv), Target: apm.ServiceNodeID(c.dstNs, c.dstName, c.dstEnv),
-		SourceNamespace: c.srcNs, SourceName: c.srcName, TargetNamespace: c.dstNs, TargetName: c.dstName,
-		SourceEnv: c.srcEnv, TargetEnv: c.dstEnv,
-		Kind: KindService, Calls: c.calls, RPS: round(c.rps, 3), P95Ms: c.p95,
-		TimeSharePct: round(math.Min(100, c.share), 1), Basis: model.CallBasisCaller,
-	}
-	if c.calls > 0 {
-		e.ErrorRate = round(float64(c.errors)/float64(c.calls), 4)
-		e.AvgMs = round(c.durNs/float64(c.calls)/1e6, 2)
-	}
-	return e
-}
-
-// PeerCallerOf 调用一侧的一组是谁发的：callerK8s 为 false（旧版 Agent 没带调用方的 K8s 命名空间）时按服务命名空间算，与以前一样
-func PeerCallerOf(namespace, k8sNamespace string, callerK8s bool) serviceresolve.PeerCaller {
-	if !callerK8s {
-		k8sNamespace = namespace
-	}
-	return serviceresolve.PeerCaller{Namespace: namespace, K8sNamespace: k8sNamespace}
-}
-
-// mergeCallerEdges 各组的对端解析成服务后按（调用方、被调方）合并；认不出的计进 unresolved（次数、失败），
-// 并返回各调用方认不出的不同对端
-func mergeCallerEdges(snap *cluster.ClusterSnapshot, rows []apm.CallerEdge, callerK8s bool, unresolved map[string]Unresolved) ([]*callerAgg, map[string]map[string]bool) {
-	byKey := map[[2]string]*callerAgg{}
-	var order []*callerAgg
-	peers := map[string]map[string]bool{}
-	for _, r := range rows {
-		src := apm.ServiceNodeID(r.Namespace, r.Service, r.Environment)
-		var peer serviceresolve.PeerTarget
-		ok := false
-		if snap != nil {
-			peer, ok = serviceresolve.Of(snap).ResolvePeer(PeerCallerOf(r.Namespace, r.K8sNamespace, callerK8s), r.PeerService, r.PeerHost)
-		}
-		if !ok {
-			u := unresolved[src]
-			u.Calls += r.Calls
-			u.Errors += r.Errors
-			unresolved[src] = u
-			if peers[src] == nil {
-				peers[src] = map[string]bool{}
-			}
-			peers[src][peerLabel(r)] = true
-			continue
-		}
-		if peer.Namespace == r.Namespace && peer.Name == r.Service && (peer.Env == "" || peer.Env == r.Environment) {
-			continue // 调自己（经 Service 绕回来的）不算服务之间的边
-		}
-		k := [2]string{src, apm.ServiceNodeID(peer.Namespace, peer.Name, peer.Env)}
-		a := byKey[k]
-		if a == nil {
-			a = &callerAgg{srcNs: r.Namespace, srcName: r.Service, srcEnv: r.Environment, dstNs: peer.Namespace, dstName: peer.Name, dstEnv: peer.Env}
-			byKey[k] = a
-			order = append(order, a)
-		}
-		a.calls += r.Calls
-		a.errors += r.Errors
-		a.rps += r.RPS
-		a.durNs += r.DurationNs
-		a.share += r.TimeSharePct
-		a.p95 = math.Max(a.p95, r.P95Ms) // 分位数没法合并，几种写法时取最大的（偏保守）
-	}
-	return order, peers
 }
 
 // peerLabel 数「几个不同的对端」用：主机（不分端口、大小写），没有主机时用 peer.service
@@ -280,11 +207,11 @@ func Series(snap *cluster.ClusterSnapshot, s *apm.EdgeSeries) []apm.EdgeTimeSeri
 	if s == nil {
 		return nil
 	}
-	merged := map[[2]string]*apm.EdgeTimeSeries{}
+	merged, resolver := map[[2]string]*apm.EdgeTimeSeries{}, serviceresolve.Of(snap).ForMany()
 	var order [][2]string
 	if s.CallerSide && snap != nil {
 		for _, c := range s.Callers {
-			peer, ok := serviceresolve.Of(snap).ResolvePeer(PeerCallerOf(c.Namespace, c.K8sNamespace, s.CallerK8s), c.PeerService, c.PeerHost)
+			peer, ok := resolver.ResolvePeer(PeerCallerOf(c.Namespace, c.K8sNamespace, s.CallerK8s), c.PeerService, c.PeerHost)
 			if !ok || (peer.Namespace == c.Namespace && peer.Name == c.Service && (peer.Env == "" || peer.Env == c.Environment)) {
 				continue
 			}

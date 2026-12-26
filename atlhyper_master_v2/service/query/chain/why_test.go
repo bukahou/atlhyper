@@ -114,3 +114,44 @@ func TestWhy_ExternalEarlierThanRoot(t *testing.T) {
 		t.Errorf("外部晚于源头：不说先发现 %+v", why)
 	}
 }
+
+// 原因分两栏的：这一环是查清了的根本原因或直接原因，各写各的、各带各的把握；没查清的那一样不当「为什么」；
+// 其余判断按两样里高的那个把握算（把握低的那一样不压下已经查清的一层）
+func TestInvestigationWhy_TwoCauses(t *testing.T) {
+	const db, svc, node = "data/pod/orders-db-0", "shop/service/checkout", "_cluster/node/node-1"
+	cause := func(key string, confidence float64, clear bool) model.InvestigationCause {
+		return model.InvestigationCause{Statement: "关于 " + key, EntityKey: key, Confidence: confidence, Clear: clear}
+	}
+	f := func(direct, root model.InvestigationCause) model.InvestigationFindings {
+		return model.InvestigationFindings{Causes: &model.InvestigationCauses{Direct: direct, Root: root, Gap: "g"}, Confidence: root.Confidence,
+			RootCause: model.InvestigationRoot{Statement: "拼好的一段话", EntityKey: root.EntityKey},
+			RuledOut:  []model.InvestigationPoint{{Statement: "节点没有压力", Basis: "节点指标", EntityKey: node}}}
+	}
+	for name, c := range map[string]struct {
+		findings model.InvestigationFindings
+		key      string
+		code     string
+		pct      int
+		held     int // 被压下的把握；没有为 0
+	}{
+		"根本原因那一环":        {f(cause(db, 0.9, true), cause(svc, 0.8, true)), svc, insight.CodeWhyInvestigationRoot, 80, 0},
+		"直接原因那一环":        {f(cause(db, 0.9, true), cause(svc, 0.4, false)), db, insight.CodeWhyInvestigationDirect, 90, 0},
+		"两样在同一环：先说根本原因":  {f(cause(db, 0.9, true), cause(db, 0.8, true)), db, insight.CodeWhyInvestigationRoot, 80, 0},
+		"同一环只查清了直接原因":    {f(cause(db, 0.9, true), cause(db, 0.3, false)), db, insight.CodeWhyInvestigationDirect, 90, 0},
+		"没查清的根本原因那一环":    {f(cause(db, 0.9, true), cause(svc, 0.4, false)), svc, "", 0, 40},
+		"排除了的那一环按高的把握算":  {f(cause(db, 0.9, true), cause(svc, 0.4, false)), node, insight.CodeWhyInvestigationRuledOut, 90, 0},
+		"都没查清：别的判断也不当定论": {f(cause(db, 0.5, false), cause(svc, 0.4, false)), node, "", 0, 50},
+	} {
+		why, held := InvestigationWhy(c.key, c.findings)
+		switch {
+		case c.code == "":
+			if why != nil || held == nil || held.Pct != c.held {
+				t.Errorf("%s：不该给「为什么」，要标出被压下的 %d%%：%+v %+v", name, c.held, why, held)
+			}
+		case why == nil || held != nil || why.Phrase.Code != c.code || why.Phrase.Params["pct"] != c.pct:
+			t.Errorf("%s：得到 %+v %+v", name, why, held)
+		case why.Phrase.Params["statement"] == "拼好的一段话":
+			t.Errorf("%s：只写这一样，不写拼好的那段话：%+v", name, why.Phrase)
+		}
+	}
+}

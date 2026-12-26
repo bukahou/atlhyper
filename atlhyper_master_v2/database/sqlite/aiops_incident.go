@@ -19,7 +19,7 @@ var incidentColumns = []string{
 	"id", "cluster_id", "state", "severity", "subject", "root_cause", "peak_risk",
 	"started_at", "escalated_at", "resolved_at", "close_reason", "duration_s", "recurrence", "summary", "created_at",
 	"source", "condition_id", "detector_key", "detector_target", "previous_incident_id", "cogroup_id", "cogroup_rule",
-	"expected_kind", "expected_ref", "expected_label", "expected_until", "expected_overdue_at",
+	"expected_kind", "expected_ref", "expected_label", "expected_until", "expected_overdue_at", "happened",
 }
 
 func (d *aIOpsIncidentDialect) IncidentColumns(prefix string) string {
@@ -174,29 +174,24 @@ func (d *aIOpsIncidentDialect) SelectTimeline(incidentID string) (string, []any)
 
 func (d *aIOpsIncidentDialect) UpsertSignal(signal *database.AIOpsIncidentSignal) (string, []any) {
 	return `INSERT INTO aiops_incident_signals
-			(incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason, model_detail)
-		VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
+			(incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason, model_detail, usual, memory)
+		VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(incident_id, entity_key, metric) DO UPDATE SET
 			last_seen = excluded.last_seen,
 			hits = aiops_incident_signals.hits + 1,
 			max_score = MAX(aiops_incident_signals.max_score, excluded.max_score),
 			detail = excluded.detail,
 			reason = excluded.reason,
-			model_detail = excluded.model_detail`,
+			model_detail = excluded.model_detail, usual = excluded.usual, memory = excluded.memory`,
 		[]any{signal.IncidentID, signal.EntityKey, signal.Metric,
 			utcStamp(signal.LastSeen), utcStamp(signal.LastSeen),
-			signal.MaxScore, signal.Detail, signal.Reason, signal.ModelDetail}
-}
-
-func (d *aIOpsIncidentDialect) SelectSignals(incidentID string) (string, []any) {
-	return `SELECT incident_id, entity_key, metric, first_seen, last_seen, hits, max_score, detail, reason, model_detail
-		FROM aiops_incident_signals WHERE incident_id = ? ORDER BY max_score DESC, metric, entity_key`, []any{incidentID}
+			signal.MaxScore, signal.Detail, signal.Reason, signal.ModelDetail, signal.UsualJSON, signal.MemoryJSON}
 }
 
 func (d *aIOpsIncidentDialect) ScanSignal(rows *sql.Rows) (*database.AIOpsIncidentSignal, error) {
 	s := &database.AIOpsIncidentSignal{}
 	var firstSeen, lastSeen string
-	if err := rows.Scan(&s.IncidentID, &s.EntityKey, &s.Metric, &firstSeen, &lastSeen, &s.Hits, &s.MaxScore, &s.Detail, &s.Reason, &s.ModelDetail); err != nil {
+	if err := rows.Scan(&s.IncidentID, &s.EntityKey, &s.Metric, &firstSeen, &lastSeen, &s.Hits, &s.MaxScore, &s.Detail, &s.Reason, &s.ModelDetail, &s.UsualJSON, &s.MemoryJSON); err != nil {
 		return nil, err
 	}
 	s.FirstSeen, _ = time.Parse(time.RFC3339, firstSeen)
@@ -260,7 +255,7 @@ func (d *aIOpsIncidentDialect) ScanIncident(rows *sql.Rows) (*database.AIOpsInci
 	err := rows.Scan(&inc.ID, &inc.ClusterID, &inc.State, &inc.Severity, &inc.Subject, &rootCause, &inc.PeakRisk,
 		&startedAt, &escalatedAt, &resolvedAt, &inc.CloseReason, &inc.DurationS, &inc.Recurrence, &summary, &createdAt,
 		&inc.Source, &inc.ConditionID, &inc.DetectorKey, &inc.DetectorTarget, &inc.PreviousIncidentID, &inc.CoGroupID, &inc.CoGroupRule,
-		&inc.ExpectedKind, &inc.ExpectedRef, &inc.ExpectedLabel, &expectedUntil, &expectedOverdueAt)
+		&inc.ExpectedKind, &inc.ExpectedRef, &inc.ExpectedLabel, &expectedUntil, &expectedOverdueAt, &inc.HappenedJSON)
 	if err != nil {
 		return nil, err
 	}
@@ -311,8 +306,10 @@ func (d *aIOpsIncidentDialect) ScanTimeline(rows *sql.Rows) (*database.AIOpsInci
 	return t, nil
 }
 
-// resolvedBeforeIDs 要删的事件（与 DeleteResolvedBefore 同一个条件）
-const resolvedBeforeIDs = "SELECT id FROM aiops_incidents WHERE resolved_at IS NOT NULL AND resolved_at < ?"
+// resolvedBefore 要删的事件：早就结束了的。上面还有待核实的方案的先留着，核实之后才删（删了就等于没人核实过却放开了）
+const resolvedBefore = "resolved_at IS NOT NULL AND resolved_at < ? AND id NOT IN (SELECT incident_id FROM action_plans WHERE needs_verification != '')"
+
+const resolvedBeforeIDs = "SELECT id FROM aiops_incidents WHERE " + resolvedBefore
 
 func (d *aIOpsIncidentDialect) DeleteResolvedChildren() []string {
 	return []string{
@@ -325,7 +322,7 @@ func (d *aIOpsIncidentDialect) DeleteResolvedChildren() []string {
 }
 
 func (d *aIOpsIncidentDialect) DeleteResolvedBefore(before time.Time) (string, []any) {
-	return "DELETE FROM aiops_incidents WHERE resolved_at IS NOT NULL AND resolved_at < ?", []any{utcStamp(before)}
+	return "DELETE FROM aiops_incidents WHERE " + resolvedBefore, []any{utcStamp(before)}
 }
 
 const impactCols = `incident_id, cluster_id, entity_key, kind, via, edge, source, first_seen, last_seen, failed_calls, peak_error_pct`

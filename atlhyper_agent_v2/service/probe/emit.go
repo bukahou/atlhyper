@@ -131,7 +131,7 @@ func record(ctx context.Context, e *otlpEmitter, r Result) {
 	e.duration.Record(ctx, r.TotalMs, metric.WithAttributes(host, path, attribute.String(query.ProbeAttrPhase, query.ProbePhaseTotal)))
 
 	code, class := "", ""
-	attrs := []attribute.KeyValue{host, path}
+	attrs := []attribute.KeyValue{host, path, attribute.String(query.ProbeAttrScheme, r.Scheme)}
 	if r.StatusCode > 0 {
 		code, class = strconv.Itoa(r.StatusCode), statusClass(r.StatusCode)
 		attrs = append(attrs, attribute.String(query.ProbeAttrServer, r.Server), attribute.String(query.ProbeAttrContentType, r.ContentType))

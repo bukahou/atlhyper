@@ -21,7 +21,7 @@ export function WindowConfirm({ action, target, onClose }: { action: "disable" |
       toast(copy.toast);
       onClose();
     },
-    onError: (e: unknown) => toast(`${t.ui.common.failedPrefix}${maintenanceFailureText(e, t.ui.maintenance.failures)}`),
+    onError: (e: unknown) => toast(`${t.ui.common.failedPrefix}${maintenanceFailureText(e, t.ui.maintenance.failures, t.notifications.errors, t.ui.join.paren)}`),
   };
   const confirm = () => {
     if (action === "delete") remove.mutate(target.id, done);

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -55,16 +56,58 @@ func (rw *auditResponseWriter) Flush() {
 // maxAuditCaptureBytes 审计最多留存处理函数读到的这么多字节用于脱敏记录；超过则不记内容
 const maxAuditCaptureBytes = 64 << 10
 
-// Audit 审计中间件（客户端地址取 TCP 对端；部署配置了可信头时用 AuditWithClientIP）
-func Audit(repo AuditRepository, config AuditConfig) func(http.HandlerFunc) http.HandlerFunc {
-	return AuditWithClientIP(repo, config, "")
+// auditWriteTimeout 写一条审计的上限
+const auditWriteTimeout = 5 * time.Second
+
+// AuditRecorder 写审计：请求处理完后在后台写库，不让响应等它；停机时用 Drain 等写完
+type AuditRecorder struct {
+	repo           AuditRepository
+	clientIPHeader string
+	// mu 守着 draining：开始等之后不再有新的后台写入，之后收尾的请求当场写
+	mu       sync.Mutex
+	draining bool
+	writes   sync.WaitGroup
 }
 
-// AuditWithClientIP 审计中间件：记录敏感操作到审计日志。
+// NewAuditRecorder 创建审计写入器。clientIPHeader 见 clientip.FromRequest（空 = 取 TCP 对端）
+func NewAuditRecorder(repo AuditRepository, clientIPHeader string) *AuditRecorder {
+	return &AuditRecorder{repo: repo, clientIPHeader: clientIPHeader}
+}
+
+// beginBackground 登记一次后台写入；已经在等写完时返回 false（由调用方当场写）
+func (a *AuditRecorder) beginBackground() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.draining {
+		return false
+	}
+	a.writes.Add(1)
+	return true
+}
+
+// Drain 等后台写入都写完，最多等到 ctx 结束（没等完返回它的错误）
+func (a *AuditRecorder) Drain(ctx context.Context) error {
+	a.mu.Lock()
+	a.draining = true
+	a.mu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		a.writes.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// Record 审计中间件：记录敏感操作到审计日志。
 //
 // 请求体不预先读取：只留存处理函数真正读到的部分。权限检查没通过时处理函数不读请求体，
-// 审计也就不记 —— 不替未鉴权的请求把请求体读进内存。clientIPHeader 见 clientip.FromRequest。
-func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader string) func(http.HandlerFunc) http.HandlerFunc {
+// 审计也就不记 —— 不替未鉴权的请求把请求体读进内存。
+func (a *AuditRecorder) Record(config AuditConfig) func(http.HandlerFunc) http.HandlerFunc {
 	return func(next http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
@@ -97,11 +140,10 @@ func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader 
 					sanitizedBody = sanitizeRequestBody(captured.buf.String())
 				}
 			}
-			ip := clientip.FromRequest(r, clientIPHeader)
+			ip := clientip.FromRequest(r, a.clientIPHeader)
 
-			// 异步记录审计日志
-			go func() {
-				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			write := func() {
+				ctx, cancel := context.WithTimeout(context.Background(), auditWriteTimeout)
 				defer cancel()
 
 				userID, _ := GetUserID(r.Context())
@@ -142,9 +184,17 @@ func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader 
 					log.ErrorMessage = http.StatusText(rw.statusCode)
 				}
 
-				if err := repo.Create(ctx, log); err != nil {
+				if err := a.repo.Create(ctx, log); err != nil {
 					auditLog.Warn("写审计日志失败", "path", log.Path, "err", err)
 				}
+			}
+			if !a.beginBackground() {
+				write()
+				return
+			}
+			go func() {
+				defer a.writes.Done()
+				write()
 			}()
 		}
 	}
@@ -235,11 +285,3 @@ func isCredentialKey(key string) bool {
 	}
 	return false
 }
-
-// AuditResource 审计资源常量
-const (
-	AuditResourceUser    = "user"
-	AuditResourceCommand = "command"
-	AuditResourceNotify  = "notify"
-	AuditResourceCluster = "cluster"
-)

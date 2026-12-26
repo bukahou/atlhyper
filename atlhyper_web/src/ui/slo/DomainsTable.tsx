@@ -37,15 +37,15 @@ export function DomainsTable({
   const target = targetSpanText(windowDays, s.targetSpan);
   const columns = compact
     ? [
-        { key: "name", header: s.table.entry, width: "minmax(170px,1.6fr)" },
-        { key: "bars", header: s.table.bars24h, width: "minmax(72px,1fr)" },
-        { key: "availability", header: fill(s.table.availability, { target }), width: "84px", align: "right" as const },
-        { key: "p95", header: fill(s.table.p95, { target }), width: "84px", align: "right" as const },
+        // 状态格写在入口名下面：分成两列时最右边的 P95 会被切掉
+        { key: "name", header: `${s.table.entry} · ${s.table.bars24h}`, width: "minmax(170px,1fr)" },
+        { key: "availability", header: fill(s.table.availability, { target }), width: "118px", align: "right" as const },
+        { key: "p95", header: fill(s.table.p95, { target }), width: "78px", align: "right" as const },
       ]
     : [
         { key: "name", header: s.table.entry, width: "minmax(170px,1.2fr)" },
         { key: "bars", header: s.table.bars, width: "minmax(160px,1.8fr)" },
-        { key: "availability", header: fill(s.table.availability, { target }), width: "100px", align: "right" as const },
+        { key: "availability", header: fill(s.table.availability, { target }), width: "118px", align: "right" as const },
         { key: "p95", header: fill(s.table.p95, { target }), width: "100px", align: "right" as const },
         { key: "budget", header: fill(s.table.budget, { target }), width: "minmax(150px,1.2fr)" },
         { key: "status", header: "", width: "84px", align: "right" as const },
@@ -53,33 +53,36 @@ export function DomainsTable({
   return (
     <Table
       label={s.table.title}
+      dense={compact}
       columns={columns}
       rows={domains.map((d) => {
         const tone = TONE[d.status] ?? "";
         const budgetTone: Tone = d.status === "healthy" ? "" : tone;
         const m = d.targetSummary;
+        const bars = (
+          <span className="bars" role="img" aria-label={fill(compact ? s.barsAria24h : s.barsAria, { host: d.domain })}>
+            {((compact ? d.bars24h : d.bars7d) ?? []).map((b) => (
+              <i key={b.from} className={b.state === "ok" ? undefined : b.state} title={new Date(b.from).toLocaleString()} />
+            ))}
+          </span>
+        );
+        const name = (
+          <span className="nm">
+            <Dot tone={tone} />
+            <b className={d.domain === selected ? "mono" : undefined}>{d.domain}</b>
+            {!compact && d.targetCoverage?.basis === "observed_backends" && (
+              <small className="mut2" title={coverageNote(d.targetCoverage, fill(s.coverage.scopeTarget, { days: d.target.windowDays }), s.coverage)}>
+                {fill(s.coverage.tableMark, { included: d.targetCoverage.included, expected: d.targetCoverage.expected })}
+              </small>
+            )}
+          </span>
+        );
         return {
           key: d.domain,
           onClick: () => onSelect(d.domain),
           cells: {
-            name: (
-              <span className="nm">
-                <Dot tone={tone} />
-                <b className={d.domain === selected ? "mono" : undefined}>{d.domain}</b>
-                {!compact && d.targetCoverage?.basis === "observed_backends" && (
-                  <small className="mut2" title={coverageNote(d.targetCoverage, fill(s.coverage.scopeTarget, { days: d.target.windowDays }), s.coverage)}>
-                    {fill(s.coverage.tableMark, { included: d.targetCoverage.included, expected: d.targetCoverage.expected })}
-                  </small>
-                )}
-              </span>
-            ),
-            bars: (
-              <span className="bars" role="img" aria-label={fill(compact ? s.barsAria24h : s.barsAria, { host: d.domain })}>
-                {((compact ? d.bars24h : d.bars7d) ?? []).map((b) => (
-                  <i key={b.from} className={b.state === "ok" ? undefined : b.state} title={new Date(b.from).toLocaleString()} />
-                ))}
-              </span>
-            ),
+            name: compact ? <span className="stack">{name}{bars}</span> : name,
+            bars,
             availability: <span className="num">{m ? `${Number(m.availability.toFixed(2))}%` : "—"}</span>,
             p95: <span className="num">{m ? msText(m.p95Latency, units) : "—"}</span>,
             budget:
@@ -90,7 +93,7 @@ export function DomainsTable({
                   {budgetLeftText(d.errorBudgetRemaining, s.budgetExhausted)}
                 </MeterValue>
               ),
-            status: <Tag tone={d.status === "healthy" ? "" : tone}>{s.status[d.status] ?? d.status}</Tag>,
+            status: <Tag tone={d.status === "healthy" ? "" : tone}>{m && d.partialData?.enough === false ? s.tooEarly : (s.status[d.status] ?? d.status)}</Tag>,
           },
         };
       })}

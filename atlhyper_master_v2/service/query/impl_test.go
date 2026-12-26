@@ -42,6 +42,8 @@ type mockBus struct{}
 
 func (m *mockBus) EnqueueCommand(clusterID, topic string, cmd *command.Command) error { return nil }
 func (m *mockBus) GetCommandStatus(cmdID string) (*command.Status, error)             { return nil, nil }
+func (m *mockBus) WithdrawCommand(string)                                             {}
+
 func (m *mockBus) WaitCommandResult(ctx context.Context, cmdID string, timeout time.Duration) (*command.Result, error) {
 	return nil, nil
 }
@@ -116,8 +118,9 @@ func (m *mockAIOpsEngine) ReviewInterruption(context.Context, string, aiops.Inte
 }
 func (m *mockAIOpsEngine) NoteOtherSignal(string)            {}
 func (m *mockAIOpsEngine) ExpectedState(string) (bool, bool) { return false, false }
-func (m *mockAIOpsEngine) GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail {
-	return nil
+func (m *mockAIOpsEngine) CouldNotTell(string) bool          { return false }
+func (m *mockAIOpsEngine) GetIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error) {
+	return nil, nil
 }
 func (m *mockAIOpsEngine) GetClusterRiskSeries(ctx context.Context, clusterID string, since time.Time) ([]aiops.RiskPoint, error) {
 	return nil, nil
@@ -131,7 +134,8 @@ func (m *mockAIOpsEngine) GetIncidentStats(ctx context.Context, clusterID string
 func (m *mockAIOpsEngine) GetIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*aiops.IncidentPattern, error) {
 	return nil, nil
 }
-func (m *mockAIOpsEngine) SubscribeTransitions(func(aiops.IncidentTransition)) {}
+func (m *mockAIOpsEngine) SubscribeTransitions(func(aiops.IncidentTransition))  {}
+func (m *mockAIOpsEngine) MemoryFillingNow(string, string) *aiops.MemoryFilling { return nil }
 func (m *mockAIOpsEngine) IncidentClearingSince(string, string, string) (time.Time, bool) {
 	return time.Time{}, false
 }
@@ -140,6 +144,10 @@ func (m *mockAIOpsEngine) IncidentRecoveryStartedAt(context.Context, string) (ti
 	return time.Time{}, false
 }
 
+func (m *mockAIOpsEngine) AcceptNewUsual(context.Context, string, string, []aiops.NewUsualKey) error {
+	return nil
+}
+func (m *mockAIOpsEngine) UndoNewUsual(context.Context, string, string) error { return nil }
 func (m *mockAIOpsEngine) RecordExternalTransition(context.Context, aiops.IncidentTransition, *aiops.SubjectRisk) {
 }
 func (m *mockAIOpsEngine) SubscribeLinks(func(aiops.IncidentLink))             {}
@@ -147,6 +155,7 @@ func (m *mockAIOpsEngine) SubscribeCoGroups(func(aiops.IncidentCoGroupMember)) {
 func (m *mockAIOpsEngine) CoGroupHold(string) aiops.CoGroupHold                { return aiops.CoGroupHold{} }
 func (m *mockAIOpsEngine) LinkedRoot(string) string                            { return "" }
 func (m *mockAIOpsEngine) SetProbeFailures(aiops.ProbeFailureSource)           {}
+func (m *mockAIOpsEngine) SetServiceHours(aiops.ServiceHourReader)             {}
 func (m *mockAIOpsEngine) SetConditionClearing(aiops.ClearingSource)           {}
 func (m *mockAIOpsEngine) SubscribeImpacts(func(aiops.IncidentAffectedUpdate)) {}
 func (m *mockAIOpsEngine) IncidentImpacts(context.Context, string) []aiops.IncidentAffected {
@@ -155,6 +164,9 @@ func (m *mockAIOpsEngine) IncidentImpacts(context.Context, string) []aiops.Incid
 func (m *mockAIOpsEngine) ActiveImpactOwners(context.Context, string) map[string]string { return nil }
 func (m *mockAIOpsEngine) IncidentRecordedRecovery(context.Context, string) *aiops.RecordedRecovery {
 	return nil
+}
+func (m *mockAIOpsEngine) IncidentsHavingTimeline(context.Context, []string, string) (map[string]bool, error) {
+	return nil, nil
 }
 func (m *mockAIOpsEngine) IncidentK8sEvents(context.Context, string) []aiops.IncidentK8sEvent {
 	return nil
@@ -181,7 +193,19 @@ func (m *mockAuditRepo) Count(ctx context.Context, opts database.AuditQueryOpts)
 type mockCommandRepo struct{}
 
 func (m *mockCommandRepo) Create(ctx context.Context, cmd *database.CommandHistory) error { return nil }
-func (m *mockCommandRepo) Update(ctx context.Context, cmd *database.CommandHistory) error { return nil }
+func (m *mockCommandRepo) UpdateFrom(context.Context, *database.CommandHistory, ...string) (bool, error) {
+	return true, nil
+}
+func (m *mockCommandRepo) RecordResult(context.Context, database.ResultRecord) (database.ResultOutcome, error) {
+	return database.ResultStored, nil
+}
+
+func (m *mockCommandRepo) Claim(context.Context, string, time.Time) (database.CommandClaim, error) {
+	return database.CommandClaimed, nil
+}
+func (m *mockCommandRepo) Revoke(context.Context, string, string, time.Time) (bool, error) {
+	return true, nil
+}
 func (m *mockCommandRepo) GetByCommandID(ctx context.Context, cmdID string) (*database.CommandHistory, error) {
 	return nil, nil
 }
@@ -195,7 +219,7 @@ func (m *mockCommandRepo) Count(ctx context.Context, opts database.CommandQueryO
 	return 0, nil
 }
 
-func (m *mockCommandRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
+func (m *mockCommandRepo) DeleteBefore(ctx context.Context, before time.Time, _ []string) (int64, error) {
 	return 0, nil
 }
 
@@ -267,7 +291,13 @@ func (m *mockAIBudgetRepo) ResetMonthlyUsage(context.Context, string, time.Time,
 type mockAIReportRepo struct{}
 
 func (m *mockAIReportRepo) Create(ctx context.Context, report *database.AIReport) error { return nil }
+func (m *mockAIReportRepo) CreateIfIncident(context.Context, *database.AIReport, database.IncidentMark) (bool, error) {
+	return true, nil
+}
 func (m *mockAIReportRepo) GetByID(ctx context.Context, id int64) (*database.AIReport, error) {
+	return nil, nil
+}
+func (m *mockAIReportRepo) LatestFindings(context.Context, string) (map[string]*database.AIReport, error) {
 	return nil, nil
 }
 func (m *mockAIReportRepo) ListByIncident(ctx context.Context, incidentID string) ([]*database.AIReport, error) {
@@ -293,6 +323,9 @@ func (m *mockAIReportRepo) UpdateInvestigationSteps(ctx context.Context, id int6
 }
 func (m *mockAIReportRepo) UpdateResult(ctx context.Context, id int64, report *database.AIReport) error {
 	return nil
+}
+func (m *mockAIReportRepo) ClearOutdated(context.Context, int64, string) (bool, error) {
+	return false, nil
 }
 func (m *mockAIReportRepo) ReplaceTrigger(context.Context, int64, string, string) (int64, error) {
 	return 0, nil

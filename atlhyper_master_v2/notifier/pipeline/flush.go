@@ -39,6 +39,8 @@ func (p *AlertPipeline) flushGroup(key groupKey, group *groupState, current *set
 	for _, item := range items {
 		if item.kind == alert.KindResolved {
 			p.noteImpactOutcome(p.alerts[item.fingerprint])
+		} else {
+			p.noteLinkedRoot(p.alerts[item.fingerprint])
 		}
 	}
 
@@ -63,6 +65,8 @@ func (p *AlertPipeline) flushGroup(key groupKey, group *groupState, current *set
 			state.notifyCount++
 			if item.kind != alert.KindRepeat {
 				state.lastNotifiedKind, state.lastNotifiedSeverity = item.kind, state.alert.Severity
+				state.toldFacts = state.alert.SummaryFacts
+				state.firstToldAt, state.changeToldAt = firstSet(state.firstToldAt, now), now
 			}
 			if item.kind == alert.KindReoccurring {
 				state.reoccurNotifiedAt = now

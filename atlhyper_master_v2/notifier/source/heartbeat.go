@@ -105,7 +105,7 @@ func (s *HeartbeatSource) check() {
 
 	now := s.config.Now()
 	for _, agent := range agents {
-		offline := s.isOffline(agent, now)
+		offline := agentOffline(agent, now, s.config.OfflineAfter)
 		switch {
 		case offline && !alerted[agent.ClusterID] && s.enabled():
 			submitAlert(s.submitter, heartbeatOfflineAlert(agent, now))
@@ -119,12 +119,9 @@ func (s *HeartbeatSource) enabled() bool {
 	return s.config.Enabled == nil || s.config.Enabled()
 }
 
-// isOffline 判断是否离线：状态已标为离线、从未有过心跳、或心跳超过阈值没更新
-func (s *HeartbeatSource) isOffline(agent agentmodel.AgentInfo, now time.Time) bool {
-	if agent.Status == agentmodel.StatusOffline || agent.LastHeartbeat.IsZero() {
-		return true
-	}
-	return now.Sub(agent.LastHeartbeat) > s.config.OfflineAfter
+// agentOffline 判断是否离线：状态已标为离线、从未有过心跳、或心跳超过阈值没更新
+func agentOffline(agent agentmodel.AgentInfo, now time.Time, after time.Duration) bool {
+	return agent.Status == agentmodel.StatusOffline || agent.LastHeartbeat.IsZero() || now.Sub(agent.LastHeartbeat) > after
 }
 
 func heartbeatOfflineAlert(agent agentmodel.AgentInfo, now time.Time) alert.Alert {
@@ -132,32 +129,32 @@ func heartbeatOfflineAlert(agent agentmodel.AgentInfo, now time.Time) alert.Aler
 	if !agent.LastHeartbeat.IsZero() {
 		details[alert.DetailLastHeartbeat] = agent.LastHeartbeat.UTC().Format(time.RFC3339)
 	}
-	return alert.Alert{
+	a := alert.Alert{
 		Fingerprint: alert.HeartbeatFingerprint(agent.ClusterID),
 		Source:      alert.SourceHeartbeat,
 		ClusterID:   agent.ClusterID,
 		Severity:    alert.SeverityCritical,
 		Status:      alert.StatusFiring,
 		Kind:        alert.KindFiring,
-		Title:       "Agent 离线",
-		Summary:     "Agent 心跳超时，可能已离线或网络异常",
 		Details:     details,
 		StartsAt:    now,
 	}
+	a.Say(alert.SummaryFacts{Code: alert.SummaryAgentOffline})
+	return a.Named()
 }
 
 func heartbeatRecoveredAlert(clusterID string, now time.Time) alert.Alert {
-	return alert.Alert{
+	a := alert.Alert{
 		Fingerprint: alert.HeartbeatFingerprint(clusterID),
 		Source:      alert.SourceHeartbeat,
 		ClusterID:   clusterID,
 		Severity:    alert.SeverityCritical,
 		Status:      alert.StatusResolved,
 		Kind:        alert.KindResolved,
-		Title:       "Agent 离线",
-		Summary:     "Agent 心跳已恢复",
 		EndsAt:      &now,
 	}
+	a.Say(alert.SummaryFacts{Code: alert.SummaryAgentBack})
+	return a.Named()
 }
 
 // runPeriodically 立即跑一次，之后按间隔跑，直到 stopCh 关闭；退出时关闭 done

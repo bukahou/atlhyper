@@ -52,11 +52,13 @@ type NotifyAlert struct {
 	Kind        string // 最近一次变化
 	Title       string
 	Summary     string
-	Labels      map[string]string
-	Details     map[string]string
-	StartsAt    time.Time
-	EndsAt      *time.Time
-	UpdatedAt   time.Time
+	// SummaryFacts Summary 那一句的结构化内容（alert.SummaryFacts 的 JSON）；没有为空串
+	SummaryFacts string
+	Labels       map[string]string
+	Details      map[string]string
+	StartsAt     time.Time
+	EndsAt       *time.Time
+	UpdatedAt    time.Time
 
 	LastNotifiedAt *time.Time // 最近一次进入发送（含「没有接收人」）的时刻
 	// LastNotifiedKind / LastNotifiedSeverity 本次持续期间最近一次已通知的变化与当时的严重度；
@@ -74,6 +76,12 @@ type NotifyAlert struct {
 	ReoccurNotifiedAt *time.Time
 	ResolveHeldUntil  *time.Time
 	SettledAt         *time.Time
+
+	// WorsenedAt 它自己坏到现在这样（现在的严重度）的时刻；FirstToldAt、ChangeToldAt 这次持续第一次、
+	// 最近一次（重复提醒不算）通知人的时刻。判断源头那一条能不能替它说；加这几项之前的行为 nil，按 StartsAt 算
+	WorsenedAt   *time.Time
+	FirstToldAt  *time.Time
+	ChangeToldAt *time.Time
 }
 
 // NotifyAlertQueryOpts 告警列表的查询条件

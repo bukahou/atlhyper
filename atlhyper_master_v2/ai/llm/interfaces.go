@@ -4,6 +4,7 @@ package llm
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 )
 
@@ -21,9 +22,11 @@ type LLMClient interface {
 
 // Request 对话请求
 type Request struct {
-	SystemPrompt string           // 系统提示词
-	Messages     []Message        // 历史消息
-	Tools        []ToolDefinition // Function Calling 定义
+	SystemPrompt string // 系统提示词
+	// Messages 历史消息。契约：从用户消息开始，工具调用与结果成对，调用 ID 不重复（调用方保证：库里读回的历史过 RepairHistory，
+	// 工具循环给每个调用都配上结果）；适配层只管换成各家的格式，⛔ 不各自再修
+	Messages []Message
+	Tools    []ToolDefinition // Function Calling 定义
 	// ToolChoice 这一轮对调用工具的要求；零值 = 模型自己决定
 	ToolChoice ToolChoice
 	// Thinking 这次调用要多强的思考（调用方按用途定）；零值 = 厂商 / 型号的默认。
@@ -79,10 +82,13 @@ type Message struct {
 
 // ToolCall LLM 发起的工具调用（落库与前端读取的 JSON 形态由这里的标签定；读旧数据时字段名大小写不敏感）
 type ToolCall struct {
-	ID     string `json:"id"`     // tool call ID
+	ID     string `json:"id"`     // 调用 ID：同一个对话里不重复（厂商不给时由适配层编，见 NewToolCallID）
 	Name   string `json:"name"`   // 函数名
 	Params string `json:"params"` // JSON 参数
 }
+
+// NewToolCallID 给不带调用 ID 的厂商编一个：页面、库里的历史都按它配对，跨轮次也不能重复
+func NewToolCallID() string { return "call_" + rand.Text() }
 
 // ToolResult 工具执行结果
 type ToolResult struct {

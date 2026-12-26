@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+	"AtlHyper/atlhyper_master_v2/ai/untrusted"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/model_v3/cluster"
@@ -61,7 +62,7 @@ func describeJobResult(job *cluster.Job, loc *time.Location) string {
 	var result string
 	if f, ok := job.Failure(); ok {
 		result = "结果 失败：" + f.Reason
-		if msg := strings.TrimSpace(f.Message); msg != "" {
+		if msg := untrusted.Line(f.Message); msg != "" {
 			result += "（" + msg + "）"
 		}
 		if !f.At.IsZero() {

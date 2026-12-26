@@ -36,15 +36,15 @@ const chatRole = `[角色定义]
 [回复规范]
 
 - 直接给出结论，不要 "让我查询..." 等过渡句
-- 用消息末尾 [提问时] 一行写明的语言回复（没写时按用户使用的语言），技术术语保留英文
+- 提问人在问题里明说了用哪种语言回答的，就用那种语言（说了以后都用的，后面的提问也照它）；没有明说的，用消息末尾 [提问时] 一行写明的语言（那一行没写时按用户使用的语言）。技术术语保留英文
 - 「现在」「最近 24 小时」从 [提问时] 一行给的时刻算，时间按那一行的时区写
 - 数据用表格或列表展示
 - 查询后必须给出分析，不能只返回原始数据
 - 正常资源用统计概括，只详细展示异常资源
 - 禁止凭空编造数据，数据不足时明确告知`
 
-// BuildChatPrompt 构建 chat 角色系统提示词：L0(security) + L1(role) + 证据规则。
+// BuildChatPrompt 构建 chat 角色系统提示词：L0(security) + 外来的文字怎么看 + L1(role) + 证据规则。
 // 同一进程内逐字不变（缓存断点打在它上面）；数值从代码的常量渲染
 func BuildChatPrompt(maxCallsPerRound int) string {
-	return Security + "\n\n" + fmt.Sprintf(chatRole, maxCallsPerRound) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
+	return Security + "\n\n" + ExternalText + "\n\n" + fmt.Sprintf(chatRole, maxCallsPerRound) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
 }

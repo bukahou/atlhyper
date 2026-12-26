@@ -5,6 +5,7 @@ package memory
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -18,33 +19,41 @@ var log = logger.Module("MemoryBus")
 
 // MemoryBus 内存消息队列
 type MemoryBus struct {
-	// 指令队列
-	queues   map[string]*commandQueue
-	queuesMu sync.RWMutex
+	// 各集群排着的指令
+	boxes   map[string]*mailbox
+	boxesMu sync.RWMutex
 
 	// 指令状态（全局，用于查询）
 	commands   map[string]*command.Status
 	commandsMu sync.RWMutex
 
 	// 指令结果等待者（用于同步等待）
-	commandWaiters   map[string]chan *command.Result
+	commandWaiters   map[string]chan waitOutcome
 	commandWaitersMu sync.Mutex
 
 	// 生命周期
 	stopCh chan struct{}
 
-	// 边界：队列长度上限、空闲空队列的保留时间、未完成状态记录的保留上限
+	// 边界：一条队列的长度上限、空闲空队列的保留时间、未完成状态记录的保留上限
 	maxQueueLen    int
 	idleQueueTTL   time.Duration
 	staleStatusTTL time.Duration
 }
 
-// commandQueue 单个集群的指令队列
-type commandQueue struct {
-	commands   []*command.Command
-	waiting    chan struct{} // 通知等待者
-	mu         sync.Mutex
-	lastActive time.Time // 最近一次入队或被取的时间（受 mu 保护）
+// waitOutcome 等到了什么：结果，或不会再有结果的原因（被撤回）
+type waitOutcome struct {
+	result *command.Result
+	err    error
+}
+
+// mailbox 一个集群排着的指令：每条队列（见 contract.QueueOf）各自先来先取
+type mailbox struct {
+	mu     sync.Mutex
+	queues map[string][]*command.Command
+	// arrived 有指令进来就关掉、换一条新的：在等的几条长轮询都醒来各看一遍（只发一个信号的话，叫醒的那条要是不取这一类，
+	// 或同时来了两条，就有指令没人取）
+	arrived    chan struct{}
+	lastActive time.Time // 最近一次入队或来取的时间
 }
 
 // FinishedRetention 已完成的指令状态（结论；没人取走的结果连同输出）在内存里保留多久
@@ -59,9 +68,9 @@ const (
 // NewMemoryBus 创建 MemoryBus
 func NewMemoryBus() *MemoryBus {
 	return &MemoryBus{
-		queues:         make(map[string]*commandQueue),
+		boxes:          make(map[string]*mailbox),
 		commands:       make(map[string]*command.Status),
-		commandWaiters: make(map[string]chan *command.Result),
+		commandWaiters: make(map[string]chan waitOutcome),
 		stopCh:         make(chan struct{}),
 		maxQueueLen:    defaultMaxQueueLen,
 		idleQueueTTL:   defaultIdleQueueTTL,
@@ -83,28 +92,16 @@ func (b *MemoryBus) Stop() error {
 	return nil
 }
 
-// queueKey 生成队列 key: clusterID:topic
-func queueKey(clusterID, topic string) string {
-	return clusterID + ":" + topic
-}
-
-// getOrCreateQueue 获取或创建队列
-func (b *MemoryBus) getOrCreateQueue(clusterID, topic string) *commandQueue {
-	key := queueKey(clusterID, topic)
-
-	b.queuesMu.Lock()
-	defer b.queuesMu.Unlock()
-
-	if q, ok := b.queues[key]; ok {
-		return q
+// box 这个集群的信箱，没有就建
+func (b *MemoryBus) box(clusterID string) *mailbox {
+	b.boxesMu.Lock()
+	defer b.boxesMu.Unlock()
+	m, ok := b.boxes[clusterID]
+	if !ok {
+		m = &mailbox{queues: map[string][]*command.Command{}, arrived: make(chan struct{}), lastActive: time.Now()}
+		b.boxes[clusterID] = m
 	}
-	q := &commandQueue{
-		commands:   make([]*command.Command, 0),
-		waiting:    make(chan struct{}, 1),
-		lastActive: time.Now(),
-	}
-	b.queues[key] = q
-	return q
+	return m
 }
 
 // EnqueueCommand 入队指令到指定 topic
@@ -112,50 +109,99 @@ func (b *MemoryBus) EnqueueCommand(clusterID, topic string, cmd *command.Command
 	if err := contract.CheckTopic(topic); err != nil {
 		return err
 	}
-	q := b.getOrCreateQueue(clusterID, topic)
-
-	q.mu.Lock()
-	if len(q.commands) >= b.maxQueueLen {
-		q.mu.Unlock()
-		return fmt.Errorf("%w: %s/%s 已有 %d 条", contract.ErrQueueFull, clusterID, topic, b.maxQueueLen)
-	}
-	if command.IsTelemetryQuery(cmd.Action) {
-		if q.queuedQueries() >= contract.MaxQueuedQueries {
-			q.mu.Unlock()
-			return fmt.Errorf("%w: %s/%s 已排着 %d 条", contract.ErrQueryBacklogFull, clusterID, topic, contract.MaxQueuedQueries)
-		}
-		q.commands = append(q.commands, cmd)
-	} else {
-		q.insertAheadOfQueries(cmd)
-	}
-	q.lastActive = time.Now()
-	q.mu.Unlock()
-
-	// 记录指令状态
+	// 先记状态再排队：一排进去就可能被取走、甚至已经回报了结果，那时状态要已经在
 	b.commandsMu.Lock()
 	b.commands[cmd.ID] = &command.Status{
 		CommandID: cmd.ID,
 		ClusterID: clusterID,
+		Action:    cmd.Action,
 		Status:    command.StatusPending,
 		Issuer:    cmd.CreatedBy,
 		CreatedAt: cmd.CreatedAt,
 	}
 	b.commandsMu.Unlock()
-
-	// 通知等待者
-	select {
-	case q.waiting <- struct{}{}:
-	default:
+	if err := b.box(clusterID).put(contract.QueueOf(topic, cmd.Action), cmd, b.maxQueueLen); err != nil {
+		b.commandsMu.Lock()
+		delete(b.commands, cmd.ID)
+		b.commandsMu.Unlock()
+		return fmt.Errorf("%s/%s: %w", clusterID, topic, err)
 	}
-
 	log.Debug("指令已入队", "cmd", cmd.ID, "cluster", clusterID, "topic", topic)
 	return nil
 }
 
-// queuedQueries 排着的观测查询条数（调用方持有 q.mu）
-func (q *commandQueue) queuedQueries() int {
+// put 排进一条队列并叫醒在等的。只读队列里内容读取插在第一条观测查询前面，观测查询排满时不入队（见 contract）
+func (m *mailbox) put(queue string, cmd *command.Command, limit int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	q := m.queues[queue]
+	if len(q) >= limit {
+		return fmt.Errorf("%w: 已有 %d 条", contract.ErrQueueFull, limit)
+	}
+	at := len(q)
+	if command.IsTelemetryQuery(cmd.Action) {
+		if n := queuedQueries(q); n >= contract.MaxQueuedQueries {
+			return fmt.Errorf("%w: 已排着 %d 条", contract.ErrQueryBacklogFull, n)
+		}
+	} else if i := slices.IndexFunc(q, func(c *command.Command) bool { return command.IsTelemetryQuery(c.Action) }); i >= 0 {
+		at = i
+	}
+	m.insert(queue, at, cmd)
+	return nil
+}
+
+// insert 插到一条队列的第 at 个并叫醒在等的（调用方持有 m.mu）
+func (m *mailbox) insert(queue string, at int, cmd *command.Command) {
+	m.queues[queue] = slices.Insert(m.queues[queue], at, cmd)
+	m.lastActive = time.Now()
+	close(m.arrived)
+	m.arrived = make(chan struct{})
+}
+
+// take 按先后看这几条队列，取第一条；都空着时给出「有指令进来」的信号
+func (m *mailbox) take(queues []string) (*command.Command, <-chan struct{}) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.lastActive = time.Now()
+	for _, queue := range queues {
+		if q := m.queues[queue]; len(q) > 0 {
+			cmd := q[0]
+			m.queues[queue] = slices.Delete(q, 0, 1)
+			return cmd, nil
+		}
+	}
+	return nil, m.arrived
+}
+
+// remove 拿掉还排着的一条；不在这里返回 false
+func (m *mailbox) remove(cmdID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for queue, q := range m.queues {
+		if i := slices.IndexFunc(q, func(c *command.Command) bool { return c.ID == cmdID }); i >= 0 {
+			m.queues[queue] = slices.Delete(q, i, i+1)
+			return true
+		}
+	}
+	return false
+}
+
+// idle 一条都没排着、最近也没人来取
+func (m *mailbox) idle(now time.Time, ttl time.Duration) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, q := range m.queues {
+		if len(q) > 0 {
+			return false
+		}
+	}
+	return now.Sub(m.lastActive) > ttl
+}
+
+// queuedQueries 排着的观测查询条数
+func queuedQueries(q []*command.Command) int {
 	n := 0
-	for _, c := range q.commands {
+	for _, c := range q {
 		if command.IsTelemetryQuery(c.Action) {
 			n++
 		}
@@ -163,60 +209,42 @@ func (q *commandQueue) queuedQueries() int {
 	return n
 }
 
-// insertAheadOfQueries 操作插在第一条排着的观测查询前面（操作之间仍先来先取；调用方持有 q.mu）
-func (q *commandQueue) insertAheadOfQueries(cmd *command.Command) {
-	at := len(q.commands)
-	for i, c := range q.commands {
-		if command.IsTelemetryQuery(c.Action) {
-			at = i
-			break
-		}
+// ReturnCommand 见 mq.Consumer：放回最前，不看队列上限（它本来就在队列里）
+func (b *MemoryBus) ReturnCommand(clusterID, take string, cmd *command.Command) error {
+	queue, err := contract.QueueToReturn(take, cmd.Action)
+	if err != nil {
+		return err
 	}
-	q.commands = slices.Insert(q.commands, at, cmd)
+	b.updateCommandStatus(cmd.ID, command.StatusPending)
+	m := b.box(clusterID)
+	m.mu.Lock()
+	m.insert(queue, 0, cmd)
+	m.mu.Unlock()
+	return nil
 }
 
-// WaitCommand 等待指定 topic 的指令（长轮询）
-func (b *MemoryBus) WaitCommand(ctx context.Context, clusterID, topic string, timeout time.Duration) (*command.Command, error) {
-	if err := contract.CheckTopic(topic); err != nil {
+// WaitCommand 见 mq.Consumer
+func (b *MemoryBus) WaitCommand(ctx context.Context, clusterID, take string, timeout time.Duration) (*command.Command, error) {
+	queues, err := contract.QueuesFor(take)
+	if err != nil {
 		return nil, err
 	}
-	q := b.getOrCreateQueue(clusterID, topic)
-
-	// 先检查是否有待处理的指令
-	q.mu.Lock()
-	q.lastActive = time.Now()
-	if len(q.commands) > 0 {
-		cmd := q.commands[0]
-		q.commands = q.commands[1:]
-		q.mu.Unlock()
-
-		// 更新状态
-		b.updateCommandStatus(cmd.ID, command.StatusRunning)
-		return cmd, nil
-	}
-	q.mu.Unlock()
-
-	// 没有指令，等待
+	m := b.box(clusterID)
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
-
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case <-timer.C:
-		return nil, nil // 超时，返回 nil
-	case <-q.waiting:
-		// 有新指令
-		q.mu.Lock()
-		if len(q.commands) > 0 {
-			cmd := q.commands[0]
-			q.commands = q.commands[1:]
-			q.mu.Unlock()
+	for {
+		cmd, arrived := m.take(queues)
+		if cmd != nil {
 			b.updateCommandStatus(cmd.ID, command.StatusRunning)
 			return cmd, nil
 		}
-		q.mu.Unlock()
-		return nil, nil
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-timer.C:
+			return nil, nil // 等满了，返回 nil
+		case <-arrived:
+		}
 	}
 }
 
@@ -227,11 +255,25 @@ func (b *MemoryBus) updateCommandStatus(cmdID, status string) {
 
 	if cs, ok := b.commands[cmdID]; ok {
 		cs.Status = status
-		if status == command.StatusRunning {
+		switch status {
+		case command.StatusRunning:
 			now := time.Now()
 			cs.StartedAt = &now
+		case command.StatusPending:
+			cs.StartedAt = nil
 		}
 	}
+}
+
+// Tracked 见 mq.Consumer
+func (b *MemoryBus) Tracked(cmdID string) (string, bool) {
+	b.commandsMu.RLock()
+	defer b.commandsMu.RUnlock()
+	cs, ok := b.commands[cmdID]
+	if !ok {
+		return "", false
+	}
+	return cs.Action, true
 }
 
 // AckCommand 见 mq.Consumer
@@ -259,28 +301,44 @@ func (b *MemoryBus) AckCommand(clusterID, cmdID string, result *command.Result) 
 	cs.FinishedAt = &now
 	cs.Result = result
 
-	if result.Success {
-		cs.Status = command.StatusSuccess
-	} else {
-		cs.Status = command.StatusFailed
-	}
+	cs.Status = result.FinalStatus()
 	finalStatus := cs.Status
 
 	b.commandsMu.Unlock()
 
-	// 唤醒等待者
+	b.wakeWaiter(cmdID, waitOutcome{result: result})
+
+	log.Debug("指令已完成", "cmd", cmdID, "status", finalStatus)
+	return result, nil
+}
+
+// wakeWaiter 把等到的东西交给同步等待方（没有人在等时什么都不做）
+func (b *MemoryBus) wakeWaiter(cmdID string, out waitOutcome) {
 	b.commandWaitersMu.Lock()
+	defer b.commandWaitersMu.Unlock()
 	if ch, ok := b.commandWaiters[cmdID]; ok {
 		select {
-		case ch <- result:
+		case ch <- out:
 		default:
 		}
 		delete(b.commandWaiters, cmdID)
 	}
-	b.commandWaitersMu.Unlock()
+}
 
-	log.Debug("指令已完成", "cmd", cmdID, "status", finalStatus)
-	return result, nil
+// WithdrawCommand 见 mq.Producer
+func (b *MemoryBus) WithdrawCommand(cmdID string) {
+	b.removeQueued(cmdID)
+	b.commandsMu.Lock()
+	if cs, ok := b.commands[cmdID]; ok {
+		if cs.Result != nil {
+			b.commandsMu.Unlock()
+			return
+		}
+		now := time.Now()
+		cs.Status, cs.StartedAt, cs.FinishedAt = command.StatusRevoked, nil, &now
+	}
+	b.commandsMu.Unlock()
+	b.wakeWaiter(cmdID, waitOutcome{err: contract.ErrWithdrawn})
 }
 
 // GetCommandStatus 获取指令状态。
@@ -302,7 +360,7 @@ func (b *MemoryBus) GetCommandStatus(cmdID string) (*command.Status, error) {
 func (b *MemoryBus) WaitCommandResult(ctx context.Context, cmdID string, timeout time.Duration) (*command.Result, error) {
 	// 先登记等待，再查是否已完成：AckCommand 先写结果再唤醒等待方，
 	// 这样结果不论在哪一刻到达，不是被下面的检查读到，就是唤醒这个 channel（不会丢唤醒）
-	ch := make(chan *command.Result, 1)
+	ch := make(chan waitOutcome, 1)
 
 	b.commandWaitersMu.Lock()
 	b.commandWaiters[cmdID] = ch
@@ -316,9 +374,12 @@ func (b *MemoryBus) WaitCommandResult(ctx context.Context, cmdID string, timeout
 	}()
 
 	b.commandsMu.RLock()
-	if cs, ok := b.commands[cmdID]; ok && cs.Result != nil {
+	if cs, ok := b.commands[cmdID]; ok && (cs.Result != nil || cs.Status == command.StatusRevoked) {
 		result := cs.Result
 		b.commandsMu.RUnlock()
+		if result == nil {
+			return nil, contract.ErrWithdrawn
+		}
 		b.releaseOutput(cmdID)
 		return result, nil
 	}
@@ -326,13 +387,17 @@ func (b *MemoryBus) WaitCommandResult(ctx context.Context, cmdID string, timeout
 
 	// 等待结果、超时、或 ctx 取消
 	select {
-	case result := <-ch:
+	case out := <-ch:
+		if out.err != nil {
+			return nil, out.err
+		}
 		b.releaseOutput(cmdID)
-		return result, nil
+		return out.result, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-time.After(timeout):
-		if b.withdrawQueued(cmdID) {
+		if b.removeQueued(cmdID) {
+			b.updateCommandStatus(cmdID, command.StatusTimeout)
 			return nil, contract.ErrNotDelivered
 		}
 		return nil, contract.ErrWaitTimeout
@@ -350,28 +415,13 @@ func (b *MemoryBus) releaseOutput(cmdID string) {
 	}
 }
 
-// withdrawQueued 还在队列里（没被 Agent 取走）的指令撤回并记为超时；已取走的返回 false。
-// 查找与移除在队列锁内完成，与取指令互斥：不会出现「撤回了、Agent 也拿到了」
-func (b *MemoryBus) withdrawQueued(cmdID string) bool {
-	b.queuesMu.RLock()
-	queues := make([]*commandQueue, 0, len(b.queues))
-	for _, q := range b.queues {
-		queues = append(queues, q)
-	}
-	b.queuesMu.RUnlock()
-	for _, q := range queues {
-		q.mu.Lock()
-		for i, c := range q.commands {
-			if c.ID == cmdID {
-				q.commands = append(q.commands[:i], q.commands[i+1:]...)
-				q.mu.Unlock()
-				b.updateCommandStatus(cmdID, command.StatusTimeout)
-				return true
-			}
-		}
-		q.mu.Unlock()
-	}
-	return false
+// removeQueued 还在队列里（没被 Agent 取走）的指令拿掉；已取走的返回 false。
+// 查找与移除在信箱的锁内完成，与取指令互斥：不会出现「拿掉了、Agent 也拿到了」
+func (b *MemoryBus) removeQueued(cmdID string) bool {
+	b.boxesMu.RLock()
+	boxes := slices.Collect(maps.Values(b.boxes))
+	b.boxesMu.RUnlock()
+	return slices.ContainsFunc(boxes, func(m *mailbox) bool { return m.remove(cmdID) })
 }
 
 // cleanupLoop 定期清理
@@ -402,14 +452,7 @@ func (b *MemoryBus) cleanup(now time.Time) {
 	}
 	b.commandsMu.Unlock()
 
-	b.queuesMu.Lock()
-	for key, q := range b.queues {
-		q.mu.Lock()
-		idle := len(q.commands) == 0 && now.Sub(q.lastActive) > b.idleQueueTTL
-		q.mu.Unlock()
-		if idle {
-			delete(b.queues, key)
-		}
-	}
-	b.queuesMu.Unlock()
+	b.boxesMu.Lock()
+	maps.DeleteFunc(b.boxes, func(_ string, m *mailbox) bool { return m.idle(now, b.idleQueueTTL) })
+	b.boxesMu.Unlock()
 }

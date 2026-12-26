@@ -25,16 +25,22 @@ const (
 	maxLogBodyRunes = command.AILogTextRunes
 	maxSLOServices  = 50
 	defaultSince    = "1h"
+	// 链路列表怎么排
+	traceSortNewest, traceSortSlowest = "newest", "slowest"
 )
 
 // sincePattern 时间范围：正整数 + m / h（Agent 按 Go 的时长解析）
 const sincePattern = `^[1-9][0-9]*(m|h)$`
 
 type queryTracesParams struct {
+	TraceID       string  `json:"trace_id,omitempty" jsonschema:"打开这一条链路看里面每一段花了多久（编号取自链路列表、错误样例、日志的 traceId）；给了它时别的条件都不看"`
 	Service       string  `json:"service,omitempty" jsonschema:"服务名"`
+	Namespace     string  `json:"namespace,omitempty"`
 	Environment   string  `json:"environment,omitempty"`
 	Operation     string  `json:"operation,omitempty" jsonschema:"操作名，如 GET /api/v1/users"`
+	Breakdown     string  `json:"breakdown,omitempty" jsonschema:"不列链路、按属性数个数：callers = 谁在请求它；slow = 慢请求差在哪；failed = 失败请求差在哪"`
 	MinDurationMs float64 `json:"min_duration_ms,omitempty" jsonschema:"最小耗时（毫秒），找慢请求用"`
+	Sort          string  `json:"sort,omitempty" jsonschema:"newest = 最近的在前（不填为它）；slowest = 最慢的在前，找偶尔很慢的那几次用"`
 	StatusCode    string  `json:"status_code,omitempty" jsonschema:"某一个 HTTP 状态码，如 503"`
 	StatusClass   string  `json:"status_class,omitempty" jsonschema:"一类 HTTP 状态码，如 5xx（所有服务端错误）、4xx；与 status_code 只给一个"`
 	Since         string  `json:"since,omitempty" jsonschema:"最近多久，如 5m、1h、24h（不填为 1h）；只看最近一段时用它，与 start / end 只给一种"`
@@ -45,6 +51,7 @@ type queryTracesParams struct {
 type queryLogsParams struct {
 	Query       string `json:"query,omitempty" jsonschema:"全文搜索关键词（模糊匹配日志正文）"`
 	Service     string `json:"service,omitempty" jsonschema:"服务名"`
+	Namespace   string `json:"namespace,omitempty"`
 	Environment string `json:"environment,omitempty"`
 	Level       string `json:"level,omitempty" jsonschema:"日志级别"`
 	TraceID     string `json:"trace_id,omitempty" jsonschema:"按 TraceId 过滤（与链路关联）"`
@@ -68,27 +75,40 @@ func observeTools(d Deps) []*toolkit.Tool {
 	return []*toolkit.Tool{
 		toolkit.MustDefine(toolkit.Spec[queryTracesParams]{
 			Name: "query_traces",
-			Refs: func(p queryTracesParams) []toolkit.Ref { return serviceRef(p.Service) },
+			Refs: func(p queryTracesParams) []toolkit.Ref { return serviceRefIn(p.Namespace, p.Service) },
 			Description: fmt.Sprintf("查询 APM 分布式链路：可按服务、操作、耗时、状态码（某一个码或一类，如 5xx）过滤，返回链路摘要（耗时、Span 数、错误信息），最多 %d 条。"+
-				"服务之间的调用、慢请求、报错的请求用它查。时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。", maxTraces, spanText(maxAbsoluteSpan), spanText(absoluteRetention)),
+				"服务之间的调用、慢请求、报错的请求用它查。时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。"+openTraceDescription+breakdownDescription,
+				maxTraces, spanText(maxAbsoluteSpan), spanText(absoluteRetention), maxTraceSegments),
 			Permission:  toolkit.PermTracesRead,
 			Sensitivity: toolkit.S1Content,
 			Label:       toolkit.LabelTraces,
 			Refine: func(s *jsonschema.Schema) {
 				since(s)
 				s.Properties["status_class"].Enum = statusClasses
+				s.Properties["sort"].Enum = []any{traceSortNewest, traceSortSlowest}
+				s.Properties["breakdown"].Enum = []any{breakdownCallers, breakdownSlow, breakdownFailed}
+				namespaceProp(s)
 				environmentProp(s)
 			},
 			Handler: func(ctx context.Context, clusterID string, p queryTracesParams) (string, error) {
+				if p.TraceID != "" {
+					return openTrace(ctx, d, clusterID, p.TraceID)
+				}
 				window, err := commandWindow(p.Since, p.Start, p.End, time.Now())
 				if err != nil {
 					return "", err
 				}
+				if p.Breakdown != "" {
+					return breakdownRequests(ctx, d, clusterID, p, window)
+				}
 				query := command.QueryTracesParams{
 					SubAction: command.TraceListTraces, Limit: maxTraces,
 					TimeWindow: window,
-					Service:    p.Service, Operation: p.Operation, StatusCode: p.StatusCode, StatusClass: p.StatusClass, MinDurationMs: p.MinDurationMs,
+					Service:    p.Service, Namespace: p.Namespace, Operation: p.Operation, StatusCode: p.StatusCode, StatusClass: p.StatusClass, MinDurationMs: p.MinDurationMs,
 					Env: envFilter(p.Environment),
+				}
+				if p.Sort == traceSortSlowest {
+					query.Sort = command.TraceSortDurationDesc
 				}
 				if err := query.Validate(); err != nil {
 					return "", fmt.Errorf("%w: %v", toolkit.ErrInvalidParams, err)
@@ -104,7 +124,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 		}),
 		toolkit.MustDefine(toolkit.Spec[queryLogsParams]{
 			Name: "query_logs",
-			Refs: func(p queryLogsParams) []toolkit.Ref { return serviceRef(p.Service) },
+			Refs: func(p queryLogsParams) []toolkit.Ref { return serviceRefIn(p.Namespace, p.Service) },
 			Description: fmt.Sprintf("查询 OpenTelemetry 结构化日志：全文搜索，按服务 / 级别 / TraceId 过滤，最多 %d 条，日志正文截到 %d 个字符。"+
 				"属性只留结构字段（服务、K8s 对象、代码位置、异常类型与信息、HTTP 方法 / 路由 / 状态码、RPC、数据库与消息的系统与操作名），其余不给，每条的 droppedAttributes 是去掉的个数。"+
 				"时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。",
@@ -115,6 +135,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 			Refine: func(s *jsonschema.Schema) {
 				since(s)
 				s.Properties["level"].Enum = []any{"DEBUG", "INFO", "WARN", "ERROR"}
+				namespaceProp(s)
 				environmentProp(s)
 			},
 			Handler: func(ctx context.Context, clusterID string, p queryLogsParams) (string, error) {
@@ -125,7 +146,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 				query := command.QueryLogsParams{
 					Limit:      maxLogs,
 					TimeWindow: window,
-					Query:      p.Query, Service: p.Service, Level: p.Level, TraceID: p.TraceID, Env: envFilter(p.Environment),
+					Query:      p.Query, Service: p.Service, Namespace: p.Namespace, Level: p.Level, TraceID: p.TraceID, Env: envFilter(p.Environment),
 					// 名单命名空间的日志由 Agent 在查询里就排除：总数与列出的都不含它们
 					HiddenNamespaces: hiddenOf(ctx).Namespaces,
 				}

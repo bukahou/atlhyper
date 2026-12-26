@@ -70,8 +70,8 @@ func TestModelContext_AllTimesInOneZoneWithOffset(t *testing.T) {
 		eventsQueried: true,
 		events: []*database.ClusterEvent{{InvolvedKind: "Pod", InvolvedNamespace: "shop", InvolvedName: "web-1", Reason: "BackOff", Count: 3,
 			FirstTimestamp: start.Add(-time.Minute), LastTimestamp: start.Add(time.Minute), Message: "back-off"}},
-		plans: []*model.ActionPlan{{ID: "plan-1", Title: "重启", Status: model.PlanProposed,
-			Steps: []model.PlanStep{{Status: model.PlanProposed, At: start.Add(15 * time.Minute).Format(time.RFC3339), Actor: "ops"}}}},
+		plans: planEvidence{listing: &model.PlanListing{Plans: []*model.ActionPlan{{ID: "plan-1", Title: "重启", Status: model.PlanProposed,
+			Steps: []model.PlanStep{{Status: model.PlanProposed, At: start.Add(15 * time.Minute).Format(time.RFC3339), Actor: "ops"}}}}}},
 		snapshot: &cluster.ClusterSnapshot{Jobs: []cluster.Job{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "backup"},
 			Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded", LastTransitionTime: failedAt.Format(time.RFC3339)}}}}},
 	}
@@ -103,5 +103,5 @@ func previousConclusionFor(loc *time.Location, at time.Time) (*prompts.PreviousC
 		"inc-a": {{IncidentID: "inc-a", Role: "analysis", Trigger: TriggerManual, RootCauseAnalysis: "入口网关", CreatedAt: at}},
 	}}, newMockAIService("{}"))
 	e.SetTimeZone(loc)
-	return e.previousConclusion(context.Background(), "inc-a")
+	return e.previousConclusion(context.Background(), &incidentEvidence{incident: &database.AIOpsIncident{ID: "inc-a", State: "incident", StartedAt: at.Add(-time.Hour)}})
 }

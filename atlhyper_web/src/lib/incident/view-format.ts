@@ -7,12 +7,13 @@
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import type { components } from "@/types/api.gen";
 import type { IncidentImpact, IncidentSignal } from "@/types/incident-view";
+import { pickPlural } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { activeDurationText, durationLabel, type DurationUnits } from "@/ui/incidents/format";
 
-/** 把模板里的 {key} 换成对应的值；没提供的占位原样保留，方便发现漏填 */
+/** 把模板里的 {key} 换成对应的值（单复数「{n|one|other}」与 fill 同一套）；没提供的占位原样保留，方便发现漏填 */
 export function fillTemplate(template: string, values: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (placeholder, key: string) =>
+  return pickPlural(template, values).replace(/\{(\w+)\}/g, (placeholder, key: string) =>
     key in values ? String(values[key]) : placeholder,
   );
 }
@@ -29,6 +30,12 @@ export interface ReasonTexts {
   jobReasons?: Record<string, string>;
   /** 节点不就绪或重启的原因 */
   nodeDownReasons?: Record<string, string>;
+  /** 集群底层各项的原因 */
+  platformReasons?: Record<string, string>;
+  /** 发布卡住的原因 */
+  rolloutReasons?: Record<string, string>;
+  /** 「持续变差」的原因：比平时高很多、一个请求都没有 */
+  usualReasons?: Record<string, string>;
   /** 有码表的信号（容器、Job、节点）里没登记的原因码的通用说法（⛔ 不露原码）；不给时原样 */
   otherReason?: string;
 }
@@ -50,12 +57,34 @@ export function signalReasonText(signal: IncidentSignal, reason: string, texts: 
       return texts.podReasons?.[reason] ?? texts.otherReason ?? reason;
     case "k8s_event":
       return texts.eventReasons?.[reason] ?? reason;
+    case "apm_errors":
+    case "apm_latency":
+    case "log_errors":
+    case "request_drop":
+      return texts.usualReasons?.[reason] ?? texts.otherReason ?? reason;
     case "job_failed":
       return texts.jobReasons?.[reason] ?? texts.otherReason ?? reason;
+    case "rollout_stuck":
+      return texts.rolloutReasons?.[reason] ?? texts.otherReason ?? reason;
     case "node_down":
       return texts.nodeDownReasons?.[reason] ?? texts.otherReason ?? reason;
+    case "pod_network":
+    case "disk_slow":
+    case "etcd":
+    case "cluster_dns":
+      return texts.platformReasons?.[reason] ?? texts.otherReason ?? reason;
   }
   return reason;
+}
+
+/** 容器在运行、只是没就绪：说「容器未就绪」就够，不说成容器异常（与后端 aiops.ProblemLabel 同一个判断） */
+export function saysNotReady(signal: IncidentSignal, reason: string | undefined): boolean {
+  return signal === "container_crash" && reason === "NotReady";
+}
+
+/** 证据是哪一类 */
+export function signalLabel(signal: IncidentSignal, reason: string | undefined, names: Record<string, string>): string {
+  return names[saysNotReady(signal, reason) ? "not_ready" : signal] ?? signal;
 }
 
 /** 成员状态怎么显示：后端给的状态代码有话的写成话（如 Terminating → 正在被删除），其余照 K8s 的叫法原样 */
@@ -149,7 +178,7 @@ export function impactItems(impact: IncidentImpact, peak: string, texts: Inciden
 export function impactLine(impact: IncidentImpact, peak: string, texts: IncidentDetailTranslations): string {
   const items = impactItems(impact, peak, texts);
   const whole = items.pop() ?? "";
-  const now = items.length > 0 ? fillTemplate(texts.impact.now, { items: items.join("，") }) : "";
+  const now = items.length > 0 ? fillTemplate(texts.impact.now, { items: items.join(texts.impact.sep) }) : "";
   // 整起事件的那一项放在「现在」前面，免得读成现在的风险
   return [whole, now].filter(Boolean).join(" · ");
 }
@@ -215,10 +244,18 @@ type EvidenceTone = "red" | "amber" | "gray";
 const EVIDENCE_TONES: Record<IncidentSignal, EvidenceTone> = {
   container_crash: "red",
   workload_unavailable: "red",
+  request_drop: "red",
+  request_volume: "amber",
   job_failed: "red",
+  rollout_stuck: "red",
+  memory_filling: "amber",
   not_ready: "red",
   node_pressure: "red",
   node_down: "red",
+  pod_network: "red",
+  disk_slow: "red",
+  etcd: "red",
+  cluster_dns: "red",
   restarts: "amber",
   resource: "amber",
   apm_errors: "amber",

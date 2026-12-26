@@ -42,21 +42,31 @@ func (s *Store) submit(ctx context.Context, writes ...pendingWrite) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
-	at := s.now()
-	for _, w := range writes {
-		s.pending = append(s.pending, queuedStep{pendingWrite: w, enqueuedAt: at})
+	at := s.clock()
+	steps := make([]queuedStep, len(writes))
+	for i, w := range writes {
+		steps[i] = queuedStep{pendingWrite: w, enqueuedAt: at}
 	}
-	s.enqueuedLocked(ctx)
+	s.enqueueLocked(ctx, steps...)
 }
 
-// enqueuedLocked 入队之后：超上限丢最旧的（其中的「发出」照样发出），再尝试执行
-func (s *Store) enqueuedLocked(ctx context.Context) {
+// setPending 换掉队列（拿着 writeMu 调）。改队列的都拿着两把锁：拿着 writeMu 的可以直接读，只看一眼积压的只拿 stateMu
+func (s *Store) setPending(steps []queuedStep) {
+	s.stateMu.Lock()
+	s.pending = steps
+	s.stateMu.Unlock()
+}
+
+// enqueueLocked 排进队列：超上限丢最旧的（其中的「发出」照样发出），再尝试执行。拿着 writeMu 调
+func (s *Store) enqueueLocked(ctx context.Context, steps ...queuedStep) {
+	s.setPending(append(s.pending, steps...))
 	if overflow := len(s.pending) - maxPendingWrites; overflow > 0 {
+		dropped := s.pending[:overflow]
 		log.Error("待重试的事件写入超过上限，丢弃最旧的", "dropped", overflow, "limit", maxPendingWrites,
-			"oldestWaited", s.now().Sub(s.pending[0].enqueuedAt).String())
-		s.metrics.countDropped(ctx, dropOverflow, countWrites(s.pending[:overflow]))
-		runPublishes(ctx, s.pending[:overflow])
-		s.pending = append([]queuedStep(nil), s.pending[overflow:]...)
+			"oldestWaited", s.clock().Sub(dropped[0].enqueuedAt).String())
+		s.writeMetrics().countDropped(ctx, dropOverflow, countWrites(dropped))
+		runPublishes(ctx, dropped)
+		s.setPending(append([]queuedStep(nil), s.pending[overflow:]...))
 	}
 	s.flushLocked(ctx)
 }
@@ -67,11 +77,10 @@ func (s *Store) enqueuedLocked(ctx context.Context) {
 func (s *Store) AfterPendingWrites(ctx context.Context, describe string, publish func()) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	s.pending = append(s.pending, queuedStep{publish: true, enqueuedAt: s.now(), pendingWrite: pendingWrite{describe: describe, run: func(context.Context) error {
+	s.enqueueLocked(ctx, queuedStep{publish: true, enqueuedAt: s.clock(), pendingWrite: pendingWrite{describe: describe, run: func(context.Context) error {
 		publish()
 		return nil
 	}}})
-	s.enqueuedLocked(ctx)
 }
 
 // runPublishes 跑掉这些步骤里的「发出」（写入的那几步不再试）
@@ -85,8 +94,11 @@ func runPublishes(ctx context.Context, steps []queuedStep) {
 }
 
 // FlushPending 重试队列里积压的写入。由引擎在每份快照到来时调用；队列为空时没有开销。
+// 有别的协程正拿着写入锁时直接返回、不等：它写完自己那几步之前会把排在前面的积压一起写掉
 func (s *Store) FlushPending(ctx context.Context) {
-	s.writeMu.Lock()
+	if !s.writeMu.TryLock() {
+		return
+	}
 	defer s.writeMu.Unlock()
 	s.flushLocked(ctx)
 }
@@ -97,7 +109,7 @@ func (s *Store) FlushPendingBeforeExit(ctx context.Context) []string {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	if !s.retryAfter.IsZero() {
-		s.retryAfter = s.now()
+		s.retryAfter = s.clock()
 	}
 	s.flushLocked(ctx)
 	var left []string
@@ -106,30 +118,30 @@ func (s *Store) FlushPendingBeforeExit(ctx context.Context) []string {
 			left = append(left, w.describe)
 		}
 	}
-	s.metrics.countDropped(ctx, dropExit, len(left))
+	s.writeMetrics().countDropped(ctx, dropExit, len(left))
 	runPublishes(ctx, s.pending)
-	s.pending = nil
+	s.setPending(nil)
 	return left
 }
 
 // SetClock 换掉重试退避用的时钟（测试用）；须在写入开始之前调用
 func (s *Store) SetClock(now func() time.Time) {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
 	s.now = now
 }
 
 // PendingWrites 当前积压的写入步数（排着的「发出」不算）
 func (s *Store) PendingWrites() int {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
 	return countWrites(s.pending)
 }
 
 // BacklogAge 队列里最老一步已经等了多久；没有积压为 0
 func (s *Store) BacklogAge() time.Duration {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
 	if len(s.pending) == 0 {
 		return 0
 	}
@@ -138,15 +150,15 @@ func (s *Store) BacklogAge() time.Duration {
 
 // clock 当前时刻（可替换的时钟）
 func (s *Store) clock() time.Time {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
 	return s.now()
 }
 
 // writeMetrics 当前的指标（见 ExportMetrics）
 func (s *Store) writeMetrics() writeMetrics {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
 	return s.metrics
 }
 
@@ -162,7 +174,7 @@ func countWrites(steps []queuedStep) int {
 }
 
 func (s *Store) flushLocked(ctx context.Context) {
-	if s.now().Before(s.retryAfter) {
+	if s.clock().Before(s.retryAfter) {
 		return
 	}
 	hadBacklog := !s.retryAfter.IsZero()
@@ -171,22 +183,21 @@ func (s *Store) flushLocked(ctx context.Context) {
 		write := s.pending[0]
 		err := write.run(ctx)
 		if err != nil && database.IsTransientWriteError(err) {
-			s.retryAfter = s.now().Add(retryBackoff)
+			s.retryAfter = s.clock().Add(retryBackoff)
 			log.Warn("事件写入暂时失败，稍后重试", "write", write.describe, "pending", len(s.pending),
-				"oldestWaited", s.now().Sub(write.enqueuedAt).String(), "err", err)
+				"oldestWaited", s.clock().Sub(write.enqueuedAt).String(), "err", err)
 			return
 		}
 		if err != nil {
 			log.Error("事件写入失败，已放弃", "write", write.describe, "err", err)
-			s.metrics.countDropped(ctx, dropRejected, 1)
+			s.writeMetrics().countDropped(ctx, dropRejected, 1)
 		}
-		s.pending[0] = queuedStep{}
-		s.pending = s.pending[1:]
+		s.setPending(s.pending[1:])
 	}
 
 	if hadBacklog {
 		log.Info("积压的事件写入已全部补上")
 	}
 	s.retryAfter = time.Time{}
-	s.pending = nil
+	s.setPending(nil)
 }

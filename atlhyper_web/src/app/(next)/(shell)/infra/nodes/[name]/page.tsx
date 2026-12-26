@@ -4,7 +4,6 @@
  * 节点详情：标题（状态、角色、大小）、结论、七张图（CPU、内存、内存压力、磁盘读写、网络、温度、磁盘空间）、
  * 这个节点上的 Pod（按内存排序）、硬件与系统。都是 0 级数据。
  */
-import { isAxiosError } from "axios";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
@@ -15,6 +14,7 @@ import { InsightLine } from "@/ui/insight/InsightLine";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { isNotFound } from "@/lib/view-error";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { NodeCharts } from "./_parts/NodeCharts";
@@ -33,7 +33,7 @@ export default function NodePage() {
 
   if (detail.isError && !detail.data) {
     // 只有 404 才是「找不到这个节点」；其它错误按错误码说原因并给「重试」（与各块的出错同一个样子）
-    const notFound = isAxiosError(detail.error) && detail.error.response?.status === 404;
+    const notFound = isNotFound(detail.error);
     return (
       <main className="content">
         <Card className="c12">
@@ -55,7 +55,7 @@ export default function NodePage() {
     <main className="content">
       <NodeHeader name={name} detail={detail.data} />
       <InsightLine query={insight} />
-      <NodeCharts clusterId={clusterId} name={name} system={detail.data?.system} baselines={detail.data?.baselines} />
+      <NodeCharts clusterId={clusterId} name={name} system={detail.data?.system} baselines={detail.data?.baselines} nic={detail.data?.node.nic} />
       <NodePodsCard clusterId={clusterId} name={name} counts={detail.data?.node} />
       <NodeSystemCard query={detail} />
     </main>

@@ -50,6 +50,11 @@ export function startChatStream(
   };
 }
 
+/** 刚发出去的那句话（最后一条）里换了几处，记在那条消息上，与历史里带的是同一项 */
+function markQuestion(messages: Message[] | null, redacted: number | undefined): Message[] | null {
+  return messages?.map((m, i) => (i === messages.length - 1 ? { ...m, redacted } : m)) ?? null;
+}
+
 /**
  * 流式回答的状态迁移。
  *
@@ -63,6 +68,7 @@ export function reduceChatStream(current: ChatStreamState | null, event: ChatStr
 
   switch (event.type) {
     case "segment":
+      if (event.segment.type === "question") return { ...current, messagesWhileStreaming: markQuestion(current.messagesWhileStreaming, event.segment.redacted) };
       return { ...current, segments: [...current.segments, event.segment] };
     case "done":
       return { ...current, streaming: false, stats: event.stats, end: event.end, notSaved: event.notSaved };

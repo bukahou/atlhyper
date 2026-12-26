@@ -10,31 +10,31 @@ import type { LoginRequest } from "@/types/auth";
 export { oidcStartURL } from "@/api/auth";
 import { sessionKeys } from "./keys";
 import { REFRESH } from "./refresh";
+import { listField } from "@/lib/unreadable";
 
 /** 已接入的集群列表。慢速轮询：新接入的集群与 OTel 可用性变化会自己出现；空着时问得勤一点（后端刚重启，集群一会儿就报上来） */
 export function clusterListQuery() {
   return queryOptions({
     queryKey: sessionKeys.clusterList(),
-    queryFn: async ({ signal }) => (await getClusterList(signal)).data?.clusters ?? [],
+    queryFn: async ({ signal }) => listField((await getClusterList(signal)).data?.clusters),
     refetchInterval: (query) => (query.state.data?.length === 0 ? REFRESH.fast : REFRESH.slow),
     staleTime: REFRESH.slow,
   });
 }
 
 /**
- * 外部登录方式（未启用时为空列表）。只在登录框打开时取；
+ * 外部登录方式（未启用时为空列表）。只有登录页用；
  * 一次会话里不会变，取过就不再重取。
  */
-export function authProvidersQuery(loginDialogOpen: boolean) {
+export function authProvidersQuery() {
   return queryOptions({
     queryKey: sessionKeys.authProviders(),
     queryFn: async ({ signal }) => (await getAuthProviders(signal)).data.data ?? [],
     staleTime: Infinity,
-    enabled: loginDialogOpen,
   });
 }
 
-/** 用户名密码登录。返回 token、用户与可见集群，由调用方写进 authStore */
+/** 用户名密码登录。返回访问令牌、它的有效时长与用户，由调用方写进 authStore */
 export function loginMutation() {
   return mutationOptions({
     mutationFn: async (credentials: LoginRequest) => (await login(credentials)).data.data,

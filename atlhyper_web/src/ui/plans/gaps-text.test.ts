@@ -25,7 +25,7 @@ describe("方案缺项的说法", () => {
   });
   it("时间线：没有自动执行写「缺」，批准写「批准时缺」", () => {
     const gap = [{ need: "latest_report" as const, unverified: false }];
-    expect(timelineGapsText("plan_auto_held", gap, zh)).toBe("缺：调查是最新的");
+    expect(timelineGapsText("plan_auto_held", gap, zh)).toBe("缺：调查是最新的，留在待批准");
     expect(timelineGapsText("plan_approved", gap, ja)).toBe("承認時に不足：調査が最新（通常どおり実行）");
     expect(timelineGapsText("plan_approved", [], zh)).toBe("");
   });

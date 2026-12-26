@@ -1,0 +1,1115 @@
+---
+# Source: atlhyper/templates/controller/networkpolicy.yaml
+# 8080（接口）只给 web，8081（Agent 入口）只给 agent；kubelet 的探针从本节点来，不受 NetworkPolicy 限制
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: atlhyper-controller
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: controller
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: atlhyper
+      app.kubernetes.io/instance: atlhyper
+      app.kubernetes.io/component: controller
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: atlhyper
+              app.kubernetes.io/instance: atlhyper
+              app.kubernetes.io/component: web
+      ports:
+        - { port: 8080, protocol: TCP }
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: atlhyper
+              app.kubernetes.io/instance: atlhyper
+              app.kubernetes.io/component: agent
+      ports:
+        - { port: 8081, protocol: TCP }
+---
+# Source: atlhyper/templates/telemetry/clickhouse/networkpolicy.yaml
+# 链路与日志的原文都在这里：只让本命名空间连
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: atlhyper-clickhouse
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: clickhouse
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: atlhyper
+      app.kubernetes.io/instance: atlhyper
+      app.kubernetes.io/component: clickhouse
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - { port: 8123, protocol: TCP }
+        - { port: 9000, protocol: TCP }
+---
+# Source: atlhyper/templates/agent/rbac.yaml
+# Agent 的权限：逐条对着代码里的调用列出（deploy/helm/charttest 核对）
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: atlhyper-agent
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: agent
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+---
+# Source: atlhyper/templates/telemetry/collector/rbac.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: atlhyper-otel-collector
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: otel-collector
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+---
+# Source: atlhyper/templates/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: atlhyper-secrets
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: secrets
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+  annotations:
+    # 与主控的数据卷同进退：卷里的凭据只有这把加密密钥解得开，卸载时两样都留下
+    helm.sh/resource-policy: keep
+type: Opaque
+data:
+  AGENT_MASTER_TOKEN: <base64，64 个字符>
+  CLICKHOUSE_PASSWORD: <base64，44 个字符>
+  MASTER_ADMIN_PASSWORD: <base64，32 个字符>
+  MASTER_ENCRYPTION_KEY: <base64，64 个字符>
+  MASTER_JWT_SECRET: <base64，64 个字符>
+---
+# Source: atlhyper/templates/telemetry/clickhouse/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: atlhyper-clickhouse
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: clickhouse
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+data:
+  # ⚠️ ClickHouse 对不认识的配置项不报错：改完用 system.server_settings / system.settings 核对真的生效
+  server.xml: |
+    <clickhouse>
+      <logger>
+        <level>information</level>
+        <console>1</console>
+      </logger>
+      <listen_host>0.0.0.0</listen_host>
+
+      <!-- 参数名是 max_server_memory_usage_to_ram_ratio（带 _to_ram）。
+           取 0.7 而不是默认的 0.9：ClickHouse 只统计自己分配的内存，容器的上限还要算页缓存与内核的部分，
+           留三成给它看不见的，否则没到它自己的上限就被系统杀掉 -->
+      <max_server_memory_usage_to_ram_ratio>0.7</max_server_memory_usage_to_ram_ratio>
+      <!-- 默认 5 GiB 是按大机器设计的 -->
+      <mark_cache_size>268435456</mark_cache_size>
+      <uncompressed_cache_size>0</uncompressed_cache_size>
+
+      <!-- ClickHouse 自己的日志表默认没有保留期、按每条查询写多行，占的盘会远超业务数据。
+           关掉不看的；metric_log 每秒一行近千列，占地不大，合并时的写盘量却是最大的一项。
+           ⚠️ 同一张表 ⛔ 不能既 remove 又在下面定义：后者会把它重新开回来 -->
+      <processors_profile_log remove="remove"/>
+      <trace_log remove="remove"/>
+      <metric_log remove="remove"/>
+      <asynchronous_metric_log remove="remove"/>
+      <!-- 排查问题要用的留三天 -->
+      <query_log>
+        <database>system</database>
+        <table>query_log</table>
+        <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+      </query_log>
+      <part_log>
+        <database>system</database>
+        <table>part_log</table>
+        <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+      </part_log>
+
+      <mysql_port remove="remove"/>
+      <postgresql_port remove="remove"/>
+      <interserver_http_port remove="remove"/>
+    </clickhouse>
+  users.xml: |
+    <clickhouse>
+      <profiles>
+        <default>
+          <!-- 只记超过 1 秒的查询：Agent 每小时有几万次常规查询，全记会让 query_log 比业务数据还大。
+               它是 profile 级的设置，⛔ 放进 server.xml 不生效 -->
+          <log_queries_min_query_duration_ms>1000</log_queries_min_query_duration_ms>
+        </default>
+      </profiles>
+    </clickhouse>
+---
+# Source: atlhyper/templates/telemetry/collector/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: atlhyper-otel-collector
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: otel-collector
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+data:
+  # 采集器自己会展开 ${env:…}；Prometheus 段里的 $ 要写成 $$
+  config.yaml: |
+    receivers:
+      # 应用发来的链路、日志、指标，与 Agent 的外部探测结果
+      otlp:
+        protocols:
+          grpc: { endpoint: 0.0.0.0:4317 }
+          http: { endpoint: 0.0.0.0:4318 }
+      prometheus:
+        config:
+          scrape_configs:
+            # ⛔ 任务名不能改：它会成为 service.name，下面按它认节点指标
+            - job_name: node-exporter
+              scrape_interval: 15s
+              # 用 endpoints 发现而不是 DNS：DNS 只给得出 IP，页面要的是节点名
+              kubernetes_sd_configs:
+                - role: endpoints
+                  namespaces: { names: [observability] }
+              relabel_configs:
+                - source_labels: [__meta_kubernetes_service_name]
+                  regex: atlhyper-node-exporter
+                  action: keep
+                # 页面按节点名分组
+                - source_labels: [__meta_kubernetes_endpoint_node_name]
+                  target_label: instance
+                - source_labels: [__meta_kubernetes_endpoint_node_name]
+                  target_label: nodename
+              metric_relabel_configs:
+                # 容器的虚拟网卡：每个 Pod 一块、数量随 Pod 涨，页面只看物理网卡
+                - source_labels: [__name__, device]
+                  regex: 'node_network_.*;(lxc.*|cilium_.*|veth.*|docker.*|flannel.*|cali.*|tunl.*|vxlan.*|lo)'
+                  action: drop
+                # nbd 设备：内核模块一加载就是 16 个、多半没在用，每个都有全套磁盘指标
+                - source_labels: [__name__, device]
+                  regex: 'node_disk_.*;nbd[0-9]+'
+                  action: drop
+                # 只留 Agent 查的那些。⛔ 不手改：由 repository/ch/query 的 NodeExporterKeepRegex() 生成，
+                # 对不上时 deploy/helm/charttest 的测试失败
+                - source_labels: [__name__]
+                  regex: 'node_cpu_seconds_total|node_load1|node_load5|node_load15|node_memory_MemTotal_bytes|node_memory_MemAvailable_bytes|node_memory_MemFree_bytes|node_memory_Cached_bytes|node_memory_Buffers_bytes|node_memory_SwapTotal_bytes|node_memory_SwapFree_bytes|node_disk_read_bytes_total|node_disk_written_bytes_total|node_disk_reads_completed_total|node_disk_writes_completed_total|node_disk_io_time_seconds_total|node_disk_read_time_seconds_total|node_disk_write_time_seconds_total|node_disk_io_time_weighted_seconds_total|node_disk_flush_requests_total|node_disk_flush_requests_time_seconds_total|node_filesystem_size_bytes|node_filesystem_avail_bytes|node_filesystem_files|node_filesystem_files_free|node_filesystem_readonly|node_network_up|node_network_carrier_changes_total|node_network_speed_bytes|node_network_mtu_bytes|node_network_receive_bytes_total|node_network_transmit_bytes_total|node_network_receive_packets_total|node_network_transmit_packets_total|node_network_receive_errs_total|node_network_transmit_errs_total|node_network_receive_drop_total|node_network_transmit_drop_total|node_hwmon_chip_names|node_hwmon_temp_celsius|node_hwmon_temp_max_celsius|node_hwmon_temp_crit_celsius|node_hwmon_fan_rpm|node_hwmon_in_lcrit_alarm_volts|node_cooling_device_cur_state|node_cooling_device_max_state|node_cpu_scaling_frequency_hertz|node_cpu_scaling_frequency_max_hertz|node_pressure_cpu_waiting_seconds_total|node_pressure_memory_waiting_seconds_total|node_pressure_memory_stalled_seconds_total|node_pressure_io_waiting_seconds_total|node_pressure_io_stalled_seconds_total|node_netstat_Tcp_CurrEstab|node_sockstat_sockets_used|node_sockstat_TCP_alloc|node_sockstat_TCP_inuse|node_sockstat_TCP_tw|node_softnet_dropped_total|node_softnet_times_squeezed_total|node_nf_conntrack_entries|node_nf_conntrack_entries_limit|node_filefd_allocated|node_filefd_maximum|node_entropy_available_bits|node_arp_entries|node_procs_running|node_procs_blocked|node_timex_offset_seconds|node_timex_sync_status|node_vmstat_pgfault|node_vmstat_pgmajfault|node_vmstat_pswpin|node_vmstat_pswpout|node_vmstat_oom_kill|node_uname_info|node_boot_time_seconds'
+                  action: keep
+      # Pod 与容器的 CPU、内存，存储卷用量：每个节点一份，新节点自动加上。节点自己的指标由 node-exporter 给。
+      # ⛔ 不加 extra_metadata_labels：在没有细粒度 kubelet 授权的版本上它要 nodes/proxy。
+      # insecure_skip_verify：kubelet 的服务证书一般是自签的
+      receiver_creator/kubeletstats:
+        watch_observers: [k8s_observer]
+        receivers:
+          kubeletstats:
+            rule: type == "k8s.node"
+            config:
+              auth_type: serviceAccount
+              collection_interval: 30s
+              endpoint: "`endpoint`:`kubelet_endpoint_port`"
+              insecure_skip_verify: true
+              metric_groups: [container, pod, volume]
+
+    processors:
+      # 按容器的内存上限算，改 collector.resources 时不用跟着改
+      memory_limiter:
+        check_interval: 1s
+        limit_percentage: 70
+        spike_limit_percentage: 15
+      batch:
+        send_batch_size: 512
+        timeout: 5s
+      # 指标另用一份：批与抓取间隔（15 秒）对齐。批太碎时 ClickHouse 会为每个小分片反复重写整张大表
+      batch/metrics:
+        send_batch_size: 8192
+        timeout: 15s
+      k8sattributes:
+        auth_type: serviceAccount
+        # ⛔ 不加 filter.node_from_env_var：那是每节点一份时的写法，这里只有一份，加了就只认得自己那台节点上的 Pod
+        extract:
+          metadata:
+            - k8s.pod.name
+            - k8s.pod.uid
+            - k8s.pod.start_time
+            - k8s.deployment.name
+            - k8s.statefulset.name
+            - k8s.daemonset.name
+            - k8s.namespace.name
+            - k8s.node.name
+            - container.image.tag
+        pod_association:
+          - sources: [{ from: resource_attribute, name: k8s.pod.name }]
+          - sources: [{ from: resource_attribute, name: k8s.pod.ip }]
+          - sources: [{ from: connection }]
+      # 都用 insert：应用自己报了的不覆盖
+      resource:
+        attributes:
+          - { key: k8s.cluster.name, value: "shop", action: insert }
+          - { key: service.version, from_attribute: container.image.tag, action: insert }
+      # 只留 Agent 查的六个指标，存储卷只留 PVC（命中即丢）
+      filter/kubeletstats:
+        error_mode: ignore
+        metric_conditions:
+          - metric.name != "k8s.pod.cpu.usage" and metric.name != "k8s.pod.memory.working_set" and metric.name != "container.cpu.usage" and metric.name != "container.memory.working_set" and metric.name != "k8s.volume.available" and metric.name != "k8s.volume.capacity"
+          - (metric.name == "k8s.volume.available" or metric.name == "k8s.volume.capacity") and resource.attributes["k8s.persistentvolumeclaim.name"] == nil
+      # Agent 按 instance 属性与 net.host.name 认节点
+      transform/restore_instance:
+        metric_statements:
+          - context: datapoint
+            statements:
+              - set(attributes["instance"], resource.attributes["service.instance.id"]) where resource.attributes["service.instance.id"] != nil
+          - context: resource
+            statements:
+              - set(attributes["net.host.name"], attributes["server.address"]) where attributes["service.name"] == "node-exporter"
+
+    exporters:
+      # 启动时自动建库建表；保留期写在建表语句里，之后再改不影响已经建好的表
+      clickhouse:
+        endpoint: tcp://atlhyper-clickhouse.observability.svc:9000?dial_timeout=10s&compress=lz4
+        username: "default"
+        password: ${env:CLICKHOUSE_PASSWORD}
+        database: "atlhyper"
+        traces_table_name: otel_traces
+        metrics_table_name: otel_metrics
+        logs_table_name: otel_logs
+        ttl: 168h
+        timeout: 10s
+        retry_on_failure:
+          enabled: true
+          initial_interval: 5s
+          max_interval: 30s
+          max_elapsed_time: 300s
+        # 队列按「批」计：1000 批约够缓冲半分钟的突发，太小时下游一慢就丢
+        sending_queue:
+          queue_size: 1000
+          num_consumers: 20
+
+    extensions:
+      health_check: { endpoint: 0.0.0.0:13133 }
+      k8s_observer:
+        auth_type: serviceAccount
+        observe_nodes: true
+        observe_pods: false
+
+    service:
+      extensions: [health_check, k8s_observer]
+      # k8sattributes 都在 batch 前面：它按连接认 Pod，攒成批之后连接就没有了
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [memory_limiter, k8sattributes, resource, batch]
+          exporters: [clickhouse]
+        logs:
+          receivers: [otlp]
+          processors: [memory_limiter, k8sattributes, resource, batch]
+          exporters: [clickhouse]
+        metrics:
+          receivers: [otlp, prometheus]
+          processors: [memory_limiter, k8sattributes, transform/restore_instance, batch/metrics, resource]
+          exporters: [clickhouse]
+        metrics/kubeletstats:
+          receivers: [receiver_creator/kubeletstats]
+          processors: [memory_limiter, filter/kubeletstats, batch/metrics, resource]
+          exporters: [clickhouse]
+---
+# Source: atlhyper/templates/controller/pvc.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: atlhyper-controller-data
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: controller
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  
+  resources:
+    requests: { storage: 1Gi }
+---
+# Source: atlhyper/templates/agent/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: observability-atlhyper-agent
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: agent
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+rules:
+  # 快照与查看。secrets：快照只取元数据，内容在有权限的人打开时才读；但「能列出」就等于能读到全集群 Secret 的值，是这里最大的一项
+  - apiGroups: [""]
+    resources: [pods, nodes, services, configmaps, secrets, namespaces, events, persistentvolumes, persistentvolumeclaims, resourcequotas, limitranges, serviceaccounts]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets, replicasets]
+    verbs: [get, list]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses, networkpolicies]
+    verbs: [get, list]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, list]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list]
+  - apiGroups: [metrics.k8s.io]
+    resources: [nodes, pods]
+    verbs: [get, list]
+  # 下面两种集群里没装也没关系：路由（入口与外部探测）、Argo CD 应用（变更的来源、改动会不会被拉回去）
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes, gateways]
+    verbs: [get, list]
+  - apiGroups: [argoproj.io]
+    resources: [applications]
+    verbs: [get, list]
+  # 运维操作：删 Pod；封锁 / 解封节点；重启、扩缩容、换镜像、改资源
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [delete]
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [patch]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [patch]
+---
+# Source: atlhyper/templates/telemetry/collector/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: observability-atlhyper-otel-collector
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: otel-collector
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+rules:
+  # 给应用发来的数据标上 Pod、工作负载、节点（k8sattributes）
+  - apiGroups: [""]
+    resources: [pods, namespaces]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+  # 找到 node-exporter 与各节点
+  - apiGroups: [""]
+    resources: [services, endpoints, nodes]
+    verbs: [get, list, watch]
+  # 读 kubelet 的统计接口。⛔ 不给 nodes/proxy：那等于能在任何 Pod 里执行命令
+  - apiGroups: [""]
+    resources: [nodes/stats]
+    verbs: [get]
+---
+# Source: atlhyper/templates/agent/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: observability-atlhyper-agent
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: agent
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: observability-atlhyper-agent
+subjects:
+  - kind: ServiceAccount
+    name: atlhyper-agent
+    namespace: observability
+---
+# Source: atlhyper/templates/telemetry/collector/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: observability-atlhyper-otel-collector
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: otel-collector
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: observability-atlhyper-otel-collector
+subjects:
+  - kind: ServiceAccount
+    name: atlhyper-otel-collector
+    namespace: observability
+---
+# Source: atlhyper/templates/controller/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: atlhyper-controller
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: controller
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: controller
+  ports:
+    - { name: gateway, port: 8080, targetPort: gateway }
+    - { name: agentsdk, port: 8081, targetPort: agentsdk }
+---
+# Source: atlhyper/templates/telemetry/clickhouse/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: atlhyper-clickhouse
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: clickhouse
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: clickhouse
+  ports:
+    - { name: http, port: 8123, targetPort: http }
+    - { name: native, port: 9000, targetPort: native }
+---
+# Source: atlhyper/templates/telemetry/collector/service.yaml
+# 应用把链路、日志、指标发到这里（OTLP）
+apiVersion: v1
+kind: Service
+metadata:
+  name: atlhyper-otel-collector
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: otel-collector
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: otel-collector
+  ports:
+    - { name: otlp-grpc, port: 4317, targetPort: otlp-grpc, appProtocol: grpc }
+    - { name: otlp-http, port: 4318, targetPort: otlp-http }
+---
+# Source: atlhyper/templates/telemetry/node-exporter/service.yaml
+# 采集器按这个 Service 找到每台节点上的那一个
+apiVersion: v1
+kind: Service
+metadata:
+  name: atlhyper-node-exporter
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: node-exporter
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  type: ClusterIP
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: node-exporter
+  ports:
+    - { name: metrics, port: 9100, targetPort: metrics }
+---
+# Source: atlhyper/templates/web/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: atlhyper-web
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: web
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: web
+  ports:
+    - { name: http, port: 3000, targetPort: http }
+---
+# Source: atlhyper/templates/telemetry/node-exporter/daemonset.yaml
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: atlhyper-node-exporter
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: node-exporter
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atlhyper
+      app.kubernetes.io/instance: atlhyper
+      app.kubernetes.io/component: node-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atlhyper
+        app.kubernetes.io/instance: atlhyper
+        app.kubernetes.io/component: node-exporter
+    spec:
+      automountServiceAccountToken: false
+      
+      # 每台节点都要有，控制面也在内
+      tolerations:
+        - operator: Exists
+      # 用节点的网络与进程号空间：否则读到的是容器自己的网卡
+      hostNetwork: true
+      hostPID: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: node-exporter
+          image: quay.io/prometheus/node-exporter:v1.8.2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          args:
+            - --path.procfs=/host/proc
+            - --path.sysfs=/host/sys
+            - --path.rootfs=/host/root
+            - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+            - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$
+            # 只听节点的内网地址（采集器经 Service 访问的就是它），不听别的网卡。方括号：IPv6 地址也写得成立
+            - --web.listen-address=[$(NODE_IP)]:9100
+          env:
+            - name: NODE_IP
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+          ports:
+            - { name: metrics, containerPort: 9100, hostPort: 9100 }
+          volumeMounts:
+            - { name: proc, mountPath: /host/proc, readOnly: true }
+            - { name: sys, mountPath: /host/sys, readOnly: true }
+            - { name: root, mountPath: /host/root, readOnly: true, mountPropagation: HostToContainer }
+          resources:
+            limits:
+              cpu: 200m
+              memory: 128Mi
+            requests:
+              cpu: 50m
+              memory: 32Mi
+      volumes:
+        - { name: proc, hostPath: { path: /proc } }
+        - { name: sys, hostPath: { path: /sys } }
+        - { name: root, hostPath: { path: / } }
+---
+# Source: atlhyper/templates/agent/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlhyper-agent
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: agent
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atlhyper
+      app.kubernetes.io/instance: atlhyper
+      app.kubernetes.io/component: agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atlhyper
+        app.kubernetes.io/instance: atlhyper
+        app.kubernetes.io/component: agent
+      annotations:
+        checksum/secret: <密钥的校验和>
+    spec:
+      serviceAccountName: atlhyper-agent
+      
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: agent
+          image: ghcr.io/bukahou/atlhyper-agent:v1.0.0-abc1234
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: health, containerPort: 8082 }
+          env:
+            - name: AGENT_CLUSTER_ID
+              value: "shop"
+            - name: AGENT_MASTER_URL
+              value: http://atlhyper-controller:8081
+            - name: AGENT_MASTER_TOKEN
+              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: AGENT_MASTER_TOKEN } }
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: CLICKHOUSE_PASSWORD } }
+            # $(…) 由 K8s 换成上面那一项，密码不出现在清单里
+            - name: AGENT_CLICKHOUSE_ENDPOINT
+              value: clickhouse://default:$(CLICKHOUSE_PASSWORD)@atlhyper-clickhouse.observability.svc:9000
+            - name: AGENT_CLICKHOUSE_DATABASE
+              value: "atlhyper"
+            # 外部探测的结果发给采集器
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://atlhyper-otel-collector.observability.svc:4317
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: GOMEMLIMIT
+              value: 460MiB
+          livenessProbe:
+            httpGet: { path: /health, port: health }
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: { path: /health, port: health }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+---
+# Source: atlhyper/templates/controller/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlhyper-controller
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: controller
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  # 数据库是单个 SQLite 文件，只能有一个写者：⛔ 不能多副本，更新时也要先停旧的再起新的
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atlhyper
+      app.kubernetes.io/instance: atlhyper
+      app.kubernetes.io/component: controller
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atlhyper
+        app.kubernetes.io/instance: atlhyper
+        app.kubernetes.io/component: controller
+      annotations:
+        checksum/secret: <密钥的校验和>
+    spec:
+      automountServiceAccountToken: false # 主控不访问 K8s 接口
+      
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: controller
+          image: ghcr.io/bukahou/atlhyper-controller:v1.0.0-abc1234
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: gateway, containerPort: 8080 }
+            - { name: agentsdk, containerPort: 8081 }
+          env:
+            - name: MASTER_ADMIN_USERNAME
+              value: "admin"
+            - name: MASTER_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: MASTER_ADMIN_PASSWORD } }
+            - name: MASTER_JWT_SECRET
+              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: MASTER_JWT_SECRET } }
+            - name: MASTER_ENCRYPTION_KEY
+              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: MASTER_ENCRYPTION_KEY } }
+            # 首次启动时登记这个集群，令牌与 Agent 用的是同一枚；之后不再起作用
+            - name: MASTER_BOOTSTRAP_CLUSTER_ID
+              value: "shop"
+            - name: MASTER_BOOTSTRAP_AGENT_TOKEN
+              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: AGENT_MASTER_TOKEN } }
+            - name: MASTER_TIMEZONE
+              value: "UTC"
+            # 自己的链路与运行时指标；服务名与 Service 同名，页面上才能对上
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://atlhyper-otel-collector.observability.svc:4317
+            - name: OTEL_SERVICE_NAME
+              value: atlhyper-controller
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: GOMEMLIMIT
+              value: 460MiB
+          volumeMounts:
+            - { name: data, mountPath: /app/data }
+            - { name: tmp, mountPath: /tmp }
+          livenessProbe:
+            httpGet: { path: /health, port: gateway }
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: { path: /health, port: gateway }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+            requests:
+              cpu: 250m
+              memory: 128Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: atlhyper-controller-data }
+        - name: tmp # SQLite 的大排序在这里写临时文件，根文件系统是只读的
+          emptyDir: {}
+---
+# Source: atlhyper/templates/telemetry/collector/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlhyper-otel-collector
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: otel-collector
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  # 只能一份：抓取与 kubelet 统计都由它做，多一份就多抓一遍、数字翻倍
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atlhyper
+      app.kubernetes.io/instance: atlhyper
+      app.kubernetes.io/component: otel-collector
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atlhyper
+        app.kubernetes.io/instance: atlhyper
+        app.kubernetes.io/component: otel-collector
+      annotations:
+        checksum/config: c45ff3f67d4c558226e79d784345ba5346a2c69a714e0208c64489b1bfd1fe05
+        checksum/secret: <密钥的校验和>
+    spec:
+      serviceAccountName: atlhyper-otel-collector
+      
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        # 采集器启动时要在 ClickHouse 里建表，连不上就退出。第一次安装时 ClickHouse 要起来一会儿，在这里等，免得反复重启。
+        # 用 Agent 的镜像（带 wget），不多拉一个
+        - name: wait-for-clickhouse
+          image: ghcr.io/bukahou/atlhyper-agent:v1.0.0-abc1234
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          command:
+            - sh
+            - -c
+            - until wget -q -T 3 --spider http://atlhyper-clickhouse:8123/ping; do echo "waiting for ClickHouse"; sleep 3; done
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 32Mi }
+      containers:
+        - name: otel-collector
+          image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
+          args: [--config=/etc/otel/config.yaml]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: otlp-grpc, containerPort: 4317 }
+            - { name: otlp-http, containerPort: 4318 }
+            - { name: health, containerPort: 13133 }
+          env:
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: CLICKHOUSE_PASSWORD } }
+          volumeMounts:
+            - { name: config, mountPath: /etc/otel, readOnly: true }
+          livenessProbe:
+            httpGet: { path: /, port: health }
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: { path: /, port: health }
+            periodSeconds: 10
+          resources:
+            limits:
+              cpu: "3"
+              memory: 3Gi
+            requests:
+              cpu: 200m
+              memory: 512Mi
+      volumes:
+        - name: config
+          configMap: { name: atlhyper-otel-collector }
+---
+# Source: atlhyper/templates/web/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlhyper-web
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: web
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atlhyper
+      app.kubernetes.io/instance: atlhyper
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atlhyper
+        app.kubernetes.io/instance: atlhyper
+        app.kubernetes.io/component: web
+    spec:
+      automountServiceAccountToken: false # web 不访问 K8s 接口
+      
+      # 1001 是镜像里建的 nextjs 用户。镜像里写的是名字，K8s 判不出它是不是 root，要给数字
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: web
+          image: ghcr.io/bukahou/atlhyper-web:v1.0.0-abc1234
+          imagePullPolicy: IfNotPresent
+          # Next.js 只在有定时重新生成的页面、或由它压图片时才写缓存，这里两样都没有
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 3000 }
+          env:
+            - name: API_URL
+              value: http://atlhyper-controller:8080
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+---
+# Source: atlhyper/templates/telemetry/clickhouse/statefulset.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: atlhyper-clickhouse
+  namespace: observability
+  labels:
+    app.kubernetes.io/name: atlhyper
+    app.kubernetes.io/instance: atlhyper
+    app.kubernetes.io/component: clickhouse
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: atlhyper-0.1.0
+spec:
+  serviceName: atlhyper-clickhouse
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atlhyper
+      app.kubernetes.io/instance: atlhyper
+      app.kubernetes.io/component: clickhouse
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atlhyper
+        app.kubernetes.io/instance: atlhyper
+        app.kubernetes.io/component: clickhouse
+      annotations:
+        # 配置用 subPath 挂载，ConfigMap 改了 Pod 里的文件不会跟着变：靠这一行让 Pod 重建
+        checksum/config: ad28f906e28ba7b626246f0ccbddf697aab4779132668b4b380dadec2157dc1a
+        checksum/secret: <密钥的校验和>
+    spec:
+      automountServiceAccountToken: false
+      
+      # 101 是官方镜像里的 clickhouse 用户；镜像的目录对任意用户可写，不需要 root
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile: { type: RuntimeDefault }
+        fsGroup: 101
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: clickhouse
+          image: docker.io/clickhouse/clickhouse-server:24.8
+          # 根文件系统不设只读：镜像的启动脚本要把账号写进 /etc/clickhouse-server/users.d
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: http, containerPort: 8123 }
+            - { name: native, containerPort: 9000 }
+          env:
+            # 镜像的启动脚本据此给 default 账号设密码、第一次启动时建库
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: CLICKHOUSE_PASSWORD } }
+            - name: CLICKHOUSE_DB
+              value: "atlhyper"
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/clickhouse }
+            - { name: config, mountPath: /etc/clickhouse-server/config.d/atlhyper.xml, subPath: server.xml, readOnly: true }
+            - { name: config, mountPath: /etc/clickhouse-server/users.d/atlhyper.xml, subPath: users.xml, readOnly: true }
+          # 第一次启动先在本机地址上建库，这段时间从外面连不上
+          startupProbe:
+            httpGet: { path: /ping, port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /ping, port: http }
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { path: /ping, port: http }
+            periodSeconds: 5
+          resources:
+            limits:
+              cpu: "6"
+              memory: 8Gi
+            requests:
+              cpu: 500m
+              memory: 2Gi
+      volumes:
+        - name: config
+          configMap: { name: atlhyper-clickhouse }
+      
+  # 建好之后不能改；卸载时 K8s 不删它建的卷
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app.kubernetes.io/name: atlhyper
+          app.kubernetes.io/instance: atlhyper
+          app.kubernetes.io/component: clickhouse
+      spec:
+        accessModes: [ReadWriteOnce]
+        
+        resources:
+          requests: { storage: 20Gi }

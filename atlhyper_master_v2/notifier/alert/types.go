@@ -10,6 +10,7 @@ type Source string
 const (
 	SourceIncident  Source = "incident"  // AIOps 事件
 	SourceHeartbeat Source = "heartbeat" // Agent 心跳
+	SourceTelemetry Source = "telemetry" // 监控数据断了（采集器停了、库查不了）
 	SourceK8sEvent  Source = "k8s_event" // K8s Warning 事件（旧，默认关）
 	SourceProbe     Source = "probe"     // 外部探测：从外面打不开、证书快到期（改为开事件后不再产生；旧告警、送达记录与已建的路由 / 静默规则里还有）
 )
@@ -75,6 +76,7 @@ const (
 	DetailRecurrence     = "recurrence"     // 复发次数
 	DetailOccurrences24h = "occurrences24h" // 近 24 小时发生次数
 	DetailLastHeartbeat  = "lastHeartbeat"  // 最后一次心跳（RFC 3339）
+	DetailTelemetryGap   = "telemetryGap"   // 监控数据怎么断的（TelemetryGap*）
 	DetailEventKind      = "eventKind"      // K8s 事件涉及的资源类型
 	DetailEventName      = "eventName"      // K8s 事件涉及的资源名
 	DetailEventReason    = "eventReason"    // K8s 事件的 Reason
@@ -88,7 +90,11 @@ const (
 	// 事件告警的问题（标题按它写）：系统发现的是主证据的信号类型与原因码，告警条件开立 / 推进的是条件名
 	DetailProblemSignal = "problemSignal"
 	DetailProblemReason = "problemReason"
+	// DetailWorseSince 一个服务比平时差（「持续变差」）的：从什么时候起；满一天还没回来的改成一天提醒一次（RepeatInterval）
+	DetailWorseSince    = "worseSince"
 	DetailConditionName = "conditionName"
+	// DetailOnce 哪种问题告诉过一次就够（与 DetailProblemSignal 同一套码）：现在还是这种问题时，在持续也不按重复间隔再提醒，见 ToldOnce
+	DetailOnce = "once"
 	// DetailReoccurrences 这一轮反复里第几次又触发（管道写，KindReoccurring 的通知按它写「已第 N 次」）
 	DetailReoccurrences = "reoccurrences"
 	// DetailCoGroup 组员的告警：它所在的组合成的那一条告警的指纹（管道写；有它就不单独发，读回时据此接着合并）
@@ -97,11 +103,26 @@ const (
 	DetailCoGroupCheck   = "coGroupCheck"
 	DetailCoGroupSize    = "coGroupSize"
 	DetailCoGroupTargets = "coGroupTargets"
+	// DetailCoGroupTargetKeys 同上，写成实体键（域名原样），逗号分隔：消息与页面按它写成各自的语言
+	DetailCoGroupTargetKeys = "coGroupTargetKeys"
+	// DetailLinkedRoot 发这一条时它归在哪个源头下（主体键；管道写）：源头自己还没通知过人，先发的这一条里就写出来
+	DetailLinkedRoot = "linkedRoot"
 	// 源头恢复时，归到它下面过的受影响主体：已一并恢复的、风险已回落在确认中的、仍未恢复的（逗号分隔的主体键；管道写，恢复通知按它写「影响对象」）
 	DetailImpactRecovered = "impactRecovered"
 	DetailImpactClearing  = "impactClearing"
 	DetailImpactOngoing   = "impactOngoing"
 	DetailImpactUnknown   = "impactUnknown" // 读不到当前状态的
+)
+
+// 监控数据怎么断的
+const (
+	TelemetryGapNoData      = "no_data"      // 查得到，没有新数据：采集器停了
+	TelemetryGapQueryFailed = "query_failed" // 存监控数据的库查不了
+	// SignalClockOff 集群的时钟与主控差得多（DetailProblemSignal 的取值）
+	SignalClockOff = "clock_off"
+	// SignalTracesSampled 链路只剩平时的几成（同上）
+	SignalTracesSampled = "traces_sampled"
+	SignalRequestsFewer = "requests_fewer" // 几个服务的请求一起少了，分不清是采样改了还是没人访问
 )
 
 // CoGroupCheckCondition 组合成的那一条：由同一条告警条件开立（自带检测两项用 ProbeCheck* 的值）
@@ -134,22 +155,32 @@ const (
 // Alert 统一告警对象
 type Alert struct {
 	Fingerprint string // 稳定标识：同一个问题始终是同一个值
-	Source      Source // incident / heartbeat / k8s_event / probe
+	Source      Source // incident / heartbeat / telemetry / k8s_event / probe
 	ClusterID   string
 	Severity    Severity // low / medium / high / critical（与 AIOps 的四档一致）
 	Status      Status   // firing / resolved
 	Kind        Kind     // 最近一次变化：firing / escalated / recurred / flapping / resolved
-	Title       string
-	Summary     string
-	Labels      map[string]string // namespace、subject、subjectType，供规则与静默匹配
-	Details     map[string]string // 根因实体、成员、峰值风险、复发次数、事件号等，供模板使用
-	StartsAt    time.Time
-	EndsAt      *time.Time
-	UpdatedAt   time.Time
+	Title       string   // 默认语言的原文；发出去的按 TitleText
+	Summary     string   // 默认语言的原文；发出去的按 SummaryText
+	// SummaryFacts 那一句说的事（用 Say 写上）；没有时照 Summary 原文
+	SummaryFacts *SummaryFacts
+	Labels       map[string]string // namespace、subject、subjectType，供规则与静默匹配
+	Details      map[string]string // 根因实体、成员、峰值风险、复发次数、事件号等，供模板使用
+	StartsAt     time.Time
+	EndsAt       *time.Time
+	UpdatedAt    time.Time
+	// WorsenedAt 坏到现在这样的时刻（可能比升级早：升级要再看几分钟）。只在提交给管道的那一刻有意义；零值 = 就是提交的时候
+	WorsenedAt time.Time
 
 	// Quiet 这次变化不发通知。只在提交给管道的那一刻有意义，不落库。
 	// 用于「结束了但并不是真的恢复」：事件失联关闭、K8s 事件长时间没有再出现
 	Quiet bool
+	// OnlyIfSaying 只结束说的是这件事的那一条（SummaryFacts.Code）；在持续的告警说的是别的时什么也不做。空 = 不看。
+	// 只在提交给管道的那一刻有意义，不落库
+	OnlyIfSaying SummaryCode
+	// AfterCannotTell 数据回来、确认还坏着：只有在持续的告警现在说的是「读不到数据，不知道好没好」时才起作用（所以同一起只补一次），
+	// 别的时候什么也不做。只在提交给管道的那一刻有意义，不落库
+	AfterCannotTell bool
 }
 
 // Label 取标签值；没有时返回空串
@@ -157,3 +188,8 @@ func (a *Alert) Label(key string) string { return a.Labels[key] }
 
 // Detail 取详情值；没有时返回空串
 func (a *Alert) Detail(key string) string { return a.Details[key] }
+
+// ToldOnce 现在的问题告诉过一次就够，不重复提醒
+func (a *Alert) ToldOnce() bool {
+	return a.Details[DetailOnce] != "" && a.Details[DetailOnce] == a.Details[DetailProblemSignal]
+}

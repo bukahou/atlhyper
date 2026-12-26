@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"unicode/utf8"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -101,6 +102,9 @@ func toolErrorType(err error) string {
 func runTracedTool(ctx context.Context, tc *llm.ToolCall, run func(context.Context, *llm.ToolCall) (string, error)) (string, error) {
 	ctx, span := startToolSpan(ctx, tc)
 	out, err := run(ctx, tc)
+	if err == nil {
+		span.SetAttributes(attribute.Int(apm.AtlHyperAttrToolResultChars, utf8.RuneCountInString(out)))
+	}
 	endToolSpan(span, err)
 	return out, err
 }

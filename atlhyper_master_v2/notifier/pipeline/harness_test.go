@@ -105,6 +105,10 @@ type harness struct {
 	p      *AlertPipeline
 	// incidents 事件的当前状态（假的）：事件号 → 状态；没登记的读作不存在
 	incidents *fakeIncidents
+	// plans 方案的当前状态（假的）：编号 → 状态；没登记的读作不存在
+	plans *fakePlans
+	// planWaitingOff 「方案等你处理」的开关关着
+	planWaitingOff bool
 }
 
 // fakeIncidents 假的事件状态读取；clearing 里的事件读作风险已回落、在确认中
@@ -137,7 +141,7 @@ func (f *fakeIncidents) GetByID(_ context.Context, id string) (*database.AIOpsIn
 	if !ok {
 		return nil, nil
 	}
-	return &database.AIOpsIncident{ID: id, State: state}, nil
+	return &database.AIOpsIncident{ID: id, State: state, Subject: "shop/deployment/" + id}, nil
 }
 
 // setIncidentState 登记事件的当前状态（warning / incident / recovery / stable）
@@ -155,13 +159,13 @@ func newHarness(t *testing.T) *harness {
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 
-	h := &harness{t: t, db: db, clock: &fakeClock{current: testStart}, sender: &fakeSender{}, incidents: &fakeIncidents{states: map[string]string{}, clearing: map[string]bool{}}}
+	h := &harness{t: t, db: db, clock: &fakeClock{current: testStart}, sender: &fakeSender{}, incidents: &fakeIncidents{states: map[string]string{}, clearing: map[string]bool{}}, plans: &fakePlans{status: map[string]string{}}}
 	h.p = h.newPipeline()
 	return h
 }
 
 func (h *harness) newPipeline() *AlertPipeline {
-	renderer, err := template.NewAlertRenderer("", nil)
+	renderer, err := template.NewAlertRenderer("", nil, nil)
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -170,13 +174,14 @@ func (h *harness) newPipeline() *AlertPipeline {
 			Policy: h.db.NotifyPolicy, Alerts: h.db.NotifyAlert, Deliveries: h.db.NotifyDelivery,
 			Receivers: h.db.NotifyReceiver, Rules: h.db.NotifyRule, Silences: h.db.NotifySilence, Notices: h.db.NotifyNotice,
 			Windows:   h.db.MaintenanceWindows,
-			Incidents: h.incidents, Clearing: h.incidents,
+			Incidents: h.incidents, Clearing: h.incidents, Plans: h.plans,
 		},
 		Sender:   h.sender,
 		Renderer: renderer,
 		Now:      h.clock.now,
 		// 测试里串行发送：假发送器按调用顺序记录消息，顺序要稳定
-		SendConcurrency: 1,
+		SendConcurrency:    1,
+		PlanWaitingEnabled: func() bool { return !h.planWaitingOff },
 	})
 }
 
@@ -193,11 +198,14 @@ func (h *harness) submit(a alert.Alert) {
 	h.p.process(submission{alert: &a})
 }
 
-// advance 时钟前进并跑一轮
+// advance 时钟前进并跑一轮，等这一轮要发的都有了结果（后台协程里做的事在这里同步做）
 func (h *harness) advance(d time.Duration) {
 	h.t.Helper()
 	h.clock.advance(d)
 	h.p.tick()
+	for len(h.p.sending) > 0 {
+		h.p.afterSend(<-h.p.results)
+	}
 }
 
 func (h *harness) addReceiver(name string) int64 {
@@ -296,7 +304,7 @@ func incidentAlert(id, clusterID string, severity alert.Severity) alert.Alert {
 	return alert.Alert{
 		Fingerprint: alert.IncidentFingerprint(id), Source: alert.SourceIncident, ClusterID: clusterID,
 		Severity: severity, Status: alert.StatusFiring, Kind: alert.KindFiring,
-		Title: subject + " 风险异常", Summary: "风险持续偏高，已升级为事件",
+		Title: subject + " 风险异常", Summary: "容器反复被终止，现在接不了请求",
 		Labels:  map[string]string{alert.LabelNamespace: "shop", alert.LabelSubject: subject, alert.LabelSubjectType: "deployment"},
 		Details: map[string]string{alert.DetailIncidentID: id},
 	}

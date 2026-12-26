@@ -13,42 +13,51 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/channel"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // RenderNotice 把一条说明渲染成发给某类接收人的一条消息：[集群] 主体 · 一句话，下面是逐行的字段与事件链接
 func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now time.Time) (*channel.Message, error) {
-	tmpl, ok := r.templates["single_"+receiverType]
+	layout := "single"
+	if len(n.Waiting) > 1 {
+		layout = "group" // 几份方案在等批准：逐份列出
+	}
+	tmpl, ok := r.templates[layout+"_"+receiverType]
 	if !ok {
 		return nil, fmt.Errorf("没有适用于接收人类型 %q 的模板", receiverType)
 	}
-	// 人名、留言、方案标题来自用户输入与模型，不可信：发往 Slack 的每一段动态文字都先转义
-	escape := func(text string) string { return text }
-	format := "text"
-	if receiverType == database.NotifyReceiverSlack {
-		escape, format = escapeSlack, "markdown"
-	}
+	// 人名、留言、方案标题来自用户输入与模型，不可信：每一段动态文字都先处理
+	escape, format := outgoingText(receiverType)
 
+	c := wording.Of(r.language())
+	label := &c.Message.Labels
 	subject := n.Subject
 	if subject == "" {
 		subject = n.Title
 	}
 	// 主体与方案改的对象写成与告警同一种说法（类型 命名空间/名字）
-	head := aiops.DescribeEntity(subject)
-	fields := []fieldView{{"变化", NoticeKindText(n.Kind)}}
+	head := aiops.DescribeEntityIn(c, subject)
+	fields := []fieldView{{label.Kind, NoticeKindText(c, n.Kind)}}
 	add := func(label, value string) {
 		if value != "" {
 			fields = append(fields, fieldView{label, escape(value)})
 		}
 	}
-	add("主体", head)
-	add("留言", n.Detail(alert.NoticeDetailNote))
-	add("方案", n.Detail(alert.NoticeDetailPlanTitle))
-	add("对象", aiops.DescribeEntity(n.Detail(alert.NoticeDetailPlanTarget)))
-	add("时间", r.formatTime(n.CreatedAt))
+	add(label.Subject, head)
+	if note := noteLines(n.Detail(alert.NoticeDetailNote), escape); note != "" {
+		fields = append(fields, fieldView{label.Note, note})
+	}
+	add(label.Plan, planTitle(c, n))
+	add(label.PlanTarget, aiops.DescribeEntityIn(c, n.Detail(alert.NoticeDetailPlanTarget)))
+	add(label.At, r.formatTime(n.CreatedAt))
 
 	view := messageView{
-		Title: escape(fmt.Sprintf("[%s] %s · %s", n.ClusterID, head, NoticeSentence(n))),
-		Items: []itemView{{Fields: fields, Link: r.incidentLinkByID(n.IncidentID)}},
+		Title:     escape(fmt.Sprintf("[%s] %s · %s", n.ClusterID, head, NoticeSentence(c, n))),
+		Items:     []itemView{{Fields: fields, Link: r.incidentLinkByID(n.IncidentID)}},
+		LinkLabel: c.Message.LinkLabel, LinkText: c.Message.LinkText,
+	}
+	if len(n.Waiting) > 0 { // 第一行就说有方案在等批准，要改哪个对象在那句话里
+		view.Title, view.Items = escape(fmt.Sprintf("[%s] %s", n.ClusterID, NoticeSentence(c, n))), r.planWaitingItems(c, n, now, escape)
 	}
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, view); err != nil {
@@ -58,103 +67,111 @@ func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now t
 	if receiverType == database.NotifyReceiverSlack {
 		body = truncateRunes(body, slackBodyLimit)
 	}
-	return &channel.Message{Subject: view.Title, Body: body, Format: format}, nil
+	return &channel.Message{Subject: view.Title, Body: body, Format: format, Language: string(c.Language)}, nil
 }
 
-// NoticeSentence 一条说明的一句话（由结构化字段写成，⛔ 不从别的文字里取）
-func NoticeSentence(n *alert.Notice) string {
-	actor, plan := n.Detail(alert.NoticeDetailActor), planRef(n)
+// noteLines 留言是处理人写的，照他分的行显示，每行各自处理
+func noteLines(note string, escape func(string) string) string {
+	lines := strings.Split(strings.TrimSpace(note), "\n")
+	for i, line := range lines {
+		lines[i] = escape(line)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// NoticeSentence 一条说明的一句话（由结构化字段写成，⛔ 不从别的文字里取）；换镜像时镜像仓库也变了的，后面写明
+func NoticeSentence(c *wording.Copy, n *alert.Notice) string {
+	sentence := noticeSentence(c, n)
+	if to := n.Detail(alert.NoticeDetailRepositoryTo); to != "" {
+		sentence += wording.Fill(c.Notice.RepositoryChanged, "from", n.Detail(alert.NoticeDetailRepositoryFrom), "to", to)
+	}
+	return sentence
+}
+
+func noticeSentence(c *wording.Copy, n *alert.Notice) string {
+	t := &c.Notice
+	actor, plan := n.Detail(alert.NoticeDetailActor), planRef(c, n)
+	execution := model.PlanExecTextIn(c, n.Detail(alert.NoticeDetailPlanExecution))
+	if execution != "" {
+		which := t.Execution
+		if n.Kind == aiops.ActivityPlanRolledBack {
+			which = t.Rollback
+		}
+		execution = wording.Fill(which, "text", execution)
+	}
+	code := n.Detail(alert.NoticeDetailPlanCode)
 	switch n.Kind {
 	case aiops.ActivityClaimed:
-		return actor + " 认领了这起事件"
+		return wording.Fill(t.Claimed, "actor", actor)
 	case aiops.ActivityHandedOff:
-		return fmt.Sprintf("%s 把这起事件转交给 %s", actor, n.Detail(alert.NoticeDetailTo))
+		return wording.Fill(t.HandedOff, "actor", actor, "to", n.Detail(alert.NoticeDetailTo))
 	case aiops.ActivityReleased:
-		return actor + " 放手了，这起事件现在没人处理"
+		return wording.Fill(t.Released, "actor", actor)
+	case aiops.ActivityPlanWaiting:
+		return plansWaitingSentence(c, n)
 	case aiops.ActivityPlanAuto:
 		if n.Detail(alert.NoticeDetailPlanChange) == model.ChangeCaptureProfile {
-			return fmt.Sprintf("AtlHyper 按白名单自己执行了方案%s（只读，不改任何东西）", plan)
+			return wording.Fill(t.PlanAutoCapture, "plan", plan)
 		}
-		return fmt.Sprintf("AtlHyper 按白名单自己执行了方案%s，观察期满后判断是否达标", plan)
+		return wording.Fill(t.PlanAuto, "plan", plan)
 	case aiops.ActivityPlanSucceeded:
-		if n.Detail(alert.NoticeDetailPlanCode) == model.PlanCodeProfileCaptured {
-			return fmt.Sprintf("方案%s抓到了剖析，结果挂在事件里", plan)
+		if code == model.PlanCodeProfileCaptured {
+			return wording.Fill(t.PlanCaptured, "plan", plan)
 		}
-		return fmt.Sprintf("方案%s观察期满，已达标", plan)
+		return wording.Fill(t.PlanSucceeded, "plan", plan, "execution", execution)
 	case aiops.ActivityPlanFailed:
-		switch n.Detail(alert.NoticeDetailPlanCode) {
-		case model.PlanCodeProfileUnreached:
-			return fmt.Sprintf("方案%s没抓到剖析：连不上剖析端口或超时", plan)
-		case model.PlanCodeNoProfileTarget:
-			return fmt.Sprintf("方案%s没抓到剖析：这个服务已经没有能抓的 Pod", plan)
-		case model.PlanCodeCommandFailed:
-			return fmt.Sprintf("方案%s下发失败", plan)
-		case model.PlanCodeNotDelivered:
-			return fmt.Sprintf("方案%s的指令没被 Agent 及时取走，已撤回，集群没有改动", plan)
-		case model.PlanCodeNotIssued:
-			return fmt.Sprintf("方案%s的指令没能下发，集群没有改动", plan)
-		case model.PlanCodeChangedElsewhere:
-			return fmt.Sprintf("方案%s的对象被别处改过，为了不覆盖别人的改动，没有自动改回或重发，需要人看", plan)
-		case model.PlanCodeNoData:
-			return fmt.Sprintf("方案%s观察期满后一直没拿到能拿来判断的新数据，没法判断，没有改回，需要人看", plan)
-		case model.PlanCodeTargetMissing:
-			return fmt.Sprintf("方案%s要改的对象已经不在了", plan)
-		case model.PlanCodeTargetReplaced:
-			return fmt.Sprintf("方案%s要改的对象已被删掉、又建了同名的，现在的不是方案改的那一个，没有下发、没有改回，需要人看", plan)
-		case model.PlanCodeTargetChanged:
-			return fmt.Sprintf("方案%s要改的对象的设定在下发之后被改过，Agent 没有执行、没有改回，需要人看", plan)
-		case model.PlanCodeTooFewRequests:
-			return fmt.Sprintf("方案%s观察期满，判定窗口里请求太少，没法判延迟 / 错误率；没有改回，需要人看", plan)
-		case model.PlanCodeResumeUnverified:
-			return fmt.Sprintf("方案%s在 Master 重启后接手时，查不清上一条下发的指令（执行或改回去）有没有执行，对象也还不是那条指令要设的值，没有重发，需要人看", plan)
-		case model.PlanCodeResumeManaged:
-			return fmt.Sprintf("方案%s在 Master 重启后接手时，对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，重发会被改回，没有重发，需要人看", plan)
-		case model.PlanCodeRollbackManaged:
-			return fmt.Sprintf("方案%s观察期满没达标，但对象已归 HPA 或自动同步 / 自动纠偏的 Argo CD 管，改回去会被改走，没有改回，需要人看", plan)
-		case model.PlanCodeRestartUnconfirmed:
-			return fmt.Sprintf("方案%s观察期满，服务指标达标，但重启有没有执行没法确认（没有执行回执，也没看到下发之后新起的 Pod），达标不记在这次重启上，需要人看", plan)
-		case model.PlanCodePodsRebuilt:
-			return fmt.Sprintf("方案%s观察期满，滚动完成之后 Pod 又被删掉重建过，重启 / 内存超限看不全，没法判断；没有改回，需要人看", plan)
+		sentence, ok := t.PlanFailed[code]
+		if !ok {
+			sentence = t.PlanFailedElse
 		}
-		return fmt.Sprintf("方案%s观察期满没达标，这次改动改不回去，需要人看", plan)
+		return wording.Fill(sentence, "plan", plan, "takenOver", takenOverText(c, n))
 	case aiops.ActivityPlanRolledBack:
-		return fmt.Sprintf("方案%s观察期满没达标，已改回原值", plan)
+		return wording.Fill(t.PlanRolledBack, "plan", plan, "execution", execution)
 	case aiops.ActivityPlanRollbackFailed:
-		return fmt.Sprintf("方案%s没达标，改回去也失败了，需要人处理", plan)
+		return wording.Fill(t.PlanRollbackFailed, "plan", plan)
+	case aiops.ActivityPlanRollbackNotRecovered, aiops.ActivityPlanRollbackUnjudged:
+		return wording.Fill(t.PlanRollbackOutcome, "plan", plan, "after", model.PlanAfterRollbackTextIn(c, code))
 	default:
 		return string(n.Kind)
 	}
 }
 
-// planRef 说明里提到方案的写法：「标题」，知道改动类型时再带上（同一起事件几份方案的结果才分得开）
-func planRef(n *alert.Notice) string {
-	ref := "「" + n.Detail(alert.NoticeDetailPlanTitle) + "」"
-	if change := n.Detail(alert.NoticeDetailPlanChange); change != "" {
-		ref += "（" + model.PlanChangeLabel(change) + "）"
+// takenOverText 对象被谁接管了，写在括号里；没有为空串。以前的说明里已经写成一句的照原文
+func takenOverText(c *wording.Copy, n *alert.Notice) string {
+	text := n.Detail(alert.NoticeDetailPlanTakenOver)
+	if kind := n.Detail(alert.NoticeDetailTakenOverKind); kind != "" {
+		text = model.PlanTakenOverTextIn(c, &model.PlanTakenOver{Kind: kind, By: n.Detail(alert.NoticeDetailTakenOverBy)}, "")
 	}
-	return ref
+	if text == "" {
+		return ""
+	}
+	return wording.Fill(c.Notice.TakenOver, "text", text)
 }
 
-// NoticeKindText 说明种类的中文说法
-func NoticeKindText(kind aiops.ActivityKind) string {
-	switch kind {
-	case aiops.ActivityClaimed:
-		return "认领"
-	case aiops.ActivityHandedOff:
-		return "转交"
-	case aiops.ActivityReleased:
-		return "放手"
-	case aiops.ActivityPlanAuto:
-		return "自己执行方案"
-	case aiops.ActivityPlanSucceeded:
-		return "方案达标"
-	case aiops.ActivityPlanFailed:
-		return "方案失败"
-	case aiops.ActivityPlanRolledBack:
-		return "方案已改回"
-	case aiops.ActivityPlanRollbackFailed:
-		return "方案改回失败"
-	default:
-		return string(kind)
+// planRef 说明里提到方案的写法：「标题」，知道改动类型时再带上（同一起事件几份方案的结果才分得开）
+func planRef(c *wording.Copy, n *alert.Notice) string {
+	title, change := planTitle(c, n), n.Detail(alert.NoticeDetailPlanChange)
+	if change == "" {
+		return wording.Fill(c.Notice.PlanRef, "title", title)
 	}
+	return wording.Fill(c.Notice.PlanRefChange, "title", title, "change", model.PlanChangeLabelIn(c, change))
+}
+
+// planTitle 方案叫什么：有标题用标题，规则建的（没有标题）写改动的叫法；不是方案的说明为空串
+func planTitle(c *wording.Copy, n *alert.Notice) string {
+	if title := n.Detail(alert.NoticeDetailPlanTitle); title != "" {
+		return title
+	}
+	if change := n.Detail(alert.NoticeDetailPlanChange); change != "" {
+		return model.PlanChangeLabelIn(c, change)
+	}
+	return ""
+}
+
+// NoticeKindText 说明种类的说法；没登记的照原码
+func NoticeKindText(c *wording.Copy, kind aiops.ActivityKind) string {
+	if text, ok := c.Notice.Kinds[string(kind)]; ok {
+		return text
+	}
+	return string(kind)
 }

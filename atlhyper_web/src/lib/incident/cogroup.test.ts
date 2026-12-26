@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { zhIncidentDetail } from "@/i18n/locales/incident-zh";
-import { coGroupLines, coGroupPostmortemText, coGroupTitle, groupedSkipText, listFoldText, staleConclusionText } from "./cogroup";
+import { coGroupLines, coGroupPostmortemText, coGroupTitle, groupedSkipText, staleConclusionText } from "./cogroup";
 import type { IncidentCoGroup } from "@/types/incident-grouping";
 
 const span = { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" };
@@ -32,14 +32,6 @@ describe("groupedSkipText", () => {
   });
 });
 
-describe("listFoldText", () => {
-  it("列表里代表那一行：另有 N−1 起同时发生；不是代表或没给组员时为空", () => {
-    expect(listFoldText(group(true), incidentsZh.coGroup)).toBe("另有 15 起同时发生");
-    expect(listFoldText(group(false), incidentsZh.coGroup)).toBe("");
-    expect(listFoldText(null, incidentsZh.coGroup)).toBe("");
-  });
-});
-
 // 同一组副本先后出同样的事（风险状态机开的）：页面、列表、时间线按这一种写，不写成「同一时刻同一条检测」
 describe("副本组", () => {
   const replicas = (representative: boolean): IncidentCoGroup => ({
@@ -49,11 +41,10 @@ describe("副本组", () => {
   it("代表、组员、右上角、列表折叠（中日文）", () => {
     const rep = coGroupLines(replicas(true), incidentsZh.coGroup, span);
     expect(rep.head).toBe("这一组的调查在这里：同一组副本先后有 3 起出了同样的问题，只自动调查、自动起草复盘这一起");
-    expect(rep.aside).toBe("同一个命名空间、同一种问题、同一个容器名，30 分钟之内先后开立的归成一组");
+    expect(rep.aside).toBe("同一个工作负载、同一种问题、同一个容器名，30 分钟之内先后开立的归成一组");
     expect(rep.head).not.toContain("同一时刻");
     const m = coGroupLines(replicas(false), incidentsZh.coGroup, span);
     expect(m.head).toBe("这一起与同一组副本的另外 2 起先后出了同样的问题，调查与复盘见代表那一起：");
-    expect(listFoldText(replicas(true), incidentsZh.coGroup)).toBe("另有 2 起先后出了同样的问题");
     expect(coGroupLines(replicas(true), incidentsJa.coGroup, span).head).toContain("3 件");
     expect(coGroupTitle(replicas(true), incidentsZh.coGroup)).toBe("同一组副本先后出同样的事");
     expect(coGroupTitle(group(true), incidentsZh.coGroup)).toBe("同一时刻一起出问题");
@@ -72,23 +63,22 @@ describe("staleConclusionText", () => {
   });
 });
 
-describe("节点组（节点不就绪或重启时出的事）", () => {
+describe("节点组（一台节点出事时一起出的）", () => {
   const nodeGroup = (representative: boolean): IncidentCoGroup => ({
     id: "inc-node", representative, kind: "node", size: 39, windowSeconds: 900,
     members: [{ incidentId: "inc-node", subject: "_cluster/node/node-a", subjectType: "node", subjectName: "node-a", state: "warning", severity: "high" }, member("inc-b", "b")],
   });
   it("代表是节点那一起；组员写调查见节点那一起；右上角写节点开立前后多久；列表折叠与时间线；日文同义", () => {
-    expect(coGroupTitle(nodeGroup(true), incidentsZh.coGroup)).toBe("节点不就绪或重启时出的事");
+    expect(coGroupTitle(nodeGroup(true), incidentsZh.coGroup)).toBe("一台节点出事时一起出的");
     const rep = coGroupLines(nodeGroup(true), incidentsZh.coGroup, span);
-    expect(rep.head).toBe("这一组的调查在这里：节点不就绪或重启，对象在这台节点上的另外 38 起归到这一起，只自动调查、自动起草复盘这一起");
-    expect(rep.aside).toBe("对象在这台节点上、在节点这一起开立前后 15 分钟之内开立的归成一组（Pod 在这台节点上，或 Service 的端点里有这台节点上的 Pod）");
+    expect(rep.head).toBe("这一组的调查在这里：这台节点出了事，一起出的另外 38 起归到这一起，只自动调查、自动起草复盘这一起");
+    expect(rep.aside).toBe("对象在这台节点上、在节点这一起开立前后 15 分钟之内开立的归成一组（Pod 在这台节点上，或 Service 的端点里有这台节点上的 Pod）；节点之间不通时，同时从外面打不开的入口、一起出事的别的节点也归进来");
     const m = coGroupLines(nodeGroup(false), incidentsZh.coGroup, span);
-    expect(m.head).toBe("这一起的对象在节点不就绪或重启的那台节点上，与另外 38 起归成一组，调查与复盘见节点那一起：");
+    expect(m.head).toBe("这一起与一台出事的节点归成一组（另外 38 起），调查与复盘见节点那一起：");
     expect(m.representative).toEqual({ id: "inc-node", name: "node-a" });
-    expect(listFoldText(nodeGroup(true), incidentsZh.coGroup)).toBe("另有 38 起的对象在这台节点上");
-    expect(groupedSkipText({ groupSize: 39, groupIncidentId: "inc-node", groupKind: "node" }, zhIncidentDetail)).toBe("这一起的对象在节点不就绪或重启的那台节点上，与另外 38 起归成一组，只自动调查节点那一起");
-    expect(groupedSkipText({ groupKind: "node" }, zhIncidentDetail)).toBe("这一起的对象在节点不就绪或重启的那台节点上，归到节点那一起，只自动调查节点那一起");
-    expect(coGroupTitle(nodeGroup(true), incidentsJa.coGroup)).toBe("ノードの NotReady・再起動で起きた問題");
+    expect(groupedSkipText({ groupSize: 39, groupIncidentId: "inc-node", groupKind: "node" }, zhIncidentDetail)).toBe("这一起与一台出事的节点归成一组（另外 38 起），只自动调查节点那一起");
+    expect(groupedSkipText({ groupKind: "node" }, zhIncidentDetail)).toBe("这一起与一台出事的节点归成一组，只自动调查节点那一起");
+    expect(coGroupTitle(nodeGroup(true), incidentsJa.coGroup)).toBe("1 台のノードの異常で同時に起きた問題");
     expect(coGroupLines(nodeGroup(false), incidentsJa.coGroup, span).head).toContain("38 件");
   });
 });
@@ -105,7 +95,6 @@ describe("同一次发布带出的几起", () => {
     expect(coGroupLines(release(false), incidentsZh.coGroup, span).head).toBe("这一起与另外 6 起是同一次发布（shop，提交 abc1234）带出的，调查与复盘见代表那一起：");
     expect(coGroupLines(release(true), incidentsZh.coGroup, span).aside).toContain("5 分钟之内");
     expect(coGroupLines(release(false), incidentsJa.coGroup, span).head).toContain("コミット abc1234");
-    expect(listFoldText(release(true), incidentsZh.coGroup)).toBe("同一次发布另有 6 起");
   });
   it("时间线里 grouped 那一条按种类写成同一次发布", () => {
     expect(groupedSkipText({ groupSize: 7, groupIncidentId: "inc-a", groupKind: "release" }, zhIncidentDetail)).toBe("这一起与另外 6 起是同一次发布带出的，归成一组，只自动调查代表那一起");

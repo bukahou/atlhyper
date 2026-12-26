@@ -16,10 +16,15 @@ type IncidentPostmortem struct {
 	ItemsJSON    string
 	DraftModel   string
 	DraftedAt    time.Time // 零值 = 没起草过
-	DraftError   string
-	UpdatedAt    time.Time
-	ConfirmedBy  string
-	ConfirmedAt  time.Time // 零值 = 没确认
+	// DraftEvidenceAt 草稿按几点的情况写的（开始取材料的时刻）；没起草过、改版前起草的为零。DraftReportID 依据哪一份调查报告，没有为 0
+	DraftEvidenceAt time.Time
+	DraftReportID   int64
+	// Edited 现在的正文有人写过或改过
+	Edited      bool
+	DraftError  string
+	UpdatedAt   time.Time
+	ConfirmedBy string
+	ConfirmedAt time.Time // 零值 = 没确认
 	// SkipReason AtlHyper 自己把复盘标成「不需要」的原因码（model.PostmortemSkip*）；人标的、其余状态为空串
 	SkipReason string
 }

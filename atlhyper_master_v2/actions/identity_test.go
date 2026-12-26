@@ -128,7 +128,7 @@ func TestIdentity_AfterApprovalStopsOnReplacedTarget(t *testing.T) {
 					}
 					h.setSnap(takenAt(identified(hpasCollected(s), uid, at), h.clock, false))
 				}
-				h.svc.tick()
+				tickAndSettle(h.svc)
 				h.svc.wg.Wait()
 				got := h.get(t, p.ID)
 				sent := h.issued() - before
@@ -164,7 +164,7 @@ func TestIdentity_ApprovalRecordsUIDForLaterChecks(t *testing.T) {
 	}
 	h.clock = h.clock.Add(11 * time.Minute)
 	h.setSnap(takenAt(identified(deploySnap(2, "1Gi"), uidNew, created), h.clock, false))
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if got := h.get(t, p.ID); got.Status != model.PlanFailed || lastCode(got) != model.PlanCodeTargetReplaced {
 		t.Fatalf("同一秒重建、UID 不同：%s %q", got.Status, lastCode(got))
 	}

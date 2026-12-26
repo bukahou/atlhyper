@@ -11,7 +11,8 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { UiLink } from "@/ui/primitives/basic";
-import { Card, Empty } from "@/ui/primitives/layout";
+import { Empty } from "@/ui/primitives/layout";
+import { Fold } from "./Fold";
 import { paths } from "@/ui/paths";
 
 export function IncidentSimilarCard({ detail }: { detail: IncidentDetail }) {
@@ -21,7 +22,7 @@ export function IncidentSimilarCard({ detail }: { detail: IncidentDetail }) {
   const now = useNow(60_000);
   const x = detail.similar;
   return (
-    <Card title={s.title} aside={x ? <span>{fill(s.aside, { days: x.windowDays })}</span> : undefined} className="c5">
+    <Fold title={s.title} aside={x ? <span>{fill(s.aside, { days: x.windowDays })}{x.count > 0 && ` · ${x.count}`}</span> : undefined}>
       {x === null ? (
         <Empty>{s.unavailable}</Empty>
       ) : x.count === 0 ? (
@@ -38,7 +39,7 @@ export function IncidentSimilarCard({ detail }: { detail: IncidentDetail }) {
           ))}
         </div>
       )}
-    </Card>
+    </Fold>
   );
 }
 
@@ -46,7 +47,7 @@ type Similar = NonNullable<IncidentDetail["similar"]>;
 type SimilarTexts = { summary: string; summaryOne: string; summaryLost: string; summaryOneLost: string; summaryAllLost: string };
 
 /** 卡片顶上那一句：能算时长的有几起、排除了几起失联关闭的都由后端给 */
-function summaryText(x: Similar, s: SimilarTexts, dur: (sec: number) => string): string {
+export function summaryText(x: Similar, s: SimilarTexts, dur: (sec: number) => string): string {
   const lost = x.lostCount > 0;
   if (x.measuredCount === 0) return fill(s.summaryAllLost, { count: x.count });
   if (x.medianDurationS === null) return lost ? fill(s.summaryOneLost, { count: x.count, lost: x.lostCount, max: dur(x.maxDurationS) }) : fill(s.summaryOne, { max: dur(x.maxDurationS) });

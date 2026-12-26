@@ -32,8 +32,8 @@ type ChangesReader interface {
 }
 
 type changesParams struct {
-	Entity       string   `json:"entity,omitempty" jsonschema:"只看这个对象：namespace/type/name，type 写对象实际的类型（如 shop/deployment/checkout、shop/statefulset/db）；节点写 _cluster/node/<名称>。Pod 写 namespace/pod/<名字>，会按它的属主（Deployment、StatefulSet、DaemonSet、Job 等）一起查；不知道属主时按 Pod 查，不要拿 Pod 名当 Deployment 名"`
-	Kinds        []string `json:"kinds,omitempty" jsonschema:"只看这些种类：rollout（发布）、scale（扩缩容）、config_changed（改了 ConfigMap / Secret）、cronjob_started、job_finished、node_cordoned、node_uncordoned、command（AtlHyper 下发的写指令）、setting_changed（AtlHyper 自己的设置：外部探测、SLO 目标、告警条件、自带检测、AI 档位）、pod_image_changed（Pod 的镜像被就地改动、换回，或主控启动时发现与模板不一致）"`
+	Entity       string   `json:"entity,omitempty" jsonschema:"只看这个对象：namespace/type/name，type 写对象实际的类型（如 shop/deployment/checkout、shop/statefulset/db）；只知道链路里的服务名时写 namespace/service/<服务名>，会按服务与工作负载的对应认到它的 Deployment 等，结果里写明认到了谁；节点写 _cluster/node/<名称>。Pod 写 namespace/pod/<名字>，会按它的属主（Deployment、StatefulSet、DaemonSet、Job 等）一起查；不知道属主时按 Pod 查，不要拿 Pod 名当 Deployment 名"`
+	Kinds        []string `json:"kinds,omitempty" jsonschema:"只看这些种类：rollout（发布）、scale（扩缩容）、config_changed（改了 ConfigMap / Secret）、cronjob_started、job_finished、node_cordoned、node_uncordoned、node_rebooted（节点重启）、node_nic_down（节点的网卡断开过）、command（AtlHyper 下发的写指令）、setting_changed（AtlHyper 自己的设置：外部探测、SLO 目标、告警条件、自带检测、AI 档位）、pod_image_changed（Pod 的镜像被就地改动、换回，或主控启动时发现与模板不一致）"`
 	SinceMinutes int      `json:"since_minutes,omitempty" jsonschema:"回看多少分钟，不填为 180"`
 	Limit        int      `json:"limit,omitempty" jsonschema:"最多返回条数，不填为 30"`
 	IncidentID   string   `json:"incident_id,omitempty" jsonschema:"按这起事件看：每条写明在它这一轮开始前 / 后多久（已算好，直接引用）；不填只写时刻"`
@@ -44,8 +44,9 @@ func changesTool(reader ChangesReader, incidents IncidentReader, snapshots Snaps
 		Name:               "list_changes",
 		ReadsWithoutHidden: true,
 		Refs:               func(p changesParams) []toolkit.Ref { return entityKeyRef(p.Entity) },
-		Description: "查询最近的变更：发布（镜像、资源、环境变量个数的前后，Pod 模板里改了哪一类）、扩缩容、ConfigMap / Secret 改过、定时任务开始与 Job 结束、封锁节点、Pod 的镜像被就地改动（不经发布，记在 Pod 上），" +
+		Description: "查询最近的变更：发布（镜像、资源、环境变量个数的前后，Pod 模板里改了哪一类）、扩缩容、ConfigMap / Secret 改过、定时任务开始与 Job 结束、封锁节点、节点重启、节点的网卡断开过、Pod 的镜像被就地改动（不经发布，记在 Pod 上），" +
 			"AtlHyper 下发的写指令，以及 AtlHyper 自己的设置修改（外部探测的配置、SLO 目标、告警条件、自带检测的开关、AI 档位；入口事件要看对外域名的探测配置有没有被改）。" +
+			"按对象查时：「最近 N 分钟没有变更」是认到了对象、这段时间没有记录；写「集群里现在没有…」「对不上工作负载」「没采到」的是没认到对象，不说明它没改过，照给出的相近名字再查。" +
 			"每条写明来源（AtlHyper 下发、Argo CD 同步、HPA、滚动重启、手动、认不出）。按时间倒序。排查故障时先看出事前后改过什么；" +
 			"给 incident_id 时每条写明在这起事件这一轮开始前 / 后多久，说早晚多久照它写，不要自己拿两个时刻相减。",
 		Permission:  toolkit.PermClusterRead,
@@ -112,9 +113,9 @@ func listChanges(ctx context.Context, reader ChangesReader, snap *cluster.Cluste
 		if err != nil {
 			return "", fmt.Errorf("查询变更失败: %w", err)
 		}
-		return changesText("", minutes, out, anchor), nil
+		return changesText("", minutes, out, anchor) + recordedNote(out), nil
 	}
-	scope := resolveChangeScope(snap, p.Entity)
+	scope := resolveChangeScope(snap, p.Entity, hiddenOf(ctx))
 	own, err := listChangesOf(ctx, reader, q, scope.keys)
 	if err != nil {
 		return "", err
@@ -124,7 +125,7 @@ func listChanges(ctx context.Context, reader ChangesReader, snap *cluster.Cluste
 		b.WriteString(n + "\n")
 	}
 	if !scope.unrecorded {
-		b.WriteString(scopedChangesText(scope, minutes, own, anchor))
+		b.WriteString(scopedChangesText(scope, minutes, own, anchor) + recordedNote(own))
 		return b.String(), nil
 	}
 	if len(scope.keys) > 0 {
@@ -161,6 +162,7 @@ func listChangesOf(ctx context.Context, reader ChangesReader, q model.ChangeList
 		}
 		merged.Items = append(merged.Items, out.Items...)
 		merged.Total += out.Total
+		merged.RecordedSince = out.RecordedSince // 按集群记的，各对象都一样
 	}
 	sort.SliceStable(merged.Items, func(i, j int) bool { return merged.Items[i].At > merged.Items[j].At })
 	if len(merged.Items) > q.Limit {
@@ -196,12 +198,22 @@ func scopedChangesText(scope changeScope, minutes int, out *model.ChangeListResp
 		return text
 	}
 	switch {
+	case scope.unidentified:
+		return fmt.Sprintf("按这个名字最近 %d 分钟没查到记录；对象没认到，这不说明它没改过：用对的名字再查一次", minutes)
 	case scope.missing:
-		return fmt.Sprintf("%s最近 %d 分钟没有变更记录（集群里现在没有 %s：名字或类型可能不对，或已经删掉）", spaced(scope.subject), minutes, scope.subject)
+		return fmt.Sprintf("%s最近 %d 分钟没查到变更记录（集群里现在没有 %s：可能已经删掉）", spaced(scope.subject), minutes, scope.subject)
 	case scope.checked != "":
 		return fmt.Sprintf("%s最近 %d 分钟没有变更（查了 %s）", spaced(scope.subject), minutes, scope.checked)
 	}
 	return fmt.Sprintf("%s最近 %d 分钟没有变更", spaced(scope.subject), minutes)
+}
+
+// recordedNote 问的这段时间里才开始看这个集群时补一句：再往前没有记录不等于没有变更
+func recordedNote(out *model.ChangeListResponse) string {
+	if out.RecordedSince == nil {
+		return ""
+	}
+	return "\n（从 " + *out.RecordedSince + " 才开始看这个集群，再往前有没有变更不知道）"
 }
 
 // spaced 开头那句的对象后面接「最近…」：以全角括号结尾时不再加空格

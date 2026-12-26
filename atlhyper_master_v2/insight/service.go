@@ -18,9 +18,13 @@ type InfraSource interface {
 
 // Sources 各 scope 的数据来源；为 nil 的 scope 不登记
 type Sources struct {
-	Infra     InfraSource
-	Resource  ResourceSource
-	Services  ServicesSource
+	Infra    InfraSource
+	// Platform 基础设施页结论里「集群底层」的来源；nil 时不说
+	Platform PlatformSource
+	Resource ResourceSource
+	Services ServicesSource
+	// Releases 服务详情结论里「最近一次发布之后」的来源；nil 时不说
+	Releases  ReleaseSource
 	Incidents IncidentsSource
 	SLO       SLOSource
 	// Probes SLO 页结论里证书那句的来源；nil 时不说证书
@@ -39,7 +43,7 @@ type Service struct {
 func NewInsightService(src Sources) *Service {
 	s := &Service{rules: map[string]rule{}}
 	if src.Infra != nil {
-		s.rules[ScopeInfra] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildInfra(ctx, src.Infra, req) }
+		s.rules[ScopeInfra] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildInfra(ctx, src.Infra, src.Platform, req) }
 		s.rules[ScopeNode] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildNode(ctx, src.Infra, req) }
 	}
 	if src.SLO != nil {
@@ -73,7 +77,7 @@ func NewInsightService(src Sources) *Service {
 			return buildServices(ctx, src.Services, req)
 		}
 		s.rules[ScopeService] = func(ctx context.Context, req Request) (*model.Insight, error) {
-			return buildService(ctx, src.Services, req)
+			return buildService(ctx, src.Services, src.Releases, req)
 		}
 		s.rules[ScopeMap] = func(ctx context.Context, req Request) (*model.Insight, error) {
 			return buildMap(ctx, src.Services, req)

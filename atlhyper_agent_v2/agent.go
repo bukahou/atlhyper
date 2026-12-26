@@ -40,6 +40,7 @@ import (
 	"AtlHyper/common/logger"
 	"AtlHyper/common/selfresource"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 )
 
 var log = logger.Module("Agent")
@@ -94,6 +95,10 @@ func New() (*Agent, error) {
 
 	// 3. 初始化 Repository (数据访问层)
 	repos := initRepositories(k8sClient)
+	platformSvc, err := newPlatformChecks(k8sClient, cfg.Agent)
+	if err != nil {
+		return nil, err
+	}
 
 	// 3.1 初始化 ClickHouse 客户端（可选）
 	var otelSummaryRepo repository.OTelSummaryRepository
@@ -108,8 +113,9 @@ func New() (*Agent, error) {
 		snapshotsvc.WithArgoApps(k8srepo.NewArgoAppRepository(k8sClient)),
 		// HPA：变更记录判扩缩容是谁调的；读失败时这一类记为没采到
 		snapshotsvc.WithHPAs(k8srepo.NewHPARepository(k8sClient)),
-		// 外部探测的结果要经 OTLP 出口发给采集器；没配时探测照跑、结果发不出去（随快照告诉 Master）
-		snapshotsvc.WithProbeExport(cfg.Probe.OTLPEndpoint != ""),
+		// 随快照告诉 Master 配没配遥测的存储与探测结果的 OTLP 出口（按有没有配，不按现在连不连得上）：没配的页面说没有，不说没取到
+		snapshotsvc.WithTelemetry(cfg.ClickHouse.Endpoint != ""), snapshotsvc.WithProbeExport(cfg.Probe.OTLPEndpoint != ""),
+		snapshotsvc.WithPlatformChecks(platformSvc), snapshotsvc.WithAgentNamespace(selfresource.K8sNamespaceOr(cfg.Agent.PodNamespace)),
 	}
 	var sloQueryRepo repository.SLOQueryRepository
 	var dashboardRepo repository.OTelDashboardRepository
@@ -125,7 +131,7 @@ func New() (*Agent, error) {
 			logQueryRepo = chquery.NewLogQueryRepository(chClient)
 			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
 			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, repos.node)
-			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo))
+			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)))
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient)
 			runtimeRepo := chquery.NewRuntimeQueryRepository(chClient)
 			conformance = snapshotsvc.NewConformanceChecker(chquery.NewConformanceRepository(chClient), nil)
@@ -134,7 +140,7 @@ func New() (*Agent, error) {
 				snapshotsvc.WithConformance(conformance))
 			commandOpts = append(commandOpts,
 				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
-				commandsvc.WithRuntimeQuery(runtimeRepo),
+				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithHourStatsQuery(chquery.NewHourStatsRepository(chClient)),
 				commandsvc.WithPodSeriesQuery(chquery.NewPodSeriesQueryRepository(chClient)),
 				commandsvc.WithIngressSeriesQuery(sloQueryRepo),
 				commandsvc.WithConformanceRecheck(conformance))
@@ -195,7 +201,7 @@ func New() (*Agent, error) {
 	} else {
 		log.Warn("没配 OTEL_EXPORTER_OTLP_ENDPOINT：外部探测照跑，结果不发出，SLO 页「从外面看」没有数据")
 	}
-	probeSvc := probesvc.NewProbeService(routeRepo, masterGw, probesvc.NewHTTPProber(cfg.Probe.Timeout), probeEmitter)
+	probeSvc := probesvc.NewProbeService(probesvc.Deps{ClusterID: cfg.Agent.ClusterID, Hosts: routeRepo, Config: masterGw, Prober: probesvc.NewHTTPProber(cfg.Probe.Timeout), Emitter: probeEmitter, History: probeQueryRepo})
 
 	// 5. 初始化 Scheduler (调度层)
 	schedCfg := scheduler.Config{
@@ -210,9 +216,12 @@ func New() (*Agent, error) {
 		HeartbeatTimeout:     cfg.Timeout.Heartbeat,
 		ProbeInterval:        cfg.Probe.Interval,
 		ProbeConfigInterval:  cfg.Probe.ConfigInterval,
+
+		PlatformCheckInterval: cluster.PlatformCheckInterval,
 	}
 	sched := scheduler.New(schedCfg, snapshotSvc, commandSvc, masterGw)
 	sched.SetProbeService(probeSvc)
+	sched.SetPlatformCheckService(platformSvc)
 
 	return &Agent{
 		scheduler:   sched,
@@ -283,33 +292,6 @@ func (a *Agent) Run(ctx context.Context) error {
 		log.Error("关闭健康检查服务器失败", "err", err)
 	}
 	return stopErr
-}
-
-// healthHandler 健康检查：
-//   - /health（存活）：快照循环还在按时完成，卡住就返回 503 让 K8s 重启
-//   - /ready：最近一次快照推送成功的时刻（只供查看；Master 不可达时重启 Agent 无济于事，探针不看它）
-func (a *Agent) healthHandler() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if !a.scheduler.Alive(time.Now()) {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte(`{"status":"stalled","reason":"快照循环超过上限没有完成"}`))
-			return
-		}
-		_, _ = w.Write([]byte(`{"status":"ok"}`))
-	})
-	mux.HandleFunc("/ready", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		last := a.scheduler.LastPushOK()
-		if last.IsZero() {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte(`{"status":"not-pushed-yet"}`))
-			return
-		}
-		_, _ = fmt.Fprintf(w, `{"status":"ok","lastPushAt":%q}`, last.UTC().Format(time.RFC3339))
-	})
-	return mux
 }
 
 // =============================================================================

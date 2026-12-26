@@ -27,16 +27,52 @@ type ChangeListQuery struct {
 	WithAudit bool
 }
 
-// ChangeListResponse GET /api/v2/changes
+// ChangeListResponse 一段时间里的变更，一条一项（主控内部用；页面看的是合成行的 ChangeRowsResponse）
 type ChangeListResponse struct {
-	Items []ChangeItem `json:"items"` // 按时间倒序，最多 limit 条
-	Total int64        `json:"total"` // 时间窗内满足条件的总条数（可能多于 items）
-	// NextOffset 还有更早的：用同一个时间窗与这个 offset 取下一页；没有了为 null
+	Items []ChangeItem // 按时间倒序，最多 limit 条
+	Total int64        // 时间窗内满足条件的总条数（可能多于 items）
+	// NextOffset 还有更早的：用同一个时间窗与这个 offset 取下一页；没有了为 nil
+	NextOffset *int
+	// Filters 可以筛的种类与来源
+	Filters ChangeFilters
+	// RecordedSince 从这一刻才开始记这个集群的变更，落在问的这段时间里时才有：再往前没在看，不能说成「没有变更」
+	RecordedSince *string
+}
+
+// ChangeRowsResponse GET /api/v2/changes：一次发布的几个组件合成一行
+type ChangeRowsResponse struct {
+	Rows  []ChangeRow `json:"rows"`  // 按时间倒序，最多 limit 行
+	Total int64       `json:"total"` // 时间窗内满足条件的变更共多少条（合成一行的按条数算）
+	// NextOffset 还有更早的：用同一个时间窗与这个 offset（按行数）取下一页；没有了为 null
 	NextOffset *int `json:"nextOffset"`
 	// Filters 可以筛的种类与来源（页面的可选项）
 	Filters ChangeFilters `json:"filters"`
+	// RecordedSince 从这一刻（RFC 3339）才开始记，落在这一页的时间窗里时才有；再往前没在看，不知道有没有变更
+	RecordedSince *string `json:"recordedSince,omitempty"`
 	// Window 这一页取的哪段时间（没给时间窗时是默认的最近 24 小时；按对象看时是整个保留期）
 	Window DataWindow `json:"window"`
+}
+
+// ChangeRow 变更列表的一行：一条变更，或同一次发布的几个组件
+type ChangeRow struct {
+	ID    string       `json:"id"`
+	At    string       `json:"at"`    // 几个组件时是最晚的那个
+	Items []ChangeItem `json:"items"` // 至少一条；几个组件时最晚的在前
+	// Release 几个组件合成一行时才有
+	Release *ChangeRelease `json:"release,omitempty"`
+}
+
+// ChangeRelease 同一次发布：同一个应用的几个组件几分钟内换到同一个版本
+type ChangeRelease struct {
+	App        string        `json:"app"`        // Argo 应用；不是 Argo 同步的是命名空间
+	Version    ChangeVersion `json:"version"`    // 几个组件从不同的版本换过来时 from 为空
+	Components []string      `json:"components"` // 工作负载的名字，几个共有的前缀不写（shop-web、shop-api → web、api）
+}
+
+// ChangeVersion 换镜像的前后两版（只写分得清的那一段）
+type ChangeVersion struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 // ChangeFilters 变更时间线可以筛的种类与来源
@@ -55,6 +91,8 @@ type ChangeItem struct {
 	Actor  string          `json:"actor"`  // 操作人；K8s 侧发现的、或调用方无权看时为空
 	Source string          `json:"source"` // k8s / atlhyper：记录从哪来
 	Origin string          `json:"origin"` // 谁做的（changes.Origin*）
+	// Version 发布换了镜像时的前后两版；没换镜像、只换了镜像仓库时没有
+	Version *ChangeVersion `json:"version,omitempty"`
 	// Related 只在故障链里：为什么与这起事件有关（入口路径上的组件）；其余为空
 	Related *Phrase `json:"related,omitempty"`
 	// BeforeStartSeconds 只在故障链里：比开始（复发过的是这一轮的起点）早多久（秒）；不早于开始为空

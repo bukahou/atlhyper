@@ -88,7 +88,7 @@ func TestInsight_SpanFollowsWindow(t *testing.T) {
 		t.Errorf("依赖图按 7 天：%+v", x)
 	}
 	r.Key = "shop/api"
-	if _, err := buildService(ctx, src, r); err != nil {
+	if _, err := buildService(ctx, src, nil, r); err != nil {
 		t.Fatal(err)
 	}
 	for i, w := range src.win {
@@ -115,7 +115,7 @@ func TestServiceInsight_SameEnvironmentAsDetail(t *testing.T) {
 	src := &fakeServicesSource{det: &model.ServiceDetailView{Service: model.ServiceRow{Name: "api", Namespace: "shop"}}}
 	dev, none := "dev", ""
 	for _, env := range []*string{nil, &dev, &none} {
-		if _, err := buildService(ctx, src, Request{ClusterID: "c1", Key: "shop/api", Env: env}); err != nil {
+		if _, err := buildService(ctx, src, nil, Request{ClusterID: "c1", Key: "shop/api", Env: env}); err != nil {
 			t.Fatal(err)
 		}
 	}

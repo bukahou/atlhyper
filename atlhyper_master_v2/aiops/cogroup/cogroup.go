@@ -115,13 +115,13 @@ func AnchorOf(rule, subject string) bool {
 	return ok && subject == aiops.EntityKey("", "node", node)
 }
 
-// ReplicaRule 风险状态机开的事件按「同一组副本先后出同样的事」归组的规则：命名空间、信号、原因、容器名；
-// 认不出信号或容器名时为空串（不归组）
-func ReplicaRule(namespace, signal, reason, container string) string {
-	if signal == "" || container == "" {
+// ReplicaRule 风险状态机开的事件按「同一组副本先后出同样的事」归组的规则：命名空间、是谁的副本、信号、原因、容器名；
+// 认不出是谁的副本、信号或容器名时为空串（不归组）
+func ReplicaRule(namespace, owner, signal, reason, container string) string {
+	if owner == "" || signal == "" || container == "" {
 		return ""
 	}
-	return replicaPrefix + namespace + "/" + signal + "/" + reason + "/" + container
+	return replicaPrefix + namespace + "/" + owner + "/" + signal + "/" + reason + "/" + container
 }
 
 // RestoredReplicaRule 规则落库之前归进副本组的事件重启后放回时的规则：只认得出是副本组（通知照副本组写）。
@@ -164,6 +164,8 @@ type Opened struct {
 	OpenedAt   time.Time // 开立的时刻（不是异常的起点）
 	GroupID    string    // 属于哪一组（= 代表的事件号）；不在组里为空串
 	Anchor     bool      // 节点组里节点自己那一起（AnchorOf）：固定当代表
+	// Workload 主体是服务时它背后的工作负载，别的为空：一个工作负载与它自己的服务凑不成「同一次发布带出的几起」
+	Workload string
 }
 
 // Change 一次开立带来的归组变化：哪一组、这次新归进去的事件（组刚组成时含之前开立的几起，按开立先后）与它们的主体
@@ -246,7 +248,7 @@ func (t *Tracker) Observe(o Opened) *Change {
 			members = append(members, other)
 		}
 	}
-	if len(members) < lim.min {
+	if len(members) < lim.min || IsReleaseRule(o.Rule) && distinct(members) < lim.min {
 		return nil
 	}
 	sortOpened(members)
@@ -364,13 +366,6 @@ func sortOpened(list []*Opened) {
 	})
 }
 
-// GroupOf 没关闭的事件属于哪一组；不在组里（或不认识）为空串
-func (t *Tracker) GroupOf(incidentID string) string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.groupOf[incidentID]
-}
-
 // Release 事件关闭：不再记着它属于哪一组（组的关系在库里），返回它原来所在的组（不在组里为空串）
 func (t *Tracker) Release(incidentID string) string {
 	t.mu.Lock()
@@ -447,11 +442,4 @@ func (t *Tracker) Hold(incidentID string) Hold {
 		}
 	}
 	return Hold{}
-}
-
-func absDuration(d time.Duration) time.Duration {
-	if d < 0 {
-		return -d
-	}
-	return d
 }

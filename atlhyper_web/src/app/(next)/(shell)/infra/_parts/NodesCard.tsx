@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 节点表：角色、CPU 与内存（最近 1 小时的曲线 + 当前值）、主磁盘、温度、Pod 数、状态标签。点一行进节点详情。
+ * 节点表：角色、CPU 与内存（最近 1 小时的曲线 + 当前值）、主磁盘、温度、网卡最近断过没有、Pod 数、状态标签。点一行进节点详情。
  * 某一类读数没采到（unavailable）时显示「—」，⛔ 不按零值显示。
  */
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import { Dot, MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { nicTag } from "@/ui/infra/nic-text";
 import { paths } from "@/ui/paths";
 
 const toneOf = (tone: string): Tone => (tone === "warn" || tone === "crit" || tone === "ok" ? tone : "");
@@ -36,6 +37,7 @@ export function NodesCard({ query, summary }: { query: UseQueryResult<NodeMetric
               { key: "memory", header: s.cols.memory, width: "minmax(130px,1.3fr)" },
               { key: "disk", header: s.cols.disk, width: "minmax(100px,1fr)" },
               { key: "temp", header: s.cols.temp, width: "64px", align: "right" },
+              { key: "nic", header: s.cols.nic, width: "112px" },
               { key: "pods", header: s.cols.pods, width: "48px", align: "right" },
               { key: "status", header: s.cols.status, width: "minmax(90px,auto)", align: "right" },
             ]}
@@ -43,6 +45,7 @@ export function NodesCard({ query, summary }: { query: UseQueryResult<NodeMetric
               const missing = new Set(n.unavailable ?? []);
               const disk = n.primaryDiskIndex === null ? null : n.disks[n.primaryDiskIndex];
               const tone = toneOf(n.status.tone);
+              const nic = nicTag(n.nic, t.ui.infra.nic);
               const memTone = n.status.code === "memory_tight" ? tone : "";
               return {
                 key: n.nodeName,
@@ -59,6 +62,7 @@ export function NodesCard({ query, summary }: { query: UseQueryResult<NodeMetric
                   memory: missing.has("memory") ? s.noReading : <SparkValue values={n.series?.memory ?? []} tone={memTone}>{Math.round(n.memory.usagePct)}%</SparkValue>,
                   disk: !disk || missing.has("disks") ? s.noReading : <MeterValue value={disk.usagePct} tone={n.status.code === "disk" ? tone : ""}>{Math.round(disk.usagePct)}%</MeterValue>,
                   temp: missing.has("temperature") ? s.noReading : <span className="num">{Math.round(n.temperature.cpuTempC)} °C</span>,
+                  nic: nic.warn ? <Tag tone="warn">{nic.text}</Tag> : <span className="mut2">{nic.text}</span>,
                   pods: <span className="num">{n.pods}</span>,
                   status: <Tag tone={n.status.code === "ok" ? "" : tone}>{s.status[n.status.code] ?? n.status.code}</Tag>,
                 },

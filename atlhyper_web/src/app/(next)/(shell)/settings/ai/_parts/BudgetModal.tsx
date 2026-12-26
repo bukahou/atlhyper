@@ -120,7 +120,7 @@ export function BudgetModal({ budget, providers, autonomy, onClose }: { budget: 
           {providers.filter((p) => p.id !== providerId).map((p) => <option key={p.id} value={p.id}>{`${p.name} · ${p.model}`}</option>)}
         </select>
       </Field>
-      {touched && problemText.length > 0 && <Note tone="crit">{[...new Set(problemText)].join("；")}</Note>}
+      {touched && problemText.length > 0 && <Note tone="crit">{[...new Set(problemText)].join(t.ui.join.clause)}</Note>}
       <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );

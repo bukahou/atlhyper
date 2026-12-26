@@ -23,6 +23,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { ProfileCaptureModal } from "./ProfileCaptureModal";
 import { ProfileHistory } from "./ProfileHistory";
 import { ProfileView } from "./ProfileView";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 function useNoteText() {
   const note = useProfileNoteText();
@@ -73,8 +74,8 @@ export function ServiceProfiles({
         <NotInstrumented targets={tg} />
         {canRead && items.length > 0 && (
           <>
-            <ProfileView detail={detail.data} pending={!!current && detail.isPending} failed={!!current && detail.isError} />
-            <ProfileHistory items={items} current={current} onPick={setPicked} failed={list.isError} />
+            <ProfileView query={detail} on={!!current} />
+            <ProfileHistory query={list} current={current} onPick={setPicked} />
           </>
         )}
       </>
@@ -97,7 +98,7 @@ export function ServiceProfiles({
         {!canRead ? (
           <span>{fill(p.lockedLine, { lock: lockText.title })}</span>
         ) : list.isError ? (
-          <span>{t.ui.states.loadFailed}</span>
+          <LoadFailed query={list} line what={p.listFailed} />
         ) : items.length > 0 ? (
           <b>{noteText(items.find((x) => x.id === current) ?? items[0])}</b>
         ) : list.isPending ? null : (
@@ -111,14 +112,10 @@ export function ServiceProfiles({
           </CardBody>
         </Card>
       ) : (
-        <ProfileView
-          detail={detail.data}
-          pending={!!current && detail.isPending}
-          failed={!!current && detail.isError}
-        />
+        <ProfileView query={detail} on={!!current} />
       )}
       {canRead && (
-        <ProfileHistory items={items} current={current} onPick={setPicked} failed={list.isError} />
+        <ProfileHistory query={list} current={current} onPick={setPicked} />
       )}
       {capturing && (
         <ProfileCaptureModal

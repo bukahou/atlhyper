@@ -15,9 +15,11 @@ import { Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { paths, type PathRange } from "@/ui/paths";
+import { NeedText } from "@/ui/states/Locked";
+import { NoMatch } from "@/ui/states/NoMatch";
 
 /** keepRange：列表按固定的一段时间显示时，点进详情也带着这一段 */
-export function ErrorsTable({ list, filtered, keepRange }: { list: ErrorGroupList; filtered: boolean; keepRange: PathRange }) {
+export function ErrorsTable({ list, onClearFilters, keepRange }: { list: ErrorGroupList; /** 现在筛着时给 */ onClearFilters?: () => void; keepRange: PathRange }) {
   const { t } = useI18n();
   const showEnv = list.environments.length > 1;
   const s = t.ui.errors;
@@ -26,7 +28,7 @@ export function ErrorsTable({ list, filtered, keepRange }: { list: ErrorGroupLis
   return (
     <Card title={c.title} aside={<span>{c.aside}</span>} className="c12">
       {list.items.length === 0 ? (
-        <div className="empty">{filtered ? c.emptyState : c.empty}</div>
+        onClearFilters ? <NoMatch onClear={onClearFilters} /> : <div className="empty">{c.empty}</div>
       ) : (
         <Table
           label={c.title}
@@ -34,7 +36,7 @@ export function ErrorsTable({ list, filtered, keepRange }: { list: ErrorGroupLis
             { key: "error", header: c.colError, width: "minmax(240px,2.4fr)", wrap: true },
             { key: "service", header: c.colService, width: "minmax(90px,0.8fr)" },
             { key: "count", header: c.colCount, width: "minmax(130px,1.2fr)" },
-            { key: "affected", header: c.colAffected, width: "110px", align: "right" },
+            { key: "affected", header: c.colAffected, width: "172px", align: "right" },
             { key: "first", header: c.colFirst, width: "100px", align: "right" },
             { key: "last", header: c.colLast, width: "100px", align: "right" },
             { key: "state", header: "", width: "64px", align: "right" },
@@ -54,7 +56,7 @@ export function ErrorsTable({ list, filtered, keepRange }: { list: ErrorGroupLis
                       </>
                     )}
                   </b>
-                  <small>{errorSubline(it, c, it.sampleMessage)}</small>
+                  <small className="clamp2">{errorSubline(it, c, it.sampleMessage)}</small>
                   {/* 上下游各算一种的（后端按操作名对上，只给有 traces.read 的人）；行本身是链接，这里只写一句，点进详情能跳过去 */}
                   {it.related.map((r) => (
                     <small key={r.fingerprint} className="t-warn">
@@ -86,7 +88,7 @@ export function ErrorsTable({ list, filtered, keepRange }: { list: ErrorGroupLis
       )}
       {(list.contentHidden || list.truncated) && (
         <div className="card-ft">
-          {list.contentHidden && <span>{c.contentHidden}</span>}
+          {list.contentHidden && <span><NeedText need="traces.read" text={c.contentHidden} /></span>}
           {list.truncated && <span>{c.truncated}</span>}
         </div>
       )}

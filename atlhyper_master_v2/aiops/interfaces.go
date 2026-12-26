@@ -40,11 +40,17 @@ type Engine interface {
 	ExpectedInterruptions
 
 	// GetIncidentDetail 获取事件详情
-	GetIncidentDetail(ctx context.Context, incidentID string) *IncidentDetail
+	GetIncidentDetail(ctx context.Context, incidentID string) (*IncidentDetail, error)
 	// IncidentLinks 一起事件的归并关系：归到的源头与归到它下面的受影响事件（带路径与关联时刻），与 GetIncidentDetail 的 root / impacted 同一份
 	IncidentLinks(ctx context.Context, clusterID, incidentID string) (root *IncidentLinkRef, impacted []IncidentLinkRef)
 	// LinkedRoot 这一起现在归在哪个源头下（引擎这一轮的拓扑归并结果，与通知的源头覆盖同一份）；没归到源头下为空串
 	LinkedRoot(incidentID string) string
+	// AcceptNewUsual 人把一起「持续变差」的事件认作新的平时：现在变差的全部几项按认下的水平算平时，这一起就此关闭（不是恢复）。
+	// seen 是提交的人看到的那几项，现在又多出来的不替他认。认不了时返回 ErrNewUsual* / model.ErrIncidentNotFound
+	AcceptNewUsual(ctx context.Context, incidentID, by string, seen []NewUsualKey) error
+	// UndoNewUsual 撤回：下一轮照原来的平时重新判，还差着的另开一起
+	UndoNewUsual(ctx context.Context, incidentID, by string) error
+
 	// GetIncidentSignals 事件里每个成员各自的异常指标（不按信号类型合并；取不到时返回 error）
 	GetIncidentSignals(ctx context.Context, incidentID string) ([]MemberSignal, error)
 
@@ -55,8 +61,8 @@ type Engine interface {
 	GetIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*IncidentPattern, error)
 
 	// SubscribeTransitions 订阅事件变化（须在 Start 之前调用）。
-	// 订阅者被同步调用：多数在快照处理主路径上，关闭类变化在引擎的定期检查协程里；
-	// 各次调用先后有序、不会并发。只允许做「放进队列」这类不阻塞的事
+	// 订阅者被同步调用：多数在处理快照的协程里，关闭类变化在引擎的定期检查协程里，都不拿着状态机的锁；
+	// 各次调用先后有序、不会并发（都在事件写入队列的锁里）。只允许做「放进队列」这类不阻塞的事
 	SubscribeTransitions(fn func(IncidentTransition))
 
 	// RecordExternalTransition 引擎外（告警条件）开立 / 推进的事件：先落库，再发给订阅者，与状态机的变化走同一条路
@@ -69,12 +75,18 @@ type Engine interface {
 	// （与事件页「已回落，确认中」同一个判断；状态机的，与接上的条件 / 自带检测的）；不是时 ok = false
 	IncidentClearingSince(clusterID, subjectKey, incidentID string) (time.Time, bool)
 
+	// MemoryFillingNow 这个工作负载「内存快到上限」现在的几个数；不在涨为 nil
+	MemoryFillingNow(clusterID, subjectKey string) *MemoryFilling
+
 	// SetConditionClearing 接上条件与自带检测开的事件「已回到线内、等保持期」的进度（须在 Start 之前调用）：
 	// 事件页、通知与自动调查的「已回落」与状态机的事件同一个判断；不接时只有状态机的
 	SetConditionClearing(src ClearingSource)
 
 	// SetProbeFailures 接上各域名最近读到的探测结果（被连带对象的域名一层用）；不接时那一类记成没取到
 	SetProbeFailures(src ProbeFailureSource)
+
+	// SetServiceHours 接上按整点小时的统计（须在 Start 之前调用）：「持续变差」拿前几天同一时刻当平时；不接时那一项不判
+	SetServiceHours(src ServiceHourReader)
 
 	// SubscribeImpacts 订阅被连带对象的变化（须在 Start 之前调用）：一起事件多了被连带的对象时发一次，带这起事件进行期间记下的全部
 	SubscribeImpacts(fn func(IncidentAffectedUpdate))
@@ -83,6 +95,8 @@ type Engine interface {
 	IncidentImpacts(ctx context.Context, incidentID string) []IncidentAffected
 	// IncidentK8sEvents 一起事件进行期间记下的成员 K8s 事件（最近的在前；快照里已经没有时故障链证据与调查上下文读它）；读不到时为空
 	IncidentK8sEvents(ctx context.Context, incidentID string) []IncidentK8sEvent
+	// IncidentsHavingTimeline 这几起事件里，时间线上有过这一类记录的
+	IncidentsHavingTimeline(ctx context.Context, incidentIDs []string, eventType string) (map[string]bool, error)
 	// IncidentRecordedRecovery 事件进入恢复观察时记下的服务恢复时刻；没记下或读不到时为 nil
 	IncidentRecordedRecovery(ctx context.Context, incidentID string) *RecordedRecovery
 
@@ -90,11 +104,13 @@ type Engine interface {
 	ActiveImpactOwners(ctx context.Context, clusterID string) map[string]string
 
 	// SubscribeLinks 订阅拓扑归并的关联变化（须在 Start 之前调用）：受影响事件归到源头、换源头、解除（RootIncidentID 为空）。
-	// Start 时会把库里恢复的有效关联逐条发一次，订阅者据此重建状态。约束同 SubscribeTransitions
+	// Start 时会把库里恢复的有效关联逐条发一次，订阅者据此重建状态。
+	// 与 SubscribeTransitions 一样只允许做不阻塞的事；同一集群内先后有序，不同集群的可能并发，订阅者自己防并发
 	SubscribeLinks(fn func(IncidentLink))
 
 	// SubscribeCoGroups 订阅「同一时刻一起出问题的一组」的组员变化（须在 Start 之前调用）：组成时每起各发一条，之后加入的各发一条。
-	// Start 时会把库里没关闭的组员逐条发一次。约束同 SubscribeTransitions
+	// Start 时会把库里没关闭的组员逐条发一次。
+	// 与 SubscribeTransitions 一样只允许做不阻塞的事；检测开的与状态机开的走两条路、不同集群各走各的，可能并发，订阅者自己防并发
 	SubscribeCoGroups(fn func(IncidentCoGroupMember))
 
 	// CoGroupHold 这一起事件的自动调查等到什么时候再定：在组里不是代表的不用等（不自动调查）；代表等到窗口结束；

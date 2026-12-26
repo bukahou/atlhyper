@@ -185,7 +185,7 @@ func TestDescribeLinks_MemberPointsToRoot(t *testing.T) {
 	for _, want := range []string{
 		"这起事件归到源头 inc-root 下（受它影响）：源头的对象 Deployment shop/checkout",
 		"依赖路径（从这一起走到源头）：服务 shop/gateway → 调用 → 服务 shop/checkout",
-		"源头的调查结论（2026-12-01T10:10:00+00:00）：checkout 的新镜像启动即崩溃（把握 85%）",
+		"源头的调查结论（按 2026-12-01T10:10:00+00:00 的情况查的）：checkout 的新镜像启动即崩溃（把握 85%）",
 		"这是按依赖与先后的判定",
 	} {
 		if !strings.Contains(pc.Links, want) {
@@ -195,6 +195,13 @@ func TestDescribeLinks_MemberPointsToRoot(t *testing.T) {
 	// 源头还没有结论时写明
 	if pc := linkContext(t, "inc-gw", true, nil); !strings.Contains(pc.Links, "源头还没有调查结论") {
 		t.Errorf("没有结论时：%s", pc.Links)
+	}
+	// 没读到的不写成还没有
+	if got := describeLinks(&incidentLinks{root: &linkedIncident{row: &database.AIOpsIncident{ID: "inc-root"}}, finding: &rootFinding{unread: true}}, time.UTC); !strings.Contains(got, "没读到") || strings.Contains(got, "还没有调查结论") {
+		t.Errorf("结论没读到：%s", got)
+	}
+	if got := describeLinks(&incidentLinks{rootUnread: "inc-root"}, time.UTC); !strings.Contains(got, "inc-root") || !strings.Contains(got, "没读到") {
+		t.Errorf("源头没读到：%s", got)
 	}
 }
 

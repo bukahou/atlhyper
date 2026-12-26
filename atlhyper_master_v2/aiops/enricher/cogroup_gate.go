@@ -79,21 +79,21 @@ func (e *Enricher) skipGrouped(ctx context.Context, incidentID, groupID string) 
 }
 
 // readCoGroup 这一起所在的组（含它自己，按开立先后）；不在组里或读不到为 nil
-func (e *Enricher) readCoGroup(ctx context.Context, inc *database.AIOpsIncident) []*database.AIOpsIncident {
+func (e *Enricher) readCoGroup(ctx context.Context, inc *database.AIOpsIncident) (rows []*database.AIOpsIncident, failed bool) {
 	if inc.CoGroupID == "" {
-		return nil
+		return nil, false
 	}
 	rows, err := e.incidentRepo.ListCoGroup(ctx, inc.CoGroupID)
 	if err != nil {
-		log.Warn("读同时发生的一组失败，上下文里没有这一节", "incident", inc.ID, "group", inc.CoGroupID, "err", err)
-		return nil
+		log.Warn("读同时发生的一组失败，上下文写明没读到", "incident", inc.ID, "group", inc.CoGroupID, "err", err)
+		return nil, true
 	}
-	return rows
+	return rows, false
 }
 
 // describeCoGroup 上下文里「归成一组的几起事件」一节（同一时刻一起触发的；同一组副本先后出同样的事见 describeReplicaGroup）：这条检测在哪几个对象上一起触发（对象与各自的检测目标）、
 // 探测从哪里发出，让模型找共同的原因。不在组里为空串。⛔ 不写工具名（这一节也进后台摘要）
-func describeCoGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncident) string {
+func describeCoGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncident, platformCause string) string {
 	if len(rows) < 2 {
 		return ""
 	}
@@ -101,6 +101,9 @@ func describeCoGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncident
 	case model.CoGroupKindReplicas:
 		return describeReplicaGroup(inc, rows)
 	case model.CoGroupKindNode:
+		if platformCause != "" {
+			return describePlatformGroup(inc, rows, platformCause)
+		}
 		return describeNodeGroup(inc, rows)
 	case model.CoGroupKindRelease:
 		return describeReleaseGroup(inc, rows)
@@ -210,7 +213,7 @@ func minutesText(d time.Duration) string {
 // groupedSkipText 时间线里「归成一组、只自动调查代表」那一条给模型的写法（按组的种类）
 func groupedSkipText(skip *aiops.InvestigationSkip) string {
 	if skip.GroupKind == model.CoGroupKindNode {
-		return fmt.Sprintf("这一起的对象在节点不就绪或重启的那台节点上，与另外 %d 起归成一组，只自动调查节点那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)
+		return fmt.Sprintf("这一起与一台出事的节点归成一组（另外 %d 起），只自动调查节点那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)
 	}
 	if skip.GroupKind == model.CoGroupKindRelease {
 		return fmt.Sprintf("这一起与另外 %d 起是同一次发布带出的，归成一组，只自动调查代表那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)

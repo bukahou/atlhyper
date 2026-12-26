@@ -384,10 +384,19 @@ func TestUpdateAndDeleteReceiver(t *testing.T) {
 	}
 
 	// 删除：仍被引用 → 409，文字里写明被谁引用
-	svc.opsErr = &model.NotifyReceiverInUseError{References: []string{"路由规则「生产高严重度」", "默认策略"}}
+	svc.opsErr = &model.NotifyReceiverInUseError{Rules: []string{"生产高严重度"}, DefaultPolicy: true}
 	rec = notifyCall(h.DeleteReceiver, http.MethodDelete, "/api/v2/notify/receivers/1", "1", "")
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "生产高严重度") || !strings.Contains(rec.Body.String(), "默认策略") {
 		t.Errorf("被引用时应是 409 并写明被谁引用: %d %s", rec.Code, rec.Body.String())
+	}
+	// 页面按代码与参数写成各自的语言，不读那段文字
+	if body := rec.Body.String(); !strings.Contains(body, `"problem":"receiver_in_use"`) || !strings.Contains(body, `"rules":["生产高严重度"]`) || !strings.Contains(body, `"defaultPolicy":true`) {
+		t.Errorf("被引用的原因代码与参数: %s", body)
+	}
+	svc.opsErr = model.NewInputProblem(model.ErrInvalidNotifyInput, "port", model.ProblemOutOfRange, map[string]any{"min": 1, "max": 65535}, "SMTP 端口须在 1–65535 之间")
+	if rec := notifyCall(h.UpdateReceiver, http.MethodPut, "/api/v2/notify/receivers/9", "9", `{"name":"x","type":"slack"}`); rec.Code != http.StatusBadRequest ||
+		!strings.Contains(rec.Body.String(), `"field":"port","problem":"out_of_range","params":{"max":65535,"min":1}`) {
+		t.Errorf("哪一项不合格: %d %s", rec.Code, rec.Body.String())
 	}
 	svc.opsErr = nil
 	if rec := notifyCall(h.DeleteReceiver, http.MethodDelete, "/api/v2/notify/receivers/1", "1", ""); rec.Code != http.StatusOK || svc.deletedID != 1 {
@@ -412,8 +421,8 @@ func TestTestReceiver(t *testing.T) {
 		{"成功", nil, http.StatusOK, "测试消息已发送"},
 		{"接收人不存在", notifier.ErrReceiverNotFound, http.StatusNotFound, "不存在"},
 		{"配置不完整", notifier.ErrReceiverConfigIncomplete, http.StatusBadRequest, "不完整"},
-		{"未配置发件设置：说明缺的是什么", channel.ErrSMTPNotConfigured, http.StatusBadRequest, "未配置发件设置"},
-		{"发送失败：502 带原因", errors.New("Slack 返回状态码 404: no_service"), http.StatusBadGateway, "no_service"},
+		{"未配置发件设置：说明缺的是什么", channel.ErrSMTPNotConfigured, http.StatusBadRequest, `"problem":"smtp_missing"`},
+		{"发送失败：502 带原因", errors.New("Slack HTTP 404: no_service"), http.StatusBadGateway, "no_service"},
 	}
 	for _, c := range cases {
 		tester := &fakeReceiverTester{err: c.err}

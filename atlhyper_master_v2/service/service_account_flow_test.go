@@ -38,17 +38,17 @@ func TestServiceAccountFlow(t *testing.T) {
 	level := func(v int) *int { return &v }
 
 	// 1. 新建：出现在服务账号列表里，不出现在用户列表里，也不能密码登录
-	accountID, err := svc.CreateServiceAccount(ctx, &model.CreateServiceAccountRequest{Name: "haro", DisplayName: "Haro", Role: level(0)})
+	accountID, err := svc.CreateServiceAccount(ctx, &model.CreateServiceAccountRequest{Name: "chatbot", DisplayName: "Chatbot", Role: level(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if views, _ := svc.ListServiceAccounts(ctx); len(views) != 1 || views[0].Name != "haro" || !views[0].CanIssueToken {
+	if views, _ := svc.ListServiceAccounts(ctx); len(views) != 1 || views[0].Name != "chatbot" || !views[0].CanIssueToken {
 		t.Fatalf("服务账号列表不对：%+v", views)
 	}
 	if users, _ := svc.ListUsers(ctx); len(users) != 0 {
 		t.Errorf("用户列表不应含服务账号：%+v", users)
 	}
-	if user, _ := svc.GetUserByUsernameForPasswordLogin(ctx, "haro"); user != nil {
+	if user, _ := svc.GetUserByUsernameForPasswordLogin(ctx, "chatbot"); user != nil {
 		t.Error("服务账号不能密码登录")
 	}
 
@@ -58,7 +58,7 @@ func TestServiceAccountFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	caller, err := authenticator.Authenticate(ctx, issued.Token)
-	if err != nil || caller.UserID != accountID || caller.Username != "haro" || caller.Level != 0 || caller.TokenName != "prod" {
+	if err != nil || caller.UserID != accountID || caller.Username != "chatbot" || caller.Level != 0 || caller.TokenName != "prod" {
 		t.Fatalf("签发的令牌应能通过校验：%+v, %v", caller, err)
 	}
 	view, _ := svc.GetServiceAccount(ctx, accountID)
@@ -69,7 +69,7 @@ func TestServiceAccountFlow(t *testing.T) {
 
 	// 3. 改等级：同一枚令牌下一次校验就是新等级
 	enabled, disabled := true, false
-	displayName := "Haro"
+	displayName := "Chatbot"
 	if err := svc.UpdateServiceAccount(ctx, accountID, &model.UpdateServiceAccountRequest{DisplayName: &displayName, Role: level(1), Enabled: &enabled}); err != nil {
 		t.Fatal(err)
 	}

@@ -33,12 +33,31 @@ type EventPersistService struct {
 
 	// 上次成功写库时各事件的状态（clusterID → 去重键 → 指纹）。
 	// 快照每 10 秒到一份而事件多数没变，据此只写有变化的事件。
+	// 每个集群一份、一把锁：写库时拿着自己那一把，一个集群写得慢不挡别的集群；persistedMu 只管这张表，拿着它不写库
 	persistedMu sync.Mutex
-	persisted   map[string]map[string]eventFingerprint
+	persisted   map[string]*clusterEvents
 
 	// 控制
 	stopCh chan struct{}
 	wg     sync.WaitGroup
+}
+
+// clusterEvents 一个集群上次成功写库时各事件的状态
+type clusterEvents struct {
+	mu           sync.Mutex
+	fingerprints map[string]eventFingerprint
+}
+
+// eventsOf 取一个集群的那一份（没有就建）
+func (s *EventPersistService) eventsOf(clusterID string) *clusterEvents {
+	s.persistedMu.Lock()
+	defer s.persistedMu.Unlock()
+	c := s.persisted[clusterID]
+	if c == nil {
+		c = &clusterEvents{}
+		s.persisted[clusterID] = c
+	}
+	return c
 }
 
 // eventFingerprint 判断一条事件相对上次写库是否有变化
@@ -70,7 +89,7 @@ func NewEventPersistService(
 		maxCount:        cfg.MaxCount,
 		cleanupInterval: cfg.CleanupInterval,
 		testTools:       cfg.TestTools,
-		persisted:       make(map[string]map[string]eventFingerprint),
+		persisted:       make(map[string]*clusterEvents),
 		stopCh:          make(chan struct{}),
 	}
 }
@@ -109,10 +128,11 @@ func (s *EventPersistService) Sync(clusterID string) error {
 	current := mergeWarningEvents(clusterID, events, s.testTools)
 
 	// 3. 只留下相对上次写库有变化的事件
-	s.persistedMu.Lock()
-	defer s.persistedMu.Unlock()
+	persisted := s.eventsOf(clusterID)
+	persisted.mu.Lock()
+	defer persisted.mu.Unlock()
 
-	previous := s.persisted[clusterID]
+	previous := persisted.fingerprints
 	changed := make([]*database.ClusterEvent, 0)
 	for dedupKey, event := range current {
 		if previous[dedupKey] != fingerprintOf(event) {
@@ -142,7 +162,7 @@ func (s *EventPersistService) Sync(clusterID string) error {
 	for dedupKey, event := range current {
 		fingerprints[dedupKey] = fingerprintOf(event)
 	}
-	s.persisted[clusterID] = fingerprints
+	persisted.fingerprints = fingerprints
 	return nil
 }
 

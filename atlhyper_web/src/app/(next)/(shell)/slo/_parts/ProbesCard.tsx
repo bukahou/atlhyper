@@ -12,7 +12,7 @@ import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { probeSeriesQuery, probesQuery } from "@/queries/probes";
 import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
-import { useUiRange } from "@/ui/hooks/useUiRange";
+import { useUiRange, useUiRangeSpan } from "@/ui/hooks/useUiRange";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Btn, Dot, Tag, type Tone } from "@/ui/primitives/basic";
@@ -24,9 +24,9 @@ import { LockedAction } from "@/ui/states/Locked";
 import { ProbeConfigModal } from "./ProbeConfigModal";
 import { ProbeFailureNote } from "./ProbeFailureNote";
 
-const STATE_TONE: Record<string, Tone> = { ok: "ok", failing: "warn", down: "crit", unknown: "" };
+const STATE_TONE: Record<string, Tone> = { ok: "ok", failing: "warn", down: "crit", unverified: "", unknown: "" };
 const TAG_TONE: Record<string, Tone> = { unreachable: "crit", failing: "warn", cert_expiring: "warn" };
-const BAR_CLASS: Record<string, string | undefined> = { ok: undefined, partial: "warn", down: "crit", none: "none" };
+const BAR_CLASS: Record<string, string | undefined> = { ok: undefined, partial: "warn", down: "crit", unverified: "unsure", none: "none" };
 
 export function ProbesCard() {
   const { t } = useI18n();
@@ -34,7 +34,8 @@ export function ProbesCard() {
   const can = useCan();
   const { clusterId } = useCurrentCluster();
   const query = useQuery(probesQuery(clusterId));
-  const [editing, setEditing] = useState(false);
+  // 改探测的弹窗：undefined = 没开；空串 = 从第一个入口开始；域名 = 直接改这个入口
+  const [editing, setEditing] = useState<string>();
   // 点一行看那个域名的曲线（再点一次收起）
   const [picked, setPicked] = useState("");
   return (
@@ -49,6 +50,7 @@ export function ProbesCard() {
                 <span>{p.reasons[d.reason] ?? d.reason}</span>
               </p>
             )}
+            <UnverifiedNote items={d.items.filter((it) => it.tag === "unverified")} onFill={setEditing} />
             <ProbesTable list={d} picked={picked} onPick={(h) => setPicked(picked === h ? "" : h)} />
           </>
         )}
@@ -75,15 +77,43 @@ export function ProbesCard() {
         </div>
         <span className="end">{p.note}</span>
         {can("slo.manage") ? (
-          <Btn small onClick={() => setEditing(true)}>
+          <Btn small onClick={() => setEditing("")}>
             {p.edit}
           </Btn>
         ) : (
           <LockedAction need="slo.manage">{p.edit}</LockedAction>
         )}
       </div>
-      {editing && <ProbeConfigModal onClose={() => setEditing(false)} />}
+      {editing !== undefined && <ProbeConfigModal initialHost={editing} onClose={() => setEditing(undefined)} />}
     </Card>
+  );
+}
+
+/** 有回应但不知道好不好的入口（后端判的）：说清为什么，能改探测的人点入口名直接去填检查地址 */
+function UnverifiedNote({ items, onFill }: { items: ProbeItem[]; onFill: (host: string) => void }) {
+  const { t } = useI18n();
+  const u = t.ui.slo.probes.unverified;
+  const can = useCan();
+  if (items.length === 0) return null; // 一个都没有时没什么要说的（不是「没有数据」）
+  return (
+    <div style={{ margin: "0 16px 10px" }}>
+      <p className="mnote">
+        <Icon name="info" />
+        <span>{fill(u.note, { n: items.length })}</span>
+      </p>
+      <div className="chips" style={{ marginTop: 6 }}>
+        {items.map((it) => {
+          const text = fill(u.entry, { host: it.host, path: it.path, code: it.last?.statusCode ?? "" });
+          return can("slo.manage") ? (
+            <Btn key={it.host} small title={fill(u.fill, { host: it.host })} onClick={() => onFill(it.host)}>
+              {text}
+            </Btn>
+          ) : (
+            <Tag key={it.host}>{text}</Tag>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -93,6 +123,7 @@ function ProbeSeriesChart({ host }: { host: string }) {
   const p = t.ui.slo.probes;
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
+  const span = useUiRangeSpan();
   const query = useQuery(probeSeriesQuery(clusterId, host, range.kind === "preset" ? range.preset : ""));
   const ms = (v: number) => msText(v, t.ui.services.units);
   const series = query.data;
@@ -101,7 +132,7 @@ function ProbeSeriesChart({ host }: { host: string }) {
   return (
     <ChartCard className="c12" title={fill(p.seriesTitle, { host })} sub={series && series.failed > 0 ? fill(p.seriesFailed, { window: windowText, n: series.failed }) : p.seriesSub}>
       <QueryBlock query={query} requireCluster>
-        {() => <TimeChart points={points} format={ms} label={p.seriesTitle.replace("{host}", host)} empty={p.noData} />}
+        {() => <TimeChart span={range.kind === "preset" ? span : undefined} points={points} format={ms} label={p.seriesTitle.replace("{host}", host)} empty={p.noData} />}
       </QueryBlock>
       {series && <ProbeFailureNote series={series} />}
     </ChartCard>
@@ -143,14 +174,22 @@ function ProbesTable({ list, picked, onPick }: { list: ProbeList; picked: string
     );
   };
 
+  const cert = (it: ProbeItem) => {
+    if (it.cert) return <span className={`num${it.cert.expiring ? " hot" : ""}`}>{fill(p.days, { n: it.cert.daysLeft })}</span>;
+    if (it.last?.scheme === "http") return <span className="mut2" title={p.noCertHTTPTitle}>{p.noCertHTTP}</span>;
+    return <span className="mut2">{p.noCert}</span>;
+  };
+
   // 选哪个标签由后端定；这里只按标签填数
   const tag = (it: ProbeItem) => {
     const code = it.last?.statusCode ?? "";
     // 3xx 只有在这个入口设成「2xx 和 3xx 都算」时才是 redirected（否则后端判成打不开）：写明它算通过
     const text =
       it.tag === "failing" ? fill(p.failures, { n: it.consecutiveFailures }) : it.tag === "redirected" ? fill(p.redirected, { code }) : (p.tags[it.tag] ?? it.tag);
+    const hint =
+      it.tag === "redirected" ? fill(p.redirectedHint, { code }) : it.tag === "unverified" ? fill(p.unverified.hint, { path: it.path, code }) : it.tag === "awaiting" ? p.awaitingHint : undefined;
     return (
-      <span title={it.tag === "redirected" ? fill(p.redirectedHint, { code }) : undefined}>
+      <span title={hint}>
         <Tag tone={TAG_TONE[it.tag] ?? ""}>{text}</Tag>
       </span>
     );
@@ -164,7 +203,7 @@ function ProbesTable({ list, picked, onPick }: { list: ProbeList; picked: string
         { key: "path", header: p.colPath, width: "minmax(120px,0.9fr)" },
         { key: "bars", header: p.colBars, width: "minmax(140px,1.5fr)" },
         { key: "phases", header: p.colPhases, width: "minmax(170px,1.4fr)" },
-        { key: "cert", header: p.colCert, width: "80px", align: "right" },
+        { key: "cert", header: p.colCert, width: "96px", align: "right" },
         { key: "tag", header: "", width: "minmax(96px,auto)", align: "right" },
       ]}
       rows={list.items.map((it) => ({
@@ -187,7 +226,7 @@ function ProbesTable({ list, picked, onPick }: { list: ProbeList; picked: string
             </span>
           ),
           phases: phases(it),
-          cert: it.cert ? <span className={`num${it.cert.expiring ? " hot" : ""}`}>{fill(p.days, { n: it.cert.daysLeft })}</span> : <span className="mut2">{p.noCert}</span>,
+          cert: cert(it),
           tag: tag(it),
         },
       }))}

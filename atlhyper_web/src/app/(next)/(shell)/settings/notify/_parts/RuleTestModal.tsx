@@ -9,6 +9,7 @@ import { clusterListQuery } from "@/queries/session";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { notifyFailureText } from "@/lib/notify-failure";
 import { NOTIFY_ALERT_SOURCES, NOTIFY_SEVERITIES, type NotifyAlertSource, type NotifySeverity } from "@/types/notify";
+import { fill } from "@/ui/format/template";
 import { Btn, Seg } from "@/ui/primitives/basic";
 import { AiLine, Field, Note } from "@/ui/primitives/layout";
 import { Modal } from "@/ui/overlays/Modal";
@@ -41,18 +42,18 @@ export function RuleTestModal({ onClose }: { onClose: () => void }) {
       <div>
         <Btn small variant="primary" onClick={() => match.mutate({ clusterId, source, severity })} disabled={match.isPending || !clusterId}>{n.rules.matchRun}</Btn>
       </div>
-      {match.isError && <Note tone="crit">{notifyFailureText(match.error, n.errors)}</Note>}
+      {match.isError && <Note tone="crit">{notifyFailureText(match.error, n.errors, t.ui.join.paren)}</Note>}
       {result && (
         <AiLine>
           {result.belowMinSeverity ? (
             <b>{n.rules.matchBelowMinSeverity}</b>
           ) : (
             <>
-              <b>{result.matchedRule ? `${n.rules.matchedRule}：${result.matchedRule.name}` : n.rules.matchedDefault}</b>
-              {"　"}
+              <b>{result.matchedRule ? `${n.rules.matchedRule}${t.ui.join.colon}${result.matchedRule.name}` : n.rules.matchedDefault}</b>
+              {" "}
               {result.receivers.length === 0
                 ? n.rules.matchNoReceivers
-                : `${n.rules.matchReceivers}：${result.receivers.map((r) => `${r.name}${r.enabled ? "" : `（${n.rules.matchReceiverDisabled}）`}`).join("、")}`}
+                : `${n.rules.matchReceivers}${t.ui.join.colon}${result.receivers.map((r) => `${r.name}${r.enabled ? "" : fill(t.ui.join.paren, { text: n.rules.matchReceiverDisabled })}`).join(t.ui.join.list)}`}
             </>
           )}
         </AiLine>

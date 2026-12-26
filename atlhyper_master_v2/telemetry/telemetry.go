@@ -119,6 +119,20 @@ func newResource(ctx context.Context, cfg config.TelemetryConfig) (*resource.Res
 	return res, nil
 }
 
+// SelfIdentity AtlHyper 自己在链路里报的服务身份（服务名、服务的命名空间、环境），与 newResource 报出去的同一份；
+// 「AI 应用」页据此认出哪几行是自己的。资源属性的格式不对时只有配置里的服务名
+func SelfIdentity(ctx context.Context, cfg config.TelemetryConfig) (service, namespace, environment string) {
+	res, err := newResource(ctx, cfg)
+	if err != nil {
+		return cfg.ServiceName, "", ""
+	}
+	get := func(k attribute.Key) string {
+		v, _ := res.Set().Value(k)
+		return v.AsString()
+	}
+	return get(semconv.ServiceNameKey), get(semconv.ServiceNamespaceKey), get(semconv.DeploymentEnvironmentNameKey)
+}
+
 // logIdentity 启动日志：报的身份，与还缺的标准项怎么补
 func logIdentity(res *resource.Resource) {
 	get := func(k attribute.Key) string {

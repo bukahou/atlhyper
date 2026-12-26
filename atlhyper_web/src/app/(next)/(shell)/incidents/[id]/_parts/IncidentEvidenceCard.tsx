@@ -1,16 +1,19 @@
 "use client";
 
 /**
- * 关键证据（后端按信号类型合并好）：信号名与原因、几个成员中招、首次与最近出现、命中次数；K8s 事件另写最近一次的消息。
+ * 关键证据（后端按信号类型合并好）：信号名与原因、几个成员中招、首次与最近出现、命中次数；比平时差的另写现在与平时的数，
+ * K8s 事件另写最近一次的消息。
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { evidenceTone, signalReasonText, fillTemplate } from "@/lib/incident/view-format";
+import { evidenceTone, saysNotReady, signalLabel, signalReasonText, fillTemplate } from "@/lib/incident/view-format";
+import { worseOperationText, worseText } from "@/lib/incident/worse-than-usual";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
 import { Dot, type Tone } from "@/ui/primitives/basic";
-import { Card, Empty } from "@/ui/primitives/layout";
+import { Empty } from "@/ui/primitives/layout";
+import { Fold } from "./Fold";
 
 const TONE: Record<string, Tone> = { red: "crit", amber: "warn", gray: "" };
 /** 关键证据卡的锚点：故障链为空（Job 失败等画不成曲线的事件）时从那里跳过来 */
@@ -25,7 +28,7 @@ export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
   const reasonTexts = useReasonTexts();
   const total = detail.members.length;
   return (
-    <Card id={EVIDENCE_ANCHOR} title={d.evidenceTitle} className="c7">
+    <Fold id={EVIDENCE_ANCHOR} title={d.evidenceTitle} aside={<span>{detail.evidence.map((e) => signalLabel(e.signal, e.reason, d.signalName)).join(" · ")}</span>}>
       {detail.evidence.length === 0 ? (
         <Empty>{detail.evidenceStatus === "not_recorded" ? d.evidenceLegacy : d.evidenceNone}</Empty>
       ) : (
@@ -35,8 +38,8 @@ export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
             <div key={`${e.signal}-${e.reason}-${i}`} className="inc">
               <Dot tone={TONE[evidenceTone(e.signal)] ?? ""} />
               <b>
-                {d.signalName[e.signal] ?? e.signal}
-                {reason && (
+                {signalLabel(e.signal, e.reason, d.signalName)}
+                {reason && !saysNotReady(e.signal, e.reason) && (
                   // 原因码写成了话时悬停看原值；照原值显示的（没列到的原因）用等宽
                   <span className={reason === e.reason ? "mono" : undefined} title={translated(e.signal) && reason !== e.reason ? e.reason : undefined}>
                     {" · "}
@@ -48,6 +51,8 @@ export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
                 {fillTemplate(d.evidenceAffected, { affected: e.affectedMembers, total })} · {fillTemplate(d.evidenceFirstSeen, { time: shortDateTime(e.firstSeen, now) })} ·{" "}
                 {fillTemplate(d.evidenceLastSeen, { time: shortDateTime(e.lastSeen, now) })} · × {e.hits}
               </span>
+              {e.usual && <span>{worseText(e.usual, d.worse, t.ui.services.units, shortDateTime(e.usual.since, now))}</span>}
+              {e.usual?.operation && <span>{worseOperationText(e.usual, d.worse, t.ui.services.units)}</span>}
               {/* K8s 事件按消息分行：写出最近一次的消息，长的截断、悬停看全文 */}
               {e.signal === "k8s_event" && e.detail && (
                 <span className="clip mono" title={e.detail}>
@@ -58,6 +63,6 @@ export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
           );
         })
       )}
-    </Card>
+    </Fold>
   );
 }

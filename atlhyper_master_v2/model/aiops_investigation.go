@@ -11,24 +11,44 @@ import (
 
 // 调查的状态
 const (
-	InvestigationRunning = "running" // 正在查（带已完成的步骤为空，前端显示进行中）
+	InvestigationRunning = "running" // 正在查，或排着队等着查（queuedBehind > 0）
 	InvestigationDone    = "done"
 	InvestigationFailed  = "failed" // 带 errorCode
 	InvestigationNone    = "none"   // 还没查过（AI 没开、事件没到触发严重度、额度用完等，额度用完时带 budgetSkip）
 )
 
+// 原因查到哪一步（事件详情的 investigationState）：found / partial / unclear 由结论定（InvestigationFindings.Conclusion）
+const (
+	InvestigationStateNone    = InvestigationNone
+	InvestigationStateRunning = InvestigationRunning
+	InvestigationStateFailed  = InvestigationFailed
+	InvestigationStateFound   = "found"   // 查清了
+	InvestigationStatePartial = "partial" // 查清了直接原因，根本原因还不确定
+	InvestigationStateUnclear = "unclear" // 查完了但没查清：把握低于 InvestigationWhyMinConfidence
+)
+
 // InvestigationFindings 结构化结论
 type InvestigationFindings struct {
-	Summary    string               `json:"summary" jsonschema:"一两句话的事件总结"`
-	RootCause  InvestigationRoot    `json:"rootCause" jsonschema:"根因：一句话，能对到实体时另在 entityKey 给实体键（正文里写「类型 名字」）"`
-	Confirmed  []InvestigationPoint `json:"confirmed" jsonschema:"证实了的判断，每条带依据（查到的数据）"`
-	RuledOut   []InvestigationPoint `json:"ruledOut" jsonschema:"排除了的可能，每条带依据"`
-	Open       []InvestigationPoint `json:"open" jsonschema:"还不确定的，每条说明缺什么、怎么验证"`
-	Confidence float64              `json:"confidence" jsonschema:"对根因的把握，0 到 1"`
+	Summary string `json:"summary" jsonschema:"一两句话的事件总结"`
+	// Causes 直接原因与根本原因；以前存的报告没有（只有 RootCause 那一段话）
+	Causes *InvestigationCauses `json:"causes,omitempty" jsonschema:"原因：直接原因与根本原因分开写，各给各的把握；正文里写「类型 名字」"`
+	// RootCause 原因写成的一段话，一直都有：分两栏的报告由后端收下时按 Causes 拼好（⛔ 不由模型填），以前的报告就是模型写的那一句
+	RootCause InvestigationRoot    `json:"rootCause"`
+	Confirmed []InvestigationPoint `json:"confirmed" jsonschema:"证实了的判断，每条带依据（查到的数据）"`
+	RuledOut  []InvestigationPoint `json:"ruledOut" jsonschema:"排除了的可能，每条带依据"`
+	Open      []InvestigationPoint `json:"open" jsonschema:"还不确定的，每条说明缺什么、怎么验证"`
+	// Confidence 对根本原因的把握，0 到 1；分两栏的报告由后端照 Causes.Root 填（⛔ 不由模型填）
+	Confidence float64 `json:"confidence"`
 	// 代码三栏：判断是应用自身的问题时给；以前存的报告没有（不显示）
 	InvestigationCodeColumns
 	// CodeOrigin 新引入还是旧问题：⛔ 不由模型填，交报告时由后端把这一次调查里后端定位的判断原样存进来
 	CodeOrigin *InvestigationCodeOrigin `json:"codeOrigin,omitempty"`
+}
+
+// WellFounded 有依据、把握高：有证实了的判断，对根因的把握不低于 PlanAutoMinConfidence。
+// 方案自动执行的「动作有依据」与自动深度分析沿用上一份结论用同一个判断
+func (f InvestigationFindings) WellFounded() bool {
+	return len(f.Confirmed) > 0 && f.Confidence >= PlanAutoMinConfidence
 }
 
 // InvestigationCodeColumns 报告里的代码位置与修改建议两栏（模型另用一个工具交，后端核对后并进报告；JSON 里与结论的其他栏平级）
@@ -90,10 +110,10 @@ type InvestigationCodeOrigin struct {
 	Origin    CodeOrigin        `json:"origin"`
 }
 
-// InvestigationRoot 根因
+// InvestigationRoot 原因写成的一段话（直接原因与根本原因都在里面），与原因所在的实体
 type InvestigationRoot struct {
-	Statement string `json:"statement" jsonschema:"根因的一句话，区分直接原因与根本原因"`
-	EntityKey string `json:"entityKey,omitempty" jsonschema:"根因实体的键 namespace/type/name（能对上时给；只填在这里，不写进 statement）"`
+	Statement string `json:"statement"`
+	EntityKey string `json:"entityKey,omitempty"`
 }
 
 // InvestigationPoint 一条判断
@@ -123,7 +143,7 @@ type IncidentInvestigation struct {
 	StartedAt  string `json:"startedAt"` // 正在查时是开始时刻，查完是报告时刻；status = none 时为空串
 	Trigger    string `json:"trigger"`
 	DurationMs int64  `json:"durationMs"`
-	// Structured 模型交了结构化报告；false 时只有 summary 与 rootCause.statement（旧报告的文字）
+	// Structured 模型交了结构化报告；false 时只有 summary 与 rootCause.statement（旧报告的文字）。结构化的里面，原因分两栏的带 findings.causes，更早的没有
 	Structured bool                    `json:"structured"`
 	Findings   InvestigationFindings   `json:"findings"`
 	Proposals  []InvestigationProposal `json:"proposals"`
@@ -140,7 +160,7 @@ type IncidentInvestigation struct {
 	History []InvestigationHistoryItem `json:"history"`
 	// ReportRejections 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0，其余为 0）
 	ReportRejections int `json:"reportRejections"`
-	// RejectedParts 最后一次被退回时不合格的栏（summary / rootCause / confirmed / ruledOut / open / confidence / proposals / change / structure）；其余为空数组
+	// RejectedParts 最后一次被退回时不合格的栏（enricher 的 Section*）；其余为空数组
 	RejectedParts []string `json:"rejectedParts"`
 	// LastFailure 在显示的这份结论之后又查了一次、没查完（status = done 时才可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null
 	LastFailure *InvestigationFailure `json:"lastFailure"`
@@ -152,13 +172,23 @@ type IncidentInvestigation struct {
 	// BudgetSkip status = none 时：自动调查因深度分析的额度用完没有调用（时间线里记的最近那一条：哪个用途、每天 / 每月、哪一项、
 	// 什么时候恢复）；其余为 null
 	BudgetSkip *budget.Exhaustion `json:"budgetSkip"`
+	// QueuedBehind status = running 时：还没开始、在排队——自动调查同时最多查这么多起，等前面的查完（人点一次就马上查）；已经开始与其余为 0
+	QueuedBehind int `json:"queuedBehind"`
 	// GroupJoinedAfter 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（没有自动重查或重查没做成时页面标「可能过时」）；其余为 0
 	GroupJoinedAfter int `json:"groupJoinedAfter"`
 	// AdviceStatus 这份结论里的建议（含方案）现在还适不适用（Advice* 常量）：current = 照常；recovered / closed / earlier_round =
-	// 建议是 startedAt 那时写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用。没有结论（还没查、正在查、没查完）时为空串
+	// 建议按 evidenceAt 那时的情况写的，之后事件进入了恢复观察 / 已关闭 / 又开始了新的一轮，现在可能不再适用。没有结论（还没查、正在查、没查完）时为空串
 	AdviceStatus string `json:"adviceStatus"`
+	// Conclusion status = done 时查清了没有（InvestigationState* 的 found / partial / unclear）；其余为空串
+	Conclusion string `json:"conclusion"`
+	// Moments status = done 时来龙去脉的几个时刻：事件自己的（同详情的 moments），定位到代码时前面加上写那几行的提交与上线；其余为空数组
+	Moments []aiops.IncidentMoment `json:"moments"`
 	// AdviceChangedAt adviceStatus 不是 current 时：事件从什么时候起不在写建议时的阶段（进入恢复观察 / 关闭 / 这一轮开始）；其余为空串
 	AdviceChangedAt string `json:"adviceChangedAt"`
+	// EvidenceAt status = done 时：这份结论按几点的情况查的（开始取证据的时刻，RFC 3339）；其余为空串。adviceStatus 按它对照，不按写完的时刻
+	EvidenceAt string `json:"evidenceAt"`
+	// Outdated 查的时候事件已变了（ReportOutdated*）：没有据此作废或建方案；没变为空串
+	Outdated string `json:"outdated"`
 }
 
 // 调查结论里的建议现在还适不适用（IncidentInvestigation.AdviceStatus）
@@ -167,6 +197,12 @@ const (
 	AdviceRecovered    = "recovered"
 	AdviceClosed       = "closed"
 	AdviceEarlierRound = "earlier_round"
+)
+
+// 调查跑着的时候事件变了：报告存下时事件已不是取证据那时的样子（IncidentInvestigation.Outdated）。结论照看，没有据此作废或建方案
+const (
+	ReportOutdatedRecovered = "recovered" // 那之后事件恢复了（进入恢复观察或已关闭）
+	ReportOutdatedRecurred  = "recurred"  // 那之后又开始了新的一轮
 )
 
 // InvestigationFailure 没查完的那一次（从事件时间线里 investigation_failed 那一条读，重启不丢）
@@ -203,9 +239,12 @@ type InvestigationHistoryItem struct {
 	Trigger     string  `json:"trigger"`
 	RequestedBy string  `json:"requestedBy"`
 	Note        string  `json:"note"`
-	RootCause   string  `json:"rootCause"`
-	Confidence  float64 `json:"confidence"` // 0–1；旧的文字报告为 0
-	Structured  bool    `json:"structured"`
+	RootCause   string  `json:"rootCause"`  // 原因写成的一段话（同 InvestigationFindings.RootCause）
+	Confidence  float64 `json:"confidence"` // 对根本原因的把握（0–1）；旧的文字报告为 0
+	// Lead 原因分两栏的：列表里用的那一句与它是哪一样；以前只有一段话的没有
+	Lead       *InvestigationLead `json:"lead,omitempty"`
+	Structured bool               `json:"structured"`
+	Outdated   string             `json:"outdated"` // 查的时候事件已变了（ReportOutdated*）；没变为空串
 }
 
 // InvestigationStep 调查的一步（调了哪个工具、看到了什么的摘要）

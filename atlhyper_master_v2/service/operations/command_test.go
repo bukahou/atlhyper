@@ -36,6 +36,8 @@ func (m *mockProducer) GetCommandStatus(cmdID string) (*command.Status, error) {
 	return nil, nil
 }
 
+func (m *mockProducer) WithdrawCommand(string) {}
+
 func (m *mockProducer) WaitCommandResult(ctx context.Context, cmdID string, timeout time.Duration) (*command.Result, error) {
 	m.waitedCmdID = cmdID
 	return m.waitResult, m.waitErr
@@ -53,8 +55,20 @@ func (m *mockCommandRepo) Create(ctx context.Context, cmd *database.CommandHisto
 	return m.createErr
 }
 
-func (m *mockCommandRepo) Update(ctx context.Context, cmd *database.CommandHistory) error {
-	return nil
+func (m *mockCommandRepo) UpdateFrom(ctx context.Context, cmd *database.CommandHistory, from ...string) (bool, error) {
+	return true, nil
+}
+
+func (m *mockCommandRepo) RecordResult(context.Context, database.ResultRecord) (database.ResultOutcome, error) {
+	return database.ResultStored, nil
+}
+
+func (m *mockCommandRepo) Claim(context.Context, string, time.Time) (database.CommandClaim, error) {
+	return database.CommandClaimed, nil
+}
+
+func (m *mockCommandRepo) Revoke(context.Context, string, string, time.Time) (bool, error) {
+	return true, nil
 }
 
 func (m *mockCommandRepo) GetByCommandID(ctx context.Context, cmdID string) (*database.CommandHistory, error) {
@@ -73,7 +87,7 @@ func (m *mockCommandRepo) Count(ctx context.Context, opts database.CommandQueryO
 	return 0, nil
 }
 
-func (m *mockCommandRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
+func (m *mockCommandRepo) DeleteBefore(ctx context.Context, before time.Time, _ []string) (int64, error) {
 	return 0, nil
 }
 
@@ -271,9 +285,9 @@ func (o *orderRecorder) Create(_ context.Context, _ *database.CommandHistory) er
 	return nil
 }
 
-func (o *orderRecorder) Update(_ context.Context, cmd *database.CommandHistory) error {
+func (o *orderRecorder) UpdateFrom(_ context.Context, cmd *database.CommandHistory, _ ...string) (bool, error) {
 	o.updated = cmd
-	return nil
+	return true, nil
 }
 
 func (o *orderRecorder) EnqueueCommand(_, _ string, _ *command.Command) error {
@@ -359,7 +373,7 @@ func (h *historyRecorder) Create(_ context.Context, _ *database.CommandHistory) 
 	return nil
 }
 
-func (h *historyRecorder) DeleteBefore(_ context.Context, before time.Time) (int64, error) {
+func (h *historyRecorder) DeleteBefore(_ context.Context, before time.Time, _ []string) (int64, error) {
 	h.deleteBefore = before
 	return 3, nil
 }

@@ -2,7 +2,6 @@ package operations
 
 import (
 	"context"
-	"fmt"
 
 	"AtlHyper/atlhyper_master_v2/maintenance"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -16,7 +15,7 @@ func (s *NotifyService) CreateMaintenanceWindow(ctx context.Context, req *model.
 		return 0, err
 	}
 	if window.EndsAt != nil && !window.EndsAt.After(s.now()) {
-		return 0, fmt.Errorf("%w：结束时间须晚于现在", model.ErrInvalidMaintenanceWindow)
+		return 0, model.NewInputProblem(model.ErrInvalidMaintenanceWindow, "endsAt", model.ProblemInThePast, nil, "结束时间须晚于现在")
 	}
 	window.CreatedBy = createdBy
 	if err := s.repos.Windows.Create(ctx, window, maintenance.MaxWindows); err != nil {

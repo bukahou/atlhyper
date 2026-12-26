@@ -144,6 +144,8 @@ type HardwareIssue struct {
 	Value    *float64       `json:"value"`  // 没有数值的项（如欠压）为 null
 	Unit     string         `json:"unit"`   // ms / celsius / rpm / percent；没有数值时为空串
 	Device   string         `json:"device"` // 磁盘设备名或传感器名；没有时为空串
+	// AboveOthers 温度：比别的节点同一种部件（中间那个）高多少度；不高、没有别的节点可比、不是温度时为 null
+	AboveOthers *float64 `json:"aboveOthers"`
 }
 
 // 硬件部件（顺序即同一节点里谁先说）
@@ -225,6 +227,7 @@ type NodeMetricsView struct {
 	FinishedPods int              `json:"finishedPods"` // 这个节点上已结束的 Pod（Succeeded / Failed，K8s 还没清掉）
 	Series       *NodeUsageSeries `json:"series"`       // 最近 1 小时每分钟一点；没有时序时为 null
 	Status       ViewStatus       `json:"status"`       // code：memory_tight / disk / ok / unknown
+	NIC          NodeNICView      `json:"nic"`          // 物理网卡最近断过没有
 }
 
 // NodeUsageSeries 节点 CPU 与内存的使用率时序（百分比，按时间先后）

@@ -8,13 +8,14 @@ import type { CodeTarget } from "@/api/code";
 import { useI18n } from "@/i18n/context";
 import { codeCommitQuery } from "@/queries/code";
 import { fill } from "@/ui/format/template";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 export function CommitFiles({ clusterId, target, sha }: { clusterId: string; target: CodeTarget; sha: string }) {
   const { t } = useI18n();
   const x = t.ui.codeLocate.commit;
   const q = useQuery(codeCommitQuery(clusterId, target, sha));
   if (q.isPending) return <div className="code-how">{x.loading}</div>;
-  if (q.isError || !q.data) return <div className="code-how">{x.failed}</div>;
+  if (q.isError || !q.data) return <div className="code-how"><LoadFailed query={q} line what={x.failed} /></div>;
   const c = q.data;
   return (
     <div className="code-how">

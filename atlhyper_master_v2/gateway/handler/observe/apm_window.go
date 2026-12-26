@@ -8,6 +8,9 @@ import (
 	"net/http"
 	"time"
 
+	"golang.org/x/sync/errgroup"
+
+	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -17,39 +20,45 @@ import (
 	logmodel "AtlHyper/model_v3/log"
 )
 
-// FetchAPMWindow 服务页跟顶栏的时间：选了别的时间窗（time_range / start_time+end_time）时，按窗口从 Agent 现查服务统计与拓扑
-// （与链路页同一套查询与缓存），Detail 时另查接口统计；默认窗口（最近 15 分钟）的统计沿用快照。
-// Series 时另查同一个时间窗的分桶曲线（默认窗口也查最近 15 分钟的），每点是那一桶里的请求
+// FetchAPMWindow 服务页跟顶栏的时间：选了别的时间窗（time_range / start_time+end_time）时，按窗口从 Agent 现查服务统计与
+// want.Parts 里要的（与链路页同一套查询，结果共用）；默认窗口（最近 15 分钟）的统计沿用快照。
+// Series 时另查同一个时间窗的分桶曲线（默认窗口也查最近 15 分钟的），每点是那一桶里的请求。
+// 起止按结果是几点查的写（同一份结果会在一段时间里共用），⛔ 不按现在
 func (h *ObserveHandler) FetchAPMWindow(r *http.Request, clusterID string, want handler.APMRequest) (*model.APMWindow, error) {
 	q := r.URL.Query()
 	window, ttl, msg := traceWindow(q.Get("time_range"), q.Get("start_time"), q.Get("end_time"))
 	if msg != "" {
 		return nil, &handler.WindowError{Status: http.StatusBadRequest, Code: string(handler.CodeInvalidParams), Message: msg}
 	}
-	var win *model.APMWindow
-	if window != nil {
-		var err error
-		if win, err = h.apmWindow(r.Context(), clusterID, *window, ttl, want.Detail); err != nil {
-			return nil, err
-		}
+	if window == nil && !want.Series {
+		return nil, nil
 	}
-	if !want.Series {
-		return win, nil
+	ctx, age := agentquery.TrackAge(r.Context())
+	win := &model.APMWindow{}
+	var series []cluster.APMServiceTimeSeries
+	g, gctx := errgroup.WithContext(ctx)
+	if window != nil {
+		g.Go(func() (err error) {
+			win, err = h.apmWindow(gctx, clusterID, *window, ttl, want.Parts)
+			return err
+		})
 	}
 	sw, sttl := window, ttl
 	if sw == nil {
 		minutes := int(apm.SnapshotWindow.Minutes())
 		sw, sttl = &command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}, cacheTTLForMinutes(minutes)
 	}
-	series, err := h.apmSeries(r.Context(), clusterID, *sw, sttl, want.Service, want.Namespace, want.Env)
-	if err != nil {
+	if want.Series {
+		g.Go(func() (err error) {
+			series, err = h.apmSeries(gctx, clusterID, *sw, sttl, want.Service, want.Namespace, want.Env)
+			return err
+		})
+	}
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
-	if win == nil {
-		win = &model.APMWindow{}
-	}
 	win.Series = series
-	rng := dataWindowOf(*sw, time.Now())
+	rng := dataWindowOf(*sw, age.Or(time.Now()))
 	win.Range = &rng
 	return win, nil
 }
@@ -82,9 +91,9 @@ func (h *ObserveHandler) apmSeries(ctx context.Context, clusterID string, window
 	return series, nil
 }
 
-// APMIn 结论接口用：按时间窗现查服务统计与拓扑（detail 时另查接口统计）。窗口与页面的 time_range / start_time / end_time
+// APMIn 结论接口用：按时间窗现查服务统计与 parts 里要的。窗口与页面的 time_range / start_time / end_time
 // 同一规则换算（traceWindow），发给 Agent 的参数与页面相同，落到同一份缓存；是快照覆盖的窗口时返回 nil（沿用快照）
-func (h *ObserveHandler) APMIn(ctx context.Context, clusterID string, w command.TimeWindow, detail bool) (*model.APMWindow, error) {
+func (h *ObserveHandler) APMIn(ctx context.Context, clusterID string, w command.TimeWindow, parts apmwindow.Parts) (*model.APMWindow, error) {
 	window, ttl, msg := traceWindow(w.Since, w.StartTime, w.EndTime)
 	if msg != "" {
 		return nil, &handler.WindowError{Status: http.StatusBadRequest, Code: string(handler.CodeInvalidParams), Message: msg}
@@ -92,7 +101,7 @@ func (h *ObserveHandler) APMIn(ctx context.Context, clusterID string, w command.
 	if window == nil {
 		return nil, nil
 	}
-	return h.apmWindow(ctx, clusterID, *window, ttl, detail)
+	return h.apmWindow(ctx, clusterID, *window, ttl, parts)
 }
 
 // LogsIn 结论接口用：按时间窗与页面的筛选统计日志条数与错误条数（与日志页柱图同一个查询、同一种窗口写法与筛选；错误按级别类别表）
@@ -123,9 +132,9 @@ func (h *ObserveHandler) LogsIn(ctx context.Context, clusterID string, w command
 	return &model.LogsWindow{Total: total, Errors: c.Error}, nil
 }
 
-// apmWindow 按一个时间窗查服务统计、拓扑（detail 时另查接口统计）：与 AI 的 query_service 同一处（apmwindow）
-func (h *ObserveHandler) apmWindow(ctx context.Context, clusterID string, window command.TimeWindow, ttl time.Duration, detail bool) (*model.APMWindow, error) {
-	win, err := apmwindow.Fetch(ctx, h.queries, clusterID, window, ttl, detail)
+// apmWindow 按一个时间窗查服务统计与 parts 里要的：与 AI 的 query_service 同一处（apmwindow）
+func (h *ObserveHandler) apmWindow(ctx context.Context, clusterID string, window command.TimeWindow, ttl time.Duration, parts apmwindow.Parts) (*model.APMWindow, error) {
+	win, err := apmwindow.Fetch(ctx, h.queries, clusterID, window, ttl, parts)
 	if err != nil {
 		return nil, windowError(err)
 	}

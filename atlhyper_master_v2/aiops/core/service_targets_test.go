@@ -46,7 +46,7 @@ func targetSnap(mode string, at time.Time) (*cluster.ClusterSnapshot, string, st
 		place("shop")
 		bad.K8sNamespace, bad.WorkloadName = "shop", "other"
 		other := snap.Deployments[0]
-		other.Summary.Name = "other"
+		other.Summary.Name, other.Summary.Replicas = "other", 0
 		snap.Deployments = append(snap.Deployments, other)
 	case strings.HasPrefix(mode, "oldName"): // 同一个环境、同一个工作负载在链路里还有一个旧名字
 		place("shop")
@@ -86,7 +86,7 @@ func targetSnap(mode string, at time.Time) (*cluster.ClusterSnapshot, string, st
 type targetRun struct {
 	*mergeEngine
 	start time.Time
-	proc  processor.Processor
+	proc  processor.SnapshotProcessor
 }
 
 func newTargetRun(t *testing.T) *targetRun {
@@ -112,6 +112,7 @@ func (r *targetRun) feed(t *testing.T, i int, snap *cluster.ClusterSnapshot) {
 	if err = r.proc.ProcessSnapshot(t.Context(), mergeCluster, &wire); err != nil {
 		t.Fatal(err)
 	}
+	r.proc.WaitIdle()
 }
 
 // transitions 主体的开立、升级次数与用过的事件号

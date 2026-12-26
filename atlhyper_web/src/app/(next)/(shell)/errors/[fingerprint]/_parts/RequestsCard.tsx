@@ -13,6 +13,7 @@ import { logLevelTone } from "@/ui/logs/log-level";
 import { paths, type PathRange } from "@/ui/paths";
 import { Dot, UiLink } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
+import { NeedText } from "@/ui/states/Locked";
 
 /** 第一条请求的日志先列几条 */
 const LOGS_SHOWN = 3;
@@ -24,7 +25,7 @@ export function RequestsCard({ d, keepRange, messageAbove, wide }: { d: ErrorGro
   const common = d.sampleCommon;
   const withDate = seriesCrossesDays(d.samples.map((s) => Date.parse(s.at)));
   return (
-    <Card title={x.title} aside={<UiLink href={paths.traces(d.group.service, keepRange)}>{x.all}</UiLink>} className={wide ? "c12" : "ed-reqs"}>
+    <Card title={x.title} aside={<UiLink href={paths.traces({ name: d.group.service, namespace: d.group.namespace, env: d.group.environment }, keepRange)}>{x.all}</UiLink>} className={wide ? "c12" : "ed-reqs"}>
       {d.samples.length === 0 ? (
         <Empty>{x.empty}</Empty>
       ) : (
@@ -62,7 +63,7 @@ export function RequestsCard({ d, keepRange, messageAbove, wide }: { d: ErrorGro
 function SampleLogs({ d, keepRange }: { d: ErrorGroupDetail; keepRange: PathRange }) {
   const { t } = useI18n();
   const x = t.ui.errors.detail.requests;
-  if (d.locks.logs) return <p className="ed-diff">{x.logsLocked}</p>;
+  if (d.locks.logs) return <p className="ed-diff"><NeedText need="logs.read" text={x.logsLocked} /></p>;
   if (d.logs.length === 0) return <p className="ed-diff">{x.noLogs}</p>;
   const line = (l: ErrorGroupDetail["logs"][number], i: number) => (
     <li key={`${l.at}/${i}`}>
@@ -79,7 +80,7 @@ function SampleLogs({ d, keepRange }: { d: ErrorGroupDetail; keepRange: PathRang
           <ul>{d.logs.slice(LOGS_SHOWN).map(line)}</ul>
         </details>
       )}
-      <UiLink className="ed-link" href={paths.logs(d.group.service, keepRange)}>{x.allLogs}</UiLink>
+      <UiLink className="ed-link" href={paths.logs({ name: d.group.service, namespace: d.group.namespace, env: d.group.environment }, keepRange)}>{x.allLogs}</UiLink>
     </div>
   );
 }

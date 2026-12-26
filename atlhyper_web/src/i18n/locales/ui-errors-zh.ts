@@ -13,6 +13,7 @@ export const errorsZh = {
   title: "错误",
   desc: "同一种错误合并成一条。看它是新出现的还是老问题、什么时候开始的、影响了多少请求。",
   all: "全部",
+  classLabel: "谁的问题",
   service: "服务",
   allServices: "全部服务",
   /** 「服务」下拉的一项：名字唯一时 */
@@ -40,8 +41,8 @@ export const errorsZh = {
   },
   chart: {
     title: "每个时段的错误次数",
-    sub: "新出现或又出现的那几种单独一种颜色",
-    fresh: "新出现或又出现的",
+    sub: "服务端新出现的那几种标红",
+    fresh: "新出现的",
     old: "其余",
     empty: "这段时间没有出错。",
     unit: "{n} 次",
@@ -56,15 +57,14 @@ export const errorsZh = {
     colFirst: "第一次出现",
     colLast: "最近一次",
     empty: "这段时间没有出错。",
-    emptyState: "这段时间没有这种状态的错误。",
     call: "调用 {peer}：{operation}",
     callHidden: "调用别人：{operation}",
-    callPathHidden: "调用别人（{method}，路径登录后可见）",
-    callPathHiddenNoMethod: "调用别人（路径登录后可见）",
+    callPathHidden: "调用别人（{method}，路径要更高的权限才能看）",
+    callPathHiddenNoMethod: "调用别人（路径要更高的权限才能看）",
     status: "状态码 {code}",
     count: "{n} 次",
     affected: "{n} 条 · {pct}%",
-    contentHidden: "登录后能看到错误信息原文、调的是谁与被调的路径。",
+    contentHidden: "错误信息原文、调的是谁与被调的路径，要{need}才能看。",
     truncated: "种类太多，只算了次数最多的那些。",
   },
   howClass:
@@ -72,6 +72,7 @@ export const errorsZh = {
   howSame:
     "怎么算「同一种」：同一个服务里，错误类型相同、出错的操作相同，就合成一条；调用别人时出的错，再按调的是谁分开。操作有路由模板时按模板算，没有时路径里的编号折成 {id}（/tracks/1 与 /tracks/1892 算同一个）。错误信息里的编号、地址这些会变的部分不参与比较。没有带错误类型的，按服务和操作分开。",
   rules: {
+    fresh: "「新出现」：第一次出现在最近 {hours} 小时里（选的时间更短时，在这段时间里）；更早就有、一直在的是「持续」。",
     back: "「又出现」：停了 {hours} 小时以上又有了。",
     rising: "「变多」：次数是过去 {days} 天同一时段平均的 {factor} 倍以上。",
     noRising: "这段时间超过一天，不比同一时段，也就不标「变多」。",
@@ -106,6 +107,8 @@ export const errorsZh = {
       // 真正的时刻早于记着的
       momentsBefore: { changed: "这几行最后的改动", live: "那时已经在运行", first_seen: "第一次出错（实际更早）", episode: "这一回开始" } satisfies Record<Moment, string>,
       functionOnly: "只知道是这个函数，不知道是哪一行。",
+      /** 说不清新旧时，几条理由之间的分隔 */
+      reasonSep: "；",
     },
     // 没定位到具体哪一行：为什么没有、怎么才能有（后端给码）
     miss: {
@@ -120,6 +123,9 @@ export const errorsZh = {
         retry_later: "GitHub 暂时读不了（限流或出错）。",
         "": "",
       } satisfies Record<Headline["fix"], string>,
+      /** 没有上面那几句可用时，把后端给的几条理由连成一句 */
+      reasons: "{list}。",
+      reasonSep: "；",
       how: {
         record_exception: "想定位到行：让应用把异常记进链路（OpenTelemetry 的 exception 事件，带上 exception.stacktrace）。",
         stack_format: "想定位到行：exception.stacktrace 用语言运行时原样的写法（Go、Java、Python、Node 都认得）。",
@@ -181,6 +187,8 @@ export const errorsZh = {
       incident: "{subject} 的事件，{state}",
       investigation: { hidden: "", none: "AtlHyper 还没查", running: "AtlHyper 正在查", done: "AtlHyper 查过：把握 {pct}%", failed: "AtlHyper 没查完" } satisfies Record<Incident["investigation"], string>,
       doneFix: "AtlHyper 查过：把握 {pct}%，有改法",
+      partial: "AtlHyper 查清了直接原因（把握 {pct}%），根本原因还不确定",
+      partialFix: "AtlHyper 查清了直接原因（把握 {pct}%），根本原因还不确定；有改法",
     },
     path: {
       title: "从哪调过来的",
@@ -212,7 +220,7 @@ export const errorsZh = {
       moreLogs: "同一请求的另外 {n} 条日志",
       noLogs: "第一条请求没有日志。",
       allLogs: "全部日志",
-      logsLocked: "日志的内容要更高的权限才能看。",
+      logsLocked: "日志的内容要{need}才能看。",
     },
     how: {
       title: "怎么判断的",

@@ -30,7 +30,7 @@ export function ConditionErrorTarget({ cond }: { cond: AlertCondition }) {
       {g.regrouped && (
         <>
           <small className="t-warn">{c.regrouped}</small>
-          <Link className="sm" href={paths.errors(g.service)}>{fill(c.regroupedHint, { service: g.service })}</Link>
+          <Link className="sm" href={paths.errors({ name: g.service, namespace: g.namespace, env: undefined })}>{fill(c.regroupedHint, { service: g.service })}</Link>
         </>
       )}
     </span>

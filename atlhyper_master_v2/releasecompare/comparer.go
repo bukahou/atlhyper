@@ -79,25 +79,11 @@ var ErrNoSnapshot = errors.New("这个集群还没有数据")
 func (c *Comparer) ServiceReleases(ctx context.Context, clusterID, namespace, name string, from, to time.Time) (*model.ServiceReleases, error) {
 	out := &model.ServiceReleases{SideMinutes: int(Side / time.Minute), Releases: []model.ServiceRelease{},
 		VerdictMinRequests: VerdictMinRequests, VerdictMinMinutes: int(VerdictMinDuration / time.Minute)}
-	snap, err := c.d.Snapshots.GetSnapshot(ctx, clusterID)
+	snap, workload, items, err := c.rollouts(ctx, clusterID, namespace, name, from, to)
 	if err != nil {
-		return nil, fmt.Errorf("读快照: %w", err)
+		return nil, err
 	}
-	if snap == nil {
-		return nil, ErrNoSnapshot
-	}
-	target := serviceresolve.Of(snap).ResolveService(namespace, name)
-	if target.Workload == "" {
-		return out, nil
-	}
-	out.Workload = aiops.EntityKey(target.K8sNamespace, strings.ToLower(target.Kind), target.Workload) // 工作负载在落点的 K8s 命名空间里
-	resp, err := c.d.Changes.ListChanges(ctx, model.ChangeListQuery{ClusterID: clusterID, From: from, To: to.Add(time.Second),
-		EntityKey: out.Workload, Kinds: []string{changes.KindRollout}, Limit: maxReleases})
-	if err != nil {
-		return nil, fmt.Errorf("读发布: %w", err)
-	}
-	items := changes.MergeRollouts(resp.Items)
-	sort.SliceStable(items, func(i, j int) bool { return items[i].At > items[j].At })
+	out.Workload = workload
 	now := c.d.Now().UTC()
 	for i, it := range items {
 		r := model.ServiceRelease{At: it.At, Change: it}
@@ -106,15 +92,45 @@ func (c *Comparer) ServiceReleases(ctx context.Context, clusterID, namespace, na
 			if err != nil {
 				continue
 			}
-			r.Compare = c.compare(ctx, clusterID, namespace, name, at, now)
-			if r.Compare.Status == model.ReleaseCompareOK {
-				usual, recorded := usualAtRelease(it.Detail, name, tracedNameOf(snap, namespace, name))
-				r.Compare.Verdict = verdictOf(r.Compare.After, usual, recorded)
-			}
+			r.Compare = c.judge(ctx, snap, clusterID, namespace, name, it, at, now)
 		}
 		out.Releases = append(out.Releases, r)
 	}
 	return out, nil
+}
+
+// rollouts 服务背后的工作负载（实体键；认不出时为空串、没有发布）与它在 [from, to] 里的发布，新的在前
+func (c *Comparer) rollouts(ctx context.Context, clusterID, namespace, name string, from, to time.Time) (*cluster.ClusterSnapshot, string, []model.ChangeItem, error) {
+	snap, err := c.d.Snapshots.GetSnapshot(ctx, clusterID)
+	if err != nil {
+		return nil, "", nil, fmt.Errorf("读快照: %w", err)
+	}
+	if snap == nil {
+		return nil, "", nil, ErrNoSnapshot
+	}
+	target := serviceresolve.Of(snap).ResolveService(namespace, name)
+	if target.Workload == "" {
+		return snap, "", nil, nil
+	}
+	workload := aiops.EntityKey(target.K8sNamespace, strings.ToLower(target.Kind), target.Workload) // 工作负载在落点的 K8s 命名空间里
+	resp, err := c.d.Changes.ListChanges(ctx, model.ChangeListQuery{ClusterID: clusterID, From: from, To: to.Add(time.Second),
+		EntityKey: workload, Kinds: []string{changes.KindRollout}, Limit: maxReleases})
+	if err != nil {
+		return nil, "", nil, fmt.Errorf("读发布: %w", err)
+	}
+	items := changes.MergeRollouts(resp.Items)
+	sort.SliceStable(items, func(i, j int) bool { return items[i].At > items[j].At })
+	return snap, workload, items, nil
+}
+
+// judge 一次发布的前后对比，加上变没变坏
+func (c *Comparer) judge(ctx context.Context, snap *cluster.ClusterSnapshot, clusterID, namespace, name string, it model.ChangeItem, at, now time.Time) *model.ReleaseCompare {
+	cmp := c.compare(ctx, clusterID, namespace, name, at, now)
+	if cmp.Status == model.ReleaseCompareOK {
+		usual, recorded := usualAtRelease(it.Detail, name, tracedNameOf(snap, namespace, name))
+		cmp.Verdict = verdictOf(cmp.After, usual, recorded)
+	}
+	return cmp
 }
 
 // compare 发布前 [at-Side, at) 与发布后 [at, at+Side)（不晚于现在）的服务统计；任一边查不到时整次标 failed
@@ -150,6 +166,12 @@ func (c *Comparer) window(ctx context.Context, clusterID, namespace, name string
 	if err != nil {
 		return nil, err
 	}
+	fillWindow(w, services, namespace, name)
+	return w, nil
+}
+
+// fillWindow 把这个服务的统计写进 w；没有它的请求时不动
+func fillWindow(w *model.ReleaseWindow, services []apm.APMService, namespace, name string) {
 	for _, s := range services {
 		if s.Name == name && s.Namespace == namespace && s.SpanCount > 0 {
 			w.Requests = s.SpanCount
@@ -158,7 +180,6 @@ func (c *Comparer) window(ctx context.Context, clusterID, namespace, name string
 			w.P99Ms = round2(s.P99Ms)
 		}
 	}
-	return w, nil
 }
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }

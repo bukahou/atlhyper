@@ -34,6 +34,9 @@ func TestDetectorParams_BaselineSigmaFloor(t *testing.T) {
 			t.Errorf("%s 不应有 σ 下限，实际 %v", metric, got)
 		}
 	}
+	if p.SlowP99Ms <= 0 || p.ErrorLogCount <= 0 || p.ErrorLogSeconds <= 0 || p.OverUsualTimes <= 0 {
+		t.Errorf("两条固定的线要随参数下发：%+v", p)
+	}
 	if p.SigmaFloorPercent <= 0 || p.ErrorRateSigmaFloorPoints <= 0 {
 		t.Errorf("下限要随参数下发：%+v", p)
 	}

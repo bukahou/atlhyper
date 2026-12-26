@@ -27,9 +27,9 @@ func (r *interleaveRepo) Transition(ctx context.Context, row *database.ActionPla
 	return ok, err
 }
 
-// TransitionIfReportCurrent 调查给的方案批准时走这一条（同一事务里核对来源的报告），插入点相同
-func (r *interleaveRepo) TransitionIfReportCurrent(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, role string) (bool, error) {
-	ok, err := r.ActionPlanRepository.TransitionIfReportCurrent(ctx, row, from, step, role)
+// TransitionGuarded 调查给的方案批准时走这一条（同一条写入里核对来源的报告与事件），插入点相同
+func (r *interleaveRepo) TransitionGuarded(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, guard database.ActionPlanGuard) (bool, error) {
+	ok, err := r.ActionPlanRepository.TransitionGuarded(ctx, row, from, step, guard)
 	r.interleave(ok, err, row, from)
 	return ok, err
 }
@@ -90,7 +90,7 @@ func TestPlan_OneApprovalOneDispatch(t *testing.T) {
 					repo.held = rows
 					return
 				}
-				h.svc.tick()
+				tickAndSettle(h.svc)
 				h.svc.wg.Wait()
 			}
 			change := scaleChange(3)
@@ -122,7 +122,7 @@ func TestPlan_OneApprovalOneDispatch(t *testing.T) {
 				h.svc.wg.Wait()
 			}
 			if tc.staleRow {
-				h.svc.tick() // 拿着早先那份列表的一轮
+				tickAndSettle(h.svc) // 拿着早先那份列表的一轮
 				h.svc.wg.Wait()
 			}
 			got := h.get(t, planID)
@@ -180,12 +180,12 @@ func (r *approveFaultRepo) Transition(ctx context.Context, row *database.ActionP
 	return r.ActionPlanRepository.Transition(ctx, row, from, step)
 }
 
-// TransitionIfReportCurrent 调查给的方案批准时走这一条，故障相同
-func (r *approveFaultRepo) TransitionIfReportCurrent(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, role string) (bool, error) {
+// TransitionGuarded 调查给的方案批准时走这一条，故障相同
+func (r *approveFaultRepo) TransitionGuarded(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, guard database.ActionPlanGuard) (bool, error) {
 	if faulted, ok, err := r.fault(row, from); faulted {
 		return ok, err
 	}
-	return r.ActionPlanRepository.TransitionIfReportCurrent(ctx, row, from, step, role)
+	return r.ActionPlanRepository.TransitionGuarded(ctx, row, from, step, guard)
 }
 
 // fault 批准那一步要不要模拟故障（faulted），模拟时的结果是 ok、err
@@ -275,6 +275,14 @@ func (r *adoptReadFaultRepo) Transition(ctx context.Context, row *database.Actio
 	return r.ActionPlanRepository.Transition(ctx, row, from, step)
 }
 
+// Conclude 写成结束状态时走这一条，故障相同
+func (r *adoptReadFaultRepo) Conclude(ctx context.Context, row *database.ActionPlan, from string, step database.ActionPlanStep, rule database.PlanReceiptRule) (bool, error) {
+	if r.writeErr {
+		return false, errors.New("状态写不进")
+	}
+	return r.ActionPlanRepository.Conclude(ctx, row, from, step, rule)
+}
+
 // 观察循环接手「执行中」：没拿到有效状态（重读出错、接手那一步写不进）不下发、不抓，放掉执行权；恢复后只做一次
 func TestPlan_AdoptNeedsFreshState(t *testing.T) {
 	for _, capture := range []bool{false, true} {
@@ -298,13 +306,13 @@ func TestPlan_AdoptNeedsFreshState(t *testing.T) {
 			h.setSnap(takenAt(hpasCollected(deploySnap(2, "512Mi")), h.clock, false))
 			base := h.svc.repo
 			h.svc.repo = &adoptReadFaultRepo{ActionPlanRepository: base, readErr: !capture, writeErr: capture}
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			h.svc.wg.Wait()
 			if h.svc.isRunning(id) || h.issued() != 0 || len(profiles.captured) != 0 {
 				t.Errorf("没拿到有效状态时不下发、不抓、放掉执行权：下发 %d 抓 %d", h.issued(), len(profiles.captured))
 			}
 			h.svc.repo = base
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			h.svc.wg.Wait()
 			got := h.get(t, id)
 			if h.svc.isRunning(id) {
@@ -346,12 +354,16 @@ func TestPlan_AdoptReleasesExecutionRight(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t)
 			p := h.propose(t, tc.change)
-			h.orphanExecuting(t, p.ID, command.StatusTimeout)
+			prev := command.StatusTimeout
+			if tc.want == model.PlanWatching {
+				prev = command.StatusUnknown // 明确没被取走的，现值相符也不进观察
+			}
+			h.orphanExecuting(t, p.ID, prev)
 			h.setSnap(tc.snap(h))
 			if tc.createErr {
 				h.cmds.createErr = errors.New("入队被拒")
 			}
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			h.svc.wg.Wait()
 			if got := h.get(t, p.ID); got.Status != tc.want {
 				t.Errorf("状态：%s", got.Status)

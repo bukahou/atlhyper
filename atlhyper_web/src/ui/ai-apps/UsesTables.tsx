@@ -112,7 +112,7 @@ export function BudgetCard({ budgets }: { budgets: UseQueryResult<RoleBudget[]> 
             <Table
               label={b.title}
               columns={[
-                { key: "role", header: b.colRole, width: "minmax(100px,1fr)" },
+                { key: "role", header: b.colRole, width: "minmax(100px,1fr)", wrap: true },
                 { key: "tokens", header: b.colTokens, width: "minmax(150px,1.6fr)" },
                 { key: "calls", header: b.colCalls, width: "minmax(110px,1fr)" },
               ]}
@@ -152,13 +152,14 @@ export function CallsCard({ calls }: { calls: UseQueryResult<GenAICallList> }) {
             <>
               <Table
                 label={c.title}
+                dense
                 columns={[
                   { key: "at", header: c.colTime, width: "92px" },
-                  { key: "use", header: c.colUse, width: "minmax(150px,1.3fr)" },
+                  { key: "use", header: c.colUse, width: "minmax(130px,1.3fr)" },
                   { key: "rounds", header: c.colRounds, width: "48px", align: "right" },
-                  { key: "tokens", header: c.colTokens, width: "72px", align: "right" },
-                  { key: "dur", header: c.colDuration, width: "minmax(120px,1.1fr)" },
-                  { key: "tag", header: "", width: "minmax(64px,auto)", align: "right" },
+                  { key: "tokens", header: c.colTokens, width: "64px", align: "right" },
+                  { key: "dur", header: c.colDuration, width: "minmax(116px,1.1fr)" },
+                  { key: "tag", header: "", width: "minmax(90px,auto)", align: "right" },
                 ]}
                 rows={list.items.map((it) => ({
                   key: `${it.traceId}/${it.spanId}`,

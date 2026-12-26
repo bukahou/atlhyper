@@ -29,8 +29,8 @@ func (r *recordingPostmortemAI) Analyze(ctx context.Context, req *ai.AnalyzeRequ
 
 type staticPlans []*model.ActionPlan
 
-func (p staticPlans) List(context.Context, string, string) ([]*model.ActionPlan, error) {
-	return p, nil
+func (p staticPlans) ListPlans(context.Context, string, string, int) (*model.PlanListing, error) {
+	return &model.PlanListing{Plans: p}, nil
 }
 
 const (
@@ -61,7 +61,7 @@ func sandboxIncident() *mockIncidentRepo {
 			row(2*time.Minute, aiops.TimelineAnomalyDetected, sandboxOld, "容器异常: 容器 web: CrashLoopBackOff"),
 			row(7*time.Minute, aiops.TimelineStateChange, sandboxOld, "状态变更 → incident (风险 88)"),
 			row(9*time.Minute, aiops.TimelineSeverityRaised, sandboxOld, "严重度升高 → critical (风险 90)"),
-			row(2*time.Hour+53*time.Minute, aiops.TimelinePlanApproved, sandboxDep, `{"planId":"plan-1","change":"set_resources","actor":"bukahou"}`),
+			row(2*time.Hour+53*time.Minute, aiops.TimelinePlanApproved, sandboxDep, `{"planId":"plan-1","change":"set_resources","actor":"alice"}`),
 			row(2*time.Hour+53*time.Minute, aiops.TimelinePlanExecuted, sandboxDep, `{"planId":"plan-1","change":"set_resources"}`),
 			row(3*time.Hour+3*time.Minute, aiops.TimelineRecoveryStarted, sandboxOld, "状态变更 → recovery (风险 0)"),
 			row(3*time.Hour+3*time.Minute, aiops.TimelinePlanSucceeded, sandboxDep, `{"planId":"plan-1","change":"set_resources","code":"criteria_met"}`),
@@ -74,12 +74,12 @@ func sandboxIncident() *mockIncidentRepo {
 
 func sandboxPlans() staticPlans {
 	return staticPlans{{
-		ID: "plan-1", IncidentID: "inc-1", Title: "把内存上限从 16Mi 调到 64Mi", Status: model.PlanSucceeded, ApprovedBy: "bukahou",
+		ID: "plan-1", IncidentID: "inc-1", Title: "把内存上限从 16Mi 调到 64Mi", Status: model.PlanSucceeded, ApprovedBy: "alice",
 		ApprovedAt: "2026-12-04T14:32:50Z", WatchSeconds: 600,
 		Change: model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "shop-dev", Name: "plan-sandbox"},
 			Container: "web", Requests: map[string]string{"memory": "32Mi"}, Limits: map[string]string{"memory": "64Mi"}},
 		Steps: []model.PlanStep{
-			{At: "2026-12-04T14:32:50Z", Status: model.PlanExecuting, Actor: "bukahou"},
+			{At: "2026-12-04T14:32:50Z", Status: model.PlanExecuting, Actor: "alice"},
 			{At: "2026-12-04T14:32:51Z", Status: model.PlanWatching, Actor: "atlhyper"},
 			{At: "2026-12-04T14:42:51Z", Status: model.PlanSucceeded, Actor: "atlhyper", Code: model.PlanCodeCriteriaMet},
 		},
@@ -94,15 +94,19 @@ func TestDraftPostmortem_ContextReadableWithPlans(t *testing.T) {
 	e := NewEnricher(repo, &historyReportRepo{earlier: []*database.AIReport{{ID: 9, Role: "analysis", Findings: earlierFindings}}}, aiSvc)
 	e.SetPlanSource(sandboxPlans())
 	e.SetTimeZone(time.FixedZone("JST", 9*3600))
-	if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil); err != nil {
+	draft, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if draft.ReportID != 9 || draft.EvidenceAt.IsZero() {
+		t.Errorf("稿要带依据：哪一份调查 %d、几点的情况 %s", draft.ReportID, draft.EvidenceAt)
 	}
 	prompt := aiSvc.req.UserPrompt
 	for _, want := range []string{
 		"升级为事件中", "严重度升到 严重", "风险回落，进入恢复观察",
-		"bukahou 批准了方案", "执行完成，开始观察", "观察期满，达标，改动保留",
+		"alice 批准了方案", "开始观察", "观察期满，指标达标，改动保留",
 		"Pod shop-dev/plan-sandbox-b56f49589-4lhhm（角色：根因）",
-		"把内存上限从 16Mi 调到 64Mi", "请求内存改成 32Mi", "上限内存改成 64Mi", "2026-12-04T23:32:50+09:00 bukahou 批准",
+		"把内存上限从 16Mi 调到 64Mi", "请求内存改成 32Mi", "上限内存改成 64Mi", "2026-12-04T23:32:50+09:00 alice 批准",
 		"根因：内存上限 16Mi 不够（把握 88%）", "还不确定：定时占内存的命令像是故意的（启动 20 秒后每 30 秒执行一次）",
 		"Pod shop-dev/plan-sandbox-sts-0", "进行中",
 	} {

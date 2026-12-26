@@ -4,13 +4,13 @@
  * 从 i18n.ts 拆出来单放：i18n.ts 已经很长。挂在 t.aiops.detail 下。
  * 带 {xxx} 的文案是模板，由 components/incident-*.ts 里的纯函数填入。
  */
+import type { MemoryFillingCopy } from "@/i18n/locales/memory-filling";
 import type { components } from "@/types/api.gen";
 import type { IncidentRecurRule, IncidentSignal, IncidentTimelineKind } from "./incident-view";
 
 type Schemas = components["schemas"];
 
 export interface IncidentDetailTranslations {
-  clusterLabel: string;
 
   // 结论
   ongoingFor: string;
@@ -94,10 +94,10 @@ export interface IncidentDetailTranslations {
     conditionSeverity: string;
     /** 自带检测开的事件：同上，写检测的严重度：{severity} */
     detectorSeverity: string;
-    /** 顶上那句结论前的「出事时：」（结论说的是出事时的样子） */
-    then: string;
     /** 现在的状态那一段：{items} */
     now: string;
+    /** 「现在」后面几项之间的分隔 */
+    sep: string;
   };
 
   // 关键证据
@@ -110,6 +110,15 @@ export interface IncidentDetailTranslations {
   jobFailureReasons: Record<string, string>;
   /** 节点不就绪或重启的原因码（not_ready / rebooted） */
   nodeDownReasons: Record<string, string>;
+  /** 集群底层各项（Pod 网络、磁盘、etcd、DNS）的原因码 */
+  platformReasons: Record<string, string>;
+  /** 发布卡住的原因码（新版本停在哪一步） */
+  rolloutReasons: Record<string, string>;
+  /** 「持续变差」的原因码（aiops.Reason*） */
+  usualReasons: Record<string, string>;
+  /** 「持续变差」那几个数写成一句 */
+  worse: WorseCopy;
+  memoryFilling: MemoryFillingCopy;
   /** 有码表的信号里没登记的原因码的通用说法 */
   otherReason: string;
   evidenceAffected: string;
@@ -118,17 +127,6 @@ export interface IncidentDetailTranslations {
   evidenceLegacy: string;
   evidenceNone: string;
 
-  // 下一步
-  nextStepsTitle: string;
-  viewSubject: string;
-  /** 主体的对象已删除时，「查看 …」按钮旁的说明 */
-  subjectGone: string;
-  viewPods: string;
-  viewNodePods: string;
-  relatedEvents: string;
-  containerLogs: string;
-  aiAnalysis: string;
-
   // 成员
   membersTitle: string;
   colName: string;
@@ -136,19 +134,12 @@ export interface IncidentDetailTranslations {
   colRestarts: string;
   colRisk: string;
   leadBadge: string;
-  leadBadgeHint: string;
   memberGone: string;
   /** 成员 Pod 在事件开始之后才建：{time} 创建时刻 */
   memberCreatedAfterStart: string;
   /** 成员状态（后端给的代码）→ 话；没列到的显示原值（K8s 的叫法） */
   memberStatus: Record<string, string>;
   noMembers: string;
-
-  // 时间线
-  timelineTitle: string;
-  timelineSummary: string;
-  timelineExpand: string;
-  timelineCollapse: string;
   timelineKind: Record<IncidentTimelineKind, string>;
   timelineUnknownKind: string;
   /** note 且 reason = unreadable：这一条结构化记录读不出来（后端不给原文） */
@@ -170,18 +161,12 @@ export interface IncidentDetailTranslations {
   timelineInvestigationFailed: { auto: string; manual: string };
   /** followed_by：{stable} 恢复后稳定了多久、{within} 多久之内算同一起；{view} 是看后一起的链接文字 */
   timelineFollowedBy: string;
-  /** recovery_started 且原因是对象已删除时的文案 */
-  timelineRecoverySubjectDeleted: string;
   timelineSeverityRaisedTo: string;
   /** severity_capped：按原因码（old_version_serving / replicas_available）；{risk} 按风险本来该到的档、{ceiling} 封在哪一档、{available} / {desired} 副本数 */
   timelineSeverityCapped: Record<Schemas["SeverityCap"]["reason"], string>;
   timelineSeverity: string;
   timelineRisk: string;
   timelineAnomalyMerged: string;
-  timelineEmpty: string;
-
-  // 底部
-  historyTitle: string;
 }
 
 /**
@@ -254,4 +239,24 @@ export interface IncidentGroupingTranslations {
   viewRoot: string;
   /** 复盘卡片：这一起只在源头那一起自动起草复盘 */
   postmortemAtRoot: string;
+}
+
+/** 「比平时差」的几个数怎么写成一句（lib/incident/worse-than-usual.ts 填） */
+export interface WorseCopy {
+  /** 现在多少，按单位 */
+  now: { ms: string; percent: string; per_minute: string; per_5m: string };
+  sentence: string;
+  /** 主控刚重启、还没重新读到数 */
+  notYet: string;
+  /** 前几天这个时候：高了的几种取最高的，请求少了的取低的 */
+  high: string;
+  low: string;
+  earlier: string;
+  /** 平时说的是人认下的水平 */
+  accepted: string;
+  sep: string;
+  /** 主要是哪个接口：{name} {share} {now} {usual} */
+  operation: string;
+  /** 同上，以前没见过这个接口：{name} {share} {now} */
+  operationNew: string;
 }

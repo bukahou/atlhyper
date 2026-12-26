@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ func row(trace, service, agent, entry string, at time.Time, rounds int, in, cach
 }
 
 func TestBuildUses(t *testing.T) {
-	failed := row("t3", "haro", "", "POST /ask", t0.Add(3*time.Hour), 1, 100, 0, 10, 400)
+	failed := row("t3", "chatbot", "", "POST /ask", t0.Add(3*time.Hour), 1, 100, 0, 10, 400)
 	failed.Failed, failed.ErrorTypes = true, []string{"429"}
 	list := &apm.GenAICallList{Calls: []apm.GenAICallRow{
 		row("t1", "atlhyper-controller", apm.GenAIAgentInvestigate, "invoke_agent atlhyper.investigate", t0.Add(time.Hour), 3, 5000, 4000, 300, 18000),
@@ -50,9 +51,9 @@ func TestBuildUses(t *testing.T) {
 	if inv.RoundsAvg != 2.5 || inv.TokensPerCall != 4250 || inv.P95Ms != 18000 || inv.Last.TraceID != "t2" {
 		t.Errorf("调查这一行：%+v", inv)
 	}
-	haro := u.Items[1]
-	if haro.Use.Key != "POST /ask" || haro.Use.Entry != "POST /ask" || haro.ErrorPct != 100 || haro.Reasons[0].Code != model.GenAIReasonRateLimited {
-		t.Errorf("没有 agent 名时用最外层那一段当用途；状态码 429 归为限流：%+v", haro)
+	chatbot := u.Items[1]
+	if chatbot.Use.Key != "POST /ask" || chatbot.Use.Entry != "POST /ask" || chatbot.ErrorPct != 100 || chatbot.Reasons[0].Code != model.GenAIReasonRateLimited {
+		t.Errorf("没有 agent 名时用最外层那一段当用途；状态码 429 归为限流：%+v", chatbot)
 	}
 	if len(u.ErrorReasons) != 1 || u.ErrorReasons[0].Count != 1 {
 		t.Errorf("出错原因：%+v", u.ErrorReasons)
@@ -66,8 +67,8 @@ func TestBuildUses(t *testing.T) {
 	if len(u.Services) != 2 || u.Services[0].Name != "atlhyper-controller" || u.Services[0].Calls != 2 {
 		t.Errorf("服务下拉：%+v", u.Services)
 	}
-	only := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Service: "haro"}, time.UTC)
-	if only.Summary.Calls != 1 || len(only.Services) != 2 || only.Insight.Headline.Params["service"] != "haro" {
+	only := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Service: "chatbot"}, time.UTC)
+	if only.Summary.Calls != 1 || len(only.Services) != 2 || only.Insight.Headline.Params["service"] != "chatbot" {
 		t.Errorf("按服务筛：%+v %+v", only.Summary, only.Services)
 	}
 	if none := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Model: "no-such-model"}, time.UTC); none.Summary.Calls != 0 || none.Insight.Headline.Code != "aiapps.none" {
@@ -200,9 +201,22 @@ func TestBuildContent(t *testing.T) {
 }
 
 type fakeSource struct {
+	mu  sync.Mutex
 	got []command.QueryTracesParams
 	ttl []time.Duration
 	out map[string]any
+	// cost 每条查询要多久
+	cost time.Duration
+}
+
+// asked 查过的这一种（汇总要的几样一起发，先后不定）
+func (f *fakeSource) asked(sub string) (out []command.QueryTracesParams) {
+	for _, p := range f.got {
+		if p.SubAction == sub {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func (f *fakeSource) Run(_ context.Context, _, action string, q command.QueryParams, ttl time.Duration) (json.RawMessage, error) {
@@ -210,7 +224,10 @@ func (f *fakeSource) Run(_ context.Context, _, action string, q command.QueryPar
 	if action != command.ActionQueryTraces || p.Validate() != nil {
 		return nil, errors.New("bad query")
 	}
+	f.mu.Lock()
 	f.got, f.ttl = append(f.got, p), append(f.ttl, ttl)
+	f.mu.Unlock()
+	time.Sleep(f.cost)
 	return json.Marshal(f.out[p.SubAction])
 }
 
@@ -222,7 +239,7 @@ func TestService(t *testing.T) {
 	}}
 	s := NewGenAIService(src)
 	ctx := context.Background()
-	if _, err := s.Uses(ctx, "c1", t0, t0.Add(time.Hour), model.GenAIUsesFilter{}, nil); err != nil || len(src.got) != 2 || src.got[1].StartTime != "2026-11-25T00:00:00Z" {
+	if _, err := s.Uses(ctx, "c1", t0, t0.Add(time.Hour), model.GenAIUsesFilter{}, nil); err != nil || len(src.got) != 2 || src.asked(command.TraceGenAIUses)[0].StartTime != "2026-11-25T00:00:00Z" {
 		t.Fatalf("汇总查两样，7 天从 6 天前零点起：%v %+v", err, src.got)
 	}
 	list, err := s.Calls(ctx, "c1", t0, t0.Add(time.Hour), model.GenAICallsFilter{Service: "svc", Use: "POST /b"}, 0)
@@ -234,6 +251,18 @@ func TestService(t *testing.T) {
 	}
 	if _, err := s.Content(ctx, "c1", "tr", "atlhyper-controller"); err == nil && src.ttl[len(src.ttl)-1] != 0 {
 		t.Error("内容不缓存")
+	}
+}
+
+// 汇总要的两样一起查：等的是慢的那一条，不是两条加起来
+func TestUses_Parallel(t *testing.T) {
+	src := &fakeSource{cost: 60 * time.Millisecond, out: map[string]any{command.TraceGenAICalls: apm.GenAICallList{}, command.TraceGenAIUses: []apm.GenAIDailyUsage{}}}
+	start := time.Now()
+	if _, err := NewGenAIService(src).Uses(context.Background(), "c1", t0, t0.Add(time.Hour), model.GenAIUsesFilter{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(start); took > 110*time.Millisecond {
+		t.Errorf("每条 60 毫秒，两条用了 %v", took)
 	}
 }
 
@@ -253,7 +282,7 @@ func TestUses_DailyByViewerTimeZone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	daily := src.got[1]
+	daily := src.asked(command.TraceGenAIUses)[0]
 	if daily.StartTime != "2026-11-24T15:00:00Z" || daily.TZ != "Asia/Tokyo" {
 		t.Errorf("7 天从东京 11-25 零点起、按东京切天：%+v", daily)
 	}
@@ -316,12 +345,12 @@ func TestBuildUses_Instrumented(t *testing.T) {
 	if none.Instrumented || none.Reason != model.GenAINoSpans || none.Insight.Headline.Code != "aiapps.not_instrumented" {
 		t.Errorf("没接入：%v %q %s", none.Instrumented, none.Reason, none.Insight.Headline.Code)
 	}
-	daily := []apm.GenAIDailyUsage{{Day: t0.AddDate(0, 0, -2), Service: "haro", Namespace: "ns", EntrySpan: "POST /ask", Calls: 1, Tokens: 10}}
+	daily := []apm.GenAIDailyUsage{{Day: t0.AddDate(0, 0, -2), Service: "chatbot", Namespace: "ns", EntrySpan: "POST /ask", Calls: 1, Tokens: 10}}
 	quiet := BuildUses(&apm.GenAICallList{}, daily, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{}, time.UTC)
 	if !quiet.Instrumented || quiet.Reason != "" || quiet.Insight.Headline.Code != "aiapps.none" {
 		t.Errorf("接入了、这段时间没调用：%v %q %s", quiet.Instrumented, quiet.Reason, quiet.Insight.Headline.Code)
 	}
-	list := &apm.GenAICallList{Calls: []apm.GenAICallRow{row("t1", "haro", "", "POST /ask", t0.Add(time.Hour), 1, 10, 0, 1, 10)}}
+	list := &apm.GenAICallList{Calls: []apm.GenAICallRow{row("t1", "chatbot", "", "POST /ask", t0.Add(time.Hour), 1, 10, 0, 1, 10)}}
 	if busy := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{}, time.UTC); !busy.Instrumented || busy.Reason != "" {
 		t.Errorf("这段时间有调用：%v %q", busy.Instrumented, busy.Reason)
 	}

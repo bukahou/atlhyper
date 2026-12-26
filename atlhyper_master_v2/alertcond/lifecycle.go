@@ -87,7 +87,7 @@ type exitRule struct {
 // 看探测连续失败（高于线）的：每一次都打得开满 ProbeRecoverSeconds（成功一次连续失败就清零，只看过没过线时
 // 时好时坏会被当成反复恢复）；其余回到线内满 clearHold
 func recoveryOf(metric, op string) (time.Duration, bool) {
-	if metric == "probe.consecutive_failures" && op != model.ConditionOpBelow {
+	if metric == MetricProbeFailures && op != model.ConditionOpBelow {
 		return time.Duration(model.ProbeRecoverSeconds) * time.Second, true
 	}
 	return clearHold, false
@@ -339,7 +339,7 @@ func (st *condState) emit(kind aiops.TransitionKind, now time.Time, c *model.Ale
 	}
 	out := emit{transition: t}
 	switch kind {
-	case aiops.TransitionCreated, aiops.TransitionEscalated, aiops.TransitionRecurred, aiops.TransitionConditionMatched, aiops.TransitionExpectedOverdue:
+	case aiops.TransitionCreated, aiops.TransitionEscalated, aiops.TransitionRecurred, aiops.TransitionConditionMatched, aiops.TransitionExpectedOverdue, aiops.TransitionStillDown:
 		out.transition.Members, out.risk = membersOf(v, risk, c, detail)
 	}
 	return out

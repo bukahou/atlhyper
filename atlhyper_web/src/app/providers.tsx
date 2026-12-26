@@ -4,10 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
+import { useFullTextOnHover } from "@/ui/hooks/useFullTextOnHover";
 import { useSessionExpiry } from "@/hooks/useSessionExpiry";
 import { paths } from "@/ui/paths";
 import { I18nProvider, useI18n } from "@/i18n/context";
+import { HTML_LANG } from "@/i18n/language-preference";
+import { ROOT_TEXTS } from "@/i18n/locales/root-texts";
 import { useSessionBootstrap } from "@/hooks/useSessionBootstrap";
+import { useUnreadableRecovery } from "@/hooks/useUnreadableRecovery";
 import { createQueryClient } from "@/queries/client";
 import { UiThemeProvider, useUiTheme } from "@/ui/theme";
 
@@ -17,13 +21,13 @@ function SessionBootstrap() {
   return null;
 }
 
-/** <html lang> 跟着界面语言走（根布局里不写死） */
-function HtmlLang() {
+/** <html lang> 与网页描述跟着界面语言走（根布局里不知道是哪种） */
+function DocumentLanguage() {
   const { language } = useI18n();
   useEffect(() => {
-    document.documentElement.lang = language === "ja" ? "ja" : "zh-CN";
+    document.documentElement.lang = HTML_LANG[language];
   }, [language]);
-  return null;
+  return <meta name="description" content={ROOT_TEXTS[language].description} />;
 }
 
 /** 登录过期：后端不再认这个身份时提示一次，并给去登录的按钮（登录后回到当前页） */
@@ -43,6 +47,12 @@ function SessionExpiryNotice() {
   return null;
 }
 
+/** 收到的内容和这一版网页对不上时的恢复 */
+function UnreadableRecovery() {
+  useUnreadableRecovery();
+  return null;
+}
+
 function ThemedToaster() {
   const { theme } = useUiTheme();
   return <Toaster theme={theme} position="bottom-center" toastOptions={{ className: "ui-toast" }} />;
@@ -50,14 +60,16 @@ function ThemedToaster() {
 
 export function NextProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(createQueryClient);
+  useFullTextOnHover();
   return (
     <QueryClientProvider client={queryClient}>
       <SessionBootstrap />
       <UiThemeProvider>
         <I18nProvider>
-          <HtmlLang />
+          <DocumentLanguage />
           <ThemedToaster />
           <SessionExpiryNotice />
+          <UnreadableRecovery />
           {children}
         </I18nProvider>
       </UiThemeProvider>

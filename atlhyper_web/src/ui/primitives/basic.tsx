@@ -26,11 +26,11 @@ export function Tag({ tone = "", line, strong, children }: { tone?: Tone; line?:
 }
 
 /**
- * 链接：站内地址用 Next 的 Link（客户端路由）；外部网址用普通 <a>。
+ * 链接：站内地址用 Next 的 Link（客户端路由）；外部网址用普通 <a>。prefetch=false：不点就不请求（地址是模型写的时用）
  */
-export function UiLink({ href, className, children, title, onClick }: { href: string; className?: string; children: ReactNode; title?: string; onClick?: () => void }) {
+export function UiLink({ href, className, children, title, onClick, prefetch }: { href: string; className?: string; children: ReactNode; title?: string; onClick?: () => void; prefetch?: false }) {
   if (isInternalPath(href)) {
-    return <Link href={href} className={className} title={title} onClick={onClick}>{children}</Link>;
+    return <Link href={href} className={className} title={title} onClick={onClick} prefetch={prefetch}>{children}</Link>;
   }
   return <a href={href} className={className} title={title} onClick={onClick}>{children}</a>;
 }
@@ -47,9 +47,11 @@ interface BtnProps {
   disabled?: boolean;
   type?: "button" | "submit";
   title?: string;
+  /** 点了展开一块内容的按钮：现在是不是展开的 */
+  expanded?: boolean;
 }
 
-export function Btn({ children, variant = "", small, icon, href, onClick, disabled, type = "button", title }: BtnProps) {
+export function Btn({ children, variant = "", small, icon, href, onClick, disabled, type = "button", title, expanded }: BtnProps) {
   const cls = `btn${variant ? ` ${variant}` : ""}${small ? " sm" : ""}`;
   const inner = (
     <>
@@ -59,7 +61,7 @@ export function Btn({ children, variant = "", small, icon, href, onClick, disabl
   );
   if (href) return <UiLink href={href} className={cls} title={title} onClick={onClick}>{inner}</UiLink>;
   return (
-    <button type={type} className={cls} onClick={onClick} disabled={disabled} title={title}>
+    <button type={type} className={cls} onClick={onClick} disabled={disabled} title={title} aria-expanded={expanded}>
       {inner}
     </button>
   );
@@ -133,11 +135,11 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
 }
 
 /** 分段选择（时间范围、弹窗里的几选一） */
-export function Seg<T extends string>({ options, value, onChange, label }: { options: { value: T; label: ReactNode }[]; value: T; onChange: (v: T) => void; label: string }) {
+export function Seg<T extends string>({ options, value, onChange, label, disabled }: { options: { value: T; label: ReactNode }[]; value: T; onChange: (v: T) => void; label: string; disabled?: boolean }) {
   return (
     <span className="seg" role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
+        <button key={o.value} type="button" aria-pressed={o.value === value} disabled={disabled} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}

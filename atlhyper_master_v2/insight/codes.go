@@ -34,15 +34,19 @@ const (
 	CodeInfraMemoryTight = "infra.memory_tight" // {total, node}
 	CodeInfraDisk        = "infra.disk"         // {total, node}
 	CodeInfraOK          = "infra.ok"           // {total}
+	CodeInfraAttention   = "infra.attention"    // {total}：节点都在线、没有吃紧的，但底层或硬件有要留意的（后面几句说是哪些）
 	// 基础设施：补充句
-	CodeInfraNodeMemory     = "infra.node_memory"      // {pct}：吃紧的那个节点内存用到多少
-	CodeInfraNodeDisk       = "infra.node_disk"        // {pct}：吃紧的那个节点主磁盘用到多少
-	CodeInfraPodRestarting  = "infra.pod_restarting"   // {pod, restarts}：那个节点上近期重启过的 Pod 里累计最多的（上一次重启的时刻不知道）
-	CodeInfraPodRestartedAt = "infra.pod_restarted_at" // {pod, at, restarts}：同上，at 为上一次重启（容器上一次结束）的时刻
-	CodeInfraUsage          = "infra.usage"            // {cpuPct, memoryPct}：集群平均
-	CodeInfraHardware       = "infra.hardware"         // {node, part}：硬件要注意的第一处
-	CodeInfraHardwareMore   = "infra.hardware_more"    // {count}：另外还有几个节点硬件要注意
-	CodeInfraNodesNoData    = "infra.nodes_no_reading" // {count}：几个节点没有读数
+	CodeInfraNodeMemory        = "infra.node_memory"         // {pct}：吃紧的那个节点内存用到多少
+	CodeInfraNodeDisk          = "infra.node_disk"           // {pct}：吃紧的那个节点主磁盘用到多少
+	CodeInfraPodRestarting     = "infra.pod_restarting"      // {pod, restarts}：那个节点上近期重启过的 Pod 里累计最多的（上一次重启的时刻不知道）
+	CodeInfraPodRestartedAt    = "infra.pod_restarted_at"    // {pod, at, restarts}：同上，at 为上一次重启（容器上一次结束）的时刻
+	CodeInfraUsage             = "infra.usage"               // {cpuPct, memoryPct}：集群平均
+	CodeInfraHardware          = "infra.hardware"            // {node, part}：硬件要注意的第一处
+	CodeInfraHardwareTemp      = "infra.hardware_temp"       // {node, part, celsius}：同上，是温度
+	CodeInfraHardwareTempAbove = "infra.hardware_temp_above" // {node, part, celsius, above}：同上，比别的节点高几度
+	CodeInfraPlatform          = "infra.platform"            // {count, platformRow}：集群底层有几项不对劲，最重的是哪一项（PlatformRow* 或 drops）
+	CodeInfraHardwareMore      = "infra.hardware_more"       // {count}：另外还有几个节点硬件要注意
+	CodeInfraNodesNoData       = "infra.nodes_no_reading"    // {count}：几个节点没有读数
 
 	// 节点详情
 	CodeNodeMemoryTight     = "node.memory_tight"     // {pct}：内存用到多少
@@ -55,6 +59,8 @@ const (
 	CodeNodePodRestartedAt  = "node.pod_restarted_at" // {pod, at, restarts}：同上，at 为上一次重启（容器上一次结束）的时刻
 	CodeNodeOthersOK        = "node.others_ok"        // {count, span}：其余在 span 秒内没重启过的 Pod 个数（不含已结束的）
 	CodeNodeOthersRestarted = "node.others_restarted" // {count, span}：除点名的那个外在 span 秒内也重启过的 Pod 个数（不含已结束的）
+	CodeNodeNICDropped      = "node.nic_dropped"      // {nic, count, lastAt}：网卡最近断过，现在连着（点名最近断的那块）
+	CodeNodeNICDown         = "node.nic_down"         // {nic, lastAt}：网卡断开后还没连回来
 	CodeNodeHardware        = "node.hardware"         // {part}
 	CodeNodeHardwareOK      = "node.hardware_ok"      // {}
 
@@ -101,6 +107,14 @@ const (
 	CodeServiceOK       = "service.ok"       // {p95Ms}
 	CodeServiceUnknown  = "service.unknown"  // {p95Ms}
 	CodeServiceUntraced = "service.untraced" // 没有链路数据
+	// CodeServiceOpenIncident {p95Ms, errorPct}：源头落在它身上的事件还没好，眼下的风险分却不高
+	CodeServiceOpenIncident = "service.open_incident"
+	// 最近一次发布之后（与发布卡片同一个判断）：还坏着的做标题，已经回来的、没查到的补在后面
+	CodeServiceReleaseSlower      = "service.release_slower"       // {at, minutes, metric, beforeMs, afterMs}：metric 是 P95 / P99，minutes 是前后各比几分钟
+	CodeServiceReleaseSlowerUsual = "service.release_slower_usual" // {at, afterMs, usualMs}：发布前没有请求可比，拿平时的上沿说（P99）
+	CodeServiceReleaseErrors      = "service.release_errors"       // {at, afterPct, usualPct}
+	CodeServiceReleaseRecovered   = "service.release_recovered"    // {at}：那次发布后变坏过，现在回到平时的范围了
+	CodeServiceReleaseUnread      = "service.release_unread"       // {}：最近一次发布之后有没有变坏，这次没查到
 	// CodeServiceNoRequests 有链路数据，但这段时间没有请求
 	CodeServiceNoRequests = "service.no_requests"
 	// CodeServiceEnvRequired {count}：几个环境里都有数据、没说看哪个，不合在一起算
@@ -119,9 +133,10 @@ const (
 	// 依赖图
 	CodeMapTrouble      = "map.trouble"       // {count, first}
 	CodeMapOK           = "map.ok"            // {calls}：图上画的线（含入口到服务、服务到数据库）都正常，calls 是线的条数
-	CodeMapCallsFailing = "map.calls_failing" // {count, source, target}：服务自己都正常，但有调用的线是 warn / crit（与线的色调同一个判断），先看最重的那条
+	CodeMapCallsFailing = "map.calls_failing" // {count, source, target}：没有服务自己出问题，但有调用的线是 warn / crit（与线的色调同一个判断），先看最重的那条
 	// CodeMapEntriesOverTarget {count, first}：服务自己都正常，但有入口按 SLO 目标判成 warn / crit（与入口方块的颜色同一个判断），先看最重的那个
 	CodeMapEntriesOverTarget = "map.entries_over_target"
+	CodeMapAffected          = "map.affected"  // {count, first}：没有服务自己出问题、调用也都正常，但有几个受波及（风险是依赖传过来的）
 	CodeMapBusiest           = "map.busiest"   // {source, target, rps}
 	CodeMapNone              = "map.none"      // {}：最近 15 分钟没有拓扑数据
 	CodeMapRoot              = "map.root"      // {name}：有进行中的事件，源头是 name，从入口到它的调用已标出
@@ -152,44 +167,35 @@ const (
 	CodeIncidentsClearing       = "incidents.clearing"   // {count}：进行中的里有几起风险已回落、正在确认
 	CodeIncidentsMember         = "incidents.member"     // {subject, root}：进行中的这一起挂在哪一起源头下（列表里在源头那一行下面）
 	// 总览简报：标题
-	CodeBriefIncidentRoot   = "brief.incident_root"   // {subject, root}：源头与主体不同
-	CodeBriefIncidentSignal = "brief.incident_signal" // {subject, signal}：signal 是事件主证据的信号代码
-	CodeBriefIncidentPlain  = "brief.incident_plain"  // {subject}
-	// CodeBriefIncidentGroup {root, impacted}：说的这一起是拓扑源头，归到它下面的受影响事件有几起（曾经归到过的都算，与列表的 linkedCount 同一份）
-	CodeBriefIncidentGroup = "brief.incident_group"
-	// CodeBriefIncidentCoGroup {subject, others}：说的这一起是同组代表，组里另外几起（同时出问题，不是受它影响）
-	CodeBriefIncidentCoGroup = "brief.incident_cogroup"
-	CodeBriefCalm            = "brief.calm"           // {entities}：AIOps 看着的实体数
-	CodeBriefCalmPlain       = "brief.calm_plain"     // {}
-	CodeBriefCalmAnomalies   = "brief.calm_anomalies" // {count}：没有事件，但有几个实体有异常信号（还没到开事件）
-	CodeBriefCalmIngress     = "brief.calm_ingress"   // {count, total}：没有事件，但判得出的入口里有几个没达标（与 SLO 页同一份汇总）
-	// 总览简报：正文
-	CodeBriefIncidentMembers       = "brief.incident_members"       // {affected, total}
-	CodeBriefIncidentRestarts      = "brief.incident_restarts"      // {pods, count, span}：上一次重启在近 span 秒（RecentTerminationWindow）内的成员 Pod 几个、它们累计重启几次
-	CodeBriefIncidentMore          = "brief.incident_more"          // {count}：另外还有几起在进行
-	CodeBriefIncidentClearing      = "brief.incident_clearing"      // {remainingSeconds}：风险已回落，再保持多少秒没回升就进入恢复观察
-	CodeBriefIncidentInvestigation = "brief.incident_investigation" // {statement}：调查定的根因（大模型写的话，只给有 ai.analyze 的人）
-	// CodeBriefIncidentInvestigationEarlier {statement, at}：调查定的根因，但这份结论早于这一轮的起点（at 为结论的时刻），这一轮还没有结论
-	CodeBriefIncidentInvestigationEarlier = "brief.incident_investigation_earlier"
-	CodeBriefIncidentsUnknown             = "brief.incidents_unknown"     // {}：读不到事件汇总，不知道有没有事件
-	CodeBriefIngressStatus                = "brief.ingress_status"        // {healthy, total, span}：按目标窗口（span，各入口不同时为 mixed）判得出的入口里几个达标
-	CodeBriefRecentIncidents              = "brief.recent_incidents"      // {count}：最近 7 天几起（都已恢复）
-	CodeBriefRecentIncidentsLost          = "brief.recent_incidents_lost" // {count, lost}：最近 7 天几起，其中几起因失联关闭（不知道有没有恢复）
-	// CodeBriefRecentIncidentsRecovering {count, recovering}：最近 7 天几起，风险都已回落，其中几起还在恢复观察
-	CodeBriefRecentIncidentsRecovering = "brief.recent_incidents_recovering"
-	CodeBriefQuietWeek                 = "brief.quiet_week"    // {}
-	CodeBriefTightestNode              = "brief.tightest_node" // {node, pct}：内存用得最多的节点
-	// 总览四个数下面那句
-	CodeKPISteady = "kpi.steady" // {}
-	CodeKPIUp     = "kpi.up"     // {pct}：最近 5 分钟比 1 小时平均高多少
-	CodeKPIDown   = "kpi.down"   // {pct}
-	// CodeKPIZeroNow {minutes}：最近 minutes 分钟降到 0（1 小时平均不是 0；不说「低 100%」）
-	CodeKPIZeroNow  = "kpi.zero_now"
-	CodeKPIPulledBy = "kpi.pulled_by" // {service}：P95 被哪个入口拉高
-	CodeKPIRiskTop  = "kpi.risk_top"  // {name}：风险最高的实体
-	CodeKPINoData   = "kpi.no_data"   // {}
-	CodeKPIRiskUp   = "kpi.risk_up"   // {points}：风险分最近 5 分钟比 1 小时平均高几分
-	CodeKPIRiskDown = "kpi.risk_down" // {points}
+	CodeBriefIncidentPlain = "brief.incident_plain" // {subject}
+	CodeBriefCalm          = "brief.calm"           // {}：读得到数据、没有进行中的事件
+	// CodeBriefScope {services, hosts, nodes}：都和平时一样；ScopeExcept 另带 {count}：有几处不太一样；ScopeWatched 不说一不一样（还在学、读不到风险）；ScopeK8s {nodes}：没装遥测
+	CodeBriefScope        = "brief.scope"
+	CodeBriefScopeExcept  = "brief.scope_except"
+	CodeBriefScopeWatched = "brief.scope_watched"
+	CodeBriefScopeK8s     = "brief.scope_k8s"
+	// 读不到时的几种，都不说没有出事：Lost {at} 集群失联；Blind {at} 监控数据断了、BlindNever 一直没有来；DataUnknown 快照读不到；各自的 …Then 是下面那一句
+	CodeBriefLost             = "brief.lost"
+	CodeBriefLostThen         = "brief.lost_then"
+	CodeBriefBlind            = "brief.blind"
+	CodeBriefBlindNever       = "brief.blind_never"
+	CodeBriefBlindThen        = "brief.blind_then"
+	CodeBriefDataUnknown      = "brief.data_unknown"
+	CodeBriefUnknownThen      = "brief.unknown_then"
+	CodeBriefIncidentRestarts = "brief.incident_restarts" // {pods, count, span}：上一次重启在近 span 秒（RecentTerminationWindow）内的成员 Pod 几个、它们累计重启几次
+	CodeBriefIncidentClearing = "brief.incident_clearing" // {remainingSeconds}：风险已回落，再保持多少秒没回升就进入恢复观察
+	// Earlier {statement, at}：调查定的根因，但这份结论早于这一轮的起点（at 为结论的时刻），这一轮还没有结论
+	CodeBriefIncidentsUnknown = "brief.incidents_unknown" // {}：读不到事件汇总，不知道有没有事件
+	// 四个数旁边那半句：和最近 1 小时比（入口没有学出来的平时）
+	CodeKPISame      = "kpi.same"       // {}：和这一小时差不多
+	CodeKPIHourRPS   = "kpi.hour_rps"   // {low, high}：最近 1 小时多在多少到多少（每秒请求数）
+	CodeKPIHourMs    = "kpi.hour_ms"    // {lowMs, highMs}
+	CodeKPIPulledBy  = "kpi.pulled_by"  // {service, lowMs, highMs}：P95 被哪个入口拉高
+	CodeKPIFailedOf  = "kpi.failed_of"  // {minutes, count}：最近几分钟一共几个请求
+	CodeKPINodeOK    = "kpi.node_ok"    // {node}
+	CodeKPINodeTight = "kpi.node_tight" // {node}：节点表也标成吃紧的
+	CodeKPITooShort  = "kpi.too_short"  // {}：这一小时的点太少，没法比
+	CodeKPINoData    = "kpi.no_data"    // {}
 	// 建议的问题（点了等于在提问框里问这句）
 	CodeAskHowToFix        = "ask.how_to_fix"
 	CodeAskWhoElseAffected = "ask.who_else_affected"
@@ -239,34 +245,25 @@ const (
 	CodeEvidenceCallResponseLost = "evidence.call_response_lost"
 	CodeEvidenceCallBasisCallee  = "evidence.call_basis_callee"
 	// 为什么说是它 / 为什么排除它
-	CodeWhyRootKilled   = "why.root_killed"        // {count}：最早出问题的一环（按时间先后，不是根因结论）被终止 / 退避了几次
-	CodeWhyRootFirst    = "why.root_first"         // {}：集群里最早出问题的一环（按时间先后，不是根因结论；链上的成员中，外部探测不算）
-	CodeWhyPropagated   = "why.propagated"         // {delaySeconds}：比源头晚多久
-	CodeWhyNodeRuledOut = "why.node_ruled_out"     // {ok}：节点没有压力、其它 Pod 都正常
-	CodeWhyNoSignal     = "why.no_signal"          // {}：没有它自己的异常信号
-	CodeWhyDependency   = "why.dependency"         // {via}：事件里的服务调用的下游，不是事件成员，曲线只供对照
-	CodeWhyBeforeRoot   = "why.before_root"        // {leadSeconds}：比源头还早开始出问题
-	CodeWhyExternalOK   = "why.external_reachable" // {count}：这段时间从外面探测一直打得开，排除外部
-	CodeWhyExternalNone = "why.external_no_data"   // {}：没有这个域名的探测结果
-	// CodeWhyExternalFirst 外部一环 {leadSeconds}：外部探测比集群里最早出问题的一环（源头）早这么久先发现；外部是从外面看到的症状，不是链上的一环
-	CodeWhyExternalFirst = "why.external_first"
+	CodeWhyRootKilled   = "why.root_killed"    // {count}：最早出问题的一环（按时间先后，不是根因结论）被终止 / 退避了几次
+	CodeWhyRootFirst    = "why.root_first"     // {}：集群里最早出问题的一环（按时间先后，不是根因结论；链上的成员中，外部探测不算）
+	CodeWhyPropagated   = "why.propagated"     // {delaySeconds}：比源头晚多久
+	CodeWhyNodeRuledOut = "why.node_ruled_out" // {ok}：节点没有压力、其它 Pod 都正常
+	CodeWhyNoSignal     = "why.no_signal"      // {}：没有它自己的异常信号
+	CodeWhyDependency   = "why.dependency"     // {via}：事件里的服务调用的下游，不是事件成员，曲线只供对照
+	CodeWhyBeforeRoot   = "why.before_root"    // {leadSeconds}：比源头还早开始出问题
+	// CodeWhyNodeNICDropped 节点的网卡这段时间断过：不能按「没有压力、Pod 都正常」排除 {}
+	CodeWhyNodeNICDropped = "why.node_nic_dropped"
 	// 证据补全：各环新增的节（标题、条目、kv 名称）
 	CodeEvidenceQueryFailed     = "evidence.query_failed"     // {}：这一节的数没取到（查询出错）
 	CodeEvidenceNoData          = "evidence.no_data"          // {}：这段时间没有数据
 	CodeEvidenceAt              = "evidence.at"               // {at}
-	CodeEvidenceProbeAttempts   = "evidence.probe_attempts"   // 外部：最近几次探测
-	CodeEvidenceProbeWindow     = "evidence.probe_window"     // {count, failed}：故障链这段时间探测几次、几次没打开
-	CodeEvidenceProbeOK         = "evidence.probe_ok"         // {status}
-	CodeEvidenceProbeBadStatus  = "evidence.probe_bad_status" // {status}：收到了回应，但不算打得开
-	CodeEvidenceProbeError      = "evidence.probe_error"      // {errorType}：dns / connect / tls / timeout / other
-	CodeEvidenceProbeDNS        = "evidence.probe_dns"        // 外部：域名解析
 	CodeEvidenceDNSOK           = "evidence.dns_ok"           // {dnsMs}
 	CodeEvidenceDNSFailed       = "evidence.dns_failed"       // {count, total}
 	CodeEvidenceCert            = "evidence.cert"             // 外部：证书
 	CodeEvidenceCertDays        = "evidence.cert_days"        // {days, notAfterAt}
 	CodeEvidenceCertRenewing    = "evidence.cert_renewing"    // {}
 	CodeEvidenceCertNone        = "evidence.cert_none"        // {}
-	CodeEvidenceProbePhases     = "evidence.probe_phases"     // 外部：最近一次的耗时分段
 	CodeEvidenceStatusSplit     = "evidence.status_split"     // {span}：入口的响应状态分布
 	CodeEvidenceErrorOperations = "evidence.error_operations" // {fromAt, toAt}：入口：出错的请求是哪个接口（服务这一层、这段时间）
 	CodeEvidenceErrorOperation  = "evidence.error_operation"  // {operation, sharePct, errorPct}：只给比例
@@ -299,6 +296,11 @@ const (
 	CodeEvidenceMemorySuggest       = "evidence.memory_suggest"     // {container, toBytes}
 	CodeEvidenceMemoryNoEstimate    = "evidence.memory_no_estimate" // {}
 	CodeEvidenceMemoryNoSeries      = "evidence.memory_no_series"   // {}
+	CodeEvidenceNIC                 = "evidence.nic"                // {node}：节点的网卡这段时间断过没有
+	CodeEvidenceNICDropped          = "evidence.nic_dropped"        // {nic, count, lastAt}
+	CodeEvidenceNICDown             = "evidence.nic_down"           // {nic, count, lastAt}：断开后还没连回来
+	CodeEvidenceNICOK               = "evidence.nic_ok"             // {}
+	CodeEvidenceNICUnknown          = "evidence.nic_unknown"        // {}：没有数据，或数据盖不住这一段
 	CodeEvidenceHardware            = "evidence.hardware"           // 节点：硬件检查（条目用 node.hardware / node.hardware_ok）
 	CodeKVPhaseDNS                  = "kv.phase_dns"
 	CodeKVPhaseConnect              = "kv.phase_connect"
@@ -377,18 +379,6 @@ const (
 	CodeCapacityUnderRequested = "capacity.under_requested" // {count}：几个工作负载申请不够或顶着上限
 )
 
-// 错误页（S4）
-const (
-	CodeErrorsNone   = "errors.none"   // {}：这段时间没有出错
-	CodeErrorsSome   = "errors.some"   // {kinds, occurrences}：几种、共几次
-	CodeErrorsFresh  = "errors.fresh"  // {n}：几种是新出现的
-	CodeErrorsBack   = "errors.back"   // {n, quietHours}：几种是停了一阵又出现的
-	CodeErrorsRising = "errors.rising" // {n, factor, days}：几种比过去几天同一时段多了几倍以上
-	CodeErrorsCalm   = "errors.calm"   // {}：都是老问题，次数和平时差不多
-	CodeErrorsTop    = "errors.top"    // {service, pct}：出现最多的服务占多少
-	CodeErrorsClient = "errors.client" // {kinds, occurrences}：其中几种是调用方的问题（4xx、被退回），不算服务出错
-)
-
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
 const (
 	IssueImagePull = "image_pull"
@@ -435,14 +425,30 @@ const (
 	CodeAIAppsTruncated       = "aiapps.truncated"        // {calls}
 )
 
+// 事件页第一屏：影响与到现在知道的（故障链的 brief）
+const (
+	CodeIncidentImpactRequests   = "incident.impact_requests"     // {count, pct}：出问题期间失败了几个请求、占多少
+	CodeIncidentImpactRequestsAt = "incident.impact_requests_at"  // {name, count, pct}：同上，是哪一个服务或入口
+	CodeIncidentImpactLatency    = "incident.impact_latency"      // {toMs, fromMs}：P95 最高多少、之前多少
+	CodeIncidentImpactProbe      = "incident.impact_probe"        // {host, count}：从外面打开失败了几次
+	CodeIncidentKnownErrorRate   = "incident.known_error_rate"    // {fromPct, toPct, at}：错误率从多少升到多少、几点开始
+	CodeIncidentKnownErrorRateAt = "incident.known_error_rate_at" // {toPct, at}：不知道之前多少
+	CodeIncidentKnownLatency     = "incident.known_latency"       // {fromMs, toMs, at}
+	CodeIncidentKnownLatencyAt   = "incident.known_latency_at"    // {toMs, at}
+	CodeIncidentKnownDeploy      = "incident.known_deploy"        // {name, to, at}：开始前不久发布过哪一版
+	CodeIncidentKnownDeployPlain = "incident.known_deploy_plain"  // {name, at}：同上，不是换镜像或镜像没有标签
+)
+
 // AllCodes 全部句子代码（核对规格用）
 func AllCodes() []string {
 	return []string{
-		CodeInfraOffline, CodeInfraMemoryTight, CodeInfraDisk, CodeInfraOK,
+		CodeIncidentImpactRequests, CodeIncidentImpactRequestsAt, CodeIncidentImpactLatency, CodeIncidentImpactProbe,
+		CodeIncidentKnownErrorRate, CodeIncidentKnownErrorRateAt, CodeIncidentKnownLatency, CodeIncidentKnownLatencyAt, CodeIncidentKnownDeploy, CodeIncidentKnownDeployPlain,
+		CodeInfraOffline, CodeInfraMemoryTight, CodeInfraDisk, CodeInfraOK, CodeInfraAttention,
 		CodeInfraNodeMemory, CodeInfraNodeDisk, CodeInfraPodRestarting, CodeInfraPodRestartedAt, CodeInfraUsage,
-		CodeInfraHardware, CodeInfraHardwareMore, CodeInfraNodesNoData,
+		CodeInfraHardware, CodeInfraHardwareTemp, CodeInfraHardwareTempAbove, CodeInfraPlatform, CodeInfraHardwareMore, CodeInfraNodesNoData,
 		CodeNodeMemoryTight, CodeNodePressureFrom, CodeNodeDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage,
-		CodeNodePodRestarting, CodeNodePodRestartedAt, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeHardware, CodeNodeHardwareOK,
+		CodeNodePodRestarting, CodeNodePodRestartedAt, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeNICDropped, CodeNodeNICDown, CodeNodeHardware, CodeNodeHardwareOK,
 		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodOOMEarlier, CodeResourcePodCrashLoop,
 		CodeResourcePodPending, CodeResourcePodNotReady, CodeResourcePodRestarted, CodeResourceWorkloadStopped,
 		CodeResourceWorkloadUpdating, CodeResourceWorkloadDown, CodeResourceWorkloadDegraded, CodeResourceJobFailed,
@@ -450,51 +456,52 @@ func AllCodes() []string {
 		CodeResourceJobSlow, CodeResourceJobNearIncident, CodeResourceCronJobOK, CodeResourceCronJobLastFailed, CodeResourceCronJobSuspended, CodeResourceStatus, CodeResourceMemoryLimit,
 		CodeResourceLastExit, CodeResourceBadPod,
 		CodeServicesUnhealthy, CodeServicesOthersOK, CodeServicesOK, CodeServicesBusiest, CodeServicesSlowest,
-		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceNoRequests, CodeServiceEnvRequired, CodeServiceTimeIn, CodeServiceTimeInMinor, CodeServicePodsNotReady, CodeServiceSlowestOp,
+		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceOpenIncident, CodeServiceReleaseSlower, CodeServiceReleaseSlowerUsual, CodeServiceReleaseErrors, CodeServiceReleaseRecovered, CodeServiceReleaseUnread, CodeServiceNoRequests, CodeServiceEnvRequired, CodeServiceTimeIn, CodeServiceTimeInMinor, CodeServicePodsNotReady, CodeServiceSlowestOp,
 		CodeServiceVsUsual, CodeServiceCPUTight, CodeServiceMemoryTight, CodeServiceUsageOK, CodeServiceCPUOK, CodeServiceMemoryOK,
-		CodeMapTrouble, CodeMapOK, CodeMapCallsFailing, CodeMapEntriesOverTarget, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
+		CodeMapTrouble, CodeMapOK, CodeMapCallsFailing, CodeMapEntriesOverTarget, CodeMapAffected, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
-		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsCalmLost, CodeIncidentsCalmRecovering, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring, CodeIncidentsClearing, CodeIncidentsMember,
-		CodeBriefIncidentRoot, CodeBriefIncidentSignal, CodeBriefIncidentPlain, CodeBriefIncidentGroup, CodeBriefIncidentCoGroup, CodeBriefCalm, CodeBriefCalmPlain, CodeBriefCalmAnomalies, CodeBriefCalmIngress,
-		CodeBriefIncidentMembers, CodeBriefIncidentRestarts, CodeBriefIncidentMore, CodeBriefIncidentClearing, CodeBriefIngressStatus,
-		CodeBriefIncidentInvestigation, CodeBriefIncidentInvestigationEarlier, CodeBriefIncidentsUnknown,
-		CodeBriefRecentIncidents, CodeBriefRecentIncidentsLost, CodeBriefRecentIncidentsRecovering, CodeBriefQuietWeek, CodeBriefTightestNode,
-		CodeKPISteady, CodeKPIUp, CodeKPIDown, CodeKPIZeroNow, CodeKPIPulledBy, CodeKPIRiskTop, CodeKPINoData, CodeKPIRiskUp, CodeKPIRiskDown,
+		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsCalmLost, CodeIncidentsCalmNewUsual, CodeIncidentsCalmRecovering, CodeIncidentsQuietWeek, CodeIncidentsQuietSince, CodeIncidentsMTTR, CodeIncidentsRecurring, CodeIncidentsClearing, CodeIncidentsMember,
+		CodeBriefIncidentPlain, CodeBriefCalm, CodeBriefCalmLearning, CodeBriefIncidentsUnknown, CodeBriefDataUnknown, CodeBriefUnknownThen,
+		CodeBriefScope, CodeBriefScopeExcept, CodeBriefScopeWatched, CodeBriefScopeK8s,
+		CodeBriefLost, CodeBriefLostThen, CodeBriefBlind, CodeBriefBlindNever, CodeBriefBlindThen,
+		CodeBriefIncidentRestarts, CodeBriefIncidentClearing, CodeWatchAnomaly, CodeWatchSLOBelow, CodeWatchSLOBudget,
+		CodeKPISame, CodeKPIHourRPS, CodeKPIHourMs, CodeKPIPulledBy, CodeKPIFailedOf, CodeKPINodeOK, CodeKPINodeTight, CodeKPITooShort, CodeKPINoData,
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
 		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
 		CodeEvidencePodDeletion, CodeEvidencePodTerminating, CodeEvidencePodBeingDeleted, CodeEvidencePodImage, CodeEvidencePodImageDrift,
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVLastTerminationEarlier, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
-		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
-		CodeWhyInvestigationRoot, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency,
-		CodeWhyBeforeRoot, CodeWhyExternalOK, CodeWhyExternalNone, CodeWhyExternalFirst,
+		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNodeNICDropped, CodeWhyNoSignal,
+		CodeWhyInvestigationRoot, CodeWhyInvestigationDirect, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency,
+		CodeWhyBeforeRoot, CodeWhyExternalOK, CodeWhyExternalNone, CodeWhyExternalUnverified, CodeWhyExternalFirst,
 		CodeEvidenceQueryFailed, CodeEvidenceNoData, CodeEvidenceAt,
-		CodeEvidenceProbeAttempts, CodeEvidenceProbeWindow, CodeEvidenceProbeOK, CodeEvidenceProbeBadStatus, CodeEvidenceProbeError,
+		CodeEvidenceProbeAttempts, CodeEvidenceProbeWindow, CodeEvidenceProbeWindowUnverified, CodeEvidenceProbeOK, CodeEvidenceProbeBadStatus, CodeEvidenceProbeUnverified, CodeEvidenceProbeError,
 		CodeEvidenceProbeDNS, CodeEvidenceDNSOK, CodeEvidenceDNSFailed, CodeEvidenceCert, CodeEvidenceCertDays, CodeEvidenceCertRenewing,
-		CodeEvidenceCertNone, CodeEvidenceProbePhases, CodeEvidenceStatusSplit, CodeEvidenceErrorOperations, CodeEvidenceErrorOperation,
+		CodeEvidenceCertNone, CodeEvidenceCertPlainHTTP, CodeEvidenceProbePhases, CodeEvidenceStatusSplit, CodeEvidenceErrorOperations, CodeEvidenceErrorOperation,
 		CodeEvidenceNoErrors, CodeEvidenceIngressErrorsNotInService, CodeEvidenceRuntimePeak, CodeEvidenceProfileLatest, CodeEvidenceProfile, CodeEvidenceProfileNone,
 		CodeEvidenceProfileForIncident, CodeEvidenceProfileStack, CodePlanReasonSlowCPULow, CodePlanReasonSlowCPULowNoUsual,
 		CodeEvidenceSlowCalls, CodeEvidenceDBCall, CodeEvidenceOpCall, CodeEvidenceLogsAtOnset, CodeEvidenceLogLine, CodeEvidenceLogAt,
 		CodeEvidencePodMemory, CodeEvidenceMemoryAtKill, CodeEvidenceMemoryUsage, CodeEvidenceMemorySuggest, CodeEvidenceMemoryNoEstimate,
 		CodeEvidenceMemoryNoSeries, CodeEvidenceHardware,
+		CodeEvidenceNIC, CodeEvidenceNICDropped, CodeEvidenceNICDown, CodeEvidenceNICOK, CodeEvidenceNICUnknown,
 		CodeKVPhaseDNS, CodeKVPhaseConnect, CodeKVPhaseTLS, CodeKVPhaseTTFB, CodeKVPhaseTotal, CodeKVStatus,
 		CodeKVGoroutines, CodeKVHeap, CodeKVPoolUsed, CodeKVPoolMax, CodeKVPoolPending, CodeKVGCPauseP99,
 		// 证据里剖析那一条的结论与剖析页同一套代码
 		model.ProfileNoteBlockedOnDB, model.ProfileNoteBlockedMost, model.ProfileNoteTopOwn, model.ProfileNoteTopLib,
 		CodeEvidenceDependencyNow, CodeKVCalleeErrorRate, CodeKVCalleeP95,
 		CodeEvidenceCalleeNoRecord, CodeEvidenceCallNotReached, CodeEvidenceCallResponseLost, CodeEvidenceCallBasisCallee,
-		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap, CodeChangesOwnerUnrecorded,
+		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap, CodeChangesRecordingStarted, CodeChangesOwnerUnrecorded,
 		CodeChangesRelatedEntryDeclared, CodeChangesRelatedEntryDeclaredNote, CodeChangesRelatedEntryGateway,
 		CodeChangesRelatedEntryGatewayWorkload, CodeChangesRelatedEntryRoute,
 		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLONotCollected, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
-		CodeSLOExhaust, CodeSLOCertExpiring, CodeSLOBudgetExhausted,
+		CodeSLOExhaust, CodeSLOCertExpiring, CodeSLOBudgetExhausted, CodeSLOTooEarly, CodeSLOPartialData, CodeSLODomainTooEarly,
 		CodeSLODomainNone, CodeSLODomainNotCollected, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
 		CodeSLODomainBudgetLeft, CodeSLODomainBudgetExhausted, CodeSLODomainExhaust, CodeSLODomainLowTraffic, CodeSLODomainErrorsFrom,
 		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
 		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
 		CodeCapacityFirstDisk, CodeCapacityFullDisk,
-		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsTop, CodeErrorsClient,
+		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsFreshClient, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsOld, CodeErrorsTop, CodeErrorsClient,
 		CodeRuntimePoolSaturated, CodeRuntimeSaturatedSince, CodeRuntimePoolBusy, CodeRuntimeOK, CodeRuntimeGoroutines,
 		CodeRuntimePoolsOK, CodeRuntimePoolsNone,
 		CodeAIAppsNone, CodeAIAppsNotInstrumented, CodeAIAppsTotal, CodeAIAppsErrors, CodeAIAppsOK, CodeAIAppsTruncated,

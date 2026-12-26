@@ -48,12 +48,12 @@ AtlHyper は Kubernetes 向けの SRE プラットフォームです。1 つま�
 
 - **マルチクラスター** — クラスターを登録し、Agent ごとにトークンを発行します。
 - **クラスター操作** — Pod とワークロードの再起動、スケール、イメージの更新、ノードの cordon / uncordon。送る前に、関係する事実と注意点をダイアログに表示します。
-- **通知** — メール（SMTP）と Slack（Webhook）。ルーティングルール、サイレンス、抑制、グループ化、繰り返し通知、再送、送信記録に対応します。組み込みの検知は 1 つずつ止められます。
+- **通知** — メール（SMTP）と Slack（Webhook）。ルーティングルール、サイレンス、抑制、グループ化、繰り返し通知、再送、送信履歴に対応します。組み込みの検知は 1 つずつ止められます。
 - **権限とログイン** — 4 段階の権限レベル。ローカルアカウントと OpenID Connect プロバイダーでのログイン。サービスアカウントのトークンは MCP エンドポイントで使います。
 - **監査ログ** — 誰がいつ何をし、結果がどうだったか。
 - **MCP サーバー** — 外部の AI クライアントが AtlHyper の読み取り専用ツールを使えるようにする、任意のエンドポイントです。
 - **GitHub** — GitHub App を接続すると、AI がコードとコミットを読めるようになり、リリースに含まれたコミットも表示されます。
-- **多言語** — Web 画面は中国語と日本語に対応しています。
+- **多言語** — Web 画面は中国語・日本語・英語に対応しています。
 
 ---
 
@@ -63,22 +63,22 @@ AI の機能はすべてモデルを必要とします。管理者が **設定 �
 
 | 用途 | 使われる場所 |
 |------|--------------|
-| background | インシデントの短い要約 |
-| chat | 質問ページ |
-| analysis | インシデントの調査と振り返りの下書き |
+| インシデント要約（`background`） | インシデントの短い要約 |
+| 調査（質問）（`chat`） | 質問ページ |
+| 詳細分析（`analysis`） | インシデントの調査と振り返りの下書き |
 
-用途ごとに、プロバイダー、1 日と 1 か月のトークン数・呼び出し回数の上限、予備のプロバイダーを設定できます。
+用途ごとに、プロバイダー、1 日と 1 か月のトークン数・呼び出し回数の上限、上限を使い切ったときに切り替えるモデルを設定できます。
 
 AtlHyper にどこまで任せるかは、次の 4 段階のいずれかで決まります。
 
 | 段階 | 何が起きるか | 既定 |
 |------|--------------|------|
 | 0 見るだけ | 自動では調査しません。調査は人が手動で始めます | |
-| 1 調査 | 選んだ重大度以上のインシデントを自動で調査します。プランは作りません | はい（`analysis` にモデルを割り当てた後） |
+| 1 調査 | 選んだ重大度以上のインシデントを自動で調査します。プランは作りません | はい（「詳細分析」にモデルを割り当てた後） |
 | 2 承認後に実行 | 調査が挙げた変更をプランにし、人の承認を待ちます | オフ。管理者がオンにします |
 | 3 自分で実行 | 許可リストに合うプランは承認を待たずに実行します。それ以外は段階 2 と同じく承認を待ちます | オフ。管理者がオンにします |
 
-段階 3 の許可リストに入れられるのは、再起動、スケール、ひとつ前のイメージへの戻し、プロファイルの取得だけで、それぞれ対象の種類と名前空間を限定します。イメージの更新とリソースの変更は常に人の承認が必要です。
+段階 3 の許可リストに入れられるのは、再起動、スケール、ひとつ前のイメージへの戻し、プロファイルの取得だけで、それぞれ対象の種類と名前空間を限定します。イメージの更新とリソースの変更は常に人の承認が必要です。`kube-*` の名前空間と AtlHyper 自身の名前空間での変更、レプリカ数を 0 にする変更、調査したインシデントと（AtlHyper 自身の記録で）関係のない対象の変更は、許可リストに入れても承認が必要です。
 
 ---
 
@@ -136,7 +136,7 @@ AtlHyper にどこまで任せるかは、次の 4 段階のいずれかで決�
 ## スクリーンショット
 
 ### 概要
-上部のブリーフ、リクエスト数・エラー率・P95 レイテンシ・リスクスコア、注意が必要なサービス・入口・ノード・ログ・インシデント・変更。
+上部のブリーフ、リクエスト数・エラー率・P95 レイテンシ・リスクスコア、注意が必要なサービス・外部向けの入口・ノード・ログ・インシデント・変更。
 
 ![概要](../img/01-overview.png)
 
@@ -239,12 +239,158 @@ Agent は Collector の ClickHouse exporter が書く標準のテーブルを読
 
 ## デプロイ
 
-### 前提条件
+### Kubernetes へのインストール（Helm）
+
+コマンド 1 つで、Master、Web UI、Agent、ClickHouse、OpenTelemetry Collector、node_exporter を 1 つの Namespace にインストールし、クラスターを登録して Agent を接続します。
+
+必要なもの：Helm 3.14 以降、Kubernetes 1.23 以降、デフォルトの StorageClass（または `persistence.storageClass`）、ClusterRole を作成できる権限。metrics-server を推奨します（ノードと Pod の CPU・メモリ使用量の取得元です）。OpenTelemetry Operator と cert-manager は不要です。
+
+```bash
+git clone https://github.com/bukahou/atlhyper.git && cd atlhyper
+
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper --create-namespace \
+  --set clusterId=my-cluster
+```
+
+`clusterId` は AtlHyper でのこのクラスターの名前です。イメージは GitHub Container Registry（ghcr.io）から取得し、チャートに書かれた正式バージョン（`Chart.yaml` の `appVersion`）を使います。別のビルドを使う場合は、`image.tag` に [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web)、[agent](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-agent) イメージの公開済みタグを指定します。3 つのタグが異なる場合は `controller.imageTag`、`web.imageTag`、`agent.imageTag` を個別に指定します。
+
+Web UI を開き、`admin` と生成されたパスワードでサインインします。
+
+```bash
+kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
+kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhost:3000 を開く
+```
+
+デフォルトでは Web UI と API にはクラスター内からしかアクセスできません。Ingress、NodePort、LoadBalancer は作成しません（node_exporter はノードのポートを 1 つ使います。下の**セキュリティ**を参照）。Web UI を公開するには `ingress.*` または `gateway.*`（Gateway API）を使い、HTTPS で提供してください。ブラウザーがサインインを保持するのは HTTPS か localhost のときだけです。アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。
+
+**よく使う設定**（すべての説明は `deploy/helm/atlhyper/values.yaml` にあります）
+
+| 設定 | デフォルト | 説明 |
+|------|------------|------|
+| `telemetry.enabled` | `true` | `false` にすると Master、Web UI、Agent だけをインストールします。リソース、インシデント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO はありません |
+| `agent.rbac.readOnly` | `false` | `true` にすると Agent は読み取りだけになります。再起動、スケール、イメージ更新、リソース変更、Pod 削除、cordon は拒否されます |
+| `secrets.existingSecret` | - | キーを生成せず、自分の Secret を使います |
+| `clickhouse.enabled`、`clickhouse.externalEndpoint`、`clickhouse.externalPassword` | `true`、-、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース）。パスワードは必須です |
+| `nodeExporter.enabled`、`nodeExporter.existingService` | `true`、- | すでに node_exporter があるクラスターでは無効にし（どちらもノードの 9100 番ポートを使います）、その Service を指定します |
+| `collector.scrape.ciliumEnvoy` | `false` | SLO 用の入口メトリクス。現在は Cilium の Gateway API だけに対応しています |
+| `collector.scrape.ciliumDrops` | `false` | 各ノードで破棄されたパケットの数と理由。Cilium の Hubble から取得します（`drop` メトリクスを有効にしておく必要があります）。参考情報として表示するだけで、通知はしません |
+| `controller.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（OpenID Connect でのサインインなど） |
+
+**サイズ。** 全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 50m と 32 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。デフォルト値は 4 ノードのクラスターで計測したもので、実際の使用量は合計で約 0.3 コア、1.5 GiB でした。毎秒数千スパンの場合は `clickhouse.resources` と `collector.resources` を増やしてください。
+
+クラスターの規模ごとの Agent と Master のメモリ：
+
+| クラスターの Pod 数 | `agent.resources.limits.memory` | `controller.resources.limits.memory` | 計測結果 |
+|---------------------|---------------------------------|--------------------------------------|----------|
+| 3,000 まで | `512Mi`（デフォルト） | `512Mi`（デフォルト） | 3,000 Pod のとき、Agent は 384 MiB、Master は 512 MiB で動作しました |
+| 6,000 | `1Gi` | `1Gi` | 上限なしでの Agent の最大は 944 MB。Master は 512 MiB で動作しましたが、余裕はほとんどありません |
+| 10,000 | `2Gi` | `1Gi` | 1 GiB では Agent が強制終了されました。上限なしでの最大は Agent が 1,574 MB、Master が 795 MB |
+
+テレメトリーなしの模擬クラスターで、規模ごとに 1〜2 分計測した値です。テレメトリーを使うと Agent の使用量は増えますが、どれだけ増えるかは計測していないため、余裕を持たせてください。`GOMEMLIMIT` は上限の 90% に設定され、上限を変えると一緒に変わります。
+
+**セキュリティ。** Agent は表示するすべてのオブジェクトを Secret も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。NetworkPolicy により、Master に接続できるのは Web UI と Agent だけ、ClickHouse に接続できるのはこの Namespace だけです。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。node_exporter は各ノードの内部アドレスの 9100 番ポートで、認証なしで待ち受けます。このアドレスにクラスター外から到達できる場合は、ファイアウォールでこのポートを塞ぐか、`nodeExporter.enabled=false` にしてください。
+
+**バックアップ**（アップグレードの前に毎回）
+
+```bash
+kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
+kubectl -n atlhyper exec deployment/atlhyper-controller -- tar czf - -C /app/data/backups <name> > atlhyper-<name>.tar.gz
+kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
+```
+
+Master は動いたままで構いません。バックアップにはユーザー、設定、インシデント、監査ログが入り、ClickHouse のテレメトリーは入りません。書き込み先は Master 自身のボリュームです。ボリュームを失うとバックアップも失われるため、2 行目で手元のマシンにコピーします。`/tmp` には書かないでください。Pod が入れ替わると空になります。キーはバックアップに含まれず、キーがないと保存済みの認証情報を復号できません。3 行目はキーをそのまま読める形で保存するので、ファイルは安全に保管してください。古いバックアップは自動では削除されず、`<name>` は毎回新しい名前にします。
+
+**アップグレード**
+
+```bash
+git pull
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values
+```
+
+`git pull` のあとは、チャートが新しいバージョンを使います。自分で `image.tag` を指定した場合はその値が残るため、`--set image.tag=<new-tag>` を付けるか、`--set image.tag=` でチャートのバージョンに戻してください。
+
+キーとボリュームは変わりません。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名（ボリュームと Secret の名前に使われます）、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse ボリュームのサイズと StorageClass。
+
+**設定 → クラスター**で Agent のトークンを再発行したら、Secret に書き込んで Agent を再起動します。`helm rollback` は Secret もそのリビジョンに戻します。トークン変更より前に戻した場合は、新しいトークンをもう一度書き込んでください。
+
+```bash
+kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
+kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+```
+
+**バックアップからの復元**
+
+```bash
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=0    # 先に Master を止める
+kubectl -n atlhyper wait --for=delete pod -l app.kubernetes.io/instance=atlhyper,app.kubernetes.io/component=controller --timeout=2m
+IMAGE=$(kubectl -n atlhyper get deployment/atlhyper-controller -o jsonpath='{.spec.template.spec.containers[0].image}')
+kubectl -n atlhyper apply -f - <<EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: atlhyper-restore
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: { runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001 }
+  containers:
+    - name: restore
+      image: $IMAGE
+      args: [restore, /app/data/backups/<name>]
+      volumeMounts:
+        - { name: data, mountPath: /app/data }
+  volumes:
+    - name: data
+      persistentVolumeClaim: { claimName: atlhyper-controller-data }
+EOF
+kubectl -n atlhyper wait --for=jsonpath='{.status.phase}'=Succeeded pod/atlhyper-restore --timeout=5m
+kubectl -n atlhyper logs atlhyper-restore    # 成否はここに出る
+kubectl -n atlhyper delete pod atlhyper-restore
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=1    # 古いバージョンに戻すときは、代わりに helm rollback を実行
+```
+
+元のデータベースは `/app/data/before-restore-<時刻>` に移されます。問題がないと確認できたら削除して構いません。新しいバージョンがスキーマを更新したデータベースでは、古いバージョンは起動しません。その場合は `helm rollback` だけでは足りず、先にアップグレード前のバックアップを復元します。バックアップ時点で終わっていなかった変更プランは、時間が経ちすぎている場合は自動では続行せず、人が確認するよう印を付けます。自動同期の Argo CD アプリケーションで管理している場合は、復元の間は同期を止めてください。止めないと Master が再び起動します。クラスターの外にしかないバックアップは、Master を止める前にボリュームに戻しておきます。
+
+```bash
+kubectl -n atlhyper exec -i deployment/atlhyper-controller -- sh -c 'mkdir -p /app/data/backups && tar xzf - -C /app/data/backups' < atlhyper-<name>.tar.gz
+```
+
+**Argo CD などチャートをレンダリングするだけのツール**は既存の Secret を読めないため、`secrets.existingSecret` が必須です。Secret を一度だけ作成します。
+
+```bash
+kubectl -n atlhyper create secret generic atlhyper-keys \
+  --from-literal=MASTER_ADMIN_PASSWORD="$(openssl rand -hex 12)" \
+  --from-literal=MASTER_JWT_SECRET="$(openssl rand -hex 32)" \
+  --from-literal=MASTER_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)" \
+  --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
+```
+
+チャートは自分で用意した Secret の中身を見られないため、変更しても Pod は古い値のままです。変更したら再起動してください。
+
+```bash
+kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
+```
+
+**アンインストール**
+
+```bash
+helm uninstall atlhyper --namespace atlhyper
+```
+
+データベース、テレメトリーデータ、キーは残ります。同じ名前で再インストールすると続きから使えます。これらも削除するには：
+
+```bash
+kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
+```
+
+### ソースから実行する場合の前提条件
 
 - Go 1.26（`go.mod` を参照）
-- Node.js 20
+- Node.js 24
 - Agent を動かす Kubernetes クラスター
-- 任意：ClickHouse に書き込む OpenTelemetry Collector。ない場合、Agent は Kubernetes のみのモードで動きます（リソース、イベント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO は空になります）。
+- 任意：ClickHouse に書き込む OpenTelemetry Collector。ない場合、Agent は Kubernetes のみのモードで動きます（リソース、イベント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO のページにはテレメトリー未導入と表示されます）。
 
 ### クイックスタート（開発）
 
@@ -283,6 +429,15 @@ export AGENT_KUBECONFIG=$HOME/.kube/config  # クラスター内で動かす場�
 go run ./cmd/atlhyper_agent_v2
 ```
 
+### Web のテスト
+
+```bash
+cd atlhyper_web
+npm test                                       # 単体テスト
+npm run test:e2e:browser                       # 初回のみ：ヘッドレスブラウザを取得
+npm run test:e2e                               # ビルドしてから、偽のバックエンドで全ページを開いて確認
+```
+
 ### コンテナイメージ
 
 Dockerfile は `deploy/docker/` にあります。リポジトリのルートでビルドします。
@@ -294,6 +449,8 @@ docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 ```
 
 Master のデータベースは 1 つの SQLite ファイルなので、同時に動かせるレプリカは 1 つだけです。Master イメージではデータベースの既定は `/app/data/master.db` です。`/app/data` に永続ボリュームをマウントしてください。マウントしないとコンテナを入れ替えたときにデータが残りません（起動ログに出ます）。
+
+Master はユーザー 10001（グループ 10001）で動作し、このボリュームに書き込める必要があります。以前のイメージは root で動作していたため、そのとき書き込まれたボリュームは root の所有です。Kubernetes では Pod の `securityContext` に `fsGroup: 10001` を設定します。`fsGroup` を無視するストレージ（hostPath など）と Docker のバインドマウントでは、Master を止めてから、データのあるマシンで `chown -R 10001:10001 <ディレクトリ>` を実行します。データベースに書き込めない場合 Master は起動せず、どのファイルか、所有者は誰か、どうすればよいかをエラーに出します。Helm チャートは `fsGroup` を自分で設定します。
 
 ### 設定リファレンス
 
@@ -319,11 +476,13 @@ Master のデータベースは 1 つの SQLite ファイルなので、同時�
 | `MASTER_SESSION_ACCESS_TTL`、`MASTER_SESSION_IDLE_TIMEOUT`、`MASTER_SESSION_MAX_LIFETIME` | いいえ | 設定を参照 | Web セッションの有効期間。画面は `HttpOnly` Cookie のリフレッシュトークンでアクセストークンをバックグラウンドで更新します。ログアウトやアカウントの停止で、そのセッションはすぐに終わります |
 | `MASTER_OIDC_ISSUER` | いいえ | - | OpenID Connect プロバイダーでのログインを有効にします。設定すると `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_REDIRECT_URL`（`https://<web-host>/api/v2/auth/oidc/callback`）、`MASTER_OIDC_COOKIE_SECRET`（32 バイト以上）が必須になります。`MASTER_OIDC_DISPLAY_NAME` でログインボタンの文言を設定します |
 | `MASTER_AGENT_AUTH_MODE` | いいえ | `enforce` | Agent トークンの検証：`off` / `warn` / `enforce`。それ以外の値では起動に失敗します |
+| `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | いいえ | - | 初回起動時にクラスターを 1 つ登録します。先にサインインしてトークンを発行しなくても Agent が接続できます（Helm チャートが使用）。両方を指定するか、どちらも指定しません。トークンは `atlk_` の後に英数字、`-`、`_` が 43 文字以上続く形式です。クラスターが一度登録された後は無視されます |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | いいえ | 設定を参照 | スナップショット 1 件の最大サイズ |
 | `MASTER_MCP_PORT` | いいえ | `0` | MCP エンドポイント（`/mcp`、Streamable HTTP、読み取り専用ツール）のポート。`0` で無効。リクエストにはサービスアカウントのトークン（**設定 → メンバーと権限**）か、`MASTER_MCP_OAUTH_*` を設定した場合は OAuth のアクセストークンを付けます |
 | `MASTER_MCP_OAUTH_ISSUER`、`MASTER_MCP_OAUTH_JWKS_URL`、`MASTER_MCP_OAUTH_RESOURCE` | いいえ | - | OAuth 認可サーバーが発行する JWT アクセストークン（RFC 9068、`RS256`、scope `read`）を受け付け、MCP クライアントがログインして接続できるようにします。3 つとも設定するか、どれも設定しないかのどちらかです。resource はクライアントが接続する正確な URL（例 `https://mcp.example.com/mcp`）。保護リソースのメタデータ（RFC 9728）は `/.well-known/oauth-protected-resource` 以下で提供します。トークンの発行者と主体は、`MASTER_OIDC_ISSUER` での Web ログインで作られたアカウントと一致する必要があり、ツールはそのメンバーの現在のレベルに従います |
 | `MASTER_MCP_RATE_LIMIT_PER_MINUTE`、`MASTER_MCP_MAX_RESULT_CHARS` | いいえ | 設定を参照 | MCP エンドポイントの制限 |
 | `MASTER_AI_SEED_PROVIDER`、`MASTER_AI_SEED_NAME`、`MASTER_AI_SEED_MODEL`、`MASTER_AI_SEED_API_KEY`、`MASTER_AI_SEED_BASE_URL` | いいえ | - | 初回起動時、プロバイダーがまだなければ 1 つ作成します（`gemini` / `openai` / `anthropic` / `ollama`）。用途の割り当ては **設定 → AI** で行います |
+| `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | いいえ | `3` | 自動の詳細調査を同時に実行する上限。超えた分は順番待ちになります。人が始めた調査は待たず、件数にも含めません |
 | `MASTER_AI_BEDROCK_REGION` | いいえ | 設定を参照 | Bedrock プロバイダーが使う AWS リージョン |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | いいえ | - | AI の GitHub ツールが読めるプライベートリポジトリ（`owner/repo`、カンマ区切り）。空なら公開リポジトリのみ。認証情報を置いているリポジトリは入れないでください |
 | `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | いいえ | - | GitHub 接続に使う GitHub App。コールバックは `<Web のアドレス>/auth/github/callback` |
@@ -350,7 +509,7 @@ Master のデータベースは 1 つの SQLite ファイルなので、同時�
 
 | 変数 | 必須 | デフォルト | 説明 |
 |------|------|------------|------|
-| `API_URL` | いいえ | `http://localhost:8080` | Master の Web/API のアドレス。実行時に読み込み、`/api/v2` と `/api/github` 以下のリクエストを転送します |
+| `API_URL` | はい | `npm run dev` のときのみ：`http://localhost:8080` | Master の Web/API のアドレス（`http://` または `https://`）。実行時に読み込み、本番ビルドは未設定だと起動しません。`/api/v2` と `/api/github` 以下のリクエストを転送します |
 
 ### 暗号化の鍵をなくしたとき
 
@@ -407,6 +566,7 @@ atlhyper/
 ├── common/                 # 共通パッケージ（logger、crypto、gzip など）
 ├── cmd/                    # エントリーポイント
 ├── deploy/docker/          # Dockerfile
+├── deploy/helm/            # Helm チャートとそのテスト
 ├── tools/                  # 開発用ツール
 └── docs/                   # スクリーンショットと翻訳
 ```

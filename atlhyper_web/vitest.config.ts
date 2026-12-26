@@ -1,8 +1,8 @@
 import { defineConfig } from "vitest/config";
 import path from "node:path";
 
-// 只跑纯函数测试（时间换算、URL 编解码、跨信号链接构造）。
-// 组件测试暂不引入 —— 按项目规范，组件只在有复杂交互逻辑时才测。
+// 在 Node 里跑，没有浏览器环境：测纯函数，少数把组件画成 HTML 字符串来看（react-dom/server）。
+// 要点、要量的在真的浏览器里测（playwright.config.ts）。
 export default defineConfig({
   test: {
     environment: "node",

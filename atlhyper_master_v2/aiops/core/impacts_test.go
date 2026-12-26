@@ -60,7 +60,7 @@ func impactEngine(t *testing.T, probes aiops.ProbeFailureSource, t0 time.Time) *
 	t.Helper()
 	e := &engine{incidentStore: incident.NewStore(openIncidentRepo(t)), corr: correlator.NewCorrelator(), bgCtx: context.Background(),
 		impacts: impact.NewTracker(), probes: probes}
-	e.sm = statemachine.NewStateMachine(e, incident.NewIncidentID)
+	e.sm = statemachine.NewStateMachine(smTransitions{e}, incident.NewIncidentID)
 	risk := &aiops.SubjectRisk{SubjectKey: coSubject, RFinal: 0.8, Lead: podRisk(coPod, 0.8), Members: []*aiops.EntityRisk{podRisk(coPod, 0.8)}}
 	e.OnTransition(e.bgCtx, aiops.IncidentTransition{
 		Kind: aiops.TransitionCreated, IncidentID: coIncident, ClusterID: impactCluster, SubjectKey: coSubject, RootCause: coPod,
@@ -91,7 +91,7 @@ func TestImpacts_RecordedUnderIncident(t *testing.T) {
 	impactRound(e, impactSnap(27), t0.Add(20*time.Second))
 	impactRound(e, impactSnap(10), t0.Add(30*time.Second))
 
-	detail := e.incidentStore.GetIncident(ctx, coIncident)
+	detail, _ := e.incidentStore.GetIncident(ctx, coIncident)
 	if detail.ImpactsStatus != aiops.ImpactsStatusOK || len(detail.ImpactsUnchecked) != 0 {
 		t.Fatalf("三类证据都取到过：status %q unchecked %v", detail.ImpactsStatus, detail.ImpactsUnchecked)
 	}
@@ -121,7 +121,7 @@ func TestImpacts_RecordedUnderIncident(t *testing.T) {
 	e.sm.RestoreEntry(&aiops.StateMachineEntry{ClusterID: impactCluster, SubjectKey: coSubject, CurrentState: aiops.StateRecovery,
 		IncidentID: coIncident, EpisodeStartedAt: t0.Unix(), RootCause: coPod})
 	impactRound(e, impactSnap(300), t0.Add(5*time.Minute))
-	after := e.incidentStore.GetIncident(ctx, coIncident)
+	after, _ := e.incidentStore.GetIncident(ctx, coIncident)
 	for _, a := range after.Impacts {
 		if a.EntityKey == impactGateway && (a.FailedCalls != 27 || !a.LastSeen.Equal(t0.Add(20*time.Second))) {
 			t.Errorf("恢复观察后不再更新：%+v", a)
@@ -136,7 +136,7 @@ func TestImpacts_BelowThresholdNotRecorded(t *testing.T) {
 	snap := impactSnap(4)
 	snap.OTel.SLOIngress[0].TotalErrors, snap.OTel.SLOIngress[0].ErrorRate = 2, 0.1
 	impactRound(e, snap, t0.Add(10*time.Second))
-	detail := e.incidentStore.GetIncident(context.Background(), coIncident)
+	detail, _ := e.incidentStore.GetIncident(context.Background(), coIncident)
 	if len(detail.Impacts) != 0 || detail.ImpactsStatus != aiops.ImpactsStatusOK {
 		t.Errorf("门槛以下不记：%+v status %q", detail.Impacts, detail.ImpactsStatus)
 	}
@@ -149,7 +149,7 @@ func TestImpacts_NoTopologyIsNoData(t *testing.T) {
 	snap := impactSnap(27)
 	snap.OTel = nil
 	impactRound(e, snap, t0.Add(10*time.Second))
-	detail := e.incidentStore.GetIncident(context.Background(), coIncident)
+	detail, _ := e.incidentStore.GetIncident(context.Background(), coIncident)
 	if detail.ImpactsStatus != aiops.ImpactsStatusNoData || !reflect.DeepEqual(detail.ImpactsUnchecked, aiops.ImpactSources) || len(detail.Impacts) != 0 {
 		t.Errorf("没取到：status %q unchecked %v impacts %+v", detail.ImpactsStatus, detail.ImpactsUnchecked, detail.Impacts)
 	}

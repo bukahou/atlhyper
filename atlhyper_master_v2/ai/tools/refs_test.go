@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,8 +16,8 @@ import (
 
 type fakeIncidentDetails map[string]*aiops.IncidentDetail
 
-func (f fakeIncidentDetails) GetIncidentDetail(_ context.Context, id string) *aiops.IncidentDetail {
-	return f[id]
+func (f fakeIncidentDetails) GetIncidentDetail(_ context.Context, id string) (*aiops.IncidentDetail, error) {
+	return f[id], nil
 }
 
 type fakePlans struct {
@@ -24,8 +25,8 @@ type fakePlans struct {
 	err   error
 }
 
-func (f fakePlans) List(_ context.Context, _, incidentID string) ([]*model.ActionPlan, error) {
-	return f.plans[incidentID], f.err
+func (f fakePlans) HasProposed(_ context.Context, _, incidentID string) (bool, error) {
+	return slices.ContainsFunc(f.plans[incidentID], func(p *model.ActionPlan) bool { return p.Status == model.PlanProposed }), f.err
 }
 
 func refsSnapshot() *cluster.ClusterSnapshot {
@@ -88,6 +89,9 @@ func TestResolveRefs(t *testing.T) {
 	for _, a := range got.Actions {
 		codes = append(codes, a.Code+":"+a.Target.Ref)
 	}
+	if got.Actions[0].PlansUnread || got.Actions[1].PlansUnread {
+		t.Errorf("读到了的不标没读到：%+v", got.Actions)
+	}
 	// 查过的 Deployment 不再配「调副本数」：引用只说明查过它，看不出问题与副本有关
 	want := []string{"review_plan:inc-1", "view_chain:inc-2"}
 	if len(codes) != len(want) {
@@ -135,8 +139,8 @@ func TestResolveRefs_Permissions(t *testing.T) {
 	if len(got.Refs) != 1 || got.Refs[0].Kind != toolkit.RefIncident {
 		t.Errorf("没有 apm.summary.read / metrics.read 时不列服务曲线与节点曲线：%+v", got.Refs)
 	}
-	if len(got.Actions) != 1 || got.Actions[0].Code != model.ChatActionViewChain {
-		t.Errorf("方案读不出来时退回看故障链：%+v", got.Actions)
+	if len(got.Actions) != 1 || got.Actions[0].Code != model.ChatActionViewChain || !got.Actions[0].PlansUnread {
+		t.Errorf("方案读不出来时退回看故障链、写明没读到：%+v", got.Actions)
 	}
 	if none := r.ResolveRefs(context.Background(), "c1", nil, []toolkit.Ref{{Kind: toolkit.RefIncident, Name: "inc-1"}}); len(none.Refs) != 0 || none.Actions == nil {
 		t.Error("没有权限检查时一个也不列（数组不是 nil）")

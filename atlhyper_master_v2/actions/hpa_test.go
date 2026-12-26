@@ -64,7 +64,7 @@ func TestPlan_HPAManagedNotAutoExecuted(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.svc.wg.Wait()
-	list, _ := h.svc.List(context.Background(), "c1", "inc-1")
+	list, _ := plansIn(h.svc, context.Background(), "c1", "inc-1")
 	var scale, other *model.ActionPlan
 	for _, p := range list {
 		if p.Change.Kind == model.ChangeScale {

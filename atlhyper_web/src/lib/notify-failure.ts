@@ -2,6 +2,20 @@
  * 通知设置页写操作失败的归类（纯函数）
  */
 import { isAxiosError } from "axios";
+import { fill } from "@/ui/format/template";
+
+/** 后端判出的哪一项不合格：代码与字段名 → 话（通知设置与维护时段共用），以及「还有谁在用」怎么写 */
+export interface NotifyProblemCopy {
+  /** 原因代码 → 模板：{field} 与后端给的参数 */
+  problems: Record<string, string>;
+  /** 请求里的字段名 → 表单上的叫法；没列到的照字段名 */
+  fields: Record<string, string>;
+  useRule: string; // {name}
+  useDefault: string;
+  useSep: string;
+}
+
+export type NotifyFailureCopy = Record<NotifyWriteFailure, string> & NotifyProblemCopy;
 
 /** 写操作失败的原因，页面据此选提示语 */
 export type NotifyWriteFailure = "conflict" | "notFound" | "invalidInput" | "sendFailed" | "unknown";
@@ -29,27 +43,26 @@ export function notifyWriteFailure(error: unknown): NotifyWriteFailure {
 }
 
 /**
- * 后端在失败响应里给出的原因；没有给出时为空串。
- *
- * 删除接收人被拒绝（409）时「被谁引用」、测试发送失败（502）时「为什么失败」只有后端知道，
- * 这两处要把它原样显示出来。错误原因可能在 error 字段，也可能在 message 字段，两个都认。
+ * 后端给的具体原因写成话：响应里的 problem 代码 + field + params。
+ * 没有代码、或代码不认识时为空串（只写归类的那一句，⛔ 不把后端的原文直接给人看：原文只有一种语言）。
  */
-export function notifyFailureReason(error: unknown): string {
+export function notifyFailureReason(error: unknown, copy: NotifyProblemCopy): string {
   if (!isAxiosError(error)) return "";
-  const body = error.response?.data as { error?: unknown; message?: unknown } | undefined;
-  if (typeof body?.error === "string" && body.error !== "") return body.error;
-  if (typeof body?.message === "string") return body.message;
-  return "";
+  const body = error.response?.data as { field?: unknown; problem?: unknown; params?: Record<string, unknown> } | undefined;
+  if (typeof body?.problem !== "string") return "";
+  const template = copy.problems[body.problem];
+  if (!template) return "";
+  const field = typeof body.field === "string" ? (copy.fields[body.field] ?? body.field) : "";
+  const params = body.params ?? {};
+  const rules = Array.isArray(params.rules) ? params.rules.map((name) => fill(copy.useRule, { name: String(name) })) : [];
+  const uses = [...rules, ...(params.defaultPolicy === true ? [copy.useDefault] : [])].join(copy.useSep);
+  const texts = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, typeof v === "number" ? v : String(v)]));
+  return fill(template, { ...texts, field, uses });
 }
 
-/**
- * 写操作失败时显示给用户的一句话：按失败原因选提示语；后端给了具体原因时附在后面。
- *
- * 409（被谁引用 / 名称重复）、400（哪一项不合规）、502（为什么发不出去）的具体原因只有后端知道。
- */
-export function notifyFailureText(error: unknown, messages: Record<NotifyWriteFailure, string>): string {
+/** 写操作失败时显示给用户的一句话：按失败原因选提示语；知道具体是哪一项、为什么时附在后面 */
+export function notifyFailureText(error: unknown, copy: NotifyFailureCopy, paren: string): string {
   const failure = notifyWriteFailure(error);
-  const reason = notifyFailureReason(error);
-  const reasonIsInformative = failure === "conflict" || failure === "invalidInput" || failure === "sendFailed";
-  return reasonIsInformative && reason !== "" ? `${messages[failure]}（${reason}）` : messages[failure];
+  const reason = notifyFailureReason(error, copy);
+  return reason === "" ? copy[failure] : copy[failure] + fill(paren, { text: reason });
 }

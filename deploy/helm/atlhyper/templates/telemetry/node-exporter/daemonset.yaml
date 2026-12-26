@@ -1,0 +1,54 @@
+{{- if and .Values.telemetry.enabled .Values.nodeExporter.enabled }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "atlhyper.fullname" . }}-node-exporter
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . "node-exporter") | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "atlhyper.selectorLabels" (list . "node-exporter") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "atlhyper.selectorLabels" (list . "node-exporter") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "atlhyper.imagePullSecrets" . | nindent 6 }}
+      # 每台节点都要有，控制面也在内
+      tolerations:
+        - operator: Exists
+      # 用节点的网络与进程号空间：否则读到的是容器自己的网卡
+      hostNetwork: true
+      hostPID: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: node-exporter
+          image: {{ .Values.nodeExporter.image }}
+          securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
+          args:
+            - --path.procfs=/host/proc
+            - --path.sysfs=/host/sys
+            - --path.rootfs=/host/root
+            - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+            - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$
+            # 只听节点的内网地址（采集器经 Service 访问的就是它），不听别的网卡。方括号：IPv6 地址也写得成立
+            - --web.listen-address=[$(NODE_IP)]:9100
+          env:
+            - name: NODE_IP
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+          ports:
+            - { name: metrics, containerPort: 9100, hostPort: 9100 }
+          volumeMounts:
+            - { name: proc, mountPath: /host/proc, readOnly: true }
+            - { name: sys, mountPath: /host/sys, readOnly: true }
+            - { name: root, mountPath: /host/root, readOnly: true, mountPropagation: HostToContainer }
+          resources: {{- toYaml .Values.nodeExporter.resources | nindent 12 }}
+      volumes:
+        - { name: proc, hostPath: { path: /proc } }
+        - { name: sys, hostPath: { path: /sys } }
+        - { name: root, hostPath: { path: / } }
+{{- end }}

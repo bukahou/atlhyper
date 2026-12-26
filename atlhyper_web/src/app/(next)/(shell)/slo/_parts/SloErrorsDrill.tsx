@@ -57,12 +57,12 @@ export function SloErrorsDrill({ bucket, backends }: { bucket: SLOErrorBucket; b
       {head}
       {traced.map((b) => (
         <div key={`${b.namespace}/${b.service}`} className="row wrap sm">
-          <UiLink href={paths.errors(b.traceService, { ...range, class: drill.errorClass })}>{fill(toErrors, { service: b.traceService })} →</UiLink>
-          <UiLink href={paths.traces(b.traceService, range)}>{fill(e.toTraces, { service: b.traceService })} →</UiLink>
+          <UiLink href={paths.errors({ name: b.traceService, namespace: b.namespace, env: undefined }, { ...range, class: drill.errorClass })}>{fill(toErrors, { service: b.traceService })} →</UiLink>
+          <UiLink href={paths.traces({ name: b.traceService, namespace: b.namespace, env: undefined }, range)}>{fill(e.toTraces, { service: b.traceService })} →</UiLink>
         </div>
       ))}
       {drill.errorClass === "client" && traced.length > 0 && <p className="xs mut2">{e.clientMismatch}</p>}
-      {untraced.length > 0 && <p className="xs mut2">{fill(e.noTraces, { services: untraced.map((b) => b.service).join("、") })}</p>}
+      {untraced.length > 0 && <p className="xs mut2">{fill(e.noTraces, { services: untraced.map((b) => b.service).join(t.ui.join.list) })}</p>}
     </div>
   );
 }

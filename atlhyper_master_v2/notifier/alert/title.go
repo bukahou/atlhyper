@@ -1,6 +1,10 @@
 package alert
 
-import "AtlHyper/atlhyper_master_v2/aiops"
+import (
+	"strings"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+)
 
 // 送达记录的标题代码：界面按代码与参数写成各自语言的句子（Title 原文只用于发出去的消息）
 const (
@@ -10,10 +14,15 @@ const (
 	// TitleIncidentCondition {type} {target} {condition}：告警条件开立 / 推进的事件，condition 是条件名
 	TitleIncidentCondition = "incident_condition"
 	TitleAgentOffline      = "agent_offline"     // {cluster}
+	TitleTelemetryGap      = "telemetry_gap"     // {cluster}
+	TitleClockOff          = "clock_off"         // {cluster}
+	TitleTracesSampled     = "traces_sampled"    // {cluster}
+	TitleRequestsFewer     = "requests_fewer"    // {cluster}
 	TitleProbeUnreachable  = "probe_unreachable" // {host}
 	TitleCertExpiring      = "cert_expiring"     // {host}
 	TitleK8sEvent          = "k8s_event"         // {kind} {resource} {reason}
-	// 同一时刻一起出问题的一组合成的那一条：{count} 几起，{targets} 前几个对象（逗号分隔，多于几个时末尾是 …）；条件的另带 {condition}
+	// 同一时刻一起出问题的一组合成的那一条：{count} 几起，{targets} 前几个对象（逗号分隔，多于几个时末尾是 …），
+	// {objects} 同样几个对象写成「类型|命名空间/名字」（域名没有类型，写成「|域名」，逗号分隔），界面按类型写成各自的语言；条件的另带 {condition}
 	TitleCoGroupProbeUnreachable = "cogroup_probe_unreachable"
 	TitleCoGroupCertExpiring     = "cogroup_cert_expiring"
 	TitleCoGroupCondition        = "cogroup_condition"
@@ -21,13 +30,15 @@ const (
 	TitleCoGroupReplicas = "cogroup_replicas"
 	// TitleCoGroupNode 节点不就绪或重启时出的事合成的那一条：{count} {targets} {node}
 	TitleCoGroupNode = "cogroup_node"
+	// TitleCoGroupPlatform 同上，节点出的是集群底层的事：{count} {targets} {node} {signal} {cause}（后两项同 incident_problem）
+	TitleCoGroupPlatform = "cogroup_platform"
 	// TitleCoGroupRelease 同一次发布带出的几起合成的那一条：{count} {targets} {app} {revision}
 	TitleCoGroupRelease = "cogroup_release"
 )
 
 // TitleCodes 全部标题代码（与规格的 NotifyTitle.code 一致，测试核对）
-var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent,
-	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition, TitleCoGroupReplicas, TitleCoGroupNode, TitleCoGroupRelease}
+var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleTelemetryGap, TitleClockOff, TitleTracesSampled, TitleRequestsFewer, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent,
+	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition, TitleCoGroupReplicas, TitleCoGroupNode, TitleCoGroupPlatform, TitleCoGroupRelease}
 
 // TitlePhraseOf 告警的标题代码与参数：按来源与结构化字段取（⛔ 不解析 Title 原文）；认不出的来源给空代码
 func TitlePhraseOf(a Alert) (string, map[string]string) {
@@ -51,6 +62,16 @@ func TitlePhraseOf(a Alert) (string, map[string]string) {
 		return TitleIncidentRisk, params
 	case SourceHeartbeat:
 		return TitleAgentOffline, map[string]string{"cluster": a.ClusterID}
+	case SourceTelemetry:
+		switch a.Details[DetailProblemSignal] {
+		case SignalClockOff:
+			return TitleClockOff, map[string]string{"cluster": a.ClusterID}
+		case SignalTracesSampled:
+			return TitleTracesSampled, map[string]string{"cluster": a.ClusterID}
+		case SignalRequestsFewer:
+			return TitleRequestsFewer, map[string]string{"cluster": a.ClusterID}
+		}
+		return TitleTelemetryGap, map[string]string{"cluster": a.ClusterID}
 	case SourceProbe:
 		return probeTitle(a)
 	case SourceK8sEvent:
@@ -66,6 +87,9 @@ func TitlePhraseOf(a Alert) (string, map[string]string) {
 // coGroupTitle 一组合成的那一条的标题：哪一项检测、几起、前几个对象
 func coGroupTitle(a Alert, check string) (string, map[string]string) {
 	params := map[string]string{"count": a.Details[DetailCoGroupSize], "targets": a.Details[DetailCoGroupTargets]}
+	if keys := a.Details[DetailCoGroupTargetKeys]; keys != "" { // 加这一项之前落库的没有
+		params["objects"] = titleObjects(strings.Split(keys, ","))
+	}
 	switch check {
 	case ProbeCheckUnreachable:
 		return TitleCoGroupProbeUnreachable, params
@@ -76,6 +100,10 @@ func coGroupTitle(a Alert, check string) (string, map[string]string) {
 		return TitleCoGroupReplicas, params
 	case CoGroupCheckNode:
 		params["node"] = a.Details[DetailCoGroupNode]
+		if signal := a.Details[DetailProblemSignal]; aiops.IsPlatformSignal(signal) {
+			params["signal"], params["cause"] = signal, a.Details[DetailProblemReason]
+			return TitleCoGroupPlatform, params
+		}
 		return TitleCoGroupNode, params
 	case CoGroupCheckRelease:
 		params["app"], params["revision"] = a.Details[DetailCoGroupApp], a.Details[DetailCoGroupRevision]
@@ -83,6 +111,16 @@ func coGroupTitle(a Alert, check string) (string, map[string]string) {
 	}
 	params["condition"] = a.Details[DetailConditionName]
 	return TitleCoGroupCondition, params
+}
+
+// titleObjects 几个对象写成「类型|命名空间/名字」，逗号分隔；域名没有类型。实体键怎么拆只有后端一处，界面不自己拆
+func titleObjects(keys []string) string {
+	objects := make([]string, len(keys))
+	for i, key := range keys {
+		p := incidentTitleParams(key)
+		objects[i] = p["type"] + "|" + p["target"]
+	}
+	return strings.Join(objects, ",")
 }
 
 // probeTitle 外部探测两项的标题：哪一项、哪个域名
@@ -119,10 +157,14 @@ func NoticeTitleParams(base map[string]string, n Notice) map[string]string {
 	for k, v := range base {
 		out[k] = v
 	}
-	if change := n.Detail(NoticeDetailPlanChange); change != "" {
+	change, target := n.Detail(NoticeDetailPlanChange), n.Detail(NoticeDetailPlanTarget)
+	if len(n.Waiting) == 1 { // 几份合成一条的写不下，只写是哪起事件
+		change, target = n.Waiting[0].Kind, n.Waiting[0].Target
+	}
+	if change != "" {
 		out["planChange"] = change
 	}
-	if target := n.Detail(NoticeDetailPlanTarget); target != "" {
+	if target != "" {
 		out["planTarget"] = incidentTitleParams(target)["target"]
 	}
 	return out

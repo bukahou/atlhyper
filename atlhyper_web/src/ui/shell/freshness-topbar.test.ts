@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { uiZh } from "@/i18n/locales/ui-zh";
 import { uiJa } from "@/i18n/locales/ui-ja";
 
-type Status = "live" | "idle" | "stale" | "absent" | "clock_skew" | "silent";
+type Status = "live" | "idle" | "stale" | "absent" | "clock_skew" | "silent" | "not_installed";
 const state = vi.hoisted(() => ({ ja: false, isError: false, data: undefined as unknown }));
 
 vi.mock("@/i18n/context", async () => {
@@ -31,6 +31,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
 
 import { Topbar } from "./Topbar";
 import { FreshPop } from "./pops";
+import { clusterClockText } from "./fresh-text";
 
 const at = new Date(Date.now() - 30_000).toISOString();
 const ahead = new Date(Date.now() + 10 * 60_000).toISOString();
@@ -41,6 +42,8 @@ function freshness(k8s: Status, extra: { signal: string; status: Status; lastDat
     signals: [{ signal: "k8s", status: k8s, lagSeconds: 0, ...(k8sAt ? { lastDataAt: k8sAt } : {}) }, ...extra.map((x) => ({ lagSeconds: 0, ...x }))],
     collectorHealthy: true,
     earliestAt: null,
+    earliestReason: "",
+    clockBehindSeconds: null as number | null,
   };
 }
 const bar = () => renderToStaticMarkup(createElement(Topbar, { onMenu: vi.fn(), onPalette: vi.fn() }));
@@ -59,6 +62,16 @@ describe.each([false, true])("顶栏与弹层（日文 %s）", (ja) => {
     expect(bar()).toContain(text.shell.clockAhead);
     expect(pop()).toContain(text.pops.clockAhead);
   });
+  it("集群的时钟与主控差几分钟：照样说多久前更新，点变黄；弹层写慢还是快、差多少", () => {
+    state.ja = ja;
+    state.data = { ...freshness("live"), clockBehindSeconds: 330 };
+    expect(bar()).toContain("var(--warn)");
+    expect(pop()).toContain(clusterClockText({ behind: true, seconds: 330 }, text.pops, text.incidents.duration));
+    state.data = { ...freshness("live"), clockBehindSeconds: -180 };
+    expect(pop()).toContain(clusterClockText({ behind: false, seconds: 180 }, text.pops, text.incidents.duration));
+    state.data = freshness("live");
+    expect(bar()).not.toContain("var(--warn)");
+  });
   it("请求失败（还留着上一次的结果）：更新状态未知，弹层说取不到、不说指标在更新", () => {
     state.ja = ja;
     state.isError = true;
@@ -68,6 +81,16 @@ describe.each([false, true])("顶栏与弹层（日文 %s）", (ja) => {
     expect(p).toContain(text.pops.freshFailed);
     expect(p).toContain(text.pops.collectorUnknown);
     expect(p).not.toContain(`<em>${text.pops.collectorUp}</em>`);
+  });
+  it("没有装遥测：各信号与采集写没有装，不标黄标红；K8s 照常", () => {
+    state.ja = ja;
+    state.data = { ...freshness("live", ["metrics", "traces", "logs", "slo"].map((signal) => ({ signal, status: "not_installed" as const }))), collectorHealthy: false };
+    const p = pop();
+    expect(p.split(text.pops.notInstalled).length - 1).toBe(5);
+    expect(p).not.toContain("dot warn");
+    expect(p).not.toContain("dot crit");
+    expect(p).not.toContain(`<em>${text.pops.collectorDown}</em>`);
+    expect(p).not.toContain(`<em>${text.pops.freshNever}</em>`);
   });
   it("请求失败：各信号行也写未知，不按上一次的结果给绿点与「多久前」", () => {
     state.ja = ja;

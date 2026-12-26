@@ -20,8 +20,8 @@ type chainEngine struct {
 	detail *aiops.IncidentDetail
 }
 
-func (e *chainEngine) GetIncidentDetail(context.Context, string) *aiops.IncidentDetail {
-	return e.detail
+func (e *chainEngine) GetIncidentDetail(context.Context, string) (*aiops.IncidentDetail, error) {
+	return e.detail, nil
 }
 
 type countingPodSeries struct{ calls atomic.Int32 }

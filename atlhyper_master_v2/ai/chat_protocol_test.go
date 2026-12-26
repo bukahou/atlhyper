@@ -117,8 +117,8 @@ func TestChatLoop_FinalAnswerIsLastRoundOnly(t *testing.T) {
 	}
 }
 
-// 按轮裁剪：整轮丢弃，⛔ 不把工具调用与它的结果拆开；最新一轮总是保留
-func TestFitMessages_DropsWholeTurns(t *testing.T) {
+// 按轮裁剪：整轮丢弃，⛔ 不把工具调用与它的结果拆开；这次提问起的一轮总是保留（包括循环里追加的用户消息）；工具定义也占窗口
+func TestFitRequest_DropsWholeTurns(t *testing.T) {
 	big := strings.Repeat("字", 400)
 	msgs := []llm.Message{
 		{Role: "user", Content: big},
@@ -129,15 +129,33 @@ func TestFitMessages_DropsWholeTurns(t *testing.T) {
 		{Role: "assistant", Content: "答"},
 	}
 	cm := &ContextManager{contextWindow: 400, outputReserve: 100}
-	fitted, truncated := cm.FitMessages("", msgs)
-	if !truncated || len(fitted) != 2 || fitted[0].Content != "第二问" {
-		t.Errorf("应整轮丢掉第一问，实际 %d 条: %+v", len(fitted), fitted)
+	req := &llm.Request{Messages: msgs}
+	if !cm.FitRequest(req, 4) || len(req.Messages) != 2 || req.Messages[0].Content != "第二问" {
+		t.Errorf("应整轮丢掉第一问，实际 %d 条: %+v", len(req.Messages), req.Messages)
 	}
 
 	// 只有一轮且超了：整轮保留，交给提供商报错，也不拆
-	one := msgs[:3]
-	if fitted, _ := cm.FitMessages("", one); len(fitted) != 3 {
-		t.Errorf("唯一的一轮应整轮保留，实际 %d 条", len(fitted))
+	one := &llm.Request{Messages: msgs[:3]}
+	if cm.FitRequest(one, 0) || len(one.Messages) != 3 {
+		t.Errorf("唯一的一轮应整轮保留，实际 %d 条", len(one.Messages))
+	}
+
+	// 这一轮里有循环追加的用户消息：不当成新的一问，不从中间切
+	added := append(append([]llm.Message(nil), msgs...), llm.Message{Role: "user", Content: big}, llm.Message{Role: "assistant", Content: "再答"})
+	ongoing := &llm.Request{Messages: added}
+	if !cm.FitRequest(ongoing, 4) || len(ongoing.Messages) != 4 || ongoing.Messages[0].Content != "第二问" {
+		t.Errorf("这次提问起的一轮应整轮保留，实际 %d 条", len(ongoing.Messages))
+	}
+
+	// 同样的历史，工具定义大到放不下时也丢最旧的一问
+	small := []llm.Message{{Role: "user", Content: "第一问"}, {Role: "assistant", Content: "答"}, {Role: "user", Content: "第二问"}}
+	fits := &llm.Request{Messages: small}
+	if cm.FitRequest(fits, 2) {
+		t.Error("放得下时不裁")
+	}
+	heavy := &llm.Request{Messages: small, Tools: []llm.ToolDefinition{{Name: "t", Description: strings.Repeat("字", 700)}}}
+	if !cm.FitRequest(heavy, 2) || len(heavy.Messages) != 1 {
+		t.Errorf("工具定义要算进长度，实际留了 %d 条", len(heavy.Messages))
 	}
 }
 
@@ -212,7 +230,6 @@ func TestChat_ToolCallTarget(t *testing.T) {
 		}
 	}
 }
-
 
 // 失败的工具结果带失败类别（与 AI 应用页同一套）：流里的分段与存下的消息都有，提问页按它写「对象不存在」等
 func TestChatLoop_ToolFailureKind(t *testing.T) {

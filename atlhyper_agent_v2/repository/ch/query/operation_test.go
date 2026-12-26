@@ -35,12 +35,12 @@ func (c *sqlCapture) record(q string) {
 	c.mu.Unlock()
 }
 
-func (c *sqlCapture) Query(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
+func (c *sqlCapture) Query(ctx context.Context, q string, args ...any) (sdk.Rows, error) {
 	c.record(q)
 	return c.db.QueryContext(ctx, "SELECT 1 WHERE 0")
 }
 
-func (c *sqlCapture) QueryRow(ctx context.Context, q string, args ...any) *sql.Row {
+func (c *sqlCapture) QueryRow(ctx context.Context, q string, args ...any) sdk.Row {
 	c.record(q)
 	return c.db.QueryRowContext(ctx, "SELECT 1 WHERE 0")
 }

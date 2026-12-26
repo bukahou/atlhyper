@@ -1,0 +1,77 @@
+/**
+ * 集群操作（调副本、重启、换镜像、封锁节点、看容器日志）的英文文案。形状与 ui-ops-zh.ts 相同。
+ */
+import type { opsZh } from "./ui-ops-zh";
+
+export const opsEn: typeof opsZh = {
+  actions: { scale: "Scale", restart: "Restart", image: "Change image", restartPod: "Restart Pod", logs: "View container logs", cordon: "Cordon node", uncordon: "Uncordon node" },
+  confirm: { scale: "Scale", restart: "Restart", image: "Change", restartPod: "Restart", cordon: "Cordon", uncordon: "Uncordon" },
+  what: {
+    scale: "What happens: scaling up starts new Pods, scaling down stops the extra ones. Pods that stay aren’t touched.",
+    restart: "What happens: Pods are replaced one by one with a rolling update. The service stays up.",
+    restartStatefulSet: "What happens: Pods are deleted and recreated one by one, highest ordinal first, each after the previous one is up. With the OnDelete strategy nothing is replaced until you delete the Pods yourself.",
+    restartDaemonSet: "What happens: Pods on each node are replaced one by one with a rolling update. Each node is briefly without this program.",
+    image: "What happens: Pods are replaced one by one with a rolling update. If the new version can’t start, the old Pods stay.",
+    restartPod: "What happens: this Pod is deleted. If it has a controller, a replacement is created right away.",
+    cordon: "What happens: no new Pods are scheduled to this node. Pods already on it stay until you move them. You can undo this at any time.",
+    uncordon: "What happens: this node takes new Pods again.",
+  },
+  facts: {
+    "preview.replicas_now": "Now {value} desired, {ready} ready",
+    "preview.pods_on_node": "{count} {count|Pod|Pods} running on the node",
+    "preview.owner": "Belongs to {kindName} {name}",
+  },
+  warnings: {
+    "preview.only_instance": "It’s the only instance of {kindName} {name}, so the service is down while it restarts.",
+    "preview.no_owner": "It has no controller, so nothing recreates it after it’s deleted.",
+    "preview.not_ready": "Only {ready} of {value} are ready right now, so changing it may make things worse.",
+    "preview.already_cordoned": "This node is already cordoned.",
+    "preview.not_cordoned": "This node isn’t cordoned.",
+    "preview.hpa_managed": "HPA {hpa} manages it ({min}–{max}), so replicas set here are changed back based on its metrics. For a lasting change, edit the HPA’s minimum or maximum.",
+  },
+  failed: {
+    invalid: "The Master didn’t accept this (wrong parameters, or this object doesn’t support it).",
+    offline: "The cluster can’t receive commands right now (offline, or the command couldn’t be sent). Try again later.",
+    notRecorded: "The command history can’t be written right now, so nothing was sent and the cluster wasn’t changed. Try again later.",
+    timeout: "Timed out waiting. Try again later.",
+    forbidden: "You don’t have access to do this.",
+    unknown: "The command wasn’t sent.",
+    agentForbidden: "The Agent’s service account doesn’t have the Kubernetes permission for this.",
+    agentTimeout: "The Agent timed out. Try again later.",
+    agentUnavailable: "The Agent can’t reach the data it needs right now. Try again later.",
+    agentRejected: "The Agent refused to run it (the source or target is outside what it allows).",
+    agentFailed: "The Agent failed to run it.",
+  },
+  argo: {
+    selfHeal: "Argo application {app} manages it with self-heal on, so a change made here is reverted to what git says right away. To keep it, change it in git.",
+    autoSync: "Argo application {app} manages it with auto-sync on, so the next commit in git reverts a change made here. To keep it, change it in git.",
+    reverted: "Argo application {app} manages it without auto-sync, so a change made here works, and the next sync reverts it to what git says.",
+    unknown: "Argo application {app} manages it, but its sync policy can’t be read. A change made here may be reverted.",
+    unaffected: "Argo application {app} manages it. This action doesn’t touch what’s in git, so it isn’t reverted.",
+    whereRepo: "What to change in git ({repo}, under {path}):",
+    where: "What to change in git:",
+  },
+  previewLoading: "Loading the current state…",
+  previewFailed: "Couldn’t load the current state. You can still go ahead.",
+  fields: { replicas: "Replicas", container: "Container", image: "New image", imageNow: "Now {image}", replicasHint: "Enter 0 or a positive whole number" },
+  done: {
+    scale: "Sent: scale {name} to {n}",
+    restart: "Sent: rolling restart of {name}",
+    image: "Sent: change the image of {container} to {image}",
+    restartPod: "Sent: restart {name}",
+    cordon: "Sent: {name} takes no new Pods",
+    uncordon: "Sent: {name} takes new Pods again",
+  },
+  logs: {
+    title: "Container logs · {pod}",
+    tail: "Last {n} lines",
+    note: "Reading container logs goes into the audit log. They are shown only here and never stored.",
+    empty: "No logs were written.",
+    loading: "Reading from the node…",
+    failed: "Couldn’t read the logs: {reason}",
+    container: "Container",
+    current: "This run",
+    previous: "Previous run",
+    noPrevious: "This container hasn’t restarted, so there are no logs from a previous run",
+  },
+};

@@ -28,11 +28,9 @@ func (h *harness) interruptedRollback(t *testing.T) (*model.ActionPlan, string) 
 		}
 	}
 	h.cmds.mu.Unlock()
-	done := make(chan struct{})
-	go func() { h.svc.tick(); close(done) }()
-	<-created // 卡点：改回的指令已发出
+	h.svc.tick()
+	<-created // 卡点：改回的指令已发出，在后台等结果
 	h.svc.Stop()
-	<-done
 	if got := h.get(t, p.ID); got.Status != model.PlanRollingBack {
 		t.Fatalf("停机打断了改回去，留在改回去中：%s", got.Status)
 	}
@@ -80,6 +78,10 @@ func TestPlan_ResumedRollbackChecksPreviousCommand(t *testing.T) {
 		{"结果未知、宽限期内：先不重发", command.StatusUnknown, memSnap(1, "1Gi"), time.Minute, model.PlanRollingBack, "", 0},
 		{"结果未知、过了宽限期：等人看", command.StatusUnknown, memSnap(1, "1Gi"), 11 * time.Minute, model.PlanFailed, model.PlanCodeResumeUnverified, 0},
 		{"现值已是原值：记已改回", command.StatusUnknown, memSnap(1, "512Mi"), 0, model.PlanRolledBack, "", 0},
+		{"历史里查不到、现值已是原值：记已改回", "", memSnap(1, "512Mi"), 0, model.PlanRolledBack, "", 0},
+		// 明确没执行的改回指令不凭现值正好是原值记成已改回：原值是别处改回的
+		{"已回报失败、现值正好是原值：仍记改回去失败", command.StatusFailed, memSnap(1, "512Mi"), 0, model.PlanRollbackFailed, model.PlanCodeCommandFailed, 0},
+		{"没被取走、现值正好是原值：记别处改过", command.StatusTimeout, memSnap(1, "512Mi"), 0, model.PlanFailed, model.PlanCodeChangedElsewhere, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t)
@@ -91,7 +93,7 @@ func TestPlan_ResumedRollbackChecksPreviousCommand(t *testing.T) {
 			next, cmds := h.restartedService(t, records)
 			h.clock = h.clock.Add(tc.wait)
 			h.setSnap(takenAt(tc.snap(), h.clock, false))
-			next.tick()
+			tickAndSettle(next)
 			next.wg.Wait()
 			got, err := next.Get(context.Background(), p.ID)
 			if err != nil {
@@ -136,7 +138,7 @@ func TestPlan_RollbackIntentRecordedBeforeIssue(t *testing.T) {
 	p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
 	h.clock = h.clock.Add(11 * time.Minute)
 	h.setSnap(takenAt(deploySnap(1, "1Gi"), h.clock, false))
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	got := h.get(t, p.ID)
 	sent := h.cmds.reqs[len(h.cmds.reqs)-1].CommandID
 	intent, _ := lastRollbackIntent(got)
@@ -153,7 +155,7 @@ func TestPlan_ResumedRollbackIntentNeverIssued(t *testing.T) {
 	before := h.issued()
 	h.clock = h.clock.Add(time.Minute)
 	h.setSnap(takenAt(deploySnap(1, "1Gi"), h.clock, false))
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	got := h.get(t, p.ID)
 	if got.Status != model.PlanRolledBack || h.issued()-before != 1 || h.cmds.reqs[len(h.cmds.reqs)-1].CommandID != intentCmd {
 		t.Errorf("%s 多了 %d 条", got.Status, h.issued()-before)
@@ -182,7 +184,7 @@ func TestPlan_OldRollingBackWithoutCommandNotReissued(t *testing.T) {
 			before := h.issued()
 			h.clock = h.clock.Add(tc.wait)
 			h.setSnap(takenAt(deploySnap(1, tc.limit), h.clock, false))
-			h.svc.tick()
+			tickAndSettle(h.svc)
 			got := h.get(t, p.ID)
 			code := ""
 			if got.Status != model.PlanRollingBack {

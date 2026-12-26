@@ -11,18 +11,21 @@ import { useCan } from "@/hooks/useCan";
 import { useConnectionStore } from "@/store/connectionStore";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { resolveViewState } from "@/lib/query-view-state";
-import { observeFailureReason } from "@/lib/observe-failure";
-import { viewErrorCode } from "@/lib/view-error";
 import type { Permission } from "@/types/auth";
 import type { FreshnessSignal } from "@/types/observe";
 import { fill } from "@/ui/format/template";
+import type { UiRange } from "@/ui/hooks/useUiRange";
 import { Icon } from "@/ui/primitives/icons";
-import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { Empty } from "@/ui/primitives/layout";
-import { paths } from "@/ui/paths";
+import { BlockBoundary } from "./BlockBoundary";
 import { Locked } from "./Locked";
 import { ConnectionLost, momentText } from "./Connection";
-import { StaleMark } from "./Stale";
+import { LoadFailed, useFailureReason } from "./LoadFailed";
+import { LoadingLines } from "./LoadingLines";
+import { NoMatch } from "./NoMatch";
+import { NoTelemetry, useNoTelemetry } from "./NoTelemetry";
+import { StaleMark, useSignalNever } from "./Stale";
+import { NoCluster } from "./NoCluster";
 
 interface QueryBlockProps<T> {
   query: UseQueryResult<T>;
@@ -31,18 +34,33 @@ interface QueryBlockProps<T> {
   requireCluster?: boolean;
   isEmpty?: (data: T) => boolean;
   empty?: ReactNode;
+  /** 现在筛着、为空可能是筛选的缘故时给：说按现在的筛选没有，并给「清除筛选」 */
+  onClearFilters?: () => void;
   /** 这一块的数据来自哪个信号：后端判它断了（stale）时内容变淡并标「数据旧了 · 最后的时间」 */
   signal?: FreshnessSignal;
   /** 加载中时的骨架行数 */
   skeletonLines?: number;
+  /** 这一块查的是顶栏选的这段时间：等久了说在查多长的一段 */
+  range?: UiRange;
   children: (data: T) => ReactNode;
 }
 
-export function QueryBlock<T>({ query, need, requireCluster = false, isEmpty, empty, signal, skeletonLines = 3, children }: QueryBlockProps<T>) {
+export function QueryBlock<T>(props: QueryBlockProps<T>) {
+  return (
+    <BlockBoundary>
+      <QueryStates {...props} />
+    </BlockBoundary>
+  );
+}
+
+function QueryStates<T>({ query, need, requireCluster = false, isEmpty, empty, onClearFilters, signal, skeletonLines = 3, range, children }: QueryBlockProps<T>) {
   const { t } = useI18n();
   const can = useCan();
   const { hasCluster, listLoaded, listFailed } = useCurrentCluster();
   const down = useConnectionStore((st) => st.down);
+  const reason = useFailureReason(query.error);
+  const never = useSignalNever(signal);
+  const noTelemetry = useNoTelemetry() && signal !== undefined && signal !== "k8s";
   if (need && !can(need)) return <div className="card-bd"><Locked need={need} /></div>;
 
   const data = query.data;
@@ -59,54 +77,25 @@ export function QueryBlock<T>({ query, need, requireCluster = false, isEmpty, em
     isRefetchError: query.isRefetchError,
   });
   const s = t.ui.states;
-  // 观测查询的失败码优先（更细），否则按新接口的原因代码
-  const viewCode = viewErrorCode(query.error);
-  const reason = query.error ? (observeFailureReason(query.error, t.observeFailure) ?? (viewCode ? s.viewErrors[viewCode] : null)) : null;
 
-  if (state === "no-cluster") {
-    return (
-      <div className="card-bd">
-        <div className="lock">
-          <Icon name="server" />
-          <b>{s.noClusterTitle}</b>
-          <span>{s.noClusterDesc}</span>
-          <Btn small variant="primary" href={paths.settings("clusters")}>{s.goRegister}</Btn>
-        </div>
-      </div>
-    );
-  }
+  if (state === "no-cluster") return <div className="card-bd"><NoCluster /></div>;
   if (state === "cluster-unknown") return <div className="card-bd"><ConnectionLost title={s.connection.clusterUnknown} /></div>;
-  // 断着时不说「没取到、重试」：连上后会自己刷新
-  if (state === "error" && down) return <div className="card-bd"><ConnectionLost /></div>;
-  // 集群还没上报快照：不是「加载失败」，是还没有数据
-  if (state === "error" && viewCode === "no_snapshot") return <Empty>{s.noSnapshot}</Empty>;
-  if (state === "error") {
-    return (
-      <div className="card-bd">
-        <div className="lock">
-          <Icon name="alert" />
-          <b>{s.loadFailed}</b>
-          {reason && <span>{reason}</span>}
-          <Btn small onClick={() => void query.refetch()}>{t.ui.common.retry}</Btn>
-        </div>
-      </div>
-    );
-  }
+  // 没有装遥测：节点的 CPU、内存照样有（metrics-server），有内容就照常画；别的信号一律写没有装
+  if (noTelemetry && (signal !== "metrics" || state === "error" || state === "empty")) return <NoTelemetry />;
+  if (state === "error") return <LoadFailed query={query} />;
   if (state === "loading" || data === undefined) {
-    return (
-      <div className="card-bd" aria-busy="true" aria-label={s.loading}>
-        {Array.from({ length: skeletonLines }, (_, i) => <Skeleton key={i} width={i === 0 ? "40%" : i % 2 ? "100%" : "80%"} />)}
-      </div>
-    );
+    return <LoadingLines lines={skeletonLines} range={range} />;
   }
-  if (state === "empty") return <Empty>{empty}</Empty>;
+  if (state === "empty" && onClearFilters) return <NoMatch onClear={onClearFilters} />;
+  // 这个来源从来没有过数据：说怎么才会有，不说成「这段时间没有」
+  if (state === "empty") return <Empty>{signal && never ? s.never[signal] : empty}</Empty>;
   return (
     <>
       {/* 断着时由顶上那一条统一说数据停在几点，不在每一块各写一遍 */}
       {state === "stale" && !down && (
         <p className="mnote warn" style={{ margin: "0 16px 8px" }}>
           <Icon name="alert" />
-          <span>{fill(s.refreshFailed, { time: momentText(query.dataUpdatedAt) })}{reason ? `：${reason}` : ""}</span>
+          <span>{fill(s.refreshFailed, { time: momentText(query.dataUpdatedAt) })}{reason ? `${t.ui.join.colon}${reason}` : ""}</span>
         </p>
       )}
       <StaleMark signal={signal}>{children(data)}</StaleMark>

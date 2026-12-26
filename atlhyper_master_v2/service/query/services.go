@@ -8,7 +8,6 @@ import (
 	"math"
 	"sort"
 	"strings"
-	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/datahub"
@@ -42,6 +41,7 @@ func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, w
 	if err != nil || snap == nil {
 		return nil, err
 	}
+	window := apmDataWindow(snap, win)
 	snap = withAPMWindow(snap, win)
 	if snap.OTel == nil {
 		snap = &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{}}
@@ -55,10 +55,7 @@ func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, w
 		}
 	}
 	view := serviceListView(snap, risks, activeIncidentRoots(ctx, q.aiopsEngine, clusterID), env)
-	view.Window = model.WindowLast(int(apm.SnapshotWindow/time.Minute), time.Now()) // 没给时间窗：快照的最近 15 分钟
-	if win != nil && win.Range != nil {
-		view.Window = *win.Range
-	}
+	view.Window = window
 	return view, nil
 }
 
@@ -84,7 +81,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		target := serviceresolve.Of(snap).ResolveServiceEnv(a.Namespace, a.Name, &a.Environment)
 		row := serviceRow(a.Namespace, a.Name, a, series[a.Ref()], servicePods(target.Pods), risk)
 		row.K8s = serviceK8sRef(target)
-		r := ranked{row: row}
+		r := ranked{row: withIncident(row, roots.idOf(snap, a.Namespace, a.Name, &a.Environment))}
 		if risk != nil {
 			r.risk = risk.RFinal
 		}
@@ -120,7 +117,6 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	ids := make([]model.ServiceIdentity, len(rows))
 	for i := range rows {
 		out.Items[i] = rows[i].row
-		out.Items[i].IncidentID = roots.idOf(snap, rows[i].row.Namespace, rows[i].row.Name, rowEnv(rows[i].row))
 		ids[i] = model.ServiceIdentity{Name: rows[i].row.Name, Namespace: rows[i].row.Namespace, Environment: rows[i].row.Environment}
 	}
 	for i, by := range model.DistinguishSameNames(ids) {

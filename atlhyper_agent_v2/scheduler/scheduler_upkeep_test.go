@@ -46,7 +46,7 @@ func TestReportResult_RetriesTransientFailures(t *testing.T) {
 		return nil
 	})
 	defer s.cancel()
-	s.pollAndExecuteCommands("ops")
+	s.pollAndExecuteCommands("ops", s.masterGw.PollCommands)
 	if calls.Load() != 3 {
 		t.Errorf("回报调用 %d 次，want 3（两次失败后成功）", calls.Load())
 	}
@@ -60,7 +60,7 @@ func TestReportResult_DoesNotRetryIdentityRejection(t *testing.T) {
 		return fmt.Errorf("report: %w", gateway.ErrMasterRejectedIdentity)
 	})
 	defer s.cancel()
-	s.pollAndExecuteCommands("ops")
+	s.pollAndExecuteCommands("ops", s.masterGw.PollCommands)
 	if calls.Load() != 1 {
 		t.Errorf("回报调用 %d 次，want 1", calls.Load())
 	}
@@ -77,7 +77,7 @@ func TestReportResult_DoesNotRetryProtocolRejection(t *testing.T) {
 			calls.Add(1)
 			return rejection
 		})
-		s.pollAndExecuteCommands("ops")
+		s.pollAndExecuteCommands("ops", s.masterGw.PollCommands)
 		s.cancel()
 		if calls.Load() != 1 {
 			t.Errorf("%s：回报调用 %d 次，want 1", name, calls.Load())

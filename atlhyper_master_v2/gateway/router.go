@@ -1,0 +1,234 @@
+// router.go 路由器：持有各处理函数要用的依赖，装配时逐个设置，最后交出一个 http.Handler。
+
+package gateway
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/actions"
+	"AtlHyper/atlhyper_master_v2/agentquery"
+	"AtlHyper/atlhyper_master_v2/alertcond"
+	"AtlHyper/atlhyper_master_v2/capacity"
+	"AtlHyper/atlhyper_master_v2/codechanges"
+	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/atlhyper_master_v2/entrypath"
+	"AtlHyper/atlhyper_master_v2/errorgroups"
+	"AtlHyper/atlhyper_master_v2/genai"
+	"AtlHyper/atlhyper_master_v2/incidentflow"
+	"AtlHyper/atlhyper_master_v2/podmetrics"
+	"AtlHyper/atlhyper_master_v2/postmortem"
+	"AtlHyper/atlhyper_master_v2/probes"
+	"AtlHyper/atlhyper_master_v2/profiles"
+
+	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/auth/oidc"
+	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	adminHandler "AtlHyper/atlhyper_master_v2/gateway/handler/admin"
+	aiopsHandler "AtlHyper/atlhyper_master_v2/gateway/handler/aiops"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/github"
+	"AtlHyper/atlhyper_master_v2/service"
+)
+
+// Sessions 网页登录的会话（auth/session.Manager 满足）：每个请求核对访问令牌；登录建会话，刷新、退出
+type Sessions interface {
+	middleware.AccessVerifier
+	handler.SessionAPI
+}
+
+// Router 路由管理器
+type Router struct {
+	specs          []routeSpec
+	agentLimit     func(http.Handler) http.Handler // 会向 Agent 现查的接口共用一个按调用者的额度（registerRoutes 里建）
+	mux            *http.ServeMux
+	service        service.Service
+	sessions       Sessions
+	database       *database.DB
+	audits         *middleware.AuditRecorder
+	aiService      ai.AIService
+	analyzeTrigger aiopsHandler.AnalyzeTrigger
+	ghClient       github.Client
+	oidc           *oidc.Module              // 可选，nil = 外部身份登录未启用
+	mcpEntry       ListenerState             // 可选，nil = 没配 MCP 入口
+	notifyTester   adminHandler.NotifyTester // 可选，nil = 接收人测试发送不可用
+	planner        actions.Planner
+	autonomy       actions.AutonomySettings
+	writing        handler.WritingLanguageSettings
+	conditions     alertcond.Conditions
+	detectors      detector.Switches
+	profiles       profiles.Profiles
+	capacity       capacity.Capacity
+	errorGroups    errorgroups.ErrorGroups
+	codeChanges    codechanges.CodeChanges
+	codeSources    handler.CodeSources
+	codeLocate     handler.CodeLocate
+	probes         probes.Probes
+	platform       handler.PlatformHealth // 可选，nil = 集群底层接口 404
+	entryPaths     entrypath.EntryPaths   // 可选，nil = 入口路径接口 503
+	postmortems    postmortem.Postmortems
+	incidentFlow   incidentflow.Owners
+	newUsuals      handler.NewUsuals
+	podMetrics     podmetrics.PodMetrics
+	// conformanceRecheck 接入体检的立刻重查；nil = 接口 404
+	conformanceRecheck handler.ConformanceRechecker
+	agentQueries       *agentquery.Runner
+	auditRetention     time.Duration
+	// ownAITools AtlHyper 自己的 AI 工具清单与不在链路里的记录；零值 = 「AI 应用」页按工具那一栏只有链路里见过的
+	ownAITools genai.OwnTools
+	// conversationRetention AI 对话多久没再提问就删（提问页照着说）
+	conversationRetention time.Duration
+}
+
+// SetOIDC 注入外部身份登录模块（可选）
+func (r *Router) SetOIDC(m *oidc.Module) { r.oidc = m }
+
+// SetNotifyTester 注入接收人测试发送（可选，由通知模块提供）
+func (r *Router) SetNotifyTester(t adminHandler.NotifyTester) { r.notifyTester = t }
+
+// SetAuditRetention 审计记录保留多久（审计页照着说）
+func (r *Router) SetAuditRetention(d time.Duration) { r.auditRetention = d }
+
+// SetOwnAITools 注入 AtlHyper 自己的 AI 工具清单与不在链路里的记录（「AI 应用」页按工具那一栏）
+func (r *Router) SetOwnAITools(own genai.OwnTools) { r.ownAITools = own }
+
+// SetConversationRetention AI 对话多久没再提问就删（提问页照着说）
+func (r *Router) SetConversationRetention(d time.Duration) { r.conversationRetention = d }
+
+// SetPlanner 注入方案服务（可选；没有时方案列表为空、写操作 404）
+func (r *Router) SetPlanner(p actions.Planner) { r.planner = p }
+
+// SetAutonomy 注入档位设置（A2）；nil = 档位接口返回 404
+func (r *Router) SetAutonomy(a actions.AutonomySettings) { r.autonomy = a }
+
+// SetWritingLanguage 注入后台调查与复盘的写作语言；nil = 接口返回 404
+func (r *Router) SetWritingLanguage(w handler.WritingLanguageSettings) { r.writing = w }
+
+// SetConditions 注入告警条件（A5）；nil = 列表为空、写操作 404
+func (r *Router) SetConditions(c alertcond.Conditions) { r.conditions = c }
+
+// SetDetectors 注入自带检测的开关；nil = 接口 404
+func (r *Router) SetDetectors(d detector.Switches) { r.detectors = d }
+
+// SetProfiles 注入按需剖析（S3）；nil = 接口 404
+func (r *Router) SetProfiles(p profiles.Profiles) { r.profiles = p }
+
+// SetCapacity 注入容量（S6）；nil = 接口 404
+func (r *Router) SetCapacity(c capacity.Capacity) { r.capacity = c }
+
+// SetCodeChanges 注入代码改动；nil = 接口 404
+func (r *Router) SetCodeChanges(c codechanges.CodeChanges) { r.codeChanges = c }
+
+// SetCodeSources 注入代码来源；nil = 接口 404
+func (r *Router) SetCodeSources(c handler.CodeSources) { r.codeSources = c }
+
+// SetCodeLocate 出错的地方到代码、片段、提交、修改历史
+func (r *Router) SetCodeLocate(c handler.CodeLocate) { r.codeLocate = c }
+
+// SetErrorGroups 注入错误合并（S4）；nil = 接口 404
+func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }
+
+// SetPlatformHealth 注入集群底层的判断；nil = 接口 404
+func (r *Router) SetPlatformHealth(p handler.PlatformHealth) { r.platform = p }
+
+// SetProbes 注入外部探测（S1）；nil = 接口 404
+func (r *Router) SetProbes(p probes.Probes) { r.probes = p }
+
+// ListenerState 另一个监听端口现在是否在接受连接（MCP 入口）
+type ListenerState interface {
+	Serving() bool
+}
+
+// SetMCPEntry 注入 MCP 入口的监听状态：配了时 /health 要它在监听才算健康；nil = 没配 MCP 入口（不看它）
+func (r *Router) SetMCPEntry(l ListenerState) { r.mcpEntry = l }
+
+// SetEntryPaths 注入入口路径（设置 → 集群 → 入口路径）；nil = 接口 503
+func (r *Router) SetEntryPaths(p entrypath.EntryPaths) { r.entryPaths = p }
+
+// SetPostmortems 注入复盘（A4）；nil = 复盘接口 404
+func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }
+
+// SetNewUsuals 注入「就当新的平时」（可选；没有时 404）
+func (r *Router) SetNewUsuals(n handler.NewUsuals) { r.newUsuals = n }
+
+// SetIncidentFlow 注入事件处理流程（可选；没有时认领等写操作 404）
+func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }
+
+// SetPodMetrics 注入 Pod 的资源曲线（C2）；nil = 接口 404
+func (r *Router) SetPodMetrics(p podmetrics.PodMetrics) { r.podMetrics = p }
+
+// SetAgentQueries 注入全 Master 共用的查询执行器；nil = 可观测各页自己用一个
+func (r *Router) SetAgentQueries(q *agentquery.Runner) { r.agentQueries = q }
+
+// SetConformanceRecheck 注入接入体检的立刻重查；nil = 接口 404
+func (r *Router) SetConformanceRecheck(c handler.ConformanceRechecker) { r.conformanceRecheck = c }
+
+// NewRouter 创建路由管理器
+func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger aiopsHandler.AnalyzeTrigger, ghClient github.Client, sessions Sessions) *Router {
+	return &Router{
+		mux:            http.NewServeMux(),
+		service:        svc,
+		sessions:       sessions,
+		database:       db,
+		audits:         middleware.NewAuditRecorder(db.Audit, config.GlobalConfig.Server.ClientIPHeader),
+		aiService:      aiSvc,
+		analyzeTrigger: trigger,
+		ghClient:       ghClient,
+	}
+}
+
+// Handler 返回包装了中间件的 Handler
+// 顺序: Logging -> LimitBody（请求体上限）-> RateLimitByClientIP（按地址限次）-> Authenticate（核对访问令牌、解析主体）-> mux（各路由自带权限检查）。
+// 没有跨域放行：网页经自己的服务转发、与接口同源，别的站的页面读不到这里的响应
+func (r *Router) Handler() http.Handler {
+	r.registerRoutes()
+	limitBody := middleware.LimitBody(maxRequestBodyBytes())
+	rateLimit := middleware.RateLimitByClientIP(positiveOr(config.GlobalConfig.Server.RateLimitPerMinute, 3000), config.GlobalConfig.Server.ClientIPHeader)
+	return middleware.Logging(limitBody(rateLimit(middleware.Authenticate(r.sessions)(r.mux))))
+}
+
+func positiveOr(v, def int) int {
+	if v > 0 {
+		return v
+	}
+	return def
+}
+
+// loginLimited 登录类入口另按客户端地址限次（防止猜密码）
+func loginLimited(h http.HandlerFunc) http.HandlerFunc {
+	limit := middleware.RateLimitByClientIP(positiveOr(config.GlobalConfig.Server.LoginRateLimitPerMinute, 20), config.GlobalConfig.Server.ClientIPHeader)
+	return limit(h).ServeHTTP
+}
+
+// defaultMaxRequestBodyBytes 配置缺省（如测试里未加载配置）时的请求体上限
+const defaultMaxRequestBodyBytes = 1 << 20
+
+func maxRequestBodyBytes() int64 {
+	if n := config.GlobalConfig.Server.MaxRequestBodyBytes(); n > 0 {
+		return n
+	}
+	return defaultMaxRequestBodyBytes
+}
+
+// healthCheck 健康检查（存活 / 就绪探针共用）：数据库 2 秒内 ping 不通、或配了 MCP 入口而它没在监听，就是 503
+func (r *Router) healthCheck(w http.ResponseWriter, req *http.Request) {
+	if r.database != nil && r.database.Conn != nil {
+		ctx, cancel := context.WithTimeout(req.Context(), 2*time.Second)
+		defer cancel()
+		if err := r.database.Conn.PingContext(ctx); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("database unavailable"))
+			return
+		}
+	}
+	if r.mcpEntry != nil && !r.mcpEntry.Serving() {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte("mcp entry not serving"))
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte("ok"))
+}

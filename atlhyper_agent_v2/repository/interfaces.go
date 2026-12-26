@@ -8,7 +8,9 @@
 package repository
 
 import (
+	"AtlHyper/model_v3/command"
 	"context"
+	"errors"
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/model"
@@ -16,9 +18,11 @@ import (
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/log"
 	"AtlHyper/model_v3/metrics"
-	"AtlHyper/model_v3/probe"
 	"AtlHyper/model_v3/slo"
 )
+
+// ErrTraceNotFound 没有这条链路（编号不对，或已过保留期）；与查询失败分开
+var ErrTraceNotFound = errors.New("trace not found")
 
 // =============================================================================
 // K8s 资源仓库 — 实现: repository/k8s/
@@ -139,16 +143,14 @@ type ServiceAccountRepository interface {
 
 // GenericRepository 通用操作接口 (写操作 + 动态查询)
 type GenericRepository interface {
-	DeletePod(ctx context.Context, namespace, name string, opts model.DeleteOptions) error
+	DeletePod(ctx context.Context, namespace, name string, opts model.DeleteOptions, guard command.WriteGuard) error
 	// 以下四项对三种工作负载（kind 为 Deployment / StatefulSet / DaemonSet）
-	ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32) error
-	RestartWorkload(ctx context.Context, kind, namespace, name string) error
-	UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string) error
-	SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error
-	// WorkloadIdentity 工作负载现在的 UID 与 generation（写之前核对指令期望的对象）；不在时返回 K8s 的 NotFound
-	WorkloadIdentity(ctx context.Context, kind, namespace, name string) (uid string, generation int64, err error)
-	CordonNode(ctx context.Context, name string) error
-	UncordonNode(ctx context.Context, name string) error
+	ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32, guard command.WriteGuard) error
+	RestartWorkload(ctx context.Context, kind, namespace, name string, guard command.WriteGuard) error
+	UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string, guard command.WriteGuard) error
+	SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string, guard command.WriteGuard) error
+	CordonNode(ctx context.Context, name string, guard command.WriteGuard) error
+	UncordonNode(ctx context.Context, name string, guard command.WriteGuard) error
 	GetConfigMapData(ctx context.Context, namespace, name string) (map[string]string, error)
 	GetSecretData(ctx context.Context, namespace, name string) (map[string]string, error)
 	Execute(ctx context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error)
@@ -175,6 +177,8 @@ type OTelSummaryRepository interface {
 type TraceQueryRepository interface {
 	// ListTraces statusCode 是具体的码（如 503）或一类（如 5xx，见 command.TraceStatusClasses）
 	ListTraces(ctx context.Context, service string, scope apm.ServiceScope, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error)
+	// ListProblemTraces 只要有问题的链路（见 command.TraceProblemParams），慢的在前
+	ListProblemTraces(ctx context.Context, p command.QueryTracesParams, limit int, since time.Duration) ([]apm.TraceSummary, error)
 	GetTraceDetail(ctx context.Context, traceID string) (*apm.TraceDetail, error)
 	ListServices(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error)
 	GetTopology(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.Topology, error)
@@ -192,8 +196,19 @@ type TraceQueryRepository interface {
 	// 哪些属性值显著超标（mode = latency / failure）
 	// scope 与 service 一起用：只看这个命名空间 / 环境里的（零值 = 不分）
 	GetTraceCorrelations(ctx context.Context, service string, scope apm.ServiceScope, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
+	// GetRequestBreakdown 一个服务（或它的一个接口）收到的请求从哪来：按接口、来源、状态码、Pod 数个数，加上一段是哪个服务
+	GetRequestBreakdown(ctx context.Context, q RequestBreakdownQuery) (*apm.RequestBreakdown, error)
 	// GetErrorGroups 错误合并：出错的 span 按「服务 + 错误类型 + 操作」分组计数（S4）
 	GetErrorGroups(ctx context.Context, q ErrorGroupsQuery) (*apm.ErrorGroupsResult, error)
+}
+
+// RequestBreakdownQuery 请求从哪来的查询条件；Operation 为空 = 全部接口
+type RequestBreakdownQuery struct {
+	Service            string
+	Scope              apm.ServiceScope
+	Operation          string
+	Since              time.Duration
+	StartTime, EndTime string // 给了就优先于 Since（RFC 3339）
 }
 
 // ErrorGroupsQuery 错误合并的查询条件（时间是绝对的起止，[From, To)）
@@ -209,6 +224,7 @@ type ErrorGroupsQuery struct {
 	BaselineDays int  // 再查过去几天同一时段的次数（0 = 不查）
 	Samples      int  // 每个分组带几条样例（至少 1）
 	Limit        int  // 最多几种（按次数从多到少）
+	NoRequests   bool // 不查各服务的入口请求数（主控自己有）
 	StepSeconds  int  // 分桶宽度；0 = 按时间范围自动定（约 60 个桶）
 	// EventTypesOnly 错误类型只认 span 事件、不认同一段日志记录里的（第 4 版的分法）：按拆之前那一种（异常类型为空）查次数时用
 	EventTypesOnly bool
@@ -376,13 +392,6 @@ type OTelDashboardRepository interface {
 	FreshnessQueryRepository
 }
 
-// RouteRepository 路由映射仓库 —— 后端服务 → 对外域名
-//
-// 数据源是 K8s 标准路由资源（Gateway API HTTPRoute / 原生 Ingress），
-// 不绑任何 ingress 实现：换 Nginx / Traefik 只要仍用标准资源，此处不变。
-//
-// 存在理由: SLO 的 displayName 要显示真实域名，但各 ingress 实现的【指标】
-// 都不带域名维度（实测 Envoy 无 vhost 统计、Hubble 无 host label）。
 // ArgoAppRepository Argo CD 应用的同步策略（方案改的对象归 Argo 管时，Master 按它决定执行还是只给 git 里该改什么）
 type ArgoAppRepository interface {
 	List(ctx context.Context) ([]cluster.ArgoApp, error)
@@ -391,82 +400,6 @@ type ArgoAppRepository interface {
 // HPARepository 集群里的 HPA（Master 判扩缩容是谁调的、调副本数时按它提醒）
 type HPARepository interface {
 	List(ctx context.Context) ([]cluster.HorizontalPodAutoscaler, error)
-}
-
-type RouteRepository interface {
-	// GetServiceHostMap 返回 "namespace/service" → 域名（多域名以 ", " 连接）。
-	// 集群未装 Gateway API 时自动退回原生 Ingress。
-	GetServiceHostMap(ctx context.Context) (map[string]string, error)
-
-	// GetHostBackends 返回对外域名 → 它转给的后端 "namespace/service"（去重；没有后端的域名对应空切片）。
-	// 外部探测的目标就是这些域名；SLO 扣除探测请求时按它对上入口
-	GetHostBackends(ctx context.Context) (map[string][]string, error)
-
-	// ListHTTPRoutes 集群里的 HTTPRoute 对象（资源页列出）；没装 Gateway API 时为空
-	ListHTTPRoutes(ctx context.Context) ([]cluster.HTTPRoute, error)
-
-	// ListGateways 集群里的 Gateway 对象（资源页列出）；没装 Gateway API 时为空。
-	// collected = false：Agent 没有读权限，这一类没采到（不算出错）
-	ListGateways(ctx context.Context) (gateways []cluster.Gateway, collected bool, err error)
-}
-
-// ProbeResponses 一个域名一段时间里探测收到回应的次数，按状态码类别分
-type ProbeResponses struct {
-	Class2, Class3, Class4, Class5 int64
-}
-
-// Total 收到回应的总次数
-func (p ProbeResponses) Total() int64 { return p.Class2 + p.Class3 + p.Class4 + p.Class5 }
-
-// ProbeSlot 一个域名的一段时间（At 为这一段的开始，按整个窗口统计时为零值）
-type ProbeSlot struct {
-	Host string
-	At   time.Time
-}
-
-// ProbeDurations 探测的总耗时（毫秒）：Buckets 与入口延迟桶的边界对齐（长度 = 边界数 + 1，最后一格是超出最后边界的），
-// Sum 是这些耗时的和（扣平均延迟用）
-type ProbeDurations struct {
-	Buckets []int64
-	Sum     float64
-}
-
-// Total 次数
-func (d ProbeDurations) Total() int64 {
-	var n int64
-	for _, c := range d.Buckets {
-		n += c
-	}
-	return n
-}
-
-// ProbeCounter 探测在各域名上收到回应的次数与耗时（SLO 扣掉自己的探测用）。
-// 不分集群：经过同一个入口的探测都会被入口计数，哪个 Agent 发的都要扣
-type ProbeCounter interface {
-	// CountResponses previous = false 查 [now-since, now)，true 查上一段 [now-2·since, now-since)
-	CountResponses(ctx context.Context, since time.Duration, previous bool) (map[string]ProbeResponses, error)
-	// ResponsesBySlot 同 CountResponses（当前窗口），按 bucket 分段（与入口历史同一种分段）
-	ResponsesBySlot(ctx context.Context, since, bucket time.Duration) (map[ProbeSlot]ProbeResponses, error)
-	// Durations 探测的总耗时落在 bounds 各桶里的次数；bucket = 0 时按整个窗口（previous 同 CountResponses），
-	// > 0 时按段（只看当前窗口）
-	Durations(ctx context.Context, since time.Duration, previous bool, bounds []float64, bucket time.Duration) (map[ProbeSlot]ProbeDurations, error)
-}
-
-// ProbeQueryRepository 外部探测的结果（Agent 自己探测、经采集器写进 ClickHouse）
-type ProbeQueryRepository interface {
-	// Latest 每个域名最近 attempts 次的结果、最近一次的耗时、证书到期时间（回看 since）
-	Latest(ctx context.Context, clusterID string, since time.Duration, attempts int) ([]probe.HostLatest, error)
-	// Buckets 按时间分格的次数；host 为空 = 全部域名；withPhases 时带各段平均耗时
-	Buckets(ctx context.Context, clusterID, host string, rng ProbeRange, bucket time.Duration, withPhases bool) ([]probe.HostBuckets, error)
-	// LastFailure 一个域名在这段时间里最近一次没打开的（按 expect 算打得开的类别）；没有时为空列表
-	LastFailure(ctx context.Context, clusterID, host string, rng ProbeRange, expect string) ([]probe.Attempt, error)
-	ProbeCounter
-}
-
-// ProbeRange 探测按哪段时间取：From / To 都非零时按这一段（左闭右开），否则最近 Since
-type ProbeRange struct {
-	Since    time.Duration
-	From, To time.Time
 }
 
 // SLOQueryRepository SLO 查询仓库（按需查询）

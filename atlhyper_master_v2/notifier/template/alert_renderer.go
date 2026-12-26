@@ -7,6 +7,7 @@ import (
 	"embed"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"text/template"
 	"time"
@@ -15,7 +16,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/channel"
-	"AtlHyper/model_v3/probe"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 //go:embed templates/alert_*.tmpl
@@ -45,17 +46,23 @@ type Item struct {
 type AlertRenderer struct {
 	publicURL string         // Master 的对外地址；空 = 消息里不带页面链接
 	location  *time.Location // 消息里时间的显示时区
+	language  LanguageSource
 	templates map[string]*template.Template
 }
 
 // displayTimeLayout 消息里的时间格式：带时区缩写（如 JST / UTC），读的人不用猜是哪个时区
 const displayTimeLayout = "2006-01-02 15:04:05 MST"
 
+// LanguageSource 此刻用哪种语言写（后台写作语言的设置）；每渲染一条消息问一次
+type LanguageSource func() wording.Language
+
 // messageView 模板的输入：一条消息
 type messageView struct {
-	Title   string
-	Items   []itemView
-	Omitted int // 分组过大时没有逐条列出的条数
+	Title     string
+	Items     []itemView
+	Omitted   string // 分组过大时：另有几条没有逐条列出；空 = 都列出了
+	LinkLabel string // 邮件里链接前面的名字
+	LinkText  string // Slack 里链接的字
 }
 
 // itemView 模板的输入：消息里的一条告警
@@ -71,14 +78,19 @@ type fieldView struct {
 	Value string
 }
 
-// NewAlertRenderer 创建告警消息渲染器。publicURL 为空时消息里不带页面链接；location 为 nil 时按 UTC 显示时间
-func NewAlertRenderer(publicURL string, location *time.Location) (*AlertRenderer, error) {
+// NewAlertRenderer 创建告警消息渲染器。publicURL 为空时消息里不带页面链接；location 为 nil 时按 UTC 显示时间；
+// language 为 nil 时一直用默认语言
+func NewAlertRenderer(publicURL string, location *time.Location, language LanguageSource) (*AlertRenderer, error) {
 	if location == nil {
 		location = time.UTC
+	}
+	if language == nil {
+		language = func() wording.Language { return wording.Default }
 	}
 	renderer := &AlertRenderer{
 		publicURL: strings.TrimRight(strings.TrimSpace(publicURL), "/"),
 		location:  location,
+		language:  language,
 		templates: make(map[string]*template.Template),
 	}
 	for _, layout := range []string{"single", "group"} {
@@ -99,6 +111,12 @@ func (r *AlertRenderer) Render(receiverType string, items []Item, now time.Time)
 	if len(items) == 0 {
 		return nil, fmt.Errorf("没有可渲染的通知")
 	}
+	said := make([]Item, len(items)) // 「已经多久」按发的这一刻写：重复提醒、隔了一阵子才放出来的，不能照第一次说的时候
+	for i, item := range items {
+		said[i] = item
+		said[i].Alert = item.Alert.AsOf(now.In(r.location))
+	}
+	items = said
 	layout := "single"
 	if len(items) > 1 {
 		layout = "group"
@@ -108,21 +126,18 @@ func (r *AlertRenderer) Render(receiverType string, items []Item, now time.Time)
 		return nil, fmt.Errorf("没有适用于接收人类型 %q 的模板", receiverType)
 	}
 
-	// 告警内容来自集群，不可信：发往 Slack 的每一段动态文字都先转义
-	escape := func(text string) string { return text }
-	format := "text"
-	if receiverType == database.NotifyReceiverSlack {
-		escape, format = escapeSlack, "markdown"
-	}
+	// 告警内容来自集群，不可信：每一段动态文字都先处理
+	escape, format := outgoingText(receiverType)
 
-	view := messageView{Title: escape(messageTitle(items))}
+	c := wording.Of(r.language())
+	view := messageView{Title: escape(messageTitle(c, items, now)), LinkLabel: c.Message.LinkLabel, LinkText: c.Message.LinkText}
 	listed := items
 	if len(listed) > groupItemLimit {
-		view.Omitted = len(listed) - groupItemLimit
+		view.Omitted = wording.Fill(c.Message.Omitted, "n", len(listed)-groupItemLimit)
 		listed = listed[:groupItemLimit]
 	}
 	for _, item := range listed {
-		view.Items = append(view.Items, r.itemView(item, now, escape))
+		view.Items = append(view.Items, r.itemView(c, item, now, escape))
 	}
 
 	var buf bytes.Buffer
@@ -134,95 +149,136 @@ func (r *AlertRenderer) Render(receiverType string, items []Item, now time.Time)
 		body = truncateRunes(body, slackBodyLimit)
 	}
 	// 标题也按接收人类型转义：Slack 把它当作消息的纯文本摘要，同样会解析控制序列
-	return &channel.Message{Subject: view.Title, Body: body, Format: format}, nil
+	return &channel.Message{Subject: view.Title, Body: body, Format: format, Language: string(c.Language)}, nil
 }
 
 // RenderTest 测试消息：只用来验证接收人配置能否送达，不对应任何告警
 func (r *AlertRenderer) RenderTest(receiverName string, now time.Time) *channel.Message {
+	c := wording.Of(r.language())
 	return &channel.Message{
-		Subject: "AtlHyper 测试通知",
-		Body: fmt.Sprintf("这是一条测试消息，用于验证接收人「%s」的配置是否正确。\n发送时间: %s",
-			escapeSlack(receiverName), r.formatTime(now)),
-		Format: "text",
+		Subject:  c.Message.TestSubject,
+		Body:     wording.Fill(c.Message.TestBody, "receiver", escapeSlack(receiverName), "time", r.formatTime(now)),
+		Format:   "text",
+		Language: string(c.Language),
 	}
 }
 
-// messageTitle 单条：[集群] 严重度 · 主体 · 一句话摘要；分组：[集群] N 条通知（最高严重度）
-func messageTitle(items []Item) string {
-	first := items[0].Alert
+// messageTitle 单条：[集群] 严重度 · 主体 · 一句话摘要。几条合成一条的，手机通知栏里只有这一句：写最重的那一件是什么事，与另有几件
+func messageTitle(c *wording.Copy, items []Item, now time.Time) string {
+	cluster := items[0].Alert.ClusterID
 	if len(items) == 1 {
-		return fmt.Sprintf("[%s] %s", first.ClusterID, itemHead(&first))
+		return fmt.Sprintf("[%s] %s", cluster, itemHead(c, &items[0], now))
 	}
-	highest := first.Severity
-	for _, item := range items[1:] {
-		highest = alert.MaxSeverity(highest, item.Alert.Severity)
+	lead, allRecovered := &items[0], true
+	for i := range items {
+		item := &items[i]
+		good, leadGood := item.recovers(), lead.recovers()
+		allRecovered = allRecovered && good
+		if leadGood && !good || leadGood == good && item.Alert.Severity.Rank() > lead.Alert.Severity.Rank() {
+			lead = item
+		}
 	}
-	return fmt.Sprintf("[%s] %d 条通知（最高%s）", first.ClusterID, len(items), SeverityText(highest))
+	first := headLabel(c, lead) + " · " + lead.Alert.TitleText(c)
+	sentence := c.Message.GroupTitle
+	if allRecovered {
+		sentence = c.Message.RecoveredTitle
+	}
+	return wording.Fill(sentence, "cluster", cluster, "first", first, "n", len(items)-1)
 }
 
-// itemHead 严重度 · 主体 · 摘要。主体写成「类型 命名空间/名字」（aiops.DescribeEntity，与页面同一种说法；
-// 不是实体键的如域名原样）；没有主体的告警（如心跳）用告警标题占位
-func itemHead(a *alert.Alert) string {
-	subject := aiops.DescribeEntity(a.Label(alert.LabelSubject))
-	if subject == "" {
-		subject = a.Title
+// recovers 这一条说的是不是好了
+func (i *Item) recovers() bool {
+	return i.Kind == alert.KindResolved && i.Alert.SummaryFacts.Recovers()
+}
+
+// headLabel 开头写什么：好了的写「好了」，其余写严重度
+func headLabel(c *wording.Copy, item *Item) string {
+	if item.recovers() {
+		return c.Message.Recovered
 	}
-	parts := []string{SeverityText(a.Severity), subject}
-	if a.Summary != "" {
-		parts = append(parts, a.Summary)
+	return severityText(c, item.Alert.Severity)
+}
+
+// itemHead 严重度（或「好了」）· 主体 · 摘要（· 归在哪个源头下）。主体写成「类型 命名空间/名字」（aiops.DescribeEntityIn，
+// 与页面同一种说法；不是实体键的如域名原样）；没有主体的告警（如心跳）用告警标题占位
+func itemHead(c *wording.Copy, item *Item, now time.Time) string {
+	a := &item.Alert
+	subject := aiops.DescribeEntityIn(c, a.Label(alert.LabelSubject))
+	if subject == "" {
+		subject = a.TitleText(c)
+	}
+	summary := a.SummaryText(c)
+	if item.Kind == alert.KindRepeat && a.SummaryFacts != nil {
+		summary = a.SummaryFacts.StillBad(c, c.Duration(alertDuration(a, now)))
+	}
+	parts := []string{headLabel(c, item), subject}
+	for _, part := range []string{summary, linkedRootText(c, a)} {
+		if part != "" {
+			parts = append(parts, part)
+		}
 	}
 	return strings.Join(parts, " · ")
 }
 
-func (r *AlertRenderer) itemView(item Item, now time.Time, escape func(string) string) itemView {
-	a := &item.Alert
-	fields := []fieldView{{"变化", KindText(item.Kind)}}
+func (r *AlertRenderer) itemView(c *wording.Copy, item Item, now time.Time, escape func(string) string) itemView {
+	a, label := &item.Alert, &c.Message.Labels
+	kind := fieldView{label.Kind, itemKindText(c, &item)}
+	fields := []fieldView{kind}
+	brief := []fieldView{kind} // 分组消息里每条只占一行：变化、根因、持续时间；源头恢复时还有影响对象
 	add := func(label, value string) {
 		if value != "" {
 			fields = append(fields, fieldView{label, escape(value)})
 		}
 	}
-	// 主体、根因实体、影响范围与标题同一种说法（aiops.DescribeEntity；不是实体键的如域名原样）
-	add("主体", aiops.DescribeEntity(a.Label(alert.LabelSubject)))
-	add("根因实体", aiops.DescribeEntity(a.Detail(alert.DetailRootCause)))
-	add("成员数", a.Detail(alert.DetailMemberCount))
-	add("峰值风险", a.Detail(alert.DetailPeakRisk))
-	add("持续时间", formatDuration(alertDuration(a, now)))
-	if recurrence := a.Detail(alert.DetailRecurrence); recurrence != "0" {
-		add("复发次数", recurrence)
-	}
-	if item.Kind == alert.KindFlapping {
-		add("近 24 小时发生次数", a.Detail(alert.DetailOccurrences24h))
-	}
-	if item.Kind == alert.KindReoccurring {
-		add("这一轮反复第几次", a.Detail(alert.DetailReoccurrences))
-	}
-	add("最后心跳", r.formatStamp(a.Detail(alert.DetailLastHeartbeat)))
-	add("事件原因", a.Detail(alert.DetailEventReason))
-	add("事件次数", a.Detail(alert.DetailEventCount))
-	add("连续失败次数", a.Detail(alert.DetailProbeFailures))
-	add("最近一次失败", probeErrorText(a.Detail(alert.DetailProbeError)))
-	add("证书还剩天数", a.Detail(alert.DetailCertDaysLeft))
-	add("证书到期时间", r.formatStamp(a.Detail(alert.DetailCertNotAfter)))
-	add("同时出问题的对象", a.Detail(alert.DetailCoGroupTargets))
-	add("开始时间", r.formatTime(a.StartsAt))
-	add("影响范围", impactedText(item.Impacted, item.Affected))
-	if item.Kind == alert.KindResolved {
-		add("影响对象", impactOutcomeText(a))
-	}
-
-	// 分组消息里每条只占一行：变化、根因、峰值风险、持续时间；源头恢复时还有影响对象
-	var brief []string
-	for _, field := range fields {
-		switch field.Label {
-		case "变化", "根因实体", "峰值风险", "持续时间", "影响对象":
-			brief = append(brief, field.Label+": "+field.Value)
+	addBrief := func(label, value string) {
+		if value != "" {
+			add(label, value)
+			brief = append(brief, fields[len(fields)-1])
 		}
 	}
+	// 主体、根因实体、影响范围与标题同一种说法（aiops.DescribeEntityIn；不是实体键的如域名原样）
+	add(label.Subject, aiops.DescribeEntityIn(c, a.Label(alert.LabelSubject)))
+	if cause := a.Detail(alert.DetailRootCause); cause != a.Label(alert.LabelSubject) {
+		addBrief(label.RootCause, aiops.DescribeEntityIn(c, cause))
+	}
+	add(label.More, a.SummaryFacts.More(c))
+	add(label.UsualFrom, a.SummaryFacts.UsualFrom(c))
+	addBrief(label.Duration, c.Duration(alertDuration(a, now)))
+	if recurrence := a.Detail(alert.DetailRecurrence); recurrence != "0" {
+		add(label.Recurrence, recurrence)
+	}
+	if item.Kind == alert.KindFlapping {
+		add(label.Occurrences24h, a.Detail(alert.DetailOccurrences24h))
+	}
+	if item.Kind == alert.KindReoccurring {
+		add(label.Reoccurrences, a.Detail(alert.DetailReoccurrences))
+	}
+	add(label.LastHeartbeat, r.formatStamp(a.Detail(alert.DetailLastHeartbeat)))
+	if gap := a.Detail(alert.DetailTelemetryGap); gap != "" && item.Kind != alert.KindResolved {
+		add(label.TelemetryBlind, c.Message.TelemetryGap)
+		add(label.TelemetryLook, telemetryFirstLook(c, gap))
+	}
+	add(label.EventReason, a.Detail(alert.DetailEventReason))
+	add(label.EventCount, a.Detail(alert.DetailEventCount))
+	add(label.ProbeFailures, a.Detail(alert.DetailProbeFailures))
+	add(label.ProbeError, probeErrorText(c, a.Detail(alert.DetailProbeError)))
+	add(label.CertDaysLeft, a.Detail(alert.DetailCertDaysLeft))
+	add(label.CertNotAfter, r.formatStamp(a.Detail(alert.DetailCertNotAfter)))
+	add(label.GroupTargets, groupTargetsText(c, a))
+	add(label.StartedAt, r.formatTime(a.StartsAt))
+	add(label.Impact, impactedText(c, item.Impacted, item.Affected))
+	if item.Kind == alert.KindResolved {
+		addBrief(label.ImpactOutcome, impactOutcomeText(c, a))
+	}
+
+	briefTexts := make([]string, len(brief))
+	for i, field := range brief {
+		briefTexts[i] = field.Label + ": " + field.Value
+	}
 	return itemView{
-		Head:   escape(itemHead(a)),
+		Head:   escape(itemHead(c, &item, now)),
 		Fields: fields,
-		Brief:  strings.Join(brief, " · "),
+		Brief:  strings.Join(briefTexts, " · "),
 		Link:   r.incidentLink(a),
 	}
 }
@@ -248,91 +304,24 @@ func alertDuration(a *alert.Alert, now time.Time) time.Duration {
 	return now.Sub(a.StartsAt)
 }
 
-// KindText 变化的中文说法
-func KindText(kind alert.Kind) string {
-	switch kind {
-	case alert.KindFiring:
-		return "触发"
-	case alert.KindEscalated:
-		return "升级"
-	case alert.KindRecurred:
-		return "复发"
-	case alert.KindFlapping:
-		return "反复"
-	case alert.KindResolved:
-		return "恢复"
-	case alert.KindRepeat:
-		return "重复提醒"
-	case alert.KindReoccurring:
-		return "反复出现"
-	default:
-		return string(kind)
+// KindText 变化的说法；没登记的照原码
+func KindText(c *wording.Copy, kind alert.Kind) string {
+	if text, ok := c.Message.Kinds[string(kind)]; ok {
+		return text
 	}
+	return string(kind)
 }
 
-// SeverityText 严重度的中文说法
+// SeverityText 严重度的中文说法（给模型看的策略说明用）
 func SeverityText(severity alert.Severity) string {
-	switch severity {
-	case alert.SeverityLow:
-		return "低"
-	case alert.SeverityMedium:
-		return "中"
-	case alert.SeverityHigh:
-		return "高"
-	case alert.SeverityCritical:
-		return "严重"
-	default:
-		return string(severity)
-	}
+	return severityText(wording.Of(wording.Default), severity)
 }
 
-// probeErrorText 外部探测最近一次失败：失败类别的中文说法，或状态码（收到了回应但不算打得开）
-func probeErrorText(code string) string {
-	switch code {
-	case "":
-		return ""
-	case probe.ErrorDNS:
-		return "域名解析失败"
-	case probe.ErrorConnect:
-		return "连不上"
-	case probe.ErrorTLS:
-		return "加密握手失败（证书有问题）"
-	case probe.ErrorTimeout:
-		return "超时"
-	case probe.ErrorOther:
-		return "其它错误"
+func severityText(c *wording.Copy, severity alert.Severity) string {
+	if text, ok := c.Words.Severities[string(severity)]; ok {
+		return text
 	}
-	return "状态码 " + code
-}
-
-// formatDuration 把时长写成「2 天 1 小时」「1 小时 5 分钟」「5 分钟」；最多两段
-func formatDuration(d time.Duration) string {
-	if d < time.Minute {
-		return "不到 1 分钟"
-	}
-	days := int(d / (24 * time.Hour))
-	hours := int(d/time.Hour) % 24
-	minutes := int(d/time.Minute) % 60
-
-	var parts []string
-	if days > 0 {
-		parts = append(parts, fmt.Sprintf("%d 天", days))
-	}
-	if hours > 0 {
-		parts = append(parts, fmt.Sprintf("%d 小时", hours))
-	}
-	if minutes > 0 && days == 0 {
-		parts = append(parts, fmt.Sprintf("%d 分钟", minutes))
-	}
-	if len(parts) > 2 {
-		parts = parts[:2]
-	}
-	return strings.Join(parts, " ")
-}
-
-// escapeSlack Slack 文本里 & < > 是控制字符（<!channel>、<链接|文字>），按官方约定转义
-func escapeSlack(text string) string {
-	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(text)
+	return string(severity)
 }
 
 // truncateRunes 按字符数截断，被截断时以省略号结尾
@@ -361,49 +350,60 @@ func (r *AlertRenderer) formatStamp(stamp string) string {
 // maxImpactedListed 影响范围里最多列几个对象，其余写「等」
 const maxImpactedListed = 5
 
+// maxOutcomeListed 恢复时写它们各自怎样了，多列几个：各自说过的几起也在里面，不再单独说好了
+const maxOutcomeListed = 12
+
 // impactedText 「N 个对象：a、b、c 等」，每个写成「类型 命名空间/名字」；有被连带、没开事件的对象时接着写
 // 「另有 M 个对象被连带：…」（没有受影响的事件时写「M 个对象被连带：…」）；都没有时为空串（不显示这一行）
-func impactedText(subjects, affected []string) string {
+func impactedText(c *wording.Copy, subjects, affected []string) string {
+	m := &c.Message
 	var parts []string
 	if len(subjects) > 0 {
-		parts = append(parts, fmt.Sprintf("%d 个对象：%s", len(subjects), listedSubjects(subjects)))
+		parts = append(parts, wording.Fill(m.Impacted, "n", len(subjects), "list", listedSubjects(c, subjects, maxImpactedListed)))
 	}
 	if len(affected) > 0 {
-		lead := ""
+		sentence := m.Affected
 		if len(subjects) > 0 {
-			lead = "另有 "
+			sentence = m.AlsoAffected
 		}
-		parts = append(parts, fmt.Sprintf("%s%d 个对象被连带：%s", lead, len(affected), listedSubjects(affected)))
+		parts = append(parts, wording.Fill(sentence, "n", len(affected), "list", listedSubjects(c, affected, maxImpactedListed)))
 	}
-	return strings.Join(parts, "；")
+	return strings.Join(parts, c.Words.ClauseSeparator)
 }
 
 // impactOutcomeText 源头恢复时归到它下面过的受影响主体现在怎样：「已一并恢复 N 个：…；已回落，确认中 K 个：…；仍未恢复 M 个：…」；
 // 读不到状态的单写一段；都没有时为空串（不显示这一行）
-func impactOutcomeText(a *alert.Alert) string {
+func impactOutcomeText(c *wording.Copy, a *alert.Alert) string {
 	var parts []string
-	for _, part := range []struct{ label, key string }{
-		{"已一并恢复", alert.DetailImpactRecovered}, {"已回落，确认中", alert.DetailImpactClearing},
-		{"仍未恢复", alert.DetailImpactOngoing}, {"状态未知", alert.DetailImpactUnknown},
-	} {
-		if value := a.Detail(part.key); value != "" {
+	for _, key := range []string{alert.DetailImpactRecovered, alert.DetailImpactClearing, alert.DetailImpactOngoing, alert.DetailImpactUnknown} {
+		if value := a.Detail(key); value != "" {
 			subjects := strings.Split(value, ",")
-			parts = append(parts, fmt.Sprintf("%s %d 个：%s", part.label, len(subjects), listedSubjects(subjects)))
+			parts = append(parts, wording.Fill(c.Message.Outcomes[key], "n", len(subjects), "list", listedSubjects(c, subjects, maxOutcomeListed)))
 		}
 	}
-	return strings.Join(parts, "；")
+	return strings.Join(parts, c.Words.ClauseSeparator)
+}
+
+// groupTargetsText 一组里前几个对象；以前落库的没有实体键，照当时写好的原文
+func groupTargetsText(c *wording.Copy, a *alert.Alert) string {
+	keys := a.Detail(alert.DetailCoGroupTargetKeys)
+	if keys == "" {
+		return a.Detail(alert.DetailCoGroupTargets)
+	}
+	count, _ := strconv.Atoi(a.Detail(alert.DetailCoGroupSize)) // 读不出数时不写「…」
+	return alert.GroupTargetsText(c, strings.Split(keys, ","), count)
 }
 
 // listedSubjects 「a、b、c 等」，每个写成「类型 命名空间/名字」，过多时只列前几个
-func listedSubjects(subjects []string) string {
+func listedSubjects(c *wording.Copy, subjects []string, most int) string {
 	listed := subjects
 	suffix := ""
-	if len(listed) > maxImpactedListed {
-		listed, suffix = listed[:maxImpactedListed], " 等"
+	if len(listed) > most {
+		listed, suffix = listed[:most], c.Message.ListMore
 	}
 	names := make([]string, len(listed))
 	for i, subject := range listed {
-		names[i] = aiops.DescribeEntity(subject)
+		names[i] = aiops.DescribeEntityIn(c, subject)
 	}
-	return strings.Join(names, "、") + suffix
+	return strings.Join(names, c.Words.ListSeparator) + suffix
 }

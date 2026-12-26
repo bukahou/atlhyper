@@ -29,7 +29,7 @@ func nodeGroupRows(at time.Time, members int) []*database.AIOpsIncident {
 func TestDescribeCoGroup_Node(t *testing.T) {
 	at := time.Date(2026, 12, 9, 9, 3, 34, 0, time.UTC)
 	rows := nodeGroupRows(at, 3)
-	got := describeCoGroup(rows[0], rows)
+	got := describeCoGroup(rows[0], rows, "")
 	for _, want := range []string{"节点 node-a", "不就绪或重启", "4 起", "Deployment ns-01/app-01", "这一起是代表", "节点本身", "按这台节点查变更"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺「%s」：\n%s", want, got)
@@ -38,11 +38,11 @@ func TestDescribeCoGroup_Node(t *testing.T) {
 	if strings.Contains(got, "同一组副本") || strings.Contains(got, "同一时刻") || strings.Contains(got, "关键证据") {
 		t.Errorf("不按别的种类写：\n%s", got)
 	}
-	if member := describeCoGroup(rows[1], rows); !strings.Contains(member, "代表是 inc-node") {
+	if member := describeCoGroup(rows[1], rows, ""); !strings.Contains(member, "代表是 inc-node") {
 		t.Errorf("组员写代表是哪一起：\n%s", member)
 	}
 	skip := &aiops.InvestigationSkip{Reason: aiops.InvestigationSkipGrouped, GroupIncidentID: "inc-node", GroupSize: 4, GroupKind: "node"}
-	if got := groupedSkipText(skip); got != "这一起的对象在节点不就绪或重启的那台节点上，与另外 3 起归成一组，只自动调查节点那一起（inc-node）" {
+	if got := groupedSkipText(skip); got != "这一起与一台出事的节点归成一组（另外 3 起），只自动调查节点那一起（inc-node）" {
 		t.Errorf("时间线给模型的一句：%q", got)
 	}
 }

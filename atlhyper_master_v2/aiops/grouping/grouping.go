@@ -11,6 +11,7 @@
 package grouping
 
 import (
+	"slices"
 	"sort"
 	"time"
 
@@ -30,6 +31,7 @@ type Candidate struct {
 	IncidentID string
 	SubjectKey string
 	StartedAt  time.Time // 这一轮异常的起点
+	WorsenedAt time.Time // 坏到现在这个严重度的时刻；零值 = 与起点同时
 	Risk       float64
 	Members    []string // 主体的成员实体键（工作负载 = 它的 Pod；Service / Node 等 = 自身）
 	// AffectedOnly 只能挂到别人下面、不当任何事件的上游（也就不会成为源头）：引擎外（告警条件、自带检测）开的事件，
@@ -41,6 +43,8 @@ type Candidate struct {
 type Link struct {
 	RootIncidentID string
 	Path           []aiops.LinkPathStep
+	// NearIncidentID 源头比它早 aiops.RootLongBefore 以上时，上游里与它前后脚坏的、走得最上的那个；没有为空
+	NearIncidentID string
 }
 
 // Group 对一个集群的活跃事件归组。返回 受影响事件号 → 归到的源头与路径；独立事件与源头不在结果里
@@ -73,9 +77,34 @@ func Group(candidates []Candidate, graph *aiops.DependencyGraph) map[string]Link
 		links[candidates[y].IncidentID] = Link{
 			RootIncidentID: candidates[root].IncidentID,
 			Path:           g.pathBetween(y, root),
+			NearIncidentID: near(candidates, y, root, upstream),
 		}
 	}
 	return links
+}
+
+// near 源头早就开着时，与 y 前后脚坏的上游里走到最上的那个。上游可能早就跟着源头开了一起「低」的、刚刚才真的坏：按它变坏的时刻比
+func near(candidates []Candidate, y, root int, upstream [][]int) string {
+	recent := func(x int) bool {
+		worsened := candidates[x].StartedAt
+		if candidates[x].WorsenedAt.After(worsened) {
+			worsened = candidates[x].WorsenedAt
+		}
+		return x != root && candidates[y].StartedAt.Sub(worsened) < aiops.RootLongBefore
+	}
+	if candidates[y].StartedAt.Sub(candidates[root].StartedAt) < aiops.RootLongBefore {
+		return ""
+	}
+	kept := make([][]int, len(upstream))
+	for i := range upstream {
+		if recent(i) {
+			kept[i] = slices.DeleteFunc(slices.Clone(upstream[i]), func(x int) bool { return !recent(x) })
+		}
+	}
+	if top := pickRoot(candidates, topmost(y, kept)); top != y {
+		return candidates[top].IncidentID
+	}
+	return ""
 }
 
 // topmost 沿上游关系走到的最上游事件（没有上游的）；链上有环、走不到这样的事件时，返回走到的全部（含自己）

@@ -175,8 +175,8 @@ func TestStore_PermanentErrorDoesNotBlockQueue(t *testing.T) {
 
 	repo.failNext = 1
 	repo.failWith = errors.New("constraint failed: UNIQUE constraint failed (1555)")
-	store.AddTimeline(ctx, "inc-1", time.Now(), aiops.TimelineStateChange, "default/pod/a", "")
-	store.AddTimeline(ctx, "inc-2", time.Now(), aiops.TimelineStateChange, "default/pod/b", "")
+	store.submit(ctx, store.timelineWrite("inc-1", time.Now(), aiops.TimelineStateChange, "default/pod/a", ""))
+	store.submit(ctx, store.timelineWrite("inc-2", time.Now(), aiops.TimelineStateChange, "default/pod/b", ""))
 
 	if fmt.Sprint(repo.writes) != fmt.Sprint([]string{"timeline:inc-2:state_change"}) {
 		t.Errorf("writes = %v, want 只有 inc-2 成功", repo.writes)
@@ -216,7 +216,7 @@ func TestStore_PendingQueueIsBounded(t *testing.T) {
 
 	repo.failNext = 1 << 30
 	for i := 0; i < maxPendingWrites+50; i++ {
-		store.AddTimeline(ctx, fmt.Sprintf("inc-%d", i), time.Now(), aiops.TimelineStateChange, "default/pod/a", "")
+		store.submit(ctx, store.timelineWrite(fmt.Sprintf("inc-%d", i), time.Now(), aiops.TimelineStateChange, "default/pod/a", ""))
 	}
 	if got := store.PendingWrites(); got != maxPendingWrites {
 		t.Errorf("队列长度 = %d, want 上限 %d", got, maxPendingWrites)

@@ -236,15 +236,23 @@ func oneOf(value string, allowed ...string) bool {
 // 其余错误只记日志，不向外透露内部细节
 func (h *NotifyHandler) writeError(w http.ResponseWriter, action string, err error) {
 	var inUse *model.NotifyReceiverInUseError
+	var problem *model.InputProblem
 	switch {
+	case errors.As(err, &problem):
+		handler.WriteInputProblem(w, http.StatusBadRequest, problem)
 	case errors.Is(err, model.ErrInvalidNotifyInput):
 		handler.WriteError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, database.ErrNotifyRuleOrderMismatch):
 		handler.WriteError(w, http.StatusBadRequest, "ids 必须恰好包含全部规则各一次")
 	case errors.As(err, &inUse):
-		handler.WriteError(w, http.StatusConflict, inUse.Error())
+		rules := inUse.Rules
+		if rules == nil {
+			rules = []string{}
+		}
+		handler.WriteJSON(w, http.StatusConflict, handler.FieldError{Error: inUse.Error(), Code: handler.CodeInvalidParams, Field: "id",
+			Problem: model.ProblemReceiverInUse, Params: map[string]any{"rules": rules, "defaultPolicy": inUse.DefaultPolicy}})
 	case errors.Is(err, database.ErrNotifyReceiverNameTaken):
-		handler.WriteError(w, http.StatusConflict, "接收人名称已存在")
+		handler.WriteJSON(w, http.StatusConflict, handler.FieldError{Error: "接收人名称已存在", Code: handler.CodeInvalidParams, Field: "name", Problem: model.ProblemNameTaken})
 	case errors.Is(err, database.ErrNotifyReceiverNotFound):
 		handler.WriteError(w, http.StatusNotFound, "接收人不存在")
 	case errors.Is(err, database.ErrNotifyRuleNotFound):

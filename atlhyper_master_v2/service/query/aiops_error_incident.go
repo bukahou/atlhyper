@@ -17,7 +17,11 @@ func (q *AIOpsQuery) ErrorIncident(ctx context.Context, incidentID string, canRe
 	if q.aiopsEngine == nil || incidentID == "" {
 		return nil
 	}
-	d := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	d, err := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	if err != nil {
+		errorIncidentLog.Warn("读错误详情里那起事件失败，这一次不显示它", "incident", incidentID, "err", err)
+		return nil
+	}
 	if d == nil {
 		return nil
 	}
@@ -33,6 +37,10 @@ func (q *AIOpsQuery) ErrorIncident(ctx context.Context, incidentID string, canRe
 	out.Investigation = inv.Status
 	if inv.Status == model.InvestigationDone {
 		out.ConfidencePct = int(math.Round(inv.Findings.Confidence * 100))
+		if c := inv.Findings.Causes; c != nil {
+			lead := c.Lead()
+			out.CauseKind, out.CausePct = lead.Kind, int(math.Round(lead.Confidence*100))
+		}
 		out.HasFix = len(inv.Proposals) > 0 || len(inv.Findings.CodeFixes) > 0
 	}
 	return out

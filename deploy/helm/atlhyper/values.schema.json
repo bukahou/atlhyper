@@ -1,0 +1,184 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "global": { "type": "object" },
+    "clusterId": {
+      "type": "string",
+      "pattern": "^$|^[a-z0-9]([a-z0-9.-]{0,61}[a-z0-9])?$",
+      "description": "Lowercase letters, digits, - and ., at most 63 characters, starting and ending with a letter or digit"
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "registry": { "type": "string", "minLength": 1 },
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string" },
+        "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "imagePullSecrets": { "type": "array", "items": { "type": "object" } },
+    "admin": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "username": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,31}$" } }
+    },
+    "secrets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "existingSecret": { "type": "string" } }
+    },
+    "persistence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "storageClass": { "type": "string" } }
+    },
+    "telemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "enabled": { "type": "boolean" } }
+    },
+    "controller": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "imageTag": { "type": "string" },
+        "publicURL": { "type": "string", "pattern": "^$|^https?://" },
+        "timezone": { "type": "string", "minLength": 1 },
+        "extraEnv": { "$ref": "#/definitions/env" },
+        "extraVolumes": { "type": "array", "items": { "type": "object" } },
+        "extraVolumeMounts": { "type": "array", "items": { "type": "object" } },
+        "persistence": { "$ref": "#/definitions/volume" },
+        "resources": { "type": "object" },
+        "nodeSelector": { "type": "object" },
+        "tolerations": { "type": "array" },
+        "affinity": { "type": "object" }
+      }
+    },
+    "web": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "imageTag": { "type": "string" },
+        "resources": { "type": "object" },
+        "nodeSelector": { "type": "object" },
+        "tolerations": { "type": "array" },
+        "affinity": { "type": "object" }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "imageTag": { "type": "string" },
+        "rbac": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "readOnly": { "type": "boolean" } }
+        },
+        "extraEnv": { "$ref": "#/definitions/env" },
+        "resources": { "type": "object" },
+        "nodeSelector": { "type": "object" },
+        "tolerations": { "type": "array" },
+        "affinity": { "type": "object" }
+      }
+    },
+    "clickhouse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": { "type": "string", "minLength": 1 },
+        "externalEndpoint": { "type": "string", "pattern": "^$|^[A-Za-z0-9.-]+:[0-9]+$" },
+        "externalUsername": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+$" },
+        "externalPassword": { "type": "string", "pattern": "^[A-Za-z0-9]*$" },
+        "database": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+        "retention": { "type": "string", "pattern": "^[1-9][0-9]*h$" },
+        "persistence": { "$ref": "#/definitions/volume" },
+        "resources": { "type": "object" },
+        "nodeSelector": { "type": "object" },
+        "tolerations": { "type": "array" },
+        "affinity": { "type": "object" }
+      }
+    },
+    "collector": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": { "type": "string", "minLength": 1 },
+        "scrape": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kubelet": { "type": "boolean" },
+            "ciliumEnvoy": { "type": "boolean" },
+            "ciliumDrops": { "type": "boolean" }
+          }
+        },
+        "resources": { "type": "object" },
+        "nodeSelector": { "type": "object" },
+        "tolerations": { "type": "array" },
+        "affinity": { "type": "object" }
+      }
+    },
+    "nodeExporter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": { "type": "string", "minLength": 1 },
+        "existingService": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "namespace": { "type": "string" },
+            "name": { "type": "string" }
+          }
+        },
+        "resources": { "type": "object" }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "enabled": { "type": "boolean" } }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "className": { "type": "string" },
+        "annotations": { "type": "object" },
+        "host": { "type": "string" },
+        "tlsSecret": { "type": "string" }
+      }
+    },
+    "gateway": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "annotations": { "type": "object" },
+        "parentRefs": { "type": "array", "items": { "type": "object", "required": ["name"] } },
+        "hostnames": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  },
+  "definitions": {
+    "env": {
+      "type": "array",
+      "items": { "type": "object", "required": ["name"] }
+    },
+    "volume": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": { "type": "string", "pattern": "^[0-9.]+([KMGTP]i?)?$" },
+        "existingClaim": { "type": "string" }
+      }
+    }
+  }
+}

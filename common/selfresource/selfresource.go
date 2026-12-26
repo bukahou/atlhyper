@@ -120,3 +120,22 @@ func K8sNamespaceOr(configured string) string {
 	}
 	return strings.TrimSpace(string(b))
 }
+
+// K8sPodNameOr 给了就用给的；没给、又在集群里时取容器的主机名（K8s 把它设成 Pod 名）；不在集群里时为空
+func K8sPodNameOr(configured string) string {
+	return podNameOr(configured, serviceAccountNamespaceFile)
+}
+
+func podNameOr(configured, namespaceFile string) string {
+	if configured != "" {
+		return configured
+	}
+	if _, err := os.Stat(namespaceFile); err != nil {
+		return ""
+	}
+	host, err := os.Hostname()
+	if err != nil {
+		return ""
+	}
+	return host
+}

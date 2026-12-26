@@ -1,0 +1,1116 @@
+=== zh · 触发 ===
+[prod] 高 · Deployment shop/checkout · 容器反复被终止，2 个副本断了 1 个，剩下的还在接请求
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+影响范围: 1 个对象：服务 shop/cart；另有 2 个对象被连带：入口 shop/web、服务 shop/pay
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 升级 ===
+[prod] 严重 · Deployment shop/checkout · 容器反复被终止，2 个副本全断了，现在接不了请求（变重了：高 → 严重）
+
+变化: 升级
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 恢复 ===
+[prod] 好了 · Deployment shop/checkout · 一共坏了 25 分钟（容器反复被终止）
+
+变化: 恢复
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+影响对象: 已一并恢复 2 个：服务 shop/cart、入口 shop/web
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 重复提醒 ===
+[prod] 高 · Deployment shop/checkout · 还没好，已经 25 分钟：容器反复被终止，2 个副本断了 1 个，剩下的还在接请求
+
+变化: 重复提醒
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 归组 ===
+[prod] 严重 · 节点 node-1 不就绪或重启过，连同它一共 7 个对象出了问题 · 节点 node-1、Deployment shop/checkout、服务 shop/cart …
+
+变化: 触发
+持续时间: 4 分钟
+同时出问题的对象: 节点 node-1、Deployment shop/checkout、服务 shop/cart …
+开始时间: 2026-12-24 03:26:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 从外面打不开 ===
+[prod] 高 · 入口 shop/web · shop.example.com 从外面打不开，连着 3 次了，背后的 Deployment shop/web 一个就绪的都没有
+
+变化: 触发
+主体: 入口 shop/web
+持续时间: 25 分钟
+连续失败次数: 3
+最近一次失败: 状态码 502
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 监控数据断了 ===
+[prod] 高 · 监控数据断了 · 没有新的监控数据进来
+
+变化: 触发
+持续时间: 12 分钟
+这段时间看不到: 服务的错误率、延迟、请求量和错误日志，网站从外面打不打得开，节点的磁盘：这些变坏了不会提醒。Pod、节点、任务的状态照常在看；已经开着的事件停在原样，不会写成已恢复
+先去看: 采集器（OTel Collector）是不是停了，再看它往 ClickHouse 写有没有报错
+开始时间: 2026-12-24 03:18:00 UTC
+
+=== zh · Agent 失联 ===
+[prod] 严重 · Agent 离线 · Agent 联系不上了，这个集群现在看不到、也管不了：先看 Agent 在不在跑、网络通不通
+
+变化: 触发
+持续时间: 不到 1 分钟
+最后心跳: 2026-12-24 03:28:00 UTC
+开始时间: 2026-12-24 03:30:00 UTC
+
+=== zh · 发布卡住 ===
+[prod] 高 · Deployment shop/checkout · 发布卡住：新版本 12 分钟没起来，旧版本还在接请求；容器 app 拉不到镜像
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 内存撑满 ===
+[prod] 中 · Deployment shop/checkout · 容器 app 内存到了上限 512Mi，12-24 03:27 UTC 被系统终止；已经自己起来了
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+细节: 先看它的内存曲线：一路涨上去的多半是漏，突然冲高的看那一刻在处理什么
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 持续变差 ===
+[prod] 高 · Deployment shop/checkout · P95 480 毫秒，平时最多 240 毫秒，已经 25 分钟
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+平时怎么算的: 前 7 天这个时候最高 240 毫秒，变差之前的几小时 230 毫秒
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 错误率升高，指得出接口 ===
+[prod] 高 · 服务 shop/checkout · 12% 的请求失败，平时最多 0.3%，已经 25 分钟，主要是接口 POST /orders：现在 40%，平时 0.2%
+
+变化: 触发
+主体: 服务 shop/checkout
+平时怎么算的: 前 7 天这个时候最高 0.3%，变差之前的几小时 0.2%
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 又出现了 ===
+[prod] 高 · Deployment shop/checkout · 又出现了：容器反复被终止，3 个副本断了 1 个，剩下的还在接请求
+
+变化: 复发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+持续时间: 25 分钟
+复发次数: 1
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 反复出现 ===
+[prod] 高 · Deployment shop/checkout · 反复出现，第 3 次了：容器反复被终止，3 个副本断了 1 个，剩下的还在接请求
+
+变化: 反复出现
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+持续时间: 25 分钟
+复发次数: 1
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 全集群错误日志 ===
+[prod] 中 · 全集群的错误日志 · 5 分钟的错误日志 1200 条，平时 90 条，主要来自 checkout、cart
+
+变化: 触发
+主体: 全集群的错误日志
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 内存快到上限 ===
+[prod] 中 · Deployment shop/checkout · 内存大约 5 小时后到上限（现在 452Mi，上限 512Mi），先重启能顶一阵
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+细节: 容器 app 的内存一直在涨：现在 452Mi，上限 512Mi；从 12-23 18:30 UTC 起平均每小时涨 12Mi。照这样涨，大约 12-24 08:30 到 09:30 UTC 之间到上限，到了会被系统终止。先重启能顶一阵，再查它为什么一直涨
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 发布完读不到数据 ===
+[prod] 中 · 入口 shop/web · 读不到数据，不知道好没好；发布 web 已经到点了
+
+变化: 触发
+主体: 入口 shop/web
+持续时间: 25 分钟
+连续失败次数: 0
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 数据回来了还坏着，入口 ===
+[prod] 高 · 入口 shop/web · 数据回来了，还没好：shop.example.com 从外面打不开，连着 3 次了；从 12-24 02:40 UTC 坏到现在，02:55 到 03:30 读不到数据
+
+变化: 触发
+主体: 入口 shop/web
+持续时间: 50 分钟
+连续失败次数: 3
+开始时间: 2026-12-24 02:40:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 数据回来了还坏着，工作负载 ===
+[prod] 严重 · Deployment shop/checkout · 数据回来了，还没好：容器反复被终止，2 个副本全断了，现在接不了请求；从 12-24 02:40 UTC 坏到现在，02:55 到 03:30 读不到数据
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+持续时间: 50 分钟
+开始时间: 2026-12-24 02:40:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 几件合成一条 ===
+[prod] 高 · 服务 shop/checkout 链路错误率升高（比平时高很多，一直没降），另有 2 件
+
+- 高 · 服务 shop/checkout · 12% 的请求失败，平时最多 0.3%，已经 25 分钟
+  变化: 触发 · 持续时间: 25 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-1
+
+- 好了 · Deployment shop/checkout · 一共坏了 25 分钟（容器反复被终止）
+  变化: 恢复 · 根因实体: Pod shop/checkout-7d4b9 · 持续时间: 25 分钟 · 影响对象: 已一并恢复 2 个：服务 shop/cart、入口 shop/web
+  事件详情: https://atlhyper.example.com/incidents/inc-1
+
+- 高 · 入口 shop/web · shop.example.com 从外面打不开，连着 3 次了，背后的 Deployment shop/web 一个就绪的都没有
+  变化: 触发 · 持续时间: 25 分钟
+  事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 几件都好了 ===
+[prod] 好了 · Deployment shop/checkout 容器异常（反复被终止），另有 1 件也好了
+
+- 好了 · Deployment shop/checkout · 一共坏了 25 分钟（容器反复被终止）
+  变化: 恢复 · 根因实体: Pod shop/checkout-7d4b9 · 持续时间: 25 分钟 · 影响对象: 已一并恢复 2 个：服务 shop/cart、入口 shop/web
+  事件详情: https://atlhyper.example.com/incidents/inc-1
+
+- 好了 · Deployment shop/checkout · 一共坏了 25 分钟（容器反复被终止）
+  变化: 恢复 · 根因实体: Pod shop/checkout-7d4b9 · 持续时间: 25 分钟 · 影响对象: 已一并恢复 2 个：服务 shop/cart、入口 shop/web
+  事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 备份失败 ===
+[prod] 高 · Job shop/db-backup · Job 失败（重试次数用完）
+
+变化: 触发
+主体: Job shop/db-backup
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 告警条件 ===
+[prod] 高 · Deployment shop/checkout · 「checkout errors」过线：现在 7.4%，高于 5.0%，已持续 5 分钟
+
+变化: 触发
+主体: Deployment shop/checkout
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 计划内的中断转成正常故障 ===
+[prod] 高 · Deployment shop/checkout · 容器反复被终止，2 个副本断了 1 个，剩下的还在接请求（发布 checkout 完成 2 分钟了还没好）
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 转交 ===
+[prod] Deployment shop/checkout · alice 把这起事件转交给 bob
+
+变化: 转交
+主体: Deployment shop/checkout
+留言: checkout
+时间: 2026-12-24 03:30:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 方案失败 ===
+[prod] Deployment shop/checkout · 方案「checkout」（调副本数）的对象被别处改过（kubectl 改过同一个字段），为了不覆盖别人的改动，没有自动改回或重发，需要人看
+
+变化: 方案失败
+主体: Deployment shop/checkout
+方案: checkout
+对象: Deployment shop/checkout
+时间: 2026-12-24 03:30:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 有一个方案等你批准 ===
+[prod] 有一个方案等你批准：把 Deployment shop/checkout 回到上一次的镜像（原因：容器反复被终止）
+
+变化: 方案等你批准
+方案: checkout
+要改什么: 把 Deployment shop/checkout 的 app 回到上一次的镜像 registry.example.com/shop/checkout:1.4.1
+为了哪件事: Deployment shop/checkout · 容器反复被终止，2 个副本断了 1 个，剩下的还在接请求
+多久作废: 这起事件关闭时还没批，或者又查出了新的结论，就作废；没有别的期限
+
+事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== zh · 有几个方案等你批准 ===
+[prod] 有 6 个方案等你批准：把 Deployment shop/checkout 回到上一次的镜像（原因：容器反复被终止）；另有 5 个
+
+- 把 Deployment shop/checkout 回到上一次的镜像（原因：容器反复被终止）
+  方案: checkout · 要改什么: 把 Deployment shop/checkout 的 app 回到上一次的镜像 registry.example.com/shop/checkout:1.4.1 · 多久作废: 这起事件关闭时还没批，或者又查出了新的结论，就作废；没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- 把 Deployment shop/checkout 的副本数改成 4（原因：容器反复被终止）
+  方案: checkout · 要改什么: 把 Deployment shop/checkout 的副本数改成 4 · 多久作废: 这起事件关闭时还没批，或者又查出了新的结论，就作废；没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- 给 Deployment shop/checkout 换镜像（原因：容器反复被终止）
+  方案: checkout · 要改什么: 把 Deployment shop/checkout 的 app 换成镜像 mirror.example.com/shop/checkout:1.4.3；镜像仓库也换了：registry.example.com/shop/checkout → mirror.example.com/shop/checkout · 多久作废: 这起事件关闭时还没批，或者又查出了新的结论，就作废；没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- 滚动重启 Deployment shop/cart（原因：Deployment shop/checkout · 容器反复被终止）
+  方案: checkout · 要改什么: 滚动重启 Deployment shop/cart · 多久作废: 这起事件关闭时还没批，或者又查出了新的结论，就作废；没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- 把 Deployment shop/checkout 的请求 CPU 改成 200m、上限内存改成 1Gi（原因：容器反复被终止）
+  方案: checkout · 要改什么: 把 Deployment shop/checkout 的 app 的请求 CPU 改成 200m、上限内存改成 1Gi · 多久作废: 这起事件关闭时还没批，或者又查出了新的结论，就作废；没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- 抓一次 checkout 的剖析（只读）（原因：Deployment shop/checkout · 容器反复被终止）
+  要改什么: 抓一次 checkout 的剖析（只读，不改任何东西） · 多久作废: 这起事件关闭时还没批就作废，没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== zh · 有一个方案要你去 git 里改 ===
+[prod] 有一个方案要你去 git 里改：把 Deployment shop/checkout 回到上一次的镜像（原因：容器反复被终止）
+
+变化: 方案要你去 git 里改
+方案: checkout
+要改什么: 把 Deployment shop/checkout 的 app 回到上一次的镜像 registry.example.com/shop/checkout:1.4.1
+去哪改: https://git.example.com/infra.git 的 apps/shop 下，spec.template.spec.containers[name=app].image 改成 registry.example.com/shop/checkout:1.4.1（归 Argo CD 管，在集群里改会被改回）
+为了哪件事: Deployment shop/checkout · 容器反复被终止，2 个副本断了 1 个，剩下的还在接请求
+多久作废: 这起事件关闭，或者又查出了新的结论，这份方案就作废；没有别的期限
+
+事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== zh · 有两个方案要你去 git 里改 ===
+[prod] 有 2 个方案要你去 git 里改：把 Deployment shop/checkout 回到上一次的镜像（原因：容器反复被终止）；另有 1 个
+
+- 把 Deployment shop/checkout 回到上一次的镜像（原因：容器反复被终止）
+  方案: checkout · 要改什么: 把 Deployment shop/checkout 的 app 回到上一次的镜像 registry.example.com/shop/checkout:1.4.1 · 去哪改: https://git.example.com/infra.git 的 apps/shop 下，spec.template.spec.containers[name=app].image 改成 registry.example.com/shop/checkout:1.4.1（归 Argo CD 管，在集群里改会被改回） · 多久作废: 这起事件关闭，或者又查出了新的结论，这份方案就作废；没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- 把 Deployment shop/checkout 的副本数改成 4（原因：容器反复被终止）
+  方案: checkout · 要改什么: 把 Deployment shop/checkout 的副本数改成 4 · 去哪改: https://git.example.com/infra.git 的 apps/shop 下，spec.replicas 改成 4（归 Argo CD 管，在集群里改会被改回） · 多久作废: 这起事件关闭，或者又查出了新的结论，这份方案就作废；没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== zh · 有一个方案要你去改 HPA ===
+[prod] 有一个方案要你去改 HPA：把 Deployment shop/checkout 的副本数改成 4（原因：容器反复被终止）
+
+变化: 方案要你去改 HPA
+方案: checkout
+要改什么: 把 Deployment shop/checkout 的副本数改成 4
+去哪改: HPA checkout 的最少 / 最多副本数（现在是 2–3，跑着 3 个）；副本数归它管，直接调会被改回
+为了哪件事: Deployment shop/checkout · 容器反复被终止，2 个副本断了 1 个，剩下的还在接请求
+多久作废: 这起事件关闭，或者又查出了新的结论，这份方案就作废；没有别的期限
+
+事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== zh · 几个方案有的等批准、有的要去 git 里改 ===
+[prod] 有 2 个方案等你处理：把 Deployment shop/checkout 回到上一次的镜像（原因：容器反复被终止）；另有 1 个
+
+- 把 Deployment shop/checkout 回到上一次的镜像（原因：容器反复被终止）
+  方案: checkout · 要改什么: 把 Deployment shop/checkout 的 app 回到上一次的镜像 registry.example.com/shop/checkout:1.4.1 · 去哪改: https://git.example.com/infra.git 的 apps/shop 下，spec.template.spec.containers[name=app].image 改成 registry.example.com/shop/checkout:1.4.1（归 Argo CD 管，在集群里改会被改回） · 多久作废: 这起事件关闭，或者又查出了新的结论，这份方案就作废；没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- 把 Deployment shop/checkout 的副本数改成 4（原因：容器反复被终止）
+  方案: checkout · 要改什么: 把 Deployment shop/checkout 的副本数改成 4 · 多久作废: 这起事件关闭时还没批，或者又查出了新的结论，就作废；没有别的期限
+  事件详情: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== ja · 触发 ===
+[prod] 高 · Deployment shop/checkout · コンテナ：強制終了の繰り返し。レプリカ 2 件のうち 1 件が停止、残りはリクエストを受けています
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+影響範囲: 1 件の対象：サービス shop/cart。ほかに巻き込まれた対象 2 件：入口 shop/web、サービス shop/pay
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 升级 ===
+[prod] 重大 · Deployment shop/checkout · コンテナ：強制終了の繰り返し。レプリカ 2 件すべて停止、今はリクエストを受けられません（重大度：高 → 重大）
+
+変化: エスカレーション
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 恢复 ===
+[prod] 復旧 · Deployment shop/checkout · 合計 25 分続きました（コンテナ：強制終了の繰り返し）
+
+変化: 復旧
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+影響を受けた対象: 一緒に復旧 2 件：サービス shop/cart、入口 shop/web
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 重复提醒 ===
+[prod] 高 · Deployment shop/checkout · まだ直っていません（25 分経過）：コンテナ：強制終了の繰り返し。レプリカ 2 件のうち 1 件が停止、残りはリクエストを受けています
+
+変化: 再通知
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 归组 ===
+[prod] 重大 · ノード node-1 が NotReady または再起動。ノードを含め 7 件の対象に問題 · ノード node-1、Deployment shop/checkout、サービス shop/cart …
+
+変化: 発生
+継続時間: 4 分
+同時に問題が起きた対象: ノード node-1、Deployment shop/checkout、サービス shop/cart …
+開始時刻: 2026-12-24 03:26:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 从外面打不开 ===
+[prod] 高 · 入口 shop/web · shop.example.com に外部から接続できません（3 回連続で失敗）。背後の Deployment shop/web に準備のできたレプリカが 1 件もありません
+
+変化: 発生
+対象: 入口 shop/web
+継続時間: 25 分
+連続失敗回数: 3
+直近の失敗: ステータスコード 502
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 监控数据断了 ===
+[prod] 高 · 監視データが途絶 · 新しい監視データが届いていません
+
+変化: 発生
+継続時間: 12 分
+この間に見えないもの: サービスのエラー率・レイテンシ・リクエスト量・エラーログ、サイトに外部からアクセスできるか、ノードのディスク：これらが悪化しても通知されません。Pod・ノード・Job の状態は通常どおり見ています。進行中のインシデントはそのまま残り、復旧とは記録しません
+最初に見る所: コレクター（OTel Collector）が止まっていないか、次に ClickHouse への書き込みでエラーが出ていないか
+開始時刻: 2026-12-24 03:18:00 UTC
+
+=== ja · Agent 失联 ===
+[prod] 重大 · Agent オフライン · Agent に接続できません。このクラスターは今、監視も操作もできません。Agent が動いているか、ネットワークが通じているかを確認してください
+
+変化: 発生
+継続時間: 1 分未満
+最後のハートビート: 2026-12-24 03:28:00 UTC
+開始時刻: 2026-12-24 03:30:00 UTC
+
+=== ja · 发布卡住 ===
+[prod] 高 · Deployment shop/checkout · ロールアウトの停滞：新しいバージョンが 12 分起動していません。旧バージョンはまだリクエストを受けています。止まっている箇所：コンテナ app、イメージを取得できない
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 内存撑满 ===
+[prod] 中 · Deployment shop/checkout · コンテナ app のメモリが上限 512Mi に達し、12-24 03:27 UTC に強制終了されました。すでに自動で再起動しています
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+詳細: まずメモリの推移を確認してください：上がり続けていればリークの可能性が高く、急に跳ね上がっていればその時点の処理を調べます
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 持续变差 ===
+[prod] 高 · Deployment shop/checkout · P95 480 ms、普段は最大 240 ms（25 分続いています）
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+普段の値の根拠: 過去 7 日のこの時間帯は最大 240 ms、悪化する前の数時間は 230 ms
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 错误率升高，指得出接口 ===
+[prod] 高 · サービス shop/checkout · リクエストの 12% が失敗、普段は最大 0.3%（25 分続いています）。主にエンドポイント POST /orders：現在 40%、普段は 0.2%
+
+変化: 発生
+対象: サービス shop/checkout
+普段の値の根拠: 過去 7 日のこの時間帯は最大 0.3%、悪化する前の数時間は 0.2%
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 又出现了 ===
+[prod] 高 · Deployment shop/checkout · また発生しました：コンテナ：強制終了の繰り返し。レプリカ 3 件のうち 1 件が停止、残りはリクエストを受けています
+
+変化: 再発
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+継続時間: 25 分
+再発回数: 1
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 反复出现 ===
+[prod] 高 · Deployment shop/checkout · 繰り返し発生しています（3 回目）：コンテナ：強制終了の繰り返し。レプリカ 3 件のうち 1 件が停止、残りはリクエストを受けています
+
+変化: 再発の繰り返し
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+継続時間: 25 分
+再発回数: 1
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 全集群错误日志 ===
+[prod] 中 · クラスター全体のエラーログ · 5 分間のエラーログ 1200 件、普段は 90 件。主に checkout、cart
+
+変化: 発生
+対象: クラスター全体のエラーログ
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 内存快到上限 ===
+[prod] 中 · Deployment shop/checkout · メモリが約 5 時間後に上限に達します（現在 452Mi、上限 512Mi）。再起動でいったんしのげます
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+詳細: コンテナ app のメモリが増え続けています：現在 452Mi、上限 512Mi。12-23 18:30 UTC から 1 時間あたり平均 12Mi 増えています。このまま増えると 12-24 08:30 〜 09:30 UTC ごろに上限に達し、強制終了されます。再起動でいったんしのぎ、そのうえで増え続ける原因を調べてください
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 发布完读不到数据 ===
+[prod] 中 · 入口 shop/web · データを読めず、直ったか分かりません。web のリリースの予定時刻は過ぎています
+
+変化: 発生
+対象: 入口 shop/web
+継続時間: 25 分
+連続失敗回数: 0
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 数据回来了还坏着，入口 ===
+[prod] 高 · 入口 shop/web · データが戻りましたが、まだ直っていません：shop.example.com に外部から接続できません（3 回連続で失敗）。12-24 02:40 UTC から続いています（02:55 から 03:30 まではデータを読めませんでした）
+
+変化: 発生
+対象: 入口 shop/web
+継続時間: 50 分
+連続失敗回数: 3
+開始時刻: 2026-12-24 02:40:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 数据回来了还坏着，工作负载 ===
+[prod] 重大 · Deployment shop/checkout · データが戻りましたが、まだ直っていません：コンテナ：強制終了の繰り返し。レプリカ 2 件すべて停止、今はリクエストを受けられません。12-24 02:40 UTC から続いています（02:55 から 03:30 まではデータを読めませんでした）
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+継続時間: 50 分
+開始時刻: 2026-12-24 02:40:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 几件合成一条 ===
+[prod] 高 · サービス shop/checkout トレースのエラー率上昇（普段より大幅に高いまま）、ほか 2 件
+
+- 高 · サービス shop/checkout · リクエストの 12% が失敗、普段は最大 0.3%（25 分続いています）
+  変化: 発生 · 継続時間: 25 分
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+- 復旧 · Deployment shop/checkout · 合計 25 分続きました（コンテナ：強制終了の繰り返し）
+  変化: 復旧 · 中心の対象: Pod shop/checkout-7d4b9 · 継続時間: 25 分 · 影響を受けた対象: 一緒に復旧 2 件：サービス shop/cart、入口 shop/web
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+- 高 · 入口 shop/web · shop.example.com に外部から接続できません（3 回連続で失敗）。背後の Deployment shop/web に準備のできたレプリカが 1 件もありません
+  変化: 発生 · 継続時間: 25 分
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 几件都好了 ===
+[prod] 復旧 · Deployment shop/checkout コンテナ異常（強制終了の繰り返し）、ほか 1 件も復旧
+
+- 復旧 · Deployment shop/checkout · 合計 25 分続きました（コンテナ：強制終了の繰り返し）
+  変化: 復旧 · 中心の対象: Pod shop/checkout-7d4b9 · 継続時間: 25 分 · 影響を受けた対象: 一緒に復旧 2 件：サービス shop/cart、入口 shop/web
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+- 復旧 · Deployment shop/checkout · 合計 25 分続きました（コンテナ：強制終了の繰り返し）
+  変化: 復旧 · 中心の対象: Pod shop/checkout-7d4b9 · 継続時間: 25 分 · 影響を受けた対象: 一緒に復旧 2 件：サービス shop/cart、入口 shop/web
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 备份失败 ===
+[prod] 高 · Job shop/db-backup · Job の失敗（再試行の回数を使い切った）
+
+変化: 発生
+対象: Job shop/db-backup
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 告警条件 ===
+[prod] 高 · Deployment shop/checkout · 「checkout errors」のしきい値超過：現在 7.4%、しきい値 5.0% より高い（5 分継続）
+
+変化: 発生
+対象: Deployment shop/checkout
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 计划内的中断转成正常故障 ===
+[prod] 高 · Deployment shop/checkout · コンテナ：強制終了の繰り返し。レプリカ 2 件のうち 1 件が停止、残りはリクエストを受けています（checkout のリリースの完了から 2 分たっても直っていません）
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 转交 ===
+[prod] Deployment shop/checkout · alice がこのインシデントを bob に引き継ぎました
+
+変化: 引き継ぎ
+対象: Deployment shop/checkout
+メッセージ: checkout
+時刻: 2026-12-24 03:30:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 方案失败 ===
+[prod] Deployment shop/checkout · プラン「checkout」（レプリカ数を変更）の対象が別の場所で変更されました（kubectl が同じ項目を変更）。上書きしないよう、自動では元に戻しも再送信もしていません。確認が必要です
+
+変化: プラン失敗
+対象: Deployment shop/checkout
+プラン: checkout
+変更対象: Deployment shop/checkout
+時刻: 2026-12-24 03:30:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 有一个方案等你批准 ===
+[prod] 承認待ちのプランが 1 件あります：Deployment shop/checkout を前回のイメージに戻す（理由：コンテナ：強制終了の繰り返し）
+
+変化: プランの承認待ち
+プラン: checkout
+変更内容: Deployment shop/checkout の app を前回のイメージ registry.example.com/shop/checkout:1.4.1 に戻す
+きっかけ: Deployment shop/checkout · コンテナ：強制終了の繰り返し。レプリカ 2 件のうち 1 件が停止、残りはリクエストを受けています
+有効期限: 承認されないままこのインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== ja · 有几个方案等你批准 ===
+[prod] 承認待ちのプランが 6 件あります：Deployment shop/checkout を前回のイメージに戻す（理由：コンテナ：強制終了の繰り返し）。ほか 5 件
+
+- Deployment shop/checkout を前回のイメージに戻す（理由：コンテナ：強制終了の繰り返し）
+  プラン: checkout · 変更内容: Deployment shop/checkout の app を前回のイメージ registry.example.com/shop/checkout:1.4.1 に戻す · 有効期限: 承認されないままこのインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- Deployment shop/checkout のレプリカ数を 4 にする（理由：コンテナ：強制終了の繰り返し）
+  プラン: checkout · 変更内容: Deployment shop/checkout のレプリカ数を 4 にする · 有効期限: 承認されないままこのインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- Deployment shop/checkout のイメージを替える（理由：コンテナ：強制終了の繰り返し）
+  プラン: checkout · 変更内容: Deployment shop/checkout の app をイメージ mirror.example.com/shop/checkout:1.4.3 に替える。イメージのリポジトリも変わっています：registry.example.com/shop/checkout → mirror.example.com/shop/checkout · 有効期限: 承認されないままこのインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- Deployment shop/cart をローリング再起動する（理由：Deployment shop/checkout · コンテナ：強制終了の繰り返し）
+  プラン: checkout · 変更内容: Deployment shop/cart をローリング再起動する · 有効期限: 承認されないままこのインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- Deployment shop/checkout のCPU 要求を 200m に、メモリ上限を 1Gi にする（理由：コンテナ：強制終了の繰り返し）
+  プラン: checkout · 変更内容: Deployment shop/checkout の app のCPU 要求を 200m に、メモリ上限を 1Gi にする · 有効期限: 承認されないままこのインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- checkout のプロファイルを 1 回取得する（読み取りのみ）（理由：Deployment shop/checkout · コンテナ：強制終了の繰り返し）
+  変更内容: checkout のプロファイルを 1 回取得する（読み取りのみ、変更なし） · 有効期限: 承認されないままこのインシデントがクローズすると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== ja · 有一个方案要你去 git 里改 ===
+[prod] git での変更が必要なプランが 1 件あります：Deployment shop/checkout を前回のイメージに戻す（理由：コンテナ：強制終了の繰り返し）
+
+変化: git での変更が必要
+プラン: checkout
+変更内容: Deployment shop/checkout の app を前回のイメージ registry.example.com/shop/checkout:1.4.1 に戻す
+変更する場所: https://git.example.com/infra.git の apps/shop で、spec.template.spec.containers[name=app].image を registry.example.com/shop/checkout:1.4.1 にする（Argo CD の管理下にあり、クラスター側で変えても元に戻されます）
+きっかけ: Deployment shop/checkout · コンテナ：強制終了の繰り返し。レプリカ 2 件のうち 1 件が停止、残りはリクエストを受けています
+有効期限: このインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== ja · 有两个方案要你去 git 里改 ===
+[prod] git での変更が必要なプランが 2 件あります：Deployment shop/checkout を前回のイメージに戻す（理由：コンテナ：強制終了の繰り返し）。ほか 1 件
+
+- Deployment shop/checkout を前回のイメージに戻す（理由：コンテナ：強制終了の繰り返し）
+  プラン: checkout · 変更内容: Deployment shop/checkout の app を前回のイメージ registry.example.com/shop/checkout:1.4.1 に戻す · 変更する場所: https://git.example.com/infra.git の apps/shop で、spec.template.spec.containers[name=app].image を registry.example.com/shop/checkout:1.4.1 にする（Argo CD の管理下にあり、クラスター側で変えても元に戻されます） · 有効期限: このインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- Deployment shop/checkout のレプリカ数を 4 にする（理由：コンテナ：強制終了の繰り返し）
+  プラン: checkout · 変更内容: Deployment shop/checkout のレプリカ数を 4 にする · 変更する場所: https://git.example.com/infra.git の apps/shop で、spec.replicas を 4 にする（Argo CD の管理下にあり、クラスター側で変えても元に戻されます） · 有効期限: このインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== ja · 有一个方案要你去改 HPA ===
+[prod] HPA の変更が必要なプランが 1 件あります：Deployment shop/checkout のレプリカ数を 4 にする（理由：コンテナ：強制終了の繰り返し）
+
+変化: HPA の変更が必要
+プラン: checkout
+変更内容: Deployment shop/checkout のレプリカ数を 4 にする
+変更する場所: HPA checkout の最小 / 最大レプリカ数（いまは 2–3、稼働中 3 件）。レプリカ数は HPA が管理しており、直接変えても元に戻されます
+きっかけ: Deployment shop/checkout · コンテナ：強制終了の繰り返し。レプリカ 2 件のうち 1 件が停止、残りはリクエストを受けています
+有効期限: このインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== ja · 几个方案有的等批准、有的要去 git 里改 ===
+[prod] 対応待ちのプランが 2 件あります：Deployment shop/checkout を前回のイメージに戻す（理由：コンテナ：強制終了の繰り返し）。ほか 1 件
+
+- Deployment shop/checkout を前回のイメージに戻す（理由：コンテナ：強制終了の繰り返し）
+  プラン: checkout · 変更内容: Deployment shop/checkout の app を前回のイメージ registry.example.com/shop/checkout:1.4.1 に戻す · 変更する場所: https://git.example.com/infra.git の apps/shop で、spec.template.spec.containers[name=app].image を registry.example.com/shop/checkout:1.4.1 にする（Argo CD の管理下にあり、クラスター側で変えても元に戻されます） · 有効期限: このインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- Deployment shop/checkout のレプリカ数を 4 にする（理由：コンテナ：強制終了の繰り返し）
+  プラン: checkout · 変更内容: Deployment shop/checkout のレプリカ数を 4 にする · 有効期限: 承認されないままこのインシデントがクローズするか、新しい調査結果が出ると無効になります（ほかに期限はありません）
+  インシデントの詳細: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== en · 触发 ===
+[prod] High · Deployment shop/checkout · Container keeps crashing; 1 of 2 replicas down, the rest still serve requests
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+Impact: 1 object: Service shop/cart; 2 more also affected: Ingress shop/web, Service shop/pay
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 升级 ===
+[prod] Critical · Deployment shop/checkout · Container keeps crashing; all 2 replicas are down, can’t serve requests now (got worse: High → Critical)
+
+Change: Escalated
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 恢复 ===
+[prod] Recovered · Deployment shop/checkout · after 25 min (Container keeps crashing)
+
+Change: Recovered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+Affected objects: 2 recovered with it: Service shop/cart, Ingress shop/web
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 重复提醒 ===
+[prod] High · Deployment shop/checkout · Still not fixed after 25 min: Container keeps crashing; 1 of 2 replicas down, the rest still serve requests
+
+Change: Reminder
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 归组 ===
+[prod] Critical · Node node-1: not ready or rebooted; 7 objects in trouble, the node included · Node node-1, Deployment shop/checkout, Service shop/cart …
+
+Change: Triggered
+Duration: 4 min
+Objects in the group: Node node-1, Deployment shop/checkout, Service shop/cart …
+Started: 2026-12-24 03:26:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 从外面打不开 ===
+[prod] High · Ingress shop/web · shop.example.com won’t open from outside, 3 failures in a row; Deployment shop/web behind it has no ready replica
+
+Change: Triggered
+Object: Ingress shop/web
+Duration: 25 min
+Failures in a row: 3
+Latest failure: status code 502
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 监控数据断了 ===
+[prod] High · Monitoring data lost · No new monitoring data is coming in
+
+Change: Triggered
+Duration: 12 min
+Not watched meanwhile: Error rate, latency, request volume and error logs of services, whether sites open from outside, and node disks: AtlHyper won’t notify you if these get worse. Pods, nodes and Jobs are still watched. Open incidents stay as they are and aren’t marked as recovered
+Check first: whether the collector (OTel Collector) has stopped, then whether it gets errors writing to ClickHouse
+Started: 2026-12-24 03:18:00 UTC
+
+=== en · Agent 失联 ===
+[prod] Critical · Agent offline · The Agent can’t be reached, so this cluster can’t be watched or operated right now. Check whether the Agent is running and the network works
+
+Change: Triggered
+Duration: less than 1 min
+Last heartbeat: 2026-12-24 03:28:00 UTC
+Started: 2026-12-24 03:30:00 UTC
+
+=== en · 发布卡住 ===
+[prod] High · Deployment shop/checkout · Stuck rollout. The new version hasn’t come up for 12 min; the old version is still serving requests. Where it stopped: container app, image can’t be pulled
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 内存撑满 ===
+[prod] Medium · Deployment shop/checkout · Container app hit its memory limit of 512Mi and was killed at 12-24 03:27 UTC. It came back up on its own
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Details: Look at its memory curve first: a steady climb is usually a leak; after a sudden spike, check what it was handling at that moment
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 持续变差 ===
+[prod] High · Deployment shop/checkout · P95 480 ms, usually at most 240 ms, for 25 min
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+How “usually” is measured: at most 240 ms at this time over the last 7 days, 230 ms in the hours before it got worse
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 错误率升高，指得出接口 ===
+[prod] High · Service shop/checkout · 12% of requests failing, usually at most 0.3%, for 25 min; mostly endpoint POST /orders: 40% now, usually 0.2%
+
+Change: Triggered
+Object: Service shop/checkout
+How “usually” is measured: at most 0.3% at this time over the last 7 days, 0.2% in the hours before it got worse
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 又出现了 ===
+[prod] High · Deployment shop/checkout · Broke again: Container keeps crashing; 1 of 3 replicas down, the rest still serve requests
+
+Change: Recurred
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Duration: 25 min
+Times recurred: 1
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 反复出现 ===
+[prod] High · Deployment shop/checkout · Keeps coming back, time no. 3: Container keeps crashing; 1 of 3 replicas down, the rest still serve requests
+
+Change: Keeps coming back
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Duration: 25 min
+Times recurred: 1
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 全集群错误日志 ===
+[prod] Medium · Cluster-wide error logs · 1200 error logs in 5 min, usually 90; mostly from checkout, cart
+
+Change: Triggered
+Object: Cluster-wide error logs
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 内存快到上限 ===
+[prod] Medium · Deployment shop/checkout · Memory reaches its limit in about 5h (452Mi now, limit 512Mi). A restart buys some time
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Details: Memory in container app keeps growing: 452Mi now, limit 512Mi, up 12Mi per hour on average since 12-23 18:30 UTC. At this rate it reaches the limit between 12-24 08:30 and 09:30 UTC and is killed. A restart buys some time; then find out why it keeps growing
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 发布完读不到数据 ===
+[prod] Medium · Ingress shop/web · No data, so it’s unclear whether it is fixed; the release of web should be over by now
+
+Change: Triggered
+Object: Ingress shop/web
+Duration: 25 min
+Failures in a row: 0
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 数据回来了还坏着，入口 ===
+[prod] High · Ingress shop/web · Data is back and it’s still not fixed: shop.example.com won’t open from outside, 3 failures in a row; bad since 12-24 02:40 UTC, no data from 02:55 to 03:30
+
+Change: Triggered
+Object: Ingress shop/web
+Duration: 50 min
+Failures in a row: 3
+Started: 2026-12-24 02:40:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 数据回来了还坏着，工作负载 ===
+[prod] Critical · Deployment shop/checkout · Data is back and it’s still not fixed: Container keeps crashing; all 2 replicas are down, can’t serve requests now; bad since 12-24 02:40 UTC, no data from 02:55 to 03:30
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Duration: 50 min
+Started: 2026-12-24 02:40:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 几件合成一条 ===
+[prod] High · Service shop/checkout: Higher trace error rate (far above usual and not coming down), and 2 more
+
+- High · Service shop/checkout · 12% of requests failing, usually at most 0.3%, for 25 min
+  Change: Triggered · Duration: 25 min
+  Incident details: https://atlhyper.example.com/incidents/inc-1
+
+- Recovered · Deployment shop/checkout · after 25 min (Container keeps crashing)
+  Change: Recovered · Leading object: Pod shop/checkout-7d4b9 · Duration: 25 min · Affected objects: 2 recovered with it: Service shop/cart, Ingress shop/web
+  Incident details: https://atlhyper.example.com/incidents/inc-1
+
+- High · Ingress shop/web · shop.example.com won’t open from outside, 3 failures in a row; Deployment shop/web behind it has no ready replica
+  Change: Triggered · Duration: 25 min
+  Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 几件都好了 ===
+[prod] Recovered · Deployment shop/checkout: Container crash (keeps crashing), and 1 more recovered too
+
+- Recovered · Deployment shop/checkout · after 25 min (Container keeps crashing)
+  Change: Recovered · Leading object: Pod shop/checkout-7d4b9 · Duration: 25 min · Affected objects: 2 recovered with it: Service shop/cart, Ingress shop/web
+  Incident details: https://atlhyper.example.com/incidents/inc-1
+
+- Recovered · Deployment shop/checkout · after 25 min (Container keeps crashing)
+  Change: Recovered · Leading object: Pod shop/checkout-7d4b9 · Duration: 25 min · Affected objects: 2 recovered with it: Service shop/cart, Ingress shop/web
+  Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 备份失败 ===
+[prod] High · Job shop/db-backup · Job failed (out of retries)
+
+Change: Triggered
+Object: Job shop/db-backup
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 告警条件 ===
+[prod] High · Deployment shop/checkout · “checkout errors” crossed: now 7.4%, above 5.0%, for 5 min
+
+Change: Triggered
+Object: Deployment shop/checkout
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 计划内的中断转成正常故障 ===
+[prod] High · Deployment shop/checkout · Container keeps crashing; 1 of 2 replicas down, the rest still serve requests (still down 2 min after the release of checkout finished)
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 转交 ===
+[prod] Deployment shop/checkout · alice handed this incident off to bob
+
+Change: Handed off
+Object: Deployment shop/checkout
+Note: checkout
+Time: 2026-12-24 03:30:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 方案失败 ===
+[prod] Deployment shop/checkout · Something else changed the object of plan “checkout” (Scale) (kubectl changed the same field). To avoid overwriting that change, nothing was reverted or sent again. Someone needs to look into it
+
+Change: Plan failed
+Object: Deployment shop/checkout
+Plan: checkout
+Plan target: Deployment shop/checkout
+Time: 2026-12-24 03:30:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 有一个方案等你批准 ===
+[prod] A plan is waiting for your approval: roll back Deployment shop/checkout to its previous image (because: Container keeps crashing)
+
+Change: Plan waiting for approval
+Plan: checkout
+What it changes: roll back app in Deployment shop/checkout to the previous image registry.example.com/shop/checkout:1.4.1
+What it’s for: Deployment shop/checkout · Container keeps crashing; 1 of 2 replicas down, the rest still serve requests
+Lapses: If nobody approves it before this incident closes, or a new investigation reaches a conclusion; there is no other deadline
+
+Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== en · 有几个方案等你批准 ===
+[prod] 6 plans are waiting for your approval: roll back Deployment shop/checkout to its previous image (because: Container keeps crashing), and 5 more
+
+- roll back Deployment shop/checkout to its previous image (because: Container keeps crashing)
+  Plan: checkout · What it changes: roll back app in Deployment shop/checkout to the previous image registry.example.com/shop/checkout:1.4.1 · Lapses: If nobody approves it before this incident closes, or a new investigation reaches a conclusion; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- scale Deployment shop/checkout to 4 replicas (because: Container keeps crashing)
+  Plan: checkout · What it changes: scale Deployment shop/checkout to 4 replicas · Lapses: If nobody approves it before this incident closes, or a new investigation reaches a conclusion; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- change the image of Deployment shop/checkout (because: Container keeps crashing)
+  Plan: checkout · What it changes: change the image of app in Deployment shop/checkout to mirror.example.com/shop/checkout:1.4.3. The image repository changed too: registry.example.com/shop/checkout → mirror.example.com/shop/checkout · Lapses: If nobody approves it before this incident closes, or a new investigation reaches a conclusion; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- restart Deployment shop/cart (rolling) (because: Deployment shop/checkout · Container keeps crashing)
+  Plan: checkout · What it changes: restart Deployment shop/cart (rolling) · Lapses: If nobody approves it before this incident closes, or a new investigation reaches a conclusion; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- set CPU request to 200m, memory limit to 1Gi for Deployment shop/checkout (because: Container keeps crashing)
+  Plan: checkout · What it changes: set CPU request to 200m, memory limit to 1Gi for app in Deployment shop/checkout · Lapses: If nobody approves it before this incident closes, or a new investigation reaches a conclusion; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- capture a profile of checkout (read-only) (because: Deployment shop/checkout · Container keeps crashing)
+  What it changes: capture a profile of checkout (read-only, nothing is changed) · Lapses: If nobody approves it before this incident closes; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== en · 有一个方案要你去 git 里改 ===
+[prod] A plan needs a change in git: roll back Deployment shop/checkout to its previous image (because: Container keeps crashing)
+
+Change: Plan needs a change in git
+Plan: checkout
+What it changes: roll back app in Deployment shop/checkout to the previous image registry.example.com/shop/checkout:1.4.1
+Where to change it: Under apps/shop in https://git.example.com/infra.git: set spec.template.spec.containers[name=app].image to registry.example.com/shop/checkout:1.4.1 (managed by Argo CD, a change made in the cluster gets reverted)
+What it’s for: Deployment shop/checkout · Container keeps crashing; 1 of 2 replicas down, the rest still serve requests
+Lapses: The plan lapses when this incident closes, or when a new investigation reaches a conclusion; there is no other deadline
+
+Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== en · 有两个方案要你去 git 里改 ===
+[prod] 2 plans need changes in git: roll back Deployment shop/checkout to its previous image (because: Container keeps crashing), and 1 more
+
+- roll back Deployment shop/checkout to its previous image (because: Container keeps crashing)
+  Plan: checkout · What it changes: roll back app in Deployment shop/checkout to the previous image registry.example.com/shop/checkout:1.4.1 · Where to change it: Under apps/shop in https://git.example.com/infra.git: set spec.template.spec.containers[name=app].image to registry.example.com/shop/checkout:1.4.1 (managed by Argo CD, a change made in the cluster gets reverted) · Lapses: The plan lapses when this incident closes, or when a new investigation reaches a conclusion; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- scale Deployment shop/checkout to 4 replicas (because: Container keeps crashing)
+  Plan: checkout · What it changes: scale Deployment shop/checkout to 4 replicas · Where to change it: Under apps/shop in https://git.example.com/infra.git: set spec.replicas to 4 (managed by Argo CD, a change made in the cluster gets reverted) · Lapses: The plan lapses when this incident closes, or when a new investigation reaches a conclusion; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== en · 有一个方案要你去改 HPA ===
+[prod] A plan needs a change to the HPA: scale Deployment shop/checkout to 4 replicas (because: Container keeps crashing)
+
+Change: Plan needs a change to the HPA
+Plan: checkout
+What it changes: scale Deployment shop/checkout to 4 replicas
+Where to change it: The minimum and maximum replicas of HPA checkout (now 2–3, 3 running). It owns the replica count, so setting the count directly gets reverted
+What it’s for: Deployment shop/checkout · Container keeps crashing; 1 of 2 replicas down, the rest still serve requests
+Lapses: The plan lapses when this incident closes, or when a new investigation reaches a conclusion; there is no other deadline
+
+Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+=== en · 几个方案有的等批准、有的要去 git 里改 ===
+[prod] 2 plans need you: roll back Deployment shop/checkout to its previous image (because: Container keeps crashing), and 1 more
+
+- roll back Deployment shop/checkout to its previous image (because: Container keeps crashing)
+  Plan: checkout · What it changes: roll back app in Deployment shop/checkout to the previous image registry.example.com/shop/checkout:1.4.1 · Where to change it: Under apps/shop in https://git.example.com/infra.git: set spec.template.spec.containers[name=app].image to registry.example.com/shop/checkout:1.4.1 (managed by Argo CD, a change made in the cluster gets reverted) · Lapses: The plan lapses when this incident closes, or when a new investigation reaches a conclusion; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+
+- scale Deployment shop/checkout to 4 replicas (because: Container keeps crashing)
+  Plan: checkout · What it changes: scale Deployment shop/checkout to 4 replicas · Lapses: If nobody approves it before this incident closes, or a new investigation reaches a conclusion; there is no other deadline
+  Incident details: https://atlhyper.example.com/incidents/inc-1#incident-plans
+

@@ -6,7 +6,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 )
 
-// 后台分析订阅事件变化：只有建事件与升级会触发，触发名与此前保持一致（报告的 trigger 字段、前端文案都认它）
+// 后台分析订阅事件变化：只有建事件与升级会触发，触发名与此前保持一致（报告的 trigger 字段、前端文案都认它）；
+// 复发交的那一条不是调查触发，只看之前没给的方案要不要补上
 func TestOnIncidentTransition_SubmitsBackgroundTrigger(t *testing.T) {
 	tests := []struct {
 		kind        aiops.TransitionKind
@@ -31,6 +32,9 @@ func TestOnIncidentTransition_SubmitsBackgroundTrigger(t *testing.T) {
 
 			select {
 			case got := <-e.bgTrigger.queue:
+				if tt.kind == aiops.TransitionRecurred && got == (triggerEvent{IncidentID: "inc-1", recurred: true}) {
+					return
+				}
 				if tt.wantTrigger == "" {
 					t.Fatalf("%s 不应触发后台分析，实际提交了 %+v", tt.kind, got)
 				}

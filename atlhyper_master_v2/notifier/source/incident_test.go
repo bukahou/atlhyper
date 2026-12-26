@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 func transition(kind aiops.TransitionKind, change func(*aiops.IncidentTransition)) aiops.IncidentTransition {
@@ -104,13 +105,15 @@ func TestIncidentAlert_TransitionTable(t *testing.T) {
 	}
 }
 
-// 没升级过的事件进入恢复观察：反复类告警不在这里结束（它要等事件关闭），否则每抖一次就是「恢复 + 反复」两条
-func TestIncidentAlert_RecoveryOfNeverEscalatedIncidentProducesNothing(t *testing.T) {
+// 没升级过的事件进入恢复观察：反复类告警不在这里结束（它要等事件关闭），否则每抖一次就是「恢复 + 反复」两条；
+// 只安静结束说「内存撑满被终止」的那一条
+func TestIncidentAlert_RecoveryOfNeverEscalatedIncidentEndsMemoryKillOnly(t *testing.T) {
 	recovery := transition(aiops.TransitionRecoveryStarted, func(t *aiops.IncidentTransition) {
 		t.FromState, t.ToState, t.ReachedIncident = aiops.StateWarning, aiops.StateRecovery, false
 	})
-	if _, produced := IncidentAlert(recovery, database.DefaultNotifyPolicy()); produced {
-		t.Error("没升级过的事件进入恢复观察不应结束告警")
+	a, produced := IncidentAlert(recovery, database.DefaultNotifyPolicy())
+	if !produced || a.OnlyIfSaying != alert.SummaryMemoryKill || !a.Quiet || a.Status != alert.StatusResolved {
+		t.Errorf("只该安静结束说内存撑满的那一条：%v %+v", produced, a)
 	}
 }
 
@@ -269,7 +272,7 @@ func TestIncidentAlert_RecoveryBecauseSubjectDeleted(t *testing.T) {
 		t.ReachedIncident, t.SubjectGone = true, true
 	})
 	got, ok := IncidentAlert(gone, database.DefaultNotifyPolicy())
-	if !ok || got.Status != alert.StatusResolved || got.Quiet || !strings.Contains(got.Summary, "对象已删除") {
+	if !ok || got.Status != alert.StatusResolved || got.Quiet || !strings.Contains(got.Summary, "对象已经删掉了") {
 		t.Errorf("对象删除应发恢复通知并写明原因: ok=%v %+v", ok, got)
 	}
 }
@@ -283,7 +286,7 @@ func TestIncidentAlert_ConditionIncident(t *testing.T) {
 	esc := base
 	esc.Kind = aiops.TransitionEscalated
 	a, ok := IncidentAlert(esc, policy)
-	if !ok || a.Summary != "告警条件「下单错误率」过线：现在 8.2%，高于 5.0%，已持续 5 分钟" {
+	if !ok || a.Summary != "「下单错误率」过线：现在 8.2%，高于 5.0%，已持续 5 分钟" {
 		t.Errorf("过线：%v %q", ok, a.Summary)
 	}
 	rec := base
@@ -293,7 +296,7 @@ func TestIncidentAlert_ConditionIncident(t *testing.T) {
 	}
 	back := base
 	back.Kind = aiops.TransitionRecoveryStarted
-	if a, ok := IncidentAlert(back, policy); !ok || a.Summary != "告警条件「下单错误率」回到线内，进入恢复观察" {
+	if a, ok := IncidentAlert(back, policy); !ok || a.Summary != "「下单错误率」回到线内了，一共坏了 不到 1 分钟" {
 		t.Errorf("回到线内：%v %q", ok, a.Summary)
 	}
 }
@@ -309,7 +312,7 @@ func TestIncidentAlert_DetectorIncident(t *testing.T) {
 	esc := base
 	esc.Kind = aiops.TransitionEscalated
 	a, ok := IncidentAlert(esc, policy)
-	if !ok || a.Title != "shop.example.com 从外面打不开" || a.Summary != "shop.example.com 从外面连续 4 次探测失败" {
+	if !ok || a.Title != "shop.example.com 从外面打不开" || a.Summary != "shop.example.com 从外面打不开，连着 4 次了" {
 		t.Errorf("过线：%v %q %q", ok, a.Title, a.Summary)
 	}
 	if a.Details[alert.DetailProbeHost] != "shop.example.com" || a.Details[alert.DetailProbeCheck] != alert.ProbeCheckUnreachable || a.Details[alert.DetailProbeFailures] != "4" {
@@ -326,7 +329,7 @@ func TestIncidentAlert_DetectorIncident(t *testing.T) {
 	back := base
 	back.Kind = aiops.TransitionRecoveryStarted
 	a, ok = IncidentAlert(back, policy)
-	if !ok || a.Summary != "shop.example.com 从外面打得开了，进入恢复观察" || a.Details[alert.DetailProbeFailures] != "" {
+	if !ok || a.Summary != "shop.example.com 从外面打得开了，一共坏了 不到 1 分钟" || a.Details[alert.DetailProbeFailures] != "" {
 		t.Errorf("回到线内：%v %q %v", ok, a.Summary, a.Details)
 	}
 
@@ -349,5 +352,41 @@ func TestIncidentAlert_RecoveryEndsWhenRiskCleared(t *testing.T) {
 	got, _ := IncidentAlert(rec, database.DefaultNotifyPolicy())
 	if got.EndsAt == nil || !got.EndsAt.Equal(cleared) {
 		t.Errorf("结束时间应为风险降下去的 %v，实际 %v", cleared, got.EndsAt)
+	}
+}
+
+// 容器内存撑满被终止：24 小时里的第一次，没升级也发一条；同一起里已经告诉过的不再发，恢复时结束、不另发
+func TestIncidentAlert_MemoryKill(t *testing.T) {
+	kill := aiops.MemoryKill{Pod: "checkout-0", Container: "checkout", Limit: "512Mi", At: time.Date(2026, 1, 5, 10, 2, 0, 0, time.UTC), Back: true, Pods: 1}
+	first, told, later := kill, kill, kill
+	first.First, told.Told = true, true
+	for _, c := range []struct {
+		name    string
+		kind    aiops.TransitionKind
+		to      aiops.EntityState
+		kill    aiops.MemoryKill
+		reached bool
+		status  alert.Status // 空 = 不产生
+		quiet   bool
+	}{
+		{"建事件，第一次", aiops.TransitionCreated, aiops.StateWarning, first, false, alert.StatusFiring, false},
+		{"建事件，24 小时里又来", aiops.TransitionCreated, aiops.StateWarning, later, false, "", false},
+		{"升级，这一起已经告诉过", aiops.TransitionEscalated, aiops.StateIncident, told, true, "", false},
+		{"升级，又被终止了", aiops.TransitionEscalated, aiops.StateIncident, later, true, alert.StatusFiring, false},
+		{"恢复，只告诉过那一条", aiops.TransitionRecoveryStarted, aiops.StateRecovery, told, true, alert.StatusResolved, true},
+	} {
+		got, ok := IncidentAlert(aiops.IncidentTransition{Kind: c.kind, IncidentID: "inc-1", ClusterID: "east", SubjectKey: "shop/deployment/checkout", Severity: "medium", ToState: c.to, ReachedIncident: c.reached,
+			MemoryKill: &c.kill, Problem: &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: aiops.ReasonOOMKilled}, At: kill.At.Add(2 * time.Minute)}, &database.NotifyPolicy{IncidentAlertsEnabled: true, WarningFlapThreshold: 3})
+		if ok != (c.status != "") || ok && (got.Status != c.status || got.Quiet != c.quiet) {
+			t.Errorf("%s：产生 %v，%s，不发 %v", c.name, ok, got.Status, got.Quiet)
+		}
+		if c.status == alert.StatusFiring && !strings.Contains(got.Summary, "容器 checkout 内存到了上限 512Mi，01-05 10:02 UTC 被系统终止；已经自己起来了") {
+			t.Errorf("%s：写成了 %s", c.name, got.Summary)
+		}
+	}
+	noLimit := kill
+	noLimit.Limit, noLimit.Back, noLimit.Pods = "", false, 3
+	if got := noLimit.WordsIn(wording.Of(wording.Chinese)); !strings.Contains(got, "节点的内存不够，容器 checkout（没设上限）") || !strings.Contains(got, "一共 3 个 Pod；还没都起来") {
+		t.Errorf("没设上限的写成了 %s", got)
 	}
 }

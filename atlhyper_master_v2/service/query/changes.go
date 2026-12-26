@@ -32,8 +32,9 @@ type ChangeQuery struct {
 	events   database.ChangeEventRepository
 	commands database.CommandHistoryRepository
 	users    userNameReader
-	plans    planStepReader // 可选：方案执行 / 已改回两种变更
-	audit    auditReader    // 可选：AtlHyper 自己的设置改了（审计记录）
+	plans    planStepReader   // 可选：方案执行 / 已改回两种变更
+	audit    auditReader      // 可选：AtlHyper 自己的设置改了（审计记录）
+	watch    watchStartReader // 可选：从什么时候开始看这个集群（再往前没在看，不能说成没有变更）
 }
 
 // auditReader 审计记录（database.AuditRepository 满足）
@@ -51,6 +52,11 @@ func NewChangeQuery(events database.ChangeEventRepository, commands database.Com
 // 合并后按时间倒序取 [offset, offset+limit)；total 是各来源满足条件的总数（已认作某条变更来源的指令、方案下发的指令不算）
 func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery) (*model.ChangeListResponse, error) {
 	out := &model.ChangeListResponse{Items: []model.ChangeItem{}, Filters: model.ChangeFilters{Kinds: changes.Kinds, Origins: changes.Origins}}
+	since, err := watchedWithin(ctx, q.watch, in.ClusterID, in.From)
+	if err != nil {
+		return nil, err
+	}
+	out.RecordedSince = since
 	fetch := in.Offset + in.Limit
 	atlhyper := wantsOrigin(in.Origins, changes.OriginAtlHyper)
 	names := map[int64]string{}
@@ -228,14 +234,18 @@ func (q *ChangeQuery) planItems(ctx context.Context, in model.ChangeListQuery, s
 		item := model.ChangeItem{At: database.Stamp(st.At), Entity: changeEntity(st.TargetKey), Detail: detail, Source: changes.SourceAtlHyper, Origin: changes.OriginAtlHyper}
 		switch st.Status {
 		case model.PlanWatching:
-			if st.Code == model.PlanCodeRolloutDone {
-				continue // 滚动完成那一步状态也是观察中：方案执行按执行完成那一步记
+			if model.PlanWatchMarker(st.Code) {
+				continue // 标记步（滚动完成、等控制器）状态也是观察中：方案执行按执行完成那一步记
 			}
 			item.ID, item.Kind = "plan:"+st.PlanID+":executed", changes.KindPlanExecuted
 			if in.WithActor {
 				item.Actor = st.ApprovedBy
 			}
 		case model.PlanRolledBack:
+			if st.Code != "" {
+				total--
+				continue // 改回之后接着看的那几步状态也是已改回：改回只按改回去完成那一步记
+			}
 			item.ID, item.Kind = "plan:"+st.PlanID+":rolled_back", changes.KindPlanRolledBack
 		default:
 			continue
@@ -285,6 +295,9 @@ func eventItem(e database.ChangeEvent, withActor bool) model.ChangeItem {
 	}
 	if !json.Valid(item.Detail) {
 		item.Detail = json.RawMessage("{}")
+	}
+	if item.Kind == changes.KindRollout {
+		item.Version = changes.VersionOf(item.Detail)
 	}
 	if withActor {
 		item.Actor = e.Actor

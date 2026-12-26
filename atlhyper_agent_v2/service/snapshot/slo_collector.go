@@ -45,6 +45,25 @@ func sloWindow(key string, cacheTTL time.Duration) sloWindowConfig {
 	return sloWindowConfig{key: key, since: slo.WindowDuration(key), bucket: slo.WindowBucket(key), cacheTTL: cacheTTL}
 }
 
+// emptyWindowTTL 一个样本都没有时隔多久再查（多半是采集器还没起来）
+const emptyWindowTTL = 5 * time.Minute
+
+// freshFor 这一档的结果缓存多久。数据还不满窗口时（刚装好）按已有的多少缩短：长窗口查的也只是那一点数据，
+// 照满的缓存一小时，装好后的头一个小时页面上就一直是第一分钟的样子
+func (wc sloWindowConfig) freshFor(data *slo.SLOWindowData) time.Duration {
+	if data == nil || data.Coverage == nil {
+		return wc.cacheTTL
+	}
+	if len(data.Current) == 0 && len(data.Coverage.IdleBackends) == 0 {
+		return min(wc.cacheTTL, emptyWindowTTL)
+	}
+	first, last := data.Coverage.FirstAt, data.Coverage.LastAt
+	if first == nil || last == nil {
+		return wc.cacheTTL
+	}
+	return min(wc.cacheTTL, max(time.Minute, last.Sub(*first)/10))
+}
+
 // collectSLOWindows 采集多窗口 SLO 数据
 func (s *snapshotService) collectSLOWindows(ctx context.Context, now time.Time) map[string]*slo.SLOWindowData {
 	if s.sloWindowCaches == nil {
@@ -59,7 +78,7 @@ func (s *snapshotService) collectSLOWindows(ctx context.Context, now time.Time) 
 	// 窗口有独立 TTL 缓存，大部分调用直接命中缓存，不会阻塞。
 	for _, wc := range sloWindowConfigs {
 		// 检查缓存
-		if cache, ok := s.sloWindowCaches[wc.key]; ok && now.Sub(cache.fetchedAt) < wc.cacheTTL {
+		if cache, ok := s.sloWindowCaches[wc.key]; ok && now.Sub(cache.fetchedAt) < wc.freshFor(cache.data) {
 			result[wc.key] = cache.data
 			continue
 		}
@@ -161,7 +180,7 @@ func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig
 }
 
 // applyRouteHostnames 用路由映射把 IngressSLO 的 DisplayName 从 serviceKey
-// 替换为对外域名（如 "geass-v3/geass-gateway" → "geass-api.bukahou.com"）。
+// 替换为对外域名（如 "shop/gateway" → "shop-api.example.com"）。
 //
 // 为什么在 service 层做而不是 SQL 层：
 //

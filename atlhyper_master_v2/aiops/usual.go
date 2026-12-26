@@ -14,8 +14,12 @@ const (
 // 基线只学、只判请求够数的窗口；方案成功条件判 P99 / 错误率用同一个门槛（上沿学自哪种窗口，就拿同一种窗口来判）
 const MinServiceRequests = 30
 
+// MinFailures 一个窗口里至少这么多个失败（错误日志同样按条数），「错误率高」「比平时多」才算数：请求很少的服务失败一两个，
+// 错误率就有百分之几十；平时没有错误的，一两个就偏离平时无穷多倍。服务、入口、错误日志都按它，只写在这里
+const MinFailures = 3
+
 // σ 的下限（平时的范围与异常检测的统计判断共用）：基线从没波动过（σ≈0）时范围会收成一条线，
-// 任何一点抖动都算出了范围、都按偏离无穷多个 σ 判成异常。累计重启次数不设下限（见 usualSigmaFloor）
+// 任何一点抖动都算出了范围、都按偏离无穷多个 σ 判成异常。日志条数按平方根，累计重启次数不设下限（见 usualSigmaFloor）
 const (
 	// UsualSigmaFloorRatio 一般指标的 σ 至少取平时值（EMA）的这个比例
 	UsualSigmaFloorRatio = 0.05
@@ -36,12 +40,23 @@ type UsualRange struct {
 }
 
 // UsualSigma 一项指标平时的波动：基线算出的 σ 与按指标的下限取大。
-// 平时的范围与异常检测都用它，页面上的范围两端就是判异常的边界
+// 平时的范围与异常检测都用它，页面上的范围两端就是判异常的边界（OnlyHigherIsWorse 的几项只有高的那一端）
 func UsualSigma(metric string, ema, variance float64) float64 {
 	return math.Max(math.Sqrt(math.Max(variance, 0)), usualSigmaFloor(metric, ema))
 }
 
-// UsualRangeOf 平时的范围：EMA ± AnomalyThreshold·σ（与异常检测同一个 k、同一个 σ，见 UsualSigma）
+// OnlyHigherIsWorse 这项指标只有比平时高才算不好（错误率、耗时、错误与警告日志）：比平时低是在好转，不算异常。
+// 坏得久了，坏的那段会被学成平时，修好之后回到正常就是「比平时低」
+func OnlyHigherIsWorse(metric string) bool {
+	switch metric {
+	case "error_rate", "avg_latency", "apm_error_rate", MetricAPMP99Latency, "log_error_count", "log_warn_count":
+		return true
+	}
+	return false
+}
+
+// UsualRangeOf 平时的范围：EMA ± AnomalyThreshold·σ（与异常检测同一个 k、同一个 σ，见 UsualSigma）；
+// 异常检测对 OnlyHigherIsWorse 的几项只看高的那一端
 func UsualRangeOf(st *BaselineState) UsualRange {
 	spread := AnomalyThreshold * UsualSigma(st.MetricName, st.EMA, st.Variance)
 	return UsualRange{
@@ -50,13 +65,16 @@ func UsualRangeOf(st *BaselineState) UsualRange {
 	}
 }
 
-// usualSigmaFloor 错误率按固定值（平时常是 0）；累计重启次数不设下限；其余按平时值的比例，平时值是 0 的（计数类）下限也是 0，一变就算异常
+// usualSigmaFloor 错误率按固定值（平时常是 0）；日志条数按平方根；累计重启次数不设下限；其余按平时值的比例，平时值是 0 的（计数类）下限也是 0，一变就算异常
 func usualSigmaFloor(metric string, ema float64) float64 {
 	switch metric {
 	case "apm_error_rate":
 		return UsualErrorRateSigmaFloor
 	case "error_rate":
 		return UsualIngressErrorRateSigmaFloor
+	case "log_error_count", "log_warn_count":
+		// 数出来的条数，天然的起伏是平均数的平方根：平时 5 分钟六条，碰巧来十一二条是常事
+		return math.Max(math.Sqrt(math.Max(ema, 0)), UsualSigmaFloorRatio*ema)
 	case "restart_count", "max_container_restarts":
 		// 只增不减的累计数：平时值是历史上重启过多少次，与这一次重启的分量无关；按比例给下限，
 		// 重启过 7 次以上的 Pod 再重启 1 次就落在 3σ 以内

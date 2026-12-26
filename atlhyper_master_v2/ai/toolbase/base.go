@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"go.opentelemetry.io/otel/metric"
 
@@ -11,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/ai/untrusted"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/truncate"
@@ -150,6 +152,7 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 	if ids := inv.CommandIDs(); len(ids) > 0 {
 		rec.CommandID = ids[0]
 	}
+	rec.Includes = inv.Included()
 	if err != nil {
 		// ④ 兜底：失败的说明同样交给模型 / 客户端
 		err, rec.Redactions = scrubError(err)
@@ -173,21 +176,40 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 	// 只记下读了什么的结果：模型拿全文，步骤只存那一句
 	if forModel, record, ok := toolkit.SplitRecord(out); ok {
 		res.ForModel = forModel
-		res.Record, _ = scrub.Text(record)
+		res.Record, _ = outgoing(record)
 	}
-	// ④ 兜底：公认的凭据形状就地换成占位、只计数（⛔ 不据此改变流程；存库、流给页面的也是换过的这一份）
-	res.ForModel, res.Redactions = scrub.Text(res.ForModel)
+	// 有一部分只交给同步等待方的结果：库里存去掉那一部分的一份
+	if forModel, stored, ok := toolkit.SplitStored(out); ok {
+		res.ForModel = forModel
+		res.ToStore, _ = outgoing(stored)
+	}
+	// ④ 兜底：看不见的字符换成占位、太长的一行截断；公认的凭据形状就地换成占位、只计数
+	// （⛔ 不据此改变流程；存库、流给页面的也是换过的这一份）
+	res.ForModel, res.Redactions = outgoing(res.ForModel)
 	rec.Redactions = res.Redactions
 	// 时间换到这一次会话的时区、带偏移：模型不再自己换算（截断之前换，免得截在半个时间上）
 	if c.TimeZone != nil {
 		res.ForModel = modeltime.Localize(res.ForModel, c.TimeZone)
+		if res.ToStore != "" {
+			res.ToStore = modeltime.Localize(res.ToStore, c.TimeZone)
+		}
 	}
 	b.egress.record(ctx, c.Channel, call.Name, res.Redactions)
-	if c.ResultLimit > 0 && len([]rune(res.ForModel)) > c.ResultLimit {
+	rec.ResultChars = utf8.RuneCountInString(res.ForModel)
+	if c.ResultLimit > 0 && rec.ResultChars > c.ResultLimit {
 		res.ForModel, res.Truncated = truncate.Runes(res.ForModel, c.ResultLimit, "…(已截断)"), true
+		if res.ToStore != "" {
+			res.ToStore = truncate.Runes(res.ToStore, c.ResultLimit, "…(已截断)")
+		}
 	}
 	// ⑤ 审计（⛔ 不记工具输出）⑥ 留存策略随结果交回
 	return finish(res, nil, access.Sensitivity, false)
+}
+
+// outgoing 交出去的文本过兜底：先去掉看不见的字符（夹在中间会让凭据的形状认不出），再换凭据，最后截太长的一行（先截会留下半截凭据）
+func outgoing(text string) (string, []scrub.Count) {
+	out, counts := scrub.Text(untrusted.HideInvisible(text))
+	return untrusted.CutLongLines(out), counts
 }
 
 // viewAtOf 工具给的「到资源页查看」→ 随结果下发的形状

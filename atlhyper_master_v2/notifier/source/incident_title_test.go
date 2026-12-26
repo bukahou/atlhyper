@@ -16,7 +16,7 @@ func TestIncidentAlertTitleNamesTheProblem(t *testing.T) {
 		t.ReachedIncident, t.Problem = true, &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: "OOMKilled"}
 	})
 	a, _ := IncidentAlert(oom, policy)
-	if a.Title != "Deployment shop/api 容器异常（内存超限被终止）" || !strings.HasPrefix(a.Summary, "容器异常（内存超限被终止）") {
+	if a.Title != "Deployment shop/api 容器异常（内存超限被终止）" || !strings.HasPrefix(a.Summary, "容器内存超限被终止") {
 		t.Errorf("系统发现：%q / %q", a.Title, a.Summary)
 	}
 	if code, params := alert.TitlePhraseOf(a); code != alert.TitleIncidentProblem || params["type"] != "deployment" || params["target"] != "shop/api" ||

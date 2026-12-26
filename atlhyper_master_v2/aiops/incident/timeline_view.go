@@ -91,10 +91,10 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 			unreadable(&item)
 			break
 		}
-		item.Kind, item.Risk, item.Actor = t.EventType, nil, d.Actor
+		item.Kind, item.Risk, item.Actor, item.Note = t.EventType, nil, d.Actor, d.Note
 		ns, _, name := aiops.SplitEntityKey(t.EntityKey)
-		item.Plan = &aiops.IncidentTimelinePlan{ID: d.PlanID, Change: d.Change, Namespace: ns, Name: name, Code: d.Code,
-			Auto: t.EventType == aiops.TimelinePlanApproved && d.Actor == model.PlanActorSystem, Gaps: d.Gaps}
+		item.Plan = &aiops.IncidentTimelinePlan{ID: d.PlanID, Change: d.Change, Namespace: ns, Name: name, Code: d.Code, TakenOver: d.TakenOver, Execution: d.Execution,
+			Auto: (t.EventType == aiops.TimelinePlanApproved || t.EventType == aiops.TimelinePlanWithdrawn) && d.Actor == model.PlanActorSystem, Gaps: d.Gaps}
 		if item.Plan.Gaps == nil {
 			item.Plan.Gaps = []aiops.PlanNeedGap{}
 		}
@@ -115,6 +115,13 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 			break
 		}
 		item.Kind, item.Risk, item.Expected = aiops.TimelineItemExpectedOverdue, nil, &d
+	case t.EventType == aiops.TimelineNewUsual || t.EventType == aiops.TimelineNewUsualUndone:
+		var d aiops.NewUsualDetail
+		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
+			unreadable(&item)
+			break
+		}
+		item.Kind, item.Risk, item.Actor, item.NewUsual = t.EventType, nil, d.Actor, d.Items
 	case t.EventType == aiops.TimelineInvestigationSkipped:
 		var d aiops.InvestigationSkip
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {

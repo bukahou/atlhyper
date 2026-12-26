@@ -11,9 +11,9 @@ import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import { fillTemplate, memberRebuiltNote, memberStatusText } from "@/lib/incident/view-format";
 import { shortDateTime } from "@/ui/format/time";
 import { MeterValue, Tag, UiLink, type Tone } from "@/ui/primitives/basic";
-import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { memberHref } from "@/ui/incidents/links";
+import { Fold } from "./Fold";
 
 const STATUS_TONE: Record<string, Tone> = { ok: "", pending: "warn", bad: "crit" };
 
@@ -32,7 +32,7 @@ export function IncidentMembersCard({ detail }: { detail: IncidentDetail }) {
   const d = t.aiops.detail;
   const now = new Date();
   return (
-    <Card title={fillTemplate(d.membersTitle, { count: detail.members.length })} className="c5">
+    <Fold title={fillTemplate(d.membersTitle, { count: detail.members.length })} aside={<span className="mono">{detail.members.slice(0, 3).map((m) => m.name).join(" · ")}</span>}>
       {detail.members.length === 0 ? (
         <div className="empty">{d.noMembers}</div>
       ) : (
@@ -74,6 +74,6 @@ export function IncidentMembersCard({ detail }: { detail: IncidentDetail }) {
           })}
         />
       )}
-    </Card>
+    </Fold>
   );
 }

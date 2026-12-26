@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -75,7 +76,7 @@ func genaiWindows(since time.Duration, start, end string) (inner []string, inner
 // 外层对这些链路里的全部段按（链路, 服务）聚合 —— 用途要取这个服务最早的那一段（可能不是大模型段）
 func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 	inner, innerArgs, outer, outerArgs := genaiWindows(opts.Since, opts.StartTime, opts.EndTime)
-	inner = append(inner, spanAttr(apm.GenAIAttrOperationName)+" != ''")
+	inner = append(inner, hasKey("SpanAttributes", apm.GenAIAttrOperationName), spanAttr(apm.GenAIAttrOperationName)+" != ''")
 	if opts.Service != "" {
 		inner = append(inner, "ServiceName = ?")
 		innerArgs = append(innerArgs, opts.Service)
@@ -105,11 +106,12 @@ func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 		       countIf(op = '%[1]s' AND StatusCode = '%[9]s') AS agentsFailed,
 		       argMaxIf(StatusCode, Timestamp, %[2]s) AS lastInferStatus,
 		       countIf(op = '%[3]s' AND StatusCode = '%[9]s' AND errType IN (%[19]s)) AS toolReturned,
-		       countIf(op = '%[3]s' AND StatusCode = '%[9]s' AND errType NOT IN (%[19]s)) AS toolErrors
+		       countIf(op = '%[3]s' AND StatusCode = '%[9]s' AND errType NOT IN (%[19]s)) AS toolErrors,
+		       CAST(groupArrayIf(%[21]d)(tuple(if(tool = '', SpanName, tool), toInt64(Duration), if(StatusCode = '%[9]s', if(errType = '', '%[22]s', errType), ''), resultChars), op = '%[3]s') AS %[25]s) AS toolUses
 		FROM (
 			SELECT TraceId, ServiceName, SpanId, SpanName, Timestamp, Duration, StatusCode, SpanAttributes,
 			       %[10]s AS op, %[11]s AS agent, %[12]s AS model, %[13]s AS errType, %[14]s AS finish,
-			       %[15]s AS ns, %[20]s AS env
+			       %[15]s AS ns, %[20]s AS env, %[23]s AS tool, %[24]s AS resultChars
 			FROM otel_traces
 			WHERE TraceId IN (SELECT DISTINCT TraceId FROM otel_traces WHERE %[16]s)
 			  AND %[17]s
@@ -128,6 +130,8 @@ func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 		strings.Join(having, " AND "),
 		toolReturnedSQL(),
 		envExpr(""),
+		maxGenAISpans, apm.ErrorTypeOther, spanAttr(apm.GenAIAttrToolName), spanAttr(apm.AtlHyperAttrToolResultChars),
+		toolUsesType,
 	)
 	args := append(append(innerArgs, outerArgs...), havingArgs...)
 	return q, args
@@ -178,15 +182,19 @@ func (r *genaiRepository) ListCalls(ctx context.Context, opts repository.GenAIQu
 		var rounds, tools, agents, agentsFailed, toolReturned, toolErrors uint64
 		var lastInferStatus string
 		var finishRaw []string
+		var toolRaw [][]any
 		if err := rows.Scan(&c.TraceID, &c.Service, &c.Namespace, &c.Environment, &c.Agent, &c.EntrySpan, &c.SpanID,
 			&c.StartedAt, &c.DurationMs, &c.WaitingModelMs, &rounds, &tools,
 			&c.Tokens.Input, &c.Tokens.Output, &c.Tokens.CacheRead, &c.Tokens.CacheCreation, &c.Tokens.Reasoning,
-			&c.Models, &c.ErrorTypes, &finishRaw, &agents, &agentsFailed, &lastInferStatus, &toolReturned, &toolErrors); err != nil {
+			&c.Models, &c.ErrorTypes, &finishRaw, &agents, &agentsFailed, &lastInferStatus, &toolReturned, &toolErrors, &toolRaw); err != nil {
 			return nil, fmt.Errorf("读大模型调用: %w", err)
 		}
 		c.Rounds, c.Tools = int(rounds), int(tools)
 		c.Failed = apm.CallFailed(int(agents), int(agentsFailed), lastInferStatus == apm.StatusCodeError)
 		c.ToolReturned, c.ToolErrors = int(toolReturned), int(toolErrors)
+		if c.ToolUses, err = toolUsesOf(toolRaw); err != nil {
+			return nil, fmt.Errorf("读大模型调用里的工具: %w", err)
+		}
 		c.FinishReasons = parseFinishReasons(finishRaw)
 		sort.Strings(c.Models)
 		sort.Strings(c.ErrorTypes)
@@ -197,6 +205,46 @@ func (r *genaiRepository) ListCalls(ctx context.Context, opts repository.GenAIQu
 		out.Calls = append(out.Calls, c)
 	}
 	return out, rows.Err()
+}
+
+// toolUsesType 每次工具那一列的类型：在查询里写明，驱动读出来的形状才不随服务端的设置变（段名是低基数类型、元组可能被自动起名）
+const toolUsesType = "Array(Tuple(String, Int64, String, String))"
+
+// toolUsesOf 一次调用里的每次工具（工具名、耗时纳秒、失败类别、结果字符数的文本）→ 按工具合起来（按第一次用到的先后）
+func toolUsesOf(raw [][]any) ([]apm.GenAIToolUse, error) {
+	out := []apm.GenAIToolUse{}
+	index := map[string]int{}
+	for _, r := range raw {
+		if len(r) != 4 {
+			return nil, fmt.Errorf("工具的一行有 %d 列", len(r))
+		}
+		name, ok1 := r[0].(string)
+		durNs, ok2 := r[1].(int64)
+		errType, ok3 := r[2].(string)
+		chars, ok4 := r[3].(string)
+		if !ok1 || !ok2 || !ok3 || !ok4 {
+			return nil, fmt.Errorf("工具的一行类型不对：%T %T %T %T", r[0], r[1], r[2], r[3])
+		}
+		i, seen := index[name]
+		if !seen {
+			i = len(out)
+			index[name] = i
+			out = append(out, apm.GenAIToolUse{Name: name})
+		}
+		u := &out[i]
+		u.DurationsMs = append(u.DurationsMs, float64(durNs)/1e6)
+		if errType != "" {
+			if u.Errors == nil {
+				u.Errors = map[string]int{}
+			}
+			u.Errors[errType]++
+		}
+		if n, err := strconv.ParseInt(chars, 10, 64); err == nil {
+			u.ResultChars += n
+			u.Sized++
+		}
+	}
+	return out, nil
 }
 
 // buildGenAIDailyQuery 每天每个用途的调用次数与 token：按 opts.TZ 的日历切天（空 = UTC），时区作为参数传

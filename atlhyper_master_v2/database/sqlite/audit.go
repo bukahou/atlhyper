@@ -72,12 +72,12 @@ func auditWhere(opts database.AuditQueryOpts) (string, []any) {
 			args = append(args, a)
 		}
 	}
-	// 「结果」按执行结果判：下发了指令的，指令失败、超时或结果未知算不成功（请求本身被接受了也一样）
+	// 「结果」按执行结果判：下发了指令的，指令失败、超时、已撤回或结果未知算不成功（请求本身被接受了也一样）
 	if opts.Success != nil {
 		if *opts.Success {
-			where += " AND a.success = 1 AND COALESCE(h.status, '') NOT IN ('failed', 'timeout', 'unknown')"
+			where += " AND a.success = 1 AND COALESCE(h.status, '') NOT IN ('failed', 'timeout', 'unknown', 'revoked')"
 		} else {
-			where += " AND (a.success = 0 OR h.status IN ('failed', 'timeout', 'unknown'))"
+			where += " AND (a.success = 0 OR h.status IN ('failed', 'timeout', 'unknown', 'revoked'))"
 		}
 	}
 	if !opts.Since.IsZero() {

@@ -37,12 +37,26 @@ describe("isInternalPath", () => {
   });
 });
 
+describe("解析后路径以两条斜杠开头的不算站内", () => {
+  it.each(["/.//example.com/x?q=1", "/%2e//example.com", "/incidents/..//example.com", "/a/b/../..//example.com", "/a/%2E%2e//example.com"])("%s", (raw) => {
+    expect(isInternalPath(raw)).toBe(false);
+    expect(safeReturnPath(raw)).toBe(paths.home());
+  });
+  it("路径中间的两条斜杠照旧算站内", () => {
+    expect(isInternalPath("/services/a//b")).toBe(true);
+  });
+});
+
 describe("带时间段跳到错误页、链路页", () => {
+  it("没标环境的服务带空的 env，不分环境的不带", () => {
+    expect(paths.traces({ name: "web", namespace: "shop", env: "" })).toBe("/traces?service=web&namespace=shop&env=");
+    expect(paths.traces({ name: "web", namespace: undefined, env: undefined })).toBe("/traces?service=web");
+  });
   const from = "2026-12-03T18:00:00Z";
   const to = "2026-12-04T00:00:00Z";
   it("错误页：服务、起止、只看服务端的", () => {
-    expect(paths.errors("shop-web", { from, to, class: "server" })).toBe(
-      "/errors?service=shop-web&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z&class=server",
+    expect(paths.errors({ name: "shop-web", namespace: "shop", env: "prod" }, { from, to, class: "server" })).toBe(
+      "/errors?service=shop-web&namespace=shop&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z&class=server&env=prod",
     );
   });
   it("一种错误的详情：起止；不带时只有指纹", () => {
@@ -50,13 +64,13 @@ describe("带时间段跳到错误页、链路页", () => {
     expect(paths.error("0123456789abcdef")).toBe("/errors/0123456789abcdef");
   });
   it("链路页：服务与起止；不带时与原来一样", () => {
-    expect(paths.traces("shop-web", { from, to })).toBe("/traces?service=shop-web&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z");
-    expect(paths.traces("shop-web")).toBe("/traces?service=shop-web");
-    expect(paths.logs("shop-web", { from, to })).toBe("/logs?service=shop-web&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z");
-    expect(paths.logs("shop-web")).toBe("/logs?service=shop-web");
+    expect(paths.traces({ name: "shop-web", namespace: "shop", env: "prod" }, { from, to })).toBe("/traces?service=shop-web&namespace=shop&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z&env=prod");
+    expect(paths.traces({ name: "shop-web", namespace: "shop", env: "prod" })).toBe("/traces?service=shop-web&namespace=shop&env=prod");
+    expect(paths.logs({ name: "shop-web", namespace: "shop", env: "prod" }, { from, to })).toBe("/logs?service=shop-web&namespace=shop&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z&env=prod");
+    expect(paths.logs({ name: "shop-web", namespace: "shop", env: "prod" })).toBe("/logs?service=shop-web&namespace=shop&env=prod");
     expect(paths.logs()).toBe("/logs");
     expect(paths.errors()).toBe("/errors");
-    expect(paths.errors("a b")).toBe("/errors?service=a+b");
+    expect(paths.errors({ name: "a b", namespace: "shop", env: "prod" })).toBe("/errors?service=a+b&namespace=shop&env=prod");
   });
 });
 

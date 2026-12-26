@@ -12,8 +12,8 @@ import (
 
 // ProbeWindow 故障链时间轴里一个域名的探测汇总；Known 为假 = 没取（取不到时调用方另记）
 type ProbeWindow struct {
-	Known         bool
-	Count, Failed int64
+	Known                     bool
+	Count, Failed, Unverified int64 // Unverified 有回应但不知道好不好（model.ProbeStateUnverified），不在 Failed 里
 }
 
 // probeRange 外部一行的探测按什么参数取
@@ -61,6 +61,7 @@ func ExternalWindow(ctx context.Context, probes ProbeSeriesReader, clusterID, ho
 		}
 		out.Count += p.Count
 		out.Failed += p.Failed
+		out.Unverified += p.Unverified
 	}
 	return out, nil
 }
@@ -77,7 +78,11 @@ func ExternalSections(ev *model.ProbeHostEvidence, err error, win ProbeWindow) [
 		if win.Failed > 0 {
 			tone = model.ToneCrit
 		}
-		attempts = withItem(attempts, tone, insight.CodeEvidenceProbeWindow, map[string]any{"count": win.Count, "failed": win.Failed})
+		code, params := insight.CodeEvidenceProbeWindow, map[string]any{"count": win.Count, "failed": win.Failed}
+		if win.Unverified > 0 {
+			code, params["unverified"] = insight.CodeEvidenceProbeWindowUnverified, win.Unverified
+		}
+		attempts = withItem(attempts, tone, code, params)
 	}
 	dnsFailed := 0
 	for _, a := range ev.Attempts {
@@ -85,6 +90,8 @@ func ExternalSections(ev *model.ProbeHostEvidence, err error, win ProbeWindow) [
 		switch {
 		case a.ErrorType != "":
 			code, params, tone = insight.CodeEvidenceProbeError, map[string]any{"errorType": a.ErrorType}, model.ToneCrit
+		case a.Unverified:
+			code, params = insight.CodeEvidenceProbeUnverified, map[string]any{"status": a.StatusCode, "path": a.Path}
 		case !a.OK:
 			code, tone = insight.CodeEvidenceProbeBadStatus, model.ToneCrit
 		}
@@ -120,6 +127,8 @@ func ExternalSections(ev *model.ProbeHostEvidence, err error, win ProbeWindow) [
 			item.Sub = &sub
 		}
 		cert.Items = append(cert.Items, item)
+	} else if ev.Last != nil && ev.Last.Scheme == probe.SchemeHTTP {
+		cert = withItem(cert, model.ToneOK, insight.CodeEvidenceCertPlainHTTP, nil)
 	} else {
 		cert = withItem(cert, model.ToneOK, insight.CodeEvidenceCertNone, nil)
 	}
@@ -139,10 +148,13 @@ func ExternalSections(ev *model.ProbeHostEvidence, err error, win ProbeWindow) [
 }
 
 // ExternalWhy 外部一环的「为什么」：有起点（时间轴里第一格失败）时与其它环同一套规则；
-// 时间轴里一直打得开 → 排除外部；没有探测结果 → 判断不了
+// 时间轴里一直打得开 → 排除外部；有回应但不知道好不好 → 只能排除「连不上」；没有探测结果 → 判断不了
 func ExternalWhy(lane *model.ChainLane, win ProbeWindow) *model.EvidenceWhy {
 	if lane.OnsetIndex != nil {
 		return whyOf(lane, nil)
+	}
+	if win.Known && win.Failed == 0 && win.Unverified > 0 {
+		return &model.EvidenceWhy{Tone: model.ToneOK, Phrase: model.NewPhrase(insight.CodeWhyExternalUnverified, map[string]any{"count": win.Unverified}), Source: "rules"}
 	}
 	if win.Known && win.Count > 0 && win.Failed == 0 {
 		return &model.EvidenceWhy{Tone: model.ToneOK, Phrase: model.NewPhrase(insight.CodeWhyExternalOK, map[string]any{"count": win.Count}), Source: "rules"}

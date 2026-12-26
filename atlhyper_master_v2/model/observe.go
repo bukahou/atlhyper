@@ -21,6 +21,8 @@ const (
 	// FreshnessSilent 日志断流：超过阈值、也超过这个集群日志平时最长的空档没有新日志，而链路还在来（有请求）。
 	// 在平时的空档以内（本来就少打日志）、或主控刚启动还没学满一天时不用它，给 idle
 	FreshnessSilent FreshnessStatus = "silent"
+	// FreshnessNotInstalled 这个集群没有装遥测（采集器与存储）：本来就没有，不是没取到，也不是还没有数据
+	FreshnessNotInstalled FreshnessStatus = "not_installed"
 )
 
 // SignalFreshnessItem 单个信号的新鲜度
@@ -49,9 +51,19 @@ type FreshnessResponse struct {
 	CollectorHealthy bool `json:"collectorHealthy"`
 	// Headline 顶栏「实时 · N 秒前」那一项：以 K8s 快照为准（Agent 定时推送，最能说明还连着集群）
 	Headline FreshnessHeadline `json:"headline"`
-	// EarliestAt 指标、链路、日志都还留着的最早时间（RFC 3339，UTC）；更早的已过保留期。查不到、或比主控现在还晚超过容许的时钟偏差时为 null
+	// EarliestAt 指标、链路、日志都还留着的最早时间（RFC 3339，UTC）。查不到、或比主控现在还晚超过容许的时钟偏差时为 null
 	EarliestAt *string `json:"earliestAt"`
+	// EarliestReason 更早的为什么没有：Earliest*；EarliestAt 为 null 时为空串
+	EarliestReason string `json:"earliestReason"`
+	// ClockBehindSeconds 集群的时钟比主控慢几秒（负 = 快）；差不到一分钟时为 null。上面各时刻已经换成主控的钟
+	ClockBehindSeconds *int64 `json:"clockBehindSeconds"`
 }
+
+// 最早的数据之前为什么没有
+const (
+	EarliestExpired = "expired" // 过了保留期，删掉了
+	EarliestStarted = "started" // 还没到该删的时候：那时还没有数据（刚装好、刚接入）
+)
 
 // FreshnessHeadline 顶栏的一项：状态与最后的时间（没有时为 null）
 type FreshnessHeadline struct {

@@ -31,6 +31,11 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.URL.Query().Get("problems") == "true" {
+		h.traceProblems(w, r, clusterID)
+		return
+	}
+
 	// 绝对时间 / 自定义时间范围 → Command/MQ
 	timeRange := r.URL.Query().Get("time_range")
 	startTime := r.URL.Query().Get("start_time")
@@ -134,18 +139,7 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 		traces = traces[offset:end]
 	}
 
-	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: traceList{Traces: traces, Total: total}})
-}
-
-// traceList 链路列表：快照直读与经指令通道同一种形状
-type traceList struct {
-	Traces []apm.TraceSummary `json:"traces"`
-	Total  int                `json:"total"`
-}
-
-type traceListResponse struct {
-	Message string    `json:"message"`
-	Data    traceList `json:"data"`
+	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: plainTraceList(traces, total)})
 }
 
 // writeTraceList 经指令通道查链路列表（Agent 给数组），包成与快照直读相同的 {traces, total}
@@ -165,7 +159,7 @@ func (h *ObserveHandler) writeTraceList(w http.ResponseWriter, r *http.Request, 
 	if traces == nil {
 		traces = []apm.TraceSummary{}
 	}
-	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: traceList{Traces: traces, Total: len(traces)}})
+	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: plainTraceList(traces, len(traces))})
 }
 
 // TracesDetail GET /api/v2/observe/traces/{id}
@@ -192,19 +186,7 @@ func (h *ObserveHandler) TracesDetail(w http.ResponseWriter, r *http.Request) {
 		writeQueryError(w, err)
 		return
 	}
-	handler.WriteJSON(w, http.StatusOK, traceDetailResponse{Message: "获取成功", Data: traceDetailView{TraceDetail: d, HasError: d.FirstErrorSpan() != nil, FocusSpanID: d.FocusSpanID()}})
-}
-
-// traceDetailView 链路详情页：Agent 的结果加上「这条链路失败了没有」与默认选中的一段（判法在 apm 包，页面不另算）
-type traceDetailView struct {
-	*apm.TraceDetail
-	HasError    bool   `json:"hasError"`
-	FocusSpanID string `json:"focusSpanId"`
-}
-
-type traceDetailResponse struct {
-	Message string          `json:"message"`
-	Data    traceDetailView `json:"data"`
+	handler.WriteJSON(w, http.StatusOK, traceDetailResponse{Message: "获取成功", Data: traceDetailView{TraceDetail: d, HasError: d.FirstErrorSpan() != nil, FocusSpanID: d.FocusSpanID(), Repeats: apm.RepeatedRuns(d.Spans), SlowestSpanID: apm.SlowestOwnSpan(d.Spans, d.DurationMs), SlowPath: apm.SlowPathOf(d.Spans)}})
 }
 
 // traceParseError Agent 给的链路详情解析不了（与查询失败分开报）

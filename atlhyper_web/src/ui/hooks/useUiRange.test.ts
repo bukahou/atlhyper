@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CUSTOM_RANGE_TTL_MS, customRangeValue, fixedRangeOf, parseUiRange, startsBeforeRetention, uiRangeWindow } from "./useUiRange";
+import { CUSTOM_RANGE_TTL_MS, customRangeValue, fixedRangeOf, parseUiRange, startsBeforeEarliest, uiRangeWindow } from "./useUiRange";
 
 describe("parseUiRange", () => {
   const saved = Date.parse("2026-11-30T06:00:00Z");
@@ -24,10 +24,16 @@ describe("顶栏的时间窗与数据保留期", () => {
     expect(uiRangeWindow({ kind: "preset", preset: "7d" }, now)).toEqual([now - 7 * 86400_000, now]);
     expect(uiRangeWindow({ kind: "custom", from: "2026-12-01T00:00:00Z", to: "2026-12-01T01:00:00Z" }, now)).toEqual([Date.parse("2026-12-01T00:00:00Z"), Date.parse("2026-12-01T01:00:00Z")]);
   });
+  it("正好选到保留期那么长：「最早的数据」是几秒前取的，不算超出；差得多了照样提示", () => {
+    const week = { kind: "preset", preset: "7d" } as const;
+    const at = Date.parse("2026-11-30T06:00:00Z");
+    expect(startsBeforeEarliest(week, new Date(at - 7 * 86400_000 + 20_000).toISOString(), at)).toBe(false);
+    expect(startsBeforeEarliest(week, new Date(at - 7 * 86400_000 + 3600_000).toISOString(), at)).toBe(true);
+  });
   it("直接点「7 天」时开始早于最早可查时间也要提示；1 天不早于就不提示；没有最早时间时不提示", () => {
-    expect(startsBeforeRetention({ kind: "preset", preset: "7d" }, earliest, now)).toBe(true);
-    expect(startsBeforeRetention({ kind: "preset", preset: "24h" }, earliest, now)).toBe(false);
-    expect(startsBeforeRetention({ kind: "preset", preset: "7d" }, null, now)).toBe(false);
+    expect(startsBeforeEarliest({ kind: "preset", preset: "7d" }, earliest, now)).toBe(true);
+    expect(startsBeforeEarliest({ kind: "preset", preset: "24h" }, earliest, now)).toBe(false);
+    expect(startsBeforeEarliest({ kind: "preset", preset: "7d" }, null, now)).toBe(false);
   });
 });
 

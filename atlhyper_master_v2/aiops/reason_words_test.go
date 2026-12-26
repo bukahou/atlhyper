@@ -1,6 +1,7 @@
 package aiops_test
 
 import (
+	"maps"
 	"os"
 	"regexp"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // detectorCodes 检测会给的容器原因码：容器异常检测的全部原因与 Pod 正在被删除
@@ -34,33 +36,55 @@ func TestReasonWords_EveryDetectorCode(t *testing.T) {
 	}
 }
 
-// 页面的原因说法（前端 pod-reasons.ts，中日文）与这里是同一份：中文逐条相同，日文键相同；检测给的每个码两边都有
-func TestReasonWords_SameAsPageWording(t *testing.T) {
-	raw, err := os.ReadFile("../../atlhyper_web/src/i18n/locales/pod-reasons.ts")
-	if err != nil {
-		t.Fatal(err)
-	}
-	zh, ja := tsRecord(t, string(raw), "podReasonsZh"), tsRecord(t, string(raw), "podReasonsJa")
-	backend := aiops.ContainerReasonWords()
-	if len(zh) != len(backend) {
-		t.Errorf("条数不同：页面 %d、通知 %d", len(zh), len(backend))
-	}
-	for code, words := range backend {
-		if zh[code] != words {
-			t.Errorf("%s：页面「%s」、通知「%s」", code, zh[code], words)
+// 页面与通知的同一组叫法是同一份：三种语言逐条相同，一条不多、一条不少
+func TestWords_SameAsPageWording(t *testing.T) {
+	suffix := map[wording.Language]string{wording.Chinese: "Zh", wording.Japanese: "Ja", wording.English: "En"}
+	for _, x := range []struct {
+		file, name string
+		words      func(w *wording.Words) map[string]string
+	}{
+		{"pod-reasons.ts", "podReasons", func(w *wording.Words) map[string]string { return w.ContainerReasons }},
+		{"rollout-reasons.ts", "rolloutReasons", func(w *wording.Words) map[string]string { return w.RolloutReasons }},
+		{"platform-reasons.ts", "platformReasons", func(w *wording.Words) map[string]string { return w.PlatformReasons }},
+		{"worse-than-usual.ts", "usualReasons", func(w *wording.Words) map[string]string { return w.UsualReasons }},
+		{"incident-signals.ts", "signalName", func(w *wording.Words) map[string]string { return w.Signals }},
+		{"plan-change-kinds.ts", "planChangeKinds", func(w *wording.Words) map[string]string { return w.PlanChanges }},
+	} {
+		raw, err := os.ReadFile("../../atlhyper_web/src/i18n/locales/" + x.file)
+		if err != nil {
+			t.Fatal(err)
 		}
-		if ja[code] == "" {
-			t.Errorf("%s：日文没有说法", code)
-		}
-	}
-	for _, code := range detectorCodes() {
-		if zh[code] == "" || ja[code] == "" {
-			t.Errorf("检测给的 %s 页面没有说法", code)
+		for _, lang := range wording.Languages() {
+			page, backend := tsRecord(t, string(raw), x.name+suffix[lang]), x.words(&wording.Of(lang).Words)
+			if !maps.Equal(page, backend) {
+				t.Errorf("%s（%s）与后端不一样：\n页面 %v\n后端 %v", x.name, lang, page, backend)
+			}
 		}
 	}
 }
 
-var tsEntry = regexp.MustCompile(`^\s*([A-Za-z]+):\s*"([^"]*)",?\s*$`)
+// 后端给的每个码都有说法：检测的容器原因、发布卡住停在哪一步、集群底层、持续变差
+func TestReasonWords_EveryBackendCode(t *testing.T) {
+	codes := map[string][]string{
+		aiops.SignalContainerCrash: detectorCodes(),
+		aiops.SignalRolloutStuck:   {aiops.RolloutImagePull, aiops.RolloutCrashing, aiops.RolloutCannotStart, aiops.RolloutUnschedulable, aiops.RolloutNotReady, aiops.RolloutNoPods, aiops.RolloutStarting},
+		aiops.SignalPodNetwork: {aiops.PlatformPodsUnreachable, aiops.PlatformNodeIsolated, aiops.PlatformWriteSlow, aiops.PlatformWriteStalled, aiops.PlatformEtcdFailed, aiops.PlatformEtcdSlow,
+			aiops.PlatformAPIUnreachable, aiops.PlatformAPIUnhealthy, aiops.PlatformDNSOnePod, aiops.PlatformDNSAll, aiops.PlatformDNSSlow, aiops.PlatformDNSService, aiops.PlatformDNSOnBadNode, aiops.PlatformAPIBeyondBreak},
+		aiops.SignalRequestDrop: {aiops.ReasonAboveUsual, aiops.ReasonNoRequests, aiops.ReasonFewRequests},
+	}
+	for _, lang := range wording.Languages() {
+		c := wording.Of(lang)
+		for signal, list := range codes {
+			for _, code := range list {
+				if words := aiops.ReasonWordsIn(c, signal, code); words == "" || words == c.Words.OtherReason {
+					t.Errorf("%s：%s 的 %s 没有说法", lang, signal, code)
+				}
+			}
+		}
+	}
+}
+
+var tsEntry = regexp.MustCompile(`^\s*([A-Za-z0-9_]+):\s*"([^"]*)",?\s*$`)
 
 // tsRecord 读语言文件里一个 Record<string, string> 常量的各条（每行一条）
 func tsRecord(t *testing.T, src, name string) map[string]string {

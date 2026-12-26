@@ -31,6 +31,26 @@ func imageDataDir(t *testing.T) (workdir, dataDir string) {
 	return workdir, dataDir
 }
 
+// 主控与 Agent 的镜像用普通用户运行（写数字：K8s 的 runAsNonRoot 认不出名字是不是 root）；
+// 主控的数据目录归这个用户，否则写不了库
+func TestImages_RunAsNonRoot(t *testing.T) {
+	const user = "10001:10001"
+	for _, name := range []string{"Dockerfile.controller", "Dockerfile.agent"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "deploy", "docker", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(raw)
+		runtime := text[strings.LastIndex(text, "\nFROM "):]
+		if !strings.Contains(runtime, "\nUSER "+user+"\n") {
+			t.Errorf("%s 的运行阶段没有 USER %s", name, user)
+		}
+		if name == "Dockerfile.controller" && !strings.Contains(runtime, "chown "+user+" /app/data") {
+			t.Errorf("%s 的数据目录没有交给 %s", name, user)
+		}
+	}
+}
+
 // 不配 MASTER_DB_PATH 时，库落在镜像建好的数据目录（挂卷的地方）：
 // 两处不一致时，只给数据目录挂卷的部署换容器后会新建空库
 func TestDefaultDBPath_InImageDataDir(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // AskerTimeZone 附在这一次用户消息后面的一行：提问时的现在时刻（按提问人设备的时区、带偏移）与时区
@@ -15,29 +16,22 @@ func AskerTimeZone(loc *time.Location, now time.Time) string {
 		modeltime.Stamp(now, loc), modeltime.ZoneNote(loc, now))
 }
 
-// aiLanguages AI 能用来写的语言：代码 → 给模型的写法（顺序即设置页上的顺序）。
-// 对话跟提问人的界面语言、后台调查与复盘按设置，都只认这一张表
-var aiLanguages = []struct{ code, name string }{{"zh", "中文"}, {"ja", "日本語"}}
+// DefaultWritingLanguage 后台写作语言没设过时用的语言
+const DefaultWritingLanguage = string(wording.Default)
 
-// DefaultWritingLanguage 后台调查与复盘没设过写作语言时用的语言
-const DefaultWritingLanguage = "zh"
-
-// WritingLanguages AI 能用来写的语言代码（设置的可选项）
+// WritingLanguages AI 能用来写的语言代码。对话跟提问人的界面语言、后台调查与复盘按设置，都只认 wording 那一张表
 func WritingLanguages() []string {
-	out := make([]string, 0, len(aiLanguages))
-	for _, l := range aiLanguages {
-		out = append(out, l.code)
+	var out []string
+	for _, lang := range wording.Languages() {
+		out = append(out, string(lang))
 	}
 	return out
 }
 
+// languageName 给模型看的写法（「用 X 写」）；认不出的代码 ok 为假
 func languageName(code string) (string, bool) {
-	for _, l := range aiLanguages {
-		if l.code == code {
-			return l.name, true
-		}
-	}
-	return "", false
+	lang, ok := wording.Parse(code)
+	return lang.Name(), ok
 }
 
 // WritingLanguageLine 附在后台调查、复盘起草、后台摘要的用户消息末尾的一行：报告用哪种语言写。
@@ -50,7 +44,7 @@ func WritingLanguageLine(code string) string {
 	return "\n\n[写作语言] 写给人看的文字（总结、根因、判断与依据、建议、复盘各段）用" + name + "写，技术术语、对象名与命令保留原文。"
 }
 
-// AskerLine 附在这一次用户消息后面的提问时信息：现在的时刻与时区（没有设备时区时按 UTC 写明），以及回答用的语言（跟提问人的界面语言）。
+// AskerLine 附在这一次用户消息后面的提问时信息：现在的时刻与时区（没有设备时区时按 UTC 写明），以及没有明说时回答用的语言（跟提问人的界面语言；明说了的以他说的为准，见对话的系统提示词）。
 // 放在消息里：系统提示词逐字稳定，时刻、时区与界面语言每次提问都可能不同
 func AskerLine(loc *time.Location, now time.Time, language string) string {
 	if loc == nil {
@@ -58,7 +52,7 @@ func AskerLine(loc *time.Location, now time.Time, language string) string {
 	}
 	line := AskerTimeZone(loc, now)
 	if name, ok := languageName(language); ok {
-		line += "回答用" + name + "写（提问人的界面语言）。"
+		line += "没有明说用哪种语言回答时，用" + name + "写（提问人的界面语言）。"
 	}
 	return line
 }

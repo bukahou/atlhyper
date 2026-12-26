@@ -10,6 +10,7 @@ import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { useProfileNoteText } from "@/ui/profiles/note-text";
+import { NeedText } from "@/ui/states/Locked";
 
 /** 批准前看的那一句：只读，连哪个 Pod（没定时写「一个能抓的 Pod」） */
 export function CaptureWhat({ plan }: { plan: ActionPlan }) {
@@ -29,7 +30,7 @@ export function CaptureResult({ plan }: { plan: ActionPlan }) {
   if (r.expired) return <p className="xs mut2">{c.expired}</p>;
   return (
     <div className="row wrap">
-      <span className="grow">{r.locked ? <span className="mut2">{c.locked}</span> : r.note ? noteText(r.note) : null}</span>
+      <span className="grow">{r.locked ? <span className="mut2"><NeedText need="profiles.read" text={c.locked} /></span> : r.note ? noteText(r.note) : null}</span>
       {r.service && r.profileId && (
         <Btn small href={paths.serviceProfile(r.namespace, r.service, r.profileId, r.environment)}>
           {c.view}

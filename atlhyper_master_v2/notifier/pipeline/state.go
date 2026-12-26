@@ -30,12 +30,17 @@ type alertState struct {
 	reoccurNotifiedAt time.Time
 	resolveHeldUntil  time.Time
 	settledAt         time.Time
+	// worsenedAt 它自己坏到现在这样的时刻；firstToldAt、changeToldAt 这次持续第一次、最近一次（重复提醒不算）
+	// 通知人的时刻（见 told_by_other.go）
+	worsenedAt, firstToldAt, changeToldAt time.Time
 
 	// 只在内存里
-	lastAttemptAt time.Time  // 最近一次为它做通知决定的时刻；重复提醒从这里起算
-	wantKind      alert.Kind // 等待路由的变化；空 = 没有
-	force         bool       // 这次路由跳过去重（静默 / 抑制解除后按新告警发出）
-	queued        *groupKey  // 它在哪个分组里有待发的内容；nil = 没有
+	toldFacts     *alert.SummaryFacts // 最近一次把变化告诉人时说的内容；重启后不知道
+	lastAttemptAt time.Time           // 最近一次为它做通知决定的时刻；重复提醒从这里起算
+	settlesAt     time.Time           // 重启后恢复的：这一刻之前不发重复提醒，先等引擎看过还在不在（见 long_gap.go）
+	wantKind      alert.Kind          // 等待路由的变化；空 = 没有
+	force         bool                // 这次路由跳过去重（静默 / 抑制解除后按新告警发出）
+	queued        *groupKey           // 它在哪个分组里有待发的内容；nil = 没有
 }
 
 // held 是否被静默或抑制压住
@@ -49,12 +54,13 @@ func (s *alertState) row() *database.NotifyAlert {
 	row := &database.NotifyAlert{
 		Fingerprint: s.alert.Fingerprint, Source: string(s.alert.Source), ClusterID: s.alert.ClusterID,
 		Severity: string(s.alert.Severity), Status: string(s.alert.Status), Kind: string(s.alert.Kind),
-		Title: s.alert.Title, Summary: s.alert.Summary, Labels: s.alert.Labels, Details: s.alert.Details,
+		Title: s.alert.Title, Summary: s.alert.Summary, SummaryFacts: s.alert.SummaryFacts.JSON(), Labels: s.alert.Labels, Details: s.alert.Details,
 		StartsAt: s.alert.StartsAt, EndsAt: s.alert.EndsAt, UpdatedAt: s.alert.UpdatedAt,
 		LastNotifiedKind: string(s.lastNotifiedKind), LastNotifiedSeverity: string(s.lastNotifiedSeverity),
 		NotifyCount: s.notifyCount, SuppressedBy: s.suppressedBy, SilencedBy: s.silencedBy,
 		Reoccurrences: s.reoccurrences, ReoccurNotifiedAt: optionalTime(s.reoccurNotifiedAt),
 		ResolveHeldUntil: optionalTime(s.resolveHeldUntil), SettledAt: optionalTime(s.settledAt),
+		WorsenedAt: optionalTime(s.worsenedAt), FirstToldAt: optionalTime(s.firstToldAt), ChangeToldAt: optionalTime(s.changeToldAt),
 	}
 	if !s.lastNotifiedAt.IsZero() {
 		notifiedAt := s.lastNotifiedAt
@@ -68,7 +74,7 @@ func alertFromRow(row *database.NotifyAlert) alert.Alert {
 	return alert.Alert{
 		Fingerprint: row.Fingerprint, Source: alert.Source(row.Source), ClusterID: row.ClusterID,
 		Severity: alert.Severity(row.Severity), Status: alert.Status(row.Status), Kind: alert.Kind(row.Kind),
-		Title: row.Title, Summary: row.Summary, Labels: row.Labels, Details: row.Details,
+		Title: row.Title, Summary: row.Summary, SummaryFacts: alert.ParseSummaryFacts(row.SummaryFacts), Labels: row.Labels, Details: row.Details,
 		StartsAt: row.StartsAt, EndsAt: row.EndsAt, UpdatedAt: row.UpdatedAt,
 	}
 }
@@ -92,6 +98,7 @@ func stateFromRow(row *database.NotifyAlert) *alertState {
 	state.reoccurNotifiedAt = timeOrZero(row.ReoccurNotifiedAt)
 	state.resolveHeldUntil = timeOrZero(row.ResolveHeldUntil)
 	state.settledAt = timeOrZero(row.SettledAt)
+	state.worsenedAt, state.firstToldAt, state.changeToldAt = timeOrZero(row.WorsenedAt), timeOrZero(row.FirstToldAt), timeOrZero(row.ChangeToldAt)
 	return state
 }
 
@@ -152,6 +159,7 @@ type batchState struct {
 	attempts      int
 	nextAttemptAt time.Time
 	restored      bool // 重启后从库里恢复的：发之前按现在的配置重看（见 recheck.go）
+	overdue       bool // 停了很久才起来、等引擎看过才发的（见 long_gap.go）
 }
 
 // settings 一轮处理用到的配置快照
@@ -178,7 +186,7 @@ func (s *settings) route(a *alert.Alert) routing.Decision {
 	return routing.Route(s.policy, s.rules, s.receivers, routing.TargetOf(a))
 }
 
-// sourceEnabled 这个来源的告警此刻是否允许通知。事件与旧的 K8s 事件告警各有开关；心跳没有开关
+// sourceEnabled 这个来源的告警此刻是否允许通知。事件与旧的 K8s 事件告警各有开关；心跳与监控数据断了没有开关
 func (s *settings) sourceEnabled(source alert.Source) bool {
 	switch source {
 	case alert.SourceIncident:
@@ -211,7 +219,8 @@ func (p *AlertPipeline) loadSettings() (*settings, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &settings{policy: policy, rules: rules, receivers: receivers, silences: silences, windows: p.loadWindows(ctx)}, nil
+	p.current = &settings{policy: policy, rules: rules, receivers: receivers, silences: silences, windows: p.loadWindows(ctx)}
+	return p.current, nil
 }
 
 // sortedFingerprints 全部告警的指纹，按字典序 —— map 的遍历顺序不固定，处理顺序要稳定
@@ -225,9 +234,12 @@ func (p *AlertPipeline) sortedFingerprints() []string {
 }
 
 // sortedGroupKeys 全部分组的键，先按集群、再按规则
-func (p *AlertPipeline) sortedGroupKeys() []groupKey {
-	keys := make([]groupKey, 0, len(p.groups))
-	for key := range p.groups {
+func (p *AlertPipeline) sortedGroupKeys() []groupKey { return sortedGroups(p.groups) }
+
+// sortedGroups 分组的键，先按集群、再按规则
+func sortedGroups[G any](groups map[groupKey]G) []groupKey {
+	keys := make([]groupKey, 0, len(groups))
+	for key := range groups {
 		keys = append(keys, key)
 	}
 	sort.Slice(keys, func(i, j int) bool {

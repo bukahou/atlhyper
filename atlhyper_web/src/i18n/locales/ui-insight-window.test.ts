@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { insightEn } from "./ui-insight-en";
 import { insightJa } from "./ui-insight-ja";
 import { insightZh } from "./ui-insight-zh";
 
@@ -10,18 +11,19 @@ const windowed = [
   "errors.none", "errors.some",
 ] as const;
 
-const fixedWindow = /最近\s*\d+\s*分钟|直近|\d+\s*分間|这段时间|この期間/;
+const fixedWindow = /最近\s*\d+\s*分钟|直近|\d+\s*分間|这段时间|この期間|last \d+ min|this period/;
 
 describe("跟顶栏时间的结论句", () => {
-  for (const [lang, codes] of [["中文", insightZh.codes], ["日文", insightJa.codes]] as const) {
+  for (const [lang, codes] of [["中文", insightZh.codes], ["日文", insightJa.codes], ["英文", insightEn.codes]] as const) {
     it(`${lang}：带 {span}，不写死时间窗`, () => {
       const bad = windowed.filter((c) => !codes[c].includes("{span}") || fixedWindow.test(codes[c]));
       expect(bad).toEqual([]);
     });
   }
-  it("时间窗长度的写法两种语言都有", () => {
+  it("时间窗长度的写法三种语言都有", () => {
     expect(Object.keys(insightZh.span).sort()).toEqual(["days", "hours", "minutes"]);
     expect(Object.keys(insightJa.span).sort()).toEqual(["days", "hours", "minutes"]);
+    expect(Object.keys(insightEn.span).sort()).toEqual(["days", "hours", "minutes"]);
   });
 });
 

@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/budget"
+	"AtlHyper/atlhyper_master_v2/ai/untrusted"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -46,12 +47,16 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 		return "恢复观察期满，事件关闭"
 	case aiops.TimelineItemClosedStale:
 		return "主体长时间没有数据（对象已删除或 Agent 断连），事件关闭"
+	case aiops.TimelineItemNewUsual:
+		return who(it.Actor) + " 把现在的水平认作新的平时（" + aiops.LevelsText(it.NewUsual) + "），这一起到此结束；不是恢复"
+	case aiops.TimelineItemNewUsualUndone:
+		return who(it.Actor) + " 撤回了「认作新的平时」（" + aiops.LevelsText(it.NewUsual) + "），之后照原来的平时判"
 	case aiops.TimelineItemClaimed:
 		return who(it.Actor) + " 认领了这起事件"
 	case aiops.TimelineItemHandedOff:
 		text := who(it.Actor) + " 把事件转给 " + who(it.Target)
 		if it.Note != "" {
-			text += "（留言：" + it.Note + "）"
+			text += "（留言：" + untrusted.Line(it.Note) + "）"
 		}
 		return text
 	case aiops.TimelineItemReleased:
@@ -81,6 +86,15 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipQuickRecovery {
 			return fmt.Sprintf("开立后等了 %s，那时风险已回落、累计异常 %s，不到 %s（很快自己恢复），没有自动做深度分析（摘要照常）",
 				formatDuration(int64(it.Skip.WaitSeconds)), formatDuration(it.Skip.ActiveSeconds), formatDuration(int64(it.Skip.LimitSeconds)))
+		}
+		if it.Skip != nil {
+			if text, ok := queueSkipTexts[it.Skip.Reason]; ok {
+				return text
+			}
+		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipFreshConclusion {
+			return fmt.Sprintf("%s时没有再自动做深度分析：沿用 %s 那份结论（把握 %d%%），那之后没有新的信号种类、新的受影响对象和新的变更",
+				triggerWords[it.Skip.Trigger], it.Skip.LastAt.UTC().Format(time.RFC3339), it.Skip.ConfidencePct)
 		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipTestTool {
 			return "按设置这一起不自动调查（可以手动调查）"
@@ -117,7 +131,7 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 	if it.Plan != nil {
 		return planTimelineText(it)
 	}
-	return truncate.Runes(it.Detail, 200, "...")
+	return truncate.Runes(untrusted.Line(it.Detail), 200, "...")
 }
 
 // planTimelineText 方案那几条时间线（改什么写叫法，结果写说明代码的意思）
@@ -137,25 +151,52 @@ func planTimelineText(it aiops.IncidentTimelineItem) string {
 		}
 		return text
 	case aiops.TimelinePlanAutoHeld:
-		return "白名单里的方案没有自动执行" + change + "，留在待批准：缺 " + model.PlanNeedGapsText(it.Plan.Gaps)
+		return "白名单里的方案没有自动执行" + change + "：" + model.PlanHeldText(it.Plan.Code, it.Plan.Gaps)
 	case aiops.TimelinePlanExecuted:
-		text := "方案执行完成，开始观察" + change
+		text := "方案开始观察" + change + executionNote("指令", it.Plan.Execution)
 		if it.Plan.Code != "" {
 			text += "：" + planCodeText(it.Plan.Code)
 		}
 		return text
 	case aiops.TimelinePlanSucceeded:
-		return "方案观察期满，达标，改动保留" + change
+		return "方案观察期满，指标达标，改动保留" + change + executionNote("指令", it.Plan.Execution)
 	case aiops.TimelinePlanRolledBack:
-		return "方案没达标，已改回原值" + change
+		return "方案没达标，已改回原值" + change + executionNote("改回去的指令", it.Plan.Execution)
 	case aiops.TimelinePlanRollbackFailed:
-		return "方案没达标，改回原值也失败了" + change
+		return "方案没达标，改回原值也失败了" + change + executionNote("改回去的指令", it.Plan.Execution)
+	case aiops.TimelinePlanRollbackRecovered, aiops.TimelinePlanRollbackNotRecovered, aiops.TimelinePlanRollbackUnjudged:
+		return "方案" + model.PlanAfterRollbackText(it.Plan.Code) + change
+	case aiops.TimelinePlanWithdrawn:
+		return withdrawnTimelineText(it) + change
+	case aiops.TimelinePlanRecoveredAfterTaken, aiops.TimelinePlanReceipt:
+		return planCodeText(it.Plan.Code) + change
+	case aiops.TimelinePlanVerified:
+		return verifiedText(it.Actor, it.Plan.Code, it.Note) + change
 	}
 	text := "方案失败" + change
 	if it.Plan.Code != "" {
 		text += "：" + planCodeText(it.Plan.Code)
 	}
+	if by := it.Plan.TakenOver; by != nil {
+		text += "（" + model.PlanTakenOverText(by, by.At) + "）"
+	}
 	return text
+}
+
+// executionNote 这一步说的那条指令执行没有；没记（改版前的）为空串
+func executionNote(which, execution string) string {
+	if text := model.PlanExecText(execution); text != "" {
+		return "；" + which + "：" + text
+	}
+	return ""
+}
+
+// withdrawnTimelineText 批准之后、执行之前撤回的那一条：人撤的写谁，AtlHyper 自己撤的写为什么
+func withdrawnTimelineText(it aiops.IncidentTimelineItem) string {
+	if it.Plan.Auto {
+		return "方案在执行之前撤回：" + planCodeText(it.Plan.Code)
+	}
+	return who(it.Actor) + " 撤回了方案，指令还没被 Agent 取走，没有执行"
 }
 
 // captureTimelineText 抓剖析的方案（只读：没有观察、没有达标与改回）
@@ -168,9 +209,13 @@ func captureTimelineText(it aiops.IncidentTimelineItem) string {
 		}
 		return who(it.Actor) + " 批准抓一次协程剖析（" + target + "）"
 	case aiops.TimelinePlanAutoHeld:
-		return "没有自动抓协程剖析（" + target + "），留在待批准：缺 " + model.PlanNeedGapsText(it.Plan.Gaps)
+		return "没有自动抓协程剖析（" + target + "）：" + model.PlanHeldText(it.Plan.Code, it.Plan.Gaps)
 	case aiops.TimelinePlanSucceeded:
 		return "抓到了协程剖析（" + target + "）"
+	case aiops.TimelinePlanWithdrawn:
+		return withdrawnTimelineText(it) + "（抓协程剖析，" + target + "）"
+	case aiops.TimelinePlanReceipt:
+		return planCodeText(it.Plan.Code) + "（抓协程剖析，" + target + "）"
 	}
 	text := "没抓到协程剖析（" + target + "）"
 	if it.Plan.Code != "" {
@@ -222,4 +267,11 @@ func concurrentLine(inc *database.AIOpsIncident) string {
 	}
 	return fmt.Sprintf("  - %s %s | %s | %s%s\n",
 		stamp(inc.StartedAt), aiops.DescribeEntity(inc.RootCause), risk, aiops.IncidentStateLabel(inc.State), planned)
+}
+
+// queueSkipTexts 排队的自动深度分析轮到时没有开始的几种原因
+var queueSkipTexts = map[string]string{
+	aiops.InvestigationSkipQueueAutoOff: "没有自动做深度分析：排队轮到时，档位已不让自动调模型",
+	aiops.InvestigationSkipQueueNotDue:  "没有自动做深度分析：排队轮到时，已不满足自动做的条件（触发方式、定时窗口或严重度门槛）",
+	aiops.InvestigationSkipQueueClosed:  "没有自动做深度分析：排队轮到时，事件已关闭",
 }

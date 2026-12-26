@@ -6,11 +6,12 @@ import { getErrorGroup, listErrorGroups, markErrorGroupKnown, type ErrorListFilt
 import type { TimeRangeParams } from "@/lib/time-range";
 import { errorKeys } from "./keys";
 import { REFRESH } from "./refresh";
+import { withFields } from "@/lib/unreadable";
 
 export function errorListQuery(clusterId: string, range: TimeRangeParams, filter: ErrorListFilter, enabled = true) {
   return queryOptions({
     queryKey: errorKeys.list(clusterId, range, filter),
-    queryFn: ({ signal }) => listErrorGroups(clusterId, range, filter, signal),
+    queryFn: async ({ signal }) => withFields(await listErrorGroups(clusterId, range, filter, signal), "items", "summary", "services", "perStep"),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: enabled && clusterId !== "",
@@ -20,7 +21,7 @@ export function errorListQuery(clusterId: string, range: TimeRangeParams, filter
 export function errorDetailQuery(clusterId: string, fingerprint: string, range: TimeRangeParams) {
   return queryOptions({
     queryKey: errorKeys.detail(clusterId, fingerprint, range),
-    queryFn: ({ signal }) => getErrorGroup(clusterId, fingerprint, range, signal),
+    queryFn: async ({ signal }) => withFields(await getErrorGroup(clusterId, fingerprint, range, signal), "group", "locks"),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "" && fingerprint !== "",

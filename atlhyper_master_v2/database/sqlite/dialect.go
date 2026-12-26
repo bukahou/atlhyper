@@ -97,6 +97,7 @@ func (d *Dialect) AIRoleBudget() database.AIRoleBudgetDialect       { return d.a
 func (d *Dialect) AIReport() database.AIReportDialect               { return d.aiReport }
 
 func (d *Dialect) AIOpsBaseline() database.AIOpsBaselineDialect { return d.aiopsBaseline }
+func (d *Dialect) MemoryTrend() database.MemoryTrendDialect     { return memoryTrendDialect{} }
 func (d *Dialect) AIOpsGraph() database.AIOpsGraphDialect       { return d.aiopsGraph }
 func (d *Dialect) AIOpsIncident() database.AIOpsIncidentDialect { return d.aiopsIncident }
 

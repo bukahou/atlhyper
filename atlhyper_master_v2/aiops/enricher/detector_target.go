@@ -10,9 +10,9 @@ import (
 	"AtlHyper/model_v3/probe"
 )
 
-// ProbeTargetReader 一个域名生效的探测配置（probes.Service 满足）
+// ProbeTargetReader 一个域名打开哪个地址、怎样算没打开（probes.Service 满足）
 type ProbeTargetReader interface {
-	EffectiveTarget(ctx context.Context, clusterID, host string) (probe.Target, error)
+	ProbeCriteria(ctx context.Context, clusterID, host string) (model.ProbeCriteria, error)
 }
 
 // SetProbeTargets 接上探测配置：自带检测开的事件，调查与复盘的上下文写出检测目标的路径、期望与门槛
@@ -22,7 +22,7 @@ func (e *Enricher) SetProbeTargets(r ProbeTargetReader) { e.probeTargets = r }
 type detectorTargetView struct {
 	key    model.DetectorKey
 	host   string
-	target *probe.Target // 读不到或没接上探测配置时为 nil
+	target *model.ProbeCriteria // 读不到或没接上探测配置时为 nil
 }
 
 // readDetectorTarget 不是自带检测开的事件为 nil；读探测配置失败只记日志（上下文写「这一次没读到」）
@@ -34,7 +34,7 @@ func (e *Enricher) readDetectorTarget(ctx context.Context, inc *database.AIOpsIn
 	if v.key != model.DetectorProbeUnreachable || e.probeTargets == nil {
 		return v
 	}
-	t, err := e.probeTargets.EffectiveTarget(ctx, inc.ClusterID, inc.DetectorTarget)
+	t, err := e.probeTargets.ProbeCriteria(ctx, inc.ClusterID, inc.DetectorTarget)
 	if err != nil {
 		log.Warn("读检测目标的探测配置失败，上下文写没读到", "incident", inc.ID, "host", inc.DetectorTarget, "err", err)
 		return v
@@ -55,9 +55,9 @@ func describeDetectorTarget(v *detectorTargetView, subject string) string {
 	case model.DetectorProbeUnreachable:
 		recovery := "之后 " + secondsText(model.ProbeRecoverSeconds) + " 里每一次都打得开才算恢复，中间失败一次重新计时（时好时坏时事件一直进行中）。"
 		if t := v.target; t != nil {
-			text = fmt.Sprintf("%s，检测目标是对外域名 %s：每 %d 秒从集群外面访问一次（路径 %s），回 %s 算打得开，其余状态码与没收到回应都算没打开。"+
+			text = fmt.Sprintf("%s，检测目标是对外域名 %s：每 %d 秒从集群外面访问一次（路径 %s），回 %s 算打得开，%s"+
 				"判定口径：连续 %d 次没打开算打不开（开事件或复发）；%s",
-				head, v.host, t.IntervalSeconds, t.Path, expectText(t.Expect), t.FailAfter, recovery)
+				head, v.host, t.IntervalSeconds, t.Path, expectText(t.Expect), clientErrorText(t.ClientErrorUnverified), t.FailAfter, recovery)
 		} else {
 			text = fmt.Sprintf("%s，检测目标是对外域名 %s；它的探测配置（路径、期望、间隔、连续失败几次）这一次没读到（不是没有）。"+
 				"判定口径：连续失败够门槛算打不开（开事件或复发）；%s", head, v.host, recovery)
@@ -73,6 +73,15 @@ func describeDetectorTarget(v *detectorTargetView, subject string) string {
 		text += fmt.Sprintf("\n事件主体 %s 是这个域名背后的入口（按背后的服务命名，不是域名）；从外面的探测结果与入口的请求数据都按域名 %s 查。", subject, v.host)
 	}
 	return text
+}
+
+// clientErrorText 期望之外的回应怎么算
+func clientErrorText(unverified bool) string {
+	if unverified {
+		return "5xx 与没收到回应算没打开；4xx 不算没打开，也不说明它正常 —— 没人给这个域名填过检查地址，默认打开的首页也从来没打开成功过，" +
+			"接口类服务的首页多半本来就回 404。"
+	}
+	return "其余状态码与没收到回应都算没打开。"
 }
 
 // expectText 期望写成话

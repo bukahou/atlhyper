@@ -1,0 +1,29 @@
+{{/* 组合不成立的设置在渲染时就失败，⛔ 不装出一套半通不通的 */}}
+{{- if not .Values.clusterId }}
+{{- fail "clusterId is required: the name of this cluster in AtlHyper, e.g. --set clusterId=my-cluster" }}
+{{- end }}
+{{- if .Values.telemetry.enabled }}
+{{- if and .Values.clickhouse.enabled .Values.clickhouse.externalEndpoint }}
+{{- fail "clickhouse.externalEndpoint is set while clickhouse.enabled is true: set clickhouse.enabled=false to use the external ClickHouse" }}
+{{- end }}
+{{- if not (or .Values.clickhouse.enabled .Values.clickhouse.externalEndpoint) }}
+{{- fail "clickhouse.enabled is false: set clickhouse.externalEndpoint (host:port), or telemetry.enabled=false to install without telemetry" }}
+{{- end }}
+{{- if not (or .Values.clickhouse.enabled .Values.clickhouse.externalPassword .Values.secrets.existingSecret) }}
+{{- fail "clickhouse.externalPassword is required with clickhouse.externalEndpoint: the chart cannot know the password of your ClickHouse. With secrets.existingSecret, put it there as CLICKHOUSE_PASSWORD" }}
+{{- end }}
+{{- with .Values.nodeExporter }}
+{{- if and .enabled .existingService.name }}
+{{- fail "nodeExporter.existingService is set while nodeExporter.enabled is true: set nodeExporter.enabled=false to use the existing one" }}
+{{- end }}
+{{- if ne (empty .existingService.name) (empty .existingService.namespace) }}
+{{- fail "nodeExporter.existingService needs both name and namespace" }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if and .Values.ingress.enabled (not .Values.ingress.host) }}
+{{- fail "ingress.host is required when ingress.enabled is true" }}
+{{- end }}
+{{- if and .Values.gateway.enabled (not .Values.gateway.parentRefs) }}
+{{- fail "gateway.parentRefs is required when gateway.enabled is true" }}
+{{- end }}

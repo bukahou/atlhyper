@@ -12,6 +12,7 @@ const texts: ObserveFailureTranslations = {
   notFound: "not-found",
   targetReplaced: "target-replaced",
   targetChanged: "target-changed",
+  writeUnverified: "write-unverified",
   failed: "failed",
 };
 
@@ -34,9 +35,9 @@ describe("observeFailureCode", () => {
 
 describe("observeFailureReason", () => {
   it("每个类别都有自己的提示", () => {
-    const codes = ["not_configured", "invalid_params", "timeout", "unavailable", "rejected", "forbidden", "not_found", "target_replaced", "target_changed", "failed"];
+    const codes = ["not_configured", "invalid_params", "timeout", "unavailable", "rejected", "forbidden", "not_found", "target_replaced", "target_changed", "write_unverified", "failed"];
     const reasons = codes.map((code) => observeFailureReason(axiosLikeError({ code }), texts));
-    expect(reasons).toEqual(["not-configured", "invalid-params", "timeout", "unavailable", "rejected", "forbidden", "not-found", "target-replaced", "target-changed", "failed"]);
+    expect(reasons).toEqual(["not-configured", "invalid-params", "timeout", "unavailable", "rejected", "forbidden", "not-found", "target-replaced", "target-changed", "write-unverified", "failed"]);
   });
 
   it("⛔ 不显示后端给的错误文字", () => {

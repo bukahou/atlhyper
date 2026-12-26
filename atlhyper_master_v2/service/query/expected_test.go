@@ -139,43 +139,50 @@ func TestExpected_SearchTone(t *testing.T) {
 	}
 }
 
-// 最近一次计划内的中断从库里读：一次断网带出 22 起、隔周那次不算；转成正常故障的单独数；没有计划内的为 nil
-func TestLatestExpectedRound_FromStore(t *testing.T) {
+// 计划内的中断从库里读、收成几行：同一条时段隔周那次算第二次；转成正常故障的不算；断得最近的在前
+func TestPlannedRepeats_FromStore(t *testing.T) {
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	engine := core.NewEngine(core.EngineConfig{IncidentRepo: db.AIOpsIncident, GraphRepo: db.AIOpsGraph, BaselineRepo: db.AIOpsBaseline})
 	q := &AIOpsQuery{aiopsEngine: engine}
 	ctx := context.Background()
-	if round, err := q.GetAIOpsLatestExpectedRound(ctx, "c1", true); round != nil || err != nil {
-		t.Fatalf("没有计划内的中断：%+v %v", round, err)
+	if rows, err := q.GetAIOpsPlannedRepeats(ctx, "c1"); len(rows) != 0 || err != nil {
+		t.Fatalf("没有计划内的中断：%+v %v", rows, err)
 	}
 	start := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Second)
-	add := func(n int, prefix, ref string, startedAt time.Time) {
+	add := func(n int, prefix, ref, label string, startedAt time.Time) {
 		t.Helper()
 		until := startedAt.Add(19 * time.Minute)
 		for i := range n {
 			id, startedAt := fmt.Sprintf("%s-%d", prefix, i), startedAt.Add(time.Duration(i)*time.Second) // 一起一起地断开
 			if err := db.AIOpsIncident.CreateIncident(ctx, &database.AIOpsIncident{ID: id, ClusterID: "c1", Subject: "shop/ingress/" + id, RootCause: "shop/ingress/" + id,
-				State: "stable", Severity: "critical", Source: "detector", CloseReason: aiops.CloseReasonRecovered, StartedAt: startedAt, CreatedAt: startedAt, DurationS: 120,
-				ExpectedKind: aiops.ExpectedKindWindow, ExpectedRef: ref, ExpectedLabel: "每周重启", ExpectedUntil: &until}); err != nil {
+				State: "recovery", Severity: "critical", Source: "detector", StartedAt: startedAt, CreatedAt: startedAt,
+				ExpectedKind: aiops.ExpectedKindWindow, ExpectedRef: ref, ExpectedLabel: label, ExpectedUntil: &until}); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.AIOpsIncident.SetAnomalyDuration(ctx, id, startedAt.Add(2*time.Minute)); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.AIOpsIncident.Resolve(ctx, id, startedAt.Add(10*time.Minute), aiops.CloseReasonRecovered); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
-	add(3, "last-week", "7", start.Add(-7*24*time.Hour))
-	add(2, "other", "9", start.Add(-time.Hour))
-	add(22, "now", "7", start)
+	add(3, "last-week", "7", "每周重启", start.Add(-7*24*time.Hour))
+	add(2, "other", "9", "换交换机", start.Add(-time.Hour))
+	add(22, "now", "7", "每周重启", start)
 	if err := db.AIOpsIncident.MarkExpectedOverdue(ctx, "now-3", start.Add(19*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	round, err := q.GetAIOpsLatestExpectedRound(ctx, "c1", true)
-	if err != nil || round == nil {
-		t.Fatalf("%+v %v", round, err)
+	rows, err := q.GetAIOpsPlannedRepeats(ctx, "c1")
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("%+v %v", rows, err)
 	}
-	if round.Total != 22 || round.Overdue != 1 || round.Expected.WindowID == nil || *round.Expected.WindowID != 7 || !round.StartedAt.Equal(start) {
-		t.Errorf("最近一次带出 22 起、其中 1 起转成了正常故障：%+v", round)
+	weekly := rows[0]
+	if weekly.Expected.Label != "每周重启" || weekly.Times != 2 || weekly.Objects != 21 || weekly.Ongoing != 0 || weekly.TypicalSeconds == nil || *weekly.TypicalSeconds != 120 {
+		t.Errorf("两次、最近一次 21 个（1 个转成了正常故障）、每次两分钟：%+v", weekly)
 	}
-	if other, err := q.GetAIOpsLatestExpectedRound(ctx, "c2", true); other != nil || err != nil {
-		t.Errorf("别的集群没有：%+v %v", other, err)
+	if rows[1].Expected.Label != "换交换机" || rows[1].Times != 1 {
+		t.Errorf("%+v", rows[1])
 	}
 }

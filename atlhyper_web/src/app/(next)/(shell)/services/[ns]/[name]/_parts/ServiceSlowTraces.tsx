@@ -29,7 +29,7 @@ export function ServiceSlowTraces({ service, namespace, env }: { service: string
   const withDate = useRangeCrossesDays();
   const query = useQuery(apmTracesQuery(clusterId, { service, namespace, env, sort: "duration_desc", limit: 5 }, uiRangeParams(range), ready && can("traces.read")));
   return (
-    <Card title={s.title} aside={<UiLink href={paths.traces(service)}>{s.all} →</UiLink>} className="c7">
+    <Card title={s.title} aside={<UiLink href={paths.traces({ name: service, namespace, env })}>{s.all} →</UiLink>} className="c7">
       {!can("traces.read") ? (
         <div className="card-bd">
           <Locked need="traces.read" />

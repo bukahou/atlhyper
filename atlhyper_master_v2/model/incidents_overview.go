@@ -5,6 +5,8 @@ package model
 // IncidentsOverview 事件页的汇总；日期按请求带的时区切（tz，缺省 UTC）
 type IncidentsOverview struct {
 	TZ string `json:"tz"`
+	// WatchedSince 从这一刻（RFC 3339）才开始看这个集群，落在最近 7 天里时才有：再往前没在看，不能说成「没有事件」
+	WatchedSince *string `json:"watchedSince,omitempty"`
 	// Active 仍在异常中的（warning / incident）；ActiveFirst 其中开始得最早的一起，没有时为 null
 	Active      int                 `json:"active"`
 	ActiveFirst *IncidentRefSummary `json:"activeFirst"`
@@ -16,6 +18,11 @@ type IncidentsOverview struct {
 	Last7d       int    `json:"last7d"`
 	Last7dSevere int    `json:"last7dSevere"`
 	SevereFrom   string `json:"severeFrom"`
+	// Known7d 最近 7 天开始的里查清了原因的几起（含只查清了直接原因的）；MedianSeconds 其中已经恢复的，一半在这么久之内好，没有为 null；
+	// Common 最常见的是哪一种（至少两起），没有为 null
+	Known7d       int             `json:"known7d"`
+	MedianSeconds *int64          `json:"medianSeconds"`
+	Common        *CommonIncident `json:"common"`
 	// ExpectedLast7d 最近 7 天开始、现在仍按计划内的中断算的几起：不在 Last7d、进行中、恢复时长与反复出事的对象里
 	ExpectedLast7d int `json:"expectedLast7d"`
 	// MTTRSeconds 最近 7 天开始、已经恢复的事件从首次异常到最终回落（复发过的含几段之间已恢复的时间）的平均时长；MTTRPrevWeekSeconds 再往前 7 天的；没有已恢复的为 null。
@@ -36,6 +43,15 @@ type IncidentsOverview struct {
 	Daily []IncidentDay `json:"daily"`
 }
 
+// CommonIncident 最常见的一种：Kind 是 aiops.IncidentWhat 的 Kind，或 IncidentKindRelease
+type CommonIncident struct {
+	Kind  string `json:"kind"`
+	Count int    `json:"count"`
+}
+
+// IncidentKindRelease 发布时出的：同一次发布带出的一组，与发布卡住的
+const IncidentKindRelease = "release"
+
 // 平均恢复时间量的是哪一段（RecoveryBasis.Measure）
 const RecoveryMeasureToRecovery = "started_to_recovery" // 从开始到风险回落（不含确认稳定的保持期与之后的观察期）
 
@@ -49,6 +65,8 @@ type RecoveryBasis struct {
 	Recovering int `json:"recovering"`
 	Ongoing    int `json:"ongoing"`
 	Lost       int `json:"lost"`
+	// NewUsual 没算的：人认作新的平时的（没有恢复，也不再当问题）
+	NewUsual int `json:"newUsual"`
 }
 
 // IncidentRefSummary 一起事件的编号与主体名
@@ -86,9 +104,12 @@ type ActiveIncidentRef struct {
 	RootSubjectName string `json:"rootSubjectName"`
 }
 
-// SubjectCount 一个实体与它的次数
+// SubjectCount 一个实体与它的次数。Type、Namespace 与事件列表的主体同一种写法：同名的入口、服务与工作负载靠它们分开；
+// 集群级的 Namespace 为空串
 type SubjectCount struct {
 	EntityKey string `json:"entityKey"`
+	Type      string `json:"type"`
+	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
 	Count     int    `json:"count"`
 }

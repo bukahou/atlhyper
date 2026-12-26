@@ -30,7 +30,7 @@ func TestPlan_RollbackNotIssued(t *testing.T) {
 	h.cmds.mu.Lock()
 	h.cmds.createErr = fmt.Errorf("%w: disk I/O error", model.ErrHistoryNotRecorded)
 	h.cmds.mu.Unlock()
-	h.svc.tick()
+	tickAndSettle(h.svc)
 	if got := h.get(t, p.ID); got.Status != model.PlanRollbackFailed || lastCode(got) != model.PlanCodeNotIssued {
 		t.Errorf("改回去没下发：%s %q，期望 rollback_failed / %s", got.Status, lastCode(got), model.PlanCodeNotIssued)
 	}

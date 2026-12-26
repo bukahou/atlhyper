@@ -10,25 +10,28 @@ import { formatBytes } from "@/lib/format";
 import { fill } from "@/ui/format/template";
 import { forecastLabel } from "@/ui/capacity/capacity-text";
 import { Stat } from "@/ui/primitives/layout";
+import { useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { PendingStats } from "@/ui/states/PendingStats";
 
-export function CapacityStats({ list, failed = false }: { list: CapacityForecastList | undefined; failed?: boolean }) {
+export function CapacityStats({ list, error }: { list: CapacityForecastList | undefined; error?: unknown }) {
   const { t } = useI18n();
   const s = t.ui.capacity;
   const st = s.stats;
-  if (!list) return <PendingStats labels={[st.first, st.requested, st.over, st.under]} failed={failed} />;
+  const notComparable = useNoTelemetry() ? t.ui.states.noTelemetryShort : st.notComparableNote;
+  if (!list) return <PendingStats labels={[st.first, st.requested, st.over, st.under]} error={error} />;
   const sum = list.summary;
   const firstItem = sum.first ? list.items.find((it) => it.key === sum.first!.key) : undefined;
   const firstName = firstItem ? forecastLabel(firstItem, s) : undefined;
   const firstAlready = firstItem?.eta.state === "already";
 
+  const firstDays = Math.max(1, Math.round(sum.first?.days ?? 0));
   return (
     <>
       {sum.first && firstItem ? (
         firstAlready ? (
           <Stat label={st.first} value={st.firstAlready} note={firstName} tone="crit" />
         ) : (
-          <Stat label={st.first} value={Math.max(1, Math.round(sum.first.days))} unit={st.firstUnit} note={firstName} tone={firstItem.tone === "crit" ? "crit" : firstItem.tone === "warn" ? "warn" : undefined} />
+          <Stat label={st.first} value={firstDays} unit={fill(st.firstUnit, { n: firstDays })} note={firstName} tone={firstItem.tone === "crit" ? "crit" : firstItem.tone === "warn" ? "warn" : undefined} />
         )
       ) : (
         <Stat label={st.first} value={list.computedAt ? st.firstNone : "—"} note={list.computedAt ? st.firstNoneNote : st.noData} />
@@ -42,8 +45,8 @@ export function CapacityStats({ list, failed = false }: { list: CapacityForecast
       {sum.compared === 0 ? (
         // 实际用量还没采到：两项都是「还比不了」，不是「没有」
         <>
-          <Stat label={st.over} value={st.notComparable} note={st.notComparableNote} />
-          <Stat label={st.under} value={st.notComparable} note={st.notComparableNote} />
+          <Stat label={st.over} value={st.notComparable} note={notComparable} />
+          <Stat label={st.under} value={st.notComparable} note={notComparable} />
         </>
       ) : (
         <>
@@ -56,7 +59,7 @@ export function CapacityStats({ list, failed = false }: { list: CapacityForecast
             label={st.under}
             value={sum.underRequested.count}
             unit={st.underUnit}
-            note={sum.underRequested.count > 0 ? sum.underRequested.items.map((w) => w.label).join(" · ") : st.underNone}
+            note={sum.underRequested.count > 0 ? fill(st.underNote, { names: sum.underRequested.items.map((w) => w.label).join(st.nameSeparator) }) : st.underNone}
             tone={sum.underRequested.count > 0 ? "warn" : undefined}
           />
         </>

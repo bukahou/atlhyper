@@ -50,6 +50,7 @@ export function GitHubTab({ demo, canManage }: { demo: boolean; canManage: boole
     <>
       <AiLine action={action}>
         <b>{g.lead}</b>
+        {t.ui.join.sentence}
         {g.leadBody}
       </AiLine>
       <Card title={g.connection} aside={<span>{g.connectionAside}</span>}>

@@ -22,7 +22,7 @@ func TestTimelineText_AnomalyUsesModelDetail(t *testing.T) {
 	if got := timelineText(old); got != "发现异常：容器异常: 容器 web: OOMKilled" {
 		t.Errorf("旧记录退回原文：%q", got)
 	}
-	ctx := buildTimeline([]*database.AIOpsIncidentTimeline{row})
+	ctx := buildTimeline([]*database.AIOpsIncidentTimeline{row}, 1)
 	if want := "容器 web: 刚崩溃过，已重启（RecentCrash）"; !strings.Contains(ctx, want) {
 		t.Errorf("上下文的时间线一节：%q", ctx)
 	}

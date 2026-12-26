@@ -30,6 +30,11 @@ func PathBeside(mainDBPath string) string {
 	return filepath.Join(filepath.Dir(mainDBPath), FileName)
 }
 
+// CodeSchemaVersion 这版代码认得的复发日志库最新表结构版本
+func CodeSchemaVersion() (int64, error) {
+	return schemaguard.NewestMigration(schema.FS)
+}
+
 // Journal 复发日志库
 type Journal struct {
 	conn *sql.DB
@@ -42,6 +47,10 @@ func OpenRecurrenceJournal(path string) (*Journal, error) {
 	conn, err := database.OpenSQLiteFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("打开复发日志库: %w", err)
+	}
+	if err := database.CheckWritable(context.Background(), conn, path); err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("复发日志库: %w", err)
 	}
 	if err := migrateJournal(conn); err != nil {
 		_ = conn.Close()

@@ -20,7 +20,7 @@ describe("resetQueriesWhenIdentityChanges", () => {
     unsubscribe();
   });
 
-  it("同一个人续期、改显示名、权限刷新、打开登录框都不重置", () => {
+  it("同一个人续期、改显示名、权限刷新都不重置", () => {
     const queryClient = new QueryClient();
     const reset = vi.spyOn(queryClient, "resetQueries").mockResolvedValue();
     const unsubscribe = resetQueriesWhenIdentityChanges(queryClient);
@@ -28,7 +28,7 @@ describe("resetQueriesWhenIdentityChanges", () => {
     useAuthStore.setState({ user: alice });
     reset.mockClear();
     useAuthStore.setState({ user: { ...alice, displayName: "Alice" } });
-    useAuthStore.setState({ meLoaded: true, isLoginDialogOpen: true });
+    useAuthStore.setState({ meLoaded: true });
     expect(reset).not.toHaveBeenCalled();
     unsubscribe();
   });

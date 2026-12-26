@@ -87,7 +87,7 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
   return (
     <Card title={title} aside={<span>{aside}</span>} className="c12">
       {/* 整份快照旧了也在 collection 里（agent_silent），不再另挂 K8s 新鲜度，免得同一件事说两遍 */}
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={collectionEmpty(view, empty ?? s.empty)}>
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={collectionEmpty(view, empty ?? s.empty, t.ui.states.collection.emptyWithNote)}>
         {() => (
           <CollectedBody view={view}>
             {shown.length === 0 ? (
@@ -95,6 +95,7 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
             ) : (
               <Table
                 label={title}
+                dense
                 columns={columns}
                 rows={page.rows.map((r) => ({
                   key: r.key,

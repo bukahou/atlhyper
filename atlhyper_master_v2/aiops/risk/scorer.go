@@ -129,9 +129,9 @@ func (s *Scorer) GetEntityRisks(clusterID, sortBy string, limit int) []*aiops.En
 
 	switch sortBy {
 	case "r_local":
-		sort.Slice(risks, func(i, j int) bool { return risks[i].RLocal > risks[j].RLocal })
+		sort.Slice(risks, func(i, j int) bool { return higherRisk(risks[i], risks[j], risks[i].RLocal, risks[j].RLocal) })
 	default: // r_final
-		sort.Slice(risks, func(i, j int) bool { return risks[i].RFinal > risks[j].RFinal })
+		sort.Slice(risks, func(i, j int) bool { return higherRisk(risks[i], risks[j], risks[i].RFinal, risks[j].RFinal) })
 	}
 
 	if limit > 0 && limit < len(risks) {
@@ -172,13 +172,6 @@ func (s *Scorer) GetEntityRiskMap(clusterID string) map[string]*aiops.EntityRisk
 	return s.entityMap[clusterID]
 }
 
-// GetEntityCount 获取集群实体数量
-func (s *Scorer) GetEntityCount(clusterID string) int {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return len(s.entityMap[clusterID])
-}
-
 // updateFirstAnomalyTimes 记录本集群每个实体首次出现异常的时间，返回本集群的记录。
 // 只增删本集群的记录：另一个集群的上报（哪怕有同名实体）不改本集群的计时
 func (s *Scorer) updateFirstAnomalyTimes(clusterID string, anomalies []*aiops.AnomalyResult, now int64) map[string]int64 {
@@ -203,6 +196,14 @@ func (s *Scorer) updateFirstAnomalyTimes(clusterID string, anomalies []*aiops.An
 		}
 	}
 	return times
+}
+
+// higherRisk 分数高的在前；一样高的按实体键，每次读到的次序相同
+func higherRisk(a, b *aiops.EntityRisk, scoreA, scoreB float64) bool {
+	if scoreA != scoreB {
+		return scoreA > scoreB
+	}
+	return a.EntityKey < b.EntityKey
 }
 
 // buildEntityRisks 构建 EntityRisk 映射；firstAnomalyTimes 是本集群的首次异常记录
@@ -271,7 +272,7 @@ func attachSignals(entityRisks map[string]*aiops.EntityRisk, anomalies []*aiops.
 
 // riskSignalOf 一条异常 → 风险信号：给人的原文与给模型的原文各按各的写法渲染（没有单独的给模型原文时留空）
 func riskSignalOf(a *aiops.AnomalyResult) aiops.RiskSignal {
-	signal := aiops.RiskSignal{Metric: a.MetricName, Score: a.Score, Detail: aiops.DescribeAnomaly(a), Reason: a.Reason}
+	signal := aiops.RiskSignal{Metric: a.MetricName, Score: a.Score, Detail: aiops.DescribeAnomaly(a), Reason: a.Reason, Level: aiops.LevelOf(a)}
 	if a.ModelDetail != "" {
 		signal.ModelDetail = aiops.DescribeAnomalyForModel(a)
 	}

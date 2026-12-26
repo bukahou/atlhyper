@@ -45,6 +45,9 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		if limit == 0 {
 			limit = 50
 		}
+		if p.Problem != "" {
+			return s.traceQueryRepo.ListProblemTraces(ctx, p, limit, p.SinceOr(5*time.Minute))
+		}
 		status := p.StatusCode
 		if p.StatusClass != "" { // 与 StatusCode 二选一（Validate 已核对）
 			status = p.StatusClass
@@ -61,6 +64,10 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 			mode = apm.CorrelationModeFailure
 		}
 		return s.traceQueryRepo.GetTraceCorrelations(ctx, p.Service, p.Scope(), p.Operation, mode, p.SinceOr(60*time.Minute), start, end)
+
+	case command.TraceRequestBreakdown:
+		return s.traceQueryRepo.GetRequestBreakdown(ctx, repository.RequestBreakdownQuery{Service: p.Service, Scope: p.Scope(), Operation: p.Operation,
+			Since: p.SinceOr(60 * time.Minute), StartTime: start, EndTime: end})
 
 	case command.TraceTopology:
 		return s.traceQueryRepo.GetTopology(ctx, p.SinceOr(15*time.Minute), start, end)
@@ -80,6 +87,7 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		return s.traceQueryRepo.GetErrorGroups(ctx, repository.ErrorGroupsQuery{
 			From: from, To: to, Service: p.Service, Namespace: p.Namespace, Env: p.Env, Operation: p.Operation, ErrorType: p.ErrorType, Peer: p.Peer, Class: p.Class, Group: p.Group,
 			Series: p.Series, BaselineDays: p.BaselineDays, Samples: p.Samples, Limit: p.Limit, StepSeconds: p.StepSeconds, EventTypesOnly: p.EventTypesOnly,
+			NoRequests: p.NoRequests,
 		})
 
 	case command.TraceServiceSeries:
@@ -87,6 +95,9 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 
 	case command.TraceEdgeSeries:
 		return s.traceQueryRepo.GetEdgeSeries(ctx, p.Namespace, start, end, int64(p.StepSeconds))
+
+	case command.TraceHourStats:
+		return s.traceHours(ctx, p.HourStatsParams)
 
 	case command.TraceServicesSeries:
 		return s.traceQueryRepo.ListServicesTimeSeries(ctx, p.SinceOr(apm.SnapshotWindow), start, end)
@@ -138,6 +149,10 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 	if err := parseQuery(cmd, &p); err != nil {
 		return nil, narrowed, err
 	}
+	if p.SubAction == command.LogsHourStats {
+		res, err := s.logHours(ctx, p.HourStatsParams)
+		return res, narrowed, err
+	}
 	opts := repository.LogQueryOptions{
 		Query:     p.Query,
 		Service:   p.Service,
@@ -169,38 +184,6 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 	ai, dropped := command.NarrowLogsForAI(res)
 	narrowed.Attributes = dropped
 	return ai, narrowed, nil
-}
-
-// handleQueryProbes 处理外部探测查询指令：只按本 Agent 的集群取（页面按集群看）
-func (s *commandService) handleQueryProbes(ctx context.Context, cmd *command.Command) (any, error) {
-	if s.probeQueryRepo == nil {
-		return nil, errClickHouseNotConfigured
-	}
-	var p command.QueryProbesParams
-	if err := parseQuery(cmd, &p); err != nil {
-		return nil, err
-	}
-	switch p.Action() {
-	case command.ProbesLatest:
-		return s.probeQueryRepo.Latest(ctx, s.clusterID, p.SinceOr(15*time.Minute), p.Attempts)
-	case command.ProbesBars:
-		return s.probeQueryRepo.Buckets(ctx, s.clusterID, p.Host, probeRange(p, 24*time.Hour), time.Duration(p.BucketSeconds)*time.Second, false)
-	case command.ProbesSeries:
-		return s.probeQueryRepo.Buckets(ctx, s.clusterID, p.Host, probeRange(p, 6*time.Hour), time.Duration(p.BucketSeconds)*time.Second, true)
-	case command.ProbesLastFailure:
-		return s.probeQueryRepo.LastFailure(ctx, s.clusterID, p.Host, probeRange(p, 6*time.Hour), p.Expect)
-	}
-	return nil, fmt.Errorf("unknown probes sub_action: %s", p.SubAction) // Validate 已拦下，走不到
-}
-
-// probeRange 探测按哪段取：给了起止按起止（Validate 已核对成对、格式），否则最近 since（没给时 def）
-func probeRange(p command.QueryProbesParams, def time.Duration) repository.ProbeRange {
-	if p.StartTime != "" {
-		from, _ := time.Parse(time.RFC3339Nano, p.StartTime)
-		to, _ := time.Parse(time.RFC3339Nano, p.EndTime)
-		return repository.ProbeRange{From: from, To: to}
-	}
-	return repository.ProbeRange{Since: p.SinceOr(def)}
 }
 
 // handleQueryMetrics 处理指标查询指令

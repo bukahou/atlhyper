@@ -48,12 +48,12 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 
 - **多集群** — 登记集群，为每个 Agent 签发令牌。
 - **集群操作** — 重启 Pod 和工作负载、扩缩容、更换镜像、封锁与解封节点。下发之前，弹窗会列出相关的事实与提醒。
-- **通知** — 邮件（SMTP）和 Slack（Webhook）。支持路由规则、静默、抑制、分组、重复提醒、重试和送达记录。系统自带的检测可以逐项关闭。
+- **通知** — 邮件（SMTP）和 Slack（Webhook）。支持路由规则、静默、抑制、分组、重复提醒、重试和发送记录。系统自带的检测可以逐项关闭。
 - **权限与登录** — 四个权限等级；本地账号，也可以通过 OpenID Connect 提供方登录；服务账号的令牌用于 MCP 入口。
 - **审计日志** — 谁在什么时候做了什么，结果如何。
 - **MCP 服务端** — 一个可选的入口，让外部的 AI 客户端使用 AtlHyper 的只读工具。
 - **GitHub** — 接上 GitHub App 后，AI 可以读代码和提交记录，发布也能显示带进来了哪些提交。
-- **多语言** — 网页界面支持中文和日文。
+- **多语言** — 网页界面支持中文、日文和英文。
 
 ---
 
@@ -63,22 +63,22 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 
 | 用途 | 用在哪里 |
 |------|----------|
-| background | 事件的简短摘要 |
-| chat | 提问页 |
-| analysis | 事件调查与复盘初稿 |
+| 事件摘要（`background`） | 事件的简短摘要 |
+| 调查（提问）（`chat`） | 提问页 |
+| 深度分析（`analysis`） | 事件调查与复盘初稿 |
 
-每种用途可以分别指定提供方、每日与每月的 token 和调用次数上限，以及备用的提供方。
+每种用途可以分别指定提供方、每日与每月的 token 和调用次数上限，以及上限用完后换成哪个模型。
 
 AtlHyper 能做到哪一步，由下面四个档位之一决定：
 
 | 档位 | 会发生什么 | 默认 |
 |------|------------|------|
 | 0 只看 | 不自动调查，调查由人手动发起 | |
-| 1 调查 | 达到所选严重度的事件会自动调查；不生成方案 | 是（给 `analysis` 分配了模型之后） |
+| 1 调查 | 达到所选严重度的事件会自动调查；不生成方案 | 是（给「深度分析」分配了模型之后） |
 | 2 批准后动手 | 调查提出的改动做成方案，等人批准 | 关闭；由管理员打开 |
 | 3 自己动手 | 符合白名单的方案不等批准直接执行；其余和 2 档一样等批准 | 关闭；由管理员打开 |
 
-3 档的白名单只能放重启、扩缩容、回到上一次的镜像和抓取剖析，并且每一条都限定对象类型和命名空间。更换镜像和调整资源始终需要人批准。
+3 档的白名单只能放重启、扩缩容、回到上一次的镜像和抓取剖析，并且每一条都限定对象类型和命名空间。更换镜像和调整资源始终需要人批准。`kube-*` 命名空间与 AtlHyper 自己的命名空间里的改动、把副本调到 0、改和所调查的事件没有关系（按 AtlHyper 自己的记录）的对象，写进白名单也要人批准。
 
 ---
 
@@ -136,7 +136,7 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 ## 界面截图
 
 ### 总览
-顶部的简报，请求量、错误率、P95 延迟和风险分，以及需要关注的服务、入口、节点、日志、事件和变更。
+顶部的简报，请求量、错误率、P95 延迟和风险分，以及需要关注的服务、对外入口、节点、日志、事件和变更。
 
 ![总览](../img/01-overview.png)
 
@@ -238,12 +238,158 @@ Agent 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指标
 
 ## 部署
 
-### 前置条件
+### 装到 Kubernetes（Helm）
+
+一条命令把主控、网页、Agent、ClickHouse、OpenTelemetry Collector 和 node_exporter 装进一个命名空间，登记好集群，Agent 自己连上。
+
+需要：Helm 3.14 或更新；Kubernetes 1.23 或更新；有默认的 StorageClass（或指定 `persistence.storageClass`）；能建 ClusterRole 的权限。建议有 metrics-server：节点与 Pod 的 CPU、内存用量从它来。不需要 OpenTelemetry Operator 和 cert-manager。
+
+```bash
+git clone https://github.com/bukahou/atlhyper.git && cd atlhyper
+
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper --create-namespace \
+  --set clusterId=my-cluster
+```
+
+`clusterId` 是这个集群在 AtlHyper 里的名字。镜像从 GitHub 的容器仓库（ghcr.io）拉，用的是安装包写着的正式版本（`Chart.yaml` 的 `appVersion`）。要用别的版本时，把 `image.tag` 设成 [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web)、[agent](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-agent) 三个镜像已发布的标签；三个标签不同时，分别设 `controller.imageTag`、`web.imageTag`、`agent.imageTag`。
+
+打开页面，用 `admin` 和生成的密码登录：
+
+```bash
+kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
+kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 http://localhost:3000
+```
+
+默认网页与接口只在集群内访问得到，不建 Ingress、NodePort、LoadBalancer（node_exporter 会在节点上开一个端口，见下面的**安全**）。要对外提供网页，用 `ingress.*` 或 `gateway.*`（Gateway API），并走 HTTPS：浏览器只在 HTTPS 或 localhost 下保留登录。应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。
+
+**常用设置**（全部说明在 `deploy/helm/atlhyper/values.yaml`）
+
+| 设置 | 默认 | 说明 |
+|------|------|------|
+| `telemetry.enabled` | `true` | `false` 只装主控、网页、Agent：资源、事件、变更和操作可用；没有链路、日志、指标和 SLO |
+| `agent.rbac.readOnly` | `false` | `true` 时 Agent 只能读：重启、扩缩容、换镜像、改资源、删 Pod、封锁节点都会被拒绝 |
+| `secrets.existingSecret` | - | 用自己的 Secret，不生成密钥 |
+| `clickhouse.enabled`、`clickhouse.externalEndpoint`、`clickhouse.externalPassword` | `true`、-、- | 接已有的 ClickHouse（`host:9000`，不带 TLS；一个集群一个库），必须给密码 |
+| `nodeExporter.enabled`、`nodeExporter.existingService` | `true`、- | 集群里已有 node_exporter 时关掉（都要用节点的 9100 端口），并写明它的 Service |
+| `collector.scrape.ciliumEnvoy` | `false` | SLO 用的入口指标；目前只支持 Cilium 的 Gateway API |
+| `collector.scrape.ciliumDrops` | `false` | 各节点丢了多少包、为什么，来自 Cilium 的 Hubble（要先打开它的 `drop` 指标）；只作参考，不会告警 |
+| `controller.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如用 OpenID Connect 登录 |
+
+**大小。** 全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 50m CPU、32 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。默认值按一个 4 节点的集群量过，合计实际用约 0.3 核、1.5 GiB。每秒几千个 span 时调高 `clickhouse.resources` 与 `collector.resources`。
+
+多大的集群给 Agent 与主控多少内存：
+
+| 集群里的 Pod 数 | `agent.resources.limits.memory` | `controller.resources.limits.memory` | 量到的 |
+|-----------------|---------------------------------|--------------------------------------|--------|
+| 3000 以内 | `512Mi`（默认） | `512Mi`（默认） | 3000 个 Pod 时，Agent 给 384 MiB、主控给 512 MiB 撑得住 |
+| 6000 | `1Gi` | `1Gi` | 不设上限时 Agent 最高用到 944 MB；主控给 512 MiB 撑得住，但几乎没有余量 |
+| 10000 | `2Gi` | `1Gi` | 给 1 GiB 时 Agent 被系统终止；不设上限时 Agent 最高用到 1574 MB，主控 795 MB |
+
+在模拟的集群上量的，没有接遥测，每一档跑一两分钟。接了遥测 Agent 会用得更多，多多少没有量过，留些余量。`GOMEMLIMIT` 按上限的九成设，改了上限会跟着变。
+
+**安全。** Agent 能读它展示的所有对象，包括 Secret；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。网络策略只让网页与 Agent 连主控、只让本命名空间连 ClickHouse，要集群的网络插件执行 NetworkPolicy 才生效。node_exporter 在每台节点的内网地址上监听 9100 端口，不用登录就能读：这个地址从集群外也访问得到时，在防火墙上挡掉这个端口，或设 `nodeExporter.enabled=false`。
+
+**备份**（每次升级之前）
+
+```bash
+kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
+kubectl -n atlhyper exec deployment/atlhyper-controller -- tar czf - -C /app/data/backups <name> > atlhyper-<name>.tar.gz
+kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
+```
+
+主控照常运行。备份里有用户、设置、事件、审计，没有 ClickHouse 里的遥测数据。它写在主控自己的卷上，第二条命令拷一份到你的机器：卷没了，上面的备份也一起没。不要写到 `/tmp`，换 Pod 时那里会清空。密钥不在备份里，没有它存着的凭据解不开；第三条命令把密钥存成一个能直接读出来的文件，要妥善保管。旧的备份不会自动删，`<name>` 每次要用新的。
+
+**升级**
+
+```bash
+git pull
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values
+```
+
+`git pull` 之后，安装包用的就是新版本。自己设过 `image.tag` 的会原样保留：加上 `--set image.tag=<new-tag>`，或用 `--set image.tag=` 改回安装包的版本。
+
+密钥与存储卷不变：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名（存储卷与 Secret 用它起名）、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse 存储卷的大小与 StorageClass。
+
+在**设置 → 集群**里换了 Agent 令牌之后，把它写进 Secret 并重启 Agent。`helm rollback` 会连 Secret 一起退回那一版：退到换令牌之前的，要把新令牌再写一次。
+
+```bash
+kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
+kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+```
+
+**还原备份**
+
+```bash
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=0    # 主控要先停
+kubectl -n atlhyper wait --for=delete pod -l app.kubernetes.io/instance=atlhyper,app.kubernetes.io/component=controller --timeout=2m
+IMAGE=$(kubectl -n atlhyper get deployment/atlhyper-controller -o jsonpath='{.spec.template.spec.containers[0].image}')
+kubectl -n atlhyper apply -f - <<EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: atlhyper-restore
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: { runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001 }
+  containers:
+    - name: restore
+      image: $IMAGE
+      args: [restore, /app/data/backups/<name>]
+      volumeMounts:
+        - { name: data, mountPath: /app/data }
+  volumes:
+    - name: data
+      persistentVolumeClaim: { claimName: atlhyper-controller-data }
+EOF
+kubectl -n atlhyper wait --for=jsonpath='{.status.phase}'=Succeeded pod/atlhyper-restore --timeout=5m
+kubectl -n atlhyper logs atlhyper-restore    # 做没做成写在这里
+kubectl -n atlhyper delete pod atlhyper-restore
+kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=1    # 要退回旧版本时，这一步换成 helm rollback
+```
+
+原来的库挪到 `/app/data/before-restore-<时刻>`，确认没问题后可以删。新版本升级过表结构的库，旧版本不肯启动，这种情况只跑 `helm rollback` 不够，要先还原升级前的备份。备份那时还没结束的改动方案，隔得太久的不会自动接着做，标出来等人核实。由自动同步的 Argo CD 应用管理时，还原期间先暂停同步，否则它会把主控又开起来。备份只留在集群外时，停主控之前先放回卷上：
+
+```bash
+kubectl -n atlhyper exec -i deployment/atlhyper-controller -- sh -c 'mkdir -p /app/data/backups && tar xzf - -C /app/data/backups' < atlhyper-<name>.tar.gz
+```
+
+**Argo CD 等只渲染安装包的工具**读不到现有的 Secret，必须给 `secrets.existingSecret`。先建一次：
+
+```bash
+kubectl -n atlhyper create secret generic atlhyper-keys \
+  --from-literal=MASTER_ADMIN_PASSWORD="$(openssl rand -hex 12)" \
+  --from-literal=MASTER_JWT_SECRET="$(openssl rand -hex 32)" \
+  --from-literal=MASTER_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)" \
+  --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
+```
+
+安装包看不到你自己的 Secret 里是什么，改了它 Pod 仍用旧值。改完要自己重启：
+
+```bash
+kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
+```
+
+**卸载**
+
+```bash
+helm uninstall atlhyper --namespace atlhyper
+```
+
+数据库、遥测数据和密钥会留下：用同一个名字再装，接着用。要连它们一起删：
+
+```bash
+kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
+```
+
+### 从源码运行的前置条件
 
 - Go 1.26（见 `go.mod`）
-- Node.js 20
+- Node.js 24
 - 运行 Agent 的 Kubernetes 集群
-- 可选：写入 ClickHouse 的 OpenTelemetry Collector。没有它时 Agent 以纯 Kubernetes 模式运行（资源、事件、变更和操作可用；链路、日志、指标和 SLO 为空）。
+- 可选：写入 ClickHouse 的 OpenTelemetry Collector。没有它时 Agent 以纯 Kubernetes 模式运行（资源、事件、变更和操作可用；链路、日志、指标和 SLO 的页面写明没有装遥测）。
 
 ### 快速开始（开发）
 
@@ -282,6 +428,15 @@ export AGENT_KUBECONFIG=$HOME/.kube/config  # 在集群内运行时省略
 go run ./cmd/atlhyper_agent_v2
 ```
 
+### 网页测试
+
+```bash
+cd atlhyper_web
+npm test                                       # 单元测试
+npm run test:e2e:browser                       # 只需一次：下载无界面的浏览器
+npm run test:e2e                               # 先构建，再连假后端把每一页打开检查一遍
+```
+
 ### 容器镜像
 
 Dockerfile 在 `deploy/docker/`，在仓库根目录构建：
@@ -293,6 +448,8 @@ docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 ```
 
 Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一个副本。在 Master 镜像里库默认是 `/app/data/master.db`：给 `/app/data` 挂持久卷，否则换容器后数据不会留下（启动日志会写明）。
+
+Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以前的镜像用 root 运行，它们写过的卷归 root。在 Kubernetes 里给 Pod 的 `securityContext` 设 `fsGroup: 10001`。不理会 `fsGroup` 的存储（hostPath 等）和 docker 的绑定挂载，先停掉 Master，再到放数据的机器上 `chown -R 10001:10001 <目录>`。写不进库时 Master 不启动，报错里写明是哪个文件、归谁、怎么办。安装包自己会设 `fsGroup`。
 
 ### 配置参考
 
@@ -318,11 +475,13 @@ Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一�
 | `MASTER_SESSION_ACCESS_TTL`、`MASTER_SESSION_IDLE_TIMEOUT`、`MASTER_SESSION_MAX_LIFETIME` | 否 | 见配置 | 网页会话的有效期。页面在后台用 `HttpOnly` Cookie 里的刷新令牌续期访问令牌。退出登录或停用账号会立即结束其会话 |
 | `MASTER_OIDC_ISSUER` | 否 | - | 启用通过 OpenID Connect 提供方登录。设置后 `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_REDIRECT_URL`（`https://<web-host>/api/v2/auth/oidc/callback`）和 `MASTER_OIDC_COOKIE_SECRET`（至少 32 字节）为必填。`MASTER_OIDC_DISPLAY_NAME` 设置登录按钮的文字 |
 | `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Agent 令牌校验：`off` / `warn` / `enforce`，其他值启动失败 |
+| `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | 否 | - | 首次启动时登记一个集群，它的 Agent 不用先登录签发令牌就能连上；安装包用它。两个一起给，或都不给。令牌是 `atlk_` 后面至少 43 个字母、数字、`-` 或 `_`。登记过集群之后不再起作用 |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | 否 | 见配置 | 单份快照的大小上限 |
 | `MASTER_MCP_PORT` | 否 | `0` | MCP 入口的端口（`/mcp`，Streamable HTTP，只读工具）；`0` 表示不启用。请求要带服务账号的令牌（**设置 → 成员与权限**），设置了 `MASTER_MCP_OAUTH_*` 时也可以带 OAuth 访问令牌 |
 | `MASTER_MCP_OAUTH_ISSUER`、`MASTER_MCP_OAUTH_JWKS_URL`、`MASTER_MCP_OAUTH_RESOURCE` | 否 | - | 接受 OAuth 授权服务器签发的 JWT 访问令牌（RFC 9068、`RS256`、scope `read`），让 MCP 客户端通过登录来连接。三项要么都设，要么都不设。resource 是客户端连接的确切地址（如 `https://mcp.example.com/mcp`）；受保护资源元数据（RFC 9728）在 `/.well-known/oauth-protected-resource` 下提供。令牌的签发方和主体必须对应一个通过 `MASTER_OIDC_ISSUER` 网页登录建立的账号；工具按该成员当前的等级开放 |
 | `MASTER_MCP_RATE_LIMIT_PER_MINUTE`、`MASTER_MCP_MAX_RESULT_CHARS` | 否 | 见配置 | MCP 入口的限制 |
 | `MASTER_AI_SEED_PROVIDER`、`MASTER_AI_SEED_NAME`、`MASTER_AI_SEED_MODEL`、`MASTER_AI_SEED_API_KEY`、`MASTER_AI_SEED_BASE_URL` | 否 | - | 首次启动且还没有提供方时创建一个（`gemini` / `openai` / `anthropic` / `ollama`）。用途仍要在 **设置 → AI** 里分配 |
+| `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | 否 | `3` | 自动深度调查同时最多几起，多出来的排队；人点的不排队、不占名额 |
 | `MASTER_AI_BEDROCK_REGION` | 否 | 见配置 | Bedrock 提供方使用的 AWS 区域 |
 | `MASTER_AI_GITHUB_PRIVATE_REPOS` | 否 | - | AI 的 GitHub 工具可以读取的私有仓库（`owner/repo`，逗号分隔）；为空时只读公开仓库。不要放存有凭据的仓库 |
 | `GITHUB_APP_ID`、`GITHUB_APP_SLUG`、`GITHUB_PRIVATE_KEY_PATH`、`GITHUB_CALLBACK_URL` | 否 | - | 用于 GitHub 连接的 GitHub App；回调地址是 `<网页地址>/auth/github/callback` |
@@ -349,7 +508,7 @@ Master 的数据库是单个 SQLite 文件，所以同一时间只能运行一�
 
 | 变量 | 必填 | 默认值 | 说明 |
 |------|------|--------|------|
-| `API_URL` | 否 | `http://localhost:8080` | Master 的 Web/API 地址，运行时读取；`/api/v2` 与 `/api/github` 下的请求会转发过去 |
+| `API_URL` | 是 | 只有 `npm run dev` 时：`http://localhost:8080` | Master 的 Web/API 地址（`http://` 或 `https://`），运行时读取；正式构建没设就不启动；`/api/v2` 与 `/api/github` 下的请求会转发过去 |
 
 ### 加密密钥丢了
 
@@ -406,6 +565,7 @@ atlhyper/
 ├── common/                 # 共用包（logger、crypto、gzip 等）
 ├── cmd/                    # 入口
 ├── deploy/docker/          # Dockerfile
+├── deploy/helm/            # Helm 安装包与它的测试
 ├── tools/                  # 开发工具
 └── docs/                   # 截图与译文
 ```

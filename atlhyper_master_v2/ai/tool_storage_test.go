@@ -221,7 +221,7 @@ func TestReplayUsesView(t *testing.T) {
 				t.Errorf("内容档过期：%q", m.ToolResult.Content)
 			}
 		case "c2":
-			if m.ToolResult.Content != "web-1 Running" {
+			if m.ToolResult.Content != wrapToolResult("web-1 Running") {
 				t.Errorf("形状档不过期：%q", m.ToolResult.Content)
 			}
 		}

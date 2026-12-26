@@ -60,7 +60,7 @@ func TestChatLoop_ModelCallErrorMarksProviderError(t *testing.T) {
 	if types := chunkTypes(chunks); types["error"] != 1 {
 		t.Fatalf("分段类型 = %v, want 1 个 error", types)
 	}
-	if want := []statusUpdate{{"error", errorSummary(CodeAuth)}}; !equalStatuses(providers.statuses, want) {
+	if want := []statusUpdate{{"error", CodeAuth}}; !equalStatuses(providers.statuses, want) {
 		t.Errorf("提供商状态更新 = %v, want %v", providers.statuses, want)
 	}
 }

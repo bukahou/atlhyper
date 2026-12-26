@@ -2,6 +2,7 @@
 package correlator
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -146,21 +147,19 @@ func TestBuildFromSnapshot_IngressRoutesToService(t *testing.T) {
 
 	graph := BuildFromSnapshot("test", snap, snap.OTel, nil)
 
-	// 检查 routes_to 边: ingress 节点 key 使用 ingress 资源名而非 host
-	found := false
+	// routes_to 边两条：Ingress 对象（按对象名），与入口指标落的那个入口实体（按后面的服务）。没有入口指标时后一条照样在，
+	// 从外面打不开、一个请求都没有时还认得出入口后面是谁
+	var from []string
 	for _, edge := range graph.Edges {
 		if edge.Type == "routes_to" {
-			found = true
-			if edge.From != "default/ingress/my-ingress" {
-				t.Fatalf("routes_to edge from should be ingress resource key, got %s", edge.From)
-			}
+			from = append(from, edge.From)
 			if edge.To != "default/service/api-svc" {
 				t.Fatalf("routes_to edge to should be service, got %s", edge.To)
 			}
 		}
 	}
-	if !found {
-		t.Fatal("should have routes_to edge from ingress to service")
+	if want := []string{"default/ingress/my-ingress", "default/ingress/api-svc"}; !slices.Equal(from, want) {
+		t.Fatalf("routes_to edges from %v, want %v", from, want)
 	}
 }
 

@@ -16,7 +16,7 @@ func TestGetIncidents_CoGroupFolded(t *testing.T) {
 	at := time.Date(2026, 12, 7, 13, 10, 14, 0, time.UTC)
 	for _, id := range []string{"inc-a", "inc-b", "inc-c"} {
 		if err := repo.CreateIncident(ctx, &database.AIOpsIncident{ID: id, ClusterID: "c1", State: "incident", Severity: "high",
-			Subject: "_cluster/host/" + id + ".example.com", StartedAt: at, CreatedAt: at, Source: database.IncidentSourceDetector, DetectorKey: "probe_unreachable"}); err != nil {
+			Subject: "_cluster/host/" + id + ".example.com", StartedAt: at, CreatedAt: at, Source: database.IncidentSourceDetector, DetectorKey: "probe_unreachable", DetectorTarget: id + ".example.com"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -29,6 +29,17 @@ func TestGetIncidents_CoGroupFolded(t *testing.T) {
 	g := folded[0].CoGroup
 	if g == nil || !g.Representative || g.Size != 3 || len(g.Members) != 3 || g.Members[0].IncidentID != "inc-a" {
 		t.Fatalf("代表带上组里各起：%+v", g)
+	}
+	// 没有存下「出了什么事」的旧事件按证据写：组里各起也写得出是哪个网址
+	if err := repo.UpsertSignal(ctx, &database.AIOpsIncidentSignal{IncidentID: "inc-b", EntityKey: "_cluster/host/inc-b.example.com", Metric: "probe.consecutive_failures", LastSeen: at, MaxScore: 0.8, Reason: "probe.consecutive_failures"}); err != nil {
+		t.Fatal(err)
+	}
+	described, _, err := s.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: "c1", Grouped: true, Described: true, Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := described[0].CoGroup.Members[1].What; w == nil || w.Kind != aiops.WhatUnreachable || w.Host != "inc-b.example.com" {
+		t.Errorf("组里的一起：%+v", w)
 	}
 	flat, _, err := s.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: "c1", Limit: 10})
 	if err != nil || len(flat) != 3 {

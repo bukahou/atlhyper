@@ -208,15 +208,15 @@ func TestExtractDeterministic_RunningRecentCrash(t *testing.T) {
 	recentTime := time.Now().Add(-2 * time.Minute).Format(time.RFC3339)
 	snap := &cluster.ClusterSnapshot{
 		Pods: []cluster.Pod{
-			makePod("geass", "geass-user-abc", "Running", 3,
-				makeContainerWithTime("geass-user", "running", "", true, 3, "Error", recentTime),
+			makePod("shop", "checkout-abc", "Running", 3,
+				makeContainerWithTime("checkout", "running", "", true, 3, "Error", recentTime),
 				makeContainer("linkerd-proxy", "running", "", true, 0, ""),
 			),
 		},
 	}
 
 	results := ExtractDeterministicAnomalies(snap)
-	found := findResult(results, "geass/pod/geass-user-abc", "container_anomaly")
+	found := findResult(results, "shop/pod/checkout-abc", "container_anomaly")
 	if found == nil {
 		t.Fatal("running + 近期崩溃 (Error, 2min ago) 应生成 container_anomaly")
 	}
@@ -247,15 +247,15 @@ func TestExtractDeterministic_NotReady(t *testing.T) {
 	// 容器 running 但 ready=false（readiness probe 失败）
 	snap := &cluster.ClusterSnapshot{
 		Pods: []cluster.Pod{
-			makePod("geass", "geass-media-xyz", "Running", 0,
-				makeContainer("geass-media", "running", "", false, 0, ""),
+			makePod("shop", "cart-xyz", "Running", 0,
+				makeContainer("cart", "running", "", false, 0, ""),
 				makeContainer("linkerd-proxy", "running", "", true, 0, ""),
 			),
 		},
 	}
 
 	results := ExtractDeterministicAnomalies(snap)
-	found := findResult(results, "geass/pod/geass-media-xyz", "container_anomaly")
+	found := findResult(results, "shop/pod/cart-xyz", "container_anomaly")
 	if found == nil {
 		t.Fatal("running + ready=false 应生成 container_anomaly")
 	}
@@ -530,7 +530,7 @@ func TestExtractEventAnomalies_UnhealthyDoesNotMaskOtherReasons(t *testing.T) {
 	now := time.Now()
 	snap := &cluster.ClusterSnapshot{
 		Pods: []cluster.Pod{
-			makePod("default", "mixed-pod", "Running", 2, makeContainer("app", "running", "", true, 2, "")),
+			makePod("default", "mixed-pod", "Running", 2, makeContainer("app", "running", "", false, 2, "")),
 		},
 		Events: []cluster.Event{
 			makeEvent("Warning", "BackOff", "Pod", "default", "mixed-pod", now.Add(-3*time.Minute)),

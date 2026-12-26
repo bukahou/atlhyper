@@ -25,7 +25,7 @@ function strategyText(st: Strategy, d: DetailTexts): string {
 
 function useTexts() {
   const { t } = useI18n();
-  return { s: t.ui.resources, d: t.ui.resources.detail, now: useNow(60_000) };
+  return { s: t.ui.resources, d: t.ui.resources.detail, j: t.ui.join, now: useNow(60_000) };
 }
 
 export function DeploymentBody({ x }: { x: DeploymentDetail }) {
@@ -67,7 +67,7 @@ export function DeploymentBody({ x }: { x: DeploymentDetail }) {
 }
 
 export function StatefulSetBody({ x }: { x: StatefulSetDetail }) {
-  const { s, d, now } = useTexts();
+  const { s, d, now, j } = useTexts();
   return (
     <>
       <Section title={s.drawer.basics}>
@@ -76,7 +76,7 @@ export function StatefulSetBody({ x }: { x: StatefulSetDetail }) {
             [d.replicas, fill(d.replicasText, { desired: x.replicas.desired, ready: x.replicas.ready })],
             [d.strategy, strategyText(x.strategy, d)],
             [d.serviceName, x.serviceName ? mono(x.serviceName) : null],
-            [d.storage, x.volumeClaims.length > 0 ? x.volumeClaims.map((v) => fill(d.claimText, { name: v.name, size: v.storage || d.notSet, cls: v.storageClass || "—" })).join("；") : null],
+            [d.storage, x.volumeClaims.length > 0 ? x.volumeClaims.map((v) => fill(d.claimText, { name: v.name, size: v.storage || d.notSet, cls: v.storageClass || "—" })).join(j.clause) : null],
             [d.created, shortDateTime(x.createdAt, now)],
           ]}
         />
@@ -123,7 +123,7 @@ export function DaemonSetBody({ x }: { x: DaemonSetDetail }) {
 }
 
 export function JobBody({ x }: { x: JobDetail }) {
-  const { s, d, now } = useTexts();
+  const { s, d, now, j } = useTexts();
   const running = x.result.code === "running";
   const slow = running && x.durationSeconds !== null && x.typicalSeconds !== null && x.durationSeconds > x.typicalSeconds * 2;
   return (
@@ -138,7 +138,7 @@ export function JobBody({ x }: { x: JobDetail }) {
               running ? d.elapsed : d.took,
               <span key="took">
                 <b className={slow ? "hot" : undefined}>{durationText(x.durationSeconds, s)}</b>
-                {x.typicalSeconds !== null && <span className="mut2">，{fill(d.typical, { d: durationText(x.typicalSeconds, s) })}</span>}
+                {x.typicalSeconds !== null && <span className="mut2">{j.comma}{fill(d.typical, { d: durationText(x.typicalSeconds, s) })}</span>}
               </span>,
             ],
             [d.completions, `${x.succeeded}${x.completions !== null ? ` / ${x.completions}` : ""}`],
@@ -162,7 +162,7 @@ export function JobBody({ x }: { x: JobDetail }) {
 const RUN_TONE = { running: "warn", failed: "crit", succeeded: "", pending: "" } as const;
 
 export function CronJobBody({ x }: { x: CronJobDetail }) {
-  const { s, d, now } = useTexts();
+  const { s, d, now, j } = useTexts();
   return (
     <>
       <Section title={s.drawer.basics}>
@@ -185,7 +185,7 @@ export function CronJobBody({ x }: { x: CronJobDetail }) {
               <div key={r.job} className={`inc${r.result.code === "running" || r.result.code === "failed" ? "" : " done"}`}>
                 <Dot tone={RUN_TONE[r.result.code]} />
                 <b>
-                  {r.startTime ? shortDateTime(r.startTime, now) : "—"} · {s.job[r.result.code] ?? r.result.code}，{durationText(r.durationSeconds, s)}
+                  {r.startTime ? shortDateTime(r.startTime, now) : "—"} · {s.job[r.result.code] ?? r.result.code}{j.comma}{durationText(r.durationSeconds, s)}
                 </b>
                 <span className="mono">{r.job}</span>
               </div>

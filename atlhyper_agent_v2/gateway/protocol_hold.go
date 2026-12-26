@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/probe"
@@ -59,6 +60,30 @@ func (g *protocolHoldGateway) PollCommands(ctx context.Context, topic string) (c
 		return err
 	})
 	return commands, err
+}
+
+func (g *protocolHoldGateway) PollWrites(ctx context.Context, topic string) (commands []command.Command, err error) {
+	err = g.call(func() error {
+		commands, err = g.inner.PollWrites(ctx, topic)
+		return err
+	})
+	return commands, err
+}
+
+func (g *protocolHoldGateway) PollReads(ctx context.Context, topic string) (resp *agentproto.CommandResponse, err error) {
+	err = g.call(func() error {
+		resp, err = g.inner.PollReads(ctx, topic)
+		return err
+	})
+	return resp, err
+}
+
+func (g *protocolHoldGateway) CheckReads(ctx context.Context, topic string) (maxParallel int, err error) {
+	err = g.call(func() error {
+		maxParallel, err = g.inner.CheckReads(ctx, topic)
+		return err
+	})
+	return maxParallel, err
 }
 
 func (g *protocolHoldGateway) ReportResult(ctx context.Context, result *command.Result) error {

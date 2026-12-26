@@ -35,7 +35,7 @@ func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition, r
 		return // 计划内的中断不与别的事件归成一组：归进去别的那几起就跟着不通知、不调查了
 	}
 	switch t.Kind {
-	case aiops.TransitionClosed, aiops.TransitionClosedStale:
+	case aiops.TransitionClosed, aiops.TransitionClosedStale, aiops.TransitionNewUsual:
 		if group := e.coGroups.Release(t.IncidentID); group != "" {
 			e.publishCoGroup(aiops.IncidentCoGroupMember{ClusterID: t.ClusterID, IncidentID: t.IncidentID, GroupID: group, Closed: true})
 		}
@@ -44,18 +44,22 @@ func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition, r
 	case aiops.TransitionRecurred:
 		// 节点那一起复发（又出事）：按复发的时刻重新算窗口，这一次的组员照样归到它下面
 		if rule := e.nodeRuleOf(t); cogroup.AnchorOf(rule, t.SubjectKey) {
-			e.observeCoGroup(ctx, t, rule)
+			e.observeCoGroup(ctx, t, rule, "")
 		}
 		return
 	default:
 		return
 	}
-	rule := ruleOfTransition(t)
+	rule, workload := ruleOfTransition(t), ""
+	if byNode := e.unreachableRuleOf(t); byNode != "" { // 从外面打不开、而集群底层有节点出了事：归到节点那一组
+		rule = byNode
+		e.incidentStore.ApplyCoGroupRule(ctx, t.IncidentID, rule)
+	}
 	if rule == "" {
 		// 状态机开的：对象在出事的节点上按节点归（代表是节点那一起），否则开始前不久有同步带来的发布时按这次发布归，
 		// 再否则按副本组；规则开立时算出、存下（重启后放回时照它判断）
 		if rule = e.nodeRuleOf(t); rule == "" {
-			rule = e.releaseRule(ctx, t)
+			rule, workload = e.releaseRule(ctx, t)
 		}
 		if rule == "" {
 			rule = e.replicaRule(t, risk)
@@ -64,13 +68,14 @@ func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition, r
 			e.incidentStore.ApplyCoGroupRule(ctx, t.IncidentID, rule)
 		}
 	}
-	e.observeCoGroup(ctx, t, rule)
+	e.observeCoGroup(ctx, t, rule, workload)
+	e.adoptUnreachable(ctx, t, rule)
 }
 
-// observeCoGroup 交给归组规则；组成或加入就落库、发给订阅者
-func (e *engine) observeCoGroup(ctx context.Context, t aiops.IncidentTransition, rule string) {
+// observeCoGroup 交给归组规则；组成或加入就落库、发给订阅者。workload 按发布归的服务背后的工作负载，别的为空串
+func (e *engine) observeCoGroup(ctx context.Context, t aiops.IncidentTransition, rule, workload string) {
 	change := e.coGroups.Observe(cogroup.Opened{IncidentID: t.IncidentID, ClusterID: t.ClusterID, Rule: rule, Subject: t.SubjectKey, OpenedAt: t.At,
-		Anchor: cogroup.AnchorOf(rule, t.SubjectKey)})
+		Anchor: cogroup.AnchorOf(rule, t.SubjectKey), Workload: workload})
 	if change == nil {
 		return
 	}
@@ -116,7 +121,7 @@ func (e *engine) reloadCoGroups() {
 			continue // 计划内的中断不归组
 		}
 		rule := cogroup.RuleOf(row.Source, row.ConditionID, row.DetectorKey)
-		if rule == "" {
+		if rule == "" || cogroup.IsNodeRule(row.CoGroupRule) { // 检测开的、归到了节点那一组的，按存下的
 			rule = row.CoGroupRule
 		}
 		if rule == "" && row.CoGroupID != "" {

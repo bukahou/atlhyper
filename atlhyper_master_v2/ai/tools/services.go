@@ -3,18 +3,15 @@ package tools
 import (
 	"AtlHyper/atlhyper_master_v2/entrypath"
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/testtools"
 )
 
@@ -23,15 +20,6 @@ const (
 	maxRoutingPods       = 10
 	maxRoutingHosts      = 50
 )
-
-type queryServiceParams struct {
-	Namespace   string `json:"namespace" jsonschema:"服务的命名空间"`
-	Name        string `json:"name" jsonschema:"服务名（链路里的服务名，或 K8s Service 的名字）"`
-	Environment string `json:"environment,omitempty"`
-	TimeRange   string `json:"time_range,omitempty" jsonschema:"统计最近多久：与服务页顶栏同一种写法（如 15m、1h、6h、24h、7d）；不给为最近 15 分钟。与 start / end 只给一种"`
-	Start       string `json:"start,omitempty" jsonschema:"统计一段绝对时间的起点（带时区偏移的 RFC 3339，如 2026-12-04T17:30:00+09:00），与 end 成对给；最长 7 天、最早 7 天以前"`
-	End         string `json:"end,omitempty" jsonschema:"统计一段绝对时间的终点，与 start 成对给"`
-}
 
 type queryRoutingParams struct {
 	Host      string `json:"host,omitempty" jsonschema:"只看这个对外域名转给谁；不填且没给服务时列出全部域名"`
@@ -49,14 +37,21 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				"每条调用的错误率与 P95（basis=caller 时按调用方记的出站段，被调方连不上、回包丢了也算失败；basis=callee 时只有被调方的记录，调用失败可能漏算；"+
 				"被调方自己记的另给，两边对不上时 mismatch 为 not_reached = 请求可能没到被调方、response_lost = 回包可能没回来）、认不出是哪个服务的对端的个数、"+
 				"按基线判出的不正常指标、延迟目标（来自转到它的对外域名）。名字给链路里的服务名或 K8s Service 名都行，结果里的 name 是链路里的名字；"+
+				"slowestMs 是最慢的那一次：平均与 P95 不高、它很高时，偶尔的一次慢就在这个下游。"+
 				"没有数的项不给，note 写明是没有链路数据、这段时间没有请求，还是要先给 environment。问「某服务慢不慢、慢在哪」时先用它。",
-				serviceWindowText, maxServiceOperations),
+				serviceWindowText, maxServiceOperations) + operationDescription,
 			Mentions:    []toolkit.Mention{{Tools: []string{"query_traces"}, Text: "要看具体的慢请求再用 %s。"}},
 			Permission:  toolkit.PermAPMSummaryRead,
 			Sensitivity: toolkit.S0Shape,
 			Refs:        func(p queryServiceParams) []toolkit.Ref { return serviceRef(p.Namespace + "/" + p.Name) },
 			Refine:      environmentProp,
 			Handler: func(ctx context.Context, clusterID string, p queryServiceParams) (string, error) {
+				switch {
+				case p.Release != "":
+					return queryRelease(ctx, d, clusterID, p)
+				case p.Operation != "":
+					return queryOperation(ctx, d, clusterID, p, time.Now())
+				}
 				if d.Services == nil {
 					return "", errNotWired("服务详情")
 				}
@@ -125,71 +120,6 @@ func serviceTools(d Deps) []*toolkit.Tool {
 // routingHint 链路里找不到服务时指一条路（清单上有 query_routing 才点名）
 var routingHint = toolkit.Mention{Tools: []string{"query_routing"}, Text: "（可以用 %s 查 K8s 名字对应的链路服务名）"}
 
-// serviceWindowText 服务详情不带时间窗时的统计窗口（与服务页默认一致）
-const serviceWindowText = "15 分钟"
-
-// serviceWindow 这次统计哪段时间：与服务页同一个规则（apmwindow.Window）换成 Agent 的时间窗，经带下发者的指令按窗口现查；
-// 默认窗口（最近 15 分钟）沿用快照，win 为 nil。text 是写进结果的窗口说明
-func serviceWindow(ctx context.Context, d Deps, clusterID string, p queryServiceParams, now time.Time) (win *model.APMWindow, text string, err error) {
-	start, end := p.Start, p.End
-	if p.TimeRange != "" && (start != "" || end != "") {
-		return nil, "", fmt.Errorf("%w：time_range 与 start / end 只给一种", toolkit.ErrInvalidParams)
-	}
-	text = "最近 " + serviceWindowText
-	if start != "" || end != "" {
-		from, to, err := absoluteRange(start, end, absoluteRetention, now)
-		if err != nil {
-			return nil, "", err
-		}
-		start, end = from.Format(time.RFC3339), to.Format(time.RFC3339)
-		text = start + " 到 " + end
-	}
-	w, ttl, msg := apmwindow.Window(p.TimeRange, start, end)
-	if msg != "" {
-		return nil, "", fmt.Errorf("%w：%s（如 15m、1h、24h、7d）", toolkit.ErrInvalidParams, msg)
-	}
-	if w == nil {
-		return nil, text, nil
-	}
-	if w.Since != "" {
-		minutes, _ := apmwindow.ParseMinutes(w.Since)
-		text = "最近 " + minutesText(minutes)
-	}
-	if d.Commands == nil {
-		return nil, "", errNotWired("指令通道")
-	}
-	win, err = apmwindow.Fetch(ctx, aiQuerier{d: d}, clusterID, *w, ttl, true)
-	if err != nil {
-		return nil, "", fmt.Errorf("按时间窗查服务统计失败: %w", err)
-	}
-	return win, text, nil
-}
-
-// minutesText 分钟数写成「N 分钟 / N 小时 / N 天」
-func minutesText(m int) string {
-	switch {
-	case m%(24*60) == 0:
-		return fmt.Sprintf("%d 天", m/(24*60))
-	case m%60 == 0:
-		return fmt.Sprintf("%d 小时", m/60)
-	}
-	return fmt.Sprintf("%d 分钟", m)
-}
-
-// aiQuerier 经 Agent 的只读查询，指令带这次调用的下发者（与 query_traces 等同一条路：runCommand）
-type aiQuerier struct{ d Deps }
-
-func (q aiQuerier) RunInto(ctx context.Context, clusterID, action string, params command.QueryParams, _ time.Duration, out any) error {
-	if err := params.Validate(); err != nil {
-		return fmt.Errorf("%w：%v", toolkit.ErrInvalidParams, err)
-	}
-	raw, err := runCommand(ctx, q.d, &model.CreateCommandRequest{ClusterID: clusterID, Action: action, Source: command.SourceAI, Params: params.ToParams()})
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal([]byte(raw), out)
-}
-
 // serviceForModel 服务详情写给模型的样子（与服务详情页同一份数）。没有统计时不给请求量、错误率、延迟这几项（⛔ 不给 0），note 写明是哪一种没有：
 // 要先选环境、有链路数据但这段时间没有请求、没有链路数据
 func serviceForModel(d *model.ServiceDetailView, window string) map[string]any {
@@ -200,7 +130,7 @@ func serviceForModel(d *model.ServiceDetailView, window string) map[string]any {
 	}
 	out := map[string]any{
 		"window": window, "name": s.Name, "namespace": s.Namespace, "traced": s.Traced || d.SeenInTraces, "status": s.Status.Code,
-		"incidentId": s.IncidentID, "workload": d.Workload, "operations": ops, "callers": d.Callers, "callees": d.Callees,
+		"incidentId": s.IncidentID, "workload": d.Workload, "operations": ops, "callers": callsForModel(d.Callers), "callees": callsForModel(d.Callees),
 		// 调用的数按 basis 那一方的记录（caller = 调用方记的出站段；callee = 只有被调方记的，调用失败可能漏算），
 		// 被调方记的另给（calleeCalls / calleeErrorPct / calleeP95Ms），对不上时 mismatch 给码；认不出的对端只有个数
 		"calleesUnresolved": d.CalleesUnresolved, "callsTruncated": d.CallsTruncated,

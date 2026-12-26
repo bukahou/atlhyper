@@ -68,6 +68,12 @@ export function hitSubtitle(
   }
 }
 
+/** 输入的字与页面的名字完全相同（不分大小写）时默认选中那一页；names 是这一页的几种叫法 */
+export function defaultPage(q: string, pages: { key: string; names: string[] }[]): string | null {
+  const needle = q.trim().toLowerCase();
+  return pages.find((p) => p.names.some((n) => n.toLowerCase() === needle))?.key ?? null;
+}
+
 /** 名字就是对象自己的那几种；事件、错误的名字是它的主体的，只按编号认 */
 const NAMED_KINDS: ReadonlySet<SearchHit["kind"]> = new Set(["service", "workload", "pod", "node", "ingress"]);
 

@@ -1,0 +1,46 @@
+{{- if .Values.telemetry.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "atlhyper.fullname" . }}-otel-collector
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . "otel-collector") | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "atlhyper.clusterName" . }}-otel-collector
+  labels: {{- include "atlhyper.labels" (list . "otel-collector") | nindent 4 }}
+rules:
+  # 给应用发来的数据标上 Pod、工作负载、节点（k8sattributes）
+  - apiGroups: [""]
+    resources: [pods, namespaces]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+  # 找到 node-exporter 与各节点
+  - apiGroups: [""]
+    resources: [services, endpoints, nodes]
+    verbs: [get, list, watch]
+  {{- if .Values.collector.scrape.kubelet }}
+  # 读 kubelet 的统计接口。⛔ 不给 nodes/proxy：那等于能在任何 Pod 里执行命令
+  - apiGroups: [""]
+    resources: [nodes/stats]
+    verbs: [get]
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "atlhyper.clusterName" . }}-otel-collector
+  labels: {{- include "atlhyper.labels" (list . "otel-collector") | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "atlhyper.clusterName" . }}-otel-collector
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "atlhyper.fullname" . }}-otel-collector
+    namespace: {{ .Release.Namespace }}
+{{- end }}

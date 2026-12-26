@@ -12,11 +12,11 @@ import { durationLabel } from "@/ui/incidents/format";
 import { Stat } from "@/ui/primitives/layout";
 import { PendingStats } from "@/ui/states/PendingStats";
 
-export function IncidentStats({ data, failed = false }: { data?: IncidentsOverview; failed?: boolean }) {
+export function IncidentStats({ data, error }: { data?: IncidentsOverview; error?: unknown }) {
   const { t } = useI18n();
   const inc = t.ui.incidents;
   const s = inc.stats;
-  if (!data) return <PendingStats labels={[s.active, s.last7d, s.mttr, s.top]} failed={failed} />;
+  if (!data) return <PendingStats labels={[s.active, s.last7d, s.mttr, s.top]} error={error} />;
   const span = (v: number | null) => (v === null ? null : durationLabel(v, inc.duration));
   const mttr = span(data.mttrSeconds);
   const prev = span(data.mttrPrevWeekSeconds);
@@ -25,10 +25,11 @@ export function IncidentStats({ data, failed = false }: { data?: IncidentsOvervi
   const top = data.recurring[0];
   // 失联关闭的后端不算进平均（关闭不等于恢复），单列几起
   const lost = data.mttr.lost > 0 ? fill(s.mttrLost, { n: data.mttr.lost }) : "";
+  const newUsual = data.mttr.newUsual > 0 ? fill(t.ui.incidentPage.newUsual.inList.mttr, { n: data.mttr.newUsual }) : "";
   const mttrNote = (
     mttr === null
-      ? [s.mttrNone, lost]
-      : [fill(s.mttrBasis, { n: counted, recovering: data.mttr.recovering }), active === null ? "" : fill(s.mttrActive, { d: active }), lost, prev === null ? "" : fill(s.mttrPrev, { d: prev })]
+      ? [s.mttrNone, lost, newUsual]
+      : [fill(s.mttrBasis, { n: counted, recovering: data.mttr.recovering }), active === null ? "" : fill(s.mttrActive, { d: active }), lost, newUsual, prev === null ? "" : fill(s.mttrPrev, { d: prev })]
   )
     .filter(Boolean)
     .join(" · ");

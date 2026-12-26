@@ -105,7 +105,7 @@ func (rs incidentRoots) byNode(snap *cluster.ClusterSnapshot, m *model.ServiceMa
 	return out
 }
 
-// markIncidentPath 在依赖图上标出源头，以及从入口一路调到源头的那几条线（顺着「谁调用它」往上找）
+// markIncidentPath 在依赖图上标出源头（方块的状态同服务清单，见 statusWithIncident），以及从入口一路调到源头的那几条线（顺着「谁调用它」往上找）
 func markIncidentPath(m *model.ServiceMapView, roots map[string]string) {
 	if len(roots) == 0 {
 		return
@@ -118,6 +118,7 @@ func markIncidentPath(m *model.ServiceMapView, roots map[string]string) {
 	for i := range m.Nodes {
 		if id, ok := roots[m.Nodes[i].ID]; ok {
 			m.Nodes[i].IncidentID = id
+			m.Nodes[i].Status = statusWithIncident(m.Nodes[i].Status, id)
 			onPath[m.Nodes[i].ID] = true
 		}
 	}

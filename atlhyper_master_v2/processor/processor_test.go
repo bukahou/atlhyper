@@ -26,6 +26,7 @@ func TestProcessSnapshot_DropsManifestCopyAnnotations(t *testing.T) {
 	if err := proc.ProcessSnapshot(context.Background(), "c1", snapshot); err != nil {
 		t.Fatalf("ProcessSnapshot: %v", err)
 	}
+	proc.WaitIdle()
 
 	stored, err := store.GetSnapshot("c1")
 	if err != nil || stored == nil {
@@ -75,6 +76,7 @@ func TestProcessSnapshot_EnrichesBeforeStoring(t *testing.T) {
 	if err := proc.ProcessSnapshot(context.Background(), "c1", &cluster.ClusterSnapshot{ClusterID: "c1"}); err != nil {
 		t.Fatal(err)
 	}
+	proc.WaitIdle()
 	if rec.clusterID != "c1" || rec.stored {
 		t.Errorf("应在写入存储之前、按集群调用：%+v", rec)
 	}

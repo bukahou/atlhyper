@@ -5,6 +5,7 @@
  * 风险一律 0–100 整数；时间一律 UTC（RFC 3339），前端按浏览器时区显示。
  */
 import type { components } from "@/types/api.gen";
+import type { IncidentTimelineItem } from "./incident-timeline";
 
 /** 信号类型：由基线 / 风险模块的指标名归类（契约「信号类型」表） */
 export type IncidentSignal =
@@ -22,10 +23,19 @@ export type IncidentSignal =
   | "alert_condition"
   /** 服务自己上报的运行时异常（协程、堆、连接池占满） */
   | "runtime"
+  | "request_drop" // 请求比平时少很多；reason 见语言文件 usualReasons
+  | "request_volume" // 每秒请求数和平时不一样
   /** Job 判定失败；reason 为 K8s 的失败原因（BackoffLimitExceeded、DeadlineExceeded …） */
   | "job_failed"
+  | "rollout_stuck" // 一次发布过了期限还没完成；reason 见语言文件 rolloutReasons
+  | "memory_filling" // 内存一直在涨，照这样一天之内会到上限
   /** 节点不就绪或重启过（主体是节点的那一起）；reason 为 not_ready / rebooted */
   | "node_down"
+  /** 集群底层：一台节点上的 Pod 从别的节点连不上 / 盘写入太慢 / etcd 不正常 / 集群 DNS 不正常；reason 见语言文件 platformReasons */
+  | "pod_network"
+  | "disk_slow"
+  | "etcd"
+  | "cluster_dns"
   | "other";
 
 /** 结论那一句话的素材：主证据（evidence 里分数最高的一条） */
@@ -68,6 +78,22 @@ interface IncidentEvidence {
   hits: number;
   /** 契约示例为 0.9，与「风险一律 0–100」不一致，单位待确认；前端不展示、不参与判断 */
   maxScore: number;
+  usual: WorseThanUsual | null; // 「比平时差」的那几个数（持续变差的证据）；别的证据为 null
+  memory: components["schemas"]["AIOpsMemoryFilling"] | null; // 「内存快到上限」的那几个数与曲线；别的证据为 null
+}
+
+/** 「比平时差」的几个数：现在、前几天这个时候、变差之前、从什么时候起 */
+export interface WorseThanUsual {
+  /** 人认作新的平时的水平：平时说的就是它；没认过时没有 */
+  accepted?: number;
+  unit: "ms" | "percent" | "per_minute" | "per_5m";
+  now: number | null;
+  sameTime: number | null;
+  days: number;
+  earlier: number | null;
+  since: string;
+  /** 主要是哪个接口比它自己平时差（占请求几成、现在、它自己平时）；说不出是哪个时没有 */
+  operation?: { name: string; sharePercent: number; now: number; usual: number | null } | null;
 }
 
 /** 成员：与 entities 一一对应，补上当前快照里的状态 */
@@ -97,105 +123,7 @@ interface IncidentMember {
   host?: string;
 }
 
-/** 时间线展示形态的条目类型 */
-export type IncidentTimelineKind =
-  | "created"
-  | "escalated"
-  | "severity_raised"
-  /** 风险已到更高一档，严重度封顶（原因、本来该到的档、副本数在 cap；封在哪一档也在 severity） */
-  | "severity_capped"
-  /** 风险降到门槛以下、这一段异常到此结束（之后保持一段时间没回升才进入恢复观察） */
-  | "risk_cleared"
-  | "recovery_started"
-  | "recurred"
-  | "closed"
-  | "closed_stale"
-  | "anomaly"
-  /** 其余（旧版本写下的类型），原文在 detail */
-  | "note"
-  | "claimed"
-  /** 转交给自己的那一起点了「我来处理」（接手） */
-  | "accepted"
-  | "handed_off"
-  | "released"
-  /** 告警条件命中了这起事件的对象，并进来（条件名在 condition，严重度在 severity） */
-  | "condition_matched"
-  /** 方案的几步（内容在 plan，批准人在 actor）：批准 / 执行完成 / 达标 / 没成功 / 已改回 / 改回也失败 */
-  | "plan_approved"
-  | "plan_executed"
-  | "plan_succeeded"
-  | "plan_failed"
-  | "plan_rolled_back"
-  | "plan_rollback_failed"
-  /** 白名单里的方案没有自动执行：自动执行要的几项没齐（缺的几项在 plan.gaps），方案留在待批准 */
-  | "plan_auto_held"
-  /** 复发了、但没有重新自动调查（原因与上次的时刻在 skip） */
-  | "investigation_skipped"
-  /** 恢复后稳定够久又出问题，另开了一起，这一起到此结束（后一起与稳定了多久在 followedBy） */
-  | "followed_by"
-  /** 调查没产出结论就结束了（原因在 failure；人点的谁点的在 actor、补充说明在 note） */
-  | "investigation_failed"
-  /** 计划内的中断转成正常故障（原来算哪一种、为什么转在 expected） */
-  | "expected_overdue";
-
-/** 时间线展示形态：状态与严重度的变化 + 合并后的检测记录 */
-export interface IncidentTimelineItem {
-  at: string;
-  kind: IncidentTimelineKind;
-  /** @unit 百分制 [0, 100]；anomaly 条目没有 */
-  risk?: number | null;
-  /** created / severity_raised 带：low / medium / high / critical */
-  severity?: string | null;
-  /** anomaly：合并了几条检测 */
-  count?: number | null;
-  /** anomaly：合并范围的首条时刻 */
-  firstAt?: string | null;
-  /** anomaly：合并范围的末条时刻 */
-  lastAt?: string | null;
-  /** recovery_started：subject_deleted = 对象已删除（不是风险回落）；note：unreadable = 这一条结构化记录读不出来（不给原文） */
-  reason?: string | null;
-  /** claimed / handed_off / released：谁做的 */
-  actor?: string | null;
-  /** handed_off：转给谁 */
-  target?: string | null;
-  /** handed_off：留言 */
-  note?: string | null;
-  /** condition_matched：哪条告警条件 */
-  condition?: string | null;
-  /** condition_matched：看的人没有通知设置权限，条件名不给（condition 为空） */
-  conditionHidden?: boolean;
-  /** condition_matched：自带检测并进来时是哪一项、哪个域名 */
-  detector?: { key: "probe_unreachable" | "cert_expiring"; target: string } | null;
-  /** plan_*：哪个方案、改什么、改哪个对象、结果的说明代码 */
-  plan?: IncidentTimelinePlan | null;
-  /** investigation_skipped：为什么没有（重新）自动调查（距上次太近 / 24 小时内次数够了 / 归成一组 / 额度用完）、上次在几点、当时的间隔与上限（结构见规格） */
-  skip?: components["schemas"]["InvestigationSkip"] | null;
-  /** followed_by：另开的后一起、恢复后稳定了多久（秒）、当时「多久之内算同一起」的门槛（秒） */
-  followedBy?: { nextIncidentId: string; stableSeconds: number; recurWithinSeconds: number } | null;
-  /** investigation_failed：哪一步、人点的还是自动、原因（错误码）、开始时刻与退回的情况（结构见规格） */
-  failure?: components["schemas"]["IncidentInvestigationFailure"] | null;
-  /** expected_overdue：原来算哪一种计划内、叫什么、为什么转 */
-  expected?: components["schemas"]["ExpectedOverdueDetail"] | null;
-  /** severity_capped：原因码、按风险本来该到的档、封在哪一档、当时的可用与期望副本数 */
-  cap?: components["schemas"]["SeverityCap"] | null;
-}
-
-/** 时间线里方案那几条的内容 */
-export interface IncidentTimelinePlan {
-  id: string;
-  change: string;
-  namespace: string;
-  name: string;
-  /** 结果的说明代码；没有为空串 */
-  code: string;
-  /** plan_approved：AtlHyper 按白名单自己执行的（不是人批准的） */
-  auto: boolean;
-  /** plan_approved：批准那一刻缺的几项（人批准照常执行）；plan_auto_held：缺了哪几项所以没自动执行（后端给码） */
-  gaps: PlanNeedGap[];
-}
-
-/** 方案执行前缺的一项（码由后端给） */
-export type PlanNeedGap = import("@/types/api.gen").components["schemas"]["PlanNeedGap"];
+export type * from "./incident-timeline";
 
 /**
  * 证据的情况：recorded = 有证据；propagation_only = 只有依赖传播、本主体没有本地异常；
@@ -204,12 +132,17 @@ export type PlanNeedGap = import("@/types/api.gen").components["schemas"]["PlanN
 type IncidentEvidenceStatus = "recorded" | "propagation_only" | "not_recorded";
 
 /** 处理人那一栏的一个动作：claim / handoff / release；locked = 没有权限，出带锁的按钮 */
+/** 「就当新的平时」一栏与其中一项 */
+export type IncidentNewUsual = components["schemas"]["IncidentNewUsual"];
+export type NewUsualItem = components["schemas"]["NewUsualItem"];
 export type IncidentOwnerAction = components["schemas"]["AIOpsIncidentOwnerAction"];
 
 /** 详情响应在原有字段之外新增的几项 */
 export interface IncidentDetailView {
   /** 看的人在处理人那一栏能做的动作（后端按权限、处理人、是否在等接手给；页面照着出按钮） */
   ownerActions: IncidentOwnerAction[];
+  /** 「就当新的平时」一栏；别的事件为 null，换版那一会儿旧版主控不给 */
+  newUsual?: IncidentNewUsual | null;
   /** 服务实际恢复（后端按快照给）：风险已回落时给；at 为 null 时按 unknownReason 说明，改说风险回落的时刻；还在异常中为 null */
   actualRecovery: components["schemas"]["AIOpsIncidentActualRecovery"] | null;
   /** null = 没有证据（原因见 evidenceStatus） */

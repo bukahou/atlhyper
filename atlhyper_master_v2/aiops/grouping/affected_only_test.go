@@ -87,3 +87,31 @@ func TestGroup_AffectedOnlySharedMemberKeepsOwner(t *testing.T) {
 		t.Errorf("同一个主体上的两起不互相挂: %+v", links)
 	}
 }
+
+// 入口后面的服务好一阵没人用，它的调用边都闲着：探测打不开时照样顺着找得到下游坏的那个。
+// 还有别的调用在用、只有这一条闲着的，说明早就不调它了，不走
+func TestGroup_AffectedOnlyThroughRestingService(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		other bool // 这个服务另有一条在用的调用
+		want  string
+	}{{"都闲着", false, "inc-pay"}, {"别的调用在用", true, ""}} {
+		g := testGraph(
+			[3]string{"shop/ingress/web", "shop/service/web", "routes_to"},
+			[3]string{"shop/service/web", "shop/service/pay", "calls"},
+			[3]string{"shop/service/web", "shop/service/cart", "calls"},
+			[3]string{"shop/service/pay", "shop/pod/pay-1", "selects"},
+		)
+		for _, edge := range g.Edges {
+			edge.Idle = edge.Type == "calls" && !(tc.other && edge.To == "shop/service/cart")
+		}
+		g.RebuildIndex()
+		links := Group([]Candidate{
+			cand("inc-pay", "shop/deployment/pay", 0, 0.5, "shop/pod/pay-1"),
+			affectedOnly(cand("inc-entry", "shop/ingress/web", 40*time.Second, 0.7, "shop/ingress/web")),
+		}, g)
+		if got := links["inc-entry"].RootIncidentID; got != tc.want {
+			t.Errorf("%s：挂到 %q，应是 %q", tc.name, got, tc.want)
+		}
+	}
+}

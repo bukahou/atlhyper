@@ -39,7 +39,7 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 		job, ok := q.aiopsAI.AnalysisStatus(incidentID)
 		if ok && job.State == enricher.JobRunning {
 			out.Status, out.StartedAt = model.InvestigationRunning, job.StartedAt.UTC().Format(time.RFC3339)
-			out.RequestedBy, out.Note = job.RequestedBy, job.Note
+			out.RequestedBy, out.Note, out.QueuedBehind = job.RequestedBy, job.Note, job.QueuedBehind
 			out.Steps = view.flatten(runningRounds(job), job.StartedAt)
 			return withHistory(out, analyses)
 		}
@@ -55,7 +55,9 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 			if err != nil {
 				return nil, err
 			}
-			q.annotateConclusion(ctx, shown, incidentID, latest.CreatedAt)
+			if err := q.annotateConclusion(ctx, shown, incidentID, latest.AsOf()); err != nil {
+				return nil, err
+			}
 			shown.LastFailure = &model.InvestigationFailure{ErrorCode: failed.ErrorCode, StartedAt: failed.StartedAt.UTC().Format(time.RFC3339),
 				RequestedBy: failed.RequestedBy, Note: failed.Note, ReportRejections: failed.ReportRejections, RejectedParts: slices.Clone(failed.RejectedParts),
 				Rejections: view.rejections(failed.Rejections)}
@@ -87,27 +89,35 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 	if err != nil {
 		return nil, err
 	}
-	q.annotateConclusion(ctx, shown, incidentID, latest.CreatedAt)
+	if err := q.annotateConclusion(ctx, shown, incidentID, latest.AsOf()); err != nil {
+		return nil, err
+	}
 	return withHistory(shown, analyses[1:])
 }
 
-// annotateConclusion 显示的这份结论（at 写的）与事件现在的对照：之后又有几起加入这一组、里面的建议现在还适不适用。
-// 没接上引擎或读不到事件时组员数为 0、建议按照常（不说不适用）
-func (q *AIOpsQuery) annotateConclusion(ctx context.Context, shown *model.IncidentInvestigation, incidentID string, at time.Time) {
+// annotateConclusion 显示的这份结论（按 at 那时的情况查的，不是写完的时刻）与事件现在的对照：之后又有几起加入这一组、里面的建议现在还适不适用。
+// 没接上引擎或事件已不在时组员数为 0、建议按照常（不说不适用）；读失败返回错误，不当成照常
+func (q *AIOpsQuery) annotateConclusion(ctx context.Context, shown *model.IncidentInvestigation, incidentID string, at time.Time) error {
 	shown.AdviceStatus = model.AdviceCurrent
 	if q.aiopsEngine == nil {
-		return
+		return nil
 	}
-	d := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	d, err := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	if err != nil {
+		return err
+	}
 	if d == nil {
-		return
+		return nil
 	}
+	own := *d // 补恢复时刻不改引擎给的那一份
+	shown.Moments = codeMoments(shown.Findings.CodeOrigin, q.momentsOf(ctx, &own))
 	shown.GroupJoinedAfter = groupJoinedAfter(d, incidentID, at)
 	status, since := incident.AdviceStatusOf(d.Incident, d.Timeline, at)
 	shown.AdviceStatus = status
 	if status != model.AdviceCurrent {
 		shown.AdviceChangedAt = since.UTC().Format(time.RFC3339)
 	}
+	return nil
 }
 
 // groupJoinedAfter 这一起是一组的代表时，结论（at）之后又开立了几起组员；不在组里、不是代表为 0
@@ -147,6 +157,9 @@ func failedAfter(failed *aiops.InvestigationFailedDetail, latest *database.AIRep
 // withHistory 补上说明的上限与以前的几次深度分析（earlier 新的在前，不含正在显示的那份）
 func withHistory(out *model.IncidentInvestigation, earlier []*database.AIReport) (*model.IncidentInvestigation, error) {
 	out.NoteMaxLength = enricher.MaxAnalysisNote
+	if out.Moments == nil {
+		out.Moments = []aiops.IncidentMoment{}
+	}
 	if out.RejectedParts == nil {
 		out.RejectedParts = []string{}
 	}
@@ -159,13 +172,17 @@ func withHistory(out *model.IncidentInvestigation, earlier []*database.AIReport)
 			break
 		}
 		item := model.InvestigationHistoryItem{ReportID: r.ID, StartedAt: r.CreatedAt.UTC().Format(time.RFC3339), Trigger: r.Trigger,
-			RequestedBy: r.RequestedBy, Note: r.Note, RootCause: r.RootCauseAnalysis}
+			RequestedBy: r.RequestedBy, Note: r.Note, RootCause: r.RootCauseAnalysis, Outdated: r.Outdated}
 		if r.Findings != "" {
 			var f model.InvestigationFindings
 			if err := json.Unmarshal([]byte(r.Findings), &f); err != nil {
 				return nil, fmt.Errorf("报告 %d 的结论: %w", r.ID, err)
 			}
 			item.RootCause, item.Confidence, item.Structured = f.RootCause.Statement, f.Confidence, true
+			if f.Causes != nil {
+				lead := f.Causes.Lead()
+				item.Lead = &lead
+			}
 		}
 		out.History = append(out.History, item)
 	}
@@ -180,6 +197,7 @@ func emptyFindings() model.InvestigationFindings {
 func investigationOf(r *database.AIReport, view stepView) (*model.IncidentInvestigation, error) {
 	out := &model.IncidentInvestigation{
 		Status: model.InvestigationDone, ReportID: r.ID, StartedAt: r.CreatedAt.UTC().Format(time.RFC3339), Trigger: r.Trigger,
+		EvidenceAt: r.AsOf().UTC().Format(time.RFC3339), Outdated: r.Outdated,
 		DurationMs: r.DurationMs, Findings: emptyFindings(), Proposals: []model.InvestigationProposal{}, Steps: []model.InvestigationStep{},
 		Model: r.Model, TokensIn: r.InputTokens, TokensOut: r.OutputTokens, RequestedBy: r.RequestedBy, Note: r.Note,
 	}
@@ -214,6 +232,7 @@ func investigationOf(r *database.AIReport, view stepView) (*model.IncidentInvest
 		return nil, fmt.Errorf("报告 %d 的调查步骤: %w", r.ID, err)
 	}
 	out.Steps = steps
+	out.Conclusion = out.Findings.Conclusion(out.Structured)
 	return out, nil
 }
 

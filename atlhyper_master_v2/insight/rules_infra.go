@@ -7,8 +7,13 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// buildInfra 基础设施页：节点在不在线、谁吃紧（吃紧的原因来自哪个 Pod）、硬件要注意的
-func buildInfra(ctx context.Context, src InfraSource, req Request) (*model.Insight, error) {
+// PlatformSource 集群底层正不正常（platformhealth.Service 满足；与页面「集群底层」那一块同一份）
+type PlatformSource interface {
+	PlatformHealth(ctx context.Context, clusterID string) model.PlatformHealth
+}
+
+// buildInfra 基础设施页：节点在不在线、谁吃紧（吃紧的原因来自哪个 Pod）、集群底层与硬件要注意的
+func buildInfra(ctx context.Context, src InfraSource, platform PlatformSource, req Request) (*model.Insight, error) {
 	summary, err := src.GetInfraSummary(ctx, req.ClusterID)
 	if err != nil {
 		return nil, err
@@ -29,6 +34,10 @@ func buildInfra(ctx context.Context, src InfraSource, req Request) (*model.Insig
 		}
 		in.topRestart = mostRestartedRecently(pods, time.Now().Add(-RecentTerminationWindow))
 	}
+	if platform != nil {
+		health := platform.PlatformHealth(ctx, req.ClusterID)
+		in.platform = &health
+	}
 	return infraInsight(in), nil
 }
 
@@ -36,14 +45,17 @@ type infraInput struct {
 	summary    *model.InfraSummary
 	views      []model.NodeMetricsView
 	health     *model.HardwareHealthResponse
-	topRestart *podRestart // 吃紧的节点上近期重启过的 Pod 里累计最多的；没有为 nil
+	platform   *model.PlatformHealth // 集群底层；没有接上为 nil
+	topRestart *podRestart           // 吃紧的节点上近期重启过的 Pod 里累计最多的；没有为 nil
 }
 
-// infraInput → 结论。优先级：有节点离线 > 有节点吃紧（内存先于磁盘，crit 先于 warn）> 都正常
+// infraInput → 结论。优先级：有节点离线 > 有节点吃紧（内存先于磁盘，crit 先于 warn）> 底层或硬件有要留意的 > 都正常
 func infraInsight(in infraInput) *model.Insight {
 	out := &model.Insight{Tone: model.ToneOK}
 	total, online := in.summary.TotalNodes, in.summary.OnlineNodes
 	tight := tightNode(in.views)
+	platformPhrase, platformTone := platformAttention(in.platform)
+	attention := append(platformPhrase, hardwarePhrases(in.health)...)
 
 	switch {
 	case online < total:
@@ -55,6 +67,8 @@ func infraInsight(in infraInput) *model.Insight {
 	case tight != nil:
 		out.Tone = tight.Status.Tone
 		out.Headline = model.NewPhrase(CodeInfraDisk, map[string]any{"total": total, "node": tight.NodeName})
+	case len(attention) > 0:
+		out.Headline = model.NewPhrase(CodeInfraAttention, map[string]any{"total": total})
 	default:
 		out.Headline = model.NewPhrase(CodeInfraOK, map[string]any{"total": total})
 	}
@@ -69,18 +83,16 @@ func infraInsight(in infraInput) *model.Insight {
 			out.Detail = append(out.Detail, in.topRestart.phrase(CodeInfraPodRestartedAt, CodeInfraPodRestarting))
 		}
 		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewNode, Target: model.InsightTarget{Kind: "node", Ref: tight.NodeName}})
-	} else {
+	}
+	out.Detail = append(out.Detail, attention...)
+	if tight == nil {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeInfraUsage, map[string]any{"cpuPct": round1(in.summary.AvgCPUPct), "memoryPct": round1(in.summary.AvgMemPct)}))
 	}
-
-	if node, part, more := hardwareAttention(in.health); node != "" {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeInfraHardware, map[string]any{"node": node, "part": part}))
-		if more > 0 {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeInfraHardwareMore, map[string]any{"count": more}))
-		}
-		if out.Tone == model.ToneOK {
-			out.Tone = model.ToneWarn
-		}
+	switch {
+	case platformTone == model.ToneCrit:
+		out.Tone = model.ToneCrit
+	case len(attention) > 0 && out.Tone == model.ToneOK:
+		out.Tone = model.ToneWarn
 	}
 	if n := unknownNodes(in.views); n > 0 {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeInfraNodesNoData, map[string]any{"count": n}))
@@ -123,6 +135,56 @@ func unknownNodes(views []model.NodeMetricsView) int {
 		}
 	}
 	return n
+}
+
+// platformRowDrops 丢包不是四行之一，在 platformRow 参数里这样写
+const platformRowDrops = "drops"
+
+// platformAttention 集群底层有几项写着「留意」或「出事」、最重的是哪一项（丢包比平时多也算）；都没有时为空
+func platformAttention(p *model.PlatformHealth) ([]model.Phrase, model.Tone) {
+	if p == nil {
+		return nil, model.ToneOK
+	}
+	count, first, tone := 0, "", model.ToneOK
+	see := func(row string, t model.Tone) {
+		if t != model.ToneWarn && t != model.ToneCrit {
+			return
+		}
+		count++
+		if first == "" || t == model.ToneCrit && tone != model.ToneCrit {
+			first, tone = row, t
+		}
+	}
+	for _, row := range p.Rows {
+		see(row.Key, row.Tone)
+	}
+	if p.Drops != nil {
+		see(platformRowDrops, p.Drops.Tone)
+	}
+	if count == 0 {
+		return nil, model.ToneOK
+	}
+	return []model.Phrase{model.NewPhrase(CodeInfraPlatform, map[string]any{"count": count, "platformRow": first})}, tone
+}
+
+// hardwarePhrases 硬件要注意的第一处（温度写多少度、比别的节点高多少），与另外还有几个节点
+func hardwarePhrases(health *model.HardwareHealthResponse) []model.Phrase {
+	node, part, more := hardwareAttention(health)
+	if node == "" {
+		return nil
+	}
+	params, code := map[string]any{"node": node, "part": part}, CodeInfraHardware
+	if first := health.Issues[0]; first.Unit == "celsius" && first.Value != nil {
+		params["celsius"], code = *first.Value, CodeInfraHardwareTemp
+		if first.AboveOthers != nil {
+			params["above"], code = *first.AboveOthers, CodeInfraHardwareTempAbove
+		}
+	}
+	out := []model.Phrase{model.NewPhrase(code, params)}
+	if more > 0 {
+		out = append(out, model.NewPhrase(CodeInfraHardwareMore, map[string]any{"count": more}))
+	}
+	return out
 }
 
 // hardwareAttention 要注意的硬件里排第一的那一处，以及另外还有几个节点要注意（顺序由硬件判定给出）

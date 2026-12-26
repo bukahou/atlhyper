@@ -20,8 +20,10 @@ type SummarizeResponse struct {
 	Recommendations   []Recommendation `json:"recommendations"`
 	SimilarIncidents  []SimilarMatch   `json:"similarIncidents"`
 	GeneratedAt       int64            `json:"generatedAt"`
-	ReportID          int64            `json:"reportId,omitempty"`
-	FromCache         bool             `json:"fromCache"`
+	// AsOf 按几点的情况写的（开始取证据的时刻，RFC 3339）
+	AsOf      string `json:"asOf"`
+	ReportID  int64  `json:"reportId,omitempty"`
+	FromCache bool   `json:"fromCache"`
 }
 
 // Recommendation 处置建议
@@ -41,27 +43,30 @@ type SimilarMatch struct {
 
 // Token 预估常量
 const (
-	MaxPromptChars = 16000 // Prompt 最大字符数（~4000 tokens）
+	MaxPromptChars = 18000 // Prompt 最大字节数（~4500 tokens）；其中约 2000 是外来的文字那一段说明与各节的界线，不算材料
 )
 
 // ==================== Summarize（background 角色）====================
 
-// Summarize 生成事件 AI 摘要（用户手动触发）
-// 优先查询已有报告，无报告时才调 LLM
+// Summarize 生成事件 AI 摘要（用户手动触发）：这一轮里已有摘要时直接给那一份，还没有、或已有的是上一轮的才调 LLM
 func (e *Enricher) Summarize(ctx context.Context, incidentID string) (*SummarizeResponse, error) {
-	// 优先查询已有 background 报告
 	if e.reportRepo != nil {
 		reports, err := e.reportRepo.ListByIncident(ctx, incidentID)
-		if err == nil && len(reports) > 0 {
-			for _, r := range reports {
-				if r.Role == "background" {
-					return reportToSummarizeResponse(r), nil
-				}
+		if err != nil {
+			return nil, fmt.Errorf("读事件 %s 已有的摘要: %w", incidentID, err)
+		}
+		if r := database.LatestReport(reports, ai.RoleBackground, nil); r != nil {
+			round, err := e.currentRound(ctx, incidentID)
+			if err != nil {
+				return nil, err
 			}
+			if !fromEarlierRound(r.AsOf(), round) {
+				return reportToSummarizeResponse(r), nil
+			}
+			log.Info("已有的摘要是上一轮的，重新做", "incident", incidentID, "report", r.ID, "asOf", r.AsOf().UTC(), "round", round.UTC())
 		}
 	}
 
-	// 无已有报告，调 LLM 生成
 	result, ev, completeResult, err := e.summarizeCore(ctx, incidentID)
 	if err != nil {
 		return nil, err
@@ -97,10 +102,16 @@ func (e *Enricher) SummarizeBackground(ctx context.Context, incidentID, trigger 
 // summarizeCore 核心分析流程（通过 ai.AIService.Complete 调用 LLM）；缓存命中时证据为 nil（不另存报告）
 // 流程: 缓存 → Rate Limit → 查数据 → 构建 Prompt → LLM → 解析 → 缓存
 func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*SummarizeResponse, *incidentEvidence, *ai.CompleteResult, error) {
-	// 1. 查缓存
+	// 1. 查缓存（上一轮的不用）
 	if cached := e.getCache(incidentID); cached != nil {
-		log.Debug("缓存命中", "incident", incidentID)
-		return cached, nil, nil, nil
+		round, err := e.currentRound(ctx, incidentID)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		if !fromEarlierRound(cached.asOf, round) {
+			log.Debug("缓存命中", "incident", incidentID)
+			return cached.response, nil, nil, nil
+		}
 	}
 
 	// 2. Rate Limit 检查
@@ -135,12 +146,14 @@ func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*Summa
 		return nil, nil, nil, err
 	}
 
+	result.AsOf = ev.readAt.UTC().Format(time.RFC3339)
+
 	// 8. 更新 rate limit
 	e.recordCall(incidentID)
 
 	// 9. 缓存（已完结事件）
 	if cacheableStates[incident.State] {
-		e.setCache(incidentID, result)
+		e.setCache(incidentID, result, ev.readAt)
 	}
 
 	return result, ev, completeResult, nil
@@ -148,31 +161,30 @@ func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*Summa
 
 // ==================== Prompt 构建 ====================
 
-// buildPromptWithTruncation 构建 Prompt，超限时逐档截断（档位见 evidence.go truncLevels）
+// buildPromptWithTruncation 构建 Prompt，超限时逐档截断（档位见 evidence.go truncLevels）；各档都用完仍超的，逐节按行缩短（fitSections），
+// 返回的总在上限以内
 func (e *Enricher) buildPromptWithTruncation(ev *incidentEvidence) *prompts.PromptPair {
-	maxChars := MaxPromptChars
-	warnChars := maxChars * 3 / 4
-
-	var prompt *prompts.PromptPair
-	var totalChars int
-	for level := range truncLevels {
-		prompt = prompts.BuildBackgroundPrompt(ev.promptContext(level))
-		totalChars = len(prompt.System) + len(prompt.User)
-		if level == 0 && totalChars > warnChars {
-			log.Warn("Prompt 较长", "chars", totalChars, "warn_threshold", warnChars)
-		}
-		if totalChars <= maxChars {
-			if level > 0 {
-				log.Info("Prompt 截断成功", "chars", totalChars, "level", level)
-			}
+	size := func(p *prompts.PromptPair) int { return len(p.System) + len(p.User) }
+	prompt := prompts.BuildBackgroundPrompt(ev.promptContext(0))
+	full := size(prompt)
+	if full > MaxPromptChars*3/4 {
+		log.Warn("Prompt 较长", "chars", full, "max", MaxPromptChars)
+	}
+	if full <= MaxPromptChars {
+		return prompt
+	}
+	var pc *prompts.IncidentPromptContext
+	for level := 1; level < len(truncLevels); level++ {
+		pc = ev.promptContext(level)
+		capLongSections(pc)
+		prompt = prompts.BuildBackgroundPrompt(pc)
+		if size(prompt) <= MaxPromptChars {
+			log.Info("Prompt 截断成功", "chars", size(prompt), "full", full, "level", level)
 			return prompt
 		}
-		if level == 0 {
-			log.Warn("Prompt 超限，开始截断", "chars", totalChars, "max", maxChars)
-		}
 	}
-
-	log.Warn("Prompt 截断后仍超限（兜底返回）", "chars", totalChars)
+	prompt = fitSections(pc, size)
+	log.Warn("Prompt 逐节缩短后才在上限以内", "chars", size(prompt), "full", full, "max", MaxPromptChars)
 	return prompt
 }
 
@@ -185,6 +197,7 @@ func reportToSummarizeResponse(r *database.AIReport) *SummarizeResponse {
 		Summary:           r.Summary,
 		RootCauseAnalysis: r.RootCauseAnalysis,
 		GeneratedAt:       r.CreatedAt.UnixMilli(),
+		AsOf:              r.AsOf().UTC().Format(time.RFC3339),
 		ReportID:          r.ID,
 		FromCache:         true,
 	}
@@ -244,7 +257,7 @@ func (e *Enricher) saveBackgroundReport(ctx context.Context, ev *incidentEvidenc
 		report.DurationMs = cr.Duration.Milliseconds()
 	}
 
-	if err := e.reportRepo.Create(ctx, report); err != nil {
+	if _, err := e.createReport(ctx, report, ev); err != nil {
 		log.Warn("保存 AI 报告失败", "incident", incident.ID, "err", err)
 	}
 }

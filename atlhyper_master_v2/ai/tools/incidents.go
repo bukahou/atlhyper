@@ -61,7 +61,7 @@ const evidenceGapsFieldText = "还没关闭的事件这一轮所依据的某一�
 	"不要据此说对象已经恢复或已经删除。"
 
 // expectedFieldText 事件列表与 get_incident 里 expected 的说明（与事件接口的同名字段同一份）
-const expectedFieldText = "计划内的中断带 expected（kind：rollout 发布时注定的中断 / window 维护时段，label 正在发布的工作负载名或时段名——调用人没有通知设置权限时时段名隐去、labelHidden 为真，until 到这一刻还没恢复就转成正常故障，" +
+const expectedFieldText = "计划内的中断带 expected（kind：rollout 发布时注定的中断 / window 维护时段 / cordon 先封锁再下线的节点，label 正在发布的工作负载名、时段名或节点名——调用人没有通知设置权限时时段名隐去、labelHidden 为真，until 到这一刻还没恢复就转成正常故障，" +
 	"overdueAt 转的时刻）：overdueAt 为 null 的是事先就知道会断的，不是故障，不通知、不自动调查，也不在统计的数里；有值的按正常故障看。"
 
 // linksFieldText get_incident 里 root / impacted / impacts 的说明（与事件详情的同名字段同一份）
@@ -76,7 +76,7 @@ const linksFieldText = "拓扑归并的关系带 root（这一起归到的源头
 var coGroupKindText = map[string]string{
 	model.CoGroupKindSimultaneous: "同一条检测在几个对象上几乎同时触发（只是同时发生）",
 	model.CoGroupKindReplicas:     "同一组副本先后出了同样的问题",
-	model.CoGroupKindNode:         "节点不就绪或重启时，对象在这台节点上的几起（代表是节点那一起）",
+	model.CoGroupKindNode:         "一台节点出事（不就绪、重启，或 Pod 网络、磁盘、etcd 出了问题）时一起出的几起（代表是节点那一起）",
 	model.CoGroupKindRelease:      "同一次发布带出的几起（release 是哪一次发布：同步的应用与提交号）",
 }
 
@@ -96,8 +96,8 @@ func recentIncidentsTool(d Deps, listLimit func(string) func(*jsonschema.Schema)
 		Name: "get_recent_incidents",
 		Description: "事件列表，与事件页同一份：每起的主体、严重度、峰值风险分（0–100）、阶段（active 进行中 / recovering 恢复观察 / closed 已关闭）、" +
 			"开始与关闭时间、关闭原因（closeReason：recovered 观察期满关闭 / stale 失联关闭——主体长时间没有数据，关闭时刻不是恢复时刻，实际何时恢复不知道）、" +
-			"是否已恢复（recovered：恢复观察中的与观察期满关闭的为真，失联关闭的为假）、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 转交了、等对方接手 / 没人认领 / 按方案恢复 / 自己恢复 / 没人认领而失联关闭 / 计划内的中断不需要认领 not_needed）、" +
-			"有权限时带这起事件自己的调查结论（根因与把握）；counts 是进行中、恢复观察中、已关闭各几起（全部的数，不随条数上限变；与页面一样不含计划内的中断，它们各阶段几起在 expectedCounts），" +
+			"是否已恢复（recovered：恢复观察中的与观察期满关闭的为真，失联关闭的为假）、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 转交了、等对方接手 / 没人认领 / 按方案恢复 / 恢复了但说不清是不是方案的作用 / 自己恢复 / 没人认领而失联关闭 / 计划内的中断不需要认领 not_needed）、" +
+			"有权限时带这起事件自己的调查结论（原因与把握）；" + conclusionFieldText + "counts 是进行中、恢复观察中、已关闭各几起（全部的数，不随条数上限变；与页面一样不含计划内的中断，它们各阶段几起在 expectedCounts），" +
 			"total 是这次所选阶段一共几起（计划内的也列出来，所以含它们）、showing 是列出了几起，truncated 为真时还有没列出的（调大 limit 或换阶段再查）。" + notCountedText + expectedFieldText + coGroupFieldText +
 			"复发过的多给 segments（共几段）、activeSeconds（累计异常秒数：各段相加，不含中间已恢复的时间，不是从开始到现在的跨度；失联关闭的不给，改给 endUnknown 为真——不知道何时结束，不要自己拿关闭时刻算时长）、" +
 			"segmentStartedAt（最后一段的开始）、roundStartedAt 与 roundFirstSegment（这一轮的起点、从第几段起：" +
@@ -204,6 +204,7 @@ func incidentRow(inc *aiops.Incident) map[string]any {
 		"severity": inc.Severity, "riskBasis": basis, "phase": phaseOf(inc.State), "state": inc.State,
 		"startedAt": inc.StartedAt, "resolvedAt": inc.ResolvedAt, "source": inc.Source, "conditionName": inc.ConditionName, "conditionHidden": inc.ConditionHidden,
 		"ownerStatus": inc.OwnerStatus, "planRecovery": inc.PlanRecovery, "recurrence": inc.Recurrence,
+		"plansToVerify":  inc.PlansToVerify,
 		"rootIncidentId": inc.RootIncidentID, "postmortemStatus": inc.PostmortemStatus,
 	}
 	if basis == aiops.RiskBasisEngine {
@@ -260,9 +261,13 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 		Refs: func(p incidentDetailParams) []toolkit.Ref { return incidentRef(p.IncidentID) },
 		Description: fmt.Sprintf("一起事件的详情，与事件详情页同一份：阶段、严重度、峰值风险分（0–100）、开始与关闭时间、"+
 			"关闭原因与是否已恢复（closeReason、recovered，与事件列表同一个写法：stale 失联关闭的不算恢复，实际何时恢复不知道）、"+
-			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+expectedFieldText+linksFieldText+evidenceGapsFieldText+
+			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+expectedFieldText+linksFieldText+evidenceGapsFieldText+nextStepFieldText+
 			"有读调查结论的权限（与事件页的调查同一个）时带调查结论（根因、把握、证实 / 排除 / 还不确定、做过的各步、时间；之后又查了一次没查完的带 lastFailure：原因代码、时间、谁、补充说明），"+
-			"没有时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果，最多 %d 个）。"+
+			conclusionFieldText+"没有权限时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果；没结束的都在，已结束的最多 %d 个、没列的几个在 plansFinishedOmitted；"+
+			"plansStatus 为 unavailable 是没读到，不是没有方案；previousPlans 是同一对象上一起事件（incidentId）留下的改动：没达标、但因为另开了这一起而没有自动改回，changeGone 为真的后来又被别处改过；"+
+			"changesTarget 为假的没有改过对象，如只抓了剖析的：它的 succeeded 是抓到了，不是达标，也不是它让事件恢复的；"+
+			"facts 把三件事分开写：execution 改动的指令执行没有（confirmed 有执行回执 / observed 看到新起的 Pod / current_value 没有回执、只是现值相同 / unknown / conflicting / not_executed / verified、verified_not 有人核实过），criteria 指标达标没有，recovery 事件的恢复能不能算它的作用（after_change 可以 / before_change 执行完之前就恢复了 / unclear 说不清 / not_yet 还没恢复）——不能用一件代替另一件；needsVerification 不为空的还没人核实，不能当成已经确认；"+
+			"manualEdit 不为空的批准了也不会执行，要人去别处改：git 归 Argo CD 管、去 git 里改，hpa 归 HPA 管、去改它的最少 / 最多副本数）。"+
 			"问某起事件的原因、现在怎么样时先用它，已经有的结论与方案不要重查一遍。",
 			maxIncidentEvidence, maxIncidentTimeline, maxIncidentPlans),
 		Mentions: []toolkit.Mention{
@@ -310,7 +315,7 @@ func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentD
 	if !conclusionAllowed(ctx) {
 		detail = detail.WithoutInvestigationText() // 被退回各处的原因与调查结论同一个权限
 	}
-	out := incidentRow(&detail.Incident)
+	out := incidentRowWithNextStep(detail)
 	content := toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermTracesRead, Sensitivity: toolkit.S1Content})
 	out["conditionTarget"] = d.Incidents.GetIncidentConditionTarget(ctx, &detail.Incident).ForReader(content)
 	// 原因码给模型的写法（K8s 原因名原样、自己的码带说法）与给模型的原文：在副本上换，页面那一份不动
@@ -337,29 +342,7 @@ func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentD
 		out["conclusion"], out["conclusionHidden"] = nil, true
 	}
 	if d.Plans != nil && toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermCommandsRead, Sensitivity: toolkit.S0Shape}) {
-		out["plans"] = plansOf(ctx, d, detail)
-	}
-	return out
-}
-
-func plansOf(ctx context.Context, d Deps, detail *aiops.IncidentDetail) any {
-	plans, err := d.Plans.List(ctx, detail.ClusterID, detail.ID)
-	if err != nil {
-		return map[string]any{"status": "unavailable"}
-	}
-	// AI 写的标题与页面同一档权限：没有 ai.analyze 时不给
-	reasoning := toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermAIAnalyze, Sensitivity: toolkit.S0Shape})
-	out := make([]map[string]any, 0, min(len(plans), maxIncidentPlans))
-	for _, pl := range plans {
-		if len(out) == maxIncidentPlans {
-			break
-		}
-		title := pl.Title
-		if !reasoning {
-			title = ""
-		}
-		out = append(out, map[string]any{"id": pl.ID, "title": title, "status": pl.Status, "change": pl.Change,
-			"approvedBy": pl.ApprovedBy, "approvedAt": pl.ApprovedAt, "steps": pl.Steps})
+		addPlans(ctx, d, detail, out)
 	}
 	return out
 }

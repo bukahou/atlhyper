@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -54,7 +55,7 @@ func (f *fakeConditions) Preview(_ context.Context, in model.ConditionInput) (*m
 		return &model.ConditionPreview{Fires: []model.ConditionFire{}, UnsupportedReason: model.PreviewNoCertHistory, DaysBack: 7}, f.err
 	}
 	return &model.ConditionPreview{Supported: true, Fires: []model.ConditionFire{{At: "2026-11-26T10:00:00Z", DurationSeconds: 3600}}, FireCount: 1,
-		EvaluatedPoints: 168, StepSeconds: 3600, DaysBack: 7}, f.err
+		EvaluatedPoints: 168, StepSeconds: 3600, DaysBack: 7, DataFrom: model.WatchedWithin(time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC), time.Time{})}, f.err
 }
 
 const conditionBody = `{"clusterId":"c1","name":"下单错误率","source":"metric","target":{"kind":"service","namespace":"shop","name":"checkout"},` +

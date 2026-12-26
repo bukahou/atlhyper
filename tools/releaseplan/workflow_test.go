@@ -1,0 +1,208 @@
+package releaseplan
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"k8s.io/apimachinery/pkg/util/yaml"
+)
+
+const workflowPath = "../../.github/workflows/release.yml"
+
+type workflowStep struct {
+	Name string            `json:"name"`
+	Uses string            `json:"uses"`
+	Env  map[string]string `json:"env"`
+	With map[string]any    `json:"with"`
+	Run  string            `json:"run"`
+}
+
+type workflow struct {
+	Env  map[string]string `json:"env"`
+	Jobs map[string]struct {
+		Steps []workflowStep `json:"steps"`
+	} `json:"jobs"`
+}
+
+func readWorkflow(t *testing.T) (workflow, string) {
+	t.Helper()
+	b, err := os.ReadFile(workflowPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var w workflow
+	if err := yaml.Unmarshal(b, &w); err != nil {
+		t.Fatal(err)
+	}
+	return w, string(b)
+}
+
+func (w workflow) step(t *testing.T, job, name string) workflowStep {
+	t.Helper()
+	i := slices.IndexFunc(w.Jobs[job].Steps, func(s workflowStep) bool { return s.Name == name })
+	if i < 0 {
+		t.Fatalf("%s 里没有「%s」这一步", job, name)
+	}
+	return w.Jobs[job].Steps[i]
+}
+
+var expression = regexp.MustCompile(`\$\{\{\s*([^}]*?)\s*\}\}`)
+
+// expand 把 ${{ … }} 换成给定的值；没给的当场失败（流水线里多用了一个值，测试要跟着说清它是什么）
+func expand(t *testing.T, s string, values map[string]string) string {
+	t.Helper()
+	return expression.ReplaceAllStringFunc(s, func(m string) string {
+		key := expression.FindStringSubmatch(m)[1]
+		v, ok := values[key]
+		if !ok {
+			t.Fatalf("流水线用到了没给的值：%s", key)
+		}
+		return v
+	})
+}
+
+// recorder 假的命令：把收到的参数逐行记下来
+const recorder = `#!/usr/bin/env bash
+printf '%s' "$(basename "$0")" >>"$CALLS"; printf ' %s' "$@" >>"$CALLS"; echo >>"$CALLS"
+case "$(basename "$0") $*" in
+  "git clone"*) mkdir -p "$FAKE_CONFIG/clusters/requiem/apps/atlhyper/"{dev,prod} ;;
+  "git diff --cached --quiet") exit 1 ;;
+  "docker buildx imagetools inspect --raw"*) echo '{"manifests":[{"platform":{"architecture":"arm64"}},{"platform":{"architecture":"amd64"}}]}' ;;
+esac
+`
+
+const (
+	fakeSHA = "0123456789abcdef0123456789abcdef01234567"
+	fakeTag = "0123456"
+)
+
+// playStep 用假的 docker / git / kustomize 跑流水线里的一步，返回各命令收到的参数与临时目录（代替 /tmp）
+func playStep(t *testing.T, branch, job, name string) (calls []string, dir string) {
+	t.Helper()
+	w, _ := readWorkflow(t)
+	step := w.step(t, job, name)
+	envDir, prefix := "dev", "dev"
+	if branch == "main" {
+		envDir, prefix = "prod", "v1.2.3"
+	}
+	dir = t.TempDir()
+	values := map[string]string{
+		"matrix.service": "web", "github.repository": "example-org/atlhyper", "github.server_url": "https://github.example", "github.sha": fakeSHA,
+		"needs.plan.outputs.tag_prefix": prefix, "needs.plan.outputs.env_dir": envDir, "steps.sha.outputs.sha7": fakeTag,
+		"steps.config-token.outputs.token": "t",
+	}
+	env := []string{"CALLS=" + filepath.Join(dir, "calls"), "FAKE_CONFIG=" + filepath.Join(dir, "config"), "GITHUB_REF=refs/heads/" + branch, "GITHUB_SHA=" + fakeSHA}
+	for k, v := range w.Env {
+		values["env."+k] = v
+		env = append(env, k+"="+v)
+	}
+	for k, v := range step.Env {
+		env = append(env, k+"="+expand(t, v, values))
+	}
+	bin := filepath.Join(dir, "bin")
+	for _, d := range []string{bin, filepath.Join(dir, "digests")} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []string{"docker", "git", "kustomize"} {
+		if err := os.WriteFile(filepath.Join(bin, c), []byte(recorder), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "digests", "aaaa"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(dir, "step.sh")
+	body := "set -e\n" + strings.ReplaceAll(expand(t, step.Run, values), "/tmp/", dir+"/")
+	if err := os.WriteFile(script, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, errOut, ok := run(t, append(env, "PATH="+bin+":"+os.Getenv("PATH")), script)
+	if !ok {
+		t.Fatalf("这一步失败了：%s%s", out, errOut)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "calls"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Split(strings.ReplaceAll(strings.TrimSpace(string(b)), dir, "<tmp>"), "\n"), dir
+}
+
+// 回写进 config 仓的内容：Pod 从 GHCR 拉，等号左边（kustomize 按它匹配清单）不带仓库
+func TestWorkflow_ConfigWriteBack(t *testing.T) {
+	for branch, want := range map[string]struct{ dir, tag string }{"dev": {"dev", "dev-0123456"}, "main": {"prod", "v1.2.3-0123456"}} {
+		t.Run(branch, func(t *testing.T) {
+			calls, dir := playStep(t, branch, "publish", "Update config repo")
+			for _, c := range []string{
+				"kustomize edit set image bukahou/atlhyper-web=ghcr.io/bukahou/atlhyper-web:" + want.tag,
+				"git add -- clusters/requiem/apps/atlhyper/" + want.dir,
+				"git commit -m deploy(atlhyper/" + want.dir + "/web): " + want.tag,
+				"git push",
+			} {
+				if !slices.Contains(calls, c) {
+					t.Errorf("缺 %q：\n%s", c, strings.Join(calls, "\n"))
+				}
+			}
+			source, err := os.ReadFile(filepath.Join(dir, "config/clusters/requiem/apps/atlhyper", want.dir, "source-web.json"))
+			if wanted := `{"repo":"example-org/atlhyper","sha":"` + fakeSHA + `","branch":"` + branch + `"}` + "\n"; err != nil || string(source) != wanted {
+				t.Errorf("记下的源码提交 = %q %v", source, err)
+			}
+		})
+	}
+}
+
+// 合并清单只在 GHCR 上做：dev 只打不可变的标签，main 另打 latest
+func TestWorkflow_ManifestList(t *testing.T) {
+	const image = "ghcr.io/bukahou/atlhyper-web"
+	for branch, tags := range map[string]string{"dev": "-t " + image + ":dev-0123456", "main": "-t " + image + ":v1.2.3-0123456 -t " + image + ":latest"} {
+		t.Run(branch, func(t *testing.T) {
+			calls, _ := playStep(t, branch, "publish", "Create manifest list & push")
+			create := slices.DeleteFunc(calls, func(c string) bool { return !strings.Contains(c, "imagetools create") })
+			want := "docker buildx imagetools create " + tags + " --annotation index:org.opencontainers.image.source=https://github.example/example-org/atlhyper " + image + "@sha256:aaaa"
+			if !slices.Equal(create, []string{want}) {
+				t.Errorf("得到\n%s\n要\n%s", strings.Join(create, "\n"), want)
+			}
+		})
+	}
+}
+
+// 只登录、只推、只打标签到 GHCR；不再要 Docker Hub 的密钥与选仓库的变量
+func TestWorkflow_OnlyGHCR(t *testing.T) {
+	w, text := readWorkflow(t)
+	for _, gone := range []string{"docker.io", "DOCKER_USERNAME", "DOCKER_PASSWORD", "DEPLOY_REGISTRY", "DockerHub", "Docker Hub"} {
+		if strings.Contains(text, gone) {
+			t.Errorf("还写着 %s", gone)
+		}
+	}
+	values := map[string]string{"matrix.service": "web", "github.actor": "a", "secrets.GITHUB_TOKEN": "t"}
+	for k, v := range w.Env {
+		values["env."+k] = v
+	}
+	logins := 0
+	for job, j := range w.Jobs {
+		for _, s := range j.Steps {
+			if !strings.HasPrefix(s.Uses, "docker/login-action@") {
+				continue
+			}
+			logins++
+			if registry, _ := s.With["registry"].(string); expand(t, registry, values) != "ghcr.io" {
+				t.Errorf("%s 登录的是 %q", job, registry)
+			}
+		}
+	}
+	if logins != 3 { // 构建、合并清单、打正式版本的标签
+		t.Errorf("登录 GHCR 的有 %d 处，应为 3 处", logins)
+	}
+	outputs, _ := w.step(t, "build", "Build & push by digest").With["outputs"].(string)
+	if want := "type=image,name=ghcr.io/bukahou/atlhyper-web,push-by-digest=true,name-canonical=true,push=true"; expand(t, outputs, values) != want {
+		t.Errorf("构建推到 %s", expand(t, outputs, values))
+	}
+	if got := expand(t, w.step(t, "release-tag", "Tag release version").Env["REGISTRIES"], values); got != "ghcr.io" {
+		t.Errorf("正式版本的标签打在 %q", got)
+	}
+}

@@ -78,9 +78,13 @@ type SeverityCap struct {
 }
 
 // Severity 主体这一轮的严重度（按只看新证据的风险映射）；主体是工作负载、这一轮真采到它、期望副本大于 0 且可用副本不少于期望时
-// 最高到 ServingCeiling，封住了（风险本来该到的档更高）时第二个返回值写明。别的情况不封顶
+// 最高到 ServingCeiling，封住了（风险本来该到的档更高）时第二个返回值写明。别的情况不封顶。
+// 确定全断的（AllDown）至少「高」：风险要过几分钟才涨到，先说「中」再说「高」是同一件事说两遍
 func (r *SubjectRisk) Severity() (string, *SeverityCap) {
 	bySeverity := SeverityFromRisk(r.BasisRFinal())
+	if r.AllDown && severity.Rank(bySeverity) < severity.Rank(severity.High) {
+		bySeverity = severity.High
+	}
 	s := r.Serving
 	if s == nil || s.Desired <= 0 || s.Available < s.Desired || severity.Rank(bySeverity) <= severity.Rank(ServingCeiling) {
 		return bySeverity, nil

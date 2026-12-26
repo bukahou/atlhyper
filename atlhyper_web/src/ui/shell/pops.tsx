@@ -7,21 +7,20 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
+import { LANGUAGE_NAMES, LANGUAGES } from "@/i18n/language-preference";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useAuthStore } from "@/store/authStore";
 import { useClusterStore } from "@/store/clusterStore";
 import { clusterListQuery } from "@/queries/session";
 import { signalFreshnessQuery } from "@/queries/observe-freshness";
-import { signalRowView } from "./freshness-view";
+import { clusterClockView, signalRowView } from "./freshness-view";
 import { notifyDeliveriesQuery } from "@/queries/notify";
 import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
-import { silentServicesText } from "./fresh-text";
+import { clusterClockText, silentServicesText } from "./fresh-text";
 import { useNow } from "@/ui/hooks/useNow";
-import { customRangeValue, uiRangeStore, uiRangeWindow, useUiRange } from "@/ui/hooks/useUiRange";
-import { usePathname } from "next/navigation";
-import { incidentDetailQuery } from "@/queries/aiops";
+import { customRangeValue, startsBeforeEarliest, uiRangeStore, uiRangeWindow, useUiRangeValue } from "@/ui/hooks/useUiRange";
 import { useUiTheme } from "@/ui/theme";
 import { Dot, Seg, UiLink } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";
@@ -82,21 +81,24 @@ export function FreshPop({ anchor, onClose }: PopProps) {
   const { clusterId } = useCurrentCluster();
   const fresh = useQuery(signalFreshnessQuery(clusterId));
   const agoText = t.ui.time.ago;
+  const clock = clusterClockView(fresh.isError, fresh.data);
+  const noTelemetry = !fresh.isError && !!fresh.data?.signals.some((x) => x.status === "not_installed");
   return (
     <Popover anchor={anchor} onClose={onClose}>
       <h3>{s.freshTitle}</h3>
       {/* 请求失败时还留着上一次的结果：先说清楚，各信号与采集那几行都说未知 */}
       {fresh.isError && <p className="xs warn">{s.freshFailed}</p>}
+      {clock && <p className="xs warn">{clusterClockText(clock, s, t.ui.incidents.duration)}</p>}
       {(fresh.data?.signals ?? []).map((sig) => {
         const row = signalRowView(fresh.isError, sig);
         return (
           <div className="pr" key={sig.signal}>
             <span>
-              <Dot tone={row.warn ? "warn" : "ok"} />
+              <Dot tone={row.warn ? "warn" : row.kind === "not_installed" ? "" : "ok"} />
               {s.signals[sig.signal]}
             </span>
             <em>
-              {row.kind === "unknown" ? s.signalUnknown : row.kind === "clock_ahead" ? s.clockAhead : row.kind === "ago" ? ago(row.at, now, agoText) : s.freshNever}
+              {row.kind === "unknown" ? s.signalUnknown : row.kind === "not_installed" ? s.notInstalled : row.kind === "clock_ahead" ? s.clockAhead : row.kind === "ago" ? ago(row.at, now, agoText) : s.freshNever}
               {row.kind !== "unknown" && row.note && ` · ${row.note === "quiet" ? s.quiet : s.logsSilent}`}
             </em>
             {/* 日志整体还在来、但有服务超过它平时最长的空档没来（后端判）；请求失败时不说 */}
@@ -111,10 +113,10 @@ export function FreshPop({ anchor, onClose }: PopProps) {
       {fresh.data && (
         <div className="pr">
           <span>
-            <Dot tone={fresh.isError ? "warn" : fresh.data.collectorHealthy ? "ok" : "crit"} />
+            <Dot tone={fresh.isError ? "warn" : noTelemetry ? "" : fresh.data.collectorHealthy ? "ok" : "crit"} />
             {s.collector}
           </span>
-          <em>{fresh.isError ? s.collectorUnknown : fresh.data.collectorHealthy ? s.collectorUp : s.collectorDown}</em>
+          <em>{fresh.isError ? s.collectorUnknown : noTelemetry ? s.notInstalled : fresh.data.collectorHealthy ? s.collectorUp : s.collectorDown}</em>
         </div>
       )}
       <p className="xs mut2">{s.freshHint}</p>
@@ -128,17 +130,10 @@ const toLocalInput = (d: Date) => {
 };
 
 
-/** 在事件页时取这个事件（地址 /incidents/{id}；其它页为空串） */
-function useCurrentIncidentId(): string {
-  const pathname = usePathname() ?? "";
-  const m = /^\/incidents\/([^/]+)\/?$/.exec(pathname);
-  return m ? decodeURIComponent(m[1]) : "";
-}
-
 export function RangePop({ anchor, onClose }: PopProps) {
   const { t } = useI18n();
   const s = t.ui.pops;
-  const [range] = useUiRange();
+  const [range] = useUiRangeValue();
   // 打开时先填顶栏现在的时间窗
   const [to, setTo] = useState(() => toLocalInput(new Date(uiRangeWindow(range, Date.now())[1])));
   const [from, setFrom] = useState(() => toLocalInput(new Date(uiRangeWindow(range, Date.now())[0])));
@@ -148,20 +143,13 @@ export function RangePop({ anchor, onClose }: PopProps) {
     setFrom(toLocalInput(new Date(a - days * 86400_000)));
     setTo(toLocalInput(new Date(b - days * 86400_000)));
   };
-  // 「事发前后 30 分钟」：只在事件页出现，取这个事件的开始时间（详情页已取过，走缓存）
-  const incidentId = useCurrentIncidentId();
-  const incident = useQuery(incidentDetailQuery(incidentId));
-  const startedAt = incident.data?.startedAt;
-  const around = (iso: string) => {
-    const at = Date.parse(iso);
-    setFrom(toLocalInput(new Date(at - 1800_000)));
-    setTo(toLocalInput(new Date(at + 1800_000)));
-  };
   const valid = from !== "" && to !== "" && new Date(from) < new Date(to);
-  // 开始早于数据还留着的最早时间（后端给）：说清楚前面一截会是空的
+  // 开始早于最早的数据（后端给）：说清楚前面一截会是空的
   const { clusterId } = useCurrentCluster();
-  const earliestAt = useQuery(signalFreshnessQuery(clusterId)).data?.earliestAt;
-  const beforeRetention = valid && earliestAt != null && new Date(from).getTime() < Date.parse(earliestAt);
+  const now = useNow(60_000);
+  const freshness = useQuery(signalFreshnessQuery(clusterId)).data;
+  const earliestAt = freshness?.earliestAt;
+  const beforeEarliest = valid && startsBeforeEarliest({ kind: "custom", from: new Date(from).toISOString(), to: new Date(to).toISOString() }, earliestAt, now.getTime());
   return (
     <Popover anchor={anchor} onClose={onClose}>
       <h3>{s.rangeTitle}</h3>
@@ -170,11 +158,10 @@ export function RangePop({ anchor, onClose }: PopProps) {
         <Field label={s.rangeTo}><input className="input" type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
       </div>
       <div className="chips">
-        {startedAt && <button type="button" className="chip" onClick={() => around(startedAt)}>{s.rangeAroundIncident}</button>}
         <button type="button" className="chip" onClick={() => shift(1)}>{s.rangeYesterday}</button>
         <button type="button" className="chip" onClick={() => shift(7)}>{s.rangeLastWeek}</button>
       </div>
-      {beforeRetention && earliestAt && <p className="xs mut2">{fill(s.rangeBeforeRetention, { time: shortDateTime(earliestAt, new Date()) })}</p>}
+      {beforeEarliest && earliestAt && <p className="xs mut2">{fill(s.rangeBeforeEarliest[freshness.earliestReason] ?? "", { time: shortDateTime(earliestAt, now) })}</p>}
       <button
         type="button"
         className="btn sm primary"
@@ -235,7 +222,7 @@ export function UserPop({ anchor, onClose }: PopProps) {
       <h3>{user ? `${user.displayName || user.username} · ${t.ui.levels.names[(user.role as 0 | 1 | 2 | 3) ?? 0]}` : `${t.ui.levels.guest} · ${t.ui.shell.notLoggedIn}`}</h3>
       <div className="pr">
         <span>{s.language}</span>
-        <Seg label={s.language} value={language} onChange={setLanguage} options={[{ value: "zh", label: "中文" }, { value: "ja", label: "日本語" }]} />
+        <Seg label={s.language} value={language} onChange={setLanguage} options={LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] }))} />
       </div>
       <div className="pr">
         <span>{s.theme}</span>

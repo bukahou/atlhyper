@@ -38,12 +38,12 @@ export function RuleModal({ editing, onClose }: { editing: NotifyRule | null; on
           toast(editing ? n.rules.updatedToast : n.rules.createdToast);
           onClose();
         },
-        onError: (e) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors)}`),
+        onError: (e) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors, t.ui.join.paren)}`),
       },
     );
   };
   const problemText = problems.map((p) =>
-    p === "nameRequired" ? n.rules.problems.nameRequired : `${n.rules[p]}：${fill(n.rangeError, NOTIFY_POLICY_RANGES[p])}`,
+    p === "nameRequired" ? n.rules.problems.nameRequired : `${n.rules[p]}${t.ui.join.colon}${fill(n.rangeError, NOTIFY_POLICY_RANGES[p])}`,
   );
   return (
     <Modal wide title={editing ? n.rules.editTitle : n.rules.createTitle} onClose={onClose} footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={t.ui.common.save} pending={save.isPending} />}>
@@ -81,7 +81,7 @@ export function RuleModal({ editing, onClose }: { editing: NotifyRule | null; on
         <span>{n.rules.timing}</span>
         <div className="pform">
           {RULE_TIMING_FIELDS.map((f) => (
-            <Field key={f} label={`${n.rules[f]}（${n.seconds}）`}>
+            <Field key={f} label={n.rules[f] + fill(t.ui.join.paren, { text: n.seconds })}>
               <input className="input" inputMode="numeric" value={draft[f]} placeholder={n.rules.timingUseGlobal} onChange={(e) => setDraft({ ...draft, [f]: e.target.value })} />
             </Field>
           ))}
@@ -91,7 +91,7 @@ export function RuleModal({ editing, onClose }: { editing: NotifyRule | null; on
       <Field label={n.rules.enabled}>
         <Seg label={n.rules.enabled} value={draft.enabled ? "on" : "off"} onChange={(v) => setDraft({ ...draft, enabled: v === "on" })} options={[{ value: "on", label: t.ui.common.enabled }, { value: "off", label: t.ui.common.disabled }]} />
       </Field>
-      {touched && problemText.length > 0 && <Note tone="crit">{problemText.join("；")}</Note>}
+      {touched && problemText.length > 0 && <Note tone="crit">{problemText.join(t.ui.join.clause)}</Note>}
       <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );

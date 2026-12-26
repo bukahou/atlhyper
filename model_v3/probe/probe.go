@@ -12,13 +12,18 @@ import (
 const (
 	Expect2xx    = "2xx"
 	Expect2xx3xx = "2xx_3xx"
+	// ExpectAnswered 只用来查询，不能配置：4xx 也不算没打开（没人配过检查地址、从来没打开成功过的入口，见 Master 的 probes）
+	ExpectAnswered = "2xx_3xx_4xx"
 )
 
 // SucceededClasses 按期望算打得开的状态码类别（http.status_class 的取值）；没给期望按默认。
 // 主控按格算失败次数与 Agent 查「最近一次没打开」用这同一份
 func SucceededClasses(expect string) []string {
-	if expect == Expect2xx {
+	switch expect {
+	case Expect2xx:
 		return []string{"2xx"}
+	case ExpectAnswered:
+		return []string{"2xx", "3xx", "4xx"}
 	}
 	return []string{"2xx", "3xx"}
 }
@@ -135,9 +140,19 @@ type TargetsResponse struct {
 const (
 	ErrorDNS     = "dns"
 	ErrorConnect = "connect"
-	ErrorTLS     = "tls"
-	ErrorTimeout = "timeout"
-	ErrorOther   = "other"
+	ErrorTLS     = "tls" // 加密握手没成，不是（或分不出是）下面三种证书问题；改版前的 Agent 三种都记成它
+	// 握手只因为证书校验不过而没成：证书不受信任（自签、私有 CA）、过期（或还没生效）、与域名对不上。用浏览器打开会先看到警告
+	ErrorCertUntrusted = "cert_untrusted"
+	ErrorCertExpired   = "cert_expired"
+	ErrorCertName      = "cert_name"
+	ErrorTimeout       = "timeout"
+	ErrorOther         = "other"
+)
+
+// 用哪种方式打开的
+const (
+	SchemeHTTPS = "https"
+	SchemeHTTP  = "http" // 只开了 80 端口、没有 TLS 的入口
 )
 
 // Phases 一次探测四段各用了多久（毫秒）；没走到的段为 0
@@ -154,6 +169,8 @@ type Attempt struct {
 	Path       string `json:"path"`
 	StatusCode int    `json:"statusCode"` // 没收到回应为 0
 	ErrorType  string `json:"errorType"`  // 收到回应为空串
+	// Scheme 用哪种方式打开的；空 = https（改版前的 Agent 只打 https、不带这一项）
+	Scheme string `json:"scheme,omitempty"`
 	// HeadersKnown 这次记下了回应头（收到回应、且是改版后的 Agent 探测的）；为 false 时下面两项不知道，不是「回应里没有」。
 	// 改版前的 Agent 不带这三项（读出来为零值）；改版前的主控忽略它们
 	HeadersKnown bool   `json:"headersKnown,omitempty"`
@@ -186,6 +203,12 @@ type Bucket struct {
 	Errors  int64   `json:"errors"` // 没收到回应
 	Phases  Phases  `json:"phases"`
 	TotalMs float64 `json:"totalMs"` // 平均总耗时
+}
+
+// FirstOpened query_probes/first_opened：一个入口在查的那段时间里第一次打开成功（2xx 或 3xx）的时刻；没有打开成功过的入口不列
+type FirstOpened struct {
+	Host string `json:"host"`
+	At   string `json:"at"` // RFC 3339
 }
 
 // HostBuckets 一个入口按时间分格

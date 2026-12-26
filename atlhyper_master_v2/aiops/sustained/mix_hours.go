@@ -1,0 +1,74 @@
+package sustained
+
+import (
+	"context"
+	"maps"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/apm"
+)
+
+const (
+	// operationHoursPerRound 一份快照最多从库里读几个小时的接口统计：在处理快照的路上，接口多的集群一个小时要读十几毫秒，
+	// 平时那二十来个小时分几份快照读完
+	operationHoursPerRound = 6
+	// operationHoursKept 读过的留多久没人用就丢：平时没有过线的服务，一份都不留
+	operationHoursKept = 20 * time.Minute
+)
+
+// operationHour 一个整点小时：服务键 → 各接口
+type operationHour struct {
+	services map[string][]apm.HourOperation
+	used     time.Time
+}
+
+// operationHours 读过的各接口按小时的统计
+type operationHours struct {
+	reader aiops.OperationHourReader // nil = 没有这份统计
+	hours  map[int64]*operationHour
+	left   int // 这一份快照还能读几个小时
+}
+
+func newOperationHours(reader aiops.ServiceHourReader) operationHours {
+	r, _ := reader.(aiops.OperationHourReader)
+	return operationHours{reader: r, hours: map[int64]*operationHour{}}
+}
+
+// operationsAt 一个整点小时里这个服务的各接口。known 为假 = 这个小时没有存着；waiting = 这一份快照的读数用完了，下一份再问
+func (s *hourStore) operationsAt(hour time.Time, key string, now time.Time) (rows []apm.HourOperation, known, waiting bool) {
+	o := &s.operations
+	if o.reader == nil {
+		return nil, false, false
+	}
+	one := o.hours[hour.Unix()]
+	if one == nil {
+		if o.left == 0 {
+			return nil, false, true
+		}
+		o.left--
+		one = &operationHour{}
+		o.hours[hour.Unix()] = one
+		ctx, cancel := context.WithTimeout(context.Background(), readTimeout)
+		defer cancel()
+		stored, ok, err := o.reader.OperationsHour(ctx, s.clusterID, hour)
+		if err != nil {
+			log.Warn("读各接口按小时的统计失败，过一会儿再读", "cluster", s.clusterID, "hour", hour, "err", err)
+		}
+		if ok && err == nil {
+			one.services = map[string][]apm.HourOperation{}
+			for _, row := range stored {
+				service := aiops.ServiceKey(row.Namespace, row.Service, row.Environment)
+				one.services[service] = append(one.services[service], row)
+			}
+		}
+	}
+	one.used = now
+	return one.services[key], one.services != nil, false
+}
+
+// nextRound 新的一份快照：又能读几个小时，一阵没人用的丢掉
+func (o *operationHours) nextRound(now time.Time) {
+	o.left = operationHoursPerRound
+	maps.DeleteFunc(o.hours, func(_ int64, h *operationHour) bool { return now.Sub(h.used) > operationHoursKept })
+}

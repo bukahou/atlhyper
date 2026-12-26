@@ -12,8 +12,11 @@ import { nodeMetricsHistoryQuery } from "@/queries/observe-metrics";
 import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
 import type { TimePoint } from "@/ui/charts/timechart";
 import { fill } from "@/ui/format/template";
-import { useUiRange, type UiRange } from "@/ui/hooks/useUiRange";
+import { useUiRange, useUiRangeSpan, type UiRange } from "@/ui/hooks/useUiRange";
+import { NodeNics } from "@/ui/infra/NodeNics";
+import type { NodeNic } from "@/ui/infra/nic-text";
 import { tempLines } from "@/ui/infra/temp-lines";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 const PRESET_HOURS = { "15m": 1, "1h": 1, "24h": 24, "7d": 168 } as const;
 
@@ -36,10 +39,11 @@ function bitsRate(bytesPerSec: number): string {
 }
 const celsius = (v: number) => `${Math.round(v)} °C`;
 
-export function NodeCharts({ clusterId, name, system, baselines }: { clusterId: string; name: string; system?: NodeSystemInfo; baselines?: NodeChartBaseline[] }) {
+export function NodeCharts({ clusterId, name, system, baselines, nic }: { clusterId: string; name: string; system?: NodeSystemInfo; baselines?: NodeChartBaseline[]; nic?: NodeNic }) {
   const { t } = useI18n();
   const s = t.ui.infra.node.charts;
   const [range] = useUiRange();
+  const span = useUiRangeSpan();
   const history = useQuery(nodeMetricsHistoryQuery(clusterId, name, rangeHours(range)));
   const data = history.data?.series;
   const series = (key: string): TimePoint[] => (data?.[key] ?? []).map((p) => ({ t: Date.parse(p.timestamp), v: p.value }));
@@ -48,7 +52,7 @@ export function NodeCharts({ clusterId, name, system, baselines }: { clusterId: 
     return pts.length > 0 ? pts[pts.length - 1].value : undefined;
   };
   // 还在取、没取到、真的没有数据是三回事
-  const empty = history.isError ? t.ui.states.loadFailed : history.isPending ? t.ui.states.loading : s.empty;
+  const empty = history.isError ? <LoadFailed query={history} line /> : history.isPending ? t.ui.states.loading : s.empty;
   // 引擎的基线还在学的图：说明后面接上学了几个点（点数与门槛由后端给）
   const learning = (key: string) => {
     const b = baselines?.find((x) => x.chart === key);
@@ -59,7 +63,7 @@ export function NodeCharts({ clusterId, name, system, baselines }: { clusterId: 
     const note = learning(key);
     return (
       <ChartCard key={key} className={className} signal="metrics" title={title} sub={sub && note ? `${sub} · ${note}` : sub || note} value={v === undefined ? undefined : format(v)} unit={unit}>
-        <TimeChart points={series(key)} yMax={yMax} format={format} label={title} empty={empty} />
+        <TimeChart span={span} points={series(key)} yMax={yMax} format={format} label={title} empty={empty} />
       </ChartCard>
     );
   };
@@ -79,7 +83,7 @@ export function NodeCharts({ clusterId, name, system, baselines }: { clusterId: 
     );
   const tempCard = (
     <ChartCard key="temp" signal="metrics" title={s.temp} sub={temp.peak ? `${s.tempSub} · ${s.tempAvgPeak}` : s.tempSub} value={last("temp") === undefined ? undefined : celsius(last("temp") ?? 0)}>
-      <TimeChart points={temp.avg} format={celsius} label={temp.peak ? s.tempAvg : s.temp} empty={empty} extra={temp.peak ? [{ label: s.tempPeak, points: temp.peak }] : []} />
+      <TimeChart span={span} points={temp.avg} format={celsius} label={temp.peak ? s.tempAvg : s.temp} empty={empty} extra={temp.peak ? [{ label: s.tempPeak, points: temp.peak }] : []} />
       {temp.peak && (
         <div className="legend">
           <span><i className="s1" />{s.tempAvg}</span>
@@ -88,13 +92,21 @@ export function NodeCharts({ clusterId, name, system, baselines }: { clusterId: 
       )}
     </ChartCard>
   );
+  // 网络：下面写各网卡最近断过没有，曲线上标出断开的时刻
+  const drops = history.data?.nicDrops ?? [];
+  const networkCard = (
+    <ChartCard key="network" signal="metrics" title={s.network} sub={drops.length > 0 ? `${s.networkSub} · ${s.networkMarks}` : s.networkSub} value={last("network") === undefined ? undefined : bitsRate(last("network") ?? 0)}>
+      <TimeChart span={span} points={series("network")} format={bitsRate} label={s.network} empty={empty} marks={drops.map((d) => ({ t: Date.parse(d.at), label: fill(t.ui.infra.nic.mark, { nic: d.nic, n: d.times }) }))} />
+      {nic && <NodeNics nic={nic} />}
+    </ChartCard>
+  );
   return (
     <>
       {card("cpu", s.cpu, cores > 0 ? fill(s.cpuSub, { cores }) : "", pct, "", 100)}
       {card("memory", s.memory, system && system.memoryBytes > 0 ? fill(s.memorySub, { memory: formatBytes(system.memoryBytes, 0) }) : "", pct, "", 100)}
       {card("memPressure", s.pressure, s.pressureSub, pct, "", 100)}
       {diskIOCard}
-      {card("network", s.network, s.networkSub, bitsRate, "")}
+      {networkCard}
       {tempCard}
       {card("disk", s.disk, s.diskSub, pct, "", 100, "c12")}
     </>

@@ -25,6 +25,10 @@ type NotifyNoticeRepository interface {
 	Create(ctx context.Context, notice *NotifyNotice) error
 	// Get 不存在时返回 (nil, nil)
 	Get(ctx context.Context, id string) (*NotifyNotice, error)
+	// ListUndelivered 这一种里还没有送达记录的（还在分组里等着发的），按创建时间
+	ListUndelivered(ctx context.Context, kind string) ([]*NotifyNotice, error)
+	// Delete 删一条；没有时什么也不做
+	Delete(ctx context.Context, id string) error
 	// DeleteBefore 删除创建时间早于 before 的，返回删除的行数
 	DeleteBefore(ctx context.Context, before time.Time) (int64, error)
 }
@@ -33,6 +37,9 @@ type NotifyNoticeRepository interface {
 type NotifyNoticeDialect interface {
 	Insert(notice *NotifyNotice) (query string, args []any)
 	SelectByID(id string) (query string, args []any)
+	SelectUndelivered(kind string) (query string, args []any)
+	DeleteByID(id string) (query string, args []any)
 	DeleteBefore(before time.Time) (query string, args []any)
 	ScanRow(row *sql.Row) (*NotifyNotice, error)
+	ScanRows(rows *sql.Rows) (*NotifyNotice, error)
 }

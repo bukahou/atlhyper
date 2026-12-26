@@ -11,6 +11,7 @@ import type { AlertCondition, ConditionList } from "@/api/conditions";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { conditionsQuery, saveConditionMutation } from "@/queries/conditions";
+import { demoDataIn } from "@/mock/demo-names";
 import { MOCK_CONDITIONS } from "@/mock/notify";
 import { fill } from "@/ui/format/template";
 import { spanText } from "@/ui/format/time";
@@ -29,15 +30,16 @@ import { DetectorsCard } from "./DetectorsCard";
 import type { Mode } from "./mode";
 
 export function ConditionsTab({ mode, onEdit, onDelete }: { mode: Mode; onEdit: (c: AlertCondition) => void; onDelete: (c: AlertCondition) => void }) {
+  const { language } = useI18n();
   const real = mode === "real";
   const { clusterId } = useCurrentCluster();
   const list = useQuery(conditionsQuery(clusterId, real));
   return (
     <>
       {real ? (
-        <QueryBlock query={list}>{(l) => <ConditionsView list={l} real onEdit={onEdit} onDelete={onDelete} />}</QueryBlock>
+        <QueryBlock query={list} requireCluster>{(l) => <ConditionsView list={l} real onEdit={onEdit} onDelete={onDelete} />}</QueryBlock>
       ) : (
-        <ConditionsView list={MOCK_CONDITIONS} real={false} onEdit={onEdit} onDelete={onDelete} />
+        <ConditionsView list={demoDataIn(language, MOCK_CONDITIONS)} real={false} onEdit={onEdit} onDelete={onDelete} />
       )}
       <DetectorsCard mode={mode} />
     </>
@@ -61,12 +63,12 @@ function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList;
     const cur = cond.current;
     if (!cur) return <span className={cond.targetError?.regrouped ? "t-warn" : "mut2"}>{cond.targetError?.regrouped ? c.regrouped : c.noData}</span>;
     const text = valueText(cur.value, cur.unit, c);
-    const of = cur.matched > 1 ? ` · ${fill(cond.op === "lt" ? c.lowestOf : c.worstOf, { n: cur.matched })}` : "";
+    const of = cur.matched > 1 ? fill(cond.op === "lt" ? c.lowestOf : c.worstOf, { n: cur.matched }) : "";
     return (
-      <MeterValue value={Math.min(cur.ratio, 1) * 100} tone={cur.breached ? "crit" : ""}>
-        {text}
-        {of && <span className="mut2">{of}</span>}
-      </MeterValue>
+      <span className="stack">
+        <MeterValue value={Math.min(cur.ratio, 1) * 100} tone={cur.breached ? "crit" : ""}>{text}</MeterValue>
+        {of && <span className="xs mut2 r">{of}</span>}
+      </span>
     );
   };
 
@@ -76,6 +78,7 @@ function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList;
         <Icon name="spark" className="ic" />
         <p>
           <b>{c.intro}</b>
+          {t.ui.join.sentence}
           {c.introBody}
         </p>
       </div>
@@ -85,14 +88,15 @@ function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList;
         ) : (
           <Table
             label={c.title}
+            dense
             columns={[
-              { key: "name", header: c.colName, width: "minmax(130px,1.1fr)" },
-              { key: "target", header: c.colTarget, width: "minmax(130px,1fr)" },
-              { key: "what", header: c.colWhat, width: "minmax(190px,1.6fr)", wrap: true },
-              { key: "sev", header: c.colSeverity, width: "70px" },
-              { key: "now", header: c.colNow, width: "minmax(150px,1.2fr)" },
-              { key: "on", header: c.colEnabled, width: "56px" },
-              { key: "ops", header: "", width: "minmax(120px,auto)", align: "right" },
+              // 看谁写在名字下面：分成两列时最右边的按钮要横着滚才看得到
+              { key: "name", header: `${c.colName} · ${c.colTarget}`, width: "minmax(150px,1.3fr)", wrap: true },
+              { key: "what", header: c.colWhat, width: "minmax(150px,1.4fr)", wrap: true },
+              { key: "sev", header: c.colSeverity, width: "64px" },
+              { key: "now", header: c.colNow, width: "minmax(130px,1.1fr)" },
+              { key: "on", header: c.colEnabled, width: "50px" },
+              { key: "ops", header: "", width: "minmax(150px,auto)", align: "right" },
             ]}
             rows={list.conditions.map((cond) => ({
               key: cond.id,
@@ -100,16 +104,16 @@ function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList;
                 name: (
                   <span className="stack">
                     <b>{cond.name}</b>
+                    <span className="sm mut2">{cond.target.kind === "error_group" ? <ConditionErrorTarget cond={cond} /> : targetText(cond.target, c)}</span>
                     {cond.incidentId && <Link className="sm" href={paths.incident(cond.incidentId)}>{c.openIncident}</Link>}
                   </span>
                 ),
-                target: cond.target.kind === "error_group" ? <ConditionErrorTarget cond={cond} /> : targetText(cond.target, c),
                 what: whatText(cond, c, duration),
                 sev: <Tag tone={SEVERITY_TONE[cond.severity] ?? ""}>{sev[cond.severity] ?? cond.severity}</Tag>,
                 now: now(cond),
                 on: <Switch on={cond.enabled} label={`${cond.name} · ${c.colEnabled}`} disabled={!real || save.isPending} onChange={real ? (next) => toggle(cond, next) : undefined} />,
                 ops: real ? (
-                  <span className="row end">
+                  <span className="row" style={{ justifyContent: "flex-end" }}>
                     <Btn small onClick={() => onEdit(cond)}>{c.edit}</Btn>
                     <Btn small onClick={() => onDelete(cond)}>{t.ui.common.delete}</Btn>
                   </span>

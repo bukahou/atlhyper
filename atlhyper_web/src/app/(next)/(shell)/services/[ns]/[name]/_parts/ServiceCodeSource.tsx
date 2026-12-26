@@ -5,7 +5,6 @@
  * 规则都在后端（codelocate）；要 code.read，没有时锁着。
  */
 import { useQuery } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import type { ServiceCodeSourceDetail } from "@/api/code";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
@@ -19,6 +18,8 @@ import { Card, CardBody, Empty, Kv } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { Locked } from "@/ui/states/Locked";
 import { paths } from "@/ui/paths";
+import { LoadFailed } from "@/ui/states/LoadFailed";
+import { isNotFound } from "@/lib/view-error";
 
 export function ServiceCodeSource({ namespace, name, env }: { namespace: string; name: string; env?: string }) {
   const { t } = useI18n();
@@ -28,7 +29,7 @@ export function ServiceCodeSource({ namespace, name, env }: { namespace: string;
   const q = useQuery(codeSourceQuery(clusterId, namespace, name, env ?? "", can));
   let body;
   if (!can) body = <Locked need="code.read" />;
-  else if (q.isError) body = <Empty>{isAxiosError(q.error) && q.error.response?.status === 404 ? c.card.notFound : c.card.failed}</Empty>;
+  else if (q.isError) body = isNotFound(q.error) ? <Empty>{c.card.notFound}</Empty> : <LoadFailed query={q} />;
   else if (!q.data) body = <Empty>{c.card.loading}</Empty>;
   else body = <SourceBody d={q.data} />;
   return (
@@ -77,7 +78,7 @@ function SourceBody({ d }: { d: ServiceCodeSourceDetail }) {
             key: `${p.k8sNamespace}/${p.pod}`,
             cells: {
               pod: <span className="mono">{p.k8sNamespace}/{p.pod}</span>,
-              container: <span title={c.containerBasis[p.containerBasis]}>{p.container || p.containers.join("、")}<span className="xs mut2"> · {c.containerBasis[p.containerBasis]}</span></span>,
+              container: <span title={c.containerBasis[p.containerBasis]}>{p.container || p.containers.join(t.ui.join.list)}<span className="xs mut2"> · {c.containerBasis[p.containerBasis]}</span></span>,
               revision: <span className="mono">{p.revision ? p.revision.slice(0, 7) : "—"}{p.revisionBasis && <span className="xs mut2"> · {c.basis[p.revisionBasis]}</span>}</span>,
               meta: <span className="xs">{c.imageMeta[p.imageMeta]}</span>,
             },
@@ -85,7 +86,7 @@ function SourceBody({ d }: { d: ServiceCodeSourceDetail }) {
         />
       )}
       <p className="xs mut2">{c.card.evidence}</p>
-      <Kv rows={d.evidence.map((e) => [c.evidenceKind[e.kind], <span key={e.kind}>{c.evidenceStatus[e.status]}{[...e.repos, ...e.revisions].length > 0 && <span className="mono xs"> · {[...e.repos, ...e.revisions].join("、")}</span>}</span>])} />
+      <Kv rows={d.evidence.map((e) => [c.evidenceKind[e.kind], <span key={e.kind}>{c.evidenceStatus[e.status]}{[...e.repos, ...e.revisions].length > 0 && <span className="mono xs"> · {[...e.repos, ...e.revisions].join(t.ui.join.list)}</span>}</span>])} />
       {d.history.length > 0 && (
         <>
           <p className="xs mut2">{c.card.history}</p>

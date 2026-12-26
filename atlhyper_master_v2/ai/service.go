@@ -5,8 +5,10 @@ package ai
 
 import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -16,7 +18,7 @@ import (
 	"AtlHyper/model_v3/apm"
 )
 
-// ServiceConfig AI 服务配置（仅用于 Tool 超时等非敏感配置）
+// ServiceConfig AI 服务的部署级配置（不随提供商存库的）
 type ServiceConfig struct {
 	BedrockRegion string // Bedrock 区域（Master 配置 MASTER_AI_BEDROCK_REGION；所有 bedrock provider 共用）
 }
@@ -148,40 +150,30 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 	defer llmClient.Close()
 
 	ctx, agent := startAgentSpan(ctx, apm.GenAIAgentBackground, roleCfg.Config, 0, "")
-	stream, err := llmClient.ChatStream(ctx, &llm.Request{
+	meter := &modelMeter{client: llmClient}
+	// 流出错或没按约定收尾 → 报错，不把半截文本当结果
+	res, err := meter.ask(ctx, &llm.Request{
 		SystemPrompt: req.SystemPrompt,
 		Thinking:     thinkingFor(role),
 		// 后台摘要的用户消息里有事件证据的原文：交给模型之前过兜底
-		Messages: []llm.Message{{Role: "user", Content: toolbase.ScrubPrompt(ctx, toolbase.ChannelBackground, "prompt", req.UserPrompt)}},
-	})
-	if err != nil {
-		agent.end(err)
-		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
-		return nil, fmt.Errorf("LLM 调用失败: %w", err)
-	}
-
-	// 收集完整响应（流出错或没按约定收尾 → 报错，不把半截文本当结果）
-	res, err := llm.ReadStream(ctx, stream, nil)
-	var usage llm.Usage
-	if res.Usage != nil {
-		usage = *res.Usage
-	}
-	// 调过模型就记账（失败也记）；用不随请求取消的 ctx
-	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, usage)
+		Messages: []llm.Message{{Role: "user", Content: toolbase.ScrubMaterial(ctx, toolbase.ChannelBackground, req.UserPrompt)}},
+	}, nil)
+	s.charge(ctx, role, roleCfg.ProviderID, meter.asked, meter.usage) // 失败与被打断的也记
 	agent.end(err)
 	if err != nil {
-		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
-		return nil, fmt.Errorf("LLM 流错误: %w", err)
+		if !errors.Is(ctx.Err(), context.Canceled) { // 被取消（如停机）不是提供商的问题；只问一次，超时算它没答上来
+			s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
+		}
+		return nil, err
 	}
-	text := res.Text
 
 	// 成功调用，清除之前的错误状态
 	s.clearProviderError(ctx, roleCfg.ProviderID)
 
 	return &CompleteResult{
-		Response:     text,
-		InputTokens:  usage.InputTokens,
-		OutputTokens: usage.OutputTokens,
+		Response:     res.Text,
+		InputTokens:  meter.usage.InputTokens,
+		OutputTokens: meter.usage.OutputTokens,
 		ProviderID:   roleCfg.ProviderID,
 		ProviderName: roleCfg.ProviderName,
 		Model:        roleCfg.Config.Model,
@@ -245,6 +237,10 @@ func (s *aiServiceImpl) toMessage(m *database.AIMessage, allow PermissionCheck, 
 		NotSaved:       m.HistoryIncomplete,
 		CreatedAt:      m.CreatedAt,
 	}
+	if m.Role == "user" {
+		_, counts := scrub.Text(decoded.Content)
+		msg.Redacted = scrub.Total(counts)
+	}
 	if decoded.ToolResult != nil {
 		msg.ToolResult, msg.Figure = s.viewedToolResult(m, decoded.ToolResult, allow, now)
 	}
@@ -258,10 +254,10 @@ func (s *aiServiceImpl) recordProviderError(ctx context.Context, providerID int6
 }
 
 // markProviderError 把 Provider 标成出错（前端 AI 设置页可见），调用处已记过日志时用它。
-// 只记错误码对应的通用说明，⛔ 不暴露内部 URL / IP / 响应体。
+// 只记错误码（页面按码写成各自的语言），⛔ 不暴露内部 URL / IP / 响应体。
 // 用不随请求取消的 ctx：请求被取消、超时之后状态照样要写进库
 func (s *aiServiceImpl) markProviderError(ctx context.Context, providerID int64, code string) {
-	if err := s.providerRepo.UpdateStatus(context.WithoutCancel(ctx), providerID, database.AIProviderStatusError, errorSummary(code)); err != nil {
+	if err := s.providerRepo.UpdateStatus(context.WithoutCancel(ctx), providerID, database.AIProviderStatusError, code); err != nil {
 		log.Warn("更新 Provider 错误状态失败", "provider", providerID, "err", err)
 	}
 }

@@ -13,6 +13,7 @@ import (
 //   - 持续中的告警：通知过的不重复发「触发」，重复提醒从上次通知的时刻接着算；
 //     从没进入过发送的（重启前还在分组里等待）重新走一次路由
 //   - 还没有定论的批次（待发 / 等重试）：接着发，已尝试的次数接着算
+//   - 停了很久的，说「正在发生」的先等引擎看过（见 long_gap.go）
 func (p *AlertPipeline) restoreFromStore() {
 	now := p.now()
 	ctx, cancel := p.storeContext()
@@ -24,10 +25,12 @@ func (p *AlertPipeline) restoreFromStore() {
 	}
 	for _, row := range rows {
 		state := stateFromRow(row)
-		if state.lastNotifiedAt.IsZero() {
-			state.lastAttemptAt, state.wantKind = now, state.alert.Kind
-		} else {
+		state.settlesAt = now.Add(settleAfterStart)
+		switch {
+		case !state.lastNotifiedAt.IsZero():
 			state.lastAttemptAt = state.lastNotifiedAt
+		case !overdue(state.alert.UpdatedAt, now):
+			state.lastAttemptAt, state.wantKind = now, state.alert.Kind
 		}
 		p.alerts[row.Fingerprint] = state
 	}
@@ -66,6 +69,8 @@ func (p *AlertPipeline) restoreFromStore() {
 		batch.items = append(batch.items, item)
 	}
 
+	p.restorePlansWaiting()
+	p.deferOverdueBatches(now)
 	if len(p.alerts) > 0 || len(p.batches) > 0 {
 		log.Info("已从库里恢复通知状态", "firingAlerts", len(p.alerts), "unfinishedBatches", len(p.batches))
 	}

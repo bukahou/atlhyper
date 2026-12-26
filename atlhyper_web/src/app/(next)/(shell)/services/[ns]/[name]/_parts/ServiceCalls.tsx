@@ -10,9 +10,13 @@ import type { ServiceCall, ServiceCallsUnresolved } from "@/api/observe-services
 import { useI18n } from "@/i18n/context";
 import { rpsText } from "@/ui/format/number";
 import { Dot, Meter, UiLink } from "@/ui/primitives/basic";
+import { useFirstRows } from "@/ui/primitives/MoreRows";
 import { Card } from "@/ui/primitives/layout";
 import { paths } from "@/ui/paths";
 import { callFacts, unresolvedText } from "./call-facts";
+
+/** 两个方向各先列几个 */
+const CALLS_SHOWN = 5;
 
 function CallName({ c }: { c: ServiceCall }) {
   const body = (
@@ -49,6 +53,8 @@ export function ServiceCalls({ callers, callees, unresolved, truncated, entryHos
   const s = t.ui.services;
   const k = s.detail.calls;
   const maxRps = Math.max(1, ...callers.map((c) => c.rps));
+  const upstream = useFirstRows(callers, CALLS_SHOWN);
+  const downstream = useFirstRows(callees, CALLS_SHOWN);
   const unresolvedLine = unresolvedText(unresolved, k);
   return (
     <Card title={k.title} aside={<UiLink href={paths.serviceMap()}>{k.mapLink} →</UiLink>} className="c5">
@@ -66,7 +72,7 @@ export function ServiceCalls({ callers, callees, unresolved, truncated, entryHos
             ))}
           </p>
         )}
-        {callers.map((c) => (
+        {upstream.shown.map((c) => (
           <div key={`${c.namespace}/${c.name}`}>
             <div className="dep">
               <CallName c={c} />
@@ -76,9 +82,10 @@ export function ServiceCalls({ callers, callees, unresolved, truncated, entryHos
             <CallFactsLine c={c} />
           </div>
         ))}
+        {upstream.more}
         <h3>{k.callees}</h3>
         {callees.length === 0 && !unresolvedLine && <p className="sm mut2">{k.none}</p>}
-        {callees.map((c) => (
+        {downstream.shown.map((c) => (
           <div key={`${c.namespace}/${c.name}`}>
             <div className="dep">
               <CallName c={c} />
@@ -88,6 +95,7 @@ export function ServiceCalls({ callers, callees, unresolved, truncated, entryHos
             <CallFactsLine c={c} />
           </div>
         ))}
+        {downstream.more}
         {unresolvedLine && <p className="xs mut2">{unresolvedLine}</p>}
         {callees.length > 1 && <p className="xs mut2">{k.calleesNote}</p>}
         {truncated && <p className="xs mut2">{k.truncated}</p>}

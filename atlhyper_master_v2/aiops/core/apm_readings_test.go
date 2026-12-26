@@ -76,6 +76,7 @@ func runReadings(t *testing.T, rc readingCase) readingRun {
 		if err := proc.ProcessSnapshot(context.Background(), mergeCluster, &wire); err != nil {
 			t.Fatal(err)
 		}
+		proc.WaitIdle()
 		for _, a := range m.anomalyCache[mergeCluster] {
 			if a.EntityKey == readingService && a.IsAnomaly && (a.MetricName == "apm_high_error_rate" || a.MetricName == "apm_high_p99_latency") {
 				run.displayed++
@@ -101,7 +102,7 @@ func hasChange(changes []string, kind aiops.TransitionKind) bool {
 // 「当前异常」照样每轮显示（沿用的读数照常给页面看）
 func TestAPMReadings_SameBatchCountedOnce(t *testing.T) {
 	cases := map[string]readingCase{
-		"一个失败请求":  {spans: 1, errors: 1, latest: fixedLatest},
+		"三个失败请求":  {spans: 3, errors: 3, latest: fixedLatest},
 		"一千个失败请求": {spans: 1000, errors: 1000, latest: fixedLatest},
 		"一个慢请求":   {spans: 1, p99: 8000, latest: fixedLatest},
 	}

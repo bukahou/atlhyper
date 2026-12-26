@@ -57,6 +57,7 @@ function CodeSettings() {
     <>
       <AiLine>
         <b>{c.lead}</b>
+        {t.ui.join.sentence}
         {c.leadBody}
       </AiLine>
       <ServiceSourcesCard list={list} canManage={real && canManage} onRegister={(r) => setDialog({ kind: "register", preset: r })} onRemove={(r) => setDialog({ kind: "remove", target: r })} />
@@ -67,7 +68,7 @@ function CodeSettings() {
   return (
     <SettingsFrame section="code" mode={mode}>
       <Tabs value={tab} onChange={(next) => router.replace(paths.codeSettings(next), { scroll: false })} tabs={CODE_SETTINGS_TABS.map((value) => ({ value, label: c.tabs[value] }))} />
-      {tab === "services" && (real ? <QueryBlock query={sources}>{(list) => services(list)}</QueryBlock> : services(MOCK_CODE_SOURCES))}
+      {tab === "services" && (real ? <QueryBlock query={sources} requireCluster>{(list) => services(list)}</QueryBlock> : services(MOCK_CODE_SOURCES))}
       {tab === "github" && <GitHubTab demo={!real} canManage={real && canManage} />}
       {dialog?.kind === "remove" && dialog.target.registration && (
         <ConfirmModal

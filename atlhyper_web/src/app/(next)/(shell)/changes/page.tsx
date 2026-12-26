@@ -18,12 +18,15 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { uiRangeWindow, useUiRange } from "@/ui/hooks/useUiRange";
+import { FilterBar } from "@/ui/primitives/FilterBar";
 import { Btn, Chip } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { ChangeRow } from "@/ui/resources/ChangeRow";
+import { changesEmptyText } from "@/ui/resources/changes-empty";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
+import { notFetched } from "@/lib/view-error";
 
 const PAGE_SIZE = 50;
 const ENTITY_WINDOW_MS = 30 * 24 * 3600_000; // 变更的保留期
@@ -33,10 +36,10 @@ export default function ChangesPage() {
   const s = t.ui.resources.changesPage;
   useCrumbs([{ label: s.crumb }]);
   const sp = useSearchParams();
-  const [range] = useUiRange();
   const entity = sp.get("entity") ?? "";
   const from = sp.get("from") ?? "";
   const to = sp.get("to") ?? "";
+  const [range] = useUiRange(!entity && !(from && to));
   // 时间窗的来源变了（顶栏改了时间、换了对象）就重新定「现在」：换 key 让下面重新挂载
   const windowKey = `${JSON.stringify(range)}|${entity}|${from}|${to}`;
   return <ChangesBody key={windowKey} entity={entity} fixedFrom={from} fixedTo={to} namespaceParam={sp.get("namespace") ?? ""} rangeWindow={(now) => uiRangeWindow(range, now)} />;
@@ -86,8 +89,6 @@ function ChangesBody({
   const namespaces = useQuery(namespaceListQuery(clusterId));
   const first = query.data?.pages[0];
   const filters = first?.filters;
-  const loaded = query.data?.pages.reduce((n, p) => n + p.items.length, 0) ?? 0;
-  const remaining = first ? Math.max(0, first.total - loaded) : 0;
 
   return (
     <main className="content">
@@ -102,53 +103,36 @@ function ChangesBody({
                 {fill(s.entity, { entity })} ×
               </Chip>
             )}
-            <select className="input sel" value={namespace} onChange={(e) => setNamespace(e.target.value)} aria-label={s.namespace}>
-              <option value="">{s.allNamespaces}</option>
-              {(namespaces.data?.items ?? []).map((n) => (
-                <option key={n.name} value={n.name}>
-                  {n.name}
-                </option>
-              ))}
-            </select>
-            <select className="input sel" value={kind} onChange={(e) => setKind(e.target.value as ChangeKind | "")} aria-label={s.kind}>
-              <option value="">{s.allKinds}</option>
-              {(filters?.kinds ?? []).map((k) => (
-                <option key={k} value={k}>
-                  {s.kinds[k] ?? k}
-                </option>
-              ))}
-            </select>
             <Btn small onClick={() => setPinnedAt(Date.now())}>
               {s.refresh}
             </Btn>
           </div>
         }
       />
-      <div className="c12 row wrap">
-        <Chip on={origin === ""} onClick={() => setOrigin("")}>
-          {s.allOrigins}
-        </Chip>
-        {(filters?.origins ?? []).map((o) => (
-          <Chip key={o} on={origin === o} onClick={() => setOrigin(origin === o ? "" : o)}>
-            {c.origin[o] ?? o}
-          </Chip>
-        ))}
-      </div>
+      <FilterBar
+        groups={[
+          { key: "namespace", label: s.namespace, value: namespace, options: [{ value: "", label: notFetched(namespaces) ? fill(t.ui.states.optionsFailed, { all: s.allNamespaces }) : s.allNamespaces }, ...(namespaces.data?.items ?? []).map((n) => ({ value: n.name, label: n.name }))], onChange: setNamespace, as: "select" },
+          { key: "kind", label: s.kind, value: kind, options: [{ value: "", label: s.allKinds }, ...(filters?.kinds ?? []).map((k) => ({ value: k, label: s.kinds[k] ?? k }))], onChange: (v) => setKind(v as ChangeKind | ""), as: "select" },
+          { key: "origin", label: s.origin, value: origin, options: [{ value: "", label: s.allOrigins }, ...(filters?.origins ?? []).map((o) => ({ value: o, label: c.origin[o] ?? o }))], onChange: (v) => setOrigin(v as ChangeOrigin | "") },
+        ]}
+      />
       <Card
         title={first ? fill(s.total, { n: first.total }) : s.title}
         aside={<span>{fill(spanText, { from: shortDateTime(span[0], now), to: shortDateTime(span[1], now) })}</span>}
         className="c12"
       >
-        <QueryBlock query={query} requireCluster isEmpty={(d) => d.pages[0].items.length === 0} empty={s.empty}>
+        <QueryBlock query={query} requireCluster isEmpty={(d) => d.pages[0].rows.length === 0} empty={changesEmptyText(query.data?.pages[0], s.empty, t.ui.home.changes.emptySince)} onClearFilters={namespace || origin || kind ? () => { setNamespace(""); setOrigin(""); setKind(""); } : undefined}>
           {(d) => (
-            <div className="card-bd">
-              {d.pages.flatMap((p) => p.items).map((item) => (
-                <ChangeRow key={item.id} item={item} now={now} showEntity />
+            <div className="chg-list">
+              {d.pages.flatMap((p) => p.rows).map((row) => (
+                <ChangeRow key={row.id} row={row} now={now} showEntity />
               ))}
               {query.hasNextPage && (
-                <Btn small onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
-                  {fill(s.more, { n: Math.min(PAGE_SIZE, remaining || PAGE_SIZE) })}
-                </Btn>
+                <div className="chg-ft">
+                  <Btn small onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
+                    {fill(s.more, { n: PAGE_SIZE })}
+                  </Btn>
+                </div>
               )}
             </div>
           )}

@@ -60,7 +60,7 @@ func change(kind aiops.TransitionKind, at time.Time, risk *aiops.SubjectRisk, ad
 
 func loadDetail(t *testing.T, s *Store) *aiops.IncidentDetail {
 	t.Helper()
-	detail := s.GetIncident(context.Background(), "inc-1")
+	detail, _ := s.GetIncident(context.Background(), "inc-1")
 	if detail == nil {
 		t.Fatal("事件 inc-1 不存在")
 	}

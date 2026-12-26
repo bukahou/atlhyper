@@ -15,7 +15,7 @@ const postmortemSystem = `你是 AtlHyper 的复盘起草助手。事件已经�
 - 影响：哪些服务或入口、持续多久、错误或延迟到了多少（只写证据里有的）
 - 「归并关系」一节里列为受影响的事件：写影响时算进来，并写明是 AtlHyper 按依赖路径判定的；不要写成只是同时发生
 - 根因：以调查结论为准；没有调查结论时根据证据给出最可能的原因，并说明依据
-- 怎么恢复的：看时间线与「这起事件里的方案」—— 有人认领、批准并执行了方案的，写谁在什么时候做了什么、方案的结果（达标或改回）；都没有、而且事件确实已经恢复，才写是自己恢复的；还在恢复观察的写到目前为止的情况，因失联关闭的写不知道是否恢复
+- 怎么恢复的：看时间线与「这起事件里的方案」—— 有人认领、批准并执行了方案的，写谁在什么时候做了什么、方案的结果（达标或改回），并把三件事分开写：指令执行没有（有没有执行回执）、指标达标没有、恢复能不能算它的作用——材料里写说不清的照写说不清，没有执行回执的不写成执行完成；都没有、而且事件确实已经恢复，才写是自己恢复的；还在恢复观察的写到目前为止的情况，因失联关闭的写不知道是否恢复
 - 可以更好的：看四个时间里哪一段慢（发现、通知、接手、恢复），对应写改进
 - 通知那一段先对照[通知策略]：策略本来就不发的变化（如只到警告）不算通知慢，从策略上会发的那次变化算起再看；觉得策略本身该改时，写成对策略的建议
 - 后续要做的：具体到能交给一个人去做的事，最多 %[1]d 条
@@ -31,7 +31,7 @@ const postmortemSystem = `你是 AtlHyper 的复盘起草助手。事件已经�
 // BuildPostmortemPrompt 复盘起草的系统提示词（数值与交稿工具的名字从代码的常量渲染；prompts 不依赖 enricher，由调用方传）。
 // 「查代码」一段按这一次实际提供的工具清单（offered）点名
 func BuildPostmortemPrompt(maxItems, maxCallsPerRound int, finishTool string, code CodeReading, offered func(name string) bool) string {
-	return Security + "\n\n" + fmt.Sprintf(postmortemSystem, maxItems, maxCallsPerRound, finishTool) + "\n\n" + code.Render(offered) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
+	return Security + "\n\n" + ExternalText + "\n\n" + fmt.Sprintf(postmortemSystem, maxItems, maxCallsPerRound, finishTool) + "\n\n" + code.Render(offered) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
 }
 
 // PostmortemTimes 四个时间（秒）；nil = 算不出。LostClosedAt 非空：事件因失联而关闭（已写成给模型的时刻），不算恢复。
@@ -84,7 +84,7 @@ func BuildPostmortemUserPrompt(ctx *IncidentPromptContext, times PostmortemTimes
 	if findings == "" {
 		b.WriteString("这起事件没有调查结论。\n")
 	} else {
-		b.WriteString(strings.TrimRight(findings, "\n") + "\n")
+		b.WriteString(external("调查结论", findings) + "\n")
 	}
 	return b.String()
 }

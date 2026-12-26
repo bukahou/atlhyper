@@ -38,7 +38,7 @@ export function HowCard({ d, v, code }: { d: ErrorGroupDetail; v: ErrorCodeView;
   const release = (r: Release) => (
     <li key={`${r.at}-${r.toRevision}`}>
       {fill(r.compared ? x.release : x.notCompared, { at: shortDateTime(r.at, now), from: r.fromRevision, to: r.toRevision, n: r.commits })}
-      {r.compared && ` · ${r.touchedStackFiles.length > 0 ? fill(x.touched, { files: r.touchedStackFiles.join("、") }) : x.untouched}`}
+      {r.compared && ` · ${r.touchedStackFiles.length > 0 ? fill(x.touched, { files: r.touchedStackFiles.join(t.ui.join.list) }) : x.untouched}`}
     </li>
   );
   const tab = (p: Exclude<Panel, "">, label: string) => (
@@ -54,7 +54,7 @@ export function HowCard({ d, v, code }: { d: ErrorGroupDetail; v: ErrorCodeView;
       </summary>
       <dl>
         <dt>{x.found}</dt>
-        <dd>{found.join("；")}</dd>
+        <dd>{found.join(t.ui.join.clause)}</dd>
         {o.lines.length > 0 && (
           <>
             <dt>{x.lines}</dt>

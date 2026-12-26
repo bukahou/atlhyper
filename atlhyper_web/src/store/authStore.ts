@@ -18,8 +18,6 @@ interface AuthStore {
   meLoaded: boolean;
   /** 权限连着几次没取到；取到就归零 */
   meFailures: number;
-  isLoginDialogOpen: boolean;
-  pendingAction: (() => void) | null;
 
   // Actions
   /** 登录成功（密码登录的响应、外部登录回来后换到的令牌） */
@@ -32,9 +30,6 @@ interface AuthStore {
   /** 外部登录回来：登录已建在 Cookie 里，换一张访问令牌并取权限；换不到为 false */
   completeExternalLogin: () => Promise<boolean>;
   refreshMe: () => Promise<void>;
-  openLoginDialog: (pendingAction?: () => void) => void;
-  closeLoginDialog: () => void;
-  executePendingAction: () => void;
 }
 
 const USER_KEY = "user";
@@ -86,8 +81,6 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   permissions: [],
   meLoaded: false,
   meFailures: 0,
-  isLoginDialogOpen: false,
-  pendingAction: null,
 
   setSession: (data: SessionData) => {
     session.set(data.accessToken, data.expiresIn);
@@ -141,22 +134,6 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       // 没取到：同一个人取到过就沿用那一次的（要不要放行由后端每次请求再判）；没取到过就仍是「还不知道」，
       // 权限列表保持为空，写操作照样不放出来。由 useSessionBootstrap 稍后重取
       set({ meFailures: get().meFailures + 1 });
-    }
-  },
-
-  openLoginDialog: (pendingAction?: () => void) => {
-    set({ isLoginDialogOpen: true, pendingAction: pendingAction || null });
-  },
-
-  closeLoginDialog: () => {
-    set({ isLoginDialogOpen: false, pendingAction: null });
-  },
-
-  executePendingAction: () => {
-    const { pendingAction } = get();
-    if (pendingAction) {
-      pendingAction();
-      set({ pendingAction: null });
     }
   },
 }));

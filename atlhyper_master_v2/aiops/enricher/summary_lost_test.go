@@ -49,7 +49,7 @@ func TestBuildHistorical_LostClosed(t *testing.T) {
 	got := buildHistorical([]*database.AIOpsIncident{
 		{ID: "inc-1", StartedAt: t0, RootCause: "shop/pod/checkout-1", DurationS: 9 * 3600, CloseReason: aiops.CloseReasonStale},
 		{ID: "inc-2", StartedAt: t0, RootCause: "shop/pod/checkout-2", DurationS: 600, CloseReason: aiops.CloseReasonRecovered},
-	})
+	}, 2)
 	if !strings.Contains(got, "因失联关闭，持续多久不知道") || strings.Contains(got, "持续 9") || !strings.Contains(got, "持续 10 分钟") {
 		t.Errorf("历史事件：\n%s", got)
 	}

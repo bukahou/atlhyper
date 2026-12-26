@@ -33,6 +33,8 @@ type LaneEvidence struct {
 	ErrorsBasis string `json:"errorsBasis"`
 	// SlowRequests 画不画最慢的请求：时延异常的服务，或没有别的可看时。错误率异常、时延没异常时为 false（最慢的多半是成功的请求）
 	SlowRequests bool `json:"slowRequests"`
+	// SlowOperation 最慢的请求看哪个接口的：说得出是哪个接口变慢时给它的名字；空串 = 不分接口
+	SlowOperation string `json:"slowOperation"`
 	// TracedService 服务一环在链路里的身份（K8s Service 与链路里的服务名不同时按落点认出的那个），错误页与链路页按它打开；不是服务一环为 null
 	TracedService *LaneTracedService `json:"tracedService"`
 	// InvestigationHeld 调查对这一环有结论、但把握低于 InvestigationWhyMinConfidence：「为什么」用规则那句，

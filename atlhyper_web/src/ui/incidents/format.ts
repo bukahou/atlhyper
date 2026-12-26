@@ -55,13 +55,15 @@ export function delayLabel(seconds: number, u: { s: string; ms: string; m: strin
   return m === 0 ? fill(u.hOnly, { h }) : fill(u.h, { h, m });
 }
 
-/** 事件「现在」那一格：因失联关闭的（后端给的关闭原因 stale）写失联关闭，不写已恢复（关闭不等于恢复）；
+/** 事件「现在」那一格：因失联关闭的（后端给的关闭原因 stale）写失联关闭，人认作新的平时的写当作新的平时，都不写已恢复；
  * 计划内的中断没有恢复观察期，确认恢复后等关闭的那一会儿就写已恢复；其余按状态 */
 export function incidentStateText(
   x: { state: string; closeReason?: string | null; expected?: { overdueAt: string | null } | null },
   copy: { state: Record<string, string>; stateLost: string },
+  newUsual: string,
 ): string {
   if (x.closeReason === "stale") return copy.stateLost;
+  if (x.closeReason === "new_usual") return newUsual;
   if (x.state === "recovery" && isPlanned(x)) return copy.state.stable;
   return copy.state[x.state] ?? x.state;
 }

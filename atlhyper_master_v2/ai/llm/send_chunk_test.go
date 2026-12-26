@@ -16,7 +16,7 @@ func TestSendChunk_Delivers(t *testing.T) {
 	}
 }
 
-// 缓冲区满、调用方已取消且不再读：立即放弃，不能卡住
+// 缓冲区满、调用方已取消且不再读：等一小会儿就放弃，不能卡住
 func TestSendChunk_CanceledWithFullBufferDoesNotBlock(t *testing.T) {
 	ch := make(chan *Chunk, 1)
 	ch <- &Chunk{Type: ChunkText, Content: "占满"}

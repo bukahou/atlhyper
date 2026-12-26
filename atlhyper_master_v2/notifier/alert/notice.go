@@ -17,6 +17,10 @@ type Notice struct {
 	IncidentID string
 	Details    map[string]string // 结构化字段，键见下方 NoticeDetail*；消息文字在渲染时由它写成
 	CreatedAt  time.Time
+	// Waiting 在等人批准的几份方案（aiops.ActivityPlanWaiting）；存进 Details 里（NoticeDetailPlansWaiting）
+	Waiting []aiops.WaitingPlan
+	// About 这几份方案各是为了哪起事件：事件号 → 那起事件的告警。发出时由管道取现在的，不落库
+	About map[string]*Alert
 
 	// 以下由管道在发出时从事件的告警上取下（路由、送达记录与消息显示用）
 	ClusterID string
@@ -38,6 +42,18 @@ const (
 	NoticeDetailPlanTarget = "planTarget" // 方案改的对象
 	NoticeDetailPlanCode   = "planCode"   // 方案结果的说明代码
 	NoticeDetailPlanChange = "planChange" // 方案的改动类型（抓剖析的按它写）
+	// NoticeDetailTakenOverKind / NoticeDetailTakenOverBy 对象被谁接管了、所以停下（model.PlanTaken*，与是谁）
+	NoticeDetailTakenOverKind = "planTakenOverKind"
+	NoticeDetailTakenOverBy   = "planTakenOverBy"
+	// NoticeDetailPlanTakenOver 同上，以前的说明写成了一句：只读不写
+	NoticeDetailPlanTakenOver = "planTakenOver"
+	// NoticeDetailPlanExecution 这一步说的那条指令执行没有、凭什么知道的（model.PlanExec*）
+	NoticeDetailPlanExecution = "planExecution"
+	// NoticeDetailRepositoryFrom / NoticeDetailRepositoryTo 换镜像时镜像仓库也变了：原来的与换成的（全名）
+	NoticeDetailRepositoryFrom = "planRepositoryFrom"
+	NoticeDetailRepositoryTo   = "planRepositoryTo"
+	// NoticeDetailPlansWaiting 在等人批准的几份方案（[]aiops.WaitingPlan 的 JSON）
+	NoticeDetailPlansWaiting = "plansWaiting"
 )
 
 // Detail 取详情值；没有时返回空串

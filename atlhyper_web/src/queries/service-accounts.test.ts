@@ -26,8 +26,8 @@ const TOKEN_PLAINTEXT = "atlp_placeholder-not-a-real-token";
 
 const account: ServiceAccountView = {
   id: 7,
-  name: "haro",
-  displayName: "Haro",
+  name: "chatbot",
+  displayName: "Chatbot",
   role: 0,
   enabled: true,
   createdAt: "2026-11-20T00:00:00Z",
@@ -125,9 +125,9 @@ describe("其余写操作", () => {
     api.updateServiceAccount.mockResolvedValue({ data: { message: "已更新", data: account } });
     await runMutation(new QueryClient(), updateServiceAccountMutation(), {
       accountId: 7,
-      request: { displayName: "Haro", role: 1, enabled: false },
+      request: { displayName: "Chatbot", role: 1, enabled: false },
     });
-    expect(api.updateServiceAccount).toHaveBeenCalledWith(7, { displayName: "Haro", role: 1, enabled: false });
+    expect(api.updateServiceAccount).toHaveBeenCalledWith(7, { displayName: "Chatbot", role: 1, enabled: false });
   });
 
   it("吊销：按账号与令牌 id 调用，成功后列表重新取数", async () => {

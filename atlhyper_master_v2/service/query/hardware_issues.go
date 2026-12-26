@@ -26,8 +26,13 @@ func hardwareIssues(rows []model.HardwareRow) ([]model.HardwareIssue, int) {
 			part string
 			cell *model.HardwareTempCell
 		}{{model.HardwarePartCPUTemp, r.CPUTemp}, {model.HardwarePartDiskTemp, r.DiskTemp}, {model.HardwarePartOtherTemp, r.OtherTemp}} {
-			if t.cell != nil {
-				add(t.part, t.cell.Status, num(t.cell.Value), "celsius", t.cell.Label)
+			if t.cell == nil {
+				continue
+			}
+			before := len(issues)
+			add(t.part, t.cell.Status, num(t.cell.Value), "celsius", t.cell.Label)
+			if len(issues) > before {
+				issues[before].AboveOthers = aboveOthers(rows, i, t.part)
 			}
 		}
 		if c := r.Undervolt; c != nil {
@@ -49,4 +54,38 @@ func hardwareIssues(rows []model.HardwareRow) ([]model.HardwareIssue, int) {
 		return issues[i].Status == model.HardwareCrit && issues[j].Status != model.HardwareCrit
 	})
 	return issues, checks
+}
+
+// tempCellOf 这台节点这种部件的温度
+func tempCellOf(r *model.HardwareRow, part string) *model.HardwareTempCell {
+	switch part {
+	case model.HardwarePartCPUTemp:
+		return r.CPUTemp
+	case model.HardwarePartDiskTemp:
+		return r.DiskTemp
+	default:
+		return r.OtherTemp
+	}
+}
+
+// aboveOthers rows[at] 的这种温度比别的节点（中间那个）高多少度；不高、没有别的节点可比时为 nil
+func aboveOthers(rows []model.HardwareRow, at int, part string) *float64 {
+	var others []float64
+	for i := range rows {
+		if c := tempCellOf(&rows[i], part); c != nil && i != at {
+			others = append(others, c.Value)
+		}
+	}
+	if len(others) == 0 {
+		return nil
+	}
+	sort.Float64s(others)
+	middle := others[len(others)/2]
+	if len(others)%2 == 0 {
+		middle = (others[len(others)/2-1] + middle) / 2
+	}
+	if diff := round1(tempCellOf(&rows[at], part).Value - middle); diff > 0 {
+		return &diff
+	}
+	return nil
 }

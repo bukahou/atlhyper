@@ -253,3 +253,40 @@ func TestFlappingWithoutRootStillSent(t *testing.T) {
 	h.advance(groupWait)
 	h.wantDeliveries("incident:web", "flapping/success")
 }
+
+// 源头归在一组里、由组的那一条通知过：全组恢复之后，受影响的那一起不当成新事再发，组的恢复通知里写出它还没好；它自己又变重了照常发
+func TestMemberNotResentAfterRootGroupRecovers(t *testing.T) {
+	h := newHarness(t)
+	h.addReceiver("值班频道")
+	h.setIncidentState("gw", "incident")
+	for _, id := range []string{"inc-1", "inc-2", "inc-3"} {
+		h.coMember(id, "inc-1")
+		h.submit(incidentAlert(id, "prod", alert.SeverityHigh))
+	}
+	h.link("gw", "inc-1", "shop/service/gw")
+	gw := incidentAlert("gw", "prod", alert.SeverityHigh)
+	gw.Labels[alert.LabelSubject] = "shop/service/gw"
+	h.submit(gw)
+	h.advance(groupWait)
+	h.advance(groupWait)
+	h.wantSent(1)
+	h.wantDeliveries("incident:gw")
+
+	h.advance(time.Minute)
+	for _, id := range []string{"inc-1", "inc-2", "inc-3"} {
+		h.submit(resolved(incidentAlert(id, "prod", alert.SeverityHigh)))
+	}
+	h.link("gw", "", "")
+	h.advance(groupInterval)
+	h.advance(groupInterval)
+	messages := h.wantSent(2)
+	if !strings.Contains(messages[1].body, "仍未恢复 1 个：服务 shop/gw") {
+		t.Errorf("组的恢复通知应写出还没好的：%s", messages[1].body)
+	}
+	h.wantDeliveries("incident:gw")
+
+	gw.Severity = alert.SeverityCritical
+	h.submit(gw)
+	h.advance(groupInterval)
+	h.wantDeliveries("incident:gw", "escalated/success")
+}

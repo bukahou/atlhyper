@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -17,9 +18,12 @@ import (
 //     调副本还要 HPA 一类这一轮采到了（判不了归不归 HPA 管）；
 //   - 快照带序号：会改集群的方案。不带序号的旧版 Agent 晚到的旧快照会被收下、盖掉新的（主控排不出先后）；
 //   - 改的对象带 UID：会改集群的方案，对象在快照里而不带 UID（旧版 Agent）时缺：是不是同一个对象只能按创建时间核对（identity.go）；
+//   - 认得准对象归不归 Argo CD 管：会改清单的方案（takeoverArgoUnknown）；
+//   - 同一对象上一次的执行结果已核实：会改集群的方案（待核实见 verify.go）；
 //   - 事件仍需处理：挂在事件上的方案。事件已关闭、进了恢复观察（风险已回落）都算不需处理（与事件页同一个 RecoveryOf）；
 //   - 动作有依据、报告仍是最新：调查给的方案。报告是结构化的、有证实了的判断、把握不低于 model.PlanAutoMinConfidence；
 //     同一起事件没有更新的深度分析（后台摘要不算）；
+//   - 这条改动指得到依据：调查给的、会改集群的方案（change_evidence.go）；
 //   - 授权仍有效：只对自动执行，执行那一刻重读档位与白名单（autoHeld 里核对）。
 // 读不到、读库出错的那一项记成核对不了（Unverified），按缺算；人批准照常放行，只标出、记下。
 
@@ -49,6 +53,15 @@ func (s *PlanService) gapsOf(ctx context.Context, p *model.ActionPlan, snap *clu
 		if snapErr == nil && targetWithoutUID(snap, p.Change.Target) {
 			add(model.PlanNeedTargetUID, false)
 		}
+		if snapErr == nil && takeoverOf(snap, p.Change) == takeoverArgoUnknown {
+			add(model.PlanNeedOwnerKnown, false)
+		}
+		if previous, err := s.unverifiedOn(ctx, p); err != nil {
+			log.Warn("核对同一对象上一次核实了没有失败", "plan", p.ID, "err", err)
+			add(model.PlanNeedPreviousVerified, true)
+		} else if len(previous) > 0 {
+			add(model.PlanNeedPreviousVerified, false)
+		}
 	}
 	if p.IncidentID != "" {
 		inc, err := s.incidents.GetByID(ctx, p.IncidentID)
@@ -62,6 +75,11 @@ func (s *PlanService) gapsOf(ctx context.Context, p *model.ActionPlan, snap *clu
 	}
 	if p.Source == model.PlanSourceInvestigation {
 		gaps = append(gaps, s.reportGaps(ctx, p)...)
+		// 整份报告都没依据、或读不到报告时只说那一项
+		reportFell := slices.ContainsFunc(gaps, func(g model.PlanNeedGap) bool { return g.Need == model.PlanNeedEvidence })
+		if !p.Change.IsReadOnly() && !reportFell && len(p.Evidence) == 0 {
+			add(model.PlanNeedChangeEvidence, p.Evidence == nil)
+		}
 	}
 	return gaps
 }
@@ -108,7 +126,7 @@ func (s *PlanService) reportGaps(ctx context.Context, p *model.ActionPlan) []mod
 		return append(gaps, model.PlanNeedGap{Need: model.PlanNeedLatestReport, Unverified: true})
 	}
 	for _, r := range all {
-		if r.Role == aiops.InvestigationRoleAnalysis && r.ID > rep.ID {
+		if r.Role == aiops.InvestigationRoleAnalysis && r.Outdated == "" && r.NewerThan(rep) {
 			return append(gaps, model.PlanNeedGap{Need: model.PlanNeedLatestReport})
 		}
 	}
@@ -124,7 +142,7 @@ func reportEvidenced(rep *database.AIReport) bool {
 	if err := json.Unmarshal([]byte(rep.Findings), &f); err != nil {
 		return false
 	}
-	return len(f.Confirmed) > 0 && f.Confidence >= model.PlanAutoMinConfidence
+	return f.WellFounded()
 }
 
 // authorizedGap 自动执行那一刻：档位仍是「自己动手」、白名单仍含这一类；读不到档位时核对不了

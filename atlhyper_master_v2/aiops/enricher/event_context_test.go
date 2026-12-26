@@ -124,7 +124,7 @@ func TestBuildConcurrent(t *testing.T) {
 		{ID: "inc-2", RootCause: "app-b/pod/b-1", StartedAt: t0.Add(10 * time.Second), PeakRisk: 0.56, State: "recovery"},
 		{ID: "inc-3", RootCause: "app-b/pod/b-2", StartedAt: t0.Add(4 * time.Minute), PeakRisk: 0.47, State: "stable"},
 	}
-	got := buildConcurrent(self, excludeIncident(others, self.ID), 2)
+	got := buildConcurrent(self, excludeIncident(others, self.ID), 2, false)
 	for _, want := range []string{"Pod app-b/b-1", "18:21:44", "峰值风险 56", "恢复观察中", "Pod app-b/b-2", "已恢复", "同时段 2 个不同命名空间出现事件"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)
@@ -138,10 +138,10 @@ func TestBuildConcurrent(t *testing.T) {
 	if strings.Contains(got, "inc-self") {
 		t.Errorf("不得含自身：\n%s", got)
 	}
-	if got := buildConcurrent(self, nil, 0); got != "同时段（开始前后 15 分钟）无其他事件" {
+	if got := buildConcurrent(self, nil, 0, false); got != "同时段（开始前后 15 分钟）无其他事件" {
 		t.Errorf("无：%q", got)
 	}
-	if got := buildConcurrent(self, nil, 4); !strings.Contains(got, "因长度限制省略") {
+	if got := buildConcurrent(self, nil, 4, false); !strings.Contains(got, "因长度限制省略") {
 		t.Errorf("截断：%q", got)
 	}
 }

@@ -43,7 +43,14 @@ func (m *mockIncidentRepo) GetByID(ctx context.Context, id string) (*database.AI
 func (m *mockIncidentRepo) GetFollowing(context.Context, string) (*database.AIOpsIncident, error) {
 	return nil, nil
 }
-func (m *mockIncidentRepo) SetCoGroup(context.Context, string, []string) error   { return nil }
+func (m *mockIncidentRepo) SetCoGroup(context.Context, string, []string) error { return nil }
+func (m *mockIncidentRepo) SetHappened(context.Context, string, string) error  { return nil }
+func (m *mockIncidentRepo) SignalsOf(context.Context, []string) (map[string][]*database.AIOpsIncidentSignal, error) {
+	return nil, nil
+}
+func (m *mockIncidentRepo) HavingTimeline(context.Context, []string, string) (map[string]bool, error) {
+	return nil, nil
+}
 func (m *mockIncidentRepo) SetCoGroupRule(context.Context, string, string) error { return nil }
 func (m *mockIncidentRepo) SetExpected(context.Context, string, string, string, time.Time) error {
 	return nil
@@ -110,8 +117,10 @@ func (m *mockIncidentRepo) UpsertImpact(context.Context, *database.AIOpsIncident
 func (m *mockIncidentRepo) UpsertK8sEvent(context.Context, *database.AIOpsIncidentK8sEvent, int) error {
 	return nil
 }
-func (m *mockIncidentRepo) SetRecovery(context.Context, *database.AIOpsIncidentRecovery) error { return nil }
-func (m *mockIncidentRepo) DeleteRecovery(context.Context, string) error                      { return nil }
+func (m *mockIncidentRepo) SetRecovery(context.Context, *database.AIOpsIncidentRecovery) error {
+	return nil
+}
+func (m *mockIncidentRepo) DeleteRecovery(context.Context, string) error { return nil }
 func (m *mockIncidentRepo) GetRecovery(context.Context, string) (*database.AIOpsIncidentRecovery, bool, error) {
 	return nil, false, nil
 }
@@ -400,7 +409,7 @@ func TestBuildIncidentContext(t *testing.T) {
 		{ID: "inc-old-001", RootCause: "node/worker-3", StartedAt: time.Now().Add(-7 * 24 * time.Hour), DurationS: 2700},
 	}
 
-	ctx := BuildIncidentContext(incident, entities, timeline, historical)
+	ctx := contextOf(incident, entities, timeline, historical)
 
 	if ctx.IncidentSummary == "" {
 		t.Fatal("expected non-empty IncidentSummary")
@@ -426,7 +435,7 @@ func TestBuildIncidentContext_NoRootCause(t *testing.T) {
 		{IncidentID: "inc-test-001", EntityKey: "default/pod/api-abc", Role: "affected"},
 	}
 
-	ctx := BuildIncidentContext(incident, entities, nil, nil)
+	ctx := contextOf(incident, entities, nil, nil)
 	if ctx.RootCauseEntity != "根因实体: 未识别" {
 		t.Fatalf("expected '根因实体: 未识别', got '%s'", ctx.RootCauseEntity)
 	}
@@ -801,7 +810,7 @@ func TestBuildTimeline_Truncation(t *testing.T) {
 		}
 	}
 
-	result := buildTimeline(timeline)
+	result := buildTimeline(timeline, len(timeline))
 
 	// 应包含省略提示
 	if !strings.Contains(result, "省略前") {
@@ -826,7 +835,7 @@ func TestBuildHistorical_Truncation(t *testing.T) {
 		}
 	}
 
-	result := buildHistorical(incidents)
+	result := buildHistorical(incidents, len(incidents))
 
 	// 应包含省略提示
 	if !strings.Contains(result, "省略") {
@@ -850,7 +859,7 @@ func TestBuildEntities_Truncation(t *testing.T) {
 		}
 	}
 
-	result := buildEntities(entities)
+	result := buildEntities(entities, len(entities))
 
 	// 应包含省略提示
 	if !strings.Contains(result, "省略") {

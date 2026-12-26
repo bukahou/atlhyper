@@ -17,6 +17,9 @@ import (
 
 // handleSnapshot 处理快照上报
 // POST /agent/snapshot
+//
+// 200 = 收下了（或按次序不用再处理），不等于处理完：存进 DataHub、检测、事件落库都在后台（processor），
+// 慢的时候中间收下的可能被更新的一份换掉。主控这时退出的话，收下而没处理完的那一两份就没了，等 Agent 下一份（默认 10 秒）
 func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -36,9 +39,9 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	defer reader.Close()
 
-	// 直接解析为 cluster.ClusterSnapshot
+	// 直接解析为 cluster.ClusterSnapshot，边收边解
 	var snapshot cluster.ClusterSnapshot
-	if err := json.NewDecoder(&cappedReader{source: reader, remaining: limit}).Decode(&snapshot); err != nil {
+	if err := decodeSnapshot(&cappedReader{source: reader, remaining: limit}, &snapshot); err != nil {
 		if isBodyTooLarge(err) {
 			log.WarnContext(r.Context(), "快照超过大小上限，已拒绝", "limitBytes", limit)
 			http.Error(w, "Snapshot too large", http.StatusRequestEntityTooLarge)
@@ -73,7 +76,7 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 	// 确保 snapshot 中的 ClusterID 与 Header 一致
 	snapshot.ClusterID = clusterID
 
-	// 通过 Processor 处理
+	// 交给 Processor：排上就返回
 	if err := s.processor.ProcessSnapshot(r.Context(), clusterID, &snapshot); err != nil {
 		log.ErrorContext(r.Context(), "处理器错误", "err", err)
 		http.Error(w, "Internal error", http.StatusInternalServerError)

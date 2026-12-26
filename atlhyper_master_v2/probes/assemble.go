@@ -25,20 +25,8 @@ func succeeded(statusCode int, errType, expect string) bool {
 	return probe.Succeeded(statusCode, errType, expect)
 }
 
-// consecutiveFailures 从最近一次往回数，连续几次没打开
-func consecutiveFailures(attempts []probe.Attempt, expect string) int {
-	n := 0
-	for _, a := range attempts {
-		if succeeded(a.StatusCode, a.ErrorType, expect) {
-			break
-		}
-		n++
-	}
-	return n
-}
-
 // buildBars 最近 24 小时每半小时一格（不论有没有数据，格数固定）
-func buildBars(buckets []probe.Bucket, expect string, now time.Time) []model.ProbeBar {
+func buildBars(buckets []probe.Bucket, r rule, now time.Time) []model.ProbeBar {
 	step := time.Duration(model.ProbeBarSeconds) * time.Second
 	byStart := make(map[int64]probe.Bucket, len(buckets))
 	for _, b := range buckets {
@@ -51,38 +39,38 @@ func buildBars(buckets []probe.Bucket, expect string, now time.Time) []model.Pro
 	for i := 0; i < model.ProbeBarCount; i++ {
 		from := first.Add(time.Duration(i) * step)
 		b, ok := byStart[from.Unix()]
-		out = append(out, model.ProbeBar{From: from.Format(time.RFC3339), State: barState(b, ok, expect)})
+		out = append(out, model.ProbeBar{From: from.Format(time.RFC3339), State: barState(b, ok, r)})
 	}
 	return out
 }
 
-func barState(b probe.Bucket, ok bool, expect string) string {
+func barState(b probe.Bucket, ok bool, r rule) string {
 	if !ok {
 		return model.ProbeBarNone
 	}
-	good := b.Class2
-	if expect == probe.Expect2xx3xx {
-		good += b.Class3
-	}
-	return PointState(b.Count, max(0, b.Count-good))
+	failed, unverified := r.countsOf(b)
+	return PointState(b.Count, failed, unverified)
 }
 
-// PointState 一格的状态（状态条与 AI 读的按格结果同一个判断）：没有探测 / 都打得开 / 有失败 / 全部失败
-func PointState(count, failed int64) string {
+// PointState 一格的状态（状态条与 AI 读的按格结果同一个判断）：没有探测 / 全部失败 / 有失败 / 有回应但不知道好不好 / 都打得开
+func PointState(count, failed, unverified int64) string {
 	switch {
 	case count <= 0:
 		return model.ProbeBarNone
-	case failed <= 0:
-		return model.ProbeBarOK
 	case failed >= count:
 		return model.ProbeBarDown
+	case failed > 0:
+		return model.ProbeBarPartial
+	case unverified > 0:
+		return model.ProbeBarUnverified
 	}
-	return model.ProbeBarPartial
+	return model.ProbeBarOK
 }
 
-// buildCert 证书：还剩几天、回看期内有没有续过、算不算快到期
+// buildCert 证书：还剩几天、回看期内有没有续过、算不算快到期。
+// 现在按 http 打的入口没有证书：回看期里记下过的是改打 http 之前 443 上那张（多半是入口控制器自己签的），不能拿来报到期
 func buildCert(l *probe.HostLatest, now time.Time) *model.ProbeCert {
-	if l == nil || l.CertNotAfter == "" {
+	if l == nil || l.CertNotAfter == "" || (len(l.Attempts) > 0 && schemeOf(l.Attempts[0]) == probe.SchemeHTTP) {
 		return nil
 	}
 	notAfter, err := time.Parse(time.RFC3339, l.CertNotAfter)
@@ -97,67 +85,96 @@ func buildCert(l *probe.HostLatest, now time.Time) *model.ProbeCert {
 	return c
 }
 
-// buildItem 一个域名：现在的状态、状态条、最近一次、证书、标签
-func buildItem(t probe.Target, latest *probe.HostLatest, buckets []probe.Bucket, now time.Time) model.ProbeItem {
-	it := model.ProbeItem{
-		Host: t.Host, Path: t.Path, Expect: t.Expect, FailAfter: t.FailAfter,
-		State: model.ProbeStateUnknown, Bars: buildBars(buckets, t.Expect, now), Tag: model.ProbeTagNoData,
+// schemeOf 这一次用哪种方式打开的；改版前的 Agent 不带，那时只打 https
+func schemeOf(a probe.Attempt) string {
+	if a.Scheme == "" {
+		return probe.SchemeHTTPS
 	}
-	it.Cert = buildCert(latest, now)
-	if latest != nil && len(latest.Attempts) > 0 {
-		last := latest.Attempts[0]
-		it.Last = &model.ProbeLast{At: last.At, StatusCode: last.StatusCode, ErrorType: last.ErrorType, PhasesMs: latest.Phases, TotalMs: latest.TotalMs}
-		it.ConsecutiveFailures = consecutiveFailures(latest.Attempts, t.Expect)
-		switch {
-		case it.ConsecutiveFailures == 0:
-			it.State = model.ProbeStateOK
-		case it.ConsecutiveFailures >= t.FailAfter:
-			it.State = model.ProbeStateDown
-		default:
-			it.State = model.ProbeStateFailing
+	return a.Scheme
+}
+
+// standing 一个域名现在的状态、连续失败几次；awaiting = 有结果但还下不了结论（刚改过检查地址，或以前打没打开成功过没读到）
+func standing(r rule, latest *probe.HostLatest) (state string, failures int, awaiting bool) {
+	if latest == nil || len(latest.Attempts) == 0 {
+		return model.ProbeStateUnknown, 0, false
+	}
+	recent := r.current(latest)
+	if len(recent) == 0 {
+		return model.ProbeStateUnknown, 0, true
+	}
+	if r.outcomeOf(recent[0]) == outcomeUnverified {
+		if r.configured || r.unread {
+			return model.ProbeStateUnknown, 0, true
 		}
+		return model.ProbeStateUnverified, 0, false
+	}
+	failures = r.consecutiveFailures(recent)
+	switch {
+	case failures == 0:
+		return model.ProbeStateOK, 0, false
+	case failures >= r.target.FailAfter:
+		return model.ProbeStateDown, failures, false
+	}
+	return model.ProbeStateFailing, failures, false
+}
+
+// buildItem 一个域名：现在的状态、状态条、最近一次、证书、标签
+func buildItem(r rule, latest *probe.HostLatest, buckets []probe.Bucket, now time.Time) model.ProbeItem {
+	t := r.target
+	it := model.ProbeItem{
+		Host: t.Host, Path: t.Path, Expect: t.Expect, FailAfter: t.FailAfter, Bars: buildBars(buckets, r, now), Cert: buildCert(latest, now),
+	}
+	var awaiting bool
+	it.State, it.ConsecutiveFailures, awaiting = standing(r, latest)
+	if recent := r.current(latest); len(recent) > 0 {
+		last := recent[0]
+		it.Last = &model.ProbeLast{At: last.At, Scheme: schemeOf(last), StatusCode: last.StatusCode, ErrorType: last.ErrorType, PhasesMs: latest.Phases, TotalMs: latest.TotalMs}
 	}
 	switch {
+	case awaiting:
+		it.Tag = model.ProbeTagAwaiting
+	case it.State == model.ProbeStateUnknown:
+		it.Tag = model.ProbeTagNoData
 	case it.State == model.ProbeStateDown:
 		it.Tag = model.ProbeTagUnreachable
 	case it.State == model.ProbeStateFailing:
 		it.Tag = model.ProbeTagFailing
+	case it.State == model.ProbeStateUnverified:
+		it.Tag = model.ProbeTagUnverified
 	case it.Cert != nil && it.Cert.Expiring:
 		it.Tag = model.ProbeTagCertExpiring
-	case it.State == model.ProbeStateOK && it.Last.ErrorType == "" && it.Last.StatusCode >= 300:
+	case it.Last.StatusCode >= 300:
 		it.Tag = model.ProbeTagRedirected
-	case it.State != model.ProbeStateUnknown:
+	default:
 		it.Tag = model.ProbeTagReachable
 	}
 	return it
 }
 
 // statusOf 通知模块用的一行
-func statusOf(t probe.Target, latest *probe.HostLatest, now time.Time) model.ProbeHostStatus {
-	it := buildItem(t, latest, nil, now)
+func statusOf(r rule, latest *probe.HostLatest, now time.Time) model.ProbeHostStatus {
+	it := buildItem(r, latest, nil, now)
 	st := model.ProbeHostStatus{
-		Host: t.Host, Known: it.State != model.ProbeStateUnknown, Down: it.State == model.ProbeStateDown,
-		ConsecutiveFailures: it.ConsecutiveFailures, FailAfter: t.FailAfter,
+		Host: r.target.Host, Known: it.State != model.ProbeStateUnknown, Down: it.State == model.ProbeStateDown,
+		ConsecutiveFailures: it.ConsecutiveFailures, FailAfter: r.target.FailAfter,
 	}
 	if it.Last != nil {
 		st.LastErrorType, st.LastStatusCode = it.Last.ErrorType, it.Last.StatusCode
 	}
-	st.LastFailureAt = lastFailureAt(latest, t.Expect)
-	st.RecoveredAt = recoveredAt(latest, t.Expect)
-	st.FailingSince = failingSince(latest, t.Expect)
+	recent := r.current(latest)
+	st.LastFailureAt = lastFailureAt(recent, r)
+	st.RecoveredAt = recoveredAt(recent, r)
+	st.FailingSince = failingSince(recent, r)
 	if it.Cert != nil {
 		st.CertKnown, st.CertExpiring, st.CertDaysLeft, st.CertNotAfter = true, it.Cert.Expiring, it.Cert.DaysLeft, it.Cert.NotAfter
 	}
 	return st
 }
 
-// lastFailureAt 最近几次里最近一次没打开的时刻（新 → 旧找第一个）；都打得开、没有结果或时刻读不出时为零
-func lastFailureAt(latest *probe.HostLatest, expect string) time.Time {
-	if latest == nil {
-		return time.Time{}
-	}
-	for _, a := range latest.Attempts {
-		if succeeded(a.StatusCode, a.ErrorType, expect) {
+// lastFailureAt 最近几次里最近一次没打开的时刻（新 → 旧找第一个）；没有失败过、没有结果或时刻读不出时为零
+func lastFailureAt(recent []probe.Attempt, r rule) time.Time {
+	for _, a := range recent {
+		if r.outcomeOf(a) != outcomeFailed {
 			continue
 		}
 		at, err := time.Parse(time.RFC3339, a.At)
@@ -169,37 +186,31 @@ func lastFailureAt(latest *probe.HostLatest, expect string) time.Time {
 	return time.Time{}
 }
 
-// failingSince 现在这一段连续失败里最早那次的时刻：只有它前面还有一次打得开时才知道从哪开始；
-// 最近一次打得开、最近几次全都没打开（更早的滚出去了）、时刻读不出时为零
-func failingSince(latest *probe.HostLatest, expect string) time.Time {
-	if latest == nil {
+// failingSince 现在这一段连续失败里最早那次的时刻：只有它前面还有一次不是失败的时才知道从哪开始；
+// 最近一次不是失败、最近几次全都没打开（更早的滚出去了）、时刻读不出时为零
+func failingSince(recent []probe.Attempt, r rule) time.Time {
+	n := r.consecutiveFailures(recent)
+	if n == 0 || n == len(recent) {
 		return time.Time{}
 	}
-	n := consecutiveFailures(latest.Attempts, expect)
-	if n == 0 || n == len(latest.Attempts) {
-		return time.Time{}
-	}
-	at, err := time.Parse(time.RFC3339, latest.Attempts[n-1].At)
+	at, err := time.Parse(time.RFC3339, recent[n-1].At)
 	if err != nil {
 		return time.Time{}
 	}
 	return at
 }
 
-// recoveredAt 最近几次里最近一次没打开之后第一次打得开的那次（新 → 旧，取第一个没打开的前一个）；
-// 最近一次就没打开、都打得开、没有结果或时刻读不出时为零
-func recoveredAt(latest *probe.HostLatest, expect string) time.Time {
-	if latest == nil {
-		return time.Time{}
-	}
-	for i, a := range latest.Attempts {
-		if succeeded(a.StatusCode, a.ErrorType, expect) {
+// recoveredAt 最近几次里最近一次没打开之后第一次不再失败的那次（新 → 旧，取第一个没打开的前一个）；
+// 最近一次就没打开、没有失败过、没有结果或时刻读不出时为零
+func recoveredAt(recent []probe.Attempt, r rule) time.Time {
+	for i, a := range recent {
+		if r.outcomeOf(a) != outcomeFailed {
 			continue
 		}
 		if i == 0 {
 			return time.Time{}
 		}
-		at, err := time.Parse(time.RFC3339, latest.Attempts[i-1].At)
+		at, err := time.Parse(time.RFC3339, recent[i-1].At)
 		if err != nil {
 			return time.Time{}
 		}

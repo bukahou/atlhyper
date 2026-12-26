@@ -2,6 +2,6 @@
 {{range .Items}}
 • *{{.Head}}*
     {{.Brief}}{{if .Link}}
-    <{{.Link}}|查看事件详情>{{end}}
+    <{{.Link}}|{{$.LinkText}}>{{end}}
 {{end}}{{if .Omitted}}
-另有 {{.Omitted}} 条未列出{{end}}
+{{.Omitted}}{{end}}

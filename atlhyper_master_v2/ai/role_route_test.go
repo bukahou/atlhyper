@@ -127,3 +127,24 @@ func TestRouteRole_SameDecisionAsCall(t *testing.T) {
 		})
 	}
 }
+
+// brokenFallbackRepo 主提供商读得出，按编号读备用提供商时库出错
+type brokenFallbackRepo struct {
+	routeProviderRepo
+	err error
+}
+
+func (r brokenFallbackRepo) GetByID(context.Context, int64) (*database.AIProvider, error) {
+	return nil, r.err
+}
+
+// 额度用完、备用提供商读不出：说读失败，不说成额度用完（那会让人去加额度，也会记进「因额度没查」）
+func TestRouteRole_FallbackUnreadableIsNotExhausted(t *testing.T) {
+	now, fallbackID, broken := time.Now().UTC(), routeFallback.ID, errors.New("disk I/O error")
+	budgets := &routeBudgetRepo{budget: &database.AIRoleBudget{Role: RoleBackground, DailyCallLimit: 3, DailyCallsUsed: 3,
+		DailyResetAt: &now, MonthlyResetAt: &now, FallbackProviderID: &fallbackID}}
+	s := &aiServiceImpl{providerRepo: brokenFallbackRepo{err: broken}, budgetRepo: budgets, budgets: budget.NewLedger(budgets)}
+	if _, err := s.RouteRole(context.Background(), RoleBackground); !errors.Is(err, broken) || errors.Is(err, ErrBudgetExhausted) {
+		t.Errorf("应是读失败、不是额度用完：%v", err)
+	}
+}

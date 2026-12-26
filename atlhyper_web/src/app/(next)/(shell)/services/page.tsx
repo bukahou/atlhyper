@@ -7,13 +7,15 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
+import { useNow } from "@/ui/hooks/useNow";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { insightQuery } from "@/queries/insight";
 import { serviceRowsQuery } from "@/queries/services";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
 import { windowText } from "@/ui/format/time";
-import { Chip } from "@/ui/primitives/basic";
+import { asOfText } from "@/ui/services/as-of";
+import { FilterBar, useEnvFilter } from "@/ui/primitives/FilterBar";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
@@ -21,6 +23,7 @@ import { ServicesViewSwitch } from "@/ui/services/ServicesViewSwitch";
 import { ServicesTable } from "@/ui/services/ServicesTable";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { UntracedServicesTable } from "@/ui/services/UntracedServicesTable";
+import { NoMatch } from "@/ui/states/NoMatch";
 
 export default function ServicesPage() {
   const { t } = useI18n();
@@ -28,55 +31,46 @@ export default function ServicesPage() {
   useCrumbs([{ label: s.crumb }]);
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
+  const now = useNow(60_000);
   const query = useQuery(serviceRowsQuery(clusterId, uiRangeParams(range)));
   const insight = useQuery(insightQuery("services", clusterId, "", true, uiRangeParams(range)));
   const [ns, setNs] = useState("");
   // null = 全部环境；空串 = 未标环境
   const [env, setEnv] = useState<string | null>(null);
-  const total = query.data?.items.length ?? 0;
-  const envFacets = query.data?.facets.environments ?? [];
+  const total = query.data?.items.length;
+  const asOf = asOfText(query.data?.window, s.asOf, now);
+  const envFilter = useEnvFilter(query.data?.facets.environments ?? [], env, setEnv);
   return (
     <main className="content">
       <PageHeader
         className="c12"
         title={s.title}
-        desc={query.data ? fill(s.desc, { count: total }) : ""}
-        actions={
-          <span className="row wrap">
-            <Chip on={ns === ""} onClick={() => setNs("")}>
-              {s.all} <b>{total}</b>
-            </Chip>
-            {(query.data?.facets.namespaces ?? []).map((f) => (
-              <Chip key={f.name} on={ns === f.name} onClick={() => setNs(f.name)}>
-                {f.name} <b>{f.count}</b>
-              </Chip>
-            ))}
-            {envFacets.length > 1 && (
-              <span className="row wrap" role="group" aria-label={s.env.switchLabel}>
-                <Chip on={env === null} onClick={() => setEnv(null)}>
-                  {s.env.all}
-                </Chip>
-                {envFacets.map((f) => (
-                  <Chip key={`env:${f.name}`} on={env === f.name} onClick={() => setEnv(f.name)}>
-                    {f.name || s.env.unlabeled} <b>{f.count}</b>
-                  </Chip>
-                ))}
-              </span>
-            )}
-            <ServicesViewSwitch current="list" />
-          </span>
-        }
+        desc={total !== undefined ? fill(s.desc, { count: total }) : ""}
+        actions={<ServicesViewSwitch current="list" />}
       />
       <InsightLine query={insight} />
+      <FilterBar
+        groups={[
+          {
+            key: "namespace",
+            label: s.cols.namespace,
+            value: ns,
+            options: [{ value: "", label: s.all, count: total }, ...(query.data?.facets.namespaces ?? []).map((f) => ({ value: f.name, label: f.name, count: f.count }))],
+            onChange: setNs,
+            as: "select",
+          },
+          envFilter,
+        ]}
+      />
       <Card
         title={s.tableTitle}
-        aside={<span>{s.sortHint}{query.data ? ` · ${fill(s.seriesStep, { step: windowText(query.data.seriesStepSeconds, t.ui.time.span) })}` : ""}</span>}
+        aside={<span>{s.sortHint}{query.data ? ` · ${fill(s.seriesStep, { step: windowText(query.data.seriesStepSeconds, t.ui.time.span) })}` : ""}{asOf && ` · ${asOf}`}</span>}
         className="c12"
       >
-        <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.empty}>
+        <QueryBlock signal="traces" query={query} range={range} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.empty}>
           {(d) => {
             const rows = d.items.filter((r) => (!ns || r.namespace === ns) && (env === null || r.environment === env));
-            return rows.length === 0 ? <div className="empty">{s.noMatch}</div> : <ServicesTable rows={rows} />;
+            return rows.length === 0 ? <NoMatch onClear={() => { setNs(""); setEnv(null); }} /> : <ServicesTable rows={rows} />;
           }}
         </QueryBlock>
       </Card>
@@ -88,7 +82,7 @@ export default function ServicesPage() {
         <QueryBlock query={query} requireCluster isEmpty={(d) => d.untraced.length === 0} empty={s.untraced.empty}>
           {(d) => {
             const rows = ns ? d.untraced.filter((r) => r.namespace === ns) : d.untraced;
-            return rows.length === 0 ? <div className="empty">{s.untraced.noMatch}</div> : <UntracedServicesTable rows={rows} />;
+            return rows.length === 0 ? <NoMatch onClear={() => setNs("")} /> : <UntracedServicesTable rows={rows} />;
           }}
         </QueryBlock>
       </Card>

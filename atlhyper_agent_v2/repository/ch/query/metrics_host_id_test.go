@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_agent_v2/sdk"
+
 	agentmodel "AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/testutil/mock"
 	"AtlHyper/model_v3/cluster"
@@ -67,7 +69,7 @@ func newRecordingCHClient(t *testing.T, hostIDs ...string) *recordingCHClient {
 	return &recordingCHClient{db: db, hostIDs: hostIDs}
 }
 
-func (c *recordingCHClient) Query(ctx context.Context, q string, args ...any) (*sql.Rows, error) {
+func (c *recordingCHClient) Query(ctx context.Context, q string, args ...any) (sdk.Rows, error) {
 	if strings.Contains(q, "SELECT DISTINCT ResourceAttributes['net.host.name']") {
 		selects := make([]string, 0, len(c.hostIDs))
 		for _, id := range c.hostIDs {
@@ -84,7 +86,7 @@ func (c *recordingCHClient) Query(ctx context.Context, q string, args ...any) (*
 	}
 	return c.db.QueryContext(ctx, "SELECT 1 WHERE 1 = 0")
 }
-func (c *recordingCHClient) QueryRow(ctx context.Context, q string, args ...any) *sql.Row {
+func (c *recordingCHClient) QueryRow(ctx context.Context, q string, args ...any) sdk.Row {
 	return c.db.QueryRowContext(ctx, "SELECT 1 WHERE 1 = 0")
 }
 func (c *recordingCHClient) Ping(ctx context.Context) error { return nil }

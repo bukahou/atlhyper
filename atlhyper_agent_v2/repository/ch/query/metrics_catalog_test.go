@@ -20,13 +20,18 @@ import (
 // 不采 → 查询静默返回空（2026-08 实测 39 个指标处于此状态，四张卡片长期空白）。
 // 本测试直接扫描查询源码里的 'node_*' 字面量，与清单做集合比对，两边任一漏项即失败。
 //
-// 扫描源码而非引用常量，是因为 metrics.go 的 SQL 是内联字符串（1100+ 行），
+// 扫描源码而非引用常量，是因为 metrics*.go 的 SQL 是内联字符串（1100+ 行），
 // 为此全部改写成常量拼接会严重损害 SQL 的可读性 —— 用测试守护比重构更合算。
 
 var nodeMetricLiteral = regexp.MustCompile(`['"](node_[A-Za-z0-9_]+)['"]`)
 
 // metricsSourceFiles 是所有会出现 node_* 查询字面量的源文件。
-var metricsSourceFiles = []string{"metrics.go", "../summary.go", "capacity.go"}
+var metricsSourceFiles = []string{
+	"metrics.go", "metrics_host_id.go", "metrics_node.go", "metrics_series.go", "metrics_node_history.go",
+	"metrics_cpu.go", "metrics_gauges.go", "metrics_disk.go", "metrics_disk_flush.go", "metrics_network.go",
+	"metrics_temperature.go", "metrics_hardware.go", "metrics_system.go",
+	"metrics_history.go", "../summary.go", "capacity.go", "nic_carrier.go",
+}
 
 func scanSourceMetricNames(t *testing.T) map[string]struct{} {
 	t.Helper()

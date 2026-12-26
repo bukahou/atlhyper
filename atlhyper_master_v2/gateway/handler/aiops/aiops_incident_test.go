@@ -23,7 +23,8 @@ type stubIncidentQuery struct {
 	detail    *aiops.IncidentDetail
 	detailErr error
 	target    *model.ConditionTargetView
-	round     *aiops.ExpectedRound
+	planned   []aiops.PlannedRepeat
+	causes    map[string]*model.IncidentCause
 }
 
 func (s *stubIncidentQuery) GetIncidentConditionTarget(context.Context, *aiops.Incident) *model.ConditionTargetView {
@@ -38,8 +39,12 @@ func (s *stubIncidentQuery) GetAIOpsIncidentCounts(context.Context, string, bool
 	return &aiops.IncidentCounts{}, nil
 }
 
-func (s *stubIncidentQuery) GetAIOpsLatestExpectedRound(context.Context, string, bool) (*aiops.ExpectedRound, error) {
-	return s.round, nil
+func (s *stubIncidentQuery) GetAIOpsPlannedRepeats(context.Context, string) ([]aiops.PlannedRepeat, error) {
+	return append([]aiops.PlannedRepeat{}, s.planned...), nil
+}
+
+func (s *stubIncidentQuery) GetIncidentCauses(context.Context, string, []string) (map[string]*model.IncidentCause, error) {
+	return s.causes, nil
 }
 
 func (s *stubIncidentQuery) GetAIOpsIncidentDetail(context.Context, string) (*aiops.IncidentDetail, error) {

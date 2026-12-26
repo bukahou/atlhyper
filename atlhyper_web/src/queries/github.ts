@@ -9,6 +9,7 @@ import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import * as api from "@/api/github";
 import { githubKeys } from "./keys";
 import { REFRESH } from "./refresh";
+import { listField } from "@/lib/unreadable";
 
 /** GitHub App 的连接状态 */
 export function githubConnectionQuery(canManageGitHub: boolean) {
@@ -25,7 +26,7 @@ export function githubConnectionQuery(canManageGitHub: boolean) {
 export function githubReposQuery(canManageGitHub: boolean, connected: boolean) {
   return queryOptions({
     queryKey: githubKeys.repos(),
-    queryFn: async ({ signal }) => (await api.getRepos(signal)).data.data ?? [],
+    queryFn: async ({ signal }) => listField((await api.getRepos(signal)).data.data),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: canManageGitHub && connected,

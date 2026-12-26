@@ -26,30 +26,30 @@ func ValidateNotifyReceiver(req *NotifyReceiverRequest, requireSecret bool) erro
 	case database.NotifyReceiverEmail:
 		return validateNotifyEmail(req.Email, requireSecret)
 	default:
-		return invalidNotify("接收人类型须为 slack 或 email")
+		return invalidNotify("type", ProblemNotAllowed, nil, "接收人类型须为 slack 或 email")
 	}
 }
 
 func validateNotifySlack(input *NotifySlackInput, requireSecret bool) error {
 	if input == nil || input.WebhookURL == "" {
 		if requireSecret {
-			return invalidNotify("Slack 接收人必须填写 Webhook 地址")
+			return invalidNotify("webhookUrl", ProblemRequired, nil, "Slack 接收人必须填写 Webhook 地址")
 		}
 		return nil
 	}
 	if len(input.WebhookURL) > maxNotifyWebhookLength {
-		return invalidNotify("Webhook 地址过长")
+		return invalidNotify("webhookUrl", ProblemTooLong, map[string]any{"max": maxNotifyWebhookLength}, "Webhook 地址过长")
 	}
 	// 解析失败的错误原文会带上地址本身：不透出
 	parsed, err := url.Parse(input.WebhookURL)
 	if err != nil || parsed.Host == "" || containsControlRune(input.WebhookURL) {
-		return invalidNotify("Webhook 地址不是合法的 URL")
+		return invalidNotify("webhookUrl", ProblemFormat, nil, "Webhook 地址不是合法的 URL")
 	}
 	if parsed.Scheme != "https" {
-		return invalidNotify("Webhook 地址必须以 https:// 开头")
+		return invalidNotify("webhookUrl", ProblemNotHTTPS, nil, "Webhook 地址必须以 https:// 开头")
 	}
 	if parsed.User != nil {
-		return invalidNotify("Webhook 地址里不能带账号密码")
+		return invalidNotify("webhookUrl", ProblemHasCredentials, nil, "Webhook 地址里不能带账号密码")
 	}
 	return nil
 }
@@ -58,19 +58,19 @@ func validateNotifySlack(input *NotifySlackInput, requireSecret bool) error {
 func validateNotifyEmail(input *NotifyEmailInput, requireConfig bool) error {
 	if input == nil {
 		if requireConfig {
-			return invalidNotify("邮件接收人必须填写收件人")
+			return invalidNotify("toAddresses", ProblemRequired, nil, "邮件接收人必须填写收件人")
 		}
 		return nil
 	}
 	switch {
 	case len(input.ToAddresses) == 0:
-		return invalidNotify("至少需要一个收件人")
+		return invalidNotify("toAddresses", ProblemRequired, nil, "至少需要一个收件人")
 	case len(input.ToAddresses) > maxNotifyRecipients:
-		return invalidNotify("收件人不能超过 %d 个", maxNotifyRecipients)
+		return invalidNotify("toAddresses", ProblemTooMany, map[string]any{"max": maxNotifyRecipients}, "收件人不能超过 %d 个", maxNotifyRecipients)
 	}
 	for _, recipient := range input.ToAddresses {
 		if !isPlainMailAddress(recipient) {
-			return invalidNotify("收件人地址不是合法的邮箱")
+			return invalidNotify("toAddresses", ProblemFormat, nil, "收件人地址不是合法的邮箱")
 		}
 	}
 	return nil
@@ -82,22 +82,22 @@ func validateNotifyEmail(input *NotifyEmailInput, requireConfig bool) error {
 func ValidateNotifySMTP(req *UpdateNotifySMTPRequest, requirePassword bool) error {
 	switch {
 	case req.Host == "":
-		return invalidNotify("SMTP 主机不能为空")
+		return invalidNotify("host", ProblemRequired, nil, "SMTP 主机不能为空")
 	case len(req.Host) > maxNotifyMatcherLength || strings.ContainsAny(req.Host, " \t/") || containsControlRune(req.Host):
-		return invalidNotify("SMTP 主机不合法")
+		return invalidNotify("host", ProblemFormat, nil, "SMTP 主机不合法")
 	case req.Port < 1 || req.Port > 65535:
-		return invalidNotify("SMTP 端口须在 1–65535 之间")
+		return invalidNotify("port", ProblemOutOfRange, map[string]any{"min": 1, "max": 65535}, "SMTP 端口须在 1–65535 之间")
 	case req.User == "":
-		return invalidNotify("SMTP 账号不能为空")
+		return invalidNotify("user", ProblemRequired, nil, "SMTP 账号不能为空")
 	case len(req.User) > maxNotifyMatcherLength || containsControlRune(req.User):
-		return invalidNotify("SMTP 账号不合法")
+		return invalidNotify("user", ProblemFormat, nil, "SMTP 账号不合法")
 	case requirePassword && req.Password == "":
-		return invalidNotify("第一次保存发件设置必须填写 SMTP 密码")
+		return invalidNotify("password", ProblemRequired, nil, "第一次保存发件设置必须填写 SMTP 密码")
 	case len(req.Password) > maxNotifySecretLength:
-		return invalidNotify("SMTP 密码过长")
+		return invalidNotify("password", ProblemTooLong, map[string]any{"max": maxNotifySecretLength}, "SMTP 密码过长")
 	}
 	if req.FromAddress != "" && !isPlainMailAddress(req.FromAddress) {
-		return invalidNotify("发件人地址不是合法的邮箱")
+		return invalidNotify("fromAddress", ProblemFormat, nil, "发件人地址不是合法的邮箱")
 	}
 	return nil
 }

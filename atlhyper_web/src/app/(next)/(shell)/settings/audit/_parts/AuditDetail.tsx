@@ -19,6 +19,8 @@ export function AuditDetail({ log, real }: { log: AuditLogItem; real: boolean })
   const command = useQuery(commandStatusQuery(commandId, real));
   const duration = (ms: number) => (ms >= 1000 ? fill(a.seconds, { n: (ms / 1000).toFixed(1) }) : fill(a.ms, { n: ms }));
 
+  // AtlHyper 自己执行没做成的记的是原因代码；其余（与以前的）是原文
+  const errorText = (raw: string) => (t.ui.incidents.plans.held as Record<string, string>)[raw] ?? (t.ui.incidents.plans.errors as Record<string, string>)[raw] ?? raw;
   const commandRows = (): [string, React.ReactNode][] => {
     if (!commandId) return [];
     const status: CommandStatus | null | undefined = real ? command.data : MOCK_COMMAND_STATUS;
@@ -29,7 +31,7 @@ export function AuditDetail({ log, real }: { log: AuditLogItem; real: boolean })
     const label = a.commandStatus[status.status];
     const took = status.startedAt && status.finishedAt ? fill(d.took, { status: label, time: duration(Date.parse(status.finishedAt) - Date.parse(status.startedAt)) }) : label;
     const reason = status.result && !status.result.success ? (a.failCodes as Record<string, string>)[status.result.code ?? "failed"] ?? a.failCodes.failed : "";
-    const rows: [string, React.ReactNode][] = [[d.command, reason ? `${took}。${reason}` : took]];
+    const rows: [string, React.ReactNode][] = [[d.command, reason ? `${took}${t.ui.join.stop}${t.ui.join.sentence}${reason}` : took]];
     if (status.clusterId) rows.push([d.target, fill(d.clusterAgent, { cluster: status.clusterId })]);
     return rows;
   };
@@ -43,7 +45,7 @@ export function AuditDetail({ log, real }: { log: AuditLogItem; real: boolean })
           ...(log.requestSummary ? [[d.body, <span className="mono" key="b">{log.requestSummary}</span>] as [string, React.ReactNode]] : []),
           ...(log.planGaps ? [[d.planGaps, log.planGaps.length > 0 ? gapsList(log.planGaps, t.ui.incidents.plans.gaps) : d.planGapsNone] as [string, React.ReactNode]] : []),
           [d.httpStatus, <span className="num" key="s">{log.status}</span>],
-          ...(log.errorMessage ? [[d.error, log.errorMessage] as [string, React.ReactNode]] : []),
+          ...(log.errorMessage ? [[d.error, errorText(log.errorMessage)] as [string, React.ReactNode]] : []),
           [d.duration, duration(log.durationMs)],
           [d.ip, <span className="mono" key="i">{log.ip}</span>],
         ]}

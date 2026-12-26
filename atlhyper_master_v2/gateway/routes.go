@@ -10,25 +10,10 @@
 package gateway
 
 import (
-	"AtlHyper/atlhyper_master_v2/actions"
-	"AtlHyper/atlhyper_master_v2/alertcond"
-	"AtlHyper/atlhyper_master_v2/capacity"
-	"AtlHyper/atlhyper_master_v2/codechanges"
-	"AtlHyper/atlhyper_master_v2/detector"
-	"AtlHyper/atlhyper_master_v2/entrypath"
-	"AtlHyper/atlhyper_master_v2/errorgroups"
-	"AtlHyper/atlhyper_master_v2/incidentflow"
-	"AtlHyper/atlhyper_master_v2/podmetrics"
-	"AtlHyper/atlhyper_master_v2/postmortem"
-	"AtlHyper/atlhyper_master_v2/probes"
-	"AtlHyper/atlhyper_master_v2/profiles"
-	"AtlHyper/atlhyper_master_v2/telemetry"
-	"context"
 	"net/http"
-	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/auth/oidc"
+	"AtlHyper/atlhyper_master_v2/probes"
+
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
@@ -39,11 +24,9 @@ import (
 	settingsHandler "AtlHyper/atlhyper_master_v2/gateway/handler/settings"
 	sloHandler "AtlHyper/atlhyper_master_v2/gateway/handler/slo"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/releasecompare"
-	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -94,178 +77,6 @@ const (
 	mDelete = http.MethodDelete
 )
 
-// routeSpec 一条路由声明：同一路径的不同方法各自声明权限与是否审计。
-// routes_test.go 遍历全部声明，守住「写方法不挂 0 级权限」「2 级以上的写一律审计」等规则。
-type routeSpec struct {
-	method  string
-	path    string
-	perm    perm // 空 = 无需主体
-	audited bool
-	// 审计记录里的动作与对象名（规格的 AuditActionName / AuditResourceName 枚举与之核对，界面按它翻译）
-	auditAction, auditResource string
-	// agentQuery 处理时会经指令通道向 Agent 现查：另按调用者限频（agentQueryRatePerMinute）
-	agentQuery bool
-}
-
-// Sessions 网页登录的会话（auth/session.Manager 满足）：每个请求核对访问令牌；登录建会话，刷新、退出
-type Sessions interface {
-	middleware.AccessVerifier
-	handler.SessionAPI
-}
-
-// Router 路由管理器
-type Router struct {
-	specs          []routeSpec
-	agentLimit     func(http.Handler) http.Handler // 会向 Agent 现查的接口共用一个按调用者的额度（registerRoutes 里建）
-	mux            *http.ServeMux
-	service        service.Service
-	sessions       Sessions
-	database       *database.DB
-	aiService      ai.AIService
-	analyzeTrigger aiopsHandler.AnalyzeTrigger
-	ghClient       github.Client
-	oidc           *oidc.Module              // 可选，nil = 外部身份登录未启用
-	mcpEntry       ListenerState             // 可选，nil = 没配 MCP 入口
-	notifyTester   adminHandler.NotifyTester // 可选，nil = 接收人测试发送不可用
-	planner        actions.Planner
-	autonomy       actions.AutonomySettings
-	writing        handler.WritingLanguageSettings
-	conditions     alertcond.Conditions
-	detectors      detector.Switches
-	profiles       profiles.Profiles
-	capacity       capacity.Capacity
-	errorGroups    errorgroups.ErrorGroups
-	codeChanges    codechanges.CodeChanges
-	codeSources    handler.CodeSources
-	codeLocate     handler.CodeLocate
-	probes         probes.Probes
-	entryPaths     entrypath.EntryPaths // 可选，nil = 入口路径接口 503
-	postmortems    postmortem.Postmortems
-	incidentFlow   incidentflow.Owners
-	podMetrics     podmetrics.PodMetrics
-	// conformanceRecheck 接入体检的立刻重查；nil = 接口 404
-	conformanceRecheck handler.ConformanceRechecker
-	auditRetention     time.Duration
-	// conversationRetention AI 对话多久没再提问就删（提问页照着说）
-	conversationRetention time.Duration
-}
-
-// SetOIDC 注入外部身份登录模块（可选）
-func (r *Router) SetOIDC(m *oidc.Module) { r.oidc = m }
-
-// SetNotifyTester 注入接收人测试发送（可选，由通知模块提供）
-func (r *Router) SetNotifyTester(t adminHandler.NotifyTester) { r.notifyTester = t }
-
-// SetAuditRetention 审计记录保留多久（审计页照着说）
-func (r *Router) SetAuditRetention(d time.Duration) { r.auditRetention = d }
-
-// SetConversationRetention AI 对话多久没再提问就删（提问页照着说）
-func (r *Router) SetConversationRetention(d time.Duration) { r.conversationRetention = d }
-
-// SetPlanner 注入方案服务（可选；没有时方案列表为空、写操作 404）
-func (r *Router) SetPlanner(p actions.Planner) { r.planner = p }
-
-// SetAutonomy 注入档位设置（A2）；nil = 档位接口返回 404
-func (r *Router) SetAutonomy(a actions.AutonomySettings) { r.autonomy = a }
-
-// SetWritingLanguage 注入后台调查与复盘的写作语言；nil = 接口返回 404
-func (r *Router) SetWritingLanguage(w handler.WritingLanguageSettings) { r.writing = w }
-
-// SetConditions 注入告警条件（A5）；nil = 列表为空、写操作 404
-func (r *Router) SetConditions(c alertcond.Conditions) { r.conditions = c }
-
-// SetDetectors 注入自带检测的开关；nil = 接口 404
-func (r *Router) SetDetectors(d detector.Switches) { r.detectors = d }
-
-// SetProfiles 注入按需剖析（S3）；nil = 接口 404
-func (r *Router) SetProfiles(p profiles.Profiles) { r.profiles = p }
-
-// SetCapacity 注入容量（S6）；nil = 接口 404
-func (r *Router) SetCapacity(c capacity.Capacity) { r.capacity = c }
-
-// SetCodeChanges 注入代码改动；nil = 接口 404
-func (r *Router) SetCodeChanges(c codechanges.CodeChanges) { r.codeChanges = c }
-
-// SetCodeSources 注入代码来源；nil = 接口 404
-func (r *Router) SetCodeSources(c handler.CodeSources) { r.codeSources = c }
-
-// SetCodeLocate 出错的地方到代码、片段、提交、修改历史
-func (r *Router) SetCodeLocate(c handler.CodeLocate) { r.codeLocate = c }
-
-// SetErrorGroups 注入错误合并（S4）；nil = 接口 404
-func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }
-
-// SetProbes 注入外部探测（S1）；nil = 接口 404
-func (r *Router) SetProbes(p probes.Probes) { r.probes = p }
-
-// ListenerState 另一个监听端口现在是否在接受连接（MCP 入口）
-type ListenerState interface {
-	Serving() bool
-}
-
-// SetMCPEntry 注入 MCP 入口的监听状态：配了时 /health 要它在监听才算健康；nil = 没配 MCP 入口（不看它）
-func (r *Router) SetMCPEntry(l ListenerState) { r.mcpEntry = l }
-
-// SetEntryPaths 注入入口路径（设置 → 集群 → 入口路径）；nil = 接口 503
-func (r *Router) SetEntryPaths(p entrypath.EntryPaths) { r.entryPaths = p }
-
-// SetPostmortems 注入复盘（A4）；nil = 复盘接口 404
-func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }
-
-// SetIncidentFlow 注入事件处理流程（可选；没有时认领等写操作 404）
-func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }
-
-// SetPodMetrics 注入 Pod 的资源曲线（C2）；nil = 接口 404
-func (r *Router) SetPodMetrics(p podmetrics.PodMetrics) { r.podMetrics = p }
-
-// SetConformanceRecheck 注入接入体检的立刻重查；nil = 接口 404
-func (r *Router) SetConformanceRecheck(c handler.ConformanceRechecker) { r.conformanceRecheck = c }
-
-// NewRouter 创建路由管理器
-func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger aiopsHandler.AnalyzeTrigger, ghClient github.Client, sessions Sessions) *Router {
-	return &Router{
-		mux:            http.NewServeMux(),
-		service:        svc,
-		sessions:       sessions,
-		database:       db,
-		aiService:      aiSvc,
-		analyzeTrigger: trigger,
-		ghClient:       ghClient,
-	}
-}
-
-// Handler 返回包装了中间件的 Handler
-// 顺序: Logging -> CORS -> LimitBody（请求体上限）-> Authenticate（核对访问令牌、解析主体）-> mux（各路由自带权限检查）
-func (r *Router) Handler() http.Handler {
-	r.registerRoutes()
-	limitBody := middleware.LimitBody(maxRequestBodyBytes())
-	rateLimit := middleware.RateLimitByClientIP(positiveOr(config.GlobalConfig.Server.RateLimitPerMinute, 3000), config.GlobalConfig.Server.ClientIPHeader)
-	return middleware.Logging(middleware.CORS(limitBody(rateLimit(middleware.Authenticate(r.sessions)(r.mux)))))
-}
-
-func positiveOr(v, def int) int {
-	if v > 0 {
-		return v
-	}
-	return def
-}
-
-// loginLimited 登录类入口另按客户端地址限次（防止猜密码）
-func loginLimited(h http.HandlerFunc) http.HandlerFunc {
-	limit := middleware.RateLimitByClientIP(positiveOr(config.GlobalConfig.Server.LoginRateLimitPerMinute, 20), config.GlobalConfig.Server.ClientIPHeader)
-	return limit(h).ServeHTTP
-}
-
-// defaultMaxRequestBodyBytes 配置缺省（如测试里未加载配置）时的请求体上限
-const defaultMaxRequestBodyBytes = 1 << 20
-
-func maxRequestBodyBytes() int64 {
-	if n := config.GlobalConfig.Server.MaxRequestBodyBytes(); n > 0 {
-		return n
-	}
-	return defaultMaxRequestBodyBytes
-}
-
 // registerRoutes 注册所有路由
 func (r *Router) registerRoutes() {
 	r.agentLimit = middleware.RateLimitByCaller(agentQueryRatePerMinute, config.GlobalConfig.Server.ClientIPHeader)
@@ -298,8 +109,12 @@ func (r *Router) registerRoutes() {
 	serviceAccountH := k8sHandler.NewServiceAccountHandler(r.service)
 
 	// 创建 Handlers — 可观测性 (package observe)
-	nodeMetricsH := observeHandler.NewNodeMetricsHandler(r.service, r.service)
+	nodeMetricsH := observeHandler.NewNodeMetricsHandler(r.service, r.service, r.service)
 	observeH := observeHandler.NewObserveHandler(r.service, r.service)
+	if r.agentQueries != nil {
+		observeH.ShareQueries(r.agentQueries)
+	}
+	observeH.SetOwnAITools(r.ownAITools)
 
 	// 创建 Handlers — SLO (package slo)
 	sloH := sloHandler.NewSLOHandler(r.service, r.service)
@@ -406,6 +221,7 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan", "create", "action_plan", capacityH.ProposePlan)
 	r.agentRoute(mGet, pMetricsRead, "/api/v2/node-metrics/{name}/history", nodeMetricsH.History)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/freshness", observeH.Freshness)
+	r.route(mGet, pMetricsRead, "/api/v2/observe/platform", handler.NewPlatformHandler(r.platform).Health)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/summary", observeH.MetricsSummary)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes", observeH.MetricsNodes)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}", observeH.MetricsNodeDetail)
@@ -431,7 +247,8 @@ func (r *Router) registerRoutes() {
 	// 配置页签给环境变量：字面值按 workload.env.read 裁剪（与资源抽屉同一个中间件）
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}", middleware.RedactEnvValues(middleware.PermWorkloadEnvRead, handler.WithFromTo(servicesH.Detail)))
 	// 服务详情图上的发布标记与前后对比（按时间窗现查服务统计，与上面同一条查询通道与缓存）
-	releasesH := handler.NewServiceReleasesHandler(releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: r.service, Changes: r.service, APM: observeH.APMQuerier()}))
+	releases := releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: r.service, Changes: r.service, APM: observeH.APMQuerier()})
+	releasesH := handler.NewServiceReleasesHandler(releases)
 	r.agentRoute(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}/releases", handler.WithFromTo(releasesH.List))
 	// 接入体检：报了 / 缺了是约定名（0 级）；「收到了但不认识的名字」与链路属性同级（traces.read），在 handler 里裁剪
 	conformanceH := handler.NewConformanceHandler(r.service, r.conformanceRecheck)
@@ -455,20 +272,17 @@ func (r *Router) registerRoutes() {
 	r.agentRoute(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}/evidence", aiopsIncidentH.Evidence)
 	r.route(mGet, middleware.Permission(model.InvestigationPermission), "/api/v2/aiops/incidents/{id}/investigation", aiopsIncidentH.Investigation)
 
-	// 方案（A1）：看要 aiops.read；批准、只要方案要 cluster.operate 并审计
+	// 方案（A1）：看要能看到操作人（PermOperatorsRead）；批准、只要方案要 cluster.operate 并审计
 	plansH := handler.NewPlansHandler(r.planner)
 	r.route(mGet, handler.PermOperatorsRead, "/api/v2/plans", plansH.List)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans", "create", "action_plan", plansH.Create)
 	r.route(mGet, handler.PermOperatorsRead, "/api/v2/plans/{id}", plansH.Get)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/approve", "execute", "action_plan", plansH.Approve)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/keep", "update", "action_plan", plansH.Keep)
+	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/withdraw", "update", "action_plan", plansH.Withdraw)
+	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/verify", "update", "action_plan", plansH.Verify)
 
-	// 事件的处理人（A3）：认领、转交、放手要 incident.manage 并审计
-	ownerH := handler.NewIncidentOwnerHandler(r.incidentFlow)
-	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/claim", "update", "incident_owner", ownerH.Claim)
-	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/handoff", "update", "incident_owner", ownerH.Handoff)
-	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/release", "update", "incident_owner", ownerH.Release)
-	r.route(mGet, pIncidentManage, "/api/v2/users/assignable", ownerH.Assignable)
+	r.registerIncidentHandling()
 
 	// 复盘（A4）：读写要 incident.manage；起草要用大模型，要 ai.analyze（同为运维档）
 	pmH := handler.NewPostmortemHandler(r.postmortems)
@@ -493,7 +307,7 @@ func (r *Router) registerRoutes() {
 
 	r.route(mGet, pCommandsRead, "/api/v2/commands/{id}", commandH.GetStatus)
 
-	// AI 对话（SSE 流式响应的 WriteTimeout 在 handler 内处理；删除会话在 handler 内另需 Operator）
+	// AI 对话（SSE 流式响应的 WriteTimeout 在 handler 内处理；删除会话另有自己的权限）
 	if r.aiService != nil {
 		aiH := aiopsHandler.NewAIHandler(r.aiService, r.conversationRetention)
 		r.route(mGet, pAIChat, "/api/v2/ai/conversations", aiH.Conversations)
@@ -530,7 +344,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pClusterRead, "/api/v2/resources/counts", handler.NewResourceCountsHandler(r.service).Get)
 
 	// 每页顶上那句结论：每个 scope 一条路由，权限与那一页的主体数据相同
-	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Resource: r.service, Services: r.service, Incidents: r.service, SLO: r.service, Trace: observeH, Capacity: r.capacity, Errors: r.errorGroups, Probes: probeListSource(r.probes)}), observeH)
+	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Platform: r.platform, Resource: r.service, Services: r.service, Releases: releases, Incidents: r.service, SLO: r.service, Trace: observeH, Capacity: r.capacity, Errors: r.errorGroups, Probes: probeListSource(r.probes)}), observeH)
 	r.route(mGet, pClusterRead, "/api/v2/overview/brief", handler.NewOverviewBriefHandler(insight.NewBriefer(r.service)).Brief)
 	r.route(mGet, pClusterRead, "/api/v2/search", handler.NewSearchHandler(r.service).Search)
 	for _, ir := range []struct {
@@ -587,6 +401,8 @@ func (r *Router) registerRoutes() {
 	r.routeAuditedOnDemand(mGet, pCodeRead, "/api/v2/code/snippet", "read", database.AuditResourceCodeSnippet, codeLocateH.Snippet)
 	r.routeAuditedOnDemand(mGet, pCodeRead, "/api/v2/code/commits/{sha}", "read", database.AuditResourceCodeCommit, codeLocateH.Commit)
 	r.route(mGet, pCodeRead, "/api/v2/code/history", codeLocateH.History)
+	codeFixesH := handler.NewCodeFixesHandler(r.service, r.codeLocate)
+	r.routeAuditedOnDemand(mGet, middleware.Permission(model.InvestigationPermission), "/api/v2/aiops/incidents/{id}/code-fixes", "read", database.AuditResourceCodeSnippet, codeFixesH.List)
 	r.routeAudited(mPost, pIncidentManage, "/api/v2/errors/{fingerprint}/known", "update", "error_group", errorGroupsH.MarkKnown)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries", notifyH.ListDeliveries)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries/{id}/message", notifyH.GetDeliveryMessage)
@@ -619,7 +435,6 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pAIAnalyze, "/api/v2/aiops/ai/analyze", "execute", "ai_analysis", aiopsAIH.AnalyzeHandler)
 
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/providers", aiProviderH.ProvidersHandler)
-	r.route(mGet, pAISettingsRead, "/api/v2/ai/settings", aiProviderH.SettingsHandler)
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/budgets", aiProviderH.BudgetsHandler)
 	autonomyH := handler.NewAutonomyHandler(r.autonomy)
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/autonomy", autonomyH.Get)
@@ -682,90 +497,6 @@ func (r *Router) registerRoutes() {
 	} else {
 		r.route(mGet, pGitHubStatusRead, "/api/github/connection", settingsHandler.GitHubNotConfigured)
 	}
-}
-
-// ================================================================
-// 路由注册辅助函数
-// 审计中间件包装在权限检查之外：无论成功或权限不足，都会记录
-// ================================================================
-
-// open 注册无需主体的路由
-func (r *Router) open(method, path string, h http.HandlerFunc) {
-	r.handle(routeSpec{method: method, path: path}, h)
-}
-
-// openAudited 注册无需主体、需要审计的路由（登录、第三方回跳）
-func (r *Router) openAudited(method, path, action, resource string, h http.HandlerFunc) {
-	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource}, r.audit(action, resource)(h))
-}
-
-// routeAuditedOnDemand 注册需要权限、只在处理函数要求时才记审计的读路由（私有仓库的代码，见 middleware.KeepAuditRecord）
-// 顺序: Audit -> RequirePermission -> Handler（权限不够时处理函数没跑，不留记录）
-func (r *Router) routeAuditedOnDemand(method string, p perm, path, action, resource string, h http.HandlerFunc) {
-	r.handle(routeSpec{method: method, path: path, perm: p, audited: true, auditAction: action, auditResource: resource},
-		middleware.AuditWithClientIP(r.database.Audit, middleware.AuditConfig{Action: action, Resource: resource, OnDemand: true}, config.GlobalConfig.Server.ClientIPHeader)(middleware.RequirePermission(p, h)))
-}
-
-// openAuditedOnDemand 注册无需主体、只在处理函数要求时才记审计的路由（见 middleware.KeepAuditRecord）
-func (r *Router) openAuditedOnDemand(method, path, action, resource string, h http.HandlerFunc) {
-	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource},
-		middleware.AuditWithClientIP(r.database.Audit, middleware.AuditConfig{Action: action, Resource: resource, OnDemand: true}, config.GlobalConfig.Server.ClientIPHeader)(h))
-}
-
-// route 注册需要权限的路由
-func (r *Router) route(method string, p perm, path string, h http.HandlerFunc) {
-	r.handle(routeSpec{method: method, path: path, perm: p}, middleware.RequirePermission(p, h))
-}
-
-// agentQueryRatePerMinute 会向 Agent 现查的接口每个调用者（登录的人按用户、访客按地址）每分钟合计多少次。
-// Agent 一个话题一次只做一条，这些接口不论访客与否每一次都可能是一条新指令；
-// 一个页面一次取数约 10 个这类请求，按一两秒一个页面点也够用（全站按地址的上限见 RateLimitPerMinute）
-const agentQueryRatePerMinute = 240
-
-// agentRoute 注册需要权限、处理时会向 Agent 现查的路由：先按调用者限频，再查权限
-func (r *Router) agentRoute(method string, p perm, path string, h http.HandlerFunc) {
-	limited := r.agentLimit(middleware.RequirePermission(p, h))
-	r.handle(routeSpec{method: method, path: path, perm: p, agentQuery: true}, limited.ServeHTTP)
-}
-
-// routeAudited 注册需要权限且审计的路由
-// 顺序: Audit -> RequirePermission -> Handler
-func (r *Router) routeAudited(method string, p perm, path, action, resource string, h http.HandlerFunc) {
-	r.handle(routeSpec{method: method, path: path, perm: p, audited: true, auditAction: action, auditResource: resource}, r.audit(action, resource)(middleware.RequirePermission(p, h)))
-}
-
-// handle 以「方法 路径」模式注册（Go 1.22 起的 ServeMux 语法），并登记路由声明
-func (r *Router) handle(spec routeSpec, h http.HandlerFunc) {
-	r.specs = append(r.specs, spec)
-	r.mux.HandleFunc(spec.method+" "+spec.path, telemetry.Route(spec.path, h))
-}
-
-// audit 创建审计中间件
-func (r *Router) audit(action, resource string) func(http.HandlerFunc) http.HandlerFunc {
-	return middleware.AuditWithClientIP(r.database.Audit, middleware.AuditConfig{
-		Action:   action,
-		Resource: resource,
-	}, config.GlobalConfig.Server.ClientIPHeader)
-}
-
-// healthCheck 健康检查（存活 / 就绪探针共用）：数据库 2 秒内 ping 不通、或配了 MCP 入口而它没在监听，就是 503
-func (r *Router) healthCheck(w http.ResponseWriter, req *http.Request) {
-	if r.database != nil && r.database.Conn != nil {
-		ctx, cancel := context.WithTimeout(req.Context(), 2*time.Second)
-		defer cancel()
-		if err := r.database.Conn.PingContext(ctx); err != nil {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte("database unavailable"))
-			return
-		}
-	}
-	if r.mcpEntry != nil && !r.mcpEntry.Serving() {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = w.Write([]byte("mcp entry not serving"))
-		return
-	}
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte("ok"))
 }
 
 // probeListSource 没接探测时为 nil（SLO 结论不说证书），不把空的 probes.Probes 包成非空接口

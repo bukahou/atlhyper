@@ -7,9 +7,15 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
+	"AtlHyper/atlhyper_master_v2/aiops/memoryfill"
+	"AtlHyper/atlhyper_master_v2/aiops/sustained"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/notifier/source"
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
+	logmodel "AtlHyper/model_v3/log"
 	"AtlHyper/model_v3/probe"
 )
 
@@ -24,6 +30,13 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 			// σ 的下限（与异常检测、平时的范围同一份）：一般指标按平时值的比例，错误率按百分点
 			SigmaFloorPercent:         aiops.UsualSigmaFloorRatio * 100,
 			ErrorRateSigmaFloorPoints: aiops.UsualIngressErrorRateSigmaFloor,
+			SlowP99Ms:                 apm.HighP99LatencyMs, ErrorLogCount: baseline.LogErrorSpikeCount, ErrorLogSeconds: int(logmodel.SummaryWindow.Seconds()),
+			OverUsualTimes: sustained.OverUsualTimes,
+		},
+		model.DetectorSustained: {
+			WorseDays: sustained.CompareDays, WorseErrorPercent: sustained.MinErrorPercent, WorseErrorTimes: sustained.ErrorTimes, WorseManyErrorsPercent: sustained.ManyErrorsPercent,
+			WorseLatencyTimes: sustained.LatencyTimes, WorseSlowerMs: sustained.MinSlowerMs, WorseLogTimes: sustained.LogTimes, WorseRequestsPercent: sustained.RequestsLeftPercent,
+			WorseHoldSeconds: int(sustained.Hold.Seconds()), WorseHoldManySeconds: int(sustained.HoldMany.Seconds()), WorseNoRequestSeconds: int(sustained.NoRequestFor.Seconds()),
 		},
 		model.DetectorContainer: {
 			Reasons:                  baseline.ContainerAnomalyReasons,
@@ -31,10 +44,21 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 			RecentCrashStableSeconds: int(baseline.RecentCrashStableReady.Seconds()),
 			RecentCrashRepeatSeconds: int(baseline.RepeatCrashWindow.Seconds()),
 		},
+		model.DetectorMemoryFilling: {
+			MemoryAheadSeconds: int(memoryfill.Ahead.Seconds()), MemoryRiseSeconds: int(memoryfill.MinRise.Seconds()), MemoryNearPercent: memoryfill.NearPercent, MemoryNewPercent: memoryfill.NewNearPercent,
+			MemoryKnownDays: int(memoryfill.KnownAfter.Hours() / 24), MemoryLongRisePercent: memoryfill.LongRisePercent, MemoryUsualDays: memoryfill.UsualDays,
+		},
+		model.DetectorRolloutStuck:     {RolloutDeadlineSeconds: int(cluster.DefaultProgressDeadline.Seconds())},
 		model.DetectorJobFailed:        {JobFailedWindowSeconds: int(baseline.RecentJobFailureWindow.Seconds())},
 		model.DetectorAgentOffline:     {OfflineSeconds: int(heartbeatExpire.Seconds())},
+		model.DetectorTelemetryGap:     {TelemetryGapSeconds: int(source.TelemetryGapNotifyAfter.Seconds()), TelemetrySteadySeconds: int(source.TelemetryGapSteady.Seconds())},
 		model.DetectorProbeUnreachable: {FailAfter: probe.DefaultFail, ProbeIntervalSeconds: probe.DefaultInterval, RecoverSeconds: model.ProbeRecoverSeconds},
 		model.DetectorCertExpiring:     {CertWarnDays: model.ProbeCertWarnDays, CertRenewLookbackDays: model.ProbeCertRenewLookbackDays},
+		model.DetectorPlatformHealth: {
+			PlatformIntervalSeconds: int(cluster.PlatformCheckInterval.Seconds()), PlatformBadRounds: cluster.PlatformBadRounds, PlatformSlowMs: cluster.PlatformSlowMs,
+			DiskWriteHighMs: model.DiskWriteHighMs, DiskWriteHighSeconds: int(model.DiskWriteHighFor.Seconds()),
+			DiskWriteCriticalMs: model.DiskWriteCriticalMs, DiskWriteCriticalSeconds: int(model.DiskWriteCriticalFor.Seconds()),
+		},
 	}
 }
 

@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import "@/ui/styles/app.css";
 import "@/ui/styles/pages.css";
+import "@/ui/styles/glance.css";
 import { uiFontVariables } from "@/ui/fonts";
 import { THEME_BOOT_SRC } from "@/ui/theme-boot";
 import { NextProviders } from "./providers";
 
+// 网页描述跟着界面语言走，写在 providers 里（服务端不知道看的人用哪种语言）
 export const metadata: Metadata = {
   title: "AtlHyper",
-  description: "AtlHyper：从现象一环一环追到源头的监控平台",
 };
 
 /** 根布局：样式、字体、Provider（主题、语言、取数、会话） */

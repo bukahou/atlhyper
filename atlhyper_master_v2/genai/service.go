@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"golang.org/x/sync/errgroup"
+
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
@@ -36,6 +38,7 @@ const (
 // Service 组装「AI 应用」页的数
 type Service struct {
 	src Source
+	own OwnTools // AtlHyper 自己的工具与不在链路里的记录（SetOwn 接上）
 }
 
 // NewGenAIService 创建 AI 应用的组装服务
@@ -62,19 +65,22 @@ func (s *Service) Uses(ctx context.Context, clusterID string, from, to time.Time
 		loc = time.UTC
 	}
 	var calls apm.GenAICallList
-	if err := s.query(ctx, clusterID, command.QueryTracesParams{SubAction: command.TraceGenAICalls, TimeWindow: window(from, to), Limit: summaryLimit}, usesTTL, &calls); err != nil {
-		return nil, err
-	}
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		return s.query(gctx, clusterID, command.QueryTracesParams{SubAction: command.TraceGenAICalls, TimeWindow: window(from, to), Limit: summaryLimit}, usesTTL, &calls)
+	})
 	dayStart := startOfDay(to, loc).AddDate(0, 0, -(dailyDays - 1))
 	var daily []apm.GenAIDailyUsage
 	p := command.QueryTracesParams{SubAction: command.TraceGenAIUses, TimeWindow: window(dayStart, to)}
 	if loc != time.UTC {
 		p.TZ = loc.String()
 	}
-	if err := s.query(ctx, clusterID, p, dailyTTL, &daily); err != nil {
+	g.Go(func() error { return s.query(gctx, clusterID, p, dailyTTL, &daily) })
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 	out := BuildUses(&calls, daily, from, to, filter, loc)
+	out.Tools = s.tools(ctx, clusterID, &calls, daily, model.GenAIOwnQuery{ClusterID: clusterID, From: from.UTC(), To: to.UTC()}, filter)
 	return &out, nil
 }
 

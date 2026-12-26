@@ -69,6 +69,8 @@ func (m *mockBusForOverview) EnqueueCommand(clusterID, topic string, cmd *comman
 func (m *mockBusForOverview) GetCommandStatus(cmdID string) (*command.Status, error) {
 	return m.status, m.err
 }
+func (m *mockBusForOverview) WithdrawCommand(string) {}
+
 func (m *mockBusForOverview) WaitCommandResult(ctx context.Context, cmdID string, timeout time.Duration) (*command.Result, error) {
 	return nil, m.err
 }

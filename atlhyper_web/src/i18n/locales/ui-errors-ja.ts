@@ -8,6 +8,7 @@ export const errorsJa: typeof errorsZh = {
   title: "エラー",
   desc: "同じ種類のエラーを 1 行にまとめます。新しく現れたものか以前からあるものか、いつ始まったか、どれだけのリクエストに影響したかを確認できます。",
   all: "すべて",
+  classLabel: "どちらの問題",
   service: "サービス",
   allServices: "すべてのサービス",
   /** 「服务」下拉的一项：名字唯一时 */
@@ -35,8 +36,8 @@ export const errorsJa: typeof errorsZh = {
   },
   chart: {
     title: "時間帯ごとのエラー回数",
-    sub: "新規・再発のものは別の色で表示します",
-    fresh: "新規・再発",
+    sub: "サーバー側で新しく現れたものは赤で表示します",
+    fresh: "新規",
     old: "その他",
     empty: "この期間、エラーはありません。",
     unit: "{n} 回",
@@ -51,15 +52,14 @@ export const errorsJa: typeof errorsZh = {
     colFirst: "初回",
     colLast: "最新",
     empty: "この期間、エラーはありません。",
-    emptyState: "この期間、この状態のエラーはありません。",
     call: "{peer} の呼び出し：{operation}",
     callHidden: "外部呼び出し：{operation}",
-    callPathHidden: "外部呼び出し（{method}、パスはログイン後に表示）",
-    callPathHiddenNoMethod: "外部呼び出し（パスはログイン後に表示）",
+    callPathHidden: "外部呼び出し（{method}、パスを見るにはより高い権限が必要です）",
+    callPathHiddenNoMethod: "外部呼び出し（パスを見るにはより高い権限が必要です）",
     status: "ステータスコード {code}",
     count: "{n} 回",
     affected: "{n} 件 · {pct}%",
-    contentHidden: "ログインするとエラーメッセージの原文、呼び出し先とそのパスを表示できます。",
+    contentHidden: "エラーメッセージの原文、呼び出し先とそのパスを見るには{need}が必要です。",
     truncated: "種類が多すぎるため、回数の多いものだけを集計しています。",
   },
   howClass:
@@ -67,6 +67,7 @@ export const errorsJa: typeof errorsZh = {
   howSame:
     "「同じ種類」の判定：同じサービスの中で、エラーの種類と発生した操作が同じものを 1 行にまとめます。外部呼び出しで起きたエラーは、さらに呼び出し先で分けます。操作はルートテンプレートがあればそれで、なければパス内の番号を {id} にまとめて比べます（/tracks/1 と /tracks/1892 は同じ扱い）。エラーメッセージ内の ID やアドレスのように変わる部分は比較に使いません。種類が付いていないものは、サービスと操作で分けます。",
   rules: {
+    fresh: "「新規」：直近 {hours} 時間（選んだ期間がそれより短い場合はその期間）に初めて現れたもの。それより前からあるものは「継続」です。",
     back: "「再発」：{hours} 時間以上止まったあとに再び現れたもの。",
     rising: "「増加」：過去 {days} 日の同じ時間帯の平均の {factor} 倍以上のもの。",
     noRising: "期間が 1 日を超えるため、同じ時間帯との比較はせず「増加」は付けません。",
@@ -96,6 +97,8 @@ export const errorsJa: typeof errorsZh = {
       moments: { changed: "この行の最後の変更", live: "リリースで稼働開始", first_seen: "最初のエラー", episode: "今回の始まり" },
       momentsBefore: { changed: "この行の最後の変更", live: "この時点で稼働済み", first_seen: "最初のエラー（実際はさらに前）", episode: "今回の始まり" },
       functionOnly: "この関数だということまでしか分からず、行は分かりません。",
+      /** 说不清新旧时，几条理由之间的分隔 */
+      reasonSep: "；",
     },
     miss: {
       title: "どの行かは特定できませんでした",
@@ -109,6 +112,9 @@ export const errorsJa: typeof errorsZh = {
         retry_later: "GitHub を一時的に読めません（レート制限またはエラー）。",
         "": "",
       },
+      /** 没有上面那几句可用时，把后端给的几条理由连成一句 */
+      reasons: "{list}。",
+      reasonSep: "；",
       how: {
         record_exception: "行まで特定するには：アプリが例外をトレースに記録するようにします（OpenTelemetry の exception イベントに exception.stacktrace を付ける）。",
         stack_format: "行まで特定するには：exception.stacktrace を言語ランタイムの元の書式のままにします（Go、Java、Python、Node に対応）。",
@@ -169,6 +175,8 @@ export const errorsJa: typeof errorsZh = {
       incident: "{subject} のインシデント、{state}",
       investigation: { hidden: "", none: "AtlHyper はまだ調べていません", running: "AtlHyper が調べています", done: "AtlHyper が調査済み：確度 {pct}%", failed: "AtlHyper の調査は途中で終わりました" },
       doneFix: "AtlHyper が調査済み：確度 {pct}%、直し方あり",
+      partial: "AtlHyper が直接の原因を特定（確度 {pct}%）。根本原因はまだ不明",
+      partialFix: "AtlHyper が直接の原因を特定（確度 {pct}%）。根本原因はまだ不明、直し方あり",
     },
     path: {
       title: "どこから呼ばれたか",
@@ -200,7 +208,7 @@ export const errorsJa: typeof errorsZh = {
       moreLogs: "同じリクエストのほかのログ {n} 件",
       noLogs: "1 件目のリクエストにはログがありません。",
       allLogs: "すべてのログ",
-      logsLocked: "ログの内容を見るにはより高い権限が必要です。",
+      logsLocked: "ログの内容を見るには{need}が必要です。",
     },
     how: {
       title: "どう判断したか",

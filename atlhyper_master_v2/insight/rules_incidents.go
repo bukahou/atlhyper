@@ -35,11 +35,17 @@ func incidentsInsight(o *model.IncidentsOverview) *model.Insight {
 		out.Tone = model.ToneCrit
 		out.Headline = model.NewPhrase(CodeIncidentsActive, map[string]any{"count": o.Active, "subject": o.ActiveFirst.SubjectName})
 		out.Detail, out.Actions = activeIncidentLines(o)
+	case o.Last7d == 0 && o.WatchedSince != nil:
+		out.Headline = model.NewPhrase(CodeIncidentsQuietSince, map[string]any{"at": *o.WatchedSince})
 	case o.Last7d == 0:
 		out.Headline = model.NewPhrase(CodeIncidentsQuietWeek, nil)
 	case o.MTTR.Lost > 0:
 		// 有失联关闭的：不说「都已恢复」（关闭不等于恢复，aiops.ClosedLost）
 		out.Headline = model.NewPhrase(CodeIncidentsCalmLost, map[string]any{"count": o.Last7d, "lost": o.MTTR.Lost})
+		out.Detail = mttrLine(o)
+	case o.MTTR.NewUsual > 0:
+		// 有人认作新的平时的：没有恢复
+		out.Headline = model.NewPhrase(CodeIncidentsCalmNewUsual, map[string]any{"count": o.Last7d, "accepted": o.MTTR.NewUsual})
 		out.Detail = mttrLine(o)
 	case o.MTTR.Recovering > 0:
 		// 有还在恢复观察的：风险回落了，但观察期没满，不说「都已恢复」

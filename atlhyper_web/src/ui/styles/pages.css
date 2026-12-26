@@ -25,7 +25,7 @@
 .big em i{width:7px;height:7px;border-radius:50%;background:var(--fg4)}
 .big em.crit i{background:var(--crit)} .big em.ok i{background:var(--ok)}
 .hero-r .chart{height:262px;margin-top:6px}
-.hero-ask{grid-column:1/-1;border-top:1px solid var(--line);padding:14px 20px 16px;background:color-mix(in srgb,var(--bg) 35%,transparent)}
+.hero-ask{grid-column:1/-1;border-top:1px solid var(--line);padding:14px 20px 16px;background:color-mix(in srgb,var(--bg) 35%,transparent)} .hero-ask .chips{margin-top:12px}
 .kpi{position:relative;padding:14px 16px 62px;overflow:hidden}
 .kpi-t{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--fg2)}
 .kpi-v{display:flex;align-items:baseline;gap:5px;margin-top:6px}
@@ -39,12 +39,14 @@
 .node{display:block;border:1px solid var(--line);border-radius:10px;padding:10px 11px 9px;background:var(--bg);min-width:0}
 .node:hover{border-color:var(--line2)}
 .node.warn{border-color:rgba(245,165,36,.45)}
-.node-h{display:flex;align-items:center;gap:7px;margin-bottom:8px}
+.node-h{display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;margin-bottom:8px}
 .node-h b{font:500 12.5px var(--f-mono)}
 .node-h span{font-size:11px;color:var(--fg3);margin-left:auto;white-space:nowrap}
 .mt{display:grid;grid-template-columns:30px 1fr 34px;align-items:center;gap:6px;font-size:11px;color:var(--fg3);height:18px}
 .mt em{font:400 11px var(--f-mono);font-style:normal;text-align:right;color:var(--fg2)}
 .mt.warn em{color:var(--fg);font-weight:500}
+/* 日文的「メモリ」「ディスク」、英文的 Memory 比 30px 宽 */
+html:is(:lang(ja),:lang(en)) .mt{grid-template-columns:46px 1fr 34px} html:is(:lang(ja),:lang(en)) .mt .meter{min-width:18px}
 .node-f{font:400 11px var(--f-mono);color:var(--fg3);margin-top:6px}
 .logs-sum{display:flex;align-items:baseline;gap:10px;padding:0 16px}
 .logs-sum strong{font:600 22px/1.2 var(--f-ui);letter-spacing:-.01em}
@@ -58,8 +60,6 @@
 .inc .dot{margin-top:7px}
 .inc b{font-weight:500}
 .inc span{grid-column:2;font-size:12px;color:var(--fg3)}
-/* 行里额外的块（看带进来的提交等）放在文字那一列，不另占圆点那一列（否则圆点那一列被撑宽、文字整体右移） */
-.inc .inc-x{grid-column:2;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
 .inc.done b{color:var(--fg2);font-weight:400}
 @media(max-width:1080px){.hero{grid-template-columns:minmax(0,1fr)}.hero-l{padding:22px 20px 8px}.hero-r{padding:8px 16px 6px 4px}}
 @media(max-width:640px){.node-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -170,32 +170,36 @@
 @media(max-width:900px){.ihead{grid-template-columns:minmax(0,1fr)}.ihead-r{padding:0 20px 22px;gap:24px;flex-wrap:wrap}}
 
 /* ---------- 服务 ---------- */
-.dep{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(40px,1fr) 64px;align-items:center;gap:12px;height:32px;font-size:13px}
+.dep{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(40px,1fr) minmax(64px,max-content);align-items:center;gap:12px;min-height:32px;font-size:13px}
 .dep em{font:400 12.5px var(--f-mono);font-style:normal;color:var(--fg2);text-align:right}
 .dep-facts{display:flex;flex-wrap:wrap;gap:2px 12px;margin:-4px 0 6px 18px;font-variant-numeric:tabular-nums}
-.dep-facts .dep-callee{color:var(--fg4)}
+.dep-facts .dep-callee{color:var(--fg3)}
 .dep-facts .dep-note{flex-basis:100%;margin:0} .dep-facts .dep-note.warn{color:var(--warn)}
-.deps h3,.mapside h3{font:500 11.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.04em;margin:12px 0 4px}
+.mapside h3{margin:2px 0 4px}
+.deps h3{margin:12px 0 4px} .deps h3,.mapside h3{font:500 11.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.04em}
 .deps h3:first-child{margin-top:4px}
-.mapside{display:flex;flex-direction:column;gap:6px;align-self:start}
+.mapside{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-self:start} .mapside > div{display:flex;flex-direction:column;gap:6px;min-width:0;padding:14px 16px} .mapside > div + div{border-left:1px solid var(--line)} .mapside b{overflow-wrap:anywhere;white-space:normal} .mapside .dep{grid-template-columns:minmax(0,3fr) minmax(40px,1fr) 64px}
+@media(max-width:1080px){.mapside{grid-template-columns:minmax(0,1fr)} .mapside > div + div{border-left:0;border-top:1px solid var(--line)}}
 .mapside .kv{margin:10px 0 2px}
 .mapside .btn{margin-top:12px;align-self:flex-start}
 .mapside .btn .ic{color:inherit}
 .mapwrap{overflow-x:auto;padding:6px 10px 4px}
-.mapwrap svg{display:block;width:100%;min-width:900px;height:auto}
-.mcol{font:500 11.5px var(--f-ui);fill:var(--fg3);letter-spacing:.06em}
+.mapwrap svg{display:block}
+.mcol{font:500 12px var(--f-ui);fill:var(--fg3);letter-spacing:.06em}
 .me{fill:none;stroke:var(--fg4);stroke-width:1.4;opacity:.8}
 .me.idle{stroke-dasharray:4 4;opacity:.5}
 .legend i.idle{width:14px;height:0;border-top:1.5px dashed var(--fg4);background:none;border-radius:0}
-.me.c{stroke:var(--crit);stroke-width:2;opacity:1;filter:drop-shadow(0 0 6px rgba(229,72,77,.6))}
+.me.w{stroke:var(--warn);stroke-width:2;opacity:1} .me.c{stroke:var(--crit);stroke-width:2;opacity:1;filter:drop-shadow(0 0 6px rgba(229,72,77,.6))}
 .me.f{stroke:color-mix(in srgb,var(--crit) 30%,var(--fg));stroke-width:2;stroke-dasharray:3 15;opacity:.9}
 .mn{fill:var(--raised);stroke:var(--line2);stroke-width:1}
 .mn.warn{stroke:rgba(245,165,36,.6)} .mn.crit{stroke:rgba(229,72,77,.75);fill:color-mix(in srgb,var(--crit) 10%,var(--raised))}
 .mn.sel{stroke:var(--accent);stroke-width:1.6}
 a:hover > .mn{fill:var(--hover)}
 .md{fill:var(--fg4)} .md.warn{fill:var(--warn)} .md.crit{fill:var(--crit)}
+/* 按字体原本的字宽排，不取整：方块里写得下几个字按它算（map-layout.ts 的 fitMapText） */
+.mapwrap text{text-rendering:geometricPrecision}
 .mt1{font:500 12.5px var(--f-mono);fill:var(--fg)}
-.mt2{font:400 11px var(--f-mono);fill:var(--fg3)}
+.mt2{font:400 12px var(--f-mono);fill:var(--fg3)}
 
 /* ---------- 基础设施 ---------- */
 .kinds{padding:6px 8px 10px;align-self:start}
@@ -230,8 +234,8 @@ a.facet:hover span{color:var(--fg)}
 button.facet{background:none;border:0;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:0 4px}
 button.facet:hover span,.facet.on span{color:var(--fg)} .facet.on{background:var(--raised)}
 button.logrow{background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;cursor:pointer}
-.logrow{display:grid;grid-template-columns:104px 44px 104px minmax(0,1fr);align-items:center;gap:12px;padding:0 16px;min-height:36px;border-top:1px solid var(--line);font-size:12.5px}
-.logrow.dated{grid-template-columns:146px 44px 104px minmax(0,1fr)} /* 跨天的时间窗：时间前带月-日 */
+.logrow{display:grid;grid-template-columns:104px 44px var(--svc,104px) minmax(0,1fr);align-items:center;gap:12px;padding:0 16px;min-height:36px;border-top:1px solid var(--line);font-size:12.5px}
+.logrow.dated{grid-template-columns:146px 44px var(--svc,104px) minmax(0,1fr)} /* 跨天的时间窗：时间前带月-日 */
 .logrow:hover,.logrow.open{background:var(--raised)}
 .logrow code{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg)}
 .logrow .tag{height:20px;padding:0 6px;font-size:11.5px}
@@ -241,7 +245,7 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .ruler{display:flex;justify-content:space-between;margin:0 80px 0 258px;padding:2px 16px 0 0;font:400 11px var(--f-mono);color:var(--fg3);border-bottom:1px solid var(--line)}
 .wfull{padding:8px 16px 16px;margin:0}
 .wfull > div{grid-template-columns:230px 1fr 64px;padding:3px 0}
-@media(max-width:900px){.logrow{grid-template-columns:76px 44px minmax(0,1fr)}.logrow.dated{grid-template-columns:130px 44px minmax(0,1fr)}.logrow > :nth-child(3){display:none}.logdetail{padding-left:16px}.ruler{display:none}}
+@media(max-width:900px){.logrow{grid-template-columns:104px 44px minmax(0,1fr)}.logrow.dated{grid-template-columns:146px 44px minmax(0,1fr)}.logrow > :nth-child(3){display:none}.logdetail{padding-left:16px}.ruler{display:none}}
 
 /* ---------- SLO ---------- */
 .subh{margin-top:14px;padding-top:22px;border-top:1px solid var(--line)}
@@ -294,6 +298,7 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .hero-r #hc{margin-top:10px}
 .card-ft{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 16px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--fg3)}
 .inc-name{display:flex;align-items:center;gap:6px;min-width:0} .inc-name .tag{flex:none}
+.plan-facts{display:grid;gap:3px;margin:2px 0;font-size:13px;line-height:1.5} .plan-facts > div{display:flex;gap:10px;align-items:baseline} .plan-facts dt{flex:none;min-width:5.5em;color:var(--fg3)} .plan-facts dd{margin:0;min-width:0;color:var(--fg2)}
 .inc-planned{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:4px 16px 14px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--accent) 38%,transparent);border-radius:10px;background:var(--acc-bg)}
 .inc-planned > .ic{width:18px;height:18px;color:var(--accent)}
 .inc-planned p{flex:1 1 280px;display:flex;flex-wrap:wrap;gap:2px 12px;margin:0;font-size:14px;line-height:1.5}
@@ -310,7 +315,7 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .aicard h3,.hop h3{font:500 11.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.04em;margin-top:4px}
 .plan{padding:2px 16px 12px;display:grid;gap:8px}
 .plan b{font-weight:600;font-size:14px}
-.plan p{font-size:12.5px;color:var(--fg2)} .plan p.warn{color:var(--warn)}
+.plan p{font-size:12.5px;color:var(--fg2)} .plan p.warn{color:var(--warn)} .plan p.crit{color:var(--crit)} .plan p.ok{color:var(--ok)}
 .codeblk.diff{line-height:1.7}
 .flow4{display:flex;gap:4px;counter-reset:f;font-size:11.5px;color:var(--fg3)}
 .flow4 li{flex:1;counter-increment:f;padding:7px 4px 6px;border-top:2px solid var(--line2);text-align:center;white-space:nowrap}
@@ -343,7 +348,7 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .rl:first-child{border-top:0} .rl .ic{color:var(--fg3);width:14px;height:14px} .rl b{font-weight:500} .rl span{text-decoration:line-through;text-decoration-color:var(--fg4)}
 .tys{display:grid;gap:12px}
 .ty{display:flex;align-items:baseline;justify-content:space-between;gap:16px;border-top:1px solid var(--line);padding-top:10px}
-.ty:first-child{border-top:0;padding-top:0} .ty small{color:var(--fg3);font-size:12px;white-space:nowrap}
+.ty:first-child{border-top:0;padding-top:0} .ty small{color:var(--fg3);font-size:12px;white-space:nowrap} :root:lang(en) .ty{flex-wrap:wrap}
 .kits{display:grid;gap:18px}
 .kits h3,.stx h3{font:500 11.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.04em;margin-bottom:8px}
 .sts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
@@ -359,7 +364,7 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
   .chain,.chain.compact{grid-template-columns:104px minmax(0,1fr) 64px}
   .cl{padding:0 6px 0 10px} .chain.compact .cl{padding-left:2px}
   .cl small,.cl .row .tag.line{display:none}
-  .cl b{font-size:11.5px;white-space:normal;word-break:break-all;line-height:1.25}
+  .cl b{font-size:11.5px;white-space:normal;word-break:break-all;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .cv{padding:0 10px 0 4px} .chain.compact .cv{padding-right:2px}
   .cv small{display:none} .cv strong{font-size:12px;white-space:normal}
   .pdl{display:none}
@@ -448,7 +453,9 @@ a.logs-top{display:block} a.logs-top:hover{border-color:var(--line2)}
 .evidence-grid ul{display:grid;gap:6px;list-style:none}
 .evidence-grid li{display:flex;align-items:baseline;gap:8px;font-size:12.5px}
 .evidence-grid li small{display:block;font-size:11.5px;color:var(--fg3)}
-.evidence-grid li>span{min-width:0}
+.evidence-grid li>span{min-width:0;flex:1;overflow-wrap:anywhere}
+/* 一条日志、一段报错可能好几屏：只露几行，悬停看全文 */
+.clamp2,.clamp6{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere} .clamp6{-webkit-line-clamp:6}
 .evidence-grid dl{display:grid;gap:4px}
 .evidence-grid dl div{display:flex;justify-content:space-between;gap:12px;font-size:12.5px}
 .evidence-grid dt{color:var(--fg2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -485,7 +492,7 @@ a.logs-top{display:block} a.logs-top:hover{border-color:var(--line2)}
 .turn + .turn{margin-top:40px;padding-top:28px;border-top:1px solid var(--line)}
 .th-follow{font:600 19px/1.4 var(--f-ui);margin-top:6px}
 .ans .md p,.ans .md li{color:var(--fg2);max-width:42em}
-.ans .md p + p{margin-top:10px}
+.ans .md p + p{margin-top:10px} .ans .md .mono{overflow-wrap:anywhere}
 .ans .md strong{color:var(--fg);font-weight:600}
 .ans .md ul,.ans .md ol{padding-left:1.3em;margin:8px 0;display:grid;gap:4px}
 .ans .md ul{list-style:disc} .ans .md ol{list-style:decimal}
@@ -502,7 +509,7 @@ button.sug{text-align:left;font:inherit;color:inherit;cursor:pointer}
 
 /* 下一步（方案） */
 .plans{display:grid;gap:12px;padding:4px 16px 16px}
-.plan{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg);display:grid;gap:8px}
+.plan{scroll-margin-top:68px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg);display:grid;gap:8px} .plan:target{border-color:var(--accent)}
 .plan-hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .plan-hd b{font-weight:500;font-size:14px}
 .plan-change{font-size:12.5px;color:var(--fg);overflow-wrap:anywhere}
@@ -558,7 +565,7 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 /* ---------- 错误详情（/errors/{fingerprint}）：主卡先说结论，侧卡是现在怎么样 ---------- */
 .ed-main{grid-column:span 8;align-self:start;overflow:hidden} .ed-side{grid-column:span 4;align-self:start;overflow:hidden}
 .ed-path{grid-column:span 7;align-self:start} .ed-reqs{grid-column:span 5;align-self:start}
-.ed-link{color:var(--accent);font-size:12.5px;white-space:nowrap} .ed-link:hover{text-decoration:underline;text-underline-offset:3px}
+.ed-link{color:var(--accent);font-size:12.5px;white-space:nowrap} button.ed-link,.if-rest{background:none;border:0;padding:0} .ed-link:hover{text-decoration:underline;text-underline-offset:3px}
 .ed-wait{padding:28px 20px;color:var(--fg3);font-size:13px}
 /* 结论 */
 .ed-verdict{padding:18px 20px 16px;border-bottom:1px solid var(--line)}
@@ -578,11 +585,11 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 .ed-src b{font:500 14px var(--f-mono);margin-right:10px} .ed-src span{font:400 12px var(--f-mono);color:var(--fg3)}
 .ed-code{font:400 13px/1.7 var(--f-mono);overflow-x:auto;margin-bottom:14px;tab-size:4} .ed-code:focus-visible{outline-offset:-2px}
 .ed-code div{display:grid;grid-template-columns:60px minmax(max-content,1fr);min-width:max-content;white-space:pre;color:var(--fg2)}
-.ed-code i{font-style:normal;text-align:right;padding-right:18px;color:var(--fg4);user-select:none}
+.ed-code i{font-style:normal;text-align:right;padding-right:18px;color:var(--fg3);user-select:none}
 .ed-code .bad{background:var(--crit-bg);color:var(--fg);box-shadow:inset 3px 0 0 var(--crit)} .ed-code .bad i{color:var(--fg2)} .ed-code .near{background:var(--hover);color:var(--fg);box-shadow:inset 3px 0 0 var(--fg3)}
-.ed-code .msg{color:#FF9A9D;background:rgba(229,72,77,.07);box-shadow:inset 3px 0 0 var(--crit);font-size:12.5px}
+.ed-code .msg{color:var(--crit-ink);background:rgba(229,72,77,.07);box-shadow:inset 3px 0 0 var(--crit);font-size:12.5px}
 .ed-note{padding:0 20px 12px;font-size:12.5px;color:var(--fg2)}
-.ed-msg{margin:0 20px 16px;padding:8px 12px;border-radius:8px;background:rgba(229,72,77,.07);color:#FF9A9D;font:400 12.5px/1.6 var(--f-mono);overflow-wrap:anywhere}
+.ed-msg{margin:0 20px 16px;padding:8px 12px;border-radius:8px;background:rgba(229,72,77,.07);color:var(--crit-ink);font:400 12.5px/1.6 var(--f-mono);overflow-wrap:anywhere}
 /* 没定位到、没有权限 */
 .ed-none{padding:18px 20px;font-size:13px;color:var(--fg2);display:grid;gap:10px;justify-items:start} .ed-none h2{font:600 15px/1.4 var(--f-ui);color:var(--fg)}
 .ed-cand{width:100%;border:1px solid var(--line);border-radius:8px}
@@ -595,7 +602,7 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 .ed-bars i{width:100%;background:var(--crit);border-radius:2px 2px 0 0} .ed-bars.muted i{background:var(--series)}
 .ed-ax{display:flex;justify-content:space-between;font-size:11.5px;color:var(--fg3);margin-top:5px}
 .ed-kv{display:grid;gap:9px;padding:14px 18px 16px;border-top:1px solid var(--line);font-size:13px}
-.ed-kv > div{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px} :root:lang(ja) .ed-kv > div{grid-template-columns:78px minmax(0,1fr)} .ed-kv > div.wide,:root:lang(ja) .ed-kv > div.wide{grid-template-columns:minmax(0,1fr);gap:2px}
+.ed-kv > div{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px} :root:is(:lang(ja),:lang(en)) .ed-kv > div{grid-template-columns:78px minmax(0,1fr)} .ed-kv > div.wide,:root:is(:lang(ja),:lang(en)) .ed-kv > div.wide{grid-template-columns:minmax(0,1fr);gap:2px}
 .ed-kv dt{color:var(--fg3)} .ed-kv dd{min-width:0;overflow-wrap:anywhere} .ed-kv dd > .mono{display:block;font-size:12px}
 .ed-more{margin-top:4px;font-size:12.5px} .ed-more summary{cursor:pointer;color:var(--accent);width:fit-content} .ed-more .dep{grid-template-columns:minmax(0,1.2fr) minmax(70px,1fr) 44px}
 .ed-eps{display:grid;gap:4px;margin-top:4px} .ed-eps li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;color:var(--fg2)}
@@ -603,13 +610,13 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 .ed-inc small{display:block;font-size:12px;color:var(--fg3)} .ed-inc > span:last-child{color:var(--accent);white-space:nowrap;font-size:12.5px}
 /* 从哪调过来的 */
 .ed-fr{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:9px 16px;border-top:1px solid var(--line);font:400 13px var(--f-mono)} .ed-path ol > li:first-child{border-top:0}
-.ed-fr > i{font-style:normal;font-size:12px;color:var(--fg4)} .ed-fr b{font-weight:500;overflow-wrap:anywhere} .ed-fr.at b{color:#FF9A9D} .ed-fr.lib b{font-weight:400;color:var(--fg3)}
+.ed-fr > i{font-style:normal;font-size:12px;color:var(--fg3)} .ed-fr b{font-weight:500;overflow-wrap:anywhere} .ed-fr.at b{color:var(--crit-ink)} .ed-fr.lib b{font-weight:400;color:var(--fg3)}
 .ed-fr b em{font:400 11px/1.6 var(--f-ui);color:var(--fg2);border:1px solid var(--line2);border-radius:5px;padding:0 6px;margin-left:8px}
 .ed-fr > span,.ed-fr > a{font-size:12px;color:var(--fg3)} .ed-fr > a:hover{color:var(--fg);text-decoration:underline;text-underline-offset:3px}
 .ed-gap{padding:5px 16px 7px 48px;font-size:12px;color:var(--fg3)}
 .ed-rest{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:11px 16px 13px 48px;font-size:12.5px;color:var(--fg2)} .ed-rest:hover{background:var(--raised);color:var(--fg)} .ed-rest:focus-visible{outline-offset:-2px}
 /* 出错的请求 */
-.ed-same{padding:0 16px 10px;font-size:12.5px;color:var(--fg2);display:grid;gap:4px} .ed-quote{font-family:var(--f-mono);color:#FF9A9D;overflow-wrap:anywhere}
+.ed-same{padding:0 16px 10px;font-size:12.5px;color:var(--fg2);display:grid;gap:4px} .ed-quote{font-family:var(--f-mono);color:var(--crit-ink);overflow-wrap:anywhere}
 .ed-req{display:grid;grid-template-columns:64px 36px 64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 16px;font-size:12.5px;color:var(--fg2)} .ed-req.dated{grid-template-columns:100px 36px 64px minmax(0,1fr) auto}
 .ed-same + ul > li,.ed-reqs li + li{border-top:1px solid var(--line)} .ed-req b{font-weight:500;color:var(--fg)} .ed-req .mono{font-size:12px}
 .ed-diff{padding:0 16px 9px;font-size:12px;color:var(--fg3);overflow-wrap:anywhere}
@@ -627,6 +634,53 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
   .ed-fr{grid-template-columns:18px minmax(0,1fr)} .ed-fr > span,.ed-fr > a{grid-column:2} .ed-gap,.ed-rest{padding-left:44px}
   .ed-req,.ed-req.dated{grid-template-columns:auto auto auto minmax(0,1fr) auto} .ed-code div{grid-template-columns:44px minmax(max-content,1fr)} .ed-code i{padding-right:12px}
   .ed-how dl{grid-template-columns:minmax(0,1fr);gap:2px;padding-left:16px} .ed-how dd{margin-bottom:10px} .ed-tabs,.ed-how > .code-how{padding-left:16px}
+}
+
+/* ---------- 事件详情（/incidents/{id}）：主卡先说原因与怎么办，侧卡随滚动停住；时刻线、代码、侧卡的行与错误详情共用 .ed-* ---------- */
+.if-row{grid-column:1/-1;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px} .if-left{grid-column:span 8;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start} .if-main{overflow:hidden}
+.if-side{position:sticky;top:68px;max-height:calc(100vh - 84px);overflow-y:auto} body:has(.banner.conn) .if-side{top:107px;max-height:calc(100vh - 123px)}
+.if-line{display:block} .if-line + .if-line{margin-top:3px} .ed-link.if-wrap{white-space:normal}
+/* 原因 */
+.if-cause{padding:18px 20px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px} .if-cause > h2{font:600 18px/1.4 var(--f-ui);text-wrap:balance} .if-cause.planned{background:var(--acc-bg)}
+.if-cause .ed-line{margin-top:6px} .if-cause.planned .ed-line li u{background:none} .if-cause .inv-lastfail{margin-bottom:0;font-size:13px}
+.if-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:12.5px;color:var(--fg3)} .if-top > b{color:var(--fg);font-weight:600;font-size:13.5px}
+.if-conf{display:inline-flex;align-items:center;gap:8px;color:var(--fg2)} .if-conf i{width:64px;height:5px;border-radius:3px;background:var(--line2);overflow:hidden} .if-conf u{display:block;height:100%;background:var(--ok);border-radius:3px} .if-conf.low u{background:var(--warn)} .if-why .if-conf{font:400 12.5px/1.6 var(--f-ui);letter-spacing:0;margin-left:6px;vertical-align:1px;white-space:nowrap} .if-why dd.sub > b{font-weight:600;color:var(--fg)}
+.if-why{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px 14px} :root:is(:lang(ja),:lang(en)) .if-why{grid-template-columns:96px minmax(0,1fr)}
+.if-why dt{color:var(--fg3);font-size:13px;line-height:26px} .if-why dd{min-width:0;font:600 17px/1.55 var(--f-ui);letter-spacing:-.005em;overflow-wrap:anywhere} .if-why dd.long{font:500 15px/1.7 var(--f-ui);letter-spacing:0} .if-why dd.sub{font:400 14.5px/1.7 var(--f-ui);letter-spacing:0}
+.if-sec{border-top:1px solid var(--line);padding:14px 20px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.if-sec h3{font:600 13px/1.4 var(--f-ui);display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px} .if-sec h3 span{font-weight:400;font-size:12px;color:var(--fg3)}
+/* 建议这样改 */
+.if-fix{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:13.5px} .if-fix + .if-fix,.ed-more .if-fix{margin-top:14px} .if-fix .mut2{font-size:13px} .if-fix .xs{font-size:12px}
+.if-diff{font:400 13px/1.75 var(--f-mono);border:1px solid var(--line);border-radius:10px;overflow-x:auto;background:var(--bg);tab-size:4} .if-diff.plain{padding:8px 12px;white-space:pre;color:var(--fg2)}
+.if-diff div{display:grid;grid-template-columns:44px 18px minmax(max-content,1fr);min-width:max-content;white-space:pre;color:var(--fg2)} .if-diff i{font-style:normal;text-align:right;padding-right:12px;color:var(--fg3);user-select:none} .if-diff .del i,.if-diff .add i{color:var(--fg2)} .if-diff i + i{padding:0;text-align:left;color:inherit}
+.if-diff .del{background:var(--crit-bg);color:var(--fg)} .if-diff .del i + i{color:var(--crit)} .if-diff .add{background:var(--ok-bg);color:var(--fg)} .if-diff .add i + i{color:var(--ok)}
+/* 接下来做什么 */
+.if-todo{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;counter-reset:todo;list-style:none;padding:0} .if-todo > li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;counter-increment:todo}
+.if-todo > li::before{content:counter(todo);width:22px;height:22px;border-radius:50%;background:var(--hover);font:500 12px/22px var(--f-mono);text-align:center;color:var(--fg2)}
+.if-todo b{font-weight:500;font-size:14px;line-height:22px} .if-todo p{font-size:12.5px;line-height:1.6;color:var(--fg2);margin-top:2px;overflow-wrap:anywhere} .if-todo code{display:block;margin-top:6px;font:400 12px/1.6 var(--f-mono);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.if-plans .plans{padding:8px 0 0} .if-plans{border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+/* 侧卡 */
+.if-stat{padding:16px 18px 14px} .if-stat h2{font:600 17px/1.35 var(--f-ui)} .if-stat h2::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--fg4);margin-right:9px;vertical-align:2px}
+.if-stat h2.ok::before{background:var(--ok)} .if-stat h2.crit::before{background:var(--crit)} .if-stat h2.warn::before{background:var(--warn)} .if-stat h2.acc::before{background:var(--accent)} .if-stat > p{font-size:12.5px;line-height:1.6;color:var(--fg2);margin-top:4px}
+.if-spark{margin:14px 0 0} .if-spark figcaption{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--fg3)} .if-spark figcaption .clip{min-width:0;flex:0 1 auto} .if-spark figcaption span + span{white-space:nowrap} .if-spark figcaption b{margin-left:auto;font:600 14px var(--f-ui);color:var(--fg);white-space:nowrap}
+.if-spark svg{display:block;width:100%;height:74px;margin-top:6px} .if-spark path{fill:none;stroke:var(--series);stroke-width:2;vector-effect:non-scaling-stroke} .if-spark path.area{stroke:none;fill:var(--series);fill-opacity:.14}
+.if-spark svg svg{margin:0} .if-spark .bad path{stroke:var(--crit)} .if-spark .bad path.area{stroke:none;fill:var(--crit);fill-opacity:.18} .if-spark .under{fill:var(--surface)} .if-spark line{stroke:var(--fg3);stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+/* 故障链收起的几环、查到了什么、时间线里的变更 */
+.if-rest{display:block;width:100%;text-align:left;border-top:1px solid var(--line);padding:11px 16px;font-size:12.5px;line-height:1.6;color:var(--fg2);overflow-wrap:anywhere} button.if-rest:hover{background:var(--raised);color:var(--fg)}
+.if-sum{padding:12px 16px;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.65;color:var(--fg2);overflow-wrap:anywhere} .if-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))} .if-cols > section{padding:12px 16px 14px;border-left:1px solid var(--line);min-width:0} .if-cols > section:first-child{border-left:0}
+.if-cols h3{font:600 13px var(--f-ui);display:flex;align-items:center;gap:8px;margin-bottom:4px} .if-cols h3 i{font:600 13px var(--f-mono);color:var(--fg3)} .if-cols .confirmed h3 i{color:var(--ok)} .if-cols .open h3 i{color:var(--warn)}
+.if-cols details,.if-cols section > p{border-top:1px solid var(--line);padding:8px 0;font-size:13px;line-height:1.55} .if-cols h3 + details,.if-cols h3 + p{border-top:0} .if-cols summary{cursor:pointer;list-style:none} .if-cols summary::-webkit-details-marker{display:none} .if-cols summary:hover{color:var(--accent)} .if-cols details p{font-size:12.5px;color:var(--fg2);margin-top:4px;overflow-wrap:anywhere}
+.if-tl li{align-items:start} .if-tl li > .dot{align-self:start;margin-top:7px} .if-change{min-width:0} .if-tl li{break-inside:avoid} @media(min-width:1081px){.c12 > .if-tl{columns:2;column-gap:32px}} .if-tl-ft{display:grid;justify-items:start;gap:6px;border-top:1px solid var(--line);padding:11px 16px 13px;font-size:12.5px;color:var(--fg2)} .if-tl-ft .ed-link{white-space:normal;text-align:left} .if-tl-ft .if-change{justify-self:stretch}
+/* 收起的几块 */
+.if-fold + .if-fold,.if-cols + .if-fold{border-top:1px solid var(--line)} .if-fold > summary{cursor:pointer;padding:13px 16px;font:500 13.5px/1.5 var(--f-ui);display:flex;align-items:baseline;gap:10px;list-style:none} .if-fold > summary::-webkit-details-marker{display:none} .if-fold > summary:hover{background:var(--raised)} .if-fold > summary:focus-visible{outline-offset:-2px}
+.if-fold > summary::before{content:"›";flex:none;color:var(--fg3);transition:transform .15s} .if-fold[open] > summary::before{transform:rotate(90deg)} .if-fold > summary > span{min-width:0;flex-shrink:1000;font-weight:400;font-size:12.5px;color:var(--fg3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .if-fold-bd{padding-bottom:10px;scroll-margin-top:120px}
+.if-main{scroll-margin-top:68px}
+@media(max-width:1080px){
+  .if-row,.if-left{display:contents} .if-main{grid-column:1/-1;order:1} .if-side{position:static;max-height:none;order:2} .if-after{grid-column:1/-1} .if-page > *,.if-after{order:3} .if-page > .ph,.if-page > .owner-bar{order:0}
+}
+@media(max-width:640px){
+  .if-why{grid-template-columns:minmax(0,1fr);gap:0} :root:is(:lang(ja),:lang(en)) .if-why{grid-template-columns:minmax(0,1fr)} .if-why dd{margin-bottom:8px} .if-cols > section{border-left:0;border-top:1px solid var(--line)} .if-cols > section:first-child{border-top:0} .if-diff div{grid-template-columns:34px 16px minmax(max-content,1fr)} .if-diff i{padding-right:8px}
+  .if-fold > summary{flex-wrap:wrap;gap:2px 10px} .if-fold > summary > span{white-space:normal;flex-basis:100%;padding-left:18px}
 }
 
 /* 设置 · 通知：静默与维护时段两栏顶上那句区别；维护时段的现状、列表与表单 */
@@ -660,3 +714,84 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 .mw-preview{flex:1 1 100%;display:flex;gap:9px;align-items:flex-start;margin-bottom:4px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;font-size:13.5px;line-height:1.5;color:var(--fg2)}
 .mw-preview .ic{margin-top:3px;color:var(--fg3)} .mw-preview.ok{border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:var(--acc-bg);color:var(--fg);font-weight:500} .mw-preview.ok .ic{color:var(--accent)}
 @media(max-width:640px){.mw-choice > .ic{align-self:flex-start;margin-top:2px} .mw-choice p{flex-basis:0;min-width:0} .mw-other{flex-basis:100%;padding-left:28px} .mw-rules > div{grid-template-columns:minmax(0,1fr)} .mw-days{gap:4px} .mw-days button{font-size:12px}}
+/* 节点页网络那一块：各网卡最近断过没有，一块一行 */
+.nics{display:grid;gap:4px;margin:8px 0 4px;font-size:13px;color:var(--fg2)}
+.nics>div{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.nics b{font-weight:600;color:var(--fg)}
+
+/* ---------- 变更列表的一行：时刻 · 对象 · 改了什么 · 来源，点开写全 ---------- */
+.chg-list{container-type:inline-size}
+.chg{position:relative;border-top:1px solid var(--line);font-size:13px}
+.chg-ln{display:grid;grid-template-columns:92px minmax(0,24%) minmax(0,1fr) auto 14px;gap:2px 14px;align-items:center;width:100%;padding:7px 16px;background:none;border:0;text-align:left}
+.chg-ln:hover,.chg:focus-within > .chg-ln{background:var(--raised)} .chg-ln:focus-visible{outline-offset:-2px}
+.chg.no-entity > .chg-ln{grid-template-columns:92px minmax(0,1fr) auto 14px}
+.chg-ln time{font:400 12px var(--f-mono);color:var(--fg3);white-space:nowrap}
+.chg-ln b,.chg-what{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chg-ln b{font-weight:500} .chg-what{color:var(--fg)} .chg-what small{font-size:12.5px;color:var(--fg2)}
+.chg-by{font-size:12px;color:var(--fg3);white-space:nowrap}
+.chg-ln .ic{width:14px;height:14px;color:var(--fg3);transition:transform .15s} .chg-ln[aria-expanded=true] .ic{transform:rotate(90deg)}
+.chg-go{position:absolute;right:38px;top:3px;opacity:0;pointer-events:none;background:var(--raised)}
+@media(hover:hover){.chg:hover .chg-go{opacity:1;pointer-events:auto}}
+.chg-go:focus-visible,.chg-ln:focus-visible + .chg-go{opacity:1;pointer-events:auto}
+.chg-more{display:grid;gap:10px;padding:2px 16px 12px 122px}
+.chg-facts{display:grid;justify-items:start;gap:3px;min-width:0;font-size:12.5px;color:var(--fg2);overflow-wrap:anywhere} .chg-facts b{font-weight:500;color:var(--fg)}
+.chg-ft{padding:12px 16px;border-top:1px solid var(--line)}
+/* 卡片正文、抽屉自己有留白，不另加 */
+.card-bd .chg-ln,.drawer .chg-ln{padding-left:0;padding-right:0} .card-bd .chg-more,.drawer .chg-more{padding-left:0;padding-right:0} .card-bd .chg-go,.drawer .chg-go{right:22px}
+@container (max-width:560px){
+  .chg-ln{grid-template-columns:auto minmax(0,1fr) 14px} .chg-ln b{grid-column:2} .chg-ln .chg-what{grid-column:1/3;grid-row:2;white-space:normal} .chg-by{display:none} .chg-ln .ic{grid-column:3;grid-row:1}
+  .chg.no-entity > .chg-ln{grid-template-columns:auto minmax(0,1fr) 14px} .chg.no-entity > .chg-ln .chg-what{grid-column:2;grid-row:1}
+  .chg-more{padding-left:16px}
+}
+/* 时间线里：时刻写在时间线上，这里按整句写，放不下就折行 */
+.chg.in-tl{border-top:0} .chg.in-tl > .chg-ln{display:flex;flex-wrap:wrap;gap:0 8px;padding:0} .chg.in-tl .chg-what,.chg.in-tl b{white-space:normal;overflow-wrap:anywhere} .chg.in-tl .chg-go{right:0;top:-3px} .chg.in-tl .chg-more{padding:4px 0 0}
+
+/* ---------- 只占一行的卡片、长列表的「另外 N 个」 ---------- */
+.card-ln{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:10px 16px;font-size:13px;color:var(--fg2)} .card-ln .dot{display:inline-block;margin-right:5px;vertical-align:1px} .card-ln.more{border-top:1px solid var(--line)} .pfm a{border-bottom:1px solid var(--line2);font-weight:500;white-space:nowrap} .pfm .tag{margin-right:4px}
+.usual{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 20px;padding:12px 16px 14px;border-top:1px solid var(--line);font-size:12.5px} .usual dt{color:var(--fg3)} .usual dd{color:var(--fg)}
+.more-rows{display:block;width:100%;padding:9px 16px;background:none;border:0;border-top:1px solid var(--line);text-align:left;font-size:12.5px;color:var(--fg2)} .more-rows:hover{background:var(--raised);color:var(--fg)} .more-rows:focus-visible{outline-offset:-2px} .card-bd .more-rows{padding-inline:0}
+/* 一张表分左右两半；窄屏接成一列，第二半不再写表头 */
+.halves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))} .halves > * + *{border-left:1px solid var(--line)}
+@media(max-width:1080px){.halves{grid-template-columns:minmax(0,1fr)} .halves > * + *{border-left:0} .halves > * + * .th{display:none}}
+/* 错误详情没有代码可列时：主卡与出错的请求接成一列，右边是现在怎么样 */
+.ed-main-col{grid-column:span 8;align-self:start} .ed-main-col > *{align-self:stretch} @media(max-width:1080px){.ed-main-col{grid-column:1/-1}}
+/* 总览点名的几个对象 */
+.hero-who{display:flex;flex-wrap:wrap;gap:4px 14px;font:400 14px var(--f-mono);color:var(--fg2)} .hero-who a{color:var(--fg);border-bottom:1px solid var(--line2);overflow-wrap:anywhere} .hero-who a:hover{border-color:var(--fg)} .hero-who span{font-family:var(--f-ui)}
+/* 一串域名：一个一格，按宽度排成几列 */
+.hosts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:2px 16px;margin:4px 0 8px;font:400 12.5px/1.6 var(--f-mono);color:var(--fg2)} .hosts li{overflow-wrap:anywhere}
+
+/* ---------- 筛选：每组前写它管什么，组间有分隔；窄屏收成一行 ---------- */
+.fbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;min-width:0} .fbar > .filterbox{margin-right:18px}
+.fbar.in-card{padding:0 16px 12px}
+.fbar-top,.fgroup.narrow-only,.fbar.narrow-only{display:none}
+/* 分隔线画在每组左边，每一行最左那条连同它的留白裁掉 */
+.fbar-groups{display:flex;flex-wrap:wrap;align-items:center;gap:8px 0;margin-left:-19px;clip-path:inset(-4px -4px -4px 17px)}
+.fgroup{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;padding:0 18px;border-left:1px solid var(--line2)}
+.fgroup > span{font-size:12px;color:var(--fg3);margin-right:2px;white-space:nowrap}
+@media(max-width:640px){
+  .fbar{gap:10px} .fbar > .filterbox{margin-right:0;max-width:none;flex-basis:100%}
+  .fbar-top{display:flex;flex-wrap:wrap;gap:8px;width:100%} .fgroup.narrow-only,.fbar.narrow-only{display:flex} .fbar-shell{margin:12px 16px 0}
+  .fbar-groups{display:none;width:100%;margin-left:0;clip-path:none} .fbar.open .fbar-groups{display:grid;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+  .fgroup{padding:0;border-left:0} .fgroup > span{flex-basis:100%}
+}
+
+/* ---------- 手机宽度：第一屏先看到结论 ---------- */
+@media(max-width:640px){
+  /* 分区导航横着排成一行、左右滚，不占半屏 */
+  .kinds{display:flex;gap:2px;overflow-x:auto;padding:6px;scrollbar-width:none} .kinds h3{display:none} .kinds a{flex:none}
+  /* 数字卡两个一排 */
+  .card.stat.c3{grid-column:span 6;padding:12px 14px} .card.stat strong{overflow-wrap:anywhere}
+}
+
+/* ---------- 链路瀑布图：名字写全（最多三行），条在右边；窄屏条在名字下面 ---------- */
+.wfl{display:grid;padding:0 0 12px} .wfl > *{display:grid;grid-template-columns:minmax(240px,44%) minmax(0,1fr) 64px;align-items:center;gap:0 14px;padding:5px 16px}
+.wfl > button{background:none;border:0;border-top:1px solid var(--line);text-align:left;font-size:12.5px;color:var(--fg2)} .wfl > button:hover{background:var(--raised)} .wfl > button:focus-visible{outline-offset:-2px} .wfl > .sel{background:var(--raised);box-shadow:inset 2px 0 0 var(--fg)}
+.wfl > button > span{display:block;min-width:0;padding-left:calc(var(--depth,0)*12px)}
+.wfl b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;word-break:break-all;font:400 12.5px/1.4 var(--f-mono);color:var(--fg)}
+.wfl strong{display:block;font:500 11.5px/1.5 var(--f-ui);color:var(--accent)}
+.wfl small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 11.5px/1.5 var(--f-mono);color:var(--fg3)}
+.wfl i{display:block;position:relative;height:12px;border-radius:4px;background:var(--hover)} .wfl u{position:absolute;top:0;bottom:0;min-width:2px;border-radius:3px;background:var(--series)} .wfl .bad u{background:var(--crit)} .wfl .bad b{font-weight:500}
+.wfl em{font:400 12px var(--f-mono);text-align:right;white-space:nowrap}
+.wfl > .wfl-ruler{padding-block:2px 4px;font:400 11px var(--f-mono);color:var(--fg3)} .wfl-ruler span{grid-row:1;grid-column:2;justify-self:start} .wfl-ruler span:nth-child(2){justify-self:center} .wfl-ruler span:nth-child(3){justify-self:end}
+.wfl > .wfl-fold{display:block;padding:6px 16px;color:var(--accent);font-size:12px}
+@media(max-width:640px){.wfl > *{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px} .wfl i{grid-column:1/-1;grid-row:2;height:8px} .wfl > button > span{padding-left:calc(var(--depth,0)*7px)} .wfl > .wfl-ruler{grid-template-columns:minmax(0,1fr)} .wfl-ruler span{grid-column:1}}

@@ -1,7 +1,6 @@
 package query
 
 import (
-	"AtlHyper/model_v3/metrics"
 	"context"
 	"sort"
 	"time"
@@ -12,7 +11,7 @@ import (
 
 const overviewMinutes = 60
 
-// GetOverviewSignals 总览简报用的全站数据：入口 SLO 每分钟的预聚合加成全站序列，加上最吃紧的节点、有哪些信号
+// GetOverviewSignals 总览简报用的全站数据：入口 SLO 每分钟的预聚合加成全站序列，加上看着几个服务与节点、有哪些信号
 // （入口达标数不在这里：与 SLO 页同一份，见 GetSLOSummary）
 func (q *OTelQuery) GetOverviewSignals(ctx context.Context, clusterID string) (*model.OverviewSignals, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
@@ -26,7 +25,7 @@ func (q *OTelQuery) GetOverviewSignals(ctx context.Context, clusterID string) (*
 }
 
 func overviewSignals(snap *cluster.ClusterSnapshot) *model.OverviewSignals {
-	out := &model.OverviewSignals{Ingresses: []model.IngressNow{}, Basis: basisOf(snap)}
+	out := &model.OverviewSignals{Ingresses: []model.IngressNow{}, EntryHosts: map[string]string{}, Basis: basisOf(snap), Nodes: len(snap.Nodes)}
 	otel := snap.OTel
 	if otel == nil {
 		return out
@@ -36,18 +35,27 @@ func overviewSignals(snap *cluster.ClusterSnapshot) *model.OverviewSignals {
 	} else {
 		siteSeries(out, otel.SLOTimeSeries)
 	}
+	services := map[[2]string]bool{}
+	for i := range otel.APMServices {
+		services[[2]string{otel.APMServices[i].Namespace, otel.APMServices[i].Name}] = true
+	}
+	out.Services = len(services)
+	if len(otel.SLOIngress) > 0 {
+		out.Failed = new(int64)
+	}
 	for _, in := range otel.SLOIngress {
+		*out.Failed += in.TotalErrors
+		out.Requests += in.TotalRequests
 		name := in.DisplayName
 		if name == "" {
 			name = in.ServiceKey
 		}
+		if hosts := snap.HostsOf(in.ServiceKey); len(hosts) > 0 {
+			out.EntryHosts[in.ServiceKey] = hosts[0]
+		}
 		out.Ingresses = append(out.Ingresses, model.IngressNow{Name: name, RPS: in.RPS, P95Ms: in.P95Ms})
 	}
 	sort.SliceStable(out.Ingresses, func(i, j int) bool { return out.Ingresses[i].P95Ms > out.Ingresses[j].P95Ms })
-	if i := metrics.MostMemoryUsed(otel.MetricsNodes); i >= 0 {
-		n := &otel.MetricsNodes[i]
-		out.Tightest = &model.NodeUsage{Name: n.NodeName, MemPct: n.Memory.UsagePct}
-	}
 	return out
 }
 

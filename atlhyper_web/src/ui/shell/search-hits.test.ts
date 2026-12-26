@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SearchHit } from "@/api/search";
-import { defaultHit, hitHref, hitSubtitle, type SearchCopy } from "./search-hits";
+import { defaultHit, defaultPage, hitHref, hitSubtitle, type SearchCopy } from "./search-hits";
 
 const copy: SearchCopy = { service: "服务 · {namespace}", pod: "Pod · {namespace} · {status}", node: "节点", nodeNotReady: "节点 · 没有就绪", workload: "{kind} · {namespace}", ingress: "入口域名", incident: "事件 · {state}", incidentPlanned: "事件 · {state} · 计划内", error: "错误 · {service} · {operation}", errorCall: "错误 · {service} · 调用别人（路径登录后可见）" };
 const hit = (h: Partial<SearchHit>): SearchHit => ({ kind: "pod", entity: { resourceKind: "", namespace: "", name: "", id: "" }, label: "", subtitle: { code: "pod", params: {} }, tone: "", ...h });
@@ -58,5 +58,25 @@ describe("输入名字后默认选中哪一个", () => {
     expect(defaultHit("checkout", [inc])).toBeNull();
     expect(defaultHit("checkout", [inc, svc])).toBe(svc);
     expect(defaultHit("inc-1", [svc, inc])).toBe(inc);
+  });
+});
+
+describe("defaultPage：输入的正好是页面的名字", () => {
+  const pages = [
+    { key: "logs", names: ["日志"] },
+    { key: "slo", names: ["SLO"] },
+    { key: "settings", names: ["设置"] },
+    { key: "settings-audit", names: ["设置 · 审计", "审计"] },
+  ];
+
+  it("完全相同才算：前后的空白与大小写不管", () => {
+    expect(defaultPage(" 日志 ", pages)).toBe("logs");
+    expect(defaultPage("slo", pages)).toBe("slo");
+    expect(defaultPage("设置", pages)).toBe("settings");
+    expect(defaultPage("审计", pages)).toBe("settings-audit");
+  });
+
+  it("只有一部分相同、或一句话里带着它：不选页面", () => {
+    for (const q of ["", "日", "日志为什么变多了"]) expect(defaultPage(q, pages)).toBeNull();
   });
 });

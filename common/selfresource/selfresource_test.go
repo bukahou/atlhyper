@@ -1,6 +1,8 @@
 package selfresource
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -32,5 +34,26 @@ func TestResolve(t *testing.T) {
 	// 阳性对照：都有时不缺
 	if m := Missing(Resolve(Inputs{K8sNamespace: "atlhyper-qa", Version: "v1"}).Attributes()); len(m) != 0 {
 		t.Errorf("都有时不缺：%v", m)
+	}
+}
+
+// 没配 Pod 名时：在集群里（挂着服务账号）取容器的主机名，它就是 Pod 名；不在集群里为空，不把本机的名字当成 Pod
+func TestK8sPodNameOr(t *testing.T) {
+	host, err := os.Hostname()
+	if err != nil || host == "" {
+		t.Skip("这台机器没有主机名")
+	}
+	mounted := filepath.Join(t.TempDir(), "namespace")
+	if err := os.WriteFile(mounted, []byte("shop"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ name, configured, file, want string }{
+		{"配了就用配的", "agent-0", mounted, "agent-0"},
+		{"在集群里没配", "", mounted, host},
+		{"不在集群里", "", mounted + "-missing", ""},
+	} {
+		if got := podNameOr(c.configured, c.file); got != c.want {
+			t.Errorf("%s：%q，要 %q", c.name, got, c.want)
+		}
 	}
 }

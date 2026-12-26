@@ -4,12 +4,12 @@
 package core
 
 import (
+	"maps"
 	"slices"
 	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/atlhyper_master_v2/aiops/grouping"
 )
@@ -18,6 +18,7 @@ import (
 type linkState struct {
 	mu      sync.Mutex
 	current map[string]map[string]aiops.IncidentLink
+	lost    map[string]map[string]time.Time // 照旧归着的，从什么时候起认不出关系
 }
 
 // diff 用本轮归组结果替换某个集群的关联，返回变化（解除的 RootIncidentID 为空）。
@@ -32,16 +33,17 @@ func (s *linkState) diff(clusterID string, next map[string]grouping.Link, now ti
 	updated := make(map[string]aiops.IncidentLink, len(next))
 	var changes []aiops.IncidentLink
 
-	for incidentID, link := range next {
+	for _, incidentID := range slices.Sorted(maps.Keys(next)) { // 按事件号的次序，不按映射的
+		link := next[incidentID]
 		if old, ok := previous[incidentID]; ok && old.RootIncidentID == link.RootIncidentID {
 			updated[incidentID] = old
 			continue
 		}
-		change := aiops.IncidentLink{ClusterID: clusterID, IncidentID: incidentID, RootIncidentID: link.RootIncidentID, Path: link.Path, At: now}
+		change := aiops.IncidentLink{ClusterID: clusterID, IncidentID: incidentID, RootIncidentID: link.RootIncidentID, NearIncidentID: link.NearIncidentID, Path: link.Path, At: now}
 		updated[incidentID] = change
 		changes = append(changes, change)
 	}
-	for incidentID := range previous {
+	for _, incidentID := range slices.Sorted(maps.Keys(previous)) {
 		if _, still := next[incidentID]; !still {
 			changes = append(changes, aiops.IncidentLink{ClusterID: clusterID, IncidentID: incidentID, At: now})
 		}
@@ -88,22 +90,32 @@ func (e *engine) updateLinks(clusterID string, subjects map[string]string, now t
 	if graph == nil {
 		return nil
 	}
-	// 集群级的错误日志激增：经这一轮错误日志明显变多的服务走到源头（只加在归并用的这一份图上）
-	graph = correlator.WithLogSources(graph, baseline.ElevatedLogServices(e.cachedAnomalies(clusterID)))
+	// 集群级的错误日志激增：经写这些日志的服务走到源头（只加在归并用的这一份图上）
+	entries := e.sm.ActiveIncidents(clusterID)
+	graph = correlator.WithLogSources(graph, e.logSourcesOf(clusterID, entries))
+	graph = e.ended.leaveNodes(clusterID, graph)
 	members := subjectMembers(graph, subjects)
-	candidates := linkCandidates(e.sm.ActiveIncidents(clusterID), members, now)
+	graph = e.tenants.link(clusterID, graph, members)
+	candidates := linkCandidates(entries, members, now)
 	candidates = append(candidates, externalCandidates(e.external.list(clusterID), members)...)
 	// 计划内的中断不当源头、也不挂到别人下面：别的对象的故障挂过去就跟着不通知、不调查了。被连带的对象照常记
 	unplanned := slices.DeleteFunc(slices.Clone(candidates), func(c grouping.Candidate) bool { return e.expected.has(c.IncidentID) })
 	grouped := grouping.Group(unplanned, graph)
+	e.links.holdLinks(clusterID, grouped, unplanned, now)
+	e.links.holdNear(clusterID, grouped, unplanned)
 	round := &linkRound{graph: graph, candidates: candidates, links: grouped}
 	changes := e.links.diff(clusterID, grouped, now)
+	moved := e.links.moveNear(clusterID, grouped)
 	subjectOf := make(map[string]string, len(candidates))
 	for _, c := range candidates {
 		subjectOf[c.IncidentID] = c.SubjectKey
 	}
 	for i := range changes {
 		changes[i].Subject = subjectOf[changes[i].IncidentID]
+	}
+	for _, link := range moved {
+		link.Subject = subjectOf[link.IncidentID]
+		e.publishLink(link)
 	}
 	if len(changes) == 0 {
 		return round
@@ -125,7 +137,7 @@ func (e *engine) cachedAnomalies(clusterID string) []*aiops.AnomalyResult {
 // subjectMembers 主体 → 成员实体：依赖图里的每个实体按主体归类；没有上级主体的实体，主体就是自己
 func subjectMembers(graph *aiops.DependencyGraph, subjects map[string]string) map[string][]string {
 	members := map[string][]string{}
-	for key := range graph.Nodes {
+	for _, key := range slices.Sorted(maps.Keys(graph.Nodes)) { // 成员的次序定了，走哪条等长的路才定得下来
 		subject, ok := subjects[key]
 		if !ok {
 			subject = key
@@ -149,6 +161,7 @@ func linkCandidates(entries []aiops.StateMachineEntry, members map[string][]stri
 		candidates = append(candidates, grouping.Candidate{
 			IncidentID: entry.IncidentID, SubjectKey: entry.SubjectKey, StartedAt: started,
 			Risk: entry.LastRFinal, Members: members[entry.SubjectKey],
+			WorsenedAt: time.Unix(max(started.Unix(), entry.WorsenedAt), 0),
 		})
 	}
 	return candidates

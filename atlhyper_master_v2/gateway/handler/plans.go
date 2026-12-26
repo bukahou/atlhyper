@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/actions"
@@ -24,10 +25,18 @@ func NewPlansHandler(planner actions.Planner) *PlansHandler {
 
 // PlanList 方案列表的响应
 type PlanList struct {
+	// Plans 没结束的全都在（排在前面），已结束的最多 maxFinishedPlans 份
 	Plans []*model.ActionPlan `json:"plans"`
+	// FinishedOmitted 更早结束、没有列出来的几份
+	FinishedOmitted int `json:"finishedOmitted"`
+	// Leftover 同一对象上一起事件留下、没有自动改回的方案（按事件查时才有）
+	Leftover []*model.ActionPlan `json:"leftover"`
 }
 
-// List GET /api/v2/plans?cluster_id=&incident_id=
+// maxFinishedPlans 列表里已结束的方案最多几份
+const maxFinishedPlans = 50
+
+// List GET /api/v2/plans?cluster_id=&incident_id=&needs_verification=
 func (h *PlansHandler) List(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	clusterID := q.Get("cluster_id")
@@ -35,15 +44,36 @@ func (h *PlansHandler) List(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
 		return
 	}
-	out := PlanList{Plans: []*model.ActionPlan{}}
-	if h.planner != nil {
-		plans, err := h.planner.List(r.Context(), clusterID, q.Get("incident_id"))
+	out := PlanList{Plans: []*model.ActionPlan{}, Leftover: []*model.ActionPlan{}}
+	toVerify, err := boolQuery(q.Get("needs_verification"))
+	if err != nil {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "needs_verification 只能是 true 或 false")
+		return
+	}
+	if h.planner != nil && toVerify {
+		plans, err := h.planner.ListUnverified(r.Context(), clusterID)
 		if err != nil {
 			WriteError(w, http.StatusInternalServerError, "读取方案失败")
 			return
 		}
 		for _, p := range plans {
 			out.Plans = append(out.Plans, redactPlan(r, p))
+		}
+		WriteJSON(w, http.StatusOK, out)
+		return
+	}
+	if h.planner != nil {
+		listing, err := h.planner.ListPlans(r.Context(), clusterID, q.Get("incident_id"), maxFinishedPlans)
+		if err != nil {
+			WriteError(w, http.StatusInternalServerError, "读取方案失败")
+			return
+		}
+		out.FinishedOmitted = listing.FinishedOmitted
+		for _, p := range listing.Plans {
+			out.Plans = append(out.Plans, redactPlan(r, p))
+		}
+		for _, p := range listing.Leftover {
+			out.Leftover = append(out.Leftover, redactPlan(r, p))
 		}
 	}
 	WriteJSON(w, http.StatusOK, out)
@@ -119,6 +149,35 @@ func (h *PlansHandler) Keep(w http.ResponseWriter, r *http.Request) {
 	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Keep(r.Context(), id, actorOf(r)) })
 }
 
+// Withdraw POST /api/v2/plans/{id}/withdraw：撤回批准了、指令还没被 Agent 取走的方案；已被取走时 409 plan_command_taken
+func (h *PlansHandler) Withdraw(w http.ResponseWriter, r *http.Request) {
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Withdraw(r.Context(), id, actorOf(r)) })
+}
+
+// maxPlanVerifyBody 核实的请求体上限
+const maxPlanVerifyBody = 4 << 10
+
+// Verify POST /api/v2/plans/{id}/verify：有人去集群里核实过了，写下实际生效了没有与看到了什么（核实的人取自登录主体）；
+// 现在不用核实时 409 plan_not_to_verify
+func (h *PlansHandler) Verify(w http.ResponseWriter, r *http.Request) {
+	var in model.PlanVerifyRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxPlanVerifyBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格（要 outcome 与 note）")
+		return
+	}
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Verify(r.Context(), id, actorOf(r), in) })
+}
+
+// boolQuery 布尔的查询参数；不带为 false
+func boolQuery(v string) (bool, error) {
+	if v == "" {
+		return false, nil
+	}
+	return strconv.ParseBool(v)
+}
+
 func actorOf(r *http.Request) string {
 	if name, ok := middleware.GetUsername(r.Context()); ok && name != "" {
 		return name
@@ -146,6 +205,16 @@ func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id 
 		WriteViewError(w, http.StatusConflict, CodePlanExpired, err.Error())
 	case errors.Is(err, model.ErrPlanSuperseded):
 		WriteViewError(w, http.StatusConflict, CodePlanSuperseded, err.Error())
+	case errors.Is(err, model.ErrPlanIncidentRecovered):
+		WriteViewError(w, http.StatusConflict, CodePlanIncidentRecovered, err.Error())
+	case errors.Is(err, model.ErrPlanIncidentChanged):
+		WriteViewError(w, http.StatusConflict, CodePlanIncidentChanged, err.Error())
+	case errors.Is(err, model.ErrPlanCommandTaken):
+		WriteViewError(w, http.StatusConflict, CodePlanCommandTaken, err.Error())
+	case errors.Is(err, model.ErrPlanNotToVerify):
+		WriteViewError(w, http.StatusConflict, CodePlanNotToVerify, err.Error())
+	case errors.Is(err, model.ErrPlanVerifyInvalid):
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 	case errors.Is(err, model.ErrPlanTargetBusy):
 		WriteViewError(w, http.StatusConflict, CodeTargetBusy, err.Error())
 	case errors.Is(err, model.ErrPlanArgoManaged):

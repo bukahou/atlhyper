@@ -16,7 +16,7 @@ func TestBuildIncidentContext_RiskUsesDisplayScale(t *testing.T) {
 		{IncidentID: "inc-1", EntityKey: "ns/pod/a", Role: "root_cause", RLocal: 0.31, RFinal: 0.48},
 		{IncidentID: "inc-1", EntityKey: "ns/svc/b", Role: "affected", RFinal: 0.2},
 	}
-	ctx := BuildIncidentContext(inc, entities, nil, nil)
+	ctx := contextOf(inc, entities, nil, nil)
 
 	if !strings.Contains(ctx.IncidentSummary, "峰值风险: 48") {
 		t.Errorf("summary 应写 48（0-100 刻度）：%s", ctx.IncidentSummary)
@@ -54,7 +54,7 @@ func TestBuildIncidentContext_ReadableNames(t *testing.T) {
 		{IncidentID: "inc-1", EntityKey: "_cluster/node/node-1", Role: "affected", RFinal: 0.1},
 	}
 	timeline := []*database.AIOpsIncidentTimeline{{IncidentID: "inc-1", Timestamp: time.Now(), EventType: "anomaly_detected", EntityKey: "shop-dev/pod/plan-sandbox-1", Detail: "容器异常: 容器 web: CrashLoopBackOff"}}
-	ctx := BuildIncidentContext(inc, entities, timeline, nil)
+	ctx := contextOf(inc, entities, timeline, nil)
 	all := ctx.IncidentSummary + ctx.RootCauseEntity + ctx.AffectedEntities + ctx.TimelineText
 	for _, want := range []string{"Pod shop-dev/plan-sandbox-1", "节点 node-1", "根因", "受影响", "发现异常", "严重", "进行中"} {
 		if !strings.Contains(all, want) {
@@ -71,7 +71,7 @@ func TestBuildIncidentContext_ReadableNames(t *testing.T) {
 // 条件开的事件：峰值风险是按严重度换算的常数，提示词里不当风险写
 func TestBuildIncidentContext_SeverityBasedRisk(t *testing.T) {
 	inc := &database.AIOpsIncident{ID: "inc-1", State: "stable", Severity: "high", PeakRisk: 0.7, StartedAt: time.Now(), RootCause: "ns/pod/a", Source: database.IncidentSourceCondition}
-	ctx := BuildIncidentContext(inc, nil, nil, nil)
+	ctx := contextOf(inc, nil, nil, nil)
 	if strings.Contains(ctx.IncidentSummary, "峰值风险: 70") || !strings.Contains(ctx.IncidentSummary, "按严重度定级") {
 		t.Errorf("条件事件不写峰值风险的数：%s", ctx.IncidentSummary)
 	}

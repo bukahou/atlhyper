@@ -27,12 +27,30 @@ func SignalOf(metric string) string {
 		return aiops.SignalContainerCrash
 	case metric == "job_failed":
 		return aiops.SignalJobFailed
+	case metric == aiops.MetricRolloutStuck:
+		return aiops.SignalRolloutStuck
+	case metric == aiops.MetricMemoryFilling:
+		return aiops.SignalMemoryFilling
+	case metric == aiops.MetricSustainedRequestDrop:
+		return aiops.SignalRequestDrop
+	case metric == aiops.MetricSustainedErrorLogs:
+		return aiops.SignalLogErrors
 	case metric == aiops.MetricNodeDown:
 		return aiops.SignalNodeDown
-	case metric == "deployment_impact":
+	case metric == aiops.MetricPodNetwork:
+		return aiops.SignalPodNetwork
+	case metric == aiops.MetricDiskWrite:
+		return aiops.SignalDiskSlow
+	case metric == aiops.MetricEtcd:
+		return aiops.SignalEtcd
+	case metric == aiops.MetricClusterDNS:
+		return aiops.SignalClusterDNS
+	case metric == "deployment_impact" || metric == aiops.MetricNoPods:
 		return aiops.SignalWorkloadUnavailable
 	case metric == "critical_event":
 		return aiops.SignalK8sEvent
+	case metric == aiops.MetricAPMRequests:
+		return aiops.SignalRequestVolume
 	case metric == "restart_count" || metric == "max_container_restarts":
 		return aiops.SignalRestarts
 	case metric == "not_ready_containers" || metric == "is_running":
@@ -93,6 +111,7 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 		evidence aiops.IncidentEvidence
 		members  map[string]bool
 		reason   string // 最近一条记录单独给的原因码
+		worse    string // 「比平时差」那一条的原因码
 	}
 	groups := map[string]*group{}
 	var order []string
@@ -116,6 +135,13 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 			order = append(order, key)
 		}
 		e := &g.evidence
+		if usual := aiops.ParseWorseThanUsual(s.UsualJSON); usual != nil && (e.Usual == nil || usual.Since.Before(e.Usual.Since)) {
+			e.Usual = usual // 同一类里既有「比平时差」又有硬线的：几个数与原因都留着；几个成员都有的取最早开始的
+			g.worse = s.Reason
+		}
+		if memory := aiops.ParseMemoryFilling(s.MemoryJSON); memory != nil {
+			e.Memory = memory
+		}
 		g.members[s.EntityKey] = true
 		e.Hits += s.Hits
 		if s.MaxScore > e.MaxScore {
@@ -141,6 +167,8 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 		}
 		switch {
 		case e.Signal == aiops.SignalAlertCondition:
+		case e.Usual != nil:
+			e.Reason = g.worse
 		case g.reason != "":
 			e.Reason = g.reason
 		default:
@@ -185,7 +213,22 @@ func BuildEvidenceStatus(evidence []aiops.IncidentEvidence, timeline []*aiops.In
 // causeSignals 说明「怎么坏的」的信号：结论里优先用它们，工作负载不可用作为影响跟在后面
 var causeSignals = map[string]bool{aiops.SignalContainerCrash: true, aiops.SignalNotReady: true, aiops.SignalRestarts: true}
 
-// BuildHeadline 结论的素材：主证据取分数最高的一条；
+// stuckHeadline 有「发布卡住」、别的证据又都没说出容器怎么坏的（只是没就绪、副本不够）时，主证据用它；
+// 已经看得出拉不到镜像、反复崩的照旧用那一条。没有时为 nil
+func stuckHeadline(evidence []aiops.IncidentEvidence) *aiops.IncidentEvidence {
+	var stuck *aiops.IncidentEvidence
+	for i, e := range evidence {
+		switch {
+		case e.Signal == aiops.SignalRolloutStuck:
+			stuck = &evidence[i]
+		case e.Signal == aiops.SignalContainerCrash && e.Reason != "NotReady":
+			return nil
+		}
+	}
+	return stuck
+}
+
+// BuildHeadline 结论的素材：主证据取分数最高的一条，发布卡住见 stuckHeadline；
 // 同时有「工作负载不可用」与「原因」类信号时，主证据换成原因、不可用比例作为影响带上。没有证据时为 nil
 func BuildHeadline(evidence []aiops.IncidentEvidence, totalMembers int) *aiops.IncidentHeadline {
 	if len(evidence) == 0 {
@@ -200,6 +243,9 @@ func BuildHeadline(evidence []aiops.IncidentEvidence, totalMembers int) *aiops.I
 			break
 		}
 	}
+	if e := stuckHeadline(evidence); e != nil {
+		return &aiops.IncidentHeadline{Signal: e.Signal, Reason: e.Reason, AffectedMembers: e.AffectedMembers, TotalMembers: totalMembers, UnavailablePercent: unavailable}
+	}
 	if unavailable != nil {
 		for _, e := range evidence {
 			if causeSignals[e.Signal] {
@@ -209,5 +255,13 @@ func BuildHeadline(evidence []aiops.IncidentEvidence, totalMembers int) *aiops.I
 		}
 	}
 	top := evidence[0]
+	if top.Signal == aiops.SignalK8sEvent { // 容器自己的原因（拉不到镜像、起来就退出）比事件的名字（Failed、BackOff）说得清楚
+		for _, e := range evidence {
+			if e.Signal == aiops.SignalContainerCrash && e.Reason != "NotReady" {
+				top = e
+				break
+			}
+		}
+	}
 	return &aiops.IncidentHeadline{Signal: top.Signal, Reason: top.Reason, AffectedMembers: top.AffectedMembers, TotalMembers: totalMembers}
 }

@@ -28,7 +28,7 @@ const (
 	defaultMaxCache       = 200              // 最大缓存条目数
 	defaultCacheTTL       = 24 * time.Hour   // 缓存 TTL
 	rateLimitExpiry       = 1 * time.Hour    // Rate Limit 条目过期清理阈值
-	maxConcurrentAnalysis = 3                // 最多同时进行的后台分析数
+	maxConcurrentAnalysis = 3                // 最多同时进行的后台摘要数（深度调查另有名额，见 analysis_slots.go）
 	analysisTimeout       = 5 * time.Minute  // 深度分析超时
 )
 
@@ -52,8 +52,11 @@ type Enricher struct {
 	// location 给模型的事件时间按哪个时区写（运维时区，与页面、通知同一个显示时区）；nil = UTC
 	location *time.Location
 
-	// 并发信号量：限制同时进行的后台分析数量
+	// 并发信号量：限制同时进行的后台摘要数量
 	concurrencySem chan struct{}
+
+	// autoSlots 自动深度调查的名额（analysis_slots.go）；nil = 不限
+	autoSlots autoSlots
 
 	// Rate Limit: 同一事件在 cooldown 内不允许重复调用 LLM
 	rateMu    sync.Mutex
@@ -77,11 +80,13 @@ type Enricher struct {
 	targets       ConditionTargetDescriber // 可选：条件开的事件，条件盯的对象进上下文
 	probeTargets  ProbeTargetReader        // 可选：自带检测开的事件，检测目标的探测配置进上下文
 	entryPaths    entrypath.IncidentPaths  // 可选：入口事件从外面到入口经过的组件进上下文
+	platform      PlatformHealthReader     // 可选：节点与入口的事件，集群底层的四行进上下文
 	writing       WritingLanguageSource    // 可选：后台调查与复盘的写作语言（不接按默认语言）
 	coGroups      CoGroupHolds             // 可选：同一时刻一起出问题的一组只自动调查代表（不接时各查各的）
 	links         LinkReader               // 可选：拓扑归并的源头与受影响事件进上下文
 	autoGate      AutoModelGate            // 可选：档位（0 档不自动调模型；不接时照旧）
 	details       IncidentDetailReader     // 可选：自动深度分析先等一小段，到点据此判断很快自己恢复（不接时不等）
+	changes       ChangesReader            // 可选：上一份结论之后有没有新的变更（不接时自动深度分析不沿用上一份结论）
 	code          *codeContext             // 可选：调查上下文的「代码位置」一节与交报告时核对代码位置（不接时没有这一节）
 
 	// life 生命周期（lifecycle.go）：Stop 关入口、取消进行中的调查并等它们退出，最多等 stopWait
@@ -91,7 +96,7 @@ type Enricher struct {
 
 // PlanLister 挂在一起事件上的方案（actions.Planner 满足）
 type PlanLister interface {
-	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
+	ListPlans(ctx context.Context, clusterID, incidentID string, finished int) (*model.PlanListing, error)
 }
 
 // SetPlanSource 接上方案：事件里的方案（谁批准、改了什么、结果）写进调查与复盘起草的上下文
@@ -137,6 +142,8 @@ func (e *Enricher) SetStore(store datahub.Store) {
 // PlanSink 收下分析建议的方案模块（actions.Planner 满足；本包不依赖它的实现）
 type PlanSink interface {
 	ProposeFromReport(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
+	// ProposeForApproval 同 ProposeFromReport，但一律留在待批准（白名单里的也不自己执行）
+	ProposeForApproval(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
 	// SupersedeProposals 事件有了新的调查结论：更早报告里还待批准的方案作废
 	SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error
 	// TargetChecker 交报告时核对改动的对象与容器在不在集群里（没接上方案模块时不核对）
@@ -193,6 +200,9 @@ func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 	}
 	if transition.Expected != nil && transition.Kind != aiops.TransitionCreated {
 		return // 计划内的中断不自动调查；开立那次交一次，好在时间线记一条
+	}
+	if transition.Kind == aiops.TransitionRecurred {
+		_ = e.bgTrigger.Submit(triggerEvent{IncidentID: transition.IncidentID, recurred: true}) // 队列满或已停止时 Submit 留痕，启动时再看一次
 	}
 	var trigger string
 	switch transition.Kind {

@@ -2,16 +2,20 @@
 
 /**
  * 每页顶上那句结论：后端给代码与参数，这里按 t.ui.insight 的模板拼成句子（粗体那句 + 补充句 + 右侧按钮）。
- * 取不到（集群还没数据、出错）时照样占位，说「还说不出结论」，不让这一行消失。
+ * 这一行不消失：后端说还没有结论（404）时写「还说不出」，没取到写没取到并给重试；读不懂时只有这一行写没取到，下面照常。
  */
+import { Fragment } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Insight, InsightAction } from "@/api/insight";
 import { useI18n } from "@/i18n/context";
+import { isUnreadable } from "@/lib/unreadable";
+import { isNotFound, viewErrorCode } from "@/lib/view-error";
 import { useConnectionStore } from "@/store/connectionStore";
 import { fill } from "@/ui/format/template";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { AiLine } from "@/ui/primitives/layout";
 import { parseResourceRef, paths } from "@/ui/paths";
+import { BlockBoundary } from "@/ui/states/BlockBoundary";
 import { usePhraseText } from "./usePhraseText";
 
 /** 按钮去哪儿；目标页还没做出来的返回 null（不显示这个按钮） */
@@ -45,7 +49,25 @@ export function insightActionHref(action: InsightAction): string | null {
   }
 }
 
+/** 没取到那句结论 */
+function InsightFailed({ className, retry }: { className: string; retry: () => void }) {
+  const { t } = useI18n();
+  return (
+    <AiLine className={className} action={<Btn small onClick={retry}>{t.ui.common.retry}</Btn>}>
+      {t.ui.insight.loadFailed}
+    </AiLine>
+  );
+}
+
 export function InsightLine({ query, className = "c12" }: { query: UseQueryResult<Insight>; className?: string }) {
+  return (
+    <BlockBoundary notice={(retry) => <InsightFailed className={className} retry={retry} />}>
+      <InsightState query={query} className={className} />
+    </BlockBoundary>
+  );
+}
+
+function InsightState({ query, className }: { query: UseQueryResult<Insight>; className: string }) {
   const { t } = useI18n();
   const down = useConnectionStore((st) => st.down);
   if (query.isPending) {
@@ -55,7 +77,12 @@ export function InsightLine({ query, className = "c12" }: { query: UseQueryResul
       </AiLine>
     );
   }
-  if (!query.data) return <AiLine className={className}>{down ? t.ui.states.connection.title : t.ui.insight.unavailable}</AiLine>;
+  if (!query.data) {
+    if (isUnreadable(query.error)) throw query.error; // 由外面的 BlockBoundary 接
+    if (down) return <AiLine className={className}>{t.ui.states.connection.title}</AiLine>;
+    if (!isNotFound(query.error) && viewErrorCode(query.error) !== "no_snapshot") return <InsightFailed className={className} retry={() => void query.refetch()} />;
+    return <AiLine className={className}>{t.ui.insight.unavailable}</AiLine>;
+  }
   return <InsightView insight={query.data} className={className} />;
 }
 
@@ -78,7 +105,10 @@ export function InsightView({ insight, className = "c12" }: { insight: Insight; 
     >
       <b>{text(insight.headline)}</b>
       {insight.detail.map((p, i) => (
-        <span key={i}>{text(p)}</span>
+        <Fragment key={i}>
+          {t.ui.join.sentence}
+          <span>{text(p)}</span>
+        </Fragment>
       ))}
     </AiLine>
   );

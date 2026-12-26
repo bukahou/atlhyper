@@ -40,13 +40,13 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
   const u = t.ui.notify;
   const save = useMutation(saveNotifyRuleMutation());
   const reorder = useMutation(reorderNotifyRulesMutation());
-  const failure = (e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors)}`);
+  const failure = (e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors, t.ui.join.paren)}`);
   const ids = rules.map((r) => r.id);
   const what = (r: NotifyRule) =>
     [
-      r.sources.length ? r.sources.map((s) => u.sources[s]).join("、") : n.rules.allSources,
+      r.sources.length ? r.sources.map((s) => u.sources[s]).join(t.ui.join.list) : n.rules.allSources,
       fill(n.rules.minSeverityAtLeast, { severity: n.severity[r.minSeverity] }),
-      r.clusterIds.length ? r.clusterIds.join("、") : n.rules.allClusters,
+      r.clusterIds.length ? r.clusterIds.join(t.ui.join.list) : n.rules.allClusters,
     ].join(" · ");
   const move = (id: number, dir: "up" | "down") => {
     const next = movedRuleIds(ids, id, dir);
@@ -56,18 +56,19 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
     <>
       <Card title={u.rules} aside={<span>{n.rules.orderHint}</span>}>
         {rules.length === 0 ? (
-          <div className="empty">{n.rules.empty}。{n.rules.emptyHint}</div>
+          <div className="empty">{n.rules.empty}{t.ui.join.stop + t.ui.join.sentence}{n.rules.emptyHint}</div>
         ) : (
           <Table
             label={u.rules}
+            dense
             columns={[
-              { key: "pos", header: "#", width: "24px" },
-              { key: "name", header: n.rules.name, width: "minmax(140px,1.1fr)" },
-              { key: "what", header: u.ruleWhat, width: "minmax(200px,1.6fr)", wrap: true },
-              { key: "to", header: u.ruleTo, width: "minmax(140px,1.1fr)", wrap: true },
-              { key: "repeat", header: u.ruleRepeat, width: "minmax(100px,.9fr)" },
+              { key: "pos", header: "#", width: "16px" },
+              { key: "name", header: n.rules.name, width: "minmax(110px,1fr)", wrap: true },
+              { key: "what", header: u.ruleWhat, width: "minmax(150px,1.4fr)", wrap: true },
+              // 多久提醒一次写在发给谁下面：单独一列时最右边的按钮要横着滚才看得到
+              { key: "to", header: u.ruleTo, width: "minmax(140px,1.3fr)", wrap: true },
               { key: "enabled", header: n.rules.enabled, width: "50px" },
-              { key: "ops", header: "", width: "minmax(170px,auto)", align: "right" },
+              { key: "ops", header: "", width: "minmax(204px,auto)", align: "right" },
             ]}
             rows={rules.map((r, i) => ({
               key: String(r.id),
@@ -75,8 +76,12 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
                 pos: <span className="num">{i + 1}</span>,
                 name: <b className="w5">{r.name}</b>,
                 what: what(r),
-                to: r.receiverIds.length ? [...r.receivers.map((x) => x.name), ...r.missingReceiverIds.map((id) => fill(n.rules.unknownReceiver, { id }))].join("、") : <span className="mut2">{n.rules.noReceivers}</span>,
-                repeat: <span className="mut2">{r.repeatIntervalSeconds === null ? n.rules.timingUseGlobal : secondsText(r.repeatIntervalSeconds, u.duration)}</span>,
+                to: (
+                  <span className="stack">
+                    {r.receiverIds.length ? <span>{[...r.receivers.map((x) => x.name), ...r.missingReceiverIds.map((id) => fill(n.rules.unknownReceiver, { id }))].join(t.ui.join.list)}</span> : <span className="mut2">{n.rules.noReceivers}</span>}
+                    <span className="sm mut2">{`${u.ruleRepeat}${t.ui.join.colon}${r.repeatIntervalSeconds === null ? n.rules.timingUseGlobal : secondsText(r.repeatIntervalSeconds, u.duration)}`}</span>
+                  </span>
+                ),
                 enabled: (
                   <Switch
                     on={r.enabled}
@@ -101,6 +106,7 @@ function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRul
       </Card>
       <AiLine action={real ? <Btn small onClick={onTest}>{u.tryIt}</Btn> : <LockedAction need="notify.manage">{u.tryIt}</LockedAction>}>
         <b>{u.tryLead}</b>
+        {t.ui.join.sentence}
         {u.tryBody}
       </AiLine>
     </>

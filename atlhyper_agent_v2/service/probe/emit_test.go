@@ -73,9 +73,9 @@ func TestOTLPEmitter(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	ok := Result{Host: "shop.example.com", Path: "/", At: at, StatusCode: 200, TotalMs: 180, ContentType: "application/json",
+	ok := Result{Host: "shop.example.com", Scheme: probe.SchemeHTTPS, Path: "/", At: at, StatusCode: 200, TotalMs: 180, ContentType: "application/json",
 		Phases: probe.Phases{DNS: 12, Connect: 38, TLS: 54, TTFB: 76}, CertNotAfter: at.Add(62 * 24 * time.Hour)}
-	fail := Result{Host: "api.example.com", Path: "/healthz", At: at, ErrorType: probe.ErrorDNS, TotalMs: 3, Phases: probe.Phases{DNS: 3}}
+	fail := Result{Host: "api.example.com", Scheme: probe.SchemeHTTP, Path: "/healthz", At: at, ErrorType: probe.ErrorDNS, TotalMs: 3, Phases: probe.Phases{DNS: 3}}
 	if err := e.Emit(context.Background(), []Result{ok, fail}); err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestOTLPEmitter(t *testing.T) {
 	for _, s := range status {
 		switch s[query.ProbeAttrHost] {
 		case "shop.example.com":
-			if s[query.ProbeAttrStatusClass] != "2xx" || s[query.ProbeAttrStatusCode] != "200" || s[query.ProbeAttrErrorType] != "" {
+			if s[query.ProbeAttrScheme] != "https" || s[query.ProbeAttrStatusClass] != "2xx" || s[query.ProbeAttrStatusCode] != "200" || s[query.ProbeAttrErrorType] != "" {
 				t.Errorf("打开的那次：%v", s)
 			}
 			// 收到回应：两项回应头都带（回应里没有 Server 头时为空串，读时据此知道是「没有」而不是「没记下」）
