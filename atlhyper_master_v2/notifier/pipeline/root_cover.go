@@ -23,7 +23,7 @@ import (
 )
 
 // RootCoverPolicy 源头覆盖写成给人读的一句（起草复盘等给模型的材料用，与上面的做法是同一件事）
-const RootCoverPolicy = "归在源头事件下面的受影响事件不单独发：列在源头那条的影响范围里，源头恢复时写出它们是否已一并恢复；只有它自己在源头恢复之后的新变化才单独发。源头通知过之后它才变坏、隔了 15 分钟以上或比源头那条说的还重的，照样单独发，写上源头；源头自己发不出去（不到最低严重度、被静默）、或发给了别的接收人的，受影响的照自己的规则发"
+const RootCoverPolicy = "归在源头事件下面的受影响事件不单独发：列在源头那条的影响范围里，源头恢复时写出它们是否已一并恢复；只有它自己在源头恢复之后的新变化才单独发。源头通知过之后它才变坏、隔了 15 分钟以上或比源头那条说的还重的，照样单独发，写上源头；源头自己发不出去（不到最低严重度、被静默）、或发给了别的接收人的，受影响的照自己的规则发；受影响的先到了该说的时候、源头也快到了（最多等 5 分钟）就等源头一起说；受影响的那一条先说了并写明了源头的，源头不比它重就不再另说"
 
 // coveringRoot 替它说的是哪一条告警：它归到的源头；源头说的时候它还没坏成现在这样（tellsFor）时换成与它前后脚坏的那个上游，
 // 都不能替它说时为空。只到警告的反复照旧算在源头里
@@ -56,7 +56,7 @@ func (p *AlertPipeline) linkedTeller(state *alertState, link linkUpdate) string 
 // coveredBy 另一起能不能替它说；那一起归在一组里的，看组的那一条（还没建的下一轮就建）
 func (p *AlertPipeline) coveredBy(other, state *alertState) bool {
 	teller := p.tellerOf(other)
-	return teller == nil || p.tellsFor(teller, state)
+	return teller == nil || teller != state && p.tellsFor(teller, state) // 源头是由它自己替着说的：它照常说
 }
 
 // tellerOf 这一起由哪一条告警说：自己说过、或正要说的是它自己；归在一组里的是组的那一条（还没建为 nil）
@@ -64,13 +64,16 @@ func (p *AlertPipeline) tellerOf(state *alertState) *alertState {
 	if group := p.coGroupOf(state); group != "" && !p.spokenFor(state) {
 		return p.alerts[group]
 	}
+	if by := p.speakerFor(state.alert.Fingerprint); by != nil && !state.announced() {
+		return by // 归在它下面的那一条替它说过
+	}
 	return state
 }
 
 // heldByRoot 这条告警此刻是否被它归到的源头压住。源头的告警在持续且已通知过人时，记下它已由源头覆盖
 func (p *AlertPipeline) heldByRoot(state *alertState) bool {
 	link, ok := p.inhibitors[state.alert.Fingerprint]
-	if !ok {
+	if !ok || len(p.spokenSources(state)) > 0 { // 替源头说过的那一条接着说：不然好了没人说
 		return false
 	}
 	covering := p.coveringRoot(state, link)
@@ -86,8 +89,8 @@ func (p *AlertPipeline) heldByRoot(state *alertState) bool {
 		}
 		return true
 	}
-	// 源头还没有在持续的告警（只到警告）：反复算在源头里；组员自己升级成了事件照常发
-	return state.alert.Kind == alert.KindFlapping
+	// 源头还没有在持续的告警（只到警告）：反复算在源头里；组员自己升级成了事件，源头也快到该说的时候就等它，不然照常发
+	return state.alert.Kind == alert.KindFlapping || p.waitsForSource(state, link, p.now())
 }
 
 // coveredByRoot 不再被源头压住之后，之前的变化是否仍不单独发。

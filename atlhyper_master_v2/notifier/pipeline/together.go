@@ -38,7 +38,7 @@ func (p *AlertPipeline) party(state *alertState) (others []*alertState) {
 			others = append(others, other)
 		}
 	}
-	return others
+	return append(others, p.spokenSources(state)...)
 }
 
 // holdForParty 这一条好了，一起坏的还有说过的没好、或也在等着说好了：先不说，等着攒成一条
@@ -90,6 +90,9 @@ func (p *AlertPipeline) releaseTogether(state *alertState, now time.Time) {
 	for _, other := range p.party(state) { // 还没好的也写上
 		if other.alert.Status == alert.StatusFiring {
 			p.noteUnder(lead, other)
+			if !other.announced() { // 由这一条替它说过的源头：这一条好了，写上还没好的是它
+				p.markTold(other, other.alert.Severity, now)
+			}
 		}
 	}
 }

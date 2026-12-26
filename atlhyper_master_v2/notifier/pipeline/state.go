@@ -37,6 +37,7 @@ type alertState struct {
 	// 只在内存里
 	toldFacts     *alert.SummaryFacts // 最近一次把变化告诉人时说的内容；重启后不知道
 	lastAttemptAt time.Time           // 最近一次为它做通知决定的时刻；重复提醒从这里起算
+	waitsSince    time.Time           // 从什么时候起在等源头一起说（见 late_source.go）；没在等为零
 	settlesAt     time.Time           // 重启后恢复的：这一刻之前不发重复提醒，先等引擎看过还在不在（见 long_gap.go）
 	wantKind      alert.Kind          // 等待路由的变化；空 = 没有
 	force         bool                // 这次路由跳过去重（静默 / 抑制解除后按新告警发出）

@@ -56,9 +56,7 @@ func (p *AlertPipeline) syncOneCause(g *coGroupView, current *alertState, now ti
 		p.apply(next, now, timing)
 		if state := p.alerts[g.fingerprint]; state != nil && p.allTold(g) { // 都各自说过了：不再说一遍
 			state.alert.Details = withDetail(state.alert.Details, alert.DetailCoGroupUnsaid, "1")
-			state.wantKind, state.lastNotifiedKind, state.lastNotifiedSeverity = "", alert.KindFiring, next.Severity
-			state.lastNotifiedAt, state.firstToldAt, state.changeToldAt, state.toldFacts = now, now, now, state.alert.SummaryFacts
-			p.persist(state)
+			p.markTold(state, next.Severity, now)
 		}
 		return true
 	}

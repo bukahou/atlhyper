@@ -117,6 +117,8 @@ type fakeIncidents struct {
 	states   map[string]string
 	clearing map[string]bool
 	ended    map[string]time.Time // 恢复观察中的：异常是什么时候结束的
+	created  map[string]time.Time // 什么时候开立的
+	severity map[string]string    // 库里记的严重度
 }
 
 func (f *fakeIncidents) IncidentClearingSince(_, _, incidentID string) (time.Time, bool) {
@@ -142,7 +144,7 @@ func (f *fakeIncidents) GetByID(_ context.Context, id string) (*database.AIOpsIn
 	if !ok {
 		return nil, nil
 	}
-	row := &database.AIOpsIncident{ID: id, State: state, Subject: "shop/deployment/" + id}
+	row := &database.AIOpsIncident{ID: id, State: state, Subject: "shop/deployment/" + id, CreatedAt: f.created[id], Severity: f.severity[id]}
 	if at := f.ended[id]; !at.IsZero() {
 		row.StartedAt, row.DurationS = at.Add(-time.Minute), 60
 	}
