@@ -1,0 +1,68 @@
+package collectorconfig
+
+import (
+	"regexp"
+	"strings"
+	"time"
+)
+
+// StationParams 与 ClickHouse 放在一起的那一个采集器：接应用发来的链路、日志、指标，抓入口与丢包的指标，
+// 读各节点 kubelet 的用量，写进 ClickHouse。都要给，没有藏着的默认值
+type StationParams struct {
+	// ClusterName 写进每条数据的 cluster.name
+	ClusterName string
+	ClickHouse  ClickHouseParams
+	Scrape      ScrapeParams
+	Memory      MemoryParams
+	Queue       QueueParams
+}
+
+// ScrapeParams 主动去抓的三样，各自可以不抓。
+// 不抓的那一样，只有它用到的接收、处理、扩展与管道一起不写：没有接收方的管道采集器拒绝启动
+type ScrapeParams struct {
+	Kubelet     bool // 各节点 kubelet 的 Pod、容器与存储卷用量
+	CiliumEnvoy bool // 入口的请求数与耗时（Cilium Gateway 底下的 Envoy）
+	CiliumDrops bool // 丢包（Cilium 的 Hubble）
+}
+
+// ClickHouseParams 数据写到哪里、留多久
+type ClickHouseParams struct {
+	Address  string // 主机:端口（原生协议）
+	Database string
+	// Username 要登录的 ClickHouse 才写；空的就是不带账号。
+	// 密码不在参数里：配置里只写「从环境变量 CLICKHOUSE_PASSWORD 读」，采集器启动时自己读，不落在文件里
+	Username string
+	// Retention 链路、日志、指标各留多久。写进建表语句，过期的由 ClickHouse 自己删；表建好之后再改这里不起作用
+	Retention time.Duration
+}
+
+// QueueParams 等着写进 ClickHouse 的队列
+type QueueParams struct {
+	Size      int // 最多排多少批。太小时 ClickHouse 一卡就开始丢；内存上限要跟着它放大
+	Consumers int // 同时写的有几路
+}
+
+// minRetention 比这还短的多半是写错了单位
+const minRetention = time.Hour
+
+// databaseName ClickHouse 的库名：会进建库语句
+var databaseName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+func (p StationParams) Validate() error {
+	var found problems
+	if strings.TrimSpace(p.ClusterName) == "" {
+		found.add("没有给集群名")
+	}
+	found.check(checkAddress("ClickHouse 的地址", p.ClickHouse.Address))
+	if !databaseName.MatchString(p.ClickHouse.Database) {
+		found.add("ClickHouse 的库名 %q 不对：只能有字母、数字与下划线，不能以数字开头", p.ClickHouse.Database)
+	}
+	if p.ClickHouse.Retention < minRetention {
+		found.add("保留时长 %s 太短，至少 %s", p.ClickHouse.Retention, minRetention)
+	}
+	found.check(p.Memory.check())
+	if p.Queue.Size <= 0 || p.Queue.Consumers <= 0 {
+		found.add("发送队列的长度（%d）与同时写的路数（%d）都要大于 0", p.Queue.Size, p.Queue.Consumers)
+	}
+	return found.join()
+}
