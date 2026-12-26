@@ -4,8 +4,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+
+	corev1 "k8s.io/api/core/v1"
 )
 
 // 写错、写漏、组合不成立的设置在渲染时失败，说清是哪一项
@@ -63,6 +66,26 @@ func TestValues_DefaultImageTagIsAppVersion(t *testing.T) {
 		want := "ghcr.io/bukahou/atlhyper-" + component + ":" + string(found[1])
 		if got := containerOf(t, ms, component, component).Image; got != want {
 			t.Errorf("%s 的镜像是 %s，want %s", component, got, want)
+		}
+	}
+}
+
+// 接收与存储要先于 Station 起来，靠的是启动前容器一直开着的写法（restartPolicy: Always）：K8s 1.29 起默认认得。
+// 更早的会不理这一项，Pod 停在第一个容器上等它结束，所以装的时候就拒绝
+func TestValues_KubernetesVersion(t *testing.T) {
+	ms := mustRender(t, variants(t)["full"])
+	if !slices.ContainsFunc(stationOf(t, ms).Spec.Template.Spec.InitContainers, func(c corev1.Container) bool {
+		return c.RestartPolicy != nil && *c.RestartPolicy == corev1.ContainerRestartPolicyAlways
+	}) {
+		t.Fatal("没有用到这种写法了：Chart.yaml 的 kubeVersion 该跟着放宽")
+	}
+	for version, accepted := range map[string]bool{"v1.23.0": false, "v1.28.15": false, "v1.29.0": true, "v1.29.4+k3s1": true, "v1.31.2-gke.100": true} {
+		_, err := render{set: []string{"secrets.existingSecret=s"}, kubeVersion: version}.run(t)
+		if accepted && err != nil {
+			t.Errorf("%s 该能装：%v", version, err)
+		}
+		if !accepted && (err == nil || !strings.Contains(err.Error(), "requires kubeVersion")) {
+			t.Errorf("%s 该被拒绝并说出要的版本：%v", version, err)
 		}
 	}
 }

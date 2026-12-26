@@ -40,6 +40,7 @@ type render struct {
 	bare               bool     // 不带 baseValues
 	cluster            *fakeCluster
 	upgrade            bool
+	kubeVersion        string // 空 = 没有集群时用 helm 自带的那一版
 }
 
 // helmCommand 渲染用的子命令
@@ -84,6 +85,9 @@ func (r render) run(t *testing.T) (string, error) {
 	}
 	if r.upgrade {
 		args = append(args, "--is-upgrade")
+	}
+	if r.kubeVersion != "" {
+		args = append(args, "--kube-version", r.kubeVersion)
 	}
 	cmd := exec.Command(helm, args...)
 	home := t.TempDir()
