@@ -15,10 +15,12 @@ const (
 	processorHealthSpans     = "filter/traces-health"
 	processorRestoreInstance = "transform/restore_instance"
 	processorIngress         = "transform/ingress_normalize"
+	processorOwnPod          = "resource/pod"
 
 	exporterDebug      = "debug"
 	exporterPrometheus = "prometheus"
 	exporterClickHouse = "clickhouse"
+	exporterStation    = "otlp_http"
 
 	extensionHealth       = "health_check"
 	extensionNodeObserver = "k8s_observer"
@@ -57,7 +59,7 @@ func (p StationParams) layout() config {
 					Exporters:  []string{exporterClickHouse},
 				},
 			},
-			Telemetry: exposeSelf(),
+			Telemetry: exposeSelf("0.0.0.0", 8888), // 不写时只听本机，Pod 外面看不到
 		},
 	}
 	addMetrics(&c, p.Scrape)
@@ -143,10 +145,10 @@ type selfPrometheus struct {
 	Port int    `json:"port"`
 }
 
-// exposeSelf 采集器自己的指标（收了多少、丢了多少、队列多长）摆在 8888。不写时只听本机，Pod 外面看不到
-func exposeSelf() selfTelemetry {
+// exposeSelf 采集器自己的指标（收了多少、丢了多少、队列多长）摆在哪
+func exposeSelf(host string, port int) selfTelemetry {
 	return selfTelemetry{
 		Logs:    selfLogs{Level: "info"},
-		Metrics: selfMetrics{Readers: []selfReader{{Pull: selfPull{Exporter: selfExporter{Prometheus: selfPrometheus{Host: "0.0.0.0", Port: 8888}}}}}},
+		Metrics: selfMetrics{Readers: []selfReader{{Pull: selfPull{Exporter: selfExporter{Prometheus: selfPrometheus{Host: host, Port: port}}}}}},
 	}
 }

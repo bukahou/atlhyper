@@ -144,7 +144,7 @@ func restoreInstance() transform {
 			`set(attributes["instance"], resource.attributes["service.instance.id"]) where resource.attributes["service.instance.id"] != nil`,
 		}},
 		{Context: "resource", Statements: []string{
-			`set(attributes["net.host.name"], attributes["server.address"]) where attributes["service.name"] == "node-exporter"`,
+			`set(attributes["net.host.name"], attributes["server.address"]) where attributes["service.name"] == "` + nodeExporterJob + `"`,
 		}},
 	}}
 }

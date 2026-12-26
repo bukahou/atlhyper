@@ -119,14 +119,17 @@ func TestDifferences_SeesEveryKindOfChange(t *testing.T) {
 // 每个组件都在用、管道里写的每个编号都有定义、每条管道都有接收与导出：
 // 定义了没接上的组件采集器不会报错；用了没定义的、两头缺一头的它拒绝启动
 func TestRender_EveryComponentIsWired(t *testing.T) {
+	layouts := map[string]config{"每台机器上的": agentParams().layout()}
 	for scrape, params := range everyScrape() {
 		p := sampleParams()
 		p.Scrape = params
-		c := p.layout()
+		layouts[scrape] = p.layout()
+	}
+	for name, c := range layouts {
 		used := map[string][]string{"extensions": c.Service.Extensions}
-		for name, pl := range c.Service.Pipelines {
+		for id, pl := range c.Service.Pipelines {
 			if len(pl.Receivers) == 0 || len(pl.Exporters) == 0 {
-				t.Errorf("%s：管道 %s 缺接收或导出", scrape, name)
+				t.Errorf("%s：管道 %s 缺接收或导出", name, id)
 			}
 			used["receivers"] = append(used["receivers"], pl.Receivers...)
 			used["processors"] = append(used["processors"], pl.Processors...)
@@ -134,16 +137,16 @@ func TestRender_EveryComponentIsWired(t *testing.T) {
 		}
 		for section, defined := range map[string]components{"receivers": c.Receivers, "processors": c.Processors, "exporters": c.Exporters, "extensions": c.Extensions} {
 			if len(defined) == 0 {
-				t.Errorf("%s：%s 一个都没有", scrape, section)
+				t.Errorf("%s：%s 一个都没有", name, section)
 			}
 			for id := range defined {
 				if !slices.Contains(used[section], id) {
-					t.Errorf("%s：%s 里的 %s 没有接进管道", scrape, section, id)
+					t.Errorf("%s：%s 里的 %s 没有接进管道", name, section, id)
 				}
 			}
 			for _, id := range used[section] {
 				if _, ok := defined[id]; !ok {
-					t.Errorf("%s：管道用了 %s，%s 里没有", scrape, id, section)
+					t.Errorf("%s：管道用了 %s，%s 里没有", name, id, section)
 				}
 			}
 		}
