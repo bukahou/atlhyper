@@ -193,6 +193,8 @@ func (e *engine) OnSnapshot(clusterID string) {
 		return
 	}
 
+	troubled := e.troubledEntities(clusterID, snap, targets)
+	e.stateManager.SetTroubled(clusterID, troubled)
 	results := e.stateManager.UpdateAt(clusterID, points, e.clockNow())
 	results = e.unlikeUsualFailures(clusterID, recent, results, targets)
 	keepOpen := e.openIncidentEntities(clusterID, snap)

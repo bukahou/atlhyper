@@ -28,7 +28,6 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/ai/tools/workload_lookup.go":            347,
 	"atlhyper_master_v2/aiops/baseline/extractor.go":            526,
 	"atlhyper_master_v2/aiops/baseline/extractor_enhanced.go":   323,
-	"atlhyper_master_v2/aiops/baseline/state.go":                301,
 	"atlhyper_master_v2/aiops/cogroup/cogroup.go":               450,
 	"atlhyper_master_v2/aiops/enricher/analysis.go":             333,
 	"atlhyper_master_v2/aiops/enricher/links_context.go":        319,
