@@ -1,0 +1,72 @@
+package releasecompare
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// 各种情形写给模型的话；变差过的几种在 outcomeWorse
+var outcomeText = map[string]string{
+	model.ReleaseWatching:   "刚发布 %d 分钟，还没到看得出的时候",
+	model.ReleaseFineSoFar:  "头 %d 分钟没有变差，还没最后定",
+	model.ReleaseFine:       "之后没有变差",
+	model.ReleaseReplaced:   "%d 分钟后又发了一版，没来得及看出来",
+	model.ReleaseFewSamples: "之后的请求太少，看不出有没有变差",
+	model.ReleaseNoRequests: "之后一个请求也没有，看不出有没有变差",
+	model.ReleaseNoBaseline: "发布那时还不知道它平时的样子，判不了有没有变差",
+	model.ReleaseUnread:     "前后的数没查到，不知道有没有变差",
+}
+
+var outcomeWorse = map[string]string{
+	model.ReleaseStillWorse:    "现在还没好",
+	model.ReleaseRecovered:     "现在已经好了",
+	model.ReleaseUnclear:       "现在的请求太少，看不出好了没有",
+	model.ReleaseReplacedWorse: "没等好又发了一版，现在怎么样看后一版",
+}
+
+// DescribeOutcome 一个服务在一次发布之后怎么样，写成一句话（AI 工具用）；与总览、服务清单同一份判断，数也写出来
+func DescribeOutcome(o model.ReleaseOutcome) string {
+	if len(o.Worse) == 0 {
+		text := outcomeText[o.State]
+		if strings.Contains(text, "%d") {
+			return fmt.Sprintf(text, o.Minutes)
+		}
+		return text
+	}
+	said := make([]string, 0, len(o.Worse))
+	for _, m := range o.Worse {
+		what, name, unit := "变慢了", map[string]string{"p95Ms": "P95 ", "p99Ms": "P99 "}[m.Metric], " 毫秒"
+		if m.Kind == model.ReleaseWorseErrors {
+			what, name, unit = "错误变多了", "错误率", "%"
+		}
+		num := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) + unit }
+		var facts []string
+		if m.Before != nil {
+			facts = append(facts, strings.Replace(fmt.Sprintf("%s从 %s 变成 %s，和发布前 %d 分钟比", name, num(*m.Before), num(m.After), m.Minutes), "毫秒 ", "毫秒", 1))
+		} else {
+			facts = append(facts, fmt.Sprintf("%s到了 %s", name, num(m.After)))
+		}
+		if m.Usual != nil {
+			facts = append(facts, "平时最多 "+num(*m.Usual))
+		}
+		said = append(said, what+"（"+strings.Join(facts, "；")+"）")
+	}
+	return "之后" + strings.Join(said, "、") + "，" + outcomeWorse[o.State]
+}
+
+// DescribeAfter 一条发布之后怎么样：背后只有一个服务时一句，几个时各写名字；没有可说的（别的种类、以前没算过的发布、看不到请求）为空串
+func DescribeAfter(it model.ChangeItem, now time.Time) string {
+	all := OutcomesOf(it, now)
+	if len(all) == 1 {
+		return DescribeOutcome(all[0])
+	}
+	said := make([]string, 0, len(all))
+	for _, o := range all {
+		said = append(said, o.Name+" "+DescribeOutcome(o))
+	}
+	return strings.Join(said, "；")
+}

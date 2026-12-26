@@ -41,6 +41,19 @@ func TestListChanges_DefaultsAndNoActor(t *testing.T) {
 	}
 }
 
+// 发布的那几条写出之后有没有变差（与总览、变更页同一份）；别的种类、以前没算过的不写
+func TestListChanges_SaysHowReleaseWent(t *testing.T) {
+	at := time.Now().Add(-6 * time.Minute).UTC().Format(time.RFC3339)
+	released := model.ChangeItem{At: at, Kind: "rollout", Entity: model.ChangeEntity{Key: "shop/deployment/checkout"}, Detail: []byte(`{"usualAtRelease":{"checkout":[{"metric":"p99Ms","high":400}]}}`), Check: &model.ReleaseCheck{}}
+	before := released
+	before.Check = nil
+	r := &fakeChangesReader{total: 2, items: []model.ChangeItem{released, before}}
+	out, err := listChanges(context.Background(), r, nil, "c1", changesParams{}, time.Now(), nil)
+	if err != nil || strings.Count(out, "刚发布 6 分钟") != 1 {
+		t.Errorf("%s %v", out, err)
+	}
+}
+
 // 给模型的变更写成话（与变更列表同一份说法），不出种类代码、详情里的字段名与来源代码
 func TestListChanges_WrittenAsWords(t *testing.T) {
 	item := func(at, kind, key, detail, source string) model.ChangeItem {

@@ -16,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/releasecompare"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -47,6 +48,7 @@ func changesTool(reader ChangesReader, incidents IncidentReader, snapshots Snaps
 		Description: "查询最近的变更：发布（镜像、资源、环境变量个数的前后，Pod 模板里改了哪一类）、扩缩容、ConfigMap / Secret 改过、定时任务开始与 Job 结束、封锁节点、节点重启、节点的网卡断开过、Pod 的镜像被就地改动（不经发布，记在 Pod 上），" +
 			"AtlHyper 下发的写指令，以及 AtlHyper 自己的设置修改（外部探测的配置、SLO 目标、告警条件、自带检测的开关、AI 档位；入口事件要看对外域名的探测配置有没有被改）。" +
 			"按对象查时：「最近 N 分钟没有变更」是认到了对象、这段时间没有记录；写「集群里现在没有…」「对不上工作负载」「没采到」的是没认到对象，不说明它没改过，照给出的相近名字再查。" +
+			"发布的那几条另写之后有没有变差（错误变多、变慢从多少到多少，现在好了没有；后台在发布后 15 分钟、30 分钟各看一次，与总览、服务页同一份，不用自己再比）；没写的是以前的发布，或看不到它的请求。" +
 			"每条写明来源（AtlHyper 下发、Argo CD 同步、HPA、滚动重启、手动、认不出）。按时间倒序。排查故障时先看出事前后改过什么；" +
 			"给 incident_id 时每条写明在这起事件这一轮开始前 / 后多久，说早晚多久照它写，不要自己拿两个时刻相减。",
 		Permission:  toolkit.PermClusterRead,
@@ -240,6 +242,9 @@ func changesText(scope string, minutes int, out *model.ChangeListResponse, ancho
 	}
 	for _, it := range out.Items {
 		title, sub := changes.Describe(it)
+		if after := releasecompare.DescribeAfter(it, time.Now()); after != "" {
+			sub = append(sub, after)
+		}
 		what := title
 		if len(sub) > 0 {
 			what += "（" + strings.Join(sub, "；") + "）"

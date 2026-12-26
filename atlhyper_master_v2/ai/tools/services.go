@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/releasecompare"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/testtools"
@@ -36,7 +37,7 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				"它对应的工作负载（类型、名字、副本、容器的镜像与资源申请 / 上限）、接口按 P95 从慢到快（最多 %d 个）、谁调用它、它调用谁以及处理请求的时间里花在每个下游上的占比、"+
 				"每条调用的错误率与 P95（basis=caller 时按调用方记的出站段，被调方连不上、回包丢了也算失败；basis=callee 时只有被调方的记录，调用失败可能漏算；"+
 				"被调方自己记的另给，两边对不上时 mismatch 为 not_reached = 请求可能没到被调方、response_lost = 回包可能没回来）、认不出是哪个服务的对端的个数、"+
-				"按基线判出的不正常指标、延迟目标（来自转到它的对外域名）。名字给链路里的服务名或 K8s Service 名都行，结果里的 name 是链路里的名字；"+
+				"按基线判出的不正常指标、延迟目标（来自转到它的对外域名）、最近 24 小时里最近一次发布之后有没有变差（lastRelease；没有这一项 = 没有发布，或以前没算过）。名字给链路里的服务名或 K8s Service 名都行，结果里的 name 是链路里的名字；"+
 				"slowestMs 是最慢的那一次：平均与 P95 不高、它很高时，偶尔的一次慢就在这个下游。"+
 				"没有数的项不给，note 写明是没有链路数据、这段时间没有请求，还是要先给 environment。问「某服务慢不慢、慢在哪」时先用它。",
 				serviceWindowText, maxServiceOperations) + operationDescription,
@@ -138,6 +139,9 @@ func serviceForModel(d *model.ServiceDetailView, window string) map[string]any {
 	}
 	if s.Environment != "" {
 		out["environment"] = s.Environment
+	}
+	if r := d.Release; r != nil {
+		out["lastRelease"] = map[string]string{"at": r.At, "after": releasecompare.DescribeOutcome(*r)}
 	}
 	var notes []string
 	if v := d.ViaK8sService; v != nil {
