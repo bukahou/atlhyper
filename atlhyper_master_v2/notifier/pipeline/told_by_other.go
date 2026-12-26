@@ -81,7 +81,7 @@ func (p *AlertPipeline) tellsFor(teller, state *alertState) bool {
 // heldByGroup 它归在一组里、由组的那一条替它说。组的那一条说不出去、或说过很久之后它才变坏的，它自己说
 func (p *AlertPipeline) heldByGroup(state *alertState) bool {
 	fingerprint := p.coGroupOf(state)
-	if fingerprint == "" {
+	if fingerprint == "" || p.oneCauseOver[fingerprint] {
 		return false
 	}
 	group := p.alerts[fingerprint] // 没有 = 下一轮就建（见 syncCoGroups），或整组已经结束

@@ -10,6 +10,8 @@ import (
 // coGroupCheck 组那一条是哪一种（标题与正文第一句按它写）
 func coGroupCheck(member alert.Alert, g *coGroupView) string {
 	switch {
+	case g.oneCause != "":
+		return oneCauseCheck[g.oneCause]
 	case g.node != "":
 		return alert.CoGroupCheckNode
 	case g.release != nil:
@@ -30,6 +32,7 @@ func (g *coGroupView) platform() bool { return aiops.IsPlatformSignal(g.signal) 
 // coGroupFacts 组那一条的正文第一句
 func coGroupFacts(check string, targets []string, count int, g *coGroupView) alert.SummaryFacts {
 	facts := alert.GroupFacts{Check: check, Platform: g.platform(), Node: g.node, Targets: targets}
+	facts.Shared = g.shared
 	if g.release != nil {
 		facts.App, facts.Revision = g.release.App, g.release.Revision
 	}

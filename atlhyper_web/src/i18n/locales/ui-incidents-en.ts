@@ -5,6 +5,7 @@ import { causePartsEn } from "./ui-cause-en";
 import { incidentOwnerEn, postmortemEn } from "./ui-incident-owner-en";
 import { incidentPlansEn } from "./ui-incident-plans-en";
 import type { incidentsZh } from "./ui-incidents-zh";
+import { oneCauseEn } from "./ui-one-cause-en";
 
 export const incidentsEn: typeof incidentsZh = {
   crumb: "Incidents",
@@ -33,7 +34,7 @@ export const incidentsEn: typeof incidentsZh = {
   state: { warning: "Ongoing", incident: "Ongoing", recovery: "Observing", stable: "Recovered", healthy: "Recovered" },
   stateClearing: "Cleared, confirming",
   stateLost: "Closed, lost contact",
-  subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "Service", node: "Node", ingress: "Ingress", dependency: "Dependency", external: "External", runtime: "Runtime", logs: "Logs", host: "Domain" },
+  subjectType: { database: "Database", outside: "Address outside the cluster", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "Service", node: "Node", ingress: "Ingress", dependency: "Dependency", external: "External", runtime: "Runtime", logs: "Logs", host: "Domain" },
   detail: { notFound: "Can’t find this incident. It may be past its retention period." },
   chain: {
     title: "Fault chain",
@@ -230,5 +231,6 @@ export const incidentsEn: typeof incidentsZh = {
       aside: "Same cluster, same synced application and same commit, released shortly before and opened within {window}",
       postmortem: "This incident is grouped with others from the same release. Only the lead incident’s postmortem is drafted automatically: ",
     },
+    ...oneCauseEn,
   },
 };

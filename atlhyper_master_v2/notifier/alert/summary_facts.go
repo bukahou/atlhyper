@@ -93,12 +93,16 @@ type SummaryFacts struct {
 
 // GroupFacts 一组合成的那一条：为什么归成一组，与前几个对象
 type GroupFacts struct {
-	Check    string   `json:"check"`              // CoGroupCheck* / ProbeCheck*
-	Platform bool     `json:"platform,omitempty"` // 节点组：节点出的是集群底层的事
-	Node     string   `json:"node,omitempty"`
-	App      string   `json:"app,omitempty"`
-	Revision string   `json:"revision,omitempty"`
-	Targets  []string `json:"targets"` // 实体键或域名；比 Count 少时末尾写 …
+	Check    string `json:"check"`              // CoGroupCheck* / ProbeCheck*
+	Platform bool   `json:"platform,omitempty"` // 节点组：节点出的是集群底层的事
+	Node     string `json:"node,omitempty"`
+	App      string `json:"app,omitempty"`
+	Revision string `json:"revision,omitempty"`
+	// Shared 一个原因弄坏一片的几种：共同的那一处；说不出为 nil
+	Shared *aiops.SharedObject `json:"shared,omitempty"`
+	// Recovered 其中几个已经好了：这时 Targets 只列还没好的
+	Recovered int      `json:"recovered,omitempty"`
+	Targets   []string `json:"targets"` // 实体键或域名；比 Count 少时末尾写 …
 }
 
 // Say 写上这一句：内容与默认语言的原文一起改，两者说的始终是同一件事

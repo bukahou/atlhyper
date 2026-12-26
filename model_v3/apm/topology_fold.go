@@ -81,7 +81,7 @@ func FoldClientCalls(groups []ClientCallGroup, services map[string]bool, ownNs m
 			continue
 		}
 		errorRate := float64(c.ErrorSpans) / float64(c.Calls)
-		dbID := c.DBSystem + ":" + c.DBName
+		dbID := DatabaseNodeID(c.DBSystem, c.DBName)
 		if !dbNodeSet[dbID] {
 			dbNodeSet[dbID] = true
 			successRate := 1 - errorRate

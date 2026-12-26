@@ -204,6 +204,9 @@ func detailFor(r *http.Request, detail *aiops.IncidentDetail) *aiops.IncidentDet
 	if !handler.CanReadInvestigation(r) {
 		out = out.WithoutInvestigationText()
 	}
+	if !handler.CanReadTraceContent(r) {
+		out = out.WithoutPeers()
+	}
 	return out
 }
 
@@ -264,7 +267,7 @@ func parsePeriod(period string) time.Time {
 // 没有通知设置权限的人，条件开的事件不带条件名
 func withoutOperatorsUnless(r *http.Request, list []*aiops.Incident) []*aiops.Incident {
 	viewer, _ := middleware.GetUserID(r.Context())
-	seeOperators, seeConditions := handler.CanSeeOperators(r), handler.CanSeeConditionSpecifics(r)
+	seeOperators, seeConditions, seePeers := handler.CanSeeOperators(r), handler.CanSeeConditionSpecifics(r), handler.CanReadTraceContent(r)
 	out := make([]*aiops.Incident, len(list))
 	for i, inc := range list {
 		if inc == nil {
@@ -276,6 +279,9 @@ func withoutOperatorsUnless(r *http.Request, list []*aiops.Incident) []*aiops.In
 		}
 		if !seeConditions {
 			out[i] = out[i].WithoutNotifySettings()
+		}
+		if !seePeers {
+			out[i] = out[i].WithoutPeers()
 		}
 	}
 	return out

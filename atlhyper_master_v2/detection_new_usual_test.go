@@ -108,6 +108,7 @@ func TestNewUsual_StaysQuietThenWorseIsTold(t *testing.T) {
 	if withoutRace.Rerun(t, "TestNewUsual_StaysQuietThenWorseIsTold") {
 		return
 	}
+	t.Parallel()
 	const agreed, worse = 25 * time.Hour, 50 * time.Hour
 	for _, c := range []struct {
 		name   string
@@ -182,6 +183,7 @@ func TestNewUsual_BackToNormalThenWorseIsTold(t *testing.T) {
 	if withoutRace.Rerun(t, "TestNewUsual_BackToNormalThenWorseIsTold") {
 		return
 	}
+	t.Parallel()
 	const agreed, better, again = 25 * time.Hour, 30 * time.Hour, 36 * time.Hour
 	for _, restart := range []bool{false, true} {
 		t.Run(map[bool]string{false: "主控没停过", true: "回来之后主控重启"}[restart], func(t *testing.T) {
@@ -217,6 +219,7 @@ func TestNewUsual_MasterRestartAndUndo(t *testing.T) {
 	if withoutRace.Rerun(t, "TestNewUsual_MasterRestartAndUndo") {
 		return
 	}
+	t.Parallel()
 	const agreed, undone, worse = 25 * time.Hour, 32 * time.Hour, 31 * time.Hour
 	for _, undo := range []bool{false, true} {
 		t.Run(map[bool]string{false: "再差一倍", true: "撤回"}[undo], func(t *testing.T) {
@@ -269,6 +272,7 @@ func TestNewUsual_NoRequests(t *testing.T) {
 	if withoutRace.Rerun(t, "TestNewUsual_NoRequests") {
 		return
 	}
+	t.Parallel()
 	const agreed, back, again = 25 * time.Hour, 34 * time.Hour, 38 * time.Hour
 	const orders = "shop/service/orders@prod"
 	var first string
@@ -298,6 +302,7 @@ func TestNewUsual_CallersStayQuiet(t *testing.T) {
 	if withoutRace.Rerun(t, "TestNewUsual_CallersStayQuiet") {
 		return
 	}
+	t.Parallel()
 	const orders = "shop/service/orders@prod"
 	out := playDetection(t, detectionScenario{name: "新的平时：带慢上游的", group: groupFault, usual: shortUsual, play: func(p *detectionPlay) {
 		p.w.app("orders").slower = steps(p.broke, 1, 5)

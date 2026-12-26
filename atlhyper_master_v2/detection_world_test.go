@@ -189,6 +189,9 @@ func (w *sceneWorld) fillSlot(at time.Time) {
 			w.newest.TracesAt = time.Unix(0, s.last)
 		}
 		a.window.push(s)
+		for _, u := range a.uses {
+			u.push(w.rng, at, s.calls)
+		}
 		w.hours.add(a.name, at, s)
 		a.entered.push(entry)
 		if away := at.After(w.awayFrom) && at.Before(w.awayTo); a.host != "" && !w.collectorStopped && !away {
@@ -226,6 +229,9 @@ func (w *sceneWorld) capacity(a *sceneApp, now time.Time) (alive int, blackhole 
 // failure 它的请求此刻失败的比例：自己的，加上它调用的服务失败、接不了的
 func (w *sceneWorld) failure(a *sceneApp, now time.Time) float64 {
 	bad := a.fails.at(now, a.failing)
+	for _, u := range a.uses {
+		bad += u.per * u.on.fails.at(now, 0)
+	}
 	for _, name := range slices.Sorted(maps.Keys(a.calls)) { // 按名字的顺序加：小数加的先后不同，末位会不同
 		callee := w.app(name)
 		down := 1.0

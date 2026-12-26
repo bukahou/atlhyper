@@ -37,6 +37,8 @@ func kindOfIncident(inc *aiops.Incident) string {
 	switch {
 	case inc.CoGroup != nil && inc.CoGroup.Kind == model.CoGroupKindRelease:
 		return model.IncidentKindRelease
+	case inc.CoGroup != nil && inc.CoGroup.Shared != nil && inc.CoGroup.Shared.Source, inc.CoGroup != nil && inc.CoGroup.Kind == model.CoGroupKindTogether:
+		return inc.CoGroup.Kind
 	case inc.What == nil, inc.What.Kind == aiops.WhatSignal, inc.What.Kind == aiops.WhatNoOwnSignal:
 		return ""
 	case inc.What.Kind == aiops.WhatRollout:

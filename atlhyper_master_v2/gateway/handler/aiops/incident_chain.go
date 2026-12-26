@@ -33,6 +33,9 @@ func (h *AIOpsIncidentHandler) Chain(w http.ResponseWriter, r *http.Request) {
 		if !handler.CanSeeConditionSpecifics(r) {
 			out = out.WithoutConditionLine()
 		}
+		if !handler.CanReadTraceContent(r) {
+			out = out.WithoutPeers()
+		}
 		out.Timeline = model.IncidentTimelineOf(detailFor(r, detail).TimelineView, out.Changes)
 		handler.WriteJSON(w, http.StatusOK, out)
 	}

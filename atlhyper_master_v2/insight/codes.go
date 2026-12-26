@@ -253,7 +253,13 @@ const (
 	CodeWhyNodeRuledOut = "why.node_ruled_out" // {ok}：节点没有压力、其它 Pod 都正常
 	CodeWhyNoSignal     = "why.no_signal"      // {}：没有它自己的异常信号
 	CodeWhyDependency   = "why.dependency"     // {via}：事件里的服务调用的下游，不是事件成员，曲线只供对照
-	CodeWhyBeforeRoot   = "why.before_root"    // {leadSeconds}：比源头还早开始出问题
+	// CodeWhyBlamed* 这起事件多出来的时间（或失败）都花在它身上，而它平时不是这样；Only 只看得到一个调用方
+	// {via, nowMs, usualMs, nowPct, usualPct, callers, worse}
+	CodeWhyBlamedSlow        = "why.blamed_slow"
+	CodeWhyBlamedSlowOnly    = "why.blamed_slow_only"
+	CodeWhyBlamedFailing     = "why.blamed_failing"
+	CodeWhyBlamedFailingOnly = "why.blamed_failing_only"
+	CodeWhyBeforeRoot        = "why.before_root" // {leadSeconds}：比源头还早开始出问题
 	// CodeWhyNodeNICDropped 节点的网卡这段时间断过：不能按「没有压力、Pod 都正常」排除 {}
 	CodeWhyNodeNICDropped = "why.node_nic_dropped"
 	// 证据补全：各环新增的节（标题、条目、kv 名称）
@@ -475,7 +481,7 @@ func AllCodes() []string {
 		CodeEvidencePodDeletion, CodeEvidencePodTerminating, CodeEvidencePodBeingDeleted, CodeEvidencePodImage, CodeEvidencePodImageDrift,
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVLastTerminationEarlier, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNodeNICDropped, CodeWhyNoSignal,
-		CodeWhyInvestigationRoot, CodeWhyInvestigationDirect, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency,
+		CodeWhyInvestigationRoot, CodeWhyInvestigationDirect, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency, CodeWhyBlamedSlow, CodeWhyBlamedSlowOnly, CodeWhyBlamedFailing, CodeWhyBlamedFailingOnly,
 		CodeWhyBeforeRoot, CodeWhyExternalOK, CodeWhyExternalNone, CodeWhyExternalUnverified, CodeWhyExternalFirst,
 		CodeEvidenceQueryFailed, CodeEvidenceNoData, CodeEvidenceAt,
 		CodeEvidenceProbeAttempts, CodeEvidenceProbeWindow, CodeEvidenceProbeWindowUnverified, CodeEvidenceProbeOK, CodeEvidenceProbeBadStatus, CodeEvidenceProbeUnverified, CodeEvidenceProbeError,

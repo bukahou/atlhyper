@@ -2,6 +2,7 @@ package callgraph
 
 import (
 	"math"
+	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
@@ -40,8 +41,8 @@ func PeerCallerOf(namespace, k8sNamespace string, callerK8s bool) serviceresolve
 }
 
 // mergeCallerEdges 各组的对端解析成服务后按（调用方、被调方）合并；认不出的计进 unresolved（次数、失败），
-// 并返回各调用方认不出的不同对端
-func mergeCallerEdges(snap *cluster.ClusterSnapshot, rows []apm.CallerEdge, callerK8s bool, unresolved map[string]Unresolved) ([]*callerAgg, map[string]map[string]bool) {
+// 并返回各调用方认不出的不同对端，与按（调用方、对端）合并的
+func mergeCallerEdges(snap *cluster.ClusterSnapshot, rows []apm.CallerEdge, callerK8s bool, unresolved map[string]Unresolved) (known []*callerAgg, unknown map[string]map[string]bool, outside []*callerAgg) {
 	byKey := map[[2]string]*callerAgg{}
 	var order []*callerAgg
 	peers, resolver := map[string]map[string]bool{}, serviceresolve.Of(snap).ForMany()
@@ -60,7 +61,16 @@ func mergeCallerEdges(snap *cluster.ClusterSnapshot, rows []apm.CallerEdge, call
 			if peers[src] == nil {
 				peers[src] = map[string]bool{}
 			}
-			peers[src][peerLabel(r)] = true
+			label := peerLabel(r)
+			peers[src][label] = true
+			if _, name, _ := strings.Cut(label, ":"); name != "" {
+				k := [2]string{src, "\x00" + label}
+				if byKey[k] == nil {
+					byKey[k] = &callerAgg{srcNs: r.Namespace, srcName: r.Service, srcEnv: r.Environment, dstName: name}
+					outside = append(outside, byKey[k])
+				}
+				byKey[k].add(r)
+			}
 			continue
 		}
 		if peer.Namespace == r.Namespace && peer.Name == r.Service && (peer.Env == "" || peer.Env == r.Environment) {
@@ -73,13 +83,18 @@ func mergeCallerEdges(snap *cluster.ClusterSnapshot, rows []apm.CallerEdge, call
 			byKey[k] = a
 			order = append(order, a)
 		}
-		a.calls += r.Calls
-		a.errors += r.Errors
-		a.rps += r.RPS
-		a.durNs += r.DurationNs
-		a.share += r.TimeSharePct
-		a.slowest = math.Max(a.slowest, r.MaxMs)
-		a.p95 = math.Max(a.p95, r.P95Ms) // 分位数没法合并，几种写法时取最大的（偏保守）
+		a.add(r)
 	}
-	return order, peers
+	return order, peers, outside
+}
+
+// add 加进一组；分位数没法合并，几种写法时取最大的（偏保守）
+func (c *callerAgg) add(r apm.CallerEdge) {
+	c.calls += r.Calls
+	c.errors += r.Errors
+	c.rps += r.RPS
+	c.durNs += r.DurationNs
+	c.share += r.TimeSharePct
+	c.slowest = math.Max(c.slowest, r.MaxMs)
+	c.p95 = math.Max(c.p95, r.P95Ms)
 }

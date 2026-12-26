@@ -1,5 +1,7 @@
 package model
 
+import "slices"
+
 // ChainSpread 「怎么传开的」：一处一行、同一条时间轴，每一处只有真的坏着的那一段；另写查过没问题的、没有单独检查过的
 type ChainSpread struct {
 	// Rows 源头在前，其余按各自开始坏的先后；More 没列出来的还有几处
@@ -15,6 +17,8 @@ type ChainSpread struct {
 const (
 	SpreadSource  = "source"
 	SpreadDragged = "dragged"
+	// SpreadTogether 同一分钟一起坏的几处之一：源头还不知道
+	SpreadTogether = "together"
 
 	SpreadCurve = "curve" // 画的就是坏掉的那个数
 	SpreadBand  = "band"  // 没有逐分钟的数：只画坏着的那一段，写成几句
@@ -47,6 +51,27 @@ type SpreadRow struct {
 	PeakErrorPct *float64 `json:"peakErrorPct"`
 	// IncidentID 这一处自己有事件的编号；没有为空串
 	IncidentID string `json:"incidentId"`
+}
+
+// WithoutPeers 去掉被调方主机的副本（没有链路权限的人；与事件的 blamed 同一条规则）；源头不是那样一处的原样返回
+func (c *IncidentChain) WithoutPeers() *IncidentChain {
+	i := slices.IndexFunc(c.Lanes, func(l ChainLane) bool { return l.Blamed != nil })
+	if i < 0 {
+		return c
+	}
+	cp := *c
+	cp.Lanes, cp.Spread.Rows = slices.Clone(c.Lanes), slices.Clone(c.Spread.Rows)
+	lane := &cp.Lanes[i]
+	lane.Blamed = lane.Blamed.WithoutPeer()
+	if lane.Blamed.Name == "" {
+		lane.Entity.Name = ""
+	}
+	for j := range cp.Spread.Rows {
+		if row := &cp.Spread.Rows[j]; row.Lane == lane.Key && row.Role == SpreadSource {
+			row.Name = lane.Blamed.Shared().Title()
+		}
+	}
+	return &cp
 }
 
 // SpreadSpan 坏着的一段；还没好的 To 为 null

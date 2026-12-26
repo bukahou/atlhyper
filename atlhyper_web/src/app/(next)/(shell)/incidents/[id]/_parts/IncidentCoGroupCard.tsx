@@ -20,7 +20,7 @@ export function IncidentCoGroupCard({ detail }: { detail: IncidentDetail }) {
   const c = t.ui.incidents.coGroup;
   const g = detail.coGroup;
   if (!g) return null;
-  const lines = coGroupLines(g, c, t.ui.insight.span);
+  const lines = coGroupLines(g, c, t.ui.insight.span, t.ui.what.shared);
   return (
     <Fold id={COGROUP_ANCHOR} title={coGroupTitle(g, c)} aside={<span>{lines.aside}</span>}>
       <div className="card-bd">

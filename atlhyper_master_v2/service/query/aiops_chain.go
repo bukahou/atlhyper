@@ -97,6 +97,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	detail, signals = chain.CurrentRound(detail, signals)
 	// 链上各处（角色、时延、运行时与外部行、变更结论）用同一个源头
 	detail, disagree := chain.SourceDetail(detail, signals)
+	detail = chain.GroupDetail(detail) // 合成一件的另外几起也画在这条链上
 	// 源头 / 受影响的那几起按各自根因信号开始变坏的时刻画（与本事件各环同一种时刻）
 	detail = chain.WithLinkedOnsets(ctx, detail, q.aiopsEngine.GetIncidentSignals)
 	var snap *cluster.ClusterSnapshot
@@ -117,6 +118,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 		chain.WithExternal(ctx, c, detail, signals, probeSeries, now)
 		chain.WithRuntime(ctx, c, detail, signals, nil, now)
 		chain.WithLinked(ctx, c, detail, signals, nil, snap, now) // 只排行，不取曲线（取证据时要找得到这几行）
+		chain.WithBlamed(c, detail)
 		chain.MarkEmpty(c, detail)
 		c.RootDisagreement = disagree
 		return c, snap, detail.ClusterID, nil
@@ -130,6 +132,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	chain.WithExternal(ctx, c, detail, signals, probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
 	chain.WithRuntime(ctx, c, detail, signals, q.runtime, now)
 	chain.WithLinked(ctx, c, detail, signals, q.history, snap, now)
+	chain.WithBlamed(c, detail)
 	chain.MarkEmpty(c, detail)
 	q.withChainChanges(ctx, c, detail, signals, snap, hosts)
 	chain.WithBrief(c, detail, q.chainLines(ctx, detail, signals))

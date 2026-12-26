@@ -2,10 +2,13 @@ package alertcond
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // outageTolerance 停机（两轮判断之间）超过这么久，重启后过线 / 回到线内的计时与恢复观察从现在起重新算：
@@ -126,4 +129,20 @@ func (s *Service) saveProgress(ctx context.Context, list []*database.AlertCondit
 		return
 	}
 	s.savedNone = len(list) == 0
+}
+
+// inOrder 这一轮要看的条件：开着的，与还有进度的。按编号的先后，同一轮开的几起每次按同样的先后编号、发出
+func (s *Service) inOrder(conds map[string]*model.AlertCondition) []string {
+	ids := make(map[string]bool, len(conds)+len(s.states))
+	for id, c := range conds {
+		if c.Enabled {
+			ids[id] = true
+		}
+	}
+	for id, st := range s.states {
+		if st.detector == nil {
+			ids[id] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(ids))
 }

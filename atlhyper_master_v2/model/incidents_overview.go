@@ -43,7 +43,8 @@ type IncidentsOverview struct {
 	Daily []IncidentDay `json:"daily"`
 }
 
-// CommonIncident 最常见的一种：Kind 是 aiops.IncidentWhat 的 Kind，或 IncidentKindRelease
+// CommonIncident 最常见的一种：Kind 是 aiops.IncidentWhat 的 Kind，IncidentKindRelease，
+// 或一个原因弄坏一片的那几种（CoGroupKindTogether / Entry / Dependency）
 type CommonIncident struct {
 	Kind  string `json:"kind"`
 	Count int    `json:"count"`

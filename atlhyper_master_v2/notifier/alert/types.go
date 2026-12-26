@@ -140,6 +140,24 @@ const DetailCoGroupNode = "coGroupNode"
 // CoGroupCheckRelease 同一次发布带出的几起合成的那一条（哪一次发布在 DetailCoGroupApp、DetailCoGroupRevision）
 const CoGroupCheckRelease = "release"
 
+// 一个原因弄坏一片的几种合成的那一条：同一分钟一起坏的、共同的入口、共同的数据库或外部地址
+const (
+	CoGroupCheckTogether   = "together"
+	CoGroupCheckEntry      = "entry"
+	CoGroupCheckDependency = "dependency"
+	// DetailCoGroupRule 这一组按什么规则归的（cogroup.OneCauseRule）：重启之后组员变化还没到时按它写
+	DetailCoGroupRule = "coGroupRule"
+	// DetailCoGroupShared、DetailCoGroupSharedName 共同的那一处是哪一种（aiops.Shared*，共同的入口是那个组件的类型）、叫什么；说不出没有
+	DetailCoGroupShared     = "coGroupShared"
+	DetailCoGroupSharedName = "coGroupSharedName"
+	// DetailCoGroupTold 告诉人的时候里面几个；DetailCoGroupMore 牵连变多已经补说过一次；DetailCoGroupLeft 已经说过还剩几个没好
+	DetailCoGroupTold = "coGroupTold"
+	DetailCoGroupMore = "coGroupMore"
+	DetailCoGroupLeft = "coGroupLeft"
+	// DetailCoGroupUnsaid 合成时里面的都各自说过、没有另说，合成的这一条还没真的告诉过人
+	DetailCoGroupUnsaid = "coGroupUnsaid"
+)
+
 // 同一次发布合成的那一条：同步的应用、提交号
 const (
 	DetailCoGroupApp      = "coGroupApp"

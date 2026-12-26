@@ -96,6 +96,10 @@ func (m *TraceQueryRepository) ListServices(ctx context.Context, since time.Dura
 	return []apm.APMService{}, nil
 }
 
+func (m *TraceQueryRepository) GetTopologyByMinute(ctx context.Context, since time.Duration) (*apm.Topology, error) {
+	return m.GetTopology(ctx, since, "", "")
+}
+
 func (m *TraceQueryRepository) GetTopology(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.Topology, error) {
 	if m.GetTopologyFn != nil {
 		return m.GetTopologyFn(ctx, since, startTime, endTime)

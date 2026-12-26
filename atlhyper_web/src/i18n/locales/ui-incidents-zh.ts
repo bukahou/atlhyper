@@ -5,6 +5,7 @@ import type { components } from "@/types/api.gen";
 import type { ViewErrorCode } from "@/lib/view-error";
 import { causePartsZh } from "./ui-cause-zh";
 import { planHeldZh } from "./ui-plan-held-zh";
+import { oneCauseZh } from "./ui-one-cause-zh";
 type Schemas = components["schemas"];
 
 export const incidentsZh = {
@@ -36,7 +37,7 @@ export const incidentsZh = {
   stateClearing: "已回落，确认中",
   /** 因失联（主体长时间没有数据）而关闭的：关闭不等于恢复 */
   stateLost: "失联关闭",
-  subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "服务", node: "节点", ingress: "入口", dependency: "依赖", external: "外部", runtime: "运行时", logs: "日志", host: "域名" } as Record<string, string>,
+  subjectType: { database: "数据库", outside: "集群外面的地址", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "服务", node: "节点", ingress: "入口", dependency: "依赖", external: "外部", runtime: "运行时", logs: "日志", host: "域名" } as Record<string, string>,
   detail: { notFound: "找不到这起事件（可能已经过了保留期）。" },
   chain: {
     title: "故障链",
@@ -582,5 +583,6 @@ export const incidentsZh = {
       aside: "同一个集群、同一个同步应用的同一个提交，开始前不久发布过、{window}之内开立的归成一组",
       postmortem: "这一起与同一次发布带出的几起归成一组，只自动起草代表那一起的复盘：",
     },
+    ...oneCauseZh,
   },
 };

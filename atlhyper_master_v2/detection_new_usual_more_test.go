@@ -10,6 +10,7 @@ func TestNewUsual_FixedErrorLine(t *testing.T) {
 	if withoutRace.Rerun(t, "TestNewUsual_FixedErrorLine") {
 		return
 	}
+	t.Parallel()
 	var accepted, worse time.Time
 	out := playDetection(t, detectionScenario{name: "过了固定线的认作新的平时", world: func(w *sceneWorld) { w.app("checkout").failing = 0.016 },
 		play: func(p *detectionPlay) {
@@ -40,6 +41,7 @@ func TestNewUsual_EntryFailsByChance(t *testing.T) {
 	if withoutRace.Rerun(t, "TestNewUsual_EntryFailsByChance") {
 		return
 	}
+	t.Parallel()
 	const entry = "shop/ingress/cart"
 	var accepted, down time.Time
 	out := playDetection(t, detectionScenario{name: "认下失败率之后的外部探测",

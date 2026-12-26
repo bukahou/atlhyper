@@ -9,7 +9,7 @@ var chinese = Copy{
 			"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet", "job": "Job", "cronjob": "CronJob",
 			"configmap": "ConfigMap", "secret": "Secret", "logs": "全集群的错误日志",
 			// 变更时间线里设置的修改关联的对象
-			"host": "对外域名", "alert_condition": "告警条件", "detector": "自带检测", "setting": "设置",
+			"host": "对外域名", "database": "数据库", "external": "集群外面的地址", "alert_condition": "告警条件", "detector": "自带检测", "setting": "设置",
 		},
 		Signals: map[string]string{
 			"container_crash": "容器异常", "workload_unavailable": "工作负载不可用", "k8s_event": "K8s 事件", "restarts": "重启次数异常",
@@ -175,7 +175,7 @@ var chinese = Copy{
 		GroupReplicas:  "{targets}",
 		GroupSameTime:  "{targets}",
 		GroupRecovered: "全都好了，{span}",
-		GroupMoved:     "改归到出事的节点那一组，之后按那一组通知",
+		GroupMoved:     "和别的几起合成了一件，之后按那一件通知",
 	},
 	Titles: TitleCopy{
 		Risk:             "{object} 风险异常",
@@ -194,6 +194,7 @@ var chinese = Copy{
 		GroupCert:        "{n} 个域名的证书同时快到期",
 		GroupCondition:   "{n} 个对象同时触发告警条件「{condition}」",
 	},
+	OneCause: oneCauseZh,
 	Message: MessageCopy{
 		GroupTitle:     "[{cluster}] {first}，另有 {n} 件",
 		RecoveredTitle: "[{cluster}] {first}，另有 {n} 件也好了",

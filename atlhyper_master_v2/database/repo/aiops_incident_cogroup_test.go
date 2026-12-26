@@ -74,3 +74,38 @@ func TestIncidentCoGroup_RoundTripAndFold(t *testing.T) {
 		t.Errorf("平铺：全部列出：%v", flat)
 	}
 }
+
+// 代表后来按依赖归到了同一组里的另一起下面：两起不互相折叠掉，代表那一行还在
+func TestIncidentCoGroup_RepresentativeLinkedInsideGroup(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	at := time.Date(2026, 12, 7, 13, 10, 14, 0, time.UTC)
+	for _, id := range []string{"inc-a", "inc-b", "inc-c", "inc-root"} {
+		if err := db.AIOpsIncident.CreateIncident(ctx, &database.AIOpsIncident{ID: id, ClusterID: "c1", State: "incident", Severity: "high", Subject: "shop/deployment/" + id, StartedAt: at, CreatedAt: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.AIOpsIncident.SetCoGroup(ctx, "inc-a", []string{"inc-a", "inc-b"}); err != nil {
+		t.Fatal(err)
+	}
+	link := func(from, to string) {
+		if err := db.AIOpsIncident.SaveLink(ctx, &database.AIOpsIncidentLink{IncidentID: from, ClusterID: "c1", RootIncidentID: to, Path: "[]", LinkedAt: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link("inc-a", "inc-b")    // 代表归到同一组里的 b 下面
+	link("inc-c", "inc-root") // 别的照旧折叠
+	for _, phase := range []string{"", "active"} {
+		list, err := db.AIOpsIncident.List(ctx, database.AIOpsIncidentQueryOpts{ClusterID: "c1", ExcludeLinked: true, Phase: phase, Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]bool{}
+		for _, inc := range list {
+			got[inc.ID] = true
+		}
+		if len(got) != 2 || !got["inc-a"] || !got["inc-root"] {
+			t.Errorf("阶段 %q 折叠之后列出 %v", phase, got)
+		}
+	}
+}

@@ -43,7 +43,19 @@ const (
 	CoGroupKindReplicas     = "replicas"     // 同一组副本先后出同样的事
 	CoGroupKindNode         = "node"         // 同一台节点出事（不就绪、重启，或集群底层出了问题）时一起出的几起（代表是节点那一起）
 	CoGroupKindRelease      = "release"      // 同一次发布（同一个同步应用、同一个提交）带出的几起
+	CoGroupKindTogether     = "together"     // 本来互不相干的几处同一分钟一起坏的：多半是同一个原因，源头还不知道
+	CoGroupKindEntry        = "entry"        // 从外面进来都要经过的组件坏了，一起打不开的几个入口（代表是那个组件）
+	CoGroupKindDependency   = "dependency"   // 都在同一刻被同一个数据库、外部地址拖慢或拖出错的几起（那一处自己没有事件）
 )
 
 // CoGroupKinds 全部组的种类（给模型的工具说明从它渲染）
-var CoGroupKinds = []string{CoGroupKindSimultaneous, CoGroupKindReplicas, CoGroupKindNode, CoGroupKindRelease}
+var CoGroupKinds = []string{CoGroupKindSimultaneous, CoGroupKindReplicas, CoGroupKindNode, CoGroupKindRelease, CoGroupKindTogether, CoGroupKindEntry, CoGroupKindDependency}
+
+// 一个原因弄坏一片（规则在 aiops/onecause）：
+//   - 同一分钟一起坏的：本来互不相干的 TogetherMinPlaces 处以上，真的坏起的时刻相差不超过 TogetherWindowSeconds，源头还不知道
+//   - 共同的入口：从外面进来都要经过的组件坏了，同一时刻 EntryGroupMinEntries 个以上的入口打不开，代表是那个组件
+const (
+	TogetherWindowSeconds = 2 * 60
+	TogetherMinPlaces     = 3
+	EntryGroupMinEntries  = 2
+)

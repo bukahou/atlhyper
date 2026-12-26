@@ -173,10 +173,11 @@ type AlertPipeline struct {
 	rootAffected map[string]*affectedEntry
 	// coMembers 同一时刻一起出问题的一组：组员告警指纹 → 组（组员一律不单独发，组合成一条）。
 	// 一组收尾后清掉，最多记 coMemberLimit 个（见 cogroup.go）
-	coMembers     map[string]coMemberUpdate
-	coGroupsLeft  map[string]bool // 有组员改归到别的组去的那几组
-	coMemberSeq   uint64
-	coMemberLimit int
+	coMembers                  map[string]coMemberUpdate
+	coGroupsLeft, oneCauseOver map[string]bool   // 有组员改归到别的组去的那几组；整件好过的一片（见 one_cause.go）
+	spokenBy                   map[string]string // 源头 → 替它说过的那一条（见 late_source.go）
+	coMemberSeq                uint64
+	coMemberLimit              int
 
 	// noReceiverWarnings 「没有任何可用的接收人」日志的限频（按集群）
 	noReceiverWarnings *repeatLogLimiter
@@ -222,8 +223,8 @@ func NewAlertPipeline(cfg Config) *AlertPipeline {
 		rootImpacts:     make(map[string]map[string]string),
 		rootAffected:    make(map[string]*affectedEntry),
 		coMembers:       make(map[string]coMemberUpdate),
-		coGroupsLeft:    make(map[string]bool),
-		coMemberLimit:   defaultCoMemberLimit,
+		coGroupsLeft:    make(map[string]bool), oneCauseOver: make(map[string]bool), spokenBy: make(map[string]string),
+		coMemberLimit: defaultCoMemberLimit,
 
 		noReceiverWarnings: newRepeatLogLimiter(noReceiverWarnWindow, cfg.Now),
 		windowWarnings:     newRepeatLogLimiter(noReceiverWarnWindow, cfg.Now),

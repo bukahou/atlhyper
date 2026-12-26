@@ -29,7 +29,7 @@ const incident = (id: string, subjectName: string, startedAgo: number, durationS
     clearing: null, evidenceGaps: null, durationS, recurrence: 0, lastActiveAt: ago(startedAgo - durationS), activeSeconds: durationS, endedAt: resolved ? ago(startedAgo - durationS) : null, endUnknown: false,
     episodes: 1, roundStartedAt: ago(startedAgo), roundFirstEpisode: 1, summary: "", createdAt: ago(startedAgo),
     source: "detected", conditionId: "", conditionName: "", expected: null, detector: null, postmortemStatus: "none",
-    what: null, rootIncidentId: "", root: null, linkedCount: 0, impacted: [], coGroup: null, ownerStatus: "self_recovered", planRecovery: null, plansToVerify: 0, owner: null, ownerVersion: 1, waitingSeconds: null,
+    what: null, rootIncidentId: "", root: null, linkedCount: 0, impacted: [], coGroup: null, blamed: null, ownerStatus: "self_recovered", planRecovery: null, plansToVerify: 0, owner: null, ownerVersion: 1, waitingSeconds: null,
     ...over,
   };
 };

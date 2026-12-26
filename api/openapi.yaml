@@ -10984,8 +10984,8 @@ components:
       properties:
         code:
           type: string
-          enum: [incident_risk, incident_problem, incident_condition, agent_offline, telemetry_gap, clock_off, traces_sampled, requests_fewer, probe_unreachable, cert_expiring, k8s_event, cogroup_probe_unreachable, cogroup_cert_expiring, cogroup_condition, cogroup_replicas, cogroup_node, cogroup_platform, cogroup_release]
-          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+          enum: [incident_risk, incident_problem, incident_condition, agent_offline, telemetry_gap, clock_off, traces_sampled, requests_fewer, probe_unreachable, cert_expiring, k8s_event, cogroup_probe_unreachable, cogroup_cert_expiring, cogroup_condition, cogroup_replicas, cogroup_node, cogroup_platform, cogroup_release, cogroup_together, cogroup_entry, cogroup_dependency]
+          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 含它）/ cogroup_dependency {count, targets, shared, sharedName}（被同一个数据库或外部地址拖坏的几起）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
         params:
           type: object
           additionalProperties:
@@ -11088,7 +11088,7 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endedAt, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps, what]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endedAt, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, blamed, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, peakRiskLevel, riskBasis, clearing, evidenceGaps, what]
       properties:
         cause:
           description: 为什么（只在事件列表里给）；看的人没有权限看结论时只有查到哪一步
@@ -11239,6 +11239,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+        blamed:
+          nullable: true
+          description: 多出来的时间或失败，大半花在哪一个数据库、集群外面的地址上（按调用它的一侧记的算，它自己没有单独的检测）：源头是它；看不出为 null
+          allOf:
+          - $ref: '#/components/schemas/AIOpsDependencyBlame'
         coGroup:
           nullable: true
           description: 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root）
@@ -11628,7 +11633,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, what, showcase, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endedAt, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState, newUsual]
+      required: [id, what, showcase, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, endedAt, endUnknown, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, expected, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, blamed, owner, ownerVersion, planRecovery, plansToVerify, waitingSeconds, clearing, evidenceGaps, actualRecovery, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds, observation, rootNote, impacts, impactsStatus, impactsUnchecked, impactsLimit, ownerActions, expectedRelease, moments, investigationState, newUsual]
       properties:
         showcase:
           type: array
@@ -11904,6 +11909,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+        blamed:
+          nullable: true
+          description: 多出来的时间或失败，大半花在哪一个数据库、集群外面的地址上（按调用它的一侧记的算，它自己没有单独的检测）：源头是它；看不出为 null
+          allOf:
+          - $ref: '#/components/schemas/AIOpsDependencyBlame'
         coGroup:
           nullable: true
           description: 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root）
@@ -12691,7 +12701,7 @@ components:
     AIOpsIncidentCoGroup:
       type: object
       additionalProperties: false
-      required: [id, representative, kind, size, windowSeconds, members, release]
+      required: [id, representative, kind, size, windowSeconds, members, release, shared, ongoing]
       properties:
         id:
           type: string
@@ -12701,24 +12711,90 @@ components:
           description: 这一起是不是代表
         kind:
           type: string
-          enum: [simultaneous, replicas, node, release]
-          description: release = 同一次发布带出的几起（风险状态机开的事件：主体是工作负载，这一轮开始前 10 分钟之内到开始后 1 分钟有一次同步带来、带提交号的发布；同一个同步应用、同一个提交；哪一次发布在 release）；simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个工作负载、同一种问题且原因相同、同一个容器名）；node = 一台节点出事（不就绪、重启，或集群底层出了问题）时一起出的几起（代表是节点自己那一起；组员是对象在这台节点上的事件：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service；集群底层出事时还有同一时刻出事的别的节点、从外面打不开的入口）
+          enum: [simultaneous, replicas, node, release, together, entry, dependency]
+          description: together = 本来互不相干的 3 处以上，真的坏起的时刻相差不超过 2 分钟（自己刚发布过的、平时就常常坏的、节点正在出事或腾空的不算）：多半是同一个原因，源头还不知道；entry = 从外面进来都要经过的组件（集群设置里声明的，或路由挂的网关背后的工作负载）坏了，同一时刻经过它的 2 个以上入口从外面打不开（代表是那个组件）；dependency = 同一刻被同一个数据库、集群外面的地址拖慢或拖出错的几起（那一处自己没有事件，在 shared）；release = 同一次发布带出的几起（风险状态机开的事件：主体是工作负载，这一轮开始前 10 分钟之内到开始后 1 分钟有一次同步带来、带提交号的发布；同一个同步应用、同一个提交；哪一次发布在 release）；simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个工作负载、同一种问题且原因相同、同一个容器名）；node = 一台节点出事（不就绪、重启，或集群底层出了问题）时一起出的几起（代表是节点自己那一起；组员是对象在这台节点上的事件：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service；集群底层出事时还有同一时刻出事的别的节点、从外面打不开的入口）
         size:
           type: integer
           description: 组里一共几起（含代表）
+        ongoing:
+          type: integer
+          description: 其中还在进行（警告 / 事件中）的几起，含代表；代表已经好了、它不为 0 时，里面还有没跟着好的
         windowSeconds:
           type: integer
-          description: 开立时间相隔多久之内算一组（simultaneous 120 秒，replicas 30 分钟，node 在节点那一起开立前后 15 分钟，release 5 分钟）
+          description: 开立时间相隔多久之内算一组（simultaneous 120 秒，replicas 30 分钟，node 在节点那一起开立前后 15 分钟，release 5 分钟；together、entry、dependency 按真的坏起的时刻算，2 分钟）
         release:
           nullable: true
           description: kind = release 时：是哪一次发布（服务的事件看它背后的工作负载是哪一次发布的）；其余为 null
           allOf:
           - $ref: '#/components/schemas/AIOpsSyncedRelease'
+        shared:
+          nullable: true
+          description: 它们共同的那一处：entry 是那个组件，dependency 是那个数据库或外部地址（这两种它就是源头），together 是看得出都和它有关的一处（不是结论）；说不出与其余几种为 null
+          allOf:
+          - $ref: '#/components/schemas/AIOpsSharedObject'
         members:
           type: array
           description: 组里各起（含代表，按开立先后）：详情总给；列表只在 grouped=true、且这一起是代表时给，其余为空数组
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+    AIOpsDependencyBlame:
+      type: object
+      additionalProperties: false
+      required: [kind, name, address, failing, since, nowMs, usualMs, nowErrorPct, usualErrorPct, sharePct, callers, worse]
+      properties:
+        kind:
+          type: string
+          enum: [database, external]
+        name:
+          type: string
+          description: 数据库是「种类:库名」（没有库名的只有种类），外部地址是主机名（没有链路权限 traces.read 时为空串）
+        address:
+          type: string
+          description: 数据库在哪个地址（写给人看时接在名字后面：redis@cache.shop）：没有库名、或同名的不止一处时才有；其余、没有链路权限（traces.read）时为空串
+        failing:
+          type: boolean
+          description: 它在出错；false = 变慢
+        since:
+          type: string
+          format: date-time
+        nowMs:
+          type: number
+          description: 调它一次平均多少毫秒：出事之后；usualMs 是出事之前
+        usualMs:
+          type: number
+        nowErrorPct:
+          type: number
+          description: 调它失败的百分比：出事之后；usualErrorPct 是出事之前
+        usualErrorPct:
+          type: number
+        sharePct:
+          type: integer
+          description: 多出来的时间（或失败）里它占百分之几；说不出为 0
+        callers:
+          type: integer
+          description: 看得到几个服务在调它（含这一个）；1 = 可能是它，也可能是这个服务自己的查询
+        worse:
+          type: integer
+          description: 其中几个这时候也变慢或失败了（含这一个）
+    AIOpsSharedObject:
+      type: object
+      additionalProperties: false
+      required: [kind, namespace, name, address, source]
+      properties:
+        kind:
+          type: string
+          description: database（都调用同一个数据库，name 是「种类:库名」）/ external（都调用集群外面的同一个地址）/ service（都调用同一个服务）/ node（都在同一台节点上）/ release（都刚在 name 这个命名空间里一起发布过）/ namespace（都在 name 这个命名空间里）；kind = entry 的组写那个组件的类型（deployment、daemonset、statefulset）
+        namespace:
+          type: string
+        name:
+          type: string
+          description: 外部地址是主机名，没有链路权限（traces.read）时为空串
+        address:
+          type: string
+          description: 数据库在哪个地址（写给人看时接在名字后面：redis@cache.shop）：没有库名、或同名的不止一处时才有；其余、没有链路权限（traces.read）时为空串
+        source:
+          type: boolean
+          description: 它就是源头；false = 只看得出都和它有关，源头还不知道
     AIOpsSyncedRelease:
       type: object
       additionalProperties: false
@@ -12766,7 +12842,7 @@ components:
           description: reason = grouped：组里一共几起（读不到时不给）
         groupKind:
           type: string
-          enum: [simultaneous, replicas, node, release]
+          enum: [simultaneous, replicas, node, release, together, entry, dependency]
           description: reason = grouped：哪一种组（同 AIOpsIncidentCoGroup.kind）；旧记录与读不到时不给，按 simultaneous 写
         budget:
           description: reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复
@@ -15493,8 +15569,8 @@ components:
           description: 这一起与另几起归成一组、它不是代表：复盘在代表那一起（事件号），只自动起草代表的；其余为空串
         groupKind:
           type: string
-          enum: ['', simultaneous, replicas, node, release]
-          description: groupedWith 不为空时是哪一种组（同一时刻同一条检测 / 同一组副本 / 节点 / 同一次发布），页面按它写那一句；其余为空串
+          enum: ['', simultaneous, replicas, node, release, together, entry, dependency]
+          description: groupedWith 不为空时是哪一种组（同 AIOpsIncidentCoGroup.kind），页面按它写那一句；其余为空串
         linkedTo:
           type: string
           description: 这一起按依赖路径归到了源头下（与事件的 rootIncidentId 同一份，解除了也算）：复盘在源头那一起（事件号），只自动起草源头的；其余为空串
@@ -20944,11 +21020,13 @@ components:
           description: 链上的哪一环（ChainLane.key，看证据用）；对不上为空串
         name:
           type: string
+          description: type 是 outside（源头是集群外面的一个地址）时是主机名，没有链路权限（traces.read）时为空串
         type:
           type: string
         role:
           type: string
-          enum: [source, dragged]
+          enum: [source, dragged, together]
+          description: source 源头；dragged 跟着坏的；together 同一分钟一起坏的几处之一，源头还不知道
         shape:
           type: string
           description: curve = 画的就是坏掉的那个数；band = 没有逐分钟的数，只画坏着的那一段
@@ -21557,7 +21635,7 @@ components:
           properties:
             kind:
               type: string
-              description: IncidentWhat 的 kind，或 release（同一次发布带出的、发布卡住的）
+              description: IncidentWhat 的 kind，release（同一次发布带出的、发布卡住的），或 together / entry / dependency（一个原因弄坏一片的几种，同 AIOpsIncidentCoGroup.kind）
             count:
               type: integer
         tz:
@@ -25078,6 +25156,10 @@ components:
       - why.investigation_ruled_out
       - why.investigation_open
       - why.dependency
+      - why.blamed_slow
+      - why.blamed_slow_only
+      - why.blamed_failing
+      - why.blamed_failing_only
       - why.before_root
       - why.external_reachable
       - why.external_no_data

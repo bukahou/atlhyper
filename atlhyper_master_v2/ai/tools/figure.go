@@ -98,6 +98,9 @@ func figureTool(chains ChainReader, snaps SnapshotReader, d Deps) *toolkit.Tool 
 				if err != nil {
 					return "", err
 				}
+				if !peersAllowed(ctx) {
+					c = c.WithoutPeers()
+				}
 				return toolkit.WithFigure(fmt.Sprintf("已在回答里放了事件 %s 的故障链（%d 环）", p.IncidentID, len(c.Lanes)), model.Figure{Kind: model.FigureKindChain, Chain: c})
 			case model.FigureKindSeries:
 				s, err := figureSeries(ctx, snaps, d.Pods, clusterID, p.Metric, p.EntityKey, time.Now())

@@ -45,6 +45,7 @@ func (m *mockIncidentRepo) GetFollowing(context.Context, string) (*database.AIOp
 }
 func (m *mockIncidentRepo) SetCoGroup(context.Context, string, []string) error { return nil }
 func (m *mockIncidentRepo) SetHappened(context.Context, string, string) error  { return nil }
+func (m *mockIncidentRepo) SetBlamed(context.Context, string, string) error    { return nil }
 func (m *mockIncidentRepo) SignalsOf(context.Context, []string) (map[string][]*database.AIOpsIncidentSignal, error) {
 	return nil, nil
 }

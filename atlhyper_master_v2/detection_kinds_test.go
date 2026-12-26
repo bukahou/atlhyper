@@ -88,12 +88,16 @@ func (w *sceneWorld) uneven(rng *rand.Rand, a *sceneApp, at time.Time, alive int
 			}
 		}
 	}
-	if slow == 1 && len(waits) == 0 {
+	waiting := 0.0
+	for _, u := range a.uses {
+		waiting += u.waiting(at)
+	}
+	if slow == 1 && len(waits) == 0 && waiting == 0 {
 		return nil
 	}
 	callees := slices.Sorted(maps.Keys(waits))
 	return func() (times, plus float64) {
-		times = 1
+		times, plus = 1, waiting
 		if slow != 1 && rng.Float64()*float64(alive) < 1 {
 			times = slow
 		}

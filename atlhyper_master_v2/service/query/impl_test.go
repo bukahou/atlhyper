@@ -156,6 +156,7 @@ func (m *mockAIOpsEngine) CoGroupHold(string) aiops.CoGroupHold                {
 func (m *mockAIOpsEngine) LinkedRoot(string) string                            { return "" }
 func (m *mockAIOpsEngine) SetProbeFailures(aiops.ProbeFailureSource)           {}
 func (m *mockAIOpsEngine) SetServiceHours(aiops.ServiceHourReader)             {}
+func (m *mockAIOpsEngine) SetEntryComponents(aiops.EntryComponentSource)       {}
 func (m *mockAIOpsEngine) SetConditionClearing(aiops.ClearingSource)           {}
 func (m *mockAIOpsEngine) SubscribeImpacts(func(aiops.IncidentAffectedUpdate)) {}
 func (m *mockAIOpsEngine) IncidentImpacts(context.Context, string) []aiops.IncidentAffected {

@@ -19,6 +19,7 @@ import (
 const (
 	KindService  = "service"
 	KindDatabase = "database"
+	KindExternal = "external" // 认不出是哪个服务的对端：集群外面的地址
 )
 
 // CalleeRecord 被调方自己记到的这条调用（JOIN 出来的边）。Calls 为 0：被调方有链路数据，但这段时间一次都没记到
@@ -61,6 +62,8 @@ type Unresolved struct {
 // Graph 一份拓扑合成后的调用边
 type Graph struct {
 	Edges []Edge
+	// External 调用方 → 认不出是哪个服务的对端，每个对端一条（不在 Edges 里：依赖图不画它们）；TargetName 是主机名或 peer.service
+	External []Edge
 	// Unresolved 调用方「命名空间/服务名」→ 它调的认不出的对端
 	Unresolved map[string]Unresolved
 	// CallerSide 这份拓扑带了调用一侧的聚合（新版 Agent 且查询成功）
@@ -111,7 +114,12 @@ func Build(snap *cluster.ClusterSnapshot, topo *apm.Topology) *Graph {
 
 	// 调用方的视角：对端解析成服务，几种写法指向同一个服务的合并
 	if topo.CallerSide {
-		callers, unresolvedPeers := mergeCallerEdges(snap, topo.CallerEdges, topo.CallerK8s, g.Unresolved)
+		callers, unresolvedPeers, outside := mergeCallerEdges(snap, topo.CallerEdges, topo.CallerK8s, g.Unresolved)
+		for _, c := range outside {
+			e := c.edge()
+			e.Kind, e.Target, e.TargetNamespace, e.TargetName = KindExternal, c.dstName, "", c.dstName
+			g.External = append(g.External, e)
+		}
 		for src, peers := range unresolvedPeers {
 			u := g.Unresolved[src]
 			u.Peers = len(peers)

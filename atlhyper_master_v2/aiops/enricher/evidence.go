@@ -8,6 +8,7 @@ package enricher
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/modeltime"
@@ -207,7 +208,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	if ev.coGroupFailed {
 		pc.CoGroup = "这起事件和别的几起归成了一组（组编号 " + ev.incident.CoGroupID + "），但组里的各起没读到（读库失败）。"
 	}
-	pc.Links = describeLinks(ev.links, ev.location)
+	pc.Links = strings.TrimSpace(describeBlamed(ev.incident) + "\n" + describeLinks(ev.links, ev.location))
 	pc.Plans = ev.plans.render(ev.location)
 	pc.NextStep = ev.nextStep.render(ev.location)
 

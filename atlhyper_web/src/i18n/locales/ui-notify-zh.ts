@@ -215,6 +215,9 @@ export const notifyZh = {
     cogroup_node: "节点 {node} 不就绪或重启过，连同它一共 {count} 个对象出了问题（{targets}）",
     cogroup_platform: "节点 {node} {problem}，连同它一共 {count} 个对象出了问题（{targets}）",
     cogroup_release: "发布 {app}（{revision}）之后 {count} 个服务出了问题（{targets}）",
+    cogroup_together: "{count} 个对象同一分钟一起坏了（{targets}）",
+    cogroup_entry: "{type} {target} 断了，连同经过它的入口一共 {count} 个对象出了问题（{targets}）",
+    cogroup_dependency: "{count} 个对象一起坏了，它们{shared}，它这时候变慢或出错（{targets}）",
   } as Record<string, string>,
   // 方案结果等说明类记录在标题后加的一段（同一起事件几份方案的结果分得开）
   titlePlanSuffix: " · 方案（{change} · {target}）",

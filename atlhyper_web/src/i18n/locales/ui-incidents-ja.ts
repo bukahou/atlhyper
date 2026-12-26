@@ -4,6 +4,7 @@
 import { causePartsJa } from "./ui-cause-ja";
 import type { incidentsZh } from "./ui-incidents-zh";
 import { planHeldJa } from "./ui-plan-held-ja";
+import { oneCauseJa } from "./ui-one-cause-ja";
 export const incidentsJa: typeof incidentsZh = {
   crumb: "インシデント",
   title: "インシデント",
@@ -31,7 +32,7 @@ export const incidentsJa: typeof incidentsZh = {
   state: { warning: "進行中", incident: "進行中", recovery: "回復観察中", stable: "回復済み", healthy: "回復済み" },
   stateClearing: "低下済み・確認中",
   stateLost: "連絡途絶でクローズ",
-  subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "サービス", node: "ノード", ingress: "入口", dependency: "依存先", external: "外部", runtime: "ランタイム", logs: "ログ", host: "ドメイン" },
+  subjectType: { database: "データベース", outside: "クラスター外のアドレス", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "サービス", node: "ノード", ingress: "入口", dependency: "依存先", external: "外部", runtime: "ランタイム", logs: "ログ", host: "ドメイン" },
   detail: { notFound: "このインシデントは見つかりません（保存期間を過ぎた可能性があります）。" },
   chain: {
     title: "障害チェーン",
@@ -554,6 +555,7 @@ export const incidentsJa: typeof incidentsZh = {
       aside: "同じクラスター・同じ同期アプリの同じコミットで、開始の少し前にリリースされ、{window}以内に起票されたものを 1 グループにまとめます",
       postmortem: "このインシデントは同じリリースで起きたインシデントとグループにまとめられ、振り返りは代表のものだけ自動で起草します：",
     },
+    ...oneCauseJa,
     view: "代表のインシデントを見る",
   },
 };

@@ -59,6 +59,10 @@ func (stuckWindows) Review(context.Context, aiops.ExpectedInterruption, aiops.In
 
 type stuckReleases struct{ *stuckStep }
 
+func (r stuckReleases) LastRolloutAt(context.Context, string, string, time.Time, time.Time) (time.Time, bool, error) {
+	return time.Time{}, false, nil
+}
+
 func (r stuckReleases) SyncedReleaseOf(_ context.Context, clusterID, _ string, _, _ time.Time) (*aiops.SyncedRelease, error) {
 	if clusterID == "east" {
 		r.hold()

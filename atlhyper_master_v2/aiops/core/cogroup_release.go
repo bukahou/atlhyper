@@ -18,6 +18,8 @@ import (
 type Releases interface {
 	// SyncedReleaseOf 工作负载在 [from, to] 之内最近一次由同步带来、带提交号的发布；没有为 nil
 	SyncedReleaseOf(ctx context.Context, clusterID, workloadKey string, from, to time.Time) (*aiops.SyncedRelease, error)
+	// LastRolloutAt 工作负载在 [from, to] 之内最近一次发布记下的时刻，不管是谁发的；没有时 ok 为假
+	LastRolloutAt(ctx context.Context, clusterID, workloadKey string, from, to time.Time) (at time.Time, ok bool, err error)
 }
 
 // releaseLookupTimeout 读变更记录最多等多久（在快照处理的主路径上）

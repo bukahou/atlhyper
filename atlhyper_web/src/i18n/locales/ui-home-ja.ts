@@ -31,7 +31,7 @@ export const homeJa: typeof homeZh = {
     figure: "{name} · {metric}",
     others: "ほかに {n} 件が同時に発生",
     othersMore: "さらに {n} 件あります。イベントページへ →",
-    steps: { release: "{name} をリリース", source: "{at} · 発生源", began: "{name} が悪化し始めた", dragged: "{name} も影響を受けた", draggedMore: "{name} など {n} か所も影響を受けた", fine: "影響なし", rest: "ほかの {n} サービス", checked: "{names} は確認済み、影響なし" },
+    steps: { together: "{name} など {n} か所が同じ 1 分間に悪化", release: "{name} をリリース", source: "{at} · 発生源", began: "{name} が悪化し始めた", dragged: "{name} も影響を受けた", draggedMore: "{name} など {n} か所も影響を受けた", fine: "影響なし", rest: "ほかの {n} サービス", checked: "{names} は確認済み、影響なし" },
     affected: "影響を受けたサービス",
     restFine: "ほかの {n} 件は正常 →",
     noneAffected: "影響を受けたサービスはありません。{n} 件すべて正常です。",

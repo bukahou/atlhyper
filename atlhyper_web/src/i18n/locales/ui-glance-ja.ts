@@ -43,6 +43,7 @@ export const glanceJa: typeof glanceZh = {
     hint: "左から右へ時間が進みます。赤は実際に悪かった区間だけです",
     source: "発生源",
     dragged: "巻き込まれた",
+    together: "同時に悪化",
     peak: "最大 {v}",
     usual: "普段 {v}",
     late: "{d}後",

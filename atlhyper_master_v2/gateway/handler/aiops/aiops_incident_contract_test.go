@@ -48,6 +48,9 @@ func filledIncident() aiops.Incident {
 		inc.Impacted[i].Severity = "medium"
 		fillWhat(inc.Impacted[i].What)
 	}
+	if inc.Blamed != nil {
+		inc.Blamed.Kind = aiops.SharedDatabase
+	}
 	if inc.CoGroup != nil {
 		inc.CoGroup.Kind = "replicas"
 		for i := range inc.CoGroup.Members {

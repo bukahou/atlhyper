@@ -68,8 +68,11 @@ type KnownServiceEnv struct {
 	LastSeen     time.Time `json:"lastSeen"`
 }
 
+// DatabaseNodeID 拓扑里数据库节点的编号：「系统:库名」，库名为空时也带冒号
+func DatabaseNodeID(system, dbName string) string { return system + ":" + dbName }
+
 // DatabaseNodeName 拓扑里数据库节点的显示名：「系统:库名」，库名为空（没报 db.namespace）时只写系统。
-// 节点 Id 另按「系统:库名」拼（库名为空时也带冒号），与这里无关
+// 节点编号另见 DatabaseNodeID
 func DatabaseNodeName(system, dbName string) string {
 	if dbName == "" {
 		return system

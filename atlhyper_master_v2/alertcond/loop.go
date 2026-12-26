@@ -209,18 +209,7 @@ func (s *Service) tick() {
 	var round []stepped
 	var progress []*database.AlertConditionProgress
 	s.mu.Lock()
-	ids := make(map[string]bool, len(conds)+len(s.states))
-	for id, c := range conds {
-		if c.Enabled {
-			ids[id] = true
-		}
-	}
-	for id, st := range s.states {
-		if st.detector == nil {
-			ids[id] = true
-		}
-	}
-	for id := range ids {
+	for _, id := range s.inOrder(conds) {
 		c := conds[id]
 		st := s.states[id]
 		if st == nil {

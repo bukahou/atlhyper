@@ -16,8 +16,11 @@ const maxCallerEdgeRows = apm.MaxCallerEdges
 // 数据库调用只按数据库分组（对端几列为空），别的调用只按对端分组（数据库两列为空），各组的分位数都是精确的。
 // 失败数两种：errAll 是标了出错的（数据库的错误率照旧按它），failures 是不算调用方的问题的（与服务的错误率同一条规则）。
 // 按调用次数从多到少，多取一行看是否到了上限
-func topologyClientQuery(timeConds []string) string {
-	q := "quantiles(0.95, 0.99)(Duration)"
+func topologyClientQuery(timeConds []string, byMinute bool) string {
+	q, minutes := "quantiles(0.95, 0.99)(Duration)", ""
+	if byMinute { // 同样的行只扫一遍，多几个按分钟的合计列
+		minutes = ",\n\t\t       " + apm.SQLCallMinutes(serverFailureCond()) + ",\n\t\t       " + dbAddressesCol()
+	}
 	return fmt.Sprintf(`
 		SELECT `+clientCallCols()+`,
 		       count() AS calls,
@@ -26,13 +29,20 @@ func topologyClientQuery(timeConds []string) string {
 		       arrayElement(`+q+`, 1) / 1e6 AS p95Ms,
 		       arrayElement(`+q+`, 2) / 1e6 AS p99Ms,
 		       max(Duration) / 1e6 AS maxMs,
-		       toFloat64(sum(Duration)) AS durNs
+		       toFloat64(sum(Duration)) AS durNs%s
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindClient+` AND %s
 		GROUP BY `+clientCallKeys+`
 		ORDER BY calls DESC
 		LIMIT %d
-	`, strings.Join(timeConds, " AND "), maxCallerEdgeRows+1)
+	`, minutes, strings.Join(timeConds, " AND "), maxCallerEdgeRows+1)
+}
+
+// dbAddressesCol 这一组数据库调用调到了哪几个地址（库名相同的两个库靠它分开；分组不按它，数据库节点的分位数才不变）
+func dbAddressesCol() string {
+	host := peerHostExpr()
+	return fmt.Sprintf("arraySort(groupUniqArrayIf(%d)(%s, %s != '' AND %s != '')) AS addresses",
+		apm.MaxCallAddresses+1, host, spanAttrExpr(apm.AttrDBSystem), host)
 }
 
 // clientCallKeys 调用一侧按什么分组（clientCallCols 的别名，与 apm.ClientCallKey 同序）
