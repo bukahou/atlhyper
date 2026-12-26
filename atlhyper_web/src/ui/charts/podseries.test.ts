@@ -24,6 +24,7 @@ function view(over: Partial<PodSeriesView> = {}): PodSeriesView {
       { at: "2026-12-09T08:00:30Z", value: 350, max: 450, limitRatio: 35, maxLimitRatio: 45, pods: 2 },
     ],
     freshness: { lastAt: "2026-12-09T08:00:40Z", stale: false },
+    throttling: null,
     ...over,
   };
 }

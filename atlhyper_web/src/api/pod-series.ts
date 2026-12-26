@@ -6,6 +6,7 @@ import { get } from "./request";
 
 export type PodSeriesView = components["schemas"]["PodSeriesView"];
 export type PodSeriesPoint = components["schemas"]["PodSeriesPoint"];
+export type PodThrottling = components["schemas"]["PodThrottling"];
 export type PodSeriesMetric = components["schemas"]["PodSeriesMetric"];
 export type WorkloadKind = "deployment" | "statefulset" | "daemonset";
 

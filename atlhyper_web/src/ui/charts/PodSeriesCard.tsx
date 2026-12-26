@@ -2,7 +2,7 @@
 
 /**
  * Pod 资源曲线的一张卡片（服务详情的「Pod 资源」、资源抽屉里单个 Pod 的曲线共用）：标题、标题下那句与右上角的数（podseries.ts）、
- * 虚线是每个 Pod 的上限（后端给，没设时不画）。数据经 Agent 取 kubelet 统计；没有数据、取数失败时照样占位并写明。
+ * 虚线是每个 Pod 的上限（后端给，没设时不画）；CPU 图下面写这段时间里被限流的情况（throttling.ts）。数据经 Agent 取 kubelet 统计；没有数据、取数失败时照样占位并写明。
  */
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { PodSeriesMetric, PodSeriesView } from "@/api/pod-series";
@@ -12,6 +12,7 @@ import { fill } from "@/ui/format/template";
 import { NoTelemetry, useNoTelemetry } from "@/ui/states/NoTelemetry";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { podSeriesHeadline, podSeriesLine, type PodSeriesScope } from "./podseries";
+import { throttlingLines } from "./throttling";
 import { ChartCard, TimeChart } from "./TimeChart";
 
 const clock = (iso: string) => {
@@ -36,14 +37,21 @@ export function PodSeriesCard({ query, metric, scope, className }: { query: UseQ
       ) : (
         <QueryBlock query={query} requireCluster>
           {(v) => (
-            <TimeChart
-              points={podSeriesLine(v, scope)}
-              format={format}
-              label={title}
-              empty={scope === "pod" ? p.podEmpty : p.empty}
-              refLine={v.limit !== null ? { value: v.limit, label: fill(p.limit, { value: format(v.limit) }) } : undefined}
-              scale={metric === "cpu" ? "decimal" : "binary"}
-            />
+            <>
+              <TimeChart
+                points={podSeriesLine(v, scope)}
+                format={format}
+                label={title}
+                empty={scope === "pod" ? p.podEmpty : p.empty}
+                refLine={v.limit !== null ? { value: v.limit, label: fill(p.limit, { value: format(v.limit) }) } : undefined}
+                scale={metric === "cpu" ? "decimal" : "binary"}
+              />
+              {throttlingLines(v.throttling, scope, p).map((line) => (
+                <p key={line.text} className={`sm ${line.warn ? "t-warn" : "mut"}`}>
+                  {line.text}
+                </p>
+              ))}
+            </>
           )}
         </QueryBlock>
       )}

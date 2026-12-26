@@ -54,6 +54,13 @@ func VerifyKubeletStatsCollected(ctx context.Context, client sdk.ClickHouseClien
 	}
 }
 
+// kubeletStatsCollectedQuery 近 15 分钟采到了哪些 kubelet 用量
+func kubeletStatsCollectedQuery() string {
+	names := append(volumeMetricNames(), KubeletStatsMetrics...)
+	return "SELECT DISTINCT MetricName FROM otel_metrics_gauge WHERE MetricName IN ('" + strings.Join(names, "', '") +
+		"') AND TimeUnix > now() - INTERVAL " + metricsCollectedWindow
+}
+
 // collectedKubeletUsage 近期采到了哪些 kubelet 用量
 func collectedKubeletUsage(ctx context.Context, client sdk.ClickHouseClient) (map[string]bool, error) {
 	rows, err := client.Query(ctx, kubeletStatsCollectedQuery())

@@ -42,16 +42,16 @@ func (s *Service) PodSeries(ctx context.Context, clusterID, namespace, pod, metr
 	if err != nil {
 		return nil, err
 	}
-	var request, limit *float64
+	var containers []containerResources
 	if snap, _ := s.snaps.GetSnapshot(clusterID); snap != nil {
 		for i := range snap.Pods {
 			if p := &snap.Pods[i]; p.Summary.Namespace == namespace && p.Summary.Name == pod {
-				request, limit = totals(podContainers(p), metric)
+				containers = podContainers(p)
 			}
 		}
 	}
 	q := command.QueryMetricsParams{SubAction: command.MetricsGetPodSeries, Namespace: namespace, Pod: pod, Metric: metric}
-	return s.fetch(ctx, clusterID, q, w, request, limit)
+	return s.fetch(ctx, clusterID, q, w, containers)
 }
 
 // WorkloadSeries 见 PodMetrics
@@ -71,29 +71,31 @@ func (s *Service) WorkloadSeries(ctx context.Context, clusterID, namespace, kind
 	if !found {
 		return nil, ErrWorkloadNotFound
 	}
-	request, limit := totals(templateContainers(tpl), metric)
+	containers := templateContainers(tpl)
 	if len(owners) == 0 { // Deployment 还没有 ReplicaSet：名下没有 Pod
-		return view(metric, w, request, limit, &metrics.PodSeries{}, s.now()), nil
+		return view(metric, w, containers, &metrics.PodSeries{}, s.now()), nil
 	}
 	q := command.QueryMetricsParams{SubAction: command.MetricsGetWorkloadSeries, Namespace: namespace, Owners: owners, Metric: metric}
-	return s.fetch(ctx, clusterID, q, w, request, limit)
+	return s.fetch(ctx, clusterID, q, w, containers)
 }
 
-func (s *Service) fetch(ctx context.Context, clusterID string, q command.QueryMetricsParams, w Window, request, limit *float64) (*model.PodSeriesView, error) {
+func (s *Service) fetch(ctx context.Context, clusterID string, q command.QueryMetricsParams, w Window, containers []containerResources) (*model.PodSeriesView, error) {
 	q.StartTime, q.EndTime, q.StepSeconds = w.From.Format(time.RFC3339), w.To.Format(time.RFC3339), int(w.Step/time.Second)
 	var data metrics.PodSeries
 	if err := s.src.RunInto(ctx, clusterID, command.ActionQueryMetrics, q, cacheTTL, &data); err != nil {
 		return nil, err
 	}
-	return view(q.Metric, w, request, limit, &data, s.now()), nil
+	return view(q.Metric, w, containers, &data, s.now()), nil
 }
 
-// view 组装成页面直接画的样子：占上限的百分比、数据有多新
-func view(metric string, w Window, request, limit *float64, data *metrics.PodSeries, now time.Time) *model.PodSeriesView {
+// view 组装成页面直接画的样子：占上限的百分比、数据有多新、CPU 有没有被限流
+func view(metric string, w Window, containers []containerResources, data *metrics.PodSeries, now time.Time) *model.PodSeriesView {
+	request, limit := totals(containers, metric)
 	out := &model.PodSeriesView{Metric: metric, Unit: model.PodUnitBytes, Limit: limit, Request: request,
 		StepSeconds: int(w.Step / time.Second), Points: make([]model.PodSeriesPoint, 0, len(data.Points))}
 	if metric == metrics.PodMetricCPU {
 		out.Unit = model.PodUnitCores
+		out.Throttling = throttlingView(data, containers)
 	}
 	for _, p := range data.Points {
 		out.Points = append(out.Points, model.PodSeriesPoint{At: p.At, Value: p.Avg, Max: p.Max,

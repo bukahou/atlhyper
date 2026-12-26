@@ -16,4 +16,15 @@ export const podSeriesZh = {
   podStale: "数据停在 {time}",
   limitShare: "占上限 {pct}%",
   podEmpty: "这段时间没有这个 Pod 的资源数据（采集器的 kubelet 统计）。",
+  /** CPU 图下面：这段时间里被限流的情况，每个被限的容器一行 */
+  throttleHigh: "容器 {name} 经常被限流：{pct}% 的时间段里用完了 CPU 上限、停下来等。",
+  throttleSome: "容器 {name} 偶尔被限流：{pct}% 的时间段里用完了 CPU 上限、停下来等。",
+  /** 接在上面两句后面，只在工作负载（多个 Pod）时写 */
+  throttleWorst: "最多的 Pod 是 {pod}，{pct}%。",
+  throttleNone: "没有被限流。",
+  throttleNoLimit: "没有设 CPU 上限，不会被限流。",
+  throttleNoData: "没有采到有没有被限流。",
+  /** 别的容器有数，这几个设了上限却没有 */
+  throttleMissing: "容器 {names} 没有采到有没有被限流。",
+  throttleFailed: "有没有被限流这一次没查到。",
 };

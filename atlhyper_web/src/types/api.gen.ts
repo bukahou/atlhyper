@@ -8322,6 +8322,8 @@ export interface components {
             /** @description 按时间排；没有数据的格不给 */
             points: components["schemas"]["PodSeriesPoint"][];
             freshness: components["schemas"]["PodSeriesFreshness"];
+            /** @description 同一段时间里被限流的情况，只有 CPU 曲线有；null 表示不是 CPU 曲线，或 Station 是旧版、不带这一项 */
+            throttling: components["schemas"]["PodThrottling"] | null;
         };
         PodSeriesPoint: {
             /**
@@ -8345,6 +8347,36 @@ export interface components {
             maxLimitRatio: number | null;
             /** @description 这一格里有数据的 Pod 数 */
             pods: number;
+        };
+        /**
+         * @description 被限得有多厉害，看被限得最多的那个 Pod：high 到了 25%，some 到了 1%，none 不到 1%
+         * @enum {string}
+         */
+        ThrottlingLevel: "none" | "some" | "high";
+        /** @description 各容器被限流的情况。K8s 按 100 毫秒一段给 CPU，一段里用完了上限那一份就停到下一段，这一段算被限过 */
+        PodThrottling: {
+            /**
+             * @description measured 有数；no_limit 都没有设 CPU 上限，不会被限；no_data 设了上限、这段时间没有采到，不能当成没有被限；failed 这一次没查到
+             * @enum {string}
+             */
+            status: "measured" | "no_limit" | "no_data" | "failed";
+            /** @description 各容器里最厉害的；不是 measured 时为 null */
+            level: components["schemas"]["ThrottlingLevel"] | null;
+            /** @description 有数的在前、被限得多的在前，后面是没有上限的与没有采到的 */
+            containers: components["schemas"]["ContainerThrottling"][];
+        };
+        ContainerThrottling: {
+            name: string;
+            /** @enum {string} */
+            status: "measured" | "no_limit" | "no_data";
+            level: components["schemas"]["ThrottlingLevel"] | null;
+            /** @description 被限过的时间段占百分之几（容器闲着的不数），各 Pod 合起来算 */
+            pct: number | null;
+            /** @description 占得最多的那个 Pod */
+            worstPod: string | null;
+            worstPct: number | null;
+            /** @description 一共停了多少秒，各 Pod、各线程加起来，可以比这段时间长 */
+            stoppedSeconds: number | null;
         };
         PodSeriesFreshness: {
             /**

@@ -64,12 +64,16 @@ const runtimeSeries = (base: number, swing: number) => { const v = wave(60, base
 const gib = 1024 ** 3;
 
 /** Pod / 工作负载的用量曲线 */
-const usageSeries = (metric: string): Schemas["PodSeriesView"] => {
+export const usageSeries = (metric: string): Schemas["PodSeriesView"] => {
   const memory = metric === "memory";
   const limit = memory ? gib / 2 : 1;
   const values = memory ? rise(60, 0.44, 0.71, 20) : wave(60, 0.31, 0.06);
   return {
     metric: memory ? "memory" : "cpu", unit: memory ? "bytes" : "cores", limit, request: limit / 4, stepSeconds: 60, freshness: { lastAt: NOW, stale: false },
+    throttling: memory ? null : {
+      status: "measured", level: "high",
+      containers: [{ name: "app", status: "measured", level: "high", pct: 26.4, worstPod: "checkout-7d9f8b6c5-x2k4j", worstPct: 41.2, stoppedSeconds: 312.4 }, { name: "envoy", status: "measured", level: "none", pct: 0, worstPod: "checkout-7d9f8b6c5-x2k4j", worstPct: 0, stoppedSeconds: 0 }],
+    },
     points: values.map((ratio, i) => ({ at: ago((59 - i) * MINUTE), value: ratio * limit, max: ratio * limit * 1.1, limitRatio: Math.round(ratio * 1000) / 10, maxLimitRatio: Math.round(ratio * 1100) / 10, pods: 3 })),
   };
 };
