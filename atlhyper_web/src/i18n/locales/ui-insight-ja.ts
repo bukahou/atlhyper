@@ -4,6 +4,7 @@
 import { causePhrasesJa } from "./ui-cause-ja";
 import { sloCodesJa } from "./ui-insight-slo-ja";
 import { externalCodesJa } from "./ui-insight-external-ja";
+import { releaseCodesJa } from "./ui-release-after-ja";
 import type { insightZh } from "./ui-insight-zh";
 import { profilesJa } from "./ui-profiles-ja";
 
@@ -91,11 +92,7 @@ export const insightJa: typeof insightZh = {
     "service.affected": "このサービス自体に異常はなく、リスクは依存先から伝わってきたものです。",
     "service.ok": "この {span}のリクエストは正常で、P95 は {p95Ms} です。",
     "service.open_incident": "このサービスが発生源のインシデントがまだ収まっていません。この {span}の P95 は {p95Ms}、エラー率は {errorPct}% です。",
-    "service.release_slower": "{at} のリリース後に遅くなりました。{metric} が {beforeMs} から {afterMs} になっています（リリース前後 {minutes} 分ずつ）。",
-    "service.release_slower_usual": "{at} のリリース後に遅くなりました。P99 が {afterMs} になっています（普段は最大 {usualMs}）。",
-    "service.release_errors": "{at} のリリース後にエラーが増えました。エラー率が {afterPct}% になっています（普段は最大 {usualPct}%）。",
-    "service.release_recovered": "{at} のリリース後に悪化しましたが、今は普段の範囲に戻っています。",
-    "service.release_unread": "直近のリリース後に悪化したかどうかは、今回取得できませんでした。",
+    ...releaseCodesJa,
     "service.unknown": "AtlHyper にはまだこのサービスのリスクデータがありません。P95 は {p95Ms} です。",
     "service.no_requests": "この期間はリクエストがないため、リクエスト数・エラー率・レイテンシはありません。ランタイム・プロファイル・K8s 情報は通常どおり見られます。",
     "service.env_required": "{count} 個の環境にデータがあり、まとめて計算しません。先に環境を選んでください。",

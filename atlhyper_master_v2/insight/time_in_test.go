@@ -35,7 +35,7 @@ func TestTimeInPhrase(t *testing.T) {
 // 服务详情与链路页走同一处：1.4% 的下游不说「主要」
 func TestServiceInsight_TimeInMinor(t *testing.T) {
 	got := serviceInsight(&model.ServiceDetailView{Service: model.ServiceRow{Traced: true, P95Ms: 120, Status: stSlow},
-		Callees: []model.ServiceCall{{Name: "db", TimeSharePct: 1.4}}}, nil)
+		Callees: []model.ServiceCall{{Name: "db", TimeSharePct: 1.4}}})
 
 	found := false
 	for _, p := range got.Detail {

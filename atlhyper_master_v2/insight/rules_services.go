@@ -105,12 +105,14 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 	}
 	out := &model.Insight{Tone: model.ToneOK}
 	names := map[string]string{}
-	var trouble, affected []model.ServiceMapNode
+	var trouble, released, affected []model.ServiceMapNode
 	var root *model.ServiceMapNode // 进行中事件的源头
 	for i, n := range g.Nodes {
 		names[n.ID] = n.Name
 		if n.Kind == "service" && n.Status.Code == model.ServiceSlow { // 数据库的归到「哪条调用在失败」
 			trouble = append(trouble, n)
+		} else if n.Kind == "service" && n.Status.Code == model.ServiceReleaseWorse {
+			released = append(released, n)
 		} else if n.Kind == "service" && bad(n.Status) {
 			affected = append(affected, n)
 		}
@@ -171,6 +173,11 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 	if failing := failingEdges(g.Edges); len(failing) > 0 {
 		out.Tone = failing[0].Tone
 		out.Headline = model.NewPhrase(CodeMapCallsFailing, map[string]any{"count": len(failing), "source": names[failing[0].Source], "target": names[failing[0].Target]})
+		return out
+	}
+	if len(released) > 0 {
+		out.Tone = worst
+		out.Headline = model.NewPhrase(CodeMapReleaseWorse, map[string]any{"count": len(released), "first": released[0].Name})
 		return out
 	}
 	if len(affected) > 0 { // 有黄色的方块就不说都正常

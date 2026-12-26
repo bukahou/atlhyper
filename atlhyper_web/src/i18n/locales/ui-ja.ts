@@ -28,6 +28,7 @@ import { glanceJa } from "./ui-glance-ja";
 import { incidentListJa } from "./ui-incident-list-ja";
 import { maintenanceJa } from "./ui-maintenance-ja";
 import { homeJa } from "./ui-home-ja";
+import { releaseAfterJa } from "./ui-release-after-ja";
 import { askJa } from "./ui-ask-ja";
 import { statesJa } from "./ui-states-ja";
 import { shellJa } from "./ui-shell-ja";
@@ -70,6 +71,7 @@ export const uiJa: UiTranslations = {
   incidentList: incidentListJa,
   maintenance: maintenanceJa,
   home: homeJa,
+  releaseAfter: releaseAfterJa,
   ask: askJa,
   common: {
     save: "保存",

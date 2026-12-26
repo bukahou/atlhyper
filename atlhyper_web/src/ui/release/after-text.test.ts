@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { en } from "@/i18n/locales/en";
+import { ja } from "@/i18n/locales/ja";
+import { zh } from "@/i18n/locales/zh";
+import { releaseAfterText, releaseWorseText, type ReleaseAfter, type ReleaseOutcome } from "./after-text";
+
+type Part = ReleaseAfter["parts"][number];
+const part = (state: Part["state"], over: Partial<Part> = {}): Part => ({ state, kind: "", count: 1, names: [], more: 0, minutes: 0, ...over });
+const after = (services: number, ...parts: Part[]): ReleaseAfter => ({ tone: "unknown", services, parts });
+const say = (a: ReleaseAfter | null | undefined, t = zh) => releaseAfterText(a, t.ui.releaseAfter, t.ui.join);
+
+describe("一条发布后面那一句", () => {
+  it("一个服务：不写几个、不点名", () => {
+    expect(say(after(1, part("fine")))).toBe("之后没有变差");
+    expect(say(after(1, part("watching", { minutes: 6 })))).toBe("刚发布 6 分钟，还在看");
+    expect(say(after(1, part("watching")))).toBe("刚发布，还在看");
+    expect(say(after(1, part("still_worse", { kind: "slower", names: ["checkout"] })))).toBe("变慢了");
+    expect(say(after(1, part("recovered", { kind: "slower", names: ["checkout"] })))).toBe("变慢过，已经好了");
+    expect(say(after(1, part("replaced", { minutes: 8 })))).toBe("8 分钟后又发了一版，没来得及看出来");
+    expect(say(after(1, part("still_worse", { kind: "errors", names: ["checkout"] }), part("still_worse", { kind: "slower", names: ["checkout"] })))).toBe("错误变多了，变慢了");
+  });
+  it("几个服务：写几个，变差的点名，太多时写头几个加等几个", () => {
+    expect(say(after(12, part("fine", { count: 12 })))).toBe("12 个服务 · 之后没有变差");
+    expect(say(after(12, part("still_worse", { kind: "slower", count: 2, names: ["cart", "web"] })))).toBe("12 个服务 · cart、web 变慢了");
+    expect(say(after(12, part("still_worse", { kind: "slower", count: 6, names: ["a", "b", "c"], more: 3 })))).toBe("12 个服务 · a、b、c 等 6 个变慢了");
+    expect(say(after(12, part("fine", { count: 9 }), part("few_samples", { count: 3 })))).toBe("12 个服务 · 9 个之后没有变差，3 个请求太少，看不出");
+  });
+  it("没有可说的不写", () => {
+    expect(say(undefined)).toBe("");
+    expect(say(null)).toBe("");
+  });
+  it("英文、日文", () => {
+    const one = after(12, part("still_worse", { kind: "slower", count: 2, names: ["cart", "web"] }));
+    expect(say(one, en)).toBe("12 services · cart, web: slower");
+    expect(say(one, ja)).toBe("サービス 12 個 · cart、web が遅延");
+  });
+});
+
+describe("服务清单行里那一句", () => {
+  const now = new Date("2026-12-27T00:00:00Z");
+  const outcome = (...worse: ReleaseOutcome["worse"]): ReleaseOutcome => ({ namespace: "shop", name: "checkout", environment: "", at: "2026-12-26T06:28:00Z", state: "still_worse", minutes: 0, worse });
+  const slower = { kind: "slower" as const, metric: "p95Ms" as const, before: 52, after: 193, usual: null, minutes: 30 };
+  const row = (o: ReleaseOutcome | null, t = zh) => releaseWorseText(o, t.ui.releaseAfter, t.ui.services.units, t.ui.join, now).replace(/\d\d-\d\d \d\d:\d\d/, "HH:MM");
+  it("什么时候、哪一项、从多少到多少", () => {
+    expect(row(outcome(slower))).toBe("HH:MM 发布后变慢了：P95 52 毫秒 → 193 毫秒");
+    expect(row(outcome({ kind: "errors", metric: "errorPct", before: 0, after: 8.129, usual: 1, minutes: 30 }, slower))).toBe("HH:MM 发布后错误变多了：错误率 0% → 8.13%；变慢了：P95 52 毫秒 → 193 毫秒");
+    expect(row(outcome({ ...slower, metric: "p99Ms", before: null, after: 900, usual: 400 }))).toBe("HH:MM 发布后变慢了：P99 900 毫秒，平时最多 400 毫秒");
+    expect(row(outcome(slower), en)).toBe("Since the HH:MM release: slower, P95 52 ms → 193 ms");
+  });
+  it("没有就不写", () => expect(row(null)).toBe(""));
+});

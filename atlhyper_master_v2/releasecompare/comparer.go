@@ -1,7 +1,9 @@
 // Package releasecompare 服务详情的发布标记与前后对比：服务背后的工作负载在一段时间里的发布（变更记录，与变更时间线同一份），
-// 每次发布前、后各一段时间的请求量、错误率、P95、P99（按时间窗现查服务统计，与服务页顶栏同一条查询通道与缓存），
-// 发布后变没变坏按发布那一刻记下的这个服务平时的范围判（基线，与服务详情「不正常的指标」同一个判据；
-// 由变更记录器在发布时经 ReleaseBaselines 记进发布的详情）；样本不够、没记下时只给数
+// 每次发布前、后各一段时间的请求量、错误率、P95、P99，发布后变没变坏按发布那一刻记下的这个服务平时的范围判（基线，与服务详情
+// 「不正常的指标」同一个判据；由变更记录器在发布时经 ReleaseBaselines 记进发布的详情）；样本不够、没记下时只给数。
+//
+// 每次发布之后 Watcher 在后台算一次、跟着那条发布存下来，总览、变更、服务清单、服务详情、AI 工具都读那一份（OutcomesOf、AfterOf、Comparer）；
+// 刚发布、还没算到的与以前的发布，服务详情的发布卡片按时间窗现查（与服务页顶栏同一条查询通道与缓存）
 package releasecompare
 
 import (
@@ -10,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -92,7 +95,7 @@ func (c *Comparer) ServiceReleases(ctx context.Context, clusterID, namespace, na
 			if err != nil {
 				continue
 			}
-			r.Compare = c.judge(ctx, snap, clusterID, namespace, name, it, at, now)
+			r.Compare = c.judge(ctx, snap, clusterID, namespace, name, items, i, at, now)
 		}
 		out.Releases = append(out.Releases, r)
 	}
@@ -123,32 +126,57 @@ func (c *Comparer) rollouts(ctx context.Context, clusterID, namespace, name stri
 	return snap, workload, items, nil
 }
 
-// judge 一次发布的前后对比，加上变没变坏
-func (c *Comparer) judge(ctx context.Context, snap *cluster.ClusterSnapshot, clusterID, namespace, name string, it model.ChangeItem, at, now time.Time) *model.ReleaseCompare {
-	cmp := c.compare(ctx, clusterID, namespace, name, at, now)
+// judge 第 i 次发布（新的在前）的前后对比与变没变坏：后台算过的用存着的那一份，与总览、服务清单说的一样；没有的现查，不越过相邻的发布
+func (c *Comparer) judge(ctx context.Context, snap *cluster.ClusterSnapshot, clusterID, namespace, name string, items []model.ChangeItem, i int, at, now time.Time) *model.ReleaseCompare {
+	it, traced := items[i], tracedNameOf(snap, namespace, name)
+	if cmp := storedCompare(it.Check, namespace, name, traced); cmp != nil {
+		return cmp
+	}
+	side := span{at.Add(-Side), at.Add(Side)}
+	if i+1 < len(items) {
+		side.from = later(side.from, releasedAt(items[i+1]))
+	}
+	if i > 0 {
+		side.to = earlier(side.to, releasedAt(items[i-1]))
+	}
+	cmp := c.compare(ctx, clusterID, namespace, name, side, at, now)
 	if cmp.Status == model.ReleaseCompareOK {
-		usual, recorded := usualAtRelease(it.Detail, name, tracedNameOf(snap, namespace, name))
+		usual, recorded := usualAtRelease(it.Detail, name, traced)
 		cmp.Verdict = verdictOf(cmp.After, usual, recorded)
 	}
 	return cmp
 }
 
-// compare 发布前 [at-Side, at) 与发布后 [at, at+Side)（不晚于现在）的服务统计；任一边查不到时整次标 failed
-func (c *Comparer) compare(ctx context.Context, clusterID, namespace, name string, at, now time.Time) *model.ReleaseCompare {
-	before, err := c.window(ctx, clusterID, namespace, name, at.Add(-Side), at, now)
+func releasedAt(it model.ChangeItem) time.Time {
+	at, _ := time.Parse(time.RFC3339, it.At)
+	return at
+}
+
+// storedCompare 后台算好、跟着发布存着的那一份里这个服务的；没算过、没有它时为 nil
+func storedCompare(check *model.ReleaseCheck, namespace string, names ...string) *model.ReleaseCompare {
+	if check == nil {
+		return nil
+	}
+	for _, s := range check.Services {
+		if s.Namespace == namespace && slices.Contains(names, s.Name) {
+			return s.Compare
+		}
+	}
+	return nil
+}
+
+// compare 发布前 [side.from, at) 与发布后 [at, side.to)（不晚于现在）的服务统计；任一边查不到时整次标 failed
+func (c *Comparer) compare(ctx context.Context, clusterID, namespace, name string, side span, at, now time.Time) *model.ReleaseCompare {
+	before, err := c.window(ctx, clusterID, namespace, name, side.from, at, now)
 	if err != nil {
 		return &model.ReleaseCompare{Status: model.ReleaseCompareFailed}
 	}
-	end := at.Add(Side)
-	partial := end.After(now)
-	if partial {
-		end = now
-	}
+	end := earlier(side.to, now)
 	after, err := c.window(ctx, clusterID, namespace, name, at, end, now)
 	if err != nil {
 		return &model.ReleaseCompare{Status: model.ReleaseCompareFailed}
 	}
-	after.Partial = partial
+	after.Partial = end.Before(at.Add(Side))
 	return &model.ReleaseCompare{Status: model.ReleaseCompareOK, Before: before, After: after}
 }
 

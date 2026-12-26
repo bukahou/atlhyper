@@ -2,8 +2,6 @@
 // 新界面的服务列表（GET /api/v2/observe/services）：每行是前端可直接渲染的形态，按影响排序
 package model
 
-import "sort"
-
 // 服务的状态代码（ViewStatus.Code）
 const (
 	ServiceSlow     = "slow"     // 自己有异常信号（延迟 / 错误率偏离基线）
@@ -58,6 +56,8 @@ type ServiceRow struct {
 	Status ViewStatus     `json:"status"`
 	// IncidentID 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串
 	IncidentID string `json:"incidentId"`
+	// Release 最近一次发布之后变差了、现在还没好：什么时候发的、哪几项从多少到多少；没有变差、已经好了的为 null
+	Release *ReleaseOutcome `json:"release"`
 	// AlsoServices 没有链路数据的服务按背后的工作负载并成一行时，同一个工作负载的其它 K8s Service（按名字排）；
 	// 没有并的、链路里的服务为空数组
 	AlsoServices []string `json:"alsoServices"`
@@ -79,49 +79,10 @@ type ServiceSeries struct {
 	P95Ms []float64 `json:"p95Ms"`
 }
 
-// ServiceFacets 列表顶上的筛选标签与个数
-type ServiceFacets struct {
-	// Namespaces 只数所选环境里的行（没选环境时数全部）
-	Namespaces []NamespaceFacet `json:"namespaces"`
-	// Environments 全部行按环境数（name 为空串 = 未标环境），按个数从多到少、同数按名字，未标环境排最后
-	Environments []EnvironmentFacet `json:"environments"`
-}
-
-// EnvironmentFacet 一个环境里有几行服务
-type EnvironmentFacet struct {
-	Name  string `json:"name"`
-	Count int    `json:"count"`
-}
-
-// EnvironmentFacetsOf 各环境几个：按个数从多到少、同数按名字，未标环境（空串）排最后
-func EnvironmentFacetsOf(count map[string]int) []EnvironmentFacet {
-	out := make([]EnvironmentFacet, 0, len(count))
-	for name, n := range count {
-		out = append(out, EnvironmentFacet{Name: name, Count: n})
-	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := out[i], out[j]
-		if (a.Name == "") != (b.Name == "") {
-			return b.Name == ""
-		}
-		if a.Count != b.Count {
-			return a.Count > b.Count
-		}
-		return a.Name < b.Name
-	})
-	return out
-}
-
 // ServiceEnvironment 这个服务在所选时段里有数据的一个环境（name 为空串 = 未标环境）；current = 详情显示的是它
 type ServiceEnvironment struct {
 	Name    string `json:"name"`
 	Current bool   `json:"current"`
-}
-
-// NamespaceFacet 一个命名空间里有几个服务
-type NamespaceFacet struct {
-	Name  string `json:"name"`
-	Count int    `json:"count"`
 }
 
 // ServiceNameRef 一个服务的命名空间与名字
@@ -167,6 +128,8 @@ type ServiceDetailView struct {
 	EntryHosts []string `json:"entryHosts"`
 	// LatencyTarget 延迟图的目标线：转到它的对外域名里最紧的 P95 目标（与 SLO 页同一套取法）；没有域名转到它时为 null
 	LatencyTarget *ServiceLatencyTarget `json:"latencyTarget"`
+	// Release 最近 24 小时里最近一次发布之后怎么样（与变更、服务列表同一份）；没有发布、以前没算过、没有链路数据时为 null
+	Release *ReleaseOutcome `json:"release"`
 	// Usage 「自己的资源」：Pod 现在的 CPU 与内存占上限的比例
 	Usage ServiceUsage `json:"usage"`
 }

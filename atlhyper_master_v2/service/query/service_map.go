@@ -41,6 +41,11 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 	}
 	m := serviceMap(snap, risks, q.entryJudge(ctx, clusterID, snap))
 	markIncidentPath(m, activeIncidentRoots(ctx, q.aiopsEngine, clusterID).byNode(snap, m))
+	releases, err := q.releasesOf(ctx, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	markReleases(m, snap, releases)
 	m.Hosts = mapHosts(m.Nodes) // 标完源头再归组：有几个异常的服务按最后的状态数
 	var graph *aiops.DependencyGraph
 	if q.aiopsEngine != nil {

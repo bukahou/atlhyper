@@ -1,0 +1,56 @@
+/**
+ * 每次发布之后有没有变差的中文文案：总览与变更页每条发布后面那一句、服务清单行里那一句。
+ * 判断、点名、先后都由后端给（ReleaseAfter / ReleaseOutcome），这里只有说法。日文在 ui-release-after-ja.ts。
+ */
+import type { components } from "@/types/api.gen";
+
+type State = components["schemas"]["ReleaseAfterState"];
+type Plain = Exclude<State, "still_worse" | "recovered" | "unclear" | "replaced_worse">;
+type Worse = Exclude<State, Plain>;
+type Kind = "errors" | "slower";
+
+export const releaseAfterZh = {
+  services: "{n} 个服务",
+  // 几个服务里只有几个是这样：「3 个请求太少，看不出」
+  some: "{n} 个{text}",
+  // 点名：「svc-a、svc-b 变慢了」「svc-a、svc-b、svc-c 等 6 个变慢了」
+  named: "{names} {text}",
+  namedMore: "{names} 等 {n} 个{text}",
+  justNow: "刚发布，还在看",
+  plain: {
+    watching: "刚发布 {n} 分钟，还在看",
+    fine_so_far: "头 {n} 分钟没有变差",
+    fine: "之后没有变差",
+    replaced: "{n} 分钟后又发了一版，没来得及看出来",
+    few_samples: "请求太少，看不出",
+    no_requests: "之后没有请求",
+    no_baseline: "还不知道平时的样子，比不出",
+    unread: "之后怎么样没查到",
+  } satisfies Record<Plain, string> as Record<string, string>,
+  worse: {
+    still_worse: { errors: "错误变多了", slower: "变慢了" },
+    recovered: { errors: "错误变多过，已经好了", slower: "变慢过，已经好了" },
+    unclear: { errors: "错误变多过，现在请求太少，看不出好了没有", slower: "变慢过，现在请求太少，看不出好了没有" },
+    replaced_worse: { errors: "错误变多过，之后又发了一版", slower: "变慢过，之后又发了一版" },
+  } satisfies Record<Worse, Record<Kind, string>> as Record<string, Record<Kind, string>>,
+  // 服务清单行里那一句：什么时候发布的、哪一项、从多少到多少
+  row: {
+    lead: "{at} 发布后{what}",
+    slower: "变慢了：{metric} {before} → {after}",
+    slowerUsual: "变慢了：{metric} {after}，平时最多 {usual}",
+    errors: "错误变多了：错误率 {before} → {after}",
+    errorsUsual: "错误变多了：错误率 {after}，平时最多 {usual}",
+  },
+};
+
+/** 服务详情顶上那句、总览「值得看一眼」、依赖图里关于发布的几句（usePhraseText 按代码取） */
+export const releaseCodesZh = {
+  "service.release_slower": "{at} 发布后变慢了：{metric} 从 {beforeMs} 到 {afterMs}（和发布前 {minutes} 分钟比）。",
+  "service.release_slower_usual": "{at} 发布后变慢了：P99 到了 {afterMs}，平时最多 {usualMs}。",
+  "service.release_errors": "{at} 发布后错误变多了：错误率到了 {afterPct}%，平时最多 {usualPct}%。",
+  "service.release_recovered": "{at} 那次发布后变差过，已经好了。",
+  "service.release_unclear": "{at} 那次发布后变差过，现在的请求太少，看不出好了没有。",
+  "service.release_watching": "{at} 刚发布，才过了 {minutes} 分钟，还在看有没有变差。",
+  "service.release_unread": "最近一次发布之后有没有变差，没查到。",
+  "map.release_worse": "{count} 个服务发布之后变差了，还没好，先看 {first}。",
+};

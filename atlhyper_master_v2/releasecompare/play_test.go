@@ -92,7 +92,7 @@ func newPlay(t testing.TB, apps ...*playApp) *play {
 	if err := p.store.UpdateHeartbeat(playCluster, "test"); err != nil {
 		t.Fatal(err)
 	}
-	p.q = query.NewQueryService(query.QueryServiceDeps{Store: p.store, ChangeEventRepo: p.db.ChangeEvents, AdminRepos: query.AdminRepos{Command: p.db.Command}, Now: p.now})
+	p.q = query.NewQueryService(query.QueryServiceDeps{Store: p.store, AIOpsEngine: calmEngine{p: p}, ChangeEventRepo: p.db.ChangeEvents, SLORepo: p.db.SLO, AdminRepos: query.AdminRepos{Command: p.db.Command}, Now: p.now})
 	p.restart()
 	return p
 }
@@ -153,6 +153,10 @@ func (p *play) snapshot() *cluster.ClusterSnapshot {
 		}
 	}
 	snap.OTel.APMServices = p.stats(p.now().Add(-apm.SnapshotWindow), p.now())
+	snap.OTel.APMTopology = &apm.Topology{}
+	for _, s := range snap.OTel.APMServices {
+		snap.OTel.APMTopology.Nodes = append(snap.OTel.APMTopology.Nodes, apm.TopologyNode{Id: apm.ServiceNodeID(s.Namespace, s.Name, ""), Name: s.Name, Namespace: s.Namespace, Type: "service", SuccessRate: 1})
+	}
 	return snap
 }
 

@@ -1,24 +1,23 @@
 package insight
 
 import (
-	"context"
-	"errors"
 	"testing"
-	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
 const releasedAt = "2026-12-25T01:31:00Z"
 
-// released 最近一次发布：前后两段的数、判了的几项、现在怎么样
-func released(before, after model.ReleaseWindow, now string, worse ...model.ReleaseVerdictMetric) *model.LatestRelease {
-	status := model.ReleaseVerdictNormal
-	if len(worse) > 0 {
-		status = model.ReleaseVerdictWorse
-	}
-	return &model.LatestRelease{Now: now, ServiceRelease: model.ServiceRelease{At: releasedAt, Compare: &model.ReleaseCompare{
-		Status: model.ReleaseCompareOK, Before: &before, After: &after, Verdict: &model.ReleaseVerdict{Status: status, Metrics: worse}}}}
+func f64(v float64) *float64 { return &v }
+
+// slowerBy 发布之后变慢：P95 从多少到多少
+var (
+	slowerP95 = model.ReleaseWorseMetric{Kind: model.ReleaseWorseSlower, Metric: "p95Ms", Before: f64(52), After: 193, Minutes: 30}
+	moreErrs  = model.ReleaseWorseMetric{Kind: model.ReleaseWorseErrors, Metric: "errorPct", Before: f64(0), After: 4, Usual: f64(1), Minutes: 30}
+)
+
+func outcome(state string, worse ...model.ReleaseWorseMetric) *model.ReleaseOutcome {
+	return &model.ReleaseOutcome{Name: "checkout", At: releasedAt, State: state, Worse: worse}
 }
 
 func has(codes []string, want string) bool {
@@ -30,16 +29,14 @@ func has(codes []string, want string) bool {
 	return false
 }
 
-// 下面的发布卡片说变坏了，顶上那句就不说正常
+// 发布之后变差了、还没好：顶上那句不说正常
 func TestServiceInsight_ReleaseWorse(t *testing.T) {
 	d := &model.ServiceDetailView{
-		Service:    model.ServiceRow{Traced: true, P95Ms: 75, Status: stOK},
+		Service:    model.ServiceRow{Traced: true, P95Ms: 75, Status: model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceReleaseWorse}},
 		Operations: []model.ServiceOperation{{Name: "POST /checkout", P95Ms: 410}},
+		Release:    outcome(model.ReleaseStillWorse, slowerP95),
 	}
-	slowP99 := model.ReleaseVerdictMetric{Metric: "p99Ms", After: 900, High: 400, Worse: true}
-	before, after := model.ReleaseWindow{From: "2026-12-25T01:01:00Z", To: releasedAt, Requests: 900, P95Ms: 52, P99Ms: 300}, model.ReleaseWindow{Requests: 800, P95Ms: 193, P99Ms: 900, ErrorPct: 4}
-
-	x := serviceInsight(d, released(before, after, model.ReleaseStillWorse, slowP99))
+	x := serviceInsight(d)
 	if x.Headline.Code != CodeServiceReleaseSlower || x.Tone != model.ToneWarn {
 		t.Fatalf("%s %v", x.Tone, codesOf(x))
 	}
@@ -47,82 +44,41 @@ func TestServiceInsight_ReleaseWorse(t *testing.T) {
 		t.Errorf("%+v", p)
 	}
 	if has(codesOf(x), CodeServiceOK) || has(codesOf(x), CodeServiceSlowestOp) {
-		t.Errorf("变坏时不说正常时才说的话：%v", codesOf(x))
-	}
-
-	// P95 没变、只有 P99 变了：说 P99
-	flat := after
-	flat.P95Ms = 50
-	if p := serviceInsight(d, released(before, flat, model.ReleaseStillWorse, slowP99)).Headline.Params; p["metric"] != "P99" || p["beforeMs"] != 300.0 || p["afterMs"] != 900.0 {
-		t.Errorf("只有 P99 变了：%+v", p)
+		t.Errorf("变差时不说正常时才说的话：%v", codesOf(x))
 	}
 	// 发布前没有请求：没有「从多少」，拿平时的上沿说
-	if h := serviceInsight(d, released(model.ReleaseWindow{}, after, model.ReleaseStillWorse, slowP99)).Headline; h.Code != CodeServiceReleaseSlowerUsual || h.Params["usualMs"] != 400.0 {
+	d.Release = outcome(model.ReleaseStillWorse, model.ReleaseWorseMetric{Kind: model.ReleaseWorseSlower, Metric: "p99Ms", After: 900, Usual: f64(400)})
+	if h := serviceInsight(d).Headline; h.Code != CodeServiceReleaseSlowerUsual || h.Params["usualMs"] != 400.0 || h.Params["afterMs"] != 900.0 {
 		t.Errorf("发布前没有请求：%+v", h)
 	}
-	// 错误变多：错误在前，变慢补在后面
-	x = serviceInsight(d, released(before, after, model.ReleaseStillWorse, model.ReleaseVerdictMetric{Metric: "errorPct", After: 4, High: 1, Worse: true}, slowP99))
-	if codes := codesOf(x); codes[0] != CodeServiceReleaseErrors || codes[1] != CodeServiceReleaseSlower || x.Headline.Params["afterPct"] != 4.0 {
-		t.Errorf("错误与变慢都有：%v", codes)
+	// 错误与变慢都有：错误在前，变慢补在后面
+	d.Release = outcome(model.ReleaseStillWorse, moreErrs, slowerP95)
+	if x := serviceInsight(d); codesOf(x)[0] != CodeServiceReleaseErrors || codesOf(x)[1] != CodeServiceReleaseSlower || x.Headline.Params["afterPct"] != 4.0 || x.Headline.Params["usualPct"] != 1.0 {
+		t.Errorf("错误与变慢都有：%v", codesOf(x))
 	}
 }
 
-// 已经在变慢、或有没好的事件时，标题还是那句，发布补在后面；回到平时的范围了，正常照说，另说一句变坏过；没查到要说
+// 已经在变慢、或有没好的事件时，标题还是那句，发布补在后面；别的情形正常照说，另补一句
 func TestServiceInsight_ReleaseBesideStatus(t *testing.T) {
-	slowP99 := model.ReleaseVerdictMetric{Metric: "p99Ms", After: 900, High: 400, Worse: true}
-	before, after := model.ReleaseWindow{Requests: 900, P95Ms: 52, P99Ms: 300}, model.ReleaseWindow{Requests: 800, P95Ms: 193, P99Ms: 900}
-	detail := func(st model.ViewStatus, incident string) *model.ServiceDetailView {
-		return &model.ServiceDetailView{Service: model.ServiceRow{Traced: true, P95Ms: 75, Status: st, IncidentID: incident}}
+	detail := func(st model.ViewStatus, incident string, o *model.ReleaseOutcome) *model.ServiceDetailView {
+		return &model.ServiceDetailView{Service: model.ServiceRow{Traced: true, P95Ms: 75, Status: st, IncidentID: incident}, Release: o}
 	}
-	if c := codesOf(serviceInsight(detail(stSlow, ""), released(before, after, model.ReleaseStillWorse, slowP99))); c[0] != CodeServiceSlow || c[1] != CodeServiceReleaseSlower {
+	if c := codesOf(serviceInsight(detail(stSlow, "", outcome(model.ReleaseStillWorse, slowerP95)))); c[0] != CodeServiceSlow || c[1] != CodeServiceReleaseSlower {
 		t.Errorf("变慢：%v", c)
 	}
-	open := serviceInsight(detail(model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceOpenIncident}, "inc-9"), nil)
+	open := serviceInsight(detail(model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceOpenIncident}, "inc-9", nil))
 	if open.Headline.Code != CodeServiceOpenIncident || len(open.Actions) != 1 || open.Actions[0].Target.Ref != "inc-9" {
 		t.Errorf("还没好：%+v", open)
 	}
-	if x := serviceInsight(detail(stOK, ""), released(before, after, model.ReleaseRecovered, slowP99)); x.Tone != model.ToneOK || !has(codesOf(x)[1:], CodeServiceReleaseRecovered) || x.Headline.Code != CodeServiceOK {
-		t.Errorf("回来了：%s %v", x.Tone, codesOf(x))
+	for state, want := range map[string]string{model.ReleaseWatching: CodeServiceReleaseWatching, model.ReleaseRecovered: CodeServiceReleaseRecovered,
+		model.ReleaseUnclear: CodeServiceReleaseUnclear, model.ReleaseUnread: CodeServiceReleaseUnread} {
+		if x := serviceInsight(detail(stOK, "", outcome(state, slowerP95))); x.Tone != model.ToneOK || x.Headline.Code != CodeServiceOK || !has(codesOf(x)[1:], want) {
+			t.Errorf("%s：%s %v", state, x.Tone, codesOf(x))
+		}
 	}
-	if c := codesOf(serviceInsight(detail(stOK, ""), released(before, after, "", slowP99))); c[0] != CodeServiceReleaseSlower {
-		t.Errorf("现在的请求太少说不出回没回来：照旧说变坏：%v", c)
-	}
-	unread := &model.LatestRelease{ServiceRelease: model.ServiceRelease{At: releasedAt, Compare: &model.ReleaseCompare{Status: model.ReleaseCompareFailed}}}
-	if c := codesOf(serviceInsight(detail(stOK, ""), unread)); !has(c, CodeServiceReleaseUnread) {
-		t.Errorf("没查到：%v", c)
-	}
-	if c := codesOf(serviceInsight(detail(stOK, ""), released(before, after, ""))); len(c) != 1 {
-		t.Errorf("没有变坏：不多说：%v", c)
-	}
-}
-
-type fakeReleases struct {
-	got      *model.LatestRelease
-	err      error
-	from, to time.Time
-	name     string
-}
-
-func (f *fakeReleases) LatestRelease(_ context.Context, _, ns, name string, from, to time.Time) (*model.LatestRelease, error) {
-	f.from, f.to, f.name = from, to, ns+"/"+name
-	return f.got, f.err
-}
-
-// 发布按页面的时间窗、按认到的链路名取（与发布卡片同一次请求）；读失败写没查到；没有请求的服务不查
-func TestBuildService_ReadsLatestRelease(t *testing.T) {
-	now := time.Date(2026, 12, 25, 2, 0, 0, 0, time.UTC)
-	src := &fakeServicesSource{det: &model.ServiceDetailView{Service: model.ServiceRow{Name: "checkout", Namespace: "shop", Traced: true, Status: stOK}}}
-	rel := &fakeReleases{err: errors.New("agent down")}
-	x, err := buildService(context.Background(), src, rel, Request{ClusterID: "c1", Key: "shop/checkout-svc", From: now.Add(-time.Hour), To: now})
-	if err != nil || !has(codesOf(x), CodeServiceReleaseUnread) {
-		t.Errorf("%v %v", codesOf(x), err)
-	}
-	if rel.name != "shop/checkout" || !rel.from.Equal(now.Add(-time.Hour)) || !rel.to.Equal(now) {
-		t.Errorf("%s %s %s", rel.name, rel.from, rel.to)
-	}
-	src.det = &model.ServiceDetailView{SeenInTraces: true}
-	idle := &fakeReleases{}
-	if _, err := buildService(context.Background(), src, idle, Request{ClusterID: "c1", Key: "shop/idle"}); err != nil || idle.name != "" {
-		t.Errorf("没有请求时不查发布：%q %v", idle.name, err)
+	for _, state := range []string{model.ReleaseFine, model.ReleaseFineSoFar, model.ReleaseFewSamples, model.ReleaseNoBaseline, model.ReleaseReplaced} {
+		if c := codesOf(serviceInsight(detail(stOK, "", outcome(state)))); len(c) != 1 {
+			t.Errorf("%s：不多说：%v", state, c)
+		}
 	}
 }

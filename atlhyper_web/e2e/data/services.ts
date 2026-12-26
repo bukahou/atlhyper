@@ -6,15 +6,18 @@ import { ago, DAY, HOUR, lastHour, MINUTE, NOW, rise, timeline, wave } from "./t
 type Row = Schemas["ServiceRow"];
 
 const service = (name: string, rps: number, p95Ms: number, errorPct: number, code: string, tone: Schemas["ViewStatus"]["tone"], over: Partial<Row> = {}): Row => ({
-  environment: "prod", distinguishBy: "", incidentId: "", alsoServices: [], name, namespace: "shop", traced: true, rps, errorPct, p50Ms: p95Ms * 0.4, p95Ms, p99Ms: p95Ms * 1.6,
+  environment: "prod", distinguishBy: "", incidentId: "", release: null, alsoServices: [], name, namespace: "shop", traced: true, rps, errorPct, p50Ms: p95Ms * 0.4, p95Ms, p99Ms: p95Ms * 1.6,
   k8s: { namespace: "shop", kind: "Deployment", workload: name, basis: "pod" }, pods: { ready: 3, total: 3 }, series: { rps: wave(30, rps, rps * 0.1), p95Ms: code === "slow" ? rise(30, 230, p95Ms, 10) : wave(30, p95Ms, p95Ms * 0.1) }, status: { tone, code }, ...over,
 });
+
+/** cart 发布之后变慢了，还没到报警的程度 */
+export const cartRelease: Schemas["ReleaseOutcome"] = { namespace: "shop", name: "cart", environment: "prod", at: ago(70 * MINUTE), state: "still_worse", minutes: 0, worse: [{ kind: "slower", metric: "p95Ms", before: 52, after: 193, usual: null, minutes: 30 }] };
 
 export const services: Row[] = [
   service("checkout", 42.5, 1240, 2.31, "slow", "crit", { incidentId: "inc-1001" }),
   service("web", 128.4, 690, 1.12, "affected", "warn"),
+  service("cart", 31.2, 193, 0.02, "release_worse", "warn", { release: cartRelease }),
   service("catalog", 82.5, 96, 0.08, "ok", "ok"),
-  service("cart", 31.2, 48, 0.02, "ok", "ok"),
   service("recommendation-engine-worker", 6.4, 310, 0, "ok", "ok"),
 ];
 
@@ -31,7 +34,7 @@ export const event = (reason: string, kind: string, namespace: string, name: str
 const steps = Array.from({ length: 30 }, (_, i) => ago((29 - i) * 2 * MINUTE));
 
 export const checkoutDetail: Schemas["ServiceDetailView"] = {
-  environments: [{ name: "prod", current: true }, { name: "staging", current: false }], environmentRequired: false, viaK8sService: null, seenInTraces: true, window: lastHour, calleesUnresolved: { peers: 0, calls: 0, errorPct: 0 }, callsTruncated: false, entryHosts: ["shop.example.com"],
+  environments: [{ name: "prod", current: true }, { name: "staging", current: false }], environmentRequired: false, viaK8sService: null, seenInTraces: true, release: null, window: lastHour, calleesUnresolved: { peers: 0, calls: 0, errorPct: 0 }, callsTruncated: false, entryHosts: ["shop.example.com"],
   ranges: [range("apm_rps", "rps", 41, 30, 55), range("apm_error_rate", "pct", 0.3, 0, 0.9), range("apm_p99_latency", "ms", 410, 240, 305)],
   usage: { cpu: { pod: "checkout-7d9f8b6c5-x2k4j", pct: 38.2 }, memory: { pod: "checkout-7d9f8b6c5-x2k4j", pct: 71.4 }, tightPct: 85 },
   abnormal: [{ metric: "apm_p99_latency", unit: "ms", current: 1984, baseline: 410 }, { metric: "apm_error_rate", unit: "pct", current: 2.31, baseline: 0.3 }],

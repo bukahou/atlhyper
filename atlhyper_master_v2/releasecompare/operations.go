@@ -50,7 +50,7 @@ func (c *Comparer) ReleaseAt(ctx context.Context, clusterID, namespace, name str
 	}
 	when := released[picked]
 	out := &ReleaseOperations{Release: model.ServiceRelease{At: items[picked].At, Change: items[picked],
-		Compare: c.judge(ctx, snap, clusterID, namespace, name, items[picked], when, now)}}
+		Compare: c.judge(ctx, snap, clusterID, namespace, name, items, picked, when, now)}}
 
 	from, to := now.Add(-lookback), now // 不越过相邻的发布：那边是另一版的数
 	if picked+1 < len(released) {

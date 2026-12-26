@@ -18,6 +18,13 @@ type fakeServiceList struct {
 	traced *model.ServiceNameRef // 名字认成链路里的哪一个；nil = 原样
 }
 
+// slowerAfterRelease 一次发布之后变慢了、还没好
+func slowerAfterRelease() *model.ReleaseOutcome {
+	before, usual := 52.0, 400.0
+	return &model.ReleaseOutcome{Namespace: "shop", Name: "checkout", Environment: "prod", At: "2026-11-30T05:00:00Z", State: model.ReleaseStillWorse,
+		Worse: []model.ReleaseWorseMetric{{Kind: model.ReleaseWorseSlower, Metric: "p95Ms", Before: &before, After: 193, Usual: &usual, Minutes: 30}}}
+}
+
 func (f fakeServiceList) GetServiceMap(context.Context, string, *model.APMWindow) (*model.ServiceMapView, error) {
 	return f.graph, nil
 }
@@ -42,13 +49,13 @@ func (f fakeServiceList) GetServiceDetail(_ context.Context, _, ns, name string,
 
 func TestServices_Responses(t *testing.T) {
 	ok := &model.ServiceListView{
-		Items: []model.ServiceRow{{Name: "checkout", Namespace: "shop", Traced: true, RPS: 12.5, ErrorPct: 0.4, P50Ms: 20, P95Ms: 80, P99Ms: 120,
+		Items: []model.ServiceRow{{Release: slowerAfterRelease(), Name: "checkout", Namespace: "shop", Traced: true, RPS: 12.5, ErrorPct: 0.4, P50Ms: 20, P95Ms: 80, P99Ms: 120,
 			Pods:   &model.ServicePods{Ready: 2, Total: 3},
 			K8s:    &model.ServiceK8sRef{Namespace: "shop-dev", Kind: "Deployment", Workload: "checkout", Basis: "pod"},
 			Series: model.ServiceSeries{RPS: []float64{1, 2}, P95Ms: []float64{70, 80}},
 			Status: model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceAffected}, AlsoServices: []string{}},
 			{Name: "batch", Namespace: "ops", Traced: true, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, AlsoServices: []string{}}},
-		Untraced: []model.ServiceRow{{Name: "controller", Namespace: "ops", Pods: &model.ServicePods{Ready: 1, Total: 1},
+		Untraced: []model.ServiceRow{{Release: slowerAfterRelease(), Name: "controller", Namespace: "ops", Pods: &model.ServicePods{Ready: 1, Total: 1},
 			K8s:    &model.ServiceK8sRef{Namespace: "ops", Kind: "Deployment", Workload: "controller", Basis: "name"},
 			Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, AlsoServices: []string{"controller-metrics"}}},
 		Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{{Name: "shop", Count: 1}, {Name: "ops", Count: 1}},
@@ -82,7 +89,8 @@ func TestServiceDetail_Responses(t *testing.T) {
 		LatencyTarget: &model.ServiceLatencyTarget{Host: "shop.example.com", P95Ms: 300},
 		Abnormal:      []model.ServiceAbnormalMetric{{Metric: "apm_error_rate", Unit: "pct", Current: 5, Baseline: 0.1}},
 		Ranges:        []model.ServiceMetricRange{{Metric: "apm_error_rate", Unit: "pct", Baseline: 0.1, Low: 0, High: 0.4, Samples: 500, LearnAfter: 100}},
-		Service:       model.ServiceRow{Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, K8s: &model.ServiceK8sRef{Namespace: "shop", Kind: "StatefulSet", Workload: "checkout", Basis: "workload"}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, AlsoServices: []string{}},
+		Release:       slowerAfterRelease(),
+		Service:       model.ServiceRow{Release: slowerAfterRelease(), Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, K8s: &model.ServiceK8sRef{Namespace: "shop", Kind: "StatefulSet", Workload: "checkout", Basis: "workload"}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, AlsoServices: []string{}},
 		Workload: &model.ServiceWorkload{Kind: "deployment", Name: "checkout", Ready: 3, Desired: 3,
 			Containers: []model.ServiceContainerSpec{{Name: "app", Image: "app:v1", CPURequest: "200m", MemoryLimit: "512Mi", Envs: []model.DetailEnv{{Name: "MODE", Value: "prod"}, {Name: "PASS", ValueFrom: "secret:db"}}, EnvFromSecrets: []string{"checkout-secret"}}}, ConfigMaps: []string{"checkout-config"}, EnvCount: 6},
 		Series: model.ServiceDetailSeries{At: []string{"2026-12-01T00:00:00Z"}, RPS: []float64{1}, ErrorPct: []float64{0}, P50Ms: []float64{10}, P95Ms: []float64{20}, P99Ms: []float64{30},

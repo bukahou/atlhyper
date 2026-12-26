@@ -4,6 +4,7 @@
 import type { insightZh } from "./ui-insight-zh";
 import { evidenceCodesEn } from "./ui-insight-evidence-en";
 import { externalCodesEn } from "./ui-insight-external-en";
+import { releaseCodesEn } from "./ui-release-after-en";
 import { sloCodesEn } from "./ui-insight-slo-en";
 
 export const insightEn: typeof insightZh = {
@@ -91,11 +92,7 @@ export const insightEn: typeof insightZh = {
     "service.affected": "The service itself is fine; the risk comes from its dependencies.",
     "service.ok": "Requests look fine over the {span}. P95 is {p95Ms}.",
     "service.open_incident": "The incident that started here isn’t over yet. P95 is {p95Ms} and the error rate {errorPct}% over the {span}.",
-    "service.release_slower": "Slower since the {at} release: {metric} went from {beforeMs} to {afterMs} ({minutes} minutes each side of it).",
-    "service.release_slower_usual": "Slower since the {at} release: P99 reached {afterMs}, against a usual maximum of {usualMs}.",
-    "service.release_errors": "More errors since the {at} release: the error rate reached {afterPct}%, against a usual maximum of {usualPct}%.",
-    "service.release_recovered": "It got worse after the {at} release and is now back in its usual range.",
-    "service.release_unread": "Couldn’t check whether the latest release made things worse.",
+    ...releaseCodesEn,
     "service.unknown": "AtlHyper has no risk data for it yet. P95 is {p95Ms}.",
     "service.no_requests": "It had no requests in this period, so there is no request volume, error rate or latency. Runtime, profiles and Kubernetes details still work.",
     "service.env_required": "It has data in {count} environments, which aren’t combined. Pick one first.",

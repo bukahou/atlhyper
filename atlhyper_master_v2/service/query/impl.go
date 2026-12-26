@@ -346,6 +346,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.ResourceDetailQuery.sloDomains = q.SLOQuery
 	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
 	q.ServicesQuery.sloTargets = q.SLOQuery
+	q.ServicesQuery.releases = q.ChangeQuery
 	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
 	q.ConformanceQuery = NewConformanceQuery(deps.Store)
 	if deps.ErrorGroups != nil {

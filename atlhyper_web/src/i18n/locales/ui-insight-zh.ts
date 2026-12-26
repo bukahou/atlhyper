@@ -5,6 +5,7 @@ import type { InsightCode } from "@/api/insight";
 import { causePhrasesZh } from "./ui-cause-zh";
 import { sloCodesZh } from "./ui-insight-slo-zh";
 import { externalCodesZh } from "./ui-insight-external-zh";
+import { releaseCodesZh } from "./ui-release-after-zh";
 import { profilesZh } from "./ui-profiles-zh";
 
 export const insightZh = {
@@ -92,11 +93,7 @@ export const insightZh = {
     "service.affected": "它自己没有异常，风险是依赖传过来的。",
     "service.ok": "这 {span}请求正常，P95 是 {p95Ms}。",
     "service.open_incident": "源头落在它身上的那起事件还没好；这 {span} P95 {p95Ms}，错误率 {errorPct}%。",
-    "service.release_slower": "{at} 发布后变慢了：{metric} 从 {beforeMs} 到 {afterMs}（发布前后各 {minutes} 分钟）。",
-    "service.release_slower_usual": "{at} 发布后变慢了：P99 到了 {afterMs}，平时最多 {usualMs}。",
-    "service.release_errors": "{at} 发布后错误变多了：错误率到了 {afterPct}%，平时最多 {usualPct}%。",
-    "service.release_recovered": "{at} 那次发布后变坏过，现在回到平时的范围了。",
-    "service.release_unread": "最近一次发布之后有没有变坏，这次没查到。",
+    ...releaseCodesZh,
     "service.unknown": "AtlHyper 还没有它的风险数据。P95 是 {p95Ms}。",
     "service.no_requests": "这段时间里它没有请求，所以没有请求量、错误率和延迟。运行时、剖析和 K8s 信息照常可看。",
     "service.env_required": "它在 {count} 个环境里都有数据，不合在一起算：先选一个环境。",

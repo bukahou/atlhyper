@@ -8,6 +8,8 @@
  */
 import type { ServiceRow } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
+import { releaseWorseText } from "@/ui/release/after-text";
+import { useNow } from "@/ui/hooks/useNow";
 import { SparkValue } from "@/ui/charts/Sparkline";
 import { msText, rpsText } from "@/ui/format/number";
 import { Dot, Tag, type Tone } from "@/ui/primitives/basic";
@@ -21,6 +23,7 @@ const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" 
 export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; compact?: boolean }) {
   const { t } = useI18n();
   const s = t.ui.services;
+  const now = useNow(60_000);
   const ms = (v: number) => msText(v, s.units);
   const full = [
     { key: "status", header: s.cols.status, width: "78px" },
@@ -46,10 +49,13 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
       rows={rows.map((r) => {
         const tone = toneOf(r.status.tone);
         const statusText = s.status[r.status.code] ?? r.status.code;
+        const slowerP95 = r.status.code === "slow" || !!r.release?.worse.some((w) => w.kind === "slower");
         return {
           key: `${r.namespace}/${r.name}/${r.environment}`,
           // 一行是一个环境：带上这一行的环境打开详情（未标环境带空值），同一个服务另有别的环境时也直接看这一行的
           href: paths.service(r.namespace, r.name, undefined, r.traced ? r.environment : undefined),
+          // 最近一次发布之后变差了、还没好的：什么时候发布的、哪一项、从多少到多少（后端只在还没好时给）
+          note: releaseWorseText(r.release, t.ui.releaseAfter, s.units, t.ui.join, now),
           cells: {
             status: (
               <span className="nm" title={statusText}>
@@ -78,7 +84,7 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
             error: <span className="num">{r.errorPct}%</span>,
             p50: <span className="num">{ms(r.p50Ms)}</span>,
             p95: (
-              <SparkValue values={r.series.p95Ms} tone={r.status.code === "slow" ? tone : ""}>
+              <SparkValue values={r.series.p95Ms} tone={slowerP95 ? tone : ""}>
                 {ms(r.p95Ms)}
               </SparkValue>
             ),

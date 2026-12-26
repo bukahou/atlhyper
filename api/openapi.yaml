@@ -9740,6 +9740,57 @@ components:
               minutes:
                 type: integer
                 description: watching 发布到现在几分钟；fine_so_far 看过的是头几分钟；replaced 几分钟后又发了一版；其余为 0
+    ReleaseOutcome:
+      type: object
+      additionalProperties: false
+      description: 一个服务在一次发布之后怎么样
+      required: [namespace, name, environment, at, state, minutes, worse]
+      properties:
+        namespace:
+          type: string
+          description: 服务的命名空间；还没算过时为空串
+        name:
+          type: string
+        environment:
+          type: string
+          description: 认不准是哪个环境时为空串
+        at:
+          type: string
+          format: date-time
+          description: 那次发布的时刻
+        state:
+          $ref: '#/components/schemas/ReleaseAfterState'
+        minutes:
+          type: integer
+          description: watching 发布到现在几分钟；fine_so_far 看过的是头几分钟；replaced 几分钟后又发了一版；其余为 0
+        worse:
+          type: array
+          description: 变差过的几项，错误在前；没有变差为空数组
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, metric, before, after, usual, minutes]
+            properties:
+              kind:
+                type: string
+                enum: [errors, slower]
+              metric:
+                type: string
+                enum: [errorPct, p95Ms, p99Ms]
+                description: 变慢按 P99 判，写 P95 从多少到多少；P95 没涨、或发布前没有请求时写 P99
+              before:
+                type: number
+                nullable: true
+                description: 发布前；那时没有请求为 null
+              after:
+                type: number
+              usual:
+                type: number
+                nullable: true
+                description: 发布那时平时最多多少；写的是 P95 时为 null
+              minutes:
+                type: integer
+                description: 发布前那一段有几分钟
     ChangeRelease:
       type: object
       additionalProperties: false
@@ -21940,8 +21991,12 @@ components:
     ServiceRow:
       type: object
       additionalProperties: false
-      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, k8s, series, status, incidentId, alsoServices]
+      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, k8s, series, status, incidentId, release, alsoServices]
       properties:
+        release:
+          description: 最近 24 小时里最近一次发布之后变差了、现在还没好（state 为 still_worse）；没有变差、已经好了、看不出的为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/ReleaseOutcome'}]
         environment:
           type: string
           description: 环境（deployment.environment.name，旧名 deployment.environment）；空串 = 未标环境。同一个服务在几个环境里有数据时列表上是几行；没有链路数据的服务为空串
@@ -22060,8 +22115,12 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, viaK8sService, seenInTraces, window, environments, environmentRequired, workload, series, operations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, usage]
+      required: [service, viaK8sService, seenInTraces, window, environments, environmentRequired, workload, series, operations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, release, usage]
       properties:
+        release:
+          description: 最近 24 小时里最近一次发布之后怎么样（与变更、服务列表同一份）；没有发布、以前没算过、这段时间没有链路数据时为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/ReleaseOutcome'}]
         window:
           description: 链路那几部分（统计、曲线、接口、上下游）取的哪段时间；终点是数据的时刻
           allOf:
@@ -25083,6 +25142,9 @@ components:
       - service.release_errors
       - service.release_recovered
       - service.release_unread
+      - service.release_unclear
+      - service.release_watching
+      - map.release_worse
       - service.no_requests
       - service.env_required
       - service.time_in

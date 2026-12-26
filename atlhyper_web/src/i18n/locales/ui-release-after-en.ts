@@ -1,0 +1,44 @@
+import type { releaseAfterZh, releaseCodesZh } from "./ui-release-after-zh";
+
+/** Whether a release made things worse; shared by the overview, changes and services pages */
+export const releaseAfterEn: typeof releaseAfterZh = {
+  services: "{n} {n|service|services}",
+  some: "{n}: {text}",
+  named: "{names}: {text}",
+  namedMore: "{names} and others ({n} in total): {text}",
+  justNow: "just released, still watching",
+  plain: {
+    watching: "released {n} min ago, still watching",
+    fine_so_far: "no worse in the first {n} min",
+    fine: "no worse since",
+    replaced: "replaced by another release after {n} min, too soon to tell",
+    few_samples: "too few requests to tell",
+    no_requests: "no requests since",
+    no_baseline: "usual levels not known yet, nothing to compare with",
+    unread: "couldn’t check how it went",
+  },
+  worse: {
+    still_worse: { errors: "failing more", slower: "slower" },
+    recovered: { errors: "failed more for a while, fine now", slower: "slower for a while, fine now" },
+    unclear: { errors: "failed more, too few requests now to tell if it’s over", slower: "got slower, too few requests now to tell if it’s over" },
+    replaced_worse: { errors: "failed more, then replaced by another release", slower: "got slower, then replaced by another release" },
+  },
+  row: {
+    lead: "Since the {at} release: {what}",
+    slower: "slower, {metric} {before} → {after}",
+    slowerUsual: "slower, {metric} {after}, usually {usual} at most",
+    errors: "more errors, error rate {before} → {after}",
+    errorsUsual: "more errors, error rate {after}, usually {usual} at most",
+  },
+};
+
+export const releaseCodesEn: typeof releaseCodesZh = {
+  "service.release_slower": "Slower since the {at} release: {metric} went from {beforeMs} to {afterMs} (compared with the {minutes} minutes before it).",
+  "service.release_slower_usual": "Slower since the {at} release: P99 reached {afterMs}, against a usual maximum of {usualMs}.",
+  "service.release_errors": "More errors since the {at} release: the error rate reached {afterPct}%, against a usual maximum of {usualPct}%.",
+  "service.release_recovered": "It got worse after the {at} release and has since recovered.",
+  "service.release_unclear": "It got worse after the {at} release. There are too few requests now to tell whether it has recovered.",
+  "service.release_watching": "Released at {at}, {minutes} {minutes|minute|minutes} ago. Still watching whether it got worse.",
+  "service.release_unread": "Couldn’t check whether the latest release made things worse.",
+  "map.release_worse": "{count} {count|service|services} got worse after a release and {count|hasn’t|haven’t} recovered. Start with {first}.",
+};

@@ -27,14 +27,7 @@ const (
 	ReleaseCompareFailed = "failed" // 查服务统计失败
 )
 
-// LatestRelease 时间窗里最近一次发布，加上现在怎么样（服务详情顶上那句用，与页面发布卡片默认选中的是同一次）
-type LatestRelease struct {
-	ServiceRelease
-	// Now 判成变坏时现在怎么样（ReleaseStillWorse / ReleaseRecovered）；没判成变坏，或现在没有这个服务的请求时为空串
-	Now string
-}
-
-// ReleaseCompare 发布前、后各一段时间的请求量、错误率、P95、P99（按时间窗现查服务统计），与发布后变没变坏
+// ReleaseCompare 发布前、后各一段时间的请求量、错误率、P95、P99，与发布后变没变坏。后台算好存着的用存着的（ReleaseCheck），没有的（刚发布、以前的发布）按时间窗现查
 type ReleaseCompare struct {
 	Status string         `json:"status"`
 	Before *ReleaseWindow `json:"before"`
