@@ -45,6 +45,15 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 	out := serviceDetail(snap, clusterID, namespace, name, risk, env)
 	if out != nil && !out.EnvironmentRequired {
 		out.Service = withIncident(out.Service, activeIncidentRoots(ctx, q.aiopsEngine, clusterID).idOf(live, namespace, name, detailEnv(out.Service, env)))
+		if out.Service.Traced {
+			releases, err := q.releasesOf(ctx, clusterID)
+			if err != nil {
+				return nil, err
+			}
+			rowEnv := out.Service.Environment
+			out.Release = releases.of(serviceresolve.Of(snap).ResolveServiceEnv(namespace, name, &rowEnv), namespace, name, rowEnv)
+			out.Service = withRelease(out.Service, out.Release)
+		}
 	}
 	if out != nil && (asked.Namespace != namespace || asked.Name != name) {
 		out.ViaK8sService = &asked

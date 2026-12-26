@@ -73,3 +73,18 @@ func TestQueryService_NoDataIsNotZero(t *testing.T) {
 		t.Errorf("没有链路数据的服务，调用方记的照给：%v", got)
 	}
 }
+
+// 最近一次发布之后有没有变差：写成话，与服务页同一份；没有发布的不给这一项
+func TestQueryService_LastRelease(t *testing.T) {
+	before := 52.0
+	view := &model.ServiceDetailView{Service: model.ServiceRow{Namespace: "shop", Name: "gateway", Traced: true, Status: model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceReleaseWorse}},
+		Release: &model.ReleaseOutcome{At: "2026-12-26T06:28:00Z", State: model.ReleaseStillWorse, Worse: []model.ReleaseWorseMetric{{Kind: model.ReleaseWorseSlower, Metric: "p95Ms", Before: &before, After: 193, Minutes: 30}}}}
+	got, _ := queryServiceOf(t, view)["lastRelease"].(map[string]any)
+	if got["at"] != "2026-12-26T06:28:00Z" || got["after"] != "之后变慢了（P95 从 52 毫秒变成 193 毫秒，和发布前 30 分钟比），现在还没好" {
+		t.Errorf("%+v", got)
+	}
+	view.Release = nil
+	if v, ok := queryServiceOf(t, view)["lastRelease"]; ok {
+		t.Errorf("没有发布：%+v", v)
+	}
+}

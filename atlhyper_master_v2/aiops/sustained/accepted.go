@@ -25,8 +25,8 @@ type acceptedLevel struct {
 	p99   float64 // 延迟：那时候的 P99（毫秒）
 }
 
-// acceptedErrorLine 错误率（0–1）平时就有 high 时，到多少算又差了
-func acceptedErrorLine(high float64) float64 {
+// AcceptedErrorLine 错误率（0–1）平时就有 high 时，到多少算又差了
+func AcceptedErrorLine(high float64) float64 {
 	return min(AcceptedTimes*high, max((1+high)/2, high+acceptedMinMore))
 }
 

@@ -55,7 +55,7 @@ func (s *chainStub) GetIncidentChain(_ context.Context, id string, _ time.Time) 
 
 func TestIncidentChain_Responses(t *testing.T) {
 	var full model.IncidentChain
-	contract.Fill(&full, aiops.UsualMs)
+	contract.Fill(&full, aiops.UsualMs, model.ToneWarn)
 	// 枚举字段换成规格里的取值
 	lane := &full.Lanes[0]
 	lane.Type, lane.Role, lane.Status, lane.Reason = "service", model.ChainRoleRoot, "ok", ""
@@ -76,7 +76,7 @@ func TestIncidentChain_Responses(t *testing.T) {
 	lane.Linked.ComparedBy = model.ChainComparedByOpening
 	ch := &full.Changes[0]
 	ch.Kind, ch.At, ch.Detail, ch.Source, ch.Entity.Kind = "rollout", "2026-11-30T05:00:00Z", json.RawMessage(`{"images":[{"container":"app","from":"a:1","to":"a:2"}],"sidecars":["proxy"],"resourcesChanged":true,"envChanged":true,"restarted":true,"envCount":{"from":1,"to":2},"replicas":{"from":1,"to":2},"scaledBy":"manual","hpa":"web-hpa","kind":"configmap","job":"j-1","result":"succeeded","durationSeconds":30,"kernel":{"from":"6.8.0-1","to":"6.8.0-2"},"nic":"eno1","times":3,"spanSeconds":600,"loose":true,"down":true,"kernelVersion":"6.8.0-2","container":"app","from":"a:1","to":"a:2","template":"a:1","restored":false,"action":"scale","status":"success","commandId":"cmd-1","planId":"plan-1","change":"scale","parts":["probes"],"client":"kubectl-edit","clients":["helm"],"argoApp":"shop","argoRevision":"abc1234","argoAutomated":true,"setting":"probe","op":"update","host":"shop.example.com","conditionId":"c","conditionName":"n","detector":"d","fields":[{"key":"path","from":null,"to":"/"}],"usualAtRelease":{"web":[{"metric":"p99Ms","high":400,"learning":false}]}}`), "k8s", "deployment"
-	ch.Origin = "argocd"
+	ch.Origin, ch.After.Parts[0].State, ch.After.Parts[0].Kind = "argocd", model.ReleaseStillWorse, model.ReleaseWorseSlower
 	related := model.NewPhrase("changes.related_entry_declared_note", map[string]any{"note": "公网流量先经过它"}) // 入口路径上的组件才有
 	ch.Related = &related
 	full.OtherChanges = []model.ChangeItem{*ch} // 与这起事件无关的一组，形状相同

@@ -128,3 +128,29 @@ func TestChangeEvents_LatestByKind(t *testing.T) {
 		t.Errorf("%v", got)
 	}
 }
+
+// 发布之后有没有变差写在那几条发布上，别的不动；没写过的为空串
+func TestChangeEvents_SetReleaseCheck(t *testing.T) {
+	db, ctx := openTestDB(t), context.Background()
+	at := time.Date(2026, 11, 30, 5, 0, 0, 0, time.UTC)
+	pending := changeAt("b", "c1", "rollout", "shop/deployment/cart", at)
+	pending.ReleaseCheck = "{}"
+	if err := db.ChangeEvents.InsertBatch(ctx, []database.ChangeEvent{changeAt("a", "c1", "rollout", "shop/deployment/checkout", at), pending, changeAt("c", "c1", "rollout", "shop/deployment/api", at)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.ChangeEvents.SetReleaseCheck(ctx, []string{"a", "c"}, `{"judged":true}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.ChangeEvents.SetReleaseCheck(ctx, nil, "x"); err != nil {
+		t.Errorf("一条都没有时什么也不做：%v", err)
+	}
+	rows, err := db.ChangeEvents.List(ctx, database.ChangeEventQuery{ClusterID: "c1", Since: at, Limit: 10})
+	if err != nil || len(rows) != 3 {
+		t.Fatalf("%v %v", rows, err)
+	}
+	for i, want := range []string{`{"judged":true}`, "{}", `{"judged":true}`} {
+		if rows[i].ReleaseCheck != want {
+			t.Errorf("%s：%q，要 %q", rows[i].ID, rows[i].ReleaseCheck, want)
+		}
+	}
+}

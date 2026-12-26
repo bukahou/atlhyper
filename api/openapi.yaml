@@ -6292,8 +6292,9 @@ paths:
       operationId: getServiceReleases
       summary: 服务详情图上的发布标记：服务背后的工作负载在这段时间里的发布（与变更时间线同一份记录，同一个对象一分钟内的几次合成一次），新的在前
       description: >-
-        最新的 10 次带前后对比：发布前、后各 sideMinutes 分钟的请求量、错误率、P95（按时间窗现查服务统计）。发布后还不够这么久的只算到现在（partial）；
-        那段时间没有请求时请求量为 0；查不到时 status 为 failed。只给数，不下「变坏」的结论。时间窗与服务详情同一种写法，默认最近 15 分钟
+        最新的 10 次带前后对比：发布前、后各 sideMinutes 分钟的请求量、错误率、P95、P99，与变没变坏。后台算好、跟着那条发布存着的用存着的那一份
+        （与总览、变更、服务列表同一份），刚发布还没算到的与以前的发布按时间窗现查。两边都不越过相邻的发布；发布后不满这么久的 partial 为 true；
+        那段时间没有请求时请求量为 0；查不到时 status 为 failed。时间窗与服务详情同一种写法，默认最近 15 分钟
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -9687,6 +9688,111 @@ components:
             $ref: '#/components/schemas/ChangeItem'
         release:
           $ref: '#/components/schemas/ChangeRelease'
+        after:
+          description: 发布之后有没有变差（几个组件合起来说）；别的种类、以前没算过的发布、背后没有看得到请求的服务时不给
+          allOf: [{$ref: '#/components/schemas/ReleaseAfter'}]
+    ReleaseAfterState:
+      type: string
+      description: |
+        一次发布之后怎么样。每次发布后台算一次、跟着那条发布存着，各处读的是同一份：满 15 分钟先看一次，满 30 分钟（或同一个对象又发了一版）定下来。
+        watching 刚发布，还没到看得出的时候；fine_so_far 头 15 分钟没有变差，还没定；fine 之后没有变差；
+        still_worse 变差了，现在还没好；recovered 变差过，已经好了；unclear 变差过，现在的请求太少、看不出好了没有；replaced_worse 变差过，没等好又发了一版、和原来不一样了（后一版没带来变化的，仍是 still_worse）；
+        already_worse 发布之前就在变差，之后没有更差，不是这次发布带来的；already_recovered 发布之前就在变差，之后好了；
+        replaced 还没到看得出的时候又发了一版；few_samples 之后的请求太少；no_requests 之后一个请求也没有；no_baseline 发布那时还不知道它平时的样子；unread 前后的数没查到
+      enum: [watching, fine_so_far, fine, still_worse, recovered, unclear, replaced_worse, already_worse, already_recovered, replaced, few_samples, no_requests, no_baseline, unread]
+    ReleaseAfter:
+      type: object
+      additionalProperties: false
+      description: 一条发布（或合成一行的几个组件）之后有没有变差
+      required: [tone, services, parts]
+      properties:
+        tone:
+          type: string
+          enum: [ok, warn, unknown]
+          description: 有变差了、现在还没好的为 warn（只看最近 24 小时的发布）；没有变差为 ok；其余 unknown
+        services:
+          type: integer
+          description: 背后看得到请求的服务有几个
+        parts:
+          type: array
+          minItems: 1
+          description: 要写出来的几句，最要紧的在前；有变差过的时不列其余没有变差的
+          items:
+            type: object
+            additionalProperties: false
+            required: [state, kind, count, names, more, minutes]
+            properties:
+              state:
+                $ref: '#/components/schemas/ReleaseAfterState'
+              kind:
+                type: string
+                enum: ['', errors, slower]
+                description: 变差过的、发布前就在变差的是哪一样（错误变多 / 变慢）；都不是为空串
+              count:
+                type: integer
+                description: 几个服务是这种情形
+              names:
+                type: array
+                description: 点名的几个服务（kind 不为空串的才点名，最多 3 个）
+                items:
+                  type: string
+              more:
+                type: integer
+                description: 没点到名的还有几个
+              minutes:
+                type: integer
+                description: watching 发布到现在几分钟；fine_so_far 看过的是头几分钟；replaced 几分钟后又发了一版；其余为 0
+    ReleaseOutcome:
+      type: object
+      additionalProperties: false
+      description: 一个服务在一次发布之后怎么样
+      required: [namespace, name, environment, at, state, minutes, worse]
+      properties:
+        namespace:
+          type: string
+          description: 服务的命名空间；还没算过时为空串
+        name:
+          type: string
+        environment:
+          type: string
+          description: 认不准是哪个环境时为空串
+        at:
+          type: string
+          format: date-time
+          description: 那次发布的时刻
+        state:
+          $ref: '#/components/schemas/ReleaseAfterState'
+        minutes:
+          type: integer
+          description: watching 发布到现在几分钟；fine_so_far 看过的是头几分钟；replaced 几分钟后又发了一版；其余为 0
+        worse:
+          type: array
+          description: 变差过的、发布前就在变差的几项，错误在前；都没有为空数组
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, metric, before, after, usual, minutes]
+            properties:
+              kind:
+                type: string
+                enum: [errors, slower]
+              metric:
+                type: string
+                enum: [errorPct, p95Ms, p99Ms]
+                description: 变慢按 P99 判，写 P95 从多少到多少；P95 没涨、发布前没有请求、发布前就在变慢的写 P99
+              before:
+                type: number
+                nullable: true
+                description: 发布前；那时没有请求为 null
+              after:
+                type: number
+              usual:
+                type: number
+                nullable: true
+                description: 发布那时平时最多多少；写的是 P95 时为 null
+              minutes:
+                type: integer
+                description: before 取的是发布前最后几分钟（平常 30；那一段里坏过的取最后 5 分钟）
     ChangeRelease:
       type: object
       additionalProperties: false
@@ -9741,6 +9847,9 @@ components:
         version:
           description: 只在 rollout：换了镜像时的前后两版；没换镜像、只换了镜像仓库时不给
           allOf: [{$ref: '#/components/schemas/ChangeVersion'}]
+        after:
+          description: 只在 rollout：这一条之后有没有变差；以前没算过的、背后没有看得到请求的服务时不给
+          allOf: [{$ref: '#/components/schemas/ReleaseAfter'}]
         actor:
           type: string
           description: 操作人（经 AtlHyper 下发的人、Argo 手动同步时 Argo 记下的发起人；设置的修改要 audit.read）；认不出、或调用方无权看时为空串
@@ -10010,7 +10119,7 @@ components:
     ReleaseCompare:
       type: object
       additionalProperties: false
-      required: [status, before, after, verdict]
+      required: [status, before, after, lately, verdict]
       properties:
         status:
           type: string
@@ -10022,6 +10131,11 @@ components:
           - $ref: '#/components/schemas/ReleaseWindow'
         after:
           nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ReleaseWindow'
+        lately:
+          nullable: true
+          description: 发布前最后 5 分钟：只在前后有一边高过平时时才查（看是不是发布前就那样）；没查为 null
           allOf:
           - $ref: '#/components/schemas/ReleaseWindow'
         verdict:
@@ -10037,10 +10151,10 @@ components:
       properties:
         status:
           type: string
-          enum: [worse, normal, few_samples, no_baseline, not_recorded]
+          enum: [worse, already, better, normal, few_samples, no_baseline, not_recorded]
           description: >-
             按发布那一刻记下的这个服务平时的范围判（记在发布的变更详情 usualAtRelease 里，结论不随基线后来的变化而变）：
-            worse（发布后的错误率或 P99 高过当时平时范围的上沿）/ normal（都在当时平时范围以内）/
+            worse（发布后的错误率或 P99 高过当时平时范围的上沿，并且不是发布前就那样）/ already（发布前就高过，之后没有明显更高）/ better（发布前高过，之后回来了）/ normal（都在当时平时范围以内）/
             few_samples（发布后的时长或请求数不满 verdictMinMinutes / verdictMinRequests：只给数，不下结论）/
             no_baseline（发布那一刻这个服务还没有学好的平时范围：判不了）/
             not_recorded（这次发布没有记下当时的平时范围，是记这一项之前的发布：只给数）
@@ -10067,7 +10181,7 @@ components:
     ReleaseVerdictMetric:
       type: object
       additionalProperties: false
-      required: [metric, after, high, worse]
+      required: [metric, after, high, worse, already]
       properties:
         metric:
           type: string
@@ -10080,6 +10194,10 @@ components:
           description: 发布那一刻这个服务平时范围的上沿（同一单位）
         worse:
           type: boolean
+          description: 这次发布带来的变差
+        already:
+          type: boolean
+          description: 发布前就高过上沿：之后没有明显更高，或回来了
     ReleaseWindow:
       type: object
       additionalProperties: false
@@ -20753,7 +20871,7 @@ components:
           description: 这份简报里读不到的部分（其余照出）；都读到为空数组。slo = 入口达标情况（与 SLO 页同一份汇总）
           items:
             type: string
-            enum: [signals, incidents, risk, incident_detail, investigation, slo, freshness, nodes, releases]
+            enum: [signals, incidents, risk, incident_detail, investigation, slo, freshness, nodes, releases, services]
     BriefLead:
       type: object
       additionalProperties: false
@@ -20790,7 +20908,7 @@ components:
     BriefWatch:
       type: object
       additionalProperties: false
-      description: 不急但值得看一眼的几件：有异常信号还没到开事件的对象、没达标的入口
+      description: 不急但值得看一眼的几件：发布之后变差了还没好的服务、有异常信号还没到开事件的对象、没达标的入口
       required: [items, more, missing, outdated]
       properties:
         items:
@@ -20823,7 +20941,7 @@ components:
           description: 没取到的来源；都取到为空数组
           items:
             type: string
-            enum: [risk, slo]
+            enum: [services, risk, slo]
         outdated:
           type: boolean
           description: 数据不是现在的（失联、监控断了、读不到）：没有列出来不等于没有
@@ -21855,8 +21973,22 @@ components:
         facets:
           type: object
           additionalProperties: false
-          required: [namespaces, environments]
+          required: [namespaces, environments, health]
           properties:
+            health:
+              type: object
+              additionalProperties: false
+              description: 列出来的行里几个正常、几个不正常、几个还说不准（服务页那句、总览写的个数都是它）
+              required: [ok, bad, unknown]
+              properties:
+                ok:
+                  type: integer
+                bad:
+                  type: integer
+                  description: 状态是 warn / crit 的
+                unknown:
+                  type: integer
+                  description: 还没有它的风险数据（刚看到不久、刚改名），说不准
             namespaces:
               type: array
               description: 按服务个数从多到少（只数 items，即所选环境里的行）
@@ -21884,8 +22016,12 @@ components:
     ServiceRow:
       type: object
       additionalProperties: false
-      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, k8s, series, status, incidentId, alsoServices]
+      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, k8s, series, status, incidentId, release, alsoServices]
       properties:
+        release:
+          description: 最近 24 小时里最近一次发布之后变差了、现在还没好（state 为 still_worse）；没有变差、已经好了、看不出的为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/ReleaseOutcome'}]
         environment:
           type: string
           description: 环境（deployment.environment.name，旧名 deployment.environment）；空串 = 未标环境。同一个服务在几个环境里有数据时列表上是几行；没有链路数据的服务为空串
@@ -22004,8 +22140,12 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, viaK8sService, seenInTraces, window, environments, environmentRequired, workload, series, operations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, usage]
+      required: [service, viaK8sService, seenInTraces, window, environments, environmentRequired, workload, series, operations, callers, callees, calleesUnresolved, callsTruncated, entryHosts, events, latencyTarget, abnormal, ranges, release, usage]
       properties:
+        release:
+          description: 最近 24 小时里最近一次发布之后怎么样（与变更、服务列表同一份）；没有发布、以前没算过、这段时间没有链路数据时为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/ReleaseOutcome'}]
         window:
           description: 链路那几部分（统计、曲线、接口、上下游）取的哪段时间；终点是数据的时刻
           allOf:
@@ -25027,6 +25167,21 @@ components:
       - service.release_errors
       - service.release_recovered
       - service.release_unread
+      - service.release_unclear
+      - service.release_already
+      - service.release_fixed
+      - service.release_watching
+      - map.release_worse
+      - watch.release_slower
+      - watch.release_slower_usual
+      - watch.release_errors
+      - brief.scope_but
+      - brief.release_slower
+      - brief.release_errors
+      - brief.release_worse
+      - brief.unsure
+      - services.ok_some
+      - services.unsure
       - service.no_requests
       - service.env_required
       - service.time_in

@@ -17,7 +17,7 @@ type ServicesSource interface {
 
 func bad(st model.ViewStatus) bool { return st.Tone == model.ToneCrit || st.Tone == model.ToneWarn }
 
-// buildServices 服务列表：几个不正常、最要紧的是谁；都正常时说最忙与最慢的。
+// buildServices 服务列表：几个不正常、最要紧的是谁；都正常时说最忙与最慢的；有还说不准的写几个（⛔ 不算进正常里）。
 // 网关按页面的时间窗现查过时（req.APM）与页面同一份数，否则用快照（apm.SnapshotWindow）
 func buildServices(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
 	v, err := src.ListServiceRows(ctx, req.ClusterID, req.APM, nil)
@@ -35,6 +35,11 @@ func servicesInsight(v *model.ServiceListView) *model.Insight {
 	total := len(v.Items)
 	if total == 0 {
 		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(CodeServicesNone, nil)}
+	}
+	health := v.Facets.Health // 与清单、总览写的个数同一份
+	var unsure []model.Phrase
+	if health.Unknown > 0 {
+		unsure = append(unsure, model.NewPhrase(CodeServicesUnsure, map[string]any{"count": health.Unknown}))
 	}
 	var badRows []model.ServiceRow
 	var root *model.ServiceRow // 进行中事件的源头（列表已按影响排序，取第一个）
@@ -56,9 +61,11 @@ func servicesInsight(v *model.ServiceListView) *model.Insight {
 		if root != nil {
 			out.Detail = append(out.Detail, model.NewPhrase(CodeServicesRoot, map[string]any{"name": root.Name}))
 		}
-		if n := total - len(badRows); n > 0 {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeServicesOthersOK, map[string]any{"count": n}))
+		out.Detail = append(out.Detail, releasePhrases(worst.Release, serviceReleaseWords)...)
+		if health.OK > 0 {
+			out.Detail = append(out.Detail, model.NewPhrase(CodeServicesOthersOK, map[string]any{"count": health.OK}))
 		}
+		out.Detail = append(out.Detail, unsure...)
 		return out
 	}
 	if root != nil {
@@ -67,7 +74,15 @@ func servicesInsight(v *model.ServiceListView) *model.Insight {
 		out.Headline = model.NewPhrase(CodeServicesRoot, map[string]any{"name": root.Name})
 		return out
 	}
-	out.Headline = model.NewPhrase(CodeServicesOK, map[string]any{"total": total})
+	switch {
+	case health.OK == 0 && health.Unknown > 0:
+		out.Tone, out.Headline = model.ToneUnknown, unsure[0]
+	case health.Unknown > 0:
+		out.Headline = model.NewPhrase(CodeServicesOKSome, map[string]any{"ok": health.OK})
+		out.Detail = append(out.Detail, unsure...)
+	default:
+		out.Headline = model.NewPhrase(CodeServicesOK, map[string]any{"total": total})
+	}
 	var busiest, slowest *model.ServiceRow
 	for i := range v.Items {
 		r := &v.Items[i]
@@ -105,12 +120,14 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 	}
 	out := &model.Insight{Tone: model.ToneOK}
 	names := map[string]string{}
-	var trouble, affected []model.ServiceMapNode
+	var trouble, released, affected []model.ServiceMapNode
 	var root *model.ServiceMapNode // 进行中事件的源头
 	for i, n := range g.Nodes {
 		names[n.ID] = n.Name
 		if n.Kind == "service" && n.Status.Code == model.ServiceSlow { // 数据库的归到「哪条调用在失败」
 			trouble = append(trouble, n)
+		} else if n.Kind == "service" && n.Status.Code == model.ServiceReleaseWorse {
+			released = append(released, n)
 		} else if n.Kind == "service" && bad(n.Status) {
 			affected = append(affected, n)
 		}
@@ -171,6 +188,11 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 	if failing := failingEdges(g.Edges); len(failing) > 0 {
 		out.Tone = failing[0].Tone
 		out.Headline = model.NewPhrase(CodeMapCallsFailing, map[string]any{"count": len(failing), "source": names[failing[0].Source], "target": names[failing[0].Target]})
+		return out
+	}
+	if len(released) > 0 {
+		out.Tone = worst
+		out.Headline = model.NewPhrase(CodeMapReleaseWorse, map[string]any{"count": len(released), "first": released[0].Name})
 		return out
 	}
 	if len(affected) > 0 { // 有黄色的方块就不说都正常

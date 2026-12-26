@@ -20,6 +20,8 @@ type ChangeEvent struct {
 	Origin string
 	// CommandID 认出是 AtlHyper 下发的哪条指令造成的（这条指令在时间线上不再另列）；没有为空串
 	CommandID string
+	// ReleaseCheck 发布之后有没有变差（model.ReleaseCheck 的 JSON）；以前的发布、别的种类为空串
+	ReleaseCheck string
 }
 
 // ChangeEventQuery 变更记录的查询条件
@@ -45,6 +47,8 @@ type ChangeEventRepository interface {
 	List(ctx context.Context, q ChangeEventQuery) ([]ChangeEvent, error)
 	// Count 满足条件的总条数（不受 Limit 约束）
 	Count(ctx context.Context, q ChangeEventQuery) (int64, error)
+	// SetReleaseCheck 把一次发布的前后对比写到它（与合成同一次的那几条）上
+	SetReleaseCheck(ctx context.Context, ids []string, check string) error
 	// LatestByKind 每个对象最近一次某种变更的时间（实体键 → 时间）
 	LatestByKind(ctx context.Context, clusterID, kind string) (map[string]time.Time, error)
 	// DeleteBefore 删除早于 before 的记录，返回删除的行数
@@ -58,6 +62,7 @@ type ChangeEventDialect interface {
 	Insert(e ChangeEvent) (query string, args []any)
 	List(q ChangeEventQuery) (query string, args []any)
 	Count(q ChangeEventQuery) (query string, args []any)
+	SetReleaseCheck(ids []string, check string) (query string, args []any)
 	LatestByKind(clusterID, kind string) (query string, args []any)
 	DeleteBefore(before time.Time) (query string, args []any)
 	AbsorbedCommandIDs(clusterID string, commandIDs []string) (query string, args []any)

@@ -51,7 +51,7 @@ func TestServiceListView(t *testing.T) {
 		aiops.EntityKey("shop", "service", "checkout"): {RiskLevel: "high", RFinal: 0.8, Signals: []aiops.RiskSignal{{}}},
 		aiops.EntityKey("shop", "service", "busy"):     {RiskLevel: "healthy", RFinal: 0.1},
 	}
-	got := serviceListView(snap, risks, incidentRoots{{id: "inc-9", namespace: "shop", service: "checkout"}}, nil)
+	got := serviceListView(snap, risks, incidentRoots{{id: "inc-9", namespace: "shop", service: "checkout"}}, recentReleases{}, nil)
 	order := []string{}
 	for _, r := range got.Items {
 		order = append(order, r.Name)
@@ -118,7 +118,7 @@ func TestServiceListView_Untraced(t *testing.T) {
 		Pods:     []cluster.Pod{pod("ops", "x-1", true), pod("ops", "x-2", false), pod("argo", "x-1", true), pod("argo", "x-2", false)},
 		OTel:     &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", RPS: 1, SpanCount: 1, SuccessRate: 1}}},
 	}
-	got := serviceListView(snap, nil, nil, nil)
+	got := serviceListView(snap, nil, nil, recentReleases{}, nil)
 	if len(got.Items) != 1 || got.Items[0].Name != "checkout" {
 		t.Fatalf("链路里的服务照旧：%+v", got.Items)
 	}
@@ -173,7 +173,7 @@ func TestServiceListView_UntracedMergedByWorkload(t *testing.T) {
 		StatefulSets: []cluster.StatefulSet{{Summary: cluster.StatefulSetSummary{Namespace: "ops", Name: "collector"}}},
 		OTel:         &cluster.OTelSnapshot{},
 	}
-	got := serviceListView(snap, nil, nil, nil).Untraced
+	got := serviceListView(snap, nil, nil, recentReleases{}, nil).Untraced
 	if len(got) != 2 {
 		t.Fatalf("同一个工作负载的 3 个 Service 并成一行，另一个照列：%+v", got)
 	}
@@ -195,7 +195,7 @@ func TestServiceList_OpenIncidentIsNotOK(t *testing.T) {
 	}
 	got := map[string]model.ViewStatus{}
 	order := []string{}
-	for _, x := range serviceListView(snap, risks, incidentRoots{{id: "inc-9", namespace: "shop", service: "checkout"}, {id: "inc-8", namespace: "shop", service: "web"}}, nil).Items {
+	for _, x := range serviceListView(snap, risks, incidentRoots{{id: "inc-9", namespace: "shop", service: "checkout"}, {id: "inc-8", namespace: "shop", service: "web"}}, recentReleases{}, nil).Items {
 		got[x.Name], order = x.Status, append(order, x.Name)
 	}
 	if got["checkout"] != (model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceOpenIncident}) || got["web"].Code != model.ServiceSlow || got["cart"].Code != model.ServiceOK {

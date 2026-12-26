@@ -13,18 +13,18 @@ var (
 )
 
 func TestServicesInsight(t *testing.T) {
-	bad := servicesInsight(&model.ServiceListView{Items: []model.ServiceRow{
+	bad := servicesOf([]model.ServiceRow{
 		{Name: "checkout", Status: stSlow}, {Name: "gateway", Status: stAff}, {Name: "auth", Status: stOK},
-	}})
+	})
 	if bad.Headline.Code != CodeServicesUnhealthy || bad.Headline.Params["bad"] != 2 || bad.Headline.Params["worst"] != "checkout" || bad.Tone != model.ToneCrit {
 		t.Errorf("有不正常的：%+v", bad.Headline)
 	}
 	if len(bad.Detail) != 1 || bad.Detail[0].Params["count"] != 1 {
 		t.Errorf("其余正常的个数：%+v", bad.Detail)
 	}
-	ok := servicesInsight(&model.ServiceListView{Items: []model.ServiceRow{
+	ok := servicesOf([]model.ServiceRow{
 		{Name: "gateway", RPS: 900, P95Ms: 20, Status: stOK}, {Name: "checkout", RPS: 30, P95Ms: 286, Status: stOK},
-	}})
+	})
 	if ok.Headline.Code != CodeServicesOK || len(ok.Detail) != 2 || ok.Detail[0].Params["name"] != "gateway" || ok.Detail[1].Params["name"] != "checkout" {
 		t.Errorf("都正常时说最忙与最慢的：%+v %+v", ok.Headline, ok.Detail)
 	}
@@ -33,11 +33,16 @@ func TestServicesInsight(t *testing.T) {
 	}
 }
 
+// servicesOf 这几行的清单（个数照清单自己数的）→ 服务页那句
+func servicesOf(rows []model.ServiceRow) *model.Insight {
+	return servicesInsight(&model.ServiceListView{Items: rows, Facets: model.ServiceFacets{Health: model.ServiceHealthOf(rows)}})
+}
+
 func TestServiceInsight(t *testing.T) {
 	slow := serviceInsight(&model.ServiceDetailView{
 		Service: model.ServiceRow{Traced: true, P95Ms: 1820, Status: stSlow, Pods: &model.ServicePods{Ready: 2, Total: 3}},
 		Callees: []model.ServiceCall{{Name: "inventory-db", TimeSharePct: 92}},
-	}, nil)
+	})
 	codes := []string{slow.Headline.Code}
 	for _, p := range slow.Detail {
 		codes = append(codes, p.Code)
@@ -48,23 +53,23 @@ func TestServiceInsight(t *testing.T) {
 	ok := serviceInsight(&model.ServiceDetailView{
 		Service:    model.ServiceRow{Traced: true, P95Ms: 286, Status: stOK, Pods: &model.ServicePods{Ready: 3, Total: 3}},
 		Operations: []model.ServiceOperation{{Name: "POST /checkout", P95Ms: 410}},
-	}, nil)
+	})
 	if ok.Headline.Code != CodeServiceOK || len(ok.Detail) != 1 || ok.Detail[0].Code != CodeServiceSlowestOp || ok.Tone != model.ToneOK {
 		t.Errorf("正常时说最慢的接口：%+v %+v", ok.Headline, ok.Detail)
 	}
-	notReady := serviceInsight(&model.ServiceDetailView{Service: model.ServiceRow{Traced: true, Status: stOK, Pods: &model.ServicePods{Ready: 1, Total: 2}}}, nil)
+	notReady := serviceInsight(&model.ServiceDetailView{Service: model.ServiceRow{Traced: true, Status: stOK, Pods: &model.ServicePods{Ready: 1, Total: 2}}})
 	if notReady.Tone != model.ToneWarn {
 		t.Errorf("有 Pod 没就绪时语气是注意：%s", notReady.Tone)
 	}
-	untraced := serviceInsight(&model.ServiceDetailView{Service: model.ServiceRow{Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, Pods: &model.ServicePods{Ready: 1, Total: 2}}}, nil)
+	untraced := serviceInsight(&model.ServiceDetailView{Service: model.ServiceRow{Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, Pods: &model.ServicePods{Ready: 1, Total: 2}}})
 	if untraced.Headline.Code != CodeServiceUntraced || len(untraced.Detail) != 1 || untraced.Detail[0].Code != CodeServicePodsNotReady {
 		t.Errorf("没有链路数据：不报 P95，只说没有链路与 Pod 的情况：%+v %+v", untraced.Headline, untraced.Detail)
 	}
-	idle := serviceInsight(&model.ServiceDetailView{SeenInTraces: true}, nil)
+	idle := serviceInsight(&model.ServiceDetailView{SeenInTraces: true})
 	if idle.Headline.Code != CodeServiceNoRequests {
 		t.Errorf("有链路数据、这段时间没有请求：不说没有链路数据：%+v", idle.Headline)
 	}
-	choose := serviceInsight(&model.ServiceDetailView{SeenInTraces: true, EnvironmentRequired: true, Environments: []model.ServiceEnvironment{{Name: "dev"}, {Name: "prod"}}}, nil)
+	choose := serviceInsight(&model.ServiceDetailView{SeenInTraces: true, EnvironmentRequired: true, Environments: []model.ServiceEnvironment{{Name: "dev"}, {Name: "prod"}}})
 	if choose.Headline.Code != CodeServiceEnvRequired || choose.Headline.Params["count"] != 2 {
 		t.Errorf("几个环境、没说看哪个：%+v", choose.Headline)
 	}
@@ -242,7 +247,7 @@ func TestServiceInsight_UsualAndUsage(t *testing.T) {
 		Callees:  []model.ServiceCall{{Name: "inventory-db", TimeSharePct: 92}},
 		Abnormal: []model.ServiceAbnormalMetric{{Metric: "apm_error_rate", Unit: "pct", Current: 3.4, Baseline: 0.04}, {Metric: "apm_p99_latency", Unit: "ms", Current: 2400, Baseline: 380}},
 		Usage:    model.ServiceUsage{CPU: top("checkout-0", 34), Memory: top("checkout-1", 48), TightPct: 95},
-	}, nil)
+	})
 
 	if got := codesOf(slow); len(got) != 4 || got[1] != CodeServiceVsUsual || got[2] != CodeServiceTimeIn || got[3] != CodeServiceUsageOK {
 		t.Fatalf("变慢：几倍、时间花在哪、自己的资源：%v", got)
@@ -257,7 +262,7 @@ func TestServiceInsight_UsualAndUsage(t *testing.T) {
 	tight := serviceInsight(&model.ServiceDetailView{
 		Service: model.ServiceRow{Traced: true, P95Ms: 286, Status: stOK, Pods: &model.ServicePods{Ready: 3, Total: 3}},
 		Usage:   model.ServiceUsage{Memory: top("checkout-1", 97.7), TightPct: 95},
-	}, nil)
+	})
 
 	if got := codesOf(tight); len(got) != 2 || got[1] != CodeServiceMemoryTight || tight.Tone != model.ToneWarn || tight.Detail[0].Params["pod"] != "checkout-1" {
 		t.Errorf("内存顶着上限：正常时也说，语气是注意：%v %s %+v", got, tight.Tone, tight.Detail)
@@ -266,7 +271,7 @@ func TestServiceInsight_UsualAndUsage(t *testing.T) {
 	onlyMem := serviceInsight(&model.ServiceDetailView{
 		Service: model.ServiceRow{Traced: true, P95Ms: 900, Status: stAff, Pods: &model.ServicePods{Ready: 3, Total: 3}},
 		Usage:   model.ServiceUsage{Memory: top("checkout-1", 40), TightPct: 95},
-	}, nil)
+	})
 
 	if got := codesOf(onlyMem); len(got) != 2 || got[1] != CodeServiceMemoryOK {
 		t.Errorf("只有内存能判（没写 CPU 上限）：%v", got)
@@ -276,7 +281,7 @@ func TestServiceInsight_UsualAndUsage(t *testing.T) {
 		Service:  model.ServiceRow{Traced: true, P95Ms: 286, Status: stOK, Pods: &model.ServicePods{Ready: 3, Total: 3}},
 		Abnormal: []model.ServiceAbnormalMetric{{Metric: "apm_p99_latency", Unit: "ms", Current: 420, Baseline: 380}},
 		Usage:    model.ServiceUsage{CPU: top("checkout-0", 30), Memory: top("checkout-1", 40), TightPct: 95},
-	}, nil)
+	})
 
 	if got := codesOf(calm); len(got) != 1 {
 		t.Errorf("正常时不说没顶着上限；不到平时 1.5 倍不说几倍：%v", got)

@@ -2574,7 +2574,7 @@ export interface paths {
         };
         /**
          * 服务详情图上的发布标记：服务背后的工作负载在这段时间里的发布（与变更时间线同一份记录，同一个对象一分钟内的几次合成一次），新的在前
-         * @description 最新的 10 次带前后对比：发布前、后各 sideMinutes 分钟的请求量、错误率、P95（按时间窗现查服务统计）。发布后还不够这么久的只算到现在（partial）； 那段时间没有请求时请求量为 0；查不到时 status 为 failed。只给数，不下「变坏」的结论。时间窗与服务详情同一种写法，默认最近 15 分钟
+         * @description 最新的 10 次带前后对比：发布前、后各 sideMinutes 分钟的请求量、错误率、P95、P99，与变没变坏。后台算好、跟着那条发布存着的用存着的那一份 （与总览、变更、服务列表同一份），刚发布还没算到的与以前的发布按时间窗现查。两边都不越过相邻的发布；发布后不满这么久的 partial 为 true； 那段时间没有请求时请求量为 0；查不到时 status 为 failed。时间窗与服务详情同一种写法，默认最近 15 分钟
          */
         get: operations["getServiceReleases"];
         put?: never;
@@ -4049,6 +4049,77 @@ export interface components {
             /** @description 几个组件时最晚的在前 */
             items: components["schemas"]["ChangeItem"][];
             release?: components["schemas"]["ChangeRelease"];
+            /** @description 发布之后有没有变差（几个组件合起来说）；别的种类、以前没算过的发布、背后没有看得到请求的服务时不给 */
+            after?: components["schemas"]["ReleaseAfter"];
+        };
+        /**
+         * @description 一次发布之后怎么样。每次发布后台算一次、跟着那条发布存着，各处读的是同一份：满 15 分钟先看一次，满 30 分钟（或同一个对象又发了一版）定下来。
+         *     watching 刚发布，还没到看得出的时候；fine_so_far 头 15 分钟没有变差，还没定；fine 之后没有变差；
+         *     still_worse 变差了，现在还没好；recovered 变差过，已经好了；unclear 变差过，现在的请求太少、看不出好了没有；replaced_worse 变差过，没等好又发了一版、和原来不一样了（后一版没带来变化的，仍是 still_worse）；
+         *     already_worse 发布之前就在变差，之后没有更差，不是这次发布带来的；already_recovered 发布之前就在变差，之后好了；
+         *     replaced 还没到看得出的时候又发了一版；few_samples 之后的请求太少；no_requests 之后一个请求也没有；no_baseline 发布那时还不知道它平时的样子；unread 前后的数没查到
+         * @enum {string}
+         */
+        ReleaseAfterState: "watching" | "fine_so_far" | "fine" | "still_worse" | "recovered" | "unclear" | "replaced_worse" | "already_worse" | "already_recovered" | "replaced" | "few_samples" | "no_requests" | "no_baseline" | "unread";
+        /** @description 一条发布（或合成一行的几个组件）之后有没有变差 */
+        ReleaseAfter: {
+            /**
+             * @description 有变差了、现在还没好的为 warn（只看最近 24 小时的发布）；没有变差为 ok；其余 unknown
+             * @enum {string}
+             */
+            tone: "ok" | "warn" | "unknown";
+            /** @description 背后看得到请求的服务有几个 */
+            services: number;
+            /** @description 要写出来的几句，最要紧的在前；有变差过的时不列其余没有变差的 */
+            parts: {
+                state: components["schemas"]["ReleaseAfterState"];
+                /**
+                 * @description 变差过的、发布前就在变差的是哪一样（错误变多 / 变慢）；都不是为空串
+                 * @enum {string}
+                 */
+                kind: "" | "errors" | "slower";
+                /** @description 几个服务是这种情形 */
+                count: number;
+                /** @description 点名的几个服务（kind 不为空串的才点名，最多 3 个） */
+                names: string[];
+                /** @description 没点到名的还有几个 */
+                more: number;
+                /** @description watching 发布到现在几分钟；fine_so_far 看过的是头几分钟；replaced 几分钟后又发了一版；其余为 0 */
+                minutes: number;
+            }[];
+        };
+        /** @description 一个服务在一次发布之后怎么样 */
+        ReleaseOutcome: {
+            /** @description 服务的命名空间；还没算过时为空串 */
+            namespace: string;
+            name: string;
+            /** @description 认不准是哪个环境时为空串 */
+            environment: string;
+            /**
+             * Format: date-time
+             * @description 那次发布的时刻
+             */
+            at: string;
+            state: components["schemas"]["ReleaseAfterState"];
+            /** @description watching 发布到现在几分钟；fine_so_far 看过的是头几分钟；replaced 几分钟后又发了一版；其余为 0 */
+            minutes: number;
+            /** @description 变差过的、发布前就在变差的几项，错误在前；都没有为空数组 */
+            worse: {
+                /** @enum {string} */
+                kind: "errors" | "slower";
+                /**
+                 * @description 变慢按 P99 判，写 P95 从多少到多少；P95 没涨、发布前没有请求、发布前就在变慢的写 P99
+                 * @enum {string}
+                 */
+                metric: "errorPct" | "p95Ms" | "p99Ms";
+                /** @description 发布前；那时没有请求为 null */
+                before: number | null;
+                after: number;
+                /** @description 发布那时平时最多多少；写的是 P95 时为 null */
+                usual: number | null;
+                /** @description before 取的是发布前最后几分钟（平常 30；那一段里坏过的取最后 5 分钟） */
+                minutes: number;
+            }[];
         };
         /** @description 几个组件合成一行时才有：同一个应用的几个组件 10 分钟内换到同一个版本 */
         ChangeRelease: {
@@ -4073,6 +4144,8 @@ export interface components {
             detail: components["schemas"]["ChangeDetail"];
             /** @description 只在 rollout：换了镜像时的前后两版；没换镜像、只换了镜像仓库时不给 */
             version?: components["schemas"]["ChangeVersion"];
+            /** @description 只在 rollout：这一条之后有没有变差；以前没算过的、背后没有看得到请求的服务时不给 */
+            after?: components["schemas"]["ReleaseAfter"];
             /** @description 操作人（经 AtlHyper 下发的人、Argo 手动同步时 Argo 记下的发起人；设置的修改要 audit.read）；认不出、或调用方无权看时为空串 */
             actor: string;
             /**
@@ -4244,16 +4317,18 @@ export interface components {
             status: "ok" | "failed";
             before: components["schemas"]["ReleaseWindow"] | null;
             after: components["schemas"]["ReleaseWindow"] | null;
+            /** @description 发布前最后 5 分钟：只在前后有一边高过平时时才查（看是不是发布前就那样）；没查为 null */
+            lately: components["schemas"]["ReleaseWindow"] | null;
             /** @description 发布后变没变坏（查不到数时为 null） */
             verdict: components["schemas"]["ReleaseVerdict"] | null;
         };
         /** @description 发布后变没变坏：按这个服务平时的范围判（与服务详情「不正常的指标」同一个判据），只看错误率与 P99 往上走 */
         ReleaseVerdict: {
             /**
-             * @description 按发布那一刻记下的这个服务平时的范围判（记在发布的变更详情 usualAtRelease 里，结论不随基线后来的变化而变）： worse（发布后的错误率或 P99 高过当时平时范围的上沿）/ normal（都在当时平时范围以内）/ few_samples（发布后的时长或请求数不满 verdictMinMinutes / verdictMinRequests：只给数，不下结论）/ no_baseline（发布那一刻这个服务还没有学好的平时范围：判不了）/ not_recorded（这次发布没有记下当时的平时范围，是记这一项之前的发布：只给数）
+             * @description 按发布那一刻记下的这个服务平时的范围判（记在发布的变更详情 usualAtRelease 里，结论不随基线后来的变化而变）： worse（发布后的错误率或 P99 高过当时平时范围的上沿，并且不是发布前就那样）/ already（发布前就高过，之后没有明显更高）/ better（发布前高过，之后回来了）/ normal（都在当时平时范围以内）/ few_samples（发布后的时长或请求数不满 verdictMinMinutes / verdictMinRequests：只给数，不下结论）/ no_baseline（发布那一刻这个服务还没有学好的平时范围：判不了）/ not_recorded（这次发布没有记下当时的平时范围，是记这一项之前的发布：只给数）
              * @enum {string}
              */
-            status: "worse" | "normal" | "few_samples" | "no_baseline" | "not_recorded";
+            status: "worse" | "already" | "better" | "normal" | "few_samples" | "no_baseline" | "not_recorded";
             /** @description 判了的几项；样本不够、判不了时为空 */
             metrics: components["schemas"]["ReleaseVerdictMetric"][];
         };
@@ -4273,7 +4348,10 @@ export interface components {
             after: number;
             /** @description 发布那一刻这个服务平时范围的上沿（同一单位） */
             high: number;
+            /** @description 这次发布带来的变差 */
             worse: boolean;
+            /** @description 发布前就高过上沿：之后没有明显更高，或回来了 */
+            already: boolean;
         };
         ReleaseWindow: {
             /** Format: date-time */
@@ -9948,7 +10026,7 @@ export interface components {
             /** @description 平时那一块（四个数、对外 P95 的曲线）；有事件时为 null */
             calm: components["schemas"]["BriefCalm"] | null;
             /** @description 这份简报里读不到的部分（其余照出）；都读到为空数组。slo = 入口达标情况（与 SLO 页同一份汇总） */
-            unavailable: ("signals" | "incidents" | "risk" | "incident_detail" | "investigation" | "slo" | "freshness" | "nodes" | "releases")[];
+            unavailable: ("signals" | "incidents" | "risk" | "incident_detail" | "investigation" | "slo" | "freshness" | "nodes" | "releases" | "services")[];
         };
         BriefLead: {
             incident: components["schemas"]["AIOpsIncident"];
@@ -9968,7 +10046,7 @@ export interface components {
             curve: components["schemas"]["BriefCurve"];
             watch: components["schemas"]["BriefWatch"];
         };
-        /** @description 不急但值得看一眼的几件：有异常信号还没到开事件的对象、没达标的入口 */
+        /** @description 不急但值得看一眼的几件：发布之后变差了还没好的服务、有异常信号还没到开事件的对象、没达标的入口 */
         BriefWatch: {
             /** @description 最多 5 件，最要紧的在前，同一个对象合成一条 */
             items: {
@@ -9983,7 +10061,7 @@ export interface components {
             /** @description 没列出来的还有几件 */
             more: number;
             /** @description 没取到的来源；都取到为空数组 */
-            missing: ("risk" | "slo")[];
+            missing: ("services" | "risk" | "slo")[];
             /** @description 数据不是现在的（失联、监控断了、读不到）：没有列出来不等于没有 */
             outdated: boolean;
         };
@@ -10590,6 +10668,14 @@ export interface components {
             /** @description 没有链路数据的服务：带选择器、链路里没有的 K8s Service（按服务名对应规则与链路里的服务认成同一个的不另列），按命名空间、名字排序 */
             untraced: components["schemas"]["ServiceRow"][];
             facets: {
+                /** @description 列出来的行里几个正常、几个不正常、几个还说不准（服务页那句、总览写的个数都是它） */
+                health: {
+                    ok: number;
+                    /** @description 状态是 warn / crit 的 */
+                    bad: number;
+                    /** @description 还没有它的风险数据（刚看到不久、刚改名），说不准 */
+                    unknown: number;
+                };
                 /** @description 按服务个数从多到少（只数 items，即所选环境里的行） */
                 namespaces: {
                     name: string;
@@ -10603,6 +10689,8 @@ export interface components {
             };
         };
         ServiceRow: {
+            /** @description 最近 24 小时里最近一次发布之后变差了、现在还没好（state 为 still_worse）；没有变差、已经好了、看不出的为 null */
+            release: components["schemas"]["ReleaseOutcome"] | null;
             /** @description 环境（deployment.environment.name，旧名 deployment.environment）；空串 = 未标环境。同一个服务在几个环境里有数据时列表上是几行；没有链路数据的服务为空串 */
             environment: string;
             /**
@@ -10669,6 +10757,8 @@ export interface components {
             pct: number;
         };
         ServiceDetailView: {
+            /** @description 最近 24 小时里最近一次发布之后怎么样（与变更、服务列表同一份）；没有发布、以前没算过、这段时间没有链路数据时为 null */
+            release: components["schemas"]["ReleaseOutcome"] | null;
             /** @description 链路那几部分（统计、曲线、接口、上下游）取的哪段时间；终点是数据的时刻 */
             window: components["schemas"]["DataWindow"];
             /** @description 同一个命名空间与服务名在所选时段里有数据的环境（按名字排，未标环境排最后；请求里指定了、但这段时间没有数据的也列上） */
@@ -12097,7 +12187,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        InsightCode: "incident.impact_requests" | "incident.impact_requests_at" | "incident.impact_latency" | "incident.impact_probe" | "incident.known_error_rate" | "incident.known_error_rate_at" | "incident.known_latency" | "incident.known_latency_at" | "incident.known_deploy" | "incident.known_deploy_plain" | "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.attention" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.pod_restarted_at" | "infra.usage" | "infra.hardware" | "infra.hardware_temp" | "infra.hardware_temp_above" | "infra.platform" | "infra.hardware_more" | "infra.nodes_no_reading" | "infra.no_readings" | "infra.agents_unheard" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.pod_restarted_at" | "node.others_restarted" | "node.others_ok" | "node.nic_dropped" | "node.nic_down" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_oom_earlier" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_slow" | "resource.job_near_incident" | "resource.cronjob_ok" | "resource.cronjob_last_failed" | "resource.cronjob_suspended" | "resource.status" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.open_incident" | "service.release_slower" | "service.release_slower_usual" | "service.release_errors" | "service.release_recovered" | "service.release_unread" | "service.no_requests" | "service.env_required" | "service.time_in" | "service.time_in_minor" | "service.pods_not_ready" | "service.slowest_op" | "service.vs_usual" | "service.cpu_tight" | "service.memory_tight" | "service.usage_ok" | "service.cpu_ok" | "service.memory_ok" | "map.trouble" | "map.ok" | "map.calls_failing" | "map.entries_over_target" | "map.affected" | "map.busiest" | "services.none" | "map.none" | "services.root" | "map.root" | "map.root_path" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.calm_lost" | "incidents.calm_new_usual" | "incidents.calm_recovering" | "incidents.quiet_week" | "incidents.quiet_since" | "incidents.mttr" | "incidents.recurring" | "incidents.clearing" | "incidents.member" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.incident_plain" | "brief.calm" | "watch.anomaly" | "watch.slo_below" | "watch.slo_budget" | "brief.scope" | "brief.scope_except" | "brief.scope_watched" | "brief.scope_k8s" | "brief.lost" | "brief.lost_then" | "brief.blind" | "brief.blind_never" | "brief.blind_then" | "brief.data_unknown" | "brief.unknown_then" | "brief.incident_restarts" | "brief.incident_clearing" | "brief.incidents_unknown" | "kpi.same" | "kpi.hour_rps" | "kpi.hour_ms" | "kpi.pulled_by" | "kpi.failed_of" | "kpi.node_ok" | "kpi.node_tight" | "kpi.too_short" | "kpi.no_data" | "brief.calm_learning" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "evidence.pod_deletion" | "evidence.pod_terminating" | "evidence.pod_image" | "evidence.pod_image_drift" | "evidence.pod_being_deleted" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.last_termination_earlier" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "runtime.pool_saturated" | "runtime.saturated_since" | "runtime.pool_busy" | "runtime.ok" | "runtime.goroutines" | "runtime.pools_ok" | "runtime.pools_none" | "aiapps.none" | "aiapps.not_instrumented" | "aiapps.total" | "aiapps.errors" | "aiapps.ok" | "aiapps.truncated" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.node_nic_dropped" | "why.no_signal" | "why.investigation_root" | "why.investigation_direct" | "why.investigation_confirmed" | "why.investigation_ruled_out" | "why.investigation_open" | "why.dependency" | "why.blamed_slow" | "why.blamed_slow_only" | "why.blamed_failing" | "why.blamed_failing_only" | "why.before_root" | "why.external_reachable" | "why.external_no_data" | "why.external_unverified" | "why.external_first" | "evidence.query_failed" | "evidence.no_data" | "evidence.at" | "evidence.probe_attempts" | "evidence.probe_window" | "evidence.probe_window_unverified" | "evidence.probe_ok" | "evidence.probe_bad_status" | "evidence.probe_unverified" | "evidence.probe_error" | "evidence.probe_dns" | "evidence.dns_ok" | "evidence.dns_failed" | "evidence.cert" | "evidence.cert_days" | "evidence.cert_renewing" | "evidence.cert_none" | "evidence.cert_plain_http" | "evidence.probe_phases" | "evidence.status_split" | "evidence.error_operations" | "evidence.ingress_errors_not_in_service" | "evidence.error_operation" | "evidence.no_errors" | "evidence.runtime_peak" | "evidence.profile_latest" | "evidence.profile" | "evidence.profile_none" | "evidence.profile_for_incident" | "evidence.profile_stack" | "plan.reason.slow_cpu_low" | "plan.reason.slow_cpu_low_no_usual" | "evidence.slow_calls" | "evidence.db_call" | "evidence.op_call" | "evidence.logs_at_onset" | "evidence.log_line" | "evidence.log_at" | "evidence.pod_memory" | "evidence.memory_at_kill" | "evidence.memory_usage" | "evidence.memory_suggest" | "evidence.memory_no_estimate" | "evidence.memory_no_series" | "evidence.hardware" | "evidence.nic" | "evidence.nic_dropped" | "evidence.nic_down" | "evidence.nic_ok" | "evidence.nic_unknown" | "kv.phase_dns" | "kv.phase_connect" | "kv.phase_tls" | "kv.phase_ttfb" | "kv.phase_total" | "kv.status" | "kv.goroutines" | "kv.heap" | "kv.pool_used" | "kv.pool_max" | "kv.pool_pending" | "kv.gc_pause_p99" | "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib" | "evidence.dependency_now" | "kv.callee_error_rate" | "kv.callee_p95" | "evidence.callee_no_record" | "evidence.call_not_reached" | "evidence.call_response_lost" | "evidence.call_basis_callee" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "changes.recording_started" | "changes.owner_unrecorded" | "changes.related_entry_declared" | "changes.related_entry_declared_note" | "changes.related_entry_gateway" | "changes.related_entry_gateway_workload" | "changes.related_entry_route" | "slo.none" | "slo.ok" | "slo.no_traffic" | "slo.too_early" | "slo.partial_data" | "slo.domain_too_early" | "slo.quiet_domains" | "slo.not_collected" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.exhaust" | "slo.cert_expiring" | "slo.budget_exhausted" | "slo.domain_none" | "slo.domain_not_collected" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_budget_exhausted" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "slo.domain_errors_from" | "capacity.none" | "capacity.nothing_soon" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.first_disk" | "capacity.full_disk" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.fresh_client" | "errors.back" | "errors.rising" | "errors.calm" | "errors.old" | "errors.top" | "errors.client";
+        InsightCode: "incident.impact_requests" | "incident.impact_requests_at" | "incident.impact_latency" | "incident.impact_probe" | "incident.known_error_rate" | "incident.known_error_rate_at" | "incident.known_latency" | "incident.known_latency_at" | "incident.known_deploy" | "incident.known_deploy_plain" | "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.attention" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.pod_restarted_at" | "infra.usage" | "infra.hardware" | "infra.hardware_temp" | "infra.hardware_temp_above" | "infra.platform" | "infra.hardware_more" | "infra.nodes_no_reading" | "infra.no_readings" | "infra.agents_unheard" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.pod_restarted_at" | "node.others_restarted" | "node.others_ok" | "node.nic_dropped" | "node.nic_down" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_oom_earlier" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_slow" | "resource.job_near_incident" | "resource.cronjob_ok" | "resource.cronjob_last_failed" | "resource.cronjob_suspended" | "resource.status" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.open_incident" | "service.release_slower" | "service.release_slower_usual" | "service.release_errors" | "service.release_recovered" | "service.release_unread" | "service.release_unclear" | "service.release_already" | "service.release_fixed" | "service.release_watching" | "map.release_worse" | "watch.release_slower" | "watch.release_slower_usual" | "watch.release_errors" | "brief.scope_but" | "brief.release_slower" | "brief.release_errors" | "brief.release_worse" | "brief.unsure" | "services.ok_some" | "services.unsure" | "service.no_requests" | "service.env_required" | "service.time_in" | "service.time_in_minor" | "service.pods_not_ready" | "service.slowest_op" | "service.vs_usual" | "service.cpu_tight" | "service.memory_tight" | "service.usage_ok" | "service.cpu_ok" | "service.memory_ok" | "map.trouble" | "map.ok" | "map.calls_failing" | "map.entries_over_target" | "map.affected" | "map.busiest" | "services.none" | "map.none" | "services.root" | "map.root" | "map.root_path" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.calm_lost" | "incidents.calm_new_usual" | "incidents.calm_recovering" | "incidents.quiet_week" | "incidents.quiet_since" | "incidents.mttr" | "incidents.recurring" | "incidents.clearing" | "incidents.member" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.incident_plain" | "brief.calm" | "watch.anomaly" | "watch.slo_below" | "watch.slo_budget" | "brief.scope" | "brief.scope_except" | "brief.scope_watched" | "brief.scope_k8s" | "brief.lost" | "brief.lost_then" | "brief.blind" | "brief.blind_never" | "brief.blind_then" | "brief.data_unknown" | "brief.unknown_then" | "brief.incident_restarts" | "brief.incident_clearing" | "brief.incidents_unknown" | "kpi.same" | "kpi.hour_rps" | "kpi.hour_ms" | "kpi.pulled_by" | "kpi.failed_of" | "kpi.node_ok" | "kpi.node_tight" | "kpi.too_short" | "kpi.no_data" | "brief.calm_learning" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "evidence.pod_deletion" | "evidence.pod_terminating" | "evidence.pod_image" | "evidence.pod_image_drift" | "evidence.pod_being_deleted" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.last_termination_earlier" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "runtime.pool_saturated" | "runtime.saturated_since" | "runtime.pool_busy" | "runtime.ok" | "runtime.goroutines" | "runtime.pools_ok" | "runtime.pools_none" | "aiapps.none" | "aiapps.not_instrumented" | "aiapps.total" | "aiapps.errors" | "aiapps.ok" | "aiapps.truncated" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.node_nic_dropped" | "why.no_signal" | "why.investigation_root" | "why.investigation_direct" | "why.investigation_confirmed" | "why.investigation_ruled_out" | "why.investigation_open" | "why.dependency" | "why.blamed_slow" | "why.blamed_slow_only" | "why.blamed_failing" | "why.blamed_failing_only" | "why.before_root" | "why.external_reachable" | "why.external_no_data" | "why.external_unverified" | "why.external_first" | "evidence.query_failed" | "evidence.no_data" | "evidence.at" | "evidence.probe_attempts" | "evidence.probe_window" | "evidence.probe_window_unverified" | "evidence.probe_ok" | "evidence.probe_bad_status" | "evidence.probe_unverified" | "evidence.probe_error" | "evidence.probe_dns" | "evidence.dns_ok" | "evidence.dns_failed" | "evidence.cert" | "evidence.cert_days" | "evidence.cert_renewing" | "evidence.cert_none" | "evidence.cert_plain_http" | "evidence.probe_phases" | "evidence.status_split" | "evidence.error_operations" | "evidence.ingress_errors_not_in_service" | "evidence.error_operation" | "evidence.no_errors" | "evidence.runtime_peak" | "evidence.profile_latest" | "evidence.profile" | "evidence.profile_none" | "evidence.profile_for_incident" | "evidence.profile_stack" | "plan.reason.slow_cpu_low" | "plan.reason.slow_cpu_low_no_usual" | "evidence.slow_calls" | "evidence.db_call" | "evidence.op_call" | "evidence.logs_at_onset" | "evidence.log_line" | "evidence.log_at" | "evidence.pod_memory" | "evidence.memory_at_kill" | "evidence.memory_usage" | "evidence.memory_suggest" | "evidence.memory_no_estimate" | "evidence.memory_no_series" | "evidence.hardware" | "evidence.nic" | "evidence.nic_dropped" | "evidence.nic_down" | "evidence.nic_ok" | "evidence.nic_unknown" | "kv.phase_dns" | "kv.phase_connect" | "kv.phase_tls" | "kv.phase_ttfb" | "kv.phase_total" | "kv.status" | "kv.goroutines" | "kv.heap" | "kv.pool_used" | "kv.pool_max" | "kv.pool_pending" | "kv.gc_pause_p99" | "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib" | "evidence.dependency_now" | "kv.callee_error_rate" | "kv.callee_p95" | "evidence.callee_no_record" | "evidence.call_not_reached" | "evidence.call_response_lost" | "evidence.call_basis_callee" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "changes.recording_started" | "changes.owner_unrecorded" | "changes.related_entry_declared" | "changes.related_entry_declared_note" | "changes.related_entry_gateway" | "changes.related_entry_gateway_workload" | "changes.related_entry_route" | "slo.none" | "slo.ok" | "slo.no_traffic" | "slo.too_early" | "slo.partial_data" | "slo.domain_too_early" | "slo.quiet_domains" | "slo.not_collected" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.exhaust" | "slo.cert_expiring" | "slo.budget_exhausted" | "slo.domain_none" | "slo.domain_not_collected" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_budget_exhausted" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "slo.domain_errors_from" | "capacity.none" | "capacity.nothing_soon" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.first_disk" | "capacity.full_disk" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.fresh_client" | "errors.back" | "errors.rising" | "errors.calm" | "errors.old" | "errors.top" | "errors.client";
         InsightAction: {
             /** @enum {string} */
             code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service" | "view_incident" | "view_slo" | "view_error" | "view_ai_call";

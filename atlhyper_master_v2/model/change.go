@@ -60,6 +60,8 @@ type ChangeRow struct {
 	Items []ChangeItem `json:"items"` // 至少一条；几个组件时最晚的在前
 	// Release 几个组件合成一行时才有
 	Release *ChangeRelease `json:"release,omitempty"`
+	// After 发布之后有没有变差，几个组件合起来说；没有可说的时没有
+	After *ReleaseAfter `json:"after,omitempty"`
 }
 
 // ChangeRelease 同一次发布：同一个应用的几个组件几分钟内换到同一个版本
@@ -93,6 +95,10 @@ type ChangeItem struct {
 	Origin string          `json:"origin"` // 谁做的（changes.Origin*）
 	// Version 发布换了镜像时的前后两版；没换镜像、只换了镜像仓库时没有
 	Version *ChangeVersion `json:"version,omitempty"`
+	// After 发布之后有没有变差；别的种类、以前没算过的、背后没有看得到请求的服务时没有
+	After *ReleaseAfter `json:"after,omitempty"`
+	// Check 存着的那一份（主控内部用）；没有为 nil
+	Check *ReleaseCheck `json:"-"`
 	// Related 只在故障链里：为什么与这起事件有关（入口路径上的组件）；其余为空
 	Related *Phrase `json:"related,omitempty"`
 	// BeforeStartSeconds 只在故障链里：比开始（复发过的是这一轮的起点）早多久（秒）；不早于开始为空

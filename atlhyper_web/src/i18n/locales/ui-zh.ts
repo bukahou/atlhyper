@@ -27,6 +27,7 @@ import { glanceZh } from "./ui-glance-zh";
 import { incidentListZh } from "./ui-incident-list-zh";
 import { maintenanceZh } from "./ui-maintenance-zh";
 import { homeZh } from "./ui-home-zh";
+import { releaseAfterZh } from "./ui-release-after-zh";
 import { askZh } from "./ui-ask-zh";
 import { statesZh } from "./ui-states-zh";
 import { shellZh } from "./ui-shell-zh";
@@ -69,6 +70,7 @@ export const uiZh = {
   incidentList: incidentListZh,
   maintenance: maintenanceZh,
   home: homeZh,
+  releaseAfter: releaseAfterZh,
   ask: askZh,
   common: {
     save: "保存",

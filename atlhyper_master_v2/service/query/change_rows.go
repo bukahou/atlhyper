@@ -6,6 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/releasecompare"
 )
 
 // changeRowsSlack 取几行时先多取几条：同一次发布的几个组件合成一行后仍够数
@@ -29,6 +30,9 @@ func (q *ChangeQuery) ListChangeRows(ctx context.Context, in model.ChangeListQue
 		out := &model.ChangeRowsResponse{Rows: rows[min(in.Offset, len(rows)):min(want, len(rows))], Total: res.Total, Filters: res.Filters, RecordedSince: res.RecordedSince}
 		if len(rows) > want {
 			out.NextOffset = &want
+		}
+		for i := range out.Rows {
+			out.Rows[i].After = releasecompare.AfterOf(out.Rows[i].Items, q.clock())
 		}
 		return out, nil
 	}

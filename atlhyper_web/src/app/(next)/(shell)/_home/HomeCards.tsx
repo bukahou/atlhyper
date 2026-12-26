@@ -66,9 +66,10 @@ export function HomeServices({ clusterId }: { clusterId: string }) {
   const query = useQuery(serviceRowsQuery(clusterId, {}));
   const rows = query.data?.items ?? [];
   const win = query.data ? windowText(query.data.window, t.ui.home.win) : "";
-  const count = (...tones: string[]) => rows.filter((x) => tones.includes(x.status.tone)).length;
-  // 几个正常、几个不正常；只列影响最大的前几个，比总数少时写明
-  const sum = rows.length === 0 ? "" : count("ok") === rows.length ? fill(h.fine, { n: rows.length }) : fill(h.sum, { ok: count("ok"), bad: count("warn", "crit") });
+  // 几个正常、几个不正常、几个还说不准（后端数好，服务页那句与最上面那几句是同一个数）；只列影响最大的前几个，比总数少时写明
+  const health = query.data?.facets.health;
+  const counts = health && health.ok < rows.length ? ([["ok", health.ok], ["bad", health.bad], ["unknown", health.unknown]] as const).filter(([, n]) => n > 0).map(([k, n]) => fill(h[k], { n })) : [];
+  const sum = health && rows.length > 0 && health.ok === rows.length ? fill(h.fine, { n: rows.length }) : counts.join(t.ui.join.comma);
   const aside = [sum, rows.length > HOME_ROWS ? fill(h.shown, { shown: HOME_ROWS }) : "", h.all].filter(Boolean).join(" · ");
   return (
     <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.services()}>{aside}</UiLink>} className="c8">
@@ -84,8 +85,8 @@ export function AffectedServices({ clusterId }: { clusterId: string }) {
   const { t } = useI18n();
   const h = t.ui.home.now;
   const query = useQuery(serviceRowsQuery(clusterId, {}));
-  const bad = query.data?.items.filter((x) => x.status.tone !== "ok") ?? [];
-  const fine = (query.data?.items.length ?? 0) - bad.length;
+  const bad = query.data?.items.filter((x) => x.status.tone === "warn" || x.status.tone === "crit") ?? []; // 还说不准的不算受影响，也不算正常
+  const fine = query.data?.items.filter((x) => x.status.tone === "ok").length ?? 0;
   return (
     <Card title={<Titled title={h.affected} window={query.data ? windowText(query.data.window, t.ui.home.win) : ""} />} aside={<UiLink href={paths.services()}>{query.data ? fill(h.restFine, { n: fine }) : t.ui.home.services.all}</UiLink>} className="c8">
       <QueryBlock signal="traces" query={query} requireCluster isEmpty={() => bad.length === 0} empty={fill(h.noneAffected, { n: fine })}>

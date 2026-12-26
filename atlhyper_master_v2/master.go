@@ -122,6 +122,7 @@ type Master struct {
 	capacity      *capacity.Service
 	errorGroups   *errorgroups.Service
 	hourStats     *hourstats.Service
+	releaseWatch  *releasecompare.Watcher
 	telemetry     *telemetry.Provider
 
 	// 链路服务名与 Deployment 的对应（Master 记下并存库），快照进 DataHub 之前补进去
@@ -474,8 +475,7 @@ func NewMaster() (*Master, error) {
 	// 组合统一 Service
 	svc := service.NewService(q, cmdOps, adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)
 
-	// 发布那一刻记下工作负载背后各服务平时的范围（发布前后的对比之后一直拿它判变没变坏）；快照回调在 Run 之后才开始
-	changeRecorder.WithReleaseBaselines(releasecompare.NewReleaseBaselines(svc, svc))
+	releaseWatch := watchReleases(changeRecorder, svc, db, store, agentQueries)
 
 	// 9. 初始化 AgentSDK
 	agentServer := agentsdk.NewServer(agentsdk.Config{
@@ -748,6 +748,7 @@ func NewMaster() (*Master, error) {
 		capacity:      capacitySvc,
 		errorGroups:   errorGroups,
 		hourStats:     hourStats,
+		releaseWatch:  releaseWatch,
 		telemetry:     tel,
 
 		serviceWorkloads: serviceWorkloads,

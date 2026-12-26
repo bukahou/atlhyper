@@ -50,9 +50,9 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/datahub/memory/store.go":                335,
 	"atlhyper_master_v2/gateway/handler/observe/observe_apm.go": 374,
 	"atlhyper_master_v2/gateway/handler/settings/github.go":     315,
-	"atlhyper_master_v2/gateway/routes.go":                      512, // registerRoutes 一个函数 425 行，按路由逐条声明
+	"atlhyper_master_v2/gateway/routes.go":                      508, // registerRoutes 一个函数 425 行，按路由逐条声明
 	"atlhyper_master_v2/genai/uses.go":                          405,
-	"atlhyper_master_v2/insight/codes.go":                       517,
+	"atlhyper_master_v2/insight/codes.go":                       511,
 	"atlhyper_master_v2/insight/rules_resource.go":              342,
 	"atlhyper_master_v2/master.go":                              800, // NewMaster 一个函数 642 行，按次序装配各模块
 	"atlhyper_master_v2/mcpserver/server.go":                    331,
@@ -60,7 +60,7 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/model/convert/detail_config.go":         322,
 	"atlhyper_master_v2/model/error_code.go":                    309,
 	"atlhyper_master_v2/model/error_groups.go":                  445,
-	"atlhyper_master_v2/model/service_view.go":                  385,
+	"atlhyper_master_v2/model/service_view.go":                  348,
 	"atlhyper_master_v2/model/slo.go":                           306,
 	"atlhyper_master_v2/mq/memory/bus.go":                       458,
 	"atlhyper_master_v2/notifier/pipeline/pipeline.go":          424,
@@ -80,7 +80,7 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/service/query/metrics_hardware.go":      430,
 	"atlhyper_master_v2/service/query/overview.go":              452,
 	"atlhyper_master_v2/service/query/resource_detail.go":       430,
-	"atlhyper_master_v2/service/query/services.go":              357,
+	"atlhyper_master_v2/service/query/services.go":              329,
 	"atlhyper_master_v2/service/query/sloview/domains.go":       336,
 	"model_v3/apm/semconv.go":                                   304,
 	"model_v3/cluster/snapshot.go":                              331,

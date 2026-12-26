@@ -27,7 +27,8 @@ func (f *fakeChangeEvents) List(_ context.Context, q database.ChangeEventQuery) 
 func (f *fakeChangeEvents) Count(context.Context, database.ChangeEventQuery) (int64, error) {
 	return f.total, nil
 }
-func (f *fakeChangeEvents) DeleteBefore(context.Context, time.Time) (int64, error) { return 0, nil }
+func (f *fakeChangeEvents) SetReleaseCheck(context.Context, []string, string) error { return nil }
+func (f *fakeChangeEvents) DeleteBefore(context.Context, time.Time) (int64, error)  { return 0, nil }
 func (f *fakeChangeEvents) AbsorbedCommandIDs(_ context.Context, _ string, ids []string) (map[string]bool, error) {
 	out := map[string]bool{}
 	for _, e := range f.rows {

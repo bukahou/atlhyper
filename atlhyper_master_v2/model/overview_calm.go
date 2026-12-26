@@ -13,7 +13,7 @@ type BriefCalm struct {
 type BriefWatch struct {
 	Items []BriefWatchItem `json:"items"` // 最要紧的在前，同一个对象合成一条
 	More  int              `json:"more"`  // 没列出来的还有几件
-	// Missing 没取到的来源（BriefPartRisk / BriefPartSLO）；都取到为空数组
+	// Missing 没取到的来源（BriefPartServices / BriefPartRisk / BriefPartSLO）；都取到为空数组
 	Missing []string `json:"missing"`
 	// Outdated 数据不是现在的（失联、监控断了、读不到）：列出来的是断之前的，没有列也不等于没有
 	Outdated bool `json:"outdated"`

@@ -1,11 +1,11 @@
 /** 变更列表的版面：一屏放得下多少、每条先写什么。量的是画出来的位置，不是有没有那个字 */
 import { paths } from "@/ui/paths";
-import { releaseRow, single, checkoutRelease } from "../data/changes";
+import { after, releaseRow, single, checkoutRelease } from "../data/changes";
 import { lastDay } from "../data/time";
 import { expect, test } from "../support/test";
 
 test.describe("变更列表", () => {
-  const rows = Array.from({ length: 30 }, (_, i) => releaseRow(6 + i * 20, ["web", "controller", "worker"], `aaaaa${10 + i}`, `bbbbb${10 + i}`));
+  const rows = Array.from({ length: 30 }, (_, i) => releaseRow(6 + i * 20, ["web", "controller", "worker"], `aaaaa${10 + i}`, `bbbbb${10 + i}`, after(3, i === 1 ? "still_worse" : "fine", i === 1 ? { kind: "slower", count: 2, names: ["web", "worker"] } : {})));
   const page = { window: lastDay, filters: { kinds: ["rollout" as const], origins: ["argocd" as const] }, rows, total: 90, nextOffset: null };
 
   test("一屏至少看得到 15 条，每条一行，先写对象和换到哪一版", async ({ page: p, app, backend }) => {

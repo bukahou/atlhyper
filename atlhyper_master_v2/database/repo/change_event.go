@@ -61,6 +61,15 @@ func (r *changeEventRepo) Count(ctx context.Context, q database.ChangeEventQuery
 	return n, err
 }
 
+func (r *changeEventRepo) SetReleaseCheck(ctx context.Context, ids []string, check string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	query, args := r.dialect.SetReleaseCheck(ids, check)
+	_, err := r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
 func (r *changeEventRepo) LatestByKind(ctx context.Context, clusterID, kind string) (map[string]time.Time, error) {
 	query, args := r.dialect.LatestByKind(clusterID, kind)
 	rows, err := r.db.QueryContext(ctx, query, args...)

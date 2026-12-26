@@ -6,17 +6,26 @@ import { ago, DAY, HOUR, lastHour, MINUTE, NOW, rise, timeline, wave } from "./t
 type Row = Schemas["ServiceRow"];
 
 const service = (name: string, rps: number, p95Ms: number, errorPct: number, code: string, tone: Schemas["ViewStatus"]["tone"], over: Partial<Row> = {}): Row => ({
-  environment: "prod", distinguishBy: "", incidentId: "", alsoServices: [], name, namespace: "shop", traced: true, rps, errorPct, p50Ms: p95Ms * 0.4, p95Ms, p99Ms: p95Ms * 1.6,
+  environment: "prod", distinguishBy: "", incidentId: "", release: null, alsoServices: [], name, namespace: "shop", traced: true, rps, errorPct, p50Ms: p95Ms * 0.4, p95Ms, p99Ms: p95Ms * 1.6,
   k8s: { namespace: "shop", kind: "Deployment", workload: name, basis: "pod" }, pods: { ready: 3, total: 3 }, series: { rps: wave(30, rps, rps * 0.1), p95Ms: code === "slow" ? rise(30, 230, p95Ms, 10) : wave(30, p95Ms, p95Ms * 0.1) }, status: { tone, code }, ...over,
 });
+
+/** cart 发布之后变慢了，还没到报警的程度 */
+export const cartRelease: Schemas["ReleaseOutcome"] = { namespace: "shop", name: "cart", environment: "prod", at: ago(70 * MINUTE), state: "still_worse", minutes: 0, worse: [{ kind: "slower", metric: "p95Ms", before: 52, after: 193, usual: null, minutes: 30 }] };
 
 export const services: Row[] = [
   service("checkout", 42.5, 1240, 2.31, "slow", "crit", { incidentId: "inc-1001" }),
   service("web", 128.4, 690, 1.12, "affected", "warn"),
+  service("cart", 31.2, 193, 0.02, "release_worse", "warn", { release: cartRelease }),
   service("catalog", 82.5, 96, 0.08, "ok", "ok"),
-  service("cart", 31.2, 48, 0.02, "ok", "ok"),
   service("recommendation-engine-worker", 6.4, 310, 0, "ok", "ok"),
 ];
+
+/** 几个正常、不正常、还说不准（后端数好的那一份） */
+export const healthOf = (rows: Row[]): Schemas["ServiceListView"]["facets"]["health"] => {
+  const count = (...tones: string[]) => rows.filter((r) => tones.includes(r.status.tone)).length;
+  return { ok: count("ok"), bad: count("warn", "crit"), unknown: count("unknown") };
+};
 
 const untraced = service("legacy-mailer", 0, 0, 0, "unknown", "unknown", { traced: false, environment: "", series: { rps: [], p95Ms: [] }, pods: { ready: 1, total: 1 }, alsoServices: ["legacy-mailer-metrics"] });
 
@@ -31,7 +40,7 @@ export const event = (reason: string, kind: string, namespace: string, name: str
 const steps = Array.from({ length: 30 }, (_, i) => ago((29 - i) * 2 * MINUTE));
 
 export const checkoutDetail: Schemas["ServiceDetailView"] = {
-  environments: [{ name: "prod", current: true }, { name: "staging", current: false }], environmentRequired: false, viaK8sService: null, seenInTraces: true, window: lastHour, calleesUnresolved: { peers: 0, calls: 0, errorPct: 0 }, callsTruncated: false, entryHosts: ["shop.example.com"],
+  environments: [{ name: "prod", current: true }, { name: "staging", current: false }], environmentRequired: false, viaK8sService: null, seenInTraces: true, release: null, window: lastHour, calleesUnresolved: { peers: 0, calls: 0, errorPct: 0 }, callsTruncated: false, entryHosts: ["shop.example.com"],
   ranges: [range("apm_rps", "rps", 41, 30, 55), range("apm_error_rate", "pct", 0.3, 0, 0.9), range("apm_p99_latency", "ms", 410, 240, 305)],
   usage: { cpu: { pod: "checkout-7d9f8b6c5-x2k4j", pct: 38.2 }, memory: { pod: "checkout-7d9f8b6c5-x2k4j", pct: 71.4 }, tightPct: 85 },
   abnormal: [{ metric: "apm_p99_latency", unit: "ms", current: 1984, baseline: 410 }, { metric: "apm_error_rate", unit: "pct", current: 2.31, baseline: 0.3 }],
@@ -82,11 +91,11 @@ const profileSummary: Schemas["ProfileSummary"] = { id: "prof-1", kind: "gorouti
 
 export const checkoutReleases: Schemas["ServiceReleases"] = {
   workload: "shop/deployment/checkout", sideMinutes: 30, verdictMinRequests: 100, verdictMinMinutes: 5,
-  releases: [{ at: checkoutRelease.at, change: checkoutRelease, compare: { status: "ok", before: { from: ago(82 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 74210, errorPct: 0.3, p95Ms: 230, p99Ms: 410 }, after: { from: ago(52 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 71004, errorPct: 2.2, p95Ms: 1180, p99Ms: 1950 }, verdict: { status: "worse", metrics: [{ metric: "p99Ms", after: 1950, high: 520, worse: true }, { metric: "errorPct", after: 2.2, high: 0.9, worse: true }] } } }],
+  releases: [{ at: checkoutRelease.at, change: checkoutRelease, compare: { status: "ok", lately: { from: ago(57 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 6800, errorPct: 0.2, p95Ms: 228, p99Ms: 276 }, before: { from: ago(82 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 74210, errorPct: 0.3, p95Ms: 230, p99Ms: 410 }, after: { from: ago(52 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 71004, errorPct: 2.2, p95Ms: 1180, p99Ms: 1950 }, verdict: { status: "worse", metrics: [{ metric: "p99Ms", after: 1950, high: 520, worse: true, already: false }, { metric: "errorPct", after: 2.2, high: 0.9, worse: true, already: false }] } } }],
 };
 
 export const servicesData = {
-  "GET /api/v2/observe/services": { window: lastHour, seriesStepSeconds: 120, items: services, untraced: [untraced], facets: { namespaces: [{ name: "shop", count: 6 }], environments: [{ name: "prod", count: 5 }] } },
+  "GET /api/v2/observe/services": { window: lastHour, seriesStepSeconds: 120, items: services, untraced: [untraced], facets: { health: healthOf(services), namespaces: [{ name: "shop", count: 6 }], environments: [{ name: "prod", count: 5 }] } },
   "GET /api/v2/observe/services/map": {
     window: lastHour, entryWindowSeconds: 5 * MINUTE, idleAfterSeconds: DAY, hosts: [{ node: "node-1", serviceIds: ["web", "catalog"], troubled: 1 }, { node: "node-2", serviceIds: ["checkout"], troubled: 1 }],
     nodes: [node("shop.example.com", "entry", "entry", 0, "crit", "errors_over_target"), node("web", "service", "edge", 0, "warn", "affected"), node("checkout", "service", "app", 0, "crit", "slow", { incidentId: "inc-1001" }), node("catalog", "service", "app", 0, "ok", "ok"), node("recommendation-engine-worker", "service", "app", 1, "ok", "ok"), node("orders-db", "database", "data", 0, "ok", "ok")],

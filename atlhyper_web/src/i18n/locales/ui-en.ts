@@ -13,6 +13,7 @@ import { whatEn } from "./ui-what-en";
 import { glanceEn } from "./ui-glance-en";
 import { incidentListEn } from "./ui-incident-list-en";
 import { homeEn } from "./ui-home-en";
+import { releaseAfterEn } from "./ui-release-after-en";
 import { incidentPageEn } from "./ui-incident-page-en";
 import { incidentsEn } from "./ui-incidents-en";
 import { insightEn } from "./ui-insight-en";
@@ -63,6 +64,7 @@ export const uiEn: UiTranslations = {
   glance: glanceEn,
   incidentList: incidentListEn,
   home: homeEn,
+  releaseAfter: releaseAfterEn,
   states: statesEn,
   shell: shellEn,
   pops: popsEn,

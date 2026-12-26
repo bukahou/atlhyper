@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 )
@@ -98,7 +99,7 @@ func (r *ChangeRecorder) noteWatchStart(ctx context.Context, clusterID string) {
 	r.mu.Unlock()
 }
 
-// WithReleaseBaselines 发布那一刻记下工作负载背后各服务平时的范围（发布前后的对比之后一直拿它判）
+// WithReleaseBaselines 发布那一刻记下工作负载背后各服务平时的范围（发布前后的对比之后一直拿它判），并标上「之后有没有变差还没算」
 func (r *ChangeRecorder) WithReleaseBaselines(b ReleaseBaselines) *ChangeRecorder {
 	r.baselines = b
 	return r
@@ -112,6 +113,14 @@ func (r *ChangeRecorder) recordUsualAtRelease(ctx context.Context, clusterID, ki
 	if usual := r.baselines.UsualAtRelease(ctx, clusterID, entityKey); usual != nil {
 		detail[DetailUsualAtRelease] = usual
 	}
+}
+
+// releaseCheckOf 刚记下的发布等着看有没有变差（releasecompare.Watcher 接着算）；别的种类、没接上时为空串
+func (r *ChangeRecorder) releaseCheckOf(kind string) string {
+	if kind != KindRollout || r.baselines == nil {
+		return ""
+	}
+	return model.ReleaseCheckPending
 }
 
 // OnSnapshot 比对并记录；读不到快照或写库失败只留日志，不影响快照的其他处理
@@ -184,6 +193,7 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 		events = append(events, database.ChangeEvent{
 			ID: r.newID(), ClusterID: clusterID, At: at.UTC(), Kind: c.kind, EntityKey: c.entityKey,
 			Detail: encodeDetail(c.detail), Actor: c.actor, Source: SourceK8s, Origin: c.origin, CommandID: c.commandID,
+			ReleaseCheck: r.releaseCheckOf(c.kind),
 		})
 	}
 	if err := r.repo.InsertBatch(ctx, events); err != nil {
@@ -197,7 +207,7 @@ func (r *ChangeRecorder) originOfMissed(ctx context.Context, clusterID string, e
 	_ = json.Unmarshal([]byte(e.Detail), &detail)
 	c := r.origin(ctx, clusterID, originInput{change: change{kind: e.Kind, entityKey: e.EntityKey, detail: detail}, since: e.At, until: e.At, trace: trace})
 	r.recordUsualAtRelease(ctx, clusterID, e.Kind, e.EntityKey, c.detail)
-	e.Detail, e.Origin, e.Actor, e.CommandID = encodeDetail(c.detail), c.origin, c.actor, c.commandID
+	e.Detail, e.Origin, e.Actor, e.CommandID, e.ReleaseCheck = encodeDetail(c.detail), c.origin, c.actor, c.commandID, r.releaseCheckOf(e.Kind)
 }
 
 func entityType(key string) string {

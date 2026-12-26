@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/releasecompare"
 	"AtlHyper/model_v3/command"
 )
 
@@ -35,6 +36,7 @@ type ChangeQuery struct {
 	plans    planStepReader   // 可选：方案执行 / 已改回两种变更
 	audit    auditReader      // 可选：AtlHyper 自己的设置改了（审计记录）
 	watch    watchStartReader // 可选：从什么时候开始看这个集群（再往前没在看，不能说成没有变更）
+	clock    func() time.Time // 「刚发布几分钟」按它算
 }
 
 // auditReader 审计记录（database.AuditRepository 满足）
@@ -45,7 +47,7 @@ type auditReader interface {
 
 // NewChangeQuery 创建 ChangeQuery
 func NewChangeQuery(events database.ChangeEventRepository, commands database.CommandHistoryRepository, users userNameReader) *ChangeQuery {
-	return &ChangeQuery{events: events, commands: commands, users: users}
+	return &ChangeQuery{events: events, commands: commands, users: users, clock: time.Now}
 }
 
 // ListChanges 几个来源（快照比对的记录、方案的步骤、AtlHyper 下发的写指令、设置的修改）各取最多 offset+limit 条，
@@ -76,7 +78,7 @@ func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery)
 		}
 		out.Total += n
 		for _, e := range rows {
-			item := eventItem(e, in.WithActor)
+			item := eventItem(e, in.WithActor, q.clock())
 			if e.CommandID != "" && in.WithActor {
 				item.Actor = q.commandIssuer(ctx, e.CommandID, names)
 			}
@@ -288,7 +290,7 @@ func wantsCommands(kinds []string) bool {
 	return false
 }
 
-func eventItem(e database.ChangeEvent, withActor bool) model.ChangeItem {
+func eventItem(e database.ChangeEvent, withActor bool, now time.Time) model.ChangeItem {
 	item := model.ChangeItem{
 		ID: e.ID, At: database.Stamp(e.At), Kind: e.Kind, Entity: changeEntity(e.EntityKey),
 		Detail: json.RawMessage(e.Detail), Source: e.Source, Origin: e.Origin,
@@ -298,11 +300,22 @@ func eventItem(e database.ChangeEvent, withActor bool) model.ChangeItem {
 	}
 	if item.Kind == changes.KindRollout {
 		item.Version = changes.VersionOf(item.Detail)
+		item.Check = releaseCheckOf(e)
+		item.After = releasecompare.AfterOf([]model.ChangeItem{item}, now)
 	}
 	if withActor {
 		item.Actor = e.Actor
 	}
 	return item
+}
+
+// releaseCheckOf 存着的「发布之后有没有变差」；没有这一项的（以前的发布）为 nil
+func releaseCheckOf(e database.ChangeEvent) *model.ReleaseCheck {
+	out := &model.ReleaseCheck{}
+	if e.ReleaseCheck == "" || json.Unmarshal([]byte(e.ReleaseCheck), out) != nil {
+		return nil
+	}
+	return out
 }
 
 // commandItem 一条写指令。detail 只给动作、结果与指令编号（参数里可能有镜像等，展开审计可看全）

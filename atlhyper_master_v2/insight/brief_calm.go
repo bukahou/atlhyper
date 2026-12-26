@@ -18,6 +18,8 @@ type calmSource interface {
 	// GetSLODomains 各入口的目标与现在（与 SLO 页同一份）：有没达标的时才取，说得出是哪几个
 	GetSLODomains(ctx context.Context, clusterID, timeRange string) (*model.SLODomainsResponseV2, error)
 	ListChangeRows(ctx context.Context, in model.ChangeListQuery) (*model.ChangeRowsResponse, error)
+	// ListServiceRows 服务清单：几个正常、几个还说不准，发布之后变差了的是哪几个
+	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error)
 }
 
 // calmInput 已经读到的几样；为 nil 的没读到
@@ -26,6 +28,8 @@ type calmInput struct {
 	risk *aiops.ClusterRisk
 	sig  *model.OverviewSignals
 	slo  *model.SLOSummary
+	// services 服务清单（与服务页同一份）
+	services *model.ServiceListView
 }
 
 // calmReleases 曲线上最多标几次发布
@@ -47,6 +51,10 @@ func (b *Briefer) calm(ctx context.Context, clusterID string, out *model.Overvie
 	if err != nil {
 		failed(model.BriefPartReleases, err)
 		releases = nil
+	}
+	if in.services, err = b.src.ListServiceRows(ctx, clusterID, nil, nil); err != nil {
+		failed(model.BriefPartServices, err)
+		in.services = nil
 	}
 	calmState(out, in, fresh, now)
 	out.Suggestions = phrases(CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget)
@@ -83,28 +91,38 @@ func calmState(out *model.OverviewBrief, in calmInput, fresh *model.FreshnessRes
 	case telemetry.Status == model.FreshnessAbsent && !learning:
 		say(model.BriefPillBlind, model.ToneWarn, model.NewPhrase(CodeBriefBlindNever, nil), model.NewPhrase(CodeBriefBlindThen, nil))
 	case learning:
-		say(model.BriefPillLearning, model.ToneOK, model.NewPhrase(CodeBriefCalmLearning, map[string]any{"at": *in.ov.WatchedSince}), scopePhrase(in, telemetry, true))
+		say(model.BriefPillLearning, model.ToneOK, model.NewPhrase(CodeBriefCalmLearning, map[string]any{"at": *in.ov.WatchedSince}), scopePhrases(in, telemetry, true)...)
 	default:
-		say(model.BriefPillAllClear, model.ToneOK, model.NewPhrase(CodeBriefCalm, nil), scopePhrase(in, telemetry, false))
+		say(model.BriefPillAllClear, model.ToneOK, model.NewPhrase(CodeBriefCalm, nil), scopePhrases(in, telemetry, false)...)
 	}
 }
 
-// scopePhrase 看着几个服务、网址、节点，和平时一不一样；还在学、读不到风险时不说一不一样
-func scopePhrase(in calmInput, telemetry model.SignalFreshnessItem, learning bool) model.Phrase {
+// scopePhrases 看着几个服务、网址、节点，和平时一不一样；发布之后变差的点名，还说不准的写几个。还在学、读不到风险时不说一不一样
+func scopePhrases(in calmInput, telemetry model.SignalFreshnessItem, learning bool) []model.Phrase {
 	if telemetry.Status == model.FreshnessNotInstalled {
-		return model.NewPhrase(CodeBriefScopeK8s, map[string]any{"nodes": in.sig.Nodes})
+		return []model.Phrase{model.NewPhrase(CodeBriefScopeK8s, map[string]any{"nodes": in.sig.Nodes})}
 	}
 	hosts := 0
 	if in.slo != nil {
 		hosts = in.slo.Total
 	}
 	params := map[string]any{"services": in.sig.Services, "hosts": hosts, "nodes": in.sig.Nodes}
+	but := releaseBrief(in.services)
+	if in.services != nil {
+		params["services"] = len(in.services.Items)
+		if n := in.services.Facets.Health.Unknown; n > 0 && !learning {
+			but = append(but, model.NewPhrase(CodeBriefUnsure, map[string]any{"count": n}))
+		}
+	}
+	code := CodeBriefScope
 	switch {
-	case learning || in.risk == nil || in.slo == nil:
-		return model.NewPhrase(CodeBriefScopeWatched, params)
+	case learning || in.risk == nil || in.slo == nil || in.services == nil:
+		code = CodeBriefScopeWatched
 	case in.risk.AnomalyCount > 0:
 		params["count"] = in.risk.AnomalyCount
-		return model.NewPhrase(CodeBriefScopeExcept, params)
+		code = CodeBriefScopeExcept
+	case len(but) > 0:
+		code = CodeBriefScopeBut
 	}
-	return model.NewPhrase(CodeBriefScope, params)
+	return append([]model.Phrase{model.NewPhrase(code, params)}, but...)
 }

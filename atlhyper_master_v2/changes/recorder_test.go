@@ -36,7 +36,8 @@ func (f *fakeRepo) Count(context.Context, database.ChangeEventQuery) (int64, err
 func (f *fakeRepo) LatestByKind(context.Context, string, string) (map[string]time.Time, error) {
 	return nil, nil
 }
-func (f *fakeRepo) DeleteBefore(context.Context, time.Time) (int64, error) { return 0, nil }
+func (f *fakeRepo) SetReleaseCheck(context.Context, []string, string) error { return nil }
+func (f *fakeRepo) DeleteBefore(context.Context, time.Time) (int64, error)  { return 0, nil }
 func (f *fakeRepo) AbsorbedCommandIDs(context.Context, string, []string) (map[string]bool, error) {
 	return map[string]bool{}, nil
 }
