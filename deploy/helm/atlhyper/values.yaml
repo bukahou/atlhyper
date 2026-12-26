@@ -24,7 +24,7 @@ secrets:
   existingSecret: ""
 
 persistence:
-  # StorageClass of every volume. Empty: the cluster's default.
+  # StorageClass of every volume. Empty: the cluster's default. Set once: a volume cannot change it later.
   storageClass: ""
 
 # false: install only the Master, the web UI and the Station without its Collector and ClickHouse. Resources, events, changes and operations work;
@@ -44,6 +44,7 @@ master:
   extraVolumes: []
   extraVolumeMounts: []
   persistence:
+    # Can be increased later when the StorageClass allows it; Kubernetes refuses to shrink a volume.
     size: 1Gi
     # Use this PersistentVolumeClaim instead of creating one.
     existingClaim: ""
@@ -65,6 +66,7 @@ web:
   affinity: {}
 
 # The Station: receives, stores and queries the telemetry of the cluster, reads its resources, carries out operations.
+# The web UI and the AGENT_* variables still call it Agent.
 station:
   imageTag: ""
   rbac:
@@ -84,7 +86,7 @@ station:
   nodeSelector: {}
   tolerations: []
   affinity: {}
-  # How long traces, logs and metrics are kept. Set once: applied when the tables are created.
+  # How long traces, logs and metrics are kept. Set once: applied when the tables are created, later changes have no effect.
   retention: 168h
 
   collector:
@@ -133,7 +135,7 @@ agent:
     enabled: true
     image: quay.io/prometheus/node-exporter:v1.8.2
     # host:port as seen from the node itself: 127.0.0.1:9100, or $(NODE_IP):9100 when it listens only on the node's address
-    # (IPv6: [$(NODE_IP)]:9100). Plain HTTP, without sign-in.
+    # (IPv6: [$(NODE_IP)]:9100). Plain HTTP, without sign-in. One that runs in the Pod network without a port on the node cannot be used.
     existingAddress: ""
     resources:
       requests: { cpu: 50m, memory: 32Mi }
