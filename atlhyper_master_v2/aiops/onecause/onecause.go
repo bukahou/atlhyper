@@ -20,7 +20,7 @@ import (
 const (
 	// SameMinute 真的坏起的时刻相差不超过这么久，算同一刻：就绪检查要连着几次不过、外部探测一分钟才一次，同一个原因弄坏的也会差上一分多钟
 	SameMinute = time.Duration(model.TogetherWindowSeconds) * time.Second
-	// MinPlaces 至少这么多处。两处同时坏是常事：随机放的一百个集群、约九百个小时里，互不相干的两处在两分钟里一起坏过十二次，三处的一次都没有
+	// MinPlaces 至少这么多处。两处同时坏是常事：随机放的一百个集群、八百六十多个小时里，互不相干的两处在两分钟里一起坏过十二次，三处的一次都没有
 	MinPlaces = model.TogetherMinPlaces
 	// MinEntries 组件坏了，至少这么多个入口同时打不开才算是它断了路；只有一个的照旧各归各的
 	MinEntries = model.EntryGroupMinEntries
@@ -157,7 +157,9 @@ func entryGroup(p *place, places []*place, around Around) (*Group, []*place) {
 		return nil, nil
 	}
 	id, _ := p.group(model.CoGroupKindEntry, model.CoGroupKindTogether)
-	id = cmp.Or(id, component.ID)
+	if !p.running(id) {
+		id = component.ID
+	}
 	return &Group{ID: id, Kind: model.CoGroupKindEntry, Component: component.Object, Members: topsOf(with, id)}, with
 }
 
@@ -188,14 +190,16 @@ func dependencyGroup(p *place, places []*place) (*Group, []*place) {
 	if len(with) < 2 && kind != model.CoGroupKindDependency {
 		return nil, nil
 	}
-	id = cmp.Or(id, p.tops[0].ID)
+	if !p.running(id) {
+		id = p.tops[0].ID
+	}
 	return &Group{ID: id, Kind: model.CoGroupKindDependency, Blamed: blamed, Members: topsOf(with, id)}, with
 }
 
 // representative 合成的一件由谁代表：已经合过的照旧；不然取不是入口的里最早坏起的（入口打不开是结果，不是原因）
 func representative(whole []*place) string {
 	for _, p := range whole {
-		if id, _ := p.group(model.CoGroupKindTogether, model.CoGroupKindEntry); id != "" {
+		if id, _ := p.group(model.CoGroupKindTogether, model.CoGroupKindEntry, model.CoGroupKindDependency); id != "" && p.running(id) {
 			return id
 		}
 	}

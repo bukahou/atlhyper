@@ -280,6 +280,56 @@ var sameMinuteCases = []oneCauseCase{
 		},
 	},
 	{
+		name: "三小时后又断了一次：两次各是一件", world: edgeWorld(8),
+		rows: 2, told: 6, studied: 1, kind: "together", inside: 12,
+		play: func(p *detectionPlay) {
+			p.outsideGone(8 * time.Minute)
+			p.live(20 * time.Minute)
+			p.steady(160 * time.Minute)
+			again := time.Now()
+			for i, name := range append([]string{"tunnel"}, outsiders...) {
+				p.drops(name, again.Add(time.Duration(10*i)*time.Second), 8*time.Minute)
+			}
+			p.w.cutOff = during(again, 8*time.Minute, 0, 1)
+			p.live(8 * time.Minute)
+			p.healed = time.Now()
+			p.live(30 * time.Minute)
+		},
+	},
+	{
+		name: "合过一件的里头，三小时后只有一个又坏了：只说它", world: edgeWorld(8),
+		play: func(p *detectionPlay) {
+			p.outsideGone(8 * time.Minute)
+			p.live(20 * time.Minute)
+			p.steady(160 * time.Minute)
+			p.drops("contacts", time.Now(), 25*time.Minute)
+			p.live(25 * time.Minute)
+			p.healed = time.Now()
+			p.live(30 * time.Minute)
+		},
+		check: func(t *testing.T, p *detectionPlay, s oneCauseSeen) {
+			for _, l := range s.told {
+				if text := fmt.Sprint(l.detail); l.at.Sub(p.broke) > 2*time.Hour && (!strings.Contains(text, "crm/contacts") || strings.Contains(text, "同一分钟一起坏")) {
+					t.Errorf("%s 说的不只是它：%s", spanText(l.at.Sub(p.broke)), text)
+				}
+			}
+			if last := s.told[len(s.told)-1]; last.at.Sub(p.broke) < 2*time.Hour {
+				t.Error("它又坏了二十五分钟，一条都没说")
+			}
+		},
+	},
+	{
+		name: "网关一个接口报错：网关、它的入口、全集群的错误日志是一件",
+		rows: 1, told: 2, studied: 1,
+		play: func(p *detectionPlay) {
+			a := p.w.app("front")
+			a.fails, a.logErrors = during(p.broke, 20*time.Minute, 0.002, 0.25), during(p.broke, 20*time.Minute, 0, 2)
+			p.live(20 * time.Minute)
+			p.healed = time.Now()
+			p.live(35 * time.Minute)
+		},
+	},
+	{
 		name: "合成一件之后，有一个没跟着好", world: edgeWorld(5),
 		rows: 1, told: 4, studied: 1, kind: "together", inside: 9,
 		play: func(p *detectionPlay) {

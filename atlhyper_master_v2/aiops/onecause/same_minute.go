@@ -4,8 +4,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // same_minute.go 本来互不相干的几处，是不是同一刻一起坏的
@@ -13,11 +11,7 @@ import (
 // sameMinuteWith 与 core 这几处（已经是一件）同一刻坏起的，凑够 MinPlaces 处时一起给出；凑不够为 nil。
 // core 已经是「同一分钟一起坏的」时，后来才看出来的照样收进来
 func sameMinuteWith(core, places []*place, around Around, now time.Time) []*place {
-	formed := false
-	for _, p := range core {
-		id, _ := p.group(model.CoGroupKindTogether)
-		formed = formed || id != ""
-	}
+	formed := slices.ContainsFunc(core, func(p *place) bool { return p.stillWhole() })
 	from := core[0].from
 	if p := core[0]; p.settled() || !formed && (!p.counts() || now.Sub(from) > formsWithin) {
 		return nil

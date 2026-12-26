@@ -110,6 +110,27 @@ func (p *place) group(kinds ...string) (id, kind string) {
 	return "", ""
 }
 
+// running 这一处现在开着的里，编号是 id 的那一起在不在：代表已经好了的那一组，不再往里收、也不再拿它当代表
+func (p *place) running(id string) bool {
+	return slices.ContainsFunc(p.all, func(inc *Incident) bool { return inc.ID == id })
+}
+
+// stillWhole 这一处就是合成过的「同一分钟一起坏的」一件，代表与够数的几个还都坏着：后来才看出来的可以接着收。
+// 只剩一两个没好、或隔了很久只有一个又坏的，不算
+func (p *place) stillWhole() bool {
+	id, _ := p.group(model.CoGroupKindTogether)
+	if id == "" || !p.running(id) {
+		return false
+	}
+	objects := map[string]bool{}
+	for _, inc := range p.tops {
+		if inc.Group == id && inc.StartedAt.Sub(p.from) <= 2*SameMinute {
+			objects[inc.Object] = true
+		}
+	}
+	return len(objects) >= MinPlaces
+}
+
 // settled 已经知道是怎么回事的：节点带的、同一次发布带的、计划内的
 func (p *place) settled() bool {
 	id, _ := p.group(model.CoGroupKindNode, model.CoGroupKindRelease)
