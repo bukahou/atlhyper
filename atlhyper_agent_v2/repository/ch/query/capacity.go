@@ -315,7 +315,7 @@ func (r *capacityRepository) VolumeSeries(ctx context.Context, namespace, pvc st
 	return out, rows.Err()
 }
 
-// CapacityUsage 见 repository.CapacityQueryRepository
+// CapacityUsage 见 repository.CapacityQueryRepository；带上最近一天各容器被限流的情况（另查一次）
 func (r *capacityRepository) CapacityUsage(ctx context.Context, since time.Duration) ([]metrics.ContainerUsage, error) {
 	rows, err := r.client.Query(ctx, containerUsageQuery(usageMaxHours(since)), sinceSeconds(since))
 	if err != nil {
@@ -336,7 +336,11 @@ func (r *capacityRepository) CapacityUsage(ctx context.Context, since time.Durat
 		u.Sampled = &metrics.UsageSampled{CPU: HourSpans(cpuHours), Memory: HourSpans(memHours)}
 		out = append(out, u)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	r.addUsageThrottling(ctx, out)
+	return out, nil
 }
 
 // nodeNameOfHost 主机标识 → 节点名：标识是节点 IP 时按节点列表换成名字，否则标识就是节点名

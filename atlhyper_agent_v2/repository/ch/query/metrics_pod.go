@@ -53,6 +53,24 @@ type podSeriesFilter struct {
 
 const podNameExpr = "ResourceAttributes['" + KubeletAttrPod + "']"
 
+// podCondition 只要这一个 Pod，或这几个控制器名下的 Pod
+func (f podSeriesFilter) podCondition() (string, []any, error) {
+	switch {
+	case f.pod != "":
+		return podNameExpr + " = ?", []any{f.pod}, nil
+	case len(f.owners) > 0:
+		parts := make([]string, 0, len(f.owners))
+		var args []any
+		for _, o := range f.owners {
+			prefix := o.Prefix()
+			parts = append(parts, "(startsWith("+podNameExpr+", ?) AND match(substring("+podNameExpr+", ?), ?))")
+			args = append(args, prefix, len(prefix)+1, podSuffixPattern(o))
+		}
+		return "(" + strings.Join(parts, " OR ") + ")", args, nil
+	}
+	return "", nil, errors.New("须给出 Pod 或控制器")
+}
+
 // podSeriesQuery SQL 与参数（SQL 里只有常量与占位符）
 func podSeriesQuery(f podSeriesFilter) (string, []any, error) {
 	name, ok := podMetricNames[f.metric]
@@ -63,23 +81,11 @@ func podSeriesQuery(f podSeriesFilter) (string, []any, error) {
 	if stepSec <= 0 {
 		return "", nil, errors.New("格宽须为正")
 	}
-	args := []any{name, f.namespace, f.start, f.end}
-	var podCond string
-	switch {
-	case f.pod != "":
-		podCond = podNameExpr + " = ?"
-		args = append(args, f.pod)
-	case len(f.owners) > 0:
-		parts := make([]string, 0, len(f.owners))
-		for _, o := range f.owners {
-			prefix := o.Prefix()
-			parts = append(parts, "(startsWith("+podNameExpr+", ?) AND match(substring("+podNameExpr+", ?), ?))")
-			args = append(args, prefix, len(prefix)+1, podSuffixPattern(o))
-		}
-		podCond = "(" + strings.Join(parts, " OR ") + ")"
-	default:
-		return "", nil, errors.New("须给出 Pod 或控制器")
+	podCond, podArgs, err := f.podCondition()
+	if err != nil {
+		return "", nil, err
 	}
+	args := append([]any{name, f.namespace, f.start, f.end}, podArgs...)
 	q := fmt.Sprintf(`
 		SELECT bucket, avg(v) AS avg_v, max(v) AS max_v, toUInt32(count()) AS pods, max(last_at) AS last_at
 		FROM (
@@ -143,7 +149,11 @@ func (r *podSeriesRepository) query(ctx context.Context, f podSeriesFilter) (*me
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	return buildPodSeries(f.metric, f.step, out), nil
+	series := buildPodSeries(f.metric, f.step, out)
+	if f.metric == metrics.PodMetricCPU {
+		r.addThrottling(ctx, f, series)
+	}
+	return series, nil
 }
 
 // PodSeries 见 repository.PodSeriesQueryRepository

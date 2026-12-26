@@ -48,4 +48,21 @@ type PodSeries struct {
 	Points      []PodSeriesPoint `json:"points"` // 按时间排；没有数据的格不给
 	// LastAt 时间范围里最后一个原始点的时间（UTC，RFC 3339）；一个点都没有时为空串
 	LastAt string `json:"lastAt"`
+	// Throttling 这段时间里各容器被限流的情况，只有 CPU 曲线带；查了、一个都没有是空数组。
+	// null = 没有查：不是 CPU 曲线、旧版 Station，或这一次没查到（ThrottlingFailed）
+	Throttling       []ContainerThrottling `json:"throttling"`
+	ThrottlingFailed bool                  `json:"throttlingFailed,omitempty"`
+}
+
+// ContainerThrottling 一个 Pod 里的一个容器在一段时间里被限流的情况。
+// K8s 按 100 毫秒一段给 CPU：一段里用完了上限那一份就停到下一段。没有设 CPU 上限的容器不在此列，它不会被限
+type ContainerThrottling struct {
+	Namespace string `json:"namespace"`
+	Pod       string `json:"pod"`
+	Container string `json:"container"`
+	// Periods 一共过了几段（容器闲着的不数），ThrottledPeriods 其中几段被限过；容器一直闲着时两个都是 0
+	Periods          float64 `json:"periods"`
+	ThrottledPeriods float64 `json:"throttledPeriods"`
+	// ThrottledSeconds 一共停了多久；几个线程一起停着时各算各的，可以比这段时间长
+	ThrottledSeconds float64 `json:"throttledSeconds"`
 }
