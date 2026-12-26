@@ -52,7 +52,7 @@ var blindCases = []claimCase{
 		name: "一台节点的 Agent 没了两个小时，应用都好着", calm: true,
 		play: func(p *detectionPlay) {
 			p.w.node("node-2").blind = true
-			p.live(2 * time.Hour)
+			p.steady(2 * time.Hour)
 			p.w.node("node-2").blind = false
 			p.live(20 * time.Minute)
 		},
@@ -151,7 +151,7 @@ var blindCases = []claimCase{
 	{
 		name: "一台节点的时钟快四分钟，上面一个单副本的服务，什么都没坏", calm: true, most: 1,
 		world: func(w *sceneWorld) { w.addCoupon(4); w.lateRandom(); w.node("node-3").skew = 4 * time.Minute },
-		play:  func(p *detectionPlay) { p.live(2 * time.Hour) },
+		play:  func(p *detectionPlay) { p.steady(2 * time.Hour) },
 	},
 	{
 		name:   "链路晚二十五秒才查得到，一个服务报错二十分钟",

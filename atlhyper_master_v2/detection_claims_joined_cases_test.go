@@ -59,7 +59,8 @@ var joinedCases = []claimCase{
 				p.drops("billing", time.Now().Add(time.Duration(round)*3*time.Minute), 6*time.Minute)
 				p.live(20 * time.Minute)
 				p.drops("contacts", time.Now(), 6*time.Minute)
-				p.live(55 * time.Minute)
+				p.live(5 * time.Minute)
+				p.steady(50 * time.Minute)
 			}
 			p.broke = time.Now()
 			p.drops("billing", p.broke, 25*time.Minute)
