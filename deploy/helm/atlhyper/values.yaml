@@ -140,7 +140,14 @@ agent:
     resources:
       requests: { cpu: 50m, memory: 32Mi }
       limits: { cpu: 200m, memory: 128Mi }
-  # Keeps up to 15 minutes in memory while the Station cannot be reached. Its own limits (memory_limiter, GOMEMLIMIT) follow the limit here.
+  # Collects what containers write to standard output and standard error, for the namespaces listed here, e.g. [shop, billing]. Empty: nothing.
+  # Leave out namespaces whose applications already send their logs with OpenTelemetry: every line would be stored twice.
+  # The namespace AtlHyper is installed in cannot be listed.
+  # When it is on, /var/log/pods of every node is mounted read-only, the Collector gets the group root to read it, and how far each file
+  # has been read is remembered on the node under /var/lib/atlhyper-agent.
+  containerLogs:
+    namespaces: []
+  # Keeps up to 15 minutes of node metrics in memory while the Station cannot be reached. Its own limits (memory_limiter, GOMEMLIMIT) follow the limit here.
   collector:
     resources:
       requests: { cpu: 20m, memory: 96Mi }

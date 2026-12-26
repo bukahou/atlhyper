@@ -70,6 +70,7 @@ func variants(t *testing.T) map[string]render {
 		"external-clickhouse": {cluster: newFakeCluster(t), set: []string{"station.clickhouse.enabled=false",
 			"station.clickhouse.externalEndpoint=clickhouse.example.com:9000", "station.clickhouse.externalUsername=shop", "station.clickhouse.externalPassword=placeholder1"}},
 		"no-node-exporter": {cluster: newFakeCluster(t), set: []string{"agent.nodeExporter.enabled=false"}},
+		"container-logs":   {cluster: newFakeCluster(t), set: []string{"agent.containerLogs.namespaces={shop,billing}"}},
 		"exposed": {cluster: newFakeCluster(t), values: `
 master:
   publicURL: https://atlhyper.example.com
@@ -334,6 +335,7 @@ func getsToken(pod corev1.PodSpec, c corev1.Container) bool {
 // 每个容器都不用 root、不要特权、根文件系统只读；只有写得出理由的例外
 func TestDefaults_ContainerSecurity(t *testing.T) {
 	writableRoot := map[string]string{"clickhouse": "镜像的启动脚本写 users.d"}
+	asRoot := map[string]string{"log-position-dir": "改节点上那个目录的权限，做完就退出"}
 	eachVariant(t, func(t *testing.T, ms manifests) {
 		for _, m := range ms {
 			template := podTemplate(m.object)
@@ -345,7 +347,7 @@ func TestDefaults_ContainerSecurity(t *testing.T) {
 				t.Errorf("%s 应当不用 root 跑、带 seccomp", m.name)
 			}
 			for _, c := range allContainers(template.Spec) {
-				if user, _ := runsAs(template.Spec, c); user <= 0 {
+				if user, _ := runsAs(template.Spec, c); user < 0 || (user == 0) != (asRoot[c.Name] != "") {
 					t.Errorf("%s/%s 应当写明用哪个用户，且不是 root：%d", m.name, c.Name, user)
 				}
 				if uses := m.name == releaseName+"-station" && usesK8sAPI[c.Name]; getsToken(template.Spec, c) != uses {

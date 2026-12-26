@@ -1,9 +1,14 @@
 {{- if include "atlhyper.hasAgent" . }}
 {{- $name := printf "%s-agent" (include "atlhyper.fullname" .) }}
 {{- $nodeExporter := .Values.agent.nodeExporter }}
+{{- $logNamespaces := .Values.agent.containerLogs.namespaces }}
+{{- $logPositions := "/var/lib/atlhyper-agent" }}
 # 每台节点一个，只采这台机器才有的数据，推给 Station：
 #
 #   node-exporter <──抓── collector ──OTLP/HTTP──> Station
+{{- if $logNamespaces }}
+#   容器的标准输出 <──读────┘
+{{- end }}
 #
 # 没有集群权限：不挂账号凭据，节点名与 Pod 名由 K8s 填进环境变量
 apiVersion: apps/v1
@@ -48,11 +53,17 @@ spec:
               value: 127.0.0.1:19100
             - name: AGENT_NODE_EXPORTER_CONTAINER
               value: node-exporter
-            {{- else }}
+            {{- else if $nodeExporter.existingAddress }}
             - name: NODE_IP # existingAddress 里可以写 $(NODE_IP)，由 K8s 换掉；要排在用它的前面
               valueFrom: { fieldRef: { fieldPath: status.hostIP } }
             - name: AGENT_NODE_EXPORTER_ADDRESS
               value: {{ $nodeExporter.existingAddress | quote }}
+            {{- end }}
+            {{- with $logNamespaces }}
+            - name: AGENT_LOG_NAMESPACES
+              value: {{ join "," . | quote }}
+            - name: AGENT_LOG_POSITION_DIR
+              value: {{ $logPositions }}
             {{- end }}
             - name: AGENT_COLLECTOR_HEALTH_ADDRESS
               value: 127.0.0.1:19133
@@ -69,6 +80,22 @@ spec:
           resources:
             requests: { cpu: 10m, memory: 32Mi }
             limits: { memory: 128Mi }
+        {{- if $logNamespaces }}
+        # 节点上的这个目录第一次由 kubelet 建出来，归 root、别人写不进（fsGroup 对 hostPath 不起作用）：放开给采集器的组
+        - name: log-position-dir
+          image: {{ include "atlhyper.image" (list . "station" .Values.station) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [chmod, "0770", {{ $logPositions }}]
+          securityContext:
+            runAsUser: 0
+            runAsNonRoot: false
+            {{- include "atlhyper.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - { name: log-positions, mountPath: {{ $logPositions }} }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+        {{- end }}
       # 下面的端口都在节点上，只听本机。登记 hostPort：同一台上被别的 Pod 占了时，Pod 停在 Pending 并说出原因，而不是反复重启。
       # 选在 30000 以下：NodePort 从 30000 起，内核给连接临时用的从 32768 起
       containers:
@@ -97,7 +124,12 @@ spec:
         - name: collector
           image: {{ .Values.station.collector.image }}
           args: [--config=/conf/collector.yaml]
-          securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
+          securityContext:
+            {{- if $logNamespaces }}
+            runAsUser: 10001
+            runAsGroup: 0 # 容器的日志文件是 0640 root:root，靠组来读
+            {{- end }}
+            {{- include "atlhyper.containerSecurity" . | nindent 12 }}
           ports:
             - { name: health, containerPort: 19133, hostPort: 19133, hostIP: 127.0.0.1 }
             - { name: self-metrics, containerPort: 19888, hostPort: 19888, hostIP: 127.0.0.1 }
@@ -111,6 +143,10 @@ spec:
               valueFrom: { resourceFieldRef: { resource: limits.cpu } }
           volumeMounts:
             - { name: collector-config, mountPath: /conf, readOnly: true }
+            {{- if $logNamespaces }}
+            - { name: pod-logs, mountPath: /var/log/pods, readOnly: true }
+            - { name: log-positions, mountPath: {{ $logPositions }} }
+            {{- end }}
           # 要写 host：不写时 kubelet 去连节点的地址，而它只听本机。Station 停着时它照样算好的，不会跟着反复重启
           livenessProbe:
             httpGet: { host: 127.0.0.1, path: /, port: 19133 }
@@ -127,5 +163,12 @@ spec:
         - { name: proc, hostPath: { path: /proc } }
         - { name: sys, hostPath: { path: /sys } }
         - { name: root, hostPath: { path: / } }
+        {{- end }}
+        {{- if $logNamespaces }}
+        - { name: pod-logs, hostPath: { path: /var/log/pods } }
+        # 各个日志文件读到哪了。放在节点上：换一个 Pod 之后接着读
+        # 路径带上命名空间与安装名：同一台上装了两套时，用同一个目录的那个起不来
+        - name: log-positions
+          hostPath: { path: {{ $logPositions }}/{{ .Release.Namespace }}_{{ .Release.Name }}, type: DirectoryOrCreate }
         {{- end }}
 {{- end }}
