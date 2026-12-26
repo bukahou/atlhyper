@@ -29,6 +29,16 @@ Send traces, logs and metrics of your applications with OpenTelemetry to:
 
 Node metrics are not collected: node_exporter is not installed and agent.nodeExporter.existingAddress is empty.
 {{- end }}
+{{- /* 以前 ClickHouse 自己一个 StatefulSet 时建的卷：不归 helm 管，还在，但没有东西用它了 */}}
+{{- $unused := printf "data-%s-clickhouse-0" $name }}
+{{- if and (include "atlhyper.ownClickhouse" .) (not .Values.station.clickhouse.persistence.existingClaim) }}
+{{- if lookup "v1" "PersistentVolumeClaim" .Release.Namespace $unused }}
+
+The volume {{ $unused }}, created by an earlier version, is still here but no longer used: traces, logs and metrics start empty.
+To keep its data, upgrade with station.clickhouse.persistence.existingClaim={{ $unused }}
+To delete it with its data: kubectl -n {{ .Release.Namespace }} delete pvc {{ $unused }}
+{{- end }}
+{{- end }}
 {{- if not .Values.station.collector.scrape.ciliumEnvoy }}
 
 Ingress metrics (the SLO page) are off. They are available for the Cilium Gateway API: station.collector.scrape.ciliumEnvoy=true
