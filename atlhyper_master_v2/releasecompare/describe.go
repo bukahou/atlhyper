@@ -38,6 +38,9 @@ func DescribeOutcome(o model.ReleaseOutcome) string {
 		return text
 	}
 	said := make([]string, 0, len(o.Worse))
+	if o.State == model.ReleaseAlreadyWorse || o.State == model.ReleaseAlreadyRecovered {
+		return describeAlready(o)
+	}
 	for _, m := range o.Worse {
 		what, name, unit := "变慢了", map[string]string{"p95Ms": "P95 ", "p99Ms": "P99 "}[m.Metric], " 毫秒"
 		if m.Kind == model.ReleaseWorseErrors {
@@ -56,6 +59,34 @@ func DescribeOutcome(o model.ReleaseOutcome) string {
 		said = append(said, what+"（"+strings.Join(facts, "；")+"）")
 	}
 	return "之后" + strings.Join(said, "、") + "，" + outcomeWorse[o.State]
+}
+
+// describeAlready 发布之前就在变差的：不是这次发布带来的，之后好没好
+func describeAlready(o model.ReleaseOutcome) string {
+	said := make([]string, 0, len(o.Worse))
+	for _, m := range o.Worse {
+		what, more, name, unit := "变慢", "更慢", "P99 ", " 毫秒"
+		if m.Kind == model.ReleaseWorseErrors {
+			what, more, name, unit = "出错", "更多", "错误率 ", "%"
+		}
+		num := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) + unit }
+		fact := fmt.Sprintf("发布之前就在%s（", what)
+		if m.Before != nil {
+			fact += fmt.Sprintf("发布前 %d 分钟%s%s，", m.Minutes, name, num(*m.Before))
+		}
+		fact += fmt.Sprintf("发布后%s", num(m.After))
+		if m.Usual != nil {
+			fact += "，平时最多 " + num(*m.Usual)
+		}
+		fact += "）"
+		if o.State == model.ReleaseAlreadyRecovered {
+			fact += "，之后好了"
+		} else {
+			fact += "，之后没有" + more
+		}
+		said = append(said, fact)
+	}
+	return strings.Join(said, "、") + "，不是这次发布带来的"
 }
 
 // DescribeAfter 一条发布之后怎么样：背后只有一个服务时一句，几个时各写名字；没有可说的（别的种类、以前没算过的发布、看不到请求）为空串

@@ -35,7 +35,7 @@ func TestWorseMetrics_WhichNumbers(t *testing.T) {
 func TestDescribeAfter(t *testing.T) {
 	for _, state := range saidFirst {
 		o := model.ReleaseOutcome{State: state, Minutes: 6}
-		if worseBefore(state) {
+		if worseBefore(state) || state == model.ReleaseAlreadyWorse || state == model.ReleaseAlreadyRecovered {
 			before := 52.0
 			o.Worse = []model.ReleaseWorseMetric{{Kind: model.ReleaseWorseSlower, Metric: "p95Ms", Before: &before, After: 193, Minutes: 30}}
 		}

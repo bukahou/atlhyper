@@ -35,16 +35,17 @@ test("总览与变更页：每条发布下面写几个服务、之后有没有�
   const list = changesData["GET /api/v2/changes"];
   const recovered = releaseRow(180, ["ledger", "audit"], "0000001", "0000002", after(1, "recovered", { kind: "slower", names: ["ledger"] }));
   const old = releaseRow(300, ["mail", "sms"], "0000003", "0000004"); // 以前的发布没有这一份
-  const rows = [...releaseRows, single(checkoutRelease), recovered, old];
+  const already = releaseRow(240, ["search", "index"], "0000005", "0000006", after(1, "already_worse", { kind: "slower", names: ["search"] })); // 发布前就慢着：不是黄的
+  const rows = [...releaseRows, single(checkoutRelease), recovered, already, old];
   backend.on("GET /api/v2/overview/brief", calmBrief);
   backend.on("GET /api/v2/changes", { ...list, rows });
   const said = (i: number) => releaseAfterText(rows[i].after, t.ui.releaseAfter, t.ui.join);
-  expect([0, 1, 2, 3, 4].map(said)).toEqual(["3 个服务 · 刚发布 6 分钟，还在看", "12 个服务 · cart、search 变慢了", "之后没有变差", "变慢过，已经好了", ""]);
+  expect([0, 1, 2, 3, 4, 5].map(said)).toEqual(["3 个服务 · 刚发布 6 分钟，还在看", "12 个服务 · cart、search 变慢了", "之后没有变差", "变慢过，已经好了", "发布前就在变慢，之后没有更慢", ""]);
   for (const path of [paths.home(), paths.changes()]) {
     await app.open(path);
     const lines = p.locator(".chg");
-    for (const i of [0, 1, 2, 3]) await expect(lines.nth(i).locator(".chg-after"), `${path} 第 ${i + 1} 条`).toHaveText(said(i));
-    await expect(lines.nth(4).locator(".chg-after")).toHaveCount(0);
+    for (const i of [0, 1, 2, 3, 4]) await expect(lines.nth(i).locator(".chg-after"), `${path} 第 ${i + 1} 条`).toHaveText(said(i));
+    await expect(lines.nth(5).locator(".chg-after")).toHaveCount(0);
     await expect(p.locator(".chg-after.warn")).toHaveCount(1);
     for (const width of [1440, 390]) {
       await p.setViewportSize({ width, height: 900 });
@@ -77,4 +78,11 @@ test("总览：最上面点名发布后变差的，下面列在值得看一眼�
   const h = t.ui.home.services;
   await expect(p.locator(".card", { has: p.getByRole("heading", { name: new RegExp(`^${h.title}`) }) })).toContainText([fill(h.ok, { n: 2 }), fill(h.bad, { n: 1 }), fill(h.unknown, { n: 1 })].join(t.ui.join.comma));
   expect(codes["services.unsure"]).toContain("还说不准");
+});
+
+test("发布卡片：查过发布前最后几分钟的多一行，看得出是不是发布前就那样", async ({ page: p, app, t }) => {
+  const r = t.ui.services.detail.releases;
+  await app.open(paths.service("shop", "checkout"));
+  const row = p.locator(".tr", { hasText: fill(r.lately, { m: 5 }) });
+  await expect(row).toContainText("276 毫秒");
 });

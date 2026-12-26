@@ -3,19 +3,16 @@ package releasecompare
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
 )
 
 // statsStaleAfter 快照里的服务统计旧过这么久就不拿来看好了没有
@@ -28,8 +25,8 @@ type followedRelease struct {
 	detail   json.RawMessage
 	at       time.Time // 从这一分钟起算发布后：同一分钟里发的几个合用同一组查询
 	prev     time.Time // 同一个对象前一版的那一分钟；没有为零值
-	next     time.Time // 后一版的那一分钟；没有为零值
 	nextAt   string    // 后一版的时刻
+	next     *followedRelease
 	check    model.ReleaseCheck
 }
 
@@ -58,7 +55,7 @@ func followed(rows []database.ChangeEvent) []*followedRelease {
 			}
 		}
 		if before := last[r.workload]; before != nil {
-			r.prev, before.next, before.nextAt = before.at, r.at, it.At
+			r.prev, before.next, before.nextAt = before.at, r, it.At
 		}
 		last[r.workload] = r
 		if raw := stored[it.ID]; raw == "" || json.Unmarshal([]byte(raw), &r.check) != nil {
@@ -70,7 +67,7 @@ func followed(rows []database.ChangeEvent) []*followedRelease {
 	return out
 }
 
-// advance 该算的算、该看好没好的看；changed = 要写回。查不到时 check 不动（下一轮再算）
+// advance 该算的算、该看好没好的看；changed = 要写回。查不到时 check 不动（下一轮再算）。后一版要先看完（followed 给的是新的在前）
 func (r *followedRelease) advance(ctx context.Context, snap *cluster.ClusterSnapshot, stats *windowStats, now time.Time) (changed bool, err error) {
 	if r.nextAt != "" && r.check.ReplacedAt == "" {
 		r.check.ReplacedAt, changed = r.nextAt, true
@@ -81,12 +78,15 @@ func (r *followedRelease) advance(ctx context.Context, snap *cluster.ClusterSnap
 
 // judgeDue 到了该算的时候就算一次
 func (r *followedRelease) judgeDue(ctx context.Context, snap *cluster.ClusterSnapshot, stats *windowStats, now time.Time) (bool, error) {
+	if end, ok := r.lateChance(); ok {
+		return r.judge(ctx, snap, stats, end, true)
+	}
 	if r.check.Final {
 		return false, nil
 	}
 	end, first := r.at.Add(Side), r.at.Add(VerdictMinDuration)
-	if !r.next.IsZero() && r.next.Before(end) {
-		end = r.next
+	if r.next != nil && r.next.at.Before(end) {
+		end = r.next.at
 	}
 	switch {
 	case end.Before(first): // 还没到看得出的时候又发了一版
@@ -114,7 +114,10 @@ func (r *followedRelease) judge(ctx context.Context, snap *cluster.ClusterSnapsh
 		}
 		after := span{r.at, end}
 		for _, id := range ids {
-			cmp := &model.ReleaseCompare{Status: model.ReleaseCompareOK, Before: r.storedBefore(id)}
+			cmp := &model.ReleaseCompare{Status: model.ReleaseCompareOK}
+			if had := r.service(id); had != nil && had.Compare != nil {
+				cmp.Before, cmp.Lately = had.Compare.Before, had.Compare.Lately // 先看的那一次查过的
+			}
 			if cmp.Before == nil {
 				w, err := stats.of(ctx, before, id)
 				if err != nil {
@@ -129,7 +132,11 @@ func (r *followedRelease) judge(ctx context.Context, snap *cluster.ClusterSnapsh
 			cmp.After = w
 			cmp.After.Partial = end.Before(r.at.Add(Side))
 			usual, recorded := usualAtRelease(r.detail, id.Name)
-			cmp.Verdict = verdictOf(cmp.After, usual, recorded)
+			if err := judgeCompare(cmp, usual, recorded, func() (*model.ReleaseWindow, error) {
+				return stats.of(ctx, span{later(r.at.Add(-Lately), before.from), r.at}, id)
+			}); err != nil {
+				return false, err
+			}
 			next.Services = append(next.Services, model.CheckedService{Namespace: id.Namespace, Name: id.Name, Environment: id.Env, Compare: cmp})
 		}
 	}
@@ -147,28 +154,71 @@ func withoutSilent(all []model.CheckedService) []model.CheckedService {
 	return slices.DeleteFunc(all, silent)
 }
 
-// storedBefore 先看的那一次已经查过的发布前一段
-func (r *followedRelease) storedBefore(id serviceresolve.TracedIdentity) *model.ReleaseWindow {
-	for _, s := range r.check.Services {
-		if s.Namespace == id.Namespace && s.Name == id.Name && s.Environment == id.Env && s.Compare != nil {
-			return s.Compare.Before
+// service 存着的那一份里的这个服务；没有为 nil
+func (r *followedRelease) service(id serviceresolve.TracedIdentity) *model.CheckedService {
+	for i := range r.check.Services {
+		if s := &r.check.Services[i]; s.Namespace == id.Namespace && s.Name == id.Name && s.Environment == id.Env {
+			return s
 		}
 	}
 	return nil
 }
 
-// followUp 变差了的看好了没有：拿快照里最近一段（apm.SnapshotWindow）比发布那时平时的上沿，不查库。
-// 好过一次就定下来；后一版顶掉的不再看（现在怎么样归后一版说）
+// lateChance 没来得及看就被后一版顶掉的，后一版说发布前就在变差、之后没有更差：坏多半是这一版带来的，回头把它看完（看到后一版看到的那一刻为止）
+func (r *followedRelease) lateChance() (end time.Time, ok bool) {
+	if !r.check.Final || r.check.Judged {
+		return end, false
+	}
+	n := r.next
+	for n != nil && n.check.Final && !n.check.Judged {
+		n = n.next
+	}
+	if n == nil || !n.check.Judged {
+		return end, false
+	}
+	for _, s := range n.check.Services {
+		if s.Compare.Verdict.Status == model.ReleaseVerdictAlready {
+			end, err := time.Parse(time.RFC3339, s.Compare.After.To)
+			return end, err == nil
+		}
+	}
+	return end, false
+}
+
+// superseded 后面有一版看过了、和这一版不一样了（变差、没有变差、好了）。还没看完的、没来得及看的、请求太少看不出的、
+// 「发布前就在变差、之后没有更差」的都不算：这一版的变差还在，不因为又发了一版就不提了
+func (r *followedRelease) superseded(id serviceresolve.TracedIdentity) bool {
+	for n := r.next; n != nil; n = n.next {
+		s := n.service(id)
+		if !n.check.Judged || s == nil || s.Compare == nil {
+			continue
+		}
+		switch s.Compare.Verdict.Status {
+		case model.ReleaseVerdictWorse, model.ReleaseVerdictNormal, model.ReleaseVerdictBetter:
+			return true
+		}
+	}
+	return false
+}
+
+// followUp 变差了的、发布前就在变差的，看好了没有：拿快照里最近一段（apm.SnapshotWindow）比发布那时平时的上沿，不查库。
+// 好过一次就定下来；后面有一版和它不一样了的不再看（superseded）
 func (r *followedRelease) followUp(snap *cluster.ClusterSnapshot, now time.Time) (changed bool) {
-	if r.check.ReplacedAt != "" || snap.OTel == nil || now.Sub(r.at) > FollowFor {
-		return false
+	for i := range r.check.Services {
+		s := &r.check.Services[i]
+		if s.Now != "" && !s.Superseded && r.superseded(serviceresolve.TracedIdentity{Namespace: s.Namespace, Name: s.Name, Env: s.Environment}) {
+			s.Superseded, changed = true, true
+		}
+	}
+	if snap.OTel == nil || now.Sub(r.at) > FollowFor {
+		return changed
 	}
 	if at := snap.OTel.APMServicesAt; !at.IsZero() && (at.Add(-apm.SnapshotWindow).Before(r.at) || now.Sub(at) > statsStaleAfter) {
-		return false // 这一段里还有发布前的请求，或 Station 取不到新的、给的还是以前的
+		return changed // 这一段里还有发布前的请求，或 Station 取不到新的、给的还是以前的
 	}
 	for i := range r.check.Services {
 		s := &r.check.Services[i]
-		if s.Compare == nil || s.Now == model.ReleaseRecovered {
+		if s.Compare == nil || s.Superseded || s.Now == model.ReleaseRecovered {
 			continue
 		}
 		state := nowVersus(s.Compare.Verdict, snap, *s)
@@ -182,9 +232,9 @@ func (r *followedRelease) followUp(snap *cluster.ClusterSnapshot, now time.Time)
 	return changed
 }
 
-// nowVersus 判成变差的那几项，现在还高不高过当时的上沿；请求不够数时说不出。没有变差为空串
+// nowVersus 变差了的（没有时是发布前就在变差的）那几项，现在还高不高过当时的上沿；请求不够数时说不出。都没有为空串
 func nowVersus(v *model.ReleaseVerdict, snap *cluster.ClusterSnapshot, s model.CheckedService) string {
-	if v == nil || v.Status != model.ReleaseVerdictWorse {
+	if v == nil || v.Status != model.ReleaseVerdictWorse && v.Status != model.ReleaseVerdictAlready {
 		return ""
 	}
 	var now model.ReleaseWindow
@@ -194,12 +244,20 @@ func nowVersus(v *model.ReleaseVerdict, snap *cluster.ClusterSnapshot, s model.C
 	}
 	for _, judged := range v.Metrics {
 		for _, m := range verdictMetrics {
-			if judged.Worse && m.name == judged.Metric && m.after(&now) > judged.High {
+			if counts(v, judged) && m.name == judged.Metric && m.value(&now) > judged.High {
 				return model.ReleaseStillWorse
 			}
 		}
 	}
 	return model.ReleaseRecovered
+}
+
+// counts 这一项要不要说：变差了的只说变差的那几项，没有变差的说发布前就在变差的
+func counts(v *model.ReleaseVerdict, m model.ReleaseVerdictMetric) bool {
+	if v.Status == model.ReleaseVerdictWorse {
+		return m.Worse
+	}
+	return m.Already
 }
 
 // servicesBehind 工作负载背后看得到请求的服务
@@ -210,37 +268,4 @@ func servicesBehind(snap *cluster.ClusterSnapshot, workloadKey string) []service
 		return nil
 	}
 	return serviceresolve.Of(snap).TracedIdentitiesOf(namespace, kind, name)
-}
-
-type span struct{ from, to time.Time }
-
-type apmRow = apm.APMService
-
-// errNoMoreQueries 这一轮查够了，下一轮接着
-var errNoMoreQueries = errors.New("这一轮查够了")
-
-// windowStats 一轮里按时间窗查服务统计：一次查出这一段里所有服务，同一段只查一次；一条一条来
-type windowStats struct {
-	apm         apmwindow.Querier
-	clusterID   string
-	left, asked int
-	got         map[span][]apmRow
-}
-
-func (s *windowStats) of(ctx context.Context, w span, id serviceresolve.TracedIdentity) (*model.ReleaseWindow, error) {
-	out := &model.ReleaseWindow{From: w.from.Format(time.RFC3339), To: w.to.Format(time.RFC3339)}
-	rows, ok := s.got[w]
-	if !ok {
-		if s.left <= 0 {
-			return nil, errNoMoreQueries
-		}
-		s.left, s.asked = s.left-1, s.asked+1
-		var err error
-		if rows, err = apmwindow.Services(ctx, s.apm, s.clusterID, command.TimeWindow{StartTime: out.From, EndTime: out.To}, 0); err != nil {
-			return nil, err
-		}
-		s.got[w] = rows
-	}
-	fillWindow(out, rows, id)
-	return out, nil
 }

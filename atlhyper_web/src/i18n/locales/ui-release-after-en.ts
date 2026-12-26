@@ -22,6 +22,8 @@ export const releaseAfterEn: typeof releaseAfterZh = {
     recovered: { errors: "failed more for a while, fine now", slower: "slower for a while, fine now" },
     unclear: { errors: "failed more, too few requests now to tell if it’s over", slower: "got slower, too few requests now to tell if it’s over" },
     replaced_worse: { errors: "failed more, then replaced by another release", slower: "got slower, then replaced by another release" },
+    already_worse: { errors: "already failing before the release, no worse since", slower: "already slow before the release, no worse since" },
+    already_recovered: { errors: "already failing before the release, fine since", slower: "already slow before the release, fine since" },
   },
   row: {
     lead: "Since the {at} release: {what}",
@@ -49,6 +51,8 @@ export const releaseCodesEn: typeof releaseCodesZh = {
   "service.release_recovered": "It got worse after the {at} release and has since recovered.",
   "service.release_unclear": "It got worse after the {at} release. There are too few requests now to tell whether it has recovered.",
   "service.release_watching": "Released at {at}, {minutes} {minutes|minute|minutes} ago. Still watching whether it got worse.",
+  "service.release_already": "It was already worse than usual before the {at} release and hasn’t got worse since, so that release isn’t the cause.",
+  "service.release_fixed": "It was already worse than usual before the {at} release and has been fine since.",
   "service.release_unread": "Couldn’t check whether the latest release made things worse.",
   "map.release_worse": "{count} {count|service|services} got worse after a release and {count|hasn’t|haven’t} recovered. Start with {first}.",
 };

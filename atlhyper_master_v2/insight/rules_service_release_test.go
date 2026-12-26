@@ -76,6 +76,16 @@ func TestServiceInsight_ReleaseBesideStatus(t *testing.T) {
 			t.Errorf("%s：%s %v", state, x.Tone, codesOf(x))
 		}
 	}
+	// 发布前就在变差的：眼下不正常时说明不是那次发布带来的；眼下正常时不补（不自相矛盾）；之后好了的都说
+	if c := codesOf(serviceInsight(detail(stSlow, "", outcome(model.ReleaseAlreadyWorse, slowerP95)))); c[0] != CodeServiceSlow || !has(c, CodeServiceReleaseAlready) || has(c, CodeServiceReleaseSlower) {
+		t.Errorf("发布前就在变差：%v", c)
+	}
+	if c := codesOf(serviceInsight(detail(stOK, "", outcome(model.ReleaseAlreadyWorse, slowerP95)))); len(c) != 1 {
+		t.Errorf("眼下正常：%v", c)
+	}
+	if c := codesOf(serviceInsight(detail(stOK, "", outcome(model.ReleaseAlreadyRecovered, slowerP95)))); !has(c, CodeServiceReleaseFixed) {
+		t.Errorf("之后好了：%v", c)
+	}
 	for _, state := range []string{model.ReleaseFine, model.ReleaseFineSoFar, model.ReleaseFewSamples, model.ReleaseNoBaseline, model.ReleaseReplaced} {
 		if c := codesOf(serviceInsight(detail(stOK, "", outcome(state)))); len(c) != 1 {
 			t.Errorf("%s：不多说：%v", state, c)

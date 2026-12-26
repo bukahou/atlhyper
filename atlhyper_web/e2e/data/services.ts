@@ -91,7 +91,7 @@ const profileSummary: Schemas["ProfileSummary"] = { id: "prof-1", kind: "gorouti
 
 export const checkoutReleases: Schemas["ServiceReleases"] = {
   workload: "shop/deployment/checkout", sideMinutes: 30, verdictMinRequests: 100, verdictMinMinutes: 5,
-  releases: [{ at: checkoutRelease.at, change: checkoutRelease, compare: { status: "ok", before: { from: ago(82 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 74210, errorPct: 0.3, p95Ms: 230, p99Ms: 410 }, after: { from: ago(52 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 71004, errorPct: 2.2, p95Ms: 1180, p99Ms: 1950 }, verdict: { status: "worse", metrics: [{ metric: "p99Ms", after: 1950, high: 520, worse: true }, { metric: "errorPct", after: 2.2, high: 0.9, worse: true }] } } }],
+  releases: [{ at: checkoutRelease.at, change: checkoutRelease, compare: { status: "ok", lately: { from: ago(57 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 6800, errorPct: 0.2, p95Ms: 228, p99Ms: 276 }, before: { from: ago(82 * MINUTE), to: ago(52 * MINUTE), partial: false, requests: 74210, errorPct: 0.3, p95Ms: 230, p99Ms: 410 }, after: { from: ago(52 * MINUTE), to: ago(22 * MINUTE), partial: false, requests: 71004, errorPct: 2.2, p95Ms: 1180, p99Ms: 1950 }, verdict: { status: "worse", metrics: [{ metric: "p99Ms", after: 1950, high: 520, worse: true, already: false }, { metric: "errorPct", after: 2.2, high: 0.9, worse: true, already: false }] } } }],
 };
 
 export const servicesData = {

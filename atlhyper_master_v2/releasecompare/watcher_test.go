@@ -28,8 +28,8 @@ func TestWatcher_Slower(t *testing.T) {
 	p.want(shipped+6, "1 | watching @6")
 	p.want(shipped+17, "1 | still_worse/slower checkout !")
 	p.want(shipped+40, "1 | still_worse/slower checkout !")
-	if n := len(p.asked); n != 3 {
-		t.Errorf("一次发布查了 %d 次，要 3 次：%v", n, p.asked)
+	if n := len(p.asked); n != 4 {
+		t.Errorf("变差了的多查一次发布前最后几分钟，一共 4 次：%d 次 %v", n, p.asked)
 	}
 }
 
@@ -121,13 +121,13 @@ func TestWatcher_TwoWithinAMinute(t *testing.T) {
 	p.want(shipped+40, "1 | still_worse/slower checkout !", "1 | still_worse/slower checkout !")
 }
 
-// 发坏了再退回去：坏的那一版写变慢过、之后又发了一版；退回去的那一次照样判
+// 发坏了再退回去：回退还没看出来之前，坏的那一版照旧写着；好了之后写变慢过、已经好了，退回去的那一次写之前就在变慢、之后好了
 func TestWatcher_RollBack(t *testing.T) {
 	t.Parallel()
 	p := shipOne(t, app("checkout").slow(shipped, shipped+22))
 	p.until(shipped+21).ship("v0", "checkout")
-	p.want(shipped+24, "1 | watching @2", "1 | replaced_worse/slower checkout")
-	p.want(shipped+60, "1 | fine", "1 | replaced_worse/slower checkout")
+	p.want(shipped+24, "1 | watching @2", "1 | still_worse/slower checkout !")
+	p.want(shipped+60, "1 | already_recovered/slower checkout", "1 | recovered/slower checkout")
 }
 
 // 一次同步带 12 个服务、其中 2 个变慢：点名那两个；同一分钟的合用同一组查询，一次只有一条在查
@@ -145,7 +145,7 @@ func TestWatcher_TwelveInOneSync(t *testing.T) {
 	p.until(shipped-1).ship("v1", names...)
 	p.want(shipped+5, "12 | watching @5")
 	p.want(shipped+40, "12 | still_worse/slower x2 svc-03,svc-07 !")
-	if len(p.asked) != 3 || p.atOnce != 1 {
+	if len(p.asked) != 4 || p.atOnce != 1 {
 		t.Errorf("查了 %d 次、最多同时 %d 条", len(p.asked), p.atOnce)
 	}
 }

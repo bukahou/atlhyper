@@ -5,7 +5,7 @@
 import type { components } from "@/types/api.gen";
 
 type State = components["schemas"]["ReleaseAfterState"];
-type Plain = Exclude<State, "still_worse" | "recovered" | "unclear" | "replaced_worse">;
+type Plain = Exclude<State, "still_worse" | "recovered" | "unclear" | "replaced_worse" | "already_worse" | "already_recovered">;
 type Worse = Exclude<State, Plain>;
 type Kind = "errors" | "slower";
 
@@ -32,6 +32,9 @@ export const releaseAfterZh = {
     recovered: { errors: "错误变多过，已经好了", slower: "变慢过，已经好了" },
     unclear: { errors: "错误变多过，现在请求太少，看不出好了没有", slower: "变慢过，现在请求太少，看不出好了没有" },
     replaced_worse: { errors: "错误变多过，之后又发了一版", slower: "变慢过，之后又发了一版" },
+    // 发布之前就在变差的：不是这次发布带来的
+    already_worse: { errors: "发布前就在出错，之后没有更多", slower: "发布前就在变慢，之后没有更慢" },
+    already_recovered: { errors: "发布前就在出错，之后好了", slower: "发布前就在变慢，之后好了" },
   } satisfies Record<Worse, Record<Kind, string>> as Record<string, Record<Kind, string>>,
   // 服务清单行里那一句：什么时候发布的、哪一项、从多少到多少
   row: {
@@ -61,6 +64,8 @@ export const releaseCodesZh = {
   "service.release_recovered": "{at} 那次发布后变差过，已经好了。",
   "service.release_unclear": "{at} 那次发布后变差过，现在的请求太少，看不出好了没有。",
   "service.release_watching": "{at} 刚发布，才过了 {minutes} 分钟，还在看有没有变差。",
+  "service.release_already": "{at} 那次发布之前就在变差了，之后没有更差：不是那次发布带来的。",
+  "service.release_fixed": "{at} 那次发布之前就在变差，发布之后好了。",
   "service.release_unread": "最近一次发布之后有没有变差，没查到。",
   "map.release_worse": "{count} 个服务发布之后变差了，还没好，先看 {first}。",
 };

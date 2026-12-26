@@ -140,9 +140,15 @@ func (c *Comparer) judge(ctx context.Context, snap *cluster.ClusterSnapshot, clu
 		side.to = earlier(side.to, releasedAt(items[i-1]))
 	}
 	cmp := c.compare(ctx, clusterID, namespace, name, side, at, now)
-	if cmp.Status == model.ReleaseCompareOK {
-		usual, recorded := usualAtRelease(it.Detail, name, traced)
-		cmp.Verdict = verdictOf(cmp.After, usual, recorded)
+	if cmp.Status != model.ReleaseCompareOK {
+		return cmp
+	}
+	usual, recorded := usualAtRelease(it.Detail, name, traced)
+	err := judgeCompare(cmp, usual, recorded, func() (*model.ReleaseWindow, error) {
+		return c.window(ctx, clusterID, namespace, name, later(at.Add(-Lately), side.from), at, now)
+	})
+	if err != nil {
+		return &model.ReleaseCompare{Status: model.ReleaseCompareFailed}
 	}
 	return cmp
 }
@@ -237,47 +243,6 @@ func usualAtRelease(detail json.RawMessage, names ...string) (map[string]model.R
 		}
 	}
 	return out, true
-}
-
-// verdictMetrics 拿发布后的哪几项与平时范围比：错误率（基线里是 apm_error_rate，已换成百分数）、P99（apm_p99_latency，毫秒）
-var verdictMetrics = []struct {
-	name, baseline string
-	after          func(*model.ReleaseWindow) float64
-}{
-	{"errorPct", "apm_error_rate", func(w *model.ReleaseWindow) float64 { return w.ErrorPct }},
-	{"p99Ms", aiops.MetricAPMP99Latency, func(w *model.ReleaseWindow) float64 { return w.P99Ms }},
-}
-
-// verdictOf 发布后变没变坏：这次发布没记下当时的范围 → 只给数；发布后不满样本门槛 → 样本不够；
-// 当时没有学好的平时范围 → 判不了；有一项高过当时平时范围的上沿 → 变坏（只看往上走：错误率、延迟变低不算变坏）
-func verdictOf(after *model.ReleaseWindow, usual map[string]model.ReleaseUsualRange, recorded bool) *model.ReleaseVerdict {
-	v := &model.ReleaseVerdict{Status: model.ReleaseVerdictNormal, Metrics: []model.ReleaseVerdictMetric{}}
-	if !recorded {
-		v.Status = model.ReleaseVerdictNotRecorded
-		return v
-	}
-	from, err1 := time.Parse(time.RFC3339, after.From)
-	to, err2 := time.Parse(time.RFC3339, after.To)
-	if err1 != nil || err2 != nil || to.Sub(from) < VerdictMinDuration || after.Requests < int64(VerdictMinRequests) {
-		v.Status = model.ReleaseVerdictFewSamples
-		return v
-	}
-	for _, m := range verdictMetrics {
-		r, ok := usual[m.name]
-		if !ok || r.Learning {
-			continue
-		}
-		val := m.after(after)
-		worse := val > r.High
-		v.Metrics = append(v.Metrics, model.ReleaseVerdictMetric{Metric: m.name, After: val, High: r.High, Worse: worse})
-		if worse {
-			v.Status = model.ReleaseVerdictWorse
-		}
-	}
-	if len(v.Metrics) == 0 {
-		v.Status = model.ReleaseVerdictNoBaseline
-	}
-	return v
 }
 
 // tracedNameOf 这个服务在链路里的名字：问的是 K8s Service 名时按 K8s 落点反查（TracedIdentityOf），认不出时原样。

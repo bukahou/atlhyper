@@ -59,7 +59,7 @@ func serviceInsight(d *model.ServiceDetailView) *model.Insight {
 		out.Headline = model.NewPhrase(CodeServiceUnknown, map[string]any{"p95Ms": d.Service.P95Ms})
 	}
 	out.Detail = append(out.Detail, worse...)
-	if p, ok := releaseNote(d.Release); ok {
+	if p, ok := releaseNote(d.Release, !bad(st)); ok {
 		out.Detail = append(out.Detail, p)
 	}
 	if p, ok := vsUsual(d.Abnormal); ok {

@@ -145,7 +145,7 @@ func (t *track) judgeErrors(u *usual, now recentTraffic, above *acceptedLevel) v
 	rate, line, near := failed/now.n, max(MinErrorPercent/100.0, ErrorTimes*times*high), max(MinErrorPercent/200.0, 2*high)
 	if above != nil {
 		high = max(high, above.value/100)
-		line = acceptedErrorLine(high)
+		line = AcceptedErrorLine(high)
 		near = (high + line) / 2
 	}
 	if peak.days > 0 && !now.few && rate >= ManyErrorsPercent/100.0 && t.ring.stillFailing(now.perSecond*ManyErrorsPercent/100) {

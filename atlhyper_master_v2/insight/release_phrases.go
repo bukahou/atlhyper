@@ -62,8 +62,9 @@ func releaseBrief(v *model.ServiceListView) (out []model.Phrase) {
 	return []model.Phrase{model.NewPhrase(code, map[string]any{"name": rows[0].Name})}
 }
 
-// releaseNote 发布不影响现在这句结论时补的一句：刚发布还在看、变差过已经好了或看不出好没好、没查到；都不是时没有
-func releaseNote(o *model.ReleaseOutcome) (model.Phrase, bool) {
+// releaseNote 发布不影响现在这句结论时补的一句：刚发布还在看、变差过已经好了或看不出好没好、发布前就在变差的、没查到；都不是时没有。
+// normal = 眼下说的是正常：「之前就在变差、之后没有更差」只在不正常时补（说明不是那次发布带来的），正常时补上就自相矛盾了
+func releaseNote(o *model.ReleaseOutcome, normal bool) (model.Phrase, bool) {
 	if o == nil {
 		return model.Phrase{}, false
 	}
@@ -74,6 +75,10 @@ func releaseNote(o *model.ReleaseOutcome) (model.Phrase, bool) {
 		return model.NewPhrase(CodeServiceReleaseRecovered, map[string]any{"at": o.At}), true
 	case model.ReleaseUnclear:
 		return model.NewPhrase(CodeServiceReleaseUnclear, map[string]any{"at": o.At}), true
+	case model.ReleaseAlreadyWorse:
+		return model.NewPhrase(CodeServiceReleaseAlready, map[string]any{"at": o.At}), !normal
+	case model.ReleaseAlreadyRecovered:
+		return model.NewPhrase(CodeServiceReleaseFixed, map[string]any{"at": o.At}), true
 	case model.ReleaseUnread:
 		return model.NewPhrase(CodeServiceReleaseUnread, nil), true
 	}

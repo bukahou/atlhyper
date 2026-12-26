@@ -25,6 +25,12 @@ describe("一条发布后面那一句", () => {
     expect(say(after(12, part("still_worse", { kind: "slower", count: 6, names: ["a", "b", "c"], more: 3 })))).toBe("12 个服务 · a、b、c 等 6 个变慢了");
     expect(say(after(12, part("fine", { count: 9 }), part("few_samples", { count: 3 })))).toBe("12 个服务 · 9 个之后没有变差，3 个请求太少，看不出");
   });
+  it("发布前就在变差的：不说这次发布变差了", () => {
+    expect(say(after(1, part("already_worse", { kind: "slower", names: ["checkout"] })))).toBe("发布前就在变慢，之后没有更慢");
+    expect(say(after(1, part("already_recovered", { kind: "errors", names: ["checkout"] })))).toBe("发布前就在出错，之后好了");
+    expect(say(after(12, part("fine", { count: 11 }), part("already_worse", { kind: "slower", names: ["cart"] })))).toBe("12 个服务 · 11 个之后没有变差，cart 发布前就在变慢，之后没有更慢");
+    expect(say(after(1, part("already_worse", { kind: "slower", names: ["checkout"] })), en)).toBe("already slow before the release, no worse since");
+  });
   it("没有可说的不写", () => {
     expect(say(undefined)).toBe("");
     expect(say(null)).toBe("");

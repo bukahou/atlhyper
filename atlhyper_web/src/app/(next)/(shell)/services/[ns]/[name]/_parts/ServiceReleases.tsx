@@ -109,6 +109,8 @@ function ReleaseDetail({ release, limits, now }: { release: ServiceRelease; limi
           rows={[
             // 几分钟照后端取的那一段写：刚发布的只到现在，后面又发了一版的只到那一版
             { key: "before", when: fill(r.before, { m: minutesOf(cmp.before) }), w: cmp.before },
+            // 前后有一边高过平时时后端才给：看是不是发布前就那样
+            ...(cmp.lately ? [{ key: "lately", when: fill(r.lately, { m: minutesOf(cmp.lately) }), w: cmp.lately }] : []),
             { key: "after", when: fill(r.after, { m: minutesOf(cmp.after) }), w: cmp.after },
           ].map(({ key, when, w }) => ({ key, cells: { when, ...Object.fromEntries(METRICS.map((k) => [k, <span key={k} className="mono">{cell(w, k)}</span>])) } }))}
         />

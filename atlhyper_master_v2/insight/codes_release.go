@@ -9,6 +9,8 @@ const (
 	CodeServiceReleaseUnclear     = "service.release_unclear"      // {at}：那次发布后变差过，现在的请求太少，看不出好了没有
 	CodeServiceReleaseWatching    = "service.release_watching"     // {at, minutes}：刚发布几分钟，还在看
 	CodeServiceReleaseUnread      = "service.release_unread"       // {}：最近一次发布之后有没有变差，没查到
+	CodeServiceReleaseAlready     = "service.release_already"      // {at}：那次发布之前就在变差，之后没有更差
+	CodeServiceReleaseFixed       = "service.release_fixed"        // {at}：那次发布之前就在变差，之后好了
 
 	// 总览「值得看一眼」
 	CodeWatchReleaseSlower      = "watch.release_slower"       // {at, metric, beforeMs, afterMs}

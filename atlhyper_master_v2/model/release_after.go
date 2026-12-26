@@ -8,13 +8,17 @@ const (
 	ReleaseStillWorse = "still_worse" // 变差了，现在还高过发布那时这个服务平时的上沿
 	ReleaseRecovered  = "recovered"   // 变差过，现在回到了那时平时的范围以内
 	ReleaseUnclear    = "unclear"     // 变差过，现在的请求太少，看不出好了没有
-	// ReleaseReplacedWorse 变差过，没等好又发了一版：现在怎么样归后一版说
+	// ReleaseReplacedWorse 变差过，没等好又发了一版、和原来不一样了：现在怎么样归后一版说（后一版没带来变化的，仍算这一版还没好）
 	ReleaseReplacedWorse = "replaced_worse"
-	ReleaseReplaced      = "replaced"    // 还没到看得出的时候又发了一版
-	ReleaseFewSamples    = "few_samples" // 之后的请求太少，看不出
-	ReleaseNoRequests    = "no_requests" // 之后一个请求也没有
-	ReleaseNoBaseline    = "no_baseline" // 发布那时还不知道它平时的样子，比不出
-	ReleaseUnread        = "unread"      // 到时候了，前后的数没查到
+	// ReleaseAlreadyWorse 发布之前就在变差，之后没有更差：不是这次发布带来的；ReleaseAlreadyRecovered 发布之前就在变差，之后好了
+	ReleaseAlreadyWorse     = "already_worse"
+	ReleaseAlreadyRecovered = "already_recovered"
+
+	ReleaseReplaced   = "replaced"    // 还没到看得出的时候又发了一版
+	ReleaseFewSamples = "few_samples" // 之后的请求太少，看不出
+	ReleaseNoRequests = "no_requests" // 之后一个请求也没有
+	ReleaseNoBaseline = "no_baseline" // 发布那时还不知道它平时的样子，比不出
+	ReleaseUnread     = "unread"      // 到时候了，前后的数没查到
 )
 
 // 变差的是哪一样
@@ -43,8 +47,10 @@ type CheckedService struct {
 	Name        string          `json:"name"`
 	Environment string          `json:"environment,omitempty"` // 认不准是哪个环境时为空串
 	Compare     *ReleaseCompare `json:"compare"`
-	// Now 判成变差的，现在怎么样：ReleaseStillWorse / ReleaseRecovered / ReleaseUnclear；没有变差为空串
+	// Now 变差了的、发布前就在变差的，现在怎么样：ReleaseStillWorse / ReleaseRecovered / ReleaseUnclear；都不是为空串
 	Now string `json:"now,omitempty"`
+	// Superseded 后面有一版看过了、和这一版不一样了：现在怎么样归那一版说，这一版不再看
+	Superseded bool `json:"superseded,omitempty"`
 	// RecoveredAt 看到它好了的时刻（RFC 3339）；好过之后不再改
 	RecoveredAt string `json:"recoveredAt,omitempty"`
 }
@@ -60,7 +66,7 @@ type ReleaseOutcome struct {
 	State string `json:"state"`
 	// Minutes watching：发布到现在几分钟；fine_so_far：看过的是头几分钟；replaced：几分钟后又发了一版；其余为 0
 	Minutes int `json:"minutes"`
-	// Worse 变差的几项，错误在前；没有变差为空数组
+	// Worse 变差的、发布前就在变差的几项，错误在前；都没有为空数组
 	Worse []ReleaseWorseMetric `json:"worse"`
 }
 
@@ -74,7 +80,7 @@ type ReleaseWorseMetric struct {
 	After  float64  `json:"after"`
 	// Usual 平时最多多少（判的是错误率与 P99）；写的是 P95 时为 null
 	Usual *float64 `json:"usual"`
-	// Minutes 发布前那一段有几分钟
+	// Minutes 「从多少」取的是发布前最后几分钟
 	Minutes int `json:"minutes"`
 }
 
@@ -89,10 +95,10 @@ type ReleaseAfter struct {
 // ReleaseAfterPart 其中一句：几个服务是同一种情形
 type ReleaseAfterPart struct {
 	State string `json:"state"` // 同 ReleaseOutcome.State
-	// Kind 变差过的是哪一样（errors / slower）；没有变差为空串
+	// Kind 变差过的、发布前就在变差的是哪一样（errors / slower）；都不是为空串
 	Kind  string `json:"kind"`
 	Count int    `json:"count"`
-	// Names 点名的几个（变差过的才点名），More 没点到的还有几个
+	// Names 点名的几个（有 Kind 的才点名），More 没点到的还有几个
 	Names   []string `json:"names"`
 	More    int      `json:"more"`
 	Minutes int      `json:"minutes"` // 同 ReleaseOutcome.Minutes，几个不一样时取最大的

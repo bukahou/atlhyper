@@ -32,13 +32,17 @@ type ReleaseCompare struct {
 	Status string         `json:"status"`
 	Before *ReleaseWindow `json:"before"`
 	After  *ReleaseWindow `json:"after"`
+	// Lately 发布前最后几分钟：只在前后有一边高过平时时才查（看是不是发布前就那样）；没查为 null
+	Lately *ReleaseWindow `json:"lately"`
 	// Verdict 发布后变没变坏（查不到数时为 null）
 	Verdict *ReleaseVerdict `json:"verdict"`
 }
 
 // 发布后变没变坏
 const (
-	ReleaseVerdictWorse      = "worse"       // 发布后的错误率或 P99 高过这个服务平时范围的上沿
+	ReleaseVerdictWorse      = "worse"       // 发布后的错误率或 P99 高过这个服务平时范围的上沿，并且不是发布前就那样
+	ReleaseVerdictAlready    = "already"     // 发布前就高过，之后没有明显更高：不是这次发布带来的
+	ReleaseVerdictBetter     = "better"      // 发布前高过，之后回到了平时范围以内
 	ReleaseVerdictNormal     = "normal"      // 都在平时范围以内
 	ReleaseVerdictFewSamples = "few_samples" // 发布后的时长或请求数不满门槛：只给数，不下结论
 	ReleaseVerdictNoBaseline = "no_baseline" // 发布那一刻这个服务还没有学好的平时范围：判不了
@@ -53,7 +57,7 @@ type ReleaseUsualRange struct {
 	Learning bool    `json:"learning"` // 当时基线还在学：这一项判不了
 }
 
-// ReleaseVerdict 发布后变没变坏：按发布那一刻这个服务平时的范围判（与服务详情「不正常的指标」同一个判据），只看错误率与 P99 往上走
+// ReleaseVerdict 发布后变没变坏：按发布那一刻这个服务平时的范围判（与服务详情「不正常的指标」同一个判据），发布前就高过的不算；只看错误率与 P99 往上走
 type ReleaseVerdict struct {
 	Status string `json:"status"`
 	// Metrics 判了的几项（样本不够、判不了时为空）
@@ -65,7 +69,9 @@ type ReleaseVerdictMetric struct {
 	Metric string  `json:"metric"` // errorPct / p99Ms
 	After  float64 `json:"after"`
 	High   float64 `json:"high"`
-	Worse  bool    `json:"worse"`
+	Worse  bool    `json:"worse"` // 这次发布带来的变差
+	// Already 发布前就高过上沿：之后没有明显更高，或回来了
+	Already bool `json:"already"`
 }
 
 // ReleaseWindow 一段时间的服务统计；Requests 为 0 时其余为 0（那段时间没有请求）

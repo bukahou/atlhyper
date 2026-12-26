@@ -65,10 +65,15 @@ func stateOf(c *model.ReleaseCheck, s model.CheckedService) (string, []model.Rel
 	switch s.Compare.Verdict.Status {
 	case model.ReleaseVerdictWorse:
 		state := cmp.Or(s.Now, model.ReleaseStillWorse)
-		if c.ReplacedAt != "" && state != model.ReleaseRecovered {
+		if s.Superseded && state != model.ReleaseRecovered {
 			state = model.ReleaseReplacedWorse
 		}
 		return state, worseMetrics(s.Compare)
+	case model.ReleaseVerdictAlready, model.ReleaseVerdictBetter:
+		if s.Compare.Verdict.Status == model.ReleaseVerdictBetter || s.Now == model.ReleaseRecovered {
+			return model.ReleaseAlreadyRecovered, worseMetrics(s.Compare)
+		}
+		return model.ReleaseAlreadyWorse, worseMetrics(s.Compare)
 	case model.ReleaseVerdictNormal:
 		if !c.Final {
 			return model.ReleaseFineSoFar, none
@@ -86,21 +91,22 @@ func stateOf(c *model.ReleaseCheck, s model.CheckedService) (string, []model.Rel
 	return model.ReleaseNoBaseline, none
 }
 
-// worseMetrics 变差的几项，错误在前。变慢按 P99 判，写 P95 从多少到多少（P95 没涨时写 P99）；发布前没有请求时没有「从多少」，写 P99 与平时最多多少
+// worseMetrics 要写数的几项（变差的，或发布前就在变差的），错误在前。变慢按 P99 判，写 P95 从多少到多少（P95 没涨、发布前就慢着的写 P99）；
+// 发布前没有几个请求时没有「从多少」，写 P99 与平时最多多少
 func worseMetrics(c *model.ReleaseCompare) []model.ReleaseWorseMetric {
 	out := []model.ReleaseWorseMetric{}
-	before, after := c.Before, c.After
+	after := c.After
 	if after == nil {
 		return out
 	}
-	had := before != nil && before.Requests > 0
-	minutes := 0
-	if had {
-		minutes = windowMinutes(before)
-	}
 	for _, m := range c.Verdict.Metrics {
-		if !m.Worse {
+		if !counts(c.Verdict, m) {
 			continue
+		}
+		before, minutes := startOf(c, m), 0
+		had := before != nil
+		if had {
+			minutes = windowMinutes(before)
 		}
 		usual := m.High
 		one := model.ReleaseWorseMetric{Kind: model.ReleaseWorseSlower, Metric: m.Metric, After: m.After, Usual: &usual, Minutes: minutes}
@@ -110,7 +116,7 @@ func worseMetrics(c *model.ReleaseCompare) []model.ReleaseWorseMetric {
 			if had {
 				one.Before = &before.ErrorPct
 			}
-		case had && after.P95Ms > before.P95Ms:
+		case had && m.Worse && after.P95Ms > before.P95Ms:
 			one.Metric, one.Before, one.After, one.Usual = "p95Ms", &before.P95Ms, after.P95Ms, nil
 		case had:
 			one.Before = &before.P99Ms
@@ -146,7 +152,7 @@ func recordedServices(detail json.RawMessage) map[string]json.RawMessage {
 
 // saidFirst 几种情形一起有时谁先说
 var saidFirst = []string{model.ReleaseStillWorse, model.ReleaseUnclear, model.ReleaseReplacedWorse, model.ReleaseRecovered, model.ReleaseUnread,
-	model.ReleaseWatching, model.ReleaseFineSoFar, model.ReleaseFine, model.ReleaseReplaced, model.ReleaseNoRequests, model.ReleaseFewSamples, model.ReleaseNoBaseline}
+	model.ReleaseWatching, model.ReleaseFineSoFar, model.ReleaseFine, model.ReleaseAlreadyWorse, model.ReleaseAlreadyRecovered, model.ReleaseReplaced, model.ReleaseNoRequests, model.ReleaseFewSamples, model.ReleaseNoBaseline}
 
 // worseBefore 变差过的几种
 func worseBefore(state string) bool {
@@ -163,8 +169,9 @@ func AfterOf(items []model.ChangeItem, now time.Time) *model.ReleaseAfter {
 		for _, o := range OutcomesOf(it, now) {
 			out.Services++
 			kinds := []string{""}
-			if worseBefore(o.State) {
-				kinds, worse = kinds[:0], true
+			worse = worse || worseBefore(o.State)
+			if len(o.Worse) > 0 {
+				kinds = kinds[:0]
 				for _, m := range o.Worse {
 					kinds = append(kinds, m.Kind)
 				}

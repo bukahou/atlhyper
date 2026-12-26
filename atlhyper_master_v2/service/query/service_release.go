@@ -23,14 +23,14 @@ type recentReleaseReader interface {
 	recentReleases(ctx context.Context, clusterID string) (recentReleases, error)
 }
 
-// recentReleases 各工作负载在 releasecompare.FollowFor 以内最近的一次发布；更早的不算（那次的结论不再挂在服务上）
+// recentReleases 各工作负载在 releasecompare.FollowFor 以内的发布；更早的不算（那次的结论不再挂在服务上）
 type recentReleases struct {
-	latest map[string]model.ChangeItem // 工作负载的实体键
-	now    time.Time
+	byWorkload map[string][]model.ChangeItem // 工作负载的实体键 → 新的在前
+	now        time.Time
 }
 
 func (q *ChangeQuery) recentReleases(ctx context.Context, clusterID string) (recentReleases, error) {
-	out := recentReleases{latest: map[string]model.ChangeItem{}, now: q.clock()}
+	out := recentReleases{byWorkload: map[string][]model.ChangeItem{}, now: q.clock()}
 	if q.events == nil {
 		return out, nil
 	}
@@ -39,28 +39,32 @@ func (q *ChangeQuery) recentReleases(ctx context.Context, clusterID string) (rec
 		return out, fmt.Errorf("读最近的发布: %w", err)
 	}
 	for _, e := range rows { // 新的在前
-		if _, seen := out.latest[e.EntityKey]; !seen {
-			out.latest[e.EntityKey] = eventItem(e, false, out.now)
-		}
+		out.byWorkload[e.EntityKey] = append(out.byWorkload[e.EntityKey], eventItem(e, false, out.now))
 	}
 	return out, nil
 }
 
-// of 这个服务（落在 t 上）最近一次发布之后怎么样；没有发布、以前没算过时为 nil
+// of 这个服务（落在 t 上）最近的发布之后怎么样：有变差了、还没好的那一版时是它（之后又发了几版没带来变化的也是），否则是最近一次；
+// 没有发布、最近一次以前没算过时为 nil
 func (r recentReleases) of(t serviceresolve.ServiceTarget, namespace, name, env string) *model.ReleaseOutcome {
 	if t.Workload == "" {
 		return nil
 	}
-	it, ok := r.latest[aiops.EntityKey(t.K8sNamespace, strings.ToLower(t.Kind), t.Workload)]
-	if !ok {
-		return nil
-	}
-	for _, o := range releasecompare.OutcomesOf(it, r.now) {
-		if o.Name == name && (o.Namespace == "" || o.Namespace == namespace) && (o.Environment == "" || o.Environment == env) {
-			return &o
+	var latest *model.ReleaseOutcome
+	for i, it := range r.byWorkload[aiops.EntityKey(t.K8sNamespace, strings.ToLower(t.Kind), t.Workload)] {
+		for _, o := range releasecompare.OutcomesOf(it, r.now) {
+			if o.Name != name || o.Namespace != "" && o.Namespace != namespace || o.Environment != "" && o.Environment != env {
+				continue
+			}
+			if o.State == model.ReleaseStillWorse {
+				return &o
+			}
+			if i == 0 {
+				latest = &o
+			}
 		}
 	}
-	return nil
+	return latest
 }
 
 // releasesOf 读不到变更的（测试里没接）当作没有发布
@@ -90,7 +94,7 @@ func statusWithRelease(st model.ViewStatus) model.ViewStatus {
 
 // markReleases 依赖图上的服务方块：状态与服务清单一样
 func markReleases(m *model.ServiceMapView, snap *cluster.ClusterSnapshot, releases recentReleases) {
-	if len(releases.latest) == 0 {
+	if len(releases.byWorkload) == 0 {
 		return
 	}
 	for i := range m.Nodes {
