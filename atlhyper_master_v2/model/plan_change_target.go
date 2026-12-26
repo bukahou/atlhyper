@@ -22,6 +22,8 @@ type ChangeTargetCheck struct {
 	TargetMissing bool
 	// ContainerMissing 对象在，但要改的容器不是它的容器（不改容器的改动为 false）
 	ContainerMissing bool
+	// ContainerIsSidecar 要改的容器是它的 sidecar（写在初始化容器里）：现在只能改主容器。这时 ContainerMissing 也为 true（同样不执行）
+	ContainerIsSidecar bool
 	// Containers 对象实际有的容器名（Pod 模板里的顺序）；对象不在时为空
 	Containers []string
 	// SameNameKinds 对象不在时：同一命名空间里同名的别的工作负载类型（类型写错了）

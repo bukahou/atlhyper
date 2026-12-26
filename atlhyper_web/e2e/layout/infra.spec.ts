@@ -89,3 +89,11 @@ test.describe("容量", () => {
     expect((await tops(table.locator(".tr"))).length).toBe(6);
   });
 });
+
+test("申请的和实际用的：带 sidecar 的在建议下面写它的申请与用量，没有 sidecar 的不写", async ({ page: p, app, t }) => {
+  const r = t.ui.capacity.rightsizing;
+  await app.open(paths.capacity());
+  const table = p.getByRole("table", { name: r.title });
+  await expect(table.getByText(/^sidecar /)).toHaveCount(1);
+  await expect(table.getByText(/^sidecar exporter：CPU /)).toContainText(fill(r.barNoRequest, { p95: "64 MiB" }));
+});

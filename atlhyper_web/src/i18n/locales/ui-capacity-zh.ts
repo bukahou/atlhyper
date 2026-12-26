@@ -89,6 +89,8 @@ export const capacityZh = {
     sub: "{namespace} · {n} 个 Pod",
     bar: "申请 {req} · 实际 {p95}",
     barNoRequest: "没写申请 · 实际 {p95}",
+    /** 工作负载里的 sidecar：只列申请与实际用量，不给建议 */
+    sidecar: "sidecar {container}：CPU {cpu}；内存 {memory}",
     cores: "{n} 核",
     verdicts: { tight: "不够", under: "偏少", over: "多了", fine: "合适", no_request: "没写申请", no_data: "数据不够" } as Record<string, string>,
     advice: {

@@ -60,9 +60,12 @@ type WorkloadRollout struct {
 
 // PodTemplate Pod 模板
 type PodTemplate struct {
-	Labels             map[string]string `json:"labels,omitempty"`
-	Annotations        map[string]string `json:"annotations,omitempty"`
-	Containers         []ContainerDetail `json:"containers"`
+	Labels      map[string]string `json:"labels,omitempty"`
+	Annotations map[string]string `json:"annotations,omitempty"`
+	Containers  []ContainerDetail `json:"containers"`
+	// Sidecars 写成初始化容器、但一直跑到 Pod 结束的（restartPolicy: Always）：和主容器一样占资源。不混进 Containers：
+	// 改镜像、改资源、发布的版本都只认主容器。没有时是空数组；nil = 旧版 Agent 不带，有没有不知道
+	Sidecars           []ContainerDetail `json:"sidecars"`
 	Volumes            []VolumeSpec      `json:"volumes,omitempty"`
 	ServiceAccountName string            `json:"serviceAccountName,omitempty"`
 	NodeSelector       map[string]string `json:"nodeSelector,omitempty"`
@@ -72,6 +75,11 @@ type PodTemplate struct {
 	ImagePullSecrets   []string          `json:"imagePullSecrets,omitempty"`
 	HostNetwork        bool              `json:"hostNetwork,omitempty"`
 	DNSPolicy          string            `json:"dnsPolicy,omitempty"`
+}
+
+// LongRunning 一直在跑的容器：主容器在前、sidecar 在后（占资源的是它们全部）
+func (t *PodTemplate) LongRunning() []ContainerDetail {
+	return append(append(make([]ContainerDetail, 0, len(t.Containers)+len(t.Sidecars)), t.Containers...), t.Sidecars...)
 }
 
 // ContainerDetail 容器详情

@@ -15,6 +15,12 @@ describe("changeText", () => {
     expect(r.sub).toEqual(["app 的镜像从 app:v1 换成 app:v2", "改了资源申请或上限", "环境变量从 3 个变成 4 个"]);
   });
 
+  it("改到 sidecar 的发布写明是哪几个；合成一行的几次里重复的只写一次", () => {
+    const r = changeText(item("rollout", { images: [{ container: "store", from: "store:v1", to: "store:v2" }], sidecars: ["store"] }), resourcesZh);
+    expect(r.sub).toEqual(["store 的镜像从 store:v1 换成 store:v2", "改到了 sidecar：store"]);
+    expect(changeText(item("rollout", { resourcesChanged: true, sidecars: ["store", "proxy", "store"] }), resourcesZh).sub).toEqual(["改了资源申请或上限", "改到了 sidecar：proxy、store"]);
+  });
+
   it("镜像没变的发布也有说明：滚动重启、环境变量的值改了；什么都没认出来（含更早的记录）写明镜像没变", () => {
     expect(changeText(item("rollout", { restarted: true }), resourcesZh).sub).toEqual(["滚动重启"]);
     expect(changeText(item("rollout", { envChanged: true }), resourcesZh).sub).toEqual(["改了环境变量（个数没变）"]);

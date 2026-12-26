@@ -53,7 +53,7 @@ export const opsZh = {
   },
   previewLoading: "正在取现在的状态……",
   previewFailed: "取不到现在的状态，仍然可以执行。",
-  fields: { replicas: "副本数", container: "容器", image: "新镜像", imageNow: "现在是 {image}", replicasHint: "填 0 或正整数" },
+  fields: { replicas: "副本数", container: "容器", image: "新镜像", imageNow: "现在是 {image}", replicasHint: "填 0 或正整数", sidecarLocked: "{container} 是 sidecar，还不能在这里换镜像：改它的清单再部署。" },
   done: {
     scale: "已下发：{name} 的副本数调到 {n}",
     restart: "已下发：滚动重启 {name}",

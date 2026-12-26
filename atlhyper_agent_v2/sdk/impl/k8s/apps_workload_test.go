@@ -2,10 +2,12 @@ package k8s
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/model_v3/command"
 
 	appsv1 "k8s.io/api/apps/v1"
@@ -150,5 +152,30 @@ func TestWorkloadWrites_PatchOnlyChangedFields(t *testing.T) {
 	got, _ := cs.AppsV1().Deployments("shop").Get(ctx, "web", metav1.GetOptions{})
 	if cmd := got.Spec.Template.Spec.Containers[0].Command; len(cmd) != 3 {
 		t.Errorf("没改的字段原样保留：%v", cmd)
+	}
+}
+
+// sidecar 写在初始化容器里：照主容器的写法改会新加一个同名的主容器，⛔ 不能写；明说 sidecar 还不能在这里改，不说成「没有这个容器」
+func TestWorkloadWrites_SidecarRefused(t *testing.T) {
+	ctx := context.Background()
+	always := corev1.ContainerRestartPolicyAlways
+	tpl := podTemplate("app")
+	tpl.Spec.InitContainers = []corev1.Container{{Name: "store", Image: "store:v1", RestartPolicy: &always}, {Name: "setup", Image: "setup:v1"}}
+	cs := fake.NewSimpleClientset(&appsv1.StatefulSet{ObjectMeta: metav1.ObjectMeta{Name: "db", Namespace: "data"}, Spec: appsv1.StatefulSetSpec{Template: tpl}})
+	c := &Client{clientset: cs}
+	for name, err := range map[string]error{
+		"换镜像": c.UpdateWorkloadImage(ctx, "StatefulSet", "data", "db", "store", "store:v2", noGuard),
+		"改资源": c.SetWorkloadResources(ctx, "StatefulSet", "data", "db", "store", nil, map[string]string{"memory": "8Gi"}, noGuard),
+	} {
+		if !errors.Is(err, sdk.ErrSidecarNotEditable) || !strings.Contains(err.Error(), "store") {
+			t.Errorf("%s：%v", name, err)
+		}
+	}
+	if err := c.UpdateWorkloadImage(ctx, "StatefulSet", "data", "db", "setup", "setup:v2", noGuard); err == nil || errors.Is(err, sdk.ErrSidecarNotEditable) {
+		t.Errorf("普通的初始化容器不是 sidecar，照旧说没有这个容器：%v", err)
+	}
+	ss, _ := cs.AppsV1().StatefulSets("data").Get(ctx, "db", metav1.GetOptions{})
+	if len(ss.Spec.Template.Spec.Containers) != 1 || ss.Spec.Template.Spec.InitContainers[0].Image != "store:v1" {
+		t.Errorf("什么都没改：%+v", ss.Spec.Template.Spec)
 	}
 }

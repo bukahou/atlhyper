@@ -3,6 +3,7 @@ package changes
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -53,8 +54,16 @@ func (r *ChangeRecorder) baselineRollouts(ctx context.Context, clusterID string,
 				continue
 			}
 			detail := map[string]any{}
+			var images []imageChange
 			if c.from != "" && c.to != "" && c.from != c.to {
-				detail["images"] = []imageChange{{Container: container, From: c.from, To: c.to}}
+				images = append(images, imageChange{Container: container, From: c.from, To: c.to})
+			}
+			if len(c.sidecars) > 0 {
+				images = append(images, c.sidecars...)
+				detail[DetailSidecars] = containersOf(c.sidecars)
+			}
+			if len(images) > 0 {
+				detail["images"] = images
 			}
 			out = append(out, database.ChangeEvent{
 				ID: r.newID(), ClusterID: clusterID, At: c.at.UTC(), Kind: KindRollout, EntityKey: key,
@@ -85,24 +94,28 @@ func (r *ChangeRecorder) lastRolloutImages(ctx context.Context, clusterID, key s
 	return d.Images, true
 }
 
-// sameAsRecorded 补记的这一次与库里这个对象最近一条发布是同一次变化：镜像的前后值都相同。
+// sameAsRecorded 补记的这一次与库里这个对象最近一条发布是同一次变化：镜像的前后值都相同（主容器没换、只换了 sidecar 的看 sidecar）。
 // Recreate 的新 ReplicaSet 等旧 Pod 停掉才建，晚于旧主控按模板变化记下的那一条，只按时间认不出来（主控自己的发布就是这样）。
 // 镜像没变的那次发布（只改了环境变量等）比不出前后值，不算同一次，照常补记
 func sameAsRecorded(c missedRollout, container string, recorded []imageChange) bool {
-	if c.from == "" || c.to == "" || SameImage(c.from, c.to) {
-		return false
+	want := c.sidecars
+	if c.from != "" && c.to != "" && !SameImage(c.from, c.to) {
+		want = []imageChange{{Container: container, From: c.from, To: c.to}}
 	}
-	for _, rec := range recorded {
-		if rec.Container == container && SameImage(rec.From, c.from) && SameImage(rec.To, c.to) {
-			return true
+	for _, w := range want {
+		if !slices.ContainsFunc(recorded, func(rec imageChange) bool {
+			return rec.Container == w.Container && SameImage(rec.From, w.From) && SameImage(rec.To, w.To)
+		}) {
+			return false
 		}
 	}
-	return false
+	return len(want) > 0
 }
 
 type missedRollout struct {
 	at       time.Time
 	from, to string
+	sidecars []imageChange // 各 sidecar 换过的镜像
 }
 
 // createdTogether ReplicaSet 与 Deployment 同时创建（旧版 Agent 没带版本号时，据此认出第一个版本）
@@ -130,11 +143,11 @@ func missedRollouts(sets []cluster.ReplicaSet, deploymentCreated, recorded, cuto
 		if first || !rs.CreatedAt.After(cutoff) || !rs.CreatedAt.After(recorded) {
 			continue
 		}
-		from := ""
+		m := missedRollout{at: rs.CreatedAt, to: rs.Image}
 		if i > 0 {
-			from = sets[i-1].Image
+			m.from, m.sidecars = sets[i-1].Image, missedSidecarImages(sets[i-1].SidecarImages, rs.SidecarImages)
 		}
-		out = append(out, missedRollout{at: rs.CreatedAt, from: from, to: rs.Image})
+		out = append(out, m)
 	}
 	return out
 }

@@ -204,6 +204,12 @@ func TestSameAsRecorded(t *testing.T) {
 			t.Errorf("%s：got %v want %v", name, got, tc.want)
 		}
 	}
+	// 主容器没换、只换了 sidecar：看 sidecar 的那一条记过没有
+	store := []imageChange{{Container: "store", From: "store:v1", To: "store:v2"}}
+	only := missedRollout{from: "api:v2", to: "api:v2", sidecars: store}
+	if !sameAsRecorded(only, "app", store) || sameAsRecorded(only, "app", rec) {
+		t.Error("只换了 sidecar 的按 sidecar 的前后值认")
+	}
 	if sameAsRecorded(missedRollout{from: "api:v1", to: "api:v2"}, "app", nil) {
 		t.Error("库里没有记录时不算同一次")
 	}

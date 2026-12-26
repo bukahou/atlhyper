@@ -1,11 +1,15 @@
 package k8s
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"AtlHyper/model_v3/cluster"
 
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 )
 
 // podWithSidecar 一个主容器、一个普通初始化容器、一个 restartPolicy: Always 的初始化容器（sidecar）
@@ -76,5 +80,50 @@ func TestConvertPod_SidecarBlocksStart(t *testing.T) {
 	}))
 	if starting.Status.Reason != "PodInitializing" {
 		t.Errorf("sidecar 在跑、还没就绪：原因 %q，要照旧 PodInitializing", starting.Status.Reason)
+	}
+}
+
+func templateWithSidecar() corev1.PodTemplateSpec {
+	return corev1.PodTemplateSpec{Spec: podWithSidecar("Running", func(p *corev1.Pod) {
+		p.Spec.InitContainers[1].Resources.Limits = corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("4Gi")}
+	}).Spec}
+}
+
+// 工作负载的模板：sidecar 另列一份、带镜像与资源量，不混进主容器（旧版主控把 Containers 里的都当主容器，
+// 混进去会被记成一次发布、给出能改它的建议）；普通的初始化容器两边都不进
+func TestConvertPodTemplate_Sidecars(t *testing.T) {
+	spec := templateWithSidecar().Spec
+	tpl := convertPodTemplate(&spec)
+	if len(tpl.Containers) != 1 || tpl.Containers[0].Name != "app" {
+		t.Errorf("主容器照旧只有一个：%+v", tpl.Containers)
+	}
+	if len(tpl.Sidecars) != 1 || tpl.Sidecars[0].Name != "store" || tpl.Sidecars[0].Image != "store:v1" || tpl.Sidecars[0].Limits["memory"] != "4Gi" {
+		t.Errorf("sidecar 带镜像与资源量：%+v", tpl.Sidecars)
+	}
+	// 没有 sidecar 时是空数组：主控分得开「没有」与「旧版的不带」
+	b, err := json.Marshal(convertPodTemplate(&corev1.PodSpec{Containers: []corev1.Container{{Name: "app"}}}))
+	if err != nil || !strings.Contains(string(b), `"sidecars":[]`) {
+		t.Errorf("没有 sidecar：%s %v", b, err)
+	}
+}
+
+// 历史版本里各 sidecar 用的镜像：主控停着时换过的，起来后按它补记
+func TestConvertReplicaSet_SidecarImages(t *testing.T) {
+	one := int32(1)
+	rs := ConvertReplicaSet(&appsv1.ReplicaSet{Spec: appsv1.ReplicaSetSpec{Replicas: &one, Template: templateWithSidecar()}})
+	if rs.Image != "app:v1" || len(rs.SidecarImages) != 1 || rs.SidecarImages["store"] != "store:v1" {
+		t.Errorf("主容器的镜像照旧，sidecar 的另给：%+v %v", rs.Image, rs.SidecarImages)
+	}
+	plain := ConvertReplicaSet(&appsv1.ReplicaSet{Spec: appsv1.ReplicaSetSpec{Replicas: &one}})
+	if plain.SidecarImages != nil {
+		t.Errorf("没有 sidecar 的不带：%v", plain.SidecarImages)
+	}
+}
+
+// Pod 里的 sidecar 标出来（容器清单里照旧和主容器排在一起）
+func TestConvertPod_SidecarMarked(t *testing.T) {
+	pod := ConvertPod(podWithSidecar("Running", nil))
+	if pod.Containers[0].Sidecar || !pod.Containers[1].Sidecar || pod.InitContainers[0].Sidecar {
+		t.Errorf("只有 store 是 sidecar：%+v %+v", pod.Containers, pod.InitContainers)
 	}
 }

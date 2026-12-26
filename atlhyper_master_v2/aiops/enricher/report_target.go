@@ -63,6 +63,10 @@ func (t reportTargets) withTargetIssues(clusterID, prefix string, c *model.PlanC
 			Value: toolkit.ClipValue(object), Detail: describeTargetMissing(c.Target, check)})
 	case containerAt >= 0 && c.ChangesContainer() && len(check.Containers) > 0:
 		issues[containerAt].Detail += fmt.Sprintf("；%s 的容器是：%s", object, listNames(check.Containers))
+	case check.ContainerIsSidecar:
+		return append(issues, toolkit.ParamIssue{Field: prefix + ".container", Category: toolkit.IssueInvalidValue, Section: SectionChange,
+			Value: toolkit.ClipValue(c.Container), Detail: fmt.Sprintf("%s 是 sidecar（写在初始化容器里），还不能在这里改；%s 能改的容器是：%s。要改 sidecar 时不写 change，在 command 里写怎么改",
+				toolkit.ClipValue(c.Container), object, listNames(check.Containers))})
 	case check.ContainerMissing:
 		return append(issues, toolkit.ParamIssue{Field: prefix + ".container", Category: toolkit.IssueInvalidValue, Section: SectionChange,
 			Value: toolkit.ClipValue(c.Container), Detail: describeContainerMissing(object, c.Container, check.Containers)})

@@ -9800,6 +9800,11 @@ components:
                 type: string
               to:
                 type: string
+        sidecars:
+          type: array
+          description: rollout：改到的 sidecar 容器（换镜像、改资源、改别的设置、加或减一个）；没改到 sidecar 时不给。images 里也列着它们，「发布到哪一版」（version）不看它们
+          items:
+            type: string
         resourcesChanged:
           type: boolean
           description: rollout：requests / limits 改过
@@ -17244,10 +17249,13 @@ components:
     RightsizingContainer:
       type: object
       additionalProperties: false
-      required: [name, cpu, memory]
+      required: [name, sidecar, cpu, memory]
       properties:
         name:
           type: string
+        sidecar:
+          type: boolean
+          description: 是 sidecar（写成初始化容器、一直跑到 Pod 结束的），排在主容器后面；列出申请与实际用量，不参与判断、不给建议
         cpu:
           $ref: '#/components/schemas/ResourceUse'
         memory:
@@ -21918,7 +21926,7 @@ components:
               items:
                 type: object
                 additionalProperties: false
-                required: [name, image, cpuRequest, cpuLimit, memoryRequest, memoryLimit, envs, envFromSecrets]
+                required: [name, sidecar, image, cpuRequest, cpuLimit, memoryRequest, memoryLimit, envs, envFromSecrets]
                 description: 资源用 K8s 的写法（200m、512Mi），没写为空串
                 properties:
                   envs:
@@ -21933,6 +21941,9 @@ components:
                       type: string
                   name:
                     type: string
+                  sidecar:
+                    type: boolean
+                    description: 是 sidecar（写成初始化容器、一直跑到 Pod 结束的），排在主容器后面；还不能在这里改镜像、改资源
                   image:
                     type: string
                   cpuRequest:
@@ -22549,10 +22560,13 @@ components:
     DetailContainer:
       type: object
       additionalProperties: false
-      required: [name, image, requests, limits, ports, readiness, liveness]
+      required: [name, sidecar, image, requests, limits, ports, readiness, liveness]
       properties:
         name:
           type: string
+        sidecar:
+          type: boolean
+          description: 是 sidecar（写成初始化容器、一直跑到 Pod 结束的），排在主容器后面
         image:
           type: string
         requests:
@@ -22901,10 +22915,13 @@ components:
     PodDetailContainer:
       type: object
       additionalProperties: false
-      required: [name, image, requests, limits, ports, readiness, liveness, state, stateReason, ready, restarts, lastTermination, envs]
+      required: [name, sidecar, image, requests, limits, ports, readiness, liveness, state, stateReason, ready, restarts, lastTermination, envs]
       properties:
         name:
           type: string
+        sidecar:
+          type: boolean
+          description: 是 sidecar（写成初始化容器、一直跑到 Pod 结束的），排在主容器后面
         image:
           type: string
         requests:
@@ -23705,12 +23722,15 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [name, image]
+            required: [name, image, sidecar]
             properties:
               name:
                 type: string
               image:
                 type: string
+              sidecar:
+                type: boolean
+                description: 是 sidecar：列出来，还不能在这里换它的镜像
         argo:
           allOf:
           - $ref: '#/components/schemas/PlanArgo'

@@ -239,3 +239,31 @@ func TestPlan_AutoApproveTargetMissing(t *testing.T) {
 		t.Errorf("web 没执行、db 执行了：%+v", h.audit.logs)
 	}
 }
+
+// 要改的是 sidecar：明说还不能在这里改，⛔ 不建方案（照主容器的写法改会新加一个同名的主容器）、不说成没有这个容器
+func TestSidecarNotEditable(t *testing.T) {
+	h := newHarness(t)
+	snap := targetSnap()
+	for i := range snap.Deployments {
+		if snap.Deployments[i].Summary.Name == "db" {
+			snap.Deployments[i].Template.Sidecars = []cluster.ContainerDetail{{Name: "store", Image: "store:v1", Limits: map[string]string{"memory": "4Gi"}}}
+		}
+	}
+	h.setSnap(snap)
+	for name, c := range map[string]model.PlanChange{
+		"换镜像": {Kind: model.ChangeUpdateImage, Target: target("Deployment", "db"), Container: "store", Image: "store:v2"},
+		"改资源": {Kind: model.ChangeSetResources, Target: target("Deployment", "db"), Container: "store", Limits: map[string]string{"memory": "8Gi"}},
+	} {
+		if got := TargetInSnapshot(snap, c); !got.ContainerIsSidecar || !got.Missing() {
+			t.Errorf("%s：核对 %+v", name, got)
+		}
+		_, err := h.svc.ProposeChange(context.Background(), "c1", model.PlanSourceManual, c, "alice")
+		if !errors.Is(err, model.ErrPlanInvalid) || !strings.Contains(err.Error(), "sidecar") || !strings.Contains(err.Error(), "store") {
+			t.Errorf("%s：建方案 %v", name, err)
+		}
+	}
+	// 主容器照旧能建
+	if _, err := h.svc.ProposeChange(context.Background(), "c1", model.PlanSourceManual, *memChange("1Gi"), "alice"); err != nil {
+		t.Errorf("主容器：%v", err)
+	}
+}

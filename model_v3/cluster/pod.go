@@ -73,6 +73,8 @@ type PodCondition struct {
 // PodContainerDetail Pod 容器详情（合并 spec + status）
 type PodContainerDetail struct {
 	Name string `json:"name"`
+	// Sidecar 写成初始化容器、但一直跑到 Pod 结束的（见 PodTemplate.Sidecars）；旧版 Agent 不带
+	Sidecar bool `json:"sidecar,omitempty"`
 	// Image 运行中的镜像（容器状态里的；还没有状态时为 spec 写的）
 	Image string `json:"image"`
 	// SpecImage Pod spec 里写的镜像；ImageID 运行中的镜像 ID（容器状态的 imageID）。旧版 Agent 不带

@@ -177,10 +177,10 @@ func maybeApplied(err error) bool {
 	return true
 }
 
-// workload 三种工作负载里这一个：Pod 模板的容器给 change 用
+// workload 三种工作负载里这一个：Pod 模板给 change 用
 type workload struct {
 	metav1.Object
-	containers []corev1.Container
+	pod *corev1.PodSpec
 }
 
 func (c *Client) readWorkload(ctx context.Context, kind, namespace, name string) (metav1.Object, error) {
@@ -190,28 +190,28 @@ func (c *Client) readWorkload(ctx context.Context, kind, namespace, name string)
 		if err != nil {
 			return nil, err
 		}
-		return workload{d, d.Spec.Template.Spec.Containers}, nil
+		return workload{d, &d.Spec.Template.Spec}, nil
 	case "StatefulSet":
 		s, err := c.GetStatefulSet(ctx, namespace, name)
 		if err != nil {
 			return nil, err
 		}
-		return workload{s, s.Spec.Template.Spec.Containers}, nil
+		return workload{s, &s.Spec.Template.Spec}, nil
 	case "DaemonSet":
 		d, err := c.GetDaemonSet(ctx, namespace, name)
 		if err != nil {
 			return nil, err
 		}
-		return workload{d, d.Spec.Template.Spec.Containers}, nil
+		return workload{d, &d.Spec.Template.Spec}, nil
 	}
 	return nil, unsupportedKind(kind)
 }
 
-// writeWorkload 改一个工作负载：change 按它现在的容器给出补丁
-func (c *Client) writeWorkload(ctx context.Context, kind, namespace, name string, guard command.WriteGuard, change func(containers []corev1.Container) (patchBody, error)) error {
+// writeWorkload 改一个工作负载：change 按它现在的 Pod 模板给出补丁
+func (c *Client) writeWorkload(ctx context.Context, kind, namespace, name string, guard command.WriteGuard, change func(pod *corev1.PodSpec) (patchBody, error)) error {
 	return guardedPatch{
 		read:   func(ctx context.Context) (metav1.Object, error) { return c.readWorkload(ctx, kind, namespace, name) },
-		change: func(current metav1.Object) (patchBody, error) { return change(current.(workload).containers) },
+		change: func(current metav1.Object) (patchBody, error) { return change(current.(workload).pod) },
 		send: func(ctx context.Context, patch []byte) error {
 			return c.patchWorkload(ctx, kind, namespace, name, patch)
 		},

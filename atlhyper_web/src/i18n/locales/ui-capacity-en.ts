@@ -87,6 +87,7 @@ export const capacityEn: typeof capacityZh = {
     sub: "{namespace} · {n} {n|Pod|Pods}",
     bar: "Requested {req} · used {p95}",
     barNoRequest: "No request · used {p95}",
+    sidecar: "Sidecar {container}: CPU {cpu}; memory {memory}",
     cores: "{n} {n|core|cores}",
     verdicts: { tight: "Too little", under: "A bit low", over: "Too much", fine: "Fits", no_request: "No request", no_data: "Too little data" },
     advice: {

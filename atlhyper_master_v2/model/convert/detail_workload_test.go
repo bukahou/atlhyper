@@ -97,3 +97,24 @@ func TestPodDetail_OwnerAndContainers(t *testing.T) {
 		t.Errorf("容器 %+v", c)
 	}
 }
+
+// 资源抽屉：工作负载模板里的 sidecar 与 Pod 里的 sidecar 都标出来
+func TestDetail_SidecarsMarked(t *testing.T) {
+	tpl := cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "app", Image: "app:v1"}},
+		Sidecars: []cluster.ContainerDetail{{Name: "store", Image: "store:v1", Limits: map[string]string{"memory": "4Gi"}}}}
+	snap := &cluster.ClusterSnapshot{}
+	now := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	for name, got := range map[string][]model.DetailContainer{
+		"Deployment":  DeploymentDetail(&cluster.Deployment{Template: tpl}, snap, nil, now).Containers,
+		"StatefulSet": StatefulSetDetail(&cluster.StatefulSet{Template: tpl}, snap, now).Containers,
+		"DaemonSet":   DaemonSetDetail(&cluster.DaemonSet{Template: tpl}, snap, now).Containers,
+	} {
+		if len(got) != 2 || got[0].Name != "app" || got[0].Sidecar || got[1].Name != "store" || !got[1].Sidecar || got[1].Limits.MemoryBytes == nil || *got[1].Limits.MemoryBytes != 4<<30 {
+			t.Errorf("%s：%+v", name, got)
+		}
+	}
+	pod := PodDetail(&cluster.Pod{Containers: []cluster.PodContainerDetail{{Name: "app"}, {Name: "store", Sidecar: true}}}, snap).Containers
+	if len(pod) != 2 || pod[0].Sidecar || !pod[1].Sidecar {
+		t.Errorf("Pod：%+v", pod)
+	}
+}

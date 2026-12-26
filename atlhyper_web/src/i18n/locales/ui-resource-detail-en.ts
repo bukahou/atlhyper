@@ -89,6 +89,8 @@ export const resourceDetailEn: (typeof resourcesZh)["detail"] = {
   paused: "Rollout paused",
   created: "Created",
   containers: "Containers",
+  sidecar: "sidecar",
+  sidecarName: "{name} (sidecar)",
   pods: "Pods",
   noPods: "No Pods right now.",
   cpu: "CPU",

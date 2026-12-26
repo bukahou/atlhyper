@@ -1,4 +1,5 @@
 /** 服务详情的版面：没有异常时三张图在第一屏，左右两张卡不留大片空白 */
+import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { changes, single } from "../data/changes";
 import { checkoutDetail, checkoutReleases } from "../data/services";
@@ -112,4 +113,34 @@ test("最慢的请求：选 7 天、时间带日期时，最右边的成功 / �
   const card = (await p.locator(".card", { has: table }).boundingBox())!;
   const last = (await table.getByRole("link").first().locator(":scope > span").last().boundingBox())!;
   expect(card.x + card.width - last.x - last.width, "右边留着卡片的边距").toBeGreaterThan(8);
+});
+
+test("配置页签：sidecar 的镜像与资源列出来、标明是 sidecar", async ({ page: p, app, t }) => {
+  const c = t.ui.services.detail.config;
+  await app.open(paths.service("shop", "checkout", "config"));
+  const card = p.locator(".card", { has: p.getByRole("heading", { name: c.title, exact: true }) });
+  const name = fill(t.ui.resources.detail.sidecarName, { name: "tls-proxy" });
+  await expect(card.getByText(`${c.image} · ${name}`)).toBeVisible();
+  await expect(card.getByText("registry.example.com/platform/tls-proxy:1.8.2")).toBeVisible();
+  await expect(card.getByText(`${c.memory} · ${name}`)).toBeVisible();
+  await expect(card.getByText(`${c.image} · checkout`)).toBeVisible();
+});
+
+test("换镜像：选到 sidecar 时说还不能在这里换，提交不了；换回主容器照常", async ({ page: p, app, backend, t }) => {
+  const o = t.ui.ops;
+  backend.on("GET /api/v2/ops/preview", {
+    kind: "deployment", action: "image", facts: [], warnings: [], argo: null, impact: null,
+    containers: [{ name: "checkout", image: "checkout:3.5.6", sidecar: false }, { name: "tls-proxy", image: "tls-proxy:1.8.2", sidecar: true }],
+  });
+  await app.open(paths.service("shop", "checkout", "config"));
+  await p.getByRole("button", { name: o.actions.image }).click();
+  const dialog = p.getByRole("dialog");
+  const confirm = dialog.getByRole("button", { name: o.confirm.image });
+  await dialog.getByLabel(o.fields.image).fill("checkout:3.5.7");
+  await expect(confirm).toBeEnabled();
+  await dialog.getByLabel(o.fields.container).selectOption("tls-proxy");
+  await expect(dialog.getByText(fill(o.fields.sidecarLocked, { container: "tls-proxy" }))).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(o.fields.container).selectOption("checkout");
+  await expect(confirm).toBeEnabled();
 });

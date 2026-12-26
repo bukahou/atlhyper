@@ -11,6 +11,7 @@ import (
 type workloadSpec struct {
 	ref        model.CapacityWorkload
 	containers []cluster.ContainerDetail
+	sidecars   []cluster.ContainerDetail // 只列用量，不判断、不给建议：还不能在这里改它
 	pods       int
 	podNames   []string // 快照里现在的 Pod（调低申请要它们各自都有持续的读数）
 }
@@ -34,7 +35,7 @@ func indexWorkloads(snap *cluster.ClusterSnapshot) *workloadIndex {
 	}
 	add := func(kind, ns, name string, tpl cluster.PodTemplate) string {
 		k := workloadKey(kind, ns, name)
-		idx.specs[k] = &workloadSpec{ref: model.CapacityWorkload{Kind: kind, Namespace: ns, Name: name}, containers: tpl.Containers}
+		idx.specs[k] = &workloadSpec{ref: model.CapacityWorkload{Kind: kind, Namespace: ns, Name: name}, containers: tpl.Containers, sidecars: tpl.Sidecars}
 		return k
 	}
 	for i := range snap.Deployments {

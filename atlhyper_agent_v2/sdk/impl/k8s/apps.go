@@ -55,14 +55,14 @@ func (c *Client) ScaleWorkload(ctx context.Context, kind, namespace, name string
 	if kind == "DaemonSet" {
 		return unsupportedKind(kind)
 	}
-	return c.writeWorkload(ctx, kind, namespace, name, guard, func([]corev1.Container) (patchBody, error) {
+	return c.writeWorkload(ctx, kind, namespace, name, guard, func(*corev1.PodSpec) (patchBody, error) {
 		return patchBody{"spec": map[string]any{"replicas": replicas}}, nil
 	})
 }
 
 // RestartWorkload 改 Pod 模板的 annotation 触发滚动更新
 func (c *Client) RestartWorkload(ctx context.Context, kind, namespace, name string, guard command.WriteGuard) error {
-	return c.writeWorkload(ctx, kind, namespace, name, guard, func([]corev1.Container) (patchBody, error) {
+	return c.writeWorkload(ctx, kind, namespace, name, guard, func(*corev1.PodSpec) (patchBody, error) {
 		return restartPatch(time.Now()), nil
 	})
 }
@@ -71,8 +71,8 @@ func (c *Client) RestartWorkload(ctx context.Context, kind, namespace, name stri
 //
 // container 必填：改哪个容器由调用方明确指定（参数在 command.UpdateImageParams 里校验）
 func (c *Client) UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string, guard command.WriteGuard) error {
-	return c.writeWorkload(ctx, kind, namespace, name, guard, func(containers []corev1.Container) (patchBody, error) {
-		if _, err := findContainer(containers, container); err != nil {
+	return c.writeWorkload(ctx, kind, namespace, name, guard, func(pod *corev1.PodSpec) (patchBody, error) {
+		if _, err := findContainer(pod, container); err != nil {
 			return nil, err
 		}
 		return imagePatch(container, image), nil
@@ -91,11 +91,16 @@ func mergeQuantities(current corev1.ResourceList, changed map[string]string) map
 	return out
 }
 
-// findContainer Pod 模板里要有这个容器（没有时 strategic merge 会新加一个，⛔ 不能这样）
-func findContainer(containers []corev1.Container, name string) (*corev1.Container, error) {
-	for i := range containers {
-		if containers[i].Name == name {
-			return &containers[i], nil
+// findContainer Pod 模板里要有这个主容器（没有时 strategic merge 会新加一个，⛔ 不能这样）
+func findContainer(pod *corev1.PodSpec, name string) (*corev1.Container, error) {
+	for i := range pod.Containers {
+		if pod.Containers[i].Name == name {
+			return &pod.Containers[i], nil
+		}
+	}
+	for i := range pod.InitContainers {
+		if c := &pod.InitContainers[i]; c.Name == name && sdk.IsSidecar(c) {
+			return nil, fmt.Errorf("%w：%s", sdk.ErrSidecarNotEditable, name)
 		}
 	}
 	return nil, fmt.Errorf("container %s not found in the pod template", name)
@@ -134,8 +139,8 @@ func templatePatch(template map[string]any) patchBody {
 // SetWorkloadResources 改一个容器的 requests / limits，触发滚动更新。
 // 容器必须存在；只写给出的项（strategic merge 按容器名合并，其它项保留）
 func (c *Client) SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string, guard command.WriteGuard) error {
-	return c.writeWorkload(ctx, kind, namespace, name, guard, func(containers []corev1.Container) (patchBody, error) {
-		ct, err := findContainer(containers, container)
+	return c.writeWorkload(ctx, kind, namespace, name, guard, func(pod *corev1.PodSpec) (patchBody, error) {
+		ct, err := findContainer(pod, container)
 		if err != nil {
 			return nil, err
 		}

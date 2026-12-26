@@ -38,6 +38,7 @@ func TargetInSnapshot(snap *cluster.ClusterSnapshot, c model.PlanChange) model.C
 		out.Containers[i] = ct.Name
 	}
 	out.ContainerMissing = c.ChangesContainer() && w.container(c.Container) == nil
+	out.ContainerIsSidecar = out.ContainerMissing && w.hasSidecar(c.Container)
 	if c.Kind == model.ChangeRollbackImage && !out.ContainerMissing {
 		out.Rollback = rollbackProblem(snap, c)
 		if out.Rollback == model.TargetRollbackNoHistory {
@@ -45,6 +46,15 @@ func TargetInSnapshot(snap *cluster.ClusterSnapshot, c model.PlanChange) model.C
 		}
 	}
 	return out
+}
+
+// refuseSidecar 要改的是 sidecar 时不建方案：现在只能改主容器（照主容器的写法改，会新加一个同名的主容器）。
+// 快照读不到、对象这一类没采到时核对不了，放行：执行方自己也会拒绝
+func (s *PlanService) refuseSidecar(clusterID string, c model.PlanChange) error {
+	if check, err := s.CheckTarget(clusterID, c); err == nil && check.ContainerIsSidecar {
+		return fmt.Errorf("%w：%s 是 sidecar，还不能在这里改", model.ErrPlanInvalid, c.Container)
+	}
+	return nil
 }
 
 // rollbackProblem 回到上一次的镜像定不出镜像的原因（model.TargetRollback*）；定得出时为空串。

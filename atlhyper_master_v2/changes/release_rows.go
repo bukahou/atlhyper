@@ -2,6 +2,7 @@ package changes
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -16,10 +17,10 @@ const ReleaseWithin = 10 * time.Minute
 // digestShown 只有摘要的镜像写摘要的前几位
 const digestShown = 12
 
-// VersionOf 一次发布换镜像的前后两版：几个容器一起换时看第一个，同一个容器连着换了几版时从第一版到最后一版。
+// VersionOf 一次发布换镜像的前后两版：几个容器一起换时看第一个（sidecar 不算：它的版本不是服务的版本），同一个容器连着换了几版时从第一版到最后一版。
 // 没换镜像、或两版写出来一样（只换了镜像仓库）时为 nil
 func VersionOf(detail json.RawMessage) *model.ChangeVersion {
-	from, to := firstImageChange(detail)
+	from, to := FirstImageChange(detail)
 	a, b := versionLabel(from), versionLabel(to)
 	if a == "" || b == "" || a == b {
 		return nil
@@ -30,16 +31,17 @@ func VersionOf(detail json.RawMessage) *model.ChangeVersion {
 	return &model.ChangeVersion{From: a, To: b}
 }
 
-// firstImageChange 第一个换了镜像的容器：最早的旧镜像与最后的新镜像
-func firstImageChange(detail json.RawMessage) (from, to string) {
+// FirstImageChange 第一个换了镜像的主容器：最早的旧镜像与最后的新镜像
+func FirstImageChange(detail json.RawMessage) (from, to string) {
 	var d struct {
-		Images []struct {
-			Container string `json:"container"`
-			From      string `json:"from"`
-			To        string `json:"to"`
-		} `json:"images"`
+		Images   []imageChange `json:"images"`
+		Sidecars []string      `json:"sidecars"`
 	}
-	if json.Unmarshal(detail, &d) != nil || len(d.Images) == 0 {
+	if json.Unmarshal(detail, &d) != nil {
+		return "", ""
+	}
+	d.Images = slices.DeleteFunc(d.Images, func(c imageChange) bool { return slices.Contains(d.Sidecars, c.Container) })
+	if len(d.Images) == 0 {
 		return "", ""
 	}
 	from = d.Images[0].From
@@ -105,7 +107,7 @@ func releaseKeyOf(it model.ChangeItem) (releaseKey, bool) {
 	if it.Kind != KindRollout || it.Version == nil {
 		return releaseKey{}, false
 	}
-	_, to := firstImageChange(it.Detail)
+	_, to := FirstImageChange(it.Detail)
 	return releaseKey{app: releaseApp(it), version: versionLabel(to)}, true
 }
 

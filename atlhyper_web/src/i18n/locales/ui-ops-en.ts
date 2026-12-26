@@ -53,7 +53,7 @@ export const opsEn: typeof opsZh = {
   },
   previewLoading: "Loading the current state…",
   previewFailed: "Couldn’t load the current state. You can still go ahead.",
-  fields: { replicas: "Replicas", container: "Container", image: "New image", imageNow: "Now {image}", replicasHint: "Enter 0 or a positive whole number" },
+  fields: { replicas: "Replicas", container: "Container", image: "New image", imageNow: "Now {image}", replicasHint: "Enter 0 or a positive whole number", sidecarLocked: "{container} is a sidecar. Its image can’t be changed here yet: change its manifest and deploy it." },
   done: {
     scale: "Sent: scale {name} to {n}",
     restart: "Sent: rolling restart of {name}",

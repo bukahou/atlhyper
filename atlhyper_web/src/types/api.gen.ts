@@ -4106,6 +4106,8 @@ export interface components {
                 from: string;
                 to: string;
             }[];
+            /** @description rollout：改到的 sidecar 容器（换镜像、改资源、改别的设置、加或减一个）；没改到 sidecar 时不给。images 里也列着它们，「发布到哪一版」（version）不看它们 */
+            sidecars?: string[];
             /** @description rollout：requests / limits 改过 */
             resourcesChanged?: boolean;
             /** @description rollout：环境变量个数没变、名字或值改过（值不进记录） */
@@ -8214,6 +8216,8 @@ export interface components {
         };
         RightsizingContainer: {
             name: string;
+            /** @description 是 sidecar（写成初始化容器、一直跑到 Pod 结束的），排在主容器后面；列出申请与实际用量，不参与判断、不给建议 */
+            sidecar: boolean;
             cpu: components["schemas"]["ResourceUse"];
             memory: components["schemas"]["ResourceUse"];
         };
@@ -10615,6 +10619,8 @@ export interface components {
                     /** @description 用 envFrom 整份引用的 Secret 的名字（去重，按出现顺序）：键名就是环境变量名、只给能看 Secret 的人，这里不展开、不算进 envCount；页面每个写一行「另有来自 Secret <名字> 的全部键」 */
                     envFromSecrets: string[];
                     name: string;
+                    /** @description 是 sidecar（写成初始化容器、一直跑到 Pod 结束的），排在主容器后面；还不能在这里改镜像、改资源 */
+                    sidecar: boolean;
                     image: string;
                     cpuRequest: string;
                     cpuLimit: string;
@@ -10926,6 +10932,8 @@ export interface components {
         };
         DetailContainer: {
             name: string;
+            /** @description 是 sidecar（写成初始化容器、一直跑到 Pod 结束的），排在主容器后面 */
+            sidecar: boolean;
             image: string;
             requests: components["schemas"]["DetailResources"];
             limits: components["schemas"]["DetailResources"];
@@ -11081,6 +11089,8 @@ export interface components {
         };
         PodDetailContainer: {
             name: string;
+            /** @description 是 sidecar（写成初始化容器、一直跑到 Pod 结束的），排在主容器后面 */
+            sidecar: boolean;
             image: string;
             requests: components["schemas"]["DetailResources"];
             limits: components["schemas"]["DetailResources"];
@@ -11424,6 +11434,8 @@ export interface components {
             containers: {
                 name: string;
                 image: string;
+                /** @description 是 sidecar：列出来，还不能在这里换它的镜像 */
+                sidecar: boolean;
             }[];
             /** @description 工作负载归 Argo CD 管时，这个动作做了会不会被改回（与方案同一个判断；资源页只提醒、不拦）。副本数、镜像还没填时只有判断，gitEdits 为空；不归 Argo 管、或不是工作负载时为 null */
             argo: components["schemas"]["PlanArgo"] | null;

@@ -53,7 +53,7 @@ export const opsJa: typeof opsZh = {
   },
   previewLoading: "現在の状態を取得しています……",
   previewFailed: "現在の状態を取得できませんでした。実行はできます。",
-  fields: { replicas: "レプリカ数", container: "コンテナ", image: "新しいイメージ", imageNow: "現在は {image}", replicasHint: "0 以上の整数" },
+  fields: { replicas: "レプリカ数", container: "コンテナ", image: "新しいイメージ", imageNow: "現在は {image}", replicasHint: "0 以上の整数", sidecarLocked: "{container} はサイドカーのため、ここではイメージを変更できません。マニフェストを変更してデプロイしてください。" },
   done: {
     scale: "送信しました：{name} のレプリカ数を {n} に",
     restart: "送信しました：{name} をローリング再起動",

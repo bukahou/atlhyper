@@ -116,6 +116,8 @@ type ReplicaSet struct {
 	Revision string `json:"revision,omitempty"`
 	// Image 模板里第一个容器的镜像
 	Image string `json:"image,omitempty"`
+	// SidecarImages 模板里各 sidecar 的镜像（容器名 → 镜像）；没有 sidecar 的不带
+	SidecarImages map[string]string `json:"sidecarImages,omitempty"`
 }
 
 func (d *Deployment) GetName() string      { return d.Summary.Name }

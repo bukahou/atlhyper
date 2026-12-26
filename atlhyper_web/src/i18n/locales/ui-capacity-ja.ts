@@ -87,6 +87,7 @@ export const capacityJa: typeof capacityZh = {
     sub: "{namespace} · Pod {n} 個",
     bar: "要求 {req} · 実際 {p95}",
     barNoRequest: "要求なし · 実際 {p95}",
+    sidecar: "サイドカー {container}：CPU {cpu}、メモリ {memory}",
     cores: "{n} コア",
     verdicts: { tight: "不足", under: "少なめ", over: "多すぎ", fine: "適正", no_request: "要求なし", no_data: "データ不足" } as Record<string, string>,
     advice: {

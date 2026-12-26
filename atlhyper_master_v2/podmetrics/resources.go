@@ -45,8 +45,8 @@ func podContainers(p *cluster.Pod) []containerResources {
 }
 
 func templateContainers(t *cluster.PodTemplate) []containerResources {
-	out := make([]containerResources, 0, len(t.Containers))
-	for _, c := range t.Containers {
+	out := make([]containerResources, 0, len(t.Containers)+len(t.Sidecars))
+	for _, c := range t.LongRunning() { // 用量是整个 Pod 的合计，含 sidecar
 		out = append(out, containerResources{c.Requests, c.Limits})
 	}
 	return out

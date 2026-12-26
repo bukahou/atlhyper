@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 配置页签：服务的工作负载（后端按服务名对应规则认）的类型、副本、各容器的镜像与资源、配置来自哪些 ConfigMap、环境变量（字面值由后端按权限裁剪）；
+ * 配置页签：服务的工作负载（后端按服务名对应规则认）的类型、副本、各容器（sidecar 标明）的镜像与资源、配置来自哪些 ConfigMap、环境变量（字面值由后端按权限裁剪）；
  * envFrom 整份引用的 Secret 只写一行名字（键名要能看 Secret 才给，后端不展开）；
  * 操作按钮（Deployment 的调副本 / 重启 / 换镜像）复用资源抽屉的弹窗。
  */
@@ -37,8 +37,10 @@ export function ServiceConfig({ detail }: { detail: ServiceDetailView }) {
     [c.kind, `${kinds[w.kind] ?? w.kind} · ${ns}`],
     [c.replicas, fill(c.replicasText, { desired: w.desired, ready: w.ready })],
   ];
+  const d = t.ui.resources.detail;
+  const nameOf = (ct: (typeof w.containers)[number]) => (ct.sidecar ? fill(d.sidecarName, { name: ct.name }) : ct.name);
   for (const ct of w.containers) {
-    const suffix = w.containers.length > 1 ? ` · ${ct.name}` : "";
+    const suffix = w.containers.length > 1 ? ` · ${nameOf(ct)}` : "";
     rows.push([c.image + suffix, <span key="i" className="mono">{ct.image}</span>]);
     rows.push([c.cpu + suffix, res(ct.cpuRequest, ct.cpuLimit)]);
     rows.push([c.memory + suffix, res(ct.memoryRequest, ct.memoryLimit)]);
@@ -56,10 +58,9 @@ export function ServiceConfig({ detail }: { detail: ServiceDetailView }) {
     ),
   ]);
   rows.push([c.env, fill(c.envCount, { count: w.envCount })]);
-  const d = t.ui.resources.detail;
   const envRows: [string, React.ReactNode][] = w.containers.flatMap((ct) =>
     ct.envs.map((e): [string, React.ReactNode] => [
-      w.containers.length > 1 ? `${e.name} · ${ct.name}` : e.name,
+      w.containers.length > 1 ? `${e.name} · ${nameOf(ct)}` : e.name,
       e.valueFrom ? (
         <span key={e.name} className="mut2">{fill(d.envFrom, { ref: e.valueFrom })}</span>
       ) : e.valueHidden ? (
@@ -72,7 +73,7 @@ export function ServiceConfig({ detail }: { detail: ServiceDetailView }) {
     ]),
   );
   const secretLines = w.containers.flatMap((ct) =>
-    ct.envFromSecrets.map((name) => ({ key: `${ct.name}/${name}`, text: fill(c.envFromSecret, { name }) + (w.containers.length > 1 ? ` · ${ct.name}` : "") })),
+    ct.envFromSecrets.map((name) => ({ key: `${ct.name}/${name}`, text: fill(c.envFromSecret, { name }) + (w.containers.length > 1 ? ` · ${nameOf(ct)}` : "") })),
   );
   return (
     <Card title={c.title} aside={<UiLink href={paths.resources(w.kind, { namespace: ns, name: w.name })}>{c.openResource} →</UiLink>} className="c12" pad>

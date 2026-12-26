@@ -47,7 +47,7 @@ func serviceWorkload(snap *cluster.ClusterSnapshot, target serviceresolve.Servic
 	}
 	wl := &model.ServiceWorkload{Kind: kind, Name: name, Entity: aiops.EntityKey(ns, kind, name), Ready: counts.Ready, Desired: counts.Desired, Containers: []model.ServiceContainerSpec{}, ConfigMaps: []string{}}
 	cms := map[string]bool{}
-	for _, c := range tpl.Containers {
+	for i, c := range tpl.LongRunning() {
 		envs := make([]model.DetailEnv, 0, len(c.Envs))
 		for _, e := range c.Envs {
 			envs = append(envs, model.DetailEnv{Name: e.Name, Value: e.Value, ValueFrom: e.ValueFrom})
@@ -73,7 +73,7 @@ func serviceWorkload(snap *cluster.ClusterSnapshot, target serviceresolve.Servic
 				envs = append(envs, model.DetailEnv{Name: src.Prefix + key, ValueFrom: "configmap:" + src.Name})
 			}
 		}
-		wl.Containers = append(wl.Containers, model.ServiceContainerSpec{Name: c.Name, Image: c.Image,
+		wl.Containers = append(wl.Containers, model.ServiceContainerSpec{Name: c.Name, Image: c.Image, Sidecar: i >= len(tpl.Containers),
 			CPURequest: c.Requests["cpu"], CPULimit: c.Limits["cpu"], MemoryRequest: c.Requests["memory"], MemoryLimit: c.Limits["memory"], Envs: envs, EnvFromSecrets: secrets})
 		wl.EnvCount += len(envs)
 	}

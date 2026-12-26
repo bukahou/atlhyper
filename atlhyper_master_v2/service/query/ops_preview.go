@@ -40,8 +40,8 @@ func opsPreview(snap *cluster.ClusterSnapshot, req model.OpsPreviewRequest) (*mo
 			out.Warnings = append(out.Warnings, model.NewPhrase(model.PreviewNotReady, counts))
 		}
 		if action == "image" {
-			for _, c := range d.Template.Containers {
-				out.Containers = append(out.Containers, model.PreviewContainer{Name: c.Name, Image: c.Image})
+			for i, c := range d.Template.LongRunning() {
+				out.Containers = append(out.Containers, model.PreviewContainer{Name: c.Name, Image: c.Image, Sidecar: i >= len(d.Template.Containers)})
 			}
 		}
 	case "statefulset":

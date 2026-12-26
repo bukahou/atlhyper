@@ -59,13 +59,14 @@ func detailPorts(ports []cluster.ContainerPort) []model.DetailPort {
 	return out
 }
 
-// detailContainers 模板里的容器
-func detailContainers(cs []cluster.ContainerDetail) []model.DetailContainer {
+// detailContainers 模板里的容器（主容器在前、sidecar 在后）
+func detailContainers(tpl *cluster.PodTemplate) []model.DetailContainer {
+	cs := tpl.LongRunning()
 	out := make([]model.DetailContainer, 0, len(cs))
 	for i := range cs {
 		c := &cs[i]
 		out = append(out, model.DetailContainer{
-			Name: c.Name, Image: c.Image, Requests: detailResources(c.Requests), Limits: detailResources(c.Limits),
+			Name: c.Name, Image: c.Image, Sidecar: i >= len(tpl.Containers), Requests: detailResources(c.Requests), Limits: detailResources(c.Limits),
 			Ports: detailPorts(c.Ports), Readiness: detailProbe(c.ReadinessProbe), Liveness: detailProbe(c.LivenessProbe),
 		})
 	}

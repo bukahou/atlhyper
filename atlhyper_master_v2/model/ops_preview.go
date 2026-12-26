@@ -77,4 +77,6 @@ type OpsPreview struct {
 type PreviewContainer struct {
 	Name  string `json:"name"`
 	Image string `json:"image"`
+	// Sidecar 写成初始化容器、一直跑到 Pod 结束的：列出来，还不能在这里换它的镜像
+	Sidecar bool `json:"sidecar"`
 }
