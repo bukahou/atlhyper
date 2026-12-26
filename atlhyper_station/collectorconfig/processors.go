@@ -1,0 +1,184 @@
+package collectorconfig
+
+import "strings"
+
+type memoryLimiter struct {
+	CheckInterval string `json:"check_interval"`
+	LimitMiB      int    `json:"limit_mib"`
+	SpikeLimitMiB int    `json:"spike_limit_mib"`
+}
+
+func limitMemory(p MemoryParams) memoryLimiter {
+	return memoryLimiter{CheckInterval: "1s", LimitMiB: p.LimitMiB, SpikeLimitMiB: p.SpikeLimitMiB}
+}
+
+type batch struct {
+	SendBatchSize int    `json:"send_batch_size"`
+	Timeout       string `json:"timeout"`
+}
+
+// batchEvents 链路与日志攒成批再写
+func batchEvents() batch { return batch{SendBatchSize: 512, Timeout: "5s"} }
+
+// batchMetrics 指标单独攒，与抓取的间隔（15 秒）对齐：批的大小写到一个周期装不满，完全由时间决定，每 15 秒发一批。
+//
+// 与链路、日志用同一个批（512 条、5 秒）时，一个周期的指标会被切成好几个很小的写入，ClickHouse 每次都要拿它与已有的
+// 大块重新合并：合并的选择对远小于 5 MiB 的块不设防，写进几百行就把几十万行重写一遍，CPU 长期被合并占着。
+// 代价是数据晚到最多约 30 秒；Agent 最短的查询窗口是 2 分钟，不受影响。
+func batchMetrics() batch { return batch{SendBatchSize: 8192, Timeout: "15s"} }
+
+type k8sAttributes struct {
+	AuthType       string           `json:"auth_type"`
+	Extract        k8sExtract       `json:"extract"`
+	PodAssociation []podAssociation `json:"pod_association"`
+}
+
+type k8sExtract struct {
+	Metadata []string `json:"metadata"`
+}
+
+type podAssociation struct {
+	Sources []associationSource `json:"sources"`
+}
+
+type associationSource struct {
+	From string `json:"from"`
+	Name string `json:"name,omitempty"`
+}
+
+const attributeImageTag = "container.image.tag"
+
+// attachPodInfo 按来源的 Pod 给数据带上 K8s 的名字。
+//
+//   - 对 Pod 的办法依次是：数据自己带的 Pod 名、自己带的 Pod IP、连过来的地址。最后一种要在攒批之前，攒批之后就没有连接了。
+//   - ⛔ 不加 filter.node_from_env_var：那是每台节点一个采集器时的写法，只有一个时加了就只认得自己那台节点上的 Pod。
+//   - 三种工作负载的名字都要：Agent 认服务落在哪，是按工作负载对 K8s 对象的。
+func attachPodInfo() k8sAttributes {
+	return k8sAttributes{
+		AuthType: authServiceAccount,
+		Extract: k8sExtract{Metadata: []string{
+			"k8s.pod.name", "k8s.pod.uid", "k8s.deployment.name", "k8s.statefulset.name", "k8s.daemonset.name",
+			"k8s.namespace.name", "k8s.node.name", "k8s.pod.start_time",
+			attributeImageTag, // 由 stampResource 当成版本
+		}},
+		PodAssociation: []podAssociation{
+			{Sources: []associationSource{{From: "resource_attribute", Name: "k8s.pod.name"}}},
+			{Sources: []associationSource{{From: "resource_attribute", Name: "k8s.pod.ip"}}},
+			{Sources: []associationSource{{From: "connection"}}},
+		},
+	}
+}
+
+type resourceProcessor struct {
+	Attributes []attributeAction `json:"attributes"`
+}
+
+type attributeAction struct {
+	Key           string `json:"key"`
+	Value         string `json:"value,omitempty"`
+	FromAttribute string `json:"from_attribute,omitempty"`
+	Action        string `json:"action"`
+}
+
+// stampResource 每条都写上集群名；应用没有自己报版本的，用镜像的标签当版本（insert 不盖掉应用报的）
+func stampResource(clusterName string) resourceProcessor {
+	return resourceProcessor{Attributes: []attributeAction{
+		{Key: "cluster.name", Value: literal(clusterName), Action: "upsert"},
+		{Key: "service.version", FromAttribute: attributeImageTag, Action: "insert"},
+	}}
+}
+
+// literal 参数里的 $ 原样写进去：采集器会把配置里的 $ 当成变量展开，$$ 才是一个 $
+func literal(value string) string { return strings.ReplaceAll(value, "$", "$$") }
+
+// ignoreErrors 一条语句在某条数据上算不出来时跳过它，不丢数据
+const ignoreErrors = "ignore"
+
+type metricFilter struct {
+	ErrorMode string `json:"error_mode"`
+	// Conditions 对得上任何一条的就丢掉
+	Conditions []string `json:"metric_conditions"`
+}
+
+// keepKubeletUsage kubelet 给的指标只留 Agent 查的这几个；存储卷只留 PVC 的，
+// 没有 PVC 名字的是 emptyDir、ConfigMap 之类，容量是节点的盘，算不了「快满了」
+func keepKubeletUsage() metricFilter {
+	return metricFilter{ErrorMode: ignoreErrors, Conditions: []string{
+		`metric.name != "k8s.pod.cpu.usage" and metric.name != "k8s.pod.memory.working_set" and metric.name != "container.cpu.usage" and metric.name != "container.memory.working_set" and metric.name != "k8s.volume.available" and metric.name != "k8s.volume.capacity"`,
+		`(metric.name == "k8s.volume.available" or metric.name == "k8s.volume.capacity") and resource.attributes["k8s.persistentvolumeclaim.name"] == nil`,
+	}}
+}
+
+type spanFilter struct {
+	ErrorMode string         `json:"error_mode"`
+	Traces    spanConditions `json:"traces"`
+}
+
+type spanConditions struct {
+	Span []string `json:"span"`
+}
+
+// dropHealthSpans 探针打的健康检查不进链路：量大、每条都一样，还会把服务的平均耗时拉低
+func dropHealthSpans() spanFilter {
+	return spanFilter{ErrorMode: ignoreErrors, Traces: spanConditions{Span: []string{
+		`IsMatch(attributes["http.route"], "^/actuator/health(/.*)?$")`,
+		`IsMatch(attributes["url.path"], "^/actuator/health(/.*)?$")`,
+	}}}
+}
+
+type transform struct {
+	ErrorMode string            `json:"error_mode,omitempty"`
+	Metrics   []statementsGroup `json:"metric_statements"`
+}
+
+type statementsGroup struct {
+	Context    string   `json:"context"`
+	Statements []string `json:"statements"`
+}
+
+// restoreInstance 指标换成 OpenTelemetry 的写法之后，把 Agent 查询要的两处补回来：
+// 每个数据点的 instance，与节点指标的 net.host.name（Agent 按它认是哪台节点）
+func restoreInstance() transform {
+	return transform{Metrics: []statementsGroup{
+		{Context: "datapoint", Statements: []string{
+			`set(attributes["instance"], resource.attributes["service.instance.id"]) where resource.attributes["service.instance.id"] != nil`,
+		}},
+		{Context: "resource", Statements: []string{
+			`set(attributes["net.host.name"], attributes["server.address"]) where attributes["service.name"] == "node-exporter"`,
+		}},
+	}}
+}
+
+// normalizeIngress 把入口的指标换成与实现无关的 ingress_* 一组，Agent 只认这一组：
+//
+//	ingress_request_total{namespace, service, port, status_class}
+//	ingress_request_duration_bucket{namespace, service, port}，桶的边界是毫秒
+//
+// 现在对的是 Cilium Gateway 的 Envoy。它的 envoy_cluster_name 形如
+// "ingress/cilium-gateway-<网关>/<命名空间>_<服务>_<端口>"，envoy_response_code_class 是 "2" 这样的一位数。
+// 换一种入口时在这里加一组带 where 的语句，不改 Agent。
+func normalizeIngress() transform {
+	return transform{ErrorMode: ignoreErrors, Metrics: []statementsGroup{
+		{Context: "datapoint", Statements: []string{
+			// 去掉前缀，剩下 <命名空间>_<服务>_<端口>
+			`set(attributes["_cn"], attributes["envoy_cluster_name"]) where attributes["envoy_cluster_name"] != nil`,
+			`replace_pattern(attributes["_cn"], "^ingress/cilium-gateway-[^/]+/", "") where attributes["_cn"] != nil`,
+			// 服务名自己可能带下划线，所以从两头认，中间剩下的是服务名
+			`set(attributes["namespace"], ExtractPatterns(attributes["_cn"], "^(?P<ns>[a-z0-9-]+)_")["ns"]) where attributes["_cn"] != nil`,
+			`set(attributes["port"], ExtractPatterns(attributes["_cn"], "_(?P<p>[0-9]+)$")["p"]) where attributes["_cn"] != nil`,
+			`set(attributes["service"], ExtractPatterns(attributes["_cn"], "^[a-z0-9-]+_(?P<svc>.+)_[0-9]+$")["svc"]) where attributes["_cn"] != nil`,
+			`set(attributes["status_class"], attributes["envoy_response_code_class"]) where attributes["envoy_response_code_class"] != nil`,
+			// 中间用的与实现专有的标签不带出去
+			`delete_key(attributes, "_cn")`,
+			`delete_key(attributes, "envoy_cluster_name")`,
+			`delete_key(attributes, "envoy_response_code_class")`,
+		}},
+		{Context: "metric", Statements: []string{
+			`set(name, "ingress_request_total") where name == "envoy_cluster_upstream_rq_xx"`,
+			`set(name, "ingress_request_timeout_total") where name == "envoy_cluster_upstream_rq_timeout"`,
+			// 抓取时 _bucket、_count、_sum 已经合成一个没有后缀的分布，所以按没有后缀的名字对。
+			// 桶的边界是毫秒：转换语句改不了边界那个数组，换算成秒由 Agent 的查询做
+			`set(name, "ingress_request_duration_bucket") where name == "envoy_cluster_upstream_rq_time"`,
+		}},
+	}}
+}

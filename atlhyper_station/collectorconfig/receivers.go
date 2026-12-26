@@ -1,0 +1,174 @@
+package collectorconfig
+
+import "AtlHyper/atlhyper_agent_v2/repository/ch/query"
+
+// 应用把链路、日志、指标发到这两个端口；K8s 的 Service 与各应用的环境变量都写着它们
+const (
+	otlpGRPCAddress = "0.0.0.0:4317"
+	otlpHTTPAddress = "0.0.0.0:4318"
+)
+
+// authServiceAccount 用 Pod 自己的服务账号访问 K8s
+const authServiceAccount = "serviceAccount"
+
+type listen struct {
+	Endpoint string `json:"endpoint"`
+}
+
+type otlpReceiver struct {
+	Protocols otlpProtocols `json:"protocols"`
+}
+
+type otlpProtocols struct {
+	GRPC listen `json:"grpc"`
+	HTTP listen `json:"http"`
+}
+
+func receiveOTLP() otlpReceiver {
+	return otlpReceiver{Protocols: otlpProtocols{GRPC: listen{otlpGRPCAddress}, HTTP: listen{otlpHTTPAddress}}}
+}
+
+// prometheusReceiver 主动去抓的指标。它这一段里的 $ 要写成 $$：采集器先把配置里的 $ 当成变量展开
+type prometheusReceiver struct {
+	Config prometheusConfig `json:"config"`
+}
+
+type prometheusConfig struct {
+	ScrapeConfigs []scrapeJob `json:"scrape_configs"`
+}
+
+type scrapeJob struct {
+	JobName  string `json:"job_name"`
+	Interval string `json:"scrape_interval"`
+	// Discovery 抓谁：从 K8s 里发现
+	Discovery []podDiscovery `json:"kubernetes_sd_configs"`
+	// Relabel 抓之前：挑哪些目标、给目标带什么标签
+	Relabel []relabelRule `json:"relabel_configs"`
+	// MetricRelabel 抓到之后：留哪些指标
+	MetricRelabel []relabelRule `json:"metric_relabel_configs"`
+}
+
+type podDiscovery struct {
+	Role       string          `json:"role"`
+	Namespaces namespaceFilter `json:"namespaces"`
+}
+
+type namespaceFilter struct {
+	Names []string `json:"names"`
+}
+
+type relabelRule struct {
+	SourceLabels []string `json:"source_labels"`
+	Regex        string   `json:"regex,omitempty"`
+	TargetLabel  string   `json:"target_label,omitempty"`
+	Replacement  string   `json:"replacement,omitempty"`
+	Action       string   `json:"action,omitempty"`
+}
+
+// keepMatching 只留下标签（几个的按分号连起来）整个对得上 regex 的
+func keepMatching(regex string, labels ...string) relabelRule {
+	return relabelRule{SourceLabels: labels, Regex: regex, Action: "keep"}
+}
+
+// copyLabel 把 from 的值写进 to
+func copyLabel(from, to string) relabelRule {
+	return relabelRule{SourceLabels: []string{from}, TargetLabel: to}
+}
+
+const (
+	labelMetricName = "__name__"
+	labelAddress    = "__address__"
+	labelPodApp     = "__meta_kubernetes_pod_label_k8s_app"
+	labelPodIP      = "__meta_kubernetes_pod_ip"
+	labelPodNode    = "__meta_kubernetes_pod_node_name"
+	labelPodPort    = "__meta_kubernetes_pod_container_port_name"
+)
+
+func podsIn(namespace string) []podDiscovery {
+	return []podDiscovery{{Role: "pod", Namespaces: namespaceFilter{Names: []string{namespace}}}}
+}
+
+func scrape(jobs ...scrapeJob) prometheusReceiver {
+	return prometheusReceiver{Config: prometheusConfig{ScrapeConfigs: jobs}}
+}
+
+// ciliumNamespace Cilium 装在这里
+const ciliumNamespace = "kube-system"
+
+// ciliumEnvoyJob 入口的请求数与耗时，来自 Cilium Gateway 底下的 Envoy。
+//
+// 与入口的实现有关的只有这里与 normalizeIngress：Agent 只认 ingress_* 这一组名字，换一种入口（Nginx、Traefik、
+// Envoy Gateway）只改这两处。每台节点都有一个 Envoy，但只有拿着入口地址的那台有请求，其余的抓到的是零，合计时不影响。
+func ciliumEnvoyJob() scrapeJob {
+	return scrapeJob{
+		JobName:   "cilium-envoy",
+		Interval:  "15s",
+		Discovery: podsIn(ciliumNamespace),
+		Relabel: []relabelRule{
+			keepMatching("cilium-envoy", labelPodApp),
+			// 指标端口固定 9964，是 Cilium 内置的，Pod 的声明里没有
+			{SourceLabels: []string{labelPodIP}, TargetLabel: labelAddress, Replacement: "$$1:9964"},
+			copyLabel(labelPodNode, "node"),
+		},
+		MetricRelabel: []relabelRule{
+			// 只留算 SLO 要的三类：按状态码分的请求数、耗时分布、超时
+			keepMatching("envoy_cluster_upstream_rq_xx|envoy_cluster_upstream_rq_time_(bucket|count|sum)|envoy_cluster_upstream_rq_timeout", labelMetricName),
+			// 不要 Envoy 自己的：管理面、取配置的连接、网络策略用的出口
+			keepMatching("ingress/cilium-gateway-.*", "envoy_cluster_name"),
+		},
+	}
+}
+
+// packetDropJob 丢包：每台节点上 cilium 代理自己数的（Hubble），只留这一项。
+// 任务名会成为 service.name，任务名、指标名与节点标签都由查询那一端给：两边对不上时丢包一栏静默空白
+func packetDropJob() scrapeJob {
+	job, metric, nodeLabel := query.PacketDropScrape()
+	return scrapeJob{
+		JobName:       job,
+		Interval:      "60s",
+		Discovery:     podsIn(ciliumNamespace),
+		Relabel:       []relabelRule{keepMatching("cilium;hubble-metrics", labelPodApp, labelPodPort), copyLabel(labelPodNode, nodeLabel)},
+		MetricRelabel: []relabelRule{keepMatching(metric, labelMetricName)},
+	}
+}
+
+// receiverCreator 按发现到的对象各起一份接收器，新节点自动加上
+type receiverCreator struct {
+	WatchObservers []string                    `json:"watch_observers"`
+	Receivers      map[string]receiverTemplate `json:"receivers"`
+}
+
+type receiverTemplate struct {
+	Rule   string              `json:"rule"`
+	Config kubeletStatsReceive `json:"config"`
+}
+
+type kubeletStatsReceive struct {
+	AuthType           string   `json:"auth_type"`
+	CollectionInterval string   `json:"collection_interval"`
+	Endpoint           string   `json:"endpoint"`
+	InsecureSkipVerify bool     `json:"insecure_skip_verify"`
+	MetricGroups       []string `json:"metric_groups"`
+}
+
+// kubeletUsage Pod 与容器的 CPU、内存，存储卷的用量：向每台节点的 kubelet 要。
+//
+//   - 只有一个采集器，所以用发现节点的办法给每台节点各起一份。
+//   - 不要 node 那一组：节点的读数由节点上的采集给。
+//   - ⛔ 不加 extra_metadata_labels：它要多调 kubelet 的 /pods，在没有细粒度 kubelet 授权的版本上要 nodes/proxy，权限过大。
+//   - 不核对 kubelet 的证书：一般是自签的，不由集群的 CA 签发。
+func kubeletUsage() receiverCreator {
+	return receiverCreator{
+		WatchObservers: []string{extensionNodeObserver},
+		Receivers: map[string]receiverTemplate{"kubeletstats": {
+			Rule: `type == "k8s.node"`,
+			Config: kubeletStatsReceive{
+				AuthType:           authServiceAccount,
+				CollectionInterval: "30s",
+				Endpoint:           "`endpoint`:`kubelet_endpoint_port`", // 反引号里的由 receiver_creator 换成那台节点的
+				InsecureSkipVerify: true,
+				MetricGroups:       []string{"container", "pod", "volume"},
+			},
+		}},
+	}
+}
