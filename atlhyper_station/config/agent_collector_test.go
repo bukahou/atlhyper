@@ -1,0 +1,84 @@
+package config
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_station/collectorconfig"
+)
+
+func setAgentCollectorEnv(t *testing.T, changes map[string]string) {
+	t.Helper()
+	values := map[string]string{
+		"NODE_NAME": "node-1", "POD_NAME": "agent-x7k2p", "POD_NAMESPACE": "observability", "POD_UID": "00000000-0000-0000-0000-000000000001",
+		"AGENT_NODE_EXPORTER_ADDRESS": "127.0.0.1:19100", "AGENT_NODE_EXPORTER_CONTAINER": "node-exporter",
+		"AGENT_STATION_URL": "http://station.example.com:4318", "AGENT_BUFFER": "15m",
+		"AGENT_COLLECTOR_MEMORY_LIMIT_MIB": "150", "AGENT_COLLECTOR_MEMORY_SPIKE_MIB": "30",
+		"AGENT_COLLECTOR_HEALTH_ADDRESS": "127.0.0.1:19133", "AGENT_COLLECTOR_METRICS_ADDRESS": "127.0.0.1:19888",
+	}
+	for k, v := range changes {
+		values[k] = v
+	}
+	for k, v := range values {
+		t.Setenv(k, v)
+	}
+}
+
+func TestLoadAgentCollectorParams(t *testing.T) {
+	want := collectorconfig.AgentParams{
+		NodeName:       "node-1",
+		NodeExporter:   collectorconfig.NodeExporterParams{Address: "127.0.0.1:19100", Container: "node-exporter"},
+		Pod:            collectorconfig.PodParams{Name: "agent-x7k2p", Namespace: "observability", UID: "00000000-0000-0000-0000-000000000001"},
+		StationURL:     "http://station.example.com:4318",
+		Buffer:         15 * time.Minute,
+		Memory:         collectorconfig.MemoryParams{LimitMiB: 150, SpikeLimitMiB: 30},
+		HealthAddress:  "127.0.0.1:19133",
+		MetricsAddress: "127.0.0.1:19888",
+	}
+	setAgentCollectorEnv(t, nil)
+	if got, err := LoadAgentCollectorParams(); err != nil || got != want {
+		t.Errorf("err = %v，得到 %+v\n要 %+v", err, got, want)
+	}
+
+	// 用机器上已有的 node-exporter：不写是哪个容器
+	setAgentCollectorEnv(t, map[string]string{"AGENT_NODE_EXPORTER_ADDRESS": "192.0.2.10:9100", "AGENT_NODE_EXPORTER_CONTAINER": ""})
+	want.NodeExporter = collectorconfig.NodeExporterParams{Address: "192.0.2.10:9100"}
+	if got, err := LoadAgentCollectorParams(); err != nil || got != want {
+		t.Errorf("err = %v，得到 %+v\n要 %+v", err, got, want)
+	}
+}
+
+// 除了哪个容器，都要写。一个都没写时一次说全
+func TestLoadAgentCollectorParams_Problems(t *testing.T) {
+	required := []string{
+		"NODE_NAME", "POD_NAME", "POD_NAMESPACE", "POD_UID", "AGENT_NODE_EXPORTER_ADDRESS", "AGENT_STATION_URL", "AGENT_BUFFER",
+		"AGENT_COLLECTOR_MEMORY_LIMIT_MIB", "AGENT_COLLECTOR_MEMORY_SPIKE_MIB", "AGENT_COLLECTOR_HEALTH_ADDRESS", "AGENT_COLLECTOR_METRICS_ADDRESS",
+	}
+	none := map[string]string{}
+	for _, name := range required {
+		none[name] = ""
+	}
+	for _, tc := range []struct {
+		name    string
+		changes map[string]string
+		want    []string
+	}{
+		{"一个都没写", none, required},
+		{"时长写错", map[string]string{"AGENT_BUFFER": "fifteen minutes"}, []string{"AGENT_BUFFER"}},
+		{"内存写错", map[string]string{"AGENT_COLLECTOR_MEMORY_LIMIT_MIB": "150Mi"}, []string{"AGENT_COLLECTOR_MEMORY_LIMIT_MIB"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setAgentCollectorEnv(t, tc.changes)
+			_, err := LoadAgentCollectorParams()
+			if err == nil {
+				t.Fatal("要报错")
+			}
+			for _, part := range tc.want {
+				if !strings.Contains(err.Error(), part) {
+					t.Errorf("报错里没有 %q：%v", part, err)
+				}
+			}
+		})
+	}
+}
