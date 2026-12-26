@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_station/collectorconfig"
@@ -21,8 +22,13 @@ type agentCollectorEnv struct {
 	NodeExporterAddress   string `env:"AGENT_NODE_EXPORTER_ADDRESS,required,notEmpty"` // 去哪抓，主机:端口
 	NodeExporterContainer string `env:"AGENT_NODE_EXPORTER_CONTAINER"`                 // node-exporter 是这个 Pod 里的哪个容器；用机器上已有的那一个时不写
 
+	// 收哪些命名空间里容器的标准输出，逗号分隔；不写 = 不收。不能有自己所在的那一个
+	LogNamespaces []string `env:"AGENT_LOG_NAMESPACES"`
+	// 各个日志文件读到哪了记在哪个目录：换一个 Pod 之后还要在，所以要挂宿主机的目录；采集器要写得进去。不收日志时用不到
+	LogPositionDir string `env:"AGENT_LOG_POSITION_DIR" envDefault:"/var/lib/atlhyper-agent"`
+
 	StationURL string        `env:"AGENT_STATION_URL,required,notEmpty"` // Station 收数据的地址，如 http://otel-collector:4318
-	Buffer     time.Duration `env:"AGENT_BUFFER,required,notEmpty"`      // Station 收不了的时候最多攒多久，如 15m；攒得越久内存用得越多
+	Buffer     time.Duration `env:"AGENT_BUFFER,required,notEmpty"`      // Station 收不了的时候节点指标最多攒多久，如 15m；攒得越久内存用得越多
 
 	MemoryLimitMiB int    `env:"AGENT_COLLECTOR_MEMORY_LIMIT_MIB,required,notEmpty"` // 采集器自己限的内存，比容器的上限低
 	MemorySpikeMiB int    `env:"AGENT_COLLECTOR_MEMORY_SPIKE_MIB,required,notEmpty"` // 给突增留的余量
@@ -36,9 +42,13 @@ func LoadAgentCollectorParams() (collectorconfig.AgentParams, error) {
 	if err != nil {
 		return collectorconfig.AgentParams{}, envkeys.Named(err, agentCollectorEnv{})
 	}
+	for i, namespace := range cfg.LogNamespaces { // 逗号后面习惯空一格
+		cfg.LogNamespaces[i] = strings.TrimSpace(namespace)
+	}
 	return collectorconfig.AgentParams{
 		NodeName:       cfg.NodeName,
 		NodeExporter:   collectorconfig.NodeExporterParams{Address: cfg.NodeExporterAddress, Container: cfg.NodeExporterContainer},
+		Logs:           collectorconfig.LogParams{Namespaces: cfg.LogNamespaces, PositionDir: cfg.LogPositionDir},
 		Pod:            collectorconfig.PodParams{Name: cfg.PodName, Namespace: cfg.PodNamespace, UID: cfg.PodUID},
 		StationURL:     cfg.StationURL,
 		Buffer:         cfg.Buffer,

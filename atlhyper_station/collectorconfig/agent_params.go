@@ -7,16 +7,18 @@ import (
 	"time"
 )
 
-// AgentParams 每台机器上的那一个采集器：抓本机的 node-exporter，推给 Station。
+// AgentParams 每台机器上的那一个采集器：抓本机的 node-exporter、读本机容器的标准输出，推给 Station。
 // 除了写明可以空着的，都要给
 type AgentParams struct {
 	// NodeName 这台机器的名字，在 K8s 里是节点名。查询按它认是哪台机器
 	NodeName     string
 	NodeExporter NodeExporterParams
+	Logs         LogParams
 	Pod          PodParams
 	// StationURL Station 收数据的地址：http://主机:端口，OTLP/HTTP 的端口（一般是 4318）
 	StationURL string
-	// Buffer Station 收不了的时候最多攒多久，攒在内存里；超过之后新抓到的丢掉
+	// Buffer Station 收不了的时候，节点指标最多攒多久，攒在内存里；超过之后新抓到的丢掉。
+	// 容器日志不在此列：它停在文件里等，见 sendLogsToStation
 	Buffer time.Duration
 	Memory MemoryParams
 	// 采集器自己听的两个地址（主机:端口）。它用宿主机的网络：只听本机，端口不能和机器上别的程序撞
@@ -29,6 +31,15 @@ type NodeExporterParams struct {
 	Address string // 主机:端口
 	// Container node-exporter 是这个 Pod 里的哪个容器；用机器上已有的那一个时空着
 	Container string
+}
+
+// LogParams 收哪些容器的标准输出
+type LogParams struct {
+	// Namespaces 收哪几个命名空间的。空着 = 不收，生成的配置里没有任何与它有关的东西
+	Namespaces []string
+	// PositionDir 各个文件读到哪了记在这个目录里：要已经有、采集器写得进去，并且换一个 Pod 之后还在。
+	// 不收时用不到
+	PositionDir string
 }
 
 // PodParams 采集器自己所在的 Pod
@@ -48,6 +59,7 @@ func (p AgentParams) Validate() error {
 	if p.Pod.Name == "" || p.Pod.Namespace == "" || p.Pod.UID == "" {
 		found.add("采集器所在的 Pod 要给全：名字 %q、命名空间 %q、UID %q", p.Pod.Name, p.Pod.Namespace, p.Pod.UID)
 	}
+	found.check(p.Logs.check(p.Pod.Namespace))
 	found.check(checkStationURL(p.StationURL))
 	if p.Buffer < nodeScrapeInterval {
 		found.add("Station 收不了时攒多久 %s 太短，至少是抓一次的间隔 %s", p.Buffer, nodeScrapeInterval)

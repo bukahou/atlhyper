@@ -1,0 +1,76 @@
+# 开了容器日志之后，每台机器上那一个采集器的配置比 agent.yaml 多出来的部分（点名 shop 与 billing 两个命名空间）。
+# 盖到 agent.yaml 上要与生成的逐项相同。
+receivers:
+  file_log/containers:
+    include:
+    - /var/log/pods/shop_*/*/*.log
+    - /var/log/pods/shop_*/*/*.log.????????-??????
+    - /var/log/pods/billing_*/*/*.log
+    - /var/log/pods/billing_*/*/*.log.????????-??????
+    start_at: beginning
+    poll_interval: 1s
+    max_concurrent_files: 16
+    encoding: utf-8-raw
+    preserve_leading_whitespaces: true
+    preserve_trailing_whitespaces: true
+    max_log_size: 65536
+    max_log_size_behavior: truncate
+    include_file_name: false
+    include_file_path: true
+    storage: file_storage/log_positions
+    retry_on_failure:
+      enabled: true
+      initial_interval: 1s
+      max_interval: 10s
+      max_elapsed_time: 0s
+    operators:
+    - type: container
+      max_log_size: 49152
+      on_error: drop
+processors:
+  filter/old_logs:
+    error_mode: ignore
+    log_conditions:
+    - log.time < Now() - Duration("168h")
+  resource/node:
+    attributes:
+    - key: k8s.node.name
+      value: node-1
+      action: insert
+  transform/container_logs:
+    error_mode: silent
+    log_statements:
+    - context: log
+      statements:
+      - delete_key(attributes, "logtag")
+      - delete_key(attributes, "log.file.path")
+exporters:
+  otlp_http/logs:
+    endpoint: http://station.example.com:4318
+    timeout: 10s
+    retry_on_failure:
+      enabled: true
+      initial_interval: 1s
+      max_interval: 10s
+      max_elapsed_time: 0s
+    sending_queue:
+      enabled: false
+extensions:
+  file_storage/log_positions:
+    directory: /var/lib/atlhyper-agent
+    recreate: true
+service:
+  extensions:
+  - health_check
+  - file_storage/log_positions
+  pipelines:
+    logs:
+      receivers:
+      - file_log/containers
+      processors:
+      - memory_limiter
+      - filter/old_logs
+      - resource/node
+      - transform/container_logs
+      exporters:
+      - otlp_http/logs
