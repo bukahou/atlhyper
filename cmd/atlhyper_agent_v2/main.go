@@ -41,36 +41,12 @@ import (
 	"os"
 
 	agent "AtlHyper/atlhyper_agent_v2"
-	"AtlHyper/atlhyper_agent_v2/config"
 	"AtlHyper/common/logger"
 )
 
-var log = logger.Module("Agent")
-
 func main() {
-	// 从环境变量加载配置（优先，日志配置也在其中）
-	config.LoadConfig()
-
-	// 初始化日志（使用配置中的设置）
-	logger.Init(logger.Config{
-		Level:  config.GlobalConfig.Log.Level,
-		Format: config.GlobalConfig.Log.Format,
-	})
-
-	log.Info("Starting AtlHyper Agent V2...")
-
-	// 创建 Agent 实例 (内部完成所有依赖注入)
-	a, err := agent.New()
-	if err != nil {
-		log.Error("初始化失败", "err", err)
+	if err := agent.RunFromEnv(context.Background()); err != nil {
+		logger.Module("Agent").Error("Agent 退出", "err", err)
 		os.Exit(1)
 	}
-
-	// 运行 Agent (阻塞直到收到 SIGINT/SIGTERM)
-	if err := a.Run(context.Background()); err != nil {
-		log.Error("运行错误", "err", err)
-		os.Exit(1)
-	}
-
-	log.Info("Agent 已停止")
 }

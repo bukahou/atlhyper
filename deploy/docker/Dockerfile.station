@@ -1,0 +1,71 @@
+# =============================================================================
+# AtlHyper Station Dockerfile
+# Station 的壳：查同一个 Pod 里的 ClickHouse、把结果送给 Master；同一个镜像也用来在启动前生成采集器的配置
+# =============================================================================
+
+ARG GO_VERSION=1.26
+
+# -----------------------------------------------------------------------------
+# Stage 1: Build
+# -----------------------------------------------------------------------------
+# --platform=$BUILDPLATFORM：构建阶段固定跑在【本机架构】（x86），不进 QEMU。
+# Go 交叉编译能力极强，编译 arm64 产物无需模拟目标平台 ——
+# 整个走 QEMU 用户态模拟时编译是单线程的，慢 5-10 倍。
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS builder
+
+LABEL stage=builder
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+# 下载依赖偶有网络抖动（模块代理返回 HTTP/2 流错误等），失败时等 10 秒重试，三次都失败才中止构建
+RUN for attempt in 1 2 3; do \
+      go mod download && exit 0; \
+      echo "go mod download 失败（第 ${attempt} 次），10 秒后重试" >&2; \
+      sleep 10; \
+    done; \
+    exit 1
+
+COPY . .
+
+# buildx 自动注入 TARGETARCH（amd64 / arm64）；CGO 已禁用，交叉编译零障碍
+ARG TARGETARCH
+ENV CGO_ENABLED=0
+ENV GOOS=linux
+ENV GOARCH=$TARGETARCH
+
+# 版本与镜像标签一致：由流水线传入；本地构建不传时为 local
+ARG VERSION=local
+ARG COMMIT=
+RUN go build -ldflags="-s -w -X AtlHyper/common/buildinfo.version=${VERSION} -X AtlHyper/common/buildinfo.commit=${COMMIT}" -o atlhyper-station ./cmd/atlhyper_station
+
+# -----------------------------------------------------------------------------
+# Stage 2: Runtime
+# -----------------------------------------------------------------------------
+FROM alpine:3.24
+
+LABEL maintainer="AtlHyper Team"
+LABEL description="AtlHyper Station - In-Cluster Observability Data Hub"
+# 构建所用源码的提交（OCI image-spec 的 org.opencontainers.image.revision）：流水线传入完整提交号，本地构建不传时为空
+ARG COMMIT=
+LABEL org.opencontainers.image.revision=$COMMIT
+
+RUN apk add --no-cache ca-certificates tzdata
+
+# 不设 TZ：进程按 UTC 运行，时间一律按 UTC 存储与传输；面向人的显示时区由 MASTER_TIMEZONE / 浏览器决定
+
+WORKDIR /app
+
+COPY --from=builder /app/atlhyper-station .
+
+RUN chmod +x ./atlhyper-station
+
+# 用普通用户运行。写数字：K8s 的 runAsNonRoot 认不出名字是不是 root
+USER 10001:10001
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8082/health || exit 1
+
+EXPOSE 8082
+
+ENTRYPOINT ["./atlhyper-station"]

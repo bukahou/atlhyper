@@ -1,0 +1,65 @@
+// Package config 读 Station 自己的环境变量。壳就是现有的 Agent，它的变量在 atlhyper_agent_v2/config，这里不重复
+package config
+
+import (
+	"errors"
+	"net/url"
+	"time"
+
+	agentconfig "AtlHyper/atlhyper_agent_v2/config"
+	"AtlHyper/atlhyper_station/collectorconfig"
+	"AtlHyper/common/envkeys"
+
+	"github.com/caarlos0/env/v11"
+)
+
+// collectorEnv 生成采集器配置要的环境变量。集群标识、ClickHouse 的地址与库名和壳用的是同一组变量：
+// 采集器写进哪里、壳就从哪里读，写成两组会有一天对不上
+type collectorEnv struct {
+	Agent      agentconfig.AgentConfig
+	ClickHouse agentconfig.ClickHouseConfig
+
+	Retention      time.Duration `env:"STATION_DATA_RETENTION,required,notEmpty"`             // 链路、日志、指标留多久，如 168h
+	MemoryLimitMiB int           `env:"STATION_COLLECTOR_MEMORY_LIMIT_MIB,required,notEmpty"` // 采集器自己限的内存，比容器的上限低
+	MemorySpikeMiB int           `env:"STATION_COLLECTOR_MEMORY_SPIKE_MIB,required,notEmpty"` // 给突增留的余量
+	QueueSize      int           `env:"STATION_COLLECTOR_QUEUE_SIZE,required,notEmpty"`       // 等着写进 ClickHouse 的最多排多少批
+	QueueConsumers int           `env:"STATION_COLLECTOR_QUEUE_CONSUMERS,required,notEmpty"`  // 同时写的有几路
+}
+
+// LoadCollectorParams 从环境变量读出 Station 里那一个采集器的参数；缺了、写错的一次说全，都写着变量名
+func LoadCollectorParams() (collectorconfig.Params, error) {
+	cfg, err := env.ParseAs[collectorEnv]()
+	problems := []error{envkeys.Named(err, collectorEnv{})}
+	if cfg.Agent.ClusterID == "" {
+		// Agent 没配时会去读集群的 UID；这一步不连集群，要写明
+		problems = append(problems, errors.New("AGENT_CLUSTER_ID 没有配：它会写进每条数据的 cluster.name"))
+	}
+	address, err := nativeAddress(cfg.ClickHouse.Endpoint)
+	problems = append(problems, err)
+	if err := errors.Join(problems...); err != nil {
+		return collectorconfig.Params{}, err
+	}
+	return collectorconfig.Params{
+		Role:        collectorconfig.RoleStation,
+		ClusterName: cfg.Agent.ClusterID,
+		ClickHouse:  collectorconfig.ClickHouseParams{Address: address, Database: cfg.ClickHouse.Database, Retention: cfg.Retention},
+		Memory:      collectorconfig.MemoryParams{LimitMiB: cfg.MemoryLimitMiB, SpikeLimitMiB: cfg.MemorySpikeMiB},
+		Queue:       collectorconfig.QueueParams{Size: cfg.QueueSize, Consumers: cfg.QueueConsumers},
+	}, nil
+}
+
+// nativeAddress 从 clickhouse://主机:端口 里取出 主机:端口。
+// ⛔ 报错不带原文：地址里可能有账号密码
+func nativeAddress(endpoint string) (string, error) {
+	if endpoint == "" {
+		return "", errors.New("AGENT_CLICKHOUSE_ENDPOINT 没有配：要写成 clickhouse://主机:端口")
+	}
+	u, err := url.Parse(endpoint)
+	if err != nil || (u.Scheme != "clickhouse" && u.Scheme != "tcp") || u.Host == "" {
+		return "", errors.New("AGENT_CLICKHOUSE_ENDPOINT 不对：要写成 clickhouse://主机:端口（原生协议的端口，一般是 9000）")
+	}
+	if u.User != nil {
+		return "", errors.New("AGENT_CLICKHOUSE_ENDPOINT 里带了账号密码：生成的配置会写在磁盘上，不接受。Station 的 ClickHouse 只听本机，不用账号密码")
+	}
+	return u.Host, nil
+}
