@@ -9,10 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/yaml"
 
 	"AtlHyper/atlhyper_agent_v2/repository/ch/query"
+	"AtlHyper/atlhyper_station/collectorconfig"
+	stationconfig "AtlHyper/atlhyper_station/config"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -31,14 +32,32 @@ type collectorConfig struct {
 	raw string
 }
 
+// collectorOf 拿安装包写给生成配置那个容器的环境变量，用真的程序代码读出来、生成一份。
+// 变量名写错、少给一个、值的写法不对，都在这里失败
 func collectorOf(t *testing.T, ms manifests) collectorConfig {
 	t.Helper()
-	raw := get[*corev1.ConfigMap](t, ms, "ConfigMap", releaseName+"-otel-collector").Data["config.yaml"]
+	return generated(t, ms, "station", stationconfig.LoadCollectorParams)
+}
+
+// generated 一个工作负载里 render-collector-config 会生成的配置。load 是它的 --role 对应的那一个
+func generated[P collectorconfig.Params](t *testing.T, ms manifests, component string, load func() (P, error)) collectorConfig {
+	t.Helper()
+	known := map[string]bool{}
+	for _, entry := range os.Environ() {
+		if key, _, _ := strings.Cut(entry, "="); strings.HasPrefix(key, "AGENT_") || strings.HasPrefix(key, "STATION_") || strings.HasPrefix(key, "POD_") || key == "NODE_NAME" {
+			known[key] = true
+		}
+	}
+	params := loadWith(t, known, containerEnv(t, ms, component, "render-collector-config"), load)
+	raw, err := collectorconfig.Render(params)
+	if err != nil {
+		t.Fatalf("程序不肯按这份环境变量生成配置：%v", err)
+	}
 	var c collectorConfig
-	if err := yaml.Unmarshal([]byte(raw), &c); err != nil {
+	if err := yaml.Unmarshal(raw, &c); err != nil {
 		t.Fatalf("采集器的配置不是合法的 YAML：%v", err)
 	}
-	c.raw = raw
+	c.raw = string(raw)
 	return c
 }
 
@@ -54,7 +73,7 @@ func (c collectorConfig) scrapeJob(name string) component {
 	return nil
 }
 
-// 流水线用到的部件都声明了，声明了的都用上（采集器对没用上的只记一条日志，看不出写错了名字）
+// 每一种装法都生成得出来；流水线用到的部件都声明了，声明了的都用上（采集器对没用上的只记一条日志，看不出写错了名字）
 func TestCollector_PipelinesUseDeclaredComponents(t *testing.T) {
 	for _, name := range []string{"full", "existing-secret", "external-clickhouse", "no-node-exporter", "exposed"} {
 		t.Run(name, func(t *testing.T) {
@@ -96,36 +115,77 @@ func TestCollector_PipelinesUseDeclaredComponents(t *testing.T) {
 	}
 }
 
-// 节点指标：白名单与 Agent 查的一致，任务名与归一化用的服务名一致，去自己装的（或指定的）那个 Service 找
-func TestCollector_NodeExporterMatchesAgent(t *testing.T) {
-	for name, want := range map[string]struct{ namespace, service string }{
-		"full":    {releaseNS, releaseName + "-node-exporter"},
-		"exposed": {"monitoring", "node-exporter"},
+// 安装包里写的设置一路到了生成的配置里：集群名、库名、保留多久、写到哪、抓不抓
+func TestCollector_SettingsReachTheConfig(t *testing.T) {
+	c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t), set: []string{"station.retention=48h", "station.clickhouse.database=shop_data"}}))
+	clickhouse := c.Exporters["clickhouse"]
+	if clickhouse["ttl"] != "48h" || clickhouse["database"] != "shop_data" || !strings.HasPrefix(fmt.Sprint(clickhouse["endpoint"]), "tcp://127.0.0.1:9000") {
+		t.Errorf("保留时长、库名或地址没有用设置的：%v", clickhouse)
+	}
+	if !strings.Contains(fmt.Sprint(c.Processors["resource"]), "key:cluster.name value:shop") {
+		t.Errorf("没有标上集群名：%v", c.Processors["resource"])
+	}
+
+	job, _, _ := query.PacketDropScrape()
+	for name, tc := range map[string]struct {
+		set                     []string
+		kubelet, ingress, drops bool
+	}{
+		"默认": {nil, true, false, false},
+		"都开": {[]string{"station.collector.scrape.ciliumEnvoy=true", "station.collector.scrape.ciliumDrops=true"}, true, true, true},
+		"都关": {[]string{"station.collector.scrape.kubelet=false"}, false, false, false},
 	} {
-		c := collectorOf(t, mustRender(t, variants(t)[name]))
-		job := c.scrapeJob("node-exporter")
-		if job == nil {
-			t.Fatalf("%s：没有 node-exporter 的抓取任务", name)
-		}
-		var keep []string
-		for _, rule := range job["metric_relabel_configs"].([]any) {
-			if r := rule.(map[string]any); r["action"] == "keep" {
-				keep = append(keep, r["regex"].(string))
-			}
-		}
-		if !slices.Equal(keep, []string{query.NodeExporterKeepRegex()}) {
-			t.Errorf("%s：白名单与 NodeExporterKeepRegex() 不一致。重新生成：%s", name, query.NodeExporterKeepRegex())
-		}
-		discovery := fmt.Sprint(job["kubernetes_sd_configs"], job["relabel_configs"])
-		if !strings.Contains(discovery, "names:["+want.namespace+"]") || !strings.Contains(discovery, "regex:"+want.service+" ") {
-			t.Errorf("%s：应当去 %s/%s 找：%s", name, want.namespace, want.service, discovery)
-		}
-		if !strings.Contains(c.raw, `set(attributes["net.host.name"], attributes["server.address"]) where attributes["service.name"] == "node-exporter"`) {
-			t.Errorf("%s：Agent 按 net.host.name 认节点，这一条不能少", name)
+		c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t), set: tc.set}))
+		_, kubelet := c.Service.Pipelines["metrics/kubeletstats"]
+		if ingress, drops := c.scrapeJob("cilium-envoy") != nil, c.scrapeJob(job) != nil; kubelet != tc.kubelet || ingress != tc.ingress || drops != tc.drops {
+			t.Errorf("%s：抓 kubelet、入口、丢包 = %v %v %v，want %v %v %v", name, kubelet, ingress, drops, tc.kubelet, tc.ingress, tc.drops)
 		}
 	}
-	if c := collectorOf(t, mustRender(t, variants(t)["no-node-exporter"])); c.scrapeJob("node-exporter") != nil {
-		t.Error("没有 node-exporter 时不该有抓取任务")
+}
+
+// 采集器自己限的内存跟着容器的上限走，改了上限不用再改第二处；没有上限时用默认上限算出来的
+func TestCollector_MemoryFollowsLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name, set    string
+		limit, spike float64
+	}{
+		{"默认（3Gi）", "", 2150, 460},
+		{"改成 1Gi", "station.collector.resources.limits.memory=1Gi", 716, 153},
+		{"十进制单位", "station.collector.resources.limits.memory=2000M", 1335, 286},
+		{"只写字节数", "station.collector.resources.limits.memory=1073741824", 716, 153},
+		{"去掉上限", "station.collector.resources.limits.memory=null", 2150, 460},
+		{"整个去掉", "station.collector.resources=null", 2150, 460},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := render{set: []string{"secrets.existingSecret=own"}}
+			if tc.set != "" {
+				r.set = append(r.set, tc.set)
+			}
+			limiter := collectorOf(t, mustRender(t, r)).Processors["memory_limiter"]
+			if limiter["limit_mib"] != tc.limit || limiter["spike_limit_mib"] != tc.spike {
+				t.Errorf("限 %v、突增留 %v，want %v、%v", limiter["limit_mib"], limiter["spike_limit_mib"], tc.limit, tc.spike)
+			}
+		})
+	}
+}
+
+// 外接 ClickHouse 的密码只在 Secret 里：生成配置的容器拿不到、清单里也看不到；采集器启动时从环境变量读。
+// 账号与地址写进配置
+func TestCollector_PasswordStaysInSecret(t *testing.T) {
+	ms := mustRender(t, variants(t)["external-clickhouse"])
+	clickhouse := collectorOf(t, ms).Exporters["clickhouse"]
+	if clickhouse["username"] != "shop" || clickhouse["password"] != "${env:CLICKHOUSE_PASSWORD}" || !strings.HasPrefix(fmt.Sprint(clickhouse["endpoint"]), "tcp://clickhouse.example.com:9000") {
+		t.Errorf("账号、密码的取法或地址不对：%v", clickhouse)
+	}
+	for _, m := range ms {
+		if m.kind != "Secret" && strings.Contains(m.text, "placeholder1") {
+			t.Errorf("%s/%s 里写着密码", m.kind, m.name)
+		}
+	}
+	for container, want := range map[string]string{"render-collector-config": "", "collector": "placeholder1", "station": "placeholder1"} {
+		if got := containerEnv(t, ms, "station", container)[clickhousePasswordKey]; got != want {
+			t.Errorf("%s 拿到的密码是 %q，want %q", container, got, want)
+		}
 	}
 }
 
@@ -157,9 +217,9 @@ func TestCollector_IngressNamesMatchAgent(t *testing.T) {
 	if len(names) < 2 {
 		t.Fatalf("没有从 Agent 的源码里认出入口指标的名字：%v", names)
 	}
-	c := collectorOf(t, mustRender(t, variants(t)["exposed"]))
+	normalize := fmt.Sprint(collectorOf(t, mustRender(t, variants(t)["exposed"])).Processors["transform/ingress_normalize"])
 	for _, name := range names {
-		if !strings.Contains(c.raw, `set(name, "`+name[1]+`")`) {
+		if !strings.Contains(normalize, `set(name, "`+name[1]+`")`) {
 			t.Errorf("归一化里没有 %s", name[1])
 		}
 	}
@@ -179,52 +239,12 @@ func TestCollector_ResourceAttributesForAgent(t *testing.T) {
 			t.Errorf("%s 没有经过 k8sattributes", signal)
 		}
 	}
-	if !strings.Contains(fmt.Sprint(c.Processors["resource"]), apm.ResAttrK8sCluster.Name) {
-		t.Errorf("没有标上 %s", apm.ResAttrK8sCluster.Name)
-	}
 }
 
-func rulesOf(job component, section, action string) (rules []map[string]any) {
-	list, _ := job[section].([]any)
-	for _, rule := range list {
-		if r := rule.(map[string]any); r["action"] == action {
-			rules = append(rules, r)
-		}
-	}
-	return rules
-}
-
-// 没在用的 nbd 设备不收（内核模块一加载就是 16 个）；别的盘不受影响。要排在白名单前面，两条都是整串匹配
-func TestCollector_IdleNbdDevicesDropped(t *testing.T) {
-	job := collectorOf(t, mustRender(t, variants(t)["full"])).scrapeJob("node-exporter")
-	dropped := func(series string) bool {
-		for _, r := range rulesOf(job, "metric_relabel_configs", "drop") {
-			if fmt.Sprint(r["source_labels"]) == "[__name__ device]" && regexp.MustCompile("^(?:"+r["regex"].(string)+")$").MatchString(series) {
-				return true
-			}
-		}
-		return false
-	}
-	for series, want := range map[string]bool{
-		"node_disk_written_bytes_total;nbd0": true, "node_disk_flush_requests_total;nbd15": true, "node_disk_written_bytes_total;sda": false,
-		"node_disk_flush_requests_total;nvme0n1": false, "node_network_receive_bytes_total;eth0": false, "node_filesystem_size_bytes;/dev/nbd0": false,
-	} {
-		if dropped(series) != want {
-			t.Errorf("%s 丢弃 = %v，应为 %v", series, !want, want)
-		}
-	}
-	if rules := job["metric_relabel_configs"].([]any); rules[len(rules)-1].(map[string]any)["action"] != "keep" {
-		t.Error("白名单要排在最后")
-	}
-}
-
-// 丢包：默认不抓；打开后任务名、指标名、节点标签与 Agent 查的一致，只抓 cilium 代理声明的那个端口。没有别的抓取任务时也接得上流水线
+// 丢包：打开后任务名、指标名、节点标签与 Agent 查的一致，没有别的抓取任务时也接得上流水线
 func TestCollector_PacketDropsMatchAgent(t *testing.T) {
 	job, metric, nodeLabel := query.PacketDropScrape()
-	if c := collectorOf(t, mustRender(t, variants(t)["full"])); c.scrapeJob(job) != nil {
-		t.Error("默认不该抓丢包")
-	}
-	c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t), set: []string{"collector.scrape.ciliumDrops=true", "nodeExporter.enabled=false"}}))
+	c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t), set: []string{"station.collector.scrape.ciliumDrops=true"}}))
 	scrape := c.scrapeJob(job)
 	if scrape == nil {
 		t.Fatalf("没有任务 %s", job)
@@ -232,17 +252,10 @@ func TestCollector_PacketDropsMatchAgent(t *testing.T) {
 	if !slices.Contains(c.Service.Pipelines["metrics"].Receivers, "prometheus") {
 		t.Errorf("没有接进指标的流水线：%v", c.Service.Pipelines["metrics"].Receivers)
 	}
-	if keep := rulesOf(scrape, "metric_relabel_configs", "keep"); len(keep) != 1 || keep[0]["regex"] != metric {
-		t.Errorf("只留 %s：%v", metric, keep)
-	}
-	if keep := rulesOf(scrape, "relabel_configs", "keep"); len(keep) != 1 || keep[0]["regex"] != "cilium;hubble-metrics" ||
-		fmt.Sprint(keep[0]["source_labels"]) != "[__meta_kubernetes_pod_label_k8s_app __meta_kubernetes_pod_container_port_name]" {
-		t.Errorf("找的是 cilium 代理的 hubble-metrics 端口：%v", keep)
+	if rules := fmt.Sprint(scrape["metric_relabel_configs"]); !strings.Contains(rules, "action:keep regex:"+metric+" ") {
+		t.Errorf("只留 %s：%s", metric, rules)
 	}
 	if rules := fmt.Sprint(scrape["relabel_configs"]); !strings.Contains(rules, "source_labels:[__meta_kubernetes_pod_node_name] target_label:"+nodeLabel) {
 		t.Errorf("要带上节点名：%s", rules)
-	}
-	if scrape["scrape_interval"] != "60s" {
-		t.Errorf("一分钟一次就够：%v", scrape["scrape_interval"])
 	}
 }

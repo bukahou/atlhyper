@@ -40,7 +40,7 @@
       "additionalProperties": false,
       "properties": { "enabled": { "type": "boolean" } }
     },
-    "controller": {
+    "master": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -68,7 +68,7 @@
         "affinity": { "type": "object" }
       }
     },
-    "agent": {
+    "station": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -76,70 +76,83 @@
         "rbac": {
           "type": "object",
           "additionalProperties": false,
-          "properties": { "readOnly": { "type": "boolean" } }
+          "properties": { "readOnly": { "type": "boolean" }, "readSecrets": { "type": "boolean" } }
         },
         "extraEnv": { "$ref": "#/definitions/env" },
         "resources": { "type": "object" },
         "nodeSelector": { "type": "object" },
         "tolerations": { "type": "array" },
-        "affinity": { "type": "object" }
-      }
-    },
-    "clickhouse": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": { "type": "boolean" },
-        "image": { "type": "string", "minLength": 1 },
-        "externalEndpoint": { "type": "string", "pattern": "^$|^[A-Za-z0-9.-]+:[0-9]+$" },
-        "externalUsername": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+$" },
-        "externalPassword": { "type": "string", "pattern": "^[A-Za-z0-9]*$" },
-        "database": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+        "affinity": { "type": "object" },
         "retention": { "type": "string", "pattern": "^[1-9][0-9]*h$" },
-        "persistence": { "$ref": "#/definitions/volume" },
-        "resources": { "type": "object" },
-        "nodeSelector": { "type": "object" },
-        "tolerations": { "type": "array" },
-        "affinity": { "type": "object" }
-      }
-    },
-    "collector": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "image": { "type": "string", "minLength": 1 },
-        "scrape": {
+        "collector": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "kubelet": { "type": "boolean" },
-            "ciliumEnvoy": { "type": "boolean" },
-            "ciliumDrops": { "type": "boolean" }
+            "image": { "type": "string", "minLength": 1 },
+            "scrape": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kubelet": { "type": "boolean" },
+                "ciliumEnvoy": { "type": "boolean" },
+                "ciliumDrops": { "type": "boolean" }
+              }
+            },
+            "resources": { "type": "object" }
           }
         },
-        "resources": { "type": "object" },
-        "nodeSelector": { "type": "object" },
-        "tolerations": { "type": "array" },
-        "affinity": { "type": "object" }
-      }
-    },
-    "nodeExporter": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": { "type": "boolean" },
-        "image": { "type": "string", "minLength": 1 },
-        "existingService": {
+        "clickhouse": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "namespace": { "type": "string" },
-            "name": { "type": "string" }
+            "enabled": { "type": "boolean" },
+            "image": { "type": "string", "minLength": 1 },
+            "externalEndpoint": { "type": "string", "pattern": "^$|^[A-Za-z0-9.-]+:[0-9]+$" },
+            "externalUsername": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+$" },
+            "externalPassword": { "type": "string", "pattern": "^[A-Za-z0-9]*$" },
+            "database": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+            "persistence": { "$ref": "#/definitions/volume" },
+            "resources": { "type": "object" }
           }
-        },
-        "resources": { "type": "object" }
+        }
       }
     },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nodeExporter": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "image": { "type": "string", "minLength": 1 },
+            "existingAddress": {
+              "type": "string",
+              "pattern": "^$|^([A-Za-z0-9.-]+|\\$\\(NODE_IP\\)|\\[([0-9A-Fa-f:]+|\\$\\(NODE_IP\\))\\]):[0-9]+$",
+              "description": "host:port as seen from the node, e.g. 127.0.0.1:9100 or $(NODE_IP):9100"
+            },
+            "resources": { "type": "object" }
+          }
+        },
+        "collector": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "resources": { "type": "object" } }
+        },
+        "imageTag": { "$ref": "#/definitions/renamed" },
+        "rbac": { "$ref": "#/definitions/renamed" },
+        "extraEnv": { "$ref": "#/definitions/renamed" },
+        "resources": { "$ref": "#/definitions/renamed" },
+        "nodeSelector": { "$ref": "#/definitions/renamed" },
+        "tolerations": { "$ref": "#/definitions/renamed" },
+        "affinity": { "$ref": "#/definitions/renamed" }
+      }
+    },
+    "controller": { "$ref": "#/definitions/renamed" },
+    "clickhouse": { "$ref": "#/definitions/renamed" },
+    "collector": { "$ref": "#/definitions/renamed" },
+    "nodeExporter": { "$ref": "#/definitions/renamed" },
     "networkPolicy": {
       "type": "object",
       "additionalProperties": false,
@@ -168,6 +181,9 @@
     }
   },
   "definitions": {
+    "renamed": {
+      "description": "No longer used. Accepted here so that templates/_renamed.tpl can fail with the new name"
+    },
     "env": {
       "type": "array",
       "items": { "type": "object", "required": ["name"] }

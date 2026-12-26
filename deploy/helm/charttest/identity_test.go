@@ -13,40 +13,69 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
-// 每个组件用哪个身份跑。AtlHyper 自己的与 deploy/docker 里的镜像一致，别家的与它们官方镜像一致
+// 每个容器用哪个身份跑。AtlHyper 自己的与 deploy/docker 里的镜像一致，别家的与它们官方镜像一致
 var identities = map[string]int64{
-	"controller":     10001,
-	"agent":          10001,
-	"web":            1001,
-	"clickhouse":     101,   // 官方镜像里的 clickhouse
-	"otel-collector": 10001, // 官方镜像的 USER
-	"node-exporter":  65534, // 官方镜像的 USER nobody
+	"controller":              10001,
+	"web":                     1001,
+	"station":                 10001,
+	"render-collector-config": 10001, // Station 的镜像
+	"clickhouse":              101,   // 官方镜像里的 clickhouse
+	"collector":               10001, // 官方镜像的 USER
+	"node-exporter":           65534, // 官方镜像的 USER nobody
+}
+
+// volumeOwners 挂了存储卷的工作负载：卷归哪个组，要是写它的那个容器的组
+var volumeOwners = map[string]int64{"controller": identities["controller"], "station": identities["clickhouse"]}
+
+// runsAs 一个容器实际用的用户与组：容器上写了的盖掉 Pod 上写的；没写时为 -1
+func runsAs(pod corev1.PodSpec, c corev1.Container) (user, group int64) {
+	user, group = -1, -1
+	if sc := pod.SecurityContext; sc != nil {
+		if sc.RunAsUser != nil {
+			user = *sc.RunAsUser
+		}
+		if sc.RunAsGroup != nil {
+			group = *sc.RunAsGroup
+		}
+	}
+	if sc := c.SecurityContext; sc != nil {
+		if sc.RunAsUser != nil {
+			user = *sc.RunAsUser
+		}
+		if sc.RunAsGroup != nil {
+			group = *sc.RunAsGroup
+		}
+	}
+	return user, group
 }
 
 // 用户与组是同一个数；只有挂了存储卷的给 fsGroup（卷建好时一般归 root，不给就写不进去）
-func TestIdentity_PerComponent(t *testing.T) {
+func TestIdentity_PerContainer(t *testing.T) {
 	seen := map[string]bool{}
 	for _, m := range mustRender(t, render{cluster: newFakeCluster(t)}) {
 		template := podTemplate(m.object)
 		if template == nil {
 			continue
 		}
-		component := strings.TrimPrefix(m.name, releaseName+"-")
-		seen[component] = true
-		sc, want := template.Spec.SecurityContext, identities[component]
-		if sc.RunAsUser == nil || sc.RunAsGroup == nil || *sc.RunAsUser != want || *sc.RunAsGroup != want {
-			t.Errorf("%s 应当用 %d 跑：%+v", component, want, sc)
+		for _, c := range allContainers(template.Spec) {
+			seen[c.Name] = true
+			if user, group := runsAs(template.Spec, c); user != identities[c.Name] || group != identities[c.Name] {
+				t.Errorf("%s/%s 应当用 %d 跑：%d:%d", m.name, c.Name, identities[c.Name], user, group)
+			}
 		}
+		sc := template.Spec.SecurityContext
 		if sc.SeccompProfile == nil || sc.SeccompProfile.Type != corev1.SeccompProfileTypeRuntimeDefault {
-			t.Errorf("%s 应当用运行时默认的 seccomp", component)
+			t.Errorf("%s 应当用运行时默认的 seccomp", m.name)
 		}
-		stored := component == "controller" || component == "clickhouse"
-		if (sc.FSGroup != nil) != stored || (stored && (*sc.FSGroup != want || sc.FSGroupChangePolicy == nil || *sc.FSGroupChangePolicy != corev1.FSGroupChangeOnRootMismatch)) {
-			t.Errorf("%s 有没有存储卷 = %v，fsGroup 不对：%+v", component, stored, sc)
+		owner, stored := volumeOwners[strings.TrimPrefix(m.name, releaseName+"-")]
+		if (sc.FSGroup != nil) != stored || (stored && (*sc.FSGroup != owner || sc.FSGroupChangePolicy == nil || *sc.FSGroupChangePolicy != corev1.FSGroupChangeOnRootMismatch)) {
+			t.Errorf("%s 有没有存储卷 = %v，fsGroup 不对：%+v", m.name, stored, sc)
 		}
 	}
-	if len(seen) != len(identities) {
-		t.Errorf("渲染出来的组件是 %v", seen)
+	for name := range identities {
+		if !seen[name] {
+			t.Errorf("没有渲染出容器 %s：%v", name, seen)
+		}
 	}
 }
 
@@ -74,7 +103,7 @@ var (
 
 // 镜像里写的 USER 与安装包给的是同一个；镜像没写 USER 的由安装包指定，不用比
 func TestIdentity_MatchesDockerfiles(t *testing.T) {
-	for _, component := range []string{"controller", "agent", "web"} {
+	for _, component := range []string{"controller", "station", "web"} {
 		raw, err := os.ReadFile(filepath.Join(repoRoot, "deploy/docker/Dockerfile."+component))
 		if err != nil {
 			t.Fatal(err)

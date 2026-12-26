@@ -1,0 +1,217 @@
+{{- $name := printf "%s-station" (include "atlhyper.fullname" .) }}
+{{- $clickhouse := include "atlhyper.ownClickhouse" . }}
+{{- $tokenDir := "/var/run/secrets/kubernetes.io/serviceaccount" }}
+# 应用 ──OTLP──> collector ──写──> clickhouse <──查── station ──> 主控
+#
+# 起：生成采集器的配置 → ClickHouse → 采集器 → Station。前一个的启动探针过了才起下一个，所以采集器建表时 ClickHouse 已经能用、Station 查的时候表已经在。
+# 停：倒着来，Station 停完了采集器才停，它把手里的数据写完 ClickHouse 才停
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "atlhyper.labels" (list . "station") | nindent 4 }}
+spec:
+  # 只能一份：数据卷只挂得了一处，抓取也由它做，多一份数字翻倍
+  replicas: 1
+  # 这几项建好后不能改，哪种装法都写同样的值
+  serviceName: {{ include "atlhyper.fullname" . }}-otel-collector
+  # 默认的 OrderedReady：写错的设置让 Pod 起不来之后，改对了再升级它也不换掉坏的那个，要人去删
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: {{- include "atlhyper.selectorLabels" (list . "station") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "atlhyper.selectorLabels" (list . "station") | nindent 8 }}
+      {{- if or $clickhouse (not .Values.secrets.existingSecret) }}
+      annotations:
+        {{- if $clickhouse }}
+        # ClickHouse 的配置用 subPath 挂载，ConfigMap 改了 Pod 里的文件不会跟着变：靠这一行让 Pod 重建
+        checksum/config: {{ include (print $.Template.BasePath "/station/clickhouse-config.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with include "atlhyper.secretChecksum" . }}
+        {{- . | nindent 8 }}
+        {{- end }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ $name }}
+      {{- include "atlhyper.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "atlhyper.podSecurity" 10001 | nindent 8 }}
+        {{- if $clickhouse }}
+        {{- include "atlhyper.volumeOwner" 101 | nindent 8 }}
+        {{- end }}
+      {{- if .Values.telemetry.enabled }}
+      # 几个容器共用这段时间，到时还没停完的一起强制结束
+      terminationGracePeriodSeconds: 120
+      initContainers:
+        - name: render-collector-config
+          image: {{ include "atlhyper.image" (list . "station" .Values.station) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [render-collector-config, --role, station, --output, /conf/collector.yaml]
+          securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
+          env:
+            - name: AGENT_CLUSTER_ID
+              value: {{ .Values.clusterId | quote }}
+            - name: AGENT_CLICKHOUSE_ENDPOINT
+              value: clickhouse://{{ include "atlhyper.clickhouseAddress" . }}
+            - name: AGENT_CLICKHOUSE_DATABASE
+              value: {{ .Values.station.clickhouse.database | quote }}
+            {{- if not $clickhouse }}
+            # 密码不给它：生成的文件里只写「从环境变量读」
+            - name: STATION_CLICKHOUSE_USERNAME
+              value: {{ .Values.station.clickhouse.externalUsername | quote }}
+            {{- end }}
+            - name: STATION_DATA_RETENTION
+              value: {{ .Values.station.retention | quote }}
+            {{- include "atlhyper.memoryLimiterEnv" (dict "name" "station.collector" "values" .Values.station.collector "default" "3Gi" "variable" "STATION_COLLECTOR" "limit" 0.7 "spike" 0.15) | nindent 12 }}
+            # 写入一卡，进来的都排在这里，排满了就丢。1000 批在每秒一万多条链路时够缓半分钟
+            - name: STATION_COLLECTOR_QUEUE_SIZE
+              value: "1000"
+            - name: STATION_COLLECTOR_QUEUE_CONSUMERS
+              value: "20"
+            {{- with .Values.station.collector.scrape }}
+            - name: STATION_SCRAPE_KUBELET
+              value: {{ .kubelet | quote }}
+            - name: STATION_SCRAPE_CILIUM_ENVOY
+              value: {{ .ciliumEnvoy | quote }}
+            - name: STATION_SCRAPE_CILIUM_DROPS
+              value: {{ .ciliumDrops | quote }}
+            {{- end }}
+          volumeMounts:
+            - { name: collector-config, mountPath: /conf }
+            - { name: no-token, mountPath: {{ $tokenDir }}, readOnly: true }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+        {{- if $clickhouse }}
+        - name: clickhouse
+          image: {{ .Values.station.clickhouse.image }}
+          restartPolicy: Always # sidecar：一直跑，主容器停了才停
+          # 101 是官方镜像里的 clickhouse 用户；镜像的目录对任意用户可写，不需要 root。
+          # 根文件系统不设只读：镜像的启动脚本要写 /etc/clickhouse-server/users.d
+          securityContext:
+            runAsUser: 101
+            runAsGroup: 101
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/clickhouse }
+            - { name: clickhouse-config, mountPath: /etc/clickhouse-server/config.d/docker_related_config.xml, subPath: listen.xml, readOnly: true }
+            - { name: clickhouse-config, mountPath: /etc/clickhouse-server/config.d/atlhyper.xml, subPath: server.xml, readOnly: true }
+            - { name: clickhouse-config, mountPath: /etc/clickhouse-server/users.d/atlhyper.xml, subPath: users.xml, readOnly: true }
+            - { name: no-token, mountPath: {{ $tokenDir }}, readOnly: true }
+          # 只听本机，kubelet 从外面连不到：在容器里面查。最多等十分钟：要先装载已有的数据
+          startupProbe:
+            exec: { command: [wget, -q, -O, /dev/null, "http://127.0.0.1:8123/ping"] }
+            periodSeconds: 2
+            timeoutSeconds: 5
+            failureThreshold: 300
+          livenessProbe:
+            exec: { command: [wget, -q, -O, /dev/null, "http://127.0.0.1:8123/ping"] }
+            periodSeconds: 15
+            timeoutSeconds: 5
+          readinessProbe:
+            exec: { command: [wget, -q, -O, /dev/null, "http://127.0.0.1:8123/ping"] }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources: {{- toYaml .Values.station.clickhouse.resources | nindent 12 }}
+        {{- end }}
+        - name: collector
+          image: {{ .Values.station.collector.image }}
+          restartPolicy: Always
+          args: [--config=/conf/collector.yaml]
+          securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
+          ports:
+            - { name: otlp-grpc, containerPort: 4317 }
+            - { name: otlp-http, containerPort: 4318 }
+          env:
+            {{- if not $clickhouse }}
+            - name: CLICKHOUSE_PASSWORD
+              {{- include "atlhyper.secretRef" (list . "CLICKHOUSE_PASSWORD") | nindent 14 }}
+            {{- end }}
+            {{- with include "atlhyper.goMemLimitEnv" .Values.station.collector }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            - name: GOMAXPROCS
+              valueFrom: { resourceFieldRef: { resource: limits.cpu } }
+          volumeMounts:
+            - { name: collector-config, mountPath: /conf, readOnly: true }
+          # 13133 答应了就是各部分都起来了，表也建好了
+          startupProbe:
+            httpGet: { path: /, port: 13133 }
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /, port: 13133 }
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { path: /, port: 13133 }
+            periodSeconds: 10
+          resources: {{- toYaml .Values.station.collector.resources | nindent 12 }}
+      {{- end }}
+      containers:
+        - name: station
+          image: {{ include "atlhyper.image" (list . "station" .Values.station) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
+          ports:
+            - { name: health, containerPort: 8082 }
+          env:
+            - name: AGENT_CLUSTER_ID
+              value: {{ .Values.clusterId | quote }}
+            - name: AGENT_MASTER_URL
+              value: http://{{ include "atlhyper.fullname" . }}-controller:8081
+            - name: AGENT_MASTER_TOKEN
+              {{- include "atlhyper.secretRef" (list . "AGENT_MASTER_TOKEN") | nindent 14 }}
+            {{- if .Values.telemetry.enabled }}
+            {{- if $clickhouse }}
+            - name: AGENT_CLICKHOUSE_ENDPOINT
+              value: clickhouse://{{ include "atlhyper.clickhouseAddress" . }}
+            {{- else }}
+            - name: CLICKHOUSE_PASSWORD
+              {{- include "atlhyper.secretRef" (list . "CLICKHOUSE_PASSWORD") | nindent 14 }}
+            # $(…) 由 K8s 换成上面那一项，密码不出现在清单里
+            - name: AGENT_CLICKHOUSE_ENDPOINT
+              value: clickhouse://{{ .Values.station.clickhouse.externalUsername }}:$(CLICKHOUSE_PASSWORD)@{{ include "atlhyper.clickhouseAddress" . }}
+            {{- end }}
+            - name: AGENT_CLICKHOUSE_DATABASE
+              value: {{ .Values.station.clickhouse.database | quote }}
+            # 隔这么久才第一次核对该采的采到了没有：每台节点上的 Agent 一台一台换，一启动就查会把还没送到的报成没有采
+            - name: AGENT_CONTRACT_CHECK_DELAY
+              value: 5m
+            # 外部探测的结果发给同一个 Pod 里的采集器
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://127.0.0.1:4317
+            {{- end }}
+            {{- include "atlhyper.podIdentityEnv" . | nindent 12 }}
+            {{- with include "atlhyper.goMemLimitEnv" .Values.station }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            {{- with .Values.station.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          livenessProbe:
+            httpGet: { path: /health, port: health }
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: { path: /health, port: health }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources: {{- toYaml .Values.station.resources | nindent 12 }}
+      {{- if .Values.telemetry.enabled }}
+      volumes:
+        - name: collector-config
+          emptyDir: {}
+        # 占住放账号凭据的目录，K8s 就不再往里挂：不访问 K8s 接口的容器拿不到 Station 的权限
+        - name: no-token
+          emptyDir: {}
+        {{- if $clickhouse }}
+        - name: clickhouse-config
+          configMap: { name: {{ include "atlhyper.fullname" . }}-clickhouse }
+        - name: data
+          persistentVolumeClaim: { claimName: {{ include "atlhyper.stationClaim" . }} }
+        {{- end }}
+      {{- end }}
+      {{- include "atlhyper.scheduling" .Values.station | nindent 6 }}

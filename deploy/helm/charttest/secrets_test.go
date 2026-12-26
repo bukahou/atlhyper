@@ -14,7 +14,10 @@ const (
 	claimName  = releaseName + "-controller-data"
 )
 
-var secretKeys = []string{"MASTER_ADMIN_PASSWORD", "MASTER_JWT_SECRET", "MASTER_ENCRYPTION_KEY", "AGENT_MASTER_TOKEN", "CLICKHOUSE_PASSWORD"}
+var secretKeys = []string{"MASTER_ADMIN_PASSWORD", "MASTER_JWT_SECRET", "MASTER_ENCRYPTION_KEY", "AGENT_MASTER_TOKEN"}
+
+// clickhousePasswordKey 只有外接 ClickHouse 才有的一项
+const clickhousePasswordKey = "CLICKHOUSE_PASSWORD"
 
 func existingSecretData() map[string]string {
 	data := map[string]string{}
@@ -92,7 +95,7 @@ func TestSecret_NeverRegeneratedSilently(t *testing.T) {
 		{"连不上集群（helm template、Argo CD）", render{}, "secrets.existingSecret is required"},
 		{"连不上集群时升级", render{upgrade: true}, "secrets.existingSecret is required"},
 		{"升级时 Secret 没了", render{cluster: newFakeCluster(t).withClaim(claimName), upgrade: true}, "is gone. Restore it"},
-		{"升级时 Secret 没了、数据卷是自己给的", render{cluster: newFakeCluster(t), upgrade: true, set: []string{"controller.persistence.existingClaim=mine"}}, "is gone. Restore it"},
+		{"升级时 Secret 没了、数据卷是自己给的", render{cluster: newFakeCluster(t), upgrade: true, set: []string{"master.persistence.existingClaim=mine"}}, "is gone. Restore it"},
 		// 第一次安装在建 Secret 之前就失败，再跑 helm upgrade --install 时 helm 按升级算
 		{"升级时 Secret 与数据卷都没有", render{cluster: newFakeCluster(t), upgrade: true}, "helm uninstall " + releaseName + " --namespace " + releaseNS},
 		{"重装时数据卷还在、Secret 没了", render{cluster: newFakeCluster(t).withClaim(claimName)}, "is gone"},
@@ -137,11 +140,21 @@ func TestSecret_ExistingSecretOnlyReferenced(t *testing.T) {
 
 // 外接 ClickHouse 的密码：给了就用给的，升级时也能换
 func TestSecret_ExternalClickHousePassword(t *testing.T) {
-	cluster := newFakeCluster(t).withSecret(secretName, existingSecretData())
+	cluster := newFakeCluster(t).withSecret(secretName, existingSecretData()) // 原来没有这一项：以前用的是自带的
 	got := renderedSecret(t, render{cluster: cluster, upgrade: true, set: []string{
-		"clickhouse.enabled=false", "clickhouse.externalEndpoint=clickhouse.example.com:9000", "clickhouse.externalPassword=placeholder1"}})
-	if got["CLICKHOUSE_PASSWORD"] != "placeholder1" || got["MASTER_JWT_SECRET"] != "kept-MASTER_JWT_SECRET" {
+		"station.clickhouse.enabled=false", "station.clickhouse.externalEndpoint=clickhouse.example.com:9000", "station.clickhouse.externalPassword=placeholder1"}})
+	if got[clickhousePasswordKey] != "placeholder1" || got["MASTER_JWT_SECRET"] != "kept-MASTER_JWT_SECRET" {
 		t.Errorf("应当只换 ClickHouse 的密码：%v", got)
+	}
+}
+
+// 自带的 ClickHouse 只听本机、没有密码：Secret 里没有这一项；上一版留下的升级时去掉
+func TestSecret_NoPasswordForOwnClickHouse(t *testing.T) {
+	old := existingSecretData()
+	old[clickhousePasswordKey] = "kept-by-old-version"
+	got := renderedSecret(t, render{cluster: newFakeCluster(t).withSecret(secretName, old), upgrade: true})
+	if _, there := got[clickhousePasswordKey]; there || len(got) != len(secretKeys) {
+		t.Errorf("应当正好是 %v：%v", secretKeys, got)
 	}
 }
 
@@ -159,13 +172,13 @@ func checksums(ms manifests) map[string]string {
 // 密钥在容器启动时读进环境变量，Secret 改了 Pod 不会跟着变：用到它的工作负载都记着校验和，密钥变了 Pod 模板就变、跟着重建；没变就不动
 func TestSecret_ChangeRestartsPods(t *testing.T) {
 	external := func(password string) []string {
-		return []string{"clickhouse.enabled=false", "clickhouse.externalEndpoint=clickhouse.example.com:9000", "clickhouse.externalPassword=" + password}
+		return []string{"station.clickhouse.enabled=false", "station.clickhouse.externalEndpoint=clickhouse.example.com:9000", "station.clickhouse.externalPassword=" + password}
 	}
 	cluster := newFakeCluster(t).withSecret(secretName, existingSecretData())
 	before := checksums(mustRender(t, render{cluster: cluster, upgrade: true, set: external("placeholder1")}))
 	again := checksums(mustRender(t, render{cluster: cluster, upgrade: true, set: external("placeholder1")}))
 	after := checksums(mustRender(t, render{cluster: cluster, upgrade: true, set: external("placeholder2")}))
-	if len(before) < 3 {
+	if len(before) < 2 {
 		t.Fatalf("只看到 %d 个引用密钥的工作负载，这条测试没有起作用", len(before))
 	}
 	for name, sum := range before {
@@ -190,7 +203,7 @@ func TestSecret_ChecksumMatchesGenerated(t *testing.T) {
 	}
 	upgraded := mustRender(t, render{cluster: newFakeCluster(t).withSecret(secretName, data), upgrade: true})
 	want := checksums(installed)
-	if len(want) < 4 {
+	if len(want) < 2 {
 		t.Fatalf("只看到 %d 个引用密钥的工作负载", len(want))
 	}
 	for name, sum := range checksums(upgraded) {

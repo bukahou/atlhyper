@@ -3,22 +3,17 @@
 {{- fail "clusterId is required: the name of this cluster in AtlHyper, e.g. --set clusterId=my-cluster" }}
 {{- end }}
 {{- if .Values.telemetry.enabled }}
-{{- if and .Values.clickhouse.enabled .Values.clickhouse.externalEndpoint }}
-{{- fail "clickhouse.externalEndpoint is set while clickhouse.enabled is true: set clickhouse.enabled=false to use the external ClickHouse" }}
+{{- if and .Values.station.clickhouse.enabled .Values.station.clickhouse.externalEndpoint }}
+{{- fail "station.clickhouse.externalEndpoint is set while station.clickhouse.enabled is true: set station.clickhouse.enabled=false to use the external ClickHouse" }}
 {{- end }}
-{{- if not (or .Values.clickhouse.enabled .Values.clickhouse.externalEndpoint) }}
-{{- fail "clickhouse.enabled is false: set clickhouse.externalEndpoint (host:port), or telemetry.enabled=false to install without telemetry" }}
+{{- if not (or .Values.station.clickhouse.enabled .Values.station.clickhouse.externalEndpoint) }}
+{{- fail "station.clickhouse.enabled is false: set station.clickhouse.externalEndpoint (host:port), or telemetry.enabled=false to install without telemetry" }}
 {{- end }}
-{{- if not (or .Values.clickhouse.enabled .Values.clickhouse.externalPassword .Values.secrets.existingSecret) }}
-{{- fail "clickhouse.externalPassword is required with clickhouse.externalEndpoint: the chart cannot know the password of your ClickHouse. With secrets.existingSecret, put it there as CLICKHOUSE_PASSWORD" }}
+{{- if not (or .Values.station.clickhouse.enabled .Values.station.clickhouse.externalPassword .Values.secrets.existingSecret) }}
+{{- fail "station.clickhouse.externalPassword is required with station.clickhouse.externalEndpoint: the chart cannot know the password of your ClickHouse. With secrets.existingSecret, put it there as CLICKHOUSE_PASSWORD" }}
 {{- end }}
-{{- with .Values.nodeExporter }}
-{{- if and .enabled .existingService.name }}
-{{- fail "nodeExporter.existingService is set while nodeExporter.enabled is true: set nodeExporter.enabled=false to use the existing one" }}
-{{- end }}
-{{- if ne (empty .existingService.name) (empty .existingService.namespace) }}
-{{- fail "nodeExporter.existingService needs both name and namespace" }}
-{{- end }}
+{{- if and .Values.agent.nodeExporter.enabled .Values.agent.nodeExporter.existingAddress }}
+{{- fail "agent.nodeExporter.existingAddress is set while agent.nodeExporter.enabled is true: set agent.nodeExporter.enabled=false to use the existing one" }}
 {{- end }}
 {{- end }}
 {{- if and .Values.ingress.enabled (not .Values.ingress.host) }}

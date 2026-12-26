@@ -1,5 +1,5 @@
 {{- if .Values.networkPolicy.enabled }}
-# 8080（接口）只给 web，8081（Agent 入口）只给 agent；kubelet 的探针从本节点来，不受 NetworkPolicy 限制
+# 8080（接口）只给 web，8081（Station 上报的入口）只给 station；kubelet 的探针从本节点来，不受 NetworkPolicy 限制
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -18,7 +18,7 @@ spec:
         - { port: 8080, protocol: TCP }
     - from:
         - podSelector:
-            matchLabels: {{- include "atlhyper.selectorLabels" (list . "agent") | nindent 14 }}
+            matchLabels: {{- include "atlhyper.selectorLabels" (list . "station") | nindent 14 }}
       ports:
         - { port: 8081, protocol: TCP }
 {{- end }}

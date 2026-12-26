@@ -253,7 +253,7 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
-`clusterId` は AtlHyper でのこのクラスターの名前です。イメージは GitHub Container Registry（ghcr.io）から取得し、チャートに書かれた正式バージョン（`Chart.yaml` の `appVersion`）を使います。別のビルドを使う場合は、`image.tag` に [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web)、[agent](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-agent) イメージの公開済みタグを指定します。3 つのタグが異なる場合は `controller.imageTag`、`web.imageTag`、`agent.imageTag` を個別に指定します。
+`clusterId` は AtlHyper でのこのクラスターの名前です。イメージは GitHub Container Registry（ghcr.io）から取得し、チャートに書かれた正式バージョン（`Chart.yaml` の `appVersion`）を使います。別のビルドを使う場合は、`image.tag` に [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web)、[station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) イメージの公開済みタグを指定します。3 つのタグが異なる場合は `master.imageTag`、`web.imageTag`、`station.imageTag` を個別に指定します。
 
 Web UI を開き、`admin` と生成されたパスワードでサインインします。
 
@@ -269,19 +269,19 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 | 設定 | デフォルト | 説明 |
 |------|------------|------|
 | `telemetry.enabled` | `true` | `false` にすると Master、Web UI、Agent だけをインストールします。リソース、インシデント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO はありません |
-| `agent.rbac.readOnly` | `false` | `true` にすると Agent は読み取りだけになります。再起動、スケール、イメージ更新、リソース変更、Pod 削除、cordon は拒否されます |
+| `station.rbac.readOnly` | `false` | `true` にすると Agent は読み取りだけになります。再起動、スケール、イメージ更新、リソース変更、Pod 削除、cordon は拒否されます |
 | `secrets.existingSecret` | - | キーを生成せず、自分の Secret を使います |
-| `clickhouse.enabled`、`clickhouse.externalEndpoint`、`clickhouse.externalPassword` | `true`、-、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース）。パスワードは必須です |
-| `nodeExporter.enabled`、`nodeExporter.existingService` | `true`、- | すでに node_exporter があるクラスターでは無効にし（どちらもノードの 9100 番ポートを使います）、その Service を指定します |
-| `collector.scrape.ciliumEnvoy` | `false` | SLO 用の入口メトリクス。現在は Cilium の Gateway API だけに対応しています |
-| `collector.scrape.ciliumDrops` | `false` | 各ノードで破棄されたパケットの数と理由。Cilium の Hubble から取得します（`drop` メトリクスを有効にしておく必要があります）。参考情報として表示するだけで、通知はしません |
-| `controller.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（OpenID Connect でのサインインなど） |
+| `station.clickhouse.enabled`、`station.clickhouse.externalEndpoint`、`station.clickhouse.externalPassword` | `true`、-、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース）。パスワードは必須です |
+| `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | 各ノードですでに動いている node_exporter を使う場合は無効にし、ノードから見たそのアドレス（`127.0.0.1:9100` など）を指定します |
+| `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用の入口メトリクス。現在は Cilium の Gateway API だけに対応しています |
+| `station.collector.scrape.ciliumDrops` | `false` | 各ノードで破棄されたパケットの数と理由。Cilium の Hubble から取得します（`drop` メトリクスを有効にしておく必要があります）。参考情報として表示するだけで、通知はしません |
+| `master.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（OpenID Connect でのサインインなど） |
 
-**サイズ。** 全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 50m と 32 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。デフォルト値は 4 ノードのクラスターで計測したもので、実際の使用量は合計で約 0.3 コア、1.5 GiB でした。毎秒数千スパンの場合は `clickhouse.resources` と `collector.resources` を増やしてください。
+**サイズ。** 全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 70m と 128 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。デフォルト値は 4 ノードのクラスターで計測したもので、実際の使用量は合計で約 0.3 コア、1.5 GiB でした。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
 
 クラスターの規模ごとの Agent と Master のメモリ：
 
-| クラスターの Pod 数 | `agent.resources.limits.memory` | `controller.resources.limits.memory` | 計測結果 |
+| クラスターの Pod 数 | `station.resources.limits.memory` | `master.resources.limits.memory` | 計測結果 |
 |---------------------|---------------------------------|--------------------------------------|----------|
 | 3,000 まで | `512Mi`（デフォルト） | `512Mi`（デフォルト） | 3,000 Pod のとき、Agent は 384 MiB、Master は 512 MiB で動作しました |
 | 6,000 | `1Gi` | `1Gi` | 上限なしでの Agent の最大は 944 MB。Master は 512 MiB で動作しましたが、余裕はほとんどありません |
@@ -289,7 +289,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 
 テレメトリーなしの模擬クラスターで、規模ごとに 1〜2 分計測した値です。テレメトリーを使うと Agent の使用量は増えますが、どれだけ増えるかは計測していないため、余裕を持たせてください。`GOMEMLIMIT` は上限の 90% に設定され、上限を変えると一緒に変わります。
 
-**セキュリティ。** Agent は表示するすべてのオブジェクトを Secret も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。NetworkPolicy により、Master に接続できるのは Web UI と Agent だけ、ClickHouse に接続できるのはこの Namespace だけです。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。node_exporter は各ノードの内部アドレスの 9100 番ポートで、認証なしで待ち受けます。このアドレスにクラスター外から到達できる場合は、ファイアウォールでこのポートを塞ぐか、`nodeExporter.enabled=false` にしてください。
+**セキュリティ。** Agent は表示するすべてのオブジェクトを Secret も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。NetworkPolicy により、Master に接続できるのは Web UI と Agent だけ、ClickHouse に接続できるのはこの Namespace だけです。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。node_exporter は各ノードの内部アドレスの 9100 番ポートで、認証なしで待ち受けます。このアドレスにクラスター外から到達できる場合は、ファイアウォールでこのポートを塞ぐか、`agent.nodeExporter.enabled=false` にしてください。
 
 **バックアップ**（アップグレードの前に毎回）
 
@@ -310,13 +310,13 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 `git pull` のあとは、チャートが新しいバージョンを使います。自分で `image.tag` を指定した場合はその値が残るため、`--set image.tag=<new-tag>` を付けるか、`--set image.tag=` でチャートのバージョンに戻してください。
 
-キーとボリュームは変わりません。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名（ボリュームと Secret の名前に使われます）、`clusterId`、`admin.username`、`clickhouse.retention`、ClickHouse ボリュームのサイズと StorageClass。
+キーとボリュームは変わりません。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名（ボリュームと Secret の名前に使われます）、`clusterId`、`admin.username`、`station.retention`、ClickHouse ボリュームのサイズと StorageClass。
 
 **設定 → クラスター**で Agent のトークンを再発行したら、Secret に書き込んで Agent を再起動します。`helm rollback` は Secret もそのリビジョンに戻します。トークン変更より前に戻した場合は、新しいトークンをもう一度書き込んでください。
 
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
-kubectl -n atlhyper rollout restart deployment/atlhyper-agent
+kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 ```
 
 **バックアップからの復元**
@@ -363,8 +363,7 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
   --from-literal=MASTER_ADMIN_PASSWORD="$(openssl rand -hex 12)" \
   --from-literal=MASTER_JWT_SECRET="$(openssl rand -hex 32)" \
   --from-literal=MASTER_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
-  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)" \
-  --from-literal=CLICKHOUSE_PASSWORD="$(openssl rand -hex 16)"
+  --from-literal=AGENT_MASTER_TOKEN="atlk_$(openssl rand -hex 32)"
 ```
 
 チャートは自分で用意した Secret の中身を見られないため、変更しても Pod は古い値のままです。変更したら再起動してください。

@@ -25,7 +25,7 @@ spec:
         {{- include "atlhyper.volumeOwner" 10001 | nindent 8 }}
       containers:
         - name: controller
-          image: {{ include "atlhyper.image" (list . "controller") }}
+          image: {{ include "atlhyper.image" (list . "controller" .Values.master) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext: {{- include "atlhyper.containerSecurity" . | nindent 12 }}
           ports:
@@ -38,14 +38,14 @@ spec:
             - name: {{ . }}
               {{- include "atlhyper.secretRef" (list $ .) | nindent 14 }}
             {{- end }}
-            # 首次启动时登记这个集群，令牌与 Agent 用的是同一枚；之后不再起作用
+            # 首次启动时登记这个集群，令牌与 Station 用的是同一枚；之后不再起作用
             - name: MASTER_BOOTSTRAP_CLUSTER_ID
               value: {{ .Values.clusterId | quote }}
             - name: MASTER_BOOTSTRAP_AGENT_TOKEN
               {{- include "atlhyper.secretRef" (list . "AGENT_MASTER_TOKEN") | nindent 14 }}
             - name: MASTER_TIMEZONE
-              value: {{ .Values.controller.timezone | quote }}
-            {{- with .Values.controller.publicURL }}
+              value: {{ .Values.master.timezone | quote }}
+            {{- with .Values.master.publicURL }}
             - name: MASTER_PUBLIC_URL
               value: {{ . | quote }}
             {{- end }}
@@ -57,16 +57,16 @@ spec:
               value: {{ $name }}
             {{- end }}
             {{- include "atlhyper.podIdentityEnv" . | nindent 12 }}
-            {{- with include "atlhyper.goMemLimitEnv" .Values.controller }}
+            {{- with include "atlhyper.goMemLimitEnv" .Values.master }}
             {{- . | nindent 12 }}
             {{- end }}
-            {{- with .Values.controller.extraEnv }}
+            {{- with .Values.master.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
           volumeMounts:
             - { name: data, mountPath: /app/data }
             - { name: tmp, mountPath: /tmp }
-            {{- with .Values.controller.extraVolumeMounts }}
+            {{- with .Values.master.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
           livenessProbe:
@@ -77,13 +77,13 @@ spec:
             httpGet: { path: /health, port: gateway }
             initialDelaySeconds: 5
             periodSeconds: 10
-          resources: {{- toYaml .Values.controller.resources | nindent 12 }}
+          resources: {{- toYaml .Values.master.resources | nindent 12 }}
       volumes:
         - name: data
           persistentVolumeClaim: { claimName: {{ include "atlhyper.controllerClaim" . }} }
         - name: tmp # SQLite 的大排序在这里写临时文件，根文件系统是只读的
           emptyDir: {}
-        {{- with .Values.controller.extraVolumes }}
+        {{- with .Values.master.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- include "atlhyper.scheduling" .Values.controller | nindent 6 }}
+      {{- include "atlhyper.scheduling" .Values.master | nindent 6 }}
