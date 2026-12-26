@@ -71,6 +71,9 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		}
 		return wording.Fill(t.ProbeOpensAgain, "host", f.Detector.Target, "span", f.lasted(c))
 	case SummaryGroupRecovered:
+		if len(f.Left) > 0 { // 后面接着写还没好的，前面不说全都好了
+			return wording.Fill(t.GroupRecoveredSome, "span", f.lasted(c))
+		}
 		return wording.Fill(t.GroupRecovered, "span", f.lasted(c))
 	case SummaryMemoryEnd:
 		return f.MemoryEnd.WordsIn(c)

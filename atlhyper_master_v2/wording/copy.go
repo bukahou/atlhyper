@@ -121,7 +121,9 @@ type SummaryCopy struct {
 	GroupReplicas  string // {targets}
 	GroupSameTime  string // {targets}
 	GroupRecovered string // {span}
-	GroupMoved     string
+	// GroupRecoveredSome 这一片都好了，归在它下面的还有没好的：{span}（里面接着写还没好的是谁）
+	GroupRecoveredSome string
+	GroupMoved         string
 }
 
 // TitleCopy 告警的标题
