@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IncidentChain, IncidentDetail, IncidentInvestigation } from "@/api/aiops";
 import { zh } from "@/i18n/locales/zh";
-import { factsOf, momentsWithSpan, ownSpan } from "./facts";
+import { factsOf } from "./facts";
 import { marksOnAxis, rowLines, type SpreadRow } from "./spread";
 import { basisOf, whyOf } from "./why";
 
@@ -51,19 +51,9 @@ describe("怎么传开的一行", () => {
   });
 });
 
-describe("标题下面那一行与各处说的是同一段", () => {
-  const x = { startedAt: "2026-01-08T03:00:00Z", activeSeconds: 1140, episodes: 1, state: "stable", clearing: null, endUnknown: false, impacted: [], impacts: ["a", "b", "c", "d"].map((name) => ({ name })) } as unknown as IncidentDetail;
-  const chain = { spread: { rows: [row({ from: "2026-01-08T03:01:00Z", to: "2026-01-08T03:11:00Z" })] } } as unknown as IncidentChain;
-  const copy = { copy: g.facts, duration: zh.ui.incidents.duration, endUnknown: "" };
-  it("用真的坏着的那一段；取到之前不先写结束", () => {
-    expect(factsOf(x, chain, false, now, copy).times[1]).toBe("坏了 10 分钟");
-    expect(factsOf(x, undefined, true, now, copy).times).toHaveLength(1);
-    expect(factsOf(x, undefined, false, now, copy).times[1]).toBe("坏了 19 分钟");
-    expect(factsOf(x, chain, false, now, copy).dragged).toBe("牵连 a、b、c 等 4 个");
-  });
-  it("经过里的开始与好了也是这一段；中间好过又坏的不换", () => {
-    const moments = [{ kind: "started", at: x.startedAt }, { kind: "recovered", at: "2026-01-08T03:19:00Z" }] as IncidentDetail["moments"];
-    expect(momentsWithSpan(moments, ownSpan(x, chain), 1).map((m) => m.at)).toEqual(["2026-01-08T03:01:00Z", "2026-01-08T03:11:00Z"]);
-    expect(momentsWithSpan(moments, ownSpan(x, chain), 2)[0].at).toBe(x.startedAt);
+describe("标题下面那一行牵连谁", () => {
+  const x = { startedAt: "2026-01-08T03:00:00Z", endedAt: "2026-01-08T03:19:00Z", activeSeconds: 1140, episodes: 1, state: "stable", clearing: null, endUnknown: false, impacted: [], impacts: ["a", "b", "c", "d"].map((name) => ({ name })) } as unknown as IncidentDetail;
+  it("先写三个名字，再写一共几个", () => {
+    expect(factsOf(x, now, { copy: g.facts, duration: zh.ui.incidents.duration, endUnknown: "" }).dragged).toBe("牵连 a、b、c 等 4 个");
   });
 });

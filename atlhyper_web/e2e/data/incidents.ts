@@ -26,7 +26,7 @@ const incident = (id: string, subjectName: string, startedAgo: number, durationS
     subject: `${subjectNamespace}/${subjectType}/${subjectName}`, subjectType, subjectNamespace, subjectName,
     rootCause: `${subjectNamespace}/${subjectType}/${subjectName}`, peakRisk: 72, peakRiskLevel: "high", riskBasis: "engine",
     startedAt: ago(startedAgo), escalatedAt: null, resolvedAt: resolved ? ago(startedAgo - durationS) : null, closeReason: resolved ? "recovered" : "",
-    clearing: null, evidenceGaps: null, durationS, recurrence: 0, lastActiveAt: ago(startedAgo - durationS), activeSeconds: durationS, endUnknown: false,
+    clearing: null, evidenceGaps: null, durationS, recurrence: 0, lastActiveAt: ago(startedAgo - durationS), activeSeconds: durationS, endedAt: resolved ? ago(startedAgo - durationS) : null, endUnknown: false,
     episodes: 1, roundStartedAt: ago(startedAgo), roundFirstEpisode: 1, summary: "", createdAt: ago(startedAgo),
     source: "detected", conditionId: "", conditionName: "", expected: null, detector: null, postmortemStatus: "none",
     what: null, rootIncidentId: "", root: null, linkedCount: 0, impacted: [], coGroup: null, ownerStatus: "self_recovered", planRecovery: null, plansToVerify: 0, owner: null, ownerVersion: 1, waitingSeconds: null,
@@ -52,7 +52,7 @@ export const plannedIncident = incident("inc-1010", "cart", 6 * HOUR, 7 * MINUTE
 export const resolvedIncidents: Incident[] = [
   incident("inc-0990", "checkout", 3 * DAY, 24 * MINUTE, { what: what("failing", { signal: "apm_errors", number: { unit: "percent", now: 40, usual: 0.1, bound: "about", since: null }, operation: { name: "POST /orders", sharePercent: 12, now: 96, usual: 0.1 } }), cause: { state: "found", statement: "The payment client gives up after 100 ms", gap: "" }, owner: { userId: 1, name: "Admin", claimedAt: ago(3 * DAY - 300), awaiting: false, mine: true }, ownerStatus: "claimed", postmortemStatus: "draft" }),
   incident("inc-0982", "orders-db", 5 * DAY, 11 * MINUTE, { what: what("memory_killed", { signal: "container_crash", reason: "OOMKilled", replicas: { desired: 1, down: 1 }, memory: { container: "mysql", limit: "2Gi", restarts: 3, nowBytes: 0, limitBytes: 0, fullFrom: null } }), cause: { state: "partial", statement: "A report query sorts the whole orders table in memory", gap: "which service sends that query" }, subjectType: "statefulset", subjectNamespace: "data", severity: "medium" }),
-  incident("inc-0971", "node-3", 6 * DAY, 48 * MINUTE, { what: what("node", { signal: "node_down", reason: "not_ready" }), cause: { state: "none", statement: "", gap: "" }, subjectType: "node", subjectNamespace: "_cluster", ownerStatus: "lost_closed", closeReason: "stale", endUnknown: true }),
+  incident("inc-0971", "node-3", 6 * DAY, 48 * MINUTE, { what: what("node", { signal: "node_down", reason: "not_ready" }), cause: { state: "none", statement: "", gap: "" }, subjectType: "node", subjectNamespace: "_cluster", ownerStatus: "lost_closed", closeReason: "stale", endUnknown: true, endedAt: null }),
 ];
 
 export const plannedRepeat: Schemas["PlannedRepeat"] = { expected: plannedIncident.expected!, incidentId: plannedIncident.id, times: 4, objects: 1, ongoing: 0, lastAt: plannedIncident.startedAt, typicalSeconds: 7 * MINUTE };

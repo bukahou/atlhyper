@@ -212,6 +212,8 @@ export interface Incident extends IncidentListGrouping {
   lastActiveAt: string;
   /** 实际出问题的时长（秒）：开始与每次复发各起一段、风险回落止一段，各段相加（后端算，⛔ 前端不另算） */
   activeSeconds: number;
+  /** 最后一段坏到哪一刻为止（后端给，与 activeSeconds、通知说的同一个结束）；还没好、不知道何时结束为 null */
+  endedAt: string | null;
   /** 因失联关闭：不知道何时结束（后端给），activeSeconds 为 0，页面写「不知道何时结束」不写时长 */
   endUnknown: boolean;
   /** 出问题的段数（= 复发次数 + 1） */

@@ -44,7 +44,7 @@ export function ProofCards({ x, chain, investigation, now }: Props) {
       <MemoryFillingCard x={x} now={now} />
       {chain && lane && show.has("slow_request") && <SlowRequest x={x} chain={chain} lane={lane.entity.key} now={now} />}
       {chain && lane && show.has("errors") && <Errors x={x} chain={chain} lane={lane} />}
-      {show.has("repeats") && <RepeatsCard x={x} chain={chain} now={now} />}
+      {show.has("repeats") && <RepeatsCard x={x} now={now} />}
     </>
   );
 }

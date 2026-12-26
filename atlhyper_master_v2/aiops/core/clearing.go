@@ -47,7 +47,7 @@ func withClearing(reader clearingReader, list []*aiops.Incident, now time.Time) 
 		if !ok {
 			continue
 		}
-		inc.Clearing = aiops.NewIncidentClearing(since, confirmAt, now)
+		inc.Clearing, inc.EndedAt = aiops.NewIncidentClearing(since, confirmAt, now), &since
 		if after := int64(now.Sub(since) / time.Second); after > 0 {
 			inc.DurationS = max(0, inc.DurationS-after)
 			inc.ActiveSeconds = max(0, inc.ActiveSeconds-after)

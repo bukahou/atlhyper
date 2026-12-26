@@ -92,6 +92,7 @@ func (s *Store) createdWrites(t aiops.IncidentTransition, risk *aiops.SubjectRis
 		Source:    database.IncidentSourceDetected,
 
 		PreviousIncidentID: t.PreviousIncidentID,
+		TimesReal:          true,
 	}
 	switch {
 	case t.Condition != nil:

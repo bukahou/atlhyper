@@ -33,7 +33,7 @@ func WithSpread(c *model.IncidentChain, detail *aiops.IncidentDetail, facts Spre
 	live := detail.Clearing == nil && (detail.State == aiops.StateWarning || detail.State == aiops.StateIncident)
 	own := subjectRow(c, detail)
 	if own != nil {
-		own.set(start, end, live)
+		own.setParts(ownParts(detail, nil, end), live)
 		s.Rows = append(s.Rows, *own.row)
 	}
 	for i := range c.Lanes {
@@ -62,7 +62,7 @@ func WithSpread(c *model.IncidentChain, detail *aiops.IncidentDetail, facts Spre
 	}
 	if len(s.Rows) == 0 && detail.What != nil { // 画不成曲线的（Job、集群日志等）：至少画出从几点坏到几点
 		row := model.SpreadRow{Name: detail.SubjectName, Type: detail.SubjectType, Role: model.SpreadSource, Shape: model.SpreadBand, Values: []*float64{}}
-		(rowSpan{&row}).set(start, end, live)
+		(rowSpan{&row}).setParts(ownParts(detail, nil, end), live)
 		s.Rows = append(s.Rows, row)
 	}
 	sameSite(s.Rows)
@@ -138,7 +138,15 @@ func laneRow(l *model.ChainLane, detail *aiops.IncidentDetail, signals []aiops.M
 		row.Metric = nil
 	} else if span, ok := curveSpan(l, times, step, search, to, going, saidUsual(l, detail.What)); ok {
 		row.Shape, row.Values, row.Peak, row.Usual = model.SpreadCurve, l.Values, span.peak, span.usual
-		(rowSpan{&row}).setParts(span.parts, span.going)
+		if isOwn(l, detail) {
+			(rowSpan{&row}).setParts(ownParts(detail, span.parts, end), live)
+		} else {
+			(rowSpan{&row}).setParts(span.parts, span.going)
+		}
+		return row
+	}
+	if isOwn(l, detail) {
+		(rowSpan{&row}).setParts(ownParts(detail, nil, end), live)
 		return row
 	}
 	(rowSpan{&row}).set(from, to, going)

@@ -14,7 +14,7 @@ const (
 	MomentStarted   = "started"    // 出问题
 	MomentReopened  = "reopened"   // 恢复之后又出问题（这一轮最近的一次）
 	MomentOverdue   = "overdue"    // 计划内的中断转成正常故障
-	MomentRecovered = "recovered"  // 恢复：主体再次就绪 / 从外面又打得开；拿不到时是风险回落
+	MomentRecovered = "recovered"  // 恢复：最后一段坏着的结束（IncidentEpisodes.EndedAt）
 	MomentClosed    = "closed"     // 确认恢复，关闭
 )
 
@@ -61,6 +61,8 @@ func MomentsOf(d *IncidentDetail) []IncidentMoment {
 	}
 	if r := d.ActualRecovery; r != nil && d.Clearing == nil {
 		switch {
+		case d.EndedAt != nil: // 与列表、标题、通知说的结束是同一刻
+			add(MomentRecovered, *d.EndedAt)
 		case r.At != nil && !r.At.Before(d.StartedAt):
 			add(MomentRecovered, *r.At)
 		case r.RiskFellAt != nil:

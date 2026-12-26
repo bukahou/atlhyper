@@ -1,9 +1,8 @@
 "use client";
 
 /** 以前几次的时刻：一次一行，红点是那一天里出事的时刻；同一时刻反复的一眼看得出来。几次与各次的起止由后端给 */
-import type { IncidentChain, IncidentDetail } from "@/api/aiops";
+import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { ownSpan } from "@/lib/incident/facts";
 import { fill } from "@/ui/format/template";
 import { clockText, shortDateTime } from "@/ui/format/time";
 import { durationLabel } from "@/ui/incidents/format";
@@ -14,15 +13,14 @@ import { Card } from "@/ui/primitives/layout";
 
 const DAY_MINUTES = 24 * 60;
 
-export function RepeatsCard({ x, chain, now }: { x: IncidentDetail; chain: IncidentChain | undefined; now: Date }) {
+export function RepeatsCard({ x, now }: { x: IncidentDetail; now: Date }) {
   const { t, language } = useI18n();
   const c = t.ui.glance.proof;
   const past = x.similar;
   if (!past) return null;
-  const own = ownSpan(x, chain);
   const rows = [
     ...past.recent.map((r) => ({ id: r.id, startedAt: r.startedAt, seconds: r.durationS, unknown: r.endUnknown, self: false })),
-    { id: x.id, startedAt: own.from, seconds: x.episodes > 1 ? x.activeSeconds : ((own.to ? Date.parse(own.to) : now.getTime()) - Date.parse(own.from)) / 1000, unknown: x.endUnknown, self: true },
+    { id: x.id, startedAt: x.startedAt, seconds: x.activeSeconds, unknown: x.endUnknown, self: true },
   ].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
   const weekday = new Intl.DateTimeFormat(language, { weekday: "short" });
   return (
