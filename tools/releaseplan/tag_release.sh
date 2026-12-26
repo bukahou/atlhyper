@@ -42,7 +42,7 @@ digest_of() {
 
 missing=() same=() other=()
 for registry in $REGISTRIES; do
-  for service in agent controller web; do
+  for service in station controller web; do
     repo="${IMAGE_NAMESPACE}/atlhyper-${service}"
     image="${registry}/${repo}"
     current=$(digest_of "$registry" "$repo" "$tag")
