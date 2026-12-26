@@ -115,6 +115,7 @@ export const servicesJa: typeof servicesZh = {
       verdictBlipSlower: "入れ替え中の {minutes} 分間に一時的に遅くなりました。",
       verdictBlipOver: "入れ替え後の悪化はありません。",
       verdictByChance: "{metric} は {after} で普段の上限 {high} を超えましたが、たまたま遅かったリクエストが数件あっただけで、遅延とは見なしません。",
+      verdictByChanceErrors: "エラー率は {after} で普段の上限 {high} を超えましたが、失敗したリクエストは 1、2 件だけで、エラーの増加とは見なしません。",
       verdictNoBaseline: "リリース時点ではこのサービスの普段の範囲をまだ学習中だったため、悪化したかどうかは判断できません。数値だけを示します。",
       verdictNotRecorded: "このリリースでは当時の普段の範囲を記録していないため、数値だけを示し、判断はしません。",
       failed: "この回は前後のデータを取得できませんでした。",

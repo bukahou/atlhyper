@@ -48,6 +48,8 @@ func TestJudgeCompare_Settled(t *testing.T) {
 		"两百多个请求，P95 也高了":    {200, few, win(30, 250, 0, 90, 300), settledFrom(4, 30, 220, 0, 90, 300), model.ReleaseVerdictWorse, 1, false, false, 4, 30, 0},
 		"两百多个请求，只有三个慢的":     {200, few, win(30, 250, 0, 62, 900), settledFrom(4, 30, 220, 0, 62, 900), model.ReleaseVerdictNormal, 1, false, false, 4, 30, 0},
 		"四百多个请求，P95 没动":     {200, calm, win(30, 480, 0, 62, 900), settledFrom(4, 30, 410, 0, 62, 900), model.ReleaseVerdictWorse, 1, false, false, 4, 70, 0},
+		"换完之后六十个请求里失败两个":    {200, few, win(30, 60, 3.33, 60, 120), settledFrom(4, 30, 50, 4, 60, 120), model.ReleaseVerdictNormal, 1, false, false, 4, 10, 0},
+		"换完之后六十个请求里失败三个":    {200, few, win(30, 60, 5, 60, 120), settledFrom(4, 30, 50, 6, 60, 120), model.ReleaseVerdictWorse, 1, false, false, 4, 10, 0},
 		"发布前没有请求，两百多个慢了一成的": {200, win(30, 0, 0, 0, 0), win(30, 250, 0, 260, 300), settledFrom(4, 30, 220, 0, 260, 300), model.ReleaseVerdictWorse, 1, false, false, 4, 30, 0},
 	} {
 		t.Run(name, func(t *testing.T) {

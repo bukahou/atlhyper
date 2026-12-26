@@ -4379,7 +4379,7 @@ export interface components {
             already: boolean;
             /** @description 只在换版那几分钟高过，换完之后没有 */
             blip: boolean;
-            /** @description 高过上沿的只是碰巧几个请求，不算变慢 */
+            /** @description 高过上沿的只是碰巧几个请求，不算变慢、错误变多 */
             byChance: boolean;
         };
         ReleaseWindow: {

@@ -115,6 +115,7 @@ export const servicesEn: typeof servicesZh = {
       verdictBlipSlower: "It was briefly slower during the {minutes}-minute switchover.",
       verdictBlipOver: "No worse since then.",
       verdictByChance: "{metric} is {after}, above the usual upper bound ({high}), but only because a few requests happened to be slow. That doesn’t count as slower.",
+      verdictByChanceErrors: "The error rate is {after}, above the usual upper bound ({high}), but only one or two requests failed. That doesn’t count as more errors.",
       verdictNoBaseline: "The usual range wasn’t known yet at release time, so only the numbers are shown.",
       verdictNotRecorded: "The usual range wasn’t recorded for this release, so only the numbers are shown.",
       failed: "Couldn’t load the numbers for this release.",

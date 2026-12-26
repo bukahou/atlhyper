@@ -86,7 +86,7 @@ type ReleaseVerdictMetric struct {
 	Already bool `json:"already"`
 	// Blip 只在换版那几分钟高过，换完之后没有
 	Blip bool `json:"blip"`
-	// ByChance 高过上沿的只是碰巧几个请求，不算变慢
+	// ByChance 高过上沿的只是碰巧几个请求，不算变慢、错误变多
 	ByChance bool `json:"byChance"`
 }
 

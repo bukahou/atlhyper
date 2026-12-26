@@ -23,7 +23,7 @@ export function releaseVerdictText(cmp: Compare | null | undefined, limits: { mi
   const main = v.status === "blip" ? { tone: "ok" as const, text: "" } : v.status === "few_samples" && cmp.settled ? { tone: "" as const, text: fill(r.verdictFewAfterSwitch, limits) } : verdictOf(v, limits, r, units);
   const said = v.metrics.flatMap((m) => {
     if (m.blip && cmp.switching) return [fill(m.metric === "errorPct" ? r.verdictBlipErrors : r.verdictBlipSlower, { ...cmp.switching })];
-    if (m.byChance) return [fill(r.verdictByChance, { metric: r.verdictNames[m.metric] ?? m.metric, after: shown(m.metric, m.after, units), high: shown(m.metric, m.high, units) })];
+    if (m.byChance) return [fill(m.metric === "errorPct" ? r.verdictByChanceErrors : r.verdictByChance, { metric: r.verdictNames[m.metric] ?? m.metric, after: shown(m.metric, m.after, units), high: shown(m.metric, m.high, units) })];
     return [];
   });
   return { tone: main.tone, text: [main.text, ...said, v.status === "blip" ? r.verdictBlipOver : ""].filter(Boolean).join(r.sentenceSep) };

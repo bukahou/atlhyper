@@ -123,6 +123,7 @@ export const servicesZh = {
       verdictBlipSlower: "换版那 {minutes} 分钟慢了一下。",
       verdictBlipOver: "换完之后没有变差。",
       verdictByChance: "{metric} {after}，高过平时的上沿 {high}，但只是碰巧有几个慢的，不算变慢。",
+      verdictByChanceErrors: "错误率 {after}，高过平时的上沿 {high}，但只失败了一两个请求，不算错误变多。",
       verdictNoBaseline: "发布那时这个服务平时的范围还没学好，判不了变没变坏，只给数。",
       verdictNotRecorded: "这次发布没有记下当时的平时范围，只给数不下结论。",
       failed: "这一次没查到前后的数。",

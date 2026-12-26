@@ -44,5 +44,6 @@ describe("发布后变没变坏的那一句", () => {
     const chance = metric("p99Ms", 900, 200, { byChance: true });
     expect(say("normal", [metric("errorPct", 0, 1), chance])).toEqual({ tone: "ok", text: "发布后仍在这个服务平时的范围以内：错误率。P99 900 毫秒，高过平时的上沿 200 毫秒，但只是碰巧有几个慢的，不算变慢。" });
     expect(say("normal", [chance])?.text).toBe("P99 900 毫秒，高过平时的上沿 200 毫秒，但只是碰巧有几个慢的，不算变慢。");
+    expect(say("normal", [metric("errorPct", 3.33, 1, { byChance: true })])?.text).toBe("错误率 3.33%，高过平时的上沿 1%，但只失败了一两个请求，不算错误变多。");
   });
 });

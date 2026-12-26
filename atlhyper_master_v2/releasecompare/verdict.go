@@ -41,7 +41,7 @@ type verdictMetric struct {
 }
 
 var verdictMetrics = []verdictMetric{
-	{"errorPct", "apm_error_rate", func(w *model.ReleaseWindow) float64 { return w.ErrorPct }, failsClearlyMore, failingBefore, failsAnyway},
+	{"errorPct", "apm_error_rate", func(w *model.ReleaseWindow) float64 { return w.ErrorPct }, failsClearlyMore, failingBefore, failsEnough},
 	{"p99Ms", aiops.MetricAPMP99Latency, func(w *model.ReleaseWindow) float64 { return w.P99Ms }, clearlySlower, slowBefore, slowAllOver},
 }
 
@@ -90,8 +90,11 @@ func slowAllOver(w, before *model.ReleaseWindow, high float64) bool {
 	return others > 100*fewer || others > 20*fewer && up(w.P95Ms, was.P95Ms) || up(w.P50Ms, was.P50Ms)
 }
 
-// failsAnyway 错误率照高没高过上沿算
-func failsAnyway(_, _ *model.ReleaseWindow, _ float64) bool { return true }
+// failsEnough 失败的不到 aiops.MinFailures 个不算：几十个请求里错一两个，错误率就高过平时；服务、入口、错误日志用的是同一个数。
+// 按错误率折回个数：存下的结果里只有错误率
+func failsEnough(w, _ *model.ReleaseWindow, _ float64) bool {
+	return math.Round(float64(w.Requests)*w.ErrorPct/100) >= aiops.MinFailures
+}
 
 func enoughRequests(w *model.ReleaseWindow) bool {
 	return w != nil && w.Requests >= int64(VerdictMinRequests)
