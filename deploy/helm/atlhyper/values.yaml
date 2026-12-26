@@ -150,7 +150,7 @@ agent:
   # has been read is remembered on the node under /var/lib/atlhyper-agent.
   containerLogs:
     namespaces: []
-  # Keeps up to 15 minutes of node metrics in memory while the Station cannot be reached. Its own limits (memory_limiter, GOMEMLIMIT) follow the limit here.
+  # Keeps up to 15 minutes of the metrics of the node and its Pods in memory while the Station cannot be reached or does not take them in. Its own limits (memory_limiter, GOMEMLIMIT) follow the limit here.
   collector:
     resources:
       requests: { cpu: 20m, memory: 96Mi }

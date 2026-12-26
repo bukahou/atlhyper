@@ -102,7 +102,7 @@ spec:
               value: 127.0.0.1:19888
             - name: AGENT_STATION_URL
               value: http://atlhyper-otel-collector.observability.svc:4318
-            # Station 收不了时最多攒这么久，在内存里：一次抓取约 0.5 MiB，15 分钟约 30 MiB
+            # Station 收不了时节点指标与 kubelet 的用量最多攒这么久，在内存里：节点指标一次约 0.5 MiB，15 分钟约 30 MiB，kubelet 的只有几 MiB
             - name: AGENT_BUFFER
               value: 15m
             - name: AGENT_COLLECTOR_MEMORY_LIMIT_MIB

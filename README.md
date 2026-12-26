@@ -283,7 +283,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # then open http:
 
 By default the web UI and the API are reachable only inside the cluster: no Ingress, NodePort or LoadBalancer is created. To publish the web UI, use `ingress.*` or `gateway.*` (Gateway API) and serve it over HTTPS: browsers keep the sign-in only over HTTPS or on localhost.
 
-Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-collector.atlhyper.svc:4317` (gRPC) or `:4318` (HTTP).
+Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-collector.atlhyper.svc:4317` (gRPC) or `:4318` (HTTP). Traces of health checks are not kept: `/actuator/health`, `/healthz`, `/livez`, `/readyz`, `/health` and `/-/healthy`, `/-/ready`.
 
 #### What is installed
 
@@ -312,7 +312,7 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 | `agent.nodeExporter.enabled`, `agent.nodeExporter.existingAddress` | `true`, - | Use the node_exporter you already have, see [below](#use-the-node_exporter-you-already-have) |
 | `agent.containerLogs.namespaces` | `[]` | Namespaces whose containers' output is collected as logs, see [below](#collect-the-logs-of-containers) |
 | `agent.kubelet.enabled` | `true` | How much CPU and memory Pods and containers use and how full volumes are, read by each Agent from the kubelet of its own node; `false` turns this off, and the Agents have no Kubernetes account at all |
-| `station.collector.scrape.ciliumEnvoy` | `false` | Ingress metrics for SLO; only the Cilium Gateway API is supported so far |
+| `station.collector.scrape.ciliumEnvoy` | `false` | Ingress metrics for SLO; only the Cilium Gateway API is supported so far. The Gateway can be in any namespace; Cilium itself must be in `kube-system`, with Envoy as its own DaemonSet (`cilium-envoy`) and its metrics on port 9964, as Cilium installs them by default |
 | `station.collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
 | `master.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as sign-in through OpenID Connect |
 
@@ -352,7 +352,7 @@ The list replaces the previous one. `--set agent.containerLogs.namespaces=null` 
 
 The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB.
 
-How much is really used depends on what your applications send. On a cluster with 4 nodes and about 180 Pods, shortly after the installation and before any application sent data, the programs held this much memory: Master 38 MiB, web UI 48 MiB, Station 306 MiB (`station` 30, `collector` 107, `clickhouse` 169) and each Agent 42 MiB. `kubectl top` shows more, because it also counts cached files. With data from applications it has not been measured. With thousands of spans per second raise `station.clickhouse.resources` and `station.collector.resources`.
+How much is really used depends on what your applications send. On a cluster with 4 nodes and about 180 Pods, shortly after the installation and before any application sent data, the programs held this much memory: Master 38 MiB, web UI 48 MiB, Station 306 MiB and each Agent 42 MiB. Later, with 9 application services sending data, a single reading of `kubectl top`, which also counts cached files, showed about 620 MiB for the Station (`station` 56, `collector` 194, `clickhouse` 373) and 50 to 70 MiB for each Agent, which also collected the container logs of one namespace. Take these as rough figures: the Agents have read the kubelet only since then, which adds an estimated 10 MiB each. With thousands of spans per second raise `station.clickhouse.resources` and `station.collector.resources`.
 
 Memory of the `station` container and the Master by cluster size:
 
@@ -399,6 +399,8 @@ After `git pull` the chart installs the newer version. If you set `image.tag` yo
 
 **No telemetry is received while the Station restarts**, which an upgrade usually makes it do. Deleting its Pod on a cluster with 4 nodes, so that it started again on another node, took about 13 seconds; it takes longer when the images have to be pulled first. The Agents keep the metrics of nodes and Pods in memory for up to 15 minutes and send them afterwards; an Agent that is itself restarted in that time loses what it holds. Container logs, if you collect them, wait in the files on the nodes. Whether the data of your applications arrives depends on whether their SDK sends it again.
 
+**When ClickHouse cannot store anything**, for example because its volume is full, the Station holds what it receives in memory and tries again for up to a day. Once its queue is full it takes in nothing more, and every sender has to send again: the Agents hold the metrics of nodes and Pods for up to 15 minutes, container logs wait in the files on the nodes, and applications send again for as long as their SDK does. An SDK sends in the background, so requests to your applications do not become slower; only stopping an application can take some seconds longer. Open the freshness display at the top of the web UI to see since when data is missing and, once ClickHouse stores data again, what was lost in the last day.
+
 **What stays the same.** The keys and the volumes: the chart reads the existing Secret, and rendering fails rather than generating new keys when it cannot find it. These values are fixed after the first installation: the release name (the volumes and the Secret are named after it), `clusterId`, `admin.username`, `station.retention`, and the StorageClass of the volumes.
 
 **A larger volume.** Volumes can grow when their StorageClass allows it, but never shrink. For the Master the value is `master.persistence.size`.
@@ -418,7 +420,7 @@ kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 
 #### Upgrade from v3
 
-In v3 one Agent per cluster did what the Station does now, next to separate Pods for the Collector, ClickHouse and node_exporter. The upgrade replaces these with the Station and an Agent on every node.
+In v3 one Agent per cluster did what the Station does now, next to separate Pods for the Collector, ClickHouse and node_exporter. The upgrade replaces these with the Station and an Agent on every node. The Agents have an account of their own to read how much the Pods use from the kubelet of their node.
 
 - **What stays:** users, settings, incidents and the audit log. The address applications send their data to is the same, so they need no change.
 - **What starts empty:** traces, logs and metrics, with everything the pages calculate from them, such as the SLO history. The old volume is neither deleted nor used. Step 4 shows how to keep using it. With an external ClickHouse nothing changes here.
@@ -565,11 +567,13 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 
 | What you see | Where to look |
 |--------------|---------------|
-| The whole cluster is shown as offline | The Station. The web UI calls it Agent. Its containers start one after the other: with the status `Init:1/3` it waits for ClickHouse, with `Init:2/3` for the Collector. As long as ClickHouse cannot start, for example because its volume is full, the whole cluster stays offline, not just its telemetry. For a full volume see "A larger volume" under [Upgrade](#upgrade) |
+| The whole cluster is shown as offline | The Station. Its containers start one after the other: with the status `Init:1/3` it waits for ClickHouse, with `Init:2/3` for the Collector. As long as ClickHouse cannot start, for example because its volume is full, the whole cluster stays offline, not just its telemetry. For a full volume see "A larger volume" under [Upgrade](#upgrade) |
 | Traces, logs or metrics of an application are missing | The address the application sends to, then the log of `collector` in the Station |
 | The metrics or container logs of one node are missing | The Agent on that node. `Pending` with "didn't have free ports" in `describe`: another Pod uses one of its ports (19100, 19133, 19888) on that node. Restarting again and again: its log |
+| Nodes have metrics, but not how much their Pods use | The log of `collector` in the Agents, lines with `kubeletstats`. The kubelet must accept service account tokens (the default) and listen on `agent.kubelet.port` |
+| Data is missing for a while, or the freshness display says data was lost | ClickHouse could not store it, or the Station was restarted. Look at the log of `clickhouse` in the Station and at how full its volume is; see [Upgrade](#upgrade) |
 | The use of a volume is not shown | A volume that is a directory on the disk of a node has no size of its own, and Kubernetes does not report it. This is the case for hostPath and for local-path, the default of k3s. Watch the disk of the node instead |
-| The SLO page is empty | Ingress metrics are off by default and are available only for the Cilium Gateway API: `station.collector.scrape.ciliumEnvoy` |
+| The SLO page is empty | Ingress metrics are off by default and are available only for the Cilium Gateway API: `station.collector.scrape.ciliumEnvoy`. See the conditions in the table of settings |
 
 **The node of the Station has failed.** The Station has a volume that only one node can use at a time. When its node loses power or the network, Kubernetes cannot know whether the Station still runs there, so it does not start it anywhere else. Until the node is back or you step in, the cluster is shown as offline and no telemetry is received.
 

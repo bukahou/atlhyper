@@ -282,7 +282,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 ht
 
 默认网页与接口只在集群内访问得到，不建 Ingress、NodePort、LoadBalancer。要对外提供网页，用 `ingress.*` 或 `gateway.*`（Gateway API），并走 HTTPS：浏览器只在 HTTPS 或 localhost 下保留登录。
 
-应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。
+应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。健康检查的链路不收：`/actuator/health`、`/healthz`、`/livez`、`/readyz`、`/health`，以及 `/-/healthy`、`/-/ready`。
 
 #### 装了什么
 
@@ -311,7 +311,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 ht
 | `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | 用已有的 node_exporter，见[下面](#用已有的-node_exporter) |
 | `agent.containerLogs.namespaces` | `[]` | 收哪些命名空间里容器打印的日志，见[下面](#收容器的日志) |
 | `agent.kubelet.enabled` | `true` | Pod 与容器用了多少 CPU、内存，存储卷用了多少，由每个 Agent 向自己那台节点的 kubelet 读；`false` 时不采，Agent 也就没有任何 Kubernetes 账号 |
-| `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用的入口指标；目前只支持 Cilium 的 Gateway API |
+| `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用的入口指标；目前只支持 Cilium 的 Gateway API。Gateway 在哪个命名空间都行；Cilium 自己要装在 `kube-system`，Envoy 单独跑成一个 DaemonSet（`cilium-envoy`），指标端口是 9964，这些都是 Cilium 装出来的默认样子 |
 | `station.collector.scrape.ciliumDrops` | `false` | 各节点丢了多少包、为什么，来自 Cilium 的 Hubble（要先打开它的 `drop` 指标）；只作参考，不会告警 |
 | `master.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如用 OpenID Connect 登录 |
 
@@ -351,7 +351,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。
 
-实际用多少要看应用发多少数据。在一个 4 台节点、约 180 个 Pod 的集群上，刚装好、还没有应用发数据时，各程序占的内存是：主控 38 MiB、网页 48 MiB、Station 306 MiB（`station` 30、`collector` 107、`clickhouse` 169）、每个 Agent 42 MiB。`kubectl top` 显示的会更多，因为它把缓存的文件也算了进去。有应用数据时用多少还没有量过。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
+实际用多少要看应用发多少数据。在一个 4 台节点、约 180 个 Pod 的集群上，刚装好、还没有应用发数据时，各程序占的内存是：主控 38 MiB、网页 48 MiB、Station 306 MiB、每个 Agent 42 MiB。后来接上 9 个应用服务，用 `kubectl top`（它把缓存的文件也算进去）看过一次：Station 约 620 MiB（`station` 56、`collector` 194、`clickhouse` 373），每个 Agent 50 到 70 MiB，其中还收着一个命名空间的容器日志。这些只是大概的数：Agent 读 kubelet 是在那之后才加的，估计每个再多 10 MiB。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
 
 多大的集群给 `station` 容器与主控多少内存：
 
@@ -398,6 +398,8 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 **Station 重启的那一会儿收不到遥测数据**，而升级一般都会让它重启。在一个 4 台节点的集群上删掉它的 Pod、让它换到另一台节点重新起来，断了约 13 秒；镜像要现拉时会更久。节点与 Pod 的指标由 Agent 攒在内存里，最多 15 分钟，之后补发；这段时间里 Agent 自己也重启了的话，它攒的就没了。收容器日志的，日志在节点的文件里等着。应用在这段时间发的数据到不到得了，要看它的 SDK 会不会重发。
 
+**ClickHouse 写不进去的时候**，比如卷满了，Station 把收到的先放在内存里，一直重试，最多一天。队列满了就不再收，发送方要自己重发：节点与 Pod 的指标由 Agent 攒着，最多 15 分钟；容器日志在节点的文件里等着；应用的数据看它的 SDK 重发多久。SDK 在后台发，应用的请求不会因此变慢，只是停掉应用时可能多等几秒。网页顶上「数据有多新」那里看得到数据从什么时候起没有了；ClickHouse 恢复之后，还看得到最近一天丢了多少。
+
 **不会变的。** 密钥与存储卷：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名（存储卷与 Secret 用它起名）、`clusterId`、`admin.username`、`station.retention`、存储卷的 StorageClass。
 
 **加大存储卷。** StorageClass 允许时可以加大，不能缩小。主控的那个卷是 `master.persistence.size`。
@@ -417,7 +419,7 @@ kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 
 #### 从 v3 升级
 
-在 v3 里，每个集群一个 Agent，做的是现在 Station 做的事；Collector、ClickHouse、node_exporter 各自是单独的 Pod。升级会把它们换成一个 Station，加上每台节点一个的 Agent。
+在 v3 里，每个集群一个 Agent，做的是现在 Station 做的事；Collector、ClickHouse、node_exporter 各自是单独的 Pod。升级会把它们换成一个 Station，加上每台节点一个的 Agent；Agent 用自己的账号向本机的 kubelet 读各个 Pod 用了多少。
 
 - **保留的：** 用户、设置、事件、审计。应用发数据的地址没变，应用不用改。
 - **从空的开始的：** 链路、日志、指标，以及页面从它们算出来的东西，如 SLO 的历史。旧的卷不会被删，也不再使用；想接着用，见第 4 步。用外部 ClickHouse 的，这一条没有变化。
@@ -564,11 +566,13 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 
 | 看到的 | 去哪里看 |
 |--------|----------|
-| 整个集群显示离线 | 看 Station，网页上把它叫 Agent。它的几个容器是一个接一个起的：状态是 `Init:1/3` 时在等 ClickHouse，`Init:2/3` 时在等 Collector。只要 ClickHouse 起不来（比如卷满了），整个集群就一直离线，不只是没有遥测数据。卷满了见[升级](#升级)里的「加大存储卷」 |
+| 整个集群显示离线 | 看 Station。它的几个容器是一个接一个起的：状态是 `Init:1/3` 时在等 ClickHouse，`Init:2/3` 时在等 Collector。只要 ClickHouse 起不来（比如卷满了），整个集群就一直离线，不只是没有遥测数据。卷满了见[升级](#升级)里的「加大存储卷」 |
 | 某个应用没有链路、日志或指标 | 先看应用发到哪个地址，再看 Station 里 `collector` 的日志 |
 | 某台节点没有指标，或没有容器日志 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19100、19133、19888）。反复重启：看它的日志 |
+| 节点有指标，上面的 Pod 用了多少却没有 | 看 Agent 里 `collector` 的日志，找带 `kubeletstats` 的行。kubelet 要认服务账号的令牌（默认就认），并且听在 `agent.kubelet.port` 上 |
+| 有一段时间没有数据，或「数据有多新」说丢过数据 | ClickHouse 那时写不进去，或 Station 重启过。看 Station 里 `clickhouse` 的日志、它的卷用了多少，见[升级](#升级) |
 | 看不到某个存储卷用了多少 | 卷其实是节点磁盘上的一个目录时，它没有自己的大小，Kubernetes 不报它的用量。hostPath 和 local-path（k3s 默认的那种）都是这样。改看那台节点的磁盘 |
-| SLO 页是空的 | 入口指标默认不收，而且只支持 Cilium 的 Gateway API：`station.collector.scrape.ciliumEnvoy` |
+| SLO 页是空的 | 入口指标默认不收，而且只支持 Cilium 的 Gateway API：`station.collector.scrape.ciliumEnvoy`。条件见设置那张表 |
 
 **Station 所在的节点坏了。** Station 带着一个同一时间只能给一台节点用的卷。节点断电或断网时，Kubernetes 不知道 Station 是不是还在那边跑，所以不会在别处再起一个。在节点恢复或有人处理之前，这个集群显示离线，也收不到遥测数据。
 
