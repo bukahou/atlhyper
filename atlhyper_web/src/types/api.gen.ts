@@ -10057,8 +10057,11 @@ export interface components {
             lane: string;
             name: string;
             type: string;
-            /** @enum {string} */
-            role: "source" | "dragged";
+            /**
+             * @description source 源头；dragged 跟着坏的；together 同一分钟一起坏的几处之一，源头还不知道
+             * @enum {string}
+             */
+            role: "source" | "dragged" | "together";
             /**
              * @description curve = 画的就是坏掉的那个数；band = 没有逐分钟的数，只画坏着的那一段
              * @enum {string}

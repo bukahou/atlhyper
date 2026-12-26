@@ -15,6 +15,8 @@ type ChainSpread struct {
 const (
 	SpreadSource  = "source"
 	SpreadDragged = "dragged"
+	// SpreadTogether 同一分钟一起坏的几处之一：源头还不知道
+	SpreadTogether = "together"
 
 	SpreadCurve = "curve" // 画的就是坏掉的那个数
 	SpreadBand  = "band"  // 没有逐分钟的数：只画坏着的那一段，写成几句

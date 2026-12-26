@@ -38,18 +38,22 @@ interface StepTexts {
   sub: (row: IncidentChain["spread"]["rows"][number]) => string;
 }
 
-/** 变坏之前最近的一次发布 → 源头 → 跟着坏的 → 没受影响的，最多四步；没有的那一步不写。fine 是正常的服务有几个（不知道为 null） */
+/** 变坏之前最近的一次发布 → 源头（或一起坏的几处）→ 跟着坏的 → 没受影响的，最多四步；没有的那一步不写。fine 是正常的服务有几个（不知道为 null） */
 export function homeSteps(spread: IncidentChain["spread"], fine: number | null, t: StepTexts): HomeStep[] {
   const c = t.copy;
   const steps: HomeStep[] = [];
   const source = spread.rows.find((r) => r.role === "source");
   // 变坏之后才有的发布不是起因，不排在源头前面
   const release = spread.marks.filter((m) => m.kind === "release" && (!source || Date.parse(m.at) <= Date.parse(source.from))).at(-1);
-  const dragged = spread.rows.filter((r) => r.role !== "source");
+  const together = spread.rows.filter((r) => r.role === "together"); // 同一分钟一起坏的几处：源头还不知道，不挑一个写成源头
+  const dragged = spread.rows.filter((r) => r.role === "dragged");
   if (release) steps.push({ tone: "acc", when: t.at(release.at), title: fill(c.release, { name: release.name }), sub: "" });
   if (source) steps.push({ tone: "crit", when: fill(c.source, { at: t.at(source.from) }), title: fill(c.began, { name: source.name }), sub: t.sub(source) });
+  if (together.length > 0) {
+    steps.push({ tone: "crit", when: t.at(together[0].from), title: fill(c.together, { name: together[0].name, n: together.length + spread.more }), sub: t.sub(together[0]) });
+  }
   if (dragged.length > 0) {
-    const n = dragged.length + spread.more;
+    const n = dragged.length + (together.length > 0 ? 0 : spread.more);
     steps.push({ tone: "warn", when: t.at(dragged[0].from), title: fill(n > 1 ? c.draggedMore : c.dragged, { name: dragged[0].name, n }), sub: t.sub(dragged[0]) });
   }
   const checked = spread.checked.length > 0 ? fill(c.checked, { names: spread.checked.slice(0, 3).map((x) => x.name).join(t.listSep) }) : "";

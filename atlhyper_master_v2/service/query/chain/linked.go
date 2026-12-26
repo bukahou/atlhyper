@@ -2,7 +2,6 @@ package chain
 
 import (
 	"context"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -48,14 +47,7 @@ func WithLinked(ctx context.Context, c *model.IncidentChain, detail *aiops.Incid
 	}
 
 	var below []model.ChainLane
-	impacted := append([]aiops.IncidentLinkRef(nil), detail.Impacted...)
-	sort.SliceStable(impacted, func(i, j int) bool {
-		ai, aj := linkedMoment(impacted[i]), linkedMoment(impacted[j])
-		if !ai.Equal(aj) {
-			return ai.Before(aj)
-		}
-		return impacted[i].IncidentID < impacted[j].IncidentID
-	})
+	impacted := impactedInOrder(detail)
 	var rest int
 	for i, ref := range impacted {
 		if len(below) == model.ChainLinkedMaxLanes {

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +12,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/service/query"
 )
 
 // 一个原因弄坏一片：事件列表几行、发几条通知、自动调查几次、算作哪一种
@@ -79,6 +82,20 @@ func (p *detectionPlay) seen() (s oneCauseSeen) {
 		}
 	}
 	return s
+}
+
+// spreadOf 一起事件的「怎么传开的」：名字 → 写成什么
+func (p *detectionPlay) spreadOf(id string) map[string]string {
+	q := query.NewQueryService(query.QueryServiceDeps{Store: p.store, AIOpsEngine: p.engine, ChangeEventRepo: p.db.ChangeEvents, AdminRepos: query.AdminRepos{Command: p.db.Command}})
+	c, err := q.GetIncidentChain(context.Background(), id, time.Now())
+	p.must(err)
+	roles := map[string]string{}
+	for _, row := range c.Spread.Rows {
+		if roles[row.Name] == "" { // 工作负载与它自己的服务同名：看排在前面的
+			roles[row.Name] = row.Role
+		}
+	}
+	return roles
 }
 
 func (s oneCauseSeen) describe(broke time.Time) string {
@@ -205,6 +222,28 @@ var sameMinuteCases = []oneCauseCase{
 		},
 	},
 	{
+		name: "故障链把一起坏的几处并排画出来，不挑一个写成源头", world: edgeWorld(12),
+		play: func(p *detectionPlay) {
+			p.outsideGone(25 * time.Minute)
+			p.live(20 * time.Minute)
+		},
+		check: func(t *testing.T, p *detectionPlay, s oneCauseSeen) {
+			roles := p.spreadOf(s.rows[0].ID)
+			for _, name := range append(slices.Clone(outsiders), "tunnel") { // 别的几起写的是它们坏的那个 Pod
+				if !slices.ContainsFunc(slices.Collect(maps.Keys(roles)), func(row string) bool {
+					return strings.HasPrefix(row, name) && roles[row] == model.SpreadTogether
+				}) {
+					t.Errorf("%s 没写成一起坏的：%v", name, roles)
+				}
+			}
+			for name, role := range roles {
+				if role == model.SpreadSource {
+					t.Errorf("把 %s 写成了源头", name)
+				}
+			}
+		},
+	},
+	{
 		name: "同样的事断了二十五分钟，声明过隧道", world: edgeWorld(17),
 		rows: 1, told: 4, studied: 1, kind: "together", inside: 21, // 半小时还没好的照旧提醒一次
 		play: func(p *detectionPlay) {
@@ -238,7 +277,9 @@ var sameMinuteCases = []oneCauseCase{
 			p.live(20 * time.Minute)
 		},
 		check: func(t *testing.T, p *detectionPlay, s oneCauseSeen) {
-			if !slices.ContainsFunc(s.told, func(l flowLine) bool { return strings.Contains(fmt.Sprint(l.detail), "还没好的：Deployment crm/contacts") }) {
+			if !slices.ContainsFunc(s.told, func(l flowLine) bool {
+				return strings.Contains(fmt.Sprint(l.detail), "还没好的：Deployment crm/contacts")
+			}) {
 				t.Error("别的都好了、只剩 contacts 没好，没有说")
 			}
 		},
@@ -322,6 +363,33 @@ var entryCases = []oneCauseCase{
 			p.live(20 * time.Minute)
 			p.healed = time.Now()
 			p.live(35 * time.Minute)
+		},
+	},
+	{
+		name: "故障链由隧道组件带着各入口", world: edgeWorld(5),
+		play: func(p *detectionPlay) {
+			p.declareTunnel()
+			p.drops("tunnel", p.broke, 20*time.Minute)
+			p.w.cutOff = during(p.broke, 20*time.Minute, 0, 1)
+			p.live(12 * time.Minute)
+		},
+		check: func(t *testing.T, p *detectionPlay, s oneCauseSeen) {
+			head := s.rows[0]
+			entry := head.CoGroup.Members[slices.IndexFunc(head.CoGroup.Members, func(m aiops.IncidentLinkRef) bool { return m.IncidentID != head.ID })]
+			for _, id := range []string{head.ID, entry.IncidentID} { // 从组件、从其中一个入口看，源头都是组件
+				roles, dragged := p.spreadOf(id), 0
+				for name, role := range roles {
+					if (role == model.SpreadSource) != strings.HasPrefix(name, "tunnel") {
+						t.Errorf("从 %s 看，%s 写成 %q", id, name, role)
+					}
+					if role == model.SpreadDragged {
+						dragged++
+					}
+				}
+				if dragged == 0 {
+					t.Errorf("从 %s 看不到跟着坏的入口：%v", id, roles)
+				}
+			}
 		},
 	},
 	{

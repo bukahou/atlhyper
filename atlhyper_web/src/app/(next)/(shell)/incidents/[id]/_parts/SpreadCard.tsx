@@ -94,7 +94,7 @@ function Row({ row, chain, first, now, on, onPick }: { row: SpreadRow; chain: In
     <>
       <div className="who">
         <b title={row.name}>{row.name}</b>
-        <small>{text.sub}</small> <Tag tone={row.role === "source" ? "crit" : "warn"}>{row.role === "source" ? c.source : c.dragged}</Tag>
+        <small>{text.sub}</small> <Tag tone={row.role === "source" ? "crit" : "warn"}>{c[row.role]}</Tag>
       </div>
       <SpreadLane row={row} times={chain.timestamps} window={chain.window} marks={first ? marksOnAxis(chain, c.marks) : []} label={`${row.name} ${text.sub} ${text.value}`} />
       <div className="val">

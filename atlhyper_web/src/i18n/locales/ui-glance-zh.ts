@@ -44,6 +44,7 @@ export const glanceZh = {
     hint: "从左往右是时间；只有真的坏着的那一段是红的",
     source: "源头",
     dragged: "跟着坏",
+    together: "一起坏的",
     peak: "最高 {v}",
     usual: "平时 {v}",
     late: "晚 {d}",

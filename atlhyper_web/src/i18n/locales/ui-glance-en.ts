@@ -43,6 +43,7 @@ export const glanceEn: typeof glanceZh = {
     hint: "Time runs left to right; only the part that was really broken is red",
     source: "Source",
     dragged: "Dragged along",
+    together: "Broke together",
     peak: "Peak {v}",
     usual: "usually {v}",
     late: "{d} later",

@@ -66,7 +66,8 @@ func WithSpread(c *model.IncidentChain, detail *aiops.IncidentDetail, facts Spre
 		s.Rows = append(s.Rows, row)
 	}
 	sameSite(s.Rows)
-	orderSpread(&s)
+	orderSpread(&s, entriesLast(detail))
+	markTogether(&s, detail)
 	c.Spread = s
 }
 
@@ -219,13 +220,18 @@ func rootRefs(detail *aiops.IncidentDetail) []aiops.IncidentLinkRef {
 }
 
 // orderSpread 源头在前，其余按各自开始坏的先后；写上比源头晚多久，超出行数的只计个数
-func orderSpread(s *model.ChainSpread) {
+func orderSpread(s *model.ChainSpread, last func(a, b string) int) {
 	slices.SortStableFunc(s.Rows, func(a, b model.SpreadRow) int {
 		if (a.Role == model.SpreadSource) != (b.Role == model.SpreadSource) {
 			if a.Role == model.SpreadSource {
 				return -1
 			}
 			return 1
+		}
+		if len(s.Rows) > maxSpreadRows { // 装不下时入口往后排
+			if c := last(a.Type, b.Type); c != 0 {
+				return c
+			}
 		}
 		return compareText(a.From, b.From)
 	})
