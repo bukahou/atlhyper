@@ -250,9 +250,17 @@ Station 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指�
 
 ### 装到 Kubernetes（Helm）
 
-一条命令把主控、网页、Agent、ClickHouse、OpenTelemetry Collector 和 node_exporter 装进一个命名空间，登记好集群，Agent 自己连上。
+一条命令把主控、网页、Station，以及每台节点一个的 Agent 装进一个命名空间，登记好集群并连上。
 
-需要：Helm 3.14 或更新；Kubernetes 1.23 或更新；有默认的 StorageClass（或指定 `persistence.storageClass`）；能建 ClusterRole 的权限。建议有 metrics-server：节点与 Pod 的 CPU、内存用量从它来。不需要 OpenTelemetry Operator 和 cert-manager。
+需要：
+
+- Kubernetes 1.29 或更新，Helm 3.14 或更新。
+- 有默认的 StorageClass（或指定 `persistence.storageClass`），能建共 21 GiB 的存储卷。
+- 能建 ClusterRole 的权限。
+- 建议有 metrics-server：节点与 Pod 的 CPU、内存用量从它来。
+- 集群启用了 Pod Security Standards 时，命名空间要设成 `privileged` 级别：Agent 要用节点的网络和文件系统。
+
+不需要 OpenTelemetry Operator 和 cert-manager。
 
 ```bash
 git clone https://github.com/bukahou/atlhyper.git && cd atlhyper
@@ -271,36 +279,82 @@ kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN
 kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 http://localhost:3000
 ```
 
-默认网页与接口只在集群内访问得到，不建 Ingress、NodePort、LoadBalancer（node_exporter 会在节点上开一个端口，见下面的**安全**）。要对外提供网页，用 `ingress.*` 或 `gateway.*`（Gateway API），并走 HTTPS：浏览器只在 HTTPS 或 localhost 下保留登录。应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。
+默认网页与接口只在集群内访问得到，不建 Ingress、NodePort、LoadBalancer。要对外提供网页，用 `ingress.*` 或 `gateway.*`（Gateway API），并走 HTTPS：浏览器只在 HTTPS 或 localhost 下保留登录。
 
-**常用设置**（全部说明在 `deploy/helm/atlhyper/values.yaml`）
+应用把链路、日志、指标（OTLP）发到 `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）或 `:4318`（HTTP）。
+
+#### 装了什么
+
+| Pod | 做什么 | 容器 | 存储卷 |
+|-----|--------|------|--------|
+| `atlhyper-controller-…` | 主控（Master） | `controller` | `atlhyper-controller-data` 1 GiB |
+| `atlhyper-web-…` | 网页 | `web` | - |
+| `atlhyper-station-0` | Station：接收遥测数据（`collector`）、存放（`clickhouse`）、读 Kubernetes 与执行指令（`station`） | `clickhouse`、`collector`、`station` | `atlhyper-station-data` 20 GiB |
+| `atlhyper-agent-…` | Agent，每台节点一个 | `node-exporter`、`collector` | - |
+
+安装包总是把一个主控和一个 Station 装在一起，还不能只装一个 Station、让它连到别的集群里的主控。
+
+#### 常用设置
+
+全部说明在 `deploy/helm/atlhyper/values.yaml`。以后要改哪一项，在[升级](#升级)的命令后面加上它，如 `--set station.rbac.readOnly=true`。
 
 | 设置 | 默认 | 说明 |
 |------|------|------|
-| `telemetry.enabled` | `true` | `false` 只装主控、网页、Agent：资源、事件、变更和操作可用；没有链路、日志、指标和 SLO |
-| `station.rbac.readOnly` | `false` | `true` 时 Agent 只能读：重启、扩缩容、换镜像、改资源、删 Pod、封锁节点都会被拒绝 |
+| `telemetry.enabled` | `true` | `false` 只装主控、网页，以及不带 Collector 和 ClickHouse 的 Station：资源、事件、变更和操作可用；没有链路、日志、指标和 SLO |
+| `station.rbac.readOnly` | `false` | `true` 时 Station 只能读：重启、扩缩容、换镜像、改资源、删 Pod、封锁节点都会被拒绝 |
+| `station.rbac.readSecrets` | `true` | `false` 时不给读 Secret 的权限：网页上没有 Secret 列表，看不了里面的内容，也不记录哪个 Secret 改过 |
 | `secrets.existingSecret` | - | 用自己的 Secret，不生成密钥 |
+| `station.retention` | `168h` | 链路、日志、指标留多久。第一次安装时设好，之后再改不起作用 |
+| `station.clickhouse.persistence.size` | `20Gi` | 存链路、日志、指标的卷有多大。只能加大，见[升级](#升级) |
 | `station.clickhouse.enabled`、`station.clickhouse.externalEndpoint`、`station.clickhouse.externalPassword` | `true`、-、- | 接已有的 ClickHouse（`host:9000`，不带 TLS；一个集群一个库），必须给密码 |
-| `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | 要用每台节点上已有的 node_exporter 时关掉，并写明从节点上看它的地址，如 `127.0.0.1:9100` |
+| `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | 用已有的 node_exporter，见[下面](#用已有的-node_exporter) |
 | `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用的入口指标；目前只支持 Cilium 的 Gateway API |
 | `station.collector.scrape.ciliumDrops` | `false` | 各节点丢了多少包、为什么，来自 Cilium 的 Hubble（要先打开它的 `drop` 指标）；只作参考，不会告警 |
 | `master.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如用 OpenID Connect 登录 |
 
-**大小。** 全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。默认值按一个 4 节点的集群量过，合计实际用约 0.3 核、1.5 GiB。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
+#### 用已有的 node_exporter
 
-多大的集群给 Agent 与主控多少内存：
+Agent 自带一个 node_exporter，听的端口（19100）和平常的不一样，两个可以同时跑。想改用你自己的那一个时，写明从节点上看它的地址：
+
+```bash
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set agent.nodeExporter.enabled=false \
+  --set agent.nodeExporter.existingAddress=127.0.0.1:9100
+```
+
+它只听节点自己的地址时，写 `'$(NODE_IP):9100'`，要带单引号：在每台节点上会换成那台的地址。IPv6 写 `'[$(NODE_IP)]:9100'`。
+
+它要在节点上用普通的 HTTP、不用登录就读得到。跑在 Pod 网络里、又没把端口开到节点上的接不了；只能用 HTTPS 或要登录的也接不了。哪台节点上没有 node_exporter，那台就没有硬件指标。
+
+#### 大小
+
+全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。
+
+实际用多少要看应用发多少数据。在一个 4 台节点、约 180 个 Pod 的集群上，还没有应用发数据时，各程序占的内存是：主控 38 MiB、网页 48 MiB、Station 306 MiB（`station` 30、`collector` 107、`clickhouse` 169）、每个 Agent 42 MiB。`kubectl top` 显示的会更多，因为它把缓存的文件也算了进去。有应用数据时用多少还没有量过。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
+
+多大的集群给 `station` 容器与主控多少内存：
 
 | 集群里的 Pod 数 | `station.resources.limits.memory` | `master.resources.limits.memory` | 量到的 |
 |-----------------|---------------------------------|--------------------------------------|--------|
-| 3000 以内 | `512Mi`（默认） | `512Mi`（默认） | 3000 个 Pod 时，Agent 给 384 MiB、主控给 512 MiB 撑得住 |
-| 6000 | `1Gi` | `1Gi` | 不设上限时 Agent 最高用到 944 MB；主控给 512 MiB 撑得住，但几乎没有余量 |
-| 10000 | `2Gi` | `1Gi` | 给 1 GiB 时 Agent 被系统终止；不设上限时 Agent 最高用到 1574 MB，主控 795 MB |
+| 3000 以内 | `512Mi`（默认） | `512Mi`（默认） | 3000 个 Pod 时，`station` 容器给 384 MiB、主控给 512 MiB 撑得住 |
+| 6000 | `1Gi` | `1Gi` | 不设上限时 `station` 容器最高用到 944 MB；主控给 512 MiB 撑得住，但几乎没有余量 |
+| 10000 | `2Gi` | `1Gi` | 给 1 GiB 时 `station` 容器被系统终止；不设上限时它最高用到 1574 MB，主控 795 MB |
 
-在模拟的集群上量的，没有接遥测，每一档跑一两分钟。接了遥测 Agent 会用得更多，多多少没有量过，留些余量。`GOMEMLIMIT` 按上限的九成设，改了上限会跟着变。
+用 v3 在模拟的集群上量的（`station` 容器里的程序在 v3 里就是 Agent），没有接遥测，每一档跑一两分钟。接了遥测它会用得更多，多多少没有量过，留些余量。`GOMEMLIMIT` 按上限的九成设，改了上限会跟着变。
 
-**安全。** Agent 能读它展示的所有对象，包括 Secret；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。网络策略只让网页与 Agent 连主控、只让本命名空间连 ClickHouse，要集群的网络插件执行 NetworkPolicy 才生效。node_exporter 在每台节点的内网地址上监听 9100 端口，不用登录就能读：这个地址从集群外也访问得到时，在防火墙上挡掉这个端口，或设 `agent.nodeExporter.enabled=false`。
+#### 权限与端口
 
-**备份**（每次升级之前）
+**Station 能做什么。** 它能读它展示的所有对象，包括 Secret 的内容；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。`station.rbac.readOnly=true` 去掉改动的权限，`station.rbac.readSecrets=false` 去掉读 Secret 的权限。权限是给整个 Pod 的：里面的 Collector 有同样的权限，ClickHouse 没有。Agent 连不了 Kubernetes 的接口。
+
+**哪些地方连得到。** 网络策略只让网页与 Station 连主控；Station 只开着接收遥测数据的两个端口（4317 与 4318），集群里的任何 Pod 都能连，不用登录。要集群的网络插件执行 NetworkPolicy 才生效。
+
+**ClickHouse** 没有密码，只在 Station 的 Pod 里面听。谁能对这个 Pod 执行 `kubectl exec`，谁就能读到全部链路、日志和指标。
+
+**Agent** 用节点的网络，但只听节点的本机地址（端口 19100、19133、19888），从别的机器连不到。节点的文件系统以只读方式挂给 node_exporter。
+
+#### 备份
+
+每次升级之前都做一次。
 
 ```bash
 kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
@@ -310,7 +364,7 @@ kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
 
 主控照常运行。备份里有用户、设置、事件、审计，没有 ClickHouse 里的遥测数据。它写在主控自己的卷上，第二条命令拷一份到你的机器：卷没了，上面的备份也一起没。不要写到 `/tmp`，换 Pod 时那里会清空。密钥不在备份里，没有它存着的凭据解不开；第三条命令把密钥存成一个能直接读出来的文件，要妥善保管。旧的备份不会自动删，`<name>` 每次要用新的。
 
-**升级**
+#### 升级
 
 ```bash
 git pull
@@ -319,16 +373,26 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 `git pull` 之后，安装包用的就是新版本。自己设过 `image.tag` 的会原样保留：加上 `--set image.tag=<new-tag>`，或用 `--set image.tag=` 改回安装包的版本。
 
-密钥与存储卷不变：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名（存储卷与 Secret 用它起名）、`clusterId`、`admin.username`、`station.retention`、ClickHouse 存储卷的大小与 StorageClass。
+**Station 重启的那一会儿收不到遥测数据**，而升级一般都会让它重启。在一个 4 台节点的集群上删掉它的 Pod、让它换到另一台节点重新起来，断了约 13 秒；镜像要现拉时会更久。节点指标由 Agent 攒在内存里，最多 15 分钟，之后补发；这段时间里 Agent 自己也重启了的话，它攒的就没了。应用在这段时间发的数据到不到得了，要看它的 SDK 会不会重发。
 
-在**设置 → 集群**里换了 Agent 令牌之后，把它写进 Secret 并重启 Agent。`helm rollback` 会连 Secret 一起退回那一版：退到换令牌之前的，要把新令牌再写一次。
+**不会变的。** 密钥与存储卷：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名（存储卷与 Secret 用它起名）、`clusterId`、`admin.username`、`station.retention`、存储卷的 StorageClass。
+
+**加大存储卷。** StorageClass 允许时可以加大，不能缩小。主控的那个卷是 `master.persistence.size`。
+
+```bash
+kubectl get storageclass    # ALLOWVOLUMEEXPANSION 要是 true
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set station.clickhouse.persistence.size=40Gi
+```
+
+**换令牌。** 在**设置 → 集群**里给集群换了令牌之后，把它写进 Secret 并重启 Station。`helm rollback` 会连 Secret 一起退回那一版：退到换令牌之前的，要把新令牌再写一次。
 
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
 kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 ```
 
-**还原备份**
+#### 还原备份
 
 ```bash
 kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=0    # 主控要先停
@@ -365,7 +429,9 @@ kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=1    # 要�
 kubectl -n atlhyper exec -i deployment/atlhyper-controller -- sh -c 'mkdir -p /app/data/backups && tar xzf - -C /app/data/backups' < atlhyper-<name>.tar.gz
 ```
 
-**Argo CD 等只渲染安装包的工具**读不到现有的 Secret，必须给 `secrets.existingSecret`。先建一次：
+#### Argo CD 等只渲染安装包的工具
+
+它们读不到现有的 Secret，必须给 `secrets.existingSecret`。先建一次：
 
 ```bash
 kubectl -n atlhyper create secret generic atlhyper-keys \
@@ -381,13 +447,13 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
 kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
 ```
 
-**卸载**
+#### 卸载
 
 ```bash
 helm uninstall atlhyper --namespace atlhyper
 ```
 
-数据库、遥测数据和密钥会留下：用同一个名字再装，接着用。要连它们一起删：
+数据库、遥测数据和密钥会留下：用同一个名字再装，接着用。要连它们一起删（v3 留下的卷如果还在，也会一起删）：
 
 ```bash
 kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper

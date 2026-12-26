@@ -251,9 +251,17 @@ Station は Collector の ClickHouse exporter が書く標準のテーブルを�
 
 ### Kubernetes へのインストール（Helm）
 
-コマンド 1 つで、Master、Web UI、Agent、ClickHouse、OpenTelemetry Collector、node_exporter を 1 つの Namespace にインストールし、クラスターを登録して Agent を接続します。
+コマンド 1 つで、Master、Web UI、Station、そして各ノードに 1 つずつの Agent を 1 つの Namespace にインストールし、クラスターを登録して接続します。
 
-必要なもの：Helm 3.14 以降、Kubernetes 1.23 以降、デフォルトの StorageClass（または `persistence.storageClass`）、ClusterRole を作成できる権限。metrics-server を推奨します（ノードと Pod の CPU・メモリ使用量の取得元です）。OpenTelemetry Operator と cert-manager は不要です。
+必要なもの：
+
+- Kubernetes 1.29 以降、Helm 3.14 以降。
+- デフォルトの StorageClass（または `persistence.storageClass`）と、合計 21 GiB のボリューム。
+- ClusterRole を作成できる権限。
+- metrics-server を推奨します。ノードと Pod の CPU・メモリ使用量はここから取得します。
+- クラスターで Pod Security Standards を有効にしている場合は、レベルが `privileged` の Namespace。Agent がノードのネットワークとファイルシステムを使うためです。
+
+OpenTelemetry Operator と cert-manager は不要です。
 
 ```bash
 git clone https://github.com/bukahou/atlhyper.git && cd atlhyper
@@ -272,36 +280,82 @@ kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN
 kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhost:3000 を開く
 ```
 
-デフォルトでは Web UI と API にはクラスター内からしかアクセスできません。Ingress、NodePort、LoadBalancer は作成しません（node_exporter はノードのポートを 1 つ使います。下の**セキュリティ**を参照）。Web UI を公開するには `ingress.*` または `gateway.*`（Gateway API）を使い、HTTPS で提供してください。ブラウザーがサインインを保持するのは HTTPS か localhost のときだけです。アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。
+デフォルトでは Web UI と API にはクラスター内からしかアクセスできません。Ingress、NodePort、LoadBalancer は作成しません。Web UI を公開するには `ingress.*` または `gateway.*`（Gateway API）を使い、HTTPS で提供してください。ブラウザーがサインインを保持するのは HTTPS か localhost のときだけです。
 
-**よく使う設定**（すべての説明は `deploy/helm/atlhyper/values.yaml` にあります）
+アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。
+
+#### インストールされるもの
+
+| Pod | 役割 | コンテナ | ボリューム |
+|-----|------|----------|------------|
+| `atlhyper-controller-…` | Master | `controller` | `atlhyper-controller-data` 1 GiB |
+| `atlhyper-web-…` | Web UI | `web` | - |
+| `atlhyper-station-0` | Station：テレメトリーを受け取り（`collector`）、保存し（`clickhouse`）、Kubernetes を読んでコマンドを実行します（`station`） | `clickhouse`、`collector`、`station` | `atlhyper-station-data` 20 GiB |
+| `atlhyper-agent-…` | Agent。ノードごとに 1 つ | `node-exporter`、`collector` | - |
+
+チャートは常に Master 1 つと Station 1 つを一緒にインストールします。Station だけをインストールして、別のクラスターの Master に接続することはまだできません。
+
+#### よく使う設定
+
+すべての説明は `deploy/helm/atlhyper/values.yaml` にあります。あとで変更するときは、[アップグレード](#アップグレード)のコマンドに `--set station.rbac.readOnly=true` のように付け加えます。
 
 | 設定 | デフォルト | 説明 |
 |------|------------|------|
-| `telemetry.enabled` | `true` | `false` にすると Master、Web UI、Agent だけをインストールします。リソース、インシデント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO はありません |
-| `station.rbac.readOnly` | `false` | `true` にすると Agent は読み取りだけになります。再起動、スケール、イメージ更新、リソース変更、Pod 削除、cordon は拒否されます |
+| `telemetry.enabled` | `true` | `false` にすると Master、Web UI と、Collector と ClickHouse を含まない Station だけをインストールします。リソース、インシデント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO はありません |
+| `station.rbac.readOnly` | `false` | `true` にすると Station は読み取りだけになります。再起動、スケール、イメージ更新、リソース変更、Pod 削除、cordon は拒否されます |
+| `station.rbac.readSecrets` | `true` | `false` にすると Secret を読む権限を与えません。Web UI に Secret の一覧がなくなり、中身も見られず、Secret が変わったことも記録されません |
 | `secrets.existingSecret` | - | キーを生成せず、自分の Secret を使います |
+| `station.retention` | `168h` | トレース・ログ・メトリクスの保持期間。最初のインストールのときに決めます。あとから変えても効きません |
+| `station.clickhouse.persistence.size` | `20Gi` | トレース・ログ・メトリクスを保存するボリュームのサイズ。大きくすることだけができます（[アップグレード](#アップグレード)を参照） |
 | `station.clickhouse.enabled`、`station.clickhouse.externalEndpoint`、`station.clickhouse.externalPassword` | `true`、-、- | 既存の ClickHouse を使います（`host:9000`、TLS なし。クラスターごとに 1 つのデータベース）。パスワードは必須です |
-| `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | 各ノードですでに動いている node_exporter を使う場合は無効にし、ノードから見たそのアドレス（`127.0.0.1:9100` など）を指定します |
+| `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | すでにある node_exporter を使います（[下](#すでにある-node_exporter-を使う)を参照） |
 | `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用の入口メトリクス。現在は Cilium の Gateway API だけに対応しています |
 | `station.collector.scrape.ciliumDrops` | `false` | 各ノードで破棄されたパケットの数と理由。Cilium の Hubble から取得します（`drop` メトリクスを有効にしておく必要があります）。参考情報として表示するだけで、通知はしません |
 | `master.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（OpenID Connect でのサインインなど） |
 
-**サイズ。** 全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 70m と 128 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。デフォルト値は 4 ノードのクラスターで計測したもので、実際の使用量は合計で約 0.3 コア、1.5 GiB でした。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
+#### すでにある node_exporter を使う
 
-クラスターの規模ごとの Agent と Master のメモリ：
+Agent には node_exporter が含まれています。普通とは別のポート（19100）で待ち受けるので、両方を同時に動かせます。自分の node_exporter を使う場合は、ノード自身から見たアドレスを指定します。
+
+```bash
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set agent.nodeExporter.enabled=false \
+  --set agent.nodeExporter.existingAddress=127.0.0.1:9100
+```
+
+ノードのアドレスだけで待ち受けている場合は、シングルクォートを付けて `'$(NODE_IP):9100'` と書きます。各ノードでそのノードのアドレスに置き換わります。IPv6 では `'[$(NODE_IP)]:9100'` と書きます。
+
+ノード上で、暗号化なしの HTTP で、認証なしに読める必要があります。Pod ネットワークで動いていてノードにポートを開いていないものは使えません。HTTPS だけのもの、認証が必要なものも使えません。node_exporter のないノードには、ハードウェアのメトリクスがありません。
+
+#### サイズ
+
+全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 70m と 128 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。
+
+実際の使用量は、アプリケーションが送るデータの量で決まります。4 ノード、約 180 Pod のクラスターで、アプリケーションがまだデータを送っていないとき、各プログラムのメモリは Master 38 MiB、Web UI 48 MiB、Station 306 MiB（`station` 30、`collector` 107、`clickhouse` 169）、Agent は 1 つにつき 42 MiB でした。`kubectl top` はファイルのキャッシュも数えるので、これより大きく表示されます。アプリケーションのデータがある場合は計測していません。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
+
+クラスターの規模ごとの `station` コンテナと Master のメモリ：
 
 | クラスターの Pod 数 | `station.resources.limits.memory` | `master.resources.limits.memory` | 計測結果 |
 |---------------------|---------------------------------|--------------------------------------|----------|
-| 3,000 まで | `512Mi`（デフォルト） | `512Mi`（デフォルト） | 3,000 Pod のとき、Agent は 384 MiB、Master は 512 MiB で動作しました |
-| 6,000 | `1Gi` | `1Gi` | 上限なしでの Agent の最大は 944 MB。Master は 512 MiB で動作しましたが、余裕はほとんどありません |
-| 10,000 | `2Gi` | `1Gi` | 1 GiB では Agent が強制終了されました。上限なしでの最大は Agent が 1,574 MB、Master が 795 MB |
+| 3,000 まで | `512Mi`（デフォルト） | `512Mi`（デフォルト） | 3,000 Pod のとき、`station` コンテナは 384 MiB、Master は 512 MiB で動作しました |
+| 6,000 | `1Gi` | `1Gi` | 上限なしでの `station` コンテナの最大は 944 MB。Master は 512 MiB で動作しましたが、余裕はほとんどありません |
+| 10,000 | `2Gi` | `1Gi` | 1 GiB では `station` コンテナが強制終了されました。上限なしでの最大は `station` コンテナが 1,574 MB、Master が 795 MB |
 
-テレメトリーなしの模擬クラスターで、規模ごとに 1〜2 分計測した値です。テレメトリーを使うと Agent の使用量は増えますが、どれだけ増えるかは計測していないため、余裕を持たせてください。`GOMEMLIMIT` は上限の 90% に設定され、上限を変えると一緒に変わります。
+v3（`station` コンテナのプログラムは、v3 では Agent でした）を使い、テレメトリーなしの模擬クラスターで、規模ごとに 1〜2 分計測した値です。テレメトリーを使うと使用量は増えますが、どれだけ増えるかは計測していないため、余裕を持たせてください。`GOMEMLIMIT` は上限の 90% に設定され、上限を変えると一緒に変わります。
 
-**セキュリティ。** Agent は表示するすべてのオブジェクトを Secret も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。NetworkPolicy により、Master に接続できるのは Web UI と Agent だけ、ClickHouse に接続できるのはこの Namespace だけです。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。node_exporter は各ノードの内部アドレスの 9100 番ポートで、認証なしで待ち受けます。このアドレスにクラスター外から到達できる場合は、ファイアウォールでこのポートを塞ぐか、`agent.nodeExporter.enabled=false` にしてください。
+#### 権限とポート
 
-**バックアップ**（アップグレードの前に毎回）
+**Station にできること。** 表示するすべてのオブジェクトを Secret の中身も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。`station.rbac.readOnly=true` で変更の権限を、`station.rbac.readSecrets=false` で Secret を読む権限を外せます。権限は Pod 全体に付くので、中の Collector も同じ権限を持ちます。ClickHouse は持ちません。Agent は Kubernetes の API を使えません。
+
+**接続できる場所。** NetworkPolicy により、Master に接続できるのは Web UI と Station だけです。Station で開いているのはテレメトリーを受け取る 2 つのポート（4317 と 4318）だけで、クラスター内のどの Pod からも認証なしで送れます。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。
+
+**ClickHouse** にはパスワードがなく、Station の Pod の中だけで待ち受けます。この Pod に `kubectl exec` を実行できる人は、すべてのトレース・ログ・メトリクスを読めます。
+
+**Agent** はノードのネットワークを使いますが、ループバックアドレスだけで待ち受けるので（ポート 19100、19133、19888）、ほかのマシンからは接続できません。ノードのファイルシステムは、node_exporter のために読み取り専用でマウントします。
+
+#### バックアップ
+
+アップグレードの前に毎回実行してください。
 
 ```bash
 kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
@@ -311,7 +365,7 @@ kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
 
 Master は動いたままで構いません。バックアップにはユーザー、設定、インシデント、監査ログが入り、ClickHouse のテレメトリーは入りません。書き込み先は Master 自身のボリュームです。ボリュームを失うとバックアップも失われるため、2 行目で手元のマシンにコピーします。`/tmp` には書かないでください。Pod が入れ替わると空になります。キーはバックアップに含まれず、キーがないと保存済みの認証情報を復号できません。3 行目はキーをそのまま読める形で保存するので、ファイルは安全に保管してください。古いバックアップは自動では削除されず、`<name>` は毎回新しい名前にします。
 
-**アップグレード**
+#### アップグレード
 
 ```bash
 git pull
@@ -320,16 +374,26 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 `git pull` のあとは、チャートが新しいバージョンを使います。自分で `image.tag` を指定した場合はその値が残るため、`--set image.tag=<new-tag>` を付けるか、`--set image.tag=` でチャートのバージョンに戻してください。
 
-キーとボリュームは変わりません。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名（ボリュームと Secret の名前に使われます）、`clusterId`、`admin.username`、`station.retention`、ClickHouse ボリュームのサイズと StorageClass。
+**Station が再起動する間はテレメトリーを受け取れません。** アップグレードでは普通、Station が再起動します。4 ノードのクラスターで Station の Pod を削除し、別のノードで起動し直したときは約 13 秒でした。イメージの取得から始まる場合はもっとかかります。ノードのメトリクスは Agent がメモリに最大 15 分ためておき、あとで送ります。その間に Agent 自身も再起動すると、ためていた分は失われます。アプリケーションがその間に送ったデータが届くかどうかは、SDK が送り直すかどうかによります。
 
-**設定 → クラスター**で Agent のトークンを再発行したら、Secret に書き込んで Agent を再起動します。`helm rollback` は Secret もそのリビジョンに戻します。トークン変更より前に戻した場合は、新しいトークンをもう一度書き込んでください。
+**変わらないもの。** キーとボリュームです。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名（ボリュームと Secret の名前に使われます）、`clusterId`、`admin.username`、`station.retention`、ボリュームの StorageClass。
+
+**ボリュームを大きくする。** StorageClass が対応していれば大きくできます。小さくはできません。Master のボリュームは `master.persistence.size` です。
+
+```bash
+kubectl get storageclass    # ALLOWVOLUMEEXPANSION が true であること
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set station.clickhouse.persistence.size=40Gi
+```
+
+**新しいトークン。** **設定 → クラスター**でクラスターのトークンを再発行したら、Secret に書き込んで Station を再起動します。`helm rollback` は Secret もそのリビジョンに戻します。トークン変更より前に戻した場合は、新しいトークンをもう一度書き込んでください。
 
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
 kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 ```
 
-**バックアップからの復元**
+#### バックアップからの復元
 
 ```bash
 kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=0    # 先に Master を止める
@@ -366,7 +430,9 @@ kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=1    # 古�
 kubectl -n atlhyper exec -i deployment/atlhyper-controller -- sh -c 'mkdir -p /app/data/backups && tar xzf - -C /app/data/backups' < atlhyper-<name>.tar.gz
 ```
 
-**Argo CD などチャートをレンダリングするだけのツール**は既存の Secret を読めないため、`secrets.existingSecret` が必須です。Secret を一度だけ作成します。
+#### Argo CD などチャートをレンダリングするだけのツール
+
+既存の Secret を読めないため、`secrets.existingSecret` が必須です。Secret を一度だけ作成します。
 
 ```bash
 kubectl -n atlhyper create secret generic atlhyper-keys \
@@ -382,13 +448,13 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
 kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
 ```
 
-**アンインストール**
+#### アンインストール
 
 ```bash
 helm uninstall atlhyper --namespace atlhyper
 ```
 
-データベース、テレメトリーデータ、キーは残ります。同じ名前で再インストールすると続きから使えます。これらも削除するには：
+データベース、テレメトリーデータ、キーは残ります。同じ名前で再インストールすると続きから使えます。これらも（v3 のボリュームが残っていればそれも）削除するには：
 
 ```bash
 kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper

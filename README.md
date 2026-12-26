@@ -251,9 +251,17 @@ The Station reads the standard tables of the Collector's ClickHouse exporter. In
 
 ### Install on Kubernetes (Helm)
 
-One command installs the Master, the web UI, the Agent, ClickHouse, an OpenTelemetry Collector and node_exporter into one namespace, registers the cluster and connects the Agent.
+One command installs the Master, the web UI, a Station and an Agent on every node into one namespace, registers the cluster and connects it.
 
-You need Helm 3.14 or later, Kubernetes 1.23 or later, a default StorageClass (or `persistence.storageClass`), and permission to create ClusterRoles. metrics-server is recommended: it provides the CPU and memory use of nodes and Pods. The OpenTelemetry Operator and cert-manager are not needed.
+You need:
+
+- Kubernetes 1.29 or later and Helm 3.14 or later.
+- A default StorageClass (or `persistence.storageClass`) and 21 GiB of volumes.
+- Permission to create ClusterRoles.
+- metrics-server is recommended: it provides the CPU and memory use of nodes and Pods.
+- If your cluster enforces Pod Security Standards: a namespace with the level `privileged`. The Agents use the network and the file system of their node.
+
+The OpenTelemetry Operator and cert-manager are not needed.
 
 ```bash
 git clone https://github.com/bukahou/atlhyper.git && cd atlhyper
@@ -272,36 +280,82 @@ kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN
 kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # then open http://localhost:3000
 ```
 
-By default the web UI and the API are reachable only inside the cluster: no Ingress, NodePort or LoadBalancer is created. (node_exporter opens a port on the nodes, see **Security** below.) To publish the web UI, use `ingress.*` or `gateway.*` (Gateway API) and serve it over HTTPS: browsers keep the sign-in only over HTTPS or on localhost. Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-collector.atlhyper.svc:4317` (gRPC) or `:4318` (HTTP).
+By default the web UI and the API are reachable only inside the cluster: no Ingress, NodePort or LoadBalancer is created. To publish the web UI, use `ingress.*` or `gateway.*` (Gateway API) and serve it over HTTPS: browsers keep the sign-in only over HTTPS or on localhost.
 
-**Common settings** (all of them are explained in `deploy/helm/atlhyper/values.yaml`)
+Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-collector.atlhyper.svc:4317` (gRPC) or `:4318` (HTTP).
+
+#### What is installed
+
+| Pod | What it does | Containers | Volume |
+|-----|--------------|------------|--------|
+| `atlhyper-controller-…` | The Master | `controller` | `atlhyper-controller-data` 1 GiB |
+| `atlhyper-web-…` | The web UI | `web` | - |
+| `atlhyper-station-0` | The Station: receives telemetry (`collector`), stores it (`clickhouse`), reads Kubernetes and runs commands (`station`) | `clickhouse`, `collector`, `station` | `atlhyper-station-data` 20 GiB |
+| `atlhyper-agent-…` | The Agent, one Pod per node | `node-exporter`, `collector` | - |
+
+The chart always installs a Master together with one Station. It cannot yet install a Station alone that reports to a Master in another cluster.
+
+#### Common settings
+
+All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one later, add it to the command under [Upgrade](#upgrade), such as `--set station.rbac.readOnly=true`.
 
 | Value | Default | Description |
 |-------|---------|-------------|
-| `telemetry.enabled` | `true` | `false` installs only the Master, the web UI and the Agent: resources, incidents, changes and operations work; traces, logs, metrics and SLO are not available |
-| `station.rbac.readOnly` | `false` | `true` lets the Agent only read: restart, scale, update image, set resources, delete Pod and cordon are refused |
+| `telemetry.enabled` | `true` | `false` installs only the Master, the web UI and the Station without its Collector and ClickHouse: resources, incidents, changes and operations work; traces, logs, metrics and SLO are not available |
+| `station.rbac.readOnly` | `false` | `true` lets the Station only read: restart, scale, update image, set resources, delete Pod and cordon are refused |
+| `station.rbac.readSecrets` | `true` | `false` takes away the permission to read Secrets: the web UI then has no list of Secrets, cannot show what is in one, and does not record that one changed |
 | `secrets.existingSecret` | - | Use your own Secret instead of generated keys |
+| `station.retention` | `168h` | How long traces, logs and metrics are kept. Set it at the first installation; later changes have no effect |
+| `station.clickhouse.persistence.size` | `20Gi` | Size of the volume for traces, logs and metrics. It can only be increased, see [Upgrade](#upgrade) |
 | `station.clickhouse.enabled`, `station.clickhouse.externalEndpoint`, `station.clickhouse.externalPassword` | `true`, -, - | Use an existing ClickHouse (`host:9000`, without TLS; one database per cluster). The password is required |
-| `agent.nodeExporter.enabled`, `agent.nodeExporter.existingAddress` | `true`, - | Turn it off to use the node_exporter already running on every node, and give its address as seen from the node, such as `127.0.0.1:9100` |
+| `agent.nodeExporter.enabled`, `agent.nodeExporter.existingAddress` | `true`, - | Use the node_exporter you already have, see [below](#use-the-node_exporter-you-already-have) |
 | `station.collector.scrape.ciliumEnvoy` | `false` | Ingress metrics for SLO; only the Cilium Gateway API is supported so far |
 | `station.collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
 | `master.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as sign-in through OpenID Connect |
 
-**Size.** The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB. The defaults were measured on a 4-node cluster, where everything together used about 0.3 CPU and 1.5 GiB. With thousands of spans per second raise `station.clickhouse.resources` and `station.collector.resources`.
+#### Use the node_exporter you already have
 
-Memory of the Agent and the Master by cluster size:
+The Agent brings its own node_exporter. It listens on another port (19100) than the usual one, so both can run side by side. To use yours instead, give its address as seen from the node itself:
+
+```bash
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set agent.nodeExporter.enabled=false \
+  --set agent.nodeExporter.existingAddress=127.0.0.1:9100
+```
+
+When it listens only on the address of the node, write `'$(NODE_IP):9100'`, with the single quotes: the address is filled in on every node. For IPv6 write `'[$(NODE_IP)]:9100'`.
+
+It must be reachable on the node over plain HTTP and without a password. A node_exporter that runs in the Pod network without a port on the node cannot be used, nor one that is reachable only over HTTPS or with a sign-in. A node without a node_exporter has no hardware metrics.
+
+#### Size
+
+The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB.
+
+How much is really used depends on what your applications send. On a cluster with 4 nodes and about 180 Pods, before any application sent data, the programs held this much memory: Master 38 MiB, web UI 48 MiB, Station 306 MiB (`station` 30, `collector` 107, `clickhouse` 169) and each Agent 42 MiB. `kubectl top` shows more, because it also counts cached files. With data from applications it has not been measured. With thousands of spans per second raise `station.clickhouse.resources` and `station.collector.resources`.
+
+Memory of the `station` container and the Master by cluster size:
 
 | Pods in the cluster | `station.resources.limits.memory` | `master.resources.limits.memory` | What was measured |
 |---------------------|---------------------------------|--------------------------------------|-------------------|
-| Up to 3,000 | `512Mi` (default) | `512Mi` (default) | At 3,000 Pods the Agent ran with 384 MiB and the Master with 512 MiB |
-| 6,000 | `1Gi` | `1Gi` | Without a limit the Agent peaked at 944 MB. The Master ran with 512 MiB, with almost nothing to spare |
-| 10,000 | `2Gi` | `1Gi` | With 1 GiB the Agent was killed; without a limit it peaked at 1,574 MB and the Master at 795 MB |
+| Up to 3,000 | `512Mi` (default) | `512Mi` (default) | At 3,000 Pods the `station` container ran with 384 MiB and the Master with 512 MiB |
+| 6,000 | `1Gi` | `1Gi` | Without a limit the `station` container peaked at 944 MB. The Master ran with 512 MiB, with almost nothing to spare |
+| 10,000 | `2Gi` | `1Gi` | With 1 GiB the `station` container was killed; without a limit it peaked at 1,574 MB and the Master at 795 MB |
 
-Measured on a simulated cluster without telemetry, one to two minutes per size. With telemetry the Agent needs more; how much more has not been measured, so leave room. `GOMEMLIMIT` is set to 90% of each limit, so it follows the limit you choose.
+Measured on a simulated cluster without telemetry, one to two minutes per size, with v3, where the program of the `station` container was the Agent. With telemetry it needs more; how much more has not been measured, so leave room. `GOMEMLIMIT` is set to 90% of each limit, so it follows the limit you choose.
 
-**Security.** The Agent can read every object it shows, including Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. Network policies allow only the web UI and the Agent to reach the Master, and only this namespace to reach ClickHouse; they take effect only if the cluster's network plugin enforces NetworkPolicy. node_exporter listens on port 9100 of every node, on the node's internal address and without authentication: when that address can be reached from outside the cluster, block the port in the firewall or set `agent.nodeExporter.enabled=false`.
+#### Permissions and ports
 
-**Back up** (before every upgrade)
+**What the Station may do.** It can read every object it shows, including the contents of Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. `station.rbac.readOnly=true` takes away the changes, `station.rbac.readSecrets=false` the Secrets. The permissions belong to the Pod: its Collector has the same ones, ClickHouse gets none. The Agents have no access to the Kubernetes API.
+
+**What can be reached.** Network policies allow only the web UI and the Station to reach the Master. On the Station they leave open only the two ports that receive telemetry (4317 and 4318), to every Pod of the cluster and without a sign-in. They take effect only if the cluster's network plugin enforces NetworkPolicy.
+
+**ClickHouse** has no password and listens only inside the Pod of the Station. Whoever may run `kubectl exec` there can read all traces, logs and metrics.
+
+**The Agents** use the network of their node but listen only on its loopback address (ports 19100, 19133 and 19888), so other machines cannot reach them. The file system of the node is mounted read-only, for node_exporter.
+
+#### Back up
+
+Do this before every upgrade.
 
 ```bash
 kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller backup /app/data/backups/<name>
@@ -311,7 +365,7 @@ kubectl -n atlhyper get secret atlhyper-secrets -o yaml > atlhyper-secrets.yaml
 
 The Master keeps running. The backup holds users, settings, incidents and the audit log, not the telemetry in ClickHouse. It is written to the Master's own volume, and the second command copies it to your machine, because a lost volume takes its backups with it. Do not write it to `/tmp`: that directory is emptied when the Pod is replaced. The keys are not in the backup, and without them stored credentials cannot be decrypted; the third command saves them in readable form, so keep that file safe. Old backups are not deleted, and `<name>` must be new each time.
 
-**Upgrade**
+#### Upgrade
 
 ```bash
 git pull
@@ -320,16 +374,26 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 After `git pull` the chart installs the newer version. If you set `image.tag` yourself, it is kept: add `--set image.tag=<new-tag>`, or `--set image.tag=` to return to the version of the chart.
 
-The keys and the volumes stay the same: the chart reads the existing Secret, and rendering fails rather than generating new keys when it cannot find it. These values are fixed after the first installation: the release name (the volumes and the Secret are named after it), `clusterId`, `admin.username`, `station.retention`, and the size and StorageClass of the ClickHouse volume.
+**No telemetry is received while the Station restarts**, which an upgrade usually makes it do. Deleting its Pod on a cluster with 4 nodes, so that it started again on another node, took about 13 seconds; it takes longer when the images have to be pulled first. The Agents keep node metrics in memory for up to 15 minutes and send them afterwards; an Agent that is itself restarted in that time loses what it holds. Whether the data of your applications arrives depends on whether their SDK sends it again.
 
-After issuing a new Agent token in **Settings → Clusters**, put it into the Secret and restart the Agent. `helm rollback` also restores the Secret of that revision: after rolling back past a token change, put the new token in again.
+**What stays the same.** The keys and the volumes: the chart reads the existing Secret, and rendering fails rather than generating new keys when it cannot find it. These values are fixed after the first installation: the release name (the volumes and the Secret are named after it), `clusterId`, `admin.username`, `station.retention`, and the StorageClass of the volumes.
+
+**A larger volume.** Volumes can grow when their StorageClass allows it, but never shrink. For the Master the value is `master.persistence.size`.
+
+```bash
+kubectl get storageclass    # ALLOWVOLUMEEXPANSION must be true
+helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-reuse-values \
+  --set station.clickhouse.persistence.size=40Gi
+```
+
+**A new token.** After issuing a new token for the cluster in **Settings → Clusters**, put it into the Secret and restart the Station. `helm rollback` also restores the Secret of that revision: after rolling back past a token change, put the new token in again.
 
 ```bash
 kubectl -n atlhyper patch secret atlhyper-secrets -p '{"stringData":{"AGENT_MASTER_TOKEN":"<new-token>"}}'
 kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 ```
 
-**Restore a backup**
+#### Restore a backup
 
 ```bash
 kubectl -n atlhyper scale deployment/atlhyper-controller --replicas=0    # the Master must be stopped
@@ -366,7 +430,9 @@ The database that was there is moved to `/app/data/before-restore-<time>` and ca
 kubectl -n atlhyper exec -i deployment/atlhyper-controller -- sh -c 'mkdir -p /app/data/backups && tar xzf - -C /app/data/backups' < atlhyper-<name>.tar.gz
 ```
 
-**Argo CD and other tools that only render the chart** cannot read the existing Secret, so `secrets.existingSecret` is required. Create the Secret once:
+#### Argo CD and other tools that only render the chart
+
+They cannot read the existing Secret, so `secrets.existingSecret` is required. Create the Secret once:
 
 ```bash
 kubectl -n atlhyper create secret generic atlhyper-keys \
@@ -382,13 +448,13 @@ The chart cannot see what is inside your own Secret, so Pods keep the old values
 kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
 ```
 
-**Uninstall**
+#### Uninstall
 
 ```bash
 helm uninstall atlhyper --namespace atlhyper
 ```
 
-This keeps the database, the telemetry data and the keys: installing again under the same name continues where it stopped. To delete them too:
+This keeps the database, the telemetry data and the keys: installing again under the same name continues where it stopped. To delete them too (with the volume left over from v3, if there is one):
 
 ```bash
 kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
