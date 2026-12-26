@@ -61,6 +61,11 @@ func WithPacketDrops(repo repository.PacketDropRepository) SnapshotOption {
 	return func(s *snapshotService) { s.packetDrops = repo }
 }
 
+// WithTelemetryIntake 每轮带上采集器收与写的情况（页面上说有没有丢过数据）
+func WithTelemetryIntake(repo repository.TelemetryIntakeRepository) SnapshotOption {
+	return func(s *snapshotService) { s.intake = repo }
+}
+
 // WithPlatformChecks 每轮带上集群底层检查最近一轮的结果，并按刚采好的快照更新要查的东西
 func WithPlatformChecks(svc service.PlatformCheckService) SnapshotOption {
 	return func(s *snapshotService) { s.platform = svc }

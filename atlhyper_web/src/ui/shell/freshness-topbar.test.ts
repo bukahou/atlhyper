@@ -44,6 +44,7 @@ function freshness(k8s: Status, extra: { signal: string; status: Status; lastDat
     earliestAt: null,
     earliestReason: "",
     clockBehindSeconds: null as number | null,
+    intake: null,
   };
 }
 const bar = () => renderToStaticMarkup(createElement(Topbar, { onMenu: vi.fn(), onPalette: vi.fn() }));

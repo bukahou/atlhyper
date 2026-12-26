@@ -44,6 +44,22 @@ func (s *snapshotService) queryOptionalLists(ctx context.Context, snapshot *clus
 		}()
 	}
 
+	// 采集器收与写的情况
+	if s.intake != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			result, err := s.intake.RecentTelemetryIntake(ctx)
+			if err != nil {
+				log.Warn("Dashboard Intake 查询失败", "err", err)
+				return
+			}
+			mu.Lock()
+			snapshot.Intake = result
+			mu.Unlock()
+		}()
+	}
+
 	// 各节点的丢包
 	if s.packetDrops != nil {
 		wg.Add(1)

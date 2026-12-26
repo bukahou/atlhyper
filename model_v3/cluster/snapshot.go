@@ -143,6 +143,9 @@ type OTelSnapshot struct {
 	// PacketDrops 各节点的网络层最近丢了多少包、为什么（只作证据，不进检测）；nil = 还没查到过，或旧版 Agent
 	PacketDrops *metrics.PacketDrops `json:"packetDrops,omitempty"`
 
+	// Intake 采集器自己报的：最近一天有没有收不下、写不进库的（只给人看，不进检测）；nil = 还没查到过、采集器没有抓自己，或旧版 Station
+	Intake *TelemetryIntake `json:"intake,omitempty"`
+
 	// APM Dashboard
 	APMServices []apm.APMService `json:"apmServices,omitempty"`
 	// ServiceMinutes 各服务每一分钟自己的数，检测用（PackMinutes / UnpackMinutes）；旧版 Agent 不带。APMServicesAt 查到哪一刻为止（随它上报）
@@ -202,22 +205,6 @@ type OTelSnapshot struct {
 	// StaleSignals 这一轮查询失败的几路（Kind 取 OTelSignal*）：从上一份沿用的（Unavailable 为假，数据还在）或没有可沿用的（Unavailable 为真）；
 	// 命中缓存的轮次带着缓存那一份的标记。全部查到时为空；旧版 Agent 不带
 	StaleSignals []StaleKind `json:"staleSignals,omitempty"`
-}
-
-// SignalFreshness 各信号最近一条数据的时间戳。
-//
-// 之所以三个信号都要：metrics 是 Collector 主动拉取的，只要节点活着就一定有数据；
-// traces / logs 由请求触发，安静一段时间很正常。两者的非对称正好能区分
-// 「没人访问」和「采集链路断了」—— 单看某一个信号是分不出来的。
-type SignalFreshness struct {
-	MetricsAt time.Time `json:"metricsAt"`
-	TracesAt  time.Time `json:"tracesAt"`
-	LogsAt    time.Time `json:"logsAt"`
-	// EarliestAt 三个信号都还留着的最早时间（各表最早一条里取最晚的）；查不到为零值
-	EarliestAt time.Time `json:"earliestAt"`
-	// EarliestRetentionSeconds EarliestAt 所在那张表的数据留多久（按表自己的 TTL）：主控据此分清更早的是过了保留期、还是那时没在收。
-	// 0 = 没设保留期、不会删；旧版 Agent 不报为 nil
-	EarliestRetentionSeconds *int64 `json:"earliestRetentionSeconds,omitempty"`
 }
 
 // NodeMetricsTimeSeries 单节点预聚合时序

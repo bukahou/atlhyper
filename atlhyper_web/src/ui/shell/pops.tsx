@@ -19,6 +19,7 @@ import { notifyDeliveriesQuery } from "@/queries/notify";
 import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
 import { clusterClockText, silentServicesText } from "./fresh-text";
+import { intakeLines } from "./intake-text";
 import { useNow } from "@/ui/hooks/useNow";
 import { customRangeValue, startsBeforeEarliest, uiRangeStore, uiRangeWindow, useUiRangeValue } from "@/ui/hooks/useUiRange";
 import { useUiTheme } from "@/ui/theme";
@@ -119,6 +120,8 @@ export function FreshPop({ anchor, onClose }: PopProps) {
           <em>{fresh.isError ? s.collectorUnknown : noTelemetry ? s.notInstalled : fresh.data.collectorHealthy ? s.collectorUp : s.collectorDown}</em>
         </div>
       )}
+      {/* 请求失败时不拿上一次的结果说 */}
+      {!fresh.isError && intakeLines(fresh.data?.intake ?? null, now, s).map((line) => <p key={line} className="xs warn">{line}</p>)}
       <p className="xs mut2">{s.freshHint}</p>
     </Popover>
   );

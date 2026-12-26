@@ -4407,7 +4407,32 @@ export interface components {
          * @enum {string}
          */
         PlatformCode: "platform.unknown.no_snapshot" | "platform.unknown.old_agent" | "platform.unknown.starting" | "platform.unknown.stale" | "platform.unknown.path" | "platform.network.ok" | "platform.network.pending" | "platform.network.broken" | "platform.network.broken_more" | "platform.network.isolated" | "platform.network.node_unreachable" | "platform.network.node_away" | "platform.network.no_target" | "platform.network.never_connected" | "platform.network.one_namespace" | "platform.network.one_workload" | "platform.network.blocked" | "platform.network.unclear" | "platform.network.unknown_self" | "platform.network.single_node" | "platform.disk.ok" | "platform.disk.idle" | "platform.disk.pending" | "platform.disk.slow" | "platform.disk.slow_more" | "platform.disk.lost" | "platform.disk.partial" | "platform.disk.no_data" | "platform.etcd.ok" | "platform.etcd.pending" | "platform.etcd.failed" | "platform.etcd.slow" | "platform.etcd.api_unreachable" | "platform.etcd.api_unhealthy" | "platform.etcd.majority" | "platform.etcd.node_down" | "platform.etcd.no_endpoints" | "platform.etcd.forbidden" | "platform.etcd.never_answered" | "platform.dns.ok" | "platform.dns.pending" | "platform.dns.one_pod" | "platform.dns.all" | "platform.dns.service" | "platform.dns.slow" | "platform.dns.on_bad_node" | "platform.dns.no_endpoints" | "platform.dns.no_domain" | "platform.dns.never_answered" | "platform.drops.ok" | "platform.drops.more" | "platform.drops.new" | "platform.drops.learning" | "platform.drops.partial" | "platform.drops.no_data";
+        /** @description 最近一天里有没有收不下、写不进库的数据，由 Station 的采集器自己报。库写不进去的那段时间里它也进不来，恢复之后才补上 */
+        TelemetryIntake: {
+            /** @description 收下了、一直没能写进库、最后丢掉的 */
+            lost: components["schemas"]["IntakeLoss"][];
+            /** @description 没收下、退回发送方的，重发一次就再数一次。节点指标与容器日志会补上，应用发来的可能少一部分 */
+            refused: components["schemas"]["IntakeLoss"][];
+            /** @description 等着写进库的占队列的百分之几，几条队列里取最满的；没有最近的读数时为 null */
+            queuePct: number | null;
+            /** @description 排到一半以上，写库跟不上；满了之后就不再收 */
+            queueFilling: boolean;
+            /** @description 最近一小时里丢过、或没收下过 */
+            recent: boolean;
+        };
+        IntakeLoss: {
+            /** @enum {string} */
+            signal: "traces" | "logs" | "metrics";
+            /** Format: int64 */
+            items: number;
+            /** Format: date-time */
+            firstAt: string;
+            /** Format: date-time */
+            lastAt: string;
+        };
         FreshnessResponse: {
+            /** @description 最近一天里有没有丢过数据；null 表示采集器没有报（没装遥测、旧版 Station） */
+            intake: components["schemas"]["TelemetryIntake"] | null;
             /**
              * Format: int64
              * @description 集群的时钟比主控慢几秒（负 = 快）；差不到一分钟、还没收到过快照时为 null。这个响应里的各时刻已经换成主控的钟；日志、链路、K8s 事件上写的时刻没有换

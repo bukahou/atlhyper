@@ -169,6 +169,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		snapshot.RuntimeNow = cached.RuntimeNow
 		snapshot.VolumesNow = cached.VolumesNow
 		snapshot.PacketDrops = cached.PacketDrops
+		snapshot.Intake = cached.Intake
 		snapshot.APMTopology = cached.APMTopology
 		snapshot.SLOSummary = cached.SLOSummary
 		snapshot.SLOIngress = cached.SLOIngress

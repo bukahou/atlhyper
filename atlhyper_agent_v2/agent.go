@@ -137,7 +137,7 @@ func New() (*Agent, error) {
 			conformance = snapshotsvc.NewConformanceChecker(chquery.NewConformanceRepository(chClient), nil)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithRuntimeNow(runtimeRepo),
 				snapshotsvc.WithServiceWorkloads(chquery.NewServiceWorkloadRepository(chClient)),
-				snapshotsvc.WithConformance(conformance))
+				snapshotsvc.WithConformance(conformance), snapshotsvc.WithTelemetryIntake(chquery.NewCollectorIntakeRepository(chClient)))
 			commandOpts = append(commandOpts,
 				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
 				commandsvc.WithRuntimeQuery(runtimeRepo), commandsvc.WithHourStatsQuery(chquery.NewHourStatsRepository(chClient)),

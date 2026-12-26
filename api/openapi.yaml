@@ -10424,11 +10424,59 @@ components:
       - platform.drops.partial
       - platform.drops.no_data
       description: 每个代码一个句子模板；platform.unknown.* 哪一行都可能用
+    TelemetryIntake:
+      type: object
+      additionalProperties: false
+      description: 最近一天里有没有收不下、写不进库的数据，由 Station 的采集器自己报。库写不进去的那段时间里它也进不来，恢复之后才补上
+      required: [lost, refused, queuePct, queueFilling, recent]
+      properties:
+        lost:
+          type: array
+          description: 收下了、一直没能写进库、最后丢掉的
+          items:
+            $ref: '#/components/schemas/IntakeLoss'
+        refused:
+          type: array
+          description: 没收下、退回发送方的，重发一次就再数一次。节点指标与容器日志会补上，应用发来的可能少一部分
+          items:
+            $ref: '#/components/schemas/IntakeLoss'
+        queuePct:
+          type: number
+          nullable: true
+          description: 等着写进库的占队列的百分之几，几条队列里取最满的；没有最近的读数时为 null
+        queueFilling:
+          type: boolean
+          description: 排到一半以上，写库跟不上；满了之后就不再收
+        recent:
+          type: boolean
+          description: 最近一小时里丢过、或没收下过
+    IntakeLoss:
+      type: object
+      additionalProperties: false
+      required: [signal, items, firstAt, lastAt]
+      properties:
+        signal:
+          type: string
+          enum: [traces, logs, metrics]
+        items:
+          type: integer
+          format: int64
+        firstAt:
+          type: string
+          format: date-time
+        lastAt:
+          type: string
+          format: date-time
     FreshnessResponse:
       type: object
       additionalProperties: false
-      required: [signals, collectorHealthy, headline, earliestAt, earliestReason, clockBehindSeconds]
+      required: [signals, collectorHealthy, headline, earliestAt, earliestReason, clockBehindSeconds, intake]
       properties:
+        intake:
+          allOf:
+            - $ref: '#/components/schemas/TelemetryIntake'
+          nullable: true
+          description: 最近一天里有没有丢过数据；null 表示采集器没有报（没装遥测、旧版 Station）
         clockBehindSeconds:
           type: integer
           format: int64

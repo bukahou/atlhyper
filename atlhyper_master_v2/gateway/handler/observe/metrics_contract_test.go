@@ -109,7 +109,7 @@ func (s metricsQueryStub) GetSignalFreshness(context.Context, string) (*model.Fr
 
 // 数据有多新：五个信号都在、顶栏那一项有时间和没时间两种
 func TestSignalFreshness_MatchesSpec(t *testing.T) {
-	at := "2026-12-02T10:00:00Z"
+	at, queued := "2026-12-02T10:00:00Z", 65.4
 	for _, headAt := range []*string{&at, nil} {
 		resp := &model.FreshnessResponse{
 			Signals: []model.SignalFreshnessItem{
@@ -122,6 +122,8 @@ func TestSignalFreshness_MatchesSpec(t *testing.T) {
 			},
 			CollectorHealthy: true,
 			Headline:         model.FreshnessHeadline{Status: model.FreshnessStale, At: headAt},
+			Intake: &model.TelemetryIntake{Lost: []model.IntakeLoss{{Signal: "traces", Items: 512, FirstAt: at, LastAt: at}},
+				Refused: []model.IntakeLoss{{Signal: "logs", Items: 7, FirstAt: at, LastAt: at}}, QueuePct: &queued, QueueFilling: true, Recent: true},
 		}
 		h := NewObserveHandler(nil, metricsQueryStub{freshness: resp})
 		rec := serveMetrics(t, h.Freshness, "/api/v2/observe/freshness")
