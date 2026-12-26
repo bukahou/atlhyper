@@ -36,7 +36,7 @@ receivers:
           action: keep
         - source_labels:
           - envoy_cluster_name
-          regex: ingress/cilium-gateway-.*
+          regex: '[^/]+/cilium-gateway-.*'
           action: keep
       - job_name: hubble-drop
         scrape_interval: 60s
@@ -139,6 +139,14 @@ processors:
     pod_association:
     - sources:
       - from: resource_attribute
+        name: k8s.pod.uid
+    - sources:
+      - from: resource_attribute
+        name: k8s.namespace.name
+      - from: resource_attribute
+        name: k8s.pod.name
+    - sources:
+      - from: resource_attribute
         name: k8s.pod.name
     - sources:
       - from: resource_attribute
@@ -189,8 +197,8 @@ processors:
     error_mode: ignore
     traces:
       span:
-      - IsMatch(attributes["http.route"], "^/actuator/health(/.*)?$")
-      - IsMatch(attributes["url.path"], "^/actuator/health(/.*)?$")
+      - IsMatch(attributes["http.route"], "^(/actuator/health(/.*)?|/(healthz|livez|readyz)(/.*)?|(/q)?/health(/(live|ready|started))?|/-/(healthy|ready))$")
+      - IsMatch(attributes["url.path"], "^(/actuator/health(/.*)?|/(healthz|livez|readyz)(/.*)?|(/q)?/health(/(live|ready|started))?|/-/(healthy|ready))$")
   transform/kubelet_as_is:
     error_mode: ignore
     metric_statements:
@@ -211,7 +219,7 @@ processors:
     - context: datapoint
       statements:
       - set(attributes["_cn"], attributes["envoy_cluster_name"]) where attributes["envoy_cluster_name"] != nil
-      - replace_pattern(attributes["_cn"], "^ingress/cilium-gateway-[^/]+/", "") where attributes["_cn"] != nil
+      - replace_pattern(attributes["_cn"], "^[^/]+/cilium-gateway-[^/]+/", "") where attributes["_cn"] != nil
       - set(attributes["namespace"], ExtractPatterns(attributes["_cn"], "^(?P<ns>[a-z0-9-]+)_")["ns"]) where attributes["_cn"] != nil
       - set(attributes["port"], ExtractPatterns(attributes["_cn"], "_(?P<p>[0-9]+)$")["p"]) where attributes["_cn"] != nil
       - set(attributes["service"], ExtractPatterns(attributes["_cn"], "^[a-z0-9-]+_(?P<svc>.+)_[0-9]+$")["svc"]) where attributes["_cn"] != nil

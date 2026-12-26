@@ -35,7 +35,9 @@ const attributeImageTag = "container.image.tag"
 
 // attachPodInfo 按来源的 Pod 给数据带上 K8s 的名字。
 //
-//   - 对 Pod 的办法依次是：数据自己带的 Pod 名、自己带的 Pod IP、连过来的地址。最后一种要在排队攒批（见 storeInClickHouse）之前，之后就没有连接了。
+//   - 对 Pod 的办法依次是：数据自己带的 Pod UID、命名空间加 Pod 名、只有 Pod 名、Pod IP、连过来的地址。哪一种的几项都有值就按它对，
+//     对不上也不再试下一种。只有名字的排在后面：两个命名空间里可以有同名的 Pod（StatefulSet 常见）。
+//     最后一种要在排队攒批（见 storeInClickHouse）之前，之后就没有连接了。
 //   - ⛔ 不加 filter.node_from_env_var：那是每台节点一个采集器时的写法，只有一个时加了就只认得自己那台节点上的 Pod。
 //   - 三种工作负载的名字都要：Agent 认服务落在哪，是按工作负载对 K8s 对象的。
 func attachPodInfo() k8sAttributes {
@@ -47,11 +49,22 @@ func attachPodInfo() k8sAttributes {
 			attributeImageTag, // 由 stampResource 当成版本
 		}},
 		PodAssociation: []podAssociation{
-			{Sources: []associationSource{{From: "resource_attribute", Name: "k8s.pod.name"}}},
-			{Sources: []associationSource{{From: "resource_attribute", Name: "k8s.pod.ip"}}},
+			byAttributes("k8s.pod.uid"),
+			byAttributes("k8s.namespace.name", "k8s.pod.name"),
+			byAttributes("k8s.pod.name"),
+			byAttributes("k8s.pod.ip"),
 			{Sources: []associationSource{{From: "connection"}}},
 		},
 	}
+}
+
+// byAttributes 按数据自己带的这几个属性对，几个都对得上才算
+func byAttributes(names ...string) podAssociation {
+	var a podAssociation
+	for _, name := range names {
+		a.Sources = append(a.Sources, associationSource{From: "resource_attribute", Name: name})
+	}
+	return a
 }
 
 type resourceProcessor struct {
@@ -127,11 +140,16 @@ type spanConditions struct {
 	Span []string `json:"span"`
 }
 
+// healthPaths 通行的健康检查路径，整段对得上才算：Spring Boot 的 /actuator/health；K8s 一路的 /healthz、/livez、/readyz（后面可以再分项）；
+// /health 与它的 live、ready、started（MicroProfile、Quarkus、.NET）；Prometheus 一路的 /-/healthy、/-/ready。
+// /health 后面跟别的不算，/ready、/live、/status 也不算：可能是业务接口
+const healthPaths = `^(/actuator/health(/.*)?|/(healthz|livez|readyz)(/.*)?|(/q)?/health(/(live|ready|started))?|/-/(healthy|ready))$`
+
 // dropHealthSpans 探针打的健康检查不进链路：量大、每条都一样，还会把服务的平均耗时拉低
 func dropHealthSpans() spanFilter {
 	return spanFilter{ErrorMode: ignoreErrors, Traces: spanConditions{Span: []string{
-		`IsMatch(attributes["http.route"], "^/actuator/health(/.*)?$")`,
-		`IsMatch(attributes["url.path"], "^/actuator/health(/.*)?$")`,
+		`IsMatch(attributes["http.route"], "` + healthPaths + `")`,
+		`IsMatch(attributes["url.path"], "` + healthPaths + `")`,
 	}}}
 }
 
@@ -165,14 +183,14 @@ func restoreInstance() transform {
 //	ingress_request_duration_bucket{namespace, service, port}，桶的边界是毫秒
 //
 // 现在对的是 Cilium Gateway 的 Envoy。它的 envoy_cluster_name 形如
-// "ingress/cilium-gateway-<网关>/<命名空间>_<服务>_<端口>"，envoy_response_code_class 是 "2" 这样的一位数。
+// "<Gateway 所在的命名空间>/cilium-gateway-<网关>/<后端的命名空间>_<服务>_<端口>"，envoy_response_code_class 是 "2" 这样的一位数。
 // 换一种入口时在这里加一组带 where 的语句，不改 Agent。
 func normalizeIngress() transform {
 	return transform{ErrorMode: ignoreErrors, Metrics: []statementsGroup{
 		{Context: "datapoint", Statements: []string{
 			// 去掉前缀，剩下 <命名空间>_<服务>_<端口>
 			`set(attributes["_cn"], attributes["envoy_cluster_name"]) where attributes["envoy_cluster_name"] != nil`,
-			`replace_pattern(attributes["_cn"], "^ingress/cilium-gateway-[^/]+/", "") where attributes["_cn"] != nil`,
+			`replace_pattern(attributes["_cn"], "^[^/]+/cilium-gateway-[^/]+/", "") where attributes["_cn"] != nil`,
 			// 服务名自己可能带下划线，所以从两头认，中间剩下的是服务名
 			`set(attributes["namespace"], ExtractPatterns(attributes["_cn"], "^(?P<ns>[a-z0-9-]+)_")["ns"]) where attributes["_cn"] != nil`,
 			`set(attributes["port"], ExtractPatterns(attributes["_cn"], "_(?P<p>[0-9]+)$")["p"]) where attributes["_cn"] != nil`,

@@ -151,7 +151,8 @@ func scrape(jobs ...scrapeJob) prometheusReceiver {
 	return prometheusReceiver{Config: prometheusConfig{ScrapeConfigs: jobs}}
 }
 
-// ciliumNamespace Cilium 装在这里
+// ciliumNamespace Cilium 装在这里。这一个、单独跑成一组 Pod 的 Envoy（k8s-app=cilium-envoy）、它的指标端口 9964 都是 Cilium 的默认，
+// 改过的集群抓不到，README 写明了
 const ciliumNamespace = "kube-system"
 
 // ciliumEnvoyJob 入口的请求数与耗时，来自 Cilium Gateway 底下的 Envoy。
@@ -172,8 +173,8 @@ func ciliumEnvoyJob() scrapeJob {
 		MetricRelabel: []relabelRule{
 			// 只留算 SLO 要的三类：按状态码分的请求数、耗时分布、超时
 			keepMatching("envoy_cluster_upstream_rq_xx|envoy_cluster_upstream_rq_time_(bucket|count|sum)|envoy_cluster_upstream_rq_timeout", labelMetricName),
-			// 不要 Envoy 自己的：管理面、取配置的连接、网络策略用的出口
-			keepMatching("ingress/cilium-gateway-.*", "envoy_cluster_name"),
+			// 只要 Gateway 的后端，写法见 normalizeIngress。不要 Envoy 自己的：管理面、取配置的连接、网络策略用的出口
+			keepMatching("[^/]+/cilium-gateway-.*", "envoy_cluster_name"),
 		},
 	}
 }
