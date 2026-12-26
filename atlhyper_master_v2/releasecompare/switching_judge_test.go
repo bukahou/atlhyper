@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/serviceresolve"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -165,6 +166,17 @@ func TestSwapped_RemembersBeforeNextRelease(t *testing.T) {
 	r.check = model.ReleaseCheck{RolledOutAt: "2026-03-02T09:42:00Z"}
 	if got := r.swapped(snap); !got.doneAt.Equal(at.Add(2 * time.Minute)) {
 		t.Errorf("上一次看到的时刻：%+v", got)
+	}
+}
+
+// 后一版只在换版时变差过、之后好着：和前一版不一样了，前一版的变差不再挂着
+func TestSuperseded_ByVerdict(t *testing.T) {
+	for status, want := range map[string]bool{model.ReleaseVerdictWorse: true, model.ReleaseVerdictNormal: true, model.ReleaseVerdictBlip: true, model.ReleaseVerdictBetter: true,
+		model.ReleaseVerdictAlready: false, model.ReleaseVerdictFewSamples: false} {
+		next := &followedRelease{check: model.ReleaseCheck{Judged: true, Services: []model.CheckedService{{Namespace: "shop", Name: "web", Compare: &model.ReleaseCompare{Verdict: &model.ReleaseVerdict{Status: status}}}}}}
+		if got := (&followedRelease{next: next}).superseded(serviceresolve.TracedIdentity{Namespace: "shop", Name: "web"}); got != want {
+			t.Errorf("后一版 %s：%v", status, got)
+		}
 	}
 }
 
