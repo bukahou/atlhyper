@@ -8,7 +8,7 @@ import (
 
 // LatestFindings 见 database.AIReportRepository
 func (r *aiReportRepo) LatestFindings(ctx context.Context, clusterID string) (map[string]*database.AIReport, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT r.id, r.incident_id, r.root_cause_analysis, r.findings FROM ai_reports r
+	rows, err := r.db.QueryContext(ctx, `SELECT r.id, r.incident_id, COALESCE(r.root_cause_analysis, ''), r.findings FROM ai_reports r
 		JOIN (SELECT MAX(id) AS id FROM ai_reports WHERE cluster_id = ? AND role = 'analysis' AND incident_id != '' GROUP BY incident_id) latest ON latest.id = r.id`, clusterID)
 	if err != nil {
 		return nil, err
