@@ -527,6 +527,43 @@ The chart cannot see what is inside your own Secret, so Pods keep the old values
 kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
 ```
 
+#### When something is wrong
+
+Look at the Pods first, then at the log of the one that is not well:
+
+```bash
+kubectl -n atlhyper get pods -o wide
+kubectl -n atlhyper describe pod <pod>                           # why it does not start
+kubectl -n atlhyper logs atlhyper-station-0 -c station           # reading Kubernetes, reporting to the Master
+kubectl -n atlhyper logs atlhyper-station-0 -c collector         # receiving and storing telemetry
+kubectl -n atlhyper logs atlhyper-station-0 -c clickhouse
+kubectl -n atlhyper logs <agent-pod> -c collector                # node metrics
+kubectl -n atlhyper logs deployment/atlhyper-controller
+```
+
+| What you see | Where to look |
+|--------------|---------------|
+| The whole cluster is shown as offline | The Station. The web UI calls it Agent. Its containers start one after the other: with the status `Init:1/3` it waits for ClickHouse, with `Init:2/3` for the Collector. As long as ClickHouse cannot start, for example because its volume is full, the whole cluster stays offline, not just its telemetry. For a full volume see "A larger volume" under [Upgrade](#upgrade) |
+| Traces, logs or metrics of an application are missing | The address the application sends to, then the log of `collector` in the Station |
+| The metrics of one node are missing | The Agent on that node. `Pending` with "didn't have free ports" in `describe`: another Pod uses one of its ports (19100, 19133, 19888) on that node. Restarting again and again: its log |
+| The SLO page is empty | Ingress metrics are off by default and are available only for the Cilium Gateway API: `station.collector.scrape.ciliumEnvoy` |
+
+**The node of the Station has failed.** The Station has a volume that only one node can use at a time. When its node loses power or the network, Kubernetes cannot know whether the Station still runs there, so it does not start it anywhere else. Until the node is back or you step in, the cluster is shown as offline and no telemetry is received.
+
+```bash
+kubectl -n atlhyper get pod atlhyper-station-0 -o wide    # NODE is where it runs; after some minutes it stays in Terminating
+kubectl get nodes                                         # that node is NotReady
+```
+
+If the node comes back, the Station continues by itself. If not, first make sure that the machine is switched off: a ClickHouse still running there could damage the data. Then tell Kubernetes that the node is out of service. It removes the Pods of that node, releases their volumes, and the Station starts on another node:
+
+```bash
+kubectl taint nodes <node> node.kubernetes.io/out-of-service=nodeshutdown:NoExecute
+kubectl taint nodes <node> node.kubernetes.io/out-of-service-                          # later, when the node is repaired
+```
+
+This needs storage that other nodes can reach. A volume on the disk of the failed node stays there: repair the node, or delete the volume claim `atlhyper-station-data` and run the upgrade command again to start with an empty one.
+
 #### Uninstall
 
 ```bash

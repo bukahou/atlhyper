@@ -527,6 +527,43 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
 kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
 ```
 
+#### うまく動かないとき
+
+まず Pod を見て、次に正常でない Pod のログを見ます。
+
+```bash
+kubectl -n atlhyper get pods -o wide
+kubectl -n atlhyper describe pod <pod>                           # 起動しない理由
+kubectl -n atlhyper logs atlhyper-station-0 -c station           # Kubernetes の読み取り、Master への報告
+kubectl -n atlhyper logs atlhyper-station-0 -c collector         # テレメトリーの受信と保存
+kubectl -n atlhyper logs atlhyper-station-0 -c clickhouse
+kubectl -n atlhyper logs <agent-pod> -c collector                # ノードのメトリクス
+kubectl -n atlhyper logs deployment/atlhyper-controller
+```
+
+| 見えること | 確認するところ |
+|------------|----------------|
+| クラスター全体がオフラインと表示される | Station。Web UI では Agent と呼んでいます。コンテナは 1 つずつ順に起動します。状態が `Init:1/3` なら ClickHouse を、`Init:2/3` なら Collector を待っています。ボリュームがいっぱいになったなどで ClickHouse が起動できない間は、テレメトリーだけでなくクラスター全体がオフラインのままです。いっぱいになったときは[アップグレード](#アップグレード)の「ボリュームを大きくする」を見てください |
+| あるアプリケーションのトレース・ログ・メトリクスがない | アプリケーションが送っている先のアドレス、次に Station の `collector` のログ |
+| あるノードのメトリクスがない | そのノードの Agent。`Pending` で、`describe` に「didn't have free ports」とある場合は、そのノードの別の Pod が同じポート（19100、19133、19888）を使っています。再起動を繰り返す場合はログを見ます |
+| SLO のページが空 | 入口メトリクスはデフォルトで無効で、対応しているのは Cilium の Gateway API だけです：`station.collector.scrape.ciliumEnvoy` |
+
+**Station のノードが故障したとき。** Station には、同時に 1 つのノードでしか使えないボリュームがあります。ノードの電源やネットワークが切れると、Kubernetes には Station がまだそこで動いているかどうかが分からないため、別の場所では起動しません。ノードが戻るか、人が対処するまで、クラスターはオフラインと表示され、テレメトリーも受け取れません。
+
+```bash
+kubectl -n atlhyper get pod atlhyper-station-0 -o wide    # NODE が動いている場所。数分後からは Terminating のまま
+kubectl get nodes                                         # そのノードは NotReady
+```
+
+ノードが戻れば、Station はそのまま続けて動きます。戻らない場合は、まずそのマシンの電源が本当に切れていることを確かめてください。ClickHouse がまだ動いていると、データが壊れるおそれがあります。そのうえで、ノードが使えないことを Kubernetes に伝えます。Kubernetes はそのノードの Pod を取り除いてボリュームを解放し、Station は別のノードで起動します。
+
+```bash
+kubectl taint nodes <node> node.kubernetes.io/out-of-service=nodeshutdown:NoExecute
+kubectl taint nodes <node> node.kubernetes.io/out-of-service-                          # あとで、ノードが直ったら
+```
+
+これには、ほかのノードからも届くストレージが必要です。ボリュームが故障したノード自身のディスクにある場合は移せません。ノードを直すか、ボリューム要求（PVC）`atlhyper-station-data` を削除してアップグレードのコマンドをもう一度実行し、空から始めてください。
+
 #### アンインストール
 
 ```bash

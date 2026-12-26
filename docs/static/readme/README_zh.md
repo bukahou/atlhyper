@@ -526,6 +526,43 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
 kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
 ```
 
+#### 出了问题看哪里
+
+先看 Pod，再看不正常的那一个的日志：
+
+```bash
+kubectl -n atlhyper get pods -o wide
+kubectl -n atlhyper describe pod <pod>                           # 为什么起不来
+kubectl -n atlhyper logs atlhyper-station-0 -c station           # 读 Kubernetes、向主控上报
+kubectl -n atlhyper logs atlhyper-station-0 -c collector         # 接收与写入遥测数据
+kubectl -n atlhyper logs atlhyper-station-0 -c clickhouse
+kubectl -n atlhyper logs <agent-pod> -c collector                # 节点指标
+kubectl -n atlhyper logs deployment/atlhyper-controller
+```
+
+| 看到的 | 去哪里看 |
+|--------|----------|
+| 整个集群显示离线 | 看 Station，网页上把它叫 Agent。它的几个容器是一个接一个起的：状态是 `Init:1/3` 时在等 ClickHouse，`Init:2/3` 时在等 Collector。只要 ClickHouse 起不来（比如卷满了），整个集群就一直离线，不只是没有遥测数据。卷满了见[升级](#升级)里的「加大存储卷」 |
+| 某个应用没有链路、日志或指标 | 先看应用发到哪个地址，再看 Station 里 `collector` 的日志 |
+| 某台节点没有指标 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19100、19133、19888）。反复重启：看它的日志 |
+| SLO 页是空的 | 入口指标默认不收，而且只支持 Cilium 的 Gateway API：`station.collector.scrape.ciliumEnvoy` |
+
+**Station 所在的节点坏了。** Station 带着一个同一时间只能给一台节点用的卷。节点断电或断网时，Kubernetes 不知道 Station 是不是还在那边跑，所以不会在别处再起一个。在节点恢复或有人处理之前，这个集群显示离线，也收不到遥测数据。
+
+```bash
+kubectl -n atlhyper get pod atlhyper-station-0 -o wide    # NODE 是它所在的节点；过几分钟后一直停在 Terminating
+kubectl get nodes                                         # 那台节点是 NotReady
+```
+
+节点恢复了，Station 自己会接着跑。恢复不了时，先确认那台机器真的关机了：ClickHouse 要是还在那边跑，可能弄坏数据。然后告诉 Kubernetes 这台节点停用了，它会清掉那台节点上的 Pod、放开它们的卷，Station 就在别的节点上起来：
+
+```bash
+kubectl taint nodes <node> node.kubernetes.io/out-of-service=nodeshutdown:NoExecute
+kubectl taint nodes <node> node.kubernetes.io/out-of-service-                          # 以后节点修好了再执行
+```
+
+前提是别的节点也够得着这个存储。卷在坏掉的节点自己的磁盘上时搬不走：把节点修好，或者删掉 `atlhyper-station-data` 这个存储卷申请（PVC），再执行一次升级的命令，从空的开始。
+
 #### 卸载
 
 ```bash

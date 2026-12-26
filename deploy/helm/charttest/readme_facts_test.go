@@ -200,3 +200,16 @@ func TestREADME_AgentPortsAndBuffer(t *testing.T) {
 		}
 	}
 }
+
+// Station 起到哪一步看 Pod 的状态 Init:<第几个>/<共几个>（从 0 数）：README 写的就是现在的次序与个数
+func TestREADME_StationStartupStatus(t *testing.T) {
+	starting := stationOf(t, mustRender(t, render{cluster: newFakeCluster(t)})).Spec.Template.Spec.InitContainers
+	for i, c := range starting {
+		want := fmt.Sprintf("`Init:%d/%d`", i, len(starting))
+		for _, path := range readmes {
+			if said := strings.Contains(installSection(t, path), want); said != isSidecar(c) {
+				t.Errorf("%s 写了等 %s 时的状态 %s = %v", path, c.Name, want, said)
+			}
+		}
+	}
+}
