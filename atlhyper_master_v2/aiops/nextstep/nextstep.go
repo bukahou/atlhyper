@@ -75,7 +75,7 @@ func recoveryRule(inc *aiops.Incident) string {
 		return fmt.Sprintf("条件的数回到线内并保持 %s（盯「探测连续失败」的条件要 %s里每一次都打得开）。", span(line), span(probe))
 	}
 	below, hold := statemachine.ClearedRule(inc.State)
-	return fmt.Sprintf("风险分（0–100）降到 %d 以下并保持 %s。服务的错误率与耗时按最近 %s合计，真正好了之后，坏的那一段要移出这段时间分数才会降，所以「恢复」会比实际好了晚。",
+	return fmt.Sprintf("风险分（0–100）降到 %d 以下并保持 %s。服务的错误率、耗时、请求量按每一分钟的数看，从真的好了的那一刻起满这么久。请求很少的服务与旧版 Agent 按最近 %s合计看：坏的那一段要移出这段时间分数才会降，「恢复」会比实际好了晚。",
 		int(math.Round(below*100)), span(hold), span(apm.SnapshotWindow))
 }
 
