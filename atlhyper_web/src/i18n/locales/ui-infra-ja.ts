@@ -48,6 +48,7 @@ export const infraJa: typeof infraZh = {
     roles: { "control-plane": "コントロールプレーン", worker: "ワーカー" },
     status: { memory_tight: "メモリ逼迫", disk: "ディスク", ok: "正常", unknown: "測定値なし" },
     empty: "ノードのメトリクスはまだありません。",
+    emptyUnheard: "ノードのメトリクスはまだありません。各ノードに Agent は入っているので、Station に届いていない可能性が高いです。いずれかの Agent の collector のログを確認してください。",
     noReading: "—",
   },
   nic: {

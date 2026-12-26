@@ -98,6 +98,9 @@ func TestInfraSummary_NoNodeReadings(t *testing.T) {
 	if got.TotalNodes == nil || *got.TotalNodes != 2 || got.OnlineNodes == nil || *got.OnlineNodes != 1 || got.Capacity.CPUCores != 4 {
 		t.Errorf("有几台、几台在线按 K8s：%+v %+v", got.NodeUsage, got.Capacity)
 	}
+	if snap.OTel.NodeMetricsOverdue = true; got.NodeMetricsOverdue || !infraSummary(snap).NodeMetricsOverdue {
+		t.Error("各台节点上装了 Agent、一次都没送到：要带给页面")
+	}
 	snap.Nodes = nil
 	if got = infraSummary(snap); got.TotalNodes != nil || got.OnlineNodes != nil {
 		t.Errorf("不知道有几台：%+v", got.NodeUsage)

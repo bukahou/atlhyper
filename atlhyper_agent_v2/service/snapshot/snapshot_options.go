@@ -3,6 +3,8 @@
 package snapshot
 
 import (
+	"time"
+
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/service"
 	"AtlHyper/model_v3/cluster"
@@ -59,6 +61,11 @@ func WithVolumesNow(repo repository.VolumeNowRepository) SnapshotOption {
 // WithPacketDrops 每轮带上各节点的网络层丢了多少包、为什么（只给事件与调查作证据）
 func WithPacketDrops(repo repository.PacketDropRepository) SnapshotOption {
 	return func(s *snapshotService) { s.packetDrops = repo }
+}
+
+// WithNodeAgents 各台节点上装了往这里送节点指标的 Agent，从 since 起等它们；零值 = 没有装
+func WithNodeAgents(since time.Time) SnapshotOption {
+	return func(s *snapshotService) { s.nodeAgentsSince = since }
 }
 
 // WithTelemetryIntake 每轮带上采集器收与写的情况（页面上说有没有丢过数据）

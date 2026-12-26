@@ -83,5 +83,5 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/service/query/services.go":              357,
 	"atlhyper_master_v2/service/query/sloview/domains.go":       336,
 	"model_v3/apm/semconv.go":                                   304,
-	"model_v3/cluster/snapshot.go":                              328,
+	"model_v3/cluster/snapshot.go":                              331,
 }

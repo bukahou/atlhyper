@@ -30,7 +30,7 @@ func infraSummary(snap *cluster.ClusterSnapshot) *model.InfraSummary {
 	if usage == nil {
 		return nil
 	}
-	out := &model.InfraSummary{NodeUsage: *usage, Namespaces: []model.NamespaceUsage{}}
+	out := &model.InfraSummary{NodeUsage: *usage, Namespaces: []model.NamespaceUsage{}, NodeMetricsOverdue: snap.OTel != nil && snap.OTel.NodeMetricsOverdue}
 
 	var capCPU, allocCPU, allocMem int64
 	addTo := func(total *int64, parse func(string) (int64, bool), quantity string) {

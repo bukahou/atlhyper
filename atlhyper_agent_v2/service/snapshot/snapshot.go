@@ -84,6 +84,7 @@ type snapshotService struct {
 	volumesNow      repository.VolumeNowRepository       // 可选：各 PVC 现在的用量（没配 ClickHouse 时为 nil）
 	packetDrops     repository.PacketDropRepository      // 可选：各节点的丢包（没配 ClickHouse 时为 nil）
 	intake          repository.TelemetryIntakeRepository // 可选：采集器收与写的情况（没配 ClickHouse 时为 nil）
+	nodeAgentsSince time.Time                            // 从什么时候起等各台节点上的 Agent；没有装时为零值
 	// serviceWorkloads 可选：记下的链路服务名 → Deployment（没配 ClickHouse 时为 nil）
 	serviceWorkloads *serviceWorkloadMemory
 

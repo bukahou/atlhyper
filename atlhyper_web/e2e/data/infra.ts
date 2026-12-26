@@ -93,7 +93,7 @@ export const infraData = {
   },
   "GET /api/v2/observe/metrics/summary": {
     message: "ok",
-    data: { totalNodes: 3, onlineNodes: 3, avgCpuPct: 34.9, avgMemPct: 64.4, maxCpuPct: 48.9, maxMemPct: 87.4, maxCpuTemp: 58, diskPct: 54.3, capacity: { cpuCores: 24, memoryBytes: 96 * GIB, diskBytes: 1380 * GIB }, requested: { cpuPct: 41.2, memoryPct: 58.7 }, pods: { running: 41, total: 42, finished: 1, notRunning: 1, capacity: 330, perNodeMax: 110 }, namespaces: [{ name: "shop", pods: 18, cpuPct: 21.4, memoryPct: 30.2 }, { name: "data", pods: 4, cpuPct: 9.1, memoryPct: 22.8 }, { name: "kube-system", pods: 12, cpuPct: 3.2, memoryPct: 6.4 }] },
+    data: { nodeMetricsOverdue: false, totalNodes: 3, onlineNodes: 3, avgCpuPct: 34.9, avgMemPct: 64.4, maxCpuPct: 48.9, maxMemPct: 87.4, maxCpuTemp: 58, diskPct: 54.3, capacity: { cpuCores: 24, memoryBytes: 96 * GIB, diskBytes: 1380 * GIB }, requested: { cpuPct: 41.2, memoryPct: 58.7 }, pods: { running: 41, total: 42, finished: 1, notRunning: 1, capacity: 330, perNodeMax: 110 }, namespaces: [{ name: "shop", pods: 18, cpuPct: 21.4, memoryPct: 30.2 }, { name: "data", pods: 4, cpuPct: 9.1, memoryPct: 22.8 }, { name: "kube-system", pods: 12, cpuPct: 3.2, memoryPct: 6.4 }] },
   },
   "GET /api/v2/observe/platform": {
     message: "ok",

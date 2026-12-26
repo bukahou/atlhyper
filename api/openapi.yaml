@@ -14411,7 +14411,11 @@ components:
       - requested
       - pods
       - namespaces
+      - nodeMetricsOverdue
       properties:
+        nodeMetricsOverdue:
+          description: 各台节点上装了 Agent、该送到了，却一台节点的读数都没有：多半是它们连不到 Station。没有装、旧版 Station 为 false
+          type: boolean
         totalNodes:
           description: 有几台节点；不知道时为 null（与 0 台分开）
           type: integer
@@ -24888,6 +24892,7 @@ components:
       - infra.hardware_more
       - infra.nodes_no_reading
       - infra.no_readings
+      - infra.agents_unheard
       - node.memory_tight
       - node.pressure_from
       - node.disk

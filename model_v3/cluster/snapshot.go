@@ -143,6 +143,9 @@ type OTelSnapshot struct {
 	// PacketDrops 各节点的网络层最近丢了多少包、为什么（只作证据，不进检测）；nil = 还没查到过，或旧版 Agent
 	PacketDrops *metrics.PacketDrops `json:"packetDrops,omitempty"`
 
+	// NodeMetricsOverdue 各台节点上装了 Agent、该送到了，却一台节点的读数都没有：多半是它们连不到 Station
+	NodeMetricsOverdue bool `json:"nodeMetricsOverdue,omitempty"`
+
 	// Intake 采集器自己报的：最近一天有没有收不下、写不进库的（只给人看，不进检测）；nil = 还没查到过、采集器没有抓自己，或旧版 Station
 	Intake *TelemetryIntake `json:"intake,omitempty"`
 

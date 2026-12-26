@@ -13,6 +13,8 @@ type InfraSummary struct {
 	Requested  InfraRequested   `json:"requested"`
 	Pods       InfraPods        `json:"pods"`
 	Namespaces []NamespaceUsage `json:"namespaces"` // 按 CPU、内存占比中较大的一个从高到低
+	// NodeMetricsOverdue 各台节点上装了 Agent、该送到了，却一台节点的读数都没有：多半是它们连不到 Station。没有装、旧版 Station 为 false
+	NodeMetricsOverdue bool `json:"nodeMetricsOverdue"`
 }
 
 // NodeUsage 有几台节点、平均与最高用到多少。没有读数的那几项为 null，⛔ 不给 0：没有数与真的是 0 要分得开

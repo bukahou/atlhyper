@@ -41,6 +41,7 @@ export const insightJa: typeof insightZh = {
     "infra.hardware_more": "ほかに {count} 台のノードでハードウェアに注意が必要です。",
     "infra.nodes_no_reading": "{count} 台のノードで測定値がありません。",
     "infra.no_readings": "ノードの測定値がないため、CPU、メモリ、ディスクの使用量は今わかりません。",
+    "infra.agents_unheard": "ノードの測定値がないため、CPU、メモリ、ディスクの使用量は今わかりません。各ノードに Agent は入っているので、Station に届いていない可能性が高いです。",
     "node.memory_tight": "メモリ使用率が {pct}% に達しています。",
     "node.pressure_from": "負荷の原因は {pod} です。",
     "node.disk": "メインディスクの使用率が {pct}% に達しています。",

@@ -179,3 +179,13 @@ func TestAgent_MemoryFollowsLimit(t *testing.T) {
 		}
 	}
 }
+
+// 各台节点上装没装送节点指标来的 Agent，安装包告诉 Station：一直没收到时它才说得出是送不到，而不是没有装
+func TestAgent_StationKnowsWhetherToExpectIt(t *testing.T) {
+	for name, want := range map[string]bool{"full": true, "exposed": true, "no-node-exporter": false, "lean": false} {
+		env := containerEnv(t, mustRender(t, variants(t)[name]), "station", "station")
+		if got := env["AGENT_NODE_AGENTS_INSTALLED"] == "true"; got != want {
+			t.Errorf("%s：告诉 Station 装了 = %v，要 %v", name, got, want)
+		}
+	}
+}

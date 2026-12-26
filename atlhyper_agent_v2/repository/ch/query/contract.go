@@ -95,17 +95,19 @@ func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, obj
 	}
 }
 
-// ContractObjects 自检时拿来对照的 K8s 对象
+// ContractObjects 自检时拿来对照的：K8s 对象，与装了什么
 type ContractObjects struct {
 	Nodes   repository.NodeRepository
 	Pods    repository.PodRepository
 	Volumes repository.PersistentVolumeRepository
+	// NodeAgentsSince 从什么时候起等各台节点上的 Agent 送节点指标来；没有装 Agent 时为零值
+	NodeAgentsSince time.Time
 }
 
 // verifyContracts 全部自检各做一次
 func verifyContracts(ctx context.Context, client sdk.ClickHouseClient, objects ContractObjects) {
 	VerifyEnumContracts(ctx, client)
-	VerifyMetricsCollected(ctx, client)
+	VerifyMetricsCollected(ctx, client, NodeMetricsDue(objects.NodeAgentsSince, time.Now()))
 	VerifyKubeletStatsCollected(ctx, client, objects)
 	VerifyNodeHostIDs(ctx, client, objects.Nodes)
 	VerifyOptionalSignals(ctx, client)

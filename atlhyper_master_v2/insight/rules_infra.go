@@ -61,6 +61,11 @@ func infraInsight(in infraInput) *model.Insight {
 	platformPhrase, platformTone := platformAttention(in.platform)
 	attention := append(platformPhrase, hardwarePhrases(in.health)...)
 
+	noReadings := CodeInfraNoReadings
+	if in.summary.NodeMetricsOverdue {
+		noReadings = CodeInfraAgentsUnheard
+	}
+
 	switch {
 	case usage.OnlineNodes != nil && *usage.OnlineNodes < total:
 		out.Tone = model.ToneCrit
@@ -73,7 +78,7 @@ func infraInsight(in infraInput) *model.Insight {
 		out.Headline = model.NewPhrase(CodeInfraDisk, map[string]any{"total": total, "node": tight.NodeName})
 	case !usage.HasReadings(): // 用到多少不知道：⛔ 不拿 0 判成够用
 		out.Tone = model.ToneUnknown
-		out.Headline = model.NewPhrase(CodeInfraNoReadings, nil)
+		out.Headline = model.NewPhrase(noReadings, nil)
 	case len(attention) > 0:
 		out.Headline = model.NewPhrase(CodeInfraAttention, map[string]any{"total": total})
 	default:
@@ -96,8 +101,8 @@ func infraInsight(in infraInput) *model.Insight {
 	case tight != nil:
 	case usage.HasReadings():
 		out.Detail = append(out.Detail, model.NewPhrase(CodeInfraUsage, map[string]any{"cpuPct": round1(*usage.AvgCPUPct), "memoryPct": round1(*usage.AvgMemPct)}))
-	case out.Headline.Code != CodeInfraNoReadings:
-		out.Detail = append(out.Detail, model.NewPhrase(CodeInfraNoReadings, nil))
+	case out.Headline.Code != noReadings:
+		out.Detail = append(out.Detail, model.NewPhrase(noReadings, nil))
 	}
 	switch {
 	case platformTone == model.ToneCrit:

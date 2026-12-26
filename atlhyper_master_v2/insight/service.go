@@ -18,7 +18,7 @@ type InfraSource interface {
 
 // Sources 各 scope 的数据来源；为 nil 的 scope 不登记
 type Sources struct {
-	Infra    InfraSource
+	Infra InfraSource
 	// Platform 基础设施页结论里「集群底层」的来源；nil 时不说
 	Platform PlatformSource
 	Resource ResourceSource
@@ -43,7 +43,9 @@ type Service struct {
 func NewInsightService(src Sources) *Service {
 	s := &Service{rules: map[string]rule{}}
 	if src.Infra != nil {
-		s.rules[ScopeInfra] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildInfra(ctx, src.Infra, src.Platform, req) }
+		s.rules[ScopeInfra] = func(ctx context.Context, req Request) (*model.Insight, error) {
+			return buildInfra(ctx, src.Infra, src.Platform, req)
+		}
 		s.rules[ScopeNode] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildNode(ctx, src.Infra, req) }
 	}
 	if src.SLO != nil {
