@@ -44,7 +44,9 @@ func OutcomesOf(it model.ChangeItem, now time.Time) []model.ReleaseOutcome {
 	out := make([]model.ReleaseOutcome, 0, len(c.Services))
 	for _, s := range c.Services {
 		o := model.ReleaseOutcome{Namespace: s.Namespace, Name: s.Name, Environment: s.Environment, At: it.At}
-		o.State, o.Worse = stateOf(c, s)
+		if o.State, o.Worse = stateOf(c, s); o.State == model.ReleaseBlip {
+			o.Switching = s.Compare.Switching
+		}
 		switch o.State {
 		case model.ReleaseWatching:
 			o.Minutes = minutes(now)
@@ -74,6 +76,8 @@ func stateOf(c *model.ReleaseCheck, s model.CheckedService) (string, []model.Rel
 			return model.ReleaseAlreadyRecovered, worseMetrics(s.Compare)
 		}
 		return model.ReleaseAlreadyWorse, worseMetrics(s.Compare)
+	case model.ReleaseVerdictBlip:
+		return model.ReleaseBlip, worseMetrics(s.Compare)
 	case model.ReleaseVerdictNormal:
 		if !c.Final {
 			return model.ReleaseFineSoFar, none
@@ -85,14 +89,16 @@ func stateOf(c *model.ReleaseCheck, s model.CheckedService) (string, []model.Rel
 			return model.ReleaseWatching, none
 		case s.Compare.After != nil && s.Compare.After.Requests == 0:
 			return model.ReleaseNoRequests, none
+		case s.Compare.Settled != nil:
+			return model.ReleaseFewAfterSwitch, none
 		}
 		return model.ReleaseFewSamples, none
 	}
 	return model.ReleaseNoBaseline, none
 }
 
-// worseMetrics 要写数的几项（变差的，或发布前就在变差的），错误在前。变慢按 P99 判，写 P95 从多少到多少（P95 没涨、发布前就慢着的写 P99）；
-// 发布前没有几个请求时没有「从多少」，写 P99 与平时最多多少
+// worseMetrics 要写数的几项（变差的，或发布前就在变差的，或只在换版时变差过的），错误在前。变慢按 P99 判，写 P95 从多少到多少（P95 没涨、
+// 发布前就慢着的、换版时慢了一下的写 P99）；发布前没有几个请求时没有「从多少」，写 P99 与平时最多多少。只在换版时变差过的另写换完之后是多少
 func worseMetrics(c *model.ReleaseCompare) []model.ReleaseWorseMetric {
 	out := []model.ReleaseWorseMetric{}
 	after := c.After
@@ -110,6 +116,13 @@ func worseMetrics(c *model.ReleaseCompare) []model.ReleaseWorseMetric {
 		}
 		usual := m.High
 		one := model.ReleaseWorseMetric{Kind: model.ReleaseWorseSlower, Metric: m.Metric, After: m.After, Usual: &usual, Minutes: minutes}
+		if m.Blip && c.Verdict.Status == model.ReleaseVerdictBlip {
+			settled := c.Settled.P99Ms
+			if m.Metric == "errorPct" {
+				settled = c.Settled.ErrorPct
+			}
+			one.Settled = &settled
+		}
 		switch {
 		case m.Metric == "errorPct":
 			one.Kind = model.ReleaseWorseErrors
@@ -152,16 +165,19 @@ func recordedServices(detail json.RawMessage) map[string]json.RawMessage {
 
 // saidFirst 几种情形一起有时谁先说
 var saidFirst = []string{model.ReleaseStillWorse, model.ReleaseUnclear, model.ReleaseReplacedWorse, model.ReleaseRecovered, model.ReleaseUnread,
-	model.ReleaseWatching, model.ReleaseFineSoFar, model.ReleaseFine, model.ReleaseAlreadyWorse, model.ReleaseAlreadyRecovered, model.ReleaseReplaced, model.ReleaseNoRequests, model.ReleaseFewSamples, model.ReleaseNoBaseline}
+	model.ReleaseWatching, model.ReleaseBlip, model.ReleaseFineSoFar, model.ReleaseFine, model.ReleaseAlreadyWorse, model.ReleaseAlreadyRecovered,
+	model.ReleaseReplaced, model.ReleaseNoRequests, model.ReleaseFewAfterSwitch, model.ReleaseFewSamples, model.ReleaseNoBaseline}
 
 // worseBefore 变差过的几种
 func worseBefore(state string) bool {
 	return slices.Index(saidFirst, state) < slices.Index(saidFirst, model.ReleaseUnread)
 }
 
-// AfterOf 一条或同一次发布的几条合起来，写成几句：变差过的点名（错误在前），有变差过的就不说其余的没有变差；没有可说的为 nil
+// AfterOf 一条或同一次发布的几条合起来，写成几句：变差过的点名（错误在前），有变差过的就不说其余的没有变差；没有可说的为 nil。
+// 换版时出过错的点名、写失败了几个，别的变差了也照写（多半是旧的停下来时没收拾好，每次发布都会来一遍）；换版时慢了一下的只写几个
 func AfterOf(items []model.ChangeItem, now time.Time) *model.ReleaseAfter {
 	type key struct{ state, kind string }
+	swapErrors, swapSlower := key{model.ReleaseBlip, model.ReleaseWorseErrors}, key{model.ReleaseBlip, model.ReleaseWorseSlower}
 	at := map[key]*model.ReleaseAfterPart{}
 	out := &model.ReleaseAfter{Tone: model.ToneUnknown}
 	worse := false
@@ -176,6 +192,9 @@ func AfterOf(items []model.ChangeItem, now time.Time) *model.ReleaseAfter {
 					kinds = append(kinds, m.Kind)
 				}
 			}
+			if o.State == model.ReleaseBlip { // 又错又慢的只说出过错
+				kinds = kinds[:1]
+			}
 			if o.State == model.ReleaseStillWorse && recent(o, now) {
 				out.Tone = model.ToneWarn
 			}
@@ -187,7 +206,10 @@ func AfterOf(items []model.ChangeItem, now time.Time) *model.ReleaseAfter {
 				p := at[k]
 				p.Count++
 				p.Minutes = max(p.Minutes, o.Minutes)
-				if kind != "" {
+				if k == swapErrors && o.Switching != nil {
+					p.Failed += o.Switching.Failed
+				}
+				if kind != "" && k != swapSlower {
 					p.Names = append(p.Names, o.Name)
 				}
 			}
@@ -197,11 +219,12 @@ func AfterOf(items []model.ChangeItem, now time.Time) *model.ReleaseAfter {
 		return nil
 	}
 	for _, state := range saidFirst {
-		if worse && !worseBefore(state) {
-			break
-		}
 		for _, kind := range []string{"", model.ReleaseWorseErrors, model.ReleaseWorseSlower} {
-			if p := at[key{state, kind}]; p != nil {
+			k := key{state, kind}
+			if worse && !worseBefore(state) && k != swapErrors {
+				continue
+			}
+			if p := at[k]; p != nil {
 				slices.Sort(p.Names)
 				p.More = max(0, len(p.Names)-maxNamed)
 				p.Names = p.Names[:min(maxNamed, len(p.Names))]
@@ -209,7 +232,7 @@ func AfterOf(items []model.ChangeItem, now time.Time) *model.ReleaseAfter {
 			}
 		}
 	}
-	if out.Tone != model.ToneWarn && at[key{model.ReleaseFine, ""}] != nil && !worse {
+	if !worse && (at[key{model.ReleaseFine, ""}] != nil || at[swapErrors] != nil || at[swapSlower] != nil) {
 		out.Tone = model.ToneOK
 	}
 	return out

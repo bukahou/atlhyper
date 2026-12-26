@@ -86,7 +86,7 @@ func TestServiceInsight_ReleaseBesideStatus(t *testing.T) {
 	if c := codesOf(serviceInsight(detail(stOK, "", outcome(model.ReleaseAlreadyRecovered, slowerP95)))); !has(c, CodeServiceReleaseFixed) {
 		t.Errorf("之后好了：%v", c)
 	}
-	for _, state := range []string{model.ReleaseFine, model.ReleaseFineSoFar, model.ReleaseFewSamples, model.ReleaseNoBaseline, model.ReleaseReplaced} {
+	for _, state := range []string{model.ReleaseFine, model.ReleaseFineSoFar, model.ReleaseBlip, model.ReleaseFewAfterSwitch, model.ReleaseFewSamples, model.ReleaseNoBaseline, model.ReleaseReplaced} {
 		if c := codesOf(serviceInsight(detail(stOK, "", outcome(state)))); len(c) != 1 {
 			t.Errorf("%s：不多说：%v", state, c)
 		}

@@ -144,8 +144,18 @@ func (c *Comparer) judge(ctx context.Context, snap *cluster.ClusterSnapshot, clu
 		return cmp
 	}
 	usual, recorded := usualAtRelease(it.Detail, name, traced)
-	err := judgeCompare(cmp, usual, recorded, func() (*model.ReleaseWindow, error) {
-		return c.window(ctx, clusterID, namespace, name, later(at.Add(-Lately), side.from), at, now)
+	swapped := swap{} // 后面又发了一版的，快照里说的是那一版
+	if i == 0 {
+		swapped = swapOf(snap, it.Entity.Key, at)
+	}
+	read := func(s span) func() (*model.ReleaseWindow, error) {
+		return func() (*model.ReleaseWindow, error) {
+			return c.window(ctx, clusterID, namespace, name, s.from, s.to, now)
+		}
+	}
+	err := judgeCompare(cmp, usual, recorded, extraReads{
+		lately:  read(span{later(at.Add(-Lately), side.from), at}),
+		settled: read(swapped.span(at, earlier(side.to, now))),
 	})
 	if err != nil {
 		return &model.ReleaseCompare{Status: model.ReleaseCompareFailed}
@@ -209,7 +219,8 @@ func fillWindow(w *model.ReleaseWindow, services []apm.APMService, id serviceres
 	for _, s := range services {
 		if s.Name == id.Name && s.Namespace == id.Namespace && (id.Env == "" || s.Environment == id.Env) && s.SpanCount > w.Requests {
 			w.Requests = s.SpanCount
-			w.ErrorPct = round2((1 - s.SuccessRate) * 100)
+			w.ErrorPct, w.Failed = round2((1-s.SuccessRate)*100), s.ErrorCount
+			w.P50Ms = round2(s.P50Ms)
 			w.P95Ms = round2(s.P95Ms)
 			w.P99Ms = round2(s.P99Ms)
 		}

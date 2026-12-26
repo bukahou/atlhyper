@@ -107,6 +107,10 @@ func (r *followedRelease) judgeDue(ctx context.Context, snap *cluster.ClusterSna
 func (r *followedRelease) judge(ctx context.Context, snap *cluster.ClusterSnapshot, stats *windowStats, end time.Time, final bool) (bool, error) {
 	ids := servicesBehind(snap, r.workload)
 	next := model.ReleaseCheck{Judged: true, Final: final, ReplacedAt: r.check.ReplacedAt}
+	swapped := r.swapped(snap)
+	if next.Swapping = swapped.swapping; !swapped.doneAt.IsZero() {
+		next.RolledOutAt = swapped.doneAt.Format(time.RFC3339)
+	}
 	if len(ids) > 0 {
 		before := span{r.at.Add(-Side), r.at}
 		if r.prev.After(before.from) { // 不越过前一版：再往前是另一版的数
@@ -116,7 +120,7 @@ func (r *followedRelease) judge(ctx context.Context, snap *cluster.ClusterSnapsh
 		for _, id := range ids {
 			cmp := &model.ReleaseCompare{Status: model.ReleaseCompareOK}
 			if had := r.service(id); had != nil && had.Compare != nil {
-				cmp.Before, cmp.Lately = had.Compare.Before, had.Compare.Lately // 先看的那一次查过的
+				cmp.Before, cmp.Lately, cmp.Verdict = had.Compare.Before, had.Compare.Lately, had.Compare.Verdict // 先看的那一次查过、判过的
 			}
 			if cmp.Before == nil {
 				w, err := stats.of(ctx, before, id)
@@ -132,8 +136,11 @@ func (r *followedRelease) judge(ctx context.Context, snap *cluster.ClusterSnapsh
 			cmp.After = w
 			cmp.After.Partial = end.Before(r.at.Add(Side))
 			usual, recorded := usualAtRelease(r.detail, id.Name)
-			if err := judgeCompare(cmp, usual, recorded, func() (*model.ReleaseWindow, error) {
-				return stats.of(ctx, span{later(r.at.Add(-Lately), before.from), r.at}, id)
+			if err := judgeCompare(cmp, usual, recorded, extraReads{
+				lately: func() (*model.ReleaseWindow, error) {
+					return stats.of(ctx, span{later(r.at.Add(-Lately), before.from), r.at}, id)
+				},
+				settled: func() (*model.ReleaseWindow, error) { return stats.of(ctx, swapped.span(r.at, end), id) },
 			}); err != nil {
 				return false, err
 			}
@@ -143,6 +150,17 @@ func (r *followedRelease) judge(ctx context.Context, snap *cluster.ClusterSnapsh
 	next.Services = withoutSilent(next.Services)
 	r.check = next
 	return true, nil
+}
+
+// swapped 这一版换到哪了：先看过换完时刻的用存着的；后面又发了一版的，快照里说的已经是那一版，用上一次看的
+func (r *followedRelease) swapped(snap *cluster.ClusterSnapshot) swap {
+	if at, err := time.Parse(time.RFC3339, r.check.RolledOutAt); err == nil {
+		return swap{doneAt: at}
+	}
+	if r.next != nil {
+		return swap{swapping: r.check.Swapping}
+	}
+	return swapOf(snap, r.workload, r.at)
 }
 
 // withoutSilent 同一个工作负载背后有几个服务名时，前后都没有请求的不算（多半是改名前的旧名字）
@@ -185,7 +203,7 @@ func (r *followedRelease) lateChance() (end time.Time, ok bool) {
 	return end, false
 }
 
-// superseded 后面有一版看过了、和这一版不一样了（变差、没有变差、好了）。还没看完的、没来得及看的、请求太少看不出的、
+// superseded 后面有一版看过了、和这一版不一样了（变差、没有变差、只在换版时变差过、好了）。还没看完的、没来得及看的、请求太少看不出的、
 // 「发布前就在变差、之后没有更差」的都不算：这一版的变差还在，不因为又发了一版就不提了
 func (r *followedRelease) superseded(id serviceresolve.TracedIdentity) bool {
 	for n := r.next; n != nil; n = n.next {
@@ -194,7 +212,7 @@ func (r *followedRelease) superseded(id serviceresolve.TracedIdentity) bool {
 			continue
 		}
 		switch s.Compare.Verdict.Status {
-		case model.ReleaseVerdictWorse, model.ReleaseVerdictNormal, model.ReleaseVerdictBetter:
+		case model.ReleaseVerdictWorse, model.ReleaseVerdictNormal, model.ReleaseVerdictBlip, model.ReleaseVerdictBetter:
 			return true
 		}
 	}
@@ -252,10 +270,13 @@ func nowVersus(v *model.ReleaseVerdict, snap *cluster.ClusterSnapshot, s model.C
 	return model.ReleaseRecovered
 }
 
-// counts 这一项要不要说：变差了的只说变差的那几项，没有变差的说发布前就在变差的
+// counts 这一项要不要说：变差了的只说变差的那几项，只在换版时变差过的说那几项，其余说发布前就在变差的
 func counts(v *model.ReleaseVerdict, m model.ReleaseVerdictMetric) bool {
-	if v.Status == model.ReleaseVerdictWorse {
+	switch v.Status {
+	case model.ReleaseVerdictWorse:
 		return m.Worse
+	case model.ReleaseVerdictBlip:
+		return m.Blip
 	}
 	return m.Already
 }

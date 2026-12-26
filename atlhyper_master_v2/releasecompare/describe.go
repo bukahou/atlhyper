@@ -11,14 +11,15 @@ import (
 
 // 各种情形写给模型的话；变差过的几种在 outcomeWorse
 var outcomeText = map[string]string{
-	model.ReleaseWatching:   "刚发布 %d 分钟，还没到看得出的时候",
-	model.ReleaseFineSoFar:  "头 %d 分钟没有变差，还没最后定",
-	model.ReleaseFine:       "之后没有变差",
-	model.ReleaseReplaced:   "%d 分钟后又发了一版，没来得及看出来",
-	model.ReleaseFewSamples: "之后的请求太少，看不出有没有变差",
-	model.ReleaseNoRequests: "之后一个请求也没有，看不出有没有变差",
-	model.ReleaseNoBaseline: "发布那时还不知道它平时的样子，判不了有没有变差",
-	model.ReleaseUnread:     "前后的数没查到，不知道有没有变差",
+	model.ReleaseWatching:       "刚发布 %d 分钟，还没到看得出的时候",
+	model.ReleaseFineSoFar:      "头 %d 分钟没有变差，还没最后定",
+	model.ReleaseFine:           "之后没有变差",
+	model.ReleaseReplaced:       "%d 分钟后又发了一版，没来得及看出来",
+	model.ReleaseFewSamples:     "之后的请求太少，看不出有没有变差",
+	model.ReleaseFewAfterSwitch: "看着变差了，但换完之后剩下的请求太少，分不出是换版时的事还是新版的事",
+	model.ReleaseNoRequests:     "之后一个请求也没有，看不出有没有变差",
+	model.ReleaseNoBaseline:     "发布那时还不知道它平时的样子，判不了有没有变差",
+	model.ReleaseUnread:         "前后的数没查到，不知道有没有变差",
 }
 
 var outcomeWorse = map[string]string{
@@ -40,6 +41,9 @@ func DescribeOutcome(o model.ReleaseOutcome) string {
 	said := make([]string, 0, len(o.Worse))
 	if o.State == model.ReleaseAlreadyWorse || o.State == model.ReleaseAlreadyRecovered {
 		return describeAlready(o)
+	}
+	if o.State == model.ReleaseBlip {
+		return describeBlip(o)
 	}
 	for _, m := range o.Worse {
 		what, name, unit := "变慢了", map[string]string{"p95Ms": "P95 ", "p99Ms": "P99 "}[m.Metric], " 毫秒"
@@ -87,6 +91,29 @@ func describeAlready(o model.ReleaseOutcome) string {
 		said = append(said, fact)
 	}
 	return strings.Join(said, "、") + "，不是这次发布带来的"
+}
+
+// describeBlip 只在换版那几分钟变差过，换完就好了
+func describeBlip(o model.ReleaseOutcome) string {
+	num := func(v *float64) string {
+		if v == nil {
+			return "-"
+		}
+		return strconv.FormatFloat(*v, 'f', -1, 64)
+	}
+	said := make([]string, 0, len(o.Worse))
+	for _, m := range o.Worse {
+		if m.Kind == model.ReleaseWorseSlower {
+			all := ""
+			if m.Usual != nil && m.After > *m.Usual { // 之后的请求多了，合起来的 P99 会被冲淡
+				all = fmt.Sprintf("发布后合起来到了 %s 毫秒，", num(&m.After))
+			}
+			said = append(said, fmt.Sprintf("换版时慢了一下（%sP99 平时最多 %s 毫秒，换完之后 %s 毫秒）", all, num(m.Usual), num(m.Settled)))
+		} else if s := o.Switching; s != nil {
+			said = append(said, fmt.Sprintf("换版时出过错（换版那 %d 分钟里 %d 个请求失败了 %d 个，换完之后错误率 %s%%）", s.Minutes, s.Requests, s.Failed, num(m.Settled)))
+		}
+	}
+	return strings.Join(said, "、") + "，之后没有变差"
 }
 
 // DescribeAfter 一条发布之后怎么样：背后只有一个服务时一句，几个时各写名字；没有可说的（别的种类、以前没算过的发布、看不到请求）为空串

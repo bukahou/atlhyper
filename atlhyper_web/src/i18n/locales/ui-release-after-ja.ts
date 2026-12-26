@@ -13,6 +13,7 @@ export const releaseAfterJa: typeof releaseAfterZh = {
     fine: "その後の悪化なし",
     replaced: "{n} 分後に次のリリースがあり、判断できず",
     few_samples: "リクエストが少なく判断できず",
+    few_after_switch: "入れ替え後のリクエストが少なく判断できず",
     no_requests: "その後リクエストなし",
     no_baseline: "普段の値がまだ分からず比較できず",
     unread: "その後の様子は取得できず",
@@ -24,6 +25,7 @@ export const releaseAfterJa: typeof releaseAfterZh = {
     replaced_worse: { errors: "一時エラー増加、その後に次のリリースあり", slower: "一時遅延、その後に次のリリースあり" },
     already_worse: { errors: "リリース前からエラー増加、その後の悪化なし", slower: "リリース前から遅延、その後の悪化なし" },
     already_recovered: { errors: "リリース前からエラー増加、その後回復", slower: "リリース前から遅延、その後回復" },
+    blip: { errors: "入れ替え中に {n} 件失敗", slower: "入れ替え中に一時遅延" },
   },
   row: {
     lead: "{at} のリリース後に{what}",

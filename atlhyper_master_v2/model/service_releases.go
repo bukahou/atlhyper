@@ -34,8 +34,19 @@ type ReleaseCompare struct {
 	After  *ReleaseWindow `json:"after"`
 	// Lately 发布前最后几分钟：只在前后有一边高过平时时才查（看是不是发布前就那样）；没查为 null
 	Lately *ReleaseWindow `json:"lately"`
+	// Settled 换完之后那一段（到 After 为止）：只在整个发布后看着变差时才查，分清是换版那几分钟的事还是新版的事；没查为 null，到最后都没换完的请求数为 0
+	Settled *ReleaseWindow `json:"settled"`
+	// Switching 换版那几分钟（发布起到 Settled 为止）；没查 Settled 时为 null
+	Switching *ReleaseSwitching `json:"switching"`
 	// Verdict 发布后变没变坏（查不到数时为 null）
 	Verdict *ReleaseVerdict `json:"verdict"`
+}
+
+// ReleaseSwitching 换版那几分钟：从发布起，到换完后再过几分钟（刚起来的慢、旧的停下来时断掉的请求都算换版的事）
+type ReleaseSwitching struct {
+	Minutes  int   `json:"minutes"`
+	Requests int64 `json:"requests"`
+	Failed   int64 `json:"failed"` // 其中失败了几个
 }
 
 // 发布后变没变坏
@@ -43,8 +54,9 @@ const (
 	ReleaseVerdictWorse      = "worse"       // 发布后的错误率或 P99 高过这个服务平时范围的上沿，并且不是发布前就那样
 	ReleaseVerdictAlready    = "already"     // 发布前就高过，之后没有明显更高：不是这次发布带来的
 	ReleaseVerdictBetter     = "better"      // 发布前高过，之后回到了平时范围以内
+	ReleaseVerdictBlip       = "blip"        // 只在换版那几分钟高过，换完之后没有
 	ReleaseVerdictNormal     = "normal"      // 都在平时范围以内
-	ReleaseVerdictFewSamples = "few_samples" // 发布后的时长或请求数不满门槛：只给数，不下结论
+	ReleaseVerdictFewSamples = "few_samples" // 发布后（看着变差的，换完之后）的时长或请求数不满门槛：只给数，不下结论
 	ReleaseVerdictNoBaseline = "no_baseline" // 发布那一刻这个服务还没有学好的平时范围：判不了
 	// ReleaseVerdictNotRecorded 这次发布没有记下当时的平时范围（记下这一项之前的发布）：只给数
 	ReleaseVerdictNotRecorded = "not_recorded"
@@ -72,6 +84,10 @@ type ReleaseVerdictMetric struct {
 	Worse  bool    `json:"worse"` // 这次发布带来的变差
 	// Already 发布前就高过上沿：之后没有明显更高，或回来了
 	Already bool `json:"already"`
+	// Blip 只在换版那几分钟高过，换完之后没有
+	Blip bool `json:"blip"`
+	// ByChance 高过上沿的只是碰巧几个请求，不算变慢
+	ByChance bool `json:"byChance"`
 }
 
 // ReleaseWindow 一段时间的服务统计；Requests 为 0 时其余为 0（那段时间没有请求）
@@ -82,6 +98,9 @@ type ReleaseWindow struct {
 	Partial  bool    `json:"partial"`
 	Requests int64   `json:"requests"`
 	ErrorPct float64 `json:"errorPct"` // 0–100
+	P50Ms    float64 `json:"p50Ms"`    // 以前存下的没有这一项，为 0
 	P95Ms    float64 `json:"p95Ms"`
 	P99Ms    float64 `json:"p99Ms"`
+	// Failed 失败了几个（主控内部用：两段相减得出换版那几分钟的，不随接口给、不存）
+	Failed int64 `json:"-"`
 }

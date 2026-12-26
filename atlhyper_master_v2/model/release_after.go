@@ -13,12 +13,16 @@ const (
 	// ReleaseAlreadyWorse 发布之前就在变差，之后没有更差：不是这次发布带来的；ReleaseAlreadyRecovered 发布之前就在变差，之后好了
 	ReleaseAlreadyWorse     = "already_worse"
 	ReleaseAlreadyRecovered = "already_recovered"
+	// ReleaseBlip 只在换版那几分钟变差过，换完之后没有
+	ReleaseBlip = "blip"
 
 	ReleaseReplaced   = "replaced"    // 还没到看得出的时候又发了一版
 	ReleaseFewSamples = "few_samples" // 之后的请求太少，看不出
-	ReleaseNoRequests = "no_requests" // 之后一个请求也没有
-	ReleaseNoBaseline = "no_baseline" // 发布那时还不知道它平时的样子，比不出
-	ReleaseUnread     = "unread"      // 到时候了，前后的数没查到
+	// ReleaseFewAfterSwitch 整个发布后看着变差，但换完之后剩下的请求太少，分不出是换版时的事还是新版的事
+	ReleaseFewAfterSwitch = "few_after_switch"
+	ReleaseNoRequests     = "no_requests" // 之后一个请求也没有
+	ReleaseNoBaseline     = "no_baseline" // 发布那时还不知道它平时的样子，比不出
+	ReleaseUnread         = "unread"      // 到时候了，前后的数没查到
 )
 
 // 变差的是哪一样
@@ -37,6 +41,9 @@ type ReleaseCheck struct {
 	Final  bool `json:"final,omitempty"`
 	// ReplacedAt 同一个对象后一版的时刻（RFC 3339）；没有为空串
 	ReplacedAt string `json:"replacedAt,omitempty"`
+	// RolledOutAt 这一版换完的时刻（RFC 3339）；看不出、还没换完为空串。Swapping 上一次看时还在换
+	RolledOutAt string `json:"rolledOutAt,omitempty"`
+	Swapping    bool   `json:"swapping,omitempty"`
 	// Services 背后各个看得到请求的服务；算过而为空 = 认不出（看不到请求的工作负载）
 	Services []CheckedService `json:"services,omitempty"`
 }
@@ -66,8 +73,10 @@ type ReleaseOutcome struct {
 	State string `json:"state"`
 	// Minutes watching：发布到现在几分钟；fine_so_far：看过的是头几分钟；replaced：几分钟后又发了一版；其余为 0
 	Minutes int `json:"minutes"`
-	// Worse 变差的、发布前就在变差的几项，错误在前；都没有为空数组
+	// Worse 变差的、发布前就在变差的、只在换版时变差过的几项，错误在前；都没有为空数组
 	Worse []ReleaseWorseMetric `json:"worse"`
+	// Switching blip：换版那几分钟；其余为 null
+	Switching *ReleaseSwitching `json:"switching"`
 }
 
 // ReleaseWorseMetric 变差的一项：从多少到多少
@@ -82,6 +91,8 @@ type ReleaseWorseMetric struct {
 	Usual *float64 `json:"usual"`
 	// Minutes 「从多少」取的是发布前最后几分钟
 	Minutes int `json:"minutes"`
+	// Settled 换完之后是多少：只在换版时变差过的才有，其余为 null
+	Settled *float64 `json:"settled"`
 }
 
 // ReleaseAfter 一条发布（或合成一行的几个组件）之后有没有变差：要写出来的几句，最要紧的在前
@@ -95,11 +106,12 @@ type ReleaseAfter struct {
 // ReleaseAfterPart 其中一句：几个服务是同一种情形
 type ReleaseAfterPart struct {
 	State string `json:"state"` // 同 ReleaseOutcome.State
-	// Kind 变差过的、发布前就在变差的是哪一样（errors / slower）；都不是为空串
+	// Kind 变差过的、发布前就在变差的、只在换版时变差过的是哪一样（errors / slower）；都不是为空串
 	Kind  string `json:"kind"`
 	Count int    `json:"count"`
-	// Names 点名的几个（有 Kind 的才点名），More 没点到的还有几个
+	// Names 点名的几个（有 Kind 的才点名，换版时慢了一下的不点），More 没点到的还有几个
 	Names   []string `json:"names"`
 	More    int      `json:"more"`
 	Minutes int      `json:"minutes"` // 同 ReleaseOutcome.Minutes，几个不一样时取最大的
+	Failed  int64    `json:"failed"`  // 换版时出过错的：这几个服务一共失败了几个请求；其余为 0
 }
