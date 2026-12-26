@@ -177,6 +177,10 @@ func (s *CommandService) validateRequest(req *model.CreateCommandRequest) error 
 		return err
 	}
 
+	if err := checkLogKind(req); err != nil {
+		return err
+	}
+
 	// 目标的命名空间 / 名字必须是合法的 K8s 资源名
 	if err := command.ValidateTarget(req.TargetNamespace, req.TargetName); err != nil {
 		return err
@@ -223,7 +227,7 @@ func (s *CommandService) ExecuteCommandSync(ctx context.Context, req *model.Crea
 	}
 	res, err := s.WaitCommandResult(ctx, resp.CommandID, timeout)
 	s.recordSpans(ctx, resp.CommandID, req.Action, req.Params, queuedAt, res, err)
-	return res, err
+	return withoutContainerLogs(req, res), err
 }
 
 // WaitCommandResult 等一条已入队指令的结果；到时限还没被取走的已撤回（ErrNotDelivered），历史记为超时
@@ -240,26 +244,6 @@ func (s *CommandService) WaitCommandResult(ctx context.Context, cmdID string, ti
 		return nil, fmt.Errorf("wait command %s: %w", cmdID, mq.ErrWaitTimeout)
 	}
 	return result, nil
-}
-
-// historySource 指令历史里记的来源：调用方另给了就用它（如 3 档自己执行的方案记 ai），否则同下发通道
-func historySource(req *model.CreateCommandRequest) string {
-	if req.HistorySource != "" {
-		return req.HistorySource
-	}
-	return req.Source
-}
-
-// issuer 指令的下发者，随指令带给 Agent 写进执行记录、存进指令历史：调用方给的（AI 工具经底座给出，如 chat:conv:<对话>:user:<id>），
-// 否则 "user:<id>" 或来源（ai / web）
-func issuer(req *model.CreateCommandRequest) string {
-	if req.Issuer != "" {
-		return req.Issuer
-	}
-	if req.UserID > 0 {
-		return fmt.Sprintf("user:%d", req.UserID)
-	}
-	return req.Source
 }
 
 // ResultUnknownAfter 本进程里建的指令，历史停在等待 / 执行中、内存队列也不再跟踪多久之后记结果未知（远长于写历史到入队之间）

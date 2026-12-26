@@ -27,12 +27,20 @@ type QueryLogsParams struct {
 	Offset  int     `json:"offset,omitempty"`
 	// HiddenNamespaces 不查这些命名空间的日志（测试工具名单；与 Namespace 同一取法），总数与条目都不含它们；空 = 不排除
 	HiddenNamespaces []string `json:"hidden_namespaces,omitempty"`
+	// Kind 要哪一类日志（LogKind*）；空 = 都要（旧版 Master 不带这一项）。旧版 Agent 不认这一项、照旧都给，
+	// Master 按结果里有没有 containerLogs 看得出来
+	Kind string `json:"kind,omitempty"`
 	// 以下只给 hour_stats 用
 	HourStatsParams
 }
 
 // ToParams 转成 Command.Params
 func (p QueryLogsParams) ToParams() map[string]any { return toParams(p) }
+
+// ReadsBody 这次查询看得到日志正文，或能逐个试出正文里有没有某个词（按关键词数条数）
+func (p QueryLogsParams) ReadsBody() bool {
+	return p.SubAction == LogsList || p.SubAction == LogsHistogram && p.Query != ""
+}
 
 // Validate 子动作与取值范围
 func (p QueryLogsParams) Validate() error {
@@ -43,6 +51,9 @@ func (p QueryLogsParams) Validate() error {
 		return fmt.Errorf("未知的日志查询 sub_action: %q", p.SubAction)
 	case p.HourStatsParams.given():
 		return fmt.Errorf("parts / ranges / background 只给 %s", LogsHourStats)
+	}
+	if p.Kind != "" && p.Kind != LogKindAll && p.Kind != LogKindApp {
+		return fmt.Errorf("kind 只能是 %s 或 %s", LogKindAll, LogKindApp)
 	}
 	if p.Env != nil && len(*p.Env) > maxIDLength {
 		return errors.New("env 不超过 128 个字符")

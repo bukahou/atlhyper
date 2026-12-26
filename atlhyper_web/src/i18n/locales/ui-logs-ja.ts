@@ -27,6 +27,8 @@ export const logsJa: typeof logsZh = {
     hint: "新しいものが上 · 行をクリックで展開",
     more: "さらに前を読み込む",
     empty: "この時間範囲に条件に合うログはありません。",
+    containerHidden: "ほかにコンテナログが {n} 件ありますが、表示していません。本文の閲覧には{need}が必要です。",
+    containerNotSearched: "コンテナログは検索していません（この時間範囲に {n} 件）。本文の閲覧には{need}が必要です。",
     latest: "最新の {count} 件 · 行をクリックで展開",
     shownUntil: "{to} までの全 {total} 件中 {count} 件を表示",
     paused: "自動更新を一時停止中：行を開いたり過去を読み込んだりしている間は {to} までのログで止め、新しいログに押し出されません。",

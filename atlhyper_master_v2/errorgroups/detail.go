@@ -155,7 +155,7 @@ func (s *Service) sampleLogs(ctx context.Context, clusterID string, sm apm.Error
 	out := []model.ErrorLogLine{}
 	res, err := s.query.logs(ctx, clusterID, command.QueryLogsParams{
 		TimeWindow: windowParams(sm.Timestamp.Add(-sampleLogWindow), sm.Timestamp.Add(sampleLogWindow)),
-		TraceID:    sm.TraceID, Limit: maxLogLines,
+		TraceID:    sm.TraceID, Limit: maxLogLines, Kind: command.LogKindApp, // 一条链路里的日志只有应用自己报的
 	}, pageCacheTTL)
 	if err != nil {
 		log.Warn("取样例请求的日志失败", "cluster", clusterID, "err", err)

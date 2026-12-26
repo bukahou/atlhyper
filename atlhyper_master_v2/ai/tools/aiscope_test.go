@@ -68,7 +68,7 @@ func jsonEqual(a, b any) bool {
 
 // 日志：旧 Agent 的结果由 Master 按名单收窄（每条带去掉的个数、交给模型的没有名单外的值）；新 Agent 的计数照取
 func TestQueryLogsReNarrowedForOldAgent(t *testing.T) {
-	raw, _ := json.Marshal(logmodel.QueryResult{Total: 1, Logs: []logmodel.Entry{{Body: "payment failed",
+	raw, _ := json.Marshal(logmodel.QueryResult{Total: 1, Logs: []logmodel.Entry{{ServiceName: "checkout", Body: "payment failed",
 		Attributes: map[string]string{"http.route": "/pay", "user.email": "a@example.com", "url.full": "https://api.example.com/?card=0000"}}}})
 	runner := &recordingRunner{result: &command.Result{Success: true, Output: string(raw)}}
 	reg := toolkit.NewRegistry()

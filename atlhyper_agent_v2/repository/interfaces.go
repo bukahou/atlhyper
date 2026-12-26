@@ -250,6 +250,8 @@ type LogQueryOptions struct {
 	EndTime   string        // 绝对结束时间（RFC3339，brush 选区）
 	// ExcludeNamespaces 不查这些命名空间（与 Namespace 同一取法）；空 = 不排除
 	ExcludeNamespaces []string
+	// AppOnly 只要应用日志，不要容器日志（没有服务名的那些）；结果里另给没算进来的容器日志有几条
+	AppOnly bool
 }
 
 // LogQueryRepository Log 查询仓库（按需查询）

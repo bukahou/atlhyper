@@ -45,6 +45,13 @@ const (
 	LogsHistogram = "histogram" // 按时间分桶的计数
 )
 
+// 日志按来处分两类。容器日志 = 没有服务名的那些：由每台节点上的 Agent 从容器的标准输出收来，只知道是哪个容器打的；
+// 应用自己经 OTel SDK 上报的一定带服务名。容器日志的正文与直接看 Pod 日志要同一项权限
+const (
+	LogKindAll = "all" // 两类都要
+	LogKindApp = "app" // 只要应用日志
+)
+
 // 指标查询的子动作
 const (
 	MetricsSummary    = "get_summary" // 默认

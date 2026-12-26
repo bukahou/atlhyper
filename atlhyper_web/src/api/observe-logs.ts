@@ -15,6 +15,7 @@ export interface LogQueryResponse {
   window: { from: string; to: string } | null;
   nextOffset: number | null;
   maxRows: number;
+  containerLogs?: number;
 }
 
 /** 查询日志 (POST) */

@@ -3,6 +3,7 @@
 /**
  * 日志正文（要 logs.read）：最新的在上面，点一行展开看服务、在哪个 Pod、来源、所在请求与字段；「加载更早的」按后端给的下一页往前翻（到上限为止）。
  * 展开一行或往前翻时列表暂停刷新（时间窗按后端给的起止固定住），顶上写明并给「回到最新」。
+ * 没有看容器日志的权限（pod.logs.read）时后端不给它们，这里写明另有几条、要什么权限。
  * 暂停时显示的还是上一组条件的占位结果（waiting）：不显示它，先显示加载中，等这组条件的结果回来。
  */
 import { useState, type CSSProperties } from "react";
@@ -14,11 +15,11 @@ import { useCan } from "@/hooks/useCan";
 import { fill } from "@/ui/format/template";
 import { grouped } from "@/ui/format/number";
 import { Btn, Skeleton, Tag } from "@/ui/primitives/basic";
-import { listHint, rowTimes } from "@/ui/logs/list-hint";
+import { containerLogsNote, listHint, rowTimes } from "@/ui/logs/list-hint";
 import { logLevelTone } from "@/ui/logs/log-level";
 import { logOrigin, logSource } from "@/ui/logs/log-source";
 import { Kv } from "@/ui/primitives/layout";
-import { Locked } from "@/ui/states/Locked";
+import { Locked, NeedText } from "@/ui/states/Locked";
 import type { UiRange } from "@/ui/hooks/useUiRange";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
@@ -75,10 +76,13 @@ export function LogList({
   withDate,
   onClearFilters,
   range,
+  searching,
 }: {
   query: UseInfiniteQueryResult<Pages>;
   /** 查的是哪段时间（等久了写明有多长） */
   range: UiRange;
+  /** 正在按关键词搜 */
+  searching: boolean;
   paused: string | null;
   waiting: boolean;
   onPause: () => void;
@@ -106,6 +110,7 @@ export function LogList({
   const first = pages[0];
   const last = pages[pages.length - 1];
   const total = first?.total ?? 0;
+  const unlisted = containerLogsNote(first?.containerLogs, searching, s.list);
   // 后端不再给下一页、而这段时间里还有更多：到了能翻的上限
   const capped = last !== undefined && last.nextOffset == null && rows.length < total;
   return (
@@ -118,6 +123,11 @@ export function LogList({
         <div className="card-bd row wrap">
           <span className="mut">{fill(s.list.paused, { to: rowTime(paused, withDate) })}</span>
           <Btn small onClick={() => { setOpen(null); onResume(); }}>{s.list.resume}</Btn>
+        </div>
+      )}
+      {unlisted && (
+        <div className="card-bd mut sm">
+          <NeedText need="pod.logs.read" text={unlisted} values={{ n: grouped(first?.containerLogs ?? 0) }} />
         </div>
       )}
       {waiting ? (

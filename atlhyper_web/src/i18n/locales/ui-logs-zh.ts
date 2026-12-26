@@ -25,6 +25,8 @@ export const logsZh = {
     hint: "最新的在上面 · 点一行展开",
     more: "加载更早的",
     empty: "这个时间范围里没有符合条件的日志。",
+    containerHidden: "另有 {n} 条容器日志没有列出：它们的正文要{need}才能看。",
+    containerNotSearched: "没有搜容器日志（这段时间有 {n} 条）：它们的正文要{need}才能看。",
     latest: "最新的 {count} 条 · 点一行展开",
     shownUntil: "到 {to} 为止共 {total} 条，这里列出 {count} 条",
     paused: "已暂停自动刷新：展开或往前翻时列表停在 {to} 为止，不会被新日志挤走。",

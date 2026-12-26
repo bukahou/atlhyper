@@ -60,6 +60,11 @@ func callerCan(r *http.Request, perm middleware.Permission) bool {
 	return middleware.Allowed(middleware.GetPrincipal(r.Context()).Level, perm)
 }
 
+// LogKindOf 这次请求的人读得到哪一类日志的正文（model.LogKindFor）
+func LogKindOf(r *http.Request) string {
+	return model.LogKindFor(callerCan(r, middleware.PermPodLogsRead))
+}
+
 // List GET /api/v2/errors?cluster_id&since|from&to&service&namespace&state&class&env
 func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {

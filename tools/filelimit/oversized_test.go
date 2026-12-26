@@ -69,7 +69,7 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/postmortem/service.go":                  331,
 	"atlhyper_master_v2/profiles/parse.go":                      321,
 	"atlhyper_master_v2/service/interfaces.go":                  423,
-	"atlhyper_master_v2/service/operations/command.go":          364,
+	"atlhyper_master_v2/service/operations/command.go":          348,
 	"atlhyper_master_v2/service/query/aiops_evidence.go":        333,
 	"atlhyper_master_v2/service/query/chain/builder.go":         308,
 	"atlhyper_master_v2/service/query/chain/evidence.go":        320,
@@ -85,5 +85,4 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/service/query/sloview/domains.go":       336,
 	"model_v3/apm/semconv.go":                                   304,
 	"model_v3/cluster/snapshot.go":                              341,
-	"model_v3/command/aiscope.go":                               313,
 }

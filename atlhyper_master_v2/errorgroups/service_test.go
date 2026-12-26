@@ -75,6 +75,9 @@ func (f *fakeAgent) ExecuteCommandSync(_ context.Context, req *model.CreateComma
 		}
 		out = res
 	case command.ActionQueryLogs:
+		if req.Params["kind"] != command.LogKindApp {
+			return nil, errors.New("样例请求的日志只要应用日志")
+		}
 		out = logmodel.QueryResult{Logs: f.logs}
 	default:
 		return nil, errors.New("没想到的指令")

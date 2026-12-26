@@ -47,7 +47,7 @@ func TestAgentEvidenceReader(t *testing.T) {
 	q.out = logmodel.QueryResult{Logs: []logmodel.Entry{{Body: "timeout"}}, Total: 1}
 	logs, err := r.Logs(context.Background(), "c1", "shop", "web", from, to, 5)
 	lp, _ := q.params.(command.QueryLogsParams)
-	if err != nil || len(logs) != 1 || q.action != command.ActionQueryLogs || lp.Service != "web" || lp.Namespace != "shop" || lp.Limit != 5 || lp.Validate() != nil {
+	if err != nil || len(logs) != 1 || q.action != command.ActionQueryLogs || lp.Service != "web" || lp.Namespace != "shop" || lp.Limit != 5 || lp.Kind != command.LogKindApp || lp.Validate() != nil {
 		t.Errorf("日志：%+v %v %+v", logs, err, lp)
 	}
 }

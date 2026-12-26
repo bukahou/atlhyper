@@ -76,6 +76,7 @@ func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	params := body.params()
+	params.Kind = handler.LogKindOf(r)
 	window, msg := pinLogsWindow(&params, time.Now())
 	if msg != "" {
 		writeInvalidQuery(w, msg)
@@ -178,6 +179,9 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		env := q.Get("env")
 		filter.Env = &env
 	}
+	if filter.Query != "" {
+		filter.Kind = handler.LogKindOf(r) // 按关键词数：容器日志要 pod.logs.read 才数进来
+	}
 	applyLogsFilter(&params, filter)
 	params.Scope = q.Get("scope")
 	if err := params.Validate(); err != nil {
@@ -215,7 +219,7 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 
 // applyLogsFilter 柱图的筛选条件写进指令：柱图与日志页那句结论走这同一处（参数相同，落到同一份缓存）
 func applyLogsFilter(p *command.QueryLogsParams, f model.LogsFilter) {
-	p.Service, p.Namespace, p.Level, p.Query, p.Env = f.Service, f.Namespace, f.Level, f.Query, f.Env
+	p.Service, p.Namespace, p.Level, p.Query, p.Env, p.Kind = f.Service, f.Namespace, f.Level, f.Query, f.Env, f.Kind
 }
 
 // defaultLogsSince 不给时间时的 since（logmodel.DefaultWindow）

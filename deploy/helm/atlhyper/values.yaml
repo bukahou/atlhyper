@@ -142,7 +142,7 @@ agent:
       limits: { cpu: 200m, memory: 128Mi }
   # Collects what containers write to standard output and standard error, for the namespaces listed here, e.g. [shop, billing]. Empty: nothing.
   # Leave out namespaces whose applications already send their logs with OpenTelemetry: every line would be stored twice.
-  # The namespace AtlHyper is installed in cannot be listed.
+  # The namespace AtlHyper is installed in cannot be listed. Reading these logs needs Operator access, the same as the logs of a Pod.
   # When it is on, /var/log/pods of every node is mounted read-only, the Collector gets the group root to read it, and how far each file
   # has been read is remembered on the node under /var/lib/atlhyper-agent.
   containerLogs:

@@ -100,8 +100,11 @@ func TestInsight_LogsFilter(t *testing.T) {
 	if rec, f = serve("&query=timeout", middleware.RoleMember); rec.Code != http.StatusForbidden || f.logs != 0 {
 		t.Errorf("按关键词没有 logs.read：403 且不查：%d", rec.Code)
 	}
-	if rec, f = serve("&query=timeout", middleware.RoleViewer); rec.Code != http.StatusOK || f.filter.Query != "timeout" {
-		t.Errorf("有 logs.read：按关键词现查：%d %+v", rec.Code, f.filter)
+	if rec, f = serve("&query=timeout", middleware.RoleViewer); rec.Code != http.StatusOK || f.filter.Query != "timeout" || f.filter.Kind != command.LogKindApp {
+		t.Errorf("有 logs.read：按关键词现查，只数应用日志：%d %+v", rec.Code, f.filter)
+	}
+	if _, f = serve("&query=timeout", middleware.RoleOperator); f.filter.Kind != command.LogKindAll {
+		t.Errorf("有 pod.logs.read：容器日志也数：%+v", f.filter)
 	}
 	// 别的页不受日志筛选影响
 	ff := &fakeInsightWindow{}

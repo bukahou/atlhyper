@@ -71,6 +71,9 @@ func (r *logRepository) QueryHistogram(ctx context.Context, opts repository.LogQ
 	if out.Services, out.Namespaces, out.Environments, err = r.queryHistogramFacets(ctx, where, args); err != nil {
 		return nil, err
 	}
+	if out.ContainerLogs, err = r.countWithheldContainerLogs(ctx, since, opts); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 

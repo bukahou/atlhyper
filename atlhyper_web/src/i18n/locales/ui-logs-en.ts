@@ -27,6 +27,8 @@ export const logsEn: typeof logsZh = {
     hint: "Newest first · click a row to expand",
     more: "Load older",
     empty: "No matching logs in this time range.",
+    containerHidden: "Not listed: {n} container {n|log|logs}. Reading them needs {need}.",
+    containerNotSearched: "Container logs were not searched ({n} in this time range). Reading them needs {need}.",
     latest: "Latest {count} · click a row to expand",
     shownUntil: "{count} of {total} up to {to}",
     paused: "Auto-refresh is paused: while you read, the list stays at {to} so that new logs don’t push it away.",

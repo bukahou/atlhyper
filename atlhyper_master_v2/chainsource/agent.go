@@ -55,10 +55,10 @@ func (r *AgentEvidenceReader) DBStats(ctx context.Context, clusterID, namespace,
 	return out, nil
 }
 
-// Logs 一个服务在这段时间里的日志（新的在前，最多 limit 条）
+// Logs 一个服务在这段时间里的应用日志（新的在前，最多 limit 条；认不出是哪个服务时也不带容器日志）
 func (r *AgentEvidenceReader) Logs(ctx context.Context, clusterID, namespace, service string, from, to time.Time, limit int) ([]logmodel.Entry, error) {
 	var out logmodel.QueryResult
-	p := command.QueryLogsParams{Service: service, Namespace: namespace, Limit: limit, TimeWindow: window(from, to)}
+	p := command.QueryLogsParams{Service: service, Namespace: namespace, Kind: command.LogKindApp, Limit: limit, TimeWindow: window(from, to)}
 	if err := r.q.RunInto(ctx, clusterID, command.ActionQueryLogs, p, readerTTL, &out); err != nil {
 		return nil, err
 	}

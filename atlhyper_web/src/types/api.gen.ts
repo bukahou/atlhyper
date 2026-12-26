@@ -2232,7 +2232,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 日志直方图（ClickHouse 聚合，约 30 个桶，按级别分组）；带关键词时要 logs.read */
+        /** 日志直方图（ClickHouse 聚合，约 30 个桶，按级别分组）；带关键词时要 logs.read，容器日志（没有服务名的）另要 pod.logs.read 才按关键词数进来 */
         get: operations["getLogsHistogram"];
         put?: never;
         post?: never;
@@ -2251,7 +2251,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 日志列表（正文，经 Agent 查 ClickHouse，不缓存） */
+        /** 日志列表（正文，经 Agent 查 ClickHouse，不缓存）；没有 pod.logs.read 时不含容器日志（没有服务名的），containerLogs 写明另有几条 */
         post: operations["queryLogs"];
         delete?: never;
         options?: never;
@@ -12069,6 +12069,8 @@ export interface components {
             nextOffset: number | null;
             /** @description 最多往前翻到第几条；更早的要缩小时间范围或加筛选 */
             maxRows: number;
+            /** @description 没有 pod.logs.read 时给：同样的时间段与筛选下另有几条容器日志没给（不看关键词，免得能试出正文里有没有某个词）；0 = 没有。能看容器日志时不带 */
+            containerLogs?: number;
         };
         LogHistogramBucket: {
             timestamp: string;
@@ -12096,6 +12098,8 @@ export interface components {
             points: components["schemas"]["LogHistogramPoint"][];
             total: number;
             levels: components["schemas"]["LogLevelCounts"];
+            /** @description 没算容器日志（没有服务名的）时给：同样的时间段与筛选下它们另有几条（不看关键词）。两类都数进来时不带 */
+            containerLogs?: number;
         };
         LogLevelCounts: {
             error: number;
@@ -23141,7 +23145,7 @@ export interface operations {
                 namespace?: string;
                 /** @description 与柱图的 level 同样筛 */
                 level?: string;
-                /** @description 与柱图的 query 同样筛（按关键词数要 logs.read，没有时 403） */
+                /** @description 与柱图的 query 同样筛（按关键词数要 logs.read，没有时 403；容器日志另要 pod.logs.read 才数进来） */
                 query?: string;
                 /** @description 与柱图的 env 同样筛（带空值为未标环境；不带 = 全部环境） */
                 env?: string;

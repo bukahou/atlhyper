@@ -13,7 +13,7 @@ import { ACTIVE_INCIDENT, activeIncident, plannedIncident } from "../data/incide
 import { PROBLEM_POD } from "../data/infra";
 import { conversations } from "../data/session";
 import { HOST } from "../data/slo";
-import { TRACE_ID } from "../data/telemetry";
+import { containerLog, containerLogs, TRACE_ID } from "../data/telemetry";
 import { expect, test } from "../support/test";
 import type { Viewer } from "../support/viewer";
 import { leakedCodes, sentence } from "../support/wording";
@@ -39,6 +39,7 @@ const DIFFERENT: Record<Exclude<Viewer, "admin">, [string, string][]> = {
     ["一次对话", paths.askConversation(conversations[0].id)],
   ],
   viewer: [
+    ["日志", paths.logs()],
     ["事件详情", paths.incident(ACTIVE_INCIDENT)],
     ["事件详情：计划内", paths.incident(plannedIncident.id)],
     ["错误详情：新引入", paths.error(NEW_ERROR)],
@@ -66,7 +67,7 @@ const texts = getTranslations("zh").ui;
 /** 句子里写着要哪一级的那几处 */
 const SENTENCES_WITH_LEVEL = [
   texts.shell.askNeedsLevel, texts.home.askLocked, texts.logs.searchLocked, texts.errors.table.contentHidden, texts.errors.detail.requests.logsLocked,
-  texts.incidents.plans.reasonHidden, texts.incidents.fromHiddenCondition, texts.conformance.unrecognized.hidden, texts.resources.detail.envHidden,
+  texts.logs.list.containerHidden, texts.logs.list.containerNotSearched, texts.incidents.plans.reasonHidden, texts.incidents.fromHiddenCondition, texts.conformance.unrecognized.hidden, texts.resources.detail.envHidden,
 ];
 
 /** 锁住的地方（整块的锁、带锁的按钮）都写着要哪一级；不写「要更高的权限」这种说不清的 */
@@ -175,3 +176,23 @@ test.describe("没登录的人看事件", () => {
     await expect(table.getByText(t.ui.incidentList.waiting.split("{d}")[0], { exact: false })).toHaveCount(0);
   });
 });
+
+for (const viewer of ["viewer", "operator"] as const) {
+  test.describe(`日志页的容器日志：${viewer}`, () => {
+    test.use({ viewer });
+    test(viewer === "viewer" ? "看不到正文，写明另有几条、要哪一级；搜的时候说没有搜它们" : "看得到正文，不说有没列出的", async ({ page, app, t }) => {
+      const s = t.ui.logs.list;
+      const need = fill(t.ui.states.needLevel, { level: t.ui.levels.names[2] });
+      const hidden = fill(s.containerHidden, { n: containerLogs.toLocaleString("en-US"), need });
+      await app.open(paths.logs());
+      const list = page.locator(".card", { hasText: s.title }).last();
+      await expect(list.locator(".logrow").first()).toBeVisible();
+      const locked = viewer === "viewer";
+      await expect(list.getByText(hidden)).toHaveCount(locked ? 1 : 0);
+      await expect(list.getByText(containerLog.body)).toHaveCount(locked ? 0 : 1);
+      await page.getByPlaceholder(t.ui.logs.search).fill("compaction");
+      await page.keyboard.press("Enter");
+      await expect(list.getByText(fill(s.containerNotSearched, { n: containerLogs.toLocaleString("en-US"), need }))).toHaveCount(locked ? 1 : 0);
+    });
+  });
+}

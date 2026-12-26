@@ -5198,7 +5198,7 @@ paths:
   /api/v2/observe/logs/histogram:
     get:
       operationId: getLogsHistogram
-      summary: 日志直方图（ClickHouse 聚合，约 30 个桶，按级别分组）；带关键词时要 logs.read
+      summary: 日志直方图（ClickHouse 聚合，约 30 个桶，按级别分组）；带关键词时要 logs.read，容器日志（没有服务名的）另要 pod.logs.read 才按关键词数进来
       x-permission: logs.stats.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -5261,7 +5261,7 @@ paths:
   /api/v2/observe/logs/query:
     post:
       operationId: queryLogs
-      summary: 日志列表（正文，经 Agent 查 ClickHouse，不缓存）
+      summary: 日志列表（正文，经 Agent 查 ClickHouse，不缓存）；没有 pod.logs.read 时不含容器日志（没有服务名的），containerLogs 写明另有几条
       x-permission: logs.read
       requestBody:
         required: true
@@ -8288,7 +8288,7 @@ paths:
         in: query
         schema:
           type: string
-        description: 与柱图的 query 同样筛（按关键词数要 logs.read，没有时 403）
+        description: 与柱图的 query 同样筛（按关键词数要 logs.read，没有时 403；容器日志另要 pod.logs.read 才数进来）
       - name: env
         in: query
         required: false
@@ -25284,6 +25284,9 @@ components:
         maxRows:
           type: integer
           description: 最多往前翻到第几条；更早的要缩小时间范围或加筛选
+        containerLogs:
+          type: integer
+          description: 没有 pod.logs.read 时给：同样的时间段与筛选下另有几条容器日志没给（不看关键词，免得能试出正文里有没有某个词）；0 = 没有。能看容器日志时不带
     LogHistogramBucket:
       type: object
       additionalProperties: false
@@ -25347,6 +25350,9 @@ components:
           type: integer
         levels:
           $ref: '#/components/schemas/LogLevelCounts'
+        containerLogs:
+          type: integer
+          description: 没算容器日志（没有服务名的）时给：同样的时间段与筛选下它们另有几条（不看关键词）。两类都数进来时不带
     LogLevelCounts:
       type: object
       additionalProperties: false

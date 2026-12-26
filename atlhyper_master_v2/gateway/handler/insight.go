@@ -175,7 +175,7 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 }
 
 // logsInsightFilter 日志页那句结论的筛选：与柱图同一组（服务、命名空间、级别、关键词、环境）；按关键词数要 logs.read（与柱图同一条），
-// 没有时 msg 非空
+// 没有时 msg 非空；容器日志要 pod.logs.read 才数进来
 func logsInsightFilter(r *http.Request, ns, env *string) (model.LogsFilter, string) {
 	q := r.URL.Query()
 	f := model.LogsFilter{Service: q.Get("service"), Level: q.Get("level"), Query: q.Get("query"), Env: env}
@@ -184,6 +184,9 @@ func logsInsightFilter(r *http.Request, ns, env *string) (model.LogsFilter, stri
 	}
 	if f.Query != "" && !middleware.Allowed(middleware.GetPrincipal(r.Context()).Level, middleware.PermLogsRead) {
 		return f, "按关键词统计要有查看日志正文的权限"
+	}
+	if f.Query != "" {
+		f.Kind = LogKindOf(r)
 	}
 	return f, ""
 }
