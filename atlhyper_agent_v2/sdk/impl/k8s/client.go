@@ -15,8 +15,10 @@ package k8s
 import (
 	"fmt"
 	"net/http"
+	"runtime"
 
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/common/buildinfo"
 	"AtlHyper/common/logger"
 
 	"k8s.io/client-go/kubernetes"
@@ -26,6 +28,10 @@ import (
 )
 
 var log = logger.Module("SDK")
+
+// writerName API Server 在对象的 managedFields 里记的「谁改的」（取自 User-Agent 斜杠前的一段）。Master 按它认出
+// 自己做的改动，所以写死：不写时 client-go 用可执行文件的名字，同一个 Agent 换个程序跑就认不出来了
+const writerName = "atlhyper-agent"
 
 // Client K8s 客户端实现
 //
@@ -59,6 +65,7 @@ func NewClient(kubeconfig string) (sdk.K8sClient, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to build k8s config: %w", err)
 	}
+	config.UserAgent = fmt.Sprintf("%s/%s (%s/%s)", writerName, buildinfo.Version(), runtime.GOOS, runtime.GOARCH)
 
 	clientset, err := kubernetes.NewForConfig(config)
 	if err != nil {
