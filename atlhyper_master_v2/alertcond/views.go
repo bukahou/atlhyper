@@ -100,7 +100,7 @@ func (v *readingViews) errorReadings(c *model.AlertCondition) []reading {
 	if !ok {
 		return nil
 	}
-	r := reading{entityKey: aiops.EntityKey("", "error_group", c.Target.Name), kind: "error_group", name: c.Target.Name, value: float64(n.Count)}
+	r := reading{entityKey: aiops.EntityKey("", "error_group", c.Target.Name), kind: "error_group", name: c.Target.Name, value: float64(n.Count), windowed: windowed{covers: time.Duration(spec.WindowSeconds) * time.Second}}
 	if n.Service != "" {
 		// 错误分组还不分环境：服务实体按这一轮服务清单认环境（只有一个环境时就是它）
 		key := aiops.ServiceKeyIndexOf(otelOf(v.of(c.ClusterID).snap)).Key(n.Namespace, n.Service)

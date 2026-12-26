@@ -28,6 +28,7 @@ type reading struct {
 	recoveredAt     time.Time // 看连续失败的：最近一次没打开之后第一次打得开的时刻（ProbeHostStatus.RecoveredAt）
 	// notNew 这一轮不是新证据（服务统计是同一批请求或沿用的，aiops.ServiceStatsNotNew）：照样显示，不推进计时
 	notNew bool
+	windowed
 }
 
 // readings 快照里条件对象的当前值；没采到的对象不出现（⛔ 不当成 0）
@@ -102,13 +103,10 @@ func serviceReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, met
 		if !aiops.ServiceNamespaceMatches(t.Namespace, s.Namespace) || s.Name != t.Name || !t.MatchesEnv(s.Environment) {
 			continue
 		}
-		v, ok := serviceMetric(metric, s.RPS, s.SuccessRate, s.P95Ms)
-		if !ok {
-			continue
+		if r, ok := serviceReading(s, snap.OTel.APMServicesAt, metric); ok { // 目标不带环境 = 各环境都算，每个环境一个读数
+			r.notNew = aiops.ServiceStatsNotNew(snap.OTel, s)
+			out = append(out, r)
 		}
-		// 条件的目标不带环境 = 各环境都算：每个环境一个读数，实体键带各自的环境；带了环境只算那一个
-		out = append(out, reading{entityKey: aiops.ServiceKey(s.Namespace, s.Name, s.Environment), kind: "service", namespace: s.Namespace, name: s.Name, value: v,
-			notNew: aiops.ServiceStatsNotNew(snap.OTel, s)})
 	}
 	if len(out) == 0 && metric == "service.rps" {
 		// 服务列表只含最近 15 分钟有请求的服务：流量全停后它会从列表消失。最近一小时的服务曲线里还有它，
@@ -303,8 +301,9 @@ type verdict struct {
 	breached   []reading // 过线的对象（最过线的在前）
 	subjectKey string    // 事件的主体：最过线的对象所属的工作负载（Pod），或对象自身
 	matched    int       // 看到几个对象
-	// noNewEvidence 有读数、但没有一个是这一轮的新证据（服务统计全是同一批请求或沿用的）：这一轮暂停，不推进也不当回到线内
+	// noNewEvidence 有读数、但都不是这一轮的新证据（服务统计是同一批请求或沿用的）：这一轮暂停
 	noNewEvidence bool
+	calmed        bool // 过着线、可是眼下已经回到线内（calmedDown）
 }
 
 func judge(op string, threshold float64, rs []reading) verdict {
@@ -318,6 +317,7 @@ func judge(op string, threshold float64, rs []reading) verdict {
 			v.breached = append(v.breached, r)
 		}
 	}
+	v.calmed = calmedDown(op, threshold, v.breached)
 	slices.SortFunc(v.breached, func(a, b reading) int {
 		if worse(op, a.value, b.value) {
 			return -1

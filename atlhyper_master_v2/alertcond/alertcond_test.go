@@ -375,6 +375,11 @@ func TestService_MergesIntoOpenIncidentOfSameSubject(t *testing.T) {
 
 	h.sink.open = nil // 那起事件恢复了，条件还满足
 	h.advance(30 * time.Second)
+	h.advance(14 * time.Minute)
+	if len(h.sink.kinds()) != 1 {
+		t.Errorf("错误率是十五分钟的合计，里面还有刚才坏的：先不开 %v", h.sink.kinds())
+	}
+	h.advance(time.Minute)
 	k = h.sink.kinds()
 	if len(k) != 3 || k[1] != aiops.TransitionCreated || k[2] != aiops.TransitionEscalated || h.sink.transitions[1].IncidentID == "inc-host" {
 		t.Fatalf("那起事件不在了：开自己的 %v", k)

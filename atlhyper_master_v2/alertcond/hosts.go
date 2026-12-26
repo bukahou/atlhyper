@@ -91,8 +91,16 @@ func (h openHost) speaksFor(c claim, now time.Time) bool {
 	return severity.AtLeast(h.Severity, c.severity) && c.since.Sub(h.StartedAt) < aiops.RootLongBefore
 }
 
-// openHosts 进行中的事件按（集群, 对象），早开的在前
-type openHosts map[string][]openHost
+// openHosts 进行中的事件按（集群, 对象），早开的在前；active 是它们的编号。读不到时 active 为 nil
+type openHosts struct {
+	by     map[string][]openHost
+	active map[string]bool
+}
+
+// ended 并进的那一起已经不在进行
+func (h openHosts) ended(st *condState) bool {
+	return st.phase == phaseAttached && h.active != nil && !h.active[st.incidentID]
+}
 
 func hostKey(clusterID, subject string) string { return clusterID + "\x00" + subject }
 
@@ -107,7 +115,7 @@ func (h openHosts) lookup(st *condState, conditionID string, c *model.AlertCondi
 		if mine.since.IsZero() {
 			mine.since = now
 		}
-		for _, inc := range h[hostKey(st.clusterID, subject)] {
+		for _, inc := range h.by[hostKey(st.clusterID, subject)] {
 			if ownerOf(inc.Incident) == conditionID {
 				continue
 			}
@@ -128,9 +136,9 @@ func (s *Service) openIncidentsBySubject(ctx context.Context, conds map[string]*
 	list, _, err := s.sink.GetIncidents(ctx, aiops.IncidentQueryOpts{Phase: aiops.PhaseActive, Limit: maxOpenIncidents})
 	if err != nil {
 		log.Warn("读进行中的事件失败，这一轮条件各开各的事件", "err", err)
-		return nil
+		return openHosts{}
 	}
-	out, active := openHosts{}, map[string]*aiops.Incident{}
+	out, active := openHosts{by: map[string][]openHost{}, active: map[string]bool{}}, map[string]*aiops.Incident{}
 	for _, inc := range list {
 		active[inc.ID] = inc
 	}
@@ -147,9 +155,9 @@ func (s *Service) openIncidentsBySubject(ctx context.Context, conds map[string]*
 			}
 		}
 		key := hostKey(inc.ClusterID, inc.Subject)
-		out[key] = append(out[key], host)
+		out.by[key], out.active[inc.ID] = append(out.by[key], host), true
 	}
-	for _, hosts := range out {
+	for _, hosts := range out.by {
 		slices.SortStableFunc(hosts, func(a, b openHost) int { return a.StartedAt.Compare(b.StartedAt) }) // 有几起时并进最早的那起
 	}
 	return out

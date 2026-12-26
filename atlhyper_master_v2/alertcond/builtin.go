@@ -201,6 +201,7 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 			Target: model.ConditionTarget{Kind: model.ConditionTargetHost, Name: it.host}, Metric: it.spec.metric,
 			Severity: it.spec.severity, Enabled: it.routed}
 		s.refreshExpected(st)
+		st.hostGone = hosts.ended(st)
 		emits, drop := st.step(now, c, v, nil, hosts.lookup(st, id, c, v, now), s.planFor(ctx, st, c, now))
 		out = append(out, emits...)
 		if drop {

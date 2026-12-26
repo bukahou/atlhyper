@@ -222,6 +222,7 @@ func (s *Service) tick() {
 		}
 		st.remember(id, c, v)
 		s.refreshExpected(st)
+		st.hostGone = hosts.ended(st)
 		emits, drop := st.step(now, c, v, st.trigger, hosts.lookup(st, id, c, v, now), s.planFor(ctx, st, c, now))
 		out = append(out, emits...)
 		if drop {
