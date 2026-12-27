@@ -12,7 +12,7 @@ export function KeyFields({ draft, editing, models, onChange }: { draft: KeyDraf
   const k = t.ui.credentials.keys;
   const requirement = keyRequirementOf(models, draft.provider);
   const optional = requirement === "clusterIdentity" ? k.keyKeyless : requirement === "selfHosted" ? k.keySelfHosted : undefined;
-  const hint = editing?.state === "set" ? fill(k.keyKeep, { masked: editing.masked }) : editing?.state === "unreadable" ? k.state.unreadable : optional;
+  const hint = editing?.state === "set" ? fill(k.keyKeep, { masked: editing.masked }) : editing?.state === "unreadable" || editing?.state === "needed" ? k.state[editing.state] : optional;
   return (
     <>
       <Field label={k.vendor}>

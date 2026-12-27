@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // ServiceConfig AI 服务的部署级配置（不随提供商存库的）
@@ -41,8 +42,11 @@ type aiServiceImpl struct {
 	newClient func(llm.Config) (llm.LLMClient, error)
 }
 
-// createClient 按配置创建模型客户端
+// createClient 按配置创建模型客户端：发请求的都经这里。没有密钥、地址又不是官方的不建（保存时也拦，这里管以前存下的与密钥解不开的）
 func (s *aiServiceImpl) createClient(cfg llm.Config) (llm.LLMClient, error) {
+	if cfg.APIKey == "" && !model.KeylessAddressAllowed(cfg.Provider, cfg.BaseURL) {
+		return nil, ErrKeyNeeded
+	}
 	if s.newClient != nil {
 		return s.newClient(cfg)
 	}

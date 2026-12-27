@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 const openAIKey = "sk-placeholder-openai-0001"
@@ -61,6 +63,48 @@ func TestAIKey_KeylessMovesFreely(t *testing.T) {
 	m.refused(http.StatusBadRequest, http.MethodPost, "/api/v2/ai/keys", `{"provider":"openai"}`, "apiKey", "required")
 	if keyless := m.key(`{"provider":"anthropic"}`); keyless.State != aiKeyNone {
 		t.Errorf("anthropic 可以不填（集群身份）：%+v", keyless)
+	}
+}
+
+// 用集群身份的厂商没填密钥时只能用官方地址：自己填了地址的不存；填了密钥就可以。
+// 以前存下的列得出来，写明要补密钥；去掉地址或补上密钥就好了
+func TestAIKey_ClusterIdentityStaysOfficial(t *testing.T) {
+	m := newAIModels(t)
+	m.refused(http.StatusBadRequest, http.MethodPost, "/api/v2/ai/keys", `{"provider":"anthropic","baseUrl":"https://api.example.com"}`, "apiKey", "key_for_address")
+	official := m.key(`{"provider":"anthropic","baseUrl":"https://api.anthropic.com/"}`)
+	if official.State != aiKeyNone {
+		t.Errorf("写明官方地址的照存：%+v", official)
+	}
+	path := "/api/v2/ai/keys/" + itoa(official.ID)
+	m.refused(http.StatusBadRequest, http.MethodPut, path, `{"baseUrl":"https://api.example.com"}`, "apiKey", "key_for_address")
+	if k := m.stored(official.ID); k.BaseURL != "https://api.anthropic.com/" {
+		t.Errorf("被拒绝时什么都不该存：%+v", k)
+	}
+	var got AIKeyResponse
+	m.must(http.StatusOK, http.MethodPut, path, `{"baseUrl":"https://api.example.com","apiKey":"sk-placeholder-0009"}`, &got)
+	if got.State != aiKeySet || got.BaseURL != "https://api.example.com" {
+		t.Errorf("填了密钥就可以：%+v", got)
+	}
+
+	old := m.storedKey("anthropic", "", "https://api.example.com")
+	oldModel := m.storedModel("old", old)
+	for _, p := range m.list().Providers {
+		if p.ID == oldModel && p.KeyState != aiKeyNeeded {
+			t.Errorf("以前存下的写明要补密钥：%+v", p)
+		}
+	}
+	m.must(http.StatusOK, http.MethodPut, "/api/v2/ai/keys/"+itoa(old), `{"baseUrl":""}`, &got)
+	if got.State != aiKeyNone {
+		t.Errorf("去掉地址就好了：%+v", got)
+	}
+}
+
+// 厂商清单里「可以不填、用集群身份」的，与「没有密钥时只能用官方地址」管的是同几家
+func TestVendorCatalog_ClusterIdentityIsLimited(t *testing.T) {
+	for _, v := range providerVendors {
+		if (v.keyRequirement == keyClusterIdentity) != model.UsesClusterIdentity(v.id) {
+			t.Errorf("%s：清单写 %s", v.id, v.keyRequirement)
+		}
 	}
 }
 

@@ -9425,7 +9425,7 @@ export interface components {
             name: string;
             models: string[];
             /**
-             * @description 新建时对密钥的要求。required 必须填；clusterIdentity 可以不填（留空走集群身份免密钥）；selfHosted 可以不填（自部署的服务不要密钥）
+             * @description 新建时对密钥的要求。required 必须填；clusterIdentity 可以不填（留空走集群身份免密钥，这时只能用官方地址，自己填了 baseUrl 的回 400 FieldError，field 为 apiKey，problem 为 key_for_address）；selfHosted 可以不填（自部署的服务不要密钥）
              * @enum {string}
              */
             keyRequirement: "required" | "clusterIdentity" | "selfHosted";
@@ -9433,10 +9433,10 @@ export interface components {
             creatable: boolean;
         };
         /**
-         * @description set 存着密钥；none 没有密钥（集群身份，或自己部署的服务）；unreadable 存着，但现有的加密密钥解不开，要重新填
+         * @description set 存着密钥；none 没有密钥（集群身份，或自己部署的服务）；unreadable 存着，但现有的加密密钥解不开，要重新填；needed 没有密钥、却自己填了接口地址：用集群身份的厂商只能用官方地址，补上密钥或去掉地址之前不发请求
          * @enum {string}
          */
-        AIKeyState: "set" | "none" | "unreadable";
+        AIKeyState: "set" | "none" | "unreadable" | "needed";
         /** @description 一家厂商的一把密钥，连同它发往的地址；下面可以接任意多个模型。密钥只写不读，只给掩码 */
         AIKey: {
             id: number;

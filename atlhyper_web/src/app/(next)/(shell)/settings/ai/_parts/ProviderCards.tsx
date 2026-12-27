@@ -37,7 +37,7 @@ export function ProviderCards({ providers, models, canWrite, onEdit, onDelete }:
             <p className="sm">
               {vendorName(p.provider)} · <span className="mono">{p.model}</span>
             </p>
-            <p className={p.keyState === "unreadable" ? "sm t-warn" : "sm mut2"}>
+            <p className={p.keyState === "unreadable" || p.keyState === "needed" ? "sm t-warn" : "sm mut2"}>
               <Icon name="key" /> {p.keyState === "set" ? <span className="mono">{p.apiKeyMasked}</span> : t.ui.credentials.keys.state[p.keyState]}
             </p>
             <p className="sm mut2">{p.roles.length > 0 ? fill(a.usedFor, { roles: p.roles.map((r) => roleName(r, a)).join(t.ui.join.list) }) : a.idle}</p>

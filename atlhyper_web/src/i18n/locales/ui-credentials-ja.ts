@@ -8,7 +8,7 @@ export const credentialsJa: typeof credentialsZh = {
     workload: "AtlHyper 自身のワークロードのため、イメージとレプリカ数はここでは変更できません。管理者も同じです。デプロイ用マニフェスト（git または Helm の設定）で変更してからデプロイしてください。",
   },
   keys: {
-    state: { none: "キーなし（クラスターの認証情報またはセルフホスト）", unreadable: "保存済みのキーを復号できません。入力し直してください" },
+    state: { none: "キーなし（クラスターの認証情報またはセルフホスト）", unreadable: "保存済みのキーを復号できません。入力し直してください", needed: "キーがないのに API のアドレスが指定されています。リクエストは送信していません。キーを入力するか、アドレスを空にしてください" },
     title: "キー",
     aside: "ベンダーごとに一度入力すれば、いくつモデルを接続しても共用します",
     add: "キーを追加",
@@ -26,7 +26,7 @@ export const credentialsJa: typeof credentialsZh = {
     key: "キー",
     keyPlaceholder: "API Key を貼り付け",
     keyKeep: "保存済み（{masked}）。空欄 = 変更しない。ベンダー、またはエンドポイントのホスト・ポート・プロトコルを変えたときは入力し直してください",
-    keyKeyless: "空欄可：クラスターの認証情報を使い、キーなしでアクセスします（クラスター側の設定が必要）",
+    keyKeyless: "空欄可：クラスターの認証情報を使い、キーなしでアクセスします（クラスター側の設定が必要、公式アドレスのみ）",
     keySelfHosted: "セルフホストなら空欄可",
     baseUrl: "エンドポイント",
     baseUrlHint: "セルフホスト（Ollama など）やプロキシ経由のときに入力。空欄 = ベンダーの既定",
@@ -42,6 +42,7 @@ export const credentialsJa: typeof credentialsZh = {
     failed: "キーを保存できませんでした",
     problems: {
       secret_again: "ベンダーまたはエンドポイントを変えたため、キーをもう一度入力してください。保存済みのものは新しい送信先には送りません",
+      key_for_address: "API のアドレスを指定する場合はキーが必要です。クラスターの認証情報（キーなし）で使えるのは公式アドレスだけです",
       required: "このベンダーにはキーが必要です",
       format: "{field}の形式が正しくありません",
       has_credentials: "エンドポイントにユーザー名やパスワードを含めることはできません",

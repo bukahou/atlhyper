@@ -60,7 +60,7 @@ func (h *AIProviderHandler) AIKeysHandler(w http.ResponseWriter, r *http.Request
 	k.CreatedAt = time.Now()
 	k.UpdatedAt = k.CreatedAt
 	if err := h.svc.CreateAIKey(ctx, k); err != nil {
-		handler.WriteInternalError(w, "保存模型密钥失败", err)
+		writeAIKeyError(w, err)
 		return
 	}
 	recordCreatedID(r.Context(), k.ID)
