@@ -26,6 +26,8 @@ type TimeSeriesAggregator interface {
 	FlushSLOSeries() []cluster.SLOServiceTimeSeries
 	// FlushSiteSeries 输出全站的预聚合时序（各入口合起来；P95 由延迟桶相加后取分位）
 	FlushSiteSeries() []cluster.SLOSitePoint
+	// BackfillSite 补上全站时序里没有点的分钟（重启之前的那一段）；已经有的不动
+	BackfillSite(points []cluster.SLOSitePoint)
 	// FlushAPMSeries 输出所有服务的预聚合 APM 时序
 	FlushAPMSeries() []cluster.APMServiceTimeSeries
 	// IngestEdges 摄入服务拓扑的调用关系（调用方 → 下游服务 / 数据库）

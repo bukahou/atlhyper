@@ -1,9 +1,11 @@
 package query
 
 import (
+	"slices"
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 	"AtlHyper/model_v3/slo"
@@ -79,5 +81,27 @@ func TestOverviewSignals_EntryHosts(t *testing.T) {
 	}
 	if got := overviewSignals(snap).EntryHosts; len(got) != 1 || got[slo.ServiceKey("shop", "web")] != "shop.example.com" {
 		t.Errorf("%v", got)
+	}
+}
+
+// 主控重启之后：曲线由 Station 随每份快照带来，收到第一份就是完整的一小时，不从头画起
+func TestGetOverviewSignals_WholeHourFromFirstSnapshot(t *testing.T) {
+	store := datahub.NewStore(datahub.Config{})
+	now := time.Now().UTC().Truncate(time.Minute)
+	otel := &cluster.OTelSnapshot{}
+	for i := 59; i >= 0; i-- {
+		p95 := 80.0
+		otel.SLOSiteSeries = append(otel.SLOSiteSeries, cluster.SLOSitePoint{Timestamp: now.Add(-time.Duration(i) * time.Minute), RPS: 3, P95Ms: &p95})
+	}
+	if err := store.SetSnapshot("demo", &cluster.ClusterSnapshot{ClusterID: "demo", FetchedAt: now, OTel: otel}); err != nil {
+		t.Fatal(err)
+	}
+	q := NewQueryService(QueryServiceDeps{Store: store})
+	sig, err := q.GetOverviewSignals(t.Context(), "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sig.P95Ms) != 60 || slices.Contains(sig.P95Ms, nil) || slices.Contains(sig.RPS, nil) {
+		t.Errorf("P95 %d 个点：%v", len(sig.P95Ms), sig.P95Ms)
 	}
 }
