@@ -28,6 +28,15 @@ func buildService(ctx context.Context, src ServicesSource, req Request) (*model.
 	return withSpan(serviceInsight(d), windowSpan(req, req.APM != nil, apm.SnapshotWindow)), nil
 }
 
+// 服务自己有问题、又不是变慢（CodeServiceSlow）的两句
+const (
+	CodeServiceFailing  = "service.failing"  // {p95Ms, errorPct}：请求失败偏多
+	CodeServiceAbnormal = "service.abnormal" // {p95Ms, errorPct}：失败、延迟都没偏离，别的不对
+)
+
+// ownTroubleWords 服务自己有问题时，总说用哪一句
+var ownTroubleWords = map[string]string{model.ServiceFailing: CodeServiceFailing, model.ServiceSlow: CodeServiceSlow, model.ServiceAbnormal: CodeServiceAbnormal}
+
 func serviceInsight(d *model.ServiceDetailView) *model.Insight {
 	st := d.Service.Status
 	out := &model.Insight{Tone: st.Tone}
@@ -42,8 +51,8 @@ func serviceInsight(d *model.ServiceDetailView) *model.Insight {
 		out.Headline = model.NewPhrase(CodeServiceNoRequests, nil)
 	case !d.Service.Traced:
 		out.Headline = model.NewPhrase(CodeServiceUntraced, nil)
-	case st.Code == model.ServiceSlow:
-		out.Headline = model.NewPhrase(CodeServiceSlow, map[string]any{"p95Ms": d.Service.P95Ms, "errorPct": d.Service.ErrorPct})
+	case model.ServiceOwnTrouble(st.Code):
+		out.Headline = model.NewPhrase(ownTroubleWords[st.Code], map[string]any{"p95Ms": d.Service.P95Ms, "errorPct": d.Service.ErrorPct})
 	case st.Code == model.ServiceOpenIncident:
 		out.Headline = model.NewPhrase(CodeServiceOpenIncident, map[string]any{"p95Ms": d.Service.P95Ms, "errorPct": d.Service.ErrorPct})
 	case len(worse) > 0:
@@ -70,7 +79,7 @@ func serviceInsight(d *model.ServiceDetailView) *model.Insight {
 			out.Detail = append(out.Detail, p)
 		}
 	}
-	usage, tight := usagePhrases(d.Usage, st.Code == model.ServiceSlow || st.Code == model.ServiceAffected)
+	usage, tight := usagePhrases(d.Usage, model.ServiceOwnTrouble(st.Code) || st.Code == model.ServiceAffected)
 	out.Detail = append(out.Detail, usage...)
 	if tight && out.Tone == model.ToneOK {
 		out.Tone = model.ToneWarn
@@ -100,7 +109,7 @@ func vsUsual(abnormal []model.ServiceAbnormalMetric) (model.Phrase, bool) {
 	return model.Phrase{}, false
 }
 
-// usagePhrases 自己的 CPU 与内存：顶着上限的总说（tight = true）；都没顶着时只在 explain（变慢或受波及，要回答「是不是它自己」）时说
+// usagePhrases 自己的 CPU 与内存：顶着上限的总说（tight = true）；都没顶着时只在 explain（自己有问题或受波及，要回答「是不是它自己」）时说
 func usagePhrases(u model.ServiceUsage, explain bool) (out []model.Phrase, tight bool) {
 	if c := u.CPU; c != nil && c.Pct >= u.TightPct {
 		out = append(out, model.NewPhrase(CodeServiceCPUTight, map[string]any{"pod": c.Pod, "pct": c.Pct}))

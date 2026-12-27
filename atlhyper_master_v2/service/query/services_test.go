@@ -13,18 +13,32 @@ import (
 )
 
 func TestServiceStatus(t *testing.T) {
+	risk := func(level string, metrics ...string) *aiops.EntityRisk {
+		r := &aiops.EntityRisk{RiskLevel: level}
+		for _, m := range metrics {
+			r.Signals = append(r.Signals, aiops.RiskSignal{Metric: m})
+		}
+		return r
+	}
 	for name, c := range map[string]struct {
 		risk *aiops.EntityRisk
 		want model.ViewStatus
+		high [2]bool // 失败偏多、延迟偏高
 	}{
-		"没有风险数据":    {nil, model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}},
-		"低风险":       {&aiops.EntityRisk{RiskLevel: "low"}, model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}},
-		"高风险且自己有信号": {&aiops.EntityRisk{RiskLevel: "high", Signals: []aiops.RiskSignal{{}}}, model.ViewStatus{Tone: model.ToneCrit, Code: model.ServiceSlow}},
-		"中风险且自己有信号": {&aiops.EntityRisk{RiskLevel: "medium", Signals: []aiops.RiskSignal{{}}}, model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceSlow}},
-		"只有传播来的风险":  {&aiops.EntityRisk{RiskLevel: "critical"}, model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceAffected}},
+		"没有风险数据":      {nil, model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, [2]bool{}},
+		"低风险":         {risk("low", aiops.MetricAPMErrorRate), model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, [2]bool{}},
+		"在失败、延迟和平时一样": {risk("high", aiops.MetricAPMHighErrorRate, aiops.MetricAPMErrorRate), model.ViewStatus{Tone: model.ToneCrit, Code: model.ServiceFailing}, [2]bool{true, false}},
+		"持续有请求失败":     {risk("medium", aiops.MetricSustainedErrorRate), model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceFailing}, [2]bool{true, false}},
+		"变慢、没有失败":     {risk("medium", aiops.MetricAPMP99Latency), model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceSlow}, [2]bool{false, true}},
+		"又慢又失败，写失败":   {risk("critical", aiops.MetricAPMHighP99Latency, aiops.MetricAPMErrorRate), model.ViewStatus{Tone: model.ToneCrit, Code: model.ServiceFailing}, [2]bool{true, true}},
+		"只是请求少了":      {risk("high", aiops.MetricSustainedRequestDrop), model.ViewStatus{Tone: model.ToneCrit, Code: model.ServiceAbnormal}, [2]bool{}},
+		"只有传播来的风险":    {risk("critical"), model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceAffected}, [2]bool{}},
 	} {
 		if got := ServiceStatus(c.risk); got != c.want {
 			t.Errorf("%s：%+v", name, got)
+		}
+		if row := serviceRow("shop", "cart", nil, nil, nil, c.risk); row.ErrorsHigh != c.high[0] || row.LatencyHigh != c.high[1] || row.Status != c.want {
+			t.Errorf("%s 这一行：失败偏多 %v、延迟偏高 %v", name, row.ErrorsHigh, row.LatencyHigh)
 		}
 	}
 }
@@ -48,7 +62,7 @@ func TestServiceListView(t *testing.T) {
 		},
 	}
 	risks := map[string]*aiops.EntityRisk{
-		aiops.EntityKey("shop", "service", "checkout"): {RiskLevel: "high", RFinal: 0.8, Signals: []aiops.RiskSignal{{}}},
+		aiops.EntityKey("shop", "service", "checkout"): {RiskLevel: "high", RFinal: 0.8, Signals: []aiops.RiskSignal{{Metric: aiops.MetricAPMHighP99Latency}}},
 		aiops.EntityKey("shop", "service", "busy"):     {RiskLevel: "healthy", RFinal: 0.1},
 	}
 	got := serviceListView(snap, risks, incidentRoots{{id: "inc-9", namespace: "shop", service: "checkout"}}, recentReleases{}, nil)

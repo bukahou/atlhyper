@@ -22434,7 +22434,7 @@ components:
     ServiceRow:
       type: object
       additionalProperties: false
-      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, k8s, series, status, incidentId, release, alsoServices]
+      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, k8s, series, status, errorsHigh, latencyHigh, incidentId, release, alsoServices]
       properties:
         release:
           description: 最近 24 小时里最近一次发布之后变差了、现在还没好（state 为 still_worse）；没有变差、已经好了、看不出的为 null
@@ -22520,7 +22520,13 @@ components:
         status:
           allOf:
           - $ref: '#/components/schemas/ViewStatus'
-          description: code 为 slow（自己有异常信号）/ affected（风险是依赖传过来的）/ ok / unknown（还没有风险数据）
+          description: code 为 failing（自己的请求失败偏多）/ slow（自己的延迟偏高，失败没有偏多）/ abnormal（失败、延迟都没偏离，别的不对，如请求少了、错误日志多了）/ affected（风险是依赖传过来的）/ open_incident（有一起还没好的事件）/ ok / unknown（还没有风险数据）；几样都有时写排在前面的
+        errorsHigh:
+          type: boolean
+          description: 是不是错误率偏高（页面只把偏高的那个数标出来）
+        latencyHigh:
+          type: boolean
+          description: 是不是延迟偏高
     MetricRange:
       type: object
       additionalProperties: false
@@ -22890,7 +22896,7 @@ components:
               status:
                 allOf:
                 - $ref: '#/components/schemas/ViewStatus'
-                description: 服务按 AIOps 的「现在」（slow / affected / ok / unknown）；数据库按拓扑的健康；入口按最近 5 分钟这个域名的错误率与 P95 对它的 SLO 目标（没配过的用默认目标，与 SLO 页同一套取法）：errors_over_target（错误率超目标，crit）/ slow_over_target（P95 超目标，warn）/ ok / unknown（这 5 分钟没有请求，或目标没读到）
+                description: 服务按 AIOps 的「现在」（failing / slow / abnormal / affected / ok / unknown，同服务列表）；数据库按拓扑的健康（失败偏多为 failing）；入口按最近 5 分钟这个域名的错误率与 P95 对它的 SLO 目标（没配过的用默认目标，与 SLO 页同一套取法）：errors_over_target（错误率超目标，crit）/ slow_over_target（P95 超目标，warn）/ ok / unknown（这 5 分钟没有请求，或目标没读到）
         edges:
           type: array
           items:
@@ -25589,7 +25595,9 @@ components:
       - services.ok
       - services.busiest
       - services.slowest
+      - service.failing
       - service.slow
+      - service.abnormal
       - service.affected
       - service.ok
       - service.unknown

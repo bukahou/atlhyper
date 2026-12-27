@@ -3,6 +3,7 @@ import { LANGUAGES } from "@/i18n/language-preference";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { incidentsData, resolvedIncidents } from "../data/incidents";
+import { servicesData } from "../data/services";
 import { telemetryData } from "../data/telemetry";
 import { expect, test } from "../support/test";
 
@@ -17,6 +18,21 @@ for (const language of LANGUAGES) {
         const row = table.getByRole("link").first();
         await expect(row.locator(":scope > span").first()).toHaveText(t.ui.services.status.slow);
         expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth), path).toBe(0);
+      }
+    });
+
+    test("在失败、延迟和平时一样的服务：写请求失败，只标出错误率", async ({ page, app, backend, t }) => {
+      const KEY = "GET /api/v2/observe/services";
+      const reply = servicesData[KEY];
+      const [first, ...rest] = reply.items;
+      const failing = { ...first, errorPct: 19.4, p95Ms: 26, status: { tone: "crit" as const, code: "failing" }, errorsHigh: true, latencyHigh: false };
+      backend.on(KEY, { ...reply, items: [failing, ...rest] });
+      for (const path of [paths.services(), paths.home()]) {
+        await app.open(path);
+        const row = page.getByRole("table", { name: t.ui.services.tableTitle }).getByRole("link").first();
+        await expect(row.locator(":scope > span").first()).toHaveText(t.ui.services.status.failing);
+        await expect(row.getByText("19.4%")).toHaveClass(/crit/);
+        await expect(row.locator(".sp em.hot")).toHaveCount(0);
       }
     });
 
