@@ -31,12 +31,30 @@ func mixOf(slow func(m int) int) func(int) []float64 {
 	}
 }
 
+// everyDay 每天这一段（按分钟，第 0 分钟是放的那天早上九点）都是 in，其余是 out
+func everyDay(from, to int, in, out float64) func(int) float64 {
+	const day = 24 * 60
+	return func(m int) float64 { return between(from, to, in, out)(((m % day) + day) % day) }
+}
+
+// pages 主要是程序之间的请求；发布之后有人开着页面，看得多的那几样自己就慢。每个接口都比以前快
+func pages() *playApp {
+	op := func(name string, perHalfHour, more, was, now float64) playOp {
+		return playOp{name: name, even: true, perMin: between(shipped, 9999, more/30, perHalfHour/30), ms: between(shipped, 9999, now, was)}
+	}
+	a := app("cart")
+	a.ops = []playOp{op("POST /snapshot", 240, 240, 83, 26), op("GET /services", 50, 208, 17, 4), op("GET /overview", 50, 208, 22, 6), op("GET /logs/histogram", 2, 51, 112, 79), op("GET /errors", 1, 26, 241, 174)}
+	a.usual = usualUpTo(150)
+	return a.mixed()
+}
+
 func TestClaims_AfterReleases(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		app   func() *playApp
 		play  func(p *play) // nil = 只发一版
 		at    int           // 发布之后第几分钟看
+		days  int           // 主控存着几天的按小时的统计（0 = 八天，-1 = 一个小时都没有）
 		said  []string      // 新的在前
 		wrong string
 	}{
@@ -46,21 +64,46 @@ func TestClaims_AfterReleases(t *testing.T) {
 			a.usual = usualUpTo(250)
 			return a
 		}},
-		{name: "正好赶上每天的高峰：慢了七成，天天都这样", at: 40, said: []string{"1 | still_worse/slower cart !"}, app: func() *playApp {
+		{name: "正好赶上每天的批处理：慢了七成，天天都这样", at: 40, said: []string{"1 | fine"}, app: func() *playApp {
 			a := app("cart")
-			a.ms = between(shipped+2, shipped+90, 70, 40)
+			a.ms = everyDay(shipped+2, shipped+90, 70, 40)
 			return a
-		}, wrong: "每天这时候都这么慢，不是这一版带来的"},
-		{name: "登录变多了：慢的接口从五百分之一变成五分之一，各接口照旧", at: 40, said: []string{"1 | still_worse/slower cart !"}, app: func() *playApp {
+		}},
+		{name: "正好赶上每天的批处理，新版自己又慢了一倍", at: 40, said: []string{"1 | still_worse/slower cart !"}, app: func() *playApp {
 			a := app("cart")
-			a.calls = mixOf(func(m int) int {
-				if m >= shipped+3 {
-					return 12
-				}
-				return 0
-			})
+			batch := everyDay(shipped+2, shipped+90, 70, 40)
+			a.ms = func(m int) float64 { return batch(m) * between(shipped, 9999, 2, 1)(m) }
 			return a
-		}, wrong: "没有一个接口变慢"},
+		}},
+		{name: "前几天这个时候只有一天这么慢：不算每天都这样", at: 40, said: []string{"1 | still_worse/slower cart !"}, app: func() *playApp {
+			a := app("cart")
+			a.ms = func(m int) float64 {
+				return max(between(shipped+2, 9999, 70, 40)(m), between(shipped-2*24*60, shipped-2*24*60+90, 300, 40)(m))
+			}
+			return a
+		}},
+		{name: "每天这个时候都失败几个，今天也一样多", at: 40, said: []string{"1 | fine"}, app: func() *playApp {
+			a := app("cart")
+			a.errPct = everyDay(shipped+2, shipped+90, 8, 0)
+			return a
+		}},
+		{name: "登录变多了：慢的接口从五百分之一变成五分之一，各接口照旧", at: 40, said: []string{"1 | fine"}, app: func() *playApp {
+			a := app("cart")
+			a.ops = []playOp{{name: "GET /cart", perMin: steady(48), ms: steady(40)}, {name: "POST /login", perMin: between(shipped+3, 9999, 12, 0.1), ms: steady(800)}}
+			return a.mixed()
+		}},
+		{name: "登录变多了，新版的登录又慢了三倍", at: 40, said: []string{"1 | still_worse/slower cart !"}, app: func() *playApp {
+			a := app("cart")
+			a.ops = []playOp{{name: "GET /cart", perMin: steady(48), ms: steady(40)}, {name: "POST /login", perMin: between(shipped+3, 9999, 12, 0.1), ms: between(shipped, 9999, 2400, 800)}}
+			return a.mixed()
+		}},
+		{name: "新版多了一个慢接口，以前没见过", at: 40, said: []string{"1 | still_worse/slower cart !"}, app: func() *playApp {
+			a := app("cart")
+			a.ops = []playOp{{name: "GET /cart", perMin: steady(48), ms: steady(40)}, {name: "GET /export", perMin: between(shipped+1, 9999, 6, 0), ms: steady(900)}}
+			return a.mixed()
+		}},
+		{name: "发布后有人开着页面：本来就慢的两个接口从半小时两三个变成七十多个，每个接口都比以前快，主控只存着一天的统计", at: 40, days: 1, said: []string{"1 | fine"}, app: pages},
+		{name: "没有前几天的统计可比，也没有各接口的：照旧说变慢了", at: 40, days: -1, said: []string{"1 | still_worse/slower cart !"}, app: pages},
 		{name: "只放一成给新版，新版慢五倍", at: 40, said: []string{"1 | still_worse/slower cart !"}, app: func() *playApp {
 			a := app("cart")
 			a.calls = mixOf(func(m int) int {
@@ -100,6 +143,9 @@ func TestClaims_AfterReleases(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			p := shipOne(t, c.app())
+			if c.days != 0 {
+				p.history = max(c.days, 0)
+			}
 			if c.play != nil {
 				c.play(p)
 			}

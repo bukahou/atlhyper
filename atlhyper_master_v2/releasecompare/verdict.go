@@ -157,10 +157,16 @@ func (m verdictMetric) certain(c *model.ReleaseCompare, w *model.ReleaseWindow, 
 	return m.notByChance(w, before, high)
 }
 
-// extraReads 要用时才查的两段：发布前最后几分钟、换完之后
+// extraReads 要用时才查的两段：发布前最后几分钟、换完之后；asUsual 看着变差的这一段，是不是平时就会这样（不查 ClickHouse；nil = 不看）
 type extraReads struct {
 	lately, settled func() (*model.ReleaseWindow, error)
+	asUsual         func(m verdictMetric, w *model.ReleaseWindow, high float64) usualReason
 }
+
+// usualReason 高过上沿、可是平时就会这样：前几天这个时候都这样，或只因为慢的（失败多的）接口用得多了
+type usualReason struct{ daily, mix bool }
+
+func (r usualReason) any() bool { return r.daily || r.mix }
 
 // judgeCompare 判一次发布（c.Before、c.After 已有）。这次发布没记下当时的范围 → 只给数；发布后不满样本门槛 → 样本不够；
 // 当时没有学好的平时范围 → 判不了；有一项是这次发布带来的变差 → worse；看着变差、换完之后剩下的请求却不够看 → 样本不够；
@@ -189,6 +195,12 @@ func judgeCompare(c *model.ReleaseCompare, usual map[string]model.ReleaseUsualRa
 		c.Verdict = nil
 		return err
 	}
+	excused := func(m verdictMetric, w *model.ReleaseWindow, high float64) (why usualReason) {
+		if read.asUsual != nil {
+			why = read.asUsual(m, w, high)
+		}
+		return why
+	}
 	unsure, still, better, blip := false, false, false, false
 	for _, m := range verdictMetrics {
 		high, ok := known(m)
@@ -200,8 +212,12 @@ func judgeCompare(c *model.ReleaseCompare, usual map[string]model.ReleaseUsualRa
 		if m.looksWorse(c, c.After, high) {
 			switch certain := m.certain(c, c.After, high); {
 			case !enoughRequests(c.Settled):
-				unsure = unsure || certain
+				unsure = unsure || certain && !excused(m, c.After, high).any()
 			case m.looksWorse(c, c.Settled, high) && m.certain(c, c.Settled, high):
+				if why := excused(m, c.Settled, high); why.any() {
+					one.Daily, one.Mix, w = why.daily, why.mix, c.Settled
+					break
+				}
 				one.Worse, v.Status = true, model.ReleaseVerdictWorse
 			default:
 				w = c.Settled
@@ -218,7 +234,7 @@ func judgeCompare(c *model.ReleaseCompare, usual map[string]model.ReleaseUsualRa
 		case m.clearlyWorse(w, justBefore(c)):
 			one.Already, better = true, true
 		}
-		one.ByChance = one.After > high && !one.Worse && !one.Already && !one.Blip
+		one.ByChance = one.After > high && !one.Worse && !one.Already && !one.Blip && !one.Daily && !one.Mix
 		v.Metrics = append(v.Metrics, one)
 	}
 	switch {

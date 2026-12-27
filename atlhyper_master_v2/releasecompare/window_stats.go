@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops/sustained"
 	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
@@ -25,6 +26,8 @@ type windowStats struct {
 	clusterID   string
 	left, asked int
 	got         map[span][]apmRow
+	// usual 前几天这个时候、各接口平时的样子（主控自己存着的）；没接上为 nil
+	usual *sustained.UsualHours
 }
 
 func (s *windowStats) of(ctx context.Context, w span, id serviceresolve.TracedIdentity) (*model.ReleaseWindow, error) {

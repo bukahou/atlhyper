@@ -88,6 +88,9 @@ type ReleaseVerdictMetric struct {
 	Blip bool `json:"blip"`
 	// ByChance 高过上沿的只是碰巧几个请求，不算变慢、错误变多
 	ByChance bool `json:"byChance"`
+	// Daily 高过上沿，可是前几天这个时候都这样；Mix 高过上沿的只是因为慢的（失败多的）接口用得多了，各接口都和自己平时一样。都不算变差
+	Daily bool `json:"daily"`
+	Mix   bool `json:"mix"`
 }
 
 // ReleaseWindow 一段时间的服务统计；Requests 为 0 时其余为 0（那段时间没有请求）

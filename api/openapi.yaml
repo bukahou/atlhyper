@@ -10343,7 +10343,7 @@ components:
     ReleaseVerdictMetric:
       type: object
       additionalProperties: false
-      required: [metric, after, high, worse, already, blip, byChance]
+      required: [metric, after, high, worse, already, blip, byChance, daily, mix]
       properties:
         metric:
           type: string
@@ -10366,6 +10366,12 @@ components:
         byChance:
           type: boolean
           description: 高过上沿的只是碰巧几个请求，不算变慢、错误变多
+        daily:
+          type: boolean
+          description: 高过上沿，可是前几天这个时候都这样（每天的批处理），不是这次发布带来的
+        mix:
+          type: boolean
+          description: 高过上沿的只是因为慢的（失败多的）接口用得多了，每个接口都和自己平时一样，不是这次发布带来的
     ReleaseWindow:
       type: object
       additionalProperties: false

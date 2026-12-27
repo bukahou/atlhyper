@@ -135,8 +135,13 @@ func (c *clusterTrack) mixOf(tr *track, now, before time.Time, bad ...span) *mix
 	if usual == nil {
 		return nil
 	}
-	m, covered := &mixture{n: tr.ring[len(tr.ring)-1].n}, 0.0
-	for _, row := range c.operations[tr.key] {
+	return mixtureOf(tr.ring[len(tr.ring)-1].n, c.operations[tr.key], usual)
+}
+
+// mixtureOf 服务的 n 个请求由哪些接口组成；接口的数不全时为 nil
+func mixtureOf(n float64, rows []*apm.OperationStats, usual map[string]*usualOperation) *mixture {
+	m, covered := &mixture{n: n}, 0.0
+	for _, row := range rows {
 		one := reading{n: float64(row.SpanCount), errs: float64(row.ErrorCount), meanMs: row.AvgDurationMs, p50: row.P50Ms, p95: row.P95Ms, p99: row.P99Ms}
 		if one.n == 0 {
 			continue
@@ -177,11 +182,24 @@ func (c *clusterTrack) usualOperations(tr *track, now, before time.Time, bad []s
 			return m.operations
 		}
 	}
-	out, read := map[string]*usualOperation{}, false
+	out, waiting := c.hours.usualOperations(tr.key, hours, now, minHour)
+	if waiting || out == nil {
+		return nil
+	}
+	tr.mixes = append(tr.mixes, usualMix{hours: hours, operations: out})
+	tr.mixes = tr.mixes[max(len(tr.mixes)-mixesKept, 0):]
+	return out
+}
+
+// usualOperations 一个服务各接口在这几个小时里合起来的样子；不到 least 个请求的接口说不出平时什么样，不在里面。
+// 一个小时都没存着时为 nil；waiting = 这一份快照的读数用完了，下一份再问
+func (s *hourStore) usualOperations(key string, hours []time.Time, now time.Time, least float64) (out map[string]*usualOperation, waiting bool) {
+	out = map[string]*usualOperation{}
+	read := false
 	for _, hour := range hours {
-		rows, known, waiting := c.hours.operationsAt(hour, tr.key, now)
-		if waiting {
-			return nil
+		rows, known, wait := s.operationsAt(hour, key, now)
+		if wait {
+			return nil, true
 		}
 		read = read || known
 		for i := range rows {
@@ -198,16 +216,14 @@ func (c *clusterTrack) usualOperations(tr *track, now, before time.Time, bad []s
 		}
 	}
 	if !read {
-		return nil
+		return nil, false
 	}
 	for name, one := range out {
-		if one.requests < minHour { // 平时几乎没人用的，说不出平时什么样
+		if one.requests < least {
 			delete(out, name)
 		}
 	}
-	tr.mixes = append(tr.mixes, usualMix{hours: hours, operations: out})
-	tr.mixes = tr.mixes[max(len(tr.mixes)-mixesKept, 0):]
-	return out
+	return out, false
 }
 
 // hoursLike 平时看哪几个整点小时：前几天同一时刻前后各放宽一小时，与 before 之前的几个小时（取法同 usualAt）

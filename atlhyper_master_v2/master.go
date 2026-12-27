@@ -475,7 +475,7 @@ func NewMaster() (*Master, error) {
 	// 组合统一 Service
 	svc := service.NewService(q, cmdOps, adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)
 
-	releaseWatch := watchReleases(changeRecorder, svc, db, store, agentQueries)
+	releaseWatch := watchReleases(changeRecorder, svc, db, store, agentQueries, hourStats)
 
 	// 9. 初始化 AgentSDK
 	agentServer := agentsdk.NewServer(agentsdk.Config{

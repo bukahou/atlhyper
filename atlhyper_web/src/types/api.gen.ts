@@ -4418,6 +4418,10 @@ export interface components {
             blip: boolean;
             /** @description 高过上沿的只是碰巧几个请求，不算变慢、错误变多 */
             byChance: boolean;
+            /** @description 高过上沿，可是前几天这个时候都这样（每天的批处理），不是这次发布带来的 */
+            daily: boolean;
+            /** @description 高过上沿的只是因为慢的（失败多的）接口用得多了，每个接口都和自己平时一样，不是这次发布带来的 */
+            mix: boolean;
         };
         ReleaseWindow: {
             /** Format: date-time */

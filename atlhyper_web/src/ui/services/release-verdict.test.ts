@@ -7,7 +7,7 @@ const units = servicesZh.units;
 const limits = { minutes: 15, requests: 30 };
 type Compare = NonNullable<Parameters<typeof releaseVerdictText>[0]>;
 type Metric = NonNullable<Compare["verdict"]>["metrics"][number];
-const metric = (name: Metric["metric"], after: number, high: number, over: Partial<Metric> = {}): Metric => ({ metric: name, after, high, worse: false, already: false, blip: false, byChance: false, ...over });
+const metric = (name: Metric["metric"], after: number, high: number, over: Partial<Metric> = {}): Metric => ({ metric: name, after, high, worse: false, already: false, blip: false, byChance: false, daily: false, mix: false, ...over });
 /** 判成什么；换完之后、换版那几分钟平常没有 */
 const say = (status: NonNullable<Compare["verdict"]>["status"], metrics: Metric[] = [], more: Partial<Compare> = {}) => releaseVerdictText({ settled: null, switching: null, ...more, verdict: { status, metrics } }, limits, r, units);
 
@@ -39,6 +39,11 @@ describe("发布后变没变坏的那一句", () => {
     expect(say("blip", [metric("errorPct", 2, 1, { blip: true }), metric("p99Ms", 450, 200, { blip: true })], { switching })).toEqual({ tone: "ok", text: "换版那 4 分钟出过错：80 个请求失败了 12 个。换版那 4 分钟慢了一下。换完之后没有变差。" });
     expect(say("worse", [metric("errorPct", 2, 1, { blip: true }), metric("p99Ms", 450, 200, { worse: true })], { switching })?.text).toContain("换版那 4 分钟出过错：80 个请求失败了 12 个。");
     expect(say("few_samples", [], { switching, settled })?.text).toBe("看着变差了，但换完之后的请求不到 30 个，分不出是换版时的事还是新版的事，先不下结论。");
+  });
+  it("高过上沿、可是平时就会这样：写是每天这个时候都这样，还是慢的接口用得多了", () => {
+    expect(say("normal", [metric("p99Ms", 210, 120, { daily: true })])).toEqual({ tone: "ok", text: "P99 210 毫秒，高过平时的上沿 120 毫秒，但前几天这个时候也都这样，不是这次发布带来的。" });
+    expect(say("normal", [metric("errorPct", 0, 1), metric("p99Ms", 210, 120, { mix: true })])?.text).toBe("发布后仍在这个服务平时的范围以内：错误率。P99 210 毫秒，高过平时的上沿 120 毫秒，但只是慢的接口用得多了，每个接口都没有变慢。");
+    expect(say("normal", [metric("errorPct", 3, 1, { mix: true })])?.text).toContain("每个接口都没有错得更多");
   });
   it("碰巧几个慢的：不说仍在平时的范围以内", () => {
     const chance = metric("p99Ms", 900, 200, { byChance: true });

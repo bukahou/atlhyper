@@ -79,7 +79,7 @@ func (r *followedRelease) advance(ctx context.Context, snap *cluster.ClusterSnap
 // judgeDue 到了该算的时候就算一次
 func (r *followedRelease) judgeDue(ctx context.Context, snap *cluster.ClusterSnapshot, stats *windowStats, now time.Time) (bool, error) {
 	if end, ok := r.lateChance(); ok {
-		return r.judge(ctx, snap, stats, end, true)
+		return r.judge(ctx, snap, stats, end, now, true)
 	}
 	if r.check.Final {
 		return false, nil
@@ -96,15 +96,15 @@ func (r *followedRelease) judgeDue(ctx context.Context, snap *cluster.ClusterSna
 		if now.After(r.at.Add(Side + giveUpAfter)) {
 			return false, nil
 		}
-		return r.judge(ctx, snap, stats, end, true)
+		return r.judge(ctx, snap, stats, end, now, true)
 	case !r.check.Judged && !now.Before(first.Add(ingestDelay)):
-		return r.judge(ctx, snap, stats, first, false)
+		return r.judge(ctx, snap, stats, first, now, false)
 	}
 	return false, nil
 }
 
 // judge 发布前一段与发布后 [at, end) 各查一次（发布前的查过就用存着的），逐个服务判
-func (r *followedRelease) judge(ctx context.Context, snap *cluster.ClusterSnapshot, stats *windowStats, end time.Time, final bool) (bool, error) {
+func (r *followedRelease) judge(ctx context.Context, snap *cluster.ClusterSnapshot, stats *windowStats, end, now time.Time, final bool) (bool, error) {
 	ids := servicesBehind(snap, r.workload)
 	next := model.ReleaseCheck{Judged: true, Final: final, ReplacedAt: r.check.ReplacedAt}
 	swapped := r.swapped(snap)
@@ -141,6 +141,7 @@ func (r *followedRelease) judge(ctx context.Context, snap *cluster.ClusterSnapsh
 					return stats.of(ctx, span{later(r.at.Add(-Lately), before.from), r.at}, id)
 				},
 				settled: func() (*model.ReleaseWindow, error) { return stats.of(ctx, swapped.span(r.at, end), id) },
+				asUsual: usualFor(stats.usual, snap, id, r.at, now),
 			}); err != nil {
 				return false, err
 			}

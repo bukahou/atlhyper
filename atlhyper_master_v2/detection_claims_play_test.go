@@ -50,7 +50,7 @@ func watchScene(probed probes.CommandRunner, m *flowMaster, rec *changes.ChangeR
 	}
 	svc := query.NewQueryService(query.QueryServiceDeps{Store: m.store, AIOpsEngine: m.engine, ChangeEventRepo: m.db.ChangeEvents, AdminRepos: query.AdminRepos{Command: m.db.Command}})
 	rec.WithReleaseBaselines(releasecompare.NewReleaseBaselines(svc, svc))
-	return releasecompare.NewReleaseWatcher(releasecompare.WatchDeps{Releases: m.db.ChangeEvents, Clusters: m.store, APM: w})
+	return releasecompare.NewReleaseWatcher(releasecompare.WatchDeps{Releases: m.db.ChangeEvents, Clusters: m.store, APM: w, Hours: w})
 }
 
 // buildClaims 外面的几处、晚到、时钟不对的节点；要看发布之后的留着各段请求
