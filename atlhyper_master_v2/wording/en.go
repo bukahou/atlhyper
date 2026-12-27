@@ -203,7 +203,7 @@ var english = Copy{
 		Recovered:      "Recovered",
 		LinkedRoot:     "Source: {root}",
 		Kinds: map[string]string{
-			"firing": "Triggered", "escalated": "Escalated", "recurred": "Recurred", "flapping": "Flapping", "new_usual": "Accepted as the new usual", "resolved": "Recovered", "repeat": "Reminder", "reoccurring": "Keeps coming back",
+			"firing": "Triggered", "escalated": "Escalated", "recurred": "Recurred", "flapping": "Flapping", "new_usual": "Accepted as the new usual", "resolved": "Recovered", "joined": "More joined", "repeat": "Reminder", "reoccurring": "Keeps coming back",
 		},
 		Labels: Labels{
 			Kind: "Change", Subject: "Object", RootCause: "Leading object", More: "Details", UsualFrom: "How “usually” is measured", Duration: "Duration",

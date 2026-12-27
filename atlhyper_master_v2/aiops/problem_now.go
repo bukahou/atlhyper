@@ -50,11 +50,11 @@ func LevelOf(a *AnomalyResult) *SignalLevel {
 
 // levelIn 现在的数：「12% 的请求失败」「P95 1.4 秒」
 func (unit UsualUnit) levelIn(c *wording.Copy, v float64) string {
-	return wording.Fill(c.Now.LevelNow[string(unit)], "v", unit.amountIn(c, v))
+	return wording.Fill(c.Now.LevelNow[string(unit)], "v", unit.AmountIn(c, v))
 }
 
-// amountIn 一个数带上单位；一秒以上的耗时写秒，最多两位小数
-func (unit UsualUnit) amountIn(c *wording.Copy, v float64) string {
+// AmountIn 一个数带上单位；一秒以上的耗时写秒，最多两位小数
+func (unit UsualUnit) AmountIn(c *wording.Copy, v float64) string {
 	if (unit == UsualMs || unit == UsualP99Ms || unit == UsualAverageMs) && v >= 1000 {
 		return wording.Fill(c.Now.Seconds, "v", strconv.FormatFloat(math.Round(v/10)/100, 'f', -1, 64))
 	}
@@ -67,7 +67,7 @@ func (l *SignalLevel) WordsIn(c *wording.Copy) string {
 	if l.Usual == nil {
 		return now
 	}
-	return wording.Fill(c.Now.WithUsual, "now", now, "usual", l.Unit.amountIn(c, *l.Usual))
+	return wording.Fill(c.Now.WithUsual, "now", now, "usual", l.Unit.AmountIn(c, *l.Usual))
 }
 
 // EntryBehind 从外面打不开的入口背后，一个能接请求的副本都没有的工作负载
@@ -92,7 +92,7 @@ func (u *WorseThanUsual) BriefIn(c *wording.Copy) string {
 	if !known {
 		return now
 	}
-	amount := u.Unit.amountIn(c, usual)
+	amount := u.Unit.AmountIn(c, usual)
 	sentence := c.Now.WithUsualMost
 	switch {
 	case u.Accepted != nil:
@@ -132,7 +132,7 @@ func (u *WorseThanUsual) OperationIn(c *wording.Copy) string {
 		return ""
 	}
 	op := u.Operation
-	amount := func(v float64) string { return u.Unit.amountIn(c, v) }
+	amount := func(v float64) string { return u.Unit.AmountIn(c, v) }
 	if op.Usual == nil {
 		return wording.Fill(c.Now.OperationNew, "operation", op.Name, "now", amount(op.Now))
 	}

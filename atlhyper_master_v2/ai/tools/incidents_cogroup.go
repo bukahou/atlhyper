@@ -15,7 +15,7 @@ var coGroupKindText = map[string]string{
 	model.CoGroupKindReplicas:     "同一组副本先后出了同样的问题",
 	model.CoGroupKindNode:         "一台节点出事（不就绪、重启，或 Pod 网络、磁盘、etcd 出了问题）时一起出的几起（代表是节点那一起）",
 	model.CoGroupKindRelease:      "同一次发布带出的几起（release 是哪一次发布：同步的应用与提交号）",
-	model.CoGroupKindTogether:     "本来互不相干的几处同一分钟一起坏了，多半是同一个原因、源头还不知道（shared 是看得出的共同点，source 为假，不是结论；说不出为 null）",
+	model.CoGroupKindTogether:     "本来互不相干的几处同一分钟一起坏了，源头还不知道（alike 为真是各处同一类毛病，多半是同一个原因；为假是毛病不一样，也可能是碰巧，各处要分开核对；shared 是看得出的共同点，source 为假，不是结论；说不出为 null）",
 	model.CoGroupKindEntry:        "从外面进来都要经过的组件坏了、一起打不开的几个入口（代表是那个组件，shared 是它，source 为真）",
 	model.CoGroupKindDependency:   "被同一个数据库或集群外面的地址拖慢、拖出错的几起（shared 是那一处，source 为真；它自己没有事件）",
 }
@@ -49,6 +49,9 @@ func coGroupOf(g *aiops.IncidentCoGroup) map[string]any {
 	}
 	if g.Shared != nil {
 		out["shared"] = g.Shared
+	}
+	if g.Kind == model.CoGroupKindTogether {
+		out["alike"] = g.Alike
 	}
 	if len(g.Members) > 0 {
 		ids := make([]string, 0, len(g.Members))

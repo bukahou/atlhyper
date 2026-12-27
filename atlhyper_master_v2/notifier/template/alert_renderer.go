@@ -204,15 +204,18 @@ func headLabel(c *wording.Copy, item *Item) string {
 func itemHead(c *wording.Copy, item *Item, now time.Time) string {
 	a := &item.Alert
 	subject := aiops.DescribeEntityIn(c, a.Label(alert.LabelSubject))
-	if subject == "" {
+	switch {
+	case a.SummaryFacts.SaysWho():
+		subject = ""
+	case subject == "":
 		subject = a.TitleText(c)
 	}
 	summary := a.SummaryText(c)
 	if item.Kind == alert.KindRepeat && a.SummaryFacts != nil {
 		summary = a.SummaryFacts.StillBad(c, c.Duration(alertDuration(a, now)))
 	}
-	parts := []string{headLabel(c, item), subject}
-	for _, part := range []string{summary, linkedRootText(c, a)} {
+	parts := []string{headLabel(c, item)}
+	for _, part := range []string{subject, summary, linkedRootText(c, a)} {
 		if part != "" {
 			parts = append(parts, part)
 		}
@@ -386,6 +389,9 @@ func impactOutcomeText(c *wording.Copy, a *alert.Alert) string {
 
 // groupTargetsText 一组里前几个对象；以前落库的没有实体键，照当时写好的原文
 func groupTargetsText(c *wording.Copy, a *alert.Alert) string {
+	if parties := a.SummaryFacts.PartiesText(c); parties != "" {
+		return parties
+	}
 	keys := a.Detail(alert.DetailCoGroupTargetKeys)
 	if keys == "" {
 		return a.Detail(alert.DetailCoGroupTargets)

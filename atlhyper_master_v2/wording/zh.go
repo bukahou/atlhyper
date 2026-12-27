@@ -203,7 +203,7 @@ var chinese = Copy{
 		Recovered:      "好了",
 		LinkedRoot:     "源头：{root}",
 		Kinds: map[string]string{
-			"firing": "触发", "escalated": "升级", "recurred": "复发", "flapping": "反复", "new_usual": "就当新的平时", "resolved": "恢复", "repeat": "重复提醒", "reoccurring": "反复出现",
+			"firing": "触发", "escalated": "升级", "recurred": "复发", "flapping": "反复", "new_usual": "就当新的平时", "resolved": "恢复", "joined": "又多了几个", "repeat": "重复提醒", "reoccurring": "反复出现",
 		},
 		Labels: Labels{
 			Kind: "变化", Subject: "主体", RootCause: "根因实体", More: "细节", UsualFrom: "平时怎么算的", Duration: "持续时间",

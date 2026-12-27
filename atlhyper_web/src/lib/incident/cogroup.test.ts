@@ -130,6 +130,15 @@ describe("一个原因弄坏一片", () => {
     expect(coGroupLines(one("together", true, null), incidentsZh.coGroup, span, whatZh.shared).head).toContain("21 起本来互不相干，却在同一分钟一起坏了，多半是同一个原因，源头还不知道；");
     expect(coGroupLines(one("together", true, shared("database", "mysql:orders")), incidentsZh.coGroup, span, whatZh.shared).head).toContain("看得出它们都调用数据库 mysql:orders；");
   });
+  it("各处的毛病不一样：不说多半是同一个原因", () => {
+    for (const [incidents, words, likely] of [[incidentsZh, "可能是同一个原因，也可能是碰巧", "多半"], [incidentsJa, "偶然重なった可能性", "可能性が高い"], [incidentsEn, "could be one cause or coincidence", "probably"]] as const) {
+      for (const s of [null, shared("node", "node-1")]) {
+        const { head } = coGroupLines({ ...one("together", true, s), alike: false }, incidents.coGroup, span, whatZh.shared);
+        expect(head).toContain(words);
+        expect(head).not.toContain(likely);
+      }
+    }
+  });
   it("共同的入口写出是哪个组件，共同的数据库写出是哪一个", () => {
     expect(coGroupLines(one("entry", false, shared("deployment", "tunnel", "edge", true)), incidentsZh.coGroup, span, whatZh.shared).head).toBe("从外面进来都要经过的 edge/tunnel 坏了，这一起是它带的（一共 21 起），调查与复盘见那个组件的一起：");
     expect(coGroupLines(one("dependency", false, shared("database", "mysql:orders", "", true)), incidentsZh.coGroup, span, whatZh.shared).head).toContain("它们都调用数据库 mysql:orders，");

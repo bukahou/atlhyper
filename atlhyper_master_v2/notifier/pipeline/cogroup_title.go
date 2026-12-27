@@ -36,5 +36,9 @@ func coGroupFacts(check string, targets []string, count int, g *coGroupView) ale
 	if g.release != nil {
 		facts.App, facts.Revision = g.release.App, g.release.Revision
 	}
+	if g.oneCause != "" {
+		g.parties.facts(&facts)
+		facts.Targets, facts.Call, count = nil, g.call, g.parties.size()
+	}
 	return alert.SummaryFacts{Code: alert.SummaryGroup, Count: count, Group: &facts}
 }

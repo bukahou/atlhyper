@@ -132,6 +132,11 @@ func (h *Happened) worseThan(o *Happened) bool {
 	return *a.Now > *b.Now
 }
 
+// Down 说的是工作负载，它现在断着副本
+func (h *Happened) Down() bool {
+	return h != nil && h.Serving != nil && h.Serving.Available < h.Serving.Desired
+}
+
 // left 还剩几个副本能用；不知道的当作都在
 func (h *Happened) left() int {
 	if h.Serving == nil || h.Serving.Desired <= 0 {

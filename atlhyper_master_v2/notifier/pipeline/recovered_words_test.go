@@ -17,9 +17,9 @@ func TestGroupRecovered_NeverSaysBothWays(t *testing.T) {
 		clearing          bool
 		wants, mustNotSay string
 	}{
-		{"错误日志已经降下来", "_cluster/logs/global", true, "全都好了", "还没好的"},
-		{"错误日志还没降下来", "_cluster/logs/global", false, "这几个都好了，一共坏了 1 分钟，还没好的：全集群的错误日志", "全都好了"},
-		{"别的还在确认中", "shop/service/gw", true, "这几个都好了，一共坏了 1 分钟，还没好的：服务 shop/gw", "全都好了"},
+		{"错误日志已经降下来", "_cluster/logs/global", true, "一起坏的 3 个应用都好了：a、b、c，一共坏了 1 分钟", "还没好的"},
+		{"错误日志还没降下来", "_cluster/logs/global", false, "一起坏的 3 个应用都好了：a、b、c，一共坏了 1 分钟，还没好的：全集群的错误日志", "全都好了"},
+		{"别的还在确认中", "shop/service/gw", true, "一起坏的 3 个应用都好了：a、b、c，一共坏了 1 分钟，还没好的：服务 shop/gw", "全都好了"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h := newHarness(t)

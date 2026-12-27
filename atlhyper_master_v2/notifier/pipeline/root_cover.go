@@ -215,6 +215,7 @@ func (p *AlertPipeline) noteImpactOutcome(state *alertState) {
 			left = append(left, subject)
 		}
 	}
+	recovered = notParties(&state.alert, recovered)
 	noteTogether(&state.alert, recovered, left)
 }
 

@@ -43,7 +43,7 @@ func (e *engine) updateOneCause(ctx context.Context, clusterID string, snap *clu
 	}
 	since := e.oneCause.look(clusterID, now)
 	e.oneCause.noteNodes(clusterID, snap.Nodes, since, now)
-	open := e.openForOneCause(clusterID, snap, subjects, since)
+	open := e.openForOneCause(ctx, clusterID, snap, subjects, since)
 	if len(open) < 2 {
 		return
 	}
@@ -92,23 +92,17 @@ func (e *engine) oneCauseRule(ctx context.Context, clusterID string, snap *clust
 	return cogroup.OneCauseRule(g.Kind, e.sharedBy(ctx, clusterID, snap, subjects, inside))
 }
 
-func blamedKey(b *aiops.DependencyBlame) string {
-	if b == nil {
-		return ""
-	}
-	return b.Key()
-}
-
 // openForOneCause 状态机与引擎外开的、还在进行的事件
-func (e *engine) openForOneCause(clusterID string, snap *cluster.ClusterSnapshot, subjects map[string]string, since time.Time) []onecause.Incident {
+func (e *engine) openForOneCause(ctx context.Context, clusterID string, snap *cluster.ClusterSnapshot, subjects map[string]string, since time.Time) []onecause.Incident {
 	graph := e.corr.GetGraph(clusterID)
 	var out []onecause.Incident
 	add := func(id, subjectKey, sev string, started time.Time, host string) {
+		happened := e.incidentStore.Happened(ctx, id).Latest
 		_, typ, _ := aiops.SplitEntityKey(subjectKey)
 		group, rule := e.coGroups.Member(id)
 		inc := onecause.Incident{ID: id, Subject: subjectKey, Object: objectBehind(graph, subjects, subjectKey), StartedAt: started, Root: e.links.rootOf(id), Group: group,
-			Blamed: blamedKey(e.blames.blamedOf(id)), Unreachable: host != "", Host: host, Node: typ == "node", Logs: subjectKey == correlator.LogsGlobalKey, Slight: !severity.AtLeast(sev, severity.Medium), Planned: e.expected.has(id),
-			Vague: !started.Before(since) && started.Before(since.Add(firstLook))}
+			Blamed: e.blames.keyOf(id), Unreachable: host != "", Host: host, Node: typ == "node", Logs: subjectKey == correlator.LogsGlobalKey, Slight: !severity.AtLeast(sev, severity.Medium), Planned: e.expected.has(id),
+			Down: happened.Down(), Vague: !started.Before(since) && started.Before(since.Add(firstLook))}
 		if group != "" {
 			inc.Kind = cogroup.KindOf(rule)
 		}

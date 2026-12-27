@@ -41,15 +41,7 @@ func (s *Store) RefreshHappened(ctx context.Context, incidentID string, risk *ai
 func (s *Store) keepHappened(ctx context.Context, incidentID string, next func(aiops.HappenedRecord) (aiops.HappenedRecord, bool)) {
 	s.happened.mu.Lock()
 	defer s.happened.mu.Unlock()
-	record, known := s.happened.records[incidentID]
-	if !known { // 主控重启之后第一次：接着库里的那一份
-		if row, err := s.repo.GetByID(ctx, incidentID); err != nil {
-			log.Warn("读事件记下的「出了什么事」失败", "id", incidentID, "err", err)
-		} else if row != nil {
-			record = aiops.ParseHappenedRecord(row.HappenedJSON)
-		}
-	}
-	record, changed := next(record)
+	record, changed := next(s.happenedLocked(ctx, incidentID))
 	if s.happened.records == nil {
 		s.happened.records = map[string]aiops.HappenedRecord{}
 	}
@@ -61,6 +53,34 @@ func (s *Store) keepHappened(ctx context.Context, incidentID string, next func(a
 	s.submit(ctx, pendingWrite{"记下出了什么事 " + incidentID, func(ctx context.Context) error {
 		return s.repo.SetHappened(ctx, incidentID, stored)
 	}})
+}
+
+// Happened 还没关闭的这一起记着的「出了什么事」；没有记着的为空的一份
+func (s *Store) Happened(ctx context.Context, incidentID string) aiops.HappenedRecord {
+	s.happened.mu.Lock()
+	defer s.happened.mu.Unlock()
+	return s.happenedLocked(ctx, incidentID)
+}
+
+// happenedLocked 记着的那一份；主控重启之后第一次，接着库里的
+func (s *Store) happenedLocked(ctx context.Context, incidentID string) aiops.HappenedRecord {
+	record, known := s.happened.records[incidentID]
+	if known {
+		return record
+	}
+	row, err := s.repo.GetByID(ctx, incidentID)
+	switch {
+	case err != nil:
+		log.Warn("读事件记下的「出了什么事」失败", "id", incidentID, "err", err)
+		return record
+	case row != nil:
+		record = aiops.ParseHappenedRecord(row.HappenedJSON)
+	}
+	if s.happened.records == nil {
+		s.happened.records = map[string]aiops.HappenedRecord{}
+	}
+	s.happened.records[incidentID] = record
+	return record
 }
 
 // StillOpen 库里的这一起还在进行（警告 / 事件中）

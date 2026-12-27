@@ -51,3 +51,31 @@ func TestGetIncidents_CoGroupFolded(t *testing.T) {
 		}
 	}
 }
+
+// 一个原因弄坏一片的：同一个应用的工作负载、服务算一个，入口算它背后坏了的那个；各处毛病一不一样一起给出
+func TestCoGroup_AppsAndAlike(t *testing.T) {
+	happened := func(h aiops.Happened) string { return aiops.HappenedRecord{Latest: &h}.JSON() }
+	crash := func(reason string) string {
+		return happened(aiops.Happened{Problem: &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: reason}})
+	}
+	row := func(subject, what string) *database.AIOpsIncident {
+		return &database.AIOpsIncident{ID: subject, CoGroupID: "g", State: "incident", Subject: subject, CoGroupRule: "together:", HappenedJSON: what}
+	}
+	entry := row("shop/ingress/web", happened(aiops.Happened{Detector: &aiops.DetectorTrigger{Key: "probe_unreachable", Target: "web.example.com"}, Behind: &aiops.EntryBehind{Subject: "shop/deployment/cart"}}))
+	entry.DetectorTarget = "web.example.com"
+	rows := []*database.AIOpsIncident{row("shop/deployment/cart", crash("NotReady")), row("shop/service/cart@prod", crash("NotReady")), row("pay/deployment/billing", crash("NotReady")), entry, row("_cluster/logs/global", "")}
+	s, _ := openSQLiteStore(t)
+	if g := s.coGroupOf(context.Background(), "g", "g", rows, false); g.Apps != 2 || !g.Alike || g.Size != 5 {
+		t.Errorf("得 %+v", g)
+	}
+	rows[2].HappenedJSON = crash("ImagePullBackOff")
+	if g := s.coGroupOf(context.Background(), "g", "g", rows, false); g.Alike {
+		t.Error("一个没就绪、一个拉不到镜像，不是同一类")
+	}
+	for _, r := range rows {
+		r.CoGroupRule = ""
+	}
+	if g := s.coGroupOf(context.Background(), "g", "g", rows, false); g.Apps != 0 || !g.Alike {
+		t.Errorf("别的几种组不数、不分：%+v", g)
+	}
+}

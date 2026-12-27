@@ -31,6 +31,9 @@ type coGroupView struct {
 	// oneCause 一个原因弄坏一片的哪一种（model.CoGroupKind*）、按什么规则、共同的那一处；其余为空（见 one_cause.go）
 	oneCause, rule string
 	shared         *aiops.SharedObject
+	// parties 一个原因弄坏一片的：真的坏了的各处（describeParties 写上）；call 共同的数据库、外部地址现在怎样，说不出为 nil
+	parties groupParties
+	call    *alert.GroupCall
 	// signal / reason 节点组：代表那一起出的什么问题（与单起事件的标题同一对）；还不知道为空串
 	signal, reason string
 }

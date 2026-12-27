@@ -41,7 +41,9 @@ describe("事件列表的一行", () => {
   it("一个原因弄坏一片的：写几个一起坏、共同的那一处；代表好了、里面还有没好的写还剩谁", () => {
     const group = (over: object) => ({ id: "inc-1", representative: true, size: 21, ongoing: 21, windowSeconds: 120, release: null, shared: null, members: [], ...over }) as unknown as Incident["coGroup"];
     const together = incident({ what: what("no_pods"), coGroup: group({ kind: "together" }) });
-    expect(rowText(together, true, texts)).toEqual({ title: "21 个对象同一分钟一起坏了", notes: ["多半是同一个原因，源头还不知道"] });
+    expect(rowText(together, true, texts)).toEqual({ title: "21 个应用同一分钟一起坏了", notes: ["多半是同一个原因，源头还不知道"] });
+    const unlike = incident({ what: what("no_pods"), coGroup: group({ kind: "together", apps: 4, alike: false }) });
+    expect(rowText(unlike, true, texts)).toEqual({ title: "4 个应用同一分钟一起坏了", notes: ["毛病不一样，可能是同一个原因，也可能是碰巧"] });
     const shared = incident({ what: what("no_pods"), coGroup: group({ kind: "together", shared: { kind: "node", namespace: "", name: "node-1", source: false } }) });
     expect(rowText(shared, true, texts).notes).toEqual(["多半是同一个原因，源头还不知道；它们都在节点 node-1 上"]);
     const tunnel = { kind: "deployment", namespace: "edge", name: "tunnel", source: true };

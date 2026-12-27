@@ -12,7 +12,7 @@ const member = (name: string, i: number, state: Schemas["AIOpsIncidentLinkRef"][
 });
 
 const group = (over: Partial<Schemas["AIOpsIncidentCoGroup"]> = {}): Schemas["AIOpsIncidentCoGroup"] => ({
-  id: ACTIVE_INCIDENT, representative: true, kind: "together", size: 4, ongoing: 4, windowSeconds: 120, release: null, shared: null, members: NAMES.map((n, i) => member(n, i)), ...over,
+  id: ACTIVE_INCIDENT, representative: true, kind: "together", size: 4, apps: 4, alike: true, ongoing: 4, windowSeconds: 120, release: null, shared: null, members: NAMES.map((n, i) => member(n, i)), ...over,
 });
 
 const self = { subject: "ns-0/deployment/tunnel", subjectType: "deployment", subjectNamespace: "ns-0", subjectName: "tunnel" };
@@ -21,8 +21,17 @@ test("同一分钟一起坏的：标题写几个一起坏、源头还不知道�
   backend.on("GET /api/v2/aiops/incidents/{id}/investigation", notInvestigated);
   backend.on("GET /api/v2/aiops/incidents/{id}", { ...incidentDetail, ...self, showcase: [], impacts: [], impacted: [], coGroup: group() });
   await app.open(paths.incident(ACTIVE_INCIDENT));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("4 个对象同一分钟一起坏了");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("4 个应用同一分钟一起坏了");
   await expect(page.getByText("多半是同一个原因，源头还不知道").first()).toBeVisible();
+});
+
+test("各处的毛病不一样：不说多半是同一个原因；同一个应用的几起只数一个", async ({ page, app, backend }) => {
+  backend.on("GET /api/v2/aiops/incidents/{id}/investigation", notInvestigated);
+  backend.on("GET /api/v2/aiops/incidents/{id}", { ...incidentDetail, ...self, showcase: [], impacts: [], impacted: [], coGroup: group({ alike: false, apps: 3 }) });
+  await app.open(paths.incident(ACTIVE_INCIDENT));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("3 个应用同一分钟一起坏了");
+  await expect(page.getByText("可能是同一个原因，也可能是碰巧").first()).toBeVisible();
+  await expect(page.getByText("多半是同一个原因", { exact: false })).toHaveCount(0);
 });
 
 test("共同的入口：标题写是哪个组件断了，说得出共同的那一处", async ({ page, app, backend }) => {

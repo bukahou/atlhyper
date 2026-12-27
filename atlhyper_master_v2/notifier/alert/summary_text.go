@@ -1,6 +1,7 @@
 package alert
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -81,6 +82,9 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		}
 		return wording.Fill(t.ProbeOpensAgain, "host", f.Detector.Target, "span", f.lasted(c))
 	case SummaryGroupRecovered:
+		if f.Group.oneCause() {
+			return f.oneCauseOver(c)
+		}
 		if len(f.Left) > 0 { // 后面接着写还没好的，前面不说全都好了
 			return wording.Fill(t.GroupRecoveredSome, "span", f.lasted(c))
 		}
@@ -90,16 +94,10 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 	case SummaryNewUsual:
 		return wording.Fill(t.NewUsual, "who", f.NewUsual.Actor, "at", f.At.UTC().Format(wording.ShortTime), "levels", aiops.LevelsIn(c, f.NewUsual.Items))
 	case SummaryGroup:
-		targets := GroupTargetsText(c, f.Group.Targets, f.Count)
-		switch shared := f.Group.Shared; {
-		case f.Group.Recovered > 0:
-			return wording.Fill(c.OneCause.Partly, "n", f.Group.Recovered, "targets", GroupTargetsText(c, f.Group.Targets, f.Count-f.Group.Recovered))
-		case f.Group.Check == CoGroupCheckTogether && shared != nil:
-			return wording.Fill(c.OneCause.TogetherShared, "shared", wording.Fill(c.OneCause.Shared[shared.Kind], "name", shared.Title()), "targets", targets)
-		case f.Group.Check == CoGroupCheckTogether:
-			return wording.Fill(c.OneCause.Together, "targets", targets)
+		if f.Group.oneCause() {
+			return f.oneCauseText(c, c.Duration(f.At.Sub(f.Since)))
 		}
-		return targets
+		return GroupTargetsText(c, f.Group.Targets, f.Count)
 	case SummaryRaw:
 		return f.Raw
 	}
@@ -129,6 +127,17 @@ func (f *SummaryFacts) StillBad(c *wording.Copy, span string) string {
 	if p := said.Problem; p != nil && p.Usual != nil { // 前面已经写了多久
 		short := *said
 		short.At, said = time.Time{}, &short
+	}
+	if f.SaysWho() { // 还剩谁、已经多久都写在里面了
+		return f.oneCauseText(c, span)
+	}
+	if f.Code == SummaryGroup && f.Group.oneCause() { // 又提醒一次：不分哪几处是后来的
+		whole, group := *f, *f.Group
+		group.Parties = slices.Clone(group.Parties)
+		for i := range group.Parties {
+			group.Parties[i].Added = false
+		}
+		whole.Group, f = &group, &whole
 	}
 	what := said.now(c)
 	if f.Code == SummaryGroup || f.Code == SummaryRaw || f.Code == SummaryOverdue {
@@ -202,6 +211,8 @@ func (f *SummaryFacts) lasted(c *wording.Copy) string {
 	switch {
 	case len(f.Left) > 0:
 		return joined(c, text, wording.Fill(c.Now.StillLeft, "list", GroupTargetsText(c, f.Left[:min(len(f.Left), leftListed)], len(f.Left))))
+	case f.Together > 0 && f.Group.oneCause():
+		return joined(c, text, wording.Fill(c.OneCause.Also, "n", f.Together))
 	case f.Together > 0:
 		return joined(c, text, wording.Fill(c.Now.TogetherToo, "n", f.Together))
 	}
@@ -220,7 +231,7 @@ func (f *SummaryFacts) overdue(c *wording.Copy) string {
 	return wording.Fill(c.Summary.OverdueThenWhat, "what", f.now(c), "overdue", why)
 }
 
-// GroupTargetsText 一组里前几个对象：每个写成「类型 命名空间/名字」（域名原样）；没列完的末尾写 …
+// GroupTargetsText 一组里前几个对象：每个写成「类型 命名空间/名字」（域名原样）；没列完的写一共几个
 func GroupTargetsText(c *wording.Copy, targets []string, count int) string {
 	names := make([]string, len(targets))
 	for i, target := range targets {
@@ -228,7 +239,7 @@ func GroupTargetsText(c *wording.Copy, targets []string, count int) string {
 	}
 	listed := strings.Join(names, c.Words.ListSeparator)
 	if count > len(targets) {
-		listed += " …"
+		return wording.Fill(c.OneCause.Listed, "list", listed, "n", count)
 	}
 	return listed
 }

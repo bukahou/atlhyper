@@ -20,7 +20,7 @@ export interface CoGroupTexts {
   /** 同一次发布带出的几起（{app}、{revision} 是哪一次发布）：替换上面同名的几句 */
   release?: Partial<CoGroupTexts>;
   /** 一个原因弄坏一片的几种（{shared} 是共同的那一处，见 sharedText）：替换上面同名的几句 */
-  together?: Partial<CoGroupTexts> & { headShared: string };
+  together?: Partial<CoGroupTexts> & { headShared: string; headUnlike: string; headUnlikeShared: string };
   entry?: Partial<CoGroupTexts>;
   dependency?: Partial<CoGroupTexts>;
 }
@@ -38,8 +38,12 @@ export function sharedText(shared: IncidentCoGroup["shared"], kinds: Record<stri
 }
 
 /** 按组的种类取文字：副本组用 replicas 里的几句，节点组用 node 里的几句，其余照旧 */
-function textsFor(g: Pick<IncidentCoGroup, "kind" | "shared">, texts: CoGroupTexts): CoGroupTexts {
-  if (g.kind === "together" && texts.together) return { ...texts, ...texts.together, ...(g.shared ? { head: texts.together.headShared } : {}) };
+function textsFor(g: Pick<IncidentCoGroup, "kind" | "shared" | "alike">, texts: CoGroupTexts): CoGroupTexts {
+  if (g.kind === "together" && texts.together) {
+    const t = texts.together;
+    const [plain, shared] = g.alike === false ? [t.headUnlike, t.headUnlikeShared] : [t.head ?? texts.head, t.headShared]; // 各处的毛病不一样时不说「多半是同一个原因」
+    return { ...texts, ...t, head: g.shared ? shared : plain };
+  }
   if (g.kind === "entry" && texts.entry) return { ...texts, ...texts.entry };
   if (g.kind === "dependency" && texts.dependency) return { ...texts, ...texts.dependency };
   if (g.kind === "replicas" && texts.replicas) return { ...texts, ...texts.replicas };

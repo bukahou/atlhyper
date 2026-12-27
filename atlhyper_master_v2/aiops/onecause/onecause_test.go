@@ -37,6 +37,11 @@ func under(root string, inc Incident) Incident {
 	return inc
 }
 
+func down(inc Incident) Incident {
+	inc.Down = true
+	return inc
+}
+
 // released 名字以 released- 开头的一分钟前自己发布过
 func released(inc Incident) time.Time {
 	if strings.HasPrefix(inc.ID, "released-") {
@@ -109,6 +114,8 @@ func TestDecide(t *testing.T) {
 		{"一片入口与一片被同一处拖坏的，同一刻：是一件", []Incident{entry("a", 0), entry("b", 0), entry("e", 0), byDB(workload("c", 20*s), "db1"), byDB(workload("d", 30*s), "db1")}, "together c：entry-a entry-b entry-e c d", 0},
 		{"先看出组件与入口，再看出别处", []Incident{inGroup(entry("a", 0), "tunnel", byEntry), inGroup(entry("b", 0), "tunnel", byEntry), inGroup(tunnel, "tunnel", byEntry), workload("c", 30*s), workload("d", 30*s)}, "together tunnel：tunnel entry-a entry-b c d", 0},
 
+		{"挂在别人下面、自己也断着的写进来，只是跟着慢的不写", []Incident{workload("a", 0), under("a", down(workload("b", 10*s))), under("a", workload("x", 10*s)), workload("c", 0), workload("d", 0)}, "together a：a c d b", 0},
+		{"挂在用同一个数据库的别人下面、自己也在调它的写进来", []Incident{byDB(workload("a", 0), "db1"), byDB(workload("b", 0), "db1"), under("a", byDB(workload("c", 30*s), "db1")), under("a", workload("x", 30*s))}, "dependency a：a b c", 0},
 		{"几个网址一起打不开自成一组，背后坏了四处、两两互相调用", []Incident{
 			under("a", inGroup(entry("b", 0), "entry-b", model.CoGroupKindSimultaneous)), under("c", inGroup(entry("d", 0), "entry-b", model.CoGroupKindSimultaneous)), under("c", inGroup(entry("c", 0), "entry-b", model.CoGroupKindSimultaneous)),
 			workload("a", 0), workload("b", 40*s), workload("c", 20*s), workload("d", 60*s)}, "together a：a c b d", 0},

@@ -155,8 +155,13 @@ const (
 	// DetailCoGroupShared、DetailCoGroupSharedName 共同的那一处是哪一种（aiops.Shared*，共同的入口是那个组件的类型）、叫什么；说不出没有
 	DetailCoGroupShared     = "coGroupShared"
 	DetailCoGroupSharedName = "coGroupSharedName"
-	// DetailCoGroupTold 告诉人的时候里面几个；DetailCoGroupMore 牵连变多已经补说过一次；DetailCoGroupLeft 已经说过还剩几个没好
-	DetailCoGroupTold = "coGroupTold"
+	// DetailCoGroupHow 共同的数据库、外部地址是在出错还是变慢（CoGroupHow*）；说不准为空
+	DetailCoGroupHow  = "coGroupHow"
+	CoGroupHowFailing = "failing"
+	CoGroupHowSlow    = "slow"
+	// DetailCoGroupNamed 第一条里写到过的那几处（命名空间/名字，或域名），逗号分隔
+	DetailCoGroupNamed = "coGroupNamed"
+	// DetailCoGroupMore 牵连变多已经补说过一次；DetailCoGroupLeft 已经说过还剩几个没好
 	DetailCoGroupMore = "coGroupMore"
 	DetailCoGroupLeft = "coGroupLeft"
 	// DetailCoGroupUnsaid 合成时里面的都各自说过、没有另说，合成的这一条还没真的告诉过人

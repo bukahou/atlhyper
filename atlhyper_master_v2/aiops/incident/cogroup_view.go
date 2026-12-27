@@ -23,7 +23,11 @@ func (s *Store) coGroupOf(ctx context.Context, incidentID, groupID string, rows 
 	if kind == model.CoGroupKindRelease {
 		g.Release = releaseOfRows(rows)
 	}
-	g.Shared = cogroup.SharedOf(oneCauseRuleOf(rows))
+	g.Shared, g.Alike = cogroup.SharedOf(oneCauseRuleOf(rows)), true
+	if cogroup.IsOneCauseRule(oneCauseRuleOf(rows)) {
+		apps, troubles := brokenApps(rows)
+		g.Apps, g.Alike = apps, kind != model.CoGroupKindTogether || aiops.AlikeTroubles(troubles)
+	}
 	g.OpenedAt = make(map[string]time.Time, len(rows))
 	for _, row := range rows {
 		g.OpenedAt[row.ID] = row.CreatedAt
@@ -35,6 +39,30 @@ func (s *Store) coGroupOf(ctx context.Context, incidentID, groupID string, rows 
 		}
 	}
 	return g
+}
+
+// brokenApps 一组里真的坏了几个应用、各是哪一类毛病。从外面打不开的入口算它背后坏了的那个；跟着来的错误日志不算
+func brokenApps(rows []*database.AIOpsIncident) (int, []aiops.Trouble) {
+	seen := map[string]bool{}
+	var troubles []aiops.Trouble
+	for _, row := range rows {
+		happened := aiops.ParseHappenedRecord(row.HappenedJSON)
+		h := happened.Worst
+		if StillOpen(row) {
+			h = happened.Latest
+		}
+		switch {
+		case aiops.IsClusterLogs(row.Subject):
+		case row.DetectorTarget != "":
+			if h != nil && h.Behind != nil {
+				seen[aiops.AppKey(h.Behind.Subject)] = true
+			}
+		default:
+			seen[aiops.AppKey(row.Subject)] = true
+			troubles = append(troubles, aiops.TroubleOf(h))
+		}
+	}
+	return len(seen), troubles
 }
 
 // coGroupRows 一组里的各起；读不到时为空（只留日志）

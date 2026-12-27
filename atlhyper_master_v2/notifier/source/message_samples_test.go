@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -62,6 +63,32 @@ func messageSamples(at time.Time) []sample {
 			alert.DetailCoGroupTargetKeys: "_cluster/node/node-1,shop/deployment/checkout,shop/service/cart"}}
 	group.Say(alert.SummaryFacts{Code: alert.SummaryGroup, Count: 7, Group: &alert.GroupFacts{Check: alert.CoGroupCheckNode, Node: "node-1",
 		Targets: []string{"_cluster/node/node-1", "shop/deployment/checkout", "shop/service/cart"}}})
+	// 一个原因弄坏一片的几种
+	oneCause := func(kind alert.Kind, code alert.SummaryCode, count string, details map[string]string, facts alert.GroupFacts) template.Item {
+		a := alert.Alert{Source: alert.SourceIncident, ClusterID: "prod", Severity: alert.SeverityHigh, Status: alert.StatusFiring, Kind: kind, StartsAt: at.Add(-22 * time.Minute),
+			Details: map[string]string{alert.DetailIncidentID: "inc-1", alert.DetailCoGroupCheck: facts.Check, alert.DetailCoGroupSize: count}}
+		for k, v := range details {
+			a.Details[k] = v
+		}
+		if code == alert.SummaryGroupRecovered {
+			ended := at
+			a.Status, a.EndsAt = alert.StatusResolved, &ended
+		}
+		a.Say(alert.SummaryFacts{Code: code, At: at, Since: a.StartsAt, LastedSeconds: 22 * 60, Group: &facts})
+		return template.Item{Alert: a, Kind: kind}
+	}
+	party := func(subject string, trouble aiops.Trouble) alert.GroupParty {
+		return alert.GroupParty{Subject: subject, Trouble: trouble}
+	}
+	three := []alert.GroupParty{party("crm/deployment/contacts", aiops.TroubleDown), party("media/deployment/gallery", aiops.TroubleDown), party("pay/deployment/billing", aiops.TroubleDown)}
+	unlike := append(slices.Clone(three), party("shop/deployment/catalog", aiops.TroubleMemoryKilled))
+	added := append(slices.Clone(three), alert.GroupParty{Subject: "shop/deployment/cart", Trouble: aiops.TroubleDown, Added: true})
+	left := []alert.GroupParty{party("crm/deployment/contacts", aiops.TroubleMemoryKilled), {Subject: "media/deployment/gallery", Trouble: aiops.TroubleDown, Good: true}, {Subject: "pay/deployment/billing", Trouble: aiops.TroubleDown, Good: true}}
+	orders := &aiops.SharedObject{Kind: aiops.SharedDatabase, Name: "mysql:orders", Source: true}
+	ordersFail := map[string]string{alert.DetailCoGroupShared: orders.Kind, alert.DetailCoGroupSharedName: orders.Name, alert.DetailCoGroupHow: alert.CoGroupHowFailing}
+	callers := []alert.GroupParty{party("pay/service/billing@prod", aiops.TroubleFailing), party("shop/service/cart@prod", aiops.TroubleFailing), party("shop/service/orders@prod", aiops.TroubleFailing)}
+	tunnel := &aiops.SharedObject{Kind: "deployment", Namespace: "edge", Name: "tunnel", Source: true}
+	sites := []string{"cart.example.com", "docs.example.com", "pay.example.com", "shop.example.com", "www.example.com"}
 	plan := ActivityNotice(aiops.IncidentActivity{Kind: aiops.ActivityPlanFailed, IncidentID: "inc-1", At: at, Plan: &aiops.PlanActivity{Title: "checkout", Target: "shop/deployment/checkout",
 		Code: model.PlanCodeChangedElsewhere, Change: model.ChangeScale, TakenOver: &aiops.PlanTakenOver{Kind: model.PlanTakenByWriter, By: "kubectl"}}})
 	handed := ActivityNotice(aiops.IncidentActivity{Kind: aiops.ActivityHandedOff, IncidentID: "inc-1", At: at, Actor: "alice", To: "bob", Note: "checkout"})
@@ -109,6 +136,15 @@ func messageSamples(at time.Time) []sample {
 		{name: "恢复", item: item(resolved)},
 		{name: "重复提醒", item: template.Item{Alert: open, Kind: alert.KindRepeat}},
 		{name: "归组", item: item(group)},
+		{name: "几个应用同一分钟一起坏了", item: oneCause(alert.KindFiring, alert.SummaryGroup, "3", nil, alert.GroupFacts{Check: alert.CoGroupCheckTogether, Alike: true, Parties: three, Hosts: sites})},
+		{name: "几个应用同一分钟一起坏了，毛病不一样", item: oneCause(alert.KindFiring, alert.SummaryGroup, "4", nil, alert.GroupFacts{Check: alert.CoGroupCheckTogether, Parties: unlike})},
+		{name: "一起坏的又多了一个", item: oneCause(alert.KindEscalated, alert.SummaryGroup, "4", nil, alert.GroupFacts{Check: alert.CoGroupCheckTogether, Alike: true, Parties: added})},
+		{name: "一起坏的好了两个，还剩一个", item: oneCause(alert.KindRepeat, alert.SummaryGroup, "3", nil, alert.GroupFacts{Check: alert.CoGroupCheckTogether, Recovered: 2, Parties: left})},
+		{name: "一起坏的都好了", item: oneCause(alert.KindResolved, alert.SummaryGroupRecovered, "3", nil, alert.GroupFacts{Check: alert.CoGroupCheckTogether, Alike: true, Parties: three, HostsBack: sites})},
+		{name: "几个服务用的同一个数据库出错", item: oneCause(alert.KindFiring, alert.SummaryGroup, "3", ordersFail, alert.GroupFacts{Check: alert.CoGroupCheckDependency, Alike: true, Shared: orders, Parties: callers, Call: &alert.GroupCall{Failing: true, Now: 55, Usual: 0}})},
+		{name: "几个服务用的同一个数据库好了", item: oneCause(alert.KindResolved, alert.SummaryGroupRecovered, "3", ordersFail, alert.GroupFacts{Check: alert.CoGroupCheckDependency, Alike: true, Shared: orders, Parties: callers})},
+		{name: "进来的路断了", item: oneCause(alert.KindFiring, alert.SummaryGroup, "5", map[string]string{alert.DetailCoGroupShared: tunnel.Kind, alert.DetailCoGroupSharedName: tunnel.Title()}, alert.GroupFacts{Check: alert.CoGroupCheckEntry, Alike: true, Shared: tunnel,
+			Parties: []alert.GroupParty{party("edge/deployment/tunnel", aiops.TroubleDown)}, Hosts: sites})},
 		{name: "从外面打不开", item: item(unreachable)},
 		{name: "监控数据断了", item: item(telemetryGapAlert("prod", telemetrygap.State{LastDataAt: at.Add(-12 * time.Minute)}))},
 		{name: "一台节点的时钟慢", item: item(began(at.Add(-15*time.Minute), nodeNote("prod", "node-3", alert.NodeClockFingerprint("prod", "node-3"), alert.SignalNodeClockOff, alert.SummaryFacts{Code: alert.SummaryNodeClockBehind, Count: 245})))},
