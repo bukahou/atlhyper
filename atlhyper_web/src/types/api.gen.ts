@@ -4859,6 +4859,8 @@ export interface components {
             alertTitle: string;
             /** @description 标题的代码与参数（界面按自己的语言写成句子）；改版前的旧记录为 null，照 alertTitle 显示 */
             title: components["schemas"]["NotifyTitle"] | null;
+            /** @description 出了什么事：有它时标题写它（与事件列表同一句），对象取 title 的参数；不是事件的、一组合成的、改版前的记录为 null，标题照 title 写 */
+            what: components["schemas"]["IncidentWhat"] | null;
             /**
              * Format: int64
              * @description 没有接收人时为 0（接收人删除后记录仍可读，名称与类型随记录保存）

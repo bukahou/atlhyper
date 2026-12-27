@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -204,5 +205,23 @@ func BenchmarkMix_FiveThousandOperations(b *testing.B) {
 		if c.mixOf(tr, now, now) == nil {
 			b.Fatal("没算出来")
 		}
+	}
+}
+
+// 上一次说得出主要是哪个接口、这一次没过线没有重算的：还是它，数换成现在的；这一刻一个请求都没有的留着上一次的数
+func TestStillBlamed(t *testing.T) {
+	usual := 180.0
+	was := &aiops.WorseOperation{Name: "GET /orders", SharePercent: 40, Now: 1900, Usual: &usual}
+	tr := &track{key: keyOf("app-1"), ring: ring{{n: 1000}}}
+	c := &clusterTrack{operations: map[string][]*apm.OperationStats{tr.key: {{OperationName: "GET /orders", SpanCount: 200, P95Ms: 1200}, {OperationName: "GET /cart", SpanCount: 800, P95Ms: 40}}}}
+	if got := c.stillBlamed(tr, KindLatency, was); got.Name != "GET /orders" || got.Now != 1200 || got.SharePercent != 20 || *got.Usual != 180 {
+		t.Errorf("换成现在的数：%+v", got)
+	}
+	c.operations[tr.key][0].SpanCount = 0
+	if got := c.stillBlamed(tr, KindLatency, was); got != was {
+		t.Errorf("这一刻没有请求：%+v", got)
+	}
+	if got := c.stillBlamed(tr, KindLatency, nil); got != nil {
+		t.Errorf("上一次也说不出：%+v", got)
 	}
 }

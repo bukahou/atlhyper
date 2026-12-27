@@ -221,6 +221,24 @@ func (c *clusterTrack) blameMix(tr *track, kind Kind, e *episode, v *verdict, no
 	}
 }
 
+// stillBlamed 上一次说得出主要是哪个接口、这一次没过线所以没有重算的：还是它，数换成现在的
+func (c *clusterTrack) stillBlamed(tr *track, kind Kind, was *aiops.WorseOperation) *aiops.WorseOperation {
+	if was == nil {
+		return nil
+	}
+	n := tr.ring[len(tr.ring)-1].n
+	for _, row := range c.operations[tr.key] {
+		if row.OperationName != was.Name || row.SpanCount == 0 || n == 0 {
+			continue
+		}
+		op := operation{name: was.Name, now: operationReading(row)}
+		now := op.describe(kind, n)
+		now.Usual, now.Seldom = was.Usual, was.Seldom
+		return now
+	}
+	return was
+}
+
 func (op *operation) describe(kind Kind, n float64) *aiops.WorseOperation {
 	out := &aiops.WorseOperation{Name: op.name, SharePercent: 100 * op.now.n / n, Now: op.now.p95}
 	if kind == KindErrors {

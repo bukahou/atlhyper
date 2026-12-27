@@ -91,6 +91,7 @@ func (r HappenedRecord) Seen(h *Happened) (HappenedRecord, bool) {
 	}
 	now := *h // 入口背后、内存被终止这几样只在变化时补：沿用
 	now.MemoryKill, now.Behind, now.Raised = r.Latest.MemoryKill, r.Latest.Behind, r.Latest.Raised
+	now.keepOperation(r.Latest)
 	if !r.Latest.sameKind(&now) || WhatOf(&now).Number.backToUsual() { // 这一刻回到了平时、事件还没好：留着坏的那一次的数
 		return r, false
 	}
@@ -103,6 +104,16 @@ func (r HappenedRecord) Seen(h *Happened) (HappenedRecord, bool) {
 		r.Worst = &now
 	}
 	return r, true
+}
+
+// keepOperation 这一轮说不出主要是哪个接口（数在线上下晃、主控刚重启）、上一次说得出的：沿用上一次的
+func (h *Happened) keepOperation(was *Happened) {
+	if h.Problem == nil || h.Problem.Usual == nil || h.Problem.Usual.Operation != nil || was.Problem == nil || was.Problem.Usual == nil ||
+		was.Problem.Usual.Operation == nil || was.Problem.Signal != h.Problem.Signal {
+		return
+	}
+	problem, usual := *h.Problem, *h.Problem.Usual
+	usual.Operation, problem.Usual, h.Problem = was.Problem.Usual.Operation, &usual, &problem
 }
 
 // sameKind 说的是不是同一种问题

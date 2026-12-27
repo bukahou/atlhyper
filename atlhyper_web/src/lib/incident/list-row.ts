@@ -93,7 +93,9 @@ export function causeText(x: Pick<Incident, "cause">, hidden: boolean, planned: 
     case "partial":
       return { text: cause.statement, gap: cause.gap && fill(c.gap, { s: cause.gap }), dim: false };
     case "unclear":
-      return { text: cause.gap || cause.statement ? fill(c.unclear, { s: cause.gap || cause.statement }) : c.state.unclear, gap: "", dim: true };
+      // 先说最可能的，再说还差什么；连最可能的都说不出时只写还差什么
+      if (cause.statement) return { text: fill(c.likely, { s: cause.statement }), gap: cause.gap && fill(c.gap, { s: cause.gap }), dim: true };
+      return { text: cause.gap ? fill(c.unclear, { s: cause.gap }) : c.state.unclear, gap: "", dim: true };
     case "quick":
       return { text: fill(c.quick, { s: cause.statement }), gap: "", dim: true };
   }

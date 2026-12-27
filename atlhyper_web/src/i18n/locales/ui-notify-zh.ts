@@ -223,6 +223,9 @@ export const notifyZh = {
     cogroup_entry: "{type} {target} 断了，{count} 个网址从外面打不开（{targets}）",
     cogroup_dependency: "{count} 个服务一起坏了，它们{shared}，它这时候变慢或出错（{targets}）",
   } as Record<string, string>,
+  /** 被同一个数据库、外部地址拖坏的几个服务合成的那一条：那一处是在出错还是变慢（说不准为空串）；{object} 按哪一种填 */
+  dependency: { failing: "{object} 出错，连累 {count} 个服务（{targets}）", slow: "{object} 变慢，连累 {count} 个服务（{targets}）", "": "{object} 变慢或出错，连累 {count} 个服务（{targets}）" } as Record<string, string>,
+  dependencyOn: { database: "数据库 {name}", external: "集群外面的 {name}", service: "服务 {name}" } as Record<string, string>,
   // 方案结果等说明类记录在标题后加的一段（同一起事件几份方案的结果分得开）
   titlePlanSuffix: " · 方案（{change} · {target}）",
   // 发送失败的类别（按 errorKind）；原文点开才看

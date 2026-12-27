@@ -11331,7 +11331,7 @@ components:
     NotifyDelivery:
       type: object
       additionalProperties: false
-      required: [id, batchId, fingerprint, alertTitle, title, receiverId, receiverName, receiverType, kind, status, attempts, lastError, errorKind, incidentId, reoccurrences, createdAt, updatedAt]
+      required: [id, batchId, fingerprint, alertTitle, title, what, receiverId, receiverName, receiverType, kind, status, attempts, lastError, errorKind, incidentId, reoccurrences, createdAt, updatedAt]
       properties:
         id:
           type: integer
@@ -11347,6 +11347,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/NotifyTitle'
           description: 标题的代码与参数（界面按自己的语言写成句子）；改版前的旧记录为 null，照 alertTitle 显示
+        what:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/IncidentWhat'
+          description: 出了什么事：有它时标题写它（与事件列表同一句），对象取 title 的参数；不是事件的、一组合成的、改版前的记录为 null，标题照 title 写
         receiverId:
           type: integer
           format: int64

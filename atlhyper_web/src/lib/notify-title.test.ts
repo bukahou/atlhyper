@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { NotifyDelivery } from "@/types/notify";
 import { deliveryKindText, deliveryTitleText } from "./notify-title";
 import { zhNotifications } from "@/i18n/locales/notify-zh";
 import { jaNotifications } from "@/i18n/locales/notify-ja";
@@ -18,6 +19,22 @@ describe("deliveryTitleText", () => {
     expect(deliveryTitleText({ alertTitle: "x", title: { code: "incident_risk", params: { type: "service", target: "shop/checkout" } } }, t, params)).toBe("服务 shop/checkout 风险异常");
     expect(deliveryTitleText({ alertTitle: "x", title: { code: "k8s_event", params: { kind: "Pod", resource: "shop/api-1", reason: "BackOff" } } }, t, params)).toBe("Pod shop/api-1 等待重启（退避）");
     expect(deliveryTitleText({ alertTitle: "x", title: { code: "k8s_event", params: { kind: "Pod", resource: "shop/api-1", reason: "New" } } }, t, params)).toBe("Pod shop/api-1 New");
+  });
+  it("知道出了什么事：与事件列表同一句，对象带命名空间；恢复的说当时；全集群的错误日志写全集群", () => {
+    const what = { kind: "slow", signal: "apm_latency", reason: "", host: "", number: { unit: "ms", now: 1240, usual: 230, bound: "most", since: null, times: 0 }, operation: null, replicas: null, services: [], behind: null, memory: null, condition: null, days: 0, at: "2026-03-02T09:00:00Z" } as NonNullable<NotifyDelivery["what"]>;
+    const extras = { what: { copy: uiZh.what, reasons: {} as never, signals: { apm_latency: "链路延迟升高" } } };
+    const said = (w: NonNullable<NotifyDelivery["what"]>, kind: NotifyDelivery["kind"], type = "service", target = "shop/checkout") => deliveryTitleText({ alertTitle: "x", title: { code: "incident_problem", params: { type, target, signal: "apm_latency", cause: "" } }, what: w, kind }, uiZh.notify.titles, {}, extras);
+    expect(said(what, "firing")).toBe("shop/checkout 变慢：P95 1.24 秒，平时最多 230 毫秒");
+    expect(said({ ...what, number: { ...what.number!, now: null } }, "resolved")).toBe("shop/checkout 变慢：链路延迟升高，平时最多 230 毫秒");
+    expect(said({ ...what, kind: "unreachable", host: "shop.example.com", number: null }, "firing", "ingress", "shop/web")).toContain("shop.example.com 从外面打不开");
+    expect(said({ ...what, kind: "error_logs", number: { ...what.number!, unit: "per_5m", now: 726, usual: 10, times: 73 } }, "firing", "logs", "global")).toContain(uiZh.what.wholeCluster);
+  });
+  it("被同一处拖坏的几个服务：写那一处在出错还是变慢、连累几个；说不准的两样都写", () => {
+    const extras = { dependency: uiZh.notify.dependency, dependencyOn: uiZh.notify.dependencyOn };
+    const said = (how: string) => deliveryTitleText({ alertTitle: "x", title: { code: "cogroup_dependency", params: { count: "3", targets: "a, b, c", shared: "database", sharedName: "mysql:orders", how } } }, uiZh.notify.titles, {}, extras);
+    expect(said("failing")).toBe("数据库 mysql:orders 出错，连累 3 个服务（a, b, c）");
+    expect(said("slow")).toBe("数据库 mysql:orders 变慢，连累 3 个服务（a, b, c）");
+    expect(said("")).toBe("数据库 mysql:orders 变慢或出错，连累 3 个服务（a, b, c）");
   });
   it("旧记录或不认识的代码：照原文", () => {
     expect(deliveryTitleText({ alertTitle: "Agent 离线", title: null }, titles)).toBe("Agent 离线");

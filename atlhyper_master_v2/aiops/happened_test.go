@@ -70,6 +70,26 @@ func TestHappenedRecord_BackToUsualKeepsTheBadNumber(t *testing.T) {
 	}
 }
 
+// 说得出主要是哪个接口之后，后面几轮说不出时（数在线上下晃、主控刚重启）仍写着它；换成了另一个的跟上
+func TestHappenedRecord_OperationStays(t *testing.T) {
+	at := time.Date(2026, 1, 8, 4, 0, 0, 0, time.UTC)
+	slow := func(minute int, now float64, op *WorseOperation) *Happened {
+		usual := 180.0
+		return &Happened{At: at.Add(time.Duration(minute) * time.Minute), Problem: &IncidentProblem{Signal: SignalAPMLatency, Usual: &WorseThanUsual{Unit: UsualMs, Now: &now, SameTime: &usual, Operation: op}}}
+	}
+	r := HappenedRecord{}.Changed(slow(0, 1400, &WorseOperation{Name: "GET /orders", Now: 1900}))
+	r, _ = r.Seen(slow(1, 1500, nil))
+	for name, h := range map[string]*Happened{"最近的": r.Latest, "最重的": r.Worst} {
+		if w := WhatOf(h); w.Operation == nil || w.Operation.Name != "GET /orders" || *w.Number.Now != 1500 {
+			t.Errorf("%s：%+v", name, w)
+		}
+	}
+	r, _ = r.Seen(slow(2, 1600, &WorseOperation{Name: "GET /cart", Now: 2400}))
+	if w := WhatOf(r.Latest); w.Operation == nil || w.Operation.Name != "GET /cart" {
+		t.Errorf("换了一个接口：%+v", w.Operation)
+	}
+}
+
 func TestWhatNumber_BackToUsual(t *testing.T) {
 	number := func(unit UsualUnit, bound string, now, usual float64) *WhatNumber {
 		return &WhatNumber{Unit: unit, Bound: bound, Now: &now, Usual: &usual}

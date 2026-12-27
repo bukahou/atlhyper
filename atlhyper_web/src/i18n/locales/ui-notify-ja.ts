@@ -219,6 +219,8 @@ export const notifyJa: typeof notifyZh = {
     cogroup_entry: "{type} {target} が停止、{count} 件のサイトが外から開けない（{targets}）",
     cogroup_dependency: "{count} 件のサービスに同時に問題。{shared}、そこが遅延またはエラー（{targets}）",
   } as Record<string, string>,
+  dependency: { failing: "{object} でエラー、{count} 件のサービスに影響（{targets}）", slow: "{object} が遅延、{count} 件のサービスに影響（{targets}）", "": "{object} が遅延またはエラー、{count} 件のサービスに影響（{targets}）" },
+  dependencyOn: { database: "データベース {name}", external: "クラスター外の {name}", service: "サービス {name}" },
   titlePlanSuffix: " · プラン（{change} · {target}）",
   errorKinds: {
     "": "",

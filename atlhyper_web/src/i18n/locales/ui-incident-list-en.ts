@@ -17,7 +17,7 @@ export const incidentListEn: typeof incidentListZh = {
   still: "{d}, not fixed",
   stillOne: "Not fixed",
   cause: {
-    unclear: "Cause unclear: {s}", quick: "First look: {s}", gap: "Still missing: {s}", none: "Not investigated", running: "Investigating", failed: "Investigation didn’t finish",
+    unclear: "Cause unclear, still missing: {s}", likely: "Most likely: {s}", quick: "First look: {s}", gap: "Still missing: {s}", none: "Not investigated", running: "Investigating", failed: "Investigation didn’t finish",
     planned: "Known in advance: no notifications, no investigation",
     state: { none: "Not investigated", quick: "Only a quick look so far", running: "Investigating", failed: "Investigation didn’t finish", found: "Cause found", partial: "Cause partly found", unclear: "Cause unclear" },
   },

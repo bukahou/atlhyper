@@ -5,6 +5,7 @@ package convert
 import (
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
@@ -77,6 +78,7 @@ func NotifyDeliveryItem(src *database.NotifyDelivery) model.NotifyDelivery {
 		Fingerprint:   src.Fingerprint,
 		AlertTitle:    src.AlertTitle,
 		Title:         title,
+		What:          aiops.ParseIncidentWhat(src.What),
 		ReceiverID:    src.ReceiverID,
 		ReceiverName:  src.ReceiverName,
 		ReceiverType:  src.ReceiverType,

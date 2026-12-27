@@ -122,6 +122,12 @@ export const MOCK_NOTIFY_ALERTS: NotifyAlert[] = [
   },
 ];
 
+/** 就绪检查没通过：3 个副本都不能接请求 */
+const notReady: NotifyDelivery["what"] = {
+  kind: "container", signal: "not_ready", reason: "", host: "", number: null, operation: null, replicas: { desired: 3, down: 3 },
+  services: [], behind: null, memory: null, condition: null, days: 0, at: minutesAgo(42),
+};
+
 export const MOCK_NOTIFY_DELIVERIES: NotifyDelivery[] = [
   {
     id: 7,
@@ -129,6 +135,7 @@ export const MOCK_NOTIFY_DELIVERIES: NotifyDelivery[] = [
     fingerprint: "notice:n-demo-0001",
     alertTitle: "[prod] high · shop/deployment/api · readiness probe failing on 3 pods",
     title: { code: "incident_problem", params: { type: "deployment", target: "shop/api", signal: "not_ready", cause: "" } },
+    what: notReady,
     receiverId: 1,
     receiverName: "On-call channel",
     receiverType: "slack",
@@ -148,6 +155,7 @@ export const MOCK_NOTIFY_DELIVERIES: NotifyDelivery[] = [
     fingerprint: "incident:inc-123",
     alertTitle: "[prod] high · shop/deployment/api · readiness probe failing on 3 pods",
     title: { code: "incident_problem", params: { type: "deployment", target: "shop/api", signal: "not_ready", cause: "" } },
+    what: notReady,
     receiverId: 1,
     receiverName: "On-call channel",
     receiverType: "slack",
@@ -167,6 +175,7 @@ export const MOCK_NOTIFY_DELIVERIES: NotifyDelivery[] = [
     fingerprint: "heartbeat:staging",
     alertTitle: "[staging] critical · agent offline",
     title: { code: "agent_offline", params: { cluster: "staging" } },
+    what: null,
     receiverId: 3,
     receiverName: "Dev channel",
     receiverType: "slack",
@@ -186,6 +195,7 @@ export const MOCK_NOTIFY_DELIVERIES: NotifyDelivery[] = [
     fingerprint: "incident:inc-123",
     alertTitle: "[prod] high · shop/deployment/api · readiness probe failing on 3 pods",
     title: { code: "incident_problem", params: { type: "deployment", target: "shop/api", signal: "not_ready", cause: "" } },
+    what: notReady,
     receiverId: 2,
     receiverName: "Ops mail",
     receiverType: "email",
@@ -205,6 +215,7 @@ export const MOCK_NOTIFY_DELIVERIES: NotifyDelivery[] = [
     fingerprint: "incident:inc-123",
     alertTitle: "[prod] high · shop/deployment/api · readiness probe failing on 3 pods",
     title: { code: "incident_problem", params: { type: "deployment", target: "shop/api", signal: "not_ready", cause: "" } },
+    what: notReady,
     receiverId: 1,
     receiverName: "On-call channel",
     receiverType: "slack",
@@ -224,6 +235,7 @@ export const MOCK_NOTIFY_DELIVERIES: NotifyDelivery[] = [
     fingerprint: "incident:inc-118",
     alertTitle: "[prod] critical · shop/deployment/gateway · out of memory restarts",
     title: { code: "incident_risk", params: { type: "deployment", target: "shop/gateway" } },
+    what: notReady,
     receiverId: 1,
     receiverName: "On-call channel",
     receiverType: "slack",
@@ -243,6 +255,7 @@ export const MOCK_NOTIFY_DELIVERIES: NotifyDelivery[] = [
     fingerprint: "k8s_event:prod:Pod/shop/report-job-28871-x2k4j:BackOff",
     alertTitle: "[prod] low · Pod/shop/report-job-28871-x2k4j · BackOff",
     title: { code: "k8s_event", params: { kind: "Pod", resource: "shop/report-job-28871-x2k4j", reason: "BackOff" } },
+    what: notReady,
     receiverId: 0,
     receiverName: "",
     receiverType: "",

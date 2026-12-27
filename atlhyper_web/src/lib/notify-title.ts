@@ -1,4 +1,5 @@
 import type { NotifyDelivery } from "@/types/notify";
+import { sayWhat, type WhatTexts } from "@/lib/incident/what";
 import { fill } from "@/ui/format/template";
 
 /** 对方（Slack、邮件服务器）给的失败类别：原文另有内容，页面收起来给看；其余是主控自己决定不发的，类别那句已经说全 */
@@ -30,14 +31,19 @@ export interface DeliveryTitleExtras {
   shared?: Record<string, string>;
   /** 改动类型 → 话 */
   planChanges?: Record<string, string>;
+  /** 出了什么事按它写（与事件列表同一句） */
+  what?: WhatTexts;
+  /** 几个服务被同一处拖坏的：那一处在出错还是变慢 → 整句；是哪一种 → 话（{name}） */
+  dependency?: Record<string, string>;
+  dependencyOn?: Record<string, string>;
 }
 
 /**
- * 发送记录的标题：有代码时按语言文件写成句子（参数由后端给），改版前的旧记录或不认识的代码照原文。
+ * 发送记录的标题：知道出了什么事的写事件列表上的同一句（对象带命名空间）；有代码时按语言文件写成句子（参数由后端给），改版前的旧记录或不认识的代码照原文。
  * paramTexts：某个参数的取值 → 话（如 type 按主体类型、reason 按 K8s 事件原因），没列到的原样
  */
 export function deliveryTitleText(
-  d: Pick<NotifyDelivery, "alertTitle" | "title">,
+  d: Pick<NotifyDelivery, "alertTitle" | "title"> & Partial<Pick<NotifyDelivery, "what" | "kind">>,
   titles: Record<string, string>,
   paramTexts: Record<string, Record<string, string>> = {},
   extras: DeliveryTitleExtras = {},
@@ -45,10 +51,18 @@ export function deliveryTitleText(
   const template = d.title ? titles[d.title.code] : undefined;
   if (!d.title || !template) return d.alertTitle;
   const raw = d.title.params;
+  if (d.what && extras.what) {
+    const who = d.what.host || (raw.type === "logs" ? extras.what.copy.wholeCluster : (raw.target ?? ""));
+    return sayWhat(d.what, who, d.kind !== "resolved", extras.what).title;
+  }
   const params: Record<string, string> = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, paramTexts[k]?.[v] ?? v]));
   if (raw.objects) params.targets = groupObjectsText(raw.objects, Number(raw.count), paramTexts.type ?? {});
   if (raw.sharedName) params.shared = fill(extras.shared?.[raw.shared ?? ""] ?? "{name}", { name: raw.sharedName });
   if (PROBLEM_TITLES.has(d.title.code) && extras.problem) params.problem = extras.problem(raw.signal ?? "", raw.cause ?? "");
+  if (raw.sharedName && extras.dependency && d.title.code === "cogroup_dependency") {
+    params.object = fill(extras.dependencyOn?.[raw.shared ?? ""] ?? "{name}", { name: raw.sharedName });
+    return fill(extras.dependency[raw.how ?? ""] ?? template, params);
+  }
   let text = fill(template, params);
   if (raw.planChange && extras.planSuffix) {
     text += fill(extras.planSuffix, { change: extras.planChanges?.[raw.planChange] ?? raw.planChange, target: raw.planTarget ?? "" });
