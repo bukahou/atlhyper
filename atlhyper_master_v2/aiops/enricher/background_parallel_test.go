@@ -20,7 +20,7 @@ type gatedAIService struct {
 }
 
 func newGatedAI() *gatedAIService {
-	return &gatedAIService{mockAIService: newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[],"similarPattern":"无"}`),
+	return &gatedAIService{mockAIService: newMockAIService(throttleSummary),
 		entered: make(chan struct{}), release: make(chan struct{})}
 }
 
@@ -124,7 +124,7 @@ func TestSummaryAndAnalysisSaveConcurrently(t *testing.T) {
 	count := map[string]int{}
 	for _, r := range reports {
 		count[r.Role]++
-		if r.Role == "background" && r.Summary != "s" {
+		if r.Role == "background" && r.RootCauseAnalysis != "内存上限不够用" {
 			t.Errorf("摘要报告被改了：%+v", r)
 		}
 	}

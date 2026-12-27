@@ -5,6 +5,7 @@ import { newUsualJa } from "./new-usual";
 export const incidentPageJa: IncidentPageTranslations = {
   ask: "AtlHyper に聞く",
   span: { unknownEnd: "{at} から、いつ終わったかは不明" },
+  quickLook: { title: "初見", likely: "最も可能性が高い：{s}", unclear: "ざっと確認したが、原因はまだ不明", missing: "不足：{s}", old: "ざっと確認済み。当時の記録を開く", note: "インシデントの開始時に AtlHyper がざっと見て書いたものです（{time} 時点）。一つずつ裏付けを取ったものではなく、調査の結論ではありません。" },
   main: {
     planned: "計画内の中断です。障害ではありません",
     running: "AtlHyper が調査中（{d} 経過）",
@@ -13,8 +14,6 @@ export const incidentPageJa: IncidentPageTranslations = {
     failed: "AtlHyper の調査は完了していません",
     none: "AtlHyper はまだ調査していません",
     noneQuick: "AtlHyper はまだ詳しく調査していません",
-    quick: "初見",
-    quickNote: "インシデントの開始時に AtlHyper がざっと見て書いたものです（{time} 時点）。一つずつ裏付けを取ったものではなく、調査の結論ではありません。",
     asOf: {
       recovered: "この結論は {time} 時点の状況に基づくものです。調査が終わる前にインシデントが回復したため、これに基づく変更プランは作成していません。",
       recurred: "この結論は {time} 時点の状況に基づくものです。調査が終わる前にいったん回復して新たに再発したため、見ているのは前回分です。変更プランは作成していません。再調査できます。",

@@ -8,6 +8,8 @@ export const incidentPageZh = {
   ask: "问 AtlHyper",
   /** 名字下面那一行：出问题的起止与多久 */
   span: { unknownEnd: "{at} 开始，不知道何时结束" },
+  /** 没有深入查过时，自动写的初步看法 */
+  quickLook: { title: "初步看法", likely: "最可能：{s}", unclear: "快速看过，还看不出原因", missing: "还差：{s}", old: "快速看过一眼，点开看当时写的", note: "事件开始时 AtlHyper 快速看了一眼写的（按 {time} 的情况），没有逐条查证，不是调查结论。" },
   main: {
     planned: "计划内的中断，不是故障",
     running: "AtlHyper 正在查，已经 {d}",
@@ -17,8 +19,6 @@ export const incidentPageZh = {
     none: "AtlHyper 还没查过",
     /** 没有深入查过，但自动写过一份初步看法 */
     noneQuick: "AtlHyper 还没深入查过",
-    quick: "初步看法",
-    quickNote: "事件开始时 AtlHyper 快速看了一眼写的（按 {time} 的情况），没有逐条查证，不是调查结论。",
     asOf: {
       recovered: "这份结论按 {time} 的情况查的，还没查完事件就恢复了，所以没有据此给出可执行的改动。",
       recurred: "这份结论按 {time} 的情况查的，还没查完事件就恢复过、又开始了新的一轮：看的是上一轮，所以没有据此给出可执行的改动，可以重新调查。",

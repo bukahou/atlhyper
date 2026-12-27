@@ -45,7 +45,7 @@ func TestBackgroundTrigger_SubjectDailyCapAcrossIncidents(t *testing.T) {
 		"inc-b": {autoReport("inc-b", TriggerIncidentCreated, now.Add(-3*time.Hour)), autoReport("inc-b", TriggerStateEscalated, lastAt)},
 		"inc-c": {autoReport("inc-c", TriggerIncidentCreated, now.Add(-time.Hour)), autoReport("inc-c", TriggerIncidentCreated, now.Add(-30*time.Minute))},
 	}}
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc := newMockAIService(throttleSummary)
 	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[autoDedupKey]time.Time{}}
 
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
@@ -94,7 +94,7 @@ func TestBackgroundTrigger_SubjectDailyCapForDetectedIncidents(t *testing.T) {
 		"inc-a": {autoReport("inc-a", TriggerIncidentCreated, now.Add(-9*time.Hour)), autoReport("inc-a", TriggerStateEscalated, now.Add(-8*time.Hour))},
 		"inc-b": {autoReport("inc-b", TriggerIncidentCreated, now.Add(-3*time.Hour))},
 	}}
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc := newMockAIService(throttleSummary)
 	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[autoDedupKey]time.Time{}}
 
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})

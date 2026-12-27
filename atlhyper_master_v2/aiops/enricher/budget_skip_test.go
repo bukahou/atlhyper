@@ -133,7 +133,7 @@ func TestAutoInvestigation_BudgetSkipNotRecordedOtherwise(t *testing.T) {
 	createBudgetIncident(t, db, "inc-man")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", DailyCallLimit: 1, DailyCallsUsed: 1, AutoTriggerMinSeverity: "high", AutoTriggerMode: "manual"})
-	e = NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`))
+	e = NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(throttleSummary))
 	budgetTrigger(e, db).processSync(triggerEvent{IncidentID: "inc-man", Severity: "high", Trigger: TriggerIncidentCreated})
 	if n := len(budgetSkipsOf(t, db, "inc-man")); n != 0 {
 		t.Errorf("手动模式不记（%d 条）", n)

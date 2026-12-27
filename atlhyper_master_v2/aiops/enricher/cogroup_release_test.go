@@ -41,7 +41,7 @@ func TestReleaseGroup_OnlyRepresentativeInvestigated(t *testing.T) {
 	for _, id := range ids[1:] {
 		holds[id] = aiops.CoGroupHold{GroupID: "inc-svc-1", Kind: model.CoGroupKindRelease}
 	}
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 	e.SetCoGroups(holds)
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}

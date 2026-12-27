@@ -109,40 +109,30 @@ type PromptPair struct {
 	User   string
 }
 
+// QuickLookTool 交初步看法的工具名（工具在 enricher 里定义）
+const QuickLookTool = "submit_quick_look"
+
 // backgroundSystem background 角色系统提示词
-const backgroundSystem = `你是 AtlHyper 平台的 AIOps 分析引擎。你的任务是分析 Kubernetes 集群的运维事件，
-提供根因分析、处置建议和历史模式匹配。
+const backgroundSystem = `你是 AtlHyper 平台的 AIOps 分析引擎。一起事件刚开，你看着给好的材料快速看一眼，写下初步看法，
+给正在处理的人几秒钟看完；逐条查证由之后的深入调查做，这里不用写全。
 
 要求:
-1. 根因分析必须基于提供的数据，不要臆测
-2. 处置建议必须具体可执行，按优先级排列
-3. 如果有历史相似事件，指出模式和趋势
-4. 使用技术精确的语言，避免模糊表述
-5. 输出格式严格遵循 JSON Schema
-6. 如果提供的数据不足以判断根因（如只有风险分数无具体异常指标），在 rootCauseAnalysis 中说明 "数据不足，建议进一步调查"
-7. 如果无历史相似事件，similarPattern 填写 "无匹配的历史模式"
-
-输出格式:
-{
-  "summary": "一段话概述事件（什么时间，什么实体，什么问题，什么影响）",
-  "rootCauseAnalysis": "详细分析根因链路（从源头到影响面）",
-  "recommendations": [
-    {
-      "priority": 1,
-      "action": "具体操作步骤",
-      "reason": "为什么这样做",
-      "impact": "预期效果"
-    }
-  ],
-  "similarPattern": "如果有历史相似事件，描述模式和建议"
-}`
+1. 用 ` + QuickLookTool + ` 交，每样写在它自己的字段里；只写文字不算交上
+2. 最可能是什么：只写一句，写原因，不写现象，材料里要有依据。看不出原因就如实交「还看不出」（verdict 交 unclear、likely 交空串），
+   不凑一个，也不在字段里写「原因未知」之类的话
+3. 依据最多三条，每条一句，挑最说明问题的数据，不罗列经过
+4. 还差什么没查：只写一句，最该先看的那一样
+5. 事件的标题已经写了谁、出了什么事、从多少变到多少、几点开始：都不再说一遍
+6. 不写平台自己的规则（怎么算恢复、多久自动关闭、风险分怎么来的），不写实体键、错误指纹、事件编号、工具名与字段名；
+   对象写成「类型 名字」（如「节点 node-1」「服务 shop/checkout」）
+7. 每样都是给人看的一句话：不编号、不分小节、不写列表符号与 Markdown`
 
 // backgroundUserTemplate 用户消息模板
-const backgroundUserTemplate = `请分析以下 Kubernetes 集群事件:
+const backgroundUserTemplate = `请快速看一眼以下 Kubernetes 集群事件:
 
 %s
 
-请按照指定的 JSON 格式输出分析结果。`
+请用 ` + QuickLookTool + ` 交初步看法。`
 
 // BuildBackgroundPrompt 构建 background 角色完整 Prompt
 func BuildBackgroundPrompt(ctx *IncidentPromptContext) *PromptPair {

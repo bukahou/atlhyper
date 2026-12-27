@@ -97,7 +97,9 @@ export function causeText(x: Pick<Incident, "cause">, hidden: boolean, planned: 
       if (cause.statement) return { text: fill(c.likely, { s: cause.statement }), gap: cause.gap && fill(c.gap, { s: cause.gap }), dim: true };
       return { text: cause.gap ? fill(c.unclear, { s: cause.gap }) : c.state.unclear, gap: "", dim: true };
     case "quick":
-      return { text: fill(c.quick, { s: cause.statement }), gap: "", dim: true };
+      return { text: cause.statement ? fill(c.quick, { s: cause.statement }) : c.quickOnly, gap: "", dim: true };
+    case "quick_unclear":
+      return { text: c.quickUnclear, gap: "", dim: true };
   }
   return { text: c[cause.state], gap: "", dim: true };
 }

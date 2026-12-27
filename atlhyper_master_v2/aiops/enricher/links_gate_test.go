@@ -15,7 +15,7 @@ import (
 func linkedTrigger(active map[string]string) (*backgroundTrigger, *timelineRepo, *mockAIService, *Enricher) {
 	inc := makeTestIncident()
 	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc, entities: makeTestEntities(), timeline: makeTestTimeline()}}
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, &reportsByIncident{}, svc)
 	e.SetLinks(fakeLinks{active: active})
 	return &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}, repo, svc, e

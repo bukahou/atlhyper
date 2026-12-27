@@ -66,7 +66,7 @@ func TestWritingLanguageFollowsSetting(t *testing.T) {
 		t.Errorf("复盘起草：%s", pm.req.UserPrompt[len(pm.req.UserPrompt)-80:])
 	}
 
-	bg := &recordingComplete{mockAIService: newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[],"similarPattern":"无"}`)}
+	bg := &recordingComplete{mockAIService: newMockAIService(throttleSummary)}
 	e = NewEnricher(&mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}, nil, bg)
 	e.SetWritingLanguage(fixedLanguage{lang: "ja"})
 	if _, err := e.Summarize(context.Background(), "inc-test-001"); err != nil {

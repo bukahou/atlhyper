@@ -15,7 +15,6 @@ var oversized = map[string]int{
 	"atlhyper_agent_v2/testutil/mock/k8s_repos.go":              381,
 	"atlhyper_master_v2/actions/suggest_profile.go":             410,
 	"atlhyper_master_v2/actions/watch.go":                       313,
-	"atlhyper_master_v2/ai/interfaces.go":                       313,
 	"atlhyper_master_v2/ai/llm/anthropic/convert.go":            427,
 	"atlhyper_master_v2/ai/llm/gemini/client.go":                432,
 	"atlhyper_master_v2/ai/llm/llmtest/contract.go":             349,

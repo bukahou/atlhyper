@@ -22,7 +22,7 @@ func TestOwnAITools(t *testing.T) {
 	for _, x := range own.Tools {
 		byName[x.Name] = x
 	}
-	if len(byName) != len(names)+3 || !byName["query_cluster"].MCP || byName["draw_figure"].MCP || !byName["submit_report"].Report || byName["submit_report"].MCP {
+	if len(byName) != len(names)+4 || !byName["query_cluster"].MCP || byName["draw_figure"].MCP || !byName["submit_report"].Report || byName["submit_report"].MCP {
 		t.Errorf("清单：%+v", own.Tools)
 	}
 	if off := ownAITools(cfg, names, false, nil); slices.ContainsFunc(off.Tools, func(x model.GenAIOwnTool) bool { return x.MCP }) {

@@ -2,8 +2,8 @@ package query
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
-	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -14,7 +14,7 @@ import (
 
 // quickLookOf 这几份报告里最近的一份自动摘要；没有、或是上一轮写的为 nil
 func (q *AIOpsQuery) quickLookOf(ctx context.Context, incidentID string, reports []*database.AIReport) (*model.InvestigationQuickLook, error) {
-	r := database.LatestReport(reports, aiops.InvestigationRoleBackground, func(r *database.AIReport) bool { return r.Summary != "" || r.RootCauseAnalysis != "" })
+	r := database.LatestReport(reports, aiops.InvestigationRoleBackground, hasQuickLook)
 	if r == nil {
 		return nil, nil
 	}
@@ -27,10 +27,29 @@ func (q *AIOpsQuery) quickLookOf(ctx context.Context, incidentID string, reports
 			return nil, nil
 		}
 	}
-	return &model.InvestigationQuickLook{At: r.AsOf().UTC().Format(time.RFC3339), Cause: r.RootCauseAnalysis, Summary: r.Summary}, nil
+	f, err := quickLookFindings(r)
+	if err != nil {
+		return nil, err
+	}
+	return model.NewQuickLook(r.AsOf(), f, r.Findings != "", r.RootCauseAnalysis, r.Summary), nil
 }
 
-// quickCauses 一个集群里各起最近一次自动摘要写成一句
+func hasQuickLook(r *database.AIReport) bool {
+	return r.Findings != "" || r.Summary != "" || r.RootCauseAnalysis != ""
+}
+
+// quickLookFindings 按结构交的那几样；以前存的只有文字，为零值
+func quickLookFindings(r *database.AIReport) (f model.QuickLookFindings, err error) {
+	if r.Findings == "" {
+		return f, nil
+	}
+	if err := json.Unmarshal([]byte(r.Findings), &f); err != nil {
+		return f, fmt.Errorf("报告 %d 的初步看法: %w", r.ID, err)
+	}
+	return f, nil
+}
+
+// quickCauses 一个集群里各起最近一次自动摘要：最可能的那一句，或还看不出
 func (q *AIOpsQuery) quickCauses(ctx context.Context, clusterID string) (map[string]model.IncidentCause, error) {
 	out := map[string]model.IncidentCause{}
 	if q.aiReportRepo == nil {
@@ -41,13 +60,14 @@ func (q *AIOpsQuery) quickCauses(ctx context.Context, clusterID string) (map[str
 		return nil, fmt.Errorf("读各起事件最近一次的摘要: %w", err)
 	}
 	for id, r := range reports {
-		text := r.RootCauseAnalysis
-		if text == "" {
-			text = r.Summary
+		if !hasQuickLook(r) {
+			continue
 		}
-		if text != "" {
-			out[id] = model.IncidentCause{State: model.InvestigationStateQuick, Statement: model.FirstSentence(text)}
+		f, err := quickLookFindings(r)
+		if err != nil {
+			return nil, err
 		}
+		out[id] = model.CauseOfQuickLook(f) // 以前存的没有那一句，只写快速看过
 	}
 	return out, nil
 }

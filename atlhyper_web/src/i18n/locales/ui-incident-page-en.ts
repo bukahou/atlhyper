@@ -5,6 +5,7 @@ import { newUsualEn } from "./new-usual";
 export const incidentPageEn: IncidentPageTranslations = {
   ask: "Ask AtlHyper",
   span: { unknownEnd: "Started {at}, end time unknown" },
+  quickLook: { title: "First look", likely: "Most likely: {s}", unclear: "Took a quick look, no likely cause yet", missing: "Still missing: {s}", old: "Took a quick look. Open what was written", note: "AtlHyper wrote this from a quick look when the incident began (as of {time}). It hasn’t been checked step by step and isn’t the result of an investigation." },
   main: {
     planned: "Planned downtime, not a fault",
     running: "AtlHyper is investigating · {d}",
@@ -13,8 +14,6 @@ export const incidentPageEn: IncidentPageTranslations = {
     failed: "AtlHyper didn’t finish the investigation",
     none: "Not investigated yet",
     noneQuick: "Not investigated in depth yet",
-    quick: "First look",
-    quickNote: "AtlHyper wrote this from a quick look when the incident began (as of {time}). It hasn’t been checked step by step and isn’t the result of an investigation.",
     asOf: {
       recovered: "This result is based on the state at {time}. The incident recovered before the investigation finished, so no change is offered to run.",
       recurred: "This result is based on the state at {time}. The incident recovered and came back before the investigation finished, so it covers the previous round and no change is offered to run. You can investigate again.",

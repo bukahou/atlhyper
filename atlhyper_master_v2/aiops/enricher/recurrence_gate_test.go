@@ -84,7 +84,7 @@ func TestBackgroundTrigger_RecurrenceSkipsReinvestigation(t *testing.T) {
 	reports := &historyReportRepo{earlier: []*database.AIReport{
 		{IncidentID: inc.ID, Role: "background", Trigger: TriggerStateEscalated, IncidentSeverity: "high", IncidentMembers: 3, CreatedAt: last},
 	}}
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, reports, svc)
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
 
@@ -120,7 +120,7 @@ func TestBackgroundTrigger_FirstEscalationNotThrottled(t *testing.T) {
 	reports := &historyReportRepo{earlier: []*database.AIReport{
 		{IncidentID: inc.ID, Role: "background", Trigger: TriggerIncidentCreated, IncidentSeverity: "high", IncidentMembers: 3, CreatedAt: time.Now().Add(-10 * time.Minute)},
 	}}
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc := newMockAIService(throttleSummary)
 	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[autoDedupKey]time.Time{}}
 	bt.processSync(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerStateEscalated})
 	if svc.callCount.Load() != 1 || len(repo.added) != 0 {

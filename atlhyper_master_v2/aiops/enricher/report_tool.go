@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
+	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/command"
@@ -23,9 +24,9 @@ import (
 // ReportName 交报告工具的名字
 const ReportName = "submit_report"
 
-// ReportToolNames 交报告、交复盘用的几个工具：把结果交回来的，不是查东西的工具
+// ReportToolNames 交报告、交复盘、交初步看法用的几个工具：把结果交回来的，不是查东西的工具
 func ReportToolNames() []string {
-	return []string{ReportName, CodeFindingsToolName, PostmortemToolName}
+	return []string{ReportName, CodeFindingsToolName, PostmortemToolName, prompts.QuickLookTool}
 }
 
 // 交报告的上限（防止模型写出超长内容）。写进字段说明给模型看，交上来后由 checkReport 逐处检查；

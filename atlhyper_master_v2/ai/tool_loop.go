@@ -28,9 +28,10 @@ type toolLoop struct {
 	flow          loopFlow
 	systemPrompt  string
 	tools         []llm.ToolDefinition
-	maxToolResult int // 一条工具结果交给模型的字符上限
-	maxRounds     int // 最多问几次模型
-	closing       int // 从第几次起是收尾
+	thinking      llm.ThinkingLevel // 各轮要多强的思考；零值 = 模型默认
+	maxToolResult int               // 一条工具结果交给模型的字符上限
+	maxRounds     int               // 最多问几次模型
+	closing       int               // 从第几次起是收尾
 	closingChoice llm.ToolChoice
 }
 
@@ -124,7 +125,7 @@ type loopResult struct {
 func (l *toolLoop) run(ctx context.Context, messages []llm.Message) (*loopResult, error) {
 	out := &loopResult{}
 	for round := 1; round <= l.maxRounds; round++ {
-		req := &llm.Request{SystemPrompt: l.systemPrompt, Messages: messages, Tools: l.tools}
+		req := &llm.Request{SystemPrompt: l.systemPrompt, Messages: messages, Tools: l.tools, Thinking: l.thinking}
 		if round >= l.closing && len(l.tools) > 0 {
 			req.ToolChoice = l.closingChoice
 		}

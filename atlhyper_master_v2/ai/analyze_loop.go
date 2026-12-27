@@ -25,6 +25,11 @@ func evidenceReminder(finish *llm.ToolDefinition) string {
 	return head + "若确实无需取证，请说明原因后直接输出最终报告。"
 }
 
+// finishOnlyReminder 只交结果的那种用法里模型只写了文字
+func finishOnlyReminder(finish string) string {
+	return fmt.Sprintf("[系统提示] 只写文字不算交上：请调用 %s 把结果按它的字段交上来。", finish)
+}
+
 // loopParams 循环参数
 type loopParams struct {
 	SystemPrompt  string
@@ -34,6 +39,10 @@ type loopParams struct {
 	MaxToolResult int
 	// Finish 交报告的工具（在 Tools 里）：调用成功即收尾；收尾的几轮只能调它。为 nil 时按「某轮不调工具」收尾
 	Finish *llm.ToolDefinition
+	// FinishOnly 没有查东西的工具，从第一轮起就只交结果（要有 Finish）
+	FinishOnly bool
+	// Thinking 各轮要多强的思考；零值 = 模型默认
+	Thinking llm.ThinkingLevel
 	// Parts 交报告之前先交的部分（工具名，在 Tools 里）：不算取证，收下了不挡同一轮后面的交报告，被退回时挡下；收尾的几轮不执行
 	Parts map[string]bool
 	// OnStep 每轮工具执行完通知一次；nil = 不通知
@@ -72,6 +81,9 @@ func closingFrom(p loopParams) int {
 	if p.Finish == nil {
 		return p.MaxRounds
 	}
+	if p.FinishOnly {
+		return 1
+	}
 	return p.MaxRounds - closingRounds(p.MaxRounds) + 1
 }
 
@@ -89,7 +101,7 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 	if p.Finish != nil {
 		choice = llm.RequireTool(p.Finish.Name)
 	}
-	loop := &toolLoop{model: meter, exec: exec, flow: flow, systemPrompt: p.SystemPrompt, tools: p.Tools,
+	loop := &toolLoop{model: meter, exec: exec, flow: flow, systemPrompt: p.SystemPrompt, tools: p.Tools, thinking: p.Thinking,
 		maxToolResult: p.MaxToolResult, maxRounds: p.MaxRounds, closing: flow.closing, closingChoice: choice}
 	res, err := loop.run(ctx, []llm.Message{{Role: "user", Content: p.UserPrompt}})
 	return &loopOutcome{
@@ -121,8 +133,13 @@ func (f *reportFlow) fit(_ int, req *llm.Request) bool {
 
 func (f *reportFlow) onText(int, string) {}
 
-// noCalls 第 1 轮就直接下结论 → 提醒先取证，重试一次；其余按没交报告（或那段文字就是结果）收尾
+// noCalls 第 1 轮就直接下结论 → 提醒先取证，重试一次；只交结果的（不能强制选工具的型号会只写文字）→ 提醒用工具交，重试一次；
+// 其余按没交报告（或那段文字就是结果）收尾
 func (f *reportFlow) noCalls(round int, text string) (string, AnalyzeEnd) {
+	if f.p.FinishOnly && !f.reminded && round < f.p.MaxRounds {
+		f.reminded = true
+		return finishOnlyReminder(f.p.Finish.Name), ""
+	}
 	if round == 1 && !f.reminded && round < f.closing && len(f.p.Tools) > 0 {
 		f.reminded = true
 		return evidenceReminder(f.p.Finish), ""

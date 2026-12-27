@@ -467,8 +467,12 @@ func (*flowAI) RouteRole(context.Context, string) (*ai.RoleRoute, error) { retur
 
 func (*flowAI) Tools() *toolkit.Registry { return toolkit.NewRegistry() }
 
-func (*flowAI) Complete(context.Context, *ai.CompleteRequest) (*ai.CompleteResult, error) {
-	return &ai.CompleteResult{Response: `{"summary":"容器反复退出","rootCauseAnalysis":"内存超限","recommendations":[],"similarPattern":""}`, ProviderName: "p", Model: "m"}, nil
+func (*flowAI) Complete(ctx context.Context, req *ai.CompleteRequest) (*ai.CompleteResult, error) {
+	params := `{"verdict":"likely","likely":"内存上限不够用","basis":["上次退出是内存超限"],"missing":""}`
+	if _, err := req.Finish.Call(ctx, "", func(string) bool { return false }, []byte(params)); err != nil {
+		return nil, err
+	}
+	return &ai.CompleteResult{ProviderName: "p", Model: "m"}, nil
 }
 
 func (f *flowAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {

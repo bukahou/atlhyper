@@ -177,7 +177,7 @@ func (bt *backgroundTrigger) runSummary(evt triggerEvent) bool {
 	}
 	bt.unconfigured.succeeded()
 
-	log.Info("后台分析完成", "incident", evt.IncidentID, "summary_len", len(result.Summary))
+	log.Info("后台分析完成", "incident", evt.IncidentID, "verdict", result.QuickLook.Verdict)
 	return true
 }
 

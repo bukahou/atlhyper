@@ -27,6 +27,7 @@ import { Btn, UiLink } from "@/ui/primitives/basic";
 import { InvestigationHistory } from "./InvestigationHistory";
 import { InvestigationSteps } from "./InvestigationSteps";
 import { MomentLine } from "./MomentLine";
+import { QuickLook } from "./QuickLook";
 import { Requester } from "./InvestigationProcess";
 import { ReinvestigateButton } from "./ReinvestigateButton";
 import { RejectedPoints } from "./RejectedPoints";
@@ -92,22 +93,6 @@ function WhyNone({ x, inv, now }: { x: IncidentDetail; inv: IncidentInvestigatio
   }
   if (!inv.budgetSkip) return null;
   return <p className="mut">{fill(t.ui.incidents.investigation.noneBudget, { reason: budgetSkipText(inv.budgetSkip, t.aiops.detail, t.ui.ai.roles, (iso) => shortDateTime(iso, now)) })}</p>;
-}
-
-/** 事件一开自动写的初步看法：看着像什么原因、出了什么事，写明没有查证过 */
-function QuickLook({ look, now }: { look: NonNullable<IncidentInvestigation["quickLook"]>; now: Date }) {
-  const { t } = useI18n();
-  const m = t.ui.incidentPage.main;
-  return (
-    <dl className="if-why">
-      <dt>{m.quick}</dt>
-      <dd className="sub">
-        <span className="if-line">{look.cause || look.summary}</span>
-        {look.cause && look.summary && <span className="if-line">{look.summary}</span>}
-        <span className="if-line xs mut2">{fill(m.quickNote, { time: shortDateTime(look.at, now) })}</span>
-      </dd>
-    </dl>
-  );
 }
 
 /** 从多少变到多少、几点开始：标题与下面一行已经写了，这里不用另一个时刻再说一遍 */

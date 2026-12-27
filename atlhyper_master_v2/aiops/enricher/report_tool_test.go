@@ -59,7 +59,7 @@ func TestReportTool_ValidatesAndKeeps(t *testing.T) {
 	if err != nil || !strings.Contains(findings, `"ruledOut":[{"statement":"不是发布引起的"`) || !strings.HasPrefix(proposals, `[{"title":"内存上限调到 1Gi"`) {
 		t.Errorf("存库形态：%s / %s / %v", findings, proposals, err)
 	}
-	if s := reportAsSummary(r, "inc-1"); s.RootCauseAnalysis != "直接原因：容器内存超限被终止。根本原因：内存上限 512Mi 不够用。" || s.Recommendations[0].Action != "内存上限调到 1Gi" {
+	if s := reportAsSummary(r); s.RootCauseAnalysis != "直接原因：容器内存超限被终止。根本原因：内存上限 512Mi 不够用。" || s.Recommendations[0].Action != "内存上限调到 1Gi" {
 		t.Errorf("旧三列：%+v", s)
 	}
 }

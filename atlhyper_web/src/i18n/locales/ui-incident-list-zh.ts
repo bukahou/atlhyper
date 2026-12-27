@@ -16,10 +16,10 @@ export const incidentListZh = {
   still: "{d}，还没好",
   stillOne: "还没好",
   cause: {
-    unclear: "没查清，还差：{s}", likely: "最可能：{s}", quick: "初步看法：{s}", gap: "还差：{s}", none: "没有查", running: "正在查", failed: "没查完",
+    unclear: "没查清，还差：{s}", likely: "最可能：{s}", quick: "初步看法：{s}", quickUnclear: "快速看过，还看不出原因", quickOnly: "快速看过一眼", gap: "还差：{s}", none: "没有查", running: "正在查", failed: "没查完",
     planned: "事先就知道会断，不通知、不调查",
     /** 没有权限看结论：只说查没查清 */
-    state: { none: "没有查", quick: "只快速看过一眼", running: "正在查", failed: "没查完", found: "查清了", partial: "查清了一半", unclear: "没查清" } as Record<string, string>,
+    state: { none: "没有查", quick: "只快速看过一眼", quick_unclear: "快速看过，还看不出原因", running: "正在查", failed: "没查完", found: "查清了", partial: "查清了一半", unclear: "没查清" } as Record<string, string>,
   },
   hidden: "原因要「{need}」权限才能看。",
   owner: "{name} 在处理",

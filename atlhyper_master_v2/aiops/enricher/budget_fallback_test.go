@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
@@ -26,13 +27,19 @@ func init() {
 
 type routeFakeClient struct{ model string }
 
-func (c *routeFakeClient) ChatStream(context.Context, *llm.Request) (<-chan *llm.Chunk, error) {
+// ChatStream 只给了交初步看法的工具时用它交一份，其余只写文字
+func (c *routeFakeClient) ChatStream(_ context.Context, req *llm.Request) (<-chan *llm.Chunk, error) {
 	routeCalls.Lock()
 	routeCalls.byModel[c.model]++
 	routeCalls.Unlock()
 	ch := make(chan *llm.Chunk, 2)
-	ch <- &llm.Chunk{Type: llm.ChunkText, Content: `{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`}
-	ch <- &llm.Chunk{Type: llm.ChunkDone, Usage: &llm.Usage{InputTokens: 1, OutputTokens: 1}}
+	if len(req.Tools) == 1 && req.Tools[0].Name == prompts.QuickLookTool {
+		ch <- &llm.Chunk{Type: llm.ChunkToolCall, ToolCall: &llm.ToolCall{ID: "q1", Name: prompts.QuickLookTool, Params: throttleSummary}}
+		ch <- &llm.Chunk{Type: llm.ChunkDone, FinishReason: llm.FinishToolCalls, Usage: &llm.Usage{InputTokens: 1, OutputTokens: 1}}
+	} else {
+		ch <- &llm.Chunk{Type: llm.ChunkText, Content: "写了一段文字"}
+		ch <- &llm.Chunk{Type: llm.ChunkDone, Usage: &llm.Usage{InputTokens: 1, OutputTokens: 1}}
+	}
 	close(ch)
 	return ch, nil
 }

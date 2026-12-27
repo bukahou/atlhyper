@@ -212,7 +212,7 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, 
 	if err != nil {
 		return err
 	}
-	parsed := reportAsSummary(rep, incidentID)
+	parsed := reportAsSummary(rep)
 
 	recsJSON, err := json.Marshal(parsed.Recommendations)
 	if err != nil {
@@ -315,19 +315,4 @@ func (e *Enricher) previousConclusion(ctx context.Context, ev *incidentEvidence)
 		}
 	}
 	return prev, nil
-}
-
-// reportAsSummary 结构化报告也写进旧的三列（总结、根因分析、建议），旧界面与报告列表照常能看
-func reportAsSummary(r *report, incidentID string) *SummarizeResponse {
-	recs := make([]Recommendation, len(r.Proposals))
-	for i, p := range r.Proposals {
-		recs[i] = Recommendation{Priority: i + 1, Action: p.Title, Reason: p.Rationale}
-	}
-	return &SummarizeResponse{
-		IncidentID:        incidentID,
-		Summary:           r.Summary,
-		RootCauseAnalysis: r.RootCause.Statement,
-		Recommendations:   recs,
-		GeneratedAt:       time.Now().UnixMilli(),
-	}
 }

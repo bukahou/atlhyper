@@ -5114,10 +5114,10 @@ export interface components {
         /** @description 一起事件的「为什么」：查到哪一步、原因那一句、还差什么 */
         IncidentCause: {
             /**
-             * @description quick = 没有深入查过，只有自动写的初步看法
+             * @description quick = 没有深入查过，只有自动写的初步看法（statement 是最可能的那一句；以前存的没有结构，statement 为空串）；quick_unclear = 同上，快速看过、还看不出最可能是什么
              * @enum {string}
              */
-            state: "none" | "quick" | "running" | "failed" | "found" | "partial" | "unclear";
+            state: "none" | "quick" | "quick_unclear" | "running" | "failed" | "found" | "partial" | "unclear";
             /** @description 查清了的写查清的那一样，没查清的写最可能的，只有初步看法的写初步看法；没有、没有权限为空串 */
             statement: string;
             /** @description 还差什么；都查清了、没有权限为空串 */
@@ -6911,10 +6911,19 @@ export interface components {
                  * @description 按几点的情况写的
                  */
                 at: string;
-                /** @description 看着像什么原因；没写为空串 */
-                cause: string;
-                /** @description 出了什么事 */
-                summary: string;
+                /**
+                 * @description likely = 看得出最可能是什么；unclear = 那时手上的数还看不出；以前存的没有结构，为空串（只有 text）
+                 * @enum {string}
+                 */
+                verdict: "likely" | "unclear" | "";
+                /** @description 最可能是什么，一句话；verdict 不是 likely 时为空串 */
+                likely: string;
+                /** @description 为什么这么看，每条一句，最多三条 */
+                basis: string[];
+                /** @description 还差什么没查，一句话；没有为空串 */
+                missing: string;
+                /** @description 以前存的原文（Markdown，每行各成一段）；有结构的为空串 */
+                text: string;
             } | null;
             /** @description status = failed 时的错误分类（AIErrorCode），其余为空串 */
             errorCode: components["schemas"]["AIErrorCode"] | "";
