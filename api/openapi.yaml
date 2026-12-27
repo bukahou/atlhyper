@@ -7905,7 +7905,7 @@ paths:
     post:
       operationId: readSecretData
       summary: 读 Secret 的键值（同步等 Agent，30 秒）；不落库
-      x-permission: secret.read
+      x-permission: secret.content.read
       requestBody:
         required: true
         content:
@@ -10858,7 +10858,7 @@ components:
     Permission:
       type: string
       description: 权限名（与 middleware/permission.go 一一对应，测试核对两边一致）
-      enum: [cluster.read, events.read, metrics.read, slo.read, apm.summary.read, logs.stats.read, aiops.read, workload.env.read, logs.read, traces.read, commands.read, github.status.read, ai.chat, profiles.read, code.read, capacity.refresh, ai.conversation.delete, secret.read, pod.logs.read, cluster.operate, audit.read, notify.manage, slo.manage, ai.analyze, ai.settings.read, incident.manage, genai.content.read, user.manage, ai.settings.write, github.manage, clusters.manage]
+      enum: [cluster.read, events.read, metrics.read, slo.read, apm.summary.read, logs.stats.read, aiops.read, workload.env.read, logs.read, traces.read, commands.read, github.status.read, ai.chat, profiles.read, code.read, capacity.refresh, ai.conversation.delete, secret.read, pod.logs.read, cluster.operate, audit.read, notify.manage, slo.manage, ai.analyze, ai.settings.read, incident.manage, genai.content.read, secret.content.read, user.manage, ai.settings.write, github.manage, clusters.manage]
       # 每个权限最低要几级（与 middleware/permission.go 的权限表一致，测试核对）：浏览器测试的假后端按它裁剪
       x-min-levels:
         cluster.read: 0
@@ -10888,6 +10888,7 @@ components:
         ai.settings.read: 2
         incident.manage: 2
         genai.content.read: 2
+        secret.content.read: 3
         user.manage: 3
         ai.settings.write: 3
         github.manage: 3

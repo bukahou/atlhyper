@@ -7,8 +7,8 @@ export const settingsGroupsEn: Pick<Translations, "roles" | "clusterRegistry" | 
   roles: {
     memberDescription: "Guests and newly registered members see the same: the state and shape of the cluster",
     viewerDescription: "Also sees contents: log text, traces, env values and command history, and can ask AI",
-    operatorDescription: "Also sees credentials and makes changes: Secret / ConfigMap contents, Pod logs, cluster operations, audit log, AI analysis",
-    adminDescription: "Manages the system: users (the only way to raise someone’s access), AI settings, GitHub connection",
+    operatorDescription: "Also makes changes and sees content that may hold credentials: Secret keys, ConfigMap contents, Pod logs, cluster operations, audit log, AI analysis",
+    adminDescription: "Manages the system and sees Secret contents: users (the only way to raise someone’s access), AI settings, GitHub connection",
     permissionLabels: {
       "cluster.read": "Cluster overview and resources (env values hidden)",
       "events.read": "Incidents and events",
@@ -23,7 +23,7 @@ export const settingsGroupsEn: Pick<Translations, "roles" | "clusterRegistry" | 
       "commands.read": "Command history",
       "github.status.read": "GitHub connection status",
       "ai.chat": "AI conversations",
-      "secret.read": "Secret / ConfigMap contents",
+      "secret.read": "Secret keys, ConfigMap contents",
       "pod.logs.read": "Container logs (Pod logs, and entries without a service name on the Logs page)",
       "cluster.operate": "Cluster operations (restart, scale, change image and so on)",
       "audit.read": "Audit log",
@@ -32,6 +32,7 @@ export const settingsGroupsEn: Pick<Translations, "roles" | "clusterRegistry" | 
       "ai.analyze": "AI analysis and deep analysis",
       "ai.settings.read": "View AI settings",
       "ai.conversation.delete": "Delete your own AI conversations",
+      "secret.content.read": "Secret contents",
       "user.manage": "Manage users and service accounts, raise access",
       "ai.settings.write": "Change AI settings",
       "github.manage": "GitHub connection and repositories",

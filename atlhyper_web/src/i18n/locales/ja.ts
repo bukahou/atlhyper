@@ -22,8 +22,8 @@ export const ja: Translations = {
   roles: {
     memberDescription: "未ログインと新規メンバーは同じ権限：クラスタの状態と構成のみ",
     viewerDescription: "コンテンツ級データを閲覧：ログ本文、トレース、env の値、コマンド履歴、AI チャット",
-    operatorDescription: "認証情報の閲覧と書き込み操作：Secret / ConfigMap の内容、Pod ログ、クラスタ操作、監査、AI 分析",
-    adminDescription: "システム設定：ユーザー管理（唯一の権限昇格窓口）、AI 設定、GitHub 接続",
+    operatorDescription: "書き込み操作と、認証情報を含みうる内容の閲覧：Secret のキー一覧、ConfigMap の内容、Pod ログ、クラスタ操作、監査、AI 分析",
+    adminDescription: "システム設定と Secret の内容：ユーザー管理（唯一の権限昇格窓口）、AI 設定、GitHub 接続",
     permissionLabels: {
       "cluster.read": "クラスタ概要とリソース（env の値は非表示）",
       "events.read": "イベント",
@@ -38,7 +38,7 @@ export const ja: Translations = {
       "commands.read": "コマンド履歴",
       "github.status.read": "GitHub 接続状態",
       "ai.chat": "AI チャット",
-      "secret.read": "Secret / ConfigMap の内容",
+      "secret.read": "Secret のキー一覧、ConfigMap の内容",
       "pod.logs.read": "コンテナログ（Pod のログと、ログページでサービス名のないもの）",
       "cluster.operate": "クラスタ操作（再起動、スケール、イメージ変更など）",
       "audit.read": "監査ログ",
@@ -47,6 +47,7 @@ export const ja: Translations = {
       "ai.analyze": "AI 分析と詳細分析",
       "ai.settings.read": "AI 設定の閲覧",
       "ai.conversation.delete": "自分の AI チャットを削除",
+      "secret.content.read": "Secret の内容",
       "user.manage": "ユーザー・サービスアカウントの管理と権限昇格",
       "ai.settings.write": "AI 設定の変更",
       "github.manage": "GitHub 接続とリポジトリ",

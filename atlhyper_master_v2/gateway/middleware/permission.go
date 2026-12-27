@@ -4,8 +4,8 @@
 // 分档判据：
 //   - 0 访客 = 成员：只含集群状态与形状
 //   - 1 Viewer：内容级数据（可能带业务数据 / 个人信息）
-//   - 2 Operator：凭据与写操作
-//   - 3 Admin：系统配置
+//   - 2 Operator：写操作，与可能带凭据的内容（容器日志、ConfigMap）
+//   - 3 Admin：系统配置与凭据本身（Secret 的内容）
 package middleware
 
 // Permission 接口所需的能力，形如 "<领域>.<动作>"
@@ -35,8 +35,8 @@ const (
 	// PermAIConversationDelete 删除自己的 AI 对话（只能删自己的，由服务层核对归属；记审计：谁、对话编号、时间）
 	PermAIConversationDelete Permission = "ai.conversation.delete"
 
-	// ---------- 2 级：凭据与写操作 ----------
-	PermSecretRead     Permission = "secret.read"     // Secret 列表 / 详情 / 内容、ConfigMap 内容（ConfigMap 详情只有键名与谁在用，属 cluster.read）
+	// ---------- 2 级：写操作，与可能带凭据的内容 ----------
+	PermSecretRead     Permission = "secret.read"     // Secret 列表 / 详情（键名、谁在用）、ConfigMap 内容（ConfigMap 详情只有键名与谁在用，属 cluster.read）
 	PermPodLogsRead    Permission = "pod.logs.read"   // Pod 容器日志
 	PermClusterOperate Permission = "cluster.operate" // 指令下发、重启、扩缩容、改镜像、cordon
 	PermAuditRead      Permission = "audit.read"      // 审计日志
@@ -48,11 +48,12 @@ const (
 	PermGenAIContentRead Permission = "genai.content.read"
 	PermAISettingsRead   Permission = "ai.settings.read" // AI 配置查看
 
-	// ---------- 3 级：系统配置 ----------
-	PermUserManage      Permission = "user.manage"       // 用户管理（唯一的提权入口）
-	PermAISettingsWrite Permission = "ai.settings.write" // AI 配置写入
-	PermGitHubManage    Permission = "github.manage"     // GitHub 连接与仓库
-	PermClustersManage  Permission = "clusters.manage"   // 集群注册表：登记、改名、签发 Agent 令牌、删除登记
+	// ---------- 3 级：系统配置与凭据 ----------
+	PermSecretContentRead Permission = "secret.content.read" // Secret 的内容
+	PermUserManage        Permission = "user.manage"         // 用户管理（唯一的提权入口）
+	PermAISettingsWrite   Permission = "ai.settings.write"   // AI 配置写入
+	PermGitHubManage      Permission = "github.manage"       // GitHub 连接与仓库
+	PermClustersManage    Permission = "clusters.manage"     // 集群注册表：登记、改名、签发 Agent 令牌、删除登记
 )
 
 // levelGrants 每一级新增的权限（高级自动继承低级，见 PermissionsFor）
@@ -72,7 +73,7 @@ var levelGrants = map[int][]Permission{
 		PermGenAIContentRead,
 	},
 	RoleAdmin: {
-		PermUserManage, PermAISettingsWrite, PermGitHubManage, PermClustersManage,
+		PermSecretContentRead, PermUserManage, PermAISettingsWrite, PermGitHubManage, PermClustersManage,
 	},
 }
 
