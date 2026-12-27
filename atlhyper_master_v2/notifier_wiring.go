@@ -12,14 +12,18 @@ import (
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/nodeagents"
 	"AtlHyper/atlhyper_master_v2/notifier"
 	"AtlHyper/atlhyper_master_v2/notifier/source"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
 	"AtlHyper/atlhyper_master_v2/wording"
 )
 
+// newNodeAgents 各台节点上的 Agent 断没断：每份快照判一次，通知模块读
+func newNodeAgents() *nodeagents.Memory { return nodeagents.NewMemory() }
+
 // notifierConfig 通知模块的配置：告警来源读哪里、自带检测里只发告警的几项开没开
-func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine, store datahub.Store, detectors *detector.SwitchService, telemetry *telemetrygap.Memory, clocks *clockdiff.Memory, location *time.Location, language *writinglang.Settings) notifier.Config {
+func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine, store datahub.Store, detectors *detector.SwitchService, telemetry *telemetrygap.Memory, clocks *clockdiff.Memory, nodeAgents *nodeagents.Memory, location *time.Location, language *writinglang.Settings) notifier.Config {
 	traces, _ := engine.(source.TraceShareReader)
 	return notifier.Config{
 		Repos:                  notifyPipelineRepos(db, engine),
@@ -36,6 +40,8 @@ func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine,
 		Clocks:                 clocks,
 		TraceShare:             traces,
 		TelemetryGapEnabled:    func() bool { return detectors.Enabled(model.DetectorTelemetryGap) },
+		NodeAgents:             nodeAgents,
+		NodeAgentEnabled:       func() bool { return detectors.Enabled(model.DetectorNodeAgentGone) },
 		PlanWaitingEnabled:     func() bool { return detectors.Enabled(model.DetectorPlanWaiting) },
 		K8sEventCheckInterval:  cfg.EventAlert.CheckInterval,
 	}

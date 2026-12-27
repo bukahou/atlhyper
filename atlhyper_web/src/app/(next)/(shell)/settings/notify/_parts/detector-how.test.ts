@@ -105,6 +105,12 @@ describe("detectorHow", () => {
     expect(detectorHow(d, uiZh.notify)).toContain("数据连着来满 5 分钟才算恢复");
   });
 
+  it("节点的监控断了：断多久才说、什么时候不说", () => {
+    const d: Detector = { key: "node_agent_gone", enabled: true, opens: "alert", params: { nodeAgentGoneSeconds: 900 } };
+    expect(detectorHow(d, uiZh.notify)).toContain("超过 15 分钟没有送来读数");
+    expect(detectorHow(d, uiZh.notify)).toContain("没就绪、被封锁的不另说");
+  });
+
   it("方案等你处理：没有参数，写明什么时候说、哪一档才会有", () => {
     const d: Detector = { key: "plan_waiting", enabled: true, opens: "alert", params: {} };
     expect(detectorHow(d, uiZh.notify)).toContain("要人批准才能动手");

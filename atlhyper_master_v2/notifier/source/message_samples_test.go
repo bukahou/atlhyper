@@ -112,6 +112,8 @@ func messageSamples(at time.Time) []sample {
 		{name: "从外面打不开", item: item(unreachable)},
 		{name: "监控数据断了", item: item(telemetryGapAlert("prod", telemetrygap.State{LastDataAt: at.Add(-12 * time.Minute)}))},
 		{name: "一台节点的时钟慢", item: item(began(at.Add(-15*time.Minute), nodeNote("prod", "node-3", alert.NodeClockFingerprint("prod", "node-3"), alert.SignalNodeClockOff, alert.SummaryFacts{Code: alert.SummaryNodeClockBehind, Count: 245})))},
+		{name: "一台节点的监控断了", item: item(began(at.Add(-15*time.Minute), nodeNote("prod", "node-2", alert.NodeAgentFingerprint("prod", "node-2"), alert.SignalNodeAgentGone, alert.SummaryFacts{Code: alert.SummaryNodeAgentGone, LastedSeconds: 900})))},
+		{name: "各台节点的监控都断了", item: item(began(at.Add(-15*time.Minute), noteAlert("prod", alert.NodeAgentFingerprint("prod", ""), alert.SignalNodeAgentsGone, alert.SummaryFacts{Code: alert.SummaryNodeAgentsGone, LastedSeconds: 900})))},
 		{name: "Agent 失联", item: item(heartbeatOfflineAlert(agentmodel.AgentInfo{ClusterID: "prod", LastHeartbeat: at.Add(-2 * time.Minute)}, at))},
 		{name: "发布卡住", item: item(fired(func(t *aiops.IncidentTransition) {
 			t.Problem = &aiops.IncidentProblem{Signal: aiops.SignalRolloutStuck, Reason: aiops.RolloutImagePull,

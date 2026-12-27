@@ -83,6 +83,21 @@
 持续时间: 15 分钟
 开始时间: 2026-12-24 03:15:00 UTC
 
+=== zh · 一台节点的监控断了 ===
+[prod] 中 · 节点 node-2 · 监控断了 15 分钟：这台的 CPU、内存、磁盘和上面的容器日志现在看不到，坏了也不会提醒。上面的应用照常，请求、链路照常看得到。先看这台上 Agent 的 Pod
+
+变化: 触发
+主体: 节点 node-2
+持续时间: 15 分钟
+开始时间: 2026-12-24 03:15:00 UTC
+
+=== zh · 各台节点的监控都断了 ===
+[prod] 中 · 各台节点的监控都断了 · 断了 15 分钟：每一台的 CPU、内存、磁盘和容器日志现在都看不到，坏了也不会提醒。应用照常，请求、链路照常看得到。多半是 Agent 连不到 Station：先看 Agent 的 Pod 日志
+
+变化: 触发
+持续时间: 15 分钟
+开始时间: 2026-12-24 03:15:00 UTC
+
 === zh · Agent 失联 ===
 [prod] 严重 · Station 离线 · Station 联系不上了，这个集群现在看不到、也管不了：先看 Station 在不在跑、网络通不通
 
@@ -463,6 +478,21 @@
 継続時間: 15 分
 開始時刻: 2026-12-24 03:15:00 UTC
 
+=== ja · 一台节点的监控断了 ===
+[prod] 中 · ノード node-2 · 監視が途絶えてから 15 分：このノードの CPU・メモリ・ディスクとコンテナログが見えず、悪化しても通知されません。上のアプリには影響がなく、リクエストとトレースは通常どおり見られます。まずこのノードの Agent の Pod を確認してください
+
+変化: 発生
+対象: ノード node-2
+継続時間: 15 分
+開始時刻: 2026-12-24 03:15:00 UTC
+
+=== ja · 各台节点的监控都断了 ===
+[prod] 中 · 全ノードの監視が途絶 · 途絶えてから 15 分：全ノードの CPU・メモリ・ディスクとコンテナログが見えず、悪化しても通知されません。アプリには影響がなく、リクエストとトレースは通常どおり見られます。Agent が Station に接続できていない可能性が高いため、まず Agent の Pod のログを確認してください
+
+変化: 発生
+継続時間: 15 分
+開始時刻: 2026-12-24 03:15:00 UTC
+
 === ja · Agent 失联 ===
 [prod] 重大 · Station オフライン · Station に接続できません。このクラスターは今、監視も操作もできません。Station が動いているか、ネットワークが通じているかを確認してください
 
@@ -840,6 +870,21 @@ Started: 2026-12-24 03:18:00 UTC
 
 Change: Triggered
 Object: Node node-3
+Duration: 15 min
+Started: 2026-12-24 03:15:00 UTC
+
+=== en · 一台节点的监控断了 ===
+[prod] Medium · Node node-2 · monitoring lost for 15 min: its CPU, memory, disks and container logs can’t be seen, and you won’t be told if they get worse. Apps on it are not affected; requests and traces still show. Check the Agent Pod on this node first
+
+Change: Triggered
+Object: Node node-2
+Duration: 15 min
+Started: 2026-12-24 03:15:00 UTC
+
+=== en · 各台节点的监控都断了 ===
+[prod] Medium · Monitoring lost on every node · lost for 15 min: CPU, memory, disks and container logs of every node can’t be seen, and you won’t be told if they get worse. Apps are not affected; requests and traces still show. Most likely the Agents can’t reach the Station: check the Agent Pods’ logs first
+
+Change: Triggered
 Duration: 15 min
 Started: 2026-12-24 03:15:00 UTC
 

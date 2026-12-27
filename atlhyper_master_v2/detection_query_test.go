@@ -85,6 +85,7 @@ func (w *sceneWorld) query(now time.Time) *cluster.OTelSnapshot {
 		}
 	}
 	out.PackMinutes()
+	out.NodeAgentsInstalled = true
 	if w.collectorStopped {
 		return out
 	}

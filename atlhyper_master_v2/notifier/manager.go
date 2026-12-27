@@ -47,6 +47,9 @@ type Config struct {
 	TraceShare source.TraceShareReader
 	// TelemetryGapEnabled 「监控数据断了」这项自带检测此刻开没开；nil = 开着
 	TelemetryGapEnabled func() bool
+	// NodeAgents 各台节点上的 Agent 断没断；nil = 不看。NodeAgentEnabled 「节点的监控断了」此刻开没开；nil = 开着
+	NodeAgents       source.NodeAgentReader
+	NodeAgentEnabled func() bool
 	// PlanWaitingEnabled 「方案等你处理」此刻开没开；nil = 开着
 	PlanWaitingEnabled    func() bool
 	K8sEventCheckInterval time.Duration // K8s 事件轮询间隔；0 = 30 秒
@@ -116,7 +119,8 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 			OfflineAfter:  cfg.HeartbeatOfflineAfter,
 			Enabled:       cfg.TelemetryGapEnabled,
 		}),
-		notes: source.NewDataNoteSource(cfg.Agents, cfg.Clocks, cfg.TraceShare, cfg.Repos.Alerts, alertPipeline, source.DataNoteConfig{CheckInterval: cfg.HeartbeatCheckInterval, Enabled: cfg.TelemetryGapEnabled}),
+		notes: source.NewDataNoteSource(cfg.Agents, cfg.Clocks, cfg.TraceShare, cfg.Repos.Alerts, alertPipeline, source.DataNoteConfig{CheckInterval: cfg.HeartbeatCheckInterval, Enabled: cfg.TelemetryGapEnabled,
+			NodeAgents: cfg.NodeAgents, NodeAgentEnabled: cfg.NodeAgentEnabled}),
 		k8sEvents: source.NewK8sEventSource(cfg.Events, cfg.Repos.Policy, cfg.Repos.Alerts, alertPipeline, source.K8sEventConfig{
 			CheckInterval: cfg.K8sEventCheckInterval,
 		}),

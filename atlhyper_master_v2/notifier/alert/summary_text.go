@@ -8,6 +8,9 @@ import (
 	"AtlHyper/atlhyper_master_v2/wording"
 )
 
+// nodeNotReady 与 nodedown.ReasonNotReady 同一个值（那个包经 model 引用本包，这里引不了它；node_words_test.go 核对）
+const nodeNotReady = "not_ready"
+
 // leftListed 还没好的最多写几个
 const leftListed = 3
 
@@ -41,6 +44,9 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		return wording.Fill(c.Clock.NodeBehind, "m", f.Count/60, "s", f.Count%60)
 	case SummaryNodeClockAhead:
 		return wording.Fill(c.Clock.NodeAhead, "m", f.Count/60, "s", f.Count%60)
+	case SummaryNodeAgentGone, SummaryNodeAgentBack, SummaryNodeAgentsGone, SummaryNodeAgentsBack:
+		line := map[SummaryCode]string{SummaryNodeAgentGone: c.NodeAgent.Gone, SummaryNodeAgentBack: c.NodeAgent.Back, SummaryNodeAgentsGone: c.NodeAgent.AllGone, SummaryNodeAgentsBack: c.NodeAgent.AllBack}[f.Code]
+		return wording.Fill(line, "time", c.Duration(time.Duration(f.LastedSeconds)*time.Second))
 	case SummaryTracesSampled:
 		return wording.Fill(c.Clock.Sampled, "n", f.Count)
 	case SummaryRequestsFewer:
@@ -106,7 +112,7 @@ func (f *SummaryFacts) Recovers() bool {
 		return false
 	}
 	switch f.Code {
-	case SummaryRiskCleared, SummaryConditionCleared, SummaryDetectorCleared, SummaryGroupRecovered, SummaryAgentBack, SummaryTelemetryBack, SummaryRequestsBack:
+	case SummaryRiskCleared, SummaryConditionCleared, SummaryDetectorCleared, SummaryGroupRecovered, SummaryAgentBack, SummaryTelemetryBack, SummaryRequestsBack, SummaryNodeAgentBack, SummaryNodeAgentsBack:
 		return true
 	case SummaryMemoryEnd:
 		return f.MemoryEnd.Reason != aiops.MemoryNoData
@@ -147,6 +153,8 @@ func (f *SummaryFacts) More(c *wording.Copy) string {
 		return p.Memory.WordsIn(c)
 	case p.NoPods != nil:
 		return p.NoPods.WordsIn(c)
+	case p.Signal == aiops.SignalNodeDown && p.Reason == nodeNotReady:
+		return c.NodeAgent.WithNode // 那台的监控断了不另发
 	}
 	return ""
 }

@@ -20,6 +20,8 @@ const (
 	DetectorAgentOffline DetectorKey = "agent_offline"
 	// DetectorTelemetryGap 监控数据断了：最新一条指标、链路、日志都旧了一段时间，或存监控数据的库查不了（通知模块的告警来源）
 	DetectorTelemetryGap DetectorKey = "telemetry_gap"
+	// DetectorNodeAgentGone 节点的监控断了：一台节点上的 Agent 一段时间没有读数，上面的应用照常（通知模块的告警来源）
+	DetectorNodeAgentGone DetectorKey = "node_agent_gone"
 	// DetectorProbeUnreachable 从外面打不开：同一个入口的外部探测连续失败够次数（告警条件模块的自带条件，开事件）；
 	// 之后一段时间里每一次都打得开才算恢复
 	DetectorProbeUnreachable DetectorKey = "probe_unreachable"
@@ -41,6 +43,7 @@ var detectorLabels = map[DetectorKey]string{
 	DetectorMemoryFilling:    "内存快到上限",
 	DetectorAgentOffline:     "Station 失联",
 	DetectorTelemetryGap:     "监控数据断了",
+	DetectorNodeAgentGone:    "节点的监控断了",
 	DetectorProbeUnreachable: "从外面打不开",
 	DetectorCertExpiring:     "证书快到期",
 	DetectorPlatformHealth:   "集群底层",
@@ -56,7 +59,7 @@ func DetectorLabel(key string) string {
 }
 
 // DetectorKeys 页面上的顺序
-var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring, DetectorPlanWaiting}
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorSustained, DetectorContainer, DetectorMemoryFilling, DetectorRolloutStuck, DetectorJobFailed, DetectorAgentOffline, DetectorTelemetryGap, DetectorNodeAgentGone, DetectorPlatformHealth, DetectorProbeUnreachable, DetectorCertExpiring, DetectorPlanWaiting}
 
 // Detector 一项自带检测：开没开、怎么判（参数只读）
 type Detector struct {
@@ -72,10 +75,10 @@ const (
 	DetectorOpensAlert    = "alert"    // 只发告警
 )
 
-// DetectorOpens 每项过线后做什么：Agent 失联、监控数据断了、方案等你处理只发通知（不是业务故障，在通知模块里判），其余开事件
+// DetectorOpens 每项过线后做什么：Agent 失联、监控数据断了、节点的监控断了、方案等你处理只发通知（不是业务故障，在通知模块里判），其余开事件
 // （和平时比、持续变差、容器出问题、内存快到上限、发布卡住、Job 失败、集群底层经 AIOps 引擎；从外面打不开、证书快到期经告警条件模块的自带条件）
 func DetectorOpens(key DetectorKey) string {
-	if key == DetectorAgentOffline || key == DetectorTelemetryGap || key == DetectorPlanWaiting {
+	if key == DetectorAgentOffline || key == DetectorTelemetryGap || key == DetectorNodeAgentGone || key == DetectorPlanWaiting {
 		return DetectorOpensAlert
 	}
 	return DetectorOpensIncident
@@ -132,6 +135,8 @@ type DetectorParams struct {
 	// 监控数据断了
 	TelemetryGapSeconds    int `json:"telemetryGapSeconds,omitempty"`    // 最新一条数据旧到这么久才通知
 	TelemetrySteadySeconds int `json:"telemetrySteadySeconds,omitempty"` // 数据连着来满这么久才算恢复
+	// 节点的监控断了
+	NodeAgentGoneSeconds int `json:"nodeAgentGoneSeconds,omitempty"` // 一台节点断满这么久才通知
 	// 从外面打不开
 	FailAfter            int `json:"failAfter,omitempty"`            // 默认连续失败几次（每个入口可以单独改）
 	ProbeIntervalSeconds int `json:"probeIntervalSeconds,omitempty"` // 默认多久打一次

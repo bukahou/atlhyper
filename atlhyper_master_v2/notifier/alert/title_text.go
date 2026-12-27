@@ -32,6 +32,10 @@ func (a *Alert) TitleText(c *wording.Copy) string {
 		return c.Clock.Title
 	case TitleNodeClockOff:
 		return wording.Fill(c.Clock.NodeTitle, "object", object)
+	case TitleNodeAgentGone:
+		return wording.Fill(c.NodeAgent.Title, "object", object)
+	case TitleNodeAgentsGone:
+		return c.NodeAgent.AllTitle
 	case TitleTracesSampled:
 		return c.Clock.SampledTitle
 	case TitleRequestsFewer:

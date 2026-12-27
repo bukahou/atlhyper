@@ -23,8 +23,12 @@ func TestGetOTelSnapshot_NodeMetricsOverdue(t *testing.T) {
 	} {
 		s := newDedupService(&dedupCounters{}, tc.nodes, nil)
 		WithNodeAgents(tc.since)(s)
-		if got := s.getOTelSnapshot(t.Context()).NodeMetricsOverdue; got != tc.want {
-			t.Errorf("%s：%v，要 %v", name, got, tc.want)
+		got := s.getOTelSnapshot(t.Context())
+		if got.NodeMetricsOverdue != tc.want {
+			t.Errorf("%s：%v，要 %v", name, got.NodeMetricsOverdue, tc.want)
+		}
+		if got.NodeAgentsInstalled == tc.since.IsZero() { // 主控据此才说得出哪台断了
+			t.Errorf("%s：装没装写成 %v", name, got.NodeAgentsInstalled)
 		}
 	}
 }

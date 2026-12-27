@@ -27,6 +27,11 @@ func NodeClockFingerprint(clusterID, node string) string {
 	return string(SourceTelemetry) + ":clock:" + clusterID + ":" + node
 }
 
+// NodeAgentFingerprint 一台节点上的 Agent 断了的告警的指纹：一台一条；node 为空是全部节点都断了的那一条
+func NodeAgentFingerprint(clusterID, node string) string {
+	return string(SourceTelemetry) + ":agent:" + clusterID + ":" + node
+}
+
 // SamplingFingerprint 链路只剩平时几成的告警的指纹：一个集群一条
 func SamplingFingerprint(clusterID string) string {
 	return string(SourceTelemetry) + ":sampling:" + clusterID

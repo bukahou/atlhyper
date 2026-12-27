@@ -32,6 +32,7 @@ func (f *fakeDetectors) List() model.DetectorList {
 		{Key: model.DetectorJobFailed, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{JobFailedWindowSeconds: 900}},
 		{Key: model.DetectorAgentOffline, Opens: model.DetectorOpensAlert, Enabled: true, Params: model.DetectorParams{OfflineSeconds: 60}},
 		{Key: model.DetectorTelemetryGap, Opens: model.DetectorOpensAlert, Enabled: true, Params: model.DetectorParams{TelemetryGapSeconds: 600, TelemetrySteadySeconds: 300}},
+		{Key: model.DetectorNodeAgentGone, Opens: model.DetectorOpensAlert, Enabled: true, Params: model.DetectorParams{NodeAgentGoneSeconds: 900}},
 		{Key: model.DetectorPlatformHealth, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{PlatformIntervalSeconds: 30, PlatformBadRounds: 3, PlatformSlowMs: 1000,
 			DiskWriteHighMs: 100, DiskWriteHighSeconds: 120, DiskWriteCriticalMs: 1000, DiskWriteCriticalSeconds: 60}},
 		{Key: model.DetectorProbeUnreachable, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{FailAfter: 3, ProbeIntervalSeconds: 30, RecoverSeconds: 600}},
@@ -46,7 +47,7 @@ func (f *fakeDetectors) Set(_ context.Context, key model.DetectorKey, enabled bo
 	// 响应里每个参数字段都出现一次（契约核对）
 	return model.Detector{Key: key, Enabled: enabled, Opens: model.DetectorOpens(key), Params: model.DetectorParams{
 		Sigma: 3, WindowSamples: 60, WarmupSamples: 100, SigmaFloorPercent: 5, ErrorRateSigmaFloorPoints: 0.5, SlowP99Ms: 5000, ErrorLogCount: 500, ErrorLogSeconds: 300, OverUsualTimes: 3,
-		Reasons: []string{"NotReady"}, RecentCrashSeconds: 600, RecentCrashStableSeconds: 300, RecentCrashRepeatSeconds: 1800, RolloutDeadlineSeconds: 600, JobFailedWindowSeconds: 900, OfflineSeconds: 60, TelemetryGapSeconds: 600, TelemetrySteadySeconds: 300,
+		Reasons: []string{"NotReady"}, RecentCrashSeconds: 600, RecentCrashStableSeconds: 300, RecentCrashRepeatSeconds: 1800, RolloutDeadlineSeconds: 600, JobFailedWindowSeconds: 900, OfflineSeconds: 60, TelemetryGapSeconds: 600, TelemetrySteadySeconds: 300, NodeAgentGoneSeconds: 900,
 		MemoryAheadSeconds: 86400, MemoryRiseSeconds: 10800, MemoryNearPercent: 70, MemoryNewPercent: 85, MemoryKnownDays: 3, MemoryLongRisePercent: 65, MemoryUsualDays: 8,
 		WorseDays: 7, WorseErrorPercent: 1, WorseErrorTimes: 5, WorseManyErrorsPercent: 10, WorseLatencyTimes: 1.5, WorseSlowerMs: 50, WorseLogTimes: 5, WorseRequestsPercent: 20,
 		WorseHoldSeconds: 600, WorseHoldManySeconds: 120, WorseNoRequestSeconds: 300,
