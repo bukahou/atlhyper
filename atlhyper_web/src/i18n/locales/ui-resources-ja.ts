@@ -51,7 +51,6 @@ export const resourcesJa: typeof resourcesZh = {
   noMatch: "条件に合うものはありません。",
   pageShown: "{total} 件中 {n} 件を表示",
   pageMore: "さらに {n} 件を表示",
-  notYet: "この種類の一覧は準備中です。",
   cols: {
     name: "名前", namespace: "名前空間", ready: "準備完了", image: "イメージ", updated: "最終更新", storage: "ストレージ", desired: "期待数",
     status: "状態", completed: "完了", started: "開始", duration: "所要時間", nextRun: "次回", lastRun: "前回",

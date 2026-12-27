@@ -97,3 +97,13 @@ for (const [what, id] of Object.entries(HOSTILE)) {
     expect(new Set(ids)).toEqual(new Set([id]));
   });
 }
+
+test("资源清单的地址写错了类型：写没有这个页面，给回总览的出口", async ({ page, app, backend, t }) => {
+  for (const kind of ["deployments", "constructor"]) {
+    backend.calls.splice(0);
+    await app.open(`/infra/resources/${kind}`);
+    await expect(page.getByRole("heading", { name: t.ui.notFound.title })).toBeVisible();
+    await expect(page.getByRole("link", { name: t.ui.notFound.home })).toHaveAttribute("href", paths.home());
+    expect(backend.callsTo("GET /api/v2/namespaces"), "不为一个没有的类型取数").toEqual([]);
+  }
+});
