@@ -109,6 +109,15 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "ports": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "nodeExporter": { "$ref": "#/definitions/portOnNode" },
+            "health": { "$ref": "#/definitions/portOnNode" },
+            "selfMetrics": { "$ref": "#/definitions/portOnNode" }
+          }
+        },
         "nodeExporter": {
           "type": "object",
           "additionalProperties": false,
@@ -191,6 +200,12 @@
   "definitions": {
     "renamed": {
       "description": "No longer used. Accepted here so that templates/_renamed.tpl can fail with the new name, or say that it is gone"
+    },
+    "portOnNode": {
+      "description": "A port of the node that a program without privileges can listen on",
+      "type": "integer",
+      "minimum": 1024,
+      "maximum": 65535
     },
     "env": {
       "type": "array",

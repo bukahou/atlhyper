@@ -70,39 +70,60 @@ func TestAgent_ScrapesOwnNodeAndPushesToStation(t *testing.T) {
 }
 
 // 它用节点的网络：开的端口都只听本机，从别处连不到；几个端口不重复，在 K8s 里登记了（同一台上撞了时 Pod 说得出原因）；
-// 探针连的就是采集器的健康检查
+// 探针连的就是采集器的健康检查。端口改了，用到它的地方都跟着改
 func TestAgent_ListensOnlyOnLoopback(t *testing.T) {
-	ms := mustRender(t, render{cluster: newFakeCluster(t)})
-	c := agentCollectorOf(t, ms)
-	health := fmt.Sprint(c.Extensions["health_check"]["endpoint"])
-	env := containerEnv(t, ms, "agent", "render-collector-config")
-	listening := []string{scrapeTarget(t, c), health, env["AGENT_COLLECTOR_METRICS_ADDRESS"]}
-	var ports []string
-	for _, address := range listening {
-		host, port, err := net.SplitHostPort(address)
-		if err != nil || !net.ParseIP(host).IsLoopback() {
-			t.Errorf("%s 不是只听本机", address)
-		}
-		ports = append(ports, port)
-	}
-	var registered []string
-	for _, container := range agentOf(t, ms).Containers {
-		for _, p := range container.Ports {
-			if p.HostIP != "127.0.0.1" || p.HostPort != p.ContainerPort {
-				t.Errorf("%s 的端口登记得不对：%+v", container.Name, p)
+	for name, tc := range map[string]struct {
+		set  []string
+		want []string
+	}{
+		"默认":  {nil, []string{"19100", "19133", "19888"}},
+		"都改了": {[]string{"agent.ports.nodeExporter=19200", "agent.ports.health=19233", "agent.ports.selfMetrics=19988"}, []string{"19200", "19233", "19988"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ms := mustRender(t, render{cluster: newFakeCluster(t), set: tc.set})
+			c := agentCollectorOf(t, ms)
+			health := fmt.Sprint(c.Extensions["health_check"]["endpoint"])
+			env := containerEnv(t, ms, "agent", "render-collector-config")
+			listening := []string{scrapeTarget(t, c), health, env["AGENT_COLLECTOR_METRICS_ADDRESS"]}
+			var ports []string
+			for _, address := range listening {
+				host, port, err := net.SplitHostPort(address)
+				if err != nil || !net.ParseIP(host).IsLoopback() {
+					t.Errorf("%s 不是只听本机", address)
+				}
+				ports = append(ports, port)
 			}
-			registered = append(registered, fmt.Sprint(p.ContainerPort))
-		}
+			var registered []string
+			for _, container := range agentOf(t, ms).Containers {
+				for _, p := range container.Ports {
+					if p.HostIP != "127.0.0.1" || p.HostPort != p.ContainerPort {
+						t.Errorf("%s 的端口登记得不对：%+v", container.Name, p)
+					}
+					registered = append(registered, fmt.Sprint(p.ContainerPort))
+				}
+			}
+			if !slices.Equal(ports, tc.want) || !slices.Equal(registered, tc.want) {
+				t.Errorf("听的是 %v，登记的是 %v，want %v", listening, registered, tc.want)
+			}
+			if args := containerOf(t, ms, "agent", "node-exporter").Args; !slices.Contains(args, "--web.listen-address="+listening[0]) {
+				t.Errorf("抓的是 %s，node-exporter 听的是 %v", listening[0], args)
+			}
+			collector := containerOf(t, ms, "agent", "collector")
+			for name, probe := range map[string]*corev1.Probe{"存活": collector.LivenessProbe, "就绪": collector.ReadinessProbe} {
+				if probe == nil || probe.HTTPGet == nil || net.JoinHostPort(probe.HTTPGet.Host, probe.HTTPGet.Port.String()) != health {
+					t.Errorf("%s探针要连 %s：%+v", name, health, probe)
+				}
+			}
+		})
 	}
-	slices.Sort(ports)
-	slices.Sort(registered)
-	if !slices.Equal(ports, registered) || len(slices.Compact(ports)) != 3 {
-		t.Errorf("听的是 %v，登记的是 %v", listening, registered)
-	}
-	collector := containerOf(t, ms, "agent", "collector")
-	for name, probe := range map[string]*corev1.Probe{"存活": collector.LivenessProbe, "就绪": collector.ReadinessProbe} {
-		if probe == nil || probe.HTTPGet == nil || net.JoinHostPort(probe.HTTPGet.Host, probe.HTTPGet.Port.String()) != health {
-			t.Errorf("%s探针要连 %s：%+v", name, health, probe)
+}
+
+// 自带的 node-exporter 不用时，给它的那个端口空着：别的可以用这个号，已有的那一个也可以就听在这个号上
+func TestAgent_UnusedPortIsFree(t *testing.T) {
+	for _, set := range []string{"agent.ports.health=19100", "agent.nodeExporter.existingAddress=127.0.0.1:19100"} {
+		ms := mustRender(t, render{set: []string{"secrets.existingSecret=s", "agent.nodeExporter.enabled=false", set}})
+		if ports := containerOf(t, ms, "agent", "collector").Ports; len(ports) != 2 {
+			t.Errorf("%s：只该剩采集器的两个端口：%v", set, ports)
 		}
 	}
 }
