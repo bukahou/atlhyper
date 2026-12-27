@@ -5164,6 +5164,8 @@ export interface components {
                 sharePercent: number;
                 now: number;
                 usual: number | null;
+                /** @description 平时很少用、说不出平时多少的（usual 为 null）：之前一共只来过几次；没见过、或说得出平时的没有这一项 */
+                seldom?: number;
             } | null;
             /** @description 要几个副本、断了几个；不是工作负载、不知道为 null */
             replicas: {
@@ -5553,8 +5555,10 @@ export interface components {
                 sharePercent: number;
                 /** @description 它现在多少，单位同 unit */
                 now: number;
-                /** @description 它自己平时多少；没见过这个接口时为 null */
+                /** @description 它自己平时多少；平时很少用（seldom）、没见过这个接口时为 null */
                 usual: number | null;
+                /** @description 平时很少用、说不出平时多少的：之前一共只来过几次；没见过、或说得出平时的没有这一项 */
+                seldom?: number;
             };
             /**
              * @description ms P95 毫秒；percent 错误率（百分数）；per_minute 每分钟请求数；per_5m 每 5 分钟的错误日志条数

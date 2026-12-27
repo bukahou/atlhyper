@@ -7,9 +7,9 @@ import (
 
 // mix_usual.go 各接口平时什么样：前几天同一时刻与之前的几个小时合起来
 
-// usualOperations 一个服务各接口在这几个小时里合起来的样子；不到 least 个请求的接口说不出平时什么样，不在里面。
+// usualOperations 一个服务各接口在这几个小时里合起来的样子，只来过几次的也在里面。
 // 一个小时都没存着时为 nil；waiting = 这一份快照的读数用完了，下一份再问
-func (s *hourStore) usualOperations(key string, hours []time.Time, now time.Time, least float64) (out map[string]*usualOperation, waiting bool) {
+func (s *hourStore) usualOperations(key string, hours []time.Time, now time.Time) (out map[string]*usualOperation, waiting bool) {
 	out = map[string]*usualOperation{}
 	read := false
 	for _, hour := range hours {
@@ -33,11 +33,6 @@ func (s *hourStore) usualOperations(key string, hours []time.Time, now time.Time
 	}
 	if !read {
 		return nil, false
-	}
-	for name, one := range out {
-		if one.requests < least {
-			delete(out, name)
-		}
 	}
 	return out, false
 }

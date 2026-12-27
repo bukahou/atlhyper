@@ -26,8 +26,10 @@ const (
 type operation struct {
 	name string
 	now  reading
-	// usual 平时那几个小时合起来；没见过的为 nil
+	// usual 平时那几个小时合起来；请求太少、说不出平时什么样的为 nil
 	usual *usualOperation
+	// rarely 平时很少用、只来过几次的（rare.go）；没见过、或 usual 有了的为 nil
+	rarely *usualOperation
 }
 
 // usualOperation 一个接口平时那几个小时合起来的
@@ -58,16 +60,16 @@ func (b blame) byMix(share float64) bool {
 	return b.real < share && (b.all-b.real >= share || b.real < fewBlamed*b.all)
 }
 
-// blameFor bad 数一个接口现在坏了几个，usual 是它平时坏几成
-func (m *mixture) blameFor(bad func(*operation) float64, usual func(*usualOperation) float64) blame {
+// blameFor bad 数一个接口现在坏了几个，as 是拿它平时的哪一份来比（nil = 没有可比的，坏的全算它变差），usual 是平时坏几成
+func (m *mixture) blameFor(bad func(*operation) float64, as func(*operation) *usualOperation, usual func(*usualOperation) float64) blame {
 	var out blame
 	most := 0.0
 	for i := range m.operations {
 		op := &m.operations[i]
 		count, share, noise := bad(op), 0.0, 0.0
-		if op.usual != nil { // 平时的比例是数出来的，现在的也有碰巧：两边各算两倍标准差
-			share = min(usual(op.usual), 1)
-			noise = 2 * op.now.n * math.Sqrt(share*(1-share)*(1/op.now.n+1/op.usual.requests))
+		if was := as(op); was != nil { // 平时的比例是数出来的，现在的也有碰巧：两边各算两倍标准差
+			share = min(usual(was), 1)
+			noise = 2 * op.now.n * math.Sqrt(share*(1-share)*(1/op.now.n+1/was.requests))
 		}
 		real := max(count-op.now.n*share-noise, 0)
 		out.all, out.real = out.all+count, out.real+real
@@ -80,11 +82,11 @@ func (m *mixture) blameFor(bad func(*operation) float64, usual func(*usualOperat
 }
 
 func (m *mixture) slower(ms float64) blame {
-	return m.blameFor(func(op *operation) float64 { return op.now.slower(ms) }, func(u *usualOperation) float64 { return u.slowerShare(ms / usualSlack) })
+	return m.blameFor(func(op *operation) float64 { return op.now.slower(ms) }, (*operation).usualSpeed, func(u *usualOperation) float64 { return u.slowerShare(ms / usualSlack) })
 }
 
 func (m *mixture) failing() blame {
-	return m.blameFor(func(op *operation) float64 { return op.now.errs }, func(u *usualOperation) float64 { return usualSlack * u.failed / u.requests })
+	return m.blameFor(func(op *operation) float64 { return op.now.errs }, func(op *operation) *usualOperation { return op.usual }, func(u *usualOperation) float64 { return usualSlack * u.failed / u.requests })
 }
 
 // failingShare 各接口照平时的样子失败，现在这批请求该失败几成
@@ -131,28 +133,34 @@ func (c *clusterTrack) mixOf(tr *track, now, before time.Time, bad ...span) *mix
 	if len(tr.ring) == 0 || tr.ring[len(tr.ring)-1].n == 0 || len(c.operations[tr.key]) == 0 {
 		return nil
 	}
-	usual := c.usualOperations(tr, now, before, bad)
+	usual, _ := c.usualOperations(tr, hoursLike(now, before, bad), now)
 	if usual == nil {
 		return nil
 	}
-	return mixtureOf(tr.ring[len(tr.ring)-1].n, c.operations[tr.key], usual)
+	return mixtureOf(tr.ring[len(tr.ring)-1].n, c.operations[tr.key], usual, minHour)
 }
 
-// mixtureOf 服务的 n 个请求由哪些接口组成；接口的数不全时为 nil
-func mixtureOf(n float64, rows []*apm.OperationStats, usual map[string]*usualOperation) *mixture {
+// mixtureOf 服务的 n 个请求由哪些接口组成；接口的数不全时为 nil。平时不到 least 个请求的接口算很少用
+func mixtureOf(n float64, rows []*apm.OperationStats, usual map[string]*usualOperation, least float64) *mixture {
 	m, covered := &mixture{n: n}, 0.0
 	for _, row := range rows {
-		one := reading{n: float64(row.SpanCount), errs: float64(row.ErrorCount), meanMs: row.AvgDurationMs, p50: row.P50Ms, p95: row.P95Ms, p99: row.P99Ms}
+		one := operationReading(row)
 		if one.n == 0 {
 			continue
 		}
 		covered += one.n
-		m.operations = append(m.operations, operation{name: row.OperationName, now: one, usual: usual[row.OperationName]})
+		op := operation{name: row.OperationName, now: one}
+		op.remember(usual[row.OperationName], least)
+		m.operations = append(m.operations, op)
 	}
 	if covered < mixCovers*m.n {
 		return nil
 	}
 	return m
+}
+
+func operationReading(row *apm.OperationStats) reading {
+	return reading{n: float64(row.SpanCount), errs: float64(row.ErrorCount), meanMs: row.AvgDurationMs, p50: row.P50Ms, p95: row.P95Ms, p99: row.P99Ms}
 }
 
 // noteOperations 这一份快照里各服务的各接口
@@ -171,24 +179,22 @@ type usualMix struct {
 	operations map[string]*usualOperation
 }
 
-// mixesKept 一个服务最多记几份：错误率、延迟、错误日志各一份，换到下一个小时时多一份
-const mixesKept = 4
+// mixesKept 一个服务最多记几份：错误率、延迟、错误日志各一份，前两样往前多看的各一份，换到下一个小时时多一份
+const mixesKept = 6
 
-// usualOperations 各接口平时那几个小时合起来：取的小时与 usualAt 一样。还没读完时为 nil
-func (c *clusterTrack) usualOperations(tr *track, now, before time.Time, bad []span) map[string]*usualOperation {
-	hours := hoursLike(now, before, bad)
+// usualOperations 各接口在这几个小时里合起来（平时取 hoursLike，与 usualAt 一样）。没存着时为 nil；waiting = 还没读完
+func (c *clusterTrack) usualOperations(tr *track, hours []time.Time, now time.Time) (out map[string]*usualOperation, waiting bool) {
 	for _, m := range tr.mixes {
 		if slices.Equal(m.hours, hours) {
-			return m.operations
+			return m.operations, false
 		}
 	}
-	out, waiting := c.hours.usualOperations(tr.key, hours, now, minHour)
-	if waiting || out == nil {
-		return nil
+	if out, waiting = c.hours.usualOperations(tr.key, hours, now); out == nil {
+		return nil, waiting
 	}
 	tr.mixes = append(tr.mixes, usualMix{hours: hours, operations: out})
 	tr.mixes = tr.mixes[max(len(tr.mixes)-mixesKept, 0):]
-	return out
+	return out, false
 }
 
 // blameMix 过了线的，看是不是只因为请求换了一批接口；不是的，记下主要是哪个接口
@@ -197,8 +203,9 @@ func (c *clusterTrack) blameMix(tr *track, kind Kind, e *episode, v *verdict, no
 	if e != nil {
 		before = e.since
 	}
-	m := c.mixOf(tr, now, before, c.bad[kindOfService{tr.key, kind}]...)
-	if m == nil {
+	bad := c.bad[kindOfService{tr.key, kind}]
+	m := c.mixOf(tr, now, before, bad...)
+	if m == nil || !c.lookFurther(m, tr, now, before, bad) {
 		return
 	}
 	b, share := m.slower(v.line), slowShare
@@ -225,6 +232,8 @@ func (op *operation) describe(kind Kind, n float64) *aiops.WorseOperation {
 			usual = 100 * op.usual.failed / op.usual.requests
 		}
 		out.Usual = &usual
+	} else if op.rarely != nil {
+		out.Seldom = int(op.rarely.requests)
 	}
 	return out
 }

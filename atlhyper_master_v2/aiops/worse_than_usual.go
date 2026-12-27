@@ -77,8 +77,10 @@ type WorseOperation struct {
 	// SharePercent 占这个服务请求的百分之几
 	SharePercent float64 `json:"sharePercent"`
 	Now          float64 `json:"now"`
-	// Usual 它自己平时多少；没见过这个接口时为 nil
+	// Usual 它自己平时多少；平时很少用（Seldom）、没见过这个接口时为 nil
 	Usual *float64 `json:"usual"`
+	// Seldom 平时很少用、说不出平时多少的：之前一共只来过几次；没见过为 0
+	Seldom int `json:"seldom,omitempty"`
 }
 
 // JSON 存库用；nil 为空串

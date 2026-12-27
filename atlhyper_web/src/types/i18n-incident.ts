@@ -261,4 +261,6 @@ export interface WorseCopy {
   operation: string;
   /** 同上，以前没见过这个接口：{name} {share} {now} */
   operationNew: string;
+  /** 同上，平时很少用、之前只来过 {times} 次 */
+  operationSeldom: string;
 }

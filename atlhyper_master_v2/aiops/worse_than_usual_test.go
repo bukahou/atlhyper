@@ -38,6 +38,7 @@ func TestWorseThanUsual_Words(t *testing.T) {
 		{failing.BriefIn(c), "12% 的请求失败，平时最多 0.3%"},
 		{failing.OperationIn(c), "主要是接口 GET /cart：现在 41%，平时 0.1%"},
 		{fresh.OperationIn(c), "主要是接口 GET /new：现在 1.4 秒，以前没见过这个接口"},
+		{(&WorseThanUsual{Unit: UsualMs, Now: num(900), Operation: &WorseOperation{Name: "GET /new", Now: 1400, Seldom: 3}}).OperationIn(c), "主要是接口 GET /new：现在 1.4 秒，平时很少用，之前只来过 3 次"},
 		{fresh.BriefIn(c), "P95 900 毫秒"},
 		{u.OperationIn(c), ""},
 		{u.UsualIn(c), "前 7 天这个时候最高 240 毫秒"},

@@ -152,6 +152,9 @@ func (u *WorseThanUsual) OperationIn(c *wording.Copy) string {
 	op := u.Operation
 	amount := func(v float64) string { return u.Unit.AmountIn(c, v) }
 	if op.Usual == nil {
+		if op.Seldom > 0 {
+			return wording.Fill(c.Now.OperationSeldom, "operation", op.Name, "now", amount(op.Now), "times", op.Seldom)
+		}
 		return wording.Fill(c.Now.OperationNew, "operation", op.Name, "now", amount(op.Now))
 	}
 	return wording.Fill(c.Now.Operation, "operation", op.Name, "now", amount(op.Now), "usual", amount(*op.Usual))

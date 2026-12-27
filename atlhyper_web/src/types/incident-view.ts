@@ -93,7 +93,7 @@ export interface WorseThanUsual {
   earlier: number | null;
   since: string;
   /** 主要是哪个接口比它自己平时差（占请求几成、现在、它自己平时）；说不出是哪个时没有 */
-  operation?: { name: string; sharePercent: number; now: number; usual: number | null } | null;
+  operation?: components["schemas"]["AIOpsWorseThanUsual"]["operation"] | null;
 }
 
 /** 成员：与 entities 一一对应，补上当前快照里的状态 */

@@ -138,14 +138,8 @@ func (u *UsualHours) OnlyMix(key string, requests int64, operations []*apm.Opera
 	if u == nil || requests == 0 {
 		return false
 	}
-	hours := hoursLike(now, before, nil)
-	for back := earlierHours + 1; back <= 24; back++ { // 平时用得少的接口，几个小时里可能一个请求都没有
-		if h := before.UTC().Truncate(time.Hour).Add(-time.Duration(back) * time.Hour); !slices.Contains(hours, h) {
-			hours = append(hours, h)
-		}
-	}
-	usual, _ := u.hours.usualOperations(key, hours, now, 1) // 只有几个请求的也算：碰巧的那部分由 blameFor 按请求数让开
-	m := mixtureOf(float64(requests), operations, usual)
+	usual, _ := u.hours.usualOperations(key, slices.Concat(hoursLike(now, before, nil), lastDay(now, before, nil)), now)
+	m := mixtureOf(float64(requests), operations, usual, 1) // 只有几个请求的也算：碰巧的那部分由 blameFor 按请求数让开
 	if usual == nil || m == nil {
 		return false
 	}
