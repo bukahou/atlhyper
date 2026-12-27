@@ -42,6 +42,8 @@ func resultCode(err error) string {
 		return command.CodeNotFound
 	case errors.Is(err, errClickHouseNotConfigured):
 		return command.CodeNotConfigured
+	case errors.Is(err, errOwnCredentials):
+		return command.CodeWithheld
 	case errors.Is(err, errInvalidParams):
 		return command.CodeInvalidParams
 	case errors.Is(err, errNoProfilePort):

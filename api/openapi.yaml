@@ -962,7 +962,7 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
     put:
       operationId: updateNotifySMTP
-      summary: 改发件设置（审计；密码留空 = 不改）
+      summary: 改发件设置（审计；密码留空 = 不改；换了主机、端口或加密方式时必须重新填，不填回 400 problem = secret_again）
       x-permission: notify.manage
       requestBody:
         required: true
@@ -2801,10 +2801,133 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/ai/keys:
+    post:
+      operationId: createAIKey
+      summary: 加一把模型密钥（加密存库，响应只给掩码）
+      x-permission: ai.settings.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIKeyCreateRequest'
+      responses:
+        '201':
+          description: 已建立
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIKey'
+        '400':
+          description: 某一项不合格；选了新建时不可选的厂商时 field 为 provider，problem 为 not_creatable。请求体本身读不了的只有 error
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/FieldError'
+                - $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 保存失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ai/keys/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    put:
+      operationId: updateAIKey
+      summary: 改一把模型密钥，用着它的模型都跟着变；换了厂商，或接口地址的协议、主机、端口变了，要重新填密钥
+      x-permission: ai.settings.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIKeyUpdateRequest'
+      responses:
+        '200':
+          description: 改好的样子
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIKey'
+        '400':
+          description: 某一项不合格；去处换了而没有重新填密钥时 field 为 apiKey，problem 为 secret_again。请求体本身读不了的只有 error
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/FieldError'
+                - $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这一把
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 刚被别人改过，这次没有改（problem 为 just_changed）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldError'
+        '500':
+          description: 保存失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    delete:
+      operationId: deleteAIKey
+      summary: 删一把模型密钥；还有模型在用时不删
+      x-permission: ai.settings.write
+      responses:
+        '200':
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [deleted]
+        '400':
+          description: 编号不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这一把
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 还有模型在用（problem 为 key_in_use，params 的 models 是它们的名字）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldError'
+        '500':
+          description: 删除失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/ai/providers:
     get:
       operationId: listAIProviders
-      summary: 模型清单（密钥只给掩码）、AI 设置、各家可选的模型
+      summary: 模型清单、模型密钥（只给掩码）、AI 设置、各家可选的模型
       x-permission: ai.settings.read
       responses:
         '200':
@@ -2821,7 +2944,7 @@ paths:
                 $ref: '#/components/schemas/ViewError'
     post:
       operationId: createAIProvider
-      summary: 加一个模型（密钥加密存库，响应只给掩码）
+      summary: 接入一个模型，用已有的哪一把密钥
       x-permission: ai.settings.write
       requestBody:
         required: true
@@ -2837,7 +2960,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AIProvider'
         '400':
-          description: 某一项不合格；选了新建时不可选的厂商时为 FieldError（field 为 provider，problem 为 not_creatable）
+          description: 某一项不合格；没有这一把密钥（field 为 keyId，problem 为 not_allowed）、它的厂商新建时不可选（field 为 provider，problem 为 not_creatable）时为 FieldError
           content:
             application/json:
               schema:
@@ -3035,7 +3158,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AIProvider'
         '400':
-          description: 某一项不合格；把厂商换成新建时不可选的厂商时为 FieldError（field 为 provider，problem 为 not_creatable），厂商不变时不拦
+          description: 某一项不合格；换用的密钥不存在（field 为 keyId，problem 为 not_allowed）、它的厂商新建时不可选（field 为 provider，problem 为 not_creatable；与现在同一家时不拦）时为 FieldError
           content:
             application/json:
               schema:
@@ -7747,7 +7870,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: Agent 没有接入所需的数据源（code = not_configured）
+          description: Station 没有接入所需的数据源（code = not_configured）；或内容是 AtlHyper 自己的凭据，谁都不给看（code = withheld）
           content:
             application/json:
               schema:
@@ -7767,7 +7890,7 @@ paths:
                 - $ref: '#/components/schemas/ViewError'
                 - $ref: '#/components/schemas/ObserveFailureResponse'
         '503':
-          description: 集群不在线，或指令没能入队
+          description: 集群不在线、指令没能入队，或还没收到这个集群的快照（判断不了内容能不能给）
           content:
             application/json:
               schema:
@@ -7797,7 +7920,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: Agent 没有接入所需的数据源（code = not_configured）
+          description: Station 没有接入所需的数据源（code = not_configured）；或内容是 AtlHyper 自己的凭据，谁都不给看（code = withheld）
           content:
             application/json:
               schema:
@@ -7817,7 +7940,7 @@ paths:
                 - $ref: '#/components/schemas/ViewError'
                 - $ref: '#/components/schemas/ObserveFailureResponse'
         '503':
-          description: 集群不在线，或指令没能入队
+          description: 集群不在线、指令没能入队，或还没收到这个集群的快照（判断不了内容能不能给）
           content:
             application/json:
               schema:
@@ -9073,7 +9196,7 @@ components:
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_new_usual, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
+      enum: [user, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_key, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_new_usual, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
@@ -19467,12 +19590,17 @@ components:
     AIProviderListResponse:
       type: object
       additionalProperties: false
-      required: [providers, settings, models, defaultProvider]
+      required: [providers, keys, settings, models, defaultProvider]
       properties:
         providers:
           type: array
           items:
             $ref: '#/components/schemas/AIProvider'
+        keys:
+          type: array
+          description: 模型密钥，先建的在前
+          items:
+            $ref: '#/components/schemas/AIKey'
         settings:
           $ref: '#/components/schemas/AISettings'
         models:
@@ -19505,15 +19633,92 @@ components:
         creatable:
           type: boolean
           description: 新建时可不可选。false 的厂商已接入的照常显示、能改（厂商不变）、能删，只是不能新建或把别家换成它（接口回 400 FieldError，field 为 provider，problem 为 not_creatable）
-    AIProvider:
+    AIKeyState:
+      type: string
+      enum: [set, none, unreadable]
+      description: set 存着密钥；none 没有密钥（集群身份，或自己部署的服务）；unreadable 存着，但现有的加密密钥解不开，要重新填
+    AIKey:
       type: object
       additionalProperties: false
-      required: [id, name, provider, model, description, apiKeyMasked, apiKeySet, roles, contextWindowOverride, status, totalRequests, totalTokens, totalCost, createdAt, updatedAt]
+      required: [id, name, provider, baseUrl, state, masked, usedBy, updatedAt]
+      description: 一家厂商的一把密钥，连同它发往的地址；下面可以接任意多个模型。密钥只写不读，只给掩码
       properties:
         id:
           type: integer
         name:
           type: string
+          description: 备注名，可空
+        provider:
+          type: string
+          enum: [gemini, openai, anthropic, ollama, bedrock]
+        baseUrl:
+          type: string
+          description: 接口地址；空串 = 这家的默认地址
+        state:
+          $ref: '#/components/schemas/AIKeyState'
+        masked:
+          type: string
+          description: 掩码；state 不是 set 时为空串
+        usedBy:
+          type: array
+          description: 用着它的模型；没有为空数组
+          items:
+            $ref: '#/components/schemas/AIKeyUser'
+        updatedAt:
+          type: string
+    AIKeyUser:
+      type: object
+      additionalProperties: false
+      required: [id, name, model]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        model:
+          type: string
+    AIKeyCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [provider]
+      description: apiKey 要不要填见厂商清单的 keyRequirement；baseUrl 不给用各家默认地址
+      properties:
+        name:
+          type: string
+        provider:
+          type: string
+          enum: [gemini, openai, anthropic, ollama, bedrock]
+        apiKey:
+          type: string
+        baseUrl:
+          type: string
+    AIKeyUpdateRequest:
+      type: object
+      additionalProperties: false
+      description: 不给的不改；apiKey 不给或为空 = 不换。换了厂商，或 baseUrl 的协议、主机、端口变了，必须重新填 apiKey
+      properties:
+        name:
+          type: string
+        provider:
+          type: string
+          enum: [gemini, openai, anthropic, ollama, bedrock]
+        apiKey:
+          type: string
+        baseUrl:
+          type: string
+          description: 空串 = 换回这家的默认地址（也算换了去处）
+    AIProvider:
+      type: object
+      additionalProperties: false
+      required: [id, name, keyId, provider, model, description, apiKeyMasked, keyState, roles, contextWindowOverride, status, totalRequests, totalTokens, totalCost, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        keyId:
+          type: integer
+          description: 用哪一把密钥（列表的 keys 里）；provider、baseUrl、apiKeyMasked、keyState 取自那一把
         provider:
           type: string
           enum: [gemini, openai, anthropic, ollama, bedrock]
@@ -19525,8 +19730,8 @@ components:
           type: string
         apiKeyMasked:
           type: string
-        apiKeySet:
-          type: boolean
+        keyState:
+          $ref: '#/components/schemas/AIKeyState'
         roles:
           type: array
           items:
@@ -19558,19 +19763,14 @@ components:
     AIProviderCreateRequest:
       type: object
       additionalProperties: false
-      required: [name, provider, model]
-      description: apiKey 除 ollama 外必填；baseUrl 不给用各家默认地址
+      required: [name, keyId, model]
       properties:
         name:
           type: string
-        provider:
-          type: string
-          enum: [gemini, openai, anthropic, ollama, bedrock]
-        apiKey:
-          type: string
+        keyId:
+          type: integer
+          description: 用哪一把密钥（先经 POST /api/v2/ai/keys 建好）
         model:
-          type: string
-        baseUrl:
           type: string
         description:
           type: string
@@ -20252,17 +20452,13 @@ components:
     AIProviderUpdateRequest:
       type: object
       additionalProperties: false
-      description: 只改给了的字段；apiKey 不给 = 保持原有，baseUrl 给空串 = 恢复默认地址
+      description: 不给的不改
       properties:
         name:
           type: string
-        provider:
-          type: string
-        apiKey:
-          type: string
+        keyId:
+          type: integer
         model:
-          type: string
-        baseUrl:
           type: string
         description:
           type: string
@@ -23308,6 +23504,9 @@ components:
           description: 引用，如 secret:name/key
         valueHidden:
           type: boolean
+        withheld:
+          type: boolean
+          description: 直接写着的是 AtlHyper 自己的凭据：值谁都不给看（value 不出现）
     PodDetailContainer:
       type: object
       additionalProperties: false
@@ -23676,8 +23875,11 @@ components:
     ConfigMapDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, keys, keySizes, lastChange, usedBy, usedByCollection, createdAt]
+      required: [contentWithheld, name, namespace, keys, keySizes, lastChange, usedBy, usedByCollection, createdAt]
       properties:
+        contentWithheld:
+          type: boolean
+          description: 里面有 AtlHyper 自己的凭据：内容谁都不给看（键名照给），读内容的接口回 409 withheld
         name:
           type: string
         namespace:
@@ -23715,8 +23917,11 @@ components:
     SecretDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, type, keys, lastChange, usedBy, usedByCollection, createdAt]
+      required: [contentWithheld, name, namespace, type, keys, lastChange, usedBy, usedByCollection, createdAt]
       properties:
+        contentWithheld:
+          type: boolean
+          description: 是 AtlHyper 自己用的，或里面有它的凭据：内容谁都不给看（键名照给），读内容的接口回 409 withheld
         name:
           type: string
         namespace:
@@ -26097,7 +26302,7 @@ components:
           $ref: '#/components/schemas/APMCorrelationResult'
     ObserveFailureCode:
       type: string
-      description: 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行。write_unverified：写请求没等到答复、回读确认不了（或对象上记着更晚的指令），分不清写没写上，没有再写
+      description: 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行。write_unverified：写请求没等到答复、回读确认不了（或对象上记着更晚的指令），分不清写没写上，没有再写。withheld：要读的内容是 AtlHyper 自己的凭据，谁都不给看
       enum:
       - not_configured
       - invalid_params
@@ -26106,6 +26311,7 @@ components:
       - rejected
       - forbidden
       - not_found
+      - withheld
       - target_replaced
       - target_changed
       - write_unverified

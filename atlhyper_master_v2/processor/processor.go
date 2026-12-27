@@ -137,8 +137,9 @@ func (p *processorImpl) ProcessSnapshot(ctx context.Context, clusterID string, s
 		return nil
 	}
 
-	// 3. 清洗：整份清单副本类注解不进入存储（不依赖上报方已经清理过）
+	// 3. 清洗：整份清单副本类注解、环境变量上写着的 AtlHyper 自己的凭据不进入存储（不依赖上报方已经清理过）
 	snapshot.DropManifestCopyAnnotations()
+	snapshot.HideOwnCredentials()
 
 	// 4. 排上，后台处理
 	if err := p.enqueue(ctx, clusterID, ingest, snapshot); err != nil {

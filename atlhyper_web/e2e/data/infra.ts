@@ -56,6 +56,14 @@ export const PROBLEM_POD = "checkout-7d9f8b6c5-x2k4j";
 
 const deployment = (name: string, namespace: string, ready: string, status: Schemas["ViewStatus"]): Schemas["K8sDeploymentItem"] => ({ name, namespace, image: image(name, "3.5.6-abc1234"), replicas: ready, labelCount: 4, annoCount: 2, createdAt: ago(60 * DAY), readyText: ready, updatedAt: ago(52 * MINUTE), status });
 
+/** AtlHyper 自己用的 Secret 与别的应用的：前一个的内容谁都不给看 */
+export const OWN_SECRET = "platform-credentials";
+export const APP_SECRET = "orders-db-auth";
+const secrets: Record<string, { namespace: string; keys: string[]; usedBy: string }> = {
+  [OWN_SECRET]: { namespace: "platform", keys: ["AGENT_MASTER_TOKEN", "MASTER_ENCRYPTION_KEY", "MASTER_JWT_SECRET"], usedBy: "atlhyper-controller" },
+  [APP_SECRET]: { namespace: "data", keys: ["password", "username"], usedBy: "orders-db" },
+};
+
 const curve = (base: number, swing: number) => wave(60, base, swing).map((value, i) => ({ timestamp: ago((59 - i) * MINUTE), value }));
 
 const forecast = (key: string, kind: Schemas["CapacityForecast"]["kind"], namespace: string, name: string, nowPct: number, days: number | null, tone: "" | "warn"): Schemas["CapacityForecast"] => ({
@@ -131,6 +139,12 @@ export const infraData = {
       containers: [{ name: "checkout", sidecar: false, image: image("checkout", "3.5.6-abc1234"), requests: { cpuCores: 0.25, memoryBytes: 268435456 }, limits: { cpuCores: 1, memoryBytes: 536870912 }, ports: [{ name: "http", port: 8080, protocol: "TCP" }], readiness: { type: "http", path: "/healthz", port: 8080, command: "", periodSeconds: 10, failureThreshold: 3 }, liveness: null, state: "waiting", stateReason: "CrashLoopBackOff", ready: false, restarts: 4, lastTermination: { reason: "OOMKilled", at: ago(12 * MINUTE) }, envs: [{ name: "LOG_LEVEL", value: "info" }] }],
     },
   }),
+  "GET /api/v2/secrets": { message: "ok", collection, total: 2, data: Object.entries(secrets).map(([name, s]) => ({ uid: name, name, namespace: s.namespace, kind: "Secret", createdAt: ago(60 * DAY), type: "Opaque", dataKeys: s.keys })) },
+  "GET /api/v2/secrets/detail": ({ query }) => {
+    const name = query.get("name") ?? "";
+    const s = secrets[name];
+    return { message: "ok", collection, data: { contentWithheld: name === OWN_SECRET, name, namespace: s.namespace, type: "Opaque", keys: s.keys, lastChange: ago(9 * DAY), usedBy: [{ kind: "deployment", namespace: s.namespace, name: s.usedBy }], usedByCollection: collection, createdAt: ago(60 * DAY) } };
+  },
   "GET /api/v2/deployments": list([deployment("checkout", "shop", "2/3", { tone: "warn", code: "degraded" }), deployment("web", "shop", "4/4", { tone: "ok", code: "ok" }), deployment("recommendation-engine-worker", "shop", "1/1", { tone: "ok", code: "ok" })]),
   "GET /api/v2/events": { collection, cards: { categoriesCount: 1, critical: 0, error: 0, info: 1, kindsCount: 1, totalAlerts: 1, totalEvents: 2, warning: 1 }, events: k8sEvents, source: "realtime", total: 2 },
   "GET /api/v2/events/by-resource": { collection, cards: { categoriesCount: 1, critical: 0, error: 0, info: 0, kindsCount: 1, totalAlerts: 1, totalEvents: 1, warning: 1 }, events: [k8sEvents[0]], source: "realtime", total: 1 },

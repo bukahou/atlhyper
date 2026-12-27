@@ -2,7 +2,7 @@
 
 /**
  * Pod 抽屉自己的块：属于谁、节点与地址、CPU 与内存曲线（顶栏的时间范围）、各容器（状态、上次退出、申请与上限、健康检查）、环境变量。
- * 环境变量的字面值由后端按权限裁剪（没权限时 valueHidden），这里只照着显示。
+ * 环境变量的字面值由后端裁剪，这里只照着显示（EnvValue）。
  */
 import { useQuery } from "@tanstack/react-query";
 import type { PodSeriesMetric } from "@/api/pod-series";
@@ -17,10 +17,9 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime, spanText } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { MeterValue, UiLink, type Tone } from "@/ui/primitives/basic";
-import { Icon } from "@/ui/primitives/icons";
 import { paths } from "@/ui/paths";
 import { ContainerCard, Kv, mono, OwnerLine, Section } from "./blocks";
-import { NeedText } from "@/ui/states/Locked";
+import { EnvValue } from "../EnvValue";
 
 const STATE_TONE: Record<string, Tone> = { running: "ok", waiting: "warn", terminated: "crit" };
 
@@ -76,18 +75,7 @@ export function PodBody({ x }: { x: PodDetail }) {
             .map((c) => (
               <Kv
                 key={c.name}
-                rows={c.envs.map((e) => [
-                  e.name,
-                  e.valueFrom ? (
-                    <span className="mut2">{fill(d.envFrom, { ref: e.valueFrom })}</span>
-                  ) : e.valueHidden ? (
-                    <span className="mut2">
-                      <Icon name="lock" /> <NeedText need="workload.env.read" text={d.envHidden} />
-                    </span>
-                  ) : (
-                    mono(e.value ?? "")
-                  ),
-                ])}
+                rows={c.envs.map((e) => [e.name, <EnvValue key={e.name} env={e} />])}
               />
             ))
         )}

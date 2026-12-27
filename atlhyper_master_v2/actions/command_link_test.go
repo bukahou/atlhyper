@@ -16,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/mq/memory"
 	"AtlHyper/atlhyper_master_v2/service/operations"
 	"AtlHyper/model_v3/agentproto"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
 
@@ -24,6 +25,10 @@ import (
 type alwaysOnline struct{}
 
 func (alwaysOnline) IsClusterOnline(string) bool { return true }
+
+func (alwaysOnline) GetSnapshot(string) (*cluster.ClusterSnapshot, error) {
+	return &cluster.ClusterSnapshot{}, nil
+}
 
 type linkHarness struct {
 	*harness

@@ -19,17 +19,14 @@ export type ProviderListResponse = components["schemas"]["AIProviderListResponse
 /** 支持的厂商（规格里的枚举，与后端清单由测试核对一致） */
 export type AIProviderKind = components["schemas"]["AIProvider"]["provider"];
 
-/** 新建模型的请求体（类型由 api/openapi.yaml 生成） */
+/** 接入、修改模型的请求体（类型由 api/openapi.yaml 生成） */
 export type ProviderCreateRequest = components["schemas"]["AIProviderCreateRequest"];
+export type ProviderUpdateRequest = components["schemas"]["AIProviderUpdateRequest"];
 
-export interface ProviderUpdateRequest {
-  name?: string;
-  provider?: string;
-  apiKey?: string;
-  model?: string;
-  baseUrl?: string;
-  description?: string;
-}
+/** 一家厂商的一把密钥，连同它发往的地址；下面可以接任意多个模型 */
+export type AIKey = components["schemas"]["AIKey"];
+export type AIKeyCreateRequest = components["schemas"]["AIKeyCreateRequest"];
+export type AIKeyUpdateRequest = components["schemas"]["AIKeyUpdateRequest"];
 
 export interface RoleOverview {
   role: string;
@@ -73,6 +70,18 @@ export function updateProvider(id: number, data: ProviderUpdateRequest) {
 // プロバイダー削除
 export function deleteProvider(id: number) {
   return del<{ status: string }>(`/api/v2/ai/providers/${id}`);
+}
+
+export function createKey(data: AIKeyCreateRequest) {
+  return post<AIKey>("/api/v2/ai/keys", data);
+}
+
+export function updateKey(id: number, data: AIKeyUpdateRequest) {
+  return put<AIKey>(`/api/v2/ai/keys/${id}`, data);
+}
+
+export function deleteKey(id: number) {
+  return del<{ status: string }>(`/api/v2/ai/keys/${id}`);
 }
 
 // 角色分配

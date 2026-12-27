@@ -20,6 +20,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
+	"AtlHyper/model_v3/command"
 )
 
 // 只实现主体解析需要的方法；受限路由在权限检查处就被拦下，不会走到 handler。
@@ -32,6 +33,8 @@ type stubRouterSvc struct {
 	apiTokenIssuedBy  string
 
 	logs *logstation.Station // 日志查询发给它
+	// run 不为 nil 时指令都交给它（读 Secret 与 ConfigMap 内容的测试接真的指令服务）
+	run func(context.Context, *model.CreateCommandRequest, time.Duration) (*command.Result, error)
 }
 
 func (s *stubRouterSvc) IssueClusterToken(_ context.Context, clusterID string) (*model.ClusterTokenIssued, error) {

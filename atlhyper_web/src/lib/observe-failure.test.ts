@@ -9,6 +9,7 @@ const texts: ObserveFailureTranslations = {
   unavailable: "unavailable",
   rejected: "rejected",
   forbidden: "forbidden",
+  withheld: "withheld",
   notFound: "not-found",
   targetReplaced: "target-replaced",
   targetChanged: "target-changed",

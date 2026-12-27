@@ -209,32 +209,7 @@ func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 	}
 
 	// Volumes
-	for _, vol := range k8sPod.Spec.Volumes {
-		v := cluster.VolumeSpec{Name: vol.Name}
-		switch {
-		case vol.ConfigMap != nil:
-			v.Type = "ConfigMap"
-			v.Source = vol.ConfigMap.Name
-		case vol.Secret != nil:
-			v.Type = "Secret"
-			v.Source = vol.Secret.SecretName
-		case vol.EmptyDir != nil:
-			v.Type = "EmptyDir"
-		case vol.PersistentVolumeClaim != nil:
-			v.Type = "PVC"
-			v.Source = vol.PersistentVolumeClaim.ClaimName
-		case vol.HostPath != nil:
-			v.Type = "HostPath"
-			v.Source = vol.HostPath.Path
-		case vol.Projected != nil:
-			v.Type = "Projected"
-		case vol.DownwardAPI != nil:
-			v.Type = "DownwardAPI"
-		default:
-			v.Type = "Other"
-		}
-		pod.Volumes = append(pod.Volumes, v)
-	}
+	pod.Volumes = convertVolumes(k8sPod.Spec.Volumes)
 
 	// Containers（合并 spec 和 status）
 	for i := range running {
@@ -247,6 +222,7 @@ func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 	for i := range setup {
 		pod.InitContainers = append(pod.InitContainers, convertPodContainer(&setup[i], statuses[setup[i].Name]))
 	}
+	pod.HideOwnCredentials()
 
 	return pod
 }

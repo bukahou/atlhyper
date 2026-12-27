@@ -47,7 +47,8 @@ func TestSettingsCreate_RecordsAuditTarget(t *testing.T) {
 	nh := NewNotifyHandler(notify, notify)
 	sa := NewServiceAccountHandler(&stubServiceAccountSvc{}, &stubServiceAccountSvc{})
 	clusters := newClusterRegistryHandlerForTest(&stubClusterRegistrySvc{})
-	providers := NewAIProviderHandler(&stubProviderSvc{})
+	models := newAIModels(t)
+	keyID := models.storedKey("openai", "sk-abcd1234efgh5678", "")
 	cases := []struct {
 		name, resource, pattern, path, body string
 		h                                   http.HandlerFunc
@@ -62,7 +63,9 @@ func TestSettingsCreate_RecordsAuditTarget(t *testing.T) {
 		{"服务账号", "service_account", "POST /api/v2/admin/service-accounts", "/api/v2/admin/service-accounts",
 			`{"name":"chatbot","displayName":"Chatbot","role":0}`, sa.Create, "41"},
 		{"模型服务", "ai_provider", "POST /api/v2/ai/providers", "/api/v2/ai/providers",
-			`{"name":"p","provider":"openai","apiKey":"sk-abcd1234efgh5678","model":"gpt-4o"}`, providers.ProvidersHandler, "1"},
+			`{"name":"p","keyId":` + itoa(keyID) + `,"model":"gpt-4o"}`, models.h.ProvidersHandler, "1"},
+		{"模型密钥", "ai_key", "POST /api/v2/ai/keys", "/api/v2/ai/keys",
+			`{"provider":"openai","apiKey":"sk-abcd1234efgh5678"}`, models.h.AIKeysHandler, "2"},
 		{"集群", "cluster", "POST /api/v2/admin/clusters", "/api/v2/admin/clusters",
 			`{"clusterId":"c1","name":"生产","description":""}`, clusters.Register, "c1"},
 	}

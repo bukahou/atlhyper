@@ -26,7 +26,7 @@ export const auditJa: typeof auditZh = {
   resources: {
     user: "ユーザー", session: "ログイン", deployment: "Deployment ", statefulset: "StatefulSet ", daemonset: "DaemonSet ", pod: "Pod ", node: "ノード", secret: "Secret の内容", configmap: "ConfigMap の内容",
     cluster: "クラスター登録", cluster_token: "クラスター接続トークン", service_account: "サービスアカウント", api_token: "アクセストークン",
-    ai_provider: "AI モデル", ai_budget: "AI 用途の設定", ai_settings: "AI 設定", ai_conversation: "AI 会話",
+    ai_provider: "AI モデル", ai_key: "AI モデルのキー", ai_budget: "AI 用途の設定", ai_settings: "AI 設定", ai_conversation: "AI 会話",
     ai_analysis: "AI 分析", ai_recommendation: "AI 提案", ai_summary: "AI 要約", ai_report: "AI レポート",
     notify_receiver: "通知の送信先", notify_rule: "通知ルール", notify_rule_order: "ルールの順序", notify_rule_match: "ルールの照合テスト",
     notify_silence: "サイレンス", maintenance_window: "メンテナンス時間帯", notify_smtp: "送信設定", notify_policy: "通知ポリシー", notify_test: "テスト送信",
@@ -61,6 +61,7 @@ export const auditJa: typeof auditZh = {
     rejected: "実行側が拒否しました（送信元・クラスター・対象が許可されていない）。実行していません",
     forbidden: "実行側のサービスアカウントにこの操作の K8s 権限がありません",
     not_found: "読み取る対象が存在しません",
+    withheld: "内容は AtlHyper 自身の認証情報のため、誰にも表示しません",
     target_replaced: "書き込み前の確認で、対象が削除され同じ名前で作り直されていました（送信時の対象ではありません）。実行していません",
     target_changed: "書き込み前の確認で、送信後に対象の設定が変更されていました。実行していません",
     write_unverified: "書き込みの応答が得られず、反映されたか確認できません。再書き込みはしていません。クラスターで確認してください",

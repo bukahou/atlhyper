@@ -27,6 +27,12 @@ func (s *aiContractSvc) ListAIProviders(context.Context) ([]*database.AIProvider
 func (s *aiContractSvc) ListAIModels(context.Context) ([]*database.AIProviderModel, error) {
 	return []*database.AIProviderModel{{Provider: "anthropic", Model: "claude-haiku"}}, nil
 }
+func (s *aiContractSvc) ListAIKeys(context.Context) ([]*database.AIKey, error) {
+	return []*database.AIKey{{ID: 5, Name: "工作用", Provider: "anthropic", APIKey: "sk-placeholder-not-real-0000", BaseURL: "https://api.example.com"}}, nil
+}
+func (s *aiContractSvc) GetAIKeyByID(context.Context, int64) (*database.AIKey, error) {
+	return &database.AIKey{ID: 5, Provider: "anthropic"}, nil
+}
 func (s *aiContractSvc) CreateAIProvider(_ context.Context, p *database.AIProvider) error {
 	p.ID = 2
 	return nil
@@ -41,7 +47,7 @@ func TestAISettingsEndpoints_MatchSpec(t *testing.T) {
 	fallback := int64(1)
 	svc := &aiContractSvc{
 		providers: []*database.AIProvider{{
-			ID: 1, Name: "主力", Provider: "anthropic", APIKey: "sk-placeholder-not-real-0000", Model: "claude-haiku",
+			ID: 1, Name: "主力", KeyID: 5, Provider: "anthropic", APIKey: "sk-placeholder-not-real-0000", Model: "claude-haiku",
 			BaseURL: "https://api.example.com", Description: "说明", Roles: []string{ai.RoleChat, ai.RoleBackground},
 			ContextWindowOverride: 0, TotalRequests: 3, TotalTokens: 1200, TotalCost: 0.01, LastUsedAt: &at,
 			LastError: "限流", LastErrorAt: &at, Status: "error", CreatedAt: at, UpdatedAt: at,
@@ -68,9 +74,7 @@ func TestAISettingsEndpoints_MatchSpec(t *testing.T) {
 	}{
 		{http.MethodGet, "/api/v2/ai/providers", "", h.ProvidersHandler, 200, true},
 		{http.MethodGet, "/api/v2/ai/budgets", "", h.BudgetsHandler, 200, true},
-		{http.MethodPost, "/api/v2/ai/providers", `{"name":"备用","provider":"ollama","model":"llama3","baseUrl":"http://ollama.example.com:11434"}`, h.ProvidersHandler, 201, false},
-		{http.MethodPost, "/api/v2/ai/providers", `{"name":"备用","provider":"nope","model":"x"}`, h.ProvidersHandler, 400, false},
-		{http.MethodPost, "/api/v2/ai/providers", `{"name":"备用","provider":"gemini","apiKey":"k","model":"x"}`, h.ProvidersHandler, 400, false},
+		{http.MethodPost, "/api/v2/ai/providers", `{"name":"备用","keyId":5,"model":"llama3"}`, h.ProvidersHandler, 201, false},
 	} {
 		rec := call(c.handle, c.method, c.path, c.body)
 		if rec.Code != c.status {
@@ -107,8 +111,10 @@ func TestAISpecEnums_MatchCode(t *testing.T) {
 	if got, want := enumOf("AIProvider", "provider"), sorted(supportedProviders); !slices.Equal(got, want) {
 		t.Errorf("提供商：规格 %v，代码 %v", got, want)
 	}
-	if got, want := enumOf("AIProviderCreateRequest", "provider"), sorted(supportedProviders); !slices.Equal(got, want) {
-		t.Errorf("新建的提供商：规格 %v，代码 %v", got, want)
+	for _, schema := range []string{"AIKey", "AIKeyCreateRequest", "AIKeyUpdateRequest"} {
+		if got, want := enumOf(schema, "provider"), sorted(supportedProviders); !slices.Equal(got, want) {
+			t.Errorf("%s 的提供商：规格 %v，代码 %v", schema, got, want)
+		}
 	}
 	if got, want := enumOf("AIProviderListResponse", "defaultProvider"), sorted(supportedProviders); !slices.Equal(got, want) {
 		t.Errorf("默认厂商：规格 %v，代码 %v", got, want)

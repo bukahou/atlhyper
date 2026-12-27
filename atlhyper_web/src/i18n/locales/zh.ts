@@ -12,6 +12,7 @@ export const zh: Translations = {
     rejected: "Station 拒绝执行这次查询",
     forbidden: "Station 的服务账号没有这项操作的 K8s 权限",
     notFound: "要查的对象不存在（可能已被删除）",
+    withheld: "内容是 AtlHyper 自己的凭据，谁都不给看",
     targetReplaced: "对象已被删掉、又建了同名的，不是下发时的那一个，Station 没有执行",
     targetChanged: "对象的设定在下发之后被改过，Station 没有执行",
     writeUnverified: "没法确认写没写上，没有再写，请到集群里看一眼",

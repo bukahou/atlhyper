@@ -31,6 +31,7 @@ export const zhNotifications: NotificationsTranslations = {
     unknown: "操作失败，请稍后重试",
     // 哪一项不合格（后端给字段、原因代码与参数）；维护时段也用这一份
     problems: {
+      secret_again: "换了服务器、端口或加密方式，要重新填{field}：存着的不会发到新的地方去",
       required: "{field}没填", out_of_range: "{field}要在 {min}–{max} 之间", not_allowed: "{field}不在能选的里面", duplicate: "{field}里有重复的", too_long: "{field}最多 {max} 个字",
       too_many: "{field}最多 {max} 个", control_char: "{field}里有看不见的控制字符", format: "{field}的写法不对", not_after_start: "结束要晚于开始", in_the_past: "结束要晚于现在", period_too_long: "时间太长，最多 {days} 天",
       receiver_missing: "选的接收人已经不在了，刷新看看", not_https: "{field}要以 https:// 开头", has_credentials: "{field}里不能带账号密码", not_for_kind: "带了这一种用不上的项", name_taken: "名称已经有人用了",
@@ -112,7 +113,7 @@ export const zhNotifications: NotificationsTranslations = {
     accountHint: "登录 SMTP 服务器用的账号",
     password: "密码",
     passwordPlaceholder: "SMTP 密码或授权码",
-    passwordKeepHint: "已配置，留空则保持不变",
+    passwordKeepHint: "已配置，留空则保持不变；换了服务器、端口或加密方式时要重新填",
     passwordNotConfigured: "未配置",
     tls: "TLS 加密",
     tlsOn: "启用",

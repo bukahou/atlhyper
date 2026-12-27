@@ -275,7 +275,7 @@ func NewMaster() (*Master, error) {
 
 	// 6. 初始化 Operations（写入路径，AI Service 依赖 cmdOps）
 	cmdOps := operations.NewCommandService(bus, db.Command, storePresence{store: store})
-	adminOps := operations.NewAdminService(db.AIProvider, db.AIRoleBudget)
+	adminOps := operations.NewAdminService(db.AIKey, db.AIProvider, db.AIRoleBudget)
 	log.Info("操作服务初始化完成")
 
 	// 6.1 外部探测：配置存这里（Agent 拉），结果经指令通道查 Agent
@@ -414,10 +414,10 @@ func NewMaster() (*Master, error) {
 		AdminRepos: query.AdminRepos{
 			Audit:      db.Audit,
 			Command:    db.Command,
-			AIProvider: db.AIProvider,
-			AIModel:    db.AIModel,
-			AIBudget:   db.AIRoleBudget,
-			AIReport:   db.AIReport,
+			AIProvider: db.AIProvider, AIKey: db.AIKey,
+			AIModel:  db.AIModel,
+			AIBudget: db.AIRoleBudget,
+			AIReport: db.AIReport,
 		},
 		GitHubRepos: query.GitHubRepos{
 			GitHubInstall: db.GitHubInstall,

@@ -19,8 +19,13 @@ func WithConformanceRecheck(c ConformanceRechecker) Option {
 	return func(s *commandService) { s.conformance = c }
 }
 
-// Option 可选的查询仓库（没接 ClickHouse 时都不给）
+// Option 可选的一项：查询仓库（没接 ClickHouse 时都不给）、自己所在的命名空间
 type Option func(*commandService)
+
+// WithOwnNamespace Station 自己所在的命名空间（不在集群里跑时为空）
+func WithOwnNamespace(namespace string) Option {
+	return func(s *commandService) { s.ownNamespace = namespace }
+}
 
 // WithPodSeriesQuery Pod 的资源曲线查询（query_metrics 的 get_pod_series / get_workload_series 子动作）
 func WithPodSeriesQuery(repo repository.PodSeriesQueryRepository) Option {

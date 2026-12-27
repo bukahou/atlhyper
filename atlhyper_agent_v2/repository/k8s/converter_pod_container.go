@@ -49,6 +49,7 @@ func convertPodContainer(spec *corev1.Container, status corev1.ContainerStatus) 
 		}
 		cd.Envs = append(cd.Envs, ev)
 	}
+	cd.EnvFrom = convertEnvFrom(spec.EnvFrom)
 
 	// VolumeMounts
 	for _, vm := range spec.VolumeMounts {

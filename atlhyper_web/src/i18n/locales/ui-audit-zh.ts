@@ -27,7 +27,7 @@ export const auditZh = {
   resources: {
     user: "用户", session: "登录", deployment: " Deployment", statefulset: " StatefulSet", daemonset: " DaemonSet", pod: " Pod", node: "节点", secret: " Secret 内容", configmap: " ConfigMap 内容",
     cluster: "集群登记", cluster_token: "集群接入令牌", service_account: "服务账号", api_token: "访问令牌",
-    ai_provider: " AI 模型", ai_budget: " AI 用途设置", ai_settings: " AI 设置", ai_conversation: " AI 对话",
+    ai_provider: " AI 模型", ai_key: " AI 模型的密钥", ai_budget: " AI 用途设置", ai_settings: " AI 设置", ai_conversation: " AI 对话",
     ai_analysis: " AI 分析", ai_recommendation: " AI 建议", ai_summary: " AI 摘要", ai_report: " AI 报告",
     notify_receiver: "通知接收人", notify_rule: "通知规则", notify_rule_order: "规则顺序", notify_rule_match: "规则试匹配",
     notify_silence: "静默", maintenance_window: "维护时段", notify_smtp: "发件设置", notify_policy: "通知策略", notify_test: "测试发送",
@@ -62,6 +62,7 @@ export const auditZh = {
     rejected: "执行方拒绝（来源、集群或目标不被允许），没有执行",
     forbidden: "执行方的服务账号没有这项操作的 K8s 权限",
     not_found: "要读的对象不存在",
+    withheld: "内容是 AtlHyper 自己的凭据，谁都不给看",
     target_replaced: "写之前核对出对象已被删掉、又建了同名的，不是下发时的那一个，没有执行",
     target_changed: "写之前核对出对象的设定在下发之后被改过，没有执行",
     write_unverified: "写请求没等到答复，没法确认写没写上，没有再写；请到集群里看一眼",

@@ -92,6 +92,15 @@ func prepareStoredSecrets(cfg *config.AppConfig, db *database.DB, dialect databa
 			log.Warn("有凭据用哪把密钥都解不开，读取时按未填写处理：请在界面上重新填写", "store", storeName, "count", counts.Undecryptable)
 		}
 	}
+
+	// 只在升级后的第一次启动做事：几个模型填的是同一把密钥的，合成一条
+	merged, err := repo.MergeSameAIKeys(context.Background(), db, dialect)
+	if err != nil {
+		return fmt.Errorf("failed to merge ai keys: %w", err)
+	}
+	if merged > 0 {
+		log.Info("相同的模型密钥已合成一条，用着它们的模型照旧", "merged", merged)
+	}
 	return nil
 }
 

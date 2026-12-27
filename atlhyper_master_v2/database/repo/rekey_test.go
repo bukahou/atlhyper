@@ -49,9 +49,7 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 
 	// 旧密钥时代写入的三类凭据
 	provider := &database.AIProvider{Name: "legacy", Provider: "anthropic", Model: "m", APIKey: rekeyAPIKey, CreatedAt: now, UpdatedAt: now}
-	if err := db.AIProvider.Create(ctx, provider); err != nil {
-		t.Fatal(err)
-	}
+	addModel(t, db, provider)
 	if err := db.NotifySMTP.Save(ctx, &database.NotifySMTP{Host: "smtp.example.com", Port: 587, User: "u", Password: testSMTPPassword}); err != nil {
 		t.Fatal(err)
 	}
@@ -59,27 +57,17 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 	if err := db.NotifyReceiver.Create(ctx, receiver); err != nil {
 		t.Fatal(err)
 	}
-	// 已软删除的一行：删除时清空了 API Key，重新加密不写它
-	deletedProvider := &database.AIProvider{Name: "deleted", Provider: "openai", Model: "m", APIKey: "deleted-api-key-placeholder", CreatedAt: now, UpdatedAt: now}
-	if err := db.AIProvider.Create(ctx, deletedProvider); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.AIProvider.Delete(ctx, deletedProvider.ID); err != nil {
-		t.Fatal(err)
-	}
 	// 历史明文一行、用谁都不认识的密钥加密的一行
 	plainProvider := &database.AIProvider{Name: "plain", Provider: "openai", Model: "m", CreatedAt: now, UpdatedAt: now}
 	lostProvider := &database.AIProvider{Name: "lost", Provider: "openai", Model: "m", CreatedAt: now, UpdatedAt: now}
 	for _, p := range []*database.AIProvider{plainProvider, lostProvider} {
-		if err := db.AIProvider.Create(ctx, p); err != nil {
-			t.Fatal(err)
-		}
+		addModel(t, db, p)
 	}
-	if _, err := db.Conn.ExecContext(ctx, "UPDATE ai_providers SET api_key = ? WHERE id = ?", "plain-api-key-placeholder", plainProvider.ID); err != nil {
+	if _, err := db.Conn.ExecContext(ctx, "UPDATE ai_keys SET api_key = ? WHERE id = ?", "plain-api-key-placeholder", plainProvider.KeyID); err != nil {
 		t.Fatal(err)
 	}
 	lostSealed := sealWithKey(t, rekeyUnknownKey, "unrecoverable")
-	if _, err := db.Conn.ExecContext(ctx, "UPDATE ai_providers SET api_key = ? WHERE id = ?", lostSealed, lostProvider.ID); err != nil {
+	if _, err := db.Conn.ExecContext(ctx, "UPDATE ai_keys SET api_key = ? WHERE id = ?", lostSealed, lostProvider.KeyID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -90,7 +78,7 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]repo.RekeyCounts{
-		"ai_providers":     {Rotated: 1, Plaintext: 1, Undecryptable: 1},
+		"ai_keys":          {Rotated: 1, Plaintext: 1, Undecryptable: 1},
 		"notify_smtp":      {Rotated: 1},
 		"notify_receivers": {Rotated: 1},
 	}
@@ -114,14 +102,9 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 	if got, err := db.NotifyReceiver.GetByID(ctx, receiver.ID); err != nil || got == nil || got.Slack == nil || got.Slack.WebhookURL != testWebhookURL {
 		t.Errorf("接收人配置 = (%+v, %v)", got, err)
 	}
-	// 软删除的那行：仍是空的（删除时清空，重新加密不写空值）
-	var deletedStored string
-	if err := db.Conn.QueryRowContext(ctx, "SELECT api_key FROM ai_providers WHERE id = ?", deletedProvider.ID).Scan(&deletedStored); err != nil || deletedStored != "" {
-		t.Errorf("软删除行的 API Key 应为空: (%q, %v)", deletedStored, err)
-	}
 	// 解不开的那行原样保留（不覆盖、不清空）
 	var stored string
-	if err := db.Conn.QueryRowContext(ctx, "SELECT api_key FROM ai_providers WHERE id = ?", lostProvider.ID).Scan(&stored); err != nil || stored != lostSealed {
+	if err := db.Conn.QueryRowContext(ctx, "SELECT api_key FROM ai_keys WHERE id = ?", lostProvider.KeyID).Scan(&stored); err != nil || stored != lostSealed {
 		t.Errorf("解不开的密文被改动了: err=%v", err)
 	}
 
@@ -133,7 +116,7 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 	}
 	for store, got := range again {
 		w := repo.RekeyCounts{}
-		if store == "ai_providers" {
+		if store == "ai_keys" {
 			w.Undecryptable = 1
 		}
 		if got != w {
@@ -150,7 +133,7 @@ func TestRekeyStoredSecrets_EmptyDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, store := range []string{"ai_providers", "notify_smtp", "notify_receivers"} {
+	for _, store := range []string{"ai_keys", "notify_smtp", "notify_receivers"} {
 		got, ok := report[store]
 		if !ok || got != (repo.RekeyCounts{}) {
 			t.Errorf("%s: (%+v, 在报告里=%v), want 各项为 0", store, got, ok)

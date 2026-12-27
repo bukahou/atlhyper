@@ -9,6 +9,7 @@ import { platformJa } from "./ui-platform-ja";
 import { insightJa } from "./ui-insight-ja";
 import { resourcesJa } from "./ui-resources-ja";
 import { opsJa } from "./ui-ops-ja";
+import { credentialsJa } from "./ui-credentials-ja";
 import { servicesJa } from "./ui-services-ja";
 import { conformanceJa } from "./ui-conformance-ja";
 import { codeSourcesJa } from "./ui-codesources-ja";
@@ -52,6 +53,7 @@ export const uiJa: UiTranslations = {
   capacity: capacityJa,
   resources: resourcesJa,
   ops: opsJa,
+  credentials: credentialsJa,
   services: servicesJa,
   conformance: conformanceJa,
   codeSources: codeSourcesJa,

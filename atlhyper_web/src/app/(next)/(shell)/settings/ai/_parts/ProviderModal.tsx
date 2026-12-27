@@ -1,38 +1,34 @@
 "use client";
 
-/** 接入 / 编辑模型。密钥只写不读：编辑时留空 = 不换 */
+/** 接入 / 编辑模型：选用哪把密钥（或当场填一把新的），再选哪个模型 */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { AIProvider, AIProviderKind, ProviderModelInfo } from "@/api/ai-provider";
+import type { AIProvider, ProviderListResponse } from "@/api/ai-provider";
 import { useI18n } from "@/i18n/context";
-import { createAIProviderMutation, updateAIProviderMutation } from "@/queries/ai-settings";
-import {
-  initialProviderForm,
-  keyRequirementOf,
-  presetModelsOf,
-  providerCreateBody,
-  providerFormProblems,
-  providerUpdateChanges,
-  vendorOptions,
-  withCustomModelToggled,
-  withProviderVendor,
-} from "@/lib/ai-provider-form";
-import { fill } from "@/ui/format/template";
+import { createAIProviderMutation, updateAIProviderMutation, type KeyChoice } from "@/queries/ai-settings";
+import { keyCreateBody, keyFailureText, keyLabel } from "@/lib/ai-key-form";
+import { initialProviderForm, keyOptions, modelFields, presetModelsOf, providerFormProblems, vendorOfDraft, withCustomModelToggled, withKeyChanged } from "@/lib/ai-provider-form";
 import { Seg } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
+import { KeyFields } from "./KeyFields";
 
-export function ProviderModal({ editing, models, defaultProvider, onClose }: { editing: AIProvider | null; models: ProviderModelInfo[]; defaultProvider: AIProviderKind; onClose: () => void }) {
+/** 下拉里「填一把新的」那一项的值 */
+const NEW_KEY = "new";
+
+export function ProviderModal({ editing, list, onClose }: { editing: AIProvider | null; list: ProviderListResponse; onClose: () => void }) {
   const { t } = useI18n();
   const m = t.ui.ai.providerModal;
-  const [draft, setDraft] = useState(() => initialProviderForm(editing, models, defaultProvider));
+  const k = t.ui.credentials.keys;
+  const { keys, models } = list;
+  const [draft, setDraft] = useState(() => initialProviderForm(editing, keys, models, list.defaultProvider));
   const [touched, setTouched] = useState(false);
   const create = useMutation(createAIProviderMutation());
   const update = useMutation(updateAIProviderMutation());
-  const problems = providerFormProblems(draft, editing, models);
-  const presets = presetModelsOf(models, draft.provider);
-  const fail = () => toast(`${t.ui.common.failedPrefix}${t.aiSettingsPage.saveFailed}`);
+  const problems = providerFormProblems(draft, models);
+  const presets = presetModelsOf(models, vendorOfDraft(draft, keys));
+  const options = keyOptions(keys, models, editing);
   const submit = () => {
     setTouched(true);
     if (problems.length > 0) return;
@@ -40,38 +36,32 @@ export function ProviderModal({ editing, models, defaultProvider, onClose }: { e
       toast(text);
       onClose();
     };
-    if (editing) update.mutate({ providerId: editing.id, changes: providerUpdateChanges(draft) }, { onSuccess: done(m.updatedToast), onError: fail });
-    else create.mutate(providerCreateBody(draft), { onSuccess: done(m.createdToast), onError: fail });
+    const key: KeyChoice = draft.keyId === null ? { newKey: keyCreateBody(draft.newKey) } : { keyId: draft.keyId };
+    if (editing) update.mutate({ providerId: editing.id, key, changes: modelFields(draft) }, { onSuccess: done(m.updatedToast) });
+    else create.mutate({ key, model: modelFields(draft) }, { onSuccess: done(m.createdToast) });
   };
-  const keyRequirement = keyRequirementOf(models, draft.provider);
-  const keyHint = editing?.apiKeySet
-    ? fill(m.keyKeep, { masked: editing.apiKeyMasked })
-    : keyRequirement === "clusterIdentity"
-      ? m.keyKeyless
-      : keyRequirement === "selfHosted"
-        ? m.keySelfHosted
-        : undefined;
+  const failed = create.error ?? update.error;
+  const failure = touched && problems.length > 0 ? problems.map((p) => m.problems[p]).join(t.ui.join.clause) : failed ? keyFailureText(failed, k, t.ui.join.list) || t.aiSettingsPage.saveFailed : "";
   return (
     <Modal title={editing ? m.editTitle : m.createTitle} onClose={onClose} footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={t.ui.common.save} pending={create.isPending || update.isPending} />}>
-      <div className="pform">
-        <Field label={m.vendor}>
-          <select className="input" value={draft.provider} onChange={(e) => {
-              const picked = models.find((v) => v.provider === e.target.value);
-              if (picked) setDraft(withProviderVendor(draft, picked.provider, models));
-            }}>
-            {vendorOptions(models, editing).map((v) => <option key={v.provider} value={v.provider}>{v.name}</option>)}
+      {options.length > 0 && (
+        <Field label={k.which}>
+          <select className="input" value={draft.keyId ?? NEW_KEY} onChange={(e) => setDraft(withKeyChanged(draft, { keyId: e.target.value === NEW_KEY ? null : Number(e.target.value) }, keys, models))}>
+            {options.map((key) => <option key={key.id} value={key.id}>{keyLabel(key, models, { set: "", ...k.state })}</option>)}
+            <option value={NEW_KEY}>{k.newOne}</option>
           </select>
         </Field>
-        <Field label={m.name}>
-          <input className="input" value={draft.name} placeholder={m.namePlaceholder} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-        </Field>
-      </div>
+      )}
+      {draft.keyId === null && <KeyFields draft={draft.newKey} editing={null} models={models} onChange={(newKey) => setDraft(withKeyChanged(draft, { newKey }, keys, models))} />}
+      <Field label={m.name}>
+        <input className="input" value={draft.name} placeholder={m.namePlaceholder} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+      </Field>
       <Field label={m.model}>
         {presets.length > 0 && (
           <Seg
             label={m.model}
             value={draft.useCustomModel ? "custom" : "preset"}
-            onChange={(v) => setDraft(withCustomModelToggled(draft, v === "custom", models))}
+            onChange={(v) => setDraft(withCustomModelToggled(draft, v === "custom", keys, models))}
             options={[{ value: "preset", label: m.model }, { value: "custom", label: m.customModel }]}
           />
         )}
@@ -83,16 +73,10 @@ export function ProviderModal({ editing, models, defaultProvider, onClose }: { e
           </select>
         )}
       </Field>
-      <Field label={m.key} hint={keyHint}>
-        <input className="input" type="password" autoComplete="off" value={draft.apiKey} placeholder={m.keyPlaceholder} onChange={(e) => setDraft({ ...draft, apiKey: e.target.value })} />
-      </Field>
-      <Field label={m.baseUrl} hint={m.baseUrlHint}>
-        <input className="input mono" value={draft.baseUrl} placeholder="https://" onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })} />
-      </Field>
       <Field label={m.description}>
         <input className="input" value={draft.description} placeholder={m.descriptionPlaceholder} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
       </Field>
-      {touched && problems.length > 0 && <Note tone="crit">{problems.map((p) => m.problems[p]).join(t.ui.join.clause)}</Note>}
+      {failure && <Note tone="crit">{failure}</Note>}
       <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );

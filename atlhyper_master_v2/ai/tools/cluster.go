@@ -189,6 +189,9 @@ func runCommand(ctx context.Context, d Deps, req *model.CreateCommandRequest) (s
 	req.CommandID = uuid.NewString()
 	inv.RecordCommand(req.CommandID)
 	result, err := d.Commands.ExecuteCommandSync(ctx, req, d.ToolTimeout)
+	if errors.Is(err, model.ErrOwnCredentials) {
+		return "", fmt.Errorf("%w：%s", toolkit.ErrInvalidParams, errOwnCredentials)
+	}
 	if err != nil {
 		return "", fmt.Errorf("执行指令失败: %w", err)
 	}
@@ -206,6 +209,9 @@ func runCommand(ctx context.Context, d Deps, req *model.CreateCommandRequest) (s
 	return out, nil
 }
 
+// errOwnCredentials 给模型的话：换个参数再问也不会给
+const errOwnCredentials = "里面是 AtlHyper 自己的凭据，谁都不给看，不要再试"
+
 // agentFailure Agent 执行失败 → 按结果的类型码归类的错误（⛔ 不比对错误文字）：
 // 查不到对象、参数不合规退回给模型改了再来（链路记 not_found / invalid_params）；超时按超时；
 // 其余（K8s 没权限、连不上、执行方拒绝、内部错误，以及旧版 Agent 不带类型码的）是工具真的出错
@@ -215,6 +221,8 @@ func agentFailure(result *command.Result) error {
 		return fmt.Errorf("%w：%s", toolkit.ErrNotFound, result.Error)
 	case command.CodeInvalidParams:
 		return fmt.Errorf("%w：%s", toolkit.ErrInvalidParams, result.Error)
+	case command.CodeWithheld:
+		return fmt.Errorf("%w：%s", toolkit.ErrInvalidParams, errOwnCredentials)
 	case command.CodeTimeout:
 		return fmt.Errorf("Station 执行超时: %s: %w", result.Error, context.DeadlineExceeded)
 	}

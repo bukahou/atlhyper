@@ -47,7 +47,8 @@ type GenericRepository struct {
 	CordonNodeFn       func(ctx context.Context, name string) error
 	UncordonNodeFn     func(ctx context.Context, name string) error
 	GetConfigMapDataFn func(ctx context.Context, namespace, name string) (map[string]string, error)
-	GetSecretDataFn    func(ctx context.Context, namespace, name string) (map[string]string, error)
+	GetSecretContentFn func(ctx context.Context, namespace, name string) (*cluster.Secret, map[string]string, error)
+	ListPodSpecsFn     func(ctx context.Context, namespace string) ([]cluster.Pod, error)
 	ExecuteFn          func(ctx context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error)
 }
 
@@ -106,9 +107,16 @@ func (m *GenericRepository) GetConfigMapData(ctx context.Context, namespace, nam
 	return nil, nil
 }
 
-func (m *GenericRepository) GetSecretData(ctx context.Context, namespace, name string) (map[string]string, error) {
-	if m.GetSecretDataFn != nil {
-		return m.GetSecretDataFn(ctx, namespace, name)
+func (m *GenericRepository) GetSecretContent(ctx context.Context, namespace, name string) (*cluster.Secret, map[string]string, error) {
+	if m.GetSecretContentFn != nil {
+		return m.GetSecretContentFn(ctx, namespace, name)
+	}
+	return &cluster.Secret{}, nil, nil
+}
+
+func (m *GenericRepository) ListPodSpecs(ctx context.Context, namespace string) ([]cluster.Pod, error) {
+	if m.ListPodSpecsFn != nil {
+		return m.ListPodSpecsFn(ctx, namespace)
 	}
 	return nil, nil
 }

@@ -22,6 +22,7 @@ type Dialect struct {
 	settings        *settingsDialect
 	aiConversation  *aiConversationDialect
 	aiMessage       *aiMessageDialect
+	aiKey           *aiKeyDialect
 	aiProvider      *aiProviderDialect
 	aiProviderModel *aiProviderModelDialect
 	slo             *sloDialect
@@ -57,6 +58,7 @@ func NewDialect() *Dialect {
 		settings:        &settingsDialect{},
 		aiConversation:  &aiConversationDialect{},
 		aiMessage:       &aiMessageDialect{},
+		aiKey:           &aiKeyDialect{},
 		aiProvider:      &aiProviderDialect{},
 		aiProviderModel: &aiProviderModelDialect{},
 		slo:             &sloDialect{},
@@ -90,6 +92,7 @@ func (d *Dialect) Command() database.CommandDialect                 { return d.c
 func (d *Dialect) Settings() database.SettingsDialect               { return d.settings }
 func (d *Dialect) AIConversation() database.AIConversationDialect   { return d.aiConversation }
 func (d *Dialect) AIMessage() database.AIMessageDialect             { return d.aiMessage }
+func (d *Dialect) AIKey() database.AIKeyDialect                     { return d.aiKey }
 func (d *Dialect) AIProvider() database.AIProviderDialect           { return d.aiProvider }
 func (d *Dialect) AIProviderModel() database.AIProviderModelDialect { return d.aiProviderModel }
 func (d *Dialect) SLO() database.SLODialect                         { return d.slo }

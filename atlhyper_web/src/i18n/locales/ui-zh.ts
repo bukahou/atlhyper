@@ -8,6 +8,7 @@ import { platformZh } from "./ui-platform-zh";
 import { insightZh } from "./ui-insight-zh";
 import { resourcesZh } from "./ui-resources-zh";
 import { opsZh } from "./ui-ops-zh";
+import { credentialsZh } from "./ui-credentials-zh";
 import { servicesZh } from "./ui-services-zh";
 import { conformanceZh } from "./ui-conformance-zh";
 import { codeSourcesZh } from "./ui-codesources-zh";
@@ -51,6 +52,7 @@ export const uiZh = {
   capacity: capacityZh,
   resources: resourcesZh,
   ops: opsZh,
+  credentials: credentialsZh,
   services: servicesZh,
   conformance: conformanceZh,
   codeSources: codeSourcesZh,

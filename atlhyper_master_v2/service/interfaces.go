@@ -128,7 +128,7 @@ type QueryAdmin interface {
 	// Event History
 	ListEventHistory(ctx context.Context, clusterID string, opts database.EventQueryOpts) ([]*database.ClusterEvent, error)
 	CountEventHistory(ctx context.Context, clusterID string) (int64, error)
-	// AI Provider
+	QueryAIKeys // 模型密钥（ai_keys.go）
 	ListAIProviders(ctx context.Context) ([]*database.AIProvider, error)
 	GetAIProviderByID(ctx context.Context, id int64) (*database.AIProvider, error)
 	ListAIModels(ctx context.Context) ([]*database.AIProviderModel, error)
@@ -264,6 +264,7 @@ type OpsNotify interface {
 
 // OpsAdmin 管理写入操作（设置、AI Provider）
 type OpsAdmin interface {
+	OpsAIKeys // 模型密钥（ai_keys.go）
 	CreateAIProvider(ctx context.Context, p *database.AIProvider) error
 	UpdateAIProvider(ctx context.Context, p *database.AIProvider) error
 	DeleteAIProvider(ctx context.Context, id int64) error

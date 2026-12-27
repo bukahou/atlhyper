@@ -1,119 +1,71 @@
 import { describe, expect, it } from "vitest";
-import type { AIProvider, ProviderModelInfo } from "@/api/ai-provider";
-import { initialProviderForm, presetModelsOf, providerCreateBody, providerFormProblems, providerUpdateChanges, vendorOptions, withCustomModelToggled, withProviderVendor } from "./ai-provider-form";
+import type { AIKey, AIProvider, ProviderModelInfo } from "@/api/ai-provider";
+import { initialProviderForm, keyOptions, modelFields, presetModelsOf, providerFormProblems, vendorOfDraft, withCustomModelToggled, withKeyChanged } from "./ai-provider-form";
 
 const models = [
-  { provider: "gemini", models: ["gemini-a", "gemini-b"], keyRequirement: "required", creatable: true },
-  { provider: "openai", models: ["gpt-a"], keyRequirement: "required", creatable: true },
-  { provider: "anthropic", models: ["claude-a"], keyRequirement: "clusterIdentity", creatable: true },
-  { provider: "ollama", models: [], keyRequirement: "selfHosted", creatable: true },
-] as unknown as ProviderModelInfo[];
+  { provider: "gemini", name: "Google Gemini", models: ["gemini-a", "gemini-b"], keyRequirement: "required", creatable: false },
+  { provider: "openai", name: "OpenAI", models: ["gpt-a"], keyRequirement: "required", creatable: true },
+  { provider: "anthropic", name: "Anthropic Claude", models: ["claude-a", "claude-b"], keyRequirement: "clusterIdentity", creatable: true },
+  { provider: "ollama", name: "Ollama", models: [], keyRequirement: "selfHosted", creatable: true },
+] as ProviderModelInfo[];
 
-describe("vendorOptions", () => {
-  const catalog = [
-    { provider: "gemini", name: "Google Gemini", models: ["gemini-a"], keyRequirement: "required", creatable: false },
-    { provider: "openai", name: "OpenAI", models: ["gpt-a"], keyRequirement: "required", creatable: true },
-    { provider: "anthropic", name: "Anthropic Claude", models: ["claude-a"], keyRequirement: "clusterIdentity", creatable: true },
-    { provider: "bedrock", name: "AWS Bedrock", models: ["b-a"], keyRequirement: "required", creatable: false },
-  ] as unknown as ProviderModelInfo[];
+const key = (id: number, provider: AIKey["provider"]): AIKey => ({ id, name: "", provider, baseUrl: "", state: "set", masked: "****", usedBy: [], updatedAt: "" });
+const keys = [key(1, "anthropic"), key(2, "openai"), key(3, "gemini")];
 
-  it("新建：只列后端说新建时可选的厂商", () => {
-    expect(vendorOptions(catalog, null).map((v) => v.provider)).toEqual(["openai", "anthropic"]);
-  });
-
-  it("编辑已接入的不可新建厂商：仍列出它自己（按清单的顺序），别的不可新建厂商不列", () => {
-    expect(vendorOptions(catalog, savedProvider({ provider: "bedrock" })).map((v) => v.provider)).toEqual(["openai", "anthropic", "bedrock"]);
-    expect(vendorOptions(catalog, savedProvider({ provider: "openai" })).map((v) => v.provider)).toEqual(["openai", "anthropic"]);
-  });
-});
-
-function savedProvider(overrides: Partial<AIProvider>): AIProvider {
-  return {
-    id: 1,
-    name: "main",
-    provider: "openai",
-    model: "gpt-a",
-    baseUrl: "",
-    description: "desc",
-    ...overrides,
-  } as AIProvider;
-}
+const savedProvider = (over: Partial<AIProvider>): AIProvider => ({ id: 1, name: "main", keyId: 2, provider: "openai", model: "gpt-a", description: "desc", ...over }) as AIProvider;
 
 describe("initialProviderForm", () => {
-  it("新建：后端给的默认厂商 + 它的第一个预设模型，其余为空", () => {
-    expect(initialProviderForm(null, models, "anthropic")).toEqual({
-      name: "",
-      provider: "anthropic",
-      apiKey: "",
-      model: "claude-a",
-      customModel: "",
-      useCustomModel: false,
-      baseUrl: "",
-      description: "",
-    });
+  it("新建：先选最近加的、还能用来接模型的那把密钥，与那家的第一个预设模型", () => {
+    expect(initialProviderForm(null, keys, models, "anthropic")).toMatchObject({ keyId: 2, model: "gpt-a", name: "", useCustomModel: false });
   });
-
-  it("编辑：按已有的 Provider 填，key 不回显", () => {
-    const draft = initialProviderForm(savedProvider({}), models, "anthropic");
-    expect(draft).toMatchObject({ name: "main", provider: "openai", model: "gpt-a", useCustomModel: false, apiKey: "" });
+  it("一把密钥都没有：填新的，厂商用后端给的默认", () => {
+    const draft = initialProviderForm(null, [], models, "anthropic");
+    expect(draft).toMatchObject({ keyId: null, model: "claude-a", newKey: { provider: "anthropic", apiKey: "" } });
+    expect(vendorOfDraft(draft, [])).toBe("anthropic");
   });
-
-  it("编辑：已存的模型不在预设列表里时当作手填", () => {
-    const draft = initialProviderForm(savedProvider({ model: "my-finetune" }), models, "anthropic");
-    expect(draft).toMatchObject({ model: "", customModel: "my-finetune", useCustomModel: true });
+  it("编辑：按已有的填；已存的模型不在预设列表里时当作手填", () => {
+    expect(initialProviderForm(savedProvider({}), keys, models, "anthropic")).toMatchObject({ name: "main", keyId: 2, model: "gpt-a", useCustomModel: false });
+    expect(initialProviderForm(savedProvider({ model: "my-finetune" }), keys, models, "anthropic")).toMatchObject({ model: "", customModel: "my-finetune", useCustomModel: true });
   });
 });
 
-describe("withProviderVendor", () => {
-  const draft = initialProviderForm(null, models, "gemini");
-
-  it("换厂商后预设模型不属于新厂商 → 换成新厂商的第一个", () => {
-    expect(withProviderVendor(draft, "openai", models)).toMatchObject({ provider: "openai", model: "gpt-a" });
+describe("keyOptions", () => {
+  it("新建时不可选的厂商：新建不列它的密钥；编辑它自己的模型时列", () => {
+    expect(keyOptions(keys, models, null).map((k) => k.id)).toEqual([1, 2]);
+    expect(keyOptions(keys, models, savedProvider({ provider: "gemini", keyId: 3 })).map((k) => k.id)).toEqual([1, 2, 3]);
   });
+});
 
-  it("手填模型、或新厂商没有预设列表时不动模型", () => {
-    const custom = { ...draft, useCustomModel: true, customModel: "x" };
-    expect(withProviderVendor(custom, "openai", models)).toMatchObject({ provider: "openai", model: "gemini-a" });
-    expect(withProviderVendor(draft, "ollama", models)).toMatchObject({ provider: "ollama", model: "gemini-a" });
+describe("withKeyChanged", () => {
+  const draft = initialProviderForm(null, keys, models, "anthropic");
+  it("换成别家的密钥：预设模型不是这家的就换成这家的第一个；同一家的不动", () => {
+    expect(withKeyChanged(draft, { keyId: 1 }, keys, models)).toMatchObject({ keyId: 1, model: "claude-a" });
+    const claude = { ...withKeyChanged(draft, { keyId: 1 }, keys, models), model: "claude-b" };
+    expect(withKeyChanged(claude, { keyId: null, newKey: { ...claude.newKey, provider: "anthropic" } }, keys, models)).toMatchObject({ keyId: null, model: "claude-b" });
+  });
+  it("手填的模型、没有预设列表的厂商：不动", () => {
+    expect(withKeyChanged({ ...draft, useCustomModel: true, customModel: "x" }, { keyId: 1 }, keys, models)).toMatchObject({ customModel: "x", model: "gpt-a" });
+    expect(withKeyChanged(draft, { keyId: null, newKey: { ...draft.newKey, provider: "ollama" } }, keys, models)).toMatchObject({ model: "gpt-a" });
   });
 });
 
 describe("withCustomModelToggled / presetModelsOf", () => {
-  it("关掉手填回到当前厂商的第一个预设模型；打开手填不动预设模型", () => {
-    const custom = { ...initialProviderForm(null, models, "gemini"), useCustomModel: true, model: "" };
-    expect(withCustomModelToggled(custom, false, models)).toMatchObject({ useCustomModel: false, model: "gemini-a" });
-    expect(withCustomModelToggled(initialProviderForm(null, models, "gemini"), true, models)).toMatchObject({
-      useCustomModel: true,
-      model: "gemini-a",
-    });
-  });
-
-  it("没有登记的厂商返回空列表", () => {
+  it("关掉手填回到当前厂商的第一个预设模型；没有登记的厂商返回空列表", () => {
+    const custom = { ...initialProviderForm(null, keys, models, "anthropic"), useCustomModel: true, model: "" };
+    expect(withCustomModelToggled(custom, false, keys, models)).toMatchObject({ useCustomModel: false, model: "gpt-a" });
     expect(presetModelsOf(models, "unknown")).toEqual([]);
   });
 });
 
 describe("providerFormProblems / 请求体", () => {
-  const blank = initialProviderForm(null, models, "gemini");
-  it("新建：名称、模型必填；需要密钥的厂商必须填密钥", () => {
-    expect(providerFormProblems({ ...blank, name: " " }, null, models)).toEqual(["nameRequired", "apiKeyRequired"]);
-    expect(providerFormProblems({ ...blank, name: "a", provider: "ollama", model: "", customModel: "", useCustomModel: true }, null, models)).toEqual(["modelRequired"]);
-    expect(providerFormProblems({ ...blank, name: "a", apiKey: "k" }, null, models)).toEqual([]);
-    expect(providerFormProblems({ ...blank, name: "a", provider: "anthropic", model: "claude-a" }, null, models)).toEqual([]);
+  const blank = initialProviderForm(null, keys, models, "anthropic");
+  it("名称、模型必填；填新密钥时按那家的要求", () => {
+    expect(providerFormProblems({ ...blank, model: "" }, models)).toEqual(["nameRequired", "modelRequired"]);
+    const fresh = { ...blank, name: "a", keyId: null };
+    expect(providerFormProblems({ ...fresh, newKey: { ...fresh.newKey, provider: "openai" } }, models)).toEqual(["apiKeyRequired"]);
+    expect(providerFormProblems(fresh, models)).toEqual([]);
   });
-  it("编辑：密钥留空 = 保持原有，不算问题；请求体里也不带密钥", () => {
-    const editing = savedProvider({ provider: "gemini", model: "gemini-a" });
-    const draft = initialProviderForm(editing, models, "gemini");
-    expect(providerFormProblems(draft, editing, models)).toEqual([]);
-    expect(providerUpdateChanges(draft)).not.toHaveProperty("apiKey");
-    expect(providerUpdateChanges({ ...draft, apiKey: " new " }).apiKey).toBe("new");
-  });
-  it("编辑时地址传空串（清空），新建时空地址不传", () => {
-    const draft = { ...blank, name: "a", apiKey: "k", baseUrl: "  " };
-    expect(providerCreateBody(draft).baseUrl).toBeUndefined();
-    expect(providerUpdateChanges(draft).baseUrl).toBe("");
-  });
-  it("手填模型优先", () => {
-    expect(providerCreateBody({ ...blank, name: "a", apiKey: "k", useCustomModel: true, customModel: " m-x " }).model).toBe("m-x");
+  it("手填模型优先，不带密钥的东西", () => {
+    expect(modelFields({ ...blank, name: " a ", useCustomModel: true, customModel: " m-x " })).toEqual({ name: "a", model: "m-x", description: "" });
   });
 });

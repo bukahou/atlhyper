@@ -101,11 +101,12 @@ export const mockProviderList: ProviderListResponse = {
     {
       id: 1,
       name: "Gemini 本番",
+      keyId: 1,
       provider: "gemini",
       model: "gemini-2.0-flash",
       description: "本番環境用",
       apiKeyMasked: "AIza****1234",
-      apiKeySet: true,
+      keyState: "set",
       roles: ["background", "chat"],
       contextWindowOverride: 0,
       status: "active",
@@ -119,11 +120,12 @@ export const mockProviderList: ProviderListResponse = {
     {
       id: 2,
       name: "OpenAI 予備",
+      keyId: 2,
       provider: "openai",
       model: "gpt-4o",
       description: "バックアップ用",
       apiKeyMasked: "sk-****5678",
-      apiKeySet: true,
+      keyState: "set",
       roles: [],
       contextWindowOverride: 0,
       status: "unknown",
@@ -133,6 +135,10 @@ export const mockProviderList: ProviderListResponse = {
       createdAt: "2026-01-15T00:00:00Z",
       updatedAt: "2026-01-15T00:00:00Z",
     },
+  ],
+  keys: [
+    { id: 1, name: "", provider: "gemini", baseUrl: "", state: "set", masked: "AIza****1234", usedBy: [{ id: 1, name: "Gemini 本番", model: "gemini-2.0-flash" }], updatedAt: "2026-01-01T00:00:00Z" },
+    { id: 2, name: "", provider: "openai", baseUrl: "", state: "set", masked: "sk-****5678", usedBy: [{ id: 2, name: "OpenAI 予備", model: "gpt-4o" }], updatedAt: "2026-01-15T00:00:00Z" },
   ],
   settings: {
     chatReady: true,

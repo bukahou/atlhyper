@@ -6,12 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"slices"
 	"strconv"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 )
 
@@ -81,9 +81,16 @@ func (h *AIProviderHandler) listProviders(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	keys, err := h.svc.ListAIKeys(ctx)
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "failed to list keys")
+		return
+	}
+
 	models := h.loadModelsGrouped(ctx)
 	resp := ProviderListResponse{
 		Providers:       make([]ProviderResponse, 0, len(providers)),
+		Keys:            make([]AIKeyResponse, 0, len(keys)),
 		Settings:        aiSettingsOf(providers),
 		Models:          models,
 		DefaultProvider: defaultVendorAmong(models),
@@ -92,83 +99,56 @@ func (h *AIProviderHandler) listProviders(w http.ResponseWriter, r *http.Request
 	for _, p := range providers {
 		resp.Providers = append(resp.Providers, toProviderResponse(p))
 	}
+	for _, k := range keys {
+		resp.Keys = append(resp.Keys, toAIKeyResponse(k, providers))
+	}
 
 	handler.WriteJSON(w, http.StatusOK, resp)
 }
 
-// createProvider プロバイダー作成
+// createProvider 接入一个模型：用已有的哪一把密钥
 func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Request) {
 	var req ProviderCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		handler.WriteError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-
 	if req.Name == "" {
 		handler.WriteError(w, http.StatusBadRequest, "name is required")
-		return
-	}
-	if req.Provider == "" {
-		handler.WriteError(w, http.StatusBadRequest, "provider is required")
-		return
-	}
-	if !slices.Contains(supportedProviders, req.Provider) {
-		handler.WriteError(w, http.StatusBadRequest, "unsupported provider type")
-		return
-	}
-	if !vendorCreatable(req.Provider) {
-		writeVendorNotCreatable(w)
-		return
-	}
-	key, err := normalizeAPIKey(req.Provider, req.APIKey)
-	if err != nil {
-		handler.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	req.APIKey = key
-	if req.APIKey == "" && apiKeyRequired(req.Provider) {
-		handler.WriteError(w, http.StatusBadRequest, "apiKey is required")
 		return
 	}
 	if req.Model == "" {
 		handler.WriteError(w, http.StatusBadRequest, "model is required")
 		return
 	}
-	if req.BaseURL != "" {
-		if !isValidBaseURL(req.BaseURL) {
-			handler.WriteError(w, http.StatusBadRequest, "invalid baseUrl format")
-			return
-		}
-	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
+	key, ok := h.keyForModel(ctx, w, req.KeyID, "")
+	if !ok {
+		return
+	}
 
 	now := time.Now()
 	provider := &database.AIProvider{
 		Name:        req.Name,
-		Provider:    req.Provider,
-		APIKey:      req.APIKey,
 		Model:       req.Model,
-		BaseURL:     req.BaseURL,
 		Description: req.Description,
 		Status:      database.AIProviderStatusUnknown,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
-
-	plainKey := provider.APIKey // repo 保存时原地加密；响应掩码要基于明文
+	useKey(provider, key)
 	if err := h.svc.CreateAIProvider(ctx, provider); err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "failed to create provider")
 		return
 	}
-	provider.APIKey = plainKey
 	recordCreatedID(r.Context(), provider.ID)
 
 	handler.WriteJSON(w, http.StatusCreated, toProviderResponse(provider))
 }
 
-// updateProvider プロバイダー更新
+// updateProvider 改一个模型：名字、说明、模型名、换用另一把密钥
 func (h *AIProviderHandler) updateProvider(w http.ResponseWriter, r *http.Request, id int64) {
 	var req ProviderUpdateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -192,53 +172,50 @@ func (h *AIProviderHandler) updateProvider(w http.ResponseWriter, r *http.Reques
 	if req.Name != nil {
 		provider.Name = *req.Name
 	}
-	if req.Provider != nil && *req.Provider != provider.Provider {
-		if !slices.Contains(supportedProviders, *req.Provider) {
-			handler.WriteError(w, http.StatusBadRequest, "unsupported provider type")
+	if req.KeyID != nil && *req.KeyID != provider.KeyID {
+		key, ok := h.keyForModel(ctx, w, *req.KeyID, provider.Provider)
+		if !ok {
 			return
 		}
-		// 换厂商与新建同一个规则；厂商不变的修改（已接入的不可新建厂商）放行
-		if !vendorCreatable(*req.Provider) {
-			writeVendorNotCreatable(w)
-			return
-		}
-		provider.Provider = *req.Provider
-	}
-	if req.APIKey != nil {
-		key, err := normalizeAPIKey(provider.Provider, *req.APIKey)
-		if err != nil {
-			handler.WriteError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		*req.APIKey = key
-	}
-	if req.APIKey != nil && *req.APIKey != "" {
-		provider.APIKey = *req.APIKey
+		useKey(provider, key)
 	}
 	if req.Model != nil {
 		provider.Model = *req.Model
-	}
-	if req.BaseURL != nil {
-		// 空字符串 = 清空（恢复该 provider 的默认地址）；非空与创建同样校验
-		if *req.BaseURL != "" && !isValidBaseURL(*req.BaseURL) {
-			handler.WriteError(w, http.StatusBadRequest, "invalid baseUrl format")
-			return
-		}
-		provider.BaseURL = *req.BaseURL
 	}
 	if req.Description != nil {
 		provider.Description = *req.Description
 	}
 	provider.UpdatedAt = time.Now()
 
-	plainKey := provider.APIKey // repo 保存时原地加密；响应掩码要基于明文
 	if err := h.svc.UpdateAIProvider(ctx, provider); err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "failed to update provider")
 		return
 	}
-	provider.APIKey = plainKey
 
 	handler.WriteJSON(w, http.StatusOK, toProviderResponse(provider))
+}
+
+// keyForModel 模型要用的那把密钥；没有这一把、或是新建时不可选的厂商（vendorNow 是模型现在的厂商：没换厂商的放行）时已写出 400
+func (h *AIProviderHandler) keyForModel(ctx context.Context, w http.ResponseWriter, keyID int64, vendorNow string) (*database.AIKey, bool) {
+	key, err := h.svc.GetAIKeyByID(ctx, keyID)
+	if err != nil {
+		handler.WriteInternalError(w, "读取模型密钥失败", err)
+		return nil, false
+	}
+	if key == nil {
+		handler.WriteFieldProblem(w, "keyId", model.ProblemNotAllowed, nil, "key not found")
+		return nil, false
+	}
+	if key.Provider != vendorNow && !vendorCreatable(key.Provider) {
+		writeVendorNotCreatable(w)
+		return nil, false
+	}
+	return key, true
+}
+
+// useKey 模型改用这把密钥（响应里的厂商、地址、掩码跟着它）
+func useKey(p *database.AIProvider, k *database.AIKey) {
+	p.KeyID, p.Provider, p.BaseURL, p.APIKey, p.KeyUnreadable = k.ID, k.Provider, k.BaseURL, k.APIKey, k.Unreadable
 }
 
 // deleteProvider プロバイダー削除
@@ -253,6 +230,9 @@ func (h *AIProviderHandler) deleteProvider(w http.ResponseWriter, r *http.Reques
 
 	handler.WriteJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
+
+// problemKeyJustChanged 看到的那一份之后刚被别人改过
+const problemKeyJustChanged = "just_changed"
 
 // writeVendorNotCreatable 选了新建时不可选的厂商
 func writeVendorNotCreatable(w http.ResponseWriter) {

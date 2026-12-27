@@ -211,7 +211,7 @@ func PodDetail(src *cluster.Pod, snap *cluster.ClusterSnapshot) model.PodDetail 
 		}
 		envs := make([]model.DetailEnv, 0, len(c.Envs))
 		for _, e := range c.Envs {
-			envs = append(envs, model.DetailEnv{Name: e.Name, Value: e.Value, ValueFrom: e.ValueFrom})
+			envs = append(envs, model.DetailEnv{Name: e.Name, Value: e.Value, ValueFrom: e.ValueFrom, Withheld: e.Withheld})
 		}
 		cs = append(cs, model.PodDetailContainer{
 			DetailContainer: model.DetailContainer{

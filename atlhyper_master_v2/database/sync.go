@@ -34,19 +34,17 @@ func SeedAIProvider(ctx context.Context, db *DB, seed *config.AISeed) error {
 	}
 
 	now := time.Now()
+	key := &AIKey{Provider: seed.Provider, APIKey: seed.APIKey, BaseURL: seed.BaseURL, CreatedAt: now, UpdatedAt: now}
 	newProvider := &AIProvider{
 		Name:        name,
-		Provider:    seed.Provider,
-		APIKey:      seed.APIKey,
 		Model:       seed.Model,
-		BaseURL:     seed.BaseURL,
 		Description: "环境变量种子配置自动创建",
 		Status:      AIProviderStatusUnknown,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
 
-	if err := db.AIProvider.Create(ctx, newProvider); err != nil {
+	if err := AddModelWithKey(ctx, db, key, newProvider); err != nil {
 		return fmt.Errorf("创建种子 AI Provider 失败: %w", err)
 	}
 

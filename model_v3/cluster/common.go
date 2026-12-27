@@ -128,6 +128,8 @@ type EnvVar struct {
 	Name      string `json:"name"`
 	Value     string `json:"value,omitempty"`
 	ValueFrom string `json:"valueFrom,omitempty"`
+	// Withheld 写着的是 AtlHyper 自己的凭据：值已经去掉，谁都不给看（见 own_secret.go）
+	Withheld bool `json:"withheld,omitempty"`
 }
 
 // VolumeMount 卷挂载
@@ -143,7 +145,12 @@ type VolumeSpec struct {
 	Name   string `json:"name"`
 	Type   string `json:"type"`
 	Source string `json:"source,omitempty"`
+	// Secrets 不是 Secret 卷、但也引用着 Secret 的（Projected、CSI 等）引用了哪几个；旧版 Agent 不带
+	Secrets []string `json:"secrets,omitempty"`
 }
+
+// VolumeTypeSecret Secret 卷（VolumeSpec.Type）：Source 是它的名字
+const VolumeTypeSecret = "Secret"
 
 // Probe 探针
 type Probe struct {

@@ -27,7 +27,7 @@ export const auditEn: typeof auditZh = {
   resources: {
     user: "user", session: "sign-in session", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", pod: "Pod", node: "node", secret: "Secret contents", configmap: "ConfigMap contents",
     cluster: "cluster registration", cluster_token: "cluster token", service_account: "service account", api_token: "access token",
-    ai_provider: "AI model", ai_budget: "AI role settings", ai_settings: "AI settings", ai_conversation: "AI conversation",
+    ai_provider: "AI model", ai_key: "AI model key", ai_budget: "AI role settings", ai_settings: "AI settings", ai_conversation: "AI conversation",
     ai_analysis: "AI analysis", ai_recommendation: "AI suggestion", ai_summary: "AI summary", ai_report: "AI report",
     notify_receiver: "notification receiver", notify_rule: "notification rule", notify_rule_order: "rule order", notify_rule_match: "rule match test",
     notify_silence: "silence", maintenance_window: "maintenance window", notify_smtp: "email sending", notify_policy: "notification policy", notify_test: "test message",
@@ -62,6 +62,7 @@ export const auditEn: typeof auditZh = {
     rejected: "The Station refused (source, cluster or target not allowed), so it didn’t run",
     forbidden: "The Station’s service account doesn’t have the Kubernetes permission for this",
     not_found: "The object to read doesn’t exist",
+    withheld: "This holds AtlHyper’s own credentials, so nobody can see it here",
     target_replaced: "The object was deleted and recreated with the same name, so it isn’t the one this was sent for. It didn’t run",
     target_changed: "The object’s settings changed after this was sent, so it didn’t run",
     write_unverified: "The write got no answer, so it’s unknown whether it went through. It wasn’t sent again. Check in the cluster",

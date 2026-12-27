@@ -2,7 +2,7 @@
 
 /**
  * ConfigMap / Secret 抽屉里的「内容」：要 secret.read；点「显示」才经指令通道现场读取（会记进审计），
- * 不进缓存（查询的 gcTime 为 0），关掉抽屉就丢掉。
+ * 不进缓存（查询的 gcTime 为 0），关掉抽屉就丢掉。里面是 AtlHyper 自己的凭据的，谁都不给看，写明原因（后端随详情给 contentWithheld）。
  */
 import { useState } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
@@ -11,8 +11,10 @@ import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { configMapDataQuery, secretDataQuery } from "@/queries/cluster-content";
 import type { NamespacedTarget } from "@/queries/keys";
+import { resourceDetailQuery } from "@/queries/resource-detail";
 import { fill } from "@/ui/format/template";
 import { Btn } from "@/ui/primitives/basic";
+import { Icon } from "@/ui/primitives/icons";
 import { Note } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { opsFailure } from "./ops/ops-text";
@@ -22,10 +24,16 @@ export function ConfigContent({ kind, target }: { kind: "configmap" | "secret"; 
   const s = t.ui.resources.drawer;
   const can = useCan();
   const [shown, setShown] = useState(false);
+  const { clusterId } = useCurrentCluster();
+  const withheld = useQuery(resourceDetailQuery(clusterId, kind, target)).data?.item.contentWithheld;
   return (
     <div>
       <h2>{s.content}</h2>
-      {!can("secret.read") ? (
+      {withheld ? (
+        <p className="sm mut2">
+          <Icon name="lock" /> {t.ui.credentials.own.content}
+        </p>
+      ) : !can("secret.read") ? (
         <Locked need="secret.read" />
       ) : shown ? (
         <ContentView kind={kind} target={target} />

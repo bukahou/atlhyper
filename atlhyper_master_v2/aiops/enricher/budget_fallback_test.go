@@ -65,8 +65,8 @@ func routedAI(t *testing.T, db *database.DB) (ai.AIService, routedProviders) {
 	routeCalls.byModel = map[string]int{}
 	routeCalls.Unlock()
 	create := func(name, model string, roles ...string) int64 {
-		p := &database.AIProvider{Name: name, Provider: routeFakeProvider, Model: model, Roles: roles}
-		if err := db.AIProvider.Create(context.Background(), p); err != nil {
+		p := &database.AIProvider{Name: name, Model: model, Roles: roles}
+		if err := database.AddModelWithKey(context.Background(), db, &database.AIKey{Provider: routeFakeProvider}, p); err != nil {
 			t.Fatal(err)
 		}
 		return p.ID

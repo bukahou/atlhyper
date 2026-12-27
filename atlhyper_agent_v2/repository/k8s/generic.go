@@ -1,12 +1,13 @@
 package k8s
 
 import (
-	"AtlHyper/model_v3/command"
 	"context"
 
 	"AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/command"
 )
 
 // genericRepository 通用操作仓库实现
@@ -82,18 +83,31 @@ func (r *genericRepository) GetConfigMapData(ctx context.Context, namespace, nam
 	return cm.Data, nil
 }
 
-// GetSecretData 获取 Secret 数据内容（base64 解码后）
-func (r *genericRepository) GetSecretData(ctx context.Context, namespace, name string) (map[string]string, error) {
+// GetSecretContent 见 repository.SecretContentRepository
+func (r *genericRepository) GetSecretContent(ctx context.Context, namespace, name string) (*cluster.Secret, map[string]string, error) {
 	secret, err := r.client.GetSecret(ctx, namespace, name)
+	if err != nil {
+		return nil, nil, err
+	}
+	values := make(map[string]string, len(secret.Data))
+	for k, v := range secret.Data {
+		values[k] = string(v)
+	}
+	meta := ConvertSecret(secret)
+	return &meta, values, nil
+}
+
+// ListPodSpecs 见 repository.SecretContentRepository
+func (r *genericRepository) ListPodSpecs(ctx context.Context, namespace string) ([]cluster.Pod, error) {
+	k8sPods, err := r.client.ListPods(ctx, namespace, sdk.ListOptions{})
 	if err != nil {
 		return nil, err
 	}
-	// 将 []byte 转换为 string
-	result := make(map[string]string, len(secret.Data))
-	for k, v := range secret.Data {
-		result[k] = string(v)
+	pods := make([]cluster.Pod, len(k8sPods))
+	for i := range k8sPods {
+		pods[i] = ConvertPod(&k8sPods[i])
 	}
-	return result, nil
+	return pods, nil
 }
 
 // =============================================================================

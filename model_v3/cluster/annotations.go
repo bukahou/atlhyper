@@ -21,8 +21,8 @@ var manifestCopySuffixes = []string{
 	"/last-applied",               // banzaicloud.com/ 等
 }
 
-// isManifestCopy 判断一条注解是否是整份清单副本
-func isManifestCopy(key, value string) bool {
+// IsManifestCopy 判断一条注解是否是整份清单副本
+func IsManifestCopy(key, value string) bool {
 	if _, ok := manifestCopyAnnotations[key]; ok {
 		return true
 	}
@@ -48,7 +48,7 @@ func looksLikeSerializedObject(value string) bool {
 func ReportableAnnotations(src map[string]string) map[string]string {
 	dropped := 0
 	for key, value := range src {
-		if isManifestCopy(key, value) {
+		if IsManifestCopy(key, value) {
 			dropped++
 		}
 	}
@@ -60,7 +60,7 @@ func ReportableAnnotations(src map[string]string) map[string]string {
 	}
 	kept := make(map[string]string, len(src)-dropped)
 	for key, value := range src {
-		if !isManifestCopy(key, value) {
+		if !IsManifestCopy(key, value) {
 			kept[key] = value
 		}
 	}
@@ -128,7 +128,7 @@ func (s *ClusterSnapshot) DropManifestCopyAnnotations() {
 
 func dropManifestCopies(annotations map[string]string) {
 	for key, value := range annotations {
-		if isManifestCopy(key, value) {
+		if IsManifestCopy(key, value) {
 			delete(annotations, key)
 		}
 	}

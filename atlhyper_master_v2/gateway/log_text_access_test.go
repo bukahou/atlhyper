@@ -21,6 +21,9 @@ import (
 )
 
 func (s *stubRouterSvc) ExecuteCommandSync(ctx context.Context, req *model.CreateCommandRequest, timeout time.Duration) (*command.Result, error) {
+	if s.run != nil {
+		return s.run(ctx, req, timeout)
+	}
 	return s.logs.ExecuteCommandSync(ctx, req, timeout)
 }
 

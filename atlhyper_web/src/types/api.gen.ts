@@ -430,7 +430,7 @@ export interface paths {
         };
         /** 发件设置（密码只说有没有配置） */
         get: operations["getNotifySMTP"];
-        /** 改发件设置（审计；密码留空 = 不改） */
+        /** 改发件设置（审计；密码留空 = 不改；换了主机、端口或加密方式时必须重新填，不填回 400 problem = secret_again） */
         put: operations["updateNotifySMTP"];
         post?: never;
         delete?: never;
@@ -1111,6 +1111,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/ai/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 加一把模型密钥（加密存库，响应只给掩码） */
+        post: operations["createAIKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/ai/keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** 改一把模型密钥，用着它的模型都跟着变；换了厂商，或接口地址的协议、主机、端口变了，要重新填密钥 */
+        put: operations["updateAIKey"];
+        post?: never;
+        /** 删一把模型密钥；还有模型在用时不删 */
+        delete: operations["deleteAIKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/ai/providers": {
         parameters: {
             query?: never;
@@ -1118,10 +1155,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 模型清单（密钥只给掩码）、AI 设置、各家可选的模型 */
+        /** 模型清单、模型密钥（只给掩码）、AI 设置、各家可选的模型 */
         get: operations["listAIProviders"];
         put?: never;
-        /** 加一个模型（密钥加密存库，响应只给掩码） */
+        /** 接入一个模型，用已有的哪一把密钥 */
         post: operations["createAIProvider"];
         delete?: never;
         options?: never;
@@ -3765,7 +3802,7 @@ export interface components {
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "session" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
+        AuditResourceName: "user" | "session" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -9283,6 +9320,8 @@ export interface components {
         };
         AIProviderListResponse: {
             providers: components["schemas"]["AIProvider"][];
+            /** @description 模型密钥，先建的在前 */
+            keys: components["schemas"]["AIKey"][];
             settings: components["schemas"]["AISettings"];
             /** @description 可选的厂商（顺序即下拉里的顺序）与各家的预设模型 */
             models: components["schemas"]["AIProviderModelInfo"][];
@@ -9305,16 +9344,61 @@ export interface components {
             /** @description 新建时可不可选。false 的厂商已接入的照常显示、能改（厂商不变）、能删，只是不能新建或把别家换成它（接口回 400 FieldError，field 为 provider，problem 为 not_creatable） */
             creatable: boolean;
         };
+        /**
+         * @description set 存着密钥；none 没有密钥（集群身份，或自己部署的服务）；unreadable 存着，但现有的加密密钥解不开，要重新填
+         * @enum {string}
+         */
+        AIKeyState: "set" | "none" | "unreadable";
+        /** @description 一家厂商的一把密钥，连同它发往的地址；下面可以接任意多个模型。密钥只写不读，只给掩码 */
+        AIKey: {
+            id: number;
+            /** @description 备注名，可空 */
+            name: string;
+            /** @enum {string} */
+            provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
+            /** @description 接口地址；空串 = 这家的默认地址 */
+            baseUrl: string;
+            state: components["schemas"]["AIKeyState"];
+            /** @description 掩码；state 不是 set 时为空串 */
+            masked: string;
+            /** @description 用着它的模型；没有为空数组 */
+            usedBy: components["schemas"]["AIKeyUser"][];
+            updatedAt: string;
+        };
+        AIKeyUser: {
+            id: number;
+            name: string;
+            model: string;
+        };
+        /** @description apiKey 要不要填见厂商清单的 keyRequirement；baseUrl 不给用各家默认地址 */
+        AIKeyCreateRequest: {
+            name?: string;
+            /** @enum {string} */
+            provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
+            apiKey?: string;
+            baseUrl?: string;
+        };
+        /** @description 不给的不改；apiKey 不给或为空 = 不换。换了厂商，或 baseUrl 的协议、主机、端口变了，必须重新填 apiKey */
+        AIKeyUpdateRequest: {
+            name?: string;
+            /** @enum {string} */
+            provider?: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
+            apiKey?: string;
+            /** @description 空串 = 换回这家的默认地址（也算换了去处） */
+            baseUrl?: string;
+        };
         AIProvider: {
             id: number;
             name: string;
+            /** @description 用哪一把密钥（列表的 keys 里）；provider、baseUrl、apiKeyMasked、keyState 取自那一把 */
+            keyId: number;
             /** @enum {string} */
             provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
             model: string;
             baseUrl?: string;
             description: string;
             apiKeyMasked: string;
-            apiKeySet: boolean;
+            keyState: components["schemas"]["AIKeyState"];
             roles: ("background" | "chat" | "analysis")[];
             contextWindowOverride: number;
             /**
@@ -9332,14 +9416,11 @@ export interface components {
             createdAt: string;
             updatedAt: string;
         };
-        /** @description apiKey 除 ollama 外必填；baseUrl 不给用各家默认地址 */
         AIProviderCreateRequest: {
             name: string;
-            /** @enum {string} */
-            provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
-            apiKey?: string;
+            /** @description 用哪一把密钥（先经 POST /api/v2/ai/keys 建好） */
+            keyId: number;
             model: string;
-            baseUrl?: string;
             description?: string;
         };
         AIRoleBudget: {
@@ -9693,13 +9774,11 @@ export interface components {
          * @enum {string}
          */
         AIDataLabel: "" | "container_logs" | "configmap_data" | "logs" | "traces" | "workload_object" | "code" | "credential_file";
-        /** @description 只改给了的字段；apiKey 不给 = 保持原有，baseUrl 给空串 = 恢复默认地址 */
+        /** @description 不给的不改 */
         AIProviderUpdateRequest: {
             name?: string;
-            provider?: string;
-            apiKey?: string;
+            keyId?: number;
             model?: string;
-            baseUrl?: string;
             description?: string;
         };
         APMTimePoint: {
@@ -11324,6 +11403,8 @@ export interface components {
             /** @description 引用，如 secret:name/key */
             valueFrom?: string;
             valueHidden?: boolean;
+            /** @description 直接写着的是 AtlHyper 自己的凭据：值谁都不给看（value 不出现） */
+            withheld?: boolean;
         };
         PodDetailContainer: {
             name: string;
@@ -11484,6 +11565,8 @@ export interface components {
             createdAt: string;
         };
         ConfigMapDetail: {
+            /** @description 里面有 AtlHyper 自己的凭据：内容谁都不给看（键名照给），读内容的接口回 409 withheld */
+            contentWithheld: boolean;
             name: string;
             namespace: string;
             keys: string[];
@@ -11500,6 +11583,8 @@ export interface components {
             createdAt: string;
         };
         SecretDetail: {
+            /** @description 是 AtlHyper 自己用的，或里面有它的凭据：内容谁都不给看（键名照给），读内容的接口回 409 withheld */
+            contentWithheld: boolean;
             name: string;
             namespace: string;
             type: string;
@@ -12505,10 +12590,10 @@ export interface components {
             data: components["schemas"]["APMCorrelationResult"];
         };
         /**
-         * @description 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行。write_unverified：写请求没等到答复、回读确认不了（或对象上记着更晚的指令），分不清写没写上，没有再写
+         * @description 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行。write_unverified：写请求没等到答复、回读确认不了（或对象上记着更晚的指令），分不清写没写上，没有再写。withheld：要读的内容是 AtlHyper 自己的凭据，谁都不给看
          * @enum {string}
          */
-        ObserveFailureCode: "not_configured" | "invalid_params" | "timeout" | "unavailable" | "rejected" | "forbidden" | "not_found" | "target_replaced" | "target_changed" | "write_unverified" | "failed";
+        ObserveFailureCode: "not_configured" | "invalid_params" | "timeout" | "unavailable" | "rejected" | "forbidden" | "not_found" | "withheld" | "target_replaced" | "target_changed" | "write_unverified" | "failed";
         /** @description 观测查询失败的响应：通用说明 + 失败类别 */
         ObserveFailureResponse: {
             /** @description 通用说明（兜底；界面按 code 出提示） */
@@ -16701,6 +16786,171 @@ export interface operations {
             };
         };
     };
+    createAIKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIKeyCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description 已建立 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIKey"];
+                };
+            };
+            /** @description 某一项不合格；选了新建时不可选的厂商时 field 为 provider，problem 为 not_creatable。请求体本身读不了的只有 error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 保存失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    updateAIKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIKeyUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description 改好的样子 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIKey"];
+                };
+            };
+            /** @description 某一项不合格；去处换了而没有重新填密钥时 field 为 apiKey，problem 为 secret_again。请求体本身读不了的只有 error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这一把 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 刚被别人改过，这次没有改（problem 为 just_changed） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            /** @description 保存失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    deleteAIKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已删除 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "deleted";
+                    };
+                };
+            };
+            /** @description 编号不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这一把 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还有模型在用（problem 为 key_in_use，params 的 models 是它们的名字） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            /** @description 删除失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
     listAIProviders: {
         parameters: {
             query?: never;
@@ -16752,7 +17002,7 @@ export interface operations {
                     "application/json": components["schemas"]["AIProvider"];
                 };
             };
-            /** @description 某一项不合格；选了新建时不可选的厂商时为 FieldError（field 为 provider，problem 为 not_creatable） */
+            /** @description 某一项不合格；没有这一把密钥（field 为 keyId，problem 为 not_allowed）、它的厂商新建时不可选（field 为 provider，problem 为 not_creatable）时为 FieldError */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17043,7 +17293,7 @@ export interface operations {
                     "application/json": components["schemas"]["AIProvider"];
                 };
             };
-            /** @description 某一项不合格；把厂商换成新建时不可选的厂商时为 FieldError（field 为 provider，problem 为 not_creatable），厂商不变时不拦 */
+            /** @description 某一项不合格；换用的密钥不存在（field 为 keyId，problem 为 not_allowed）、它的厂商新建时不可选（field 为 provider，problem 为 not_creatable；与现在同一家时不拦）时为 FieldError */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -22663,7 +22913,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description Agent 没有接入所需的数据源（code = not_configured） */
+            /** @description Station 没有接入所需的数据源（code = not_configured）；或内容是 AtlHyper 自己的凭据，谁都不给看（code = withheld） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -22681,7 +22931,7 @@ export interface operations {
                     "application/json": components["schemas"]["ObserveFailureResponse"];
                 };
             };
-            /** @description 集群不在线，或指令没能入队 */
+            /** @description 集群不在线、指令没能入队，或还没收到这个集群的快照（判断不了内容能不能给） */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -22732,7 +22982,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description Agent 没有接入所需的数据源（code = not_configured） */
+            /** @description Station 没有接入所需的数据源（code = not_configured）；或内容是 AtlHyper 自己的凭据，谁都不给看（code = withheld） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -22750,7 +23000,7 @@ export interface operations {
                     "application/json": components["schemas"]["ObserveFailureResponse"];
                 };
             };
-            /** @description 集群不在线，或指令没能入队 */
+            /** @description 集群不在线、指令没能入队，或还没收到这个集群的快照（判断不了内容能不能给） */
             503: {
                 headers: {
                     [name: string]: unknown;

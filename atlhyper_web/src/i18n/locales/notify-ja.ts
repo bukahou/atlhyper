@@ -31,6 +31,7 @@ export const jaNotifications: NotificationsTranslations = {
     unknown: "操作に失敗しました。しばらくしてから再試行してください",
     // 哪一项不合格（后端给字段、原因代码与参数）；维护时段也用这一份
     problems: {
+      secret_again: "サーバー・ポート・暗号化方式のどれかを変えたため、{field}をもう一度入力してください。保存済みのものは新しい接続先には送りません",
       required: "{field}が未入力です", out_of_range: "{field}は {min}〜{max} の範囲で入力してください", not_allowed: "{field}に選べない値が入っています", duplicate: "{field}に重複があります", too_long: "{field}は最大 {max} 文字です",
       too_many: "{field}は最大 {max} 件です", control_char: "{field}に制御文字が含まれています", format: "{field}の書き方が正しくありません", not_after_start: "終了は開始より後にしてください", in_the_past: "終了は現在より後にしてください",
       period_too_long: "期間が長すぎます。最大 {days} 日です", receiver_missing: "選んだ受信者はもうありません。更新してください", not_https: "{field}は https:// で始めてください", has_credentials: "{field}に認証情報を含めないでください",
@@ -114,7 +115,7 @@ export const jaNotifications: NotificationsTranslations = {
     accountHint: "SMTP サーバーへのログインに使うアカウント",
     password: "パスワード",
     passwordPlaceholder: "SMTP パスワードまたはアプリパスワード",
-    passwordKeepHint: "設定済み。空欄のままなら変更しません",
+    passwordKeepHint: "設定済み。空欄のままなら変更しません。サーバー・ポート・暗号化方式を変えたときは入力し直してください",
     passwordNotConfigured: "未設定",
     tls: "TLS 暗号化",
     tlsOn: "有効",

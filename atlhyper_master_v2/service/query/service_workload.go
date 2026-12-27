@@ -50,7 +50,7 @@ func serviceWorkload(snap *cluster.ClusterSnapshot, target serviceresolve.Servic
 	for i, c := range tpl.LongRunning() {
 		envs := make([]model.DetailEnv, 0, len(c.Envs))
 		for _, e := range c.Envs {
-			envs = append(envs, model.DetailEnv{Name: e.Name, Value: e.Value, ValueFrom: e.ValueFrom})
+			envs = append(envs, model.DetailEnv{Name: e.Name, Value: e.Value, ValueFrom: e.ValueFrom, Withheld: e.Withheld})
 		}
 		for _, e := range c.Envs {
 			// Agent 把引用写成「configmap:<名字>」

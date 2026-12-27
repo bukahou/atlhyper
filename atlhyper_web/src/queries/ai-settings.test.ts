@@ -8,13 +8,16 @@ const api = vi.hoisted(() => ({
   createProvider: vi.fn(),
   updateProvider: vi.fn(),
   deleteProvider: vi.fn(),
+  createKey: vi.fn(),
+  updateKey: vi.fn(),
+  deleteKey: vi.fn(),
   updateProviderRoles: vi.fn(),
   updateBudget: vi.fn(),
 }));
 vi.mock("@/api/ai-provider", () => api);
 
 import type { AIProvider } from "@/api/ai-provider";
-import { aiProvidersQuery, assignAIRoleMutation, createAIProviderMutation, deleteAIProviderMutation, updateAIBudgetMutation, updateAIProviderMutation } from "./ai-settings";
+import { aiProvidersQuery, assignAIRoleMutation, createAIProviderMutation, deleteAIKeyMutation, deleteAIProviderMutation, saveAIKeyMutation, updateAIBudgetMutation, updateAIProviderMutation } from "./ai-settings";
 import { aiChatKeys, aiSettingsKeys } from "./keys";
 
 const assignmentKeys = [aiSettingsKeys.providers(), aiSettingsKeys.roles(), aiChatKeys.conversations()];
@@ -64,8 +67,10 @@ describe("读：Provider / 角色 / 预算", () => {
 
 describe("写：Provider 与全局设置", () => {
   it.each([
-    ["新增", () => createAIProviderMutation(), { name: "p", provider: "openai", apiKey: "k", model: "m" }],
-    ["修改", () => updateAIProviderMutation(), { providerId: 3, changes: { name: "p2" } }],
+    ["新增", () => createAIProviderMutation(), { key: { keyId: 7 }, model: { name: "p", model: "m" } }],
+    ["修改", () => updateAIProviderMutation(), { providerId: 3, key: { keyId: 7 }, changes: { name: "p2" } }],
+    ["存密钥", () => saveAIKeyMutation(), { id: 7, body: { provider: "openai", baseUrl: "" } }],
+    ["删密钥", () => deleteAIKeyMutation(), 7],
     ["删除", () => deleteAIProviderMutation(), 3],
   ] as const)("%s成功后，Provider 列表、角色总览、对话可用性都重新取数", async (_label, factory, variables) => {
     const client = clientWithCache();
@@ -77,8 +82,21 @@ describe("写：Provider 与全局设置", () => {
   });
 
   it("修改 Provider 时把 ID 与改动分开交给接口", async () => {
-    await runMutation(clientWithCache(), updateAIProviderMutation(), { providerId: 3, changes: { name: "p2" } });
-    expect(api.updateProvider).toHaveBeenCalledWith(3, { name: "p2" });
+    await runMutation(clientWithCache(), updateAIProviderMutation(), { providerId: 3, key: { keyId: 7 }, changes: { name: "p2" } });
+    expect(api.updateProvider).toHaveBeenCalledWith(3, { name: "p2", keyId: 7 });
+  });
+
+  it("接入模型时填的是新密钥：先存密钥，模型用它；模型没存成就把刚存的那把删掉", async () => {
+    const newKey = { provider: "openai", apiKey: "k" } as const;
+    api.createKey.mockResolvedValue({ data: { id: 9 } });
+    await runMutation(clientWithCache(), createAIProviderMutation(), { key: { newKey }, model: { name: "p", model: "m" } });
+    expect(api.createKey).toHaveBeenCalledWith(newKey);
+    expect(api.createProvider).toHaveBeenCalledWith({ name: "p", model: "m", keyId: 9 });
+    expect(api.deleteKey).not.toHaveBeenCalled();
+
+    api.createProvider.mockRejectedValue(new Error("refused"));
+    await expect(runMutation(clientWithCache(), createAIProviderMutation(), { key: { newKey }, model: { name: "p", model: "m" } })).rejects.toThrow("refused");
+    expect(api.deleteKey).toHaveBeenCalledWith(9);
   });
 
   it("失败时不动缓存", async () => {

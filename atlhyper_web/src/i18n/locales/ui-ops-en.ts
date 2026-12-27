@@ -40,6 +40,7 @@ export const opsEn: typeof opsZh = {
     agentTimeout: "The Station timed out. Try again later.",
     agentUnavailable: "The Station can’t reach the data it needs right now. Try again later.",
     agentRejected: "The Station refused to run it (the source or target is outside what it allows).",
+    withheld: "This holds AtlHyper’s own credentials, so nobody can see it here.",
     agentFailed: "The Station failed to run it.",
   },
   argo: {

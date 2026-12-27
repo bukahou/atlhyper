@@ -32,6 +32,10 @@ type online struct{}
 
 func (online) IsClusterOnline(string) bool { return true }
 
+func (online) GetSnapshot(string) (*cluster.ClusterSnapshot, error) {
+	return &cluster.ClusterSnapshot{}, nil
+}
+
 // noSnapshots 不采快照（只测指令通道）
 type noSnapshots struct{}
 

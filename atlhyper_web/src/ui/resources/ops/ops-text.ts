@@ -28,6 +28,7 @@ const AGENT_FAILURE: Record<string, OpsFailure> = {
   timeout: "agentTimeout",
   unavailable: "agentUnavailable",
   rejected: "agentRejected",
+  withheld: "withheld",
   not_configured: "agentFailed",
   failed: "agentFailed",
 };

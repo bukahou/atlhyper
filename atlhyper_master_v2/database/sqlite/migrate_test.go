@@ -1028,9 +1028,7 @@ func TestMigrate_DeletedProviderKeysCleared_ExistingV58Database(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := migrate(db); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
+	migrateTo(t, db, 59)
 	if got := scalar(t, db, `SELECT api_key FROM ai_providers WHERE name = 'gone'`); got != "" {
 		t.Errorf("软删除的行 api_key 应清空：%q", got)
 	}
