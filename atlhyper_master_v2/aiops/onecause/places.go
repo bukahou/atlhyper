@@ -45,10 +45,11 @@ func placesOf(open []Incident) []*place {
 		if inc.Root != "" {
 			join("id "+inc.Root, i)
 		}
-		if inc.Group != "" {
+		if inc.Group != "" && !(inc.Unreachable && inc.Kind == model.CoGroupKindSimultaneous) { // 几个网址同时打不开自成的一组：说明不了它们背后坏了的几个是一回事
 			join("group "+inc.Group, i)
 		}
-		if inc.Object != "" && !inc.Logs {
+		// 挂在别处下面的服务、入口只跟着源头走：它自己的工作负载要是也坏着，那是另一处，不经过它连成一处
+		if inc.Object != "" && !inc.Logs && (inc.Root == "" || inc.Subject == inc.Object) {
 			join("object "+inc.Object, i)
 		}
 	}

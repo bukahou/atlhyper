@@ -31,6 +31,12 @@ func byDB(inc Incident, name string) Incident {
 	return inc
 }
 
+// under 挂在 root 下面
+func under(root string, inc Incident) Incident {
+	inc.Root = root
+	return inc
+}
+
 // released 名字以 released- 开头的一分钟前自己发布过
 func released(inc Incident) time.Time {
 	if strings.HasPrefix(inc.ID, "released-") {
@@ -102,6 +108,11 @@ func TestDecide(t *testing.T) {
 		{"组件与入口只算一处：旁边一个不相干的不合进来", []Incident{entry("a", 0), entry("b", 0), tunnel, workload("d", 30*s)}, "entry tunnel：tunnel entry-a entry-b", 0},
 		{"一片入口与一片被同一处拖坏的，同一刻：是一件", []Incident{entry("a", 0), entry("b", 0), entry("e", 0), byDB(workload("c", 20*s), "db1"), byDB(workload("d", 30*s), "db1")}, "together c：entry-a entry-b entry-e c d", 0},
 		{"先看出组件与入口，再看出别处", []Incident{inGroup(entry("a", 0), "tunnel", byEntry), inGroup(entry("b", 0), "tunnel", byEntry), inGroup(tunnel, "tunnel", byEntry), workload("c", 30*s), workload("d", 30*s)}, "together tunnel：tunnel entry-a entry-b c d", 0},
+
+		{"几个网址一起打不开自成一组，背后坏了四处、两两互相调用", []Incident{
+			under("a", inGroup(entry("b", 0), "entry-b", model.CoGroupKindSimultaneous)), under("c", inGroup(entry("d", 0), "entry-b", model.CoGroupKindSimultaneous)), under("c", inGroup(entry("c", 0), "entry-b", model.CoGroupKindSimultaneous)),
+			workload("a", 0), workload("b", 40*s), workload("c", 20*s), workload("d", 60*s)}, "together a：a c b d", 0},
+		{"挂在别处下面的服务不把它自己的工作负载带过去算一处", []Incident{workload("a", 0), under("a", with(workload("b", 0), func(i *Incident) { i.ID, i.Subject = "svc-b", "shop/service/b" })), workload("b", 0), workload("c", 0)}, "together a：a b c", 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			asked := Around{

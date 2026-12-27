@@ -1,4 +1,4 @@
-平台说得对不对的例子：35 个，其中 11 个现在说得不对（判定写着哪里不对）。真相写在例子里，不照结果改。
+平台说得对不对的例子：35 个，其中 10 个现在说得不对（判定写着哪里不对）。真相写在例子里，不照结果改。
 重写：go test ./atlhyper_master_v2 -run TestClaims -update-detection
 
 两分钟里三件不相干的：一个内存超限、一个拉不到镜像、一个开始报错
@@ -48,18 +48,12 @@
     41分15秒 [east] 好了 · 4 个对象同一分钟一起坏了 · 全都好了，一共坏了 29 分钟，一起坏的另外 1 个也好了
 
 四处一起断，两两互相调用
-  判定：漏合：同一个原因的列成 4 件（billing ／ cart ／ contacts ／ gallery）
-  列表 4 行，通知 5 条，自动深入调查 4 起
+  判定：对
+  列表 1 行，通知 4 条，自动深入调查 1 起
     1分40秒 [east] 严重 · 入口 pay/billing · billing.example.com 从外面打不开，连着 3 次了，背后的 Deployment pay/billing 一个就绪的都没有
     6分40秒 严重 · 3 个入口同时从外面打不开 · billing.example.com、cart.example.com、gallery.example.com
-    6分40秒 高 · Deployment pay/billing · 容器没就绪，唯一的副本断了，现在接不了请求
-    6分40秒 高 · Deployment media/gallery · 容器没就绪，唯一的副本断了，现在接不了请求
-    11分40秒 高 · Deployment crm/contacts · 容器没就绪，唯一的副本断了，现在接不了请求
-    11分40秒 高 · Deployment shop/cart · 容器没就绪，唯一的副本断了，现在接不了请求
-    40分50秒 好了 · Deployment media/gallery · 一共坏了 28 分钟（容器没就绪）
-    40分50秒 好了 · Deployment pay/billing · 一共坏了 29 分钟（容器没就绪）
-    40分50秒 好了 · Deployment shop/cart · 一共坏了 29 分钟（容器没就绪），还没好的：入口 shop/cart
-    40分50秒 好了 · Deployment crm/contacts · 一共坏了 30 分钟（容器没就绪），一起坏的另外 3 个也好了
+    6分40秒 高 · 4 个对象同一分钟一起坏了 · 多半是同一个原因，源头还不知道：Deployment crm/contacts、Deployment media/gallery、Deployment pay/billing、Deployment shop/cart
+    41分15秒 [east] 好了 · 4 个对象同一分钟一起坏了 · 这几个都好了，一共坏了 29 分钟，还没好的：入口 shop/cart
     51分45秒 [east] 好了 · 3 个入口同时从外面打不开 · 全都好了，一共坏了 51 分钟
 
 同一个原因，三处前后差四分钟
