@@ -42,8 +42,11 @@ func (t *track) finding(kind Kind, e *episode) Finding {
 		f.Risk = min(riskTop, riskFloor+(riskTop-riskFloor)*max(e.last.times-1, 0)/3)
 	}
 	f.Usual.Unit, f.Usual.Since = unitOfKind[kind], e.begun() // 重启后还没重新判过的没有数，只说从什么时候起
-	if kind == KindErrors && f.Usual.Now != nil && *f.Usual.Now >= ManyErrorsPercent {
+	if f.Many = kind == KindErrors && f.Usual.Now != nil && *f.Usual.Now >= ManyErrorsPercent; f.Many {
 		f.Risk = riskHigh
+	}
+	if e.last.failing != nil {
+		f.Usual.Now = e.last.failing
 	}
 	describe(&f)
 	return f

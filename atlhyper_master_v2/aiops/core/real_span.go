@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/aiops/sustained"
 	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"AtlHyper/model_v3/cluster"
@@ -17,7 +18,8 @@ func byMinute(metric string) bool {
 	return aiops.IsServiceErrorMetric(metric) || metric == aiops.MetricAPMHighP99Latency
 }
 
-// dropOver 服务的错误率、P99 判成异常的，按每分钟的数已经肯定好了的不算：窗口里剩下的是前面坏的那一段
+// dropOver 服务的错误率、P99 判成异常的，按每分钟的数已经肯定好了的不算：窗口里剩下的是前面坏的那一段；
+// 还坏着的，说出来的错误率从坏的那一刻起算（sustained.FailingShare）
 func (e *engine) dropOver(clusterID string, results []*aiops.AnomalyResult) []*aiops.AnomalyResult {
 	if e.sustained == nil {
 		return results
@@ -32,6 +34,17 @@ func (e *engine) dropOver(clusterID string, results []*aiops.AnomalyResult) []*a
 			quiet := *r // 复制：结果对象可能还被基线状态引用
 			quiet.IsAnomaly, quiet.AbsoluteBreach, quiet.Score = false, false, 0
 			results[i] = &quiet
+			continue
+		}
+		if aiops.IsServiceErrorMetric(r.MetricName) {
+			if share, ok := e.sustained.FailingShare(clusterID, r.ReadingKey(), now); ok {
+				shown := *r // 只换说出来的数：分数、过没过线是按原来的数定的
+				shown.CurrentValue = share
+				if shown.Detail != "" {
+					shown.Detail = baseline.ErrorRateDetail(share)
+				}
+				results[i] = &shown
+			}
 		}
 	}
 	return results
@@ -110,7 +123,7 @@ func (e *engine) attachRealSpans(clusterID string, subjectRisks map[string]*aiop
 			case f.Entity != key:
 			case !f.ByMinute:
 				still = max(still, f.Risk)
-			case f.Kind == sustained.KindErrors && f.Usual.Now != nil && *f.Usual.Now >= sustained.ManyErrorsPercent:
+			case f.Many:
 				sharp = true
 			default:
 				steady = steady || !f.Held

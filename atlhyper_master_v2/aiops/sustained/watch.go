@@ -251,6 +251,11 @@ func (c *clusterTrack) byMinutes(tr *track, key watchKey, e *episode, v *verdict
 	}
 	look := w.look
 	v.look = &look
+	if v.measure.kind == KindErrors {
+		if share, ok := tr.failingShare(look, now); ok {
+			v.failing = ptr(share * 100)
+		}
+	}
 	if e == nil { // 已经好了的不从头开始算
 		v.worse, v.since = v.worse && look.Going, look.From
 	}

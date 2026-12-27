@@ -218,7 +218,7 @@ func ExtractOTelDeterministicAnomalies(otel *cluster.OTelSnapshot) []*aiops.Anom
 				Score:        apmErrorRateScore(errorRate),
 				IsAnomaly:    true,
 				DetectedAt:   now,
-				Detail:       fmt.Sprintf("错误率 %.1f%%", errorRate*100),
+				Detail:       ErrorRateDetail(errorRate),
 			})
 		}
 

@@ -30,6 +30,7 @@ type verdict struct {
 	measure *measure
 	counted func(since, until time.Time) (count func(reading) float64, need float64)
 	look    *Look    // 按每分钟的数看到的；没有为 nil
+	failing *float64 // 给人看的「现在百分之几的请求失败」（failing_share.go）；nil = 照 usual.Now
 	badSum  *float64 // 按每分钟的数，从变差起攒下的
 	grown   float64
 	// extra 现在比平时多了多少（错误率 0–1；平均耗时毫秒）：看是不是被调用的服务带的

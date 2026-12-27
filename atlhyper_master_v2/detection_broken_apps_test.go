@@ -115,3 +115,29 @@ func TestBrokenApps_InvestigatedOnce(t *testing.T) {
 		}
 	}
 }
+
+// 坏了六成的，从开起来的那一刻起就说六成：前面几分钟还没坏的请求不算进去
+func TestBrokenApps_FailingShare(t *testing.T) {
+	run := playBroken(t, "共用的下游报错，说几成", 0.6, sharedFails)
+	seen := 0
+	for _, l := range run.lines {
+		tr, ok := l.detail.(aiops.IncidentTransition)
+		if !ok || l.at.Before(run.broke) || tr.SubjectKey != "mall/service/stock@prod" || tr.Problem == nil || tr.Kind == aiops.TransitionRecoveryStarted {
+			continue
+		}
+		now := 0.0
+		switch {
+		case tr.Problem.Usual != nil && tr.Problem.Usual.Now != nil:
+			now = *tr.Problem.Usual.Now
+		case tr.Problem.Level != nil:
+			now = tr.Problem.Level.Now
+		}
+		seen++
+		if now < 52 || now > 68 { // 几百个请求，碰巧差几个点
+			t.Errorf("%s 说有 %.1f%% 的请求失败，真的是六成", spanText(l.at.Sub(run.broke)), now)
+		}
+	}
+	if seen < 2 {
+		t.Errorf("开起来、升级时都该说得出几成（只有 %d 次）", seen)
+	}
+}

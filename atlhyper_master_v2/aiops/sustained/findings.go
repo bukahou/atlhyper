@@ -14,6 +14,8 @@ type Finding struct {
 	Kind    Kind
 	Risk    float64
 	Since   time.Time
+	// Many 最近几分钟失败的到了 ManyErrorsPercent（判断用的那个数；Usual.Now 是给人看的，见 failing_share.go）
+	Many bool
 	// Held 这一轮没有新证据：判不了（没有新数据），或在好转（没有新的坏的进来）
 	Held   bool
 	Usual  aiops.WorseThanUsual
