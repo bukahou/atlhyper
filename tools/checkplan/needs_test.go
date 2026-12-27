@@ -1,0 +1,95 @@
+package main
+
+import (
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+const repoRoot = "../.."
+
+func TestNeedsOf(t *testing.T) {
+	const (
+		sim     = "./atlhyper_master_v2"
+		sustain = "./atlhyper_master_v2/aiops/sustained"
+		sqlite  = "./atlhyper_master_v2/database/sqlite"
+	)
+	for name, c := range map[string]struct {
+		files   []string
+		heavy   []string
+		race    []string
+		browser bool
+	}{
+		"什么都没改":          {},
+		"只改页面":           {files: []string{"atlhyper_web/src/app/page.tsx"}, browser: true},
+		"只改页面的单测":        {files: []string{"atlhyper_web/src/lib/a.test.ts"}},
+		"接口规格":           {files: []string{"api/openapi.yaml"}, browser: true},
+		"检测":             {files: []string{"atlhyper_master_v2/aiops/core/risk.go"}, heavy: []string{sim}, race: []string{"./atlhyper_master_v2/aiops/core"}},
+		"别的包自己的测试":       {files: []string{"atlhyper_master_v2/aiops/core/tick_test.go"}, race: []string{"./atlhyper_master_v2/aiops/core"}},
+		"模拟集群的考题与基准":     {files: []string{"atlhyper_master_v2/detection_run_test.go", "atlhyper_master_v2/testdata/snapshot_flow.golden"}, heavy: []string{sim}, race: []string{sim}},
+		"通知的模板":          {files: []string{"atlhyper_master_v2/notifier/template/templates/alert_x.tmpl"}, heavy: []string{sim}},
+		"流量模拟引用的包":       {files: []string{"atlhyper_master_v2/aiops/sustained/x.go"}, heavy: []string{sim, sustain}, race: []string{sustain}},
+		"表结构":            {files: []string{"atlhyper_master_v2/database/sqlite/schema/99999_x.sql"}, heavy: []string{sim, sqlite}},
+		"只改接口的处理":        {files: []string{"atlhyper_master_v2/gateway/handler/observe/x.go"}, race: []string{"./atlhyper_master_v2/gateway/handler/observe"}},
+		"主控给网页的那一层":      {files: []string{"atlhyper_master_v2/webui/x.go"}, race: []string{"./atlhyper_master_v2/webui"}, browser: true},
+		"主控怎么装起来":        {files: []string{"atlhyper_master_v2/master.go"}, heavy: []string{sim}, race: []string{sim}, browser: true},
+		"公用的包":           {files: []string{"common/logger/x.go"}, heavy: []string{sim, sustain, sqlite}, race: []string{"./common/logger"}, browser: true},
+		"换了依赖":           {files: []string{"go.sum"}, heavy: []string{sim, sustain, sqlite}, browser: true},
+		"整个删掉的包归上一层":     {files: []string{"atlhyper_master_v2/no_such_package/x.go"}, heavy: []string{sim}},
+		"没见过的顶层目录当成有关":   {files: []string{"something_new/x.yaml"}, browser: true},
+		"Station、安装包、文档": {files: []string{"atlhyper_station/config/x.go", "deploy/helm/atlhyper/values.yaml", "docs/static/readme/README_zh.md", "README.md"}, race: []string{"./atlhyper_station/config"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			needs, err := needsOf(repoRoot, c.files)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := map[string][]string{"heavy": c.heavy, "race": c.race, "replay": nil, "browser": nil}
+			if slices.Contains(c.heavy, sim) {
+				want["replay"] = []string{"yes"}
+			}
+			if c.browser {
+				want["browser"] = []string{"yes"}
+			}
+			if len(needs) != len(want) {
+				t.Fatalf("得到 %d 样，应为 %d 样", len(needs), len(want))
+			}
+			for _, n := range needs {
+				if !slices.Equal(n.what, want[n.kind]) || n.why == "" {
+					t.Errorf("%s = %v（%s），应为 %v", n.kind, n.what, n.why, want[n.kind])
+				}
+			}
+		})
+	}
+}
+
+// 说「模拟集群走不到」的几个目录，检测到通知那条路上的包一个都没有引用。哪天引用了，就要从名单里拿掉
+func TestFarFromSimulations_NotOnThePath(t *testing.T) {
+	path := []string{"processor", "aiops/...", "alertcond", "notifier/...", "releasecompare", "changes", "actions", "datahub/...", "service/sync", "platformhealth", "nodeagents", "telemetrygap"}
+	args := []string{"list", "-deps"}
+	for _, p := range path {
+		args = append(args, "./atlhyper_master_v2/"+p)
+	}
+	cmd := exec.Command("go", append(args, "./tools/bigcluster/world", "./tools/bigcluster/telemetry", "./tools/bigcluster/agentside")...)
+	cmd.Dir = repoRoot
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	used := mapped(strings.Fields(string(out)), func(p string) string { return strings.TrimPrefix(p, "AtlHyper/") })
+	if !slices.Contains(used, "atlhyper_master_v2/aiops/statemachine") {
+		t.Fatal("列出来的包里没有状态机：这个核对没在看真的那条路")
+	}
+	for _, p := range used {
+		if under(p, farFromSimulations) {
+			t.Errorf("检测那条路引用了 %s，它不能算「模拟集群走不到」", p)
+		}
+	}
+	for _, dir := range slices.Concat(farFromSimulations, pageSide) {
+		if !hasGoFiles(filepath.Join(repoRoot, dir), ".go") {
+			t.Errorf("名单里的 %s 已经没有了", dir)
+		}
+	}
+}

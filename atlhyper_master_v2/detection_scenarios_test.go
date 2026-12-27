@@ -29,10 +29,12 @@ var traceRisks = flag.Bool("risks", false, "打出放的过程中风险最高的
 // 各种故障与正常的情形按时间放给主控（真的库与各服务、假时钟），数清该报的报了几个、误报几个、多久才报。
 // 分数与基准逐行相同：改了检测之后分数变了会红，对着看是变好还是变坏，确认之后用 -update-detection 重写
 //
-// 带着竞态检测（-race）时慢几十倍：只放 raceSample 那几个查竞态，全部的分数由不带竞态检测的同一份测试另放一遍来核对
+// 带着竞态检测（-race）时慢几十倍：只放 raceSample 那几个查竞态（-short 时也放），全部的分数由不带竞态检测的同一份测试另放一遍来核对
 func TestDetectionScenarios(t *testing.T) {
 	scenarios := detectionScenarios()
-	if norace.Enabled && *onlyScenario == "" {
+	if !norace.Enabled {
+		withoutRace.Rerun(t, "TestDetectionScenarios")
+	} else if *onlyScenario == "" {
 		t.Run("score", func(t *testing.T) { withoutRace.Rerun(t, "TestDetectionScenarios") })
 		scenarios = slices.DeleteFunc(scenarios, func(sc detectionScenario) bool { return !slices.Contains(raceSample, sc.name) })
 		if len(scenarios) != len(raceSample) {

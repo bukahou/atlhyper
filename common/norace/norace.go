@@ -1,7 +1,11 @@
-// Package norace 给测试用：带着竞态检测（-race）编译时慢几十倍，与并发无关的大量模拟改在另起的、不带竞态检测的 go test 里放。
+// Package norace 重的测试在这里登记：与并发无关的大量模拟，占全部测试用时的一大半，带着竞态检测（-race）还要再慢几十倍。
 //
-// 流水线上只跑一遍 go test -race，靠它既查竞态、又不漏掉这些模拟。一个包只另起一次，登记过的一口气跑完：
-// 每另起一次都要重新链接整个测试程序，流水线的机器上要一分多钟。
+// 登记过的怎么跑：
+//   - go test -short：跳过。轻的那一套（推 dev 时 GitHub 上跑的、查竞态的）都带 -short
+//   - go run ./tools/checkplan heavy：只跑它们，不带竞态检测，并核对登记的每一个都真的跑了、过了
+//   - 直接 go test：照常跑；直接 go test -race：在另起的、不带竞态检测的 go test 里跑，一个包只另起一次
+//
+// 只靠登记来跳过：别处不许用 testing.Short()，不然会有测试哪边都不跑（tools/checkplan 的测试守着）。
 package norace
 
 import (
@@ -16,14 +20,13 @@ import (
 	"time"
 )
 
-// rerunLimit 另起的那一次最多跑多久。流水线的机器快慢能差一倍；再加上带竞态检测的那一半（慢机器上六七分钟），
-// 要装得进流水线给整个包的 20 分钟
+// rerunLimit 另起的那一次最多跑多久
 const rerunLimit = 13 * time.Minute
 
 // Enabled 这一次是不是带着竞态检测编译的
 const Enabled = raceEnabled
 
-// Tests 一个包里要另起的测试
+// Tests 一个包里重的测试
 type Tests struct {
 	names []string
 	once  sync.Once
@@ -32,20 +35,23 @@ type Tests struct {
 	output string
 }
 
-// Register 登记一个包里要另起的测试（顶层测试的名字）；每个包一份，放在包级变量里
+// Register 登记一个包里重的测试：顶层测试的名字，直接写在参数里（tools/checkplan 从源码里读）；每个包一份，放在包级变量里
 func Register(names ...string) *Tests { return &Tests{names: names} }
 
 var passLine = regexp.MustCompile(`(?m)^--- PASS: (\S+) `)
 
-// Rerun 带着竞态检测时，name 这个测试看另起的那一次里过没过（第一个用到的把登记过的一起跑完），没过就算这里失败，并返回 true；
-// 不带时什么都不做，返回 false
+// Rerun 带 -short 时跳过 name 这个测试。带着竞态检测时，看它在另起的那一次里过没过（第一个用到的把登记过的一起跑完），
+// 没过就算这里失败，并返回 true。两样都不带时什么都不做，返回 false
 func (r *Tests) Rerun(t *testing.T, name string) bool {
 	t.Helper()
+	if !slices.Contains(r.names, name) {
+		t.Fatalf("%s 没有登记（norace.Register），单独跑重的那一次里不会有它", name)
+	}
+	if testing.Short() {
+		t.Skip("重的，单独跑：go run ./tools/checkplan heavy")
+	}
 	if !Enabled {
 		return false
-	}
-	if !slices.Contains(r.names, name) {
-		t.Fatalf("%s 没有登记（norace.Register），另起的那一次里不会跑它", name)
 	}
 	r.once.Do(r.run)
 	if !r.passed[name] {
