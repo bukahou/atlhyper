@@ -40,6 +40,7 @@ export const opsJa: typeof opsZh = {
     agentTimeout: "Station の実行がタイムアウトしました。しばらくしてから再試行してください。",
     agentUnavailable: "Station が読み取り先に接続できません。しばらくしてから再試行してください。",
     agentRejected: "Station が実行を拒否しました（送信元または対象が許可範囲外です）。",
+    withheld: "内容は AtlHyper 自身の認証情報のため、誰にも表示しません。",
     agentFailed: "Station の実行に失敗しました。",
   },
   argo: {

@@ -28,7 +28,7 @@ export interface FakeRequest<K extends RouteKey = RouteKey> {
 export class Failure {
   constructor(
     readonly status: number,
-    readonly body: Schemas["ViewError"] | Schemas["ErrorResponse"],
+    readonly body: Schemas["ViewError"] | Schemas["ErrorResponse"] | Schemas["ObserveFailureResponse"],
   ) {}
 }
 

@@ -59,32 +59,7 @@ func convertPodTemplate(spec *corev1.PodSpec) cluster.PodTemplate {
 	}
 
 	// Volumes
-	for _, vol := range spec.Volumes {
-		v := cluster.VolumeSpec{Name: vol.Name}
-		switch {
-		case vol.ConfigMap != nil:
-			v.Type = "ConfigMap"
-			v.Source = vol.ConfigMap.Name
-		case vol.Secret != nil:
-			v.Type = "Secret"
-			v.Source = vol.Secret.SecretName
-		case vol.EmptyDir != nil:
-			v.Type = "EmptyDir"
-		case vol.PersistentVolumeClaim != nil:
-			v.Type = "PVC"
-			v.Source = vol.PersistentVolumeClaim.ClaimName
-		case vol.HostPath != nil:
-			v.Type = "HostPath"
-			v.Source = vol.HostPath.Path
-		case vol.Projected != nil:
-			v.Type = "Projected"
-		case vol.DownwardAPI != nil:
-			v.Type = "DownwardAPI"
-		default:
-			v.Type = "Other"
-		}
-		tpl.Volumes = append(tpl.Volumes, v)
-	}
+	tpl.Volumes = convertVolumes(spec.Volumes)
 
 	// Containers
 	for _, c := range spec.Containers {
@@ -94,6 +69,7 @@ func convertPodTemplate(spec *corev1.PodSpec) cluster.PodTemplate {
 	for _, c := range sidecarsOf(spec) {
 		tpl.Sidecars = append(tpl.Sidecars, convertContainerDetail(&c))
 	}
+	tpl.HideOwnCredentials()
 
 	return tpl
 }
@@ -135,14 +111,7 @@ func convertContainerDetail(c *corev1.Container) cluster.ContainerDetail {
 		}
 		cd.Envs = append(cd.Envs, ev)
 	}
-	for _, src := range c.EnvFrom {
-		switch {
-		case src.ConfigMapRef != nil:
-			cd.EnvFrom = append(cd.EnvFrom, cluster.EnvFromSource{Kind: cluster.EnvFromConfigMap, Name: src.ConfigMapRef.Name, Prefix: src.Prefix})
-		case src.SecretRef != nil:
-			cd.EnvFrom = append(cd.EnvFrom, cluster.EnvFromSource{Kind: cluster.EnvFromSecret, Name: src.SecretRef.Name, Prefix: src.Prefix})
-		}
-	}
+	cd.EnvFrom = convertEnvFrom(c.EnvFrom)
 
 	// VolumeMounts
 	for _, vm := range c.VolumeMounts {

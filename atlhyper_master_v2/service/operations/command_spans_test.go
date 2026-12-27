@@ -14,12 +14,17 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/atlhyper_master_v2/mq/memory"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
 
 type alwaysOnline struct{}
 
 func (alwaysOnline) IsClusterOnline(string) bool { return true }
+
+func (alwaysOnline) GetSnapshot(string) (*cluster.ClusterSnapshot, error) {
+	return &cluster.ClusterSnapshot{}, nil
+}
 
 // recordedSpans 装上只记在内存里的链路，返回取全部已结束的段的函数
 func recordedSpans(t *testing.T) func() map[string]sdktrace.ReadOnlySpan {

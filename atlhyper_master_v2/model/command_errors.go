@@ -12,4 +12,8 @@ var (
 	ErrEnqueueFailed = errors.New("指令未能入队")
 	// ErrHistoryNotRecorded 会改集群的指令写不进指令历史：为了留痕，没有下发
 	ErrHistoryNotRecorded = errors.New("指令历史写不进，指令没有下发")
+	// ErrOwnCredentials 要读的内容是 AtlHyper 自己的凭据：谁都不给看，没有下发
+	ErrOwnCredentials = errors.New("内容是 AtlHyper 自己的凭据，不给看")
+	// ErrOwnershipUnknown 要读的内容是不是 AtlHyper 自己的凭据，现在判断不了（还没收到这个集群的快照）：没有下发
+	ErrOwnershipUnknown = errors.New("还判断不了内容是不是 AtlHyper 自己的凭据，没有下发")
 )

@@ -55,7 +55,6 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/master.go":                              800, // NewMaster 一个函数 642 行，按次序装配各模块
 	"atlhyper_master_v2/mcpserver/server.go":                    331,
 	"atlhyper_master_v2/model/alert_condition.go":               390,
-	"atlhyper_master_v2/model/convert/detail_config.go":         322,
 	"atlhyper_master_v2/model/error_code.go":                    309,
 	"atlhyper_master_v2/model/error_groups.go":                  445,
 	"atlhyper_master_v2/model/service_view.go":                  348,
@@ -66,7 +65,7 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/postmortem/service.go":                  331,
 	"atlhyper_master_v2/profiles/parse.go":                      321,
 	"atlhyper_master_v2/service/interfaces.go":                  423,
-	"atlhyper_master_v2/service/operations/command.go":          348,
+	"atlhyper_master_v2/service/operations/command.go":          346,
 	"atlhyper_master_v2/service/query/aiops_evidence.go":        333,
 	"atlhyper_master_v2/service/query/chain/builder.go":         308,
 	"atlhyper_master_v2/service/query/chain/evidence.go":        320,

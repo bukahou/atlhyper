@@ -4,6 +4,9 @@ package model
 
 // ConfigMapDetail ConfigMap 抽屉（只有键，内容另走 2 级的读内容接口）
 type ConfigMapDetail struct {
+	// ContentWithheld 里面有 AtlHyper 自己的凭据：内容谁都不给看
+	ContentWithheld bool `json:"contentWithheld"`
+
 	Name      string   `json:"name"`
 	Namespace string   `json:"namespace"`
 	Keys      []string `json:"keys"`
@@ -25,6 +28,9 @@ type ConfigMapKeySize struct {
 
 // SecretDetail Secret 抽屉（只有键，内容另走 2 级的读内容接口）
 type SecretDetail struct {
+	// ContentWithheld 是 AtlHyper 自己用的（或里面有它的凭据）：内容谁都不给看
+	ContentWithheld bool `json:"contentWithheld"`
+
 	Name       string      `json:"name"`
 	Namespace  string      `json:"namespace"`
 	Type       string      `json:"type"` // K8s 原值，前端按语言文件写成话

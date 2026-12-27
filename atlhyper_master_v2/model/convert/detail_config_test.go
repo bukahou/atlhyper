@@ -44,6 +44,30 @@ func TestConfigMapAndSecretDetail_UsedBy(t *testing.T) {
 	}
 }
 
+// 整份引入（envFrom）与合起来的卷引用的也算在用；是 AtlHyper 自己的写明内容不给看
+func TestSecretDetail_WholeReferencesAndOwn(t *testing.T) {
+	deploy := func(name string, tpl cluster.PodTemplate) cluster.Deployment {
+		return cluster.Deployment{Summary: cluster.DeploymentSummary{Name: name, Namespace: "ops"}, Template: tpl}
+	}
+	snap := &cluster.ClusterSnapshot{
+		Deployments: []cluster.Deployment{
+			deploy("whole", cluster.PodTemplate{Containers: []cluster.ContainerDetail{{EnvFrom: []cluster.EnvFromSource{{Kind: cluster.EnvFromSecret, Name: "keys"}, {Kind: cluster.EnvFromConfigMap, Name: "keys"}}}}}),
+			deploy("mixed", cluster.PodTemplate{Volumes: []cluster.VolumeSpec{{Type: "Projected", Secrets: []string{"keys"}}}}),
+		},
+		Pods:       []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "ops"}, Containers: []cluster.PodContainerDetail{{Envs: []cluster.EnvVar{{Name: "AGENT_MASTER_TOKEN", ValueFrom: "secret:keys"}}}}}},
+		Secrets:    []cluster.Secret{{CommonMeta: model_v3.CommonMeta{Name: "keys", Namespace: "ops"}, DataKeys: []string{"t"}}, {CommonMeta: model_v3.CommonMeta{Name: "app", Namespace: "ops"}, DataKeys: []string{"t"}}},
+		ConfigMaps: []cluster.ConfigMap{{CommonMeta: model_v3.CommonMeta{Name: "keys", Namespace: "ops"}, DataKeys: []string{"MASTER_ADMIN_PASSWORD"}}, {CommonMeta: model_v3.CommonMeta{Name: "app", Namespace: "ops"}, DataKeys: []string{"MASTER_TIMEZONE"}}},
+	}
+	own, app := SecretDetail(&snap.Secrets[0], snap, nil, relatedNow), SecretDetail(&snap.Secrets[1], snap, nil, relatedNow)
+	if len(own.UsedBy) != 2 || !own.ContentWithheld || len(own.Keys) != 1 || app.ContentWithheld {
+		t.Errorf("Secret：%+v / %+v", own, app)
+	}
+	ownCM, appCM := ConfigMapDetail(&snap.ConfigMaps[0], snap, nil, relatedNow), ConfigMapDetail(&snap.ConfigMaps[1], snap, nil, relatedNow)
+	if len(ownCM.UsedBy) != 1 || !ownCM.ContentWithheld || appCM.ContentWithheld {
+		t.Errorf("ConfigMap：%+v / %+v", ownCM, appCM)
+	}
+}
+
 func TestServiceAccountDetail_DefaultUsers(t *testing.T) {
 	snap := configSnap()
 	got := ServiceAccountDetail(&cluster.ServiceAccount{Name: "default", Namespace: "shop"}, snap, relatedNow)

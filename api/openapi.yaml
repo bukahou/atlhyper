@@ -7747,7 +7747,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: Agent 没有接入所需的数据源（code = not_configured）
+          description: Station 没有接入所需的数据源（code = not_configured）；或内容是 AtlHyper 自己的凭据，谁都不给看（code = withheld）
           content:
             application/json:
               schema:
@@ -7767,7 +7767,7 @@ paths:
                 - $ref: '#/components/schemas/ViewError'
                 - $ref: '#/components/schemas/ObserveFailureResponse'
         '503':
-          description: 集群不在线，或指令没能入队
+          description: 集群不在线、指令没能入队，或还没收到这个集群的快照（判断不了内容能不能给）
           content:
             application/json:
               schema:
@@ -7797,7 +7797,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: Agent 没有接入所需的数据源（code = not_configured）
+          description: Station 没有接入所需的数据源（code = not_configured）；或内容是 AtlHyper 自己的凭据，谁都不给看（code = withheld）
           content:
             application/json:
               schema:
@@ -7817,7 +7817,7 @@ paths:
                 - $ref: '#/components/schemas/ViewError'
                 - $ref: '#/components/schemas/ObserveFailureResponse'
         '503':
-          description: 集群不在线，或指令没能入队
+          description: 集群不在线、指令没能入队，或还没收到这个集群的快照（判断不了内容能不能给）
           content:
             application/json:
               schema:
@@ -23308,6 +23308,9 @@ components:
           description: 引用，如 secret:name/key
         valueHidden:
           type: boolean
+        withheld:
+          type: boolean
+          description: 直接写着的是 AtlHyper 自己的凭据：值谁都不给看（value 不出现）
     PodDetailContainer:
       type: object
       additionalProperties: false
@@ -23676,8 +23679,11 @@ components:
     ConfigMapDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, keys, keySizes, lastChange, usedBy, usedByCollection, createdAt]
+      required: [contentWithheld, name, namespace, keys, keySizes, lastChange, usedBy, usedByCollection, createdAt]
       properties:
+        contentWithheld:
+          type: boolean
+          description: 里面有 AtlHyper 自己的凭据：内容谁都不给看（键名照给），读内容的接口回 409 withheld
         name:
           type: string
         namespace:
@@ -23715,8 +23721,11 @@ components:
     SecretDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, type, keys, lastChange, usedBy, usedByCollection, createdAt]
+      required: [contentWithheld, name, namespace, type, keys, lastChange, usedBy, usedByCollection, createdAt]
       properties:
+        contentWithheld:
+          type: boolean
+          description: 是 AtlHyper 自己用的，或里面有它的凭据：内容谁都不给看（键名照给），读内容的接口回 409 withheld
         name:
           type: string
         namespace:
@@ -26097,7 +26106,7 @@ components:
           $ref: '#/components/schemas/APMCorrelationResult'
     ObserveFailureCode:
       type: string
-      description: 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行。write_unverified：写请求没等到答复、回读确认不了（或对象上记着更晚的指令），分不清写没写上，没有再写
+      description: 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行。write_unverified：写请求没等到答复、回读确认不了（或对象上记着更晚的指令），分不清写没写上，没有再写。withheld：要读的内容是 AtlHyper 自己的凭据，谁都不给看
       enum:
       - not_configured
       - invalid_params
@@ -26106,6 +26115,7 @@ components:
       - rejected
       - forbidden
       - not_found
+      - withheld
       - target_replaced
       - target_changed
       - write_unverified

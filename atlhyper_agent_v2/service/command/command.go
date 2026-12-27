@@ -44,6 +44,8 @@ type commandService struct {
 	clusterID   string // 本 Agent 所属的集群；只执行属于它的指令
 	podRepo     repository.PodRepository
 	genericRepo repository.GenericRepository
+	// ownNamespace Station 自己所在的命名空间（WithOwnNamespace）：判断哪些 Secret 是 AtlHyper 自己的
+	ownNamespace string
 
 	// ClickHouse 查询仓库 (可选)
 	traceQueryRepo   repository.TraceQueryRepository

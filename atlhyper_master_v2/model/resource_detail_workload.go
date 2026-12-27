@@ -152,6 +152,8 @@ type DetailEnv struct {
 	Name      string `json:"name"`
 	Value     string `json:"value,omitempty"`
 	ValueFrom string `json:"valueFrom,omitempty"`
+	// Withheld 直接写着的是 AtlHyper 自己的凭据：值谁都不给看
+	Withheld bool `json:"withheld,omitempty"`
 }
 
 // PodDetail Pod 抽屉

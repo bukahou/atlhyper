@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/testtools"
 )
 
@@ -53,9 +54,6 @@ const AILogTextRunes = 200
 // aiLogTextKeys 名单内、但是自由文本的属性：与正文同截
 var aiLogTextKeys = []string{"exception.message"}
 
-// lastAppliedAnnotation kubectl apply 留下的上一次配置（与 spec 重复；对 ConfigMap 就是内容）
-const lastAppliedAnnotation = "kubectl.kubernetes.io/last-applied-configuration"
-
 // podStatusLists Pod 状态里带容器终止信息的几个列表
 var podStatusLists = []string{"containerStatuses", "initContainerStatuses", "ephemeralContainerStatuses"}
 
@@ -65,7 +63,7 @@ var ErrNotAIObject = errors.New("结果不是可以按名单收窄的形状")
 // Narrowing 来源 AI 的结果按名单去掉了什么（只计数）
 type Narrowing struct {
 	Attributes int `json:"attributes"` // 日志里名单外的属性
-	Fields     int `json:"fields"`     // 对象里不交给 AI 的字段（last-applied 注解、容器终止信息的文字、测试工具名单里的注解）
+	Fields     int `json:"fields"`     // 对象里不交给 AI 的字段（注解里的清单副本、容器终止信息的文字、测试工具名单里的注解、AtlHyper 自己的凭据）
 	Rows       int `json:"rows"`       // 不带命名空间的列表里系统命名空间的行
 }
 
@@ -113,7 +111,8 @@ func clipRunes(s string, n int) string {
 }
 
 // NarrowObjectForAI 按字段规则收窄一个 K8s 原始对象（按 JSON 路径处理，⛔ 不按文本匹配）：
-// 去掉 managedFields、last-applied 注解、各容器 state / lastState 的终止信息文字（原因、退出码、时间照留）。
+// 去掉 managedFields、注解里的整份清单副本（last-applied 等，与 spec 重复；对 ConfigMap 就是内容）、
+// 各容器 state / lastState 的终止信息文字（原因、退出码、时间照留）、AtlHyper 自己的凭据（见 aiscope_owncred.go）。
 // 返回收窄后的 JSON 与去掉了几个字段（managedFields 只是篇幅，不计）；没去掉什么时原样返回。
 // 不是 K8s 对象（不是带 kind 的 JSON 对象）报错
 func NarrowObjectForAI(raw []byte) ([]byte, int, error) {
@@ -132,9 +131,11 @@ func NarrowObjectForAI(raw []byte) ([]byte, int, error) {
 			changed = true
 		}
 		if ann, ok := meta["annotations"].(map[string]any); ok {
-			if _, ok := ann[lastAppliedAnnotation]; ok {
-				delete(ann, lastAppliedAnnotation)
-				fields++
+			for key, v := range ann {
+				if text, _ := v.(string); cluster.IsManifestCopy(key, text) {
+					delete(ann, key)
+					fields++
+				}
 			}
 		}
 	}
@@ -154,6 +155,7 @@ func NarrowObjectForAI(raw []byte) ([]byte, int, error) {
 			}
 		}
 	}
+	fields += dropOwnCredentials(obj)
 	if fields == 0 && !changed {
 		return raw, 0, nil
 	}

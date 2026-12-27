@@ -219,6 +219,7 @@ export interface ObserveFailureTranslations {
   rejected: string;
   forbidden: string;
   notFound: string;
+  withheld: string;
   targetReplaced: string;
   targetChanged: string;
   writeUnverified: string;

@@ -1,12 +1,14 @@
 package atlhyper_master_v2
 
 import (
-	"AtlHyper/atlhyper_master_v2/datahub"
 	"context"
 	"time"
+
+	"AtlHyper/atlhyper_master_v2/datahub"
+	"AtlHyper/model_v3/cluster"
 )
 
-// storePresence 用 DataHub 里的 Agent 状态判断集群是否在线（指令服务据此拒绝发往无人接收的集群）
+// storePresence 指令服务要知道的集群现状，取自 DataHub：在不在线（不在线的不发指令）、最近的快照（判断要读的是不是自己的凭据）
 type storePresence struct {
 	store datahub.Store
 }
@@ -14,6 +16,10 @@ type storePresence struct {
 func (p storePresence) IsClusterOnline(clusterID string) bool {
 	status, err := p.store.GetAgentStatus(clusterID)
 	return err == nil && status != nil && status.IsOnline()
+}
+
+func (p storePresence) GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error) {
+	return p.store.GetSnapshot(clusterID)
 }
 
 // retentionJob 一类只增不减的数据：保留多久、怎么删

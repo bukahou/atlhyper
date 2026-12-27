@@ -11324,6 +11324,8 @@ export interface components {
             /** @description 引用，如 secret:name/key */
             valueFrom?: string;
             valueHidden?: boolean;
+            /** @description 直接写着的是 AtlHyper 自己的凭据：值谁都不给看（value 不出现） */
+            withheld?: boolean;
         };
         PodDetailContainer: {
             name: string;
@@ -11484,6 +11486,8 @@ export interface components {
             createdAt: string;
         };
         ConfigMapDetail: {
+            /** @description 里面有 AtlHyper 自己的凭据：内容谁都不给看（键名照给），读内容的接口回 409 withheld */
+            contentWithheld: boolean;
             name: string;
             namespace: string;
             keys: string[];
@@ -11500,6 +11504,8 @@ export interface components {
             createdAt: string;
         };
         SecretDetail: {
+            /** @description 是 AtlHyper 自己用的，或里面有它的凭据：内容谁都不给看（键名照给），读内容的接口回 409 withheld */
+            contentWithheld: boolean;
             name: string;
             namespace: string;
             type: string;
@@ -12505,10 +12511,10 @@ export interface components {
             data: components["schemas"]["APMCorrelationResult"];
         };
         /**
-         * @description 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行。write_unverified：写请求没等到答复、回读确认不了（或对象上记着更晚的指令），分不清写没写上，没有再写
+         * @description 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行。write_unverified：写请求没等到答复、回读确认不了（或对象上记着更晚的指令），分不清写没写上，没有再写。withheld：要读的内容是 AtlHyper 自己的凭据，谁都不给看
          * @enum {string}
          */
-        ObserveFailureCode: "not_configured" | "invalid_params" | "timeout" | "unavailable" | "rejected" | "forbidden" | "not_found" | "target_replaced" | "target_changed" | "write_unverified" | "failed";
+        ObserveFailureCode: "not_configured" | "invalid_params" | "timeout" | "unavailable" | "rejected" | "forbidden" | "not_found" | "withheld" | "target_replaced" | "target_changed" | "write_unverified" | "failed";
         /** @description 观测查询失败的响应：通用说明 + 失败类别 */
         ObserveFailureResponse: {
             /** @description 通用说明（兜底；界面按 code 出提示） */
@@ -22663,7 +22669,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description Agent 没有接入所需的数据源（code = not_configured） */
+            /** @description Station 没有接入所需的数据源（code = not_configured）；或内容是 AtlHyper 自己的凭据，谁都不给看（code = withheld） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -22681,7 +22687,7 @@ export interface operations {
                     "application/json": components["schemas"]["ObserveFailureResponse"];
                 };
             };
-            /** @description 集群不在线，或指令没能入队 */
+            /** @description 集群不在线、指令没能入队，或还没收到这个集群的快照（判断不了内容能不能给） */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -22732,7 +22738,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description Agent 没有接入所需的数据源（code = not_configured） */
+            /** @description Station 没有接入所需的数据源（code = not_configured）；或内容是 AtlHyper 自己的凭据，谁都不给看（code = withheld） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -22750,7 +22756,7 @@ export interface operations {
                     "application/json": components["schemas"]["ObserveFailureResponse"];
                 };
             };
-            /** @description 集群不在线，或指令没能入队 */
+            /** @description 集群不在线、指令没能入队，或还没收到这个集群的快照（判断不了内容能不能给） */
             503: {
                 headers: {
                     [name: string]: unknown;

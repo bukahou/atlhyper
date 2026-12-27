@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
 
@@ -360,6 +361,10 @@ func TestCreateCommand_RejectsActionFromWrongSource(t *testing.T) {
 type presenceStub map[string]bool
 
 func (p presenceStub) IsClusterOnline(clusterID string) bool { return p[clusterID] }
+
+func (presenceStub) GetSnapshot(string) (*cluster.ClusterSnapshot, error) {
+	return &cluster.ClusterSnapshot{}, nil
+}
 
 // historyRecorder 记录写了几条历史、删历史时的截止时间
 type historyRecorder struct {

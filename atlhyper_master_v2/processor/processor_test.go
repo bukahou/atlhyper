@@ -2,6 +2,8 @@ package processor
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,6 +43,34 @@ func TestProcessSnapshot_DropsManifestCopyAnnotations(t *testing.T) {
 	}
 	if deployment.Annotations["team"] != "platform" {
 		t.Errorf("普通注解丢失: %v", deployment.Annotations)
+	}
+}
+
+// 直接写在环境变量上的 AtlHyper 自己的凭据不进存储；别的字面值照留
+func TestProcessSnapshot_HidesOwnCredentials(t *testing.T) {
+	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	proc := NewProcessor(Config{Store: store})
+	envs := func() []cluster.EnvVar {
+		return []cluster.EnvVar{{Name: "MASTER_JWT_SECRET", Value: "placeholder-value"}, {Name: "MASTER_TIMEZONE", Value: "UTC"}}
+	}
+	template := func() cluster.PodTemplate {
+		return cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Envs: envs()}}, Sidecars: []cluster.ContainerDetail{{Envs: envs()}}}
+	}
+	if err := proc.ProcessSnapshot(context.Background(), "c1", &cluster.ClusterSnapshot{ClusterID: "c1",
+		Pods:        []cluster.Pod{{Containers: []cluster.PodContainerDetail{{Envs: envs()}}, InitContainers: []cluster.PodContainerDetail{{Envs: envs()}}}},
+		Deployments: []cluster.Deployment{{Template: template()}}, StatefulSets: []cluster.StatefulSet{{Template: template()}},
+		DaemonSets: []cluster.DaemonSet{{Template: template()}}, Jobs: []cluster.Job{{Template: template()}}, CronJobs: []cluster.CronJob{{Template: template()}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	proc.WaitIdle()
+	stored, err := store.GetSnapshot("c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(stored)
+	if out := string(b); strings.Contains(out, "placeholder-value") || strings.Count(out, `"withheld":true`) != 12 || strings.Count(out, `"UTC"`) != 12 {
+		t.Errorf("存下的快照：%s", out)
 	}
 }
 

@@ -152,7 +152,7 @@ type GenericRepository interface {
 	CordonNode(ctx context.Context, name string, guard command.WriteGuard) error
 	UncordonNode(ctx context.Context, name string, guard command.WriteGuard) error
 	GetConfigMapData(ctx context.Context, namespace, name string) (map[string]string, error)
-	GetSecretData(ctx context.Context, namespace, name string) (map[string]string, error)
+	SecretContentRepository
 	Execute(ctx context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error)
 }
 

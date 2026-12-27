@@ -62,6 +62,7 @@ export const auditZh = {
     rejected: "执行方拒绝（来源、集群或目标不被允许），没有执行",
     forbidden: "执行方的服务账号没有这项操作的 K8s 权限",
     not_found: "要读的对象不存在",
+    withheld: "内容是 AtlHyper 自己的凭据，谁都不给看",
     target_replaced: "写之前核对出对象已被删掉、又建了同名的，不是下发时的那一个，没有执行",
     target_changed: "写之前核对出对象的设定在下发之后被改过，没有执行",
     write_unverified: "写请求没等到答复，没法确认写没写上，没有再写；请到集群里看一眼",

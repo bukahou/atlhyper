@@ -13,6 +13,7 @@ const OBSERVE_FAILURE_CODES = [
   "rejected",
   "forbidden",
   "not_found",
+  "withheld",
   "target_replaced",
   "target_changed",
   "write_unverified",
@@ -46,6 +47,8 @@ export function observeFailureReason(error: unknown, texts: ObserveFailureTransl
       return texts.forbidden;
     case "not_found":
       return texts.notFound;
+    case "withheld":
+      return texts.withheld;
     case "target_replaced":
       return texts.targetReplaced;
     case "target_changed":

@@ -12,11 +12,10 @@ import { serviceKeys, changeKeys } from "@/queries/keys-ui";
 import { clusterKeys } from "@/queries/keys";
 import { fill } from "@/ui/format/template";
 import { UiLink } from "@/ui/primitives/basic";
-import { Icon } from "@/ui/primitives/icons";
 import { Card, Empty, Kv } from "@/ui/primitives/layout";
+import { EnvValue } from "@/ui/resources/EnvValue";
 import { ResourceActions } from "@/ui/resources/ops/ResourceActions";
 import { paths } from "@/ui/paths";
-import { NeedText } from "@/ui/states/Locked";
 
 export function ServiceConfig({ detail }: { detail: ServiceDetailView }) {
   const { t } = useI18n();
@@ -61,15 +60,7 @@ export function ServiceConfig({ detail }: { detail: ServiceDetailView }) {
   const envRows: [string, React.ReactNode][] = w.containers.flatMap((ct) =>
     ct.envs.map((e): [string, React.ReactNode] => [
       w.containers.length > 1 ? `${e.name} · ${nameOf(ct)}` : e.name,
-      e.valueFrom ? (
-        <span key={e.name} className="mut2">{fill(d.envFrom, { ref: e.valueFrom })}</span>
-      ) : e.valueHidden ? (
-        <span key={e.name} className="mut2">
-          <Icon name="lock" /> <NeedText need="workload.env.read" text={d.envHidden} />
-        </span>
-      ) : (
-        <span key={e.name} className="mono">{e.value ?? ""}</span>
-      ),
+      <EnvValue key={e.name} env={e} />,
     ]),
   );
   const secretLines = w.containers.flatMap((ct) =>

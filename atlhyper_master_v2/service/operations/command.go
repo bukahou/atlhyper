@@ -29,11 +29,6 @@ type CommandService struct {
 	bootAt   time.Time // 本进程开始的时刻：内存队列此前的内容都已丢失
 }
 
-// ClusterPresence 判断集群是否有在线的 Agent
-type ClusterPresence interface {
-	IsClusterOnline(clusterID string) bool
-}
-
 // NewCommandService 创建 CommandService
 func NewCommandService(bus mq.Producer, cmdRepo database.CommandHistoryRepository, presence ClusterPresence) *CommandService {
 	return &CommandService{
@@ -53,6 +48,9 @@ func (s *CommandService) CreateCommand(ctx context.Context, req *model.CreateCom
 	// 没有在线 Agent 的集群不建指令：发了也没人取，任意集群 ID 也不会在队列里留下东西
 	if !s.presence.IsClusterOnline(req.ClusterID) {
 		return nil, fmt.Errorf("%w: %s", model.ErrClusterOffline, req.ClusterID)
+	}
+	if err := s.refuseOwnContent(req); err != nil {
+		return nil, err
 	}
 
 	// 2. 指令 ID：调用方给了就用，否则生成
@@ -227,7 +225,7 @@ func (s *CommandService) ExecuteCommandSync(ctx context.Context, req *model.Crea
 	}
 	res, err := s.WaitCommandResult(ctx, resp.CommandID, timeout)
 	s.recordSpans(ctx, resp.CommandID, req.Action, req.Params, queuedAt, res, err)
-	return withoutContainerLogs(req, res), err
+	return s.withoutOwnContent(req, withoutContainerLogs(req, res)), err
 }
 
 // WaitCommandResult 等一条已入队指令的结果；到时限还没被取走的已撤回（ErrNotDelivered），历史记为超时

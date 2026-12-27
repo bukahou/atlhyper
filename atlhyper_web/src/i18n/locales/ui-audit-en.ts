@@ -62,6 +62,7 @@ export const auditEn: typeof auditZh = {
     rejected: "The Station refused (source, cluster or target not allowed), so it didn’t run",
     forbidden: "The Station’s service account doesn’t have the Kubernetes permission for this",
     not_found: "The object to read doesn’t exist",
+    withheld: "This holds AtlHyper’s own credentials, so nobody can see it here",
     target_replaced: "The object was deleted and recreated with the same name, so it isn’t the one this was sent for. It didn’t run",
     target_changed: "The object’s settings changed after this was sent, so it didn’t run",
     write_unverified: "The write got no answer, so it’s unknown whether it went through. It wasn’t sent again. Check in the cluster",

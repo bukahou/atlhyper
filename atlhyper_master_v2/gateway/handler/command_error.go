@@ -18,6 +18,10 @@ func WriteCommandError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, model.ErrInvalidCommand):
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+	case errors.Is(err, model.ErrOwnCredentials):
+		WriteJSON(w, AgentFailureStatus(command.CodeWithheld), map[string]string{"error": agentFailureMessage[command.CodeWithheld], "code": command.CodeWithheld})
+	case errors.Is(err, model.ErrOwnershipUnknown):
+		WriteViewError(w, http.StatusServiceUnavailable, CodeUpstreamUnavailable, "还没收到这个集群的快照，判断不了内容能不能给，请稍后重试")
 	case errors.Is(err, model.ErrClusterOffline):
 		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线：没有可接收指令的 Station")
 	case errors.Is(err, mq.ErrQueryBacklogFull):
@@ -52,7 +56,7 @@ func AgentFailureStatus(code string) int {
 		return http.StatusServiceUnavailable
 	case command.CodeNotFound:
 		return http.StatusNotFound
-	case command.CodeTargetReplaced, command.CodeTargetChanged:
+	case command.CodeTargetReplaced, command.CodeTargetChanged, command.CodeWithheld:
 		return http.StatusConflict
 	default:
 		// rejected / forbidden / failed：不用 403（那是「当前用户没有权限」，界面会按登录 / 权限处理）
@@ -78,6 +82,7 @@ var agentFailureMessage = map[string]string{
 	command.CodeRejected:        "Station 拒绝执行",
 	command.CodeForbidden:       "Station 的服务账号没有这项操作的 K8s 权限",
 	command.CodeNotFound:        "要读的对象不存在",
+	command.CodeWithheld:        "内容是 AtlHyper 自己的凭据，谁都不给看",
 	command.CodeTargetReplaced:  "对象已被删掉重建，不是下发时的那一个，没有执行",
 	command.CodeTargetChanged:   "对象的设定在下发之后被改过，没有执行",
 	command.CodeWriteUnverified: "没法确认写没写上，没有再写，请到集群里看一眼",

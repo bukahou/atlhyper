@@ -12,6 +12,7 @@ export const ja: Translations = {
     rejected: "Station がこの照会の実行を拒否しました",
     forbidden: "Station のサービスアカウントにこの操作の K8s 権限がありません",
     notFound: "対象のオブジェクトが見つかりません（削除された可能性があります）",
+    withheld: "内容は AtlHyper 自身の認証情報のため、誰にも表示しません",
     targetReplaced: "対象は削除され同じ名前で作り直されており、送信時の対象ではないため、Station は実行していません",
     targetChanged: "送信後に対象の設定が変更されたため、Station は実行していません",
     writeUnverified: "書き込めたかどうか確認できません。再書き込みはしていません。クラスターで確認してください",
