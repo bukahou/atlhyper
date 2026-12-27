@@ -370,7 +370,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 **ClickHouse** 没有密码，只在 Station 的 Pod 里面听。谁能对这个 Pod 执行 `kubectl exec`，谁就能读到全部链路、日志和指标。
 
-**Agent** 用节点的网络，但只听节点的本机地址（端口 19100、19133、19888），从别的机器连不到。节点的文件系统以只读方式挂给 node_exporter。收容器日志时要多一点权限，见[上面](#收容器的日志)。
+**Agent** 用节点的网络，但只听节点的本机地址（端口 19100、19133、19888，用 `agent.ports` 改），从别的机器连不到。节点的文件系统以只读方式挂给 node_exporter。收容器日志时要多一点权限，见[上面](#收容器的日志)。
 
 #### 备份
 
@@ -552,6 +552,21 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
 kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
 ```
 
+#### 同一个集群装第二套
+
+比如想在正在用的这一套旁边试一个新版本。给它单独的命名空间和 `clusterId`，Agent 的端口也要换：一台节点上，同一个端口只能给一个 Pod 用，不换的话第二套的 Agent 会一直停在 `Pending`。
+
+```bash
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper-two --create-namespace \
+  --set clusterId=my-cluster-two \
+  --set agent.ports.nodeExporter=19200 \
+  --set agent.ports.health=19233 \
+  --set agent.ports.selfMetrics=19988
+```
+
+两套各跑各的：主控、用户、密钥、数据都是分开的，看到的都是整个集群。第二套要再占一份[大小](#大小)里写的资源，而且只收得到发给它自己地址的遥测数据：`http://atlhyper-otel-collector.atlhyper-two.svc:4317`。用外接的 ClickHouse 时，两套的 `station.clickhouse.database` 也要不同。
+
 #### 出了问题看哪里
 
 先看 Pod，再看不正常的那一个的日志：
@@ -570,7 +585,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 |--------|----------|
 | 整个集群显示离线 | 看 Station。它的几个容器是一个接一个起的：状态是 `Init:1/3` 时在等 ClickHouse，`Init:2/3` 时在等 Collector。只要 ClickHouse 起不来（比如卷满了），整个集群就一直离线，不只是没有遥测数据。卷满了见[升级](#升级)里的「加大存储卷」 |
 | 某个应用没有链路、日志或指标 | 先看应用发到哪个地址，再看 Station 里 `collector` 的日志 |
-| 某台节点没有指标，或没有容器日志 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19100、19133、19888）。反复重启：看它的日志 |
+| 某台节点没有指标，或没有容器日志 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19100、19133、19888），用 `agent.ports` 换成别的，写法见[装第二套](#同一个集群装第二套)。反复重启：看它的日志 |
 | 节点有指标，上面的 Pod 用了多少却没有 | 看 Agent 里 `collector` 的日志，找带 `kubeletstats` 的行。kubelet 要认服务账号的令牌（默认就认），并且听在 `agent.kubelet.port` 上 |
 | 有一段时间没有数据，或「数据有多新」说丢过数据 | ClickHouse 那时写不进去，或 Station 重启过。看 Station 里 `clickhouse` 的日志、它的卷用了多少，见[升级](#升级) |
 | 看不到某个存储卷用了多少 | 卷其实是节点磁盘上的一个目录时，它没有自己的大小，Kubernetes 不报它的用量。hostPath 和 local-path（k3s 默认的那种）都是这样。改看那台节点的磁盘 |
@@ -604,7 +619,7 @@ helm uninstall atlhyper --namespace atlhyper
 kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
 ```
 
-收过容器日志的，每台节点上会留下一个很小的目录 `/var/lib/atlhyper-agent`，到节点上删掉。
+收过容器日志的，每台节点上会留下一个很小的目录 `/var/lib/atlhyper-agent`，到节点上删掉。集群里还有第二套时，只删这一套的那部分：`/var/lib/atlhyper-agent/<命名空间>_<安装名>`。
 
 ### 从源码运行的前置条件
 

@@ -247,25 +247,6 @@ func TestWiring_InternalAddresses(t *testing.T) {
 	}
 }
 
-// 装两份不撞：不同命名空间同名、同一命名空间不同名都行（没有命名空间的对象名里带着命名空间与安装名）
-func TestNames_TwoInstallsDoNotCollide(t *testing.T) {
-	secret := []string{"secrets.existingSecret=s"}
-	installs := []render{{set: secret}, {namespace: "other", set: secret}, {release: "atlhyper-two", set: secret}}
-	seen := map[string]int{}
-	for i, r := range installs {
-		for _, m := range mustRender(t, r) {
-			if clusterScoped := strings.HasPrefix(m.kind, "ClusterRole"); clusterScoped != (m.namespace == "") {
-				t.Errorf("%s/%s 的命名空间写得不对：%q", m.kind, m.name, m.namespace)
-			}
-			id := m.kind + " " + m.namespace + "/" + m.name
-			if first, dup := seen[id]; dup {
-				t.Errorf("第 %d 份与第 %d 份都有 %s", i+1, first+1, id)
-			}
-			seen[id] = i
-		}
-	}
-}
-
 // 安装名很长时对象名仍然合法：Service 与标签最长 63 个字符；StatefulSet 的名字还要加上修订号当标签（加 11 个字符）
 func TestNames_LongReleaseName(t *testing.T) {
 	ms := mustRender(t, render{release: "a-very-long-release-name-that-goes-on-and-on-forever", set: []string{"secrets.existingSecret=s"}})

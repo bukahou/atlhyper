@@ -11,9 +11,10 @@
 {{- end -}}
 {{- end }}
 
-{{/* 集群级的名字（ClusterRole 等）另带命名空间：两个命名空间里可以有同名的安装 */}}
+{{/* 集群级的名字（ClusterRole 等）另带命名空间：两个命名空间里可以有同名的安装。用点隔开：命名空间的名字里不能有点，
+连字符两边都可以有，用它隔的话 shop 里的 dev 与 shop-dev 里的 atlhyper 会得到同一个名字 */}}
 {{- define "atlhyper.clusterName" -}}
-{{- printf "%s-%s" .Release.Namespace (include "atlhyper.fullname" .) -}}
+{{- printf "%s.%s" .Release.Namespace (include "atlhyper.fullname" .) -}}
 {{- end }}
 
 {{/* 选择器标签：装完就不能改，⛔ 不放版本。参数：list . "组件" */}}

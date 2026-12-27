@@ -117,8 +117,17 @@ station:
       limits: { cpu: "6", memory: 8Gi }
 
 # The Agent: one Pod per node, sends what only that node knows (CPU, memory, disks, network, the usage of its Pods) to the Station.
-# It uses the ports 19100, 19133 and 19888 of the node's loopback address: they cannot be reached from outside the node.
 agent:
+  # Ports each Agent uses on its node, on the loopback address only: they cannot be reached from outside the node.
+  # Change them when something else on the nodes uses one, or to install AtlHyper a second time in the same cluster.
+  # Stay below 30000: above are the NodePorts of Services and the ports the node uses for its own connections.
+  ports:
+    # Of the node_exporter brought along. Not used when agent.nodeExporter.enabled is false.
+    nodeExporter: 19100
+    # Health check of the Agent's Collector, asked by the kubelet.
+    health: 19133
+    # What the Agent's Collector reports about itself, to look at on the node when something is wrong.
+    selfMetrics: 19888
   nodeExporter:
     # false: use the node_exporter already running on every node, at existingAddress. Without an address node metrics are not collected.
     enabled: true

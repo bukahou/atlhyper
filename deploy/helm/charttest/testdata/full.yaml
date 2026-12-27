@@ -226,7 +226,7 @@ spec:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: observability-atlhyper-agent
+  name: observability.atlhyper-agent
   labels:
     app.kubernetes.io/name: atlhyper
     app.kubernetes.io/instance: atlhyper
@@ -242,7 +242,7 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: observability-atlhyper-station
+  name: observability.atlhyper-station
   labels:
     app.kubernetes.io/name: atlhyper
     app.kubernetes.io/instance: atlhyper
@@ -308,7 +308,7 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: observability-atlhyper-agent
+  name: observability.atlhyper-agent
   labels:
     app.kubernetes.io/name: atlhyper
     app.kubernetes.io/instance: atlhyper
@@ -318,7 +318,7 @@ metadata:
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: observability-atlhyper-agent
+  name: observability.atlhyper-agent
 subjects:
   - kind: ServiceAccount
     name: atlhyper-agent
@@ -328,7 +328,7 @@ subjects:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: observability-atlhyper-station
+  name: observability.atlhyper-station
   labels:
     app.kubernetes.io/name: atlhyper
     app.kubernetes.io/instance: atlhyper
@@ -338,7 +338,7 @@ metadata:
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: observability-atlhyper-station
+  name: observability.atlhyper-station
 subjects:
   - kind: ServiceAccount
     name: atlhyper-station

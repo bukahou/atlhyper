@@ -371,7 +371,7 @@ Measured on a simulated cluster without telemetry, one to two minutes per size, 
 
 **ClickHouse** has no password and listens only inside the Pod of the Station. Whoever may run `kubectl exec` there can read all traces, logs and metrics.
 
-**The Agents** use the network of their node but listen only on its loopback address (ports 19100, 19133 and 19888), so other machines cannot reach them. The file system of the node is mounted read-only, for node_exporter. Collecting container logs needs a little more, see [above](#collect-the-logs-of-containers).
+**The Agents** use the network of their node but listen only on its loopback address (ports 19100, 19133 and 19888, which `agent.ports` changes), so other machines cannot reach them. The file system of the node is mounted read-only, for node_exporter. Collecting container logs needs a little more, see [above](#collect-the-logs-of-containers).
 
 #### Back up
 
@@ -553,6 +553,21 @@ The chart cannot see what is inside your own Secret, so Pods keep the old values
 kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
 ```
 
+#### A second installation in the same cluster
+
+For example to try a new version next to the one you use. Give it a namespace and a `clusterId` of its own, and its Agents other ports: on one node only one Pod can use a port, so with the same ports the Agents of the second installation stay `Pending`.
+
+```bash
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper-two --create-namespace \
+  --set clusterId=my-cluster-two \
+  --set agent.ports.nodeExporter=19200 \
+  --set agent.ports.health=19233 \
+  --set agent.ports.selfMetrics=19988
+```
+
+The two run independently: each has its own Master, users, keys and data, and both see the whole cluster. The second one needs the resources under [Size](#size) once more, and receives only the telemetry sent to its own address, `http://atlhyper-otel-collector.atlhyper-two.svc:4317`. With an external ClickHouse, `station.clickhouse.database` must differ as well.
+
 #### When something is wrong
 
 Look at the Pods first, then at the log of the one that is not well:
@@ -571,7 +586,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 |--------------|---------------|
 | The whole cluster is shown as offline | The Station. Its containers start one after the other: with the status `Init:1/3` it waits for ClickHouse, with `Init:2/3` for the Collector. As long as ClickHouse cannot start, for example because its volume is full, the whole cluster stays offline, not just its telemetry. For a full volume see "A larger volume" under [Upgrade](#upgrade) |
 | Traces, logs or metrics of an application are missing | The address the application sends to, then the log of `collector` in the Station |
-| The metrics or container logs of one node are missing | The Agent on that node. `Pending` with "didn't have free ports" in `describe`: another Pod uses one of its ports (19100, 19133, 19888) on that node. Restarting again and again: its log |
+| The metrics or container logs of one node are missing | The Agent on that node. `Pending` with "didn't have free ports" in `describe`: another Pod uses one of its ports (19100, 19133, 19888) on that node; choose others with `agent.ports`, as for a [second installation](#a-second-installation-in-the-same-cluster). Restarting again and again: its log |
 | Nodes have metrics, but not how much their Pods use | The log of `collector` in the Agents, lines with `kubeletstats`. The kubelet must accept service account tokens (the default) and listen on `agent.kubelet.port` |
 | Data is missing for a while, or the freshness display says data was lost | ClickHouse could not store it, or the Station was restarted. Look at the log of `clickhouse` in the Station and at how full its volume is; see [Upgrade](#upgrade) |
 | The use of a volume is not shown | A volume that is a directory on the disk of a node has no size of its own, and Kubernetes does not report it. This is the case for hostPath and for local-path, the default of k3s. Watch the disk of the node instead |
@@ -605,7 +620,7 @@ This keeps the database, the telemetry data and the keys: installing again under
 kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
 ```
 
-If you collected container logs, the small directory `/var/lib/atlhyper-agent` stays on every node; delete it there.
+If you collected container logs, the small directory `/var/lib/atlhyper-agent` stays on every node; delete it there. If the cluster has a second installation, delete only the part of this one, `/var/lib/atlhyper-agent/<namespace>_<release>`.
 
 ### Prerequisites for running from source
 

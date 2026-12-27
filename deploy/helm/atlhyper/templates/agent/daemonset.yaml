@@ -1,6 +1,7 @@
 {{- if include "atlhyper.hasAgent" . }}
 {{- $name := printf "%s-agent" (include "atlhyper.fullname" .) }}
 {{- $nodeExporter := .Values.agent.nodeExporter }}
+{{- $ports := .Values.agent.ports }}
 {{- $logNamespaces := .Values.agent.containerLogs.namespaces }}
 {{- $logPositions := "/var/lib/atlhyper-agent" }}
 {{- $kubelet := include "atlhyper.agentReadsKubelet" . }}
@@ -67,7 +68,7 @@ spec:
             {{- end }}
             {{- if $nodeExporter.enabled }}
             - name: AGENT_NODE_EXPORTER_ADDRESS
-              value: 127.0.0.1:19100
+              value: 127.0.0.1:{{ $ports.nodeExporter }}
             - name: AGENT_NODE_EXPORTER_CONTAINER
               value: node-exporter
             {{- else if $nodeExporter.existingAddress }}
@@ -81,9 +82,9 @@ spec:
               value: {{ $logPositions }}
             {{- end }}
             - name: AGENT_COLLECTOR_HEALTH_ADDRESS
-              value: 127.0.0.1:19133
+              value: 127.0.0.1:{{ $ports.health }}
             - name: AGENT_COLLECTOR_METRICS_ADDRESS
-              value: 127.0.0.1:19888
+              value: 127.0.0.1:{{ $ports.selfMetrics }}
             - name: AGENT_STATION_URL
               value: {{ include "atlhyper.otlpEndpoint" . | replace ":4317" ":4318" }}
             # Station 收不了时节点指标与 kubelet 的用量最多攒这么久，在内存里：节点指标一次约 0.5 MiB，15 分钟约 30 MiB，kubelet 的只有几 MiB
@@ -127,9 +128,9 @@ spec:
             - --path.rootfs=/host/root
             - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
             - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$
-            - --web.listen-address=127.0.0.1:19100
+            - --web.listen-address=127.0.0.1:{{ $ports.nodeExporter }}
           ports:
-            - { name: metrics, containerPort: 19100, hostPort: 19100, hostIP: 127.0.0.1 }
+            - { name: metrics, containerPort: {{ $ports.nodeExporter }}, hostPort: {{ $ports.nodeExporter }}, hostIP: 127.0.0.1 }
           volumeMounts:
             - { name: proc, mountPath: /host/proc, readOnly: true }
             - { name: sys, mountPath: /host/sys, readOnly: true }
@@ -146,8 +147,8 @@ spec:
             {{- end }}
             {{- include "atlhyper.containerSecurity" . | nindent 12 }}
           ports:
-            - { name: health, containerPort: 19133, hostPort: 19133, hostIP: 127.0.0.1 }
-            - { name: self-metrics, containerPort: 19888, hostPort: 19888, hostIP: 127.0.0.1 }
+            - { name: health, containerPort: {{ $ports.health }}, hostPort: {{ $ports.health }}, hostIP: 127.0.0.1 }
+            - { name: self-metrics, containerPort: {{ $ports.selfMetrics }}, hostPort: {{ $ports.selfMetrics }}, hostIP: 127.0.0.1 }
           env:
             {{- /* 比别处的九成低：上限小，Go 堆以外的部分占得多 */}}
             {{- with ((.Values.agent.collector.resources).limits).memory }}
@@ -167,11 +168,11 @@ spec:
             {{- end }}
           # 要写 host：不写时 kubelet 去连节点的地址，而它只听本机。Station 停着时它照样算好的，不会跟着反复重启
           livenessProbe:
-            httpGet: { host: 127.0.0.1, path: /, port: 19133 }
+            httpGet: { host: 127.0.0.1, path: /, port: {{ $ports.health }} }
             initialDelaySeconds: 10
             periodSeconds: 15
           readinessProbe:
-            httpGet: { host: 127.0.0.1, path: /, port: 19133 }
+            httpGet: { host: 127.0.0.1, path: /, port: {{ $ports.health }} }
             periodSeconds: 10
           resources: {{- toYaml .Values.agent.collector.resources | nindent 12 }}
       volumes:
