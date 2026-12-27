@@ -28,7 +28,7 @@ func ExtractMetrics(
 		points = append(points, extractIngressMetrics(otel)...)
 		// Enhanced: APM / Log / 深度 Node（函数实现在 extractor_enhanced.go）
 		points = append(points, extractAPMMetrics(otel)...)
-		points = append(points, extractRuntimeMetrics(otel)...)
+		points = append(points, extractRuntimeMetrics(otel, justStarted(snap, time.Now()))...)
 		points = append(points, extractLogMetrics(otel)...)
 		points = append(points, extractEnhancedNodeMetrics(otel)...)
 	}

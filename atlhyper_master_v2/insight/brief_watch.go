@@ -38,11 +38,7 @@ func (b *Briefer) watch(ctx context.Context, clusterID string, in calmInput) mod
 			if a.EntityType == "ingress" {
 				it.Host = in.sig.EntryHosts[slo.ServiceKey(a.Namespace, a.Name)]
 			}
-			signal := aiops.SignalOther
-			if len(a.Signals) > 0 {
-				signal = incident.SignalOf(a.Signals[0].Metric)
-			}
-			list.add(it, model.NewPhrase(CodeWatchAnomaly, map[string]any{"signal": signal}))
+			list.add(it, anomalyNote(a.Signals))
 		}
 		out.More = max(0, in.risk.AnomalyCount-len(in.risk.Anomalies))
 	}
@@ -61,6 +57,24 @@ func (b *Briefer) watch(ctx context.Context, clusterID string, in calmInput) mod
 	out.More += max(0, len(list.items)-watchItems)
 	out.Items = append([]model.BriefWatchItem{}, list.items[:min(watchItems, len(list.items))]...)
 	return out
+}
+
+// anomalyNote 哪一项和平时不太一样（分数最高的那一项）。运行时的几项写出是哪一项、多少：「运行时异常」看不出该看什么
+func anomalyNote(signals []aiops.RiskSignal) model.Phrase {
+	if len(signals) == 0 {
+		return model.NewPhrase(CodeWatchAnomaly, map[string]any{"signal": aiops.SignalOther})
+	}
+	count := func(v float64) int { return int(math.Round(v)) }
+	switch top := signals[0]; top.Metric {
+	case aiops.MetricRuntimeGoroutines:
+		return model.NewPhrase(CodeWatchGoroutines, map[string]any{"now": count(top.Value), "usual": count(top.Normal)})
+	case aiops.MetricRuntimeHeapBytes:
+		return model.NewPhrase(CodeWatchHeap, map[string]any{"nowBytes": top.Value, "usualBytes": top.Normal})
+	case aiops.MetricDBPoolSaturated:
+		return model.NewPhrase(CodeWatchPool, map[string]any{"count": count(top.Value)})
+	default:
+		return model.NewPhrase(CodeWatchAnomaly, map[string]any{"signal": incident.SignalOf(top.Metric)})
+	}
 }
 
 // watchList 按先后收，同一个对象合成一条

@@ -467,7 +467,7 @@ func AllCodes() []string {
 		CodeBriefIncidentPlain, CodeBriefCalm, CodeBriefCalmLearning, CodeBriefIncidentsUnknown, CodeBriefDataUnknown, CodeBriefUnknownThen,
 		CodeBriefScope, CodeBriefScopeBut, CodeBriefReleaseSlower, CodeBriefReleaseErrors, CodeBriefReleaseGone, CodeBriefReleaseWorse, CodeBriefUnsure, CodeBriefScopeExcept, CodeBriefScopeWatched, CodeBriefScopeK8s,
 		CodeBriefLost, CodeBriefLostThen, CodeBriefBlind, CodeBriefBlindNever, CodeBriefBlindThen,
-		CodeBriefIncidentRestarts, CodeBriefIncidentClearing, CodeWatchAnomaly, CodeWatchSLOBelow, CodeWatchSLOBudget, CodeWatchSLOSlow, CodeWatchReleaseSlower, CodeWatchReleaseSlowerUsual, CodeWatchReleaseErrors, CodeWatchReleaseGone,
+		CodeBriefIncidentRestarts, CodeBriefIncidentClearing, CodeWatchAnomaly, CodeWatchGoroutines, CodeWatchHeap, CodeWatchPool, CodeWatchSLOBelow, CodeWatchSLOBudget, CodeWatchSLOSlow, CodeWatchReleaseSlower, CodeWatchReleaseSlowerUsual, CodeWatchReleaseErrors, CodeWatchReleaseGone,
 		CodeKPISame, CodeKPIHourRPS, CodeKPIHourMs, CodeKPIPulledBy, CodeKPIFailedOf, CodeKPINodeOK, CodeKPINodeTight, CodeKPITooShort, CodeKPINoData,
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
 		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,

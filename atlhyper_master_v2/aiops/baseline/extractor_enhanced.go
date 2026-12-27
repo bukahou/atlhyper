@@ -51,19 +51,19 @@ func extractAPMMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 }
 
 // extractRuntimeMetrics 从各服务运行时最新值提取：协程（线程）数、堆、占满的连接池个数，落在服务实体上；没上报的项不出点。
-// 前两项和自己平时比，占满的连接池按绝对阈值（AbsoluteThresholds）直接判
-func extractRuntimeMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
+// 前两项和自己平时比，刚起来的（started）不出：这时候和平时不一样是常事；占满的连接池按绝对阈值（AbsoluteThresholds）直接判
+func extractRuntimeMetrics(otel *cluster.OTelSnapshot, started func(namespace, service string) bool) []aiops.MetricDataPoint {
 	if otel == nil {
 		return nil
 	}
 	var points []aiops.MetricDataPoint
 	keys := aiops.ServiceKeyIndexOf(otel) // 运行时最新值还不分环境：按这一轮服务清单认
 	for _, r := range otel.RuntimeNow {
-		key := keys.Key(r.Namespace, r.Service)
-		if r.Goroutines != nil {
+		key, settled := keys.Key(r.Namespace, r.Service), !started(r.Namespace, r.Service)
+		if r.Goroutines != nil && settled {
 			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricRuntimeGoroutines, Value: *r.Goroutines})
 		}
-		if r.HeapBytes != nil {
+		if r.HeapBytes != nil && settled {
 			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricRuntimeHeapBytes, Value: *r.HeapBytes})
 		}
 		if len(r.Pools) > 0 {
@@ -73,7 +73,7 @@ func extractRuntimeMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 					saturated++
 				}
 			}
-			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "db_pool_saturated", Value: float64(saturated)})
+			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricDBPoolSaturated, Value: float64(saturated)})
 		}
 	}
 	return points

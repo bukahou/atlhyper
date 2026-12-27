@@ -2,6 +2,7 @@ package insight
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -76,6 +77,21 @@ func TestWatch_SaysWhichTargetIsMissed(t *testing.T) {
 	}
 	if p := got["slow.example.com"][0].Params; p["p95Ms"] != 1840 || p["targetMs"] != 300 || p["overMs"] != 1540 {
 		t.Errorf("差多少：%v", p)
+	}
+}
+
+// 运行时的几项写出是哪一项、现在多少、平时多少，不笼统说「运行时异常」
+func TestWatch_RuntimeSaysWhichAndHowMuch(t *testing.T) {
+	s := calm()
+	risk := func(name, metric string, now, usual float64) *aiops.EntityRisk {
+		return &aiops.EntityRisk{EntityType: "service", Namespace: "shop", Name: name, Signals: []aiops.RiskSignal{{Metric: metric, Value: now, Normal: usual}}}
+	}
+	s.risk = &aiops.ClusterRisk{AnomalyCount: 3, Anomalies: []*aiops.EntityRisk{risk("a", aiops.MetricRuntimeGoroutines, 1240, 301.6), risk("b", aiops.MetricRuntimeHeapBytes, 9e8, 2.5e8), risk("c", "db_pool_saturated", 2, 1)}}
+	want := []model.Phrase{model.NewPhrase(CodeWatchGoroutines, map[string]any{"now": 1240, "usual": 302}), model.NewPhrase(CodeWatchHeap, map[string]any{"nowBytes": 9e8, "usualBytes": 2.5e8}), model.NewPhrase(CodeWatchPool, map[string]any{"count": 2})}
+	for i, it := range s.brief(t).Calm.Watch.Items {
+		if len(it.Notes) != 1 || !reflect.DeepEqual(it.Notes[0], want[i]) {
+			t.Errorf("%s：写的 %+v，要写 %+v", it.Name, it.Notes, want[i])
+		}
 	}
 }
 

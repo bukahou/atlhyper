@@ -25543,6 +25543,9 @@ components:
       - brief.incident_plain
       - brief.calm
       - watch.anomaly
+      - watch.goroutines
+      - watch.heap
+      - watch.pool
       - watch.slo_below
       - watch.slo_budget
       - watch.slo_slow

@@ -488,7 +488,7 @@ func TestExtractRuntimeMetrics(t *testing.T) {
 		{Service: "api", Namespace: "shop"},
 	}}
 	got := map[string]float64{}
-	for _, p := range extractRuntimeMetrics(otel) {
+	for _, p := range extractRuntimeMetrics(otel, func(string, string) bool { return false }) {
 		if p.EntityKey != "shop/service/web" {
 			t.Fatalf("只有上报了的服务出点：%+v", p)
 		}

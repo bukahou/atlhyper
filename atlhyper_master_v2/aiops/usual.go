@@ -7,6 +7,8 @@ const (
 	MetricAPMP99Latency     = "apm_p99_latency"
 	MetricRuntimeGoroutines = "runtime_goroutines"
 	MetricRuntimeHeapBytes  = "runtime_heap_bytes"
+	// MetricDBPoolSaturated 占满的数据库连接池有几个
+	MetricDBPoolSaturated = "db_pool_saturated"
 )
 
 // MinServiceRequests 一个窗口里至少这么多请求，服务的 P99 与错误率才算数：请求太少时 P99 只是最慢的那一两个请求，
@@ -45,11 +47,12 @@ func UsualSigma(metric string, ema, variance float64) float64 {
 	return math.Max(math.Sqrt(math.Max(variance, 0)), usualSigmaFloor(metric, ema))
 }
 
-// OnlyHigherIsWorse 这项指标只有比平时高才算不好（错误率、耗时、错误与警告日志）：比平时低是在好转，不算异常。
+// OnlyHigherIsWorse 这项指标只有比平时高才算不好（错误率、耗时、错误与警告日志、协程数与堆）：比平时低是在好转，不算异常。
+// 协程数与堆是各 Pod 合起来的，副本少了、刚重启过都会低。
 // 坏得久了，坏的那段会被学成平时，修好之后回到正常就是「比平时低」
 func OnlyHigherIsWorse(metric string) bool {
 	switch metric {
-	case "error_rate", "avg_latency", "apm_error_rate", MetricAPMP99Latency, "log_error_count", "log_warn_count":
+	case "error_rate", "avg_latency", "apm_error_rate", MetricAPMP99Latency, "log_error_count", "log_warn_count", MetricRuntimeGoroutines, MetricRuntimeHeapBytes:
 		return true
 	}
 	return false

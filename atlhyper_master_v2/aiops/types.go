@@ -45,6 +45,9 @@ type RiskSignal struct {
 	Memory *MemoryFilling `json:"-"`
 	// Level 现在多少、平时多少（错误率、延迟、请求数、错误日志）；写不出数的信号为 nil
 	Level *SignalLevel `json:"-"`
+	// Value 现在的数、Normal 平时的（按绝对阈值判的是那条线），按这项指标自己的单位；不是和平时比出来的信号都为 0
+	Value  float64 `json:"-"`
+	Normal float64 `json:"-"`
 	// OwnFault 它调用的服务早就坏着，它后来才自己坏的（sustained.Finding.OwnFault）
 	OwnFault bool `json:"-"`
 }

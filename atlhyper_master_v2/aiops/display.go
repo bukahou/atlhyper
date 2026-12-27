@@ -67,7 +67,7 @@ var metricLabel = map[string]string{
 	"max_container_restarts": "容器重启次数（最多的那个容器）",
 	"runtime_goroutines":     "协程数",
 	"runtime_heap_bytes":     "堆内存（字节）",
-	"db_pool_saturated":      "数据库连接池占满",
+	MetricDBPoolSaturated:    "数据库连接池占满",
 }
 
 // MetricLabel 指标的叫法；没登记的原样返回
