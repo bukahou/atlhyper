@@ -371,7 +371,7 @@ v3（`station` コンテナのプログラムは、v3 では Agent でした）�
 
 **ClickHouse** にはパスワードがなく、Station の Pod の中だけで待ち受けます。この Pod に `kubectl exec` を実行できる人は、すべてのトレース・ログ・メトリクスを読めます。
 
-**Agent** はノードのネットワークを使いますが、ループバックアドレスだけで待ち受けるので（ポート 19100、19133、19888）、ほかのマシンからは接続できません。ノードのファイルシステムは、node_exporter のために読み取り専用でマウントします。コンテナのログを集める場合に増える権限は[上](#コンテナのログを集める)にあります。
+**Agent** はノードのネットワークを使いますが、ループバックアドレスだけで待ち受けるので（ポート 19100、19133、19888。`agent.ports` で変更できます）、ほかのマシンからは接続できません。ノードのファイルシステムは、node_exporter のために読み取り専用でマウントします。コンテナのログを集める場合に増える権限は[上](#コンテナのログを集める)にあります。
 
 #### バックアップ
 
@@ -553,6 +553,21 @@ kubectl -n atlhyper create secret generic atlhyper-keys \
 kubectl -n atlhyper rollout restart deployment,statefulset -l app.kubernetes.io/instance=atlhyper
 ```
 
+#### 同じクラスターにもう 1 つインストールする
+
+たとえば、いま使っているものの横で新しいバージョンを試す場合です。専用の Namespace と `clusterId` を指定し、Agent のポートも変えてください。1 つのノードで同じポートを使える Pod は 1 つだけなので、変えないと 2 つ目の Agent は `Pending` のままになります。
+
+```bash
+helm install atlhyper ./deploy/helm/atlhyper \
+  --namespace atlhyper-two --create-namespace \
+  --set clusterId=my-cluster-two \
+  --set agent.ports.nodeExporter=19200 \
+  --set agent.ports.health=19233 \
+  --set agent.ports.selfMetrics=19988
+```
+
+2 つは独立して動きます。Master、ユーザー、キー、データは別々で、どちらもクラスター全体を見ます。2 つ目には[サイズ](#サイズ)に書いたリソースがもう 1 つ分必要で、受け取るのは自分のアドレス `http://atlhyper-otel-collector.atlhyper-two.svc:4317` に送られたテレメトリーだけです。外部の ClickHouse を使う場合は、`station.clickhouse.database` も別にする必要があります。
+
 #### うまく動かないとき
 
 まず Pod を見て、次に正常でない Pod のログを見ます。
@@ -571,7 +586,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 |------------|----------------|
 | クラスター全体がオフラインと表示される | Station。コンテナは 1 つずつ順に起動します。状態が `Init:1/3` なら ClickHouse を、`Init:2/3` なら Collector を待っています。ボリュームがいっぱいになったなどで ClickHouse が起動できない間は、テレメトリーだけでなくクラスター全体がオフラインのままです。いっぱいになったときは[アップグレード](#アップグレード)の「ボリュームを大きくする」を見てください |
 | あるアプリケーションのトレース・ログ・メトリクスがない | アプリケーションが送っている先のアドレス、次に Station の `collector` のログ |
-| あるノードのメトリクスやコンテナのログがない | そのノードの Agent。`Pending` で、`describe` に「didn't have free ports」とある場合は、そのノードの別の Pod が同じポート（19100、19133、19888）を使っています。再起動を繰り返す場合はログを見ます |
+| あるノードのメトリクスやコンテナのログがない | そのノードの Agent。`Pending` で、`describe` に「didn't have free ports」とある場合は、そのノードの別の Pod が同じポート（19100、19133、19888）を使っています。`agent.ports` で別のポートにしてください（書き方は[もう 1 つインストールする](#同じクラスターにもう-1-つインストールする)を参照）。再起動を繰り返す場合はログを見ます |
 | ノードのメトリクスはあるのに、Pod の使用量がない | Agent の `collector` のログで `kubeletstats` を含む行を見ます。kubelet がサービスアカウントのトークンを受け付け（デフォルト）、`agent.kubelet.port` で待ち受けている必要があります |
 | しばらくデータがない、またはデータの新しさの表示に「失われた」と出る | ClickHouse が書き込めなかったか、Station が再起動しています。Station の `clickhouse` のログと、ボリュームの空きを確認します（[アップグレード](#アップグレード)を参照） |
 | ボリュームの使用量が出ない | 実体がノードのディスク上のディレクトリであるボリュームには自分のサイズがなく、Kubernetes は使用量を報告しません。hostPath と local-path（k3s のデフォルト）がこれに当たります。代わりにそのノードのディスクを見てください |
@@ -605,7 +620,7 @@ helm uninstall atlhyper --namespace atlhyper
 kubectl -n atlhyper delete pvc,secret -l app.kubernetes.io/instance=atlhyper
 ```
 
-コンテナのログを集めていた場合、各ノードに小さなディレクトリ `/var/lib/atlhyper-agent` が残ります。ノード上で削除してください。
+コンテナのログを集めていた場合、各ノードに小さなディレクトリ `/var/lib/atlhyper-agent` が残ります。ノード上で削除してください。クラスターにもう 1 つインストールしてある場合は、こちらの分 `/var/lib/atlhyper-agent/<Namespace>_<リリース名>` だけを削除します。
 
 ### ソースから実行する場合の前提条件
 

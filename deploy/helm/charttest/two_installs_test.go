@@ -2,6 +2,7 @@ package charttest
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -68,5 +69,37 @@ func TestTwoInstalls_OnlyPortsNeedChanging(t *testing.T) {
 				t.Errorf("改了端口仍撞在 %v", got)
 			}
 		})
+	}
+}
+
+var (
+	installCommand = regexp.MustCompile(`helm install (\S+) `)
+	namespaceFlag  = regexp.MustCompile(`--namespace (\S+)`)
+	setPair        = regexp.MustCompile(`--set (\S+)`)
+)
+
+// README 里装第一套与第二套的两条命令照抄下来，两套不撞，集群名也不同
+func TestREADME_SecondInstall(t *testing.T) {
+	var installs []manifests
+	var clusters []string
+	for _, block := range codeBlock.FindAllStringSubmatch(installSection(t, readmes[0]), -1) {
+		release := installCommand.FindStringSubmatch(block[1])
+		if release == nil {
+			continue
+		}
+		r := render{bare: true, release: release[1], namespace: namespaceFlag.FindStringSubmatch(block[1])[1], set: []string{"secrets.existingSecret=s"}}
+		for _, m := range setPair.FindAllStringSubmatch(block[1], -1) {
+			r.set = append(r.set, m[1])
+			if id, ok := strings.CutPrefix(m[1], "clusterId="); ok {
+				clusters = append(clusters, id)
+			}
+		}
+		installs = append(installs, mustRender(t, r))
+	}
+	if len(installs) != 2 || len(clusters) != 2 {
+		t.Fatalf("README 里应当有两条安装的命令，都给了集群名：%d 条，%v", len(installs), clusters)
+	}
+	if got := clash(installs[0], installs[1]); len(got) > 0 || clusters[0] == clusters[1] {
+		t.Errorf("照着 README 装两套，撞在 %v；集群名 %v", got, clusters)
 	}
 }
