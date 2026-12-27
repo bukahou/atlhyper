@@ -114,15 +114,15 @@ func TestClaims_AfterReleases(t *testing.T) {
 			})
 			return a
 		}},
-		{name: "先放一成，四十分钟后全放开才出错", at: 75, said: []string{"1 | fine"}, app: func() *playApp {
+		{name: "先放一成，四十分钟后全放开才出错", at: 75, said: []string{"1 | still_worse/errors cart !"}, app: func() *playApp {
 			a := app("cart")
-			a.errPct = between(shipped+40, 9999, 20, 0)
+			a.errPct, a.held, a.swapped = between(shipped+40, 9999, 20, 0), shipped+40, shipped+42
 			return a
-		}, wrong: "两成请求失败着，还写之后没有变差：半小时一过就不再看"},
-		{name: "发坏了，八分钟后退回上一版", at: 45, said: []string{"1 | already_recovered/errors cart", "1 | replaced @8"}, app: func() *playApp { return app("cart").fails(shipped, shipped+8) }, play: func(p *play) {
+		}},
+		{name: "发坏了，八分钟后退回上一版", at: 45, said: []string{"1 | already_recovered/errors cart", "1 | recovered/errors cart"}, app: func() *playApp { return app("cart").fails(shipped, shipped+8) }, play: func(p *play) {
 			p.until(shipped + 7)
 			p.ship("v0", "cart")
-		}, wrong: "坏的那一版只写又发了一版，看不出它坏过"},
+		}},
 		{name: "一天发十版，每版隔十二分钟，第六版出错", at: 150, said: []string{"1 | fine", "1 | replaced @12", "1 | replaced @12", "1 | replaced @12", "1 | replaced @12", "1 | replaced @12", "1 | replaced @12", "1 | replaced @12", "1 | replaced @12", "1 | replaced @12"}, app: func() *playApp { return app("cart").fails(shipped+60, shipped+72) }, play: func(p *play) {
 			for i := 1; i < 10; i++ {
 				p.until(shipped + 12*i - 1)

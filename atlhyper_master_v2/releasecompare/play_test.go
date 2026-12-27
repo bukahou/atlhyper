@@ -49,6 +49,8 @@ type playApp struct {
 	ops []playOp
 	// swapped 最近一版第几分钟换完（K8s 写在 Deployment 的状态里）；0 = 没报状态（旧版 Agent），看不出什么时候换完
 	swapped int
+	// held 只换了一个副本就停着（先放一成），第几分钟才全放开；0 = 不停
+	held int
 }
 
 // playOp 一个接口
@@ -187,7 +189,7 @@ func (p *play) snapshot() *cluster.ClusterSnapshot {
 			Summary:  cluster.DeploymentSummary{Name: a.name, Namespace: a.ns, Replicas: 1},
 			Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "app", Image: a.image}}},
 		}
-		if a.swapped > 0 {
+		if a.swapped > 0 || a.held > 0 {
 			p.swap(&d, a)
 		}
 		snap.Deployments = append(snap.Deployments, d)
@@ -214,6 +216,8 @@ func (p *play) swap(d *cluster.Deployment, a *playApp) {
 	progress := cluster.DeploymentCondition{Type: "Progressing", Status: "True", Reason: "NewReplicaSetAvailable", LastUpdateTime: p.t0}
 	switch {
 	case a.image == a.name+":v0":
+	case p.now().Before(p.at(a.held)):
+		d.Summary.Paused, d.Summary.Updated, progress.Reason, progress.LastUpdateTime = true, 1, "DeploymentPaused", p.now()
 	case p.now().Before(p.at(a.swapped)):
 		d.Summary.Updated, progress.Reason, progress.LastUpdateTime = 2, "ReplicaSetUpdated", p.now()
 	default:

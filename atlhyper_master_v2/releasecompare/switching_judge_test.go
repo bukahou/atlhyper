@@ -106,12 +106,13 @@ func TestSwapOf(t *testing.T) {
 	}
 	stateful := func(current string, u *cluster.UpdateStrategy) *cluster.ClusterSnapshot {
 		return &cluster.ClusterSnapshot{Pods: []cluster.Pod{pod("StatefulSet", released.Add(2*time.Minute)), pod("StatefulSet", done)},
-			StatefulSets: []cluster.StatefulSet{{Summary: cluster.StatefulSetSummary{Namespace: "shop", Name: "web", Replicas: 2}, Spec: cluster.StatefulSetSpec{UpdateStrategy: u}, Status: cluster.StatefulSetStatus{CurrentRevision: current, UpdateRevision: "b"}}}}
+			StatefulSets: []cluster.StatefulSet{{Summary: cluster.StatefulSetSummary{Namespace: "shop", Name: "web", Replicas: 2}, Spec: cluster.StatefulSetSpec{UpdateStrategy: u}, Status: cluster.StatefulSetStatus{CurrentRevision: current, UpdateRevision: "b", UpdatedReplicas: 1}}}}
 	}
 	daemon := func(updated int32, u *cluster.UpdateStrategy) *cluster.ClusterSnapshot {
 		return &cluster.ClusterSnapshot{Pods: []cluster.Pod{pod("DaemonSet", done), pod("DaemonSet", released.Add(time.Minute))},
 			DaemonSets: []cluster.DaemonSet{{Summary: cluster.DaemonSetSummary{Namespace: "shop", Name: "web"}, Spec: cluster.DaemonSetSpec{UpdateStrategy: u}, Status: cluster.DaemonSetStatus{DesiredNumberScheduled: 2, UpdatedNumberScheduled: updated}}}}
 	}
+	one := int32(1)
 	onDelete := &cluster.UpdateStrategy{Type: "OnDelete"}
 	for name, c := range map[string]struct {
 		snap *cluster.ClusterSnapshot
@@ -123,15 +124,17 @@ func TestSwapOf(t *testing.T) {
 		"还在换":         {deployment("ReplicaSetUpdated", done, 2, nil), "deployment", swap{swapping: true}},
 		"控制器还没看到，写的还是上一版": {deployment("NewReplicaSetAvailable", released.Add(-time.Hour), four, func(d *cluster.Deployment) { d.Summary.Generation = 3 }), "deployment", swap{swapping: true}},
 		"都是新的，写的却是上一版的时刻": {deployment("NewReplicaSetAvailable", released.Add(-time.Hour), four, nil), "deployment", swap{}},
-		"暂停着":             {deployment("DeploymentPaused", done, 1, func(d *cluster.Deployment) { d.Summary.Paused = true }), "deployment", swap{}},
-		"旧版 Agent 不报状态":   {deployment("", done, 0, func(d *cluster.Deployment) { d.Status = cluster.DeploymentStatus{} }), "deployment", swap{}},
-		"StatefulSet 换完了": {stateful("b", nil), "statefulset", swap{doneAt: done}},
-		"StatefulSet 还在换": {stateful("a", nil), "statefulset", swap{swapping: true}},
-		"StatefulSet 等人删": {stateful("a", onDelete), "statefulset", swap{}},
-		"DaemonSet 换完了":   {daemon(2, nil), "daemonset", swap{doneAt: done}},
-		"DaemonSet 还在换":   {daemon(1, nil), "daemonset", swap{swapping: true}},
-		"DaemonSet 等人删":   {daemon(1, onDelete), "daemonset", swap{}},
-		"快照里没有它":          {&cluster.ClusterSnapshot{}, "deployment", swap{}},
+		"暂停着":                {deployment("DeploymentPaused", done, 1, func(d *cluster.Deployment) { d.Summary.Paused = true }), "deployment", swap{held: true}},
+		"副本都换完了才暂停的":         {deployment("DeploymentPaused", done, four, func(d *cluster.Deployment) { d.Summary.Paused = true }), "deployment", swap{}},
+		"StatefulSet 只放开了一个": {stateful("a", &cluster.UpdateStrategy{Type: "RollingUpdate", Partition: &one}), "statefulset", swap{held: true}},
+		"旧版 Agent 不报状态":      {deployment("", done, 0, func(d *cluster.Deployment) { d.Status = cluster.DeploymentStatus{} }), "deployment", swap{}},
+		"StatefulSet 换完了":    {stateful("b", nil), "statefulset", swap{doneAt: done}},
+		"StatefulSet 还在换":    {stateful("a", nil), "statefulset", swap{swapping: true}},
+		"StatefulSet 等人删":    {stateful("a", onDelete), "statefulset", swap{}},
+		"DaemonSet 换完了":      {daemon(2, nil), "daemonset", swap{doneAt: done}},
+		"DaemonSet 还在换":      {daemon(1, nil), "daemonset", swap{swapping: true}},
+		"DaemonSet 等人删":      {daemon(1, onDelete), "daemonset", swap{}},
+		"快照里没有它":             {&cluster.ClusterSnapshot{}, "deployment", swap{}},
 	} {
 		if got := swapOf(c.snap, "shop/"+c.kind+"/web", released); got != c.want {
 			t.Errorf("%s：%+v，要 %+v", name, got, c.want)

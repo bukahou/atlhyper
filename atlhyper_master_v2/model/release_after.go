@@ -45,6 +45,10 @@ type ReleaseCheck struct {
 	// RolledOutAt 这一版换完的时刻（RFC 3339）；看不出、还没换完为空串。Swapping 上一次看时还在换
 	RolledOutAt string `json:"rolledOutAt,omitempty"`
 	Swapping    bool   `json:"swapping,omitempty"`
+	// LookedTo 已经看到哪一刻为止（RFC 3339）；没看过为空串
+	LookedTo string `json:"lookedTo,omitempty"`
+	// LookedBack 后一版看完之后回头看过它了（没来得及看就被顶掉的、没换完就退回去的）
+	LookedBack bool `json:"lookedBack,omitempty"`
 	// Services 背后各个看得到请求的服务；算过而为空 = 认不出（看不到请求的工作负载）
 	Services []CheckedService `json:"services,omitempty"`
 }

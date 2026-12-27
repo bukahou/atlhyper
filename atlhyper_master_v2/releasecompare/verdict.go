@@ -1,6 +1,7 @@
 package releasecompare
 
 import (
+	"cmp"
 	"math"
 	"slices"
 	"time"
@@ -157,8 +158,9 @@ func (m verdictMetric) certain(c *model.ReleaseCompare, w *model.ReleaseWindow, 
 	return m.notByChance(w, before, high)
 }
 
-// extraReads 要用时才查的两段：发布前最后几分钟、换完之后；asUsual 看着变差的这一段，是不是平时就会这样（不查 ClickHouse；nil = 不看）
+// extraReads 至少多久才判（0 = VerdictMinDuration）；要用时才查的两段：发布前最后几分钟、换完之后；asUsual 看着变差的这一段，是不是平时就会这样（不查 ClickHouse；nil = 不看）
 type extraReads struct {
+	least           time.Duration
 	lately, settled func() (*model.ReleaseWindow, error)
 	asUsual         func(m verdictMetric, w *model.ReleaseWindow, high float64) usualReason
 	gone            goneReads
@@ -169,7 +171,7 @@ type usualReason struct{ daily, mix bool }
 
 func (r usualReason) any() bool { return r.daily || r.mix }
 
-// judgeCompare 判一次发布（c.Before、c.After 已有）。这次发布没记下当时的范围 → 只给数；发布后不满样本门槛 → 样本不够；
+// judgeCompare 判一次发布（c.Before、c.After 已有）。这次发布没记下当时的范围 → 只给数；发布后不满样本门槛（least、VerdictMinRequests）→ 样本不够；
 // 当时没有学好的平时范围 → 判不了；有一项是这次发布带来的变差 → worse；看着变差、换完之后剩下的请求却不够看 → 样本不够；
 // 发布前就高过平时、之后没有明显更高的 → already，之后回来了的 → better；只在换版那几分钟高过的 → blip。
 // 只看往上走：错误率、延迟变低不算变差。c.Verdict 是先看的那一次判的（没有为 nil）：那时说换版时出过错、慢了一下的，
@@ -184,7 +186,7 @@ func judgeCompare(c *model.ReleaseCompare, usual map[string]model.ReleaseUsualRa
 	}
 	from, err1 := time.Parse(time.RFC3339, c.After.From)
 	to, err2 := time.Parse(time.RFC3339, c.After.To)
-	short := err1 != nil || err2 != nil || to.Sub(from) < VerdictMinDuration
+	short := err1 != nil || err2 != nil || to.Sub(from) < cmp.Or(read.least, VerdictMinDuration)
 	var gone *model.ReleaseVerdictMetric
 	if !short {
 		var err error

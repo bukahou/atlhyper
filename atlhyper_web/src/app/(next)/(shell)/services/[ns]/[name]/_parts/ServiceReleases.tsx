@@ -111,9 +111,10 @@ function ReleaseDetail({ release, limits, now }: { release: ServiceRelease; limi
             { key: "before", when: fill(r.before, { m: minutesOf(cmp.before) }), w: cmp.before },
             // 前后有一边高过平时时后端才给：看是不是发布前就那样
             ...(cmp.lately ? [{ key: "lately", when: fill(r.lately, { m: minutesOf(cmp.lately) }), w: cmp.lately }] : []),
-            { key: "after", when: fill(r.after, { m: minutesOf(cmp.after) }), w: cmp.after },
+            // 换得慢、先放一成的，后端从换完之后重新看一段
+            { key: "after", when: fill(cmp.after.from > cmp.before.to ? r.settled : r.after, { m: minutesOf(cmp.after) }), w: cmp.after },
             // 整个发布后看着变差时后端才给：看是换版那几分钟的事还是新版的事
-            ...(cmp.settled ? [{ key: "settled", when: fill(r.settled, { m: minutesOf(cmp.settled) }), w: cmp.settled }] : []),
+            ...(cmp.settled && cmp.settled.from !== cmp.after.from ? [{ key: "settled", when: fill(r.settled, { m: minutesOf(cmp.settled) }), w: cmp.settled }] : []),
           ].map(({ key, when, w }) => ({ key, cells: { when, ...Object.fromEntries(METRICS.map((k) => [k, <span key={k} className="mono">{cell(w, k)}</span>])) } }))}
         />
       )}
