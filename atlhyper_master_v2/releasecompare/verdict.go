@@ -39,11 +39,13 @@ type verdictMetric struct {
 	alreadyOver func(lately, before *model.ReleaseWindow, high float64) bool
 	// notByChance 这一段高过 high 不只是碰巧；before 是拿来比的发布前那一段，没有可比的为 nil
 	notByChance func(w, before *model.ReleaseWindow, high float64) bool
+	// slight 这一段高过 high，可是比 before 只差一点点，谁也感觉不到（slight.go）；不看这一样的为 nil
+	slight func(w, before *model.ReleaseWindow, high float64) bool
 }
 
 var verdictMetrics = []verdictMetric{
-	{"errorPct", "apm_error_rate", func(w *model.ReleaseWindow) float64 { return w.ErrorPct }, failsClearlyMore, failingBefore, failsEnough},
-	{"p99Ms", aiops.MetricAPMP99Latency, func(w *model.ReleaseWindow) float64 { return w.P99Ms }, clearlySlower, slowBefore, slowAllOver},
+	{"errorPct", "apm_error_rate", func(w *model.ReleaseWindow) float64 { return w.ErrorPct }, failsClearlyMore, failingBefore, failsEnough, nil},
+	{"p99Ms", aiops.MetricAPMP99Latency, func(w *model.ReleaseWindow) float64 { return w.P99Ms }, clearlySlower, slowBefore, slowAllOver, slightlySlower},
 }
 
 // failsClearlyMore 已经在出错的，到多少算又差了一截：与「人认下的水平」之上再报用同一条线（sustained.AcceptedErrorLine：1.5 倍，很高时至少再多一成）。
@@ -144,18 +146,26 @@ func startOf(c *model.ReleaseCompare, v model.ReleaseVerdictMetric) *model.Relea
 	return nil
 }
 
-// looksWorse 这一段（整个发布后，或换完之后）看着变差了：高过平时，并且不是发布前就那样
+// looksWorse 这一段（整个发布后，或换完之后）看着变差了：高过平时，不是只差一点点，并且不是发布前就那样
 func (m verdictMetric) looksWorse(c *model.ReleaseCompare, w *model.ReleaseWindow, high float64) bool {
-	return m.value(w) > high && (!m.wasOver(c, high) || m.clearlyWorse(justBefore(c), w))
+	return m.value(w) > high && !m.onlySlightly(c, w, high) && (!m.wasOver(c, high) || m.clearlyWorse(justBefore(c), w))
 }
 
 // certain 这一段高过平时不只是碰巧
 func (m verdictMetric) certain(c *model.ReleaseCompare, w *model.ReleaseWindow, high float64) bool {
-	before := m.from(c, high)
-	if !enoughRequests(before) {
-		before = nil
+	return m.notByChance(w, m.against(c, high), high)
+}
+
+func (m verdictMetric) onlySlightly(c *model.ReleaseCompare, w *model.ReleaseWindow, high float64) bool {
+	return m.slight != nil && m.slight(w, m.against(c, high), high)
+}
+
+// against 和发布前的哪一段比：from 那一段；请求不够、没有可比的为 nil
+func (m verdictMetric) against(c *model.ReleaseCompare, high float64) *model.ReleaseWindow {
+	if before := m.from(c, high); enoughRequests(before) {
+		return before
 	}
-	return m.notByChance(w, before, high)
+	return nil
 }
 
 // judgeCompare 判一次发布（c.Before、c.After 已有）。这次发布没记下当时的范围 → 只给数；发布后不满样本门槛（least、VerdictMinRequests）→ 样本不够；
@@ -238,7 +248,10 @@ func judgeCompare(c *model.ReleaseCompare, usual map[string]model.ReleaseUsualRa
 		case m.clearlyWorse(w, justBefore(c)):
 			one.Already, better = true, true
 		}
-		one.ByChance = one.After > high && !one.Worse && !one.Already && !one.Blip && !one.Daily && !one.Mix
+		if one.After > high && !one.Worse && !one.Already && !one.Blip && !one.Daily && !one.Mix {
+			one.Slight = m.onlySlightly(c, c.After, high)
+			one.ByChance = !one.Slight
+		}
 		v.Metrics = append(v.Metrics, one)
 	}
 	if gone != nil {

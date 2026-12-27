@@ -90,7 +90,7 @@ test("发布卡片：查过发布前最后几分钟的多一行，看得出是�
 test("发布卡片：只在换版那几分钟出过错的写失败了几个，多一行换完之后的数，不是红的；手机上看得全", async ({ page: p, app, backend, t }) => {
   const r = t.ui.services.detail.releases;
   const one = checkoutReleases.releases[0];
-  const metrics = [{ metric: "errorPct" as const, after: 2, high: 0.9, worse: false, already: false, blip: true, byChance: false, daily: false, mix: false }, { metric: "p99Ms" as const, after: 410, high: 520, worse: false, already: false, blip: false, byChance: false, daily: false, mix: false }];
+  const metrics = [{ metric: "errorPct" as const, after: 2, high: 0.9, worse: false, already: false, blip: true, byChance: false, slight: false, daily: false, mix: false }, { metric: "p99Ms" as const, after: 410, high: 520, worse: false, already: false, blip: false, byChance: false, slight: false, daily: false, mix: false }];
   const compare = { ...one.compare!, settled: { ...one.compare!.after!, from: ago(48 * MINUTE), requests: 520, errorPct: 0 }, switching: { minutes: 4, requests: 80, failed: 12 }, verdict: { status: "blip" as const, metrics } };
   backend.on("GET /api/v2/observe/services/{namespace}/{name}/releases", { ...checkoutReleases, releases: [{ ...one, compare }] });
   await app.open(paths.service("shop", "checkout"));

@@ -124,6 +124,7 @@ export const servicesZh = {
       verdictBlipOver: "换完之后没有变差。",
       verdictByChance: "{metric} {after}，高过平时的上沿 {high}，但只是碰巧有几个慢的，不算变慢。",
       verdictByChanceErrors: "错误率 {after}，高过平时的上沿 {high}，但只失败了一两个请求，不算错误变多。",
+      verdictSlight: "{metric} {after}，比平时高一点，但比发布前只慢了几毫秒，感觉不到，不算变慢。",
       verdictGone: "每分钟的请求从 {high} 个变成 {after} 个",
       verdictDaily: "{metric} {after}，高过平时的上沿 {high}，但前几天这个时候也都这样，不是这次发布带来的。",
       verdictMix: "{metric} {after}，高过平时的上沿 {high}，但只是慢的接口用得多了，每个接口都没有变慢。",

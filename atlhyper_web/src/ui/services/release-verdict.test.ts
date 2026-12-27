@@ -7,7 +7,7 @@ const units = servicesZh.units;
 const limits = { minutes: 15, requests: 30 };
 type Compare = NonNullable<Parameters<typeof releaseVerdictText>[0]>;
 type Metric = NonNullable<Compare["verdict"]>["metrics"][number];
-const metric = (name: Metric["metric"], after: number, high: number, over: Partial<Metric> = {}): Metric => ({ metric: name, after, high, worse: false, already: false, blip: false, byChance: false, daily: false, mix: false, ...over });
+const metric = (name: Metric["metric"], after: number, high: number, over: Partial<Metric> = {}): Metric => ({ metric: name, after, high, worse: false, already: false, blip: false, byChance: false, slight: false, daily: false, mix: false, ...over });
 /** 判成什么；换完之后、换版那几分钟平常没有 */
 const say = (status: NonNullable<Compare["verdict"]>["status"], metrics: Metric[] = [], more: Partial<Compare> = {}) => releaseVerdictText({ settled: null, switching: null, ...more, verdict: { status, metrics } }, limits, r, units);
 
@@ -52,6 +52,7 @@ describe("发布后变没变坏的那一句", () => {
     const chance = metric("p99Ms", 900, 200, { byChance: true });
     expect(say("normal", [metric("errorPct", 0, 1), chance])).toEqual({ tone: "ok", text: "发布后仍在这个服务平时的范围以内：错误率。P99 900 毫秒，高过平时的上沿 200 毫秒，但只是碰巧有几个慢的，不算变慢。" });
     expect(say("normal", [chance])?.text).toBe("P99 900 毫秒，高过平时的上沿 200 毫秒，但只是碰巧有几个慢的，不算变慢。");
+    expect(say("normal", [metric("p99Ms", 1.39, 1.2, { slight: true })])?.text).toBe("P99 1 毫秒，比平时高一点，但比发布前只慢了几毫秒，感觉不到，不算变慢。");
     expect(say("normal", [metric("errorPct", 3.33, 1, { byChance: true })])?.text).toBe("错误率 3.33%，高过平时的上沿 1%，但只失败了一两个请求，不算错误变多。");
   });
 });

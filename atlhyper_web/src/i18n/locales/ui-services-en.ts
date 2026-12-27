@@ -116,6 +116,7 @@ export const servicesEn: typeof servicesZh = {
       verdictBlipOver: "No worse since then.",
       verdictByChance: "{metric} is {after}, above the usual upper bound ({high}), but only because a few requests happened to be slow. That doesn’t count as slower.",
       verdictByChanceErrors: "The error rate is {after}, above the usual upper bound ({high}), but only one or two requests failed. That doesn’t count as more errors.",
+      verdictSlight: "{metric} is {after}, slightly above usual, but only a few milliseconds slower than before the release. Nobody would notice, so it doesn’t count as slower.",
       verdictGone: "requests went from {high} to {after} per minute",
       verdictDaily: "{metric} is {after}, above the usual upper bound ({high}), but it looks the same at this time on recent days, so this release isn’t the cause.",
       verdictMix: "{metric} is {after}, above the usual upper bound ({high}), but only because slow endpoints were used more. No endpoint got slower.",

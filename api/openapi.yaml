@@ -10362,7 +10362,7 @@ components:
     ReleaseVerdictMetric:
       type: object
       additionalProperties: false
-      required: [metric, after, high, worse, already, blip, byChance, daily, mix]
+      required: [metric, after, high, worse, already, blip, byChance, slight, daily, mix]
       properties:
         metric:
           type: string
@@ -10386,6 +10386,9 @@ components:
         byChance:
           type: boolean
           description: 高过上沿的只是碰巧几个请求，不算变慢、错误变多
+        slight:
+          type: boolean
+          description: 高过上沿，可是比发布前只慢了几毫秒，感觉不到，不算变慢
         daily:
           type: boolean
           description: 高过上沿，可是前几天这个时候都这样（每天的批处理），不是这次发布带来的
