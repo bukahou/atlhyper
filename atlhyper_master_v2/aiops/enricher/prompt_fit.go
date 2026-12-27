@@ -29,7 +29,7 @@ func shrinkOrder(pc *prompts.IncidentPromptContext) []*string {
 	return []*string{&pc.ConcurrentIncidents, &pc.HistoricalContext, &pc.Previous, &pc.PeerPods, &pc.WorkloadConstraints, &pc.EntryPath, &pc.CodeLocations,
 		&pc.Platform,
 		&pc.NodeResources, &pc.SLOContext, &pc.JobStates, &pc.RecentErrorTraces, &pc.CoGroup, &pc.Links, &pc.K8sEvents, &pc.DetectorTarget, &pc.ConditionTarget,
-		&pc.Plans, &pc.PodStates, &pc.AffectedEntities, &pc.TimelineText, &pc.RootCauseEntity, &pc.IncidentSummary}
+		&pc.Plans, &pc.PodStates, &pc.LastRunLogs, &pc.AffectedEntities, &pc.TimelineText, &pc.RootCauseEntity, &pc.IncidentSummary}
 }
 
 // fitSections 逐节缩短直到整条提示在上限以内。各节都是重要的（或最近的）写在前面，留开头；时间线从早到晚写，留最后几行
@@ -40,7 +40,7 @@ func fitSections(pc *prompts.IncidentPromptContext, size func(*prompts.PromptPai
 			if size(prompt) <= MaxPromptChars {
 				return prompt
 			}
-			if section == &pc.TimelineText {
+			if section == &pc.TimelineText || section == &pc.LastRunLogs { // 日志看末尾
 				*section = tailLines(*section, floor)
 			} else {
 				*section = headLines(*section, floor)

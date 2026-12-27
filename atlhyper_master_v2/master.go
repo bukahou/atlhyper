@@ -443,11 +443,8 @@ func NewMaster() (*Master, error) {
 	aiopsEnricher.SetChanges(q)        // 上一份调查结论之后有没有新的变更：没有新证据时自动深度分析沿用它
 	log.Info("查询层初始化完成")
 
-	// 初始化 SLO 写入服务
-	sloOps := operations.NewSLOService(db.SLO)
-
-	// 初始化 GitHub 集成写入服务
-	githubOps := operations.NewGitHubService(db.GitHubInstall)
+	// SLO、GitHub 集成的写入服务
+	sloOps, githubOps := operations.NewSLOService(db.SLO), operations.NewGitHubService(db.GitHubInstall)
 
 	// 网页登录的会话：短期访问令牌 + 可轮换的刷新令牌（会话记在库里，退出、停用即时作废）
 	sessions := session.NewSessionManager(session.Config{
@@ -610,6 +607,7 @@ func NewMaster() (*Master, error) {
 		return nil, fmt.Errorf("初始化 AI 工具底座: %w", err)
 	}
 	aiService.SetToolBase(toolBase)
+	aiopsEnricher.SetTools(toolBase) // 初步看法的材料：退出过的容器最后的日志
 	// 回答旁「引用的数据」与「你还可以」：快照里的现值与曲线、事件状态、有没有等批准的方案
 	aiService.SetRefResolver(aitools.NewRefResolver(store, aiopsEngine, planner, podMetrics))
 	aiService.SetErrorGroupNames(errorGroups) // 步骤里按指纹查错误时写这种错误的名字

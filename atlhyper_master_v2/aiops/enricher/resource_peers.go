@@ -32,6 +32,7 @@ type peerEvidence struct {
 	// incidentsUnknown 这段时间的事件读不出：有没有开事件写不知道
 	incidentsUnknown bool
 	total            int
+	others           int // 同命名空间里容器名不同的别的 Pod 有几个：不拿来对照，但不能说成没有别的 Pod
 	pods             []peerPod
 }
 
@@ -92,6 +93,7 @@ func collectPeers(snap *cluster.ClusterSnapshot, pods []string, incidents []*dat
 			}
 		}
 		if len(same) == 0 {
+			out.others++
 			continue
 		}
 		key := aiops.EntityKey(ns, "pod", p.Summary.Name)
@@ -134,7 +136,11 @@ func (r *resourceEvidence) renderPeers(loc *time.Location) string {
 	ns, _, _ := aiops.SplitEntityKey(p.subject)
 	head := fmt.Sprintf("同一个容器名 %s（与 %s 相同），同命名空间 %s 里", strings.Join(p.containers, "、"), aiops.DescribeEntity(p.subject), ns)
 	if p.total == 0 {
-		return head + "没有别的 Pod"
+		text := fmt.Sprintf("同命名空间 %s 里没有同名容器（%s）的其他 Pod", ns, strings.Join(p.containers, "、"))
+		if p.others > 0 {
+			text += fmt.Sprintf("；别的 Pod 有 %d 个，跑的是别的容器，不拿来对照", p.others)
+		}
+		return text
 	}
 	var b strings.Builder
 	if p.total > len(p.pods) {
