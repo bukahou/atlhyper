@@ -85,6 +85,8 @@ type SummaryFacts struct {
 	Raw        string                       `json:"raw,omitempty"`
 	Inner      *SummaryFacts                `json:"inner,omitempty"`
 	Round      *RoundFacts                  `json:"round,omitempty"`
+	// Missed 监控数据又有了：断着的时候坏过又好了的几个，要紧的在前；比 Count 少时末尾写一共几个
+	Missed []aiops.MissedTrouble `json:"missed,omitempty"`
 
 	// Serving 主体是工作负载：说的那一刻要几个副本、能用的几个；ServingWas 变重之前告诉人时能用的几个（知道时）
 	Serving    *aiops.WorkloadReplicas `json:"serving,omitempty"`

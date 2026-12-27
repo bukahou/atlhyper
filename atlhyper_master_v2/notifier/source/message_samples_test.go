@@ -138,6 +138,11 @@ func messageSamples(at time.Time) []sample {
 	openAgain.EndsAt = &at
 	openAgain.SummaryFacts.Left = []string{"ops/service/birch@prod"}
 	openAgain.SayLasted()
+	backAgain := func(missed []aiops.MissedTrouble) alert.Alert {
+		a := telemetryBackAlert("prod", at, missed)
+		a.StartsAt = at.Add(-40 * time.Minute)
+		return a
+	}
 	cert := func(left time.Duration) alert.Alert {
 		return fired(func(t *aiops.IncidentTransition) {
 			detector(t)
@@ -189,6 +194,9 @@ func messageSamples(at time.Time) []sample {
 		{name: "监控数据断了", item: item(telemetryGapAlert("prod", telemetrygap.State{LastDataAt: at.Add(-12 * time.Minute)}, at))},
 		{name: "存监控数据的库查不了", item: item(telemetryGapAlert("prod", telemetrygap.State{LastDataAt: at.Add(-40 * time.Minute), QueryFailed: true}, at))},
 		{name: "监控数据断了，再提醒", item: template.Item{Alert: telemetryGapAlert("prod", telemetrygap.State{LastDataAt: at.Add(-4 * time.Hour)}, at.Add(-228*time.Minute)), Kind: alert.KindRepeat}},
+		{name: "监控数据又有了，断着的时候一个服务坏过又好了", item: item(backAgain([]aiops.MissedTrouble{{Subject: "shop/service/catalog@prod", Kind: aiops.TroubleFailing, Minutes: 26}}))},
+		{name: "监控数据又有了，断着的时候好几个坏过又好了", item: item(backAgain([]aiops.MissedTrouble{{Subject: "shop/service/catalog@prod", Kind: aiops.TroubleFailing, Minutes: 26}, {Subject: "shop/service/cart@prod", Kind: aiops.TroubleFailing, Minutes: 26},
+			{Subject: "web/service/search@prod", Kind: aiops.TroubleSlow, Minutes: 12}, {Subject: "web/service/docs@prod", Kind: aiops.TroubleSlow, Minutes: 8}}))},
 		{name: "一台节点的时钟慢", item: item(began(at.Add(-15*time.Minute), nodeNote("prod", "node-3", alert.NodeClockFingerprint("prod", "node-3"), alert.SignalNodeClockOff, alert.SummaryFacts{Code: alert.SummaryNodeClockBehind, Count: 245})))},
 		{name: "一台节点的监控断了", item: item(began(at.Add(-15*time.Minute), nodeNote("prod", "node-2", alert.NodeAgentFingerprint("prod", "node-2"), alert.SignalNodeAgentGone, alert.SummaryFacts{Code: alert.SummaryNodeAgentGone, LastedSeconds: 900})))},
 		{name: "各台节点的监控都断了", item: item(began(at.Add(-15*time.Minute), noteAlert("prod", alert.NodeAgentFingerprint("prod", ""), alert.SignalNodeAgentsGone, alert.SummaryFacts{Code: alert.SummaryNodeAgentsGone, LastedSeconds: 900})))},

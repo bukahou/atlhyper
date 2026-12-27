@@ -12,6 +12,10 @@ type TimedCopy struct {
 	ConditionTooLow, ConditionTooHigh string
 	// TelemetryNoDataFor 监控数据断了多久：{span}
 	TelemetryNoDataFor, TelemetryQueryFailedFor string
+	// MissedOne 断着的时候坏过又好了的：{back}（监控数据又有了）{list}；MissedMany 不止一个
+	MissedOne, MissedMany string
+	// MissedKinds 怎么坏的（aiops.Trouble）→ {name} {n}
+	MissedKinds map[string]string
 }
 
 var zhTimed = TimedCopy{
@@ -23,6 +27,9 @@ var zhTimed = TimedCopy{
 	ConditionTooHigh:        "；最近 {span}一直在 {low}–{high} 之间，这条线多半定得太高",
 	TelemetryNoDataFor:      "已经 {span}没有新的监控数据，应用好不好现在不知道：先看 Station 里的采集器",
 	TelemetryQueryFailedFor: "存监控数据的 ClickHouse 已经 {span}查不了，应用好不好现在不知道：先看它在不在跑",
+	MissedOne:               "{back}；断着的时候 {list}，已经好了",
+	MissedMany:              "{back}；断着的时候 {list}，都已经好了",
+	MissedKinds:             map[string]string{"failing": "{name} 失败过大约 {n} 分钟", "slow": "{name} 慢过大约 {n} 分钟"},
 }
 
 var jaTimed = TimedCopy{
@@ -34,6 +41,9 @@ var jaTimed = TimedCopy{
 	ConditionTooHigh:        "。直近 {span}はずっと {low}–{high} の範囲で、このしきい値は高すぎる可能性が高いです",
 	TelemetryNoDataFor:      "新しい監視データが {span}届いていません。アプリの状態は今わかりません：まず Station のコレクターを確認してください",
 	TelemetryQueryFailedFor: "監視データを保存する ClickHouse を {span}照会できません。アプリの状態は今わかりません：まず ClickHouse が動いているか確認してください",
+	MissedOne:               "{back}。途絶中に {list}、すでに回復済み",
+	MissedMany:              "{back}。途絶中に {list}、いずれも回復済み",
+	MissedKinds:             map[string]string{"failing": "{name} が約 {n} 分間失敗", "slow": "{name} が約 {n} 分間遅延"},
 }
 
 var enTimed = TimedCopy{
@@ -45,4 +55,7 @@ var enTimed = TimedCopy{
 	ConditionTooHigh:        "; it has stayed between {low} and {high} for the last {span}, so this line is probably set too high",
 	TelemetryNoDataFor:      "No new monitoring data for {span}, so AtlHyper can’t tell whether your apps are fine: check the collector in the Station first",
 	TelemetryQueryFailedFor: "ClickHouse, which stores the monitoring data, hasn’t answered queries for {span}, so AtlHyper can’t tell whether your apps are fine: check whether it is running",
+	MissedOne:               "{back}; meanwhile {list}, fine again now",
+	MissedMany:              "{back}; meanwhile {list}, all fine again now",
+	MissedKinds:             map[string]string{"failing": "{name} failed for about {n} min", "slow": "{name} was slow for about {n} min"},
 }

@@ -103,3 +103,10 @@ func AppKey(subject string) string {
 	}
 	return ns + "/" + name
 }
+
+// MissedTrouble 监控数据断着的那一段里坏过、已经好了的一个服务
+type MissedTrouble struct {
+	Subject string  `json:"subject"`
+	Kind    Trouble `json:"kind"` // TroubleFailing / TroubleSlow
+	Minutes int     `json:"minutes"`
+}

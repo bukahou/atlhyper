@@ -45,7 +45,7 @@ type releaseWord struct {
 // watchScene 留着各段请求的集群，照 NewMaster 接上「每次发布之后有没有变差」
 func watchScene(probed probes.CommandRunner, m *flowMaster, rec *changes.ChangeRecorder) *releasecompare.Watcher {
 	w, ok := probed.(*sceneWorld)
-	if !ok || w.archive == nil {
+	if !ok || !w.ships {
 		return nil
 	}
 	svc := query.NewQueryService(query.QueryServiceDeps{Store: m.store, AIOpsEngine: m.engine, ChangeEventRepo: m.db.ChangeEvents, AdminRepos: query.AdminRepos{Command: m.db.Command}})
@@ -62,7 +62,7 @@ func (r *randomPlay) buildClaims(w *sceneWorld) {
 	if r.plan.offNode != "" {
 		w.node(r.plan.offNode).skew = r.plan.offBy
 	}
-	if r.plan.theme == themeShips {
+	if w.ships = r.plan.theme == themeShips; w.ships || r.plan.theme == themeBlind {
 		w.archive = map[string][]archivedSlot{}
 	}
 	r.places = map[string]*sceneDependency{}

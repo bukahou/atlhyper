@@ -41,6 +41,8 @@ type Config struct {
 	HeartbeatEnabled func() bool
 	// Telemetry 各集群监控数据断没断；nil = 不看
 	Telemetry source.TelemetryGapReader
+	// Missed 监控数据断着的那一段里坏过又好了的；nil = 不看
+	Missed source.MissedReader
 	// Clocks 各集群的时钟与主控差多少；nil = 不看
 	Clocks source.ClockReader
 	// TraceShare 各集群的链路只剩平时的几成；nil = 不看
@@ -118,6 +120,7 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 			CheckInterval: cfg.HeartbeatCheckInterval,
 			OfflineAfter:  cfg.HeartbeatOfflineAfter,
 			Enabled:       cfg.TelemetryGapEnabled,
+			Missed:        cfg.Missed,
 		}),
 		notes: source.NewDataNoteSource(cfg.Agents, cfg.Clocks, cfg.TraceShare, cfg.Repos.Alerts, alertPipeline, source.DataNoteConfig{CheckInterval: cfg.HeartbeatCheckInterval, Enabled: cfg.TelemetryGapEnabled,
 			NodeAgents: cfg.NodeAgents, NodeAgentEnabled: cfg.NodeAgentEnabled}),

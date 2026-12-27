@@ -6,6 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/writinglang"
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -16,14 +17,20 @@ import (
 	"AtlHyper/atlhyper_master_v2/notifier"
 	"AtlHyper/atlhyper_master_v2/notifier/source"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
+	"AtlHyper/atlhyper_master_v2/whileblind"
 	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // newNodeAgents 各台节点上的 Agent 断没断：每份快照判一次，通知模块读
 func newNodeAgents() *nodeagents.Memory { return nodeagents.NewMemory() }
 
+// missedTroubles 监控数据断着的那一段里坏过又好了的，数据回来之后经 Station 回头看
+func missedTroubles(apm apmwindow.Querier, hours aiops.ServiceHourReader) source.MissedReader {
+	return whileblind.NewReader(apm, hours)
+}
+
 // notifierConfig 通知模块的配置：告警来源读哪里、自带检测里只发告警的几项开没开
-func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine, store datahub.Store, detectors *detector.SwitchService, telemetry *telemetrygap.Memory, clocks *clockdiff.Memory, nodeAgents *nodeagents.Memory, location *time.Location, language *writinglang.Settings) notifier.Config {
+func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine, store datahub.Store, detectors *detector.SwitchService, telemetry *telemetrygap.Memory, clocks *clockdiff.Memory, nodeAgents *nodeagents.Memory, missed source.MissedReader, location *time.Location, language *writinglang.Settings) notifier.Config {
 	traces, _ := engine.(source.TraceShareReader)
 	return notifier.Config{
 		Repos:                  notifyPipelineRepos(db, engine),
@@ -37,6 +44,7 @@ func notifierConfig(cfg *config.AppConfig, db *database.DB, engine aiops.Engine,
 		HeartbeatOfflineAfter:  cfg.DataHub.HeartbeatExpire,
 		HeartbeatEnabled:       func() bool { return detectors.Enabled(model.DetectorAgentOffline) },
 		Telemetry:              telemetry,
+		Missed:                 missed,
 		Clocks:                 clocks,
 		TraceShare:             traces,
 		TelemetryGapEnabled:    func() bool { return detectors.Enabled(model.DetectorTelemetryGap) },

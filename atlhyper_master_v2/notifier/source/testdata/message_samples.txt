@@ -173,6 +173,20 @@
 先去看: 采集器（OTel Collector）是不是停了，再看它往 ClickHouse 写有没有报错
 开始时间: 2026-12-23 23:30:00 UTC
 
+=== zh · 监控数据又有了，断着的时候一个服务坏过又好了 ===
+[prod] 好了 · 监控数据断了 · 监控数据又有了；断着的时候 catalog 失败过大约 26 分钟，已经好了
+
+变化: 恢复
+持续时间: 40 分钟
+开始时间: 2026-12-24 02:50:00 UTC
+
+=== zh · 监控数据又有了，断着的时候好几个坏过又好了 ===
+[prod] 好了 · 监控数据断了 · 监控数据又有了；断着的时候 catalog 失败过大约 26 分钟、cart 失败过大约 26 分钟、search 慢过大约 12 分钟 等 4 个，都已经好了
+
+变化: 恢复
+持续时间: 40 分钟
+开始时间: 2026-12-24 02:50:00 UTC
+
 === zh · 一台节点的时钟慢 ===
 [prod] 中 · 节点 node-3 · 时钟比别的机器慢 4 分 5 秒，它上面的日志、链路写的时刻都差这么多。不急，检测照常；请检查这台的对时（NTP）
 
@@ -809,6 +823,20 @@
 最初に見る所: コレクター（OTel Collector）が止まっていないか、次に ClickHouse への書き込みでエラーが出ていないか
 開始時刻: 2026-12-23 23:30:00 UTC
 
+=== ja · 监控数据又有了，断着的时候一个服务坏过又好了 ===
+[prod] 復旧 · 監視データが途絶 · 監視データが再び届いています。途絶中に catalog が約 26 分間失敗、すでに回復済み
+
+変化: 復旧
+継続時間: 40 分
+開始時刻: 2026-12-24 02:50:00 UTC
+
+=== ja · 监控数据又有了，断着的时候好几个坏过又好了 ===
+[prod] 復旧 · 監視データが途絶 · 監視データが再び届いています。途絶中に catalog が約 26 分間失敗、cart が約 26 分間失敗、search が約 12 分間遅延 など 4 件、いずれも回復済み
+
+変化: 復旧
+継続時間: 40 分
+開始時刻: 2026-12-24 02:50:00 UTC
+
 === ja · 一台节点的时钟慢 ===
 [prod] 中 · ノード node-3 · 時計がほかのマシンより 4 分 5 秒遅れていて、このノード上のログ・トレースの時刻はその分ずれています。検知は通常どおりで、急ぎではありません。このノードの時刻同期（NTP）を確認してください
 
@@ -1444,6 +1472,20 @@ Duration: 4h
 Not watched meanwhile: Error rate, latency, request volume and error logs of services, whether sites open from outside, and node disks: AtlHyper won’t notify you if these get worse. Pods, nodes and Jobs are still watched. Open incidents stay as they are and aren’t marked as recovered
 Check first: whether the collector (OTel Collector) has stopped, then whether it gets errors writing to ClickHouse
 Started: 2026-12-23 23:30:00 UTC
+
+=== en · 监控数据又有了，断着的时候一个服务坏过又好了 ===
+[prod] Recovered · Monitoring data lost · Monitoring data is coming in again; meanwhile catalog failed for about 26 min, fine again now
+
+Change: Recovered
+Duration: 40 min
+Started: 2026-12-24 02:50:00 UTC
+
+=== en · 监控数据又有了，断着的时候好几个坏过又好了 ===
+[prod] Recovered · Monitoring data lost · Monitoring data is coming in again; meanwhile catalog failed for about 26 min, cart failed for about 26 min, search was slow for about 12 min (4 in total), all fine again now
+
+Change: Recovered
+Duration: 40 min
+Started: 2026-12-24 02:50:00 UTC
 
 === en · 一台节点的时钟慢 ===
 [prod] Medium · Node node-3 · its clock is 4 min 5 s behind the other machines, so times on its logs and traces are off by that much. Not urgent, detection still works; check its time sync (NTP)

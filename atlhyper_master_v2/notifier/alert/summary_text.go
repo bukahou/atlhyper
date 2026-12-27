@@ -42,7 +42,7 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		}
 	}
 	if plain, ok := plainSummaries[f.Code]; ok {
-		return plain(t)
+		return f.withMissed(c, plain(t))
 	}
 	switch f.Code {
 	case SummaryClockBehind:

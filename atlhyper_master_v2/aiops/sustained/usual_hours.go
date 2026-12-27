@@ -75,6 +75,28 @@ func (u *UsualHours) SameTimeOf(key string, from, to, before, now time.Time, fai
 	return out, len(more) >= knownDays
 }
 
+// Lines 一个服务差到多少算变差：失败的占几成（0–1）、P95 多少毫秒。与持续变差的检测同一条线
+type Lines struct{ ErrorRate, P95Ms float64 }
+
+// Lines 服务 key 在 at 这个时刻的线；前几天这个时候与之前的几个小时都没有可比的，ok 为假
+func (u *UsualHours) Lines(key string, at, now time.Time) (out Lines, ok bool) {
+	if u == nil {
+		return out, false
+	}
+	usual := u.hours.usualAt(key, at, at)
+	failing, slow := usual.highest((*hourOf).errorRate, enoughRequests), usual.highest(func(h *hourOf) float64 { return h.p95 }, enoughRequests)
+	errors, known := failing.line()
+	p95, slowKnown := slow.line()
+	if !known || !slowKnown {
+		return out, false
+	}
+	times := 1.0
+	if failing.days == 0 {
+		times = unknownTimes
+	}
+	return Lines{ErrorRate: max(MinErrorPercent/100.0, times*ErrorTimes*errors), P95Ms: max(times*LatencyTimes*p95, p95+MinSlowerMs)}, true
+}
+
 // QuietAt 前几天 [from, to) 这个时候与紧接着的一个小时，每分钟最少有几个请求（取中间的一天）；可比的不到 knownDays 天时 ok 为假
 func (u *UsualHours) QuietAt(key string, from, to, now time.Time) (perMinute float64, ok bool) {
 	if u == nil {

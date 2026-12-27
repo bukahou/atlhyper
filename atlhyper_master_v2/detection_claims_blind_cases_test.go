@@ -107,7 +107,8 @@ var blindCases = []claimCase{
 	},
 	{
 		name:   "库写不进去的四十分钟里，一个服务坏了二十五分钟又好了",
-		causes: []claimCause{{hit: []string{"catalog"}}},
+		causes: []claimCause{{hit: []string{"catalog"}, unseen: true}},
+		world:  func(w *sceneWorld) { w.archive = map[string][]archivedSlot{} },
 		play: func(p *detectionPlay) {
 			p.w.writeStops()
 			p.w.app("catalog").fails = during(p.broke.Add(5*time.Minute), 25*time.Minute, 0.002, 0.4)
