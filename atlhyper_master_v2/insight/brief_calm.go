@@ -116,12 +116,17 @@ func scopePhrases(in calmInput, telemetry model.SignalFreshnessItem, learning bo
 			but = append(but, model.NewPhrase(CodeBriefUnsure, map[string]any{"count": n}))
 		}
 	}
+	odd := 0
+	if in.risk != nil {
+		notes, more := anomalyNotes(in.risk)
+		odd = len(notes) + more
+	}
 	code := CodeBriefScope
 	switch {
 	case learning || in.risk == nil || in.slo == nil || in.services == nil:
 		code = CodeBriefScopeWatched
-	case in.risk.AnomalyCount > 0:
-		params["count"] = in.risk.AnomalyCount
+	case odd > 0:
+		params["count"] = odd
 		code = CodeBriefScopeExcept
 	case len(but) > 0:
 		code = CodeBriefScopeBut

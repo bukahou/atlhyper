@@ -120,7 +120,11 @@ func TestWatch_NodeSaysWhichAndHowMuch(t *testing.T) {
 	} {
 		s := calm()
 		s.risk = &aiops.ClusterRisk{AnomalyCount: 1, Anomalies: []*aiops.EntityRisk{{EntityType: "node", Name: "node-1", Signals: c.signals}}}
-		items := s.brief(t).Calm.Watch.Items
+		b := s.brief(t)
+		items := b.Calm.Watch.Items
+		if scope := b.Body[0]; (scope.Code == CodeBriefScopeExcept) != (c.want != nil) {
+			t.Errorf("%s：上面说的几处不太一样要和下面列的对得上：%+v", name, scope)
+		}
 		if c.want == nil {
 			if len(items) != 0 {
 				t.Errorf("%s：不该列出来：%+v", name, items)
