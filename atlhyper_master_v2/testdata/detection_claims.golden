@@ -58,7 +58,7 @@
     1分40秒 [east] 严重 · 入口 pay/billing · billing.example.com 从外面打不开，连着 3 次了，背后的 Deployment pay/billing 一个就绪的都没有
     6分40秒 严重 · 3 个入口同时从外面打不开 · billing.example.com、cart.example.com、gallery.example.com
     6分40秒 高 · 4 个应用同一分钟一起坏了 · billing、gallery、cart、contacts 没就绪；多半是同一个原因，源头还不知道
-    41分15秒 [east] 好了 · 一起坏的 4 个应用都好了：billing、cart、contacts、gallery，一共坏了 29 分钟，还没好的：入口 shop/cart
+    41分15秒 [east] 好了 · 一起坏的 3 个应用都好了：billing、contacts、gallery，一共坏了 29 分钟，还没好的：入口 shop/cart
     51分45秒 [east] 好了 · 3 个入口同时从外面打不开 · 全都好了，一共坏了 51 分钟
 
 同一个原因，三处前后差四分钟

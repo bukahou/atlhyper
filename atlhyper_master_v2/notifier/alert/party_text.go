@@ -114,6 +114,9 @@ func (f *SummaryFacts) oneCauseText(c *wording.Copy, span string) string {
 		before := slices.DeleteFunc(slices.Clone(bad), func(p GroupParty) bool { return p.Added })
 		what = wording.Fill(t.Joined, "list", troublesText(c, added), "before", namesText(c, subjectsOf(before), subjectsOf(bad)))
 	}
+	if good := slices.DeleteFunc(slices.Clone(g.Parties), func(p GroupParty) bool { return !p.Good }); len(good) > 0 && len(good) < len(g.Parties) { // 第一次说的时候已经好了的：算在几个里，也写是谁
+		what = joinTroubles(c, what, wording.Fill(t.Back, "names", namesText(c, subjectsOf(good), subjectsOf(g.Parties))))
+	}
 	switch g.Check {
 	case CoGroupCheckEntry: // 标题里已经写了哪个组件断了、几个网址打不开
 		others := slices.DeleteFunc(slices.Clone(bad), func(p GroupParty) bool {
@@ -145,7 +148,13 @@ func (f *SummaryFacts) oneCauseText(c *wording.Copy, span string) string {
 func (f *SummaryFacts) oneCauseOver(c *wording.Copy) string {
 	g, t := f.Group.filled(), &c.OneCause
 	object, sentence := "", t.OverTogether
-	n, names, hosts := len(g.Parties), namesText(c, subjectsOf(g.Parties), nil), slices.Concat(g.Hosts, g.HostsBack)
+	over := slices.DeleteFunc(subjectsOf(g.Parties), func(subject string) bool { // 同一个应用后面写着还没好的，这里不说它好了
+		return slices.ContainsFunc(f.Left, func(left string) bool { return aiops.AppKey(left) == aiops.AppKey(subject) })
+	})
+	if len(over) == 0 {
+		over = subjectsOf(g.Parties)
+	}
+	n, names, hosts := len(over), namesText(c, over, nil), slices.Concat(g.Hosts, g.HostsBack)
 	switch {
 	case g.Check == CoGroupCheckEntry && g.Shared != nil:
 		object, sentence, n = sharedText(c, g.Shared), t.OverEntry, len(hosts)

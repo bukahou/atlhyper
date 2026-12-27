@@ -76,6 +76,16 @@ func TestOneCauseText_Reminder(t *testing.T) {
 	}
 }
 
+// 第一次说的时候已经好了一个：算在几个里，也写是谁
+func TestOneCauseText_OneAlreadyBack(t *testing.T) {
+	back := party("ops/deployment/kapok", aiops.TroubleDown)
+	back.Good = true
+	f := SummaryFacts{Code: SummaryGroup, Count: 3, Group: &GroupFacts{Check: CoGroupCheckTogether, Parties: []GroupParty{party("shop/deployment/ginkgo", aiops.TroubleDown), party("web/service/cedar@prod", aiops.TroubleFailing), back}}}
+	if got := f.Text(wording.Of(wording.Chinese)); got != "ginkgo 没就绪，cedar 请求失败，kapok 已经好了；毛病不一样，可能是同一个原因，也可能是碰巧" {
+		t.Error(got)
+	}
+}
+
 // 都好了的那一句：哪几个、一共坏了多久、受影响的另外几个
 func TestOneCauseOver(t *testing.T) {
 	parties := []GroupParty{party("crm/deployment/contacts", aiops.TroubleDown), party("pay/deployment/billing", aiops.TroubleDown)}
@@ -89,6 +99,7 @@ func TestOneCauseOver(t *testing.T) {
 		{"同一分钟一起坏的", GroupFacts{Check: CoGroupCheckTogether, Parties: parties}, 0, nil, "一起坏的 2 个应用都好了：contacts、billing，一共坏了 30 分钟"},
 		{"还有受影响的", GroupFacts{Check: CoGroupCheckTogether, Parties: parties}, 3, nil, "一起坏的 2 个应用都好了：contacts、billing，一共坏了 30 分钟，受影响的另外 3 个也好了"},
 		{"还有没好的", GroupFacts{Check: CoGroupCheckTogether, Parties: parties}, 3, []string{"shop/service/gw"}, "一起坏的 2 个应用都好了：contacts、billing，一共坏了 30 分钟，还没好的：服务 shop/gw"},
+		{"同一个应用的服务还没好：不说它好了", GroupFacts{Check: CoGroupCheckTogether, Parties: append([]GroupParty{party("shop/deployment/gw", aiops.TroubleDown)}, parties...)}, 0, []string{"shop/service/gw@prod"}, "一起坏的 2 个应用都好了：contacts、billing，一共坏了 30 分钟，还没好的：服务 shop/gw"},
 		{"共同的数据库", GroupFacts{Check: CoGroupCheckDependency, Shared: &aiops.SharedObject{Kind: aiops.SharedDatabase, Name: "mysql:orders"}, Parties: parties}, 0, nil, "数据库 mysql:orders 拖坏的 2 个服务都好了：contacts、billing，一共坏了 30 分钟"},
 		{"共同的入口", GroupFacts{Check: CoGroupCheckEntry, Shared: &aiops.SharedObject{Kind: "deployment", Namespace: "edge", Name: "tunnel"}, Hosts: []string{"a.example.com"}, HostsBack: []string{"b.example.com"}}, 0, nil, "Deployment edge/tunnel 好了，2 个网址从外面又打得开了，一共坏了 30 分钟"},
 	} {
