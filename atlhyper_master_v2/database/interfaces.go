@@ -80,6 +80,8 @@ type DB struct {
 	ChangeEvents      ChangeEventRepository // 接口定义见 interfaces_change.go
 	// NodeBoots 节点上次见到的开机编号与内核版本（接口定义见 interfaces_node_boot.go）
 	NodeBoots NodeBootRepository
+	// WorkloadImages StatefulSet / DaemonSet 上次见到的镜像（接口定义见 interfaces_workload_images.go）
+	WorkloadImages WorkloadImagesRepository
 	// NewUsuals 「持续变差」里被人认作新的平时的几项（接口定义见 interfaces_new_usual.go）
 	NewUsuals NewUsualRepository
 	// AIToolStats 「AI 应用」页按工具那一栏从库里数的（接口定义见 interfaces_ai_tool_stats.go）

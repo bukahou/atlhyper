@@ -206,7 +206,7 @@ func NewMaster() (*Master, error) {
 	}
 
 	// 4.3 变更记录：比对前后两份快照（发布、扩缩容、改配置、任务、封锁节点、节点重启）；AIOps 引擎读它比出来的节点重启
-	changeRecorder := changes.NewChangeRecorder(store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots).WithWatchStart(db.ClusterWatch)
+	changeRecorder := changes.NewChangeRecorder(store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots).WithWorkloadImages(db.WorkloadImages).WithWatchStart(db.ClusterWatch)
 
 	// 4.4 初始化 AIOps 引擎（复发先记进主库旁边的复发日志，停机时没写进主库的下次启动补写）；计划内的中断（维护时段、停旧起新的发布）不当故障报
 	recurJournal, err := openRecurrenceJournal(dbPath)
