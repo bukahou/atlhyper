@@ -30,7 +30,7 @@ var variables = []string{
 var addressVariables = []string{"AGENT_CLICKHOUSE_ENDPOINT"}
 
 // podOnlyVariables 名字很常见、别的应用也会用的：只有写在自己的 Pod 上时才算（见 IsValueInOwnPod）
-var podOnlyVariables = []string{"CLICKHOUSE_PASSWORD"}
+var podOnlyVariables = []string{"CLICKHOUSE_PASSWORD", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"}
 
 // Variables 全部凭据变量名（测试与说明用）
 func Variables() []string { return slices.Clone(variables) }

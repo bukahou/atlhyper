@@ -25,3 +25,15 @@ func TestIsValue(t *testing.T) {
 		}
 	}
 }
+
+// 名字很常见的几个只在自己的 Pod 上算：别的应用写着的照给
+func TestIsValueInOwnPod(t *testing.T) {
+	for _, name := range []string{"CLICKHOUSE_PASSWORD", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"} {
+		if IsValue(name, "placeholder") || !IsValueInOwnPod(name, "placeholder") || IsValueInOwnPod(name, "") {
+			t.Errorf("%s：别处 = %v，自己的 Pod 上 = %v", name, IsValue(name, "placeholder"), IsValueInOwnPod(name, "placeholder"))
+		}
+	}
+	if !IsValueInOwnPod("AGENT_MASTER_TOKEN", "placeholder") || IsValueInOwnPod("MASTER_TIMEZONE", "UTC") {
+		t.Error("其余与 IsValue 相同")
+	}
+}
