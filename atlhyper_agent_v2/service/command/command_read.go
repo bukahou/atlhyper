@@ -91,7 +91,7 @@ func (s *commandService) handleGetSecret(ctx context.Context, cmd *command.Comma
 	if err != nil {
 		return nil, fmt.Errorf("判断不了这个 Secret 是不是 AtlHyper 自己的，不给看: 读 Pod: %w", err)
 	}
-	own, err := cluster.IsOwnSecret(secret, cluster.OwnSecretScope{StationNamespace: s.ownNamespace, Pods: pods, Keys: s.envKeysIn(ctx, cmd.Namespace)})
+	own, err := cluster.IsOwnSecret(secret, cluster.OwnScope{StationNamespace: s.ownNamespace, Pods: pods, Keys: s.envKeysIn(ctx, cmd.Namespace)})
 	switch {
 	case err != nil:
 		return nil, fmt.Errorf("判断不了这个 Secret 是不是 AtlHyper 自己的，不给看: %w", err)

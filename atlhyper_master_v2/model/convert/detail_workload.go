@@ -37,6 +37,7 @@ func DeploymentDetail(src *cluster.Deployment, snap *cluster.ClusterSnapshot, up
 	if src.Spec.Selector != nil && len(src.Spec.Selector.MatchLabels) > 0 {
 		selector = formatSelector(src.Spec.Selector.MatchLabels)
 	}
+	own, _ := snap.OwnWorkload("Deployment", src.Summary.Namespace, src.Summary.Name)
 	return model.DeploymentDetail{
 		Name: src.Summary.Name, Namespace: src.Summary.Namespace, Status: c.Status,
 		Replicas:       model.WorkloadReplicas{Desired: c.Desired, Ready: c.Ready, Available: src.Summary.Available, Updated: c.Updated},
@@ -49,6 +50,7 @@ func DeploymentDetail(src *cluster.Deployment, snap *cluster.ClusterSnapshot, up
 		Pods:           detailPods(pods),
 		PodsCollection: ownedPodsCollection(snap, "Deployment", now),
 		Services:       servicesSelecting(snap, src.Summary.Namespace, src.Template.Labels),
+		OwnWorkload:    own,
 	}
 }
 

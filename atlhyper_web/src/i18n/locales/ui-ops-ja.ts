@@ -41,6 +41,7 @@ export const opsJa: typeof opsZh = {
     agentUnavailable: "Station が読み取り先に接続できません。しばらくしてから再試行してください。",
     agentRejected: "Station が実行を拒否しました（送信元または対象が許可範囲外です）。",
     withheld: "内容は AtlHyper 自身の認証情報のため、誰にも表示しません。",
+    ownWorkload: "これは AtlHyper 自身のワークロードです。イメージとレプリカ数はデプロイ用マニフェストで変更してください。ここでは実行していません。",
     agentFailed: "Station の実行に失敗しました。",
   },
   argo: {

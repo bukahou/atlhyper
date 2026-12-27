@@ -259,6 +259,7 @@ export const incidentPlansEn: (typeof incidentsZh)["plans"] = {
     target_busy: "Another plan is running or being watched on this object. Approve this one after it ends.",
     argo_managed: "Argo CD manages this object with auto-sync or self-heal and would undo the change. Change it in git.",
     hpa_managed: "An HPA manages this object and would undo the replica count. Change the HPA’s minimum and maximum instead.",
+    own_workload: "This is AtlHyper’s own workload. Change its image and replica count in the deployment manifests. Nothing was run here.",
     target_missing: "The latest snapshot doesn’t have this object or container, so nothing was run. The plan keeps waiting for approval.",
     plan_result_pending: "The command couldn’t be sent. The cluster is unchanged. The failure can’t be saved right now, so the plan shows as running for a while. It won’t be sent again, and it is recorded as not sent once the database is back.",
   },

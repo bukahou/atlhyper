@@ -16,6 +16,7 @@ export const zh: Translations = {
     targetReplaced: "对象已被删掉、又建了同名的，不是下发时的那一个，Station 没有执行",
     targetChanged: "对象的设定在下发之后被改过，Station 没有执行",
     writeUnverified: "没法确认写没写上，没有再写，请到集群里看一眼",
+    ownWorkload: "这是 AtlHyper 自己的工作负载：镜像与副本数去部署清单里改，这里没有执行",
     failed: "Station 执行查询失败，请稍后重试",
   },
   roles: {

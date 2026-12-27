@@ -14,6 +14,8 @@ var (
 	ErrHistoryNotRecorded = errors.New("指令历史写不进，指令没有下发")
 	// ErrOwnCredentials 要读的内容是 AtlHyper 自己的凭据：谁都不给看，没有下发
 	ErrOwnCredentials = errors.New("内容是 AtlHyper 自己的凭据，不给看")
-	// ErrOwnershipUnknown 要读的内容是不是 AtlHyper 自己的凭据，现在判断不了（还没收到这个集群的快照）：没有下发
-	ErrOwnershipUnknown = errors.New("还判断不了内容是不是 AtlHyper 自己的凭据，没有下发")
+	// ErrOwnWorkload 要换镜像、改副本数的是 AtlHyper 自己的工作负载：去部署清单里改，没有下发
+	ErrOwnWorkload = errors.New("是 AtlHyper 自己的工作负载，镜像与副本数去部署清单里改")
+	// ErrOwnershipUnknown 要读的内容、要改的工作负载是不是 AtlHyper 自己的，现在判断不了（还没收到这个集群的快照）：没有下发
+	ErrOwnershipUnknown = errors.New("还判断不了是不是 AtlHyper 自己的，没有下发")
 )

@@ -2,6 +2,10 @@ package k8s
 
 import (
 	"context"
+	"fmt"
+
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/repository"
@@ -108,6 +112,35 @@ func (r *genericRepository) ListPodSpecs(ctx context.Context, namespace string) 
 		pods[i] = ConvertPod(&k8sPods[i])
 	}
 	return pods, nil
+}
+
+// GetWorkloadPod 见 repository.SecretContentRepository
+func (r *genericRepository) GetWorkloadPod(ctx context.Context, kind, namespace, name string) (*cluster.Pod, error) {
+	var template *corev1.PodTemplateSpec
+	switch kind {
+	case "Deployment":
+		d, err := r.client.GetDeployment(ctx, namespace, name)
+		if err != nil {
+			return nil, err
+		}
+		template = &d.Spec.Template
+	case "StatefulSet":
+		s, err := r.client.GetStatefulSet(ctx, namespace, name)
+		if err != nil {
+			return nil, err
+		}
+		template = &s.Spec.Template
+	case "DaemonSet":
+		d, err := r.client.GetDaemonSet(ctx, namespace, name)
+		if err != nil {
+			return nil, err
+		}
+		template = &d.Spec.Template
+	default:
+		return nil, fmt.Errorf("不支持的对象类型 %q", kind)
+	}
+	pod := ConvertPod(&corev1.Pod{ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name}, Spec: template.Spec})
+	return &pod, nil
 }
 
 // =============================================================================

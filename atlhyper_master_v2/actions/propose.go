@@ -167,6 +167,9 @@ func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor s
 	if err != nil {
 		return nil, err
 	}
+	if err := s.refuseOwnWorkload(p.ClusterID, p.Change); err != nil {
+		return nil, err
+	}
 	if p.Change.Kind == model.ChangeRollbackImage {
 		if err := s.resolveRollback(p); err != nil {
 			return nil, err

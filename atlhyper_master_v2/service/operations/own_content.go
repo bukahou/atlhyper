@@ -33,7 +33,7 @@ func (s *CommandService) refuseOwnContent(req *model.CreateCommandRequest) error
 	if !readsContent(req.Action) {
 		return nil
 	}
-	snap, err := s.contentSnapshot(req.ClusterID)
+	snap, err := s.ownershipSnapshot(req.ClusterID)
 	if err != nil {
 		return err
 	}
@@ -51,7 +51,8 @@ func (s *CommandService) refuseOwnContent(req *model.CreateCommandRequest) error
 	return nil
 }
 
-func (s *CommandService) contentSnapshot(clusterID string) (*cluster.ClusterSnapshot, error) {
+// ownershipSnapshot 判断是不是 AtlHyper 自己的用的快照；读不到、还没收到过时返回 ErrOwnershipUnknown
+func (s *CommandService) ownershipSnapshot(clusterID string) (*cluster.ClusterSnapshot, error) {
 	snap, err := s.presence.GetSnapshot(clusterID)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", model.ErrOwnershipUnknown, err)
@@ -78,7 +79,7 @@ func (s *CommandService) withoutOwnContent(req *model.CreateCommandRequest, res 
 	}
 	own := cluster.ValuesHoldOwnCredentials(values)
 	if req.Action == command.ActionGetSecret && !own {
-		snap, err := s.contentSnapshot(req.ClusterID)
+		snap, err := s.ownershipSnapshot(req.ClusterID)
 		if err != nil {
 			return withheld(command.CodeFailed, err.Error())
 		}

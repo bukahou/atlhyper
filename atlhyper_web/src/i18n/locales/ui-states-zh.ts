@@ -118,6 +118,7 @@ export const statesZh = {
     target_busy: "这个对象正有别的操作在进行",
     argo_managed: "这个对象归 Argo CD 管，改动要在 git 里改",
     hpa_managed: "这个对象归 HPA 管，副本数要在 HPA 上改",
+    own_workload: "这是 AtlHyper 自己的工作负载：镜像与副本数去部署清单里改，这里没有执行",
     target_missing: "集群里找不到这个对象或容器",
     target_replaced: "这个对象已被删掉、又建了同名的，现在的不是方案当初看的那一个，没有执行",
     suggestion_stale: "建议是按旧的情况算的，没有生成方案；等下一次计算后再试",

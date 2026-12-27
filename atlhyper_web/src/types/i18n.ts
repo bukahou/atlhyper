@@ -223,6 +223,7 @@ export interface ObserveFailureTranslations {
   targetReplaced: string;
   targetChanged: string;
   writeUnverified: string;
+  ownWorkload: string;
   failed: string;
 }
 

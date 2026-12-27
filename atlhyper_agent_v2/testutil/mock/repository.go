@@ -49,7 +49,9 @@ type GenericRepository struct {
 	GetConfigMapDataFn func(ctx context.Context, namespace, name string) (map[string]string, error)
 	GetSecretContentFn func(ctx context.Context, namespace, name string) (*cluster.Secret, map[string]string, error)
 	ListPodSpecsFn     func(ctx context.Context, namespace string) ([]cluster.Pod, error)
-	ExecuteFn          func(ctx context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error)
+	// GetWorkloadPodFn 不设时返回一个没有容器的 Pod（看不出是 AtlHyper 自己的）
+	GetWorkloadPodFn func(ctx context.Context, kind, namespace, name string) (*cluster.Pod, error)
+	ExecuteFn        func(ctx context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error)
 }
 
 func (m *GenericRepository) DeletePod(ctx context.Context, namespace, name string, opts model.DeleteOptions, guard command.WriteGuard) error {
@@ -112,6 +114,13 @@ func (m *GenericRepository) GetSecretContent(ctx context.Context, namespace, nam
 		return m.GetSecretContentFn(ctx, namespace, name)
 	}
 	return &cluster.Secret{}, nil, nil
+}
+
+func (m *GenericRepository) GetWorkloadPod(ctx context.Context, kind, namespace, name string) (*cluster.Pod, error) {
+	if m.GetWorkloadPodFn != nil {
+		return m.GetWorkloadPodFn(ctx, kind, namespace, name)
+	}
+	return &cluster.Pod{Summary: cluster.PodSummary{Namespace: namespace, Name: name}}, nil
 }
 
 func (m *GenericRepository) ListPodSpecs(ctx context.Context, namespace string) ([]cluster.Pod, error) {

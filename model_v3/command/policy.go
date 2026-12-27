@@ -44,6 +44,13 @@ var actionSources = map[string][]string{
 	ActionCheckConformance: {SourceWeb},
 }
 
+// refusedOnOwnWorkload 对 AtlHyper 自己的工作负载（cluster.IsOwnWorkload）不做的动作：能让它换成别的程序、或关掉它的。
+// 重启、删 Pod、改资源换不掉程序，封锁节点不碰工作负载
+var refusedOnOwnWorkload = map[string]bool{ActionUpdateImage: true, ActionScale: true}
+
+// RefusedOnOwnWorkload 这个动作对 AtlHyper 自己的工作负载做不做：主控下发前、Station 写之前按这同一份核对
+func RefusedOnOwnWorkload(action string) bool { return refusedOnOwnWorkload[action] }
+
 // telemetryQueries 观测查询：只读、结果直接回给发起方
 var telemetryQueries = map[string]bool{
 	ActionQueryTraces:      true,

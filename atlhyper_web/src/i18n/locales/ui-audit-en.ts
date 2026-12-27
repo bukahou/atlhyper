@@ -65,6 +65,7 @@ export const auditEn: typeof auditZh = {
     withheld: "This holds AtlHyper’s own credentials, so nobody can see it here",
     target_replaced: "The object was deleted and recreated with the same name, so it isn’t the one this was sent for. It didn’t run",
     target_changed: "The object’s settings changed after this was sent, so it didn’t run",
+    own_workload: "This is AtlHyper’s own workload. Change its image and replica count in the deployment manifests. Nothing was run here",
     write_unverified: "The write got no answer, so it’s unknown whether it went through. It wasn’t sent again. Check in the cluster",
     failed: "It failed",
   },

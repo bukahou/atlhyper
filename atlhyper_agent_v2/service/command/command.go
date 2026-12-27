@@ -176,6 +176,15 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 		return result
 	}
 
+	// AtlHyper 自己的工作负载不换镜像、不改副本数（执行方自己核对，不假设 Master 已经拦过）
+	if err = s.refuseOwnWorkload(ctx, cmd); err != nil {
+		result.Success = false
+		result.Error = err.Error()
+		result.Code = resultCode(err)
+		result.ExecTime = time.Since(start)
+		return result
+	}
+
 	switch cmd.Action {
 	case command.ActionScale:
 		err = s.handleScale(ctx, cmd)

@@ -111,6 +111,7 @@ export const statesJa: typeof statesZh = {
     target_busy: "この対象には別の操作が進行中です",
     argo_managed: "この対象は Argo CD が管理しています。git で変更してください",
     hpa_managed: "この対象は HPA が管理しています。レプリカ数は HPA で変更してください",
+    own_workload: "これは AtlHyper 自身のワークロードです。イメージとレプリカ数はデプロイ用マニフェストで変更してください。ここでは実行していません",
     target_missing: "クラスター内にこの対象またはコンテナが見つかりません",
     target_replaced: "この対象は削除され同じ名前で作り直されています。プランが見ていた対象ではないため実行していません",
     suggestion_stale: "提案が古い状況で計算されたため、プランは作成していません。次の計算後にもう一度お試しください",

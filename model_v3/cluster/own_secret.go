@@ -22,8 +22,8 @@ const envRefSecret = "secret:"
 // EnvKeys 一个命名空间里某个 ConfigMap / Secret（kind 是 EnvFromConfigMap / EnvFromSecret）有哪些键；读不到时报错
 type EnvKeys func(kind, name string) ([]string, error)
 
-// OwnSecretScope 判断一个 Secret 是不是 AtlHyper 自己的要看的东西，都是这个 Secret 所在命名空间里的
-type OwnSecretScope struct {
+// OwnScope 判断一个 Secret、一个工作负载是不是 AtlHyper 自己的要看的东西，都是它所在命名空间里的
+type OwnScope struct {
 	// StationNamespace Station 所在的命名空间；不知道、不在集群里跑时为空
 	StationNamespace string
 	Pods             []Pod
@@ -38,7 +38,7 @@ type OwnSecretScope struct {
 //   - 在 Station 自己的命名空间里，却一个自己的 Pod 都认不出来：说明认的办法在这里不管用，整个命名空间都不给看
 //
 // 要读的键读不到时返回错误，调用方按不给看处理
-func IsOwnSecret(s *Secret, scope OwnSecretScope) (bool, error) {
+func IsOwnSecret(s *Secret, scope OwnScope) (bool, error) {
 	if slices.ContainsFunc(s.DataKeys, owncred.IsVariable) {
 		return true, nil
 	}
@@ -67,9 +67,12 @@ func IsOwnSecret(s *Secret, scope OwnSecretScope) (bool, error) {
 }
 
 // isOwn 这个 Pod 是不是 AtlHyper 自己的（主控或 Station）：它的容器从环境变量读 AtlHyper 的凭据
-func (p *Pod) isOwn(keys EnvKeys) (bool, error) {
+func (p *Pod) isOwn(keys EnvKeys) (bool, error) { return p.reads(owncred.IsVariable, keys) }
+
+// reads 这个 Pod 的容器有没有从环境变量读这样的名字：单项写着的，与整份引入的 ConfigMap / Secret 里的
+func (p *Pod) reads(match func(name string) bool, keys EnvKeys) (bool, error) {
 	for c := range p.allContainers {
-		if slices.ContainsFunc(c.Envs, func(e EnvVar) bool { return owncred.IsVariable(e.Name) }) {
+		if slices.ContainsFunc(c.Envs, func(e EnvVar) bool { return match(e.Name) }) {
 			return true, nil
 		}
 	}
@@ -79,7 +82,7 @@ func (p *Pod) isOwn(keys EnvKeys) (bool, error) {
 			if err != nil {
 				return false, err
 			}
-			if slices.ContainsFunc(names, func(k string) bool { return owncred.IsVariable(src.Prefix + k) }) {
+			if slices.ContainsFunc(names, func(k string) bool { return match(src.Prefix + k) }) {
 				return true, nil
 			}
 		}
@@ -124,7 +127,7 @@ func (p *Pod) allContainers(yield func(*PodContainerDetail) bool) {
 
 // OwnSecret 按快照判断：快照里这个 Secret 的内容是不是谁都不给看（IsOwnSecret）
 func (s *ClusterSnapshot) OwnSecret(secret *Secret) bool {
-	own, err := IsOwnSecret(secret, OwnSecretScope{StationNamespace: s.AgentNamespace, Pods: s.Pods, Keys: s.envKeysIn(secret.Namespace)})
+	own, err := IsOwnSecret(secret, OwnScope{StationNamespace: s.AgentNamespace, Pods: s.Pods, Keys: s.envKeysIn(secret.Namespace)})
 	return own || err != nil
 }
 

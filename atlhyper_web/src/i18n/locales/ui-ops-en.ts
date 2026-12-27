@@ -41,6 +41,7 @@ export const opsEn: typeof opsZh = {
     agentUnavailable: "The Station can’t reach the data it needs right now. Try again later.",
     agentRejected: "The Station refused to run it (the source or target is outside what it allows).",
     withheld: "This holds AtlHyper’s own credentials, so nobody can see it here.",
+    ownWorkload: "This is AtlHyper’s own workload. Change its image and replica count in the deployment manifests. Nothing was run here.",
     agentFailed: "The Station failed to run it.",
   },
   argo: {

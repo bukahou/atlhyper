@@ -13,6 +13,8 @@ const (
 	CodeForbidden     = "forbidden"      // K8s 拒绝：执行方的服务账号没有这项操作的权限
 	CodeNotFound      = "not_found"      // 要读的对象不存在（K8s 的 NotFound）
 	CodeWithheld      = "withheld"       // 内容是 AtlHyper 自己的凭据，谁都不给看（cluster.IsOwnSecret），没有交出去
+	// CodeOwnWorkload 要换镜像、改副本数的是 AtlHyper 自己的工作负载（cluster.IsOwnWorkload）：去部署清单里改，未执行
+	CodeOwnWorkload = "own_workload"
 	// CodeTargetReplaced 写之前核对：对象已被删掉、又建了同名的（UID 不是指令期望的），未执行
 	CodeTargetReplaced = "target_replaced"
 	// CodeTargetChanged 写之前核对：对象的设定在下发之后被改过（generation 不是指令期望的），未执行
@@ -24,7 +26,7 @@ const (
 )
 
 // ResultCodes 全部失败类别（规格里的 ObserveFailureCode 枚举与它核对）
-var ResultCodes = []string{CodeNotConfigured, CodeInvalidParams, CodeTimeout, CodeUnavailable, CodeRejected, CodeForbidden, CodeNotFound, CodeWithheld,
+var ResultCodes = []string{CodeNotConfigured, CodeInvalidParams, CodeTimeout, CodeUnavailable, CodeRejected, CodeForbidden, CodeNotFound, CodeWithheld, CodeOwnWorkload,
 	CodeTargetReplaced, CodeTargetChanged, CodeWriteUnverified, CodeFailed}
 
 // IsKnownResultCode 是否为已定义的失败类别。旧版 Agent 不带类别，不认识的类别都按 CodeFailed 处理

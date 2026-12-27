@@ -16,6 +16,7 @@ export const ja: Translations = {
     targetReplaced: "対象は削除され同じ名前で作り直されており、送信時の対象ではないため、Station は実行していません",
     targetChanged: "送信後に対象の設定が変更されたため、Station は実行していません",
     writeUnverified: "書き込めたかどうか確認できません。再書き込みはしていません。クラスターで確認してください",
+    ownWorkload: "これは AtlHyper 自身のワークロードです。イメージとレプリカ数はデプロイ用マニフェストで変更してください。ここでは実行していません",
     failed: "Station での照会に失敗しました。しばらくしてから再試行してください",
   },
   roles: {

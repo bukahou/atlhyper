@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/command"
 )
 
 // CheckTarget 见 Planner：按这个集群的最新快照核对；快照读不到时返回错误（调用方放行，⛔ 不当成不在）
@@ -33,6 +34,9 @@ func TargetInSnapshot(snap *cluster.ClusterSnapshot, c model.PlanChange) model.C
 		return model.ChangeTargetCheck{TargetMissing: true,
 			SameNameKinds: sameNameKinds(snap, c.Target), Siblings: workloadNames(snap, c.Target.Kind, c.Target.Namespace)}
 	}
+	if ownWorkload(snap, c) {
+		return model.ChangeTargetCheck{OwnWorkload: true}
+	}
 	out := model.ChangeTargetCheck{Containers: make([]string, len(w.template.Containers))}
 	for i, ct := range w.template.Containers {
 		out.Containers[i] = ct.Name
@@ -46,6 +50,24 @@ func TargetInSnapshot(snap *cluster.ClusterSnapshot, c model.PlanChange) model.C
 		}
 	}
 	return out
+}
+
+// ownWorkload 改的是 AtlHyper 自己的工作负载、而这种改动对它不做：与下发前、Station 写之前同一份名单、同一个判断
+func ownWorkload(snap *cluster.ClusterSnapshot, c model.PlanChange) bool {
+	action, _, err := c.Command()
+	if err != nil || !command.RefusedOnOwnWorkload(action) {
+		return false
+	}
+	own, _ := snap.OwnWorkload(c.Target.Kind, c.Target.Namespace, c.Target.Name)
+	return own
+}
+
+// refuseOwnWorkload 这种改动不给 AtlHyper 自己的工作负载建方案。快照读不到、这一类没采到时核对不了，放行：下发前还要再判
+func (s *PlanService) refuseOwnWorkload(clusterID string, c model.PlanChange) error {
+	if check, err := s.CheckTarget(clusterID, c); err == nil && check.OwnWorkload {
+		return fmt.Errorf("%w：%s", model.ErrPlanOwnWorkload, c.EntityKey())
+	}
+	return nil
 }
 
 // refuseSidecar 要改的是 sidecar 时不建方案：现在只能改主容器（照主容器的写法改，会新加一个同名的主容器）。
