@@ -4,6 +4,7 @@
  * 「怎么办」里的一条「就当新的平时」：一直没回到原来水平的事件，满一天后人可以认下现在的水平；认过了的写谁认的、认的是多少，旁边能撤回。
  * 能不能认、看的人能不能点（action）、是哪几项都由后端给；不是这一类事件时为 null，不显示。
  */
+import { subjectNameOf } from "@/lib/incident/object-name";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
@@ -83,7 +84,7 @@ export function NewUsualItem({ x, now }: { x: IncidentDetail; now: Date }) {
             ))}
           </ul>
           <p>{s.confirm.rules}</p>
-          {x.root && <p>{fill(s.confirm.root, { root: x.root.subjectName ?? "" })}</p>}
+          {x.root && <p>{fill(s.confirm.root, { root: subjectNameOf(x.root, t.ui.what) })}</p>}
           {x.linkedCount > 0 && <p>{fill(s.confirm.impacted, { n: x.linkedCount })}</p>}
           {group > 0 && <p>{fill(s.confirm.group, { n: group })}</p>}
           <p className="sm mut">{t.ui.common.auditNote}</p>

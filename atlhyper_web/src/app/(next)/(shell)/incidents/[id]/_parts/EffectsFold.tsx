@@ -1,6 +1,7 @@
 "use client";
 
 /** 收起的「影响范围」：影响、被连带的、来源（条件 / 自带检测）、盯着的错误、计划内的那次发布、同时出问题的、前后相接的几起；下面是归到它下面的与同一组的 */
+import { subjectNameOf } from "@/lib/incident/object-name";
 import type { ReactNode } from "react";
 import type { ConditionTargetView, IncidentChain, IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
@@ -76,7 +77,7 @@ function Impact({ lines, rest }: { lines: string[]; rest: string[] }) {
 /** 归到它下面的事件与自己没开事件的对象：先列几个名字，点到下面看全部；没取到调用数据照实写 */
 function affected(x: IncidentDetail, t: Copy, all: string): ReactNode {
   const g = t.aiops.grouping;
-  const links = x.impacted.map((l) => ({ key: l.incidentId, name: l.subjectName || l.subject, href: paths.incident(l.incidentId) }));
+  const links = x.impacted.map((l) => ({ key: l.incidentId, name: subjectNameOf(l, t.ui.what), href: paths.incident(l.incidentId) }));
   const objects = x.impacts.map((a) => ({ key: a.entityKey, name: labelText(a.name, a.environment, g), href: "" }));
   const list = [...links, ...objects];
   if (list.length === 0) return x.impactsStatus === "no_data" ? <span className="mut2">{g.affectedNoData}</span> : null;

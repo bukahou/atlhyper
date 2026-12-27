@@ -8,7 +8,7 @@ const now = new Date("2026-12-01T13:30:00Z");
 const at = (iso: string) => shortDateTime(iso, now);
 const incident = (x: Partial<IncidentDetail>) =>
   ({ startedAt: "2026-12-01T12:25:00Z", endedAt: null, activeSeconds: 1620, episodes: 1, state: "incident", clearing: null, endUnknown: false, impacted: [], impacts: [], ...x }) as unknown as IncidentDetail;
-const times = (x: Partial<IncidentDetail>) => factsOf(incident(x), now, { copy: zh.ui.glance.facts, duration: zh.ui.incidents.duration, endUnknown: "{at} 起，不知道何时结束" }).times;
+const times = (x: Partial<IncidentDetail>) => factsOf(incident(x), now, { names: zh.ui.what, copy: zh.ui.glance.facts, duration: zh.ui.incidents.duration, endUnknown: "{at} 起，不知道何时结束" }).times;
 
 describe("标题下面那一行的起止与多久：照后端给的写", () => {
   it("还没好的不写结束", () => {

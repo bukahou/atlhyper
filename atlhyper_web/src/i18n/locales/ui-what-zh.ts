@@ -17,6 +17,8 @@ export const whatZh = {
     unknown: "{who} 出了问题",
   } as Record<string, string>,
   wholeCluster: "全集群",
+  /** 说的是这个对象本身（与通知里的叫法相同） */
+  clusterLogs: "全集群的错误日志",
   sep: "，",
   listSep: "、",
   level: { ms: "P95 {v}", percent: "{v} 的请求失败", per_minute: "每分钟请求数 {v}", per_5m: "5 分钟的错误日志 {v}", p99_ms: "P99 {v}", avg_ms: "平均耗时 {v}", per_second: "每秒请求数 {v}" } as Record<string, string>,

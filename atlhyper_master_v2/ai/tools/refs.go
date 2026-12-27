@@ -350,7 +350,9 @@ func (r *RefResolver) actionsFor(ctx context.Context, clusterID string, refs []m
 // incidentActionTarget 按钮上写的事件主体（"ns/name"，集群级对象只有名字）与开始时刻
 func incidentActionTarget(inc *aiops.Incident) model.ChatActionTarget {
 	name := inc.SubjectName
-	if inc.SubjectNamespace != "" {
+	if aiops.IsClusterLogs(inc.Subject) { // 整个集群只有一份、没有自己的名字：按钮只写时刻
+		name = ""
+	} else if inc.SubjectNamespace != "" {
 		name = inc.SubjectNamespace + "/" + inc.SubjectName
 	}
 	at := ""

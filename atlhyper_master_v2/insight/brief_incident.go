@@ -106,7 +106,7 @@ func mostUrgent(first *model.ActiveLead, rows []*aiops.Incident) *model.ActiveLe
 	if best == rows[i] {
 		return first
 	}
-	return &model.ActiveLead{ID: best.ID, SubjectName: best.SubjectName, Severity: best.Severity, Via: model.ActiveLeadViaSelf}
+	return &model.ActiveLead{ID: best.ID, SubjectType: best.SubjectType, SubjectName: best.SubjectName, Severity: best.Severity, Via: model.ActiveLeadViaSelf}
 }
 
 // splitLead 说的那一起（列表里没有时取详情里的那一份，都没有为 nil），与另外几起：更重的在前，正在好转的在后
@@ -173,7 +173,7 @@ func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail
 	if severity.Rank(first.Severity) >= severity.Rank(severity.High) {
 		out.Tone = model.ToneCrit
 	}
-	out.Title = model.NewPhrase(CodeBriefIncidentPlain, map[string]any{"subject": first.SubjectName})
+	out.Title = model.NewPhrase(CodeBriefIncidentPlain, withSubject(map[string]any{}, first.SubjectType, first.SubjectName))
 	out.Suggestions = phrases(CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore)
 	if detail == nil {
 		return

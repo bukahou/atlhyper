@@ -6022,6 +6022,8 @@ export interface components {
         };
         AIOpsLinkPathStep: {
             entityKey: string;
+            /** @description 对象的类型（同事件列表的 subjectType）；logs 是整个集群的错误日志，没有自己的名字，页面按类型写 */
+            type: string;
             edge: string;
             /** @description 显示用的名字（由后端从 entityKey 解析；服务实体是服务名本身，不含环境） */
             name: string;
@@ -7791,6 +7793,7 @@ export interface components {
         /** @description 挂着的那起事件与它查到哪一步 */
         ErrorIncidentView: {
             id: string;
+            subjectType: string;
             subjectName: string;
             /**
              * @description 事件的阶段（同事件列表）
@@ -10781,6 +10784,8 @@ export interface components {
             /** @description 仍在异常中的每一起（按开始从早到晚）；挂在源头下的带上源头 */
             activeList: {
                 id: string;
+                /** @description 主体的类型（同事件列表的 subjectType）；logs 是整个集群的错误日志，没有自己的名字，页面按类型写 */
+                subjectType: string;
                 subjectName: string;
                 /** @description 风险已回落、正在确认 */
                 clearing: boolean;
@@ -10791,6 +10796,7 @@ export interface components {
             /** @description 进行中的事件里开始得最早的一起 */
             activeFirst: {
                 id: string;
+                subjectType: string;
                 subjectName: string;
                 /** @enum {string} */
                 severity: "critical" | "high" | "medium" | "low";
@@ -10798,6 +10804,7 @@ export interface components {
             /** @description 总览简报说的那一起：activeFirst 归在还在进行的拓扑源头下时取源头、是同组组员而代表还在进行时取代表，否则就是它； 源头 / 代表已经恢复的不改取。没有进行中的为 null */
             activeLead: {
                 id: string;
+                subjectType: string;
                 subjectName: string;
                 /** @enum {string} */
                 severity: "critical" | "high" | "medium" | "low";

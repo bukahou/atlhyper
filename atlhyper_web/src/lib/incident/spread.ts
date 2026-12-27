@@ -1,6 +1,7 @@
 /**
  * 「怎么传开的」一行的字（纯函数）：画的是什么、最高多少、平时多少或比源头晚多久。数都由后端给
  */
+import { objectName } from "@/lib/incident/object-name";
 import type { IncidentChain } from "@/api/aiops";
 import type { components } from "@/types/api.gen";
 import type { glanceZh } from "@/i18n/locales/ui-glance-zh";
@@ -29,7 +30,7 @@ export function numberText(v: number, unit: string, units: { ms: string; s: stri
 }
 
 /** 这一行是谁；没有权限看主机名的，写它是哪一种 */
-export const rowName = (row: Pick<SpreadRow, "name" | "type">, types: Record<string, string>): string => row.name || (types[row.type] ?? row.type);
+export const rowName = (row: Pick<SpreadRow, "name" | "type">, types: Record<string, string>): string => objectName(row.type, row.name, { clusterLogs: "" }) || (types[row.type] ?? row.type);
 
 export function rowLines(row: SpreadRow, now: Date, t: Texts): { sub: string; value: string; note: string } {
   const c = t.copy;

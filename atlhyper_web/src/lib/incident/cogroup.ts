@@ -1,6 +1,7 @@
 /**
  * 同一时刻一起出问题的一组写成话（纯函数）：组、代表、几起、窗口都是后端给的，这里只填模板。
  */
+import { subjectNameOf, type NameCopy } from "@/lib/incident/object-name";
 import type { IncidentCoGroup } from "@/types/incident-grouping";
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import { windowText } from "@/ui/format/time";
@@ -68,12 +69,13 @@ export function coGroupLines(
   texts: CoGroupTexts,
   span: { minutes: string; hours: string; days: string },
   kinds: Record<string, string> = {},
+  names: NameCopy = { clusterLogs: "" },
 ): { head: string; aside: string; representative: { id: string; name: string } | null } {
   texts = textsFor(g, texts);
   const aside = fillTemplate(texts.aside, { window: windowText(g.windowSeconds, span) });
   if (g.representative) return { head: fillTemplate(texts.head, groupParams(g, kinds)), aside, representative: null };
   const rep = g.members.find((m) => m.incidentId === g.id);
-  return { head: fillTemplate(texts.member, groupParams(g, kinds)), aside, representative: { id: g.id, name: rep?.subjectName || rep?.subject || g.id } };
+  return { head: fillTemplate(texts.member, groupParams(g, kinds)), aside, representative: { id: g.id, name: (rep && subjectNameOf(rep, names)) || g.id } };
 }
 
 /** 时间线里 grouped 那一条（没有自动调查：调查在代表那一起）；组里几起读不到时不写数 */

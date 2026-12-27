@@ -4,11 +4,13 @@
  */
 import type { IncidentDetail } from "@/api/aiops";
 import type { glanceZh } from "@/i18n/locales/ui-glance-zh";
+import { subjectNameOf, type NameCopy } from "@/lib/incident/object-name";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { durationLabel, isActive, type DurationUnits } from "@/ui/incidents/format";
 
 interface Texts {
+  names: NameCopy;
   copy: (typeof glanceZh)["facts"];
   duration: DurationUnits;
   endUnknown: string;
@@ -18,7 +20,7 @@ interface Texts {
 const NAMED = 3;
 
 export function factsOf(x: IncidentDetail, now: Date, t: Texts): { times: string[]; dragged: string } {
-  return { times: timesOf(x, now, t), dragged: draggedOf(x, t.copy) };
+  return { times: timesOf(x, now, t), dragged: draggedOf(x, t.copy, t.names) };
 }
 
 function timesOf(x: IncidentDetail, now: Date, t: Texts): string[] {
@@ -33,8 +35,8 @@ function timesOf(x: IncidentDetail, now: Date, t: Texts): string[] {
   return [fill(c.span, { from: at(x.startedAt), to: sameDay ? at(x.endedAt).slice(-5) : at(x.endedAt) }), fill(c.lasted, { d })];
 }
 
-function draggedOf(x: Pick<IncidentDetail, "impacted" | "impacts">, c: Texts["copy"]): string {
-  const names = [...x.impacted.map((m) => m.subjectName || m.subject), ...x.impacts.map((a) => a.name)].filter((n, i, all) => all.indexOf(n) === i);
+function draggedOf(x: Pick<IncidentDetail, "impacted" | "impacts">, c: Texts["copy"], named: NameCopy): string {
+  const names = [...x.impacted.map((m) => subjectNameOf(m, named)), ...x.impacts.map((a) => a.name)].filter((n, i, all) => all.indexOf(n) === i);
   if (names.length === 0) return "";
   return fill(names.length > NAMED ? c.draggedMore : c.dragged, { names: names.slice(0, NAMED).join(c.listSep), n: names.length });
 }

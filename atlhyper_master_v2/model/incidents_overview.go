@@ -73,6 +73,7 @@ type RecoveryBasis struct {
 // IncidentRefSummary 一起事件的编号与主体名
 type IncidentRefSummary struct {
 	ID          string `json:"id"`
+	SubjectType string `json:"subjectType"`
 	SubjectName string `json:"subjectName"`
 	Severity    string `json:"severity"`
 }
@@ -88,6 +89,7 @@ const (
 // ImpactedActive 其中还在进行的；CoGroupOthers 它是同组代表时组里另外几起
 type ActiveLead struct {
 	ID             string `json:"id"`
+	SubjectType    string `json:"subjectType"`
 	SubjectName    string `json:"subjectName"`
 	Severity       string `json:"severity"`
 	Via            string `json:"via"`
@@ -99,6 +101,7 @@ type ActiveLead struct {
 // ActiveIncidentRef 一起进行中的事件：编号、主体名、风险是否已回落正在确认、挂在哪一起源头下（不是组员为空串）
 type ActiveIncidentRef struct {
 	ID              string `json:"id"`
+	SubjectType     string `json:"subjectType"`
 	SubjectName     string `json:"subjectName"`
 	Clearing        bool   `json:"clearing"`
 	RootIncidentID  string `json:"rootIncidentId"`

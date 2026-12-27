@@ -64,6 +64,6 @@ describe("怎么传开的一行", () => {
 describe("标题下面那一行牵连谁", () => {
   const x = { startedAt: "2026-01-08T03:00:00Z", endedAt: "2026-01-08T03:19:00Z", activeSeconds: 1140, episodes: 1, state: "stable", clearing: null, endUnknown: false, impacted: [], impacts: ["a", "b", "c", "d"].map((name) => ({ name })) } as unknown as IncidentDetail;
   it("先写三个名字，再写一共几个", () => {
-    expect(factsOf(x, now, { copy: g.facts, duration: zh.ui.incidents.duration, endUnknown: "" }).dragged).toBe("牵连 a、b、c 等 4 个");
+    expect(factsOf(x, now, { names: zh.ui.what, copy: g.facts, duration: zh.ui.incidents.duration, endUnknown: "" }).dragged).toBe("牵连 a、b、c 等 4 个");
   });
 });

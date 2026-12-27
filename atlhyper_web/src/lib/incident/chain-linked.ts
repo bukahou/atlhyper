@@ -2,6 +2,7 @@
  * 故障链里拓扑归并带出来的行（源头、受影响的事件、被连带的对象、合成的「另有 N」）：哪些行、什么角色、怎么排、合掉几个都由后端定；
  * 这里只按角色取标签的说法与色调、按后端给的数填句子。
  */
+import { objectName } from "@/lib/incident/object-name";
 import type { ChainLane } from "@/api/aiops";
 import type { IncidentGroupingTranslations } from "@/types/i18n-incident";
 import type { IncidentAffected } from "@/types/incident-grouping";
@@ -73,9 +74,9 @@ export function linkedLaneText(l: ChainLane, c: ChainLinkedTranslations, g: Inci
   return null;
 }
 
-/** 一行显示用的名字：后端给的名字与环境（页面不拆实体键）；没报环境、或对话里存下的旧图没有环境时只有名字 */
+/** 一行显示用的名字：后端给的名字与环境（页面不拆实体键）；没报环境、或对话里存下的旧图没有环境时只有名字。没有自己名字的为空串，调用方写类型 */
 export function laneNameText(l: ChainLane, g: IncidentGroupingTranslations): string {
-  return labelText(l.entity.name, l.entity.environment ?? "", g);
+  return labelText(objectName(l.entity.kind, l.entity.name, { clusterLogs: "" }), l.entity.environment ?? "", g);
 }
 
 /** 依赖行右侧「被 X 调用」：X 按后端给的显示名与环境；不是依赖行或后端没给显示名时为空串 */

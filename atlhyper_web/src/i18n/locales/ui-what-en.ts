@@ -15,6 +15,8 @@ export const whatEn: typeof whatZh = {
     unknown: "{who} had a problem",
   },
   wholeCluster: "The whole cluster",
+  /** 说的是这个对象本身（与通知里的叫法相同） */
+  clusterLogs: "Cluster-wide error logs",
   sep: ", ",
   listSep: ", ",
   level: { ms: "P95 {v}", percent: "{v} of requests failing", per_minute: "{v} requests per minute", per_5m: "{v} error logs in 5 min", p99_ms: "P99 {v}", avg_ms: "Average latency {v}", per_second: "{v} requests per second" },

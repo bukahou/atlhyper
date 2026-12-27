@@ -1,6 +1,7 @@
 "use client";
 
 /** 收起的几块：经过、复盘、调查过程、归到这一起下的与被连带的、同时出问题的、证据、以前类似的、涉及的对象、恢复之后的规则 */
+import { subjectNameOf } from "@/lib/incident/object-name";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { IncidentChain, IncidentDetail, IncidentInvestigation } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
@@ -32,7 +33,7 @@ export function MoreFolds({ x, investigation, chain, now }: { x: IncidentDetail;
       {!x.showcase?.includes("repeats") && <IncidentSimilarCard detail={x} />}
       <EffectsFold x={x} chain={chain.data} now={now} />
       <IncidentEvidenceCard detail={x} />
-      <PostmortemCard incident={{ id: x.id, subjectName: x.subjectName, severityLabel: s.severity[x.severity] ?? x.severity, startedAt: x.startedAt, planned: isPlanned(x) }} />
+      <PostmortemCard incident={{ id: x.id, shownName: subjectNameOf(x, t.ui.what), severityLabel: s.severity[x.severity] ?? x.severity, startedAt: x.startedAt, planned: isPlanned(x) }} />
     </section>
   );
 }

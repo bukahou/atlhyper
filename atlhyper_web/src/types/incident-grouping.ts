@@ -10,6 +10,8 @@ import type { components } from "./api.gen";
 /** 依赖路径的一步：实体键 + 从上一步走到这一步经过的边；显示用的名字与环境由后端给（页面不拆键） */
 interface IncidentPathStep {
   entityKey: string;
+  /** 对象的类型；logs 没有自己的名字，按类型写 */
+  type: string;
   name: string;
   /** 带环境的服务的环境；其余为空串 */
   environment: string;
