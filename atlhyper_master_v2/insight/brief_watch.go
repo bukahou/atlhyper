@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/model"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/slo"
@@ -47,11 +46,15 @@ func (b *Briefer) watch(ctx context.Context, clusterID string, in calmInput, now
 		out.Missing = append(out.Missing, model.BriefPartRisk)
 	} else {
 		for _, a := range in.risk.Anomalies {
+			note, ok := anomalyNote(a.Signals)
+			if !ok {
+				continue
+			}
 			it := model.BriefWatchItem{Type: a.EntityType, Namespace: a.Namespace, Name: a.Name}
 			if a.EntityType == "ingress" {
 				it.Host = in.sig.EntryHosts[slo.ServiceKey(a.Namespace, a.Name)]
 			}
-			list.add(it, anomalyNote(a.Signals))
+			list.add(it, note)
 		}
 		out.More = max(0, in.risk.AnomalyCount-len(in.risk.Anomalies))
 	}
@@ -70,24 +73,6 @@ func (b *Briefer) watch(ctx context.Context, clusterID string, in calmInput, now
 	out.More += max(0, len(list.items)-watchItems)
 	out.Items = append([]model.BriefWatchItem{}, list.items[:min(watchItems, len(list.items))]...)
 	return out
-}
-
-// anomalyNote 哪一项和平时不太一样（分数最高的那一项）。运行时的几项写出是哪一项、多少：「运行时异常」看不出该看什么
-func anomalyNote(signals []aiops.RiskSignal) model.Phrase {
-	if len(signals) == 0 {
-		return model.NewPhrase(CodeWatchAnomaly, map[string]any{"signal": aiops.SignalOther})
-	}
-	count := func(v float64) int { return int(math.Round(v)) }
-	switch top := signals[0]; top.Metric {
-	case aiops.MetricRuntimeGoroutines:
-		return model.NewPhrase(CodeWatchGoroutines, map[string]any{"now": count(top.Value), "usual": count(top.Normal)})
-	case aiops.MetricRuntimeHeapBytes:
-		return model.NewPhrase(CodeWatchHeap, map[string]any{"nowBytes": top.Value, "usualBytes": top.Normal})
-	case aiops.MetricDBPoolSaturated:
-		return model.NewPhrase(CodeWatchPool, map[string]any{"count": count(top.Value)})
-	default:
-		return model.NewPhrase(CodeWatchAnomaly, map[string]any{"signal": incident.SignalOf(top.Metric)})
-	}
 }
 
 // memoryNote 哪个容器、贴着多久了、上限多少、还差多少、还在不在涨

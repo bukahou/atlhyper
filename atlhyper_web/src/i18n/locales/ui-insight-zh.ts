@@ -7,7 +7,7 @@ import { sloCodesZh } from "./ui-insight-slo-zh";
 import { externalCodesZh } from "./ui-insight-external-zh";
 import { releaseCodesZh } from "./ui-release-after-zh";
 import { profilesZh } from "./ui-profiles-zh";
-import { watchCodesZh } from "./ui-insight-watch-zh";
+import { watchCodesZh, watchNodeMetricsZh } from "./ui-insight-watch-zh";
 import { incidentCodesZh } from "./ui-insight-incident-zh";
 
 export const insightZh = {
@@ -320,6 +320,7 @@ export const insightZh = {
   /** {span} 是 mixed 时（各入口的目标窗口不一样） */
   spanMixed: "各入口不同",
   /** 抓剖析的理由里 CPU 按什么比：上限 / 申请 */
+  nodeMetrics: watchNodeMetricsZh,
   cpuOf: { limit: "上限", request: "申请" } as Record<string, string>,
   parts: {
     disk_await: "有一块磁盘响应变慢",

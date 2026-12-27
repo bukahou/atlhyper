@@ -75,7 +75,7 @@ func TestCalmBrief_WorseReleaseBeforeAnomalies(t *testing.T) {
 	s := calm()
 	s.services = []model.ServiceRow{worseRow("checkout", slowerP95), fineRow("web")}
 	s.risk = &aiops.ClusterRisk{AnomalyCount: 2, Anomalies: []*aiops.EntityRisk{
-		{EntityType: "node", Name: "node-1"}, {EntityType: "service", Namespace: "shop", Name: "checkout"}}}
+		anomaly("node", "", "node-1", "disk_pressure"), anomaly("service", "shop", "checkout", aiops.MetricAPMHighP99Latency)}}
 	b := s.brief(t)
 	if got := bodyCodes(b); !slices.Equal(got, []string{CodeBriefScopeExcept, CodeBriefReleaseSlower}) {
 		t.Errorf("%v", got)

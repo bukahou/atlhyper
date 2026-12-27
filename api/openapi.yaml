@@ -25669,6 +25669,9 @@ components:
       - watch.goroutines
       - watch.heap
       - watch.pool
+      - watch.node_usage
+      - watch.node_usage_high
+      - watch.node_condition
       - watch.memory_near
       - watch.memory_near_more
       - watch.memory_near_rising

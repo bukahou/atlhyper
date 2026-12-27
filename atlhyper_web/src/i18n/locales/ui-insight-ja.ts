@@ -7,7 +7,7 @@ import { externalCodesJa } from "./ui-insight-external-ja";
 import { releaseCodesJa } from "./ui-release-after-ja";
 import type { insightZh } from "./ui-insight-zh";
 import { profilesJa } from "./ui-profiles-ja";
-import { watchCodesJa } from "./ui-insight-watch-ja";
+import { watchCodesJa, watchNodeMetricsJa } from "./ui-insight-watch-ja";
 import { incidentCodesJa } from "./ui-insight-incident-ja";
 
 export const insightJa: typeof insightZh = {
@@ -317,6 +317,7 @@ export const insightJa: typeof insightZh = {
   /** {span}：结论句说的那段时间（后端给秒数） */
   span: { minutes: "{n} 分間", hours: "{n} 時間", days: "{n} 日間" },
   spanMixed: "入口ごとに異なる",
+  nodeMetrics: watchNodeMetricsJa,
   cpuOf: { limit: "上限", request: "要求" } as Record<string, string>,
   parts: {
     disk_await: "ディスクの応答が遅くなっています",

@@ -9,6 +9,9 @@ const (
 	CodeWatchGoroutines         = "watch.goroutines"          // {now, usual}：协程（线程）比平时多，还没到报警的程度
 	CodeWatchHeap               = "watch.heap"                // {nowBytes, usualBytes}：堆内存比平时多，同上
 	CodeWatchPool               = "watch.pool"                // {count}：几个数据库连接池占满了，同上
+	CodeWatchNodeUsage          = "watch.node_usage"          // {nodeMetric, nowPct, usualPct}：节点的哪一项用量（或等它的时间）比平时多，同上
+	CodeWatchNodeUsageHigh      = "watch.node_usage_high"     // {nodeMetric, nowPct}：同上，平时多少还没学出来
+	CodeWatchNodeCondition      = "watch.node_condition"      // {condition}：节点自己报告的状态（MemoryPressure 等）
 	CodeWatchMemoryNear         = "watch.memory_near"         // {container, usedPct, forSeconds, limitBytes, leftBytes}：容器的内存一直贴着上限，没有再涨
 	CodeWatchMemoryRising       = "watch.memory_near_rising"  // 同上，还在涨
 	CodeWatchMemoryMore         = "watch.memory_near_more"    // {count}：贴着上限的容器一共几个（只列最要紧的）
