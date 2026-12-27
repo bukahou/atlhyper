@@ -1,6 +1,7 @@
 /** 主控连不上（换版重启的那一两分钟）：照实说连不上，不说成没有集群、没有权限；连上后不用刷新页面 */
 import type { Page } from "@playwright/test";
 import { CLUSTER } from "./data/session";
+import { NOW } from "./data/time";
 import { expect, test } from "./support/test";
 import { sentence } from "./support/wording";
 import { paths } from "@/ui/paths";
@@ -36,6 +37,26 @@ test("开着页面时断开：上面写正在重连，侧栏还是原来的集�
   backend.start();
   await expect(lost).toHaveCount(0);
   await expect(page.getByText("context.DeadlineExceeded").first()).toBeVisible();
+});
+
+test("开着页面过了一阵主控才停，点到别的页：留在原处、写正在重连，不变成浏览器的错误页；连上后那一页自己打开", async ({ page, app, backend, t }) => {
+  await page.clock.install({ time: NOW });
+  await app.open(paths.services());
+  let loads = 0;
+  page.on("load", () => loads++);
+  backend.stopAll();
+  await page.clock.fastForward(6 * 60_000); // 提前取好的页放了 5 分钟就不算数了
+  await page.getByRole("link", { name: t.ui.shell.nav.errors, exact: true }).click();
+  await expect(page.getByText(t.ui.states.connection.lost)).toBeVisible();
+  await page.clock.runFor(10_000);
+  expect(new URL(page.url()).pathname).toBe(paths.services());
+  await expectNoWrongReason(page, t);
+
+  backend.start();
+  await page.clock.runFor(4_000);
+  await expect(page.getByText("context.DeadlineExceeded").first()).toBeVisible();
+  await expect(page.getByText(t.ui.states.connection.lost)).toHaveCount(0);
+  expect([new URL(page.url()).pathname, loads]).toEqual([paths.errors(), 0]);
 });
 
 for (const [name, path] of [

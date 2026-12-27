@@ -10,6 +10,7 @@ import { paths } from "@/ui/paths";
 import { I18nProvider, useI18n } from "@/i18n/context";
 import { HTML_LANG } from "@/i18n/language-preference";
 import { ROOT_TEXTS } from "@/i18n/locales/root-texts";
+import { usePatientNavigation } from "@/hooks/usePatientNavigation";
 import { useSessionBootstrap } from "@/hooks/useSessionBootstrap";
 import { useUnreadableRecovery } from "@/hooks/useUnreadableRecovery";
 import { createQueryClient } from "@/queries/client";
@@ -61,6 +62,7 @@ function ThemedToaster() {
 export function NextProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(createQueryClient);
   useFullTextOnHover();
+  usePatientNavigation();
   return (
     <QueryClientProvider client={queryClient}>
       <SessionBootstrap />
