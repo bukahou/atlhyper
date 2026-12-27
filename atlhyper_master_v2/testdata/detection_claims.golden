@@ -1,43 +1,48 @@
-平台说得对不对的例子：35 个，其中 9 个现在说得不对（判定写着哪里不对）。真相写在例子里，不照结果改。
+平台说得对不对的例子：35 个，其中 5 个现在说得不对（判定写着哪里不对）。真相写在例子里，不照结果改。
 重写：go test ./atlhyper_master_v2 -run TestClaims -update-detection
 
 两分钟里三件不相干的：一个内存超限、一个拉不到镜像、一个开始报错
   判定：对
   列表 3 行，通知 4 条，自动深入调查 3 起
-    7分40秒 高 · Deployment pay/billing · 容器反复被终止，1 个副本现在都在，还接得了请求
+    7分40秒 高 · Deployment pay/billing · 内存到了上限 512Mi，反复被系统终止，已经重启 6 次，现在又在跑，多半还会再来
     7分40秒 中 · Deployment shop/catalog · 容器拉不到镜像，3 个副本现在都在，还接得了请求
     12分40秒 高 · 服务 media/gallery · 29% 的请求失败，平时最多 0.35%，已经 7 分钟
-    12分40秒 严重 · Deployment pay/billing · 容器反复被终止，唯一的副本断了，现在接不了请求（变重了：高 → 严重）
+    12分40秒 严重 · Deployment pay/billing · 内存到了上限 512Mi，反复被系统终止，已经重启 6 次，唯一的副本断了，现在接不了请求（变重了：高 → 严重）
     40分50秒 [east] 好了 · Deployment shop/catalog · 一共坏了 30 分钟（容器拉不到镜像），一起坏的另外 1 个也好了
     45分50秒 [east] 好了 · Deployment pay/billing · 一共坏了 30 分钟（容器反复被终止），一起坏的另外 1 个也好了
 
 两分钟里三件不相干的：都是没就绪，两个是老毛病
-  判定：合错：billing 与 cart 是两件事，合成了一件；合错：billing 与 contacts 是两件事，合成了一件；合错：contacts 与 cart 是两件事，合成了一件
-  列表 0 行，通知 3 条，自动深入调查 1 起
+  判定：对
+  列表 1 行，通知 3 条，自动深入调查 3 起
     30秒 [east] 高 · Deployment pay/billing · 又出现了：容器未就绪，唯一的副本断了，现在接不了请求
-    5分30秒 [east] 严重 · 3 个应用同一分钟一起坏了 · cart、billing、contacts 没就绪，cart.example.com 从外面打不开；多半是同一个原因，源头还不知道
-    36分15秒 [east] 好了 · 一起坏的 3 个应用都好了：cart、billing、contacts，一共坏了 25 分钟
+    5分30秒 高 · Deployment crm/contacts · 容器没就绪，唯一的副本断了，现在接不了请求
+    5分30秒 严重 · 入口 shop/cart · cart.example.com 从外面打不开，连着 3 次了，背后的 Deployment shop/cart 一个就绪的都没有
+    36分10秒 [east] 好了 · 入口 shop/cart · cart.example.com 从外面打得开了，一共坏了 24 分钟
 
 两个服务的数据库慢了，同一分钟另外两个各自坏了
-  判定：合错：cart 与 catalog 是两件事，合成了一件；合错：cart 与 gallery 是两件事，合成了一件；合错：catalog 与 gallery 是两件事，合成了一件
-  列表 1 行，通知 3 条，自动深入调查 3 起
+  判定：对
+  列表 3 行，通知 5 条，自动深入调查 3 起
     4分40秒 [east] 高 · Deployment media/gallery · 容器没就绪，唯一的副本断了，现在接不了请求
-    10分05秒 [east] 严重 · 4 个应用同一分钟一起坏了 · catalog 反复重启，gallery 没就绪，billing、cart 变慢；毛病不一样，可能是同一个原因，也可能是碰巧
-    44分05秒 [east] 好了 · 一起坏的 4 个应用都好了：catalog、billing、cart、gallery，一共坏了 29 分钟，受影响的另外 1 个也好了
+    9分40秒 [east] 严重 · Deployment shop/catalog · 内存到了上限 512Mi，反复被系统终止，已经重启 6 次，3 个副本全断了，现在接不了请求
+    14分40秒 [east] 中 · 数据库 mysql:orders 变慢，连累 2 个服务 · 调它一次 243 毫秒，平时 6 毫秒；billing、cart 变慢
+    40分05秒 [east] 好了 · 数据库 mysql:orders 拖坏的 2 个服务都好了：billing、cart，一共坏了 30 分钟
+    45分05秒 好了 · Deployment media/gallery · 一共坏了 29 分钟（容器没就绪），一起坏的另外 1 个也好了
+    45分05秒 好了 · Deployment shop/catalog · 一共坏了 29 分钟（容器反复被终止），一起坏的另外 4 个也好了
 
 三处一起断，一分半之后旁边一个不相干的内存超限
-  判定：全都好了 11分05秒之后又发了一条坏的：[east] 严重 · catalog 反复重启，还没好，已经 40 分钟；一起坏的另外 3 个好了；合错：billing 与 catalog 是两件事，合成了一件
-  列表 1 行，通知 3 条，自动深入调查 1 起
-    3分35秒 [east] 高 · 4 个应用同一分钟一起坏了 · billing、contacts、gallery 没就绪，catalog 反复重启；毛病不一样，可能是同一个原因，也可能是碰巧
-    10分50秒 [east] 严重 · Deployment shop/catalog · 容器反复被终止，3 个副本全断了，现在接不了请求
-    40分55秒 [east] 严重 · catalog 反复重启，还没好，已经 40 分钟；一起坏的另外 3 个好了
+  判定：对
+  列表 2 行，通知 4 条，自动深入调查 2 起
+    3分35秒 [east] 高 · 3 个应用同一分钟一起坏了 · billing、contacts、gallery 没就绪；多半是同一个原因，源头还不知道
+    9分10秒 [east] 高 · Deployment shop/catalog · 内存到了上限 512Mi，反复被系统终止，已经重启 6 次，现在又在跑，多半还会再来
+    14分10秒 [east] 严重 · Deployment shop/catalog · 内存到了上限 512Mi，反复被系统终止，已经重启 6 次，3 个副本全断了，现在接不了请求，刚才还剩 3 个（变重了：高 → 严重）
+    40分55秒 [east] 好了 · 一起坏的 3 个应用都好了：billing、contacts、gallery，一共坏了 30 分钟
 
 三处一起断，六分钟之后旁边一个不相干的内存超限
   判定：对
   列表 2 行，通知 5 条，自动深入调查 2 起
     3分35秒 [east] 高 · 3 个应用同一分钟一起坏了 · billing、contacts、gallery 没就绪；多半是同一个原因，源头还不知道
-    13分40秒 [east] 高 · Deployment shop/catalog · 容器反复被终止，3 个副本现在都在，还接得了请求
-    18分40秒 [east] 严重 · Deployment shop/catalog · 容器反复被终止，3 个副本全断了，现在接不了请求，刚才还剩 3 个（变重了：高 → 严重）
+    13分40秒 [east] 高 · Deployment shop/catalog · 内存到了上限 512Mi，反复被系统终止，已经重启 6 次，现在又在跑，多半还会再来
+    18分40秒 [east] 严重 · Deployment shop/catalog · 内存到了上限 512Mi，反复被系统终止，已经重启 6 次，3 个副本全断了，现在接不了请求，刚才还剩 3 个（变重了：高 → 严重）
     40分55秒 [east] 好了 · 一起坏的 3 个应用都好了：billing、contacts、gallery，一共坏了 30 分钟
     45分55秒 [east] 好了 · Deployment shop/catalog · 一共坏了 24 分钟（容器反复被终止），一起坏的另外 4 个也好了
 
@@ -67,11 +72,11 @@
     40分50秒 好了 · Deployment pay/billing · 一共坏了 30 分钟（容器没就绪），一起坏的另外 1 个也好了
 
 合成一件之后，里面一个另有原因：先坏的先好，它五十分钟后还没好
-  判定：剩下的 contacts 是内存超限反复被终止，之后没有一条写出来
+  判定：对
   列表 1 行，通知 3 条，自动深入调查 1 起
-    3分35秒 [east] 高 · 3 个应用同一分钟一起坏了 · billing、gallery 没就绪，contacts 反复重启；毛病不一样，可能是同一个原因，也可能是碰巧
-    9分40秒 [east] 严重 · Deployment crm/contacts · 容器反复被终止，唯一的副本断了，现在接不了请求
-    22分35秒 [east] 严重 · contacts 反复重启，还没好，已经 22 分钟；一起坏的另外 2 个好了
+    3分35秒 [east] 高 · 3 个应用同一分钟一起坏了 · billing、gallery 没就绪，contacts 内存超限被终止；毛病不一样，可能是同一个原因，也可能是碰巧
+    9分40秒 [east] 严重 · Deployment crm/contacts · 内存到了上限 512Mi，反复被系统终止，已经重启 5 次，唯一的副本断了，现在接不了请求
+    22分35秒 [east] 严重 · contacts 内存超限被终止，还没好，已经 22 分钟；一起坏的另外 2 个好了
 
 同一次同步发了四个：一个拉不到镜像，一个变慢，两个好着
   判定：漏合：同一个原因的列成 2 件（catalog ／ orders）

@@ -20,6 +20,9 @@ const (
 	// oftenTimes 一个对象七天里坏过这么多次以上，算平时就常常坏。平均一天不到一次的二十个对象，碰巧三处在两分钟里一起坏，大约一年一回
 	oftenTimes  = 5
 	oftenWithin = 7 * 24 * time.Hour
+	// latelyTimes 最近一天里就坏过这么多次以上，也算：刚装上几天、或最近才开始抖的，一周的次数还没攒够
+	latelyTimes  = 3
+	latelyWithin = 24 * time.Hour
 	// answersKept 刚发布过没有、平时常不常坏，问过之后这么久不再查库
 	answersKept = time.Minute
 	// firstLook 刚开始看这个集群（或断了一阵又回来）的这么久里，看不出从什么时候坏起的都写成现在：不能当成一起坏的
@@ -102,7 +105,7 @@ func (e *engine) openForOneCause(ctx context.Context, clusterID string, snap *cl
 		group, rule := e.coGroups.Member(id)
 		inc := onecause.Incident{ID: id, Subject: subjectKey, Object: objectBehind(graph, subjects, subjectKey), StartedAt: started, Root: e.links.rootOf(id), Group: group,
 			Blamed: e.blames.keyOf(id), Unreachable: host != "", Host: host, Node: typ == "node", Logs: subjectKey == correlator.LogsGlobalKey, Slight: !severity.AtLeast(sev, severity.Medium), Planned: e.expected.has(id),
-			Down: happened.Down(), Vague: !started.Before(since) && started.Before(since.Add(firstLook))}
+			Trouble: aiops.TroubleOf(happened), Down: happened.Down(), Vague: !started.Before(since) && started.Before(since.Add(firstLook))}
 		if group != "" {
 			inc.Kind = cogroup.KindOf(rule)
 		}
@@ -205,11 +208,11 @@ func (e *engine) askOneCause(ctx context.Context, clusterID string, inc onecause
 			out.releasedAt = at
 		}
 	}
-	times, err := e.incidentStore.TroubledTimes(ctx, clusterID, inc.Subject, now.Add(-oftenWithin))
+	times, lately, err := e.incidentStore.TroubledTimes(ctx, clusterID, inc.Subject, now.Add(-oftenWithin), now.Add(-latelyWithin))
 	if err != nil {
 		log.Warn("读这个对象以前坏过几次失败，当作不常坏", "incident", inc.ID, "subject", inc.Subject, "err", err)
 	}
-	out.often = times > oftenTimes
+	out.often = times > oftenTimes || lately > latelyTimes
 	e.oneCause.mu.Lock()
 	e.oneCause.answers[inc.ID] = out
 	e.oneCause.mu.Unlock()

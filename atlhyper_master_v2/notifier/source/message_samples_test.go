@@ -160,6 +160,14 @@ func messageSamples(at time.Time) []sample {
 			t.Problem = &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: aiops.ReasonOOMKilled}
 			t.MemoryKill = &aiops.MemoryKill{Container: "app", Limit: "512Mi", At: at.Add(-3 * time.Minute), Back: true, Pods: 1, First: true}
 		}))},
+		{name: "内存反复撑满，这一刻都在跑", item: item(fired(func(t *aiops.IncidentTransition) {
+			t.Problem, t.Serving = &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: aiops.ReasonOOMKilled}, &aiops.WorkloadReplicas{Desired: 1, Available: 1}
+			t.MemoryKill = &aiops.MemoryKill{Container: "app", Limit: "512Mi", At: at.Add(-time.Minute), Back: true, Pods: 1, Restarts: 2}
+		}))},
+		{name: "内存反复撑满，接不了请求", item: item(fired(func(t *aiops.IncidentTransition) {
+			t.Severity, t.Serving = "critical", &aiops.WorkloadReplicas{Desired: 1}
+			t.MemoryKill = &aiops.MemoryKill{Container: "app", Limit: "512Mi", At: at.Add(-time.Minute), Pods: 1, Restarts: 6, Looping: true}
+		}))},
 		{name: "持续变差", item: item(fired(func(t *aiops.IncidentTransition) {
 			t.Problem = &aiops.IncidentProblem{Signal: aiops.SignalAPMLatency, Reason: aiops.ReasonAboveUsual,
 				Usual: &aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: value(480), SameTime: value(240), Days: 7, Earlier: value(230), Since: at.Add(-25 * time.Minute)}}

@@ -34,6 +34,7 @@ type NowCopy struct {
 	RaisedOnly       string // {from} {to}：说不出是什么问题时
 	RaisedOnlyTo     string // {to}
 	MemoryKilledMany string // {limit} {n} {now}
+	MemoryRunsAgain  string // 反复被终止、这一刻又都在跑
 	MemoryLook       string
 	Unknown          string            // {overdue}
 	DataBack         string            // {what} {since}：说过 Unknown 之后数据回来，还坏着
@@ -89,6 +90,7 @@ var zhNow = NowCopy{
 	RaisedOnly:       "变重了：{from} → {to}",
 	RaisedOnlyTo:     "变重了，现在是{to}",
 	MemoryKilledMany: "内存到了上限 {limit}，反复被系统终止，已经重启 {n} 次，{now}",
+	MemoryRunsAgain:  "现在又在跑，多半还会再来",
 	MemoryLook:       "先看它的内存曲线：一路涨上去的多半是漏，突然冲高的看那一刻在处理什么",
 	Unknown:          "读不到数据，不知道好没好；{overdue}",
 	DataBack:         "数据回来了，还没好：{what}；从 {since} 坏到现在",
@@ -144,6 +146,7 @@ var jaNow = NowCopy{
 	RaisedOnly:       "悪化しました。重大度：{from} → {to}",
 	RaisedOnlyTo:     "悪化しました。重大度：{to}",
 	MemoryKilledMany: "メモリが上限 {limit} に達し、強制終了を繰り返しています（再起動 {n} 回）。{now}",
+	MemoryRunsAgain:  "今はまた動いていますが、再発する可能性が高いです",
 	MemoryLook:       "まずメモリの推移を確認してください：上がり続けていればリークの可能性が高く、急に跳ね上がっていればその時点の処理を調べます",
 	Unknown:          "データを読めず、直ったか分かりません。{overdue}",
 	DataBack:         "データが戻りましたが、まだ直っていません：{what}。{since} から続いています",
@@ -198,7 +201,8 @@ var enNow = NowCopy{
 	RaisedTo:         "{what} (got worse: now {to})",
 	RaisedOnly:       "Got worse: {from} → {to}",
 	RaisedOnlyTo:     "Got worse: now {to}",
-	MemoryKilledMany: "Memory hit its limit of {limit} and it keeps getting killed, {n} restarts so far. {now}",
+	MemoryKilledMany: "Memory hit its limit of {limit} and it keeps getting killed, {n} restarts so far; {now}",
+	MemoryRunsAgain:  "running again now, but it will most likely happen again",
 	MemoryLook:       "Look at its memory curve first: a steady climb is usually a leak; after a sudden spike, check what it was handling at that moment",
 	Unknown:          "No data, so it’s unclear whether it is fixed; {overdue}",
 	DataBack:         "Data is back and it’s still not fixed: {what}; bad since {since}",

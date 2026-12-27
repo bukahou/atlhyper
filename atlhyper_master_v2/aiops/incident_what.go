@@ -192,9 +192,18 @@ func (n *WhatNumber) backToUsual() bool {
 func (h *Happened) saysMemoryKill() bool { return SaysMemoryKill(h.MemoryKill, h.Problem, h.Raised) }
 
 // SaysMemoryKill 出的事是不是容器内存撑满被终止（通知与页面同一个判断）。变重的那一刻带着它的就是：
-// 那时问题还可能只记成「重启了」「副本少了」，不说内存就不知道为什么
+// 那时问题还可能只记成「重启了」「副本少了」，不说内存就不知道为什么；反复这样被终止的，隔一会儿就只看得到「反复重启」「没就绪」，也是它
 func SaysMemoryKill(kill *MemoryKill, p *IncidentProblem, raised bool) bool {
-	return kill != nil && kill.Container != "" && (raised || p == nil || p.Reason == ReasonOOMKilled)
+	return kill != nil && kill.Container != "" && (raised || p == nil || p.Reason == ReasonOOMKilled || kill.Looping && looksBroken(p.Signal))
+}
+
+// looksBroken 说的是容器、副本自己坏了（不是请求慢了、错了）
+func looksBroken(signal string) bool {
+	switch signal {
+	case SignalContainerCrash, SignalRestarts, SignalNotReady, SignalWorkloadUnavailable, SignalK8sEvent:
+		return true
+	}
+	return false
 }
 
 // reasonProbeFailures 从外面连续打不开的证据写的指标键

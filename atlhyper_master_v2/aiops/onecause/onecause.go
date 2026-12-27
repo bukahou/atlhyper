@@ -4,7 +4,8 @@
 //   - 从外面进来都要经过的那个组件坏了，同一时刻有几个入口打不开：一件，源头是那个组件
 //   - 本来互不相干的 MinPlaces 处以上，真的坏起的时刻相差不超过 SameMinute：一件，源头还不知道
 //
-// 宁可分开也不错合：自己有说得清的原因的（刚发布过、计划内的、节点出了事）、平时就常常坏的，都不拿来凑数，也不合进来。
+// 宁可分开也不错合：自己有说得清的原因的（刚发布过、计划内的、节点出了事，内存到了上限、镜像拉不下来、配置有误……）、平时就常常坏的，都不拿来凑数，也不合进来。
+// 好几处都是同一样说得清的原因（一起拉不到镜像）除外：那多半是同一件事。
 //
 // 纯函数：输入只有现在开着的事件，查库的两项（刚发布过没有、平时常不常坏）只在凑得够数时才问
 package onecause
@@ -14,6 +15,7 @@ import (
 	"slices"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -53,6 +55,8 @@ type Incident struct {
 	Host string
 	// Blamed 多出来的时间或失败都花在哪一个数据库、外部地址上（aiops.DependencyBlame.Key）；看不出为空。挂在别人下面、自己也在调那一处的也写
 	Blamed string
+	// Trouble 坏成什么样；不知道为空
+	Trouble aiops.Trouble
 	// Down 工作负载自己断着副本：挂在别人下面也是真的坏了，不只是跟着慢、跟着错
 	Down bool
 	// Unreachable 从外面打不开的入口；Node 主体是节点；Logs 全集群的错误日志

@@ -572,9 +572,9 @@
       "at": "2026-01-08T04:40:00Z"
     },
     "notice": {
-      "en": "Memory hit its limit of 512Mi and it keeps getting killed, 3 restarts so far. It came back up on its own",
-      "ja": "メモリが上限 512Mi に達し、強制終了を繰り返しています（再起動 3 回）。すでに自動で再起動しています",
-      "zh": "内存到了上限 512Mi，反复被系统终止，已经重启 3 次，已经自己起来了"
+      "en": "Memory hit its limit of 512Mi and it keeps getting killed, 3 restarts so far; running again now, but it will most likely happen again",
+      "ja": "メモリが上限 512Mi に達し、強制終了を繰り返しています（再起動 3 回）。今はまた動いていますが、再発する可能性が高いです",
+      "zh": "内存到了上限 512Mi，反复被系统终止，已经重启 3 次，现在又在跑，多半还会再来"
     }
   },
   {

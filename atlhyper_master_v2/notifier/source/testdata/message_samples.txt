@@ -198,7 +198,31 @@
 事件详情: https://atlhyper.example.com/incidents/inc-1
 
 === zh · 内存撑满 ===
-[prod] 中 · Deployment shop/checkout · 容器 app 内存到了上限 512Mi，12-24 03:27 UTC 被系统终止；已经自己起来了
+[prod] 中 · Deployment shop/checkout · 容器 app 内存到了上限 512Mi，12-24 03:27 UTC 被系统终止；2 个副本断了 1 个，剩下的还在接请求
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+细节: 先看它的内存曲线：一路涨上去的多半是漏，突然冲高的看那一刻在处理什么
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 内存反复撑满，这一刻都在跑 ===
+[prod] 高 · Deployment shop/checkout · 内存到了上限 512Mi，反复被系统终止，已经重启 2 次，现在又在跑，多半还会再来
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+细节: 先看它的内存曲线：一路涨上去的多半是漏，突然冲高的看那一刻在处理什么
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 内存反复撑满，接不了请求 ===
+[prod] 严重 · Deployment shop/checkout · 内存到了上限 512Mi，反复被系统终止，已经重启 6 次，唯一的副本断了，现在接不了请求
 
 变化: 触发
 主体: Deployment shop/checkout
@@ -673,7 +697,31 @@
 インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
 
 === ja · 内存撑满 ===
-[prod] 中 · Deployment shop/checkout · コンテナ app のメモリが上限 512Mi に達し、12-24 03:27 UTC に強制終了されました。すでに自動で再起動しています
+[prod] 中 · Deployment shop/checkout · コンテナ app のメモリが上限 512Mi に達し、12-24 03:27 UTC に強制終了されました。レプリカ 2 件のうち 1 件が停止、残りはリクエストを受けています
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+詳細: まずメモリの推移を確認してください：上がり続けていればリークの可能性が高く、急に跳ね上がっていればその時点の処理を調べます
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 内存反复撑满，这一刻都在跑 ===
+[prod] 高 · Deployment shop/checkout · メモリが上限 512Mi に達し、強制終了を繰り返しています（再起動 2 回）。今はまた動いていますが、再発する可能性が高いです
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+詳細: まずメモリの推移を確認してください：上がり続けていればリークの可能性が高く、急に跳ね上がっていればその時点の処理を調べます
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 内存反复撑满，接不了请求 ===
+[prod] 重大 · Deployment shop/checkout · メモリが上限 512Mi に達し、強制終了を繰り返しています（再起動 6 回）。唯一のレプリカが停止、今はリクエストを受けられません
 
 変化: 発生
 対象: Deployment shop/checkout
@@ -1148,7 +1196,31 @@ Started: 2026-12-24 03:05:00 UTC
 Incident details: https://atlhyper.example.com/incidents/inc-1
 
 === en · 内存撑满 ===
-[prod] Medium · Deployment shop/checkout · Container app hit its memory limit of 512Mi and was killed at 12-24 03:27 UTC. It came back up on its own
+[prod] Medium · Deployment shop/checkout · Container app hit its memory limit of 512Mi and was killed at 12-24 03:27 UTC. 1 of 2 replicas down, the rest still serve requests
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Details: Look at its memory curve first: a steady climb is usually a leak; after a sudden spike, check what it was handling at that moment
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 内存反复撑满，这一刻都在跑 ===
+[prod] High · Deployment shop/checkout · Memory hit its limit of 512Mi and it keeps getting killed, 2 restarts so far; running again now, but it will most likely happen again
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Details: Look at its memory curve first: a steady climb is usually a leak; after a sudden spike, check what it was handling at that moment
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 内存反复撑满，接不了请求 ===
+[prod] Critical · Deployment shop/checkout · Memory hit its limit of 512Mi and it keeps getting killed, 6 restarts so far; its only replica is down, can’t serve requests now
 
 Change: Triggered
 Object: Deployment shop/checkout

@@ -17,7 +17,10 @@ func (f *SummaryFacts) now(c *wording.Copy) string {
 	case f.Detector != nil:
 		return joined(c, f.detected(c), f.whyUnreachable(c), f.behind(c))
 	case f.saysMemoryKill():
-		return f.MemoryKill.WordsIn(c)
+		if r := f.Serving; r != nil && r.Available < r.Desired { // 断着几个副本是那一刻的数
+			return aiops.AsOfThen(c, f.MemoryKill.WordsIn(c, f.serving(c)), f.numbersAt)
+		}
+		return f.MemoryKill.WordsIn(c, "")
 	case f.Problem == nil && f.Serving == nil:
 		return c.Now.NoOwnSignal
 	case f.Problem != nil && f.Problem.Memory != nil: // 再提醒时用的是现在的数

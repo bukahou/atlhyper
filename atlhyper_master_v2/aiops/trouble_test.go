@@ -13,6 +13,9 @@ func TestTroubleOf(t *testing.T) {
 	crash := func(reason string) *Happened {
 		return &Happened{Problem: &IncidentProblem{Signal: SignalContainerCrash, Reason: reason}}
 	}
+	killed := crash("CrashLoopBackOff")
+	killed.MemoryKill = &MemoryKill{Container: "app", Limit: "512Mi", Looping: true}
+	slowKilled := &Happened{Problem: number(UsualMs, 900), MemoryKill: killed.MemoryKill}
 	for _, c := range []struct {
 		name string
 		h    *Happened
@@ -23,6 +26,8 @@ func TestTroubleOf(t *testing.T) {
 		{"副本断了", &Happened{Problem: &IncidentProblem{Signal: SignalWorkloadUnavailable, Reason: "100"}, Serving: &WorkloadReplicas{Desired: 2}}, TroubleDown, false},
 		{"一个 Pod 都没有", &Happened{Problem: &IncidentProblem{Signal: SignalWorkloadUnavailable, NoPods: &NoPods{Desired: 2}}}, TroubleDown, false},
 		{"起来就退出，看不出为什么", crash("CrashLoopBackOff"), TroubleCrashing, false},
+		{"起来就退出，每次都是内存到了上限", killed, TroubleMemoryKilled, true},
+		{"变慢的服务里有一个被终止过：说的是变慢", slowKilled, TroubleSlow, false},
 		{"内存到了上限", &Happened{Problem: crash(ReasonOOMKilled).Problem, MemoryKill: &MemoryKill{Container: "app"}}, TroubleMemoryKilled, true},
 		{"拉不到镜像", crash("ImagePullBackOff"), TroubleImage, true},
 		{"配置有误", crash("CreateContainerConfigError"), TroubleCannotStart, true},

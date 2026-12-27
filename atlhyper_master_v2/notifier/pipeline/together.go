@@ -128,7 +128,7 @@ func hasNews(told, now *alert.SummaryFacts) bool {
 	if told.Serving != nil && now.Serving != nil && now.Serving.Available < told.Serving.Available {
 		return true
 	}
-	if a, b := told.MemoryKill, now.MemoryKill; (a == nil) != (b == nil) || a != nil && (b.Restarts > a.Restarts || a.Back && !b.Back) {
+	if a, b := newKill(told.MemoryKill), newKill(now.MemoryKill); (a == nil) != (b == nil) || a != nil && (b.Restarts > a.Restarts || a.Back && !b.Back) {
 		return true
 	}
 	before, unit, known := numberOf(told)
@@ -140,6 +140,14 @@ func hasNews(told, now *alert.SummaryFacts) bool {
 		return current*newsRatio <= before && current < before
 	}
 	return current >= before*newsRatio && current > before
+}
+
+// newKill 被终止的那一次；反复重启时顺带写明为什么的不算又一次
+func newKill(k *aiops.MemoryKill) *aiops.MemoryKill {
+	if k != nil && k.Looping {
+		return nil
+	}
+	return k
 }
 
 // numberOf 那一句里主要的数

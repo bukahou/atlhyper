@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -141,6 +142,20 @@ func (p *place) settled() bool {
 // counts 拿得来凑数：有一起不轻的，坏起的时刻说得准
 func (p *place) counts() bool {
 	return !p.settled() && !p.onlyLogs() && slices.ContainsFunc(p.tops, func(inc *Incident) bool { return !inc.Slight && !inc.Vague && !inc.Logs })
+}
+
+// ownReason 这一处坏的那几起都自己说得清为什么（都是同一样）：是哪一样；说不清的为空
+func (p *place) ownReason() (found aiops.Trouble) {
+	for _, inc := range p.tops {
+		if inc.Slight || inc.Vague || inc.Logs || inc.Unreachable {
+			continue
+		}
+		if !inc.Trouble.OwnReason() || found != "" && found != inc.Trouble {
+			return ""
+		}
+		found = inc.Trouble
+	}
+	return found
 }
 
 func (p *place) onlyLogs() bool {

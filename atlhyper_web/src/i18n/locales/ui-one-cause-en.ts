@@ -9,7 +9,7 @@ export const oneCauseEn: typeof oneCauseZh = {
     headUnlike: "This incident carries the investigation: {n} unrelated {n|incident|incidents} started within the same minute. Their problems differ, so it could be one cause or coincidence, and the source isn’t known yet. Only this one is investigated and gets a postmortem draft automatically.",
     headUnlikeShared: "This incident carries the investigation: {n} unrelated {n|incident|incidents} started within the same minute. Their problems differ, so it could be one cause or coincidence, and the source isn’t known yet; they {shared}. Only this one is investigated and gets a postmortem draft automatically.",
     member: "This incident and {others} {others|other|others} broke within the same minute. See the lead incident for the investigation and postmortem: ",
-    aside: "Three or more unrelated problems that started within {window} of each other are merged into one. Objects that had just been released, or that break often, don’t count.",
+    aside: "Three or more unrelated problems that started within {window} of each other are merged into one. Objects that had just been released, that have a clear reason of their own (out of memory, image can’t be pulled, bad configuration), or that break often, don’t count.",
     postmortem: "This incident is merged with others that broke within the same minute. Only the lead incident’s postmortem is drafted automatically: ",
   },
   entry: {

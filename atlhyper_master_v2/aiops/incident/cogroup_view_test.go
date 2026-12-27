@@ -79,3 +79,25 @@ func TestCoGroup_AppsAndAlike(t *testing.T) {
 		t.Errorf("别的几种组不数、不分：%+v", g)
 	}
 }
+
+// 坏过几次：一周、最近一天各几次；和别处一起坏、合成一件的那几次不算它自己的
+func TestTroubledTimes(t *testing.T) {
+	s, repo := openSQLiteStore(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 7, 13, 0, 0, 0, time.UTC)
+	for i, one := range []struct {
+		ago  time.Duration
+		rule string
+	}{{time.Hour, ""}, {5 * time.Hour, ""}, {6 * time.Hour, "together:"}, {50 * time.Hour, ""}, {9 * 24 * time.Hour, ""}} {
+		if err := repo.CreateIncident(ctx, &database.AIOpsIncident{ID: string(rune('a' + i)), ClusterID: "c1", State: "stable", Severity: "high", Subject: "shop/deployment/cart", StartedAt: now.Add(-one.ago), CreatedAt: now.Add(-one.ago)}); err != nil {
+			t.Fatal(err)
+		}
+		if one.rule != "" {
+			s.ApplyCoGroupRule(ctx, string(rune('a'+i)), one.rule)
+		}
+	}
+	times, recent, err := s.TroubledTimes(ctx, "c1", "shop/deployment/cart", now.Add(-7*24*time.Hour), now.Add(-24*time.Hour))
+	if err != nil || times != 3 || recent != 2 {
+		t.Errorf("一周 %d 次、最近一天 %d 次：%v", times, recent, err)
+	}
+}

@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -126,9 +127,44 @@ func (e *engine) memoryKillOf(ctx context.Context, t aiops.IncidentTransition, r
 	}
 	if kill == nil {
 		e.memoryKills.otherNews(t)
-		return e.killedWhileFilling(t, risk)
+		if kill = e.killedWhileFilling(t, risk); kill == nil {
+			kill = e.loopingKill(t, risk)
+		}
+		return kill
 	}
 	e.memoryKills.note(t, kill, killed, func(until time.Time) bool { return e.memoryKilledBefore(ctx, t, until) })
+	return kill
+}
+
+// loopingSince 这一轮坏起之前不久被终止的也算；loopingRecent 坏了很久的，只看最近这么久里被终止过没有
+const (
+	loopingSince  = 2 * time.Minute
+	loopingRecent = 15 * time.Minute
+)
+
+// loopingKill 反复重启、没就绪的容器，最近一次结束是因为内存到了上限：说清为什么。不是为 nil
+func (e *engine) loopingKill(t aiops.IncidentTransition, risk *aiops.SubjectRisk) *aiops.MemoryKill {
+	if risk == nil || e.store == nil {
+		return nil
+	}
+	pods := map[string]bool{}
+	for _, m := range risk.Members {
+		if m != nil && m.EntityType == "pod" && slices.ContainsFunc(m.Signals, func(s aiops.RiskSignal) bool { return s.Metric == containerAnomalyMetric }) {
+			pods[m.EntityKey] = true
+		}
+	}
+	if len(pods) == 0 {
+		return nil
+	}
+	snap, err := e.store.GetSnapshot(t.ClusterID)
+	if err != nil || snap == nil {
+		return nil
+	}
+	kill, _ := latestMemoryKill(snap, pods)
+	if kill == nil || kill.At.Before(t.EpisodeStartedAt.Add(-loopingSince)) || t.At.Sub(kill.At) > loopingRecent {
+		return nil
+	}
+	kill.Looping = true
 	return kill
 }
 

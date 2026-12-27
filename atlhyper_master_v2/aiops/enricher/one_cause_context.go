@@ -22,7 +22,7 @@ const maxOneCauseEntries = 25
 // describeOneCauseGroup 「归成一组的几起事件」一节：同一分钟一起坏的、共同的入口、共同的数据库或外部地址
 func describeOneCauseGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncident, kind string) string {
 	var b strings.Builder
-	shared := cogroup.SharedOf(ruleOfRows(rows))
+	shared, alike := cogroup.SharedOf(ruleOfRows(rows)), alikeRows(rows)
 	switch {
 	case kind == model.CoGroupKindEntry && shared != nil:
 		fmt.Fprintf(&b, "从外面进来都要经过的组件 %s 坏了，同一时刻经过它的入口从外面打不开，合成一件（一共 %d 起，各入口背后的服务本身没有看出坏）：\n",
@@ -30,7 +30,12 @@ func describeOneCauseGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIn
 	case kind == model.CoGroupKindDependency && shared != nil:
 		fmt.Fprintf(&b, "下面 %d 起同一刻变坏，调用一侧的记录里多出来的时间或失败都在%s上，而它平时不是这样；它自己没有单独的检测，合成一件：\n", len(rows), sharedText(shared))
 	default:
-		fmt.Fprintf(&b, "下面 %d 起本来互不相干（依赖关系连不上，检测也不是同一种），却在同一分钟一起坏了，平时很少这样，合成一件：多半是同一个原因，但源头还不知道。\n", len(rows))
+		fmt.Fprintf(&b, "下面 %d 起本来互不相干（依赖关系连不上，检测也不是同一种），却在同一分钟一起坏了，平时很少这样，合成一件：", len(rows))
+		if alike {
+			b.WriteString("多半是同一个原因，但源头还不知道。\n")
+		} else {
+			b.WriteString("各处的毛病不一样，可能是同一个原因，也可能只是碰巧赶在一起，源头还不知道。\n")
+		}
 		if shared != nil {
 			fmt.Fprintf(&b, "看得出的共同点：它们%s（只是共同点，不是结论）。\n", sharedText(shared))
 		}
@@ -49,11 +54,25 @@ func describeOneCauseGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIn
 		b.WriteString("这一起是那个组件自己的，代表整件：只自动调查这一次。请查它为什么坏（自己的发布与配置、所在节点、它连的外面），不要逐个去查各入口背后的服务。")
 	case kind == model.CoGroupKindDependency:
 		b.WriteString("这一起代表整件：只自动调查这一次。请先看那一处为什么变慢或失败（它自己的负载、锁、连接数、网络），再看有没有哪个调用方把它拖垮；不要逐个去查各调用方自己的代码。")
+	case !alike:
+		b.WriteString("这一起代表整件：只自动调查这一次。各处的毛病不一样，请逐处核对它自己为什么坏（自己的日志、资源、配置、发布、所在节点），再看有没有一个原因能同时解释：" +
+			"能解释哪几处、凭什么，逐处写明；不许只查了代表这一处就下「都是它带的」的结论，也不许反过来把代表的毛病当成被别处带的。没有核对过的那几处写明没有核对。")
 	default:
 		b.WriteString("这一起代表整件：只自动调查这一次。请找能同时解释这几起的原因（出口网络或路由、DNS、共用的数据库或外部服务、共用的节点、存储、证书、配置），" +
 			"对着各起坏的先后与样子核对；解释不了其中哪一起就写明，说不出共同的原因就写还不知道，不要拿其中一起的样子当成全部的原因。")
 	}
 	return b.String()
+}
+
+// alikeRows 各处是不是同一类毛病；跟着来的错误日志不算
+func alikeRows(rows []*database.AIOpsIncident) bool {
+	var troubles []aiops.Trouble
+	for _, row := range rows {
+		if r := aiops.ParseHappenedRecord(row.HappenedJSON); !aiops.IsClusterLogs(row.Subject) {
+			troubles = append(troubles, aiops.TroubleOf(cmp.Or(r.Worst, r.Latest)))
+		}
+	}
+	return aiops.AlikeTroubles(troubles)
 }
 
 func ruleOfRows(rows []*database.AIOpsIncident) string {
@@ -81,7 +100,16 @@ func howBroken(row *database.AIOpsIncident) string {
 		return "没有记下出了什么事"
 	}
 	var parts []string
-	switch {
+	switch what := aiops.WhatOf(h); {
+	case what != nil && what.Kind == aiops.WhatMemoryKilled:
+		killed := fmt.Sprintf("容器 %s 内存到了上限 %s 被系统终止", what.Memory.Container, what.Memory.Limit)
+		if what.Memory.Limit == "" {
+			killed = fmt.Sprintf("容器 %s 没设内存上限，节点的内存不够，被系统终止", what.Memory.Container)
+		}
+		if what.Memory.Restarts > 1 {
+			killed += fmt.Sprintf("，一共重启过 %d 次", what.Memory.Restarts)
+		}
+		parts = append(parts, killed)
 	case h.Detector != nil:
 		parts = append(parts, model.DetectorLabel(h.Detector.Key)+"："+h.Detector.Target)
 	case h.Problem != nil:
