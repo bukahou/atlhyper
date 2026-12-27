@@ -220,7 +220,7 @@ func (s *Service) tick() {
 		if c != nil && c.Enabled {
 			v = views.verdict(c)
 		}
-		st.remember(id, c, v)
+		st.remember(id, c, v, now)
 		s.refreshExpected(st)
 		st.hostGone = hosts.ended(st)
 		emits, drop := st.step(now, c, v, st.trigger, hosts.lookup(st, id, c, v, now), s.planFor(ctx, st, c, now))
@@ -263,7 +263,7 @@ func (s *Service) writeWithin(write func(ctx context.Context)) {
 }
 
 // remember 记下这条条件最近一次的样子（删掉之后恢复与关闭的通知仍能写出是哪条条件）
-func (st *condState) remember(id string, c *model.AlertCondition, v verdict) {
+func (st *condState) remember(id string, c *model.AlertCondition, v verdict, now time.Time) {
 	if c == nil {
 		if st.trigger == nil {
 			st.trigger = &aiops.ConditionTrigger{ID: id}
@@ -277,7 +277,9 @@ func (st *condState) remember(id string, c *model.AlertCondition, v verdict) {
 	}
 	if v.has {
 		t.Value = v.worst.value
+		st.lately.note(c, v.worst.value, now)
 	}
+	st.lately.fill(t, now)
 	st.trigger = t
 	st.severity = c.Severity
 }

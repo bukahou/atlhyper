@@ -4881,7 +4881,7 @@ export interface components {
             errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "receiver_deleted" | "receiver_disabled" | "render_failed" | "not_routed" | "below_min_severity" | "silenced" | "source_disabled" | "resolved_disabled" | "outdated" | "plan_settled";
             /** @description 对应的事件；不是事件的告警为空串 */
             incidentId: string;
-            /** @description kind = reoccurring 时这一轮反复的第几次（与发出去的消息同一个数）；其余种类与改版前的记录为 null */
+            /** @description kind = reoccurring 时这一轮反复里第几次坏，第一次也算（与发出去的消息同一个数）；其余种类与改版前的记录为 null */
             reoccurrences: number | null;
             createdAt: string;
             updatedAt: string;
@@ -5153,6 +5153,8 @@ export interface components {
                 bound: "about" | "most" | "least" | "accepted";
                 /** Format: date-time */
                 since: string | null;
+                /** @description 条数是平时的几倍；不是条数、不到三倍、不知道平时的为 0 */
+                times: number;
             } | null;
             /** @description 主要是哪个接口；说不出是哪一个为 null */
             operation: {
@@ -6599,11 +6601,11 @@ export interface components {
             repeatIntervalSeconds: number;
             k8sEventAlertsEnabled: boolean;
             defaultReceiverIds: number[];
-            /** @description 同一个告警恢复通知发出后这么久内又触发算反复（第 2 次起合并成「反复出现，已第 N 次」）；0 = 不合并 */
+            /** @description 同一个告警恢复通知发出后这么久内又触发算反复（又触发第 2 次起合并成「反复出现」，写第几次坏、每次大约多久）；0 = 不合并 */
             reoccurWindowSeconds: number;
             /** @description 反复中的恢复通知要稳定这么久才发；0 = 不压 */
             reoccurSettleSeconds: number;
-            /** @description 「反复出现，已第 N 次」至多这么久一条（严重度升高、成员变多不受限） */
+            /** @description 「反复出现」至多这么久一条（严重度升高、成员变多不受限） */
             reoccurNoticeIntervalSeconds: number;
         };
         NotifyReceiverRef: {

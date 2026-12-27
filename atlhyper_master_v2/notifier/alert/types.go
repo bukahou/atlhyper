@@ -35,7 +35,7 @@ const (
 	KindFlapping  Kind = "flapping"  // 警告级反复到阈值
 	KindResolved  Kind = "resolved"  // 恢复
 	KindRepeat    Kind = "repeat"    // 重复提醒
-	// KindReoccurring 恢复通知发出（或压着等稳定）后短时间内又触发，已是这一轮反复的第 N 次（N 在 DetailReoccurrences）：
+	// KindReoccurring 恢复通知发出（或压着等稳定）后短时间内又触发，已是这一轮反复里第 N 次坏（N 在 DetailReoccurrences）：
 	// 不再一来一回成对地发，改发这一种，有最小间隔
 	KindReoccurring Kind = "reoccurring"
 )
@@ -95,8 +95,12 @@ const (
 	DetailConditionName = "conditionName"
 	// DetailOnce 哪种问题告诉过一次就够（与 DetailProblemSignal 同一套码）：现在还是这种问题时，在持续也不按重复间隔再提醒，见 ToldOnce
 	DetailOnce = "once"
-	// DetailReoccurrences 这一轮反复里第几次又触发（管道写，KindReoccurring 的通知按它写「已第 N 次」）
+	// DetailReoccurrences 这一轮反复里第几次坏，第一次也算（管道写，与 KindReoccurring 的通知里写的是同一个数）
 	DetailReoccurrences = "reoccurrences"
+	// 这一轮反复（管道写）：第一次从什么时候坏、眼下这一次从什么时候坏（RFC 3339），已经结束的几次一共坏了几秒
+	DetailRoundSince  = "roundSince"
+	DetailRoundSpell  = "roundSpell"
+	DetailRoundBroken = "roundBroken"
 	// DetailCoGroup 组员的告警：它所在的组合成的那一条告警的指纹（管道写；有它就不单独发，读回时据此接着合并）
 	DetailCoGroup = "coGroup"
 	// 组合成的那一条：哪一项检测（unreachable / cert_expiring / condition）、组里几起、各起的对象（逗号分隔，过多时截断）
@@ -107,11 +111,19 @@ const (
 	DetailCoGroupTargetKeys = "coGroupTargetKeys"
 	// DetailLinkedRoot 发这一条时它归在哪个源头下（主体键；管道写）：源头自己还没通知过人，先发的这一条里就写出来
 	DetailLinkedRoot = "linkedRoot"
+	// DetailLinkedOnlyCaller 那个源头是数据库、外部地址，而且只看得到这一个在用（管道写）：慢（OnlyCallerSlow）还是失败（OnlyCallerFails）
+	DetailLinkedOnlyCaller = "linkedOnlyCaller"
 	// 源头恢复时，归到它下面过的受影响主体：已一并恢复的、风险已回落在确认中的、仍未恢复的（逗号分隔的主体键；管道写，恢复通知按它写「影响对象」）
 	DetailImpactRecovered = "impactRecovered"
 	DetailImpactClearing  = "impactClearing"
 	DetailImpactOngoing   = "impactOngoing"
 	DetailImpactUnknown   = "impactUnknown" // 读不到当前状态的
+)
+
+// 只看得到一个调用方时，它怎么了
+const (
+	OnlyCallerSlow  = "slow"
+	OnlyCallerFails = "fails"
 )
 
 // 监控数据怎么断的

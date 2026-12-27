@@ -21,6 +21,7 @@ export const whatEn: typeof whatZh = {
   amount: { ms: "{v} ms", percent: "{v}%", per_minute: "{v}", per_5m: "{v}", p99_ms: "{v} ms", avg_ms: "{v} ms", per_second: "{v}" },
   seconds: "{v} s",
   usual: { about: "usually {v}", most: "usually at most {v}", least: "usually at least {v}", accepted: "accepted as the new usual: {v}" },
+  usualTimes: "{n}× the usual {v}",
   usualPerMinute: "usually at least {v} per minute",
   noRequests: "No requests at all",
   operation: "mostly endpoint {name}: {now} now, usually {usual}",

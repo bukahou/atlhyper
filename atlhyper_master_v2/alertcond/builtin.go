@@ -155,6 +155,9 @@ func (v *readingViews) builtinVerdict(it builtinItem) verdict {
 		return verdict{}
 	}
 	rs[0].value, rs[0].errorType = float64(it.spec.value(st)), st.LastErrorType
+	if it.spec.key == model.DetectorCertExpiring {
+		rs[0].certNotAfter = st.CertNotAfter
+	}
 	out := verdict{worst: rs[0], has: true, matched: 1, subjectKey: rs[0].entityKey}
 	if it.spec.breached(st) {
 		out.breached = rs
@@ -193,6 +196,9 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 		}
 		if v.has {
 			st.detector.Value = int(v.worst.value)
+			if at, err := time.Parse(time.RFC3339, v.worst.certNotAfter); err == nil {
+				st.detector.NotAfter = at
+			}
 			if st.detector.Reason = ""; it.spec.key == model.DetectorProbeUnreachable && v.worst.errorType == probe.ErrorCertExpired {
 				st.detector.Reason = v.worst.errorType
 			}

@@ -13,6 +13,10 @@ type NowCopy struct {
 	ServingNoneOne string // 本来就只要一个
 	ServingSome    string
 	ServingAll     string
+	ServingAllOne  string // 本来就只要一个
+	ServingAgain   string // 反复被终止的，这一刻又都在跑：多半还会断
+	PodDeleting    string // 旧的在删，新的还没起来
+	PodDeleted     string // 只是在删
 	ServingWas     string // {left}：变得更重之前还剩几个
 
 	LevelNow         map[string]string // 按单位写现在的数：{v} 带着单位
@@ -22,6 +26,7 @@ type NowCopy struct {
 	WithUsualMost    string
 	WithUsualLeast   string
 	NoneWithUsual    string
+	TimesUsual       string // {now} {n} {usual}：比平时多出好几倍的条数
 	WithAccepted     string
 	Operation        string // {operation} {now} {usual}
 	OperationNew     string // {operation} {now}
@@ -40,6 +45,9 @@ type NowCopy struct {
 	DataBack         string            // {what} {since}：说过 Unknown 之后数据回来，还坏着
 	DataBackBlind    string            // {from} {to}：接在后面，看不到的那一段
 	Planned          map[string]string // 原来算哪一种计划内：{label}，后面接为什么转成故障
+	OnlyCallerQuery  string            // {root}：多出来的时间花在这个数据库上，可是只看得到它一个在用
+	OnlyCallerSlow   string            // {root}：同上，是外部地址
+	OnlyCallerFails  string            // {root}：失败出在那里，只看得到它一个在用
 	NotFrom          string            // {root}：归在它下面，但不是它带的
 	NoOwnSignal      string            // 自己没有异常，是依赖的对象带的
 
@@ -47,6 +55,8 @@ type NowCopy struct {
 	RecoveredWhat string // {problem} {span}
 	TogetherToo   string // {n}：一起坏的另外几个也好了
 	StillLeft     string // {list}
+	OnlyThisBack  string // {list} {rest}：只有它好了，还有谁没好
+	OthersLeft    string // {list} {rest}：前面已经说了它好了（打得开了、回到线内了）
 
 	NoPods      string // {n}
 	MemorySoon  string // {time} {now} {limit}
@@ -69,6 +79,10 @@ var zhNow = NowCopy{
 	ServingNoneOne: "唯一的副本断了，现在接不了请求",
 	ServingSome:    "{n} 个副本断了 {down} 个，剩下的还在接请求",
 	ServingAll:     "{n} 个副本现在都在，还接得了请求",
+	ServingAllOne:  "唯一的副本现在在跑，接得了请求",
+	ServingAgain:   "刚又起来，现在接得了请求，多半还会断",
+	PodDeleting:    "旧的 Pod 正在删，新的还没起来",
+	PodDeleted:     "Pod 正在被删除",
 	ServingWas:     "，刚才还剩 {left} 个",
 
 	LevelNow:         map[string]string{"ms": "P95 {v}", "percent": "{v} 的请求失败", "per_minute": "每分钟请求数 {v}", "per_5m": "5 分钟的错误日志 {v}", "p99_ms": "P99 {v}", "avg_ms": "平均耗时 {v}", "per_second": "每秒请求数 {v}"},
@@ -78,6 +92,7 @@ var zhNow = NowCopy{
 	WithUsualMost:    "{now}，平时最多 {usual}",
 	WithUsualLeast:   "{now}，平时至少 {usual}",
 	NoneWithUsual:    "{now}，平时每分钟至少 {usual}",
+	TimesUsual:       "{now}，是平时的 {n} 倍（平时 {usual}）",
 	WithAccepted:     "{now}，认作新的平时的是 {usual}",
 	Operation:        "主要是接口 {operation}：现在 {now}，平时 {usual}",
 	OperationNew:     "主要是接口 {operation}：现在 {now}，以前没见过这个接口",
@@ -97,12 +112,17 @@ var zhNow = NowCopy{
 	DataBackBlind:    "，{from} 到 {to} 读不到数据",
 	NoOwnSignal:      "它自己没有异常，是它依赖的对象出了问题",
 	NotFrom:          "它自己又坏了，不是 {root} 带的",
+	OnlyCallerQuery:  "多出来的时间主要花在{root} 上（只看得到它一个在用，也可能是它自己的查询慢）",
+	OnlyCallerSlow:   "多出来的时间主要花在{root} 上（只看得到它一个在调，也可能是它自己的问题）",
+	OnlyCallerFails:  "失败主要出在{root} 上（只看得到它一个在用，也可能是它自己的问题）",
 	Planned:          map[string]string{"window": "维护时段「{label}」", "cordon": "节点 {label} 封锁下线", "rollout": "发布 {label}"},
 
 	Recovered:     "一共坏了 {span}",
 	RecoveredWhat: "一共坏了 {span}（{problem}）",
 	TogetherToo:   "一起坏的另外 {n} 个也好了",
 	StillLeft:     "还没好的：{list}",
+	OnlyThisBack:  "它好了，{list} 还没好；{rest}",
+	OthersLeft:    "{list} 还没好；{rest}",
 
 	NoPods:      "要 {n} 个副本，一个 Pod 都没有，现在接不了请求",
 	MemorySoon:  "内存{time}到上限（现在 {now}，上限 {limit}），先重启能顶一阵",
@@ -125,6 +145,10 @@ var jaNow = NowCopy{
 	ServingNoneOne: "唯一のレプリカが停止、今はリクエストを受けられません",
 	ServingSome:    "レプリカ {n} 件のうち {down} 件が停止、残りはリクエストを受けています",
 	ServingAll:     "レプリカ {n} 件は今そろっていて、リクエストを受けられます",
+	ServingAllOne:  "唯一のレプリカは今動いていて、リクエストを受けられます",
+	ServingAgain:   "たった今また起動し、リクエストは受けられますが、また落ちる可能性が高いです",
+	PodDeleting:    "古い Pod を削除中で、新しい Pod はまだ起動していません",
+	PodDeleted:     "Pod を削除中",
 	ServingWas:     "（直前までは残り {left} 件）",
 
 	LevelNow:         map[string]string{"ms": "P95 {v}", "percent": "リクエストの {v} が失敗", "per_minute": "毎分のリクエスト {v}", "per_5m": "5 分間のエラーログ {v}", "p99_ms": "P99 {v}", "avg_ms": "平均応答時間 {v}", "per_second": "毎秒のリクエスト {v}"},
@@ -134,6 +158,7 @@ var jaNow = NowCopy{
 	WithUsualMost:    "{now}、普段は最大 {usual}",
 	WithUsualLeast:   "{now}、普段は少なくとも {usual}",
 	NoneWithUsual:    "{now}。普段は毎分少なくとも {usual}",
+	TimesUsual:       "{now}、普段の {n} 倍（普段は {usual}）",
 	WithAccepted:     "{now}、新しい普段として登録された値は {usual}",
 	Operation:        "主にエンドポイント {operation}：現在 {now}、普段は {usual}",
 	OperationNew:     "主にエンドポイント {operation}：現在 {now}、これまで見たことのないエンドポイントです",
@@ -153,12 +178,17 @@ var jaNow = NowCopy{
 	DataBackBlind:    "（{from} から {to} まではデータを読めませんでした）",
 	NoOwnSignal:      "この対象自体に異常はなく、依存先に問題があります",
 	NotFrom:          "別の問題です。{root} が原因ではありません",
+	OnlyCallerQuery:  "増えた時間は主に{root}（見える呼び出し元はこれだけなので、自身のクエリが遅い可能性もあります）",
+	OnlyCallerSlow:   "増えた時間は主に{root}（見える呼び出し元はこれだけなので、自身の問題の可能性もあります）",
+	OnlyCallerFails:  "失敗は主に{root}（見える呼び出し元はこれだけなので、自身の問題の可能性もあります）",
 	Planned:          map[string]string{"window": "メンテナンス時間帯「{label}」", "cordon": "ノード {label} の計画停止", "rollout": "{label} のリリース"},
 
 	Recovered:     "合計 {span}続きました",
 	RecoveredWhat: "合計 {span}続きました（{problem}）",
 	TogetherToo:   "一緒に問題が起きた {n} 件も復旧",
 	StillLeft:     "まだ直っていない対象：{list}",
+	OnlyThisBack:  "これは直りましたが、{list} はまだ直っていません。{rest}",
+	OthersLeft:    "{list} はまだ直っていません。{rest}",
 
 	NoPods:      "必要なレプリカ {n} 件に対し Pod が 1 つもなく、今はリクエストを受けられません",
 	MemorySoon:  "メモリが{time}上限に達します（現在 {now}、上限 {limit}）。再起動でいったんしのげます",
@@ -181,6 +211,10 @@ var enNow = NowCopy{
 	ServingNoneOne: "its only replica is down, can’t serve requests now",
 	ServingSome:    "{down} of {n} replicas down, the rest still serve requests",
 	ServingAll:     "all {n} {n|replica|replicas} up right now, still serving requests",
+	ServingAllOne:  "its only replica is up right now and serving requests",
+	ServingAgain:   "just started again and serving requests for now, but will probably go down again",
+	PodDeleting:    "The old Pod is being deleted and the new one isn’t up yet",
+	PodDeleted:     "Pod being deleted",
 	ServingWas:     " ({left} {left|was|were} left before)",
 
 	LevelNow:         map[string]string{"ms": "P95 {v}", "percent": "{v} of requests failing", "per_minute": "{v} requests per minute", "per_5m": "{v} error logs in 5 min", "p99_ms": "P99 {v}", "avg_ms": "Average latency {v}", "per_second": "{v} requests per second"},
@@ -190,6 +224,7 @@ var enNow = NowCopy{
 	WithUsualMost:    "{now}, usually at most {usual}",
 	WithUsualLeast:   "{now}, usually at least {usual}",
 	NoneWithUsual:    "{now}, usually at least {usual} per minute",
+	TimesUsual:       "{now}, {n}× the usual {usual}",
 	WithAccepted:     "{now}, accepted as the new usual: {usual}",
 	Operation:        "mostly endpoint {operation}: {now} now, usually {usual}",
 	OperationNew:     "mostly endpoint {operation}: {now} now, not seen before",
@@ -209,12 +244,17 @@ var enNow = NowCopy{
 	DataBackBlind:    ", no data from {from} to {to}",
 	NoOwnSignal:      "Nothing wrong with the object itself; something it depends on has a problem",
 	NotFrom:          "a separate problem, not caused by {root}",
+	OnlyCallerQuery:  "most of the extra time is spent in {root} (this is the only caller visible, so its own queries may be slow)",
+	OnlyCallerSlow:   "most of the extra time is spent in {root} (this is the only caller visible, so the problem may be its own)",
+	OnlyCallerFails:  "most of the failures come from {root} (this is the only caller visible, so the problem may be its own)",
 	Planned:          map[string]string{"window": "the maintenance window “{label}”", "cordon": "maintenance on node {label}", "rollout": "the release of {label}"},
 
 	Recovered:     "after {span}",
 	RecoveredWhat: "after {span} ({problem})",
 	TogetherToo:   "the {n} that broke with it recovered too",
 	StillLeft:     "not fixed yet: {list}",
+	OnlyThisBack:  "this one is fine again, but {list} isn’t fixed yet; recovered {rest}",
+	OthersLeft:    "but {list} isn’t fixed yet; recovered {rest}",
 
 	NoPods:      "{n} {n|replica|replicas} wanted, but there is not a single Pod, can’t serve requests now",
 	MemorySoon:  "Memory reaches its limit {time} ({now} now, limit {limit}). A restart buys some time",

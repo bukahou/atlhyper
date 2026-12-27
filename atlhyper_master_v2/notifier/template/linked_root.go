@@ -1,6 +1,8 @@
 package template
 
 import (
+	"strings"
+
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/wording"
@@ -17,6 +19,14 @@ func linkedRootText(c *wording.Copy, a *alert.Alert) string {
 	}
 	if facts := a.SummaryFacts; facts != nil && facts.Problem != nil && facts.Problem.OwnFault {
 		return wording.Fill(c.Now.NotFrom, "root", root)
+	}
+	switch how, only := a.Detail(alert.DetailLinkedRoot), a.Detail(alert.DetailLinkedOnlyCaller); {
+	case only == alert.OnlyCallerFails:
+		return wording.Fill(c.Now.OnlyCallerFails, "root", root)
+	case only == alert.OnlyCallerSlow && strings.HasPrefix(how, aiops.EntityKey("", aiops.SharedDatabase, "")):
+		return wording.Fill(c.Now.OnlyCallerQuery, "root", root)
+	case only == alert.OnlyCallerSlow:
+		return wording.Fill(c.Now.OnlyCallerSlow, "root", root)
 	}
 	return wording.Fill(c.Message.LinkedRoot, "root", root)
 }

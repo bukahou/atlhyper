@@ -67,7 +67,22 @@ func (l *SignalLevel) WordsIn(c *wording.Copy) string {
 	if l.Usual == nil {
 		return now
 	}
+	if times := l.Unit.manyTimes(l.Now, *l.Usual); times > 0 {
+		return wording.Fill(c.Now.TimesUsual, "now", now, "n", times, "usual", l.Unit.AmountIn(c, *l.Usual))
+	}
 	return wording.Fill(c.Now.WithUsual, "now", now, "usual", l.Unit.AmountIn(c, *l.Usual))
+}
+
+// manyTimes 条数是平时的几倍（写得出「多了多少」才看得懂 726 条算不算多）；不是条数、平时不到一条、不到三倍的为 0。上百倍的只留两位有效数字
+func (unit UsualUnit) manyTimes(now, usual float64) int {
+	if unit != UsualPer5Min || usual < 1 || now < 3*usual {
+		return 0
+	}
+	times := int(math.Round(now / math.Round(usual))) // 按写出来的那个数算，看的人自己除得出来
+	for size := 10; times >= 10*size; size *= 10 {
+		times = int(math.Round(float64(times)/float64(size))) * size
+	}
+	return times
 }
 
 // EntryBehind 从外面打不开的入口背后，一个能接请求的副本都没有的工作负载
@@ -93,6 +108,9 @@ func (u *WorseThanUsual) BriefIn(c *wording.Copy) string {
 		return now
 	}
 	amount := u.Unit.AmountIn(c, usual)
+	if times := u.Unit.manyTimes(*u.Now, usual); times > 0 && u.Accepted == nil {
+		return wording.Fill(c.Now.TimesUsual, "now", now, "n", times, "usual", amount)
+	}
 	sentence := c.Now.WithUsualMost
 	switch {
 	case u.Accepted != nil:

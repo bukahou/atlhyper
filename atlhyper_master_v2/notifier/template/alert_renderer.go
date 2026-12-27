@@ -307,26 +307,6 @@ func alertDuration(a *alert.Alert, now time.Time) time.Duration {
 	return now.Sub(a.StartsAt)
 }
 
-// KindText 变化的说法；没登记的照原码
-func KindText(c *wording.Copy, kind alert.Kind) string {
-	if text, ok := c.Message.Kinds[string(kind)]; ok {
-		return text
-	}
-	return string(kind)
-}
-
-// SeverityText 严重度的中文说法（给模型看的策略说明用）
-func SeverityText(severity alert.Severity) string {
-	return severityText(wording.Of(wording.Default), severity)
-}
-
-func severityText(c *wording.Copy, severity alert.Severity) string {
-	if text, ok := c.Words.Severities[string(severity)]; ok {
-		return text
-	}
-	return string(severity)
-}
-
 // truncateRunes 按字符数截断，被截断时以省略号结尾
 func truncateRunes(text string, limit int) string {
 	runes := []rune(text)

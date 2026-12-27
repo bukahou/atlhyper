@@ -41,6 +41,7 @@ type condState struct {
 	subject     string
 	rootCause   string
 	trigger     *aiops.ConditionTrigger // 最近一次的条件与值（通知、时间线用）
+	lately      lineRange               // 最近一阵子的数在什么范围里
 	severity    string                  // 最近一次的严重度（条件删掉后关闭时沿用）
 	// detector 自带检测的进度：哪一项、哪个域名、最近一次的值（用户条件为 nil）
 	detector *aiops.DetectorTrigger

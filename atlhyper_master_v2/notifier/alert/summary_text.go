@@ -33,6 +33,14 @@ var plainSummaries = map[SummaryCode]func(t *wording.SummaryCopy) string{
 // Text 写成一句。次序：出了什么事（带数）→ 还接不接得了请求 → 谁引起的；细节在 More
 func (f *SummaryFacts) Text(c *wording.Copy) string {
 	t := &c.Summary
+	if !f.Since.IsZero() && f.At.After(f.Since) {
+		switch span := c.Duration(f.At.Sub(f.Since)); f.Code {
+		case SummaryTelemetryNoData:
+			return wording.Fill(c.Timed.TelemetryNoDataFor, "span", span)
+		case SummaryTelemetryFailed:
+			return wording.Fill(c.Timed.TelemetryQueryFailedFor, "span", span)
+		}
+	}
 	if plain, ok := plainSummaries[f.Code]; ok {
 		return plain(t)
 	}
@@ -70,6 +78,14 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		rest := f.Inner.Text(c)
 		if f.Inner.Code == SummaryRecurred { // 前面已经说了反复，不再说一遍「又出现了」
 			rest = f.Inner.now(c)
+		}
+		rest += aroundTheLine(c, f.Inner.Condition)
+		if r := f.Round; r != nil && r.EachSeconds > 0 {
+			span, each := c.Duration(time.Duration(r.Seconds)*time.Second), time.Duration(r.EachSeconds)*time.Second
+			if each < time.Minute {
+				return wording.Fill(c.Timed.ReoccurringBlinks, "span", span, "n", f.Count, "rest", rest)
+			}
+			return wording.Fill(c.Timed.ReoccurringIn, "span", span, "n", f.Count, "each", c.Duration(each), "rest", rest)
 		}
 		return wording.Fill(t.Reoccurring, "n", f.Count, "rest", rest)
 	case SummaryRiskCleared:
@@ -138,6 +154,9 @@ func (f *SummaryFacts) StillBad(c *wording.Copy, span string) string {
 			group.Parties[i].Added = false
 		}
 		whole.Group, f = &group, &whole
+	}
+	if _, plain := plainSummaries[f.Code]; plain { // 集群一层的几件：说的就是现在怎样，断了多久写在里面
+		return f.Text(c)
 	}
 	what := said.now(c)
 	if f.Code == SummaryGroup || f.Code == SummaryRaw || f.Code == SummaryOverdue {
@@ -210,13 +229,31 @@ func (f *SummaryFacts) lasted(c *wording.Copy) string {
 	}
 	switch {
 	case len(f.Left) > 0:
-		return joined(c, text, wording.Fill(c.Now.StillLeft, "list", GroupTargetsText(c, f.Left[:min(len(f.Left), leftListed)], len(f.Left))))
+		switch {
+		case f.Group == nil && f.Code != SummaryRiskCleared:
+			return wording.Fill(c.Now.OthersLeft, "list", f.leftText(c), "rest", text)
+		case f.Group == nil:
+			return wording.Fill(c.Now.OnlyThisBack, "list", f.leftText(c), "rest", text)
+		}
+		return joined(c, text, wording.Fill(c.Now.StillLeft, "list", f.leftText(c)))
 	case f.Together > 0 && f.Group.oneCause():
 		return joined(c, text, wording.Fill(c.OneCause.Also, "n", f.Together))
 	case f.Together > 0:
 		return joined(c, text, wording.Fill(c.Now.TogetherToo, "n", f.Together))
 	}
 	return text
+}
+
+// leftText 还没好的几个；同一个应用的入口、服务、工作负载只写一个
+func (f *SummaryFacts) leftText(c *wording.Copy) string {
+	var each []string
+	seen := map[string]bool{}
+	for _, key := range f.Left {
+		if app := aiops.AppKey(key); !seen[app] {
+			seen[app], each = true, append(each, key)
+		}
+	}
+	return GroupTargetsText(c, each[:min(len(each), leftListed)], len(each))
 }
 
 // overdue 计划内的中断转成正常故障：先说坏成什么样，再说原来为什么没报。到点了读不到数据的，写不知道

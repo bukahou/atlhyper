@@ -23,6 +23,7 @@ export const whatZh = {
   amount: { ms: "{v} 毫秒", percent: "{v}%", per_minute: "{v} 个", per_5m: "{v} 条", p99_ms: "{v} 毫秒", avg_ms: "{v} 毫秒", per_second: "{v} 个" } as Record<string, string>,
   seconds: "{v} 秒",
   usual: { about: "平时 {v}", most: "平时最多 {v}", least: "平时至少 {v}", accepted: "认作新的平时的是 {v}" } as Record<string, string>,
+  usualTimes: "是平时的 {n} 倍（平时 {v}）",
   usualPerMinute: "平时每分钟至少 {v}",
   noRequests: "一个请求都没有",
   operation: "主要是接口 {name}：现在 {now}，平时 {usual}",

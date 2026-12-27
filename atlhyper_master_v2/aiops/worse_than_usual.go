@@ -114,7 +114,7 @@ func (unit UsualUnit) number(v float64) string {
 	case size == 0:
 	case size < 1 && (unit == UsualPercent || unit == UsualPerSecond):
 		digits = 2
-	case size < 10:
+	case size < 10 && !(unit == UsualPer5Min && size >= 1): // 条数写整的
 		digits = 1
 	}
 	n := fmt.Sprintf("%.*f", digits, v)

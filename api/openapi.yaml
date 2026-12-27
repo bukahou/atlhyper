@@ -11355,7 +11355,7 @@ components:
           type: integer
           nullable: true
           minimum: 1
-          description: kind = reoccurring 时这一轮反复的第几次（与发出去的消息同一个数）；其余种类与改版前的记录为 null
+          description: kind = reoccurring 时这一轮反复里第几次坏，第一次也算（与发出去的消息同一个数）；其余种类与改版前的记录为 null
         createdAt:
           type: string
         updatedAt:
@@ -11744,7 +11744,7 @@ components:
           nullable: true
           type: object
           additionalProperties: false
-          required: [unit, now, usual, bound, since]
+          required: [unit, now, usual, bound, since, times]
           properties:
             unit:
               type: string
@@ -11764,6 +11764,9 @@ components:
               type: string
               format: date-time
               nullable: true
+            times:
+              type: integer
+              description: 条数是平时的几倍；不是条数、不到三倍、不知道平时的为 0
         operation:
           description: 主要是哪个接口；说不出是哪一个为 null
           nullable: true
@@ -14325,7 +14328,7 @@ components:
           type: integer
           minimum: 0
           maximum: 86400
-          description: 同一个告警恢复通知发出后这么久内又触发算反复（第 2 次起合并成「反复出现，已第 N 次」）；0 = 不合并
+          description: 同一个告警恢复通知发出后这么久内又触发算反复（又触发第 2 次起合并成「反复出现」，写第几次坏、每次大约多久）；0 = 不合并
         reoccurSettleSeconds:
           type: integer
           minimum: 0
@@ -14335,7 +14338,7 @@ components:
           type: integer
           minimum: 0
           maximum: 86400
-          description: 「反复出现，已第 N 次」至多这么久一条（严重度升高、成员变多不受限）
+          description: 「反复出现」至多这么久一条（严重度升高、成员变多不受限）
     NotifyReceiverRef:
       type: object
       additionalProperties: false

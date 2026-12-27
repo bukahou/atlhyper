@@ -16,7 +16,7 @@ type NotifyPolicy struct {
 	K8sEventAlertsEnabled bool    // 旧的逐条 K8s 事件告警
 	DefaultReceiverIDs    []int64 // 没有规则命中时发给谁；空 = 全部已启用的接收人
 	// 反复的合并：恢复通知发出后这么久内又触发算反复（0 = 不合并）；反复中的恢复要稳定这么久才发；
-	// 「反复出现，已第 N 次」至多这么久一条
+	// 「反复出现」至多这么久一条
 	ReoccurWindowSeconds         int
 	ReoccurSettleSeconds         int
 	ReoccurNoticeIntervalSeconds int
@@ -118,7 +118,7 @@ type NotifyDelivery struct {
 	LastError    string
 	ErrorKind    string // 失败的类别（channel.SendError*）；没有失败为空
 	IncidentID   string // 对应的事件；不是事件的告警为空
-	// Reoccurrences 种类为反复出现时这一轮反复的第几次（与发出去的消息同一个数）；其余种类与改版前的记录为 0
+	// Reoccurrences 种类为反复出现时这一轮反复里第几次坏，第一次也算（与发出去的消息同一个数）；其余种类与改版前的记录为 0
 	Reoccurrences int
 	NextAttemptAt *time.Time
 	CreatedAt     time.Time

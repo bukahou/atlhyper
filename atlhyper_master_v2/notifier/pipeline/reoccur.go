@@ -3,7 +3,7 @@
 //
 //   - 第一次恢复、第一次又触发（这一轮反复的第 1 次）：照旧各发一条
 //   - 之后（第 1 次起又结束的）：恢复通知压着，稳定满「反复中的恢复要稳定多久」才发；
-//     压着期间又触发的不另发「触发」，改发「反复出现，已第 N 次」，至多每「反复出现的间隔」一条
+//     压着期间又触发的不另发「触发」，改发「反复出现」（这一轮多久里第几次坏、每次大约多久），至多每「反复出现的间隔」一条
 //   - 真的变化（严重度比上次高、成员变多）照发，不受间隔限制
 //
 // 没发出去的都记日志；次数、时刻、压着的恢复都落库，重启后接着算。三个时长在通知策略里
@@ -53,7 +53,7 @@ func (p *AlertPipeline) reoccur(state *alertState, before alert.Alert, now time.
 		state.wantKind = state.alert.Kind
 		return
 	}
-	n := state.reoccurrences
+	n := state.reoccurrences + 1 // 第一次坏的也算
 	if state.alert.Details == nil {
 		state.alert.Details = map[string]string{}
 	}
@@ -62,7 +62,7 @@ func (p *AlertPipeline) reoccur(state *alertState, before alert.Alert, now time.
 	if inner == nil { // 没有结构化内容的（K8s 事件、加这一项之前落库的）：里面那一句照原文
 		inner = &alert.SummaryFacts{Code: alert.SummaryRaw, Raw: state.alert.Summary}
 	}
-	state.alert.Say(alert.SummaryFacts{Code: alert.SummaryReoccurring, Count: n, Inner: inner})
+	state.alert.Say(alert.SummaryFacts{Code: alert.SummaryReoccurring, Count: n, Inner: inner, Round: roundOf(state.alert).facts(state.reoccurrences, now)})
 	if state.alert.Severity.Rank() > before.Severity.Rank() {
 		state.worsenedAt = firstSet(state.alert.WorsenedAt, now)
 		state.alert.Kind, state.wantKind, state.force = alert.KindEscalated, alert.KindEscalated, true
@@ -101,6 +101,7 @@ func (p *AlertPipeline) holdRecovery(state *alertState, now time.Time, timing re
 // reopenWhileRecoveryHeld 恢复通知压着时又触发：收件人没收到恢复，接着算同一次持续，这一轮反复的次数加一
 func (p *AlertPipeline) reopenWhileRecoveryHeld(state *alertState, incoming alert.Alert, now time.Time, timing reoccurTiming) {
 	before := state.alert
+	nextInRound(before, &incoming, now)
 	incoming.StartsAt = before.StartsAt
 	state.alert = incoming
 	state.resolveHeldUntil = time.Time{}

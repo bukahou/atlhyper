@@ -57,6 +57,7 @@ func (p *AlertPipeline) openEpisode(incoming alert.Alert, now time.Time, timing 
 		}
 		if n := quickReoccurrence(previous, now, timing); n > 0 {
 			state.reoccurrences, state.reoccurNotifiedAt = n, timeOrZero(previous.ReoccurNotifiedAt)
+			nextInRound(alertFromRow(previous), &state.alert, now)
 			p.reoccur(state, alertFromRow(previous), now, timing)
 		}
 	}
@@ -73,6 +74,7 @@ func (p *AlertPipeline) reopenBeforeResolvedWasSent(state *alertState, incoming 
 	p.dequeue(state)
 	state.resolveHeldUntil = time.Time{} // 等着和别的一起说好了的也是
 	incoming.StartsAt = state.alert.StartsAt
+	carryRound(state.alert, &incoming)
 	state.alert = incoming
 	state.wantKind = ""
 	if incoming.Severity.Rank() > state.lastNotifiedSeverity.Rank() {
@@ -90,6 +92,7 @@ func (p *AlertPipeline) updateFiring(state *alertState, incoming alert.Alert, no
 	raised := incoming.Severity.Rank() > previous.Severity.Rank()
 
 	incoming.StartsAt = previous.StartsAt
+	carryRound(previous, &incoming)
 	if promoted || raised {
 		state.rootCovered, state.worsenedAt = false, firstSet(incoming.WorsenedAt, now) // 它自己的新变化：不再算在源头以前的通知里
 	}

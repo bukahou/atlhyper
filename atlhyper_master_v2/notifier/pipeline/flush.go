@@ -96,7 +96,7 @@ func (p *AlertPipeline) recordDeliveries(batchID string, receiver *database.Noti
 			Kind:       string(item.kind), Status: status, CreatedAt: now, UpdatedAt: now,
 		}
 		if item.kind == alert.KindReoccurring {
-			delivery.Reoccurrences = state.reoccurrences
+			delivery.Reoccurrences = state.reoccurrences + 1 // 与消息里写的是同一个数
 		}
 		if receiver != nil {
 			delivery.ReceiverID, delivery.ReceiverName, delivery.ReceiverType = receiver.ID, receiver.Name, receiver.Type

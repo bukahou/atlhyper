@@ -21,6 +21,7 @@ export const whatJa: typeof whatZh = {
   amount: { ms: "{v} ms", percent: "{v}%", per_minute: "{v} 件", per_5m: "{v} 件", p99_ms: "{v} ms", avg_ms: "{v} ms", per_second: "{v} 件" },
   seconds: "{v} 秒",
   usual: { about: "普段は {v}", most: "普段は最大 {v}", least: "普段は少なくとも {v}", accepted: "新しい普段として登録された値は {v}" },
+  usualTimes: "普段の {n} 倍（普段は {v}）",
   usualPerMinute: "普段は毎分少なくとも {v}",
   noRequests: "リクエストが 1 件も来ていません",
   operation: "主にエンドポイント {name}：現在 {now}、普段は {usual}",

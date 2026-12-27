@@ -121,14 +121,14 @@ func (s *TelemetryGapSource) check() {
 			gone.Quiet = true // 遥测卸掉了，不是数据回来了
 			submitAlert(s.submitter, gone)
 		case state.Broken && !isAlerted && now.Sub(state.Since) >= TelemetryGapSteady && now.Sub(state.LastDataAt) >= TelemetryGapNotifyAfter && (s.config.Enabled == nil || s.config.Enabled()):
-			submitAlert(s.submitter, telemetryGapAlert(agent.ClusterID, state))
+			submitAlert(s.submitter, telemetryGapAlert(agent.ClusterID, state, now))
 		case !state.Broken && isAlerted && state.LastDataAt.Sub(state.Since) >= TelemetryGapSteady: // 看数据来到了哪一刻，不看过了多久：停了头五分钟还不算断
 			submitAlert(s.submitter, telemetryBackAlert(agent.ClusterID, state.Since))
 		}
 	}
 }
 
-func telemetryGapAlert(clusterID string, state telemetrygap.State) alert.Alert {
+func telemetryGapAlert(clusterID string, state telemetrygap.State, now time.Time) alert.Alert {
 	how, summary := alert.TelemetryGapNoData, alert.SummaryTelemetryNoData
 	if state.QueryFailed {
 		how, summary = alert.TelemetryGapQueryFailed, alert.SummaryTelemetryFailed
@@ -143,7 +143,7 @@ func telemetryGapAlert(clusterID string, state telemetrygap.State) alert.Alert {
 		Details:     map[string]string{alert.DetailTelemetryGap: how},
 		StartsAt:    state.LastDataAt,
 	}
-	a.Say(alert.SummaryFacts{Code: summary})
+	a.Say(alert.SummaryFacts{Code: summary, Since: state.LastDataAt, At: now})
 	return a.Named()
 }
 

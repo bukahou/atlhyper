@@ -99,10 +99,20 @@ func (b *behindServices) workloadsOf(clusterID, service string) []string {
 	return nil
 }
 
+// mostlyOne 一个服务占到这么多，就只写它一个
+const mostlyOne = 0.6
+
 // loudestServices 错误日志最多的几个服务
 func loudestServices(snap *cluster.ClusterSnapshot) (names []string) {
 	if snap.OTel == nil || snap.OTel.LogsSummary == nil {
 		return nil
+	}
+	all := int64(0)
+	for _, s := range snap.OTel.LogsSummary.ServiceErrors {
+		all += s.Count
+	}
+	if rows := snap.OTel.LogsSummary.ServiceErrors; len(rows) > 0 && float64(rows[0].Count) >= mostlyOne*float64(all) {
+		return []string{rows[0].Service}
 	}
 	for _, s := range snap.OTel.LogsSummary.ServiceErrors[:min(len(snap.OTel.LogsSummary.ServiceErrors), loggedServices)] {
 		names = append(names, s.Service)

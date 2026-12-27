@@ -21,7 +21,7 @@ const (
 	SummarySeverityRaised SummaryCode = "severity_raised" // 更重了：From、Severity，与现在出了什么事（同 escalated、condition、detector）
 	SummaryRecurred       SummaryCode = "recurred"        // 又出现了：Count，与现在出了什么事
 	SummaryFlapping       SummaryCode = "flapping"        // 反复了几次：Count，与现在出了什么事
-	SummaryReoccurring    SummaryCode = "reoccurring"     // Count、Inner
+	SummaryReoccurring    SummaryCode = "reoccurring"     // Count（这一轮第几次坏）、Round、Inner
 
 	SummarySubjectGone      SummaryCode = "subject_gone"
 	SummaryConditionCleared SummaryCode = "condition_cleared" // Condition
@@ -84,6 +84,7 @@ type SummaryFacts struct {
 	Group      *GroupFacts                  `json:"group,omitempty"`
 	Raw        string                       `json:"raw,omitempty"`
 	Inner      *SummaryFacts                `json:"inner,omitempty"`
+	Round      *RoundFacts                  `json:"round,omitempty"`
 
 	// Serving 主体是工作负载：说的那一刻要几个副本、能用的几个；ServingWas 变重之前告诉人时能用的几个（知道时）
 	Serving    *aiops.WorkloadReplicas `json:"serving,omitempty"`
@@ -97,6 +98,12 @@ type SummaryFacts struct {
 	Left     []string `json:"left,omitempty"`
 
 	numbersAt time.Time // 里面的数是什么时候的；零值 = 就是 At 那一刻的（见 AsOf）
+}
+
+// RoundFacts 这一轮反复：第一次坏到现在多久，前几次平均坏多久
+type RoundFacts struct {
+	Seconds     int64 `json:"seconds"`
+	EachSeconds int64 `json:"eachSeconds"`
 }
 
 // GroupFacts 一组合成的那一条：为什么归成一组，与前几个对象

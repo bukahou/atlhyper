@@ -14,7 +14,7 @@ export const what = (kind: Schemas["IncidentWhat"]["kind"], over: Partial<Schema
 });
 
 const link = (incidentId: string, subjectType: string, subjectNamespace: string, subjectName: string, state: Incident["state"]): Schemas["AIOpsIncidentLinkRef"] => ({
-  incidentId, subject: `${subjectNamespace}/${subjectType}/${subjectName}`, subjectType, subjectNamespace, subjectName, state, severity: "high", startedAt: ago(38 * MINUTE), what: what("failing", { signal: "apm_errors", number: { unit: "percent", now: 4.6, usual: 0.3, bound: "about", since: null } }),
+  incidentId, subject: `${subjectNamespace}/${subjectType}/${subjectName}`, subjectType, subjectNamespace, subjectName, state, severity: "high", startedAt: ago(38 * MINUTE), what: what("failing", { signal: "apm_errors", number: { unit: "percent", now: 4.6, usual: 0.3, bound: "about", since: null, times: 0 } }),
 });
 
 const incident = (id: string, subjectName: string, startedAgo: number, durationS: number, over: Partial<Incident> = {}): Incident => {
@@ -38,7 +38,7 @@ export const activeIncident = incident(ACTIVE_INCIDENT, "checkout", 41 * MINUTE,
   cause: { state: "found", statement: "Release 3.5.6 of checkout reads the order history without a limit", gap: "" },
   state: "incident", severity: "critical", peakRisk: 88, peakRiskLevel: "critical", escalatedAt: ago(36 * MINUTE), resolvedAt: null,
   what: what("slow", {
-    signal: "apm_latency", number: { unit: "ms", now: 1240, usual: 230, bound: "most", since: ago(41 * MINUTE) }, operation: { name: "GET /orders", sharePercent: 34, now: 2410, usual: 260 }, replicas: { desired: 3, down: 0 },
+    signal: "apm_latency", number: { unit: "ms", now: 1240, usual: 230, bound: "most", since: ago(41 * MINUTE), times: 0 }, operation: { name: "GET /orders", sharePercent: 34, now: 2410, usual: 260 }, replicas: { desired: 3, down: 0 },
   }),
   recurrence: 2, ownerStatus: "unclaimed", waitingSeconds: 41 * MINUTE, linkedCount: 1,
   impacted: [link("inc-1002", "service", "shop", "web", "incident")],
@@ -50,7 +50,7 @@ export const plannedIncident = incident("inc-1010", "cart", 6 * HOUR, 7 * MINUTE
 });
 
 export const resolvedIncidents: Incident[] = [
-  incident("inc-0990", "checkout", 3 * DAY, 24 * MINUTE, { what: what("failing", { signal: "apm_errors", number: { unit: "percent", now: 40, usual: 0.1, bound: "about", since: null }, operation: { name: "POST /orders", sharePercent: 12, now: 96, usual: 0.1 } }), cause: { state: "found", statement: "The payment client gives up after 100 ms", gap: "" }, owner: { userId: 1, name: "Admin", claimedAt: ago(3 * DAY - 300), awaiting: false, mine: true }, ownerStatus: "claimed", postmortemStatus: "draft" }),
+  incident("inc-0990", "checkout", 3 * DAY, 24 * MINUTE, { what: what("failing", { signal: "apm_errors", number: { unit: "percent", now: 40, usual: 0.1, bound: "about", since: null, times: 0 }, operation: { name: "POST /orders", sharePercent: 12, now: 96, usual: 0.1 } }), cause: { state: "found", statement: "The payment client gives up after 100 ms", gap: "" }, owner: { userId: 1, name: "Admin", claimedAt: ago(3 * DAY - 300), awaiting: false, mine: true }, ownerStatus: "claimed", postmortemStatus: "draft" }),
   incident("inc-0982", "orders-db", 5 * DAY, 11 * MINUTE, { what: what("memory_killed", { signal: "container_crash", reason: "OOMKilled", replicas: { desired: 1, down: 1 }, memory: { container: "mysql", limit: "2Gi", restarts: 3, nowBytes: 0, limitBytes: 0, fullFrom: null } }), cause: { state: "partial", statement: "A report query sorts the whole orders table in memory", gap: "which service sends that query" }, subjectType: "statefulset", subjectNamespace: "data", severity: "medium" }),
   incident("inc-0971", "node-3", 6 * DAY, 48 * MINUTE, { what: what("node", { signal: "node_down", reason: "not_ready" }), cause: { state: "none", statement: "", gap: "" }, subjectType: "node", subjectNamespace: "_cluster", ownerStatus: "lost_closed", closeReason: "stale", endUnknown: true, endedAt: null }),
 ];

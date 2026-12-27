@@ -20,12 +20,12 @@ func TestReoccurringDeliveryRecordsCount(t *testing.T) {
 	h.advance(5 * time.Minute)
 	h.submit(a) // 第 1 次复发：照旧发「触发」
 	h.advance(groupInterval)
-	h.flapOnce(a, 2*time.Minute) // 第 2 次：反复出现
+	h.flapOnce(a, 2*time.Minute) // 第 2 次复发（第 3 次坏）：反复出现
 	h.advance(30 * time.Minute)
-	h.flapOnce(a, 2*time.Minute) // 满间隔：第 3 次再发一条
+	h.flapOnce(a, 2*time.Minute) // 满间隔：再发一条
 	h.wantDeliveries("incident:api", "firing/success", "resolved/success", "firing/success", "reoccurring/success", "reoccurring/success")
 
-	want := []int{0, 0, 0, 2, 3}
+	want := []int{0, 0, 0, 3, 4}
 	for i, row := range h.deliveries("incident:api") {
 		if row.Reoccurrences != want[i] {
 			t.Errorf("第 %d 条（%s）的次数 %d，want %d", i+1, row.Kind, row.Reoccurrences, want[i])

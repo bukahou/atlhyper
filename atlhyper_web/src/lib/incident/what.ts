@@ -33,7 +33,7 @@ const TIME_UNITS = new Set(["ms", "p99_ms", "avg_ms"]);
 /** 一个数带上单位；一秒以上的耗时写秒，最多两位小数（与后端 UsualUnit.amountIn 同一套位数） */
 export function amountText(unit: string, v: number, copy: WhatCopy): string {
   if (TIME_UNITS.has(unit) && v >= 1000) return fill(copy.seconds, { v: Number((v / 1000).toFixed(2)) });
-  const digits = v === 0 ? 0 : Math.abs(v) < 1 && (unit === "percent" || unit === "per_second") ? 2 : Math.abs(v) < 10 ? 1 : 0;
+  const digits = v === 0 ? 0 : Math.abs(v) < 1 && (unit === "percent" || unit === "per_second") ? 2 : Math.abs(v) < 10 && !(unit === "per_5m" && Math.abs(v) >= 1) ? 1 : 0;
   return fill(copy.amount[unit] ?? "{v}", { v: Number(v.toFixed(digits)) });
 }
 
@@ -43,6 +43,7 @@ function usualText(w: IncidentWhat, copy: WhatCopy): string {
   const n = w.number;
   if (!n || n.usual === null) return "";
   const v = amountText(n.unit, n.usual, copy);
+  if (n.times > 0) return fill(copy.usualTimes, { n: n.times, v });
   return w.kind === "no_requests" ? fill(copy.usualPerMinute, { v }) : fill(copy.usual[n.bound], { v });
 }
 

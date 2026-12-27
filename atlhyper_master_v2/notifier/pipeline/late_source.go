@@ -90,17 +90,13 @@ func (p *AlertPipeline) markTold(state *alertState, severity alert.Severity, now
 	p.persist(state)
 }
 
-// blamedBy 这一起多出来的时间或失败都花在哪一个数据库、外部地址上（实体键）：说的时候写明源头是它；看不出为空串
-func (p *AlertPipeline) blamedBy(state *alertState) string {
+// blamedBy 这一起多出来的时间或失败都花在哪一个数据库、外部地址上：说的时候写明源头是它；看不出为 nil
+func (p *AlertPipeline) blamedBy(state *alertState) *aiops.DependencyBlame {
 	row := p.incidentRow(state.alert.Detail(alert.DetailIncidentID))
 	if row == nil || state.alert.Details[alert.DetailCoGroupCheck] != "" {
-		return ""
+		return nil
 	}
-	b := aiops.ParseBlame(row.BlamedJSON)
-	if b == nil {
-		return ""
-	}
-	return b.EntityKey()
+	return aiops.ParseBlame(row.BlamedJSON)
 }
 
 // names 那一条说的时候写明了源头是它：写了「源头：」，或「背后的……一个就绪的都没有」
