@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -119,19 +120,23 @@ func (m *Master) Stop() error {
 		log.Error("停止剖析端口失败", "err", err)
 	}
 
-	// 停止 MCP 入口
+	// 停止 MCP 入口与 Gateway：互不相干，一起停（各自要等进行中的请求收尾）
+	var entries sync.WaitGroup
 	if m.mcpEntry != nil {
-		if err := m.mcpEntry.Stop(); err != nil {
-			log.Error("停止 MCP 入口失败", "err", err)
+		entries.Go(func() {
+			if err := m.mcpEntry.Stop(); err != nil {
+				log.Error("停止 MCP 入口失败", "err", err)
+			}
+		})
+	}
+	entries.Go(func() {
+		if err := m.gateway.Stop(); err != nil {
+			log.Error("停止 Gateway 失败", "err", err)
 		}
-	}
+	})
+	entries.Wait()
 
-	// 停止 Gateway
-	if err := m.gateway.Stop(); err != nil {
-		log.Error("停止 Gateway 失败", "err", err)
-	}
-
-	// 停止 AgentSDK
+	// 停止 AgentSDK：在 Gateway 之后，页面还在等的查询要靠它收结果
 	if err := m.agentSDK.Stop(); err != nil {
 		log.Error("停止 AgentSDK 失败", "err", err)
 	}
@@ -186,7 +191,7 @@ func (m *Master) Stop() error {
 		log.Error("关闭数据库失败", "err", err)
 	}
 
-	// 最后关 OpenTelemetry：把停止前产生的链路发完（采集器连不上时最多等 telemetryShutdownTimeout）
+	// 最后关 OpenTelemetry：把停止前产生的链路发完（采集器连不上时最多等 telemetryShutdownTimeout：一起换版时采集器也正停着）
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), telemetryShutdownTimeout)
 	defer cancel()
 	if err := m.telemetry.Shutdown(shutdownCtx); err != nil {
@@ -198,4 +203,4 @@ func (m *Master) Stop() error {
 }
 
 // telemetryShutdownTimeout 停止时等链路发完的上限
-const telemetryShutdownTimeout = 5 * time.Second
+const telemetryShutdownTimeout = 2 * time.Second
