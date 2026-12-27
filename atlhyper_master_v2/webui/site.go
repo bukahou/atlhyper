@@ -207,18 +207,23 @@ func (a *asset) serve(w http.ResponseWriter, r *http.Request, status int) {
 	}
 }
 
-// cacheHeaders 写缓存的头；浏览器手上的就是这一份时回 304 并返回 true。etag 为空 = 文件名带哈希、一年不变
+// cacheHeaders 写缓存的头；浏览器手上的就是这一份时回 304 并返回 true。etag 为空 = 文件名带哈希、一年不变。
+// 网页另写明中间的代理不许改内容：有的 CDN 会往网页里加脚本、改写脚本标签，改过的与指纹对不上，整页就跑不起来。要先写好 Content-Type
 func cacheHeaders(w http.ResponseWriter, r *http.Request, status int, etag string) (notModified bool) {
 	h := w.Header()
+	untouched := ""
+	if h.Get("Content-Type") == contentTypes[".html"] {
+		untouched = ", no-transform"
+	}
 	switch {
 	case status != http.StatusOK:
-		h.Set("Cache-Control", "no-store")
+		h.Set("Cache-Control", "no-store"+untouched)
 		return false
 	case etag == "":
 		h.Set("Cache-Control", "public, max-age=31536000, immutable")
 		return false
 	}
-	h.Set("Cache-Control", "no-cache")
+	h.Set("Cache-Control", "no-cache"+untouched)
 	h.Set("ETag", etag)
 	for _, held := range strings.Split(r.Header.Get("If-None-Match"), ",") {
 		if held = strings.TrimSpace(held); held == "*" || strings.TrimPrefix(held, "W/") == strings.TrimPrefix(etag, "W/") {

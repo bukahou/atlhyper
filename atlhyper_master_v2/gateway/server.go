@@ -215,6 +215,8 @@ func (s *Server) Start() error {
 		ReadTimeout:       30 * time.Second,
 		// 普通接口的写超时；AI 对话的流式响应在处理器里逐块续期，不受它截断
 		WriteTimeout: 60 * time.Second,
+		// 留着不用的连接比入口的代理留得久（常见的是 60 秒）：由代理先关。这边先关的话，代理正好拿它发来请求就会失败
+		IdleTimeout: 2 * time.Minute,
 	}
 
 	if err := httpserve.Start(s.httpServer, func(err error) { serverLog.Error("服务器错误", "err", err) }); err != nil {

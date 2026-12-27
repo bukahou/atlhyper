@@ -35,7 +35,7 @@ test("构建时压好的文件直接发；带哈希的一年不变，网页每�
   const script = /src="(\/_next\/static\/[^"]+\.js)"/.exec(await page.text())![1]!;
   const file = await request.get(script);
   expect(file.headers()).toMatchObject({ "content-encoding": "gzip", "cache-control": "public, max-age=31536000, immutable", vary: "Accept-Encoding" });
-  expect(page.headers()).toMatchObject({ "content-encoding": "gzip", "cache-control": "no-cache" });
+  expect(page.headers()).toMatchObject({ "content-encoding": "gzip", "cache-control": "no-cache, no-transform" });
   const again = await request.get(paths.services(), { headers: { "If-None-Match": page.headers().etag! } });
   expect(again.status()).toBe(304);
 });

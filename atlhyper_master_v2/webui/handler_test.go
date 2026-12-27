@@ -79,17 +79,17 @@ func TestPages_OnlyReads(t *testing.T) {
 // 文件名带哈希的一年不变；其余每次核对，内容没变回 304；没有的不许留着
 func TestPages_Caching(t *testing.T) {
 	h := newTestHandler(t)
-	const forever, check = "public, max-age=31536000, immutable", "no-cache"
+	const forever, check, html = "public, max-age=31536000, immutable", "no-cache", "no-cache, no-transform"
 	for path, want := range map[string]string{
 		"/_next/static/chunks/a1.js": forever, "/_next/static/media/f.woff2": forever,
-		"/": check, "/services.txt": check, "/theme-boot.js": check, "/icon.png": check, "/services/shop/checkout": check,
-		"/services/shop/checkout/__next._tree.txt": check, "/_next/static/chunks/old.js": "no-store", "/no-such-page": "no-store",
+		"/": html, "/services/shop/checkout": html, "/services.txt": check, "/theme-boot.js": check, "/icon.png": check,
+		"/services/shop/checkout/__next._tree.txt": check, "/_next/static/chunks/old.js": "no-store", "/no-such-page": "no-store, no-transform",
 	} {
 		rec := get(t, h, path)
 		if got := rec.Header().Get("Cache-Control"); got != want {
 			t.Errorf("%s 的缓存写法是 %q，要 %q", path, got, want)
 		}
-		if etag := rec.Header().Get("ETag"); (etag != "") != (want == check) {
+		if etag := rec.Header().Get("ETag"); (etag != "") != (want == check || want == html) {
 			t.Errorf("%s 的 ETag = %q", path, etag)
 		}
 	}
