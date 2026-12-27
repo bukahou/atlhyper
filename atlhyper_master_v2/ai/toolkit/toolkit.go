@@ -43,14 +43,6 @@ const (
 	PermCommandsRead    = "commands.read"     // 方案（谁批准、改了什么、结果）
 )
 
-// Effect 工具对外界的影响。只在工具定义上标这一处：各通道让不让用、对外入口的只读标注都从它取
-type Effect string
-
-const (
-	EffectRead  Effect = "read"  // 只读（不标时的默认值）
-	EffectWrite Effect = "write" // 会改动状态或产生费用
-)
-
 // 调用失败的分类（调用方按类型判断，⛔ 不比较文案）
 var (
 	ErrUnknownTool      = errors.New("工具未注册")
@@ -84,6 +76,8 @@ type Spec[P any] struct {
 	Cases []AccessCase
 	// Effect 工具的影响；不填 = EffectRead
 	Effect Effect
+	// ChatOnly 只给对话用（结果是给提问的人看的一块）：别的通道的清单里没有，调用按没注册拒绝
+	ChatOnly bool
 	// NoCluster 工具不针对某个集群（如列出集群）：处理函数收到的 clusterID 没有意义，调用方不必提供
 	NoCluster bool
 	// SectionOf 参数的顶层字段属于哪一栏：设了时 schema 校验没过按位置逐处退回（Field 写到数组下标与字段，Section 按它给），
@@ -122,6 +116,7 @@ type Tool struct {
 	onlyWith    map[string]ParamValue
 	mentions    []Mention
 	effect      Effect
+	chatOnly    bool
 	noCluster   bool
 	resolve     func(raw []byte) (*Resolved, error)
 }
@@ -204,6 +199,7 @@ func Define[P any](spec Spec[P]) (*Tool, error) {
 		onlyWith:    spec.UsedOnlyWith,
 		mentions:    slices.Clone(spec.Mentions),
 		effect:      effect,
+		chatOnly:    spec.ChatOnly,
 		noCluster:   spec.NoCluster,
 	}
 	t.resolve = func(raw []byte) (*Resolved, error) {
@@ -294,9 +290,6 @@ func (t *Tool) Description() string { return t.description }
 
 // InputSchema 参数的 JSON Schema（与执行前校验用的是同一份）；调用方不得修改返回的切片
 func (t *Tool) InputSchema() json.RawMessage { return t.schemaJSON }
-
-// Effect 工具的影响（只读 / 写 / 破坏性）
-func (t *Tool) Effect() Effect { return t.effect }
 
 // NeedsCluster 工具是否针对某一个集群
 func (t *Tool) NeedsCluster() bool { return !t.noCluster }

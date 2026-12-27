@@ -135,9 +135,11 @@ export interface ChatStats {
   outputTokens: number;    // 输出 Token 数
 }
 
-/** 回答里的一张图：故障链，或一条最近 1 小时的曲线（后端 model.Figure） */
+/** 回答里单独的一块：故障链、一条最近 1 小时的曲线、一条链路，或按条列的建议（后端 model.Figure） */
 export interface AnswerFigure {
-  kind: "chain" | "series" | "trace";
+  kind: "chain" | "series" | "trace" | "advice";
+  /** 依据与没查证过的分开给；basis 为空串时 unchecked 一定有 */
+  advice?: { action: string; basis: string; unchecked: string }[];
   chain?: import("@/api/aiops").IncidentChain;
   trace?: import("@/types/model/apm").TraceDetail;
   series?: {

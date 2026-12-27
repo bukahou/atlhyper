@@ -86,7 +86,7 @@ func (b *toolBase) offeredTo(c Caller, p channelPolicy) ([]*toolkit.Tool, func(s
 
 // offered 这个通道上给不给这个工具：效果放行、看得见、至少一种用法不超过上限
 func (b *toolBase) offered(t *toolkit.Tool, p channelPolicy, allow toolkit.PermissionCheck) bool {
-	if t.Effect() != toolkit.EffectRead && !p.writes {
+	if !p.takes(t) {
 		return false
 	}
 	if !t.VisibleTo(allow) {
@@ -115,8 +115,8 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 	}
 
 	tool, ok := b.reg.Lookup(call.Name)
-	if !ok || (tool.Effect() != toolkit.EffectRead && !p.writes) || !c.lists(call.Name) {
-		// 这个通道不放行的写工具、调用方允许名单外的工具按没注册拒绝（清单里本来就没有）
+	if !ok || !p.takes(tool) || !c.lists(call.Name) {
+		// 这个通道不给的工具（写的、只给对话用的）、调用方允许名单外的工具按没注册拒绝（清单里本来就没有）
 		return finish(nil, fmt.Errorf("%w：%s", toolkit.ErrUnknownTool, call.Name), 0, false)
 	}
 	if c.Allow == nil {

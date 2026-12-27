@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -146,6 +147,28 @@ func TestQuestion6_DiskFullSoonest(t *testing.T) {
 	}
 	if pathOf(got, "items", 2, "eta", "state") != "insufficient_data" {
 		t.Errorf("数据不够的如实写不预测：%v", pathOf(got, "items", 2))
+	}
+}
+
+// 「哪些容器被限流得最厉害？」：容量工具一次给全集群的排名与一直贴着内存上限的容器，名单命名空间里的去掉；还没算过时写明不知道
+func TestQueryCapacity_ThrottledAndNearLimit(t *testing.T) {
+	f := newQuestionFixture()
+	f.throttled = model.ThrottledRanking{}
+	if got := askTool(t, f, "query_capacity", `{}`, allowAll); pathOf(got, "throttled", "items") != nil || !strings.Contains(pathOf(got, "throttled", "note").(string), "还没算过") {
+		t.Errorf("还没算过：%v", pathOf(got, "throttled"))
+	}
+	f.throttled = model.ThrottledRanking{ComputedAt: "2026-12-05T06:00:00Z", Total: 30}
+	for i := range 25 {
+		f.throttled.Items = append(f.throttled.Items, model.ThrottledContainer{Workload: model.CapacityWorkload{Kind: "Deployment", Namespace: "shop", Name: fmt.Sprintf("app-%d", i)}, Container: "app", Limit: "200m", Pct: float64(60 - i), Minutes: 90, Pod: "p"})
+	}
+	f.capacity.NearLimit = model.CapacityNearLimit{Items: []aiops.MemoryNearLimit{{Type: "deployment", Namespace: "shop", Name: "cache", Container: "app", UsedPct: 97}}, Total: 1, Percent: 95, Hours: 3}
+	got := askTool(t, f, "query_capacity", `{}`, allowAll)
+	items, _ := pathOf(got, "throttled", "items").([]any)
+	if len(items) != maxThrottledListed || pathOf(got, "throttled", "items", 0, "name") != "app-0" || pathOf(got, "throttled", "items", 0, "pct") != float64(60) || pathOf(got, "throttled", "total") != float64(30) {
+		t.Errorf("排名：%d 个 %v", len(items), pathOf(got, "throttled", "items", 0))
+	}
+	if pathOf(got, "memoryNearLimit", "items", 0, "name") != "cache" || pathOf(got, "memoryNearLimit", "total") != float64(1) {
+		t.Errorf("贴着上限的：%v", pathOf(got, "memoryNearLimit"))
 	}
 }
 

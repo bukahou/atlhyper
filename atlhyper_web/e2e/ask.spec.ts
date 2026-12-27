@@ -119,3 +119,25 @@ test("答到一半主控停了：已经答的留着、写明没答完，另写�
   await expect(cut).toBeVisible();
   consoleErrors.length = 0; // 故意断开的那几次
 });
+
+test("回答里的建议按条列：依据与没查证过的分开写", async ({ page, app, backend, t }) => {
+  const id = conversations[0].id;
+  const message = { conversationId: id, createdAt: conversations[0].createdAt };
+  const advice = [
+    { action: "Raise the exporter CPU limit to 1 core", basis: "it was throttled more than half of the time", unchecked: "" },
+    { action: "Set the thread count", basis: "", unchecked: "the current value and the default" },
+  ];
+  backend.on("GET /api/v2/ai/conversations/{id}/messages", [
+    { ...message, id: 1, role: "user", content: QUESTION },
+    { ...message, id: 2, role: "assistant", content: "", toolCalls: [{ id: "a1", name: "list_advice", params: "{}", target: "" }] },
+    { ...message, id: 3, role: "tool", content: "", toolResult: { callId: "a1", name: "list_advice", content: "ok" }, figure: { kind: "advice", advice } },
+    { ...message, id: 4, role: "assistant", content: backend.answerText, end: "answered" },
+  ]);
+  await app.open(paths.askConversation(id));
+  const f = t.ui.ask.figure;
+  const items = page.locator(".fig").getByRole("listitem");
+  await expect(items).toHaveCount(2);
+  await expect(items.first()).toContainText(f.basis.replace("{s}", advice[0].basis));
+  await expect(items.first()).not.toContainText(f.unchecked.replace("{s}", ""));
+  await expect(items.last()).toContainText(f.unchecked.replace("{s}", advice[1].unchecked));
+});

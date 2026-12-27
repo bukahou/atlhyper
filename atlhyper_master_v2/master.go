@@ -571,12 +571,12 @@ func NewMaster() (*Master, error) {
 		// describe ConfigMap：与页面 ConfigMap 详情同一个查询
 		ConfigMaps: svc,
 		// 页面已有结论的同一个出处
-		SLOView:           svc,
-		Errors:            errorGroups,
-		Capacity:          capacitySvc,
-		Nodes:             svc,
-		Platform:          platformHealth,
-		Services:          svc,
+		SLOView:  svc,
+		Errors:   errorGroups,
+		Capacity: capacitySvc,
+		Nodes:    svc,
+		Platform: platformHealth,
+		Services: svc, ServiceHours: hourStats,
 		Incidents:         svc,
 		IncidentsOverview: svc,
 		Releases:          releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: svc, Changes: svc, APM: agentQueries}),

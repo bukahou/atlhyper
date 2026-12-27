@@ -107,3 +107,21 @@ func TestCallerOnlyLimitsListMentionsAndInvoke(t *testing.T) {
 		t.Error("处理函数拿到的清单不对")
 	}
 }
+
+// 只给对话用的工具：别的通道的清单里没有，调用按没注册拒绝
+func TestChatOnlyTools(t *testing.T) {
+	reg := toolkit.NewRegistry()
+	reg.Register(toolkit.MustDefine(toolkit.Spec[struct{}]{Name: "say", Description: "说。", Permission: toolkit.PermNone, Sensitivity: toolkit.S0Shape, ChatOnly: true,
+		Handler: func(context.Context, string, struct{}) (string, error) { return "ok", nil }}))
+	b, err := NewToolBase(reg, &memAudit{}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ch, want := range map[Channel]bool{ChannelChat: true, ChannelAnalysis: false, ChannelPostmortem: false, ChannelMCP: false, "new": false} {
+		c := Caller{Channel: ch, Allow: grants(), Via: "x"}
+		_, err := b.Invoke(context.Background(), c, Call{ClusterID: "c1", Name: "say", Params: "{}"})
+		if listed := len(b.Definitions(c)) == 1; listed != want || errors.Is(err, toolkit.ErrUnknownTool) == want {
+			t.Errorf("%s：清单里 %v，调用 %v", ch, listed, err)
+		}
+	}
+}

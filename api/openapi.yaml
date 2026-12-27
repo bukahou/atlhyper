@@ -20431,11 +20431,28 @@ components:
       type: object
       additionalProperties: false
       required: [kind]
-      description: 回答里放的图（当时取的数据，回看时不重新取）
+      description: 回答里单独的一块：图（当时取的数据，回看时不重新取），或按条列的建议
       properties:
         kind:
           type: string
-          enum: [chain, series, trace]
+          enum: [chain, series, trace, advice]
+        advice:
+          type: array
+          description: kind = advice：按条列的建议，最要紧的在前
+          items:
+            type: object
+            additionalProperties: false
+            required: [action, basis, unchecked]
+            properties:
+              action:
+                type: string
+                description: 做什么
+              basis:
+                type: string
+                description: 依据：查到了什么数据；没有为空串，这时 unchecked 一定有
+              unchecked:
+                type: string
+                description: 哪一点没有查证过；都查证过为空串
         chain:
           $ref: '#/components/schemas/IncidentChain'
         series:

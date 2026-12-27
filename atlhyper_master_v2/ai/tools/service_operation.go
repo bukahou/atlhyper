@@ -34,7 +34,7 @@ const (
 )
 
 // operationDescription query_service 说明里按接口看、按发布比的那几句
-var operationDescription = fmt.Sprintf("给 operation 只看一个接口在那段时间的次数、出错几次、P50 / P95 / P99（要对出是什么时候变慢的，换几段时间各查一次）；"+
+var operationDescription = fmt.Sprintf("给 operation 只看一个接口在那段时间的次数、出错几次、P50 / P95 / P99（同样带 earlierDays；要对到是哪一刻变慢的，换几段时间各查一次）；"+
 	"给 release（latest 或那次发布的时刻）看发布前后：service 是整个服务前后各 %d 分钟、判没判成变坏（与服务页「发布前后」同一份），"+
 	"operations 是同一个接口前后各多少次、P95 多少（指定了接口而一边不到 %d 个请求时放宽到前后各 %d 小时，不越过相邻的发布）。样本太少的写在 note 里，不下结论。",
 	int(releasecompare.Side/time.Minute), releasecompare.VerdictMinRequests, int(releasecompare.WideSide/time.Hour))
@@ -110,6 +110,11 @@ func queryOperation(ctx context.Context, d Deps, clusterID string, p queryServic
 		return marshal(out)
 	}
 	out["operation"] = rows
+	if len(rows) == 1 {
+		if err := addEarlierDays(ctx, out, w, now, rows[0].P95Ms, d.operationHours(clusterID, ns, name, rows[0].Environment, p.Operation)); err != nil {
+			return "", err
+		}
+	}
 	if note := fewRequestsNote("这段时间", requests); note != "" {
 		out["note"] = note
 	}

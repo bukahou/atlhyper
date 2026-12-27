@@ -15,6 +15,8 @@ const rightsizingVersion = 3 // 2：调低申请要证明首末之间一直有�
 type rightsizingRecord struct {
 	model.CapacityRightsizing
 	Version int `json:"version"`
+	// Throttled 被限流的排名，与它同一次取数、同一次算（不进资源建议的接口）；改版前的记录没有
+	Throttled *model.ThrottledRanking `json:"throttled,omitempty"`
 }
 
 // suggestionsUnavailable 缓存的建议能不能用：版本、参数、计算时刻都对且没过一个计算间隔才能用；不能用时给原因。

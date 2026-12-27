@@ -103,7 +103,7 @@ html:is(:lang(ja),:lang(en)) .mt{grid-template-columns:46px 1fr 34px} html:is(:l
 .fig figcaption b{font-weight:500}
 .fig figcaption span,.fig figcaption a{font-size:12px;color:var(--fg3)}
 .fig figcaption a:hover{color:var(--fg)}
-.fig .chart{height:190px;margin-top:8px}
+.fig .chart{height:190px;margin-top:8px} .fig-advice{list-style:decimal;padding-left:1.3em;margin:8px 0 4px;display:grid;gap:10px;font-size:14px;line-height:1.6} .ans .fig-advice p{margin:2px 0 0;font-size:13px} .ans .fig-advice .t-warn{color:var(--warn)}
 .wf{margin:14px 0 6px;display:grid;gap:7px}
 .wf > div{display:grid;grid-template-columns:230px 1fr 64px;align-items:center;gap:12px;font:400 12px var(--f-mono);color:var(--fg2)}
 .wf span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

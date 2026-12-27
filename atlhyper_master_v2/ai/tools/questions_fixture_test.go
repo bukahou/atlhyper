@@ -24,6 +24,8 @@ type questionFixture struct {
 	investigations map[string]*model.IncidentInvestigation
 	errors         *model.ErrorGroupList
 	capacity       *model.CapacityForecastList
+	throttled      model.ThrottledRanking
+	hours          aiops.ServiceHourReader
 	nodes          []model.NodeMetricsView
 	overview       *cluster.ClusterOverview
 	snapshot       *cluster.ClusterSnapshot
@@ -38,6 +40,8 @@ func f64(v float64) *float64 { return &v }
 func newQuestionFixture() *questionFixture {
 	started := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 	f := &questionFixture{
+		throttled: model.ThrottledRanking{ComputedAt: "2026-12-05T06:00:00Z", Total: 1, Items: []model.ThrottledContainer{
+			{Workload: model.CapacityWorkload{Kind: "Deployment", Namespace: "shop", Name: "checkout"}, Container: "app", Limit: "200m", Pct: 41, Minutes: 300, Pod: "checkout-7d9f-aaaaa"}}},
 		slo: &model.SLODomainsResponseV2{
 			Window: "24h",
 			Domains: []model.DomainSLOResponseV2{
@@ -150,7 +154,7 @@ func (f *questionFixture) registry() *toolkit.Registry {
 		Errors:    &fixtureErrors{f: f},
 		Capacity:  fixturePages{f},
 		Nodes:     fixturePages{f},
-		Services:  fixturePages{f},
+		Services:  fixturePages{f}, ServiceHours: f.hours,
 		Incidents: fixturePages{f},
 		// 事件汇总与列表同一个夹具
 		IncidentsOverview: fixturePages{f},
@@ -171,6 +175,10 @@ func (p fixturePages) GetSLODomainErrors(_ context.Context, _, host, window stri
 	}
 	return p.f.sloErrors, nil
 }
+func (p fixturePages) Throttled(context.Context, string) (*model.ThrottledRanking, error) {
+	return &p.f.throttled, nil
+}
+
 func (p fixturePages) Forecasts(context.Context, string) (*model.CapacityForecastList, error) {
 	return p.f.capacity, nil
 }

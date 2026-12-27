@@ -53,6 +53,7 @@ var hiddenCoverageExempt = map[string]string{
 	"analyze_incident": "按事件编号做摘要（摘要的上下文由调查上下文的同一份名单过滤）；编号只能从已过滤的事件列表得到",
 	"query_platform":   "只有节点名、盘名与集群 DNS 的 Pod 名，都不在名单命名空间里",
 	"show_figure":      "交给模型的只有一句话，图给页面上的人",
+	"list_advice":      "内容是模型自己写的建议，不读数据",
 }
 
 // hiddenCoverageFixture 推荐问题夹具 + 各处混进名单命名空间的对象
@@ -78,7 +79,10 @@ func coverageFixture(withHidden bool) *questionFixture {
 	capa.Items = append([]model.CapacityForecast{{Key: "volume:" + hiddenNS + "/data", Kind: model.CapacityKindVolume,
 		Subject: model.CapacitySubject{Namespace: hiddenNS, Name: "data"}, Eta: model.CapacityEta{State: model.CapacityEtaDays, Days: f64(3)}}}, capa.Items...)
 	capa.Summary.First = &model.CapacityFirst{Key: "volume:" + hiddenNS + "/data", Days: 3}
+	capa.NearLimit = model.CapacityNearLimit{Items: []aiops.MemoryNearLimit{{Type: "deployment", Namespace: hiddenNS, Name: "tool-a"}}, Total: 1}
 	f.capacity = &capa
+	f.throttled.Total++
+	f.throttled.Items = append([]model.ThrottledContainer{{Workload: model.CapacityWorkload{Kind: "Deployment", Namespace: hiddenNS, Name: "tool-a"}, Container: "app", Pct: 80}}, f.throttled.Items...)
 	f.slo.Domains[0].Services = append(f.slo.Domains[0].Services, model.ServiceSLO{ServiceKey: hiddenNS + "/tool-a", ServiceName: "tool-a", Namespace: hiddenNS, Status: "healthy"})
 	f.overview.Alerts.Recent = append(f.overview.Alerts.Recent, cluster.RecentAlert{Kind: "Pod", Namespace: hiddenNS, Name: "tool-a", Reason: "BackOff"})
 	f.service.Callees = append(f.service.Callees, model.ServiceCall{Name: "tool-a", Namespace: hiddenNS, Type: "service"})

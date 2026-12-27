@@ -9767,10 +9767,19 @@ export interface components {
                 at: string;
             };
         };
-        /** @description 回答里放的图（当时取的数据，回看时不重新取） */
+        /** @description 回答里单独的一块：图（当时取的数据，回看时不重新取），或按条列的建议 */
         AIChatFigure: {
             /** @enum {string} */
-            kind: "chain" | "series" | "trace";
+            kind: "chain" | "series" | "trace" | "advice";
+            /** @description kind = advice：按条列的建议，最要紧的在前 */
+            advice?: {
+                /** @description 做什么 */
+                action: string;
+                /** @description 依据：查到了什么数据；没有为空串，这时 unchecked 一定有 */
+                basis: string;
+                /** @description 哪一点没有查证过；都查证过为空串 */
+                unchecked: string;
+            }[];
             chain?: components["schemas"]["IncidentChain"];
             series?: components["schemas"]["AIChatFigureSeries"];
             trace?: components["schemas"]["APMTraceDetail"];
