@@ -131,10 +131,19 @@ func middle(list []float64) float64 {
 	return sorted[(len(sorted)-1)/2]
 }
 
-// OnlyMix 这一段里坏的，是不是只因为请求换了一批接口、每个接口和自己平时一样（mix.go 的 byMix）。
-// requests 服务这一段的请求数，operations 同一段里它的各接口；before 之前的几个小时、最近一天与前几天这个时候当平时。
-// share 坏的占到几成才算过线（P99 是 0.01）。接口的数不全、平时的没存着时为假
-func (u *UsualHours) OnlyMix(key string, requests int64, operations []*apm.OperationStats, before, now time.Time, failing bool, line, share float64) bool {
+// MixLine 坏到什么程度才算过线
+type MixLine struct {
+	Failing bool
+	Ms      float64 // 比它慢的算慢；Failing 时不用
+	Share   float64 // 坏的占到几成（P99 是 0.01）
+	// Requests 看的那一段一共几个请求，里头至少 Least 个坏的撑着才算
+	Requests, Least float64
+}
+
+// OnlyMix 这一段里坏的，是不是只因为请求换了一批接口、每个接口和自己平时一样（mix.go 的 byMix），或者去掉它们之后只剩碰巧的一两个。
+// requests 服务最近 15 分钟的请求数，operations 同一段里它的各接口；before 之前的几个小时、最近一天与前几天这个时候当平时。
+// 接口的数不全、平时的没存着时为假
+func (u *UsualHours) OnlyMix(key string, requests int64, operations []*apm.OperationStats, before, now time.Time, line MixLine) bool {
 	if u == nil || requests == 0 {
 		return false
 	}
@@ -143,10 +152,14 @@ func (u *UsualHours) OnlyMix(key string, requests int64, operations []*apm.Opera
 	if usual == nil || m == nil {
 		return false
 	}
-	if failing {
-		return m.failing().byMix(share)
+	b := m.failing()
+	if !line.Failing {
+		if m.oneSlower(line.Share) {
+			return false
+		}
+		b = m.slower(line.Ms)
 	}
-	return !m.oneSlower(share) && m.slower(line).byMix(share)
+	return b.byMix(line.Share) || b.tooFewLeft(line.Share, line.Requests, line.Least)
 }
 
 // oneSlower 有哪个接口整个慢下来了：平时就都在线以上的，数过线的看不出它又慢了几倍
