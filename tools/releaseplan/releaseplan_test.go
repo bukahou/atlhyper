@@ -32,22 +32,22 @@ func chartWith(t *testing.T, appVersion string) string {
 	return path
 }
 
-func planEnv(branch string, station, controller, web bool) []string {
-	return []string{"REF=refs/heads/" + branch, fmt.Sprint("STATION=", station), fmt.Sprint("CONTROLLER=", controller), fmt.Sprint("WEB=", web)}
+func planEnv(branch string, station, controller bool) []string {
+	return []string{"REF=refs/heads/" + branch, fmt.Sprint("STATION=", station), fmt.Sprint("CONTROLLER=", controller)}
 }
 
 func TestPlan(t *testing.T) {
-	const all = `services=["station","controller","web"]`
+	const all = `services=["station","controller"]`
 	for name, c := range map[string]struct {
 		env        []string
 		appVersion string
 		want       []string
 	}{
-		"main 只改了主控也三个都构建":  {planEnv("main", false, true, false), `"v1.2.3"`, []string{"env_dir=prod", "tag_prefix=v1.2.3", "release_version=v1.2.3", all}},
-		"版本号不带引号":           {planEnv("main", true, true, true), "v1.2.3", []string{"env_dir=prod", "tag_prefix=v1.2.3", "release_version=v1.2.3", all}},
-		"dev 只构建改到的，不打正式版本": {planEnv("dev", false, true, true), `"v1.2.3"`, []string{"env_dir=next", "tag_prefix=dev", "release_version=", `services=["controller","web"]`}},
-		"dev 只改了 Station":   {planEnv("dev", true, false, false), `"v1.2.3"`, []string{"env_dir=next", "tag_prefix=dev", "release_version=", `services=["station"]`}},
-		"dev 什么都没改":         {planEnv("dev", false, false, false), `"v1.2.3"`, []string{"env_dir=next", "tag_prefix=dev", "release_version=", "services=[]"}},
+		"main 只改了主控也两个都构建":  {planEnv("main", false, true), `"v1.2.3"`, []string{"env_dir=prod", "tag_prefix=v1.2.3", "release_version=v1.2.3", all}},
+		"版本号不带引号":           {planEnv("main", true, true), "v1.2.3", []string{"env_dir=prod", "tag_prefix=v1.2.3", "release_version=v1.2.3", all}},
+		"dev 只构建改到的，不打正式版本": {planEnv("dev", false, true), `"v1.2.3"`, []string{"env_dir=next", "tag_prefix=dev", "release_version=", `services=["controller"]`}},
+		"dev 只改了 Station":   {planEnv("dev", true, false), `"v1.2.3"`, []string{"env_dir=next", "tag_prefix=dev", "release_version=", `services=["station"]`}},
+		"dev 什么都没改":         {planEnv("dev", false, false), `"v1.2.3"`, []string{"env_dir=next", "tag_prefix=dev", "release_version=", "services=[]"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			out, errOut, ok := run(t, c.env, "plan.sh", chartWith(t, c.appVersion))
@@ -57,7 +57,7 @@ func TestPlan(t *testing.T) {
 		})
 	}
 	for _, bad := range []string{`""`, "latest", "1.2.3", `"v1.2"`, `"v1.2.3-rc1"`} {
-		if out, errOut, ok := run(t, planEnv("main", true, true, true), "plan.sh", chartWith(t, bad)); ok || !strings.Contains(errOut, "appVersion") {
+		if out, errOut, ok := run(t, planEnv("main", true, true), "plan.sh", chartWith(t, bad)); ok || !strings.Contains(errOut, "appVersion") {
 			t.Errorf("appVersion %s 该被拒：%s%s", bad, out, errOut)
 		}
 	}
@@ -68,7 +68,7 @@ func TestPlan(t *testing.T) {
 
 // 安装包里现在写的版本号过得了检查
 func TestPlan_RealChart(t *testing.T) {
-	if _, errOut, ok := run(t, planEnv("main", false, false, false), "plan.sh", "../../deploy/helm/atlhyper/Chart.yaml"); !ok {
+	if _, errOut, ok := run(t, planEnv("main", false, false), "plan.sh", "../../deploy/helm/atlhyper/Chart.yaml"); !ok {
 		t.Error(errOut)
 	}
 }
@@ -110,7 +110,7 @@ func newFakeRegistry(t *testing.T) *fakeRegistry {
 
 var (
 	registries = []string{"docker.io", "ghcr.io"}
-	components = []string{"station", "controller", "web"}
+	components = []string{"station", "controller"}
 )
 
 func imageOf(registry, component string) string {
@@ -142,7 +142,7 @@ func (f *fakeRegistry) release() (out string, ok bool) {
 	return stdout + stderr, ok
 }
 
-// each 六处各一次；n 是第几处
+// each 每个仓库的每个镜像各一次；n 是第几处
 func each(do func(n int, image, component string)) {
 	n := 0
 	for _, r := range registries {
@@ -213,7 +213,7 @@ func TestTagRelease_LookupFailureIsNotMissing(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newFakeRegistry(t)
 			each(func(_ int, image, component string) { f.set(image, "v1.2.3-abc1234", "sha256:new-"+component) })
-			f.set(imageOf("ghcr.io", "web"), broken, "!429")
+			f.set(imageOf("ghcr.io", "controller"), broken, "!429")
 			if out, ok := f.release(); ok || !strings.Contains(out, "429") {
 				t.Errorf("该失败并写明 429：%s", out)
 			}
@@ -246,7 +246,7 @@ type workflowJob struct {
 	} `json:"steps"`
 }
 
-// 流水线真的在用这两个脚本；正式版本等三个镜像都推完、只在有版本号时打
+// 流水线真的在用这两个脚本；正式版本等两个镜像都推完、只在有版本号时打
 func TestWorkflowUsesScripts(t *testing.T) {
 	raw, err := os.ReadFile("../../.github/workflows/release.yml")
 	if err != nil {
@@ -342,6 +342,16 @@ func TestWorkflowMainRunsEverything(t *testing.T) {
 			return strings.HasPrefix(s.Run, run)
 		}) {
 			t.Errorf("全套里没有跑「%s」", run)
+		}
+	}
+	// 出镜像之前（dev 只跑快的也一样）：刚导出的页面编得进主控；浏览器测试打开的是带着页面的主控
+	for job, run := range map[string]string{"web": "go test -count=1 -tags webui ./atlhyper_master_v2/webui", "browser": "npm run build:e2e"} {
+		if !slices.ContainsFunc(gate.Jobs[job].Steps, func(s struct {
+			Run string `json:"run"`
+		}) bool {
+			return s.Run == run
+		}) {
+			t.Errorf("%s 里没有跑「%s」", job, run)
 		}
 	}
 	if got := fmt.Sprint(gate.Jobs["race"].Strategy.Matrix["group"]); got != fmt.Sprint(raceGroups) {

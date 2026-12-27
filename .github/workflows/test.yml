@@ -154,11 +154,11 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 24 # 与 deploy/docker/Dockerfile.web 的 NODE_VERSION 相同（scripts/node-version.test.ts 核对）
+          node-version: 24 # 与 deploy/docker/Dockerfile.controller 的 NODE_VERSION 相同（scripts/node-version.test.ts 核对）
           cache: npm
           cache-dependency-path: atlhyper_web/package-lock.json
 
-      # --legacy-peer-deps 与 Dockerfile.web 保持一致，
+      # --legacy-peer-deps 与 Dockerfile.controller 保持一致，
       # 否则本地能装、CI 装不上（或反过来），排查起来很费时间。
       - name: Install
         run: npm ci --legacy-peer-deps
@@ -190,10 +190,16 @@ jobs:
         working-directory: .
         run: go run ./tools/apireconcile -check
 
+      # 导出静态文件，并放进主控编译的目录
       - name: Build
         run: npm run build
 
-  # 浏览器测试：打开构建好的页面，连测试自带的假后端，不连任何环境（说明见 atlhyper_web/playwright.config.ts）。
+      # 刚导出的这一份编得进主控、主控认得全：没有页面、少了文件、出现不认得的文件类型，在出镜像之前就失败
+      - name: Pages fit the master
+        working-directory: .
+        run: go test -count=1 -tags webui ./atlhyper_master_v2/webui
+
+  # 浏览器测试：打开带着页面的主控（空的库、不连集群），接口由测试自带的假后端接住（说明见 atlhyper_web/playwright.config.ts）。
   browser:
     name: browser tests (${{ matrix.shard }}/3)
     if: ${{ !inputs.seeds && (github.event_name == 'pull_request' || inputs.full == true) }}
@@ -216,11 +222,21 @@ jobs:
           cache: npm
           cache-dependency-path: atlhyper_web/package-lock.json
 
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+          # 缓存键另算：只看 go.sum 的那个键留给 go job（这里只编主控，抢先存了的话它的缓存会变少）
+          cache-dependency-path: |
+            go.sum
+            atlhyper_web/playwright.config.ts
+
       - name: Install
         run: npm ci --legacy-peer-deps
 
-      - name: Build
-        run: npm run build
+      - name: Build pages & master
+        run: npm run build:e2e
 
       # 只下载无界面的 Chromium；它要的系统库 runner 自带，⛔ 不加 --with-deps（会另装系统包）
       - name: Install headless browser
