@@ -268,4 +268,30 @@ func TestControllerImage_CarriesPages(t *testing.T) {
 	if strings.Index(builder, "COPY . .") > strings.Index(builder, "COPY --from=web") {
 		t.Error("网页要在 COPY . . 之后放进去，不然会被盖掉")
 	}
+	if early := strings.Index(builder, " go build -o /dev/null "); early < 0 || early > strings.Index(builder, "COPY --from=web") {
+		t.Error("没有网页的那一遍要在放进网页之前编，才能与导出网页同时进行")
+	}
+}
+
+// 编译的中间产物不进镜像层：进了的话，流水线每次构建都要往缓存里存几百 MB 再也用不到的东西
+func TestImages_CompileCacheStaysOut(t *testing.T) {
+	for _, c := range components {
+		b, err := os.ReadFile("../../deploy/docker/Dockerfile." + c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		builds := 0
+		for line := range strings.Lines(string(b)) {
+			if strings.HasPrefix(line, "#") || !strings.Contains(line, "go build ") {
+				continue
+			}
+			builds++
+			if !strings.HasPrefix(line, "RUN --mount=type=cache,target=/root/.cache/go-build go build ") {
+				t.Errorf("%s 编译时没把中间产物放在外面：%s", c, line)
+			}
+		}
+		if builds == 0 {
+			t.Errorf("%s 里没找到编译那一步", c)
+		}
+	}
 }

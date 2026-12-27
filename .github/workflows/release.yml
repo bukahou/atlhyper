@@ -1,8 +1,8 @@
 ## ============================================================
 ## release —— 构建多架构镜像，推 GHCR，改 config 仓的 image tag
 ##
-## ⭐ 先过测试再出镜像：test job 调用 test.yml，不通过则后面的 build / publish 全部跳过，config 仓不动。
-##    dev 只跑快的；main 跑全套，另加竞态检测与浏览器测试（各跑什么见 test.yml 开头）。
+## ⭐ 测试与打镜像同时进行，两边都过了才发布：test job 调用 test.yml，不通过则 publish 跳过 —— 镜像没有标签、config 仓不动。
+##    dev 只跑轻的（重的合进 dev 之前在本机跑过）；main 全部都跑（各跑什么见 test.yml 开头）。
 ##
 ## 分支决定环境（同一套流程，两个出口）：
 ##   push dev  → tag `dev-<sha7>`    → 写 config 仓 apps/atlhyper/next/
@@ -145,12 +145,11 @@ jobs:
 
   # ────────────────────────────────────────────────────────────
   # ② 每个组件 × 每个架构，各自在原生机器上构建，push by digest
-  #    （此时还没有 tag，只有 digest；tag 在 ③ 合并时才打）
-  #    下面的 if 没写状态函数，GitHub 会隐式加上 success()：test 失败即跳过
+  #    不等测试：此时只有 digest、没有 tag，谁也拉不到；测试没过就停在这里（tag 在 ③ 合并时才打）
   # ────────────────────────────────────────────────────────────
   build:
     name: build ${{ matrix.service }}/${{ matrix.arch }}
-    needs: [plan, test]
+    needs: [plan]
     if: needs.plan.outputs.services != '[]' && needs.plan.outputs.services != ''
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     permissions:
@@ -217,11 +216,12 @@ jobs:
 
   # ────────────────────────────────────────────────────────────
   # ③ 把两个架构的 digest 合成一个 manifest list，打上 tag，
-  #    然后改 config 仓对应环境目录的 image tag
+  #    然后改 config 仓对应环境目录的 image tag。
+  #    测试与构建都过了才走到这里：没写 if，GitHub 隐式加上 success()，needs 里有一个没过就跳过。⛔ 不加 always() 之类
   # ────────────────────────────────────────────────────────────
   publish:
     name: publish ${{ matrix.service }}
-    needs: [plan, build]
+    needs: [plan, test, build]
     runs-on: ubuntu-latest
     permissions:
       contents: read

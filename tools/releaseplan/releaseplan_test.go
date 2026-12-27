@@ -1,4 +1,5 @@
-// Package releaseplan 发布流水线里两个脚本的测试：plan.sh 决定构建什么、打什么标签，tag_release.sh 打正式版本的标签。
+// Package releaseplan 发布流水线的测试：plan.sh 决定构建什么、打什么标签，tag_release.sh 打正式版本的标签，race_packages.sh 把 Go 测试分成几份；
+// 两份流水线文件里什么时候跑什么、什么过了才发布，在 gate_test.go。
 package releaseplan
 
 import (
@@ -6,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -288,106 +288,5 @@ func TestWorkflowUsesScripts(t *testing.T) {
 	}
 	if release.Permissions["packages"] != "write" {
 		t.Error("release-tag 没有推 GHCR 的权限")
-	}
-}
-
-// 出正式镜像之前跑全套：main 要 full，full 时竞态检测与浏览器测试真的在跑；不给 full 的调用方也按全套
-func TestWorkflowMainRunsEverything(t *testing.T) {
-	read := func(name string) string {
-		raw, err := os.ReadFile("../../.github/workflows/" + name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(raw)
-	}
-	var release struct {
-		Jobs map[string]struct {
-			Uses string         `json:"uses"`
-			With map[string]any `json:"with"`
-		} `json:"jobs"`
-	}
-	if err := yaml.Unmarshal([]byte(read("release.yml")), &release); err != nil {
-		t.Fatal(err)
-	}
-	if test := release.Jobs["test"]; test.Uses != "./.github/workflows/test.yml" || test.With["full"] != "${{ github.ref == 'refs/heads/main' }}" {
-		t.Errorf("release.yml 的 test 没有在 main 上要全套：%+v", test)
-	}
-	raw := read("test.yml")
-	var gate struct {
-		Env  map[string]string `json:"env"`
-		Jobs map[string]struct {
-			If       string `json:"if"`
-			Strategy struct {
-				Matrix map[string]any `json:"matrix"`
-			} `json:"strategy"`
-			Steps []struct {
-				Run string `json:"run"`
-			} `json:"steps"`
-		} `json:"jobs"`
-	}
-	if err := yaml.Unmarshal([]byte(raw), &gate); err != nil {
-		t.Fatal(err)
-	}
-	const full = "github.event_name == 'pull_request' || inputs.full == true"
-	if gate.Env["FULL"] != "${{ "+full+" }}" || strings.Count(raw, "default: true") != 2 {
-		t.Errorf("test.yml 的 FULL 变了：%q", gate.Env["FULL"])
-	}
-	for job, run := range map[string]string{"race": "go test -race", "browser": "npx playwright test"} {
-		if gate.Jobs[job].If != "${{ !inputs.seeds && ("+full+") }}" {
-			t.Errorf("%s 不是全套就跑：%q", job, gate.Jobs[job].If)
-		}
-		if !slices.ContainsFunc(gate.Jobs[job].Steps, func(s struct {
-			Run string `json:"run"`
-		}) bool {
-			return strings.HasPrefix(s.Run, run)
-		}) {
-			t.Errorf("全套里没有跑「%s」", run)
-		}
-	}
-	// 出镜像之前（dev 只跑快的也一样）：刚导出的页面编得进主控；浏览器测试打开的是带着页面的主控
-	for job, run := range map[string]string{"web": "go test -count=1 -tags webui ./atlhyper_master_v2/webui", "browser": "npm run build:e2e"} {
-		if !slices.ContainsFunc(gate.Jobs[job].Steps, func(s struct {
-			Run string `json:"run"`
-		}) bool {
-			return s.Run == run
-		}) {
-			t.Errorf("%s 里没有跑「%s」", job, run)
-		}
-	}
-	if got := fmt.Sprint(gate.Jobs["race"].Strategy.Matrix["group"]); got != fmt.Sprint(raceGroups) {
-		t.Errorf("race 分的几份是 %s，应为 %v", got, raceGroups)
-	}
-	if shards := gate.Jobs["browser"].Strategy.Matrix["shard"].([]any); !strings.Contains(raw, fmt.Sprintf("--shard=${{ matrix.shard }}/%d", len(shards))) {
-		t.Errorf("浏览器测试分了 %d 份，与 --shard 写的总数对不上", len(shards))
-	}
-}
-
-// raceGroups 带竞态检测的测试分的几份（race_packages.sh 的参数）
-var raceGroups = []string{"master", "storage", "aiops", "rest"}
-
-// 各份合起来正好是全部的包，没有重复的
-func TestRacePackages_CoverEverythingOnce(t *testing.T) {
-	list := func(name string, args ...string) []string {
-		cmd := exec.Command(name, args...)
-		cmd.Dir = "../.."
-		out, err := cmd.Output()
-		if err != nil {
-			t.Fatalf("%s %v: %v", name, args, err)
-		}
-		return strings.Fields(string(out))
-	}
-	var got []string
-	for _, group := range raceGroups {
-		packages := list("bash", "tools/releaseplan/race_packages.sh", group)
-		if len(packages) == 0 {
-			t.Errorf("%s 里一个包都没有", group)
-		}
-		got = append(got, packages...)
-	}
-	want := list("go", "list", "./...")
-	slices.Sort(got)
-	slices.Sort(want)
-	if !slices.Equal(got, want) {
-		t.Errorf("各份合起来 %d 个包，全部是 %d 个", len(got), len(want))
 	}
 }

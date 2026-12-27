@@ -1,38 +1,36 @@
 ## ============================================================
 ## test —— 门禁，不产出任何东西
 ##
+## 检查分三个阶段，轻的常跑，重的只在要紧的时候跑：
+##   1. 开发中，本机：只跑改到的包与页面
+##   2. 合进 dev 之前，本机：重的按改到的跑一次（哪些算重、改到哪里要跑哪几样见 tools/checkplan）
+##   3. 推 dev：这里只跑轻的，与打镜像同时进行（release.yml）
+##   推 main、PR 到 main：这里全部都跑
+##
 ## 触发：
-##   - push 到 feat/**、feature/** 与 fix/**（开发中随时 commit，这里给快速反馈）
 ##   - PR 到 main                   （dev → main 那一步的守门人）
-##   - 被 release.yml 调用          （push dev / main 出镜像之前先过这里，测试不过就不出镜像）
-##   ⚠️ dev 不在 push 触发里：push dev 时由 release.yml 调用本文件，避免同一次提交跑两遍
+##   - 被 release.yml 调用          （push dev / main：两边都过了才发布镜像）
+##   - 手动触发                     （full 选跑全部还是只跑轻的；给 seeds 时只放这几段随机生成的故障情形，把分数写进日志）
+##   ⚠️ 推开发分支不触发
 ##
 ## 跑多少（FULL）：
-##   - 快的（push 到开发分支与 dev）：编译、vet、Go 测试、类型与 lint、前端单测与构建、接口对账
-##   - 全套（PR 到 main、push main、手动触发）：另加竞态检测（Go 测试带 -race）与浏览器测试，两样最慢，各拆成几份同时跑
-##   - 手动触发时给 seeds：只放这几段随机生成的故障情形，把分数写进日志（两个分支各触发一次就能对照）
+##   - 轻的：编译、vet、go test -short、接口对账、类型与 lint、前端单测、页面导出并编得进主控
+##   - 全部：Go 测试改成带竞态检测，另加重的 Go 测试（模拟集群、数据库一版一版升级）与浏览器测试，都拆成几份同时跑
+##   go test -short 跳过的正好是 tools/checkplan heavy 跑的那些，没有哪个两边都不跑（tools/checkplan 的测试核对）
 ##
-## ⛔ 刻意【不】构建镜像：多架构镜像构建慢且占额度，
-##    feature 分支上每 commit 一次就烧一次是浪费。镜像只在 release.yml 出。
+## Go 的缓存只由 go 那个 job 存（它编的最全）；别的 job 用 setup-go 时键相同，已经有了就不再存。
+##
+## ⛔ 刻意【不】构建镜像：镜像只在 release.yml 出。
 ## ============================================================
 name: test
 
 on:
-  push:
-    branches:
-      - "feat/**"
-      - "feature/**"
-      - "fix/**"
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - "LICENSE"
   pull_request:
     branches: [main]
   workflow_call:
     inputs:
       full:
-        description: 跑全套（竞态检测与浏览器测试），还是只跑快的
+        description: 全部都跑，还是只跑轻的
         type: boolean
         default: true
       seeds:
@@ -41,7 +39,7 @@ on:
   workflow_dispatch:
     inputs:
       full:
-        description: 跑全套（竞态检测与浏览器测试），还是只跑快的
+        description: 全部都跑，还是只跑轻的
         type: boolean
         default: true
       seeds:
@@ -50,18 +48,17 @@ on:
         default: ""
 
 env:
-  # PR 总是全套；被调用与手动触发时看给的 full；直接 push 到开发分支时没有这个输入，只跑快的。
-  # 整个 job 只在全套里跑的（race、browser）写不了 env，照抄这一句
+  # PR 总是全部；被调用与手动触发时看给的 full。整个 job 只在全部里或只在轻的里跑的写不了 env，照抄这一句
   FULL: ${{ github.event_name == 'pull_request' || inputs.full == true }}
 
 concurrency:
-  # 被 release.yml 调用时 github.workflow 是调用方的名字，与单独触发的门禁分成两组，互不取消
-  group: test-${{ github.workflow }}-${{ github.ref }}-${{ inputs.seeds }}
+  # 被 release.yml 调用时 github.workflow 是调用方的名字，与单独触发的门禁分成两组，互不取消；只跑轻的与全部都跑也各算各的
+  group: test-${{ github.workflow }}-${{ github.ref }}-${{ inputs.full }}-${{ inputs.seeds }}
   cancel-in-progress: true # 门禁可以取消：只关心最后一次的结果
 
 jobs:
   go:
-    name: go build, vet & test
+    name: go build, vet & API reconcile
     if: ${{ !inputs.seeds }}
     runs-on: ubuntu-latest
     steps:
@@ -85,22 +82,74 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-      # -count=1 不用缓存结果，每次真跑
-      - name: Test
-        if: env.FULL != 'true'
-        run: go test -count=1 -timeout 10m ./...
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: atlhyper_web/package-lock.json
 
-  # 带竞态检测的 Go 测试，按包分几份同时跑（怎么分见 tools/releaseplan/race_packages.sh）。
-  # -race 需要 cgo，ubuntu-latest 自带 gcc。
-  # -timeout 20m：go test 默认每个包 10 分钟，用 SQLite 的几个包带竞态检测时接近这个数，到点会被当成失败
-  race:
-    name: go test -race (${{ matrix.group }})
-    if: ${{ !inputs.seeds && (github.event_name == 'pull_request' || inputs.full == true) }}
+      - name: Install
+        working-directory: atlhyper_web
+        run: npm ci --legacy-peer-deps
+
+      # 接口对账（tools/apireconcile）：网关路由表与前端实际调用对不上就失败 —— 后端有、前端没调用的，
+      # 页面该调就接上，不该由页面调的进 tools/apireconcile/no_ui.go，一时定不了的进 pending.go（只减不增），都写明原因。
+      # 前端调用要用装好的 typescript 解析；放在这个 job 里，是因为对账工具要编整个网关，这里刚编过。
+      - name: API reconcile
+        run: go run ./tools/apireconcile -check
+
+  # 轻的 Go 测试，按包分两份同时跑（怎么分见 tools/releaseplan/race_packages.sh）。全部都跑的时候由下面带竞态检测的代替
+  light:
+    name: go test -short (${{ matrix.part }})
+    if: ${{ !inputs.seeds && github.event_name != 'pull_request' && inputs.full != true }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false # 一份失败时别的照样跑完，一次看全
       matrix:
-        group: [master, storage, aiops, rest]
+        include:
+          - part: master
+            groups: master storage aiops
+          - part: rest
+            groups: rest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # -count=1 不用缓存结果，每次真跑
+      - name: Test
+        run: go test -short -count=1 -timeout 10m $(bash tools/releaseplan/race_packages.sh ${{ matrix.groups }})
+
+  # 带竞态检测的 Go 测试，按包分几份同时跑；主控根目录那一个包最慢，再按测试名分成两份。
+  # -short：重的不在这里，由下面的 heavy 不带竞态检测单独跑（与并发无关，带着要慢几十倍）。
+  # -race 需要 cgo，ubuntu-latest 自带 gcc。
+  # -timeout 20m：go test 默认每个包 10 分钟，用 SQLite 的几个包带竞态检测时接近这个数，到点会被当成失败
+  race:
+    name: go test -race (${{ matrix.part }})
+    if: ${{ !inputs.seeds && (github.event_name == 'pull_request' || inputs.full == true) }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: master 1
+            groups: master
+            pick: -run '^Test(Platform|Detection|Exact|Snapshot)'
+          - part: master 2
+            groups: master
+            pick: -skip '^Test(Platform|Detection|Exact|Snapshot)'
+          - part: storage
+            groups: storage
+          - part: aiops
+            groups: aiops
+          - part: rest
+            groups: rest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -112,7 +161,29 @@ jobs:
           cache: true
 
       - name: Test (race)
-        run: go test -race -count=1 -timeout 20m $(bash tools/releaseplan/race_packages.sh ${{ matrix.group }})
+        run: go test -race -short -count=1 -timeout 20m ${{ matrix.pick }} $(bash tools/releaseplan/race_packages.sh ${{ matrix.groups }})
+
+  # 重的 Go 测试：登记在 common/norace 的那些。登记的有一个没跑到、被跳过，也算失败
+  heavy:
+    name: heavy go tests (${{ matrix.shard }}/3)
+    if: ${{ !inputs.seeds && (github.event_name == 'pull_request' || inputs.full == true) }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Heavy tests
+        run: go run ./tools/checkplan heavy -shard ${{ matrix.shard }}/3
 
   # 随机生成的故障情形：每段种子一份，分数在日志里
   seeds:
@@ -141,7 +212,7 @@ jobs:
           go test ./atlhyper_master_v2 -count=1 -timeout 30m -run 'TestRandomScenarios$' -seeds "${RANGE}" -show -v 2>&1 | grep -avE '^(time=|=== )'
 
   web:
-    name: next build
+    name: web types, lint & unit tests
     if: ${{ !inputs.seeds }}
     runs-on: ubuntu-latest
     defaults:
@@ -176,19 +247,44 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      # 接口对账（tools/apireconcile）：网关路由表与前端实际调用对不上就失败 —— 后端有、前端没调用的，
-      # 页面该调就接上，不该由页面调的进 tools/apireconcile/no_ui.go，一时定不了的进 pending.go（只减不增），都写明原因。
-      # 前端调用要用这里装好的 typescript 解析，所以放在 web job；规格与路由表那一边由 go job 的测试守。
-      # cache: false —— 缓存键只看 go.sum，与 go job 是同一个键，这里只编对账工具，⛔ 别去抢着存那份（go job 的缓存会变少）
-      - name: Setup Go (API reconcile)
+  # 页面只在这里构建一次：先核对编得进主控；全部都跑的时候再编出带页面的主控，交给几份浏览器测试共用
+  pages:
+    name: pages built into the master
+    if: ${{ !inputs.seeds }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: atlhyper_web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: atlhyper_web/package-lock.json
+
+      - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: false
+          cache: false # 这里编的少，⛔ 别去抢着存那一份缓存（go job 的会变少）；要用时下一步只读地取
 
-      - name: API reconcile
-        working-directory: .
-        run: go run ./tools/apireconcile -check
+      # 只取不存。路径要与 setup-go 存的一字不差、次序也一样，不然认不出是同一份；取不到只是编得慢
+      - name: Restore Go cache
+        if: env.FULL == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /home/runner/go/pkg/mod
+            /home/runner/.cache/go-build
+          key: read-only
+          restore-keys: setup-go-Linux-x64-
+
+      - name: Install
+        run: npm ci --legacy-peer-deps
 
       # 导出静态文件，并放进主控编译的目录
       - name: Build
@@ -199,9 +295,25 @@ jobs:
         working-directory: .
         run: go test -count=1 -tags webui ./atlhyper_master_v2/webui
 
+      # 浏览器测试用的多带一页设计规范（KIT_PAGE），页面本身不用重新构建
+      - name: Master for browser tests
+        if: env.FULL == 'true'
+        run: KIT_PAGE=on node scripts/pack-pages.mjs && npm run build:e2e:master
+
+      - name: Upload master
+        if: env.FULL == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: master-for-browser-tests
+          path: atlhyper_web/.e2e/master
+          include-hidden-files: true # .e2e 以点开头，不写就当成没有这个文件
+          retention-days: 1
+          if-no-files-found: error
+
   # 浏览器测试：打开带着页面的主控（空的库、不连集群），接口由测试自带的假后端接住（说明见 atlhyper_web/playwright.config.ts）。
   browser:
     name: browser tests (${{ matrix.shard }}/3)
+    needs: pages
     if: ${{ !inputs.seeds && (github.event_name == 'pull_request' || inputs.full == true) }}
     runs-on: ubuntu-latest
     strategy:
@@ -222,21 +334,18 @@ jobs:
           cache: npm
           cache-dependency-path: atlhyper_web/package-lock.json
 
-      - name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-          # 缓存键另算：只看 go.sum 的那个键留给 go job（这里只编主控，抢先存了的话它的缓存会变少）
-          cache-dependency-path: |
-            go.sum
-            atlhyper_web/playwright.config.ts
-
       - name: Install
         run: npm ci --legacy-peer-deps
 
-      - name: Build pages & master
-        run: npm run build:e2e
+      - name: Download master
+        uses: actions/download-artifact@v4
+        with:
+          name: master-for-browser-tests
+          path: atlhyper_web/.e2e
+
+      # 上传时不记可执行权限
+      - name: Make master runnable
+        run: chmod +x .e2e/master
 
       # 只下载无界面的 Chromium；它要的系统库 runner 自带，⛔ 不加 --with-deps（会另装系统包）
       - name: Install headless browser
