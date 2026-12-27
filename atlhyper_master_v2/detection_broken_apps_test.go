@@ -99,6 +99,7 @@ func sharedFails(p *detectionPlay) {
 
 // 这一轮已经查出过结论、之后没有新的情况：升档、升级都不再从头查一遍，初步看法也不再做。把握高不高都一样
 func TestBrokenApps_InvestigatedOnce(t *testing.T) {
+	t.Parallel()
 	for _, sure := range []float64{0.9, 0.6} {
 		for name, c := range map[string]struct {
 			subject string
@@ -108,6 +109,7 @@ func TestBrokenApps_InvestigatedOnce(t *testing.T) {
 			"共用的下游报错":     {"mall/service/stock@prod", sharedFails},
 		} {
 			t.Run(fmt.Sprintf("%s，把握 %g", name, sure), func(t *testing.T) {
+				t.Parallel()
 				run := playBroken(t, name, sure, c.play)
 				if quick, deep := run.investigated(c.subject); quick != 1 || deep != 1 {
 					t.Errorf("初步看法 %d 次、深入调查 %d 次，各应一次", quick, deep)
@@ -119,6 +121,7 @@ func TestBrokenApps_InvestigatedOnce(t *testing.T) {
 
 // 坏了六成的，从开起来的那一刻起就说六成：前面几分钟还没坏的请求不算进去
 func TestBrokenApps_FailingShare(t *testing.T) {
+	t.Parallel()
 	run := playBroken(t, "共用的下游报错，说几成", 0.6, sharedFails)
 	seen := 0
 	for _, l := range run.lines {
@@ -145,6 +148,7 @@ func TestBrokenApps_FailingShare(t *testing.T) {
 
 // 新版本起不来、旧的一直在接请求：停在「中」，标题说得出是新版本；没到深入调查的门槛（高）也照样查，不等升级
 func TestBrokenApps_NewVersionWontStart(t *testing.T) {
+	t.Parallel()
 	run := playBroken(t, "新版本起不来，说清楚", 0.9, func(p *detectionPlay) {
 		now := time.Now().UTC()
 		p.must(p.db.AIRoleBudget.Upsert(p.t.Context(), &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "high", AutoTriggerMode: "auto", DailyResetAt: &now, MonthlyResetAt: &now}))
@@ -166,6 +170,7 @@ func TestBrokenApps_NewVersionWontStart(t *testing.T) {
 
 // 旧的那几个也不够了、或请求真的变差了：照原来的升
 func TestBrokenApps_NewVersionWontStart_HurtsPeople(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct{ worse func(p *detectionPlay) }{
 		"旧的也断了": {func(p *detectionPlay) {
 			p.w.app("checkout").everyPod(func(before podLife) podLife { return losesReady(p.broke.Add(30*time.Second), before) })
@@ -173,6 +178,7 @@ func TestBrokenApps_NewVersionWontStart_HurtsPeople(t *testing.T) {
 		"旧的还在，可是它的请求在失败": {func(p *detectionPlay) { p.w.app("checkout").fails = steps(p.broke.Add(30*time.Second), 0.002, 0.4) }},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			run := playBroken(t, "新版本起不来，"+name, 0.9, func(p *detectionPlay) {
 				c.worse(p)
 				releaseThatWontStart(p)
@@ -192,6 +198,7 @@ func TestBrokenApps_NewVersionWontStart_HurtsPeople(t *testing.T) {
 
 // 没有配接收人：共用的坏了，发送记录里只有它一条，跟着坏的两个与全集群的错误日志不各记一条
 func TestBrokenApps_NoReceiver(t *testing.T) {
+	t.Parallel()
 	var records []*database.NotifyDelivery
 	playBroken(t, "共用的下游报错，没有接收人", 0.9, func(p *detectionPlay) {
 		receivers, err := p.db.NotifyReceiver.List(p.t.Context())
@@ -210,5 +217,38 @@ func TestBrokenApps_NoReceiver(t *testing.T) {
 	}
 	if len(got) != 1 || !strings.Contains(got[0], "mall/stock") {
 		t.Errorf("应只有源头一条：%q", got)
+	}
+}
+
+// 「高」以上的开起来就告诉人：共用的坏了两分半就说，跟着坏的几个同一刻开、归属晚几秒定，也只说源头一条；升级时不再说；好了发一条
+func TestBrokenApps_ToldAtOnce(t *testing.T) {
+	t.Parallel()
+	run := playBroken(t, "共用的下游报错，开起来就说", 0.9, sharedFails)
+	told := run.after("notify")
+	if len(told) != 2 || !strings.Contains(fmt.Sprint(told[0].detail), "服务 mall/stock") || !strings.Contains(fmt.Sprint(told[1].detail), "好了 · 服务 mall/stock") {
+		t.Fatalf("应只有源头的两条（坏了、好了），有 %d 条", len(told))
+	}
+	if at := told[0].at.Sub(run.broke); at > 4*time.Minute {
+		t.Errorf("坏了 %s 才告诉人", spanText(at))
+	}
+}
+
+// 说过之后没到升级就好了的：也说一声好了
+func TestBrokenApps_ToldThenFine(t *testing.T) {
+	t.Parallel()
+	run := playBroken(t, "坏四分钟就好", 0.9, func(p *detectionPlay) {
+		stock := p.w.app("stock")
+		stock.fails = during(p.broke, 4*time.Minute, 0.002, 0.6)
+		stock.logErrors = during(p.broke, 4*time.Minute, 0, 3.6)
+		p.live(25 * time.Minute)
+	})
+	for _, l := range run.lines {
+		if tr, ok := l.detail.(aiops.IncidentTransition); ok && tr.Kind == aiops.TransitionEscalated && !l.at.Before(run.broke) {
+			t.Errorf("四分钟就好了，不该升级：%s", tr.SubjectKey)
+		}
+	}
+	told := run.after("notify")
+	if len(told) != 2 || !strings.Contains(fmt.Sprint(told[1].detail), "好了 · 服务 mall/stock") {
+		t.Errorf("坏了、好了各一条，有 %d 条", len(told))
 	}
 }

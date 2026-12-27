@@ -238,7 +238,7 @@ export const enNotifications: NotificationsTranslations = {
     incidentSection: "Incident notifications",
     timingSection: "Grouping and repeats",
     incidentAlertsEnabled: "Send incident notifications",
-    incidentAlertsEnabledHint: "Notify when an incident escalates, recurs or recovers. When off, incidents send nothing; Station offline notifications aren’t affected.",
+    incidentAlertsEnabledHint: "Incidents of high severity or above notify as soon as they open; medium and low severity ones when they escalate to an active incident. Once told, you also hear when it recurs or recovers, but not again on escalation. When off, incidents send nothing; Station offline notifications aren’t affected.",
     minSeverity: "Minimum severity",
     minSeverityHint: "Nothing below this severity is sent. Applies when no routing rule matches.",
     notifyResolved: "Recovery notifications",

@@ -51,7 +51,7 @@ func (m *memoryKills) note(t aiops.IncidentTransition, kill *aiops.MemoryKill, k
 			again = again || seen && at.After(before)
 			one.killed[name] = at
 		}
-		if t.ToState == aiops.StateIncident {
+		if t.ToState == aiops.StateIncident || t.Kind == aiops.TransitionSeverityRaised { // 没升级就升到「高」的也会告诉人
 			kill.Told, one.more = !again, again
 		}
 	case one == nil && t.ToState == aiops.StateWarning && !(t.At.Sub(m.from) < memoryKillQuiet && seenBefore(m.from)):

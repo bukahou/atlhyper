@@ -52,7 +52,7 @@ var togetherScenes = []detectionScenario{
 	{
 		name: "一次发布带坏三个服务：新版本跑一会儿就退出", group: groupTogether, usual: shortUsual,
 		world: func(w *sceneWorld) { w.sync("shop", firstCommit, w.born, nil, releasedTogether...) },
-		want: detectionAnswer{on: onApps("shop", releasedTogether...), also: callersOfOrders, within: 6 * time.Minute, tell: true, toldWithin: 10 * time.Minute, notices: 3, recovers: true,
+		want: detectionAnswer{on: onApps("shop", releasedTogether...), also: callersOfOrders, within: 6 * time.Minute, tell: true, toldWithin: 10 * time.Minute, notices: 4, recovers: true, // 发布的那一条先说「高」，之后网址打不开、整件变成「严重」各一条，好了一条
 			whole: true},
 		play: func(p *detectionPlay) {
 			p.w.sync("shop", secondCommit, p.broke, func(created time.Time) podLife {

@@ -19,7 +19,7 @@ type exactCase struct {
 	app   string
 	lasts time.Duration
 	bad   func(a *sceneApp, at time.Time)
-	// toldWithin 从坏起最晚多久告诉人；0 = 自己就好了，不用告诉
+	// toldWithin 从坏起最晚多久告诉人
 	toldWithin time.Duration
 }
 
@@ -37,7 +37,7 @@ func TestExactTimes_SameEverywhere(t *testing.T) {
 		{"网关三成请求失败，十分钟", "front", 10 * time.Minute, failing(0.3), 9 * time.Minute},
 		{"登录慢了三倍，二十七分钟", "checkout", 27 * time.Minute, slower(3), 14 * time.Minute},
 		{"首页推荐慢了一倍，两小时四十二分", "catalog", 162 * time.Minute, slower(2), 14 * time.Minute},
-		{"六成请求失败，四分钟就好了", "checkout", 4 * time.Minute, failing(0.6), 0},
+		{"六成请求失败，四分钟就好了", "checkout", 4 * time.Minute, failing(0.6), 3 * time.Minute},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -114,12 +114,6 @@ func TestExactTimes_SameEverywhere(t *testing.T) {
 // checkTold 通知里写的开始与一共坏了多久，和列表是同一个数
 func checkTold(t *testing.T, c exactCase, out detectionOutcome, list *aiops.Incident) {
 	t.Helper()
-	if c.toldWithin == 0 {
-		if len(out.told) != 0 {
-			t.Errorf("自己就好了的不用告诉：%v", out.told)
-		}
-		return
-	}
 	if len(out.told) == 0 || out.told[0].at.Sub(out.broke) > c.toldWithin {
 		t.Fatalf("该在坏了 %v 之内告诉人：%+v", c.toldWithin, out.told)
 	}

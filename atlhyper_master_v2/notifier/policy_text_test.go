@@ -16,7 +16,7 @@ func TestIncidentPolicyText_FromConfig(t *testing.T) {
 	policy := database.DefaultNotifyPolicy()
 	timing := routing.Timing{GroupWait: 30 * time.Second, GroupInterval: 5 * time.Minute}
 	text := strings.Join(incidentPolicyText(policy, routing.Decision{Timing: timing}, alert.SeverityHigh), "\n")
-	for _, want := range []string{"升级为事件：发「触发」", "先等 30 秒 再发", "5 分钟 内刚发过的", pipeline.RootCoverPolicy} {
+	for _, want := range []string{"升级为事件（开立时已经说过的不再说）：发「触发」", "先等 30 秒 再发", "5 分钟 内刚发过的", pipeline.RootCoverPolicy} {
 		if !strings.Contains(text, want) {
 			t.Errorf("应有 %q：\n%s", want, text)
 		}

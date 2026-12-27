@@ -215,9 +215,11 @@ type Alert struct {
 	// Quiet 这次变化不发通知。只在提交给管道的那一刻有意义，不落库。
 	// 用于「结束了但并不是真的恢复」：事件失联关闭、K8s 事件长时间没有再出现
 	Quiet bool
-	// OnlyIfSaying 只结束说的是这件事的那一条（SummaryFacts.Code）；在持续的告警说的是别的时什么也不做。空 = 不看。
-	// 只在提交给管道的那一刻有意义，不落库
-	OnlyIfSaying SummaryCode
+	// Early 还没升级、因为到了「高」就先说的：归在源头下面、源头还没说的，等源头说（见 pipeline 的 waitsForSource）；升级时换成不是
+	Early bool
+	// NeverEscalated 没升级过就好了的：管道按存着的那一条是怎么说的收尾——反复类照旧留着，说的是「内存撑满被终止」的安静结束，
+	// 其余（开立时就告诉过人的）发恢复通知。没告诉过人的没有那一条，什么也不做
+	NeverEscalated bool
 	// AfterCannotTell 数据回来、确认还坏着：只有在持续的告警现在说的是「读不到数据，不知道好没好」时才起作用（所以同一起只补一次），
 	// 别的时候什么也不做。只在提交给管道的那一刻有意义，不落库
 	AfterCannotTell bool
