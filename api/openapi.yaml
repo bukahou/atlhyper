@@ -25545,6 +25545,7 @@ components:
       - watch.anomaly
       - watch.slo_below
       - watch.slo_budget
+      - watch.slo_slow
       - brief.scope
       - brief.scope_except
       - brief.scope_watched

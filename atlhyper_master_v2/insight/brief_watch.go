@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/model"
+	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -53,7 +54,7 @@ func (b *Briefer) watch(ctx context.Context, clusterID string, in calmInput) mod
 		out.Missing = append(out.Missing, model.BriefPartSLO)
 	}
 	for i := range domains {
-		if note, ok := sloNote(&domains[i]); ok {
+		for _, note := range sloNotes(&domains[i]) {
 			list.add(model.BriefWatchItem{Type: "ingress", Host: domains[i].Domain}, note)
 		}
 	}
@@ -110,18 +111,20 @@ func (b *Briefer) belowTarget(ctx context.Context, clusterID string, sum *model.
 	return bad, nil
 }
 
-// sloNote 现在多少、目标多少；可用率还够的说错误预算剩多少。两样都没有时说不出，不列
-func sloNote(d *model.DomainSLOResponseV2) (model.Phrase, bool) {
-	round2 := func(v float64) float64 { return math.Round(v*100) / 100 }
+// sloNotes 哪一样没达标就说哪一样，现在多少、目标多少；没有目标、目标窗口里没有数的说不出，不列
+func sloNotes(d *model.DomainSLOResponseV2) (notes []model.Phrase) {
 	if d.Target == nil || d.TargetSummary == nil {
-		return model.Phrase{}, false
+		return nil
 	}
-	span := TargetSpanParam(d.Target.WindowDays)
-	if d.TargetSummary.Availability < d.Target.Availability {
-		return model.NewPhrase(CodeWatchSLOBelow, map[string]any{"availability": round2(d.TargetSummary.Availability), "target": d.Target.Availability, ParamSpan: span}), true
+	span, now, target := TargetSpanParam(d.Target.WindowDays), d.TargetSummary, d.Target
+	switch {
+	case now.Availability < target.Availability:
+		notes = append(notes, model.NewPhrase(CodeWatchSLOBelow, map[string]any{"availability": math.Round(now.Availability*100) / 100, "target": target.Availability, ParamSpan: span}))
+	case d.Status == string(model_v3.HealthStatusCritical): // 按失败的次数判的：四舍五入后和目标一样
+		notes = append(notes, model.NewPhrase(CodeWatchSLOBudget, map[string]any{ParamSpan: span}))
 	}
-	if d.ErrorBudgetRemaining == nil {
-		return model.Phrase{}, false
+	if target.P95Latency > 0 && now.P95Latency > target.P95Latency {
+		notes = append(notes, model.NewPhrase(CodeWatchSLOSlow, map[string]any{"p95Ms": now.P95Latency, "targetMs": target.P95Latency, "overMs": now.P95Latency - target.P95Latency, ParamSpan: span}))
 	}
-	return model.NewPhrase(CodeWatchSLOBudget, map[string]any{"leftPct": *d.ErrorBudgetRemaining, ParamSpan: span}), true
+	return notes
 }
