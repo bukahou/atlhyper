@@ -27,7 +27,7 @@ test("开着页面时断开：上面写正在重连，侧栏还是原来的集�
   const lost = page.getByText(t.ui.states.connection.lost);
   await expect(lost).toHaveCount(0);
 
-  backend.stop();
+  backend.stopAll();
   await page.getByRole("link", { name: t.ui.shell.nav.errors, exact: true }).click();
   await expect(lost).toBeVisible();
   await expect(page.getByRole("button", { name: CLUSTER })).toBeVisible();

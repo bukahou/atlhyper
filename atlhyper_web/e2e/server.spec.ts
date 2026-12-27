@@ -1,93 +1,64 @@
-/** 网页服务自己的行为：响应头、把接口请求转给后端、缺配置时不启动。直接发请求，不经浏览器里的假后端 */
-import { connect } from "node:net";
+/** 主控给网页的规矩：响应头、压缩、缓存、旧地址、找不到的地址。直接问主控，不经浏览器里的假后端（页面怎么找、参数怎么填的细节在 Go 那边测） */
 import { expect, test } from "@playwright/test";
 import { paths } from "@/ui/paths";
-import { startStandalone, startWebServer, type WebServer } from "./support/web-server";
 
 const SAFETY_HEADERS = {
-  "content-security-policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; img-src 'self' data: blob:; connect-src 'self'",
   "x-frame-options": "DENY",
   "x-content-type-options": "nosniff",
   "referrer-policy": "same-origin",
   "strict-transport-security": "max-age=15552000",
 };
+const POLICY = ["frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'", "img-src 'self' data: blob:", "connect-src 'self'"];
 
-test.describe.configure({ mode: "serial" });
-
-let web: WebServer;
-test.beforeAll(async () => {
-  web = await startWebServer((req, res) => {
-    if (req.url === "/api/v2/ai/chat") {
-      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
-      res.write("data: first\n\n");
-      return void setTimeout(() => res.end("data: last\n\n"), 1_500);
-    }
-    if (req.url === "/api/v2/ai/chat?cut=1") {
-      res.writeHead(200, { "Content-Type": "text/event-stream" });
-      res.write("data: first\n\n");
-      return void setTimeout(() => res.destroy(), 200); // 主控答到一半没了
-    }
-    if (req.url === "/api/v2/auth/oidc/login") return void res.writeHead(302, { Location: "https://idp.example.com/auth", "Set-Cookie": "state=placeholder; HttpOnly" }).end();
-    if (req.url === "/api/v2/export") return void res.writeHead(200, { "Content-Type": "application/gzip", "Content-Disposition": 'attachment; filename="profile.pb.gz"' }).end("bytes");
-    res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ url: req.url }));
-  });
-});
-test.afterAll(() => web.stop());
-
-for (const path of [paths.home(), paths.login(), "/auth/callback", "/auth/github/callback", "/theme-boot.js", "/no-such-page", "/api/v2/auth/me", "/api/github/connection"]) {
+for (const path of [paths.home(), paths.login(), paths.service("shop", "checkout"), "/auth/callback", "/auth/github/callback", "/theme-boot.js", "/no-such-page", "/overview", "/health", "/api/v2/auth/me", "/api/github/connection"]) {
   test(`响应头：${path}`, async ({ request }) => {
-    const headers = (await request.get(web.url + path)).headers();
+    const headers = (await request.get(path, { maxRedirects: 0 })).headers();
     expect(headers).toMatchObject(SAFETY_HEADERS);
-    expect(Object.keys(headers).filter((h) => h === "x-powered-by" || h.startsWith("x-middleware"))).toEqual([]);
+    const policy = headers["content-security-policy"]!.split("; ");
+    expect(policy).toEqual(expect.arrayContaining(POLICY));
+    // 只许运行本站的文件与指纹对得上的内联脚本
+    expect(policy.find((p) => p.startsWith("script-src"))).toMatch(/^script-src 'self'( 'sha256-[\w+/]+=*')*$/);
+    expect(headers["content-security-policy"]).not.toContain("unsafe");
+    expect(Object.keys(headers).filter((h) => h === "x-powered-by" || h === "server" || h.startsWith("x-nextjs"))).toEqual([]);
   });
 }
 
-test("接口请求照原样转给后端；登录跳转与附件下载不被改动", async ({ request }) => {
-  const res = await request.get(`${web.url}/api/v2/entities/shop%2Fcheckout?q=%E4%B8%AD&q=2`);
-  expect(await res.json()).toEqual({ url: "/api/v2/entities/shop%2Fcheckout?q=%E4%B8%AD&q=2" });
-
-  const login = await request.get(`${web.url}/api/v2/auth/oidc/login`, { maxRedirects: 0 });
-  expect([login.status(), login.headers().location, login.headers()["set-cookie"]]).toEqual([302, "https://idp.example.com/auth", "state=placeholder; HttpOnly"]);
-
-  const file = await request.get(`${web.url}/api/v2/export`);
-  expect([file.headers()["content-disposition"], await file.text()]).toEqual(['attachment; filename="profile.pb.gz"', "bytes"]);
+test("接口由主控自己回，不当成网页", async ({ request }) => {
+  const me = await request.get("/api/v2/auth/me");
+  expect([me.status(), me.headers()["content-type"]]).toEqual([200, "application/json"]);
+  const none = await request.get("/api/v2/no-such-thing");
+  expect([none.status(), await none.text()]).toEqual([404, "404 page not found\n"]);
 });
 
-test("流式回答来一句转一句，不攒到最后", async () => {
-  const { hostname, port } = new URL(web.url);
-  const firstSentenceAfter = await new Promise<number>((resolve, reject) => {
-    const started = Date.now();
-    const socket = connect(Number(port), hostname, () => socket.write(`GET /api/v2/ai/chat HTTP/1.1\r\nHost: ${hostname}\r\nAccept-Encoding: gzip, br\r\nConnection: close\r\n\r\n`));
-    let received = "";
-    socket.on("data", (chunk) => {
-      received += chunk;
-      if (received.includes("data: first")) resolve(Date.now() - started);
-    });
-    socket.on("end", () => reject(new Error(`结束了也没读到第一句：${received}`)));
-    socket.on("error", reject);
-  });
-  expect(firstSentenceAfter).toBeLessThan(1_000);
+test("构建时压好的文件直接发；带哈希的一年不变，网页每次核对", async ({ request }) => {
+  const page = await request.get(paths.services());
+  const script = /src="(\/_next\/static\/[^"]+\.js)"/.exec(await page.text())![1]!;
+  const file = await request.get(script);
+  expect(file.headers()).toMatchObject({ "content-encoding": "gzip", "cache-control": "public, max-age=31536000, immutable", vary: "Accept-Encoding" });
+  expect(page.headers()).toMatchObject({ "content-encoding": "gzip", "cache-control": "no-cache" });
+  const again = await request.get(paths.services(), { headers: { "If-None-Match": page.headers().etag! } });
+  expect(again.status()).toBe(304);
 });
 
-test("流式回答中途断了：断开原样传给浏览器，不当成正常结束", async () => {
-  const res = await fetch(`${web.url}/api/v2/ai/chat?cut=1`);
-  const reader = res.body!.getReader();
-  expect(new TextDecoder().decode((await reader.read()).value)).toBe("data: first\n\n");
-  await expect(reader.read()).rejects.toThrow();
+test("换版之后旧网页来要旧文件：明确的 404，不给一整页网页", async ({ request }) => {
+  const gone = await request.get("/_next/static/chunks/0000000000000000.js");
+  expect([gone.status(), gone.headers()["content-type"], gone.headers()["cache-control"]]).toEqual([404, "text/plain; charset=utf-8", "no-store"]);
 });
 
-test("设计规范页在正式环境里是 404；测试用的那一份打得开", async ({ request }) => {
-  expect((await request.get(web.url + paths.kit())).status()).toBe(404);
-  expect((await request.get(paths.kit())).status()).toBe(200);
+test("旧地址跳到新地址，查询串带上", async ({ request }) => {
+  for (const [from, to] of [
+    ["/aiops/incidents?incident=inc-1", "/incidents/inc-1?incident=inc-1"],
+    ["/aiops/incidents", "/incidents"],
+    ["/next/services/shop/checkout?tab=events", "/services/shop/checkout?tab=events"],
+    ["/settings/github?code=a", "/settings/code?code=a&tab=github"],
+    ["/services/", "/services"],
+  ] as const) {
+    const res = await request.get(from, { maxRedirects: 0 });
+    expect([res.status(), res.headers().location], from).toEqual([308, to]);
+  }
 });
 
 test("问得到现在提供网页的是哪一版，不缓存", async ({ request }) => {
-  const res = await request.get(`${web.url}/web-version`);
+  const res = await request.get("/web-version");
   expect([await res.json(), res.headers()["cache-control"]]).toEqual([{ version: "local" }, "no-store"]);
-});
-
-test("没设 API_URL 就启动失败，写明缺什么", async () => {
-  const { code, output } = await startStandalone({});
-  expect(code, output).toBe(1);
-  expect(output).toContain("启动失败：没有设置 API_URL");
 });

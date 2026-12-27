@@ -5,12 +5,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "build": "next build && node scripts/pack-pages.mjs",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "next build && playwright test",
+    "build:e2e": "KIT_PAGE=on npm run build && go build -C .. -tags webui -ldflags '-X AtlHyper/common/buildinfo.version=local' -o atlhyper_web/.e2e/master ./cmd/atlhyper_master_v2",
+    "test:e2e": "npm run build:e2e && playwright test",
     "test:e2e:browser": "PLAYWRIGHT_SKIP_BROWSER_GC=1 playwright install --only-shell chromium",
     "api:gen": "openapi-typescript ../api/openapi.yaml -o src/types/api.gen.ts"
   },
