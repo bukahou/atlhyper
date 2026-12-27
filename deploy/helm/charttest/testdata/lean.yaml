@@ -11,7 +11,7 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: observability-atlhyper-station
+  name: observability.atlhyper-station
   labels:
     app.kubernetes.io/name: atlhyper
     app.kubernetes.io/instance: atlhyper
@@ -66,7 +66,7 @@ rules:
     resources: [deployments, statefulsets, daemonsets]
     verbs: [patch]
 ---
-# 与 full 相同：ClusterRoleBinding/observability-atlhyper-station
+# 与 full 相同：ClusterRoleBinding/observability.atlhyper-station
 ---
 # 与 full 相同：Service/atlhyper-controller
 ---
@@ -261,9 +261,9 @@ spec:
 ---
 # full 里有、这里没有：PersistentVolumeClaim/atlhyper-station-data
 ---
-# full 里有、这里没有：ClusterRole/observability-atlhyper-agent
+# full 里有、这里没有：ClusterRole/observability.atlhyper-agent
 ---
-# full 里有、这里没有：ClusterRoleBinding/observability-atlhyper-agent
+# full 里有、这里没有：ClusterRoleBinding/observability.atlhyper-agent
 ---
 # full 里有、这里没有：Service/atlhyper-otel-collector
 ---

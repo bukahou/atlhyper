@@ -90,7 +90,7 @@ func collectorGrants() map[string]bool {
 func stationGrants(t *testing.T, set ...string) map[string]bool {
 	t.Helper()
 	ms := mustRender(t, render{set: append([]string{"secrets.existingSecret=s"}, set...)})
-	return grants(get[*rbacv1.ClusterRole](t, ms, "ClusterRole", releaseNS+"-"+releaseName+"-station"))
+	return grants(get[*rbacv1.ClusterRole](t, ms, "ClusterRole", releaseNS+"."+releaseName+"-station"))
 }
 
 // Station 的权限正好是代码与采集器用到的：用到的都给了；多给的只能是读，且是代码会读的资源。只读那一档一项写权限都没有

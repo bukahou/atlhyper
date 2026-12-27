@@ -15,13 +15,13 @@
 ---
 # 与 full 相同：PersistentVolumeClaim/atlhyper-station-data
 ---
-# 与 full 相同：ClusterRole/observability-atlhyper-agent
+# 与 full 相同：ClusterRole/observability.atlhyper-agent
 ---
-# 与 full 相同：ClusterRole/observability-atlhyper-station
+# 与 full 相同：ClusterRole/observability.atlhyper-station
 ---
-# 与 full 相同：ClusterRoleBinding/observability-atlhyper-agent
+# 与 full 相同：ClusterRoleBinding/observability.atlhyper-agent
 ---
-# 与 full 相同：ClusterRoleBinding/observability-atlhyper-station
+# 与 full 相同：ClusterRoleBinding/observability.atlhyper-station
 ---
 # 与 full 相同：Service/atlhyper-controller
 ---

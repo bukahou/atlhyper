@@ -124,7 +124,7 @@ func TestKubelet_Off(t *testing.T) {
 		t.Errorf("还在抓 %v", reached)
 	}
 	spec := agentOf(t, ms)
-	if spec.ServiceAccountName != "" || slices.ContainsFunc(spec.Volumes, func(v corev1.Volume) bool { return v.Projected != nil }) || ms.find("ClusterRole", releaseNS+"-"+releaseName+"-agent") != nil {
+	if spec.ServiceAccountName != "" || slices.ContainsFunc(spec.Volumes, func(v corev1.Volume) bool { return v.Projected != nil }) || ms.find("ClusterRole", releaseNS+"."+releaseName+"-agent") != nil {
 		t.Errorf("不抓时不该有账号与令牌：%q", spec.ServiceAccountName)
 	}
 }

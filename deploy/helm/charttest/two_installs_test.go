@@ -72,6 +72,16 @@ func TestTwoInstalls_OnlyPortsNeedChanging(t *testing.T) {
 	}
 }
 
+// 命名空间与安装名里都可以有连字符：shop 里装 dev、shop-dev 里装 atlhyper，集群级对象的名字也不许一样
+func TestTwoInstalls_ClusterNamesKeepNamespaceApart(t *testing.T) {
+	ports := []string{"secrets.existingSecret=s", "agent.ports.nodeExporter=19200", "agent.ports.health=19233", "agent.ports.selfMetrics=19988"}
+	first := mustRender(t, render{namespace: "shop", release: "dev", set: []string{"secrets.existingSecret=s"}})
+	second := mustRender(t, render{namespace: "shop-dev", release: "atlhyper", set: ports})
+	if got := clash(first, second); len(got) > 0 {
+		t.Errorf("两套撞在 %v", got)
+	}
+}
+
 var (
 	installCommand = regexp.MustCompile(`helm install (\S+) `)
 	namespaceFlag  = regexp.MustCompile(`--namespace (\S+)`)
