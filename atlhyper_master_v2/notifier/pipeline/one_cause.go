@@ -87,6 +87,9 @@ func (p *AlertPipeline) refreshOneCause(g *coGroupView, current *alertState, now
 	}
 	var want alert.Kind
 	more := before.Details[alert.DetailCoGroupMore] != "" // 补说过一次了
+	if current.queued != nil && !more {                   // 还在分组里等着发：发出去的是最新的内容，这时候加进来的也写到了
+		p.nameAll(g, &next)
+	}
 	switch heavier := p.heavierByJoined(g, current); {
 	case !current.announced():
 		p.nameAll(g, &next)

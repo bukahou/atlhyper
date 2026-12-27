@@ -86,6 +86,29 @@ func TestOneCause_OneMessageAndOneMore(t *testing.T) {
 	}
 }
 
+// 前几个各自说过了，整件的那一条还在等着发的时候又牵连进来一处：发出去的就写着它，不再补说「又多了」
+func TestOneCause_JoinsBeforeItIsSent(t *testing.T) {
+	h := newHarness(t)
+	h.addReceiver("值班频道")
+	for _, id := range []string{"a", "b"} {
+		h.submit(deploymentAlert(id, alert.SeverityHigh))
+	}
+	h.settleGroup()
+	h.gathered("a", together, "a", "b", "c")
+	h.advance(time.Second)
+	told := len(h.wantSent(1))
+	h.submit(deploymentAlert("c", alert.SeverityHigh))
+	h.advance(time.Second)
+	h.gathered("a", together, "d")
+	h.submit(deploymentAlert("d", alert.SeverityHigh))
+	for range 14 {
+		h.advance(time.Minute)
+	}
+	if m := h.wantSent(told + 1)[told]; !strings.Contains(m.subject, "4 个应用同一分钟一起坏了 · a、b、c、d；") {
+		t.Errorf("整件的那一条：%s", m.subject)
+	}
+}
+
 // 牵连进来的比说过的重：补一条；已经在里面的后来自己变重：它自己说
 func TestOneCause_Heavier(t *testing.T) {
 	h := newHarness(t)
