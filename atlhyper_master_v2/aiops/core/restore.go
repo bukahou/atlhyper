@@ -106,6 +106,7 @@ func (e *engine) reloadActiveIncidents(ctx context.Context) error {
 			}
 		}
 		e.sm.RestoreEntry(entry)
+		e.resumeNodeReadings(ctx, inc)
 		e.resumeSustained(ctx, inc, time.Unix(entry.EpisodeStartedAt, 0).UTC())
 		count++
 	}

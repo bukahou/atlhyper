@@ -21472,8 +21472,8 @@ components:
       properties:
         source:
           type: string
-          enum: [pods, replicasets, events, jobs, cronjobs, nodes, services, ingresses, apm_services, logs, runtime, node_metrics, ingress_slo]
-          description: 哪一路：K8s 的取采集器类别名；apm_services 服务统计 / logs 日志概要 / runtime 运行时 / node_metrics 节点指标 / ingress_slo 入口 SLO
+          enum: [pods, replicasets, events, jobs, cronjobs, nodes, services, ingresses, apm_services, logs, runtime, node_metrics, ingress_slo, node_readings]
+          description: 哪一路：K8s 的取采集器类别名；apm_services 服务统计 / logs 日志概要 / runtime 运行时 / node_metrics 节点指标 / ingress_slo 入口 SLO / node_readings 只这一台节点自己的读数（那台的 Agent 没了）
         state:
           type: string
           enum: [reused, not_collected]

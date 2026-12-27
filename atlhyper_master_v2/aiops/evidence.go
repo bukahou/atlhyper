@@ -106,6 +106,8 @@ const (
 	SourceRuntime     EvidenceSource = cluster.OTelSignalRuntime
 	SourceNodeMetrics EvidenceSource = cluster.OTelSignalNodeMetrics
 	SourceIngressSLO  EvidenceSource = cluster.OTelSignalIngressSLO
+	// SourceNodeReadings 只这一台节点自己的读数断了（那台的 Agent 没了），别的节点照常
+	SourceNodeReadings EvidenceSource = "node_readings"
 )
 
 // OTelSources OTel 的各路（整份 OTel 没带时它们一起没采到）

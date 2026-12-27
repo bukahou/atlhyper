@@ -26,6 +26,8 @@ export interface IncidentDetailTranslations {
   evidenceGaps: {
     line: string;
     lineNoTime: string;
+    /** 只这一台节点的读数断了 {time} */
+    nodeReadings: string;
     /** 跟在后面的一句：采集恢复前事件停在当前状态 */
     note: string;
     /** 规格生成的枚举（少键编译不过） */

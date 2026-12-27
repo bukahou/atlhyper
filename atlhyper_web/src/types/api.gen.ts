@@ -10351,10 +10351,10 @@ export interface components {
         };
         AIOpsEvidenceGap: {
             /**
-             * @description 哪一路：K8s 的取采集器类别名；apm_services 服务统计 / logs 日志概要 / runtime 运行时 / node_metrics 节点指标 / ingress_slo 入口 SLO
+             * @description 哪一路：K8s 的取采集器类别名；apm_services 服务统计 / logs 日志概要 / runtime 运行时 / node_metrics 节点指标 / ingress_slo 入口 SLO / node_readings 只这一台节点自己的读数（那台的 Agent 没了）
              * @enum {string}
              */
-            source: "pods" | "replicasets" | "events" | "jobs" | "cronjobs" | "nodes" | "services" | "ingresses" | "apm_services" | "logs" | "runtime" | "node_metrics" | "ingress_slo";
+            source: "pods" | "replicasets" | "events" | "jobs" | "cronjobs" | "nodes" | "services" | "ingresses" | "apm_services" | "logs" | "runtime" | "node_metrics" | "ingress_slo" | "node_readings";
             /**
              * @description reused 这一轮沿用上一份 / not_collected 这一轮没采到
              * @enum {string}

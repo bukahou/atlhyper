@@ -133,8 +133,9 @@ type engine struct {
 
 	// crashes 各容器最近一次结束（近期已经结束过的「刚崩溃过」不提前结束）；nil = 不记，都按只结束过一次算
 	crashes *baseline.CrashMemory
-	// blinks 断一阵好一阵的工作负载（blinking.go）
-	blinks blinkingWorkloads
+	// blinks 断一阵好一阵的工作负载（blinking.go）；nodeReadings 各台节点自己的读数断没断（node_readings.go）
+	blinks       blinkingWorkloads
+	nodeReadings nodeReadings
 }
 
 // OnSnapshot 快照更新时触发
