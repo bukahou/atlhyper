@@ -12,6 +12,9 @@ export const incidentPageEn: IncidentPageTranslations = {
     queuedWhy: "At most {n} automatic {n|investigation|investigations} run at once. This one starts when an earlier one finishes. To skip the wait, start it yourself.",
     failed: "AtlHyper didn’t finish the investigation",
     none: "Not investigated yet",
+    noneQuick: "Not investigated in depth yet",
+    quick: "First look",
+    quickNote: "AtlHyper wrote this from a quick look when the incident began (as of {time}). It hasn’t been checked step by step and isn’t the result of an investigation.",
     asOf: {
       recovered: "This result is based on the state at {time}. The incident recovered before the investigation finished, so no change is offered to run.",
       recurred: "This result is based on the state at {time}. The incident recovered and came back before the investigation finished, so it covers the previous round and no change is offered to run. You can investigate again.",

@@ -205,6 +205,7 @@ func TestInvestigation_Responses(t *testing.T) {
 		ReportRejections: 6, RejectedParts: []string{"change", "confirmed", "structure", "directCause", "rootCause", "causeGap"}, Rejections: []aiops.InvestigationRejectedPoint{}, RejectedAt: model.RejectedAtSteps, Moments: []aiops.IncidentMoment{}}
 	// 还没查过：自动调查因额度用完没调用，带上哪一项
 	skipped := &model.IncidentInvestigation{Status: model.InvestigationNone,
+		QuickLook: &model.InvestigationQuickLook{At: "2026-12-08T03:00:00Z", Cause: "多半是内存漏了", Summary: "内存到了上限，已经重启两次"},
 		Findings:  model.InvestigationFindings{Confirmed: []model.InvestigationPoint{}, RuledOut: []model.InvestigationPoint{}, Open: []model.InvestigationPoint{}},
 		Proposals: []model.InvestigationProposal{}, Steps: []model.InvestigationStep{}, History: []model.InvestigationHistoryItem{}, RejectedParts: []string{}, NoteMaxLength: 500,
 		Rejections: []aiops.InvestigationRejectedPoint{}, Moments: []aiops.IncidentMoment{},
@@ -228,7 +229,7 @@ func TestInvestigation_Responses(t *testing.T) {
 		switch name {
 		case "成功":
 			// 调查提不了抓剖析（交报告工具里没有只有它用的几项），改动里不会出现
-			absent := []string{"budgetSkip.role", "budgetSkip.period", "budgetSkip.limit", "budgetSkip.resetsAt"} // 只在 status = none 时有，见「额度用完」
+			absent := []string{"budgetSkip.role", "budgetSkip.period", "budgetSkip.limit", "budgetSkip.resetsAt", "quickLook.at", "quickLook.cause", "quickLook.summary"} // 只在 status = none 时有，见「额度用完」
 			for _, f := range model.CaptureProfileFields {
 				absent = append(absent, "proposals[].change."+f)
 			}

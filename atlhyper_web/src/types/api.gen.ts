@@ -5111,9 +5111,12 @@ export interface components {
         };
         /** @description 一起事件的「为什么」：查到哪一步、原因那一句、还差什么 */
         IncidentCause: {
-            /** @enum {string} */
-            state: "none" | "running" | "failed" | "found" | "partial" | "unclear";
-            /** @description 查清了的写查清的那一样，没查清的写最可能的；没有、没有权限为空串 */
+            /**
+             * @description quick = 没有深入查过，只有自动写的初步看法
+             * @enum {string}
+             */
+            state: "none" | "quick" | "running" | "failed" | "found" | "partial" | "unclear";
+            /** @description 查清了的写查清的那一样，没查清的写最可能的，只有初步看法的写初步看法；没有、没有权限为空串 */
             statement: string;
             /** @description 还差什么；都查清了、没有权限为空串 */
             gap: string;
@@ -6899,6 +6902,18 @@ export interface components {
             moments: components["schemas"]["IncidentMoment"][];
             /** @enum {string} */
             status: "running" | "done" | "failed" | "none";
+            /** @description 还没有深入查的结论时，事件这一轮里自动写的初步看法：只看了开事件时手上的数，没有逐条查证，不是调查结论；没写过、status = done 时为 null */
+            quickLook: {
+                /**
+                 * Format: date-time
+                 * @description 按几点的情况写的
+                 */
+                at: string;
+                /** @description 看着像什么原因；没写为空串 */
+                cause: string;
+                /** @description 出了什么事 */
+                summary: string;
+            } | null;
             /** @description status = failed 时的错误分类（AIErrorCode），其余为空串 */
             errorCode: components["schemas"]["AIErrorCode"] | "";
             /** Format: int64 */

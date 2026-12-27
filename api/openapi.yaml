@@ -11719,10 +11719,11 @@ components:
       properties:
         state:
           type: string
-          enum: [none, running, failed, found, partial, unclear]
+          enum: [none, quick, running, failed, found, partial, unclear]
+          description: quick = 没有深入查过，只有自动写的初步看法
         statement:
           type: string
-          description: 查清了的写查清的那一样，没查清的写最可能的；没有、没有权限为空串
+          description: 查清了的写查清的那一样，没查清的写最可能的，只有初步看法的写初步看法；没有、没有权限为空串
         gap:
           type: string
           description: 还差什么；都查清了、没有权限为空串
@@ -14980,7 +14981,7 @@ components:
     IncidentInvestigation:
       type: object
       additionalProperties: false
-      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt, queuedBehind, groupJoinedAfter, adviceStatus, adviceChangedAt, evidenceAt, outdated, conclusion, moments]
+      required: [status, quickLook, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt, queuedBehind, groupJoinedAfter, adviceStatus, adviceChangedAt, evidenceAt, outdated, conclusion, moments]
       properties:
         conclusion:
           type: string
@@ -14994,6 +14995,23 @@ components:
         status:
           type: string
           enum: [running, done, failed, none]
+        quickLook:
+          description: 还没有深入查的结论时，事件这一轮里自动写的初步看法：只看了开事件时手上的数，没有逐条查证，不是调查结论；没写过、status = done 时为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [at, cause, summary]
+          properties:
+            at:
+              type: string
+              format: date-time
+              description: 按几点的情况写的
+            cause:
+              type: string
+              description: 看着像什么原因；没写为空串
+            summary:
+              type: string
+              description: 出了什么事
         errorCode:
           description: status = failed 时的错误分类（AIErrorCode），其余为空串
           oneOf:

@@ -59,9 +59,11 @@ describe("事件列表的一行", () => {
     expect(rowText(incident({ what: what("slow"), blamed: { ...blamed!, name: "redis", address: "cache.shop" } }), true, texts).notes).toContain("多出来的时间大半花在数据库 redis@cache.shop 上");
     expect(rowText(incident({ what: what("slow"), blamed: { ...blamed!, kind: "external", name: "" } }), true, texts).notes).toContain("多出来的时间大半花在集群外面的一个地址上");
   });
-  it("为什么：没查清写还差什么；没有权限只写查到哪一步；计划内的不写没查", () => {
+  it("为什么：没查清写还差什么；只有初步看法的写初步看法；没有权限只写查到哪一步；计划内的不写没查", () => {
     const unclear = { cause: { state: "unclear", statement: "可能是数据库", gap: "数据库的指标" } } as Pick<Incident, "cause">;
     expect(causeText(unclear, false, false, copy)).toEqual({ text: "没查清：数据库的指标", gap: "", dim: true });
+    expect(causeText({ cause: { state: "quick", statement: "多半是内存漏了", gap: "" } } as Pick<Incident, "cause">, false, false, copy)).toEqual({ text: "初步看法：多半是内存漏了", gap: "", dim: true });
+    expect(causeText({ cause: { state: "quick", statement: "", gap: "" } } as Pick<Incident, "cause">, true, false, copy).text).toBe("只快速看过一眼");
     expect(causeText(unclear, true, false, copy).text).toBe("没查清");
     expect(causeText({ cause: { state: "none", statement: "", gap: "" } } as Pick<Incident, "cause">, false, true, copy).text).toBe("事先就知道会断，不通知、不调查");
     expect(causeText({ cause: { state: "partial", statement: "数据库慢了", gap: "谁在查" } } as Pick<Incident, "cause">, false, false, copy)).toEqual({ text: "数据库慢了", gap: "还差：谁在查", dim: false });

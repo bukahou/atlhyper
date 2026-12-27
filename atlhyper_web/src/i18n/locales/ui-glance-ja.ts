@@ -15,7 +15,7 @@ export const glanceJa: typeof glanceZh = {
   },
   why: {
     title: "なぜ",
-    clear: { found: "原因判明", partial: "おそらくこれが原因", unclear: "原因不明", legacy: "以前のレポート" },
+    clear: { found: "原因判明", partial: "おそらくこれが原因", unclear: "原因不明", quick: "ざっと見て書いたもので、詳しい調査はまだです", legacy: "以前のレポート" },
     took: "{state} · AtlHyper の調査時間 {d}",
     likely: "最も可能性が高い：{s}",
     unknown: "有力な候補もまだありません。",

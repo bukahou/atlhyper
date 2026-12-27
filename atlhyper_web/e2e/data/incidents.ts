@@ -186,7 +186,7 @@ const point = (statement: string, basis: string): Schemas["InvestigationPoint"] 
 export const investigation: Schemas["IncidentInvestigation"] = {
   conclusion: "found",
   moments: [moment("changed", ago(2 * DAY), { ref: "abc1234", url: "https://github.com/example-org/checkout/commit/abc1234" }), moment("live", ago(52 * MINUTE)), moment("started", ago(41 * MINUTE))],
-  status: "done", errorCode: "", reportId: 301, startedAt: ago(35 * MINUTE), trigger: "state_escalated", durationMs: 184000, structured: true,
+  status: "done", quickLook: null, errorCode: "", reportId: 301, startedAt: ago(35 * MINUTE), trigger: "state_escalated", durationMs: 184000, structured: true,
   findings: {
     summary: "Order history queries in checkout started scanning the whole table after release 3.5.6 removed the index hint.",
     causes: {

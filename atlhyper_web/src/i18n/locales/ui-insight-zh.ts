@@ -7,6 +7,7 @@ import { sloCodesZh } from "./ui-insight-slo-zh";
 import { externalCodesZh } from "./ui-insight-external-zh";
 import { releaseCodesZh } from "./ui-release-after-zh";
 import { profilesZh } from "./ui-profiles-zh";
+import { watchCodesZh } from "./ui-insight-watch-zh";
 
 export const insightZh = {
   // 少一个或多一个代码都编译不过（与生成的 InsightCode 对齐）
@@ -142,13 +143,7 @@ export const insightZh = {
     "incidents.member": "{subject} 挂在 {root} 那一起下面，列表里在 {root} 那一行展开。",
     "incidents.recurring": "{name} 30 天内出了 {count} 次事，值得处理一下。",
     "brief.incident_plain": "{subject} 出了问题",
-    "watch.anomaly": "{signal}，还没到报警的程度",
-    "watch.goroutines": "协程（线程）{now} 个，平时 {usual} 个左右，还没到报警的程度",
-    "watch.heap": "堆内存 {nowBytes}，平时 {usualBytes}左右，还没到报警的程度",
-    "watch.pool": "{count} 个数据库连接池占满了，还没到报警的程度",
-    "watch.slo_below": "可用 {availability}%，目标 {target}%（{span}）",
-    "watch.slo_budget": "可用率刚好低于目标，错误预算用完了（{span}）",
-    "watch.slo_slow": "延迟没达标：P95 {p95Ms}，比目标 {targetMs} 慢 {overMs}（{span}）",
+    ...watchCodesZh,
     "brief.calm": "现在没有出事",
     "brief.calm_learning": "还在学平时是什么样，{at} 才开始看这个集群",
     "brief.incidents_unknown": "读不到事件，不知道现在有没有出事",

@@ -19,7 +19,9 @@ const (
 
 // 原因查到哪一步（事件详情的 investigationState）：found / partial / unclear 由结论定（InvestigationFindings.Conclusion）
 const (
-	InvestigationStateNone    = InvestigationNone
+	InvestigationStateNone = InvestigationNone
+	// InvestigationStateQuick 没有深入查过，只有自动写的初步看法（只在 IncidentCause 里用）
+	InvestigationStateQuick   = "quick"
 	InvestigationStateRunning = InvestigationRunning
 	InvestigationStateFailed  = InvestigationFailed
 	InvestigationStateFound   = "found"   // 查清了
@@ -134,10 +136,19 @@ type InvestigationProposal struct {
 	Change *PlanChange `json:"change,omitempty" jsonschema:"能直接执行的改动（可选；改动类型与对象类型见 kind、target.kind 的可选值，各类型要填的字段见字段说明）"`
 }
 
+// InvestigationQuickLook 事件一开自动写的初步看法：只看了开事件时手上的数，没有逐条查证，不是调查结论
+type InvestigationQuickLook struct {
+	At      string `json:"at"`      // 按几点的情况写的（RFC 3339）
+	Cause   string `json:"cause"`   // 它看着像什么原因；没写为空串
+	Summary string `json:"summary"` // 出了什么事
+}
+
 // IncidentInvestigation 一起事件最近一次调查
 type IncidentInvestigation struct {
-	Status    string `json:"status"`
-	ErrorCode string `json:"errorCode"` // status = failed 时：ai 的错误分类；其余为空串
+	Status string `json:"status"`
+	// QuickLook 还没有深入查的结论时，这一轮里自动写的初步看法；没写过、有结论时为 null
+	QuickLook *InvestigationQuickLook `json:"quickLook"`
+	ErrorCode string                  `json:"errorCode"` // status = failed 时：ai 的错误分类；其余为空串
 	// ReportID 最近一份分析报告；status = none 或还没写出报告时为 0
 	ReportID   int64  `json:"reportId"`
 	StartedAt  string `json:"startedAt"` // 正在查时是开始时刻，查完是报告时刻；status = none 时为空串

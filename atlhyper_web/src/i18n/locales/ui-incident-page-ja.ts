@@ -12,6 +12,9 @@ export const incidentPageJa: IncidentPageTranslations = {
     queuedWhy: "自動調査は同時に {n} 件までです。前の調査が終わり次第始まります。待たずに今すぐ調査することもできます。",
     failed: "AtlHyper の調査は完了していません",
     none: "AtlHyper はまだ調査していません",
+    noneQuick: "AtlHyper はまだ詳しく調査していません",
+    quick: "初見",
+    quickNote: "インシデントの開始時に AtlHyper がざっと見て書いたものです（{time} 時点）。一つずつ裏付けを取ったものではなく、調査の結論ではありません。",
     asOf: {
       recovered: "この結論は {time} 時点の状況に基づくものです。調査が終わる前にインシデントが回復したため、これに基づく変更プランは作成していません。",
       recurred: "この結論は {time} 時点の状況に基づくものです。調査が終わる前にいったん回復して新たに再発したため、見ているのは前回分です。変更プランは作成していません。再調査できます。",

@@ -15,7 +15,7 @@ export const glanceEn: typeof glanceZh = {
   },
   why: {
     title: "Why",
-    clear: { found: "Cause found", partial: "Most likely this", unclear: "Cause unclear", legacy: "Older report" },
+    clear: { found: "Cause found", partial: "Most likely this", unclear: "Cause unclear", quick: "Written from a quick look, not investigated in depth yet", legacy: "Older report" },
     took: "{state} · AtlHyper took {d}",
     likely: "Most likely: {s}",
     unknown: "Not even a likely cause yet.",

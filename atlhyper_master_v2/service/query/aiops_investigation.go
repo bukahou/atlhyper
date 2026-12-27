@@ -20,6 +20,7 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 	view := stepView{policy: q.toolView, allow: allow, now: time.Now(), target: q.stepTargets(ctx, incidentID)}
 	out := &model.IncidentInvestigation{Status: model.InvestigationNone, Findings: emptyFindings(), Proposals: []model.InvestigationProposal{}, Steps: []model.InvestigationStep{}}
 	var analyses []*database.AIReport // 这起事件的深度分析，新的在前
+	var quick *model.InvestigationQuickLook
 	if q.aiReportRepo != nil {
 		reports, err := q.aiReportRepo.ListByIncident(ctx, incidentID)
 		if err != nil {
@@ -30,7 +31,13 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 				analyses = append(analyses, r)
 			}
 		}
+		if len(analyses) == 0 {
+			if quick, err = q.quickLookOf(ctx, incidentID, reports); err != nil {
+				return nil, err
+			}
+		}
 	}
+	out.QuickLook = quick // 有结论时不给：下面几处另起一份的都是有结论的
 	var latest *database.AIReport
 	if len(analyses) > 0 {
 		latest = analyses[0]

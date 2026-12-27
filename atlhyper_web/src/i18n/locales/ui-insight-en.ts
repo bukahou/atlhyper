@@ -6,6 +6,7 @@ import { evidenceCodesEn } from "./ui-insight-evidence-en";
 import { externalCodesEn } from "./ui-insight-external-en";
 import { releaseCodesEn } from "./ui-release-after-en";
 import { sloCodesEn } from "./ui-insight-slo-en";
+import { watchCodesEn } from "./ui-insight-watch-en";
 
 export const insightEn: typeof insightZh = {
   codes: {
@@ -141,13 +142,7 @@ export const insightEn: typeof insightZh = {
     "incidents.member": "{subject} is attached to the incident on {root}. Expand the {root} row to see it.",
     "incidents.recurring": "{name} had {count} {count|incident|incidents} in 30 days. Worth looking into.",
     "brief.incident_plain": "{subject} has a problem",
-    "watch.anomaly": "{signal}, not enough to alert",
-    "watch.goroutines": "{now} goroutines (threads), usually about {usual}, not enough to alert",
-    "watch.heap": "Heap at {nowBytes}, usually about {usualBytes}, not enough to alert",
-    "watch.pool": "{count} {count|database connection pool is|database connection pools are} full, not enough to alert",
-    "watch.slo_below": "{availability}% available, target {target}% ({span})",
-    "watch.slo_budget": "Availability is just below target, no error budget left ({span})",
-    "watch.slo_slow": "Latency misses its target: P95 {p95Ms}, {overMs} slower than the {targetMs} target ({span})",
+    ...watchCodesEn,
     "brief.calm": "Nothing is wrong right now",
     "brief.calm_learning": "Still learning what is usual. AtlHyper started watching this cluster at {at}",
     "brief.incidents_unknown": "Couldn’t load incidents, so it’s unclear whether anything is wrong",

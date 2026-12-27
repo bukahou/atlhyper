@@ -15,6 +15,10 @@ export const incidentPageZh = {
     queuedWhy: "自动调查同时最多查 {n} 起，前面的查完就轮到这一起。不想等可以现在就查。",
     failed: "AtlHyper 没查完",
     none: "AtlHyper 还没查过",
+    /** 没有深入查过，但自动写过一份初步看法 */
+    noneQuick: "AtlHyper 还没深入查过",
+    quick: "初步看法",
+    quickNote: "事件开始时 AtlHyper 快速看了一眼写的（按 {time} 的情况），没有逐条查证，不是调查结论。",
     asOf: {
       recovered: "这份结论按 {time} 的情况查的，还没查完事件就恢复了，所以没有据此给出可执行的改动。",
       recurred: "这份结论按 {time} 的情况查的，还没查完事件就恢复过、又开始了新的一轮：看的是上一轮，所以没有据此给出可执行的改动，可以重新调查。",

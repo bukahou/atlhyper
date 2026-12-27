@@ -7,6 +7,7 @@ import { externalCodesJa } from "./ui-insight-external-ja";
 import { releaseCodesJa } from "./ui-release-after-ja";
 import type { insightZh } from "./ui-insight-zh";
 import { profilesJa } from "./ui-profiles-ja";
+import { watchCodesJa } from "./ui-insight-watch-ja";
 
 export const insightJa: typeof insightZh = {
   codes: {
@@ -141,13 +142,7 @@ export const insightJa: typeof insightZh = {
     "incidents.member": "{subject} は {root} の件の下にまとめられています。一覧では {root} の行を展開すると見られます。",
     "incidents.recurring": "{name} は 30 日で {count} 回インシデントになっています。対処を検討してください。",
     "brief.incident_plain": "{subject} に問題が起きています",
-    "watch.anomaly": "{signal}。アラートを出すほどではありません",
-    "watch.goroutines": "ゴルーチン（スレッド）{now} 個、普段は {usual} 個ほど。アラートを出すほどではありません",
-    "watch.heap": "ヒープ {nowBytes}、普段は {usualBytes} ほど。アラートを出すほどではありません",
-    "watch.pool": "{count} 個の DB コネクションプールが埋まっています。アラートを出すほどではありません",
-    "watch.slo_below": "可用性 {availability}%、目標 {target}%（{span}）",
-    "watch.slo_budget": "可用性が目標をわずかに下回り、エラーバジェットを使い切りました（{span}）",
-    "watch.slo_slow": "レイテンシーが目標未達：P95 {p95Ms}、目標 {targetMs} より {overMs} 遅い（{span}）",
+    ...watchCodesJa,
     "brief.calm": "いま問題は起きていません",
     "brief.calm_learning": "普段の状態を学習中です。{at} からこのクラスタを見ています",
     "brief.incidents_unknown": "インシデントを取得できず、問題が起きているか分かりません",

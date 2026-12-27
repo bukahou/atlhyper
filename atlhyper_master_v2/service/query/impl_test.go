@@ -301,6 +301,9 @@ func (m *mockAIReportRepo) GetByID(ctx context.Context, id int64) (*database.AIR
 func (m *mockAIReportRepo) LatestFindings(context.Context, string) (map[string]*database.AIReport, error) {
 	return nil, nil
 }
+func (m *mockAIReportRepo) LatestQuickLooks(context.Context, string) (map[string]*database.AIReport, error) {
+	return nil, nil
+}
 func (m *mockAIReportRepo) ListByIncident(ctx context.Context, incidentID string) ([]*database.AIReport, error) {
 	return nil, nil
 }

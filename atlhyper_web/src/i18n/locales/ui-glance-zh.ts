@@ -15,7 +15,7 @@ export const glanceZh = {
   },
   why: {
     title: "为什么",
-    clear: { found: "查清了", partial: "多半是这样", unclear: "没查清", legacy: "以前的报告" } as Record<string, string>,
+    clear: { found: "查清了", partial: "多半是这样", unclear: "没查清", quick: "快速看了一眼写的，还没深入查", legacy: "以前的报告" } as Record<string, string>,
     took: "{state} · AtlHyper 查了 {d}",
     likely: "最可能：{s}",
     unknown: "说不出最可能是什么。",
