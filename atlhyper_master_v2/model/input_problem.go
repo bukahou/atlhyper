@@ -24,6 +24,7 @@ const (
 	ProblemWebhookMissing  = "webhook_missing"  // 接收人没填 Webhook 地址
 	ProblemToMissing       = "to_missing"       // 接收人没填收件人
 	ProblemSMTPMissing     = "smtp_missing"     // 没填发件设置
+	ProblemSecretAgain     = "secret_again"     // 地址换了，存着的密钥 / 密码不跟着过去，要重新填（SecretDestination）
 	ProblemSendFailed      = "send_"            // 测试发送失败：后面接 channel.SendError*，{detail} 对方的原文
 )
 

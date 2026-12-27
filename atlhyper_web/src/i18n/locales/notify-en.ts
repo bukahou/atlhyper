@@ -31,6 +31,7 @@ export const enNotifications: NotificationsTranslations = {
     unknown: "It didn’t work. Try again later.",
     // 哪一项不合格（后端给字段、原因代码与参数）；维护时段也用这一份
     problems: {
+      secret_again: "{field} has to be entered again because the server, port or encryption changed. The saved one is never sent to a new place",
       required: "{field} is required", out_of_range: "{field} must be from {min} to {max}", not_allowed: "{field} has a value that isn’t allowed", duplicate: "{field} has duplicates",
       too_long: "{field} can have at most {max} {max|character|characters}", too_many: "{field} can have at most {max} {max|entry|entries}",
       control_char: "{field} contains control characters", format: "{field} isn’t in the right format", not_after_start: "the end must be after the start",
@@ -118,7 +119,7 @@ export const enNotifications: NotificationsTranslations = {
     accountHint: "The account used to sign in to the SMTP server",
     password: "Password",
     passwordPlaceholder: "SMTP password or app password",
-    passwordKeepHint: "Already set. Leave empty to keep it.",
+    passwordKeepHint: "Already set. Leave empty to keep it. Enter it again if you change the server, port or encryption.",
     passwordNotConfigured: "Not set",
     tls: "TLS encryption",
     tlsOn: "On",

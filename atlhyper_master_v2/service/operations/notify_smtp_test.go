@@ -41,13 +41,13 @@ func TestUpdateNotifySMTP_BlankPasswordKeepsStoredValue(t *testing.T) {
 	}
 
 	update := smtpUpdateRequest("")
-	update.Port, update.FromAddress = 465, "alerts@example.com"
+	update.User, update.FromAddress = "alerts@example.com", "alerts@example.com"
 	if err := svc.UpdateNotifySMTP(ctx, update); err != nil {
 		t.Fatal(err)
 	}
 	stored, _ := db.NotifySMTP.Get(ctx)
-	if stored.Port != 465 || stored.FromAddress != "alerts@example.com" || stored.Password != notifyTestPassword {
-		t.Errorf("密码留空应保持原值、其余字段应更新: port=%d from=%s", stored.Port, stored.FromAddress)
+	if stored.User != "alerts@example.com" || stored.FromAddress != "alerts@example.com" || stored.Password != notifyTestPassword {
+		t.Errorf("密码留空应保持原值、其余字段应更新: user=%s from=%s", stored.User, stored.FromAddress)
 	}
 
 	if err := svc.UpdateNotifySMTP(ctx, smtpUpdateRequest(notifyTestPassword+"-rotated")); err != nil {
@@ -56,6 +56,38 @@ func TestUpdateNotifySMTP_BlankPasswordKeepsStoredValue(t *testing.T) {
 	stored, _ = db.NotifySMTP.Get(ctx)
 	if stored.Password != notifyTestPassword+"-rotated" {
 		t.Error("给了新密码应替换")
+	}
+}
+
+// 密码会发往别处的改动（主机、端口、加密方式）要重新填密码，不填就拒绝、什么都不存；同一个服务器的别的写法不算
+func TestUpdateNotifySMTP_NewServerNeedsPassword(t *testing.T) {
+	ctx := context.Background()
+	for name, c := range map[string]struct {
+		change func(*model.UpdateNotifySMTPRequest)
+		again  bool
+	}{
+		"主机":     {func(r *model.UpdateNotifySMTPRequest) { r.Host = "mail.example.net" }, true},
+		"端口":     {func(r *model.UpdateNotifySMTPRequest) { r.Port = 465 }, true},
+		"加密方式":   {func(r *model.UpdateNotifySMTPRequest) { r.TLS = false }, true},
+		"主机的大小写": {func(r *model.UpdateNotifySMTPRequest) { r.Host = "SMTP.example.com" }, false},
+	} {
+		svc, db := newNotifyTestService(t)
+		if err := svc.UpdateNotifySMTP(ctx, smtpUpdateRequest(notifyTestPassword)); err != nil {
+			t.Fatal(err)
+		}
+		update := smtpUpdateRequest("")
+		c.change(update)
+		err := svc.UpdateNotifySMTP(ctx, update)
+		var problem *model.InputProblem
+		refused := errors.As(err, &problem) && problem.Field == "password" && problem.Problem == model.ProblemSecretAgain
+		stored, _ := db.NotifySMTP.Get(ctx)
+		if refused != c.again || !c.again && err != nil || c.again && (stored.Host != "smtp.example.com" || stored.Port != 587 || !stored.TLS) {
+			t.Errorf("%s：err = %v，存着的 %s:%d", name, err, stored.Host, stored.Port)
+		}
+		update.Password = notifyTestPassword + "-new"
+		if err := svc.UpdateNotifySMTP(ctx, update); err != nil {
+			t.Errorf("%s：重新填了密码应能存：%v", name, err)
+		}
 	}
 }
 

@@ -14,7 +14,8 @@ import (
 
 // UpdateNotifySMTP 整体替换全局发件设置。
 //
-// 密码留空 = 保持库里的原值；库里还没有密码时必须填写。输入不合规 → model.ErrInvalidNotifyInput
+// 密码留空 = 保持库里的原值；库里还没有密码、或换了服务器（主机、端口、加密方式）时必须填写。
+// 输入不合规 → model.ErrInvalidNotifyInput
 func (s *NotifyService) UpdateNotifySMTP(ctx context.Context, req *model.UpdateNotifySMTPRequest) error {
 	existing, err := s.repos.SMTP.Get(ctx)
 	if err != nil {
@@ -33,6 +34,10 @@ func (s *NotifyService) UpdateNotifySMTP(ctx context.Context, req *model.UpdateN
 
 	password := trimmed.Password
 	if password == "" {
+		was, now := model.MailDestination(existing.Host, existing.Port, existing.TLS), model.MailDestination(trimmed.Host, trimmed.Port, trimmed.TLS)
+		if !was.SameAs(now) {
+			return model.NewInputProblem(model.ErrInvalidNotifyInput, "password", model.ProblemSecretAgain, nil, "换了发件服务器，密码要重新填")
+		}
 		password = storedPassword
 	}
 	settings := &database.NotifySMTP{

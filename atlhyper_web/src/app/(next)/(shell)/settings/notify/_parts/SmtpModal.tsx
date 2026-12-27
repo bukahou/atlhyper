@@ -1,6 +1,6 @@
 "use client";
 
-/** 发件设置：所有邮件接收人共用。密码只写不读，已存过的留空 = 不改 */
+/** 发件设置：所有邮件接收人共用。密码只写不读，已存过的留空 = 不改；换了服务器要重新填（规则在后端，没填时把原因写在密码那一项下面） */
 import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -9,7 +9,8 @@ import { saveNotifySMTPMutation } from "@/queries/notify-smtp";
 import { smtpFormFromSaved, smtpFormProblems, smtpSettingsFromDraft } from "@/lib/notify-smtp-form";
 import { sealCredential } from "@/lib/notify-receiver-input";
 import { getSmtpPresets } from "@/lib/smtp-presets";
-import { notifyFailureText } from "@/lib/notify-failure";
+import { fieldProblemOf } from "@/lib/field-problem";
+import { notifyFailureReason, notifyFailureText } from "@/lib/notify-failure";
 import type { NotifySMTP } from "@/types/notify";
 import { Seg } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
@@ -23,6 +24,7 @@ export function SmtpModal({ saved, onClose }: { saved: NotifySMTP; onClose: () =
   const [touched, setTouched] = useState(false);
   const save = useMutation(saveNotifySMTPMutation());
   const problems = smtpFormProblems(draft, saved.passwordConfigured);
+  const refused = save.isError && fieldProblemOf(save.error)?.field === "password" ? notifyFailureReason(save.error, t.notifications.errors) : "";
   const submit = () => {
     setTouched(true);
     if (problems.length > 0) return;
@@ -74,6 +76,7 @@ export function SmtpModal({ saved, onClose }: { saved: NotifySMTP; onClose: () =
       <Field label={n.password} hint={saved.passwordConfigured ? n.passwordKeepHint : undefined}>
         <input className="input" type="password" autoComplete="off" value={draft.password} placeholder={n.passwordPlaceholder} onChange={(e) => setDraft({ ...draft, password: e.target.value })} />
       </Field>
+      {refused && <Note tone="crit">{refused}</Note>}
       <Field label={n.fromAddress} hint={n.fromAddressHint}>
         <input className="input" value={draft.fromAddress} placeholder={n.fromAddressPlaceholder} onChange={(e) => setDraft({ ...draft, fromAddress: e.target.value })} />
       </Field>

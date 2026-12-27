@@ -430,7 +430,7 @@ export interface paths {
         };
         /** 发件设置（密码只说有没有配置） */
         get: operations["getNotifySMTP"];
-        /** 改发件设置（审计；密码留空 = 不改） */
+        /** 改发件设置（审计；密码留空 = 不改；换了主机、端口或加密方式时必须重新填，不填回 400 problem = secret_again） */
         put: operations["updateNotifySMTP"];
         post?: never;
         delete?: never;
