@@ -86,6 +86,24 @@ func TestOneCause_OneMessageAndOneMore(t *testing.T) {
 	}
 }
 
+// 一组只有一条规则，以最后到的为准：先归进来、后来没有再算进去的那个还带着旧的共同点，不再拿它写
+func TestOneCause_LastRuleWins(t *testing.T) {
+	inShop := cogroup.OneCauseRule(model.CoGroupKindTogether, &aiops.SharedObject{Kind: aiops.SharedNamespace, Name: "shop"})
+	for range 30 { // 拿到哪一条取决于遍历的先后：多放几遍
+		h := newHarness(t)
+		h.addReceiver("值班频道")
+		h.gathered("a", inShop, "a", "b", "entry")
+		h.gathered("a", together, "a", "b", "c")
+		for _, id := range []string{"a", "b", "c", "entry"} {
+			h.submit(deploymentAlert(id, alert.SeverityHigh))
+		}
+		h.settleGroup()
+		if m := h.wantSent(1)[0]; strings.Contains(m.subject, "都在命名空间") {
+			t.Fatalf("还写着旧的共同点：%+v", m)
+		}
+	}
+}
+
 // 前几个各自说过了，整件的那一条还在等着发的时候又牵连进来一处：发出去的就写着它，不再补说「又多了」
 func TestOneCause_JoinsBeforeItIsSent(t *testing.T) {
 	h := newHarness(t)

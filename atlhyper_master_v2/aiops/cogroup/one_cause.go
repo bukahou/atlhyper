@@ -89,7 +89,20 @@ func (t *Tracker) Member(incidentID string) (groupID, rule string) {
 	return groupID, t.ruleOf[groupID]
 }
 
-// Gather 把这几起归进 groupID 这一组（原来在别的组的改过来），返回这次改了的；规则变了的，组里的全部都算改了
+// GroupMembers 现在在这一组里的几起（没关闭的），按事件号排；还在坏的之外也有正在恢复的
+func (t *Tracker) GroupMembers(groupID string) (ids []string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for id, group := range t.groupOf {
+		if group == groupID {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// Gather 把这几起归进 groupID 这一组（原来在别的组的改过来），返回这次改了的；规则变了的，这几起都算改了
 func (t *Tracker) Gather(groupID, rule string, members []string, now time.Time) (changed []string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
