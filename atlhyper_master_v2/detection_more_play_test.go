@@ -104,6 +104,8 @@ func (r *randomPlay) arrangeMore(e *liveEvent, app *sceneApp) {
 			r.at(at, func() { r.w.setGap(true, false) })
 			r.at(at.Add(e.lives), func() { r.w.setGap(false, false) })
 		}
+	default:
+		r.arrangeClaims(e, app)
 	}
 }
 

@@ -40,6 +40,7 @@ export const whatEn: typeof whatZh = {
   memoryKilledMany: "it keeps getting killed",
   memoryFilling: "Memory is about to reach its limit ({now} now, limit {limit})",
   unreachable: "won’t open from outside",
+  certExpired: "its certificate has expired",
   behind: "{name} behind it has no ready replica",
   cert: "{n} {n|day|days} left",
   condition: "“{name}” crossed: now {v}",

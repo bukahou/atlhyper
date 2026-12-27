@@ -15,8 +15,8 @@ var oldAgents = flag.Bool("old-agent", false, "情形与随机种子都按旧版
 // minutes Agent 报的每一分钟自己的数；newest 是最后放进来的那一格到哪一刻为止
 func (w *trafficWindow) minutes(newest time.Time) []apm.MinuteStats {
 	var out []apm.MinuteStats
-	for back := serviceSlots - 1; back >= 0; back-- {
-		s := &w.slots[(w.next-1-back+2*serviceSlots)%serviceSlots]
+	for back := serviceSlots - 1; back >= -len(w.future); back-- {
+		s := w.at(back)
 		if s.calls == 0 {
 			continue
 		}
@@ -29,7 +29,7 @@ func (w *trafficWindow) minutes(newest time.Time) []apm.MinuteStats {
 			for i, k := range keys {
 				had[k] += counts[i]
 			}
-			before := w.slots[(w.next-2-back+3*serviceSlots)%serviceSlots]
+			before := w.at(back + 1)
 			beforeKeys, beforeCounts := before.latencyKeys(from)
 			for i, k := range beforeKeys {
 				had[k] += beforeCounts[i]

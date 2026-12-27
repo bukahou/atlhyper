@@ -43,7 +43,7 @@ var clockScenes = []detectionScenario{
 }
 
 // besidesClock 发出去的通知，去掉监控数据本身该说的那一次：集群的时钟真的差过一分钟、说得对慢还是快；链路真的改成了只采一部分。
-// 各自一天之内只算头一回
+// 一台节点的时钟真的差着：说得对是哪台、慢还是快的那一条同此。各自一天之内只算头一回
 func (j *randomJudge) besidesClock() (rest []told) {
 	last := map[string]time.Time{}
 	expected := func(word string, at time.Time) bool {
@@ -54,8 +54,13 @@ func (j *randomJudge) besidesClock() (rest []told) {
 		return true
 	}
 	skewed := map[bool]string{true: "比主控慢", false: "比主控快"}[j.t.plan.skew < 0]
+	offNode, offWay := j.t.plan.offNode, map[bool]string{true: "比别的机器慢", false: "比别的机器快"}[j.t.plan.offBy < 0]
 	for _, item := range j.h.told {
 		switch {
+		case offNode != "" && j.t.plan.offBy.Abs() >= time.Minute && strings.Contains(item.title, "节点 "+offNode) && strings.Contains(item.title, offWay) && expected(offNode, item.at):
+		case (strings.Contains(item.title, "监控断了") || strings.Contains(item.title, "又收到这台的读数")) && slices.ContainsFunc(j.t.events, func(e *liveEvent) bool {
+			return e.is(gapNode) && strings.Contains(item.title, "节点 "+e.target+" ·") && item.at.After(e.from.Add(10*time.Minute)) && item.at.Before(e.until(j.t).Add(5*time.Minute))
+		}): // 一台节点的 Agent 真的没了，说得对是哪台
 		case j.t.plan.skew.Abs() > time.Minute && strings.Contains(item.title, skewed) && expected(skewed, item.at):
 		case (strings.Contains(item.title, "链路数据只剩") || strings.Contains(item.title, "几个服务的请求一起少了")) && slices.ContainsFunc(j.t.events, func(e *liveEvent) bool { return e.is(calmSampling) && item.at.After(e.from) }) && expected("采样", item.at):
 		default:

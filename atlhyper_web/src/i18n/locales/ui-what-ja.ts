@@ -40,6 +40,7 @@ export const whatJa: typeof whatZh = {
   memoryKilledMany: "強制終了を繰り返しています",
   memoryFilling: "メモリがまもなく上限（現在 {now}、上限 {limit}）",
   unreachable: "に外部から接続できません",
+  certExpired: "証明書の期限が切れています",
   behind: "背後の {name} に準備のできたレプリカが 1 件もありません",
   cert: "残りは {n} 日",
   condition: "「{name}」のしきい値超過：現在 {v}",

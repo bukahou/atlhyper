@@ -29,6 +29,12 @@ var (
 // perNode 说的确实是每台节点上那个 Agent 的（或是不给人看的名字）：哪个文件的哪一句、说的是谁。
 // 新写一句带「Agent」的先想清楚说的是谁
 var perNode = map[string]string{
+	`atlhyper_master_v2/wording/node_agent.go: 监控断了 {time}：这台的 CPU、内存、磁盘和上面的容器日志现在看不到，坏了也不会提醒。上面的应用照常，请求、链路照常看得到。先看这台上 Agent 的 Pod`:                                                                                                                                                                                  "每台节点上的那个",
+	`atlhyper_master_v2/wording/node_agent.go: 断了 {time}：每一台的 CPU、内存、磁盘和容器日志现在都看不到，坏了也不会提醒。应用照常，请求、链路照常看得到。多半是 Agent 连不到 Station：先看 Agent 的 Pod 日志`:                                                                                                                                                                  "每台节点上的那个",
+	`atlhyper_master_v2/wording/node_agent.go: 監視が途絶えてから {time}：このノードの CPU・メモリ・ディスクとコンテナログが見えず、悪化しても通知されません。上のアプリには影響がなく、リクエストとトレースは通常どおり見られます。まずこのノードの Agent の Pod を確認してください`:                                                                                                                                     "每台节点上的那个",
+	`atlhyper_master_v2/wording/node_agent.go: 途絶えてから {time}：全ノードの CPU・メモリ・ディスクとコンテナログが見えず、悪化しても通知されません。アプリには影響がなく、リクエストとトレースは通常どおり見られます。Agent が Station に接続できていない可能性が高いため、まず Agent の Pod のログを確認してください`:                                                                                                             "每台节点上的那个",
+	`atlhyper_master_v2/wording/node_agent.go: monitoring lost for {time}: its CPU, memory, disks and container logs can’t be seen, and you won’t be told if they get worse. Apps on it are not affected; requests and traces still show. Check the Agent Pod on this node first`:                                    "每台节点上的那个",
+	`atlhyper_master_v2/wording/node_agent.go: lost for {time}: CPU, memory, disks and container logs of every node can’t be seen, and you won’t be told if they get worse. Apps are not affected; requests and traces still show. Most likely the Agents can’t reach the Station: check the Agent Pods’ logs first`: "每台节点上的那个",
 	`atlhyper_agent_v2/agent.go: Agent`: "日志的模块名，不是话",
 	`atlhyper_agent_v2/repository/ch/query/metrics_contract.go: [契约自检] 各台节点上装了 Agent，却一次节点指标都没有收到，多半是它们送不到这里`:                                                                    "每台节点上的那个",
 	`atlhyper_agent_v2/repository/ch/query/metrics_contract.go: 看任意一台节点上 Agent 的 collector 日志：地址写错、集群里的名字解析不了、网络策略没放行收数据的端口（4318）`:                                               "每台节点上的那个",

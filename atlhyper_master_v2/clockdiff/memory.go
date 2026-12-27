@@ -57,6 +57,7 @@ type clusterClock struct {
 type Memory struct {
 	mu       sync.Mutex
 	clusters map[string]*clusterClock
+	nodes    map[string]*nodeClocks // 各台节点的（nodes.go）
 }
 
 // NewMemory 创建一个空的 Memory
@@ -65,7 +66,9 @@ func NewMemory() *Memory { return &Memory{clusters: map[string]*clusterClock{}} 
 // EnrichSnapshot 快照进 DataHub 之前记下这一份差多少
 func (m *Memory) EnrichSnapshot(clusterID string, snap *cluster.ClusterSnapshot) {
 	if snap != nil {
-		m.Observe(clusterID, snap.FetchedAt, time.Now())
+		now := time.Now()
+		m.Observe(clusterID, snap.FetchedAt, now)
+		m.observeNodes(clusterID, snap, now)
 	}
 }
 

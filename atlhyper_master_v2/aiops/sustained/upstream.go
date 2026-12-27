@@ -130,7 +130,7 @@ func (c *clusterTrack) fromUpstream(tr *track, r Round) bool {
 	}
 	left := 0.0
 	if usually > 0 {
-		left = min(tr.traffic().perSecond/usually, 1)
+		left = min(tr.ratePerSecond()/usually, 1)
 	}
 	if tr.missing(usually, c.newest) == 1 {
 		left = 0
@@ -166,10 +166,10 @@ func (t *track) missing(usually float64, newest time.Time) float64 {
 	if !ok {
 		return 1
 	}
-	if quiet := later(newest, t.ring[len(t.ring)-1].at.Add(-arrivesWithin)).Sub(last); quiet >= silentFor && usually*quiet.Seconds() >= silentCalls {
+	if quiet := later(newest, t.ring[len(t.ring)-1].at.Add(-arrivesWithin)).Sub(last) - t.lateBy(t.ring[len(t.ring)-1].at); quiet >= silentFor && usually*quiet.Seconds() >= silentCalls {
 		return 1
 	}
-	return max(1-t.traffic().perSecond/usually, 0)
+	return max(1-t.ratePerSecond()/usually, 0)
 }
 
 // noteCalls 记下平时一个请求调用几次；两头有一头正出着事、少着请求的不记

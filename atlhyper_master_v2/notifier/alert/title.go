@@ -16,6 +16,9 @@ const (
 	TitleAgentOffline      = "agent_offline"     // {cluster}
 	TitleTelemetryGap      = "telemetry_gap"     // {cluster}
 	TitleClockOff          = "clock_off"         // {cluster}
+	TitleNodeClockOff      = "node_clock_off"    // {cluster} {node}
+	TitleNodeAgentGone     = "node_agent_gone"   // {cluster} {node}
+	TitleNodeAgentsGone    = "node_agents_gone"  // {cluster}
 	TitleTracesSampled     = "traces_sampled"    // {cluster}
 	TitleRequestsFewer     = "requests_fewer"    // {cluster}
 	TitleProbeUnreachable  = "probe_unreachable" // {host}
@@ -43,7 +46,7 @@ const (
 )
 
 // TitleCodes 全部标题代码（与规格的 NotifyTitle.code 一致，测试核对）
-var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleTelemetryGap, TitleClockOff, TitleTracesSampled, TitleRequestsFewer, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent,
+var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleTelemetryGap, TitleClockOff, TitleNodeClockOff, TitleNodeAgentGone, TitleNodeAgentsGone, TitleTracesSampled, TitleRequestsFewer, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent,
 	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition, TitleCoGroupReplicas, TitleCoGroupNode, TitleCoGroupPlatform, TitleCoGroupRelease, TitleCoGroupTogether, TitleCoGroupEntry, TitleCoGroupDependency}
 
 // TitlePhraseOf 告警的标题代码与参数：按来源与结构化字段取（⛔ 不解析 Title 原文）；认不出的来源给空代码
@@ -72,6 +75,12 @@ func TitlePhraseOf(a Alert) (string, map[string]string) {
 		switch a.Details[DetailProblemSignal] {
 		case SignalClockOff:
 			return TitleClockOff, map[string]string{"cluster": a.ClusterID}
+		case SignalNodeClockOff:
+			return TitleNodeClockOff, map[string]string{"cluster": a.ClusterID, "node": incidentTitleParams(a.Labels[LabelSubject])["target"]}
+		case SignalNodeAgentGone:
+			return TitleNodeAgentGone, map[string]string{"cluster": a.ClusterID, "node": incidentTitleParams(a.Labels[LabelSubject])["target"]}
+		case SignalNodeAgentsGone:
+			return TitleNodeAgentsGone, map[string]string{"cluster": a.ClusterID}
 		case SignalTracesSampled:
 			return TitleTracesSampled, map[string]string{"cluster": a.ClusterID}
 		case SignalRequestsFewer:

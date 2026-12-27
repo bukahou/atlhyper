@@ -213,8 +213,8 @@ func NewMaster() (*Master, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to open recurrence journal: %w", err)
 	}
-	telemetryGaps, clocks := telemetrygap.NewMemory(), clockdiff.NewMemory() // 监控数据断没断：引擎每份快照判一次，通知模块读同一份；各集群的时钟与主控差多少
-	platformTracker := platformhealth.NewTracker()                           // 集群底层：引擎每份快照推进一次，页面与 AI 读最近一次的判断
+	telemetryGaps, clocks, nodeAgents := telemetrygap.NewMemory(), clockdiff.NewMemory(), newNodeAgents() // 监控数据断没断：引擎每份快照判一次，通知模块读同一份；各集群、各台节点的时钟差多少；各台节点上的 Agent 断没断
+	platformTracker := platformhealth.NewTracker()                                                        // 集群底层：引擎每份快照推进一次，页面与 AI 读最近一次的判断
 	var aiopsEngine aiops.Engine
 	aiopsEngine = aiopscore.NewEngine(aiopscore.EngineConfig{
 		RecurrenceJournal: recurJournal,
@@ -254,7 +254,7 @@ func NewMaster() (*Master, error) {
 	proc := processor.NewProcessor(processor.Config{
 		Store: store,
 		// 链路服务名对应、接入体检的完整结果（只带摘要的那几份补成记下的）
-		Enricher: processor.ChainEnrichers(serviceWorkloads, conformanceMemory, logGaps, clocks),
+		Enricher: processor.ChainEnrichers(serviceWorkloads, conformanceMemory, logGaps, clocks, nodeAgents),
 		OnSnapshotReceived: func(clusterID string) {
 			// 同步事件到数据库
 			if err := eventPersist.Sync(clusterID); err != nil {
@@ -501,7 +501,7 @@ func NewMaster() (*Master, error) {
 		"maxSnapshotMB", cfg.AgentSDK.MaxSnapshotMB)
 
 	// 10. 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
-	alertMgr, err := notifier.NewAlertManager(notifierConfig(cfg, db, aiopsEngine, store, detectors, telemetryGaps, clocks, opsLocation, writingLanguage))
+	alertMgr, err := notifier.NewAlertManager(notifierConfig(cfg, db, aiopsEngine, store, detectors, telemetryGaps, clocks, nodeAgents, opsLocation, writingLanguage))
 	if err != nil {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}

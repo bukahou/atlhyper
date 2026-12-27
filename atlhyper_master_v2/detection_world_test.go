@@ -23,6 +23,13 @@ type sceneNode struct {
 	cordoned bool
 	// fullDisk 磁盘快满：K8s 标出磁盘压力、赶走上面的 Pod、不再往上排
 	fullDisk bool
+	// blind 这台的 Agent 没了：节点读数、容器日志都没有；skew 这台的时钟快多少（负 = 慢）
+	blind bool
+	skew  time.Duration
+	// beat kubelet 最近一次用这台自己的钟写的「我还在」，beatAt 真的什么时候写的
+	beat, beatAt time.Time
+	// disk 磁盘用了几成（百分数；0 = 照平时）：只有这台的 Agent 看得到
+	disk float64
 	// lostAt 从什么时候起连不上；零 = 好着
 	lostAt, readySince time.Time
 	// load CPU 比平时多用几个百分点
@@ -89,6 +96,7 @@ type sceneWorld struct {
 	queriesFail, collectorStopped, offline bool
 	// oldAgent 旧版 Agent：服务统计不带每一分钟自己的数
 	oldAgent bool
+	claimWorld
 }
 
 func newSceneWorld(seed uint64) *sceneWorld {
@@ -178,10 +186,11 @@ func (w *sceneWorld) fillSlot(at time.Time) {
 		case a.host != "": // 一个副本都没有：入口自己回 503
 			entry = a.slot(w.rng, at, rate, 1, 0.1, nil)
 		}
-		s.logErrors = s.errors + poisson(w.rng, 0.1) + poisson(w.rng, a.logErrors.at(at, 0)*sceneSlot.Seconds())
+		s.logErrors = w.seenLogs(a, at, s.errors+poisson(w.rng, 0.1)+poisson(w.rng, a.logErrors.at(at, 0)*sceneSlot.Seconds()))
 		if kept := w.sampled.at(at, 1); kept < 1 {
 			s = s.sampled(w.rng, kept)
 		}
+		s, entry = w.arrives(a, at, s, entry)
 		if w.collectorStopped {
 			s, entry = trafficSlot{}, trafficSlot{}
 		}
@@ -251,6 +260,9 @@ func (w *sceneWorld) probeOnce(a *sceneApp, at time.Time, ok bool) {
 		code = 503
 	}
 	list := append([]probe.Attempt{{At: at.UTC().Format(time.RFC3339), Path: "/", Scheme: "https", StatusCode: code}}, w.attempts[a.host]...)
+	if until, ok := w.certs[a.host]; ok && at.After(until) { // 过期了：握手就失败
+		list[0].StatusCode, list[0].ErrorType = 0, probe.ErrorCertExpired
+	}
 	w.attempts[a.host] = list[:min(len(list), probe.MaxFailAfter)]
 }
 
@@ -329,7 +341,7 @@ func (w *sceneWorld) addNode(snap *cluster.ClusterSnapshot, n *sceneNode, now ti
 		status, since = "Unknown", n.lostAt.Add(nodeGrace)
 	}
 	node := cluster.Node{Summary: cluster.NodeSummary{Name: n.name, Ready: status, Schedulable: !n.cordoned, CreationTime: w.born}, Spec: cluster.NodeSpec{Unschedulable: n.cordoned},
-		Conditions: []cluster.NodeCondition{{Type: "Ready", Status: status, LastTransitionTime: since}}}
+		Conditions: []cluster.NodeCondition{{Type: "Ready", Status: status, LastTransitionTime: since, LastHeartbeatTime: n.heartbeat(now)}}}
 	if n.lostAt.IsZero() {
 		node.Metrics = &cluster.NodeResourceUsage{CPU: cluster.NodeResourceMetric{UtilPct: n.cpu}, Memory: cluster.NodeResourceMetric{UtilPct: n.mem}}
 	}

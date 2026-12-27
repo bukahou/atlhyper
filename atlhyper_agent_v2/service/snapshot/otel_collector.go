@@ -332,6 +332,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 	if s.serviceWorkloads != nil {
 		snapshot.ServiceWorkloads = s.serviceWorkloads.observe(rootCtx, now, snapshot.APMServices)
 	}
+	snapshot.NodeAgentsInstalled = !s.nodeAgentsSince.IsZero()
 	// 查到了、一台都没有（nil 是没查到）
 	snapshot.NodeMetricsOverdue = snapshot.MetricsNodes != nil && len(snapshot.MetricsNodes) == 0 && chquery.NodeMetricsDue(s.nodeAgentsSince, now)
 	if hasError {

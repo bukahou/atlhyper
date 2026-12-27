@@ -5,16 +5,17 @@ package wording
 type Copy struct {
 	Language Language
 
-	Words    Words
-	Summary  SummaryCopy
-	Titles   TitleCopy
-	Message  MessageCopy
-	Notice   NoticeCopy
-	Memory   MemoryCopy
-	NoPods   NoPodsCopy
-	Clock    ClockCopy
-	Now      NowCopy
-	OneCause OneCauseCopy
+	Words     Words
+	Summary   SummaryCopy
+	Titles    TitleCopy
+	Message   MessageCopy
+	Notice    NoticeCopy
+	Memory    MemoryCopy
+	NoPods    NoPodsCopy
+	Clock     ClockCopy
+	NodeAgent NodeAgentCopy
+	Now       NowCopy
+	OneCause  OneCauseCopy
 }
 
 // Words 反复出现的叫法：代码值 → 说法
@@ -100,6 +101,7 @@ type SummaryCopy struct {
 	CertExpiring       string // {host} {n}
 	CertRenewed        string // {host}
 	ProbeFailing       string // {host} {n}
+	ProbeCertExpired   string // 打不开的原因：证书过期
 	ProbeOpensAgain    string // {host} {span}
 	SubjectGone        string
 	NextIncidentOpened string
@@ -120,7 +122,9 @@ type SummaryCopy struct {
 	GroupReplicas  string // {targets}
 	GroupSameTime  string // {targets}
 	GroupRecovered string // {span}
-	GroupMoved     string
+	// GroupRecoveredSome 这一片都好了，归在它下面的还有没好的：{span}（里面接着写还没好的是谁）
+	GroupRecoveredSome string
+	GroupMoved         string
 }
 
 // TitleCopy 告警的标题

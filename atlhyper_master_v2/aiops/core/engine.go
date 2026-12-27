@@ -133,8 +133,9 @@ type engine struct {
 
 	// crashes 各容器最近一次结束（近期已经结束过的「刚崩溃过」不提前结束）；nil = 不记，都按只结束过一次算
 	crashes *baseline.CrashMemory
-	// blinks 断一阵好一阵的工作负载（blinking.go）
-	blinks blinkingWorkloads
+	// blinks 断一阵好一阵的工作负载（blinking.go）；nodeReadings 各台节点自己的读数断没断（node_readings.go）
+	blinks       blinkingWorkloads
+	nodeReadings nodeReadings
 }
 
 // OnSnapshot 快照更新时触发
@@ -193,6 +194,8 @@ func (e *engine) OnSnapshot(clusterID string) {
 		return
 	}
 
+	troubled := e.troubledEntities(clusterID, snap, targets)
+	e.stateManager.SetTroubled(clusterID, troubled)
 	results := e.stateManager.UpdateAt(clusterID, points, e.clockNow())
 	results = e.unlikeUsualFailures(clusterID, recent, results, targets)
 	keepOpen := e.openIncidentEntities(clusterID, snap)

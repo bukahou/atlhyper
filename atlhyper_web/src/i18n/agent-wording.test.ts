@@ -22,6 +22,7 @@ const AGENT = /agent|エージェント|智能体|代理程序/i;
 const PER_NODE: Record<string, string> = {
   "ui.insight.codes.infra.agents_unheard": "各台节点上的那个：连不到 Station",
   "ui.infra.nodes.emptyUnheard": "同上",
+  "ui.notify.cond.builtin.how.node_agent_gone": "同上：一台节点上的断了",
 };
 
 const LOCALES = {

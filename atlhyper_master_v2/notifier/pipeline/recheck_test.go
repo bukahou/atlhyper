@@ -225,3 +225,26 @@ func TestRestoredBatch_RechecksBeforeFirstSend(t *testing.T) {
 		t.Errorf("没发过就停下：%+v", d)
 	}
 }
+
+// 集群失联期间压着的，恢复上线之后还在持续的再说一次；告诉过一次就够的（时钟不对、发布卡住）不再说
+func TestHeldThenReleased_ToldOnceStaysQuiet(t *testing.T) {
+	for _, once := range []bool{false, true} {
+		h := newHarness(t)
+		h.addReceiver("值班频道")
+		a := incidentAlert("web", "prod", alert.SeverityHigh)
+		if once {
+			a.Details[alert.DetailProblemSignal], a.Details[alert.DetailOnce] = "clock_off", "clock_off"
+		}
+		h.submit(a)
+		h.advance(groupWait)
+		h.wantSent(1)
+		h.submit(heartbeatAlert("prod"))
+		h.advance(groupInterval)
+		h.wantSent(2)
+		h.submit(resolved(heartbeatAlert("prod")))
+		h.advance(groupInterval)
+		if got, want := len(h.deliveries("incident:web")), map[bool]int{false: 2, true: 1}[once]; got != want {
+			t.Errorf("告诉过一次就够 %v：发了 %d 次，该 %d 次", once, got, want)
+		}
+	}
+}

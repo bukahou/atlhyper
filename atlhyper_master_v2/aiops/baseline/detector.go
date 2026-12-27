@@ -55,20 +55,7 @@ func Detect(state *aiops.BaselineState, value float64, now int64) (*aiops.Baseli
 	oldEMA := state.EMA
 	// σ 取下限（与「平时的范围」同一个）：从没波动过的指标 σ=0，错误率平时一直是 0 的服务
 	// 出 1 个错、P99 一直不变的服务慢一点点，都会按偏离无穷多个 σ 判成异常
-	sigma := aiops.UsualSigma(state.MetricName, oldEMA, state.Variance)
-	var deviation float64
-	switch {
-	case value < oldEMA && aiops.OnlyHigherIsWorse(state.MetricName):
-		deviation = 0 // 在好转
-	case sigma > 1e-9:
-		deviation = math.Abs(value-oldEMA) / sigma
-	case math.Abs(value-oldEMA) > 1e-9:
-		// 取了下限仍为 0：从未波动过的计数类（平时值是 0，或不设下限的累计重启次数），任何变化都无穷显著。
-		// 不可简单返回 0 —— 那会让 restart_count 从 0 跳到 5 也判正常。
-		deviation = aiops.MaxDeviation
-	default:
-		deviation = 0 // 方差为 0 且值未变：确实无偏离
-	}
+	deviation := deviationOf(state.MetricName, value, oldEMA, state.Variance)
 
 	// 判定完成，更新状态
 	state.EMA = alpha*value + (1-alpha)*state.EMA
@@ -103,6 +90,22 @@ func Detect(state *aiops.BaselineState, value float64, now int64) (*aiops.Baseli
 	}
 
 	return state, result
+}
+
+// deviationOf 这个数偏离平时几个 σ
+func deviationOf(metric string, value, ema, variance float64) float64 {
+	sigma := aiops.UsualSigma(metric, ema, variance)
+	switch {
+	case value < ema && aiops.OnlyHigherIsWorse(metric):
+		return 0 // 在好转
+	case sigma > 1e-9:
+		return math.Abs(value-ema) / sigma
+	case math.Abs(value-ema) > 1e-9:
+		// 取了下限仍为 0：从未波动过的计数类（平时值是 0，或不设下限的累计重启次数），任何变化都无穷显著。
+		// 不可简单返回 0 —— 那会让 restart_count 从 0 跳到 5 也判正常。
+		return aiops.MaxDeviation
+	}
+	return 0 // 方差为 0 且值未变：确实无偏离
 }
 
 // absoluteBreachScore 触硬线的分数：触线必须给出与严重性匹配的分数，否则加权后够不到 incident 线。

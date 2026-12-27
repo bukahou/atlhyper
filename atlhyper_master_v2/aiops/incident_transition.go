@@ -195,6 +195,8 @@ type DetectorTrigger struct {
 	Target string // 域名
 	// Value 这一次判断时的值：连续失败次数 / 证书剩余天数
 	Value int
+	// Reason 从外面打不开的：探测说得清是为什么时写上（现在只有证书过期，probe.ErrorCertExpired）；说不清为空
+	Reason string `json:",omitempty"`
 }
 
 // IncidentDetector 开立事件的自带检测（事件列表与详情的「来自」）

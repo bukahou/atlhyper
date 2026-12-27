@@ -15,6 +15,14 @@ type AIOpsBaselineState struct {
 	Variance   float64
 	Count      int64
 	UpdatedAt  int64
+	// Clean 事件开着时另外留着的平时（坏起之前的）；没有为 nil
+	Clean *AIOpsCleanBaseline
+}
+
+// AIOpsCleanBaseline 出事之前的平时；Since 从什么时候坏起（Unix 秒）
+type AIOpsCleanBaseline struct {
+	EMA, Variance float64
+	Since         int64
 }
 
 // ==================== AIOps Incident 模型定义 ====================

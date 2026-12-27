@@ -42,6 +42,14 @@ const (
 	// 集群的时钟比主控慢 / 快 Count 秒
 	SummaryClockBehind SummaryCode = "clock_behind"
 	SummaryClockAhead  SummaryCode = "clock_ahead"
+	// 一台节点的时钟比别的机器慢 / 快 Count 秒
+	SummaryNodeClockBehind SummaryCode = "node_clock_behind"
+	SummaryNodeClockAhead  SummaryCode = "node_clock_ahead"
+	// 一台节点上的 Agent 断了 LastedSeconds 秒 / 回来了；NodeAgents 开头的是全部节点
+	SummaryNodeAgentGone  SummaryCode = "node_agent_gone"
+	SummaryNodeAgentBack  SummaryCode = "node_agent_back"
+	SummaryNodeAgentsGone SummaryCode = "node_agents_gone"
+	SummaryNodeAgentsBack SummaryCode = "node_agents_back"
 	// SummaryTracesSampled 链路只剩平时的百分之 Count
 	SummaryTracesSampled SummaryCode = "traces_sampled"
 	// SummaryRequestsFewer 好几个服务的请求同一刻只剩平时的百分之 Count，没有入口可对：分不清是采样改了还是真的没人访问

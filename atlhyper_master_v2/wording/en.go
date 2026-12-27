@@ -2,7 +2,7 @@ package wording
 
 // english 英文。用词与页面的词表（atlhyper_web/src/i18n/glossary.ts）一致：短句、现在时、句子式大小写
 var english = Copy{
-	Language: English, Memory: enMemory, NoPods: enNoPods, Clock: enClock, Now: enNow,
+	Language: English, Memory: enMemory, NoPods: enNoPods, Clock: enClock, NodeAgent: enNodeAgent, Now: enNow,
 	Words: Words{
 		EntityTypes: map[string]string{
 			"pod": "Pod", "node": "Node", "service": "Service", "ingress": "Ingress",
@@ -156,6 +156,7 @@ var english = Copy{
 		CertExpiring:       "The certificate of {host} has {n} {n|day|days} left, with no sign of renewal",
 		CertRenewed:        "The certificate of {host} was renewed",
 		ProbeFailing:       "{host} won’t open from outside, {n} {n|failure|failures} in a row",
+		ProbeCertExpired:   "its certificate has expired",
 		ProbeOpensAgain:    "{host} opens from outside again, {span}",
 		SubjectGone:        "The object was deleted, nothing left to do (you will hear again if one with the same name has problems)",
 		NextIncidentOpened: "It was fine for a while, then had problems again, so a new incident was opened. This one has ended",
@@ -169,13 +170,14 @@ var english = Copy{
 		TelemetryQueryFailed: "Monitoring data can’t be queried",
 		TelemetryBack:        "Monitoring data is coming in again",
 
-		GroupPlatform:  "{targets}",
-		GroupNode:      "{targets}",
-		GroupRelease:   "{targets}",
-		GroupReplicas:  "{targets}",
-		GroupSameTime:  "{targets}",
-		GroupRecovered: "All of them recovered, {span}",
-		GroupMoved:     "These were merged with others into one problem. Further notifications come from that one",
+		GroupPlatform:      "{targets}",
+		GroupNode:          "{targets}",
+		GroupRelease:       "{targets}",
+		GroupReplicas:      "{targets}",
+		GroupSameTime:      "{targets}",
+		GroupRecovered:     "All of them recovered, {span}",
+		GroupRecoveredSome: "These recovered, {span}",
+		GroupMoved:         "These were merged with others into one problem. Further notifications come from that one",
 	},
 	Titles: TitleCopy{
 		Risk:             "{object}: unusual risk",

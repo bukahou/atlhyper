@@ -23,7 +23,7 @@ export function EvidenceGapsBar({ detail, now }: { detail: IncidentDetail; now: 
           const vars = { source: g.sources[gap.source] ?? gap.source, state: g.states[gap.state] ?? gap.state };
           return (
             <span key={gap.source} style={{ display: "block" }}>
-              {gap.lastSuccessAt ? fill(g.line, { ...vars, time: shortDateTime(gap.lastSuccessAt, now) }) : fill(g.lineNoTime, vars)}
+              {gap.lastSuccessAt ? fill(gap.source === "node_readings" ? g.nodeReadings : g.line, { ...vars, time: shortDateTime(gap.lastSuccessAt, now) }) : fill(g.lineNoTime, vars)}
             </span>
           );
         })}

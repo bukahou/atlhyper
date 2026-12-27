@@ -209,7 +209,13 @@ func (p *AlertPipeline) noteImpactOutcome(state *alertState) {
 		details = withDetail(details, key, strings.Join(subjects, ","))
 	}
 	state.alert.Details = details
-	noteTogether(&state.alert, recovered, append(ongoing, clearing...))
+	left := ongoing
+	for _, subject := range clearing { // 错误日志按最近几分钟的条数算，总要晚一会儿才降完：已经降下来、在确认的不算没好
+		if !aiops.IsClusterLogs(subject) {
+			left = append(left, subject)
+		}
+	}
+	noteTogether(&state.alert, recovered, left)
 }
 
 // pruneRootImpacts 源头的告警不在了、也没有关联指向它：它的影响记录没用了

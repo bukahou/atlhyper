@@ -727,5 +727,28 @@
       "ja": "クラスタ DNS の異常（すべて正しく応答しない）",
       "zh": "集群 DNS 不正常（全都答不上来）"
     }
+  },
+  {
+    "name": "27 cert expired",
+    "what": {
+      "kind": "unreachable",
+      "signal": "",
+      "reason": "cert_expired",
+      "host": "shop.example.com",
+      "number": null,
+      "operation": null,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "shop.example.com won’t open from outside, 3 failures in a row; its certificate has expired",
+      "ja": "shop.example.com に外部から接続できません（3 回連続で失敗）。証明書の期限が切れています",
+      "zh": "shop.example.com 从外面打不开，连着 3 次了，证书过期了"
+    }
   }
 ]

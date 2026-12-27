@@ -21,11 +21,12 @@ export const enIncidentDetail: IncidentDetailTranslations = {
   evidenceGaps: {
     line: "Not enough evidence here: “{source}” {state}. Last reliable data: {time}.",
     lineNoTime: "Not enough evidence here: “{source}” {state}.",
+    nodeReadings: "This node’s readings stopped, the last one came at {time}: whether it is fixed is unknown",
     note: "Until collection is back, this incident stays in its current state (it won’t open, escalate, clear or close as deleted). Alerts may come later than usual.",
     sources: {
       pods: "Pod list", replicasets: "ReplicaSet list", events: "Kubernetes events", jobs: "Job list", cronjobs: "CronJob list", nodes: "Node list",
       services: "Service list", ingresses: "Ingress list", apm_services: "Service statistics", logs: "Log summary", runtime: "Runtime",
-      node_metrics: "Node metrics", ingress_slo: "Ingress SLO",
+      node_metrics: "Node metrics", ingress_slo: "Ingress SLO", node_readings: "This node’s readings",
     },
     states: { reused: "is carried over from an earlier round", not_collected: "was not collected this round" },
   },

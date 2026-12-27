@@ -70,6 +70,7 @@ func (j *randomJudge) judgeMore() {
 	j.countIdleRecurrences()
 	j.judgeRough()
 	j.judgeClusters()
+	j.judgeClaims()
 	for _, e := range j.t.events {
 		switch e.kind {
 		case faultLeakOn:

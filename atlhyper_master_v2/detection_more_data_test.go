@@ -15,7 +15,9 @@ const (
 )
 
 // rough 数据断断续续、迟到的一段：故障照样要报，只是容许晚一点
-func (e randomEvent) rough() bool { return e.is(calmLate, calmFlicker, calmNoMemory) }
+func (e randomEvent) rough() bool {
+	return e.is(calmLate, calmFlicker, calmNoMemory, gapStation, gapDrops)
+}
 
 func (plan *randomPlan) drawData(d draw) {
 	switch d.IntN(6) {

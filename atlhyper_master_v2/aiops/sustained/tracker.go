@@ -122,7 +122,7 @@ func (c *clusterTrack) collect(r Round) {
 		c.noteOperations(r.OTel)
 		c.noteEntries(r)
 		c.newest = time.Time{}
-		upTo := r.OTel.APMServicesAt.Add(r.Shift)
+		upTo, before := r.OTel.APMServicesAt.Add(r.Shift), c.minuteCover
 		if !r.OTel.APMServicesAt.IsZero() {
 			c.minuteCover.extend(upTo, apm.SnapshotWindow)
 		}
@@ -135,7 +135,7 @@ func (c *clusterTrack) collect(r Round) {
 			key := aiops.ServiceKey(row.Namespace, row.Name, row.Environment)
 			tr := c.track(key, entity(key))
 			tr.ring.push(one)
-			tr.minutes.take(row.Minutes, upTo, r.Shift)
+			tr.minutes.take(row.Minutes, upTo, r.Shift, before, &tr.late)
 			seen[key] = true
 		}
 		for key, tr := range c.tracks {
@@ -157,7 +157,7 @@ func (c *clusterTrack) collect(r Round) {
 			key := names.ResolveReported(e.Namespace, e.Service, e.Environment).Key()
 			if tr := c.track(key, entity(key)); tr != nil {
 				tr.logs, tr.logsAt = float64(e.Count), r.At
-				tr.logMinutes.take(minutesOfLogs(e.Minutes), upTo, r.Shift)
+				tr.logMinutes.take(minutesOfLogs(e.Minutes), upTo, r.Shift, minuteCover{}, nil)
 			}
 		}
 		for _, tr := range c.tracks {

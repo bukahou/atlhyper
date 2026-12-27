@@ -72,10 +72,12 @@ func (e randomEvent) is(kinds ...string) bool { return slices.Contains(kinds, e.
 
 // fault 是故障（该有人去处理的）；gap 数据断着的（不是业务故障）；其余是正常的变化
 func (e randomEvent) fault() bool {
-	return slices.ContainsFunc(faultKinds, func(k weighted) bool { return k.kind == e.kind }) || e.is(faultOpSlow, faultOpFails, faultQuota, faultLeakOn, faultRollback, faultAccepted)
+	return slices.ContainsFunc(faultKinds, func(k weighted) bool { return k.kind == e.kind }) || e.is(faultOpSlow, faultOpFails, faultQuota, faultLeakOn, faultRollback, faultAccepted) || e.is(claimFaults...)
 }
 
-func (e randomEvent) gap() bool { return e.is(gapQueries, gapCollector, gapAgent, calmMaster) }
+func (e randomEvent) gap() bool {
+	return e.is(gapQueries, gapCollector, gapAgent, calmMaster, gapWrites)
+}
 
 func (e randomEvent) onNode() bool { return e.is(faultNode, faultDisk, calmNode) }
 

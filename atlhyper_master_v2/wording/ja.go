@@ -2,7 +2,7 @@ package wording
 
 // japanese 日文。叫法与页面的日文一致
 var japanese = Copy{
-	Language: Japanese, Memory: jaMemory, NoPods: jaNoPods, Clock: jaClock, Now: jaNow,
+	Language: Japanese, Memory: jaMemory, NoPods: jaNoPods, Clock: jaClock, NodeAgent: jaNodeAgent, Now: jaNow,
 	Words: Words{
 		EntityTypes: map[string]string{
 			"pod": "Pod", "node": "ノード", "service": "サービス", "ingress": "入口",
@@ -155,6 +155,7 @@ var japanese = Copy{
 		CertExpiring:       "{host} の証明書の残りは {n} 日で、更新の形跡がありません",
 		CertRenewed:        "{host} の証明書が更新されました",
 		ProbeFailing:       "{host} に外部から接続できません（{n} 回連続で失敗）",
+		ProbeCertExpired:   "証明書の期限が切れています",
 		ProbeOpensAgain:    "{host} に外部から接続できるようになりました。{span}",
 		SubjectGone:        "対象は削除されました。対応は不要です（同じ名前の対象で再び問題が起きたら改めて通知します）",
 		NextIncidentOpened: "いったん直って安定した後に再び問題が起きたため、別のインシデントを開きました。このインシデントは終了です",
@@ -168,13 +169,14 @@ var japanese = Copy{
 		TelemetryQueryFailed: "監視データを照会できません",
 		TelemetryBack:        "監視データが再び届いています",
 
-		GroupPlatform:  "{targets}",
-		GroupNode:      "{targets}",
-		GroupRelease:   "{targets}",
-		GroupReplicas:  "{targets}",
-		GroupSameTime:  "{targets}",
-		GroupRecovered: "すべて直りました。{span}",
-		GroupMoved:     "ほかの件とまとめました。以後はまとめた 1 件で通知します",
+		GroupPlatform:      "{targets}",
+		GroupNode:          "{targets}",
+		GroupRelease:       "{targets}",
+		GroupReplicas:      "{targets}",
+		GroupSameTime:      "{targets}",
+		GroupRecovered:     "すべて直りました。{span}",
+		GroupRecoveredSome: "これらは直りました。{span}",
+		GroupMoved:         "ほかの件とまとめました。以後はまとめた 1 件で通知します",
 	},
 	Titles: TitleCopy{
 		Risk:             "{object} のリスク異常",

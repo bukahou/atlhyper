@@ -44,6 +44,8 @@ type trafficWindow struct {
 	// calls / errors 15 分钟里的合计
 	calls, errors int64
 	sumMs         float64
+	// future 时刻在将来的几格（那台节点的钟快了）
+	future []trafficSlot
 }
 
 // push 新的一格进来，最早的一格移出
@@ -85,7 +87,7 @@ func (w *trafficWindow) quantile(q float64) float64 {
 
 // row Agent 报的这个服务的一行；窗口里没有请求时没有这一行
 func (w *trafficWindow) row(a *sceneApp) (apm.APMService, bool) {
-	if w.calls == 0 {
+	if w = w.withFuture(); w.calls == 0 {
 		return apm.APMService{}, false
 	}
 	calls := float64(w.calls)

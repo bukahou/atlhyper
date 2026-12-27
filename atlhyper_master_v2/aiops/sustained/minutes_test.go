@@ -25,24 +25,24 @@ func minuteAt(m float64) time.Time {
 // 一份份接起来：移出窗口的留着原来的数，晚到的补上，太早的丢掉；两边的钟差着的换成主控的
 func TestMinuteLine_Take(t *testing.T) {
 	var l minuteLine
-	l.take(perMinute(0, 60, 0, 0, 1), minuteAt(2.5), 0)
+	l.take(perMinute(0, 60, 0, 0, 1), minuteAt(2.5), 0, minuteCover{}, nil)
 	if !l[2].to.Equal(minuteAt(2.5)) {
 		t.Errorf("最近的一分钟还没过完，到 %v", l[2].to)
 	}
 	part := perMinute(0, 20, 0) // 第 0 分钟移出了一半
-	l.take(append(part, perMinute(1, 70, 0, 2, 3)...), minuteAt(4), 0)
+	l.take(append(part, perMinute(1, 70, 0, 2, 3)...), minuteAt(4), 0, minuteCover{}, nil)
 	if len(l) != 4 || l[0].Count != 60 || l[1].Count != 70 || l[2].Errors != 2 || !l[2].to.Equal(minuteAt(3)) {
 		t.Errorf("接起来：%+v", l)
 	}
 	if got := l.since(minuteAt(2)).reading(minuteAt(4)); got.n != 140 || got.errs != 5 {
 		t.Errorf("第 2 分钟起合起来：%v 个、%v 个失败", got.n, got.errs)
 	}
-	l.take(perMinute(200, 60, 0), minuteAt(201), 0)
+	l.take(perMinute(200, 60, 0), minuteAt(201), 0, minuteCover{}, nil)
 	if len(l) != 1 {
 		t.Errorf("两小时之前的该丢掉：还剩 %d 分钟", len(l))
 	}
 	var shifted minuteLine
-	shifted.take(perMinute(0, 60, 0), minuteAt(1).Add(3*time.Minute), 3*time.Minute)
+	shifted.take(perMinute(0, 60, 0), minuteAt(1).Add(3*time.Minute), 3*time.Minute, minuteCover{}, nil)
 	if !shifted[0].from.Equal(minuteAt(3)) {
 		t.Errorf("集群的钟慢三分钟：%v", shifted[0].from)
 	}
@@ -70,7 +70,7 @@ func TestLookOf(t *testing.T) {
 	} {
 		cl, tr := &clusterTrack{}, &track{}
 		line, _ := cl.lineOf(tr, c.m.kind)
-		line.take(c.minutes, minuteAt(c.upTo), 0)
+		line.take(c.minutes, minuteAt(c.upTo), 0, minuteCover{}, nil)
 		cover := minuteCover{from: minuteAt(0), to: minuteAt(c.upTo)}
 		cl.minuteCover, cl.logCover = cover, cover
 		look, ok := lookOf(cl.spells(tr, c.m, minuteAt(0)))

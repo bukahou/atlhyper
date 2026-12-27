@@ -81,7 +81,9 @@ func playSeeds(t *testing.T, seeds []uint64, quiet time.Duration) []*randomResul
 			t.Run(fmt.Sprint(seed), func(t *testing.T) {
 				t.Parallel()
 				plan := newRandomPlan(seed)
-				plan.quiet = quiet
+				if plan.quiet = quiet; seed > lastMoreSeed { // 都从头到尾十秒一份
+					plan.quiet = liveStep
+				}
 				if *randomClock != 0 {
 					plan.skew = *randomClock
 				}
@@ -215,6 +217,10 @@ func randomBoard(results []*randomResult, golden bool) string {
 	if *randomTexts || slices.ContainsFunc(results, func(r *randomResult) bool { return r != nil && r.plan.theme != "" }) {
 		kinds = append(kinds, moreWrongs...)
 		b.WriteString(moreBoard(results))
+	}
+	if slices.ContainsFunc(results, func(r *randomResult) bool { return r != nil && r.plan.seed > lastMoreSeed }) {
+		kinds = append(kinds, claimWrongs...)
+		b.WriteString(claimBoard(results))
 	}
 	for _, kind := range kinds {
 		fmt.Fprintf(&b, "%s：%d 个种子（%.0f%%），%d 处\n", kind, bySeed[kind], 100*float64(bySeed[kind])/float64(max(all, 1)), total[kind])

@@ -92,7 +92,11 @@ func (w *sceneWorld) uneven(rng *rand.Rand, a *sceneApp, at time.Time, alive int
 	for _, u := range a.uses {
 		waiting += u.waiting(at)
 	}
-	if slow == 1 && len(waits) == 0 && waiting == 0 {
+	share, newer := 0.0, newerWorse{}
+	if len(a.worseRevs) > 0 {
+		share, newer = w.newerAt(a, at)
+	}
+	if slow == 1 && len(waits) == 0 && waiting == 0 && (share == 0 || newer.slower <= 1) {
 		return nil
 	}
 	callees := slices.Sorted(maps.Keys(waits))
@@ -100,6 +104,9 @@ func (w *sceneWorld) uneven(rng *rand.Rand, a *sceneApp, at time.Time, alive int
 		times, plus = 1, waiting
 		if slow != 1 && rng.Float64()*float64(alive) < 1 {
 			times = slow
+		}
+		if share > 0 && newer.slower > 1 && rng.Float64() < share {
+			times *= newer.slower
 		}
 		for _, name := range callees {
 			if rng.Float64() < a.calls[name] {
@@ -170,6 +177,7 @@ func (w *sceneWorld) annotate(d *cluster.Deployment, a *sceneApp, now time.Time)
 	if !w.conditions {
 		return
 	}
+	d.Summary.Paused = a.holding(now)
 	moved := a.revs[a.rev] // 发布最近一次有进展的时刻：新 Pod 建出来、就绪都算
 	for _, p := range a.pods {
 		if p.rev == a.rev {
@@ -193,6 +201,8 @@ func (w *sceneWorld) annotate(d *cluster.Deployment, a *sceneApp, now time.Time)
 	switch {
 	case a.rolledOut == a.rev+1: // 这个版本换完过一次：之后副本再坏，K8s 也不会改说发布没有进展
 		condition("Progressing", "True", "NewReplicaSetAvailable", moved)
+	case a.holding(now):
+		condition("Progressing", "Unknown", "DeploymentPaused", moved)
 	case now.Sub(moved) > 10*time.Minute:
 		condition("Progressing", "False", "ProgressDeadlineExceeded", moved.Add(10*time.Minute))
 	default:

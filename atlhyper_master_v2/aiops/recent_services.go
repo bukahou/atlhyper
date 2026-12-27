@@ -53,7 +53,7 @@ func recentService(row *apm.APMService, at time.Time) {
 		}
 		if !failures && sum.Count >= recentRequests {
 			failures = true
-			if share := float64(sum.Errors) / float64(sum.Count); math.Abs(share-whole) <= 2*math.Sqrt(max(whole, 0.001)*(1-whole)/float64(sum.Count)) {
+			if alikeShares(errorShare(sum), whole, sum.Count) {
 				continue
 			}
 			row.SpanCount, row.ErrorCount = sum.Count, sum.Errors

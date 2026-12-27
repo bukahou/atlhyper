@@ -186,8 +186,14 @@ func TestBuiltin_OfflineClusterNotOpened(t *testing.T) {
 // 与用户的探测条件并存：谁先过线谁开事件，另一边并进去（时间线记是哪一项、哪个域名）
 func TestBuiltin_MergesWithUserCondition(t *testing.T) {
 	h, _, _ := builtinHarness(t, down(4))
-	h.sink.open = []*aiops.Incident{{ID: "inc-user", ClusterID: "c1", State: aiops.StateIncident, Subject: aiops.IngressEntityKey("shop/web"),
-		Source: database.IncidentSourceCondition, ConditionID: "cond-x", StartedAt: h.clock}}
+	mine := probeInput("probe.consecutive_failures", model.ConditionOpAbove, 9) // 这一刻自己没过线：只有自带检测那一条过线
+	mine.Severity = severity.Medium
+	cond, err := h.svc.Create(context.Background(), mine, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.sink.open = []*aiops.Incident{{ID: "inc-user", ClusterID: "c1", State: aiops.StateIncident, Subject: aiops.IngressEntityKey("shop/web"), Severity: severity.Medium,
+		Source: database.IncidentSourceCondition, ConditionID: cond.ID, StartedAt: h.clock.Add(-time.Hour)}}
 	h.advance(0)
 	k := h.sink.kinds()
 	if len(k) != 1 || k[0] != aiops.TransitionConditionMatched || h.sink.transitions[0].IncidentID != "inc-user" || h.sink.transitions[0].Detector == nil {

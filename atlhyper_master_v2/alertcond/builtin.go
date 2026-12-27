@@ -154,7 +154,7 @@ func (v *readingViews) builtinVerdict(it builtinItem) verdict {
 	if len(rs) == 0 {
 		return verdict{}
 	}
-	rs[0].value = float64(it.spec.value(st))
+	rs[0].value, rs[0].errorType = float64(it.spec.value(st)), st.LastErrorType
 	out := verdict{worst: rs[0], has: true, matched: 1, subjectKey: rs[0].entityKey}
 	if it.spec.breached(st) {
 		out.breached = rs
@@ -193,12 +193,16 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 		}
 		if v.has {
 			st.detector.Value = int(v.worst.value)
+			if st.detector.Reason = ""; it.spec.key == model.DetectorProbeUnreachable && v.worst.errorType == probe.ErrorCertExpired {
+				st.detector.Reason = v.worst.errorType
+			}
 		}
 		c := &model.AlertCondition{ID: id, ClusterID: it.clusterID, Source: model.ConditionSourceProbe,
 			Target: model.ConditionTarget{Kind: model.ConditionTargetHost, Name: it.host}, Metric: it.spec.metric,
 			Severity: it.spec.severity, Enabled: it.routed}
 		s.refreshExpected(st)
-		emits, drop := st.step(now, c, v, nil, hosts.lookup(st.clusterID, id), s.planFor(ctx, st, c, now))
+		st.hostGone = hosts.ended(st)
+		emits, drop := st.step(now, c, v, nil, hosts.lookup(st, id, c, v, now), s.planFor(ctx, st, c, now))
 		out = append(out, emits...)
 		if drop {
 			delete(s.states, id)

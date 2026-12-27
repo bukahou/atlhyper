@@ -23,6 +23,10 @@ type StateManager struct {
 	states map[baselineKey]*aiops.BaselineState
 	dirty  map[baselineKey]bool // 需要 flush 的状态
 
+	// keepers 各条基线留着的平时；troubled 各集群里现在有事件开着的实体（keeper.go）
+	keepers  map[baselineKey]*keeper
+	troubled map[string]func(entityKey string) (since time.Time, open bool)
+
 	// 已从内存清掉、库里的行还没删的实体；下一次 flush 时删除
 	removedEntities map[aiops.EntityRef]struct{}
 
@@ -37,6 +41,7 @@ func NewStateManager(repo database.AIOpsBaselineRepository) *StateManager {
 	return &StateManager{
 		states:          make(map[baselineKey]*aiops.BaselineState),
 		dirty:           make(map[baselineKey]bool),
+		keepers:         make(map[baselineKey]*keeper),
 		removedEntities: make(map[aiops.EntityRef]struct{}),
 		anomalies:       make(map[aiops.EntityRef][]*aiops.AnomalyResult),
 		repo:            repo,
@@ -85,7 +90,8 @@ func (m *StateManager) UpdateAt(clusterID string, points []aiops.MetricDataPoint
 		}
 
 		// 执行异常检测
-		result := detectPoint(state, p, now)
+		k := m.keep(key, state, p.Value, now)
+		result := k.describe(detectPoint(state, p, now))
 		m.dirty[key] = true
 
 		if result != nil {
@@ -147,15 +153,7 @@ func (m *StateManager) FlushToDB(ctx context.Context) error {
 			continue
 		}
 		dirtyKeys = append(dirtyKeys, key)
-		dirtyStates = append(dirtyStates, &database.AIOpsBaselineState{
-			ClusterID:  state.ClusterID,
-			EntityKey:  state.EntityKey,
-			MetricName: state.MetricName,
-			EMA:        state.EMA,
-			Variance:   state.Variance,
-			Count:      state.Count,
-			UpdatedAt:  state.UpdatedAt,
-		})
+		dirtyStates = append(dirtyStates, rowOf(state, m.keepers[key]))
 	}
 	m.dirty = make(map[baselineKey]bool)
 	m.mu.Unlock()
@@ -213,20 +211,12 @@ func (m *StateManager) LoadFromDB(ctx context.Context) error {
 			entity:     aiops.EntityRef{ClusterID: s.ClusterID, EntityKey: s.EntityKey},
 			metricName: s.MetricName,
 		}
-		m.states[key] = &aiops.BaselineState{
-			ClusterID:  s.ClusterID,
-			EntityKey:  s.EntityKey,
-			MetricName: s.MetricName,
-			EMA:        s.EMA,
-			Variance:   s.Variance,
-			Count:      s.Count,
-			UpdatedAt:  s.UpdatedAt,
-		}
+		m.states[key], m.keepers[key] = fromRow(s)
 	}
 	return nil
 }
 
-// GetStates 返回某个集群里指定实体的所有基线状态
+// GetStates 返回某个集群里指定实体的所有基线状态（复制的）；事件开着时是留着的平时，不是坏的时候学到的
 func (m *StateManager) GetStates(clusterID, entityKey string) *aiops.EntityBaseline {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -239,7 +229,7 @@ func (m *StateManager) GetStates(clusterID, entityKey string) *aiops.EntityBasel
 	}
 	for key, state := range m.states {
 		if key.entity == entity {
-			result.States = append(result.States, state)
+			result.States = append(result.States, m.keepers[key].usual(state))
 		}
 	}
 	if anomalies, ok := m.anomalies[entity]; ok {
@@ -268,6 +258,7 @@ func (m *StateManager) CleanupStaleEntities(clusterID string, activeKeys map[str
 		}
 		delete(m.states, key)
 		delete(m.dirty, key)
+		delete(m.keepers, key)
 		m.removedEntities[key.entity] = struct{}{}
 		removed++
 	}

@@ -108,7 +108,7 @@ func (p *AlertPipeline) clusterOffline(state *alertState) bool {
 // refreshHolds 每一轮重新判断全部告警的静默与抑制。
 //
 //   - 新被压住的：撤掉分组里待发的内容
-//   - 刚解除的（静默到期、集群恢复上线）且仍在持续：按新告警发出
+//   - 刚解除的（静默到期、集群恢复上线）且仍在持续：按新告警发出；告诉过一次就够的、已经告诉过的不再发
 func (p *AlertPipeline) refreshHolds(current *settings, now time.Time) {
 	for _, fingerprint := range p.sortedFingerprints() {
 		state := p.alerts[fingerprint]
@@ -121,7 +121,7 @@ func (p *AlertPipeline) refreshHolds(current *settings, now time.Time) {
 			state.wantKind = ""
 		case isHeld:
 			p.finalize(state) // 恢复通知还没发出去就被压住了：不发
-		case wasHeld && firing:
+		case wasHeld && firing && !(state.alert.ToldOnce() && state.announced()):
 			state.wantKind, state.force = alert.KindFiring, true
 		}
 	}

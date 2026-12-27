@@ -2,7 +2,7 @@ package wording
 
 // chinese 中文。给模型看的上下文里同样的叫法也取这一份
 var chinese = Copy{
-	Language: Chinese, Memory: zhMemory, NoPods: zhNoPods, Clock: zhClock, Now: zhNow,
+	Language: Chinese, Memory: zhMemory, NoPods: zhNoPods, Clock: zhClock, NodeAgent: zhNodeAgent, Now: zhNow,
 	Words: Words{
 		EntityTypes: map[string]string{
 			"pod": "Pod", "node": "节点", "service": "服务", "ingress": "入口",
@@ -156,6 +156,7 @@ var chinese = Copy{
 		CertExpiring:       "{host} 的证书还剩 {n} 天，没有续期的迹象",
 		CertRenewed:        "{host} 的证书已经续期",
 		ProbeFailing:       "{host} 从外面打不开，连着 {n} 次了",
+		ProbeCertExpired:   "证书过期了",
 		ProbeOpensAgain:    "{host} 从外面打得开了，{span}",
 		SubjectGone:        "对象已经删掉了，不用管了（同名的再出问题会另外通知）",
 		NextIncidentOpened: "好了一阵之后又出了问题，另开了一起，这一起已结束",
@@ -169,13 +170,14 @@ var chinese = Copy{
 		TelemetryQueryFailed: "监控数据查不出来",
 		TelemetryBack:        "监控数据又有了",
 
-		GroupPlatform:  "{targets}",
-		GroupNode:      "{targets}",
-		GroupRelease:   "{targets}",
-		GroupReplicas:  "{targets}",
-		GroupSameTime:  "{targets}",
-		GroupRecovered: "全都好了，{span}",
-		GroupMoved:     "和别的几起合成了一件，之后按那一件通知",
+		GroupPlatform:      "{targets}",
+		GroupNode:          "{targets}",
+		GroupRelease:       "{targets}",
+		GroupReplicas:      "{targets}",
+		GroupSameTime:      "{targets}",
+		GroupRecovered:     "全都好了，{span}",
+		GroupRecoveredSome: "这几个都好了，{span}",
+		GroupMoved:         "和别的几起合成了一件，之后按那一件通知",
 	},
 	Titles: TitleCopy{
 		Risk:             "{object} 风险异常",

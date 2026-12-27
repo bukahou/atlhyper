@@ -6,6 +6,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/wording"
+	"AtlHyper/model_v3/probe"
 )
 
 // now 出了什么事、现在怎样。隔了一阵子才说的，写明里面的数是什么时候的
@@ -14,7 +15,7 @@ func (f *SummaryFacts) now(c *wording.Copy) string {
 	case f.Condition != nil:
 		return aiops.AsOfThen(c, conditionCrossed(c, f.Condition), f.numbersAt)
 	case f.Detector != nil:
-		return joined(c, f.detected(c), f.behind(c))
+		return joined(c, f.detected(c), f.whyUnreachable(c), f.behind(c))
 	case f.saysMemoryKill():
 		return f.MemoryKill.WordsIn(c)
 	case f.Problem == nil && f.Serving == nil:
@@ -131,6 +132,14 @@ func joined(c *wording.Copy, parts ...string) string {
 		}
 	}
 	return text
+}
+
+// whyUnreachable 探测说得清为什么打不开的：证书过期；说不清为空串
+func (f *SummaryFacts) whyUnreachable(c *wording.Copy) string {
+	if f.Detector.Reason != probe.ErrorCertExpired {
+		return ""
+	}
+	return c.Summary.ProbeCertExpired
 }
 
 func certDetector(d *aiops.DetectorTrigger) bool {

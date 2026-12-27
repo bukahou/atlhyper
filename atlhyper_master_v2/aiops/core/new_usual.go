@@ -167,6 +167,12 @@ func (e *engine) AcceptNewUsual(ctx context.Context, incidentID, by string, seen
 		return err
 	}
 	e.sustained.Accept(newUsualsFrom(stored))
+	if e.stateManager != nil {
+		for _, f := range found {
+			e.stateManager.KeepLearned(clusterID, f.Service)
+			e.stateManager.KeepLearned(clusterID, f.Entity)
+		}
+	}
 	e.sm.CloseNewUsual(e.background(), clusterID, incidentID, &aiops.NewUsualDetail{Actor: by, Items: offer.Items})
 	return nil
 }
