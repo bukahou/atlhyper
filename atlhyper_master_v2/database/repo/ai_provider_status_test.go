@@ -14,9 +14,7 @@ func TestAIProviderUpdateStatus_SuccessClearsLastError(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
 	p := &database.AIProvider{Name: "claude", Provider: "anthropic", Model: "m", CreatedAt: now, UpdatedAt: now}
-	if err := db.AIProvider.Create(ctx, p); err != nil {
-		t.Fatal(err)
-	}
+	addModel(t, db, p)
 
 	if err := db.AIProvider.UpdateStatus(ctx, p.ID, "error", "连不上模型服务"); err != nil {
 		t.Fatal(err)

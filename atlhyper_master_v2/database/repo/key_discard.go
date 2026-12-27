@@ -18,14 +18,14 @@ import (
 
 // 存放加密凭据的三个存储（启动日志、核对结果、重新加密的结果里用）
 const (
-	StoreAIProviders     = "ai_providers"
+	StoreAIKeys          = "ai_keys"
 	StoreNotifySMTP      = "notify_smtp"
 	StoreNotifyReceivers = "notify_receivers"
 )
 
 // secretStores 三个存储与报错里的说法（顺序即报错、日志里的顺序）
 var secretStores = []struct{ name, label string }{
-	{StoreAIProviders, "模型 API Key"},
+	{StoreAIKeys, "模型 API Key"},
 	{StoreNotifySMTP, "发件设置"},
 	{StoreNotifyReceivers, "接收人配置"},
 }
@@ -98,12 +98,12 @@ type storedSecret struct {
 // loadStoredSecrets 三个存储里全部的凭据原样值，按（存储、编号）排好
 func loadStoredSecrets(ctx context.Context, db *database.DB, dialect database.Dialect) ([]storedSecret, error) {
 	var secrets []storedSecret
-	providers, err := loadRawAIProviders(ctx, db.Conn, dialect)
+	keys, err := loadRawAIKeys(ctx, db.Conn, dialect)
 	if err != nil {
 		return nil, err
 	}
-	for _, p := range providers {
-		secrets = append(secrets, storedSecret{store: StoreAIProviders, id: p.ID, value: p.APIKey})
+	for _, k := range keys {
+		secrets = append(secrets, storedSecret{store: StoreAIKeys, id: k.ID, value: k.APIKey})
 	}
 	smtp, _, found, err := loadRawNotifySMTP(ctx, db.Conn, dialect)
 	if err != nil {
@@ -190,8 +190,8 @@ func discardUndecryptable(ctx context.Context, db *database.DB, dialect database
 	statements := make([]func() (string, []any), 0, len(undecryptable)+1)
 	for _, s := range undecryptable {
 		switch s.store {
-		case StoreAIProviders:
-			statements = append(statements, func() (string, []any) { return dialect.AIProvider().UpdateAPIKey(s.id, "") })
+		case StoreAIKeys:
+			statements = append(statements, func() (string, []any) { return dialect.AIKey().UpdateAPIKey(s.id, "") })
 		case StoreNotifySMTP:
 			statements = append(statements, func() (string, []any) { return dialect.NotifySMTP().Upsert("", now) })
 		case StoreNotifyReceivers:

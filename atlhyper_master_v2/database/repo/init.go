@@ -56,6 +56,7 @@ func Init(db *database.DB, dialect database.Dialect) {
 	db.Settings = newSettingsRepo(db.Conn, dialect.Settings())
 	db.AIConversation = newAIConversationRepo(db.Conn, dialect.AIConversation())
 	db.AIMessage = newAIMessageRepo(db.Conn, dialect.AIMessage())
+	db.AIKey = newAIKeyRepo(db.Conn, dialect.AIKey())
 	db.AIProvider = newAIProviderRepo(db.Conn, dialect.AIProvider())
 	db.AIModel = newAIProviderModelRepo(db.Conn, dialect.AIProviderModel())
 	db.SLO = newSLORepo(db.Conn, dialect.SLO())

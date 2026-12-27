@@ -1,9 +1,55 @@
-/**
- * 凭据：AtlHyper 自己的谁都不给看
- */
+/** 凭据：AtlHyper 自己的谁都不给看；模型密钥一家厂商填一次 */
 export const credentialsZh = {
   own: {
     content: "这里放着 AtlHyper 自己的凭据（登录、加密、集群接入用的），内容在页面上谁都不给看，管理员也一样。需要时请到集群里取。",
     env: "AtlHyper 自己的凭据，谁都不给看",
+  },
+  // 模型密钥（设置 · AI）
+  keys: {
+    state: { none: "没有密钥（集群身份或自部署）", unreadable: "存着的密钥解不开了，要重新填" },
+    title: "密钥",
+    aside: "一家厂商填一次，接多少个模型都用它",
+    add: "加一把密钥",
+    editTitle: "改密钥",
+    empty: "还没有密钥。接入第一个模型时可以一起填。",
+    address: "发往 {address}",
+    defaultAddress: "发往这家厂商的默认地址",
+    usedBy: "用着它的模型：{models}",
+    unused: "没有模型在用",
+    which: "用哪把密钥",
+    newOne: "填一把新的",
+    vendor: "厂商",
+    name: "备注名",
+    namePlaceholder: "可以不填，比如：公司账号",
+    key: "密钥",
+    keyPlaceholder: "粘贴 API Key",
+    keyKeep: "已保存（{masked}）。留空 = 不换；换了厂商，或接口地址的主机、端口、协议变了，要重新填",
+    keyKeyless: "可以留空：用集群身份免密钥访问（需要在集群里配置）",
+    keySelfHosted: "自部署的可以留空",
+    baseUrl: "接口地址",
+    baseUrlHint: "自部署（比如 Ollama）或走代理时填；留空 = 厂商默认地址",
+    affects: "保存后，用着它的模型都用新的设置：{models}",
+    vendorChanged: "厂商换了，用着它的模型要跟着改模型名：{models}",
+    savedToast: "密钥已保存",
+    deleteTitle: "删除密钥",
+    deleteBody: "删掉之后找不回来，要再用得重新填。",
+    deletedToast: "密钥已删除",
+    inUseTitle: "还有模型在用这把密钥",
+    inUseBody: "用着它的模型：{models}。先给它们换一把密钥，或先删掉它们，再来删这一把。",
+    understood: "知道了",
+    failed: "密钥没保存成功",
+    // 哪一项不合格（后端给的原因代码）；{field} 是下面的叫法
+    problems: {
+      secret_again: "换了厂商或接口地址，密钥要重新填：存着的不会发到新的地方去",
+      required: "这个厂商需要密钥",
+      format: "{field}的写法不对",
+      has_credentials: "接口地址里不能带账号密码",
+      too_long: "{field}最多 {max} 个字",
+      not_allowed: "选的这一项已经用不了，刷新看看",
+      not_creatable: "这家厂商不能再新接了",
+      key_in_use: "还在用它的模型：{models}",
+      just_changed: "这把密钥刚被别人改过，刷新后再改",
+    } as Record<string, string>,
+    fields: { apiKey: "密钥", baseUrl: "接口地址", name: "备注名", provider: "厂商" } as Record<string, string>,
   },
 };

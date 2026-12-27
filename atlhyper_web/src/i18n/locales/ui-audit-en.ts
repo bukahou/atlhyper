@@ -27,7 +27,7 @@ export const auditEn: typeof auditZh = {
   resources: {
     user: "user", session: "sign-in session", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", pod: "Pod", node: "node", secret: "Secret contents", configmap: "ConfigMap contents",
     cluster: "cluster registration", cluster_token: "cluster token", service_account: "service account", api_token: "access token",
-    ai_provider: "AI model", ai_budget: "AI role settings", ai_settings: "AI settings", ai_conversation: "AI conversation",
+    ai_provider: "AI model", ai_key: "AI model key", ai_budget: "AI role settings", ai_settings: "AI settings", ai_conversation: "AI conversation",
     ai_analysis: "AI analysis", ai_recommendation: "AI suggestion", ai_summary: "AI summary", ai_report: "AI report",
     notify_receiver: "notification receiver", notify_rule: "notification rule", notify_rule_order: "rule order", notify_rule_match: "rule match test",
     notify_silence: "silence", maintenance_window: "maintenance window", notify_smtp: "email sending", notify_policy: "notification policy", notify_test: "test message",

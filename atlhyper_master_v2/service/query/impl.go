@@ -172,14 +172,15 @@ func NewOverviewQuery(store datahub.Store, bus mq.Producer, eventRepo database.C
 type AdminQuery struct {
 	eventRepo      database.ClusterEventRepository
 	auditRepo      database.AuditRepository
+	aiKeyRepo      database.AIKeyRepository
 	aiProviderRepo database.AIProviderRepository
 	aiModelRepo    database.AIProviderModelRepository
 	aiBudgetRepo   database.AIRoleBudgetRepository
 }
 
 // NewAdminQuery 创建 AdminQuery
-func NewAdminQuery(eventRepo database.ClusterEventRepository, auditRepo database.AuditRepository, aiProviderRepo database.AIProviderRepository, aiModelRepo database.AIProviderModelRepository, aiBudgetRepo database.AIRoleBudgetRepository) *AdminQuery {
-	return &AdminQuery{eventRepo: eventRepo, auditRepo: auditRepo, aiProviderRepo: aiProviderRepo, aiModelRepo: aiModelRepo, aiBudgetRepo: aiBudgetRepo}
+func NewAdminQuery(eventRepo database.ClusterEventRepository, auditRepo database.AuditRepository, aiKeyRepo database.AIKeyRepository, aiProviderRepo database.AIProviderRepository, aiModelRepo database.AIProviderModelRepository, aiBudgetRepo database.AIRoleBudgetRepository) *AdminQuery {
+	return &AdminQuery{eventRepo: eventRepo, auditRepo: auditRepo, aiKeyRepo: aiKeyRepo, aiProviderRepo: aiProviderRepo, aiModelRepo: aiModelRepo, aiBudgetRepo: aiBudgetRepo}
 }
 
 // GitHubQuery GitHub 集成查询：App 安装信息与仓库配置（满足 service.QueryGitHub）
@@ -250,6 +251,7 @@ func NewServiceAccountQuery(accounts ServiceAccountReader, tokens APITokenReader
 type AdminRepos struct {
 	Audit      database.AuditRepository
 	Command    database.CommandHistoryRepository
+	AIKey      database.AIKeyRepository
 	AIProvider database.AIProviderRepository
 	AIModel    database.AIProviderModelRepository
 	AIBudget   database.AIRoleBudgetRepository
@@ -322,7 +324,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 		AIOpsQuery:    NewAIOpsQuery(deps.Store, deps.AIOpsEngine, deps.AIOpsAI, deps.AdminRepos.AIReport),
 		OverviewQuery: NewOverviewQuery(deps.Store, deps.Bus, deps.EventRepo, deps.AdminRepos.Command),
 		AdminQuery: NewAdminQuery(deps.EventRepo, deps.AdminRepos.Audit,
-			deps.AdminRepos.AIProvider, deps.AdminRepos.AIModel, deps.AdminRepos.AIBudget),
+			deps.AdminRepos.AIKey, deps.AdminRepos.AIProvider, deps.AdminRepos.AIModel, deps.AdminRepos.AIBudget),
 		GitHubQuery:          NewGitHubQuery(deps.GitHubRepos),
 		UserQuery:            NewUserQuery(deps.UserRepo, deps.IdentityRepo),
 		ClusterRegistryQuery: NewClusterRegistryQuery(deps.Store, deps.ClusterRepo, deps.ClusterAuthStatus, deps.ClusterProtocol),

@@ -459,13 +459,9 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pUserManage, "/api/v2/admin/service-accounts/{id}/tokens", "create", "api_token", serviceAccountAdminH.IssueToken)
 	r.routeAudited(mDelete, pUserManage, "/api/v2/admin/service-accounts/{id}/tokens/{tokenId}", "revoke", "api_token", serviceAccountAdminH.RevokeToken)
 
-	r.routeAudited(mPost, pAISettingsWrite, "/api/v2/ai/providers", "create", "ai_provider", aiProviderH.ProvidersHandler)
+	r.registerAIModelWrites(aiProviderH)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/autonomy", "update", database.AuditResourceAIAutonomy, autonomyH.Put)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/writing-language", "update", database.AuditResourceAIWritingLanguage, writingH.Put)
-	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/{id}", "update", "ai_provider", aiProviderH.ProviderHandler)
-	r.routeAudited(mDelete, pAISettingsWrite, "/api/v2/ai/providers/{id}", "delete", "ai_provider", aiProviderH.ProviderHandler)
-	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/{id}/roles", "update", "ai_provider", aiProviderH.ProviderRolesHandler)
-	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/budgets/{role}", "update", "ai_budget", aiProviderH.BudgetHandler)
 
 	// 集群注册表与 Agent 令牌。路径参数 {clusterId} 由 handler 用 PathValue 取出；
 	// 签发令牌的响应体带明文，审计只记请求体与状态码，不记响应体

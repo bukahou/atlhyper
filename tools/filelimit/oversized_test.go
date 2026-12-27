@@ -43,7 +43,6 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/conformance/judge.go":                   544,
 	"atlhyper_master_v2/database/repo/action_plan.go":           390,
 	"atlhyper_master_v2/database/sqlite/action_plan.go":         307,
-	"atlhyper_master_v2/database/sqlite/ai.go":                  336,
 	"atlhyper_master_v2/database/sqlite/aiops_incident.go":      392,
 	"atlhyper_master_v2/datahub/memory/store.go":                335,
 	"atlhyper_master_v2/gateway/handler/observe/observe_apm.go": 374,

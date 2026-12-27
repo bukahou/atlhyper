@@ -45,6 +45,7 @@ type DB struct {
 	Settings        SettingsRepository
 	AIConversation  AIConversationRepository
 	AIMessage       AIMessageRepository
+	AIKey           AIKeyRepository
 	AIProvider      AIProviderRepository
 	AIModel         AIProviderModelRepository
 	SLO             SLORepository
@@ -141,6 +142,7 @@ type Dialect interface {
 	Settings() SettingsDialect
 	AIConversation() AIConversationDialect
 	AIMessage() AIMessageDialect
+	AIKey() AIKeyDialect
 	AIProvider() AIProviderDialect
 	AIProviderModel() AIProviderModelDialect
 	SLO() SLODialect

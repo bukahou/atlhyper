@@ -5,7 +5,7 @@
  * 传进来；没有权限时页面整页显示演示数据（由页面自己取，不经过这里）。
  */
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
-import { createProvider, deleteProvider, getBudgets, listProviders, updateBudget, updateProvider, updateProviderRoles, type AIProvider, type AIRole, type BudgetUpdateRequest, type ProviderCreateRequest, type ProviderUpdateRequest } from "@/api/ai-provider";
+import { createKey, createProvider, deleteKey, deleteProvider, getBudgets, listProviders, updateBudget, updateKey, updateProvider, updateProviderRoles, type AIKeyCreateRequest, type AIProvider, type AIRole, type BudgetUpdateRequest, type ProviderCreateRequest, type ProviderUpdateRequest } from "@/api/ai-provider";
 import { getAutonomy, setAutonomy, type AutonomyUpdate } from "@/api/ai-autonomy";
 import { getWritingLanguage, setWritingLanguage } from "@/api/ai-writing-language";
 import { aiChatKeys, aiSettingsKeys } from "./keys";
@@ -53,20 +53,51 @@ function invalidateProviderAssignments(client: QueryClient): Promise<unknown> {
   ]);
 }
 
-/** 新增 Provider */
+/** 模型要用的密钥：已有的哪一把，或现在填的一把新的 */
+export type KeyChoice = { keyId: number } | { newKey: AIKeyCreateRequest };
+
+/** 带着密钥保存模型：填的是新的时先存密钥；模型没存成就把刚存的那把删掉，重试时不会多出一把 */
+async function withKey<T>(key: KeyChoice, save: (keyId: number) => Promise<T>): Promise<T> {
+  if ("keyId" in key) return save(key.keyId);
+  const created = (await createKey(key.newKey)).data.id;
+  try {
+    return await save(created);
+  } catch (error) {
+    await deleteKey(created).catch(() => undefined); // 没删掉的留在密钥清单里看得到
+    throw error;
+  }
+}
+
+/** 接入模型 */
 export function createAIProviderMutation() {
   return mutationOptions({
-    mutationFn: (newProvider: ProviderCreateRequest) => createProvider(newProvider),
+    mutationFn: ({ key, model }: { key: KeyChoice; model: Omit<ProviderCreateRequest, "keyId"> }) => withKey(key, (keyId) => createProvider({ ...model, keyId })),
     onSuccess: (_created, _newProvider, _onMutateResult, context) => invalidateProviderAssignments(context.client),
   });
 }
 
-/** 修改 Provider。不带 apiKey = 保持已存的 key 不变 */
+/** 修改模型：名字、模型名、说明、换用哪把密钥 */
 export function updateAIProviderMutation() {
   return mutationOptions({
-    mutationFn: ({ providerId, changes }: { providerId: number; changes: ProviderUpdateRequest }) =>
-      updateProvider(providerId, changes),
+    mutationFn: ({ providerId, key, changes }: { providerId: number; key: KeyChoice; changes: Omit<ProviderUpdateRequest, "keyId"> }) =>
+      withKey(key, (keyId) => updateProvider(providerId, { ...changes, keyId })),
     onSuccess: (_updated, _change, _onMutateResult, context) => invalidateProviderAssignments(context.client),
+  });
+}
+
+/** 新建（id 不给）或修改一把密钥：用着它的模型都跟着变 */
+export function saveAIKeyMutation() {
+  return mutationOptions({
+    mutationFn: ({ id, body }: { id?: number; body: AIKeyCreateRequest }) => (id === undefined ? createKey(body) : updateKey(id, body)),
+    onSuccess: (_saved, _change, _onMutateResult, context) => invalidateProviderAssignments(context.client),
+  });
+}
+
+/** 删一把没有模型在用的密钥 */
+export function deleteAIKeyMutation() {
+  return mutationOptions({
+    mutationFn: (id: number) => deleteKey(id),
+    onSettled: (_deleted, _error, _id, _onMutateResult, context) => invalidateProviderAssignments(context.client),
   });
 }
 

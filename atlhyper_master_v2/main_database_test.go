@@ -48,7 +48,8 @@ func openMainDBForTest(t *testing.T, cfg *config.AppConfig) (*database.DB, error
 func seedProvider(t *testing.T, db *database.DB) {
 	t.Helper()
 	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	if err := db.AIProvider.Create(context.Background(), &database.AIProvider{Name: "p", Provider: "anthropic", Model: "m", APIKey: mainDBAPI, CreatedAt: now, UpdatedAt: now}); err != nil {
+	if err := database.AddModelWithKey(context.Background(), db, &database.AIKey{Provider: "anthropic", APIKey: mainDBAPI, CreatedAt: now, UpdatedAt: now},
+		&database.AIProvider{Name: "p", Model: "m", CreatedAt: now, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -104,7 +105,7 @@ func TestOpenMainDatabase_LegacyDatabaseWithoutKeyCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	var sealedBefore string
-	if err := db.Conn.QueryRow("SELECT api_key FROM ai_providers").Scan(&sealedBefore); err != nil {
+	if err := db.Conn.QueryRow("SELECT api_key FROM ai_keys").Scan(&sealedBefore); err != nil {
 		t.Fatal(err)
 	}
 	db.Conn.Close()
@@ -118,7 +119,7 @@ func TestOpenMainDatabase_LegacyDatabaseWithoutKeyCheck(t *testing.T) {
 		t.Fatalf("旧库、密钥对应照常起来：%v", err)
 	}
 	var sealedAfter string
-	if err := db.Conn.QueryRow("SELECT api_key FROM ai_providers").Scan(&sealedAfter); err != nil || sealedAfter != sealedBefore {
+	if err := db.Conn.QueryRow("SELECT api_key FROM ai_keys").Scan(&sealedAfter); err != nil || sealedAfter != sealedBefore {
 		t.Errorf("密钥错的那次启动不该改动凭据：%v", err)
 	}
 	var checks int
@@ -173,8 +174,8 @@ func TestOpenMainDatabase_DiscardUndecryptableWithFingerprint(t *testing.T) {
 	if err != nil || len(providers) != 1 || providers[0].APIKey != "" || providers[0].Name != "p" {
 		t.Fatalf("解不开的模型凭据清掉、模型本身还在：%v %+v", err, providers)
 	}
-	for _, want := range []string{"outcome=discarded", "store=ai_providers count=1", "store=notify_smtp count=0", "store=notify_receivers count=0",
-		"store=ai_providers rotated=0 plaintext=0 undecryptable=0"} {
+	for _, want := range []string{"outcome=discarded", "store=ai_keys count=1", "store=notify_smtp count=0", "store=notify_receivers count=0",
+		"store=ai_keys rotated=0 plaintext=0 undecryptable=0"} {
 		if !strings.Contains(local.String(), want) {
 			t.Errorf("启动日志应有 %q：%s", want, local.String())
 		}

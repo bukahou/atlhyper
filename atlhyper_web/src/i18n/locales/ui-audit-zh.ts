@@ -27,7 +27,7 @@ export const auditZh = {
   resources: {
     user: "用户", session: "登录", deployment: " Deployment", statefulset: " StatefulSet", daemonset: " DaemonSet", pod: " Pod", node: "节点", secret: " Secret 内容", configmap: " ConfigMap 内容",
     cluster: "集群登记", cluster_token: "集群接入令牌", service_account: "服务账号", api_token: "访问令牌",
-    ai_provider: " AI 模型", ai_budget: " AI 用途设置", ai_settings: " AI 设置", ai_conversation: " AI 对话",
+    ai_provider: " AI 模型", ai_key: " AI 模型的密钥", ai_budget: " AI 用途设置", ai_settings: " AI 设置", ai_conversation: " AI 对话",
     ai_analysis: " AI 分析", ai_recommendation: " AI 建议", ai_summary: " AI 摘要", ai_report: " AI 报告",
     notify_receiver: "通知接收人", notify_rule: "通知规则", notify_rule_order: "规则顺序", notify_rule_match: "规则试匹配",
     notify_silence: "静默", maintenance_window: "维护时段", notify_smtp: "发件设置", notify_policy: "通知策略", notify_test: "测试发送",

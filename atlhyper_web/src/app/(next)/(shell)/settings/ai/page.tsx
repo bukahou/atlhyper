@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * 设置 · AI：模型卡片、「用在哪、用了多少」、「AtlHyper 能做到哪一步」、「限制」、「AI 用什么语言写」。
+ * 设置 · AI：模型卡片、模型密钥、「用在哪、用了多少」、「AtlHyper 能做到哪一步」、「限制」、「AI 用什么语言写」。
  * 看：ai.settings.read；改：ai.settings.write。没有看的权限时整页演示数据 + 横幅。
  */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { AIProvider, RoleBudget } from "@/api/ai-provider";
+import type { AIKey, AIProvider, RoleBudget } from "@/api/ai-provider";
 import type { AIAutonomy } from "@/api/ai-autonomy";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
@@ -21,6 +21,9 @@ import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { LockedAction } from "@/ui/states/Locked";
 import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
+import { KeyCards } from "./_parts/KeyCards";
+import { KeyDeleteModal } from "./_parts/KeyDeleteModal";
+import { KeyModal } from "./_parts/KeyModal";
 import { ProviderCards } from "./_parts/ProviderCards";
 import { ProviderModal } from "./_parts/ProviderModal";
 import { UsageTable } from "./_parts/UsageTable";
@@ -35,6 +38,8 @@ import { autonomyFailureKey } from "@/lib/autonomy-failure";
 type Dialog =
   | { kind: "provider"; editing: AIProvider | null }
   | { kind: "deleteProvider"; target: AIProvider }
+  | { kind: "key"; editing: AIKey | null }
+  | { kind: "deleteKey"; target: AIKey }
   | { kind: "budget"; budget: RoleBudget }
   | { kind: "level"; level: Level; autonomy: AIAutonomy }
   | { kind: "allowlist"; level: number; autonomy: AIAutonomy };
@@ -42,6 +47,7 @@ type Dialog =
 export default function AISettingsPage() {
   const { t, language } = useI18n();
   const a = t.ui.ai;
+  const keyText = t.ui.credentials.keys;
   const can = useCan();
   const mode = useSettingsMode("ai");
   const real = mode === "real";
@@ -94,10 +100,20 @@ export default function AISettingsPage() {
           <ProviderCards providers={list.providers} models={list.models} canWrite={canWrite} onEdit={(p) => setDialog({ kind: "provider", editing: p })} onDelete={(p) => setDialog({ kind: "deleteProvider", target: p })} />
         </div>
       </Card>
+      <Card title={keyText.title} aside={<span>{keyText.aside}</span>}>
+        <div className="card-bd">
+          <KeyCards keys={list.keys} models={list.models} canWrite={canWrite} onEdit={(k) => setDialog({ kind: "key", editing: k })} onDelete={(k) => setDialog({ kind: "deleteKey", target: k })} />
+          <div className="row" style={{ marginTop: 12 }}>
+            {canWrite ? <Btn small icon="plus" onClick={() => setDialog({ kind: "key", editing: null })}>{keyText.add}</Btn> : <LockedAction need="ai.settings.write">{keyText.add}</LockedAction>}
+          </div>
+        </div>
+      </Card>
       {real ? <QueryBlock query={budgets}>{usage}</QueryBlock> : usage(demoDataIn(language, mockBudgets))}
       {real ? <QueryBlock query={autonomy}>{autonomyCards}</QueryBlock> : autonomyCards(mockAutonomy)}
       {real ? <QueryBlock query={writing}>{writingCard}</QueryBlock> : writingCard(mockWritingLanguage)}
-      {dialog?.kind === "provider" && <ProviderModal editing={dialog.editing} models={list.models} defaultProvider={list.defaultProvider} onClose={close} />}
+      {dialog?.kind === "provider" && <ProviderModal editing={dialog.editing} list={list} onClose={close} />}
+      {dialog?.kind === "key" && <KeyModal editing={dialog.editing} models={list.models} defaultProvider={list.defaultProvider} onClose={close} />}
+      {dialog?.kind === "deleteKey" && <KeyDeleteModal target={dialog.target} onClose={close} />}
       {dialog?.kind === "budget" && <BudgetModal budget={dialog.budget} providers={list.providers} autonomy={real ? autonomy.data : mockAutonomy} onClose={close} />}
     </>
   );

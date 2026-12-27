@@ -26,7 +26,7 @@ export const auditJa: typeof auditZh = {
   resources: {
     user: "ユーザー", session: "ログイン", deployment: "Deployment ", statefulset: "StatefulSet ", daemonset: "DaemonSet ", pod: "Pod ", node: "ノード", secret: "Secret の内容", configmap: "ConfigMap の内容",
     cluster: "クラスター登録", cluster_token: "クラスター接続トークン", service_account: "サービスアカウント", api_token: "アクセストークン",
-    ai_provider: "AI モデル", ai_budget: "AI 用途の設定", ai_settings: "AI 設定", ai_conversation: "AI 会話",
+    ai_provider: "AI モデル", ai_key: "AI モデルのキー", ai_budget: "AI 用途の設定", ai_settings: "AI 設定", ai_conversation: "AI 会話",
     ai_analysis: "AI 分析", ai_recommendation: "AI 提案", ai_summary: "AI 要約", ai_report: "AI レポート",
     notify_receiver: "通知の送信先", notify_rule: "通知ルール", notify_rule_order: "ルールの順序", notify_rule_match: "ルールの照合テスト",
     notify_silence: "サイレンス", maintenance_window: "メンテナンス時間帯", notify_smtp: "送信設定", notify_policy: "通知ポリシー", notify_test: "テスト送信",

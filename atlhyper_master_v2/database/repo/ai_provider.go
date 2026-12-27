@@ -6,7 +6,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/common/logger"
@@ -24,10 +23,6 @@ func newAIProviderRepo(db *sql.DB, dialect database.AIProviderDialect) *aiProvid
 }
 
 func (r *aiProviderRepo) Create(ctx context.Context, p *database.AIProvider) error {
-	if err := encryptAPIKey(p); err != nil {
-		return err
-	}
-
 	query, args := r.dialect.Insert(p)
 	result, err := r.db.ExecContext(ctx, query, args...)
 	if err != nil {
@@ -42,10 +37,6 @@ func (r *aiProviderRepo) Create(ctx context.Context, p *database.AIProvider) err
 }
 
 func (r *aiProviderRepo) Update(ctx context.Context, p *database.AIProvider) error {
-	if err := encryptAPIKey(p); err != nil {
-		return err
-	}
-
 	query, args := r.dialect.Update(p)
 	_, err := r.db.ExecContext(ctx, query, args...)
 	return err
@@ -137,38 +128,7 @@ func (r *aiProviderRepo) UpdateStatus(ctx context.Context, id int64, status, err
 
 var _ database.AIProviderRepository = (*aiProviderRepo)(nil)
 
-// encryptAPIKey API Key 落库前加密；没有加密器时拒绝（宁可拒绝，也不存明文）
-func encryptAPIKey(p *database.AIProvider) error {
-	if p.APIKey == "" {
-		return nil
-	}
-	if secretsKeyring == nil {
-		return database.ErrEncryptionUnavailable
-	}
-	encrypted, err := secretsKeyring.Encrypt(p.APIKey)
-	if err != nil {
-		return fmt.Errorf("加密 API Key 失败: %w", err)
-	}
-	p.APIKey = encrypted
-	return nil
-}
-
-// decryptAPIKey 读出后解密。解不开（加密密钥换过、数据损坏）时按没有填 API Key 处理：
-// 调用会因缺少 API Key 失败并在设置页留下错误，管理员重新填写即可；⛔ 不把密文当 API Key 发给模型厂商
+// decryptAPIKey 它用的那把密钥，读出后解密
 func decryptAPIKey(p *database.AIProvider) {
-	if p.APIKey == "" {
-		return
-	}
-	if secretsKeyring == nil {
-		log.Error("没有加密器，无法读取 API Key", "provider", p.ID)
-		p.APIKey = ""
-		return
-	}
-	decrypted, err := secretsKeyring.Decrypt(p.APIKey)
-	if err != nil {
-		log.Error("API Key 无法解密，按未填写处理（请在 AI 设置中重新填写）", "provider", p.ID)
-		p.APIKey = ""
-		return
-	}
-	p.APIKey = decrypted
+	p.APIKey, p.KeyUnreadable = openAPIKey(p.APIKey, "provider", p.ID)
 }

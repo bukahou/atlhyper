@@ -98,6 +98,7 @@ test.describe("英文", () => {
         ["新建静默", paths.notify("silence"), (t) => t.notifications.silences.add],
         ["新建维护时段", paths.notify("maintenance"), (t) => t.ui.maintenance.add],
         ["接入模型", paths.settings("ai"), (t) => t.ui.ai.connect],
+        ["加密钥", paths.settings("ai"), (t) => t.ui.credentials.keys.add],
         ["改用途的设置", paths.settings("ai"), (t) => t.ui.ai.editBudget],
         ["改白名单", paths.settings("ai"), (t) => t.ui.ai.limits.edit],
         ["新建用户", paths.settings("members"), (t) => t.ui.members.newUser],

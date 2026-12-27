@@ -31,7 +31,7 @@ func RekeyStoredSecrets(ctx context.Context, db *database.DB, dialect database.D
 		name  string
 		rekey func(context.Context, *sql.DB, database.Dialect) (RekeyCounts, error)
 	}{
-		{StoreAIProviders, rekeyAIProviders},
+		{StoreAIKeys, rekeyAIKeys},
 		{StoreNotifySMTP, rekeyNotifySMTP},
 		{StoreNotifyReceivers, rekeyNotifyReceivers},
 	}
@@ -90,46 +90,22 @@ func execStatementsInTx(ctx context.Context, conn *sql.DB, statements []func() (
 	return tx.Commit()
 }
 
-// loadRawAIProviders 全部模型服务（含已删除的），API Key 是原样的密文：仓库的读取方法会先解密，这里要看密文本身
-func loadRawAIProviders(ctx context.Context, conn *sql.DB, dialect database.Dialect) ([]*database.AIProvider, error) {
-	d := dialect.AIProvider()
-	query, args := d.SelectAllIncludingDeleted()
-	rows, err := conn.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	var providers []*database.AIProvider
-	for rows.Next() {
-		p, err := d.ScanRow(rows)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
-		providers = append(providers, p)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	return providers, rows.Err()
-}
-
-func rekeyAIProviders(ctx context.Context, conn *sql.DB, dialect database.Dialect) (RekeyCounts, error) {
-	d := dialect.AIProvider()
-	providers, err := loadRawAIProviders(ctx, conn, dialect)
+func rekeyAIKeys(ctx context.Context, conn *sql.DB, dialect database.Dialect) (RekeyCounts, error) {
+	keys, err := loadRawAIKeys(ctx, conn, dialect)
 	if err != nil {
 		return RekeyCounts{}, err
 	}
 
 	var counts RekeyCounts
 	var statements []func() (string, []any)
-	for _, p := range providers {
-		sealed, changed, err := resealIfNeeded(p.APIKey, &counts)
+	for _, k := range keys {
+		sealed, changed, err := resealIfNeeded(k.APIKey, &counts)
 		if err != nil {
 			return counts, err
 		}
 		if changed {
-			id := p.ID
-			statements = append(statements, func() (string, []any) { return d.UpdateAPIKey(id, sealed) })
+			id := k.ID
+			statements = append(statements, func() (string, []any) { return dialect.AIKey().UpdateAPIKey(id, sealed) })
 		}
 	}
 	return counts, execStatementsInTx(ctx, conn, statements)

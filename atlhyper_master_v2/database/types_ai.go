@@ -51,7 +51,6 @@ type AIMessage struct {
 	CreatedAt         time.Time
 }
 
-// AIProvider AI 提供商配置
 // AI 提供商的状态：最近一次调用的结果
 const (
 	AIProviderStatusUnknown = "unknown" // 建好后还没调用过
@@ -59,14 +58,20 @@ const (
 	AIProviderStatusError   = "error"   // 最近一次调用失败
 )
 
+// AIProvider 接入的一个模型：用哪把密钥、哪个模型名、负责哪些用途、用了多少
 type AIProvider struct {
 	ID          int64
 	Name        string // 显示名称 (例: "Gemini本番", "OpenAI予備")
-	Provider    string // gemini / openai / anthropic / ollama
-	APIKey      string
+	KeyID       int64  // 用哪一把密钥（AIKey）
 	Model       string
-	BaseURL     string // 自定义 API 地址（Ollama 等自部署服务使用）
 	Description string // 说明・备注
+
+	// 以下几项取自它用的那把密钥，读出来时一起带上；⛔ 写模型时不看它们，要改去改那把密钥
+	Provider string // 厂商：gemini / openai / anthropic / ollama / bedrock
+	APIKey   string // 解开之后的；没有或解不开时为空
+	BaseURL  string // 自定义 API 地址（Ollama 等自部署服务使用）
+	// KeyUnreadable 存着密钥，但现有的加密密钥解不开（见 AIKey.Unreadable）
+	KeyUnreadable bool
 
 	// 角色路由
 	Roles                 []string // JSON 解码后的角色列表: ["background","chat"]

@@ -36,19 +36,17 @@ func hasKeyCheck(t *testing.T, db *database.DB) bool {
 	return s != nil
 }
 
-// createProviderWithKey 用 secret 加密写一条模型凭据（直接写密文，模拟旧版本留下的行）
+// createProviderWithKey 用 secret 加密写一条模型凭据（直接写密文，模拟旧版本留下的行），返回那把密钥的编号
 func createProviderWithKey(t *testing.T, db *database.DB, name, secret string) int64 {
 	t.Helper()
 	ctx := context.Background()
 	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	p := &database.AIProvider{Name: name, Provider: "openai", Model: "m", CreatedAt: now, UpdatedAt: now}
-	if err := db.AIProvider.Create(ctx, p); err != nil {
+	addModel(t, db, p)
+	if _, err := db.Conn.ExecContext(ctx, "UPDATE ai_keys SET api_key = ? WHERE id = ?", sealWithKey(t, secret, rekeyAPIKey), p.KeyID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Conn.ExecContext(ctx, "UPDATE ai_providers SET api_key = ? WHERE id = ?", sealWithKey(t, secret, rekeyAPIKey), p.ID); err != nil {
-		t.Fatal(err)
-	}
-	return p.ID
+	return p.KeyID
 }
 
 // 新库：写入校验值；再启动就是 matched
@@ -78,7 +76,7 @@ func TestCheckEncryptionKey_LegacyDatabaseWrongKey(t *testing.T) {
 	db := openTestDB(t)
 	id := createProviderWithKey(t, db, "p", rekeyPrimaryKey)
 	var before string
-	_ = db.Conn.QueryRow("SELECT api_key FROM ai_providers WHERE id = ?", id).Scan(&before)
+	_ = db.Conn.QueryRow("SELECT api_key FROM ai_keys WHERE id = ?", id).Scan(&before)
 
 	setKeys(t, rekeyUnknownKey)
 	if _, err := checkKey(t, db); !errors.Is(err, database.ErrEncryptionKeyMismatch) {
@@ -88,7 +86,7 @@ func TestCheckEncryptionKey_LegacyDatabaseWrongKey(t *testing.T) {
 		t.Error("密钥错时不该写校验值")
 	}
 	var after string
-	_ = db.Conn.QueryRow("SELECT api_key FROM ai_providers WHERE id = ?", id).Scan(&after)
+	_ = db.Conn.QueryRow("SELECT api_key FROM ai_keys WHERE id = ?", id).Scan(&after)
 	if after != before {
 		t.Error("凭据被改动了")
 	}
@@ -110,7 +108,7 @@ func TestCheckEncryptionKey_LegacyDatabasePartlyUndecryptable(t *testing.T) {
 
 	plain := openTestDB(t)
 	plainID := createProviderWithKey(t, plain, "plain", rekeyPrimaryKey)
-	if _, err := plain.Conn.Exec("UPDATE ai_providers SET api_key = 'plain-api-key-placeholder' WHERE id = ?", plainID); err != nil {
+	if _, err := plain.Conn.Exec("UPDATE ai_keys SET api_key = 'plain-api-key-placeholder' WHERE id = ?", plainID); err != nil {
 		t.Fatal(err)
 	}
 	if got := mustCheckKey(t, plain, repo.KeyCheckCreated); got.Probed != 0 {

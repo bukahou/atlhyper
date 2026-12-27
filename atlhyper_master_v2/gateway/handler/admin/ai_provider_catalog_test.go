@@ -8,13 +8,18 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/service"
 )
 
 // catalogSvc 模型目录按给定的厂商返回，新建时照常保存
 type catalogSvc struct {
-	stubProviderSvc
+	service.Service
 	vendors []string
 }
+
+func (s *catalogSvc) ListAIKeys(context.Context) ([]*database.AIKey, error) { return nil, nil }
+
+func (s *catalogSvc) CreateAIKey(context.Context, *database.AIKey) error { return nil }
 
 func (s *catalogSvc) ListAIModels(context.Context) ([]*database.AIProviderModel, error) {
 	out := make([]*database.AIProviderModel, 0, len(s.vendors))
@@ -81,9 +86,8 @@ func TestListProviders_KeyRequirementMatchesCreateValidation(t *testing.T) {
 		if !m.Creatable {
 			continue
 		}
-		h := NewAIProviderHandler(&stubProviderSvc{})
-		rec := postJSON(t, h.ProvidersHandler, http.MethodPost, "/api/v2/ai/providers",
-			`{"name":"n","provider":"`+m.Provider+`","model":"x","baseUrl":"http://llm.example.com"}`)
+		h := NewAIProviderHandler(&catalogSvc{})
+		rec := postJSON(t, h.AIKeysHandler, http.MethodPost, "/api/v2/ai/keys", `{"provider":"`+m.Provider+`","baseUrl":"http://llm.example.com"}`)
 		wantCreated := m.KeyRequirement != "required"
 		if gotCreated := rec.Code == http.StatusCreated; gotCreated != wantCreated {
 			t.Errorf("%s：清单写 %s，不填密钥新建得到 %d", m.Provider, m.KeyRequirement, rec.Code)
@@ -98,9 +102,8 @@ func TestListProviders_CreatableMatchesCreateValidation(t *testing.T) {
 	creatable := map[string]bool{}
 	for _, m := range resp.Models {
 		creatable[m.Provider] = m.Creatable
-		h := NewAIProviderHandler(&stubProviderSvc{})
-		rec := postJSON(t, h.ProvidersHandler, http.MethodPost, "/api/v2/ai/providers",
-			`{"name":"n","provider":"`+m.Provider+`","apiKey":"sk-placeholder-0000","model":"x","baseUrl":"http://llm.example.com"}`)
+		h := NewAIProviderHandler(&catalogSvc{})
+		rec := postJSON(t, h.AIKeysHandler, http.MethodPost, "/api/v2/ai/keys", `{"provider":"`+m.Provider+`","apiKey":"sk-placeholder-0000","baseUrl":"http://llm.example.com"}`)
 		if gotCreated := rec.Code == http.StatusCreated; gotCreated != m.Creatable {
 			t.Errorf("%s：清单写 creatable=%v，带密钥新建得到 %d %s", m.Provider, m.Creatable, rec.Code, rec.Body)
 		}

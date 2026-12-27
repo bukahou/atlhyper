@@ -6,15 +6,23 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// isValidBaseURL 校验 BaseURL 格式
-func isValidBaseURL(rawURL string) bool {
-	u, err := url.Parse(rawURL)
-	if err != nil {
-		return false
+// baseURLProblem 接口地址哪里不合格；空串（用默认地址）与合格的返回空串
+func baseURLProblem(rawURL string) string {
+	if rawURL == "" {
+		return ""
 	}
-	return (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+	u, err := url.Parse(rawURL)
+	switch {
+	case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "":
+		return model.ProblemFormat
+	case u.User != nil:
+		return model.ProblemHasCredentials // 地址会给能看设置的人看
+	}
+	return ""
 }
 
 // normalizeAPIKey 清理粘贴带入的杂质（用户 2026-10-12 批准 B2）

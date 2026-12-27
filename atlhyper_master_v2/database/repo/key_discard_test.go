@@ -32,7 +32,7 @@ func mismatchOf(t *testing.T, err error) *repo.KeyMismatchError {
 	return mismatch
 }
 
-// rawSecrets 三个存储里原样的值（模型 id → API Key 密文、发件设置、接收人 id → 配置密文）与校验值
+// rawSecrets 三个存储里原样的值（密钥 id → API Key 密文、发件设置、接收人 id → 配置密文）与校验值
 type rawSecrets struct {
 	apiKeys   map[int64]string
 	smtp      string
@@ -58,7 +58,7 @@ func readRawSecrets(t *testing.T, db *database.DB) rawSecrets {
 			into[id] = v
 		}
 	}
-	scan("SELECT id, api_key FROM ai_providers", out.apiKeys)
+	scan("SELECT id, api_key FROM ai_keys", out.apiKeys)
 	scan("SELECT id, config FROM notify_receivers", out.receivers)
 	_ = db.Conn.QueryRow("SELECT config FROM notify_smtp WHERE id = 1").Scan(&out.smtp)
 	_ = db.Conn.QueryRow("SELECT value FROM settings WHERE key = ?", keyCheckSettingKey).Scan(&out.keyCheck)
@@ -112,7 +112,7 @@ func TestCheckEncryptionKey_DiscardBoundToThisMismatch(t *testing.T) {
 
 	_, err := checkKeyWith(t, db, "")
 	mismatch := mismatchOf(t, err)
-	want := map[string]int{repo.StoreAIProviders: 1, repo.StoreNotifySMTP: 1, repo.StoreNotifyReceivers: 1}
+	want := map[string]int{repo.StoreAIKeys: 1, repo.StoreNotifySMTP: 1, repo.StoreNotifyReceivers: 1}
 	for store, n := range want {
 		if mismatch.Undecryptable[store] != n {
 			t.Errorf("报错里 %s 解不开 %d 条，want %d（%v）", store, mismatch.Undecryptable[store], n, mismatch.Undecryptable)
@@ -215,11 +215,11 @@ func TestCheckEncryptionKey_DiscardLegacyDatabase(t *testing.T) {
 
 	_, err := checkKeyWith(t, db, "")
 	mismatch := mismatchOf(t, err)
-	if mismatch.Undecryptable[repo.StoreAIProviders] != 1 || hasKeyCheck(t, db) {
+	if mismatch.Undecryptable[repo.StoreAIKeys] != 1 || hasKeyCheck(t, db) {
 		t.Fatalf("%+v；没设开关时不写校验值", mismatch)
 	}
 	got, err := checkKeyWith(t, db, mismatch.Fingerprint)
-	if err != nil || got.Outcome != repo.KeyCheckDiscarded || got.Discarded[repo.StoreAIProviders] != 1 {
+	if err != nil || got.Outcome != repo.KeyCheckDiscarded || got.Discarded[repo.StoreAIKeys] != 1 {
 		t.Fatalf("(%+v, %v)", got, err)
 	}
 	if raw := readRawSecrets(t, db); raw.apiKeys[id] != "" || raw.keyCheck == "" {
@@ -239,7 +239,7 @@ func TestCheckEncryptionKey_DiscardTamperedValue(t *testing.T) {
 		}
 		_, err := checkKeyWith(t, db, "")
 		mismatch := mismatchOf(t, err)
-		if got, err := checkKeyWith(t, db, mismatch.Fingerprint); err != nil || got.Outcome != repo.KeyCheckDiscarded || got.Discarded[repo.StoreAIProviders] != 0 {
+		if got, err := checkKeyWith(t, db, mismatch.Fingerprint); err != nil || got.Outcome != repo.KeyCheckDiscarded || got.Discarded[repo.StoreAIKeys] != 0 {
 			t.Fatalf("%s：(%+v, %v)", value, got, err)
 		}
 		if raw := readRawSecrets(t, db); raw.apiKeys[id] == "" {

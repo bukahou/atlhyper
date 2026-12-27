@@ -17,12 +17,13 @@ import (
 type ProviderResponse struct {
 	ID                    int64    `json:"id"`
 	Name                  string   `json:"name"`
-	Provider              string   `json:"provider"`
+	KeyID                 int64    `json:"keyId"`    // 用哪一把密钥（列表的 keys 里）
+	Provider              string   `json:"provider"` // 厂商、地址、掩码、状态取自那把密钥
 	Model                 string   `json:"model"`
 	BaseURL               string   `json:"baseUrl,omitempty"`
 	Description           string   `json:"description"`
 	APIKeyMasked          string   `json:"apiKeyMasked"`
-	APIKeySet             bool     `json:"apiKeySet"`
+	KeyState              string   `json:"keyState"`
 	Roles                 []string `json:"roles"`
 	ContextWindowOverride int      `json:"contextWindowOverride"`
 	Status                string   `json:"status"`
@@ -41,9 +42,58 @@ type AISettingsResponse struct {
 	ChatReady bool `json:"chatReady"`
 }
 
-// ProviderListResponse 模型列表：已接入的模型、AI 设置、可选的厂商与各家的预设模型
+// 一把密钥的状态
+const (
+	aiKeySet        = "set"        // 存着
+	aiKeyNone       = "none"       // 没有密钥：集群身份，或自己部署的服务
+	aiKeyUnreadable = "unreadable" // 存着，但现有的加密密钥解不开，要重新填
+)
+
+func keyState(apiKey string, unreadable bool) string {
+	switch {
+	case apiKey != "":
+		return aiKeySet
+	case unreadable:
+		return aiKeyUnreadable
+	}
+	return aiKeyNone
+}
+
+// AIKeyResponse 一把模型密钥：只给掩码
+type AIKeyResponse struct {
+	ID        int64       `json:"id"`
+	Name      string      `json:"name"` // 备注名，可空
+	Provider  string      `json:"provider"`
+	BaseURL   string      `json:"baseUrl"` // 空 = 这家的默认地址
+	State     string      `json:"state"`
+	Masked    string      `json:"masked"` // state 不是 set 时为空
+	UsedBy    []AIKeyUser `json:"usedBy"` // 用着它的模型；没有为空数组
+	UpdatedAt string      `json:"updatedAt"`
+}
+
+// AIKeyUser 用着一把密钥的模型
+type AIKeyUser struct {
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Model string `json:"model"`
+}
+
+// toAIKeyResponse providers 是现在全部的模型（从里面挑出用着它的）
+func toAIKeyResponse(k *database.AIKey, providers []*database.AIProvider) AIKeyResponse {
+	out := AIKeyResponse{ID: k.ID, Name: k.Name, Provider: k.Provider, BaseURL: k.BaseURL, State: keyState(k.APIKey, k.Unreadable), Masked: maskAPIKey(k.APIKey),
+		UsedBy: []AIKeyUser{}, UpdatedAt: k.UpdatedAt.UTC().Format(time.RFC3339)}
+	for _, p := range providers {
+		if p.KeyID == k.ID {
+			out.UsedBy = append(out.UsedBy, AIKeyUser{ID: p.ID, Name: p.Name, Model: p.Model})
+		}
+	}
+	return out
+}
+
+// ProviderListResponse 模型列表：已接入的模型、模型密钥、AI 设置、可选的厂商与各家的预设模型
 type ProviderListResponse struct {
 	Providers       []ProviderResponse  `json:"providers"`
+	Keys            []AIKeyResponse     `json:"keys"`
 	Settings        AISettingsResponse  `json:"settings"`
 	Models          []ProviderModelInfo `json:"models"`
 	DefaultProvider string              `json:"defaultProvider"` // 新建时默认选中的厂商（models 里的一家）
@@ -58,23 +108,19 @@ type ProviderModelInfo struct {
 	Creatable      bool     `json:"creatable"`
 }
 
-// ProviderCreateRequest プロバイダー作成リクエスト
+// ProviderCreateRequest 接入一个模型：用哪把密钥、哪个模型
 type ProviderCreateRequest struct {
 	Name        string `json:"name"`
-	Provider    string `json:"provider"`
-	APIKey      string `json:"apiKey"`
+	KeyID       int64  `json:"keyId"`
 	Model       string `json:"model"`
-	BaseURL     string `json:"baseUrl"`
 	Description string `json:"description"`
 }
 
-// ProviderUpdateRequest プロバイダー更新リクエスト
+// ProviderUpdateRequest 改一个模型；不给的不改
 type ProviderUpdateRequest struct {
 	Name        *string `json:"name,omitempty"`
-	Provider    *string `json:"provider,omitempty"`
-	APIKey      *string `json:"apiKey,omitempty"`
+	KeyID       *int64  `json:"keyId,omitempty"`
 	Model       *string `json:"model,omitempty"`
-	BaseURL     *string `json:"baseUrl,omitempty"`
 	Description *string `json:"description,omitempty"`
 }
 
@@ -101,12 +147,13 @@ func toProviderResponse(p *database.AIProvider) ProviderResponse {
 	resp := ProviderResponse{
 		ID:                    p.ID,
 		Name:                  p.Name,
+		KeyID:                 p.KeyID,
 		Provider:              p.Provider,
 		Model:                 p.Model,
 		BaseURL:               p.BaseURL,
 		Description:           p.Description,
 		APIKeyMasked:          maskAPIKey(p.APIKey),
-		APIKeySet:             p.APIKey != "",
+		KeyState:              keyState(p.APIKey, p.KeyUnreadable),
 		Roles:                 roles,
 		ContextWindowOverride: p.ContextWindowOverride,
 		Status:                p.Status,

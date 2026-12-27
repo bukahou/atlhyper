@@ -1,0 +1,74 @@
+import { AxiosError, type AxiosResponse } from "axios";
+import { describe, expect, it } from "vitest";
+import type { AIKey, ProviderModelInfo } from "@/api/ai-provider";
+import { credentialsZh } from "@/i18n/locales/ui-credentials-zh";
+import { credentialsJa } from "@/i18n/locales/ui-credentials-ja";
+import { credentialsEn } from "@/i18n/locales/ui-credentials-en";
+import { keyCreateBody, keyDraftOf, keyFailureText, keyLabel, keyRequirementOf, keyUpdateChanges, newKeyMissing, vendorOptions } from "./ai-key-form";
+
+const models = [
+  { provider: "gemini", name: "Google Gemini", models: ["gemini-a"], keyRequirement: "required", creatable: false },
+  { provider: "openai", name: "OpenAI", models: ["gpt-a"], keyRequirement: "required", creatable: true },
+  { provider: "anthropic", name: "Anthropic Claude", models: ["claude-a"], keyRequirement: "clusterIdentity", creatable: true },
+  { provider: "bedrock", name: "AWS Bedrock", models: ["b-a"], keyRequirement: "required", creatable: false },
+] as ProviderModelInfo[];
+
+const saved = (over: Partial<AIKey> = {}): AIKey => ({ id: 4, name: "", provider: "openai", baseUrl: "https://api.example.com/v1", state: "set", masked: "sk-a****5678", usedBy: [], updatedAt: "2026-12-01T00:00:00Z", ...over });
+
+const refusal = (status: number, data: unknown) => new AxiosError("x", undefined, undefined, undefined, { status, data } as AxiosResponse);
+
+describe("vendorOptions", () => {
+  it("新建只列可选的；编辑已接入的不可新建厂商时仍列出它自己（按清单的顺序）", () => {
+    expect(vendorOptions(models, null).map((v) => v.provider)).toEqual(["openai", "anthropic"]);
+    expect(vendorOptions(models, "bedrock").map((v) => v.provider)).toEqual(["openai", "anthropic", "bedrock"]);
+  });
+});
+
+describe("要不要密钥", () => {
+  it("按后端随清单给的 keyRequirement；清单里没有的厂商按必须填算", () => {
+    const draft = keyDraftOf(null, "openai");
+    expect(newKeyMissing(draft, models)).toBe(true);
+    expect(newKeyMissing({ ...draft, apiKey: "k" }, models)).toBe(false);
+    expect(newKeyMissing({ ...draft, provider: "anthropic" }, models)).toBe(false);
+    expect(keyRequirementOf(models, "unknown")).toBe("required");
+  });
+});
+
+describe("请求体", () => {
+  it("编辑：密钥不回显，留空不传（不换）；地址空串照传（换回默认地址）", () => {
+    const draft = keyDraftOf(saved({ name: "work" }), "anthropic");
+    expect(draft).toEqual({ name: "work", provider: "openai", apiKey: "", baseUrl: "https://api.example.com/v1" });
+    expect(keyUpdateChanges({ ...draft, baseUrl: " " })).toEqual({ name: "work", provider: "openai", baseUrl: "" });
+    expect(keyUpdateChanges({ ...draft, apiKey: " new " }).apiKey).toBe("new");
+  });
+  it("新建：两侧空白去掉", () => {
+    expect(keyCreateBody({ name: " a ", provider: "openai", apiKey: " k\n", baseUrl: "" })).toEqual({ name: "a", provider: "openai", apiKey: "k", baseUrl: "" });
+  });
+});
+
+describe("keyLabel", () => {
+  const state = { set: "", none: "none", unreadable: "unreadable" };
+  it("厂商与掩码；有备注名的放最前，没有密钥的写明", () => {
+    expect(keyLabel(saved(), models, state)).toBe("OpenAI · sk-a****5678");
+    expect(keyLabel(saved({ name: "work", state: "none", masked: "", provider: "anthropic" }), models, state)).toBe("work · Anthropic Claude · none");
+  });
+});
+
+describe("keyFailureText", () => {
+  it("按原因代码写成话：还在用的列出是哪几个，字段写成表单上的叫法", () => {
+    const zh = credentialsZh.keys;
+    expect(keyFailureText(refusal(409, { field: "id", problem: "key_in_use", params: { models: ["甲", "乙"] } }), zh, "、")).toBe("还在用它的模型：甲、乙");
+    expect(keyFailureText(refusal(400, { field: "name", problem: "too_long", params: { max: 80 } }), zh, "、")).toBe("备注名最多 80 个字");
+    expect(keyFailureText(refusal(400, { field: "apiKey", problem: "secret_again" }), zh, "、")).toBe(zh.problems.secret_again);
+  });
+  it("没有代码、不认识的代码、不是请求错误：空串", () => {
+    for (const error of [refusal(500, { error: "x" }), refusal(400, { field: "x", problem: "new_kind" }), new Error("x")]) expect(keyFailureText(error, credentialsZh.keys, "、")).toBe("");
+  });
+  it("三种语言都写全了后端会给的几种", () => {
+    const codes = ["secret_again", "required", "format", "has_credentials", "too_long", "not_allowed", "not_creatable", "key_in_use", "just_changed"];
+    for (const copy of [credentialsZh, credentialsJa, credentialsEn]) {
+      expect(codes.filter((code) => !copy.keys.problems[code])).toEqual([]);
+      expect(["apiKey", "baseUrl", "name", "provider"].filter((field) => !copy.keys.fields[field])).toEqual([]);
+    }
+  });
+});
