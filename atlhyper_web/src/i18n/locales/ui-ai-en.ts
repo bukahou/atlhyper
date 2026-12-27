@@ -39,8 +39,8 @@ export const aiEn: typeof aiZh = {
     chat: "Runs when someone asks",
     off: "Doesn’t run automatically",
     manual: "Runs only when someone selects Analyze",
-    everyIncident: "Runs when an incident opens and each time it escalates to an active incident. After a recurrence there is a limit; see “{card}”",
-    atLeast: "Runs for incidents of {severity} severity or above: when they open and each time they escalate to an active incident. After a recurrence there is a limit; see “{card}”",
+    everyIncident: "Runs when an incident opens, and again when it escalates to an active incident unless a result already exists and nothing new has happened since. After a recurrence there is a limit; see “{card}”",
+    atLeast: "Runs for incidents of {severity} severity or above: when they open, and again when they escalate to an active incident unless a result already exists and nothing new has happened since. After a recurrence there is a limit; see “{card}”",
     window: "Only between {start} and {end}. ",
   },
   providerModal: {
@@ -100,7 +100,7 @@ export const aiEn: typeof aiZh = {
       automatic: "Calls models automatically according to the trigger settings. The cost counts toward each role’s budget.",
     },
     schedule: "Automatic investigations only run during the hours you set (change them under Deep analysis in “Roles and usage” below).",
-    recurrence: "Incidents that reach the configured severity are investigated automatically: when they open, and each time they escalate to an active incident. If the same incident keeps recurring, there is at least {after} between automatic investigations and at most {n} in 24 hours, unless the severity goes up or more members join. A recent conclusion with high confidence is reused when there are no new signals, affected objects or changes since; the timeline says so. Investigations you start yourself aren’t limited.",
+    recurrence: "Incidents that reach the configured severity are investigated automatically: once when they open. When one gets more severe or escalates to an active incident, a result that already exists is reused if nothing new has happened since (new signals or changes); the timeline says so. It is investigated again when the last run did not finish or something new came up. If the same incident keeps recurring, there is at least {after} between automatic investigations and at most {n} in 24 hours, unless the severity goes up or more members join. Investigations you start yourself aren’t limited.",
     updated: "Changed by {who} at {time}",
     confirmTitle: "Change to “{name}”",
     confirms: {

@@ -92,7 +92,7 @@ export const aiAppsJa: typeof aiAppsZh = {
     "atlhyper.investigate": "質問があったとき。ツールを呼び出します",
     "atlhyper.incident_analysis": "設定した重大度に達したインシデントで自動実行（発生時と昇格時。前回の結論が新しく、新しい証拠がなければそのまま使います）、または「分析」を手動で押したとき",
     "atlhyper.postmortem": "インシデント回復後にポストモーテムを下書き。詳細分析の予算に含まれます",
-    "atlhyper.background": "1 ラウンドの要約。インシデントの発生時と昇格のたびに 1 回ずつ",
+    "atlhyper.background": "1 ラウンドの要約。インシデントの発生時に 1 回、昇格時にまだ結論がなければもう 1 回",
   },
   entryNote: "用途はこのサービスの最も外側のスパン名",
   otherUse: "その他",

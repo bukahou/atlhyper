@@ -3,6 +3,7 @@ package atlhyper_master_v2
 import (
 	"AtlHyper/atlhyper_master_v2/clockdiff"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -44,6 +45,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/processor"
 	"AtlHyper/atlhyper_master_v2/releasecompare"
 	"AtlHyper/atlhyper_master_v2/service/operations"
+	"AtlHyper/atlhyper_master_v2/service/query"
 	eventsync "AtlHyper/atlhyper_master_v2/service/sync"
 	"AtlHyper/atlhyper_master_v2/serviceworkload"
 	"AtlHyper/atlhyper_master_v2/slo"
@@ -117,6 +119,7 @@ type flowMaster struct {
 type flowInvestigation struct {
 	takes   time.Duration
 	changes []string // 各条建议的改动（JSON）
+	sure    float64  // 对根本原因有几成把握；0 = 0.9
 }
 
 // flowLine 记下的一条变化。同一轮里几个主体的先后不定（逐个评估用的是 map），比对前按时刻、集群、主体稳定排序：
@@ -238,6 +241,7 @@ func (r *flowRig) assemble() {
 	m.enricher.SetCoGroups(m.engine)
 	m.enricher.SetLinks(m.engine)
 	m.enricher.SetIncidentDetails(m.engine)
+	m.enricher.SetChanges(query.NewChangeQuery(db.ChangeEvents, db.Command, nil))
 	m.enricher.SetEntryPaths(entryPaths)
 	m.postmortem = postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: m.engine, Deliveries: db.NotifyDelivery, Users: db.User, Drafter: m.enricher, Level: autonomy, Reports: db.AIReport})
 	m.server = agentsdk.NewServer(agentsdk.Config{CommandTimeout: time.Millisecond, Bus: m.bus, Processor: m.proc, CmdRepo: db.Command, Gate: m.planner, NoteReceipt: actions.NoteLateReceipt, AuthMode: agentsdk.AuthModeOff})
@@ -497,9 +501,9 @@ func (f *flowAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.Analy
 	for i, c := range plan.changes {
 		proposals[i] = fmt.Sprintf(`{"title":"处理 %d","rationale":"按依据","change":%s}`, i+1, c)
 	}
-	report := fmt.Sprintf(`{"summary":"内存不够，被反复终止","causes":{"direct":{"statement":"内存超限被终止","entityKey":%q,"confidence":0.95},"root":{"statement":"内存上限不够用","entityKey":%q,"confidence":0.9},"gap":""},
+	report := fmt.Sprintf(`{"summary":"内存不够，被反复终止","causes":{"direct":{"statement":"内存超限被终止","entityKey":%q,"confidence":0.95},"root":{"statement":"内存上限不够用","entityKey":%q,"confidence":%g},"gap":"为什么这么设的还不知道"},
 		"confirmed":[{"statement":"内存超限","basis":"最近 10 分钟重启 3 次","entityKey":%q,"key":"oom-kill"}],"ruledOut":[],"open":[],"proposals":[%s]}`,
-		inc.Subject, inc.Subject, inc.Subject, strings.Join(proposals, ","))
+		inc.Subject, inc.Subject, cmp.Or(plan.sure, 0.9), inc.Subject, strings.Join(proposals, ","))
 	if _, err := req.Finish.Call(ctx, req.ClusterID, req.Allow, []byte(report)); err != nil {
 		return nil, err
 	}

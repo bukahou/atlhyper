@@ -128,7 +128,7 @@ func TestFreshConclusion_EscalationReusesConclusion(t *testing.T) {
 	}
 }
 
-// 有新的证据（或说不清有没有）就照常查
+// 有新的情况（或说不清有没有）就照常查
 func TestFreshConclusion_NewEvidenceInvestigates(t *testing.T) {
 	inShop := func(kind string, at time.Time) model.ChangeItem {
 		return model.ChangeItem{Kind: kind, At: at.Format(time.RFC3339), Entity: model.ChangeEntity{Key: "shop/deployment/checkout"}}
@@ -136,17 +136,6 @@ func TestFreshConclusion_NewEvidenceInvestigates(t *testing.T) {
 	cases := map[string]func(f *dedupFixture, ch *fakeChanges){
 		"新的信号种类": func(f *dedupFixture, _ *fakeChanges) {
 			f.addSignal("shop/pod/checkout-1", "error_rate", f.now().Add(3*time.Minute))
-		},
-		"同一种信号出在新的对象上": func(f *dedupFixture, _ *fakeChanges) {
-			f.addSignal("shop/pod/cart-1", "restart_count", f.now().Add(3*time.Minute))
-		},
-		"成员变多": func(f *dedupFixture, _ *fakeChanges) { f.addMember("shop/pod/cart-1") },
-		"新的被连带的对象": func(f *dedupFixture, _ *fakeChanges) {
-			if _, err := f.db.AIOpsIncident.UpsertImpact(context.Background(), &database.AIOpsIncidentImpact{IncidentID: f.id, ClusterID: "cluster-1",
-				EntityKey: "shop/service/web", Kind: "service", Via: "shop/service/checkout", Edge: "calls", Source: "caller_edge",
-				FirstSeen: f.now().Add(3 * time.Minute), LastSeen: f.now().Add(3 * time.Minute)}, 50); err != nil {
-				f.t.Fatal(err)
-			}
 		},
 		"同命名空间有新的发布": func(f *dedupFixture, ch *fakeChanges) {
 			ch.items = append(ch.items, inShop(changes.KindRollout, f.now().Add(3*time.Minute)))
@@ -158,12 +147,6 @@ func TestFreshConclusion_NewEvidenceInvestigates(t *testing.T) {
 		},
 		"变更读不到":   func(_ *dedupFixture, ch *fakeChanges) { ch.err = errors.New("库忙") },
 		"没接上变更记录": func(f *dedupFixture, _ *fakeChanges) { f.e.SetChanges(nil) },
-		"上一份把握不高": func(f *dedupFixture, _ *fakeChanges) {
-			f.editReport(func(v *model.InvestigationFindings) { v.Confidence = 0.6 })
-		},
-		"上一份没有证实了的判断": func(f *dedupFixture, _ *fakeChanges) {
-			f.editReport(func(v *model.InvestigationFindings) { v.Confirmed = nil })
-		},
 	}
 	for name, change := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -175,6 +158,43 @@ func TestFreshConclusion_NewEvidenceInvestigates(t *testing.T) {
 			}
 			if s := f.reused(); len(s) != 0 {
 				t.Errorf("没沿用就不记：%+v", s)
+			}
+		})
+	}
+}
+
+// 从那一次查到现在没恢复过、也没有新的情况：把握不高、又有几个 Pod 这样、又牵连了谁，都沿用，初步看法也不再做
+func TestFreshConclusion_SameThingStillGoingOn(t *testing.T) {
+	cases := map[string]func(f *dedupFixture, ch *fakeChanges){
+		"同一种信号出在新的对象上": func(f *dedupFixture, _ *fakeChanges) {
+			f.addSignal("shop/pod/cart-1", "restart_count", f.now().Add(3*time.Minute))
+		},
+		"成员变多": func(f *dedupFixture, _ *fakeChanges) { f.addMember("shop/pod/cart-1") },
+		"新的被连带的对象": func(f *dedupFixture, _ *fakeChanges) {
+			if _, err := f.db.AIOpsIncident.UpsertImpact(context.Background(), &database.AIOpsIncidentImpact{IncidentID: f.id, ClusterID: "cluster-1",
+				EntityKey: "shop/service/web", Kind: "service", Via: "shop/service/checkout", Edge: "calls", Source: "caller_edge",
+				FirstSeen: f.now().Add(3 * time.Minute), LastSeen: f.now().Add(3 * time.Minute)}, 50); err != nil {
+				f.t.Fatal(err)
+			}
+		},
+		"上一份把握不高": func(f *dedupFixture, _ *fakeChanges) {
+			f.editReport(func(v *model.InvestigationFindings) { v.Confidence = 0.6 })
+		},
+		"上一份没有证实了的判断": func(f *dedupFixture, _ *fakeChanges) {
+			f.editReport(func(v *model.InvestigationFindings) { v.Confirmed = nil })
+		},
+	}
+	for name, change := range cases {
+		t.Run(name, func(t *testing.T) {
+			f, ch := freshFixture(t, "inc-f5")
+			change(f, ch)
+			putBudget(t, f.db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "low"})
+			f.escalate(6*time.Minute, "high")
+			if deep, quick := f.svc.analyses.Load(), f.svc.callCount.Load(); deep != 1 || quick != 0 {
+				t.Errorf("应沿用上一份（深度分析 %d 次，初步看法又做了 %d 次）", deep, quick)
+			}
+			if s := f.reused(); len(s) != 1 {
+				t.Errorf("时间线应记一条沿用：%+v", s)
 			}
 		})
 	}
@@ -245,8 +265,17 @@ func TestFreshConclusion_Limits(t *testing.T) {
 		"查的过程中才出现的信号": {with(func(s *conclusionState) {
 			s.signals = append(slices.Clone(s.signals), &database.AIOpsIncidentSignal{EntityKey: "shop/pod/a", Metric: "error_rate", FirstSeen: t0.Add(90 * time.Second)})
 		}), now, false},
-		"旧的文字报告": {with(func(s *conclusionState) { s.report.Findings = "" }), now, false},
-		"没有报告":   {with(func(s *conclusionState) { s.report = nil }), now, false},
+		"同一轮里又复发、把握不高": {with(func(s *conclusionState) {
+			s.segmentStart, s.severity = t0.Add(5*time.Minute), "high"
+			s.report.Findings = `{"confidence":0.6,"confirmed":[{"statement":"x","basis":"y"}]}`
+		}), now, false},
+		"同一轮里又复发、成员变多": {with(func(s *conclusionState) { s.segmentStart, s.severity, s.members = t0.Add(5*time.Minute), "high", 2 }), now, false},
+		"查完才认出是哪一处共用的依赖在拖累它": {with(func(s *conclusionState) {
+			s.blamed = &aiops.DependencyBlame{Name: "orders-db", Since: t0.Add(3 * time.Minute)}
+		}), now, false},
+		"查的时候就知道是那一处依赖": {with(func(s *conclusionState) { s.blamed = &aiops.DependencyBlame{Name: "orders-db", Since: t0} }), now, true},
+		"旧的文字报告":        {with(func(s *conclusionState) { s.report.Findings = "" }), now, false},
+		"没有报告":          {with(func(s *conclusionState) { s.report = nil }), now, false},
 	}
 	for name, c := range cases {
 		if got := c.s.stillHolds(c.at); got != c.reuse {

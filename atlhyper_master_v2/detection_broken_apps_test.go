@@ -1,0 +1,117 @@
+package atlhyper_master_v2
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+)
+
+// 照真的弄坏过的几次放一遍：从弄坏到查完、告诉人
+
+// threeSmallApps 三个小应用：stock 是共用的下游，basket 与 checkout 都只调它；各一个副本，内存上限 96Mi
+func threeSmallApps(w *sceneWorld) {
+	w.apps = nil
+	small := map[int]string{0: "96Mi", 1: "96Mi"}
+	w.add(&sceneApp{ns: "mall", name: "stock", want: 1, rps: 6, swing: 0.1, medianMs: 8, limits: small})
+	for _, name := range []string{"basket", "checkout"} {
+		w.add(&sceneApp{ns: "mall", name: name, want: 1, rps: 3, swing: 0.1, medianMs: 12, calls: map[string]float64{"stock": 1}, limits: small})
+	}
+}
+
+// exitsAtStart 新版本一起来就退出：读配置出错，从来没就绪过
+func exitsAtStart(created time.Time) podLife {
+	return dies(created.Add(4*time.Second), time.Second, 0, "Error", startsIn(created, 24*time.Hour))
+}
+
+// brokenRun 放完之后留下的：每一条变化、每一份调查
+type brokenRun struct {
+	broke   time.Time
+	lines   []flowLine
+	reports map[string][]*database.AIReport // 主体 → 调查
+}
+
+// after 弄坏之后某一种记录，按先后
+func (r brokenRun) after(what string) (out []flowLine) {
+	for _, l := range r.lines {
+		if l.what == what && !l.at.Before(r.broke) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// investigated 这个主体查过几次：初步看法、深入调查
+func (r brokenRun) investigated(subject string) (quick, deep int) {
+	for _, one := range r.reports[subject] {
+		if one.Role == aiops.InvestigationRoleBackground {
+			quick++
+		} else {
+			deep++
+		}
+	}
+	return quick, deep
+}
+
+func playBroken(t *testing.T, name string, sure float64, play func(p *detectionPlay)) (run brokenRun) {
+	t.Helper()
+	playDetection(t, detectionScenario{name: name, group: groupFault, usual: shortUsual, world: threeSmallApps, play: func(p *detectionPlay) {
+		for _, subject := range []string{"mall/deployment/checkout", "mall/service/stock@prod"} {
+			p.script[subject] = flowInvestigation{takes: 26 * time.Second, sure: sure}
+		}
+		play(p)
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		run = brokenRun{broke: p.broke, lines: p.lines, reports: map[string][]*database.AIReport{}}
+		for id, subject := range p.subjects {
+			reports, err := p.db.AIReport.ListByIncident(p.t.Context(), id)
+			p.must(err)
+			run.reports[subject] = append(run.reports[subject], reports...)
+		}
+	}})
+	for _, l := range run.lines {
+		if !l.at.Before(run.broke) && (l.what == "notify" || strings.HasPrefix(l.what, "transition") || strings.HasPrefix(l.what, "investigate")) {
+			t.Logf("%s %s %s %s", spanText(l.at.Sub(run.broke)), l.subject, l.what, strings.SplitN(fmt.Sprint(l.detail), "\n", 2)[0])
+		}
+	}
+	return run
+}
+
+// releaseThatWontStart 发一个起不来的版本，旧的一直在接请求
+func releaseThatWontStart(p *detectionPlay) {
+	p.w.app("checkout").release(p.broke, exitsAtStart)
+	p.live(12 * time.Minute)
+}
+
+// sharedFails 共用的下游换成六成请求出错的版本，一刻钟后换回来
+func sharedFails(p *detectionPlay) {
+	stock, since := p.w.app("stock"), p.broke.Add(20*time.Second)
+	stock.release(p.broke, nil)
+	stock.fails, stock.logErrors = steps(since, 0.002, 0.6), steps(since, 0, 3.6)
+	p.live(10 * time.Minute)
+	p.heal()
+	p.live(20 * time.Minute)
+}
+
+// 这一轮已经查出过结论、之后没有新的情况：升档、升级都不再从头查一遍，初步看法也不再做。把握高不高都一样
+func TestBrokenApps_InvestigatedOnce(t *testing.T) {
+	for _, sure := range []float64{0.9, 0.6} {
+		for name, c := range map[string]struct {
+			subject string
+			play    func(p *detectionPlay)
+		}{
+			"新版本起不来，旧的在接": {"mall/deployment/checkout", releaseThatWontStart},
+			"共用的下游报错":     {"mall/service/stock@prod", sharedFails},
+		} {
+			t.Run(fmt.Sprintf("%s，把握 %g", name, sure), func(t *testing.T) {
+				run := playBroken(t, name, sure, c.play)
+				if quick, deep := run.investigated(c.subject); quick != 1 || deep != 1 {
+					t.Errorf("初步看法 %d 次、深入调查 %d 次，各应一次", quick, deep)
+				}
+			})
+		}
+	}
+}

@@ -184,7 +184,7 @@ export const enIncidentDetail: IncidentDetailTranslations = {
     linked: "Not investigated on its own: this incident is attached to its source along the dependency path. See the source incident for the investigation and postmortem.",
     weak_signal: "Not investigated when it opened: there is only one weak signal, such as a single failure on a low-traffic service. It is investigated if it escalates, or you can start one yourself.",
     quick_recovery: "No automatic deep analysis: {wait} after opening, the risk had cleared and the problem had lasted {active} in total, less than {limit}. The summary was still written, and you can start a deep analysis yourself.",
-    fresh_conclusion: "No new deep analysis on {trigger}: the result from {time} still holds ({confidence}% confidence). Since then there are no new kinds of signal, affected objects or changes. You can start a deep analysis yourself.",
+    fresh_conclusion: "Not looked into again on {trigger}: the result from {time} still holds ({confidence}% confidence), and nothing new has happened since. You can start a deep analysis yourself.",
     fresh_conclusion_tokens: "{text} (that run used {tokens} tokens)",
     queue_auto_off: "No automatic deep analysis: by the time its turn came, the autonomy level had been set to Watch, so no model is called automatically. You can start a deep analysis yourself.",
     queue_not_due: "No automatic deep analysis: by the time its turn came, the conditions no longer held (trigger set to manual, outside the schedule, or severity below the threshold). You can start a deep analysis yourself.",

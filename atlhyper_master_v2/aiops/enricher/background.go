@@ -236,6 +236,11 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 		return
 	}
 
+	// 这一段已经查出过结论、没有新的情况：深度分析与摘要都不再做（fresh_conclusion_gate.go）
+	if bt.concludedAlready(evt) {
+		return
+	}
+
 	// 2. 后台分析（摘要）与深度分析互不等待：摘要排进自己的队列，深度分析照它自己的规则马上判断。
 	// 摘要能做（额度、严重度门槛、开关都过了）：深度分析记成 auto_escalation（与摘要算同一次自动调查）；
 	// 但它落库那一刻摘要已确定没做成（调模型出错等）时，改记成这次开立 / 升级的触发（它就是这次自动调查本身，复发限次与
