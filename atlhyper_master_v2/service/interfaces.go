@@ -91,13 +91,13 @@ type QueryAIOps interface {
 	// GetAIOpsIncidentCounts 事件列表各筛选的个数（全部 / 进行中 / 已恢复 / 没人认领 / 等复盘）
 	GetAIOpsIncidentCounts(ctx context.Context, clusterID string, grouped bool) (*aiops.IncidentCounts, error)
 	QueryIncidentList // 列表另要的几样，见 incident_list.go
+	QueryNearLimit    // 贴着上限的容器，见 near_limit.go
 	GetAIOpsIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
 	// GetIncidentConditionTarget 条件开的事件：条件盯的对象（内容完整，给谁看由调用方按 traces.read 裁）；不是条件开的为 nil
 	GetIncidentConditionTarget(ctx context.Context, inc *aiops.Incident) *model.ConditionTargetView
 	// GetIncidentChain 一起事件的故障链（没有这起事件返回 model.ErrIncidentNotFound）
 	GetIncidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, error)
-	// GetIncidentInvestigation 事件最近一次调查（正在查 / 结论 / 失败 / 还没查过）
-	// 各步的结果摘要按 allow（看的人现在的权限）与保留期裁剪；allow 为 nil 时一律裁
+	// GetIncidentInvestigation 事件最近一次调查（正在查 / 结论 / 失败 / 还没查过）；各步的结果摘要按 allow（看的人现在的权限）与保留期裁剪；allow 为 nil 时一律裁
 	GetIncidentInvestigation(ctx context.Context, incidentID string, allow func(permission string) bool) (*model.IncidentInvestigation, error)
 	// GetLaneEvidence 故障链一环的证据（没有这起事件 model.ErrIncidentNotFound；链里没有这一环 model.ErrLaneNotFound）
 	// access 调用人的权限：有 ai.analyze 时「为什么说是它」优先用调查结论；日志正文、剖析按权限给或锁住

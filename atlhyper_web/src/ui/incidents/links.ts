@@ -21,3 +21,9 @@ export function memberHref(type: string, namespace: string, name: string, host?:
   }
   return null;
 }
+
+/** 同上，工作负载到资源页的抽屉 */
+export function objectHref(type: string, namespace: string, name: string, host?: string | null): string | null {
+  if (type === "deployment" || type === "statefulset" || type === "daemonset") return paths.resources(type, { namespace, name });
+  return memberHref(type, namespace, name, host);
+}

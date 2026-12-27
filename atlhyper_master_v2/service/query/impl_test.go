@@ -136,6 +136,7 @@ func (m *mockAIOpsEngine) GetIncidentPatterns(ctx context.Context, clusterID, en
 }
 func (m *mockAIOpsEngine) SubscribeTransitions(func(aiops.IncidentTransition))  {}
 func (m *mockAIOpsEngine) MemoryFillingNow(string, string) *aiops.MemoryFilling { return nil }
+func (m *mockAIOpsEngine) MemoryNearLimit(string) []aiops.MemoryNearLimit        { return nil }
 func (m *mockAIOpsEngine) IncidentClearingSince(string, string, string) (time.Time, bool) {
 	return time.Time{}, false
 }
@@ -299,6 +300,9 @@ func (m *mockAIReportRepo) GetByID(ctx context.Context, id int64) (*database.AIR
 	return nil, nil
 }
 func (m *mockAIReportRepo) LatestFindings(context.Context, string) (map[string]*database.AIReport, error) {
+	return nil, nil
+}
+func (m *mockAIReportRepo) LatestQuickLooks(context.Context, string) (map[string]*database.AIReport, error) {
 	return nil, nil
 }
 func (m *mockAIReportRepo) ListByIncident(ctx context.Context, incidentID string) ([]*database.AIReport, error) {

@@ -32,6 +32,9 @@ type series struct {
 	Started        time.Time // 这一次什么时候起来的
 	First          int64
 	Low, High      []uint16
+	// NearFrom 从哪一格起一直贴着上限（near_limit.go；0 = 没有）；NearBefore 那是开始看它的时刻，之前就可能已经这样
+	NearFrom   int64 `json:",omitempty"`
+	NearBefore bool  `json:",omitempty"`
 
 	subject   string // 归到哪个工作负载
 	limitText string // 上限的原文：没变就不重新解析
@@ -61,6 +64,9 @@ func (s *series) add(cell, bytes int64) (full bool) {
 		s.Low[i] = v
 	}
 	s.High[i], s.busy = max(s.High[i], v), true
+	if full {
+		s.noteNear(cell)
+	}
 	return full
 }
 

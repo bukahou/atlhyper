@@ -48,6 +48,45 @@ func pages() *playApp {
 	return a.mixed()
 }
 
+// quick 每个请求不到一毫秒的服务：发布前后的个数与分位照着一次真的发布（半小时 2118 → 1451 个，P50 0.23 → 0.59、P95 0.63 → 0.91、P99 0.89 → 1.39 毫秒）
+func quick() *playApp {
+	// 一分钟里的 n 个请求按这几个分位排开，中间的按直线
+	along := func(n int, at ...[2]float64) []float64 {
+		each := make([]float64, n)
+		for i := range each {
+			q := (float64(i) + 0.5) / float64(n)
+			for k := 1; k < len(at); k++ {
+				if a, b := at[k-1], at[k]; q <= b[0] {
+					each[i] = a[1] + (b[1]-a[1])*(q-a[0])/(b[0]-a[0])
+					break
+				}
+			}
+		}
+		return each
+	}
+	before := along(71, [2]float64{0, .1}, [2]float64{.5, .23}, [2]float64{.95, .63}, [2]float64{.99, .89}, [2]float64{1, 1})
+	after := along(48, [2]float64{0, .2}, [2]float64{.5, .59}, [2]float64{.95, .91}, [2]float64{.99, 1.39}, [2]float64{1, 1.5})
+	a := app("auth")
+	a.usual = usualUpTo(1.2)
+	a.calls = func(m int) []float64 {
+		if m >= shipped {
+			return after
+		}
+		return before
+	}
+	return a
+}
+
+// evenly 每个请求差不多快：发布前 was 毫秒，之后 now 毫秒
+func evenly(was, now, usual float64) func() *playApp {
+	return func() *playApp {
+		a := app("cart")
+		a.ops = []playOp{{name: "GET /cart", even: true, perMin: steady(48), ms: between(shipped, 9999, now, was)}}
+		a.usual = usualUpTo(usual)
+		return a.mixed()
+	}
+}
+
 func TestClaims_AfterReleases(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -104,6 +143,10 @@ func TestClaims_AfterReleases(t *testing.T) {
 		}},
 		{name: "发布后有人开着页面：本来就慢的两个接口从半小时两三个变成七十多个，每个接口都比以前快，主控只存着一天的统计", at: 40, days: 1, said: []string{"1 | fine"}, app: pages},
 		{name: "没有前几天的统计可比，也没有各接口的：照旧说变慢了", at: 40, days: -1, said: []string{"1 | still_worse/slower cart !"}, app: pages},
+		{name: "每个请求不到一毫秒的，慢了零点几毫秒", at: 40, said: []string{"1 | fine"}, app: quick},
+		{name: "从 3 毫秒到 6 毫秒，翻倍了可是没人感觉得到", at: 40, said: []string{"1 | fine"}, app: evenly(2, 4, 4)},
+		{name: "从 30 毫秒到 60 毫秒，真的翻倍", at: 40, said: []string{"1 | still_worse/slower cart !"}, app: evenly(20, 40, 45)},
+		{name: "从 15 毫秒到 30 毫秒，真的翻倍", at: 40, said: []string{"1 | still_worse/slower cart !"}, app: evenly(10, 20, 22)},
 		{name: "只放一成给新版，新版慢五倍", at: 40, said: []string{"1 | still_worse/slower cart !"}, app: func() *playApp {
 			a := app("cart")
 			a.calls = mixOf(func(m int) int {

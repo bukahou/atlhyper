@@ -44,6 +44,7 @@ type Service struct {
 	snaps    SnapshotReader
 	clusters ClusterLister
 	plans    PlanProposer
+	near     NearLimitSource
 	cfg      Config
 	now      func() time.Time
 	// manual 手动重算一项时经 Agent 查询：短缓存 + 合并同时到达的相同查询
@@ -54,8 +55,8 @@ type Service struct {
 	wg     sync.WaitGroup
 }
 
-// NewCapacityService 创建容量服务；plans 为 nil 时不能生成方案
-func NewCapacityService(repo database.CapacityResultRepository, cmds CommandRunner, snaps SnapshotReader, clusters ClusterLister, plans PlanProposer, cfg Config) *Service {
+// NewCapacityService 创建容量服务；plans 为 nil 时不能生成方案，near 为 nil 时没有贴着上限的容器那一块
+func NewCapacityService(repo database.CapacityResultRepository, cmds CommandRunner, snaps SnapshotReader, clusters ClusterLister, plans PlanProposer, near NearLimitSource, cfg Config) *Service {
 	if cfg.RefreshEvery <= 0 {
 		cfg.RefreshEvery = 6 * time.Hour
 	}
@@ -66,7 +67,7 @@ func NewCapacityService(repo database.CapacityResultRepository, cmds CommandRunn
 		cfg.CmdTimeout = 60 * time.Second
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Service{repo: repo, cmds: cmds, snaps: snaps, clusters: clusters, plans: plans, cfg: cfg, now: time.Now, ctx: ctx, cancel: cancel,
+	return &Service{repo: repo, cmds: cmds, snaps: snaps, clusters: clusters, plans: plans, near: near, cfg: cfg, now: time.Now, ctx: ctx, cancel: cancel,
 		manual: agentquery.NewAgentQueryRunner(cmds)}
 }
 

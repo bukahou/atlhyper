@@ -17,7 +17,8 @@ import (
 const (
 	// saveEvery 多久落一次库；有新开的、结束的不等
 	saveEvery = 30 * time.Minute
-	// 落库的只有可能在涨的那些：用到上限的三成以上、已经涨了上限的 3%。平着的重启之后从头记也不耽误
+	// 落库的只有可能在涨的那些：用到上限的三成以上、已经涨了上限的 3%；与一直贴着上限的（要知道贴了多久）。
+	// 别的平着的重启之后从头记也不耽误
 	savedLevel, savedRise = 0.3, 0.03
 	maxSaved              = 256 << 20 // 解压之后最多读这么多
 )
@@ -68,7 +69,7 @@ func (c *clusterMemory) copyOut() saved {
 		s.Rising[key] = *r
 	}
 	for key, one := range c.series {
-		if r := c.rising[key]; r == nil && !one.climbing() {
+		if r := c.rising[key]; r == nil && one.NearFrom == 0 && !one.climbing() {
 			continue
 		}
 		kept := *one

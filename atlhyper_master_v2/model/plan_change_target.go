@@ -24,6 +24,9 @@ type ChangeTargetCheck struct {
 	ContainerMissing bool
 	// ContainerIsSidecar 要改的容器是它的 sidecar（写在初始化容器里）：现在只能改主容器。这时 ContainerMissing 也为 true（同样不执行）
 	ContainerIsSidecar bool
+	// OwnWorkload 对象是 AtlHyper 自己的工作负载，而这种改动对它不做（换镜像、回到上一次的镜像、改副本数）：不建方案、不执行。
+	// 这时别的几项不再核对
+	OwnWorkload bool
 	// Containers 对象实际有的容器名（Pod 模板里的顺序）；对象不在时为空
 	Containers []string
 	// SameNameKinds 对象不在时：同一命名空间里同名的别的工作负载类型（类型写错了）

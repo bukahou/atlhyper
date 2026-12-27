@@ -6,7 +6,7 @@ import { paths } from "@/ui/paths";
 import { AI_CALL } from "./data/ai";
 import { CLIENT_ERROR, NEW_ERROR, OLD_ERROR, UNLOCATED_ERROR } from "./data/errors";
 import { ACTIVE_INCIDENT, plannedIncident } from "./data/incidents";
-import { OWN_SECRET, PROBLEM_POD } from "./data/infra";
+import { OWN_SECRET, OWN_WORKLOAD, PROBLEM_POD } from "./data/infra";
 import { conversations } from "./data/session";
 import { HOST } from "./data/slo";
 import { TRACE_ID } from "./data/telemetry";
@@ -53,6 +53,7 @@ export const PAGES: PageEntry[] = [
   { name: "资源：Pod", path: paths.resources("pod") },
   { name: "资源：Pod 抽屉", path: paths.resources("pod", { namespace: "shop", name: PROBLEM_POD }) },
   { name: "资源：Deployment", path: paths.resources("deployment") },
+  { name: "资源：自己的工作负载，不给换镜像", path: paths.resources("deployment", { namespace: "platform", name: OWN_WORKLOAD }) },
   { name: "资源：Secret 抽屉，内容不给看", path: paths.resources("secret", { namespace: "platform", name: OWN_SECRET }) },
   { name: "资源：K8s 事件", path: paths.resources("event") },
   { name: "日志", path: paths.logs() },

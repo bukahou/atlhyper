@@ -49,7 +49,7 @@ func (s *CommandService) CreateCommand(ctx context.Context, req *model.CreateCom
 	if !s.presence.IsClusterOnline(req.ClusterID) {
 		return nil, fmt.Errorf("%w: %s", model.ErrClusterOffline, req.ClusterID)
 	}
-	if err := s.refuseOwnContent(req); err != nil {
+	if err := s.refuseOwn(req); err != nil {
 		return nil, err
 	}
 

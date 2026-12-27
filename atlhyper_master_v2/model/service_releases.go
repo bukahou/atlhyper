@@ -88,6 +88,8 @@ type ReleaseVerdictMetric struct {
 	Blip bool `json:"blip"`
 	// ByChance 高过上沿的只是碰巧几个请求，不算变慢、错误变多
 	ByChance bool `json:"byChance"`
+	// Slight 高过上沿，可是比发布前只慢了几毫秒，感觉不到，不算变慢
+	Slight bool `json:"slight"`
 	// Daily 高过上沿，可是前几天这个时候都这样；Mix 高过上沿的只是因为慢的（失败多的）接口用得多了，各接口都和自己平时一样。都不算变差
 	Daily bool `json:"daily"`
 	Mix   bool `json:"mix"`

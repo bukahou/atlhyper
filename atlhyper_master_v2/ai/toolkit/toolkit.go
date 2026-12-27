@@ -30,7 +30,7 @@ const (
 	PermClusterRead     = "cluster.read"      // 集群列表、概览（状态与形状）
 	PermWorkloadEnvRead = "workload.env.read" // 原始资源对象（含 env 字面值）
 	PermEventsRead      = "events.read"       // K8s 事件
-	PermSecretRead      = "secret.read"       // ConfigMap 内容（网关上与 Secret 同档）
+	PermSecretRead      = "secret.read"       // ConfigMap 内容（Secret 的内容没有工具读，哪一级都一样）
 	PermPodLogsRead     = "pod.logs.read"     // 容器日志
 	PermAIOpsRead       = "aiops.read"        // 风险、事件、实体详情
 	PermAIAnalyze       = "ai.analyze"        // 触发事件 AI 总结

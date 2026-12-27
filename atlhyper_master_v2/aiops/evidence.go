@@ -155,7 +155,7 @@ var metricSources = map[string]EvidenceSource{
 	MetricAPMHighP99Latency:    SourceAPMServices,
 	MetricRuntimeGoroutines:    SourceRuntime,
 	MetricRuntimeHeapBytes:     SourceRuntime,
-	"db_pool_saturated":        SourceRuntime,
+	MetricDBPoolSaturated:      SourceRuntime,
 	"log_error_count":          SourceLogs,
 	"log_warn_count":           SourceLogs,
 	"log_error_spike":          SourceLogs,

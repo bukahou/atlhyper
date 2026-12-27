@@ -7,6 +7,8 @@ import { externalCodesJa } from "./ui-insight-external-ja";
 import { releaseCodesJa } from "./ui-release-after-ja";
 import type { insightZh } from "./ui-insight-zh";
 import { profilesJa } from "./ui-profiles-ja";
+import { watchCodesJa } from "./ui-insight-watch-ja";
+import { incidentCodesJa } from "./ui-insight-incident-ja";
 
 export const insightJa: typeof insightZh = {
   codes: {
@@ -141,9 +143,7 @@ export const insightJa: typeof insightZh = {
     "incidents.member": "{subject} は {root} の件の下にまとめられています。一覧では {root} の行を展開すると見られます。",
     "incidents.recurring": "{name} は 30 日で {count} 回インシデントになっています。対処を検討してください。",
     "brief.incident_plain": "{subject} に問題が起きています",
-    "watch.anomaly": "{signal}。アラートを出すほどではありません",
-    "watch.slo_below": "可用性 {availability}%、目標 {target}%（{span}）",
-    "watch.slo_budget": "可用性は目標内、エラーバジェットは残り {leftPct}%（{span}）",
+    ...watchCodesJa,
     "brief.calm": "いま問題は起きていません",
     "brief.calm_learning": "普段の状態を学習中です。{at} からこのクラスタを見ています",
     "brief.incidents_unknown": "インシデントを取得できず、問題が起きているか分かりません",
@@ -279,16 +279,7 @@ export const insightJa: typeof insightZh = {
     "why.investigation_confirmed": "調査の見立て（確度 {pct}%）：{statement}（根拠：{basis}）",
     "why.investigation_ruled_out": "調査の見立てでは除外できる（確度 {pct}%）：{statement}（根拠：{basis}）",
     "why.investigation_open": "調査では未確定（確度 {pct}%）：{statement}（{basis}）",
-    "incident.impact_requests": "{count} 件のリクエストが失敗（{pct}%）",
-    "incident.impact_requests_at": "{name} で {count} 件のリクエストが失敗（{pct}%）",
-    "incident.impact_latency": "P95 は最大 {toMs}、それ以前は {fromMs}",
-    "incident.impact_probe": "外部から {host} を開けなかった回数 {count} 回",
-    "incident.known_error_rate": "エラー率が {fromPct}% から {toPct}% に上昇（{at} から）",
-    "incident.known_error_rate_at": "エラー率が {toPct}% に到達（{at} から）",
-    "incident.known_latency": "P95 が {fromMs} から {toMs} に上昇（{at} から）",
-    "incident.known_latency_at": "P95 が {toMs} に到達（{at} から）",
-    "incident.known_deploy": "{at} に {name} をリリースしたばかり（{to}）",
-    "incident.known_deploy_plain": "{at} に {name} をリリースしたばかり",
+    ...incidentCodesJa,
     "changes.none_in_window": "この間に変更やジョブはありません。",
     "changes.deploy_before_onset": "起点の {minutes} 分前に {namespace}/{name} がデプロイされています（{at}）。まずこのデプロイを確認してください。",
     "changes.no_deploy_24h": "開始前 24 時間にデプロイはなく、デプロイが原因ではなさそうです。",

@@ -3,9 +3,11 @@ package query
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
@@ -160,13 +162,17 @@ func TestGetNotifyItems_NotFoundIsNil(t *testing.T) {
 func TestListNotifyDeliveries(t *testing.T) {
 	q, db := newNotifyQueryService(t)
 	ctx := context.Background()
-	if err := db.NotifyDelivery.Create(ctx, &database.NotifyDelivery{BatchID: "b-1", Fingerprint: "incident:a", AlertTitle: "标题",
+	said := &aiops.IncidentWhat{Kind: aiops.WhatContainer, Reason: "OOMKilled", Services: []string{}, At: notifyQueryNow.UTC()}
+	if err := db.NotifyDelivery.Create(ctx, &database.NotifyDelivery{BatchID: "b-1", Fingerprint: "incident:a", AlertTitle: "标题", What: said.JSON(),
 		Kind: "firing", Status: database.NotifyDeliveryNoReceiver, CreatedAt: notifyQueryNow, UpdatedAt: notifyQueryNow}); err != nil {
 		t.Fatal(err)
 	}
 	deliveries, total, err := q.ListNotifyDeliveries(ctx, model.NotifyDeliveryQuery{Fingerprint: "incident:a"})
 	if err != nil || total != 1 || len(deliveries) != 1 || deliveries[0].Status != "no-receiver" || deliveries[0].ReceiverID != 0 {
 		t.Errorf("送达记录不对: %+v total=%d (%v)", deliveries, total, err)
+	}
+	if !reflect.DeepEqual(deliveries[0].What, said) {
+		t.Errorf("出了什么事存进去读出来不一样：%+v", deliveries[0].What)
 	}
 	empty, total, _ := q.ListNotifyDeliveries(ctx, model.NotifyDeliveryQuery{Status: "success"})
 	if empty == nil || len(empty) != 0 || total != 0 {

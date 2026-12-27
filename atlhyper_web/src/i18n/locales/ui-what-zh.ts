@@ -28,6 +28,7 @@ export const whatZh = {
   noRequests: "一个请求都没有",
   operation: "主要是接口 {name}：现在 {now}，平时 {usual}",
   operationNew: "主要是接口 {name}：现在 {now}，以前没见过这个接口",
+  operationSeldom: "主要是接口 {name}：现在 {now}，平时很少用，之前只来过 {times} 次",
   services: "主要来自 {list}",
   container: "容器{reason}",
   restarted: "容器重启了",

@@ -15,15 +15,16 @@ import (
 // calmStub 平时那一块的数据来源：都读得到、什么事都没有；要哪一样不一样就改哪一样
 type calmStub struct {
 	BriefSource
-	ov       *model.IncidentsOverview
-	risk     *aiops.ClusterRisk
-	sig      *model.OverviewSignals
-	slo      *model.SLOSummary
-	fresh    *model.FreshnessResponse
-	nodes    []model.NodeMetricsView
-	releases []model.ChangeRow
-	domains  []model.DomainSLOResponseV2
-	services []model.ServiceRow
+	ov        *model.IncidentsOverview
+	risk      *aiops.ClusterRisk
+	sig       *model.OverviewSignals
+	slo       *model.SLOSummary
+	fresh     *model.FreshnessResponse
+	nodes     []model.NodeMetricsView
+	releases  []model.ChangeRow
+	domains   []model.DomainSLOResponseV2
+	services  []model.ServiceRow
+	nearLimit []aiops.MemoryNearLimit
 
 	ovErr, sigErr, freshErr, riskErr, nodesErr, domainsErr, servicesErr error
 }
@@ -68,6 +69,8 @@ func (s *calmStub) ListServiceRows(context.Context, string, *model.APMWindow, *s
 	}
 	return &model.ServiceListView{Items: rows, Facets: model.ServiceFacets{Health: model.ServiceHealthOf(rows)}}, s.servicesErr
 }
+
+func (s *calmStub) MemoryNearLimit(string) []aiops.MemoryNearLimit { return s.nearLimit }
 
 func (s *calmStub) GetSLODomains(context.Context, string, string) (*model.SLODomainsResponseV2, error) {
 	return &model.SLODomainsResponseV2{Domains: s.domains}, s.domainsErr

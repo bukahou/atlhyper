@@ -57,6 +57,14 @@ test("值得看一眼：写出是哪几个对象、怎么了，点得过去；�
   const hrefs = await card.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
   expect(hrefs).toEqual([paths.service("shop", "checkout"), paths.slo("shop.example.com"), paths.node("node-2")]);
 
+  // 内存一直贴着上限的容器：工作负载能点到它的资源页，写得出哪个容器、多久了、上限多少、还差多少
+  const memory = { container: "app", usedPct: 97, forSeconds: 17 * 3600, limitBytes: 2 ** 30, leftBytes: 31 * 2 ** 20 };
+  backend.on("GET /api/v2/overview/brief", at({ items: [{ type: "deployment", namespace: "shop", name: "orders", host: "", notes: [{ code: "watch.memory_near" as const, params: memory }, { code: "watch.memory_near_more" as const, params: { count: 4 } }] }] }));
+  await app.open(paths.home());
+  await expect(card).toContainText("容器 app 的内存一直在上限的 97% 左右，已经 17 小时以上：上限 1 GiB，还差 31 MiB，没有再涨");
+  await expect(card).toContainText("一共 4 个");
+  await expect(card.getByRole("link", { name: "shop/orders" })).toHaveAttribute("href", paths.resources("deployment", { namespace: "shop", name: "orders" }));
+
   backend.on("GET /api/v2/overview/brief", at({}));
   await app.open(paths.home());
   await expect(card.getByText(h.none)).toBeVisible();

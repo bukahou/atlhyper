@@ -105,6 +105,7 @@ export const statesEn: typeof statesZh = {
     target_busy: "Another operation is running on this object",
     argo_managed: "Argo CD manages this object. Change it in git.",
     hpa_managed: "An HPA manages this object. Change the replica count in the HPA.",
+    own_workload: "This is AtlHyper’s own workload. Change its image and replica count in the deployment manifests. Nothing was run here",
     target_missing: "Can’t find this object or container in the cluster",
     target_replaced: "This object was deleted and recreated with the same name. It isn’t the one the plan was made for, so nothing was run.",
     suggestion_stale: "The suggestion is based on old data, so no plan was created. Try again after the next calculation.",

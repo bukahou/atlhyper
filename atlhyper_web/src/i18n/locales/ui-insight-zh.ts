@@ -7,6 +7,8 @@ import { sloCodesZh } from "./ui-insight-slo-zh";
 import { externalCodesZh } from "./ui-insight-external-zh";
 import { releaseCodesZh } from "./ui-release-after-zh";
 import { profilesZh } from "./ui-profiles-zh";
+import { watchCodesZh } from "./ui-insight-watch-zh";
+import { incidentCodesZh } from "./ui-insight-incident-zh";
 
 export const insightZh = {
   // 少一个或多一个代码都编译不过（与生成的 InsightCode 对齐）
@@ -142,9 +144,7 @@ export const insightZh = {
     "incidents.member": "{subject} 挂在 {root} 那一起下面，列表里在 {root} 那一行展开。",
     "incidents.recurring": "{name} 30 天内出了 {count} 次事，值得处理一下。",
     "brief.incident_plain": "{subject} 出了问题",
-    "watch.anomaly": "{signal}，还没到报警的程度",
-    "watch.slo_below": "可用 {availability}%，目标 {target}%（{span}）",
-    "watch.slo_budget": "可用率还够，错误预算只剩 {leftPct}%（{span}）",
+    ...watchCodesZh,
     "brief.calm": "现在没有出事",
     "brief.calm_learning": "还在学平时是什么样，{at} 才开始看这个集群",
     "brief.incidents_unknown": "读不到事件，不知道现在有没有出事",
@@ -280,16 +280,7 @@ export const insightZh = {
     "why.investigation_confirmed": "调查认为（把握 {pct}%）：{statement}（依据：{basis}）",
     "why.investigation_ruled_out": "调查认为可以排除它（把握 {pct}%）：{statement}（依据：{basis}）",
     "why.investigation_open": "调查还没定（把握 {pct}%）：{statement}（{basis}）",
-    "incident.impact_requests": "{count} 个请求失败，占 {pct}%",
-    "incident.impact_requests_at": "{name} 有 {count} 个请求失败，占 {pct}%",
-    "incident.impact_latency": "P95 最高 {toMs}，之前 {fromMs}",
-    "incident.impact_probe": "从外面打开 {host} 失败 {count} 次",
-    "incident.known_error_rate": "错误率从 {fromPct}% 升到 {toPct}%，{at} 开始",
-    "incident.known_error_rate_at": "错误率到了 {toPct}%，{at} 开始",
-    "incident.known_latency": "P95 从 {fromMs} 升到 {toMs}，{at} 开始",
-    "incident.known_latency_at": "P95 到了 {toMs}，{at} 开始",
-    "incident.known_deploy": "{at} 刚发布过 {name}（{to}）",
-    "incident.known_deploy_plain": "{at} 刚发布过 {name}",
+    ...incidentCodesZh,
     "changes.none_in_window": "这段时间里没有变更和作业。",
     "changes.deploy_before_onset": "源头开始前 {minutes} 分钟，{namespace}/{name} 刚发布过（{at}），先看这次发布。",
     "changes.no_deploy_24h": "开始前 24 小时里没有发布，不像是发布引起的。",

@@ -61,6 +61,11 @@ func (t reportTargets) withTargetIssues(clusterID, prefix string, c *model.PlanC
 	case check.TargetMissing:
 		return append(issues, toolkit.ParamIssue{Field: prefix + ".target", Category: toolkit.IssueInvalidValue, Section: SectionChange,
 			Value: toolkit.ClipValue(object), Detail: describeTargetMissing(c.Target, check)})
+	case check.OwnWorkload:
+		return append(issues, toolkit.ParamIssue{Field: prefix + ".kind", Category: toolkit.IssueInvalidValue, Section: SectionChange,
+			Value: c.Kind, Detail: fmt.Sprintf(
+				"%s 是 AtlHyper 自己的工作负载：换镜像、回到上一次的镜像、改副本数都不能经 AtlHyper 做；不写 change，在建议里写去部署清单里改什么。重启与改资源可以写",
+				object)})
 	case containerAt >= 0 && c.ChangesContainer() && len(check.Containers) > 0:
 		issues[containerAt].Detail += fmt.Sprintf("；%s 的容器是：%s", object, listNames(check.Containers))
 	case check.ContainerIsSidecar:

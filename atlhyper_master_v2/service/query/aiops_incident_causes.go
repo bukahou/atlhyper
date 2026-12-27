@@ -17,7 +17,7 @@ import (
 // unclearStates 查完了但没查清：一样都没查清的，与只查清了直接原因的
 var unclearStates = []string{model.InvestigationStateUnclear, model.InvestigationStatePartial}
 
-// GetIncidentCauses 这几起各查到哪一步、为什么（列表用）：结论一次读完，没有结论的再一次读完有没有没查完的
+// GetIncidentCauses 这几起各查到哪一步、为什么（列表用）：结论一次读完，没有结论的再各一次读完有没有没查完的、自动写的初步看法
 func (q *AIOpsQuery) GetIncidentCauses(ctx context.Context, clusterID string, incidentIDs []string) (map[string]*model.IncidentCause, error) {
 	concluded, err := q.concludedCauses(ctx, clusterID)
 	if err != nil {
@@ -38,16 +38,27 @@ func (q *AIOpsQuery) GetIncidentCauses(ctx context.Context, clusterID string, in
 		}
 		out[id] = &cause
 	}
-	if len(without) == 0 || q.aiopsEngine == nil {
+	if len(without) == 0 {
 		return out, nil
 	}
-	failed, err := q.aiopsEngine.IncidentsHavingTimeline(ctx, without, aiops.TimelineInvestigationFailed)
-	if err != nil {
-		return nil, fmt.Errorf("读几起事件没查完的调查: %w", err)
+	if q.aiopsEngine != nil {
+		failed, err := q.aiopsEngine.IncidentsHavingTimeline(ctx, without, aiops.TimelineInvestigationFailed)
+		if err != nil {
+			return nil, fmt.Errorf("读几起事件没查完的调查: %w", err)
+		}
+		for id := range failed {
+			if out[id].State == model.InvestigationStateNone {
+				out[id].State = model.InvestigationStateFailed
+			}
+		}
 	}
-	for id := range failed {
-		if out[id].State == model.InvestigationStateNone {
-			out[id].State = model.InvestigationStateFailed
+	quick, err := q.quickCauses(ctx, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range without {
+		if cause, ok := quick[id]; ok && out[id].State == model.InvestigationStateNone {
+			out[id] = &cause
 		}
 	}
 	return out, nil

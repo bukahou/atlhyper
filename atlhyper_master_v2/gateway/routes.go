@@ -53,6 +53,7 @@ const (
 	pAIConversationDelete = middleware.PermAIConversationDelete
 
 	pSecretRead     = middleware.PermSecretRead
+	pSecretContent  = middleware.PermSecretContentRead
 	pPodLogsRead    = middleware.PermPodLogsRead
 	pClusterOperate = middleware.PermClusterOperate
 	pAuditRead      = middleware.PermAuditRead
@@ -318,12 +319,12 @@ func (r *Router) registerRoutes() {
 	}
 
 	// ================================================================
-	// 2 级：凭据与写操作（写与敏感读一律审计，含权限不足的失败尝试）
+	// 2 级：写操作与可能带凭据的内容；Secret 的内容 3 级（写与敏感读一律审计，含权限不足的失败尝试）
 	// ================================================================
 	r.route(mGet, pSecretRead, "/api/v2/secrets", secretH.List)
 	r.route(mGet, pSecretRead, "/api/v2/secrets/detail", k8sHandler.DetailHandler(r.service, true, cluster.StaleKindSecrets, r.service.GetSecretDetail)) // 同 Secret 清单：2 级
 	r.routeAudited(mPost, pSecretRead, "/api/v2/ops/configmaps/data", "read", "configmap", opsH.ConfigMapData)
-	r.routeAudited(mPost, pSecretRead, "/api/v2/ops/secrets/data", "read", "secret", opsH.SecretData)
+	r.routeAudited(mPost, pSecretContent, "/api/v2/ops/secrets/data", "read", "secret", opsH.SecretData)
 
 	r.routeAudited(mPost, pPodLogsRead, "/api/v2/ops/pods/logs", "read", "pod", opsH.PodLogs)
 

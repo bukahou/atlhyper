@@ -135,6 +135,10 @@ func (p *AlertPipeline) applyResolved(state *alertState, incoming alert.Alert, n
 		for key, value := range incoming.Details {
 			merged[key] = value
 		}
+		// 是什么问题留着坏的那时的：好起来的那一刻剩下的多半是别的零头（原来是请求失败，那一刻只剩协程数还高一点）
+		if was := state.alert.Details[alert.DetailProblemSignal]; was != "" {
+			merged[alert.DetailProblemSignal], merged[alert.DetailProblemReason] = was, state.alert.Details[alert.DetailProblemReason]
+		}
 		state.alert.Details = merged
 	}
 	state.alert.SayLasted()

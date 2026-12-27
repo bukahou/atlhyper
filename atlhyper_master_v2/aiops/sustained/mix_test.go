@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -49,6 +50,18 @@ func nowLike(name string, n, median, sigma, failing float64, usual *usualOperati
 	return operation{name: name, usual: usual, now: reading{n: n, errs: n * failing, p50: median, p95: median * math.Exp(z95*sigma), p99: median * math.Exp(z99*sigma)}}
 }
 
+// seldom 平时只见过 seen 这几次（各多少毫秒）的接口，现在来了 n 个、中位数 median
+func seldom(name string, n, median float64, seen ...float64) operation {
+	was := &usualOperation{requests: float64(len(seen))}
+	for _, ms := range seen {
+		encoded, _ := apm.EncodeLatencyCounts([]uint16{apm.LatencyBucketOf(uint64(ms * 1e6))}, []uint64{1})
+		_ = was.latency.Add(encoded, uint64(ms*1e6), uint64(ms*1e6))
+	}
+	op := nowLike(name, n, median, 0.12, 0, nil)
+	op.remember(was, minHour)
+	return op
+}
+
 func TestMixture_WhoIsToBlame(t *testing.T) {
 	items, login, hook := usualLike(40, 0.5, 0.001), usualLike(900, 0.35, 0.002), usualLike(40, 0.5, 0.2)
 	const line, errorLine = 150.0, 0.03
@@ -64,6 +77,9 @@ func TestMixture_WhoIsToBlame(t *testing.T) {
 		{"登录多了，占一成的接口也慢了", []operation{nowLike("items", 6000, 40, 0.5, 0.001, items), nowLike("search", 1000, 600, 0.5, 0.001, items), nowLike("login", 3000, 900, 0.35, 0.002, login)}, false, true, "search"},
 		{"回调多了，它平时就失败两成", []operation{nowLike("items", 6000, 40, 0.5, 0.001, items), nowLike("hook", 4000, 40, 0.5, 0.2, hook)}, true, true, ""},
 		{"回调多了，它自己也失败得更多", []operation{nowLike("items", 6000, 40, 0.5, 0.001, items), nowLike("hook", 4000, 40, 0.5, 0.45, hook)}, true, false, ""},
+		{"很少用的慢接口多了，和见过的那两次差不多快", []operation{nowLike("items", 95, 46, 0.3, 0.001, items), seldom("login", 5, 540, 400, 670)}, true, true, ""},
+		{"很少用的慢接口多了，比见过的那两次慢了三倍", []operation{nowLike("items", 95, 46, 0.3, 0.001, items), seldom("login", 6, 1700, 400, 540)}, false, true, "login"},
+		{"很少用、见过的那一次很快，现在慢", []operation{nowLike("items", 95, 46, 0.3, 0.001, items), seldom("login", 6, 540, 50)}, false, true, "login"},
 		{"没见过的接口慢：分不清，照报", []operation{nowLike("items", 6000, 40, 0.5, 0.001, items), nowLike("report", 4000, 900, 0.35, 0.1, nil)}, false, false, "report"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -119,13 +135,14 @@ func TestOperationHours_ReadInPieces(t *testing.T) {
 	c := &clusterTrack{hours: h}
 	for round := 1; round <= 5; round++ {
 		h.operations.nextRound(now)
-		got := c.usualOperations(tr, now, now, nil)
+		got, _ := c.usualOperations(tr, hoursLike(now, now, nil), now)
 		if ready := round >= 4; (got != nil) != ready || m.asked > round*operationHoursPerRound {
 			t.Fatalf("第 %d 份：读好了 = %v，问过 %d 次", round, got != nil, m.asked)
 		}
 		now = now.Add(30 * time.Second)
 	}
-	if u := c.usualOperations(tr, now, now, nil)["GET /items/1"]; u == nil || u.requests != 2400 || m.asked != 24 {
+	all, _ := c.usualOperations(tr, hoursLike(now, now, nil), now)
+	if u := all["GET /items/1"]; u == nil || u.requests != 2400 || m.asked != 24 {
 		t.Errorf("二十四个小时合起来：得 %+v，问过 %d 次", u, m.asked)
 	}
 	h.operations.nextRound(now.Add(time.Hour))
@@ -142,7 +159,8 @@ func TestUsualOperations_EachSignalItsOwn(t *testing.T) {
 	tr, now := &track{key: keyOf("app-1")}, simEpoch.Add(simStart+10*time.Hour)
 	c := &clusterTrack{hours: h}
 	requests := func(bad []span) float64 {
-		one := c.usualOperations(tr, now, now, bad)["GET /items/0"]
+		all, _ := c.usualOperations(tr, hoursLike(now, now, bad), now)
+		one := all["GET /items/0"]
 		if one == nil {
 			return 0
 		}
@@ -156,7 +174,7 @@ func TestUsualOperations_EachSignalItsOwn(t *testing.T) {
 	if again := requests(nil); again != all {
 		t.Errorf("再问一次：%.0f，应是 %.0f", again, all)
 	}
-	if c.usualOperations(tr, now, now, broken); len(tr.mixes) != 2 {
+	if _, _ = c.usualOperations(tr, hoursLike(now, now, broken), now); len(tr.mixes) != 2 {
 		t.Errorf("各记一份：记了 %d 份", len(tr.mixes))
 	}
 }
@@ -179,7 +197,7 @@ func BenchmarkMix_FiveThousandOperations(b *testing.B) {
 		return stats.HeapAlloc
 	}
 	before := held()
-	c.usualOperations(tr, now, now, nil)
+	_, _ = c.usualOperations(tr, hoursLike(now, now, nil), now)
 	kept := float64(held()-before) / (1 << 20) // 读过的几个小时留着占多少
 	defer func() { b.ReportMetric(kept, "MiB-kept") }()
 	for b.Loop() {
@@ -187,5 +205,23 @@ func BenchmarkMix_FiveThousandOperations(b *testing.B) {
 		if c.mixOf(tr, now, now) == nil {
 			b.Fatal("没算出来")
 		}
+	}
+}
+
+// 上一次说得出主要是哪个接口、这一次没过线没有重算的：还是它，数换成现在的；这一刻一个请求都没有的留着上一次的数
+func TestStillBlamed(t *testing.T) {
+	usual := 180.0
+	was := &aiops.WorseOperation{Name: "GET /orders", SharePercent: 40, Now: 1900, Usual: &usual}
+	tr := &track{key: keyOf("app-1"), ring: ring{{n: 1000}}}
+	c := &clusterTrack{operations: map[string][]*apm.OperationStats{tr.key: {{OperationName: "GET /orders", SpanCount: 200, P95Ms: 1200}, {OperationName: "GET /cart", SpanCount: 800, P95Ms: 40}}}}
+	if got := c.stillBlamed(tr, KindLatency, was); got.Name != "GET /orders" || got.Now != 1200 || got.SharePercent != 20 || *got.Usual != 180 {
+		t.Errorf("换成现在的数：%+v", got)
+	}
+	c.operations[tr.key][0].SpanCount = 0
+	if got := c.stillBlamed(tr, KindLatency, was); got != was {
+		t.Errorf("这一刻没有请求：%+v", got)
+	}
+	if got := c.stillBlamed(tr, KindLatency, nil); got != nil {
+		t.Errorf("上一次也说不出：%+v", got)
 	}
 }

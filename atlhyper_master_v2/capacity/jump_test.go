@@ -127,7 +127,7 @@ func TestForecasts_NowIsLiveReading(t *testing.T) {
 		Memory:   metrics.NodeMemory{TotalBytes: 8 << 30, AvailableBytes: 6 << 30, UsagePct: 25},
 	}}}
 	repo := &memRepo{rows: map[string]*database.CapacityResult{}}
-	s := NewCapacityService(repo, &fakeAgent{}, fakeSnap{snap}, fakeClusters{}, nil, Config{Params: p})
+	s := NewCapacityService(repo, &fakeAgent{}, fakeSnap{snap}, fakeClusters{}, nil, nil, Config{Params: p})
 	s.now = func() time.Time { return today.Add(10 * time.Hour) }
 	ctx := context.Background()
 

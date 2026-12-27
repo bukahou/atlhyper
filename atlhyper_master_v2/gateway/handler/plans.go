@@ -107,6 +107,10 @@ func (h *PlansHandler) Create(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 		return
 	}
+	if errors.Is(err, model.ErrPlanOwnWorkload) {
+		WriteViewError(w, http.StatusConflict, CodeOwnWorkload, err.Error())
+		return
+	}
 	if err != nil {
 		WriteInternalError(w, "建方案失败", err)
 		return
@@ -221,6 +225,8 @@ func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id 
 		WriteViewError(w, http.StatusConflict, CodeArgoManaged, err.Error())
 	case errors.Is(err, model.ErrPlanHPAManaged):
 		WriteViewError(w, http.StatusConflict, CodeHPAManaged, err.Error())
+	case errors.Is(err, model.ErrPlanOwnWorkload):
+		WriteViewError(w, http.StatusConflict, CodeOwnWorkload, err.Error())
 	case errors.Is(err, model.ErrPlanTargetMissing):
 		WriteViewError(w, http.StatusConflict, CodeTargetMissing, err.Error())
 	case errors.Is(err, model.ErrPlanTargetReplaced):

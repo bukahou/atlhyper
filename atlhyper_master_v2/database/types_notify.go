@@ -109,6 +109,7 @@ type NotifyDelivery struct {
 	AlertTitle   string
 	TitleCode    string            // 标题代码（alert.Title*）；旧行为空，界面照 AlertTitle 原文显示
 	TitleParams  map[string]string // 标题的参数
+	What         string            // 出了什么事（aiops.IncidentWhat 的 JSON）；不是事件的、一组合成的、旧行为空，标题按 TitleCode 写
 	ReceiverID   int64             // 0 = 没有接收人
 	ReceiverName string
 	ReceiverType string

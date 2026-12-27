@@ -14,16 +14,16 @@ import (
 
 type notifyDeliveryDialect struct{}
 
-const notifyDeliveryColumns = `id, batch_id, fingerprint, alert_title, title_code, title_params, receiver_id, receiver_name, receiver_type,
+const notifyDeliveryColumns = `id, batch_id, fingerprint, alert_title, title_code, title_params, what, receiver_id, receiver_name, receiver_type,
 	kind, status, attempts, last_error, error_kind, incident_id, reoccurrences, next_attempt_at, created_at, updated_at`
 
 func (d *notifyDeliveryDialect) Insert(delivery *database.NotifyDelivery) (string, []any) {
-	query := `INSERT INTO notify_deliveries (batch_id, fingerprint, alert_title, title_code, title_params, receiver_id, receiver_name, receiver_type,
+	query := `INSERT INTO notify_deliveries (batch_id, fingerprint, alert_title, title_code, title_params, what, receiver_id, receiver_name, receiver_type,
 		kind, status, attempts, last_error, error_kind, incident_id, reoccurrences, next_attempt_at, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	params, _ := json.Marshal(delivery.TitleParams) // map[string]string 编码不会失败；nil 编成 null，读回时当空
 	return query, []any{
-		delivery.BatchID, delivery.Fingerprint, delivery.AlertTitle, delivery.TitleCode, string(params),
+		delivery.BatchID, delivery.Fingerprint, delivery.AlertTitle, delivery.TitleCode, string(params), delivery.What,
 		delivery.ReceiverID, delivery.ReceiverName, delivery.ReceiverType,
 		delivery.Kind, delivery.Status, delivery.Attempts, delivery.LastError, delivery.ErrorKind, delivery.IncidentID, delivery.Reoccurrences,
 		nullableStamp(delivery.NextAttemptAt), utcStamp(delivery.CreatedAt), utcStamp(delivery.UpdatedAt),
@@ -96,7 +96,7 @@ func (d *notifyDeliveryDialect) ScanRow(rows *sql.Rows) (*database.NotifyDeliver
 	delivery := &database.NotifyDelivery{}
 	var nextAttemptAt sql.NullString
 	var createdAt, updatedAt, titleParams string
-	err := rows.Scan(&delivery.ID, &delivery.BatchID, &delivery.Fingerprint, &delivery.AlertTitle, &delivery.TitleCode, &titleParams,
+	err := rows.Scan(&delivery.ID, &delivery.BatchID, &delivery.Fingerprint, &delivery.AlertTitle, &delivery.TitleCode, &titleParams, &delivery.What,
 		&delivery.ReceiverID, &delivery.ReceiverName, &delivery.ReceiverType,
 		&delivery.Kind, &delivery.Status, &delivery.Attempts, &delivery.LastError, &delivery.ErrorKind, &delivery.IncidentID, &delivery.Reoccurrences,
 		&nextAttemptAt, &createdAt, &updatedAt)

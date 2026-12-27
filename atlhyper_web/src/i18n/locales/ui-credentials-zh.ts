@@ -3,6 +3,8 @@ export const credentialsZh = {
   own: {
     content: "这里放着 AtlHyper 自己的凭据（登录、加密、集群接入用的），内容在页面上谁都不给看，管理员也一样。需要时请到集群里取。",
     env: "AtlHyper 自己的凭据，谁都不给看",
+    // 工作负载：调副本数、换镜像的按钮旁边
+    workload: "这是 AtlHyper 自己的工作负载，镜像与副本数不能在这里改，管理员也一样。请到它的部署清单（git 或 Helm 的配置）里改，再部署。",
   },
   // 模型密钥（设置 · AI）
   keys: {

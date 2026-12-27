@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -15,9 +16,16 @@ import (
 type fixedChanges struct {
 	items []model.ChangeItem
 	asked model.ChangeListQuery
+	// nic 「节点的网卡断开过」的那几条，另问的时候给；askedNIC 那一次问的
+	nic      []model.ChangeItem
+	askedNIC model.ChangeListQuery
 }
 
 func (f *fixedChanges) ListChanges(_ context.Context, in model.ChangeListQuery) (*model.ChangeListResponse, error) {
+	if slices.Equal(in.Kinds, []string{changes.KindNodeNICDown}) {
+		f.askedNIC = in
+		return &model.ChangeListResponse{Items: f.nic}, nil
+	}
 	f.asked = in
 	return &model.ChangeListResponse{Items: f.items}, nil
 }
@@ -53,6 +61,7 @@ func TestIncidentChain_ChangesShortlyBeforeRound(t *testing.T) {
 		item("edge", "tunnel", round.Add(-3*time.Hour)),     // 太早：不算「不久前」
 		item("edge", "tunnel", last.Add(2*time.Minute)),     // 时间轴内
 	}}
+	src.nic = []model.ChangeItem{{Kind: changes.KindNodeNICDown, At: round.Add(-time.Minute).Format(time.RFC3339), Entity: model.ChangeEntity{Kind: "node", Name: "node-2"}, Detail: []byte(`{"nic":"eno1","times":3}`)}}
 	q := NewAIOpsQuery(nil, &chainEngine{detail: detail}, nil, nil)
 	q.changes = src
 	q.entryPaths = fixedEntryPath{path: &entrypath.Path{Hosts: []string{"shop.example.com"},
@@ -93,6 +102,12 @@ func TestIncidentChain_ChangesShortlyBeforeRound(t *testing.T) {
 		if ch.At == last.Add(2*time.Minute).UTC().Format(time.RFC3339) && ch.BeforeStartSeconds != nil {
 			t.Errorf("开始之后的不写「开始前」：%+v", ch)
 		}
+	}
+	if n := c.Brief.Nearby; len(n) != 1 || n[0].Code != "incident.nic_dropped" || n[0].Params["node"] != "node-2" || n[0].Params["count"] != 3 {
+		t.Errorf("这一轮开始前一分钟别的节点断过网，要写出来：%+v", n)
+	}
+	if from, to := src.askedNIC.From, src.askedNIC.To; !from.Equal(round.Add(-5*time.Minute)) || !to.Equal(round.Add(5*time.Minute)) {
+		t.Errorf("网口断线看这一轮开始前后五分钟：%v 到 %v", from, to)
 	}
 	if !src.asked.From.Equal(round.Add(-24 * time.Hour)) {
 		t.Errorf("变更从这一轮开始前 24 小时取：%v", src.asked.From)

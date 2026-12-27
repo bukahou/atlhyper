@@ -50,6 +50,36 @@ var mixScenes = []detectionScenario{
 	mixScene("慢的接口多了，同时占三成的接口慢了三十倍", groupFault, slowerInterface, opOf(opSlow, 5, 1), opOf("GET /items/{id}", 1, 30)),
 }
 
+// opRare 几个小时才来一次的慢接口；opNever 以前没有过的
+const opRare, opNever = "POST /login", "GET /export"
+
+// quietApp 用得少的服务：半小时一百来个请求，登录五个小时才来一次、一次半秒，其余 P95 四十几毫秒
+func quietApp(w *sceneWorld) *sceneApp {
+	a := w.app("cart")
+	a.rps = 0.07
+	a.ops = []sceneOp{{name: "GET /me", share: 0.6, medianMs: 25, spread: 0.37}, {name: "GET /users/{id}", share: 0.398, medianMs: 25, spread: 0.37},
+		{name: opRare, share: 0.001, medianMs: 500, spread: 0.12}, {name: opNever, share: 1e-9, medianMs: 500, spread: 0.12}}
+	a.failing = 0
+	return a
+}
+
+func quietScene(name, group string, want detectionAnswer, changes ...func(p *detectionPlay)) detectionScenario {
+	s := mixScene(name, group, want, changes...)
+	s.world = func(w *sceneWorld) { quietApp(w) }
+	return s
+}
+
+// 请求少的只能看最近十五分钟的，要多等一阵
+var slowerQuietly = detectionAnswer{on: onApp("shop", "cart"), within: 45 * time.Minute, tell: true, toldWithin: 55 * time.Minute, notices: 3, recovers: true}
+
+// 第一个照着一次真的：登录五小时里只来过一次，变成每半小时 5–9 次、每次 400–670 毫秒，其余接口 P95 从 46 到 59 毫秒
+var rareScenes = []detectionScenario{
+	quietScene("很少用的慢接口多了，快慢照旧", groupNormal, detectionAnswer{}, opOf(opRare, 70, 1), opOf("GET /me", 1, 1.28), opOf("GET /users/{id}", 1, 1.28)),
+	quietScene("很少用的慢接口多了，它自己也慢了四倍", groupFault, slowerQuietly, opOf(opRare, 150, 4)),
+	quietScene("很少用的慢接口多了，别的接口慢了八倍", groupFault, slowerQuietly, opOf(opRare, 70, 1), opOf("GET /me", 1, 8)),
+	quietScene("以前没有过的慢接口，占一成多", groupFault, slowerQuietly, opOf(opNever, 0.15/1e-9, 1)),
+}
+
 // 链路改成只采两成：几个服务的请求数一起掉，入口数到的没少。只说一条，不逐个开
 var samplingScenes = []detectionScenario{
 	{

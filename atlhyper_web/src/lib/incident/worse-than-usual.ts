@@ -60,6 +60,7 @@ export function worseOperationText(u: WorseThanUsual, copy: WorseCopy, msUnits: 
   const suffix = u.unit === "percent" ? "%" : "";
   const share = String(Number(op.sharePercent.toFixed(op.sharePercent < 1 ? 1 : 0)));
   const now = amount(u.unit, op.now, msUnits) + suffix;
+  if (op.usual === null && op.seldom) return fill(copy.operationSeldom, { name: op.name, share, now, times: op.seldom });
   if (op.usual === null) return fill(copy.operationNew, { name: op.name, share, now });
   return fill(copy.operation, { name: op.name, share, now, usual: amount(u.unit, op.usual, msUnits) + suffix });
 }

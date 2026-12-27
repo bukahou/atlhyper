@@ -16,7 +16,7 @@ import (
 const usualCells = 3
 
 func emptyBrief() model.ChainBrief {
-	return model.ChainBrief{Impact: []model.Phrase{}, Known: []model.Phrase{}}
+	return model.ChainBrief{Impact: []model.Phrase{}, Known: []model.Phrase{}, Nearby: []model.Phrase{}}
 }
 
 // LineReader 一个指标上的告警线；没有为 nil

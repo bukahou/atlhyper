@@ -26,6 +26,8 @@ type DeploymentDetail struct {
 	// PodsCollection Pod 那一节这一轮采没采到（Pod 与 ReplicaSet 两类里差的那一类；与列表同一个判断）：没采到时 pods 为空不代表没有
 	PodsCollection ListCollection `json:"podsCollection"`
 	Services       []DetailRef    `json:"services"` // 选中它的 Pod 的 Service（「看服务详情」）
+	// OwnWorkload 是 AtlHyper 自己的工作负载：镜像与副本数去部署清单里改，页面上不给改
+	OwnWorkload bool `json:"ownWorkload"`
 }
 
 // DetailVolumeClaim StatefulSet 每个实例的存储模板

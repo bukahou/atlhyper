@@ -4,7 +4,11 @@
 // 时间一律是 RFC 3339 字符串（UTC），「没有」时为空串；列表恒为数组（不为 null）
 package model
 
-import "strings"
+import (
+	"strings"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+)
 
 // NotifyPolicy 全局通知策略
 type NotifyPolicy struct {
@@ -56,16 +60,18 @@ type NotifyDelivery struct {
 	Fingerprint string `json:"fingerprint"`
 	AlertTitle  string `json:"alertTitle"` // 标题原文（发出去的消息用的文字）；界面优先按 Title 写
 	// Title 标题的代码与参数，界面按自己的语言写成句子；改版前的旧记录没有，为 nil（照 AlertTitle 显示）
-	Title        *NotifyTitle `json:"title"`
-	ReceiverID   int64        `json:"receiverId"`   // 没有接收人时为 0
-	ReceiverName string       `json:"receiverName"` // 没有接收人时为空串
-	ReceiverType string       `json:"receiverType"` // 没有接收人时为空串
-	Kind         string       `json:"kind"`         // firing / escalated / recurred / flapping / resolved / repeat
-	Status       string       `json:"status"`       // pending / success / failed / abandoned / no-receiver
-	Attempts     int          `json:"attempts"`
-	LastError    string       `json:"lastError"`
-	ErrorKind    string       `json:"errorKind"`  // 失败的类别；没有失败为空串
-	IncidentID   string       `json:"incidentId"` // 对应的事件；不是事件的告警为空串
+	Title *NotifyTitle `json:"title"`
+	// What 出了什么事（与事件列表同一种结构）：有它时标题写它，对象仍取 Title 的参数；不是事件的、一组合成的、改版前的为 null
+	What         *aiops.IncidentWhat `json:"what"`
+	ReceiverID   int64               `json:"receiverId"`   // 没有接收人时为 0
+	ReceiverName string              `json:"receiverName"` // 没有接收人时为空串
+	ReceiverType string              `json:"receiverType"` // 没有接收人时为空串
+	Kind         string              `json:"kind"`         // firing / escalated / recurred / flapping / resolved / repeat
+	Status       string              `json:"status"`       // pending / success / failed / abandoned / no-receiver
+	Attempts     int                 `json:"attempts"`
+	LastError    string              `json:"lastError"`
+	ErrorKind    string              `json:"errorKind"`  // 失败的类别；没有失败为空串
+	IncidentID   string              `json:"incidentId"` // 对应的事件；不是事件的告警为空串
 	// Reoccurrences 种类为反复出现时这一轮反复里第几次坏（第一次也算）；其余种类与改版前的记录为 null
 	Reoccurrences *int   `json:"reoccurrences"`
 	CreatedAt     string `json:"createdAt"`

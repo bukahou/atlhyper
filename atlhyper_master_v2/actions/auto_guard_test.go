@@ -271,11 +271,15 @@ func TestAutoGuard_HeldDoesNotUseQuota(t *testing.T) {
 	}
 }
 
-// AtlHyper 自己所在的命名空间：主控的、这个集群的 Agent 报的都认，叫什么名字都行
+// AtlHyper 自己所在的命名空间：主控的、这个集群的 Agent 报的都认，叫什么名字都行。db 是装在同一个命名空间里的别的应用
 func TestAutoGuard_OwnNamespaces(t *testing.T) {
 	for name, setup := range map[string]func(h *harness){
-		"主控所在":     func(h *harness) { h.svc.guard.OwnNamespace = "data" },
-		"Agent 所在": func(h *harness) { h.snaps.snap.AgentNamespace = "data" },
+		"主控所在": func(h *harness) { h.svc.guard.OwnNamespace = "data" },
+		"Agent 所在": func(h *harness) {
+			h.snaps.snap.AgentNamespace = "data"
+			h.snaps.snap.Pods = append(h.snaps.snap.Pods, cluster.Pod{Summary: cluster.PodSummary{Namespace: "data", Name: "station-0"},
+				Containers: []cluster.PodContainerDetail{{Name: "station", Envs: []cluster.EnvVar{{Name: "AGENT_MASTER_TOKEN", ValueFrom: "secret:token"}}}}})
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t)

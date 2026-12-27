@@ -9,7 +9,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -503,12 +505,25 @@ func TestNotifyBodyTooLarge(t *testing.T) {
 	}
 }
 
+// deliveredWhat 每一样都有值的「出了什么事」（真的一条里不会样样都有）
+func deliveredWhat() *aiops.IncidentWhat {
+	at, value := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC), 4.6
+	return &aiops.IncidentWhat{Kind: aiops.WhatFailing, Signal: aiops.SignalAPMErrors, At: at, Services: []string{"checkout"},
+		Number:    &aiops.WhatNumber{Unit: aiops.UsualPercent, Now: &value, Usual: &value, Bound: aiops.UsualMost, Since: &at},
+		Operation: &aiops.WorseOperation{Name: "POST /pay", Now: value, Usual: &value, Seldom: 3},
+		Replicas:  &aiops.WhatReplicas{Desired: 2, Down: 1},
+		Behind:    &aiops.WhatObject{Type: "service", Namespace: "shop", Name: "pay"},
+		Memory:    &aiops.WhatMemory{Container: "app", Limit: "512Mi", NowBytes: 1, LimitBytes: 2, FullFrom: &at},
+		Condition: &aiops.WhatCondition{Name: "Checkout errors", Value: value, Threshold: 3, Op: "gt", Unit: "%"}}
+}
+
 // 发送记录：失败的带类别与事件编号，没失败的为空串；响应与规格一致
 func TestListDeliveries_MatchesSpec(t *testing.T) {
 	svc := newStubNotifyService()
 	svc.deliveries = []model.NotifyDelivery{
 		{ID: 1, BatchID: "b1", Fingerprint: "incident:inc-1", AlertTitle: "t", ReceiverID: 2, ReceiverName: "ops", ReceiverType: "slack",
 			Title: &model.NotifyTitle{Code: "incident_risk", Params: map[string]string{"subject": "shop/service/checkout"}},
+			What:  deliveredWhat(),
 			Kind:  "firing", Status: "failed", Attempts: 2, LastError: "Slack 返回状态码 403", ErrorKind: "rejected", IncidentID: "inc-1",
 			CreatedAt: "2026-12-02T10:00:00Z", UpdatedAt: "2026-12-02T10:01:00Z"},
 		{ID: 2, BatchID: "b2", Fingerprint: "notice:7", AlertTitle: "t", Kind: "owner_claimed", Status: "success",

@@ -23,7 +23,7 @@ const silence = (id: number, state: Schemas["NotifySilence"]["state"], from: num
 const silences = [silence(1, "active", 40 * MINUTE, -80 * MINUTE, "Database upgrade"), silence(2, "pending", -20 * HOUR, -24 * HOUR, "Node pool replacement"), silence(3, "expired", 3 * DAY, 3 * DAY - 2 * HOUR, "Load test")];
 
 const delivery = (id: number, kind: Schemas["NotifyDelivery"]["kind"], status: Schemas["NotifyDelivery"]["status"], over: Partial<Schemas["NotifyDelivery"]> = {}): Schemas["NotifyDelivery"] => ({
-  id, batchId: `batch-${id}`, fingerprint: "incident:inc-1001", alertTitle: "checkout is slow", title: { code: "incident_problem", params: { type: "service", target: "shop/checkout", signal: "apm_latency", cause: "" } }, receiverId: 1, receiverName: "On-call channel", receiverType: "slack", kind, status, attempts: 1, lastError: "", errorKind: "", incidentId: "inc-1001", reoccurrences: null, createdAt: ago(id * 7 * MINUTE), updatedAt: ago(id * 7 * MINUTE), ...over,
+  id, batchId: `batch-${id}`, fingerprint: "incident:inc-1001", alertTitle: "checkout is slow", title: { code: "incident_problem", params: { type: "service", target: "shop/checkout", signal: "apm_latency", cause: "" } }, what: { kind: "slow", signal: "apm_latency", reason: "", host: "", number: { unit: "ms", now: 1240, usual: 230, bound: "most", since: null, times: 0 }, operation: null, replicas: null, services: [], behind: null, memory: null, condition: null, days: 0, at: ago(HOUR) }, receiverId: 1, receiverName: "On-call channel", receiverType: "slack", kind, status, attempts: 1, lastError: "", errorKind: "", incidentId: "inc-1001", reoccurrences: null, createdAt: ago(id * 7 * MINUTE), updatedAt: ago(id * 7 * MINUTE), ...over,
 });
 
 /** 演示数据里的条件名是中文；这里换成英文，日文界面里剩下的中文就都是漏翻的 */

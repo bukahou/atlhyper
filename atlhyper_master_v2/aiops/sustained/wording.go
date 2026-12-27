@@ -22,6 +22,9 @@ func describe(f *Finding) {
 	if op := f.Usual.Operation; op != nil {
 		unit := map[aiops.UsualUnit]string{aiops.UsualMs: "P95 %.0f 毫秒", aiops.UsualPercent: "错误率 %.1f%%"}[f.Usual.Unit]
 		usual := "没见过这个接口"
+		if op.Seldom > 0 {
+			usual = fmt.Sprintf("很少用，之前只来过 %d 次", op.Seldom)
+		}
 		if op.Usual != nil {
 			usual = fmt.Sprintf(unit, *op.Usual)
 		}

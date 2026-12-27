@@ -18,6 +18,7 @@ const CODES: Record<ObserveFailureCode, true> = {
   forbidden: true,
   not_found: true,
   withheld: true,
+  own_workload: true,
   target_replaced: true,
   target_changed: true,
   write_unverified: true,

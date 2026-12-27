@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	agentmodel "AtlHyper/model_v3/agent"
@@ -117,7 +118,7 @@ func capacitySnapshot() *cluster.ClusterSnapshot {
 
 func newTestService(agent *fakeAgent, plans PlanProposer) (*Service, *memRepo) {
 	repo := &memRepo{rows: map[string]*database.CapacityResult{}}
-	s := NewCapacityService(repo, agent, fakeSnap{capacitySnapshot()}, fakeClusters{}, plans, Config{Params: model.DefaultCapacityParams()})
+	s := NewCapacityService(repo, agent, fakeSnap{capacitySnapshot()}, fakeClusters{}, plans, nil, Config{Params: model.DefaultCapacityParams()})
 	s.now = func() time.Time { return today.Add(10 * time.Hour) }
 	return s, repo
 }
@@ -322,5 +323,22 @@ func TestForecasts_UnderRequestedLabels(t *testing.T) {
 	}
 	if it := list.Summary.UnderRequested.Items[1]; it.Kind != "Deployment" || it.Namespace != "shop-dev" || it.Name != "agent" {
 		t.Errorf("类型、命名空间、名字照旧给：%+v", it)
+	}
+}
+
+type fakeNear []aiops.MemoryNearLimit
+
+func (f fakeNear) MemoryNearLimit(string) []aiops.MemoryNearLimit { return f }
+
+// 内存一直贴着上限的：还没算过预测也给，只列前十个、另给一共几个；没接上时是空的
+func TestForecasts_NearLimit(t *testing.T) {
+	s, _ := newTestService(&fakeAgent{}, nil)
+	list, err := s.Forecasts(context.Background(), "c1")
+	if err != nil || list.NearLimit.Items == nil || list.NearLimit.Total != 0 || list.NearLimit.Percent != 95 || list.NearLimit.Hours != 3 {
+		t.Fatalf("%+v %v", list, err)
+	}
+	s.near = make(fakeNear, 12)
+	if list, err = s.Forecasts(context.Background(), "c1"); err != nil || len(list.NearLimit.Items) != 10 || list.NearLimit.Total != 12 {
+		t.Errorf("%+v %v", list, err)
 	}
 }

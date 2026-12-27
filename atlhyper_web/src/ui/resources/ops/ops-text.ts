@@ -29,6 +29,7 @@ const AGENT_FAILURE: Record<string, OpsFailure> = {
   unavailable: "agentUnavailable",
   rejected: "agentRejected",
   withheld: "withheld",
+  own_workload: "ownWorkload",
   not_configured: "agentFailed",
   failed: "agentFailed",
 };

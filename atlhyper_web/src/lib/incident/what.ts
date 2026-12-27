@@ -58,6 +58,7 @@ function operationText(w: IncidentWhat, copy: WhatCopy): string {
   const op = w.operation;
   if (!op || !w.number) return "";
   const amount = (v: number) => amountText(w.number!.unit, v, copy);
+  if (op.usual === null && op.seldom) return fill(copy.operationSeldom, { name: op.name, now: amount(op.now), times: op.seldom });
   return op.usual === null ? fill(copy.operationNew, { name: op.name, now: amount(op.now) }) : fill(copy.operation, { name: op.name, now: amount(op.now), usual: amount(op.usual) });
 }
 

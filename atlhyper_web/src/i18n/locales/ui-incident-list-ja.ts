@@ -17,9 +17,9 @@ export const incidentListJa: typeof incidentListZh = {
   still: "{d}、未復旧",
   stillOne: "未復旧",
   cause: {
-    unclear: "原因不明：{s}", gap: "不足：{s}", none: "未調査", running: "調査中", failed: "調査未完了",
+    unclear: "原因不明、不足：{s}", likely: "最も可能性が高い：{s}", quick: "初見：{s}", gap: "不足：{s}", none: "未調査", running: "調査中", failed: "調査未完了",
     planned: "事前に分かっている中断のため、通知も調査もしません",
-    state: { none: "未調査", running: "調査中", failed: "調査未完了", found: "原因判明", partial: "一部判明", unclear: "原因不明" },
+    state: { none: "未調査", quick: "ざっと確認しただけ", running: "調査中", failed: "調査未完了", found: "原因判明", partial: "一部判明", unclear: "原因不明" },
   },
   hidden: "原因を見るには「{need}」の権限が必要です。",
   owner: "{name} が対応中",

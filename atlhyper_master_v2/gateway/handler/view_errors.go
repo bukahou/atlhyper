@@ -55,6 +55,8 @@ const (
 	CodeArgoManaged ViewErrorCode = "argo_managed"
 	// CodeHPAManaged 调副本数而对象归 HPA 管：调的数会被 HPA 改回，要改 HPA 的最少 / 最多副本数
 	CodeHPAManaged ViewErrorCode = "hpa_managed"
+	// CodeOwnWorkload 要换镜像、改副本数的是 AtlHyper 自己的工作负载：去部署清单里改，没有执行
+	CodeOwnWorkload ViewErrorCode = "own_workload"
 	// CodeTargetMissing 批准时集群最新快照里找不到改动的对象或容器：没有执行，方案留在待批准
 	CodeTargetMissing ViewErrorCode = "target_missing"
 	// CodeTargetReplaced 批准时改的对象已被删掉、又建了同名的（不是方案当初看的那一个）：没有执行，方案留在待批准

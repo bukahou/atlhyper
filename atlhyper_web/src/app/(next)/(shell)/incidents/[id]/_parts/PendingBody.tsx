@@ -2,7 +2,7 @@
 
 /**
  * 还没有结论的主卡：排着队等着查（可以现在就查）、正在查（查到哪一步）、没查完（为什么、每次交了什么被退回）、没查过（额度用完、调查在同一组的代表那一起时照实写）；
- * 都写到现在知道的；开始前不久有发布的点名那一次，不想等先看它
+ * 自动写过初步看法的先给它看；都写到现在知道的；开始前不久有发布的点名那一次，不想等先看它
  */
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -44,10 +44,11 @@ export function PendingBody({ x, inv, chain, now }: { x: IncidentDetail; inv: In
   return (
     <>
       <div className="if-cause">
-        <h2>{queued ? fill(m.queued, { d: elapsed }) : running ? fill(m.running, { d: elapsed }) : failed ? m.failed : m.none}</h2>
+        <h2>{queued ? fill(m.queued, { d: elapsed }) : running ? fill(m.running, { d: elapsed }) : failed ? m.failed : inv.quickLook ? m.noneQuick : m.none}</h2>
         {failed && <p className="mut">{fill(s.failed, { reason: investigationFailureReason(inv, s, (code) => aiCodeMessage(code, t.aiops.ai)) })}</p>}
         {queued && <p className="mut">{fill(m.queuedWhy, { n: inv.queuedBehind })}</p>}
         {!running && !queued && !failed && <WhyNone x={x} inv={inv} now={now} />}
+        {inv.quickLook && <QuickLook look={inv.quickLook} now={now} />}
         <Known x={x} chain={chain} />
         {running && inv.note && <p className="xs mut2">{fill(s.runningNote, { note: inv.note })}</p>}
         {(running || failed) && <InvestigationSteps steps={inv.steps} open />}
@@ -91,6 +92,22 @@ function WhyNone({ x, inv, now }: { x: IncidentDetail; inv: IncidentInvestigatio
   }
   if (!inv.budgetSkip) return null;
   return <p className="mut">{fill(t.ui.incidents.investigation.noneBudget, { reason: budgetSkipText(inv.budgetSkip, t.aiops.detail, t.ui.ai.roles, (iso) => shortDateTime(iso, now)) })}</p>;
+}
+
+/** 事件一开自动写的初步看法：看着像什么原因、出了什么事，写明没有查证过 */
+function QuickLook({ look, now }: { look: NonNullable<IncidentInvestigation["quickLook"]>; now: Date }) {
+  const { t } = useI18n();
+  const m = t.ui.incidentPage.main;
+  return (
+    <dl className="if-why">
+      <dt>{m.quick}</dt>
+      <dd className="sub">
+        <span className="if-line">{look.cause || look.summary}</span>
+        {look.cause && look.summary && <span className="if-line">{look.summary}</span>}
+        <span className="if-line xs mut2">{fill(m.quickNote, { time: shortDateTime(look.at, now) })}</span>
+      </dd>
+    </dl>
+  );
 }
 
 /** 从多少变到多少、几点开始：标题与下面一行已经写了，这里不用另一个时刻再说一遍 */

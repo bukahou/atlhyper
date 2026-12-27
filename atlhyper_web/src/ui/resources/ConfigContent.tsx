@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * ConfigMap / Secret 抽屉里的「内容」：要 secret.read；点「显示」才经指令通道现场读取（会记进审计），
+ * ConfigMap / Secret 抽屉里的「内容」：ConfigMap 要 secret.read，Secret 要 secret.content.read；点「显示」才经指令通道现场读取（会记进审计），
  * 不进缓存（查询的 gcTime 为 0），关掉抽屉就丢掉。里面是 AtlHyper 自己的凭据的，谁都不给看，写明原因（后端随详情给 contentWithheld）。
  */
 import { useState } from "react";
@@ -23,6 +23,7 @@ export function ConfigContent({ kind, target }: { kind: "configmap" | "secret"; 
   const { t } = useI18n();
   const s = t.ui.resources.drawer;
   const can = useCan();
+  const need = kind === "secret" ? "secret.content.read" : "secret.read";
   const [shown, setShown] = useState(false);
   const { clusterId } = useCurrentCluster();
   const withheld = useQuery(resourceDetailQuery(clusterId, kind, target)).data?.item.contentWithheld;
@@ -33,8 +34,8 @@ export function ConfigContent({ kind, target }: { kind: "configmap" | "secret"; 
         <p className="sm mut2">
           <Icon name="lock" /> {t.ui.credentials.own.content}
         </p>
-      ) : !can("secret.read") ? (
-        <Locked need="secret.read" />
+      ) : !can(need) ? (
+        <Locked need={need} />
       ) : shown ? (
         <ContentView kind={kind} target={target} />
       ) : (

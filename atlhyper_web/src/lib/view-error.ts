@@ -29,6 +29,7 @@ const VIEW_ERROR_CODES = [
   "target_busy",
   "argo_managed",
   "hpa_managed",
+  "own_workload",
   "target_missing",
   "target_replaced",
   "suggestion_stale",

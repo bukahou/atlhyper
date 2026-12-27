@@ -40,6 +40,7 @@ export const opsZh = {
     agentUnavailable: "Station 暂时连不上要读的数据，请稍后重试。",
     agentRejected: "Station 拒绝执行（来源或目标不在它允许的范围内）。",
     withheld: "内容是 AtlHyper 自己的凭据，谁都不给看。",
+    ownWorkload: "这是 AtlHyper 自己的工作负载：镜像与副本数去部署清单里改，这里没有执行。",
     agentFailed: "Station 执行失败。",
   },
   // 对象归 Argo CD 管时（与方案同一个判断；这里只提醒，照样能执行）

@@ -2,8 +2,10 @@ package insight
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -32,6 +34,7 @@ func TestWatch_NamesAnomaliesAndIngresses(t *testing.T) {
 	s.risk = &aiops.ClusterRisk{AnomalyCount: 4, Anomalies: []*aiops.EntityRisk{anomaly("service", "shop", "checkout", aiops.MetricAPMHighP99Latency), anomaly("ingress", "shop", "web-80", "error_rate"), {EntityType: "node", Name: "node-2"}}}
 	s.slo = &model.SLOSummary{Total: 5, Judged: 5, Passing: 1}
 	s.domains = []model.DomainSLOResponseV2{below("ok.example.com", "healthy", 100, 90), below("tight.example.com", "warning", 99.2, 12), below("shop.example.com", "critical", 95.6, -100), below("api.example.com", "critical", 98.014, -40)}
+	s.domains[1].TargetSummary.P95Latency, s.domains[1].Target.P95Latency = 420, 300
 	w := s.brief(t).Calm.Watch
 	names := []string{}
 	for _, it := range w.Items {
@@ -48,12 +51,75 @@ func TestWatch_NamesAnomaliesAndIngresses(t *testing.T) {
 	if w.Items[0].Notes[0].Params["signal"] != aiops.SignalAPMLatency || w.Items[2].Notes[0].Params["signal"] != aiops.SignalOther || w.Items[3].Notes[0].Params["availability"] != 98.01 {
 		t.Errorf("怎么了：%+v %+v", w.Items[0], w.Items[3])
 	}
-	if c := noteCodes(w.Items[4]); !slices.Equal(c, []string{CodeWatchSLOBudget}) {
-		t.Errorf("可用率还够的说预算：%v", c)
-	}
 	// 引擎只点名风险最高的几个：其余给个数
 	if w.More != 1 || len(w.Missing) != 0 || w.Outdated {
 		t.Errorf("没列出来的：%+v", w)
+	}
+}
+
+// 没达标的是哪一样就说哪一样：可用率、延迟，两样都没达标的两句；可用率四舍五入后和目标一样、其实失败得多了的，说错误预算用完了
+func TestWatch_SaysWhichTargetIsMissed(t *testing.T) {
+	domain := func(host, status string, availability float64, p95 int, left float64) model.DomainSLOResponseV2 {
+		d := below(host, status, availability, left)
+		d.TargetSummary.P95Latency, d.Target.P95Latency = p95, 300
+		return d
+	}
+	s := calm()
+	s.slo = &model.SLOSummary{Total: 4, Judged: 4}
+	s.domains = []model.DomainSLOResponseV2{domain("both.example.com", "critical", 95, 900, -100), domain("edge.example.com", "critical", 99, 120, -3), domain("slow.example.com", "warning", 100, 1840, 100)}
+	got := map[string][]model.Phrase{}
+	for _, it := range s.brief(t).Calm.Watch.Items {
+		got[it.Host] = it.Notes
+	}
+	for host, want := range map[string][]string{"slow.example.com": {CodeWatchSLOSlow}, "both.example.com": {CodeWatchSLOBelow, CodeWatchSLOSlow}, "edge.example.com": {CodeWatchSLOBudget}} {
+		if c := noteCodes(model.BriefWatchItem{Notes: got[host]}); !slices.Equal(c, want) {
+			t.Errorf("%s 写的 %v，要写 %v", host, c, want)
+		}
+	}
+	if p := got["slow.example.com"][0].Params; p["p95Ms"] != 1840 || p["targetMs"] != 300 || p["overMs"] != 1540 {
+		t.Errorf("差多少：%v", p)
+	}
+}
+
+// 运行时的几项写出是哪一项、现在多少、平时多少，不笼统说「运行时异常」
+func TestWatch_RuntimeSaysWhichAndHowMuch(t *testing.T) {
+	s := calm()
+	risk := func(name, metric string, now, usual float64) *aiops.EntityRisk {
+		return &aiops.EntityRisk{EntityType: "service", Namespace: "shop", Name: name, Signals: []aiops.RiskSignal{{Metric: metric, Value: now, Normal: usual}}}
+	}
+	s.risk = &aiops.ClusterRisk{AnomalyCount: 3, Anomalies: []*aiops.EntityRisk{risk("a", aiops.MetricRuntimeGoroutines, 1240, 301.6), risk("b", aiops.MetricRuntimeHeapBytes, 9e8, 2.5e8), risk("c", "db_pool_saturated", 2, 1)}}
+	want := []model.Phrase{model.NewPhrase(CodeWatchGoroutines, map[string]any{"now": 1240, "usual": 302}), model.NewPhrase(CodeWatchHeap, map[string]any{"nowBytes": 9e8, "usualBytes": 2.5e8}), model.NewPhrase(CodeWatchPool, map[string]any{"count": 2})}
+	for i, it := range s.brief(t).Calm.Watch.Items {
+		if len(it.Notes) != 1 || !reflect.DeepEqual(it.Notes[0], want[i]) {
+			t.Errorf("%s：写的 %+v，要写 %+v", it.Name, it.Notes, want[i])
+		}
+	}
+}
+
+// 内存一直贴着上限的：写哪个容器、多久了、上限多少、还差多少、在不在涨；排在异常信号前面；多于两个的写一共几个
+func TestWatch_MemoryNearLimit(t *testing.T) {
+	near := func(name string, rising bool) aiops.MemoryNearLimit {
+		return aiops.MemoryNearLimit{Type: "deployment", Namespace: "shop", Name: name, Container: "app", LimitBytes: 1 << 30, NowBytes: 1<<30 - 31<<20, LeftBytes: 31 << 20,
+			UsedPct: 97.4, Since: briefNow.Add(-17*time.Hour - 40*time.Minute), Rising: rising}
+	}
+	s := calm()
+	s.risk = &aiops.ClusterRisk{AnomalyCount: 1, Anomalies: []*aiops.EntityRisk{anomaly("service", "shop", "checkout", aiops.MetricAPMHighP99Latency)}}
+	s.nearLimit = []aiops.MemoryNearLimit{near("orders", true), near("web", false)}
+	w := s.brief(t).Calm.Watch
+	if len(w.Items) != 3 || w.Items[0].Name != "orders" || w.Items[2].Name != "checkout" || w.More != 0 {
+		t.Fatalf("%+v", w)
+	}
+	want := map[string]any{"container": "app", "usedPct": 97.0, "forSeconds": 17 * 3600, "limitBytes": int64(1 << 30), "leftBytes": int64(31 << 20)}
+	if n := w.Items[0].Notes; len(n) != 1 || n[0].Code != CodeWatchMemoryRising || !reflect.DeepEqual(n[0].Params, want) {
+		t.Errorf("还在涨的：%+v", n)
+	}
+	if c := noteCodes(w.Items[1]); !slices.Equal(c, []string{CodeWatchMemoryNear}) {
+		t.Errorf("平着的：%v", c)
+	}
+	s.nearLimit = append(s.nearLimit, near("api", false), near("mail", false))
+	w = s.brief(t).Calm.Watch
+	if c := noteCodes(w.Items[1]); len(w.Items) != 3 || !slices.Equal(c, []string{CodeWatchMemoryNear, CodeWatchMemoryMore}) || w.Items[1].Notes[1].Params["count"] != 4 {
+		t.Errorf("四个的只列两个，写一共几个：%+v", w.Items)
 	}
 }
 

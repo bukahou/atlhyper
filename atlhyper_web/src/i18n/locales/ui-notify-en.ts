@@ -65,6 +65,8 @@ export const notifyEn: typeof notifyZh = {
     cogroup_entry: "{type} {target} went down, {count} sites can’t be opened from outside ({targets})",
     cogroup_dependency: "{count} services broke together; they {shared}, which turned slow or started failing ({targets})",
   },
+  dependency: { failing: "{object} is failing, {count} {count|service|services} affected ({targets})", slow: "{object} is slow, {count} {count|service|services} affected ({targets})", "": "{object} is slow or failing, {count} {count|service|services} affected ({targets})" },
+  dependencyOn: { database: "Database {name}", external: "External address {name}", service: "Service {name}" },
   titlePlanSuffix: " · plan ({change} · {target})",
   errorKinds: {
     "": "",

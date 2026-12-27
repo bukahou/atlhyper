@@ -91,7 +91,7 @@ func (p *AlertPipeline) recordDeliveries(batchID string, receiver *database.Noti
 		a := state.alert
 		titleCode, titleParams := alert.TitlePhraseOf(a)
 		delivery := &database.NotifyDelivery{
-			BatchID: batchID, Fingerprint: item.fingerprint, AlertTitle: a.Title, TitleCode: titleCode, TitleParams: titleParams,
+			BatchID: batchID, Fingerprint: item.fingerprint, AlertTitle: a.Title, TitleCode: titleCode, TitleParams: titleParams, What: a.What().JSON(),
 			IncidentID: a.Detail(alert.DetailIncidentID),
 			Kind:       string(item.kind), Status: status, CreatedAt: now, UpdatedAt: now,
 		}

@@ -139,6 +139,9 @@ func (c *clusterTrack) follow(tr *track, kind Kind, e *episode, above *acceptedL
 	if e != nil && v.worse && !v.easing { // 请求少的，每分钟的数一时说不清好没好，前后几份合计看得出在好转的也算
 		v.easing = v.bad != nil && tr.ring.easing(v.bad) || kind == KindLogs && tr.logsLately.Easing()
 	}
+	if e != nil && v.ok && !v.byMix && v.usual.Operation == nil {
+		v.usual.Operation = c.stillBlamed(tr, kind, e.last.usual.Operation)
+	}
 	next := e.step(v, r.At)
 	if e == nil || e.accepted == nil {
 		return next

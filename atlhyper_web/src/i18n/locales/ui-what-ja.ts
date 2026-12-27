@@ -26,6 +26,7 @@ export const whatJa: typeof whatZh = {
   noRequests: "リクエストが 1 件も来ていません",
   operation: "主にエンドポイント {name}：現在 {now}、普段は {usual}",
   operationNew: "主にエンドポイント {name}：現在 {now}、これまで見たことのないエンドポイントです",
+  operationSeldom: "主にエンドポイント {name}：現在 {now}、普段はほとんど使われず、これまで {times} 回だけです",
   services: "主に {list}",
   container: "コンテナ：{reason}",
   restarted: "コンテナが再起動しました",

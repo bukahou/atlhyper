@@ -89,6 +89,8 @@ func (s *PlanService) approve(ctx context.Context, id string, actor model.PlanAc
 	}
 	// 与交报告时同一套核对：对象或容器不在时不执行；没有快照、这一类这一轮没采到时核对不了，照旧执行
 	switch check := TargetInSnapshot(snap, plan.Change); {
+	case check.OwnWorkload:
+		return nil, model.ErrPlanOwnWorkload
 	case check.Missing():
 		return nil, model.ErrPlanTargetMissing
 	case check.Skipped != "":

@@ -20,6 +20,8 @@ type calmSource interface {
 	ListChangeRows(ctx context.Context, in model.ChangeListQuery) (*model.ChangeRowsResponse, error)
 	// ListServiceRows 服务清单：几个正常、几个还说不准，发布之后变差了的是哪几个
 	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error)
+	// MemoryNearLimit 内存一直贴着上限的各容器，最要紧的在前（与容量页同一份）
+	MemoryNearLimit(clusterID string) []aiops.MemoryNearLimit
 }
 
 // calmInput 已经读到的几样；为 nil 的没读到
@@ -59,7 +61,7 @@ func (b *Briefer) calm(ctx context.Context, clusterID string, out *model.Overvie
 	calmState(out, in, fresh, now)
 	out.Suggestions = phrases(CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget)
 	curve := curveOf(in.sig, grid, releases)
-	out.Calm = &model.BriefCalm{KPIs: calmKPIs(in.sig, nodes, curve.Usual), Curve: curve, Watch: b.watch(ctx, clusterID, in)}
+	out.Calm = &model.BriefCalm{KPIs: calmKPIs(in.sig, nodes, curve.Usual), Curve: curve, Watch: b.watch(ctx, clusterID, in, now)}
 	if in.ov != nil {
 		out.Calm.Last7d = &in.ov.Last7d
 	}

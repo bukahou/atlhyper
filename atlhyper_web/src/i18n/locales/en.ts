@@ -20,6 +20,7 @@ export const en: Translations = {
     targetReplaced: "The object was deleted and recreated with the same name, so it isn’t the one this was sent for. The Station didn’t run it.",
     targetChanged: "The object’s settings changed after this was sent. The Station didn’t run it.",
     writeUnverified: "Can’t confirm whether the change was written, and it wasn’t written again. Check in the cluster.",
+    ownWorkload: "This is AtlHyper’s own workload. Change its image and replica count in the deployment manifests. Nothing was run here.",
     failed: "The Station’s query failed. Try again later.",
   },
   ...settingsGroupsEn,

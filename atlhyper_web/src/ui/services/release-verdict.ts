@@ -23,7 +23,7 @@ export function releaseVerdictText(cmp: Compare | null | undefined, limits: { mi
   const main = v.status === "blip" ? { tone: "ok" as const, text: "" } : v.status === "few_samples" && cmp.settled ? { tone: "" as const, text: fill(r.verdictFewAfterSwitch, limits) } : verdictOf(v, limits, r, units);
   const said = v.metrics.flatMap((m) => {
     if (m.blip && cmp.switching) return [fill(m.metric === "errorPct" ? r.verdictBlipErrors : r.verdictBlipSlower, { ...cmp.switching })];
-    const why = m.byChance ? [r.verdictByChance, r.verdictByChanceErrors] : m.daily ? [r.verdictDaily, r.verdictDaily] : m.mix ? [r.verdictMix, r.verdictMixErrors] : null; // 高过上沿、可是不算变差的：为什么
+    const why = m.byChance ? [r.verdictByChance, r.verdictByChanceErrors] : m.slight ? [r.verdictSlight, r.verdictSlight] : m.daily ? [r.verdictDaily, r.verdictDaily] : m.mix ? [r.verdictMix, r.verdictMixErrors] : null; // 高过上沿、可是不算变差的：为什么
     if (why) return [fill(why[m.metric === "errorPct" ? 1 : 0], { metric: r.verdictNames[m.metric] ?? m.metric, after: shown(m.metric, m.after, units), high: shown(m.metric, m.high, units) })];
     return [];
   });
@@ -31,7 +31,7 @@ export function releaseVerdictText(cmp: Compare | null | undefined, limits: { mi
 }
 
 /** 高过上沿、可是不算变差的 */
-const over = (m: Verdict["metrics"][number]) => m.byChance || m.daily || m.mix;
+const over = (m: Verdict["metrics"][number]) => m.byChance || m.slight || m.daily || m.mix;
 
 const shown = (metric: string, n: number, units: Units) => (metric === "p99Ms" ? msText(n, units) : `${Number(n.toFixed(2))}%`);
 

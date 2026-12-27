@@ -523,6 +523,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 要换镜像、改副本数的是 AtlHyper 自己的工作负载（own_workload）：没有建方案，去部署清单里改
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/plans/{id}:
     get:
       operationId: getPlan
@@ -588,7 +594,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、方案来源的调查已被更新的调查取代（plan_superseded：批准时在同一个事务里核对，方案当场作废、没有执行）、核对之后写入批准的那一刻挂的事件刚恢复（plan_incident_recovered）或刚又复发（plan_incident_changed）、没有执行（方案留在待批准，看过现在的情况可以再批准；刚关闭的按 plan_expired）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed），或集群最新快照里找不到改动的对象或容器、没有执行（target_missing：与交报告时同一套核对；这一类工作负载这一轮没采到、集群还没有快照时核对不了，照旧执行），或改的对象已被删掉、又建了同名的（target_replaced：建方案时记下对象的 UID，旧版 Agent 不带 UID 时按创建时间认，改版前的方案按对象是不是建于方案之后认）；方案都留在待批准
+          description: 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、方案来源的调查已被更新的调查取代（plan_superseded：批准时在同一个事务里核对，方案当场作废、没有执行）、核对之后写入批准的那一刻挂的事件刚恢复（plan_incident_recovered）或刚又复发（plan_incident_changed）、没有执行（方案留在待批准，看过现在的情况可以再批准；刚关闭的按 plan_expired）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed），或要换镜像、改副本数的是 AtlHyper 自己的工作负载（own_workload，去部署清单里改），或集群最新快照里找不到改动的对象或容器、没有执行（target_missing：与交报告时同一套核对；这一类工作负载这一轮没采到、集群还没有快照时核对不了，照旧执行），或改的对象已被删掉、又建了同名的（target_replaced：建方案时记下对象的 UID，旧版 Agent 不带 UID 时按创建时间认，改版前的方案按对象是不是建于方案之后认）；方案都留在待批准
           content:
             application/json:
               schema:
@@ -7899,7 +7905,7 @@ paths:
     post:
       operationId: readSecretData
       summary: 读 Secret 的键值（同步等 Agent，30 秒）；不落库
-      x-permission: secret.read
+      x-permission: secret.content.read
       requestBody:
         required: true
         content:
@@ -7995,6 +8001,12 @@ paths:
                 $ref: '#/components/schemas/OpsCommandAccepted'
         '400':
           description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 是 AtlHyper 自己的工作负载（own_workload）：副本数不能在这里改，没有下发，去部署清单里改
           content:
             application/json:
               schema:
@@ -8115,6 +8127,12 @@ paths:
                 $ref: '#/components/schemas/OpsCommandAccepted'
         '400':
           description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 是 AtlHyper 自己的工作负载（own_workload）：镜像不能在这里换，没有下发，去部署清单里改
           content:
             application/json:
               schema:
@@ -9697,6 +9715,7 @@ components:
       - target_busy
       - argo_managed
       - hpa_managed
+      - own_workload
       - target_missing
       - target_replaced
       - suggestion_stale
@@ -10343,7 +10362,7 @@ components:
     ReleaseVerdictMetric:
       type: object
       additionalProperties: false
-      required: [metric, after, high, worse, already, blip, byChance, daily, mix]
+      required: [metric, after, high, worse, already, blip, byChance, slight, daily, mix]
       properties:
         metric:
           type: string
@@ -10367,6 +10386,9 @@ components:
         byChance:
           type: boolean
           description: 高过上沿的只是碰巧几个请求，不算变慢、错误变多
+        slight:
+          type: boolean
+          description: 高过上沿，可是比发布前只慢了几毫秒，感觉不到，不算变慢
         daily:
           type: boolean
           description: 高过上沿，可是前几天这个时候都这样（每天的批处理），不是这次发布带来的
@@ -10839,7 +10861,7 @@ components:
     Permission:
       type: string
       description: 权限名（与 middleware/permission.go 一一对应，测试核对两边一致）
-      enum: [cluster.read, events.read, metrics.read, slo.read, apm.summary.read, logs.stats.read, aiops.read, workload.env.read, logs.read, traces.read, commands.read, github.status.read, ai.chat, profiles.read, code.read, capacity.refresh, ai.conversation.delete, secret.read, pod.logs.read, cluster.operate, audit.read, notify.manage, slo.manage, ai.analyze, ai.settings.read, incident.manage, genai.content.read, user.manage, ai.settings.write, github.manage, clusters.manage]
+      enum: [cluster.read, events.read, metrics.read, slo.read, apm.summary.read, logs.stats.read, aiops.read, workload.env.read, logs.read, traces.read, commands.read, github.status.read, ai.chat, profiles.read, code.read, capacity.refresh, ai.conversation.delete, secret.read, pod.logs.read, cluster.operate, audit.read, notify.manage, slo.manage, ai.analyze, ai.settings.read, incident.manage, genai.content.read, secret.content.read, user.manage, ai.settings.write, github.manage, clusters.manage]
       # 每个权限最低要几级（与 middleware/permission.go 的权限表一致，测试核对）：浏览器测试的假后端按它裁剪
       x-min-levels:
         cluster.read: 0
@@ -10869,6 +10891,7 @@ components:
         ai.settings.read: 2
         incident.manage: 2
         genai.content.read: 2
+        secret.content.read: 3
         user.manage: 3
         ai.settings.write: 3
         github.manage: 3
@@ -11308,7 +11331,7 @@ components:
     NotifyDelivery:
       type: object
       additionalProperties: false
-      required: [id, batchId, fingerprint, alertTitle, title, receiverId, receiverName, receiverType, kind, status, attempts, lastError, errorKind, incidentId, reoccurrences, createdAt, updatedAt]
+      required: [id, batchId, fingerprint, alertTitle, title, what, receiverId, receiverName, receiverType, kind, status, attempts, lastError, errorKind, incidentId, reoccurrences, createdAt, updatedAt]
       properties:
         id:
           type: integer
@@ -11324,6 +11347,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/NotifyTitle'
           description: 标题的代码与参数（界面按自己的语言写成句子）；改版前的旧记录为 null，照 alertTitle 显示
+        what:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/IncidentWhat'
+          description: 出了什么事：有它时标题写它（与事件列表同一句），对象取 title 的参数；不是事件的、一组合成的、改版前的记录为 null，标题照 title 写
         receiverId:
           type: integer
           format: int64
@@ -11696,10 +11724,11 @@ components:
       properties:
         state:
           type: string
-          enum: [none, running, failed, found, partial, unclear]
+          enum: [none, quick, running, failed, found, partial, unclear]
+          description: quick = 没有深入查过，只有自动写的初步看法
         statement:
           type: string
-          description: 查清了的写查清的那一样，没查清的写最可能的；没有、没有权限为空串
+          description: 查清了的写查清的那一样，没查清的写最可能的，只有初步看法的写初步看法；没有、没有权限为空串
         gap:
           type: string
           description: 还差什么；都查清了、没有权限为空串
@@ -11783,6 +11812,9 @@ components:
             usual:
               type: number
               nullable: true
+            seldom:
+              type: integer
+              description: 平时很少用、说不出平时多少的（usual 为 null）：之前一共只来过几次；没见过、或说得出平时的没有这一项
         replicas:
           description: 要几个副本、断了几个；不是工作负载、不知道为 null
           nullable: true
@@ -12469,7 +12501,10 @@ components:
             usual:
               type: number
               nullable: true
-              description: 它自己平时多少；没见过这个接口时为 null
+              description: 它自己平时多少；平时很少用（seldom）、没见过这个接口时为 null
+            seldom:
+              type: integer
+              description: 平时很少用、说不出平时多少的：之前一共只来过几次；没见过、或说得出平时的没有这一项
         unit:
           type: string
           enum: [ms, percent, per_minute, per_5m]
@@ -14951,7 +14986,7 @@ components:
     IncidentInvestigation:
       type: object
       additionalProperties: false
-      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt, queuedBehind, groupJoinedAfter, adviceStatus, adviceChangedAt, evidenceAt, outdated, conclusion, moments]
+      required: [status, quickLook, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt, queuedBehind, groupJoinedAfter, adviceStatus, adviceChangedAt, evidenceAt, outdated, conclusion, moments]
       properties:
         conclusion:
           type: string
@@ -14965,6 +15000,23 @@ components:
         status:
           type: string
           enum: [running, done, failed, none]
+        quickLook:
+          description: 还没有深入查的结论时，事件这一轮里自动写的初步看法：只看了开事件时手上的数，没有逐条查证，不是调查结论；没写过、status = done 时为 null
+          nullable: true
+          type: object
+          additionalProperties: false
+          required: [at, cause, summary]
+          properties:
+            at:
+              type: string
+              format: date-time
+              description: 按几点的情况写的
+            cause:
+              type: string
+              description: 看着像什么原因；没写为空串
+            summary:
+              type: string
+              description: 出了什么事
         errorCode:
           description: status = failed 时的错误分类（AIErrorCode），其余为空串
           oneOf:
@@ -17651,10 +17703,71 @@ components:
         compared:
           type: integer
           description: 有足够的实际用量、比得了申请与实际的工作负载个数；0 时 overRequested / underRequested 是「还比不了」，不是「没有」
+    CapacityNearLimit:
+      type: object
+      additionalProperties: false
+      description: 内存一直贴着上限的容器：用到上限的 percent% 以上、已经 hours 个小时以上。现在的情况，不是几小时算一次的
+      required: [items, total, percent, hours]
+      properties:
+        items:
+          type: array
+          description: 最要紧的在前（还在涨的、离上限近的），最多 10 个
+          items:
+            $ref: '#/components/schemas/MemoryNearLimit'
+        total:
+          type: integer
+          description: 一共几个
+        percent:
+          type: integer
+        hours:
+          type: integer
+    MemoryNearLimit:
+      type: object
+      additionalProperties: false
+      description: 一个工作负载里的一个容器，内存一直贴着上限；几个 Pod 都这样的合成一条，写离上限最近的那一个
+      required: [type, namespace, name, pod, container, pods, limitBytes, nowBytes, leftBytes, usedPct, since, atLeast, rising]
+      properties:
+        type:
+          type: string
+          description: 工作负载的类型：deployment / statefulset / daemonset；没有上级的 Pod 是 pod
+        namespace:
+          type: string
+        name:
+          type: string
+        pod:
+          type: string
+        container:
+          type: string
+        pods:
+          type: integer
+          description: 这个工作负载里有几个 Pod 的这个容器这样
+        limitBytes:
+          type: integer
+          format: int64
+        nowBytes:
+          type: integer
+          format: int64
+          description: 最近十分钟里最高用到多少（不算可以随时丢掉的文件缓存）
+        leftBytes:
+          type: integer
+          format: int64
+          description: 离上限还差多少
+        usedPct:
+          type: number
+        since:
+          type: string
+          format: date-time
+          description: 从什么时候起一直这样
+        atLeast:
+          type: boolean
+          description: since 是开始看它的时刻，之前就可能已经这样
+        rising:
+          type: boolean
+          description: 还在往上涨；否则是平的
     CapacityForecastList:
       type: object
       additionalProperties: false
-      required: [items, summary, computedAt, dataDays, params]
+      required: [items, summary, computedAt, dataDays, params, nearLimit]
       properties:
         items:
           type: array
@@ -17670,6 +17783,8 @@ components:
           description: 各项里最长有几天每天的最大值（预测最多看 params.historyDays 天）
         params:
           $ref: '#/components/schemas/CapacityParams'
+        nearLimit:
+          $ref: '#/components/schemas/CapacityNearLimit'
     ResourceUse:
       type: object
       additionalProperties: false
@@ -21171,7 +21286,7 @@ components:
     BriefWatch:
       type: object
       additionalProperties: false
-      description: 不急但值得看一眼的几件：发布之后变差了还没好的服务、有异常信号还没到开事件的对象、没达标的入口
+      description: 不急但值得看一眼的几件：发布之后变差了还没好的服务、内存一直贴着上限的容器、有异常信号还没到开事件的对象、没达标的入口
       required: [items, more, missing, outdated]
       properties:
         items:
@@ -21184,7 +21299,7 @@ components:
             properties:
               type:
                 type: string
-                description: service / pod / node / ingress 等
+                description: service / pod / node / ingress / deployment 等
               namespace:
                 type: string
               name:
@@ -21469,7 +21584,7 @@ components:
       type: object
       additionalProperties: false
       description: 事件页第一屏要的归纳
-      required: [focusLane, line, impact, known, suspect]
+      required: [focusLane, line, impact, known, nearby, suspect]
       properties:
         focusLane:
           type: string
@@ -21486,6 +21601,11 @@ components:
         known:
           type: array
           description: 到现在知道的（指标从多少变到多少、开始前不久有没有发布）；都没有为空数组
+          items:
+            $ref: '#/components/schemas/InsightPhrase'
+        nearby:
+          type: array
+          description: 开始前后几分钟里，不在这起事件里、可能要看的事（现在只有哪台节点的网口断过）；只说同一时刻有，不说是它引起的；没有为空数组
           items:
             $ref: '#/components/schemas/InsightPhrase'
         suspect:
@@ -23247,8 +23367,11 @@ components:
     DeploymentDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, status, replicas, strategy, selector, paused, createdAt, updatedAt, containers, pods, podsCollection, services]
+      required: [name, namespace, status, replicas, strategy, selector, paused, createdAt, updatedAt, containers, pods, podsCollection, services, ownWorkload]
       properties:
+        ownWorkload:
+          type: boolean
+          description: 是 AtlHyper 自己的工作负载：不能在这里换镜像、改副本数（接口回 409 own_workload），去部署清单里改；重启照旧
         name:
           type: string
         namespace:
@@ -25365,6 +25488,9 @@ components:
       - incident.known_latency_at
       - incident.known_deploy
       - incident.known_deploy_plain
+      - incident.nic_down
+      - incident.nic_dropped
+      - incident.nic_dropped_nodes
       - infra.offline
       - infra.memory_tight
       - infra.disk
@@ -25511,8 +25637,15 @@ components:
       - brief.incident_plain
       - brief.calm
       - watch.anomaly
+      - watch.goroutines
+      - watch.heap
+      - watch.pool
+      - watch.memory_near
+      - watch.memory_near_more
+      - watch.memory_near_rising
       - watch.slo_below
       - watch.slo_budget
+      - watch.slo_slow
       - brief.scope
       - brief.scope_except
       - brief.scope_watched
@@ -26321,7 +26454,7 @@ components:
           $ref: '#/components/schemas/APMCorrelationResult'
     ObserveFailureCode:
       type: string
-      description: 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行。write_unverified：写请求没等到答复、回读确认不了（或对象上记着更晚的指令），分不清写没写上，没有再写。withheld：要读的内容是 AtlHyper 自己的凭据，谁都不给看
+      description: 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面。target_replaced / target_changed 只出现在带期望对象的写指令（方案下发）上：Agent 写之前读对象核对出已被删掉重建 / 设定在下发之后被改过，没有执行。write_unverified：写请求没等到答复、回读确认不了（或对象上记着更晚的指令），分不清写没写上，没有再写。withheld：要读的内容是 AtlHyper 自己的凭据，谁都不给看。own_workload：要换镜像、改副本数的是 AtlHyper 自己的工作负载，去部署清单里改，没有执行
       enum:
       - not_configured
       - invalid_params
@@ -26331,6 +26464,7 @@ components:
       - forbidden
       - not_found
       - withheld
+      - own_workload
       - target_replaced
       - target_changed
       - write_unverified

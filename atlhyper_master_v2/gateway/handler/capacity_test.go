@@ -9,9 +9,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/agentquery"
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -43,6 +45,7 @@ func (f *fakeCapacity) Forecasts(context.Context, string) (*model.CapacityForeca
 		Eta:       model.CapacityEta{State: model.CapacityEtaDays, Days: fptr(49.5), Earliest: "2027-01-14", Latest: "2027-02-06"},
 		NowSource: model.CapacityNowLive, Jumps: []model.CapacityJump{{Day: "2026-11-28", DeltaPct: 37.4}}}
 	return &model.CapacityForecastList{Items: []model.CapacityForecast{capacityItem(), disk}, ComputedAt: "2026-12-01T10:00:00Z", DataDays: 30, Params: model.DefaultCapacityParams(),
+		NearLimit: model.CapacityNearLimit{Total: 1, Percent: 95, Hours: 3, Items: []aiops.MemoryNearLimit{{Type: "deployment", Namespace: "shop", Name: "web", Pod: "web-1", Container: "app", Pods: 1, LimitBytes: 1 << 30, NowBytes: 1<<30 - 31<<20, LeftBytes: 31 << 20, UsedPct: 97, Since: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}}},
 		Summary: model.CapacitySummary{First: &model.CapacityFirst{Key: "volume:data:db", Days: 17.3}, RequestedPct: fptr(71), RequestedBytes: 136 << 30, AllocatableBytes: 192 << 30,
 			OverRequested:  model.CapacityOverRequested{Bytes: 5 << 30, Services: 3},
 			UnderRequested: model.CapacityUnderRequested{Count: 1, Items: model.ListedWorkloads([]model.CapacityWorkload{{Kind: "StatefulSet", Namespace: "data", Name: "db"}})}}}, f.err

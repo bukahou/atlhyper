@@ -30,7 +30,7 @@ func TestLevelZero_HasNoSensitivePermission(t *testing.T) {
 		PermGitHubStatusRead, PermAIChat,
 		PermSecretRead, PermPodLogsRead, PermClusterOperate, PermAuditRead,
 		PermNotifyManage, PermAIAnalyze, PermAISettingsRead,
-		PermUserManage, PermAISettingsWrite, PermGitHubManage, PermClustersManage,
+		PermSecretContentRead, PermUserManage, PermAISettingsWrite, PermGitHubManage, PermClustersManage,
 	}
 	for _, p := range sensitive {
 		if Allowed(RoleMember, p) {
@@ -51,6 +51,9 @@ func TestAllowed_Boundaries(t *testing.T) {
 		{RoleViewer, PermLogsRead, true},
 		{RoleViewer, PermAIChat, true},
 		{RoleViewer, PermSecretRead, false},
+		{RoleOperator, PermSecretRead, true},
+		{RoleOperator, PermSecretContentRead, false}, // Secret 的内容只给 Admin
+		{RoleAdmin, PermSecretContentRead, true},
 		{RoleOperator, PermClusterOperate, true},
 		{RoleOperator, PermUserManage, false},
 		{RoleAdmin, PermUserManage, true},

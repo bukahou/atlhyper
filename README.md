@@ -847,15 +847,15 @@ The server is the only source of permissions. Every API declares the permission 
 |-------|-----|----------------|
 | 0 | Visitors who are not signed in, and new members | Cluster state and shape: resources, events, metrics, hardware, SLO, service aggregates, AIOps, log counts |
 | 1 Viewer | Raised by an administrator | Plus content: the log entries of applications, traces, environment variable values, command history, profiles, code changes, the Ask page |
-| 2 Operator | Raised by an administrator | Plus credentials and changes: Secret and ConfigMap contents, container logs, cluster operations, approving plans, starting investigations, incident handling and postmortems, notifications, SLO targets, audit log, AI settings (read), recorded LLM prompts |
-| 3 Admin | Raised by an administrator | Plus system settings: members and roles, AI settings, GitHub, cluster registry |
+| 2 Operator | Raised by an administrator | Plus changes and content that may hold credentials: which Secrets exist and their keys, ConfigMap contents, container logs, cluster operations, approving plans, starting investigations, incident handling and postmortems, notifications, SLO targets, audit log, AI settings (read), recorded LLM prompts |
+| 3 Admin | Raised by an administrator | Plus the contents of Secrets, and system settings: members and roles, AI settings, GitHub, cluster registry |
 
 Visitors who are not signed in have level 0. If that data should not be visible, limit access to the web address at the network level.
 
 ### Other measures
 
 - **Sign-in** — Local accounts (bcrypt) or an OpenID Connect provider. A first OIDC sign-in creates a level 0 member. The role and account status are read from the database on every request, not trusted from the token. Login attempts are rate-limited and audited.
-- **Secrets** — Secret values are read through the Station only when an Operator asks for them, and each read is written to the audit log.
+- **Secrets** — Secret values are read through the Station only when an Admin asks for them, and each read is written to the audit log. No level can see AtlHyper’s own credentials, or change the image or replica count of AtlHyper’s own workloads from the web UI.
 - **Audit** — Logins, operations, plan approvals, setting changes and reads of sensitive content are audited.
 - **Stored credentials** — Model API keys and notification credentials are encrypted in the database with `MASTER_ENCRYPTION_KEY`. Cluster tokens and service-account tokens are stored only as hashes and shown once when issued.
 - **AtlHyper's own telemetry** — When `OTEL_EXPORTER_OTLP_ENDPOINT` is set, AtlHyper's own request spans carry no client address or user agent, and its exported logs carry user IDs only: no usernames, roles, client addresses, or raw Station errors. The Master's standard output still has them for whoever can read its container logs; the audit log keeps who did what from where.

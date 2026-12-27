@@ -5,6 +5,7 @@ export const credentialsEn: typeof credentialsZh = {
   own: {
     content: "This holds AtlHyper’s own credentials, used for sign-in, encryption and cluster connections. Nobody can see the contents here, administrators included. Read it from the cluster if you need it.",
     env: "AtlHyper’s own credential, shown to nobody",
+    workload: "This is AtlHyper’s own workload. Its image and replica count can’t be changed here, not even by administrators. Change them in its deployment manifests (git or Helm values) and deploy.",
   },
   keys: {
     state: { none: "No key (cluster identity or self-hosted)", unreadable: "The saved key can’t be decrypted. Enter it again" },
