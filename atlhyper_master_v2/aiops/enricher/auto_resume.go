@@ -63,7 +63,7 @@ func (e *Enricher) ResumeAutoInvestigations(ctx context.Context) {
 			grouped++
 			continue
 		}
-		if e.bgTrigger.Submit(triggerEvent{IncidentID: inc.ID, Severity: inc.Severity, Trigger: TriggerIncidentCreated, Recurrence: inc.Recurrence}) != nil {
+		if e.bgTrigger.Submit(triggerEvent{IncidentID: inc.ID, Severity: inc.Severity, Trigger: TriggerIncidentCreated, NewVersionDown: newVersionDown(inc), Recurrence: inc.Recurrence}) != nil {
 			continue // 已停止或队列满（Submit 留痕）
 		}
 		resumed++
@@ -131,7 +131,7 @@ func (e *Enricher) resumeDueAnalyses(ctx context.Context, rows []*database.AIOps
 		if !pending {
 			continue
 		}
-		evt := triggerEvent{IncidentID: inc.ID, Severity: inc.Severity, Trigger: TriggerIncidentCreated, Recurrence: inc.Recurrence, At: inc.CreatedAt}
+		evt := triggerEvent{IncidentID: inc.ID, Severity: inc.Severity, Trigger: TriggerIncidentCreated, NewVersionDown: newVersionDown(inc), Recurrence: inc.Recurrence, At: inc.CreatedAt}
 		evt.due = &dueAnalysis{req: AnalysisRequest{IncidentID: inc.ID, Trigger: TriggerAutoEscalation}, opened: inc.CreatedAt}
 		wait := inc.CreatedAt.Add(e.bgTrigger.analysisHold).Sub(e.bgTrigger.clockNow())
 		if !e.bgTrigger.addPendingDue(inc.ID) {

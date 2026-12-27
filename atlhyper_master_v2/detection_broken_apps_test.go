@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
@@ -139,5 +140,52 @@ func TestBrokenApps_FailingShare(t *testing.T) {
 	}
 	if seen < 2 {
 		t.Errorf("开起来、升级时都该说得出几成（只有 %d 次）", seen)
+	}
+}
+
+// 新版本起不来、旧的一直在接请求：停在「中」，标题说得出是新版本；没到深入调查的门槛（高）也照样查，不等升级
+func TestBrokenApps_NewVersionWontStart(t *testing.T) {
+	run := playBroken(t, "新版本起不来，说清楚", 0.9, func(p *detectionPlay) {
+		now := time.Now().UTC()
+		p.must(p.db.AIRoleBudget.Upsert(p.t.Context(), &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "high", AutoTriggerMode: "auto", DailyResetAt: &now, MonthlyResetAt: &now}))
+		releaseThatWontStart(p)
+	})
+	for _, l := range run.lines {
+		if tr, ok := l.detail.(aiops.IncidentTransition); ok && !l.at.Before(run.broke) && severity.Rank(tr.Severity) > severity.Rank(severity.Medium) {
+			t.Errorf("%s 严重度到了 %s：旧版本还在接请求，没影响到人", spanText(l.at.Sub(run.broke)), tr.Severity)
+		}
+	}
+	told := run.after("notify")
+	if len(told) != 1 || !strings.Contains(fmt.Sprint(told[0].detail), "中 · Deployment mall/checkout · 新版本起不来，旧版本还在接请求；容器") {
+		t.Errorf("应发一条，说清是新版本起不来：%d 条", len(told))
+	}
+	if looked := run.after("investigate atlhyper.incident_analysis"); len(looked) != 1 || looked[0].at.Sub(run.broke) > 5*time.Minute {
+		t.Errorf("该自动查一次，不等升级：%d 次", len(looked))
+	}
+}
+
+// 旧的那几个也不够了、或请求真的变差了：照原来的升
+func TestBrokenApps_NewVersionWontStart_HurtsPeople(t *testing.T) {
+	for name, c := range map[string]struct{ worse func(p *detectionPlay) }{
+		"旧的也断了": {func(p *detectionPlay) {
+			p.w.app("checkout").everyPod(func(before podLife) podLife { return losesReady(p.broke.Add(30*time.Second), before) })
+		}},
+		"旧的还在，可是它的请求在失败": {func(p *detectionPlay) { p.w.app("checkout").fails = steps(p.broke.Add(30*time.Second), 0.002, 0.4) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := playBroken(t, "新版本起不来，"+name, 0.9, func(p *detectionPlay) {
+				c.worse(p)
+				releaseThatWontStart(p)
+			})
+			worst := ""
+			for _, l := range run.lines {
+				if tr, ok := l.detail.(aiops.IncidentTransition); ok && tr.SubjectKey == "mall/deployment/checkout" && severity.Rank(tr.Severity) > severity.Rank(worst) {
+					worst = tr.Severity
+				}
+			}
+			if severity.Rank(worst) < severity.Rank(severity.High) {
+				t.Errorf("最重只到 %s", worst)
+			}
+		})
 	}
 }

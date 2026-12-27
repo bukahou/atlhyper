@@ -37,6 +37,7 @@ func (e *engine) evaluateSubjects(
 	e.overlayStuckRollouts(clusterID, snap, subjectRisks, e.clockNow())
 	e.overlayMemoryFilling(clusterID, snap, subjects, subjectRisks, e.clockNow())
 	e.nodeReadings.hold(clusterID, snap, subjectRisks, e.clockNow())
+	e.markRequestsWorse(clusterID, subjectRisks)
 	e.sm.EvaluateWithAbsence(e.bgCtx, clusterID, subjectRisks, ev.absenceCheck())
 	e.reviewExpectedDetected(clusterID, subjectRisks)
 	now := e.clockNow()

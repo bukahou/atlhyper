@@ -20,6 +20,8 @@ type SubjectRisk struct {
 	Evidence *SubjectEvidence
 	// Serving 主体是工作负载、这一轮真采到它时的副本数（严重度封顶按它判，见 Severity）；别的主体、没采到或沿用上一轮的为 nil
 	Serving *WorkloadReplicas
+	// RequestsWorse 主体是工作负载：它背后的服务这一轮有请求失败、变慢或少了的信号（core.markRequestsWorse）
+	RequestsWorse bool
 	// Confirmed 送来之前就已经连续确认过的那一份（集群底层的检查）：开立与升级不再等保持期；nil = 都要等
 	Confirmed *ConfirmedRisk
 	// AllDown 确定全断：工作负载一个能接请求的副本都没有、节点失联，已经满了该等的时间。升级不再等保持期，严重度至少「高」

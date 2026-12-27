@@ -15,6 +15,7 @@ type NowCopy struct {
 	ServingAll     string
 	ServingAllOne  string // 本来就只要一个
 	ServingAgain   string // 反复被终止的，这一刻又都在跑：多半还会断
+	NewVersionDown string // {why}：坏的只是没起来的新版本，旧的都在接
 	PodDeleting    string // 旧的在删，新的还没起来
 	PodDeleted     string // 只是在删
 	ServingWas     string // {left}：变得更重之前还剩几个
@@ -82,6 +83,7 @@ var zhNow = NowCopy{
 	ServingAll:     "{n} 个副本现在都在，还接得了请求",
 	ServingAllOne:  "唯一的副本现在在跑，接得了请求",
 	ServingAgain:   "刚又起来，现在接得了请求，多半还会断",
+	NewVersionDown: "新版本起不来，旧版本还在接请求；{why}",
 	PodDeleting:    "旧的 Pod 正在删，新的还没起来",
 	PodDeleted:     "Pod 正在被删除",
 	ServingWas:     "，刚才还剩 {left} 个",
@@ -149,6 +151,7 @@ var jaNow = NowCopy{
 	ServingAll:     "レプリカ {n} 件は今そろっていて、リクエストを受けられます",
 	ServingAllOne:  "唯一のレプリカは今動いていて、リクエストを受けられます",
 	ServingAgain:   "たった今また起動し、リクエストは受けられますが、また落ちる可能性が高いです",
+	NewVersionDown: "新しいバージョンが起動できません。旧バージョンはまだリクエストを受けています（{why}）",
 	PodDeleting:    "古い Pod を削除中で、新しい Pod はまだ起動していません",
 	PodDeleted:     "Pod を削除中",
 	ServingWas:     "（直前までは残り {left} 件）",
@@ -216,6 +219,7 @@ var enNow = NowCopy{
 	ServingAll:     "all {n} {n|replica|replicas} up right now, still serving requests",
 	ServingAllOne:  "its only replica is up right now and serving requests",
 	ServingAgain:   "just started again and serving requests for now, but will probably go down again",
+	NewVersionDown: "The new version can’t start, the old version is still serving requests; {why}",
 	PodDeleting:    "The old Pod is being deleted and the new one isn’t up yet",
 	PodDeleted:     "Pod being deleted",
 	ServingWas:     " ({left} {left|was|were} left before)",

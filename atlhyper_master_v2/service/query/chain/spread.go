@@ -15,7 +15,7 @@ import (
 const maxSpreadRows = 8
 
 // replicaKinds 坏的是副本：画「还能用几个」的一段，不拿内存、耗时这些不相干的曲线顶上
-var replicaKinds = map[string]bool{aiops.WhatContainer: true, aiops.WhatRestarted: true, aiops.WhatEvent: true, aiops.WhatUnavailable: true, aiops.WhatNoPods: true, aiops.WhatRollout: true}
+var replicaKinds = map[string]bool{aiops.WhatContainer: true, aiops.WhatRestarted: true, aiops.WhatNewVersion: true, aiops.WhatEvent: true, aiops.WhatUnavailable: true, aiops.WhatNoPods: true, aiops.WhatRollout: true}
 
 // SpreadFacts 组装「怎么传开的」另要的几样
 type SpreadFacts struct {
@@ -111,14 +111,15 @@ func (r rowSpan) setParts(parts []timeSpan, live bool) {
 	r.row.From, r.row.To = r.row.Bad[0].From, last.To
 }
 
-// subjectRow 坏的是工作负载的副本：几个副本合成一行，写断了几个；坏的不是副本、不知道有几个的为 nil
+// subjectRow 坏的是工作负载的副本：几个副本合成一行，写断了几个（一个都没断的，页面写坏的是什么、不拿「还能用几个」当坏掉的数）；
+// 坏的不是副本、不知道有几个的为 nil
 func subjectRow(c *model.IncidentChain, detail *aiops.IncidentDetail) *rowSpan {
 	w := detail.What
 	if w == nil || w.Replicas == nil || !replicaKinds[w.Kind] {
 		return nil
 	}
 	row := &model.SpreadRow{Name: detail.SubjectName, Type: detail.SubjectType, Role: model.SpreadSource, Shape: model.SpreadBand, Values: []*float64{},
-		Replicas: &model.SpreadReplicas{Desired: w.Replicas.Desired, Down: w.Replicas.Down}}
+		Replicas: &model.SpreadReplicas{Desired: w.Replicas.Desired, Down: w.Replicas.Down, NewVersionDown: w.Kind == aiops.WhatNewVersion}}
 	for i := range c.Lanes {
 		if l := &c.Lanes[i]; l.Linked == nil && (l.Role == model.ChainRoleRoot || l.Role == model.ChainRoleLocalRoot) {
 			row.Lane = l.Key

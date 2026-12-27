@@ -219,7 +219,7 @@ func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 		return
 	}
 	e.bgTrigger.submitTransition(triggerEvent{IncidentID: transition.IncidentID, Severity: transition.Severity, Trigger: trigger, Recurrence: transition.Recurrence,
-		FromSeverity: transition.PreviousSeverity, WeakOpening: transition.WeakOpening, Expected: transition.Expected != nil, At: transition.At})
+		FromSeverity: transition.PreviousSeverity, WeakOpening: transition.WeakOpening, Expected: transition.Expected != nil, NewVersionDown: transition.Serving != nil && transition.Serving.NewVersionDown, At: transition.At})
 }
 
 // 分析的触发来源（写入报告的 trigger 字段，前端据此显示触发方式）

@@ -3,7 +3,9 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
+	"AtlHyper/atlhyper_master_v2/database"
 	"time"
 )
 
@@ -41,4 +43,15 @@ func parseHHMM(s string) int {
 // meetsMinSeverity 检查事件严重度是否达到最低阈值
 func meetsMinSeverity(incidentSeverity, minSeverity string) bool {
 	return severity.AtLeast(incidentSeverity, minSeverity)
+}
+
+// reaches 这次触发到没到最低严重度
+func (evt triggerEvent) reaches(minSeverity string) bool {
+	return meetsMinSeverity(evt.Severity, minSeverity) || evt.NewVersionDown && meetsMinSeverity(severity.High, minSeverity)
+}
+
+// newVersionDown 库里记着的这起事件，坏的只是没起来的新版本（重启后接着定的触发用）
+func newVersionDown(inc *database.AIOpsIncident) bool {
+	latest := aiops.ParseHappenedRecord(inc.HappenedJSON).Latest
+	return latest != nil && latest.Serving != nil && latest.Serving.NewVersionDown
 }

@@ -31,9 +31,7 @@ func (e *engine) describeNow(t *aiops.IncidentTransition) {
 	if snap == nil {
 		return
 	}
-	if replicas, ok := aiops.FreshWorkloadReplicas(t.SubjectKey, snap); ok {
-		t.Serving = &replicas
-	}
+	t.Serving = servingOf(t.SubjectKey, snap)
 	if d := t.Detector; d != nil && model.DetectorKey(d.Key) == model.DetectorProbeUnreachable {
 		t.Behind = e.behind.downBehind(t.ClusterID, e.corr.GetGraph(t.ClusterID), snap, t.SubjectKey)
 	}
@@ -47,9 +45,7 @@ func (e *engine) describeNow(t *aiops.IncidentTransition) {
 // servingNow 主体是工作负载：现在要几个副本、能用的几个；别的主体、没采到为 nil
 func (e *engine) servingNow(clusterID, subjectKey string) *aiops.WorkloadReplicas {
 	if snap := e.snapshotOf(clusterID); snap != nil {
-		if replicas, ok := aiops.FreshWorkloadReplicas(subjectKey, snap); ok {
-			return &replicas
-		}
+		return servingOf(subjectKey, snap)
 	}
 	return nil
 }
@@ -87,6 +83,18 @@ func (b *behindServices) downBehind(clusterID string, graph *aiops.DependencyGra
 		layer = below
 	}
 	return nil
+}
+
+// servicesOf 这个工作负载在哪几个服务背后
+func (b *behindServices) servicesOf(clusterID, workload string) (services []string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for service, one := range b.clusters[clusterID] {
+		if slices.Contains(one.workloads, workload) {
+			services = append(services, service)
+		}
+	}
+	return services
 }
 
 // workloadsOf 这个服务最近一次有 Pod 时，它们属于哪几个工作负载

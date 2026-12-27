@@ -49,8 +49,11 @@ func (f *SummaryFacts) problemNow(c *wording.Copy) string {
 		return joined(c, what, cmp.Or(p.Usual.OperationIn(c), logServices(c, p.LogServices)))
 	case p.Level != nil:
 		return joined(c, p.Level.WordsIn(c), logServices(c, p.LogServices), f.serving(c))
-	case p.Signal == aiops.SignalWorkloadUnavailable && f.Serving != nil:
+	case p.Signal == aiops.SignalWorkloadUnavailable && f.Serving != nil && !f.Serving.OnlyNewVersionDown(p):
 		return f.serving(c)
+	}
+	if f.Serving.OnlyNewVersionDown(p) {
+		return wording.Fill(n.NewVersionDown, "why", brokenWords(c, p))
 	}
 	if p.Signal == aiops.SignalContainerCrash && p.Reason == aiops.ReasonPodTerminating && f.short() {
 		return joined(c, n.PodDeleting, f.serving(c))

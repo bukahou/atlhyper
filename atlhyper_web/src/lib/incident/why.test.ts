@@ -42,8 +42,13 @@ describe("怎么传开的一行", () => {
     expect(rowLines(row({ ...curve, role: "dragged", lateSeconds: 60 }), now, texts).note).toBe("晚 1 分钟");
   });
   it("副本断了的写还剩几个与从几点到几点，不写内存", () => {
-    expect(rowLines(row({ replicas: { desired: 2, down: 2 } }), now, texts)).toEqual({ sub: "能用的副本 · 共 2 个", value: "0 / 2", note: `${at("2026-01-08T03:00:00Z")} – ${at("2026-01-08T03:06:00Z")}` });
+    expect(rowLines(row({ replicas: { desired: 2, down: 2, newVersionDown: false } }), now, texts)).toEqual({ sub: "能用的副本 · 共 2 个", value: "0 / 2", note: `${at("2026-01-08T03:00:00Z")} – ${at("2026-01-08T03:06:00Z")}` });
     expect(rowLines(row({ type: "external", failures: 4, to: null }), now, texts)).toMatchObject({ sub: "从外面打不开 4 次", value: `${at("2026-01-08T03:00:00Z")} 起，还没好` });
+  });
+  it("能用的副本一个都没少：写坏的是什么，不把「2 / 2」当成坏掉的数", () => {
+    const intact = { desired: 2, down: 0 };
+    expect(rowLines(row({ replicas: { ...intact, newVersionDown: true }, to: null }), now, texts)).toEqual({ sub: "新版本一个都没起来；能用的副本没少，2 个都在", value: `${at("2026-01-08T03:00:00Z")} 起，还没好`, note: "" });
+    expect(rowLines(row({ replicas: { ...intact, newVersionDown: false } }), now, texts).sub).toBe("有容器出了问题；能用的副本没少，2 个都在");
   });
   it("集群外面的一个地址慢了：不写成从外面打不开；没有权限看主机名的写它是哪一种", () => {
     expect(rowLines(row({ type: "outside", name: "pay.example.net" }), now, texts).sub).toBe("集群外面的地址");

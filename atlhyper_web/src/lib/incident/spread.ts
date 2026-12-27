@@ -42,6 +42,7 @@ export function rowLines(row: SpreadRow, now: Date, t: Texts): { sub: string; va
   }
   const at = (iso: string) => shortDateTime(iso, now).slice(-5);
   const span = row.to ? fill(c.band, { from: at(row.from), to: at(row.to) }) : fill(c.bandLive, { from: at(row.from) });
+  if (row.replicas?.down === 0) return { sub: fill(row.replicas.newVersionDown ? c.newVersion : c.replicasIntact, { n: row.replicas.desired }), value: span, note: when };
   if (row.replicas) return { sub: fill(c.replicas, { n: row.replicas.desired }), value: `${row.replicas.desired - row.replicas.down} / ${row.replicas.desired}`, note: when || span };
   if (row.type === "external") return { sub: row.failures > 0 ? fill(c.failures, { n: row.failures }) : c.unreachable, value: span, note: when };
   if (row.peakErrorPct !== null) return { sub: t.metrics["call.error_rate"] ?? "", value: fill(c.peak, { v: numberText(row.peakErrorPct, "percent", t.units) }), note: when || span };

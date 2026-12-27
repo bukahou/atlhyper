@@ -41,6 +41,7 @@ const (
 	WhatErrorLogs     = "error_logs"     // 错误日志多了
 	WhatContainer     = "container"      // 容器出问题，原因在 Reason
 	WhatRestarted     = "restarted"      // 容器重启了
+	WhatNewVersion    = "new_version"    // 新版本起不来，旧版本还在接请求；新版本是怎么坏的在 Signal、Reason
 	WhatEvent         = "event"          // K8s 事件说出了事，原因在 Reason
 	WhatNode          = "node"           // 节点连不上、重启了
 	WhatUnavailable   = "unavailable"    // 副本断了，别的说不上来
@@ -148,6 +149,9 @@ func WhatOf(h *Happened) *IncidentWhat {
 		w.Kind = WhatUnavailable
 	default:
 		w.fromProblem(p)
+		if w.saysSignal() && h.Serving.OnlyNewVersionDown(p) {
+			w.Kind = WhatNewVersion
+		}
 	}
 	return w
 }

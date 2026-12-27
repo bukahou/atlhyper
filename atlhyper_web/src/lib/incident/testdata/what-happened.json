@@ -762,5 +762,31 @@
       "ja": "shop.example.com に外部から接続できません（3 回連続で失敗）。証明書の期限が切れています",
       "zh": "shop.example.com 从外面打不开，连着 3 次了，证书过期了"
     }
+  },
+  {
+    "name": "28 new version down",
+    "what": {
+      "kind": "new_version",
+      "signal": "container_crash",
+      "reason": "CrashLoopBackOff",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "replicas": {
+        "desired": 3,
+        "down": 0
+      },
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "The new version can’t start, the old version is still serving requests; Container keeps crashing",
+      "ja": "新しいバージョンが起動できません。旧バージョンはまだリクエストを受けています（コンテナ：強制終了の繰り返し）",
+      "zh": "新版本起不来，旧版本还在接请求；容器反复被终止"
+    }
   }
 ]

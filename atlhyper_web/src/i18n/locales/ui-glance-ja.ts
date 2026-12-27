@@ -51,6 +51,8 @@ export const glanceJa: typeof glanceZh = {
     same: "同時",
     from: "{at} 開始",
     replicas: "使えるレプリカ · 全 {n} 件",
+    replicasIntact: "問題のあるコンテナがあります。使えるレプリカは減っておらず、{n} 件すべてそろっています",
+    newVersion: "新しいバージョンは 1 件も起動していません。使えるレプリカは減っておらず、{n} 件すべてそろっています",
     band: "{from} – {to}",
     bandLive: "{from} から、未復旧",
     failures: "外部から {n} 回接続できず",

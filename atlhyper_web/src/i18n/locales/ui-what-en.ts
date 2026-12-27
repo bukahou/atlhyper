@@ -30,6 +30,7 @@ export const whatEn: typeof whatZh = {
   services: "mostly from {list}",
   container: "Container {reason}",
   restarted: "Container restarted",
+  newVersion: "the new version can’t start, the old version is still serving requests",
   node: { not_ready: "Can’t be reached (not ready)", rebooted: "Rebooted" },
   event: {
     Failed: "Container can’t start", FailedScheduling: "No node can take the Pod", FailedMount: "Volume can’t be mounted", FailedAttachVolume: "Volume can’t be mounted", OOMKilled: "Container OOM killed",
@@ -74,7 +75,7 @@ export const whatEn: typeof whatZh = {
   dragged: "also hit: {names}",
   draggedMore: "also hit: {names} and more, {n} in all",
   kinds: {
-    failing: "failing requests", slow: "slowness", no_requests: "no requests", few_requests: "fewer requests", requests_off: "odd request volume", error_logs: "more error logs", container: "container problems", restarted: "container restarts",
+    new_version: "new version not starting", failing: "failing requests", slow: "slowness", no_requests: "no requests", few_requests: "fewer requests", requests_off: "odd request volume", error_logs: "more error logs", container: "container problems", restarted: "container restarts",
     event: "problems K8s reported", node: "node problems", unavailable: "replicas down", no_pods: "no Pods", memory_killed: "memory at its limit", memory_filling: "memory filling up", unreachable: "sites that won’t open", cert_expiring: "expiring certificates", condition: "alert conditions", release: "release problems", together: "breaking at the same minute", entry: "a broken way in", dependency: "a slow or failing dependency",
   },
 };

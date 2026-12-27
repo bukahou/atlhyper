@@ -11758,7 +11758,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [failing, slow, no_requests, few_requests, requests_off, error_logs, container, restarted, event, node, unavailable, no_pods, memory_killed, memory_filling, rollout, unreachable, cert_expiring, condition, signal, no_own_signal]
+          enum: [failing, slow, no_requests, few_requests, requests_off, error_logs, container, restarted, new_version, event, node, unavailable, no_pods, memory_killed, memory_filling, rollout, unreachable, cert_expiring, condition, signal, no_own_signal]
         signal:
           type: string
           description: 是哪一类信号（同证据的 signal）；没有为空串
@@ -21599,12 +21599,16 @@ components:
           nullable: true
           type: object
           additionalProperties: false
-          required: [desired, down]
+          required: [desired, down, newVersionDown]
           properties:
             desired:
               type: integer
             down:
               type: integer
+              description: 0 = 能用的一个都没少（坏的是没起来的新版本，或容器断了又起来）
+            newVersionDown:
+              type: boolean
+              description: 坏的只是没起来的新版本，能用的一个都没少
         failures:
           type: integer
           description: 从外面打不开的：探测失败了几次

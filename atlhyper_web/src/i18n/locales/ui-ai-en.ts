@@ -100,7 +100,7 @@ export const aiEn: typeof aiZh = {
       automatic: "Calls models automatically according to the trigger settings. The cost counts toward each role’s budget.",
     },
     schedule: "Automatic investigations only run during the hours you set (change them under Deep analysis in “Roles and usage” below).",
-    recurrence: "Incidents that reach the configured severity are investigated automatically: once when they open. When one gets more severe or escalates to an active incident, a result that already exists is reused if nothing new has happened since (new signals or changes); the timeline says so. It is investigated again when the last run did not finish or something new came up. If the same incident keeps recurring, there is at least {after} between automatic investigations and at most {n} in 24 hours, unless the severity goes up or more members join. Investigations you start yourself aren’t limited.",
+    recurrence: "Incidents that reach the configured severity are investigated automatically: once when they open. When one gets more severe or escalates to an active incident, a result that already exists is reused if nothing new has happened since (new signals or changes); the timeline says so. It is investigated again when the last run did not finish or something new came up. When a new version can’t start while the old one keeps serving, the severity stays at medium but it is investigated as if it were high. If the same incident keeps recurring, there is at least {after} between automatic investigations and at most {n} in 24 hours, unless the severity goes up or more members join. Investigations you start yourself aren’t limited.",
     updated: "Changed by {who} at {time}",
     confirmTitle: "Change to “{name}”",
     confirms: {

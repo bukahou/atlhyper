@@ -5139,7 +5139,7 @@ export interface components {
         /** @description 「出了什么事」：用哪一种说法与要填的几个数，字在页面的语言文件里 */
         IncidentWhat: {
             /** @enum {string} */
-            kind: "failing" | "slow" | "no_requests" | "few_requests" | "requests_off" | "error_logs" | "container" | "restarted" | "event" | "node" | "unavailable" | "no_pods" | "memory_killed" | "memory_filling" | "rollout" | "unreachable" | "cert_expiring" | "condition" | "signal" | "no_own_signal";
+            kind: "failing" | "slow" | "no_requests" | "few_requests" | "requests_off" | "error_logs" | "container" | "restarted" | "new_version" | "event" | "node" | "unavailable" | "no_pods" | "memory_killed" | "memory_filling" | "rollout" | "unreachable" | "cert_expiring" | "condition" | "signal" | "no_own_signal";
             /** @description 是哪一类信号（同证据的 signal）；没有为空串 */
             signal: string;
             /** @description 原因码；没有为空串。从外面打不开的，探测说得清为什么时是 cert_expired（证书过期） */
@@ -10408,7 +10408,10 @@ export interface components {
             /** @description 坏的是副本：要几个、断了几个；其余为 null */
             replicas: {
                 desired: number;
+                /** @description 0 = 能用的一个都没少（坏的是没起来的新版本，或容器断了又起来） */
                 down: number;
+                /** @description 坏的只是没起来的新版本，能用的一个都没少 */
+                newVersionDown: boolean;
             } | null;
             /** @description 从外面打不开的：探测失败了几次 */
             failures: number;

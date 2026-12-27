@@ -70,6 +70,9 @@ type triggerEvent struct {
 	WeakOpening bool
 	// Expected 开立时是计划内的中断：不自动调查
 	Expected bool
+	// NewVersionDown 坏的只是没起来的新版本：没影响到人，严重度停在「中」（aiops.NewVersionCeiling），可是原因多半就写在它的日志里，
+	// 照「高」过自动调查的门槛
+	NewVersionDown bool
 	// At 这次变化的时刻（开立即升级的两次变化时刻相同，见 submitTransition）；不从事件变化来的为零
 	At time.Time
 	// recurred 恢复之后又出问题：看之前因恢复而没给方案的结论要不要补上（withheld_advice.go），不是一次调查触发
