@@ -87,7 +87,7 @@ func TestREADME_CommandsMatchChart(t *testing.T) {
 	commands := strings.Join(first, "\n")
 	for command, found := range map[string]bool{
 		"secret atlhyper-secrets":      ms.find("Secret", "atlhyper-secrets") != nil,
-		"svc/atlhyper-web":             ms.find("Service", "atlhyper-web") != nil,
+		"svc/atlhyper-controller":      ms.find("Service", "atlhyper-controller") != nil,
 		"statefulset/atlhyper-station": ms.find("StatefulSet", "atlhyper-station") != nil,
 	} {
 		if !strings.Contains(commands, command) || !found {
@@ -113,8 +113,8 @@ func TestREADME_ResourceTotals(t *testing.T) {
 		perNode              string
 		inREADME             string
 	}{
-		{nil, "1100m", "2880Mi", "21Gi", "70m 128Mi", "requests 1.1 CPU and 2.8 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes"},
-		{[]string{"telemetry.enabled=false"}, "400m", "320Mi", "1Gi", "0 0", "without telemetry 0.4 CPU, 320 MiB and 1 GiB"},
+		{nil, "1", "2752Mi", "21Gi", "70m 128Mi", "requests 1 CPU and 2.7 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes"},
+		{[]string{"telemetry.enabled=false"}, "300m", "192Mi", "1Gi", "0 0", "without telemetry 0.3 CPU, 192 MiB and 1 GiB"},
 	} {
 		var cpu, memory, storage, nodeCPU, nodeMemory resource.Quantity
 		for _, m := range mustRender(t, render{cluster: newFakeCluster(t), set: tt.set}) {

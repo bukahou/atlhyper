@@ -31,7 +31,7 @@ app.kubernetes.io/managed-by: {{ $root.Release.Service }}
 helm.sh/chart: {{ printf "%s-%s" $root.Chart.Name $root.Chart.Version | replace "+" "_" }}
 {{- end }}
 
-{{/* AtlHyper 自己三个镜像的地址。参数：list . "镜像名的后缀" 组件的values；标签的取法：组件的 imageTag → image.tag → appVersion */}}
+{{/* AtlHyper 自己两个镜像的地址。参数：list . "镜像名的后缀" 组件的values；标签的取法：组件的 imageTag → image.tag → appVersion */}}
 {{- define "atlhyper.image" -}}
 {{- $root := index . 0 -}}
 {{- $tag := coalesce (index . 2).imageTag $root.Values.image.tag $root.Chart.AppVersion -}}

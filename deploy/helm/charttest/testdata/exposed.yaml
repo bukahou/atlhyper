@@ -92,8 +92,6 @@ rules:
 ---
 # 与 full 相同：Service/atlhyper-otel-collector
 ---
-# 与 full 相同：Service/atlhyper-web
----
 # Source: atlhyper/templates/agent/daemonset.yaml
 # 每台节点一个，只采这台机器才有的数据，推给 Station：
 #
@@ -307,13 +305,18 @@ spec:
             - mountPath: /app/secrets
               name: github-key
               readOnly: true
+          # 换版时要先停旧的再起新的，中间网页打不开：起来了就尽快接请求，每秒问一次。
+          # 升级表结构慢的时候最多等十分钟，这期间不算死了
+          startupProbe:
+            httpGet: { path: /health, port: gateway }
+            periodSeconds: 1
+            timeoutSeconds: 3
+            failureThreshold: 600
           livenessProbe:
             httpGet: { path: /health, port: gateway }
-            initialDelaySeconds: 10
             periodSeconds: 30
           readinessProbe:
             httpGet: { path: /health, port: gateway }
-            initialDelaySeconds: 5
             periodSeconds: 10
           resources:
             limits:
@@ -330,72 +333,6 @@ spec:
         - name: github-key
           secret:
             secretName: github-key
----
-# Source: atlhyper/templates/web/deployment.yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: atlhyper-web
-  namespace: observability
-  labels:
-    app.kubernetes.io/name: atlhyper
-    app.kubernetes.io/instance: atlhyper
-    app.kubernetes.io/component: web
-    app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: atlhyper-0.1.0
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: atlhyper
-      app.kubernetes.io/instance: atlhyper
-      app.kubernetes.io/component: web
-  template:
-    metadata:
-      labels:
-        app.kubernetes.io/name: atlhyper
-        app.kubernetes.io/instance: atlhyper
-        app.kubernetes.io/component: web
-    spec:
-      automountServiceAccountToken: false # web 不访问 K8s 接口
-      
-      imagePullSecrets:
-        - name: registry
-      # 1001 是镜像里建的 nextjs 用户。镜像里写的是名字，K8s 判不出它是不是 root，要给数字
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 1001
-        runAsGroup: 1001
-        seccompProfile: { type: RuntimeDefault }
-      containers:
-        - name: web
-          image: ghcr.io/bukahou/atlhyper-web:v1.0.0-abc1234
-          imagePullPolicy: IfNotPresent
-          # Next.js 只在有定时重新生成的页面、或由它压图片时才写缓存，这里两样都没有
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: { drop: [ALL] }
-          ports:
-            - { name: http, containerPort: 3000 }
-          env:
-            - name: API_URL
-              value: http://atlhyper-controller:8080
-          livenessProbe:
-            httpGet: { path: /, port: http }
-            initialDelaySeconds: 10
-            periodSeconds: 30
-          readinessProbe:
-            httpGet: { path: /, port: http }
-            initialDelaySeconds: 5
-            periodSeconds: 10
-          resources:
-            limits:
-              cpu: 500m
-              memory: 512Mi
-            requests:
-              cpu: 100m
-              memory: 128Mi
 ---
 # Source: atlhyper/templates/station/statefulset.yaml
 # 应用 ──OTLP──> collector ──写──> clickhouse <──查── station ──> 主控
@@ -630,7 +567,8 @@ spec:
       tolerations:
         - operator: Exists
 ---
-# Source: atlhyper/templates/web/ingress.yaml
+# Source: atlhyper/templates/master/ingress.yaml
+# 名字沿用 v3 的：升级时是改它，不是另建一份（有的 ingress controller 不许两份写同一个域名）
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -639,7 +577,7 @@ metadata:
   labels:
     app.kubernetes.io/name: atlhyper
     app.kubernetes.io/instance: atlhyper
-    app.kubernetes.io/component: web
+    app.kubernetes.io/component: controller
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: atlhyper-0.1.0
   annotations:
@@ -654,13 +592,14 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: atlhyper-web
-                port: { name: http }
+                name: atlhyper-controller
+                port: { name: gateway }
   tls:
     - hosts: ["atlhyper.example.com"]
       secretName: atlhyper-tls
 ---
-# Source: atlhyper/templates/web/httproute.yaml
+# Source: atlhyper/templates/master/httproute.yaml
+# 名字沿用 v3 的：升级时是改它，不是另建一条
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -669,7 +608,7 @@ metadata:
   labels:
     app.kubernetes.io/name: atlhyper
     app.kubernetes.io/instance: atlhyper
-    app.kubernetes.io/component: web
+    app.kubernetes.io/component: controller
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: atlhyper-0.1.0
 spec:
@@ -680,8 +619,8 @@ spec:
     - atlhyper.example.com
   rules:
     - backendRefs:
-        - name: atlhyper-web
-          port: 3000
+        - name: atlhyper-controller
+          port: 8080
 ---
 # full 里有、这里没有：ServiceAccount/atlhyper-agent
 ---

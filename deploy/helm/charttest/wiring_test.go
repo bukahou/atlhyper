@@ -191,7 +191,7 @@ func TestWiring_ServicesReachTheirPods(t *testing.T) {
 				}
 			}
 		}
-		if services < 2 {
+		if services < 1 {
 			t.Fatalf("只看到 %d 个 Service", services)
 		}
 	})
@@ -224,7 +224,6 @@ func TestWiring_InternalAddresses(t *testing.T) {
 		}
 	}
 	for _, want := range []struct{ container, variable string }{
-		{"web", "API_URL=http://" + prefix + "-controller:8080"},
 		{"controller", "OTEL_EXPORTER_OTLP_ENDPOINT=http://" + prefix + "-otel-collector." + releaseNS + ".svc:4317"},
 		{"controller", "OTEL_SERVICE_NAME=" + prefix + "-controller"},
 		{"station", "AGENT_MASTER_URL=http://" + prefix + "-controller:8081"},
@@ -281,7 +280,8 @@ func TestNames_LongReleaseName(t *testing.T) {
 	}
 }
 
-// 默认不对外开口子：Service 都只在集群内，没有 Ingress / HTTPRoute；Station 只开接收应用数据的两个端口，主控只让 web 与 Station 连
+// 默认不对外开口子：Service 都只在集群内，没有 Ingress / HTTPRoute；Station 只开接收应用数据的两个端口；
+// 主控给网页与接口的端口从哪都能连（入口在哪各集群不一样），收上报的端口只让 Station 连
 func TestDefaults_NothingExposed(t *testing.T) {
 	ms := mustRender(t, render{cluster: newFakeCluster(t)})
 	for _, m := range ms {
@@ -306,13 +306,17 @@ func TestDefaults_NothingExposed(t *testing.T) {
 		t.Errorf("Station 只该开 4317、4318：%v", open)
 	}
 	controller := get[*networkingv1.NetworkPolicy](t, ms, "NetworkPolicy", releaseName+"-controller")
-	want := map[int32]string{8080: "web", 8081: "station"}
+	want := map[int32]string{8080: "", 8081: "station"} // 空 = 不限来源
 	for _, rule := range controller.Spec.Ingress {
-		if len(rule.From) != 1 || len(rule.Ports) != 1 {
-			t.Fatalf("主控的规则应当一个端口一个来源：%+v", rule)
+		if len(rule.From) > 1 || len(rule.Ports) != 1 {
+			t.Fatalf("主控的规则应当一个端口、最多一个来源：%+v", rule)
 		}
-		if got := rule.From[0].PodSelector.MatchLabels["app.kubernetes.io/component"]; got != want[rule.Ports[0].Port.IntVal] {
-			t.Errorf("主控的 %d 端口让 %q 连", rule.Ports[0].Port.IntVal, got)
+		from := ""
+		if len(rule.From) == 1 {
+			from = rule.From[0].PodSelector.MatchLabels["app.kubernetes.io/component"]
+		}
+		if port := rule.Ports[0].Port.IntVal; from != want[port] {
+			t.Errorf("主控的 %d 端口让 %q 连", port, from)
 		}
 	}
 	if len(controller.Spec.Ingress) != len(want) {
@@ -381,4 +385,31 @@ func TestDefaults_ContainerSecurity(t *testing.T) {
 			}
 		}
 	})
+}
+
+// 打开网页的入口指到主控：网页与接口是同一个端口
+func TestWiring_WebEntries(t *testing.T) {
+	ms := mustRender(t, variants(t)["exposed"])
+	ingress := get[*networkingv1.Ingress](t, ms, "Ingress", releaseName+"-web")
+	backend := ingress.Spec.Rules[0].HTTP.Paths[0].Backend.Service
+	service := get[*corev1.Service](t, ms, "Service", backend.Name)
+	if i := slices.IndexFunc(service.Spec.Ports, func(p corev1.ServicePort) bool { return p.Name == backend.Port.Name }); i < 0 || service.Spec.Ports[i].Port != 8080 {
+		t.Errorf("Ingress 指到 %s 的 %s 端口：%+v", backend.Name, backend.Port.Name, service.Spec.Ports)
+	}
+	i := slices.IndexFunc(ms, func(m manifest) bool { return m.kind == "HTTPRoute" && m.name == releaseName+"-web" })
+	if i < 0 {
+		t.Fatal("没有 HTTPRoute")
+	}
+	text := goldenText(ms[i])
+	if !strings.Contains(text, "- name: "+releaseName+"-controller\n          port: 8080") {
+		t.Errorf("HTTPRoute 没有指到主控的 8080：\n%s", text)
+	}
+}
+
+// 主控换版时要先停旧的再起新的：起来之后一秒内就开始接请求，不等固定的几秒
+func TestWiring_MasterServesSoonAfterStart(t *testing.T) {
+	c := containerOf(t, mustRender(t, render{set: []string{"secrets.existingSecret=s"}}), "controller", "controller")
+	if c.StartupProbe == nil || c.StartupProbe.PeriodSeconds != 1 || c.StartupProbe.InitialDelaySeconds != 0 || c.ReadinessProbe.InitialDelaySeconds != 0 {
+		t.Errorf("启动探针 %+v，就绪探针 %+v", c.StartupProbe, c.ReadinessProbe)
+	}
 }

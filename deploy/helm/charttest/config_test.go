@@ -154,20 +154,6 @@ func TestConfig_ClusterIDRuleMatches(t *testing.T) {
 	}
 }
 
-// web 只认 API_URL（atlhyper_web/src/config/backend.ts），安装包给的就是它
-func TestConfig_WebEnv(t *testing.T) {
-	source, err := os.ReadFile(filepath.Join(repoRoot, "atlhyper_web/src/config/backend.ts"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ms := mustRender(t, render{cluster: newFakeCluster(t)})
-	for key := range containerEnv(t, ms, "web", "web") {
-		if !strings.Contains(string(source), "process.env."+key) {
-			t.Errorf("web 不认 %s", key)
-		}
-	}
-}
-
 // 数据卷挂在主控默认的库目录上：镜像的工作目录是 /app，默认库路径是相对它的
 func TestConfig_ControllerVolumeHoldsDatabase(t *testing.T) {
 	ms := mustRender(t, render{cluster: newFakeCluster(t)})

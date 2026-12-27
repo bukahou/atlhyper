@@ -66,7 +66,7 @@ func reported(err error) map[string]string {
 	return out
 }
 
-// 每一个旧名字：要么现在还是这个名字，要么写了就失败、说出新名字，而且新名字真的有。⛔ 不能当没写
+// 每一个旧名字：要么现在还是这个名字，要么写了就失败、说出新名字，而且新名字真的有；去掉了的（页面单独一份时的那几项）说不用写了。⛔ 不能当没写
 func TestRenamed_EveryOldNameSaysTheNewOne(t *testing.T) {
 	current := readValues(t, filepath.Join(chartDir, "values.yaml"))
 	renamed := 0
@@ -81,6 +81,12 @@ func TestRenamed_EveryOldNameSaysTheNewOne(t *testing.T) {
 			continue
 		}
 		now := reported(err)[old]
+		if strings.HasPrefix(old, "web.") {
+			if now != "none" || !strings.Contains(err.Error(), "the web UI is part of the Master now") {
+				t.Errorf("%s 不用了，应当说清楚：%v", old, err)
+			}
+			continue
+		}
 		if now == "" || !hasValue(current, strings.Split(now, ".")) {
 			t.Errorf("%s 的新名字是 %q，values.yaml 里没有它。报错：%v", old, now, err)
 		}
@@ -97,6 +103,7 @@ controller: { publicURL: "https://atlhyper.example.com", persistence: { size: 2G
 agent: { rbac: { readOnly: true }, nodeSelector: { disk: ssd } }
 clickhouse: { retention: 24h, persistance: { size: 5Gi } }
 collector: { tolerations: [{ operator: Exists }] }
+web: { resources: { limits: { memory: 1Gi } } }
 `}.run(t)
 	if err == nil {
 		t.Fatal("应当失败")
@@ -105,7 +112,7 @@ collector: { tolerations: [{ operator: Exists }] }
 		"controller.publicURL": "master.publicURL", "controller.persistence.size": "master.persistence.size",
 		"agent.rbac.readOnly": "station.rbac.readOnly", "agent.nodeSelector.disk": "station.nodeSelector.disk",
 		"clickhouse.retention": "station.retention", "clickhouse.persistance.size": "station.clickhouse.persistance.size",
-		"collector.tolerations": "station.tolerations",
+		"collector.tolerations": "station.tolerations", "web.resources.limits.memory": "none",
 	}
 	got := reported(err)
 	for old, now := range want {
@@ -120,7 +127,7 @@ collector: { tolerations: [{ operator: Exists }] }
 
 // 用 --set 旧名字=null 把上一次安装留下的旧名字去掉：不算写了
 func TestRenamed_NullIsNotSet(t *testing.T) {
-	if _, err := (render{set: []string{"secrets.existingSecret=s", "controller=null", "agent.rbac=null"}}).run(t); err != nil {
+	if _, err := (render{set: []string{"secrets.existingSecret=s", "controller=null", "agent.rbac=null", "web=null"}}).run(t); err != nil {
 		t.Errorf("去掉旧名字之后应当能装：%v", err)
 	}
 }
@@ -143,7 +150,7 @@ func TestRenamed_ReuseValuesFromOldVersion(t *testing.T) {
 	if err == nil {
 		t.Fatal("应当失败")
 	}
-	for _, want := range []string{"controller.timezone -> master.timezone", "nodeExporter.image -> agent.nodeExporter.image", "nodeExporter.existingService.name -> agent.nodeExporter.existingAddress", "--reuse-values", "helm get values", "-o yaml"} {
+	for _, want := range []string{"controller.timezone -> master.timezone", "nodeExporter.image -> agent.nodeExporter.image", "nodeExporter.existingService.name -> agent.nodeExporter.existingAddress", "web.imageTag -> none", "--reuse-values", "helm get values", "-o yaml"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("没有说 %q：%v", want, err)
 		}

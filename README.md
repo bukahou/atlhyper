@@ -92,10 +92,10 @@ The level 3 allowlist can only contain restarts, scaling, rolling back to the pr
 
 | Component | Technology | Description |
 |-----------|------------|-------------|
-| **Master** | Go 1.26 + net/http + SQLite | API, state, AIOps engine, AI, plans, notifications, MCP endpoint |
+| **Master** | Go 1.26 + net/http + SQLite | Serves the web UI and the API; state, AIOps engine, AI, plans, notifications, MCP endpoint |
 | **Station** | Go 1.26 + client-go; OpenTelemetry Collector; ClickHouse | Cluster snapshots, commands and external probes; receives, stores and queries traces, logs and metrics |
 | **Agent** | node_exporter + OpenTelemetry Collector | Metrics of one node and its Pods and, if turned on, container logs |
-| **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web UI; charts and the dependency map are drawn in SVG |
+| **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web UI, exported to static files that are built into the Master; charts and the dependency map are drawn in SVG |
 | **AI** | OpenAI (and compatible) / Anthropic / Gemini / Ollama / AWS Bedrock | Investigation, chat, summaries and postmortem drafts |
 
 ---
@@ -103,12 +103,12 @@ The level 3 allowlist can only contain restarts, scaling, rolling back to the pr
 ## Architecture
 
 ```
-  Browser ──▶ Web (Next.js) ── /api/v2 ──┐        External AI clients ── MCP ──┐
+  Browser ──── web UI, /api/v2 ──────────┐        External AI clients ── MCP ──┐
                                          ▼                                      ▼
 ┌─────────────────────────────────────────────────────────────────────────────────────┐
 │ Master                                                                              │
 │                                                                                     │
-│   Gateway (HTTP API, sign-in, permissions)        MCP endpoint (read-only tools)    │
+│   Gateway (web UI, API, sign-in, permissions)     MCP endpoint (read-only tools)    │
 │        │                                                                            │
 │   Service (queries and operations)                                                  │
 │        │                                                                            │
@@ -252,7 +252,7 @@ The Station reads the standard tables of the Collector's ClickHouse exporter. In
 
 ### Install on Kubernetes (Helm)
 
-One command installs the Master, the web UI, a Station and an Agent on every node into one namespace, registers the cluster and connects it.
+One command installs the Master, a Station and an Agent on every node into one namespace, registers the cluster and connects it.
 
 You need:
 
@@ -272,13 +272,13 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
-`clusterId` is the name of this cluster in AtlHyper. The images come from GitHub Container Registry (ghcr.io) and are those of the released version the chart names (`appVersion` in `Chart.yaml`). To use another build, set `image.tag` to a published tag of the [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller), [web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web) and [station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) images; when their tags differ, set `master.imageTag`, `web.imageTag` and `station.imageTag`.
+`clusterId` is the name of this cluster in AtlHyper. The images come from GitHub Container Registry (ghcr.io) and are those of the released version the chart names (`appVersion` in `Chart.yaml`). To use another build, set `image.tag` to a published tag of the [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller) and [station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) images; when their tags differ, set `master.imageTag` and `station.imageTag`.
 
 Open the web UI and sign in as `admin` with the generated password:
 
 ```bash
 kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
-kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # then open http://localhost:3000
+kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # then open http://localhost:8080
 ```
 
 By default the web UI and the API are reachable only inside the cluster: no Ingress, NodePort or LoadBalancer is created. To publish the web UI, use `ingress.*` or `gateway.*` (Gateway API) and serve it over HTTPS: browsers keep the sign-in only over HTTPS or on localhost.
@@ -289,8 +289,7 @@ Applications send traces, logs and metrics (OTLP) to `http://atlhyper-otel-colle
 
 | Pod | What it does | Containers | Volume |
 |-----|--------------|------------|--------|
-| `atlhyper-controller-…` | The Master | `controller` | `atlhyper-controller-data` 1 GiB |
-| `atlhyper-web-…` | The web UI | `web` | - |
+| `atlhyper-controller-…` | The Master, with the web UI and the API | `controller` | `atlhyper-controller-data` 1 GiB |
 | `atlhyper-station-0` | The Station: receives telemetry (`collector`), stores it (`clickhouse`), reads Kubernetes and runs commands (`station`) | `clickhouse`, `collector`, `station` | `atlhyper-station-data` 20 GiB |
 | `atlhyper-agent-…` | The Agent, one Pod per node | `node-exporter`, `collector` | - |
 
@@ -302,7 +301,7 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 
 | Value | Default | Description |
 |-------|---------|-------------|
-| `telemetry.enabled` | `true` | `false` installs only the Master, the web UI and the Station without its Collector and ClickHouse: resources, incidents, changes and operations work; traces, logs, metrics and SLO are not available |
+| `telemetry.enabled` | `true` | `false` installs only the Master and the Station without its Collector and ClickHouse: resources, incidents, changes and operations work; traces, logs, metrics and SLO are not available |
 | `station.rbac.readOnly` | `false` | `true` lets the Station only read: restart, scale, update image, set resources, delete Pod and cordon are refused |
 | `station.rbac.readSecrets` | `true` | `false` takes away the permission to read Secrets: the web UI then has no list of Secrets, cannot show what is in one, and does not record that one changed |
 | `secrets.existingSecret` | - | Use your own Secret instead of generated keys |
@@ -350,9 +349,9 @@ The list replaces the previous one. `--set agent.containerLogs.namespaces=null` 
 
 #### Size
 
-The full installation requests 1.1 CPU and 2.8 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes; without telemetry 0.4 CPU, 320 MiB and 1 GiB.
+The full installation requests 1 CPU and 2.7 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes; without telemetry 0.3 CPU, 192 MiB and 1 GiB.
 
-How much is really used depends on what your applications send. On a cluster with 4 nodes and about 180 Pods, shortly after the installation and before any application sent data, the programs held this much memory: Master 38 MiB, web UI 48 MiB, Station 306 MiB and each Agent 42 MiB. Later, with 9 application services sending data, a single reading of `kubectl top`, which also counts cached files, showed about 620 MiB for the Station (`station` 56, `collector` 194, `clickhouse` 373) and 50 to 70 MiB for each Agent, which also collected the container logs of one namespace. Take these as rough figures: the Agents have read the kubelet only since then, which adds an estimated 10 MiB each. With thousands of spans per second raise `station.clickhouse.resources` and `station.collector.resources`.
+How much is really used depends on what your applications send. On a cluster with 4 nodes and about 180 Pods, shortly after the installation and before any application sent data, the programs held this much memory: Master 38 MiB (it did not serve the web UI yet, which adds about 4 MiB), Station 306 MiB and each Agent 42 MiB. Later, with 9 application services sending data, a single reading of `kubectl top`, which also counts cached files, showed about 620 MiB for the Station (`station` 56, `collector` 194, `clickhouse` 373) and 50 to 70 MiB for each Agent, which also collected the container logs of one namespace. Take these as rough figures: the Agents have read the kubelet only since then, which adds an estimated 10 MiB each. With thousands of spans per second raise `station.clickhouse.resources` and `station.collector.resources`.
 
 Memory of the `station` container and the Master by cluster size:
 
@@ -368,7 +367,7 @@ Measured on a simulated cluster without telemetry, one to two minutes per size, 
 
 **What the Station may do.** It can read every object it shows, including the contents of Secrets, and by default can restart, scale and change workloads, delete Pods and cordon nodes. `station.rbac.readOnly=true` takes away the changes, `station.rbac.readSecrets=false` the Secrets. The permissions belong to the Pod: its Collector has the same ones, ClickHouse gets none. The Agents have an account of their own that can read the usage figures of the kubelet and nothing else; only their Collector gets its token, and it connects only to the kubelet of its own node.
 
-**What can be reached.** Network policies allow only the web UI and the Station to reach the Master. On the Station they leave open only the two ports that receive telemetry (4317 and 4318), to every Pod of the cluster and without a sign-in. They take effect only if the cluster's network plugin enforces NetworkPolicy.
+**What can be reached.** The port of the Master with the web UI and the API (8080) can be reached by every Pod of the cluster, and from outside once you publish it; what a request may see and do depends on who is signed in. Network policies allow only the Station to reach the port that receives its reports (8081). On the Station they leave open only the two ports that receive telemetry (4317 and 4318), to every Pod of the cluster and without a sign-in. They take effect only if the cluster's network plugin enforces NetworkPolicy.
 
 **ClickHouse** has no password and listens only inside the Pod of the Station. Whoever may run `kubectl exec` there can read all traces, logs and metrics.
 
@@ -401,6 +400,8 @@ After `git pull` the chart installs the newer version. If you set `image.tag` yo
 
 **When ClickHouse cannot store anything**, for example because its volume is full, the Station holds what it receives in memory and tries again for up to a day. Once its queue is full it takes in nothing more, and every sender has to send again: the Agents hold the metrics of nodes and Pods for up to 15 minutes, container logs wait in the files on the nodes, and applications send again for as long as their SDK does. An SDK sends in the background, so requests to your applications do not become slower; only stopping an application can take some seconds longer. Open the freshness display at the top of the web UI to see since when data is missing and, once ClickHouse stores data again, what was lost in the last day.
 
+**The web UI cannot be opened while the Master restarts.** Its database allows only one Master, so the old one stops before the new one starts. Pages that are already open say that the connection is lost and continue by themselves.
+
 **What stays the same.** The keys and the volumes: the chart reads the existing Secret, and rendering fails rather than generating new keys when it cannot find it. These values are fixed after the first installation: the release name (the volumes and the Secret are named after it), `clusterId`, `admin.username`, `station.retention`, and the StorageClass of the volumes.
 
 **A larger volume.** Volumes can grow when their StorageClass allows it, but never shrink. For the Master the value is `master.persistence.size`.
@@ -424,7 +425,7 @@ In v3 one Agent per cluster did what the Station does now, next to separate Pods
 
 - **What stays:** users, settings, incidents and the audit log. The address applications send their data to is the same, so they need no change.
 - **What starts empty:** traces, logs and metrics, with everything the pages calculate from them, such as the SLO history. The old volume is neither deleted nor used. Step 4 shows how to keep using it. With an external ClickHouse nothing changes here.
-- **What is gone:** the Services `atlhyper-clickhouse` and `atlhyper-node-exporter`, and port 9100 on the nodes. If something of yours reads them, such as Grafana or Prometheus, give it another source first.
+- **What is gone:** the Services `atlhyper-clickhouse` and `atlhyper-node-exporter`, and port 9100 on the nodes. If something of yours reads them, such as Grafana or Prometheus, give it another source first. The Service `atlhyper-web` is gone too: the Master serves the web UI now, at port 8080 of `atlhyper-controller`. The Ingress or HTTPRoute of the chart follows by itself; one you made yourself has to point there.
 
 **1. Check the cluster.** It needs Kubernetes 1.29 or later, and room for a second telemetry volume (20 GiB by default).
 
@@ -450,6 +451,7 @@ Take out `image.tag` and every `imageTag`: there is no Station image with a v3 t
 | `collector.nodeSelector`, `collector.tolerations`, `collector.affinity` | `station.nodeSelector`, `station.tolerations`, `station.affinity` |
 | `nodeExporter.*` | `agent.nodeExporter.*` |
 | `nodeExporter.existingService.namespace`, `nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`: an address instead of a Service, see [above](#use-the-node_exporter-you-already-have) |
+| `web` and everything below it | `none`: the web UI is part of the Master, leave these out |
 
 The Collector, ClickHouse and the former Agent are now one Pod, so there is only one `nodeSelector` for them. The other settings keep their names. If you miss one, the upgrade stops before it changes anything and lists every old name with its new one.
 
@@ -624,15 +626,15 @@ export MASTER_JWT_SECRET=$(openssl rand -base64 32)
 export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 go run ./cmd/atlhyper_master_v2
-# Web/API: :8080, Station endpoint: :8081
+# API: :8080, Station endpoint: :8081
 # SQLite file: data/master.db
 ```
 
-**2. Start the web UI**
+**2. Start the web UI**, with every change visible at once. It forwards `/api` to the Master on this machine (port 8080, or `MASTER_GATEWAY_PORT`).
 ```bash
 cd atlhyper_web
 npm ci --legacy-peer-deps
-API_URL=http://localhost:8080 npm run dev
+npm run dev
 # Open http://localhost:3000
 ```
 
@@ -649,13 +651,22 @@ export AGENT_KUBECONFIG=$HOME/.kube/config  # omit when running inside the clust
 go run ./cmd/atlhyper_station
 ```
 
+### One Master with the web UI built in
+
+This is what the image contains. Without `-tags webui` the Master has no web UI and says so in the browser; its API works.
+
+```bash
+(cd atlhyper_web && npm ci --legacy-peer-deps && npm run build)
+go build -tags webui -o atlhyper-controller ./cmd/atlhyper_master_v2
+```
+
 ### Web tests
 
 ```bash
 cd atlhyper_web
 npm test                                       # unit tests
 npm run test:e2e:browser                       # once: the headless browser
-npm run test:e2e                               # build, then open every page against a fake backend
+npm run test:e2e                               # build a Master with the web UI, then open every page; the API is faked
 ```
 
 ### Container images
@@ -663,9 +674,8 @@ npm run test:e2e                               # build, then open every page aga
 The Dockerfiles are in `deploy/docker/`. Build from the repository root:
 
 ```bash
-docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   # Master
+docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   # Master, with the web UI
 docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
-docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 ```
 
 The Agent has no image of its own: it runs the official images of node_exporter and the OpenTelemetry Collector. The Station image also writes the configuration of the Collectors before they start (`render-collector-config`).
@@ -726,12 +736,6 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `AGENT_PROBE_INTERVAL`, `AGENT_PROBE_TIMEOUT`, `AGENT_PROBE_CONFIG_INTERVAL` | No | see config | External probe timing; each domain's own interval is set in the web UI |
 | `AGENT_HEALTH_ADDR` | No | `:8082` | Health check address |
 | `AGENT_LOG_LEVEL`, `AGENT_LOG_FORMAT` | No | `info`, `text` | Log level and format |
-
-#### Web
-
-| Variable | Required | Default | Description |
-|----------|----------|---------|-------------|
-| `API_URL` | Yes | `npm run dev` only: `http://localhost:8080` | Master Web/API address (`http://` or `https://`). Read at runtime; a production build does not start without it. Requests under `/api/v2` and `/api/github` are forwarded to it |
 
 ### Lost encryption key
 

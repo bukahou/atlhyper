@@ -16,7 +16,6 @@ import (
 // 每个容器用哪个身份跑。AtlHyper 自己的与 deploy/docker 里的镜像一致，别家的与它们官方镜像一致
 var identities = map[string]int64{
 	"controller":              10001,
-	"web":                     1001,
 	"station":                 10001,
 	"render-collector-config": 10001, // Station 的镜像
 	"clickhouse":              101,   // 官方镜像里的 clickhouse
@@ -103,7 +102,7 @@ var (
 
 // 镜像里写的 USER 与安装包给的是同一个；镜像没写 USER 的由安装包指定，不用比
 func TestIdentity_MatchesDockerfiles(t *testing.T) {
-	for _, component := range []string{"controller", "station", "web"} {
+	for _, component := range []string{"controller", "station"} {
 		raw, err := os.ReadFile(filepath.Join(repoRoot, "deploy/docker/Dockerfile."+component))
 		if err != nil {
 			t.Fatal(err)
@@ -133,7 +132,7 @@ func TestREADME_ControllerIdentity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, section, ok := strings.Cut(string(content), "docker build -f deploy/docker/Dockerfile.web")
+		_, section, ok := strings.Cut(string(content), "docker build -f deploy/docker/Dockerfile.station")
 		section, _, _ = strings.Cut(section, "\n### ")
 		if !ok {
 			t.Fatalf("%s 里没有构建镜像一节", path)

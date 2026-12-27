@@ -1,10 +1,11 @@
 {{- if .Values.ingress.enabled }}
+# 名字沿用 v3 的：升级时是改它，不是另建一份（有的 ingress controller 不许两份写同一个域名）
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ include "atlhyper.fullname" . }}-web
   namespace: {{ .Release.Namespace }}
-  labels: {{- include "atlhyper.labels" (list . "web") | nindent 4 }}
+  labels: {{- include "atlhyper.labels" (list . "controller") | nindent 4 }}
   {{- with .Values.ingress.annotations }}
   annotations: {{- toYaml . | nindent 4 }}
   {{- end }}
@@ -20,8 +21,8 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: {{ include "atlhyper.fullname" . }}-web
-                port: { name: http }
+                name: {{ include "atlhyper.fullname" . }}-controller
+                port: { name: gateway }
   {{- with .Values.ingress.tlsSecret }}
   tls:
     - hosts: [{{ $.Values.ingress.host | quote }}]

@@ -70,8 +70,6 @@ rules:
 ---
 # 与 full 相同：Service/atlhyper-controller
 ---
-# 与 full 相同：Service/atlhyper-web
----
 # Source: atlhyper/templates/master/deployment.yaml
 apiVersion: apps/v1
 kind: Deployment
@@ -147,13 +145,18 @@ spec:
           volumeMounts:
             - { name: data, mountPath: /app/data }
             - { name: tmp, mountPath: /tmp }
+          # 换版时要先停旧的再起新的，中间网页打不开：起来了就尽快接请求，每秒问一次。
+          # 升级表结构慢的时候最多等十分钟，这期间不算死了
+          startupProbe:
+            httpGet: { path: /health, port: gateway }
+            periodSeconds: 1
+            timeoutSeconds: 3
+            failureThreshold: 600
           livenessProbe:
             httpGet: { path: /health, port: gateway }
-            initialDelaySeconds: 10
             periodSeconds: 30
           readinessProbe:
             httpGet: { path: /health, port: gateway }
-            initialDelaySeconds: 5
             periodSeconds: 10
           resources:
             limits:
@@ -167,8 +170,6 @@ spec:
           persistentVolumeClaim: { claimName: atlhyper-controller-data }
         - name: tmp # SQLite 的大排序在这里写临时文件，根文件系统是只读的
           emptyDir: {}
----
-# 与 full 相同：Deployment/atlhyper-web
 ---
 # Source: atlhyper/templates/station/statefulset.yaml
 # 应用 ──OTLP──> collector ──写──> clickhouse <──查── station ──> 主控
