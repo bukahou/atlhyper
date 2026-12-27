@@ -3,6 +3,7 @@ package observe
 import (
 	"context"
 	"net/http"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -16,7 +17,7 @@ import (
 
 // 没选服务的链路列表给的是哪一种（traceList.Pick）
 const (
-	tracePickProblems = "problems" // 有问题的：失败的在前，然后是比平时慢的
+	tracePickProblems = "problems" // 有问题的：失败的在前，然后是比平时慢的，最后是只有调用方的问题的
 	tracePickSlowest  = "slowest"  // 没有失败的、也没有比平时慢的：最慢的那些
 )
 
@@ -112,11 +113,15 @@ func (h *ObserveHandler) traceProblems(w http.ResponseWriter, r *http.Request, c
 	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: out})
 }
 
-// problemRows 失败的在前，然后是比平时慢的（同一条只列一次）。旧版 Agent 不认这两个条件、多给的在这里去掉
+// problemRows 失败的在前，然后是比平时慢的，最后是出的错全是调用方的问题的（4xx、AtlHyper 的 AI 调工具被退回重来的：
+// 与错误页同一个规矩，服务端的在前；同一条只列一次）。旧版 Agent 不认这两个条件、多给的在这里去掉
 func problemRows(failed, slow []apm.TraceSummary, lines []command.TraceSlowLine) []traceRow {
-	var bad, late []apm.TraceSummary
+	var bad, late, callers []apm.TraceSummary
 	for _, t := range failed {
-		if t.HasError {
+		switch {
+		case t.HasError && t.ErrorClass == apm.ErrorClassClient:
+			callers = append(callers, t)
+		case t.HasError:
 			bad = append(bad, t)
 		}
 	}
@@ -137,7 +142,7 @@ func problemRows(failed, slow []apm.TraceSummary, lines []command.TraceSlowLine)
 			}
 		}
 	}
-	return append(traceRows(bad, false), traceRows(late, true)...)
+	return slices.Concat(traceRows(bad, false), traceRows(late, true), traceRows(callers, false))
 }
 
 // slowLines 各服务处理一次请求超过多久算比平时慢：它的 P99 平时最高到多少（引擎的基线，还没学好的不给）；env 非 nil 时只要这个环境的

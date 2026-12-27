@@ -9,7 +9,7 @@ import (
 	"AtlHyper/model_v3/command"
 )
 
-// ListProblemTraces 只要有问题的链路，慢的在前：出错的，或有服务处理得比它那条线（p.SlowOver）还慢的
+// ListProblemTraces 只要有问题的链路，慢的在前：出错的（服务端的错先列，调用方的问题在后），或有服务处理得比它那条线（p.SlowOver）还慢的
 func (r *traceRepository) ListProblemTraces(ctx context.Context, p command.QueryTracesParams, limit int, since time.Duration) ([]apm.TraceSummary, error) {
 	conds, args := traceTimeCondition("Timestamp", since, p.StartTime, p.EndTime)
 	if p.Env != nil {
@@ -20,14 +20,16 @@ func (r *traceRepository) ListProblemTraces(ctx context.Context, p command.Query
 		conds = append(conds, "Duration >= ?")
 		args = append(args, int64(p.MinDurationMs*1e6)) // ms → ns
 	}
+	orderBy := serverErrorsFirst
 	if p.Problem == command.TraceProblemSlow {
+		orderBy = "durationMs DESC"
 		cond, condArgs := slowerThanLines(p.SlowOver)
 		conds = append(conds, cond)
 		args = append(args, condArgs...)
 	} else {
 		conds = append(conds, "StatusCode = "+apm.SQLStatusCodeError)
 	}
-	return r.scanTraceList(ctx, buildListTracesQuery(strings.Join(conds, " AND "), "durationMs DESC", limit), args)
+	return r.scanTraceList(ctx, buildListTracesQuery(strings.Join(conds, " AND "), orderBy, limit), args)
 }
 
 // slowerThanLines 某个服务收到请求的那一段比它那条线还慢。先按最低的那条线筛：绝大多数段到这里就不用再认服务了

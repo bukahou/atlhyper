@@ -6,32 +6,26 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 )
 
-// SummarizeResponse 事件摘要响应
+// SummarizeResponse 事件的初步看法
 type SummarizeResponse struct {
-	IncidentID        string           `json:"incidentId"`
-	Summary           string           `json:"summary"`
-	RootCauseAnalysis string           `json:"rootCauseAnalysis"`
-	Recommendations   []Recommendation `json:"recommendations"`
-	SimilarIncidents  []SimilarMatch   `json:"similarIncidents"`
-	GeneratedAt       int64            `json:"generatedAt"`
+	IncidentID string `json:"incidentId"`
+	// QuickLook 按结构交的几样；以前存的没有结构，只有 Text
+	QuickLook        *model.QuickLookFindings `json:"quickLook,omitempty"`
+	Text             string                   `json:"text,omitempty"`
+	SimilarIncidents []SimilarMatch           `json:"similarIncidents"`
+	GeneratedAt      int64                    `json:"generatedAt"`
 	// AsOf 按几点的情况写的（开始取证据的时刻，RFC 3339）
 	AsOf      string `json:"asOf"`
 	ReportID  int64  `json:"reportId,omitempty"`
 	FromCache bool   `json:"fromCache"`
-}
-
-// Recommendation 处置建议
-type Recommendation struct {
-	Priority int    `json:"priority"`
-	Action   string `json:"action"`
-	Reason   string `json:"reason"`
-	Impact   string `json:"impact"`
 }
 
 // SimilarMatch 相似事件匹配
@@ -61,7 +55,7 @@ func (e *Enricher) Summarize(ctx context.Context, incidentID string) (*Summarize
 				return nil, err
 			}
 			if !fromEarlierRound(r.AsOf(), round) {
-				return reportToSummarizeResponse(r), nil
+				return reportToSummarizeResponse(r)
 			}
 			log.Info("已有的摘要是上一轮的，重新做", "incident", incidentID, "report", r.ID, "asOf", r.AsOf().UTC(), "round", round.UTC())
 		}
@@ -100,7 +94,7 @@ func (e *Enricher) SummarizeBackground(ctx context.Context, incidentID, trigger 
 }
 
 // summarizeCore 核心分析流程（通过 ai.AIService.Complete 调用 LLM）；缓存命中时证据为 nil（不另存报告）
-// 流程: 缓存 → Rate Limit → 查数据 → 构建 Prompt → LLM → 解析 → 缓存
+// 流程: 缓存 → Rate Limit → 查数据 → 构建 Prompt → LLM 按结构交 → 缓存
 func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*SummarizeResponse, *incidentEvidence, *ai.CompleteResult, error) {
 	// 1. 查缓存（上一轮的不用）
 	if cached := e.getCache(incidentID); cached != nil {
@@ -128,23 +122,23 @@ func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*Summa
 	prompt := e.buildPromptWithTruncation(ev)
 	prompt.User = e.forModel(prompt.User + e.writingLanguageLine(ctx))
 
-	// 6. 通过 ai.AIService 调用 LLM（预算扣减在 Complete 内部处理）
+	// 6. 通过 ai.AIService 调用 LLM（预算扣减在 Complete 内部处理）：用交初步看法的工具交，只写文字没交的按没做成
+	box := &quickLookBox{}
 	completeResult, err := e.aiService.Complete(ctx, &ai.CompleteRequest{
 		Role:         ai.RoleBackground,
 		SystemPrompt: prompt.System,
 		UserPrompt:   prompt.User,
+		IncidentID:   incidentID,
+		Finish:       newQuickLookTool(box, internalWordsOf(ev, prompts.QuickLookTool)),
 	})
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("LLM 调用失败: %w", err)
 	}
-
-	log.Debug("LLM 响应", "incident", incidentID, "len", len(completeResult.Response))
-
-	// 7. 解析结构化输出
-	result, err := parseResponse(completeResult.Response, incidentID, historical)
-	if err != nil {
-		return nil, nil, nil, err
+	look := box.take()
+	if look == nil {
+		return nil, nil, nil, fmt.Errorf("%w：调用结束却没收到初步看法", ai.ErrNoReport)
 	}
+	result := &SummarizeResponse{IncidentID: incidentID, QuickLook: look, SimilarIncidents: buildSimilarMatches(historical), GeneratedAt: time.Now().UnixMilli()}
 
 	result.AsOf = ev.readAt.UTC().Format(time.RFC3339)
 
@@ -190,39 +184,29 @@ func (e *Enricher) buildPromptWithTruncation(ev *incidentEvidence) *prompts.Prom
 
 // ==================== 报告持久化 ====================
 
-// reportToSummarizeResponse 将 DB 报告转换为 SummarizeResponse
-func reportToSummarizeResponse(r *database.AIReport) *SummarizeResponse {
+// reportToSummarizeResponse 存下的那一份 → 响应
+func reportToSummarizeResponse(r *database.AIReport) (*SummarizeResponse, error) {
 	resp := &SummarizeResponse{
-		IncidentID:        r.IncidentID,
-		Summary:           r.Summary,
-		RootCauseAnalysis: r.RootCauseAnalysis,
-		GeneratedAt:       r.CreatedAt.UnixMilli(),
-		AsOf:              r.AsOf().UTC().Format(time.RFC3339),
-		ReportID:          r.ID,
-		FromCache:         true,
+		IncidentID:       r.IncidentID,
+		SimilarIncidents: []SimilarMatch{},
+		GeneratedAt:      r.CreatedAt.UnixMilli(),
+		AsOf:             r.AsOf().UTC().Format(time.RFC3339),
+		ReportID:         r.ID,
+		FromCache:        true,
 	}
-
-	if r.Recommendations != "" {
-		var recs []Recommendation
-		if err := json.Unmarshal([]byte(r.Recommendations), &recs); err == nil {
-			resp.Recommendations = recs
+	if r.Findings != "" {
+		if err := json.Unmarshal([]byte(r.Findings), &resp.QuickLook); err != nil {
+			return nil, fmt.Errorf("报告 %d 的初步看法: %w", r.ID, err)
 		}
+	} else {
+		resp.Text = strings.TrimSpace(r.RootCauseAnalysis + "\n" + r.Summary)
 	}
-	if resp.Recommendations == nil {
-		resp.Recommendations = []Recommendation{}
-	}
-
 	if r.SimilarIncidents != "" {
-		var sims []SimilarMatch
-		if err := json.Unmarshal([]byte(r.SimilarIncidents), &sims); err == nil {
-			resp.SimilarIncidents = sims
+		if err := json.Unmarshal([]byte(r.SimilarIncidents), &resp.SimilarIncidents); err != nil {
+			return nil, fmt.Errorf("报告 %d 的相似事件: %w", r.ID, err)
 		}
 	}
-	if resp.SimilarIncidents == nil {
-		resp.SimilarIncidents = []SimilarMatch{}
-	}
-
-	return resp
+	return resp, nil
 }
 
 // saveBackgroundReport 持久化 background 分析报告
@@ -232,17 +216,24 @@ func (e *Enricher) saveBackgroundReport(ctx context.Context, ev *incidentEvidenc
 	}
 	incident := ev.incident
 
-	recsJSON, _ := json.Marshal(result.Recommendations)
-	similarsJSON, _ := json.Marshal(result.SimilarIncidents)
+	findingsJSON, err := json.Marshal(result.QuickLook)
+	if err != nil {
+		log.Warn("序列化初步看法失败，没有保存", "incident", incident.ID, "err", err)
+		return
+	}
+	similarsJSON, err := json.Marshal(result.SimilarIncidents)
+	if err != nil {
+		log.Warn("序列化相似事件失败，没有保存初步看法", "incident", incident.ID, "err", err)
+		return
+	}
 
 	report := &database.AIReport{
 		IncidentID:        incident.ID,
 		ClusterID:         incident.ClusterID,
 		Role:              "background",
 		Trigger:           trigger,
-		Summary:           result.Summary,
-		RootCauseAnalysis: result.RootCauseAnalysis,
-		Recommendations:   string(recsJSON),
+		RootCauseAnalysis: result.QuickLook.Likely,
+		Findings:          string(findingsJSON),
 		SimilarIncidents:  string(similarsJSON),
 		IncidentSeverity:  incident.Severity,
 		IncidentMembers:   len(ev.entities),

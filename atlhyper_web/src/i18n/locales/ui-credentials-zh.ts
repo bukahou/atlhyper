@@ -8,7 +8,7 @@ export const credentialsZh = {
   },
   // 模型密钥（设置 · AI）
   keys: {
-    state: { none: "没有密钥（集群身份或自部署）", unreadable: "存着的密钥解不开了，要重新填" },
+    state: { none: "没有密钥（集群身份或自部署）", unreadable: "存着的密钥解不开了，要重新填", needed: "没有密钥，却自己填了接口地址：现在不发请求，要补上密钥，或去掉地址" },
     title: "密钥",
     aside: "一家厂商填一次，接多少个模型都用它",
     add: "加一把密钥",
@@ -26,7 +26,7 @@ export const credentialsZh = {
     key: "密钥",
     keyPlaceholder: "粘贴 API Key",
     keyKeep: "已保存（{masked}）。留空 = 不换；换了厂商，或接口地址的主机、端口、协议变了，要重新填",
-    keyKeyless: "可以留空：用集群身份免密钥访问（需要在集群里配置）",
+    keyKeyless: "可以留空：用集群身份免密钥访问（需要在集群里配置），这时只能用官方地址",
     keySelfHosted: "自部署的可以留空",
     baseUrl: "接口地址",
     baseUrlHint: "自部署（比如 Ollama）或走代理时填；留空 = 厂商默认地址",
@@ -43,6 +43,7 @@ export const credentialsZh = {
     // 哪一项不合格（后端给的原因代码）；{field} 是下面的叫法
     problems: {
       secret_again: "换了厂商或接口地址，密钥要重新填：存着的不会发到新的地方去",
+      key_for_address: "自己填接口地址时要填密钥。用集群身份（不填密钥）只能用厂商的官方地址",
       required: "这个厂商需要密钥",
       format: "{field}的写法不对",
       has_credentials: "接口地址里不能带账号密码",

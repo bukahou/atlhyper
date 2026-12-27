@@ -94,7 +94,7 @@ func TestAutoDeepAnalysis_RunsWhenSummaryFails(t *testing.T) {
 	createBudgetIncident(t, db, "inc-err")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, analysisAuto("high", "auto"))
-	mock := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	mock := newMockAIService(throttleSummary)
 	mock.completeErr = errors.New("模型出错")
 	svc := &analyzeAfterSummary{mockAIService: mock}
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)

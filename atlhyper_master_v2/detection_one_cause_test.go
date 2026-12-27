@@ -146,7 +146,7 @@ func TestOneCause(t *testing.T) {
 	defer func() { time.Local = local }()
 	defer debug.SetGCPercent(debug.SetGCPercent(400)) // 每一轮都在编解码快照，垃圾多、活的少
 	t.Run("例子", func(t *testing.T) {                  // 并着放；外面这一层等全部放完，才把时区换回去
-		for _, c := range slices.Concat(sameMinuteCases, entryCases, dependencyCases) {
+		for _, c := range slices.Concat(sameMinuteCases, entryCases, dependencyCases, sharedCases) {
 			t.Run(c.name, func(t *testing.T) {
 				t.Parallel()
 				var s oneCauseSeen

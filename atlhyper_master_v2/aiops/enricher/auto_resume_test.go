@@ -110,7 +110,7 @@ func TestResumeAutoInvestigations_WaitingGroupSurvivesRestart(t *testing.T) {
 	create(&database.AIOpsIncident{ID: "inc-risk", ClusterID: "cluster-1", State: "incident", Severity: "high", Subject: "shop/deployment/api",
 		Source: database.IncidentSourceDetected, StartedAt: now.Add(-30 * time.Second), CreatedAt: now.Add(-30 * time.Second)})
 
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc := newMockAIService(throttleSummary)
 	restartWith(t, db, svc)
 	if svc.callCount.Load() != 2 {
 		t.Fatalf("重启后只查代表与只有它自己的那一起（调了 %d 次）", svc.callCount.Load())
@@ -127,7 +127,7 @@ func TestResumeAutoInvestigations_WaitingGroupSurvivesRestart(t *testing.T) {
 		t.Errorf("代表不记跳过；很久以前的、系统自己发现的不接着定")
 	}
 
-	again := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	again := newMockAIService(throttleSummary)
 	restartWith(t, db, again)
 	if again.callCount.Load() != 0 {
 		t.Errorf("已查过的重启后不再查（调了 %d 次）", again.callCount.Load())
@@ -154,7 +154,7 @@ func TestResumeAutoInvestigations_RepresentativeStillWaits(t *testing.T) {
 	if err := db.AIOpsIncident.SetCoGroup(ctx, "inc-a", []string{"inc-a", "inc-b", "inc-c"}); err != nil {
 		t.Fatal(err)
 	}
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc := newMockAIService(throttleSummary)
 	bt := restartWith(t, db, svc)
 	if svc.callCount.Load() != 0 || len(bt.seen) != 0 {
 		t.Errorf("窗口没结束：先不查、不算已触发（调了 %d 次）", svc.callCount.Load())

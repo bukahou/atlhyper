@@ -36,6 +36,7 @@ export const askToolsEn: (typeof askZh)["tools"] = {
   github_read_commit: "Read a commit (message and changes)",
   github_read_file: "Read a code file",
   show_figure: "Draw a chart",
+  list_advice: "List suggestions",
   submit_report: "Submit the report",
   submit_code_findings: "Submit code locations and suggested changes",
 };
@@ -73,4 +74,5 @@ export const askToolSourcesEn: (typeof askZh)["toolSources"] = {
   github_read_commit: "Code",
   github_read_file: "Code",
   show_figure: "Chart",
+  list_advice: "Suggestions",
 };

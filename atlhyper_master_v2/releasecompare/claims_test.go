@@ -87,6 +87,53 @@ func evenly(was, now, usual float64) func() *playApp {
 	}
 }
 
+// callsPer 每半小时 n 个请求摊开，快慢像 50 毫秒以内的那几个依次轮着；extra 在第几分钟另外来一个多慢的
+func callsPer(n func(m int) float64, extra map[int]float64, each ...float64) func(int) []float64 {
+	return func(m int) (out []float64) {
+		half := ((m % 30) + 30) % 30
+		upTo := func(k int) int { return int(math.Floor(n(m) * float64(k) / 30)) }
+		for i := upTo(half); i < upTo(half+1); i++ {
+			out = append(out, each[i%len(each)])
+		}
+		if ms, ok := extra[m]; ok {
+			out = append(out, ms)
+		}
+		return out
+	}
+}
+
+// signIns 用得少的服务，个数与快慢照着一次真的发布：发布前半小时 103 个（中位数 34、P95 50 毫秒）、没有登录；
+// 发布后半小时 177 个，其中登录 9 个、每个 400–480 毫秒（发布前一小时来过十几次，一样快慢），另有取信息 1 个 611 毫秒、取权限 1 个 198 毫秒，其余照旧
+func signIns(me map[int]float64, meNow ...float64) func() *playApp {
+	return func() *playApp {
+		usual := []float64{30, 34, 31, 38, 28, 34, 33, 36, 29, 50, 34, 32}
+		op := func(name string, was, now float64, extra map[int]float64, each ...float64) playOp {
+			return playOp{name: name, calls: callsPer(between(shipped, 9999, now, was), extra, each...)}
+		}
+		login := func(m int) []float64 {
+			if m >= shipped-31 && m < shipped { // 发布前这半小时一个都没有
+				return nil
+			}
+			return callsPer(between(shipped, 9999, 9, 7), nil, 410, 480, 400, 455, 430)(m)
+		}
+		a := app("user")
+		about := op("GET /me", 33, 54, me, usual...)
+		if meNow != nil {
+			was := about.calls
+			now := callsPer(steady(54), nil, meNow...)
+			about.calls = func(m int) []float64 {
+				if m >= shipped {
+					return now(m)
+				}
+				return was(m)
+			}
+		}
+		a.ops = []playOp{op("POST /refresh", 37, 58, nil, usual...), about, op("GET /permissions", 33, 54, map[int]float64{shipped + 24: 198}, usual...), {name: "POST /login", calls: login}}
+		a.usual = usualUpTo(120)
+		return a.mixed()
+	}
+}
+
 func TestClaims_AfterReleases(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -142,6 +189,10 @@ func TestClaims_AfterReleases(t *testing.T) {
 			return a.mixed()
 		}},
 		{name: "发布后有人开着页面：本来就慢的两个接口从半小时两三个变成七十多个，每个接口都比以前快，主控只存着一天的统计", at: 40, days: 1, said: []string{"1 | fine"}, app: pages},
+		{name: "用得少的服务：登录多了几次，另外碰巧有两个慢的", at: 40, said: []string{"1 | fine"}, app: signIns(map[int]float64{shipped + 20: 611})},
+		{name: "登录多了几次，另一个接口真的慢了，每个都慢", at: 40, said: []string{"1 | still_worse/slower user !"}, app: signIns(nil, 290, 330, 310, 350, 305)},
+		{name: "登录多了几次，另一个接口五个里慢一个", at: 40, said: []string{"1 | still_worse/slower user !"}, app: signIns(nil, 30, 34, 31, 330, 28)},
+		{name: "登录多了几次，另一个接口十个里慢一个", at: 40, said: []string{"1 | still_worse/slower user !"}, app: signIns(nil, 30, 34, 31, 330, 28, 34, 33, 36, 29, 50)},
 		{name: "没有前几天的统计可比，也没有各接口的：照旧说变慢了", at: 40, days: -1, said: []string{"1 | still_worse/slower cart !"}, app: pages},
 		{name: "每个请求不到一毫秒的，慢了零点几毫秒", at: 40, said: []string{"1 | fine"}, app: quick},
 		{name: "从 3 毫秒到 6 毫秒，翻倍了可是没人感觉得到", at: 40, said: []string{"1 | fine"}, app: evenly(2, 4, 4)},

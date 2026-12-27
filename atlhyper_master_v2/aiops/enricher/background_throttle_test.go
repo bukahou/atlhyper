@@ -10,7 +10,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
-const throttleSummary = `{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`
+// throttleSummary 模型按结构交的一份初步看法
+const throttleSummary = `{"verdict":"likely","likely":"内存上限不够用","basis":["上次退出是内存超限"],"missing":"没看堆"}`
 
 // 同一起事件刚做完后台分析（冷却时间内，例如人刚点过）又自动触发：错误码是自己的（不是调用模型失败），
 // 不调模型、不记「自动调查没有完成」，重启后不算已定（接着定时照常查）

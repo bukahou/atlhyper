@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // ==================== Mock 实现 ====================
@@ -205,8 +206,11 @@ func (m *mockAIService) Complete(ctx context.Context, req *ai.CompleteRequest) (
 	if m.completeErr != nil {
 		return nil, m.completeErr
 	}
+	// 像真的服务一样：交上了才算做成，没交上的按没交报告
+	if _, err := req.Finish.Call(ctx, "", allowAll, []byte(m.completeResponse)); err != nil {
+		return nil, fmt.Errorf("%w：%w", ai.ErrNoReport, err)
+	}
 	return &ai.CompleteResult{
-		Response:     m.completeResponse,
 		InputTokens:  100,
 		OutputTokens: 50,
 		ProviderID:   1,
@@ -269,16 +273,7 @@ func TestSummarize_NormalIncident(t *testing.T) {
 		},
 	}
 
-	llmResponse := `{
-		"summary": "worker-3 节点内存压力导致 API 服务降级",
-		"rootCauseAnalysis": "根因链: Node memory → Pod OOM → Service errors",
-		"recommendations": [
-			{"priority": 1, "action": "检查 worker-3 内存使用", "reason": "内存持续高位", "impact": "防止 OOM"}
-		],
-		"similarPattern": "与 7 天前事件模式一致"
-	}`
-
-	svc := newMockAIService(llmResponse)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, nil, svc)
 	result, err := e.Summarize(context.Background(), "inc-test-001")
 	if err != nil {
@@ -288,17 +283,8 @@ func TestSummarize_NormalIncident(t *testing.T) {
 	if result.IncidentID != "inc-test-001" {
 		t.Fatalf("expected incidentId 'inc-test-001', got '%s'", result.IncidentID)
 	}
-	if result.Summary == "" {
-		t.Fatal("expected non-empty summary")
-	}
-	if result.RootCauseAnalysis == "" {
-		t.Fatal("expected non-empty rootCauseAnalysis")
-	}
-	if len(result.Recommendations) != 1 {
-		t.Fatalf("expected 1 recommendation, got %d", len(result.Recommendations))
-	}
-	if result.Recommendations[0].Priority != 1 {
-		t.Fatalf("expected priority 1, got %d", result.Recommendations[0].Priority)
+	if look := result.QuickLook; look == nil || look.Verdict != model.QuickLookLikely || look.Likely != "内存上限不够用" || len(look.Basis) != 1 || look.Missing != "没看堆" || result.Text != "" {
+		t.Fatalf("初步看法：%+v", result)
 	}
 	if len(result.SimilarIncidents) != 1 {
 		t.Fatalf("expected 1 similar incident, got %d", len(result.SimilarIncidents))
@@ -308,27 +294,12 @@ func TestSummarize_NormalIncident(t *testing.T) {
 	}
 }
 
-// TestSummarize_LLMParseError LLM 返回非 JSON 格式时降级
-func TestSummarize_LLMParseError(t *testing.T) {
-	repo := &mockIncidentRepo{
-		incident: makeTestIncident(),
-		entities: makeTestEntities(),
-		timeline: makeTestTimeline(),
-	}
-
-	svc := newMockAIService("这是一个关于内存压力的事件分析结果。")
-	e := NewEnricher(repo, nil, svc)
-	result, err := e.Summarize(context.Background(), "inc-test-001")
-	if err != nil {
-		t.Fatalf("Summarize should not fail on parse error: %v", err)
-	}
-
-	// 降级：整段文本作为 summary
-	if result.Summary == "" {
-		t.Fatal("expected fallback summary")
-	}
-	if result.Summary != "这是一个关于内存压力的事件分析结果。" {
-		t.Fatalf("expected fallback to raw text, got '%s'", result.Summary)
+// TestSummarize_NotSubmitted 模型没按结构交：按没做成报错，⛔ 不把它写的文字当结果
+func TestSummarize_NotSubmitted(t *testing.T) {
+	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
+	e := NewEnricher(repo, nil, newMockAIService("这是一个关于内存压力的事件分析结果。"))
+	if got, err := e.Summarize(context.Background(), "inc-test-001"); !errors.Is(err, ai.ErrNoReport) || got != nil {
+		t.Fatalf("要 ErrNoReport：%+v %v", got, err)
 	}
 }
 
@@ -368,7 +339,7 @@ func TestSummarize_NoHistoricalPatterns(t *testing.T) {
 		byEntity: nil,
 	}
 
-	svc := newMockAIService(`{"summary": "事件摘要", "rootCauseAnalysis": "根因分析", "recommendations": []}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, nil, svc)
 	result, err := e.Summarize(context.Background(), "inc-test-001")
 	if err != nil {
@@ -376,26 +347,6 @@ func TestSummarize_NoHistoricalPatterns(t *testing.T) {
 	}
 	if len(result.SimilarIncidents) != 0 {
 		t.Fatalf("expected 0 similar incidents, got %d", len(result.SimilarIncidents))
-	}
-}
-
-// TestSummarize_MarkdownCodeBlock LLM 用 markdown 代码块包裹 JSON
-func TestSummarize_MarkdownCodeBlock(t *testing.T) {
-	repo := &mockIncidentRepo{
-		incident: makeTestIncident(),
-		entities: makeTestEntities(),
-		timeline: makeTestTimeline(),
-	}
-
-	llmResponse := "```json\n{\"summary\": \"代码块摘要\", \"rootCauseAnalysis\": \"分析\", \"recommendations\": []}\n```"
-	svc := newMockAIService(llmResponse)
-	e := NewEnricher(repo, nil, svc)
-	result, err := e.Summarize(context.Background(), "inc-test-001")
-	if err != nil {
-		t.Fatalf("Summarize failed: %v", err)
-	}
-	if result.Summary != "代码块摘要" {
-		t.Fatalf("expected '代码块摘要', got '%s'", result.Summary)
 	}
 }
 
@@ -442,32 +393,6 @@ func TestBuildIncidentContext_NoRootCause(t *testing.T) {
 	}
 }
 
-// ==================== extractJSON 测试 ====================
-
-func TestExtractJSON_Direct(t *testing.T) {
-	input := `{"key": "value"}`
-	result := extractJSON(input)
-	if result != `{"key": "value"}` {
-		t.Fatalf("expected direct JSON, got '%s'", result)
-	}
-}
-
-func TestExtractJSON_MarkdownBlock(t *testing.T) {
-	input := "```json\n{\"key\": \"value\"}\n```"
-	result := extractJSON(input)
-	if result != `{"key": "value"}` {
-		t.Fatalf("expected extracted JSON, got '%s'", result)
-	}
-}
-
-func TestExtractJSON_WithSurroundingText(t *testing.T) {
-	input := "Here is the analysis:\n{\"key\": \"value\"}\nDone."
-	result := extractJSON(input)
-	if result != `{"key": "value"}` {
-		t.Fatalf("expected extracted JSON, got '%s'", result)
-	}
-}
-
 // ==================== formatDuration 测试 ====================
 
 func TestFormatDuration(t *testing.T) {
@@ -500,7 +425,7 @@ func TestRateLimit_Cooldown(t *testing.T) {
 		timeline: makeTestTimeline(),
 	}
 
-	svc := newMockAIService(`{"summary": "摘要", "rootCauseAnalysis": "分析", "recommendations": []}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, nil, svc)
 	e.cooldown = 2 * time.Second // 测试用短冷却
 
@@ -544,7 +469,7 @@ func TestRateLimit_CooldownExpired(t *testing.T) {
 		timeline: makeTestTimeline(),
 	}
 
-	svc := newMockAIService(`{"summary": "摘要", "rootCauseAnalysis": "分析", "recommendations": []}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, nil, svc)
 	e.cooldown = 50 * time.Millisecond // 极短冷却
 
@@ -580,7 +505,7 @@ func TestCache_StableIncident(t *testing.T) {
 		timeline: makeTestTimeline(),
 	}
 
-	svc := newMockAIService(`{"summary": "摘要", "rootCauseAnalysis": "分析", "recommendations": []}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, nil, svc)
 	e.cooldown = 0 // 关闭 rate limit
 
@@ -603,8 +528,8 @@ func TestCache_StableIncident(t *testing.T) {
 	}
 
 	// 缓存返回同一结果
-	if result1.Summary != result2.Summary {
-		t.Fatalf("cached result mismatch: '%s' vs '%s'", result1.Summary, result2.Summary)
+	if result1 != result2 {
+		t.Fatalf("cached result mismatch: %+v vs %+v", result1, result2)
 	}
 }
 
@@ -619,7 +544,7 @@ func TestCache_RecoveryIncident(t *testing.T) {
 		timeline: makeTestTimeline(),
 	}
 
-	svc := newMockAIService(`{"summary": "摘要", "rootCauseAnalysis": "分析", "recommendations": []}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, nil, svc)
 	e.cooldown = 0
 
@@ -649,7 +574,7 @@ func TestCache_ActiveIncident_NoCache(t *testing.T) {
 		timeline: makeTestTimeline(),
 	}
 
-	svc := newMockAIService(`{"summary": "摘要", "rootCauseAnalysis": "分析", "recommendations": []}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, nil, svc)
 	e.cooldown = 0 // 关闭 rate limit
 
@@ -680,7 +605,7 @@ func TestCache_WarningState_NoCache(t *testing.T) {
 		timeline: makeTestTimeline(),
 	}
 
-	svc := newMockAIService(`{"summary": "摘要", "rootCauseAnalysis": "分析", "recommendations": []}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, nil, svc)
 	e.cooldown = 0
 
@@ -703,7 +628,7 @@ func TestCache_SkipsRateLimit(t *testing.T) {
 		timeline: makeTestTimeline(),
 	}
 
-	svc := newMockAIService(`{"summary": "摘要", "rootCauseAnalysis": "分析", "recommendations": []}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, nil, svc)
 	e.cooldown = 1 * time.Hour // 极长冷却期
 

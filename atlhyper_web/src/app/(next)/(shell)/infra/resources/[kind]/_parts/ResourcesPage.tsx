@@ -2,7 +2,7 @@
 
 /**
  * K8s 资源清单（/infra/resources/{kind}）：页签、左侧分类与个数（后端给）、按名字筛与只看不正常的、这一类的清单。
- * 21 类都有清单；地址里的类型不在其中时显示「还在做」。
+ * 21 类都有清单；地址里的类型不在其中（写错了）时与别的不存在的地址一样，写「没有这个页面」。
  */
 import { useState } from "react";
 import { useParams } from "next/navigation";
@@ -16,7 +16,7 @@ import { InfraTabs } from "@/ui/infra/InfraTabs";
 import { FilterBar } from "@/ui/primitives/FilterBar";
 import { UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
-import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
+import { PageHeader } from "@/ui/primitives/layout";
 import type { KindFilter } from "@/ui/resources/KindTable";
 import { CronJobList, DaemonSetList, DeploymentList, JobList, StatefulSetList } from "@/ui/resources/lists/workloads";
 import { PodList, ServiceList } from "@/ui/resources/lists/pods-services";
@@ -30,8 +30,10 @@ import { paths } from "@/ui/paths";
 import type { ListCollection } from "@/api/list-collection";
 import { useCollectionView } from "@/ui/states/Collection";
 import { LoadFailed } from "@/ui/states/LoadFailed";
+import { NotFoundView } from "@/ui/states/NotFoundView";
 import { fill } from "@/ui/format/template";
 import { notFetched } from "@/lib/view-error";
+import { placeholderParams } from "@/lib/placeholder-params";
 
 /** 没有命名空间的 K8s 类型 */
 const CLUSTER_SCOPED = new Set(["persistentvolume", "namespace"]);
@@ -61,9 +63,14 @@ const LISTS: Record<string, (p: { clusterId: string; filter: KindFilter }) => Re
 };
 
 export function ResourcesPage() {
+  const kind = decodeURIComponent(useParams<{ kind: string }>().kind ?? "");
+  // 占位的那一份（构建时导出的）照常画；自己的属性里才算，constructor 这类名字不是一类
+  return Object.hasOwn(LISTS, kind) || kind === placeholderParams("kind")[0].kind ? <KindPage kind={kind} /> : <NotFoundView />;
+}
+
+function KindPage({ kind }: { kind: string }) {
   const { t } = useI18n();
   const s = t.ui.resources;
-  const kind = decodeURIComponent(useParams<{ kind: string }>().kind ?? "");
   const name = s.kinds[kind] ?? kind;
   useCrumbs([{ label: t.ui.infra.crumb, href: paths.infra() }, { label: name }]);
   // Pod 的抽屉里有跟着顶栏时间走的曲线
@@ -130,13 +137,7 @@ export function ResourcesPage() {
             <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder={s.filter} autoComplete="off" aria-label={s.filter} />
           </label>
         </FilterBar>
-        {List ? (
-          <List clusterId={clusterId} filter={{ text, abnormal: abnormal && judged, namespace: namespaced ? namespace : "" }} />
-        ) : (
-          <Card title={name} className="c12">
-            <Empty>{s.notYet}</Empty>
-          </Card>
-        )}
+        {List && <List clusterId={clusterId} filter={{ text, abnormal: abnormal && judged, namespace: namespaced ? namespace : "" }} />}
       </div>
     </main>
   );

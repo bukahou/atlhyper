@@ -111,7 +111,8 @@ export function RightsizingTable({ data }: { data: CapacityRightsizing }) {
     );
   };
 
-  const empty = !data.computedAt ? r.empty : data.rest.fine === 0 && data.items.length === 0 ? r.noUsage : r.nothing;
+  const noneYet = data.rest.tooShort > 0 ? fill(r.tooShort, { hours: data.params.minUsageHours }) : r.noUsage;
+  const empty = !data.computedAt ? r.empty : data.rest.fine === 0 && data.items.length === 0 ? noneYet : r.nothing;
   return (
     <>
       {unavailable && (

@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // ==================== Response Types ====================
@@ -47,14 +48,17 @@ const (
 	aiKeySet        = "set"        // 存着
 	aiKeyNone       = "none"       // 没有密钥：集群身份，或自己部署的服务
 	aiKeyUnreadable = "unreadable" // 存着，但现有的加密密钥解不开，要重新填
+	aiKeyNeeded     = "needed"     // 没有密钥，却自己填了接口地址：不发请求，要补上密钥，或去掉地址
 )
 
-func keyState(apiKey string, unreadable bool) string {
+func keyState(vendor, baseURL, apiKey string, unreadable bool) string {
 	switch {
 	case apiKey != "":
 		return aiKeySet
 	case unreadable:
 		return aiKeyUnreadable
+	case !model.KeylessAddressAllowed(vendor, baseURL):
+		return aiKeyNeeded
 	}
 	return aiKeyNone
 }
@@ -80,7 +84,7 @@ type AIKeyUser struct {
 
 // toAIKeyResponse providers 是现在全部的模型（从里面挑出用着它的）
 func toAIKeyResponse(k *database.AIKey, providers []*database.AIProvider) AIKeyResponse {
-	out := AIKeyResponse{ID: k.ID, Name: k.Name, Provider: k.Provider, BaseURL: k.BaseURL, State: keyState(k.APIKey, k.Unreadable), Masked: maskAPIKey(k.APIKey),
+	out := AIKeyResponse{ID: k.ID, Name: k.Name, Provider: k.Provider, BaseURL: k.BaseURL, State: keyState(k.Provider, k.BaseURL, k.APIKey, k.Unreadable), Masked: maskAPIKey(k.APIKey),
 		UsedBy: []AIKeyUser{}, UpdatedAt: k.UpdatedAt.UTC().Format(time.RFC3339)}
 	for _, p := range providers {
 		if p.KeyID == k.ID {
@@ -153,7 +157,7 @@ func toProviderResponse(p *database.AIProvider) ProviderResponse {
 		BaseURL:               p.BaseURL,
 		Description:           p.Description,
 		APIKeyMasked:          maskAPIKey(p.APIKey),
-		KeyState:              keyState(p.APIKey, p.KeyUnreadable),
+		KeyState:              keyState(p.Provider, p.BaseURL, p.APIKey, p.KeyUnreadable),
 		Roles:                 roles,
 		ContextWindowOverride: p.ContextWindowOverride,
 		Status:                p.Status,

@@ -15,7 +15,7 @@ import (
 // baselineRollouts Master 启动后的第一份快照只能当基线，比不出停机期间的发布（Master 自己的发布必在其中）。
 // 这一轮按 Deployment 名下的 ReplicaSet 补记：保留期内创建、晚于库里这个对象最近一次发布记录、
 // 不是第一个版本（那是创建，不是发布）的，各记一次发布，时间取 ReplicaSet 的创建时间；与库里这个对象最近一条前后值相同的不补（sameAsRecorded）。
-// 回滚复用旧 ReplicaSet（创建时间早），补不出来
+// 回滚复用旧 ReplicaSet（创建时间早），补不出来。StatefulSet / DaemonSet 的见 last_images.go
 func (r *ChangeRecorder) baselineRollouts(ctx context.Context, clusterID string, snap *cluster.ClusterSnapshot, stale map[string]bool) []database.ChangeEvent {
 	if stale[staleDeployments] || len(snap.Deployments) == 0 || len(snap.ReplicaSets) == 0 {
 		return nil
@@ -102,6 +102,11 @@ func sameAsRecorded(c missedRollout, container string, recorded []imageChange) b
 	if c.from != "" && c.to != "" && !SameImage(c.from, c.to) {
 		want = []imageChange{{Container: container, From: c.from, To: c.to}}
 	}
+	return allRecorded(want, recorded)
+}
+
+// allRecorded want 里的每一处镜像变化都在记下的那一条里；want 为空时为假
+func allRecorded(want, recorded []imageChange) bool {
 	for _, w := range want {
 		if !slices.ContainsFunc(recorded, func(rec imageChange) bool {
 			return rec.Container == w.Container && SameImage(rec.From, w.From) && SameImage(rec.To, w.To)

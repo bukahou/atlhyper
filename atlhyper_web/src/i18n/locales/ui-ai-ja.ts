@@ -50,7 +50,7 @@ export const aiJa: typeof aiZh = {
     namePlaceholder: "例：メインのモデル",
     model: "モデル",
     customModel: "モデル名を手入力",
-    customModelPlaceholder: "例：claude-sonnet-5-5",
+    customModelPlaceholder: "例：claude-sonnet-5-6",
     description: "メモ",
     descriptionPlaceholder: "用途や説明",
     problems: { nameRequired: "名前を入力してください", modelRequired: "モデルを選ぶか入力してください", apiKeyRequired: "このベンダーにはキーが必要です" },

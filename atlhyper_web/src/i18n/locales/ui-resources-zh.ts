@@ -50,7 +50,6 @@ export const resourcesZh = {
   noMatch: "没有符合条件的。",
   pageShown: "已显示 {n} 个，共 {total} 个",
   pageMore: "再显示 {n} 个",
-  notYet: "这一类的清单还在做。",
   cols: {
     name: "名称", namespace: "命名空间", ready: "就绪", image: "镜像", updated: "上次更新", storage: "存储", desired: "应有",
     status: "状态", completed: "完成", started: "开始", duration: "用时", nextRun: "下一次", lastRun: "上一次",

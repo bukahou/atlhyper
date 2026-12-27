@@ -94,7 +94,7 @@ func TestBackgroundTrigger_TestToolSubjectSkipped(t *testing.T) {
 	inc := &database.AIOpsIncident{ID: "inc-t", ClusterID: "cluster-1", State: "incident", Severity: "critical", Subject: hiddenNS + "/deployment/tool",
 		StartedAt: now, CreatedAt: now}
 	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc, entities: makeTestEntities(), timeline: makeTestTimeline()}}
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, &reportsByIncident{}, svc)
 	e.SetTestTools(hiddenList)
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
@@ -118,7 +118,7 @@ func TestBackgroundTrigger_TestToolSubjectSkipped(t *testing.T) {
 	inc2 := &database.AIOpsIncident{ID: "inc-s", ClusterID: "cluster-1", State: "incident", Severity: "critical", Subject: "shop/deployment/web",
 		StartedAt: now, CreatedAt: now}
 	repo2 := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc2, entities: makeTestEntities(), timeline: makeTestTimeline()}}
-	svc2 := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc2 := newMockAIService(throttleSummary)
 	e2 := NewEnricher(repo2, &reportsByIncident{}, svc2)
 	e2.SetTestTools(hiddenList)
 	bt2 := &backgroundTrigger{enricher: e2, seen: map[autoDedupKey]time.Time{}}

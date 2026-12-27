@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"sort"
 	"time"
 
@@ -54,7 +53,10 @@ func infraTools(d Deps) []*toolkit.Tool {
 				"after_jump 最后一天刚跳上去、看不出是一次性的还是持续在涨，先不估）以及依据几天的数据（dataDays）；" +
 				"nowPct 是现在的实时读数（nowSource=live，与节点页同一个；daily_max 是没有实时读数时今天的最大值）；" +
 				"jumps 是一次性的跳变（哪天、涨或降了几个百分点，live 表示今天之内降下来的），不算进每周涨多少；" +
-				"first 是最先用满的那一项。问「哪个节点的磁盘最快满」「还剩几天」时用它；数据不够的如实说没法预测，不要自己推算。",
+				"first 是最先用满的那一项；" +
+				"throttled 是整个集群里 CPU 被限流得最厉害的容器（最近一天，按占比从高到低；pct 是有活干的时间段里百分之几被限过，minutes 是合起来几分钟，占比高而没几分钟的多半只在启动时），" +
+				"问「哪些容器被限流得最厉害」看这一份就够，不用一个个工作负载去查；memoryNearLimit 是内存一直贴着上限、再多用一点就会被终止的容器。" +
+				"问「哪个节点的磁盘最快满」「还剩几天」时用它；数据不够的如实说没法预测，不要自己推算。",
 			Permission:  toolkit.PermMetricsRead,
 			Sensitivity: toolkit.S0Shape,
 			Handler: func(ctx context.Context, clusterID string, _ queryCapacityParams) (string, error) {
@@ -175,52 +177,4 @@ func nodeOf(v *model.NodeMetricsView) nodeForModel {
 		n.OtherDisks = append(n.OtherDisks, disk)
 	}
 	return n
-}
-
-type capacityItem struct {
-	Key             string            `json:"key"`
-	Kind            string            `json:"kind"`
-	Subject         string            `json:"subject"`
-	Mount           string            `json:"mount,omitempty"`
-	NowPct          float64           `json:"nowPct"`
-	NowSource       string            `json:"nowSource"`
-	FullPct         float64           `json:"fullPct"`
-	WeeklyGrowthPct *float64          `json:"weeklyGrowthPct"`
-	DataDays        int               `json:"dataDays"`
-	Eta             model.CapacityEta `json:"eta"`
-	// Jumps 一次性的跳变（不算进涨速）
-	Jumps []model.CapacityJump `json:"jumps,omitempty"`
-}
-
-func queryCapacity(ctx context.Context, src CapacityReader, clusterID string) (string, error) {
-	page, err := src.Forecasts(ctx, clusterID)
-	if err != nil {
-		return "", fmt.Errorf("读容量预测失败: %w", err)
-	}
-	items := make([]capacityItem, 0, len(page.Items))
-	first := page.Summary.First
-	hidden := hiddenOf(ctx)
-	visible := page.Items
-	if !hidden.IsEmpty() {
-		// 名单命名空间里的卷在读到时就去掉，「最先用完的」按留下的重新认
-		visible = slices.DeleteFunc(slices.Clone(page.Items), func(it model.CapacityForecast) bool { return hidden.HasNamespace(it.Subject.Namespace) })
-		if len(visible) != len(page.Items) {
-			first = model.FirstToRunOut(visible)
-		}
-	}
-	for _, it := range visible {
-		subject := it.Subject.Name
-		if it.Subject.Namespace != "" {
-			subject = it.Subject.Namespace + "/" + it.Subject.Name
-		}
-		items = append(items, capacityItem{Key: it.Key, Kind: it.Kind, Subject: subject, Mount: it.Mount, NowPct: it.NowPct, NowSource: it.NowSource, FullPct: it.FullPct,
-			WeeklyGrowthPct: it.WeeklyGrowthPct, DataDays: it.Days, Eta: it.Eta, Jumps: it.Jumps})
-	}
-	p := page.Params
-	return marshal(map[string]any{
-		"computedAt": page.ComputedAt, "first": first, "items": items,
-		"basis": map[string]any{"historyDays": p.HistoryDays, "minDays": p.MinDays, "horizonDays": p.HorizonDays, "diskFullPct": p.DiskFullPct,
-			"jumpMinPct": p.JumpMinPct, "jumpFactor": p.JumpFactor},
-		"requestedMemoryPct": page.Summary.RequestedPct,
-	})
 }

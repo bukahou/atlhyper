@@ -41,6 +41,7 @@ export const askJa: typeof askZh = {
     // 古いレポートのステップにまだこの名前がある
     github_read_file: "コードファイルを読む",
     show_figure: "図を描く",
+    list_advice: "提案をまとめる",
     submit_report: "レポートを提出",
     submit_code_findings: "コードの位置と修正案を提出",
   } as Record<string, string>,
@@ -78,6 +79,7 @@ export const askJa: typeof askZh = {
     github_read_commit: "コード",
     github_read_file: "コード",
     show_figure: "図",
+    list_advice: "提案",
   } as Record<string, string>,
   stepResult: "返ってきた内容",
   egress: {
@@ -125,6 +127,9 @@ export const askJa: typeof askZh = {
     { icon: "logs", q: "最近再起動した Pod はある？なぜ？", sub: "K8s イベントとコンテナの終了理由を調べる" },
   ],
   figure: {
+    advice: "提案",
+    basis: "根拠：{s}",
+    unchecked: "未確認：{s}",
     chain: "障害チェーン",
     openIncident: "インシデントを開く →",
     trace: "トレース 1 件 · {n} スパン · 合計 {d}",

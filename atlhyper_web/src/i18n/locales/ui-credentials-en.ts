@@ -8,7 +8,7 @@ export const credentialsEn: typeof credentialsZh = {
     workload: "This is AtlHyper’s own workload. Its image and replica count can’t be changed here, not even by administrators. Change them in its deployment manifests (git or Helm values) and deploy.",
   },
   keys: {
-    state: { none: "No key (cluster identity or self-hosted)", unreadable: "The saved key can’t be decrypted. Enter it again" },
+    state: { none: "No key (cluster identity or self-hosted)", unreadable: "The saved key can’t be decrypted. Enter it again", needed: "No key, but an address of its own: no requests are sent until you add a key or clear the address" },
     title: "Keys",
     aside: "Enter a key once per provider. Every model you add can share it",
     add: "Add key",
@@ -26,7 +26,7 @@ export const credentialsEn: typeof credentialsZh = {
     key: "Key",
     keyPlaceholder: "Paste the API key",
     keyKeep: "Saved ({masked}). Leave empty to keep it. Enter it again if you change the provider, or the host, port or protocol of the API address.",
-    keyKeyless: "Leave empty to use the cluster’s identity instead of a key (it has to be set up in the cluster)",
+    keyKeyless: "Leave empty to use the cluster’s identity instead of a key (it has to be set up in the cluster, and only works with the official address)",
     keySelfHosted: "Can be empty for self-hosted models",
     baseUrl: "API address",
     baseUrlHint: "For self-hosted models (such as Ollama) or a proxy. Empty means the provider’s default address.",
@@ -42,6 +42,7 @@ export const credentialsEn: typeof credentialsZh = {
     failed: "The key wasn’t saved",
     problems: {
       secret_again: "The provider or API address changed, so enter the key again. The saved one is never sent to a new place",
+      key_for_address: "To use your own address, enter a key. The cluster’s identity (no key) only works with the vendor’s official address",
       required: "This provider needs a key",
       format: "{field} isn’t valid",
       has_credentials: "The API address can’t contain a user name or password",

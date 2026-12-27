@@ -64,6 +64,8 @@ describe("事件列表的一行", () => {
     expect(causeText(unclear, false, false, copy)).toEqual({ text: "最可能：可能是数据库", gap: "还差：数据库的指标", dim: true });
     expect(causeText({ cause: { state: "unclear", statement: "", gap: "数据库的指标" } } as Pick<Incident, "cause">, false, false, copy).text).toBe("没查清，还差：数据库的指标");
     expect(causeText({ cause: { state: "quick", statement: "多半是内存漏了", gap: "" } } as Pick<Incident, "cause">, false, false, copy)).toEqual({ text: "初步看法：多半是内存漏了", gap: "", dim: true });
+    expect(causeText({ cause: { state: "quick", statement: "", gap: "" } } as Pick<Incident, "cause">, false, false, copy).text).toBe("快速看过一眼");
+    expect(causeText({ cause: { state: "quick_unclear", statement: "", gap: "" } } as Pick<Incident, "cause">, false, false, copy)).toEqual({ text: "快速看过，还看不出原因", gap: "", dim: true });
     expect(causeText({ cause: { state: "quick", statement: "", gap: "" } } as Pick<Incident, "cause">, true, false, copy).text).toBe("只快速看过一眼");
     expect(causeText(unclear, true, false, copy).text).toBe("没查清");
     expect(causeText({ cause: { state: "none", statement: "", gap: "" } } as Pick<Incident, "cause">, false, true, copy).text).toBe("事先就知道会断，不通知、不调查");

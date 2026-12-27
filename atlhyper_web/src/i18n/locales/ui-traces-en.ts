@@ -27,7 +27,7 @@ export const tracesEn: typeof tracesZh = {
   problems: {
     all: "All services, problems first",
     sub: "Failed requests and ones slower than usual. Higher is slower. Click a dot to open its trace",
-    hint: "Failed first, then slower than usual",
+    hint: "Failed first, then slower than usual, then caller errors (4xx, AI tool calls sent back to retry)",
     none: "Nothing failed and nothing is slower than usual; these are the slowest",
     busiest: "The summary, the four figures and how slow requests differ from all requests are for {service}, the busiest service. Pick a service to see its own.",
   },

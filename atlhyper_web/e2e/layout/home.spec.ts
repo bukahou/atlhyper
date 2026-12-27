@@ -45,13 +45,14 @@ test("值得看一眼：写出是哪几个对象、怎么了，点得过去；�
   const items: typeof calmBrief.calm.watch.items = [
     { type: "service", namespace: "shop", name: "checkout", host: "", notes: [signal("apm_latency")] },
     { type: "ingress", namespace: "shop", name: "web-80", host: "shop.example.com", notes: [signal("apm_errors"), { code: "watch.slo_below" as const, params: { availability: 95.6, target: 99, span: 7 * 86400 } }] },
-    { type: "node", namespace: "", name: "node-2", host: "", notes: [signal("resource")] },
+    { type: "node", namespace: "", name: "node-2", host: "", notes: [{ code: "watch.node_usage" as const, params: { nodeMetric: "psi_io", nowPct: 35, usualPct: 2 } }] },
   ];
   const card = p.locator(".g-watch");
   backend.on("GET /api/v2/overview/brief", at({ items, more: 2 }));
   await app.open(paths.home());
   await expect(card).toContainText("链路延迟升高，还没到报警的程度");
   await expect(card).toContainText("可用 95.6%，目标 99%");
+  await expect(card).toContainText("有任务在等磁盘的时间占 35%，平时 2% 左右，还没到报警的程度");
   await expect(card).toContainText("另外还有 2 件");
   await expect(card.getByText(h.none)).toHaveCount(0);
   const hrefs = await card.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));

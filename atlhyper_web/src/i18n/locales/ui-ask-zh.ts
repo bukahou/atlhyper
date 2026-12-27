@@ -40,6 +40,7 @@ export const askZh = {
     // 旧报告的步骤里还有这个名字
     github_read_file: "读代码文件",
     show_figure: "画图",
+    list_advice: "列出建议",
     submit_report: "交报告",
     submit_code_findings: "交代码位置与修改建议",
   } as Record<string, string>,
@@ -77,6 +78,7 @@ export const askZh = {
     github_read_commit: "代码",
     github_read_file: "代码",
     show_figure: "图",
+    list_advice: "建议",
   } as Record<string, string>,
   stepResult: "返回的内容",
   // 结果交给 AI 之前出口兜底做了什么（计数由后端给）
@@ -127,6 +129,9 @@ export const askZh = {
     { icon: "logs", q: "最近有 Pod 重启过吗？为什么？", sub: "查 K8s 事件和容器退出原因" },
   ],
   figure: {
+    advice: "建议",
+    basis: "依据：{s}",
+    unchecked: "没有查证：{s}",
     chain: "故障链",
     openIncident: "打开事件 →",
     trace: "一条链路 · {n} 段 · 共 {d}",

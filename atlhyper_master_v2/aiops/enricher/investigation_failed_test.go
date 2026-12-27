@@ -60,7 +60,7 @@ func TestAutoInvestigationFailure_RecordedAndNotRetriedAfterRestart(t *testing.T
 		t.Fatalf("那一条：%+v", d)
 	}
 
-	again := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	again := newMockAIService(throttleSummary)
 	restartWith(t, db, again)
 	if again.callCount.Load() != 0 {
 		t.Errorf("已记过失败的那一次，重启后不自动重试（调了 %d 次）", again.callCount.Load())
@@ -84,7 +84,7 @@ func TestAutoInvestigation_UnconfiguredNotRecorded(t *testing.T) {
 	if n := len(failuresOf(t, db, "inc-y")); n != 0 {
 		t.Fatalf("AI 没配不记（%d 条）", n)
 	}
-	again := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	again := newMockAIService(throttleSummary)
 	restartWith(t, db, again)
 	if again.callCount.Load() != 1 {
 		t.Errorf("没记过的照旧再定一次（调了 %d 次）", again.callCount.Load())

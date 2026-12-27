@@ -31,7 +31,7 @@ func noteCodes(it model.BriefWatchItem) []string {
 func TestWatch_NamesAnomaliesAndIngresses(t *testing.T) {
 	s := calm()
 	s.sig.EntryHosts = map[string]string{slo.ServiceKey("shop", "web-80"): "shop.example.com"}
-	s.risk = &aiops.ClusterRisk{AnomalyCount: 4, Anomalies: []*aiops.EntityRisk{anomaly("service", "shop", "checkout", aiops.MetricAPMHighP99Latency), anomaly("ingress", "shop", "web-80", "error_rate"), {EntityType: "node", Name: "node-2"}}}
+	s.risk = &aiops.ClusterRisk{AnomalyCount: 4, Anomalies: []*aiops.EntityRisk{anomaly("service", "shop", "checkout", aiops.MetricAPMHighP99Latency), anomaly("ingress", "shop", "web-80", "error_rate"), {EntityType: "node", Name: "node-2", Signals: []aiops.RiskSignal{{Metric: "cpu_usage", Value: 71, Normal: 20}}}}}
 	s.slo = &model.SLOSummary{Total: 5, Judged: 5, Passing: 1}
 	s.domains = []model.DomainSLOResponseV2{below("ok.example.com", "healthy", 100, 90), below("tight.example.com", "warning", 99.2, 12), below("shop.example.com", "critical", 95.6, -100), below("api.example.com", "critical", 98.014, -40)}
 	s.domains[1].TargetSummary.P95Latency, s.domains[1].Target.P95Latency = 420, 300
@@ -47,8 +47,8 @@ func TestWatch_NamesAnomaliesAndIngresses(t *testing.T) {
 	if c := noteCodes(w.Items[1]); !slices.Equal(c, []string{CodeWatchAnomaly, CodeWatchSLOBelow}) || w.Items[1].Notes[1].Params["availability"] != 95.6 || w.Items[1].Notes[1].Params["target"] != 99.0 {
 		t.Errorf("合成一条的两句：%+v", w.Items[1])
 	}
-	// 信号给类型（页面按它写成人话），⛔ 不给引擎内部的指标名；没带信号的也有说法
-	if w.Items[0].Notes[0].Params["signal"] != aiops.SignalAPMLatency || w.Items[2].Notes[0].Params["signal"] != aiops.SignalOther || w.Items[3].Notes[0].Params["availability"] != 98.01 {
+	// 信号给类型（页面按它写成人话），⛔ 不给引擎内部的指标名
+	if w.Items[0].Notes[0].Params["signal"] != aiops.SignalAPMLatency || w.Items[3].Notes[0].Params["availability"] != 98.01 {
 		t.Errorf("怎么了：%+v %+v", w.Items[0], w.Items[3])
 	}
 	// 引擎只点名风险最高的几个：其余给个数
@@ -92,6 +92,41 @@ func TestWatch_RuntimeSaysWhichAndHowMuch(t *testing.T) {
 	for i, it := range s.brief(t).Calm.Watch.Items {
 		if len(it.Notes) != 1 || !reflect.DeepEqual(it.Notes[0], want[i]) {
 			t.Errorf("%s：写的 %+v，要写 %+v", it.Name, it.Notes, want[i])
+		}
+	}
+}
+
+// 节点写出是哪一项、现在多少、平时多少；说不出是哪一项的、比平时低的不列
+func TestWatch_NodeSaysWhichAndHowMuch(t *testing.T) {
+	signal := func(metric string, now, usual float64) aiops.RiskSignal {
+		return aiops.RiskSignal{Metric: metric, Value: now, Normal: usual}
+	}
+	usage := func(metric string, now, usual float64) model.Phrase {
+		return model.NewPhrase(CodeWatchNodeUsage, map[string]any{"nodeMetric": metric, "nowPct": now, "usualPct": usual})
+	}
+	for name, c := range map[string]struct {
+		signals []aiops.RiskSignal
+		want    *model.Phrase
+	}{
+		"CPU 用量": {[]aiops.RiskSignal{signal("cpu_usage", 71.26, 20.04)}, ptr(usage("cpu_usage", 71.3, 20))},
+		"等磁盘的时间": {[]aiops.RiskSignal{signal("psi_io", 35, 2)}, ptr(usage("psi_io", 35, 2))},
+		"平时还没学出来，过了固定的那条线": {[]aiops.RiskSignal{signal("memory_usage", 93, aiops.AbsoluteThresholds["memory_usage"])}, ptr(model.NewPhrase(CodeWatchNodeUsageHigh, map[string]any{"nodeMetric": "memory_usage", "nowPct": 93.0}))},
+		"节点自己报告的状态":        {[]aiops.RiskSignal{signal("disk_pressure", 1, 0)}, ptr(model.NewPhrase(CodeWatchNodeCondition, map[string]any{"condition": "DiskPressure"}))},
+		"比平时低的往后看下一项":      {[]aiops.RiskSignal{signal("cpu_usage", 3, 40), signal("disk_usage", 80, 60)}, ptr(usage("disk_usage", 80, 60))},
+		"只有比平时低的":          {[]aiops.RiskSignal{signal("cpu_usage", 3, 40)}, nil},
+		"看不出多了多少":          {[]aiops.RiskSignal{signal("psi_memory", 0.02, 0)}, nil},
+		"说不出是哪一项":          {[]aiops.RiskSignal{signal("something_new", 3, 1)}, nil},
+		"没带信号":             {nil, nil},
+	} {
+		s := calm()
+		s.risk = &aiops.ClusterRisk{AnomalyCount: 1, Anomalies: []*aiops.EntityRisk{{EntityType: "node", Name: "node-1", Signals: c.signals}}}
+		items := s.brief(t).Calm.Watch.Items
+		if c.want == nil {
+			if len(items) != 0 {
+				t.Errorf("%s：不该列出来：%+v", name, items)
+			}
+		} else if len(items) != 1 || !reflect.DeepEqual(items[0].Notes, []model.Phrase{*c.want}) {
+			t.Errorf("%s：写的 %+v，要写 %+v", name, items, *c.want)
 		}
 	}
 }

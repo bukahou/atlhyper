@@ -99,8 +99,8 @@ func TestRightsize(t *testing.T) {
 	}
 	got := rightsize(indexWorkloads(rightsizeSnapshot()), usage, p, func(kind string) bool { return kind == "Deployment" })
 
-	if got.Rest.Fine != 1 || got.Rest.NoData != 1 || len(got.Items) != 3 {
-		t.Fatalf("列表只放要处理的，合适 1 个、数据不够 1 个：%+v", got.Rest)
+	if got.Rest != (model.RightsizingRest{Fine: 1, NoData: 1, TooShort: 1}) || len(got.Items) != 3 {
+		t.Fatalf("列表只放要处理的，合适 1 个、采了四小时还不够久的 1 个：%+v", got.Rest)
 	}
 	db := got.Items[0]
 	if db.Workload.Name != "db" || db.Verdict != model.RightsizeTight || db.Suggestion.Code != model.SuggestRaiseLimit || db.Planable {

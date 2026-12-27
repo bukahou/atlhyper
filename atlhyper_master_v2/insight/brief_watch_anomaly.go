@@ -1,0 +1,61 @@
+package insight
+
+import (
+	"math"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/incident"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// nodeConditions 节点自己报告的状态：信号名 → K8s 的写法
+var nodeConditions = map[string]string{"memory_pressure": "MemoryPressure", "disk_pressure": "DiskPressure", "pid_pressure": "PIDPressure"}
+
+// anomalyNote 哪一项和平时不太一样：分数最高的、说得出来的那一项。都说不出是哪一项的 ok 为假，不列：
+// 看的人不知道该看什么
+func anomalyNote(signals []aiops.RiskSignal) (note model.Phrase, ok bool) {
+	for i := range signals {
+		if note, ok = signalNote(&signals[i]); ok {
+			return note, true
+		}
+	}
+	return model.Phrase{}, false
+}
+
+// signalNote 运行时与节点的几项写出是哪一项、现在多少、平时多少：「运行时异常」「资源使用异常」看不出该看什么
+func signalNote(s *aiops.RiskSignal) (model.Phrase, bool) {
+	count := func(v float64) int { return int(math.Round(v)) }
+	switch s.Metric {
+	case aiops.MetricRuntimeGoroutines:
+		return model.NewPhrase(CodeWatchGoroutines, map[string]any{"now": count(s.Value), "usual": count(s.Normal)}), true
+	case aiops.MetricRuntimeHeapBytes:
+		return model.NewPhrase(CodeWatchHeap, map[string]any{"nowBytes": s.Value, "usualBytes": s.Normal}), true
+	case aiops.MetricDBPoolSaturated:
+		return model.NewPhrase(CodeWatchPool, map[string]any{"count": count(s.Value)}), true
+	}
+	if condition := nodeConditions[s.Metric]; condition != "" {
+		return model.NewPhrase(CodeWatchNodeCondition, map[string]any{"condition": condition}), true
+	}
+	switch signal := incident.SignalOf(s.Metric); signal {
+	case aiops.SignalResource:
+		return nodeUsageNote(s)
+	case aiops.SignalOther:
+		return model.Phrase{}, false
+	default:
+		return model.NewPhrase(CodeWatchAnomaly, map[string]any{"signal": signal}), true
+	}
+}
+
+// nodeUsageNote 节点的 CPU、内存、磁盘用量与等它们的时间（都是百分数）。比平时低的不写：是闲下来了。
+// 平时的水平还没学出来、只因为过了固定的那条线算异常的，引擎把那条线写在 Normal 里：不说成「平时」
+func nodeUsageNote(s *aiops.RiskSignal) (model.Phrase, bool) {
+	now, usual := roundTenth(s.Value), roundTenth(s.Normal)
+	params := map[string]any{"nodeMetric": s.Metric, "nowPct": now}
+	if limit, fixed := aiops.AbsoluteThresholds[s.Metric]; fixed && s.Normal == limit {
+		return model.NewPhrase(CodeWatchNodeUsageHigh, params), true
+	}
+	params["usualPct"] = usual
+	return model.NewPhrase(CodeWatchNodeUsage, params), now > usual
+}
+
+func roundTenth(v float64) float64 { return math.Round(v*10) / 10 }

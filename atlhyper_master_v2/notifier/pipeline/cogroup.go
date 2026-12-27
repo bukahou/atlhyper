@@ -64,6 +64,7 @@ func (p *AlertPipeline) applyCoMember(u coMemberUpdate) {
 		u.seq = p.coMemberSeq
 	}
 	p.coMembers[u.member] = u
+	p.sameRule(u.group, u.rule)
 	if state := p.alerts[u.member]; state != nil && state.alert.Details[alert.DetailCoGroup] != u.group {
 		state.alert.Details = withDetail(state.alert.Details, alert.DetailCoGroup, u.group)
 		p.persist(state)

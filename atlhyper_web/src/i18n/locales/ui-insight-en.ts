@@ -6,7 +6,7 @@ import { evidenceCodesEn } from "./ui-insight-evidence-en";
 import { externalCodesEn } from "./ui-insight-external-en";
 import { releaseCodesEn } from "./ui-release-after-en";
 import { sloCodesEn } from "./ui-insight-slo-en";
-import { watchCodesEn } from "./ui-insight-watch-en";
+import { watchCodesEn, watchNodeMetricsEn } from "./ui-insight-watch-en";
 
 export const insightEn: typeof insightZh = {
   codes: {
@@ -199,6 +199,7 @@ export const insightEn: typeof insightZh = {
   },
   span: { minutes: "{n} min", hours: "{n} {n|hour|hours}", days: "{n} {n|day|days}" },
   spanMixed: "varies by domain",
+  nodeMetrics: watchNodeMetricsEn,
   cpuOf: { limit: "limit", request: "request" },
   parts: {
     disk_await: "one disk is responding slowly",

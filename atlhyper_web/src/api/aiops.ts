@@ -290,32 +290,6 @@ export interface IncidentStats {
   topRootCauses: { entityKey: string; count: number }[];
 }
 
-// AI 增强
-export interface SummarizeResponse {
-  incidentId: string;
-  summary: string;
-  rootCauseAnalysis: string;
-  recommendations: Recommendation[];
-  similarIncidents: SimilarMatch[];
-  generatedAt: number;
-  reportId?: number;
-  fromCache?: boolean;
-}
-
-export interface Recommendation {
-  priority: number;
-  action: string;
-  reason: string;
-  impact: string;
-}
-
-export interface SimilarMatch {
-  incidentId: string;
-  rootCause: string;
-  occurredAt: string;
-  durationS: number;
-}
-
 // AI 报告
 export interface AIReport {
   id: number;

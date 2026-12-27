@@ -52,7 +52,9 @@ type mixture struct {
 // blame 坏的（慢的、失败的）里头，有多少是接口真的比自己平时差带来的
 type blame struct {
 	all, real float64 // 占服务请求的几成
-	worst     *operation
+	// rest 比自己平时差了的那几个接口里，坏的（连它们平时就有的）最多占服务请求的几成
+	rest  float64
+	worst *operation
 }
 
 // byMix 是请求换了一批接口，不是变差：真的变差的自己到不了 share，而去掉它们剩下的照样到得了，或者它们只占坏的里头一小部分
@@ -60,10 +62,15 @@ func (b blame) byMix(share float64) bool {
 	return b.real < share && (b.all-b.real >= share || b.real < fewBlamed*b.all)
 }
 
-// blameFor bad 数一个接口现在坏了几个，as 是拿它平时的哪一份来比（nil = 没有可比的，坏的全算它变差），usual 是平时坏几成
-func (m *mixture) blameFor(bad func(*operation) float64, as func(*operation) *usualOperation, usual func(*usualOperation) float64) blame {
+// tooFewLeft 照旧的那些接口自己就到得了 share，去掉它们之后剩下坏的在 n 个请求里不到 least 个：碰巧坏的一两个，说不上哪个接口变差了
+func (b blame) tooFewLeft(share, n, least float64) bool {
+	return b.all-b.real >= share && b.rest*n < least
+}
+
+// blameFor bad 数一个接口现在坏了几个，most 最多可能几个，as 是拿它平时的哪一份来比（nil = 没有可比的，坏的全算它变差），usual 是平时坏几成
+func (m *mixture) blameFor(bad, most func(*operation) float64, as func(*operation) *usualOperation, usual func(*usualOperation) float64) blame {
 	var out blame
-	most := 0.0
+	worst := 0.0
 	for i := range m.operations {
 		op := &m.operations[i]
 		count, share, noise := bad(op), 0.0, 0.0
@@ -73,20 +80,24 @@ func (m *mixture) blameFor(bad func(*operation) float64, as func(*operation) *us
 		}
 		real := max(count-op.now.n*share-noise, 0)
 		out.all, out.real = out.all+count, out.real+real
-		if real > most {
-			most, out.worst = real, op
+		if real > 0 {
+			out.rest += most(op)
+		}
+		if real > worst {
+			worst, out.worst = real, op
 		}
 	}
-	out.all, out.real = out.all/m.n, out.real/m.n
+	out.all, out.real, out.rest = out.all/m.n, out.real/m.n, out.rest/m.n
 	return out
 }
 
 func (m *mixture) slower(ms float64) blame {
-	return m.blameFor(func(op *operation) float64 { return op.now.slower(ms) }, (*operation).usualSpeed, func(u *usualOperation) float64 { return u.slowerShare(ms / usualSlack) })
+	return m.blameFor(func(op *operation) float64 { return op.now.slower(ms) }, func(op *operation) float64 { return op.now.slowerAtMost(ms) }, (*operation).usualSpeed, func(u *usualOperation) float64 { return u.slowerShare(ms / usualSlack) })
 }
 
 func (m *mixture) failing() blame {
-	return m.blameFor(func(op *operation) float64 { return op.now.errs }, func(op *operation) *usualOperation { return op.usual }, func(u *usualOperation) float64 { return usualSlack * u.failed / u.requests })
+	failed := func(op *operation) float64 { return op.now.errs }
+	return m.blameFor(failed, failed, func(op *operation) *usualOperation { return op.usual }, func(u *usualOperation) float64 { return usualSlack * u.failed / u.requests })
 }
 
 // failingShare 各接口照平时的样子失败，现在这批请求该失败几成

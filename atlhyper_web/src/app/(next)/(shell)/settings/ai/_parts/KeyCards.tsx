@@ -18,7 +18,7 @@ export function KeyCards({ keys, models, canWrite, onEdit, onDelete }: { keys: A
       {keys.map((key) => (
         <section className="card pad" key={key.id}>
           <b>{key.name || vendorName(models, key.provider)}</b>
-          <p className={key.state === "unreadable" ? "sm t-warn" : "sm mut2"}>
+          <p className={key.state === "unreadable" || key.state === "needed" ? "sm t-warn" : "sm mut2"}>
             <Icon name="key" /> {key.name && `${vendorName(models, key.provider)} · `}
             {key.state === "set" ? <span className="mono">{key.masked}</span> : k.state[key.state]}
           </p>

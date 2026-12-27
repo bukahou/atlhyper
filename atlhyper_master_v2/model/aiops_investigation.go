@@ -21,7 +21,10 @@ const (
 const (
 	InvestigationStateNone = InvestigationNone
 	// InvestigationStateQuick 没有深入查过，只有自动写的初步看法（只在 IncidentCause 里用）
-	InvestigationStateQuick   = "quick"
+	InvestigationStateQuick = "quick"
+	// InvestigationStateQuickUnclear 同上，但那时手上的数还看不出最可能是什么
+	InvestigationStateQuickUnclear = "quick_unclear"
+
 	InvestigationStateRunning = InvestigationRunning
 	InvestigationStateFailed  = InvestigationFailed
 	InvestigationStateFound   = "found"   // 查清了
@@ -136,11 +139,14 @@ type InvestigationProposal struct {
 	Change *PlanChange `json:"change,omitempty" jsonschema:"能直接执行的改动（可选；改动类型与对象类型见 kind、target.kind 的可选值，各类型要填的字段见字段说明）"`
 }
 
-// InvestigationQuickLook 事件一开自动写的初步看法：只看了开事件时手上的数，没有逐条查证，不是调查结论
+// InvestigationQuickLook 给页面看的初步看法（QuickLookFindings）；以前存的没有结构，只有 Text
 type InvestigationQuickLook struct {
-	At      string `json:"at"`      // 按几点的情况写的（RFC 3339）
-	Cause   string `json:"cause"`   // 它看着像什么原因；没写为空串
-	Summary string `json:"summary"` // 出了什么事
+	At      string   `json:"at"`      // 按几点的情况写的（RFC 3339）
+	Verdict string   `json:"verdict"` // QuickLook* 常量；以前存的为空串
+	Likely  string   `json:"likely"`
+	Basis   []string `json:"basis"`
+	Missing string   `json:"missing"`
+	Text    string   `json:"text"` // 以前存的原文（Markdown）；有结构的为空串
 }
 
 // IncidentInvestigation 一起事件最近一次调查

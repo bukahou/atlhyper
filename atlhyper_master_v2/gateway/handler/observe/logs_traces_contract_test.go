@@ -52,6 +52,11 @@ func filled[T any](t *testing.T, v *T, fix func(*T)) string {
 
 // 日志列表、直方图、摘要，链路列表（两条路）、相关性的响应与规格一致
 func TestLogsAndTraces_MatchSpec(t *testing.T) {
+	clientErrors := func(list *[]apm.TraceSummary) {
+		for i := range *list {
+			(*list)[i].ErrorClass = apm.ErrorClassClient
+		}
+	}
 	var queryResult logmodel.QueryResult
 	var histogram logmodel.HistogramResult
 	var traces []apm.TraceSummary
@@ -63,7 +68,7 @@ func TestLogsAndTraces_MatchSpec(t *testing.T) {
 			}
 		}),
 		command.ActionQueryLogs + "/" + command.LogsHistogram:     filled(t, &histogram, nil),
-		command.ActionQueryTraces + "/" + command.TraceListTraces: filled(t, &traces, nil),
+		command.ActionQueryTraces + "/" + command.TraceListTraces: filled(t, &traces, clientErrors),
 		command.ActionQueryTraces + "/" + command.TraceCorrelations: filled(t, &correlation, func(c *apm.CorrelationResult) {
 			c.Mode = apm.CorrelationModeLatency
 			for i := range c.Items {
@@ -75,6 +80,7 @@ func TestLogsAndTraces_MatchSpec(t *testing.T) {
 	contract.Fill(&summary)
 	var recent []apm.TraceSummary
 	contract.Fill(&recent)
+	clientErrors(&recent)
 	h := NewObserveHandler(ops, otelQueryStub{otel: &cluster.OTelSnapshot{LogsSummary: &summary, RecentTraces: recent}})
 
 	serve := func(handle http.HandlerFunc, method, target, body string) *httptest.ResponseRecorder {

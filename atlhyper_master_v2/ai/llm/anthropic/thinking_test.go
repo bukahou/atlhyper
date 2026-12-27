@@ -11,7 +11,7 @@ import (
 // 默认（提问、深度分析）不发 output_config 与 thinking（阳性对照：与原来的请求体相同）
 func TestBuildParams_MinimalThinking(t *testing.T) {
 	base := llm.Request{SystemPrompt: "你是 SRE 助手", Messages: []llm.Message{{Role: "user", Content: "q"}}}
-	for _, model := range []string{"claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"} {
+	for _, model := range []string{"claude-haiku-5-5", "claude-sonnet-5-5", "claude-sonnet-5-6", "claude-opus-5-5", "claude-opus-5-6", "claude-fable-5-2"} {
 		minimal := base
 		minimal.Thinking = llm.ThinkingMinimal
 		pMin, err := buildParams(model, &minimal)

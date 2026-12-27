@@ -52,7 +52,6 @@ export const resourcesEn: typeof resourcesZh = {
   noMatch: "Nothing matches.",
   pageShown: "{n} of {total} shown",
   pageMore: "Show {n} more",
-  notYet: "The list for this kind isn’t ready yet.",
   cols: {
     name: "Name", namespace: "Namespace", ready: "Ready", image: "Image", updated: "Updated", storage: "Storage", desired: "Desired",
     status: "Status", completed: "Completions", started: "Started", duration: "Took", nextRun: "Next run", lastRun: "Last run",

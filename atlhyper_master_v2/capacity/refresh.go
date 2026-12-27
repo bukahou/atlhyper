@@ -114,9 +114,11 @@ func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 	if snap == nil {
 		return nil
 	}
-	rs := rightsize(indexWorkloads(snap), usage, s.cfg.Params, planable)
+	idx := indexWorkloads(snap)
+	rs, throttled := rightsize(idx, usage, s.cfg.Params, planable), throttledNow(idx, usage)
 	rs.ComputedAt = now.Format(time.RFC3339)
-	return s.save(ctx, clusterID, kindRightsizing, rightsizingKey, now, rightsizingRecord{CapacityRightsizing: rs, Version: rightsizingVersion})
+	throttled.ComputedAt = rs.ComputedAt
+	return s.save(ctx, clusterID, kindRightsizing, rightsizingKey, now, rightsizingRecord{CapacityRightsizing: rs, Version: rightsizingVersion, Throttled: &throttled})
 }
 
 // merged 一项预测的对象与历史：这一轮取到了新数就并进已有的历史（对象的容量、用量取新的），没取到只有已有的

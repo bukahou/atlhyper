@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 回答里的一张图：故障链用故障链图（窄版），曲线用时间折线图。数据就是后端随回答给的，这里只画。
+ * 回答里单独的一块：故障链用故障链图（窄版），曲线用时间折线图，建议按条列。数据就是后端随回答给的，这里只画。
  */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -34,6 +34,22 @@ export function AnswerFigure({ figure }: { figure: Figure }) {
         </figcaption>
         {c.lanes.length === 0 ? <div className="empty">{t.ui.incidents.chain.empty}</div> : <ChainChart compact rowH={40} lanes={lanes(c)} times={c.timestamps} label={s.chain} onSelect={(k) => router.push(paths.incident(c.incidentId, c.lanes[k].entity.key))} />}
       </figure>
+    );
+  }
+  if (figure.kind === "advice" && figure.advice) {
+    return (
+      <section className="fig">
+        <b className="sm">{s.advice}</b>
+        <ol className="fig-advice">
+          {figure.advice.map((a) => (
+            <li key={a.action}>
+              {a.action}
+              {a.basis && <p className="sm mut">{fill(s.basis, { s: a.basis })}</p>}
+              {a.unchecked && <p className="sm t-warn">{fill(s.unchecked, { s: a.unchecked })}</p>}
+            </li>
+          ))}
+        </ol>
+      </section>
     );
   }
   if (figure.kind === "trace" && figure.trace) {

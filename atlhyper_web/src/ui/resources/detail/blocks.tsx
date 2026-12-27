@@ -13,6 +13,7 @@ import { ago } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Dot, Tag, UiLink, type Tone } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
+import { ownerHref } from "../owner-href";
 import { Related } from "./Related";
 
 export type DetailTexts = ReturnType<typeof useI18n>["t"]["ui"]["resources"]["detail"];
@@ -113,17 +114,16 @@ export function PodRows({ pods, collection }: { pods: DetailPod[]; collection: L
   );
 }
 
-/** 「属于 Deployment api」「由 CronJob sync 创建」：点了打开上层对象的抽屉 */
+/** 「属于 Deployment api」「由 CronJob sync 创建」：点了打开上层对象；没有它的清单（自定义资源等）时只写名字 */
 export function OwnerLine({ owner, text }: { owner: DetailRef; text: string }) {
   const { t } = useI18n();
-  const kindName = t.ui.resources.kinds[owner.kind] ?? owner.kind;
+  const kindName = t.ui.resources.kinds[owner.kind] ?? (owner.kind === "node" ? "Node" : owner.kind);
+  const href = ownerHref(owner, t.ui.resources.kinds);
   const [before, after] = text.split("{name}");
   return (
     <p className="sm">
       {fill(before, { kind: kindName })}
-      <UiLink className="mono" href={paths.resources(owner.kind, { namespace: owner.namespace, name: owner.name })}>
-        {owner.name}
-      </UiLink>
+      {href ? <UiLink className="mono" href={href}>{owner.name}</UiLink> : <b className="mono">{owner.name}</b>}
       {after}
     </p>
   );

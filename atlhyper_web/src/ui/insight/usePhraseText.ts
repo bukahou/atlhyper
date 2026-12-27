@@ -36,6 +36,8 @@ export function usePhraseText(): (p: InsightPhrase) => string {
     if (typeof params.platformRow === "string") params.platformRow = params.platformRow === "drops" ? t.ui.platform.drops : ((t.ui.platform.rows as Record<string, string>)[params.platformRow] ?? params.platformRow);
     // 抓剖析的理由：CPU 按上限还是申请比
     if (typeof params.cpuOf === "string") params.cpuOf = ti.cpuOf[params.cpuOf] ?? params.cpuOf;
+    // 总览「值得看一眼」：节点的哪一项用量
+    if (typeof params.nodeMetric === "string") params.nodeMetric = ti.nodeMetrics[params.nodeMetric] ?? params.nodeMetric;
     // 依赖的调用方：后端给显示名与环境，带环境时按「名字（环境）」的说法
     if (typeof params.viaEnv === "string") {
       if (params.viaEnv && typeof params.via === "string") params.via = fill(t.aiops.grouping.nameWithEnv, { name: params.via, env: params.viaEnv });

@@ -34,6 +34,20 @@ func APIDestination(vendor, baseURL string) SecretDestination {
 	return SecretDestination{vendor: vendor, scheme: scheme, host: hostOf(u.Hostname()), port: port}
 }
 
+// identityAPIs 可以不填密钥、用集群身份换短期令牌的厂商 → 它的官方地址。那张令牌也是一把密钥，去处只能是官方地址
+var identityAPIs = map[string]string{"anthropic": "https://api.anthropic.com"}
+
+// UsesClusterIdentity 这家不填密钥时用集群身份
+func UsesClusterIdentity(vendor string) bool { return identityAPIs[vendor] != "" }
+
+// KeylessAddressAllowed 没有密钥时能不能用这个地址：用集群身份的厂商只能是官方地址（不写地址就是它）；
+// 别的厂商（自己部署的服务）没有密钥就什么都不带，地址随便填
+func KeylessAddressAllowed(vendor, baseURL string) bool {
+	official := identityAPIs[vendor]
+	to := APIDestination(vendor, baseURL)
+	return official == "" || to.SameAs(APIDestination(vendor, "")) || to.SameAs(APIDestination(vendor, official))
+}
+
 // MailDestination 一台发件服务器；加不加密算不同的去处
 func MailDestination(host string, port int, tls bool) SecretDestination {
 	scheme := "smtp"

@@ -13,6 +13,8 @@ type channelPolicy struct {
 	ceiling toolkit.Sensitivity
 	// writes 放行写效果的工具（会再调大模型、写报告的）；不放行时清单里没有、调用按没注册拒绝
 	writes bool
+	// chat 有人在看回答：给只在对话里有用的工具（toolkit.Spec.ChatOnly）
+	chat bool
 	// persists 结果会存进库（对话、调查步骤）；不存的通道留存一律「不存」
 	persists bool
 	// auditEvery 每次调用都记审计（MCP，外部客户端）；否则只记内容档以上与被拒的
@@ -38,10 +40,15 @@ var (
 // 四个通道的上限都是内容档：凭据档（ConfigMap 内容、凭据类文件）一律不交给 AI、不经 MCP；内容档（含容器日志）按调用者的权限。
 // MCP 不另设上限：服务账号几级就读到几级
 var channels = map[Channel]channelPolicy{
-	ChannelChat:       {ceiling: toolkit.S1Content, writes: true, persists: true, historySource: command.SourceAI, audit: aiAudit},
+	ChannelChat:       {ceiling: toolkit.S1Content, writes: true, chat: true, persists: true, historySource: command.SourceAI, audit: aiAudit},
 	ChannelAnalysis:   {ceiling: toolkit.S1Content, persists: true, historySource: command.SourceAI, audit: aiAudit},
 	ChannelPostmortem: {ceiling: toolkit.S1Content, persists: true, historySource: command.SourceAI, audit: aiAudit},
 	ChannelMCP:        {ceiling: toolkit.S1Content, auditEvery: true, historySource: "mcp", audit: mcpAudit, keepsTestTools: true},
+}
+
+// takes 这个通道给不给这种工具（不看权限与档）
+func (p channelPolicy) takes(t *toolkit.Tool) bool {
+	return (t.Effect() == toolkit.EffectRead || p.writes) && (!t.ChatOnly() || p.chat)
 }
 
 // unknownChannel 没登记的通道：失败即关 —— 上限按形状档、不放行写、不存、每次都记审计、按名单藏

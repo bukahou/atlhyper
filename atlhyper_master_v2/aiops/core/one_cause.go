@@ -60,7 +60,7 @@ func (e *engine) updateOneCause(ctx context.Context, clusterID string, snap *clu
 		}
 		log.Info("一起坏的合成一件", "cluster", clusterID, "kind", g.Kind, "group", g.ID, "component", g.Component, "assigned", changed)
 		e.incidentStore.ApplyCoGroup(ctx, g.ID, changed)
-		for _, id := range changed {
+		for _, id := range e.coGroups.GroupMembers(g.ID) { // 一组只有一条规则：这一轮没算进来的（正在恢复的、跟着别处来的）也换成新的
 			e.incidentStore.ApplyCoGroupRule(ctx, id, rule)
 		}
 		for _, id := range changed {
@@ -88,7 +88,7 @@ func (e *engine) oneCauseRule(ctx context.Context, clusterID string, snap *clust
 	}
 	var inside []onecause.Incident
 	for _, inc := range open {
-		if slices.Contains(g.Members, inc.ID) && !inc.Unreachable && !inc.Logs { // 入口打不开、错误日志多了都是跟着来的
+		if slices.Contains(g.Members, inc.ID) && !inc.Logs { // 全集群的错误日志多了是跟着来的；打不开的入口也算一处，它背后的在别处时共同点就不成立
 			inside = append(inside, inc)
 		}
 	}

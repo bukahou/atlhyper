@@ -47,7 +47,7 @@ describe("请求体", () => {
 });
 
 describe("keyLabel", () => {
-  const state = { set: "", none: "none", unreadable: "unreadable" };
+  const state = { set: "", none: "none", unreadable: "unreadable", needed: "needed" };
   it("厂商与掩码；有备注名的放最前，没有密钥的写明", () => {
     expect(keyLabel(saved(), models, state)).toBe("OpenAI · sk-a****5678");
     expect(keyLabel(saved({ name: "work", state: "none", masked: "", provider: "anthropic" }), models, state)).toBe("work · Anthropic Claude · none");

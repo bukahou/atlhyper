@@ -38,6 +38,9 @@ type ChangeRecorder struct {
 	// boots 可选：按开机编号 / 内核比出节点重启（node_boot.go）
 	boots database.NodeBootRepository
 
+	// images 可选：StatefulSet / DaemonSet 上次见到的镜像（last_images.go）
+	images database.WorkloadImagesRepository
+
 	// watch 可选：第一次收到一个集群的快照时记下「从这时开始看」；noted 已经记过（或已在库里）的集群
 	watch WatchStarter
 	noted map[string]bool
@@ -45,8 +48,9 @@ type ChangeRecorder struct {
 	mu         sync.Mutex
 	prev       map[string]snapshotState
 	bootStates map[string]*nodeBootState
-	reboots    map[string][]aiops.NodeReboot // 集群 → 最近比出来的节点重启
-	nicDrops   map[string]nicDropCursors     // 集群 → 各网卡的断开记到了哪一次（nic_drop.go）
+	reboots    map[string][]aiops.NodeReboot     // 集群 → 最近比出来的节点重启
+	lastImages map[string]map[string]savedImages // 集群 → 库里记着的
+	nicDrops   map[string]nicDropCursors         // 集群 → 各网卡的断开记到了哪一次（nic_drop.go）
 }
 
 // NewChangeRecorder 创建变更记录器
@@ -61,6 +65,7 @@ func NewChangeRecorder(source SnapshotSource, repo database.ChangeEventRepositor
 		noted:      map[string]bool{},
 		bootStates: map[string]*nodeBootState{},
 		reboots:    map[string][]aiops.NodeReboot{},
+		lastImages: map[string]map[string]savedImages{},
 		nicDrops:   map[string]nicDropCursors{},
 	}
 }
@@ -163,9 +168,10 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 		}
 	}
 	r.recordNICDrops(ctx, clusterID, snap)
+	missedByImage := r.noteImages(ctx, clusterID, snap, !seen)
 	if !seen {
-		// 第一份只当基线；停机期间的发布按 ReplicaSet 补记
-		if missed := r.baselineRollouts(ctx, clusterID, snap, curr.stale); len(missed) > 0 {
+		// 第一份只当基线；停机期间的发布，Deployment 按 ReplicaSet 补记，StatefulSet / DaemonSet 按上次见到的镜像
+		if missed := append(r.baselineRollouts(ctx, clusterID, snap, curr.stale), missedByImage...); len(missed) > 0 {
 			for i := range missed {
 				r.originOfMissed(ctx, clusterID, &missed[i], curr.traceOf(missed[i].EntityKey))
 			}

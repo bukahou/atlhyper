@@ -52,7 +52,7 @@ func TestBackgroundTrigger_NodeGroupInvestigatedOnce(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	rows := nodeGroupRows(now, 38)
 	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: rows[0], entities: makeTestEntities(), timeline: makeTestTimeline(), coGroup: rows}}
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, &reportsByIncident{}, svc)
 	holds := fixedHolds{"inc-node": {GroupID: "inc-node", Representative: true}}
 	for _, row := range rows[1:] {

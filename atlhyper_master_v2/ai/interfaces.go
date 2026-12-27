@@ -291,23 +291,3 @@ type ToolCallRecord struct {
 	// Narrowed 结果按共用名单去掉了什么（只计数）
 	Narrowed *command.Narrowing `json:"narrowed,omitempty"`
 }
-
-// ==================== Complete（单轮 LLM 调用）====================
-
-// CompleteRequest 单轮 LLM 调用请求（无 Tool）
-type CompleteRequest struct {
-	Role         string // 角色名（用于角色路由、预算扣减，如 "background"）
-	SystemPrompt string
-	UserPrompt   string
-}
-
-// CompleteResult 单轮 LLM 调用结果
-type CompleteResult struct {
-	Response     string
-	InputTokens  int
-	OutputTokens int
-	ProviderID   int64         // Provider ID（供调用方记录）
-	ProviderName string        // Provider 名称（供调用方日志）
-	Model        string        // 模型名称
-	Duration     time.Duration // LLM 调用耗时
-}

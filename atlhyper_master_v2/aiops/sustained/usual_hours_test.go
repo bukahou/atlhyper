@@ -68,7 +68,7 @@ func TestUsualHours_SameTime(t *testing.T) {
 		t.Error("没接上时该是 nil")
 	}
 	var none *UsualHours
-	if _, ok := none.SameTimeOf(cartKey, at, at.Add(time.Hour), at, at, false, 100); ok || none.OnlyMix(cartKey, 10, nil, at, at, false, 100, 0.01) {
+	if _, ok := none.SameTimeOf(cartKey, at, at.Add(time.Hour), at, at, false, 100); ok || none.OnlyMix(cartKey, 10, nil, at, at, MixLine{Ms: 100, Share: 0.01}) {
 		t.Error("没接上时什么都不知道")
 	}
 }
@@ -91,7 +91,7 @@ func TestUsualHours_OnlyMix(t *testing.T) {
 		{"没见过的慢接口", 1000, []*apm.OperationStats{op("GET /cart", 900, 40), op("GET /export", 100, 800)}, false},
 		{"接口的数不全", 1000, []*apm.OperationStats{op("GET /cart", 500, 40), op("GET /report", 100, 800)}, false},
 	} {
-		if got := u.OnlyMix(cartKey, c.n, c.ops, at, at.Add(20*time.Minute), false, 200, 0.01); got != c.want {
+		if got := u.OnlyMix(cartKey, c.n, c.ops, at, at.Add(20*time.Minute), MixLine{Ms: 200, Share: 0.01, Requests: 2 * float64(c.n), Least: 5}); got != c.want {
 			t.Errorf("%s：得 %v", c.name, got)
 		}
 	}

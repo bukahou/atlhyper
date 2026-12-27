@@ -65,6 +65,17 @@ test("改接口地址没重新填密钥：写明为什么，弹窗留着；填�
   consoleErrors.length = 0; // 浏览器自己会报那次 400
 });
 
+test("以前存下的没有密钥、却自己填了地址：密钥与模型的卡片都写明要补密钥，改的时候也写着", async ({ page: browser, app, backend, t }) => {
+  const k = t.ui.credentials.keys;
+  const old = list(["Haiku"]);
+  const bare = { baseUrl: "https://proxy.example.com", masked: "", state: "needed" as const };
+  backend.on("GET /api/v2/ai/providers", { ...old, keys: [{ ...old.keys[0], ...bare }], providers: old.providers.map((p) => ({ ...p, apiKeyMasked: "", keyState: "needed" as const, baseUrl: bare.baseUrl })) });
+  await app.open(page);
+  await expect(browser.getByText(k.state.needed)).toHaveCount(2);
+  await browser.locator(".prov .card", { hasText: bare.baseUrl }).first().getByRole("button", { name: t.ui.common.edit }).click();
+  await expect(browser.getByRole("dialog").getByText(k.state.needed)).toBeVisible();
+});
+
 test("删密钥：还有模型在用时列出是哪几个、不给删；没有模型在用才能删", async ({ page: browser, app, backend, t }) => {
   const k = t.ui.credentials.keys;
   backend.on("GET /api/v2/ai/providers", list(["Haiku", "Opus"]));

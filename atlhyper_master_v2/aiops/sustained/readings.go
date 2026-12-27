@@ -84,6 +84,21 @@ func (r reading) slower(line float64) float64 {
 	return r.n * 0.5 * math.Erfc(z/math.Sqrt2)
 }
 
+// slowerAtMost 比 line 毫秒慢的最多有几个：只有分位数时，P95 没过线的最多是它上面那二十分之一，P50 没过线的最多一半
+func (r reading) slowerAtMost(line float64) float64 {
+	switch {
+	case r.exact != nil:
+		return r.slower(line)
+	case r.p50 > line:
+		return r.n
+	case r.p95 > line:
+		return r.n / 2
+	case r.p99 > line:
+		return max(math.Floor((r.n-1)*0.05), 1)
+	}
+	return math.Floor((r.n - 1) * 0.01)
+}
+
 // ring 一个服务最近一小时的各份合计，从早到晚
 type ring []reading
 

@@ -11724,8 +11724,8 @@ components:
       properties:
         state:
           type: string
-          enum: [none, quick, running, failed, found, partial, unclear]
-          description: quick = 没有深入查过，只有自动写的初步看法
+          enum: [none, quick, quick_unclear, running, failed, found, partial, unclear]
+          description: quick = 没有深入查过，只有自动写的初步看法（statement 是最可能的那一句；以前存的没有结构，statement 为空串）；quick_unclear = 同上，快速看过、还看不出最可能是什么
         statement:
           type: string
           description: 查清了的写查清的那一样，没查清的写最可能的，只有初步看法的写初步看法；没有、没有权限为空串
@@ -15005,18 +15005,30 @@ components:
           nullable: true
           type: object
           additionalProperties: false
-          required: [at, cause, summary]
+          required: [at, verdict, likely, basis, missing, text]
           properties:
             at:
               type: string
               format: date-time
               description: 按几点的情况写的
-            cause:
+            verdict:
               type: string
-              description: 看着像什么原因；没写为空串
-            summary:
+              enum: [likely, unclear, '']
+              description: likely = 看得出最可能是什么；unclear = 那时手上的数还看不出；以前存的没有结构，为空串（只有 text）
+            likely:
               type: string
-              description: 出了什么事
+              description: 最可能是什么，一句话；verdict 不是 likely 时为空串
+            basis:
+              type: array
+              description: 为什么这么看，每条一句，最多三条
+              items:
+                type: string
+            missing:
+              type: string
+              description: 还差什么没查，一句话；没有为空串
+            text:
+              type: string
+              description: 以前存的原文（Markdown，每行各成一段）；有结构的为空串
         errorCode:
           description: status = failed 时的错误分类（AIErrorCode），其余为空串
           oneOf:
@@ -17679,7 +17691,7 @@ components:
     CapacitySummary:
       type: object
       additionalProperties: false
-      required: [first, requestedPct, requestedBytes, allocatableBytes, overRequested, underRequested, compared]
+      required: [first, requestedPct, requestedBytes, allocatableBytes, overRequested, underRequested, compared, tooShort]
       properties:
         first:
           allOf:
@@ -17703,6 +17715,9 @@ components:
         compared:
           type: integer
           description: 有足够的实际用量、比得了申请与实际的工作负载个数；0 时 overRequested / underRequested 是「还比不了」，不是「没有」
+        tooShort:
+          type: integer
+          description: 实际用量已经在采、只是还不满 params.minUsageHours 小时的工作负载个数（刚装好、刚上线）
     CapacityNearLimit:
       type: object
       additionalProperties: false
@@ -17933,12 +17948,15 @@ components:
     RightsizingRest:
       type: object
       additionalProperties: false
-      required: [fine, noData]
+      required: [fine, noData, tooShort]
       properties:
         fine:
           type: integer
         noData:
           type: integer
+        tooShort:
+          type: integer
+          description: noData 里有读数、只是还不满 params.minUsageHours 小时的：再等等就比得出来
     RightsizingUnavailable:
       type: object
       additionalProperties: false
@@ -19760,14 +19778,14 @@ components:
         keyRequirement:
           type: string
           enum: [required, clusterIdentity, selfHosted]
-          description: 新建时对密钥的要求。required 必须填；clusterIdentity 可以不填（留空走集群身份免密钥）；selfHosted 可以不填（自部署的服务不要密钥）
+          description: 新建时对密钥的要求。required 必须填；clusterIdentity 可以不填（留空走集群身份免密钥，这时只能用官方地址，自己填了 baseUrl 的回 400 FieldError，field 为 apiKey，problem 为 key_for_address）；selfHosted 可以不填（自部署的服务不要密钥）
         creatable:
           type: boolean
           description: 新建时可不可选。false 的厂商已接入的照常显示、能改（厂商不变）、能删，只是不能新建或把别家换成它（接口回 400 FieldError，field 为 provider，problem 为 not_creatable）
     AIKeyState:
       type: string
-      enum: [set, none, unreadable]
-      description: set 存着密钥；none 没有密钥（集群身份，或自己部署的服务）；unreadable 存着，但现有的加密密钥解不开，要重新填
+      enum: [set, none, unreadable, needed]
+      description: set 存着密钥；none 没有密钥（集群身份，或自己部署的服务）；unreadable 存着，但现有的加密密钥解不开，要重新填；needed 没有密钥、却自己填了接口地址：用集群身份的厂商只能用官方地址，补上密钥或去掉地址之前不发请求
     AIKey:
       type: object
       additionalProperties: false
@@ -20419,11 +20437,28 @@ components:
       type: object
       additionalProperties: false
       required: [kind]
-      description: 回答里放的图（当时取的数据，回看时不重新取）
+      description: 回答里单独的一块：图（当时取的数据，回看时不重新取），或按条列的建议
       properties:
         kind:
           type: string
-          enum: [chain, series, trace]
+          enum: [chain, series, trace, advice]
+        advice:
+          type: array
+          description: kind = advice：按条列的建议，最要紧的在前
+          items:
+            type: object
+            additionalProperties: false
+            required: [action, basis, unchecked]
+            properties:
+              action:
+                type: string
+                description: 做什么
+              basis:
+                type: string
+                description: 依据：查到了什么数据；没有为空串，这时 unchecked 一定有
+              unchecked:
+                type: string
+                description: 哪一点没有查证过；都查证过为空串
         chain:
           $ref: '#/components/schemas/IncidentChain'
         series:
@@ -25640,6 +25675,9 @@ components:
       - watch.goroutines
       - watch.heap
       - watch.pool
+      - watch.node_usage
+      - watch.node_usage_high
+      - watch.node_condition
       - watch.memory_near
       - watch.memory_near_more
       - watch.memory_near_rising
@@ -26300,6 +26338,10 @@ components:
           type: integer
         hasError:
           type: boolean
+        errorClass:
+          type: string
+          enum: [client]
+          description: client = 出错的那几段全是调用方的问题（4xx、AI 调工具被退回重来的，与错误页的分类相同）；不给 = 有服务端的错、没有出错，或旧版 Agent 不带
         errorType:
           type: string
         errorMessage:

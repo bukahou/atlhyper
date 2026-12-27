@@ -36,6 +36,8 @@ var (
 	ErrContentFiltered = errors.New("模型的输出被安全审核拦下")
 	// ErrInputBudget 调查的下一轮请求放不进模型的上下文窗口，没有发
 	ErrInputBudget = errors.New("调查材料超出了模型的上下文窗口")
+	// ErrKeyNeeded 没有密钥、地址又不是厂商的官方地址：不发请求，要在 AI 设置里补上密钥或去掉地址
+	ErrKeyNeeded = errors.New("没有密钥时只能用厂商的官方地址，请补上密钥")
 )
 
 // CooldownError 同一起事件刚分析过：还要等多久（errors.Is 对 ErrCooldown 为真）
@@ -128,6 +130,8 @@ func ErrorCode(err error) string {
 		return CodeInputBudget
 	case errors.Is(err, ErrContentFiltered):
 		return CodeRefused
+	case errors.Is(err, ErrKeyNeeded):
+		return CodeConfig
 	}
 	switch llm.Classify(err) {
 	case llm.ErrKindAuth, llm.ErrKindForbidden:

@@ -8,14 +8,13 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/model_v3/apm"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // ServiceConfig AI 服务的部署级配置（不随提供商存库的）
@@ -43,8 +42,11 @@ type aiServiceImpl struct {
 	newClient func(llm.Config) (llm.LLMClient, error)
 }
 
-// createClient 按配置创建模型客户端
+// createClient 按配置创建模型客户端：发请求的都经这里。没有密钥、地址又不是官方的不建（保存时也拦，这里管以前存下的与密钥解不开的）
 func (s *aiServiceImpl) createClient(cfg llm.Config) (llm.LLMClient, error) {
+	if cfg.APIKey == "" && !model.KeylessAddressAllowed(cfg.Provider, cfg.BaseURL) {
+		return nil, ErrKeyNeeded
+	}
 	if s.newClient != nil {
 		return s.newClient(cfg)
 	}
@@ -127,58 +129,6 @@ func (s *aiServiceImpl) DeleteConversation(ctx context.Context, userID, conversa
 		return err
 	}
 	return s.convRepo.Delete(ctx, conversationID)
-}
-
-// Complete 单轮 LLM 调用（无 Tool，用于 background 摘要等）
-func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*CompleteResult, error) {
-	start := time.Now()
-	role := req.Role
-	if role == "" {
-		role = RoleBackground
-	}
-
-	roleCfg, err := s.loadAIConfigForRole(ctx, role)
-	if err != nil {
-		return nil, fmt.Errorf("AI 配置错误: %w", err)
-	}
-
-	llmClient, err := s.createClient(roleCfg.Config)
-	if err != nil {
-		s.recordProviderError(ctx, roleCfg.ProviderID, CodeConfig, err)
-		return nil, fmt.Errorf("创建 LLM 客户端失败: %w", err)
-	}
-	defer llmClient.Close()
-
-	ctx, agent := startAgentSpan(ctx, apm.GenAIAgentBackground, roleCfg.Config, 0, "")
-	meter := &modelMeter{client: llmClient}
-	// 流出错或没按约定收尾 → 报错，不把半截文本当结果
-	res, err := meter.ask(ctx, &llm.Request{
-		SystemPrompt: req.SystemPrompt,
-		Thinking:     thinkingFor(role),
-		// 后台摘要的用户消息里有事件证据的原文：交给模型之前过兜底
-		Messages: []llm.Message{{Role: "user", Content: toolbase.ScrubMaterial(ctx, toolbase.ChannelBackground, req.UserPrompt)}},
-	}, nil)
-	s.charge(ctx, role, roleCfg.ProviderID, meter.asked, meter.usage) // 失败与被打断的也记
-	agent.end(err)
-	if err != nil {
-		if !errors.Is(ctx.Err(), context.Canceled) { // 被取消（如停机）不是提供商的问题；只问一次，超时算它没答上来
-			s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
-		}
-		return nil, err
-	}
-
-	// 成功调用，清除之前的错误状态
-	s.clearProviderError(ctx, roleCfg.ProviderID)
-
-	return &CompleteResult{
-		Response:     res.Text,
-		InputTokens:  meter.usage.InputTokens,
-		OutputTokens: meter.usage.OutputTokens,
-		ProviderID:   roleCfg.ProviderID,
-		ProviderName: roleCfg.ProviderName,
-		Model:        roleCfg.Config.Model,
-		Duration:     time.Since(start),
-	}, nil
 }
 
 // Tools 工具注册表

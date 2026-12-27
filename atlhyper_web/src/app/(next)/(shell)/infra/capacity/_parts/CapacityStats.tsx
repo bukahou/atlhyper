@@ -2,7 +2,7 @@
 
 /**
  * 顶上四个数：最先用完（几天后、是谁）、内存已申请、多申请的内存、申请不够的。数都是后端算好的；
- * 后两项在实际用量还没采到（compared = 0）时写「还比不了」。
+ * 后两项在还没有够久的实际用量（compared = 0）时写「还比不了」：在采了、只是不够久的照实写。
  */
 import type { CapacityForecastList } from "@/api/capacity";
 import { useI18n } from "@/i18n/context";
@@ -17,9 +17,10 @@ export function CapacityStats({ list, error }: { list: CapacityForecastList | un
   const { t } = useI18n();
   const s = t.ui.capacity;
   const st = s.stats;
-  const notComparable = useNoTelemetry() ? t.ui.states.noTelemetryShort : st.notComparableNote;
+  const noTelemetry = useNoTelemetry();
   if (!list) return <PendingStats labels={[st.first, st.requested, st.over, st.under]} error={error} />;
   const sum = list.summary;
+  const notComparable = noTelemetry ? t.ui.states.noTelemetryShort : sum.tooShort > 0 ? fill(st.tooShortNote, { hours: list.params.minUsageHours }) : st.notComparableNote;
   const firstItem = sum.first ? list.items.find((it) => it.key === sum.first!.key) : undefined;
   const firstName = firstItem ? forecastLabel(firstItem, s) : undefined;
   const firstAlready = firstItem?.eta.state === "already";
@@ -43,7 +44,7 @@ export function CapacityStats({ list, error }: { list: CapacityForecastList | un
         note={sum.requestedPct === null ? st.noData : fill(st.requestedNote, { total: formatBytes(sum.allocatableBytes, 0), used: formatBytes(sum.requestedBytes, 0) })}
       />
       {sum.compared === 0 ? (
-        // 实际用量还没采到：两项都是「还比不了」，不是「没有」
+        // 还没有够久的实际用量：两项都是「还比不了」，不是「没有」
         <>
           <Stat label={st.over} value={st.notComparable} note={notComparable} />
           <Stat label={st.under} value={st.notComparable} note={notComparable} />

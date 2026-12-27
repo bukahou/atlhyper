@@ -28,6 +28,8 @@ type TimeSeriesAggregator interface {
 	FlushSiteSeries() []cluster.SLOSitePoint
 	// BackfillSite 补上全站时序里没有点的分钟（重启之前的那一段）；已经有的不动
 	BackfillSite(points []cluster.SLOSitePoint)
+	// BackfillNode 同上，补一台节点的
+	BackfillNode(name string, points []cluster.NodeMetricsPoint)
 	// FlushAPMSeries 输出所有服务的预聚合 APM 时序
 	FlushAPMSeries() []cluster.APMServiceTimeSeries
 	// IngestEdges 摄入服务拓扑的调用关系（调用方 → 下游服务 / 数据库）

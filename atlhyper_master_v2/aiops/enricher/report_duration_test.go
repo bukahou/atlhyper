@@ -48,7 +48,7 @@ func (d *durationAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest)
 func TestReports_RecordLLMDuration(t *testing.T) {
 	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
 	reports := &captureReportRepo{}
-	svc := &durationAIService{newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[],"similarPattern":"无"}`)}
+	svc := &durationAIService{newMockAIService(throttleSummary)}
 	e := NewEnricher(repo, reports, svc)
 
 	if _, err := e.SummarizeBackground(context.Background(), "inc-test-001", "manual"); err != nil {

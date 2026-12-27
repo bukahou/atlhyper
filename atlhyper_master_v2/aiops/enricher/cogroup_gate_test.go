@@ -29,7 +29,7 @@ func TestBackgroundTrigger_GroupedMemberSkipped(t *testing.T) {
 	member := probeIncident("inc-b", "b.example.com", now)
 	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: member, entities: makeTestEntities(), timeline: makeTestTimeline(),
 		coGroup: []*database.AIOpsIncident{probeIncident("inc-a", "a.example.com", now), member, probeIncident("inc-c", "c.example.com", now)}}}
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, &reportsByIncident{}, svc)
 	e.SetCoGroups(fixedHolds{"inc-b": {GroupID: "inc-a"}})
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
@@ -66,7 +66,7 @@ func TestBackgroundTrigger_RepresentativeCappedNobodyInvestigated(t *testing.T) 
 		"inc-x": {autoReport("inc-x", TriggerIncidentCreated, now.Add(-5*time.Hour)), autoReport("inc-x", TriggerStateEscalated, now.Add(-4*time.Hour))},
 		"inc-y": {autoReport("inc-y", TriggerIncidentCreated, now.Add(-3*time.Hour))},
 	}}
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, reports, svc)
 	e.SetCoGroups(fixedHolds{"inc-a": {GroupID: "inc-a", Representative: true}, "inc-b": {GroupID: "inc-a"}})
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}}
@@ -91,7 +91,7 @@ func TestBackgroundTrigger_RepresentativeCappedNobodyInvestigated(t *testing.T) 
 func TestBackgroundTrigger_HoldResubmits(t *testing.T) {
 	now := time.Now().UTC()
 	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: probeIncident("inc-a", "a.example.com", now), entities: makeTestEntities(), timeline: makeTestTimeline()}}
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(repo, &reportsByIncident{}, svc)
 	e.SetCoGroups(fixedHolds{"inc-a": {Until: now.Add(50 * time.Millisecond), GroupID: "inc-a", Representative: true}})
 	bt := &backgroundTrigger{enricher: e, seen: map[autoDedupKey]time.Time{}, queue: make(chan triggerEvent, 4)}

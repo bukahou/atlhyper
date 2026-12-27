@@ -10,6 +10,7 @@ import { msText, rpsText } from "@/ui/format/number";
 import { MAP_NODE, MAP_TEXT, fitMapText, wrapMapText, mapEdgePath, mapLayout } from "@/ui/services/map-layout";
 import { useMeasuredWidth } from "@/ui/charts/useMeasuredWidth";
 import { distinguishText, mapNodeName } from "@/ui/services/distinguish";
+import { mapNodeTone } from "@/ui/services/map-tone";
 
 /** 方块里两行字的字号（与 .mt1 / .mt2 一致，截短按它算） */
 const NAME_SIZE = 12.5;
@@ -21,8 +22,6 @@ const onResize = (changed: () => void) => {
   window.addEventListener("resize", changed);
   return () => window.removeEventListener("resize", changed);
 };
-
-const toneClass = (t: string) => (t === "warn" || t === "crit" ? t : "");
 
 export function MapCanvas({ graph, selected, onSelect, highlight }: { graph: ServiceMapView; selected: string; onSelect: (id: string) => void; highlight?: ReadonlySet<string> }) {
   const { t } = useI18n();
@@ -65,13 +64,13 @@ export function MapCanvas({ graph, selected, onSelect, highlight }: { graph: Ser
           {graph.nodes.map((n) => {
             const p = layout.pos[n.id];
             if (!p) return null;
-            const tone = toneClass(n.status.tone);
+            const tone = mapNodeTone(n);
           const name = mapNodeName(n, g.randomDb);
           const nameLines = sub(n) ? [fitMapText(name, NAME_SIZE, textWidth)] : wrapMapText(name, NAME_SIZE, textWidth);
             return (
               <g key={n.id} role="button" tabIndex={0} aria-label={mapNodeName(n, g.randomDb)} onClick={() => onSelect(n.id)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && onSelect(n.id)} style={{ cursor: "pointer" }}>
                 <title>{[n.randomDatabase ? `${mapNodeName(n, g.randomDb)}\n${n.name}` : n.name, sub(n)].filter(Boolean).join("\n")}</title>
-                <rect className={`mn ${n.incidentId ? "crit" : tone}${n.id === selected || highlight?.has(n.id) ? " sel" : ""}`} x={p.x} y={p.y} width={layout.nodeWidth} height={MAP_NODE.height} rx={10} />
+                <rect className={`mn ${tone}${n.id === selected || highlight?.has(n.id) ? " sel" : ""}`} x={p.x} y={p.y} width={layout.nodeWidth} height={MAP_NODE.height} rx={10} />
                 <circle className={`md ${tone}`} cx={p.x + 16} cy={p.y + 17} r={3.5} />
                 {nameLines.map((line, i) => (
                   <text key={i} className="mt1" x={p.x + MAP_TEXT.left} y={p.y + (sub(n) || nameLines.length > 1 ? 21 : 27) + i * 15}>

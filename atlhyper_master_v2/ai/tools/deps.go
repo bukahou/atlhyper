@@ -71,14 +71,16 @@ type Deps struct {
 	EntryPaths entrypath.IncidentPaths
 
 	// 以下是页面已有结论的同一个出处（页面接口调的就是这些函数）。对应的工具一律注册，为 nil 时调用报没接上
-	SLOView   SLOViewReader       // SLO 页：目标、目标窗口的可用性与 P95、错误预算、达标与否
-	Errors    ErrorGroupReader    // 错误页：错误分组的列表与详情
-	Capacity  CapacityReader      // 容量页：什么多久会满
-	Nodes     NodeMetricsReader   // 基础设施页：节点的 CPU、内存、磁盘、温度
-	Platform  PlatformReader      // 基础设施页「集群底层」：节点之间、磁盘写入、etcd、集群 DNS
-	Releases  ReleaseReader       // 服务详情页「发布前后」，另给接口级的对比；为 nil 时调用报没接上
-	Services  ServiceDetailReader // 服务详情页：P95、时间花在哪个下游、最慢的接口、对应的工作负载
-	Incidents IncidentReader      // 事件页：列表（阶段、处理人、按方案恢复）、详情、调查结论
+	SLOView  SLOViewReader     // SLO 页：目标、目标窗口的可用性与 P95、错误预算、达标与否
+	Errors   ErrorGroupReader  // 错误页：错误分组的列表与详情
+	Capacity CapacityReader    // 容量页：什么多久会满
+	Nodes    NodeMetricsReader // 基础设施页：节点的 CPU、内存、磁盘、温度
+	Platform PlatformReader    // 基础设施页「集群底层」：节点之间、磁盘写入、etcd、集群 DNS
+	Releases ReleaseReader     // 服务详情页「发布前后」，另给接口级的对比；为 nil 时调用报没接上
+	// ServiceHours 各服务（与各接口，满足 aiops.OperationHourReader 时）按整点小时的统计：比前几天同一时刻用；为 nil 时不比
+	ServiceHours aiops.ServiceHourReader
+	Services     ServiceDetailReader // 服务详情页：P95、时间花在哪个下游、最慢的接口、对应的工作负载
+	Incidents    IncidentReader      // 事件页：列表（阶段、处理人、按方案恢复）、详情、调查结论
 	// IncidentsOverview 事件页顶部的汇总（最近 7 天几起、每天几起、平均恢复时间）：与页面同一个算法；为 nil 时调用报没接上
 	IncidentsOverview IncidentsOverviewReader
 	Plans             PlanReader  // 事件里的方案：谁批准、改了什么、结果；为 nil 时事件详情不带方案
@@ -121,9 +123,10 @@ type ErrorGroupReader interface {
 	Detail(ctx context.Context, q errorgroups.DetailQuery) (*model.ErrorGroupDetail, error)
 }
 
-// CapacityReader 容量页的预测列表（capacity.Capacity 满足）
+// CapacityReader 容量页的预测列表（带一直贴着内存上限的容器）与全集群被限流的排名（capacity.Capacity 满足）
 type CapacityReader interface {
 	Forecasts(ctx context.Context, clusterID string) (*model.CapacityForecastList, error)
+	Throttled(ctx context.Context, clusterID string) (*model.ThrottledRanking, error)
 }
 
 // NodeMetricsReader 基础设施页的节点表与顶上的汇总（service.Query 满足）

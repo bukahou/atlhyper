@@ -28,6 +28,19 @@ func (g *coGroupView) note(rule string) {
 	}
 }
 
+// sameRule 一组只有一条「一起坏的」规则，以最后到的为准：先归进来、之后没有再算进去的组员还带着旧的那一条
+func (p *AlertPipeline) sameRule(group, rule string) {
+	if !cogroup.IsOneCauseRule(rule) {
+		return
+	}
+	for member, u := range p.coMembers {
+		if u.group == group && u.rule != rule && cogroup.IsOneCauseRule(u.rule) {
+			u.rule = rule
+			p.coMembers[member] = u
+		}
+	}
+}
+
 // toldAs 这个组员的事已经告诉过人：它自己说过，或原来那一组说过
 func (p *AlertPipeline) toldAs(member, group string) bool {
 	for _, fingerprint := range []string{member, group} {

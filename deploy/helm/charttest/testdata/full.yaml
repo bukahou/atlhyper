@@ -508,7 +508,7 @@ spec:
             - { name: root, mountPath: /host/root, readOnly: true, mountPropagation: HostToContainer }
           resources:
             limits:
-              cpu: 200m
+              cpu: "1"
               memory: 128Mi
             requests:
               cpu: 50m

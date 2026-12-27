@@ -56,6 +56,9 @@ export const askEn: typeof askZh = {
     { icon: "logs", q: "Did any Pod restart recently, and why?", sub: "Kubernetes events and container exit reasons" },
   ],
   figure: {
+    advice: "Suggestions",
+    basis: "Based on: {s}",
+    unchecked: "Not checked: {s}",
     chain: "Fault chain",
     openIncident: "Open incident →",
     trace: "One trace · {n} {n|span|spans} · {d}",

@@ -94,8 +94,9 @@ function WhyAndTodo({ brief: b, clusterId, id, now }: { brief: OverviewBrief; cl
   const why = readable && cause?.state === "unclear" && cause.statement ? { text: fill(g.why.likely, { s: cause.statement }), gap: "", dim: false } : causeText({ cause }, !readable, false, t.ui.incidentList);
   const clear = readable && cause ? g.why.clear[cause.state] : "";
   const earlier = b.lead?.earlierAt ? fill(c.earlier, { at: shortDateTime(b.lead.earlierAt, now) }) : "";
-  const small = [why.dim && cause?.state !== "quick" ? "" : clear, why.gap, earlier].filter(Boolean).join(" · ");
-  const advice = b.lead?.advice || (cause?.state === "running" || cause?.state === "none" || cause?.state === "quick" ? c.advicePending : c.adviceNone);
+  const quick = cause?.state === "quick" || cause?.state === "quick_unclear";
+  const small = [why.dim && !(quick && cause.statement) ? "" : clear, why.gap, earlier].filter(Boolean).join(" · ");
+  const advice = b.lead?.advice || (cause?.state === "running" || cause?.state === "none" || quick ? c.advicePending : c.adviceNone);
   return (
     <dl className="g-qa">
       <dt>{c.why}</dt>

@@ -126,9 +126,11 @@ agent:
     # host:port as seen from the node itself: 127.0.0.1:9100, or $(NODE_IP):9100 when it listens only on the node's address
     # (IPv6: [$(NODE_IP)]:9100). Plain HTTP, without sign-in. One that runs in the Pod network without a port on the node cannot be used.
     existingAddress: ""
+    # One reading takes a short burst of CPU. With a limit of 200m it is throttled more than half of the time and takes 0.5 s instead of 0.06 s;
+    # the average use is the same.
     resources:
       requests: { cpu: 50m, memory: 32Mi }
-      limits: { cpu: 200m, memory: 128Mi }
+      limits: { cpu: "1", memory: 128Mi }
   kubelet:
     # CPU and memory of Pods and containers, volume usage: each Agent reads them from the kubelet of its own node. For this it has an account
     # that can only get nodes/stats and nodes/metrics. false: no account, and no such data.

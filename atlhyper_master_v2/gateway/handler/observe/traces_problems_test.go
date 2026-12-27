@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -63,10 +64,12 @@ func trace(id string, ms float64, bad bool, services ...string) apm.TraceSummary
 	return apm.TraceSummary{TraceId: id, DurationMs: ms, HasError: bad, Services: services, RootService: services[0]}
 }
 
-// 不选服务：失败的在前，然后是比平时慢的；同一条不列两遍；旧版 Agent 不认条件、多给的不算
+// 不选服务：失败的在前，然后是比平时慢的，只有调用方的问题的（再慢）排最后；同一条不列两遍；旧版 Agent 不认条件、多给的不算
 func TestTracesList_ProblemsFirst(t *testing.T) {
+	returned := trace("ai", 60000, true, "watcher")
+	returned.ErrorClass = apm.ErrorClassClient
 	ops := &problemOps{rows: map[string][]apm.TraceSummary{
-		command.TraceProblemFailed: {trace("f1", 900, true, "web", "checkout"), trace("f2", 20, true, "web"), trace("ok", 5, false, "web")},
+		command.TraceProblemFailed: {returned, trace("f1", 900, true, "web", "checkout"), trace("f2", 20, true, "web"), trace("ok", 5, false, "web")},
 		command.TraceProblemSlow:   {trace("f1", 900, true, "web", "checkout"), trace("s1", 500, false, "web", "checkout"), trace("normal", 80, false, "web")},
 	}}
 	code, got := problemsOf(t, ops, "&time_range=1h")
@@ -77,7 +80,7 @@ func TestTracesList_ProblemsFirst(t *testing.T) {
 	for _, x := range got.Traces {
 		ids = append(ids, x.TraceId)
 	}
-	if len(ids) != 3 || ids[0] != "f1" || ids[1] != "f2" || ids[2] != "s1" {
+	if !slices.Equal(ids, []string{"f1", "f2", "s1", "ai"}) {
 		t.Errorf("%v", ids)
 	}
 	if got.Traces[0].SlowerThanUsual || !got.Traces[2].SlowerThanUsual {

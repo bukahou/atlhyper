@@ -59,9 +59,20 @@ type playOp struct {
 	perMin, ms func(m int) float64
 	// even 快慢差得不多：一成的请求慢一半，没有更慢的
 	even bool
+	// calls 不为 nil 时不按上面几项：第 m 分钟的每个请求各用了几毫秒
+	calls func(m int) []float64
 }
 
-func (op playOp) requests(m int, n float64) []share {
+// requests 第 m 分钟的请求里的 part 成
+func (op playOp) requests(m int, part float64) []share {
+	if op.calls != nil {
+		var all []share
+		for _, ms := range op.calls(m) {
+			all = append(all, share{ms, part})
+		}
+		return all
+	}
+	n := part * op.perMin(m)
 	if op.even {
 		return []share{{op.ms(m), n * .9}, {op.ms(m) * 1.5, n * .1}}
 	}
@@ -72,7 +83,7 @@ func (op playOp) requests(m int, n float64) []share {
 func (a *playApp) mixed() *playApp {
 	a.perMin = func(m int) (n float64) {
 		for _, op := range a.ops {
-			n += op.perMin(m)
+			n += count(op.requests(m, 1))
 		}
 		return n
 	}
@@ -265,7 +276,7 @@ func (p *play) requests(a *playApp, from, to time.Time) (all []share, failed flo
 			}
 		case a.ops != nil:
 			for _, op := range a.ops {
-				all = append(all, op.requests(m, part*op.perMin(m))...)
+				all = append(all, op.requests(m, part)...)
 			}
 		default:
 			n := part * a.perMin(m)
@@ -320,7 +331,7 @@ func (p *play) eachOperation(a *playApp, from, to time.Time, visit func(name str
 	}
 	for _, op := range a.ops {
 		var all []share
-		p.each(from, to, func(m int, part float64) { all = append(all, op.requests(m, part*op.perMin(m))...) })
+		p.each(from, to, func(m int, part float64) { all = append(all, op.requests(m, part)...) })
 		visit(op.name, all, 0)
 	}
 }

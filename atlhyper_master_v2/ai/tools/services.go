@@ -39,6 +39,7 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				"被调方自己记的另给，两边对不上时 mismatch 为 not_reached = 请求可能没到被调方、response_lost = 回包可能没回来）、认不出是哪个服务的对端的个数、"+
 				"按基线判出的不正常指标、延迟目标（来自转到它的对外域名）、最近 24 小时里最近一次发布之后有没有变差（lastRelease；没有这一项 = 没有发布，或以前没算过）。名字给链路里的服务名或 K8s Service 名都行，结果里的 name 是链路里的名字；"+
 				"slowestMs 是最慢的那一次：平均与 P95 不高、它很高时，偶尔的一次慢就在这个下游。"+
+				earlierDaysText+
 				"没有数的项不给，note 写明是没有链路数据、这段时间没有请求，还是要先给 environment。问「某服务慢不慢、慢在哪」时先用它。",
 				serviceWindowText, maxServiceOperations) + operationDescription,
 			Mentions:    []toolkit.Mention{{Tools: []string{"query_traces"}, Text: "要看具体的慢请求再用 %s。"}},
@@ -68,7 +69,15 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				if detail == nil || hiddenOf(ctx).HasNamespace(p.Namespace) || hiddenOf(ctx).HasNamespace(detail.Service.Namespace) {
 					return "", fmt.Errorf("%w：%s里链路中没有服务 %s/%s，也没有这个名字的 K8s Service%s", toolkit.ErrInvalidParams, text, p.Namespace, p.Name, toolkit.MentionIn(ctx, routingHint))
 				}
-				return marshal(serviceForModel(detail, text))
+				out := serviceForModel(detail, text)
+				if s := detail.Service; s.Traced {
+					now := time.Now()
+					w, _, _, _ := serviceWindowOf(p, now) // 上面已经查过，参数一定合格
+					if err := addEarlierDays(ctx, out, w, now, s.P95Ms, d.serviceHours(clusterID, s.Namespace, s.Name, s.Environment)); err != nil {
+						return "", err
+					}
+				}
+				return marshal(out)
 			},
 		}),
 		toolkit.MustDefine(toolkit.Spec[queryRoutingParams]{
