@@ -136,6 +136,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	chain.MarkEmpty(c, detail)
 	q.withChainChanges(ctx, c, detail, signals, snap, hosts)
 	chain.WithBrief(c, detail, q.chainLines(ctx, detail, signals))
+	chain.WithNICDropsNear(c, detail, snap, q.nicDropRows(ctx, detail.ClusterID))
 	detail.ExpectedRelease = q.expectedRelease(ctx, detail)
 	chain.WithSpread(c, detail, chain.SpreadFacts{Notified: q.firstNotified(ctx, incidentID), Signals: signals, Now: now})
 	return c, snap, detail.ClusterID, nil

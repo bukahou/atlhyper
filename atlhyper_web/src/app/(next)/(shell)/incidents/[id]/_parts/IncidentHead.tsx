@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 页头：严重度与状态，标题就是「出了什么事」；下面一行写几点到几点、坏了多久、影响多大、牵连谁、谁在处理。
+ * 页头：严重度与状态，标题就是「出了什么事」；下面一行写几点到几点、坏了多久、影响多大、牵连谁、同一时刻有没有节点断过网、谁在处理。
  * 右边是处理人的几个动作与「问 AtlHyper」。起止取真的坏着的那一段（与「怎么传开的」同一份），没取到时用事件记下的
  */
 import type { IncidentChain, IncidentDetail } from "@/api/aiops";
@@ -42,7 +42,7 @@ export function IncidentHead({ x, chain, now }: { x: IncidentDetail; chain: Inci
         </div>
         <h1>{said.title}</h1>
         <p className="g-facts">
-          {[...facts.times, ...said.notes, ...(chain?.brief.impact.filter((p) => p.code !== LATENCY).map(phrase) ?? []), facts.dragged].filter(Boolean).map((f) => <span key={f}>{f}</span>)}
+          {[...facts.times, ...said.notes, ...(chain?.brief.impact.filter((p) => p.code !== LATENCY).map(phrase) ?? []), facts.dragged, ...(chain?.brief.nearby.map(phrase) ?? [])].filter(Boolean).map((f) => <span key={f}>{f}</span>)}
           <span><OwnerText x={x} /></span>
           <span className="mut2">{type}</span>
         </p>

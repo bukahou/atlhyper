@@ -21584,7 +21584,7 @@ components:
       type: object
       additionalProperties: false
       description: 事件页第一屏要的归纳
-      required: [focusLane, line, impact, known, suspect]
+      required: [focusLane, line, impact, known, nearby, suspect]
       properties:
         focusLane:
           type: string
@@ -21601,6 +21601,11 @@ components:
         known:
           type: array
           description: 到现在知道的（指标从多少变到多少、开始前不久有没有发布）；都没有为空数组
+          items:
+            $ref: '#/components/schemas/InsightPhrase'
+        nearby:
+          type: array
+          description: 开始前后几分钟里，不在这起事件里、可能要看的事（现在只有哪台节点的网口断过）；只说同一时刻有，不说是它引起的；没有为空数组
           items:
             $ref: '#/components/schemas/InsightPhrase'
         suspect:
@@ -25483,6 +25488,9 @@ components:
       - incident.known_latency_at
       - incident.known_deploy
       - incident.known_deploy_plain
+      - incident.nic_down
+      - incident.nic_dropped
+      - incident.nic_dropped_nodes
       - infra.offline
       - infra.memory_tight
       - infra.disk

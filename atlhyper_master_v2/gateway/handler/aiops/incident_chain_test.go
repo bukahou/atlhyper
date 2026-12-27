@@ -67,6 +67,7 @@ func TestIncidentChain_Responses(t *testing.T) {
 	full.Brief.Line.Unit, full.Brief.Line.Basis, full.Brief.Suspect.At = "percent", model.ChainLineBuiltin, "2026-11-30T04:58:00Z"
 	full.Brief.Impact = []model.Phrase{model.NewPhrase("incident.impact_requests", map[string]any{"count": 418, "pct": 18.0})}
 	full.Brief.Known = []model.Phrase{model.NewPhrase("incident.known_deploy_plain", map[string]any{"name": "checkout", "at": "2026-11-30T04:58:00Z"})}
+	full.Brief.Nearby = []model.Phrase{model.NewPhrase("incident.nic_dropped", map[string]any{"node": "node-2", "count": 3, "at": "2026-11-30T04:59:30Z"})}
 	detail := &aiops.IncidentDetail{}
 	contract.Fill(&detail.TimelineView, aiops.UsualMs)
 	specTimeline(detail.TimelineView)
