@@ -21,7 +21,7 @@ const (
 	SummarySeverityRaised SummaryCode = "severity_raised" // 更重了：From、Severity，与现在出了什么事（同 escalated、condition、detector）
 	SummaryRecurred       SummaryCode = "recurred"        // 又出现了：Count，与现在出了什么事
 	SummaryFlapping       SummaryCode = "flapping"        // 反复了几次：Count，与现在出了什么事
-	SummaryReoccurring    SummaryCode = "reoccurring"     // Count、Inner
+	SummaryReoccurring    SummaryCode = "reoccurring"     // Count（这一轮第几次坏）、Round、Inner
 
 	SummarySubjectGone      SummaryCode = "subject_gone"
 	SummaryConditionCleared SummaryCode = "condition_cleared" // Condition
@@ -84,6 +84,9 @@ type SummaryFacts struct {
 	Group      *GroupFacts                  `json:"group,omitempty"`
 	Raw        string                       `json:"raw,omitempty"`
 	Inner      *SummaryFacts                `json:"inner,omitempty"`
+	Round      *RoundFacts                  `json:"round,omitempty"`
+	// Missed 监控数据又有了：断着的时候坏过又好了的几个，要紧的在前；比 Count 少时末尾写一共几个
+	Missed []aiops.MissedTrouble `json:"missed,omitempty"`
 
 	// Serving 主体是工作负载：说的那一刻要几个副本、能用的几个；ServingWas 变重之前告诉人时能用的几个（知道时）
 	Serving    *aiops.WorkloadReplicas `json:"serving,omitempty"`
@@ -99,6 +102,12 @@ type SummaryFacts struct {
 	numbersAt time.Time // 里面的数是什么时候的；零值 = 就是 At 那一刻的（见 AsOf）
 }
 
+// RoundFacts 这一轮反复：第一次坏到现在多久，前几次平均坏多久
+type RoundFacts struct {
+	Seconds     int64 `json:"seconds"`
+	EachSeconds int64 `json:"eachSeconds"`
+}
+
 // GroupFacts 一组合成的那一条：为什么归成一组，与前几个对象
 type GroupFacts struct {
 	Check    string `json:"check"`              // CoGroupCheck* / ProbeCheck*
@@ -108,9 +117,16 @@ type GroupFacts struct {
 	Revision string `json:"revision,omitempty"`
 	// Shared 一个原因弄坏一片的几种：共同的那一处；说不出为 nil
 	Shared *aiops.SharedObject `json:"shared,omitempty"`
-	// Recovered 其中几个已经好了：这时 Targets 只列还没好的
-	Recovered int      `json:"recovered,omitempty"`
-	Targets   []string `json:"targets"` // 实体键或域名；比 Count 少时末尾写 …
+	// Recovered 其中几个已经好了、可以说还剩谁了；还不该说的为 0
+	Recovered int `json:"recovered,omitempty"`
+	// Parties 一个原因弄坏一片的几种：真的坏了的各处；Hosts 同一刻从外面打不开的网址（HostsBack 又打得开了的）；Alike 各处是同一类毛病；
+	// Call 共同的数据库、外部地址现在怎样，说不出为 nil
+	Parties   []GroupParty `json:"parties,omitempty"`
+	Hosts     []string     `json:"hosts,omitempty"`
+	HostsBack []string     `json:"hostsBack,omitempty"`
+	Alike     bool         `json:"alike,omitempty"`
+	Call      *GroupCall   `json:"call,omitempty"`
+	Targets   []string     `json:"targets"` // 别的几种组：前几个对象（实体键或域名），比 Count 少时末尾写一共几个
 }
 
 // Say 写上这一句：内容与默认语言的原文一起改，两者说的始终是同一件事

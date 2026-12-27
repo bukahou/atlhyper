@@ -34,6 +34,11 @@ func (f *SummaryFacts) asOf(now time.Time, ongoing bool) *SummaryFacts {
 		kill.At = kill.At.In(now.Location())
 		said.MemoryKill = &kill
 	}
+	if f.Detector != nil && !f.Detector.NotAfter.IsZero() {
+		detector := *f.Detector
+		detector.NotAfter = detector.NotAfter.In(now.Location())
+		said.Detector = &detector
+	}
 	if f.Problem != nil && f.Problem.Memory != nil {
 		problem, memory := *f.Problem, f.Problem.Memory.In(now.Location())
 		problem.Memory, said.Problem = &memory, &problem

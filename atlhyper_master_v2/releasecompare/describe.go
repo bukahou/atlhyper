@@ -46,6 +46,10 @@ func DescribeOutcome(o model.ReleaseOutcome) string {
 		return describeBlip(o)
 	}
 	for _, m := range o.Worse {
+		if m.Kind == model.ReleaseWorseGone && m.Before != nil {
+			said = append(said, fmt.Sprintf("请求几乎没了（每分钟从 %s 个变成 %s 个，和发布前 %d 分钟比；别的服务的请求没有一起少）", trim(*m.Before), trim(m.After), m.Minutes))
+			continue
+		}
 		what, name, unit := "变慢了", map[string]string{"p95Ms": "P95 ", "p99Ms": "P99 "}[m.Metric], " 毫秒"
 		if m.Kind == model.ReleaseWorseErrors {
 			what, name, unit = "错误变多了", "错误率", "%"
@@ -64,6 +68,8 @@ func DescribeOutcome(o model.ReleaseOutcome) string {
 	}
 	return "之后" + strings.Join(said, "、") + "，" + outcomeWorse[o.State]
 }
+
+func trim(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 
 // describeAlready 发布之前就在变差的：不是这次发布带来的，之后好没好
 func describeAlready(o model.ReleaseOutcome) string {

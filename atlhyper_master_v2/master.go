@@ -475,7 +475,7 @@ func NewMaster() (*Master, error) {
 	// 组合统一 Service
 	svc := service.NewService(q, cmdOps, adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)
 
-	releaseWatch := watchReleases(changeRecorder, svc, db, store, agentQueries)
+	releaseWatch := watchReleases(changeRecorder, svc, db, store, agentQueries, hourStats)
 
 	// 9. 初始化 AgentSDK
 	agentServer := agentsdk.NewServer(agentsdk.Config{
@@ -501,7 +501,7 @@ func NewMaster() (*Master, error) {
 		"maxSnapshotMB", cfg.AgentSDK.MaxSnapshotMB)
 
 	// 10. 初始化通知模块：告警来源（事件变化、Agent 心跳、K8s 事件）→ 管道 → 发送
-	alertMgr, err := notifier.NewAlertManager(notifierConfig(cfg, db, aiopsEngine, store, detectors, telemetryGaps, clocks, nodeAgents, opsLocation, writingLanguage))
+	alertMgr, err := notifier.NewAlertManager(notifierConfig(cfg, db, aiopsEngine, store, detectors, telemetryGaps, clocks, nodeAgents, missedTroubles(agentQueries, hourStats), opsLocation, writingLanguage))
 	if err != nil {
 		return nil, fmt.Errorf("failed to init alert manager: %w", err)
 	}

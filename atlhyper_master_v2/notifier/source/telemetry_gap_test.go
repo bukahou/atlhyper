@@ -1,13 +1,16 @@
 package source
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/telemetrygap"
+	"AtlHyper/atlhyper_master_v2/whileblind"
 	agentmodel "AtlHyper/model_v3/agent"
 )
 
@@ -105,5 +108,55 @@ func TestTelemetryGapSource_TextAndSkips(t *testing.T) {
 	}
 	if got := check(false, &fakeFiringAlerts{err: errors.New("locked")}); len(got) != 0 {
 		t.Errorf("读不到持续中的告警：这一轮跳过，得 %+v", got)
+	}
+}
+
+// lookAtMissed 每看一次给下一个结果
+type lookAtMissed struct {
+	seen  []whileblind.Seen
+	asked int
+}
+
+func (l *lookAtMissed) Look(context.Context, string, time.Time, time.Time, int64) (whileblind.Seen, error) {
+	l.asked++
+	if l.asked > len(l.seen) {
+		return whileblind.Seen{}, errors.New("超时")
+	}
+	return l.seen[l.asked-1], nil
+}
+
+// 断着的时候坏过又好了的，补在「监控数据又有了」那一条里：看完两次才说，看不完的最多晚五分钟、不写；自己那一条还在持续的不写
+func TestTelemetryGapSource_Missed(t *testing.T) {
+	online := agentmodel.AgentInfo{ClusterID: "prod", Status: agentmodel.StatusOnline, LastHeartbeat: sourceNow}
+	troubles := []aiops.MissedTrouble{{Subject: "shop/service/catalog@prod", Kind: aiops.TroubleFailing, Minutes: 26}, {Subject: "shop/service/cart@prod", Kind: aiops.TroubleSlow, Minutes: 8}}
+	arriving, settled := whileblind.Seen{Requests: 10}, whileblind.Seen{Requests: 20, Settled: true, Troubles: troubles}
+	still := &database.NotifyAlert{Fingerprint: "incident:1", ClusterID: "prod", Status: "firing", Labels: map[string]string{alert.LabelSubject: "shop/deployment/cart"}}
+	for _, c := range []struct {
+		name    string
+		seen    []whileblind.Seen
+		firing  []*database.NotifyAlert
+		minutes float64 // 回来之后第几分钟说
+		want    string
+		asked   int
+	}{
+		{"看完两次，不晚", []whileblind.Seen{arriving, settled}, nil, 5, "监控数据又有了；断着的时候 catalog 失败过大约 26 分钟、cart 慢过大约 8 分钟，都已经好了", 2},
+		{"cart 自己那一条还在持续", []whileblind.Seen{arriving, settled}, []*database.NotifyAlert{still}, 5, "监控数据又有了；断着的时候 catalog 失败过大约 26 分钟，已经好了", 2},
+		{"补得慢，晚一会儿", []whileblind.Seen{arriving, arriving, arriving, settled}, nil, 6, "监控数据又有了；断着的时候 catalog 失败过大约 26 分钟、cart 慢过大约 8 分钟，都已经好了", 4},
+		{"一直查不了：等五分钟，不写", nil, nil, 10, "监控数据又有了", 8},
+	} {
+		firing := &fakeFiringAlerts{rows: append([]*database.NotifyAlert{{Fingerprint: alert.TelemetryGapFingerprint("prod"), Source: string(alert.SourceTelemetry), ClusterID: "prod", Status: "firing", StartsAt: sourceNow.Add(-40 * time.Minute)}}, c.firing...)}
+		states, submitter, missed, now := fakeTelemetry{}, &fakeSubmitter{}, &lookAtMissed{seen: c.seen}, sourceNow
+		s := NewTelemetryGapSource(&fakeAgents{agents: []agentmodel.AgentInfo{online}}, states, firing, submitter, TelemetryGapConfig{OfflineAfter: time.Hour, Now: func() time.Time { return now }, Missed: missed})
+		for ; len(submitter.alerts) == 0 && now.Sub(sourceNow) < time.Hour; now = now.Add(30 * time.Second) {
+			states["prod"] = telemetrygap.State{LastDataAt: now, Since: sourceNow, JudgedAt: now}
+			s.check()
+		}
+		if len(submitter.alerts) != 1 || submitter.alerts[0].Summary != c.want {
+			t.Errorf("%s：%+v", c.name, submitter.alerts)
+			continue
+		}
+		if at := now.Sub(sourceNow).Minutes() - 0.5; at != c.minutes || missed.asked != c.asked {
+			t.Errorf("%s：第 %v 分钟说，看了 %d 次", c.name, at, missed.asked)
+		}
 	}
 }

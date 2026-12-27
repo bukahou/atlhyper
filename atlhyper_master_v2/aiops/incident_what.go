@@ -64,6 +64,8 @@ type WhatNumber struct {
 	// Bound 「平时」是什么：about 平时、most 平时最多、least 平时至少、accepted 人认作的新的平时
 	Bound string     `json:"bound"`
 	Since *time.Time `json:"since"` // 从什么时候起一直这样；不知道为 null
+	// Times 条数是平时的几倍；不是条数、不到三倍、不知道平时的为 0
+	Times int `json:"times"`
 }
 
 const (
@@ -174,6 +176,12 @@ func WhatFromEvidence(headline *IncidentHeadline, evidence []IncidentEvidence, s
 	return w
 }
 
+func (n *WhatNumber) noteTimes() {
+	if n.Now != nil && n.Usual != nil {
+		n.Times = n.Unit.manyTimes(*n.Now, *n.Usual)
+	}
+}
+
 // backToUsual 这个数已经在平时以内，说不了坏的时候怎样
 func (n *WhatNumber) backToUsual() bool {
 	if n == nil || n.Now == nil || n.Usual == nil {
@@ -192,9 +200,18 @@ func (n *WhatNumber) backToUsual() bool {
 func (h *Happened) saysMemoryKill() bool { return SaysMemoryKill(h.MemoryKill, h.Problem, h.Raised) }
 
 // SaysMemoryKill 出的事是不是容器内存撑满被终止（通知与页面同一个判断）。变重的那一刻带着它的就是：
-// 那时问题还可能只记成「重启了」「副本少了」，不说内存就不知道为什么
+// 那时问题还可能只记成「重启了」「副本少了」，不说内存就不知道为什么；反复这样被终止的，隔一会儿就只看得到「反复重启」「没就绪」，也是它
 func SaysMemoryKill(kill *MemoryKill, p *IncidentProblem, raised bool) bool {
-	return kill != nil && kill.Container != "" && (raised || p == nil || p.Reason == ReasonOOMKilled)
+	return kill != nil && kill.Container != "" && (raised || p == nil || p.Reason == ReasonOOMKilled || kill.Looping && looksBroken(p.Signal))
+}
+
+// looksBroken 说的是容器、副本自己坏了（不是请求慢了、错了）
+func looksBroken(signal string) bool {
+	switch signal {
+	case SignalContainerCrash, SignalRestarts, SignalNotReady, SignalWorkloadUnavailable, SignalK8sEvent:
+		return true
+	}
+	return false
 }
 
 // reasonProbeFailures 从外面连续打不开的证据写的指标键
@@ -223,9 +240,10 @@ func (w *IncidentWhat) fromProblem(p *IncidentProblem) {
 		if usual, known := u.usualBound(); known {
 			w.Number.Usual = &usual
 		}
+		w.Number.noteTimes()
 		switch {
 		case u.Accepted != nil:
-			w.Number.Bound = UsualAccepted
+			w.Number.Bound, w.Number.Times = UsualAccepted, 0
 		case u.Unit == UsualPerMinute:
 			w.Number.Bound = UsualLeast
 		}
@@ -233,6 +251,7 @@ func (w *IncidentWhat) fromProblem(p *IncidentProblem) {
 	case p.Level != nil:
 		now := p.Level.Now
 		w.Number = &WhatNumber{Unit: p.Level.Unit, Now: &now, Usual: p.Level.Usual, Bound: UsualAbout}
+		w.Number.noteTimes()
 		w.Kind = kindOfUnit(p.Level.Unit, &now)
 	default:
 		w.Kind = kindOfSignal(p, w.Replicas != nil)

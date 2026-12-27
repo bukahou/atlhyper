@@ -14,6 +14,7 @@ type Copy struct {
 	NoPods    NoPodsCopy
 	Clock     ClockCopy
 	NodeAgent NodeAgentCopy
+	Timed     TimedCopy // 写得出多久、什么时候的几句（timed.go）
 	Now       NowCopy
 	OneCause  OneCauseCopy
 }

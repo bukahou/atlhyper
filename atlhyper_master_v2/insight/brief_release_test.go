@@ -59,6 +59,11 @@ func TestCalmBrief_NamesWorseReleases(t *testing.T) {
 	if b := s.brief(t); b.Body[1].Code != CodeBriefReleaseErrors || b.Calm.Watch.Items[0].Notes[0].Code != CodeWatchReleaseErrors {
 		t.Errorf("错误变多：%+v %+v", b.Body, b.Calm.Watch.Items)
 	}
+	was := 20.0
+	s.services = []model.ServiceRow{worseRow("checkout", model.ReleaseWorseMetric{Kind: model.ReleaseWorseGone, Metric: "perMinute", Before: &was, After: 0.3, Minutes: 30})}
+	if b := s.brief(t); b.Body[1].Code != CodeBriefReleaseGone || b.Calm.Watch.Items[0].Notes[0].Code != CodeWatchReleaseGone || b.Calm.Watch.Items[0].Notes[0].Params["beforePerMin"] != 20.0 {
+		t.Errorf("请求几乎没了：%+v %+v", b.Body, b.Calm.Watch.Items)
+	}
 	s.services = []model.ServiceRow{worseRow("checkout", slowerP95), worseRow("cart", moreErrs), worseRow("web", slowerP95)}
 	if b := s.brief(t); b.Body[1].Code != CodeBriefReleaseWorse || b.Body[1].Params["name"] != "checkout" || b.Body[1].Params["count"] != 3 || len(b.Calm.Watch.Items) != 3 {
 		t.Errorf("好几个：先点一个，写几个：%+v", b.Body)

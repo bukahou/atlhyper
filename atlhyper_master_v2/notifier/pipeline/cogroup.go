@@ -206,12 +206,17 @@ func (p *AlertPipeline) syncCoGroups(now time.Time, timing reoccurTiming) {
 			}
 		case current != nil && current.alert.Status == alert.StatusFiring:
 			closing := current.alert
-			closing.Details = withDetail(closing.Details, alert.DetailCoGroupSize, strconv.Itoa(len(g.subjects)))
 			closing.Status, closing.Kind, closing.EndsAt = alert.StatusResolved, alert.KindResolved, nil
-			closing.Say(alert.SummaryFacts{Code: alert.SummaryGroupRecovered})
+			over := alert.SummaryFacts{Code: alert.SummaryGroupRecovered}
 			if g.oneCause != "" {
 				p.oneCauseOver[fp], closing.EndsAt = true, p.lastEnded(g)
+				if closing.SummaryFacts != nil {
+					over.Group = closing.SummaryFacts.Group
+				}
+			} else {
+				closing.Details = withDetail(closing.Details, alert.DetailCoGroupSize, strconv.Itoa(len(g.subjects)))
 			}
+			closing.Say(over)
 			if len(g.subjects) == 0 && p.coGroupsLeft[fp] { // 组员都改归到了别的组（认出是节点出的事）：不是恢复，不发
 				closing.Quiet = true
 				closing.Say(alert.SummaryFacts{Code: alert.SummaryGroupMoved})
@@ -267,6 +272,7 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 		if g.shared != nil {
 			details[alert.DetailCoGroupShared], details[alert.DetailCoGroupSharedName] = g.shared.Kind, g.shared.Title()
 		}
+		p.describeParties(g, representative, details)
 	}
 	if g.release != nil {
 		details[alert.DetailCoGroupApp], details[alert.DetailCoGroupRevision] = g.release.App, g.release.Revision
@@ -284,6 +290,10 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 		Fingerprint: g.fingerprint, Source: alert.SourceIncident, ClusterID: lead.alert.ClusterID, Severity: severity,
 		Status: alert.StatusFiring, Kind: alert.KindFiring, StartsAt: startsAt, Labels: labels, Details: details,
 	}
-	group.Say(coGroupFacts(check, listed, count, g))
+	facts := coGroupFacts(check, listed, count, g)
+	if g.oneCause != "" {
+		facts.At, facts.Since = p.now(), startsAt
+	}
+	group.Say(facts)
 	return group.Named()
 }

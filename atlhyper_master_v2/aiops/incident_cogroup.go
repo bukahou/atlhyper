@@ -14,6 +14,10 @@ type IncidentCoGroup struct {
 	Representative bool `json:"representative"`
 	// Size 组里一共几起（含代表）
 	Size int `json:"size"`
+	// Apps 一个原因弄坏一片的几种：真的坏了几个应用（同一个应用的几起算一个，与通知里写的同一个数）；其余为 0
+	Apps int `json:"apps"`
+	// Alike 各处是不是同一类毛病（AlikeTroubles）；不是同一分钟一起坏的几种一律为真
+	Alike bool `json:"alike"`
 	// Ongoing 其中还在进行的几起（含代表）：代表好了、它不为 0 时，里面还有没跟着好的
 	Ongoing int `json:"ongoing"`
 	// Kind 哪一种组（model.CoGroupKind*）：simultaneous 同一时刻同一条检测一起触发；replicas 同一组副本先后出同样的事；

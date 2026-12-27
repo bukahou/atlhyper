@@ -2,7 +2,7 @@ package wording
 
 // japanese 日文。叫法与页面的日文一致
 var japanese = Copy{
-	Language: Japanese, Memory: jaMemory, NoPods: jaNoPods, Clock: jaClock, NodeAgent: jaNodeAgent, Now: jaNow,
+	Language: Japanese, Memory: jaMemory, NoPods: jaNoPods, Clock: jaClock, NodeAgent: jaNodeAgent, Timed: jaTimed, Now: jaNow,
 	Words: Words{
 		EntityTypes: map[string]string{
 			"pod": "Pod", "node": "ノード", "service": "サービス", "ingress": "入口",
@@ -202,7 +202,7 @@ var japanese = Copy{
 		Recovered:      "復旧",
 		LinkedRoot:     "発生源：{root}",
 		Kinds: map[string]string{
-			"firing": "発生", "escalated": "エスカレーション", "recurred": "再発", "flapping": "頻発", "new_usual": "新しい普段として登録", "resolved": "復旧", "repeat": "再通知", "reoccurring": "再発の繰り返し",
+			"firing": "発生", "escalated": "エスカレーション", "recurred": "再発", "flapping": "頻発", "new_usual": "新しい普段として登録", "resolved": "復旧", "joined": "対象が追加", "repeat": "再通知", "reoccurring": "再発の繰り返し",
 		},
 		Labels: Labels{
 			Kind: "変化", Subject: "対象", RootCause: "中心の対象", More: "詳細", UsualFrom: "普段の値の根拠", Duration: "継続時間",

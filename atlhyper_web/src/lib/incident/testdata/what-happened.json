@@ -11,7 +11,8 @@
         "now": 40,
         "usual": 0.12,
         "bound": "about",
-        "since": null
+        "since": null,
+        "times": 0
       },
       "operation": null,
       "replicas": null,
@@ -40,7 +41,8 @@
         "now": 22.4,
         "usual": null,
         "bound": "about",
-        "since": null
+        "since": null,
+        "times": 0
       },
       "operation": null,
       "replicas": {
@@ -72,7 +74,8 @@
         "now": 12,
         "usual": 0.3,
         "bound": "most",
-        "since": "2026-01-08T04:15:00Z"
+        "since": "2026-01-08T04:15:00Z",
+        "times": 0
       },
       "operation": {
         "name": "POST /orders",
@@ -106,7 +109,8 @@
         "now": 1172,
         "usual": 44,
         "bound": "most",
-        "since": "2026-01-08T04:15:00Z"
+        "since": "2026-01-08T04:15:00Z",
+        "times": 0
       },
       "operation": {
         "name": "GET /cart",
@@ -140,7 +144,8 @@
         "now": 480,
         "usual": 230,
         "bound": "most",
-        "since": "2026-01-08T04:15:00Z"
+        "since": "2026-01-08T04:15:00Z",
+        "times": 0
       },
       "operation": {
         "name": "GET /export",
@@ -174,7 +179,8 @@
         "now": 2050,
         "usual": 310,
         "bound": "about",
-        "since": null
+        "since": null,
+        "times": 0
       },
       "operation": null,
       "replicas": null,
@@ -203,7 +209,8 @@
         "now": 640,
         "usual": 90,
         "bound": "about",
-        "since": null
+        "since": null,
+        "times": 0
       },
       "operation": null,
       "replicas": null,
@@ -232,7 +239,8 @@
         "now": 0,
         "usual": 120,
         "bound": "least",
-        "since": "2026-01-08T04:15:00Z"
+        "since": "2026-01-08T04:15:00Z",
+        "times": 0
       },
       "operation": null,
       "replicas": null,
@@ -261,7 +269,8 @@
         "now": 3,
         "usual": 120,
         "bound": "least",
-        "since": "2026-01-08T04:15:00Z"
+        "since": "2026-01-08T04:15:00Z",
+        "times": 0
       },
       "operation": null,
       "replicas": null,
@@ -290,7 +299,8 @@
         "now": 0.2,
         "usual": 3.1,
         "bound": "about",
-        "since": null
+        "since": null,
+        "times": 0
       },
       "operation": null,
       "replicas": null,
@@ -319,7 +329,8 @@
         "now": 1200,
         "usual": 90,
         "bound": "about",
-        "since": null
+        "since": null,
+        "times": 13
       },
       "operation": null,
       "replicas": null,
@@ -334,9 +345,9 @@
       "at": "2026-01-08T04:40:00Z"
     },
     "notice": {
-      "en": "1200 error logs in 5 min, usually 90; mostly from checkout, cart",
-      "ja": "5 分間のエラーログ 1200 件、普段は 90 件。主に checkout、cart",
-      "zh": "5 分钟的错误日志 1200 条，平时 90 条，主要来自 checkout、cart"
+      "en": "1200 error logs in 5 min, 13× the usual 90; mostly from checkout, cart",
+      "ja": "5 分間のエラーログ 1200 件、普段の 13 倍（普段は 90 件）。主に checkout、cart",
+      "zh": "5 分钟的错误日志 1200 条，是平时的 13 倍（平时 90 条），主要来自 checkout、cart"
     }
   },
   {
@@ -351,7 +362,8 @@
         "now": 900,
         "usual": 410,
         "bound": "accepted",
-        "since": "2026-01-08T04:15:00Z"
+        "since": "2026-01-08T04:15:00Z",
+        "times": 0
       },
       "operation": null,
       "replicas": null,
@@ -572,9 +584,9 @@
       "at": "2026-01-08T04:40:00Z"
     },
     "notice": {
-      "en": "Memory hit its limit of 512Mi and it keeps getting killed, 3 restarts so far. It came back up on its own",
-      "ja": "メモリが上限 512Mi に達し、強制終了を繰り返しています（再起動 3 回）。すでに自動で再起動しています",
-      "zh": "内存到了上限 512Mi，反复被系统终止，已经重启 3 次，已经自己起来了"
+      "en": "Memory hit its limit of 512Mi and it keeps getting killed, 3 restarts so far; running again now, but it will most likely happen again",
+      "ja": "メモリが上限 512Mi に達し、強制終了を繰り返しています（再起動 3 回）。今はまた動いていますが、再発する可能性が高いです",
+      "zh": "内存到了上限 512Mi，反复被系统终止，已经重启 3 次，现在又在跑，多半还会再来"
     }
   },
   {

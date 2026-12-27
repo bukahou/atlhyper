@@ -7,6 +7,8 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/sustained"
 	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -53,7 +55,9 @@ type WatchDeps struct {
 	Releases ReleaseLog
 	Clusters Clusters
 	APM      apmwindow.Querier
-	Now      func() time.Time
+	// Hours 主控存着的按小时的统计：高过平时上沿的，看是不是前几天这个时候都这样、是不是只因为慢的接口用得多了；nil = 不看
+	Hours aiops.ServiceHourReader
+	Now   func() time.Time
 }
 
 // Watcher 每次发布之后看有没有变差：满 VerdictMinDuration 先看一次，满 Side（或后一版顶掉它）再看一次定下来，结果写回那条发布。
@@ -142,7 +146,7 @@ func (w *Watcher) checkCluster(ctx context.Context, clusterID string) error {
 	if err != nil {
 		return err
 	}
-	stats := &windowStats{apm: w.d.APM, clusterID: clusterID, left: MaxQueriesPerRound, got: map[span][]apmRow{}}
+	stats := &windowStats{apm: w.d.APM, clusterID: clusterID, left: MaxQueriesPerRound, got: map[span][]apmRow{}, usual: sustained.NewUsualHours(clusterID, w.d.Hours)}
 	if w.waiting(clusterID, tried) {
 		stats.left = 0
 	}

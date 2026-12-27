@@ -2,7 +2,10 @@
 
 package aiops
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 // ==================== 主体与事件变化 ====================
 
@@ -197,6 +200,8 @@ type DetectorTrigger struct {
 	Value int
 	// Reason 从外面打不开的：探测说得清是为什么时写上（现在只有证书过期，probe.ErrorCertExpired）；说不清为空
 	Reason string `json:",omitempty"`
+	// NotAfter 证书快到期的：什么时候到期；不知道为零
+	NotAfter time.Time `json:",omitzero"`
 }
 
 // IncidentDetector 开立事件的自带检测（事件列表与详情的「来自」）
@@ -221,4 +226,18 @@ type ConditionTrigger struct {
 	Unit       string
 	Value      float64 // 这一次判断时的值（过线时是最过线的那个对象的值）
 	ForSeconds int
+	// Low、High 最近 Watched 这么久里它的数（同一轮看到几个对象的取最过线的）最低、最高到多少；看得还不够久时 Watched 为 0
+	Low, High float64       `json:",omitempty"`
+	Watched   time.Duration `json:",omitempty"`
+}
+
+// 「一直就在线的上下」：看够这么久，最高与最低差不到线的这么多
+const (
+	conditionWatchedLeast = 30 * time.Minute
+	conditionSwing        = 0.2
+)
+
+// AroundTheLine 这一阵子的数一直在线的上下一点点：是线定在了平时的水平上
+func (t *ConditionTrigger) AroundTheLine() bool {
+	return t.Watched >= conditionWatchedLeast && t.Low <= t.Threshold && t.Threshold <= t.High && t.High > t.Low && t.High-t.Low <= conditionSwing*math.Abs(t.Threshold)
 }

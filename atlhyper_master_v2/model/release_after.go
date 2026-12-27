@@ -29,6 +29,7 @@ const (
 const (
 	ReleaseWorseErrors = "errors" // 错误变多
 	ReleaseWorseSlower = "slower" // 变慢
+	ReleaseWorseGone   = "gone"   // 请求几乎没了
 )
 
 // ReleaseCheckPending 刚记下、还没算的那一份
@@ -44,6 +45,10 @@ type ReleaseCheck struct {
 	// RolledOutAt 这一版换完的时刻（RFC 3339）；看不出、还没换完为空串。Swapping 上一次看时还在换
 	RolledOutAt string `json:"rolledOutAt,omitempty"`
 	Swapping    bool   `json:"swapping,omitempty"`
+	// LookedTo 已经看到哪一刻为止（RFC 3339）；没看过为空串
+	LookedTo string `json:"lookedTo,omitempty"`
+	// LookedBack 后一版看完之后回头看过它了（没来得及看就被顶掉的、没换完就退回去的）
+	LookedBack bool `json:"lookedBack,omitempty"`
 	// Services 背后各个看得到请求的服务；算过而为空 = 认不出（看不到请求的工作负载）
 	Services []CheckedService `json:"services,omitempty"`
 }
@@ -54,6 +59,8 @@ type CheckedService struct {
 	Name        string          `json:"name"`
 	Environment string          `json:"environment,omitempty"` // 认不准是哪个环境时为空串
 	Compare     *ReleaseCompare `json:"compare"`
+	// OthersPerMin 发布前那一段里别的服务合起来每分钟几个请求：请求几乎没了时，看是不是大家一起少了
+	OthersPerMin float64 `json:"othersPerMin,omitempty"`
 	// Now 变差了的、发布前就在变差的，现在怎么样：ReleaseStillWorse / ReleaseRecovered / ReleaseUnclear；都不是为空串
 	Now string `json:"now,omitempty"`
 	// Superseded 后面有一版看过了、和这一版不一样了：现在怎么样归那一版说，这一版不再看
@@ -81,8 +88,8 @@ type ReleaseOutcome struct {
 
 // ReleaseWorseMetric 变差的一项：从多少到多少
 type ReleaseWorseMetric struct {
-	Kind string `json:"kind"` // errors / slower
-	// Metric errorPct（0–100）/ p95Ms / p99Ms：变慢时写 P95，P95 没涨、只有 P99 涨了时写 P99
+	Kind string `json:"kind"` // errors / slower / gone
+	// Metric errorPct（0–100）/ p95Ms / p99Ms / perMinute（请求几乎没了：每分钟几个请求）：变慢时写 P95，P95 没涨、只有 P99 涨了时写 P99
 	Metric string `json:"metric"`
 	// Before 发布前；那时没有请求为 null
 	Before *float64 `json:"before"`
@@ -106,7 +113,7 @@ type ReleaseAfter struct {
 // ReleaseAfterPart 其中一句：几个服务是同一种情形
 type ReleaseAfterPart struct {
 	State string `json:"state"` // 同 ReleaseOutcome.State
-	// Kind 变差过的、发布前就在变差的、只在换版时变差过的是哪一样（errors / slower）；都不是为空串
+	// Kind 变差过的、发布前就在变差的、只在换版时变差过的是哪一样（errors / slower / gone）；都不是为空串
 	Kind  string `json:"kind"`
 	Count int    `json:"count"`
 	// Names 点名的几个（有 Kind 的才点名，换版时慢了一下的不点），More 没点到的还有几个

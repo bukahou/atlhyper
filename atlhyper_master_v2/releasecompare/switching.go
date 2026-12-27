@@ -1,6 +1,7 @@
 package releasecompare
 
 import (
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -26,6 +27,38 @@ const (
 type swap struct {
 	doneAt   time.Time // 换完的时刻；看不出、还在换为零值
 	swapping bool      // 还在换
+	held     bool      // 人停住了、只换了一部分（先放一成）：眼下这样照样判，全部换完之后再看
+}
+
+// maxSwap 换得慢的、停在一半的，等它换完最多等这么久；到了还没换完，照已经看到的说
+const maxSwap = 6 * time.Hour
+
+// look 看一次：看哪一段，至少要有 least 这么久才判；final = 看完就定下来
+type look struct {
+	span
+	least time.Duration
+	final bool
+}
+
+// looksOf 这次发布分几次看，早的在前：发布后满 VerdictMinDuration 先看一次、满 Side 定下来。换得慢，换完之后到那时剩不下 VerdictMinDuration 的，
+// 前面新旧掺着、说不出新版怎么样：那时没看出变差的先不定，从换完之后再看这么两次。waiting = 还没换完，看完了也不定。
+// 又发了一版（next 不为零值）的只看到那一刻，剩下不够久的不看
+func (s swap) looksOf(released, next, now time.Time) (all []look, waiting bool) {
+	all = []look{{span: span{released, released.Add(VerdictMinDuration)}}, {span: span{released, released.Add(Side)}}}
+	waiting = (s.swapping || s.held) && next.IsZero() && now.Before(released.Add(maxSwap))
+	if at, ok := s.settledAt(released); ok && !s.held && at.Add(VerdictMinDuration).After(released.Add(Side)) && at.Before(released.Add(maxSwap)) {
+		all = append(all, look{span: span{at, at.Add(VerdictMinDuration)}}, look{span: span{at, at.Add(Side)}})
+	}
+	if !next.IsZero() {
+		for i := range all {
+			all[i].to = earlier(all[i].to, next)
+		}
+	}
+	all = slices.DeleteFunc(all, func(l look) bool { return l.to.Sub(l.from) < VerdictMinDuration })
+	for i := range all {
+		all[i].least, all[i].final = VerdictMinDuration, i == len(all)-1 && !waiting
+	}
+	return all, waiting
 }
 
 // settledAt 从什么时候起算换完之后（对齐到整分钟：同一分钟换完的几个合用一次查询）；还在换时 ok 为假
@@ -63,6 +96,9 @@ func swapOf(snap *cluster.ClusterSnapshot, workloadKey string, released time.Tim
 				if s.Status.UpdateRevision == "" || byHand(s.Spec.UpdateStrategy) {
 					return swap{}
 				}
+				if u := s.Spec.UpdateStrategy; u != nil && u.Partition != nil && *u.Partition > 0 && s.Status.UpdatedReplicas >= s.Summary.Replicas-*u.Partition {
+					return swap{held: true}
+				}
 				swapping := s.RollingTo() != "" || !cluster.GenerationObserved(s.Summary.Generation, s.Status.ObservedGeneration)
 				return podSwap(snap, "StatefulSet", namespace, name, swapping)
 			}
@@ -89,7 +125,7 @@ func byHand(u *cluster.UpdateStrategy) bool { return u != nil && u.Type == "OnDe
 // 副本都是新的、却没有这次换完的时刻（不设期限的不写，记下发布时早已换完的写的更早）：看不出是什么时候
 func deploymentSwap(d *cluster.Deployment, released time.Time) swap {
 	if d.Summary.Paused || len(d.Status.Conditions) == 0 {
-		return swap{}
+		return swap{held: d.Summary.Paused && d.Status.UpdatedReplicas < d.Summary.Replicas}
 	}
 	if !cluster.GenerationObserved(d.Summary.Generation, d.Status.ObservedGeneration) {
 		return swap{swapping: true}

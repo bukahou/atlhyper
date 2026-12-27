@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
@@ -192,19 +193,23 @@ func (s *Store) ApplyCoGroupRule(ctx context.Context, incidentID, rule string) {
 	}})
 }
 
-// TroubledTimes 这个对象 since 以来坏过几次：各起事件与它们的复发
-func (s *Store) TroubledTimes(ctx context.Context, clusterID, subjectKey string, since time.Time) (int, error) {
+// TroubledTimes 这个对象 since 以来自己坏过几次、其中 lately 以来几次：各起事件与它们的复发。
+// 和别处一起坏过、合成一件的不算：那几次不是它自己的毛病
+func (s *Store) TroubledTimes(ctx context.Context, clusterID, subjectKey string, since, lately time.Time) (times, recent int, err error) {
 	rows, err := s.repo.ListByEntity(ctx, clusterID, []string{subjectKey}, since)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
-	times := 0
 	for _, row := range rows {
-		if row.Subject == subjectKey {
-			times += 1 + row.Recurrence
+		if row.Subject != subjectKey || cogroup.IsOneCauseRule(row.CoGroupRule) {
+			continue
+		}
+		times += 1 + row.Recurrence
+		if !row.StartedAt.Before(lately) {
+			recent += 1 + row.Recurrence
 		}
 	}
-	return times, nil
+	return times, recent, nil
 }
 
 // CoGroupRows 启动时放回归组判断要的事件（since 之后开立的、没关闭的组员）；读不到时为空（只留日志）

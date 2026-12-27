@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
 )
 
 // same_minute.go 本来互不相干的几处，是不是同一刻一起坏的
@@ -22,24 +24,7 @@ func sameMinuteWith(core, places []*place, around Around, now time.Time) []*plac
 		}
 		return !p.from.Before(from) && p.from.Sub(from) <= SameMinute
 	}
-	whole, counted, entries, wide := slices.Clone(core), 0, false, 0
-	count := func(p *place) {
-		switch {
-		case !p.onlyEntries():
-			counted++
-		case !entries: // 入口走的是同一条路，几个一起打不开只算一处
-			counted, entries = counted+1, true
-		}
-	}
-	// core 不止一处的已经知道是同一个原因（共同的入口、共同的数据库），只算一处；牵连这么多的两件碰巧在同一刻，比两处单独的少见得多
-	known := len(core) > 1 && !formed
-	if counted = 1; !known {
-		counted = 0
-		for _, p := range core {
-			count(p)
-		}
-	}
-	wide = widely(core, places)
+	whole, wide := slices.Clone(core), widely(core, places)
 	var followers []*place
 	for _, p := range places {
 		if slices.Contains(core, p) || p.settled() || p.any(func(inc *Incident) bool { return inc.Vague }) {
@@ -48,35 +33,54 @@ func sameMinuteWith(core, places []*place, around Around, now time.Time) []*plac
 		switch {
 		case near(p) && p.counts():
 			whole = append(whole, p)
-			count(p)
 		case near(p), p.onlyLogs() && !p.from.Before(from) && p.from.Sub(from) <= logsLate:
 			followers = append(followers, p)
 		}
 	}
-	if !formed && (counted < MinPlaces && wide < 2 || nodeTrouble(places, from) || around.NodeMoved(from.Add(-nodeBefore), from.Add(nodeAfter))) {
+	explained := selfExplained(whole, formed)
+	enough := func() bool {
+		counted, entries := 0, false
+		if len(core) > 1 { // 已经知道是同一个原因（共同的入口、共同的数据库），只算一处；牵连这么多的两件碰巧在同一刻，比两处单独的少见得多
+			counted = 1
+		}
+		for _, p := range whole {
+			switch {
+			case len(core) > 1 && slices.Contains(core, p), explained(p):
+			case !p.onlyEntries():
+				counted++
+			case !entries: // 入口走的是同一条路，几个一起打不开只算一处
+				counted, entries = counted+1, true
+			}
+		}
+		return formed || counted >= MinPlaces || wide >= 2
+	}
+	if !enough() || !formed && (nodeTrouble(places, from) || around.NodeMoved(from.Add(-nodeBefore), from.Add(nodeAfter))) {
 		return nil
 	}
 	own := ownReleases(append(slices.Clone(whole), followers...), around)
 	odd := func(p *place) bool { // 有自己的原因的、平时就常常坏的
-		return (!formed && len(core) == 1 || !slices.Contains(core, p)) && (own[p] || p.often(around))
+		return (!formed && len(core) == 1 || !slices.Contains(core, p)) && (explained(p) || own[p] || p.often(around))
 	}
 	if odd(core[0]) {
 		return nil
 	}
-	whole = slices.DeleteFunc(whole, odd)
-	counted, entries = 0, false
-	for _, p := range whole {
-		if !known || !slices.Contains(core, p) {
-			count(p)
-		}
-	}
-	if known {
-		counted++
-	}
-	if !formed && counted < MinPlaces && wide < 2 {
+	if whole = slices.DeleteFunc(whole, odd); !enough() {
 		return nil
 	}
 	return append(whole, slices.DeleteFunc(followers, odd)...)
+}
+
+// selfExplained 哪几处自己说得清为什么坏（内存到了上限、镜像拉不下来……）：不拿来凑数，也不合进来。
+// 同一样原因有 MinPlaces 处以上的除外：一起拉不到镜像多半是同一件事；已经合成的一件里都是这样的，后来的同一样照收
+func selfExplained(whole []*place, formed bool) func(*place) bool {
+	alike := map[aiops.Trouble]int{}
+	for _, p := range whole {
+		alike[p.ownReason()]++
+	}
+	return func(p *place) bool {
+		reason := p.ownReason()
+		return reason != "" && alike[reason] < MinPlaces && !(formed && whole[0].ownReason() == reason)
+	}
 }
 
 // widely 同一刻牵连了好几处的有几件：core 自己、一起打不开的一片入口、被同一处拖坏的几起。各件之间互不重叠

@@ -4,7 +4,8 @@
 //   - 从外面进来都要经过的那个组件坏了，同一时刻有几个入口打不开：一件，源头是那个组件
 //   - 本来互不相干的 MinPlaces 处以上，真的坏起的时刻相差不超过 SameMinute：一件，源头还不知道
 //
-// 宁可分开也不错合：自己有说得清的原因的（刚发布过、计划内的、节点出了事）、平时就常常坏的，都不拿来凑数，也不合进来。
+// 宁可分开也不错合：自己有说得清的原因的（刚发布过、计划内的、节点出了事，内存到了上限、镜像拉不下来、配置有误……）、平时就常常坏的，都不拿来凑数，也不合进来。
+// 好几处都是同一样说得清的原因（一起拉不到镜像）除外：那多半是同一件事。
 //
 // 纯函数：输入只有现在开着的事件，查库的两项（刚发布过没有、平时常不常坏）只在凑得够数时才问
 package onecause
@@ -14,6 +15,7 @@ import (
 	"slices"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -51,8 +53,12 @@ type Incident struct {
 	Root, Group, Kind string
 	// Host 从外面打不开的是哪个域名；别的为空
 	Host string
-	// Blamed 多出来的时间或失败都花在哪一个数据库、外部地址上（aiops.DependencyBlame.Key）；看不出为空
+	// Blamed 多出来的时间或失败都花在哪一个数据库、外部地址上（aiops.DependencyBlame.Key）；看不出为空。挂在别人下面、自己也在调那一处的也写
 	Blamed string
+	// Trouble 坏成什么样；不知道为空
+	Trouble aiops.Trouble
+	// Down 工作负载自己断着副本：挂在别人下面也是真的坏了，不只是跟着慢、跟着错
+	Down bool
 	// Unreachable 从外面打不开的入口；Node 主体是节点；Logs 全集群的错误日志
 	Unreachable, Node, Logs bool
 	// Slight 轻的（低）：不拿来凑数，凑够了跟着合进来
@@ -99,7 +105,7 @@ func Decide(open []Incident, around Around, now time.Time) []Group {
 		if g != nil {
 			if whole := sameMinuteWith(with, places, around, now); whole != nil { // 不止这几处：一起坏的还有别的
 				g.Kind, g.Component, g.Blamed, with = model.CoGroupKindTogether, "", "", whole
-				g.Members = topsOf(whole, g.ID)
+				g.Members = membersOf(whole, *g)
 			}
 			for _, one := range with {
 				taken[one] = true
@@ -120,7 +126,7 @@ func Decide(open []Incident, around Around, now time.Time) []Group {
 			taken[one] = true
 		}
 		out = append(out, Group{ID: representative(whole), Kind: model.CoGroupKindTogether})
-		out[len(out)-1].Members = topsOf(whole, out[len(out)-1].ID)
+		out[len(out)-1].Members = membersOf(whole, out[len(out)-1])
 	}
 	return out
 }
@@ -160,7 +166,9 @@ func entryGroup(p *place, places []*place, around Around) (*Group, []*place) {
 	if !p.running(id) {
 		id = component.ID
 	}
-	return &Group{ID: id, Kind: model.CoGroupKindEntry, Component: component.Object, Members: topsOf(with, id)}, with
+	g := Group{ID: id, Kind: model.CoGroupKindEntry, Component: component.Object}
+	g.Members = membersOf(with, g)
+	return &g, with
 }
 
 // blamed 这一处最上面的几起都说的是哪一处数据库、外部地址；没说、说的不同为空
@@ -193,7 +201,9 @@ func dependencyGroup(p *place, places []*place) (*Group, []*place) {
 	if !p.running(id) {
 		id = p.tops[0].ID
 	}
-	return &Group{ID: id, Kind: model.CoGroupKindDependency, Blamed: blamed, Members: topsOf(with, id)}, with
+	g := Group{ID: id, Kind: model.CoGroupKindDependency, Blamed: blamed}
+	g.Members = membersOf(with, g)
+	return &g, with
 }
 
 // representative 合成的一件由谁代表：已经合过的照旧；不然取不是入口的里最早坏起的（入口打不开是结果，不是原因）
@@ -221,24 +231,42 @@ func representative(whole []*place) string {
 	}).ID
 }
 
-// topsOf 各处最上面的几起，按坏起的先后。同一处里很久之后才坏的不算（同一个对象后来又出了别的事），已经在 id 这一件里的照旧
-func topsOf(places []*place, id string) []string {
-	var tops []*Incident
+// membersOf 这一件里该有的几起，按坏起的先后：各处最上面的，与挂在它们下面、自己也真的坏了的。
+// 同一处里很久之后才坏的不算（同一个对象后来又出了别的事），已经在这一件里的照旧
+func membersOf(places []*place, g Group) []string {
+	var found []*Incident
 	for _, p := range places {
-		for _, inc := range p.tops {
-			if late := inc.StartedAt.Sub(p.from); inc.Group == id || late <= entryWithin || inc.Logs && late <= logsLate {
-				tops = append(tops, inc)
+		for _, inc := range p.all {
+			if !slices.Contains(p.tops, inc) && !p.brokenItself(inc, g) {
+				continue
+			}
+			if late := inc.StartedAt.Sub(p.from); inc.Group == g.ID || late <= entryWithin || inc.Logs && late <= logsLate {
+				found = append(found, inc)
 			}
 		}
 	}
-	slices.SortStableFunc(tops, func(a, b *Incident) int {
+	slices.SortStableFunc(found, func(a, b *Incident) int {
 		return cmp.Or(a.StartedAt.Compare(b.StartedAt), cmp.Compare(a.Subject, b.Subject), cmp.Compare(a.ID, b.ID))
 	})
-	ids := make([]string, len(tops))
-	for i, inc := range tops {
+	ids := make([]string, len(found))
+	for i, inc := range found {
 		ids[i] = inc.ID
 	}
 	return ids
+}
+
+// brokenItself 挂在别人下面的这一起自己也坏着，不只是跟着受影响：副本自己断了，或自己也在调坏了的那个数据库、外部地址
+func (p *place) brokenItself(inc *Incident, g Group) bool {
+	if inc.Planned || inc.Vague || inc.Slight || inc.Unreachable || inc.Logs {
+		return false
+	}
+	switch g.Kind {
+	case model.CoGroupKindDependency:
+		return inc.Blamed == g.Blamed
+	case model.CoGroupKindTogether:
+		return inc.Down || inc.Blamed != "" && inc.Blamed == p.blamed()
+	}
+	return false
 }
 
 // Company 还没合成、可是有别处也是这时候坏的几起：事件号 → 等到什么时候。自动调查先等一等，看会不会凑够数

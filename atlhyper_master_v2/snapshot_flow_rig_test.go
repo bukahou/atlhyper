@@ -246,7 +246,7 @@ func (r *flowRig) assemble() {
 		r.remembered.into(&notifyRepos)
 	}
 	m.notify, err = notifier.NewAlertManager(notifier.Config{Repos: notifyRepos, SMTP: db.NotifySMTP, Events: db.Event, Agents: m.store, PublicURL: "https://atlhyper.example.com", Language: r.language,
-		PipelineTickInterval: 5 * time.Second, K8sEventCheckInterval: 2 * time.Minute, HeartbeatCheckInterval: 22 * time.Second, HeartbeatOfflineAfter: 45 * time.Second, Telemetry: m.telemetry, Clocks: m.clocks, NodeAgents: m.nodeAgents, TraceShare: m.engine.(source.TraceShareReader), Sender: flowSender{r}})
+		PipelineTickInterval: 5 * time.Second, K8sEventCheckInterval: 2 * time.Minute, HeartbeatCheckInterval: 22 * time.Second, HeartbeatOfflineAfter: 45 * time.Second, Telemetry: m.telemetry, Clocks: m.clocks, NodeAgents: m.nodeAgents, TraceShare: m.engine.(source.TraceShareReader), Missed: missedInScene(r.probed), Sender: flowSender{r}})
 	r.must(err)
 	m.planner.SubscribeActivity(m.notify.OnIncidentActivity)
 	r.record()

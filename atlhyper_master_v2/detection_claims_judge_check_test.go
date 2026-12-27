@@ -113,6 +113,9 @@ func TestClaimJudge_ReportsWhatIsWrong(t *testing.T) {
 		{textBothWays, func(_ *randomTruth, h *randomHistory) {
 			h.told[1].title = "[east] 好了 · 服务 shop/birch · 全都好了，还没好的：全集群的错误日志"
 		}},
+		{textBothWays, func(_ *randomTruth, h *randomHistory) { // 说好了的那几个里，有一个又写在还没好的里
+			h.told[1].title = "[east] 好了 · 一起坏的 2 个应用都好了：birch、cedar，一共坏了 5 分钟，还没好的：服务 shop/cedar"
+		}},
 		{textUsual, func(_ *randomTruth, h *randomHistory) {
 			h.told[1].title = "[east] 高 · 服务 shop/birch · 54% 的请求失败，平时 23%"
 		}},

@@ -246,7 +246,7 @@ export const zhNotifications: NotificationsTranslations = {
     repeatIntervalSeconds: "重复间隔",
     repeatIntervalSecondsHint: "问题持续未结束时，每隔这么久再提醒一次。定时任务失败例外：最多一天提醒一次。",
     reoccurWindowSeconds: "多久内又触发算反复",
-    reoccurWindowSecondsHint: "恢复通知发出后这么久内又触发：第 1 次照常发；第 2 次起改发「反复出现，已第 N 次」。0 = 不合并。",
+    reoccurWindowSecondsHint: "恢复通知发出后这么久内又触发：第 1 次照常发；第 2 次起改发「反复出现」，写第几次坏、每次大约多久。0 = 不合并。",
     reoccurSettleSeconds: "反复中的恢复要稳定多久",
     reoccurSettleSecondsHint: "反复中的问题又结束时，稳定满这么久才发恢复通知；期间又触发不另发「触发」。",
     reoccurNoticeIntervalSeconds: "「反复出现」的最小间隔",

@@ -37,7 +37,7 @@ func TestWhatHappened(t *testing.T) {
 		{transition{Problem: &aiops.IncidentProblem{Signal: aiops.SignalWorkloadUnavailable, Reason: "50"}, Serving: left(2, 1)}, "2 个副本断了 1 个，剩下的还在接请求", ""},
 		{transition{Problem: &aiops.IncidentProblem{Signal: aiops.SignalAPMErrors, Level: &aiops.SignalLevel{Unit: aiops.UsualPercent, Now: 7.4, Usual: num(1.6)}}}, "7.4% 的请求失败，平时 1.6%", ""},
 		{transition{Problem: &aiops.IncidentProblem{Signal: aiops.SignalLogErrors, Level: &aiops.SignalLevel{Unit: aiops.UsualPer5Min, Now: 1200, Usual: num(90)}, LogServices: []string{"checkout", "cart"}}},
-			"5 分钟的错误日志 1200 条，平时 90 条，主要来自 checkout、cart", ""},
+			"5 分钟的错误日志 1200 条，是平时的 13 倍（平时 90 条），主要来自 checkout、cart", ""},
 		{transition{Problem: &aiops.IncidentProblem{Signal: aiops.SignalAPMLatency, Reason: aiops.ReasonAboveUsual, Usual: &aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: num(480), SameTime: num(240), Days: 7, Earlier: num(230), Since: at.Add(-25 * time.Minute),
 			Operation: &aiops.WorseOperation{Name: "GET /cart", SharePercent: 30, Now: 1400, Usual: num(180)}}}},
 			"P95 480 毫秒，平时最多 240 毫秒，已经 25 分钟，主要是接口 GET /cart：现在 1.4 秒，平时 180 毫秒", ""},
@@ -52,7 +52,13 @@ func TestWhatHappened(t *testing.T) {
 			"读不到数据，不知道好没好；发布 web 已经到点了", "medium"},
 		{transition{Kind: aiops.TransitionSeverityRaised, PreviousSeverity: "medium", Problem: crash, Serving: left(2, 0)}, "容器反复被终止，2 个副本全断了，现在接不了请求（变重了：中 → 高）", ""},
 		{transition{Kind: aiops.TransitionRecurred, ReachedIncident: true, Recurrence: 1, Problem: crash, Serving: left(2, 1)}, "又出现了：容器反复被终止，2 个副本断了 1 个，剩下的还在接请求", ""},
-		{transition{Kind: aiops.TransitionRecurred, Occurrences24h: 3, Problem: crash, Serving: left(2, 2)}, "近 24 小时第 3 次了，前几次都自己好了：容器反复被终止，2 个副本现在都在，还接得了请求", ""},
+		{transition{Kind: aiops.TransitionRecurred, Occurrences24h: 3, Problem: crash, Serving: left(2, 2)}, "近 24 小时第 3 次了，前几次都自己好了：容器反复被终止，刚又起来，现在接得了请求，多半还会断", ""},
+		{transition{Problem: crash, Serving: left(1, 1)}, "容器反复被终止，刚又起来，现在接得了请求，多半还会断", ""},
+		{transition{Problem: &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: "NotReady"}, Serving: left(1, 1)}, "容器没就绪，唯一的副本现在在跑，接得了请求", ""},
+		{transition{Problem: &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: aiops.ReasonPodTerminating}, Serving: left(2, 0)}, "旧的 Pod 正在删，新的还没起来，2 个副本全断了，现在接不了请求", ""},
+		{transition{Problem: &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: aiops.ReasonPodTerminating}, Serving: left(2, 2)}, "Pod 正在被删除，2 个副本现在都在，还接得了请求", ""},
+		{transition{Problem: &aiops.IncidentProblem{Signal: aiops.SignalLogErrors, Level: &aiops.SignalLevel{Unit: aiops.UsualPer5Min, Now: 726, Usual: num(9.8)}, LogServices: []string{"alder"}}},
+			"5 分钟的错误日志 726 条，是平时的 73 倍（平时 10 条），主要来自 alder", ""},
 	} {
 		if c.change.Kind == "" {
 			c.change.Kind = aiops.TransitionEscalated

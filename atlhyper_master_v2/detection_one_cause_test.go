@@ -346,7 +346,7 @@ var sameMinuteCases = []oneCauseCase{
 		},
 		check: func(t *testing.T, p *detectionPlay, s oneCauseSeen) {
 			if !slices.ContainsFunc(s.told, func(l flowLine) bool {
-				return strings.Contains(fmt.Sprint(l.detail), "还没好的：Deployment crm/contacts")
+				return strings.Contains(fmt.Sprint(l.detail), "contacts 没就绪，还没好，已经")
 			}) {
 				t.Error("别的都好了、只剩 contacts 没好，没有说")
 			}

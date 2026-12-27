@@ -122,23 +122,6 @@ func TestSwitching_StillWorseAfterwards(t *testing.T) {
 	}
 }
 
-// 换得太慢，换完之后剩不下几个请求：写看不出，不硬判
-func TestSwitching_NothingLeftToJudge(t *testing.T) {
-	t.Parallel()
-	for _, swapped := range []int{shipped + 27, 9999} {
-		a := app("checkout").slow(shipped, 9999)
-		a.swapped = swapped
-		p := shipOne(t, a)
-		p.want(shipped+20, "1 | watching @20")
-		p.want(shipped+40, "1 | few_after_switch")
-		notBlamed(p, "checkout")
-	}
-	// 换得慢、但一直没变差的，不用等换完
-	calm := app("cart")
-	calm.swapped = shipped + 27
-	shipOne(t, calm).want(shipped+40, "1 | fine")
-}
-
 // fewCalls 两分钟五个请求；slow 说第几分钟的第几个有多慢
 func fewCalls(name string, slow func(m, i int) float64) *playApp {
 	a := app(name)

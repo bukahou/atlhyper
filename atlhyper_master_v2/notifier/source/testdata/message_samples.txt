@@ -45,12 +45,92 @@
 事件详情: https://atlhyper.example.com/incidents/inc-1
 
 === zh · 归组 ===
-[prod] 严重 · 节点 node-1 不就绪或重启过，连同它一共 7 个对象出了问题 · 节点 node-1、Deployment shop/checkout、服务 shop/cart …
+[prod] 严重 · 节点 node-1 不就绪或重启过，连同它一共 7 个对象出了问题 · 节点 node-1、Deployment shop/checkout、服务 shop/cart 等 7 个
 
 变化: 触发
 持续时间: 4 分钟
-同时出问题的对象: 节点 node-1、Deployment shop/checkout、服务 shop/cart …
+同时出问题的对象: 节点 node-1、Deployment shop/checkout、服务 shop/cart 等 7 个
 开始时间: 2026-12-24 03:26:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 几个应用同一分钟一起坏了 ===
+[prod] 高 · 3 个应用同一分钟一起坏了 · contacts、gallery、billing 没就绪，cart.example.com 等 5 个网址从外面打不开；多半是同一个原因，源头还不知道
+
+变化: 触发
+持续时间: 22 分钟
+同时出问题的对象: Deployment crm/contacts、Deployment media/gallery、Deployment pay/billing 没就绪，cart.example.com、docs.example.com、pay.example.com、shop.example.com、www.example.com 从外面打不开
+开始时间: 2026-12-24 03:08:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 几个应用同一分钟一起坏了，毛病不一样 ===
+[prod] 高 · 4 个应用同一分钟一起坏了 · contacts、gallery、billing 没就绪，catalog 内存超限被终止；毛病不一样，可能是同一个原因，也可能是碰巧
+
+变化: 触发
+持续时间: 22 分钟
+同时出问题的对象: Deployment crm/contacts、Deployment media/gallery、Deployment pay/billing 没就绪，Deployment shop/catalog 内存超限被终止
+开始时间: 2026-12-24 03:08:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 一起坏的又多了一个 ===
+[prod] 高 · 4 个应用同一分钟一起坏了 · 又多了 cart 没就绪；先前说过的 contacts、gallery、billing；多半是同一个原因，源头还不知道
+
+变化: 又多了几个
+持续时间: 22 分钟
+同时出问题的对象: Deployment crm/contacts、Deployment media/gallery、Deployment pay/billing、Deployment shop/cart 没就绪
+开始时间: 2026-12-24 03:08:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 一起坏的好了两个，还剩一个 ===
+[prod] 高 · contacts 内存超限被终止，还没好，已经 22 分钟；一起坏的另外 2 个好了
+
+变化: 重复提醒
+持续时间: 22 分钟
+同时出问题的对象: Deployment crm/contacts 内存超限被终止，Deployment media/gallery、Deployment pay/billing 已经好了
+开始时间: 2026-12-24 03:08:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 一起坏的都好了 ===
+[prod] 好了 · 一起坏的 3 个应用都好了：contacts、gallery、billing，一共坏了 22 分钟
+
+变化: 恢复
+持续时间: 22 分钟
+同时出问题的对象: Deployment crm/contacts、Deployment media/gallery、Deployment pay/billing、cart.example.com、docs.example.com、pay.example.com、shop.example.com、www.example.com
+开始时间: 2026-12-24 03:08:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 几个服务用的同一个数据库出错 ===
+[prod] 高 · 数据库 mysql:orders 出错，连累 3 个服务 · 55% 的调用失败，平时 0%；billing、cart、orders 请求失败
+
+变化: 触发
+持续时间: 22 分钟
+同时出问题的对象: 服务 pay/billing、服务 shop/cart、服务 shop/orders 请求失败
+开始时间: 2026-12-24 03:08:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 几个服务用的同一个数据库好了 ===
+[prod] 好了 · 数据库 mysql:orders 拖坏的 3 个服务都好了：billing、cart、orders，一共坏了 22 分钟
+
+变化: 恢复
+持续时间: 22 分钟
+同时出问题的对象: 服务 pay/billing、服务 shop/cart、服务 shop/orders
+开始时间: 2026-12-24 03:08:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 进来的路断了 ===
+[prod] 高 · Deployment edge/tunnel 断了，5 个网址从外面打不开 · cart.example.com、docs.example.com、pay.example.com 等 5 个
+
+变化: 触发
+持续时间: 22 分钟
+同时出问题的对象: Deployment edge/tunnel 没就绪，cart.example.com、docs.example.com、pay.example.com、shop.example.com、www.example.com 从外面打不开
+开始时间: 2026-12-24 03:08:00 UTC
 
 事件详情: https://atlhyper.example.com/incidents/inc-1
 
@@ -67,13 +147,45 @@
 事件详情: https://atlhyper.example.com/incidents/inc-1
 
 === zh · 监控数据断了 ===
-[prod] 高 · 监控数据断了 · 没有新的监控数据进来
+[prod] 高 · 监控数据断了 · 已经 12 分钟没有新的监控数据，应用好不好现在不知道：先看 Station 里的采集器
 
 变化: 触发
 持续时间: 12 分钟
 这段时间看不到: 服务的错误率、延迟、请求量和错误日志，网站从外面打不打得开，节点的磁盘：这些变坏了不会提醒。Pod、节点、任务的状态照常在看；已经开着的事件停在原样，不会写成已恢复
 先去看: 采集器（OTel Collector）是不是停了，再看它往 ClickHouse 写有没有报错
 开始时间: 2026-12-24 03:18:00 UTC
+
+=== zh · 存监控数据的库查不了 ===
+[prod] 高 · 监控数据断了 · 存监控数据的 ClickHouse 已经 40 分钟查不了，应用好不好现在不知道：先看它在不在跑
+
+变化: 触发
+持续时间: 40 分钟
+这段时间看不到: 服务的错误率、延迟、请求量和错误日志，网站从外面打不打得开，节点的磁盘：这些变坏了不会提醒。Pod、节点、任务的状态照常在看；已经开着的事件停在原样，不会写成已恢复
+先去看: 存监控数据的 ClickHouse 在不在跑、磁盘满没满，再看 Station 连不连得上它
+开始时间: 2026-12-24 02:50:00 UTC
+
+=== zh · 监控数据断了，再提醒 ===
+[prod] 高 · 监控数据断了 · 已经 4 小时没有新的监控数据，应用好不好现在不知道：先看 Station 里的采集器
+
+变化: 重复提醒
+持续时间: 4 小时
+这段时间看不到: 服务的错误率、延迟、请求量和错误日志，网站从外面打不打得开，节点的磁盘：这些变坏了不会提醒。Pod、节点、任务的状态照常在看；已经开着的事件停在原样，不会写成已恢复
+先去看: 采集器（OTel Collector）是不是停了，再看它往 ClickHouse 写有没有报错
+开始时间: 2026-12-23 23:30:00 UTC
+
+=== zh · 监控数据又有了，断着的时候一个服务坏过又好了 ===
+[prod] 好了 · 监控数据断了 · 监控数据又有了；断着的时候 catalog 失败过大约 26 分钟，已经好了
+
+变化: 恢复
+持续时间: 40 分钟
+开始时间: 2026-12-24 02:50:00 UTC
+
+=== zh · 监控数据又有了，断着的时候好几个坏过又好了 ===
+[prod] 好了 · 监控数据断了 · 监控数据又有了；断着的时候 catalog 失败过大约 26 分钟、cart 失败过大约 26 分钟、search 慢过大约 12 分钟 等 4 个，都已经好了
+
+变化: 恢复
+持续时间: 40 分钟
+开始时间: 2026-12-24 02:50:00 UTC
 
 === zh · 一台节点的时钟慢 ===
 [prod] 中 · 节点 node-3 · 时钟比别的机器慢 4 分 5 秒，它上面的日志、链路写的时刻都差这么多。不急，检测照常；请检查这台的对时（NTP）
@@ -118,7 +230,31 @@
 事件详情: https://atlhyper.example.com/incidents/inc-1
 
 === zh · 内存撑满 ===
-[prod] 中 · Deployment shop/checkout · 容器 app 内存到了上限 512Mi，12-24 03:27 UTC 被系统终止；已经自己起来了
+[prod] 中 · Deployment shop/checkout · 容器 app 内存到了上限 512Mi，12-24 03:27 UTC 被系统终止；2 个副本断了 1 个，剩下的还在接请求
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+细节: 先看它的内存曲线：一路涨上去的多半是漏，突然冲高的看那一刻在处理什么
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 内存反复撑满，这一刻都在跑 ===
+[prod] 高 · Deployment shop/checkout · 内存到了上限 512Mi，反复被系统终止，已经重启 2 次，现在又在跑，多半还会再来
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+细节: 先看它的内存曲线：一路涨上去的多半是漏，突然冲高的看那一刻在处理什么
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 内存反复撑满，接不了请求 ===
+[prod] 严重 · Deployment shop/checkout · 内存到了上限 512Mi，反复被系统终止，已经重启 6 次，唯一的副本断了，现在接不了请求
 
 变化: 触发
 主体: Deployment shop/checkout
@@ -165,7 +301,7 @@
 事件详情: https://atlhyper.example.com/incidents/inc-1
 
 === zh · 反复出现 ===
-[prod] 高 · Deployment shop/checkout · 反复出现，第 3 次了：容器反复被终止，3 个副本断了 1 个，剩下的还在接请求
+[prod] 高 · Deployment shop/checkout · 3 小时里第 14 次了，每次大约 4 分钟：容器反复被终止，3 个副本断了 1 个，剩下的还在接请求
 
 变化: 反复出现
 主体: Deployment shop/checkout
@@ -176,8 +312,127 @@
 
 事件详情: https://atlhyper.example.com/incidents/inc-1
 
+=== zh · 反复出现，线定在了平时的水平上 ===
+[prod] 高 · Deployment shop/checkout · 2 小时 55 分钟里第 15 次了，每次大约 5 分钟：「memory high」过线：现在 60.3%，高于 60.0%；最近 3 小时一直在 58.0%–62.0% 之间，这条线多半定得太低
+
+变化: 反复出现
+主体: Deployment shop/checkout
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 这一个好了，还有没好的 ===
+[prod] 好了 · Deployment shop/checkout · 它好了，入口 ops/birch 还没好；一共坏了 25 分钟（容器反复被终止）
+
+变化: 恢复
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 网站打得开了，还有没好的 ===
+[prod] 好了 · 入口 shop/web · shop.example.com 从外面打得开了，服务 ops/birch 还没好；一共坏了 25 分钟
+
+变化: 恢复
+主体: 入口 shop/web
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 容器反复被终止，这一刻又起来了 ===
+[prod] 高 · Deployment shop/checkout · 容器反复被终止，刚又起来，现在接得了请求，多半还会断
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 旧的 Pod 在删，新的没起来 ===
+[prod] 高 · Deployment shop/checkout · 旧的 Pod 正在删，新的还没起来，2 个副本全断了，现在接不了请求
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 唯一的副本照常 ===
+[prod] 高 · Deployment shop/checkout · 容器出错退出，唯一的副本现在在跑，接得了请求
+
+变化: 触发
+主体: Deployment shop/checkout
+根因实体: Pod shop/checkout-7d4b9
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 证书快到期 ===
+[prod] 中 · 入口 shop/web · shop.example.com 的证书还剩 6 天，没有续期的迹象
+
+变化: 触发
+主体: 入口 shop/web
+持续时间: 25 分钟
+证书还剩天数: 6
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 证书不到一天就过期 ===
+[prod] 中 · 入口 shop/web · shop.example.com 的证书不到一天就过期（12-24 12:30 UTC），没有续期的迹象
+
+变化: 触发
+主体: 入口 shop/web
+持续时间: 25 分钟
+证书还剩天数: 0
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 只看得到一个在用的数据库慢了 ===
+[prod] 中 · 服务 shop/cart · P95 519 毫秒，平时最多 58 毫秒，已经 12 分钟 · 多出来的时间主要花在数据库 mysql:orders 上（只看得到它一个在用，也可能是它自己的查询慢）
+
+变化: 触发
+主体: 服务 shop/cart
+平时怎么算的: 前 7 天这个时候最高 58 毫秒
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 只看得到一个在调的外部地址慢了 ===
+[prod] 中 · 服务 shop/cart · P95 519 毫秒，平时最多 58 毫秒，已经 12 分钟 · 多出来的时间主要花在集群外面的地址 api.example.com 上（只看得到它一个在调，也可能是它自己的问题）
+
+变化: 触发
+主体: 服务 shop/cart
+平时怎么算的: 前 7 天这个时候最高 58 毫秒
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
+=== zh · 只看得到一个在用的数据库出错 ===
+[prod] 中 · 服务 shop/cart · 12% 的请求失败，平时最多 0.3%，已经 12 分钟 · 失败主要出在数据库 mysql:orders 上（只看得到它一个在用，也可能是它自己的问题）
+
+变化: 触发
+主体: 服务 shop/cart
+平时怎么算的: 前 7 天这个时候最高 0.3%
+持续时间: 25 分钟
+开始时间: 2026-12-24 03:05:00 UTC
+
+事件详情: https://atlhyper.example.com/incidents/inc-1
+
 === zh · 全集群错误日志 ===
-[prod] 中 · 全集群的错误日志 · 5 分钟的错误日志 1200 条，平时 90 条，主要来自 checkout、cart
+[prod] 中 · 全集群的错误日志 · 5 分钟的错误日志 1200 条，是平时的 13 倍（平时 90 条），主要来自 checkout、cart
 
 变化: 触发
 主体: 全集群的错误日志
@@ -440,12 +695,92 @@
 インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
 
 === ja · 归组 ===
-[prod] 重大 · ノード node-1 が NotReady または再起動。ノードを含め 7 件の対象に問題 · ノード node-1、Deployment shop/checkout、サービス shop/cart …
+[prod] 重大 · ノード node-1 が NotReady または再起動。ノードを含め 7 件の対象に問題 · ノード node-1、Deployment shop/checkout、サービス shop/cart など 7 件
 
 変化: 発生
 継続時間: 4 分
-同時に問題が起きた対象: ノード node-1、Deployment shop/checkout、サービス shop/cart …
+同時に問題が起きた対象: ノード node-1、Deployment shop/checkout、サービス shop/cart など 7 件
 開始時刻: 2026-12-24 03:26:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 几个应用同一分钟一起坏了 ===
+[prod] 高 · 3 件のアプリが同じ 1 分以内に停止・異常 · contacts、gallery、billing が準備未完了、cart.example.com など 5 件のサイトが外から開けない。原因は同じ可能性が高いものの、発生元はまだ不明
+
+変化: 発生
+継続時間: 22 分
+同時に問題が起きた対象: Deployment crm/contacts、Deployment media/gallery、Deployment pay/billing が準備未完了、cart.example.com、docs.example.com、pay.example.com、shop.example.com、www.example.com が外から開けない
+開始時刻: 2026-12-24 03:08:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 几个应用同一分钟一起坏了，毛病不一样 ===
+[prod] 高 · 4 件のアプリが同じ 1 分以内に停止・異常 · contacts、gallery、billing が準備未完了、catalog がメモリ超過で強制終了。症状が異なるため、同じ原因の可能性も、偶然重なった可能性もあります
+
+変化: 発生
+継続時間: 22 分
+同時に問題が起きた対象: Deployment crm/contacts、Deployment media/gallery、Deployment pay/billing が準備未完了、Deployment shop/catalog がメモリ超過で強制終了
+開始時刻: 2026-12-24 03:08:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 一起坏的又多了一个 ===
+[prod] 高 · 4 件のアプリが同じ 1 分以内に停止・異常 · 追加：cart が準備未完了。前回お知らせした分：contacts、gallery、billing。原因は同じ可能性が高いものの、発生元はまだ不明
+
+変化: 対象が追加
+継続時間: 22 分
+同時に問題が起きた対象: Deployment crm/contacts、Deployment media/gallery、Deployment pay/billing、Deployment shop/cart が準備未完了
+開始時刻: 2026-12-24 03:08:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 一起坏的好了两个，还剩一个 ===
+[prod] 高 · contacts がメモリ超過で強制終了。まだ直っていません（22 分経過）。一緒に問題が起きたほかの 2 件は復旧
+
+変化: 再通知
+継続時間: 22 分
+同時に問題が起きた対象: Deployment crm/contacts がメモリ超過で強制終了、Deployment media/gallery、Deployment pay/billing は復旧
+開始時刻: 2026-12-24 03:08:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 一起坏的都好了 ===
+[prod] 復旧 · 一緒に問題が起きた 3 件のアプリはすべて復旧：contacts、gallery、billing。合計 22 分続きました
+
+変化: 復旧
+継続時間: 22 分
+同時に問題が起きた対象: Deployment crm/contacts、Deployment media/gallery、Deployment pay/billing、cart.example.com、docs.example.com、pay.example.com、shop.example.com、www.example.com
+開始時刻: 2026-12-24 03:08:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 几个服务用的同一个数据库出错 ===
+[prod] 高 · データベース mysql:orders でエラー、3 件のサービスに影響 · 呼び出しの 55% が失敗、普段は 0%。billing、cart、orders のリクエストが失敗
+
+変化: 発生
+継続時間: 22 分
+同時に問題が起きた対象: サービス pay/billing、サービス shop/cart、サービス shop/orders のリクエストが失敗
+開始時刻: 2026-12-24 03:08:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 几个服务用的同一个数据库好了 ===
+[prod] 復旧 · データベース mysql:orders の影響を受けた 3 件のサービスはすべて復旧：billing、cart、orders。合計 22 分続きました
+
+変化: 復旧
+継続時間: 22 分
+同時に問題が起きた対象: サービス pay/billing、サービス shop/cart、サービス shop/orders
+開始時刻: 2026-12-24 03:08:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 进来的路断了 ===
+[prod] 高 · Deployment edge/tunnel が停止、5 件のサイトが外から開けない · cart.example.com、docs.example.com、pay.example.com など 5 件
+
+変化: 発生
+継続時間: 22 分
+同時に問題が起きた対象: Deployment edge/tunnel が準備未完了、cart.example.com、docs.example.com、pay.example.com、shop.example.com、www.example.com が外から開けない
+開始時刻: 2026-12-24 03:08:00 UTC
 
 インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
 
@@ -462,13 +797,45 @@
 インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
 
 === ja · 监控数据断了 ===
-[prod] 高 · 監視データが途絶 · 新しい監視データが届いていません
+[prod] 高 · 監視データが途絶 · 新しい監視データが 12 分届いていません。アプリの状態は今わかりません：まず Station のコレクターを確認してください
 
 変化: 発生
 継続時間: 12 分
 この間に見えないもの: サービスのエラー率・レイテンシ・リクエスト量・エラーログ、サイトに外部からアクセスできるか、ノードのディスク：これらが悪化しても通知されません。Pod・ノード・Job の状態は通常どおり見ています。進行中のインシデントはそのまま残り、復旧とは記録しません
 最初に見る所: コレクター（OTel Collector）が止まっていないか、次に ClickHouse への書き込みでエラーが出ていないか
 開始時刻: 2026-12-24 03:18:00 UTC
+
+=== ja · 存监控数据的库查不了 ===
+[prod] 高 · 監視データが途絶 · 監視データを保存する ClickHouse を 40 分照会できません。アプリの状態は今わかりません：まず ClickHouse が動いているか確認してください
+
+変化: 発生
+継続時間: 40 分
+この間に見えないもの: サービスのエラー率・レイテンシ・リクエスト量・エラーログ、サイトに外部からアクセスできるか、ノードのディスク：これらが悪化しても通知されません。Pod・ノード・Job の状態は通常どおり見ています。進行中のインシデントはそのまま残り、復旧とは記録しません
+最初に見る所: 監視データを保存する ClickHouse が動いているか、ディスクに空きがあるか、次に Station から接続できるか
+開始時刻: 2026-12-24 02:50:00 UTC
+
+=== ja · 监控数据断了，再提醒 ===
+[prod] 高 · 監視データが途絶 · 新しい監視データが 4 時間届いていません。アプリの状態は今わかりません：まず Station のコレクターを確認してください
+
+変化: 再通知
+継続時間: 4 時間
+この間に見えないもの: サービスのエラー率・レイテンシ・リクエスト量・エラーログ、サイトに外部からアクセスできるか、ノードのディスク：これらが悪化しても通知されません。Pod・ノード・Job の状態は通常どおり見ています。進行中のインシデントはそのまま残り、復旧とは記録しません
+最初に見る所: コレクター（OTel Collector）が止まっていないか、次に ClickHouse への書き込みでエラーが出ていないか
+開始時刻: 2026-12-23 23:30:00 UTC
+
+=== ja · 监控数据又有了，断着的时候一个服务坏过又好了 ===
+[prod] 復旧 · 監視データが途絶 · 監視データが再び届いています。途絶中に catalog が約 26 分間失敗、すでに回復済み
+
+変化: 復旧
+継続時間: 40 分
+開始時刻: 2026-12-24 02:50:00 UTC
+
+=== ja · 监控数据又有了，断着的时候好几个坏过又好了 ===
+[prod] 復旧 · 監視データが途絶 · 監視データが再び届いています。途絶中に catalog が約 26 分間失敗、cart が約 26 分間失敗、search が約 12 分間遅延 など 4 件、いずれも回復済み
+
+変化: 復旧
+継続時間: 40 分
+開始時刻: 2026-12-24 02:50:00 UTC
 
 === ja · 一台节点的时钟慢 ===
 [prod] 中 · ノード node-3 · 時計がほかのマシンより 4 分 5 秒遅れていて、このノード上のログ・トレースの時刻はその分ずれています。検知は通常どおりで、急ぎではありません。このノードの時刻同期（NTP）を確認してください
@@ -513,7 +880,31 @@
 インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
 
 === ja · 内存撑满 ===
-[prod] 中 · Deployment shop/checkout · コンテナ app のメモリが上限 512Mi に達し、12-24 03:27 UTC に強制終了されました。すでに自動で再起動しています
+[prod] 中 · Deployment shop/checkout · コンテナ app のメモリが上限 512Mi に達し、12-24 03:27 UTC に強制終了されました。レプリカ 2 件のうち 1 件が停止、残りはリクエストを受けています
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+詳細: まずメモリの推移を確認してください：上がり続けていればリークの可能性が高く、急に跳ね上がっていればその時点の処理を調べます
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 内存反复撑满，这一刻都在跑 ===
+[prod] 高 · Deployment shop/checkout · メモリが上限 512Mi に達し、強制終了を繰り返しています（再起動 2 回）。今はまた動いていますが、再発する可能性が高いです
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+詳細: まずメモリの推移を確認してください：上がり続けていればリークの可能性が高く、急に跳ね上がっていればその時点の処理を調べます
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 内存反复撑满，接不了请求 ===
+[prod] 重大 · Deployment shop/checkout · メモリが上限 512Mi に達し、強制終了を繰り返しています（再起動 6 回）。唯一のレプリカが停止、今はリクエストを受けられません
 
 変化: 発生
 対象: Deployment shop/checkout
@@ -560,7 +951,7 @@
 インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
 
 === ja · 反复出现 ===
-[prod] 高 · Deployment shop/checkout · 繰り返し発生しています（3 回目）：コンテナ：強制終了の繰り返し。レプリカ 3 件のうち 1 件が停止、残りはリクエストを受けています
+[prod] 高 · Deployment shop/checkout · 3 時間で 14 回目、毎回およそ 4 分：コンテナ：強制終了の繰り返し。レプリカ 3 件のうち 1 件が停止、残りはリクエストを受けています
 
 変化: 再発の繰り返し
 対象: Deployment shop/checkout
@@ -571,8 +962,127 @@
 
 インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
 
+=== ja · 反复出现，线定在了平时的水平上 ===
+[prod] 高 · Deployment shop/checkout · 2 時間 55 分で 15 回目、毎回およそ 5 分：「memory high」のしきい値超過：現在 60.3%、しきい値 60.0% より高い。直近 3 時間はずっと 58.0%–62.0% の範囲で、このしきい値は低すぎる可能性が高いです
+
+変化: 再発の繰り返し
+対象: Deployment shop/checkout
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 这一个好了，还有没好的 ===
+[prod] 復旧 · Deployment shop/checkout · これは直りましたが、入口 ops/birch はまだ直っていません。合計 25 分続きました（コンテナ：強制終了の繰り返し）
+
+変化: 復旧
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 网站打得开了，还有没好的 ===
+[prod] 復旧 · 入口 shop/web · shop.example.com に外部から接続できるようになりました。サービス ops/birch はまだ直っていません。合計 25 分続きました
+
+変化: 復旧
+対象: 入口 shop/web
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 容器反复被终止，这一刻又起来了 ===
+[prod] 高 · Deployment shop/checkout · コンテナ：強制終了の繰り返し。たった今また起動し、リクエストは受けられますが、また落ちる可能性が高いです
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 旧的 Pod 在删，新的没起来 ===
+[prod] 高 · Deployment shop/checkout · 古い Pod を削除中で、新しい Pod はまだ起動していません。レプリカ 2 件すべて停止、今はリクエストを受けられません
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 唯一的副本照常 ===
+[prod] 高 · Deployment shop/checkout · コンテナ：エラーで終了。唯一のレプリカは今動いていて、リクエストを受けられます
+
+変化: 発生
+対象: Deployment shop/checkout
+中心の対象: Pod shop/checkout-7d4b9
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 证书快到期 ===
+[prod] 中 · 入口 shop/web · shop.example.com の証明書の残りは 6 日で、更新の形跡がありません
+
+変化: 発生
+対象: 入口 shop/web
+継続時間: 25 分
+証明書の残り日数: 6
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 证书不到一天就过期 ===
+[prod] 中 · 入口 shop/web · shop.example.com の証明書はあと 1 日以内に期限切れです（12-24 12:30 UTC）。更新の形跡がありません
+
+変化: 発生
+対象: 入口 shop/web
+継続時間: 25 分
+証明書の残り日数: 0
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 只看得到一个在用的数据库慢了 ===
+[prod] 中 · サービス shop/cart · P95 519 ms、普段は最大 58 ms（12 分続いています） · 増えた時間は主にデータベース mysql:orders（見える呼び出し元はこれだけなので、自身のクエリが遅い可能性もあります）
+
+変化: 発生
+対象: サービス shop/cart
+普段の値の根拠: 過去 7 日のこの時間帯は最大 58 ms
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 只看得到一个在调的外部地址慢了 ===
+[prod] 中 · サービス shop/cart · P95 519 ms、普段は最大 58 ms（12 分続いています） · 増えた時間は主にクラスター外のアドレス api.example.com（見える呼び出し元はこれだけなので、自身の問題の可能性もあります）
+
+変化: 発生
+対象: サービス shop/cart
+普段の値の根拠: 過去 7 日のこの時間帯は最大 58 ms
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
+=== ja · 只看得到一个在用的数据库出错 ===
+[prod] 中 · サービス shop/cart · リクエストの 12% が失敗、普段は最大 0.3%（12 分続いています） · 失敗は主にデータベース mysql:orders（見える呼び出し元はこれだけなので、自身の問題の可能性もあります）
+
+変化: 発生
+対象: サービス shop/cart
+普段の値の根拠: 過去 7 日のこの時間帯は最大 0.3%
+継続時間: 25 分
+開始時刻: 2026-12-24 03:05:00 UTC
+
+インシデントの詳細: https://atlhyper.example.com/incidents/inc-1
+
 === ja · 全集群错误日志 ===
-[prod] 中 · クラスター全体のエラーログ · 5 分間のエラーログ 1200 件、普段は 90 件。主に checkout、cart
+[prod] 中 · クラスター全体のエラーログ · 5 分間のエラーログ 1200 件、普段の 13 倍（普段は 90 件）。主に checkout、cart
 
 変化: 発生
 対象: クラスター全体のエラーログ
@@ -835,12 +1345,92 @@ Started: 2026-12-24 03:05:00 UTC
 Incident details: https://atlhyper.example.com/incidents/inc-1
 
 === en · 归组 ===
-[prod] Critical · Node node-1: not ready or rebooted; 7 objects in trouble, the node included · Node node-1, Deployment shop/checkout, Service shop/cart …
+[prod] Critical · Node node-1: not ready or rebooted; 7 objects in trouble, the node included · Node node-1, Deployment shop/checkout, Service shop/cart (7 in total)
 
 Change: Triggered
 Duration: 4 min
-Objects in the group: Node node-1, Deployment shop/checkout, Service shop/cart …
+Objects in the group: Node node-1, Deployment shop/checkout, Service shop/cart (7 in total)
 Started: 2026-12-24 03:26:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 几个应用同一分钟一起坏了 ===
+[prod] High · 3 apps broke within the same minute · contacts, gallery, billing not ready; cart.example.com and others, 5 sites in total, can’t be opened from outside; probably one cause, source not known yet
+
+Change: Triggered
+Duration: 22 min
+Objects in the group: Deployment crm/contacts, Deployment media/gallery, Deployment pay/billing not ready; cart.example.com, docs.example.com, pay.example.com, shop.example.com, www.example.com can’t be opened from outside
+Started: 2026-12-24 03:08:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 几个应用同一分钟一起坏了，毛病不一样 ===
+[prod] High · 4 apps broke within the same minute · contacts, gallery, billing not ready; catalog out of memory and killed; different problems: could be one cause, could be coincidence
+
+Change: Triggered
+Duration: 22 min
+Objects in the group: Deployment crm/contacts, Deployment media/gallery, Deployment pay/billing not ready; Deployment shop/catalog out of memory and killed
+Started: 2026-12-24 03:08:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 一起坏的又多了一个 ===
+[prod] High · 4 apps broke within the same minute · Now also: cart not ready; told before: contacts, gallery, billing; probably one cause, source not known yet
+
+Change: More joined
+Duration: 22 min
+Objects in the group: Deployment crm/contacts, Deployment media/gallery, Deployment pay/billing, Deployment shop/cart not ready
+Started: 2026-12-24 03:08:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 一起坏的好了两个，还剩一个 ===
+[prod] High · contacts out of memory and killed: still not fixed after 22 min; the other 2 that broke with it recovered
+
+Change: Reminder
+Duration: 22 min
+Objects in the group: Deployment crm/contacts out of memory and killed; Deployment media/gallery, Deployment pay/billing recovered
+Started: 2026-12-24 03:08:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 一起坏的都好了 ===
+[prod] Recovered · All 3 apps that broke together recovered: contacts, gallery, billing, after 22 min
+
+Change: Recovered
+Duration: 22 min
+Objects in the group: Deployment crm/contacts, Deployment media/gallery, Deployment pay/billing, cart.example.com, docs.example.com, pay.example.com, shop.example.com, www.example.com
+Started: 2026-12-24 03:08:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 几个服务用的同一个数据库出错 ===
+[prod] High · Database mysql:orders is failing and hurts 3 services · 55% of calls fail, usually 0%; billing, cart, orders failing requests
+
+Change: Triggered
+Duration: 22 min
+Objects in the group: Service pay/billing, Service shop/cart, Service shop/orders failing requests
+Started: 2026-12-24 03:08:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 几个服务用的同一个数据库好了 ===
+[prod] Recovered · All 3 services hurt by Database mysql:orders recovered: billing, cart, orders, after 22 min
+
+Change: Recovered
+Duration: 22 min
+Objects in the group: Service pay/billing, Service shop/cart, Service shop/orders
+Started: 2026-12-24 03:08:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 进来的路断了 ===
+[prod] High · Deployment edge/tunnel went down, 5 sites can’t be opened from outside · cart.example.com, docs.example.com, pay.example.com (5 in total)
+
+Change: Triggered
+Duration: 22 min
+Objects in the group: Deployment edge/tunnel not ready; cart.example.com, docs.example.com, pay.example.com, shop.example.com, www.example.com can’t be opened from outside
+Started: 2026-12-24 03:08:00 UTC
 
 Incident details: https://atlhyper.example.com/incidents/inc-1
 
@@ -857,13 +1447,45 @@ Started: 2026-12-24 03:05:00 UTC
 Incident details: https://atlhyper.example.com/incidents/inc-1
 
 === en · 监控数据断了 ===
-[prod] High · Monitoring data lost · No new monitoring data is coming in
+[prod] High · Monitoring data lost · No new monitoring data for 12 min, so AtlHyper can’t tell whether your apps are fine: check the collector in the Station first
 
 Change: Triggered
 Duration: 12 min
 Not watched meanwhile: Error rate, latency, request volume and error logs of services, whether sites open from outside, and node disks: AtlHyper won’t notify you if these get worse. Pods, nodes and Jobs are still watched. Open incidents stay as they are and aren’t marked as recovered
 Check first: whether the collector (OTel Collector) has stopped, then whether it gets errors writing to ClickHouse
 Started: 2026-12-24 03:18:00 UTC
+
+=== en · 存监控数据的库查不了 ===
+[prod] High · Monitoring data lost · ClickHouse, which stores the monitoring data, hasn’t answered queries for 40 min, so AtlHyper can’t tell whether your apps are fine: check whether it is running
+
+Change: Triggered
+Duration: 40 min
+Not watched meanwhile: Error rate, latency, request volume and error logs of services, whether sites open from outside, and node disks: AtlHyper won’t notify you if these get worse. Pods, nodes and Jobs are still watched. Open incidents stay as they are and aren’t marked as recovered
+Check first: whether the ClickHouse that stores monitoring data is running and has disk space, then whether the Station can reach it
+Started: 2026-12-24 02:50:00 UTC
+
+=== en · 监控数据断了，再提醒 ===
+[prod] High · Monitoring data lost · No new monitoring data for 4h, so AtlHyper can’t tell whether your apps are fine: check the collector in the Station first
+
+Change: Reminder
+Duration: 4h
+Not watched meanwhile: Error rate, latency, request volume and error logs of services, whether sites open from outside, and node disks: AtlHyper won’t notify you if these get worse. Pods, nodes and Jobs are still watched. Open incidents stay as they are and aren’t marked as recovered
+Check first: whether the collector (OTel Collector) has stopped, then whether it gets errors writing to ClickHouse
+Started: 2026-12-23 23:30:00 UTC
+
+=== en · 监控数据又有了，断着的时候一个服务坏过又好了 ===
+[prod] Recovered · Monitoring data lost · Monitoring data is coming in again; meanwhile catalog failed for about 26 min, fine again now
+
+Change: Recovered
+Duration: 40 min
+Started: 2026-12-24 02:50:00 UTC
+
+=== en · 监控数据又有了，断着的时候好几个坏过又好了 ===
+[prod] Recovered · Monitoring data lost · Monitoring data is coming in again; meanwhile catalog failed for about 26 min, cart failed for about 26 min, search was slow for about 12 min (4 in total), all fine again now
+
+Change: Recovered
+Duration: 40 min
+Started: 2026-12-24 02:50:00 UTC
 
 === en · 一台节点的时钟慢 ===
 [prod] Medium · Node node-3 · its clock is 4 min 5 s behind the other machines, so times on its logs and traces are off by that much. Not urgent, detection still works; check its time sync (NTP)
@@ -908,7 +1530,31 @@ Started: 2026-12-24 03:05:00 UTC
 Incident details: https://atlhyper.example.com/incidents/inc-1
 
 === en · 内存撑满 ===
-[prod] Medium · Deployment shop/checkout · Container app hit its memory limit of 512Mi and was killed at 12-24 03:27 UTC. It came back up on its own
+[prod] Medium · Deployment shop/checkout · Container app hit its memory limit of 512Mi and was killed at 12-24 03:27 UTC. 1 of 2 replicas down, the rest still serve requests
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Details: Look at its memory curve first: a steady climb is usually a leak; after a sudden spike, check what it was handling at that moment
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 内存反复撑满，这一刻都在跑 ===
+[prod] High · Deployment shop/checkout · Memory hit its limit of 512Mi and it keeps getting killed, 2 restarts so far; running again now, but it will most likely happen again
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Details: Look at its memory curve first: a steady climb is usually a leak; after a sudden spike, check what it was handling at that moment
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 内存反复撑满，接不了请求 ===
+[prod] Critical · Deployment shop/checkout · Memory hit its limit of 512Mi and it keeps getting killed, 6 restarts so far; its only replica is down, can’t serve requests now
 
 Change: Triggered
 Object: Deployment shop/checkout
@@ -955,7 +1601,7 @@ Started: 2026-12-24 03:05:00 UTC
 Incident details: https://atlhyper.example.com/incidents/inc-1
 
 === en · 反复出现 ===
-[prod] High · Deployment shop/checkout · Keeps coming back, time no. 3: Container keeps crashing; 1 of 3 replicas down, the rest still serve requests
+[prod] High · Deployment shop/checkout · Happened 14 times in 3h, about 4 min each: Container keeps crashing; 1 of 3 replicas down, the rest still serve requests
 
 Change: Keeps coming back
 Object: Deployment shop/checkout
@@ -966,8 +1612,127 @@ Started: 2026-12-24 03:05:00 UTC
 
 Incident details: https://atlhyper.example.com/incidents/inc-1
 
+=== en · 反复出现，线定在了平时的水平上 ===
+[prod] High · Deployment shop/checkout · Happened 15 times in 2h 55m, about 5 min each: “memory high” crossed: now 60.3%, above 60.0%; it has stayed between 58.0% and 62.0% for the last 3h, so this line is probably set too low
+
+Change: Keeps coming back
+Object: Deployment shop/checkout
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 这一个好了，还有没好的 ===
+[prod] Recovered · Deployment shop/checkout · this one is fine again, but Ingress ops/birch isn’t fixed yet; recovered after 25 min (Container keeps crashing)
+
+Change: Recovered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 网站打得开了，还有没好的 ===
+[prod] Recovered · Ingress shop/web · shop.example.com opens from outside again, but Service ops/birch isn’t fixed yet; recovered after 25 min
+
+Change: Recovered
+Object: Ingress shop/web
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 容器反复被终止，这一刻又起来了 ===
+[prod] High · Deployment shop/checkout · Container keeps crashing; just started again and serving requests for now, but will probably go down again
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 旧的 Pod 在删，新的没起来 ===
+[prod] High · Deployment shop/checkout · The old Pod is being deleted and the new one isn’t up yet; all 2 replicas are down, can’t serve requests now
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 唯一的副本照常 ===
+[prod] High · Deployment shop/checkout · Container exited with an error; its only replica is up right now and serving requests
+
+Change: Triggered
+Object: Deployment shop/checkout
+Leading object: Pod shop/checkout-7d4b9
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 证书快到期 ===
+[prod] Medium · Ingress shop/web · The certificate of shop.example.com has 6 days left, with no sign of renewal
+
+Change: Triggered
+Object: Ingress shop/web
+Duration: 25 min
+Days left on the certificate: 6
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 证书不到一天就过期 ===
+[prod] Medium · Ingress shop/web · The certificate of shop.example.com expires in less than a day (12-24 12:30 UTC), with no sign of renewal
+
+Change: Triggered
+Object: Ingress shop/web
+Duration: 25 min
+Days left on the certificate: 0
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 只看得到一个在用的数据库慢了 ===
+[prod] Medium · Service shop/cart · P95 519 ms, usually at most 58 ms, for 12 min · most of the extra time is spent in Database mysql:orders (this is the only caller visible, so its own queries may be slow)
+
+Change: Triggered
+Object: Service shop/cart
+How “usually” is measured: at most 58 ms at this time over the last 7 days
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 只看得到一个在调的外部地址慢了 ===
+[prod] Medium · Service shop/cart · P95 519 ms, usually at most 58 ms, for 12 min · most of the extra time is spent in External address api.example.com (this is the only caller visible, so the problem may be its own)
+
+Change: Triggered
+Object: Service shop/cart
+How “usually” is measured: at most 58 ms at this time over the last 7 days
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
+=== en · 只看得到一个在用的数据库出错 ===
+[prod] Medium · Service shop/cart · 12% of requests failing, usually at most 0.3%, for 12 min · most of the failures come from Database mysql:orders (this is the only caller visible, so the problem may be its own)
+
+Change: Triggered
+Object: Service shop/cart
+How “usually” is measured: at most 0.3% at this time over the last 7 days
+Duration: 25 min
+Started: 2026-12-24 03:05:00 UTC
+
+Incident details: https://atlhyper.example.com/incidents/inc-1
+
 === en · 全集群错误日志 ===
-[prod] Medium · Cluster-wide error logs · 1200 error logs in 5 min, usually 90; mostly from checkout, cart
+[prod] Medium · Cluster-wide error logs · 1200 error logs in 5 min, 13× the usual 90; mostly from checkout, cart
 
 Change: Triggered
 Object: Cluster-wide error logs

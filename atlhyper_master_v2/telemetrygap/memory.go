@@ -44,6 +44,14 @@ func (s State) Fresh(now time.Time) bool {
 	return !s.JudgedAt.IsZero() && now.Sub(s.JudgedAt) <= cluster.SnapshotStaleAfter
 }
 
+// There 主控的钟的 at，照集群自己的钟是几点
+func (s State) There(at time.Time) time.Time {
+	if s.newest.IsZero() {
+		return at
+	}
+	return at.Add(s.newest.Sub(s.LastDataAt))
+}
+
 // Memory 各集群最近一次的判断（并发安全）
 type Memory struct {
 	mu     sync.Mutex

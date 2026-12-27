@@ -1,6 +1,7 @@
 package alert
 
 import (
+	"cmp"
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -63,7 +64,8 @@ func (a *Alert) TitleText(c *wording.Copy) string {
 	case TitleCoGroupEntry:
 		return wording.Fill(c.OneCause.TitleEntry, "object", aiops.DescribeEntityIn(c, sharedKey(p["type"], p["target"])), "n", p["count"])
 	case TitleCoGroupDependency:
-		return wording.Fill(c.OneCause.TitleDependency, "shared", wording.Fill(c.OneCause.Shared[p["shared"]], "name", p["sharedName"]), "n", p["count"])
+		sentence := map[string]string{CoGroupHowFailing: c.OneCause.TitleFailing, CoGroupHowSlow: c.OneCause.TitleSlow}[p["how"]]
+		return wording.Fill(cmp.Or(sentence, c.OneCause.TitleDependency), "object", aiops.DescribeEntityIn(c, aiops.EntityKey("", p["shared"], p["sharedName"])), "n", p["count"])
 	}
 	return a.Title // K8s 事件：类型、名字、原因本来就是原文
 }

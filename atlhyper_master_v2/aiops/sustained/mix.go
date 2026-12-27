@@ -135,8 +135,13 @@ func (c *clusterTrack) mixOf(tr *track, now, before time.Time, bad ...span) *mix
 	if usual == nil {
 		return nil
 	}
-	m, covered := &mixture{n: tr.ring[len(tr.ring)-1].n}, 0.0
-	for _, row := range c.operations[tr.key] {
+	return mixtureOf(tr.ring[len(tr.ring)-1].n, c.operations[tr.key], usual)
+}
+
+// mixtureOf 服务的 n 个请求由哪些接口组成；接口的数不全时为 nil
+func mixtureOf(n float64, rows []*apm.OperationStats, usual map[string]*usualOperation) *mixture {
+	m, covered := &mixture{n: n}, 0.0
+	for _, row := range rows {
 		one := reading{n: float64(row.SpanCount), errs: float64(row.ErrorCount), meanMs: row.AvgDurationMs, p50: row.P50Ms, p95: row.P95Ms, p99: row.P99Ms}
 		if one.n == 0 {
 			continue
@@ -177,55 +182,13 @@ func (c *clusterTrack) usualOperations(tr *track, now, before time.Time, bad []s
 			return m.operations
 		}
 	}
-	out, read := map[string]*usualOperation{}, false
-	for _, hour := range hours {
-		rows, known, waiting := c.hours.operationsAt(hour, tr.key, now)
-		if waiting {
-			return nil
-		}
-		read = read || known
-		for i := range rows {
-			row := &rows[i]
-			one := out[row.Operation]
-			if one == nil {
-				one = &usualOperation{}
-				out[row.Operation] = one
-			}
-			if one.latency.Add(row.Latency, row.MinNs, row.MaxNs) != nil {
-				continue // 读不了的不算进平时
-			}
-			one.requests, one.failed = one.requests+float64(row.Count), one.failed+float64(row.Errors)
-		}
-	}
-	if !read {
+	out, waiting := c.hours.usualOperations(tr.key, hours, now, minHour)
+	if waiting || out == nil {
 		return nil
-	}
-	for name, one := range out {
-		if one.requests < minHour { // 平时几乎没人用的，说不出平时什么样
-			delete(out, name)
-		}
 	}
 	tr.mixes = append(tr.mixes, usualMix{hours: hours, operations: out})
 	tr.mixes = tr.mixes[max(len(tr.mixes)-mixesKept, 0):]
 	return out
-}
-
-// hoursLike 平时看哪几个整点小时：前几天同一时刻前后各放宽一小时，与 before 之前的几个小时（取法同 usualAt）
-func hoursLike(now, before time.Time, bad []span) (hours []time.Time) {
-	add := func(h time.Time) {
-		if !h.Add(time.Hour).After(before) && !slices.ContainsFunc(bad, func(s span) bool { return s.covers(h) }) {
-			hours = append(hours, h)
-		}
-	}
-	for day := 1; day <= CompareDays; day++ {
-		for around := -1; around <= 1; around++ {
-			add(now.UTC().Truncate(time.Hour).Add(time.Duration(around-24*day) * time.Hour))
-		}
-	}
-	for back := 1; back <= earlierHours; back++ {
-		add(before.UTC().Truncate(time.Hour).Add(-time.Duration(back) * time.Hour))
-	}
-	return hours
 }
 
 // blameMix 过了线的，看是不是只因为请求换了一批接口；不是的，记下主要是哪个接口

@@ -41,7 +41,7 @@ const (
 	TitleCoGroupTogether = "cogroup_together"
 	// TitleCoGroupEntry 从外面进来都要经过的组件坏了、几个入口一起打不开的那一条：{count} {targets} {type} {target}（那个组件）
 	TitleCoGroupEntry = "cogroup_entry"
-	// TitleCoGroupDependency 被同一个数据库、外部地址拖坏的几起合成的那一条：{count} {targets} {shared} {sharedName}
+	// TitleCoGroupDependency 被同一个数据库、外部地址拖坏的几起合成的那一条：{count} {targets} {shared} {sharedName} {how}（CoGroupHow*，说不准为空）
 	TitleCoGroupDependency = "cogroup_dependency"
 )
 
@@ -103,7 +103,8 @@ func TitlePhraseOf(a Alert) (string, map[string]string) {
 func coGroupTitle(a Alert, check string) (string, map[string]string) {
 	params := map[string]string{"count": a.Details[DetailCoGroupSize], "targets": a.Details[DetailCoGroupTargets]}
 	if keys := a.Details[DetailCoGroupTargetKeys]; keys != "" { // 加这一项之前落库的没有
-		params["objects"] = titleObjects(strings.Split(keys, ","))
+		list := strings.Split(keys, ",")
+		params["objects"] = titleObjects(list[:min(len(list), titleObjectsMost)])
 	}
 	switch check {
 	case ProbeCheckUnreachable:
@@ -142,10 +143,14 @@ func oneCauseTitle(a Alert, check string, params map[string]string) (string, map
 	}
 	params["shared"], params["sharedName"] = kind, name
 	if check == CoGroupCheckDependency {
+		params["how"] = a.Details[DetailCoGroupHow]
 		return TitleCoGroupDependency, params
 	}
 	return TitleCoGroupTogether, params
 }
+
+// titleObjectsMost 送达记录的标题里最多带几个对象
+const titleObjectsMost = 5
 
 // titleObjects 几个对象写成「类型|命名空间/名字」，逗号分隔；域名没有类型。实体键怎么拆只有后端一处，界面不自己拆
 func titleObjects(keys []string) string {

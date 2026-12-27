@@ -9850,8 +9850,8 @@ components:
                 $ref: '#/components/schemas/ReleaseAfterState'
               kind:
                 type: string
-                enum: ['', errors, slower]
-                description: 变差过的、发布前就在变差的、只在换版时变差过的是哪一样（错误变多 / 变慢）；都不是为空串
+                enum: ['', gone, errors, slower]
+                description: 变差过的、发布前就在变差的、只在换版时变差过的是哪一样（请求几乎没了 / 错误变多 / 变慢）；都不是为空串
               count:
                 type: integer
                 description: 几个服务是这种情形
@@ -9903,11 +9903,11 @@ components:
             properties:
               kind:
                 type: string
-                enum: [errors, slower]
+                enum: [gone, errors, slower]
               metric:
                 type: string
-                enum: [errorPct, p95Ms, p99Ms]
-                description: 变慢按 P99 判，写 P95 从多少到多少；P95 没涨、发布前没有请求、发布前就在变慢的写 P99
+                enum: [perMinute, errorPct, p95Ms, p99Ms]
+                description: perMinute 请求几乎没了（发布前够数、之后不到一成，别的服务没有一起少）：每分钟几个请求；变慢按 P99 判，写 P95 从多少到多少；P95 没涨、发布前没有请求、发布前就在变慢的写 P99
               before:
                 type: number
                 nullable: true
@@ -10343,11 +10343,12 @@ components:
     ReleaseVerdictMetric:
       type: object
       additionalProperties: false
-      required: [metric, after, high, worse, already, blip, byChance]
+      required: [metric, after, high, worse, already, blip, byChance, daily, mix]
       properties:
         metric:
           type: string
-          enum: [errorPct, p99Ms]
+          enum: [requests, errorPct, p99Ms]
+          description: requests 请求几乎没了：after 之后每分钟几个请求，high 发布前每分钟几个
         after:
           type: number
           description: 发布后的值（错误率是 0–100 的百分数，P99 是毫秒）
@@ -10366,6 +10367,12 @@ components:
         byChance:
           type: boolean
           description: 高过上沿的只是碰巧几个请求，不算变慢、错误变多
+        daily:
+          type: boolean
+          description: 高过上沿，可是前几天这个时候都这样（每天的批处理），不是这次发布带来的
+        mix:
+          type: boolean
+          description: 高过上沿的只是因为慢的（失败多的）接口用得多了，每个接口都和自己平时一样，不是这次发布带来的
     ReleaseWindow:
       type: object
       additionalProperties: false
@@ -11274,7 +11281,7 @@ components:
         code:
           type: string
           enum: [incident_risk, incident_problem, incident_condition, agent_offline, telemetry_gap, clock_off, node_clock_off, node_agent_gone, node_agents_gone, traces_sampled, requests_fewer, probe_unreachable, cert_expiring, k8s_event, cogroup_probe_unreachable, cogroup_cert_expiring, cogroup_condition, cogroup_replicas, cogroup_node, cogroup_platform, cogroup_release, cogroup_together, cogroup_entry, cogroup_dependency]
-          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / node_clock_off {cluster, node}（一台节点的时钟与别的机器差得多） / node_agent_gone {cluster, node}（一台节点上的 Agent 断了） / node_agents_gone {cluster}（全部节点上的 Agent 都断了） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 含它）/ cogroup_dependency {count, targets, shared, sharedName}（被同一个数据库或外部地址拖坏的几起）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / telemetry_gap {cluster} / clock_off {cluster}（集群的时钟与主控差得多） / node_clock_off {cluster, node}（一台节点的时钟与别的机器差得多） / node_agent_gone {cluster, node}（一台节点上的 Agent 断了） / node_agents_gone {cluster}（全部节点上的 Agent 都断了） / traces_sampled {cluster}（链路只剩平时的一部分） / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时写一共几个；cogroup_* 另带 objects = 同样几个对象写成「类型|命名空间/名字」、逗号分隔，域名没有类型（写成「|域名」），页面按类型写成各自的语言，改版前的没有）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）/ cogroup_platform {count, targets, node, signal, cause}（同上，节点出的是集群底层的事——Pod 网络不通、磁盘写入很慢、etcd 不正常；signal、cause 同 incident_problem）/ cogroup_release {count, targets, app, revision}（同一次发布带出的几起合成的那一条；app 是同步的应用，revision 是提交号前 7 位）/ cogroup_together {count, targets}（同一分钟一起坏的几处合成的那一条，count 几个应用；看得出共同点时另带 shared、sharedName，同 AIOpsSharedObject 的 kind 与名字）/ cogroup_entry {count, targets, type, target}（从外面进来都要经过的组件断了、经过它的入口一起打不开；type、target 是那个组件，count 几个网址打不开）/ cogroup_dependency {count, targets, shared, sharedName, how}（被同一个数据库或外部地址拖坏的几个服务；how = failing 它在出错 / slow 变慢，说不准为空）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
         params:
           type: object
           additionalProperties:
@@ -11348,7 +11355,7 @@ components:
           type: integer
           nullable: true
           minimum: 1
-          description: kind = reoccurring 时这一轮反复的第几次（与发出去的消息同一个数）；其余种类与改版前的记录为 null
+          description: kind = reoccurring 时这一轮反复里第几次坏，第一次也算（与发出去的消息同一个数）；其余种类与改版前的记录为 null
         createdAt:
           type: string
         updatedAt:
@@ -11737,7 +11744,7 @@ components:
           nullable: true
           type: object
           additionalProperties: false
-          required: [unit, now, usual, bound, since]
+          required: [unit, now, usual, bound, since, times]
           properties:
             unit:
               type: string
@@ -11757,6 +11764,9 @@ components:
               type: string
               format: date-time
               nullable: true
+            times:
+              type: integer
+              description: 条数是平时的几倍；不是条数、不到三倍、不知道平时的为 0
         operation:
           description: 主要是哪个接口；说不出是哪一个为 null
           nullable: true
@@ -12990,7 +13000,7 @@ components:
     AIOpsIncidentCoGroup:
       type: object
       additionalProperties: false
-      required: [id, representative, kind, size, windowSeconds, members, release, shared, ongoing]
+      required: [id, representative, kind, size, apps, alike, windowSeconds, members, release, shared, ongoing]
       properties:
         id:
           type: string
@@ -13001,10 +13011,16 @@ components:
         kind:
           type: string
           enum: [simultaneous, replicas, node, release, together, entry, dependency]
-          description: together = 本来互不相干的 3 处以上，真的坏起的时刻相差不超过 2 分钟（自己刚发布过的、平时就常常坏的、节点正在出事或腾空的不算）：多半是同一个原因，源头还不知道；entry = 从外面进来都要经过的组件（集群设置里声明的，或路由挂的网关背后的工作负载）坏了，同一时刻经过它的 2 个以上入口从外面打不开（代表是那个组件）；dependency = 同一刻被同一个数据库、集群外面的地址拖慢或拖出错的几起（那一处自己没有事件，在 shared）；release = 同一次发布带出的几起（风险状态机开的事件：主体是工作负载，这一轮开始前 10 分钟之内到开始后 1 分钟有一次同步带来、带提交号的发布；同一个同步应用、同一个提交；哪一次发布在 release）；simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个工作负载、同一种问题且原因相同、同一个容器名）；node = 一台节点出事（不就绪、重启，或集群底层出了问题）时一起出的几起（代表是节点自己那一起；组员是对象在这台节点上的事件：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service；集群底层出事时还有同一时刻出事的别的节点、从外面打不开的入口）
+          description: together = 本来互不相干的 3 处以上，真的坏起的时刻相差不超过 2 分钟（自己刚发布过的、自己说得清为什么坏的〔内存到了上限、拉不到镜像、配置有误〕、平时就常常坏的、节点正在出事或腾空的不算），源头还不知道，是不是同一个原因看 alike；entry = 从外面进来都要经过的组件（集群设置里声明的，或路由挂的网关背后的工作负载）坏了，同一时刻经过它的 2 个以上入口从外面打不开（代表是那个组件）；dependency = 同一刻被同一个数据库、集群外面的地址拖慢或拖出错的几起（那一处自己没有事件，在 shared）；release = 同一次发布带出的几起（风险状态机开的事件：主体是工作负载，这一轮开始前 10 分钟之内到开始后 1 分钟有一次同步带来、带提交号的发布；同一个同步应用、同一个提交；哪一次发布在 release）；simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个工作负载、同一种问题且原因相同、同一个容器名）；node = 一台节点出事（不就绪、重启，或集群底层出了问题）时一起出的几起（代表是节点自己那一起；组员是对象在这台节点上的事件：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service；集群底层出事时还有同一时刻出事的别的节点、从外面打不开的入口）
         size:
           type: integer
           description: 组里一共几起（含代表）
+        apps:
+          type: integer
+          description: together、entry、dependency 时：真的坏了几个应用（同一个应用的工作负载与服务算一个，从外面打不开的入口算它背后坏了的那个）；只看得到入口、其余几种为 0。通知里写的是同一个数
+        alike:
+          type: boolean
+          description: 各处是不是同一类毛病（都没就绪、都在报错……）：together 时为真写「多半是同一个原因」，为假写「可能是同一个原因，也可能是碰巧」；其余几种一律为真
         ongoing:
           type: integer
           description: 其中还在进行（警告 / 事件中）的几起，含代表；代表已经好了、它不为 0 时，里面还有没跟着好的
@@ -14312,7 +14328,7 @@ components:
           type: integer
           minimum: 0
           maximum: 86400
-          description: 同一个告警恢复通知发出后这么久内又触发算反复（第 2 次起合并成「反复出现，已第 N 次」）；0 = 不合并
+          description: 同一个告警恢复通知发出后这么久内又触发算反复（又触发第 2 次起合并成「反复出现」，写第几次坏、每次大约多久）；0 = 不合并
         reoccurSettleSeconds:
           type: integer
           minimum: 0
@@ -14322,7 +14338,7 @@ components:
           type: integer
           minimum: 0
           maximum: 86400
-          description: 「反复出现，已第 N 次」至多这么久一条（严重度升高、成员变多不受限）
+          description: 「反复出现」至多这么久一条（严重度升高、成员变多不受限）
     NotifyReceiverRef:
       type: object
       additionalProperties: false
@@ -25421,6 +25437,7 @@ components:
       - service.release_slower
       - service.release_slower_usual
       - service.release_errors
+      - service.release_gone
       - service.release_recovered
       - service.release_unread
       - service.release_unclear
@@ -25431,9 +25448,11 @@ components:
       - watch.release_slower
       - watch.release_slower_usual
       - watch.release_errors
+      - watch.release_gone
       - brief.scope_but
       - brief.release_slower
       - brief.release_errors
+      - brief.release_gone
       - brief.release_worse
       - brief.unsure
       - services.ok_some

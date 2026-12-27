@@ -386,7 +386,7 @@ func TestIncidentAlert_MemoryKill(t *testing.T) {
 	}
 	noLimit := kill
 	noLimit.Limit, noLimit.Back, noLimit.Pods = "", false, 3
-	if got := noLimit.WordsIn(wording.Of(wording.Chinese)); !strings.Contains(got, "节点的内存不够，容器 checkout（没设上限）") || !strings.Contains(got, "一共 3 个 Pod；还没都起来") {
+	if got := noLimit.WordsIn(wording.Of(wording.Chinese), ""); !strings.Contains(got, "节点的内存不够，容器 checkout（没设上限）") || !strings.Contains(got, "一共 3 个 Pod；还没都起来") {
 		t.Errorf("没设上限的写成了 %s", got)
 	}
 }

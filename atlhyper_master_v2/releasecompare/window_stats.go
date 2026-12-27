@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops/sustained"
 	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/serviceresolve"
@@ -25,6 +26,22 @@ type windowStats struct {
 	clusterID   string
 	left, asked int
 	got         map[span][]apmRow
+	// usual 前几天这个时候、各接口平时的样子（主控自己存着的）；没接上为 nil
+	usual *sustained.UsualHours
+}
+
+// othersPerMinute 这一段里别的服务合起来每分钟几个请求；这一段还没查过时 ok 为假
+func (s *windowStats) othersPerMinute(w span, id serviceresolve.TracedIdentity) (v float64, ok bool) {
+	rows, ok := s.got[w]
+	if !ok || !w.to.After(w.from) {
+		return 0, false
+	}
+	for _, r := range rows {
+		if r.Name != id.Name || r.Namespace != id.Namespace {
+			v += float64(r.SpanCount)
+		}
+	}
+	return v / w.to.Sub(w.from).Minutes(), true
 }
 
 func (s *windowStats) of(ctx context.Context, w span, id serviceresolve.TracedIdentity) (*model.ReleaseWindow, error) {

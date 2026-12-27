@@ -1,6 +1,7 @@
 package alert
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -32,8 +33,16 @@ var plainSummaries = map[SummaryCode]func(t *wording.SummaryCopy) string{
 // Text 写成一句。次序：出了什么事（带数）→ 还接不接得了请求 → 谁引起的；细节在 More
 func (f *SummaryFacts) Text(c *wording.Copy) string {
 	t := &c.Summary
+	if !f.Since.IsZero() && f.At.After(f.Since) {
+		switch span := c.Duration(f.At.Sub(f.Since)); f.Code {
+		case SummaryTelemetryNoData:
+			return wording.Fill(c.Timed.TelemetryNoDataFor, "span", span)
+		case SummaryTelemetryFailed:
+			return wording.Fill(c.Timed.TelemetryQueryFailedFor, "span", span)
+		}
+	}
 	if plain, ok := plainSummaries[f.Code]; ok {
-		return plain(t)
+		return f.withMissed(c, plain(t))
 	}
 	switch f.Code {
 	case SummaryClockBehind:
@@ -70,6 +79,14 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		if f.Inner.Code == SummaryRecurred { // 前面已经说了反复，不再说一遍「又出现了」
 			rest = f.Inner.now(c)
 		}
+		rest += aroundTheLine(c, f.Inner.Condition)
+		if r := f.Round; r != nil && r.EachSeconds > 0 {
+			span, each := c.Duration(time.Duration(r.Seconds)*time.Second), time.Duration(r.EachSeconds)*time.Second
+			if each < time.Minute {
+				return wording.Fill(c.Timed.ReoccurringBlinks, "span", span, "n", f.Count, "rest", rest)
+			}
+			return wording.Fill(c.Timed.ReoccurringIn, "span", span, "n", f.Count, "each", c.Duration(each), "rest", rest)
+		}
 		return wording.Fill(t.Reoccurring, "n", f.Count, "rest", rest)
 	case SummaryRiskCleared:
 		return f.lasted(c)
@@ -81,6 +98,9 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 		}
 		return wording.Fill(t.ProbeOpensAgain, "host", f.Detector.Target, "span", f.lasted(c))
 	case SummaryGroupRecovered:
+		if f.Group.oneCause() {
+			return f.oneCauseOver(c)
+		}
 		if len(f.Left) > 0 { // 后面接着写还没好的，前面不说全都好了
 			return wording.Fill(t.GroupRecoveredSome, "span", f.lasted(c))
 		}
@@ -90,16 +110,10 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 	case SummaryNewUsual:
 		return wording.Fill(t.NewUsual, "who", f.NewUsual.Actor, "at", f.At.UTC().Format(wording.ShortTime), "levels", aiops.LevelsIn(c, f.NewUsual.Items))
 	case SummaryGroup:
-		targets := GroupTargetsText(c, f.Group.Targets, f.Count)
-		switch shared := f.Group.Shared; {
-		case f.Group.Recovered > 0:
-			return wording.Fill(c.OneCause.Partly, "n", f.Group.Recovered, "targets", GroupTargetsText(c, f.Group.Targets, f.Count-f.Group.Recovered))
-		case f.Group.Check == CoGroupCheckTogether && shared != nil:
-			return wording.Fill(c.OneCause.TogetherShared, "shared", wording.Fill(c.OneCause.Shared[shared.Kind], "name", shared.Title()), "targets", targets)
-		case f.Group.Check == CoGroupCheckTogether:
-			return wording.Fill(c.OneCause.Together, "targets", targets)
+		if f.Group.oneCause() {
+			return f.oneCauseText(c, c.Duration(f.At.Sub(f.Since)))
 		}
-		return targets
+		return GroupTargetsText(c, f.Group.Targets, f.Count)
 	case SummaryRaw:
 		return f.Raw
 	}
@@ -129,6 +143,20 @@ func (f *SummaryFacts) StillBad(c *wording.Copy, span string) string {
 	if p := said.Problem; p != nil && p.Usual != nil { // 前面已经写了多久
 		short := *said
 		short.At, said = time.Time{}, &short
+	}
+	if f.SaysWho() { // 还剩谁、已经多久都写在里面了
+		return f.oneCauseText(c, span)
+	}
+	if f.Code == SummaryGroup && f.Group.oneCause() { // 又提醒一次：不分哪几处是后来的
+		whole, group := *f, *f.Group
+		group.Parties = slices.Clone(group.Parties)
+		for i := range group.Parties {
+			group.Parties[i].Added = false
+		}
+		whole.Group, f = &group, &whole
+	}
+	if _, plain := plainSummaries[f.Code]; plain { // 集群一层的几件：说的就是现在怎样，断了多久写在里面
+		return f.Text(c)
 	}
 	what := said.now(c)
 	if f.Code == SummaryGroup || f.Code == SummaryRaw || f.Code == SummaryOverdue {
@@ -201,11 +229,31 @@ func (f *SummaryFacts) lasted(c *wording.Copy) string {
 	}
 	switch {
 	case len(f.Left) > 0:
-		return joined(c, text, wording.Fill(c.Now.StillLeft, "list", GroupTargetsText(c, f.Left[:min(len(f.Left), leftListed)], len(f.Left))))
+		switch {
+		case f.Group == nil && f.Code != SummaryRiskCleared:
+			return wording.Fill(c.Now.OthersLeft, "list", f.leftText(c), "rest", text)
+		case f.Group == nil:
+			return wording.Fill(c.Now.OnlyThisBack, "list", f.leftText(c), "rest", text)
+		}
+		return joined(c, text, wording.Fill(c.Now.StillLeft, "list", f.leftText(c)))
+	case f.Together > 0 && f.Group.oneCause():
+		return joined(c, text, wording.Fill(c.OneCause.Also, "n", f.Together))
 	case f.Together > 0:
 		return joined(c, text, wording.Fill(c.Now.TogetherToo, "n", f.Together))
 	}
 	return text
+}
+
+// leftText 还没好的几个；同一个应用的入口、服务、工作负载只写一个
+func (f *SummaryFacts) leftText(c *wording.Copy) string {
+	var each []string
+	seen := map[string]bool{}
+	for _, key := range f.Left {
+		if app := aiops.AppKey(key); !seen[app] {
+			seen[app], each = true, append(each, key)
+		}
+	}
+	return GroupTargetsText(c, each[:min(len(each), leftListed)], len(each))
 }
 
 // overdue 计划内的中断转成正常故障：先说坏成什么样，再说原来为什么没报。到点了读不到数据的，写不知道
@@ -220,7 +268,7 @@ func (f *SummaryFacts) overdue(c *wording.Copy) string {
 	return wording.Fill(c.Summary.OverdueThenWhat, "what", f.now(c), "overdue", why)
 }
 
-// GroupTargetsText 一组里前几个对象：每个写成「类型 命名空间/名字」（域名原样）；没列完的末尾写 …
+// GroupTargetsText 一组里前几个对象：每个写成「类型 命名空间/名字」（域名原样）；没列完的写一共几个
 func GroupTargetsText(c *wording.Copy, targets []string, count int) string {
 	names := make([]string, len(targets))
 	for i, target := range targets {
@@ -228,7 +276,7 @@ func GroupTargetsText(c *wording.Copy, targets []string, count int) string {
 	}
 	listed := strings.Join(names, c.Words.ListSeparator)
 	if count > len(targets) {
-		listed += " …"
+		return wording.Fill(c.OneCause.Listed, "list", listed, "n", count)
 	}
 	return listed
 }

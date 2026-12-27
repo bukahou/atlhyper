@@ -204,15 +204,18 @@ func headLabel(c *wording.Copy, item *Item) string {
 func itemHead(c *wording.Copy, item *Item, now time.Time) string {
 	a := &item.Alert
 	subject := aiops.DescribeEntityIn(c, a.Label(alert.LabelSubject))
-	if subject == "" {
+	switch {
+	case a.SummaryFacts.SaysWho():
+		subject = ""
+	case subject == "":
 		subject = a.TitleText(c)
 	}
 	summary := a.SummaryText(c)
 	if item.Kind == alert.KindRepeat && a.SummaryFacts != nil {
 		summary = a.SummaryFacts.StillBad(c, c.Duration(alertDuration(a, now)))
 	}
-	parts := []string{headLabel(c, item), subject}
-	for _, part := range []string{summary, linkedRootText(c, a)} {
+	parts := []string{headLabel(c, item)}
+	for _, part := range []string{subject, summary, linkedRootText(c, a)} {
 		if part != "" {
 			parts = append(parts, part)
 		}
@@ -304,26 +307,6 @@ func alertDuration(a *alert.Alert, now time.Time) time.Duration {
 	return now.Sub(a.StartsAt)
 }
 
-// KindText 变化的说法；没登记的照原码
-func KindText(c *wording.Copy, kind alert.Kind) string {
-	if text, ok := c.Message.Kinds[string(kind)]; ok {
-		return text
-	}
-	return string(kind)
-}
-
-// SeverityText 严重度的中文说法（给模型看的策略说明用）
-func SeverityText(severity alert.Severity) string {
-	return severityText(wording.Of(wording.Default), severity)
-}
-
-func severityText(c *wording.Copy, severity alert.Severity) string {
-	if text, ok := c.Words.Severities[string(severity)]; ok {
-		return text
-	}
-	return string(severity)
-}
-
 // truncateRunes 按字符数截断，被截断时以省略号结尾
 func truncateRunes(text string, limit int) string {
 	runes := []rune(text)
@@ -386,6 +369,9 @@ func impactOutcomeText(c *wording.Copy, a *alert.Alert) string {
 
 // groupTargetsText 一组里前几个对象；以前落库的没有实体键，照当时写好的原文
 func groupTargetsText(c *wording.Copy, a *alert.Alert) string {
+	if parties := a.SummaryFacts.PartiesText(c); parties != "" {
+		return parties
+	}
 	keys := a.Detail(alert.DetailCoGroupTargetKeys)
 	if keys == "" {
 		return a.Detail(alert.DetailCoGroupTargets)

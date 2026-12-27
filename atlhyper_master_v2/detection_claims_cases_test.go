@@ -17,6 +17,8 @@ const claimCaseGolden = "testdata/detection_claims.golden"
 type claimCause struct {
 	hit    []string
 	source string
+	// unseen 坏的时候监控数据断着、数据回来时已经好了：不开事件，只要在「监控数据又有了」那一条里提到
+	unseen bool
 }
 
 // claimCase 一个例子：平台把几处说成几件、说源头是谁、看不见的时候说了什么，对不对
@@ -138,7 +140,8 @@ func (c claimCase) judge(s oneCauseSeen, worst []*aiops.Incident, out detectionO
 	for i, cause := range c.causes {
 		parties := map[string][]string{}
 		for _, name := range cause.hit {
-			if p := rowOf(name); p == "" {
+			if p := rowOf(name); p == "" && cause.unseen {
+			} else if p == "" {
 				say("%s 坏了没开事件", name)
 			} else {
 				parties[p] = append(parties[p], name)

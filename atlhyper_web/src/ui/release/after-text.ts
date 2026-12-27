@@ -41,6 +41,7 @@ export function releaseWorseText(o: ReleaseOutcome | null | undefined, x: Texts,
   if (!o || o.worse.length === 0) return "";
   const what = o.worse.map((m) => {
     const show = (v: number | null) => (v === null ? "" : m.metric === "errorPct" ? `${Number(v.toFixed(2))}%` : msText(v, units));
+    if (m.kind === "gone") return fill(x.row.gone, { before: m.before ?? "", after: m.after });
     const params = { metric: m.metric === "p95Ms" ? "P95" : "P99", before: show(m.before), after: show(m.after), usual: show(m.usual) };
     const known = m.before !== null;
     return fill(m.kind === "errors" ? (known ? x.row.errors : x.row.errorsUsual) : known ? x.row.slower : x.row.slowerUsual, params);

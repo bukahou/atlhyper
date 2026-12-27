@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -45,10 +46,11 @@ func placesOf(open []Incident) []*place {
 		if inc.Root != "" {
 			join("id "+inc.Root, i)
 		}
-		if inc.Group != "" {
+		if inc.Group != "" && !(inc.Unreachable && inc.Kind == model.CoGroupKindSimultaneous) { // 几个网址同时打不开自成的一组：说明不了它们背后坏了的几个是一回事
 			join("group "+inc.Group, i)
 		}
-		if inc.Object != "" && !inc.Logs {
+		// 挂在别处下面的服务、入口只跟着源头走：它自己的工作负载要是也坏着，那是另一处，不经过它连成一处
+		if inc.Object != "" && !inc.Logs && (inc.Root == "" || inc.Subject == inc.Object) {
 			join("object "+inc.Object, i)
 		}
 	}
@@ -140,6 +142,20 @@ func (p *place) settled() bool {
 // counts 拿得来凑数：有一起不轻的，坏起的时刻说得准
 func (p *place) counts() bool {
 	return !p.settled() && !p.onlyLogs() && slices.ContainsFunc(p.tops, func(inc *Incident) bool { return !inc.Slight && !inc.Vague && !inc.Logs })
+}
+
+// ownReason 这一处坏的那几起都自己说得清为什么（都是同一样）：是哪一样；说不清的为空
+func (p *place) ownReason() (found aiops.Trouble) {
+	for _, inc := range p.tops {
+		if inc.Slight || inc.Vague || inc.Logs || inc.Unreachable {
+			continue
+		}
+		if !inc.Trouble.OwnReason() || found != "" && found != inc.Trouble {
+			return ""
+		}
+		found = inc.Trouble
+	}
+	return found
 }
 
 func (p *place) onlyLogs() bool {

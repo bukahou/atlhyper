@@ -3,6 +3,7 @@ package alert
 import (
 	"cmp"
 	"strings"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/wording"
@@ -17,7 +18,10 @@ func (f *SummaryFacts) now(c *wording.Copy) string {
 	case f.Detector != nil:
 		return joined(c, f.detected(c), f.whyUnreachable(c), f.behind(c))
 	case f.saysMemoryKill():
-		return f.MemoryKill.WordsIn(c)
+		if r := f.Serving; r != nil && r.Available < r.Desired { // 断着几个副本是那一刻的数
+			return aiops.AsOfThen(c, f.MemoryKill.WordsIn(c, f.serving(c)), f.numbersAt)
+		}
+		return f.MemoryKill.WordsIn(c, "")
 	case f.Problem == nil && f.Serving == nil:
 		return c.Now.NoOwnSignal
 	case f.Problem != nil && f.Problem.Memory != nil: // 再提醒时用的是现在的数
@@ -48,7 +52,21 @@ func (f *SummaryFacts) problemNow(c *wording.Copy) string {
 	case p.Signal == aiops.SignalWorkloadUnavailable && f.Serving != nil:
 		return f.serving(c)
 	}
+	if p.Signal == aiops.SignalContainerCrash && p.Reason == aiops.ReasonPodTerminating && f.short() {
+		return joined(c, n.PodDeleting, f.serving(c))
+	}
+	if s := f.Serving; s != nil && s.Desired > 0 && !f.short() && (p.Signal == aiops.SignalContainerCrash || p.Signal == aiops.SignalK8sEvent) && keepsCrashing[p.Reason] {
+		return joined(c, brokenWords(c, p), n.ServingAgain)
+	}
 	return joined(c, brokenWords(c, p), f.serving(c))
+}
+
+// keepsCrashing 起来又倒的几种：这一刻副本都在，也只是刚又起来
+var keepsCrashing = map[string]bool{"CrashLoopBackOff": true, "BackOff": true}
+
+// short 要的副本还没齐
+func (f *SummaryFacts) short() bool {
+	return f.Serving != nil && f.Serving.Available < f.Serving.Desired
 }
 
 // brokenWords 没有数可写的问题：什么坏了
@@ -56,6 +74,9 @@ func brokenWords(c *wording.Copy, p *aiops.IncidentProblem) string {
 	n := &c.Now
 	switch p.Signal {
 	case aiops.SignalContainerCrash:
+		if p.Reason == aiops.ReasonPodTerminating { // 说的是 Pod，不是容器
+			return n.PodDeleted
+		}
 		if p.Reason != "" {
 			return wording.Fill(n.ContainerIs, "reason", aiops.ReasonWordsIn(c, p.Signal, p.Reason))
 		}
@@ -96,6 +117,8 @@ func (f *SummaryFacts) serving(c *wording.Copy) string {
 		text = wording.Fill(n.ServingNone, "n", s.Desired)
 	case left < s.Desired:
 		text = wording.Fill(n.ServingSome, "n", s.Desired, "down", s.Desired-left)
+	case s.Desired == 1:
+		return n.ServingAllOne
 	default:
 		return wording.Fill(n.ServingAll, "n", s.Desired)
 	}
@@ -150,6 +173,10 @@ func certDetector(d *aiops.DetectorTrigger) bool {
 func (f *SummaryFacts) detected(c *wording.Copy) string {
 	d := f.Detector
 	switch {
+	case certDetector(d) && !d.NotAfter.IsZero() && !d.NotAfter.After(f.At):
+		return wording.Fill(c.Timed.CertGone, "host", d.Target, "at", d.NotAfter.Format(wording.ShortTime))
+	case certDetector(d) && !d.NotAfter.IsZero() && d.NotAfter.Sub(f.At) < 24*time.Hour:
+		return wording.Fill(c.Timed.CertToday, "host", d.Target, "at", d.NotAfter.Format(wording.ShortTime))
 	case certDetector(d):
 		return wording.Fill(c.Summary.CertExpiring, "host", d.Target, "n", d.Value)
 	case d.Value <= 0 || !f.numbersAt.IsZero():
@@ -171,4 +198,16 @@ func conditionCrossed(c *wording.Copy, cond *aiops.ConditionTrigger) string {
 		text += wording.Fill(t.ConditionFor, "n", cond.ForSeconds/60)
 	}
 	return text
+}
+
+// aroundTheLine 反复过线、而这一阵子的数一直就在线的上下一点点：是线定得不合适，不是它坏了；说不出来的为空串
+func aroundTheLine(c *wording.Copy, cond *aiops.ConditionTrigger) string {
+	if cond == nil || !cond.AroundTheLine() {
+		return ""
+	}
+	sentence := c.Timed.ConditionTooLow
+	if cond.Op == aiops.ConditionOpBelow {
+		sentence = c.Timed.ConditionTooHigh
+	}
+	return wording.Fill(sentence, "span", c.Duration(cond.Watched), "low", c.ConditionValue(cond.Low, cond.Unit), "high", c.ConditionValue(cond.High, cond.Unit))
 }

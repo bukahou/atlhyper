@@ -66,7 +66,7 @@ type NotifyDelivery struct {
 	LastError    string       `json:"lastError"`
 	ErrorKind    string       `json:"errorKind"`  // 失败的类别；没有失败为空串
 	IncidentID   string       `json:"incidentId"` // 对应的事件；不是事件的告警为空串
-	// Reoccurrences 种类为反复出现时这一轮反复的第几次；其余种类与改版前的记录为 null
+	// Reoccurrences 种类为反复出现时这一轮反复里第几次坏（第一次也算）；其余种类与改版前的记录为 null
 	Reoccurrences *int   `json:"reoccurrences"`
 	CreatedAt     string `json:"createdAt"`
 	UpdatedAt     string `json:"updatedAt"`

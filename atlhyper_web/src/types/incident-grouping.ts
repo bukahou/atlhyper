@@ -79,6 +79,10 @@ export interface IncidentCoGroup {
   shared?: components["schemas"]["AIOpsSharedObject"] | null;
   /** 组里一共几起（含代表） */
   size: number;
+  /** 一个原因弄坏一片的几种：真的坏了几个应用（通知里写的同一个数）；其余为 0。旧版主控不给 */
+  apps?: number;
+  /** 各处是不是同一类毛病：假 = 可能是同一个原因，也可能是碰巧。旧版主控不给，当作是 */
+  alike?: boolean;
   /** 其中还在进行的几起（含代表）。旧版主控不给 */
   ongoing?: number;
   /** 开立时间相隔多久之内算同时 */

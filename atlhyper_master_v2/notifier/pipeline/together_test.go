@@ -70,7 +70,7 @@ func TestRecoveriesTogether_SaysWhoIsLeft(t *testing.T) {
 	h.advance(2 * time.Minute)
 	h.advance(groupInterval)
 	messages := h.wantSent(3)
-	if got := messages[2].subject; !strings.Contains(got, "还没好的：服务 shop/web") {
+	if got := messages[2].subject; !strings.Contains(got, "它好了，服务 shop/web 还没好；一共坏了") {
 		t.Errorf("要写还剩谁：%s", got)
 	}
 	h.recovers("web")

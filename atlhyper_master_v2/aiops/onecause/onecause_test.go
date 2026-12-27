@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -28,6 +29,22 @@ func with(inc Incident, change func(*Incident)) Incident {
 
 func byDB(inc Incident, name string) Incident {
 	inc.Blamed = "database|" + name
+	return inc
+}
+
+func in(trouble aiops.Trouble, inc Incident) Incident {
+	inc.Trouble = trouble
+	return inc
+}
+
+// under 挂在 root 下面
+func under(root string, inc Incident) Incident {
+	inc.Root = root
+	return inc
+}
+
+func down(inc Incident) Incident {
+	inc.Down = true
 	return inc
 }
 
@@ -102,6 +119,22 @@ func TestDecide(t *testing.T) {
 		{"组件与入口只算一处：旁边一个不相干的不合进来", []Incident{entry("a", 0), entry("b", 0), tunnel, workload("d", 30*s)}, "entry tunnel：tunnel entry-a entry-b", 0},
 		{"一片入口与一片被同一处拖坏的，同一刻：是一件", []Incident{entry("a", 0), entry("b", 0), entry("e", 0), byDB(workload("c", 20*s), "db1"), byDB(workload("d", 30*s), "db1")}, "together c：entry-a entry-b entry-e c d", 0},
 		{"先看出组件与入口，再看出别处", []Incident{inGroup(entry("a", 0), "tunnel", byEntry), inGroup(entry("b", 0), "tunnel", byEntry), inGroup(tunnel, "tunnel", byEntry), workload("c", 30*s), workload("d", 30*s)}, "together tunnel：tunnel entry-a entry-b c d", 0},
+
+		{"自己说得清为什么坏的不凑数", []Incident{workload("a", 0), workload("b", 0), in(aiops.TroubleMemoryKilled, workload("c", 0))}, "", 0},
+		{"凑够了也不把它合进来，不管先坏后坏", []Incident{in(aiops.TroubleImage, workload("a", 0)), workload("b", 10*s), workload("c", 20*s), workload("d", 30*s), in(aiops.TroubleMemoryKilled, workload("e", 40*s))}, "together b：b c d", 0},
+		{"各有各说得清的原因", []Incident{in(aiops.TroubleImage, workload("a", 0)), in(aiops.TroubleMemoryKilled, workload("b", 0)), in(aiops.TroubleCannotStart, workload("c", 0)), workload("d", 0), workload("e", 0)}, "", 0},
+		{"三处一起拉不到镜像：是同一件事", []Incident{in(aiops.TroubleImage, workload("a", 0)), in(aiops.TroubleImage, workload("b", 0)), in(aiops.TroubleImage, workload("c", 0))}, "together a：a b c", 0},
+		{"都拉不到镜像的一件，后来的同一样照收", []Incident{inGroup(in(aiops.TroubleImage, workload("a", 0)), "a", together), inGroup(in(aiops.TroubleImage, workload("b", 0)), "a", together), inGroup(in(aiops.TroubleImage, workload("c", 0)), "a", together), in(aiops.TroubleImage, workload("d", 60*s))}, "together a：a b c d", 0},
+		{"合成了的一件，后来的一处另有原因：不收", []Incident{inGroup(workload("a", 0), "a", together), inGroup(workload("b", 0), "a", together), inGroup(workload("c", 0), "a", together), in(aiops.TroubleMemoryKilled, workload("d", 60*s))}, "together a：a b c", 0},
+		{"合在里面的一处后来自己内存超限：还在里面", []Incident{inGroup(workload("a", 0), "a", together), inGroup(in(aiops.TroubleMemoryKilled, workload("b", 0)), "a", together), inGroup(workload("c", 0), "a", together)}, "together a：a b c", 0},
+		{"被同一个数据库拖坏的两个，旁边一个内存超限、一个没就绪", []Incident{byDB(workload("a", 0), "db1"), byDB(workload("b", 0), "db1"), in(aiops.TroubleMemoryKilled, workload("c", 0)), workload("d", 0)}, "dependency a：a b", 0},
+
+		{"挂在别人下面、自己也断着的写进来，只是跟着慢的不写", []Incident{workload("a", 0), under("a", down(workload("b", 10*s))), under("a", workload("x", 10*s)), workload("c", 0), workload("d", 0)}, "together a：a c d b", 0},
+		{"挂在用同一个数据库的别人下面、自己也在调它的写进来", []Incident{byDB(workload("a", 0), "db1"), byDB(workload("b", 0), "db1"), under("a", byDB(workload("c", 30*s), "db1")), under("a", workload("x", 30*s))}, "dependency a：a b c", 0},
+		{"几个网址一起打不开自成一组，背后坏了四处、两两互相调用", []Incident{
+			under("a", inGroup(entry("b", 0), "entry-b", model.CoGroupKindSimultaneous)), under("c", inGroup(entry("d", 0), "entry-b", model.CoGroupKindSimultaneous)), under("c", inGroup(entry("c", 0), "entry-b", model.CoGroupKindSimultaneous)),
+			workload("a", 0), workload("b", 40*s), workload("c", 20*s), workload("d", 60*s)}, "together a：a c b d", 0},
+		{"挂在别处下面的服务不把它自己的工作负载带过去算一处", []Incident{workload("a", 0), under("a", with(workload("b", 0), func(i *Incident) { i.ID, i.Subject = "svc-b", "shop/service/b" })), workload("b", 0), workload("c", 0)}, "together a：a b c", 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			asked := Around{

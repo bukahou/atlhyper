@@ -2,7 +2,7 @@ package wording
 
 // chinese 中文。给模型看的上下文里同样的叫法也取这一份
 var chinese = Copy{
-	Language: Chinese, Memory: zhMemory, NoPods: zhNoPods, Clock: zhClock, NodeAgent: zhNodeAgent, Now: zhNow,
+	Language: Chinese, Memory: zhMemory, NoPods: zhNoPods, Clock: zhClock, NodeAgent: zhNodeAgent, Timed: zhTimed, Now: zhNow,
 	Words: Words{
 		EntityTypes: map[string]string{
 			"pod": "Pod", "node": "节点", "service": "服务", "ingress": "入口",
@@ -203,7 +203,7 @@ var chinese = Copy{
 		Recovered:      "好了",
 		LinkedRoot:     "源头：{root}",
 		Kinds: map[string]string{
-			"firing": "触发", "escalated": "升级", "recurred": "复发", "flapping": "反复", "new_usual": "就当新的平时", "resolved": "恢复", "repeat": "重复提醒", "reoccurring": "反复出现",
+			"firing": "触发", "escalated": "升级", "recurred": "复发", "flapping": "反复", "new_usual": "就当新的平时", "resolved": "恢复", "joined": "又多了几个", "repeat": "重复提醒", "reoccurring": "反复出现",
 		},
 		Labels: Labels{
 			Kind: "变化", Subject: "主体", RootCause: "根因实体", More: "细节", UsualFrom: "平时怎么算的", Duration: "持续时间",

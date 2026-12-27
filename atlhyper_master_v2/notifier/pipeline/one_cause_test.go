@@ -19,13 +19,21 @@ func (h *harness) gathered(group, rule string, members ...string) {
 	h.t.Helper()
 	for _, id := range members {
 		h.p.process(submission{coMember: &coMemberUpdate{member: alert.IncidentFingerprint(id), group: alert.CoGroupFingerprint(group),
-			representative: group, subject: "shop/deployment/" + id, rule: rule}})
+			representative: group, subject: subjectOf(id), rule: rule}})
 	}
+}
+
+// subjectOf 隧道组件在命名空间 edge 里，别的都在 shop
+func subjectOf(id string) string {
+	if id == "tunnel" {
+		return "edge/deployment/tunnel"
+	}
+	return "shop/deployment/" + id
 }
 
 func deploymentAlert(id string, severity alert.Severity) alert.Alert {
 	a := incidentAlert(id, "prod", severity)
-	a.Labels = map[string]string{alert.LabelNamespace: "shop", alert.LabelSubject: "shop/deployment/" + id, alert.LabelSubjectType: "deployment"}
+	a.Labels = map[string]string{alert.LabelNamespace: "shop", alert.LabelSubject: subjectOf(id), alert.LabelSubjectType: "deployment"}
 	return a
 }
 
@@ -36,7 +44,7 @@ func (h *harness) settleGroup() {
 
 var together = cogroup.OneCauseRule(model.CoGroupKindTogether, nil)
 
-// 几处一起坏：一条；后来牵连进来的：第一次多了一倍以上补一条，之后不再补；全都好了一条
+// 几处一起坏：一条；后来牵连进来的：第一次有还没写到过名字的补一条，之后不再补；全都好了一条
 func TestOneCause_OneMessageAndOneMore(t *testing.T) {
 	h := newHarness(t)
 	h.addReceiver("值班频道")
@@ -46,7 +54,7 @@ func TestOneCause_OneMessageAndOneMore(t *testing.T) {
 		h.submit(deploymentAlert(id, alert.SeverityHigh))
 	}
 	h.settleGroup()
-	if m := h.wantSent(1)[0]; !strings.Contains(m.subject, "3 个对象同一分钟一起坏了") || !strings.Contains(m.body, "源头还不知道") {
+	if m := h.wantSent(1)[0]; !strings.Contains(m.subject, "3 个应用同一分钟一起坏了 · a、b、c；多半是同一个原因，源头还不知道") {
 		t.Errorf("第一条：%+v", m)
 	}
 	if d := h.deliveries(alert.CoGroupFingerprint("a")); len(d) != 1 || d[0].TitleCode != alert.TitleCoGroupTogether || d[0].TitleParams["count"] != "3" {
@@ -62,11 +70,10 @@ func TestOneCause_OneMessageAndOneMore(t *testing.T) {
 		}
 	}
 	join("d")
-	h.wantSent(1)
-	join("e", "f", "g")
-	if m := h.wantSent(2)[1]; !strings.Contains(m.subject, "7 个对象同一分钟一起坏了") {
-		t.Errorf("多了一倍以上补一条：%+v", m)
+	if m := h.wantSent(2)[1]; !strings.Contains(m.subject, "4 个应用同一分钟一起坏了 · 又多了 d；先前说过的 a、b、c") {
+		t.Errorf("后来牵连进来的补一条，写到它的名字：%+v", m)
 	}
+	join("e", "f", "g")
 	join("h", "i", "j", "k", "l", "m", "n", "o", "p")
 	h.wantSent(2)
 	for _, id := range strings.Split("a b c d e f g h i j k l m n o p", " ") {
@@ -74,8 +81,31 @@ func TestOneCause_OneMessageAndOneMore(t *testing.T) {
 	}
 	h.settleGroup()
 	h.advance(6 * time.Minute)
-	if m := h.wantSent(3)[2]; !strings.Contains(m.subject, "好了") {
+	if m := h.wantSent(3)[2]; !strings.Contains(m.subject, "好了 · 一起坏的 16 个应用都好了：a、b、c、d、e 等 16 个") {
 		t.Errorf("全都好了：%+v", m)
+	}
+}
+
+// 前几个各自说过了，整件的那一条还在等着发的时候又牵连进来一处：发出去的就写着它，不再补说「又多了」
+func TestOneCause_JoinsBeforeItIsSent(t *testing.T) {
+	h := newHarness(t)
+	h.addReceiver("值班频道")
+	for _, id := range []string{"a", "b"} {
+		h.submit(deploymentAlert(id, alert.SeverityHigh))
+	}
+	h.settleGroup()
+	h.gathered("a", together, "a", "b", "c")
+	h.advance(time.Second)
+	told := len(h.wantSent(1))
+	h.submit(deploymentAlert("c", alert.SeverityHigh))
+	h.advance(time.Second)
+	h.gathered("a", together, "d")
+	h.submit(deploymentAlert("d", alert.SeverityHigh))
+	for range 14 {
+		h.advance(time.Minute)
+	}
+	if m := h.wantSent(told + 1)[told]; !strings.Contains(m.subject, "4 个应用同一分钟一起坏了 · a、b、c、d；") {
+		t.Errorf("整件的那一条：%s", m.subject)
 	}
 }
 
@@ -95,7 +125,7 @@ func TestOneCause_Heavier(t *testing.T) {
 	for range 6 {
 		h.advance(time.Minute)
 	}
-	if m := h.wantSent(2)[1]; !strings.Contains(m.subject, "4 个对象同一分钟一起坏了") {
+	if m := h.wantSent(2)[1]; !strings.Contains(m.subject, "4 个应用同一分钟一起坏了 · 又多了 d") {
 		t.Errorf("更重的牵连进来：%+v", m)
 	}
 	h.submit(deploymentAlert("b", alert.SeverityCritical))
@@ -128,11 +158,11 @@ func TestOneCause_EntriesToldFirst(t *testing.T) {
 		h.advance(time.Minute)
 	}
 	m := h.wantSent(2)[1]
-	if !strings.Contains(m.subject, "Deployment edge/tunnel 断了，连同经过它的入口一共 4 个对象出了问题") {
+	if !strings.Contains(m.subject, "Deployment edge/tunnel 断了，3 个网址从外面打不开 · a.example.com、b.example.com、c.example.com") {
 		t.Errorf("补的那一条：%+v", m)
 	}
 	stored := alertFromRow(h.storedAlert(alert.CoGroupFingerprint("tunnel")))
-	if got := stored.TitleText(wording.Of(wording.English)); !strings.Contains(got, "Deployment edge/tunnel went down; 4 objects in trouble") {
+	if got := stored.TitleText(wording.Of(wording.English)); !strings.Contains(got, "Deployment edge/tunnel went down, 3 sites can’t be opened from outside") {
 		t.Errorf("英文的标题：%s", got)
 	}
 	h.restart() // 重启后不再说一遍；好了只说一条
@@ -179,7 +209,7 @@ func TestOneCause_LeftBehindAndAgain(t *testing.T) {
 	for range 4 {
 		h.advance(time.Minute)
 	}
-	if m := h.wantSent(2)[1]; !strings.Contains(m.body, "3 个已经好了，还没好的：Deployment shop/c") {
+	if m := h.wantSent(2)[1]; !strings.Contains(m.body, "c，还没好，已经 11 分钟；一起坏的另外 3 个好了") {
 		t.Errorf("还剩谁：%+v", m)
 	}
 	for range 20 {

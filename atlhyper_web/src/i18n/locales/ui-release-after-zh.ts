@@ -7,7 +7,7 @@ import type { components } from "@/types/api.gen";
 type State = components["schemas"]["ReleaseAfterState"];
 type Plain = Exclude<State, "still_worse" | "recovered" | "unclear" | "replaced_worse" | "already_worse" | "already_recovered" | "blip">;
 type Worse = Exclude<State, Plain>;
-type Kind = "errors" | "slower";
+type Kind = "gone" | "errors" | "slower";
 
 export const releaseAfterZh = {
   services: "{n} 个服务",
@@ -29,21 +29,22 @@ export const releaseAfterZh = {
     unread: "之后怎么样没查到",
   } satisfies Record<Plain, string> as Record<string, string>,
   worse: {
-    still_worse: { errors: "错误变多了", slower: "变慢了" },
-    recovered: { errors: "错误变多过，已经好了", slower: "变慢过，已经好了" },
-    unclear: { errors: "错误变多过，现在请求太少，看不出好了没有", slower: "变慢过，现在请求太少，看不出好了没有" },
-    replaced_worse: { errors: "错误变多过，之后又发了一版", slower: "变慢过，之后又发了一版" },
+    still_worse: { gone: "发布后请求几乎没了", errors: "错误变多了", slower: "变慢了" },
+    recovered: { gone: "请求几乎没了过，已经回来了", errors: "错误变多过，已经好了", slower: "变慢过，已经好了" },
+    unclear: { gone: "请求几乎没了，现在看不出回来了没有", errors: "错误变多过，现在请求太少，看不出好了没有", slower: "变慢过，现在请求太少，看不出好了没有" },
+    replaced_worse: { gone: "请求几乎没了，之后又发了一版", errors: "错误变多过，之后又发了一版", slower: "变慢过，之后又发了一版" },
     // 发布之前就在变差的：不是这次发布带来的
-    already_worse: { errors: "发布前就在出错，之后没有更多", slower: "发布前就在变慢，之后没有更慢" },
-    already_recovered: { errors: "发布前就在出错，之后好了", slower: "发布前就在变慢，之后好了" },
+    already_worse: { gone: "发布前请求就几乎没了，之后没有变化", errors: "发布前就在出错，之后没有更多", slower: "发布前就在变慢，之后没有更慢" },
+    already_recovered: { gone: "发布前请求就几乎没了，之后回来了", errors: "发布前就在出错，之后好了", slower: "发布前就在变慢，之后好了" },
     // 只在换版那几分钟：不算这次发布变差了，后面跟着 plain.fine；n 是失败了几个请求
-    blip: { errors: "换版时出过错（失败 {n} 个请求）", slower: "换版时慢了一下" },
+    blip: { gone: "换版时请求断过一下", errors: "换版时出过错（失败 {n} 个请求）", slower: "换版时慢了一下" },
   } satisfies Record<Worse, Record<Kind, string>> as Record<string, Record<Kind, string>>,
   // 服务清单行里那一句：什么时候发布的、哪一项、从多少到多少
   row: {
     lead: "{at} 发布后{what}",
     slower: "变慢了：{metric} {before} → {after}",
     slowerUsual: "变慢了：{metric} {after}，平时最多 {usual}",
+    gone: "请求几乎没了：每分钟 {before} 个 → {after} 个",
     errors: "错误变多了：错误率 {before} → {after}",
     errorsUsual: "错误变多了：错误率 {after}，平时最多 {usual}",
   },
@@ -53,9 +54,11 @@ export const releaseAfterZh = {
 export const releaseCodesZh = {
   "watch.release_slower": "{at} 发布后变慢了：{metric} 从 {beforeMs}变成 {afterMs}，还没到报警的程度",
   "watch.release_slower_usual": "{at} 发布后变慢了：P99 到了 {afterMs}，平时最多 {usualMs}，还没到报警的程度",
+  "watch.release_gone": "{at} 发布后请求几乎没了：每分钟从 {beforePerMin} 个变成 {afterPerMin} 个，看新版接不接得到请求",
   "watch.release_errors": "{at} 发布后错误变多了：错误率到了 {afterPct}%，平时最多 {usualPct}%，还没到报警的程度",
   "brief.scope_but": "{services} 个服务、{hosts} 个对外网址、{nodes} 台节点，除了下面说的都和平时一样。",
   "brief.release_slower": "{name} 发布后变慢了，见下面。",
+  "brief.release_gone": "{name} 发布后请求几乎没了，见下面。",
   "brief.release_errors": "{name} 发布后错误变多了，见下面。",
   "brief.release_worse": "{name} 等 {count} 个服务发布后变差了，见下面。",
   "brief.unsure": "{count} 个服务还说不准，平时的样子还在学。",
@@ -63,6 +66,7 @@ export const releaseCodesZh = {
   "services.unsure": "{count} 个还说不准，平时的样子还在学。",
   "service.release_slower": "{at} 发布后变慢了：{metric} 从 {beforeMs} 到 {afterMs}（和发布前 {minutes} 分钟比）。",
   "service.release_slower_usual": "{at} 发布后变慢了：P99 到了 {afterMs}，平时最多 {usualMs}。",
+  "service.release_gone": "{at} 发布后请求几乎没了：每分钟从 {beforePerMin} 个到 {afterPerMin} 个（和发布前 {minutes} 分钟比）。先看新版接不接得到请求：端口、路由、就绪检查。",
   "service.release_errors": "{at} 发布后错误变多了：错误率到了 {afterPct}%，平时最多 {usualPct}%。",
   "service.release_recovered": "{at} 那次发布后变差过，已经好了。",
   "service.release_unclear": "{at} 那次发布后变差过，现在的请求太少，看不出好了没有。",

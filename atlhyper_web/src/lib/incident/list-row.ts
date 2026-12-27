@@ -50,9 +50,13 @@ export function rowText(x: Incident, live: boolean, t: WhatTexts): RowText {
   const site = g.kind === "simultaneous" && x.what?.kind === "unreachable";
   const template = c.group[g.kind === "simultaneous" && !site ? "simultaneousOther" : (g.kind ?? "simultaneous")];
   const shared = sharedText(g.shared, c.shared);
-  const title = fill(template, { n: g.size, title: said.title, clause: said.clauses[0] ?? "", shared });
+  const oneCause = g.kind === "together" || g.kind === "dependency";
+  const title = fill(template, { n: (oneCause && g.apps) || g.size, title: said.title, clause: said.clauses[0] ?? "", shared });
   const left = leftText(g, live, c);
-  if (g.kind === "together") return { title, notes: [shared ? fill(c.togetherShared, { shared }) : c.togetherUnknown, left].filter(Boolean) };
+  if (g.kind === "together") {
+    const [plain, withShared] = g.alike === false ? [c.unlikeUnknown, c.unlikeShared] : [c.togetherUnknown, c.togetherShared];
+    return { title, notes: [shared ? fill(withShared, { shared }) : plain, left].filter(Boolean) };
+  }
   if (g.kind === "entry" || g.kind === "dependency") return { title, notes: [left].filter(Boolean) };
   return { title, notes: site || g.kind === "release" ? [dragged, left].filter(Boolean) : [...said.notes, dragged, left].filter(Boolean) };
 }

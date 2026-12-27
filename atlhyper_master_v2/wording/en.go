@@ -2,7 +2,7 @@ package wording
 
 // english 英文。用词与页面的词表（atlhyper_web/src/i18n/glossary.ts）一致：短句、现在时、句子式大小写
 var english = Copy{
-	Language: English, Memory: enMemory, NoPods: enNoPods, Clock: enClock, NodeAgent: enNodeAgent, Now: enNow,
+	Language: English, Memory: enMemory, NoPods: enNoPods, Clock: enClock, NodeAgent: enNodeAgent, Timed: enTimed, Now: enNow,
 	Words: Words{
 		EntityTypes: map[string]string{
 			"pod": "Pod", "node": "Node", "service": "Service", "ingress": "Ingress",
@@ -203,7 +203,7 @@ var english = Copy{
 		Recovered:      "Recovered",
 		LinkedRoot:     "Source: {root}",
 		Kinds: map[string]string{
-			"firing": "Triggered", "escalated": "Escalated", "recurred": "Recurred", "flapping": "Flapping", "new_usual": "Accepted as the new usual", "resolved": "Recovered", "repeat": "Reminder", "reoccurring": "Keeps coming back",
+			"firing": "Triggered", "escalated": "Escalated", "recurred": "Recurred", "flapping": "Flapping", "new_usual": "Accepted as the new usual", "resolved": "Recovered", "joined": "More joined", "repeat": "Reminder", "reoccurring": "Keeps coming back",
 		},
 		Labels: Labels{
 			Kind: "Change", Subject: "Object", RootCause: "Leading object", More: "Details", UsualFrom: "How “usually” is measured", Duration: "Duration",

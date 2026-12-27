@@ -61,9 +61,9 @@ export const notifyEn: typeof notifyZh = {
     cogroup_node: "Node {node}: not ready or rebooted; {count} objects in trouble, the node included ({targets})",
     cogroup_platform: "Node {node}: {problem}; {count} objects in trouble, the node included ({targets})",
     cogroup_release: "{count} services broke after the release of {app} ({revision}): {targets}",
-    cogroup_together: "{count} objects broke within the same minute ({targets})",
-    cogroup_entry: "{type} {target} went down; {count} objects in trouble, the public domains behind it included ({targets})",
-    cogroup_dependency: "{count} objects broke together; they {shared}, which turned slow or started failing ({targets})",
+    cogroup_together: "{count} apps broke within the same minute ({targets})",
+    cogroup_entry: "{type} {target} went down, {count} sites can’t be opened from outside ({targets})",
+    cogroup_dependency: "{count} services broke together; they {shared}, which turned slow or started failing ({targets})",
   },
   titlePlanSuffix: " · plan ({change} · {target})",
   errorKinds: {

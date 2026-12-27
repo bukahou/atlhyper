@@ -23,8 +23,9 @@ type claimWorld struct {
 	backlog  *sceneBacklog
 	lateRest map[*sceneApp]trafficSlot
 	lateRng  *rand.Rand
-	// archive 各服务每一格的请求；nil = 不留
+	// archive 各服务每一格的请求；nil = 不留。ships 另外照 NewMaster 看每次发布之后有没有变差
 	archive map[string][]archivedSlot
+	ships   bool
 	// certs 各域名的证书什么时候到期
 	certs map[string]time.Time
 }
@@ -249,6 +250,9 @@ func (w *sceneWorld) RunInto(_ context.Context, _, _ string, q command.QueryPara
 	}
 	if w.offline || w.queriesFail || w.backlog != nil {
 		return errors.New("查不了")
+	}
+	if p.SubAction == command.TraceServicesSeries {
+		return w.series(from, to, out)
 	}
 	rows := []apm.APMService{}
 	for _, a := range w.apps {

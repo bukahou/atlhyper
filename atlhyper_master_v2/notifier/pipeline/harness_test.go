@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
@@ -119,6 +120,8 @@ type fakeIncidents struct {
 	ended    map[string]time.Time // 恢复观察中的：异常是什么时候结束的
 	created  map[string]time.Time // 什么时候开立的
 	severity map[string]string    // 库里记的严重度
+	happened map[string]string    // 记着的「出了什么事」；blamed 多出来的失败花在哪一处
+	blamed   map[string]string
 }
 
 func (f *fakeIncidents) IncidentClearingSince(_, _, incidentID string) (time.Time, bool) {
@@ -144,11 +147,30 @@ func (f *fakeIncidents) GetByID(_ context.Context, id string) (*database.AIOpsIn
 	if !ok {
 		return nil, nil
 	}
-	row := &database.AIOpsIncident{ID: id, State: state, Subject: "shop/deployment/" + id, CreatedAt: f.created[id], Severity: f.severity[id]}
+	row := &database.AIOpsIncident{ID: id, State: state, Subject: "shop/deployment/" + id, CreatedAt: f.created[id], Severity: f.severity[id], HappenedJSON: f.happened[id], BlamedJSON: f.blamed[id]}
 	if at := f.ended[id]; !at.IsZero() {
 		row.StartedAt, row.DurationS = at.Add(-time.Minute), 60
 	}
 	return row, nil
+}
+
+// setIncidentHappened 事件记着的「出了什么事」；setIncidentBlamed 多出来的失败花在哪一处（存库的 JSON）
+func (h *harness) setIncidentHappened(id string, record aiops.HappenedRecord) {
+	h.incidents.mu.Lock()
+	defer h.incidents.mu.Unlock()
+	if h.incidents.happened == nil {
+		h.incidents.happened = map[string]string{}
+	}
+	h.incidents.happened[id] = record.JSON()
+}
+
+func (h *harness) setIncidentBlamed(id, stored string) {
+	h.incidents.mu.Lock()
+	defer h.incidents.mu.Unlock()
+	if h.incidents.blamed == nil {
+		h.incidents.blamed = map[string]string{}
+	}
+	h.incidents.blamed[id] = stored
 }
 
 // setIncidentEnded 事件进入恢复观察，异常在 at 结束
