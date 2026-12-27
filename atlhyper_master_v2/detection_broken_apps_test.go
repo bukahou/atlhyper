@@ -189,3 +189,26 @@ func TestBrokenApps_NewVersionWontStart_HurtsPeople(t *testing.T) {
 		})
 	}
 }
+
+// 没有配接收人：共用的坏了，发送记录里只有它一条，跟着坏的两个与全集群的错误日志不各记一条
+func TestBrokenApps_NoReceiver(t *testing.T) {
+	var records []*database.NotifyDelivery
+	playBroken(t, "共用的下游报错，没有接收人", 0.9, func(p *detectionPlay) {
+		receivers, err := p.db.NotifyReceiver.List(p.t.Context())
+		p.must(err)
+		for _, r := range receivers {
+			p.must(p.db.NotifyReceiver.Delete(p.t.Context(), r.ID))
+		}
+		p.remembered.receivers.forget()
+		sharedFails(p)
+		records, err = p.db.NotifyDelivery.List(p.t.Context(), database.NotifyDeliveryQueryOpts{Limit: 100})
+		p.must(err)
+	})
+	var got []string
+	for _, r := range records {
+		got = append(got, r.AlertTitle+" "+r.Kind+" "+r.Status)
+	}
+	if len(got) != 1 || !strings.Contains(got[0], "mall/stock") {
+		t.Errorf("应只有源头一条：%q", got)
+	}
+}
