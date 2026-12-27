@@ -1,6 +1,6 @@
 /**
- * 换版那一会儿网页与主控不是同一版：收到的内容和页面对不上时只有那一块写「没取到」，别的照常；
- * 网页已经换了新版的自动刷新一次，有没保存的内容时只提示；换齐后不用人管就恢复。
+ * 主控换了一版，开着的网页还是原来那一版：收到的内容和页面对不上时只有那一块写「没取到」，别的照常；
+ * 问到主控已经是另一版的自动刷新一次，有没保存的内容时只提示；还是同一版的（内容一时不对）不用人管就恢复。
  */
 import type { Page } from "@playwright/test";
 import { changesData } from "./data/changes";
@@ -30,7 +30,7 @@ test.afterEach(({ consoleErrors }) => {
   consoleErrors.splice(0, consoleErrors.length, ...consoleErrors.filter((e) => !/TypeError|has no |lacks a |Error: /.test(e)));
 });
 
-test("网页还是这一版：只有对不上的那一块写没取到，换齐后重试就有", async ({ page, app, backend, t }) => {
+test("主控还是这一版：只有对不上的那一块写没取到，好了之后重试就有", async ({ page, app, backend, t }) => {
   await app.open(paths.services());
   const loads = countLoads(page);
   backend.on("GET /api/v2/changes", () => new OtherVersion({ entries: [] }));
@@ -43,10 +43,10 @@ test("网页还是这一版：只有对不上的那一块写没取到，换齐�
   await expect(page.getByText(t.ui.states.unreadable)).toHaveCount(0);
   await app.settled();
   await expect(page.getByText(t.ui.states.loadFailed)).toHaveCount(0);
-  expect(loads(), "网页没换新版，不刷新").toBe(0);
+  expect(loads(), "主控没换版，不刷新").toBe(0);
 });
 
-test("换齐后不用人管：隔一会儿自己重取，恢复原样，不刷新页面", async ({ page, app, backend, t }) => {
+test("好了之后不用人管：隔一会儿自己重取，恢复原样，不刷新页面", async ({ page, app, backend, t }) => {
   await page.clock.install({ time: NOW });
   // 整页画不出来的（内容在 Card 外面取）与只有一块画不出来的各一页
   for (const [path, key] of [
@@ -66,13 +66,13 @@ test("换齐后不用人管：隔一会儿自己重取，恢复原样，不刷�
   }
 });
 
-test("网页已经换了新版：自动刷新一次，说一声；刷新后还是对不上也不再自动刷新", async ({ page, app, backend, t }) => {
+test("主控已经是另一版：自动刷新一次，说一声；刷新后还是对不上也不再自动刷新", async ({ page, app, backend, t }) => {
   await app.open(paths.services());
   await serveVersion(page, "next");
   const loads = countLoads(page);
   backend.on("GET /api/v2/changes", () => new OtherVersion({ entries: [] }));
   await page.getByRole("navigation", { name: t.ui.shell.navLabel }).getByRole("link", { name: t.ui.shell.nav.changes, exact: true }).click();
-  // 刷新后拿到的还是旧网页（几个副本没换齐）：改成提示，由人来点
+  // 刷新后拿到的还是原来那一版（浏览器或中间的代理留着旧的）：改成提示，由人来点
   await expect(page.getByText(t.ui.states.newVersion.ready)).toBeVisible();
   await expect(page.locator("[data-sonner-toast]").getByRole("button", { name: t.ui.states.newVersion.reload, exact: true })).toBeVisible();
   await app.settled();
@@ -110,7 +110,7 @@ test("页面上有没保存的内容：只提示，不刷新，内容还在", as
   expect(loads()).toBe(0);
 });
 
-test("主控先换、整套回应都认不出：外壳还在，每一块说没取到，不整页白掉", async ({ page, backend, t }) => {
+test("整套回应都认不出：外壳还在，每一块说没取到，不整页白掉", async ({ page, backend, t }) => {
   backend.otherVersion((key, body) => (/\/auth\/|\/clusters/.test(key) || typeof body !== "object" ? undefined : {}));
   for (const path of [paths.home(), paths.incidents(), paths.incident(ACTIVE_INCIDENT), paths.changes(), paths.services(), paths.service("shop", "checkout"), paths.capacity(), paths.errors(), paths.slo()]) {
     await page.goto(path);

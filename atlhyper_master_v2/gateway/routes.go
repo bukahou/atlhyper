@@ -144,7 +144,7 @@ func (r *Router) registerRoutes() {
 	// ================================================================
 	// 无需主体
 	// ================================================================
-	r.open(mGet, "/health", r.healthCheck)
+	r.open(mGet, healthPath, r.healthCheck)
 	r.open(mGet, "/api/v2/auth/me", authMeH.Get)
 	r.open(mGet, "/api/v2/auth/permissions", handler.GetPermissionTable)
 	r.openAudited(mPost, "/api/v2/user/login", "login", "user", loginLimited(userH.Login)) // 记录成功 / 失败的登录尝试

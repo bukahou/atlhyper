@@ -92,10 +92,10 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 
 | 组件 | 技术 | 说明 |
 |------|------|------|
-| **Master** | Go 1.26 + net/http + SQLite | API、状态、AIOps 引擎、AI、方案、通知、MCP 入口 |
+| **Master** | Go 1.26 + net/http + SQLite | 给网页与 API；状态、AIOps 引擎、AI、方案、通知、MCP 入口 |
 | **Station** | Go 1.26 + client-go；OpenTelemetry Collector；ClickHouse | 集群快照、指令执行、外部探测；接收、存放、查询链路、日志和指标 |
 | **Agent** | node_exporter + OpenTelemetry Collector | 一台节点与上面的 Pod 的指标；打开之后还有容器日志 |
-| **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | 网页界面；图表与依赖图用 SVG 绘制 |
+| **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | 网页界面，导成静态文件编进主控；图表与依赖图用 SVG 绘制 |
 | **AI** | OpenAI（及兼容）/ Anthropic / Gemini / Ollama / AWS Bedrock | 调查、对话、摘要和复盘初稿 |
 
 ---
@@ -103,12 +103,12 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
 ## 系统架构
 
 ```
-  Browser ──▶ Web (Next.js) ── /api/v2 ──┐        External AI clients ── MCP ──┐
+  Browser ──── web UI, /api/v2 ──────────┐        External AI clients ── MCP ──┐
                                          ▼                                      ▼
 ┌─────────────────────────────────────────────────────────────────────────────────────┐
 │ Master                                                                              │
 │                                                                                     │
-│   Gateway (HTTP API, sign-in, permissions)        MCP endpoint (read-only tools)    │
+│   Gateway (web UI, API, sign-in, permissions)     MCP endpoint (read-only tools)    │
 │        │                                                                            │
 │   Service (queries and operations)                                                  │
 │        │                                                                            │
@@ -251,7 +251,7 @@ Station 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指�
 
 ### 装到 Kubernetes（Helm）
 
-一条命令把主控、网页、Station，以及每台节点一个的 Agent 装进一个命名空间，登记好集群并连上。
+一条命令把主控、Station，以及每台节点一个的 Agent 装进一个命名空间，登记好集群并连上。
 
 需要：
 
@@ -271,13 +271,13 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
-`clusterId` 是这个集群在 AtlHyper 里的名字。镜像从 GitHub 的容器仓库（ghcr.io）拉，用的是安装包写着的正式版本（`Chart.yaml` 的 `appVersion`）。要用别的版本时，把 `image.tag` 设成 [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web)、[station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) 三个镜像已发布的标签；三个标签不同时，分别设 `master.imageTag`、`web.imageTag`、`station.imageTag`。
+`clusterId` 是这个集群在 AtlHyper 里的名字。镜像从 GitHub 的容器仓库（ghcr.io）拉，用的是安装包写着的正式版本（`Chart.yaml` 的 `appVersion`）。要用别的版本时，把 `image.tag` 设成 [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) 两个镜像已发布的标签；两个标签不同时，分别设 `master.imageTag`、`station.imageTag`。
 
 打开页面，用 `admin` 和生成的密码登录：
 
 ```bash
 kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
-kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 http://localhost:3000
+kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后打开 http://localhost:8080
 ```
 
 默认网页与接口只在集群内访问得到，不建 Ingress、NodePort、LoadBalancer。要对外提供网页，用 `ingress.*` 或 `gateway.*`（Gateway API），并走 HTTPS：浏览器只在 HTTPS 或 localhost 下保留登录。
@@ -288,8 +288,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 ht
 
 | Pod | 做什么 | 容器 | 存储卷 |
 |-----|--------|------|--------|
-| `atlhyper-controller-…` | 主控（Master） | `controller` | `atlhyper-controller-data` 1 GiB |
-| `atlhyper-web-…` | 网页 | `web` | - |
+| `atlhyper-controller-…` | 主控（Master），网页与接口也由它给 | `controller` | `atlhyper-controller-data` 1 GiB |
 | `atlhyper-station-0` | Station：接收遥测数据（`collector`）、存放（`clickhouse`）、读 Kubernetes 与执行指令（`station`） | `clickhouse`、`collector`、`station` | `atlhyper-station-data` 20 GiB |
 | `atlhyper-agent-…` | Agent，每台节点一个 | `node-exporter`、`collector` | - |
 
@@ -301,7 +300,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # 然后打开 ht
 
 | 设置 | 默认 | 说明 |
 |------|------|------|
-| `telemetry.enabled` | `true` | `false` 只装主控、网页，以及不带 Collector 和 ClickHouse 的 Station：资源、事件、变更和操作可用；没有链路、日志、指标和 SLO |
+| `telemetry.enabled` | `true` | `false` 只装主控，以及不带 Collector 和 ClickHouse 的 Station：资源、事件、变更和操作可用；没有链路、日志、指标和 SLO |
 | `station.rbac.readOnly` | `false` | `true` 时 Station 只能读：重启、扩缩容、换镜像、改资源、删 Pod、封锁节点都会被拒绝 |
 | `station.rbac.readSecrets` | `true` | `false` 时不给读 Secret 的权限：网页上没有 Secret 列表，看不了里面的内容，也不记录哪个 Secret 改过 |
 | `secrets.existingSecret` | - | 用自己的 Secret，不生成密钥 |
@@ -349,9 +348,9 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 #### 大小
 
-全套申请 1.1 核 CPU、2.8 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.4 核、320 MiB、1 GiB。
+全套申请 1 核 CPU、2.7 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.3 核、192 MiB、1 GiB。
 
-实际用多少要看应用发多少数据。在一个 4 台节点、约 180 个 Pod 的集群上，刚装好、还没有应用发数据时，各程序占的内存是：主控 38 MiB、网页 48 MiB、Station 306 MiB、每个 Agent 42 MiB。后来接上 9 个应用服务，用 `kubectl top`（它把缓存的文件也算进去）看过一次：Station 约 620 MiB（`station` 56、`collector` 194、`clickhouse` 373），每个 Agent 50 到 70 MiB，其中还收着一个命名空间的容器日志。这些只是大概的数：Agent 读 kubelet 是在那之后才加的，估计每个再多 10 MiB。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
+实际用多少要看应用发多少数据。在一个 4 台节点、约 180 个 Pod 的集群上，刚装好、还没有应用发数据时，各程序占的内存是：主控 38 MiB（那时网页还不由它给，现在约多 4 MiB）、Station 306 MiB、每个 Agent 42 MiB。后来接上 9 个应用服务，用 `kubectl top`（它把缓存的文件也算进去）看过一次：Station 约 620 MiB（`station` 56、`collector` 194、`clickhouse` 373），每个 Agent 50 到 70 MiB，其中还收着一个命名空间的容器日志。这些只是大概的数：Agent 读 kubelet 是在那之后才加的，估计每个再多 10 MiB。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
 
 多大的集群给 `station` 容器与主控多少内存：
 
@@ -367,7 +366,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 **Station 能做什么。** 它能读它展示的所有对象，包括 Secret 的内容；默认还能重启、扩缩容、修改工作负载，删 Pod，封锁节点。`station.rbac.readOnly=true` 去掉改动的权限，`station.rbac.readSecrets=false` 去掉读 Secret 的权限。权限是给整个 Pod 的：里面的 Collector 有同样的权限，ClickHouse 没有。Agent 有一个自己的账号，只能读 kubelet 的用量，别的什么都读不了；令牌只给它的 Collector，而且只连自己那台节点的 kubelet。
 
-**哪些地方连得到。** 网络策略只让网页与 Station 连主控；Station 只开着接收遥测数据的两个端口（4317 与 4318），集群里的任何 Pod 都能连，不用登录。要集群的网络插件执行 NetworkPolicy 才生效。
+**哪些地方连得到。** 主控给网页与接口的端口（8080）集群里的任何 Pod 都能连，对外提供之后外面也能连；看得到什么、能做什么由登录的人决定。网络策略只让 Station 连它收上报的端口（8081）；Station 只开着接收遥测数据的两个端口（4317 与 4318），集群里的任何 Pod 都能连，不用登录。要集群的网络插件执行 NetworkPolicy 才生效。
 
 **ClickHouse** 没有密码，只在 Station 的 Pod 里面听。谁能对这个 Pod 执行 `kubectl exec`，谁就能读到全部链路、日志和指标。
 
@@ -400,6 +399,8 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 **ClickHouse 写不进去的时候**，比如卷满了，Station 把收到的先放在内存里，一直重试，最多一天。队列满了就不再收，发送方要自己重发：节点与 Pod 的指标由 Agent 攒着，最多 15 分钟；容器日志在节点的文件里等着；应用的数据看它的 SDK 重发多久。SDK 在后台发，应用的请求不会因此变慢，只是停掉应用时可能多等几秒。网页顶上「数据有多新」那里看得到数据从什么时候起没有了；ClickHouse 恢复之后，还看得到最近一天丢了多少。
 
+**主控重启的那一会儿网页打不开。** 它的数据库只允许一个主控，所以先停旧的、再起新的。已经打开的页面会写明连不上，连上之后自己接着用。
+
 **不会变的。** 密钥与存储卷：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名（存储卷与 Secret 用它起名）、`clusterId`、`admin.username`、`station.retention`、存储卷的 StorageClass。
 
 **加大存储卷。** StorageClass 允许时可以加大，不能缩小。主控的那个卷是 `master.persistence.size`。
@@ -423,7 +424,7 @@ kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 
 - **保留的：** 用户、设置、事件、审计。应用发数据的地址没变，应用不用改。
 - **从空的开始的：** 链路、日志、指标，以及页面从它们算出来的东西，如 SLO 的历史。旧的卷不会被删，也不再使用；想接着用，见第 4 步。用外部 ClickHouse 的，这一条没有变化。
-- **没有了的：** `atlhyper-clickhouse` 与 `atlhyper-node-exporter` 两个 Service，以及节点上的 9100 端口。你自己有别的东西在读它们（如 Grafana、Prometheus）时，先给它换一个来源。
+- **没有了的：** `atlhyper-clickhouse` 与 `atlhyper-node-exporter` 两个 Service，以及节点上的 9100 端口。你自己有别的东西在读它们（如 Grafana、Prometheus）时，先给它换一个来源。`atlhyper-web` 这个 Service 也没有了：网页现在由主控给，在 `atlhyper-controller` 的 8080 端口。安装包建的 Ingress 或 HTTPRoute 会自己跟过去；你自己建的要改到那里。
 
 **1. 看集群行不行。** 要 Kubernetes 1.29 或更新，还要放得下第二个遥测数据卷（默认 20 GiB）。
 
@@ -449,6 +450,7 @@ helm get values atlhyper --namespace atlhyper -o yaml > my-values.yaml
 | `collector.nodeSelector`、`collector.tolerations`、`collector.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
 | `nodeExporter.*` | `agent.nodeExporter.*` |
 | `nodeExporter.existingService.namespace`、`nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`：以前写 Service，现在写地址，见[上面](#用已有的-node_exporter) |
+| `web` 与它下面的全部 | `none`：网页是主控的一部分了，这几项不用写 |
 
 Collector、ClickHouse 和以前的 Agent 现在在同一个 Pod 里，所以它们只有一份 `nodeSelector`。其余的设置名字不变。漏改了也不要紧：升级会在动集群之前停下，把每个旧名字和它的新名字列出来。
 
@@ -623,15 +625,15 @@ export MASTER_JWT_SECRET=$(openssl rand -base64 32)
 export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 go run ./cmd/atlhyper_master_v2
-# Web/API: :8080, Station 入口: :8081
+# 接口: :8080, Station 入口: :8081
 # SQLite 文件: data/master.db
 ```
 
-**2. 启动网页界面**
+**2. 启动网页界面**，改了代码马上看得到。它把 `/api` 转给本机的主控（8080 端口，或 `MASTER_GATEWAY_PORT`）。
 ```bash
 cd atlhyper_web
 npm ci --legacy-peer-deps
-API_URL=http://localhost:8080 npm run dev
+npm run dev
 # 打开 http://localhost:3000
 ```
 
@@ -648,13 +650,22 @@ export AGENT_KUBECONFIG=$HOME/.kube/config  # 在集群内运行时省略
 go run ./cmd/atlhyper_station
 ```
 
+### 自带网页的主控
+
+镜像里就是它。不加 `-tags webui` 时主控没有网页，浏览器里会写明，接口照常可用。
+
+```bash
+(cd atlhyper_web && npm ci --legacy-peer-deps && npm run build)
+go build -tags webui -o atlhyper-controller ./cmd/atlhyper_master_v2
+```
+
 ### 网页测试
 
 ```bash
 cd atlhyper_web
 npm test                                       # 单元测试
 npm run test:e2e:browser                       # 只需一次：下载无界面的浏览器
-npm run test:e2e                               # 先构建，再连假后端把每一页打开检查一遍
+npm run test:e2e                               # 先编出带网页的主控，再把每一页打开检查一遍；接口是假的
 ```
 
 ### 容器镜像
@@ -662,9 +673,8 @@ npm run test:e2e                               # 先构建，再连假后端把�
 Dockerfile 在 `deploy/docker/`，在仓库根目录构建：
 
 ```bash
-docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   # Master
+docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   # 主控，带着网页
 docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
-docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 ```
 
 Agent 没有自己的镜像：它跑的是 node_exporter 与 OpenTelemetry Collector 的官方镜像。Collector 启动之前，由 Station 的镜像生成它们的配置（`render-collector-config`）。
@@ -725,12 +735,6 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `AGENT_PROBE_INTERVAL`、`AGENT_PROBE_TIMEOUT`、`AGENT_PROBE_CONFIG_INTERVAL` | 否 | 见配置 | 外部探测的时间设置；每个域名自己的间隔在网页上设定 |
 | `AGENT_HEALTH_ADDR` | 否 | `:8082` | 健康检查地址 |
 | `AGENT_LOG_LEVEL`、`AGENT_LOG_FORMAT` | 否 | `info`、`text` | 日志级别与格式 |
-
-#### Web
-
-| 变量 | 必填 | 默认值 | 说明 |
-|------|------|--------|------|
-| `API_URL` | 是 | 只有 `npm run dev` 时：`http://localhost:8080` | Master 的 Web/API 地址（`http://` 或 `https://`），运行时读取；正式构建没设就不启动；`/api/v2` 与 `/api/github` 下的请求会转发过去 |
 
 ### 加密密钥丢了
 

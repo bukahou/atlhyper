@@ -33,7 +33,7 @@ export class FakeBackend {
   /** 还没答完的请求数 */
   pending = 0;
   private readonly handlers: Map<string, Handler<RouteKey>>;
-  private down = false;
+  private down: "api" | "all" | null = null;
 
   constructor(defaults: Handlers) {
     this.handlers = new Map(Object.entries(defaults) as [string, Handler<RouteKey>][]);
@@ -55,13 +55,18 @@ export class FakeBackend {
     }
   }
 
-  /** 停下：之后的请求原样放给页面自己的代理，它连不上后端时怎么回就怎么回 */
+  /** 接口连不上了；网页自己的文件还取得到（刚打开、接口还没答主控就停了） */
   stop(): void {
-    this.down = true;
+    this.down = "api";
+  }
+
+  /** 整个主控停了：网页自己的文件也取不到 */
+  stopAll(): void {
+    this.down = "all";
   }
 
   start(): void {
-    this.down = false;
+    this.down = null;
   }
 
   callsTo(key: RouteKey): ReceivedCall[] {
@@ -75,7 +80,9 @@ export class FakeBackend {
         this.problems.push(`页面请求了站外地址 ${url.origin}`);
         return route.abort();
       }
-      if (!API.test(url.pathname) || this.down) return route.continue();
+      const isApi = API.test(url.pathname);
+      if (this.down === "all" || (this.down === "api" && isApi)) return route.abort("connectionrefused");
+      if (!isApi) return route.continue();
       this.pending++;
       try {
         await this.answer(route, url);

@@ -57,17 +57,6 @@
         "affinity": { "type": "object" }
       }
     },
-    "web": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "imageTag": { "type": "string" },
-        "resources": { "type": "object" },
-        "nodeSelector": { "type": "object" },
-        "tolerations": { "type": "array" },
-        "affinity": { "type": "object" }
-      }
-    },
     "station": {
       "type": "object",
       "additionalProperties": false,
@@ -171,6 +160,7 @@
     "clickhouse": { "$ref": "#/definitions/renamed" },
     "collector": { "$ref": "#/definitions/renamed" },
     "nodeExporter": { "$ref": "#/definitions/renamed" },
+    "web": { "$ref": "#/definitions/renamed" },
     "networkPolicy": {
       "type": "object",
       "additionalProperties": false,
@@ -200,7 +190,7 @@
   },
   "definitions": {
     "renamed": {
-      "description": "No longer used. Accepted here so that templates/_renamed.tpl can fail with the new name"
+      "description": "No longer used. Accepted here so that templates/_renamed.tpl can fail with the new name, or say that it is gone"
     },
     "env": {
       "type": "array",

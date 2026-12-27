@@ -1,15 +1,16 @@
 ## ============================================================
 ## release —— 构建多架构镜像，推 GHCR，改 config 仓的 image tag
 ##
-## ⭐ 先过测试再出镜像：test job 调用 test.yml，不通过则后面的 build / publish 全部跳过，config 仓不动。
-##    dev 只跑快的；main 跑全套，另加竞态检测与浏览器测试（各跑什么见 test.yml 开头）。
+## ⭐ 测试与打镜像同时进行，两边都过了才发布：test job 调用 test.yml，不通过则 publish 跳过 —— 镜像没有标签、config 仓不动。
+##    dev 只跑轻的（重的合进 dev 之前在本机跑过）；main 全部都跑（各跑什么见 test.yml 开头）。
 ##
 ## 分支决定环境（同一套流程，两个出口）：
 ##   push dev  → tag `dev-<sha7>`    → 写 config 仓 apps/atlhyper/next/
 ##   push main → tag `<正式版本号>-<sha7>` → 写 config 仓 apps/atlhyper/prod/
 ##
-## 构建哪些组件：dev 只构建改到的；main 三个都构建，一次发布里三个镜像同一个标签（安装包只填一个版本）。
-## 正式版本号只写一处：deploy/helm/atlhyper/Chart.yaml 的 appVersion。main 上三个镜像都推完后，再打上 `<正式版本号>` 这个标签；
+## 构建哪些组件：两个镜像，Station 与主控（页面编在主控里，改了页面就重新构建主控）。
+##   dev 只构建改到的；main 都构建，一次发布里两个镜像同一个标签（安装包只填一个版本）。
+## 正式版本号只写一处：deploy/helm/atlhyper/Chart.yaml 的 appVersion。main 上两个镜像都推完后，再打上 `<正式版本号>` 这个标签；
 ##   发过的不改，发新的先换 appVersion（规则与测试在 tools/releaseplan/）。
 ##
 ## ⭐ 为什么 amd64 / arm64 拆成两个 job 而不是一次 buildx 出两个平台：
@@ -97,7 +98,7 @@ jobs:
           #    只有当 base 与被推送的分支相同时，它才改用「push 前的那个 commit」比较。
           #    所以在 main 上跑没问题（默认值恰好等于被推分支），
           #    但在 dev 上跑会变成「dev 与 main 的全部差异」—— dev 领先多少就算进来多少，
-          #    结果永远是三个组件全命中，过滤形同虚设。
+          #    结果永远是全部组件都命中，过滤形同虚设。
           #    写成 github.ref_name 后，推 dev 就与 dev 的上一个 commit 比，推 main 同理。
           #    现在 base 优先取这个分支上一次构建成功的提交（见上一步），查不到时才是 github.ref_name。
           base: ${{ steps.last.outputs.base }}
@@ -120,20 +121,14 @@ jobs:
               - *shared
               - 'atlhyper_master_v2/**'
               - 'cmd/atlhyper_master_v2/**'
-            web:
               - 'atlhyper_web/**'
-              - 'deploy/docker/Dockerfile.web'
-              - '.github/workflows/release.yml'
 
-      # ⚠️ web 刻意不吃 shared：它是 Next.js，与 go.mod / common / model_v3 无关。
-      #    把它塞进 shared 会让每次改 Go 代码都白白重建一次前端。
       - name: Decide components & tags
         id: pack
         env:
           REF: ${{ github.ref }}
           STATION: ${{ steps.filter.outputs.station }}
           CONTROLLER: ${{ steps.filter.outputs.controller }}
-          WEB: ${{ steps.filter.outputs.web }}
         run: |
           plan=$(tools/releaseplan/plan.sh deploy/helm/atlhyper/Chart.yaml)
           echo "${plan}"
@@ -150,12 +145,11 @@ jobs:
 
   # ────────────────────────────────────────────────────────────
   # ② 每个组件 × 每个架构，各自在原生机器上构建，push by digest
-  #    （此时还没有 tag，只有 digest；tag 在 ③ 合并时才打）
-  #    下面的 if 没写状态函数，GitHub 会隐式加上 success()：test 失败即跳过
+  #    不等测试：此时只有 digest、没有 tag，谁也拉不到；测试没过就停在这里（tag 在 ③ 合并时才打）
   # ────────────────────────────────────────────────────────────
   build:
     name: build ${{ matrix.service }}/${{ matrix.arch }}
-    needs: [plan, test]
+    needs: [plan]
     if: needs.plan.outputs.services != '[]' && needs.plan.outputs.services != ''
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     permissions:
@@ -222,18 +216,19 @@ jobs:
 
   # ────────────────────────────────────────────────────────────
   # ③ 把两个架构的 digest 合成一个 manifest list，打上 tag，
-  #    然后改 config 仓对应环境目录的 image tag
+  #    然后改 config 仓对应环境目录的 image tag。
+  #    测试与构建都过了才走到这里：没写 if，GitHub 隐式加上 success()，needs 里有一个没过就跳过。⛔ 不加 always() 之类
   # ────────────────────────────────────────────────────────────
   publish:
     name: publish ${{ matrix.service }}
-    needs: [plan, build]
+    needs: [plan, test, build]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write # 推 GHCR（仓库默认的工作流令牌只读）
     strategy:
       fail-fast: false
-      max-parallel: 1 # ⚠️ 串行：三个组件都要 push 同一个 config 仓，并行会一直撞
+      max-parallel: 1 # ⚠️ 串行：几个组件都要 push 同一个 config 仓，并行会一直撞
       matrix:
         service: ${{ fromJSON(needs.plan.outputs.services) }}
     steps:
@@ -307,7 +302,7 @@ jobs:
           permission-contents: write
 
       # 改 config 仓 = 这条流水线的终点。ArgoCD（以后接）从那里同步。
-      # ⚠️ push 带重试：三个组件串行跑，但仍可能与其它项目的流水线撞。
+      # ⚠️ push 带重试：几个组件串行跑，但仍可能与其它项目的流水线撞。
       - name: Update config repo
         env:
           GH_TOKEN: ${{ steps.config-token.outputs.token }}
@@ -366,8 +361,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ────────────────────────────────────────────────────────────
-  # ④ 三个镜像都推完之后，打上正式版本的标签（只在 main）。
-  #    放在最后单独一步：有一个组件没推成就不打，不会出现只有两个镜像的正式版本；这一步失败不影响已经写好的 config 仓
+  # ④ 两个镜像都推完之后，打上正式版本的标签（只在 main）。
+  #    放在最后单独一步：有一个组件没推成就不打，不会出现只有一个镜像的正式版本；这一步失败不影响已经写好的 config 仓
   # ────────────────────────────────────────────────────────────
   release-tag:
     name: tag ${{ needs.plan.outputs.release_version }}

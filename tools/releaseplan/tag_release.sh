@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 给这次发布的三个镜像再打上正式版本的标签（REGISTRIES 里的仓库都打）。三个都推完、都带着同一个标签之后才跑。
+# 给这次发布的两个镜像（Station、主控）再打上正式版本的标签（REGISTRIES 里的仓库都打）。两个都推完、都带着同一个标签之后才跑。
 #
 # 用法：tag_release.sh <正式版本号> <这次的标签>
 # 环境变量：REGISTRIES（空格分开）、IMAGE_NAMESPACE
@@ -42,11 +42,11 @@ digest_of() {
 
 missing=() same=() other=()
 for registry in $REGISTRIES; do
-  for service in station controller web; do
+  for service in station controller; do
     repo="${IMAGE_NAMESPACE}/atlhyper-${service}"
     image="${registry}/${repo}"
     current=$(digest_of "$registry" "$repo" "$tag")
-    [ -n "$current" ] || { echo "::error::${image}:${tag} 不存在：三个镜像都推完才能打正式版本" >&2; exit 1; }
+    [ -n "$current" ] || { echo "::error::${image}:${tag} 不存在：两个镜像都推完才能打正式版本" >&2; exit 1; }
     released=$(digest_of "$registry" "$repo" "$version")
     if [ -z "$released" ]; then
       missing+=("$image")

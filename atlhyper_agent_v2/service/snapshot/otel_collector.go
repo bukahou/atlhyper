@@ -371,6 +371,9 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			ingestAPM = s.apmReadings.newReadings(snapshot.APMServices)
 		}
 		s.conc.Ingest(ingestNodes, ingestSLO, ingestAPM, now)
+		if len(ingestSLO) > 0 {
+			s.backfillSite(rootCtx, now)
+		}
 		if snapshot.APMTopology != nil && !restored.APMTopology {
 			s.conc.IngestEdges(snapshot.APMTopology.Edges, now)
 		}

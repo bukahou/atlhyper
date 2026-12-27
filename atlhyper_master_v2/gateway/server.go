@@ -1,5 +1,5 @@
 // atlhyper_master_v2/gateway/server.go
-// Gateway HTTP Server（Web API）
+// Gateway HTTP Server（Web API 与网页，分工见 front_door.go）
 // Gateway 是外部访问层，禁止直接访问 DataHub
 // 读取通过 Service 统一接口
 //
@@ -27,7 +27,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/profiles"
-	"AtlHyper/atlhyper_master_v2/telemetry"
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/auth/oidc"
@@ -37,6 +36,8 @@ import (
 	aiopsHandler "AtlHyper/atlhyper_master_v2/gateway/handler/aiops"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/service"
+	"AtlHyper/atlhyper_master_v2/webui"
+	"AtlHyper/common/buildinfo"
 	"AtlHyper/common/httpserve"
 	"AtlHyper/common/logger"
 )
@@ -125,9 +126,11 @@ type Config struct {
 	OwnAITools genai.OwnTools
 }
 
+const healthPath = "/health"
+
 // untracedPaths 网关不记段的路径：存活 / 就绪探针（每几秒一次、没有信息量）；AI 对话（流式响应，一次几十秒到几分钟，
 // 记成段会让延迟统计只剩它）
-var untracedPaths = []string{"/health", "/api/v2/ai/chat"}
+var untracedPaths = []string{healthPath, "/api/v2/ai/chat"}
 
 // NewServer 创建 Server
 func NewServer(cfg Config) *Server {
@@ -171,6 +174,10 @@ func NewServer(cfg Config) *Server {
 
 // Start 启动 Server
 func (s *Server) Start() error {
+	pages, err := webui.NewPageHandler(webui.Embedded(), buildinfo.Version())
+	if err != nil {
+		return err
+	}
 	// 使用 Router 统一管理路由（见 routes.go）
 	router := NewRouter(s.service, s.database, s.aiService, s.analyzeTrigger, s.ghClient, s.sessions)
 	s.router = router
@@ -203,11 +210,13 @@ func (s *Server) Start() error {
 
 	s.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.port),
-		Handler:           telemetry.HTTPServer(router.Handler(), untracedPaths...),
+		Handler:           frontDoor(router.Handler(), pages),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		// 普通接口的写超时；AI 对话的流式响应在处理器里逐块续期，不受它截断
 		WriteTimeout: 60 * time.Second,
+		// 留着不用的连接比入口的代理留得久（常见的是 60 秒）：由代理先关。这边先关的话，代理正好拿它发来请求就会失败
+		IdleTimeout: 2 * time.Minute,
 	}
 
 	if err := httpserve.Start(s.httpServer, func(err error) { serverLog.Error("服务器错误", "err", err) }); err != nil {

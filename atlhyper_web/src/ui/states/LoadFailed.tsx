@@ -3,7 +3,7 @@
 /**
  * 一块内容没取到：说没取到（⛔ 不说成没有）、给原因与「重试」。断着时说连不上（连上后自己刷新），集群还没上报时说还没上报。
  * QueryBlock 用它；不经 QueryBlock 画的块（图、列表、一行字）直接用，占一行的给 line。
- * 收到的内容和这一版对不上时照画不出来的块处理（登记着，换齐后自己恢复）。
+ * 收到的内容和这一版对不上时照画不出来的块处理（登记着，好了就自己恢复）。
  */
 import { observeFailureCode, observeFailureReason } from "@/lib/observe-failure";
 import { isUnreadable } from "@/lib/unreadable";

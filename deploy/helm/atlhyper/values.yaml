@@ -2,11 +2,11 @@
 # Set once: the cluster is registered under this name on first start.
 clusterId: ""
 
-# AtlHyper's own images: <registry>/<repository>-{controller,web,station}:<tag>
+# AtlHyper's own images: <registry>/<repository>-{controller,station}:<tag>
 image:
   registry: ghcr.io
   repository: bukahou/atlhyper
-  # Empty: the appVersion in Chart.yaml. A component can use another tag: master.imageTag, web.imageTag, station.imageTag.
+  # Empty: the appVersion in Chart.yaml. A component can use another tag: master.imageTag, station.imageTag.
   tag: ""
   pullPolicy: IfNotPresent
 imagePullSecrets: []
@@ -27,12 +27,12 @@ persistence:
   # StorageClass of every volume. Empty: the cluster's default. Set once: a volume cannot change it later.
   storageClass: ""
 
-# false: install only the Master, the web UI and the Station without its Collector and ClickHouse. Resources, events, changes and operations work;
+# false: install only the Master and the Station without its Collector and ClickHouse. Resources, events, changes and operations work;
 # traces, logs, metrics and SLO need telemetry.
 telemetry:
   enabled: true
 
-# The Master: judges, stores incidents, sends notifications, serves the API.
+# The Master: judges, stores incidents, sends notifications, serves the web UI and the API.
 master:
   imageTag: ""
   # Address users open AtlHyper at, e.g. https://atlhyper.example.com. Used for links in notifications.
@@ -52,15 +52,6 @@ master:
   resources:
     requests: { cpu: 250m, memory: 128Mi }
     limits: { cpu: "1", memory: 512Mi }
-  nodeSelector: {}
-  tolerations: []
-  affinity: {}
-
-web:
-  imageTag: ""
-  resources:
-    requests: { cpu: 100m, memory: 128Mi }
-    limits: { cpu: 500m, memory: 512Mi }
   nodeSelector: {}
   tolerations: []
   affinity: {}
@@ -157,7 +148,8 @@ agent:
       limits: { cpu: 500m, memory: 256Mi }
 
 networkPolicy:
-  # Only the web UI and the Station can reach the Master, other Pods can reach only the ports of the Station that receive telemetry.
+  # Only the Station can reach the port of the Master that receives its reports; the port of the web UI and the API is open, sign-in protects it.
+  # Other Pods can reach only the ports of the Station that receive telemetry.
   # Takes effect only when the cluster's network plugin enforces NetworkPolicy.
   enabled: true
 

@@ -45,6 +45,10 @@ type Server struct {
 	protocolStatus   *ProtocolStatusTracker
 	minProtocol      int // 接受的最低代理协议版本；0 用 MinAgentProtocol
 
+	// draining 开始停止了：等着下一条指令的长轮询当场空手回去，停止不用等它们
+	draining   context.Context
+	startDrain context.CancelFunc
+
 	// 执行结果写不进历史时的后台重试：随 Stop 结束；unstored 是还没存下的结论
 	unstored           unstoredResults
 	life               context.Context
@@ -100,7 +104,10 @@ func NewServer(cfg Config) *Server {
 		maxSnapshotBytes = defaultMaxSnapshotBytes
 	}
 	life, stopLife := context.WithCancel(context.Background())
+	draining, startDrain := context.WithCancel(context.Background())
 	return &Server{
+		draining:         draining,
+		startDrain:       startDrain,
 		life:             life,
 		stopLife:         stopLife,
 		port:             cfg.Port,
@@ -161,9 +168,12 @@ func (s *Server) Start() error {
 	return nil
 }
 
-// Stop 停止 Server：先停入口，再打断还在等下一次的结果重试
+// Stop 停止 Server：先让长轮询空手回去、停入口，再打断还在等下一次的结果重试
 func (s *Server) Stop() error {
 	var err error
+	if s.startDrain != nil {
+		s.startDrain()
+	}
 	if s.httpServer != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()

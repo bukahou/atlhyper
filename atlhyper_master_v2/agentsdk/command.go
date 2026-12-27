@@ -118,7 +118,7 @@ func (s *Server) waitLiveCommand(ctx context.Context, clusterID, take string) (*
 		if remaining <= 0 {
 			return nil, nil
 		}
-		cmd, err := s.bus.WaitCommand(ctx, clusterID, take, remaining)
+		cmd, err := s.waitCommand(ctx, clusterID, take, remaining)
 		if err != nil || cmd == nil {
 			return nil, err
 		}
@@ -139,6 +139,21 @@ func (s *Server) waitLiveCommand(ctx context.Context, clusterID, take string) (*
 			return cmd, nil
 		}
 	}
+}
+
+// waitCommand 等下一条指令；主控开始停止时当场空手回去（当作这一次没有指令）
+func (s *Server) waitCommand(ctx context.Context, clusterID, take string, timeout time.Duration) (*command.Command, error) {
+	if s.draining == nil {
+		return s.bus.WaitCommand(ctx, clusterID, take, timeout)
+	}
+	waiting, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(s.draining, cancel)()
+	cmd, err := s.bus.WaitCommand(waiting, clusterID, take, timeout)
+	if err != nil && ctx.Err() == nil && s.draining.Err() != nil {
+		return nil, nil
+	}
+	return cmd, err
 }
 
 // DeliveryGate 会改集群的指令交给 Agent 之前再问一次：下发它的理由现在还在不在（actions.PlanService 满足）

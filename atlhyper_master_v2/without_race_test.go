@@ -2,7 +2,7 @@ package atlhyper_master_v2
 
 import "AtlHyper/common/norace"
 
-// withoutRace 放几个小时到几天假时间的几个，带竞态检测时慢几十倍：另起一次不带的，一起跑完。
+// withoutRace 放几个小时到几天假时间的几个：重的，不带竞态检测单独跑。
 // 同一套从收快照到通知的路，带竞态的由检测情形里抽的十二个（raceSample）与集群底层、封锁节点那几个走
 var withoutRace = norace.Register(
 	"TestDetectionScenarios", "TestRandomScenarios", "TestRandomScenarios_More", "TestRandomScenarios_Claims", "TestRandomScenarios_TenSeconds", "TestRandomScenarios_SameEveryTime", "TestSnapshotFlow_SameAsRecorded", "TestProcessSnapshot_StaysAffordable",

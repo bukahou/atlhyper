@@ -56,8 +56,8 @@ type pollRetry struct {
 	lastWarn          time.Time
 }
 
-// maxPollBackoff 连续取不到时最多隔多久再试
-const maxPollBackoff = 30 * time.Second
+// maxPollBackoff 连续取不到时最多隔多久再试。主控换版时停十几秒到一分钟：隔得久了，它起来之后页面上经 Station 的查询还要再等这么久
+const maxPollBackoff = 5 * time.Second
 
 func newPollRetry(interval time.Duration) *pollRetry {
 	return &pollRetry{interval: interval, backoff: interval}
@@ -76,7 +76,7 @@ func (r *pollRetry) wait(ctx context.Context, topic string, err error) bool {
 			log.Warn(masterFailureMessage("拉取指令失败，等待重试", err), "topic", topic, "consecutiveFails", r.fails, "err", err)
 			r.lastWarn = time.Now()
 		}
-		// 指数退避: 100ms → 200ms → 400ms → ... → 30s
+		// 指数退避: 100ms → 200ms → 400ms → ... → 5s
 		r.backoff = min(r.backoff*2, maxPollBackoff)
 	} else {
 		if r.fails > 0 {

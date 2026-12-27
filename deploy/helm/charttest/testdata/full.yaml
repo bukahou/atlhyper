@@ -1,6 +1,7 @@
 ---
 # Source: atlhyper/templates/master/networkpolicy.yaml
-# 8080（接口）只给 web，8081（Station 上报的入口）只给 station；kubelet 的探针从本节点来，不受 NetworkPolicy 限制
+# 8080（网页与接口）从哪都能连：入口在哪个命名空间、走不走节点网络，各集群不一样；接口自己鉴权。
+# 8081（Station 上报的入口）只给 station；kubelet 的探针从本节点来，不受 NetworkPolicy 限制
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -20,13 +21,7 @@ spec:
       app.kubernetes.io/component: controller
   policyTypes: [Ingress]
   ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: atlhyper
-              app.kubernetes.io/instance: atlhyper
-              app.kubernetes.io/component: web
-      ports:
+    - ports:
         - { port: 8080, protocol: TCP }
     - from:
         - podSelector:
@@ -397,27 +392,6 @@ spec:
     - { name: otlp-grpc, port: 4317, targetPort: 4317, appProtocol: grpc }
     - { name: otlp-http, port: 4318, targetPort: 4318 }
 ---
-# Source: atlhyper/templates/web/service.yaml
-apiVersion: v1
-kind: Service
-metadata:
-  name: atlhyper-web
-  namespace: observability
-  labels:
-    app.kubernetes.io/name: atlhyper
-    app.kubernetes.io/instance: atlhyper
-    app.kubernetes.io/component: web
-    app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: atlhyper-0.1.0
-spec:
-  type: ClusterIP
-  selector:
-    app.kubernetes.io/name: atlhyper
-    app.kubernetes.io/instance: atlhyper
-    app.kubernetes.io/component: web
-  ports:
-    - { name: http, port: 3000, targetPort: http }
----
 # Source: atlhyper/templates/agent/daemonset.yaml
 # 每台节点一个，只采这台机器才有的数据，推给 Station：
 #
@@ -665,13 +639,18 @@ spec:
           volumeMounts:
             - { name: data, mountPath: /app/data }
             - { name: tmp, mountPath: /tmp }
+          # 换版时要先停旧的再起新的，中间网页打不开：起来了就尽快接请求，每秒问一次。
+          # 升级表结构慢的时候最多等十分钟，这期间不算死了
+          startupProbe:
+            httpGet: { path: /health, port: gateway }
+            periodSeconds: 1
+            timeoutSeconds: 3
+            failureThreshold: 600
           livenessProbe:
             httpGet: { path: /health, port: gateway }
-            initialDelaySeconds: 10
             periodSeconds: 30
           readinessProbe:
             httpGet: { path: /health, port: gateway }
-            initialDelaySeconds: 5
             periodSeconds: 10
           resources:
             limits:
@@ -685,70 +664,6 @@ spec:
           persistentVolumeClaim: { claimName: atlhyper-controller-data }
         - name: tmp # SQLite 的大排序在这里写临时文件，根文件系统是只读的
           emptyDir: {}
----
-# Source: atlhyper/templates/web/deployment.yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: atlhyper-web
-  namespace: observability
-  labels:
-    app.kubernetes.io/name: atlhyper
-    app.kubernetes.io/instance: atlhyper
-    app.kubernetes.io/component: web
-    app.kubernetes.io/managed-by: Helm
-    helm.sh/chart: atlhyper-0.1.0
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: atlhyper
-      app.kubernetes.io/instance: atlhyper
-      app.kubernetes.io/component: web
-  template:
-    metadata:
-      labels:
-        app.kubernetes.io/name: atlhyper
-        app.kubernetes.io/instance: atlhyper
-        app.kubernetes.io/component: web
-    spec:
-      automountServiceAccountToken: false # web 不访问 K8s 接口
-      
-      # 1001 是镜像里建的 nextjs 用户。镜像里写的是名字，K8s 判不出它是不是 root，要给数字
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 1001
-        runAsGroup: 1001
-        seccompProfile: { type: RuntimeDefault }
-      containers:
-        - name: web
-          image: ghcr.io/bukahou/atlhyper-web:v1.0.0-abc1234
-          imagePullPolicy: IfNotPresent
-          # Next.js 只在有定时重新生成的页面、或由它压图片时才写缓存，这里两样都没有
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: { drop: [ALL] }
-          ports:
-            - { name: http, containerPort: 3000 }
-          env:
-            - name: API_URL
-              value: http://atlhyper-controller:8080
-          livenessProbe:
-            httpGet: { path: /, port: http }
-            initialDelaySeconds: 10
-            periodSeconds: 30
-          readinessProbe:
-            httpGet: { path: /, port: http }
-            initialDelaySeconds: 5
-            periodSeconds: 10
-          resources:
-            limits:
-              cpu: 500m
-              memory: 512Mi
-            requests:
-              cpu: 100m
-              memory: 128Mi
 ---
 # Source: atlhyper/templates/station/statefulset.yaml
 # 应用 ──OTLP──> collector ──写──> clickhouse <──查── station ──> 主控

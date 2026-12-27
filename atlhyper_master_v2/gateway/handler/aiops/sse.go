@@ -11,7 +11,7 @@ import (
 
 const (
 	// sseHeartbeatInterval 没有分段输出时发一条注释的间隔：工具执行可能持续几十秒，
-	// 中间的代理（Next、网关）会按空闲把连接断掉
+	// 中间的代理会按空闲把连接断掉
 	sseHeartbeatInterval = 15 * time.Second
 	// sseWriteTimeout 每次写之前把写超时续到这么久之后：服务器的全局写超时管不了长时间的流
 	sseWriteTimeout = 60 * time.Second

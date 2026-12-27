@@ -69,7 +69,7 @@ func sizedCluster(t testing.TB) (next func() (time.Duration, uint64)) {
 // 100 个节点、3000 个 Pod 的一份快照，主控处理得完：上限放得很宽，只为拦住「多一个服务就把全部 Pod 再走一遍」这类写法
 // （那样分配次数会翻几倍）。准确的数看 BenchmarkProcessSnapshot
 func TestProcessSnapshot_StaysAffordable(t *testing.T) {
-	if withoutRace.Rerun(t, t.Name()) {
+	if withoutRace.Rerun(t, "TestProcessSnapshot_StaysAffordable") {
 		return
 	}
 	const maxTook, maxAllocs = 3 * time.Second, 700_000

@@ -54,7 +54,7 @@ func TestValues_Rejected(t *testing.T) {
 	}
 }
 
-// 只给集群 ID 就能装：三个镜像都用安装包写着的正式版本，不退回 latest
+// 只给集群 ID 就能装：两个镜像都用安装包写着的正式版本，不退回 latest
 func TestValues_DefaultImageTagIsAppVersion(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(chartDir, "Chart.yaml"))
 	if err != nil {
@@ -65,7 +65,7 @@ func TestValues_DefaultImageTagIsAppVersion(t *testing.T) {
 		t.Fatal("Chart.yaml 的 appVersion 不是 v1.2.3 这种写法")
 	}
 	ms := mustRender(t, render{bare: true, set: []string{"clusterId=shop", "secrets.existingSecret=s"}})
-	for _, component := range []string{"controller", "web", "station"} {
+	for _, component := range []string{"controller", "station"} {
 		want := "ghcr.io/bukahou/atlhyper-" + component + ":" + string(found[1])
 		if got := containerOf(t, ms, component, component).Image; got != want {
 			t.Errorf("%s 的镜像是 %s，want %s", component, got, want)
@@ -93,12 +93,11 @@ func TestValues_KubernetesVersion(t *testing.T) {
 	}
 }
 
-// 不用正式版本时（开发版只构建改到的组件），三个镜像的标签可以不同：组件自己的标签优先
+// 不用正式版本时（开发版只构建改到的组件），两个镜像的标签可以不同：组件自己的标签优先
 func TestValues_ImageTagPerComponent(t *testing.T) {
 	ms := mustRender(t, render{set: []string{"secrets.existingSecret=s", "station.imageTag=v1.0.0-def5678"}})
 	for component, want := range map[string]string{
 		"controller": "ghcr.io/bukahou/atlhyper-controller:v1.0.0-abc1234",
-		"web":        "ghcr.io/bukahou/atlhyper-web:v1.0.0-abc1234",
 		"station":    "ghcr.io/bukahou/atlhyper-station:v1.0.0-def5678",
 	} {
 		if got := containerOf(t, ms, component, component).Image; got != want {
@@ -107,10 +106,10 @@ func TestValues_ImageTagPerComponent(t *testing.T) {
 	}
 }
 
-// 镜像自己搬到别的仓库的：三个组件都从那里拉
+// 镜像自己搬到别的仓库的：两个组件都从那里拉
 func TestValues_OwnRegistry(t *testing.T) {
 	ms := mustRender(t, render{set: []string{"secrets.existingSecret=own", "image.registry=registry.example.com:5000", "image.repository=mirror/atlhyper"}})
-	for _, component := range []string{"controller", "web", "station"} {
+	for _, component := range []string{"controller", "station"} {
 		got := containerOf(t, ms, component, component).Image
 		if want := "registry.example.com:5000/mirror/atlhyper-" + component + ":v1.0.0-abc1234"; got != want {
 			t.Errorf("%s 的镜像 = %s，期望 %s", component, got, want)

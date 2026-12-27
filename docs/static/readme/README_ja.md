@@ -92,10 +92,10 @@ AtlHyper にどこまで任せるかは、次の 4 段階のいずれかで決�
 
 | コンポーネント | 技術 | 説明 |
 |----------------|------|------|
-| **Master** | Go 1.26 + net/http + SQLite | API、状態、AIOps エンジン、AI、プラン、通知、MCP エンドポイント |
+| **Master** | Go 1.26 + net/http + SQLite | Web UI と API の提供、状態、AIOps エンジン、AI、プラン、通知、MCP エンドポイント |
 | **Station** | Go 1.26 + client-go、OpenTelemetry Collector、ClickHouse | クラスターのスナップショット、コマンド実行、外形監視。トレース・ログ・メトリクスの受信、保存、クエリ |
 | **Agent** | node_exporter + OpenTelemetry Collector | 1 つのノードとその Pod のメトリクス。有効にした場合はコンテナのログも |
-| **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web 画面。グラフと依存グラフは SVG で描画 |
+| **Web** | Next.js 16 + React 19 + TanStack Query + Zustand | Web 画面。静的ファイルに書き出して Master に組み込みます。グラフと依存グラフは SVG で描画 |
 | **AI** | OpenAI（と互換）/ Anthropic / Gemini / Ollama / AWS Bedrock | 調査、対話、要約、振り返りの下書き |
 
 ---
@@ -103,12 +103,12 @@ AtlHyper にどこまで任せるかは、次の 4 段階のいずれかで決�
 ## システムアーキテクチャ
 
 ```
-  Browser ──▶ Web (Next.js) ── /api/v2 ──┐        External AI clients ── MCP ──┐
+  Browser ──── web UI, /api/v2 ──────────┐        External AI clients ── MCP ──┐
                                          ▼                                      ▼
 ┌─────────────────────────────────────────────────────────────────────────────────────┐
 │ Master                                                                              │
 │                                                                                     │
-│   Gateway (HTTP API, sign-in, permissions)        MCP endpoint (read-only tools)    │
+│   Gateway (web UI, API, sign-in, permissions)     MCP endpoint (read-only tools)    │
 │        │                                                                            │
 │   Service (queries and operations)                                                  │
 │        │                                                                            │
@@ -252,7 +252,7 @@ Station は Collector の ClickHouse exporter が書く標準のテーブルを�
 
 ### Kubernetes へのインストール（Helm）
 
-コマンド 1 つで、Master、Web UI、Station、そして各ノードに 1 つずつの Agent を 1 つの Namespace にインストールし、クラスターを登録して接続します。
+コマンド 1 つで、Master、Station、そして各ノードに 1 つずつの Agent を 1 つの Namespace にインストールし、クラスターを登録して接続します。
 
 必要なもの：
 
@@ -272,13 +272,13 @@ helm install atlhyper ./deploy/helm/atlhyper \
   --set clusterId=my-cluster
 ```
 
-`clusterId` は AtlHyper でのこのクラスターの名前です。イメージは GitHub Container Registry（ghcr.io）から取得し、チャートに書かれた正式バージョン（`Chart.yaml` の `appVersion`）を使います。別のビルドを使う場合は、`image.tag` に [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[web](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-web)、[station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) イメージの公開済みタグを指定します。3 つのタグが異なる場合は `master.imageTag`、`web.imageTag`、`station.imageTag` を個別に指定します。
+`clusterId` は AtlHyper でのこのクラスターの名前です。イメージは GitHub Container Registry（ghcr.io）から取得し、チャートに書かれた正式バージョン（`Chart.yaml` の `appVersion`）を使います。別のビルドを使う場合は、`image.tag` に [controller](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-controller)、[station](https://github.com/bukahou/atlhyper/pkgs/container/atlhyper-station) イメージの公開済みタグを指定します。2 つのタグが異なる場合は `master.imageTag`、`station.imageTag` を個別に指定します。
 
 Web UI を開き、`admin` と生成されたパスワードでサインインします。
 
 ```bash
 kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN_PASSWORD}' | base64 -d; echo
-kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhost:3000 を開く
+kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://localhost:8080 を開く
 ```
 
 デフォルトでは Web UI と API にはクラスター内からしかアクセスできません。Ingress、NodePort、LoadBalancer は作成しません。Web UI を公開するには `ingress.*` または `gateway.*`（Gateway API）を使い、HTTPS で提供してください。ブラウザーがサインインを保持するのは HTTPS か localhost のときだけです。
@@ -289,8 +289,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 
 | Pod | 役割 | コンテナ | ボリューム |
 |-----|------|----------|------------|
-| `atlhyper-controller-…` | Master | `controller` | `atlhyper-controller-data` 1 GiB |
-| `atlhyper-web-…` | Web UI | `web` | - |
+| `atlhyper-controller-…` | Master。Web UI と API も提供 | `controller` | `atlhyper-controller-data` 1 GiB |
 | `atlhyper-station-0` | Station：テレメトリーを受け取り（`collector`）、保存し（`clickhouse`）、Kubernetes を読んでコマンドを実行します（`station`） | `clickhouse`、`collector`、`station` | `atlhyper-station-data` 20 GiB |
 | `atlhyper-agent-…` | Agent。ノードごとに 1 つ | `node-exporter`、`collector` | - |
 
@@ -302,7 +301,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-web 3000:3000    # http://localhos
 
 | 設定 | デフォルト | 説明 |
 |------|------------|------|
-| `telemetry.enabled` | `true` | `false` にすると Master、Web UI と、Collector と ClickHouse を含まない Station だけをインストールします。リソース、インシデント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO はありません |
+| `telemetry.enabled` | `true` | `false` にすると Master と、Collector と ClickHouse を含まない Station だけをインストールします。リソース、インシデント、変更、操作は使えますが、トレース・ログ・メトリクス・SLO はありません |
 | `station.rbac.readOnly` | `false` | `true` にすると Station は読み取りだけになります。再起動、スケール、イメージ更新、リソース変更、Pod 削除、cordon は拒否されます |
 | `station.rbac.readSecrets` | `true` | `false` にすると Secret を読む権限を与えません。Web UI に Secret の一覧がなくなり、中身も見られず、Secret が変わったことも記録されません |
 | `secrets.existingSecret` | - | キーを生成せず、自分の Secret を使います |
@@ -350,9 +349,9 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 #### サイズ
 
-全体で CPU 1.1 コア、メモリ 2.8 GiB を要求し、ノードごとに CPU 70m と 128 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.4 コア、320 MiB、1 GiB です。
+全体で CPU 1 コア、メモリ 2.7 GiB を要求し、ノードごとに CPU 70m と 128 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.3 コア、192 MiB、1 GiB です。
 
-実際の使用量は、アプリケーションが送るデータの量で決まります。4 ノード、約 180 Pod のクラスターで、インストールして間もなく、アプリケーションがまだデータを送っていないとき、各プログラムのメモリは Master 38 MiB、Web UI 48 MiB、Station 306 MiB、Agent は 1 つにつき 42 MiB でした。その後 9 つのアプリケーションのサービスをつないだ状態で `kubectl top`（ファイルのキャッシュも数えます）を 1 回見たところ、Station は約 620 MiB（`station` 56、`collector` 194、`clickhouse` 373）、Agent は 1 つの名前空間のコンテナのログも集めていて 50〜70 MiB でした。おおよその値と考えてください。Agent が kubelet を読むようになったのはこのあとで、1 つにつき 10 MiB ほど増える見込みです。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
+実際の使用量は、アプリケーションが送るデータの量で決まります。4 ノード、約 180 Pod のクラスターで、インストールして間もなく、アプリケーションがまだデータを送っていないとき、各プログラムのメモリは Master 38 MiB（当時はまだ Web UI を提供しておらず、いまは約 4 MiB 増えます）、Station 306 MiB、Agent は 1 つにつき 42 MiB でした。その後 9 つのアプリケーションのサービスをつないだ状態で `kubectl top`（ファイルのキャッシュも数えます）を 1 回見たところ、Station は約 620 MiB（`station` 56、`collector` 194、`clickhouse` 373）、Agent は 1 つの名前空間のコンテナのログも集めていて 50〜70 MiB でした。おおよその値と考えてください。Agent が kubelet を読むようになったのはこのあとで、1 つにつき 10 MiB ほど増える見込みです。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
 
 クラスターの規模ごとの `station` コンテナと Master のメモリ：
 
@@ -368,7 +367,7 @@ v3（`station` コンテナのプログラムは、v3 では Agent でした）�
 
 **Station にできること。** 表示するすべてのオブジェクトを Secret の中身も含めて読み取れ、デフォルトではワークロードの再起動・スケール・変更、Pod の削除、ノードの cordon もできます。`station.rbac.readOnly=true` で変更の権限を、`station.rbac.readSecrets=false` で Secret を読む権限を外せます。権限は Pod 全体に付くので、中の Collector も同じ権限を持ちます。ClickHouse は持ちません。Agent は専用のアカウントを持ち、kubelet の使用量だけを読み取れます。トークンを受け取るのは Agent の Collector だけで、接続先も自分のノードの kubelet だけです。
 
-**接続できる場所。** NetworkPolicy により、Master に接続できるのは Web UI と Station だけです。Station で開いているのはテレメトリーを受け取る 2 つのポート（4317 と 4318）だけで、クラスター内のどの Pod からも認証なしで送れます。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。
+**接続できる場所。** Web UI と API を提供する Master のポート（8080）には、クラスター内のどの Pod からも、公開したあとは外からも接続できます。何を見られ、何をできるかは、サインインしている人によって決まります。Station の報告を受け取るポート（8081）に接続できるのは、NetworkPolicy により Station だけです。Station で開いているのはテレメトリーを受け取る 2 つのポート（4317 と 4318）だけで、クラスター内のどの Pod からも認証なしで送れます。ただし、クラスターのネットワークプラグインが NetworkPolicy に対応している場合にだけ有効です。
 
 **ClickHouse** にはパスワードがなく、Station の Pod の中だけで待ち受けます。この Pod に `kubectl exec` を実行できる人は、すべてのトレース・ログ・メトリクスを読めます。
 
@@ -401,6 +400,8 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 **ClickHouse に書き込めないとき**（ボリュームがいっぱいのときなど）、Station は受け取ったデータをメモリに置き、最大 1 日のあいだ書き込みを試み続けます。待ち行列がいっぱいになると、それ以上は受け取らず、送信元が送り直すことになります。ノードと Pod のメトリクスは Agent が最大 15 分ためておき、コンテナのログはノードのファイルの中で待ち、アプリケーションのデータは SDK が送り直す間だけ待ちます。SDK はバックグラウンドで送るので、アプリケーションのリクエストは遅くなりません。アプリケーションを止めるときに数秒長くかかることがあるだけです。いつからデータがないかは、Web UI の上部にある、データの新しさの表示で分かります。ClickHouse が復旧すると、直近 1 日に失われた量もそこに出ます。
 
+**Master の再起動中は Web UI を開けません。** データベースの都合で Master は 1 つしか動かせないため、古い Master を止めてから新しい Master を起動します。すでに開いている画面は接続が切れたことを表示し、つながると自動で元に戻ります。
+
 **変わらないもの。** キーとボリュームです。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名（ボリュームと Secret の名前に使われます）、`clusterId`、`admin.username`、`station.retention`、ボリュームの StorageClass。
 
 **ボリュームを大きくする。** StorageClass が対応していれば大きくできます。小さくはできません。Master のボリュームは `master.persistence.size` です。
@@ -424,7 +425,7 @@ v3 では、いまの Station の仕事をクラスターごとに 1 つの Agen
 
 - **残るもの：** ユーザー、設定、インシデント、監査ログ。アプリケーションがデータを送る先のアドレスは同じなので、アプリケーションの変更は不要です。
 - **空から始まるもの：** トレース・ログ・メトリクスと、SLO の履歴のように、画面がそこから計算しているもの。古いボリュームは削除されず、使われもしません。使い続ける方法は手順 4 にあります。外部の ClickHouse を使っている場合、この点は変わりません。
-- **なくなるもの：** Service の `atlhyper-clickhouse` と `atlhyper-node-exporter`、ノードのポート 9100。Grafana や Prometheus など、これらを読んでいるものがあれば、先に別の取得元に切り替えてください。
+- **なくなるもの：** Service の `atlhyper-clickhouse` と `atlhyper-node-exporter`、ノードのポート 9100。Grafana や Prometheus など、これらを読んでいるものがあれば、先に別の取得元に切り替えてください。Service の `atlhyper-web` もなくなります。Web UI は Master が `atlhyper-controller` のポート 8080 で提供します。チャートが作る Ingress や HTTPRoute は自動で切り替わりますが、自分で作ったものはそこに向けてください。
 
 **1. クラスターを確認します。** Kubernetes 1.29 以降と、もう 1 つのテレメトリー用ボリューム（デフォルトで 20 GiB）の空きが必要です。
 
@@ -450,6 +451,7 @@ helm get values atlhyper --namespace atlhyper -o yaml > my-values.yaml
 | `collector.nodeSelector`、`collector.tolerations`、`collector.affinity` | `station.nodeSelector`、`station.tolerations`、`station.affinity` |
 | `nodeExporter.*` | `agent.nodeExporter.*` |
 | `nodeExporter.existingService.namespace`、`nodeExporter.existingService.name` | `agent.nodeExporter.existingAddress`：Service ではなくアドレスを書きます（[上](#すでにある-node_exporter-を使う)を参照） |
+| `web` とその下のすべて | `none`：Web UI は Master の一部になったので、書く必要はありません |
 
 Collector、ClickHouse と以前の Agent は 1 つの Pod になったので、`nodeSelector` も 1 つだけです。ほかの設定の名前は変わりません。直し忘れがあっても、アップグレードはクラスターを変更する前に止まり、古い名前と新しい名前をすべて表示します。
 
@@ -624,15 +626,15 @@ export MASTER_JWT_SECRET=$(openssl rand -base64 32)
 export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 go run ./cmd/atlhyper_master_v2
-# Web/API: :8080, Station エンドポイント: :8081
+# API: :8080, Station エンドポイント: :8081
 # SQLite ファイル: data/master.db
 ```
 
-**2. Web 画面を起動**
+**2. Web 画面を起動**します。コードの変更はすぐに反映されます。`/api` はこのマシンの Master（ポート 8080、または `MASTER_GATEWAY_PORT`）に転送されます。
 ```bash
 cd atlhyper_web
 npm ci --legacy-peer-deps
-API_URL=http://localhost:8080 npm run dev
+npm run dev
 # http://localhost:3000 を開く
 ```
 
@@ -649,13 +651,22 @@ export AGENT_KUBECONFIG=$HOME/.kube/config  # クラスター内で動かす場�
 go run ./cmd/atlhyper_station
 ```
 
+### Web UI を組み込んだ Master
+
+イメージに入っているのはこれです。`-tags webui` を付けないと Master に Web UI はなく、ブラウザーにその旨が表示されます。API はそのまま使えます。
+
+```bash
+(cd atlhyper_web && npm ci --legacy-peer-deps && npm run build)
+go build -tags webui -o atlhyper-controller ./cmd/atlhyper_master_v2
+```
+
 ### Web のテスト
 
 ```bash
 cd atlhyper_web
 npm test                                       # 単体テスト
 npm run test:e2e:browser                       # 初回のみ：ヘッドレスブラウザを取得
-npm run test:e2e                               # ビルドしてから、偽のバックエンドで全ページを開いて確認
+npm run test:e2e                               # Web UI を組み込んだ Master をビルドし、全ページを開いて確認。API は偽物
 ```
 
 ### コンテナイメージ
@@ -663,9 +674,8 @@ npm run test:e2e                               # ビルドしてから、偽の�
 Dockerfile は `deploy/docker/` にあります。リポジトリのルートでビルドします。
 
 ```bash
-docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   # Master
+docker build -f deploy/docker/Dockerfile.controller -t atlhyper-controller .   # Master（Web UI を含む）
 docker build -f deploy/docker/Dockerfile.station    -t atlhyper-station .
-docker build -f deploy/docker/Dockerfile.web        -t atlhyper-web .
 ```
 
 Agent に専用のイメージはなく、node_exporter と OpenTelemetry Collector の公式イメージを動かします。Collector が起動する前に、Station のイメージがその設定を生成します（`render-collector-config`）。
@@ -726,12 +736,6 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 | `AGENT_PROBE_INTERVAL`、`AGENT_PROBE_TIMEOUT`、`AGENT_PROBE_CONFIG_INTERVAL` | いいえ | 設定を参照 | 外形監視のタイミング。ドメインごとの間隔は Web 画面で設定します |
 | `AGENT_HEALTH_ADDR` | いいえ | `:8082` | ヘルスチェックのアドレス |
 | `AGENT_LOG_LEVEL`、`AGENT_LOG_FORMAT` | いいえ | `info`、`text` | ログレベルと形式 |
-
-#### Web
-
-| 変数 | 必須 | デフォルト | 説明 |
-|------|------|------------|------|
-| `API_URL` | はい | `npm run dev` のときのみ：`http://localhost:8080` | Master の Web/API のアドレス（`http://` または `https://`）。実行時に読み込み、本番ビルドは未設定だと起動しません。`/api/v2` と `/api/github` 以下のリクエストを転送します |
 
 ### 暗号化の鍵をなくしたとき
 

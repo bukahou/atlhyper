@@ -27,8 +27,6 @@
 ---
 # 与 full 相同：Service/atlhyper-otel-collector
 ---
-# 与 full 相同：Service/atlhyper-web
----
 # Source: atlhyper/templates/agent/daemonset.yaml
 # 每台节点一个，只采这台机器才有的数据，推给 Station：
 #
@@ -161,8 +159,6 @@ spec:
               - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
 ---
 # 与 full 相同：Deployment/atlhyper-controller
----
-# 与 full 相同：Deployment/atlhyper-web
 ---
 # Source: atlhyper/templates/station/statefulset.yaml
 # 应用 ──OTLP──> collector ──写──> clickhouse <──查── station ──> 主控

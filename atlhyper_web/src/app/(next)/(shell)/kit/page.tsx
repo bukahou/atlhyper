@@ -2,7 +2,7 @@
 
 /**
  * 设计规范（/kit）：颜色、颜色怎么用、字、组件、每一页的骨架、怎么说话、页面的各种状态、AtlHyper 正在调查、提示条。
- * 给开发和验收用，正式环境里打不开（src/proxy.ts）。用的就是页面上的那一份部件和样式。
+ * 给开发和验收用，正式的主控里没有这一页（scripts/pack-pages.mjs）。用的就是页面上的那一份部件和样式。
  */
 import { useState } from "react";
 import { toast } from "sonner";

@@ -69,13 +69,18 @@ spec:
             {{- with .Values.master.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+          # 换版时要先停旧的再起新的，中间网页打不开：起来了就尽快接请求，每秒问一次。
+          # 升级表结构慢的时候最多等十分钟，这期间不算死了
+          startupProbe:
+            httpGet: { path: /health, port: gateway }
+            periodSeconds: 1
+            timeoutSeconds: 3
+            failureThreshold: 600
           livenessProbe:
             httpGet: { path: /health, port: gateway }
-            initialDelaySeconds: 10
             periodSeconds: 30
           readinessProbe:
             httpGet: { path: /health, port: gateway }
-            initialDelaySeconds: 5
             periodSeconds: 10
           resources: {{- toYaml .Values.master.resources | nindent 12 }}
       volumes:

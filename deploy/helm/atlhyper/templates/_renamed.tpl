@@ -23,6 +23,11 @@ nodeExporter.existingService.namespace: agent.nodeExporter.existingAddress (host
 nodeExporter.existingService.name: agent.nodeExporter.existingAddress (host:port seen from each node, instead of a Service)
 {{- end }}
 
+{{/* 去掉了的设置：旧的一段 → 为什么不用了。这一段下面写了什么都不用搬 */}}
+{{- define "atlhyper.removedValues" -}}
+web: the web UI is part of the Master now, leave it out
+{{- end }}
+
 {{/* 一份设置里写了的每一项，一行一个 a.b.c；null 不算写了。参数：list 前缀 设置 */}}
 {{- define "atlhyper.leafPaths" -}}
 {{- $prefix := index . 0 -}}
@@ -36,13 +41,14 @@ nodeExporter.existingService.name: agent.nodeExporter.existingAddress (host:port
 {{- end }}
 
 {{/*
-写了旧名字就失败，一次说全新名字。⛔ 不当没写：否则装出来的是默认值，用户以为自己的设置还在。
+写了旧名字、去掉了的设置就失败，一次说全。⛔ 不当没写：否则装出来的是默认值，用户以为自己的设置还在。
 由 atlhyper.fullname 调用，它是每个模板最先用到的：helm upgrade --reuse-values 会拿旧版的默认值整个顶替新版的，
 .Values.master 不存在，要赶在模板取它的字段、报空指针之前说清楚
 */}}
 {{- define "atlhyper.rejectRenamedValues" -}}
 {{- $renamed := include "atlhyper.renamedValues" . | fromYaml -}}
-{{- $old := pick .Values "controller" "agent" "clickhouse" "collector" "nodeExporter" -}}
+{{- $removed := include "atlhyper.removedValues" . | fromYaml -}}
+{{- $old := pick .Values "controller" "agent" "clickhouse" "collector" "nodeExporter" "web" -}}
 {{- $found := list -}}
 {{- range $path := include "atlhyper.leafPaths" (list "" $old) | trim | splitList "\n" -}}
 {{- $match := "" -}}
@@ -51,11 +57,14 @@ nodeExporter.existingService.name: agent.nodeExporter.existingAddress (host:port
 {{- $match = $from -}}
 {{- end -}}
 {{- end -}}
-{{- if $match -}}
+{{- $gone := get $removed (first (splitList "." $path)) -}}
+{{- if $gone -}}
+{{- $found = append $found (printf "  %s -> none (%s)" $path $gone) -}}
+{{- else if $match -}}
 {{- $found = append $found (printf "  %s -> %s%s" $path (get $renamed $match) (trimPrefix $match $path)) -}}
 {{- end -}}
 {{- end -}}
 {{- if $found -}}
-{{- fail (printf "\n\nThese values have new names. Write them under the new name:\n\n%s\n\nUpgrading from v3 (the whole procedure is in the README, \"Upgrade from v3\"): save the values you set to a file with\n\n  helm get values <release> -n <namespace> -o yaml > my-values.yaml\n\nrename them there, take out image.tag and every imageTag, and upgrade with \"-f my-values.yaml --reset-values\". --reuse-values and --reset-then-reuse-values bring the old names back.\n" (join "\n" $found)) -}}
+{{- fail (printf "\n\nThese values have new names, or are gone. Write them under the new name, leave out the ones that are gone:\n\n%s\n\nUpgrading from v3 (the whole procedure is in the README, \"Upgrade from v3\"): save the values you set to a file with\n\n  helm get values <release> -n <namespace> -o yaml > my-values.yaml\n\nrename them there, take out image.tag and every imageTag, and upgrade with \"-f my-values.yaml --reset-values\". --reuse-values and --reset-then-reuse-values bring the old names back.\n" (join "\n" $found)) -}}
 {{- end -}}
 {{- end }}

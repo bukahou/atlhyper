@@ -12,7 +12,7 @@ describe("连不上，和「服务端说不行」是两回事", () => {
     expect(isUnreachable(new AxiosError("timeout", "ECONNABORTED"))).toBe(true);
   });
 
-  it("前面的代理替服务端回的 502 / 503 / 504 是连不上；页面自己的代理连不上时回的是纯文字的 500，也算", () => {
+  it("主控停着时网关替它回的 502 / 503 / 504 是连不上；不是主控那种 JSON 的 500 也算", () => {
     for (const status of [502, 503, 504]) expect(isUnreachable(withResponse(status, "<html>upstream error</html>"))).toBe(true);
     expect(isUnreachable(withResponse(500, "Internal Server Error"))).toBe(true);
     expect(isUnreachable(withResponse(503, ""))).toBe(true);

@@ -1,15 +1,17 @@
 /**
- * 浏览器测试：打开构建好的页面，点一点、量一量。运行：npm run test:e2e（先构建再测）；只跑测试：npx playwright test。
+ * 浏览器测试：打开带着页面的主控，点一点、量一量。运行：npm run test:e2e（先构建页面与主控再测，要装着 Go）；只跑测试：npx playwright test。
  * 第一次要下载浏览器：npm run test:e2e:browser（不清理本机上别的 Playwright 版本用的浏览器）。
  *
- * 页面连的是 e2e/support/backend.ts 的假后端（数据在 e2e/data，按 api/openapi.yaml 核对），不连任何真实的后端，不用上网。
+ * 网页由真的主控给（空的库、不连集群）；页面发的接口请求都由 e2e/support/backend.ts 的假后端在浏览器里接住
+ * （数据在 e2e/data，按 api/openapi.yaml 核对）。主控自己答的那几样在 server.spec.ts 里直接问它。不用上网。
  */
 import { defineConfig } from "@playwright/test";
 import { TIME_ZONE } from "./e2e/data/time";
 
 const PORT = 3917;
-/** 本机没有程序听的端口：没被假后端接住的请求会真的走页面自己的代理、真的连不上 */
-const NO_BACKEND = "http://127.0.0.1:9";
+/** 主控的库放这里，每次从空的开始 */
+const DATA = ".e2e/data";
+const PLACEHOLDER = "e2e-placeholder-not-a-real-secret-0000";
 
 export default defineConfig({
   testDir: "e2e",
@@ -33,12 +35,18 @@ export default defineConfig({
     video: "retain-on-failure",
   },
   webServer: {
-    command: `node_modules/.bin/next start -H 127.0.0.1 -p ${PORT}`,
-    url: `http://127.0.0.1:${PORT}/theme-boot.js`,
-    env: { API_URL: NO_BACKEND, KIT_PAGE: "on", NEXT_TELEMETRY_DISABLED: "1" },
+    command: `rm -rf ${DATA} && mkdir -p ${DATA} && exec .e2e/master`,
+    url: `http://127.0.0.1:${PORT}/health`,
+    env: {
+      MASTER_GATEWAY_PORT: String(PORT),
+      MASTER_AGENTSDK_PORT: String(PORT + 1),
+      MASTER_DB_PATH: `${DATA}/master.db`,
+      MASTER_JWT_SECRET: PLACEHOLDER,
+      MASTER_ENCRYPTION_KEY: PLACEHOLDER,
+      MASTER_ADMIN_USERNAME: "alice",
+      MASTER_ADMIN_PASSWORD: PLACEHOLDER,
+    },
     reuseExistingServer: false,
-    // 有几条用例故意连不上后端，页面的代理每次都会打一段报错；起不来时手动跑上面那条命令看原因
-    stderr: "ignore",
     timeout: 30_000,
   },
 });
