@@ -46,7 +46,7 @@ func (j *randomJudge) judgeClaimTexts() {
 		return
 	}
 	for _, item := range j.h.told {
-		if strings.Contains(item.title, "全都好了") && strings.Contains(item.title, "还没好的") {
+		if contradicts(item.title) {
 			j.wrong(textBothWays, strings.Join(item.names, "、"), item.at, "%s", item.title)
 		}
 		inc := j.h.incident(item.incident)
@@ -74,4 +74,15 @@ func (j *randomJudge) judgeClaimTexts() {
 			}
 		}
 	}
+}
+
+// contradicts 一句里又说好了、又说没好：说「全都好了」还列着没好的；或同一个名字既在「都好了：」后面、又在「还没好的：」后面
+func contradicts(title string) bool {
+	before, left, found := strings.Cut(title, "还没好的：")
+	if !found {
+		return false
+	}
+	_, over, _ := strings.Cut(before, "都好了：")
+	over, _, _ = strings.Cut(over, "，一共坏了")
+	return strings.Contains(before, "全都好了") || slices.ContainsFunc(strings.FieldsFunc(over, func(r rune) bool { return r == '、' || r == ' ' }), func(name string) bool { return strings.Contains(left, name) })
 }
