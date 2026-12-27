@@ -501,11 +501,19 @@ func (f *flowAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.Analy
 	for i, c := range plan.changes {
 		proposals[i] = fmt.Sprintf(`{"title":"处理 %d","rationale":"按依据","change":%s}`, i+1, c)
 	}
-	report := fmt.Sprintf(`{"summary":"内存不够，被反复终止","causes":{"direct":{"statement":"内存超限被终止","entityKey":%q,"confidence":0.95},"root":{"statement":"内存上限不够用","entityKey":%q,"confidence":%g},"gap":"为什么这么设的还不知道"},
-		"confirmed":[{"statement":"内存超限","basis":"最近 10 分钟重启 3 次","entityKey":%q,"key":"oom-kill"}],"ruledOut":[],"open":[],"proposals":[%s]}`,
-		inc.Subject, inc.Subject, cmp.Or(plan.sure, 0.9), inc.Subject, strings.Join(proposals, ","))
-	if _, err := req.Finish.Call(ctx, req.ClusterID, req.Allow, []byte(report)); err != nil {
-		return nil, err
+	// 说的「全部还是一部分」对不上会退回：像真的模型一样改了再交
+	for _, extent := range []string{"none", "some", "all"} {
+		if err = f.submit(ctx, req, inc, plan, proposals, extent); err == nil {
+			return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
+		}
 	}
-	return &ai.AnalyzeResult{End: ai.EndSubmitted, Finished: true, ProviderName: "p", Model: "m"}, nil
+	return nil, err
+}
+
+func (f *flowAI) submit(ctx context.Context, req *ai.AnalyzeRequest, inc *database.AIOpsIncident, plan flowInvestigation, proposals []string, extent string) error {
+	report := fmt.Sprintf(`{"failureExtent": %q, "summary":"内存不够，被反复终止","causes":{"direct":{"statement":"内存超限被终止","entityKey":%q,"confidence":0.95},"root":{"statement":"内存上限不够用","entityKey":%q,"confidence":%g},"gap":"为什么这么设的还不知道"},
+		"confirmed":[{"statement":"内存超限","basis":"最近 10 分钟重启 3 次","entityKey":%q,"key":"oom-kill"}],"ruledOut":[],"open":[],"proposals":[%s]}`,
+		extent, inc.Subject, inc.Subject, cmp.Or(plan.sure, 0.9), inc.Subject, strings.Join(proposals, ","))
+	_, err := req.Finish.Call(ctx, req.ClusterID, req.Allow, []byte(report))
+	return err
 }

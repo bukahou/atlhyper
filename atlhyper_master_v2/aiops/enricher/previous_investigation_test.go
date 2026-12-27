@@ -168,7 +168,7 @@ func stuckReport(t *testing.T, gap string, at time.Time) *database.AIReport {
 }
 
 // 发布后入口回 404 反复查、反复卡在同一处：带上次的结论、还差什么、证实与排除过的，写明查过几次、几次没查清，
-// 并要求先补上次缺的、补不上写「和上次一样」；上次没有列「还不确定」也带
+// 并要求先补上次缺的、写的这一份单独读得懂；上次没有列「还不确定」也带
 func TestPrevious_SameMatterCarriesGap(t *testing.T) {
 	base := time.Date(2026, 12, 14, 3, 0, 0, 0, time.UTC)
 	kinds := []string{probeKind, slowKind, probeKind, probeKind}
@@ -195,7 +195,7 @@ func TestPrevious_SameMatterCarriesGap(t *testing.T) {
 		t.Errorf("裁掉的不写：\n%s", pc.Previous)
 	}
 	user := prompts.BuildAnalysisUserPrompt(pc)
-	for _, want := range []string{"## 同一件事上一次查到哪了", "不当成这一次的原因", "先补它缺的", "和上次一样，还差"} {
+	for _, want := range []string{"## 同一件事上一次查到哪了", "不当成这一次的原因", "先补它缺的", "这一份要单独读得懂"} {
 		if !strings.Contains(user, want) {
 			t.Errorf("深度分析的消息里缺「%s」", want)
 		}

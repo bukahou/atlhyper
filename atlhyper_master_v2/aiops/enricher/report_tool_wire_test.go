@@ -128,7 +128,8 @@ func objectKeys(t *testing.T, raw json.RawMessage) []string {
 // strict 下 Claude 按 schema 里字段的顺序生成参数，写过的字段之前的字段就回不去了：
 // 发出去的顺序必须是结构体里的顺序（先写改什么、改哪个对象，再写容器、改成多少；先写判断，再写依据；先写直接原因，再写根本原因与还差什么）。
 // 字母序时 container 排在 kind 前、limits 排在 target 前，模型先写了 kind 和 target，就再也写不出这几项
-const reportWireOutline = `$ "object" {summary causes confirmed ruledOut open proposals} required=[summary causes confirmed ruledOut open proposals] additionalProperties=false
+const reportWireOutline = `$ "object" {failureExtent summary causes confirmed ruledOut open proposals} required=[failureExtent summary causes confirmed ruledOut open proposals] additionalProperties=false
+$.failureExtent "string" enum=all,some,none
 $.summary "string"
 $.causes "object" {direct root gap} required=[direct root gap] additionalProperties=false
 $.causes.direct "object" {statement entityKey confidence} required=[statement entityKey confidence] additionalProperties=false
@@ -237,7 +238,7 @@ func TestPostmortemTool_ClaudeWireSchema(t *testing.T) {
 
 // liveShapedReport 改了字段顺序之后 claude-haiku-5-5 在 strict 下实际交上来的形状（合成的测试内容）：
 // 字段按结构体顺序，改动里带着容器与改成多少
-const liveShapedReport = `{"summary": "Deployment demo/web-app 的容器 web 最近 1 小时因内存超限被终止 12 次，当前 limits.memory 为 32Mi。",
+const liveShapedReport = `{"failureExtent": "none", "summary": "Deployment demo/web-app 的容器 web 最近 1 小时因内存超限被终止 12 次，当前 limits.memory 为 32Mi。",
  "causes": {"direct": {"statement":"容器 web 反复被内存超限终止","entityKey":"demo/deployment/web-app","confidence":0.95},
    "root": {"statement":"容器 web 的 limits.memory 为 32Mi，低于运行所需","entityKey":"demo/deployment/web-app","confidence":0.8}, "gap": ""},
  "confirmed": [{"statement":"容器 web 因内存超限被终止频繁发生","basis":"最近 1 小时被终止 12 次","entityKey":"demo/deployment/web-app","key":"oom-kill"}],

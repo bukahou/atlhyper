@@ -17,7 +17,7 @@ import (
 func allowAll(string) bool { return true }
 
 const goodReport = `{
-  "summary": "inventory-db-0 内存不够，被反复终止",
+  "failureExtent": "none", "summary": "inventory-db-0 内存不够，被反复终止",
   "causes": {
     "direct": {"statement": "容器内存超限被终止", "entityKey": "data/pod/inventory-db-0", "confidence": 0.95},
     "root": {"statement": "内存上限 512Mi 不够用", "entityKey": "data/statefulset/inventory-db", "confidence": 0.8},
@@ -36,7 +36,7 @@ func TestReportTool_ValidatesAndKeeps(t *testing.T) {
 		t.Fatalf("schema：%s", tool.InputSchema())
 	}
 	for name, raw := range map[string]string{
-		"缺原因":     `{"summary":"x","confirmed":[],"ruledOut":[],"open":[],"proposals":[]}`,
+		"缺原因":     `{"failureExtent": "none", "summary":"x","confirmed":[],"ruledOut":[],"open":[],"proposals":[]}`,
 		"把握超出范围":  strings.Replace(goodReport, `"confidence": 0.8`, `"confidence": 3`, 1),
 		"未知字段":    strings.Replace(goodReport, `"summary"`, `"extra": 1, "summary"`, 1),
 		"根因一句话太长": strings.Replace(goodReport, "内存上限 512Mi 不够用", strings.Repeat("长", maxStatement+1), 1),
@@ -101,7 +101,7 @@ func TestRunAnalysis_TextWithoutReportFails(t *testing.T) {
 type textOnlyAIService struct{ *mockAIService }
 
 func (s *textOnlyAIService) Analyze(context.Context, *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
-	return &ai.AnalyzeResult{Response: `{"summary":"s","rootCauseAnalysis":"r"}`, ProviderName: "p", Model: "m"}, nil
+	return &ai.AnalyzeResult{Response: `{"failureExtent": "none", "summary":"s","rootCauseAnalysis":"r"}`, ProviderName: "p", Model: "m"}, nil
 }
 
 // 交报告的参数结构要能原样交给 strict 的厂商（Claude 的 strict 工具只认结构）：

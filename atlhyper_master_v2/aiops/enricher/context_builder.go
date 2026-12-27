@@ -40,13 +40,13 @@ func buildSummary(inc *database.AIOpsIncident, timeline []*database.AIOpsInciden
   集群: %s
   %s
   %s
-  峰值风险: %s | 复发次数: %d`,
+  峰值风险: %s | 复发次数: %d%s`,
 		inc.ID,
 		incidentStateText(inc), aiops.SeverityLabel(inc.Severity),
 		inc.ClusterID,
 		describeStart(inc, timeline),
 		describeActivePeriod(inc, timeline),
-		peakRiskText(inc), inc.Recurrence,
+		peakRiskText(inc), inc.Recurrence, describeFailing(inc),
 	)
 }
 
