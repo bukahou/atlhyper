@@ -28,8 +28,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ARG VERSION=local
 ENV NEXT_PUBLIC_APP_VERSION=$VERSION
 
-# 导出静态文件，整理到 /app/atlhyper_master_v2/webui/dist
-RUN npm run build
+# 导出静态文件，整理到 /app/atlhyper_master_v2/webui/dist。构建的中间产物不留在这一层里：后面用不到，留着只会让流水线存的缓存变大
+RUN npm run build && rm -rf .next out
 
 # -----------------------------------------------------------------------------
 # Stage 2: 主控
@@ -55,7 +55,6 @@ RUN for attempt in 1 2 3; do \
     exit 1
 
 COPY . .
-COPY --from=web /app/atlhyper_master_v2/webui/dist ./atlhyper_master_v2/webui/dist
 
 # CGO 已不再需要（纯 Go SQLite 驱动）；buildx 自动注入 TARGETARCH
 ARG TARGETARCH
@@ -63,12 +62,18 @@ ENV CGO_ENABLED=0
 ENV GOOS=linux
 ENV GOARCH=$TARGETARCH
 
+# 先把没有网页的编一遍（只编译、不链接）：与上面导出网页同时进行，网页好了之后只剩网页那个包与链接。
+# 编译的中间产物放在构建机的缓存里，不进镜像层：进了的话流水线每次都要把几百 MB 用不到的东西存一遍
+RUN --mount=type=cache,target=/root/.cache/go-build go build -o /dev/null ./cmd/atlhyper_master_v2
+
+COPY --from=web /app/atlhyper_master_v2/webui/dist ./atlhyper_master_v2/webui/dist
+
 # 编译优化: 去除调试信息减小体积
 # -tags webui：把上面那份网页编进来；没有网页时编译失败，不会出一个没有页面的镜像
 # 版本与镜像标签一致：由流水线传入；本地构建不传时为 local
 ARG VERSION=local
 ARG COMMIT=
-RUN go build -tags webui -ldflags="-s -w -X AtlHyper/common/buildinfo.version=${VERSION} -X AtlHyper/common/buildinfo.commit=${COMMIT}" -o atlhyper-controller ./cmd/atlhyper_master_v2
+RUN --mount=type=cache,target=/root/.cache/go-build go build -tags webui -ldflags="-s -w -X AtlHyper/common/buildinfo.version=${VERSION} -X AtlHyper/common/buildinfo.commit=${COMMIT}" -o atlhyper-controller ./cmd/atlhyper_master_v2
 
 # -----------------------------------------------------------------------------
 # Stage 3: Runtime
