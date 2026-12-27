@@ -111,8 +111,8 @@ type snapshotService struct {
 	otelSignals otelSignalMemory
 
 	// Concentrator 预聚合时序（可选）
-	conc concentrator.TimeSeriesAggregator
-	site siteBackfill
+	conc   concentrator.TimeSeriesAggregator
+	curves curveBackfill
 	// probeCounter 外部探测收到回应的次数（可选；有它时 SLO 扣掉自己的探测）
 	probeCounter repository.ProbeCounter
 	// probeExport 外部探测的结果发不发得出去（cluster.ProbeExport*）；没给时为空串
