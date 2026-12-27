@@ -165,6 +165,9 @@ func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSe
 		Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}},
 		Status: ServiceStatus(risk),
 	}
+	if model.ServiceOwnTrouble(row.Status.Code) {
+		row.ErrorsHigh, row.LatencyHigh = hasSignal(risk, aiops.SignalAPMErrors), hasSignal(risk, aiops.SignalAPMLatency)
+	}
 	if a != nil {
 		row.Environment = a.Environment
 		row.Traced, row.RPS, row.P50Ms, row.P95Ms, row.P99Ms = true, a.RPS, a.P50Ms, a.P95Ms, a.P99Ms
@@ -304,26 +307,6 @@ func groupByWorkload(snap *cluster.ClusterSnapshot, services []*cluster.Service)
 		return out[i].name < out[j].name
 	})
 	return out
-}
-
-// ServiceStatus 服务的状态：中风险及以上时，自己有异常信号的是 slow，只有传播来的风险是 affected；没有风险数据为 unknown
-func ServiceStatus(risk *aiops.EntityRisk) model.ViewStatus {
-	if risk == nil {
-		return model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}
-	}
-	var tone model.Tone
-	switch risk.RiskLevel {
-	case "critical", "high":
-		tone = model.ToneCrit
-	case "medium":
-		tone = model.ToneWarn
-	default:
-		return model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}
-	}
-	if len(risk.Signals) > 0 {
-		return model.ViewStatus{Tone: tone, Code: model.ServiceSlow}
-	}
-	return model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceAffected}
 }
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }

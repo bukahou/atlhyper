@@ -61,7 +61,7 @@ var changeScenes = []detectionScenario{
 	},
 	{
 		name: "只坏一次：四分钟里六成请求失败，自己好了", group: groupNormal, usual: shortUsual,
-		want: detectionAnswer{also: append(onApp("shop", "checkout"), callersOfCheckout...)}, // 同上：等到要告诉人的时候已经好了
+		want: detectionAnswer{also: append(onApp("shop", "checkout"), callersOfCheckout...), notices: 2}, // 六成请求失败是「高」：开起来就告诉人，好了再说一声
 		play: func(p *detectionPlay) {
 			p.w.app("checkout").fails = during(p.broke, 4*time.Minute, 0.002, 0.6)
 			p.live(12 * time.Minute)

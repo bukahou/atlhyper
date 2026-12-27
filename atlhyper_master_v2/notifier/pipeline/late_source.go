@@ -1,6 +1,6 @@
 // late_source.go 源头与被它带坏的，谁先到都只说一条：
 //   - 被带坏的先到了该告诉人的时候，源头已经开了、还差几分钟：等它一起说。最多等 sourceWait，
-//     从外面打不开这类「严重」的不等，比源头重的也不等
+//     从外面打不开这类「严重」的不等；比源头重、又坏满了五分钟（升级了）的也不等
 //   - 被带坏的先说了、也写明了是谁：源头随后不另说一遍，除非它比说过的更重；归在它下面的别的几条也由那一条替它们说。
 //     说过的那一条好了，等源头一起说好了；等满还没好的，写上还没好的是它
 package pipeline
@@ -34,7 +34,7 @@ func (p *AlertPipeline) waitsForSource(state *alertState, link linkUpdate, now t
 	if row == nil || !isActiveIncident(row) || p.incidentClearing(row) || row.IsExpected() || now.Sub(row.CreatedAt) >= sourceDueIn {
 		return false
 	}
-	if state.alert.Severity.Rank() > alert.Severity(row.Severity).Rank() { // 源头比它轻：说的时候看不出它这么重，多半也不是一回事
+	if !state.alert.Early && state.alert.Severity.Rank() > alert.Severity(row.Severity).Rank() { // 源头比它轻：说的时候看不出它这么重，多半也不是一回事
 		return false
 	}
 	state.waitsSince = firstSet(state.waitsSince, now)

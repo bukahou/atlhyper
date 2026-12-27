@@ -4,6 +4,7 @@
  * 后端给的一句（代码 + 参数）→ 当前语言的文字：参数里的代码换成显示名、数换成显示写法，再按 t.ui.insight.codes 的模板拼。
  * 只做展示映射，不做判断。每页那句结论与总览简报共用。
  */
+import { objectName } from "@/lib/incident/object-name";
 import type { InsightPhrase } from "@/api/insight";
 import { useI18n } from "@/i18n/context";
 import { formatBytes } from "@/lib/format";
@@ -19,6 +20,8 @@ export function usePhraseText(): (p: InsightPhrase) => string {
   const ti = t.ui.insight;
   return (p) => {
     const params = { ...(p.params as Params) };
+    // 说的是哪一起的主体：没有名字的那一种（全集群的错误日志）按类型写
+    if (typeof params.subject === "string" && typeof params.subjectType === "string") params.subject = objectName(params.subjectType, params.subject, t.ui.what);
     if (typeof params.part === "string") params.part = ti.parts[params.part] ?? params.part;
     if (typeof params.issue === "string") params.issue = ti.issues[params.issue] ?? params.issue;
     if (typeof params.status === "string") params.status = t.ui.services.status[params.status] ?? params.status;

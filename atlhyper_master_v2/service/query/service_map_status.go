@@ -31,7 +31,7 @@ func databaseStatus(n apm.TopologyNode, calls []callgraph.Edge) model.ViewStatus
 		}
 	}
 	st := healthStatus(n.Status)
-	if st.Code == model.ServiceSlow && !model.CallFailing(failures, 1-n.SuccessRate) {
+	if st.Code == model.ServiceFailing && !model.CallFailing(failures, 1-n.SuccessRate) {
 		return model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}
 	}
 	return st
@@ -41,9 +41,9 @@ func databaseStatus(n apm.TopologyNode, calls []callgraph.Edge) model.ViewStatus
 func healthStatus(h model_v3.HealthStatus) model.ViewStatus {
 	switch h {
 	case model_v3.HealthStatusCritical:
-		return model.ViewStatus{Tone: model.ToneCrit, Code: model.ServiceSlow}
+		return model.ViewStatus{Tone: model.ToneCrit, Code: model.ServiceFailing}
 	case model_v3.HealthStatusWarning:
-		return model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceSlow}
+		return model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceFailing}
 	case model_v3.HealthStatusHealthy:
 		return model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}
 	}

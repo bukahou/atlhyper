@@ -84,7 +84,7 @@ export function StartInvestigation({ id, label, primary = false }: { id: string;
 function WhyNone({ x, inv, now }: { x: IncidentDetail; inv: IncidentInvestigation; now: Date }) {
   const { t } = useI18n();
   if (x.coGroup && !x.coGroup.representative) {
-    const lines = coGroupLines(x.coGroup, t.ui.incidents.coGroup, t.ui.insight.span);
+    const lines = coGroupLines(x.coGroup, t.ui.incidents.coGroup, t.ui.insight.span, t.ui.what.shared, t.ui.what);
     return (
       <p className="mut">
         {lines.head} <UiLink href={paths.incident(x.coGroup.id)}>{lines.representative?.name ?? x.coGroup.id}</UiLink>

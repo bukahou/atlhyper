@@ -1,6 +1,7 @@
 /**
  * 事件（列表与一起事件）的英文文案。形状与 ui-incidents-zh.ts 相同；方案在 ui-incident-plans-en.ts，复盘与处理人在 ui-incident-owner-en.ts。
  */
+import { whatEn } from "./ui-what-en";
 import { causePartsEn } from "./ui-cause-en";
 import { incidentOwnerEn, postmortemEn } from "./ui-incident-owner-en";
 import { incidentPlansEn } from "./ui-incident-plans-en";
@@ -34,7 +35,7 @@ export const incidentsEn: typeof incidentsZh = {
   state: { warning: "Ongoing", incident: "Ongoing", recovery: "Observing", stable: "Recovered", healthy: "Recovered" },
   stateClearing: "Cleared, confirming",
   stateLost: "Closed, lost contact",
-  subjectType: { database: "Database", outside: "Address outside the cluster", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "Service", node: "Node", ingress: "Ingress", dependency: "Dependency", external: "External", runtime: "Runtime", logs: "Logs", host: "Domain" },
+  subjectType: { database: "Database", outside: "Address outside the cluster", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "Service", node: "Node", ingress: "Ingress", dependency: "Dependency", external: "External", runtime: "Runtime", logs: whatEn.clusterLogs, host: "Domain" },
   detail: { notFound: "Can’t find this incident. It may be past its retention period." },
   chain: {
     title: "Fault chain",

@@ -44,9 +44,9 @@ func TestIncidentAlert_TransitionTable(t *testing.T) {
 				t.FromState, t.ToState, t.Severity, t.ReachedIncident = aiops.StateIncident, aiops.StateIncident, "critical", true
 			}),
 			true, alert.StatusFiring, alert.KindEscalated, false},
-		{"severity_raised 但事件只在警告 → 不产生告警",
+		{"severity_raised 但事件只在警告、不到「高」 → 不产生告警",
 			transition(aiops.TransitionSeverityRaised, func(t *aiops.IncidentTransition) {
-				t.FromState, t.ToState = aiops.StateWarning, aiops.StateWarning
+				t.FromState, t.ToState, t.Severity = aiops.StateWarning, aiops.StateWarning, "medium"
 			}),
 			false, "", "", false},
 		{"recovery_started（升级过的事件）→ 结束，发恢复通知",
@@ -69,9 +69,9 @@ func TestIncidentAlert_TransitionTable(t *testing.T) {
 				t.FromState, t.ToState, t.Recurrence, t.Occurrences24h = aiops.StateRecovery, aiops.StateWarning, 1, 2
 			}),
 			false, "", "", false},
-		{"created → 不产生告警",
+		{"created，不到「高」 → 不产生告警",
 			transition(aiops.TransitionCreated, func(t *aiops.IncidentTransition) {
-				t.FromState, t.ToState = aiops.StateHealthy, aiops.StateWarning
+				t.FromState, t.ToState, t.Severity = aiops.StateHealthy, aiops.StateWarning, "medium"
 			}),
 			false, "", "", false},
 		{"closed → 结束仍在持续的（反复类）告警，发恢复通知",
@@ -105,15 +105,60 @@ func TestIncidentAlert_TransitionTable(t *testing.T) {
 	}
 }
 
-// 没升级过的事件进入恢复观察：反复类告警不在这里结束（它要等事件关闭），否则每抖一次就是「恢复 + 反复」两条；
-// 只安静结束说「内存撑满被终止」的那一条
-func TestIncidentAlert_RecoveryOfNeverEscalatedIncidentEndsMemoryKillOnly(t *testing.T) {
-	recovery := transition(aiops.TransitionRecoveryStarted, func(t *aiops.IncidentTransition) {
-		t.FromState, t.ToState, t.ReachedIncident = aiops.StateWarning, aiops.StateRecovery, false
-	})
-	a, produced := IncidentAlert(recovery, database.DefaultNotifyPolicy())
-	if !produced || a.OnlyIfSaying != alert.SummaryMemoryKill || !a.Quiet || a.Status != alert.StatusResolved {
-		t.Errorf("只该安静结束说内存撑满的那一条：%v %+v", produced, a)
+// 没升级过的事件进入恢复观察：标明没升级过，怎么收尾由管道按告诉过人的那一条定（反复类要等事件关闭，否则每抖一次就是两条）
+func TestIncidentAlert_RecoveryOfNeverEscalatedIncident(t *testing.T) {
+	recovery := func(reached bool) aiops.IncidentTransition {
+		return transition(aiops.TransitionRecoveryStarted, func(t *aiops.IncidentTransition) {
+			t.FromState, t.ToState, t.ReachedIncident = aiops.StateWarning, aiops.StateRecovery, reached
+		})
+	}
+	for _, reached := range []bool{false, true} {
+		a, produced := IncidentAlert(recovery(reached), database.DefaultNotifyPolicy())
+		if !produced || a.NeverEscalated == reached || a.Status != alert.StatusResolved || a.Quiet {
+			t.Errorf("升级过 %v：%v %+v", reached, produced, a)
+		}
+	}
+}
+
+// 「高」以上的开立、升到「高」的那一刻就告诉人；中、低照旧等升级。计划内的、事件通知关掉的不发；条件开的由升级那条说
+func TestIncidentAlert_HighTellsAtOnce(t *testing.T) {
+	policy := database.DefaultNotifyPolicy()
+	warning := func(kind aiops.TransitionKind, severity, from string, more ...func(*aiops.IncidentTransition)) aiops.IncidentTransition {
+		return transition(kind, func(t *aiops.IncidentTransition) {
+			t.FromState, t.ToState, t.ReachedIncident, t.Severity, t.PreviousSeverity, t.RFinal = aiops.StateHealthy, aiops.StateWarning, false, severity, from, 0.75
+			for _, m := range more {
+				m(t)
+			}
+		})
+	}
+	for name, c := range map[string]struct {
+		t    aiops.IncidentTransition
+		want alert.Kind // 空 = 不发
+	}{
+		"开立就是高":         {warning(aiops.TransitionCreated, "high", ""), alert.KindFiring},
+		"开立就是严重":        {warning(aiops.TransitionCreated, "critical", ""), alert.KindFiring},
+		"开立是中":          {warning(aiops.TransitionCreated, "medium", ""), ""},
+		"没升级，中升到高":      {warning(aiops.TransitionSeverityRaised, "high", "medium"), alert.KindFiring},
+		"没升级，低升到中":      {warning(aiops.TransitionSeverityRaised, "medium", "low"), ""},
+		"没升级，高升到严重":     {warning(aiops.TransitionSeverityRaised, "critical", "high"), alert.KindEscalated},
+		"没升级就好了、又坏的等升级": {warning(aiops.TransitionRecurred, "high", ""), ""},
+		"计划内的":          {warning(aiops.TransitionCreated, "critical", "", func(t *aiops.IncidentTransition) { t.Expected = &aiops.ExpectedInterruption{} }), ""},
+		"条件开的":          {warning(aiops.TransitionCreated, "critical", "", func(t *aiops.IncidentTransition) { t.Condition = &aiops.ConditionTrigger{Name: "P99"} }), ""},
+		"计划内的转成正常故障": {warning(aiops.TransitionExpectedOverdue, "high", "", func(t *aiops.IncidentTransition) {
+			t.Overdue = &aiops.ExpectedOverdueDetail{Reason: aiops.OverdueStillDown}
+		}), alert.KindFiring},
+		"转的时候读不到数据": {warning(aiops.TransitionExpectedOverdue, "high", "", func(t *aiops.IncidentTransition) {
+			t.Overdue = &aiops.ExpectedOverdueDetail{Reason: aiops.OverdueCannotTell}
+		}), ""},
+	} {
+		a, produced := IncidentAlert(c.t, policy)
+		if produced != (c.want != "") || produced && a.Kind != c.want {
+			t.Errorf("%s：发 %v、%s，要 %q", name, produced, a.Kind, c.want)
+		}
+	}
+	policy.IncidentAlertsEnabled = false
+	if _, produced := IncidentAlert(warning(aiops.TransitionCreated, "critical", ""), policy); produced {
+		t.Error("事件通知关掉了不发")
 	}
 }
 
@@ -246,7 +291,7 @@ func TestIncidentSource_OnTransitionOnlyEnqueues(t *testing.T) {
 
 	members := []string{"shop/pod/api-7d9f"}
 	src.OnTransition(transition(aiops.TransitionEscalated, func(t *aiops.IncidentTransition) { t.Members = members }))
-	src.OnTransition(transition(aiops.TransitionCreated, nil)) // 建事件永远不产生告警：不占队列
+	src.OnTransition(transition(aiops.TransitionCreated, func(t *aiops.IncidentTransition) { t.Severity = "medium" })) // 「高」以下的建事件不产生告警：不占队列
 
 	if len(submitter.alerts) != 0 || len(submitter.deferred) != 1 {
 		t.Fatalf("应只入队一个延迟构造，实际 alerts=%d deferred=%d", len(submitter.alerts), len(submitter.deferred))

@@ -4,6 +4,7 @@
  * 侧卡「现在怎么样」：几次、最近一次与占服务请求的百分比、每个时段几次；同一段时间被终止的容器；都出在哪、版本、以前出现过几回（点开看每一回）；
  * 挂着的事件与它查到哪一步。访客也看得到（调查查到哪一步要 ai.analyze，后端按权限给）。
  */
+import { subjectNameOf } from "@/lib/incident/object-name";
 import type { ErrorGroupDetail } from "@/api/errors";
 import { useI18n } from "@/i18n/context";
 import { atText, episodeRange, incidentNote, podTail, recurrenceText, shareRows } from "@/ui/errors/detail";
@@ -103,7 +104,7 @@ export function NowCard({ d }: { d: ErrorGroupDetail }) {
       {d.incident && (
         <UiLink className="ed-inc" href={paths.incident(d.incident.id)}>
           <span>
-            {fill(x.incident, { subject: d.incident.subjectName, state: t.ui.incidents.state[d.incident.state] ?? d.incident.state })}
+            {fill(x.incident, { subject: subjectNameOf(d.incident, t.ui.what), state: t.ui.incidents.state[d.incident.state] ?? d.incident.state })}
             {incidentNote(d.incident, x) && <small>{incidentNote(d.incident, x)}</small>}
           </span>
           <span>{x.openIncident}</span>

@@ -147,7 +147,7 @@ export const chain: Schemas["IncidentChain"] = {
     rows: [
       spreadRow("shop/service/checkout", "checkout", "service", { role: "source", shape: "curve", metric: { key: "service.p95", unit: "ms" }, values: rise(40, 230, 1190, 13), peak: 1240, usual: 230, from: times[13] }),
       spreadRow("shop.example.com", "shop.example.com", "ingress", { shape: "curve", metric: { key: "ingress.error_rate", unit: "percent" }, values: rise(40, 0.3, 4.6, 16), peak: 4.7, usual: 0.3, from: times[16], lateSeconds: 270 }),
-      spreadRow("data/pod/orders-db-0", "orders-db-0", "pod", { replicas: { desired: 1, down: 1 }, from: times[18], to: times[22], lateSeconds: 450 }),
+      spreadRow("data/pod/orders-db-0", "orders-db-0", "pod", { replicas: { desired: 1, down: 1, newVersionDown: false }, from: times[18], to: times[22], lateSeconds: 450 }),
     ],
   },
   incidentId: ACTIVE_INCIDENT, round: null, changesBeforeSeconds: HOUR, emptyReason: "", rootDisagreement: false,
@@ -321,13 +321,13 @@ export const incidentsData = {
     return listOf(query.get("expected") === "only" ? [plannedIncident] : [activeIncident, ...resolvedIncidents]);
   },
   "GET /api/v2/aiops/incidents/overview": {
-    tz: "Asia/Tokyo", active: 1, activeList: [{ id: ACTIVE_INCIDENT, subjectName: "checkout", clearing: false, rootIncidentId: "", rootSubjectName: "" }], activeFirst: { id: ACTIVE_INCIDENT, subjectName: "checkout", severity: "critical" },
-    activeLead: { id: ACTIVE_INCIDENT, subjectName: "checkout", severity: "critical", via: "self", impacted: 1, impactedActive: 1, coGroupOthers: 0 },
+    tz: "Asia/Tokyo", active: 1, activeList: [{ id: ACTIVE_INCIDENT, subjectType: "service", subjectName: "checkout", clearing: false, rootIncidentId: "", rootSubjectName: "" }], activeFirst: { id: ACTIVE_INCIDENT, subjectType: "service", subjectName: "checkout", severity: "critical" },
+    activeLead: { id: ACTIVE_INCIDENT, subjectType: "service", subjectName: "checkout", severity: "critical", via: "self", impacted: 1, impactedActive: 1, coGroupOthers: 0 },
     last7d: 4, known7d: 3, medianSeconds: 24 * MINUTE, common: { kind: "slow", count: 2 }, last7dSevere: 3, expectedLast7d: 1, severeFrom: "high", mttrSeconds: 1240, mttrPrevWeekSeconds: 1800, activeMeanSeconds: 1100, activeMeanPrevWeekSeconds: 1500, mttr: recovery, mttrPrevWeek: recovery, lastResolvedAt: ago(3 * DAY),
     recurring: [{ entityKey: "shop/ingress/checkout", type: "ingress", namespace: "shop", name: "checkout", count: 5 }, { entityKey: "shop/deployment/checkout", type: "deployment", namespace: "shop", name: "checkout", count: 3 }], daily: days.map((day, i) => ({ day, warning: i % 5 === 0 ? 1 : 0, critical: i % 11 === 0 ? 1 : 0 })),
   },
   "GET /api/v2/aiops/incidents/{id}": ({ params }) => (params.id === plannedIncident.id ? plannedDetail : incidentDetail),
-  "GET /api/v2/aiops/incidents/{id}/chain": ({ params }) => (params.id === plannedIncident.id ? { ...chain, incidentId: plannedIncident.id, lanes: [], timeline: [], changes: [], changeSummary: [], spread: { rows: [spreadRow("", "cart", "service", { role: "source", replicas: { desired: 1, down: 1 }, from: plannedIncident.startedAt, to: ago(6 * HOUR - 7 * MINUTE) })], more: 0, checked: [], unchecked: [], marks: [] }, brief: { focusLane: "", line: null, impact: [], known: [], nearby: [], suspect: null } } : chain),
+  "GET /api/v2/aiops/incidents/{id}/chain": ({ params }) => (params.id === plannedIncident.id ? { ...chain, incidentId: plannedIncident.id, lanes: [], timeline: [], changes: [], changeSummary: [], spread: { rows: [spreadRow("", "cart", "service", { role: "source", replicas: { desired: 1, down: 1, newVersionDown: false }, from: plannedIncident.startedAt, to: ago(6 * HOUR - 7 * MINUTE) })], more: 0, checked: [], unchecked: [], marks: [] }, brief: { focusLane: "", line: null, impact: [], known: [], nearby: [], suspect: null } } : chain),
   "GET /api/v2/aiops/incidents/{id}/code-fixes": codeFixes,
   "GET /api/v2/aiops/incidents/{id}/evidence": ({ query }) => ({ ...evidence, laneKey: query.get("lane") ?? evidence.laneKey }),
   "GET /api/v2/aiops/incidents/{id}/investigation": ({ params }) => (params.id === plannedIncident.id ? notInvestigated : investigation),

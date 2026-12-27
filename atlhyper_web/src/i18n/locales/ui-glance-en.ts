@@ -51,6 +51,8 @@ export const glanceEn: typeof glanceZh = {
     same: "same moment",
     from: "from {at}",
     replicas: "Usable replicas · {n} in all",
+    replicasIntact: "Some containers have problems; no replica lost, all {n} available",
+    newVersion: "No replica of the new version is up; no replica lost, all {n} available",
     band: "{from} – {to}",
     bandLive: "Since {from}, not fixed yet",
     failures: "Wouldn’t open from outside, {n} {n|time|times}",

@@ -63,7 +63,7 @@ func (bt *backgroundTrigger) analysisRefused(evt triggerEvent, req AnalysisReque
 	}
 
 	minSeverity := current.AutoTriggerMinSeverity
-	if minSeverity == "" || minSeverity == "off" || !meetsMinSeverity(evt.Severity, minSeverity) {
+	if minSeverity == "" || minSeverity == "off" || !evt.reaches(minSeverity) {
 		return aiops.InvestigationSkipQueueNotDue
 	}
 

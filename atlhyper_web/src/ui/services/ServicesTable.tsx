@@ -5,6 +5,7 @@
  * 状态放在最前面：列多，窄一点的窗口里最右几列要横着滚才看得到，「哪个不正常」不能在那里。
  * 一行 = 命名空间 + 服务名 + 环境（同一个服务在几个环境里有数据时是几行）。
  * 顺序就是后端给的（按影响）；只按命名空间、环境做已加载数据的即时筛选。
+ * 错误率与 P95 各看各的：后端说哪一项偏高（或发布之后变差的是哪一项）才标出哪一项。
  */
 import type { ServiceRow } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
@@ -49,7 +50,7 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
       rows={rows.map((r) => {
         const tone = toneOf(r.status.tone);
         const statusText = s.status[r.status.code] ?? r.status.code;
-        const slowerP95 = r.status.code === "slow" || !!r.release?.worse.some((w) => w.kind === "slower");
+        const worse = (kind: string) => !!r.release?.worse.some((w) => w.kind === kind);
         return {
           key: `${r.namespace}/${r.name}/${r.environment}`,
           // 一行是一个环境：带上这一行的环境打开详情（未标环境带空值），同一个服务另有别的环境时也直接看这一行的
@@ -81,10 +82,10 @@ export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; c
             namespace: <span className="mut2">{r.namespace}</span>,
             env: r.environment ? <Tag line>{r.environment}</Tag> : <span className="mut2">{s.env.unlabeled}</span>,
             rps: <SparkValue values={r.series.rps}>{rpsText(r.rps, s.units.perSec)}</SparkValue>,
-            error: <span className="num">{r.errorPct}%</span>,
+            error: <span className={r.errorsHigh || worse("errors") ? `num over ${tone}` : "num"}>{r.errorPct}%</span>,
             p50: <span className="num">{ms(r.p50Ms)}</span>,
             p95: (
-              <SparkValue values={r.series.p95Ms} tone={slowerP95 ? tone : ""}>
+              <SparkValue values={r.series.p95Ms} tone={r.latencyHigh || worse("slower") ? tone : ""}>
                 {ms(r.p95Ms)}
               </SparkValue>
             ),

@@ -1,8 +1,14 @@
 // atlhyper_master_v2/aiops/enricher/fresh_conclusion_gate.go
-// 上一份结论还新、之后没有新的证据：自动深度分析不再做一遍，时间线写明沿用哪一份、依据是什么。
+// 上一份结论之后没有新的情况：自动深度分析不再做一遍，时间线写明沿用哪一份、依据是什么。
+//
+//   - 从那一次查到现在没恢复过（unbroken）：结论的把握高不高都沿用，初步看法也不再做（process 里先看这一条）。新的情况只认三样：
+//     多了一种信号、认出了是哪一处共用的依赖在拖累它、相干的变更（发布、改配置、扩缩……）。同一个工作负载又有几个 Pod 这样、
+//     又牵连了谁都不算：它们是同一件事的后果
+//   - 中间恢复过又出问题的：把握高才沿用，又牵连进来的也算新的证据（与复发限次 recurrence_gate.go 各管各的）。初步看法照常
+//
 // 一切自动的深度分析（开立、升级、严重度升档、先等一小段到点的、复发后的）都过 maybeTriggerAnalysisReq，这条与去重、复发限次、
-// 很快自己恢复在那里按先后判；间隔沿用复发重查的那一个（model.AutoReinvestigateAfterSeconds）。人点的不经这里，
-// 组员加入后的重查（TriggerAutoRegroup）就是因为有了新的受影响对象，也不受它限制。摘要照常
+// 很快自己恢复在那里按先后判；间隔沿用复发重查的那一个（model.AutoReinvestigateAfterSeconds）。没有查成的不留报告，照常再查。
+// 人点的不经这里，组员加入后的重查（TriggerAutoRegroup）就是因为有了新的受影响对象，也不受它限制
 package enricher
 
 import (
@@ -45,7 +51,11 @@ type conclusionState struct {
 	members      int
 	signals      []*database.AIOpsIncidentSignal
 	impacts      []*database.AIOpsIncidentImpact
+	blamed       *aiops.DependencyBlame // 认出的那一处共用的依赖；没有为 nil
 }
+
+// unbroken 从那一次开始查到现在，事件一直没恢复过
+func (s conclusionState) unbroken() bool { return s.report != nil && !s.segmentStart.After(s.since()) }
 
 // since 从什么时候起的证据上一份结论没看到：开始查的那一刻
 func (s conclusionState) since() time.Time { return s.report.AsOf() }
@@ -62,45 +72,70 @@ func (s conclusionState) confidence() (float64, bool) {
 	return f.Confidence, f.WellFounded()
 }
 
-// stillHolds 上一份结论还能沿用：把握高、在这一轮里、不超过自动重查的间隔，之后没有新的信号种类、新的受影响对象。
-// 严重度升高本身不是新证据；但报告之后又复发、严重度更高的照旧重查（与复发限次同一条规则，见 recurrenceSkip）
+// stillHolds 上一份结论还能沿用：不超过自动重查的间隔，之后没有新的情况（见文件头：没恢复过与恢复过又出问题的，新的情况认得不一样）。
+// 严重度升高本身不是新的情况；但报告之后又复发、严重度更高的照旧重查（与复发限次同一条规则，见 recurrenceSkip）
 func (s conclusionState) stillHolds(now time.Time) bool {
-	if _, ok := s.confidence(); !ok {
+	if s.report == nil || s.report.Findings == "" || now.Sub(s.report.CreatedAt) >= time.Duration(model.AutoReinvestigateAfterSeconds)*time.Second {
 		return false
 	}
 	since := s.since()
-	if fromEarlierRound(since, s.roundStart) || now.Sub(s.report.CreatedAt) >= time.Duration(model.AutoReinvestigateAfterSeconds)*time.Second {
+	if s.unbroken() {
+		return !newSignalKinds(s.signals, since) && (s.blamed == nil || !s.blamed.Since.After(since))
+	}
+	if _, wellFounded := s.confidence(); !wellFounded || fromEarlierRound(since, s.roundStart) {
 		return false
 	}
-	raised := s.report.IncidentSeverity != "" && severity.Rank(s.severity) > severity.Rank(s.report.IncidentSeverity)
-	if raised && s.segmentStart.After(since) {
+	if s.report.IncidentSeverity != "" && severity.Rank(s.severity) > severity.Rank(s.report.IncidentSeverity) {
 		return false
 	}
 	if s.report.IncidentMembers > 0 && s.members > s.report.IncidentMembers {
 		return false
 	}
-	return !newSignals(s.signals, since) && !slices.ContainsFunc(s.impacts, func(i *database.AIOpsIncidentImpact) bool { return i.FirstSeen.After(since) })
+	return !newSignalKinds(s.signals, since) && !signalsElsewhere(s.signals, since) &&
+		!slices.ContainsFunc(s.impacts, func(i *database.AIOpsIncidentImpact) bool { return i.FirstSeen.After(since) })
 }
 
-// newSignals since 之后有没有出现过新的信号种类，或信号出在新的对象上
-func newSignals(signals []*database.AIOpsIncidentSignal, since time.Time) bool {
-	kinds, entities := map[string]bool{}, map[string]bool{}
+// seenBefore since 之前就有的信号里，of 取出来的那一项有哪些
+func seenBefore(signals []*database.AIOpsIncidentSignal, since time.Time, of func(*database.AIOpsIncidentSignal) string) map[string]bool {
+	seen := map[string]bool{}
 	for _, s := range signals {
 		if !s.FirstSeen.After(since) {
-			kinds[incident.SignalOf(s.Metric)], entities[s.EntityKey] = true, true
+			seen[of(s)] = true
 		}
 	}
-	return slices.ContainsFunc(signals, func(s *database.AIOpsIncidentSignal) bool {
-		return !kinds[incident.SignalOf(s.Metric)] || !entities[s.EntityKey]
-	})
+	return seen
+}
+
+// newSignalKinds since 之后有没有出现过新的信号种类
+func newSignalKinds(signals []*database.AIOpsIncidentSignal, since time.Time) bool {
+	kindOf := func(s *database.AIOpsIncidentSignal) string { return incident.SignalOf(s.Metric) }
+	kinds := seenBefore(signals, since, kindOf)
+	return slices.ContainsFunc(signals, func(s *database.AIOpsIncidentSignal) bool { return !kinds[kindOf(s)] })
+}
+
+// signalsElsewhere since 之后有没有信号出在新的对象上
+func signalsElsewhere(signals []*database.AIOpsIncidentSignal, since time.Time) bool {
+	entityOf := func(s *database.AIOpsIncidentSignal) string { return s.EntityKey }
+	entities := seenBefore(signals, since, entityOf)
+	return slices.ContainsFunc(signals, func(s *database.AIOpsIncidentSignal) bool { return !entities[s.EntityKey] })
+}
+
+// concludedAlready 从上一次查出结论到现在没恢复过、也没有新的情况（或正查着）：升档、升级都不再查一遍，初步看法也不做
+func (bt *backgroundTrigger) concludedAlready(evt triggerEvent) bool {
+	if job, ok := bt.enricher.AnalysisStatus(evt.IncidentID); ok && job.State == JobRunning && job.QueuedBehind == 0 {
+		log.Info("正在做深度分析，这次触发不另做", "incident", evt.IncidentID, "trigger", evt.Trigger)
+		return true
+	}
+	return bt.reuse(evt, conclusionState.unbroken)
 }
 
 // reuseConclusion 这次自动深度分析沿用上一份结论、不再做：时间线记一条（同一起、同一种触发只记一条）并在日志里写上一份用了多少 token。
 // 读不到（库、变更）时说不清有没有新证据，照常查
 func (bt *backgroundTrigger) reuseConclusion(evt triggerEvent, trigger string) bool {
-	if trigger == TriggerAutoRegroup {
-		return false
-	}
+	return trigger != TriggerAutoRegroup && bt.reuse(evt, func(conclusionState) bool { return true })
+}
+
+func (bt *backgroundTrigger) reuse(evt triggerEvent, applies func(conclusionState) bool) bool {
 	ctx, cancel := context.WithTimeout(bt.lifetime(), 10*time.Second)
 	defer cancel()
 	now := bt.clockNow()
@@ -109,7 +144,7 @@ func (bt *backgroundTrigger) reuseConclusion(evt triggerEvent, trigger string) b
 		log.Warn("读上一份结论失败，自动深度分析照常做", "incident", evt.IncidentID, "err", err)
 		return false
 	}
-	if !s.stillHolds(now) {
+	if !applies(s) || !s.stillHolds(now) {
 		return false
 	}
 	changed, err := bt.enricher.changedSince(ctx, inc, s, now)
@@ -157,7 +192,7 @@ func (e *Enricher) conclusionStateOf(ctx context.Context, evt triggerEvent) (con
 	if err != nil {
 		return conclusionState{}, nil, fmt.Errorf("读成员: %w", err)
 	}
-	s.members = len(entities)
+	s.members, s.blamed = len(entities), aiops.ParseBlame(inc.BlamedJSON)
 	if s.signals, err = e.incidentRepo.GetSignals(ctx, inc.ID); err != nil {
 		return conclusionState{}, nil, fmt.Errorf("读信号: %w", err)
 	}

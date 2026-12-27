@@ -37,7 +37,8 @@ const FIELD = { detect: "detectSeconds", notify: "notifySeconds", ack: "ackSecon
 
 export interface PostmortemIncident {
   id: string;
-  subjectName: string;
+  /** 主体在页面上的叫法 */
+  shownName: string;
   severityLabel: string;
   startedAt: string;
   /** 现在按计划内的中断算：不需要复盘 */
@@ -85,7 +86,7 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
       },
     );
   const exportMd = () => {
-    const md = postmortemMarkdown(p, { subject: incident.subjectName, severity: incident.severityLabel, started: shortDateTime(incident.startedAt, new Date()), duration, stamp: (iso) => shortDateTime(iso, new Date()) }, s);
+    const md = postmortemMarkdown(p, { subject: incident.shownName, severity: incident.severityLabel, started: shortDateTime(incident.startedAt, new Date()), duration, stamp: (iso) => shortDateTime(iso, new Date()) }, s);
     const url = URL.createObjectURL(new Blob([md], { type: "text/markdown;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;

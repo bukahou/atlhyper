@@ -9,6 +9,7 @@ export function auditTargetText(
   subjectTypes: Record<string, string>,
 ): { main: string; id: string | null } {
   if (named) {
+    if (named.subjectType === "logs") return { main: subjectTypes.logs, id: target.name }; // 没有自己的名字
     const type = named.subjectType ? `${subjectTypes[named.subjectType] ?? named.subjectType} ` : "";
     return { main: `${type}${named.name}`, id: target.name };
   }

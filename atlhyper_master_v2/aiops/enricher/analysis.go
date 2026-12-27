@@ -146,7 +146,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		}
 		userPrompt += prompts.BuildReinvestigationNote(req.RequestedBy, req.Note, prev)
 	}
-	box := &reportBox{lang: e.writingLanguage(ctx)}
+	box := &reportBox{lang: e.writingLanguage(ctx), failing: failingPercentOf(incident)}
 	userPrompt = e.forModel(userPrompt + prompts.WritingLanguageLine(box.lang))
 
 	// 3. 调用 ai.AIService.Analyze（多轮 Tool Calling；模型调用 submit_report 交报告即收尾）

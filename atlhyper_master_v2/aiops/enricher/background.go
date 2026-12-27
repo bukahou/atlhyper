@@ -70,6 +70,9 @@ type triggerEvent struct {
 	WeakOpening bool
 	// Expected 开立时是计划内的中断：不自动调查
 	Expected bool
+	// NewVersionDown 坏的只是没起来的新版本：没影响到人，严重度停在「中」（aiops.NewVersionCeiling），可是原因多半就写在它的日志里，
+	// 照「高」过自动调查的门槛
+	NewVersionDown bool
 	// At 这次变化的时刻（开立即升级的两次变化时刻相同，见 submitTransition）；不从事件变化来的为零
 	At time.Time
 	// recurred 恢复之后又出问题：看之前因恢复而没给方案的结论要不要补上（withheld_advice.go），不是一次调查触发
@@ -233,6 +236,11 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	// 复发后的升级：同一起事件刚自动调查过（或 24 小时内次数够了）不整套重跑，深度分析也不带出；
 	// 新开的一起：同一个对象、同一条检测 24 小时内（跨事件算）自动调查够次数也不再查
 	if bt.skipAuto(evt) {
+		return
+	}
+
+	// 这一段已经查出过结论、没有新的情况：深度分析与摘要都不再做（fresh_conclusion_gate.go）
+	if bt.concludedAlready(evt) {
 		return
 	}
 

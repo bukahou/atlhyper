@@ -44,6 +44,11 @@ func TroubleOf(h *Happened) Trouble {
 			return t
 		}
 		return TroubleDown
+	case WhatNewVersion:
+		if t, ok := containerTroubles[w.Reason]; ok {
+			return t
+		}
+		return TroubleCrashing
 	case WhatRestarted:
 		return TroubleCrashing
 	case WhatUnavailable, WhatNoPods:

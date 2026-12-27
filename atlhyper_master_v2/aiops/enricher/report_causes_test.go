@@ -15,7 +15,7 @@ import (
 
 // reportWithCauses 一份只有原因两栏不同的报告
 func reportWithCauses(direct, root, gap string) string {
-	return fmt.Sprintf(`{"summary": "查链路的页面变慢", "causes": {"direct": %s, "root": %s, "gap": %q},
+	return fmt.Sprintf(`{"failureExtent": "none", "summary": "查链路的页面变慢", "causes": {"direct": %s, "root": %s, "gap": %q},
   "confirmed": [], "ruledOut": [], "open": [], "proposals": []}`, direct, root, gap)
 }
 

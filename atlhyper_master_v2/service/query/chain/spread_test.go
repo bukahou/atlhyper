@@ -104,6 +104,20 @@ func TestSpread_ReplicasNotMemory(t *testing.T) {
 	}
 }
 
+// 新版本起不来、旧的都在：那一行说的是新版本，断了 0 个
+func TestSpread_NewVersionDown(t *testing.T) {
+	detail := &aiops.IncidentDetail{Incident: aiops.Incident{State: aiops.StateIncident, StartedAt: spreadStart, CreatedAt: spreadStart, SubjectName: "checkout", SubjectType: "deployment",
+		What: &aiops.IncidentWhat{Kind: aiops.WhatNewVersion, Replicas: &aiops.WhatReplicas{Desired: 1}}}}
+	c := spreadChain(20)
+	WithSpread(c, detail, SpreadFacts{Now: spreadStart.Add(8 * time.Minute)})
+	if len(c.Spread.Rows) != 1 {
+		t.Fatalf("%+v", c.Spread.Rows)
+	}
+	if r := c.Spread.Rows[0]; r.Name != "checkout" || r.Replicas == nil || *r.Replicas != (model.SpreadReplicas{Desired: 1, NewVersionDown: true}) || r.Shape != model.SpreadBand || r.To != nil {
+		t.Errorf("%+v %+v", r, r.Replicas)
+	}
+}
+
 // 冲高两次、中间好了一阵：分成两段，中间不算坏；只隔一两格的不分开
 func TestSpread_ApartWhenItRecovered(t *testing.T) {
 	detail := &aiops.IncidentDetail{Incident: aiops.Incident{State: aiops.StateStable, StartedAt: spreadStart, CreatedAt: spreadStart, DurationS: 25 * 60, What: &aiops.IncidentWhat{Kind: aiops.WhatSlow}}}

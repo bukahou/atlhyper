@@ -17,6 +17,8 @@ export const whatZh = {
     unknown: "{who} 出了问题",
   } as Record<string, string>,
   wholeCluster: "全集群",
+  /** 说的是这个对象本身（与通知里的叫法相同） */
+  clusterLogs: "全集群的错误日志",
   sep: "，",
   listSep: "、",
   level: { ms: "P95 {v}", percent: "{v} 的请求失败", per_minute: "每分钟请求数 {v}", per_5m: "5 分钟的错误日志 {v}", p99_ms: "P99 {v}", avg_ms: "平均耗时 {v}", per_second: "每秒请求数 {v}" } as Record<string, string>,
@@ -32,6 +34,7 @@ export const whatZh = {
   services: "主要来自 {list}",
   container: "容器{reason}",
   restarted: "容器重启了",
+  newVersion: "新版本起不来，旧版本还在接请求",
   node: { not_ready: "连不上了（不就绪）", rebooted: "重启了" } as Record<string, string>,
   event: {
     Failed: "容器起不来", FailedScheduling: "Pod 排不上节点", FailedMount: "存储卷挂不上", FailedAttachVolume: "存储卷挂不上", OOMKilled: "容器内存超限被终止",
@@ -77,7 +80,7 @@ export const whatZh = {
   dragged: "牵连 {names}",
   draggedMore: "牵连 {names} 等 {n} 个",
   kinds: {
-    failing: "请求失败", slow: "变慢", no_requests: "没有请求", few_requests: "请求少了", requests_off: "请求量不对", error_logs: "错误日志多了", container: "容器出问题", restarted: "容器重启",
+    new_version: "新版本起不来", failing: "请求失败", slow: "变慢", no_requests: "没有请求", few_requests: "请求少了", requests_off: "请求量不对", error_logs: "错误日志多了", container: "容器出问题", restarted: "容器重启",
     event: "K8s 报的问题", node: "节点出问题", unavailable: "副本断了", no_pods: "没有 Pod", memory_killed: "内存到上限", memory_filling: "内存快满", unreachable: "从外面打不开", cert_expiring: "证书快到期", condition: "告警条件过线", release: "发布时出的", together: "同一分钟一起坏的", entry: "进来的路断了", dependency: "数据库或外部地址带的",
   } as Record<string, string>,
 };

@@ -52,6 +52,8 @@ export const glanceZh = {
     same: "同一刻",
     from: "{at} 开始",
     replicas: "能用的副本 · 共 {n} 个",
+    replicasIntact: "有容器出了问题；能用的副本没少，{n} 个都在",
+    newVersion: "新版本一个都没起来；能用的副本没少，{n} 个都在",
     /** 只画得出一段的：从几点到几点 */
     band: "{from} – {to}",
     bandLive: "{from} 起，还没好",

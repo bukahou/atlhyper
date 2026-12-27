@@ -5,6 +5,7 @@
  * 最说明问题的一两块证据；经过、怎么查的、以前出过同样的事、影响范围、复盘等默认收起。
  * 数据不完整、归到源头下、计划内转成正常故障这几条提示在标题下面
  */
+import { subjectNameOf } from "@/lib/incident/object-name";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -41,7 +42,7 @@ export function IncidentDetailPage() {
   const id = decodeURIComponent(useParams<{ id: string }>().id ?? "");
   const query = useQuery(incidentDetailQuery(id));
   const x = query.data;
-  useCrumbs([{ label: s.crumb, href: paths.incidents() }, { label: x?.subjectName ?? id }]);
+  useCrumbs([{ label: s.crumb, href: paths.incidents() }, { label: x ? subjectNameOf(x, t.ui.what) : id }]);
   const notFound = !x && isNotFound(query.error);
 
   if (notFound) {

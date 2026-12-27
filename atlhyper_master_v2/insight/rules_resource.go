@@ -179,10 +179,10 @@ func jobInsightWith(j *cluster.Job, snap *cluster.ClusterSnapshot, active []*aio
 		}
 	}
 	if near != nil {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeResourceJobNearIncident, map[string]any{
-			"subject": near.SubjectName, "at": j.StartTime.UTC().Format(time.RFC3339), "incidentAt": near.StartedAt.UTC().Format(time.RFC3339),
+		out.Detail = append(out.Detail, model.NewPhrase(CodeResourceJobNearIncident, withSubject(map[string]any{
+			"at": j.StartTime.UTC().Format(time.RFC3339), "incidentAt": near.StartedAt.UTC().Format(time.RFC3339),
 			"minutes": int(near.StartedAt.Sub(*j.StartTime).Abs().Minutes()),
-		}))
+		}, near.SubjectType, near.SubjectName)))
 		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: near.ID}})
 	}
 	return out

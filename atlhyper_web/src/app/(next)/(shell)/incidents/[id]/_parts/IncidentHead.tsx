@@ -4,6 +4,7 @@
  * 页头：严重度与状态，标题就是「出了什么事」；下面一行写几点到几点、坏了多久、影响多大、牵连谁、同一时刻有没有节点断过网、谁在处理。
  * 右边是处理人的几个动作与「问 AtlHyper」。起止取真的坏着的那一段（与「怎么传开的」同一份），没取到时用事件记下的
  */
+import { subjectNameOf } from "@/lib/incident/object-name";
 import type { IncidentChain, IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { factsOf } from "@/lib/incident/facts";
@@ -30,7 +31,7 @@ export function IncidentHead({ x, chain, now }: { x: IncidentDetail; chain: Inci
   // 真的好了的用绿的；失联关闭、当作新的平时的不是
   const over = !isActive(x.state) && !x.endUnknown && x.closeReason !== "new_usual";
   const said = rowText({ ...x, impacted: [] }, isActive(x.state) && !x.clearing, texts);
-  const facts = factsOf(x, now, { copy: t.ui.glance.facts, duration: s.duration, endUnknown: t.ui.incidentPage.span.unknownEnd });
+  const facts = factsOf(x, now, { names: t.ui.what, copy: t.ui.glance.facts, duration: s.duration, endUnknown: t.ui.incidentPage.span.unknownEnd });
   const type = [s.subjectType[x.subjectType] ?? x.subjectType, x.subjectNamespace].filter(Boolean).join(" · ");
   return (
     <header className="ph c12 g-head">
@@ -49,7 +50,7 @@ export function IncidentHead({ x, chain, now }: { x: IncidentDetail; chain: Inci
       </div>
       <span className="row wrap">
         <OwnerActs incidentId={x.id} actions={x.ownerActions} ownerVersion={x.ownerVersion} />
-        <AskButton onClick={() => setAskDraft(fill(s.investigation.followUpQ, { id: x.id, subject: x.subjectName }))}>{t.ui.incidentPage.ask}</AskButton>
+        <AskButton onClick={() => setAskDraft(fill(s.investigation.followUpQ, { id: x.id, subject: subjectNameOf(x, t.ui.what) }))}>{t.ui.incidentPage.ask}</AskButton>
       </span>
     </header>
   );

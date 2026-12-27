@@ -1,6 +1,7 @@
 /**
  * 事件列表的一行写成话（纯函数）：什么时候、出了什么事、为什么、坏了多久。判断与数都由后端给
  */
+import { subjectNameOf } from "@/lib/incident/object-name";
 import type { Incident } from "@/api/aiops";
 import type { PlannedRepeat } from "@/api/incident-list";
 import type { incidentListZh } from "@/i18n/locales/ui-incident-list-zh";
@@ -74,9 +75,9 @@ export function blamedText(b: Incident["blamed"], c: WhatTexts["copy"]): string 
   return fill(b.failing ? c.blamedFailing : c.blamedSlow, { where: placeText(b, c.blamedAt) });
 }
 
-function draggedText(list: { subject: string; subjectName?: string }[], c: WhatTexts["copy"]): string {
+function draggedText(list: { subject: string; subjectType: string; subjectName?: string }[], c: WhatTexts["copy"]): string {
   if (list.length === 0) return "";
-  const names = list.slice(0, NAMED).map((m) => m.subjectName || m.subject).join(c.listSep);
+  const names = list.slice(0, NAMED).map((m) => subjectNameOf(m, c)).join(c.listSep);
   return fill(list.length > NAMED ? c.draggedMore : c.dragged, { names, n: list.length });
 }
 

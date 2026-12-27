@@ -81,7 +81,11 @@ func (p *AlertPipeline) heldByRoot(state *alertState) bool {
 		return false
 	}
 	if root := p.alerts[covering]; root != nil && root.alert.Status == alert.StatusFiring {
-		if teller := p.tellerOf(root); teller != nil && teller.announced() {
+		teller := p.tellerOf(root)
+		if teller == root && !root.announced() && !state.announced() && state.queued != nil && p.aboutToTell(state) && state.alert.Severity.Rank() > root.alert.Severity.Rank() {
+			return false // 它正要说、比源头重，源头这时才到：和源头写在同一条通知里，不收进源头那条更轻的里
+		}
+		if teller != nil && teller.announced() {
 			state.rootCovered = true
 			if teller != root { // 组的恢复通知照样写出它现在怎样：它不再单独发了
 				p.rememberImpact(linkUpdate{root: teller.alert.Fingerprint, child: state.alert.Fingerprint, subject: state.alert.Label(alert.LabelSubject)})

@@ -12,13 +12,14 @@ func TestIncidentPolicyLines_FollowPolicy(t *testing.T) {
 	policy := database.DefaultNotifyPolicy()
 	text := strings.Join(IncidentPolicyLines(policy), "\n")
 	for _, want := range []string{
-		"开立（警告）：不发",
+		"开立，严重度「高」以上（或没升级就升到「高」）：发「触发」",
+		"开立，严重度「中」「低」：不发",
 		"警告反复：24 小时内第 3 次发生时发「反复」",
-		"升级为事件：发「触发」",
+		"升级为事件（开立时已经说过的不再说）：发「触发」",
 		"事件中严重度升高：发「升级」",
 		"升级过的事件恢复后又出现：发「复发」",
 		"升级过的事件进入恢复观察：发「恢复」",
-		"没升级过的事件进入恢复观察：不发",
+		"没升级过的事件进入恢复观察：开立时告诉过人的发「恢复」，其余不发",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("出厂策略应有 %q：\n%s", want, text)
@@ -37,7 +38,7 @@ func TestIncidentPolicyLines_FollowPolicy(t *testing.T) {
 	policy.WarningFlapThreshold = 0
 	policy.IncidentAlertsEnabled = false
 	text = strings.Join(IncidentPolicyLines(policy), "\n")
-	for _, want := range []string{"警告反复：不发", "升级为事件：不发", "事件中严重度升高：不发"} {
+	for _, want := range []string{"警告反复：不发", "升级为事件（开立时已经说过的不再说）：不发", "事件中严重度升高：不发"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("关掉事件告警后应有 %q：\n%s", want, text)
 		}

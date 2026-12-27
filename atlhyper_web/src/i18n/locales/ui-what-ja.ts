@@ -15,6 +15,8 @@ export const whatJa: typeof whatZh = {
     unknown: "{who} に問題が起きました",
   },
   wholeCluster: "クラスタ全体",
+  /** 说的是这个对象本身（与通知里的叫法相同） */
+  clusterLogs: "クラスター全体のエラーログ",
   sep: "、",
   listSep: "、",
   level: { ms: "P95 {v}", percent: "リクエストの {v} が失敗", per_minute: "毎分のリクエスト {v}", per_5m: "5 分間のエラーログ {v}", p99_ms: "P99 {v}", avg_ms: "平均応答時間 {v}", per_second: "毎秒のリクエスト {v}" },
@@ -30,6 +32,7 @@ export const whatJa: typeof whatZh = {
   services: "主に {list}",
   container: "コンテナ：{reason}",
   restarted: "コンテナが再起動しました",
+  newVersion: "新しいバージョンが起動できません。旧バージョンはまだリクエストを受けています",
   node: { not_ready: "接続できません（NotReady）", rebooted: "再起動しました" },
   event: {
     Failed: "コンテナを起動できません", FailedScheduling: "Pod を配置できるノードがありません", FailedMount: "ボリュームをマウントできません", FailedAttachVolume: "ボリュームをマウントできません", OOMKilled: "コンテナがメモリ超過で強制終了されました",
@@ -74,7 +77,7 @@ export const whatJa: typeof whatZh = {
   dragged: "巻き込まれた対象：{names}",
   draggedMore: "巻き込まれた対象：{names} など {n} 件",
   kinds: {
-    failing: "リクエストの失敗", slow: "遅延", no_requests: "リクエストなし", few_requests: "リクエスト減少", requests_off: "リクエスト数の異変", error_logs: "エラーログの増加", container: "コンテナの問題", restarted: "コンテナの再起動",
+    new_version: "新バージョンの起動失敗", failing: "リクエストの失敗", slow: "遅延", no_requests: "リクエストなし", few_requests: "リクエスト減少", requests_off: "リクエスト数の異変", error_logs: "エラーログの増加", container: "コンテナの問題", restarted: "コンテナの再起動",
     event: "K8s が報告した問題", node: "ノードの問題", unavailable: "レプリカの停止", no_pods: "Pod なし", memory_killed: "メモリ上限到達", memory_filling: "メモリ逼迫", unreachable: "外部から接続不可", cert_expiring: "証明書の期限切れ間近", condition: "アラート条件の超過", release: "リリース時の問題", together: "同時に起きた問題", entry: "入口の経路の停止", dependency: "データベース・外部の問題",
   },
 };

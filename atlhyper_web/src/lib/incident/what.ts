@@ -73,6 +73,9 @@ function memoryClause(w: IncidentWhat, copy: WhatCopy): string[] {
 const KINDS: Record<string, string> = { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", cronjob: "CronJob", job: "Job", pod: "Pod" };
 const objectName = (o: { type: string; namespace: string; name: string }) => [KINDS[o.type], [o.namespace, o.name].filter(Boolean).join("/")].filter(Boolean).join(" ");
 
+/** 没起来的新版本是怎么坏的：按信号用哪一种说法 */
+const NEW_VERSION_BROKE: Record<string, IncidentWhat["kind"]> = { container_crash: "container", restarts: "restarted", k8s_event: "event" };
+
 /** 没有数的几种：坏成什么样 */
 function brokenClauses(w: IncidentWhat, t: WhatTexts): string[] {
   const c = t.copy;
@@ -80,6 +83,7 @@ function brokenClauses(w: IncidentWhat, t: WhatTexts): string[] {
   switch (w.kind) {
     case "container": return [fill(c.container, { reason })];
     case "restarted": return [c.restarted];
+    case "new_version": return [c.newVersion, brokenClauses({ ...w, kind: NEW_VERSION_BROKE[w.signal] ?? "signal" }, t)[0]];
     case "node": return [c.node[w.reason] ?? reason];
     case "event": return [c.event[w.reason] ?? reason];
     case "no_pods": return [fill(c.noPods, { n: w.replicas?.desired ?? 0 })];

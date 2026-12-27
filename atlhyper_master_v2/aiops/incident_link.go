@@ -13,12 +13,15 @@ type LinkPathStep struct {
 	// Name、Environment 显示用（EntityLabel）：读出时按 EntityKey 填，不依赖库里存的
 	Name        string `json:"name"`
 	Environment string `json:"environment"`
+	// Type 对象的类型：整个集群的错误日志（logs）没有自己的名字，页面按类型写
+	Type string `json:"type"`
 }
 
 // LabelPath 按各步的实体键填上显示用的名字与环境（就地改）
 func LabelPath(path []LinkPathStep) {
 	for i := range path {
 		path[i].Name, path[i].Environment = EntityLabel(path[i].EntityKey)
+		path[i].Type = ExtractEntityType(path[i].EntityKey)
 	}
 }
 

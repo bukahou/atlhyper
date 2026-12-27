@@ -256,7 +256,7 @@ func subtitle(code string, kv ...string) model.SearchSubtitle {
 func incidentHit(inc *aiops.Incident) model.SearchHit {
 	return model.SearchHit{Kind: model.SearchIncident, Entity: model.SearchEntity{ID: inc.ID, Namespace: inc.SubjectNamespace, Name: inc.SubjectName},
 		Label: inc.SubjectName, Tone: incidentTone(inc),
-		Subtitle: subtitle("incident", "id", inc.ID, "state", string(inc.State), "severity", inc.Severity, "expected", strconv.FormatBool(inc.IsExpected()))}
+		Subtitle: subtitle("incident", "id", inc.ID, "state", string(inc.State), "severity", inc.Severity, "expected", strconv.FormatBool(inc.IsExpected()), "subjectType", inc.SubjectType)}
 }
 
 // incidentTone 进行中的事件按严重度：严重、高为 crit，其余 warn；已恢复的、计划内的中断不标

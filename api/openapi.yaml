@@ -11758,7 +11758,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [failing, slow, no_requests, few_requests, requests_off, error_logs, container, restarted, event, node, unavailable, no_pods, memory_killed, memory_filling, rollout, unreachable, cert_expiring, condition, signal, no_own_signal]
+          enum: [failing, slow, no_requests, few_requests, requests_off, error_logs, container, restarted, new_version, event, node, unavailable, no_pods, memory_killed, memory_filling, rollout, unreachable, cert_expiring, condition, signal, no_own_signal]
         signal:
           type: string
           description: 是哪一类信号（同证据的 signal）；没有为空串
@@ -13157,7 +13157,7 @@ components:
         reason:
           type: string
           enum: [interval, daily_cap, grouped, budget, test_tool, same_trigger, linked, weak_signal, quick_recovery, expected, fresh_conclusion, queue_auto_off, queue_not_due, queue_closed]
-          description: queue_* = 自动深度分析排过队（同时查的起数有上限），轮到时已不该查、没有开始也没有调模型（可手动深入调查）：queue_auto_off 档位已是「只看」、queue_not_due 自动触发的条件已不满足（改成手动、不在定时窗口、严重度门槛改了）、queue_closed 事件已关闭；fresh_conclusion = 上一份深度分析（lastAt，把握 confidencePct）还新、在同一轮里、把握高，之后没有新的信号种类、新的受影响对象与新的变更，这次触发（trigger）沿用它、没有再自动做一遍（摘要照常；可手动深入调查；同一起、同一种触发只记一条）；expected = 这一起是计划内的中断，不自动调查，转成正常故障后照平时的规则（可手动调查）；quick_recovery = 自动深度分析从开立起先等了 waitSeconds，到时风险已回落、累计异常 activeSeconds 不到 limitSeconds（很快自己恢复，与复盘同一个口径），没有自动做深度分析（摘要照常；可手动深入调查）；weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
+          description: queue_* = 自动深度分析排过队（同时查的起数有上限），轮到时已不该查、没有开始也没有调模型（可手动深入调查）：queue_auto_off 档位已是「只看」、queue_not_due 自动触发的条件已不满足（改成手动、不在定时窗口、严重度门槛改了）、queue_closed 事件已关闭；fresh_conclusion = 上一份深度分析（lastAt，把握 confidencePct）之后没有新的情况，这次触发（trigger）沿用它、没有再自动做一遍（可手动深入调查；同一起、同一种触发只记一条）。从那一次查到现在没恢复过的，把握高不高都沿用，新的情况指新的信号种类、新认出的共用依赖与新的变更，摘要也不再做；中间恢复过又出问题的，把握高才沿用，新的受影响对象也算，摘要照常；expected = 这一起是计划内的中断，不自动调查，转成正常故障后照平时的规则（可手动调查）；quick_recovery = 自动深度分析从开立起先等了 waitSeconds，到时风险已回落、累计异常 activeSeconds 不到 limitSeconds（很快自己恢复，与复盘同一个口径），没有自动做深度分析（摘要照常；可手动深入调查）；weak_signal = 开立时只有一个弱信号（低流量服务的一次失败这一类，别的信号一点都没有），开立这次不自动调查，升级时照常查（可手动调查）；linked = 这一起按依赖路径归到了源头（rootIncidentId）下，调查与复盘见源头，不另外自动调查（可手动调查；归并在开立之后才算出来，之前已开始的调查照查完）；interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）；test_tool = 主体在测试工具名单的命名空间里（MASTER_TESTTOOL_NAMESPACES），照常检测、不自动调查（可手动调查）；same_trigger = 同一起事件、同一种触发（trigger）afterSeconds 内刚自动调查过（lastAt），这次不重复查（同一起、同一种触发在一个间隔里只记一条）
         lastAt:
           type: string
           description: 上次自动调查的时刻（UTC 的 RFC 3339）；reason = fresh_conclusion 时是沿用的那份结论的时刻
@@ -13225,10 +13225,13 @@ components:
     AIOpsLinkPathStep:
       type: object
       additionalProperties: false
-      required: [entityKey, edge, name, environment]
+      required: [entityKey, edge, name, environment, type]
       properties:
         entityKey:
           type: string
+        type:
+          type: string
+          description: 对象的类型（同事件列表的 subjectType）；logs 是整个集群的错误日志，没有自己的名字，页面按类型写
         edge:
           type: string
         name:
@@ -16531,9 +16534,11 @@ components:
       type: object
       additionalProperties: false
       description: 挂着的那起事件与它查到哪一步
-      required: [id, subjectName, state, investigation, confidencePct, hasFix, causeKind, causePct]
+      required: [id, subjectType, subjectName, state, investigation, confidencePct, hasFix, causeKind, causePct]
       properties:
         id:
+          type: string
+        subjectType:
           type: string
         subjectName:
           type: string
@@ -21599,12 +21604,16 @@ components:
           nullable: true
           type: object
           additionalProperties: false
-          required: [desired, down]
+          required: [desired, down, newVersionDown]
           properties:
             desired:
               type: integer
             down:
               type: integer
+              description: 0 = 能用的一个都没少（坏的是没起来的新版本，或容器断了又起来）
+            newVersionDown:
+              type: boolean
+              description: 坏的只是没起来的新版本，能用的一个都没少
         failures:
           type: integer
           description: 从外面打不开的：探测失败了几次
@@ -22189,10 +22198,13 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [id, subjectName, clearing, rootIncidentId, rootSubjectName]
+            required: [id, subjectType, subjectName, clearing, rootIncidentId, rootSubjectName]
             properties:
               id:
                 type: string
+              subjectType:
+                type: string
+                description: 主体的类型（同事件列表的 subjectType）；logs 是整个集群的错误日志，没有自己的名字，页面按类型写
               subjectName:
                 type: string
               clearing:
@@ -22208,9 +22220,11 @@ components:
           nullable: true
           description: 进行中的事件里开始得最早的一起
           additionalProperties: false
-          required: [id, subjectName, severity]
+          required: [id, subjectType, subjectName, severity]
           properties:
             id:
+              type: string
+            subjectType:
               type: string
             subjectName:
               type: string
@@ -22224,9 +22238,11 @@ components:
             总览简报说的那一起：activeFirst 归在还在进行的拓扑源头下时取源头、是同组组员而代表还在进行时取代表，否则就是它；
             源头 / 代表已经恢复的不改取。没有进行中的为 null
           additionalProperties: false
-          required: [id, subjectName, severity, via, impacted, impactedActive, coGroupOthers]
+          required: [id, subjectType, subjectName, severity, via, impacted, impactedActive, coGroupOthers]
           properties:
             id:
+              type: string
+            subjectType:
               type: string
             subjectName:
               type: string
@@ -22434,7 +22450,7 @@ components:
     ServiceRow:
       type: object
       additionalProperties: false
-      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, k8s, series, status, incidentId, release, alsoServices]
+      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, k8s, series, status, errorsHigh, latencyHigh, incidentId, release, alsoServices]
       properties:
         release:
           description: 最近 24 小时里最近一次发布之后变差了、现在还没好（state 为 still_worse）；没有变差、已经好了、看不出的为 null
@@ -22520,7 +22536,13 @@ components:
         status:
           allOf:
           - $ref: '#/components/schemas/ViewStatus'
-          description: code 为 slow（自己有异常信号）/ affected（风险是依赖传过来的）/ ok / unknown（还没有风险数据）
+          description: code 为 failing（自己的请求失败偏多）/ slow（自己的延迟偏高，失败没有偏多）/ abnormal（失败、延迟都没偏离，别的不对，如请求少了、错误日志多了）/ affected（风险是依赖传过来的）/ open_incident（有一起还没好的事件）/ ok / unknown（还没有风险数据）；几样都有时写排在前面的
+        errorsHigh:
+          type: boolean
+          description: 是不是错误率偏高（页面只把偏高的那个数标出来）
+        latencyHigh:
+          type: boolean
+          description: 是不是延迟偏高
     MetricRange:
       type: object
       additionalProperties: false
@@ -22890,7 +22912,7 @@ components:
               status:
                 allOf:
                 - $ref: '#/components/schemas/ViewStatus'
-                description: 服务按 AIOps 的「现在」（slow / affected / ok / unknown）；数据库按拓扑的健康；入口按最近 5 分钟这个域名的错误率与 P95 对它的 SLO 目标（没配过的用默认目标，与 SLO 页同一套取法）：errors_over_target（错误率超目标，crit）/ slow_over_target（P95 超目标，warn）/ ok / unknown（这 5 分钟没有请求，或目标没读到）
+                description: 服务按 AIOps 的「现在」（failing / slow / abnormal / affected / ok / unknown，同服务列表）；数据库按拓扑的健康（失败偏多为 failing）；入口按最近 5 分钟这个域名的错误率与 P95 对它的 SLO 目标（没配过的用默认目标，与 SLO 页同一套取法）：errors_over_target（错误率超目标，crit）/ slow_over_target（P95 超目标，warn）/ ok / unknown（这 5 分钟没有请求，或目标没读到）
         edges:
           type: array
           items:
@@ -25589,7 +25611,9 @@ components:
       - services.ok
       - services.busiest
       - services.slowest
+      - service.failing
       - service.slow
+      - service.abnormal
       - service.affected
       - service.ok
       - service.unknown

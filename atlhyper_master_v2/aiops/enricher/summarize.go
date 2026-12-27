@@ -119,6 +119,7 @@ func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*Summa
 		return nil, nil, nil, err
 	}
 	incident, historical := ev.incident, ev.historical
+	ev.lastRuns = e.readLastRuns(ctx, ev)
 	prompt := e.buildPromptWithTruncation(ev)
 	prompt.User = e.forModel(prompt.User + e.writingLanguageLine(ctx))
 

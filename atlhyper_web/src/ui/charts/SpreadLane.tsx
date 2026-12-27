@@ -35,7 +35,7 @@ export function SpreadLane({ row, times, window, marks, label, height: H = 76 }:
     const left = x(Date.parse(b.from) - rise);
     return { left, width: Math.max(3, (b.to ? x(b.to) : width) - left) };
   });
-  const line = row.shape === "curve" ? curvePath(row.values, times.map((t) => x(t)), FLOOR) : row.replicas ? stepPath(row.replicas, bad[0].left, bad[0].left + bad[0].width, width, FLOOR) : `M0,${FLOOR}H${width}`;
+  const line = row.shape === "curve" ? curvePath(row.values, times.map((t) => x(t)), FLOOR) : row.replicas && row.replicas.down > 0 ? stepPath(row.replicas, bad[0].left, bad[0].left + bad[0].width, width, FLOOR) : `M0,${FLOOR}H${width}`;
   return (
     <div ref={ref} className="g-lane-fig">
       {width > 0 && (

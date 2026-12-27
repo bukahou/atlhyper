@@ -73,6 +73,8 @@ type incidentEvidence struct {
 	nextStep nextStepEvidence
 	// code 挂在这起事件上的错误由后端对到代码的结果；没接上定位到代码时为 nil
 	code *codeEvidence
+	// lastRuns 结束过、起不来的容器最后的日志：只给初步看法读（深入调查自己会读）
+	lastRuns []lastRun
 }
 
 // assembleIncidentContext 查齐一个事件的全部证据
@@ -230,6 +232,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	pc.PeerPods = ev.resources.renderPeers(ev.incident.StartedAt.Location())
 	pc.Previous, pc.PreviousRepeats = ev.previous.render(ev.incident.StartedAt.Location()), ev.previous.repeats()
 	pc.CodeLocations = ev.code.render(ev.location)
+	pc.LastRunLogs = renderLastRuns(ev.lastRuns)
 	return pc
 }
 

@@ -183,7 +183,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     linked: "这一起按依赖路径归到了源头下，没有另外自动调查：调查与复盘见源头那一起",
     weak_signal: "这一起开立时没有自动调查：只有一个弱信号（低流量服务的一次失败这一类），升级时再自动查；可以手动调查",
     quick_recovery: "没有自动做深度分析：开立后等了 {wait}，那时风险已回落、累计异常 {active}，不到 {limit}（很快自己恢复）；摘要照常，可以手动深入调查",
-    fresh_conclusion: "{trigger}时没有再自动做深度分析：沿用 {time} 那份结论（把握 {confidence}%），那之后没有新的信号种类、新的受影响对象和新的变更；可以手动深入调查",
+    fresh_conclusion: "{trigger}时没有再自动查一遍：沿用 {time} 那份结论（把握 {confidence}%），那之后没有新的情况；可以手动深入调查",
     fresh_conclusion_tokens: "{text}（那一次用了 {tokens} token）",
     queue_auto_off: "没有自动做深度分析：排队轮到时，档位已改成「只看」，不自动调模型；可以手动深入调查",
     queue_not_due: "没有自动做深度分析：排队轮到时，已不满足自动做的条件（触发方式改成了手动、不在定时窗口或严重度没到门槛）；可以手动深入调查",

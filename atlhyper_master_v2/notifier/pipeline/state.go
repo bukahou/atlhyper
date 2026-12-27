@@ -50,6 +50,11 @@ func (s *alertState) held() bool { return s.silencedBy != 0 || s.suppressedBy !=
 // announced 这次持续是否已经通知过人
 func (s *alertState) announced() bool { return s.lastNotifiedKind != "" }
 
+// unheard 这次持续已经轮到它说过，只是没有接收人
+func (s *alertState) unheard() bool {
+	return !s.announced() && s.lastNotifiedAt.After(s.alert.StartsAt)
+}
+
 // row 转成库里的一行
 func (s *alertState) row() *database.NotifyAlert {
 	row := &database.NotifyAlert{

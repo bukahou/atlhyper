@@ -34,8 +34,8 @@ func NewIncidentSource(submitter AlertSubmitter) *IncidentSource {
 // 「要不要产生告警」取决于通知策略（开关、反复阈值），读库与判断都推迟到管道的协程里做。
 // 队列满时这次变化被丢弃、不会补发：管道计数并限频记日志，这里另记一条写明哪种变化、哪一起事件
 func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
-	if transition.Kind == aiops.TransitionCreated && !memoryKilledFirst(transition) {
-		return // 建事件不产生告警（内存撑满被终止的第一次除外），不必占队列
+	if transition.Kind == aiops.TransitionCreated && !memoryKilledFirst(transition) && !tellsAtOnce(transition) {
+		return // 「高」以下的建事件不产生告警（内存撑满被终止的第一次除外），不必占队列
 	}
 	if transition.Expected != nil {
 		return // 计划内的中断不通知（升级、恢复、关闭都不发）；转成正常故障的那次变化不带这个标记
@@ -54,12 +54,14 @@ func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 // IncidentAlert 按当前策略把一次事件变化变成告警；第二个返回值为假表示这次变化不产生告警。
 //
 //	容器内存撑满被终止、24 小时里的第一次           → 没升级也触发，见 memoryKillAlert
-//	escalated（进入事件中）                         → 触发
-//	expected_overdue，且事件处于事件中              → 触发（计划内的中断转成正常故障；只到警告的与平时一样，升级时才通知）
+//	created，严重度「高」以上                       → 触发，不等升级（tellsAtOnce）
+//	escalated（进入事件中）                         → 触发；开立时已经说过的只更新内容
+//	expected_overdue，且处于事件中或「高」以上      → 触发（计划内的中断转成正常故障；其余与平时一样，升级时才通知）
 //	still_down                                      → 现在说的是「不知道好没好」的，补一条还没好（管道按存着的那一条认）
 //	severity_raised，且事件处于事件中               → 升级
+//	severity_raised，没升级、这一次升到「高」以上   → 触发；早就说过的（高 → 严重）是升级
 //	recovery_started，事件升级过                    → 结束，发恢复通知
-//	recovery_started，没升级过                      → 告诉过人「内存撑满被终止」的安静结束，别的不动
+//	recovery_started，没升级过                      → 开立时说过的发恢复通知；说的是「内存撑满被终止」的安静结束，反复类不动（管道按存着的那一条认）
 //	recurred，事件升级过                            → 复发
 //	recurred，没升级过，近 24 小时发生次数 ≥ 阈值   → 反复
 //	closed                                          → 结束（告警若仍在持续），发恢复通知；另开了一起时写明
@@ -69,8 +71,7 @@ func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 //	其余（created、不到阈值的 recurred 等）         → 不产生告警
 //
 // 「结束」对没有在持续的告警不起作用（管道会忽略），所以这里不必知道告警当前的状态。
-// 没升级过的事件进入恢复观察时不结束告警：反复类告警要等事件关闭才结束，
-// 否则每抖一次都是「恢复 + 反复」两条。
+// 没升级过的事件进入恢复观察时，反复类告警不结束、要等事件关闭：否则每抖一次都是「恢复 + 反复」两条。
 // 事件告警被策略关掉时不再产生新的告警，但「结束」照常放行 —— 否则已有的告警会永远停在持续中
 func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyPolicy) (alert.Alert, bool) {
 	if transition.Expected != nil {
@@ -80,8 +81,14 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		return a, produced
 	}
 	switch transition.Kind {
+	case aiops.TransitionCreated:
+		if !tellsAtOnce(transition) {
+			return alert.Alert{}, false
+		}
+		return openingAlert(transition, policy, alert.KindFiring, happened(alert.SummaryEscalated, transition))
+
 	case aiops.TransitionExpectedOverdue:
-		if transition.ToState != aiops.StateIncident || transition.Overdue == nil {
+		if transition.Overdue == nil || transition.ToState != aiops.StateIncident && (!tellsAtOnce(transition) || transition.Overdue.Reason == aiops.OverdueCannotTell) {
 			return alert.Alert{}, false
 		}
 		summary := happened(alert.SummaryOverdue, transition)
@@ -107,15 +114,7 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		return openingAlert(transition, policy, alert.KindFiring, happened(code, transition))
 
 	case aiops.TransitionSeverityRaised:
-		if transition.ToState != aiops.StateIncident {
-			return alert.Alert{}, false
-		}
-		raised := happened(alert.SummarySeverityRaised, transition)
-		raised.Severity = incidentSeverity(transition.Severity)
-		if from, known := alert.ParseSeverity(transition.PreviousSeverity); known {
-			raised.From = from
-		}
-		return openingAlert(transition, policy, alert.KindEscalated, raised)
+		return raisedAlert(transition, policy)
 
 	case aiops.TransitionRecurred:
 		if transition.Condition != nil || transition.Detector != nil {
@@ -135,9 +134,6 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		return openingAlert(transition, policy, alert.KindFlapping, often)
 
 	case aiops.TransitionRecoveryStarted:
-		if !transition.ReachedIncident {
-			return memoryQuiet(transition), true
-		}
 		if transition.SubjectGone {
 			return closingAlert(transition, alert.SummaryFacts{Code: alert.SummarySubjectGone}, false), true
 		}
@@ -192,6 +188,7 @@ func openingAlert(transition aiops.IncidentTransition, policy *database.NotifyPo
 		startsAt = transition.At
 	}
 	base.Status, base.Kind, base.StartsAt, base.WorsenedAt = alert.StatusFiring, kind, startsAt, transition.WorsenedAt
+	base.Early = transition.ToState != aiops.StateIncident && !transition.ReachedIncident && kind != alert.KindFlapping
 	base.Say(summary)
 	return base, true
 }
@@ -201,6 +198,7 @@ func closingAlert(transition aiops.IncidentTransition, summary alert.SummaryFact
 	base := incidentAlertBase(transition)
 	endsAt := transition.AnomalyEndedAt() // 与事件时长同一个结束时刻：通知里的持续时间与事件页一致
 	base.Status, base.Kind, base.EndsAt, base.Quiet = alert.StatusResolved, alert.KindResolved, &endsAt, quiet
+	base.NeverEscalated = transition.Kind == aiops.TransitionRecoveryStarted && !transition.ReachedIncident
 	base.Say(summary)
 	return base
 }

@@ -33,7 +33,7 @@ func incidentsInsight(o *model.IncidentsOverview) *model.Insight {
 	switch {
 	case o.Active > 0 && o.ActiveFirst != nil:
 		out.Tone = model.ToneCrit
-		out.Headline = model.NewPhrase(CodeIncidentsActive, map[string]any{"count": o.Active, "subject": o.ActiveFirst.SubjectName})
+		out.Headline = model.NewPhrase(CodeIncidentsActive, withSubject(map[string]any{"count": o.Active}, o.ActiveFirst.SubjectType, o.ActiveFirst.SubjectName))
 		out.Detail, out.Actions = activeIncidentLines(o)
 	case o.Last7d == 0 && o.WatchedSince != nil:
 		out.Headline = model.NewPhrase(CodeIncidentsQuietSince, map[string]any{"at": *o.WatchedSince})
@@ -80,7 +80,7 @@ const maxActiveLinks = 5
 func activeIncidentLines(o *model.IncidentsOverview) ([]model.Phrase, []model.InsightAction) {
 	list := o.ActiveList
 	if len(list) == 0 {
-		list = []model.ActiveIncidentRef{{ID: o.ActiveFirst.ID, SubjectName: o.ActiveFirst.SubjectName}}
+		list = []model.ActiveIncidentRef{{ID: o.ActiveFirst.ID, SubjectType: o.ActiveFirst.SubjectType, SubjectName: o.ActiveFirst.SubjectName}}
 	}
 	var detail []model.Phrase
 	var actions []model.InsightAction
@@ -90,10 +90,10 @@ func activeIncidentLines(o *model.IncidentsOverview) ([]model.Phrase, []model.In
 			clearing++
 		}
 		if i < maxActiveLinks {
-			actions = append(actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: inc.ID, Name: inc.SubjectName}})
+			actions = append(actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: inc.ID, Name: subjectShown(inc.SubjectType, inc.SubjectName)}})
 		}
 		if inc.RootIncidentID != "" && inc.RootSubjectName != "" {
-			detail = append(detail, model.NewPhrase(CodeIncidentsMember, map[string]any{"subject": inc.SubjectName, "root": inc.RootSubjectName}))
+			detail = append(detail, model.NewPhrase(CodeIncidentsMember, withSubject(map[string]any{"root": inc.RootSubjectName}, inc.SubjectType, inc.SubjectName)))
 		}
 	}
 	if clearing > 0 {

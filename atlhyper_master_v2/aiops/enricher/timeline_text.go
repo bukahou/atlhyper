@@ -93,7 +93,7 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 			}
 		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipFreshConclusion {
-			return fmt.Sprintf("%s时没有再自动做深度分析：沿用 %s 那份结论（把握 %d%%），那之后没有新的信号种类、新的受影响对象和新的变更",
+			return fmt.Sprintf("%s时没有再自动查一遍：沿用 %s 那份结论（把握 %d%%），那之后没有新的情况",
 				triggerWords[it.Skip.Trigger], it.Skip.LastAt.UTC().Format(time.RFC3339), it.Skip.ConfidencePct)
 		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipTestTool {

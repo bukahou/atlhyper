@@ -3,7 +3,7 @@
 //
 // 后台分析不能调工具，只看得到风险与时间线，原因只能写「未知（证据不足）」。
 // Agent 快照里本就有每个容器的当前状态与上次终止的原因 —— 带进上下文，零额外查询。
-// ⛔ 不带日志：日志要额外查 ClickHouse（dev / prod 共用），每次自动分析都多一次查询。
+// 日志不在这一节：初步看法另有「退出过的容器最后的日志」（last_run_logs.go），深入调查自己读。
 package enricher
 
 import (
@@ -125,7 +125,20 @@ func describeContainer(c cluster.PodContainerDetail, round incidentRound) string
 	} else if aiops.HasNoTerminationRecord(c.RestartCount, c.LastTerminationReason) {
 		line += " | " + aiops.NoTerminationRecord
 	}
-	return line + "\n"
+	return line + " | " + describeLimits(c) + "\n"
+}
+
+// describeLimits 这个容器自己的内存、CPU 上限；没设的写明没设
+func describeLimits(c cluster.PodContainerDetail) string {
+	parts := make([]string, 0, 2)
+	for _, one := range []struct{ key, set, unset string }{{"memory", "内存上限 ", "没设内存上限"}, {"cpu", "CPU 上限 ", "没设 CPU 上限"}} {
+		if limit := c.Limits[one.key]; limit != "" {
+			parts = append(parts, one.set+limit)
+		} else {
+			parts = append(parts, one.unset)
+		}
+	}
+	return strings.Join(parts, "、")
 }
 
 // anyNoTerminationRecord 有容器重启 0 次且没有上一次结束的记录（这时要写 Pod 的创建时刻：重建过的 Pod 从 0 算）

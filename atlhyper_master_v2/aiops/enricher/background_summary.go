@@ -137,7 +137,7 @@ func (bt *backgroundTrigger) summaryAllowed(evt triggerEvent) bool {
 				log.Info("后台分析已禁用（配置=off）", "incident", evt.IncidentID)
 				return false
 			}
-			if minSeverity != "" && !meetsMinSeverity(evt.Severity, minSeverity) {
+			if minSeverity != "" && !evt.reaches(minSeverity) {
 				log.Info("严重度不足，跳过后台分析",
 					"incident", evt.IncidentID,
 					"severity", evt.Severity,
@@ -198,7 +198,7 @@ func (bt *backgroundTrigger) firstReachesAnalysis(evt triggerEvent) bool {
 	if current.AutoTriggerMode == "manual" || minSeverity == "" || minSeverity == "off" {
 		return false
 	}
-	first := !meetsMinSeverity(evt.FromSeverity, minSeverity) && meetsMinSeverity(evt.Severity, minSeverity)
+	first := !meetsMinSeverity(evt.FromSeverity, minSeverity) && evt.reaches(minSeverity)
 	if first {
 		log.Info("严重度升档后第一次够到深度分析的门槛，自动调查一次", "incident", evt.IncidentID, "from", evt.FromSeverity, "to", evt.Severity, "min", minSeverity)
 	}

@@ -236,7 +236,7 @@ export const jaNotifications: NotificationsTranslations = {
     timingSection: "グループ化と再通知",
     incidentAlertsEnabled: "インシデントの通知を送る",
     incidentAlertsEnabledHint:
-      "AIOps インシデントのエスカレーション・再発・復旧時に通知します。無効にするとインシデントの通知は送られません。Station オフラインの通知は影響を受けません。",
+      "重大度「高」以上のインシデントは発生した時点で通知します。「中」「低」は「インシデント中」に昇格したときに通知します。通知済みのものは再発・復旧したときにも通知し、昇格では重ねて通知しません。オフにするとインシデントの通知は送られません。Station のオフライン通知には影響しません。",
     minSeverity: "最低重大度",
     minSeverityHint: "この重大度を下回るものは通知されません。一致するルーティングルールがない場合の判定に使われます。",
     notifyResolved: "復旧通知",

@@ -46,8 +46,11 @@ func (p *AlertPipeline) flushGroup(key groupKey, group *groupState, current *set
 
 	receivers := routing.ReceiversForRule(current.policy, current.rules, current.receivers, key.ruleID)
 	if len(receivers) == 0 {
-		p.recordDeliveries(newBatchID(), nil, items, database.NotifyDeliveryNoReceiver, now)
-		p.warnNoReceiver(key.clusterID, len(items))
+		own := p.withoutRepresented(items)
+		p.recordDeliveries(newBatchID(), nil, own, database.NotifyDeliveryNoReceiver, now)
+		if len(own) > 0 {
+			p.warnNoReceiver(key.clusterID, len(own))
+		}
 	}
 	for _, receiver := range receivers {
 		batchID := newBatchID()
@@ -80,6 +83,23 @@ func (p *AlertPipeline) flushGroup(key groupKey, group *groupState, current *set
 			delete(p.alerts, item.fingerprint) // 恢复通知已交给批次，这条告警没有别的事了
 		}
 	}
+}
+
+// withoutRepresented 没有接收人时，哪几条要各记一条：源头（或它那一组合成的那条）已经轮到说、或正在这一批里的，跟着坏的由它代表，不另记。
+// 只影响记不记，不影响之后说不说：都还不算告诉过人，配上接收人之后照原来的规矩补说
+func (p *AlertPipeline) withoutRepresented(items []batchItem) []batchItem {
+	inBatch := make(map[string]bool, len(items))
+	for _, item := range items {
+		inBatch[item.fingerprint] = true
+	}
+	return slices.DeleteFunc(slices.Clone(items), func(item batchItem) bool {
+		state := p.alerts[item.fingerprint]
+		link := p.inhibitors[item.fingerprint]
+		return slices.ContainsFunc([]string{link.root, link.near, p.coGroupOf(state)}, func(teller string) bool {
+			other := p.alerts[teller]
+			return other != nil && other != state && other.alert.Status == alert.StatusFiring && (inBatch[teller] || other.unheard())
+		})
+	})
 }
 
 // recordDeliveries 为一个批次写送达记录：每条告警一条。receiver 为 nil 表示没有接收人

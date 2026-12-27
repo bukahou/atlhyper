@@ -91,7 +91,7 @@ export const aiAppsZh = {
     "atlhyper.investigate": "有人提问时；会调工具",
     "atlhyper.incident_analysis": "事件到设定的严重度时自动运行（开立与升级时；上一份结论还新、没有新的证据就沿用它），或手动点「分析」",
     "atlhyper.postmortem": "事件恢复后起草复盘；算在深度分析的预算里",
-    "atlhyper.background": "单轮摘要；事件开立与每次升级各一次",
+    "atlhyper.background": "单轮摘要；事件开立时一次，升级时还没有结论再一次",
   } as Record<string, string>,
   entryNote: "用途取这个服务最外层那一段的名字",
   otherUse: "其它",

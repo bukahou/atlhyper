@@ -148,7 +148,7 @@ describe("侧卡", () => {
     expect(episodeRange(cur, x.now, now)).toMatch(/起，还在出现$/);
   });
   it("没有权限时：事件只说有这一起、不写查到哪一步，样例那一句空着", () => {
-    const inc = (i: Partial<NonNullable<ErrorGroupDetail["incident"]>>) => incidentNote({ id: "inc-1", subjectName: "checkout", state: "incident", investigation: "none", confidencePct: 0, hasFix: false, causeKind: "", causePct: 0, ...i }, x.now);
+    const inc = (i: Partial<NonNullable<ErrorGroupDetail["incident"]>>) => incidentNote({ id: "inc-1", subjectType: "service", subjectName: "checkout", state: "incident", investigation: "none", confidencePct: 0, hasFix: false, causeKind: "", causePct: 0, ...i }, x.now);
     expect(inc({ investigation: "hidden" })).toBe("");
     expect(samplesLead({ sameMessage: false, message: "", sameRequest: false, rootService: "", rootOperation: "" }, 0, false, x.requests).text).toBe("");
     expect(inc({ investigation: "running" })).toBe("AtlHyper 正在查");

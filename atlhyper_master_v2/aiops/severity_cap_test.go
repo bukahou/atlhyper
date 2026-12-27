@@ -49,6 +49,26 @@ func TestSubjectRisk_SeverityCap(t *testing.T) {
 	}
 }
 
+// 坏的只是没起来的新版本、请求没有变差：停在「中」；请求变差了、旧的不够数了照原来的
+func TestSubjectRisk_NewVersionCeiling(t *testing.T) {
+	for _, c := range []struct {
+		name            string
+		available       int
+		worse           bool
+		want, ceilingAt string
+	}{
+		{"旧的都在接", 2, false, "medium", "medium"},
+		{"旧的都在接，可是请求变差了", 2, true, "high", "high"},
+		{"旧的断了一个", 1, false, "critical", ""},
+	} {
+		r := &SubjectRisk{SubjectKey: "shop/deployment/checkout", RFinal: 0.95, RequestsWorse: c.worse, Serving: &WorkloadReplicas{Desired: 2, Available: c.available, Updated: 1, OldServing: c.available == 2, NewVersionDown: c.available == 2}}
+		got, capped := r.Severity()
+		if got != c.want || (capped != nil) != (c.ceilingAt != "") || capped != nil && (capped.Ceiling != c.ceilingAt || capped.Reason != SeverityCapOldVersionServing) {
+			t.Errorf("%s：%s %+v", c.name, got, capped)
+		}
+	}
+}
+
 // 只按新证据算的风险是依据：全部风险到了「严重」、新证据只到「高」时不算封住
 func TestSubjectRisk_SeverityUsesFreshBasis(t *testing.T) {
 	r := &SubjectRisk{RFinal: 1.0, Evidence: &SubjectEvidence{FreshRFinal: 0.75}, Serving: &WorkloadReplicas{Desired: 2, Available: 2}}

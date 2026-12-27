@@ -105,14 +105,18 @@ func (p *AlertPipeline) clusterOffline(state *alertState) bool {
 	return heartbeat != nil && heartbeat.alert.Status == alert.StatusFiring && heartbeat.suppressedBy != SuppressedByMaintenanceWindow && p.spokenFor(heartbeat) && p.reaches(heartbeat, state)
 }
 
+// standsIn 压住它是因为有别的一条替它说
+var standsIn = map[string]bool{SuppressedByRootIncident: true, SuppressedByAffected: true, SuppressedByCoGroup: true, SuppressedByRootCovered: true}
+
 // refreshHolds 每一轮重新判断全部告警的静默与抑制。
 //
 //   - 新被压住的：撤掉分组里待发的内容
-//   - 刚解除的（静默到期、集群恢复上线）且仍在持续：按新告警发出；告诉过一次就够的、已经告诉过的不再发
+//   - 刚解除的（静默到期、集群恢复上线）且仍在持续：按新告警发出；告诉过一次就够的、已经告诉过的不再发。
+//     由源头、组代它说的那一阵解除时，它自己早就说过、没有比那时更重的，也不再发
 func (p *AlertPipeline) refreshHolds(current *settings, now time.Time) {
 	for _, fingerprint := range p.sortedFingerprints() {
 		state := p.alerts[fingerprint]
-		wasHeld := state.held()
+		wasHeld, stoodIn := state.held(), state.silencedBy == 0 && standsIn[state.suppressedBy]
 		isHeld := p.updateHold(state, current, now)
 		firing := state.alert.Status == alert.StatusFiring
 		switch {
@@ -121,7 +125,8 @@ func (p *AlertPipeline) refreshHolds(current *settings, now time.Time) {
 			state.wantKind = ""
 		case isHeld:
 			p.finalize(state) // 恢复通知还没发出去就被压住了：不发
-		case wasHeld && firing && !(state.alert.ToldOnce() && state.announced()):
+		case wasHeld && firing && state.announced() && (state.alert.ToldOnce() || stoodIn && state.alert.Severity.Rank() <= state.lastNotifiedSeverity.Rank()):
+		case wasHeld && firing:
 			state.wantKind, state.force = alert.KindFiring, true
 		}
 	}

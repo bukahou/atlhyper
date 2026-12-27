@@ -25,7 +25,7 @@ func (q *AIOpsQuery) ErrorIncident(ctx context.Context, incidentID string, canRe
 	if d == nil {
 		return nil
 	}
-	out := &model.ErrorIncidentView{ID: incidentID, SubjectName: d.SubjectName, State: string(d.State), Investigation: model.ErrorInvestigationHidden}
+	out := &model.ErrorIncidentView{ID: incidentID, SubjectType: d.SubjectType, SubjectName: d.SubjectName, State: string(d.State), Investigation: model.ErrorInvestigationHidden}
 	if !canReadInvestigation {
 		return out
 	}

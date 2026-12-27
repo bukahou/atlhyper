@@ -2,14 +2,6 @@
 // 新界面的服务列表（GET /api/v2/observe/services）：每行是前端可直接渲染的形态，按影响排序
 package model
 
-// 服务的状态代码（ViewStatus.Code）
-const (
-	ServiceSlow     = "slow"     // 自己有异常信号（延迟 / 错误率偏离基线）
-	ServiceAffected = "affected" // 自己没有异常信号，风险是依赖传过来的
-	ServiceOK       = "ok"
-	ServiceUnknown  = "unknown" // AIOps 还没有这个服务的风险数据
-)
-
 // 依赖图入口（域名）节点的状态代码：最近 5 分钟这个域名的错误率与 P95 对它的 SLO 目标；
 // 达标为 ServiceOK，这 5 分钟没有请求或目标没读到为 ServiceUnknown
 const (
@@ -54,6 +46,9 @@ type ServiceRow struct {
 	K8s    *ServiceK8sRef `json:"k8s"`
 	Series ServiceSeries  `json:"series"`
 	Status ViewStatus     `json:"status"`
+	// ErrorsHigh、LatencyHigh 是不是它的错误率、延迟偏高：页面把哪一个数标出来看它，⛔ 不按状态猜
+	ErrorsHigh  bool `json:"errorsHigh"`
+	LatencyHigh bool `json:"latencyHigh"`
 	// IncidentID 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串
 	IncidentID string `json:"incidentId"`
 	// Release 最近一次发布之后变差了、现在还没好：什么时候发的、哪几项从多少到多少；没有变差、已经好了的为 null

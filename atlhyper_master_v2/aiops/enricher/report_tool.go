@@ -41,6 +41,8 @@ const (
 
 // report 交上来的报告：结论 + 建议
 type report struct {
+	// FailureExtent 请求是全部失败还是一部分：写在最前面，后面各处照它说；只用来核对，不存
+	FailureExtent string `json:"failureExtent" jsonschema:"出问题的请求占多少：all 几乎每个都失败，some 只有一部分失败，none 没有请求失败或这起事件说的不是请求失败。事件概要里给了失败的比例时照它选，后面各处说到失败多少也用那个比例"`
 	model.InvestigationFindings
 	Proposals []model.InvestigationProposal `json:"proposals" jsonschema:"下一步的具体改动，按优先级排"`
 }
@@ -48,9 +50,11 @@ type report struct {
 // reportBox 收下一次分析交的报告（同一次分析里交成功一次就收尾），以及交报告之前另交的代码两栏（最后收下的那一份）
 type reportBox struct {
 	lang string // 报告用哪种语言写（拼原因那一段话用；空 = 默认）
-	mu   sync.Mutex
-	got  *report
-	code model.InvestigationCodeColumns
+	// failing 这起事件的请求失败了百分之几；不知道为 nil（不核对「全部还是一部分」）
+	failing *float64
+	mu      sync.Mutex
+	got     *report
+	code    model.InvestigationCodeColumns
 }
 
 func (b *reportBox) take() *report {
@@ -112,6 +116,7 @@ func newReportTool(box *reportBox, incidentID string, targets TargetChecker, cod
 			for _, field := range []string{fieldCodeLocations, fieldCodeFixes, "codeOrigin"} {
 				delete(s.Properties, field)
 			}
+			refineExtent(s)
 			text(s, "summary", maxBasis)
 			refineCauses(s)
 			for _, field := range findingLists {
@@ -153,7 +158,7 @@ func newReportTool(box *reportBox, incidentID string, targets TargetChecker, cod
 			}
 		},
 		Handler: func(ctx context.Context, clusterID string, r report) (string, error) {
-			if err := checkReport(&r, clusterID, check); err != nil {
+			if err := checkReport(&r, clusterID, check, box.failing); err != nil {
 				return "", err // 逐处说清哪里不合格，让模型改了再交（⛔ 不悄悄丢掉或截断）
 			}
 			box.keep(&r, check.code.origin) // 新旧判断由后端存：这一次调查上下文里后端定位的那一份
@@ -218,9 +223,10 @@ func (l *issueList) err() error {
 
 // checkReport 逐处检查字数、条数、范围与改动能不能执行（含对象与容器在不在 clusterID 这个集群里），一次说清所有问题（模型改一次就能交上）。
 // 被退回的值只记数值与改动这类短值；正文类的字段（结论、依据）只报字数，⛔ 不带原文
-func checkReport(r *report, clusterID string, targets reportTargets) error {
+func checkReport(r *report, clusterID string, targets reportTargets, failing *float64) error {
 	l := &issueList{toolNames: targets.toolNames}
 	add, text := l.add, l.text
+	checkExtent(l, r.FailureExtent, failing)
 	text(SectionSummary, "summary", r.Summary, maxBasis)
 	checkCauses(l, r.Causes)
 	firstAt := map[string]string{} // 判断的标识 → 第一次出现的位置

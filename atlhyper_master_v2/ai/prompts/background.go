@@ -61,6 +61,8 @@ type IncidentPromptContext struct {
 	// CodeLocations 挂在这起事件上的错误由后端对到代码的结果（仓库 @ 提交、定位方法与把握、主位置、新旧判断与依据；⛔ 不含代码）；
 	// 没接上定位到代码时为空（这一节不出现）
 	CodeLocations string
+	// LastRunLogs 结束过、起不来的容器最后几行日志；只有初步看法有（它不能调工具），深入调查为空
+	LastRunLogs string
 	// WorkloadConstraints 事件主体（Pod 取它所属的 Deployment / StatefulSet）现在的期望副本数、更新策略、挂的卷与访问模式
 	// （集群快照，只读）；主体不是这几类时为空
 	WorkloadConstraints string
@@ -81,12 +83,18 @@ const constraintsMethod = "提出改副本数、更新策略、让新旧 Pod 重
 const previousRunMethod = "这些容器被结束的原因与时刻见上面「Pod 容器状态」一节。被结束前那一次运行最后的日志现在还读得到：" +
 	"读容器日志时选上一次运行（previous=true），看它被结束之前在做什么、报了什么错；容器再重启一次，这一段就读不到了。"
 
+// lastRunMethod 退出过的容器最后的日志怎么用（写在消息里：系统提示词逐字不变，缓存才不失效）
+const lastRunMethod = "容器为什么退出，多半就写在它退出之前的这几行里；这里说得出原因的，按它写。写着没读到的，是没读到，不是没有日志。"
+
 // previousOpenMethod 上一次没查清的几条怎么用（写在消息里：系统提示词逐字不变，缓存才不失效）
-const previousOpenMethod = "这几条是上一次调查的结论，不是这一次查到的。这一次能查清的写明查清了什么；还查不清的写明还缺什么，与上一次是不是卡在同一个地方。"
+const previousOpenMethod = "这几条是上一次调查的结论，不是这一次查到的。这一次能查清的写明查清了什么；还查不清的写明还缺什么。" + standsAlone
+
+// standsAlone 带着上一次调查时后面都接这一句
+const standsAlone = "读的人没有看过上一次：这一份要单独读得懂，用得上的直接写出来，不拿上一次作比，也不提有过上一次。"
 
 // previousRepeatsMethod 同一件事以前查过：先补上次缺的（写在消息里：系统提示词逐字不变，缓存才不失效）
 const previousRepeatsMethod = "这是以前查的、按那时的情况，⛔ 不当成这一次的原因。先补它缺的：「还差」与「还不确定」写的那几样，这一次能查到的先查，查到了按新的数据下结论。" +
-	"那次证实与排除过的不从头再走一遍，挑最要紧的一两条核对这一次是不是还一样。补不上的，在还差什么里写「和上次一样，还差……」，不把同样的步骤再走一遍后写成新的发现。"
+	"那次证实与排除过的不从头再走一遍，挑最要紧的一两条核对这一次是不是还一样。补不上的，在还差什么里把缺的那一样写全，不把同样的步骤再走一遍后写成新的发现。" + standsAlone
 
 // nextStepMethod 平台自己的规则怎么用（写在消息里：系统提示词逐字不变，缓存才不失效）
 const nextStepMethod = "这几句是平台自己的规则，由后端按这起事件现在的状态写好，是确定的。事件为什么还开着、什么时候算恢复、会不会自动关闭，都按它写；" +
@@ -193,6 +201,9 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	}
 	if ctx.PodStates != "" {
 		content += "\n\n## Pod 容器状态（集群快照）\n" + external("Pod 状态", ctx.PodStates)
+	}
+	if ctx.LastRunLogs != "" {
+		content += "\n\n## 退出过的容器最后的日志\n" + external("容器日志", ctx.LastRunLogs) + "\n" + lastRunMethod
 	}
 	if ctx.JobStates != "" {
 		content += "\n\n## Job 状态（集群快照）\n" + external("Job 状态", ctx.JobStates)

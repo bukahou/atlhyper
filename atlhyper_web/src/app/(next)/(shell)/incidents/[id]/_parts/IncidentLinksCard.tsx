@@ -4,6 +4,7 @@
  * 归并关系：这起事件归到了哪个源头（带依赖路径），或者它是源头时，受它影响、归到它下面的事件；
  * 另有被它连带、自己没开事件的对象时（或没取到调用数据时）跟着一张「被连带」。都没有时不显示这一块。
  */
+import { objectName, subjectNameOf } from "@/lib/incident/object-name";
 import type { IncidentDetail } from "@/api/aiops";
 import type { IncidentLinkDetail } from "@/types/incident-grouping";
 import { useI18n } from "@/i18n/context";
@@ -28,7 +29,7 @@ export function LinkPath({ link }: { link: IncidentLinkDetail }) {
       {(link.path ?? []).map((step, i) => (
         <span key={`${step.entityKey}-${i}`} className="mono">
           {step.edge && ` → ${g.edge[step.edge as keyof typeof g.edge] ?? step.edge} → `}
-          {labelText(step.name, step.environment, g)}
+          {labelText(objectName(step.type, step.name, t.ui.what), step.environment, g)}
         </span>
       ))}
     </span>
@@ -47,7 +48,7 @@ export function IncidentLinksCard({ detail }: { detail: IncidentDetail }) {
   const row = (l: IncidentLinkDetail) => (
     <UiLink key={l.incidentId} href={paths.incident(l.incidentId)} className="inc">
       <Dot tone={SEVERITY_TONE[l.severity] ?? ""} />
-      <b>{l.subjectName || l.subject}</b>
+      <b>{subjectNameOf(l, t.ui.what)}</b>
       <LinkPath link={l} />
     </UiLink>
   );

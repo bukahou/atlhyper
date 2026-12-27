@@ -117,10 +117,10 @@ func incidentsOverview(thisWeek, prevWeek, active, ended []*aiops.Incident, stat
 	for _, inc := range active {
 		out.Active++
 		if out.ActiveFirst == nil || inc.StartedAt.Before(firstAt) {
-			out.ActiveFirst = &model.IncidentRefSummary{ID: inc.ID, SubjectName: inc.SubjectName, Severity: inc.Severity}
+			out.ActiveFirst = &model.IncidentRefSummary{ID: inc.ID, SubjectType: inc.SubjectType, SubjectName: inc.SubjectName, Severity: inc.Severity}
 			firstAt = inc.StartedAt
 		}
-		ref := model.ActiveIncidentRef{ID: inc.ID, SubjectName: inc.SubjectName, Clearing: inc.Clearing != nil, RootIncidentID: inc.RootIncidentID}
+		ref := model.ActiveIncidentRef{ID: inc.ID, SubjectType: inc.SubjectType, SubjectName: inc.SubjectName, Clearing: inc.Clearing != nil, RootIncidentID: inc.RootIncidentID}
 		if inc.Root != nil {
 			ref.RootSubjectName = inc.Root.SubjectName
 		}
@@ -162,7 +162,7 @@ func activeLead(active []*aiops.Incident) *model.ActiveLead {
 			lead, via = row, model.ActiveLeadViaRoot
 		} else {
 			// 源头还在进行却不在这份清单里（它自己折叠在别处）：只有摘要，不数它下面的几起
-			return &model.ActiveLead{ID: r.IncidentID, SubjectName: r.SubjectName, Severity: r.Severity, Via: model.ActiveLeadViaRoot}
+			return &model.ActiveLead{ID: r.IncidentID, SubjectType: r.SubjectType, SubjectName: r.SubjectName, Severity: r.Severity, Via: model.ActiveLeadViaRoot}
 		}
 	} else if g := lead.CoGroup; g != nil && !g.Representative && g.ID != lead.ID {
 		if row, ok := byID[g.ID]; ok && liveState(row.State) {

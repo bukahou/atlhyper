@@ -4,6 +4,7 @@
  * ⌘K 面板：问 AtlHyper（带上输入的话）、对象（后端搜索，C7）、跳转到页面。
  * 输入的字正好是某一页的名字时默认选中那一页，对上某个对象的名字时选那个对象，否则选「问 AtlHyper」；上下键挑过之后按挑的那一个。
  */
+import { objectName } from "@/lib/incident/object-name";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -63,7 +64,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
     };
     const entities: Item[] =
       q.trim() && found.data
-        ? found.data.hits.map((h) => ({ key: hitKey(h), label: h.label, hint: hitSubtitle(h, s.subtitle, label), icon: hitIcon(h), href: hitHref(h), tone: h.tone }))
+        ? found.data.hits.map((h) => ({ key: hitKey(h), label: objectName(h.subtitle.params.subjectType ?? "", h.label, t.ui.what), hint: hitSubtitle(h, s.subtitle, label), icon: hitIcon(h), href: hitHref(h), tone: h.tone }))
         : [];
     const pages: Item[] = [
       ...NAV.filter((n) => n.href).map((n) => ({ key: n.key, label: t.ui.shell.nav[n.key], hint: s.page, icon: n.icon, href: n.href as string })),

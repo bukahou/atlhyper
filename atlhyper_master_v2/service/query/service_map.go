@@ -180,7 +180,7 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 			out.Nodes = append(out.Nodes, node)
 		}
 		tone := model.ToneOK
-		if st := status[e.Target]; st.Code == model.ServiceSlow || st.Tone == model.ToneCrit {
+		if st := status[e.Target]; model.ServiceOwnTrouble(st.Code) || st.Tone == model.ToneCrit {
 			tone = st.Tone
 		}
 		if ct := e.Tone(); ct == model.ToneCrit || ct == model.ToneWarn && tone == model.ToneOK {

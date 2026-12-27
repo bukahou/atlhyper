@@ -232,7 +232,7 @@ export const zhNotifications: NotificationsTranslations = {
     incidentSection: "事件通知",
     timingSection: "分组与重复",
     incidentAlertsEnabled: "发事件的通知",
-    incidentAlertsEnabledHint: "AIOps 事件升级、复发、恢复时发通知。关闭后事件不再发通知；Station 离线的通知不受影响。",
+    incidentAlertsEnabledHint: "严重度「高」以上的事件，开起来就发通知；「中」「低」的等升级到「事件中」才发。告诉过的，之后又出现、恢复时再发，升级时不重复。关闭后事件不再发通知；Station 离线的通知不受影响。",
     minSeverity: "最低严重度",
     minSeverityHint: "低于此严重度的不发通知。没有路由规则命中时按它判断。",
     notifyResolved: "恢复通知",

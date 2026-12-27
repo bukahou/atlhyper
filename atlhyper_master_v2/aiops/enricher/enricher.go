@@ -87,6 +87,7 @@ type Enricher struct {
 	autoGate      AutoModelGate            // 可选：档位（0 档不自动调模型；不接时照旧）
 	details       IncidentDetailReader     // 可选：自动深度分析先等一小段，到点据此判断很快自己恢复（不接时不等）
 	changes       ChangesReader            // 可选：上一份结论之后有没有新的变更（不接时自动深度分析不沿用上一份结论）
+	tools         ToolInvoker              // 可选：初步看法的材料带上容器上一次运行的日志（last_run_logs.go）
 	code          *codeContext             // 可选：调查上下文的「代码位置」一节与交报告时核对代码位置（不接时没有这一节）
 
 	// life 生命周期（lifecycle.go）：Stop 关入口、取消进行中的调查并等它们退出，最多等 stopWait
@@ -219,7 +220,7 @@ func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 		return
 	}
 	e.bgTrigger.submitTransition(triggerEvent{IncidentID: transition.IncidentID, Severity: transition.Severity, Trigger: trigger, Recurrence: transition.Recurrence,
-		FromSeverity: transition.PreviousSeverity, WeakOpening: transition.WeakOpening, Expected: transition.Expected != nil, At: transition.At})
+		FromSeverity: transition.PreviousSeverity, WeakOpening: transition.WeakOpening, Expected: transition.Expected != nil, NewVersionDown: transition.Serving != nil && transition.Serving.NewVersionDown, At: transition.At})
 }
 
 // 分析的触发来源（写入报告的 trigger 字段，前端据此显示触发方式）

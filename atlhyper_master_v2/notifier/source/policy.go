@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/template"
@@ -25,9 +26,10 @@ type policyProbe struct {
 // IncidentPolicyLines 按当前策略，事件的哪些变化会发通知、发哪一种
 func IncidentPolicyLines(policy *database.NotifyPolicy) []string {
 	probes := []policyProbe{
-		{"开立（警告）", aiops.IncidentTransition{Kind: aiops.TransitionCreated, ToState: aiops.StateWarning}},
+		{"开立，严重度「高」以上（或没升级就升到「高」）", aiops.IncidentTransition{Kind: aiops.TransitionCreated, ToState: aiops.StateWarning, Severity: severity.High}},
+		{"开立，严重度「中」「低」", aiops.IncidentTransition{Kind: aiops.TransitionCreated, ToState: aiops.StateWarning, Severity: severity.Medium}},
 		{"警告反复", aiops.IncidentTransition{}}, // 第几次发：见 flapText
-		{"升级为事件", aiops.IncidentTransition{Kind: aiops.TransitionEscalated, ToState: aiops.StateIncident, ReachedIncident: true}},
+		{"升级为事件（开立时已经说过的不再说）", aiops.IncidentTransition{Kind: aiops.TransitionEscalated, ToState: aiops.StateIncident, ReachedIncident: true}},
 		{"事件中严重度升高", aiops.IncidentTransition{Kind: aiops.TransitionSeverityRaised, ToState: aiops.StateIncident, ReachedIncident: true}},
 		{"升级过的事件恢复后又出现", aiops.IncidentTransition{Kind: aiops.TransitionRecurred, ToState: aiops.StateIncident, ReachedIncident: true, Recurrence: 1}},
 		{"升级过的事件进入恢复观察", aiops.IncidentTransition{Kind: aiops.TransitionRecoveryStarted, ToState: aiops.StateRecovery, ReachedIncident: true}},
@@ -49,6 +51,9 @@ func sendText(transition aiops.IncidentTransition, policy *database.NotifyPolicy
 	kind, sent := sentKind(transition, policy)
 	if !sent {
 		return "不发"
+	}
+	if a, _ := IncidentAlert(transition, policy); a.NeverEscalated {
+		return "开立时告诉过人的发「" + template.KindText(wording.Of(wording.Default), kind) + "」，其余不发"
 	}
 	return "发「" + template.KindText(wording.Of(wording.Default), kind) + "」"
 }

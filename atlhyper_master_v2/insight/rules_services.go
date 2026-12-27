@@ -124,7 +124,7 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 	var root *model.ServiceMapNode // 进行中事件的源头
 	for i, n := range g.Nodes {
 		names[n.ID] = n.Name
-		if n.Kind == "service" && n.Status.Code == model.ServiceSlow { // 数据库的归到「哪条调用在失败」
+		if n.Kind == "service" && model.ServiceOwnTrouble(n.Status.Code) { // 数据库的归到「哪条调用在失败」
 			trouble = append(trouble, n)
 		} else if n.Kind == "service" && n.Status.Code == model.ServiceReleaseWorse {
 			released = append(released, n)

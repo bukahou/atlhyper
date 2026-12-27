@@ -58,6 +58,7 @@ const ErrorInvestigationHidden = "hidden" // 没有读调查结论的权限
 // ErrorIncidentView 错误详情里挂着的那起事件
 type ErrorIncidentView struct {
 	ID          string `json:"id"`
+	SubjectType string `json:"subjectType"`
 	SubjectName string `json:"subjectName"`
 	State       string `json:"state"` // 事件的阶段（同事件列表的 state）
 	// Investigation 查到哪一步；ConfidencePct 查完时对根本原因的把握（0–100，其余为 0）；HasFix 查完时给了改法（方案或代码修改建议）

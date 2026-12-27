@@ -83,6 +83,8 @@ type SpreadSpan struct {
 type SpreadReplicas struct {
 	Desired int `json:"desired"`
 	Down    int `json:"down"`
+	// NewVersionDown 坏的只是没起来的新版本，能用的一个都没少
+	NewVersionDown bool `json:"newVersionDown"`
 }
 
 type SpreadName struct {

@@ -1,6 +1,7 @@
 /**
  * 「怎么传开的」一行的字（纯函数）：画的是什么、最高多少、平时多少或比源头晚多久。数都由后端给
  */
+import { objectName } from "@/lib/incident/object-name";
 import type { IncidentChain } from "@/api/aiops";
 import type { components } from "@/types/api.gen";
 import type { glanceZh } from "@/i18n/locales/ui-glance-zh";
@@ -29,7 +30,7 @@ export function numberText(v: number, unit: string, units: { ms: string; s: stri
 }
 
 /** 这一行是谁；没有权限看主机名的，写它是哪一种 */
-export const rowName = (row: Pick<SpreadRow, "name" | "type">, types: Record<string, string>): string => row.name || (types[row.type] ?? row.type);
+export const rowName = (row: Pick<SpreadRow, "name" | "type">, types: Record<string, string>): string => objectName(row.type, row.name, { clusterLogs: "" }) || (types[row.type] ?? row.type);
 
 export function rowLines(row: SpreadRow, now: Date, t: Texts): { sub: string; value: string; note: string } {
   const c = t.copy;
@@ -42,6 +43,7 @@ export function rowLines(row: SpreadRow, now: Date, t: Texts): { sub: string; va
   }
   const at = (iso: string) => shortDateTime(iso, now).slice(-5);
   const span = row.to ? fill(c.band, { from: at(row.from), to: at(row.to) }) : fill(c.bandLive, { from: at(row.from) });
+  if (row.replicas?.down === 0) return { sub: fill(row.replicas.newVersionDown ? c.newVersion : c.replicasIntact, { n: row.replicas.desired }), value: span, note: when };
   if (row.replicas) return { sub: fill(c.replicas, { n: row.replicas.desired }), value: `${row.replicas.desired - row.replicas.down} / ${row.replicas.desired}`, note: when || span };
   if (row.type === "external") return { sub: row.failures > 0 ? fill(c.failures, { n: row.failures }) : c.unreachable, value: span, note: when };
   if (row.peakErrorPct !== null) return { sub: t.metrics["call.error_rate"] ?? "", value: fill(c.peak, { v: numberText(row.peakErrorPct, "percent", t.units) }), note: when || span };

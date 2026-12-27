@@ -115,8 +115,14 @@ func (p *AlertPipeline) applyResolved(state *alertState, incoming alert.Alert, n
 	if state == nil || state.alert.Status != alert.StatusFiring {
 		return
 	}
-	if saying := state.alert.SummaryFacts; incoming.OnlyIfSaying != "" && (saying == nil || saying.Code != incoming.OnlyIfSaying) {
-		return
+	if incoming.NeverEscalated {
+		switch saying := state.alert.SummaryFacts; {
+		case state.alert.Kind == alert.KindFlapping:
+			return
+		case saying != nil && saying.Code == alert.SummaryMemoryKill: // 那一条里已经写了又起来了
+			incoming.Quiet = true
+			incoming.Say(alert.SummaryFacts{Code: alert.SummaryMemoryQuiet})
+		}
 	}
 	endsAt := now
 	if incoming.EndsAt != nil {

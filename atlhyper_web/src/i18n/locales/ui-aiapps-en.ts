@@ -92,7 +92,7 @@ export const aiAppsEn: typeof aiAppsZh = {
     "atlhyper.investigate": "When someone asks a question; calls tools",
     "atlhyper.incident_analysis": "Runs automatically when an incident reaches the configured severity (when it opens or escalates; a recent conclusion is reused if there is no new evidence), or when someone selects Analyze",
     "atlhyper.postmortem": "Drafts the postmortem after recovery; counts toward the deep analysis budget",
-    "atlhyper.background": "One-round summary, once when an incident opens and once per escalation",
+    "atlhyper.background": "One-round summary when an incident opens, and again on escalation if there is no result yet",
   },
   entryNote: "The use is the name of the service’s outermost span",
   otherUse: "Other",
