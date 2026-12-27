@@ -164,6 +164,8 @@ type RightsizingHeld struct {
 type RightsizingRest struct {
 	Fine   int `json:"fine"`   // 合适
 	NoData int `json:"noData"` // 实际用量的数据不够或没写申请
+	// TooShort noData 里有读数、只是还不满 MinUsageHours 小时的（刚装好、刚上线）：再等等就比得出来
+	TooShort int `json:"tooShort"`
 }
 
 // CapacityRightsizing GET /capacity/rightsizing

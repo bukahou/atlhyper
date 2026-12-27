@@ -56,7 +56,7 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 		return nil, err
 	}
 	// 列出的都是有实际用量、判过的（合适的与数据不够的不列）
-	out.Summary.Compared = rs.Rest.Fine + len(rs.Items)
+	out.Summary.Compared, out.Summary.TooShort = rs.Rest.Fine+len(rs.Items), rs.Rest.TooShort
 	var under []model.CapacityWorkload
 	for _, it := range rs.Items {
 		if sg := it.Suggestion; sg != nil && sg.Code == model.SuggestLowerRequest && sg.Resource == resourceMemory {

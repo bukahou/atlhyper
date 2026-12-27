@@ -283,11 +283,11 @@ func TestForecasts_ComparedCount(t *testing.T) {
 	if list, _ := s.Forecasts(ctx, "c1"); list.Summary.Compared != 3 {
 		t.Errorf("合适的 2 个 + 列出的 1 个：%d", list.Summary.Compared)
 	}
-	if err := s.save(ctx, "c1", kindRightsizing, rightsizingKey, today, model.CapacityRightsizing{Items: []model.RightsizingItem{}, Rest: model.RightsizingRest{NoData: 7}}); err != nil {
+	if err := s.save(ctx, "c1", kindRightsizing, rightsizingKey, today, model.CapacityRightsizing{Items: []model.RightsizingItem{}, Rest: model.RightsizingRest{NoData: 7, TooShort: 5}}); err != nil {
 		t.Fatal(err)
 	}
-	if list, _ := s.Forecasts(ctx, "c1"); list.Summary.Compared != 0 {
-		t.Errorf("全都没有实际用量：%d", list.Summary.Compared)
+	if list, _ := s.Forecasts(ctx, "c1"); list.Summary.Compared != 0 || list.Summary.TooShort != 5 {
+		t.Errorf("都还比不了，其中 5 个在采了、还不够久：%+v", list.Summary)
 	}
 }
 

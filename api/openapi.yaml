@@ -17691,7 +17691,7 @@ components:
     CapacitySummary:
       type: object
       additionalProperties: false
-      required: [first, requestedPct, requestedBytes, allocatableBytes, overRequested, underRequested, compared]
+      required: [first, requestedPct, requestedBytes, allocatableBytes, overRequested, underRequested, compared, tooShort]
       properties:
         first:
           allOf:
@@ -17715,6 +17715,9 @@ components:
         compared:
           type: integer
           description: 有足够的实际用量、比得了申请与实际的工作负载个数；0 时 overRequested / underRequested 是「还比不了」，不是「没有」
+        tooShort:
+          type: integer
+          description: 实际用量已经在采、只是还不满 params.minUsageHours 小时的工作负载个数（刚装好、刚上线）
     CapacityNearLimit:
       type: object
       additionalProperties: false
@@ -17945,12 +17948,15 @@ components:
     RightsizingRest:
       type: object
       additionalProperties: false
-      required: [fine, noData]
+      required: [fine, noData, tooShort]
       properties:
         fine:
           type: integer
         noData:
           type: integer
+        tooShort:
+          type: integer
+          description: noData 里有读数、只是还不满 params.minUsageHours 小时的：再等等就比得出来
     RightsizingUnavailable:
       type: object
       additionalProperties: false

@@ -8463,6 +8463,8 @@ export interface components {
             underRequested: components["schemas"]["CapacityUnderRequested"];
             /** @description 有足够的实际用量、比得了申请与实际的工作负载个数；0 时 overRequested / underRequested 是「还比不了」，不是「没有」 */
             compared: number;
+            /** @description 实际用量已经在采、只是还不满 params.minUsageHours 小时的工作负载个数（刚装好、刚上线） */
+            tooShort: number;
         };
         /** @description 内存一直贴着上限的容器：用到上限的 percent% 以上、已经 hours 个小时以上。现在的情况，不是几小时算一次的 */
         CapacityNearLimit: {
@@ -8594,6 +8596,8 @@ export interface components {
         RightsizingRest: {
             fine: number;
             noData: number;
+            /** @description noData 里有读数、只是还不满 params.minUsageHours 小时的：再等等就比得出来 */
+            tooShort: number;
         };
         RightsizingUnavailable: {
             /**

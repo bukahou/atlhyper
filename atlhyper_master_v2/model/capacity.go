@@ -76,4 +76,6 @@ type CapacitySummary struct {
 	UnderRequested   CapacityUnderRequested `json:"underRequested"`
 	// Compared 有足够的实际用量、比得了「申请的和实际用的」的工作负载个数；0 时上面两项是「还比不了」，不是「没有」
 	Compared int `json:"compared"`
+	// TooShort 实际用量已经在采、只是还不满 params.minUsageHours 小时的工作负载个数
+	TooShort int `json:"tooShort"`
 }

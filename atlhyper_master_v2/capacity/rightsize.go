@@ -3,6 +3,7 @@ package capacity
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"time"
 
@@ -86,6 +87,9 @@ func rightsize(idx *workloadIndex, usage []metrics.ContainerUsage, p model.Capac
 			continue
 		case model.RightsizeNoData, model.RightsizeNoRequest:
 			out.Rest.NoData++
+			if item.Verdict == model.RightsizeNoData && tooShort(spec, agg[k], p) {
+				out.Rest.TooShort++
+			}
 			continue
 		}
 		item.Planable = item.Suggestion != nil && planable(spec.ref.Kind)
@@ -99,6 +103,14 @@ func rightsize(idx *workloadIndex, usage []metrics.ContainerUsage, p model.Capac
 		return savingsOf(out.Items[i]) > savingsOf(out.Items[j])
 	})
 	return out
+}
+
+// tooShort 有哪个容器的实际用量已经在采、只是还不满 MinUsageHours 小时
+func tooShort(spec *workloadSpec, usage map[string]*usageAgg, p model.CapacityParams) bool {
+	return slices.ContainsFunc(spec.containers, func(c cluster.ContainerDetail) bool {
+		u := usage[c.Name]
+		return u != nil && u.last.Sub(u.first).Hours() < float64(p.MinUsageHours)
+	})
 }
 
 // verdictRank 越要紧越大；工作负载的判断取它的容器里最要紧的那一项

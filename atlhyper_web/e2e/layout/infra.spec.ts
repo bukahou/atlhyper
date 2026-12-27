@@ -130,3 +130,17 @@ test("申请的和实际用的：带 sidecar 的在建议下面写它的申请�
   await expect(table.getByText(/^sidecar /)).toHaveCount(1);
   await expect(table.getByText(/^sidecar exporter：CPU /)).toContainText(fill(r.barNoRequest, { p95: "64 MiB" }));
 });
+
+test("容量页：刚装好、实际用量还不满一天的，照实写在采了、还不够久；一点都没有的另写", async ({ page, app, backend, t }) => {
+  const s = t.ui.capacity;
+  const list = infraData["GET /api/v2/capacity/forecasts"];
+  const sizing = infraData["GET /api/v2/capacity/rightsizing"];
+  const hours = String(list.params.minUsageHours);
+  for (const [tooShort, note, line] of [[5, s.stats.tooShortNote, s.rightsizing.tooShort], [0, s.stats.notComparableNote, s.rightsizing.noUsage]] as const) {
+    backend.on("GET /api/v2/capacity/forecasts", { ...list, summary: { ...list.summary, compared: 0, tooShort } });
+    backend.on("GET /api/v2/capacity/rightsizing", { ...sizing, items: [], rest: { fine: 0, noData: 7, tooShort } });
+    await app.open(paths.capacity());
+    await expect(page.getByText(note.replace("{hours}", hours), { exact: true })).toHaveCount(2);
+    await expect(page.getByText(line.replace("{hours}", hours))).toBeVisible();
+  }
+});
