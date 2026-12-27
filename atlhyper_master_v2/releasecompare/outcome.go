@@ -97,7 +97,7 @@ func stateOf(c *model.ReleaseCheck, s model.CheckedService) (string, []model.Rel
 	return model.ReleaseNoBaseline, none
 }
 
-// worseMetrics 要写数的几项（变差的，或发布前就在变差的，或只在换版时变差过的），错误在前。变慢按 P99 判，写 P95 从多少到多少（P95 没涨、
+// worseMetrics 要写数的几项（变差的，或发布前就在变差的，或只在换版时变差过的），请求没了的在前，再是错误。变慢按 P99 判，写 P95 从多少到多少（P95 没涨、
 // 发布前就慢着的、换版时慢了一下的写 P99）；发布前没有几个请求时没有「从多少」，写 P99 与平时最多多少。只在换版时变差过的另写换完之后是多少
 func worseMetrics(c *model.ReleaseCompare) []model.ReleaseWorseMetric {
 	out := []model.ReleaseWorseMetric{}
@@ -107,6 +107,11 @@ func worseMetrics(c *model.ReleaseCompare) []model.ReleaseWorseMetric {
 	}
 	for _, m := range c.Verdict.Metrics {
 		if !counts(c.Verdict, m) {
+			continue
+		}
+		if m.Metric == metricRequests {
+			was := m.High
+			out = append(out, model.ReleaseWorseMetric{Kind: model.ReleaseWorseGone, Metric: "perMinute", Before: &was, After: m.After, Minutes: windowMinutes(c.Before)})
 			continue
 		}
 		before, minutes := startOf(c, m), 0
@@ -173,7 +178,7 @@ func worseBefore(state string) bool {
 	return slices.Index(saidFirst, state) < slices.Index(saidFirst, model.ReleaseUnread)
 }
 
-// AfterOf 一条或同一次发布的几条合起来，写成几句：变差过的点名（错误在前），有变差过的就不说其余的没有变差；没有可说的为 nil。
+// AfterOf 一条或同一次发布的几条合起来，写成几句：变差过的点名（请求没了的、错误多了的在前），有变差过的就不说其余的没有变差；没有可说的为 nil。
 // 换版时出过错的点名、写失败了几个，别的变差了也照写（多半是旧的停下来时没收拾好，每次发布都会来一遍）；换版时慢了一下的只写几个
 func AfterOf(items []model.ChangeItem, now time.Time) *model.ReleaseAfter {
 	type key struct{ state, kind string }
@@ -219,7 +224,7 @@ func AfterOf(items []model.ChangeItem, now time.Time) *model.ReleaseAfter {
 		return nil
 	}
 	for _, state := range saidFirst {
-		for _, kind := range []string{"", model.ReleaseWorseErrors, model.ReleaseWorseSlower} {
+		for _, kind := range []string{"", model.ReleaseWorseGone, model.ReleaseWorseErrors, model.ReleaseWorseSlower} {
 			k := key{state, kind}
 			if worse && !worseBefore(state) && k != swapErrors {
 				continue

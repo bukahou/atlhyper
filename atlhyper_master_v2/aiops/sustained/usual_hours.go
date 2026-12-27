@@ -75,6 +75,31 @@ func (u *UsualHours) SameTimeOf(key string, from, to, before, now time.Time, fai
 	return out, len(more) >= knownDays
 }
 
+// QuietAt 前几天 [from, to) 这个时候与紧接着的一个小时，每分钟最少有几个请求（取中间的一天）；可比的不到 knownDays 天时 ok 为假
+func (u *UsualHours) QuietAt(key string, from, to, now time.Time) (perMinute float64, ok bool) {
+	if u == nil {
+		return 0, false
+	}
+	var each []float64
+	for day := 1; day <= CompareDays; day++ {
+		least, read := math.Inf(1), false
+		for h := from.UTC().Truncate(time.Hour); h.Before(to.Add(time.Hour)); h = h.Add(time.Hour) {
+			if table := u.hours.table(h.Add(-time.Duration(24*day)*time.Hour), now); table != nil {
+				read = true
+				if one := table[key]; one == nil {
+					least = 0
+				} else {
+					least = min(least, float64(one.stats.Count)/60)
+				}
+			}
+		}
+		if read {
+			each = append(each, least)
+		}
+	}
+	return middle(each), len(each) >= knownDays
+}
+
 // middle 从低到高中间那个（偶数个取低的）；没有为 0
 func middle(list []float64) float64 {
 	if len(list) == 0 {

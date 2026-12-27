@@ -116,6 +116,7 @@ export const servicesJa: typeof servicesZh = {
       verdictBlipOver: "入れ替え後の悪化はありません。",
       verdictByChance: "{metric} は {after} で普段の上限 {high} を超えましたが、たまたま遅かったリクエストが数件あっただけで、遅延とは見なしません。",
       verdictByChanceErrors: "エラー率は {after} で普段の上限 {high} を超えましたが、失敗したリクエストは 1、2 件だけで、エラーの増加とは見なしません。",
+      verdictGone: "毎分のリクエストが {high} 件から {after} 件に",
       verdictDaily: "{metric} は {after} で普段の上限 {high} を超えましたが、ここ数日の同じ時間帯も同様で、このリリースが原因ではありません。",
       verdictMix: "{metric} は {after} で普段の上限 {high} を超えましたが、もともと遅いエンドポイントの利用が増えただけで、どのエンドポイントも遅くなっていません。",
       verdictMixErrors: "エラー率は {after} で普段の上限 {high} を超えましたが、もともと失敗しやすいエンドポイントの利用が増えただけで、どのエンドポイントもエラーは増えていません。",

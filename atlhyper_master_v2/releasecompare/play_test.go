@@ -181,7 +181,7 @@ func (p *play) snapshot() *cluster.ClusterSnapshot {
 	if p.stuck > 0 && p.min > p.stuck {
 		stats = p.at(p.stuck)
 	}
-	snap := &cluster.ClusterSnapshot{ClusterID: playCluster, FetchedAt: p.now(), OTel: &cluster.OTelSnapshot{APMServicesAt: stats}}
+	snap := &cluster.ClusterSnapshot{ClusterID: playCluster, FetchedAt: p.now(), OTel: &cluster.OTelSnapshot{APMServicesAt: stats, Freshness: &cluster.SignalFreshness{MetricsAt: p.now()}}}
 	for _, a := range p.apps {
 		d := cluster.Deployment{
 			Summary:  cluster.DeploymentSummary{Name: a.name, Namespace: a.ns, Replicas: 1},

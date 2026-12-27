@@ -15,6 +15,9 @@ describe("发布后变没变坏的那一句", () => {
   it("变坏：写出哪一项高过平时的上沿", () => {
     expect(say("worse", [metric("errorPct", 1, 3), metric("p99Ms", 900, 400, { worse: true })])).toEqual({ tone: "crit", text: "发布后变坏了：P99 900 毫秒，高过发布那时这个服务平时的上沿 400 毫秒" });
   });
+  it("请求几乎没了：写每分钟从几个变成几个", () => {
+    expect(say("worse", [metric("requests", 0.3, 20, { worse: true })])).toEqual({ tone: "crit", text: "发布后变坏了：每分钟的请求从 20 个变成 0.3 个" });
+  });
   it("发布前就高过平时的：不说这次发布变坏，说之后没有更高，或回来了", () => {
     expect(say("already", [metric("errorPct", 0.1, 1), metric("p99Ms", 1100, 300, { already: true })])).toEqual({ tone: "", text: "发布前就已经高过平时了，之后没有明显更高，不是这次发布带来的：P99 1.1 秒，高过发布那时这个服务平时的上沿 300 毫秒" });
     expect(say("better", [metric("p99Ms", 90, 300, { already: true })])).toEqual({ tone: "ok", text: "发布前高过平时，发布后回到了这个服务平时的范围以内：P99。" });

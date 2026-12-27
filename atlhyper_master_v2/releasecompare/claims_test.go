@@ -134,11 +134,11 @@ func TestClaims_AfterReleases(t *testing.T) {
 			a.perMin = between(shipped+3, shipped+11, 0, 20)
 			return a
 		}},
-		{name: "发布后一个请求都没有了，之前每分钟二十个", at: 40, said: []string{"1 | few_samples"}, app: func() *playApp {
+		{name: "发布后一个请求都没有了，之前每分钟二十个", at: 40, said: []string{"1 | still_worse/gone cart !"}, app: func() *playApp {
 			a := app("cart")
-			a.perMin = between(0, shipped+1, 20, 0)
+			a.perMin = between(-9*24*60, shipped+1, 20, 0)
 			return a
-		}, wrong: "请求全没了多半就是这一版弄的，只写请求太少看不出"},
+		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

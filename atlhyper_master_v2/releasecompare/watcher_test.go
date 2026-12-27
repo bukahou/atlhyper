@@ -64,8 +64,8 @@ func TestWatcher_TooFewRequests(t *testing.T) {
 	p := shipOne(t, a)
 	p.want(shipped+20, "1 | watching @20") // 先看的那一次不够数：等满 30 分钟再说
 	p.want(shipped+40, "1 | few_samples")
-	b := app("cart")
-	b.perMin = between(shipped, 9999, 0, 20)
+	b := app("cart") // 发布前也没几个请求：之后一个都没有，说明不了什么
+	b.perMin = between(shipped, 9999, 0, .6)
 	shipOne(t, b).want(shipped+40, "1 | no_requests")
 }
 
@@ -226,7 +226,7 @@ func TestWatcher_ClocksDiffer(t *testing.T) {
 func TestWatcher_StaleStats(t *testing.T) {
 	t.Parallel()
 	a := app("checkout").slow(shipped, 9999)
-	a.perMin = between(shipped+4, shipped+20, .1, 20) // 旧的那一份里请求很少
+	a.perMin = between(shipped+4, shipped+20, 1.9, 12) // 旧的那一份里请求很少
 	p := shipOne(t, a)
 	p.stuck = shipped + 20
 	p.want(shipped+40, "1 | still_worse/slower checkout !")

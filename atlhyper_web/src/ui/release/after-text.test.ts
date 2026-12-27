@@ -43,6 +43,14 @@ describe("一条发布后面那一句", () => {
     expect(say(after(1, slow), ja)).toBe("入れ替え中に一時遅延，その後の悪化なし");
     expect(say(after(1, part("few_after_switch")))).toBe("换完之后的请求太少，看不出");
   });
+  it("请求几乎没了：点名，排在前面；三种语言", () => {
+    const gone = part("still_worse", { kind: "gone", names: ["cart"] });
+    expect(say(after(1, gone))).toBe("发布后请求几乎没了");
+    expect(say(after(5, gone, part("still_worse", { kind: "slower", names: ["web"] })))).toBe("5 个服务 · cart 发布后请求几乎没了，web 变慢了");
+    expect(say(after(1, part("recovered", { kind: "gone", names: ["cart"] })))).toBe("请求几乎没了过，已经回来了");
+    expect(say(after(1, gone), en)).toBe("almost no requests since the release");
+    expect(say(after(1, gone), ja)).toBe("リリース後リクエストがほぼゼロ");
+  });
   it("主控比页面新、多了不认识的情形：不写，不出错", () => {
     const unknown = "later" as Part["state"];
     expect(say(after(1, part(unknown, { kind: "slower", names: ["checkout"] })))).toBe("");

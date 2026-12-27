@@ -118,9 +118,11 @@ func (r *followedRelease) judge(ctx context.Context, snap *cluster.ClusterSnapsh
 		}
 		after := span{r.at, end}
 		for _, id := range ids {
+			others := 0.0
 			cmp := &model.ReleaseCompare{Status: model.ReleaseCompareOK}
 			if had := r.service(id); had != nil && had.Compare != nil {
 				cmp.Before, cmp.Lately, cmp.Verdict = had.Compare.Before, had.Compare.Lately, had.Compare.Verdict // 先看的那一次查过、判过的
+				others = had.OthersPerMin
 			}
 			if cmp.Before == nil {
 				w, err := stats.of(ctx, before, id)
@@ -128,6 +130,9 @@ func (r *followedRelease) judge(ctx context.Context, snap *cluster.ClusterSnapsh
 					return false, err
 				}
 				cmp.Before = w
+			}
+			if v, known := stats.othersPerMinute(before, id); known {
+				others = v
 			}
 			w, err := stats.of(ctx, after, id)
 			if err != nil {
@@ -142,10 +147,19 @@ func (r *followedRelease) judge(ctx context.Context, snap *cluster.ClusterSnapsh
 				},
 				settled: func() (*model.ReleaseWindow, error) { return stats.of(ctx, swapped.span(r.at, end), id) },
 				asUsual: usualFor(stats.usual, snap, id, r.at, now),
+				gone: goneReads{
+					steady: func() bool {
+						v, known := stats.othersPerMinute(after, id)
+						return known && snap.OTel != nil && steadyOthers(others, v, snap, now)
+					},
+					usual: func(w *model.ReleaseWindow) (float64, bool) {
+						return stats.usual.QuietAt(aiops.ServiceKey(id.Namespace, id.Name, id.Env), r.at, end, now)
+					},
+				},
 			}); err != nil {
 				return false, err
 			}
-			next.Services = append(next.Services, model.CheckedService{Namespace: id.Namespace, Name: id.Name, Environment: id.Env, Compare: cmp})
+			next.Services = append(next.Services, model.CheckedService{Namespace: id.Namespace, Name: id.Name, Environment: id.Env, Compare: cmp, OthersPerMin: others})
 		}
 	}
 	next.Services = withoutSilent(next.Services)
@@ -258,6 +272,9 @@ func nowVersus(v *model.ReleaseVerdict, snap *cluster.ClusterSnapshot, s model.C
 	}
 	var now model.ReleaseWindow
 	fillWindow(&now, snap.OTel.APMServices, serviceresolve.TracedIdentity{Namespace: s.Namespace, Name: s.Name, Env: s.Environment})
+	if state, judged := goneNow(v, &now, apm.SnapshotWindow); judged && (state == model.ReleaseStillWorse || onlyGone(v)) {
+		return state
+	}
 	if now.Requests < int64(VerdictMinRequests) {
 		return model.ReleaseUnclear
 	}
@@ -269,6 +286,11 @@ func nowVersus(v *model.ReleaseVerdict, snap *cluster.ClusterSnapshot, s model.C
 		}
 	}
 	return model.ReleaseRecovered
+}
+
+// onlyGone 变差的只有请求几乎没了这一项
+func onlyGone(v *model.ReleaseVerdict) bool {
+	return !slices.ContainsFunc(v.Metrics, func(m model.ReleaseVerdictMetric) bool { return m.Worse && m.Metric != metricRequests })
 }
 
 // counts 这一项要不要说：变差了的只说变差的那几项，只在换版时变差过的说那几项，其余说发布前就在变差的

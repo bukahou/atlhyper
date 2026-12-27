@@ -30,6 +30,20 @@ type windowStats struct {
 	usual *sustained.UsualHours
 }
 
+// othersPerMinute 这一段里别的服务合起来每分钟几个请求；这一段还没查过时 ok 为假
+func (s *windowStats) othersPerMinute(w span, id serviceresolve.TracedIdentity) (v float64, ok bool) {
+	rows, ok := s.got[w]
+	if !ok || !w.to.After(w.from) {
+		return 0, false
+	}
+	for _, r := range rows {
+		if r.Name != id.Name || r.Namespace != id.Namespace {
+			v += float64(r.SpanCount)
+		}
+	}
+	return v / w.to.Sub(w.from).Minutes(), true
+}
+
 func (s *windowStats) of(ctx context.Context, w span, id serviceresolve.TracedIdentity) (*model.ReleaseWindow, error) {
 	out := &model.ReleaseWindow{From: w.from.Format(time.RFC3339), To: w.to.Format(time.RFC3339)}
 	if !w.to.After(w.from) {

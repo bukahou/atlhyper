@@ -39,7 +39,7 @@ function verdictOf(v: Verdict, limits: { minutes: number; requests: number }, r:
   const value = (metric: string, n: number) => shown(metric, n, units);
   const names = (pick: (m: Verdict["metrics"][number]) => boolean) => v.metrics.filter(pick).map((m) => r.verdictNames[m.metric] ?? m.metric).join(r.verdictNameSep);
   const parts = (pick: (m: Verdict["metrics"][number]) => boolean) =>
-    v.metrics.filter(pick).map((m) => fill(r.verdictMetric, { metric: r.verdictNames[m.metric] ?? m.metric, after: value(m.metric, m.after), high: value(m.metric, m.high) })).join(r.verdictSep);
+    v.metrics.filter(pick).map((m) => m.metric === "requests" ? fill(r.verdictGone, { after: m.after, high: m.high }) : fill(r.verdictMetric, { metric: r.verdictNames[m.metric] ?? m.metric, after: value(m.metric, m.after), high: value(m.metric, m.high) })).join(r.verdictSep);
   switch (v.status) {
     case "worse":
       return { tone: "crit", text: fill(r.verdictWorse, { parts: parts((m) => m.worse) }) };

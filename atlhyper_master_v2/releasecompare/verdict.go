@@ -161,6 +161,7 @@ func (m verdictMetric) certain(c *model.ReleaseCompare, w *model.ReleaseWindow, 
 type extraReads struct {
 	lately, settled func() (*model.ReleaseWindow, error)
 	asUsual         func(m verdictMetric, w *model.ReleaseWindow, high float64) usualReason
+	gone            goneReads
 }
 
 // usualReason 高过上沿、可是平时就会这样：前几天这个时候都这样，或只因为慢的（失败多的）接口用得多了
@@ -183,8 +184,22 @@ func judgeCompare(c *model.ReleaseCompare, usual map[string]model.ReleaseUsualRa
 	}
 	from, err1 := time.Parse(time.RFC3339, c.After.From)
 	to, err2 := time.Parse(time.RFC3339, c.After.To)
-	if err1 != nil || err2 != nil || to.Sub(from) < VerdictMinDuration || !enoughRequests(c.After) {
-		v.Status = model.ReleaseVerdictFewSamples
+	short := err1 != nil || err2 != nil || to.Sub(from) < VerdictMinDuration
+	var gone *model.ReleaseVerdictMetric
+	if !short {
+		var err error
+		if gone, err = judgeGone(c, read); err != nil {
+			c.Verdict = nil
+			return err
+		}
+		if gone == nil { // 先看的那一次没了、后来又接得到了：没了过，不因为合起来又多了就不提（回来了没有另看）
+			gone = goneBefore(first)
+		}
+	}
+	if short || !enoughRequests(c.After) {
+		if v.Status = model.ReleaseVerdictFewSamples; gone != nil {
+			v.Status, v.Metrics = model.ReleaseVerdictWorse, append(v.Metrics, *gone)
+		}
 		return nil
 	}
 	known := func(m verdictMetric) (float64, bool) {
@@ -236,6 +251,10 @@ func judgeCompare(c *model.ReleaseCompare, usual map[string]model.ReleaseUsualRa
 		}
 		one.ByChance = one.After > high && !one.Worse && !one.Already && !one.Blip && !one.Daily && !one.Mix
 		v.Metrics = append(v.Metrics, one)
+	}
+	if gone != nil {
+		v.Status, v.Metrics = model.ReleaseVerdictWorse, append([]model.ReleaseVerdictMetric{*gone}, v.Metrics...)
+		return nil
 	}
 	switch {
 	case len(v.Metrics) == 0:

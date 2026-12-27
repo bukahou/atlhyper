@@ -1,16 +1,20 @@
 package insight
 
-import "AtlHyper/atlhyper_master_v2/model"
+import (
+	"cmp"
 
-// releaseWords 同一件事在两处的说法：服务详情（一句完整的话）、总览「值得看一眼」（小字）
-type releaseWords struct{ slower, slowerUsual, errors string }
-
-var (
-	serviceReleaseWords = releaseWords{CodeServiceReleaseSlower, CodeServiceReleaseSlowerUsual, CodeServiceReleaseErrors}
-	watchReleaseWords   = releaseWords{CodeWatchReleaseSlower, CodeWatchReleaseSlowerUsual, CodeWatchReleaseErrors}
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// releasePhrases 发布之后变差了、还没好的说法（错误在前、变慢在后）；没有变差、已经好了的为空
+// releaseWords 同一件事在两处的说法：服务详情（一句完整的话）、总览「值得看一眼」（小字）
+type releaseWords struct{ slower, slowerUsual, errors, gone string }
+
+var (
+	serviceReleaseWords = releaseWords{CodeServiceReleaseSlower, CodeServiceReleaseSlowerUsual, CodeServiceReleaseErrors, CodeServiceReleaseGone}
+	watchReleaseWords   = releaseWords{CodeWatchReleaseSlower, CodeWatchReleaseSlowerUsual, CodeWatchReleaseErrors, CodeWatchReleaseGone}
+)
+
+// releasePhrases 发布之后变差了、还没好的说法（请求没了、错误在前，变慢在后）；没有变差、已经好了的为空
 func releasePhrases(o *model.ReleaseOutcome, words releaseWords) (out []model.Phrase) {
 	if o == nil || o.State != model.ReleaseStillWorse {
 		return nil
@@ -21,6 +25,8 @@ func releasePhrases(o *model.ReleaseOutcome, words releaseWords) (out []model.Ph
 			usual = *m.Usual
 		}
 		switch {
+		case m.Kind == model.ReleaseWorseGone && m.Before != nil:
+			out = append(out, model.NewPhrase(words.gone, map[string]any{"at": o.At, "minutes": m.Minutes, "beforePerMin": *m.Before, "afterPerMin": m.After}))
 		case m.Kind == model.ReleaseWorseErrors:
 			out = append(out, model.NewPhrase(words.errors, map[string]any{"at": o.At, "afterPct": m.After, "usualPct": usual}))
 		case m.Before == nil:
@@ -46,7 +52,7 @@ func worseReleases(v *model.ServiceListView) (out []model.ServiceRow) {
 	return out
 }
 
-// releaseBrief 总览最上面点名的那一句：一个时写它变慢了还是错误变多了，几个时先点一个、写几个；没有时为空
+// releaseBrief 总览最上面点名的那一句：一个时写它是请求没了、错误变多了还是变慢了，几个时先点一个、写几个；没有时为空
 func releaseBrief(v *model.ServiceListView) (out []model.Phrase) {
 	rows := worseReleases(v)
 	switch {
@@ -56,8 +62,8 @@ func releaseBrief(v *model.ServiceListView) (out []model.Phrase) {
 		return []model.Phrase{model.NewPhrase(CodeBriefReleaseWorse, map[string]any{"name": rows[0].Name, "count": len(rows)})}
 	}
 	code := CodeBriefReleaseSlower
-	if w := rows[0].Release.Worse; len(w) > 0 && w[0].Kind == model.ReleaseWorseErrors {
-		code = CodeBriefReleaseErrors
+	if w := rows[0].Release.Worse; len(w) > 0 {
+		code = cmp.Or(map[string]string{model.ReleaseWorseErrors: CodeBriefReleaseErrors, model.ReleaseWorseGone: CodeBriefReleaseGone}[w[0].Kind], code)
 	}
 	return []model.Phrase{model.NewPhrase(code, map[string]any{"name": rows[0].Name})}
 }
