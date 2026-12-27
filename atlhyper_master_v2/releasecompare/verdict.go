@@ -158,19 +158,6 @@ func (m verdictMetric) certain(c *model.ReleaseCompare, w *model.ReleaseWindow, 
 	return m.notByChance(w, before, high)
 }
 
-// extraReads 至少多久才判（0 = VerdictMinDuration）；要用时才查的两段：发布前最后几分钟、换完之后；asUsual 看着变差的这一段，是不是平时就会这样（不查 ClickHouse；nil = 不看）
-type extraReads struct {
-	least           time.Duration
-	lately, settled func() (*model.ReleaseWindow, error)
-	asUsual         func(m verdictMetric, w *model.ReleaseWindow, high float64) usualReason
-	gone            goneReads
-}
-
-// usualReason 高过上沿、可是平时就会这样：前几天这个时候都这样，或只因为慢的（失败多的）接口用得多了
-type usualReason struct{ daily, mix bool }
-
-func (r usualReason) any() bool { return r.daily || r.mix }
-
 // judgeCompare 判一次发布（c.Before、c.After 已有）。这次发布没记下当时的范围 → 只给数；发布后不满样本门槛（least、VerdictMinRequests）→ 样本不够；
 // 当时没有学好的平时范围 → 判不了；有一项是这次发布带来的变差 → worse；看着变差、换完之后剩下的请求却不够看 → 样本不够；
 // 发布前就高过平时、之后没有明显更高的 → already，之后回来了的 → better；只在换版那几分钟高过的 → blip。
@@ -277,28 +264,4 @@ func judgeCompare(c *model.ReleaseCompare, usual map[string]model.ReleaseUsualRa
 // blipped 先看的那一次说这一项只在换版时变差过
 func blipped(first *model.ReleaseVerdict, m verdictMetric) bool {
 	return first != nil && slices.ContainsFunc(first.Metrics, func(one model.ReleaseVerdictMetric) bool { return one.Metric == m.name && one.Blip })
-}
-
-// readExtra 前后有一边高过平时时查发布前最后几分钟；整个发布后看着变差时（或先看的那一次说只在换版时变差过）再查换完之后那一段。
-// 平常的发布都不查
-func readExtra(c *model.ReleaseCompare, first *model.ReleaseVerdict, known func(verdictMetric) (float64, bool), read extraReads) error {
-	some := func(is func(m verdictMetric, high float64) bool) bool {
-		return slices.ContainsFunc(verdictMetrics, func(m verdictMetric) bool {
-			high, ok := known(m)
-			return ok && is(m, high)
-		})
-	}
-	var err error
-	if c.Lately == nil && enoughRequests(c.Before) && some(func(m verdictMetric, high float64) bool { return m.value(c.After) > high || m.value(c.Before) > high }) {
-		if c.Lately, err = read.lately(); err != nil {
-			return err
-		}
-	}
-	if some(func(m verdictMetric, high float64) bool { return m.looksWorse(c, c.After, high) || blipped(first, m) }) {
-		if c.Settled, err = read.settled(); err != nil {
-			return err
-		}
-		c.Switching = switchingOf(c.After, c.Settled)
-	}
-	return nil
 }
