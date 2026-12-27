@@ -22,8 +22,8 @@ func TestListProblemTraces_Failed(t *testing.T) {
 	if !strings.Contains(inner, "StatusCode = 'Error'") || !strings.Contains(inner, envExpr("")+" = ?") || strings.Contains(inner, "ServiceName = ?") {
 		t.Errorf("找链路的条件：%s", inner)
 	}
-	if !strings.Contains(q, "ORDER BY durationMs DESC") || !strings.Contains(q, "LIMIT 100") {
-		t.Errorf("慢的在前、最多 100 条：%s", q)
+	if strings.Count(q, "ORDER BY onlyClientErrors, durationMs DESC") != 2 || strings.Count(q, onlyClientErrorsCol) != 2 || !strings.Contains(q, "LIMIT 100") {
+		t.Errorf("服务端的错在前、调用方的问题在后，各自慢的在前，最多 100 条：%s", q)
 	}
 }
 
@@ -36,5 +36,8 @@ func TestListProblemTraces_Slow(t *testing.T) {
 	inner := q[strings.Index(q, "SELECT DISTINCT TraceId"):strings.Index(q, "GROUP BY TraceId")]
 	if !strings.Contains(inner, "SpanKind = 'Server'") || strings.Count(inner, "ServiceName = ?") != 2 || strings.Count(inner, "Duration >= ?") != 3 {
 		t.Errorf("找链路的条件：%s", inner)
+	}
+	if strings.Count(q, onlyClientErrorsCol) != 1 {
+		t.Errorf("不按类别排时，挑前几条的那一步不算类别：%s", q)
 	}
 }

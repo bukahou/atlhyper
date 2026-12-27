@@ -130,17 +130,20 @@ func (s *Span) IsRoot() bool   { return s.ParentSpanId == "" }
 // ============================================================
 
 type TraceSummary struct {
-	TraceId       string    `json:"traceId"`
-	RootService   string    `json:"rootService"`
-	RootOperation string    `json:"rootOperation"`
-	Services      []string  `json:"services"`
-	DurationMs    float64   `json:"durationMs"`
-	SpanCount     int       `json:"spanCount"`
-	ServiceCount  int       `json:"serviceCount"`
-	HasError      bool      `json:"hasError"`
-	ErrorType     string    `json:"errorType,omitempty"`
-	ErrorMessage  string    `json:"errorMessage,omitempty"`
-	Timestamp     time.Time `json:"timestamp"`
+	TraceId       string   `json:"traceId"`
+	RootService   string   `json:"rootService"`
+	RootOperation string   `json:"rootOperation"`
+	Services      []string `json:"services"`
+	DurationMs    float64  `json:"durationMs"`
+	SpanCount     int      `json:"spanCount"`
+	ServiceCount  int      `json:"serviceCount"`
+	HasError      bool     `json:"hasError"`
+	// ErrorClass 出错的那几段全是调用方的问题（4xx、AI 调工具被退回重来的）时为 ErrorClassClient；
+	// 空串 = 有服务端的错、没有出错，或旧版 Agent 不带
+	ErrorClass   string    `json:"errorClass,omitempty"`
+	ErrorType    string    `json:"errorType,omitempty"`
+	ErrorMessage string    `json:"errorMessage,omitempty"`
+	Timestamp    time.Time `json:"timestamp"`
 }
 
 // ============================================================

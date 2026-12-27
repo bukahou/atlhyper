@@ -128,7 +128,7 @@ export default function TracesPage() {
             <QueryBlock signal="traces" query={traces} range={range} requireCluster>
               {(d) => (
                 <Scatter
-                  points={d.traces.map((x) => ({ key: x.traceId, t: Date.parse(x.timestamp), v: x.durationMs, bad: x.hasError }))}
+                  points={d.traces.map((x) => ({ key: x.traceId, t: Date.parse(x.timestamp), v: x.durationMs, bad: x.hasError && x.errorClass !== "client" }))}
                   label={s.scatter.title}
                   empty={s.list.empty}
                   format={(v) => msText(v, units)}

@@ -109,6 +109,7 @@ func buildListTracesQuery(where, orderBy string, limit int) string {
 		       count(DISTINCT ServiceName) AS serviceCount,
 		       groupArray(DISTINCT ServiceName) AS services,
 		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) > 0 AS hasError,
+		       `+onlyClientErrorsCol+`,
 		       anyIf(
 		           Events.Attributes[indexOf(Events.Name, 'exception')]['exception.type'],
 		           indexOf(Events.Name, 'exception') > 0
@@ -120,7 +121,7 @@ func buildListTracesQuery(where, orderBy string, limit int) string {
 		FROM otel_traces
 		WHERE TraceId IN (
 		    SELECT TraceId FROM (
-		        SELECT TraceId, min(Timestamp) AS ts, max(Duration) / 1e6 AS durationMs
+		        SELECT TraceId, min(Timestamp) AS ts, max(Duration) / 1e6 AS durationMs%s
 		        FROM otel_traces
 		        WHERE TraceId IN (
 		            SELECT DISTINCT TraceId FROM otel_traces WHERE %s
@@ -133,7 +134,21 @@ func buildListTracesQuery(where, orderBy string, limit int) string {
 		GROUP BY TraceId
 		ORDER BY %s
 		LIMIT %d
-	`, rootCandidateCols(), where, orderBy, limit, orderBy, limit)
+	`, rootCandidateCols(), sortedByClass(orderBy), where, orderBy, limit, orderBy, limit)
+}
+
+// onlyClientErrorsCol 出错的那几段全是调用方的问题（1 / 0；没有出错的也是 0）
+var onlyClientErrorsCol = "countIf(StatusCode = " + apm.SQLStatusCodeError + ") > 0 AND countIf(" + serverFailureCond() + ") = 0 AS onlyClientErrors"
+
+// serverErrorsFirst 服务端的错在前，调用方的问题在后（错误页同一个规矩），各自慢的在前
+const serverErrorsFirst = "onlyClientErrors, durationMs DESC"
+
+// sortedByClass 挑前几条的那一步按类别排时才算类别：要读每一段的属性，别的排法不用
+func sortedByClass(orderBy string) string {
+	if orderBy == serverErrorsFirst {
+		return ", " + onlyClientErrorsCol
+	}
+	return ""
 }
 
 // traceStatusCondition 状态码条件：statusCode 是具体的码（如 503）时按原值比；
@@ -204,15 +219,18 @@ func (r *traceRepository) scanTraceList(ctx context.Context, query string, args 
 	var result []apm.TraceSummary
 	for rows.Next() {
 		var t apm.TraceSummary
-		var hasErr uint8
+		var hasErr, onlyClient uint8
 		var rc rootColumns
 		dest := append([]any{&t.TraceId, &t.Timestamp}, rc.dest()...)
-		dest = append(dest, &t.DurationMs, &t.SpanCount, &t.ServiceCount, &t.Services, &hasErr, &t.ErrorType, &t.ErrorMessage)
+		dest = append(dest, &t.DurationMs, &t.SpanCount, &t.ServiceCount, &t.Services, &hasErr, &onlyClient, &t.ErrorType, &t.ErrorMessage)
 		if err := rows.Scan(dest...); err != nil {
 			continue
 		}
 		t.RootService, t.RootOperation = rc.root()
 		t.HasError = hasErr > 0
+		if onlyClient > 0 {
+			t.ErrorClass = apm.ErrorClassClient
+		}
 		t.DurationMs = roundTo(t.DurationMs, 2)
 		result = append(result, t)
 	}

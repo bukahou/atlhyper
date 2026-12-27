@@ -12615,6 +12615,11 @@ export interface components {
             spanCount: number;
             serviceCount: number;
             hasError: boolean;
+            /**
+             * @description client = 出错的那几段全是调用方的问题（4xx、AI 调工具被退回重来的，与错误页的分类相同）；不给 = 有服务端的错、没有出错，或旧版 Agent 不带
+             * @enum {string}
+             */
+            errorClass?: "client";
             errorType?: string;
             errorMessage?: string;
             timestamp: string;

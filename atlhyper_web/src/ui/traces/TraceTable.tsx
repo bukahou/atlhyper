@@ -12,6 +12,9 @@ import { MeterValue, Tag } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { paths } from "@/ui/paths";
 
+/** 服务端的错标红；全是调用方的问题的不标（错误页同一个规矩） */
+const toneOf = (x: TraceSummary) => (x.errorClass === "client" ? "" : x.hasError ? "crit" : x.slowerThanUsual ? "warn" : "");
+
 /** withDate：每行时间带不带日期（页面按顶栏的时间窗跨不跨天给；不给时看这几行自己跨不跨天）；showService：几个服务的混在一起时写出是谁收到的 */
 export function TraceTable({ traces, withDate, showService }: { traces: TraceSummary[]; withDate?: boolean; showService?: boolean }) {
   const { t } = useI18n();
@@ -28,7 +31,7 @@ export function TraceTable({ traces, withDate, showService }: { traces: TraceSum
         { key: "operation", header: s.operation, width: "minmax(110px,1.3fr)" },
         { key: "through", header: s.through, width: "minmax(104px,1fr)" },
         { key: "duration", header: s.duration, width: "minmax(120px,1.5fr)" },
-        { key: "result", header: "", width: traces.some((x) => x.slowerThanUsual) ? "90px" : "60px", align: "right" },
+        { key: "result", header: "", width: traces.some((x) => x.errorClass) ? "112px" : traces.some((x) => x.slowerThanUsual) ? "90px" : "60px", align: "right" },
       ]}
       rows={traces.map((x) => ({
         key: x.traceId,
@@ -38,11 +41,11 @@ export function TraceTable({ traces, withDate, showService }: { traces: TraceSum
           operation: <span className="mono">{showService && <span className="mut2">{x.rootService} · </span>}{x.rootOperation}</span>,
           through: <span className="mut2">{fill(s.throughText, { services: x.serviceCount, spans: x.spanCount })}</span>,
           duration: (
-            <MeterValue value={(x.durationMs / max) * 100} tone={x.hasError ? "crit" : x.slowerThanUsual ? "warn" : ""}>
+            <MeterValue value={(x.durationMs / max) * 100} tone={toneOf(x)}>
               {msText(x.durationMs, units)}
             </MeterValue>
           ),
-          result: <Tag tone={x.hasError ? "crit" : x.slowerThanUsual ? "warn" : ""}>{x.hasError ? s.error : x.slowerThanUsual ? s.slower : s.ok}</Tag>,
+          result: <Tag tone={toneOf(x)}>{x.errorClass === "client" ? t.ui.errors.classes.client : x.hasError ? s.error : x.slowerThanUsual ? s.slower : s.ok}</Tag>,
         },
       }))}
     />
