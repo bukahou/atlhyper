@@ -50,7 +50,7 @@ export const aiZh = {
     namePlaceholder: "比如：主力模型",
     model: "模型",
     customModel: "手填模型名",
-    customModelPlaceholder: "比如：claude-sonnet-5-5",
+    customModelPlaceholder: "比如：claude-sonnet-5-6",
     description: "备注",
     descriptionPlaceholder: "用途或说明",
     problems: { nameRequired: "请填写名称", modelRequired: "请选择或填写模型", apiKeyRequired: "这个厂商需要密钥" },

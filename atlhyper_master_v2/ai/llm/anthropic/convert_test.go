@@ -322,6 +322,8 @@ func TestBuildParams_ToolChoice(t *testing.T) {
 		{"claude-opus-5", llm.RequireTool("submit_report"), map[string]any{"type": "tool", "name": "submit_report", "disable_parallel_tool_use": true}},
 		{"claude-opus-5-5", llm.RequireTool("submit_report"), map[string]any{"type": "auto", "disable_parallel_tool_use": true}},
 		{"claude-sonnet-5-5", llm.RequireTool("submit_report"), map[string]any{"type": "auto", "disable_parallel_tool_use": true}},
+		{"claude-opus-5-6", llm.RequireTool("submit_report"), map[string]any{"type": "auto", "disable_parallel_tool_use": true}},
+		{"claude-sonnet-5-6", llm.RequireTool("submit_report"), map[string]any{"type": "auto", "disable_parallel_tool_use": true}},
 		{"claude-fable-5-2", llm.RequireTool("submit_report"), map[string]any{"type": "auto", "disable_parallel_tool_use": true}},
 		{"claude-next-9", llm.RequireTool("submit_report"), map[string]any{"type": "auto", "disable_parallel_tool_use": true}},
 		{"claude-haiku-5-5", llm.ToolChoice{Mode: llm.ToolChoiceNone}, map[string]any{"type": "none"}},

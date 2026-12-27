@@ -171,9 +171,11 @@ func initDefaultAIModels(db *sql.DB) error {
 		{"openai", "o1-mini", "o1 Mini", 0, 6, 128000},
 		// Anthropic（模型 ID 不带日期后缀）
 		{"anthropic", "claude-haiku-5-5", "Claude Haiku 5.5", 1, 1, 1000000},
-		{"anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5", 0, 2, 1000000},
-		{"anthropic", "claude-opus-5-5", "Claude Opus 5.5", 0, 3, 1000000},
-		{"anthropic", "claude-fable-5-2", "Claude Fable 5.2", 0, 4, 1000000},
+		{"anthropic", "claude-sonnet-5-6", "Claude Sonnet 5.6", 0, 2, 1000000},
+		{"anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5", 0, 3, 1000000},
+		{"anthropic", "claude-opus-5-6", "Claude Opus 5.6", 0, 4, 1000000},
+		{"anthropic", "claude-opus-5-5", "Claude Opus 5.5", 0, 5, 1000000},
+		{"anthropic", "claude-fable-5-2", "Claude Fable 5.2", 0, 6, 1000000},
 		// Ollama (本地部署)
 		{"ollama", "qwen2.5:14b", "Qwen 2.5 14B", 1, 1, 32768},
 		{"ollama", "qwen2.5:7b", "Qwen 2.5 7B", 0, 2, 32768},
