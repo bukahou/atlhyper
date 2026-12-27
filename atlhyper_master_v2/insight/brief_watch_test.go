@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -92,6 +93,33 @@ func TestWatch_RuntimeSaysWhichAndHowMuch(t *testing.T) {
 		if len(it.Notes) != 1 || !reflect.DeepEqual(it.Notes[0], want[i]) {
 			t.Errorf("%s：写的 %+v，要写 %+v", it.Name, it.Notes, want[i])
 		}
+	}
+}
+
+// 内存一直贴着上限的：写哪个容器、多久了、上限多少、还差多少、在不在涨；排在异常信号前面；多于两个的写一共几个
+func TestWatch_MemoryNearLimit(t *testing.T) {
+	near := func(name string, rising bool) aiops.MemoryNearLimit {
+		return aiops.MemoryNearLimit{Type: "deployment", Namespace: "shop", Name: name, Container: "app", LimitBytes: 1 << 30, NowBytes: 1<<30 - 31<<20, LeftBytes: 31 << 20,
+			UsedPct: 97.4, Since: briefNow.Add(-17*time.Hour - 40*time.Minute), Rising: rising}
+	}
+	s := calm()
+	s.risk = &aiops.ClusterRisk{AnomalyCount: 1, Anomalies: []*aiops.EntityRisk{anomaly("service", "shop", "checkout", aiops.MetricAPMHighP99Latency)}}
+	s.nearLimit = []aiops.MemoryNearLimit{near("orders", true), near("web", false)}
+	w := s.brief(t).Calm.Watch
+	if len(w.Items) != 3 || w.Items[0].Name != "orders" || w.Items[2].Name != "checkout" || w.More != 0 {
+		t.Fatalf("%+v", w)
+	}
+	want := map[string]any{"container": "app", "usedPct": 97.0, "forSeconds": 17 * 3600, "limitBytes": int64(1 << 30), "leftBytes": int64(31 << 20)}
+	if n := w.Items[0].Notes; len(n) != 1 || n[0].Code != CodeWatchMemoryRising || !reflect.DeepEqual(n[0].Params, want) {
+		t.Errorf("还在涨的：%+v", n)
+	}
+	if c := noteCodes(w.Items[1]); !slices.Equal(c, []string{CodeWatchMemoryNear}) {
+		t.Errorf("平着的：%v", c)
+	}
+	s.nearLimit = append(s.nearLimit, near("api", false), near("mail", false))
+	w = s.brief(t).Calm.Watch
+	if c := noteCodes(w.Items[1]); len(w.Items) != 3 || !slices.Equal(c, []string{CodeWatchMemoryNear, CodeWatchMemoryMore}) || w.Items[1].Notes[1].Params["count"] != 4 {
+		t.Errorf("四个的只列两个，写一共几个：%+v", w.Items)
 	}
 }
 

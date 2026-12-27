@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
@@ -44,6 +45,11 @@ type SnapshotReader interface {
 // ClusterLister 要算哪些集群（上报过的 Agent）
 type ClusterLister interface {
 	ListAgents() ([]agentmodel.AgentInfo, error)
+}
+
+// NearLimitSource 内存一直贴着上限的各容器，最要紧的在前（aiops.Engine 满足）
+type NearLimitSource interface {
+	MemoryNearLimit(clusterID string) []aiops.MemoryNearLimit
 }
 
 // PlanProposer 方案服务（actions.PlanService 满足）

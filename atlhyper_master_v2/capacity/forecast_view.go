@@ -9,6 +9,8 @@ import (
 	"slices"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/memoryfill"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
@@ -23,7 +25,7 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 		return nil, err
 	}
 	out := &model.CapacityForecastList{Items: []model.CapacityForecast{}, Params: s.cfg.Params,
-		Summary: model.CapacitySummary{UnderRequested: model.CapacityUnderRequested{Items: []model.CapacityListedWorkload{}}}}
+		Summary: model.CapacitySummary{UnderRequested: model.CapacityUnderRequested{Items: []model.CapacityListedWorkload{}}}, NearLimit: s.nearLimit(clusterID)}
 	var latest time.Time
 	snap, _ := s.snaps.GetSnapshot(clusterID)
 	for _, r := range rows {
@@ -68,6 +70,17 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 	out.Summary.UnderRequested.Count = len(under)
 	out.Summary.UnderRequested.Items = model.ListedWorkloads(under)[:min(underNamed, len(under))]
 	return out, nil
+}
+
+// nearLimit 内存一直贴着上限的容器，只列最要紧的几个
+func (s *Service) nearLimit(clusterID string) model.CapacityNearLimit {
+	out := model.CapacityNearLimit{Items: []aiops.MemoryNearLimit{}, Percent: memoryfill.NearLimitPercent, Hours: int(memoryfill.NearLimitAfter / time.Hour)}
+	if s.near == nil {
+		return out
+	}
+	all := s.near.MemoryNearLimit(clusterID)
+	out.Items, out.Total = append(out.Items, all[:min(model.CapacityNearLimitShown, len(all))]...), len(all)
+	return out
 }
 
 // underNamed 「申请不够的」点名几个（最要紧的在前）；其余看 rightsizing 表

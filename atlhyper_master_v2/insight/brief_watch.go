@@ -5,6 +5,7 @@ import (
 	"context"
 	"math"
 	"slices"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
@@ -16,10 +17,14 @@ import (
 // watchItems 「值得看一眼」最多列几件
 const watchItems = 5
 
-// watch 不急但值得看一眼的：发布之后变差了、还没好的服务（与服务清单同一份），再是有异常信号、还没到开事件的对象（风险高的在前），
+// watchMemory 其中内存贴着上限的最多列几个，其余只写一共几个（容量页都有）
+const watchMemory = 2
+
+// watch 不急但值得看一眼的：发布之后变差了、还没好的服务（与服务清单同一份），再是内存一直贴着上限的容器（与容量页同一份），
+// 再是有异常信号、还没到开事件的对象（风险高的在前），
 // 最后是没达标的入口（与 SLO 页同一份，最差的在前）。
 // 只用别处已经判好的，这里不另定门槛；没取到的来源写进 Missing，不当成没有
-func (b *Briefer) watch(ctx context.Context, clusterID string, in calmInput) model.BriefWatch {
+func (b *Briefer) watch(ctx context.Context, clusterID string, in calmInput, now time.Time) model.BriefWatch {
 	list := watchList{at: map[string]int{}}
 	out := model.BriefWatch{Missing: []string{}}
 	if in.services == nil {
@@ -28,6 +33,14 @@ func (b *Briefer) watch(ctx context.Context, clusterID string, in calmInput) mod
 	for _, r := range worseReleases(in.services) {
 		for _, note := range releasePhrases(r.Release, watchReleaseWords) {
 			list.add(model.BriefWatchItem{Type: "service", Namespace: r.Namespace, Name: r.Name}, note)
+		}
+	}
+	near := b.src.MemoryNearLimit(clusterID)
+	for i := range near[:min(watchMemory, len(near))] {
+		it := model.BriefWatchItem{Type: near[i].Type, Namespace: near[i].Namespace, Name: near[i].Name}
+		list.add(it, memoryNote(&near[i], now))
+		if i == watchMemory-1 && len(near) > watchMemory {
+			list.add(it, model.NewPhrase(CodeWatchMemoryMore, map[string]any{"count": len(near)}))
 		}
 	}
 	if in.risk == nil {
@@ -75,6 +88,16 @@ func anomalyNote(signals []aiops.RiskSignal) model.Phrase {
 	default:
 		return model.NewPhrase(CodeWatchAnomaly, map[string]any{"signal": incident.SignalOf(top.Metric)})
 	}
+}
+
+// memoryNote 哪个容器、贴着多久了、上限多少、还差多少、还在不在涨
+func memoryNote(m *aiops.MemoryNearLimit, now time.Time) model.Phrase {
+	code := CodeWatchMemoryNear
+	if m.Rising {
+		code = CodeWatchMemoryRising
+	}
+	hours := now.Sub(m.Since).Truncate(time.Hour)
+	return model.NewPhrase(code, map[string]any{"container": m.Container, "usedPct": math.Floor(m.UsedPct), "forSeconds": int(hours / time.Second), "limitBytes": m.LimitBytes, "leftBytes": m.LeftBytes})
 }
 
 // watchList 按先后收，同一个对象合成一条

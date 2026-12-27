@@ -352,7 +352,7 @@ func NewMaster() (*Master, error) {
 	conditions.SetExpected(aiopsEngine)                    // 要开事件时，先问是不是计划内的中断
 	conditions.SetDetectors(detectors, store)              // 自带检测「从外面打不开」「证书快到期」：按路由里的域名各一条隐含的条件，开事件
 	// 7.3.1 容量（S6）：几小时算一次多久用完、申请的和实际用的；「生成方案」交给方案服务
-	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, capacity.Config{Params: model.DefaultCapacityParams()})
+	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, aiopsEngine, capacity.Config{Params: model.DefaultCapacityParams()})
 	// 7.3.2 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
 	errorGroups := errorgroups.NewErrorGroupService(db.ErrorGroups, cmdOps, store, aiopsEngine, store)
 	errorGroups.ShareQueries(agentQueries)

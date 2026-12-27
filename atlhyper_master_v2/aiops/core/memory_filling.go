@@ -95,6 +95,14 @@ func (e *engine) MemoryFillingNow(clusterID, subjectKey string) *aiops.MemoryFil
 	return e.memory.tracker.Now(clusterID, subjectKey)
 }
 
+// MemoryNearLimit 见 aiops.Engine
+func (e *engine) MemoryNearLimit(clusterID string) []aiops.MemoryNearLimit {
+	if e.memory.tracker == nil {
+		return nil
+	}
+	return e.memory.tracker.NearLimit(clusterID, e.clockNow())
+}
+
 // killedWhileFilling 说过「内存快到上限」、这一刻因为副本少了升高了严重度：刚被系统终止的那一次（「容器出问题」下一轮才认得出）；不是为 nil
 func (e *engine) killedWhileFilling(t aiops.IncidentTransition, risk *aiops.SubjectRisk) *aiops.MemoryKill {
 	if t.Kind != aiops.TransitionSeverityRaised || risk == nil || e.store == nil || e.memory.tracker == nil {

@@ -9,7 +9,7 @@ import type { OverviewBrief } from "@/api/insight";
 import { useI18n } from "@/i18n/context";
 import { useConnectionStore } from "@/store/connectionStore";
 import { fill } from "@/ui/format/template";
-import { memberHref } from "@/ui/incidents/links";
+import { objectHref } from "@/ui/incidents/links";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { paths } from "@/ui/paths";
 import { Dot, UiLink } from "@/ui/primitives/basic";
@@ -23,9 +23,9 @@ type Item = Watch["items"][number];
 
 const keyOf = (x: Item) => x.host || `${x.type}/${x.namespace}/${x.name}`;
 
-/** 服务到服务详情，其余同事件成员的去处；没有页面的只写名字 */
+/** 服务到服务详情，工作负载到资源页，其余同事件成员的去处；没有页面的只写名字 */
 function Subject({ item: x }: { item: Item }) {
-  const href = x.type === "service" && x.namespace ? paths.service(x.namespace, x.name) : memberHref(x.type, x.namespace, x.name, x.host);
+  const href = x.type === "service" && x.namespace ? paths.service(x.namespace, x.name) : objectHref(x.type, x.namespace, x.name, x.host);
   const label = x.host || (x.namespace && x.type !== "node" ? `${x.namespace}/${x.name}` : x.name);
   return href ? <UiLink href={href}>{label}</UiLink> : <span>{label}</span>;
 }

@@ -15,6 +15,14 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
+// MemoryNearLimit 见 service.QueryNearLimit
+func (q *AIOpsQuery) MemoryNearLimit(clusterID string) []aiops.MemoryNearLimit {
+	if q.aiopsEngine == nil {
+		return nil
+	}
+	return q.aiopsEngine.MemoryNearLimit(clusterID)
+}
+
 // GetAIOpsClusterRisk 获取集群风险评分，附最近 1 小时每分钟的风险分
 func (q *AIOpsQuery) GetAIOpsClusterRisk(ctx context.Context, clusterID string) (*aiops.ClusterRisk, error) {
 	if q.aiopsEngine == nil {

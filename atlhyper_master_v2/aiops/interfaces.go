@@ -78,6 +78,9 @@ type Engine interface {
 	// MemoryFillingNow 这个工作负载「内存快到上限」现在的几个数；不在涨为 nil
 	MemoryFillingNow(clusterID, subjectKey string) *MemoryFilling
 
+	// MemoryNearLimit 内存一直贴着上限的各容器，最要紧的在前；只给人看，不开事件、不发通知
+	MemoryNearLimit(clusterID string) []MemoryNearLimit
+
 	// SetConditionClearing 接上条件与自带检测开的事件「已回到线内、等保持期」的进度（须在 Start 之前调用）：
 	// 事件页、通知与自动调查的「已回落」与状态机的事件同一个判断；不接时只有状态机的
 	SetConditionClearing(src ClearingSource)

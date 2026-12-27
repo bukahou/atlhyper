@@ -17703,10 +17703,71 @@ components:
         compared:
           type: integer
           description: 有足够的实际用量、比得了申请与实际的工作负载个数；0 时 overRequested / underRequested 是「还比不了」，不是「没有」
+    CapacityNearLimit:
+      type: object
+      additionalProperties: false
+      description: 内存一直贴着上限的容器：用到上限的 percent% 以上、已经 hours 个小时以上。现在的情况，不是几小时算一次的
+      required: [items, total, percent, hours]
+      properties:
+        items:
+          type: array
+          description: 最要紧的在前（还在涨的、离上限近的），最多 10 个
+          items:
+            $ref: '#/components/schemas/MemoryNearLimit'
+        total:
+          type: integer
+          description: 一共几个
+        percent:
+          type: integer
+        hours:
+          type: integer
+    MemoryNearLimit:
+      type: object
+      additionalProperties: false
+      description: 一个工作负载里的一个容器，内存一直贴着上限；几个 Pod 都这样的合成一条，写离上限最近的那一个
+      required: [type, namespace, name, pod, container, pods, limitBytes, nowBytes, leftBytes, usedPct, since, atLeast, rising]
+      properties:
+        type:
+          type: string
+          description: 工作负载的类型：deployment / statefulset / daemonset；没有上级的 Pod 是 pod
+        namespace:
+          type: string
+        name:
+          type: string
+        pod:
+          type: string
+        container:
+          type: string
+        pods:
+          type: integer
+          description: 这个工作负载里有几个 Pod 的这个容器这样
+        limitBytes:
+          type: integer
+          format: int64
+        nowBytes:
+          type: integer
+          format: int64
+          description: 最近十分钟里最高用到多少（不算可以随时丢掉的文件缓存）
+        leftBytes:
+          type: integer
+          format: int64
+          description: 离上限还差多少
+        usedPct:
+          type: number
+        since:
+          type: string
+          format: date-time
+          description: 从什么时候起一直这样
+        atLeast:
+          type: boolean
+          description: since 是开始看它的时刻，之前就可能已经这样
+        rising:
+          type: boolean
+          description: 还在往上涨；否则是平的
     CapacityForecastList:
       type: object
       additionalProperties: false
-      required: [items, summary, computedAt, dataDays, params]
+      required: [items, summary, computedAt, dataDays, params, nearLimit]
       properties:
         items:
           type: array
@@ -17722,6 +17783,8 @@ components:
           description: 各项里最长有几天每天的最大值（预测最多看 params.historyDays 天）
         params:
           $ref: '#/components/schemas/CapacityParams'
+        nearLimit:
+          $ref: '#/components/schemas/CapacityNearLimit'
     ResourceUse:
       type: object
       additionalProperties: false
@@ -21223,7 +21286,7 @@ components:
     BriefWatch:
       type: object
       additionalProperties: false
-      description: 不急但值得看一眼的几件：发布之后变差了还没好的服务、有异常信号还没到开事件的对象、没达标的入口
+      description: 不急但值得看一眼的几件：发布之后变差了还没好的服务、内存一直贴着上限的容器、有异常信号还没到开事件的对象、没达标的入口
       required: [items, more, missing, outdated]
       properties:
         items:
@@ -21236,7 +21299,7 @@ components:
             properties:
               type:
                 type: string
-                description: service / pod / node / ingress 等
+                description: service / pod / node / ingress / deployment 等
               namespace:
                 type: string
               name:
@@ -25569,6 +25632,9 @@ components:
       - watch.goroutines
       - watch.heap
       - watch.pool
+      - watch.memory_near
+      - watch.memory_near_more
+      - watch.memory_near_rising
       - watch.slo_below
       - watch.slo_budget
       - watch.slo_slow

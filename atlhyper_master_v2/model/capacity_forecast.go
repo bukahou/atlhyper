@@ -3,6 +3,8 @@
 
 package model
 
+import "AtlHyper/atlhyper_master_v2/aiops"
+
 // 预测对象的种类
 const (
 	CapacityKindVolume     = "volume"      // 一个 PVC
@@ -125,4 +127,17 @@ type CapacityForecastList struct {
 	// DataDays 各项里最长有几天每天的最大值（预测最多看 Params.HistoryDays 天）；还没算过为 0
 	DataDays int            `json:"dataDays"`
 	Params   CapacityParams `json:"params"`
+	// NearLimit 内存一直贴着上限的容器：现在的，不是几小时算一次的
+	NearLimit CapacityNearLimit `json:"nearLimit"`
+}
+
+// CapacityNearLimitShown 贴着上限的容器最多列几个，其余只给一共几个
+const CapacityNearLimitShown = 10
+
+// CapacityNearLimit 内存一直贴着上限的容器：用到上限的 Percent% 以上、已经 Hours 个小时以上
+type CapacityNearLimit struct {
+	Items   []aiops.MemoryNearLimit `json:"items"` // 最要紧的在前：还在涨的、离上限近的
+	Total   int                     `json:"total"`
+	Percent int                     `json:"percent"`
+	Hours   int                     `json:"hours"`
 }

@@ -27,6 +27,7 @@ import { paths } from "@/ui/paths";
 import { CapacityStats } from "./_parts/CapacityStats";
 import { ForecastChartCard } from "./_parts/ForecastChartCard";
 import { ForecastsTable } from "./_parts/ForecastsTable";
+import { NearLimitTable } from "./_parts/NearLimitTable";
 import { RightsizingTable } from "./_parts/RightsizingTable";
 import { BlockBoundary } from "@/ui/states/BlockBoundary";
 
@@ -77,6 +78,11 @@ export default function CapacityPage() {
       <Card title={s.forecasts.title} aside={list && list.dataDays > 0 && <span>{fill(s.forecasts.aside, { days: list.dataDays })}</span>} className="c5">
         <QueryBlock query={forecasts} requireCluster>
           {(l) => <ForecastsTable list={l} picked={picked} onPick={setPickedKey} />}
+        </QueryBlock>
+      </Card>
+      <Card title={s.nearLimit.title} aside={list && <span>{fill(s.nearLimit.aside, { percent: list.nearLimit.percent, hours: list.nearLimit.hours })}</span>} className="c12">
+        <QueryBlock query={forecasts} requireCluster>
+          {(l) => <NearLimitTable data={l.nearLimit} />}
         </QueryBlock>
       </Card>
       <Card title={s.rightsizing.title} aside={params && <span>{fill(s.rightsizing.aside, { days: params.usageWindowDays })}</span>} className="c12">

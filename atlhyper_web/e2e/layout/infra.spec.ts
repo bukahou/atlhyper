@@ -85,6 +85,24 @@ test.describe("容量", () => {
     for (const c of await cards.all()) expect((await c.boundingBox())!.height).toBeLessThan(140);
   });
 
+  test("内存一直贴着上限的容器：哪个、还差多少、上限、多久了、还涨不涨；多的写一共几个，没有的写没有", async ({ page: p, app, backend, t }) => {
+    const s = t.ui.capacity.nearLimit;
+    const [one] = list.nearLimit.items;
+    const items = Array.from({ length: 10 }, (_, i) => (i === 0 ? { ...one, name: "recommendation-engine-worker", type: "deployment", pods: 3, rising: true } : { ...one, name: `orders-${i}` }));
+    backend.on("GET /api/v2/capacity/forecasts", { ...list, nearLimit: { ...list.nearLimit, total: 14, items } });
+    await app.open(paths.capacity());
+    const card = p.locator(".card", { has: p.getByRole("heading", { name: s.title }) });
+    const row = card.locator(".tr", { hasText: "recommendation-engine-worker" });
+    for (const text of ["97%", "31 MiB", "1 GiB", "17 小时", s.rising, "3 个 Pod"]) await expect(row).toContainText(text);
+    await expect(row.getByRole("link")).toHaveAttribute("href", paths.resources("deployment", { namespace: one.namespace, name: "recommendation-engine-worker" }));
+    await expect(card).toContainText("14");
+    await expect(card.getByText(s.flat, { exact: true })).toHaveCount(9);
+
+    backend.on("GET /api/v2/capacity/forecasts", { ...list, nearLimit: { ...list.nearLimit, total: 0, items: [] } });
+    await app.open(paths.capacity());
+    await expect(card).toContainText(s.none);
+  });
+
   test("多久会用完：说明只写一行，左边的图与右边的表差不多高", async ({ page: p, app, backend }) => {
     const jumps = [{ day: "2027-01-20", deltaPct: 9.3, live: false }, { day: "2027-01-22", deltaPct: -8.1, live: false }];
     const items = Array.from({ length: 9 }, (_, i) => ({ ...list.items[i % list.items.length], ...(i > 0 ? { key: `volume:data/v${i}` } : {}), jumps }));
