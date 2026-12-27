@@ -45,18 +45,15 @@ func (b *Briefer) watch(ctx context.Context, clusterID string, in calmInput, now
 	if in.risk == nil {
 		out.Missing = append(out.Missing, model.BriefPartRisk)
 	} else {
-		for _, a := range in.risk.Anomalies {
-			note, ok := anomalyNote(a.Signals)
-			if !ok {
-				continue
+		notes, more := anomalyNotes(in.risk)
+		for _, n := range notes {
+			it := model.BriefWatchItem{Type: n.entity.EntityType, Namespace: n.entity.Namespace, Name: n.entity.Name}
+			if it.Type == "ingress" {
+				it.Host = in.sig.EntryHosts[slo.ServiceKey(it.Namespace, it.Name)]
 			}
-			it := model.BriefWatchItem{Type: a.EntityType, Namespace: a.Namespace, Name: a.Name}
-			if a.EntityType == "ingress" {
-				it.Host = in.sig.EntryHosts[slo.ServiceKey(a.Namespace, a.Name)]
-			}
-			list.add(it, note)
+			list.add(it, n.note)
 		}
-		out.More = max(0, in.risk.AnomalyCount-len(in.risk.Anomalies))
+		out.More = more
 	}
 	domains, err := b.belowTarget(ctx, clusterID, in.slo)
 	if err != nil {

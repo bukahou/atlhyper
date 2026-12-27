@@ -11,6 +11,23 @@ import (
 // nodeConditions 节点自己报告的状态：信号名 → K8s 的写法
 var nodeConditions = map[string]string{"memory_pressure": "MemoryPressure", "disk_pressure": "DiskPressure", "pid_pressure": "PIDPressure"}
 
+// notedAnomaly 一个和平时不太一样的对象，与说得出来的那一项
+type notedAnomaly struct {
+	entity *aiops.EntityRisk
+	note   model.Phrase
+}
+
+// anomalyNotes 和平时不太一样、说得出是哪一项的对象；more = 风险那边只给了前几个，没给出来的还有几个。
+// 上面那句「其中几处不太一样」与下面的清单都用这一份，两边的数才对得上
+func anomalyNotes(risk *aiops.ClusterRisk) (notes []notedAnomaly, more int) {
+	for _, a := range risk.Anomalies {
+		if note, ok := anomalyNote(a.Signals); ok {
+			notes = append(notes, notedAnomaly{entity: a, note: note})
+		}
+	}
+	return notes, max(0, risk.AnomalyCount-len(risk.Anomalies))
+}
+
 // anomalyNote 哪一项和平时不太一样：分数最高的、说得出来的那一项。都说不出是哪一项的 ok 为假，不列：
 // 看的人不知道该看什么
 func anomalyNote(signals []aiops.RiskSignal) (note model.Phrase, ok bool) {
