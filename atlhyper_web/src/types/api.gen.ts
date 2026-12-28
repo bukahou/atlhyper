@@ -1606,8 +1606,76 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 账号密码登录；连续错几次会锁一段时间（参数随 401 下发），锁住时 429 并带 Retry-After */
+        /** 账号密码登录；连续错几次起暂时锁住、越错越久（规则随 401 下发），锁住时密码对也不放行，429 并带 Retry-After。 登录过的浏览器带着自己的凭据（HttpOnly Cookie），别人把账号锁住时它照样登得进 */
         post: operations["passwordLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/account-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 登录与密码的规则（密码几位、设定码管多久、错几次起锁），页面照着说 */
+        get: operations["getAccountRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 凭管理员转交的一次性设定码设密码，设好就登录进来（同登录接口）。密码不合要求时码还在，换一个再交； 没过一会儿又收到「码不对」多半是上一次其实已经设好了 */
+        post: operations["acceptSetupCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/account/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 改自己的密码（要交现在的密码）；别处的登录全部退出，这台换成新的一条 */
+        post: operations["changeOwnPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/session/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 确认是本人（再交一次密码）；这台的登录换成新的一条，之后十分钟内做要确认的事不再问。经外部账号登录的人改走外部登录的出发地址 */
+        post: operations["confirmIdentity"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1623,8 +1691,42 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 新建用户；账号与密码不合格时 400 FieldError（problem + params） */
+        /** 新建一个本地账号，交回一次性的设定码（只在这一个响应里），由管理员转交，本人凭它设密码。要刚确认过是本人 */
         post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/user/setup-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 给一个本地账号发设密码的码（没设过的、忘了的、怀疑被盗的），以前发的作废。要刚确认过是本人；不能发给自己、管理员、用外部账号登录的 */
+        post: operations["issueSetupCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/user/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 解开一个本地账号连续输错的锁定 */
+        post: operations["unlockUser"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1657,7 +1759,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 改用户角色 */
+        /** 改用户角色。改成管理员要刚确认过是本人；他手里没用掉的设定码随之作废 */
         post: operations["updateUserRole"];
         delete?: never;
         options?: never;
@@ -3797,12 +3899,12 @@ export interface components {
          * @description 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
          * @enum {string}
          */
-        AuditActionName: "login" | "logout" | "create" | "update" | "delete" | "execute" | "read" | "revoke" | "preview";
+        AuditActionName: "login" | "logout" | "create" | "update" | "delete" | "execute" | "read" | "revoke" | "preview" | "use" | "unlock" | "confirm";
         /**
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "session" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
+        AuditResourceName: "user" | "password" | "setup_code" | "session" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -4033,7 +4135,7 @@ export interface components {
             code: components["schemas"]["ViewErrorCode"];
             /** @description 请求里不合格的那个字段名 */
             field: string;
-            /** @description 不合格的原因代码（如 too_short / too_long / format / same_as_username）；没细分时不给 */
+            /** @description 不合格的原因代码（如 too_short / too_long / format / common）；没细分时不给 */
             problem?: string;
             /** @description 原因的参数（如 min: 12），页面照着说；规则只在后端 */
             params?: {
@@ -4046,7 +4148,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "new_usual_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "own_workload" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired" | "session_replaced";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "new_usual_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "own_workload" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "source_locked" | "account_disabled" | "setup_code_invalid" | "reauth_required" | "member_protected" | "last_admin" | "username_taken" | "setup_codes_kept" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired" | "session_replaced";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "node_nic_down" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -4651,6 +4753,13 @@ export interface components {
             displayName: string;
             email: string;
             role: components["schemas"]["UserLevel"];
+            /**
+             * @description 怎么登录：local = 账号密码（能在这里改密码），social = 经外部账号（没有密码）
+             * @enum {string}
+             */
+            kind: "local" | "social";
+            /** @description 第三方账号经哪个上游登录（上游名，如 google）；本地账号不给 */
+            upstream?: string;
         };
         /** @description 登录、刷新成功 */
         SessionResponse: {
@@ -4729,6 +4838,12 @@ export interface components {
             lastLoginAt?: string;
             /** @description 最后一个启用中的管理员：删除、禁用、降级都会被拒绝（409） */
             lastActiveAdmin: boolean;
+            /** @description 本地账号设过密码没有（没设过 = 还没用管理员给的码设，或被按「怀疑被盗」收回了）；第三方账号为 false */
+            passwordSet: boolean;
+            /** @description 连续输错锁到什么时候（UTC RFC 3339）；没锁不给 */
+            lockedUntil?: string;
+            /** @description 现在看列表的人能不能给他发设定码（自己、管理员、用外部账号登录的、停用的不能） */
+            canIssueSetupCode: boolean;
         };
         UserListResponse: {
             message: string;
@@ -4743,7 +4858,7 @@ export interface components {
             /** @enum {integer} */
             status: 0 | 1;
         };
-        UserDeleteRequest: {
+        UserIDRequest: {
             userId: number;
         };
         ClusterRegistration: {
@@ -4911,20 +5026,105 @@ export interface components {
             createdAt: string;
             updatedAt: string;
         };
+        /** @description 登录、设密码、再交一次密码没成 */
         LoginFailure: {
             /** @description 给人看的说明（程序看 code） */
             error: string;
             /**
-             * @description 同一来源试得太频繁时不给
+             * @description bad_credentials 密码不对；account_locked 这个账号锁住了；source_locked 来的那个地址锁住了；rate_limited 现在太忙。同一地址请求太频繁时不给
              * @enum {string}
              */
-            code?: "bad_credentials" | "account_locked";
-            /** @description 连续错几次会锁（401 时给） */
-            maxAttempts?: number;
-            /** @description 锁多久（401 时给） */
-            lockMinutes?: number;
-            /** @description 还要等几秒（锁住时给，同 Retry-After 头） */
+            code?: "bad_credentials" | "account_locked" | "source_locked" | "rate_limited";
+            /** @description 连续错几次起暂时锁住（bad_credentials 时给） */
+            lockThreshold?: number;
+            /** @description 最长锁几分钟（bad_credentials 时给） */
+            maxLockMinutes?: number;
+            /** @description 还要等几秒（锁住、太忙时给，同 Retry-After 头） */
             retryAfterSeconds?: number;
+        };
+        AccountRules: {
+            minPasswordLength: number;
+            maxPasswordLength: number;
+            /** @description 设定码发出来之后管几个小时 */
+            setupCodeHours: number;
+            /** @description 连续错几次起暂时锁住 */
+            lockThreshold: number;
+            /** @description 最长锁几分钟 */
+            maxLockMinutes: number;
+        };
+        AccountRulesResponse: {
+            message: string;
+            data: components["schemas"]["AccountRules"];
+        };
+        SetupRequest: {
+            username: string;
+            /** @description 管理员转交的设定码；空格、连字符、大小写都不用在意 */
+            code: string;
+            password: string;
+        };
+        PasswordSetResponse: {
+            message: string;
+            data: components["schemas"]["SessionData"] | null;
+            /** @description 别处退出了几条登录 */
+            endedSessions: number;
+        };
+        ReauthFailure: {
+            error: string;
+            /** @enum {string} */
+            code: "reauth_required";
+            /**
+             * @description 怎么确认：password = 再交一次密码（confirmIdentity）；external = 去外部登录那边再走一趟（beginExternalLogin）
+             * @enum {string}
+             */
+            method: "password" | "external";
+            /** @description 去哪一个上游（method = external 时） */
+            provider?: string;
+        };
+        MemberProtectedFailure: {
+            error: string;
+            /** @enum {string} */
+            code: "member_protected";
+            /**
+             * @description 为什么不行：是自己、是管理员、用外部账号登录（没有密码）
+             * @enum {string}
+             */
+            reason: "self" | "admin" | "social";
+        };
+        NewUserRequest: {
+            username: string;
+            displayName?: string;
+            email?: string;
+            /** @description 0–3；不填为 1（Viewer） */
+            role?: number | null;
+        };
+        SetupCodeRequest: {
+            userId: number;
+            /** @description true = 怀疑被盗：旧密码当场作废、退出他的全部登录；false = 忘了密码：码用掉之前旧密码照样能登 */
+            revokeNow: boolean;
+        };
+        /** @description 刚发出来的设定码，只在这一个响应里出现 */
+        SetupCode: {
+            /** @description 本人设密码时要填的登录名 */
+            username: string;
+            code: string;
+            /** @description 直接打开就填好登录名与码的地址；没配 MASTER_PUBLIC_URL 时只有路径，页面补上自己的地址 */
+            link: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description 按「怀疑被盗」重置时，他的登录退出了几条 */
+            endedSessions: number;
+        };
+        SetupCodeResponse: {
+            message: string;
+            data: components["schemas"]["SetupCode"];
+        };
+        CreatedUserResponse: {
+            message: string;
+            data: {
+                userId: number;
+                /** @description null = 账号建好了，码没发出来：在列表里再给他发一次 */
+                setupCode: components["schemas"]["SetupCode"] | null;
+            };
         };
         AIOpsIncident: {
             /** @description 为什么（只在事件列表里给）；看的人没有权限看结论时只有查到哪一步 */
@@ -18584,10 +18784,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 账号或密码不对 */
+            /** @description 账号或密码不对（没有这个账号、还没设过密码也是同一个回答） */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -18596,22 +18796,263 @@ export interface operations {
                     "application/json": components["schemas"]["LoginFailure"];
                 };
             };
-            /** @description 账号已停用 */
+            /** @description 账号已停用（code = account_disabled，密码对了才说） */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 连续输错已锁住（code = account_locked），或同一来源试得太频繁 */
+            /** @description 这个账号（account_locked）或来的那个地址（source_locked）暂时锁住了，或现在太忙；同一地址请求太频繁时不给 code */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["LoginFailure"];
+                };
+            };
+            /** @description 暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getAccountRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountRulesResponse"];
+                };
+            };
+        };
+    };
+    acceptSetupCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupRequest"];
+            };
+        };
+        responses: {
+            /** @description 密码已设好；data 为 null 时这台设备没登录上，要用新密码登录 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordSetResponse"];
+                };
+            };
+            /** @description 登录名或设定码不对、已用过、已过期（code = setup_code_invalid），或密码不合要求（FieldError，field = password） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 账号已停用（code = account_disabled） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 来的那个地址试得太多，或现在太忙 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginFailure"];
+                };
+            };
+            /** @description 暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    changeOwnPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    currentPassword: string;
+                    newPassword: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 密码已改好；data 为 null 时这台设备没换上新的登录，要用新密码登录 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordSetResponse"];
+                };
+            };
+            /** @description 新密码不合要求（field = password） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            /** @description 没登录，或登录已失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 现在的密码不对（code = bad_credentials，⛔ 不回 401：登录没有失效） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginFailure"];
+                };
+            };
+            /** @description 用外部账号登录，没有密码（code = member_protected，reason = social） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProtectedFailure"];
+                };
+            };
+            /** @description 错得太多，暂时锁住了，或现在太忙 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginFailure"];
+                };
+            };
+            /** @description 暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    confirmIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 确认了：新的访问令牌进响应体，新的刷新令牌进 Cookie */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description 没登录，或登录已失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 密码不对（code = bad_credentials，⛔ 不回 401：登录没有失效） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginFailure"];
+                };
+            };
+            /** @description 用外部账号登录，没有密码（code = member_protected，reason = social） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProtectedFailure"];
+                };
+            };
+            /** @description 错得太多，暂时锁住了，或现在太忙 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginFailure"];
+                };
+            };
+            /** @description 暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -18625,23 +19066,17 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    username: string;
-                    password: string;
-                    displayName?: string;
-                    email?: string;
-                    role?: number | null;
-                };
+                "application/json": components["schemas"]["NewUserRequest"];
             };
         };
         responses: {
-            /** @description 已建立 */
+            /** @description 已建立（Cache-Control：no-store） */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["CreatedUserResponse"];
                 };
             };
             /** @description 某一项不合格 */
@@ -18653,13 +19088,133 @@ export interface operations {
                     "application/json": components["schemas"]["FieldError"];
                 };
             };
-            /** @description 账号已被占用 */
+            /** @description 要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReauthFailure"];
+                };
+            };
+            /** @description 账号已被占用（code = username_taken） */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    issueSetupCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description 已发（Cache-Control：no-store） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupCodeResponse"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            /** @description 要先确认是本人（code = reauth_required），或这个账号已停用（code = account_disabled） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReauthFailure"] | components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这个用户 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 不能发给这个成员（code = member_protected） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProtectedFailure"];
+                };
+            };
+        };
+    };
+    unlockUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserIDRequest"];
+            };
+        };
+        responses: {
+            /** @description 已解开 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            /** @description 没有这个用户 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 不是本地账号（code = member_protected） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProtectedFailure"];
                 };
             };
         };
@@ -18712,7 +19267,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            /** @description 要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReauthFailure"];
                 };
             };
             /** @description 没有这个用户 */
@@ -18721,16 +19285,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 这是最后一个启用中的管理员，不能降级 */
+            /** @description 这是最后一个启用中的管理员，不能降级（code = last_admin） */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等级已经改了，但他手里没用掉的设定码没作废成（code = setup_codes_kept）：再做一次 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -18757,13 +19330,13 @@ export interface operations {
                     "application/json": components["schemas"]["MessageResponse"];
                 };
             };
-            /** @description 参数不对（status 缺了或不是 0 / 1），或禁用自己 */
+            /** @description 参数不对（status 缺了或不是 0 / 1） */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"];
                 };
             };
             /** @description 没有这个用户 */
@@ -18772,16 +19345,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 这是最后一个启用中的管理员，不能禁用 */
+            /** @description 是自己（code = member_protected），或这是最后一个启用中的管理员（code = last_admin） */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["MemberProtectedFailure"] | components["schemas"]["ViewError"];
                 };
             };
         };
@@ -18795,7 +19368,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UserDeleteRequest"];
+                "application/json": components["schemas"]["UserIDRequest"];
             };
         };
         responses: {
@@ -18808,13 +19381,13 @@ export interface operations {
                     "application/json": components["schemas"]["MessageResponse"];
                 };
             };
-            /** @description 参数不对，或删除自己 */
+            /** @description 参数不对 */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"];
                 };
             };
             /** @description 没有这个用户 */
@@ -18823,16 +19396,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 这是最后一个启用中的管理员，不能删除 */
+            /** @description 是自己（code = member_protected），或这是最后一个启用中的管理员（code = last_admin） */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["MemberProtectedFailure"] | components["schemas"]["ViewError"];
                 };
             };
         };

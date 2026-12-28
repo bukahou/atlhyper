@@ -34,7 +34,6 @@ func (r *serviceAccountRepo) Create(ctx context.Context, account *database.User)
 	}
 	account.ID = id
 	account.Kind = database.UserKindService
-	account.PasswordHash = database.ServiceAccountPasswordHash
 	return nil
 }
 

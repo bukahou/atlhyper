@@ -20,10 +20,14 @@ type AuthMeUser struct {
 	DisplayName string `json:"displayName"`
 	Email       string `json:"email"`
 	Role        int    `json:"role"`
+	// Kind local = 凭密码登录（能在这里改密码），social = 经外部账号登录
+	Kind string `json:"kind"`
+	// Upstream 第三方账号经哪个上游登录；本地账号不返回
+	Upstream string `json:"upstream,omitempty"`
 }
 
 func authMeUser(u *database.User) AuthMeUser {
-	return AuthMeUser{ID: u.ID, Name: u.FriendlyLabel(), Username: u.Username, DisplayName: u.DisplayName, Email: u.Email, Role: u.Role}
+	return AuthMeUser{ID: u.ID, Name: u.FriendlyLabel(), Username: u.Username, DisplayName: u.DisplayName, Email: u.Email, Role: u.Role, Kind: u.Kind, Upstream: u.Upstream}
 }
 
 // AuthMeResponse 当前主体：访客与身份无效者 user = null、level = 0

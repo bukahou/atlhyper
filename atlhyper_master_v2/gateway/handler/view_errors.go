@@ -79,9 +79,25 @@ const (
 	CodeNoSnapshot ViewErrorCode = "no_snapshot"
 	// CodeNotCollected 对象不在快照里，而这一类这一轮没采到（沿用的上一轮里也没有，或已留空）：不能说对象不在了
 	CodeNotCollected ViewErrorCode = "not_collected"
-	// CodeBadCredentials 账号或密码不对；CodeAccountLocked 连续输错已锁定（见登录接口）
+	// CodeBadCredentials 账号或密码不对（已登录的人再交一次密码时：密码不对）
 	CodeBadCredentials ViewErrorCode = "bad_credentials"
-	CodeAccountLocked  ViewErrorCode = "account_locked"
+	// CodeAccountLocked 这个账号连续输错，暂时锁住了；CodeSourceLocked 从这个地址来的错得太多，这个地址暂时都登不了
+	CodeAccountLocked ViewErrorCode = "account_locked"
+	CodeSourceLocked  ViewErrorCode = "source_locked"
+	// CodeAccountDisabled 账号已停用
+	CodeAccountDisabled ViewErrorCode = "account_disabled"
+	// CodeSetupCodeInvalid 登录名或设定码不对，或码已过期、已用过
+	CodeSetupCodeInvalid ViewErrorCode = "setup_code_invalid"
+	// CodeReauthRequired 做这件事要先确认是本人（回答里写着怎么确认，见 ReauthFailure）；⛔ 不是登录失效
+	CodeReauthRequired ViewErrorCode = "reauth_required"
+	// CodeMemberProtected 不许对这个成员这样做（是自己、是管理员、用外部账号登录的）
+	CodeMemberProtected ViewErrorCode = "member_protected"
+	// CodeLastAdmin 这是最后一个启用中的管理员：不能删除、停用、降级
+	CodeLastAdmin ViewErrorCode = "last_admin"
+	// CodeUsernameTaken 账号已被占用
+	CodeUsernameTaken ViewErrorCode = "username_taken"
+	// CodeSetupCodesKept 等级已经改了，但他手里没用掉的设定码没作废成：再做一次
+	CodeSetupCodesKept ViewErrorCode = "setup_codes_kept"
 	// CodeRateLimited 同一件事刚做过、还没到下一次（如接入体检的立刻重查，同一服务 1 分钟一次），
 	// 或请求太多（同一调用者调会发 Agent 指令的接口太频繁、集群排着的查询满了）；响应头 Retry-After 给秒数
 	CodeRateLimited ViewErrorCode = "rate_limited"

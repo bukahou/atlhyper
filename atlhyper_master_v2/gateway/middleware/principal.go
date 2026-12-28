@@ -114,16 +114,33 @@ func RequirePermission(perm Permission, next http.HandlerFunc) http.HandlerFunc 
 			next(w, r)
 			return
 		}
-		switch {
-		case !p.IsGuest():
+		if !p.IsGuest() {
 			writeAuthError(w, http.StatusForbidden, "", "权限不足")
-		case p.Rejected == "":
-			writeAuthError(w, http.StatusUnauthorized, CodeLoginRequired, "未登录，请先登录")
-		case p.Rejected == rejectedUnavailable:
-			writeAuthError(w, http.StatusServiceUnavailable, codeInternal, "暂时无法验证身份，请稍后重试")
-		default:
-			writeAuthError(w, http.StatusUnauthorized, CodeSessionExpired, "登录已过期，请重新登录")
+			return
 		}
+		writeGuestRefused(w, p)
+	}
+}
+
+func writeGuestRefused(w http.ResponseWriter, p Principal) {
+	switch p.Rejected {
+	case "":
+		writeAuthError(w, http.StatusUnauthorized, CodeLoginRequired, "未登录，请先登录")
+	case rejectedUnavailable:
+		writeAuthError(w, http.StatusServiceUnavailable, codeInternal, "暂时无法验证身份，请稍后重试")
+	default:
+		writeAuthError(w, http.StatusUnauthorized, CodeSessionExpired, "登录已过期，请重新登录")
+	}
+}
+
+// RequireSignedIn 要登录、不看等级：只碰本人自己的账号的接口（改自己的密码、确认是本人）
+func RequireSignedIn(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if p := GetPrincipal(r.Context()); p.IsGuest() {
+			writeGuestRefused(w, p)
+			return
+		}
+		next(w, r)
 	}
 }
 

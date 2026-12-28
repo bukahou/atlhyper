@@ -106,9 +106,7 @@ func TestExternalLogin_Failures(t *testing.T) {
 		t.Errorf("名单外的人也建了号：%d 个", len(people))
 	}
 
-	alice, _ := r.db.User.GetByID(context.Background(), me.User.ID)
-	alice.Status = database.UserStatusDisabled
-	if err := r.db.User.Update(context.Background(), alice); err != nil {
+	if err := r.db.User.ChangeStatus(context.Background(), me.User.ID, database.UserStatusDisabled); err != nil {
 		t.Fatal(err)
 	}
 	want("停用之后", r.newBrowser().signIn(aliceUpstream, "/slo"), "banned", "/slo")
@@ -176,11 +174,11 @@ func TestExternalLogin_ExistingAccountsAndOtherKinds(t *testing.T) {
 	if err := r.db.SocialAccount.CreateWithIdentity(ctx, old, &database.SocialIdentity{Issuer: r.up.URL, Subject: bobUpstream.Key}); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.db.User.Update(ctx, &database.User{ID: old.ID, DisplayName: "Bob", Role: 2, Status: 1}); err != nil {
+	if err := r.db.User.ChangeRole(ctx, old.ID, 2); err != nil {
 		t.Fatal(err)
 	}
-	local := &database.User{Username: "alice", PasswordHash: "x", Email: aliceUpstream.Email, Role: 3, Status: 1}
-	if err := r.db.User.Create(ctx, local); err != nil {
+	local := &database.User{Username: "alice", Email: aliceUpstream.Email, Role: 3, Status: 1}
+	if err := r.db.LocalAccount.Create(ctx, local); err != nil {
 		t.Fatal(err)
 	}
 	r.waitAvailable(true)
@@ -203,7 +201,7 @@ func TestExternalLogin_AdminManagesSocialAccounts(t *testing.T) {
 	r := newExternalLoginRig(t)
 	r.waitAvailable(true)
 	_, admin := r.me(r.newBrowser().signIn(bobUpstream, ""))
-	if err := r.db.User.Update(context.Background(), &database.User{ID: admin.User.ID, DisplayName: "Bob", Role: 3, Status: 1}); err != nil {
+	if err := r.db.User.ChangeRole(context.Background(), admin.User.ID, 3); err != nil {
 		t.Fatal(err)
 	}
 	access, _ := r.me(r.newBrowser().signIn(bobUpstream, ""))

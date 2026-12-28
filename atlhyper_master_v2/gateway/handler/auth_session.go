@@ -61,13 +61,17 @@ type SessionResponse struct {
 
 // WriteSession 登录或刷新成功：刷新令牌进 Cookie，访问令牌进响应体
 func WriteSession(w http.ResponseWriter, tokens *session.Tokens, message string, now time.Time) {
+	WriteJSON(w, http.StatusOK, SessionResponse{Message: message, Data: StoreSession(w, tokens, now)})
+}
+
+// StoreSession 刷新令牌写进 Cookie，返回要放进响应体的那一半（响应体另有别的内容时用；要在写响应体之前调）
+func StoreSession(w http.ResponseWriter, tokens *session.Tokens, now time.Time) SessionData {
 	setRefreshCookie(w, tokens.RefreshToken, tokens.RefreshExpiresAt, now)
-	u := tokens.User
-	WriteJSON(w, http.StatusOK, SessionResponse{Message: message, Data: SessionData{
+	return SessionData{
 		AccessToken: tokens.AccessToken,
 		ExpiresIn:   int(tokens.AccessTTL / time.Second),
-		User:        authMeUser(u),
-	}})
+		User:        authMeUser(tokens.User),
+	}
 }
 
 // StartSessionCookie 外部登录的回调用：建会话、刷新令牌写进 Cookie（回调一律 302，访问令牌由页面随后经刷新接口换）

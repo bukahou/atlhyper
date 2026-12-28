@@ -1,0 +1,368 @@
+package operations
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
+
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
+	"AtlHyper/atlhyper_master_v2/auth/session"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/database/repo"
+	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+const memberPassword = "correct horse battery"
+
+// members 成员管理接真的 SQLite、会话与身份内核；ops 是动手的管理员
+type members struct {
+	*UserService
+	t        *testing.T
+	db       *database.DB
+	sessions *session.Manager
+	accounts *localaccounts.LocalAccounts
+	ops      model.Operator
+}
+
+func newMembers(t *testing.T, wrap ...func(LocalAccounts) LocalAccounts) *members {
+	t.Helper()
+	db := sqlitetest.Open(t)
+	repo.Init(db, sqlite.NewDialect())
+	mgr := session.NewSessionManager(session.Config{Secret: "operations-test-secret-placeholder", AccessTTL: 15 * time.Minute, IdleTimeout: time.Hour, MaxLifetime: 24 * time.Hour}, db.AuthSessions)
+	accounts := localaccountstest.New(t, db, mgr)
+	var used LocalAccounts = accounts
+	for _, w := range wrap {
+		used = w(used)
+	}
+	m := &members{UserService: NewUserService(db.User, mgr, used), t: t, db: db, sessions: mgr, accounts: accounts}
+	m.ops = m.operator(m.local("ops", database.UserRoleAdmin))
+	return m
+}
+
+func (m *members) local(name string, role int) int64 {
+	m.t.Helper()
+	id, err := m.accounts.Create(context.Background(), 0, localaccounts.NewAccount{Username: name, Role: role})
+	if err != nil {
+		m.t.Fatal(err)
+	}
+	return id
+}
+
+func (m *members) operator(id int64) model.Operator {
+	return model.Operator{UserID: id, Kind: database.UserKindLocal, AuthenticatedAt: time.Now()}
+}
+
+func (m *members) social(name string, role int) int64 {
+	m.t.Helper()
+	ctx := context.Background()
+	u := &database.SocialUser{InternalID: "k-" + name, Status: 1, Upstream: "google", SocialProfile: database.SocialProfile{DisplayName: name}}
+	if err := m.db.SocialAccount.CreateWithIdentity(ctx, u, &database.SocialIdentity{Issuer: "https://id.example.com", Subject: name}); err != nil {
+		m.t.Fatal(err)
+	}
+	if err := m.db.User.ChangeRole(ctx, u.ID, role); err != nil {
+		m.t.Fatal(err)
+	}
+	return u.ID
+}
+
+func (m *members) get(id int64) *database.User {
+	m.t.Helper()
+	u, err := m.db.User.GetByID(context.Background(), id)
+	if err != nil {
+		m.t.Fatal(err)
+	}
+	return u
+}
+
+// 防守一、三、五：建号、发设定码、把别人改成管理员，动手的人十分钟内要确认过是本人；
+// 不知道什么时候认证的（升级前的登录、服务账号这类没有登录的）一律过不了。没过时什么都不做
+func TestMembers_NeedRecentConfirmation(t *testing.T) {
+	m, ctx := newMembers(t), context.Background()
+	bob := m.local("bob", 1)
+	ago := func(d time.Duration, by model.Operator) model.Operator {
+		by.AuthenticatedAt = time.Now().Add(-d)
+		return by
+	}
+	stale := map[string]struct {
+		by   model.Operator
+		want model.ReauthRequired
+	}{
+		"过了十分钟":         {ago(11*time.Minute, m.ops), model.ReauthRequired{Method: model.ReauthPassword}},
+		"不知道什么时候认证的":    {model.Operator{UserID: m.ops.UserID, Kind: database.UserKindLocal}, model.ReauthRequired{Method: model.ReauthPassword}},
+		"经外部账号登录、过了十分钟": {ago(time.Hour, model.Operator{UserID: m.ops.UserID, Kind: database.UserKindSocial, Upstream: "google"}), model.ReauthRequired{Method: model.ReauthExternal, Provider: "google"}},
+		"服务账号":          {model.Operator{UserID: m.ops.UserID, Kind: database.UserKindService}, model.ReauthRequired{Method: model.ReauthPassword}},
+		"没有这个人":         {model.Operator{AuthenticatedAt: time.Now()}, model.ReauthRequired{Method: model.ReauthPassword}},
+	}
+	attempts := map[string]func(by model.Operator) error{
+		"建号": func(by model.Operator) error {
+			_, _, err := m.CreateMember(ctx, by, localaccounts.NewAccount{Username: "newbie", Role: 0})
+			return err
+		},
+		"建号时直接给管理员": func(by model.Operator) error {
+			_, _, err := m.CreateMember(ctx, by, localaccounts.NewAccount{Username: "newbie", Role: database.UserRoleAdmin})
+			return err
+		},
+		"发设定码":  func(by model.Operator) error { _, err := m.IssueSetupCode(ctx, by, bob, false); return err },
+		"按被盗重置": func(by model.Operator) error { _, err := m.IssueSetupCode(ctx, by, bob, true); return err },
+		"改成管理员": func(by model.Operator) error { return m.ChangeUserRole(ctx, by, bob, database.UserRoleAdmin) },
+	}
+	for who, s := range stale {
+		for what, attempt := range attempts {
+			var required *model.ReauthRequired
+			if err := attempt(s.by); !errors.As(err, &required) || *required != s.want {
+				t.Errorf("%s · %s：%v", who, what, err)
+			}
+		}
+	}
+	if people, _ := m.db.User.ListPeople(ctx); len(people) != 2 || m.get(bob).Role != 1 {
+		t.Errorf("没过时什么都不该做：%d 个人，bob %+v", len(people), m.get(bob))
+	}
+	for what, attempt := range attempts { // 阳性对照：刚确认过的都行（同名的号只建得成一个）
+		if err := attempt(m.ops); err != nil && !errors.Is(err, localaccount.CodeUsernameTaken) && what != "发设定码" && what != "按被盗重置" {
+			t.Errorf("%s：%v", what, err)
+		}
+	}
+	// 给不到管理员的等级、解锁、停用不用确认
+	carol := m.local("carol", 1)
+	old := ago(time.Hour, m.ops)
+	for what, err := range map[string]error{"改成 2 级": m.ChangeUserRole(ctx, old, carol, 2), "解锁": m.UnlockUser(ctx, old, carol), "停用": m.ChangeUserStatus(ctx, old, carol, 0)} {
+		if err != nil {
+			t.Errorf("%s：%v", what, err)
+		}
+	}
+}
+
+// 防守二：不能发给自己、别的管理员、用外部账号登录的；服务账号不归这里管
+func TestMembers_SetupCodeOnlyForOrdinaryLocalMembers(t *testing.T) {
+	m, ctx := newMembers(t), context.Background()
+	other, dana, bob := m.local("second", database.UserRoleAdmin), m.social("Dana", 1), m.local("bob", 2)
+	bot := &database.User{Username: "ci-bot", Status: 1}
+	if err := m.db.ServiceAccount.Create(ctx, bot); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		id     int64
+		reason model.MemberProtection
+	}{"自己": {m.ops.UserID, model.ProtectedSelf}, "别的管理员": {other, model.ProtectedAdmin}, "用外部账号登录的": {dana, model.ProtectedSocial}} {
+		var protected *model.MemberProtected
+		if _, err := m.IssueSetupCode(ctx, m.ops, c.id, true); !errors.As(err, &protected) || protected.Reason != c.reason {
+			t.Errorf("%s：%v", name, err)
+		}
+	}
+	for name, id := range map[string]int64{"服务账号": bot.ID, "没有的编号": 999} {
+		if _, err := m.IssueSetupCode(ctx, m.ops, id, false); !errors.Is(err, database.ErrUserNotFound) {
+			t.Errorf("%s：%v", name, err)
+		}
+	}
+	if code, err := m.IssueSetupCode(ctx, m.ops, bob, false); err != nil || code.Code == "" {
+		t.Errorf("2 级的本地账号可以：%v", err)
+	}
+}
+
+// 防守四：给普通成员发过的码，在他成了管理员之后不能再用；没作废成算失败、说得出来，可以再做一次
+func TestMembers_PromotionKillsPendingCodes(t *testing.T) {
+	broken := &failingDiscard{}
+	m := newMembers(t, func(a LocalAccounts) LocalAccounts { broken.LocalAccounts = a; return broken })
+	ctx := context.Background()
+	bob := m.local("bob", 1)
+	code, err := m.IssueSetupCode(ctx, m.ops, bob, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken.err = errors.New("db locked")
+	var kept *model.SetupCodesKept
+	if err := m.ChangeUserRole(ctx, m.ops, bob, database.UserRoleAdmin); !errors.As(err, &kept) || m.get(bob).Role != database.UserRoleAdmin {
+		t.Fatalf("没作废成要照实说：%v", err)
+	}
+	broken.err = nil
+	if err := m.ChangeUserRole(ctx, m.ops, bob, database.UserRoleAdmin); err != nil {
+		t.Fatalf("再做一次（等级已经是了，仍要作废）：%v", err)
+	}
+	if _, err := m.accounts.AcceptSetupCode(ctx, "bob", code.Code, "taken over by code", localaccounts.Client{}); !errors.Is(err, localaccount.CodeInvalidCode) {
+		t.Errorf("拿以前的码变成了管理员：%v", err)
+	}
+}
+
+type failingDiscard struct {
+	LocalAccounts
+	err error
+}
+
+func (f *failingDiscard) DiscardSetupCodes(ctx context.Context, id int64) error {
+	if f.err != nil {
+		return f.err
+	}
+	return f.LocalAccounts.DiscardSetupCodes(ctx, id)
+}
+
+// 发码与提成管理员并发很多轮：不管谁先谁后，管理员手里都不会留下能用的码
+func TestMembers_IssueRacingPromotion(t *testing.T) {
+	m, ctx := newMembers(t), context.Background()
+	usable, issued, refused := 0, 0, 0
+	for round := range 60 {
+		name := "member-" + string(rune('a'+round/26)) + string(rune('a'+round%26))
+		id := m.local(name, 1)
+		var code *localaccounts.SetupCode
+		var issueErr, promoteErr error
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			time.Sleep(time.Duration(round%5) * 200 * time.Microsecond)
+			code, issueErr = m.IssueSetupCode(ctx, m.ops, id, false)
+		})
+		wg.Go(func() {
+			time.Sleep(time.Duration(round%7) * 200 * time.Microsecond)
+			promoteErr = m.ChangeUserRole(ctx, m.ops, id, database.UserRoleAdmin)
+		})
+		wg.Wait()
+		if promoteErr != nil {
+			t.Fatal(promoteErr)
+		}
+		if issueErr != nil {
+			refused++
+			continue
+		}
+		issued++
+		if _, err := m.accounts.AcceptSetupCode(ctx, name, code.Code, "taken over by code", localaccounts.Client{}); err == nil {
+			usable++
+		}
+	}
+	if usable > 0 {
+		t.Errorf("%d 轮里拿码变成了管理员", usable)
+	}
+	t.Logf("发出去 %d 个（都已作废），当场没给的 %d 个", issued, refused)
+}
+
+// promoteBetween 判断与发码之间把他提成管理员
+type promoteBetween struct {
+	LocalAccounts
+	promote func()
+}
+
+func (p *promoteBetween) IssueSetupCode(ctx context.Context, actor, id int64, revokeNow bool) (*localaccounts.SetupCode, error) {
+	p.promote()
+	return p.LocalAccounts.IssueSetupCode(ctx, actor, id, revokeNow)
+}
+
+// 判断时还是普通成员、发出来时已经是管理员：码不交出去
+func TestMembers_PromotedWhileIssuing(t *testing.T) {
+	between := &promoteBetween{}
+	m := newMembers(t, func(a LocalAccounts) LocalAccounts { between.LocalAccounts = a; return between })
+	ctx := context.Background()
+	bob := m.local("bob", 1)
+	between.promote = func() {
+		if err := m.ChangeUserRole(ctx, m.ops, bob, database.UserRoleAdmin); err != nil {
+			t.Error(err)
+		}
+	}
+	var protected *model.MemberProtected
+	if code, err := m.IssueSetupCode(ctx, m.ops, bob, false); !errors.As(err, &protected) || code != nil {
+		t.Errorf("%+v %v", code, err)
+	}
+	var pending int
+	if err := m.db.Conn.QueryRow(`SELECT COUNT(*) FROM idp_local_codes WHERE consumed_at IS NULL`).Scan(&pending); err != nil || pending != 0 {
+		t.Errorf("还留着 %d 个没用掉的码 %v", pending, err)
+	}
+}
+
+// 停用账号：这个用户的全部网页登录立刻作废（重新启用也不复活）；只改等级不动登录
+func TestMembers_DisableRevokesAllSessions(t *testing.T) {
+	m, ctx := newMembers(t), context.Background()
+	bob := m.local("bob", 1)
+	a, _ := m.sessions.Start(ctx, m.get(bob), session.SignIn{Method: database.AuthMethodPassword})
+	b, _ := m.sessions.Start(ctx, m.get(bob), session.SignIn{Method: database.AuthMethodOIDC})
+	if err := m.ChangeUserRole(ctx, m.ops, bob, 2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.sessions.VerifyAccessToken(ctx, a.AccessToken); err != nil {
+		t.Errorf("只改等级不动登录：%v", err)
+	}
+	for _, status := range []int{0, 1} {
+		if err := m.ChangeUserStatus(ctx, m.ops, bob, status); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tok := range []*session.Tokens{a, b} {
+		if _, err := m.sessions.VerifyAccessToken(ctx, tok.AccessToken); !errors.Is(err, session.ErrSessionEnded) {
+			t.Errorf("停用过的账号，原来的登录都作废：%v", err)
+		}
+		if _, err := m.sessions.Refresh(ctx, tok.RefreshToken); !errors.Is(err, session.ErrSessionEnded) {
+			t.Errorf("刷新令牌也作废：%v", err)
+		}
+	}
+}
+
+// 只剩两个管理员时，两人同时把对方降级、停用、删掉（本地的与第三方的）很多轮：只成一个，总还剩一个启用中的
+func TestMembers_TwoAdminsAtOnce(t *testing.T) {
+	m, ctx := newMembers(t), context.Background()
+	actions := []func(by model.Operator, id int64) error{
+		func(by model.Operator, id int64) error { return m.ChangeUserRole(ctx, by, id, 1) },
+		func(by model.Operator, id int64) error { return m.ChangeUserStatus(ctx, by, id, 0) },
+		func(by model.Operator, id int64) error { return m.DeleteUser(ctx, by, id) },
+	}
+	if _, err := m.db.Conn.Exec(`UPDATE users SET role = 1`); err != nil {
+		t.Fatal(err)
+	}
+	for round := range 45 {
+		name := string(rune('a'+round/26)) + string(rune('a'+round%26))
+		x := m.operator(m.local("left-"+name, database.UserRoleAdmin))
+		create := m.local
+		if round%2 == 1 {
+			create = m.social
+		}
+		y := m.operator(create("right-"+name, database.UserRoleAdmin))
+		act := actions[round%3]
+		errs := make([]error, 2)
+		var wg sync.WaitGroup
+		wg.Go(func() { errs[0] = act(x, y.UserID) })
+		wg.Go(func() { errs[1] = act(y, x.UserID) })
+		wg.Wait()
+		people, _ := m.db.User.ListPeople(ctx)
+		active := 0
+		for _, u := range people {
+			if u.Role == database.UserRoleAdmin && u.Status == 1 {
+				active++
+			}
+		}
+		if active != 1 || (errs[0] == nil) == (errs[1] == nil) {
+			t.Fatalf("第 %d 轮：剩 %d 个启用中的管理员，%v / %v", round, active, errs[0], errs[1])
+		}
+		if loser := errors.Join(errs...); !errors.Is(loser, database.ErrLastActiveAdmin) {
+			t.Fatalf("第 %d 轮没成的那个：%v", round, loser)
+		}
+		if _, err := m.db.Conn.Exec(`UPDATE users SET role = 1`); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// 删人：本地账号的口令与码一起清，第三方账号的外部身份一起删；不能删自己；没有这个人
+func TestMembers_Delete(t *testing.T) {
+	m, ctx := newMembers(t), context.Background()
+	bob, dana := localaccountstest.Member(t, m.accounts, "bob", memberPassword, 1), m.social("Dana", 1)
+	for name, id := range map[string]int64{"本地": bob, "第三方": dana} {
+		if err := m.DeleteUser(ctx, m.ops, id); err != nil || m.get(id) != nil {
+			t.Errorf("%s：%v", name, err)
+		}
+		if err := m.DeleteUser(ctx, m.ops, id); !errors.Is(err, database.ErrUserNotFound) {
+			t.Errorf("%s再删一次：%v", name, err)
+		}
+	}
+	if holders, _ := m.db.LocalAccount.PasswordHolders(ctx); len(holders) != 0 {
+		t.Errorf("口令没清：%v", holders)
+	}
+	var passwords int
+	if err := m.db.Conn.QueryRow(`SELECT COUNT(*) FROM idp_local_passwords`).Scan(&passwords); err != nil || passwords != 0 {
+		t.Errorf("口令的表里还有 %d 行 %v", passwords, err)
+	}
+	var protected *model.MemberProtected
+	if err := m.DeleteUser(ctx, m.ops, m.ops.UserID); !errors.As(err, &protected) {
+		t.Errorf("删自己：%v", err)
+	}
+}

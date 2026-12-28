@@ -32,6 +32,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	accountHandler "AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master_v2/gateway/handler/aiops"
 	"AtlHyper/atlhyper_master_v2/github"
@@ -54,6 +55,7 @@ type Server struct {
 	analyzeTrigger     aiopsHandler.AnalyzeTrigger
 	ghClient           github.Client
 	externalLogin      *externallogin.ExternalLogin
+	localAccounts      accountHandler.LocalAccounts
 	notifyTester       adminHandler.NotifyTester
 	planner            actions.Planner
 	autonomy           actions.AutonomySettings
@@ -94,6 +96,7 @@ type Config struct {
 	AnalyzeTrigger aiopsHandler.AnalyzeTrigger  // 可选，nil 表示深度分析未启用
 	GitHubClient   github.Client                // 可选，nil 表示 GitHub 集成未配置
 	ExternalLogin  *externallogin.ExternalLogin // 可选，nil 表示外部登录未启用
+	LocalAccounts  accountHandler.LocalAccounts // 本地账号：登录、设密码、改密码（必填）
 	NotifyTester   adminHandler.NotifyTester    // 可选，nil 表示接收人测试发送不可用
 	Planner        actions.Planner              // 可选，nil 表示方案功能没有接上
 	Autonomy       actions.AutonomySettings     // 可选，nil 表示档位设置没有接上
@@ -143,6 +146,7 @@ func NewServer(cfg Config) *Server {
 		analyzeTrigger:     cfg.AnalyzeTrigger,
 		ghClient:           cfg.GitHubClient,
 		externalLogin:      cfg.ExternalLogin,
+		localAccounts:      cfg.LocalAccounts,
 		notifyTester:       cfg.NotifyTester,
 		planner:            cfg.Planner,
 		autonomy:           cfg.Autonomy,
@@ -182,6 +186,7 @@ func (s *Server) Start() error {
 	router := NewRouter(s.service, s.database, s.aiService, s.analyzeTrigger, s.ghClient, s.sessions)
 	s.router = router
 	router.SetExternalLogin(s.externalLogin)
+	router.SetLocalAccounts(s.localAccounts)
 	router.SetNotifyTester(s.notifyTester)
 	router.SetPlanner(s.planner)
 	router.SetAutonomy(s.autonomy)

@@ -330,12 +330,21 @@ func TestRoutes_GuestCannotWrite(t *testing.T) {
 		"POST /api/v2/user/login":           true,
 		"POST /api/v2/auth/session/refresh": true, // 凭 Cookie 里的刷新令牌，另有防跨站的请求头
 		"POST /api/v2/auth/session/logout":  true,
+		"POST /api/v2/auth/setup":           true, // 凭管理员转交的设定码设密码
 	}
+	signedIn := 0
 	for _, s := range r.specs {
 		if s.method == http.MethodGet {
 			continue
 		}
 		key := s.method + " " + s.path
+		if s.signedIn { // 只碰本人自己的账号：不看等级，但一定要登录
+			signedIn++
+			if got := call(t, h, s.method, s.path, 0); got != http.StatusUnauthorized {
+				t.Errorf("访客 %s = %d, want 401", key, got)
+			}
+			continue
+		}
 		if s.perm == "" {
 			if !openWrites[key] {
 				t.Errorf("无需主体的写方法不在白名单里: %s", key)
@@ -348,6 +357,9 @@ func TestRoutes_GuestCannotWrite(t *testing.T) {
 		if got := call(t, h, s.method, probePath(s.path), 0); got != http.StatusUnauthorized {
 			t.Errorf("访客 %s = %d, want 401", key, got)
 		}
+	}
+	if signedIn != 2 {
+		t.Errorf("要登录、不看等级的写接口有 %d 个：只该是改自己的密码与确认是本人", signedIn)
 	}
 }
 
@@ -372,6 +384,10 @@ func TestRoutes_PrivilegedNonGetAudited(t *testing.T) {
 		minLevel[g.Permission] = g.MinLevel
 	}
 	for _, s := range r.specs {
+		// 交口令、设定码的：一律审计，而且不记请求体
+		if key := s.method + " " + s.path; (s.signedIn || key == "POST /api/v2/user/login" || key == "POST /api/v2/auth/setup") && (!s.audited || !s.credentials) {
+			t.Errorf("要审计、不记请求体: %s", key)
+		}
 		if s.method == http.MethodGet || s.perm == "" {
 			continue
 		}

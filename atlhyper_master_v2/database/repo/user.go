@@ -18,32 +18,51 @@ func newUserRepo(db *sql.DB, dialect database.UserDialect) *userRepo {
 	return &userRepo{db: db, dialect: dialect}
 }
 
-// Create 建本地账号：方言一律写 kind = local
-func (r *userRepo) Create(ctx context.Context, user *database.User) error {
-	query, args := r.dialect.Insert(user)
-	result, err := r.db.ExecContext(ctx, query, args...)
-	if err != nil {
+func (r *userRepo) ChangeRole(ctx context.Context, id int64, role int) error {
+	query, args := r.dialect.ChangeRole(id, role)
+	return r.guarded(ctx, r.db, id, query, args)
+}
+
+func (r *userRepo) ChangeStatus(ctx context.Context, id int64, status int) error {
+	query, args := r.dialect.ChangeStatus(id, status)
+	return r.guarded(ctx, r.db, id, query, args)
+}
+
+// execer *sql.DB 或 *sql.Tx
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+// guarded 执行一条带「至少留一个启用中的管理员」条件的写；一行都没改时说明是哪一种
+func (r *userRepo) guarded(ctx context.Context, on execer, id int64, query string, args []any) error {
+	n, err := affected(on.ExecContext(ctx, query, args...))
+	if err != nil || n > 0 {
 		return err
 	}
-	id, _ := result.LastInsertId()
-	user.ID = id
-	user.Kind = database.UserKindLocal
-	return nil
+	query, args = r.dialect.SelectByID(id)
+	user, err := r.queryOne(ctx, on, query, args...)
+	switch {
+	case err != nil:
+		return err
+	case user == nil || !user.IsPerson():
+		return database.ErrUserNotFound
+	}
+	return database.ErrLastActiveAdmin
 }
 
-func (r *userRepo) Update(ctx context.Context, user *database.User) error {
-	query, args := r.dialect.Update(user)
-	_, err := r.db.ExecContext(ctx, query, args...)
-	return err
-}
-
-// Delete 外部身份与账号同一个事务里删：只删掉一边的话，这个人再登录时要么撞唯一约束，要么指向不存在的账号
+// Delete 先停用（带着同一个条件，也先拿到写锁），再在同一个事务里删外部身份与账号：只删掉一边的话，
+// 这个人再登录时要么撞唯一约束，要么指向不存在的账号
 func (r *userRepo) Delete(ctx context.Context, id int64) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() // 提交后为空操作
+	query, args := r.dialect.ChangeStatus(id, database.UserStatusDisabled)
+	if err := r.guarded(ctx, tx, id, query, args); err != nil {
+		return err
+	}
 	for _, statement := range []func(int64) (string, []any){r.dialect.DeleteIdentities, r.dialect.Delete} {
 		query, args := statement(id)
 		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
@@ -55,17 +74,12 @@ func (r *userRepo) Delete(ctx context.Context, id int64) error {
 
 func (r *userRepo) GetByID(ctx context.Context, id int64) (*database.User, error) {
 	query, args := r.dialect.SelectByID(id)
-	return r.queryOne(ctx, query, args...)
+	return r.queryOne(ctx, r.db, query, args...)
 }
 
 func (r *userRepo) GetByUsername(ctx context.Context, username string) (*database.User, error) {
 	query, args := r.dialect.SelectByUsername(username)
-	return r.queryOne(ctx, query, args...)
-}
-
-func (r *userRepo) GetByUsernameForPasswordLogin(ctx context.Context, username string) (*database.User, error) {
-	query, args := r.dialect.SelectByUsernameForPasswordLogin(username)
-	return r.queryOne(ctx, query, args...)
+	return r.queryOne(ctx, r.db, query, args...)
 }
 
 func (r *userRepo) ListPeople(ctx context.Context) ([]*database.User, error) {
@@ -87,14 +101,8 @@ func (r *userRepo) ListPeople(ctx context.Context) ([]*database.User, error) {
 	return users, rows.Err()
 }
 
-func (r *userRepo) UpdateLastLogin(ctx context.Context, id int64, ip string) error {
-	query, args := r.dialect.UpdateLastLogin(id, ip)
-	_, err := r.db.ExecContext(ctx, query, args...)
-	return err
-}
-
-func (r *userRepo) queryOne(ctx context.Context, query string, args ...any) (*database.User, error) {
-	rows, err := r.db.QueryContext(ctx, query, args...)
+func (r *userRepo) queryOne(ctx context.Context, on execer, query string, args ...any) (*database.User, error) {
+	rows, err := on.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

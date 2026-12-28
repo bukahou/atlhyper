@@ -1,77 +1,12 @@
-// seed.go 种子数据：第一个管理员、内置模型目录、默认角色预算。只补缺的默认值，可重复执行。
+// seed.go 种子数据：内置模型目录、默认角色预算。只补缺的默认值，可重复执行。
+// 第一个管理员要口令的规则，由 auth/localaccounts 建（主控启动时，迁移之后）。
 
 package sqlite
 
 import (
 	"database/sql"
-	"errors"
-	"fmt"
 	"time"
-
-	"golang.org/x/crypto/bcrypt"
-
-	"AtlHyper/atlhyper_master_v2/auth/accountname"
-	"AtlHyper/atlhyper_master_v2/config"
-	"AtlHyper/atlhyper_master_v2/database"
-	"AtlHyper/common/logger"
 )
-
-// initDefaultAdmin 初始化默认管理员用户
-// 从 config.GlobalConfig.Admin 读取配置
-// 如果用户已存在则跳过
-func initDefaultAdmin(db *sql.DB) error {
-	adminCfg := config.GlobalConfig.Admin
-	if adminCfg.Username == "" || adminCfg.Password == "" {
-		log.Info("未配置默认管理员，跳过创建")
-		return nil
-	}
-
-	// 检查用户是否已存在（username 唯一）
-	var existingID int64
-	err := db.QueryRow("SELECT id FROM users WHERE username = ?", adminCfg.Username).Scan(&existingID)
-	switch {
-	case err == nil:
-		log.Info("管理员用户已存在，跳过创建", "user_id", existingID, logger.KeyUsername, adminCfg.Username)
-		if problem := accountname.Problem(adminCfg.Username); problem != "" {
-			// 已有的行不改：改了账号名，原来的人就登不进了
-			log.Warn("已有的管理员账号不合现在的账号规则（只许小写字母、数字和 . _ -）：登录按原样比对，照常可用",
-				"user_id", existingID, logger.KeyUsername, adminCfg.Username, "problem", problem)
-		}
-		return nil
-	case !errors.Is(err, sql.ErrNoRows):
-		return err
-	}
-	// 新建时照页面建号的同一套账号规则：不合的启动失败（不建一个与登录锁定按小写计数对不上的账号）
-	if problem := accountname.Problem(adminCfg.Username); problem != "" {
-		return fmt.Errorf("MASTER_ADMIN_USERNAME 不合账号规则（%s）：%d–%d 个字符，只许小写字母、数字和 . _ -，以字母或数字开头",
-			problem, accountname.MinLen, accountname.MaxLen)
-	}
-
-	// 加密密码
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(adminCfg.Password), bcrypt.DefaultCost)
-	if err != nil {
-		log.Error("密码加密失败", "err", err)
-		return err
-	}
-
-	// 插入默认管理员
-	now := utcStamp(time.Now())
-	res, err := db.Exec(`
-		INSERT INTO users (kind, username, password_hash, display_name, role, status, created_at, updated_at)
-		VALUES (?, ?, ?, ?, 3, 1, ?, ?)`,
-		database.UserKindLocal, adminCfg.Username, string(hashedPassword), adminCfg.DisplayName, now, now)
-	if err != nil {
-		log.Error("创建默认管理员失败", "err", err)
-		return err
-	}
-	id, err := res.LastInsertId()
-	if err != nil {
-		return fmt.Errorf("读取默认管理员的编号: %w", err)
-	}
-
-	log.Info("已创建默认管理员", "user_id", id, logger.KeyUsername, adminCfg.Username)
-	return nil
-}
 
 // initDefaultAIModels 初始化默认 AI 模型列表
 // 逐行 INSERT OR IGNORE（用户 2026-10-12 裁定 D2）：每次启动补齐缺失的内置模型，

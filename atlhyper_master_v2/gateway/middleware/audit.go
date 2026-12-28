@@ -25,6 +25,8 @@ type AuditConfig struct {
 	Resource string // 资源类型：user, command, notify, cluster
 	// OnDemand 只在处理函数调了 KeepAuditRecord 时才记（高频、绝大多数不值得记的入口用，如刷新登录）
 	OnDemand bool
+	// Credentials 请求体里随便哪一格都可能是误填的口令（登录名那一格常有人填成口令）：不记请求体的内容
+	Credentials bool
 }
 
 // AuditRepository 审计日志仓库接口（避免循环依赖）
@@ -134,7 +136,9 @@ func (a *AuditRecorder) Record(config AuditConfig) func(http.HandlerFunc) http.H
 
 			var sanitizedBody string
 			if captured != nil {
-				if captured.overflow {
+				if config.Credentials {
+					sanitizedBody = "[可能带着密码，未记录内容]"
+				} else if captured.overflow {
 					sanitizedBody = "[请求体过大，未记录内容]"
 				} else {
 					sanitizedBody = sanitizeRequestBody(captured.buf.String())

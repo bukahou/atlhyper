@@ -47,7 +47,7 @@ func (f *fakeSessions) End(_ context.Context, token string) (*database.User, err
 	return f.endUser, nil
 }
 
-var alice = &database.User{ID: 7, Username: "alice", DisplayName: "Alice", Role: 1, Status: 1}
+var alice = &database.User{ID: 7, Username: "alice", DisplayName: "Alice", Role: 1, Status: 1, Kind: database.UserKindLocal}
 
 func newSessionFixture() *fakeSessions {
 	return &fakeSessions{
@@ -100,7 +100,7 @@ func TestSessionRefresh_RotatesCookieAndReturnsAccessToken(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	contract.AssertResponse(t, http.MethodPost, "/api/v2/auth/session/refresh", http.StatusOK, rec.Body.Bytes())
+	contract.AssertValid(t, http.MethodPost, "/api/v2/auth/session/refresh", http.StatusOK, rec.Body.Bytes())
 	var body SessionResponse
 	_ = json.Unmarshal(rec.Body.Bytes(), &body)
 	if body.Data.AccessToken != "access-placeholder-not-a-real-jwt" || body.Data.ExpiresIn != 900 || body.Data.User.Username != "alice" {

@@ -63,7 +63,7 @@ func TestReplace_NeedsALiveSessionOfTheSameUser(t *testing.T) {
 		t.Errorf("作废了的：%v", err)
 	}
 	bob := &database.User{Username: "bob", Role: 1, Status: 1}
-	if err := db.User.Create(ctx, bob); err != nil {
+	if err := db.LocalAccount.Create(ctx, bob); err != nil {
 		t.Fatal(err)
 	}
 	alices := mustStart(t, m, u)

@@ -5,8 +5,6 @@ import (
 	"errors"
 	"testing"
 
-	"golang.org/x/crypto/bcrypt"
-
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
@@ -24,8 +22,8 @@ func createServiceAccount(t *testing.T, db *database.DB, name string, role int) 
 
 func createHuman(t *testing.T, db *database.DB, name string) *database.User {
 	t.Helper()
-	user := &database.User{Username: name, PasswordHash: "placeholder-not-a-real-hash", Role: 3, Status: database.UserStatusActive}
-	if err := db.User.Create(context.Background(), user); err != nil {
+	user := &database.User{Username: name, Role: 3, Status: database.UserStatusActive}
+	if err := db.LocalAccount.Create(context.Background(), user); err != nil {
 		t.Fatal(err)
 	}
 	return user
@@ -50,23 +48,17 @@ func TestServiceAccount_CreateAndGet(t *testing.T) {
 	}
 }
 
-// 服务账号不能密码登录：库里的口令哈希是占位值（任何口令都比对不上），密码登录的查询也把它当作不存在
+// 服务账号没有口令：那一列是占位的，按本地账号去找也找不到它
 func TestServiceAccount_CannotPasswordLogin(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
 	created := createServiceAccount(t, db, "chatbot", 0)
-
-	stored, _ := db.User.GetByID(ctx, created.ID)
-	if stored.PasswordHash != database.ServiceAccountPasswordHash {
-		t.Errorf("password_hash = %q, want 占位值", stored.PasswordHash)
+	var stored string
+	if err := db.Conn.QueryRow(`SELECT password_hash FROM users WHERE id = ?`, created.ID).Scan(&stored); err != nil || stored != database.ServiceAccountPasswordHash {
+		t.Errorf("password_hash = %q, want 占位值（%v）", stored, err)
 	}
-	for _, password := range []string{"", database.ServiceAccountPasswordHash, "placeholder-not-a-real-password"} {
-		if bcrypt.CompareHashAndPassword([]byte(stored.PasswordHash), []byte(password)) == nil {
-			t.Errorf("占位值不应与任何口令相符：%q", password)
-		}
-	}
-	if user, err := db.User.GetByUsernameForPasswordLogin(ctx, "chatbot"); err != nil || user != nil {
-		t.Errorf("密码登录应查不到服务账号：%+v, %v", user, err)
+	if user, err := db.LocalAccount.GetByUsername(ctx, "chatbot"); err != nil || user != nil {
+		t.Errorf("应查不到服务账号：%+v, %v", user, err)
 	}
 }
 
@@ -178,11 +170,10 @@ func TestUserWrites_OnlyAffectHumans(t *testing.T) {
 	ctx := context.Background()
 	account := createServiceAccount(t, db, "chatbot", 1)
 
-	if err := db.User.Update(ctx, &database.User{ID: account.ID, Role: 3, Status: database.UserStatusActive}); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.User.Delete(ctx, account.ID); err != nil {
-		t.Fatal(err)
+	for name, err := range map[string]error{"改等级": db.User.ChangeRole(ctx, account.ID, 3), "停用": db.User.ChangeStatus(ctx, account.ID, 0), "删除": db.User.Delete(ctx, account.ID)} {
+		if !errors.Is(err, database.ErrUserNotFound) {
+			t.Errorf("%s：%v，应当说没有这个用户", name, err)
+		}
 	}
 	got, _ := db.ServiceAccount.GetByID(ctx, account.ID)
 	if got == nil || got.Role != 1 {
@@ -194,8 +185,8 @@ func TestUserWrites_OnlyAffectHumans(t *testing.T) {
 func TestUserCreate_AlwaysLocal(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-	local := &database.User{Username: "local", PasswordHash: "x", Status: 1, Kind: database.UserKindService}
-	if err := db.User.Create(ctx, local); err != nil {
+	local := &database.User{Username: "local", Status: 1, Kind: database.UserKindService}
+	if err := db.LocalAccount.Create(ctx, local); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := db.User.GetByID(ctx, local.ID); got == nil || got.Kind != database.UserKindLocal || local.Kind != database.UserKindLocal {

@@ -1,45 +1,41 @@
 package admin
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// 用户管理：列表与改角色 / 状态 / 删除的响应与规格一致
+// 用户管理：改角色 / 状态 / 删除 / 解锁的响应与规格一致
 func TestUserEndpoints_MatchSpec(t *testing.T) {
-	users := lastAdminFixture()
-	at := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
-	users.users[2].LastLoginAt = &at
-	h := NewUserHandler(users, users, nil)
-
-	rec := httptest.NewRecorder()
-	h.List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/user/list", nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("list：%d %s", rec.Code, rec.Body)
-	}
-	contract.AssertResponse(t, http.MethodGet, "/api/v2/user/list", http.StatusOK, rec.Body.Bytes())
-
+	r := newMemberRig(t)
+	id := func(format string, id int64) string { return fmt.Sprintf(format, id) }
 	cases := []struct {
 		path   string
 		handle http.HandlerFunc
 		body   string
 		status int
 	}{
-		{"/api/v2/user/update-role", h.UpdateRole, `{"userId":2,"role":2}`, 200},
-		{"/api/v2/user/update-status", h.UpdateStatus, `{"userId":2,"status":0}`, 200},
-		{"/api/v2/user/delete", h.Delete, `{"userId":2}`, 200},
-		{"/api/v2/user/update-role", h.UpdateRole, `{"userId":1,"role":1}`, 409},
-		{"/api/v2/user/update-status", h.UpdateStatus, `{"userId":99,"status":0}`, 400},
-		{"/api/v2/user/delete", h.Delete, `{"userId":99}`, 400},
+		{"/api/v2/user/update-role", r.UpdateRole, id(`{"userId":%d,"role":2}`, r.dana), 200},
+		{"/api/v2/user/unlock", r.Unlock, id(`{"userId":%d}`, r.viewer), 200},
+		{"/api/v2/user/unlock", r.Unlock, id(`{"userId":%d}`, r.dana), 409},
+		{"/api/v2/user/update-status", r.UpdateStatus, id(`{"userId":%d,"status":0}`, r.dana), 200},
+		{"/api/v2/user/delete", r.Delete, id(`{"userId":%d}`, r.dana), 200},
+		{"/api/v2/user/delete", r.Delete, id(`{"userId":%d}`, r.viewer), 200},
+		{"/api/v2/user/delete", r.Delete, id(`{"userId":%d}`, r.viewer), 404},
+		{"/api/v2/user/update-role", r.UpdateRole, id(`{"userId":%d,"role":1}`, r.ops), 409},
+		{"/api/v2/user/update-status", r.UpdateStatus, id(`{"userId":%d,"status":0}`, r.ops), 409},
+		{"/api/v2/user/delete", r.Delete, id(`{"userId":%d}`, r.ops), 409},
+		{"/api/v2/user/delete", r.Delete, `{}`, 400},
 	}
 	for _, c := range cases {
-		rec := post(c.handle, c.body)
+		rec := r.post(c.handle, c.body)
 		if rec.Code != c.status {
 			t.Errorf("%s %s：%d %s", c.path, c.body, rec.Code, rec.Body)
 			continue
@@ -50,31 +46,24 @@ func TestUserEndpoints_MatchSpec(t *testing.T) {
 
 // 角色与状态必填：缺了不能当成 0（降成 Member / 禁用）去执行
 func TestUserUpdates_RequireRoleAndStatus(t *testing.T) {
-	cases := []struct {
-		name string
-		call func(h *UserHandler) *httptest.ResponseRecorder
+	r := newMemberRig(t)
+	for name, call := range map[string]struct {
+		handle http.HandlerFunc
+		body   string
 	}{
-		{"缺 role", func(h *UserHandler) *httptest.ResponseRecorder { return post(h.UpdateRole, `{"userId":2}`) }},
-		{"缺 status", func(h *UserHandler) *httptest.ResponseRecorder { return post(h.UpdateStatus, `{"userId":2}`) }},
-		{"role 越界", func(h *UserHandler) *httptest.ResponseRecorder { return post(h.UpdateRole, `{"userId":2,"role":4}`) }},
-		{"status 越界", func(h *UserHandler) *httptest.ResponseRecorder {
-			return post(h.UpdateStatus, `{"userId":2,"status":2}`)
-		}},
+		"缺 role":    {r.UpdateRole, `{"userId":%d}`},
+		"缺 status":  {r.UpdateStatus, `{"userId":%d}`},
+		"role 越界":   {r.UpdateRole, `{"userId":%d,"role":4}`},
+		"status 越界": {r.UpdateStatus, `{"userId":%d,"status":2}`},
+	} {
+		rec := r.post(call.handle, fmt.Sprintf(call.body, r.viewer))
+		if u := r.user(t, r.viewer); rec.Code != http.StatusBadRequest || u.Role != middleware.RoleViewer || u.Status != 1 {
+			t.Errorf("%s：%d，%+v", name, rec.Code, u)
+		}
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			users := lastAdminFixture()
-			rec := c.call(NewUserHandler(users, users, nil))
-			if rec.Code != http.StatusBadRequest || len(users.updated) != 0 {
-				t.Errorf("status = %d updated=%d, want 400 且什么都没改", rec.Code, len(users.updated))
-			}
-		})
-	}
-
-	users := lastAdminFixture()
-	if rec := post(NewUserHandler(users, users, nil).UpdateRole, `{"userId":2,"role":0}`); rec.Code != http.StatusOK ||
-		len(users.updated) != 1 || users.updated[0].Role != 0 {
-		t.Errorf("明确给 0（Member）要照改：%d updated=%v", rec.Code, users.updated)
+	// 阳性对照：0 是有效值
+	if rec := r.post(r.UpdateRole, fmt.Sprintf(`{"userId":%d,"role":0}`, r.viewer)); rec.Code != http.StatusOK || r.user(t, r.viewer).Role != 0 {
+		t.Errorf("role = 0 应当生效：%d", rec.Code)
 	}
 }
 

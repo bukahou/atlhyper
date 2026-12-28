@@ -1,56 +1,189 @@
 // atlhyper_master_v2/service/operations/user.go
-// OpsUser 实现 — 用户写入
+// OpsUser 实现 — 成员管理的写入
 //
-// admin 下用户接口（user*.go）的写入都经这里，Gateway 不直接访问数据库。
-// 密码哈希与权限校验仍在 handler，此处只做数据存取。
+// 能给一个人发设定码，就等于能变成那个人。所以这几件一起守，都在这个文件里：
+//  1. 建号（会交回设定码）、发设定码、把别人改成管理员，动手的人要刚确认过是本人
+//  2. 不能发给自己、别的管理员、用外部账号登录的（没有密码）；服务账号不归这里管
+//  3. 有人成了管理员，他手里没用掉的设定码作废：发出去时他还不是
+//
+// 「至少留一个启用中的管理员」写在改库的语句里（database.UserRepository）
 package operations
 
 import (
 	"context"
 	"fmt"
+	"time"
 
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/common/logger"
 )
 
-// SessionRevoker 作废一个用户的全部网页登录（auth/session.Manager 满足）
-type SessionRevoker interface {
+// MemberSessions 网页登录那一面（auth/session.Manager 满足）
+type MemberSessions interface {
+	// RevokeUser 作废一个用户的全部网页登录
 	RevokeUser(ctx context.Context, userID int64, reason string) (int64, error)
+	// ConfirmedRecently 认证时刻是 at 的登录，算不算刚确认过是本人
+	ConfirmedRecently(at time.Time) bool
 }
 
-// UserService 用户写入操作
+// LocalAccounts 本地账号的口令那一面（auth/localaccounts.LocalAccounts 满足）
+type LocalAccounts interface {
+	Create(ctx context.Context, actorID int64, n localaccounts.NewAccount) (int64, error)
+	IssueSetupCode(ctx context.Context, actorID, userID int64, revokeNow bool) (*localaccounts.SetupCode, error)
+	DiscardSetupCodes(ctx context.Context, userID int64) error
+	Unlock(ctx context.Context, actorID int64, username string) error
+	Delete(ctx context.Context, actorID, userID int64, disable func(ctx context.Context) error) error
+}
+
+var memberLog = logger.Module("Members")
+
+// UserService 成员管理的写入操作
 type UserService struct {
-	userRepo database.UserRepository
-	sessions SessionRevoker
+	users    database.UserRepository
+	sessions MemberSessions
+	accounts LocalAccounts
 }
 
 // NewUserService 创建 UserService
-func NewUserService(userRepo database.UserRepository, sessions SessionRevoker) *UserService {
-	return &UserService{userRepo: userRepo, sessions: sessions}
+func NewUserService(users database.UserRepository, sessions MemberSessions, accounts LocalAccounts) *UserService {
+	return &UserService{users: users, sessions: sessions, accounts: accounts}
 }
 
-func (s *UserService) CreateUser(ctx context.Context, user *database.User) error {
-	return s.userRepo.Create(ctx, user)
+// CreateMember 建一个本地账号并发给他设口令的码（管理员不知道、也定不了他的口令）。
+// 账号建好了而码没发出来时，码为 nil、错误也为 nil：再给他发一次就行
+func (s *UserService) CreateMember(ctx context.Context, by model.Operator, n localaccounts.NewAccount) (id int64, code *localaccounts.SetupCode, err error) {
+	if err := s.requireRecent(by); err != nil {
+		return 0, nil, err
+	}
+	if id, err = s.accounts.Create(ctx, by.UserID, n); err != nil {
+		return 0, nil, err
+	}
+	code, err = s.accounts.IssueSetupCode(ctx, by.UserID, id, false)
+	if err != nil {
+		memberLog.ErrorContext(ctx, "账号建好了，设定码没发出来", "user_id", id, "err", err)
+		return id, nil, nil
+	}
+	return id, code, nil
 }
 
-// UpdateUser 改账号；停用时（Status != 1）同时作废这个用户的全部网页登录，重新启用也不复活
-func (s *UserService) UpdateUser(ctx context.Context, user *database.User) error {
-	if err := s.userRepo.Update(ctx, user); err != nil {
+// IssueSetupCode 给一个本地账号发设口令的码，以前发的作废。revokeNow = 怀疑被盗：旧口令当场作废、他的登录全部退出
+func (s *UserService) IssueSetupCode(ctx context.Context, by model.Operator, userID int64, revokeNow bool) (*localaccounts.SetupCode, error) {
+	if err := s.requireRecent(by); err != nil {
+		return nil, err
+	}
+	if err := s.mayIssueTo(ctx, by, userID); err != nil {
+		return nil, err
+	}
+	code, err := s.accounts.IssueSetupCode(ctx, by.UserID, userID, revokeNow)
+	if err != nil {
+		return nil, err
+	}
+	// 判断与发码之间他可能刚成了管理员：再看一次，是的话这个码不交出去。
+	// 改等级那一边先改等级、再作废码（见 ChangeUserRole），两边不管谁先谁后，管理员手里都不会留下能用的码
+	if err := s.mayIssueTo(ctx, by, userID); err != nil {
+		if discardErr := s.accounts.DiscardSetupCodes(context.WithoutCancel(ctx), userID); discardErr != nil {
+			memberLog.WarnContext(ctx, "没交出去的设定码没作废成（没有人知道它，一天后过期）", "user_id", userID, "err", discardErr)
+		}
+		return nil, err
+	}
+	return code, nil
+}
+
+func (s *UserService) mayIssueTo(ctx context.Context, by model.Operator, userID int64) error {
+	target, err := s.member(ctx, userID)
+	if err != nil {
 		return err
 	}
-	if user.Status == 1 {
-		return nil
+	if refused := localaccounts.RefuseSetupCode(by.UserID, target); refused != "" {
+		return &model.MemberProtected{Reason: refused}
 	}
-	if _, err := s.sessions.RevokeUser(ctx, user.ID, database.SessionRevokeUserDisabled); err != nil {
+	return nil
+}
+
+// ChangeUserRole 改等级。改成管理员要刚确认过是本人；改完把他没用掉的设定码作废，没作废成算失败（SetupCodesKept），可以再做一次
+func (s *UserService) ChangeUserRole(ctx context.Context, by model.Operator, userID int64, role int) error {
+	if role == database.UserRoleAdmin {
+		if err := s.requireRecent(by); err != nil {
+			return err
+		}
+	}
+	if err := s.users.ChangeRole(ctx, userID, role); err != nil || role != database.UserRoleAdmin {
+		return err
+	}
+	if err := s.accounts.DiscardSetupCodes(context.WithoutCancel(ctx), userID); err != nil {
+		return &model.SetupCodesKept{Err: err}
+	}
+	return nil
+}
+
+// ChangeUserStatus 启用或停用；停用时同时作废这个用户的全部网页登录，重新启用也不复活
+func (s *UserService) ChangeUserStatus(ctx context.Context, by model.Operator, userID int64, status int) error {
+	if status == database.UserStatusActive {
+		return s.users.ChangeStatus(ctx, userID, status)
+	}
+	if userID == by.UserID {
+		return &model.MemberProtected{Reason: model.ProtectedSelf}
+	}
+	if err := s.users.ChangeStatus(ctx, userID, status); err != nil {
+		return err
+	}
+	if _, err := s.sessions.RevokeUser(ctx, userID, database.SessionRevokeUserDisabled); err != nil {
 		return fmt.Errorf("停用后作废登录: %w", err)
 	}
 	return nil
 }
 
-// DeleteUser 删除用户，连同它的外部身份与全部登录；同一个外部身份之后再登录是一个新的 0 级账号
-func (s *UserService) DeleteUser(ctx context.Context, id int64) error {
-	return s.userRepo.Delete(ctx, id)
+// DeleteUser 删除用户，连同它的全部登录。本地账号的口令与设定码一起清；第三方账号的外部身份一起删，
+// 同一个外部身份之后再登录是一个新的 0 级账号。做到一半失败时账号停在停用，再删一次接着做
+func (s *UserService) DeleteUser(ctx context.Context, by model.Operator, userID int64) error {
+	if userID == by.UserID {
+		return &model.MemberProtected{Reason: model.ProtectedSelf}
+	}
+	target, err := s.member(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if target.Kind != database.UserKindLocal {
+		return s.users.Delete(ctx, userID)
+	}
+	return s.accounts.Delete(ctx, by.UserID, userID, func(ctx context.Context) error {
+		return s.users.ChangeStatus(ctx, userID, database.UserStatusDisabled)
+	})
 }
 
-func (s *UserService) UpdateUserLastLogin(ctx context.Context, id int64, ip string) error {
-	return s.userRepo.UpdateLastLogin(ctx, id, ip)
+// UnlockUser 解开一个本地账号连续输错的锁定
+func (s *UserService) UnlockUser(ctx context.Context, by model.Operator, userID int64) error {
+	target, err := s.member(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if target.Kind != database.UserKindLocal {
+		return &model.MemberProtected{Reason: model.ProtectedSocial}
+	}
+	return s.accounts.Unlock(ctx, by.UserID, target.Username)
+}
+
+// member 成员管理只管人：不存在、或该 id 是服务账号都是 ErrUserNotFound
+func (s *UserService) member(ctx context.Context, id int64) (*database.User, error) {
+	u, err := s.users.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("读账号: %w", err)
+	}
+	if u == nil || !u.IsPerson() {
+		return nil, database.ErrUserNotFound
+	}
+	return u, nil
+}
+
+// requireRecent 动手的人刚确认过是本人才放行。不知道什么时候认证的（升级前的登录、不是网页登录进来的）一律过不了
+func (s *UserService) requireRecent(by model.Operator) error {
+	if by.UserID != 0 && s.sessions.ConfirmedRecently(by.AuthenticatedAt) {
+		return nil
+	}
+	if by.Kind == database.UserKindSocial {
+		return &model.ReauthRequired{Method: model.ReauthExternal, Provider: by.Upstream}
+	}
+	return &model.ReauthRequired{Method: model.ReauthPassword}
 }
