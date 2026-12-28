@@ -17,8 +17,31 @@ func newExternalLogin(cfg *config.AppConfig, db *database.DB, users externallogi
 	if !cfg.OIDC.Enabled() {
 		return nil, nil
 	}
+	o, loginConfig := cfg.OIDC, externalLoginConfig(cfg, db, users, sessions)
+	module, err := externallogin.NewExternalLogin(loginConfig)
+	if err != nil {
+		return nil, externalLoginProblem(err)
+	}
+	callback, err := loginConfig.CallbackURL()
+	if err != nil {
+		return nil, fmt.Errorf("算外部登录的回调地址: %w", err)
+	}
+	log.Info("外部登录已启用：回调地址要与在那边登记的逐字一致", "provider", o.ProviderID, "issuer", o.Issuer, "callback", callback,
+		"allowedEmails", len(o.AllowedEmails), "allowedDomains", len(o.AllowedDomains))
+	return module, nil
+}
+
+// externalLoginProblem 装不起来是配置写错了：写明是哪几项
+func externalLoginProblem(err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("初始化外部登录（MASTER_PUBLIC_URL 与 MASTER_OIDC_*）: %w", err)
+}
+
+func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, sessions handler.SessionStarter) externallogin.Config {
 	o := cfg.OIDC
-	loginConfig := externallogin.Config{
+	return externallogin.Config{
 		PublicURL: cfg.Server.PublicURL, ProviderID: o.ProviderID, DisplayName: o.DisplayName,
 		Issuer: o.Issuer, IdentityKey: o.IdentityIssuer(),
 		ClientID: o.ClientID, ClientSecret: o.ClientSecret, CookieSecret: o.CookieSecret,
@@ -33,15 +56,4 @@ func newExternalLogin(cfg *config.AppConfig, db *database.DB, users externallogi
 			middleware.RecordAuditOutcome(ctx, true)
 		},
 	}
-	module, err := externallogin.NewExternalLogin(loginConfig)
-	if err != nil {
-		return nil, fmt.Errorf("初始化外部登录（MASTER_PUBLIC_URL 与 MASTER_OIDC_*）: %w", err)
-	}
-	callback, err := loginConfig.CallbackURL()
-	if err != nil {
-		return nil, fmt.Errorf("算外部登录的回调地址: %w", err)
-	}
-	log.Info("外部登录已启用：回调地址要与在那边登记的逐字一致", "provider", o.ProviderID, "issuer", o.Issuer, "callback", callback,
-		"allowedEmails", len(o.AllowedEmails), "allowedDomains", len(o.AllowedDomains))
-	return module, nil
 }

@@ -18,10 +18,7 @@ import (
 
 // newProgramAccess 成员连着的外部程序，核对它的表结构版本够。没打开 MCP 入口时也要：以前开着时连上的，改密码、停用时照样要断开
 func newProgramAccess(ctx context.Context, cfg *config.AppConfig, db *database.DB, transport programaccess.DocumentTransport) (*programaccess.ProgramAccess, error) {
-	programs, err := programaccess.NewProgramAccess(programaccess.Config{
-		DB: db.Conn, Users: db.User, RootKey: cfg.Encryption.Key,
-		Enabled: cfg.MCP.Enabled, PublicURL: cfg.Server.PublicURL, TrustedPrograms: cfg.MCP.TrustedPrograms, Transport: transport,
-	})
+	programs, err := programaccess.NewProgramAccess(programAccessConfig(cfg, db, transport))
 	if err != nil {
 		return nil, err
 	}
@@ -32,6 +29,13 @@ func newProgramAccess(ctx context.Context, cfg *config.AppConfig, db *database.D
 		log.Info("MCP 入口已打开", "endpoint", programs.Endpoint(), "trustedPrograms", programs.TrustedPrograms())
 	}
 	return programs, nil
+}
+
+func programAccessConfig(cfg *config.AppConfig, db *database.DB, transport programaccess.DocumentTransport) programaccess.Config {
+	return programaccess.Config{
+		DB: db.Conn, Users: db.User, RootKey: cfg.Encryption.Key,
+		Enabled: cfg.MCP.Enabled, PublicURL: cfg.Server.PublicURL, TrustedPrograms: cfg.MCP.TrustedPrograms, Transport: transport,
+	}
 }
 
 // newMCPServer MCP 入口：外部 AI 客户端凭服务账号的访问令牌，或成员本人允许之后签给它的访问令牌，调用开放名单里的只读工具
