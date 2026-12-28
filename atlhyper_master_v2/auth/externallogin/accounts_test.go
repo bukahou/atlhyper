@@ -51,3 +51,22 @@ func TestSocialAccounts_OtherKindsDoNotExist(t *testing.T) {
 		}
 	}
 }
+
+// 停用的账号交给内核时就是「不能用」：在建会话之前就登不进，资料也不再刷新
+func TestSocialAccounts_DisabledIsNotEnabled(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	store := &socialAccounts{repo: db.SocialAccount, upstream: "example"}
+	u := &account.User{InternalID: "k", Name: "Alice", Enabled: true}
+	if err := store.CreateUserWithIdentity(ctx, u, &account.FederatedIdentity{Provider: "https://id.example.com", Subject: "s"}); err != nil {
+		t.Fatal(err)
+	}
+	for status, want := range map[int]bool{database.UserStatusActive: true, database.UserStatusDisabled: false} {
+		if err := db.User.Update(ctx, &database.User{ID: accountID(u.ID), DisplayName: "Alice", Status: status}); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := store.GetUserByID(ctx, u.ID); err != nil || got == nil || got.Usable() != want {
+			t.Errorf("状态 %d：%+v %v，能用应为 %v", status, got, err, want)
+		}
+	}
+}
