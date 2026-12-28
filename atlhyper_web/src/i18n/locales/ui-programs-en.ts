@@ -66,7 +66,7 @@ export const programsEn: typeof programsZh = {
     loadFailed: "Couldn’t load the connected programs. Try again later.",
   },
   afterPassword: {
-    kept: "The password was changed, but external programs connected earlier may not be fully disconnected and may still be able to look.",
+    kept: "External programs connected earlier may not be fully disconnected and may still be able to look.",
     disconnectAll: "Disconnect all programs",
     done: "All external programs are disconnected.",
     stillKept: "Still not fully disconnected. Choose it once more.",

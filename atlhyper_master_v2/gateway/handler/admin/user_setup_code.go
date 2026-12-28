@@ -19,6 +19,8 @@ type SetupCodeView struct {
 	ExpiresAt string `json:"expiresAt"`
 	// EndedSessions 按「怀疑被盗」重置时，他的登录退出了几条
 	EndedSessions int `json:"endedSessions"`
+	// SessionsKept 按「怀疑被盗」重置时，他以前的登录没退出成、可能还能用：再退出一次他的登录（/user/end-logins）
+	SessionsKept bool `json:"sessionsKept"`
 	// ProgramsKept 按「怀疑被盗」重置时，他连着的外部程序可能没断干净：再重置一次（会给一个新的码）
 	ProgramsKept bool `json:"programsKept"`
 }
@@ -27,7 +29,7 @@ func setupCodeView(c *localaccounts.SetupCode) *SetupCodeView {
 	if c == nil {
 		return nil
 	}
-	return &SetupCodeView{Username: c.Username, Code: c.Code, Link: c.Link, ExpiresAt: c.ExpiresAt.UTC().Format(time.RFC3339), EndedSessions: c.EndedSessions, ProgramsKept: c.ProgramsKept}
+	return &SetupCodeView{Username: c.Username, Code: c.Code, Link: c.Link, ExpiresAt: c.ExpiresAt.UTC().Format(time.RFC3339), EndedSessions: c.EndedSessions, SessionsKept: c.SessionsKept, ProgramsKept: c.ProgramsKept}
 }
 
 // noStore 带着设定码的响应不许任何一层缓存

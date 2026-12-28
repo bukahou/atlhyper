@@ -144,6 +144,7 @@ export const statesZh = {
     last_admin: "这是最后一个启用中的管理员",
     username_taken: "账号已被占用",
     setup_codes_kept: "等级已改，但以前的设定码没作废掉",
+    sessions_kept: "以前的登录没退出成",
     programs_kept: "以前连着的外部程序可能没断干净",
     connect_expired: "这次连接已经过期",
     connect_prompt_changed: "在允许页上停得太久",

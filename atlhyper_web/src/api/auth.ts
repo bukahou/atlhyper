@@ -67,6 +67,14 @@ export function changeOwnPassword(data: { currentPassword: string; newPassword: 
 }
 
 /**
+ * 退出别处的登录，这台留着；连着的外部程序一起断开
+ * POST /api/v2/auth/account/end-other-logins
+ */
+export function endOtherLogins() {
+  return post<components["schemas"]["EndedLoginsResponse"]>("/api/v2/auth/account/end-other-logins", {});
+}
+
+/**
  * 确认是本人（再交一次密码），这台的登录换成新的一条
  * POST /api/v2/auth/session/confirm
  */
@@ -149,6 +157,14 @@ export function issueSetupCode(data: components["schemas"]["SetupCodeRequest"]) 
  */
 export function unlockUser(id: number) {
   return post<OperationResponse>("/api/v2/user/unlock", { userId: id } satisfies components["schemas"]["UserIDRequest"]);
+}
+
+/**
+ * 退出一个成员的全部登录、断开他连着的外部程序，账号不动（需要 user.manage）
+ * POST /api/v2/user/end-logins
+ */
+export function endUserLogins(id: number) {
+  return post<components["schemas"]["EndedLoginsResponse"]>("/api/v2/user/end-logins", { userId: id } satisfies components["schemas"]["UserIDRequest"]);
 }
 
 /**

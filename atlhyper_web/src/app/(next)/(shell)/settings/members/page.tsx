@@ -108,6 +108,7 @@ export default function MembersPage() {
       onRole={(u, role) => setUserDialog({ kind: "role", user: u, role })}
       onEnabled={(u, enabled) => setStatus.mutate({ userId: u.id, status: enabled ? 1 : 0 }, { onSuccess: () => toast(m.userSaved), onError: userFail })}
       onSetupCode={(u) => setUserDialog({ kind: "requestCode", user: u, stolen: false })}
+      onEndLogins={(u) => setUserDialog({ kind: "endLogins", user: u })}
       onUnlock={(u) => unlock.mutate(u.id, { onSuccess: () => toast(m.unlocked), onError: userFail })}
       onDelete={(u) => setUserDialog({ kind: "deleteUser", user: u })}
     />

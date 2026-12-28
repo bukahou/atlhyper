@@ -105,6 +105,7 @@ func WriteFailure(ctx context.Context, w http.ResponseWriter, err error, audienc
 		protected *model.MemberProtected
 		kept      *model.SetupCodesKept
 		programs  *model.ProgramsKept
+		sessions  *model.SessionsKept
 	)
 	fail := func(status int, code handler.ViewErrorCode, message string) {
 		middleware.RecordAuditReason(ctx, string(code))
@@ -120,6 +121,9 @@ func WriteFailure(ctx context.Context, w http.ResponseWriter, err error, audienc
 	case errors.As(err, &kept):
 		log.ErrorContext(ctx, "改成管理员之后，没用掉的设定码没作废成", "err", kept.Err)
 		fail(http.StatusServiceUnavailable, handler.CodeSetupCodesKept, "等级已经改了，但他手里没用掉的设定码没作废成，请再保存一次")
+	case errors.As(err, &sessions):
+		log.ErrorContext(ctx, "网页登录没退出成", "err", sessions.Err)
+		fail(http.StatusServiceUnavailable, handler.CodeSessionsKept, "以前的登录没有退出成，可能还能用，请再做一次")
 	case errors.As(err, &programs):
 		log.ErrorContext(ctx, "外部程序没断干净", "err", programs.Err)
 		fail(http.StatusServiceUnavailable, handler.CodeProgramsKept, "连着的外部程序可能没断干净，请再做一次")

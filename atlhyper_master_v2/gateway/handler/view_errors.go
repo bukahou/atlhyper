@@ -98,6 +98,8 @@ const (
 	CodeUsernameTaken ViewErrorCode = "username_taken"
 	// CodeSetupCodesKept 等级已经改了，但他手里没用掉的设定码没作废成：再做一次
 	CodeSetupCodesKept ViewErrorCode = "setup_codes_kept"
+	// CodeSessionsKept 以前的网页登录没退出成，可能还能用：再做一次
+	CodeSessionsKept ViewErrorCode = "sessions_kept"
 	// CodeProgramsKept 他连着的外部程序没断干净，这件事停在了半路：再做一次
 	CodeProgramsKept ViewErrorCode = "programs_kept"
 	// CodeConnectExpired 外部程序的这次连接过期了（发起之后 10 分钟），或地址不对：回到程序里重新连接

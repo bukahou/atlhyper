@@ -25,6 +25,7 @@ func (a *LocalAccounts) SignIn(ctx context.Context, username, password string, c
 // 码不对、过期、用过了，与账号不在是同一个回答（invalid_code）
 func (a *LocalAccounts) AcceptSetupCode(ctx context.Context, username, code, password string, client Client) (*PasswordSet, error) {
 	ctx, checked := watchPassword(withSource(ctx, client.Address))
+	ctx, old := watchSessions(ctx)
 	step, err := a.kernel.Registration.AcceptSetup(ctx, localaccount.SetupAcceptance{Identifier: username, Code: code, Password: password, Device: client.Device})
 	if err != nil {
 		return nil, err
@@ -32,7 +33,7 @@ func (a *LocalAccounts) AcceptSetupCode(ctx context.Context, username, code, pas
 	// 口令已经设好、码也用掉了：之后的不随请求取消；没登录上不算失败，不然会让人拿同一个码再试一遍
 	ctx, cancel := settling(ctx)
 	defer cancel()
-	out := &PasswordSet{ProgramsKept: step.Done != nil && !a.disconnectPrograms(ctx, accountID(step.Done.UserID))}
+	out := &PasswordSet{SessionsKept: old.kept, ProgramsKept: step.Done != nil && !a.disconnectPrograms(ctx, accountID(step.Done.UserID))}
 	signedIn, err := a.startSession(ctx, step, checked, client)
 	if err != nil {
 		log.WarnContext(ctx, "口令已经设好，但这台设备没登录上，要用新口令登录", "err", err)
@@ -48,7 +49,7 @@ func (a *LocalAccounts) ChangePassword(ctx context.Context, login Login, current
 		return nil, &localaccount.Error{Code: localaccount.CodePasswordRejected,
 			Problems: []localaccount.PasswordProblem{{Field: "password", Problem: localaccount.ProblemSameAsCurrent}}}
 	}
-	ctx = withSource(ctx, client.Address)
+	ctx, old := watchSessions(withSource(ctx, client.Address))
 	changed, err := a.kernel.Password.Change(ctx, localaccount.PasswordChange{
 		UserID: kernelID(login.UserID), Current: current, New: next, KeepSession: login.SessionID, Device: client.Device})
 	if err != nil {
@@ -56,7 +57,7 @@ func (a *LocalAccounts) ChangePassword(ctx context.Context, login Login, current
 	}
 	ctx, cancel := settling(ctx)
 	defer cancel()
-	out := &PasswordSet{EndedSessions: changed.RevokedSessions}
+	out := &PasswordSet{EndedSessions: changed.RevokedSessions, SessionsKept: old.kept}
 	tokens, err := a.replaceSession(ctx, login, session.SignIn{Method: database.AuthMethodPassword})
 	out.ProgramsKept = !a.disconnectPrograms(ctx, login.UserID) // 在换掉手里这一条之后：旧的那条也不能再点允许了
 	if err != nil {

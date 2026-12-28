@@ -13,18 +13,38 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
-// kernelRevoker 内核要踢会话时踢的是我们自己的会话表
+// kernelRevoker 内核要踢会话时踢的是我们自己的会话表。踢失败时内核只发一条事件、照样说口令换好了，
+// 所以另记进这次请求的 keptSessions，由发起的那一处照实交出去
 type kernelRevoker struct{ sessions Sessions }
+
+// keptSessions 这次换口令时，以前的登录没退出成
+type keptSessions struct{ kept bool }
+
+type keptSessionsKey struct{}
+
+// watchSessions 在返回的 ctx 上换口令，以前的登录退没退出成记在 watched 里
+func watchSessions(ctx context.Context) (context.Context, *keptSessions) {
+	watched := &keptSessions{}
+	return context.WithValue(ctx, keptSessionsKey{}, watched), watched
+}
+
+func noteKept(ctx context.Context, err error) {
+	if watched, ok := ctx.Value(keptSessionsKey{}).(*keptSessions); ok && err != nil {
+		watched.kept = true
+	}
+}
 
 var _ localaccount.SessionRevoker = kernelRevoker{}
 
 func (r kernelRevoker) RevokeUserSessions(ctx context.Context, id account.UserID) (int, error) {
 	n, err := r.sessions.RevokeUser(ctx, accountID(id), database.SessionRevokeCredentials)
+	noteKept(ctx, err)
 	return int(n), err
 }
 
 func (r kernelRevoker) RevokeOtherSessions(ctx context.Context, id account.UserID, keep string) (int, error) {
 	n, err := r.sessions.RevokeOthers(ctx, accountID(id), keep, database.SessionRevokeCredentials)
+	noteKept(ctx, err)
 	return int(n), err
 }
 

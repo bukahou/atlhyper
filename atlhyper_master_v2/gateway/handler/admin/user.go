@@ -35,6 +35,7 @@ type UserOps interface {
 	ChangeUserStatus(ctx context.Context, by model.Operator, userID int64, status int) error
 	UnlockUser(ctx context.Context, by model.Operator, userID int64) error
 	DeleteUser(ctx context.Context, by model.Operator, userID int64) error
+	EndMemberLogins(ctx context.Context, by model.Operator, userID int64) (*model.EndedLogins, error)
 }
 
 // UserHandler 成员管理 Handler
@@ -86,6 +87,8 @@ type UserDTO struct {
 	LockedUntil string `json:"lockedUntil,omitempty"`
 	// CanIssueSetupCode 现在看列表的人能不能给他发设定码（自己、管理员、第三方账号、停用的不能）
 	CanIssueSetupCode bool `json:"canIssueSetupCode"`
+	// CanEndLogins 现在看列表的人要不要能退出他的全部登录：用外部账号登录的（自己、停用的除外）。本地账号怀疑被盗时用设定码，那会连密码一起收回
+	CanEndLogins bool `json:"canEndLogins"`
 }
 
 // userListResponse 用户列表
@@ -117,6 +120,7 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 			LastActiveAdmin:   isActiveAdmin(u) && activeAdmins <= 1,
 			PasswordSet:       states[u.ID].HasPassword,
 			CanIssueSetupCode: u.Status == database.UserStatusActive && localaccounts.RefuseSetupCode(operator, u) == "",
+			CanEndLogins:      u.Status == database.UserStatusActive && u.Kind == database.UserKindSocial && u.ID != operator,
 		}
 		if u.LastLoginAt != nil {
 			dto.LastLoginAt = u.LastLoginAt.UTC().Format(time.RFC3339)

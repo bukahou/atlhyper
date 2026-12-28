@@ -85,6 +85,19 @@ func TestResetPassword_WhileTheMasterRuns(t *testing.T) {
 	}
 }
 
+// 以前的登录没退出成：码照给，但不说退出了，退出码与说明都写明没做完
+func TestResetPassword_SessionsKept(t *testing.T) {
+	db, _, accounts := runningMaster(t)
+	localaccountstest.Member(t, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
+	if _, err := db.Conn.Exec(`CREATE TRIGGER stuck BEFORE UPDATE ON auth_sessions BEGIN SELECT RAISE(ABORT, 'stuck'); END`); err != nil {
+		t.Fatal(err)
+	}
+	exit, stdout, stderr := run("ops")
+	if exit != exitFailed || !strings.Contains(stdout, "设定码  ") || strings.Contains(stdout, "登录都退出了") || !strings.Contains(stderr, "以前的网页登录没有退出成") {
+		t.Errorf("退出码 %d\n%s\n%s", exit, stdout, stderr)
+	}
+}
+
 // 他连着的外部程序也断开（另一个进程里的主控认令牌时看的是同一个库）；没断干净时码照给，退出码与说明都写明没做完
 func TestResetPassword_CutsConnectedPrograms(t *testing.T) {
 	db, _, accounts := runningMaster(t)

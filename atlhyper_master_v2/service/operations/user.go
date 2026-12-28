@@ -8,6 +8,8 @@
 //
 // 「至少留一个启用中的管理员」写在改库的语句里（database.UserRepository）。
 //
+// 只退出登录、不改账号的在 user_logins.go。
+//
 // 他连着的外部程序（经 MCP）不随网页登录一起失效，停用、重新启用、删除时在这里断开；没断干净是失败（ProgramsKept），可以再做一次
 package operations
 
@@ -24,8 +26,9 @@ import (
 
 // MemberSessions 网页登录那一面（auth/session.Manager 满足）
 type MemberSessions interface {
-	// RevokeUser 作废一个用户的全部网页登录
+	// RevokeUser 作废一个用户的全部网页登录；RevokeOthers 留下 keepID 这一条
 	RevokeUser(ctx context.Context, userID int64, reason string) (int64, error)
+	RevokeOthers(ctx context.Context, userID int64, keepID, reason string) (int64, error)
 	// ConfirmedRecently 认证时刻是 at 的登录，算不算刚确认过是本人
 	ConfirmedRecently(at time.Time) bool
 }

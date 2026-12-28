@@ -52,8 +52,8 @@ export function acceptSetupCodeMutation() {
   return mutationOptions({
     ...FORGET_AT_ONCE,
     mutationFn: async (request: Parameters<typeof acceptSetupCode>[0]) => {
-      const { data, programsKept } = (await acceptSetupCode(request)).data;
-      return { session: data, programsKept };
+      const { data, sessionsKept, programsKept } = (await acceptSetupCode(request)).data;
+      return { session: data, sessionsKept, programsKept };
     },
   });
 }
@@ -64,7 +64,7 @@ export function changeOwnPasswordMutation() {
     ...FORGET_AT_ONCE,
     mutationFn: async (request: Parameters<typeof changeOwnPassword>[0]) => {
       const answer = await changeOwnPassword(request);
-      return { endedSessions: answer.endedSessions, signedIn: answer.data !== null, programsKept: answer.programsKept };
+      return { endedSessions: answer.endedSessions, signedIn: answer.data !== null, sessionsKept: answer.sessionsKept, programsKept: answer.programsKept };
     },
   });
 }

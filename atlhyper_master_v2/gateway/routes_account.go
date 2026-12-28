@@ -16,6 +16,7 @@ func (r *Router) registerAccountRoutes(sessionH *handler.SessionHandler) {
 	// 本人自己的账号：要登录、不看等级
 	r.routeOwnAccount(mPost, "/api/v2/auth/account/password", "update", "password", accountH.ChangePassword)
 	r.routeOwnAccount(mPost, "/api/v2/auth/session/confirm", "confirm", "user", accountH.Confirm)
+	r.routeOwnAction(mPost, "/api/v2/auth/account/end-other-logins", "revoke", "session", accountHandler.NewLoginsHandler(r.service, r.sessions).EndOthers)
 	programsH := accountHandler.NewProgramsHandler(r.programs, r.sessions, r.mcpVisibleTo)
 	r.routeOwn(mGet, "/api/v2/auth/account/programs", programsH.List)
 	r.routeOwnProgram(mPost, "/api/v2/auth/account/programs/disconnect", "disconnect", programsH.Disconnect)
@@ -39,5 +40,6 @@ func (r *Router) registerMemberRoutes(userH *adminHandler.UserHandler) {
 	r.routeAudited(mPost, pUserManage, "/api/v2/user/update-status", "update", "user", userH.UpdateStatus)
 	r.routeAudited(mPost, pUserManage, "/api/v2/user/delete", "delete", "user", userH.Delete)
 	r.routeAudited(mPost, pUserManage, "/api/v2/user/setup-code", "create", "setup_code", userH.IssueSetupCode)
+	r.routeAudited(mPost, pUserManage, "/api/v2/user/end-logins", "revoke", "session", userH.EndLogins)
 	r.routeAudited(mPost, pUserManage, "/api/v2/user/unlock", "unlock", "user", userH.Unlock)
 }

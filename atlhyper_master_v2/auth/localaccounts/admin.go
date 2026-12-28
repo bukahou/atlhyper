@@ -43,6 +43,7 @@ func (a *LocalAccounts) IssueSetupCode(ctx context.Context, actorID, userID int6
 	if actorID != 0 {
 		ctx = localaccount.WithActor(ctx, kernelID(actorID))
 	}
+	ctx, old := watchSessions(ctx)
 	// 说成邀请：已经有口令的，内核自己按重置处理
 	issued, err := a.kernel.Admin.IssueSetupCode(ctx, localaccount.SetupRequest{UserID: kernelID(userID),
 		Reason: localaccount.SetupInvite, Delivery: localaccount.SetupReturn, RevokeNow: revokeNow})
@@ -51,7 +52,7 @@ func (a *LocalAccounts) IssueSetupCode(ctx context.Context, actorID, userID int6
 	}
 	programsKept := revokeNow && !a.disconnectPrograms(ctx, userID)
 	return &SetupCode{Username: issued.Identifier, Code: issued.Code, Link: a.setPasswordLink(issued.Identifier, issued.Code),
-		ExpiresAt: issued.ExpiresAt, EndedSessions: issued.RevokedSessions, ProgramsKept: programsKept}, nil
+		ExpiresAt: issued.ExpiresAt, EndedSessions: issued.RevokedSessions, SessionsKept: old.kept, ProgramsKept: programsKept}, nil
 }
 
 func (a *LocalAccounts) setPasswordLink(username, code string) string {

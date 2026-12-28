@@ -278,7 +278,7 @@ type OpsGitHub interface {
 }
 
 // OpsUser 成员管理的写入能力。by 是动手的人；能不能做由实现判（operations/user.go），没让做时的错误：
-// *model.ReauthRequired、*model.MemberProtected、database.ErrUserNotFound、database.ErrLastActiveAdmin，与身份内核带码的错误
+// *model.ReauthRequired、*model.MemberProtected、*model.SessionsKept、database.ErrUserNotFound、database.ErrLastActiveAdmin，与身份内核带码的错误
 type OpsUser interface {
 	CreateMember(ctx context.Context, by model.Operator, n localaccounts.NewAccount) (id int64, code *localaccounts.SetupCode, err error)
 	IssueSetupCode(ctx context.Context, by model.Operator, userID int64, revokeNow bool) (*localaccounts.SetupCode, error)
@@ -286,6 +286,8 @@ type OpsUser interface {
 	ChangeUserStatus(ctx context.Context, by model.Operator, userID int64, status int) error
 	UnlockUser(ctx context.Context, by model.Operator, userID int64) error
 	DeleteUser(ctx context.Context, by model.Operator, userID int64) error
+	EndMemberLogins(ctx context.Context, by model.Operator, userID int64) (*model.EndedLogins, error)
+	EndOtherLogins(ctx context.Context, userID int64, keepSessionID string) (*model.EndedLogins, error)
 }
 
 // ================================================================

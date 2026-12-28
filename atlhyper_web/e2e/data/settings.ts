@@ -33,7 +33,7 @@ const codeSource = MOCK_CODE_SOURCES.data[1];
 
 const audit = (id: number, over: Partial<Schemas["AuditLog"]>): Schemas["AuditLog"] => ({ id, timestamp: ago(id * 11 * MINUTE), userId: 1, username: "admin", role: 3, source: "web", action: "execute", resource: "deployment", method: "POST", path: "/api/v2/ops/deployments/restart", status: 200, success: true, ip: "192.0.2.44", durationMs: 120, target: { kind: "deployment", namespace: "shop", name: "checkout" }, ...over });
 
-const user = (id: number, username: string, displayName: string, role: Schemas["UserLevel"], over: Partial<Schemas["UserListItem"]> = {}): Schemas["UserListItem"] => ({ id, name: displayName, username, displayName, email: `${username}@example.com`, role, status: 1, createdAt: ago(90 * DAY), kind: "local", lastLoginAt: ago(id * HOUR), lastActiveAdmin: role === 3, passwordSet: true, canIssueSetupCode: role !== 3, ...over });
+const user = (id: number, username: string, displayName: string, role: Schemas["UserLevel"], over: Partial<Schemas["UserListItem"]> = {}): Schemas["UserListItem"] => ({ id, name: displayName, username, displayName, email: `${username}@example.com`, role, status: 1, createdAt: ago(90 * DAY), kind: "local", lastLoginAt: ago(id * HOUR), lastActiveAdmin: role === 3, passwordSet: true, canIssueSetupCode: role !== 3, canEndLogins: over.kind === "social", ...over });
 
 export const settingsData = {
   "GET /api/v2/notify/receivers": { message: "ok", data: MOCK_NOTIFY_RECEIVERS, total: MOCK_NOTIFY_RECEIVERS.length },

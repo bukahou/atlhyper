@@ -11,6 +11,7 @@ import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react
 import { isAxiosError } from "axios";
 import {
   deleteUser,
+  endUserLogins,
   getAuditLogs,
   getPermissionTable,
   getUserList,
@@ -76,6 +77,11 @@ export function issueSetupCodeMutation() {
     },
     onSuccess: (_issued, _request, _onMutateResult, context) => invalidateUserList(context.client),
   });
+}
+
+/** 退出一个成员的全部登录（账号不动） */
+export function endUserLoginsMutation() {
+  return mutationOptions({ mutationFn: async (userId: number) => (await endUserLogins(userId)).data.data });
 }
 
 /** 解开连续输错的锁定 */

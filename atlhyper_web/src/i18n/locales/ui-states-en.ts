@@ -131,6 +131,7 @@ export const statesEn: typeof statesZh = {
     last_admin: "This is the last enabled admin",
     username_taken: "This username is taken",
     setup_codes_kept: "The level was changed, but an earlier setup code could not be canceled",
+    sessions_kept: "Earlier sessions could not be signed out",
     programs_kept: "External programs connected earlier may not be fully disconnected",
     connect_expired: "This connection has expired",
     connect_prompt_changed: "The page was open for too long",

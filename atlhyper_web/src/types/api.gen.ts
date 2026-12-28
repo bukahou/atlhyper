@@ -1665,6 +1665,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/auth/account/end-other-logins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 本人退出别处的登录，这台留着；连着的外部程序一起断开（改密码、设密码时别处没退出成，再来一次也用它） */
+        post: operations["endOtherLogins"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/auth/account/programs": {
         parameters: {
             query?: never;
@@ -1812,6 +1829,23 @@ export interface paths {
         put?: never;
         /** 给一个本地账号发设密码的码（没设过的、忘了的、怀疑被盗的），以前发的作废。要刚确认过是本人；不能发给自己、管理员、用外部账号登录的 */
         post: operations["issueSetupCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/user/end-logins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 退出一个成员的全部网页登录、断开他连着的外部程序，不改他的账号（他还能再登录；要拦住得停用）。不能对自己 */
+        post: operations["endUserLogins"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4250,7 +4284,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "new_usual_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "own_workload" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "source_locked" | "account_disabled" | "setup_code_invalid" | "reauth_required" | "member_protected" | "last_admin" | "username_taken" | "setup_codes_kept" | "programs_kept" | "connect_expired" | "connect_prompt_changed" | "connect_account_changed" | "connect_invalid" | "connect_program_unavailable" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired" | "session_replaced";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "new_usual_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "own_workload" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "source_locked" | "account_disabled" | "setup_code_invalid" | "reauth_required" | "member_protected" | "last_admin" | "username_taken" | "setup_codes_kept" | "sessions_kept" | "programs_kept" | "connect_expired" | "connect_prompt_changed" | "connect_account_changed" | "connect_invalid" | "connect_program_unavailable" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired" | "session_replaced";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "node_nic_down" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -4946,6 +4980,8 @@ export interface components {
             lockedUntil?: string;
             /** @description 现在看列表的人能不能给他发设定码（自己、管理员、用外部账号登录的、停用的不能） */
             canIssueSetupCode: boolean;
+            /** @description 给不给他「退出他的登录」：用外部账号登录的给（自己、停用的除外）；本地账号怀疑被盗时用设定码，那会连密码一起收回 */
+            canEndLogins: boolean;
         };
         UserListResponse: {
             message: string;
@@ -5169,8 +5205,20 @@ export interface components {
             data: components["schemas"]["SessionData"] | null;
             /** @description 别处退出了几条登录 */
             endedSessions: number;
+            /** @description 密码已经换好了，但以前的登录没退出成、可能还能用：再调一次 endOtherLogins */
+            sessionsKept: boolean;
             /** @description 连着的外部程序可能没断干净：密码已经换好了，再调一次 disconnectAllOwnPrograms */
             programsKept: boolean;
+        };
+        EndedLogins: {
+            /** @description 退出了几条登录 */
+            endedSessions: number;
+            /** @description 登录都退出了，连着的外部程序可能没断干净：再做一次 */
+            programsKept: boolean;
+        };
+        EndedLoginsResponse: {
+            message: string;
+            data: components["schemas"]["EndedLogins"];
         };
         /** @description 什么都不用写（发 {}） */
         EmptyRequest: Record<string, never>;
@@ -5302,6 +5350,8 @@ export interface components {
             expiresAt: string;
             /** @description 按「怀疑被盗」重置时，他的登录退出了几条 */
             endedSessions: number;
+            /** @description 按「怀疑被盗」重置时，他以前的登录没退出成、可能还能用：再调一次 endUserLogins */
+            sessionsKept: boolean;
             /** @description 按「怀疑被盗」重置时，他连着的外部程序可能没断干净：再重置一次（会给一个新的码） */
             programsKept: boolean;
         };
@@ -19177,6 +19227,48 @@ export interface operations {
             };
         };
     };
+    endOtherLogins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyRequest"];
+            };
+        };
+        responses: {
+            /** @description 登录都退出了 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndedLoginsResponse"];
+                };
+            };
+            /** @description 没登录，或登录已失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没退出成，以前的登录可能还能用（code = sessions_kept）：再做一次 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
     listOwnPrograms: {
         parameters: {
             query?: never;
@@ -19711,6 +19803,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberProtectedFailure"];
+                };
+            };
+        };
+    };
+    endUserLogins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserIDRequest"];
+            };
+        };
+        responses: {
+            /** @description 登录都退出了 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndedLoginsResponse"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            /** @description 没有这个用户 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 是自己（code = member_protected）：用「我的账号」里的退出别处 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProtectedFailure"];
+                };
+            };
+            /** @description 没退出成，以前的登录可能还能用（code = sessions_kept）：再做一次 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };

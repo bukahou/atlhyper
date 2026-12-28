@@ -4198,6 +4198,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/auth/account/end-other-logins:
+    post:
+      operationId: endOtherLogins
+      summary: 本人退出别处的登录，这台留着；连着的外部程序一起断开（改密码、设密码时别处没退出成，再来一次也用它）
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+      responses:
+        '200':
+          description: 登录都退出了
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndedLoginsResponse'
+        '401':
+          description: 没登录，或登录已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 没退出成，以前的登录可能还能用（code = sessions_kept）：再做一次
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/auth/account/programs:
     get:
       operationId: listOwnPrograms
@@ -4577,6 +4607,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MemberProtectedFailure'
+  /api/v2/user/end-logins:
+    post:
+      operationId: endUserLogins
+      summary: 退出一个成员的全部网页登录、断开他连着的外部程序，不改他的账号（他还能再登录；要拦住得停用）。不能对自己
+      x-permission: user.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserIDRequest'
+      responses:
+        '200':
+          description: 登录都退出了
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndedLoginsResponse'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldError'
+        '404':
+          description: 没有这个用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 是自己（code = member_protected）：用「我的账号」里的退出别处
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberProtectedFailure'
+        '503':
+          description: 没退出成，以前的登录可能还能用（code = sessions_kept）：再做一次
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/user/unlock:
     post:
       operationId: unlockUser
@@ -10292,6 +10364,7 @@ components:
       - last_admin
       - username_taken
       - setup_codes_kept
+      - sessions_kept
       - programs_kept
       - connect_expired
       - connect_prompt_changed
@@ -11609,7 +11682,7 @@ components:
     UserListItem:
       type: object
       additionalProperties: false
-      required: [id, name, username, displayName, email, role, status, createdAt, kind, lastActiveAdmin, passwordSet, canIssueSetupCode]
+      required: [id, name, username, displayName, email, role, status, createdAt, kind, lastActiveAdmin, passwordSet, canIssueSetupCode, canEndLogins]
       properties:
         id:
           type: integer
@@ -11654,6 +11727,9 @@ components:
         canIssueSetupCode:
           type: boolean
           description: 现在看列表的人能不能给他发设定码（自己、管理员、用外部账号登录的、停用的不能）
+        canEndLogins:
+          type: boolean
+          description: 给不给他「退出他的登录」：用外部账号登录的给（自己、停用的除外）；本地账号怀疑被盗时用设定码，那会连密码一起收回
     UserListResponse:
       type: object
       additionalProperties: false
@@ -12061,7 +12137,7 @@ components:
     PasswordSetResponse:
       type: object
       additionalProperties: false
-      required: [message, data, endedSessions, programsKept]
+      required: [message, data, endedSessions, sessionsKept, programsKept]
       properties:
         message:
           type: string
@@ -12073,9 +12149,33 @@ components:
           type: integer
           minimum: 0
           description: 别处退出了几条登录
+        sessionsKept:
+          type: boolean
+          description: 密码已经换好了，但以前的登录没退出成、可能还能用：再调一次 endOtherLogins
         programsKept:
           type: boolean
           description: 连着的外部程序可能没断干净：密码已经换好了，再调一次 disconnectAllOwnPrograms
+    EndedLogins:
+      type: object
+      additionalProperties: false
+      required: [endedSessions, programsKept]
+      properties:
+        endedSessions:
+          type: integer
+          minimum: 0
+          description: 退出了几条登录
+        programsKept:
+          type: boolean
+          description: 登录都退出了，连着的外部程序可能没断干净：再做一次
+    EndedLoginsResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/EndedLogins'
     EmptyRequest:
       type: object
       additionalProperties: false
@@ -12285,7 +12385,7 @@ components:
     SetupCode:
       type: object
       additionalProperties: false
-      required: [username, code, link, expiresAt, endedSessions, programsKept]
+      required: [username, code, link, expiresAt, endedSessions, sessionsKept, programsKept]
       description: 刚发出来的设定码，只在这一个响应里出现
       properties:
         username:
@@ -12303,6 +12403,9 @@ components:
           type: integer
           minimum: 0
           description: 按「怀疑被盗」重置时，他的登录退出了几条
+        sessionsKept:
+          type: boolean
+          description: 按「怀疑被盗」重置时，他以前的登录没退出成、可能还能用：再调一次 endUserLogins
         programsKept:
           type: boolean
           description: 按「怀疑被盗」重置时，他连着的外部程序可能没断干净：再重置一次（会给一个新的码）

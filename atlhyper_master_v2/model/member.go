@@ -54,6 +54,20 @@ func (e *SetupCodesKept) Error() string {
 }
 func (e *SetupCodesKept) Unwrap() error { return e.Err }
 
+// EndedLogins 退出登录的结果
+type EndedLogins struct {
+	// Sessions 退出了几条网页登录
+	Sessions int
+	// ProgramsKept 登录都退出了，但连着的外部程序可能没断干净：再做一次
+	ProgramsKept bool
+}
+
+// SessionsKept 网页登录没退出成：以前的登录可能还能用，再做一次
+type SessionsKept struct{ Err error }
+
+func (e *SessionsKept) Error() string { return fmt.Sprintf("网页登录没退出成: %v", e.Err) }
+func (e *SessionsKept) Unwrap() error { return e.Err }
+
 // ProgramsKept 他连着的外部程序没断干净，这件事停在了半路：再做一次就行。账号停用着的时候它们用不了
 type ProgramsKept struct{ Err error }
 

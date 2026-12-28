@@ -18,7 +18,7 @@ type Schemas = components["schemas"];
 const RULES = { hours: 24, min: 12, attempts: 10, minutes: 55 };
 const CODE = "7K2M-9QXD-4WTR-B8NP";
 const setupCode = (over: Partial<Schemas["SetupCode"]> = {}): Schemas["SetupCode"] => ({
-  username: "alice", code: CODE, link: `https://atlhyper.example.com/set-password#code=${CODE}&username=alice`, expiresAt: ago(-24 * HOUR), endedSessions: 0, programsKept: false, ...over,
+  username: "alice", code: CODE, link: `https://atlhyper.example.com/set-password#code=${CODE}&username=alice`, expiresAt: ago(-24 * HOUR), endedSessions: 0, sessionsKept: false, programsKept: false, ...over,
 });
 const alice: Schemas["AuthMeUser"] = { id: 9, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1, kind: "local" };
 const sessionOf = (user: Schemas["AuthMeUser"]) => ({ accessToken: "placeholder-access-token", expiresIn: 900, user });
@@ -108,7 +108,7 @@ for (const language of ["zh", "ja", "en"] as const) {
           await expectFits(page);
           backend.on("POST /api/v2/auth/setup", () => {
             becomes(backend, alice);
-            return { message: "ok", data: sessionOf(alice), endedSessions: 0, programsKept: false };
+            return { message: "ok", data: sessionOf(alice), endedSessions: 0, sessionsKept: false, programsKept: false };
           });
           await type("a brand new password", "a brand new password");
           await submit.click();
@@ -137,7 +137,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         backend.on("POST /api/v2/auth/account/password", wrongPassword(403));
         await send();
         await expect(page.getByText(fill(a.failures.wrongWithLock, RULES))).toBeVisible();
-        backend.on("POST /api/v2/auth/account/password", { message: "ok", data: sessionOf(ACCOUNTS.admin!), endedSessions: 2, programsKept: false });
+        backend.on("POST /api/v2/auth/account/password", { message: "ok", data: sessionOf(ACCOUNTS.admin!), endedSessions: 2, sessionsKept: false, programsKept: false });
         await send();
         await expect(page.getByText(fill(a.changedEnded, { n: 2 }))).toBeVisible();
         await expect(page.getByLabel(a.current)).toHaveValue("");

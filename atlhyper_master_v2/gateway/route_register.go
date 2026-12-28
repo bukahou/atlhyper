@@ -60,9 +60,14 @@ func (r *Router) routeOwnAccount(method, path, action, resource string, h http.H
 // routeOwnProgram 注册允许、拒绝、断开本人的外部程序：要登录、不看等级；审计不记请求体（里面是一次性的凭证），
 // 另外只收本站页面（与不是浏览器的客户端）发来的
 func (r *Router) routeOwnProgram(method, path, action string, h http.HandlerFunc) {
+	r.routeOwnAction(method, path, action, "program", h)
+}
+
+// routeOwnAction 注册对本人自己的东西做一件要审计的事：同 routeOwnProgram，对象由调用方给
+func (r *Router) routeOwnAction(method, path, action, resource string, h http.HandlerFunc) {
 	sameSite := http.NewCrossOriginProtection().Handler(middleware.RequireSignedIn(h)).ServeHTTP
-	r.handle(routeSpec{method: method, path: path, signedIn: true, audited: true, credentials: true, auditAction: action, auditResource: "program"},
-		r.audits.Record(middleware.AuditConfig{Action: action, Resource: "program", Credentials: true})(sameSite))
+	r.handle(routeSpec{method: method, path: path, signedIn: true, audited: true, credentials: true, auditAction: action, auditResource: resource},
+		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, Credentials: true})(sameSite))
 }
 
 // routeOwn 注册只碰本人自己的账号、不改动什么的路由：要登录、不看等级，不审计；只收本站页面发来的

@@ -149,14 +149,34 @@ func (m *Manager) Revoke(ctx context.Context, sessionID, reason string) error {
 	return m.repo.Revoke(ctx, sessionID, m.now(), reason)
 }
 
-// RevokeUser 作废这个用户的全部会话（停用账号、换了口令），返回作废了几条
+// RevokeUser 作废这个用户的全部会话（停用账号、换了口令），返回作废了几条。没做成自己再试几次；
+// 返回错误 = 以前的登录可能还能用，调用方⛔ 不能当成做好了
 func (m *Manager) RevokeUser(ctx context.Context, userID int64, reason string) (int64, error) {
-	return m.repo.RevokeUser(ctx, userID, m.now(), reason)
+	return insist(ctx, func() (int64, error) { return m.repo.RevokeUser(ctx, userID, m.now(), reason) })
 }
 
-// RevokeOthers 作废这个用户除 keepID 之外的会话（本人改了口令，留下手里这一条），返回作废了几条
+// RevokeOthers 作废这个用户除 keepID 之外的会话（本人改了口令、退出别处的登录，留下手里这一条）；没做成时同 RevokeUser
 func (m *Manager) RevokeOthers(ctx context.Context, userID int64, keepID, reason string) (int64, error) {
-	return m.repo.RevokeOthers(ctx, userID, keepID, m.now(), reason)
+	return insist(ctx, func() (int64, error) { return m.repo.RevokeOthers(ctx, userID, keepID, m.now(), reason) })
+}
+
+// revokeWaits 作废会话没做成之后，隔多久再试；试完还不成就报错
+var revokeWaits = []time.Duration{100 * time.Millisecond, 400 * time.Millisecond}
+
+func insist(ctx context.Context, revoke func() (int64, error)) (int64, error) {
+	n, err := revoke()
+	for _, wait := range revokeWaits {
+		if err == nil {
+			return n, nil
+		}
+		select {
+		case <-ctx.Done():
+			return n, err
+		case <-time.After(wait):
+			n, err = revoke()
+		}
+	}
+	return n, err
 }
 
 // RevokeCreatedBefore 作废所有人建立得早于 before 的会话，返回作废了几条

@@ -14,8 +14,8 @@ import { accountFailure } from "@/lib/account-failure";
 import { acceptSetupCodeMutation, accountRulesQuery } from "@/queries/session";
 import { useAuthStore } from "@/store/authStore";
 import { AccountFailureNote } from "@/ui/account/AccountFailureNote";
-import { ProgramsKeptNote } from "@/ui/account/ProgramsKeptNote";
 import { NewPasswordFields, samePassword } from "@/ui/account/NewPasswordFields";
+import { PasswordLeftovers } from "@/ui/account/PasswordLeftovers";
 import { fill } from "@/ui/format/template";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
@@ -55,10 +55,10 @@ export default function SetPasswordPage() {
     accept.mutate(
       { username: username.trim(), code: code.trim(), password: password.next },
       {
-        onSuccess: ({ session, programsKept }) => {
+        onSuccess: ({ session, sessionsKept, programsKept }) => {
           if (!session) return;
           applyLogin(session);
-          if (!programsKept) router.replace(paths.home()); // 没断干净的留在这一页说，断干净了再走
+          if (!sessionsKept && !programsKept) router.replace(paths.home()); // 没做干净的留在这一页说，做完了再走
         },
         onError: (error) => {
           if (accountFailure(error).kind === "noAnswer") setUnanswered(true);
@@ -74,10 +74,14 @@ export default function SetPasswordPage() {
       <Brand />
       <section className="card pad">
         <h1>{s.title}</h1>
-        {accept.isSuccess && (accept.data.session === null || accept.data.programsKept) ? (
+        {accept.isSuccess && (accept.data.session === null || accept.data.sessionsKept || accept.data.programsKept) ? (
           <>
             <Note icon="check">{accept.data.session ? s.done : s.done + t.ui.join.sentence + a.changedSignInAgain}</Note>
-            {accept.data.session && <ProgramsKeptNote />}
+            {accept.data.session ? (
+              <PasswordLeftovers sessionsKept={accept.data.sessionsKept} programsKept={accept.data.programsKept} />
+            ) : (
+              (accept.data.sessionsKept || accept.data.programsKept) && <Note tone="warn" icon="alert">{a.sessionsKept.afterSignIn}</Note>
+            )}
             <Btn variant={accept.data.session ? "" : "primary"} href={accept.data.session ? paths.home() : paths.login()}>{accept.data.session ? t.ui.login.callback.backHome : a.signIn}</Btn>
           </>
         ) : (

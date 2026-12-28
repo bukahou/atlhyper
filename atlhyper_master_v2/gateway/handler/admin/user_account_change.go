@@ -1,4 +1,4 @@
-// user_account_change.go 改一个账号：等级、停用与启用、删除。
+// user_account_change.go 改一个账号：等级、停用与启用、删除；退出他的登录。
 
 package admin
 
@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
 
@@ -68,6 +69,21 @@ func (h *UserHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeDone(w, "用户已启用")
+}
+
+// EndLogins 退出一个成员的全部网页登录、断开他连着的外部程序，不改他的账号；不能对自己
+// POST /api/v2/user/end-logins
+func (h *UserHandler) EndLogins(w http.ResponseWriter, r *http.Request) {
+	var req UserIDRequest
+	if !decode(w, r, &req) || !h.auditTarget(w, r, req.UserID) {
+		return
+	}
+	ended, err := h.opsSvc.EndMemberLogins(r.Context(), operatorOf(r), req.UserID)
+	if err != nil {
+		writeFailure(w, r, err)
+		return
+	}
+	account.WriteEndedLogins(w, ended)
 }
 
 // Delete 删除用户；不能删除自己

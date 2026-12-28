@@ -24,6 +24,23 @@ export const accountEn: typeof accountZh = {
   changedEnded: "Password changed. {n} other {n|session was|sessions were} signed out.",
   changedSignInAgain: "Password changed, but this device has to sign in again with the new one.",
   forgot: "Forgot your current password? Ask an admin for a setup code.",
+  // The password was changed, but earlier sessions could not be signed out
+  sessionsKept: {
+    kept: "However, earlier sessions could not be signed out and may still work elsewhere.",
+    again: "Sign them out again",
+    still: "They are still not signed out. Choose it once more.",
+    done: "All other sessions are signed out.",
+    afterSignIn: "Earlier sessions or external programs may still be connected: sign in with the new password, then choose “Sign out elsewhere” under My account.",
+  },
+  otherLogins: {
+    title: "Sessions elsewhere",
+    body: "Use this when you forgot to sign out somewhere, or when someone else may be using your account. Every session except this one is signed out right away, and connected external programs (such as Claude) are cut off too; connect them again when you need them.",
+    end: "Sign out elsewhere",
+    ended: "{n} other {n|session was|sessions were} signed out.",
+    none: "You are not signed in anywhere else.",
+    kept: "The other sessions could not be signed out and may still work. Choose it once more.",
+    failed: "It did not work. Try again later.",
+  },
   maybeDone: "It may already be set. Try signing in with the new password.",
   signIn: "Sign in →",
   setup: {
