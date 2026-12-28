@@ -79,11 +79,12 @@ func (l *logins) VerifyAccessToken(context.Context, string) (*session.Login, err
 	return &session.Login{SessionID: "s-1", User: &database.User{ID: 7, Username: "alice", Kind: database.UserKindLocal, Role: 1, Status: 1}}, nil
 }
 
-// press 发一次，回答要与规格里 path 的写法一致
+// press 发一次，回答要与规格里 path 的写法一致。中间件已经认出是 alice（那是读正文之前）
 func press(t *testing.T, h http.HandlerFunc, path, body string) (int, string) {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer token")
+	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 7, Name: "alice", Level: 1, SessionID: "s-1"}))
 	rec := httptest.NewRecorder()
 	h(rec, req)
 	contract.AssertValid(t, http.MethodPost, path, rec.Code, rec.Body.Bytes())

@@ -260,6 +260,26 @@ func TestRefusedTokens_ReasonIsLogged(t *testing.T) {
 	}
 }
 
+// 工具动手之前自己再查一次权限：令牌过得了外面那一道，没有「只读」这一种的仍不算
+func TestCallerFrom_ChecksThePermissionItself(t *testing.T) {
+	r := newRig(t)
+	other := r.assemble([]resource.Scope{{Name: "something-else"}})
+	token := r.connect(other)
+	reached := false
+	h := other.Protect(http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) {
+		reached = true
+		if caller, err := other.CallerFrom(req.Context()); !errors.Is(err, ErrNoCaller) {
+			t.Errorf("%+v %v", caller, err)
+		}
+	}), 1<<10)
+	req := httptest.NewRequest(http.MethodPost, siteURL+"/mcp", strings.NewReader("{}"))
+	req.Header.Set("Authorization", "Bearer "+token)
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	if !reached {
+		t.Error("前提不成立：没过外面那一道")
+	}
+}
+
 // 停用的人每次核对都被拒，⛔ 不说成令牌无效；库读不了时是「这会儿核对不了」，也不说成无效（程序会把好好的令牌扔掉）
 func TestProtect_AccountAndDatabase(t *testing.T) {
 	r, ctx := newRig(t), context.Background()

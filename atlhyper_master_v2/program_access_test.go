@@ -10,6 +10,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
@@ -325,5 +326,23 @@ func TestPrograms_Off(t *testing.T) {
 	ops.post("/api/v2/auth/account/password", account.ChangePasswordRequest{CurrentPassword: opsPassword, NewPassword: "a brand new password"}).want("改密码照常", 200, "").into(&set)
 	if set.ProgramsKept {
 		t.Error("说没断干净")
+	}
+}
+
+// 内核的表结构版本不够（升了内核而没加迁移）就不启动，不等到有程序来连接才报错；对照：版本够时同一套参数装得起来
+func TestPrograms_OldKernelSchemaStopsStartup(t *testing.T) {
+	r := newLocalRig(t)
+	start := func() error {
+		_, err := newProgramAccess(t.Context(), r.config, r.db, programaccess.DocumentTransport{})
+		return err
+	}
+	if err := start(); err != nil {
+		t.Fatalf("版本够：%v", err)
+	}
+	if _, err := r.db.Conn.Exec(`DELETE FROM idp_schema_versions WHERE component = 'mcpaccess'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := start(); err == nil {
+		t.Error("版本不够应当起不来")
 	}
 }
