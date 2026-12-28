@@ -115,12 +115,7 @@ func TestPrograms_SlowAllowAfterThePasswordChanged(t *testing.T) {
 	alice, _ := r.local("alice") // 本人
 	thief := r.tab()             // 拿着旧密码登录着的
 	thief.login("alice", alicePassword).want("登录", 200, "")
-	tried := false
 	_, _, _ = programaccesstest.Connect(t, r.endpoint(), programaccesstest.Web, func(u string) string {
-		if tried {
-			return ""
-		}
-		tried = true
 		prompt := thief.ask(r.open(u)).Prompt
 		body, _ := json.Marshal(account.ConnectDecision{Ticket: prompt.Ticket, AccountID: prompt.Account.ID})
 		conn, err := net.Dial("tcp", strings.TrimPrefix(r.base, "http://"))

@@ -2,6 +2,7 @@
 package programaccesstest
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -152,11 +153,15 @@ func ConnectExpiring(t testing.TB, endpoint string, p Program, person Person) (*
 func connect(t testing.TB, endpoint string, p Program, person Person, wire *Wire) (*mcp.ClientSession, *Wire, error) {
 	t.Helper()
 	httpClient := &http.Client{Transport: wire, Timeout: 20 * time.Second}
+	var landed string // 这个人走完之后浏览器停在哪
 	handler, err := auth.NewAuthorizationCodeHandler(&auth.AuthorizationCodeHandlerConfig{
 		ClientIDMetadataDocumentConfig: &auth.ClientIDMetadataDocumentConfig{URL: p.ID},
 		RedirectURL:                    p.Callback, Client: httpClient,
 		AuthorizationCodeFetcher: func(_ context.Context, args *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
-			back, err := url.Parse(person(args.URL))
+			if landed == "" { // 没连上时开发包会从头再试一次：人只点一次，再来得到的是同一个结果
+				landed = cmp.Or(person(args.URL), "nowhere")
+			}
+			back, err := url.Parse(landed)
 			if err != nil || !strings.HasPrefix(back.String(), p.Callback+"?") {
 				return nil, fmt.Errorf("没有回到程序的回调地址: %v %w", back, err)
 			}

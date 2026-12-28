@@ -256,12 +256,7 @@ func TestPrograms_TicketsAreOnePersonsOnly(t *testing.T) {
 	r := newProgramRig(t)
 	alice, _ := r.local("alice")
 	mallory, malloryID := r.local("mallory")
-	tried := false
 	_, _, err := programaccesstest.Connect(t, r.endpoint(), programaccesstest.Web, func(u string) string {
-		if tried { // 没连上时开发包会再来一次
-			return ""
-		}
-		tried = true
 		request := r.open(u)
 		prompt := alice.ask(request).Prompt
 		mallory.press("allow", prompt).want("页面上写的是别人", 409, "connect_account_changed")
