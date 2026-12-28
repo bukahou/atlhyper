@@ -39,7 +39,7 @@ type ServiceAccountOps interface {
 	CreateServiceAccount(ctx context.Context, req *model.CreateServiceAccountRequest) (int64, error)
 	UpdateServiceAccount(ctx context.Context, id int64, req *model.UpdateServiceAccountRequest) error
 	DeleteServiceAccount(ctx context.Context, id int64) error
-	IssueAPIToken(ctx context.Context, accountID int64, req *model.IssueAPITokenRequest, issuedBy string) (*model.APITokenIssued, error)
+	IssueAPIToken(ctx context.Context, by model.Operator, accountID int64, req *model.IssueAPITokenRequest, issuedBy string) (*model.APITokenIssued, error)
 	RevokeAPIToken(ctx context.Context, accountID, tokenID int64) error
 }
 
@@ -149,7 +149,11 @@ func (h *ServiceAccountHandler) IssueToken(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	issuedBy, _ := middleware.GetActorName(r.Context())
-	issued, err := h.opsSvc.IssueAPIToken(r.Context(), id, &req, issuedBy)
+	issued, err := h.opsSvc.IssueAPIToken(r.Context(), operatorOf(r), id, &req, issuedBy)
+	if reauth := (*model.ReauthRequired)(nil); errors.As(err, &reauth) {
+		writeFailure(w, r, err)
+		return
+	}
 	if err != nil {
 		writeServiceAccountError(w, "签发访问令牌失败", err)
 		return

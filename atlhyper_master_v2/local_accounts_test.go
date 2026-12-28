@@ -169,8 +169,24 @@ func TestLocalAccounts_ConfirmBeforeSensitiveThings(t *testing.T) {
 	r := newLocalRig(t)
 	ops := r.tab()
 	ops.login("ops", opsPassword).want("登录", 200, "")
+	three, bot := 3, struct{ Data struct{ ID int64 } }{}
+	var second created
+	ops.post("/api/v2/user/register", admin.RegisterRequest{Username: "second", Role: &three}).want("另一个管理员", 200, "").into(&second)
+	ops.post("/api/v2/user/update-status", map[string]any{"userId": second.Data.UserID, "status": 0}).want("停用他", 200, "")
+	ops.post("/api/v2/admin/service-accounts", map[string]any{"name": "bot", "role": 2, "displayName": ""}).want("服务账号", 201, "").into(&bot)
 	if _, err := r.db.Conn.Exec(`UPDATE auth_sessions SET authenticated_at = '2026-01-01T00:00:00Z'`); err != nil {
 		t.Fatal(err)
+	}
+	others := map[string]func(tab *webTab) answer{
+		"重新启用一个管理员": func(tab *webTab) answer {
+			return tab.post("/api/v2/user/update-status", map[string]any{"userId": second.Data.UserID, "status": 1})
+		},
+		"签服务账号的令牌": func(tab *webTab) answer {
+			return tab.post(fmt.Sprintf("/api/v2/admin/service-accounts/%d/tokens", bot.Data.ID), map[string]any{"name": "prod"})
+		},
+	}
+	for what, do := range others {
+		do(ops).want("登录很久了："+what, 403, "reauth_required")
 	}
 	var need account.ReauthFailure
 	ops.post("/api/v2/user/register", admin.RegisterRequest{Username: "alice"}).want("登录很久了", 403, "reauth_required").into(&need)
@@ -184,6 +200,11 @@ func TestLocalAccounts_ConfirmBeforeSensitiveThings(t *testing.T) {
 	stolen := *ops // 有人拿着这个浏览器以前的访问令牌
 	ops.post("/api/v2/auth/session/confirm", account.ConfirmRequest{Password: opsPassword}).want("确认", 200, "")
 	ops.post("/api/v2/user/register", admin.RegisterRequest{Username: "alice"}).want("接着做刚才那件事", 200, "")
+	for what, do := range others {
+		if a := do(ops); a.status != 200 && a.status != 201 {
+			t.Errorf("确认之后%s：%d %s", what, a.status, a.raw)
+		}
+	}
 	stolen.post("/api/v2/user/register", admin.RegisterRequest{Username: "mallory"}).want("以前的访问令牌", 401, "session_expired")
 	stolen.post("/api/v2/auth/session/refresh", nil).want("以前的刷新令牌：浏览器里已经是新的，不清 Cookie", 409, "session_replaced")
 }

@@ -31,13 +31,18 @@ import { AccountsCard } from "./_parts/AccountsCard";
 import { LevelsCard } from "./_parts/LevelsCard";
 import { resumedDialog, UserDialogs, type UserDialog } from "./_parts/UserDialogs";
 import { AccountModal } from "./_parts/AccountModal";
-import { IssueTokenModal } from "./_parts/IssueTokenModal";
+import { IssueTokenModal, type TokenDraft } from "./_parts/IssueTokenModal";
 
 type Dialog =
   | { kind: "account"; editing: ServiceAccountView | null }
-  | { kind: "issue"; account: ServiceAccountView }
+  | { kind: "issue"; accountId: number; draft?: TokenDraft }
   | { kind: "deleteAccount"; account: ServiceAccountView }
   | { kind: "revoke"; account: ServiceAccountView; tokenId: number };
+
+/** 离开去确认身份之前正在签令牌：回来接着签 */
+function resumedToken(doing: unknown): Extract<Dialog, { kind: "issue" }> | null {
+  return (doing as { kind?: unknown } | null)?.kind === "issue" ? (doing as Extract<Dialog, { kind: "issue" }>) : null;
+}
 
 const NEW_USER = { username: "", displayName: "", email: "", role: UserRole.MEMBER };
 
@@ -51,11 +56,14 @@ export default function MembersPage() {
   const accounts = useQuery(serviceAccountsQuery(real));
   const table = useQuery(permissionTableQuery());
   const levels = table.data?.levels ?? [];
-  const [dialog, setDialog] = useState<Dialog | null>(null);
-  const close = () => setDialog(null);
   // 去外部登录那边确认过身份回来：把离开前开着的弹窗连同填过的内容打开
-  const [resumed] = useState(() => resumedDialog(resumeStore.take(useAuthStore.getState().user?.id ?? 0, paths.settings("members"))));
-  const [userDialog, setUserDialog] = useState<UserDialog | null>(resumed);
+  const [resumed] = useState(() => {
+    const doing = resumeStore.take(useAuthStore.getState().user?.id ?? 0, paths.settings("members"));
+    return resumedToken(doing) ?? resumedDialog(doing);
+  });
+  const [dialog, setDialog] = useState<Dialog | null>(resumed?.kind === "issue" ? resumed : null);
+  const close = () => setDialog(null);
+  const [userDialog, setUserDialog] = useState<UserDialog | null>(resumed?.kind === "issue" ? null : resumed);
   const resumedText = t.ui.account.reauth.resumed;
   useEffect(() => {
     if (resumed) toast(resumedText, { id: "reauth-resumed" });
@@ -104,7 +112,7 @@ export default function MembersPage() {
       maxLevel={Math.max(...limits.assignableRoles)}
       maxActiveTokens={limits.maxActiveTokens}
       real={real}
-      onIssue={(a) => setDialog({ kind: "issue", account: a })}
+      onIssue={(a) => setDialog({ kind: "issue", accountId: a.id })}
       onEdit={(a) => setDialog({ kind: "account", editing: a })}
       onEnabled={(a, enabled) =>
         updateAccount.mutate({ accountId: a.id, request: { displayName: a.displayName, role: a.role, enabled } }, { onSuccess: () => toast(s.updatedToast), onError: accountFail("update") })
@@ -135,9 +143,19 @@ export default function MembersPage() {
 
       {real && <UserDialogs dialog={userDialog} setDialog={setUserDialog} levels={levels} guard={reauth.guard} enable={{ pending: setStatus.isPending, run: (u) => setEnabled(u, true) }} />}
       {dialog?.kind === "account" && accounts.data && <AccountModal editing={dialog.editing} levels={accounts.data.limits.assignableRoles} onClose={close} />}
-      {dialog?.kind === "issue" && accounts.data && (
-        <IssueTokenModal account={dialog.account} maxExpiresInDays={accounts.data.limits.maxExpiresInDays} defaultExpiresInDays={accounts.data.limits.defaultExpiresInDays} onClose={close} />
-      )}
+      {dialog?.kind === "issue" && (() => {
+        const account = accounts.data?.accounts.find((a) => a.id === dialog.accountId);
+        return account && accounts.data && (
+          <IssueTokenModal
+            account={account}
+            draft={dialog.draft}
+            maxExpiresInDays={accounts.data.limits.maxExpiresInDays}
+            defaultExpiresInDays={accounts.data.limits.defaultExpiresInDays}
+            guard={(action, draft) => reauth.guard(action, { kind: "issue", accountId: account.id, draft } satisfies Dialog)}
+            onClose={close}
+          />
+        );
+      })()}
       {dialog?.kind === "deleteAccount" && (
         <ConfirmModal danger title={s.deleteConfirmTitle} confirm={t.ui.common.delete} pending={delAccount.isPending} onClose={close} onConfirm={() => delAccount.mutate(dialog.account.id, { onSuccess: done(s.deletedToast), onError: accountFail("delete") })}>
           <p className="sm mut">{fill(s.deleteConfirmMessage, { name: dialog.account.name })}</p>

@@ -17,7 +17,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -30,8 +29,6 @@ type MemberSessions interface {
 	// RevokeUser 作废一个用户的全部网页登录；RevokeOthers 留下 keepID 这一条
 	RevokeUser(ctx context.Context, userID int64, reason string) (int64, error)
 	RevokeOthers(ctx context.Context, userID int64, keepID, reason string) (int64, error)
-	// ConfirmedRecently 认证时刻是 at 的登录，算不算刚确认过是本人
-	ConfirmedRecently(at time.Time) bool
 }
 
 // LocalAccounts 本地账号的口令那一面（auth/localaccounts.LocalAccounts 满足）
@@ -59,17 +56,18 @@ type UserService struct {
 	sessions MemberSessions
 	accounts LocalAccounts
 	programs MemberPrograms
+	identity RecentIdentity
 }
 
 // NewUserService 创建 UserService
-func NewUserService(users database.UserRepository, sessions MemberSessions, accounts LocalAccounts, programs MemberPrograms) *UserService {
-	return &UserService{users: users, sessions: sessions, accounts: accounts, programs: programs}
+func NewUserService(users database.UserRepository, sessions MemberSessions, accounts LocalAccounts, programs MemberPrograms, identity RecentIdentity) *UserService {
+	return &UserService{users: users, sessions: sessions, accounts: accounts, programs: programs, identity: identity}
 }
 
 // CreateMember 建一个本地账号并发给他设口令的码（管理员不知道、也定不了他的口令）。
 // 账号建好了而码没发出来时，码为 nil、错误也为 nil：再给他发一次就行
 func (s *UserService) CreateMember(ctx context.Context, by model.Operator, n localaccounts.NewAccount) (id int64, code *localaccounts.SetupCode, err error) {
-	if err := s.requireRecent(by); err != nil {
+	if err := s.identity.Require(by); err != nil {
 		return 0, nil, err
 	}
 	if id, err = s.accounts.Create(ctx, by.UserID, n); err != nil {
@@ -85,7 +83,7 @@ func (s *UserService) CreateMember(ctx context.Context, by model.Operator, n loc
 
 // IssueSetupCode 给一个本地账号发设口令的码，以前发的作废。revokeNow = 怀疑被盗：旧口令当场作废、他的登录全部退出
 func (s *UserService) IssueSetupCode(ctx context.Context, by model.Operator, userID int64, revokeNow bool) (*localaccounts.SetupCode, error) {
-	if err := s.requireRecent(by); err != nil {
+	if err := s.identity.Require(by); err != nil {
 		return nil, err
 	}
 	if err := s.mayIssueTo(ctx, by, userID); err != nil {
@@ -120,7 +118,7 @@ func (s *UserService) mayIssueTo(ctx context.Context, by model.Operator, userID 
 // ChangeUserRole 改等级。改成管理员要刚确认过是本人；改完把他没用掉的设定码作废，没作废成算失败（SetupCodesKept），可以再做一次
 func (s *UserService) ChangeUserRole(ctx context.Context, by model.Operator, userID int64, role int) error {
 	if role == database.UserRoleAdmin {
-		if err := s.requireRecent(by); err != nil {
+		if err := s.identity.Require(by); err != nil {
 			return err
 		}
 	}
@@ -156,7 +154,7 @@ func (s *UserService) enable(ctx context.Context, by model.Operator, userID int6
 	}
 	if target.Status != database.UserStatusActive {
 		if target.Role == database.UserRoleAdmin {
-			if err := s.requireRecent(by); err != nil {
+			if err := s.identity.Require(by); err != nil {
 				return err
 			}
 		}
@@ -237,15 +235,4 @@ func (s *UserService) member(ctx context.Context, id int64) (*database.User, err
 		return nil, database.ErrUserNotFound
 	}
 	return u, nil
-}
-
-// requireRecent 动手的人刚确认过是本人才放行。不知道什么时候认证的（升级前的登录、不是网页登录进来的）一律过不了
-func (s *UserService) requireRecent(by model.Operator) error {
-	if by.UserID != 0 && s.sessions.ConfirmedRecently(by.AuthenticatedAt) {
-		return nil
-	}
-	if by.Kind == database.UserKindSocial {
-		return &model.ReauthRequired{Method: model.ReauthExternal, Provider: by.Upstream}
-	}
-	return &model.ReauthRequired{Method: model.ReauthPassword}
 }

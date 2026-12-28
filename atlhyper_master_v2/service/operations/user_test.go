@@ -89,7 +89,7 @@ func newMembers(t *testing.T, wrap ...func(LocalAccounts) LocalAccounts) *member
 		}
 		return "账号停用了"
 	}}
-	m.UserService = NewUserService(db.User, m.kicks, used, m.programs)
+	m.UserService = NewUserService(db.User, m.kicks, used, m.programs, NewRecentIdentity(mgr))
 	m.ops = m.operator(m.local("ops", database.UserRoleAdmin))
 	return m
 }

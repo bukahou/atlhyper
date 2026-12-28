@@ -44,7 +44,7 @@ func (s *stubRouterSvc) IssueClusterToken(_ context.Context, clusterID string) (
 	return &model.ClusterTokenIssued{Token: "atlk_placeholder-not-a-real-token", TokenPrefix: "atlk_pla"}, nil
 }
 
-func (s *stubRouterSvc) IssueAPIToken(_ context.Context, accountID int64, _ *model.IssueAPITokenRequest, issuedBy string) (*model.APITokenIssued, error) {
+func (s *stubRouterSvc) IssueAPIToken(_ context.Context, _ model.Operator, accountID int64, _ *model.IssueAPITokenRequest, issuedBy string) (*model.APITokenIssued, error) {
 	s.apiTokenIssuedFor = append(s.apiTokenIssuedFor, accountID)
 	s.apiTokenIssuedBy = issuedBy
 	return &model.APITokenIssued{Token: "atlp_placeholder-not-a-real-token", TokenPrefix: "atlp_pla"}, nil

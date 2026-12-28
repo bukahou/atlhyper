@@ -35,16 +35,18 @@ type APITokenWriter interface {
 type ServiceAccountService struct {
 	accounts ServiceAccountWriter
 	tokens   APITokenWriter
+	identity RecentIdentity
 	// 令牌生成与时钟可替换，便于测试
 	generateToken func() (apitoken.Issued, error)
 	now           func() time.Time
 }
 
 // NewServiceAccountService 创建 ServiceAccountService
-func NewServiceAccountService(accounts ServiceAccountWriter, tokens APITokenWriter) *ServiceAccountService {
+func NewServiceAccountService(accounts ServiceAccountWriter, tokens APITokenWriter, identity RecentIdentity) *ServiceAccountService {
 	return &ServiceAccountService{
 		accounts:      accounts,
 		tokens:        tokens,
+		identity:      identity,
 		generateToken: apitoken.Generate,
 		now:           time.Now,
 	}
@@ -109,14 +111,18 @@ func (s *ServiceAccountService) DeleteServiceAccount(ctx context.Context, id int
 	return nil
 }
 
-// IssueAPIToken 给服务账号签发一枚访问令牌；issuedBy 是签发人的用户名。
+// IssueAPIToken 给服务账号签发一枚访问令牌；issuedBy 是签发人的用户名，by 是他凭的那条登录：令牌管很久、不随他退出登录而失效，
+// 所以要刚确认过是本人（*model.ReauthRequired）。
 //
 // 入库的只有哈希与前缀；明文只经返回值交给调用方这一次，之后无处可取。⛔ 明文与哈希都不写日志。
 // 输入不合规 → model.ErrInvalidServiceAccountInput；账号不存在 → database.ErrServiceAccountNotFound；
 // 未吊销的令牌已达上限 → database.ErrAPITokenLimitReached
-func (s *ServiceAccountService) IssueAPIToken(ctx context.Context, accountID int64, req *model.IssueAPITokenRequest, issuedBy string) (*model.APITokenIssued, error) {
+func (s *ServiceAccountService) IssueAPIToken(ctx context.Context, by model.Operator, accountID int64, req *model.IssueAPITokenRequest, issuedBy string) (*model.APITokenIssued, error) {
 	name := strings.TrimSpace(req.Name)
 	if err := model.ValidateAPITokenRequest(name, req.ExpiresInDays); err != nil {
+		return nil, err
+	}
+	if err := s.identity.Require(by); err != nil {
 		return nil, err
 	}
 	account, err := s.accounts.GetByID(ctx, accountID)

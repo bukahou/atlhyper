@@ -202,7 +202,7 @@ type OpsServiceAccounts interface {
 	UpdateServiceAccount(ctx context.Context, id int64, req *model.UpdateServiceAccountRequest) error
 	DeleteServiceAccount(ctx context.Context, id int64) error
 	// IssueAPIToken 签发令牌；明文只在返回值里出现这一次。issuedBy 是签发人的用户名
-	IssueAPIToken(ctx context.Context, accountID int64, req *model.IssueAPITokenRequest, issuedBy string) (*model.APITokenIssued, error)
+	IssueAPIToken(ctx context.Context, by model.Operator, accountID int64, req *model.IssueAPITokenRequest, issuedBy string) (*model.APITokenIssued, error)
 	// RevokeAPIToken 吊销（行保留，立即失效）
 	RevokeAPIToken(ctx context.Context, accountID, tokenID int64) error
 	// TouchAPIToken 记下令牌的最近使用时间（访问令牌校验用）

@@ -466,7 +466,7 @@ func NewMaster() (*Master, error) {
 	sloOps, githubOps := operations.NewSLOService(db.SLO), operations.NewGitHubService(db.GitHubInstall)
 
 	// 初始化成员管理的写入服务
-	userOps := operations.NewUserService(db.User, sessions, localAccounts, programs)
+	userOps := operations.NewUserService(db.User, sessions, localAccounts, programs, operations.NewRecentIdentity(sessions))
 
 	// 初始化集群注册表写入服务（登记、签发 Agent 令牌）
 	clusterRegistryOps := operations.NewClusterRegistryService(db.Cluster)
@@ -478,7 +478,7 @@ func NewMaster() (*Master, error) {
 	})
 
 	// 初始化服务账号写入服务（新建、修改、删除账号，签发与吊销访问令牌）
-	serviceAccountOps := operations.NewServiceAccountService(db.ServiceAccount, db.APIToken)
+	serviceAccountOps := operations.NewServiceAccountService(db.ServiceAccount, db.APIToken, operations.NewRecentIdentity(sessions))
 
 	// 组合统一 Service
 	svc := service.NewService(q, cmdOps, adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)

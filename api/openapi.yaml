@@ -9647,7 +9647,7 @@ paths:
     - $ref: '#/components/parameters/ServiceAccountId'
     post:
       operationId: issueAPIToken
-      summary: 给服务账号签发访问令牌（明文只在这一次响应里出现）
+      summary: 给服务账号签发访问令牌（明文只在这一次响应里出现）；要先确认是本人
       x-permission: user.manage
       requestBody:
         required: true
@@ -9668,6 +9668,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReauthFailure'
         '404':
           description: 服务账号不存在
           content:

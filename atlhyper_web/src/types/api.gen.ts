@@ -3982,7 +3982,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 给服务账号签发访问令牌（明文只在这一次响应里出现） */
+        /** 给服务账号签发访问令牌（明文只在这一次响应里出现）；要先确认是本人 */
         post: operations["issueAPIToken"];
         delete?: never;
         options?: never;
@@ -25974,6 +25974,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReauthFailure"];
                 };
             };
             /** @description 服务账号不存在 */

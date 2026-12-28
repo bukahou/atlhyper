@@ -91,12 +91,19 @@ func (f *fakeAPITokenWriter) Touch(_ context.Context, id int64, _ time.Time) err
 	return f.err
 }
 
+// justNow 认证时刻就是 serviceAccountOpsNow 的算刚确认过
+type justNow struct{}
+
+func (justNow) ConfirmedRecently(at time.Time) bool { return at.Equal(serviceAccountOpsNow) }
+
+var confirmedAdmin = model.Operator{UserID: 1, Kind: database.UserKindLocal, AuthenticatedAt: serviceAccountOpsNow}
+
 func newServiceAccountServiceForTest() (*ServiceAccountService, *fakeServiceAccountWriter, *fakeAPITokenWriter) {
 	accounts := &fakeServiceAccountWriter{accounts: map[int64]*database.User{
 		7: {ID: 7, Username: "chatbot", Kind: database.UserKindService, Status: database.UserStatusActive},
 	}}
 	tokens := &fakeAPITokenWriter{}
-	svc := NewServiceAccountService(accounts, tokens)
+	svc := NewServiceAccountService(accounts, tokens, NewRecentIdentity(justNow{}))
 	svc.now = func() time.Time { return serviceAccountOpsNow }
 	return svc, accounts, tokens
 }
@@ -193,10 +200,28 @@ func TestDeleteServiceAccount(t *testing.T) {
 	}
 }
 
+// 令牌管很久、不随签发人退出登录而失效：登录很久的（不知道什么时候认证的也算）要先确认是本人，没确认时什么都不建
+func TestIssueAPIToken_NeedsRecentConfirmation(t *testing.T) {
+	svc, _, tokens := newServiceAccountServiceForTest()
+	for name, by := range map[string]model.Operator{
+		"登录很久的": {UserID: 1, Kind: database.UserKindLocal, AuthenticatedAt: serviceAccountOpsNow.Add(-time.Hour)},
+		"不知道的":  {UserID: 1, Kind: database.UserKindLocal},
+		"不是人":   {AuthenticatedAt: serviceAccountOpsNow},
+	} {
+		var need *model.ReauthRequired
+		if _, err := svc.IssueAPIToken(context.Background(), by, 7, &model.IssueAPITokenRequest{Name: "prod"}, "admin"); !errors.As(err, &need) || need.Method != model.ReauthPassword {
+			t.Errorf("%s：%v", name, err)
+		}
+	}
+	if len(tokens.created) != 0 {
+		t.Errorf("没确认就建了 %+v", tokens.created)
+	}
+}
+
 func TestIssueAPIToken(t *testing.T) {
 	svc, _, tokens := newServiceAccountServiceForTest()
 	days := 90
-	issued, err := svc.IssueAPIToken(context.Background(), 7, &model.IssueAPITokenRequest{Name: " prod ", ExpiresInDays: &days}, "admin")
+	issued, err := svc.IssueAPIToken(context.Background(), confirmedAdmin, 7, &model.IssueAPITokenRequest{Name: " prod ", ExpiresInDays: &days}, "admin")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +248,7 @@ func TestIssueAPIToken(t *testing.T) {
 
 func TestIssueAPIToken_NoExpiry(t *testing.T) {
 	svc, _, tokens := newServiceAccountServiceForTest()
-	issued, err := svc.IssueAPIToken(context.Background(), 7, &model.IssueAPITokenRequest{Name: "prod"}, "admin")
+	issued, err := svc.IssueAPIToken(context.Background(), confirmedAdmin, 7, &model.IssueAPITokenRequest{Name: "prod"}, "admin")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +274,7 @@ func TestIssueAPIToken_Failures(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			svc, _, tokens := newServiceAccountServiceForTest()
 			tokens.err = c.writeErr
-			issued, err := svc.IssueAPIToken(context.Background(), c.accountID, &c.req, "admin")
+			issued, err := svc.IssueAPIToken(context.Background(), confirmedAdmin, c.accountID, &c.req, "admin")
 			if !errors.Is(err, c.want) {
 				t.Errorf("err = %v, want %v", err, c.want)
 			}

@@ -41,8 +41,8 @@ func newSessionFlow(t *testing.T) *sessionFlow {
 		IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour, Now: func() time.Time { return f.now }}, db.AuthSessions)
 	accounts := localaccountstest.New(t, db, mgr, func(c *localaccounts.Config) { c.Now = func() time.Time { return f.now } })
 	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: db.User, IdentityRepo: db.UserIdentity, LocalAccounts: accounts, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken})
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, mgr, accounts, programaccesstest.Off(t, db)), nil, nil,
-		operations.NewServiceAccountService(db.ServiceAccount, db.APIToken))
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, mgr, accounts, programaccesstest.Off(t, db), operations.NewRecentIdentity(mgr)), nil, nil,
+		operations.NewServiceAccountService(db.ServiceAccount, db.APIToken, operations.NewRecentIdentity(mgr)))
 	alice, err := db.User.GetByID(context.Background(), localaccountstest.Member(t, accounts, "alice", "placeholder-pass", 1))
 	if err != nil {
 		t.Fatal(err)
