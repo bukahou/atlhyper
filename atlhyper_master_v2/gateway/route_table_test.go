@@ -36,8 +36,8 @@ func TestFullRouteTable_IncludesOptionalModules(t *testing.T) {
 		"GET /health",
 		"POST /api/v2/ai/chat",
 		"GET /api/github/repos",
-		"GET /api/v2/auth/oidc/start",
-		"GET /api/v2/auth/oidc/callback",
+		"GET /api/v2/auth/federation/{provider}/start",
+		"GET /api/v2/auth/federation/{provider}/callback",
 	} {
 		if !keys[want] {
 			t.Errorf("完整路由表里没有 %s", want)

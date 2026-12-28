@@ -18,13 +18,13 @@ func newMCPOAuth(cfg *config.AppConfig, accounts oauthtoken.Accounts) (*mcpserve
 	if err != nil {
 		return nil, fmt.Errorf("初始化授权服务器签的令牌的校验: %w", err)
 	}
-	// 成员按「签发方 + sub」认：外部身份是网页登录时按网页登录的签发方落库的，两边字面不同就一个也认不出
+	// 成员按「签发方 + sub」认：外部身份是网页登录时按外部登录的签发方落库的，两边字面不同就一个也认不出
 	switch {
 	case !cfg.OIDC.Enabled():
-		log.Warn("MCP 的 OAuth 已开，但网页没开外部身份登录：只认得出以前用同一签发方登录过的成员", "mcpIssuer", o.Issuer)
-	case cfg.OIDC.Issuer != o.Issuer:
+		log.Warn("MCP 的 OAuth 已开，但网页没开外部登录：只认得出以前用同一签发方登录过的成员", "mcpIssuer", o.Issuer)
+	case cfg.OIDC.IdentityIssuer() != o.Issuer:
 		log.Warn("MCP 的 OAuth 签发方与网页登录的签发方字面不同：按令牌认不出网页登录建的成员",
-			"mcpIssuer", o.Issuer, "oidcIssuer", cfg.OIDC.Issuer)
+			"mcpIssuer", o.Issuer, "externalLoginIssuer", cfg.OIDC.IdentityIssuer())
 	}
 	return &mcpserver.OAuthConfig{Resource: o.Resource, AuthorizationServer: o.Issuer, Authenticator: verifier}, nil
 }

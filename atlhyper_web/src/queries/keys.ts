@@ -11,7 +11,7 @@ import type { ServiceSeriesScope } from "@/api/observe-apm";
 
 export const sessionKeys = {
   clusterList: () => ["session", "cluster-list"] as const,
-  /** 外部登录方式（OIDC）。登录前就要用，与当前主体无关 */
+  /** 外部登录方式。登录前就要用，与当前主体无关 */
   authProviders: () => ["session", "auth-providers"] as const,
 };
 

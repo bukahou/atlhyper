@@ -12,7 +12,7 @@ import (
 func auditOnce(t *testing.T, h http.HandlerFunc) *database.AuditLog {
 	t.Helper()
 	repo := &recordingAuditRepo{records: make(chan *database.AuditLog, 1)}
-	NewAuditRecorder(repo, "").Record(AuditConfig{Action: "login", Resource: "user"})(h)(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v2/auth/oidc/callback", nil))
+	NewAuditRecorder(repo, "").Record(AuditConfig{Action: "login", Resource: "user"})(h)(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v2/auth/federation/example/callback", nil))
 	select {
 	case rec := <-repo.records:
 		return rec

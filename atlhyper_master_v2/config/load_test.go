@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"AtlHyper/common/logger/loggertest"
 )
 
 // clearEnv 清掉本进程里与主控配置有关的变量（开发机的终端会预先加载这些变量）
@@ -104,7 +106,9 @@ func TestLoad_Defaults(t *testing.T) {
 		{"GitHub.PrivateKeyPath", c.GitHub.PrivateKeyPath, ""},
 		{"GitHub.CallbackURL", c.GitHub.CallbackURL, "http://localhost:3000/auth/github/callback"},
 		{"OIDC.Issuer", c.OIDC.Issuer, ""},
-		{"OIDC.CookieSecure", c.OIDC.CookieSecure, true},
+		{"OIDC.ProviderID", c.OIDC.ProviderID, "sso"},
+		{"OIDC.IdentityKey", c.OIDC.IdentityKey, ""},
+		{"OIDC.AllowedEmails", len(c.OIDC.AllowedEmails) + len(c.OIDC.AllowedDomains), 0},
 		{"OIDC.DisplayName", c.OIDC.DisplayName, "SSO"},
 	}
 	for _, ck := range checks {
@@ -142,10 +146,10 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"GITHUB_APP_ID": "42", "GITHUB_APP_SLUG": "slug", "GITHUB_PRIVATE_KEY_PATH": "/k.pem",
 		"GITHUB_CALLBACK_URL": "https://example.com/cb",
 		"MASTER_OIDC_ISSUER":  "https://id.example.com", "MASTER_OIDC_CLIENT_ID": "cid",
-		"MASTER_OIDC_CLIENT_SECRET": "secret-placeholder", "MASTER_OIDC_REDIRECT_URL": "https://example.com/oidc",
-		"MASTER_OIDC_COOKIE_SECRET": "cookie-secret-placeholder-32-bytes-long", "MASTER_OIDC_COOKIE_SECURE": "false",
-		"MASTER_OIDC_DISPLAY_NAME": "Akasha",
-		"MASTER_MCP_PORT":          "8090", "MASTER_MCP_RATE_LIMIT_PER_MINUTE": "30", "MASTER_MCP_MAX_RESULT_CHARS": "5000",
+		"MASTER_OIDC_CLIENT_SECRET": "secret-placeholder", "MASTER_OIDC_COOKIE_SECRET": "cookie-secret-placeholder-32-bytes-long",
+		"MASTER_OIDC_PROVIDER_ID": "example", "MASTER_OIDC_DISPLAY_NAME": "Example ID", "MASTER_OIDC_IDENTITY_KEY": "https://old.example.com/",
+		"MASTER_OIDC_ALLOWED_EMAILS": " Alice@Example.com, bob@example.org ,", "MASTER_OIDC_ALLOWED_DOMAINS": "Example.NET",
+		"MASTER_MCP_PORT": "8090", "MASTER_MCP_RATE_LIMIT_PER_MINUTE": "30", "MASTER_MCP_MAX_RESULT_CHARS": "5000",
 		"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector.example.com:4317", "OTEL_SERVICE_NAME": "atlhyper-test",
 		"POD_NAMESPACE": "atlhyper-qa", "POD_NAME": "atlhyper-controller-0",
 		"MASTER_ENCRYPTION_PREVIOUS_KEYS":         "old-key-placeholder-a, old-key-placeholder-b",
@@ -203,7 +207,8 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"GITHUB_PRIVATE_KEY_PATH":                    {c.GitHub.PrivateKeyPath, "/k.pem"},
 		"GITHUB_CALLBACK_URL":                        {c.GitHub.CallbackURL, "https://example.com/cb"},
 		"MASTER_OIDC_*": {c.OIDC, OIDCConfig{Issuer: "https://id.example.com", ClientID: "cid", ClientSecret: "secret-placeholder",
-			RedirectURL: "https://example.com/oidc", CookieSecret: "cookie-secret-placeholder-32-bytes-long", CookieSecure: false, DisplayName: "Akasha"}},
+			CookieSecret: "cookie-secret-placeholder-32-bytes-long", ProviderID: "example", DisplayName: "Example ID", IdentityKey: "https://old.example.com/",
+			AllowedEmails: EmailList{"alice@example.com", "bob@example.org"}, AllowedDomains: DomainList{"example.net"}}},
 	}
 	for name, pair := range want {
 		if !reflect.DeepEqual(pair[0], pair[1]) {
@@ -219,12 +224,14 @@ func TestLoad_InvalidValuesFail(t *testing.T) {
 		"MASTER_TIMEOUT_COMMAND_POLL":        {"MASTER_TIMEOUT_COMMAND_POLL": "60"},
 		"MASTER_AGENT_PARALLEL_PAGE_QUERIES": {"MASTER_AGENT_PARALLEL_PAGE_QUERIES": "0"},
 		"MASTER_AGENT_PARALLEL_AI_QUERIES":   {"MASTER_AGENT_PARALLEL_AI_QUERIES": "9"},
-		"MASTER_OIDC_COOKIE_SECURE":          {"MASTER_OIDC_COOKIE_SECURE": "ture"},
-		"MASTER_JWT_SECRET":                  {"MASTER_JWT_SECRET": ""},
-		"MASTER_ENCRYPTION_KEY":              {"MASTER_ENCRYPTION_KEY": ""},
-		"MASTER_ADMIN_PASSWORD":              {"MASTER_ADMIN_PASSWORD": ""},
-		"MASTER_AI_TOOL_TIMEOUT":             {"MASTER_AI_TOOL_TIMEOUT": "0s"},
-		"MASTER_AI_MAX_AUTO_INVESTIGATIONS":  {"MASTER_AI_MAX_AUTO_INVESTIGATIONS": "0"},
+		// 允许名单写了却读不出来：⛔ 不当成没填（没填 = 谁都能登录）
+		"MASTER_OIDC_ALLOWED_EMAILS":        {"MASTER_OIDC_ALLOWED_EMAILS": " , "},
+		"MASTER_OIDC_ALLOWED_DOMAINS":       {"MASTER_OIDC_ALLOWED_DOMAINS": "@example.com"},
+		"MASTER_JWT_SECRET":                 {"MASTER_JWT_SECRET": ""},
+		"MASTER_ENCRYPTION_KEY":             {"MASTER_ENCRYPTION_KEY": ""},
+		"MASTER_ADMIN_PASSWORD":             {"MASTER_ADMIN_PASSWORD": ""},
+		"MASTER_AI_TOOL_TIMEOUT":            {"MASTER_AI_TOOL_TIMEOUT": "0s"},
+		"MASTER_AI_MAX_AUTO_INVESTIGATIONS": {"MASTER_AI_MAX_AUTO_INVESTIGATIONS": "0"},
 		// 登录的三个期限：格式写错、超出范围、互相矛盾都启动失败
 		"MASTER_SESSION_ACCESS_TTL":   {"MASTER_SESSION_ACCESS_TTL": "15"},
 		"MASTER_SESSION_IDLE_TIMEOUT": {"MASTER_SESSION_IDLE_TIMEOUT": "7d"},
@@ -245,20 +252,57 @@ func TestLoad_InvalidValuesFail(t *testing.T) {
 	}
 }
 
-// 启用 OIDC 时凭证类配置必填，Cookie 密钥至少 32 字节
-func TestLoad_OIDCRequiresCredentials(t *testing.T) {
+// 启用外部登录时凭证类配置与对外地址必填，Cookie 密钥至少 32 字节
+func TestLoad_ExternalLoginRequires(t *testing.T) {
+	complete := map[string]string{
+		"MASTER_OIDC_ISSUER": "https://id.example.com", "MASTER_OIDC_CLIENT_ID": "cid", "MASTER_OIDC_CLIENT_SECRET": "secret-placeholder",
+		"MASTER_OIDC_COOKIE_SECRET": "cookie-secret-placeholder-32-bytes-long", "MASTER_PUBLIC_URL": "https://atlhyper.example.com",
+	}
+	load := func(name, value string) error {
+		clearEnv(t)
+		setRequired(t)
+		for k, v := range complete {
+			t.Setenv(k, v)
+		}
+		if name != "" {
+			t.Setenv(name, value)
+		}
+		_, err := Load()
+		return err
+	}
+	if err := load("", ""); err != nil {
+		t.Fatalf("都填了应能启动：%v", err)
+	}
+	for name, value := range map[string]string{
+		"MASTER_OIDC_CLIENT_ID": "", "MASTER_OIDC_CLIENT_SECRET": "", "MASTER_PUBLIC_URL": "", "MASTER_OIDC_COOKIE_SECRET": "too-short",
+	} {
+		if err := load(name, value); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s = %q：应启动失败并指出它，实际 %v", name, value, err)
+		}
+	}
+}
+
+// 不再读的两个变量还填着：照常启动，日志里各说一句现在怎么做
+func TestLoadConfig_MentionsRetiredVariables(t *testing.T) {
 	clearEnv(t)
 	setRequired(t)
-	t.Setenv("MASTER_OIDC_ISSUER", "https://id.example.com")
-	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "MASTER_OIDC_CLIENT_ID") {
-		t.Fatalf("启用 OIDC 而缺 client_id 应失败，实际 %v", err)
+	previous := GlobalConfig
+	t.Cleanup(func() { GlobalConfig = previous })
+	_, records := loggertest.CaptureExport(t)
+	LoadConfig()
+	if got := records.String(); strings.Contains(got, "MASTER_OIDC_REDIRECT_URL") {
+		t.Errorf("没填时不该提：%s", got)
 	}
-	t.Setenv("MASTER_OIDC_CLIENT_ID", "cid")
-	t.Setenv("MASTER_OIDC_CLIENT_SECRET", "secret-placeholder")
-	t.Setenv("MASTER_OIDC_REDIRECT_URL", "https://example.com/oidc")
-	t.Setenv("MASTER_OIDC_COOKIE_SECRET", "too-short")
-	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "MASTER_OIDC_COOKIE_SECRET") {
-		t.Fatalf("Cookie 密钥过短应失败，实际 %v", err)
+	t.Setenv("MASTER_OIDC_REDIRECT_URL", "https://atlhyper.example.com/old")
+	t.Setenv("MASTER_OIDC_COOKIE_SECURE", "false")
+	LoadConfig()
+	for _, want := range []string{"MASTER_OIDC_REDIRECT_URL", "MASTER_OIDC_PROVIDER_ID", "MASTER_OIDC_COOKIE_SECURE"} {
+		if !strings.Contains(records.String(), want) {
+			t.Errorf("日志里应提到 %s：%s", want, records.String())
+		}
+	}
+	if strings.Contains(records.String(), "/old") {
+		t.Error("只写变量名，不写它的值")
 	}
 }
 
@@ -430,5 +474,21 @@ func TestLoad_TestTools(t *testing.T) {
 				t.Fatalf("%s=%q 应启动失败并指出变量名：%v", key, bad, err)
 			}
 		})
+	}
+}
+
+// 身份键没填就是 issuer，末尾有没有斜杠都原样：已有的外部身份是按原样存的，动了以前的账号就认不出来
+func TestOIDCConfig_IdentityIssuerIsVerbatim(t *testing.T) {
+	for _, c := range []struct {
+		config OIDCConfig
+		want   string
+	}{
+		{OIDCConfig{Issuer: "https://id.example.com"}, "https://id.example.com"},
+		{OIDCConfig{Issuer: "https://id.example.com/"}, "https://id.example.com/"},
+		{OIDCConfig{Issuer: "https://new.example.com", IdentityKey: "https://old.example.com/"}, "https://old.example.com/"},
+	} {
+		if got := c.config.IdentityIssuer(); got != c.want {
+			t.Errorf("%+v → %q", c.config, got)
+		}
 	}
 }

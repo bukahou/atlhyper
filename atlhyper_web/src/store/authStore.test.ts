@@ -181,3 +181,31 @@ describe("外部登录回来", () => {
     expect(await useAuthStore.getState().completeExternalLogin()).toBe(false);
   });
 });
+
+describe("按后退回来的页面（浏览器整页缓存着、脚本停在离开时的样子）", () => {
+  const restore = () => {
+    vi.stubGlobal("window", {});
+    return useAuthStore.getState().resumeRestoredPage().finally(() => vi.unstubAllGlobals());
+  };
+
+  it("离开之后登录过：换一张令牌跟上", async () => {
+    useAuthStore.setState({ user: null, isAuthenticated: false });
+    mem.set("user", JSON.stringify(alice));
+    sessionRenew.mockReset().mockResolvedValueOnce("access-placeholder");
+    getMe.mockResolvedValue({ data: { data: { user: alice, level: 1, permissions: [] } } });
+    await restore();
+    expect(sessionRenew).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().user).toMatchObject({ id: 7 });
+  });
+
+  it("本来就登录着、或一直没人登录：什么都不做（没登录的人去换令牌会被当成登录过期）", async () => {
+    sessionRenew.mockReset();
+    useAuthStore.setState({ user: alice, isAuthenticated: true });
+    mem.set("user", JSON.stringify(alice));
+    await restore();
+    useAuthStore.setState({ user: null, isAuthenticated: false });
+    mem.delete("user");
+    await restore();
+    expect(sessionRenew).not.toHaveBeenCalled();
+  });
+});

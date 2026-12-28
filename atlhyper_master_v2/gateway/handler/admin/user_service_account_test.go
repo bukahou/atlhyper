@@ -31,7 +31,7 @@ func userHandlerOnRealDB(t *testing.T) (*UserHandler, *database.DB, int64) {
 		UserRepo: db.User, IdentityRepo: db.UserIdentity, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken,
 	})
 	sessions := session.NewSessionManager(session.Config{Secret: "admin-test-secret-placeholder", AccessTTL: 15 * time.Minute, IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour}, db.AuthSessions)
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, db.SocialAccount, sessions), nil, nil,
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, sessions), nil, nil,
 		operations.NewServiceAccountService(db.ServiceAccount, db.APIToken))
 
 	ctx := context.Background()

@@ -14,13 +14,16 @@ describe("parseAuthCallbackFragment", () => {
     }
   });
 
-  it("失败：已知原因码原样返回，未知一律 application", () => {
-    expect(parseAuthCallbackFragment("#error=disabled")).toEqual({ kind: "error", reason: "disabled" });
-    expect(parseAuthCallbackFragment("#error=%3Cscript%3E")).toEqual({ kind: "error", reason: "application" });
+  it("失败：已知原因码原样返回，带着原来要去的页面；未知一律 internal", () => {
+    expect(parseAuthCallbackFragment("#error=banned&next=%2Fslo")).toEqual({ kind: "error", reason: "banned", next: "/slo" });
+    expect(parseAuthCallbackFragment("#error=cancelled&next=%2F%2Fevil.example.com")).toEqual({ kind: "error", reason: "cancelled", next: "/" });
+    for (const unknown of ["%3Cscript%3E", "toString", "constructor", "disabled"]) {
+      expect(parseAuthCallbackFragment(`#error=${unknown}`)).toEqual({ kind: "error", reason: "internal", next: "/" });
+    }
   });
 
-  it("既无 ok 也无 error（含旧的 token=…）→ application", () => {
-    expect(parseAuthCallbackFragment("")).toEqual({ kind: "error", reason: "application" });
-    expect(parseAuthCallbackFragment("#token=abc.def")).toEqual({ kind: "error", reason: "application" });
+  it("既无 ok 也无 error（含旧的 token=…）→ internal", () => {
+    expect(parseAuthCallbackFragment("")).toMatchObject({ kind: "error", reason: "internal" });
+    expect(parseAuthCallbackFragment("#token=abc.def")).toMatchObject({ kind: "error", reason: "internal" });
   });
 });

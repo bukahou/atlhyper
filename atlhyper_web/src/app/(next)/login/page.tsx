@@ -1,16 +1,18 @@
 "use client";
 
 /**
- * 新界面的登录页（不在外壳里）。外部登录（OIDC）整页跳转；账号密码登录成功后回到 next（只认新界面里的站内地址）。
+ * 登录页（不在外壳里）。外部登录整页跳转；账号密码登录成功后回到 next（只认站内地址）。已经登录的人不显示登录的办法。
  */
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useApplyLogin } from "@/hooks/useApplyLogin";
-import { authProvidersQuery, loginMutation, oidcStartURL } from "@/queries/session";
+import { useHydrated } from "@/hooks/useHydrated";
+import { authProvidersQuery, loginMutation, externalLoginURL } from "@/queries/session";
 import { loginFailure } from "@/lib/login-failure";
 import { useAuthStore } from "@/store/authStore";
+import type { AuthProvider } from "@/types/auth";
 import { fill } from "@/ui/format/template";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
@@ -42,42 +44,65 @@ function LoginForm() {
     );
   };
 
+  // 登录态在 localStorage 里，水合之前不知道登没登录：先不画表单，免得已登录的人闪一下
+  const hydrated = useHydrated();
+
   return (
     <main className="c12 login">
       <Brand />
       <section className="card pad">
         <h1>{l.title}</h1>
-        <p className="mut sm">{l.desc}</p>
-        {signedInAs && (
-          <Note>
-            {fill(l.signedIn, { name: signedInAs })} <UiLink href={next}>{l.goHome}</UiLink>
-          </Note>
+        {hydrated && signedInAs ? (
+          <>
+            <Note>{fill(l.signedIn, { name: signedInAs })}</Note>
+            <Btn variant="primary" href={next}>{l.goOn}</Btn>
+          </>
+        ) : (
+          <>
+            <p className="mut sm">{l.desc}</p>
+            {hydrated && (
+              <>
+                {providers.map((p) => (
+                  <ExternalLoginButton key={p.id} provider={p} next={next} />
+                ))}
+                {providers.length > 0 && (
+                  <div className="or">
+                    <span>{l.or}</span>
+                  </div>
+                )}
+                <form className="col" style={{ gap: 12 }} onSubmit={submit}>
+                  <Field label={l.username}>
+                    <input className="input" type="text" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
+                  </Field>
+                  <Field label={l.password}>
+                    <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                  </Field>
+                  <Btn type="submit" variant={providers.length > 0 ? "" : "primary"} disabled={signIn.isPending || !username || !password}>
+                    {signIn.isPending ? t.ui.common.working : l.submit}
+                  </Btn>
+                </form>
+                {signIn.isError && <LoginFailureNote error={signIn.error} />}
+              </>
+            )}
+            <UiLink className="sm mut2 back" href={paths.home()}>{l.asGuest}</UiLink>
+          </>
         )}
-        {providers.map((p) => (
-          <Btn key={p.id} variant="primary" onClick={() => window.location.assign(oidcStartURL(next))}>
-            {fill(l.continueWith, { name: p.displayName })}
-          </Btn>
-        ))}
-        {providers.length > 0 && (
-          <div className="or">
-            <span>{l.or}</span>
-          </div>
-        )}
-        <form className="col" style={{ gap: 12 }} onSubmit={submit}>
-          <Field label={l.username}>
-            <input className="input" type="text" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
-          </Field>
-          <Field label={l.password}>
-            <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </Field>
-          <Btn type="submit" variant={providers.length > 0 ? "" : "primary"} disabled={signIn.isPending || !username || !password}>
-            {signIn.isPending ? t.ui.common.working : l.submit}
-          </Btn>
-        </form>
-        {signIn.isError && <LoginFailureNote error={signIn.error} />}
-        <UiLink className="sm mut2 back" href={paths.home()}>{l.asGuest}</UiLink>
       </section>
     </main>
+  );
+}
+
+/** 用外部账号登录的按钮；暂时连不上那边时留着、点不了，写明原因 */
+function ExternalLoginButton({ provider, next }: { provider: AuthProvider; next: string }) {
+  const { t } = useI18n();
+  const l = t.ui.login;
+  return (
+    <>
+      <Btn variant="primary" disabled={!provider.available} onClick={() => window.location.assign(externalLoginURL(provider.id, next))}>
+        {fill(l.continueWith, { name: provider.displayName })}
+      </Btn>
+      {!provider.available && <Note tone="warn">{fill(l.unavailable, { name: provider.displayName })}</Note>}
+    </>
   );
 }
 

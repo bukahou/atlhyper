@@ -66,10 +66,10 @@ export function getAuthProviders(signal?: AbortSignal) {
 }
 
 /**
- * 外部登录发起地址（整页跳转，不走 axios）：next 为登录成功后回到的应用内路径
+ * 外部登录的出发地址（整页跳转，不走 axios）：provider 取自 getAuthProviders 的 id，next 为登录成功后回到的应用内路径
  */
-export function oidcStartURL(next: string) {
-  return `/api/v2/auth/oidc/start?next=${encodeURIComponent(next)}`;
+export function externalLoginURL(provider: string, next: string) {
+  return `/api/v2/auth/federation/${encodeURIComponent(provider)}/start?next=${encodeURIComponent(next)}`;
 }
 
 /**

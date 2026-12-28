@@ -1,0 +1,277 @@
+package atlhyper_master_v2
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/bukahou/akasha/pkg/idp/conformance"
+	"github.com/bukahou/akasha/pkg/idp/conformance/fakeupstream"
+
+	"AtlHyper/atlhyper_master_v2/auth/externallogin"
+	"AtlHyper/atlhyper_master_v2/auth/session"
+	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/database/repo"
+	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master_v2/gateway"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/service"
+	"AtlHyper/atlhyper_master_v2/service/operations"
+	"AtlHyper/atlhyper_master_v2/service/query"
+)
+
+const externalCookieSecret = "external-login-cookie-secret-placeholder-not-real"
+
+// externalLoginRig 真的起一个主控的 HTTP 服务（与 master.go 同样的装配、真的 SQLite），外加一个假的上游：
+// 状态 cookie、PKCE、nonce、换票、验签都是真的
+type externalLoginRig struct {
+	t        *testing.T
+	db       *database.DB
+	up       *fakeupstream.Server
+	base     string
+	external *externallogin.ExternalLogin
+	config   *config.AppConfig
+}
+
+func newExternalLoginRig(t *testing.T, configure ...func(*config.AppConfig)) *externalLoginRig {
+	t.Helper()
+	up := fakeupstream.New(t)
+	r := &externalLoginRig{t: t, up: up, db: sqlitetest.Open(t), base: fmt.Sprintf("http://127.0.0.1:%d", freePort(t))}
+	repo.Init(r.db, sqlite.NewDialect())
+	r.config = &config.AppConfig{}
+	r.config.Server.PublicURL = r.base
+	r.config.OIDC = config.OIDCConfig{Issuer: up.URL, ClientID: up.ClientID, ClientSecret: up.ClientSecret, CookieSecret: externalCookieSecret, ProviderID: "google", DisplayName: "Google"}
+	for _, c := range configure {
+		c(r.config)
+	}
+
+	// 登录类入口的限次读全局配置；这里一个地址要试很多次
+	previous := config.GlobalConfig.Server.LoginRateLimitPerMinute
+	config.GlobalConfig.Server.LoginRateLimitPerMinute = 1000
+	t.Cleanup(func() { config.GlobalConfig.Server.LoginRateLimitPerMinute = previous })
+
+	sessions := session.NewSessionManager(session.Config{Secret: "external-login-test-secret-placeholder", AccessTTL: 15 * time.Minute,
+		IdleTimeout: time.Hour, MaxLifetime: 24 * time.Hour}, r.db.AuthSessions)
+	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: r.db.User, IdentityRepo: r.db.UserIdentity, ServiceAccountRepo: r.db.ServiceAccount, APITokenRepo: r.db.APIToken})
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(r.db.User, sessions), nil, nil, operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken))
+	external, err := newExternalLogin(r.config, r.db, svc, sessions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.external = external
+	server := gateway.NewServer(gateway.Config{Port: portOf(t, r.base), Service: svc, Sessions: sessions, Database: r.db, ExternalLogin: external})
+	external.Start()
+	if err := server.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		external.Stop()
+		if err := server.Stop(); err != nil {
+			t.Errorf("停网关：%v", err)
+		}
+	})
+	return r
+}
+
+func freePort(t *testing.T) int {
+	t.Helper()
+	l, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port
+}
+
+func portOf(t *testing.T, base string) (port int) {
+	t.Helper()
+	if _, err := fmt.Sscanf(base, "http://127.0.0.1:%d", &port); err != nil {
+		t.Fatal(err)
+	}
+	return port
+}
+
+// waitAvailable 等到登录方式的接口说能用（want）或不能用
+func (r *externalLoginRig) waitAvailable(want bool) {
+	r.t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		var body struct {
+			Data []struct {
+				ID, DisplayName string
+				Available       bool
+			}
+		}
+		r.getJSON("/api/v2/auth/providers", "", &body)
+		if len(body.Data) != 1 || body.Data[0].ID != "google" || body.Data[0].DisplayName != "Google" {
+			r.t.Fatalf("登录方式 %+v", body)
+		}
+		if body.Data[0].Available == want {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	r.t.Fatalf("等了 20 秒，能不能用仍不是 %v", want)
+}
+
+func (r *externalLoginRig) getJSON(path, bearer string, into any) int {
+	r.t.Helper()
+	return r.send(http.MethodGet, path, bearer, "", into)
+}
+
+func (r *externalLoginRig) send(method, path, bearer, body string, into any) int {
+	r.t.Helper()
+	req, err := http.NewRequest(method, r.base+path, strings.NewReader(body))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if into != nil {
+		if err := json.Unmarshal(raw, into); err != nil {
+			r.t.Fatalf("%s %s：%d %s", method, path, resp.StatusCode, raw)
+		}
+	}
+	return resp.StatusCode
+}
+
+// browser 一个浏览器：有自己的 cookie，跳转一步一步自己走
+type browser struct {
+	r      *externalLoginRig
+	client *http.Client
+}
+
+func (r *externalLoginRig) newBrowser() *browser {
+	jar, _ := cookiejar.New(nil)
+	return &browser{r: r, client: &http.Client{Jar: jar, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+}
+
+// get 打开一个地址，返回应答与它要跳去的地址
+func (b *browser) get(address string) (*http.Response, *url.URL) {
+	b.r.t.Helper()
+	resp, err := b.client.Get(address)
+	if err != nil {
+		b.r.t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	to, _ := resp.Location()
+	return resp, to
+}
+
+// begin 点登录按钮：返回上游登录页的地址
+func (b *browser) begin(next string) *url.URL {
+	b.r.t.Helper()
+	resp, to := b.get(b.r.base + "/api/v2/auth/federation/google/start?next=" + url.QueryEscape(next))
+	if resp.StatusCode != http.StatusFound || to == nil {
+		b.r.t.Fatalf("出发：%d", resp.StatusCode)
+	}
+	return to
+}
+
+// callbackAs 在上游以 who 登录：返回上游要浏览器回来的地址（带着授权码）
+func (b *browser) callbackAs(authorize *url.URL, who conformance.TestUser) string {
+	b.r.t.Helper()
+	b.r.up.Approve(authorize.Query().Get("state"), who)
+	resp, to := b.get(authorize.String())
+	if resp.StatusCode != http.StatusFound || to == nil {
+		b.r.t.Fatalf("上游没有放行：%d", resp.StatusCode)
+	}
+	return to.String()
+}
+
+// landing 回到本站之后落在哪、带着什么；refresh 是登录成功时 Cookie 里的刷新令牌
+type landing struct {
+	url.Values
+	refresh string
+}
+
+// finish 打开回调地址，走到页面的回调页
+func (b *browser) finish(callback string) landing {
+	b.r.t.Helper()
+	resp, to := b.get(callback)
+	if resp.StatusCode != http.StatusFound || to == nil || to.Path != "/auth/callback" || to.RawQuery != "" {
+		b.r.t.Fatalf("回调：%d 跳到 %v", resp.StatusCode, to)
+	}
+	fragment, err := url.ParseQuery(to.EscapedFragment())
+	if err != nil {
+		b.r.t.Fatal(err)
+	}
+	l := landing{Values: fragment}
+	for _, c := range resp.Cookies() {
+		if c.Name == handler.SessionCookieName {
+			l.refresh = c.Value
+		}
+	}
+	return l
+}
+
+// signIn 从点按钮走到回来
+func (b *browser) signIn(who conformance.TestUser, next string) landing {
+	b.r.t.Helper()
+	return b.finish(b.callbackAs(b.begin(next), who))
+}
+
+// me 页面到回调页之后做的：用 Cookie 里的刷新令牌换访问令牌，再问自己是谁、能做什么
+func (r *externalLoginRig) me(l landing) (access string, me handler.AuthMeResponse) {
+	r.t.Helper()
+	if l.Get("ok") != "1" || l.refresh == "" {
+		r.t.Fatalf("没登录上：%v", l.Values)
+	}
+	req, _ := http.NewRequest(http.MethodPost, r.base+"/api/v2/auth/session/refresh", nil)
+	req.Header.Set(handler.SessionRequestHeader, handler.SessionRequestHeaderValue)
+	req.AddCookie(&http.Cookie{Name: handler.SessionCookieName, Value: l.refresh})
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var renewed handler.SessionResponse
+	if err := json.NewDecoder(resp.Body).Decode(&renewed); err != nil || resp.StatusCode != http.StatusOK {
+		r.t.Fatalf("换访问令牌：%d %v", resp.StatusCode, err)
+	}
+	var body struct{ Data handler.AuthMeResponse }
+	r.getJSON("/api/v2/auth/me", renewed.Data.AccessToken, &body)
+	return renewed.Data.AccessToken, body.Data
+}
+
+// audits 审计记录，新的在前；后台写，等到至少有 n 条
+func (r *externalLoginRig) audits(n int) []*database.AuditLog {
+	r.t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		logs, err := r.db.Audit.List(context.Background(), database.AuditQueryOpts{Limit: 100})
+		if err != nil {
+			r.t.Fatal(err)
+		}
+		if len(logs) >= n || time.Now().After(deadline) {
+			return logs
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func (r *externalLoginRig) people() []*database.User {
+	r.t.Helper()
+	people, err := r.db.User.ListPeople(context.Background())
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return people
+}

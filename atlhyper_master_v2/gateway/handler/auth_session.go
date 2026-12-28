@@ -70,10 +70,10 @@ func WriteSession(w http.ResponseWriter, tokens *session.Tokens, message string,
 	}})
 }
 
-// StartSessionCookie 外部身份登录的回调用：建会话、刷新令牌写进 Cookie（回调一律 302，访问令牌由页面随后经刷新接口换）
-func StartSessionCookie(sessions SessionStarter, now func() time.Time) func(w http.ResponseWriter, r *http.Request, user *database.User) error {
-	return func(w http.ResponseWriter, r *http.Request, user *database.User) error {
-		tokens, err := sessions.Start(r.Context(), user, session.SignIn{Method: database.AuthMethodOIDC})
+// StartSessionCookie 外部登录的回调用：建会话、刷新令牌写进 Cookie（回调一律 302，访问令牌由页面随后经刷新接口换）
+func StartSessionCookie(sessions SessionStarter, now func() time.Time) func(w http.ResponseWriter, r *http.Request, user *database.User, in session.SignIn) error {
+	return func(w http.ResponseWriter, r *http.Request, user *database.User, in session.SignIn) error {
+		tokens, err := sessions.Start(r.Context(), user, in)
 		if err != nil {
 			return err
 		}

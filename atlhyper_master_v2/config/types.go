@@ -3,6 +3,7 @@
 package config
 
 import (
+	"cmp"
 	"time"
 
 	"AtlHyper/model_v3/testtools"
@@ -14,8 +15,8 @@ type ServerConfig struct {
 	AgentSDKPort int `env:"MASTER_AGENTSDK_PORT" envDefault:"8081"` // AgentSDK 端口（Agent 数据上报）
 	// PprofPort 只开 /debug/pprof/ 的剖析端口（给 Agent 按需抓 Master 自己的剖析）；0 = 不开
 	PprofPort int `env:"MASTER_PPROF_PORT" envDefault:"0"`
-	// PublicURL 用户从浏览器访问本系统的地址（如 https://atlhyper.example.com），用来在通知里生成页面链接。
-	// 可空：不配时通知里不带链接
+	// PublicURL 用户从浏览器访问本系统的地址（如 https://atlhyper.example.com），用来在通知里生成页面链接、算出外部登录的回调地址。
+	// 可空：不配时通知里不带链接，也不能开外部登录
 	PublicURL string `env:"MASTER_PUBLIC_URL"`
 	// Timezone 通知消息里时间的显示时区（IANA 名，如 Asia/Tokyo）。只影响显示，存储与接口一律 UTC
 	Timezone string `env:"MASTER_TIMEZONE" envDefault:"UTC"`
@@ -26,7 +27,7 @@ type ServerConfig struct {
 	MaxBodyKB int `env:"MASTER_GATEWAY_MAX_BODY_KB" envDefault:"1024"`
 	// RateLimitPerMinute 每个客户端地址每分钟的 Web API 请求上限（兜底）
 	RateLimitPerMinute int `env:"MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE" envDefault:"3000"`
-	// LoginRateLimitPerMinute 每个客户端地址每分钟的登录尝试上限（密码登录与 OIDC）
+	// LoginRateLimitPerMinute 每个客户端地址每分钟的登录尝试上限（密码登录与外部登录）
 	LoginRateLimitPerMinute int `env:"MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE" envDefault:"20"`
 }
 
@@ -193,19 +194,30 @@ type GitHubConfig struct {
 	CallbackURL    string `env:"GITHUB_CALLBACK_URL" envDefault:"http://localhost:3000/auth/github/callback"` // App 安装回调 URL
 }
 
-// OIDCConfig OIDC 登录配置（issuer 为空 = 关闭）
+// OIDCConfig 外部登录：一个标准的 OpenID Connect 服务（issuer 为空 = 关闭）
 type OIDCConfig struct {
-	Issuer       string `env:"MASTER_OIDC_ISSUER"`                          // issuer URL
-	ClientID     string `env:"MASTER_OIDC_CLIENT_ID"`                       // 在 issuer 处登记的 client_id（上线后不可改：pairwise sub 按它派生）
-	ClientSecret string `env:"MASTER_OIDC_CLIENT_SECRET"`                   // 凭证：无默认值
-	RedirectURL  string `env:"MASTER_OIDC_REDIRECT_URL"`                    // https://<web-host>/api/v2/auth/oidc/callback，须与登记逐字一致
-	CookieSecret string `env:"MASTER_OIDC_COOKIE_SECRET"`                   // 凭证：状态 cookie 签名（≥ 32 字节）
-	CookieSecure bool   `env:"MASTER_OIDC_COOKIE_SECURE" envDefault:"true"` // 仅本机 http 调试时为 false
-	DisplayName  string `env:"MASTER_OIDC_DISPLAY_NAME" envDefault:"SSO"`   // 登录按钮文字
+	Issuer       string `env:"MASTER_OIDC_ISSUER"`        // 它的发现文档里的 issuer，逐字节相同（末尾有没有斜杠也算）
+	ClientID     string `env:"MASTER_OIDC_CLIENT_ID"`     // 在那边登记的 client_id
+	ClientSecret string `env:"MASTER_OIDC_CLIENT_SECRET"` // 凭证：无默认值
+	CookieSecret string `env:"MASTER_OIDC_COOKIE_SECRET"` // 凭证：登录往返的状态 cookie 的密钥（≥ 32 字节）
+	// ProviderID 上游名，进回调地址 <MASTER_PUBLIC_URL>/api/v2/auth/federation/<上游名>/callback，也跟在第三方账号的名字后面；
+	// 只能用小写字母、数字、- 与 _。改了就要去那边改登记的回调地址
+	ProviderID  string `env:"MASTER_OIDC_PROVIDER_ID" envDefault:"sso"`
+	DisplayName string `env:"MASTER_OIDC_DISPLAY_NAME" envDefault:"SSO"` // 登录按钮上的名字
+	// IdentityKey 记在每个外部身份上的签发方，和那边给的编号一起认人；空 = Issuer。
+	// 平时不用填。只有那边换了 issuer 的地址、而人和编号都没变时才填：填原来的 issuer，以前的账号照旧认得出来。⛔ 定了不能改
+	IdentityKey string `env:"MASTER_OIDC_IDENTITY_KEY"`
+	// AllowedEmails、AllowedDomains 逗号分隔：只许这些邮箱、这些域名（不含子域名）的人第一次登录建号，邮箱要那边说验证过。
+	// 都不填 = 谁都能登录，新账号是 0 级。只管新来的人：已有账号的要挡在外面，在成员页停用他
+	AllowedEmails  EmailList  `env:"MASTER_OIDC_ALLOWED_EMAILS"`
+	AllowedDomains DomainList `env:"MASTER_OIDC_ALLOWED_DOMAINS"`
 }
 
 // Enabled 是否启用
 func (c OIDCConfig) Enabled() bool { return c.Issuer != "" }
+
+// IdentityIssuer 记在外部身份上的签发方：没单独填 IdentityKey 就是 Issuer，原样（末尾的斜杠也不动，已有的外部身份是按原样存的）
+func (c OIDCConfig) IdentityIssuer() string { return cmp.Or(c.IdentityKey, c.Issuer) }
 
 // AppConfig Master 顶层配置结构体
 type AppConfig struct {

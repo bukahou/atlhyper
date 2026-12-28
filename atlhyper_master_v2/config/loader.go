@@ -5,8 +5,10 @@ package config
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,7 +19,7 @@ import (
 
 var log = logger.Module("Config")
 
-// oidcCookieSecretMinBytes 状态 cookie 签名密钥的最短长度
+// oidcCookieSecretMinBytes 外部登录的状态 cookie 密钥的最短长度
 const oidcCookieSecretMinBytes = 32
 
 // jwtSecretMinBytes 访问令牌签名密钥的最短长度（HS256 的密钥不短于哈希输出的 32 字节）
@@ -67,6 +69,7 @@ func LoadConfig() {
 		os.Exit(1)
 	}
 	GlobalConfig = cfg
+	warnRetiredVariables()
 	log.Info("Master 配置加载完成",
 		"gatewayPort", cfg.Server.GatewayPort,
 		"agentSDKPort", cfg.Server.AgentSDKPort,
@@ -80,6 +83,20 @@ func LoadConfig() {
 	// 名单本身（不是凭据）：空时写「空」，配了就能在启动日志里核对生效的是哪几项
 	log.Info("测试工具名单", "namespaces", listText(cfg.TestTools.Namespaces), "eventApiPrefixes", listText(cfg.TestTools.EventAPIPrefixes),
 		"annotationPrefixes", listText(cfg.TestTools.AnnotationPrefixes))
+}
+
+// retiredVariables 不再读的变量 → 现在怎么做；还填着时启动日志里说一句
+var retiredVariables = map[string]string{
+	"MASTER_OIDC_REDIRECT_URL":  "回调地址由 MASTER_PUBLIC_URL 与 MASTER_OIDC_PROVIDER_ID 算出",
+	"MASTER_OIDC_COOKIE_SECURE": "由 MASTER_PUBLIC_URL 是不是 https 决定",
+}
+
+func warnRetiredVariables() {
+	for _, name := range slices.Sorted(maps.Keys(retiredVariables)) {
+		if os.Getenv(name) != "" {
+			log.Warn("这个变量不再起作用，可以去掉", "variable", name, "now", retiredVariables[name])
+		}
+	}
 }
 
 // listText 名单写进日志的样子：空为「空」
@@ -116,15 +133,15 @@ func (c AppConfig) validate() error {
 	if !c.OIDC.Enabled() {
 		return errors.Join(errs...)
 	}
-	// 启用 OIDC 时凭证类配置必填：忘配时启动即失败，优于「默默登不进去」
+	// 启用外部登录时凭证类配置与对外地址必填：忘配时启动即失败，优于「默默登不进去」
 	for key, value := range map[string]string{
 		"MASTER_OIDC_CLIENT_ID":     c.OIDC.ClientID,
 		"MASTER_OIDC_CLIENT_SECRET": c.OIDC.ClientSecret,
-		"MASTER_OIDC_REDIRECT_URL":  c.OIDC.RedirectURL,
 		"MASTER_OIDC_COOKIE_SECRET": c.OIDC.CookieSecret,
+		"MASTER_PUBLIC_URL":         c.Server.PublicURL,
 	} {
 		if value == "" {
-			errs = append(errs, fmt.Errorf("%s: 启用 OIDC（设置了 MASTER_OIDC_ISSUER）时必填", key))
+			errs = append(errs, fmt.Errorf("%s: 启用外部登录（设置了 MASTER_OIDC_ISSUER）时必填", key))
 		}
 	}
 	if c.OIDC.CookieSecret != "" && len(c.OIDC.CookieSecret) < oidcCookieSecretMinBytes {

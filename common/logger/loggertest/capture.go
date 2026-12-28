@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"testing"
 
@@ -50,6 +51,13 @@ func (c *Capture) Find(message string) (Exported, bool) {
 		}
 	}
 	return Exported{}, false
+}
+
+// Records 到现在为止交给出口的全部
+func (c *Capture) Records() []Exported {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(*c.records)
 }
 
 func (c *Capture) Enabled(context.Context, slog.Level) bool { return true }

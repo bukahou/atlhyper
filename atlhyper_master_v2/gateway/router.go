@@ -23,7 +23,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/profiles"
 
 	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/auth/oidc"
+	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
@@ -52,9 +52,9 @@ type Router struct {
 	aiService      ai.AIService
 	analyzeTrigger aiopsHandler.AnalyzeTrigger
 	ghClient       github.Client
-	oidc           *oidc.Module              // 可选，nil = 外部身份登录未启用
-	mcpEntry       ListenerState             // 可选，nil = 没配 MCP 入口
-	notifyTester   adminHandler.NotifyTester // 可选，nil = 接收人测试发送不可用
+	externalLogin  *externallogin.ExternalLogin // 可选，nil = 外部登录未启用
+	mcpEntry       ListenerState                // 可选，nil = 没配 MCP 入口
+	notifyTester   adminHandler.NotifyTester    // 可选，nil = 接收人测试发送不可用
 	planner        actions.Planner
 	autonomy       actions.AutonomySettings
 	writing        handler.WritingLanguageSettings
@@ -83,8 +83,8 @@ type Router struct {
 	conversationRetention time.Duration
 }
 
-// SetOIDC 注入外部身份登录模块（可选）
-func (r *Router) SetOIDC(m *oidc.Module) { r.oidc = m }
+// SetExternalLogin 注入外部登录（可选）
+func (r *Router) SetExternalLogin(m *externallogin.ExternalLogin) { r.externalLogin = m }
 
 // SetNotifyTester 注入接收人测试发送（可选，由通知模块提供）
 func (r *Router) SetNotifyTester(t adminHandler.NotifyTester) { r.notifyTester = t }

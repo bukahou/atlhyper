@@ -49,7 +49,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	aiopsincident "AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
-	"AtlHyper/atlhyper_master_v2/auth/oidc"
+	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/codeframe"
@@ -58,7 +58,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/gateway"
-	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/loggap"
@@ -105,10 +104,12 @@ type Master struct {
 	service      service.Service
 	agentSDK     *agentsdk.Server
 	gateway      *gateway.Server
-	mcpEntry     *mcpserver.Server   // MCP 入口；MASTER_MCP_PORT 为 0 时不启用，为 nil
-	selfProfile  *selfprofile.Server // 自己的剖析端口；MASTER_PPROF_PORT 为 0 时不开
-	eventPersist *sync.EventPersistService
-	alertManager notifier.AlertManager
+	// externalLogin 外部登录；没启用时为 nil
+	externalLogin *externallogin.ExternalLogin
+	mcpEntry      *mcpserver.Server   // MCP 入口；MASTER_MCP_PORT 为 0 时不启用，为 nil
+	selfProfile   *selfprofile.Server // 自己的剖析端口；MASTER_PPROF_PORT 为 0 时不开
+	eventPersist  *sync.EventPersistService
+	alertManager  notifier.AlertManager
 	// AIOps 引擎与它的分析（事件变化触发的后台分析）
 	aiopsEngine   aiops.Engine
 	aiopsEnricher *enricher.Enricher
@@ -455,7 +456,7 @@ func NewMaster() (*Master, error) {
 		"idleTimeout", cfg.Session.IdleTimeout.String(), "maxLifetime", cfg.Session.MaxLifetime.String())
 
 	// 初始化用户写入服务（停用账号时作废其全部登录）
-	userOps := operations.NewUserService(db.User, db.SocialAccount, sessions)
+	userOps := operations.NewUserService(db.User, sessions)
 
 	// 初始化集群注册表写入服务（登记、签发 Agent 令牌）
 	clusterRegistryOps := operations.NewClusterRegistryService(db.Cluster)
@@ -648,28 +649,10 @@ func NewMaster() (*Master, error) {
 	}
 
 	// 12. 初始化 Gateway
-	// 12.1 外部身份登录（OIDC，可选）：首登自动建为成员（0 级），由管理员提升
-	var oidcModule *oidc.Module
-	if cfg.OIDC.Enabled() {
-		oidcModule = oidc.NewModule(oidc.Config{
-			Issuer:         cfg.OIDC.Issuer,
-			ClientID:       cfg.OIDC.ClientID,
-			ClientSecret:   cfg.OIDC.ClientSecret,
-			RedirectURL:    cfg.OIDC.RedirectURL,
-			CookieSecret:   cfg.OIDC.CookieSecret,
-			CookieSecure:   cfg.OIDC.CookieSecure,
-			DisplayName:    cfg.OIDC.DisplayName,
-			ClientIPHeader: cfg.Server.ClientIPHeader,
-			NewUserRole:    middleware.RoleMember,
-			Accounts:       svc,
-			StartSession:   handler.StartSessionCookie(sessions, time.Now),
-			// 回调请求的主体是访客、一律 302：登录成功的人与结果由这里交给审计
-			OnLogin: func(ctx context.Context, userID int64, username string, role int) {
-				middleware.RecordAuditSubject(ctx, userID, username, role)
-				middleware.RecordAuditOutcome(ctx, true)
-			},
-		})
-		log.Info("OIDC 登录已启用（首次使用时连接 issuer）", "issuer", cfg.OIDC.Issuer)
+	// 12.1 外部登录（可选）
+	externalLogin, err := newExternalLogin(cfg, db, svc, sessions)
+	if err != nil {
+		return nil, err
 	}
 
 	// 事件处理流程（A3）：转交对象要有处理事件的权限（取自网关的权限表）；认领、转交、放手各发一条说明
@@ -695,7 +678,7 @@ func NewMaster() (*Master, error) {
 		AIService:          aiService,
 		AnalyzeTrigger:     aiopsEnricher,
 		GitHubClient:       ghClient,
-		OIDC:               oidcModule,
+		ExternalLogin:      externalLogin,
 		NotifyTester:       alertMgr, // 接收人测试发送走网关（同一套权限与审计）
 		Planner:            planner,
 		Autonomy:           autonomy,
@@ -733,6 +716,7 @@ func NewMaster() (*Master, error) {
 		service:       svc,
 		agentSDK:      agentServer,
 		gateway:       gw,
+		externalLogin: externalLogin,
 		mcpEntry:      mcpEntry,
 		selfProfile:   selfprofile.NewSelfProfileServer(cfg.Server.PprofPort),
 		eventPersist:  eventPersist,

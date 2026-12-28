@@ -36,7 +36,7 @@ export const conversations: Schemas["AIConversation"][] = [
 export const sessionData = {
   "GET /api/v2/auth/me": me(admin),
   "POST /api/v2/auth/session/refresh": { message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user: admin } },
-  "GET /api/v2/auth/providers": { message: "ok", data: [{ id: "oidc", displayName: "Example ID" }] },
+  "GET /api/v2/auth/providers": { message: "ok", data: [{ id: "google", displayName: "Google", available: true }] },
   "GET /api/v2/auth/permissions": {
     message: "ok",
     data: { levels: [0, 1, 2, 3], rows: PERMISSION_TABLE },

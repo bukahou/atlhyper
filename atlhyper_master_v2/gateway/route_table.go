@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/auth/oidc"
+	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/service"
@@ -38,11 +38,11 @@ type (
 )
 
 // FullRouteTable 可选模块全部打开时的路由表：只注册、不处理请求。
-// AI 对话、GitHub、外部身份登录这几组只在模块存在时才注册，规格守卫测试与对账工具都从这里取，那几组才不会漏检。
+// AI 对话、GitHub、外部登录这几组只在模块存在时才注册，规格守卫测试与对账工具都从这里取，那几组才不会漏检。
 // registerRoutes 新增按模块条件注册的一组时，要在这里（与测试路由器 testRouterWithStub）把那个模块也打开
 func FullRouteTable() []RouteDecl {
 	r := NewRouter(listingService{}, &database.DB{}, listingAI{}, nil, listingGitHub{}, listingSessions{})
-	r.SetOIDC(&oidc.Module{})
+	r.SetExternalLogin(&externallogin.ExternalLogin{})
 	r.Handler()
 	return r.RegisteredRoutes()
 }

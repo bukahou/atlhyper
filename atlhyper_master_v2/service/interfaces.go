@@ -284,8 +284,6 @@ type OpsUser interface {
 	UpdateUser(ctx context.Context, user *database.User) error
 	DeleteUser(ctx context.Context, id int64) error
 	UpdateUserLastLogin(ctx context.Context, id int64, ip string) error
-	// CreateFederatedUser 同一事务内建用户与外部身份行
-	CreateFederatedUser(ctx context.Context, user *database.User, issuer, subject string) error
 }
 
 // ================================================================
