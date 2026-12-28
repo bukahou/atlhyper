@@ -20,12 +20,16 @@ import (
 //
 // 写超时由 MCP 入口自己放宽（工具可能跑得比 60 秒久）；认证在各处理函数里，每个请求都有；固定的响应头与压缩整个端口一样
 
-// 按来源地址的限次（每分钟）。授权端点是人的浏览器来的，每次写一行库。另外几处是程序来的：网页版 Claude 从它自己的服务器来，
-// 很多用户共用几个地址，⛔ 不能按一个人的量定；认出是谁之后另按人限（MASTER_MCP_RATE_LIMIT_PER_MINUTE）
+// 限次（每分钟），除 InTotal 之外都按来源算（IPv6 一段 /64 算一个）。授权端点是人的浏览器来的，不登录就能来，每次写一行库。
+// 另外几处是程序来的：网页版 Claude 从它自己的服务器来，很多用户共用几个地址，⛔ 不能按一个人的量定；
+// 认出是谁之后另按人限（MASTER_MCP_RATE_LIMIT_PER_MINUTE）
 const (
 	authorizePerMinute = 60
-	tokenPerMinute     = 1200
-	mcpPerMinute       = 6000
+	// authorizePerMinuteInTotal 所有来源合计。接一个程序只来一两次，五个来源一起用满才碰得到；
+	// 它乘以请求有效的 10 分钟，就是库里最多有几个在等人点允许（auth/programaccess 的 maxWaiting，改这里要一起看）
+	authorizePerMinuteInTotal = 300
+	tokenPerMinute            = 1200
+	mcpPerMinute              = 6000
 )
 
 // maxAuthorizationBodyBytes 授权端点收表单，正常的只有几百字节
@@ -63,13 +67,15 @@ func newProgramDoor(cfg ProgramDoorConfig) http.Handler {
 	issuing := http.NewServeMux()
 	cfg.Issuer.Register(issuing)
 	limit := func(perMinute int) func(http.Handler) http.Handler {
-		return limitPrograms(perMinute, cfg.ClientIPHeader)
+		return limitPrograms(perMinute, func(r *http.Request) string { return clientip.RateKey(r, cfg.ClientIPHeader) })
 	}
+	inTotal := limitPrograms(authorizePerMinuteInTotal, func(*http.Request) string { return "all" })
 	small := middleware.LimitBody(maxAuthorizationBodyBytes)
 
 	mux := http.NewServeMux()
 	mux.Handle(programaccess.EndpointPath, limit(mcpPerMinute)(cfg.MCP))
-	mux.Handle(programaccess.IssuerPath+"/authorize", limit(authorizePerMinute)(small(middleware.Logging(issuing))))
+	// 合计的那一道在里面：被按来源挡掉的不占合计的额度，一个来源用不完大家的
+	mux.Handle(programaccess.AuthorizePath, limit(authorizePerMinute)(inTotal(small(middleware.Logging(issuing)))))
 	machines := limit(tokenPerMinute)(small(middleware.Logging(issuing)))
 	mux.Handle(programaccess.IssuerPath+"/", machines)
 	mux.Handle(programaccess.WellKnownPath+"/", machines)
@@ -78,10 +84,10 @@ func newProgramDoor(cfg ProgramDoorConfig) http.Handler {
 	})
 }
 
-// limitPrograms 按来源地址限次；回答的样子照 OAuth 的错误（RFC 6749 §5.2），带 Retry-After
-func limitPrograms(perMinute int, clientIPHeader string) func(http.Handler) http.Handler {
+// limitPrograms 每个键每分钟 perMinute 次；回答的样子照 OAuth 的错误（RFC 6749 §5.2），带 Retry-After
+func limitPrograms(perMinute int, key func(*http.Request) string) func(http.Handler) http.Handler {
 	return httprate.Limit(perMinute, time.Minute,
-		httprate.WithKeyFuncs(func(r *http.Request) (string, error) { return clientip.FromRequest(r, clientIPHeader), nil }),
+		httprate.WithKeyFuncs(func(r *http.Request) (string, error) { return key(r), nil }),
 		httprate.WithLimitHandler(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Cache-Control", "no-store")

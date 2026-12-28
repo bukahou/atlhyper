@@ -29,7 +29,8 @@ type routeSpec struct {
 
 // ================================================================
 // 路由注册辅助函数
-// 审计中间件包装在权限检查之外：无论成功或权限不足，都会记录
+// 审计中间件包装在权限检查之外：无论成功或权限不足，都会记录。
+// 登录类的（不登录就能来、按登录的限次）限次又在审计之外：放进来的每一次都记，被挡掉的不记 —— 一次写一行库的话，挡了等于没挡
 // ================================================================
 
 // open 注册无需主体的路由
@@ -37,17 +38,17 @@ func (r *Router) open(method, path string, h http.HandlerFunc) {
 	r.handle(routeSpec{method: method, path: path}, h)
 }
 
-// openAudited 注册无需主体、需要审计的路由（登录、第三方回跳）
+// openAudited 注册无需主体、需要审计、按登录的限次的路由（第三方回跳）
 func (r *Router) openAudited(method, path, action, resource string, h http.HandlerFunc) {
-	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource}, r.audit(action, resource)(h))
+	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource}, loginLimited(r.audit(action, resource)(h)))
 }
 
-// openCredentials 注册无需主体、交口令或设定码的路由：审计不记请求体；另外只收本站页面（与不是浏览器的客户端）发来的，
+// openCredentials 注册无需主体、交口令或设定码、按登录的限次的路由：审计不记请求体；另外只收本站页面（与不是浏览器的客户端）发来的，
 // 别的网站替人登录不了
 func (r *Router) openCredentials(method, path, action, resource string, h http.HandlerFunc) {
-	sameSite := http.NewCrossOriginProtection().Handler(loginLimited(h)).ServeHTTP
+	sameSite := http.NewCrossOriginProtection().Handler(h).ServeHTTP
 	r.handle(routeSpec{method: method, path: path, audited: true, credentials: true, auditAction: action, auditResource: resource},
-		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, Credentials: true})(sameSite))
+		loginLimited(r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, Credentials: true})(sameSite)))
 }
 
 // routeOwnAccount 注册只碰本人自己的账号的路由：要登录、不看等级；按登录的限次，审计不记请求体

@@ -229,17 +229,6 @@ func TestLockout_BySource(t *testing.T) {
 	off.signIn("alice", "correct horse battery", Client{Address: "10.0.0.1"})
 }
 
-func TestSourceOf(t *testing.T) {
-	for address, want := range map[string]string{
-		"203.0.113.7": "203.0.113.7", "::ffff:203.0.113.7": "203.0.113.7", "2001:db8:1:2:3:4:5:6": "2001:db8:1:2::/64", "fe80::1%eth0": "fe80::/64",
-		"": "", "unknown": "", "203.0.113.7:4321": "",
-	} {
-		if got := sourceOf(address); got != want {
-			t.Errorf("%q → %q，应为 %q", address, got, want)
-		}
-	}
-}
-
 // 以前的 bcrypt 口令照样登，登录一次就地换成 argon2id，之后仍是同一个口令
 func TestSignIn_UpgradesOldHashes(t *testing.T) {
 	r, ctx := newRig(t), context.Background()

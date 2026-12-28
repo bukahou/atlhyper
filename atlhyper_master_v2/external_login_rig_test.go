@@ -1,6 +1,7 @@
 package atlhyper_master_v2
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -68,9 +69,9 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 		c(r.config)
 	}
 
-	// 登录类入口的限次读全局配置；这里一个地址要试很多次
+	// 登录类入口的限次读全局配置；这里一个地址要试很多次，没写就放宽
 	previous := config.GlobalConfig.Server.LoginRateLimitPerMinute
-	config.GlobalConfig.Server.LoginRateLimitPerMinute = 1000
+	config.GlobalConfig.Server.LoginRateLimitPerMinute = cmp.Or(r.config.Server.LoginRateLimitPerMinute, 1000)
 	t.Cleanup(func() { config.GlobalConfig.Server.LoginRateLimitPerMinute = previous })
 
 	sessions := session.NewSessionManager(session.Config{Secret: "external-login-test-secret-placeholder", AccessTTL: 15 * time.Minute,

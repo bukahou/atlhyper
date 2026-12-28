@@ -34,3 +34,34 @@ func TestFromRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestSource(t *testing.T) {
+	for address, want := range map[string]string{
+		"203.0.113.7": "203.0.113.7", "::ffff:203.0.113.7": "203.0.113.7", "2001:db8:1:2:3:4:5:6": "2001:db8:1:2::/64", "fe80::1%eth0": "fe80::/64",
+		"": "", "unknown": "", "203.0.113.7:4321": "",
+	} {
+		if got := Source(address); got != want {
+			t.Errorf("%q → %q，应为 %q", address, got, want)
+		}
+	}
+}
+
+// 限次的键：同一段 /64 是一个；认不准时退到对端，对端也不是 IP 就用它的原文，总有一个键
+func TestRateKey(t *testing.T) {
+	for _, c := range []struct{ header, remote, want string }{
+		{"203.0.113.7", "10.0.0.5:4321", "203.0.113.7"},
+		{"2001:db8:1:2::1", "10.0.0.5:4321", "2001:db8:1:2::/64"},
+		{"2001:db8:1:2:ffff::9", "10.0.0.5:4321", "2001:db8:1:2::/64"},
+		{"2001:db8:1:3::1", "10.0.0.5:4321", "2001:db8:1:3::/64"},
+		{"", "10.0.0.5:4321", "10.0.0.5"},
+		{"", "[2001:db8:1:2::1]:4321", "2001:db8:1:2::/64"},
+		{"", "@", "@"},
+	} {
+		req := httptest.NewRequest("GET", "/", nil)
+		req.RemoteAddr = c.remote
+		req.Header.Set("CF-Connecting-IP", c.header)
+		if got := RateKey(req, "CF-Connecting-IP"); got != c.want {
+			t.Errorf("头 %q、对端 %q → %q，应为 %q", c.header, c.remote, got, c.want)
+		}
+	}
+}

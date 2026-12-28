@@ -19,6 +19,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/store/sqlstore"
 
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/gateway/clientip"
 	"AtlHyper/common/logger"
 )
 
@@ -83,10 +84,10 @@ func newProgramAccess(cfg Config, offered []resource.Scope) (*ProgramAccess, err
 		Secret:          string(secret),
 		TrustedPrograms: a.trusted,
 		Accounts:        usableMembers{cfg.Users},
-		Records:         records,
+		Records:         boundedRecords{records, cfg.DB},
 		RequestPage:     func(handle string) string { return pageAddress(RequestParam, handle) },
 		RequestFailed:   requestFailed,
-		SourceKey:       sourceFrom, DocumentTransport: cfg.Transport,
+		SourceKey:       func(ctx context.Context) string { return clientip.Source(sourceFrom(ctx)) }, DocumentTransport: cfg.Transport,
 		Events: noteProgram, Logger: log.Slog(),
 	})
 	if err != nil {
@@ -126,9 +127,13 @@ func (a *ProgramAccess) TrustedPrograms() []string { return a.trusted.Strings() 
 
 // Register 挂上授权、令牌、撤销三个端点与两份发现文件。它们不靠 Cookie 认人，⛔ 不要放在挡跨站请求的中间件里面
 func (a *ProgramAccess) Register(mux *http.ServeMux) {
-	if a.cfg.Enabled {
-		a.kernel.Register(mux)
+	if !a.cfg.Enabled {
+		return
 	}
+	kernel := http.NewServeMux()
+	a.kernel.Register(kernel)
+	mux.Handle("/", kernel)
+	mux.Handle(AuthorizePath, boundAuthorize(kernel))
 }
 
 // CheckSchema 核对库里记着的身份内核的表结构版本够不够；不够就不该启动，否则要到有程序来连接时才报错

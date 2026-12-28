@@ -11,11 +11,11 @@ import (
 )
 
 // RateLimitByClientIP 按客户端地址限流（每分钟 perMinute 次，超出返回 429）。
-// 客户端地址见 clientip.FromRequest：没配可信头时所有请求共用 TCP 对端（入口代理）这一个键。
+// 算在哪个键上见 clientip.RateKey：IPv6 一段 /64 算一个；没配可信头时所有请求共用 TCP 对端（入口代理）这一个键。
 func RateLimitByClientIP(perMinute int, clientIPHeader string) func(http.Handler) http.Handler {
 	return httprate.Limit(perMinute, time.Minute,
 		httprate.WithKeyFuncs(func(r *http.Request) (string, error) {
-			return clientip.FromRequest(r, clientIPHeader), nil
+			return clientip.RateKey(r, clientIPHeader), nil
 		}),
 		httprate.WithLimitHandler(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -33,7 +33,7 @@ func RateLimitByCaller(perMinute int, clientIPHeader string) func(http.Handler) 
 			if p := GetPrincipal(r.Context()); !p.IsGuest() {
 				return "user:" + strconv.FormatInt(p.UserID, 10), nil
 			}
-			return "ip:" + clientip.FromRequest(r, clientIPHeader), nil
+			return "ip:" + clientip.RateKey(r, clientIPHeader), nil
 		}),
 		httprate.WithLimitHandler(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")

@@ -156,7 +156,7 @@ func (r *Router) registerRoutes() {
 	r.open(mGet, "/api/v2/auth/providers", r.externalLogin.Providers)
 	if r.externalLogin != nil {
 		r.open(mGet, externallogin.Mount+"/federation/{provider}/start", loginLimited(r.externalLogin.Begin))
-		r.openAudited(mGet, externallogin.Mount+"/federation/{provider}/callback", "login", "user", loginLimited(r.externalLogin.Finish))
+		r.openAudited(mGet, externallogin.Mount+"/federation/{provider}/callback", "login", "user", r.externalLogin.Finish)
 	}
 
 	// ================================================================
