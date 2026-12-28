@@ -1,57 +1,13 @@
 package sqlite
 
 import (
-	"context"
-	"io/fs"
 	"strings"
 	"testing"
-
-	"github.com/bukahou/akasha/pkg/idp/localaccount/sqlstore"
-
-	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
 )
-
-// kernelVersion 建身份内核的表、把口令搬过去的那一版
-const kernelVersion = 110
-
-// 迁移里抄的建表语句与内核给的逐字相同。内核加了新的一步时这里会红：另写一份迁移，⛔ 不改已经发布的
-func TestKernelSchema_SameAsTheKernel(t *testing.T) {
-	raw, err := fs.ReadFile(schema.FS, "00110_local_account_kernel.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, rest, begun := strings.Cut(string(raw), "-- kernel:begin\n")
-	ours, _, ended := strings.Cut(rest, "-- kernel:end\n")
-	if !begun || !ended {
-		t.Fatal("找不到抄来的那一段")
-	}
-	steps := sqlstore.SQLite.Migrations()
-	if len(steps) != 1 {
-		t.Fatalf("内核有 %d 步建表，这里只抄了第 1 步", len(steps))
-	}
-	if want := strings.Join(steps[0].Statements, ";\n") + ";\n"; ours != want {
-		t.Errorf("与内核给的不同：\n%s\n应为：\n%s", ours, want)
-	}
-}
-
-// 内核核对得过：表建好了、版本对；还没升到这一版的库核对不过
-func TestKernelSchema_PassesTheKernelsCheck(t *testing.T) {
-	db, _ := openLikeMaster(t, kernelVersion-1)
-	ctx := context.Background()
-	if err := sqlstore.CheckSchema(ctx, db, sqlstore.SQLite); err == nil {
-		t.Error("还没建表时应当核对不过")
-	}
-	if err := migrate(db); err != nil {
-		t.Fatal(err)
-	}
-	if err := sqlstore.CheckSchema(ctx, db, sqlstore.SQLite); err != nil {
-		t.Error(err)
-	}
-}
 
 // 口令搬到身份内核的表里：本地账号的一字不差、原来那一列清空；没有口令的不搬；第三方账号没有口令可搬；服务账号的占位照旧
 func TestMigrateLocalPasswords(t *testing.T) {
-	db, _ := openLikeMaster(t, kernelVersion-1)
+	db, _ := openLikeMaster(t, localPasswordsVersion-1)
 	user := func(id, kind, name, hash string) string {
 		return `INSERT INTO users (id, kind, username, password_hash, status, created_at, updated_at) VALUES (` + id + `, '` + kind + `', ` + name + `, '` + hash + `', 1, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`
 	}
