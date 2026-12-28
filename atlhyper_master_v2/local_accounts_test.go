@@ -1,7 +1,6 @@
 package atlhyper_master_v2
 
 import (
-	"context"
 	"database/sql"
 	"fmt"
 	"strings"
@@ -215,10 +214,7 @@ func TestLocalAccounts_ExternalAdminConfirmsUpstream(t *testing.T) {
 	r := newLocalRig(t)
 	r.waitAvailable(true)
 	b := r.newBrowser()
-	_, me := r.me(b.signIn(bobUpstream, ""))
-	if err := r.db.User.ChangeRole(context.Background(), me.User.ID, 3); err != nil {
-		t.Fatal(err)
-	}
+	r.member(bobUpstream, 3)
 	access, _ := r.me(b.signIn(bobUpstream, ""))
 	for _, statement := range []string{`UPDATE auth_sessions SET authenticated_at = '2026-01-01T00:00:00Z'`, `UPDATE users SET upstream = 'sso.example.com' WHERE kind = 'social'`} {
 		if _, err := r.db.Conn.Exec(statement); err != nil {

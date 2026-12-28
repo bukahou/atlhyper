@@ -17,6 +17,8 @@ type auditNote struct {
 	keep      bool             // 按需审计的路由：处理函数说要记才记（见 KeepAuditRecord）
 	planGaps  string           // 批准方案那一刻缺的几项（JSON；空串 = 没记）
 	reason    string           // 没做成的原因代码（空 = 按状态码写）
+	action    string           // 做的其实是另一件事：改写路由登记的动作与对象（空 = 照登记的）
+	resource  string
 }
 
 type auditTargetNote struct {
@@ -105,6 +107,26 @@ func RecordAuditReason(ctx context.Context, code string) {
 		note.reason = code
 		note.mu.Unlock()
 	}
+}
+
+// RecordAuditAs 这次做的不是路由登记的那件事，审计照这个动作与对象写（外部登录的回调：第一次来的人是提交申请，不是登录）。
+// 名字要在规格的枚举里。没经过审计中间件时什么也不做
+func RecordAuditAs(ctx context.Context, action, resource string) {
+	if note, ok := ctx.Value(auditNoteKey{}).(*auditNote); ok {
+		note.mu.Lock()
+		note.action, note.resource = action, resource
+		note.mu.Unlock()
+	}
+}
+
+// named 记成哪个动作、哪种对象
+func (n *auditNote) named(config AuditConfig) (action, resource string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.action == "" {
+		return config.Action, config.Resource
+	}
+	return n.action, n.resource
 }
 
 func (n *auditNote) failureReason() string {

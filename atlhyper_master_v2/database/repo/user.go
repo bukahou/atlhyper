@@ -47,6 +47,8 @@ func (r *userRepo) guarded(ctx context.Context, on execer, id int64, query strin
 		return err
 	case user == nil || !user.IsPerson():
 		return database.ErrUserNotFound
+	case user.IsApplicant():
+		return database.ErrNotAMember
 	}
 	return database.ErrLastActiveAdmin
 }

@@ -15,6 +15,7 @@
 //	AdminQuery            admin.go
 //	GitHubQuery           github.go
 //	UserQuery             user.go
+//	ApplicantQuery        applicants.go
 //	ClusterRegistryQuery  cluster_registry.go
 //	NotifyQuery           notify.go、maintenance_window.go
 //	ServiceAccountQuery   service_account_token.go
@@ -50,6 +51,7 @@ type QueryService struct {
 	*AdminQuery
 	*GitHubQuery
 	*UserQuery
+	*ApplicantQuery
 	*ClusterRegistryQuery
 	*NotifyQuery
 	*ServiceAccountQuery
@@ -269,6 +271,8 @@ type QueryServiceDeps struct {
 	GitHubRepos  GitHubRepos                     // 必需（GitHub 集成）
 	UserRepo     database.UserRepository         // 必需（用户管理）
 	IdentityRepo database.UserIdentityRepository // 必需（外部身份）
+	Applicants   database.ApplicantRepository    // 必需（等批准的人）
+	Preapproved  database.PreapprovedEmailRepository
 	// LocalAccounts 成员页写「设没设密码、锁着没有」用
 	LocalAccounts LocalAccountReader
 
@@ -318,6 +322,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 			deps.AdminRepos.AIKey, deps.AdminRepos.AIProvider, deps.AdminRepos.AIModel, deps.AdminRepos.AIBudget),
 		GitHubQuery:          NewGitHubQuery(deps.GitHubRepos),
 		UserQuery:            NewUserQuery(deps.UserRepo, deps.IdentityRepo, deps.LocalAccounts),
+		ApplicantQuery:       NewApplicantQuery(deps.Applicants, deps.Preapproved),
 		ClusterRegistryQuery: NewClusterRegistryQuery(deps.Store, deps.ClusterRepo, deps.ClusterAuthStatus, deps.ClusterProtocol),
 		NotifyQuery:          NewNotifyQuery(deps.NotifyRepos, nil),
 		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),

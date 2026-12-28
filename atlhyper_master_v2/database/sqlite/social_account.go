@@ -32,14 +32,14 @@ func (socialAccountDialect) ScanIdentity(row interface{ Scan(...any) error }) (*
 }
 
 func (socialAccountDialect) SelectByID(id int64) (string, []any) {
-	return `SELECT id, internal_id, username, status, upstream, display_name, email, upstream_email_verified, avatar_url
+	return `SELECT id, internal_id, username, status, role, upstream, display_name, email, upstream_email_verified, avatar_url
 		FROM users WHERE id = ? AND kind = ?`, []any{id, database.UserKindSocial}
 }
 
 func (socialAccountDialect) ScanUser(row interface{ Scan(...any) error }) (*database.SocialUser, error) {
 	u := &database.SocialUser{}
 	var internalID, username, upstream, displayName, email, avatarURL sql.NullString
-	if err := row.Scan(&u.ID, &internalID, &username, &u.Status, &upstream, &displayName, &email, &u.EmailVerified, &avatarURL); err != nil {
+	if err := row.Scan(&u.ID, &internalID, &username, &u.Status, &u.Role, &upstream, &displayName, &email, &u.EmailVerified, &avatarURL); err != nil {
 		return nil, err
 	}
 	u.InternalID, u.Username, u.Upstream = internalID.String, username.String, upstream.String
@@ -47,13 +47,23 @@ func (socialAccountDialect) ScanUser(row interface{ Scan(...any) error }) (*data
 	return u, nil
 }
 
-// InsertUser 等级固定为 0：谁都能登录，权限由管理员给。没有口令：password_hash 为空串，密码登录也看不见这一种账号
+// insertSocial 没有口令：password_hash 为空串，密码登录也看不见这一种账号
+const insertSocial = `INSERT INTO users (kind, internal_id, username, password_hash, display_name, email, upstream, upstream_email_verified, avatar_url, role, status, last_attempt_at, created_at, updated_at)
+	SELECT ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`
+
 func (socialAccountDialect) InsertUser(u *database.SocialUser, now time.Time) (string, []any) {
+	return insertSocial, socialValues(u, u.Role, u.Status, nil, now)
+}
+
+func (socialAccountDialect) InsertWaiting(u *database.SocialUser, max int, now time.Time) (string, []any) {
+	return insertSocial + ` WHERE (SELECT COUNT(*) FROM users WHERE ` + isApplicant + `) < ?`,
+		append(socialValues(u, 0, database.UserStatusWaiting, &now, now), database.UserStatusWaiting, max)
+}
+
+func socialValues(u *database.SocialUser, role, status int, lastAttempt *time.Time, now time.Time) []any {
 	stamp := utcStamp(now)
-	return `INSERT INTO users (kind, internal_id, username, password_hash, display_name, email, upstream, upstream_email_verified, avatar_url, role, status, created_at, updated_at)
-		VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
-		[]any{database.UserKindSocial, nullString(u.InternalID), nullString(u.Username), u.DisplayName, nullString(u.Email), nullString(u.Upstream),
-			boolToInt(u.EmailVerified), nullString(u.AvatarURL), u.Status, stamp, stamp}
+	return []any{database.UserKindSocial, nullString(u.InternalID), nullString(u.Username), u.DisplayName, nullString(u.Email), nullString(u.Upstream),
+		boolToInt(u.EmailVerified), nullString(u.AvatarURL), role, status, nullableStamp(lastAttempt), stamp, stamp}
 }
 
 func (socialAccountDialect) InsertIdentity(i *database.SocialIdentity) (string, []any) {

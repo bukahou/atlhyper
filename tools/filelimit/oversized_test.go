@@ -50,7 +50,7 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/genai/uses.go":                          405,
 	"atlhyper_master_v2/insight/codes.go":                       511,
 	"atlhyper_master_v2/insight/rules_resource.go":              342,
-	"atlhyper_master_v2/master.go":                              764, // NewMaster 一个函数 606 行，按次序装配各模块
+	"atlhyper_master_v2/master.go":                              763, // NewMaster 一个函数 606 行，按次序装配各模块
 	"atlhyper_master_v2/model/alert_condition.go":               390,
 	"atlhyper_master_v2/model/error_code.go":                    309,
 	"atlhyper_master_v2/model/error_groups.go":                  445,

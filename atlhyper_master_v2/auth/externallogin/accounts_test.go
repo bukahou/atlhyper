@@ -52,7 +52,8 @@ func TestSocialAccounts_OtherKindsDoNotExist(t *testing.T) {
 	}
 }
 
-// 停用的账号交给内核时就是「不能用」：在建会话之前就登不进，资料也不再刷新
+// 停用的账号交给内核时就是「不能用」：在建会话之前就登不进，资料也不再刷新。
+// 等批准、没有通过的要走到我们自己的那一步才说得出准确的话，交给内核时算能用；认不得的状态不算
 func TestSocialAccounts_DisabledIsNotEnabled(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
@@ -61,8 +62,11 @@ func TestSocialAccounts_DisabledIsNotEnabled(t *testing.T) {
 	if err := store.CreateUserWithIdentity(ctx, u, &account.FederatedIdentity{Provider: "https://id.example.com", Subject: "s"}); err != nil {
 		t.Fatal(err)
 	}
-	for status, want := range map[int]bool{database.UserStatusActive: true, database.UserStatusDisabled: false} {
-		if err := db.User.ChangeStatus(ctx, accountID(u.ID), status); err != nil {
+	if got, _ := db.User.GetByID(ctx, accountID(u.ID)); got == nil || got.Status != database.UserStatusWaiting || got.Role != 0 {
+		t.Errorf("第一次来的人是等批准、0 级：%+v", got)
+	}
+	for status, want := range map[int]bool{database.UserStatusActive: true, database.UserStatusDisabled: false, database.UserStatusWaiting: true, database.UserStatusRejected: true, 4: false} {
+		if _, err := db.Conn.Exec(`UPDATE users SET status = ? WHERE id = ?`, status, accountID(u.ID)); err != nil {
 			t.Fatal(err)
 		}
 		if got, err := store.GetUserByID(ctx, u.ID); err != nil || got == nil || got.Usable() != want {

@@ -20,7 +20,7 @@ type AuditLog struct {
 	UserID       int64
 	Username     string
 	Role         int
-	Source       string // web / mcp / ai，cli = 在主控的容器里跑的子命令
+	Source       string // web / mcp / ai，cli = 在主控的容器里跑的子命令，AuditSourceSystem = 系统自己做的
 	Action       string
 	Resource     string
 	Method       string
@@ -71,8 +71,28 @@ const (
 
 // AuditActionsByKind 每个种类包含哪些动作；动作名与路由表登记的一致
 var AuditActionsByKind = map[string][]string{
-	AuditKindOperation: {"create", "update", "delete", "execute", "revoke"},
+	AuditKindOperation: {"create", "update", "delete", "execute", "revoke", AuditActionApprove, AuditActionReject, AuditActionExpire},
 	AuditKindRead:      {"read"},
+}
+
+// 不是（或不只是）由路由登记的动作与对象：处理函数改写的、系统自己写的
+const (
+	AuditActionApply   = "apply"   // 第一次用外部账号登录：提交了申请
+	AuditActionApprove = "approve" // 批准
+	AuditActionReject  = "reject"  // 拒绝
+	AuditActionExpire  = "expire"  // 放得太久没有人处理，自动清掉
+
+	AuditResourceApplication = "application"       // 第一次用外部账号登录的人的申请
+	AuditResourcePreapproved = "preapproved_email" // 预先批准的一个邮箱
+)
+
+// AuditSourceSystem 系统自己做的（定时清理、按名单放行），没有人在动手
+const AuditSourceSystem = "system"
+
+// SystemAudit 系统自己做的一件事；detail 是给人看的内容（JSON，可以没有）
+func SystemAudit(action, resource, target string, detail []byte) *AuditLog {
+	return &AuditLog{Timestamp: time.Now(), Username: "atlhyper", Source: AuditSourceSystem, Action: action, Resource: resource,
+		RequestBody: string(detail), StatusCode: 200, Success: true, Target: &AuditTarget{Kind: resource, Name: target}}
 }
 
 // 审计的资源类型里属于「设置」的几种（路由登记与变更时间线共用这一份）

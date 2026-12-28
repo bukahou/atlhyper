@@ -26,6 +26,7 @@ func TestPrograms_RoundTrip(t *testing.T) {
 	alice, _ := r.local("alice")
 	alice.access = "" // 还没登录
 	dana := conformance.TestUser{Key: "dana", Email: "dana@example.test", Name: "Dana"}
+	r.member(dana, 0)
 	r.waitAvailable(true)
 	for _, c := range []struct {
 		name, who string

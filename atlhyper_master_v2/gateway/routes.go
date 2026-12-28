@@ -157,6 +157,7 @@ func (r *Router) registerRoutes() {
 	if r.externalLogin != nil {
 		r.open(mGet, externallogin.Mount+"/federation/{provider}/start", loginLimited(r.externalLogin.Begin))
 		r.openAudited(mGet, externallogin.Mount+"/federation/{provider}/callback", "login", "user", r.externalLogin.Finish)
+		r.open(mGet, externallogin.RefusedAccountPath, r.externalLogin.RefusedAccount)
 	}
 
 	// ================================================================
@@ -441,7 +442,7 @@ func (r *Router) registerRoutes() {
 	// ================================================================
 	// 3 级：系统配置（写一律审计）
 	// ================================================================
-	r.registerMemberRoutes(userH)
+	r.registerMemberRoutes(userH, adminHandler.NewApplicantHandler(r.service, r.service))
 
 	// 服务账号与访问令牌（与用户管理同一权限）。路径参数 {id}、{tokenId} 由 handler 用 PathValue 取出；
 	// 签发令牌的响应体带明文，审计只记请求体与状态码，不记响应体

@@ -133,7 +133,8 @@ func (a *AuditRecorder) Record(config AuditConfig) func(http.HandlerFunc) http.H
 			commandID, planGaps := note.CommandID(), note.planGapsJSON()
 			subject, outcome, targetNote, clusterID := note.snapshot()
 			reason := note.failureReason()
-			target := auditTarget(r, config.Resource, targetNote)
+			action, resource := note.named(config)
+			target := auditTarget(r, resource, targetNote)
 
 			var sanitizedBody string
 			if captured != nil && !config.Credentials {
@@ -166,8 +167,8 @@ func (a *AuditRecorder) Record(config AuditConfig) func(http.HandlerFunc) http.H
 					Username:     username,
 					Role:         role,
 					Source:       "web",
-					Action:       config.Action,
-					Resource:     config.Resource,
+					Action:       action,
+					Resource:     resource,
 					Method:       r.Method,
 					Path:         r.URL.Path, // 只记路径：查询串可能带凭据
 					RequestBody:  sanitizedBody,

@@ -13,12 +13,13 @@ import (
 )
 
 type socialAccountRepo struct {
-	db      *sql.DB
-	dialect database.SocialAccountDialect
+	db         *sql.DB
+	dialect    database.SocialAccountDialect
+	applicants database.ApplicantDialect
 }
 
-func newSocialAccountRepo(db *sql.DB, dialect database.SocialAccountDialect) *socialAccountRepo {
-	return &socialAccountRepo{db: db, dialect: dialect}
+func newSocialAccountRepo(db *sql.DB, dialect database.SocialAccountDialect, applicants database.ApplicantDialect) *socialAccountRepo {
+	return &socialAccountRepo{db: db, dialect: dialect, applicants: applicants}
 }
 
 func (r *socialAccountRepo) FindIdentity(ctx context.Context, issuer, subject string) (*database.SocialIdentity, error) {
@@ -48,33 +49,78 @@ func (r *socialAccountRepo) HasIssuer(ctx context.Context, issuer string) (bool,
 }
 
 func (r *socialAccountRepo) CreateWithIdentity(ctx context.Context, user *database.SocialUser, identity *database.SocialIdentity) error {
+	return r.create(ctx, user, identity, func(_ *sql.Tx, created *database.SocialUser, now time.Time) (string, []any, error) {
+		query, args := r.dialect.InsertUser(created, now)
+		return query, args, nil
+	})
+}
+
+func (r *socialAccountRepo) CreateApplicant(ctx context.Context, user *database.SocialUser, identity *database.SocialIdentity) (*database.PreapprovedEmail, error) {
+	var used *database.PreapprovedEmail
+	err := r.create(ctx, user, identity, func(tx *sql.Tx, created *database.SocialUser, now time.Time) (query string, args []any, err error) {
+		if created.EmailVerified && created.Email != "" {
+			if used, err = takePreapproved(ctx, tx, r.applicants, created.Email); err != nil {
+				return "", nil, fmt.Errorf("查预先批准的名单: %w", err)
+			}
+		}
+		if used != nil {
+			created.Status, created.Role = database.UserStatusActive, used.Role
+			query, args = r.dialect.InsertUser(created, now)
+		} else {
+			created.Status, created.Role = database.UserStatusWaiting, 0
+			query, args = r.dialect.InsertWaiting(created, database.MaxWaitingApplicants, now)
+		}
+		return query, args, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return used, nil
+}
+
+// insertAccount 给出写账号的那条语句；可以先在同一个事务里做别的，并改 created 的状态与等级。那条语句一行都没写 = 等批准的人满了
+type insertAccount func(tx *sql.Tx, created *database.SocialUser, now time.Time) (query string, args []any, err error)
+
+func (r *socialAccountRepo) create(ctx context.Context, user *database.SocialUser, identity *database.SocialIdentity, insert insertAccount) error {
 	now := time.Now().UTC().Truncate(time.Second) // 与存进库的同一精度
-	created := *identity
-	created.CreatedAt = now
-	err := r.insertBoth(ctx, user, &created, now)
+	newUser, newIdentity := *user, *identity
+	newIdentity.CreatedAt = now
+	err := r.insertBoth(ctx, &newUser, &newIdentity, now, insert)
 	if err != nil {
 		if r.dialect.IsDuplicate(err) {
 			return r.whichTaken(ctx, user, identity, err)
 		}
 		return err
 	}
-	user.ID = created.UserID
-	*identity = created
+	*user, *identity = newUser, newIdentity
 	return nil
 }
 
 // insertBoth 事务的第一条语句是写：先拿到写锁，后来的那个等它提交完才撞约束
-func (r *socialAccountRepo) insertBoth(ctx context.Context, user *database.SocialUser, identity *database.SocialIdentity, now time.Time) error {
+func (r *socialAccountRepo) insertBoth(ctx context.Context, user *database.SocialUser, identity *database.SocialIdentity, now time.Time, insert insertAccount) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() // 提交后为空操作
 
-	query, args := r.dialect.InsertUser(user, now)
-	if identity.UserID, err = insertedID(tx.ExecContext(ctx, query, args...)); err != nil {
+	query, args, err := insert(tx, user, now)
+	if err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, query, args...)
+	if err != nil {
 		return fmt.Errorf("建第三方账号: %w", err)
 	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return database.ErrTooManyWaiting
+	}
+	if user.ID, err = res.LastInsertId(); err != nil {
+		return err
+	}
+	identity.UserID = user.ID
 	query, args = r.dialect.InsertIdentity(identity)
 	if identity.ID, err = insertedID(tx.ExecContext(ctx, query, args...)); err != nil {
 		return fmt.Errorf("记外部身份: %w", err)

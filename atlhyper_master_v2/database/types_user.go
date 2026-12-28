@@ -11,10 +11,14 @@ const (
 	UserKindService = "service" // 服务账号：不能登录，只凭访问令牌调用
 )
 
-// 账号状态（users.status）
+// 账号状态（users.status）。启用 = 进得来；别的几种都进不来，各处一律按「是不是启用」判断
 const (
 	UserStatusDisabled = 0
 	UserStatusActive   = 1
+	// UserStatusWaiting、UserStatusRejected 第一次用外部账号登录的人：等管理员批准、没有通过。还不是成员，不在成员的列表里，
+	// 改等级、启停、删除都碰不到他们，只能批准、拒绝（见 ApplicantRepository）
+	UserStatusWaiting  = 2
+	UserStatusRejected = 3
 )
 
 // UserRoleAdmin 最高的等级：能管用户（至少留一个启用中的，见 UserRepository.ChangeRole）
@@ -34,7 +38,7 @@ type User struct {
 	// EmailVerified 本地账号的邮箱向本系统证明过；现在没有验证邮箱的办法，都是 false。第三方账号的看 SocialProfile
 	EmailVerified bool
 	Role          int    // 0=Member（与访客同权）, 1=Viewer, 2=Operator, 3=Admin（数值越大权限越高）
-	Status        int    // 1=Active, 0=Disabled
+	Status        int    // UserStatus* 之一
 	Kind          string // UserKind* 之一
 	Upstream      string // 第三方账号经哪个上游登录（上游名）；别的种类为空
 	CreatedAt     time.Time
@@ -51,6 +55,11 @@ func (u *User) IsServiceAccount() bool {
 // IsPerson 是不是人的账号（能登录网页的两种）；种类没写的不算
 func (u *User) IsPerson() bool {
 	return u.Kind == UserKindLocal || u.Kind == UserKindSocial
+}
+
+// IsApplicant 还不是成员：在等批准，或没有通过
+func (u *User) IsApplicant() bool {
+	return u.Status == UserStatusWaiting || u.Status == UserStatusRejected
 }
 
 // APIToken 访问令牌（服务账号用）。库里只有哈希与显示用前缀，明文只在签发时返回一次

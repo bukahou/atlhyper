@@ -6,9 +6,12 @@ import (
 	"strings"
 
 	"github.com/bukahou/akasha/pkg/idp/account"
+
+	"AtlHyper/atlhyper_master_v2/database"
 )
 
-// AllowList 谁能第一次登录建号：邮箱在 Emails 里，或邮箱的域名在 Domains 里（都是小写）。两样都空 = 谁都能。
+// AllowList 谁能来申请：邮箱在 Emails 里，或邮箱的域名在 Domains 里（都是小写）。两样都空 = 谁都能。不在里面的直接拒绝、不建号；
+// 在里面的照样要管理员批准（要直接进来，加进预先批准的名单，见 database.PreapprovedEmail）。
 // 只问新来的人；已经有账号的要挡在外面，停用他的账号
 type AllowList struct {
 	Emails  []string
@@ -20,7 +23,7 @@ func (l AllowList) admit(_ context.Context, id account.UpstreamIdentity) bool {
 	if len(l.Emails) == 0 && len(l.Domains) == 0 {
 		return true
 	}
-	email := strings.ToLower(id.Email)
+	email := database.NormalizeEmail(id.Email)
 	at := strings.LastIndexByte(email, '@')
 	if !id.EmailVerified || at <= 0 {
 		return false

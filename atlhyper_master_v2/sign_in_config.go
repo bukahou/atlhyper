@@ -37,6 +37,6 @@ func checkSignInConfig(cfg *config.AppConfig) error {
 	if !cfg.OIDC.Enabled() {
 		return nil
 	}
-	_, err = externallogin.NewExternalLogin(externalLoginConfig(cfg, db, nil, nil))
+	_, err = externallogin.NewExternalLogin(externalLoginConfig(cfg, db, nil, nil, nil))
 	return externalLoginProblem(err)
 }

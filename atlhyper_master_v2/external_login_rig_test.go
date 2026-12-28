@@ -47,7 +47,10 @@ type externalLoginRig struct {
 	external *externallogin.ExternalLogin
 	accounts *localaccounts.LocalAccounts
 	programs *programaccess.ProgramAccess
-	config   *config.AppConfig
+	// applicants 等批准的人：批准、清掉过期的
+	applicants *operations.ApplicantService
+	service    service.Service
+	config     *config.AppConfig
 }
 
 func newExternalLoginRig(t *testing.T, configure ...func(*config.AppConfig)) *externalLoginRig {
@@ -87,9 +90,11 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 		t.Fatal(err)
 	}
 	r.accounts = accounts
-	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: r.db.User, IdentityRepo: r.db.UserIdentity, LocalAccounts: accounts, ServiceAccountRepo: r.db.ServiceAccount, APITokenRepo: r.db.APIToken})
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(r.db.User, sessions, accounts, programs, recentIdentity(r.config, sessions)), nil, nil, operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken, recentIdentity(r.config, sessions)))
-	external, err := newExternalLogin(r.config, r.db, svc, sessions)
+	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: r.db.User, IdentityRepo: r.db.UserIdentity, Applicants: r.db.Applicants, Preapproved: r.db.Preapproved, LocalAccounts: accounts, ServiceAccountRepo: r.db.ServiceAccount, APITokenRepo: r.db.APIToken})
+	r.applicants = operations.NewApplicantService(r.db.Applicants, r.db.Preapproved, r.db.User, r.db.Audit, recentIdentity(r.config, sessions))
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(r.db.User, sessions, accounts, programs, recentIdentity(r.config, sessions)), r.applicants, nil, nil, operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken, recentIdentity(r.config, sessions)))
+	r.service = svc
+	external, err := newExternalLogin(r.config, r.db, svc, r.applicants, sessions)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,6 +260,16 @@ func (b *browser) finish(callback string) landing {
 func (b *browser) signIn(who conformance.TestUser, next string) landing {
 	b.r.t.Helper()
 	return b.finish(b.callbackAs(b.begin(next), who))
+}
+
+// member 一个已经批准过的外部账号，role 级（从申请到批准的路见 external_login_approval_test.go）；返回编号
+func (r *externalLoginRig) member(who conformance.TestUser, role int) int64 {
+	r.t.Helper()
+	u := &database.SocialUser{InternalID: "key-" + who.Key, Status: database.UserStatusActive, Role: role, Upstream: "google", SocialProfile: database.SocialProfile{DisplayName: who.Name}}
+	if err := r.db.SocialAccount.CreateWithIdentity(context.Background(), u, &database.SocialIdentity{Issuer: r.up.URL, Subject: who.Key}); err != nil {
+		r.t.Fatal(err)
+	}
+	return u.ID
 }
 
 // me 页面到回调页之后做的：用 Cookie 里的刷新令牌换访问令牌，再问自己是谁、能做什么
