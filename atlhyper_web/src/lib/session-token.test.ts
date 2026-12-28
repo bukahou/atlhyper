@@ -138,7 +138,7 @@ describe("exchange：拿现在的登录换一条新的（改密码、确认是�
     expect(h.onExpired).not.toHaveBeenCalled();
   });
 
-  it("令牌快到期：先换好再去，不在拿着锁的时候续期（会等自己）", async () => {
+  it("换的时候拿着跨标签页的锁，别的标签页的续期排在后面；令牌快到期时先换好再去，不在拿着锁的时候续期（会等自己）", async () => {
     let held = false;
     const h = { results: [ok("a2")] };
     const s = createSessionToken({
@@ -154,8 +154,12 @@ describe("exchange：拿现在的登录换一条新的（改密码、确认是�
       },
     });
     s.set("a1", 1);
-    const run = vi.fn(async () => ({ result: 1, session: next }));
+    const run = vi.fn(async () => {
+      expect(held, "拿着锁").toBe(true);
+      return { result: 1, session: next };
+    });
     await s.exchange(run);
+    expect(held).toBe(false);
     expect(run).toHaveBeenCalledWith("a2");
     expect(await s.ensure()).toBe("b1");
   });
