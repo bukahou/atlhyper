@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
+	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
@@ -352,5 +353,20 @@ func TestLocalAccounts_CrossSiteLoginRefused(t *testing.T) {
 		if status != c.want {
 			t.Errorf("%s：%d，应为 %d", name, status, c.want)
 		}
+	}
+}
+
+// 内核的表结构版本不够（升了内核而没加迁移）就不启动，不等到有人登录才报错；对照：版本够时同一套参数装得起来
+func TestLocalAccounts_OldKernelSchemaStopsStartup(t *testing.T) {
+	r := newLocalRig(t)
+	sessions := session.NewSessionManager(session.Config{}, r.db.AuthSessions)
+	if _, err := newLocalAccounts(t.Context(), r.config, r.db, sessions); err != nil {
+		t.Fatalf("版本够：%v", err)
+	}
+	if _, err := r.db.Conn.Exec(`DELETE FROM idp_schema_versions`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := newLocalAccounts(t.Context(), r.config, r.db, sessions); err == nil {
+		t.Error("版本不够应当起不来")
 	}
 }

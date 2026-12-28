@@ -105,10 +105,10 @@ func deriveKeys(root string, previous []string) (localaccount.KeyRing, error) {
 	return localaccount.KeyRing{Codes: codes, Devices: devices}, err
 }
 
-// CheckSchema 核对身份内核的表建好了、版本够；不够就不该启动，否则要到有人登录时才报错
+// CheckSchema 核对库里记着的身份内核的表结构版本够不够（升了内核而没加迁移就不够）；不够就不该启动，否则要到有人登录时才报错
 func (a *LocalAccounts) CheckSchema(ctx context.Context) error {
 	if err := sqlstore.CheckSchema(ctx, a.cfg.DB, sqlstore.SQLite); err != nil {
-		return fmt.Errorf("本地账号的表没建好: %w", err)
+		return fmt.Errorf("本地账号的表结构版本不够: %w", err)
 	}
 	return nil
 }

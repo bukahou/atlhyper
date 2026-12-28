@@ -8,7 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
-// newLocalAccounts 本地账号，核对它的表建好了，并建出配置里的第一个管理员（已经有的不动）
+// newLocalAccounts 本地账号，核对它的表结构版本够，并建出配置里的第一个管理员（已经有的不动）
 func newLocalAccounts(ctx context.Context, cfg *config.AppConfig, db *database.DB, sessions localaccounts.Sessions) (*localaccounts.LocalAccounts, error) {
 	accounts, err := localaccounts.NewLocalAccounts(localAccountsConfig(cfg, db, sessions))
 	if err != nil {
