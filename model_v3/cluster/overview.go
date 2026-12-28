@@ -24,7 +24,8 @@ type ClusterHealth struct {
 	// Reason 原因代码（HealthReason*），文案由前端按语言出；健康时为空
 	Reason           string  `json:"reason,omitempty"`
 	NodeReadyPercent float64 `json:"nodeReadyPercent"`
-	PodReadyPercent  float64 `json:"podReadyPercent"`
+	// PodReadyPercent 该跑着的 Pod 里在跑的占多少；正常跑完的任务不算在内
+	PodReadyPercent float64 `json:"podReadyPercent"`
 	// NodeReadyStatus / PodReadyStatus 两项就绪率各自的结论（与 Status 同一套取值）
 	NodeReadyStatus string `json:"nodeReadyStatus"`
 	PodReadyStatus  string `json:"podReadyStatus"`

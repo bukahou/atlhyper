@@ -541,7 +541,7 @@ func TestGetOverview_BasicCards(t *testing.T) {
 		t.Errorf("expected nodeReadyPercent=50, got %f", cards.ClusterHealth.NodeReadyPercent)
 	}
 
-	// PodReadyPercent: runningPods/totalPods = 2/3 ≈ 66.67%
+	// PodReadyPercent: 在跑的 / 没跑完的 = 2/3 ≈ 66.67%
 	expectedPodPct := float64(2) / float64(3) * 100
 	if cards.ClusterHealth.PodReadyPercent != expectedPodPct {
 		t.Errorf("expected podReadyPercent=%f, got %f", expectedPodPct, cards.ClusterHealth.PodReadyPercent)

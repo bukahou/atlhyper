@@ -167,10 +167,8 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 		nodeReadyPct = float64(summary.ReadyNodes) / float64(summary.TotalNodes) * 100
 	}
 
-	podReadyPct := 0.0
-	if summary.TotalPods > 0 {
-		podReadyPct = float64(summary.RunningPods) / float64(summary.TotalPods) * 100
-	}
+	pods := countPodPhases(snapshot.Pods)
+	podReadyPct := pods.readyPercent()
 
 	// 构建健康状态
 	healthStatus := cluster.CalculateHealthStatus(nodeReadyPct, podReadyPct)
@@ -343,26 +341,7 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 	}
 
 	// Pod 状态分布
-	podTotal := len(snapshot.Pods)
-	podRunning := 0
-	podPending := 0
-	podFailed := 0
-	podSucceeded := 0
-	podUnknown := 0
-	for _, p := range snapshot.Pods {
-		switch p.Status.Phase {
-		case "Running":
-			podRunning++
-		case "Pending":
-			podPending++
-		case "Failed":
-			podFailed++
-		case "Succeeded":
-			podSucceeded++
-		default:
-			podUnknown++
-		}
-	}
+	podTotal := pods.total
 
 	// 计算百分比
 	runningPct := 0.0
@@ -370,10 +349,10 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 	failedPct := 0.0
 	succeededPct := 0.0
 	if podTotal > 0 {
-		runningPct = float64(podRunning) / float64(podTotal) * 100
-		pendingPct = float64(podPending) / float64(podTotal) * 100
-		failedPct = float64(podFailed) / float64(podTotal) * 100
-		succeededPct = float64(podSucceeded) / float64(podTotal) * 100
+		runningPct = float64(pods.running) / float64(podTotal) * 100
+		pendingPct = float64(pods.pending) / float64(podTotal) * 100
+		failedPct = float64(pods.failed) / float64(podTotal) * 100
+		succeededPct = float64(pods.succeeded) / float64(podTotal) * 100
 	}
 
 	// 构建响应
@@ -406,11 +385,11 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 			},
 			PodStatus: cluster.PodStatusDistribution{
 				Total:            podTotal,
-				Running:          podRunning,
-				Pending:          podPending,
-				Failed:           podFailed,
-				Succeeded:        podSucceeded,
-				Unknown:          podUnknown,
+				Running:          pods.running,
+				Pending:          pods.pending,
+				Failed:           pods.failed,
+				Succeeded:        pods.succeeded,
+				Unknown:          pods.unknown,
 				RunningPercent:   runningPct,
 				PendingPercent:   pendingPct,
 				FailedPercent:    failedPct,

@@ -11,7 +11,7 @@
 //	OTelQuery             otel.go、metrics_hardware.go、node_detail.go、node_levels.go、infra_summary.go、overview_signals.go、observe_freshness.go
 //	SLOQuery              slo.go
 //	AIOpsQuery            aiops.go、aiops_*.go
-//	OverviewQuery         overview.go
+//	OverviewQuery         overview.go、overview_pods.go
 //	AdminQuery            admin.go
 //	GitHubQuery           github.go
 //	UserQuery             user.go
