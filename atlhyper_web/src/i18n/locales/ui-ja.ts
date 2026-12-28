@@ -45,6 +45,7 @@ import { auditJa } from "./ui-audit-ja";
 import { aboutJa } from "./ui-about-ja";
 import { loginJa } from "./ui-login-ja";
 import { accountJa } from "./ui-account-ja";
+import { programsJa } from "./ui-programs-ja";
 import { kitJa } from "./ui-kit-ja";
 
 export const uiJa: UiTranslations = {
@@ -126,6 +127,7 @@ export const uiJa: UiTranslations = {
   about: aboutJa,
   login: loginJa,
   account: accountJa,
+  programs: programsJa,
   kit: kitJa,
   notFound: {
     title: "このページはありません",

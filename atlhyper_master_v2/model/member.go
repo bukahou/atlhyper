@@ -42,7 +42,9 @@ const (
 // MemberProtected 不许对这个成员这样做
 type MemberProtected struct{ Reason MemberProtection }
 
-func (e *MemberProtected) Error() string { return fmt.Sprintf("不许对这个成员这样做：%s", e.Reason) }
+func (e *MemberProtected) Error() string {
+	return fmt.Sprintf("不许对这个成员这样做：%s", e.Reason)
+}
 
 // SetupCodesKept 等级已经改成管理员，但他手里没用掉的设定码没作废成：再做一次就行
 type SetupCodesKept struct{ Err error }
@@ -51,3 +53,12 @@ func (e *SetupCodesKept) Error() string {
 	return fmt.Sprintf("等级已经改了，没用掉的设定码没作废成: %v", e.Err)
 }
 func (e *SetupCodesKept) Unwrap() error { return e.Err }
+
+// ProgramsKept 他连着的外部程序没断干净，这件事停在了半路：再做一次就行。账号停用着的时候它们用不了
+type ProgramsKept struct{ Err error }
+
+func (e *ProgramsKept) Error() string {
+	return fmt.Sprintf("他连着的外部程序没断干净: %v", e.Err)
+}
+
+func (e *ProgramsKept) Unwrap() error { return e.Err }

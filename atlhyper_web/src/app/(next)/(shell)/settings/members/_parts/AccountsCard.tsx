@@ -1,7 +1,10 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import type { ServiceAccountView } from "@/api/service-accounts";
 import { useI18n } from "@/i18n/context";
+import { ownProgramsQuery } from "@/queries/programs";
+import { useAuthStore } from "@/store/authStore";
 import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -24,9 +27,12 @@ export function AccountsCard({ accounts, maxLevel, maxActiveTokens, real, ...h }
   const s = t.serviceAccounts;
   const names = t.ui.levels.names as Record<number, string>;
   const now = useNow(60_000);
+  const userId = useAuthStore((st) => st.user?.id);
+  const entry = useQuery(ownProgramsQuery(real ? userId : undefined)).data; // 令牌用在哪个地址，与「我的账号」里写的同一份
   const statusText = { active: s.statusActive, expired: s.statusExpired, revoked: s.statusRevoked } as const;
   return (
     <Card title={m.accounts} aside={<span>{fill(m.accountsAside, { level: `${maxLevel} · ${names[maxLevel]}` })}</span>}>
+      {entry && <p className="card-bd sm mut">{entry.enabled ? fill(t.ui.programs.serviceAccounts.endpoint, { url: entry.endpoint }) : t.ui.programs.serviceAccounts.off}</p>}
       {accounts.length === 0 ? (
         <div className="empty">{s.empty}{t.ui.join.stop + t.ui.join.sentence}{s.emptyHint}</div>
       ) : (

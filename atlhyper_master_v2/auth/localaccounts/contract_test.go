@@ -76,6 +76,8 @@ type rig struct {
 	sessions *session.Manager
 	at       time.Time
 	replaced []int64 // CredentialsReplaced 收到的
+	// onReplaced 收到时做什么；nil = 什么都不做、说成功
+	onReplaced func(id int64) error
 }
 
 func newRig(t *testing.T, change ...func(*Config)) *rig {
@@ -85,7 +87,13 @@ func newRig(t *testing.T, change ...func(*Config)) *rig {
 	r.sessions = session.NewSessionManager(session.Config{Secret: "local-accounts-test-secret-placeholder", AccessTTL: 15 * time.Minute,
 		IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour, Now: now}, r.db.AuthSessions)
 	cfg := Config{DB: r.db.Conn, Users: r.db.LocalAccount, Sessions: r.sessions, RootKey: "local-accounts-test-root-key-placeholder", SourceKnown: true,
-		PublicURL: "https://atlhyper.example.com", Now: now, CredentialsReplaced: func(_ context.Context, id int64) { r.replaced = append(r.replaced, id) }}
+		PublicURL: "https://atlhyper.example.com", Now: now, CredentialsReplaced: func(_ context.Context, id int64) error {
+			r.replaced = append(r.replaced, id)
+			if r.onReplaced != nil {
+				return r.onReplaced(id)
+			}
+			return nil
+		}}
 	for _, c := range change {
 		c(&cfg)
 	}

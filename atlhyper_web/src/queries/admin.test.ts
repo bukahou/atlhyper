@@ -73,20 +73,25 @@ describe("用户的写操作", () => {
     expect(JSON.stringify(client.getMutationCache().getAll().map((m) => m.state.data))).not.toContain("THE-SETUP-CODE");
   });
 
-  it("改等级没成也重新取列表：有一种没成是「等级改了，设定码没作废」", async () => {
-    authApi.updateUserRole.mockRejectedValue(new Error("setup codes kept"));
-    const client = new QueryClient();
-    client.setQueryData(adminKeys.users(), []);
-    await expect(runMutation(client, updateUserRoleMutation(), { userId: 2, role: 3 })).rejects.toThrow();
-    expect(client.getQueryState(adminKeys.users())?.isInvalidated).toBe(true);
+  it("改等级、启停、删除没成也重新取列表：有一种没成是做到了一半（等级改了而设定码没作废，停用了而外部程序没断干净）", async () => {
+    for (const run of [
+      (client: QueryClient) => (authApi.updateUserRole.mockRejectedValue(new Error("half done")), runMutation(client, updateUserRoleMutation(), { userId: 2, role: 3 })),
+      (client: QueryClient) => (authApi.updateUserStatus.mockRejectedValue(new Error("half done")), runMutation(client, updateUserStatusMutation(), { userId: 2, status: 0 })),
+      (client: QueryClient) => (authApi.deleteUser.mockRejectedValue(new Error("half done")), runMutation(client, deleteUserMutation(), 2)),
+    ]) {
+      const client = new QueryClient();
+      client.setQueryData(adminKeys.users(), []);
+      await expect(run(client)).rejects.toThrow("half done");
+      expect(client.getQueryState(adminKeys.users())?.isInvalidated).toBe(true);
+    }
   });
 
-  it("失败时不动用户列表", async () => {
-    authApi.deleteUser.mockRejectedValue(new Error("forbidden"));
+  it("别的失败不动用户列表", async () => {
+    authApi.unlockUser.mockRejectedValue(new Error("forbidden"));
     const client = new QueryClient();
     client.setQueryData(adminKeys.users(), []);
 
-    await expect(runMutation(client, deleteUserMutation(), 2)).rejects.toThrow("forbidden");
+    await expect(runMutation(client, unlockUserMutation(), 2)).rejects.toThrow("forbidden");
     expect(client.getQueryState(adminKeys.users())?.isInvalidated).toBe(false);
   });
 });

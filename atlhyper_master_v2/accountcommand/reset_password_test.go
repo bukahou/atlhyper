@@ -3,6 +3,7 @@ package accountcommand
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
+	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
@@ -80,6 +82,58 @@ func TestResetPassword_WhileTheMasterRuns(t *testing.T) {
 	logs, err := db.Audit.List(ctx, database.AuditQueryOpts{Limit: 10})
 	if err != nil || len(logs) != 1 || logs[0].Source != "cli" || logs[0].Resource != "setup_code" || !logs[0].Success || logs[0].Target == nil || logs[0].Target.Name != "ops" {
 		t.Errorf("审计 %+v %v", logs, err)
+	}
+}
+
+// 他连着的外部程序也断开（另一个进程里的主控认令牌时看的是同一个库）；没断干净时码照给，退出码与说明都写明没做完
+func TestResetPassword_CutsConnectedPrograms(t *testing.T) {
+	db, _, accounts := runningMaster(t)
+	ctx := context.Background()
+	id := localaccountstest.Member(t, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
+	other := localaccountstest.Member(t, accounts, "carol", "correct horse battery", 1)
+	const program, endpoint = "https://claude.ai/oauth/example", "https://atlhyper.example.com/mcp"
+	running, err := programaccess.NewProgramAccess(programaccess.Config{DB: db.Conn, Users: db.User, RootKey: localaccountstest.RootKey, Enabled: true, PublicURL: "https://atlhyper.example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Unix()
+	for _, user := range []int64{id, other} {
+		if _, err := db.Conn.Exec(`INSERT INTO idp_mcp_consents (user_id, client_id, resource, scope, created_at) VALUES (?, ?, ?, 'read', ?)`, fmt.Sprint(user), program, endpoint, now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Conn.Exec(`INSERT INTO idp_mcp_refresh_tokens (token_hash, family_id, user_id, client_id, scope, expires_at, family_started_at, resource, access_hash, access_scope, access_issued_at, access_expires_at)
+			VALUES (?, ?, ?, ?, 'read', ?, ?, ?, ?, 'read', ?, ?)`, fmt.Sprint("r", user), fmt.Sprint("f", user), fmt.Sprint(user), program, now+3600, now, endpoint, fmt.Sprint("a", user), now, now+3600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	connected := func(user int64) (programs int, tokens string) {
+		list, err := running.Connections(ctx, user)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Conn.QueryRow(`SELECT (expires_at > 0) || '/' || (access_expires_at > 0) FROM idp_mcp_refresh_tokens WHERE user_id = ?`, fmt.Sprint(user)).Scan(&tokens); err != nil {
+			t.Fatal(err)
+		}
+		return len(list), tokens
+	}
+	if n, tokens := connected(id); n != 1 || tokens != "1/1" {
+		t.Fatalf("对照：%d %s", n, tokens)
+	}
+	if exit, stdout, stderr := run("ops"); exit != 0 || !strings.Contains(stdout, "外部程序（经 MCP）也都断开了") {
+		t.Fatalf("退出码 %d\n%s\n%s", exit, stdout, stderr)
+	}
+	if n, tokens := connected(id); n != 0 || tokens != "0/0" {
+		t.Errorf("还连着：%d %s", n, tokens)
+	}
+	if n, tokens := connected(other); n != 1 || tokens != "1/1" {
+		t.Errorf("别人的不该动：%d %s", n, tokens)
+	}
+	if _, err := db.Conn.Exec(`ALTER TABLE idp_mcp_consents RENAME TO idp_mcp_consents_gone`); err != nil {
+		t.Fatal(err)
+	}
+	exit, stdout, stderr := run("ops")
+	if exit != exitFailed || !strings.Contains(stdout, "设定码  ") || strings.Contains(stdout, "也都断开了") || !strings.Contains(stderr, "可能没断干净") {
+		t.Errorf("退出码 %d\n%s\n%s", exit, stdout, stderr)
 	}
 }
 

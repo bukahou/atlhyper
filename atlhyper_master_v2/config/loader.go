@@ -96,7 +96,7 @@ func LoadConfig() {
 		"dbType", cfg.Database.Type,
 		"admin", cfg.Admin.Username,
 		"oidc", cfg.OIDC.Enabled(),
-		"mcpOAuth", cfg.MCP.OAuth.Enabled(),
+		"mcp", cfg.MCP.Enabled,
 		"sessionAccessTTL", cfg.Session.AccessTTL.String(),
 		"sessionIdleTimeout", cfg.Session.IdleTimeout.String(),
 		"sessionMaxLifetime", cfg.Session.MaxLifetime.String())
@@ -105,10 +105,19 @@ func LoadConfig() {
 		"annotationPrefixes", listText(cfg.TestTools.AnnotationPrefixes))
 }
 
+const (
+	retiredMCPPort  = "MCP 入口现在在网页的端口上，用 MASTER_MCP_ENABLED=true 打开，地址是 MASTER_PUBLIC_URL 加上 /mcp"
+	retiredMCPOAuth = "MCP 入口不再用外部的授权服务器，由本系统自己签令牌；以前经它连着的程序要重新连一次"
+)
+
 // retiredVariables 不再读的变量 → 现在怎么做；还填着时启动日志里说一句
 var retiredVariables = map[string]string{
 	"MASTER_OIDC_REDIRECT_URL":  "回调地址由 MASTER_PUBLIC_URL 与 MASTER_OIDC_PROVIDER_ID 算出",
 	"MASTER_OIDC_COOKIE_SECURE": "由 MASTER_PUBLIC_URL 是不是 https 决定",
+	"MASTER_MCP_PORT":           retiredMCPPort,
+	"MASTER_MCP_OAUTH_ISSUER":   retiredMCPOAuth,
+	"MASTER_MCP_OAUTH_JWKS_URL": retiredMCPOAuth,
+	"MASTER_MCP_OAUTH_RESOURCE": retiredMCPOAuth,
 }
 
 func warnRetiredVariables() {
@@ -148,7 +157,7 @@ func (c AppConfig) validate() error {
 		}
 	}
 	errs = append(errs, c.Session.validate()...)
-	errs = append(errs, c.MCP.validateOAuth()...)
+	errs = append(errs, c.MCP.validate(c.Server.PublicURL))
 	errs = append(errs, c.Bootstrap.validate()...)
 	if !c.OIDC.Enabled() {
 		return errors.Join(errs...)

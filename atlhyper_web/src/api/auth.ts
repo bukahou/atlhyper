@@ -6,7 +6,7 @@
 
 import type { components } from "@/types/api.gen";
 import { post, get } from "./request";
-import { CREDENTIALS_TIMEOUT_MS, exchangeSession } from "./session";
+import { CREDENTIALS_TIMEOUT_MS, exchangeSession, postAs } from "./session";
 import type { LoginRequest } from "@/types/auth";
 
 // ============================================================
@@ -63,7 +63,7 @@ export function acceptSetupCode(data: components["schemas"]["SetupRequest"]) {
  * POST /api/v2/auth/account/password
  */
 export function changeOwnPassword(data: { currentPassword: string; newPassword: string }) {
-  return exchangeSession<components["schemas"]["PasswordSetResponse"]>("/api/v2/auth/account/password", data);
+  return exchangeSession((token) => postAs<components["schemas"]["PasswordSetResponse"]>("/api/v2/auth/account/password", data, token));
 }
 
 /**
@@ -71,7 +71,7 @@ export function changeOwnPassword(data: { currentPassword: string; newPassword: 
  * POST /api/v2/auth/session/confirm
  */
 export function confirmIdentity(password: string) {
-  return exchangeSession<LoginApiResponse>("/api/v2/auth/session/confirm", { password });
+  return exchangeSession((token) => postAs<LoginApiResponse>("/api/v2/auth/session/confirm", { password }, token));
 }
 
 /**

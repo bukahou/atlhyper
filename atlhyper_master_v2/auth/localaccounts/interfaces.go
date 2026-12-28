@@ -61,9 +61,9 @@ type Config struct {
 	SourceKnown bool
 	// PublicURL 用户打开本系统的地址，拼设口令的链接用；空 = 链接只有路径，由页面补上它自己的地址
 	PublicURL string
-	// CredentialsReplaced 一个人的口令换了，或被管理员收回（本人改口令、凭设定码设口令、按「怀疑被盗」重置）之后调：
-	// 他授权过的、不随网页会话一起失效的连接要在这里断开。nil = 没有这样的连接
-	CredentialsReplaced func(ctx context.Context, userID int64)
+	// CredentialsReplaced 一个人的口令换了，或被管理员收回（本人改口令、凭设定码设口令、按「怀疑被盗」重置），他以前的登录也都退出之后调：
+	// 他连着的外部程序不随网页会话一起失效，要在这里断开。返回错误 = 没断干净（口令已经换好了），交给调用方照实说。nil = 没有这样的程序
+	CredentialsReplaced func(ctx context.Context, userID int64) error
 	// Now 时钟；nil 用 time.Now
 	Now func() time.Time
 }
@@ -94,6 +94,8 @@ type PasswordSet struct {
 	SignedIn *SignedIn
 	// EndedSessions 别处退出了几条登录
 	EndedSessions int
+	// ProgramsKept 他连着的外部程序没断干净，要再断一次
+	ProgramsKept bool
 }
 
 // SetupCode 一个刚发出来的设定码：⛔ 只在这一个响应里出现，不进日志与审计
@@ -102,8 +104,9 @@ type SetupCode struct {
 	Code      string
 	Link      string // 打开就填好登录名与码的地址；没配 PublicURL 时只有路径
 	ExpiresAt time.Time
-	// EndedSessions 按「怀疑被盗」重置时退出了几条登录
+	// EndedSessions 按「怀疑被盗」重置时退出了几条登录；ProgramsKept 他连着的外部程序没断干净，要再重置一次
 	EndedSessions int
+	ProgramsKept  bool
 }
 
 // NewAccount 管理员建一个本地账号

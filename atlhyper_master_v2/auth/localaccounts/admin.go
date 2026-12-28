@@ -49,11 +49,9 @@ func (a *LocalAccounts) IssueSetupCode(ctx context.Context, actorID, userID int6
 	if err != nil {
 		return nil, err
 	}
-	if revokeNow {
-		a.credentialsReplaced(ctx, userID)
-	}
+	programsKept := revokeNow && !a.disconnectPrograms(ctx, userID)
 	return &SetupCode{Username: issued.Identifier, Code: issued.Code, Link: a.setPasswordLink(issued.Identifier, issued.Code),
-		ExpiresAt: issued.ExpiresAt, EndedSessions: issued.RevokedSessions}, nil
+		ExpiresAt: issued.ExpiresAt, EndedSessions: issued.RevokedSessions, ProgramsKept: programsKept}, nil
 }
 
 func (a *LocalAccounts) setPasswordLink(username, code string) string {

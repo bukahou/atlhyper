@@ -15,7 +15,7 @@ type ServerConfig struct {
 	AgentSDKPort int `env:"MASTER_AGENTSDK_PORT" envDefault:"8081"` // AgentSDK 端口（Agent 数据上报）
 	// PprofPort 只开 /debug/pprof/ 的剖析端口（给 Agent 按需抓 Master 自己的剖析）；0 = 不开
 	PprofPort int `env:"MASTER_PPROF_PORT" envDefault:"0"`
-	// PublicURL 用户从浏览器访问本系统的地址（如 https://atlhyper.example.com），用来在通知里生成页面链接、算出外部登录的回调地址。
+	// PublicURL 用户从浏览器访问本系统的地址（如 https://atlhyper.example.com），用来在通知里生成页面链接、算出外部登录的回调地址与 MCP 入口的地址。
 	// 可空：不配时通知里不带链接，也不能开外部登录
 	PublicURL string `env:"MASTER_PUBLIC_URL"`
 	// Timezone 通知消息里时间的显示时区（IANA 名，如 Asia/Tokyo）。只影响显示，存储与接口一律 UTC
@@ -98,26 +98,13 @@ type SessionConfig struct {
 	MaxLifetime time.Duration `env:"MASTER_SESSION_MAX_LIFETIME" envDefault:"720h"` // 最长多久必须重新登录（30 天）
 }
 
-// MCPConfig MCP 入口（给外部 AI 客户端调用只读工具；每个请求都要带访问令牌）
+// MCPConfig MCP 入口（给外部 AI 客户端调用只读工具，在网页的端口上：<MASTER_PUBLIC_URL>/mcp；每个请求都要带访问令牌）
 type MCPConfig struct {
-	Port               int `env:"MASTER_MCP_PORT" envDefault:"0"`                    // 监听端口；0 = 不启用
-	RateLimitPerMinute int `env:"MASTER_MCP_RATE_LIMIT_PER_MINUTE" envDefault:"120"` // 每枚令牌每分钟的请求数
-	MaxResultChars     int `env:"MASTER_MCP_MAX_RESULT_CHARS" envDefault:"20000"`    // 单次工具结果的字符上限（超出截断并标记）
-
-	OAuth MCPOAuthConfig
-}
-
-// MCPOAuthConfig MCP 入口当 OAuth 资源服务器：认外部授权服务器签给本入口的访问令牌（RFC 9068 JWT），按令牌里的人认出成员。
-// 三项都不配 = 关闭（只认服务账号令牌、不提供资源元数据）；配了就三项都要配，且都是 https 地址。⛔ 无默认值
-type MCPOAuthConfig struct {
-	Issuer   string `env:"MASTER_MCP_OAUTH_ISSUER"`   // 授权服务器的签发方：令牌的 iss 逐字等于它，也按它查外部身份
-	JWKSURL  string `env:"MASTER_MCP_OAUTH_JWKS_URL"` // 签发方的公钥集（JWKS）地址
-	Resource string `env:"MASTER_MCP_OAUTH_RESOURCE"` // 本入口的资源地址（客户端连的 MCP 地址，逐字）：令牌的 aud 与资源元数据的 resource
-}
-
-// Enabled 三项里配了任何一项即视为开启（缺的由校验报出）
-func (c MCPOAuthConfig) Enabled() bool {
-	return c.Issuer != "" || c.JWKSURL != "" || c.Resource != ""
+	Enabled bool `env:"MASTER_MCP_ENABLED" envDefault:"false"`
+	// TrustedPrograms 除 Claude 之外再信任哪些程序：它们说明文件的网址的前缀（如 https://client.example.com/oauth/）
+	TrustedPrograms    CSVList `env:"MASTER_MCP_TRUSTED_PROGRAMS"`
+	RateLimitPerMinute int     `env:"MASTER_MCP_RATE_LIMIT_PER_MINUTE" envDefault:"120"` // 每枚服务账号令牌、每个成员每分钟的请求数
+	MaxResultChars     int     `env:"MASTER_MCP_MAX_RESULT_CHARS" envDefault:"20000"`    // 单次工具结果的字符上限（超出截断并标记）
 }
 
 // TelemetryConfig AtlHyper 自己的链路与运行时指标（OpenTelemetry 的标准变量；导出地址没配时不导出）

@@ -61,6 +61,9 @@ func policyOf(ch Channel) channelPolicy {
 	return unknownChannel
 }
 
+// CeilingOf 一个通道的敏感上限
+func CeilingOf(ch Channel) toolkit.Sensitivity { return policyOf(ch).ceiling }
+
 // unstoredLabels 这几种用法的正文只交给同步等待方（模型、MCP 客户端、流给页面的这一次），库里只存占位：
 // 经 Agent 现场读的读类指令输出（容器日志），与网页看 Pod 日志同一条规则 —— 不论档
 var unstoredLabels = map[string]bool{toolkit.LabelContainerLogs: true}

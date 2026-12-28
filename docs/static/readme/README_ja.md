@@ -57,7 +57,7 @@ Station を設定する変数の名前は、いまも `AGENT_*` です。
 - **通知** — メール（SMTP）と Slack（Webhook）。ルーティングルール、サイレンス、抑制、グループ化、繰り返し通知、再送、送信履歴に対応します。組み込みの検知は 1 つずつ止められます。
 - **権限とログイン** — 4 段階の権限レベル。ローカルアカウントと OpenID Connect プロバイダーでのログイン。サービスアカウントのトークンは MCP エンドポイントで使います。
 - **監査ログ** — 誰がいつ何をし、結果がどうだったか。
-- **MCP サーバー** — 外部の AI クライアントが AtlHyper の読み取り専用ツールを使えるようにする、任意のエンドポイントです。
+- **MCP サーバー** — Claude などの AI クライアントが AtlHyper の読み取り専用ツールを使えるようにする、任意のエンドポイントです。AtlHyper にログインして許可するだけでつながり、別の認可サーバーは要りません。
 - **GitHub** — GitHub App を接続すると、AI がコードとコミットを読めるようになり、リリースに含まれたコミットも表示されます。
 - **多言語** — Web 画面は中国語・日本語・英語に対応しています。
 
@@ -406,6 +406,8 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 **データベースを変更する前のバックアップ。** 新しいバージョンでテーブルの変更が必要なとき、Master はまず自分のボリュームの `/app/data/before-upgrade-v<元のスキーマのバージョン>-<時刻>` にバックアップを書き、最新の 2 つだけを残します。[バックアップからの復元](#バックアップからの復元)で使えます。空きが足りないときは、データベースを変更せず、起動もしません。必要な容量はエラーに出ます。ボリュームと一緒に失われるので、自分で取る[バックアップ](#バックアップ)の代わりにはなりません。
 
+**MCP エンドポイントを使っていた場合**、場所が変わりました。専用のポート（`MASTER_MCP_PORT`）はなくなり、外部の認可サーバー（`MASTER_MCP_OAUTH_*`）も使いません。これらの変数は効果がなくなり、設定が残っていると Master がログに書きます。`MASTER_MCP_ENABLED=true` と `MASTER_PUBLIC_URL` を設定し、クライアントのアドレスを `<MASTER_PUBLIC_URL>/mcp` に変えてください。以前のポートのために作った Service、ルート、ホスト名は不要です。認可サーバー経由でつないでいた人は、もう一度接続する必要があります（[Claude の接続](#claude-の接続mcp)）。サービスアカウントのトークンはそのまま使えます。
+
 **OpenID Connect でログインしている場合**、`MASTER_OIDC_PROVIDER_ID` があるバージョンではリダイレクト URI が変わっています。アップグレードの前に、プロバイダーに新しい URI を追加し、`MASTER_PUBLIC_URL` を設定してください。方法は[外部アカウントでのログイン](#外部アカウントでのログイン)にあります。両方が正しくなるまで、この方法ではログインできないか、Master が起動しません。`MASTER_OIDC_REDIRECT_URL` と `MASTER_OIDC_COOKIE_SECURE` は使われなくなりました。issuer が同じなら、これまでのアカウントはそのまま認識されます。
 
 **ボリュームを大きくする。** StorageClass が対応していれば大きくできます。小さくはできません。Master のボリュームは `master.persistence.size` です。
@@ -721,7 +723,7 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 | `MASTER_GATEWAY_PORT` | いいえ | `8080` | Web/API のポート |
 | `MASTER_AGENTSDK_PORT` | いいえ | `8081` | Station が接続するポート |
 | `MASTER_DB_PATH` | いいえ | `data/master.db` | SQLite ファイル。作業ディレクトリからの相対パス（イメージでは `/app/data/master.db`）。再発ジャーナル `incident-journal.db` も同じディレクトリに置かれます |
-| `MASTER_PUBLIC_URL` | いいえ | - | ユーザーが AtlHyper を開くアドレス（例 `https://atlhyper.example.com`）。通知にインシデントへのリンクを付けるのと、[外部アカウントでのログイン](#外部アカウントでのログイン)のリダイレクト URI に使います |
+| `MASTER_PUBLIC_URL` | いいえ | - | ユーザーが AtlHyper を開くアドレス（例 `https://atlhyper.example.com`）。通知にインシデントへのリンクを付けるのと、[外部アカウントでのログイン](#外部アカウントでのログイン)のリダイレクト URI、[MCP エンドポイント](#claude-の接続mcp)のアドレスに使います |
 | `MASTER_TIMEZONE` | いいえ | `UTC` | 通知で時刻を表示する IANA タイムゾーン。保存と API は常に UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | いいえ | - | 最も外側の入口（CDN など）が実際のクライアントアドレスを書くヘッダー名。空のときは TCP の接続元アドレスを使います。`X-Forwarded-For` はクライアントが偽装できるので使わないでください。設定しないと、ログインの制限はアカウントごとだけになり、アドレスごとの制限は働きません |
 | `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_MAX_BODY_KB` | いいえ | 設定を参照 | Web API のリクエスト制限 |
@@ -734,8 +736,8 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 | `MASTER_AGENT_AUTH_MODE` | いいえ | `enforce` | Station が送るトークンの検証：`off` / `warn` / `enforce`。それ以外の値では起動に失敗します |
 | `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | いいえ | - | 初回起動時にクラスターを 1 つ登録します。先にサインインしてトークンを発行しなくても Station が接続できます（Helm チャートが使用）。両方を指定するか、どちらも指定しません。トークンは `atlk_` の後に英数字、`-`、`_` が 43 文字以上続く形式です。クラスターが一度登録された後は無視されます |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | いいえ | 設定を参照 | スナップショット 1 件の最大サイズ |
-| `MASTER_MCP_PORT` | いいえ | `0` | MCP エンドポイント（`/mcp`、Streamable HTTP、読み取り専用ツール）のポート。`0` で無効。リクエストにはサービスアカウントのトークン（**設定 → メンバーと権限**）か、`MASTER_MCP_OAUTH_*` を設定した場合は OAuth のアクセストークンを付けます |
-| `MASTER_MCP_OAUTH_ISSUER`、`MASTER_MCP_OAUTH_JWKS_URL`、`MASTER_MCP_OAUTH_RESOURCE` | いいえ | - | OAuth 認可サーバーが発行する JWT アクセストークン（RFC 9068、`RS256`、scope `read`）を受け付け、MCP クライアントがログインして接続できるようにします。3 つとも設定するか、どれも設定しないかのどちらかです。resource はクライアントが接続する正確な URL（例 `https://mcp.example.com/mcp`）。保護リソースのメタデータ（RFC 9728）は `/.well-known/oauth-protected-resource` 以下で提供します。トークンの発行者と主体は、`MASTER_OIDC_ISSUER` での Web ログインで作られたアカウントと一致する必要があり、ツールはそのメンバーの現在のレベルに従います |
+| `MASTER_MCP_ENABLED` | いいえ | `false` | MCP エンドポイント（Streamable HTTP、読み取り専用ツール）を `<MASTER_PUBLIC_URL>/mcp` で有効にします。Web UI と同じポートです。[Claude の接続](#claude-の接続mcp)を参照してください。有効にすると `MASTER_PUBLIC_URL` が必須になり、`https` のアドレスでなければなりません（`http` は localhost のみ） |
+| `MASTER_MCP_TRUSTED_PROGRAMS` | いいえ | - | Claude のほかに接続を認めるプログラム。プログラムのクライアント メタデータ ドキュメントの `https` アドレスの先頭部分を、カンマ区切りで指定します（例 `https://client.example.com/oauth/`） |
 | `MASTER_MCP_RATE_LIMIT_PER_MINUTE`、`MASTER_MCP_MAX_RESULT_CHARS` | いいえ | 設定を参照 | MCP エンドポイントの制限 |
 | `MASTER_AI_SEED_PROVIDER`、`MASTER_AI_SEED_NAME`、`MASTER_AI_SEED_MODEL`、`MASTER_AI_SEED_API_KEY`、`MASTER_AI_SEED_BASE_URL` | いいえ | - | 初回起動時、プロバイダーがまだなければ 1 つ作成します（`gemini` / `openai` / `anthropic` / `ollama`）。用途の割り当ては **設定 → AI** で行います |
 | `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | いいえ | `3` | 自動の詳細調査を同時に実行する上限。超えた分は順番待ちになります。人が始めた調査は待たず、件数にも含めません |
@@ -819,6 +821,34 @@ issuer は、プロバイダーのディスカバリー文書にあるものと�
 **プロバイダーに接続できないとき**に影響を受けるのは、この方法でのログインだけです。ボタンにそう表示され、復旧すると自動でまた使えるようになります。
 
 **プロバイダーの issuer が変わり**、ユーザーはそのままの場合は、`MASTER_OIDC_IDENTITY_KEY` に元の issuer を設定すると、これまでのアカウントがそのまま認識されます。それ以外では設定せず、設定したあとは変更しないでください。
+
+### Claude の接続（MCP）
+
+MCP エンドポイントを使うと、Claude が AtlHyper を直接調べられます。見るだけで、変更はできません。既定では無効です。有効にするには、利用者が開くアドレスと変数を 1 つ設定します。
+
+```yaml
+master:
+  publicURL: https://atlhyper.example.com
+  extraEnv:
+    - { name: MASTER_MCP_ENABLED, value: "true" }
+```
+
+アドレスは `https://atlhyper.example.com/mcp` で、Web UI と同じポート、同じホスト名です。Master の手前にあるものは、`/mcp`、`/oauth/`、`/.well-known/` を含め、ホスト名全体を転送する必要があります。チャートの Ingress と HTTPRoute はそうなっています。Web 版・デスクトップ版・モバイル版の Claude は Anthropic のサーバーから接続するため、このアドレスはインターネットから HTTPS で届かなければなりません。Claude Code は手元のパソコンから接続します。
+
+**つなぎ方。** **マイアカウント**（自分の名前のメニュー）にアドレスと手順があります。
+
+- Web 版・デスクトップ版・モバイル版の Claude：**Settings → Connectors → Add custom connector** でアドレスを入れ、**Connect** を押します。
+- Claude Code：`claude mcp add --transport http atlhyper https://atlhyper.example.com/mcp` を実行し、Claude Code で `/mcp` と入力します。
+
+続いて AtlHyper にログインします（ローカルでも外部アカウントでも可）。どのプログラムか、どのアカウントを使うか、何が見えるかを示すページが出ます。手元のパソコンで動くプログラムは、接続のたびに確認します。
+
+**見られるもの**は、その人のその時点のレベルで決まり、呼び出しのたびに確認します。プログラムは何も変更できず、Secret と ConfigMap の内容も見られません。
+
+**切断**は**マイアカウント**で行い、次の呼び出しから拒否されます。パスワードを変えたとき、「盗まれた疑い」でリセットしたとき、アカウントを無効にしたか削除したときは、その人のプログラムをすべて切断します。接続は最長 90 日で、30 日使わなくても切れます。
+
+**ほかのプログラム**は、クライアント メタデータ ドキュメント（`https` のアドレス）で自分を示し、そのアドレスが `MASTER_MCP_TRUSTED_PROGRAMS` のいずれかで始まっていれば接続できます。
+
+**人がログインしないもの**（チャットボットなど）はサービスアカウントを使います。**設定 → メンバー**で作り、リクエストに `Authorization: Bearer <トークン>` を付けます。
 
 ### 暗号化の鍵をなくしたとき
 
@@ -943,6 +973,7 @@ Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
 - **保存する認証情報** — モデルの API キーと通知用の認証情報は `MASTER_ENCRYPTION_KEY` で暗号化して保存します。クラスタートークンとサービスアカウントのトークンはハッシュだけを保存し、発行時に一度だけ表示します。
 - **AtlHyper 自身のテレメトリー** — `OTEL_EXPORTER_OTLP_ENDPOINT` を設定したとき、AtlHyper 自身がリクエストを受けるスパンにはクライアントのアドレスと UA を記録せず、送り出すログにはユーザー ID だけを載せます（ユーザー名、ロール、クライアントのアドレス、Station の生のエラーは載せません）。マスターの標準出力にはこれらが残り、コンテナーのログを読める人だけが見られます。誰がいつどこから何をしたかは監査で確認します。
 - **Station** — Station のすべてのリクエストは自分のクラスターのトークンを付けます。有効なトークンのないリクエストは既定で拒否します。
+- **外部プログラム** — MCP でつながったプログラムは読み取りしかできず、見えるのは許可した人がその時点で見られるものだけです。トークンは Master が発行し、ハッシュだけを保存して、呼び出しのたびにデータベースで確認します。切断、アカウントの無効化、レベルの引き下げは次の呼び出しから効きます。許可・拒否・切断と、すべてのツール呼び出しを、どのプログラムからかも含めて監査に記録します。
 - **AI への出力** — 外部のモデルや MCP クライアントに渡すテキストは、送る前に認証情報らしい文字列を置き換えます。他のサービスから記録したプロンプトと応答は Operator 以上だけが見られ、閲覧のたびに監査に記録します。
 - **コード** — コードに認証情報を書き込みません。認証情報はすべて環境変数か、暗号化して保存した設定から来ます。
 

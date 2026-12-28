@@ -55,6 +55,12 @@ const VIEW_ERROR_CODES = [
   "last_admin",
   "username_taken",
   "setup_codes_kept",
+  "programs_kept",
+  "connect_expired",
+  "connect_prompt_changed",
+  "connect_account_changed",
+  "connect_invalid",
+  "connect_program_unavailable",
   "session_replaced",
 ] as const satisfies readonly ViewErrorCode[];
 

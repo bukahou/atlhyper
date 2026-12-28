@@ -86,6 +86,8 @@ type PasswordSetResponse struct {
 	Data    *handler.SessionData `json:"data"`
 	// EndedSessions 别处退出了几条登录
 	EndedSessions int `json:"endedSessions"`
+	// ProgramsKept 连着的外部程序可能没断干净：密码已经换好了，再断开一次全部程序就行
+	ProgramsKept bool `json:"programsKept"`
 }
 
 // AcceptSetupCode 凭管理员转交的设定码设密码，设好就登录进来
@@ -141,7 +143,7 @@ func passwordOwner(w http.ResponseWriter, r *http.Request) (middleware.Principal
 }
 
 func (h *Handler) writePasswordSet(w http.ResponseWriter, set *localaccounts.PasswordSet, message string) {
-	resp := PasswordSetResponse{Message: message, EndedSessions: set.EndedSessions}
+	resp := PasswordSetResponse{Message: message, EndedSessions: set.EndedSessions, ProgramsKept: set.ProgramsKept}
 	if set.SignedIn != nil {
 		storeDevice(w, set.SignedIn.Device)
 		data := handler.StoreSession(w, set.SignedIn.Tokens, h.now())

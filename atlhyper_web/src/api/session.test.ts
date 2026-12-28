@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import axios from "axios";
-import { connectSession, exchangeSession, requestSessionRefresh, session } from "./session";
+import type { SessionData } from "@/lib/session-token";
+import { connectSession, exchangeSession, postAs, requestSessionRefresh, session } from "./session";
 
 const user = { id: 7, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1 as const, kind: "local" as const };
 const fresh = (accessToken: string) => ({ accessToken, expiresIn: 900, user });
@@ -40,18 +41,20 @@ describe("拿现在的登录换一条新的", () => {
     connectSession({ isLoggedIn: () => true, onRenewed: () => {}, onExpired: () => {} });
     session.set("a1", 900);
   });
+  const exchange = (path: string, body: object) => exchangeSession((token) => postAs<{ data: SessionData | null }>(path, body, token));
   const failure = (status: number, code: string) => Object.assign(new Error(code), { isAxiosError: true, response: { status, data: { code } } });
 
   it("带着访问令牌、等 30 秒；换好之后用新的", async () => {
     const post = vi.spyOn(axios, "post").mockResolvedValue({ data: { message: "ok", data: fresh("b1"), endedSessions: 1 } });
-    expect(await exchangeSession("/api/v2/auth/account/password", { currentPassword: "x" })).toMatchObject({ endedSessions: 1 });
+    expect(await exchange("/api/v2/auth/account/password", { currentPassword: "x" })).toMatchObject({ endedSessions: 1 });
+    expect(post.mock.calls[0][0]).toMatch(/\/api\/v2\/auth\/account\/password$/);
     expect(post.mock.calls[0][2]).toMatchObject({ timeout: 30_000, headers: { Authorization: "Bearer a1" } });
     expect(await session.ensure()).toBe("b1");
   });
 
   it("密码不对（403）：不续期、不掉线，错误原样给出", async () => {
     vi.spyOn(axios, "post").mockRejectedValue(failure(403, "bad_credentials"));
-    await expect(exchangeSession("/x", {})).rejects.toThrow("bad_credentials");
+    await expect(exchange("/x", {})).rejects.toThrow("bad_credentials");
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await session.ensure()).toBe("a1");
   });
@@ -59,12 +62,12 @@ describe("拿现在的登录换一条新的", () => {
   it("令牌其实已经失效：换一次令牌再试一次", async () => {
     fetchMock.mockResolvedValue(answer(200, { message: "ok", data: fresh("a2") }));
     const post = vi.spyOn(axios, "post").mockRejectedValueOnce(failure(401, "session_expired")).mockResolvedValueOnce({ data: { message: "ok", data: fresh("b1") } });
-    await exchangeSession("/x", {});
+    await exchange("/x", {});
     expect(post.mock.calls.map((c) => (c[2]?.headers as { Authorization: string }).Authorization)).toEqual(["Bearer a1", "Bearer a2"]);
   });
 
   it("密码换好了、这台没换上新的登录：不报错，由页面说要重新登录", async () => {
     vi.spyOn(axios, "post").mockResolvedValue({ data: { message: "ok", data: null, endedSessions: 0 } });
-    expect(await exchangeSession("/x", {})).toMatchObject({ data: null });
+    expect(await exchange("/x", {})).toMatchObject({ data: null });
   });
 });

@@ -18,6 +18,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
+	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -67,6 +68,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return exitFailed
 	}
 	fmt.Fprint(stdout, text(code, cfg.PublicURL))
+	if code.ProgramsKept {
+		fmt.Fprintln(stderr, "没有做完：他连着的外部程序（经 MCP）可能没断干净。码可以用；请再跑一次这个命令，会给一个新的码，上面这个随之作废")
+		return exitFailed
+	}
 	return exitOK
 }
 
@@ -76,9 +81,15 @@ func issue(ctx context.Context, cfg config.AccountRecovery, name string, stderr 
 		return nil, err
 	}
 	defer db.Conn.Close()
+	// 只用来断开：不管主控打没打开 MCP 入口都一样断，所以不用读它的那几项配置
+	programs, err := programaccess.NewProgramAccess(programaccess.Config{DB: db.Conn, Users: db.User, RootKey: cfg.Encryption.Key})
+	if err != nil {
+		return nil, err
+	}
 	accounts, err := localaccounts.NewLocalAccounts(localaccounts.Config{
 		DB: db.Conn, Users: db.LocalAccount, Sessions: session.NewSessionManager(session.Config{}, db.AuthSessions),
 		RootKey: cfg.Encryption.Key, PreviousRootKeys: cfg.Encryption.PreviousKeys, PublicURL: cfg.PublicURL,
+		CredentialsReplaced: programs.DisconnectAll,
 	})
 	if err != nil {
 		return nil, err
@@ -139,7 +150,11 @@ func auditRecord(user *database.User) *database.AuditLog {
 
 func text(code *localaccounts.SetupCode, publicURL string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s 的旧密码已经作废，他的 %d 条登录都退出了。\n\n", code.Username, code.EndedSessions)
+	fmt.Fprintf(&b, "%s 的旧密码已经作废，他的 %d 条登录都退出了。\n", code.Username, code.EndedSessions)
+	if !code.ProgramsKept {
+		b.WriteString("他连着的外部程序（经 MCP）也都断开了。\n")
+	}
+	b.WriteString("\n")
 	if publicURL != "" {
 		fmt.Fprintf(&b, "打开这个地址设新密码：\n  %s\n\n", code.Link)
 	} else {

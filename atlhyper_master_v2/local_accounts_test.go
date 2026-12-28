@@ -235,9 +235,9 @@ func TestLocalAccounts_ServiceTokenCannotIssueCodes(t *testing.T) {
 	}
 }
 
-// 上一版与 v3 的库升上来：老口令（bcrypt）照样登，登过一次换成新的算法；会话、服务账号令牌都还在；第一个管理员不重建、不改口令
+// 以前各版与 v3 的库升上来：老口令（bcrypt）照样登，登过一次换成新的算法；会话、服务账号令牌都还在；第一个管理员不重建、不改口令
 func TestLocalAccounts_UpgradedDatabase(t *testing.T) {
-	for _, from := range []int64{109, 101} {
+	for _, from := range []int64{110, 109, 101} {
 		t.Run(fmt.Sprintf("from v%d", from), func(t *testing.T) {
 			old, _ := bcrypt.GenerateFromPassword([]byte("old-pass"), bcrypt.DefaultCost)
 			db := sqlitetest.UpgradeFrom(t, sqlitetest.Open(t), from, func(conn *sql.DB) {
@@ -254,6 +254,14 @@ func TestLocalAccounts_UpgradedDatabase(t *testing.T) {
 				} {
 					if _, err := conn.Exec(statement); err != nil {
 						t.Fatalf("%s：%v", statement, err)
+					}
+				}
+				if from == 110 { // 这一版的口令已经在身份内核的表里
+					if _, err := conn.Exec(`INSERT INTO idp_local_passwords (user_id, password_hash) VALUES ('1', ?)`, string(old)); err != nil {
+						t.Fatal(err)
+					}
+					if _, err := conn.Exec(`UPDATE users SET password_hash = '' WHERE id = 1`); err != nil {
+						t.Fatal(err)
 					}
 				}
 			})
@@ -360,13 +368,13 @@ func TestLocalAccounts_CrossSiteLoginRefused(t *testing.T) {
 func TestLocalAccounts_OldKernelSchemaStopsStartup(t *testing.T) {
 	r := newLocalRig(t)
 	sessions := session.NewSessionManager(session.Config{}, r.db.AuthSessions)
-	if _, err := newLocalAccounts(t.Context(), r.config, r.db, sessions); err != nil {
+	if _, err := newLocalAccounts(t.Context(), r.config, r.db, sessions, r.programs); err != nil {
 		t.Fatalf("版本够：%v", err)
 	}
 	if _, err := r.db.Conn.Exec(`DELETE FROM idp_schema_versions`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := newLocalAccounts(t.Context(), r.config, r.db, sessions); err == nil {
+	if _, err := newLocalAccounts(t.Context(), r.config, r.db, sessions, r.programs); err == nil {
 		t.Error("版本不够应当起不来")
 	}
 }

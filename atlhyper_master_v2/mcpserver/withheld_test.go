@@ -47,7 +47,7 @@ func realQueryCluster(t *testing.T) (*harness, *countingRunner) {
 	}
 	level1 := []string{toolkit.PermWorkloadEnvRead, toolkit.PermEventsRead, toolkit.PermClusterRead}
 	server, err := newServer(Config{
-		Version: "test", Tools: reg, Base: base, Authenticator: h.auth, Clusters: h.clusters, Audit: h.audit,
+		Version: "test", Tools: reg, Base: base, Authenticator: h.auth, Programs: &fakePrograms{}, Clusters: h.clusters, Audit: h.audit,
 		Allowed: func(level int, p string) bool { return level >= 2 || (level == 1 && slices.Contains(level1, p)) },
 		Levels:  []int{1, 2},
 	}, []string{"query_cluster"})

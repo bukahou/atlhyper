@@ -47,11 +47,14 @@ export function accountRulesQuery() {
 /** 交密码的几个：用完马上从缓存里丢掉（缓存留着提交的内容） */
 const FORGET_AT_ONCE = { gcTime: 0 } as const;
 
-/** 凭设定码设密码。返回 null = 设好了，但这台没登录上，要用新密码登录 */
+/** 凭设定码设密码。session 为 null = 设好了，但这台没登录上，要用新密码登录 */
 export function acceptSetupCodeMutation() {
   return mutationOptions({
     ...FORGET_AT_ONCE,
-    mutationFn: async (request: Parameters<typeof acceptSetupCode>[0]) => (await acceptSetupCode(request)).data.data,
+    mutationFn: async (request: Parameters<typeof acceptSetupCode>[0]) => {
+      const { data, programsKept } = (await acceptSetupCode(request)).data;
+      return { session: data, programsKept };
+    },
   });
 }
 
@@ -61,7 +64,7 @@ export function changeOwnPasswordMutation() {
     ...FORGET_AT_ONCE,
     mutationFn: async (request: Parameters<typeof changeOwnPassword>[0]) => {
       const answer = await changeOwnPassword(request);
-      return { endedSessions: answer.endedSessions, signedIn: answer.data !== null };
+      return { endedSessions: answer.endedSessions, signedIn: answer.data !== null, programsKept: answer.programsKept };
     },
   });
 }

@@ -21,6 +21,7 @@ describe("用户输入", () => {
     expect(userWriteFailure(httpError(409, "last_admin"))).toBe("lastAdmin");
     expect(userWriteFailure(httpError(409, "member_protected"))).toBe("protected");
     expect(userWriteFailure(httpError(503, "setup_codes_kept"))).toBe("codesKept");
+    expect(userWriteFailure(httpError(503, "programs_kept"))).toBe("programsKept");
     expect(userWriteFailure(httpError(404, "not_found"))).toBe("notFound");
     expect(userWriteFailure(httpError(400, "invalid_params"))).toBe("invalidInput");
     expect(userWriteFailure(httpError(500, "internal"))).toBe("unknown");

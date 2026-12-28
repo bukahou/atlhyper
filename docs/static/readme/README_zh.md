@@ -57,7 +57,7 @@ AtlHyper 是一个面向 Kubernetes 的 SRE 平台。它看着一个或多个集
 - **通知** — 邮件（SMTP）和 Slack（Webhook）。支持路由规则、静默、抑制、分组、重复提醒、重试和发送记录。系统自带的检测可以逐项关闭。
 - **权限与登录** — 四个权限等级；本地账号，也可以通过 OpenID Connect 提供方登录；服务账号的令牌用于 MCP 入口。
 - **审计日志** — 谁在什么时候做了什么，结果如何。
-- **MCP 服务端** — 一个可选的入口，让外部的 AI 客户端使用 AtlHyper 的只读工具。
+- **MCP 服务端** — 一个可选的入口，让 Claude 等 AI 客户端使用 AtlHyper 的只读工具。连接时登录 AtlHyper、点允许就行，不需要另外的授权服务器。
 - **GitHub** — 接上 GitHub App 后，AI 可以读代码和提交记录，发布也能显示带进来了哪些提交。
 - **多语言** — 网页界面支持中文、日文和英文。
 
@@ -405,6 +405,8 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 **改数据库之前先留一份备份。** 新版本要改表结构时，主控先往自己的卷里写一份备份，`/app/data/before-upgrade-v<旧的表结构版本>-<时刻>`，只留最近两份，[还原备份](#还原备份)认得它。放不下时，主控既不改库也不启动，报错里写明要多少空间。它不能代替你自己的[备份](#备份)：卷没了它也没了。
 
+**用过 MCP 入口的**，它换了地方：不再有单独的端口（`MASTER_MCP_PORT`），也不再用外部的授权服务器（`MASTER_MCP_OAUTH_*`）。这几个变量不再起作用，还填着时主控的日志里会说一句。设 `MASTER_MCP_ENABLED=true` 与 `MASTER_PUBLIC_URL`，把客户端里的地址改成 `<MASTER_PUBLIC_URL>/mcp`。为原来的端口建的 Service、路由、域名可以去掉。以前经授权服务器连着的人要重新连一次，见[连接 Claude](#连接-claudemcp)；服务账号的令牌照旧能用。
+
 **用 OpenID Connect 登录的**，有 `MASTER_OIDC_PROVIDER_ID` 的版本换了重定向 URI。升级之前先在那边加上新的，并设好 `MASTER_PUBLIC_URL`，做法见[用外部账号登录](#用外部账号登录)；两样没弄对之前，这种登录用不了，或主控起不来。`MASTER_OIDC_REDIRECT_URL` 与 `MASTER_OIDC_COOKIE_SECURE` 不再使用。issuer 没变的，以前的账号照旧认得出来。
 
 **加大存储卷。** StorageClass 允许时可以加大，不能缩小。主控的那个卷是 `master.persistence.size`。
@@ -720,7 +722,7 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
 | `MASTER_AGENTSDK_PORT` | 否 | `8081` | Station 连接用的端口 |
 | `MASTER_DB_PATH` | 否 | `data/master.db` | SQLite 文件，相对工作目录（镜像里是 `/app/data/master.db`）；复发日志库 `incident-journal.db` 在同一目录 |
-| `MASTER_PUBLIC_URL` | 否 | - | 用户访问 AtlHyper 的地址（如 `https://atlhyper.example.com`），用于在通知里附上事件链接，以及算出[外部登录](#用外部账号登录)的重定向 URI |
+| `MASTER_PUBLIC_URL` | 否 | - | 用户访问 AtlHyper 的地址（如 `https://atlhyper.example.com`），用于在通知里附上事件链接，以及算出[外部登录](#用外部账号登录)的重定向 URI 和 [MCP 入口](#连接-claudemcp)的地址 |
 | `MASTER_TIMEZONE` | 否 | `UTC` | 通知里显示时间用的 IANA 时区；存储和接口一律用 UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | 否 | - | 最外层入口（如 CDN）写入真实客户端地址的头名。为空时取 TCP 对端地址。不要用 `X-Forwarded-For`，客户端可以伪造。不设时登录只按账号限制，不按来源地址限制 |
 | `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_MAX_BODY_KB` | 否 | 见配置 | Web API 的请求限制 |
@@ -733,8 +735,8 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Station 令牌的校验：`off` / `warn` / `enforce`，其他值启动失败 |
 | `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | 否 | - | 首次启动时登记一个集群，它的 Station 不用先登录签发令牌就能连上；安装包用它。两个一起给，或都不给。令牌是 `atlk_` 后面至少 43 个字母、数字、`-` 或 `_`。登记过集群之后不再起作用 |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | 否 | 见配置 | 单份快照的大小上限 |
-| `MASTER_MCP_PORT` | 否 | `0` | MCP 入口的端口（`/mcp`，Streamable HTTP，只读工具）；`0` 表示不启用。请求要带服务账号的令牌（**设置 → 成员与权限**），设置了 `MASTER_MCP_OAUTH_*` 时也可以带 OAuth 访问令牌 |
-| `MASTER_MCP_OAUTH_ISSUER`、`MASTER_MCP_OAUTH_JWKS_URL`、`MASTER_MCP_OAUTH_RESOURCE` | 否 | - | 接受 OAuth 授权服务器签发的 JWT 访问令牌（RFC 9068、`RS256`、scope `read`），让 MCP 客户端通过登录来连接。三项要么都设，要么都不设。resource 是客户端连接的确切地址（如 `https://mcp.example.com/mcp`）；受保护资源元数据（RFC 9728）在 `/.well-known/oauth-protected-resource` 下提供。令牌的签发方和主体必须对应一个通过 `MASTER_OIDC_ISSUER` 网页登录建立的账号；工具按该成员当前的等级开放 |
+| `MASTER_MCP_ENABLED` | 否 | `false` | 打开 MCP 入口（Streamable HTTP，只读工具），地址是 `<MASTER_PUBLIC_URL>/mcp`，与网页同一个端口，见[连接 Claude](#连接-claudemcp)。打开时 `MASTER_PUBLIC_URL` 必填，要是 `https` 地址（只有 localhost 可以用 `http`） |
+| `MASTER_MCP_TRUSTED_PROGRAMS` | 否 | - | 除 Claude 之外，还允许大家连接哪些程序：程序的客户端说明文件（client metadata document）的网址的前缀，`https`，用逗号分隔，如 `https://client.example.com/oauth/` |
 | `MASTER_MCP_RATE_LIMIT_PER_MINUTE`、`MASTER_MCP_MAX_RESULT_CHARS` | 否 | 见配置 | MCP 入口的限制 |
 | `MASTER_AI_SEED_PROVIDER`、`MASTER_AI_SEED_NAME`、`MASTER_AI_SEED_MODEL`、`MASTER_AI_SEED_API_KEY`、`MASTER_AI_SEED_BASE_URL` | 否 | - | 首次启动且还没有提供方时创建一个（`gemini` / `openai` / `anthropic` / `ollama`）。用途仍要在 **设置 → AI** 里分配 |
 | `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | 否 | `3` | 自动深度调查同时最多几起，多出来的排队；人点的不排队、不占名额 |
@@ -818,6 +820,34 @@ issuer 要与那边的发现文档里写的逐字相同，末尾有斜杠就带�
 **连不上那边时**，只影响这一种登录：按钮会写明，恢复后自己又能用。
 
 **那边换了 issuer 的地址**、而人都没变时，把 `MASTER_OIDC_IDENTITY_KEY` 设成原来的 issuer，以前的账号才认得出来。平时不用填，填了就不要再改。
+
+### 连接 Claude（MCP）
+
+MCP 入口让 Claude 直接查 AtlHyper，只能看、不能改。默认不开。打开时要写明大家访问的地址，再加一个变量：
+
+```yaml
+master:
+  publicURL: https://atlhyper.example.com
+  extraEnv:
+    - { name: MASTER_MCP_ENABLED, value: "true" }
+```
+
+地址是 `https://atlhyper.example.com/mcp`，与网页同一个端口、同一个域名。主控前面的入口要把整个域名都转过来，包括 `/mcp`、`/oauth/` 与 `/.well-known/`；安装包的 Ingress 与 HTTPRoute 已经是这样。网页版、桌面版、手机版 Claude 从 Anthropic 的服务器连过来，所以这个地址要能从公网用 HTTPS 访问；Claude Code 从你自己的电脑连。
+
+**怎么连。** **我的账号**（在写着你名字的菜单里）有地址与步骤：
+
+- 网页版、桌面版、手机版 Claude：**Settings → Connectors → Add custom connector**，填上地址，再点 **Connect**。
+- Claude Code：`claude mcp add --transport http atlhyper https://atlhyper.example.com/mcp`，然后在 Claude Code 里输入 `/mcp`。
+
+接着登录 AtlHyper（本地账号、外部账号都行），会有一页写明是哪个程序、用的是哪个账号、它能看到什么。装在你自己电脑上的程序，每次连接都会问。
+
+**它能看到什么**，由这个人当时的等级决定，每次调用都重新核对。程序改不了任何东西，也看不到 Secret 与 ConfigMap 的内容。
+
+**断开**在**我的账号**里，断开后它下一次调用就被拒。改密码、按「怀疑被盗」重置、停用或删除账号时，这个人的程序全部断开。一次连接最长 90 天，30 天没用也会失效。
+
+**别的程序**要用客户端说明文件（一个 `https` 网址）表明自己是谁，并且这个网址在 `MASTER_MCP_TRUSTED_PROGRAMS` 的某个前缀之下，才连得上。
+
+**没有人登录的**，如聊天机器人，用服务账号：在**设置 → 成员**里新建，请求里带上 `Authorization: Bearer <令牌>`。
 
 ### 加密密钥丢了
 
@@ -942,6 +972,7 @@ Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
 - **库中的凭据** — 模型 API Key 和通知用的凭据用 `MASTER_ENCRYPTION_KEY` 加密存储。集群令牌和服务账号令牌只存哈希，签发时只显示一次。
 - **AtlHyper 自己的遥测** — 设了 `OTEL_EXPORTER_OTLP_ENDPOINT` 时，AtlHyper 自己收请求的段不记客户端地址与 UA，导出的日志只带用户编号：不带用户名、角色、客户端地址和 Station 的原始错误。主控的标准输出里仍有这些，只有能读它容器日志的人看得到；谁在什么时候从哪里做了什么，看审计。
 - **Station** — Station 的每个请求都带着所属集群的令牌；默认拒绝没有有效令牌的请求。
+- **外部程序** — 经 MCP 连上来的程序只能读，看到的就是允许它的那个人当时看得到的。令牌由主控自己签发，只存哈希，每次调用都查库：断开、停用账号、调低等级，下一次调用就生效。允许、拒绝、断开都记入审计，每次工具调用也记，写明经由哪个程序。
 - **AI 的输出** — 发给外部模型和 MCP 客户端的文本，在发出前把形似凭据的字符串替换掉。从其他服务记录下来的提示词和回答只有 Operator 及以上可以查看，每次查看都记入审计。
 - **代码** — 代码里不硬编码任何凭据，所有凭据都来自环境变量或加密存储的设置。
 

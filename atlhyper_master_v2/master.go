@@ -48,9 +48,9 @@ import (
 	aiopscore "AtlHyper/atlhyper_master_v2/aiops/core"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	aiopsincident "AtlHyper/atlhyper_master_v2/aiops/incident"
-	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
+	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/codeframe"
@@ -62,7 +62,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/loggap"
-	"AtlHyper/atlhyper_master_v2/mcpserver"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/atlhyper_master_v2/notifier"
@@ -108,8 +107,8 @@ type Master struct {
 	// externalLogin 外部登录；没启用时为 nil
 	externalLogin *externallogin.ExternalLogin
 	localAccounts *localaccounts.LocalAccounts
-	mcpEntry      *mcpserver.Server   // MCP 入口；MASTER_MCP_PORT 为 0 时不启用，为 nil
-	selfProfile   *selfprofile.Server // 自己的剖析端口；MASTER_PPROF_PORT 为 0 时不开
+	programs      *programaccess.ProgramAccess // 成员连着的外部程序（经 MCP）
+	selfProfile   *selfprofile.Server          // 自己的剖析端口；MASTER_PPROF_PORT 为 0 时不开
 	eventPersist  *sync.EventPersistService
 	alertManager  notifier.AlertManager
 	// AIOps 引擎与它的分析（事件变化触发的后台分析）
@@ -187,7 +186,11 @@ func NewMaster() (*Master, error) {
 	}, db.AuthSessions)
 	log.Info("登录会话初始化完成", "accessTTL", cfg.Session.AccessTTL.String(),
 		"idleTimeout", cfg.Session.IdleTimeout.String(), "maxLifetime", cfg.Session.MaxLifetime.String())
-	localAccounts, err := newLocalAccounts(context.Background(), cfg, db, sessions)
+	programs, err := newProgramAccess(context.Background(), cfg, db, programaccess.DocumentTransport{})
+	if err != nil {
+		return nil, err
+	}
+	localAccounts, err := newLocalAccounts(context.Background(), cfg, db, sessions, programs)
 	if err != nil {
 		db.Conn.Close()
 		return nil, err
@@ -463,7 +466,7 @@ func NewMaster() (*Master, error) {
 	sloOps, githubOps := operations.NewSLOService(db.SLO), operations.NewGitHubService(db.GitHubInstall)
 
 	// 初始化成员管理的写入服务
-	userOps := operations.NewUserService(db.User, sessions, localAccounts)
+	userOps := operations.NewUserService(db.User, sessions, localAccounts, programs)
 
 	// 初始化集群注册表写入服务（登记、签发 Agent 令牌）
 	clusterRegistryOps := operations.NewClusterRegistryService(db.Cluster)
@@ -621,38 +624,12 @@ func NewMaster() (*Master, error) {
 	aiService.SetErrorGroupNames(errorGroups) // 步骤里按指纹查错误时写这种错误的名字
 	log.Info("AI 工具注册完成", "tools", aiService.Tools().Names())
 
-	// 11.2 MCP 入口（可选）：外部 AI 客户端凭服务账号的访问令牌，或（配了 OAuth 时）凭成员本人授权、
-	// 外部授权服务器签给本入口的访问令牌，调用开放名单里的只读工具
-	var mcpEntry *mcpserver.Server
-	if cfg.MCP.Port > 0 {
-		var mcpOAuth *mcpserver.OAuthConfig
-		if cfg.MCP.OAuth.Enabled() {
-			if mcpOAuth, err = newMCPOAuth(cfg, svc); err != nil {
-				return nil, fmt.Errorf("初始化 MCP 入口: %w", err)
-			}
+	// 11.2 MCP 入口（可选），与网页同一个端口
+	var mcpEntry gateway.MCPEntry
+	if programs.Enabled() {
+		if mcpEntry, err = newMCPServer(cfg, svc, db, programs, aiService.Tools(), toolBase); err != nil {
+			return nil, err
 		}
-		mcpEntry, err = mcpserver.NewServer(mcpserver.Config{
-			Port:          cfg.MCP.Port,
-			Tools:         aiService.Tools(),
-			Base:          toolBase,
-			Authenticator: apitoken.NewAuthenticator(svc, svc, time.Now),
-			OAuth:         mcpOAuth,
-			Clusters:      svc,
-			Audit:         db.Audit,
-			Allowed: func(level int, permission string) bool {
-				return middleware.Allowed(level, middleware.Permission(permission))
-			},
-			// 每个等级一份工具清单：服务账号最高到 Operator，成员可以是任何一级
-			Levels:             middleware.RoleLevels(),
-			RateLimitPerMinute: cfg.MCP.RateLimitPerMinute,
-			MaxResultRunes:     cfg.MCP.MaxResultChars,
-			// 比工具自己的执行超时多留一些，让工具先报出自己的超时
-			CallTimeout: cfg.AI.ToolTimeout + 15*time.Second,
-		})
-		if err != nil {
-			return nil, fmt.Errorf("初始化 MCP 入口: %w", err)
-		}
-		log.Info("MCP 入口初始化完成", "port", cfg.MCP.Port, "oauth", mcpOAuth != nil)
 	}
 
 	// 12. 初始化 Gateway
@@ -671,13 +648,9 @@ func NewMaster() (*Master, error) {
 	if cfg.Server.ClientIPHeader == "" {
 		log.Warn("未配置 MASTER_GATEWAY_CLIENT_IP_HEADER：审计记录的地址与按地址限流只能看到入口代理，所有客户端共用一个限流额度")
 	}
-	// 配了 MCP 入口时健康检查要它在监听（不把 nil 指针装进接口）
-	var mcpState gateway.ListenerState
-	if mcpEntry != nil {
-		mcpState = mcpEntry
-	}
 	gw := gateway.NewServer(gateway.Config{
-		MCPEntry:           mcpState,
+		MCP:                mcpEntry,
+		Programs:           programs,
 		Port:               cfg.Server.GatewayPort,
 		Service:            svc,
 		Sessions:           sessions,
@@ -711,7 +684,7 @@ func NewMaster() (*Master, error) {
 		AuditRetention:     cfg.Database.AuditRetention,
 
 		ConversationRetention: cfg.Database.AIConversationRetention,
-		OwnAITools:            ownAITools(cfg, aiService.Tools().Names(), mcpEntry != nil, db.AIToolStats),
+		OwnAITools:            ownAITools(cfg, aiService.Tools().Names(), programs.Enabled(), db.AIToolStats),
 	})
 	log.Info("Gateway 初始化完成", "port", cfg.Server.GatewayPort)
 
@@ -726,7 +699,7 @@ func NewMaster() (*Master, error) {
 		gateway:       gw,
 		externalLogin: externalLogin,
 		localAccounts: localAccounts,
-		mcpEntry:      mcpEntry,
+		programs:      programs,
 		selfProfile:   selfprofile.NewSelfProfileServer(cfg.Server.PprofPort),
 		eventPersist:  eventPersist,
 		alertManager:  alertMgr,

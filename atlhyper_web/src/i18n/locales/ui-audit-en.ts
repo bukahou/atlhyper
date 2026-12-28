@@ -25,9 +25,9 @@ export const auditEn: typeof auditZh = {
   what: "{action} {resource}",
   operations: { scale: "Scaled", restart: "Restarted", image: "Changed image of", cordon: "Cordoned", uncordon: "Uncordoned", logs: "Read logs of", data: "Read" },
   toolCall: { ai_tool: "AI read · {tool}", mcp_tool: "MCP call · {tool}" },
-  actions: { login: "Sign-in by", logout: "Sign-out by", create: "Created", update: "Changed", delete: "Deleted", execute: "Ran", read: "Read", revoke: "Revoked", preview: "Replayed", use: "Used", unlock: "Unlocked", confirm: "Confirmed" },
+  actions: { login: "Sign-in by", logout: "Sign-out by", create: "Created", update: "Changed", delete: "Deleted", execute: "Ran", read: "Read", revoke: "Revoked", preview: "Replayed", use: "Used", unlock: "Unlocked", confirm: "Confirmed", allow: "Allowed", deny: "Denied", disconnect: "Disconnected" },
   resources: {
-    user: "user", password: "password", setup_code: "setup code", session: "sign-in session", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", pod: "Pod", node: "node", secret: "Secret contents", configmap: "ConfigMap contents",
+    user: "user", password: "password", setup_code: "setup code", session: "sign-in session", program: "external program", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", pod: "Pod", node: "node", secret: "Secret contents", configmap: "ConfigMap contents",
     cluster: "cluster registration", cluster_token: "cluster token", service_account: "service account", api_token: "access token",
     ai_provider: "AI model", ai_key: "AI model key", ai_budget: "AI role settings", ai_settings: "AI settings", ai_conversation: "AI conversation",
     ai_analysis: "AI analysis", ai_recommendation: "AI suggestion", ai_summary: "AI summary", ai_report: "AI report",

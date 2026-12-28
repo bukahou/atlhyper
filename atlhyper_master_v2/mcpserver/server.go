@@ -6,48 +6,29 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"slices"
-	"sync/atomic"
 	"time"
 
-	"github.com/go-chi/httprate"
-	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/common/httpserve"
 	"AtlHyper/common/logger"
 )
 
 var log = logger.Module("MCP")
 
 const (
-	// endpointPath MCP 的 HTTP 路径
-	endpointPath = "/mcp"
-
 	defaultRateLimitPerMinute = 120
 	defaultMaxResultRunes     = 20000
 	defaultMaxBodyBytes       = 256 << 10
 	defaultCallTimeout        = 45 * time.Second
 
-	// preAuthRequestsPerMinute 校验令牌之前按对端地址的限流：挡住不带有效令牌的大量请求
-	preAuthRequestsPerMinute = 600
-
 	// 审计里的固定取值（由底座的通道表给出，这里只给测试核对）
 	auditSource   = "mcp"
 	auditAction   = "execute"
 	auditResource = "mcp_tool"
-
-	// ScopeRead 本入口要求的范围：资源元数据的 scopes_supported、401 / 403 里的 scope、校验器要求的范围都用它
-	ScopeRead = "read"
-
-	// callerExtraKey 调用者在令牌信息附加字段里的键
-	callerExtraKey = "caller"
-	// remoteAddrExtraKey 对端地址在令牌信息附加字段里的键（工具处理函数拿不到 *http.Request）
-	remoteAddrExtraKey = "remoteAddr"
 )
 
 // startHint 用法说明里先用哪几个工具（清单上有的才点名）
@@ -65,15 +46,11 @@ var errVerifierUnavailable = errors.New("暂时无法验证身份，请稍后重
 
 // Server MCP 入口
 type Server struct {
-	cfg        Config
-	exposed    []string        // 开放名单：调用时交给底座（名单外的按没注册拒绝）
-	oauth      *resourceServer // 没配 OAuth 时为 nil
-	byLevel    map[int]*mcp.Server
-	noTools    *mcp.Server // 等级不在已知范围内的调用者：什么工具也看不到
-	handler    http.Handler
-	httpServer *http.Server
-	// serving 监听上了、还没停：Start 成功后为 true；Stop、或监听意外结束（Serve 返回错误）后为 false（健康检查看它）
-	serving atomic.Bool
+	cfg     Config
+	exposed []string // 开放名单：调用时交给底座（名单外的按没注册拒绝）
+	byLevel map[int]*mcp.Server
+	noTools *mcp.Server // 等级不在已知范围内的调用者：什么工具也看不到
+	handler http.Handler
 }
 
 // NewServer 创建 MCP 入口：按开放名单与各角色等级备好工具清单
@@ -89,6 +66,8 @@ func newServer(cfg Config, exposed []string) (*Server, error) {
 		return nil, errors.New("mcpserver: 缺少工具底座")
 	case cfg.Authenticator == nil:
 		return nil, errors.New("mcpserver: 缺少令牌校验器")
+	case cfg.Programs == nil:
+		return nil, errors.New("mcpserver: 缺少外部程序的连接")
 	case cfg.Clusters == nil:
 		return nil, errors.New("mcpserver: 缺少集群列表")
 	case cfg.Audit == nil:
@@ -117,13 +96,6 @@ func newServer(cfg Config, exposed []string) (*Server, error) {
 	}
 
 	s := &Server{cfg: cfg, exposed: slices.Clone(exposed), byLevel: make(map[int]*mcp.Server, len(cfg.Levels))}
-	if cfg.OAuth != nil {
-		rs, err := newResourceServer(cfg.OAuth)
-		if err != nil {
-			return nil, fmt.Errorf("mcpserver: %w", err)
-		}
-		s.oauth = rs
-	}
 	s.noTools = s.newProtocolServer(nil)
 	for _, level := range cfg.Levels {
 		// 这一级的清单由底座给（与对话、分析同一套规则：开放名单 ∩ 看得见 ∩ 至少一种用法不超过 MCP 的上限；枚举已裁、说明写明拿不到什么、
@@ -152,68 +124,14 @@ func (s *Server) allowFor(level int) toolkit.PermissionCheck {
 	return func(permission string) bool { return s.cfg.Allowed(level, permission) }
 }
 
-// Handler 入口的 HTTP 处理器。
-// 顺序：拒绝浏览器跨站请求 → 按对端地址限流 → 令牌校验 → 按调用者限流 → MCP 协议处理（无状态，JSON 响应，请求体有上限）。
-// 配了 OAuth 时另有资源元数据（按对端地址限流，公开）
-func (s *Server) Handler() http.Handler { return s.handler }
-
-func (s *Server) buildHandler() http.Handler {
-	protocol := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
-		c, ok := callerFromTokenInfo(auth.TokenInfoFromContext(r.Context()))
-		if !ok {
-			return s.noTools
-		}
-		if server, known := s.byLevel[c.actor.Level]; known {
-			return server
-		}
-		return s.noTools
-	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: s.cfg.MaxBodyBytes})
-
-	perToken := httprate.Limit(s.cfg.RateLimitPerMinute, time.Minute,
-		httprate.WithKeyFuncs(func(r *http.Request) (string, error) {
-			c, _ := callerFromTokenInfo(auth.TokenInfoFromContext(r.Context()))
-			return c.rateKey, nil
-		}),
-		httprate.WithLimitHandler(tooManyRequests),
-	)
-	perPeer := httprate.Limit(preAuthRequestsPerMinute, time.Minute,
-		httprate.WithKeyFuncs(func(r *http.Request) (string, error) { return remoteHost(r), nil }),
-		httprate.WithLimitHandler(tooManyRequests),
-	)
-	// 没有浏览器客户端：带着别处 Origin 的请求（浏览器里的跨站脚本、DNS 重绑定）一律拒绝
-	crossOrigin := http.NewCrossOriginProtection()
-
-	mux := http.NewServeMux()
-	mux.Handle(endpointPath, crossOrigin.Handler(perPeer(s.authenticate(perToken(protocol)))))
-	if s.oauth != nil {
-		metadata := perPeer(s.oauth)
-		mux.Handle(wellKnownResourceMetadata, metadata)
-		mux.Handle(wellKnownResourceMetadata+"/", metadata)
-	}
-	return mux
-}
-
-func tooManyRequests(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(http.StatusTooManyRequests)
-	_, _ = w.Write([]byte(`{"error":"请求过于频繁，请稍后再试"}`))
-}
-
-func remoteHost(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
-}
-
 // callHandler 一个工具的 MCP 处理函数：确定集群 → 经底座按调用者当前等级再查权限并执行（底座记审计）→ 结果
 func (s *Server) callHandler(tool *toolkit.Tool) mcp.ToolHandler {
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		started := time.Now()
-		who, ok := callerFromTokenInfo(req.Extra.TokenInfo)
-		if !ok {
-			// 入口顺序保证了走到这里一定有调用者；没有就拒绝，不按匿名执行
+		who, err := s.callerNow(ctx)
+		if err != nil {
+			// 外面拦过了，走到这里多半是刚停用；没认出来就拒绝，不按匿名执行
+			log.WarnContext(ctx, "没认出是谁在调，不执行", "tool", tool.Name(), "err", err)
 			return failureResult(CodePermissionDenied, "未识别出调用者"), nil
 		}
 		c := s.callerOf(req, who)
@@ -231,7 +149,7 @@ func (s *Server) callHandler(tool *toolkit.Tool) mcp.ToolHandler {
 	}
 }
 
-// callerOf 这次调用的调用方：服务账号或成员、经由的令牌或客户端、当前的等级、对端地址与客户端
+// callerOf 这次调用的调用方：服务账号或成员、经由的令牌或程序、当前的等级、来源地址与客户端
 func (s *Server) callerOf(req *mcp.CallToolRequest, who caller) toolbase.Caller {
 	c := toolbase.Caller{
 		Actor:       who.actor,
@@ -241,11 +159,9 @@ func (s *Server) callerOf(req *mcp.CallToolRequest, who caller) toolbase.Caller 
 		Via:         who.via,
 		ResultLimit: s.cfg.MaxResultRunes,
 	}
+	c.Origin.IP = who.address
 	if req.Extra != nil {
 		c.Origin.UserAgent = req.Extra.Header.Get("User-Agent")
-		if req.Extra.TokenInfo != nil {
-			c.Origin.IP, _ = req.Extra.TokenInfo.Extra[remoteAddrExtraKey].(string)
-		}
 	}
 	return c
 }
@@ -285,44 +201,6 @@ func auditStatus(failureCode string) int {
 		return http.StatusBadRequest
 	}
 	return toolbase.AuditStatus(failureCode)
-}
-
-// Start 开始监听（确认端口监听成功后返回）
-func (s *Server) Start() error {
-	s.httpServer = &http.Server{
-		Addr:              fmt.Sprintf(":%d", s.cfg.Port),
-		Handler:           s.handler,
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		// 响应是一次性的 JSON：写超时只需盖过单次工具调用的时限
-		WriteTimeout: s.cfg.CallTimeout + 15*time.Second,
-	}
-	if err := httpserve.Start(s.httpServer, s.serveEnded); err != nil {
-		return fmt.Errorf("启动 MCP 入口: %w", err)
-	}
-	s.serving.Store(true)
-	log.Info("启动服务器", "port", s.cfg.Port, "path", endpointPath)
-	return nil
-}
-
-// serveEnded 监听意外结束（不是 Stop 引起的）：不再算在监听，健康检查随之不健康
-func (s *Server) serveEnded(err error) {
-	s.serving.Store(false)
-	log.Error("服务器错误，MCP 入口已不在监听", "err", err)
-}
-
-// Serving 见 gateway.ListenerState：监听上了、还没停
-func (s *Server) Serving() bool { return s.serving.Load() }
-
-// Stop 停止监听
-func (s *Server) Stop() error {
-	s.serving.Store(false)
-	if s.httpServer == nil {
-		return nil
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	return s.httpServer.Shutdown(ctx)
 }
 
 // buildVersion 告诉客户端的服务端版本（与镜像标签一致，见 common/buildinfo）

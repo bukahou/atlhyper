@@ -7,7 +7,7 @@
  * 这两个请求不走 axios 实例：那里的拦截器发请求前要先拿访问令牌，自己换令牌时不能再绕回去。
  * 访问令牌的内存保管与「同一时刻只换一次」见 lib/session-token。
  */
-import axios from "axios";
+import axios, { type AxiosResponse } from "axios";
 import { env } from "@/config/env";
 import type { components, operations } from "@/types/api.gen";
 import { answeredByServer } from "@/lib/connection";
@@ -68,15 +68,20 @@ function inTabLock<T>(run: () => Promise<T>): Promise<T> {
 /** 交密码、交设定码的请求等多久：码只能用一次，页面先放弃而服务端做完了的话，再交一次就成了「用过了」 */
 export const CREDENTIALS_TIMEOUT_MS = 30_000;
 
+/** 带着给的访问令牌交一次，不经 axios 实例（见 exchangeSession） */
+export function postAs<T>(path: string, body: object, accessToken: string): Promise<AxiosResponse<T>> {
+  return axios.post<T>(`${env.apiUrl}${path}`, body, { timeout: CREDENTIALS_TIMEOUT_MS, headers: { Authorization: `Bearer ${accessToken}` } });
+}
+
 /**
- * 拿现在的登录换一条新的（确认是本人、改密码）。不走 axios 实例：那里的拦截器发请求前会去取令牌、遇到登录过期会去续期，
- * 而这时续期正排在它后面。登录已失效时先换一次令牌再试一次
+ * 拿现在的登录换一条新的（确认是本人、改密码）；request 用给它的访问令牌发请求。不走 axios 实例：那里的拦截器发请求前会去取令牌、
+ * 遇到登录过期会去续期，而这时续期正排在它后面。登录已失效时先换一次令牌再试一次
  */
-export async function exchangeSession<T extends { data: SessionData | null }>(path: string, body: object): Promise<T> {
+export async function exchangeSession<T extends { data: SessionData | null }>(request: (accessToken: string) => Promise<AxiosResponse<T>>): Promise<T> {
   const send = () =>
     session.exchange(async (accessToken) => {
-      const res = await axios.post<T>(`${env.apiUrl}${path}`, body, { timeout: CREDENTIALS_TIMEOUT_MS, headers: { Authorization: `Bearer ${accessToken}` } });
-      return { result: res.data, session: res.data.data };
+      const { data } = await request(accessToken);
+      return { result: data, session: data.data };
     });
   try {
     return await send();

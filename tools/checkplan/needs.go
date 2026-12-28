@@ -23,7 +23,7 @@ const simulationPackage = "./atlhyper_master_v2"
 // 按引用关系算全都有关，所以在这里点名排除。
 // 只写确定的：带覆盖率真放一遍，除了包级变量的初始化一行都没执行到；检测那条路也没有引用它们（这一条有测试核对）。拿不准的不写 = 改了就跑
 var farFromSimulations = []string{
-	"atlhyper_master_v2/auth/apitoken", "atlhyper_master_v2/auth/oauthtoken", "atlhyper_master_v2/auth/externallogin", "atlhyper_master_v2/auth/session",
+	"atlhyper_master_v2/auth/apitoken", "atlhyper_master_v2/auth/programaccess", "atlhyper_master_v2/auth/externallogin", "atlhyper_master_v2/auth/session",
 	"atlhyper_master_v2/backup", "atlhyper_master_v2/capacity", "atlhyper_master_v2/gateway", "atlhyper_master_v2/github",
 	"atlhyper_master_v2/hourstats", "atlhyper_master_v2/mcpserver", "atlhyper_master_v2/profiles", "atlhyper_master_v2/webui",
 }

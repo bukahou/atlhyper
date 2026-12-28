@@ -32,6 +32,7 @@ import (
 	aiopsHandler "AtlHyper/atlhyper_master_v2/gateway/handler/aiops"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/github"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 )
 
@@ -55,26 +56,28 @@ type Router struct {
 	ghClient       github.Client
 	externalLogin  *externallogin.ExternalLogin // 可选，nil = 外部登录未启用
 	localAccounts  accountHandler.LocalAccounts // 本地账号：登录、设密码、改密码
-	mcpEntry       ListenerState                // 可选，nil = 没配 MCP 入口
-	notifyTester   adminHandler.NotifyTester    // 可选，nil = 接收人测试发送不可用
-	planner        actions.Planner
-	autonomy       actions.AutonomySettings
-	writing        handler.WritingLanguageSettings
-	conditions     alertcond.Conditions
-	detectors      detector.Switches
-	profiles       profiles.Profiles
-	capacity       capacity.Capacity
-	errorGroups    errorgroups.ErrorGroups
-	codeChanges    codechanges.CodeChanges
-	codeSources    handler.CodeSources
-	codeLocate     handler.CodeLocate
-	probes         probes.Probes
-	platform       handler.PlatformHealth // 可选，nil = 集群底层接口 404
-	entryPaths     entrypath.EntryPaths   // 可选，nil = 入口路径接口 503
-	postmortems    postmortem.Postmortems
-	incidentFlow   incidentflow.Owners
-	newUsuals      handler.NewUsuals
-	podMetrics     podmetrics.PodMetrics
+	programs       accountHandler.Programs      // 成员连着的外部程序
+	// mcpVisibleTo 每一级经 MCP 看得到哪几样；nil = 没有打开 MCP 入口
+	mcpVisibleTo func(level int) []model.MCPDataKind
+	notifyTester adminHandler.NotifyTester // 可选，nil = 接收人测试发送不可用
+	planner      actions.Planner
+	autonomy     actions.AutonomySettings
+	writing      handler.WritingLanguageSettings
+	conditions   alertcond.Conditions
+	detectors    detector.Switches
+	profiles     profiles.Profiles
+	capacity     capacity.Capacity
+	errorGroups  errorgroups.ErrorGroups
+	codeChanges  codechanges.CodeChanges
+	codeSources  handler.CodeSources
+	codeLocate   handler.CodeLocate
+	probes       probes.Probes
+	platform     handler.PlatformHealth // 可选，nil = 集群底层接口 404
+	entryPaths   entrypath.EntryPaths   // 可选，nil = 入口路径接口 503
+	postmortems  postmortem.Postmortems
+	incidentFlow incidentflow.Owners
+	newUsuals    handler.NewUsuals
+	podMetrics   podmetrics.PodMetrics
 	// conformanceRecheck 接入体检的立刻重查；nil = 接口 404
 	conformanceRecheck handler.ConformanceRechecker
 	agentQueries       *agentquery.Runner
@@ -142,13 +145,10 @@ func (r *Router) SetPlatformHealth(p handler.PlatformHealth) { r.platform = p }
 // SetProbes 注入外部探测（S1）；nil = 接口 404
 func (r *Router) SetProbes(p probes.Probes) { r.probes = p }
 
-// ListenerState 另一个监听端口现在是否在接受连接（MCP 入口）
-type ListenerState interface {
-	Serving() bool
+// SetPrograms 注入成员连着的外部程序（允许页、已连接的程序）；visibleTo 每一级经 MCP 看得到哪几样，没打开 MCP 入口时为 nil
+func (r *Router) SetPrograms(p accountHandler.Programs, visibleTo func(level int) []model.MCPDataKind) {
+	r.programs, r.mcpVisibleTo = p, visibleTo
 }
-
-// SetMCPEntry 注入 MCP 入口的监听状态：配了时 /health 要它在监听才算健康；nil = 没配 MCP 入口（不看它）
-func (r *Router) SetMCPEntry(l ListenerState) { r.mcpEntry = l }
 
 // SetEntryPaths 注入入口路径（设置 → 集群 → 入口路径）；nil = 接口 503
 func (r *Router) SetEntryPaths(p entrypath.EntryPaths) { r.entryPaths = p }
@@ -218,7 +218,7 @@ func maxRequestBodyBytes() int64 {
 	return defaultMaxRequestBodyBytes
 }
 
-// healthCheck 健康检查（存活 / 就绪探针共用）：数据库 2 秒内 ping 不通、或配了 MCP 入口而它没在监听，就是 503
+// healthCheck 健康检查（存活 / 就绪探针共用）：数据库 2 秒内 ping 不通就是 503
 func (r *Router) healthCheck(w http.ResponseWriter, req *http.Request) {
 	if r.database != nil && r.database.Conn != nil {
 		ctx, cancel := context.WithTimeout(req.Context(), 2*time.Second)
@@ -228,11 +228,6 @@ func (r *Router) healthCheck(w http.ResponseWriter, req *http.Request) {
 			_, _ = w.Write([]byte("database unavailable"))
 			return
 		}
-	}
-	if r.mcpEntry != nil && !r.mcpEntry.Serving() {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = w.Write([]byte("mcp entry not serving"))
-		return
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte("ok"))

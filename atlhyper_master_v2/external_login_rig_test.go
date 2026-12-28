@@ -19,6 +19,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
+	"AtlHyper/atlhyper_master_v2/auth/programaccess"
+	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -43,6 +45,7 @@ type externalLoginRig struct {
 	base     string
 	external *externallogin.ExternalLogin
 	accounts *localaccounts.LocalAccounts
+	programs *programaccess.ProgramAccess
 	config   *config.AppConfig
 }
 
@@ -72,19 +75,29 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 
 	sessions := session.NewSessionManager(session.Config{Secret: "external-login-test-secret-placeholder", AccessTTL: 15 * time.Minute,
 		IdleTimeout: time.Hour, MaxLifetime: 24 * time.Hour}, r.db.AuthSessions)
-	accounts, err := newLocalAccounts(context.Background(), r.config, r.db, sessions)
+	r.config.AI.ToolTimeout = 5 * time.Second
+	programs, err := newProgramAccess(context.Background(), r.config, r.db, programaccesstest.ServeDocuments(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.programs = programs
+	accounts, err := newLocalAccounts(context.Background(), r.config, r.db, sessions, programs)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.accounts = accounts
 	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: r.db.User, IdentityRepo: r.db.UserIdentity, LocalAccounts: accounts, ServiceAccountRepo: r.db.ServiceAccount, APITokenRepo: r.db.APIToken})
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(r.db.User, sessions, accounts), nil, nil, operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken))
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(r.db.User, sessions, accounts, programs), nil, nil, operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken))
 	external, err := newExternalLogin(r.config, r.db, svc, sessions)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.external = external
-	server := gateway.NewServer(gateway.Config{Port: portOf(t, r.base), Service: svc, Sessions: sessions, Database: r.db, ExternalLogin: external, LocalAccounts: accounts})
+	var mcpEntry gateway.MCPEntry
+	if programs.Enabled() {
+		mcpEntry = newRigMCP(r, svc)
+	}
+	server := gateway.NewServer(gateway.Config{Port: portOf(t, r.base), Service: svc, Sessions: sessions, Database: r.db, ExternalLogin: external, LocalAccounts: accounts, MCP: mcpEntry, Programs: programs})
 	external.Start()
 	if err := server.Start(); err != nil {
 		t.Fatal(err)

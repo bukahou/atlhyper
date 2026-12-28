@@ -131,6 +131,12 @@ export const statesEn: typeof statesZh = {
     last_admin: "This is the last enabled admin",
     username_taken: "This username is taken",
     setup_codes_kept: "The level was changed, but an earlier setup code could not be canceled",
+    programs_kept: "External programs connected earlier may not be fully disconnected",
+    connect_expired: "This connection has expired",
+    connect_prompt_changed: "The page was open for too long",
+    connect_account_changed: "The account changed in the meantime",
+    connect_invalid: "The program’s request isn’t valid, or it isn’t trusted",
+    connect_program_unavailable: "The program’s description could not be read",
     session_replaced: "Your session was just renewed. Try again",
   },
 };

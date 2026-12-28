@@ -16,6 +16,14 @@ func (r *Router) registerAccountRoutes(sessionH *handler.SessionHandler) {
 	// 本人自己的账号：要登录、不看等级
 	r.routeOwnAccount(mPost, "/api/v2/auth/account/password", "update", "password", accountH.ChangePassword)
 	r.routeOwnAccount(mPost, "/api/v2/auth/session/confirm", "confirm", "user", accountH.Confirm)
+	programsH := accountHandler.NewProgramsHandler(r.programs, r.sessions, r.mcpVisibleTo)
+	r.routeOwn(mGet, "/api/v2/auth/account/programs", programsH.List)
+	r.routeOwnProgram(mPost, "/api/v2/auth/account/programs/disconnect", "disconnect", programsH.Disconnect)
+	r.routeOwnProgram(mPost, "/api/v2/auth/account/programs/disconnect-all", "disconnect", programsH.DisconnectAll)
+	// 允许页：问什么、允许、拒绝。没打开 MCP 入口时回 404
+	r.routeOwn(mPost, "/api/v2/auth/connect/request", programsH.Continue)
+	r.routeOwnProgram(mPost, "/api/v2/auth/connect/allow", "allow", programsH.Allow)
+	r.routeOwnProgram(mPost, "/api/v2/auth/connect/deny", "deny", programsH.Deny)
 	// 登录的续期与退出：凭 Cookie 里的刷新令牌（路径只限这两个）。续期只在认出刷新令牌被重复使用时记审计，
 	// 退出只在确实作废了一条会话时记（不带会话的请求不写审计）；
 	// 不按登录的次数限（刷新令牌是 256 位随机数，没有可猜的；每次打开页面都要续一次），照全站的上限

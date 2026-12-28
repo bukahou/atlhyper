@@ -45,11 +45,13 @@ func (f *fakeAuthenticator) Authenticate(_ context.Context, plaintext string) (a
 }
 
 type fakeClusters struct {
-	ids []string
-	err error
+	ids   []string
+	err   error
+	delay time.Duration
 }
 
 func (f *fakeClusters) ListClusters(context.Context) ([]agent.ClusterInfo, error) {
+	time.Sleep(f.delay)
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -91,9 +93,11 @@ func testAllowed(level int, permission string) bool {
 
 type harness struct {
 	url      string
+	handler  http.Handler
 	clusters *fakeClusters
 	audit    *auditRecorder
 	auth     *fakeAuthenticator
+	programs *fakePrograms
 	seen     *[]string // 工具处理函数收到的「集群|参数」
 }
 
@@ -139,7 +143,8 @@ func newHarness(t *testing.T, mutate func(*Config)) *harness {
 			tokenLevel0: {UserID: 7, Username: "svc-zero", Level: 0, TokenName: "t0"},
 			tokenLevel1: {UserID: 8, Username: "svc-one", Level: 1, TokenName: "t1"},
 		}},
-		seen: &seen,
+		programs: &fakePrograms{users: map[string]*database.User{}},
+		seen:     &seen,
 	}
 	base, err := toolbase.NewToolBase(reg, h.audit, toolbase.Options{})
 	if err != nil {
@@ -150,6 +155,7 @@ func newHarness(t *testing.T, mutate func(*Config)) *harness {
 		Tools:          reg,
 		Base:           base,
 		Authenticator:  h.auth,
+		Programs:       h.programs,
 		Clusters:       h.clusters,
 		Audit:          h.audit,
 		Allowed:        testAllowed,
@@ -163,10 +169,33 @@ func newHarness(t *testing.T, mutate func(*Config)) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts := httptest.NewServer(server.Handler())
+	h.handler = server.Handler()
+	ts := httptest.NewServer(h.handler)
 	t.Cleanup(ts.Close)
 	h.url = ts.URL + "/mcp"
 	return h
+}
+
+// 工具跑得比端口平时的写超时久：入口把这一次的写超时放宽，结果照样送得到
+func TestMCP_SlowToolOutlastsTheWriteTimeout(t *testing.T) {
+	h := newHarness(t, nil)
+	h.clusters.delay = 500 * time.Millisecond
+	impatient := httptest.NewUnstartedServer(h.handler)
+	impatient.Config.WriteTimeout = 200 * time.Millisecond
+	impatient.Start()
+	defer impatient.Close()
+	req, _ := http.NewRequest(http.MethodPost, impatient.URL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"status","arguments":{}}}`))
+	req.Header.Set("Authorization", "Bearer "+tokenLevel0)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if body, err := io.ReadAll(resp.Body); err != nil || !strings.Contains(string(body), "c1") {
+		t.Errorf("%q %v", body, err)
+	}
 }
 
 type bearerTransport struct{ token string }
@@ -520,7 +549,7 @@ func TestNewServer_RejectsBadExposure(t *testing.T) {
 			t.Fatal(err)
 		}
 		return Config{
-			Tools: reg, Base: tb, Authenticator: &fakeAuthenticator{}, Clusters: &fakeClusters{},
+			Tools: reg, Base: tb, Authenticator: &fakeAuthenticator{}, Programs: &fakePrograms{}, Clusters: &fakeClusters{},
 			Audit: &auditRecorder{}, Allowed: testAllowed, Levels: []int{0},
 		}
 	}
@@ -551,6 +580,12 @@ func TestNewServer_RejectsBadExposure(t *testing.T) {
 	cfg.Authenticator = nil
 	if _, err := newServer(cfg, nil); err == nil {
 		t.Error("没有令牌校验器应失败")
+	}
+
+	cfg = base()
+	cfg.Programs = nil
+	if _, err := newServer(cfg, nil); err == nil {
+		t.Error("没有外部程序那一侧应失败")
 	}
 
 	cfg = base()

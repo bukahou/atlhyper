@@ -32,15 +32,14 @@ func (a *LocalAccounts) AcceptSetupCode(ctx context.Context, username, code, pas
 	// 口令已经设好、码也用掉了：之后的不随请求取消；没登录上不算失败，不然会让人拿同一个码再试一遍
 	ctx, cancel := settling(ctx)
 	defer cancel()
-	if step.Done != nil {
-		a.credentialsReplaced(ctx, accountID(step.Done.UserID))
-	}
+	out := &PasswordSet{ProgramsKept: step.Done != nil && !a.disconnectPrograms(ctx, accountID(step.Done.UserID))}
 	signedIn, err := a.startSession(ctx, step, checked, client)
 	if err != nil {
 		log.WarnContext(ctx, "口令已经设好，但这台设备没登录上，要用新口令登录", "err", err)
-		return &PasswordSet{}, nil
+		return out, nil
 	}
-	return &PasswordSet{SignedIn: signedIn}, nil
+	out.SignedIn = signedIn
+	return out, nil
 }
 
 // ChangePassword 本人改口令（要交现在的口令）：别处的登录全部退出，手里这一条换成新的
@@ -57,9 +56,9 @@ func (a *LocalAccounts) ChangePassword(ctx context.Context, login Login, current
 	}
 	ctx, cancel := settling(ctx)
 	defer cancel()
-	a.credentialsReplaced(ctx, login.UserID)
 	out := &PasswordSet{EndedSessions: changed.RevokedSessions}
 	tokens, err := a.replaceSession(ctx, login, session.SignIn{Method: database.AuthMethodPassword})
+	out.ProgramsKept = !a.disconnectPrograms(ctx, login.UserID) // 在换掉手里这一条之后：旧的那条也不能再点允许了
 	if err != nil {
 		log.WarnContext(ctx, "口令已经换好，但这台设备没换上新的登录，要用新口令登录", "user_id", login.UserID, "err", err)
 		return out, nil
@@ -101,8 +100,14 @@ func (a *LocalAccounts) replaceSession(ctx context.Context, login Login, in sess
 	return tokens, nil
 }
 
-func (a *LocalAccounts) credentialsReplaced(ctx context.Context, userID int64) {
-	if a.cfg.CredentialsReplaced != nil {
-		a.cfg.CredentialsReplaced(ctx, userID)
+// disconnectPrograms 断开他连着的外部程序；false = 没断干净
+func (a *LocalAccounts) disconnectPrograms(ctx context.Context, userID int64) bool {
+	if a.cfg.CredentialsReplaced == nil {
+		return true
 	}
+	if err := a.cfg.CredentialsReplaced(ctx, userID); err != nil {
+		log.ErrorContext(ctx, "口令已经换了，他连着的外部程序没断干净", "user_id", userID, "err", err)
+		return false
+	}
+	return true
 }

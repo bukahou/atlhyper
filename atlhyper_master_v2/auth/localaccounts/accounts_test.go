@@ -95,6 +95,50 @@ func TestLifecycle(t *testing.T) {
 	wantCode(t, "过期的码", err, localaccount.CodeInvalidCode)
 }
 
+// 口令换了，连着的外部程序也要断开：都在他以前的登录退出之后（反过来的话，拿着旧登录的人能在两步之间再点一次允许）；
+// 没断干净时口令照样换好、照实说出来。「忘了密码」发码不断：旧口令那时还管用
+func TestCredentialsReplaced_AfterTheOldSessionsAreGone(t *testing.T) {
+	r, ctx := newRig(t), context.Background()
+	id := r.member("alice", "correct horse battery")
+	here, there := r.signIn("alice", "correct horse battery", Client{}), r.signIn("alice", "correct horse battery", Client{})
+	var before []*SignedIn // 这几条登录在断开程序的那一刻必须已经不算数了
+	r.onReplaced = func(got int64) error {
+		for _, in := range before {
+			if r.alive(in) {
+				t.Errorf("断开程序时以前的登录还在")
+			}
+		}
+		if got != id {
+			t.Errorf("断开的是 %d", got)
+		}
+		return errors.New("disk I/O error")
+	}
+	r.replaced = nil
+	before = []*SignedIn{here, there}
+	changed, err := r.ChangePassword(ctx, Login{UserID: id, SessionID: here.Tokens.SessionID}, "correct horse battery", "a brand new password", Client{})
+	if err != nil || !changed.ProgramsKept || changed.SignedIn == nil || !r.alive(changed.SignedIn) {
+		t.Fatalf("改口令：%+v %v", changed, err)
+	}
+	forgot, err := r.IssueSetupCode(ctx, 0, id, false)
+	if err != nil || forgot.ProgramsKept || len(r.replaced) != 1 {
+		t.Fatalf("忘了密码：%+v %v，断开了 %d 次", forgot, err, len(r.replaced))
+	}
+	before = []*SignedIn{changed.SignedIn}
+	set, err := r.AcceptSetupCode(ctx, "alice", forgot.Code, "yet another password", Client{})
+	if err != nil || !set.ProgramsKept || set.SignedIn == nil {
+		t.Fatalf("凭码设口令：%+v %v", set, err)
+	}
+	before = []*SignedIn{set.SignedIn}
+	stolen, err := r.IssueSetupCode(ctx, 0, id, true)
+	if err != nil || !stolen.ProgramsKept || stolen.Code == "" || len(r.replaced) != 3 {
+		t.Fatalf("怀疑被盗：%+v %v，断开了 %d 次", stolen, err, len(r.replaced))
+	}
+	r.onReplaced = nil
+	if again, err := r.IssueSetupCode(ctx, 0, id, true); err != nil || again.ProgramsKept {
+		t.Errorf("再来一次、断干净了：%+v %v", again, err)
+	}
+}
+
 // 「忘了密码」：码用掉之前旧口令照样能登、已有的登录不动；本人这期间自己改了口令，码就作废
 func TestSetupCode_ForgottenKeepsTheOldPassword(t *testing.T) {
 	r, ctx := newRig(t), context.Background()

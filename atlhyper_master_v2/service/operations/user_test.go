@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -28,8 +29,24 @@ type members struct {
 	db       *database.DB
 	sessions *session.Manager
 	accounts *localaccounts.LocalAccounts
+	programs *memberPrograms
 	ops      model.Operator
 }
+
+// memberPrograms 记下断开与清除，做的那一刻看一眼这个人（停用没有、登录还在不在）；err 非 nil 时说没断干净
+type memberPrograms struct {
+	err  error
+	look func(id int64) string
+	done []string
+}
+
+func (p *memberPrograms) do(what string, id int64) error {
+	p.done = append(p.done, what+"："+p.look(id))
+	return p.err
+}
+
+func (p *memberPrograms) DisconnectAll(_ context.Context, id int64) error { return p.do("断开", id) }
+func (p *memberPrograms) EraseUser(_ context.Context, id int64) error     { return p.do("清除", id) }
 
 func newMembers(t *testing.T, wrap ...func(LocalAccounts) LocalAccounts) *members {
 	t.Helper()
@@ -41,7 +58,17 @@ func newMembers(t *testing.T, wrap ...func(LocalAccounts) LocalAccounts) *member
 	for _, w := range wrap {
 		used = w(used)
 	}
-	m := &members{UserService: NewUserService(db.User, mgr, used), t: t, db: db, sessions: mgr, accounts: accounts}
+	m := &members{t: t, db: db, sessions: mgr, accounts: accounts}
+	m.programs = &memberPrograms{look: func(id int64) string {
+		if u := m.get(id); u == nil || u.Status == database.UserStatusActive {
+			return "账号启用着"
+		}
+		if n, err := mgr.RevokeUser(context.Background(), id, "test"); err != nil || n > 0 {
+			return "账号停用了，登录还在"
+		}
+		return "账号停用了"
+	}}
+	m.UserService = NewUserService(db.User, mgr, used, m.programs)
 	m.ops = m.operator(m.local("ops", database.UserRoleAdmin))
 	return m
 }
@@ -365,4 +392,68 @@ func TestMembers_Delete(t *testing.T) {
 	if err := m.DeleteUser(ctx, m.ops, m.ops.UserID); !errors.As(err, &protected) {
 		t.Errorf("删自己：%v", err)
 	}
+}
+
+// 停用、重新启用、删除都断开他连着的外部程序：停用之后才断、启用之前先断、删之前先停用。
+// 没断干净是失败，可以再做一次；停在半路时账号一定是停用着的
+func TestMembers_ProgramsAreCutToo(t *testing.T) {
+	m, ctx := newMembers(t), context.Background()
+	kept := func(what string, err error) {
+		t.Helper()
+		var failure *model.ProgramsKept
+		if !errors.As(err, &failure) {
+			t.Errorf("%s：没断干净要照实说，得到 %v", what, err)
+		}
+	}
+	did := func(what string, want ...string) {
+		t.Helper()
+		if !slices.Equal(m.programs.done, want) {
+			t.Errorf("%s：做了 %q，应为 %q", what, m.programs.done, want)
+		}
+		m.programs.done = nil
+	}
+	for name, id := range map[string]int64{"本地账号": m.local("bob", 1), "用外部账号登录的": m.social("Dana", 1)} {
+		if _, err := m.sessions.Start(ctx, m.get(id), session.SignIn{Method: database.AuthMethodPassword}); err != nil {
+			t.Fatal(err)
+		}
+		m.programs.err = errors.New("db locked")
+		kept(name+"停用", m.ChangeUserStatus(ctx, m.ops, id, database.UserStatusDisabled))
+		did(name+"停用", "断开：账号停用了")
+		kept(name+"重新启用", m.ChangeUserStatus(ctx, m.ops, id, database.UserStatusActive))
+		did(name+"重新启用", "断开：账号停用了")
+		if m.get(id).Status != database.UserStatusDisabled {
+			t.Errorf("%s：没断干净就启用了，它们又能用了", name)
+		}
+		m.programs.err = nil
+		if err := m.ChangeUserStatus(ctx, m.ops, id, database.UserStatusActive); err != nil || m.get(id).Status != database.UserStatusActive {
+			t.Errorf("%s重新启用：%v", name, err)
+		}
+		did(name+"重新启用", "断开：账号停用了")
+		if err := m.ChangeUserStatus(ctx, m.ops, id, database.UserStatusActive); err != nil {
+			t.Errorf("%s本来就启用着：%v", name, err)
+		}
+		did(name + "本来就启用着")
+
+		m.programs.err = errors.New("db locked")
+		kept(name+"删除", m.DeleteUser(ctx, m.ops, id))
+		did(name+"删除", "清除：账号停用了")
+		if u := m.get(id); u == nil || u.Status != database.UserStatusDisabled {
+			t.Errorf("%s：没清干净时应停在停用，%+v", name, u)
+		}
+		m.programs.err = nil
+		if err := m.DeleteUser(ctx, m.ops, id); err != nil || m.get(id) != nil {
+			t.Errorf("%s再删一次：%v", name, err)
+		}
+		did(name+"再删一次", "清除：账号停用了")
+	}
+	// 最后一个管理员动不得：什么都不断
+	second := m.local("second", database.UserRoleAdmin)
+	if err := m.ChangeUserStatus(ctx, m.operator(second), m.ops.UserID, database.UserStatusDisabled); err != nil {
+		t.Fatal(err)
+	}
+	m.programs.done = nil
+	if err := m.DeleteUser(ctx, m.ops, second); !errors.Is(err, database.ErrLastActiveAdmin) {
+		t.Errorf("删最后一个启用中的管理员：%v", err)
+	}
+	did("删最后一个启用中的管理员")
 }
