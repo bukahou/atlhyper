@@ -24,9 +24,9 @@ export const auditJa: typeof auditZh = {
   what: "{resource}を{action}",
   operations: { scale: "レプリカ数を調整", restart: "再起動", image: "イメージを変更", cordon: "スケジュール停止", uncordon: "スケジュール再開", logs: "ログを読み取り", data: "読み取り" } as Record<string, string>,
   toolCall: { ai_tool: "AI の読み取り · {tool}", mcp_tool: "MCP 呼び出し · {tool}" } as Record<string, string>,
-  actions: { login: "ログイン", logout: "ログアウト", create: "作成", update: "変更", delete: "削除", execute: "実行", read: "読み取り", revoke: "失効", preview: "プレビュー", use: "使用", unlock: "ロック解除", confirm: "確認", allow: "許可", deny: "拒否", disconnect: "切断" },
+  actions: { login: "ログイン", logout: "ログアウト", create: "作成", update: "変更", delete: "削除", execute: "実行", read: "読み取り", revoke: "失効", preview: "プレビュー", use: "使用", unlock: "ロック解除", confirm: "確認", allow: "許可", deny: "拒否", disconnect: "切断", apply: "提出", approve: "承認", reject: "却下", expire: "自動削除" },
   resources: {
-    user: "ユーザー", password: "パスワード", setup_code: "設定コード", session: "ログイン", program: "外部プログラム", deployment: "Deployment ", statefulset: "StatefulSet ", daemonset: "DaemonSet ", pod: "Pod ", node: "ノード", secret: "Secret の内容", configmap: "ConfigMap の内容",
+    user: "ユーザー", application: "申請", preapproved_email: "事前に承認したメール", password: "パスワード", setup_code: "設定コード", session: "ログイン", program: "外部プログラム", deployment: "Deployment ", statefulset: "StatefulSet ", daemonset: "DaemonSet ", pod: "Pod ", node: "ノード", secret: "Secret の内容", configmap: "ConfigMap の内容",
     cluster: "クラスター登録", cluster_token: "クラスター接続トークン", service_account: "サービスアカウント", api_token: "アクセストークン",
     ai_provider: "AI モデル", ai_key: "AI モデルのキー", ai_budget: "AI 用途の設定", ai_settings: "AI 設定", ai_conversation: "AI 会話",
     ai_analysis: "AI 分析", ai_recommendation: "AI 提案", ai_summary: "AI 要約", ai_report: "AI レポート",
@@ -36,7 +36,11 @@ export const auditJa: typeof auditZh = {
     ai_autonomy: "「AtlHyper にどこまで任せるか」", ai_writing_language: "「バックグラウンドで書く言語」", genai_content: "LLM 呼び出しの内容", notify_detector: "システム組み込みの検知", alert_condition: "アラート条件",
     action_plan: "プラン", incident_owner: "インシデントの担当者", incident_new_usual: "新しい普段", incident_postmortem: "ポストモーテム", error_group: "エラーの種類", probe_target: "「外部からの確認」の設定", entry_component: "入口経路上のコンポーネント", profile: "プロファイル",
   },
-  sources: { web: "Web", mcp: "MCP", api: "API", ai: "AtlHyper", cli: "コマンド" },
+  sources: { web: "Web", mcp: "MCP", api: "API", ai: "AtlHyper", cli: "コマンド", system: "AtlHyper" },
+  externalLogin: {
+    cancelled: "相手側でキャンセルされたか、許可されませんでした", state: "このログインは無効です（時間が経ちすぎた、使用済み、別のブラウザ）", upstream: "認証サービスがエラーを返しました", unavailable: "認証サービスに接続できません", banned: "アカウントは無効です",
+    not_admitted: "ログインを許可された一覧にありません", internal: "サーバー側のエラー", applied: "申請しました", awaiting_approval: "まだ承認されていません", rejected: "申請は却下されています", too_many_applicants: "承認待ちが上限に達しているため、申請を受け付けませんでした",
+  },
   detail: {
     request: "リクエスト",
     body: "リクエスト内容",

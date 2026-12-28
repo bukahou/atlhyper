@@ -53,6 +53,8 @@ const VIEW_ERROR_CODES = [
   "reauth_required",
   "member_protected",
   "last_admin",
+  "applicant_changed",
+  "preapproval_refused",
   "username_taken",
   "setup_codes_kept",
   "sessions_kept",

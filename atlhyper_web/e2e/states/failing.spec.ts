@@ -18,7 +18,7 @@ import { expect, test } from "../support/test";
 const service = (tab?: "profiles") => paths.service("shop", "checkout", tab);
 
 /** 外壳要的：每页都有，单独一条用例看 */
-const SHELL = /auth\/|GET \/api\/v2\/clusters$|ai\/conversations$|incidents\/stats|observe\/freshness/;
+const SHELL = /auth\/|GET \/api\/v2\/clusters$|ai\/conversations$|incidents\/stats|observe\/freshness|user\/applicants/;
 /** 只差一个数或一句补充、旁边没地方放重试的：过一会儿自己重取 */
 const QUIET = /metrics\/summary|logs\/summary|namespaces|code-fixes|postmortem/;
 
@@ -92,11 +92,12 @@ for (const { name, path, whole, only, malformed } of PAGES) {
   });
 }
 
-test("外壳要的几样坏了：说没取到，不装成没有对话、没有进行中的事件；正文照常", async ({ page, app, backend, t }) => {
-  for (const key of ["GET /api/v2/ai/conversations", "GET /api/v2/aiops/incidents/stats", "GET /api/v2/observe/freshness"] as const) backend.on(key, () => new Broken());
+test("外壳要的几样坏了：说没取到，不装成没有对话、没有进行中的事件、没有人在等批准；正文照常", async ({ page, app, backend, t }) => {
+  for (const key of ["GET /api/v2/ai/conversations", "GET /api/v2/aiops/incidents/stats", "GET /api/v2/observe/freshness", "GET /api/v2/user/applicants"] as const) backend.on(key, () => new Broken());
   await app.open(paths.services());
   await expect(page.getByText(t.ui.shell.threadsFailed)).toBeVisible();
   await expect(page.getByLabel(t.ui.shell.activeUnknown)).toBeVisible();
+  await expect(page.getByLabel(t.ui.shell.waitingUnknown)).toBeVisible();
   await expect(page.getByRole("table").first()).toBeVisible();
 });
 

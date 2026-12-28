@@ -17,6 +17,8 @@ export const shellEn: typeof shellZh = {
   kit: "Design guide",
   devOnly: "Dev only",
   settings: "Settings",
+    waitingUnknown: "Couldn’t load how many people are waiting for approval",
+    waitingApplicants: "{n} {n|person is|people are} waiting for approval",
   guestMark: "G",
   notLoggedIn: "Not signed in",
   noCluster: "No clusters yet",

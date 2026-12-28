@@ -1,0 +1,6 @@
+/* 成员页：待批准的人、预先批准的邮箱。一个人一块，窄屏上折成几行，按钮不用横着滚就按得到 */
+.arrivals{display:grid;grid-template-columns:minmax(0,1fr)}
+.arrivals > li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.6fr) minmax(0,1.1fr) auto;gap:4px 18px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);font-size:13px}
+.arrivals .two span,.arrivals .two b{white-space:normal;overflow-wrap:anywhere} .arrivals .unsure{color:var(--warn)}
+.arrivals .ops{justify-content:flex-end}
+@media (max-width:760px){.arrivals > li{grid-template-columns:minmax(0,1fr)} .arrivals .ops{justify-content:flex-start;margin-top:6px}}

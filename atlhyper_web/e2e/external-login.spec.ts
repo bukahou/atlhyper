@@ -1,5 +1,5 @@
 /**
- * 用外部账号登录：按钮与它暂时用不了的样子、没登录上的七种说法、已登录的人不再看到登录表单；成员页认得出是哪一种账号。
+ * 用外部账号登录：按钮与它暂时用不了的样子、没登录上的每一种说法（申请与批准另见 approval.spec.ts）、已登录的人不再看到登录表单；成员页认得出是哪一种账号。
  */
 import type { Page } from "@playwright/test";
 import type { ExternalLoginFailure } from "@/lib/auth-callback";
@@ -67,7 +67,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         social(2, "admin (google)", "someone.with.a.rather.long.address@example.com"), social(3, "#3 (google)", ""),
       ] });
       await app.open(paths.settings("members"));
-      const row = (name: string) => page.getByRole("row").filter({ hasText: name });
+      const row = (name: string) => page.getByRole("table", { name: m.users }).getByRole("row").filter({ hasText: name });
       await expect(row("admin (google)")).toContainText("someone.with.a.rather.long.address@example.com");
       await expect(row("admin (google)")).toContainText(m.loginSocial);
       await expect(page.getByText(m.onlyExternalAdmins)).toBeVisible();

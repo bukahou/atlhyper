@@ -17,6 +17,8 @@ export const shellJa: typeof shellZh = {
   kit: "デザインガイド",
   devOnly: "開発用",
   settings: "設定",
+    waitingUnknown: "承認待ちの件数を取得できませんでした",
+    waitingApplicants: "承認待ちが {n} 件あります",
   guestMark: "ゲ",
   notLoggedIn: "未ログイン",
   noCluster: "クラスターなし",

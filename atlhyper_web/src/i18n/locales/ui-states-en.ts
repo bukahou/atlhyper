@@ -129,6 +129,8 @@ export const statesEn: typeof statesZh = {
     reauth_required: "Confirm it’s you first",
     member_protected: "You can’t do this to this member",
     last_admin: "No other admin can sign in",
+    applicant_changed: "Someone else just handled this request",
+    preapproval_refused: "This email was not added to the list",
     username_taken: "This username is taken",
     setup_codes_kept: "An earlier setup code could not be canceled",
     sessions_kept: "Earlier sessions could not be signed out",

@@ -13,7 +13,11 @@ export type ExternalLoginFailure = components["schemas"]["ExternalLoginFailureRe
 /** 规格里的全部原因码（键由规格生成的类型核对，少一个、多一个都编译不过） */
 const REASONS: Record<ExternalLoginFailure, true> = {
   cancelled: true, state: true, upstream: true, unavailable: true, banned: true, not_admitted: true, internal: true,
+  applied: true, awaiting_approval: true, rejected: true, too_many_applicants: true,
 };
+
+/** 账号是对的，只是还没进得来（等批准、没有通过）：页面另写明用的是哪个账号，手里常有几个 */
+export const heldForApproval = (reason: ExternalLoginFailure): boolean => reason === "applied" || reason === "awaiting_approval" || reason === "rejected";
 
 export type AuthCallbackResult =
   | { kind: "success"; next: string }

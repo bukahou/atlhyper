@@ -25,9 +25,9 @@ export const auditEn: typeof auditZh = {
   what: "{action} {resource}",
   operations: { scale: "Scaled", restart: "Restarted", image: "Changed image of", cordon: "Cordoned", uncordon: "Uncordoned", logs: "Read logs of", data: "Read" },
   toolCall: { ai_tool: "AI read · {tool}", mcp_tool: "MCP call · {tool}" },
-  actions: { login: "Sign-in by", logout: "Sign-out by", create: "Created", update: "Changed", delete: "Deleted", execute: "Ran", read: "Read", revoke: "Revoked", preview: "Replayed", use: "Used", unlock: "Unlocked", confirm: "Confirmed", allow: "Allowed", deny: "Denied", disconnect: "Disconnected" },
+  actions: { login: "Sign-in by", logout: "Sign-out by", create: "Created", update: "Changed", delete: "Deleted", execute: "Ran", read: "Read", revoke: "Revoked", preview: "Replayed", use: "Used", unlock: "Unlocked", confirm: "Confirmed", allow: "Allowed", deny: "Denied", disconnect: "Disconnected", apply: "Sent", approve: "Approved", reject: "Rejected", expire: "Cleared" },
   resources: {
-    user: "user", password: "password", setup_code: "setup code", session: "sign-in session", program: "external program", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", pod: "Pod", node: "node", secret: "Secret contents", configmap: "ConfigMap contents",
+    user: "user", application: "access request", preapproved_email: "email approved in advance", password: "password", setup_code: "setup code", session: "sign-in session", program: "external program", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", pod: "Pod", node: "node", secret: "Secret contents", configmap: "ConfigMap contents",
     cluster: "cluster registration", cluster_token: "cluster token", service_account: "service account", api_token: "access token",
     ai_provider: "AI model", ai_key: "AI model key", ai_budget: "AI role settings", ai_settings: "AI settings", ai_conversation: "AI conversation",
     ai_analysis: "AI analysis", ai_recommendation: "AI suggestion", ai_summary: "AI summary", ai_report: "AI report",
@@ -37,7 +37,11 @@ export const auditEn: typeof auditZh = {
     ai_autonomy: "how far AtlHyper may go", ai_writing_language: "background writing language", genai_content: "model call contents", notify_detector: "built-in detector", alert_condition: "alert condition",
     action_plan: "plan", incident_owner: "incident owner", incident_new_usual: "new usual", incident_postmortem: "postmortem", error_group: "error", probe_target: "external probe settings", entry_component: "entry path component", profile: "profile",
   },
-  sources: { web: "Web", mcp: "MCP", api: "API", ai: "AtlHyper", cli: "Command line" },
+  sources: { web: "Web", mcp: "MCP", api: "API", ai: "AtlHyper", cli: "Command line", system: "AtlHyper" },
+  externalLogin: {
+    cancelled: "Canceled at the provider, or not allowed there", state: "This sign-in was no longer valid (too slow, already used, or another browser)", upstream: "The identity provider returned an error", unavailable: "The identity provider can’t be reached", banned: "The account is disabled",
+    not_admitted: "Not on the list of people allowed to sign in", internal: "Server error", applied: "Request sent", awaiting_approval: "Not approved yet", rejected: "The request was rejected", too_many_applicants: "Too many people are waiting for approval, so the request wasn’t recorded",
+  },
   detail: {
     request: "Request",
     body: "Request body",

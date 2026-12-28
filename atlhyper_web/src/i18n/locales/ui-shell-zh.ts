@@ -15,6 +15,8 @@ export const shellZh = {
   kit: "设计规范",
   devOnly: "开发用",
   settings: "设置",
+    waitingUnknown: "等批准的人数没取到",
+    waitingApplicants: "有 {n} 个人在等批准",
   guestMark: "访",
   notLoggedIn: "未登录",
   noCluster: "还没有集群",

@@ -142,6 +142,8 @@ export const statesZh = {
     reauth_required: "要先确认是本人",
     member_protected: "不能对这个成员这样做",
     last_admin: "另外没有进得来的管理员了",
+    applicant_changed: "这份申请刚被别人处理过",
+    preapproval_refused: "这个邮箱没有加进名单",
     username_taken: "账号已被占用",
     setup_codes_kept: "以前的设定码没作废掉",
     sessions_kept: "以前的登录没退出成",

@@ -35,6 +35,8 @@ const audit = (id: number, over: Partial<Schemas["AuditLog"]>): Schemas["AuditLo
 
 const user = (id: number, username: string, displayName: string, role: Schemas["UserLevel"], over: Partial<Schemas["UserListItem"]> = {}): Schemas["UserListItem"] => ({ id, name: displayName, username, displayName, email: `${username}@example.com`, role, status: 1, createdAt: ago(90 * DAY), kind: "local", lastLoginAt: ago(id * HOUR), lastActiveAdmin: role === 3, passwordSet: true, canIssueSetupCode: role !== 3, canEndLogins: over.kind === "social", ...over });
 
+export const applicant = (id: number, name: string, over: Partial<Schemas["ApplicantView"]> = {}): Schemas["ApplicantView"] => ({ id, name: `${name} (google)`, email: `${name.toLowerCase()}@example.com`, emailVerified: true, upstream: "google", appliedAt: ago(DAY), lastAttemptAt: ago(DAY), ...over });
+
 export const settingsData = {
   "GET /api/v2/notify/receivers": { message: "ok", data: MOCK_NOTIFY_RECEIVERS, total: MOCK_NOTIFY_RECEIVERS.length },
   "GET /api/v2/notify/smtp": { message: "ok", data: MOCK_NOTIFY_SMTP },
@@ -50,6 +52,15 @@ export const settingsData = {
   "GET /api/v2/ai/providers": mockProviderList,
   "GET /api/v2/ai/writing-language": mockWritingLanguage,
   "GET /api/v2/user/list": { message: "ok", onlyExternalAdmins: false, data: [user(1, admin.username, admin.displayName, 3), user(2, "ops-lead", "Ops Lead", 2), user(3, "", "SRE Viewer", 1, { name: "SRE Viewer (google)", kind: "social", upstream: "google", email: "sre.viewer@example.com", passwordSet: false, canIssueSetupCode: false }), user(4, "former-intern", "Former Intern", 0, { status: 0, canIssueSetupCode: false }), user(5, "night-shift", "Night Shift", 2, { lockedUntil: ago(-25 * MINUTE) }), user(6, "new-colleague", "New Colleague", 1, { passwordSet: false, lastLoginAt: undefined })] },
+  "GET /api/v2/user/applicants": {
+    message: "ok",
+    data: {
+      waiting: [applicant(11, "Robin", { lastAttemptAt: ago(12 * MINUTE) }), applicant(12, "admin", { email: "someone.with.a.rather.long.address@example.net", emailVerified: false })],
+      rejected: [applicant(9, "Visitor", { appliedAt: ago(9 * DAY) })],
+      preapproved: [{ email: "new.teammate@example.com", role: 2, addedBy: "admin", addedAt: ago(3 * HOUR) }],
+      maxWaiting: 100, expiresInDays: 30, assignableRoles: [1, 2, 3], defaultRole: 1,
+    },
+  },
   "GET /api/v2/admin/service-accounts": {
     message: "ok", total: 2, limits: { assignableRoles: [0, 1, 2], maxActiveTokens: 10, maxExpiresInDays: 3650, defaultExpiresInDays: 90 },
     data: [

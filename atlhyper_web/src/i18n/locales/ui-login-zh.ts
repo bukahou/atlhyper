@@ -8,6 +8,7 @@ export const loginZh = {
   desc: "登录后，管理员给你开通权限，就能看日志内容和单条链路，也能向 AtlHyper 提问。",
   continueWith: "使用 {name} 账号登录",
   unavailable: "暂时连不上 {name}，恢复后按钮会自己变回可以点。",
+  firstTime: "第一次用它登录是提交申请，管理员批准之后才进得来。",
   or: "或者",
   username: "账号",
   password: "密码",
@@ -24,6 +25,9 @@ export const loginZh = {
   callback: {
     processing: "正在完成登录……",
     failed: "没登录上",
+    // 不算出错的几种，标题另写
+    titles: { applied: "申请已提交", awaiting_approval: "还没有批准", rejected: "申请没有通过" } as Partial<Record<ExternalLoginFailure, string>>,
+    whichAccount: "用的账号",
     backHome: "回到总览",
     tryAgain: "重新登录",
     errors: {
@@ -34,6 +38,10 @@ export const loginZh = {
       banned: "这个账号已被管理员停用。",
       not_admitted: "这个账号不在允许登录的名单里，请联系管理员。",
       internal: "登录没处理完，请稍后再试。",
+      applied: "等管理员批准。批准之后，用这个账号再登录一次就进来。",
+      awaiting_approval: "管理员还没有处理你的申请。批准之后，用这个账号再登录一次就进来；着急的话直接联系管理员。",
+      rejected: "请联系管理员。",
+      too_many_applicants: "申请的人太多，这一次没有记下。请稍后再试，或联系管理员。",
     } satisfies Record<ExternalLoginFailure, string>,
   },
 };

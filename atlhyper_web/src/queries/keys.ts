@@ -13,6 +13,8 @@ export const sessionKeys = {
   clusterList: () => ["session", "cluster-list"] as const,
   /** 外部登录方式。登录前就要用，与当前主体无关 */
   authProviders: () => ["session", "auth-providers"] as const,
+  /** 刚才没让进来的是哪个账号（只取得到一次） */
+  refusedAccount: () => ["session", "refused-account"] as const,
   /** 登录与密码的规则，与当前主体无关 */
   accountRules: () => ["session", "account-rules"] as const,
 };
