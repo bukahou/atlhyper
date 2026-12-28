@@ -5,6 +5,8 @@ import (
 	"log/slog"
 
 	"github.com/bukahou/akasha/pkg/idp/audit"
+
+	"AtlHyper/common/logger"
 )
 
 // observe 内核的每一件事写一行日志（会被并发调用）。谁对谁：user_id 是那个账号，actor_id 是动手的管理员。
@@ -13,7 +15,7 @@ import (
 func observe(ctx context.Context, e audit.Event) {
 	attrs := []any{"event", string(e.Kind), "user_id", string(e.UserID)}
 	for _, a := range []struct{ key, value string }{
-		{"actor_id", string(e.Actor)}, {"method", e.Method}, {"reason", e.Reason}, {"dimension", e.Dimension}, {"source", e.Source}, {"detail", e.Detail},
+		{"actor_id", string(e.Actor)}, {"method", e.Method}, {"reason", e.Reason}, {"dimension", e.Dimension}, {logger.KeyClientAddress, e.Source}, {"detail", e.Detail},
 	} {
 		if a.value != "" {
 			attrs = append(attrs, a.key, a.value)
