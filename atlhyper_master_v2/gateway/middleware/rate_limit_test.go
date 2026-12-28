@@ -68,3 +68,24 @@ func TestRateLimitByCaller(t *testing.T) {
 		t.Errorf("另一个访客不受影响：%d", got)
 	}
 }
+
+// 一段 IPv6 /64 通常就是一个用户的网络，里面的地址随便换：算在一起，换地址不绕过；别的 /64 不受影响。两种按地址的限次一样
+func TestRateLimits_OneIPv6NetworkIsOneSource(t *testing.T) {
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	for name, limit := range map[string]func(int, string) func(http.Handler) http.Handler{"按地址": RateLimitByClientIP, "按调用者（访客）": RateLimitByCaller} {
+		h := limit(2, "CF-Connecting-IP")(ok)
+		call := func(ip string) int {
+			req := httptest.NewRequest(http.MethodPost, "/api/v2/auth/session/login", nil)
+			req.Header.Set("CF-Connecting-IP", ip)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			return rec.Code
+		}
+		if a, b, c := call("2001:db8:1:2::1"), call("2001:db8:1:2::2"), call("2001:db8:1:2:ffff::3"); a != http.StatusOK || b != http.StatusOK || c != http.StatusTooManyRequests {
+			t.Errorf("%s：同一段 /64 换着地址 = %d %d %d，第三次应为 429", name, a, b, c)
+		}
+		if got := call("2001:db8:1:3::1"); got != http.StatusOK {
+			t.Errorf("%s：另一段 /64 不受影响，实际 %d", name, got)
+		}
+	}
+}

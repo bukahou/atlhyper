@@ -61,12 +61,12 @@ type programRig struct {
 	ops *webTab
 }
 
-func newProgramRig(t *testing.T) *programRig {
+func newProgramRig(t *testing.T, configure ...func(*config.AppConfig)) *programRig {
 	t.Helper()
 	previous := config.GlobalConfig.Server.ClientIPHeader
 	config.GlobalConfig.Server.ClientIPHeader = clientIPHeaderForTest // 路由读全局配置
 	t.Cleanup(func() { config.GlobalConfig.Server.ClientIPHeader = previous })
-	r := &programRig{externalLoginRig: newExternalLoginRig(t, withFirstAdmin, withMCP)}
+	r := &programRig{externalLoginRig: newExternalLoginRig(t, append([]func(*config.AppConfig){withFirstAdmin, withMCP}, configure...)...)}
 	r.ops = r.tab()
 	r.ops.login("ops", opsPassword).want("管理员登录", 200, "")
 	return r

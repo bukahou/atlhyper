@@ -5,6 +5,7 @@
 //
 //   - module.go      装配：签发方与 MCP 地址由 MASTER_PUBLIC_URL 算出，信任哪些程序，密钥，后台清理
 //   - calls.go       一次调用是谁：核对令牌，按成员现在的等级；被拒的按原因记日志
+//   - limits.go      授权端点：一个请求多长、一共留几个等人点允许的
 //   - request.go     允许页：接着走、允许、拒绝
 //   - connections.go 我的账号里的「已连接的程序」、断开；改口令、停用、删人时断开全部
 //
@@ -26,6 +27,8 @@ const (
 	EndpointPath = "/mcp"
 	// IssuerPath 授权、令牌、撤销三个端点的路径前缀
 	IssuerPath = "/oauth"
+	// AuthorizePath 授权端点：人的浏览器来的，不登录就能来，每次写一行库（另外几处是程序来的）
+	AuthorizePath = IssuerPath + "/authorize"
 	// WellKnownPath 两份发现文件所在的路径前缀
 	WellKnownPath = "/.well-known"
 	// PagePath 允许页（网页的一页）：正常时带着 RequestParam，连接走不下去时带着 FailedParam

@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -116,6 +117,45 @@ func TestProgramDoor_Limits(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Errorf("程序用掉了接口的额度：%d", rec.Code)
+	}
+}
+
+// 授权端点不登录就能来，每一次写一行库：同一段 IPv6 /64 换地址算一个来源；很多个来源加在一起另有上限，一个来源用不完合计的
+func TestProgramDoor_AuthorizeFromManyAddresses(t *testing.T) {
+	flood := func(h http.Handler, times int, address func(i int) string) (passed int) {
+		for i := range times {
+			req := httptest.NewRequest(http.MethodGet, "/oauth/authorize", nil)
+			req.Header.Set("CF-Connecting-IP", address(i))
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			switch rec.Code {
+			case http.StatusOK:
+				passed++
+			case http.StatusTooManyRequests:
+				if rec.Header().Get("Retry-After") == "" {
+					t.Error("被挡的没带 Retry-After")
+				}
+			default:
+				t.Fatalf("第 %d 次：%d", i, rec.Code)
+			}
+		}
+		return passed
+	}
+	h := door(http.NotFoundHandler())
+	if got := flood(h, 1000, func(i int) string { return fmt.Sprintf("2001:db8:1:2::%x", i+1) }); got != authorizePerMinute {
+		t.Errorf("同一段 /64 换着地址来 1000 次，放进 %d 次，应为 %d", got, authorizePerMinute)
+	}
+	if got := flood(h, 10, func(int) string { return "203.0.113.8" }); got != 10 {
+		t.Errorf("一个来源把自己的用完了，别人的 10 次只放进 %d 次", got)
+	}
+	h = door(http.NotFoundHandler())
+	if got := flood(h, 1000, func(i int) string { return fmt.Sprintf("198.51.%d.%d", i/200, i%200+1) }); got != authorizePerMinuteInTotal {
+		t.Errorf("1000 个地址各来一次，放进 %d 次，应为 %d", got, authorizePerMinuteInTotal)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/oauth/token", nil)
+	rec := httptest.NewRecorder()
+	if h.ServeHTTP(rec, req); rec.Code != http.StatusOK {
+		t.Errorf("合计用完之后，已经连着的程序续期也被挡了：%d", rec.Code)
 	}
 }
 
