@@ -158,6 +158,14 @@ for (const language of ["zh", "ja", "en"] as const) {
   }
 }
 
+test("允许页不许被嵌进别的网站；提交之后要跳去程序的网站，所以不限制 form-action", async ({ page, app }) => {
+  await app.open(here);
+  const headers = (await page.request.get(here)).headers();
+  expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(headers["content-security-policy"]).not.toContain("form-action");
+  expect(headers["x-frame-options"]).toBe("DENY");
+});
+
 test("没登录：先去登录，登录完回到允许页接着走", async ({ page, app, backend, t }) => {
   backend.on("POST /api/v2/auth/connect/request", { message: "ok", data: { prompt: connectPrompt } });
   await page.addInitScript(() => localStorage.clear());
