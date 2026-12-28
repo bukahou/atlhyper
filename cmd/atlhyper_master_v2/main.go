@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"AtlHyper/atlhyper_master_v2"
+	"AtlHyper/atlhyper_master_v2/accountcommand"
 	"AtlHyper/atlhyper_master_v2/backup/command"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/common/logger"
@@ -15,8 +16,11 @@ import (
 var log = logger.Module("Master")
 
 func main() {
-	// 带参数 = 备份与还原的子命令：不启动主控，也不需要主控的其他配置
+	// 带参数 = 子命令：不启动主控。备份与还原也不需要主控的其他配置
 	if args := os.Args[1:]; len(args) > 0 {
+		if args[0] == accountcommand.ResetPassword {
+			os.Exit(accountcommand.Run(args[1:], os.Stdout, os.Stderr))
+		}
 		os.Exit(command.Run(args, os.Stdout, os.Stderr))
 	}
 

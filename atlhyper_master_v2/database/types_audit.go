@@ -20,7 +20,7 @@ type AuditLog struct {
 	UserID       int64
 	Username     string
 	Role         int
-	Source       string // web / api / ai
+	Source       string // web / mcp / ai，cli = 在主控的容器里跑的子命令
 	Action       string
 	Resource     string
 	Method       string
