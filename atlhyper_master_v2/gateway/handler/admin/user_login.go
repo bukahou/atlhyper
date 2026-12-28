@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/clientip"
@@ -74,7 +75,7 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 查找用户
-	// 外部身份账号对密码登录视为不存在（与未知用户名走同一路径）
+	// 第三方账号对密码登录视为不存在（与未知用户名走同一路径）
 	user, err := h.querySvc.GetUserByUsernameForPasswordLogin(r.Context(), req.Username)
 	if err != nil {
 		log.Error("查询用户失败", "err", err)
@@ -83,8 +84,8 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	if user != nil {
 		// 请求本身的主体是访客：账号存在时，成功与失败（密码错、已禁用、锁住）都记到这个人名下，对象也是这个账号
-		middleware.RecordAuditSubject(r.Context(), user.ID, user.Username, user.Role)
-		middleware.RecordAuditTarget(r.Context(), "", user.Username)
+		middleware.RecordAuditSubject(r.Context(), user.ID, user.Label(), user.Role)
+		middleware.RecordAuditTarget(r.Context(), "", user.Label())
 	}
 	// 锁住时不再核对密码（锁住期间猜对了也不放行）；账号不存在时同样处理
 	if wait := h.lockout.lockedFor(req.Username, h.now()); wait > 0 {
@@ -114,7 +115,7 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 建会话：刷新令牌进 Cookie，访问令牌进响应体
-	tokens, err := h.sessions.Start(r.Context(), user, database.AuthMethodPassword)
+	tokens, err := h.sessions.Start(r.Context(), user, session.SignIn{Method: database.AuthMethodPassword, At: h.now()})
 	if err != nil {
 		log.Error("建会话失败", "user", user.ID, "err", err)
 		handler.WriteError(w, http.StatusInternalServerError, "登录失败，请稍后重试")

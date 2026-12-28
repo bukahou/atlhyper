@@ -52,7 +52,7 @@ func TestIncidentDetail_OwnerActions(t *testing.T) {
 			mux := http.NewServeMux()
 			mux.HandleFunc("GET /api/v2/aiops/incidents/{id}", h.Detail)
 			req := httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-1", nil)
-			req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: me, Username: "u", Level: c.level}))
+			req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: me, Name: "u", Level: c.level}))
 			rec := httptest.NewRecorder()
 			mux.ServeHTTP(rec, req)
 			var body struct {

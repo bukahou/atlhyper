@@ -39,7 +39,7 @@ func newSessionFlow(t *testing.T) *sessionFlow {
 	mgr := session.NewSessionManager(session.Config{Secret: "flow-test-secret-placeholder", AccessTTL: 15 * time.Minute,
 		IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour, Now: func() time.Time { return f.now }}, db.AuthSessions)
 	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: db.User, IdentityRepo: db.UserIdentity, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken})
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, db.UserIdentity, mgr), nil, nil,
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, mgr), nil, nil,
 		operations.NewServiceAccountService(db.ServiceAccount, db.APIToken))
 	hash, _ := bcrypt.GenerateFromPassword([]byte("placeholder-pass"), bcrypt.MinCost)
 	f.alice = &database.User{Username: "alice", PasswordHash: string(hash), Role: 1, Status: 1}

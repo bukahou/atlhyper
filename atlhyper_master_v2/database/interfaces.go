@@ -15,6 +15,7 @@ type DB struct {
 	Audit          AuditRepository
 	User           UserRepository
 	UserIdentity   UserIdentityRepository
+	SocialAccount  SocialAccountRepository
 	ServiceAccount ServiceAccountRepository // 服务账号与访问令牌的接口定义见 interfaces_service_account.go
 	APIToken       APITokenRepository
 	AuthSessions   AuthSessionRepository // 网页登录的会话与刷新令牌，接口定义见 interfaces_auth_session.go
@@ -116,6 +117,7 @@ type Dialect interface {
 	Audit() AuditDialect
 	User() UserDialect
 	UserIdentity() UserIdentityDialect
+	SocialAccount() SocialAccountDialect
 	ServiceAccount() ServiceAccountDialect
 	APIToken() APITokenDialect
 	AuthSession() AuthSessionDialect

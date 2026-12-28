@@ -121,14 +121,14 @@ export default function MembersPage() {
       {dialog?.kind === "role" && (
         <ConfirmModal title={m.roleChangeTitle} confirm={t.ui.common.save} pending={setRole.isPending} onClose={close} onConfirm={() => setRole.mutate({ userId: dialog.user.id, role: dialog.role }, { onSuccess: done(m.userSaved), onError: userFail })}>
           <p className="sm mut">
-            {fill(m.roleChangeBody, { name: dialog.user.displayName || dialog.user.username, from: `${dialog.user.role} · ${names[dialog.user.role]}`, to: `${dialog.role} · ${names[dialog.role]}` })}
+            {fill(m.roleChangeBody, { name: dialog.user.name, from: `${dialog.user.role} · ${names[dialog.user.role]}`, to: `${dialog.role} · ${names[dialog.role]}` })}
           </p>
           <p className="sm mut">{t.ui.common.auditNote}</p>
         </ConfirmModal>
       )}
       {dialog?.kind === "deleteUser" && (
         <ConfirmModal danger title={m.deleteUserTitle} confirm={t.ui.common.delete} pending={delUser.isPending} onClose={close} onConfirm={() => delUser.mutate(dialog.user.id, { onSuccess: done(m.userDeleted), onError: userFail })}>
-          <p className="sm mut">{fill(m.deleteUserBody, { name: dialog.user.displayName || dialog.user.username })}</p>
+          <p className="sm mut">{fill(m.deleteUserBody, { name: dialog.user.name })}</p>
         </ConfirmModal>
       )}
       {dialog?.kind === "deleteAccount" && (

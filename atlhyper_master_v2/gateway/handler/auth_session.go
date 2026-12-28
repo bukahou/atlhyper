@@ -35,7 +35,7 @@ const (
 
 // SessionStarter 登录成功后建会话（auth/session.Manager 满足）
 type SessionStarter interface {
-	Start(ctx context.Context, user *database.User, method string) (*session.Tokens, error)
+	Start(ctx context.Context, user *database.User, in session.SignIn) (*session.Tokens, error)
 }
 
 // SessionAPI 刷新与退出所需的会话能力（auth/session.Manager 满足）
@@ -66,14 +66,14 @@ func WriteSession(w http.ResponseWriter, tokens *session.Tokens, message string,
 	WriteJSON(w, http.StatusOK, SessionResponse{Message: message, Data: SessionData{
 		AccessToken: tokens.AccessToken,
 		ExpiresIn:   int(tokens.AccessTTL / time.Second),
-		User:        AuthMeUser{ID: u.ID, Username: u.Username, DisplayName: u.DisplayName, Email: u.Email, Role: u.Role},
+		User:        authMeUser(u),
 	}})
 }
 
-// StartSessionCookie 外部身份登录的回调用：建会话、刷新令牌写进 Cookie（回调一律 302，访问令牌由页面随后经刷新接口换）
-func StartSessionCookie(sessions SessionStarter, now func() time.Time) func(w http.ResponseWriter, r *http.Request, user *database.User) error {
-	return func(w http.ResponseWriter, r *http.Request, user *database.User) error {
-		tokens, err := sessions.Start(r.Context(), user, database.AuthMethodOIDC)
+// StartSessionCookie 外部登录的回调用：建会话、刷新令牌写进 Cookie（回调一律 302，访问令牌由页面随后经刷新接口换）
+func StartSessionCookie(sessions SessionStarter, now func() time.Time) func(w http.ResponseWriter, r *http.Request, user *database.User, in session.SignIn) error {
+	return func(w http.ResponseWriter, r *http.Request, user *database.User, in session.SignIn) error {
+		tokens, err := sessions.Start(r.Context(), user, in)
 		if err != nil {
 			return err
 		}
@@ -141,8 +141,8 @@ func (h *SessionHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, session.ErrTokenReused) && errors.As(err, &refused) && refused.User != nil {
 			// 用过的刷新令牌又出现：这条登录已整条作废，记一条审计（每次正常续期不记）
 			u := refused.User
-			middleware.RecordAuditSubject(r.Context(), u.ID, u.Username, u.Role)
-			middleware.RecordAuditTarget(r.Context(), "", u.Username)
+			middleware.RecordAuditSubject(r.Context(), u.ID, u.Label(), u.Role)
+			middleware.RecordAuditTarget(r.Context(), "", u.Label())
 			middleware.RecordAuditOutcome(r.Context(), true)
 			middleware.KeepAuditRecord(r.Context())
 			sessionLog.Warn("刷新令牌被重复使用，这次登录已作废", "user_id", u.ID)
@@ -170,8 +170,8 @@ func (h *SessionHandler) Logout(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if user != nil {
-			middleware.RecordAuditSubject(r.Context(), user.ID, user.Username, user.Role)
-			middleware.RecordAuditTarget(r.Context(), "", user.Username)
+			middleware.RecordAuditSubject(r.Context(), user.ID, user.Label(), user.Role)
+			middleware.RecordAuditTarget(r.Context(), "", user.Label())
 			middleware.KeepAuditRecord(r.Context())
 		}
 	}

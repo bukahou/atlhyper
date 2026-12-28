@@ -147,9 +147,9 @@ export function Sidebar() {
         </nav>
         {user ? (
           <PopoverButton className="user" content={(close, anchor) => <UserPop anchor={anchor} onClose={close} />}>
-            <i>{(user.displayName || user.username).slice(0, 1)}</i>
+            <i>{user.name.slice(0, 1)}</i>
             <span>
-              {user.displayName || user.username}
+              {user.name}
               <small>{t.ui.levels.names[(user.role as 0 | 1 | 2 | 3) ?? 0]}</small>
             </span>
             <Icon name="updown" />

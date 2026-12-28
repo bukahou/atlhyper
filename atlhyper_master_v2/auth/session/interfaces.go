@@ -65,6 +65,15 @@ type Config struct {
 	Now func() time.Time
 }
 
+// SignIn 一次刚核对过的登录
+type SignIn struct {
+	Method string // database.AuthMethodPassword / AuthMethodOIDC
+	// Upstream 经哪个上游（上游名）；账号密码登录为空
+	Upstream string
+	// At 认证的时刻；零值 = 就是现在
+	At time.Time
+}
+
 // Tokens 一次登录或刷新换来的令牌
 type Tokens struct {
 	AccessToken string

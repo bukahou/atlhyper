@@ -7,7 +7,7 @@ import { getClusterList } from "@/api/cluster";
 import type { LoginRequest } from "@/types/auth";
 
 // 外部登录的发起地址：只是拼一个地址（整页跳转用），不发请求。登录框从这里取，不直接碰 api 层
-export { oidcStartURL } from "@/api/auth";
+export { externalLoginURL } from "@/api/auth";
 import { sessionKeys } from "./keys";
 import { REFRESH } from "./refresh";
 import { listField } from "@/lib/unreadable";
@@ -23,14 +23,15 @@ export function clusterListQuery() {
 }
 
 /**
- * 外部登录方式（未启用时为空列表）。只有登录页用；
- * 一次会话里不会变，取过就不再重取。
+ * 外部登录方式（未启用时为空列表）。只有登录页用。
+ * 有哪几种不会变；暂时连不上的（available 为假）隔一会儿再问，恢复了按钮自己能点。
  */
 export function authProvidersQuery() {
   return queryOptions({
     queryKey: sessionKeys.authProviders(),
     queryFn: async ({ signal }) => (await getAuthProviders(signal)).data.data ?? [],
-    staleTime: Infinity,
+    refetchInterval: (query) => (query.state.data?.some((p) => !p.available) ? REFRESH.fast : false),
+    staleTime: REFRESH.slow,
   });
 }
 

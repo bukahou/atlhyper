@@ -32,12 +32,19 @@ type Taken struct {
 // 先写在目标旁边的临时目录里，核对完好之后才改成目标的名字；没做成时不留下任何东西。
 // 出错时返回 *Problem
 func Take(ctx context.Context, req TakeRequest) (Taken, error) {
-	return taker{freeBytes: freeBytes, copyDatabases: sqlitefile.CopyAtSameInstant}.take(ctx, req)
+	return realTaker().take(ctx, req)
+}
+
+func realTaker() taker {
+	return taker{roles: roles, freeBytes: freeBytes, copyDatabases: sqlitefile.CopyAtSameInstant, inspect: sqlitefile.InspectStandalone}
 }
 
 type taker struct {
+	roles         []Role // 备份哪几个库，主库在前
 	freeBytes     func(dir string) (int64, error)
 	copyDatabases func(ctx context.Context, main sqlitefile.CopyPlan, beside ...sqlitefile.CopyPlan) (time.Time, error)
+	// inspect 核对复制好的一份完不完好，读出表结构版本
+	inspect func(ctx context.Context, path string) (schemaVersion int64, err error)
 }
 
 func (t taker) take(ctx context.Context, req TakeRequest) (Taken, error) {
@@ -48,7 +55,7 @@ func (t taker) take(ctx context.Context, req TakeRequest) (Taken, error) {
 	if err := refuseExisting(target); err != nil {
 		return Taken{}, err
 	}
-	present, size, err := sourceDatabases(ctx, dataFilesOf(databasePath))
+	present, size, err := t.sourceDatabases(ctx, dataFilesOf(databasePath))
 	if err != nil {
 		return Taken{}, err
 	}
@@ -109,7 +116,7 @@ func (t taker) fill(ctx context.Context, dir string, source dataFiles, present [
 	}
 	files := make([]ManifestFile, 0, len(present))
 	for i, role := range present {
-		file, err := describeCopy(ctx, role, plans[i])
+		file, err := t.describeCopy(ctx, role, plans[i])
 		if err != nil {
 			return Manifest{}, err
 		}
@@ -127,8 +134,8 @@ func (t taker) fill(ctx context.Context, dir string, source dataFiles, present [
 
 // describeCopy 核对刚复制的一份、让它落盘，算出说明里的那一行。
 // 副本与源库逐页相同：副本坏了就是源库坏了
-func describeCopy(ctx context.Context, role Role, plan sqlitefile.CopyPlan) (ManifestFile, error) {
-	version, err := sqlitefile.InspectStandalone(ctx, plan.Target)
+func (t taker) describeCopy(ctx context.Context, role Role, plan sqlitefile.CopyPlan) (ManifestFile, error) {
+	version, err := t.inspect(ctx, plan.Target)
 	if err != nil {
 		return ManifestFile{}, failure("核对复制好的库", err)
 	}
@@ -161,10 +168,10 @@ func requireSpace(dir string, free, size int64) error {
 }
 
 // sourceDatabases 要备份哪几个库（主库在前）、合计多大。没有复发日志库不算错：主控下次启动会建
-func sourceDatabases(ctx context.Context, source dataFiles) ([]Role, int64, error) {
+func (t taker) sourceDatabases(ctx context.Context, source dataFiles) ([]Role, int64, error) {
 	var present []Role
 	var total int64
-	for _, role := range roles {
+	for _, role := range t.roles {
 		found, err := exists(source.path(role))
 		if err != nil {
 			return nil, 0, failure("找库文件", err)

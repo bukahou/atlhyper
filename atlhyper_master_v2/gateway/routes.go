@@ -10,6 +10,7 @@
 package gateway
 
 import (
+	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"net/http"
 
 	"AtlHyper/atlhyper_master_v2/probes"
@@ -155,12 +156,12 @@ func (r *Router) registerRoutes() {
 	r.openAuditedOnDemand(mPost, "/api/v2/auth/session/refresh", "revoke", "session", sessionH.Refresh)
 	r.openAuditedOnDemand(mPost, "/api/v2/auth/session/logout", "logout", "user", sessionH.Logout)
 
-	// 外部身份登录（OIDC）：providers 恒注册（未启用时返回空列表，登录框据此隐藏按钮）。
+	// 外部登录：providers 恒注册（未启用时返回空列表，登录页据此不显示按钮）。
 	// 按模块条件注册的组（这里、AI 对话、GitHub）在 FullRouteTable 与测试路由器里都要打开，否则规格与权限守卫看不到
-	r.open(mGet, "/api/v2/auth/providers", r.oidc.Providers)
-	if r.oidc != nil {
-		r.open(mGet, "/api/v2/auth/oidc/start", loginLimited(r.oidc.Start))
-		r.openAudited(mGet, "/api/v2/auth/oidc/callback", "login", "user", loginLimited(r.oidc.Callback))
+	r.open(mGet, "/api/v2/auth/providers", r.externalLogin.Providers)
+	if r.externalLogin != nil {
+		r.open(mGet, externallogin.Mount+"/federation/{provider}/start", loginLimited(r.externalLogin.Begin))
+		r.openAudited(mGet, externallogin.Mount+"/federation/{provider}/callback", "login", "user", loginLimited(r.externalLogin.Finish))
 	}
 
 	// ================================================================

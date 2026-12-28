@@ -41,15 +41,15 @@ func (m *memUsers) UpdateUser(_ context.Context, u *database.User) error {
 
 func lastAdminFixture() *memUsers {
 	return &memUsers{users: map[int64]*database.User{
-		1: {ID: 1, Username: "ops-lead", Role: middleware.RoleAdmin, Status: 1},
-		2: {ID: 2, Username: "viewer", Role: middleware.RoleViewer, Status: 1},
-		3: {ID: 3, Username: "admin", Role: middleware.RoleAdmin, Status: 0}, // 名为 admin 但已禁用
+		1: {ID: 1, Username: "ops-lead", Role: middleware.RoleAdmin, Status: 1, Kind: database.UserKindLocal},
+		2: {ID: 2, Username: "viewer", Role: middleware.RoleViewer, Status: 1, Kind: database.UserKindSocial, Upstream: "google"},
+		3: {ID: 3, Username: "admin", Role: middleware.RoleAdmin, Status: 0, Kind: database.UserKindLocal}, // 名为 admin 但已禁用
 	}}
 }
 
 func post(h http.HandlerFunc, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
-	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 99, Username: "op", Level: middleware.RoleAdmin}))
+	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 99, Name: "op", Level: middleware.RoleAdmin}))
 	rec := httptest.NewRecorder()
 	h(rec, req)
 	return rec

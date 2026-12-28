@@ -62,7 +62,7 @@ func TestAnalyzeHandler_AlreadyRunning(t *testing.T) {
 func TestAnalyzeHandler_Note(t *testing.T) {
 	serve := func(f *fakeTrigger, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/api/v2/aiops/ai/analyze", strings.NewReader(body))
-		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 3, Username: "alice", Level: middleware.RoleOperator}))
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 3, Name: "alice", Level: middleware.RoleOperator}))
 		rec := httptest.NewRecorder()
 		newTriggerHandler(f).AnalyzeHandler(rec, req)
 		return rec

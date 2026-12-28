@@ -62,8 +62,8 @@ func TestAuthMe_RejectedIdentityLooksLikeGuest(t *testing.T) {
 
 func TestAuthMe_LoggedIn(t *testing.T) {
 	users := map[int64]*database.User{7: {ID: 7, Username: "alice", DisplayName: "Alice", Role: middleware.RoleViewer, Status: 1}}
-	got := callAuthMe(t, middleware.Principal{UserID: 7, Username: "alice", Level: middleware.RoleViewer}, users)
-	if got.User == nil || got.User.Username != "alice" || got.User.DisplayName != "Alice" || got.User.Role != middleware.RoleViewer {
+	got := callAuthMe(t, middleware.Principal{UserID: 7, Name: "alice", Level: middleware.RoleViewer}, users)
+	if got.User == nil || got.User.Name != "Alice" || got.User.Username != "alice" || got.User.DisplayName != "Alice" || got.User.Role != middleware.RoleViewer {
 		t.Errorf("user 不对：%+v", got.User)
 	}
 	if got.Level != middleware.RoleViewer || !slices.Contains(got.Permissions, string(middleware.PermLogsRead)) {
@@ -81,7 +81,7 @@ func (failingUserReader) GetUserByID(context.Context, int64) (*database.User, er
 func TestAuthMe_MatchesSpecAndFailsLoudly(t *testing.T) {
 	users := map[int64]*database.User{7: {ID: 7, Username: "ops", DisplayName: "Ops", Email: "ops@example.com", Role: middleware.RoleOperator}}
 	for _, p := range []middleware.Principal{
-		{UserID: 7, Username: "ops", Level: middleware.RoleOperator},
+		{UserID: 7, Name: "ops", Level: middleware.RoleOperator},
 		{Level: middleware.RoleMember},
 	} {
 		req := httptest.NewRequest(http.MethodGet, "/api/v2/auth/me", nil)

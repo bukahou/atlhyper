@@ -10,14 +10,8 @@ export interface LoginRequest {
   password: string;
 }
 
-// 用户信息（登录响应中的 user 字段）
-export interface UserInfo {
-  id: number;
-  username: string;
-  displayName: string;
-  email: string;
-  role: number; // 0=member, 1=viewer, 2=operator, 3=admin
-}
+/** 登录着的人（类型由 api/openapi.yaml 生成）：name 是现成的称呼，页面直接用；username 第三方账号多半没有 */
+export type UserInfo = components["schemas"]["AuthMeUser"];
 
 // 用户列表项（匹配后端 UserDTO JSON 格式）
 /** 用户列表的一行（类型由 api/openapi.yaml 生成）：status 1=启用 0=禁用；lastLoginAt 没登录过没有；lastActiveAdmin 的不能删除、禁用、降级 */

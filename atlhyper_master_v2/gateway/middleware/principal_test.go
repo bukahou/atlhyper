@@ -55,7 +55,7 @@ func TestAuthenticate_NoTokenIsGuest(t *testing.T) {
 func TestAuthenticate_LevelComesFromDatabase(t *testing.T) {
 	v := &fakeVerifier{users: map[string]*database.User{"t-alice": {ID: 7, Username: "alice", Role: RoleViewer, Status: 1}}}
 	p := resolve(t, v, "Bearer t-alice")
-	if p.UserID != 7 || p.Username != "alice" || p.Level != RoleViewer || p.Rejected != "" {
+	if p.UserID != 7 || p.Name != "alice" || p.Level != RoleViewer || p.Rejected != "" {
 		t.Errorf("应取库中角色 Viewer，得到 %+v", p)
 	}
 }
@@ -155,11 +155,11 @@ func TestRequirePermission(t *testing.T) {
 
 // 既有调用方（审计、AI 会话、用户管理）通过这三个函数取身份，语义保持不变。
 func TestContextAccessors_ReadPrincipal(t *testing.T) {
-	ctx := WithPrincipal(context.Background(), Principal{UserID: 9, Username: "bob", Level: RoleOperator})
+	ctx := WithPrincipal(context.Background(), Principal{UserID: 9, Name: "bob", Level: RoleOperator})
 	if id, ok := GetUserID(ctx); !ok || id != 9 {
 		t.Errorf("GetUserID = %d, %v", id, ok)
 	}
-	if name, ok := GetUsername(ctx); !ok || name != "bob" {
+	if name, ok := GetActorName(ctx); !ok || name != "bob" {
 		t.Errorf("GetUsername = %q, %v", name, ok)
 	}
 	if role, ok := GetRole(ctx); !ok || role != RoleOperator {

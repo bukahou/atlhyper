@@ -206,12 +206,12 @@ func (h *UserHandler) managedUser(w http.ResponseWriter, ctx context.Context, id
 		handler.WriteError(w, http.StatusInternalServerError, "查询用户失败")
 		return nil, false
 	}
-	if user == nil || user.IsServiceAccount() {
+	if user == nil || !user.IsPerson() {
 		handler.WriteError(w, http.StatusNotFound, "用户不存在")
 		return nil, false
 	}
 	// 审计「对象」：被改的那个账号（请求体里只有编号）
-	middleware.RecordAuditTarget(ctx, "", user.Username)
+	middleware.RecordAuditTarget(ctx, "", user.Label())
 	return user, true
 }
 

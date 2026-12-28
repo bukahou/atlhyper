@@ -54,7 +54,7 @@ func TestIncidentOwner_Responses(t *testing.T) {
 		mux.HandleFunc("GET /api/v2/users/assignable", h.Assignable)
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
 		if asUser {
-			req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 3, Username: "alice", Level: 2}))
+			req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 3, Name: "alice", Level: 2}))
 		}
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
@@ -109,7 +109,7 @@ func TestIncidentOwner_SeenVersion(t *testing.T) {
 		mux.HandleFunc("POST /api/v2/aiops/incidents/{id}/handoff", h.Handoff)
 		mux.HandleFunc("POST /api/v2/aiops/incidents/{id}/release", h.Release)
 		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
-		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 3, Username: "alice", Level: 2}))
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 3, Name: "alice", Level: 2}))
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		return rec

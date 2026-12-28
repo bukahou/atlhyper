@@ -20,10 +20,10 @@ func (q *UserQuery) GetUserByUsername(ctx context.Context, username string) (*da
 
 // ListUsers 人的账号（用户管理只管人；服务账号另见 ListServiceAccounts）
 func (q *UserQuery) ListUsers(ctx context.Context) ([]*database.User, error) {
-	return q.userRepo.ListHumans(ctx)
+	return q.userRepo.ListPeople(ctx)
 }
 
-// GetUserByUsernameForPasswordLogin 密码登录专用：外部身份账号与服务账号视为不存在
+// GetUserByUsernameForPasswordLogin 密码登录专用：第三方账号与服务账号视为不存在
 func (q *UserQuery) GetUserByUsernameForPasswordLogin(ctx context.Context, username string) (*database.User, error) {
 	return q.userRepo.GetByUsernameForPasswordLogin(ctx, username)
 }
@@ -31,9 +31,4 @@ func (q *UserQuery) GetUserByUsernameForPasswordLogin(ctx context.Context, usern
 // FindUserIDByIdentity 按外部身份（issuer + subject）查本地用户 ID
 func (q *UserQuery) FindUserIDByIdentity(ctx context.Context, issuer, subject string) (int64, bool, error) {
 	return q.identityRepo.FindUserID(ctx, issuer, subject)
-}
-
-// ListFederatedUserIDs 拥有外部身份的用户 ID 集合（用户列表标记用）
-func (q *UserQuery) ListFederatedUserIDs(ctx context.Context) (map[int64]bool, error) {
-	return q.identityRepo.ListFederatedUserIDs(ctx)
 }

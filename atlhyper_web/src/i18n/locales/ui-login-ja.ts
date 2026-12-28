@@ -6,7 +6,8 @@ import type { loginZh } from "./ui-login-zh";
 export const loginJa: typeof loginZh = {
   title: "ログイン",
   desc: "ログイン後、管理者が権限を付与すると、ログの内容と個々のトレースを見たり、AtlHyper に質問したりできます。",
-  continueWith: "{name} でログイン",
+  continueWith: "{name} アカウントでログイン",
+  unavailable: "{name} に一時的に接続できません。復旧するとボタンは自動で使えるようになります。",
   or: "または",
   username: "アカウント",
   password: "パスワード",
@@ -22,7 +23,7 @@ export const loginJa: typeof loginZh = {
   },
   asGuest: "ログインせずにゲストとして見る →",
   signedIn: "{name} としてログインしています",
-  goHome: "概要に戻る →",
+  goOn: "続ける →",
   callback: {
     processing: "ログインを完了しています……",
     failed: "ログインできませんでした",
@@ -30,11 +31,12 @@ export const loginJa: typeof loginZh = {
     tryAgain: "もう一度ログイン",
     errors: {
       cancelled: "ログインは完了しませんでした：ログイン画面でキャンセルされたか、このアカウントのログインが許可されていません。",
-      state: "このログインは期限切れか、別のタブで完了しています。もう一度ログインしてください。",
-      upstream: "認証サービスがこのログインを完了できませんでした（接続できなかったか、エラーが返されました）。しばらくしてから再度お試しください。",
-      disabled: "このアカウントは管理者により無効化されています。",
-      rejected: "この ID では AtlHyper にログインできません。",
-      application: "ログイン処理が完了しませんでした。しばらくしてから再度お試しください。",
+      state: "このログインは無効になりました。時間が経ちすぎたか、すでに使われたか、別のブラウザで開かれています。もう一度ログインしてください。",
+      upstream: "認証サービスがこのログインを完了できませんでした（エラーが返されました）。しばらくしてから再度お試しください。",
+      unavailable: "認証サービスに一時的に接続できません。しばらくしてから再度お試しください。",
+      banned: "このアカウントは管理者により無効化されています。",
+      not_admitted: "このアカウントはログインを許可された一覧にありません。管理者に連絡してください。",
+      internal: "ログイン処理が完了しませんでした。しばらくしてから再度お試しください。",
     },
   },
 };

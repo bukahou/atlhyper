@@ -7,8 +7,10 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/bukahou/akasha/pkg/idp/federation"
+
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master_v2/auth/oidc"
+	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
@@ -62,11 +64,28 @@ func TestAuthPublicEndpoints_MatchSpec(t *testing.T) {
 	}
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/auth/permissions", http.StatusOK, rec.Body.Bytes())
 
-	var none *oidc.Module
+	var none *externallogin.ExternalLogin
 	rec = httptest.NewRecorder()
 	none.Providers(rec, httptest.NewRequest(http.MethodGet, "/api/v2/auth/providers", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%d", rec.Code)
 	}
 	contract.AssertValid(t, http.MethodGet, "/api/v2/auth/providers", http.StatusOK, rec.Body.Bytes())
+}
+
+// 规格里外部登录失败的原因就是内核会给的那七种（页面的说法按规格生成的类型写齐）
+func TestAPISpec_ExternalLoginReasonsMatchKernel(t *testing.T) {
+	spec, err := contract.Spec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var inSpec []string
+	for _, v := range spec.Components.Schemas["ExternalLoginFailureReason"].Value.Enum {
+		inSpec = append(inSpec, v.(string))
+	}
+	kernel := []string{federation.ReasonCancelled, federation.ReasonState, federation.ReasonUpstream, federation.ReasonUnavailable,
+		federation.ReasonBanned, federation.ReasonNotAdmitted, federation.ReasonInternal}
+	if !slices.Equal(inSpec, kernel) {
+		t.Errorf("规格 %v\n内核 %v", inSpec, kernel)
+	}
 }

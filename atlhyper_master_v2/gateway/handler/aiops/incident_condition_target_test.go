@@ -20,7 +20,7 @@ func TestIncidentDetailConditionTargetLevel0(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-1", nil)
 		req.SetPathValue("id", "inc-1")
 		if level >= 0 {
-			req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 2, Username: "u", Level: level}))
+			req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 2, Name: "u", Level: level}))
 		}
 		rec := httptest.NewRecorder()
 		h.Detail(rec, req)

@@ -29,7 +29,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/profiles"
 
 	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/auth/oidc"
+	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	adminHandler "AtlHyper/atlhyper_master_v2/gateway/handler/admin"
@@ -53,7 +53,7 @@ type Server struct {
 	aiService          ai.AIService
 	analyzeTrigger     aiopsHandler.AnalyzeTrigger
 	ghClient           github.Client
-	oidc               *oidc.Module
+	externalLogin      *externallogin.ExternalLogin
 	notifyTester       adminHandler.NotifyTester
 	planner            actions.Planner
 	autonomy           actions.AutonomySettings
@@ -90,13 +90,13 @@ type Config struct {
 	Service        service.Service
 	Sessions       Sessions // 网页登录的会话（必填）
 	Database       *database.DB
-	AIService      ai.AIService                // 可选，nil 表示 AI 功能未启用
-	AnalyzeTrigger aiopsHandler.AnalyzeTrigger // 可选，nil 表示深度分析未启用
-	GitHubClient   github.Client               // 可选，nil 表示 GitHub 集成未配置
-	OIDC           *oidc.Module                // 可选，nil 表示外部身份登录未启用
-	NotifyTester   adminHandler.NotifyTester   // 可选，nil 表示接收人测试发送不可用
-	Planner        actions.Planner             // 可选，nil 表示方案功能没有接上
-	Autonomy       actions.AutonomySettings    // 可选，nil 表示档位设置没有接上
+	AIService      ai.AIService                 // 可选，nil 表示 AI 功能未启用
+	AnalyzeTrigger aiopsHandler.AnalyzeTrigger  // 可选，nil 表示深度分析未启用
+	GitHubClient   github.Client                // 可选，nil 表示 GitHub 集成未配置
+	ExternalLogin  *externallogin.ExternalLogin // 可选，nil 表示外部登录未启用
+	NotifyTester   adminHandler.NotifyTester    // 可选，nil 表示接收人测试发送不可用
+	Planner        actions.Planner              // 可选，nil 表示方案功能没有接上
+	Autonomy       actions.AutonomySettings     // 可选，nil 表示档位设置没有接上
 	// WritingLanguage 后台调查与复盘的写作语言；nil 表示没有接上
 	WritingLanguage handler.WritingLanguageSettings
 	Conditions      alertcond.Conditions    // 可选，nil 表示告警条件没有接上
@@ -142,7 +142,7 @@ func NewServer(cfg Config) *Server {
 		aiService:          cfg.AIService,
 		analyzeTrigger:     cfg.AnalyzeTrigger,
 		ghClient:           cfg.GitHubClient,
-		oidc:               cfg.OIDC,
+		externalLogin:      cfg.ExternalLogin,
 		notifyTester:       cfg.NotifyTester,
 		planner:            cfg.Planner,
 		autonomy:           cfg.Autonomy,
@@ -181,7 +181,7 @@ func (s *Server) Start() error {
 	// 使用 Router 统一管理路由（见 routes.go）
 	router := NewRouter(s.service, s.database, s.aiService, s.analyzeTrigger, s.ghClient, s.sessions)
 	s.router = router
-	router.SetOIDC(s.oidc)
+	router.SetExternalLogin(s.externalLogin)
 	router.SetNotifyTester(s.notifyTester)
 	router.SetPlanner(s.planner)
 	router.SetAutonomy(s.autonomy)

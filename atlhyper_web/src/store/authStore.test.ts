@@ -25,7 +25,10 @@ globalThis.localStorage = {
 } as Storage;
 
 mem.set("token", "old-jwt-placeholder");
+mem.set("user", JSON.stringify({ id: 7, username: "alice", displayName: "", email: "", role: 1 }));
+vi.stubGlobal("window", {}); // 只有浏览器里才读存着的「是谁」
 const { useAuthStore } = await import("./authStore");
+vi.unstubAllGlobals();
 
 describe("旧版本留下的令牌", () => {
   it("加载时清掉 localStorage 里的旧令牌", () => {
@@ -35,13 +38,20 @@ describe("旧版本留下的令牌", () => {
 });
 
 const tokenAtImport = mem.has("token");
+const userAtImport = useAuthStore.getState().user;
+
+describe("旧版本存下的「是谁」", () => {
+  it("没有现成的称呼：先用它存着的显示名或账号名，侧栏不会空着或报错", () => {
+    expect(userAtImport).toMatchObject({ id: 7, name: "alice" });
+  });
+});
 
 /** 权限列表里有没有这一项（组件里用 useCan 读同一份列表） */
 const hasPermission = (permission: string) =>
   (useAuthStore.getState().permissions as string[]).includes(permission);
 
 const guestMe = { user: null, level: 0, permissions: ["cluster.read", "logs.stats.read"] };
-const alice = { id: 7, username: "alice", displayName: "Alice", email: "", role: 1 };
+const alice = { id: 7, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1 as const };
 
 beforeEach(() => {
   mem.clear();
@@ -75,7 +85,7 @@ describe("refreshMe", () => {
 
   it("已登录：用后端的当前用户与权限覆盖本地（角色调整即时反映）", async () => {
     useAuthStore.setState({ user: alice, isAuthenticated: true });
-    const user = { id: 7, username: "alice", displayName: "Alice", email: "", role: 1 };
+    const user = { id: 7, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1 as const };
     getMe.mockResolvedValue({ data: { data: { user, level: 1, permissions: ["cluster.read", "logs.read"] } } });
     await useAuthStore.getState().refreshMe();
     expect(useAuthStore.getState().user?.role).toBe(1);
@@ -169,5 +179,33 @@ describe("外部登录回来", () => {
     expect(await useAuthStore.getState().completeExternalLogin()).toBe(false);
     sessionRenew.mockRejectedValueOnce(new Error("unavailable"));
     expect(await useAuthStore.getState().completeExternalLogin()).toBe(false);
+  });
+});
+
+describe("按后退回来的页面（浏览器整页缓存着、脚本停在离开时的样子）", () => {
+  const restore = () => {
+    vi.stubGlobal("window", {});
+    return useAuthStore.getState().resumeRestoredPage().finally(() => vi.unstubAllGlobals());
+  };
+
+  it("离开之后登录过：换一张令牌跟上", async () => {
+    useAuthStore.setState({ user: null, isAuthenticated: false });
+    mem.set("user", JSON.stringify(alice));
+    sessionRenew.mockReset().mockResolvedValueOnce("access-placeholder");
+    getMe.mockResolvedValue({ data: { data: { user: alice, level: 1, permissions: [] } } });
+    await restore();
+    expect(sessionRenew).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().user).toMatchObject({ id: 7 });
+  });
+
+  it("本来就登录着、或一直没人登录：什么都不做（没登录的人去换令牌会被当成登录过期）", async () => {
+    sessionRenew.mockReset();
+    useAuthStore.setState({ user: alice, isAuthenticated: true });
+    mem.set("user", JSON.stringify(alice));
+    await restore();
+    useAuthStore.setState({ user: null, isAuthenticated: false });
+    mem.delete("user");
+    await restore();
+    expect(sessionRenew).not.toHaveBeenCalled();
   });
 });

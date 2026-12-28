@@ -35,7 +35,7 @@ telemetry:
 # The Master: judges, stores incidents, sends notifications, serves the web UI and the API.
 master:
   imageTag: ""
-  # Address users open AtlHyper at, e.g. https://atlhyper.example.com. Used for links in notifications.
+  # Address users open AtlHyper at, e.g. https://atlhyper.example.com. Used for links in notifications and for sign-in with an external account.
   publicURL: ""
   # IANA time zone used in notifications and investigation reports.
   timezone: UTC

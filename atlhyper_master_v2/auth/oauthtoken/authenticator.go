@@ -64,14 +64,14 @@ func (a *Authenticator) Authenticate(ctx context.Context, raw string) (Caller, e
 	switch {
 	case user == nil:
 		return Caller{}, fmt.Errorf("%w：外部身份指向的账号 %d 不存在", ErrNoMember, userID)
-	case user.IsServiceAccount():
+	case !user.IsPerson():
 		return Caller{}, fmt.Errorf("%w：外部身份指向的是服务账号 %d", ErrNoMember, userID)
 	case user.Status != database.UserStatusActive:
 		return Caller{}, fmt.Errorf("%w：成员 %d 已停用", ErrNoMember, userID)
 	}
 	return Caller{
 		UserID:    user.ID,
-		Username:  user.Username,
+		Name:      user.Label(),
 		Level:     user.Role,
 		ClientID:  token.ClientID,
 		Scopes:    token.Scopes,

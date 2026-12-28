@@ -24,6 +24,16 @@ export function useSessionBootstrap() {
     void refreshMe();
   }, [refreshMe]);
 
+  // 按后退回来的页面可能是浏览器整页缓存着的（不重新加载、脚本停在离开时的样子）：
+  // 离开之后登录过的（如去外部登录又回来）要跟上，不然已登录的人还看到登录表单
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) void useAuthStore.getState().resumeRestoredPage();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
   // 权限没取到：断线时等连上再取（见下），后端在就隔一会儿重取
   const meFailures = useAuthStore((state) => state.meFailures);
   const down = useConnectionStore((state) => state.down);

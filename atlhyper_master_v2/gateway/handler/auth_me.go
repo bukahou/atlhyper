@@ -12,11 +12,18 @@ import (
 
 // AuthMeUser 当前登录用户
 type AuthMeUser struct {
-	ID          int64  `json:"id"`
+	ID int64 `json:"id"`
+	// Name 怎么称呼（现成的，页面直接用）
+	Name string `json:"name"`
+	// Username 用户名；第三方账号多半没有，为空串
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
 	Email       string `json:"email"`
 	Role        int    `json:"role"`
+}
+
+func authMeUser(u *database.User) AuthMeUser {
+	return AuthMeUser{ID: u.ID, Name: u.FriendlyLabel(), Username: u.Username, DisplayName: u.DisplayName, Email: u.Email, Role: u.Role}
 }
 
 // AuthMeResponse 当前主体：访客与身份无效者 user = null、level = 0
@@ -26,13 +33,13 @@ type AuthMeResponse struct {
 	Permissions []string    `json:"permissions"`
 }
 
-// AuthMeUserReader 读取用户资料
 // authMeEnvelope GET /api/v2/auth/me 的响应
 type authMeEnvelope struct {
 	Message string         `json:"message"`
 	Data    AuthMeResponse `json:"data"`
 }
 
+// AuthMeUserReader 读取用户资料
 type AuthMeUserReader interface {
 	GetUserByID(ctx context.Context, id int64) (*database.User, error)
 }
@@ -66,13 +73,8 @@ func (h *AuthMeHandler) Get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if user != nil {
-			resp.User = &AuthMeUser{
-				ID:          user.ID,
-				Username:    user.Username,
-				DisplayName: user.DisplayName,
-				Email:       user.Email,
-				Role:        user.Role,
-			}
+			me := authMeUser(user)
+			resp.User = &me
 		}
 	}
 

@@ -29,6 +29,8 @@ interface AuthStore {
   expire: () => void;
   /** 外部登录回来：登录已建在 Cookie 里，换一张访问令牌并取权限；换不到为 false */
   completeExternalLogin: () => Promise<boolean>;
+  /** 整页从浏览器的缓存里恢复（按后退）：这一页停在没登录的样子、而本地已经记着有人登录时，换一张令牌跟上 */
+  resumeRestoredPage: () => Promise<void>;
   refreshMe: () => Promise<void>;
 }
 
@@ -38,7 +40,9 @@ const readStoredUser = (): UserInfo | null => {
   if (typeof window === "undefined") return null;
   try {
     const raw = localStorage.getItem(USER_KEY);
-    return raw && raw !== "undefined" && raw !== "null" ? (JSON.parse(raw) as UserInfo) : null;
+    const stored = raw && raw !== "undefined" && raw !== "null" ? (JSON.parse(raw) as UserInfo) : null;
+    // 以前的版本存的没有 name：先用它存着的显示名，取到当前主体后换成后端给的
+    return stored && !stored.name ? { ...stored, name: stored.displayName || stored.username || "" } : stored;
   } catch {
     return null;
   }
@@ -111,6 +115,10 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     if (!token) return false;
     await get().refreshMe();
     return true;
+  },
+
+  resumeRestoredPage: async () => {
+    if (!get().user && readStoredUser()) await get().completeExternalLogin();
   },
 
   refreshMe: async () => {

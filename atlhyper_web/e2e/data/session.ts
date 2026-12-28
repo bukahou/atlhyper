@@ -5,7 +5,7 @@ import { ago, DAY, HOUR } from "./time";
 
 export const CLUSTER = "demo";
 
-export const admin: Schemas["AuthMeUser"] = { id: 1, username: "admin", displayName: "Admin", email: "admin@example.com", role: 3 };
+export const admin: Schemas["AuthMeUser"] = { id: 1, name: "Admin", username: "admin", displayName: "Admin", email: "admin@example.com", role: 3 };
 
 type Permission = Schemas["Permission"];
 const PERMISSION_TABLE = (PERMISSIONS as Permission[]).map((permission) => ({ permission, minLevel: minLevelOf(permission) }));
@@ -36,7 +36,7 @@ export const conversations: Schemas["AIConversation"][] = [
 export const sessionData = {
   "GET /api/v2/auth/me": me(admin),
   "POST /api/v2/auth/session/refresh": { message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user: admin } },
-  "GET /api/v2/auth/providers": { message: "ok", data: [{ id: "oidc", displayName: "Example ID" }] },
+  "GET /api/v2/auth/providers": { message: "ok", data: [{ id: "google", displayName: "Google", available: true }] },
   "GET /api/v2/auth/permissions": {
     message: "ok",
     data: { levels: [0, 1, 2, 3], rows: PERMISSION_TABLE },

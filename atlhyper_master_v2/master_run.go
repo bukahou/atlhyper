@@ -88,6 +88,11 @@ func (m *Master) Run(ctx context.Context) error {
 		}
 	}
 
+	// 外部登录在后台取上游的发现文档：取不到只是暂时用不了它，不影响启动与健康检查
+	if m.externalLogin != nil {
+		m.externalLogin.Start()
+	}
+
 	// 启动 Gateway
 	if err := m.gateway.Start(); err != nil {
 		return fmt.Errorf("failed to start gateway: %w", err)
@@ -135,6 +140,9 @@ func (m *Master) Stop() error {
 		}
 	})
 	entries.Wait()
+	if m.externalLogin != nil {
+		m.externalLogin.Stop()
+	}
 
 	// 停止 AgentSDK：在 Gateway 之后，页面还在等的查询要靠它收结果
 	if err := m.agentSDK.Stop(); err != nil {

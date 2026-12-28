@@ -313,7 +313,7 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 | `agent.kubelet.enabled` | `true` | How much CPU and memory Pods and containers use and how full volumes are, read by each Agent from the kubelet of its own node; `false` turns this off, and the Agents have no Kubernetes account at all |
 | `station.collector.scrape.ciliumEnvoy` | `false` | Ingress metrics for SLO; only the Cilium Gateway API is supported so far. The Gateway can be in any namespace; Cilium itself must be in `kube-system`, with Envoy as its own DaemonSet (`cilium-envoy`) and its metrics on port 9964, as Cilium installs them by default |
 | `station.collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
-| `master.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as sign-in through OpenID Connect |
+| `master.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as [sign-in with an external account](#sign-in-with-an-external-account) |
 
 #### Use the node_exporter you already have
 
@@ -404,6 +404,10 @@ After `git pull` the chart installs the newer version. If you set `image.tag` yo
 
 **What stays the same.** The keys and the volumes: the chart reads the existing Secret, and rendering fails rather than generating new keys when it cannot find it. These values are fixed after the first installation: the release name (the volumes and the Secret are named after it), `clusterId`, `admin.username`, `station.retention`, and the StorageClass of the volumes.
 
+**A backup before the database changes.** When a new version has to change the tables, the Master first writes a backup to its own volume, `/app/data/before-upgrade-v<old schema version>-<time>`, and keeps the last two. [Restore a backup](#restore-a-backup) works with it. When there is no room for it, the Master neither changes the database nor starts, and the error says how much space it needs. It does not replace your own [backup](#back-up): it is lost together with the volume.
+
+**If people sign in through OpenID Connect**, versions with `MASTER_OIDC_PROVIDER_ID` use another redirect URI. Before the upgrade, add the new one at the provider and set `MASTER_PUBLIC_URL`, as described under [Sign in with an external account](#sign-in-with-an-external-account); until both are right, nobody can sign in that way, or the Master does not start. `MASTER_OIDC_REDIRECT_URL` and `MASTER_OIDC_COOKIE_SECURE` are no longer used. Existing accounts are recognized as long as the issuer stays the same.
+
 **A larger volume.** Volumes can grow when their StorageClass allows it, but never shrink. For the Master the value is `master.persistence.size`.
 
 ```bash
@@ -426,6 +430,7 @@ In v3 one Agent per cluster did what the Station does now, next to separate Pods
 - **What stays:** users, settings, incidents and the audit log. The address applications send their data to is the same, so they need no change.
 - **What starts empty:** traces, logs and metrics, with everything the pages calculate from them, such as the SLO history. The old volume is neither deleted nor used. Step 4 shows how to keep using it. With an external ClickHouse nothing changes here.
 - **What is gone:** the Services `atlhyper-clickhouse` and `atlhyper-node-exporter`, and port 9100 on the nodes. If something of yours reads them, such as Grafana or Prometheus, give it another source first. The Service `atlhyper-web` is gone too: the Master serves the web UI now, at port 8080 of `atlhyper-controller`. The Ingress or HTTPRoute of the chart follows by itself; one you made yourself has to point there.
+- **What you have to change:** if people sign in through OpenID Connect, the redirect URI, see [Upgrade](#upgrade).
 
 **1. Check the cluster.** It needs Kubernetes 1.29 or later, and room for a second telemetry volume (20 GiB by default).
 
@@ -716,12 +721,16 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_GATEWAY_PORT` | No | `8080` | Web/API port |
 | `MASTER_AGENTSDK_PORT` | No | `8081` | Port the Stations connect to |
 | `MASTER_DB_PATH` | No | `data/master.db` | SQLite file, relative to the working directory (`/app/data/master.db` in the image). The incident journal `incident-journal.db` sits in the same directory |
-| `MASTER_PUBLIC_URL` | No | - | Address users open AtlHyper at (e.g. `https://atlhyper.example.com`); used for incident links in notifications |
+| `MASTER_PUBLIC_URL` | No | - | Address users open AtlHyper at (e.g. `https://atlhyper.example.com`); used for incident links in notifications and for the redirect URI of [external sign-in](#sign-in-with-an-external-account) |
 | `MASTER_TIMEZONE` | No | `UTC` | IANA time zone used to display times in notifications; storage and APIs always use UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | No | - | Header in which the outermost entry point (such as a CDN) writes the real client address. Empty means the TCP peer address is used. Do not use `X-Forwarded-For`; clients can forge it |
 | `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_MAX_BODY_KB` | No | see config | Request limits of the web API |
 | `MASTER_SESSION_ACCESS_TTL`, `MASTER_SESSION_IDLE_TIMEOUT`, `MASTER_SESSION_MAX_LIFETIME` | No | see config | Web session lifetimes. The page renews the access token in the background with a refresh token in an `HttpOnly` cookie. Logging out or disabling an account ends its sessions immediately |
-| `MASTER_OIDC_ISSUER` | No | - | Enables sign-in through an OpenID Connect provider. When set, `MASTER_OIDC_CLIENT_ID`, `MASTER_OIDC_CLIENT_SECRET`, `MASTER_OIDC_REDIRECT_URL` (`https://<web-host>/api/v2/auth/oidc/callback`) and `MASTER_OIDC_COOKIE_SECRET` (at least 32 bytes) are required. `MASTER_OIDC_DISPLAY_NAME` sets the button text |
+| `MASTER_OIDC_ISSUER` | No | - | Enables sign-in through an OpenID Connect provider, see [Sign in with an external account](#sign-in-with-an-external-account). When set, `MASTER_OIDC_CLIENT_ID`, `MASTER_OIDC_CLIENT_SECRET`, `MASTER_OIDC_COOKIE_SECRET` (at least 32 bytes) and `MASTER_PUBLIC_URL` are required |
+| `MASTER_OIDC_PROVIDER_ID` | No | `sso` | Name of the provider in the redirect URI and behind the names of its accounts; lowercase letters, digits, `-` and `_` |
+| `MASTER_OIDC_DISPLAY_NAME` | No | `SSO` | Name on the sign-in button |
+| `MASTER_OIDC_ALLOWED_EMAILS`, `MASTER_OIDC_ALLOWED_DOMAINS` | No | - | Comma-separated addresses and domains that may sign in for the first time; empty means everyone |
+| `MASTER_OIDC_IDENTITY_KEY` | No | the issuer | Issuer that external accounts are stored under. Only needed when the provider's issuer changes |
 | `MASTER_AGENT_AUTH_MODE` | No | `enforce` | Check of the token a Station sends: `off` / `warn` / `enforce`. Any other value fails startup |
 | `MASTER_BOOTSTRAP_CLUSTER_ID`, `MASTER_BOOTSTRAP_AGENT_TOKEN` | No | - | Register one cluster on first start, so its Station can connect without signing in first; used by the Helm chart. Set both or none. The token is `atlk_` followed by 43 or more letters, digits, `-` or `_`. Ignored once a cluster has been registered |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | No | see config | Maximum size of one snapshot |
@@ -751,6 +760,49 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `AGENT_PROBE_INTERVAL`, `AGENT_PROBE_TIMEOUT`, `AGENT_PROBE_CONFIG_INTERVAL` | No | see config | External probe timing; each domain's own interval is set in the web UI |
 | `AGENT_HEALTH_ADDR` | No | `:8082` | Health check address |
 | `AGENT_LOG_LEVEL`, `AGENT_LOG_FORMAT` | No | `info`, `text` | Log level and format |
+
+### Sign in with an external account
+
+Next to username and password, people can sign in with Google or with any other OpenID Connect provider. The example uses Google.
+
+**1. Register AtlHyper at the provider.** In the Google Cloud console, open **Google Auth Platform → Clients** and create a client of the type **Web application** with one authorized redirect URI:
+
+```text
+https://atlhyper.example.com/api/v2/auth/federation/google/callback
+```
+
+It is `<MASTER_PUBLIC_URL>/api/v2/auth/federation/<MASTER_OIDC_PROVIDER_ID>/callback` and has to match to the letter; the Master writes it to its log when it starts. Copy the client ID and the client secret.
+
+**2. Configure the Master.** With the Helm chart, put the two secrets into a Secret of your own and the rest into your values:
+
+```bash
+kubectl -n atlhyper create secret generic atlhyper-oidc \
+  --from-literal=client-secret='<client-secret>' --from-literal=cookie-secret="$(openssl rand -hex 32)"
+```
+
+```yaml
+master:
+  publicURL: https://atlhyper.example.com
+  extraEnv:
+    - { name: MASTER_OIDC_ISSUER, value: "https://accounts.google.com" }
+    - { name: MASTER_OIDC_PROVIDER_ID, value: google }
+    - { name: MASTER_OIDC_DISPLAY_NAME, value: Google }
+    - { name: MASTER_OIDC_CLIENT_ID, value: "<client-id>" }
+    - name: MASTER_OIDC_CLIENT_SECRET
+      valueFrom: { secretKeyRef: { name: atlhyper-oidc, key: client-secret } }
+    - name: MASTER_OIDC_COOKIE_SECRET
+      valueFrom: { secretKeyRef: { name: atlhyper-oidc, key: cookie-secret } }
+```
+
+The issuer has to be exactly the one in the provider's discovery document, including a slash at the end if there is one. Other providers work the same way with their own issuer; choose a short provider ID, because it is part of the redirect URI.
+
+**Who can sign in.** Anyone with an account at the provider. A new account has level 0, the same as a visitor, until an administrator raises it in **Settings → Members**. To let in only some people, set `MASTER_OIDC_ALLOWED_EMAILS` (addresses) or `MASTER_OIDC_ALLOWED_DOMAINS` (domains without their subdomains), both comma-separated; the provider must have verified the address. The lists are checked when somebody signs in for the first time. To keep out a person who already has an account, disable it in **Settings → Members**.
+
+**Separate from local accounts.** An external account has no password here and is never merged with a local account, even when the email address is the same. Its name is whatever the person entered at the provider, so the audit log and the pages always add the provider, as in `Alice (google)`.
+
+**When the provider cannot be reached**, only this way of signing in is affected: its button says so and works again by itself.
+
+**When the provider's issuer changes** but its users stay the same, set `MASTER_OIDC_IDENTITY_KEY` to the old issuer, so that existing accounts are still recognized. Otherwise leave it unset, and do not change it later.
 
 ### Lost encryption key
 
@@ -782,7 +834,7 @@ atlhyper/
 │   ├── actions/            #   Change plans (approval, execution, watching, revert)
 │   ├── notifier/           #   Notification pipeline and channels
 │   ├── mcpserver/          #   MCP endpoint
-│   ├── auth/               #   Sessions, OIDC, tokens
+│   ├── auth/               #   Sessions, external sign-in, tokens
 │   └── ...                 #   One directory per feature: changes, errorgroups, capacity,
 │                           #   probes, slo, postmortem, profiles, genai, insight, github, ...
 │
@@ -869,7 +921,7 @@ Visitors who are not signed in have level 0. If that data should not be visible,
 
 ### Other measures
 
-- **Sign-in** — Local accounts (bcrypt) or an OpenID Connect provider. A first OIDC sign-in creates a level 0 member. The role and account status are read from the database on every request, not trusted from the token. Login attempts are rate-limited and audited.
+- **Sign-in** — Local accounts (bcrypt) or an OpenID Connect provider. The first sign-in with an external account creates a level 0 member; it is never matched to a local account. The role and account status are read from the database on every request, not trusted from the token. Login attempts are rate-limited and audited.
 - **Secrets** — Secret values are read through the Station only when an Admin asks for them, and each read is written to the audit log. No level can see AtlHyper’s own credentials, or change the image or replica count of AtlHyper’s own workloads from the web UI.
 - **Audit** — Logins, operations, plan approvals, setting changes and reads of sensitive content are audited.
 - **Stored credentials** — Model API keys and notification credentials are encrypted in the database with `MASTER_ENCRYPTION_KEY`. Cluster tokens and service-account tokens are stored only as hashes and shown once when issued.

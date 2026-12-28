@@ -40,13 +40,19 @@ export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]
             cells: {
               user: (
                 <span className="two">
-                  <b>{u.displayName || u.username}</b>
-                  <small className="mono">{u.username}</small>
+                  <b>{u.name}</b>
+                  {/* 第三方账号没有账号名：写它的邮箱（只有能管用户的人看得到这一页），再没有就写明没有 */}
+                  {u.username ? <small className="mono">{u.username}</small> : <small>{u.email || m.noUsername}</small>}
                 </span>
               ),
-              login: u.federated ? m.loginFederated : m.loginPassword,
+              login: u.kind === "social" ? (
+                <span className="two">
+                  <span>{m.loginSocial}</span>
+                  <small className="mono">{u.upstream}</small>
+                </span>
+              ) : m.loginPassword,
               level: real ? (
-                <select className="input sel" value={u.role} disabled={pinned} title={pinned ? m.lastAdminHint : undefined} aria-label={`${m.colLevel}: ${u.username}`} onChange={(e) => {
+                <select className="input sel" value={u.role} disabled={pinned} title={pinned ? m.lastAdminHint : undefined} aria-label={`${m.colLevel}: ${u.name}`} onChange={(e) => {
                   const role = parseUserRole(e.target.value);
                   if (role !== null) h.onRole(u, role);
                 }}>

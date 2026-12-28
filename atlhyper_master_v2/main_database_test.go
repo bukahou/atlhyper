@@ -3,6 +3,7 @@ package atlhyper_master_v2
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -10,9 +11,12 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/backup"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitefile"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
 	"AtlHyper/common/logger/loggertest"
 )
 
@@ -216,5 +220,53 @@ func TestOpenMainDatabase_RefusesUnfinishedRestore(t *testing.T) {
 	}
 	if _, err := openMainDBForTest(t, mainDBConfig(path, mainDBKeyA)); err != nil {
 		t.Errorf("还原做完之后应照常启动：%v", err)
+	}
+}
+
+// 主控启动时要升级已有的库：先自动留一份备份；留不成就不升级、启动失败，写明缘由，库还是原来的版本
+func TestOpenMainDatabase_BacksUpBeforeUpgrade(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "master.db")
+	db, err := openMainDBKeepOpen(t, mainDBConfig(path, mainDBKeyA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	latest := db.SchemaVersion
+	backups := func() []string {
+		t.Helper()
+		found, err := filepath.Glob(filepath.Join(filepath.Dir(path), "before-upgrade-v*"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	if len(backups()) != 0 {
+		t.Fatalf("新装的空库不该留：%v", backups())
+	}
+	if err := db.Conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	sqlitetest.Downgrade(t, path, latest-1)
+
+	realKeep := keepBeforeUpgrade
+	t.Cleanup(func() { keepBeforeUpgrade = realKeep })
+	keepBeforeUpgrade = func(context.Context, string, backup.Program) (*backup.Taken, error) {
+		return nil, &backup.Problem{Code: backup.CodeNoSpace, Message: "空间不够：要 20.0 MiB"}
+	}
+	_, err = openMainDBForTest(t, mainDBConfig(path, mainDBKeyA))
+	var problem *backup.Problem
+	if !errors.As(err, &problem) || problem.Code != backup.CodeNoSpace || !strings.Contains(err.Error(), "没有升级") || !strings.Contains(err.Error(), "要 20.0 MiB") {
+		t.Errorf("备份留不成时应启动失败并写明缘由：%v", err)
+	}
+	keepBeforeUpgrade = realKeep
+	if version, _, err := sqlitefile.LiveSchemaVersion(context.Background(), path); err != nil || version != latest-1 {
+		t.Fatalf("没留成备份却升级了：第 %d 版 %v", version, err)
+	}
+
+	db, err = openMainDBForTest(t, mainDBConfig(path, mainDBKeyA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if db.SchemaVersion != latest || len(backups()) != 1 || !strings.Contains(backups()[0], fmt.Sprintf("before-upgrade-v%d-", latest-1)) {
+		t.Errorf("版本 %d，备份 %v", db.SchemaVersion, backups())
 	}
 }

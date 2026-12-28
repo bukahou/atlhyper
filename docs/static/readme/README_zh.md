@@ -312,7 +312,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 | `agent.kubelet.enabled` | `true` | Pod 与容器用了多少 CPU、内存，存储卷用了多少，由每个 Agent 向自己那台节点的 kubelet 读；`false` 时不采，Agent 也就没有任何 Kubernetes 账号 |
 | `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用的入口指标；目前只支持 Cilium 的 Gateway API。Gateway 在哪个命名空间都行；Cilium 自己要装在 `kube-system`，Envoy 单独跑成一个 DaemonSet（`cilium-envoy`），指标端口是 9964，这些都是 Cilium 装出来的默认样子 |
 | `station.collector.scrape.ciliumDrops` | `false` | 各节点丢了多少包、为什么，来自 Cilium 的 Hubble（要先打开它的 `drop` 指标）；只作参考，不会告警 |
-| `master.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如用 OpenID Connect 登录 |
+| `master.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如[用外部账号登录](#用外部账号登录) |
 
 #### 用已有的 node_exporter
 
@@ -403,6 +403,10 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 **不会变的。** 密钥与存储卷：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名（存储卷与 Secret 用它起名）、`clusterId`、`admin.username`、`station.retention`、存储卷的 StorageClass。
 
+**改数据库之前先留一份备份。** 新版本要改表结构时，主控先往自己的卷里写一份备份，`/app/data/before-upgrade-v<旧的表结构版本>-<时刻>`，只留最近两份，[还原备份](#还原备份)认得它。放不下时，主控既不改库也不启动，报错里写明要多少空间。它不能代替你自己的[备份](#备份)：卷没了它也没了。
+
+**用 OpenID Connect 登录的**，有 `MASTER_OIDC_PROVIDER_ID` 的版本换了重定向 URI。升级之前先在那边加上新的，并设好 `MASTER_PUBLIC_URL`，做法见[用外部账号登录](#用外部账号登录)；两样没弄对之前，这种登录用不了，或主控起不来。`MASTER_OIDC_REDIRECT_URL` 与 `MASTER_OIDC_COOKIE_SECURE` 不再使用。issuer 没变的，以前的账号照旧认得出来。
+
 **加大存储卷。** StorageClass 允许时可以加大，不能缩小。主控的那个卷是 `master.persistence.size`。
 
 ```bash
@@ -425,6 +429,7 @@ kubectl -n atlhyper rollout restart statefulset/atlhyper-station
 - **保留的：** 用户、设置、事件、审计。应用发数据的地址没变，应用不用改。
 - **从空的开始的：** 链路、日志、指标，以及页面从它们算出来的东西，如 SLO 的历史。旧的卷不会被删，也不再使用；想接着用，见第 4 步。用外部 ClickHouse 的，这一条没有变化。
 - **没有了的：** `atlhyper-clickhouse` 与 `atlhyper-node-exporter` 两个 Service，以及节点上的 9100 端口。你自己有别的东西在读它们（如 Grafana、Prometheus）时，先给它换一个来源。`atlhyper-web` 这个 Service 也没有了：网页现在由主控给，在 `atlhyper-controller` 的 8080 端口。安装包建的 Ingress 或 HTTPRoute 会自己跟过去；你自己建的要改到那里。
+- **要你改的：** 用 OpenID Connect 登录的，重定向 URI 换了，见[升级](#升级)。
 
 **1. 看集群行不行。** 要 Kubernetes 1.29 或更新，还要放得下第二个遥测数据卷（默认 20 GiB）。
 
@@ -715,12 +720,16 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
 | `MASTER_AGENTSDK_PORT` | 否 | `8081` | Station 连接用的端口 |
 | `MASTER_DB_PATH` | 否 | `data/master.db` | SQLite 文件，相对工作目录（镜像里是 `/app/data/master.db`）；复发日志库 `incident-journal.db` 在同一目录 |
-| `MASTER_PUBLIC_URL` | 否 | - | 用户访问 AtlHyper 的地址（如 `https://atlhyper.example.com`），用于在通知里附上事件链接 |
+| `MASTER_PUBLIC_URL` | 否 | - | 用户访问 AtlHyper 的地址（如 `https://atlhyper.example.com`），用于在通知里附上事件链接，以及算出[外部登录](#用外部账号登录)的重定向 URI |
 | `MASTER_TIMEZONE` | 否 | `UTC` | 通知里显示时间用的 IANA 时区；存储和接口一律用 UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | 否 | - | 最外层入口（如 CDN）写入真实客户端地址的头名。为空时取 TCP 对端地址。不要用 `X-Forwarded-For`，客户端可以伪造 |
 | `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_MAX_BODY_KB` | 否 | 见配置 | Web API 的请求限制 |
 | `MASTER_SESSION_ACCESS_TTL`、`MASTER_SESSION_IDLE_TIMEOUT`、`MASTER_SESSION_MAX_LIFETIME` | 否 | 见配置 | 网页会话的有效期。页面在后台用 `HttpOnly` Cookie 里的刷新令牌续期访问令牌。退出登录或停用账号会立即结束其会话 |
-| `MASTER_OIDC_ISSUER` | 否 | - | 启用通过 OpenID Connect 提供方登录。设置后 `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_REDIRECT_URL`（`https://<web-host>/api/v2/auth/oidc/callback`）和 `MASTER_OIDC_COOKIE_SECRET`（至少 32 字节）为必填。`MASTER_OIDC_DISPLAY_NAME` 设置登录按钮的文字 |
+| `MASTER_OIDC_ISSUER` | 否 | - | 启用通过 OpenID Connect 服务登录，见[用外部账号登录](#用外部账号登录)。设置后 `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_COOKIE_SECRET`（至少 32 字节）与 `MASTER_PUBLIC_URL` 为必填 |
+| `MASTER_OIDC_PROVIDER_ID` | 否 | `sso` | 上游名：在重定向 URI 里，也跟在外部账号的名字后面；小写字母、数字、`-` 与 `_` |
+| `MASTER_OIDC_DISPLAY_NAME` | 否 | `SSO` | 登录按钮上的名字 |
+| `MASTER_OIDC_ALLOWED_EMAILS`、`MASTER_OIDC_ALLOWED_DOMAINS` | 否 | - | 允许第一次登录的邮箱与域名，逗号分隔；都不填 = 谁都能 |
+| `MASTER_OIDC_IDENTITY_KEY` | 否 | 与 issuer 相同 | 外部账号记在哪个签发方名下。只有那边换了 issuer 时才用填 |
 | `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Station 令牌的校验：`off` / `warn` / `enforce`，其他值启动失败 |
 | `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | 否 | - | 首次启动时登记一个集群，它的 Station 不用先登录签发令牌就能连上；安装包用它。两个一起给，或都不给。令牌是 `atlk_` 后面至少 43 个字母、数字、`-` 或 `_`。登记过集群之后不再起作用 |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | 否 | 见配置 | 单份快照的大小上限 |
@@ -750,6 +759,49 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `AGENT_PROBE_INTERVAL`、`AGENT_PROBE_TIMEOUT`、`AGENT_PROBE_CONFIG_INTERVAL` | 否 | 见配置 | 外部探测的时间设置；每个域名自己的间隔在网页上设定 |
 | `AGENT_HEALTH_ADDR` | 否 | `:8082` | 健康检查地址 |
 | `AGENT_LOG_LEVEL`、`AGENT_LOG_FORMAT` | 否 | `info`、`text` | 日志级别与格式 |
+
+### 用外部账号登录
+
+除了账号密码，还可以用 Google 或任何标准的 OpenID Connect 服务登录。下面以 Google 为例。
+
+**1. 在那边登记 AtlHyper。** 在 Google Cloud 控制台打开 **Google Auth Platform → 客户端**，建一个 **Web 应用** 类型的客户端，「已获授权的重定向 URI」填一条：
+
+```text
+https://atlhyper.example.com/api/v2/auth/federation/google/callback
+```
+
+它就是 `<MASTER_PUBLIC_URL>/api/v2/auth/federation/<MASTER_OIDC_PROVIDER_ID>/callback`，要逐字一致；主控启动时会把它写进日志。记下客户端 ID 与客户端密钥。
+
+**2. 配置主控。** 用安装包的，两个密钥放进自己的一个 Secret，其余写进 values：
+
+```bash
+kubectl -n atlhyper create secret generic atlhyper-oidc \
+  --from-literal=client-secret='<client-secret>' --from-literal=cookie-secret="$(openssl rand -hex 32)"
+```
+
+```yaml
+master:
+  publicURL: https://atlhyper.example.com
+  extraEnv:
+    - { name: MASTER_OIDC_ISSUER, value: "https://accounts.google.com" }
+    - { name: MASTER_OIDC_PROVIDER_ID, value: google }
+    - { name: MASTER_OIDC_DISPLAY_NAME, value: Google }
+    - { name: MASTER_OIDC_CLIENT_ID, value: "<client-id>" }
+    - name: MASTER_OIDC_CLIENT_SECRET
+      valueFrom: { secretKeyRef: { name: atlhyper-oidc, key: client-secret } }
+    - name: MASTER_OIDC_COOKIE_SECRET
+      valueFrom: { secretKeyRef: { name: atlhyper-oidc, key: cookie-secret } }
+```
+
+issuer 要与那边的发现文档里写的逐字相同，末尾有斜杠就带上。别的服务做法一样，换成它自己的 issuer；上游名起短一点，它在重定向 URI 里。
+
+**谁能登录。** 在那边有账号的都能。新账号是 0 级，与访客看到的一样，由管理员在**设置 → 成员**里调高。只想让一部分人进来，设 `MASTER_OIDC_ALLOWED_EMAILS`（邮箱）或 `MASTER_OIDC_ALLOWED_DOMAINS`（域名，不含子域名），都用逗号分隔；邮箱要那边说验证过。名单只在一个人第一次登录时看；已经有账号的要挡在外面，在**设置 → 成员**里停用他。
+
+**与本地账号互不相干。** 外部账号在这里没有密码，邮箱相同也不会和本地账号合成一个。它的名字是本人在那边随便填的，所以审计与各个页面总在后面带上上游名，如 `Alice (google)`。
+
+**连不上那边时**，只影响这一种登录：按钮会写明，恢复后自己又能用。
+
+**那边换了 issuer 的地址**、而人都没变时，把 `MASTER_OIDC_IDENTITY_KEY` 设成原来的 issuer，以前的账号才认得出来。平时不用填，填了就不要再改。
 
 ### 加密密钥丢了
 
@@ -781,7 +833,7 @@ atlhyper/
 │   ├── actions/            #   改动方案（批准、执行、观察、改回）
 │   ├── notifier/           #   通知管道与渠道
 │   ├── mcpserver/          #   MCP 入口
-│   ├── auth/               #   会话、OIDC、令牌
+│   ├── auth/               #   会话、外部登录、令牌
 │   └── ...                 #   每个功能一个目录：changes、errorgroups、capacity、
 │                           #   probes、slo、postmortem、profiles、genai、insight、github ……
 │
@@ -868,7 +920,7 @@ Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
 
 ### 其他措施
 
-- **登录** — 本地账号（bcrypt），或 OpenID Connect 提供方。第一次通过 OIDC 登录时建立 0 级成员。每个请求都从数据库读取当前的等级和账号状态，不信任令牌里的内容。登录尝试有频率限制并记入审计。
+- **登录** — 本地账号（bcrypt），或 OpenID Connect 服务。第一次用外部账号登录时建立 0 级成员，不会和本地账号对上。每个请求都从数据库读取当前的等级和账号状态，不信任令牌里的内容。登录尝试有频率限制并记入审计。
 - **Secret** — Secret 的值只在 Admin 请求时经 Station 读取，每次读取都写进审计日志。AtlHyper 自己的凭据哪一级都看不到，它自己的工作负载也不能在页面上换镜像、改副本数。
 - **审计** — 登录、操作、方案的批准、设置的改动以及敏感内容的读取都会记入审计。
 - **库中的凭据** — 模型 API Key 和通知用的凭据用 `MASTER_ENCRYPTION_KEY` 加密存储。集群令牌和服务账号令牌只存哈希，签发时只显示一次。

@@ -45,9 +45,9 @@ func (f *fakeMemberAuthenticator) Authenticate(_ context.Context, token string) 
 	f.mu.Unlock()
 	switch token {
 	case memberTokenLevel1:
-		return oauthtoken.Caller{UserID: 31, Username: "member-one", Level: 1, ClientID: "example-client", Scopes: []string{"read"}, ExpiresAt: time.Now().Add(time.Hour)}, nil
+		return oauthtoken.Caller{UserID: 31, Name: "member-one", Level: 1, ClientID: "example-client", Scopes: []string{"read"}, ExpiresAt: time.Now().Add(time.Hour)}, nil
 	case memberTokenLevel3:
-		return oauthtoken.Caller{UserID: 33, Username: "member-admin", Level: 3, ClientID: "example-client", Scopes: []string{"read"}, ExpiresAt: time.Now().Add(time.Hour)}, nil
+		return oauthtoken.Caller{UserID: 33, Name: "member-admin", Level: 3, ClientID: "example-client", Scopes: []string{"read"}, ExpiresAt: time.Now().Add(time.Hour)}, nil
 	case memberTokenScope:
 		return oauthtoken.Caller{}, oauthtoken.ErrInsufficientScope
 	case memberTokenNone:
@@ -291,7 +291,7 @@ func TestOAuth_RequiresConfig(t *testing.T) {
 func TestOAuth_EndToEndWithSignedToken(t *testing.T) {
 	as := oauthtokentest.Start(t)
 	accounts := &memberAccounts{users: map[int64]*database.User{
-		51: {ID: 51, Username: "member-e2e", Role: 1, Status: database.UserStatusActive, Kind: database.UserKindHuman},
+		51: {ID: 51, DisplayName: "Member", Upstream: "example", Role: 1, Status: database.UserStatusActive, Kind: database.UserKindSocial},
 	}}
 	verifier, err := oauthtoken.NewAuthenticator(oauthtoken.Config{
 		Issuer: oauthtokentest.Issuer, JWKSURL: as.JWKSURL, Resource: oauthtokentest.Resource, RequiredScope: ScopeRead,
@@ -309,7 +309,7 @@ func TestOAuth_EndToEndWithSignedToken(t *testing.T) {
 		t.Errorf("1 级成员应看到 detail: %v", got)
 	}
 	callTool(t, session, "status", map[string]any{})
-	if entries := h.audit.all(); len(entries) != 1 || entries[0].UserID != 51 || entries[0].Username != "member-e2e" {
+	if entries := h.audit.all(); len(entries) != 1 || entries[0].UserID != 51 || entries[0].Username != "Member (example)" {
 		t.Errorf("审计应记成成员: %+v", entries)
 	}
 

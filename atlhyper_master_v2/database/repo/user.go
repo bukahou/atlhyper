@@ -18,7 +18,7 @@ func newUserRepo(db *sql.DB, dialect database.UserDialect) *userRepo {
 	return &userRepo{db: db, dialect: dialect}
 }
 
-// Create 建人的账号：方言一律写 kind = human
+// Create 建本地账号：方言一律写 kind = local
 func (r *userRepo) Create(ctx context.Context, user *database.User) error {
 	query, args := r.dialect.Insert(user)
 	result, err := r.db.ExecContext(ctx, query, args...)
@@ -27,7 +27,7 @@ func (r *userRepo) Create(ctx context.Context, user *database.User) error {
 	}
 	id, _ := result.LastInsertId()
 	user.ID = id
-	user.Kind = database.UserKindHuman
+	user.Kind = database.UserKindLocal
 	return nil
 }
 
@@ -37,10 +37,20 @@ func (r *userRepo) Update(ctx context.Context, user *database.User) error {
 	return err
 }
 
+// Delete 外部身份与账号同一个事务里删：只删掉一边的话，这个人再登录时要么撞唯一约束，要么指向不存在的账号
 func (r *userRepo) Delete(ctx context.Context, id int64) error {
-	query, args := r.dialect.Delete(id)
-	_, err := r.db.ExecContext(ctx, query, args...)
-	return err
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() // 提交后为空操作
+	for _, statement := range []func(int64) (string, []any){r.dialect.DeleteIdentities, r.dialect.Delete} {
+		query, args := statement(id)
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (r *userRepo) GetByID(ctx context.Context, id int64) (*database.User, error) {
@@ -58,8 +68,8 @@ func (r *userRepo) GetByUsernameForPasswordLogin(ctx context.Context, username s
 	return r.queryOne(ctx, query, args...)
 }
 
-func (r *userRepo) ListHumans(ctx context.Context) ([]*database.User, error) {
-	query, args := r.dialect.SelectHumans()
+func (r *userRepo) ListPeople(ctx context.Context) ([]*database.User, error) {
+	query, args := r.dialect.SelectPeople()
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err

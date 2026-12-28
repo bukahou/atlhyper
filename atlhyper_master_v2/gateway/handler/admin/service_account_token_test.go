@@ -105,7 +105,7 @@ func filledServiceAccountView(id int64, name string) model.ServiceAccountView {
 // serviceAccountRequest 构造请求：带上 Admin 主体；pathValues 按 id、tokenId 的顺序填路径参数
 func serviceAccountRequest(method, body string, pathValues ...string) *http.Request {
 	req := httptest.NewRequest(method, serviceAccountsPath, strings.NewReader(body))
-	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Username: "ops-admin", Level: middleware.RoleAdmin}))
+	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Name: "ops-admin", Level: middleware.RoleAdmin}))
 	for i, name := range []string{"id", "tokenId"} {
 		if i < len(pathValues) {
 			req.SetPathValue(name, pathValues[i])

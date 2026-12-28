@@ -26,7 +26,8 @@ func SetEncryptionKeys(primary string, previous ...string) error {
 func Init(db *database.DB, dialect database.Dialect) {
 	db.Audit = newAuditRepo(db.Conn, dialect.Audit())
 	db.User = newUserRepo(db.Conn, dialect.User())
-	db.UserIdentity = newUserIdentityRepo(db.Conn, dialect.User(), dialect.UserIdentity())
+	db.UserIdentity = newUserIdentityRepo(db.Conn, dialect.UserIdentity())
+	db.SocialAccount = newSocialAccountRepo(db.Conn, dialect.SocialAccount())
 	db.ServiceAccount = newServiceAccountRepo(db.Conn, dialect.ServiceAccount())
 	db.APIToken = newAPITokenRepo(db.Conn, dialect.APIToken())
 	db.AuthSessions = newAuthSessionRepo(db.Conn, dialect.AuthSession())

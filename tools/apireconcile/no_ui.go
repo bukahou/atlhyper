@@ -5,8 +5,8 @@ package main
 //
 // Agent 通道、MCP、自身剖析各自是独立的 HTTP 服务，不在网关路由表里，这里不用列
 var noUIRoutes = map[string]string{
-	"GET /health":                    "存活 / 就绪探针，由 kubelet 调用",
-	"GET /api/v2/auth/oidc/callback": "外部身份提供方登录完成后把浏览器直接跳回这个地址，页面不调用",
-	"POST /api/v2/plans":             "手动建方案只开接口、界面不加入口（规格 createPlan 的说明）",
-	"GET /api/v2/plans/{id}":         "按编号取一个方案，只开接口（给 API 客户端），界面按事件列方案",
+	"GET /health": "存活 / 就绪探针，由 kubelet 调用",
+	"GET /api/v2/auth/federation/{provider}/callback": "外部登录那边完成后把浏览器直接跳回这个地址，页面不调用",
+	"POST /api/v2/plans":                              "手动建方案只开接口、界面不加入口（规格 createPlan 的说明）",
+	"GET /api/v2/plans/{id}":                          "按编号取一个方案，只开接口（给 API 客户端），界面按事件列方案",
 }

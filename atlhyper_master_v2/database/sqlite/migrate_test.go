@@ -255,22 +255,19 @@ func assertServiceAccountSchema(t *testing.T, db *sql.DB) {
 	}
 }
 
-// 新库：建号不写种类时为 human；种类只能是 human 或 service；令牌哈希唯一
+// 新库：种类只认三种；令牌哈希唯一
 func TestMigrate_ServiceAccounts_FreshDatabase(t *testing.T) {
 	t.Parallel()
 	db := openLatestTestDB(t)
 	assertServiceAccountSchema(t, db)
 
-	if _, err := db.Exec(`INSERT INTO users (username, password_hash, role, status, created_at, updated_at)
-		VALUES ('alice', 'x', 1, 1, '2026-11-26T00:00:00Z', '2026-11-26T00:00:00Z')`); err != nil {
+	if _, err := db.Exec(`INSERT INTO users (username, password_hash, kind, role, status, created_at, updated_at)
+		VALUES ('alice', 'x', 'local', 1, 1, '2026-11-26T00:00:00Z', '2026-11-26T00:00:00Z')`); err != nil {
 		t.Fatal(err)
-	}
-	if got := scalar(t, db, "SELECT kind FROM users WHERE username = 'alice'"); got != "human" {
-		t.Errorf("不写种类时 kind = %q, want human", got)
 	}
 	if _, err := db.Exec(`INSERT INTO users (username, password_hash, kind, created_at, updated_at)
 		VALUES ('robot', 'x', 'robot', '2026-11-26T00:00:00Z', '2026-11-26T00:00:00Z')`); err == nil {
-		t.Error("kind 只能是 human 或 service")
+		t.Error("kind 只认 local、social、service")
 	}
 
 	insertToken := `INSERT INTO api_tokens (user_id, name, token_hash, token_prefix, created_by, created_at)
@@ -283,7 +280,7 @@ func TestMigrate_ServiceAccounts_FreshDatabase(t *testing.T) {
 	}
 }
 
-// 上一版本（第 5 版）的已有库：已有用户都成为 human，数据不变
+// 第 5 版的已有库：已有用户都成为本地账号，数据不变
 func TestMigrate_ServiceAccounts_ExistingV5Database(t *testing.T) {
 	t.Parallel()
 	db := openTestDBAt(t, 5)
@@ -299,8 +296,8 @@ func TestMigrate_ServiceAccounts_ExistingV5Database(t *testing.T) {
 		t.Errorf("版本 = %d, want %d", got, want)
 	}
 	assertServiceAccountSchema(t, db)
-	if got := scalar(t, db, "SELECT kind || '|' || role || '|' || display_name FROM users WHERE username = 'ops'"); got != "human|3|Ops" {
-		t.Errorf("已有用户升级后 = %q, want human|3|Ops", got)
+	if got := scalar(t, db, "SELECT kind || '|' || role || '|' || display_name FROM users WHERE username = 'ops'"); got != "local|3|Ops" {
+		t.Errorf("已有用户升级后 = %q, want local|3|Ops", got)
 	}
 }
 

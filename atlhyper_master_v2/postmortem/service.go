@@ -252,10 +252,7 @@ func (s *Service) ownerName(ctx context.Context, id *int64) string {
 	if err != nil || u == nil {
 		return ""
 	}
-	if u.DisplayName != "" {
-		return u.DisplayName
-	}
-	return u.Username
+	return u.FriendlyLabel()
 }
 
 // setContent 正文与后续事项写进记录（负责人的名字不存，读时按 ID 补）

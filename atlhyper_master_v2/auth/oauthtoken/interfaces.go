@@ -50,8 +50,8 @@ type Config struct {
 // Caller 令牌校验通过、认出的成员
 type Caller struct {
 	UserID    int64
-	Username  string
-	Level     int // 成员当前的角色等级（每次从库里读）
+	Name      string // 怎么称呼这个人（database.User.Label）
+	Level     int    // 成员当前的角色等级（每次从库里读）
 	ClientID  string
 	Scopes    []string
 	ExpiresAt time.Time

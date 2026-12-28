@@ -164,7 +164,7 @@ func TestTake_Refusals(t *testing.T) {
 	})
 	t.Run("空间不够", func(t *testing.T) {
 		parent := t.TempDir()
-		tk := taker{freeBytes: func(string) (int64, error) { return spaceReserve + 100, nil }, copyDatabases: sqlitefile.CopyAtSameInstant}
+		tk := taker{roles: roles, freeBytes: func(string) (int64, error) { return spaceReserve + 100, nil }, copyDatabases: sqlitefile.CopyAtSameInstant, inspect: sqlitefile.InspectStandalone}
 		_, err := tk.take(ctx, TakeRequest{DatabasePath: databasePath, TargetDir: filepath.Join(parent, "b1"), Program: currentProgram(t)})
 		problem := requireProblem(t, "空间不够", err, CodeNoSpace, "")
 		if !strings.Contains(problem.Message, "16.0 MiB") {
@@ -221,7 +221,7 @@ func TestTake_FailureLeavesNothing(t *testing.T) {
 	}
 	for name, c := range cases {
 		parent := t.TempDir()
-		tk := taker{freeBytes: freeBytes, copyDatabases: func(_ context.Context, main sqlitefile.CopyPlan, _ ...sqlitefile.CopyPlan) (time.Time, error) {
+		tk := taker{roles: roles, freeBytes: freeBytes, copyDatabases: func(_ context.Context, main sqlitefile.CopyPlan, _ ...sqlitefile.CopyPlan) (time.Time, error) {
 			if err := os.WriteFile(main.Target, []byte("写了一半"), 0o600); err != nil {
 				t.Fatal(err)
 			}

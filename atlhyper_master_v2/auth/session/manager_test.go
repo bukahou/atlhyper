@@ -41,7 +41,7 @@ func newTestManager(t *testing.T) (*Manager, *database.DB, *fakeClock, *database
 
 func mustStart(t *testing.T, m *Manager, u *database.User) *Tokens {
 	t.Helper()
-	tok, err := m.Start(context.Background(), u, database.AuthMethodPassword)
+	tok, err := m.Start(context.Background(), u, SignIn{Method: database.AuthMethodPassword})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestRefresh_InactiveUser(t *testing.T) {
 	if _, err := m.Refresh(context.Background(), tok.RefreshToken); !errors.Is(err, ErrSessionEnded) {
 		t.Errorf("停用时会话已作废，重新启用也不会复活：%v", err)
 	}
-	if _, err := m.Start(context.Background(), &database.User{ID: u.ID, Status: 0}, database.AuthMethodPassword); !errors.Is(err, ErrUserInactive) {
+	if _, err := m.Start(context.Background(), &database.User{ID: u.ID, Status: 0, Kind: database.UserKindLocal}, SignIn{Method: database.AuthMethodPassword}); !errors.Is(err, ErrUserInactive) {
 		t.Errorf("停用的账号建不了会话：%v", err)
 	}
 
@@ -339,5 +339,40 @@ func TestPurgeEnded(t *testing.T) {
 	_ = db.Conn.QueryRow(`SELECT COUNT(*) FROM auth_refresh_tokens`).Scan(&tokens)
 	if tokens != 2 {
 		t.Errorf("刷新后留下用过的与新换的两张：%d", tokens)
+	}
+}
+
+// 会话记下什么时候认证的、经哪个上游，刷新不改它们；没给时刻的（账号密码登录）就是建会话的那一刻
+func TestStart_RecordsWhenAndHowAuthenticated(t *testing.T) {
+	m, db, clock, u := newTestManager(t)
+	ctx := context.Background()
+	stored := func(tok *Tokens) *database.AuthSession {
+		t.Helper()
+		claims, err := m.parseAccess(tok.AccessToken)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, _, err := db.AuthSessions.GetWithUser(ctx, claims.SessionID)
+		if err != nil || s == nil || s.AuthenticatedAt == nil {
+			t.Fatalf("会话 %+v %v", s, err)
+		}
+		return s
+	}
+
+	at := clock.t.Add(-3 * time.Second)
+	external, err := m.Start(ctx, u, SignIn{Method: database.AuthMethodOIDC, Upstream: "google", At: at})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock.advance(time.Hour)
+	renewed, err := m.Refresh(ctx, external.RefreshToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := stored(renewed); !s.AuthenticatedAt.Equal(at) || s.Upstream != "google" || s.Method != database.AuthMethodOIDC {
+		t.Errorf("刷新之后：认证时刻 %v 上游 %q 方式 %q", s.AuthenticatedAt, s.Upstream, s.Method)
+	}
+	if s := stored(mustStart(t, m, u)); !s.AuthenticatedAt.Equal(clock.t) || s.Upstream != "" {
+		t.Errorf("账号密码登录：认证时刻 %v 上游 %q", s.AuthenticatedAt, s.Upstream)
 	}
 }

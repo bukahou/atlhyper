@@ -81,7 +81,7 @@ func (h *IncidentNewUsualHandler) prepare(w http.ResponseWriter, r *http.Request
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, model.ErrIncidentNotFound.Error())
 		return "", "", false
 	}
-	if by, ok = middleware.GetUsername(r.Context()); !ok || by == "" {
+	if by, ok = middleware.GetActorName(r.Context()); !ok || by == "" {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要以用户身份操作")
 		return "", "", false
 	}

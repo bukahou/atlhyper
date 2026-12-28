@@ -25,6 +25,8 @@ var log = logger.Module("Database")
 type Config struct {
 	Type string // 目前只实现了 sqlite；其他取值启动失败
 	Path string // SQLite 文件路径
+	// BeforeMigrate 库打开了、写得进，执行迁移之前调一次；返回错误就不迁移、打开失败。nil = 不做什么
+	BeforeMigrate func() error
 }
 
 // NewDatabase 创建数据库实例
@@ -50,6 +52,13 @@ func NewDatabase(cfg Config, dialect Dialect) (*DB, error) {
 	if err := CheckWritable(context.Background(), conn, cfg.Path); err != nil {
 		conn.Close()
 		return nil, err
+	}
+
+	if cfg.BeforeMigrate != nil {
+		if err := cfg.BeforeMigrate(); err != nil {
+			conn.Close()
+			return nil, err
+		}
 	}
 
 	// 执行迁移

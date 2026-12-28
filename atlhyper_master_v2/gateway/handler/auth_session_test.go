@@ -27,7 +27,7 @@ type fakeSessions struct {
 	calls   int
 }
 
-func (f *fakeSessions) Start(context.Context, *database.User, string) (*session.Tokens, error) {
+func (f *fakeSessions) Start(context.Context, *database.User, session.SignIn) (*session.Tokens, error) {
 	return nil, errors.New("not used")
 }
 

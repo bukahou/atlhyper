@@ -13,7 +13,7 @@ export type Viewer = "guest" | "viewer" | "operator" | "admin";
 type Permission = Schemas["Permission"];
 type Can = (permission: Permission) => boolean;
 
-const account = (id: number, name: string, role: Schemas["UserLevel"]): Schemas["AuthMeUser"] => ({ id, username: name.toLowerCase(), displayName: name, email: `${name.toLowerCase()}@example.com`, role });
+const account = (id: number, name: string, role: Schemas["UserLevel"]): Schemas["AuthMeUser"] => ({ id, name, username: name.toLowerCase(), displayName: name, email: `${name.toLowerCase()}@example.com`, role });
 
 export const ACCOUNTS: Record<Viewer, Schemas["AuthMeUser"] | null> = {
   guest: null,

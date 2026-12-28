@@ -313,7 +313,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 | `agent.kubelet.enabled` | `true` | Pod とコンテナの CPU・メモリの使用量、ボリュームの使用量。各 Agent が自分のノードの kubelet から読み取ります。`false` にすると収集せず、Agent は Kubernetes のアカウントを一切持ちません |
 | `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用の入口メトリクス。現在は Cilium の Gateway API だけに対応しています。Gateway はどの名前空間にあってもかまいません。Cilium 本体は `kube-system` にあり、Envoy が独立した DaemonSet（`cilium-envoy`）で動き、メトリクスのポートが 9964 であることが条件です。いずれも Cilium のデフォルトです |
 | `station.collector.scrape.ciliumDrops` | `false` | 各ノードで破棄されたパケットの数と理由。Cilium の Hubble から取得します（`drop` メトリクスを有効にしておく必要があります）。参考情報として表示するだけで、通知はしません |
-| `master.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（OpenID Connect でのサインインなど） |
+| `master.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（[外部アカウントでのログイン](#外部アカウントでのログイン)など） |
 
 #### すでにある node_exporter を使う
 
@@ -404,6 +404,10 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 **変わらないもの。** キーとボリュームです。チャートは既存の Secret を読み込み、見つからないときは新しいキーを生成せずにレンダリングを失敗させます。次の値は最初のインストール後に変更できません：リリース名（ボリュームと Secret の名前に使われます）、`clusterId`、`admin.username`、`station.retention`、ボリュームの StorageClass。
 
+**データベースを変更する前のバックアップ。** 新しいバージョンでテーブルの変更が必要なとき、Master はまず自分のボリュームの `/app/data/before-upgrade-v<元のスキーマのバージョン>-<時刻>` にバックアップを書き、最新の 2 つだけを残します。[バックアップからの復元](#バックアップからの復元)で使えます。空きが足りないときは、データベースを変更せず、起動もしません。必要な容量はエラーに出ます。ボリュームと一緒に失われるので、自分で取る[バックアップ](#バックアップ)の代わりにはなりません。
+
+**OpenID Connect でログインしている場合**、`MASTER_OIDC_PROVIDER_ID` があるバージョンではリダイレクト URI が変わっています。アップグレードの前に、プロバイダーに新しい URI を追加し、`MASTER_PUBLIC_URL` を設定してください。方法は[外部アカウントでのログイン](#外部アカウントでのログイン)にあります。両方が正しくなるまで、この方法ではログインできないか、Master が起動しません。`MASTER_OIDC_REDIRECT_URL` と `MASTER_OIDC_COOKIE_SECURE` は使われなくなりました。issuer が同じなら、これまでのアカウントはそのまま認識されます。
+
 **ボリュームを大きくする。** StorageClass が対応していれば大きくできます。小さくはできません。Master のボリュームは `master.persistence.size` です。
 
 ```bash
@@ -426,6 +430,7 @@ v3 では、いまの Station の仕事をクラスターごとに 1 つの Agen
 - **残るもの：** ユーザー、設定、インシデント、監査ログ。アプリケーションがデータを送る先のアドレスは同じなので、アプリケーションの変更は不要です。
 - **空から始まるもの：** トレース・ログ・メトリクスと、SLO の履歴のように、画面がそこから計算しているもの。古いボリュームは削除されず、使われもしません。使い続ける方法は手順 4 にあります。外部の ClickHouse を使っている場合、この点は変わりません。
 - **なくなるもの：** Service の `atlhyper-clickhouse` と `atlhyper-node-exporter`、ノードのポート 9100。Grafana や Prometheus など、これらを読んでいるものがあれば、先に別の取得元に切り替えてください。Service の `atlhyper-web` もなくなります。Web UI は Master が `atlhyper-controller` のポート 8080 で提供します。チャートが作る Ingress や HTTPRoute は自動で切り替わりますが、自分で作ったものはそこに向けてください。
+- **変更が必要なもの：** OpenID Connect でログインしている場合はリダイレクト URI。[アップグレード](#アップグレード)を参照してください。
 
 **1. クラスターを確認します。** Kubernetes 1.29 以降と、もう 1 つのテレメトリー用ボリューム（デフォルトで 20 GiB）の空きが必要です。
 
@@ -716,12 +721,16 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 | `MASTER_GATEWAY_PORT` | いいえ | `8080` | Web/API のポート |
 | `MASTER_AGENTSDK_PORT` | いいえ | `8081` | Station が接続するポート |
 | `MASTER_DB_PATH` | いいえ | `data/master.db` | SQLite ファイル。作業ディレクトリからの相対パス（イメージでは `/app/data/master.db`）。再発ジャーナル `incident-journal.db` も同じディレクトリに置かれます |
-| `MASTER_PUBLIC_URL` | いいえ | - | ユーザーが AtlHyper を開くアドレス（例 `https://atlhyper.example.com`）。通知にインシデントへのリンクを付けるのに使います |
+| `MASTER_PUBLIC_URL` | いいえ | - | ユーザーが AtlHyper を開くアドレス（例 `https://atlhyper.example.com`）。通知にインシデントへのリンクを付けるのと、[外部アカウントでのログイン](#外部アカウントでのログイン)のリダイレクト URI に使います |
 | `MASTER_TIMEZONE` | いいえ | `UTC` | 通知で時刻を表示する IANA タイムゾーン。保存と API は常に UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | いいえ | - | 最も外側の入口（CDN など）が実際のクライアントアドレスを書くヘッダー名。空のときは TCP の接続元アドレスを使います。`X-Forwarded-For` はクライアントが偽装できるので使わないでください |
 | `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_MAX_BODY_KB` | いいえ | 設定を参照 | Web API のリクエスト制限 |
 | `MASTER_SESSION_ACCESS_TTL`、`MASTER_SESSION_IDLE_TIMEOUT`、`MASTER_SESSION_MAX_LIFETIME` | いいえ | 設定を参照 | Web セッションの有効期間。画面は `HttpOnly` Cookie のリフレッシュトークンでアクセストークンをバックグラウンドで更新します。ログアウトやアカウントの停止で、そのセッションはすぐに終わります |
-| `MASTER_OIDC_ISSUER` | いいえ | - | OpenID Connect プロバイダーでのログインを有効にします。設定すると `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_REDIRECT_URL`（`https://<web-host>/api/v2/auth/oidc/callback`）、`MASTER_OIDC_COOKIE_SECRET`（32 バイト以上）が必須になります。`MASTER_OIDC_DISPLAY_NAME` でログインボタンの文言を設定します |
+| `MASTER_OIDC_ISSUER` | いいえ | - | OpenID Connect プロバイダーでのログインを有効にします。[外部アカウントでのログイン](#外部アカウントでのログイン)を参照してください。設定すると `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_COOKIE_SECRET`（32 バイト以上）、`MASTER_PUBLIC_URL` が必須になります |
+| `MASTER_OIDC_PROVIDER_ID` | いいえ | `sso` | プロバイダーの名前。リダイレクト URI に入り、外部アカウントの名前の後ろにも付きます。小文字の英字、数字、`-`、`_` |
+| `MASTER_OIDC_DISPLAY_NAME` | いいえ | `SSO` | ログインボタンに表示する名前 |
+| `MASTER_OIDC_ALLOWED_EMAILS`、`MASTER_OIDC_ALLOWED_DOMAINS` | いいえ | - | 初めてのログインを許可するメールアドレスとドメイン（カンマ区切り）。空なら誰でもログインできます |
+| `MASTER_OIDC_IDENTITY_KEY` | いいえ | issuer と同じ | 外部アカウントをどの発行者のものとして保存するか。プロバイダーの issuer が変わったときだけ使います |
 | `MASTER_AGENT_AUTH_MODE` | いいえ | `enforce` | Station が送るトークンの検証：`off` / `warn` / `enforce`。それ以外の値では起動に失敗します |
 | `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | いいえ | - | 初回起動時にクラスターを 1 つ登録します。先にサインインしてトークンを発行しなくても Station が接続できます（Helm チャートが使用）。両方を指定するか、どちらも指定しません。トークンは `atlk_` の後に英数字、`-`、`_` が 43 文字以上続く形式です。クラスターが一度登録された後は無視されます |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | いいえ | 設定を参照 | スナップショット 1 件の最大サイズ |
@@ -751,6 +760,49 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 | `AGENT_PROBE_INTERVAL`、`AGENT_PROBE_TIMEOUT`、`AGENT_PROBE_CONFIG_INTERVAL` | いいえ | 設定を参照 | 外形監視のタイミング。ドメインごとの間隔は Web 画面で設定します |
 | `AGENT_HEALTH_ADDR` | いいえ | `:8082` | ヘルスチェックのアドレス |
 | `AGENT_LOG_LEVEL`、`AGENT_LOG_FORMAT` | いいえ | `info`、`text` | ログレベルと形式 |
+
+### 外部アカウントでのログイン
+
+アカウントとパスワードのほかに、Google や、ほかの OpenID Connect プロバイダーでもログインできます。ここでは Google を例にします。
+
+**1. プロバイダーに AtlHyper を登録します。** Google Cloud コンソールで **Google Auth Platform → クライアント**を開き、種類が**ウェブ アプリケーション**のクライアントを作成して、承認済みのリダイレクト URI を 1 つ入力します。
+
+```text
+https://atlhyper.example.com/api/v2/auth/federation/google/callback
+```
+
+これは `<MASTER_PUBLIC_URL>/api/v2/auth/federation/<MASTER_OIDC_PROVIDER_ID>/callback` で、1 文字も違ってはいけません。Master は起動時にこの URI をログに書きます。クライアント ID とクライアント シークレットを控えてください。
+
+**2. Master を設定します。** Helm チャートの場合、2 つの秘密の値は自分の Secret に入れ、残りは values に書きます。
+
+```bash
+kubectl -n atlhyper create secret generic atlhyper-oidc \
+  --from-literal=client-secret='<client-secret>' --from-literal=cookie-secret="$(openssl rand -hex 32)"
+```
+
+```yaml
+master:
+  publicURL: https://atlhyper.example.com
+  extraEnv:
+    - { name: MASTER_OIDC_ISSUER, value: "https://accounts.google.com" }
+    - { name: MASTER_OIDC_PROVIDER_ID, value: google }
+    - { name: MASTER_OIDC_DISPLAY_NAME, value: Google }
+    - { name: MASTER_OIDC_CLIENT_ID, value: "<client-id>" }
+    - name: MASTER_OIDC_CLIENT_SECRET
+      valueFrom: { secretKeyRef: { name: atlhyper-oidc, key: client-secret } }
+    - name: MASTER_OIDC_COOKIE_SECRET
+      valueFrom: { secretKeyRef: { name: atlhyper-oidc, key: cookie-secret } }
+```
+
+issuer は、プロバイダーのディスカバリー文書にあるものと完全に同じにします。末尾にスラッシュがあれば、それも含めます。ほかのプロバイダーも、issuer を置き換えるだけで同じように使えます。プロバイダー ID はリダイレクト URI に入るので、短くしてください。
+
+**ログインできる人。** プロバイダーにアカウントがある人なら誰でもログインできます。新しいアカウントはレベル 0 で、ゲストと同じものしか見えません。管理者が**設定 → メンバー**でレベルを上げます。一部の人だけに限るには、`MASTER_OIDC_ALLOWED_EMAILS`（メールアドレス）か `MASTER_OIDC_ALLOWED_DOMAINS`（ドメイン。サブドメインは含みません）をカンマ区切りで設定します。メールアドレスはプロバイダーが確認済みのものに限ります。一覧は、その人が初めてログインするときにだけ確認します。すでにアカウントがある人を締め出すには、**設定 → メンバー**で無効にしてください。
+
+**ローカルアカウントとは別のものです。** 外部アカウントはここにパスワードを持たず、メールアドレスが同じでもローカルアカウントと一緒にはなりません。名前は本人がプロバイダーで自由に付けたものなので、監査ログと各画面では必ず `Alice (google)` のようにプロバイダーの名前が付きます。
+
+**プロバイダーに接続できないとき**に影響を受けるのは、この方法でのログインだけです。ボタンにそう表示され、復旧すると自動でまた使えるようになります。
+
+**プロバイダーの issuer が変わり**、ユーザーはそのままの場合は、`MASTER_OIDC_IDENTITY_KEY` に元の issuer を設定すると、これまでのアカウントがそのまま認識されます。それ以外では設定せず、設定したあとは変更しないでください。
 
 ### 暗号化の鍵をなくしたとき
 
@@ -782,7 +834,7 @@ atlhyper/
 │   ├── actions/            #   変更プラン（承認、実行、監視、元に戻す）
 │   ├── notifier/           #   通知パイプラインとチャネル
 │   ├── mcpserver/          #   MCP エンドポイント
-│   ├── auth/               #   セッション、OIDC、トークン
+│   ├── auth/               #   セッション、外部ログイン、トークン
 │   └── ...                 #   機能ごとに 1 ディレクトリ：changes、errorgroups、capacity、
 │                           #   probes、slo、postmortem、profiles、genai、insight、github など
 │
@@ -869,7 +921,7 @@ Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
 
 ### その他の対策
 
-- **ログイン** — ローカルアカウント（bcrypt）または OpenID Connect プロバイダー。OIDC で初めてログインするとレベル 0 のメンバーが作られます。レベルとアカウントの状態はリクエストのたびにデータベースから読み、トークンの中身は信用しません。ログインの試行には回数の制限があり、監査に記録されます。
+- **ログイン** — ローカルアカウント（bcrypt）または OpenID Connect プロバイダー。外部アカウントで初めてログインするとレベル 0 のメンバーが作られ、ローカルアカウントと結び付けられることはありません。レベルとアカウントの状態はリクエストのたびにデータベースから読み、トークンの中身は信用しません。ログインの試行には回数の制限があり、監査に記録されます。
 - **Secret** — Secret の値は Admin が求めたときにだけ Station 経由で読み取り、読み取りのたびに監査ログに書きます。AtlHyper 自身の認証情報はどのレベルにも表示せず、AtlHyper 自身のワークロードのイメージとレプリカ数は Web UI から変更できません。
 - **監査** — ログイン、操作、プランの承認、設定の変更、機密性の高い内容の閲覧を監査に記録します。
 - **保存する認証情報** — モデルの API キーと通知用の認証情報は `MASTER_ENCRYPTION_KEY` で暗号化して保存します。クラスタートークンとサービスアカウントのトークンはハッシュだけを保存し、発行時に一度だけ表示します。

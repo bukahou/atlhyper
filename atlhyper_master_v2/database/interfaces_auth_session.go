@@ -13,6 +13,10 @@ type AuthSession struct {
 	ID     string
 	UserID int64
 	Method string // AuthMethodPassword / AuthMethodOIDC
+	// AuthenticatedAt 这次登录是什么时候认证的（刷新不改它）；升级前建的会话不知道，为 nil
+	AuthenticatedAt *time.Time
+	// Upstream 经哪个上游登录（上游名）；账号密码登录与升级前的会话为空
+	Upstream string
 
 	CreatedAt  time.Time
 	LastUsedAt time.Time // 最近一次刷新

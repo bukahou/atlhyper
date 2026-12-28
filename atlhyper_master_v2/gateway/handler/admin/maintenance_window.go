@@ -56,7 +56,7 @@ func (h *MaintenanceWindowHandler) Create(w http.ResponseWriter, r *http.Request
 	if !decodeNotifyBody(w, r, &req) {
 		return
 	}
-	createdBy, _ := middleware.GetUsername(r.Context())
+	createdBy, _ := middleware.GetActorName(r.Context())
 	id, err := h.ops.CreateMaintenanceWindow(r.Context(), &req, createdBy)
 	if err != nil {
 		h.writeError(w, "创建维护时段失败", err)
