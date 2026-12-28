@@ -196,8 +196,9 @@ type OIDCConfig struct {
 	// IdentityKey 记在每个外部身份上的签发方，和那边给的编号一起认人；空 = Issuer。
 	// 平时不用填。只有那边换了 issuer 的地址、而人和编号都没变时才填：填原来的 issuer，以前的账号照旧认得出来。⛔ 定了不能改
 	IdentityKey string `env:"MASTER_OIDC_IDENTITY_KEY"`
-	// AllowedEmails、AllowedDomains 逗号分隔：只许这些邮箱、这些域名（不含子域名）的人第一次登录建号，邮箱要那边说验证过。
-	// 都不填 = 谁都能登录，新账号是 0 级。只管新来的人：已有账号的要挡在外面，在成员页停用他
+	// AllowedEmails、AllowedDomains 逗号分隔：只许这些邮箱、这些域名（不含子域名）的人来申请，邮箱要那边说验证过；不在里面的直接拒绝、不建号。
+	// 都不填 = 谁都能来申请。在里面不等于批准：每个新来的人都要管理员批准，要直接进来，在成员页预先批准他的邮箱。
+	// 只管新来的人：已有账号的要挡在外面，在成员页停用他
 	AllowedEmails  EmailList  `env:"MASTER_OIDC_ALLOWED_EMAILS"`
 	AllowedDomains DomainList `env:"MASTER_OIDC_ALLOWED_DOMAINS"`
 }

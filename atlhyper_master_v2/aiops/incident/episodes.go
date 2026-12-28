@@ -127,6 +127,19 @@ func SegmentsOf(inc aiops.Incident, timeline []*database.AIOpsIncidentTimeline) 
 	return out
 }
 
+// IncidentSegments 一起事件真的坏着的各段（同详情的 Segments）；没有这起事件为空
+func (s *Store) IncidentSegments(ctx context.Context, incidentID string) ([]Segment, error) {
+	row, err := s.repo.GetByID(ctx, incidentID)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	timeline, err := s.repo.GetTimeline(ctx, incidentID)
+	if err != nil {
+		return nil, err
+	}
+	return SegmentsOf(toAIOpsIncident(row), timeline), nil
+}
+
 // withActivity 列表里的每起补上出问题的几段：复发过的读一次它的时间线（只读复发过的，一页里通常只有几起）
 func (s *Store) withActivity(ctx context.Context, list []*aiops.Incident, now time.Time) {
 	for _, inc := range list {

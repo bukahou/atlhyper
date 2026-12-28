@@ -29,7 +29,7 @@ type routeSpec struct {
 
 // ================================================================
 // 路由注册辅助函数
-// 审计中间件包装在权限检查之外：无论成功或权限不足，都会记录。
+// 审计中间件包装在权限检查之外：无论成功或权限不足，都会记录；没登录的人被拒的来得太多时合起来记（middleware/audit_refused_guests.go）。
 // 登录类的（不登录就能来、按登录的限次）限次又在审计之外：放进来的每一次都记，被挡掉的不记 —— 一次写一行库的话，挡了等于没挡
 // ================================================================
 
@@ -40,7 +40,8 @@ func (r *Router) open(method, path string, h http.HandlerFunc) {
 
 // openAudited 注册无需主体、需要审计、按登录的限次的路由（第三方回跳）
 func (r *Router) openAudited(method, path, action, resource string, h http.HandlerFunc) {
-	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource}, loginLimited(r.audit(action, resource)(h)))
+	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource},
+		loginLimited(r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource})(h)))
 }
 
 // openCredentials 注册无需主体、交口令或设定码、按登录的限次的路由：审计不记请求体；另外只收本站页面（与不是浏览器的客户端）发来的，
@@ -54,7 +55,7 @@ func (r *Router) openCredentials(method, path, action, resource string, h http.H
 // routeOwnAccount 注册只碰本人自己的账号的路由：要登录、不看等级；按登录的限次，审计不记请求体
 func (r *Router) routeOwnAccount(method, path, action, resource string, h http.HandlerFunc) {
 	r.handle(routeSpec{method: method, path: path, signedIn: true, audited: true, credentials: true, auditAction: action, auditResource: resource},
-		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, Credentials: true})(middleware.RequireSignedIn(loginLimited(h))))
+		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, Credentials: true, NeedsLogin: true})(middleware.RequireSignedIn(loginLimited(h))))
 }
 
 // routeOwnProgram 注册允许、拒绝、断开本人的外部程序：要登录、不看等级；审计不记请求体（里面是一次性的凭证），
@@ -67,7 +68,7 @@ func (r *Router) routeOwnProgram(method, path, action string, h http.HandlerFunc
 func (r *Router) routeOwnAction(method, path, action, resource string, h http.HandlerFunc) {
 	sameSite := http.NewCrossOriginProtection().Handler(middleware.RequireSignedIn(h)).ServeHTTP
 	r.handle(routeSpec{method: method, path: path, signedIn: true, audited: true, credentials: true, auditAction: action, auditResource: resource},
-		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, Credentials: true})(sameSite))
+		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, Credentials: true, NeedsLogin: true})(sameSite))
 }
 
 // routeOwn 注册只碰本人自己的账号、不改动什么的路由：要登录、不看等级，不审计；只收本站页面发来的
@@ -107,16 +108,12 @@ func (r *Router) agentRoute(method string, p perm, path string, h http.HandlerFu
 // routeAudited 注册需要权限且审计的路由
 // 顺序: Audit -> RequirePermission -> Handler
 func (r *Router) routeAudited(method string, p perm, path, action, resource string, h http.HandlerFunc) {
-	r.handle(routeSpec{method: method, path: path, perm: p, audited: true, auditAction: action, auditResource: resource}, r.audit(action, resource)(middleware.RequirePermission(p, h)))
+	r.handle(routeSpec{method: method, path: path, perm: p, audited: true, auditAction: action, auditResource: resource},
+		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, NeedsLogin: true})(middleware.RequirePermission(p, h)))
 }
 
 // handle 以「方法 路径」模式注册（Go 1.22 起的 ServeMux 语法），并登记路由声明
 func (r *Router) handle(spec routeSpec, h http.HandlerFunc) {
 	r.specs = append(r.specs, spec)
 	r.mux.HandleFunc(spec.method+" "+spec.path, telemetry.Route(spec.path, h))
-}
-
-// audit 创建审计中间件
-func (r *Router) audit(action, resource string) func(http.HandlerFunc) http.HandlerFunc {
-	return r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource})
 }

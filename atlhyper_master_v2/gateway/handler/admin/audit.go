@@ -61,6 +61,8 @@ type AuditLogResponse struct {
 	Target *database.AuditTarget `json:"target"`
 	// TargetName 对象只记了编号的告警条件、事件、方案：给人看的名字（条件名要有通知设置的权限）；查不到或别的对象不出现
 	TargetName *model.AuditTargetName `json:"targetName,omitempty"`
+	// FoldedCount 合起来记的一条代表多少次（从 timestamp 起的 durationMs 里）；平常的记录不出现
+	FoldedCount int `json:"foldedCount,omitempty"`
 	// PlanGaps 批准方案（人批准、AtlHyper 自动执行或没自动执行）那一刻缺的几项（空数组 = 都齐）；别的操作与改版前的记录不出现
 	PlanGaps []model.PlanNeedGap `json:"planGaps,omitempty"`
 }
@@ -138,6 +140,7 @@ func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
 			Target:         log.Target,
 			TargetName:     targetName,
 			PlanGaps:       planGapsOf(log),
+			FoldedCount:    log.FoldedCount,
 		})
 	}
 

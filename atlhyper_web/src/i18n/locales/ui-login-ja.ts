@@ -8,6 +8,7 @@ export const loginJa: typeof loginZh = {
   desc: "ログイン後、管理者が権限を付与すると、ログの内容と個々のトレースを見たり、AtlHyper に質問したりできます。",
   continueWith: "{name} アカウントでログイン",
   unavailable: "{name} に一時的に接続できません。復旧するとボタンは自動で使えるようになります。",
+  firstTime: "初めてのログインは申請になり、管理者が承認すると入れます。",
   or: "または",
   username: "アカウント",
   password: "パスワード",
@@ -24,6 +25,8 @@ export const loginJa: typeof loginZh = {
   callback: {
     processing: "ログインを完了しています……",
     failed: "ログインできませんでした",
+    titles: { applied: "申請しました", awaiting_approval: "まだ承認されていません", rejected: "申請は承認されませんでした" },
+    whichAccount: "使ったアカウント",
     backHome: "概要に戻る",
     tryAgain: "もう一度ログイン",
     errors: {
@@ -34,6 +37,10 @@ export const loginJa: typeof loginZh = {
       banned: "このアカウントは管理者により無効化されています。",
       not_admitted: "このアカウントはログインを許可された一覧にありません。管理者に連絡してください。",
       internal: "ログイン処理が完了しませんでした。しばらくしてから再度お試しください。",
+      applied: "管理者の承認を待っています。承認されたら、このアカウントでもう一度ログインすると入れます。",
+      awaiting_approval: "管理者がまだ申請に対応していません。承認されたら、このアカウントでもう一度ログインすると入れます。急ぐ場合は管理者に直接連絡してください。",
+      rejected: "管理者に連絡してください。",
+      too_many_applicants: "申請が多すぎるため、今回は受け付けられませんでした。しばらくしてからやり直すか、管理者に連絡してください。",
     },
   },
 };

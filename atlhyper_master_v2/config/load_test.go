@@ -225,7 +225,7 @@ func TestLoad_InvalidValuesFail(t *testing.T) {
 		"MASTER_TIMEOUT_COMMAND_POLL":        {"MASTER_TIMEOUT_COMMAND_POLL": "60"},
 		"MASTER_AGENT_PARALLEL_PAGE_QUERIES": {"MASTER_AGENT_PARALLEL_PAGE_QUERIES": "0"},
 		"MASTER_AGENT_PARALLEL_AI_QUERIES":   {"MASTER_AGENT_PARALLEL_AI_QUERIES": "9"},
-		// 允许名单写了却读不出来：⛔ 不当成没填（没填 = 谁都能登录）
+		// 允许名单写了却读不出来：⛔ 不当成没填（没填 = 谁都能来申请）
 		"MASTER_OIDC_ALLOWED_EMAILS":        {"MASTER_OIDC_ALLOWED_EMAILS": " , "},
 		"MASTER_OIDC_ALLOWED_DOMAINS":       {"MASTER_OIDC_ALLOWED_DOMAINS": "@example.com"},
 		"MASTER_JWT_SECRET":                 {"MASTER_JWT_SECRET": ""},

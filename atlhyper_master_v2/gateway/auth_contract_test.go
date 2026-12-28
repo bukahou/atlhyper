@@ -7,8 +7,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/bukahou/akasha/pkg/idp/federation"
-
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
@@ -73,8 +71,8 @@ func TestAuthPublicEndpoints_MatchSpec(t *testing.T) {
 	contract.AssertValid(t, http.MethodGet, "/api/v2/auth/providers", http.StatusOK, rec.Body.Bytes())
 }
 
-// 规格里外部登录失败的原因就是内核会给的那七种（页面的说法按规格生成的类型写齐）
-func TestAPISpec_ExternalLoginReasonsMatchKernel(t *testing.T) {
+// 规格里外部登录没让进来的原因就是代码会给的那几种：内核的七种与本系统的四种（页面的说法按规格生成的类型写齐）
+func TestAPISpec_ExternalLoginReasonsMatchCode(t *testing.T) {
 	spec, err := contract.Spec()
 	if err != nil {
 		t.Fatal(err)
@@ -83,9 +81,7 @@ func TestAPISpec_ExternalLoginReasonsMatchKernel(t *testing.T) {
 	for _, v := range spec.Components.Schemas["ExternalLoginFailureReason"].Value.Enum {
 		inSpec = append(inSpec, v.(string))
 	}
-	kernel := []string{federation.ReasonCancelled, federation.ReasonState, federation.ReasonUpstream, federation.ReasonUnavailable,
-		federation.ReasonBanned, federation.ReasonNotAdmitted, federation.ReasonInternal}
-	if !slices.Equal(inSpec, kernel) {
-		t.Errorf("规格 %v\n内核 %v", inSpec, kernel)
+	if !slices.Equal(inSpec, externallogin.Reasons()) {
+		t.Errorf("规格 %v\n代码 %v", inSpec, externallogin.Reasons())
 	}
 }

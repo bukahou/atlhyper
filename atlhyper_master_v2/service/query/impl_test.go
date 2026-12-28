@@ -128,6 +128,9 @@ func (m *mockAIOpsEngine) GetClusterRiskSeries(ctx context.Context, clusterID st
 func (m *mockAIOpsEngine) GetIncidentSignals(ctx context.Context, incidentID string) ([]aiops.MemberSignal, error) {
 	return nil, nil
 }
+func (m *mockAIOpsEngine) IncidentSegments(context.Context, string) ([]aiops.IncidentSegment, error) {
+	return nil, nil
+}
 func (m *mockAIOpsEngine) GetIncidentStats(ctx context.Context, clusterID string, since time.Time) *aiops.IncidentStats {
 	return nil
 }

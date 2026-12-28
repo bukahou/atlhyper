@@ -13,7 +13,7 @@ type CapacitySource interface {
 	Forecasts(ctx context.Context, clusterID string) (*model.CapacityForecastList, error)
 }
 
-// buildCapacity 容量页：最先用完的是谁、现在多少、约几天后满（已经满了单说）；没有会满的说没有；
+// buildCapacity 容量页：最先用完的是谁、现在多少、约几天后满（已经满了单说）；没有会满的说没有，都还估不出来的说数据不够；
 // 补一句申请多了的内存合计、申请不够的有几个。数据与页面同一份（几小时算一次的结果）
 func buildCapacity(ctx context.Context, src CapacitySource, req Request) (*model.Insight, error) {
 	if req.ClusterID == "" {
@@ -40,7 +40,7 @@ func buildCapacity(ctx context.Context, src CapacitySource, req Request) (*model
 	}
 	switch {
 	case first == nil:
-		out.Headline = model.NewPhrase(CodeCapacityNothingSoon, nil)
+		nothingRunsOut(out, list)
 	case first.Eta.State == model.CapacityEtaAlready:
 		out.Tone = model.ToneCrit
 		out.Headline = capacityPhrase(first, false, nil)
@@ -62,6 +62,33 @@ func buildCapacity(ctx context.Context, src CapacitySource, req Request) (*model
 		out.Detail = append(out.Detail, model.NewPhrase(CodeCapacityUnderRequested, map[string]any{"count": u.Count}))
 	}
 	return out, nil
+}
+
+// nothingRunsOut 没有哪一项看得出会用完：估得出来的都不会满，才说没有会用完的，估不出来的另写有几项；
+// 一项都估不出来时说明为什么、还要几天
+func nothingRunsOut(out *model.Insight, list *model.CapacityForecastList) {
+	unknown, short, longest := 0, 0, 0
+	for _, item := range list.Items {
+		switch item.Eta.State {
+		case model.CapacityEtaInsufficient:
+			unknown, short, longest = unknown+1, short+1, max(longest, item.Days)
+		case model.CapacityEtaAfterJump:
+			unknown++
+		}
+	}
+	switch {
+	case unknown < len(list.Items):
+		out.Headline = model.NewPhrase(CodeCapacityNothingSoon, nil)
+		if unknown > 0 {
+			out.Detail = append(out.Detail, model.NewPhrase(CodeCapacityNotCounted, map[string]any{"count": unknown}))
+		}
+	case short > 0: // 每天多一天的数据：最多的那一项最先够
+		out.Tone = model.ToneUnknown
+		out.Headline = model.NewPhrase(CodeCapacityNotEnoughData, map[string]any{"days": longest, "minDays": list.Params.MinDays, "left": max(list.Params.MinDays-longest, 1)})
+	default:
+		out.Tone = model.ToneUnknown
+		out.Headline = model.NewPhrase(CodeCapacityJustJumped, nil)
+	}
 }
 
 // capacityCodes 各种类「最先用完」与「已经满了」的句子

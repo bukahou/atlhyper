@@ -88,10 +88,8 @@ func (r *programRig) local(name string) (*webTab, int64) {
 func (r *programRig) social(who conformance.TestUser) (*webTab, int64) {
 	r.t.Helper()
 	r.waitAvailable(true)
-	tab := r.socialSignIn(who, "/")
-	id := r.ops.members()[who.Name+" (google)"].ID
-	r.ops.post("/api/v2/user/update-role", map[string]any{"userId": id, "role": 1}).want("给 1 级", 200, "")
-	return tab, id
+	id := r.member(who, 1)
+	return r.socialSignIn(who, "/"), id
 }
 
 // socialSignIn 在上游走一趟回来；回来要去的地址就是出发时的 next

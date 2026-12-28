@@ -7,7 +7,7 @@ import (
 )
 
 // EmailList、DomainList 外部登录的允许名单，逗号分隔、不分大小写。
-// 写了却一项都读不出来、或有一项不像邮箱 / 域名时报错：⛔ 不当成没填（没填 = 谁都能登录）
+// 写了却一项都读不出来、或有一项不像邮箱 / 域名时报错：⛔ 不当成没填（没填 = 谁都能来申请）
 type (
 	EmailList  []string
 	DomainList []string

@@ -46,7 +46,7 @@ type Decision struct {
 	ProgramID string
 }
 
-// Continue 接着走一次连接，handle 是允许页地址里带来的。以前允许过、还管用的不再问（送去本机的除外），直接给要跳去的地址。
+// Continue 接着走一次连接，handle 是允许页地址里带来的。每次都问（ask_every_time.go）；请求已经走不下去的，给要跳去的地址，由程序说明。
 // ⛔ userID 必须是现在登录着的那个人，由调用方认准
 func (a *ProgramAccess) Continue(ctx context.Context, handle string, userID int64) (*Step, error) {
 	if !a.cfg.Enabled {

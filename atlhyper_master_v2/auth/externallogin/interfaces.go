@@ -5,8 +5,10 @@
 // github.com/bukahou/akasha/pkg/idp/sociallogin；本包只做本系统自己的几件：
 //
 //   - accounts.go   第三方账号的存储（实现内核的 account.Store），只看得见第三方那一种
-//   - admission.go  谁能第一次登录建号（允许名单）
+//   - admission.go  谁能来申请（允许名单）
+//   - approval.go   第一次来的人要管理员批准；预先批准的直接进
 //   - outcome.go    成功建登录会话、失败带原因码回页面
+//   - refused.go    没让进来的人，告诉他用的是哪个账号（只给他本人看一次）
 //
 // 第三方账号与本地账号互不相通：不按邮箱找已有的账号，也没有口令。
 package externallogin
@@ -27,12 +29,27 @@ type UserReader interface {
 	GetUserByID(ctx context.Context, id int64) (*database.User, error)
 }
 
+// Applicants 第一次来、还没批准的人（database.ApplicantRepository 满足）
+type Applicants interface {
+	RecordAttempt(ctx context.Context, id int64) error
+	UsePreapproval(ctx context.Context, id int64, email string) (*database.PreapprovedEmail, error)
+}
+
 // SessionStarter 给这个用户建一次网页登录，把刷新令牌写进 w 的 Cookie（由网关注入，免得本包反过来依赖网关）。
 // 访问令牌不经地址传：页面到回调页后用刷新接口换
 type SessionStarter func(w http.ResponseWriter, r *http.Request, user *database.User, in session.SignIn) error
 
-// SignInRecorder 登录成功时把是谁交给调用方（网关用来记审计：回调请求本身的主体是访客、响应一律 302）
-type SignInRecorder func(ctx context.Context, user *database.User)
+// Recorder 把一次登录的结果交给调用方（网关用来记审计：回调请求本身的主体是访客、响应一律 302）
+type Recorder interface {
+	// SignedIn 登录成功
+	SignedIn(ctx context.Context, user *database.User)
+	// Preapproved 他在预先批准的名单里，这一次放他进来了（之后还有一次 SignedIn）
+	Preapproved(ctx context.Context, user *database.User, used *database.PreapprovedEmail)
+	// Applied 第一次来，申请已经记下
+	Applied(ctx context.Context, user *database.User)
+	// Refused 没让进来，reason 见 Reasons；知道是谁时 user 非 nil
+	Refused(ctx context.Context, user *database.User, reason string)
+}
 
 // Config 装配外部登录要的
 type Config struct {
@@ -49,13 +66,14 @@ type Config struct {
 	ClientID     string
 	ClientSecret string
 	CookieSecret string // 往返状态 cookie 的密钥派生源，≥ 32 字节
-	// Allowed 谁能第一次登录建号；空 = 谁都能（新账号是 0 级，与访客同权）
+	// Allowed 谁能来申请；空 = 谁都能。在里面不等于批准，见 Applicants
 	Allowed AllowList
 	// ClientIPHeader 记录登录地址时信任的头名，见 gateway/clientip
 	ClientIPHeader string
 
 	Accounts     database.SocialAccountRepository
+	Applicants   Applicants
 	Users        UserReader
 	StartSession SessionStarter
-	OnSignIn     SignInRecorder // 可选
+	Recorder     Recorder
 }

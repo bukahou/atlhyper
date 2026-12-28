@@ -67,9 +67,12 @@ function LoginForm() {
                   <ExternalLoginButton key={p.id} provider={p} next={next} />
                 ))}
                 {providers.length > 0 && (
-                  <div className="or">
-                    <span>{l.or}</span>
-                  </div>
+                  <>
+                    <p className="xs mut2">{l.firstTime}</p>
+                    <div className="or">
+                      <span>{l.or}</span>
+                    </div>
+                  </>
                 )}
                 <form className="col" style={{ gap: 12 }} onSubmit={submit}>
                   <Field label={l.username}>

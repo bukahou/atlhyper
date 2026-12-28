@@ -20,7 +20,7 @@ type AuditLog struct {
 	UserID       int64
 	Username     string
 	Role         int
-	Source       string // web / mcp / ai，cli = 在主控的容器里跑的子命令
+	Source       string // web / mcp / ai，cli = 在主控的容器里跑的子命令，AuditSourceSystem = 系统自己做的
 	Action       string
 	Resource     string
 	Method       string
@@ -38,6 +38,8 @@ type AuditLog struct {
 	// PlanGapsJSON 批准方案（人批准、或 AtlHyper 自动执行 / 没自动执行）那一刻缺的几项（[]model.PlanNeedGap 的 JSON；"[]" = 都齐）；
 	// 别的操作与改版前的记录为空串
 	PlanGapsJSON string
+	// FoldedCount 合起来记的一条代表多少次（从 Timestamp 起的 DurationMs 里）；0 = 就是这一次
+	FoldedCount int
 	// CommandStatus 下发的指令在指令历史里的状态（pending / running / success / failed / timeout）：
 	// 查询时连指令历史取，不存进审计（审计记录写下后不改）；没有指令或历史里没有时为空
 	CommandStatus string
@@ -71,8 +73,30 @@ const (
 
 // AuditActionsByKind 每个种类包含哪些动作；动作名与路由表登记的一致
 var AuditActionsByKind = map[string][]string{
-	AuditKindOperation: {"create", "update", "delete", "execute", "revoke"},
+	AuditKindOperation: {"create", "update", "delete", "execute", "revoke", AuditActionApprove, AuditActionReject, AuditActionExpire},
 	AuditKindRead:      {"read"},
+}
+
+// 不是（或不只是）由路由登记的动作与对象：处理函数改写的、系统自己写的
+const (
+	AuditActionApply   = "apply"   // 第一次用外部账号登录：提交了申请
+	AuditActionApprove = "approve" // 批准
+	AuditActionReject  = "reject"  // 拒绝
+	AuditActionExpire  = "expire"  // 放得太久没有人处理，自动清掉
+	AuditActionRefuse  = "refuse"  // 拒绝了（合起来记的，见 AuditResourceGuestWrite）
+
+	AuditResourceApplication = "application"       // 第一次用外部账号登录的人的申请
+	AuditResourcePreapproved = "preapproved_email" // 预先批准的一个邮箱
+	AuditResourceGuestWrite  = "guest_write"       // 没登录的人要做的写操作，来得太多时合起来记
+)
+
+// AuditSourceSystem 系统自己做的（定时清理、按名单放行），没有人在动手
+const AuditSourceSystem = "system"
+
+// SystemAudit 系统自己做的一件事；detail 是给人看的内容（JSON，可以没有）
+func SystemAudit(action, resource, target string, detail []byte) *AuditLog {
+	return &AuditLog{Timestamp: time.Now(), Username: "atlhyper", Source: AuditSourceSystem, Action: action, Resource: resource,
+		RequestBody: string(detail), StatusCode: 200, Success: true, Target: &AuditTarget{Kind: resource, Name: target}}
 }
 
 // 审计的资源类型里属于「设置」的几种（路由登记与变更时间线共用这一份）

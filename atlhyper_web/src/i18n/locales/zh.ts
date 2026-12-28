@@ -20,7 +20,7 @@ export const zh: Translations = {
     failed: "Station 执行查询失败，请稍后重试",
   },
   roles: {
-    memberDescription: "访客与新注册成员同权：只看集群状态与形状",
+    memberDescription: "与访客同权：只看集群状态与形状",
     viewerDescription: "可看内容级数据：日志正文、链路、env 字面值、指令历史，可用 AI 对话",
     operatorDescription: "执行写操作，看可能带凭据的内容：Secret 有哪些键、ConfigMap 内容、Pod 日志、集群操作、审计、AI 分析",
     adminDescription: "系统配置与 Secret 的内容：用户管理（唯一的提权入口）、AI 配置、GitHub 连接",

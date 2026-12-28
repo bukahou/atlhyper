@@ -10,6 +10,16 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
+// errorPercent 出错的占比 → 百分数，两位小数；有但不到半个 0.01% 的留两位有效数字，不取整成 0（那样会说成一条都没错）
+func errorPercent(ratio float64) float64 {
+	pct := math.Round(ratio*10000) / 100
+	if pct != 0 || ratio < 1e-12 { // 从成功率减出来的，留一点浮点误差
+		return pct
+	}
+	scale := math.Pow(10, 1-math.Floor(math.Log10(ratio*100)))
+	return math.Round(ratio*100*scale) / scale
+}
+
 // TraceOverview 链路页的四个数：service 为空时取请求最多的服务（这个时间窗里一个服务都没有时，service 为空串、各数为 0）；
 // 指定的服务不在这个时间窗里时返回 nil。snap 用来认调用方记的对端（为 nil 时只有数据库与被调方记的边）
 func TraceOverview(snap *cluster.ClusterSnapshot, services []apm.APMService, topo *apm.Topology, service string, env *string) *model.TraceOverview {
@@ -45,7 +55,7 @@ func TraceOverview(snap *cluster.ClusterSnapshot, services []apm.APMService, top
 	out := &model.TraceOverview{Service: pick.Name, Namespace: pick.Namespace, Environment: pick.Environment, Requests: pick.SpanCount, P95Ms: pick.P95Ms,
 		Services: []string{}, Environments: envs}
 	if pick.SpanCount > 0 {
-		out.ErrorPct = math.Round((1-pick.SuccessRate)*10000) / 100
+		out.ErrorPct = errorPercent(1 - pick.SuccessRate)
 	}
 	listed := map[string]bool{}
 	for _, s := range ordered {

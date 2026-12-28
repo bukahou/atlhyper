@@ -15,6 +15,7 @@ var (
 	_ QueryAdmin           = (*query.AdminQuery)(nil)
 	_ QueryGitHub          = (*query.GitHubQuery)(nil)
 	_ QueryUser            = (*query.UserQuery)(nil)
+	_ QueryApplicants      = (*query.ApplicantQuery)(nil)
 	_ QueryClusterRegistry = (*query.ClusterRegistryQuery)(nil)
 	_ QueryNotify          = (*query.NotifyQuery)(nil)
 	_ QueryServiceAccounts = (*query.ServiceAccountQuery)(nil)

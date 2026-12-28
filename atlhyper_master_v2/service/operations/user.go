@@ -183,7 +183,7 @@ func (s *UserService) shutOut(ctx context.Context, userID int64) error {
 }
 
 // DeleteUser 删除用户，连同它的全部登录与连着的外部程序。本地账号的口令与设定码一起清；第三方账号的外部身份一起删，
-// 同一个外部身份之后再登录是一个新的 0 级账号。做到一半失败时账号停在停用，再删一次接着做
+// 同一个外部身份之后再登录是一次新的申请。做到一半失败时账号停在停用，再删一次接着做
 func (s *UserService) DeleteUser(ctx context.Context, by model.Operator, userID int64) error {
 	if userID == by.UserID {
 		return &model.MemberProtected{Reason: model.ProtectedSelf}
@@ -225,7 +225,8 @@ func (s *UserService) UnlockUser(ctx context.Context, by model.Operator, userID 
 	return s.accounts.Unlock(ctx, by.UserID, target.Username)
 }
 
-// member 成员管理只管人：不存在、或该 id 是服务账号都是 ErrUserNotFound
+// member 成员管理只管成员：不存在、或该 id 是服务账号都是 ErrUserNotFound，还没有批准的人是 ErrNotAMember ——
+// 启用、停用都碰不到他，不然停用再启用就绕过了批准与选等级
 func (s *UserService) member(ctx context.Context, id int64) (*database.User, error) {
 	u, err := s.users.GetByID(ctx, id)
 	if err != nil {
@@ -233,6 +234,9 @@ func (s *UserService) member(ctx context.Context, id int64) (*database.User, err
 	}
 	if u == nil || !u.IsPerson() {
 		return nil, database.ErrUserNotFound
+	}
+	if u.IsApplicant() {
+		return nil, database.ErrNotAMember
 	}
 	return u, nil
 }

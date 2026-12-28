@@ -63,6 +63,9 @@ type IncidentLinkRef struct {
 	Detector *IncidentDetector `json:"-"`
 	// Onset 那一起的根因实体的信号开始变坏的时刻（与故障链上源头一环同一种时刻；查询层补，取不到为零值，不进接口）
 	Onset time.Time `json:"-"`
+	// Recurrence 那一起恢复后又出过几次问题；Segments 出过不止一次时真的坏着的各段（查询层补，取不到、只坏过一次的为空）。都不进接口
+	Recurrence int               `json:"-"`
+	Segments   []IncidentSegment `json:"-"`
 }
 
 // IncidentNeighbor 同一对象前后相接的另一起（恢复后稳定够久又出问题另开的）：编号与起止

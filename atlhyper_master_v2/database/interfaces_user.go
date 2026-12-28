@@ -10,11 +10,13 @@ import (
 
 // UserRepository 人的账号（本地与第三方）。
 //
+// 「成员」是批准过的人（启用或停用着）；还在等批准的、没通过的另见 ApplicantRepository，列表里没有他们，改等级、启停、删除都改不到。
+//
 // users 表里三种账号共用（kind 区分）：按 id、按用户名读单个账号不分种类；修改、删除、列表只作用于人
 // （服务账号另见 ServiceAccountRepository）；本地账号由 LocalAccountRepository 建，第三方账号由 SocialAccountRepository 建。
 //
 // 改等级、改启停、删除各是一条带条件的语句，「至少留一个进得来的管理员」（同 UsableAdmins）的判断写在条件里：两个管理员同时把对方降级也只成一个。
-// 没改成时说明是哪一种：ErrUserNotFound（含 id 是服务账号）、ErrLastActiveAdmin
+// 没改成时说明是哪一种：ErrUserNotFound（含 id 是服务账号）、ErrNotAMember、ErrLastActiveAdmin
 type UserRepository interface {
 	ChangeRole(ctx context.Context, id int64, role int) error
 	ChangeStatus(ctx context.Context, id int64, status int) error
@@ -24,7 +26,7 @@ type UserRepository interface {
 	GetByID(ctx context.Context, id int64) (*User, error)
 	// GetByUsername 任何种类（判重名用）；不存在返回 (nil, nil)
 	GetByUsername(ctx context.Context, username string) (*User, error)
-	// ListPeople 人的账号（不含服务账号）
+	// ListPeople 成员（不含服务账号，也不含还没批准的人）
 	ListPeople(ctx context.Context) ([]*User, error)
 	// UsableAdmins 进得来的管理员的编号，按编号排：启用着，而且设过密码或用外部账号登录
 	UsableAdmins(ctx context.Context) ([]int64, error)
@@ -43,6 +45,7 @@ type SocialUser struct {
 	InternalID string
 	Username   string // 多半没有
 	Status     int
+	Role       int
 	Upstream   string // 上游名（配置里的）
 	SocialProfile
 }
@@ -75,9 +78,13 @@ type SocialAccountRepository interface {
 	GetByID(ctx context.Context, id int64) (*SocialUser, error)
 	// UsernameTaken 三种账号里有没有谁占着这个用户名
 	UsernameTaken(ctx context.Context, username string) (bool, error)
-	// CreateWithIdentity 同一事务内建账号（0 级）与它的外部身份，成功后回填两边的编号；失败时两行都不留。
+	// CreateWithIdentity 同一事务内建账号与它的外部身份，成功后回填两边的编号；失败时两行都不留。
 	// 稳定键已被占 → ErrInternalIDTaken；身份已存在 → ErrIdentityExists；用户名被占 → ErrUsernameTaken
 	CreateWithIdentity(ctx context.Context, user *SocialUser, identity *SocialIdentity) error
+	// CreateApplicant 同上，第一次来的人：状态与等级不由调用方定，和账号写在同一条插入里 ——
+	// 上游说验证过的邮箱在预先批准的名单里，就是启用、名单上的等级，名单里的那一条随之用掉并返回；
+	// 不在就是等批准（0 级），等的人已经满了 → ErrTooManyWaiting、什么都不留
+	CreateApplicant(ctx context.Context, user *SocialUser, identity *SocialIdentity) (*PreapprovedEmail, error)
 	// UpdateProfile 覆盖资料；用户名、等级、启停不动
 	UpdateProfile(ctx context.Context, id int64, profile SocialProfile) error
 	// RecordSignIn 记下最近一次登录的时间与地址、经哪个上游
@@ -167,6 +174,8 @@ type SocialAccountDialect interface {
 	SelectByID(id int64) (query string, args []any)
 	ScanUser(row interface{ Scan(...any) error }) (*SocialUser, error)
 	InsertUser(user *SocialUser, now time.Time) (query string, args []any)
+	// InsertWaiting 状态一律写成等批准；等的人已经有 max 个时一行都不写
+	InsertWaiting(user *SocialUser, max int, now time.Time) (query string, args []any)
 	InsertIdentity(identity *SocialIdentity) (query string, args []any)
 	UpdateProfile(id int64, profile SocialProfile, now time.Time) (query string, args []any)
 	RecordSignIn(id int64, upstream, ip string, now time.Time) (query string, args []any)

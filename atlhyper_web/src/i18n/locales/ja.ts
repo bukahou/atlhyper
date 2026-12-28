@@ -20,7 +20,7 @@ export const ja: Translations = {
     failed: "Station での照会に失敗しました。しばらくしてから再試行してください",
   },
   roles: {
-    memberDescription: "未ログインと新規メンバーは同じ権限：クラスタの状態と構成のみ",
+    memberDescription: "ゲストと同じ権限：クラスタの状態と構成のみ",
     viewerDescription: "コンテンツ級データを閲覧：ログ本文、トレース、env の値、コマンド履歴、AI チャット",
     operatorDescription: "書き込み操作と、認証情報を含みうる内容の閲覧：Secret のキー一覧、ConfigMap の内容、Pod ログ、クラスタ操作、監査、AI 分析",
     adminDescription: "システム設定と Secret の内容：ユーザー管理（唯一の権限昇格窓口）、AI 設定、GitHub 接続",

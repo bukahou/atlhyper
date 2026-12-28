@@ -58,6 +58,7 @@ export const sessionData = {
     },
   },
   "POST /api/v2/auth/connect/request": { message: "ok", data: { prompt: connectPrompt } },
+  "GET /api/v2/auth/refused-account": { message: "ok", data: null },
   "GET /api/v2/auth/providers": { message: "ok", data: [{ id: "google", displayName: "Google", available: true }] },
   "GET /api/v2/auth/permissions": {
     message: "ok",

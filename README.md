@@ -408,7 +408,7 @@ After `git pull` the chart installs the newer version. If you set `image.tag` yo
 
 **If you used the MCP endpoint**, it moved: it no longer has a port of its own (`MASTER_MCP_PORT`) and does not use an outside authorization server (`MASTER_MCP_OAUTH_*`). These variables no longer have an effect; the Master mentions them in its log while they are set. Set `MASTER_MCP_ENABLED=true` and `MASTER_PUBLIC_URL`, and change the address in your clients to `<MASTER_PUBLIC_URL>/mcp`. A Service, a route or a host name you added for the old port can go. People who connected through an authorization server have to connect once more, see [Connect Claude](#connect-claude-mcp); tokens of service accounts keep working.
 
-**If people sign in through OpenID Connect**, versions with `MASTER_OIDC_PROVIDER_ID` use another redirect URI. Before the upgrade, add the new one at the provider and set `MASTER_PUBLIC_URL`, as described under [Sign in with an external account](#sign-in-with-an-external-account); until both are right, nobody can sign in that way, or the Master does not start. `MASTER_OIDC_REDIRECT_URL` and `MASTER_OIDC_COOKIE_SECURE` are no longer used. Existing accounts are recognized as long as the issuer stays the same.
+**If people sign in through OpenID Connect**, versions with `MASTER_OIDC_PROVIDER_ID` use another redirect URI. Before the upgrade, add the new one at the provider and set `MASTER_PUBLIC_URL`, as described under [Sign in with an external account](#sign-in-with-an-external-account); until both are right, nobody can sign in that way, or the Master does not start. `MASTER_OIDC_REDIRECT_URL` and `MASTER_OIDC_COOKIE_SECURE` are no longer used. Existing accounts are recognized as long as the issuer stays the same, and they count as approved; people who sign in for the first time after the upgrade have to be approved.
 
 **A larger volume.** Volumes can grow when their StorageClass allows it, but never shrink. For the Master the value is `master.persistence.size`.
 
@@ -731,7 +731,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_OIDC_ISSUER` | No | - | Enables sign-in through an OpenID Connect provider, see [Sign in with an external account](#sign-in-with-an-external-account). When set, `MASTER_OIDC_CLIENT_ID`, `MASTER_OIDC_CLIENT_SECRET`, `MASTER_OIDC_COOKIE_SECRET` (at least 32 bytes) and `MASTER_PUBLIC_URL` are required |
 | `MASTER_OIDC_PROVIDER_ID` | No | `sso` | Name of the provider in the redirect URI and behind the names of its accounts; lowercase letters, digits, `-` and `_` |
 | `MASTER_OIDC_DISPLAY_NAME` | No | `SSO` | Name on the sign-in button |
-| `MASTER_OIDC_ALLOWED_EMAILS`, `MASTER_OIDC_ALLOWED_DOMAINS` | No | - | Comma-separated addresses and domains that may sign in for the first time; empty means everyone |
+| `MASTER_OIDC_ALLOWED_EMAILS`, `MASTER_OIDC_ALLOWED_DOMAINS` | No | - | Comma-separated addresses and domains that may ask to get in with an external account; empty means everyone. An administrator still has to approve each person |
 | `MASTER_OIDC_IDENTITY_KEY` | No | the issuer | Issuer that external accounts are stored under. Only needed when the provider's issuer changes |
 | `MASTER_AGENT_AUTH_MODE` | No | `enforce` | Check of the token a Station sends: `off` / `warn` / `enforce`. Any other value fails startup |
 | `MASTER_BOOTSTRAP_CLUSTER_ID`, `MASTER_BOOTSTRAP_AGENT_TOKEN` | No | - | Register one cluster on first start, so its Station can connect without signing in first; used by the Helm chart. Set both or none. The token is `atlk_` followed by 43 or more letters, digits, `-` or `_`. Ignored once a cluster has been registered |
@@ -818,7 +818,11 @@ master:
 
 The issuer has to be exactly the one in the provider's discovery document, including a slash at the end if there is one. Other providers work the same way with their own issuer; choose a short provider ID, because it is part of the redirect URI.
 
-**Who can sign in.** Anyone with an account at the provider. A new account has level 0, the same as a visitor, until an administrator raises it in **Settings → Members**. To let in only some people, set `MASTER_OIDC_ALLOWED_EMAILS` (addresses) or `MASTER_OIDC_ALLOWED_DOMAINS` (domains without their subdomains), both comma-separated; the provider must have verified the address. The lists are checked when somebody signs in for the first time. To keep out a person who already has an account, disable it in **Settings → Members**.
+**Who can sign in.** Signing in with an external account for the first time is a request, not a sign-in: the person sees that an administrator has to approve it. In **Settings → Members**, an administrator approves the request and chooses a level from 1 to 3, or rejects it. Once approved, the person gets in with the next sign-in. The name in a request is whatever the person entered at the provider, so go by the email address and by whether the provider has verified it. Administrators see the number of open requests next to **Settings**; no message is sent. At most 100 requests are kept, and one that nobody handles is cleared after 30 days. Requests need an administrator who can sign in, so keep the local one.
+
+**Approve people in advance.** Add their email address and a level under **Emails approved in advance** on the same page. Whoever signs in with that address, verified by the provider, gets in right away at that level, and the address is taken off the list.
+
+**Limit who can ask.** `MASTER_OIDC_ALLOWED_EMAILS` (addresses) and `MASTER_OIDC_ALLOWED_DOMAINS` (domains without their subdomains), both comma-separated, decide who may send a request at all; without them, anyone with an account at the provider can. Everybody else is refused and leaves no request. Being on these lists is not an approval, and the address must be verified by the provider. They are checked only when somebody signs in for the first time. To keep out a person who already has an account, disable it in **Settings → Members**.
 
 **Separate from local accounts.** An external account has no password here and is never merged with a local account, even when the email address is the same. Its name is whatever the person entered at the provider, so the audit log and the pages always add the provider, as in `Alice (google)`.
 
@@ -846,7 +850,7 @@ The endpoint is `https://atlhyper.example.com/mcp`, on the same port and host na
 - Claude on the web, desktop and mobile: **Settings → Connectors → Add custom connector**, paste the address, then **Connect**.
 - Claude Code: `claude mcp add --transport http atlhyper https://atlhyper.example.com/mcp`, then `/mcp` in Claude Code.
 
-You sign in to AtlHyper, with a local or an external account, and a page shows which program is asking, which account is in use and what the program will see. A program that runs on your own computer is asked about every time.
+You sign in to AtlHyper, with a local or an external account, and a page shows which program is asking, which account is in use and what the program will see. AtlHyper asks every time a program connects. Allow it only if you started the connection yourself just now: a link to that page that somebody sends you would connect their program to your account.
 
 **What it can see** follows the current level of the person, checked on every call. A program can never change anything, and never sees what is in Secrets and ConfigMaps.
 
@@ -964,7 +968,7 @@ The server is the only source of permissions. Every API declares the permission 
 
 | Level | Who | Can see and do |
 |-------|-----|----------------|
-| 0 | Visitors who are not signed in, and new members | Cluster state and shape: resources, events, metrics, hardware, SLO, service aggregates, AIOps, log counts |
+| 0 | Visitors who are not signed in, and members an administrator lowered to it | Cluster state and shape: resources, events, metrics, hardware, SLO, service aggregates, AIOps, log counts |
 | 1 Viewer | Raised by an administrator | Plus content: the log entries of applications, traces, environment variable values, command history, profiles, code changes, the Ask page |
 | 2 Operator | Raised by an administrator | Plus changes and content that may hold credentials: which Secrets exist and their keys, ConfigMap contents, container logs, cluster operations, approving plans, starting investigations, incident handling and postmortems, notifications, SLO targets, audit log, AI settings (read), recorded LLM prompts |
 | 3 Admin | Raised by an administrator | Plus the contents of Secrets, and system settings: members and roles, AI settings, GitHub, cluster registry |
@@ -973,9 +977,9 @@ Visitors who are not signed in have level 0. If that data should not be visible,
 
 ### Other measures
 
-- **Sign-in** — Local accounts (passwords are stored only as hashes: argon2id, or bcrypt for an account from an earlier version until its next sign-in) or an OpenID Connect provider. The first sign-in with an external account creates a level 0 member; it is never matched to a local account. The role and account status are read from the database on every request, not trusted from the token. Login attempts are rate-limited; every attempt that is let through is audited, those refused by the limit are not. Giving out a link that sets somebody's password, creating a person, raising somebody to Admin, enabling a disabled Admin again and issuing a service account token ask for the administrator's own sign-in again.
+- **Sign-in** — Local accounts (passwords are stored only as hashes: argon2id, or bcrypt for an account from an earlier version until its next sign-in) or an OpenID Connect provider. The first sign-in with an external account is only a request: there is no session until an administrator approves it, unless the address was approved in advance and the provider has verified it. An external account is never matched to a local account. The role and account status are read from the database on every request, not trusted from the token. Login attempts are rate-limited; every attempt that is let through is audited, those refused by the limit are not. Giving out a link that sets somebody's password, creating a person, making somebody an Admin (also when approving them, or in advance), enabling a disabled Admin again and issuing a service account token ask for the administrator's own sign-in again.
 - **Secrets** — Secret values are read through the Station only when an Admin asks for them, and each read is written to the audit log. No level can see AtlHyper’s own credentials, or change the image or replica count of AtlHyper’s own workloads from the web UI.
-- **Audit** — Logins, operations, plan approvals, setting changes and reads of sensitive content are audited.
+- **Audit** — Logins, operations, plan approvals, setting changes and reads of sensitive content are audited. When somebody who is not signed in keeps trying to change things, the first refusals of each minute are recorded one by one and the rest as one entry with their number.
 - **Stored credentials** — Model API keys and notification credentials are encrypted in the database with `MASTER_ENCRYPTION_KEY`. Cluster tokens and service-account tokens are stored only as hashes and shown once when issued.
 - **AtlHyper's own telemetry** — When `OTEL_EXPORTER_OTLP_ENDPOINT` is set, AtlHyper's own request spans carry no client address or user agent, and its exported logs carry user IDs only: no usernames, roles, client addresses, or raw Station errors. The Master's standard output still has them for whoever can read its container logs; the audit log keeps who did what from where.
 - **Stations** — Every request of a Station carries its cluster's token; requests without a valid token are rejected by default.

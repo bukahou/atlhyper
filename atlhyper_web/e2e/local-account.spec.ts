@@ -153,6 +153,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         const row = (name: string) => page.getByRole("row").filter({ hasText: name });
         await expect(row("New Colleague")).toContainText(m.passwordNotSet);
         if (width > 600) {
+          await page.setViewportSize({ width, height: 1600 }); // 上面还有别的几栏：拉高了只看横着有没有被切掉
           for (const button of await row("Night Shift").getByRole("button").all()) await expect(button, "按钮不被表格切掉").toBeInViewport({ ratio: 0.99 });
           expect(await cutOff(row("New Colleague").getByText(m.neverLoggedIn)), "「没登录过」写全").toBe(false);
         }

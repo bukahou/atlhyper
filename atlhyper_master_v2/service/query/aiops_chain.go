@@ -100,6 +100,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	detail = chain.GroupDetail(detail) // 合成一件的另外几起也画在这条链上
 	// 源头 / 受影响的那几起按各自根因信号开始变坏的时刻画（与本事件各环同一种时刻）
 	detail = chain.WithLinkedOnsets(ctx, detail, q.aiopsEngine.GetIncidentSignals)
+	detail = chain.WithLinkedSegments(ctx, detail, q.aiopsEngine.IncidentSegments)
 	var snap *cluster.ClusterSnapshot
 	if q.store != nil {
 		if s, err := q.store.GetSnapshot(detail.ClusterID); err == nil {

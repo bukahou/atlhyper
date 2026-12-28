@@ -407,7 +407,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 **用过 MCP 入口的**，它换了地方：不再有单独的端口（`MASTER_MCP_PORT`），也不再用外部的授权服务器（`MASTER_MCP_OAUTH_*`）。这几个变量不再起作用，还填着时主控的日志里会说一句。设 `MASTER_MCP_ENABLED=true` 与 `MASTER_PUBLIC_URL`，把客户端里的地址改成 `<MASTER_PUBLIC_URL>/mcp`。为原来的端口建的 Service、路由、域名可以去掉。以前经授权服务器连着的人要重新连一次，见[连接 Claude](#连接-claudemcp)；服务账号的令牌照旧能用。
 
-**用 OpenID Connect 登录的**，有 `MASTER_OIDC_PROVIDER_ID` 的版本换了重定向 URI。升级之前先在那边加上新的，并设好 `MASTER_PUBLIC_URL`，做法见[用外部账号登录](#用外部账号登录)；两样没弄对之前，这种登录用不了，或主控起不来。`MASTER_OIDC_REDIRECT_URL` 与 `MASTER_OIDC_COOKIE_SECURE` 不再使用。issuer 没变的，以前的账号照旧认得出来。
+**用 OpenID Connect 登录的**，有 `MASTER_OIDC_PROVIDER_ID` 的版本换了重定向 URI。升级之前先在那边加上新的，并设好 `MASTER_PUBLIC_URL`，做法见[用外部账号登录](#用外部账号登录)；两样没弄对之前，这种登录用不了，或主控起不来。`MASTER_OIDC_REDIRECT_URL` 与 `MASTER_OIDC_COOKIE_SECURE` 不再使用。issuer 没变的，以前的账号照旧认得出来，都算批准过；升级之后第一次来登录的人要等管理员批准。
 
 **加大存储卷。** StorageClass 允许时可以加大，不能缩小。主控的那个卷是 `master.persistence.size`。
 
@@ -730,7 +730,7 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_OIDC_ISSUER` | 否 | - | 启用通过 OpenID Connect 服务登录，见[用外部账号登录](#用外部账号登录)。设置后 `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_COOKIE_SECRET`（至少 32 字节）与 `MASTER_PUBLIC_URL` 为必填 |
 | `MASTER_OIDC_PROVIDER_ID` | 否 | `sso` | 上游名：在重定向 URI 里，也跟在外部账号的名字后面；小写字母、数字、`-` 与 `_` |
 | `MASTER_OIDC_DISPLAY_NAME` | 否 | `SSO` | 登录按钮上的名字 |
-| `MASTER_OIDC_ALLOWED_EMAILS`、`MASTER_OIDC_ALLOWED_DOMAINS` | 否 | - | 允许第一次登录的邮箱与域名，逗号分隔；都不填 = 谁都能 |
+| `MASTER_OIDC_ALLOWED_EMAILS`、`MASTER_OIDC_ALLOWED_DOMAINS` | 否 | - | 谁能用外部账号来申请：邮箱与域名，逗号分隔；都不填 = 谁都能。每个人仍要管理员批准 |
 | `MASTER_OIDC_IDENTITY_KEY` | 否 | 与 issuer 相同 | 外部账号记在哪个签发方名下。只有那边换了 issuer 时才用填 |
 | `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Station 令牌的校验：`off` / `warn` / `enforce`，其他值启动失败 |
 | `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | 否 | - | 首次启动时登记一个集群，它的 Station 不用先登录签发令牌就能连上；安装包用它。两个一起给，或都不给。令牌是 `atlk_` 后面至少 43 个字母、数字、`-` 或 `_`。登记过集群之后不再起作用 |
@@ -817,7 +817,11 @@ master:
 
 issuer 要与那边的发现文档里写的逐字相同，末尾有斜杠就带上。别的服务做法一样，换成它自己的 issuer；上游名起短一点，它在重定向 URI 里。
 
-**谁能登录。** 在那边有账号的都能。新账号是 0 级，与访客看到的一样，由管理员在**设置 → 成员**里调高。只想让一部分人进来，设 `MASTER_OIDC_ALLOWED_EMAILS`（邮箱）或 `MASTER_OIDC_ALLOWED_DOMAINS`（域名，不含子域名），都用逗号分隔；邮箱要那边说验证过。名单只在一个人第一次登录时看；已经有账号的要挡在外面，在**设置 → 成员**里停用他。
+**谁能登录。** 第一次用外部账号登录是提交申请，还进不来：页面会说等管理员批准。管理员在**设置 → 成员**里批准，选 1–3 级，或者拒绝；批准之后，他再登录一次就进来。申请里的名字是本人在那边随便填的，要看邮箱，以及那边说没说验证过。有几个人在等，管理员在**设置**旁边看得到个数，不另发通知。最多留 100 个申请，30 天没人处理的自动清掉。批准要有进得来的管理员，所以本地的那个管理员要留着。
+
+**预先批准。** 在同一页的**预先批准的邮箱**里填上邮箱与等级：用这个邮箱（那边说验证过的）登录的人第一次来就直接进来、就是这一级，之后这个邮箱从名单里去掉。
+
+**限制谁能来申请。** `MASTER_OIDC_ALLOWED_EMAILS`（邮箱）与 `MASTER_OIDC_ALLOWED_DOMAINS`（域名，不含子域名）都用逗号分隔，管的是谁能提交申请；都不设，在那边有账号的都能。不在里面的直接拒绝，也不留申请。在里面不等于批准过；邮箱同样要那边说验证过。只在一个人第一次登录时看；已经有账号的要挡在外面，在**设置 → 成员**里停用他。
 
 **与本地账号互不相干。** 外部账号在这里没有密码，邮箱相同也不会和本地账号合成一个。它的名字是本人在那边随便填的，所以审计与各个页面总在后面带上上游名，如 `Alice (google)`。
 
@@ -845,7 +849,7 @@ master:
 - 网页版、桌面版、手机版 Claude：**Settings → Connectors → Add custom connector**，填上地址，再点 **Connect**。
 - Claude Code：`claude mcp add --transport http atlhyper https://atlhyper.example.com/mcp`，然后在 Claude Code 里输入 `/mcp`。
 
-接着登录 AtlHyper（本地账号、外部账号都行），会有一页写明是哪个程序、用的是哪个账号、它能看到什么。装在你自己电脑上的程序，每次连接都会问。
+接着登录 AtlHyper（本地账号、外部账号都行），会有一页写明是哪个程序、用的是哪个账号、它能看到什么。每次连接都会问。只有刚刚是你自己发起的连接才点允许：别人发来的这种地址，允许了就是把他的程序连到你的账号上。
 
 **它能看到什么**，由这个人当时的等级决定，每次调用都重新核对。程序改不了任何东西，也看不到 Secret 与 ConfigMap 的内容。
 
@@ -963,7 +967,7 @@ Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
 
 | 等级 | 对象 | 能看、能做什么 |
 |------|------|----------------|
-| 0 | 未登录的访客，以及新成员 | 集群的状态与形状：资源、事件、指标、硬件、SLO、服务的聚合数据、AIOps、日志条数 |
+| 0 | 未登录的访客，以及被管理员降到这一级的成员 | 集群的状态与形状：资源、事件、指标、硬件、SLO、服务的聚合数据、AIOps、日志条数 |
 | 1 Viewer | 由管理员提升 | 再加内容：应用日志的正文、链路、环境变量的值、指令历史、剖析、代码改动、提问页 |
 | 2 Operator | 由管理员提升 | 再加改动与可能带凭据的内容：有哪些 Secret 与它们的键名、ConfigMap 的内容、容器日志、集群操作、批准方案、发起调查、处理事件与复盘、通知、SLO 目标、审计日志、查看 AI 设置、服务记录下来的大模型提示词 |
 | 3 Admin | 由管理员提升 | 再加 Secret 的内容与系统设置：成员与等级、AI 设置、GitHub、集群登记 |
@@ -972,9 +976,9 @@ Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
 
 ### 其他措施
 
-- **登录** — 本地账号（密码只存哈希：argon2id；从旧版本升上来的账号，下次登录之前是 bcrypt），或 OpenID Connect 服务。第一次用外部账号登录时建立 0 级成员，不会和本地账号对上。每个请求都从数据库读取当前的等级和账号状态，不信任令牌里的内容。登录尝试有频率限制：放进来的每一次都记入审计，超过限制被挡掉的不记。给出能设别人密码的地址、新建用户、把人升成管理员、重新启用一个停用的管理员、签发服务账号令牌之前，要管理员再确认一次是本人。
+- **登录** — 本地账号（密码只存哈希：argon2id；从旧版本升上来的账号，下次登录之前是 bcrypt），或 OpenID Connect 服务。第一次用外部账号登录只是提交申请：管理员批准之前没有登录，除非邮箱预先批准过、而且那边说验证过。外部账号不会和本地账号对上。每个请求都从数据库读取当前的等级和账号状态，不信任令牌里的内容。登录尝试有频率限制：放进来的每一次都记入审计，超过限制被挡掉的不记。给出能设别人密码的地址、新建用户、让人当上管理员（批准时、预先批准时也算）、重新启用一个停用的管理员、签发服务账号令牌之前，要管理员再确认一次是本人。
 - **Secret** — Secret 的值只在 Admin 请求时经 Station 读取，每次读取都写进审计日志。AtlHyper 自己的凭据哪一级都看不到，它自己的工作负载也不能在页面上换镜像、改副本数。
-- **审计** — 登录、操作、方案的批准、设置的改动以及敏感内容的读取都会记入审计。
+- **审计** — 登录、操作、方案的批准、设置的改动以及敏感内容的读取都会记入审计。没有登录的人不停地试着改东西时，每分钟只逐条记前几次被拒的，其余合成一条、写明多少次。
 - **库中的凭据** — 模型 API Key 和通知用的凭据用 `MASTER_ENCRYPTION_KEY` 加密存储。集群令牌和服务账号令牌只存哈希，签发时只显示一次。
 - **AtlHyper 自己的遥测** — 设了 `OTEL_EXPORTER_OTLP_ENDPOINT` 时，AtlHyper 自己收请求的段不记客户端地址与 UA，导出的日志只带用户编号：不带用户名、角色、客户端地址和 Station 的原始错误。主控的标准输出里仍有这些，只有能读它容器日志的人看得到；谁在什么时候从哪里做了什么，看审计。
 - **Station** — Station 的每个请求都带着所属集群的令牌；默认拒绝没有有效令牌的请求。

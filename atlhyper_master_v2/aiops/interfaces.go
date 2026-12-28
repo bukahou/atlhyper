@@ -101,6 +101,8 @@ type Engine interface {
 	IncidentImpacts(ctx context.Context, incidentID string) []IncidentAffected
 	// IncidentK8sEvents 一起事件进行期间记下的成员 K8s 事件（最近的在前；快照里已经没有时故障链证据与调查上下文读它）；读不到时为空
 	IncidentK8sEvents(ctx context.Context, incidentID string) []IncidentK8sEvent
+	// IncidentSegments 一起事件真的坏着的各段（与 GetIncidentDetail 的 Segments 同一份）；没有这起事件为空
+	IncidentSegments(ctx context.Context, incidentID string) ([]IncidentSegment, error)
 	// IncidentsHavingTimeline 这几起事件里，时间线上有过这一类记录的
 	IncidentsHavingTimeline(ctx context.Context, incidentIDs []string, eventType string) (map[string]bool, error)
 	// IncidentRecordedRecovery 事件进入恢复观察时记下的服务恢复时刻；没记下或读不到时为 nil

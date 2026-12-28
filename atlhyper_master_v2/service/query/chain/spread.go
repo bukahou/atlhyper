@@ -93,10 +93,6 @@ func sameSite(rows []model.SpreadRow) {
 // rowSpan 一行的起止
 type rowSpan struct{ row *model.SpreadRow }
 
-func (r rowSpan) set(from, to time.Time, live bool) {
-	r.setParts([]timeSpan{{from, to}}, live)
-}
-
 // setParts 坏着的各段；live 时最后一段还没完
 func (r rowSpan) setParts(parts []timeSpan, live bool) {
 	r.row.Bad = make([]model.SpreadSpan, len(parts))
@@ -131,7 +127,8 @@ func subjectRow(c *model.IncidentChain, detail *aiops.IncidentDetail) *rowSpan {
 
 func laneRow(l *model.ChainLane, detail *aiops.IncidentDetail, signals []aiops.MemberSignal, times []time.Time, step time.Duration, start, end time.Time, live bool) model.SpreadRow {
 	row := model.SpreadRow{Lane: l.Key, Name: laneName(l), Type: l.Type, Role: spreadRole(l), Shape: model.SpreadBand, Metric: l.Metric, Values: []*float64{}, Failures: l.ProbeFailures}
-	from, to, going := laneSpan(l, detail, signals, start, end, live)
+	recorded, going := laneParts(l, detail, signals, times, start, end, live)
+	from, to := recorded[0].from, recorded[len(recorded)-1].to
 	if linked := l.Linked; linked != nil {
 		row.IncidentID, row.PeakErrorPct = linked.IncidentID, linked.PeakErrorPct
 	}
@@ -143,9 +140,12 @@ func laneRow(l *model.ChainLane, detail *aiops.IncidentDetail, signals []aiops.M
 		row.Metric = nil
 	} else if span, ok := curveSpan(l, times, step, search, to, going, saidUsual(l, detail.What)); ok {
 		row.Shape, row.Values, row.Peak, row.Usual = model.SpreadCurve, l.Values, span.peak, span.usual
-		if isOwn(l, detail) {
+		switch {
+		case isOwn(l, detail):
 			(rowSpan{&row}).setParts(ownParts(detail, span.parts, end), live)
-		} else {
+		case len(recorded) > 1:
+			(rowSpan{&row}).setParts(splitByCurve(recorded, span.parts), going)
+		default:
 			(rowSpan{&row}).setParts(span.parts, span.going)
 		}
 		return row
@@ -154,7 +154,7 @@ func laneRow(l *model.ChainLane, detail *aiops.IncidentDetail, signals []aiops.M
 		(rowSpan{&row}).setParts(ownParts(detail, nil, end), live)
 		return row
 	}
-	(rowSpan{&row}).set(from, to, going)
+	(rowSpan{&row}).setParts(recorded, going)
 	return row
 }
 
@@ -179,23 +179,21 @@ func tellsBroken(l *model.ChainLane, w *aiops.IncidentWhat) bool {
 	return true
 }
 
-// laneSpan 记下的起止：持续变差的有自己的开始时刻；开立时就在的跟着事件的开始；归并带出来的按那一起的
-func laneSpan(l *model.ChainLane, detail *aiops.IncidentDetail, signals []aiops.MemberSignal, start, end time.Time, live bool) (time.Time, time.Time, bool) {
+// laneParts 记下的坏着的各段（至少一段）与是不是还没好：归并带出来的按那一起的，它坏过几次就是几段；别的只有一段 ——
+// 持续变差的有自己的开始时刻，开立时就在的跟着事件的开始
+func laneParts(l *model.ChainLane, detail *aiops.IncidentDetail, signals []aiops.MemberSignal, times []time.Time, start, end time.Time, live bool) ([]timeSpan, bool) {
 	if l.Linked != nil {
 		for _, ref := range append(slices.Clone(detail.Impacted), rootRefs(detail)...) {
 			if ref.IncidentID == l.Linked.IncidentID && ref.IncidentID != "" {
-				if ref.EndedAt != nil {
-					return ref.StartedAt, *ref.EndedAt, false
-				}
-				return ref.StartedAt, end, live
+				return linkedParts(ref, times, end, live)
 			}
 		}
 		for _, a := range detail.Impacts {
 			if a.EntityKey == l.Entity.Key {
-				return a.FirstSeen, a.LastSeen, live
+				return []timeSpan{{a.FirstSeen, a.LastSeen}}, live
 			}
 		}
-		return start, end, live
+		return []timeSpan{{start, end}}, live
 	}
 	from := time.Time{}
 	for _, s := range signals {
@@ -213,7 +211,7 @@ func laneSpan(l *model.ChainLane, detail *aiops.IncidentDetail, signals []aiops.
 	if from.IsZero() || !from.After(detail.CreatedAt.Add(time.Minute)) && from.After(start) {
 		from = start // 开立那一刻就记下的：和事件一起开始，记下的时刻晚的那一点是确认要的时间
 	}
-	return from, end, live
+	return []timeSpan{{from, end}}, live
 }
 
 func rootRefs(detail *aiops.IncidentDetail) []aiops.IncidentLinkRef {

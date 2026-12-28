@@ -8,6 +8,7 @@ export const loginEn: typeof loginZh = {
   desc: "Once you sign in and an admin gives you access, you can read logs, open single traces and ask AtlHyper questions.",
   continueWith: "Sign in with {name}",
   unavailable: "{name} can’t be reached right now. The button comes back on its own once it can.",
+  firstTime: "The first time, this sends a request. You get in once an admin approves it.",
   or: "or",
   username: "Username",
   password: "Password",
@@ -24,6 +25,8 @@ export const loginEn: typeof loginZh = {
   callback: {
     processing: "Signing you in…",
     failed: "Couldn’t sign you in",
+    titles: { applied: "Request sent", awaiting_approval: "Not approved yet", rejected: "Your request was not approved" },
+    whichAccount: "Account used",
     backHome: "Go to the overview",
     tryAgain: "Sign in again",
     errors: {
@@ -34,6 +37,10 @@ export const loginEn: typeof loginZh = {
       banned: "An admin disabled this account.",
       not_admitted: "This account isn’t on the list of people allowed to sign in. Contact an admin.",
       internal: "Sign-in didn’t finish. Try again later.",
+      applied: "An admin has to approve it. Once they do, sign in again with this account and you’re in.",
+      awaiting_approval: "An admin hasn’t handled your request yet. Once they approve it, sign in again with this account. In a hurry? Contact an admin.",
+      rejected: "Contact an admin.",
+      too_many_applicants: "Too many people are waiting for approval, so this request wasn’t recorded. Try again later or contact an admin.",
     },
   },
 };

@@ -2,11 +2,14 @@ package atlhyper_master_v2
 
 import (
 	"context"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess"
+	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service/operations"
 )
 
@@ -35,6 +38,16 @@ func localAccountsConfig(cfg *config.AppConfig, db *database.DB, sessions locala
 		RootKey: cfg.Encryption.Key, PreviousRootKeys: cfg.Encryption.PreviousKeys,
 		SourceKnown: cfg.Server.ClientIPHeader != "", PublicURL: cfg.Server.PublicURL,
 		CredentialsReplaced: programs.DisconnectAll,
+	}
+}
+
+// signInRetention 登录这一块按时间清理的两样
+func signInRetention(db *database.DB, applicants *operations.ApplicantService) []retentionJob {
+	return []retentionJob{
+		// 第一次用外部账号登录、一直没有人批准或拒绝的
+		{name: "没人处理的申请", keep: model.ApplicationExpiresInDays * 24 * time.Hour, purge: applicants.ExpireApplications},
+		// 已结束（退出、作废、过期）的登录会话，连同它的刷新令牌
+		{name: "已结束的登录会话", keep: session.EndedRetention, purge: db.AuthSessions.DeleteEndedBefore},
 	}
 }
 

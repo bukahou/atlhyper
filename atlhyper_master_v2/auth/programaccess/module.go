@@ -133,7 +133,7 @@ func (a *ProgramAccess) Register(mux *http.ServeMux) {
 	kernel := http.NewServeMux()
 	a.kernel.Register(kernel)
 	mux.Handle("/", kernel)
-	mux.Handle(AuthorizePath, boundAuthorize(kernel))
+	mux.Handle(AuthorizePath, boundAuthorize(askEveryTime(kernel)))
 }
 
 // CheckSchema 核对库里记着的身份内核的表结构版本够不够；不够就不该启动，否则要到有程序来连接时才报错

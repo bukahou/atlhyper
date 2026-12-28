@@ -10,14 +10,15 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/service/operations"
 )
 
 // newExternalLogin 外部登录；没启用时返回 nil。不连上游（连不连得上都照常启动，Run 时在后台取它的发现文档）
-func newExternalLogin(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, sessions handler.SessionStarter) (*externallogin.ExternalLogin, error) {
+func newExternalLogin(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, applicants *operations.ApplicantService, sessions handler.SessionStarter) (*externallogin.ExternalLogin, error) {
 	if !cfg.OIDC.Enabled() {
 		return nil, nil
 	}
-	o, loginConfig := cfg.OIDC, externalLoginConfig(cfg, db, users, sessions)
+	o, loginConfig := cfg.OIDC, externalLoginConfig(cfg, db, users, applicants, sessions)
 	module, err := externallogin.NewExternalLogin(loginConfig)
 	if err != nil {
 		return nil, externalLoginProblem(err)
@@ -39,7 +40,7 @@ func externalLoginProblem(err error) error {
 	return fmt.Errorf("初始化外部登录（MASTER_PUBLIC_URL 与 MASTER_OIDC_*）: %w", err)
 }
 
-func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, sessions handler.SessionStarter) externallogin.Config {
+func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, applicants *operations.ApplicantService, sessions handler.SessionStarter) externallogin.Config {
 	o := cfg.OIDC
 	return externallogin.Config{
 		PublicURL: cfg.Server.PublicURL, ProviderID: o.ProviderID, DisplayName: o.DisplayName,
@@ -47,13 +48,38 @@ func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externall
 		ClientID: o.ClientID, ClientSecret: o.ClientSecret, CookieSecret: o.CookieSecret,
 		Allowed:        externallogin.AllowList{Emails: o.AllowedEmails, Domains: o.AllowedDomains},
 		ClientIPHeader: cfg.Server.ClientIPHeader,
-		Accounts:       db.SocialAccount, Users: users,
+		Accounts:       db.SocialAccount, Applicants: db.Applicants, Users: users,
 		StartSession: handler.StartSessionCookie(sessions, time.Now),
-		// 回调请求的主体是访客、一律 302：登录成功的人与结果由这里交给审计
-		OnSignIn: func(ctx context.Context, user *database.User) {
-			middleware.RecordAuditSubject(ctx, user.ID, user.Label(), user.Role)
-			middleware.RecordAuditTarget(ctx, "", user.Label())
-			middleware.RecordAuditOutcome(ctx, true)
-		},
+		Recorder:     externalLoginAudit{applicants},
 	}
+}
+
+// externalLoginAudit 回调请求的主体是访客、一律 302：是谁、成没成、为什么由这里交给审计
+type externalLoginAudit struct{ applicants *operations.ApplicantService }
+
+func (externalLoginAudit) SignedIn(ctx context.Context, user *database.User) {
+	recordAuditPerson(ctx, user)
+	middleware.RecordAuditOutcome(ctx, true)
+}
+
+func (a externalLoginAudit) Preapproved(ctx context.Context, user *database.User, used *database.PreapprovedEmail) {
+	a.applicants.RecordPreapprovedEntry(ctx, user, used)
+}
+
+func (externalLoginAudit) Applied(ctx context.Context, user *database.User) {
+	middleware.RecordAuditAs(ctx, database.AuditActionApply, database.AuditResourceApplication)
+	recordAuditPerson(ctx, user)
+	middleware.RecordAuditOutcome(ctx, true)
+}
+
+func (externalLoginAudit) Refused(ctx context.Context, user *database.User, reason string) {
+	if user != nil {
+		recordAuditPerson(ctx, user)
+	}
+	middleware.RecordAuditReason(ctx, reason)
+}
+
+func recordAuditPerson(ctx context.Context, user *database.User) {
+	middleware.RecordAuditSubject(ctx, user.ID, user.Label(), user.Role)
+	middleware.RecordAuditTarget(ctx, "", user.Label())
 }

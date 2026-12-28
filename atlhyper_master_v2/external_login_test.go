@@ -27,9 +27,10 @@ var (
 	bobUpstream   = conformance.TestUser{Key: "sub-bob", Email: "bob@example.org", Name: "Bob"}
 )
 
-// 第一次来：点按钮 → 上游 → 回来，建出 0 级账号与会话，回到点按钮之前的页面；会话记着认证时刻与上游，审计记着是谁
-func TestExternalLogin_FirstSignIn(t *testing.T) {
+// 批准过的人登录：点按钮 → 上游 → 回来，建出会话，回到点按钮之前的页面；会话记着认证时刻与上游，审计记着是谁
+func TestExternalLogin_SignIn(t *testing.T) {
 	r := newExternalLoginRig(t)
+	r.member(aliceUpstream, 0)
 	r.waitAvailable(true)
 	b := r.newBrowser()
 	authorize := b.begin("/incidents?state=open")
@@ -80,6 +81,7 @@ func TestExternalLogin_Failures(t *testing.T) {
 	r := newExternalLoginRig(t, func(c *config.AppConfig) {
 		c.OIDC.AllowedEmails, c.OIDC.AllowedDomains = config.EmailList{"dana@example.net"}, config.DomainList{"example.com"}
 	})
+	r.member(aliceUpstream, 0)
 	r.waitAvailable(true)
 	want := func(what string, l landing, reason, next string) {
 		t.Helper()
@@ -128,6 +130,7 @@ func TestExternalLogin_Failures(t *testing.T) {
 // 登录之后只回本站的页面
 func TestExternalLogin_NextStaysOnThisSite(t *testing.T) {
 	r := newExternalLoginRig(t)
+	r.member(aliceUpstream, 0)
 	r.waitAvailable(true)
 	for next, want := range map[string]string{
 		"/logs?q=a%3Bb": "/logs?q=a%3Bb", "": "", "//evil.example.net": "", "https://evil.example.net/x": "", "/\\evil.example.net": "",
@@ -139,9 +142,10 @@ func TestExternalLogin_NextStaysOnThisSite(t *testing.T) {
 	}
 }
 
-// 同一个人几个浏览器一起第一次登录：都登得上，只建一个账号
+// 预先批准的人几个浏览器一起第一次登录：都登得上，只建一个账号、名单上的等级；名单只用掉一次，批准也只记一次
 func TestExternalLogin_ConcurrentFirstSignIn(t *testing.T) {
 	r := newExternalLoginRig(t)
+	r.preapprove(aliceUpstream.Email, 2)
 	r.waitAvailable(true)
 	const browsers = 6
 	callbacks, bs := make([]string, browsers), make([]*browser, browsers)
@@ -160,8 +164,14 @@ func TestExternalLogin_ConcurrentFirstSignIn(t *testing.T) {
 			t.Errorf("第 %d 个没登录上：%v", i, l.Values)
 		}
 	}
-	if people := r.people(); len(people) != 1 {
-		t.Errorf("建出了 %d 个账号", len(people))
+	if people := r.people(); len(people) != 1 || people[0].Role != 2 {
+		t.Errorf("建出了 %d 个账号 %+v", len(people), people)
+	}
+	if admissions := r.admissions(); len(admissions.Preapproved)+len(admissions.Waiting) != 0 {
+		t.Errorf("名单用过就去掉，也没有人在等：%+v", admissions)
+	}
+	if n := r.auditCount(database.AuditActionApprove, browsers+1); n != 1 {
+		t.Errorf("按名单放行记了 %d 次", n)
 	}
 }
 
@@ -181,6 +191,7 @@ func TestExternalLogin_ExistingAccountsAndOtherKinds(t *testing.T) {
 	if err := r.db.LocalAccount.Create(ctx, local); err != nil {
 		t.Fatal(err)
 	}
+	r.member(aliceUpstream, 0)
 	r.waitAvailable(true)
 
 	if _, me := r.me(r.newBrowser().signIn(bobUpstream, "")); me.User.ID != old.ID || me.Level != 2 || me.User.Username != "bob" || me.User.Name != "Bob (google)" {
@@ -196,17 +207,15 @@ func TestExternalLogin_ExistingAccountsAndOtherKinds(t *testing.T) {
 	}
 }
 
-// 管理员对第三方账号：改等级、停用、删除都行，审计写得清是谁；删掉之后同一个人再来是一个新的 0 级账号
+// 管理员对第三方账号：改等级、停用、删除都行，审计写得清是谁；删掉之后同一个人再来是一次新的申请
 func TestExternalLogin_AdminManagesSocialAccounts(t *testing.T) {
 	r := newExternalLoginRig(t)
 	r.waitAvailable(true)
-	_, admin := r.me(r.newBrowser().signIn(bobUpstream, ""))
-	if err := r.db.User.ChangeRole(context.Background(), admin.User.ID, 3); err != nil {
-		t.Fatal(err)
-	}
+	r.member(bobUpstream, 3)
+	r.member(aliceUpstream, 0)
 	access, _ := r.me(r.newBrowser().signIn(bobUpstream, ""))
 	aliceAccess, alice := r.me(r.newBrowser().signIn(aliceUpstream, ""))
-	seen := len(r.audits(3))
+	seen := len(r.audits(2))
 	post := func(path, body string) {
 		t.Helper()
 		if code := r.send(http.MethodPost, path, access, body, nil); code != http.StatusOK {
@@ -228,8 +237,11 @@ func TestExternalLogin_AdminManagesSocialAccounts(t *testing.T) {
 		t.Error("停用后已登录的下一次请求就该失效")
 	}
 	post("/api/v2/user/delete", fmt.Sprintf(`{"userId":%d}`, alice.User.ID))
-	if _, again := r.me(r.newBrowser().signIn(aliceUpstream, "")); again.User.ID == alice.User.ID || again.Level != 0 {
-		t.Errorf("删掉之后再来 %+v", again.User)
+	if l := r.newBrowser().signIn(aliceUpstream, ""); l.Get("error") != "applied" || l.refresh != "" {
+		t.Errorf("删掉之后再来 %v", l.Values)
+	}
+	if waiting := r.admissions().Waiting; len(waiting) != 1 || waiting[0].ID == alice.User.ID {
+		t.Errorf("删掉之后再来是一次新的申请：%+v", waiting)
 	}
 	managed := 0
 	for _, entry := range r.audits(seen + 4) {
@@ -281,6 +293,7 @@ func TestExternalLogin_NothingSecretIsRecorded(t *testing.T) {
 
 	r := newExternalLoginRig(t)
 	r.waitAvailable(true)
+	r.member(aliceUpstream, 0)
 	secrets := map[string]string{"客户端密钥": r.up.ClientSecret, "cookie 密钥": externalCookieSecret, "邮箱": aliceUpstream.Email, "上游给的编号": aliceUpstream.Key}
 	b := r.newBrowser()
 	callback := b.callbackAs(b.begin("/"), aliceUpstream)

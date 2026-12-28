@@ -2,7 +2,7 @@
  * 会话级数据的取数描述（全站只需要一份）
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { acceptSetupCode, changeOwnPassword, confirmIdentity, getAccountRules, getAuthProviders, login } from "@/api/auth";
+import { acceptSetupCode, changeOwnPassword, confirmIdentity, getAccountRules, getAuthProviders, login, takeRefusedAccount } from "@/api/auth";
 import { getClusterList } from "@/api/cluster";
 import type { LoginRequest } from "@/types/auth";
 
@@ -32,6 +32,17 @@ export function authProvidersQuery() {
     queryFn: async ({ signal }) => (await getAuthProviders(signal)).data.data ?? [],
     refetchInterval: (query) => (query.state.data?.some((p) => !p.available) ? REFRESH.fast : false),
     staleTime: REFRESH.slow,
+  });
+}
+
+/** 刚才没让进来的是哪个账号。后端只给一次，所以取到就不再问；没有时为 null */
+export function refusedAccountQuery(enabled: boolean) {
+  return queryOptions({
+    queryKey: sessionKeys.refusedAccount(),
+    queryFn: async () => (await takeRefusedAccount()).data.data, // ⛔ 不随卸载取消：取消了再取就没有了
+    staleTime: Infinity,
+    retry: false,
+    enabled,
   });
 }
 

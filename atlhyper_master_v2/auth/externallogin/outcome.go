@@ -15,7 +15,8 @@ import (
 // webCallbackPath 页面的回调页：成没成、原因码、登录后回到哪都放在地址的片段里（片段不发往服务器、不进访问日志）；⛔ 不带令牌
 const webCallbackPath = "/auth/callback"
 
-// succeeded 上游核对过、账号能用（第一次来的已经建好号）：建我们自己的登录会话，刷新令牌写进这一跳的 Cookie
+// succeeded 上游核对过、账号没有停用（第一次来的已经建好号）：批准过的建我们自己的登录会话，刷新令牌写进这一跳的 Cookie；
+// 还没批准的不给会话（approval.go）
 func (m *ExternalLogin) succeeded(w http.ResponseWriter, r *http.Request, s federation.UpstreamSignIn) {
 	ctx := r.Context()
 	user, err := m.cfg.Users.GetUserByID(ctx, accountID(s.User.ID))
@@ -25,6 +26,14 @@ func (m *ExternalLogin) succeeded(w http.ResponseWriter, r *http.Request, s fede
 		return
 	}
 	user.Upstream = s.Upstream
+	if approved, err := m.approved(ctx, user, s); err != nil {
+		log.ErrorContext(ctx, "外部登录核对过了，查不了预先批准的名单", "user_id", user.ID, "err", err)
+		redirectFailed(w, r, federation.ReasonInternal, s.Next)
+		return
+	} else if !approved {
+		m.turnAway(w, r, user, s)
+		return
+	}
 	switch err := m.cfg.StartSession(w, r, user, session.SignIn{Method: database.AuthMethodOIDC, Upstream: s.Upstream, At: s.At}); {
 	case errors.Is(err, session.ErrUserInactive): // 核对之后、建会话之前恰好被停用
 		redirectFailed(w, r, federation.ReasonBanned, s.Next)
@@ -38,9 +47,7 @@ func (m *ExternalLogin) succeeded(w http.ResponseWriter, r *http.Request, s fede
 		log.WarnContext(ctx, "更新最近登录信息失败", "user_id", user.ID, "err", err)
 	}
 	log.InfoContext(ctx, "外部登录成功", "user_id", user.ID, "provider", s.Upstream, "created", s.Created)
-	if m.cfg.OnSignIn != nil {
-		m.cfg.OnSignIn(ctx, user)
-	}
+	m.cfg.Recorder.SignedIn(ctx, user)
 	v := url.Values{"ok": {"1"}}
 	if s.Next != "" { // 内核只交回本站的路径
 		v.Set("next", s.Next)
@@ -50,7 +57,13 @@ func (m *ExternalLogin) succeeded(w http.ResponseWriter, r *http.Request, s fede
 
 // failed 没成功：带原因码回页面，页面按码说明（⛔ 不带文字）。原因内核已经按严重程度记过日志
 func (m *ExternalLogin) failed(w http.ResponseWriter, r *http.Request, f federation.UpstreamFailure) {
-	redirectFailed(w, r, f.Reason, f.Next)
+	reason := f.Reason
+	if reason == federation.ReasonNotAdmitted && visitOf(r.Context()).tooMany {
+		log.WarnContext(r.Context(), "等批准的人已经满了，新来的没有建号", "max", database.MaxWaitingApplicants)
+		reason = ReasonTooManyApplicants
+	}
+	m.cfg.Recorder.Refused(r.Context(), nil, reason)
+	redirectFailed(w, r, reason, f.Next)
 }
 
 // redirectFailed next 还拿得到时一起带回去：再试一次仍回到原来的页面

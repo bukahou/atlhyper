@@ -58,7 +58,7 @@ kbd{font:500 11px/1 var(--f-mono);color:var(--fg3);border:1px solid var(--line2)
 .nav a:hover{background:var(--surface);color:var(--fg)}
 .nav .nav-note{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;color:var(--fg2);font-size:13.5px}
 .nav a.on{background:var(--raised);color:var(--fg);font-weight:500;box-shadow:inset 0 0 0 1px var(--line)}
-.nav a em{margin-left:auto;font:500 11px/1 var(--f-mono);font-style:normal;color:var(--fg);background:var(--crit);border-radius:9px;padding:3px 6px}
+.nav a em,.setnav a em{margin-left:auto;font:500 11px/1 var(--f-mono);font-style:normal;color:var(--fg);background:var(--crit);border-radius:9px;padding:3px 6px} .nav a em.wait,.setnav a em.wait{color:var(--bg);background:var(--accent)} /* 有人在等：要去看一眼，不是出事 */
 .grp{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--fg3);padding:18px 10px 6px;letter-spacing:.04em}
 .grp a{color:var(--fg2);font-size:12px;letter-spacing:0}
 .grp a:hover{color:var(--fg)}

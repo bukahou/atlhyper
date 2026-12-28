@@ -6,7 +6,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { TraceOverview } from "@/api/observe-apm";
 import { useI18n } from "@/i18n/context";
-import { grouped, msText } from "@/ui/format/number";
+import { grouped, msText, percentText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Stat } from "@/ui/primitives/layout";
 import { PendingStats } from "@/ui/states/PendingStats";
@@ -23,7 +23,7 @@ export function TraceStats({ query }: { query: UseQueryResult<TraceOverview> }) 
   return (
     <>
       <Stat label={s.requests} value={o ? grouped(o.requests) : "—"} unit={s.requestsUnit} note={note} />
-      <Stat label={s.error} value={o ? String(o.errorPct) : "—"} unit="%" note={note} tone={o && o.errorPct > 0 ? "warn" : undefined} />
+      <Stat label={s.error} value={o ? percentText(o.errorPct, 2) : "—"} unit="%" note={note} tone={o && o.errorPct > 0 ? "warn" : undefined} />
       <Stat label={s.p95} value={p95Value} unit={p95Unit.join(" ")} note={note} />
       <Stat label={s.slowest} value={o?.slowest ? o.slowest.name : s.noSlowest} note={o?.slowest ? fill(s.slowestNote, { pct: Math.round(o.slowest.sharePct) }) : ""} />
     </>

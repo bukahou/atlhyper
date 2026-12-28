@@ -5,7 +5,7 @@
 // 权限策略：
 //   - 每条路由按（方法，路径）声明所需权限，权限表见 middleware/permission.go
 //   - 同一路径的读与写分别声明：写方法不继承读方法的权限；没声明的方法由 ServeMux 直接 405
-//   - 访客（未登录）与新注册成员同为 0 级，只能看到集群状态与形状
+//   - 访客（未登录）与 0 级成员同权，只能看到集群状态与形状
 //   - 不需要任何主体的路由（健康检查、登录、第三方回跳）用 open 注册
 package gateway
 
@@ -157,6 +157,7 @@ func (r *Router) registerRoutes() {
 	if r.externalLogin != nil {
 		r.open(mGet, externallogin.Mount+"/federation/{provider}/start", loginLimited(r.externalLogin.Begin))
 		r.openAudited(mGet, externallogin.Mount+"/federation/{provider}/callback", "login", "user", r.externalLogin.Finish)
+		r.open(mGet, externallogin.RefusedAccountPath, r.externalLogin.RefusedAccount)
 	}
 
 	// ================================================================
@@ -441,7 +442,7 @@ func (r *Router) registerRoutes() {
 	// ================================================================
 	// 3 级：系统配置（写一律审计）
 	// ================================================================
-	r.registerMemberRoutes(userH)
+	r.registerMemberRoutes(userH, adminHandler.NewApplicantHandler(r.service, r.service))
 
 	// 服务账号与访问令牌（与用户管理同一权限）。路径参数 {id}、{tokenId} 由 handler 用 PathValue 取出；
 	// 签发令牌的响应体带明文，审计只记请求体与状态码，不记响应体

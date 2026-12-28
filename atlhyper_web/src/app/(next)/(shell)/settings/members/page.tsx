@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 设置 · 成员与权限：用户、服务账号、四个等级。需要 user.manage；没有时整页演示数据 + 横幅。
+ * 设置 · 成员与权限：待批准的人与预先批准的邮箱、用户、服务账号、四个等级。需要 user.manage；没有时整页演示数据 + 横幅。
  * 等级的取值来自后端（权限表的 levels、服务账号的 assignableRoles），这里不写死。
  */
 import { useEffect, useState } from "react";
@@ -26,6 +26,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { LockedAction } from "@/ui/states/Locked";
 import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
 import { paths } from "@/ui/paths";
+import { AdmissionSection, resumedAdmission } from "./_parts/AdmissionSection";
 import { UsersCard } from "./_parts/UsersCard";
 import { AccountsCard } from "./_parts/AccountsCard";
 import { LevelsCard } from "./_parts/LevelsCard";
@@ -57,13 +58,14 @@ export default function MembersPage() {
   const table = useQuery(permissionTableQuery());
   const levels = table.data?.levels ?? [];
   // 去外部登录那边确认过身份回来：把离开前开着的弹窗连同填过的内容打开
-  const [resumed] = useState(() => {
+  const [resumedInto] = useState(() => {
     const doing = resumeStore.take(useAuthStore.getState().user?.id ?? 0, paths.settings("members"));
-    return resumedToken(doing) ?? resumedDialog(doing);
+    return { token: resumedToken(doing), user: resumedDialog(doing), admission: resumedAdmission(doing) };
   });
-  const [dialog, setDialog] = useState<Dialog | null>(resumed?.kind === "issue" ? resumed : null);
+  const [dialog, setDialog] = useState<Dialog | null>(resumedInto.token);
   const close = () => setDialog(null);
-  const [userDialog, setUserDialog] = useState<UserDialog | null>(resumed?.kind === "issue" ? null : resumed);
+  const [userDialog, setUserDialog] = useState<UserDialog | null>(resumedInto.user);
+  const resumed = resumedInto.token !== null || resumedInto.user !== null || resumedInto.admission !== null;
   const resumedText = t.ui.account.reauth.resumed;
   useEffect(() => {
     if (resumed) toast(resumedText, { id: "reauth-resumed" });
@@ -138,6 +140,7 @@ export default function MembersPage() {
 
   return (
     <SettingsFrame section="members" mode={mode} actions={actions}>
+      <AdmissionSection real={real} guard={reauth.guard} resumed={resumedInto.admission} />
       {real ? <QueryBlock query={users}>{(d) => usersView(d.users, d.onlyExternalAdmins)}</QueryBlock> : usersView(MOCK_USERS, false)}
       {real ? <QueryBlock query={accounts}>{(d) => accountsView(d.accounts, d.limits)}</QueryBlock> : accountsView(MOCK_SERVICE_ACCOUNTS, MOCK_SERVICE_ACCOUNT_LIMITS)}
       <LevelsCard />

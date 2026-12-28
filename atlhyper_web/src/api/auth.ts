@@ -114,6 +114,14 @@ export function externalLoginURL(provider: string, next: string) {
 }
 
 /**
+ * 刚才没让进来的是哪个账号（等批准、没有通过；无需登录）：只给一次，没有时 data 为 null
+ * GET /api/v2/auth/refused-account
+ */
+export function takeRefusedAccount(signal?: AbortSignal) {
+  return get<components["schemas"]["RefusedAccountResponse"]>("/api/v2/auth/refused-account", undefined, signal);
+}
+
+/**
  * 获取用户列表（需要 user.manage）
  * GET /api/v2/user/list
  */

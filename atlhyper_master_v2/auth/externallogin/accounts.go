@@ -35,27 +35,32 @@ func (s *socialAccounts) GetUserByID(ctx context.Context, id account.UserID) (*a
 	if err != nil || u == nil {
 		return nil, err
 	}
+	// 还没批准的、没通过的在这里也算「能用」，不然内核一律说成停用：能不能进来、说哪一句，由 succeeded 看状态定。
+	// ⛔ 只有这一处放宽；别处一律只认启用的
 	return &account.User{ID: kernelID(u.ID), InternalID: u.InternalID, Username: u.Username, Email: u.Email, EmailVerified: u.EmailVerified,
-		Name: u.DisplayName, AvatarURL: u.AvatarURL, Enabled: u.Status == database.UserStatusActive}, nil
+		Name: u.DisplayName, AvatarURL: u.AvatarURL, Enabled: u.Status == database.UserStatusActive || u.Status == database.UserStatusWaiting || u.Status == database.UserStatusRejected}, nil
 }
 
 func (s *socialAccounts) ExistsUsername(ctx context.Context, username string) (bool, error) {
 	return s.repo.UsernameTaken(ctx, username)
 }
 
+// CreateUserWithIdentity 第一次来的人：等批准，或按预先批准的名单直接进来。是哪一种由仓库和账号写在同一条插入里
 func (s *socialAccounts) CreateUserWithIdentity(ctx context.Context, u *account.User, fi *account.FederatedIdentity) error {
-	user := &database.SocialUser{InternalID: u.InternalID, Username: u.Username, Upstream: s.upstream, Status: database.UserStatusDisabled,
+	user := &database.SocialUser{InternalID: u.InternalID, Username: u.Username, Upstream: s.upstream,
 		SocialProfile: database.SocialProfile{DisplayName: u.Name, Email: u.Email, EmailVerified: u.EmailVerified, AvatarURL: u.AvatarURL}}
-	if u.Enabled {
-		user.Status = database.UserStatusActive
-	}
 	identity := &database.SocialIdentity{Issuer: fi.Provider, Subject: fi.Subject, Email: fi.Email}
-	if err := s.repo.CreateWithIdentity(ctx, user, identity); err != nil {
-		if errors.Is(err, database.ErrInternalIDTaken) {
-			return fmt.Errorf("%w: %w", account.ErrInternalIDTaken, err)
-		}
+	preapproval, err := s.repo.CreateApplicant(ctx, user, identity)
+	switch {
+	case errors.Is(err, database.ErrInternalIDTaken):
+		return fmt.Errorf("%w: %w", account.ErrInternalIDTaken, err)
+	case errors.Is(err, database.ErrTooManyWaiting): // 内核当成「不准建号」，不记成出错；页面上另有说法
+		visitOf(ctx).tooMany = true
+		return fmt.Errorf("%w: %w", account.ErrNotAdmitted, err)
+	case err != nil:
 		return err
 	}
+	visitOf(ctx).preapproval = preapproval
 	u.ID = kernelID(user.ID)
 	fi.ID, fi.UserID, fi.CreatedAt = identity.ID, u.ID, identity.CreatedAt
 	return nil

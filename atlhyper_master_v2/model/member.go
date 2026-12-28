@@ -37,6 +37,8 @@ const (
 	ProtectedSelf   MemberProtection = "self"   // 是自己
 	ProtectedAdmin  MemberProtection = "admin"  // 是管理员
 	ProtectedSocial MemberProtection = "social" // 用外部账号登录，没有密码
+	// ProtectedApplicant 还不是成员：在等批准，或没有通过。只能批准、拒绝、删除他的申请
+	ProtectedApplicant MemberProtection = "applicant"
 )
 
 // MemberProtected 不许对这个成员这样做

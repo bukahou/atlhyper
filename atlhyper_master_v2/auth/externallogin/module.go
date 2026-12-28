@@ -129,7 +129,9 @@ func (m *ExternalLogin) Begin(w http.ResponseWriter, r *http.Request) { m.roundT
 
 // Finish 上游回来：核对、换身份、找到或建账号、建登录会话，跳到页面的回调页
 // GET /api/v2/auth/federation/{provider}/callback
-func (m *ExternalLogin) Finish(w http.ResponseWriter, r *http.Request) { m.roundTrip.ServeHTTP(w, r) }
+func (m *ExternalLogin) Finish(w http.ResponseWriter, r *http.Request) {
+	m.roundTrip.ServeHTTP(w, r.WithContext(withVisit(r.Context())))
+}
 
 func writeJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")

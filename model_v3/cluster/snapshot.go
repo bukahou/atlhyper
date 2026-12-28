@@ -84,20 +84,6 @@ type ClusterSnapshot struct {
 	Summary ClusterSummary `json:"summary"`
 }
 
-func (s *ClusterSnapshot) GetNodeReadyPercent() float64 {
-	if s.Summary.TotalNodes == 0 {
-		return 0
-	}
-	return float64(s.Summary.ReadyNodes) / float64(s.Summary.TotalNodes) * 100
-}
-
-func (s *ClusterSnapshot) GetPodRunningPercent() float64 {
-	if s.Summary.TotalPods == 0 {
-		return 0
-	}
-	return float64(s.Summary.RunningPods) / float64(s.Summary.TotalPods) * 100
-}
-
 // OTelEntry 带时间戳的 OTel 快照（时间线中的一条记录）
 type OTelEntry struct {
 	Snapshot  *OTelSnapshot `json:"snapshot"`
