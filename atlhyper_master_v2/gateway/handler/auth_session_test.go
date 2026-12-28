@@ -56,8 +56,9 @@ func newSessionFixture() *fakeSessions {
 			RefreshToken: "atlr_new-placeholder", RefreshExpiresAt: sessionTestNow.Add(7 * 24 * time.Hour), User: alice,
 		}},
 		refuse: map[string]error{
-			"atlr_down-placeholder":   fmt.Errorf("%w: db", session.ErrUnavailable),
-			"atlr_reused-placeholder": &session.Refused{Err: session.ErrTokenReused, User: alice},
+			"atlr_down-placeholder":    fmt.Errorf("%w: db", session.ErrUnavailable),
+			"atlr_reused-placeholder":  &session.Refused{Err: session.ErrTokenReused, User: alice},
+			"atlr_swapped-placeholder": &session.Refused{Err: session.ErrSessionReplaced, User: alice},
 		},
 	}
 }
@@ -194,5 +195,19 @@ func TestSessionLogout(t *testing.T) {
 	}
 	if len(fs.ended) != 1 || fs.ended[0] != "atlr_old-placeholder" {
 		t.Errorf("只有带 Cookie 的那次作废会话：%v", fs.ended)
+	}
+}
+
+// 刚换掉的那条登录的刷新令牌：让页面稍等再续一次，⛔ 不清 Cookie —— 浏览器里已经是新的那张，清了就把刚换上的登录踢掉
+func TestSessionRefresh_ReplacedKeepsCookie(t *testing.T) {
+	rec := httptest.NewRecorder()
+	NewSessionHandler(newSessionFixture()).Refresh(rec, sessionRequest("/api/v2/auth/session/refresh", "atlr_swapped-placeholder", nil))
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/auth/session/refresh", http.StatusConflict, rec.Body.Bytes())
+	var body ViewError
+	if _ = json.Unmarshal(rec.Body.Bytes(), &body); rec.Code != http.StatusConflict || body.Code != CodeSessionReplaced {
+		t.Errorf("%d %s", rec.Code, rec.Body)
+	}
+	if set := rec.Header().Values("Set-Cookie"); len(set) != 0 {
+		t.Errorf("不该动 Cookie：%v", set)
 	}
 }

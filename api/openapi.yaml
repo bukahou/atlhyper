@@ -3978,6 +3978,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 带来的刷新令牌属于刚换掉的登录（code = session_replaced）：同一个浏览器里又确认了一次身份，或改了密码。Cookie 不动，页面稍等再续一次
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
         '503':
           description: 暂时核对不了（code = internal）：不是身份无效，Cookie 不动，页面保留登录态稍后再试
           content:
@@ -9756,6 +9762,7 @@ components:
       - rate_limited
       - login_required
       - session_expired
+      - session_replaced
     ChangeKind:
       type: string
       enum:

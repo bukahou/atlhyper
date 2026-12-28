@@ -28,6 +28,8 @@ type stubRouterSvc struct {
 	service.Service
 	users          map[int64]*database.User
 	tokenIssuedFor []string // 记录签发令牌时收到的集群 ID
+	// authenticatedAt 这些用户的登录是什么时候认证的（要「先确认是本人」的接口看它）；零值 = 不知道
+	authenticatedAt time.Time
 
 	apiTokenIssuedFor []int64 // 记录签发访问令牌时收到的服务账号 id
 	apiTokenIssuedBy  string
@@ -85,12 +87,12 @@ type stubSessions struct {
 	svc *stubRouterSvc
 }
 
-func (s stubSessions) VerifyAccessToken(_ context.Context, token string) (*database.User, error) {
+func (s stubSessions) VerifyAccessToken(_ context.Context, token string) (*session.Login, error) {
 	id, err := strconv.ParseInt(strings.TrimPrefix(token, "test-access-"), 10, 64)
 	if err != nil || s.svc.users[id] == nil {
 		return nil, session.ErrInvalidToken
 	}
-	return s.svc.users[id], nil
+	return &session.Login{User: s.svc.users[id], SessionID: "test-session-" + strconv.FormatInt(id, 10), AuthenticatedAt: s.svc.authenticatedAt}, nil
 }
 
 // testBearer 替身用户 id 的 Authorization 头

@@ -65,7 +65,7 @@ func TestStart_IssuesShortAccessAndOpaqueRefresh(t *testing.T) {
 	if err := db.Conn.QueryRow(`SELECT COUNT(*) FROM auth_refresh_tokens WHERE token_hash = ?`, tok.RefreshToken).Scan(&plain); err != nil || plain != 0 {
 		t.Errorf("库里不能有刷新令牌原文：%d %v", plain, err)
 	}
-	if got, err := m.VerifyAccessToken(context.Background(), tok.AccessToken); err != nil || got.ID != u.ID {
+	if got, err := m.VerifyAccessToken(context.Background(), tok.AccessToken); err != nil || got.User.ID != u.ID || got.SessionID != tok.SessionID || !got.AuthenticatedAt.Equal(clock.t) {
 		t.Errorf("访问令牌应能核对：%+v %v", got, err)
 	}
 }

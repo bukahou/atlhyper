@@ -136,6 +136,10 @@ func (h *SessionHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 		sessionLog.Error("刷新登录失败", "err", err)
 		WriteViewError(w, http.StatusServiceUnavailable, CodeInternal, "暂时无法续期登录，请稍后重试")
 		return
+	case errors.Is(err, session.ErrSessionReplaced):
+		// ⛔ 不清 Cookie：这一次带的是旧的，浏览器里已经（或马上就）是新的那张，清了就把刚换上的登录踢掉
+		WriteViewError(w, http.StatusConflict, CodeSessionReplaced, "登录刚换成新的一条，请再试一次")
+		return
 	case err != nil:
 		var refused *session.Refused
 		if errors.Is(err, session.ErrTokenReused) && errors.As(err, &refused) && refused.User != nil {
