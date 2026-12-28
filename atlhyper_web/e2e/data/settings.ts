@@ -89,6 +89,8 @@ export const settingsData = {
     data: [
       audit(1, { operation: "restart", commandId: "cmd-501", commandStatus: "success" }), audit(2, { action: "login", resource: "user", path: "/api/v2/user/login", target: { kind: "user", namespace: "", name: "admin" } }),
       audit(3, { userId: 3, username: "sre-viewer", role: 1, resource: "pod", action: "read", path: "/api/v2/ops/pods/logs", operation: "logs", status: 403, success: false, target: { kind: "pod", namespace: "shop", name: "checkout-7d9f8b6c5-x2k4j" } }),
+      audit(5, { userId: 11, username: "Robin (google)", role: 0, action: "apply", resource: "application", method: "GET", path: "/api/v2/auth/federation/google/callback", status: 302, target: { kind: "application", namespace: "", name: "Robin (google)" } }),
+      audit(6, { userId: 0, username: "", role: 0, action: "refuse", resource: "guest_write", method: "", path: "", status: 401, success: false, errorMessage: "login_required", ip: "", durationMs: 600_000, target: null, foldedCount: 214 }),
       audit(4, { source: "mcp", action: "read", resource: "ai_tool", tool: "query_service", path: "/mcp", target: { kind: "service", namespace: "shop", name: "recommendation-engine-worker" } }),
     ],
   },

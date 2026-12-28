@@ -4154,12 +4154,12 @@ export interface components {
          * @description 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
          * @enum {string}
          */
-        AuditActionName: "login" | "logout" | "create" | "update" | "delete" | "execute" | "read" | "revoke" | "preview" | "use" | "unlock" | "confirm" | "allow" | "deny" | "disconnect" | "apply" | "approve" | "reject" | "expire";
+        AuditActionName: "login" | "logout" | "create" | "update" | "delete" | "execute" | "read" | "revoke" | "preview" | "use" | "unlock" | "confirm" | "allow" | "deny" | "disconnect" | "apply" | "approve" | "reject" | "expire" | "refuse";
         /**
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "application" | "preapproved_email" | "password" | "setup_code" | "session" | "program" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
+        AuditResourceName: "user" | "application" | "preapproved_email" | "guest_write" | "password" | "setup_code" | "session" | "program" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -4197,6 +4197,8 @@ export interface components {
                 namespace: string;
                 name: string;
             } | null;
+            /** @description 合起来记的一条代表多少次（没登录的人被拒的写操作来得太多时，超出的合成一条）：从 timestamp 起的 durationMs 里。平常的记录不出现 */
+            foldedCount?: number;
             /** @description 批准方案（人批准、AtlHyper 自动执行或没自动执行）那一刻缺的几项（空数组 = 都齐）；别的操作与改版前的记录不出现 */
             planGaps?: components["schemas"]["PlanNeedGap"][];
             /** @description 对象只记了编号的告警条件、事件、方案：给人看的名字（告警条件写条件名，要有通知设置的权限；事件写主体， 含执行 AI 分析的那个事件；方案写标题）。查不到（条件已删、事件已清理、方案已清理）或别的对象没有这一项 */

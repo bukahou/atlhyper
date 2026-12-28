@@ -188,6 +188,25 @@ test("待批准的没取到：写没取到、给重试，不说成没有人在�
   consoleErrors.length = 0;
 });
 
+for (const language of ["zh", "ja", "en"] as const) {
+  test.describe(`${language} · 审计页`, () => {
+    test.use({ language });
+
+    test("申请写得清是谁；没登录的人被拒的写操作合起来的一条写着多少次、哪段时间", async ({ page, app, t }) => {
+      const a = t.ui.audit;
+      await app.open(paths.settings("audit"));
+      const applied = page.getByRole("button").filter({ hasText: fill(a.what, { action: a.actions.apply, resource: a.resources.application }) });
+      await expect(applied).toContainText("Robin (google)");
+      const folded = page.getByRole("button").filter({ hasText: fill(a.folded, { n: 214 }) });
+      await expect(folded).toContainText(a.nobody);
+      await folded.click();
+      await expect(page.locator(".auditd")).toContainText(a.detail.foldedSpan);
+      await expect(page.locator(".auditd")).toContainText(t.ui.states.viewErrors.login_required);
+      await expect(page.locator(".auditd")).not.toContainText(a.detail.request);
+    });
+  });
+}
+
 test.describe("管不了成员的", () => {
   test.use({ viewer: "operator" });
 

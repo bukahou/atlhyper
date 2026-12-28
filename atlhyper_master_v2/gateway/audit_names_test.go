@@ -41,12 +41,12 @@ func TestAuditNames_InSpec(t *testing.T) {
 		}
 	}
 	// 不由路由登记的：处理函数改写的、系统自己写的
-	for _, name := range []string{database.AuditActionApply, database.AuditActionApprove, database.AuditActionReject, database.AuditActionExpire} {
+	for _, name := range []string{database.AuditActionApply, database.AuditActionApprove, database.AuditActionReject, database.AuditActionExpire, database.AuditActionRefuse} {
 		if !actions[name] {
 			t.Errorf("审计动作 %q 不在 AuditActionName", name)
 		}
 	}
-	for _, name := range []string{database.AuditResourceApplication, database.AuditResourcePreapproved} {
+	for _, name := range []string{database.AuditResourceApplication, database.AuditResourcePreapproved, database.AuditResourceGuestWrite} {
 		if !resources[name] {
 			t.Errorf("审计对象 %q 不在 AuditResourceName", name)
 		}

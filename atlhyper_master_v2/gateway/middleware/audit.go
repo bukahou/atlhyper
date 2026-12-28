@@ -5,10 +5,8 @@ package middleware
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -27,6 +25,9 @@ type AuditConfig struct {
 	OnDemand bool
 	// Credentials 请求体里随便哪一格都可能是误填的口令（登录名那一格常有人填成口令）：不记请求体的内容
 	Credentials bool
+	// NeedsLogin 要登录的路由：没登录的人来一律被拒，来得太多时不逐条记（audit_refused_guests.go）。
+	// 不登录就能来的（登录、设密码、回调）⛔ 不设：那几个入口另有限次，放进来的每一次都记
+	NeedsLogin bool
 }
 
 // AuditRepository 审计日志仓库接口（避免循环依赖）
@@ -69,6 +70,8 @@ type AuditRecorder struct {
 	mu       sync.Mutex
 	draining bool
 	writes   sync.WaitGroup
+	// guests 没登录的人被拒了几次
+	guests guestRefusals
 }
 
 // NewAuditRecorder 创建审计写入器。clientIPHeader 见 clientip.FromRequest（空 = 取 TCP 对端）
@@ -87,13 +90,22 @@ func (a *AuditRecorder) beginBackground() bool {
 	return true
 }
 
-// Drain 等后台写入都写完，最多等到 ctx 结束（没等完返回它的错误）
+// foldInBackground 到时候把攒着的写掉；停机时由 Drain 等它
+func (a *AuditRecorder) foldInBackground() {
+	if a.beginBackground() {
+		defer a.writes.Done()
+	}
+	a.writeFoldedRefusals()
+}
+
+// Drain 等后台写入都写完，最多等到 ctx 结束（没等完返回它的错误）；还攒着没写的一起写
 func (a *AuditRecorder) Drain(ctx context.Context) error {
 	a.mu.Lock()
 	a.draining = true
 	a.mu.Unlock()
 	done := make(chan struct{})
 	go func() {
+		a.writeFoldedRefusals()
 		a.writes.Wait()
 		close(done)
 	}()
@@ -128,6 +140,9 @@ func (a *AuditRecorder) Record(config AuditConfig) func(http.HandlerFunc) http.H
 			r = r.WithContext(ctx)
 			next.ServeHTTP(rw, r)
 			if config.OnDemand && !note.kept() {
+				return
+			}
+			if config.NeedsLogin && GetPrincipal(r.Context()).IsGuest() && !a.guests.admit(clientip.RateKey(r, a.clientIPHeader), start, a.foldInBackground) {
 				return
 			}
 			commandID, planGaps := note.CommandID(), note.planGapsJSON()
@@ -226,69 +241,4 @@ func (c *capturingBody) Read(p []byte) (int, error) {
 		}
 	}
 	return n, err
-}
-
-// sensitiveKeyParts 键名（小写、去掉 _ 与 -）含这些片段即视为凭据
-var sensitiveKeyParts = []string{
-	"password", "passwd", "secret", "token", "apikey", "accesskey", "privatekey",
-	"credential", "authorization", "cookie", "webhook",
-	"manifest", // 应用清单里可能有 Secret 的明文
-}
-
-const (
-	redactedMark    = "***"
-	maxAuditBodyLen = 500
-)
-
-// sanitizeRequestBody 脱敏请求体后写入审计：按 JSON 解析，任意层级的凭据类键，其字符串值
-// （或整个对象 / 数组）替换为 ***；数字与布尔不是凭据，原样保留（token 用量、上限等）。
-// 不是 JSON 的请求体不记录内容（失败即关）。
-func sanitizeRequestBody(body string) string {
-	if len(body) == 0 {
-		return ""
-	}
-	var parsed interface{}
-	if err := json.Unmarshal([]byte(body), &parsed); err != nil {
-		return "[非 JSON 请求体，未记录内容]"
-	}
-	out, err := json.Marshal(redactCredentials(parsed))
-	if err != nil {
-		return "[请求体无法记录]"
-	}
-	if runes := []rune(string(out)); len(runes) > maxAuditBodyLen {
-		return string(runes[:maxAuditBodyLen]) + "..."
-	}
-	return string(out)
-}
-
-// redactCredentials 递归替换凭据类键的值
-func redactCredentials(v interface{}) interface{} {
-	switch t := v.(type) {
-	case map[string]interface{}:
-		for k, val := range t {
-			if isCredentialKey(k) {
-				switch val.(type) {
-				case string, map[string]interface{}, []interface{}:
-					t[k] = redactedMark
-					continue
-				}
-			}
-			t[k] = redactCredentials(val)
-		}
-	case []interface{}:
-		for i := range t {
-			t[i] = redactCredentials(t[i])
-		}
-	}
-	return v
-}
-
-func isCredentialKey(key string) bool {
-	k := strings.ToLower(strings.NewReplacer("_", "", "-", "").Replace(key))
-	for _, part := range sensitiveKeyParts {
-		if strings.Contains(k, part) {
-			return true
-		}
-	}
-	return false
 }

@@ -38,6 +38,8 @@ type AuditLog struct {
 	// PlanGapsJSON 批准方案（人批准、或 AtlHyper 自动执行 / 没自动执行）那一刻缺的几项（[]model.PlanNeedGap 的 JSON；"[]" = 都齐）；
 	// 别的操作与改版前的记录为空串
 	PlanGapsJSON string
+	// FoldedCount 合起来记的一条代表多少次（从 Timestamp 起的 DurationMs 里）；0 = 就是这一次
+	FoldedCount int
 	// CommandStatus 下发的指令在指令历史里的状态（pending / running / success / failed / timeout）：
 	// 查询时连指令历史取，不存进审计（审计记录写下后不改）；没有指令或历史里没有时为空
 	CommandStatus string
@@ -81,9 +83,11 @@ const (
 	AuditActionApprove = "approve" // 批准
 	AuditActionReject  = "reject"  // 拒绝
 	AuditActionExpire  = "expire"  // 放得太久没有人处理，自动清掉
+	AuditActionRefuse  = "refuse"  // 拒绝了（合起来记的，见 AuditResourceGuestWrite）
 
 	AuditResourceApplication = "application"       // 第一次用外部账号登录的人的申请
 	AuditResourcePreapproved = "preapproved_email" // 预先批准的一个邮箱
+	AuditResourceGuestWrite  = "guest_write"       // 没登录的人要做的写操作，来得太多时合起来记
 )
 
 // AuditSourceSystem 系统自己做的（定时清理、按名单放行），没有人在动手
