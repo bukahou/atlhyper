@@ -57,7 +57,7 @@ The variables that configure the Station are still named `AGENT_*`.
 - **Notifications** — Email (SMTP) and Slack (webhook). Routing rules, silences, inhibition, grouping, repeat reminders, retries and a list of what was sent. Built-in detectors can be switched off one by one.
 - **Permissions and sign-in** — Four permission levels; local accounts and sign-in through an OpenID Connect provider; service accounts with tokens for the MCP endpoint.
 - **Audit log** — Who did what, when, and how it turned out.
-- **MCP server** — An optional endpoint that lets external AI clients use AtlHyper's read-only tools.
+- **MCP server** — An optional endpoint that lets Claude and other AI clients use AtlHyper's read-only tools. People connect them by signing in to AtlHyper and allowing them; no separate authorization server is needed.
 - **GitHub** — Connect a GitHub App so that the AI can read code and commits, and releases show the commits they brought in.
 - **Languages** — The web UI is available in Chinese, Japanese and English.
 
@@ -406,6 +406,8 @@ After `git pull` the chart installs the newer version. If you set `image.tag` yo
 
 **A backup before the database changes.** When a new version has to change the tables, the Master first writes a backup to its own volume, `/app/data/before-upgrade-v<old schema version>-<time>`, and keeps the last two. [Restore a backup](#restore-a-backup) works with it. When there is no room for it, the Master neither changes the database nor starts, and the error says how much space it needs. It does not replace your own [backup](#back-up): it is lost together with the volume.
 
+**If you used the MCP endpoint**, it moved: it no longer has a port of its own (`MASTER_MCP_PORT`) and does not use an outside authorization server (`MASTER_MCP_OAUTH_*`). These variables no longer have an effect; the Master mentions them in its log while they are set. Set `MASTER_MCP_ENABLED=true` and `MASTER_PUBLIC_URL`, and change the address in your clients to `<MASTER_PUBLIC_URL>/mcp`. A Service, a route or a host name you added for the old port can go. People who connected through an authorization server have to connect once more, see [Connect Claude](#connect-claude-mcp); tokens of service accounts keep working.
+
 **If people sign in through OpenID Connect**, versions with `MASTER_OIDC_PROVIDER_ID` use another redirect URI. Before the upgrade, add the new one at the provider and set `MASTER_PUBLIC_URL`, as described under [Sign in with an external account](#sign-in-with-an-external-account); until both are right, nobody can sign in that way, or the Master does not start. `MASTER_OIDC_REDIRECT_URL` and `MASTER_OIDC_COOKIE_SECURE` are no longer used. Existing accounts are recognized as long as the issuer stays the same.
 
 **A larger volume.** Volumes can grow when their StorageClass allows it, but never shrink. For the Master the value is `master.persistence.size`.
@@ -721,7 +723,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_GATEWAY_PORT` | No | `8080` | Web/API port |
 | `MASTER_AGENTSDK_PORT` | No | `8081` | Port the Stations connect to |
 | `MASTER_DB_PATH` | No | `data/master.db` | SQLite file, relative to the working directory (`/app/data/master.db` in the image). The incident journal `incident-journal.db` sits in the same directory |
-| `MASTER_PUBLIC_URL` | No | - | Address users open AtlHyper at (e.g. `https://atlhyper.example.com`); used for incident links in notifications and for the redirect URI of [external sign-in](#sign-in-with-an-external-account) |
+| `MASTER_PUBLIC_URL` | No | - | Address users open AtlHyper at (e.g. `https://atlhyper.example.com`); used for incident links in notifications, for the redirect URI of [external sign-in](#sign-in-with-an-external-account) and for the address of the [MCP endpoint](#connect-claude-mcp) |
 | `MASTER_TIMEZONE` | No | `UTC` | IANA time zone used to display times in notifications; storage and APIs always use UTC |
 | `MASTER_GATEWAY_CLIENT_IP_HEADER` | No | - | Header in which the outermost entry point (such as a CDN) writes the real client address. Empty means the TCP peer address is used. Do not use `X-Forwarded-For`; clients can forge it. When it is not set, sign-in is limited per account only, not per address |
 | `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_MAX_BODY_KB` | No | see config | Request limits of the web API |
@@ -734,8 +736,8 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_AGENT_AUTH_MODE` | No | `enforce` | Check of the token a Station sends: `off` / `warn` / `enforce`. Any other value fails startup |
 | `MASTER_BOOTSTRAP_CLUSTER_ID`, `MASTER_BOOTSTRAP_AGENT_TOKEN` | No | - | Register one cluster on first start, so its Station can connect without signing in first; used by the Helm chart. Set both or none. The token is `atlk_` followed by 43 or more letters, digits, `-` or `_`. Ignored once a cluster has been registered |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | No | see config | Maximum size of one snapshot |
-| `MASTER_MCP_PORT` | No | `0` | Port of the MCP endpoint (`/mcp`, Streamable HTTP, read-only tools); `0` disables it. Requests carry a service-account token (**Settings → Members**) or, with `MASTER_MCP_OAUTH_*` set, an OAuth access token |
-| `MASTER_MCP_OAUTH_ISSUER`, `MASTER_MCP_OAUTH_JWKS_URL`, `MASTER_MCP_OAUTH_RESOURCE` | No | - | Accept JWT access tokens (RFC 9068, `RS256`, scope `read`) from an OAuth authorization server, so MCP clients connect by signing in. Set all three or none. The resource is the exact URL clients connect to (e.g. `https://mcp.example.com/mcp`); protected resource metadata (RFC 9728) is served under `/.well-known/oauth-protected-resource`. The token's issuer and subject must match an account created by web sign-in through `MASTER_OIDC_ISSUER`; tools follow that member's current role |
+| `MASTER_MCP_ENABLED` | No | `false` | Opens the MCP endpoint (Streamable HTTP, read-only tools) at `<MASTER_PUBLIC_URL>/mcp`, on the port of the web UI, see [Connect Claude](#connect-claude-mcp). `MASTER_PUBLIC_URL` is then required and has to be an `https` address (`http` only for localhost) |
+| `MASTER_MCP_TRUSTED_PROGRAMS` | No | - | Further programs people may connect, besides Claude: comma-separated `https` prefixes of the address of the program's client metadata document, e.g. `https://client.example.com/oauth/` |
 | `MASTER_MCP_RATE_LIMIT_PER_MINUTE`, `MASTER_MCP_MAX_RESULT_CHARS` | No | see config | Limits of the MCP endpoint |
 | `MASTER_AI_SEED_PROVIDER`, `MASTER_AI_SEED_NAME`, `MASTER_AI_SEED_MODEL`, `MASTER_AI_SEED_API_KEY`, `MASTER_AI_SEED_BASE_URL` | No | - | Create one model provider on first start when none exists (`gemini` / `openai` / `anthropic` / `ollama`). Roles are still assigned in **Settings → AI** |
 | `MASTER_AI_MAX_AUTO_INVESTIGATIONS` | No | `3` | How many automatic deep investigations may run at the same time; the rest wait in a queue. Investigations started by a person never wait and do not count |
@@ -819,6 +821,34 @@ The issuer has to be exactly the one in the provider's discovery document, inclu
 **When the provider cannot be reached**, only this way of signing in is affected: its button says so and works again by itself.
 
 **When the provider's issuer changes** but its users stay the same, set `MASTER_OIDC_IDENTITY_KEY` to the old issuer, so that existing accounts are still recognized. Otherwise leave it unset, and do not change it later.
+
+### Connect Claude (MCP)
+
+The MCP endpoint lets Claude look things up in AtlHyper. It can only read. It is off by default. To open it, set the address people use and one variable:
+
+```yaml
+master:
+  publicURL: https://atlhyper.example.com
+  extraEnv:
+    - { name: MASTER_MCP_ENABLED, value: "true" }
+```
+
+The endpoint is `https://atlhyper.example.com/mcp`, on the same port and host name as the web UI. Whatever stands in front of the Master has to pass the whole host name on, including `/mcp`, `/oauth/` and `/.well-known/`; the Ingress and the HTTPRoute of the chart do. Claude on the web, desktop and mobile connects from Anthropic's servers, so the address has to be reachable from the internet over HTTPS. Claude Code connects from your own computer.
+
+**Connect.** **My account** (in the menu with your name) shows the address and the steps:
+
+- Claude on the web, desktop and mobile: **Settings → Connectors → Add custom connector**, paste the address, then **Connect**.
+- Claude Code: `claude mcp add --transport http atlhyper https://atlhyper.example.com/mcp`, then `/mcp` in Claude Code.
+
+You sign in to AtlHyper, with a local or an external account, and a page shows which program is asking, which account is in use and what the program will see. A program that runs on your own computer is asked about every time.
+
+**What it can see** follows the current level of the person, checked on every call. A program can never change anything, and never sees what is in Secrets and ConfigMaps.
+
+**Disconnect** a program under **My account**; it is refused on its next call. All programs of a person are disconnected when the password is changed or reset as possibly stolen, and when the account is disabled or deleted. A connection also ends after 90 days, or after 30 days without use.
+
+**Other programs** can connect when they identify themselves with a client metadata document (an `https` address) and that address is under a prefix in `MASTER_MCP_TRUSTED_PROGRAMS`.
+
+**Without a person**, for example a chatbot, use a service account: create it in **Settings → Members** and send its token as `Authorization: Bearer <token>`.
 
 ### Lost encryption key
 
@@ -943,6 +973,7 @@ Visitors who are not signed in have level 0. If that data should not be visible,
 - **Stored credentials** — Model API keys and notification credentials are encrypted in the database with `MASTER_ENCRYPTION_KEY`. Cluster tokens and service-account tokens are stored only as hashes and shown once when issued.
 - **AtlHyper's own telemetry** — When `OTEL_EXPORTER_OTLP_ENDPOINT` is set, AtlHyper's own request spans carry no client address or user agent, and its exported logs carry user IDs only: no usernames, roles, client addresses, or raw Station errors. The Master's standard output still has them for whoever can read its container logs; the audit log keeps who did what from where.
 - **Stations** — Every request of a Station carries its cluster's token; requests without a valid token are rejected by default.
+- **External programs** — A program connected through MCP can only read, and sees what the person who allowed it can see at that moment. Its tokens are issued by the Master, stored only as hashes and checked in the database on every call, so disconnecting, disabling the account or lowering its level takes effect on the next call. Allowing, denying and disconnecting are audited, and so is every tool call, with the program it came from.
 - **AI output** — Text sent to external models and MCP clients has credential-like strings replaced before it leaves. Prompts and responses recorded from other services are visible only to Operators and above, and each view is audited.
 - **Code** — No credentials are hardcoded; every credential comes from environment variables or the encrypted settings.
 
