@@ -6,6 +6,7 @@
 
 import type { components } from "@/types/api.gen";
 import { post, get } from "./request";
+import { CREDENTIALS_TIMEOUT_MS, exchangeSession } from "./session";
 import type { LoginRequest } from "@/types/auth";
 
 // ============================================================
@@ -38,7 +39,39 @@ interface OperationResponse {
  * POST /api/v2/user/login
  */
 export function login(data: LoginRequest) {
-  return post<LoginApiResponse>("/api/v2/user/login", data);
+  return post<LoginApiResponse>("/api/v2/user/login", data, undefined, CREDENTIALS_TIMEOUT_MS);
+}
+
+/**
+ * 登录与密码的规则（无需登录）：密码几位、设定码管多久、错几次起锁
+ * GET /api/v2/auth/account-rules
+ */
+export function getAccountRules(signal?: AbortSignal) {
+  return get<components["schemas"]["AccountRulesResponse"]>("/api/v2/auth/account-rules", undefined, signal);
+}
+
+/**
+ * 凭设定码设密码（无需登录），设好就登录进来
+ * POST /api/v2/auth/setup
+ */
+export function acceptSetupCode(data: components["schemas"]["SetupRequest"]) {
+  return post<components["schemas"]["PasswordSetResponse"]>("/api/v2/auth/setup", data, undefined, CREDENTIALS_TIMEOUT_MS);
+}
+
+/**
+ * 改自己的密码：别处的登录全部退出，这台换成新的一条
+ * POST /api/v2/auth/account/password
+ */
+export function changeOwnPassword(data: { currentPassword: string; newPassword: string }) {
+  return exchangeSession<components["schemas"]["PasswordSetResponse"]>("/api/v2/auth/account/password", data);
+}
+
+/**
+ * 确认是本人（再交一次密码），这台的登录换成新的一条
+ * POST /api/v2/auth/session/confirm
+ */
+export function confirmIdentity(password: string) {
+  return exchangeSession<LoginApiResponse>("/api/v2/auth/session/confirm", { password });
 }
 
 /**
@@ -95,17 +128,27 @@ export function getAuditLogs(
 }
 
 /**
- * 注册用户（需要 Admin 权限）
+ * 新建本地账号（需要 user.manage，且刚确认过是本人）：交回一次性的设定码
  * POST /api/v2/user/register
  */
-export function registerUser(data: { username: string; password: string; displayName?: string; email?: string; role?: number }) {
-  return post<OperationResponse>("/api/v2/user/register", {
-    username: data.username,
-    password: data.password,
-    displayName: data.displayName,
-    email: data.email,
-    role: data.role,
-  });
+export function registerUser(data: components["schemas"]["NewUserRequest"]) {
+  return post<components["schemas"]["CreatedUserResponse"]>("/api/v2/user/register", data);
+}
+
+/**
+ * 给一个本地账号发设定码（同上）；revokeNow = 怀疑被盗
+ * POST /api/v2/user/setup-code
+ */
+export function issueSetupCode(data: components["schemas"]["SetupCodeRequest"]) {
+  return post<components["schemas"]["SetupCodeResponse"]>("/api/v2/user/setup-code", data);
+}
+
+/**
+ * 解开连续输错的锁定（需要 user.manage）
+ * POST /api/v2/user/unlock
+ */
+export function unlockUser(id: number) {
+  return post<OperationResponse>("/api/v2/user/unlock", { userId: id } satisfies components["schemas"]["UserIDRequest"]);
 }
 
 /**
@@ -135,5 +178,5 @@ export function updateUserStatus(data: components["schemas"]["UserStatusUpdate"]
  * POST /api/v2/user/delete
  */
 export function deleteUser(id: number) {
-  return post<OperationResponse>("/api/v2/user/delete", { userId: id } satisfies components["schemas"]["UserDeleteRequest"]);
+  return post<OperationResponse>("/api/v2/user/delete", { userId: id } satisfies components["schemas"]["UserIDRequest"]);
 }

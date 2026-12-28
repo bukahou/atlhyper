@@ -11,23 +11,21 @@ import (
 // UserRepository 人的账号（本地与第三方）。
 //
 // users 表里三种账号共用（kind 区分）：按 id、按用户名读单个账号不分种类；修改、删除、列表只作用于人
-// （服务账号另见 ServiceAccountRepository）；建号与密码登录只作用于本地账号（第三方账号由 SocialAccountRepository 建）。
+// （服务账号另见 ServiceAccountRepository）；本地账号由 LocalAccountRepository 建，第三方账号由 SocialAccountRepository 建。
+//
+// 改等级、改启停、删除各是一条带条件的语句，「至少留一个启用中的管理员」的判断写在条件里：两个管理员同时把对方降级也只成一个。
+// 没改成时说明是哪一种：ErrUserNotFound（含 id 是服务账号）、ErrLastActiveAdmin
 type UserRepository interface {
-	// Create 建一个本地账号（种类一律为 local，调用方给的不作数），成功后回填 ID
-	Create(ctx context.Context, user *User) error
-	// Update 改人的账号；id 是服务账号时什么也不改
-	Update(ctx context.Context, user *User) error
-	// Delete 删人的账号，连同它的外部身份（同一个事务）；id 是服务账号时什么也不删
+	ChangeRole(ctx context.Context, id int64, role int) error
+	ChangeStatus(ctx context.Context, id int64, status int) error
+	// Delete 删人的账号，连同它的外部身份（同一个事务）。⛔ 本地账号不从这里删：口令与设定码在身份内核的表里，要一起清
 	Delete(ctx context.Context, id int64) error
 	// GetByID 任何种类；不存在返回 (nil, nil)
 	GetByID(ctx context.Context, id int64) (*User, error)
 	// GetByUsername 任何种类（判重名用）；不存在返回 (nil, nil)
 	GetByUsername(ctx context.Context, username string) (*User, error)
-	// GetByUsernameForPasswordLogin 密码登录专用：只看得见本地账号
-	GetByUsernameForPasswordLogin(ctx context.Context, username string) (*User, error)
 	// ListPeople 人的账号（不含服务账号）
 	ListPeople(ctx context.Context) ([]*User, error)
-	UpdateLastLogin(ctx context.Context, id int64, ip string) error
 }
 
 // UserIdentityRepository 外部身份（签发方 + 编号）→ 用户
@@ -86,20 +84,72 @@ type SocialAccountRepository interface {
 	HasIssuer(ctx context.Context, issuer string) (bool, error)
 }
 
+// LocalAccountRepository 本地账号：每条语句都限定在 kind = local 上，第三方账号与服务账号对它不存在（只有 UsernameTaken 看全部的行）。
+// 口令不在这里（身份内核的 idp_local_passwords）；PasswordHolders 与 SignInCounters 只读它的两张表，给成员页写「设没设密码」「锁着没有」
+type LocalAccountRepository interface {
+	// GetByID、GetByUsername 没有返回 (nil, nil)
+	GetByID(ctx context.Context, id int64) (*User, error)
+	GetByUsername(ctx context.Context, username string) (*User, error)
+	// GetByVerifiedEmail 只认向本系统证明过的邮箱
+	GetByVerifiedEmail(ctx context.Context, email string) (*User, error)
+	// UsernameTaken 三种账号里有没有谁占着这个用户名
+	UsernameTaken(ctx context.Context, username string) (bool, error)
+	// Create 建一个本地账号（种类一律为 local，调用方给的不作数），成功后回填 ID；还没有口令。撞了 → ErrUsernameTaken / ErrEmailTaken
+	Create(ctx context.Context, user *User) error
+	// SetUsername、SetEmail 没有这个本地账号 → ErrUserNotFound；撞了 → ErrUsernameTaken / ErrEmailTaken
+	SetUsername(ctx context.Context, id int64, username string) error
+	SetEmail(ctx context.Context, id int64, email string, verified bool) error
+	// Disable 停用；没有这个本地账号时什么都不做
+	Disable(ctx context.Context, id int64) error
+	// Delete 只删账号这一行（口令、设定码由身份内核先清掉）；没有时什么都不做
+	Delete(ctx context.Context, id int64) error
+	// RecordSignIn 记下最近一次登录的时间与地址
+	RecordSignIn(ctx context.Context, id int64, ip string) error
+	// PasswordHolders 设过口令的有哪些
+	PasswordHolders(ctx context.Context) (map[int64]bool, error)
+	// SignInCounters 这几个键在账号那一维的登录失败计数（没有的不返回）
+	SignInCounters(ctx context.Context, keys []string) (map[string]SignInCounter, error)
+}
+
+// SignInCounter 身份内核记着的一个登录失败计数（原始值，锁没锁由内核的规则判）
+type SignInCounter struct {
+	Fails     int
+	FirstFail time.Time
+	DecayFrom time.Time
+}
+
 // UserDialect 用户 SQL 方言
 type UserDialect interface {
-	// Insert 写入本地账号（kind = local）
-	Insert(user *User) (query string, args []any)
-	Update(user *User) (query string, args []any)
+	// ChangeRole、ChangeStatus 改了之后就没有启用中的管理员时一行都不改
+	ChangeRole(id int64, role int) (query string, args []any)
+	ChangeStatus(id int64, status int) (query string, args []any)
 	Delete(id int64) (query string, args []any)
 	// DeleteIdentities 删这个人的外部身份；id 不是人的账号时什么也不删
 	DeleteIdentities(id int64) (query string, args []any)
 	SelectByID(id int64) (query string, args []any)
 	SelectByUsername(username string) (query string, args []any)
-	SelectByUsernameForPasswordLogin(username string) (query string, args []any)
 	SelectPeople() (query string, args []any)
-	UpdateLastLogin(id int64, ip string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*User, error)
+}
+
+// LocalAccountDialect 本地账号 SQL 方言
+type LocalAccountDialect interface {
+	SelectByID(id int64) (query string, args []any)
+	SelectByUsername(username string) (query string, args []any)
+	SelectByVerifiedEmail(email string) (query string, args []any)
+	ScanUser(row interface{ Scan(...any) error }) (*User, error)
+	Insert(user *User, now time.Time) (query string, args []any)
+	SetUsername(id int64, username string, now time.Time) (query string, args []any)
+	SetEmail(id int64, email string, verified bool, now time.Time) (query string, args []any)
+	Disable(id int64, now time.Time) (query string, args []any)
+	Delete(id int64) (query string, args []any)
+	RecordSignIn(id int64, ip string, now time.Time) (query string, args []any)
+	// CountByUsername 三种账号都算
+	CountByUsername(username string) (query string, args []any)
+	SelectPasswordHolders() (query string, args []any)
+	SelectSignInCounters(keys []string) (query string, args []any)
+	// IsDuplicate 写入失败是否因为撞了唯一约束
+	IsDuplicate(err error) bool
 }
 
 // UserIdentityDialect 外部身份 SQL 方言

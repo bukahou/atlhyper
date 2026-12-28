@@ -31,8 +31,8 @@ func newTestManager(t *testing.T) (*Manager, *database.DB, *fakeClock, *database
 	t.Helper()
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
-	u := &database.User{Username: "alice", PasswordHash: "placeholder-not-a-real-hash", Role: 1, Status: 1}
-	if err := db.User.Create(context.Background(), u); err != nil {
+	u := &database.User{Username: "alice", Role: 1, Status: 1}
+	if err := db.LocalAccount.Create(context.Background(), u); err != nil {
 		t.Fatal(err)
 	}
 	clock := newClock()
@@ -65,7 +65,7 @@ func TestStart_IssuesShortAccessAndOpaqueRefresh(t *testing.T) {
 	if err := db.Conn.QueryRow(`SELECT COUNT(*) FROM auth_refresh_tokens WHERE token_hash = ?`, tok.RefreshToken).Scan(&plain); err != nil || plain != 0 {
 		t.Errorf("库里不能有刷新令牌原文：%d %v", plain, err)
 	}
-	if got, err := m.VerifyAccessToken(context.Background(), tok.AccessToken); err != nil || got.ID != u.ID {
+	if got, err := m.VerifyAccessToken(context.Background(), tok.AccessToken); err != nil || got.User.ID != u.ID || got.SessionID != tok.SessionID || !got.AuthenticatedAt.Equal(clock.t) {
 		t.Errorf("访问令牌应能核对：%+v %v", got, err)
 	}
 }
@@ -235,8 +235,7 @@ func TestRevokeUser_EndsAllSessions(t *testing.T) {
 func TestRefresh_InactiveUser(t *testing.T) {
 	m, db, _, u := newTestManager(t)
 	tok := mustStart(t, m, u)
-	u.Status = 0
-	if err := db.User.Update(context.Background(), u); err != nil {
+	if err := db.User.ChangeStatus(context.Background(), u.ID, 0); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.VerifyAccessToken(context.Background(), tok.AccessToken); !errors.Is(err, ErrUserInactive) {
@@ -245,8 +244,7 @@ func TestRefresh_InactiveUser(t *testing.T) {
 	if _, err := m.Refresh(context.Background(), tok.RefreshToken); !errors.Is(err, ErrUserInactive) {
 		t.Errorf("停用后刷不了：%v", err)
 	}
-	u.Status = 1
-	if err := db.User.Update(context.Background(), u); err != nil {
+	if err := db.User.ChangeStatus(context.Background(), u.ID, 1); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.Refresh(context.Background(), tok.RefreshToken); !errors.Is(err, ErrSessionEnded) {

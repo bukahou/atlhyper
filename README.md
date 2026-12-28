@@ -713,17 +713,17 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `MASTER_ADMIN_USERNAME` | Yes | - | Admin username, created on first start. 3–32 lowercase letters, digits and `. _ -`, starting with a letter or digit; otherwise the first start fails |
-| `MASTER_ADMIN_PASSWORD` | Yes | - | Admin password |
+| `MASTER_ADMIN_PASSWORD` | Yes | - | Password of the admin, used only when the account is created on first start. At least 12 characters and not a common password; otherwise the first start fails. See [Local accounts](#local-accounts) |
 | `MASTER_JWT_SECRET` | Yes | - | Signing key for web sessions; at least 32 bytes |
 | `MASTER_ENCRYPTION_KEY` | Yes | - | Key for encrypting stored credentials (model API keys, notification settings); at least 32 bytes. The database keeps a check value encrypted with it: starting with a key that does not match the database fails. Keep the key together with database backups |
-| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | No | - | Comma-separated old keys, used only for decryption while rotating `MASTER_ENCRYPTION_KEY`; data is re-encrypted with the current key on startup |
+| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | No | - | Comma-separated old keys, used only for decryption while rotating `MASTER_ENCRYPTION_KEY`; data is re-encrypted with the current key on startup. Keep the old key for a day after the change: links for setting a password that were given out before stop working when it is removed |
 | `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE` | No | - | Only for a lost encryption key; leave unset otherwise. See [Lost encryption key](#lost-encryption-key) |
 | `MASTER_GATEWAY_PORT` | No | `8080` | Web/API port |
 | `MASTER_AGENTSDK_PORT` | No | `8081` | Port the Stations connect to |
 | `MASTER_DB_PATH` | No | `data/master.db` | SQLite file, relative to the working directory (`/app/data/master.db` in the image). The incident journal `incident-journal.db` sits in the same directory |
 | `MASTER_PUBLIC_URL` | No | - | Address users open AtlHyper at (e.g. `https://atlhyper.example.com`); used for incident links in notifications and for the redirect URI of [external sign-in](#sign-in-with-an-external-account) |
 | `MASTER_TIMEZONE` | No | `UTC` | IANA time zone used to display times in notifications; storage and APIs always use UTC |
-| `MASTER_GATEWAY_CLIENT_IP_HEADER` | No | - | Header in which the outermost entry point (such as a CDN) writes the real client address. Empty means the TCP peer address is used. Do not use `X-Forwarded-For`; clients can forge it |
+| `MASTER_GATEWAY_CLIENT_IP_HEADER` | No | - | Header in which the outermost entry point (such as a CDN) writes the real client address. Empty means the TCP peer address is used. Do not use `X-Forwarded-For`; clients can forge it. When it is not set, sign-in is limited per account only, not per address |
 | `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_MAX_BODY_KB` | No | see config | Request limits of the web API |
 | `MASTER_SESSION_ACCESS_TTL`, `MASTER_SESSION_IDLE_TIMEOUT`, `MASTER_SESSION_MAX_LIFETIME` | No | see config | Web session lifetimes. The page renews the access token in the background with a refresh token in an `HttpOnly` cookie. Logging out or disabling an account ends its sessions immediately |
 | `MASTER_OIDC_ISSUER` | No | - | Enables sign-in through an OpenID Connect provider, see [Sign in with an external account](#sign-in-with-an-external-account). When set, `MASTER_OIDC_CLIENT_ID`, `MASTER_OIDC_CLIENT_SECRET`, `MASTER_OIDC_COOKIE_SECRET` (at least 32 bytes) and `MASTER_PUBLIC_URL` are required |
@@ -760,6 +760,22 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `AGENT_PROBE_INTERVAL`, `AGENT_PROBE_TIMEOUT`, `AGENT_PROBE_CONFIG_INTERVAL` | No | see config | External probe timing; each domain's own interval is set in the web UI |
 | `AGENT_HEALTH_ADDR` | No | `:8082` | Health check address |
 | `AGENT_LOG_LEVEL`, `AGENT_LOG_FORMAT` | No | `info`, `text` | Log level and format |
+
+### Local accounts
+
+**Add a person.** **New user** in **Settings → Members** creates the account and shows a link, once. Give the link to the person: with it they set their own password and are signed in. It works once and for 24 hours. A password has at least 12 characters, and very common ones are refused. Everyone changes their own password under **My account**.
+
+**Somebody forgot the password.** **Reset password** next to the person gives you such a link. AtlHyper sends no mail for this; hand the link over in person or by phone. If the password may be in the wrong hands, choose **May be stolen**: the old password stops working and all sessions of that person end at once. Whoever has the link can sign in as that person, so AtlHyper asks for your own password again before it gives you one, and does not give out links for other administrators.
+
+**An administrator forgot the password.** Whoever may run `kubectl exec` in the namespace gets a link with this command, while the Master is running:
+
+```bash
+kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller reset-password admin
+```
+
+The old password stops working and the sessions of that account end at once. Changing `MASTER_ADMIN_PASSWORD` does nothing here: it is used only when the account is created.
+
+**Locked after wrong passwords.** Several wrong passwords in a row lock the account for a while, up to about an hour. Whoever is signed in stays signed in, and a browser that signed in to the account before can still do so. An administrator can unlock it in **Settings → Members**. Addresses from which many wrong passwords come are locked as well, but only if the Master knows the real address: set `MASTER_GATEWAY_CLIENT_IP_HEADER` when there is a proxy or CDN in front of it.
 
 ### Sign in with an external account
 
@@ -813,7 +829,7 @@ If the key cannot be recovered, the same error gives a fingerprint for this mism
 - empties every stored credential that no configured key can decrypt: model API keys, the outgoing mail settings and notification receivers' settings (receivers keep their name, type and on/off state). Fill them in again in Settings;
 - re-encrypts the check value with the current key, and logs how many entries it emptied in each store (never their contents).
 
-Credentials that a configured key can still decrypt are kept. Other data (users, incidents, audit, other settings) is not touched. The fingerprint is valid only for that one mismatch: once the Master is up, remove the variable. Left set, it does nothing (the Master logs a reminder), and a later mismatch has a different fingerprint, so it is never emptied by accident. Without the variable, or with a different value, a mismatch still stops the Master and nothing is changed.
+Credentials that a configured key can still decrypt are kept. Other data (users and their passwords, incidents, audit, other settings) is not touched; links for setting a password that were given out before stop working. The fingerprint is valid only for that one mismatch: once the Master is up, remove the variable. Left set, it does nothing (the Master logs a reminder), and a later mismatch has a different fingerprint, so it is never emptied by accident. Without the variable, or with a different value, a mismatch still stops the Master and nothing is changed.
 
 ---
 
@@ -921,7 +937,7 @@ Visitors who are not signed in have level 0. If that data should not be visible,
 
 ### Other measures
 
-- **Sign-in** — Local accounts (bcrypt) or an OpenID Connect provider. The first sign-in with an external account creates a level 0 member; it is never matched to a local account. The role and account status are read from the database on every request, not trusted from the token. Login attempts are rate-limited and audited.
+- **Sign-in** — Local accounts (passwords are stored only as argon2id hashes) or an OpenID Connect provider. The first sign-in with an external account creates a level 0 member; it is never matched to a local account. The role and account status are read from the database on every request, not trusted from the token. Login attempts are rate-limited and audited. Giving out a link that sets somebody's password, creating a person and raising somebody to Admin ask for the administrator's own sign-in again.
 - **Secrets** — Secret values are read through the Station only when an Admin asks for them, and each read is written to the audit log. No level can see AtlHyper’s own credentials, or change the image or replica count of AtlHyper’s own workloads from the web UI.
 - **Audit** — Logins, operations, plan approvals, setting changes and reads of sensitive content are audited.
 - **Stored credentials** — Model API keys and notification credentials are encrypted in the database with `MASTER_ENCRYPTION_KEY`. Cluster tokens and service-account tokens are stored only as hashes and shown once when issued.

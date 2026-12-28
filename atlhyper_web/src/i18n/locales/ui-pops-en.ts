@@ -53,6 +53,7 @@ export const popsEn: typeof popsZh = {
   theme: "Theme",
   dark: "Dark",
   light: "Light",
+  account: "My account →",
   members: "Members and access →",
   logout: "Sign out",
   loggedOut: "Signed out",

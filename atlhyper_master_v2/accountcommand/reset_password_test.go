@@ -1,0 +1,123 @@
+package accountcommand
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
+
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
+	"AtlHyper/atlhyper_master_v2/auth/session"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/database/repo"
+	"AtlHyper/atlhyper_master_v2/database/sqlite"
+	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
+	"AtlHyper/common/logger/loggertest"
+)
+
+func run(args ...string) (exit int, stdout, stderr string) {
+	var out, errOut bytes.Buffer
+	exit = Run(args, &out, &errOut)
+	return exit, out.String(), errOut.String()
+}
+
+// runningMaster 正开着的主控：它的库、会话与本地账号；环境变量指着同一个库、同一把根密钥
+func runningMaster(t *testing.T) (*database.DB, *session.Manager, *localaccounts.LocalAccounts) {
+	t.Helper()
+	for _, entry := range os.Environ() {
+		if name, _, _ := strings.Cut(entry, "="); strings.HasPrefix(name, "MASTER_") {
+			t.Setenv(name, "")
+		}
+	}
+	path := filepath.Join(t.TempDir(), "master.db")
+	db := sqlitetest.OpenAt(t, path)
+	repo.Init(db, sqlite.NewDialect())
+	sessions := session.NewSessionManager(session.Config{Secret: "command-test-secret-placeholder", AccessTTL: time.Hour, IdleTimeout: time.Hour, MaxLifetime: time.Hour}, db.AuthSessions)
+	accounts := localaccountstest.New(t, db, sessions)
+	t.Setenv("MASTER_DB_PATH", path)
+	t.Setenv("MASTER_ENCRYPTION_KEY", localaccountstest.RootKey)
+	t.Setenv("MASTER_PUBLIC_URL", "https://atlhyper.example.com")
+	return db, sessions, accounts
+}
+
+// 主控开着时给管理员自己发：旧口令当场作废、登录退出；码只在标准输出，不进日志；正开着的主控认得它；审计记着给谁、从命令行来
+func TestResetPassword_WhileTheMasterRuns(t *testing.T) {
+	_, local := loggertest.CaptureExport(t)
+	db, sessions, accounts := runningMaster(t)
+	ctx := context.Background()
+	localaccountstest.Member(t, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
+	in, err := accounts.SignIn(ctx, "ops", "the-forgotten-password", localaccounts.Client{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	exit, stdout, stderr := run("ops")
+	if exit != 0 || stderr != "" {
+		t.Fatalf("退出码 %d\n%s\n%s", exit, stdout, stderr)
+	}
+	_, rest, _ := strings.Cut(stdout, "设定码  ")
+	code, _, _ := strings.Cut(rest, "\n")
+	if !strings.Contains(stdout, "https://atlhyper.example.com/set-password#") || code == "" || !strings.Contains(stdout, "2 条登录都退出了") {
+		t.Fatalf("%s", stdout)
+	}
+	if strings.Contains(local.String(), code) {
+		t.Error("码进了日志")
+	}
+	if _, err := sessions.VerifyAccessToken(ctx, in.Tokens.AccessToken); err == nil {
+		t.Error("登录没退出")
+	}
+	if _, err := accounts.SignIn(ctx, "ops", "the-forgotten-password", localaccounts.Client{}); localaccount.CodeOf(err) != localaccount.CodeInvalidCredentials {
+		t.Errorf("旧口令：%v", err)
+	}
+	if set, err := accounts.AcceptSetupCode(ctx, "ops", code, "a brand new password", localaccounts.Client{}); err != nil || set.SignedIn == nil {
+		t.Errorf("正开着的主控应当认得这个码：%v", err)
+	}
+	logs, err := db.Audit.List(ctx, database.AuditQueryOpts{Limit: 10})
+	if err != nil || len(logs) != 1 || logs[0].Source != "cli" || logs[0].Resource != "setup_code" || !logs[0].Success || logs[0].Target == nil || logs[0].Target.Name != "ops" {
+		t.Errorf("审计 %+v %v", logs, err)
+	}
+}
+
+// 做不了的说清为什么，什么都不动
+func TestResetPassword_Refuses(t *testing.T) {
+	db, _, accounts := runningMaster(t)
+	ctx := context.Background()
+	id := localaccountstest.Member(t, accounts, "former", "correct horse battery", 1)
+	if err := db.User.ChangeStatus(ctx, id, database.UserStatusDisabled); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SocialAccount.CreateWithIdentity(ctx, &database.SocialUser{InternalID: "k", Username: "dana", Status: 1, Upstream: "google"},
+		&database.SocialIdentity{Issuer: "https://id.example.com", Subject: "s"}); err != nil {
+		t.Fatal(err)
+	}
+	expect := func(what string, wantExit int, want string, args ...string) {
+		t.Helper()
+		exit, stdout, stderr := run(args...)
+		if exit != wantExit || !strings.Contains(stderr, want) || stdout != "" {
+			t.Errorf("%s：退出码 %d，%s%s", what, exit, stdout, stderr)
+		}
+	}
+	expect("没有这个账号", exitRefused, "没有", "nobody")
+	expect("用外部账号登录的", exitRefused, "没有", "dana")
+	expect("停用了的", exitRefused, "停用", "former")
+	expect("没写账号", exitUsage, "用法")
+	expect("写了选项", exitUsage, "用法", "--help")
+	if _, err := db.Conn.Exec(`UPDATE goose_db_version SET version_id = 9999 WHERE version_id = (SELECT MAX(version_id) FROM goose_db_version)`); err != nil {
+		t.Fatal(err)
+	}
+	expect("库比程序新", exitRefused, "表结构", "former")
+	t.Setenv("MASTER_ENCRYPTION_KEY", "")
+	expect("没有根密钥", exitUsage, "MASTER_ENCRYPTION_KEY", "former")
+	t.Setenv("MASTER_ENCRYPTION_KEY", localaccountstest.RootKey)
+	missing := filepath.Join(t.TempDir(), "none.db")
+	t.Setenv("MASTER_DB_PATH", missing)
+	expect("没有库", exitRefused, "没有主控的库", "former")
+	if _, err := os.Stat(missing); err == nil {
+		t.Error("不该顺手建一个空库")
+	}
+}

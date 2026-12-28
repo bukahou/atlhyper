@@ -79,7 +79,7 @@ func (failingUserReader) GetUserByID(context.Context, int64) (*database.User, er
 
 // 登录用户与访客的响应与规格一致；读不到库时报错，不装成访客
 func TestAuthMe_MatchesSpecAndFailsLoudly(t *testing.T) {
-	users := map[int64]*database.User{7: {ID: 7, Username: "ops", DisplayName: "Ops", Email: "ops@example.com", Role: middleware.RoleOperator}}
+	users := map[int64]*database.User{7: {ID: 7, Username: "ops", DisplayName: "Ops", Email: "ops@example.com", Role: middleware.RoleOperator, Kind: database.UserKindSocial, Upstream: "google"}}
 	for _, p := range []middleware.Principal{
 		{UserID: 7, Name: "ops", Level: middleware.RoleOperator},
 		{Level: middleware.RoleMember},

@@ -17,6 +17,8 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/conformance/fakeupstream"
 
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -40,16 +42,24 @@ type externalLoginRig struct {
 	up       *fakeupstream.Server
 	base     string
 	external *externallogin.ExternalLogin
+	accounts *localaccounts.LocalAccounts
 	config   *config.AppConfig
 }
 
 func newExternalLoginRig(t *testing.T, configure ...func(*config.AppConfig)) *externalLoginRig {
 	t.Helper()
+	return newRigOn(t, sqlitetest.Open(t), configure...)
+}
+
+// newRigOn 同上，用给的库
+func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig)) *externalLoginRig {
+	t.Helper()
 	up := fakeupstream.New(t)
-	r := &externalLoginRig{t: t, up: up, db: sqlitetest.Open(t), base: fmt.Sprintf("http://127.0.0.1:%d", freePort(t))}
+	r := &externalLoginRig{t: t, up: up, db: db, base: fmt.Sprintf("http://127.0.0.1:%d", freePort(t))}
 	repo.Init(r.db, sqlite.NewDialect())
 	r.config = &config.AppConfig{}
 	r.config.Server.PublicURL = r.base
+	r.config.Encryption.Key = localaccountstest.RootKey
 	r.config.OIDC = config.OIDCConfig{Issuer: up.URL, ClientID: up.ClientID, ClientSecret: up.ClientSecret, CookieSecret: externalCookieSecret, ProviderID: "google", DisplayName: "Google"}
 	for _, c := range configure {
 		c(r.config)
@@ -62,14 +72,19 @@ func newExternalLoginRig(t *testing.T, configure ...func(*config.AppConfig)) *ex
 
 	sessions := session.NewSessionManager(session.Config{Secret: "external-login-test-secret-placeholder", AccessTTL: 15 * time.Minute,
 		IdleTimeout: time.Hour, MaxLifetime: 24 * time.Hour}, r.db.AuthSessions)
-	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: r.db.User, IdentityRepo: r.db.UserIdentity, ServiceAccountRepo: r.db.ServiceAccount, APITokenRepo: r.db.APIToken})
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(r.db.User, sessions), nil, nil, operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken))
+	accounts, err := newLocalAccounts(context.Background(), r.config, r.db, sessions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.accounts = accounts
+	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: r.db.User, IdentityRepo: r.db.UserIdentity, LocalAccounts: accounts, ServiceAccountRepo: r.db.ServiceAccount, APITokenRepo: r.db.APIToken})
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(r.db.User, sessions, accounts), nil, nil, operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken))
 	external, err := newExternalLogin(r.config, r.db, svc, sessions)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.external = external
-	server := gateway.NewServer(gateway.Config{Port: portOf(t, r.base), Service: svc, Sessions: sessions, Database: r.db, ExternalLogin: external})
+	server := gateway.NewServer(gateway.Config{Port: portOf(t, r.base), Service: svc, Sessions: sessions, Database: r.db, ExternalLogin: external, LocalAccounts: accounts})
 	external.Start()
 	if err := server.Start(); err != nil {
 		t.Fatal(err)

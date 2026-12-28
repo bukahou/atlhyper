@@ -4,16 +4,18 @@
  * 设置 · 成员与权限：用户、服务账号、四个等级。需要 user.manage；没有时整页演示数据 + 横幅。
  * 等级的取值来自后端（权限表的 levels、服务账号的 assignableRoles），这里不写死。
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { ServiceAccountView } from "@/api/service-accounts";
-import type { UserListItem, UserRoleValue } from "@/types/auth";
+import { UserRole, type UserListItem } from "@/types/auth";
 import { useI18n } from "@/i18n/context";
-import { deleteUserMutation, permissionTableQuery, updateUserRoleMutation, updateUserStatusMutation, userListQuery } from "@/queries/admin";
+import { permissionTableQuery, unlockUserMutation, updateUserStatusMutation, userListQuery } from "@/queries/admin";
 import { deleteServiceAccountMutation, revokeAPITokenMutation, serviceAccountsQuery, updateServiceAccountMutation } from "@/queries/service-accounts";
 import { serviceAccountFailure } from "@/lib/service-account-input";
 import { userWriteFailure } from "@/lib/user-input";
+import { resumeStore } from "@/lib/reauth-resume";
+import { useAuthStore } from "@/store/authStore";
 import { MOCK_USERS } from "@/mock/users";
 import { MOCK_SERVICE_ACCOUNTS, MOCK_SERVICE_ACCOUNT_LIMITS } from "@/mock/service-accounts";
 import { fill } from "@/ui/format/template";
@@ -22,27 +24,26 @@ import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { LockedAction } from "@/ui/states/Locked";
 import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
+import { paths } from "@/ui/paths";
 import { UsersCard } from "./_parts/UsersCard";
 import { AccountsCard } from "./_parts/AccountsCard";
 import { LevelsCard } from "./_parts/LevelsCard";
-import { NewUserModal } from "./_parts/NewUserModal";
+import { resumedDialog, UserDialogs, type UserDialog } from "./_parts/UserDialogs";
 import { AccountModal } from "./_parts/AccountModal";
 import { IssueTokenModal } from "./_parts/IssueTokenModal";
 
 type Dialog =
-  | { kind: "newUser" }
-  | { kind: "role"; user: UserListItem; role: UserRoleValue }
-  | { kind: "deleteUser"; user: UserListItem }
   | { kind: "account"; editing: ServiceAccountView | null }
   | { kind: "issue"; account: ServiceAccountView }
   | { kind: "deleteAccount"; account: ServiceAccountView }
   | { kind: "revoke"; account: ServiceAccountView; tokenId: number };
 
+const NEW_USER = { username: "", displayName: "", email: "", role: UserRole.MEMBER };
+
 export default function MembersPage() {
   const { t } = useI18n();
   const m = t.ui.members;
   const s = t.serviceAccounts;
-  const names = t.ui.levels.names as Record<number, string>;
   const mode = useSettingsMode("members");
   const real = mode === "real";
   const users = useQuery(userListQuery(real));
@@ -51,18 +52,21 @@ export default function MembersPage() {
   const levels = table.data?.levels ?? [];
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = () => setDialog(null);
+  // 去外部登录那边确认过身份回来：把离开前开着的弹窗连同填过的内容打开
+  const [resumed] = useState(() => resumedDialog(resumeStore.take(useAuthStore.getState().user?.id ?? 0, paths.settings("members"))));
+  const [userDialog, setUserDialog] = useState<UserDialog | null>(resumed);
+  const resumedText = t.ui.account.reauth.resumed;
+  useEffect(() => {
+    if (resumed) toast(resumedText, { id: "reauth-resumed" });
+  }, [resumed, resumedText]);
 
-  const setRole = useMutation(updateUserRoleMutation());
   const setStatus = useMutation(updateUserStatusMutation());
-  const delUser = useMutation(deleteUserMutation());
+  const unlock = useMutation(unlockUserMutation());
   const updateAccount = useMutation(updateServiceAccountMutation());
   const delAccount = useMutation(deleteServiceAccountMutation());
   const revoke = useMutation(revokeAPITokenMutation());
 
-  const userFail = (e: unknown) => {
-    const f = userWriteFailure(e);
-    toast(`${t.ui.common.failedPrefix}${f === "conflict" ? m.failures.conflictAdmin : m.failures[f]}`);
-  };
+  const userFail = (e: unknown) => toast(`${t.ui.common.failedPrefix}${m.failures[userWriteFailure(e)]}`);
   const accountFail = (op: "update" | "delete" | "revoke") => (e: unknown) => toast(`${t.ui.common.failedPrefix}${s.errors[serviceAccountFailure(e, op)]}`);
   const done = (text: string) => () => {
     toast(text);
@@ -71,7 +75,7 @@ export default function MembersPage() {
 
   const actions = real ? (
     <>
-      <Btn small icon="plus" onClick={() => setDialog({ kind: "newUser" })} disabled={levels.length === 0}>{m.newUser}</Btn>
+      <Btn small icon="plus" onClick={() => setUserDialog({ kind: "newUser", draft: NEW_USER })} disabled={levels.length === 0}>{m.newUser}</Btn>
       <Btn small variant="primary" icon="plus" onClick={() => setDialog({ kind: "account", editing: null })} disabled={!accounts.data}>{m.newServiceAccount}</Btn>
     </>
   ) : (
@@ -101,9 +105,11 @@ export default function MembersPage() {
       users={list}
       levels={levels}
       real={real}
-      onRole={(u, role) => setDialog({ kind: "role", user: u, role })}
+      onRole={(u, role) => setUserDialog({ kind: "role", user: u, role })}
       onEnabled={(u, enabled) => setStatus.mutate({ userId: u.id, status: enabled ? 1 : 0 }, { onSuccess: () => toast(m.userSaved), onError: userFail })}
-      onDelete={(u) => setDialog({ kind: "deleteUser", user: u })}
+      onSetupCode={(u) => setUserDialog({ kind: "requestCode", user: u, stolen: false })}
+      onUnlock={(u) => unlock.mutate(u.id, { onSuccess: () => toast(m.unlocked), onError: userFail })}
+      onDelete={(u) => setUserDialog({ kind: "deleteUser", user: u })}
     />
   );
 
@@ -113,23 +119,10 @@ export default function MembersPage() {
       {real ? <QueryBlock query={accounts}>{(d) => accountsView(d.accounts, d.limits)}</QueryBlock> : accountsView(MOCK_SERVICE_ACCOUNTS, MOCK_SERVICE_ACCOUNT_LIMITS)}
       <LevelsCard />
 
-      {dialog?.kind === "newUser" && <NewUserModal levels={levels} onClose={close} />}
+      {real && <UserDialogs dialog={userDialog} setDialog={setUserDialog} levels={levels} />}
       {dialog?.kind === "account" && accounts.data && <AccountModal editing={dialog.editing} levels={accounts.data.limits.assignableRoles} onClose={close} />}
       {dialog?.kind === "issue" && accounts.data && (
         <IssueTokenModal account={dialog.account} maxExpiresInDays={accounts.data.limits.maxExpiresInDays} defaultExpiresInDays={accounts.data.limits.defaultExpiresInDays} onClose={close} />
-      )}
-      {dialog?.kind === "role" && (
-        <ConfirmModal title={m.roleChangeTitle} confirm={t.ui.common.save} pending={setRole.isPending} onClose={close} onConfirm={() => setRole.mutate({ userId: dialog.user.id, role: dialog.role }, { onSuccess: done(m.userSaved), onError: userFail })}>
-          <p className="sm mut">
-            {fill(m.roleChangeBody, { name: dialog.user.name, from: `${dialog.user.role} · ${names[dialog.user.role]}`, to: `${dialog.role} · ${names[dialog.role]}` })}
-          </p>
-          <p className="sm mut">{t.ui.common.auditNote}</p>
-        </ConfirmModal>
-      )}
-      {dialog?.kind === "deleteUser" && (
-        <ConfirmModal danger title={m.deleteUserTitle} confirm={t.ui.common.delete} pending={delUser.isPending} onClose={close} onConfirm={() => delUser.mutate(dialog.user.id, { onSuccess: done(m.userDeleted), onError: userFail })}>
-          <p className="sm mut">{fill(m.deleteUserBody, { name: dialog.user.name })}</p>
-        </ConfirmModal>
       )}
       {dialog?.kind === "deleteAccount" && (
         <ConfirmModal danger title={s.deleteConfirmTitle} confirm={t.ui.common.delete} pending={delAccount.isPending} onClose={close} onConfirm={() => delAccount.mutate(dialog.account.id, { onSuccess: done(s.deletedToast), onError: accountFail("delete") })}>

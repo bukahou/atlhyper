@@ -43,6 +43,7 @@ import { githubZh } from "./ui-github-zh";
 import { auditZh } from "./ui-audit-zh";
 import { aboutZh } from "./ui-about-zh";
 import { loginZh } from "./ui-login-zh";
+import { accountZh } from "./ui-account-zh";
 import { kitZh } from "./ui-kit-zh";
 
 export const uiZh = {
@@ -124,6 +125,7 @@ export const uiZh = {
   audit: auditZh,
   about: aboutZh,
   login: loginZh,
+  account: accountZh,
   kit: kitZh,
   notFound: {
     title: "没有这个页面",

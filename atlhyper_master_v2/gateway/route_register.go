@@ -13,10 +13,14 @@ import (
 // routeSpec 一条路由声明：同一路径的不同方法各自声明权限与是否审计。
 // routes_test.go 遍历全部声明，守住「写方法不挂 0 级权限」「2 级以上的写一律审计」等规则。
 type routeSpec struct {
-	method  string
-	path    string
-	perm    perm // 空 = 无需主体
-	audited bool
+	method string
+	path   string
+	perm   perm // 空 = 无需主体，或只要登录（signedIn）
+	// signedIn 要登录、不看等级：只碰本人自己的账号
+	signedIn bool
+	audited  bool
+	// credentials 请求体里可能是误填的口令：审计不记内容
+	credentials bool
 	// 审计记录里的动作与对象名（规格的 AuditActionName / AuditResourceName 枚举与之核对，界面按它翻译）
 	auditAction, auditResource string
 	// agentQuery 处理时会经指令通道向 Agent 现查：另按调用者限频（agentQueryRatePerMinute）
@@ -36,6 +40,20 @@ func (r *Router) open(method, path string, h http.HandlerFunc) {
 // openAudited 注册无需主体、需要审计的路由（登录、第三方回跳）
 func (r *Router) openAudited(method, path, action, resource string, h http.HandlerFunc) {
 	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource}, r.audit(action, resource)(h))
+}
+
+// openCredentials 注册无需主体、交口令或设定码的路由：审计不记请求体；另外只收本站页面（与不是浏览器的客户端）发来的，
+// 别的网站替人登录不了
+func (r *Router) openCredentials(method, path, action, resource string, h http.HandlerFunc) {
+	sameSite := http.NewCrossOriginProtection().Handler(loginLimited(h)).ServeHTTP
+	r.handle(routeSpec{method: method, path: path, audited: true, credentials: true, auditAction: action, auditResource: resource},
+		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, Credentials: true})(sameSite))
+}
+
+// routeOwnAccount 注册只碰本人自己的账号的路由：要登录、不看等级；按登录的限次，审计不记请求体
+func (r *Router) routeOwnAccount(method, path, action, resource string, h http.HandlerFunc) {
+	r.handle(routeSpec{method: method, path: path, signedIn: true, audited: true, credentials: true, auditAction: action, auditResource: resource},
+		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, Credentials: true})(middleware.RequireSignedIn(loginLimited(h))))
 }
 
 // routeAuditedOnDemand 注册需要权限、只在处理函数要求时才记审计的读路由（私有仓库的代码，见 middleware.KeepAuditRecord）

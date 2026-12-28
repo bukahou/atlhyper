@@ -57,6 +57,7 @@ export const popsZh = {
   theme: "外观",
   dark: "深色",
   light: "浅色",
+  account: "我的账号 →",
   members: "成员与权限 →",
   logout: "退出登录",
   loggedOut: "已退出登录",

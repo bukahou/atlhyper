@@ -27,6 +27,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	accountHandler "AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master_v2/gateway/handler/aiops"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
@@ -53,6 +54,7 @@ type Router struct {
 	analyzeTrigger aiopsHandler.AnalyzeTrigger
 	ghClient       github.Client
 	externalLogin  *externallogin.ExternalLogin // 可选，nil = 外部登录未启用
+	localAccounts  accountHandler.LocalAccounts // 本地账号：登录、设密码、改密码
 	mcpEntry       ListenerState                // 可选，nil = 没配 MCP 入口
 	notifyTester   adminHandler.NotifyTester    // 可选，nil = 接收人测试发送不可用
 	planner        actions.Planner
@@ -85,6 +87,9 @@ type Router struct {
 
 // SetExternalLogin 注入外部登录（可选）
 func (r *Router) SetExternalLogin(m *externallogin.ExternalLogin) { r.externalLogin = m }
+
+// SetLocalAccounts 注入本地账号（登录、设密码、改密码）
+func (r *Router) SetLocalAccounts(a accountHandler.LocalAccounts) { r.localAccounts = a }
 
 // SetNotifyTester 注入接收人测试发送（可选，由通知模块提供）
 func (r *Router) SetNotifyTester(t adminHandler.NotifyTester) { r.notifyTester = t }

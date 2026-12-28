@@ -15,16 +15,23 @@ type RouteDecl struct {
 	Method string `json:"method"`
 	// Path 规格里的写法（见 specPath）
 	Path string `json:"path"`
-	// Permission 所需权限；空 = 无需主体（open 注册的路由）
+	// Permission 所需权限；空 = 无需主体（open 注册的路由），PermissionSignedIn = 要登录、不看等级
 	Permission string `json:"permission"`
 	Audited    bool   `json:"audited"`
 }
+
+// PermissionSignedIn 要登录、不看等级的路由在路由表与规格里的写法（不是权限表里的权限）
+const PermissionSignedIn = "signed-in"
 
 // RegisteredRoutes 已注册的全部路由，按注册顺序；Handler() 注册之后才有
 func (r *Router) RegisteredRoutes() []RouteDecl {
 	out := make([]RouteDecl, 0, len(r.specs))
 	for _, s := range r.specs {
-		out = append(out, RouteDecl{Method: s.method, Path: specPath(s.path), Permission: string(s.perm), Audited: s.audited})
+		permission := string(s.perm)
+		if s.signedIn {
+			permission = PermissionSignedIn
+		}
+		out = append(out, RouteDecl{Method: s.method, Path: specPath(s.path), Permission: permission, Audited: s.audited})
 	}
 	return out
 }

@@ -19,13 +19,15 @@ export const auditZh = {
   ok: "成功",
   fail: "失败",
   nobody: "未登录",
+  onServer: "在服务器上",
+  confirmedIdentity: "再次确认是本人",
   what: "{action}{resource}",
   // 集群操作是哪一种（后端给 operation）；AI / MCP 的工具调用写工具名（后端给 tool）
   operations: { scale: "调副本数", restart: "重启", image: "换镜像", cordon: "暂停调度", uncordon: "恢复调度", logs: "读日志", data: "读" } as Record<string, string>,
   toolCall: { ai_tool: "AI 读取 · {tool}", mcp_tool: "MCP 调用 · {tool}" } as Record<string, string>,
-  actions: { login: "登录", logout: "退出登录", create: "新建", update: "修改", delete: "删除", execute: "执行", read: "读取", revoke: "吊销", preview: "回放" } satisfies Record<AuditActionName, string>,
+  actions: { login: "登录", logout: "退出登录", create: "新建", update: "修改", delete: "删除", execute: "执行", read: "读取", revoke: "吊销", preview: "回放", use: "使用", unlock: "解锁", confirm: "确认" } satisfies Record<AuditActionName, string>,
   resources: {
-    user: "用户", session: "登录", deployment: " Deployment", statefulset: " StatefulSet", daemonset: " DaemonSet", pod: " Pod", node: "节点", secret: " Secret 内容", configmap: " ConfigMap 内容",
+    user: "用户", password: "密码", setup_code: "设定码", session: "登录", deployment: " Deployment", statefulset: " StatefulSet", daemonset: " DaemonSet", pod: " Pod", node: "节点", secret: " Secret 内容", configmap: " ConfigMap 内容",
     cluster: "集群登记", cluster_token: "集群接入令牌", service_account: "服务账号", api_token: "访问令牌",
     ai_provider: " AI 模型", ai_key: " AI 模型的密钥", ai_budget: " AI 用途设置", ai_settings: " AI 设置", ai_conversation: " AI 对话",
     ai_analysis: " AI 分析", ai_recommendation: " AI 建议", ai_summary: " AI 摘要", ai_report: " AI 报告",
@@ -35,7 +37,7 @@ export const auditZh = {
     ai_autonomy: "「AtlHyper 能做到哪一步」", ai_writing_language: "「后台用什么语言写」", genai_content: "大模型调用的内容", notify_detector: "系统自带的检测", alert_condition: "告警条件",
     action_plan: "方案", incident_owner: "事件处理人", incident_new_usual: "新的平时", incident_postmortem: "复盘", error_group: "错误", probe_target: "「从外面看」的设置", entry_component: "入口路径上的组件", profile: "剖析",
   } satisfies Record<AuditResourceName, string>,
-  sources: { web: "网页", mcp: "MCP", api: "API", ai: "AtlHyper" },
+  sources: { web: "网页", mcp: "MCP", api: "API", ai: "AtlHyper", cli: "命令行" },
   detail: {
     request: "请求",
     body: "请求内容",

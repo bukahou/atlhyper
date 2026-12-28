@@ -17,9 +17,9 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/auth/session"
-	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/common/logger"
 )
 
@@ -42,6 +42,11 @@ type Principal struct {
 	// Name 怎么称呼这个人（database.User.Label）：审计、认领、方案里写的「谁」
 	Name  string
 	Level int // 角色等级，访客为 RoleMember(0)
+	// Kind 哪一种账号（database.UserKind*），Upstream 第三方账号经哪个上游登录；访客都为空
+	Kind, Upstream string
+	// SessionID 这次请求凭的是哪一条登录，AuthenticatedAt 它是什么时候认证的（零值 = 不知道）。都取自库里，⛔ 不取自请求
+	SessionID       string
+	AuthenticatedAt time.Time
 	// Rejected 带了令牌但身份不成立时的原因代码（CodeSessionExpired；核对不了时为内部值），没带令牌为空
 	Rejected string
 }
@@ -49,9 +54,9 @@ type Principal struct {
 // IsGuest 未识别出用户
 func (p Principal) IsGuest() bool { return p.UserID == 0 }
 
-// AccessVerifier 访问令牌 → 当前的用户（auth/session.Manager 满足）；错误见 session.Err*
+// AccessVerifier 访问令牌 → 当前的登录（auth/session.Manager 满足）；错误见 session.Err*
 type AccessVerifier interface {
-	VerifyAccessToken(ctx context.Context, token string) (*database.User, error)
+	VerifyAccessToken(ctx context.Context, token string) (*session.Login, error)
 }
 
 type principalKey struct{}
@@ -88,7 +93,7 @@ func resolvePrincipal(ctx context.Context, verifier AccessVerifier, authHeader s
 	if !found || token == "" {
 		return expired
 	}
-	user, err := verifier.VerifyAccessToken(ctx, token)
+	login, err := verifier.VerifyAccessToken(ctx, token)
 	switch {
 	case errors.Is(err, session.ErrUnavailable):
 		authLog.Error("核对登录失败，按访客处理", "err", err)
@@ -96,7 +101,8 @@ func resolvePrincipal(ctx context.Context, verifier AccessVerifier, authHeader s
 	case err != nil:
 		return expired
 	}
-	return Principal{UserID: user.ID, Name: user.Label(), Level: user.Role}
+	u := login.User
+	return Principal{UserID: u.ID, Name: u.Label(), Level: u.Role, Kind: u.Kind, Upstream: u.Upstream, SessionID: login.SessionID, AuthenticatedAt: login.AuthenticatedAt}
 }
 
 // RequirePermission 检查当前主体是否拥有权限
@@ -108,16 +114,33 @@ func RequirePermission(perm Permission, next http.HandlerFunc) http.HandlerFunc 
 			next(w, r)
 			return
 		}
-		switch {
-		case !p.IsGuest():
+		if !p.IsGuest() {
 			writeAuthError(w, http.StatusForbidden, "", "权限不足")
-		case p.Rejected == "":
-			writeAuthError(w, http.StatusUnauthorized, CodeLoginRequired, "未登录，请先登录")
-		case p.Rejected == rejectedUnavailable:
-			writeAuthError(w, http.StatusServiceUnavailable, codeInternal, "暂时无法验证身份，请稍后重试")
-		default:
-			writeAuthError(w, http.StatusUnauthorized, CodeSessionExpired, "登录已过期，请重新登录")
+			return
 		}
+		writeGuestRefused(w, p)
+	}
+}
+
+func writeGuestRefused(w http.ResponseWriter, p Principal) {
+	switch p.Rejected {
+	case "":
+		writeAuthError(w, http.StatusUnauthorized, CodeLoginRequired, "未登录，请先登录")
+	case rejectedUnavailable:
+		writeAuthError(w, http.StatusServiceUnavailable, codeInternal, "暂时无法验证身份，请稍后重试")
+	default:
+		writeAuthError(w, http.StatusUnauthorized, CodeSessionExpired, "登录已过期，请重新登录")
+	}
+}
+
+// RequireSignedIn 要登录、不看等级：只碰本人自己的账号的接口（改自己的密码、确认是本人）
+func RequireSignedIn(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if p := GetPrincipal(r.Context()); p.IsGuest() {
+			writeGuestRefused(w, p)
+			return
+		}
+		next(w, r)
 	}
 }
 

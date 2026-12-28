@@ -117,7 +117,11 @@ func dump(t *testing.T, db *sql.DB, query string) string {
 func dumpAll(t *testing.T, db *sql.DB) map[string]string {
 	t.Helper()
 	out := map[string]string{}
+	moved := scalar(t, db, `SELECT COUNT(*) FROM sqlite_master WHERE name = 'idp_local_passwords'`) == "1"
 	for table, query := range oldColumns {
+		if table == "users" && moved { // 第 110 版起本地账号的口令在身份内核的表里：从那里读，比的仍是同一份内容
+			query = strings.Replace(query, "password_hash", `CASE kind WHEN 'local' THEN password_hash || COALESCE((SELECT p.password_hash FROM idp_local_passwords p WHERE p.user_id = CAST(users.id AS TEXT)), '') ELSE password_hash END`, 1)
+		}
 		if out[table] = dump(t, db, query); out[table] == "" {
 			t.Fatalf("%s 是空的，比不出丢没丢", table)
 		}

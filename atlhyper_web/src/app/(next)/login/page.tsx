@@ -10,10 +10,11 @@ import { useI18n } from "@/i18n/context";
 import { useApplyLogin } from "@/hooks/useApplyLogin";
 import { useHydrated } from "@/hooks/useHydrated";
 import { authProvidersQuery, loginMutation, externalLoginURL } from "@/queries/session";
-import { loginFailure } from "@/lib/login-failure";
+import { accountFailure } from "@/lib/account-failure";
 import { useAuthStore } from "@/store/authStore";
 import type { AuthProvider } from "@/types/auth";
 import { fill } from "@/ui/format/template";
+import { AccountFailureNote } from "@/ui/account/AccountFailureNote";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
 import { Brand } from "@/ui/shell/Sidebar";
@@ -81,7 +82,9 @@ function LoginForm() {
                     {signIn.isPending ? t.ui.common.working : l.submit}
                   </Btn>
                 </form>
-                {signIn.isError && <LoginFailureNote error={signIn.error} />}
+                {signIn.isError && <AccountFailureNote error={signIn.error} wrong={l} extra={accountFailure(signIn.error).kind === "locked" && l.lockedHint} />}
+                <p className="xs mut2">{l.forgot}</p>
+                <UiLink className="sm mut2 back" href={paths.setPassword()}>{l.setupLink}</UiLink>
               </>
             )}
             <UiLink className="sm mut2 back" href={paths.home()}>{l.asGuest}</UiLink>
@@ -112,13 +115,4 @@ export default function LoginPage() {
       <LoginForm />
     </Suspense>
   );
-}
-
-/** 登录失败：账号或密码不对时一并说锁定规则（规则来自后端） */
-function LoginFailureNote({ error }: { error: unknown }) {
-  const { t } = useI18n();
-  const l = t.ui.login;
-  const f = loginFailure(error);
-  const text = f.kind === "wrong" && f.params.attempts ? fill(l.failures.wrongWithLock, f.params) : f.kind === "locked" ? fill(l.failures.locked, f.params) : l.failures[f.kind];
-  return <Note tone="crit" icon="alert">{text}</Note>;
 }

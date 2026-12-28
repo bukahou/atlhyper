@@ -59,11 +59,6 @@ func migrate(db *sql.DB) error {
 		return fmt.Errorf("读取表结构版本: %w", err)
 	}
 
-	// 初始化默认管理员（从配置读取）
-	if err := initDefaultAdmin(db); err != nil {
-		return err
-	}
-
 	// 初始化默认 AI 模型列表
 	if err := initDefaultAIModels(db); err != nil {
 		return err

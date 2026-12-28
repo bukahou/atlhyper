@@ -54,7 +54,7 @@ func TestSocialAccount_CreateAndFind(t *testing.T) {
 		}
 	}
 	got, err := db.User.GetByID(ctx, u.ID)
-	if err != nil || got == nil || got.Kind != database.UserKindSocial || got.Role != 0 || got.Username != "" || got.PasswordHash != "" || got.Upstream != "example" {
+	if err != nil || got == nil || got.Kind != database.UserKindSocial || got.Role != 0 || got.Username != "" || got.Upstream != "example" {
 		t.Errorf("建出来的账号 %+v %v", got, err)
 	}
 }
@@ -148,8 +148,8 @@ func TestSocialAccount_OnlySeesItsOwnKind(t *testing.T) {
 	}
 }
 
-// 密码登录只看得见本地账号：第三方账号即使有用户名（以前建的）、连口令哈希都被写进了库，也登不进
-func TestUser_PasswordLoginSeesOnlyLocal(t *testing.T) {
+// 本地账号的仓库只看得见本地账号：第三方账号即使有用户名（以前建的）也找不到
+func TestLocalAccount_SeesOnlyLocal(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
 	createHuman(t, db, "local")
@@ -159,11 +159,8 @@ func TestUser_PasswordLoginSeesOnlyLocal(t *testing.T) {
 	if err := db.SocialAccount.CreateWithIdentity(ctx, u, &database.SocialIdentity{Issuer: testIssuer, Subject: "sub-1"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Conn.Exec(`UPDATE users SET password_hash = 'hash'`); err != nil {
-		t.Fatal(err)
-	}
 	for name, want := range map[string]bool{"local": true, "ext": false, "chatbot": false, "": false} {
-		if got, err := db.User.GetByUsernameForPasswordLogin(ctx, name); err != nil || (got != nil) != want {
+		if got, err := db.LocalAccount.GetByUsername(ctx, name); err != nil || (got != nil) != want {
 			t.Errorf("%q：%+v %v，应查到 = %v", name, got, err, want)
 		}
 	}
@@ -174,7 +171,7 @@ func TestUserDelete_RemovesIdentitiesTogether(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
 	u, other := createSocial(t, db, "Alice", "sub-1"), createSocial(t, db, "Bob", "sub-2")
-	if err := db.User.Update(ctx, &database.User{ID: u.ID, DisplayName: "Alice", Role: 3, Status: 1}); err != nil {
+	if err := db.User.ChangeRole(ctx, u.ID, 2); err != nil {
 		t.Fatal(err)
 	}
 

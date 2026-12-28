@@ -61,13 +61,17 @@ type SessionResponse struct {
 
 // WriteSession 登录或刷新成功：刷新令牌进 Cookie，访问令牌进响应体
 func WriteSession(w http.ResponseWriter, tokens *session.Tokens, message string, now time.Time) {
+	WriteJSON(w, http.StatusOK, SessionResponse{Message: message, Data: StoreSession(w, tokens, now)})
+}
+
+// StoreSession 刷新令牌写进 Cookie，返回要放进响应体的那一半（响应体另有别的内容时用；要在写响应体之前调）
+func StoreSession(w http.ResponseWriter, tokens *session.Tokens, now time.Time) SessionData {
 	setRefreshCookie(w, tokens.RefreshToken, tokens.RefreshExpiresAt, now)
-	u := tokens.User
-	WriteJSON(w, http.StatusOK, SessionResponse{Message: message, Data: SessionData{
+	return SessionData{
 		AccessToken: tokens.AccessToken,
 		ExpiresIn:   int(tokens.AccessTTL / time.Second),
-		User:        authMeUser(u),
-	}})
+		User:        authMeUser(tokens.User),
+	}
 }
 
 // StartSessionCookie 外部登录的回调用：建会话、刷新令牌写进 Cookie（回调一律 302，访问令牌由页面随后经刷新接口换）
@@ -135,6 +139,10 @@ func (h *SessionHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, session.ErrUnavailable):
 		sessionLog.Error("刷新登录失败", "err", err)
 		WriteViewError(w, http.StatusServiceUnavailable, CodeInternal, "暂时无法续期登录，请稍后重试")
+		return
+	case errors.Is(err, session.ErrSessionReplaced):
+		// ⛔ 不清 Cookie：这一次带的是旧的，浏览器里已经（或马上就）是新的那张，清了就把刚换上的登录踢掉
+		WriteViewError(w, http.StatusConflict, CodeSessionReplaced, "登录刚换成新的一条，请再试一次")
 		return
 	case err != nil:
 		var refused *session.Refused

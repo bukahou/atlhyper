@@ -3978,6 +3978,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 带来的刷新令牌属于刚换掉的登录（code = session_replaced）：同一个浏览器里又确认了一次身份，或改了密码。Cookie 不动，页面稍等再续一次
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
         '503':
           description: 暂时核对不了（code = internal）：不是身份无效，Cookie 不动，页面保留登录态稍后再试
           content:
@@ -4019,7 +4025,9 @@ paths:
   /api/v2/user/login:
     post:
       operationId: passwordLogin
-      summary: 账号密码登录；连续错几次会锁一段时间（参数随 401 下发），锁住时 429 并带 Retry-After
+      summary: >-
+        账号密码登录；连续错几次起暂时锁住、越错越久（规则随 401 下发），锁住时密码对也不放行，429 并带 Retry-After。
+        登录过的浏览器带着自己的凭据（HttpOnly Cookie），别人把账号锁住时它照样登得进
       x-permission: public
       requestBody:
         required: true
@@ -4046,30 +4054,94 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '401':
-          description: 账号或密码不对
+          description: 账号或密码不对（没有这个账号、还没设过密码也是同一个回答）
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginFailure'
         '403':
-          description: 账号已停用
+          description: 账号已停用（code = account_disabled，密码对了才说）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '429':
-          description: 连续输错已锁住（code = account_locked），或同一来源试得太频繁
+          description: 这个账号（account_locked）或来的那个地址（source_locked）暂时锁住了，或现在太忙；同一地址请求太频繁时不给 code
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginFailure'
-  /api/v2/user/register:
+        '503':
+          description: 暂时不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/auth/account-rules:
+    get:
+      operationId: getAccountRules
+      summary: 登录与密码的规则（密码几位、设定码管多久、错几次起锁），页面照着说
+      x-permission: public
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountRulesResponse'
+  /api/v2/auth/setup:
     post:
-      operationId: createUser
-      summary: 新建用户；账号与密码不合格时 400 FieldError（problem + params）
-      x-permission: user.manage
+      operationId: acceptSetupCode
+      summary: >-
+        凭管理员转交的一次性设定码设密码，设好就登录进来（同登录接口）。密码不合要求时码还在，换一个再交；
+        没过一会儿又收到「码不对」多半是上一次其实已经设好了
+      x-permission: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupRequest'
+      responses:
+        '200':
+          description: 密码已设好；data 为 null 时这台设备没登录上，要用新密码登录
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordSetResponse'
+        '400':
+          description: 登录名或设定码不对、已用过、已过期（code = setup_code_invalid），或密码不合要求（FieldError，field = password）
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/FieldError'
+                - $ref: '#/components/schemas/ViewError'
+        '403':
+          description: 账号已停用（code = account_disabled）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '429':
+          description: 来的那个地址试得太多，或现在太忙
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginFailure'
+        '503':
+          description: 暂时不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/auth/account/password:
+    post:
+      operationId: changeOwnPassword
+      summary: 改自己的密码（要交现在的密码）；别处的登录全部退出，这台换成新的一条
+      x-permission: signed-in
       requestBody:
         required: true
         content:
@@ -4077,38 +4149,224 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [username, password]
+              required: [currentPassword, newPassword]
               properties:
-                username:
+                currentPassword:
                   type: string
-                password:
+                newPassword:
                   type: string
-                displayName:
-                  type: string
-                email:
-                  type: string
-                role:
-                  type: integer
-                  nullable: true
       responses:
         '200':
-          description: 已建立
+          description: 密码已改好；data 为 null 时这台设备没换上新的登录，要用新密码登录
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/PasswordSetResponse'
+        '400':
+          description: 新密码不合要求（field = password）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldError'
+        '401':
+          description: 没登录，或登录已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '403':
+          description: 现在的密码不对（code = bad_credentials，⛔ 不回 401：登录没有失效）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginFailure'
+        '409':
+          description: 用外部账号登录，没有密码（code = member_protected，reason = social）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberProtectedFailure'
+        '429':
+          description: 错得太多，暂时锁住了，或现在太忙
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginFailure'
+        '503':
+          description: 暂时不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/auth/session/confirm:
+    post:
+      operationId: confirmIdentity
+      summary: 确认是本人（再交一次密码）；这台的登录换成新的一条，之后十分钟内做要确认的事不再问。经外部账号登录的人改走外部登录的出发地址
+      x-permission: signed-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties:
+                password:
+                  type: string
+      responses:
+        '200':
+          description: 确认了：新的访问令牌进响应体，新的刷新令牌进 Cookie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '401':
+          description: 没登录，或登录已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '403':
+          description: 密码不对（code = bad_credentials，⛔ 不回 401：登录没有失效）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginFailure'
+        '409':
+          description: 用外部账号登录，没有密码（code = member_protected，reason = social）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberProtectedFailure'
+        '429':
+          description: 错得太多，暂时锁住了，或现在太忙
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginFailure'
+        '503':
+          description: 暂时不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/user/register:
+    post:
+      operationId: createUser
+      summary: 新建一个本地账号，交回一次性的设定码（只在这一个响应里），由管理员转交，本人凭它设密码。要刚确认过是本人
+      x-permission: user.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewUserRequest'
+      responses:
+        '200':
+          description: 已建立（Cache-Control：no-store）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedUserResponse'
         '400':
           description: 某一项不合格
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/FieldError'
-        '409':
-          description: 账号已被占用
+        '403':
+          description: 要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ReauthFailure'
+        '409':
+          description: 账号已被占用（code = username_taken）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/user/setup-code:
+    post:
+      operationId: issueSetupCode
+      summary: 给一个本地账号发设密码的码（没设过的、忘了的、怀疑被盗的），以前发的作废。要刚确认过是本人；不能发给自己、管理员、用外部账号登录的
+      x-permission: user.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupCodeRequest'
+      responses:
+        '200':
+          description: 已发（Cache-Control：no-store）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupCodeResponse'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldError'
+        '403':
+          description: 要先确认是本人（code = reauth_required），或这个账号已停用（code = account_disabled）
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ReauthFailure'
+                - $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这个用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 不能发给这个成员（code = member_protected）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberProtectedFailure'
+  /api/v2/user/unlock:
+    post:
+      operationId: unlockUser
+      summary: 解开一个本地账号连续输错的锁定
+      x-permission: user.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserIDRequest'
+      responses:
+        '200':
+          description: 已解开
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldError'
+        '404':
+          description: 没有这个用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 不是本地账号（code = member_protected）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberProtectedFailure'
   /api/v2/user/list:
     get:
       operationId: listUsers
@@ -4124,7 +4382,7 @@ paths:
   /api/v2/user/update-role:
     post:
       operationId: updateUserRole
-      summary: 改用户角色
+      summary: 改用户角色。改成管理员要刚确认过是本人；他手里没用掉的设定码随之作废
       x-permission: user.manage
       requestBody:
         required: true
@@ -4144,19 +4402,31 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/FieldError'
+        '403':
+          description: 要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReauthFailure'
         '404':
           description: 没有这个用户
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '409':
-          description: 这是最后一个启用中的管理员，不能降级
+          description: 这是最后一个启用中的管理员，不能降级（code = last_admin）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 等级已经改了，但他手里没用掉的设定码没作废成（code = setup_codes_kept）：再做一次
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/user/update-status:
     post:
       operationId: updateUserStatus
@@ -4176,23 +4446,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
         '400':
-          description: 参数不对（status 缺了或不是 0 / 1），或禁用自己
+          description: 参数不对（status 缺了或不是 0 / 1）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/FieldError'
         '404':
           description: 没有这个用户
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '409':
-          description: 这是最后一个启用中的管理员，不能禁用
+          description: 是自己（code = member_protected），或这是最后一个启用中的管理员（code = last_admin）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                anyOf:
+                - $ref: '#/components/schemas/MemberProtectedFailure'
+                - $ref: '#/components/schemas/ViewError'
   /api/v2/user/delete:
     post:
       operationId: deleteUser
@@ -4203,7 +4475,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UserDeleteRequest'
+              $ref: '#/components/schemas/UserIDRequest'
       responses:
         '200':
           description: 已删除
@@ -4212,23 +4484,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
         '400':
-          description: 参数不对，或删除自己
+          description: 参数不对
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/FieldError'
         '404':
           description: 没有这个用户
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '409':
-          description: 这是最后一个启用中的管理员，不能删除
+          description: 是自己（code = member_protected），或这是最后一个启用中的管理员（code = last_admin）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                anyOf:
+                - $ref: '#/components/schemas/MemberProtectedFailure'
+                - $ref: '#/components/schemas/ViewError'
   /api/v2/admin/clusters:
     get:
       operationId: listClusterRegistry
@@ -9232,11 +9506,11 @@ components:
     AuditActionName:
       type: string
       description: 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
-      enum: [login, logout, create, update, delete, execute, read, revoke, preview]
+      enum: [login, logout, create, update, delete, execute, read, revoke, preview, use, unlock, confirm]
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_key, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_new_usual, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
+      enum: [user, password, setup_code, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_key, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, maintenance_window, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_new_usual, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, code_registration, code_snippet, code_commit, slo_target, mcp_tool, ai_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
@@ -9684,7 +9958,7 @@ components:
           description: 请求里不合格的那个字段名
         problem:
           type: string
-          description: 不合格的原因代码（如 too_short / too_long / format / same_as_username）；没细分时不给
+          description: 不合格的原因代码（如 too_short / too_long / format / common）；没细分时不给
         params:
           type: object
           description: "原因的参数（如 min: 12），页面照着说；规则只在后端"
@@ -9752,10 +10026,19 @@ components:
       - not_collected
       - bad_credentials
       - account_locked
+      - source_locked
+      - account_disabled
+      - setup_code_invalid
+      - reauth_required
+      - member_protected
+      - last_admin
+      - username_taken
+      - setup_codes_kept
       - analysis_not_configured
       - rate_limited
       - login_required
       - session_expired
+      - session_replaced
     ChangeKind:
       type: string
       enum:
@@ -10926,7 +11209,7 @@ components:
     AuthMeUser:
       type: object
       additionalProperties: false
-      required: [id, name, username, displayName, email, role]
+      required: [id, name, username, displayName, email, role, kind]
       properties:
         id:
           type: integer
@@ -10942,6 +11225,13 @@ components:
           type: string
         role:
           $ref: '#/components/schemas/UserLevel'
+        kind:
+          type: string
+          enum: [local, social]
+          description: 怎么登录：local = 账号密码（能在这里改密码），social = 经外部账号（没有密码）
+        upstream:
+          type: string
+          description: 第三方账号经哪个上游登录（上游名，如 google）；本地账号不给
     SessionResponse:
       type: object
       additionalProperties: false
@@ -11055,7 +11345,7 @@ components:
     UserListItem:
       type: object
       additionalProperties: false
-      required: [id, name, username, displayName, email, role, status, createdAt, kind, lastActiveAdmin]
+      required: [id, name, username, displayName, email, role, status, createdAt, kind, lastActiveAdmin, passwordSet, canIssueSetupCode]
       properties:
         id:
           type: integer
@@ -11091,6 +11381,15 @@ components:
         lastActiveAdmin:
           type: boolean
           description: 最后一个启用中的管理员：删除、禁用、降级都会被拒绝（409）
+        passwordSet:
+          type: boolean
+          description: 本地账号设过密码没有（没设过 = 还没用管理员给的码设，或被按「怀疑被盗」收回了）；第三方账号为 false
+        lockedUntil:
+          type: string
+          description: 连续输错锁到什么时候（UTC RFC 3339）；没锁不给
+        canIssueSetupCode:
+          type: boolean
+          description: 现在看列表的人能不能给他发设定码（自己、管理员、用外部账号登录的、停用的不能）
     UserListResponse:
       type: object
       additionalProperties: false
@@ -11123,7 +11422,7 @@ components:
         status:
           type: integer
           enum: [0, 1]
-    UserDeleteRequest:
+    UserIDRequest:
       type: object
       additionalProperties: false
       required: [userId]
@@ -11438,23 +11737,184 @@ components:
       type: object
       additionalProperties: false
       required: [error]
+      description: 登录、设密码、再交一次密码没成
       properties:
         error:
           type: string
           description: 给人看的说明（程序看 code）
         code:
           type: string
-          enum: [bad_credentials, account_locked]
-          description: 同一来源试得太频繁时不给
-        maxAttempts:
+          enum: [bad_credentials, account_locked, source_locked, rate_limited]
+          description: bad_credentials 密码不对；account_locked 这个账号锁住了；source_locked 来的那个地址锁住了；rate_limited 现在太忙。同一地址请求太频繁时不给
+        lockThreshold:
           type: integer
-          description: 连续错几次会锁（401 时给）
-        lockMinutes:
+          description: 连续错几次起暂时锁住（bad_credentials 时给）
+        maxLockMinutes:
           type: integer
-          description: 锁多久（401 时给）
+          description: 最长锁几分钟（bad_credentials 时给）
         retryAfterSeconds:
           type: integer
-          description: 还要等几秒（锁住时给，同 Retry-After 头）
+          description: 还要等几秒（锁住、太忙时给，同 Retry-After 头）
+    AccountRules:
+      type: object
+      additionalProperties: false
+      required: [minPasswordLength, maxPasswordLength, setupCodeHours, lockThreshold, maxLockMinutes]
+      properties:
+        minPasswordLength:
+          type: integer
+        maxPasswordLength:
+          type: integer
+        setupCodeHours:
+          type: integer
+          description: 设定码发出来之后管几个小时
+        lockThreshold:
+          type: integer
+          description: 连续错几次起暂时锁住
+        maxLockMinutes:
+          type: integer
+          description: 最长锁几分钟
+    AccountRulesResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/AccountRules'
+    SetupRequest:
+      type: object
+      additionalProperties: false
+      required: [username, code, password]
+      properties:
+        username:
+          type: string
+        code:
+          type: string
+          description: 管理员转交的设定码；空格、连字符、大小写都不用在意
+        password:
+          type: string
+    PasswordSetResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data, endedSessions]
+      properties:
+        message:
+          type: string
+        data:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/SessionData'
+        endedSessions:
+          type: integer
+          minimum: 0
+          description: 别处退出了几条登录
+    ReauthFailure:
+      type: object
+      additionalProperties: false
+      required: [error, code, method]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          enum: [reauth_required]
+        method:
+          type: string
+          enum: [password, external]
+          description: 怎么确认：password = 再交一次密码（confirmIdentity）；external = 去外部登录那边再走一趟（beginExternalLogin）
+        provider:
+          type: string
+          description: 去哪一个上游（method = external 时）
+    MemberProtectedFailure:
+      type: object
+      additionalProperties: false
+      required: [error, code, reason]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          enum: [member_protected]
+        reason:
+          type: string
+          enum: [self, admin, social]
+          description: 为什么不行：是自己、是管理员、用外部账号登录（没有密码）
+    NewUserRequest:
+      type: object
+      additionalProperties: false
+      required: [username]
+      properties:
+        username:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+        role:
+          type: integer
+          nullable: true
+          description: 0–3；不填为 1（Viewer）
+    SetupCodeRequest:
+      type: object
+      additionalProperties: false
+      required: [userId, revokeNow]
+      properties:
+        userId:
+          type: integer
+          minimum: 1
+        revokeNow:
+          type: boolean
+          description: true = 怀疑被盗：旧密码当场作废、退出他的全部登录；false = 忘了密码：码用掉之前旧密码照样能登
+    SetupCode:
+      type: object
+      additionalProperties: false
+      required: [username, code, link, expiresAt, endedSessions]
+      description: 刚发出来的设定码，只在这一个响应里出现
+      properties:
+        username:
+          type: string
+          description: 本人设密码时要填的登录名
+        code:
+          type: string
+        link:
+          type: string
+          description: 直接打开就填好登录名与码的地址；没配 MASTER_PUBLIC_URL 时只有路径，页面补上自己的地址
+        expiresAt:
+          type: string
+          format: date-time
+        endedSessions:
+          type: integer
+          minimum: 0
+          description: 按「怀疑被盗」重置时，他的登录退出了几条
+    SetupCodeResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/SetupCode'
+    CreatedUserResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          type: object
+          additionalProperties: false
+          required: [userId, setupCode]
+          properties:
+            userId:
+              type: integer
+            setupCode:
+              nullable: true
+              description: null = 账号建好了，码没发出来：在列表里再给他发一次
+              allOf:
+              - $ref: '#/components/schemas/SetupCode'
     AIOpsIncident:
       type: object
       additionalProperties: false

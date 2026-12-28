@@ -1,0 +1,132 @@
+// Package localaccounts 本地账号：账号密码登录、凭设定码设口令、改口令、确认是本人，与管理员的建号、发码、解锁、删除。
+//
+// 规则（口令哈希与要求、连续输错锁定、登录过的设备、设定码）都在身份内核 github.com/bukahou/akasha/pkg/idp/localaccount；
+// 本包把它装起来，再做本系统自己的几件：
+//
+//   - module.go     装配：策略、密钥、存储、后台清理
+//   - users.go      本地账号的读写（交给内核的几个小接口），只看得见本地那一种
+//   - passwords.go  记下一次登录比对的是哪一份口令
+//   - sessions.go   登录成功建我们自己的会话，之后再比一次口令；内核要踢会话时踢的也是它
+//   - sign_in.go    登录、凭设定码设口令、改口令、确认是本人
+//   - admin.go      管理员那一面；谁能对谁做，由调用方（service/operations）先判
+//   - first_admin.go 启动时建第一个管理员
+//   - lockout.go    成员页要的「设没设密码、锁到什么时候」
+//   - events.go     内核的事件写进日志
+//
+// 第三方账号没有口令，对这里不存在：给它发设定码会得到「没有这个用户」。
+package localaccounts
+
+import (
+	"context"
+	"database/sql"
+	"time"
+
+	"github.com/bukahou/akasha/pkg/idp/localaccount"
+
+	"AtlHyper/atlhyper_master_v2/auth/session"
+	"AtlHyper/atlhyper_master_v2/database"
+)
+
+// SetPasswordPath 凭设定码设口令的页面。登录名与码放在地址的片段里（片段不发往服务器、不进访问日志）
+const SetPasswordPath = "/set-password"
+
+// MinPasswordLength 新设的口令最短几个字符（已有的不受影响）
+const MinPasswordLength = 12
+
+// hashConcurrency 同时算几个口令哈希：一次约 19 MiB、占满一个核几十毫秒。主控的内存上限按它留；多出来的排队，超过 5 秒回「太忙」
+const hashConcurrency = 2
+
+// Sessions 网页登录的会话（auth/session.Manager 满足）
+type Sessions interface {
+	Start(ctx context.Context, user *database.User, in session.SignIn) (*session.Tokens, error)
+	Replace(ctx context.Context, sessionID string, user *database.User, in session.SignIn) (*session.Tokens, error)
+	Revoke(ctx context.Context, sessionID, reason string) error
+	RevokeUser(ctx context.Context, userID int64, reason string) (int64, error)
+	RevokeOthers(ctx context.Context, userID int64, keepID, reason string) (int64, error)
+	RevokeCreatedBefore(ctx context.Context, before time.Time, reason string) (int64, error)
+}
+
+// Config 装配本地账号要的
+type Config struct {
+	// DB 放身份内核自己的表（迁移 00110）
+	DB       *sql.DB
+	Users    database.LocalAccountRepository
+	Sessions Sessions
+	// RootKey 派生设定码与设备凭据的密钥用的根密钥（MASTER_ENCRYPTION_KEY），PreviousRootKeys 轮换时的旧密钥（MASTER_ENCRYPTION_PREVIOUS_KEYS）：
+	// 旧的还留着时，换之前发出去的设定码与登录过的设备照旧认；拿掉之后，没用掉的设定码作废、每台设备要重新登录一次才又算登录过的
+	RootKey          string
+	PreviousRootKeys []string
+	// SourceKnown 请求的来源地址认得准（配了 MASTER_GATEWAY_CLIENT_IP_HEADER）。认不准时不按来源锁：
+	// 都经同一个入口代理进来的话，看到的是同一个地址，会把所有人一起锁住
+	SourceKnown bool
+	// PublicURL 用户打开本系统的地址，拼设口令的链接用；空 = 链接只有路径，由页面补上它自己的地址
+	PublicURL string
+	// CredentialsReplaced 一个人的口令换了，或被管理员收回（本人改口令、凭设定码设口令、按「怀疑被盗」重置）之后调：
+	// 他授权过的、不随网页会话一起失效的连接要在这里断开。nil = 没有这样的连接
+	CredentialsReplaced func(ctx context.Context, userID int64)
+	// Now 时钟；nil 用 time.Now
+	Now func() time.Time
+}
+
+// Client 从哪里、哪台设备来的请求
+type Client struct {
+	// Address 客户端地址（gateway/clientip 给的）；认不出时可以是空串
+	Address string
+	// Device 浏览器里存着的「登录过的设备」凭据；没有为空
+	Device localaccount.DeviceCredentials
+}
+
+// Login 本人现在用着的这条登录
+type Login struct {
+	UserID    int64
+	SessionID string
+}
+
+// SignedIn 登录好了：会话的令牌，与这台设备该存的凭据
+type SignedIn struct {
+	Tokens *session.Tokens
+	Device localaccount.DeviceCredentials
+}
+
+// PasswordSet 口令已经换好
+type PasswordSet struct {
+	// SignedIn 这台设备登录好了；nil = 口令换好了，但这台没登录上，要用新口令登录
+	SignedIn *SignedIn
+	// EndedSessions 别处退出了几条登录
+	EndedSessions int
+}
+
+// SetupCode 一个刚发出来的设定码：⛔ 只在这一个响应里出现，不进日志与审计
+type SetupCode struct {
+	Username  string
+	Code      string
+	Link      string // 打开就填好登录名与码的地址；没配 PublicURL 时只有路径
+	ExpiresAt time.Time
+	// EndedSessions 按「怀疑被盗」重置时退出了几条登录
+	EndedSessions int
+}
+
+// NewAccount 管理员建一个本地账号
+type NewAccount struct {
+	Username    string
+	DisplayName string
+	Email       string
+	Role        int
+}
+
+// Rules 页面照着说的几个数
+type Rules struct {
+	MinPasswordLength int
+	MaxPasswordLength int
+	SetupCodeTTL      time.Duration
+	// LockThreshold 连续错几次起暂时锁住，MaxLockout 最长锁多久
+	LockThreshold int
+	MaxLockout    time.Duration
+}
+
+// AccountState 成员页上一个本地账号的两样
+type AccountState struct {
+	HasPassword bool
+	// LockedUntil 锁到什么时候；零值 = 没锁
+	LockedUntil time.Time
+}

@@ -1,0 +1,52 @@
+// Package localaccountstest 测试里装配好的本地账号：真的 SQLite、真的内核，密钥是占位的
+package localaccountstest
+
+import (
+	"context"
+	"testing"
+
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
+	"AtlHyper/atlhyper_master_v2/database"
+)
+
+// RootKey 占位的根密钥
+const RootKey = "local-accounts-test-root-key-placeholder"
+
+// New 与主控同样的装配；change 改配置
+func New(t testing.TB, db *database.DB, sessions localaccounts.Sessions, change ...func(*localaccounts.Config)) *localaccounts.LocalAccounts {
+	t.Helper()
+	cfg := localaccounts.Config{DB: db.Conn, Users: db.LocalAccount, Sessions: sessions, RootKey: RootKey, SourceKnown: true}
+	for _, c := range change {
+		c(&cfg)
+	}
+	accounts, err := localaccounts.NewLocalAccounts(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return accounts
+}
+
+// Member 建一个设好口令的本地账号（走真的路：建号、发设定码、凭码设口令），返回编号
+func Member(t testing.TB, accounts *localaccounts.LocalAccounts, username, password string, role int) int64 {
+	t.Helper()
+	ctx := context.Background()
+	id, err := accounts.Create(ctx, 0, localaccounts.NewAccount{Username: username, Role: role})
+	if err != nil {
+		t.Fatalf("建号 %s：%v", username, err)
+	}
+	SetPassword(t, accounts, id, password)
+	return id
+}
+
+// SetPassword 凭一个新发的设定码把口令设成 password
+func SetPassword(t testing.TB, accounts *localaccounts.LocalAccounts, userID int64, password string) {
+	t.Helper()
+	ctx := context.Background()
+	code, err := accounts.IssueSetupCode(ctx, 0, userID, false)
+	if err != nil {
+		t.Fatalf("发设定码：%v", err)
+	}
+	if set, err := accounts.AcceptSetupCode(ctx, code.Username, code.Code, password, localaccounts.Client{}); err != nil || set.SignedIn == nil {
+		t.Fatalf("凭设定码设口令：%+v %v", set, err)
+	}
+}

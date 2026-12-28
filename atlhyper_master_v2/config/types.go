@@ -131,7 +131,9 @@ type TelemetryConfig struct {
 	PodName      string `env:"POD_NAME"`
 }
 
-// EncryptionConfig 凭据加密（模型服务 API Key、通知发件与接收人配置落库前加密）
+// EncryptionConfig 凭据加密（模型服务 API Key、通知发件与接收人配置落库前加密）。
+// 另从它派生设定码与「登录过的设备」凭据的密钥（auth/localaccounts）：轮换时旧的还在 PreviousKeys 里就照旧认；
+// 旧的拿掉（或丢了）之后，没用掉的设定码作废、每台设备要重新登录一次才又算登录过的。密码不受影响
 type EncryptionConfig struct {
 	Key          string  `env:"MASTER_ENCRYPTION_KEY,required,notEmpty"` // 当前加密密钥（凭证：无默认值，≥ 32 字节）
 	PreviousKeys CSVList `env:"MASTER_ENCRYPTION_PREVIOUS_KEYS"`         // 只用于解密的旧密钥（轮换加密密钥时用，逗号分隔）
@@ -140,10 +142,10 @@ type EncryptionConfig struct {
 	DiscardUndecryptable string `env:"MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE"`
 }
 
-// AdminConfig 默认管理员配置
+// AdminConfig 第一个管理员：库里还没有这个账号时建出来，已经有的不动（之后改这里的密码不起作用）
 type AdminConfig struct {
 	Username    string `env:"MASTER_ADMIN_USERNAME,required,notEmpty"` // 管理员用户名
-	Password    string `env:"MASTER_ADMIN_PASSWORD,required,notEmpty"` // 管理员密码（明文，启动时会 bcrypt 加密）
+	Password    string `env:"MASTER_ADMIN_PASSWORD,required,notEmpty"` // 初始密码（要合密码规则，建出来时才用到）
 	DisplayName string `env:"MASTER_ADMIN_DISPLAY_NAME"`               // 显示名称
 }
 

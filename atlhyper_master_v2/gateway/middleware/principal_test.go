@@ -19,12 +19,12 @@ type fakeVerifier struct {
 	errs  map[string]error
 }
 
-func (f *fakeVerifier) VerifyAccessToken(_ context.Context, token string) (*database.User, error) {
+func (f *fakeVerifier) VerifyAccessToken(_ context.Context, token string) (*session.Login, error) {
 	if err, ok := f.errs[token]; ok {
 		return nil, err
 	}
 	if u, ok := f.users[token]; ok {
-		return u, nil
+		return &session.Login{User: u}, nil
 	}
 	return nil, session.ErrInvalidToken
 }

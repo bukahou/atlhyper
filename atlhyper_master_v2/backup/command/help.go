@@ -17,7 +17,12 @@ const helpText = `AtlHyper 主控
       原来的库挪进数据目录里的 before-restore-<时刻>，不删；中途失败退回原样。
       备份比这版程序旧没关系，主控下次启动时会升级表结构。
 
-主控的库在哪，和启动主控时一样由 MASTER_DB_PATH 决定；这几个命令不需要别的配置。
+  reset-password <账号>
+      管理员忘了密码、又没有别的办法时用：给一个本地账号发一次性的设定码，旧密码当场作废、
+      他的登录全部退出。码与能直接打开的地址打在标准输出，只这一次。主控开着时也能用。
+      要主控自己的 MASTER_ENCRYPTION_KEY（在主控的容器里跑时已经有了）。
+
+主控的库在哪，和启动主控时一样由 MASTER_DB_PATH 决定；备份与还原不需要别的配置。
 
   --json   结果写成标准输出上的一个 JSON：ok、result，或 error.code 与 error.message
 

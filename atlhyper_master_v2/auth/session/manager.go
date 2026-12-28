@@ -34,6 +34,30 @@ func (m *Manager) Limits() (accessTTL, idleTimeout, maxLifetime time.Duration) {
 
 // Start 登录成功（密码或外部身份）后建一条会话
 func (m *Manager) Start(ctx context.Context, user *database.User, in SignIn) (*Tokens, error) {
+	return m.open(user, in, func(s *database.AuthSession, tokenHash string) error {
+		if err := m.repo.Create(ctx, s, tokenHash); err != nil {
+			return fmt.Errorf("建会话: %w", err)
+		}
+		return nil
+	})
+}
+
+// Replace 本人又确认了一次身份：把 sessionID 换成新的一条。旧的这期间已经不算数了（别处改了口令、被停用、退出）→ ErrSessionEnded
+func (m *Manager) Replace(ctx context.Context, sessionID string, user *database.User, in SignIn) (*Tokens, error) {
+	return m.open(user, in, func(s *database.AuthSession, tokenHash string) error {
+		replaced, err := m.repo.Replace(ctx, sessionID, s, tokenHash)
+		switch {
+		case err != nil:
+			return fmt.Errorf("%w: 换会话: %v", ErrUnavailable, err)
+		case !replaced:
+			return ErrSessionEnded
+		}
+		return nil
+	})
+}
+
+// open 起一条新会话的内容，由 save 写进库，再签出令牌
+func (m *Manager) open(user *database.User, in SignIn, save func(s *database.AuthSession, tokenHash string) error) (*Tokens, error) {
 	if !activePerson(user) {
 		return nil, ErrUserInactive
 	}
@@ -51,8 +75,8 @@ func (m *Manager) Start(ctx context.Context, user *database.User, in SignIn) (*T
 		CreatedAt: now, LastUsedAt: now, ExpiresAt: now.Add(m.cfg.MaxLifetime),
 	}
 	s.IdleExpiresAt = earlier(now.Add(m.cfg.IdleTimeout), s.ExpiresAt)
-	if err := m.repo.Create(ctx, s, refresh.Hash); err != nil {
-		return nil, fmt.Errorf("建会话: %w", err)
+	if err := save(s, refresh.Hash); err != nil {
+		return nil, err
 	}
 	return m.tokens(s, user, refresh.Plaintext, now)
 }
@@ -73,6 +97,9 @@ func (m *Manager) Refresh(ctx context.Context, refreshToken string) (*Tokens, er
 	use, err := m.repo.UseRefreshToken(ctx, opaquetoken.Hash(refreshToken), now, func(use *database.RefreshTokenUse) database.RefreshDecision {
 		s := use.Session
 		switch {
+		case s.RevokedAt != nil && s.RevokeReason == database.SessionRevokeReplaced:
+			refused = ErrSessionReplaced
+			return database.RefreshDecision{}
 		case s.RevokedAt != nil || !now.Before(s.ExpiresAt) || !now.Before(s.IdleExpiresAt):
 			refused = ErrSessionEnded
 			return database.RefreshDecision{}
@@ -117,14 +144,35 @@ func (m *Manager) End(ctx context.Context, refreshToken string) (*database.User,
 	return user, nil
 }
 
-// RevokeUser 作废这个用户的全部会话（停用账号；以后有改密码时同样调它），返回作废了几条
+// Revoke 作废一条会话
+func (m *Manager) Revoke(ctx context.Context, sessionID, reason string) error {
+	return m.repo.Revoke(ctx, sessionID, m.now(), reason)
+}
+
+// RevokeUser 作废这个用户的全部会话（停用账号、换了口令），返回作废了几条
 func (m *Manager) RevokeUser(ctx context.Context, userID int64, reason string) (int64, error) {
 	return m.repo.RevokeUser(ctx, userID, m.now(), reason)
 }
 
-// VerifyAccessToken 访问令牌 → 当前的用户：验签与到期之后按会话编号读一次库（会话与用户联表、按主键），
+// RevokeOthers 作废这个用户除 keepID 之外的会话（本人改了口令，留下手里这一条），返回作废了几条
+func (m *Manager) RevokeOthers(ctx context.Context, userID int64, keepID, reason string) (int64, error) {
+	return m.repo.RevokeOthers(ctx, userID, keepID, m.now(), reason)
+}
+
+// RevokeCreatedBefore 作废所有人建立得早于 before 的会话，返回作废了几条
+func (m *Manager) RevokeCreatedBefore(ctx context.Context, before time.Time, reason string) (int64, error) {
+	return m.repo.RevokeCreatedBefore(ctx, before, m.now(), reason)
+}
+
+// ConfirmedRecently 认证时刻是 at 的登录，算不算「刚确认过是本人」；零值（不知道什么时候认证的）不算
+func (m *Manager) ConfirmedRecently(at time.Time) bool {
+	age := m.now().Sub(at)
+	return !at.IsZero() && age <= RecentWindow && age >= -clockSkew
+}
+
+// VerifyAccessToken 访问令牌 → 当前的登录：验签与到期之后按会话编号读一次库（会话与用户联表、按主键），
 // 会话作废或到期、账号停用都不认
-func (m *Manager) VerifyAccessToken(ctx context.Context, raw string) (*database.User, error) {
+func (m *Manager) VerifyAccessToken(ctx context.Context, raw string) (*Login, error) {
 	claims, err := m.parseAccess(raw)
 	if err != nil {
 		return nil, err
@@ -140,7 +188,11 @@ func (m *Manager) VerifyAccessToken(ctx context.Context, raw string) (*database.
 	if !activePerson(user) {
 		return nil, ErrUserInactive
 	}
-	return user, nil
+	login := &Login{User: user, SessionID: s.ID}
+	if s.AuthenticatedAt != nil {
+		login.AuthenticatedAt = *s.AuthenticatedAt
+	}
+	return login, nil
 }
 
 // tokens 按会话当前的界限签访问令牌、定 Cookie 的到期
@@ -151,7 +203,7 @@ func (m *Manager) tokens(s *database.AuthSession, user *database.User, refresh s
 	if err != nil {
 		return nil, fmt.Errorf("签访问令牌: %w", err)
 	}
-	return &Tokens{AccessToken: access, AccessTTL: accessExpires.Sub(now), RefreshToken: refresh, RefreshExpiresAt: ends, User: user}, nil
+	return &Tokens{SessionID: s.ID, AccessToken: access, AccessTTL: accessExpires.Sub(now), RefreshToken: refresh, RefreshExpiresAt: ends, User: user}, nil
 }
 
 // activePerson 启用中的人的账号（服务账号只凭访问令牌走对外入口，不是网页的登录主体）

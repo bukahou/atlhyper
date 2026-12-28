@@ -25,6 +25,8 @@ type AuditConfig struct {
 	Resource string // 资源类型：user, command, notify, cluster
 	// OnDemand 只在处理函数调了 KeepAuditRecord 时才记（高频、绝大多数不值得记的入口用，如刷新登录）
 	OnDemand bool
+	// Credentials 请求体里随便哪一格都可能是误填的口令（登录名那一格常有人填成口令）：不记请求体的内容
+	Credentials bool
 }
 
 // AuditRepository 审计日志仓库接口（避免循环依赖）
@@ -130,10 +132,11 @@ func (a *AuditRecorder) Record(config AuditConfig) func(http.HandlerFunc) http.H
 			}
 			commandID, planGaps := note.CommandID(), note.planGapsJSON()
 			subject, outcome, targetNote, clusterID := note.snapshot()
+			reason := note.failureReason()
 			target := auditTarget(r, config.Resource, targetNote)
 
 			var sanitizedBody string
-			if captured != nil {
+			if captured != nil && !config.Credentials {
 				if captured.overflow {
 					sanitizedBody = "[请求体过大，未记录内容]"
 				} else {
@@ -182,6 +185,9 @@ func (a *AuditRecorder) Record(config AuditConfig) func(http.HandlerFunc) http.H
 				// 如果失败，记录错误信息（处理函数说没成、状态码却是 2xx 时，状态码的说法是「OK」，不写）
 				if !log.Success && (rw.statusCode < 200 || rw.statusCode >= 300) {
 					log.ErrorMessage = http.StatusText(rw.statusCode)
+				}
+				if !log.Success && reason != "" {
+					log.ErrorMessage = reason
 				}
 
 				if err := a.repo.Create(ctx, log); err != nil {

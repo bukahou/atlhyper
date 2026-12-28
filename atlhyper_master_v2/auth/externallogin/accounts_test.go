@@ -31,9 +31,9 @@ func TestSocialAccounts_KernelContract(t *testing.T) {
 func TestSocialAccounts_OtherKindsDoNotExist(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-	local := &database.User{Username: "alice", PasswordHash: "x", Status: 1}
+	local := &database.User{Username: "alice", Status: 1}
 	bot := &database.User{Username: "ci-bot", Status: 1}
-	if err := db.User.Create(ctx, local); err != nil {
+	if err := db.LocalAccount.Create(ctx, local); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.ServiceAccount.Create(ctx, bot); err != nil {
@@ -62,7 +62,7 @@ func TestSocialAccounts_DisabledIsNotEnabled(t *testing.T) {
 		t.Fatal(err)
 	}
 	for status, want := range map[int]bool{database.UserStatusActive: true, database.UserStatusDisabled: false} {
-		if err := db.User.Update(ctx, &database.User{ID: accountID(u.ID), DisplayName: "Alice", Status: status}); err != nil {
+		if err := db.User.ChangeStatus(ctx, accountID(u.ID), status); err != nil {
 			t.Fatal(err)
 		}
 		if got, err := store.GetUserByID(ctx, u.ID); err != nil || got == nil || got.Usable() != want {

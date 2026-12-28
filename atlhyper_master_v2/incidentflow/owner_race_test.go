@@ -41,7 +41,7 @@ func newRaceRig(t *testing.T) *raceRig {
 	t.Helper()
 	first, db := setup(t)
 	carol := &database.User{Username: "carol", Role: 2, Status: 1, Kind: database.UserKindLocal}
-	if err := db.User.Create(context.Background(), carol); err != nil {
+	if err := db.LocalAccount.Create(context.Background(), carol); err != nil {
 		t.Fatal(err)
 	}
 	other := NewIncidentFlow(db.IncidentOwners, db.AIOpsIncident, db.User, first.canManage)

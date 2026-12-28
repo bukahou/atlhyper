@@ -17,25 +17,30 @@ const (
 	UserStatusActive   = 1
 )
 
-// ServiceAccountPasswordHash 服务账号的 password_hash 占位：不是合法的 bcrypt 哈希，任何口令都比对不上
+// UserRoleAdmin 最高的等级：能管用户（至少留一个启用中的，见 UserRepository.ChangeRole）
+const UserRoleAdmin = 3
+
+// ServiceAccountPasswordHash 服务账号的 password_hash 占位（这一列不许空）：不是哈希，任何口令都比对不上。
+// 本地账号的口令在身份内核的表里（idp_local_passwords），第三方账号没有口令：这两种的这一列都是空串
 const ServiceAccountPasswordHash = "!service-account-has-no-password"
 
 // User 用户（三种账号共用一张表，Kind 区分）
 type User struct {
 	ID int64
 	// Username 三种账号合在一起不重复；第三方账号多半没有（空串）。⛔ 显示、存「是谁」时不直接用它，用 Label
-	Username     string
-	PasswordHash string
-	DisplayName  string
-	Email        string // 第三方账号的是上游的说法：不拿它认人
-	Role         int    // 0=Member（与访客同权）, 1=Viewer, 2=Operator, 3=Admin（数值越大权限越高）
-	Status       int    // 1=Active, 0=Disabled
-	Kind         string // UserKind* 之一
-	Upstream     string // 第三方账号经哪个上游登录（上游名）；别的种类为空
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	LastLoginAt  *time.Time
-	LastLoginIP  string
+	Username    string
+	DisplayName string
+	Email       string // 第三方账号的是上游的说法：不拿它认人
+	// EmailVerified 本地账号的邮箱向本系统证明过；现在没有验证邮箱的办法，都是 false。第三方账号的看 SocialProfile
+	EmailVerified bool
+	Role          int    // 0=Member（与访客同权）, 1=Viewer, 2=Operator, 3=Admin（数值越大权限越高）
+	Status        int    // 1=Active, 0=Disabled
+	Kind          string // UserKind* 之一
+	Upstream      string // 第三方账号经哪个上游登录（上游名）；别的种类为空
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	LastLoginAt   *time.Time
+	LastLoginIP   string
 }
 
 // IsServiceAccount 是否服务账号

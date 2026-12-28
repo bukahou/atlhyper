@@ -36,7 +36,7 @@ func setup(t *testing.T) (*Service, *database.DB) {
 		{Username: "viewer", Role: 1, Status: 1, Kind: database.UserKindLocal},
 		{Username: "gone", Role: 3, Status: 0, Kind: database.UserKindLocal},
 	} {
-		if err := db.User.Create(ctx, u); err != nil {
+		if err := db.LocalAccount.Create(ctx, u); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -143,12 +143,7 @@ func TestFlow_SocialAccountNames(t *testing.T) {
 	if err := db.SocialAccount.CreateWithIdentity(ctx, social, &database.SocialIdentity{Issuer: "https://id.example.com", Subject: "s"}); err != nil {
 		t.Fatal(err)
 	}
-	u, err := db.User.GetByID(ctx, social.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	u.Role = 2
-	if err := db.User.Update(ctx, u); err != nil {
+	if err := db.User.ChangeRole(ctx, social.ID, 2); err != nil {
 		t.Fatal(err)
 	}
 

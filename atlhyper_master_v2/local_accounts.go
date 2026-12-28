@@ -1,0 +1,35 @@
+package atlhyper_master_v2
+
+import (
+	"context"
+
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
+	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master_v2/database"
+)
+
+// newLocalAccounts 本地账号，核对它的表结构版本够，并建出配置里的第一个管理员（已经有的不动）
+func newLocalAccounts(ctx context.Context, cfg *config.AppConfig, db *database.DB, sessions localaccounts.Sessions) (*localaccounts.LocalAccounts, error) {
+	accounts, err := localaccounts.NewLocalAccounts(localAccountsConfig(cfg, db, sessions))
+	if err != nil {
+		return nil, err
+	}
+	if err := accounts.CheckSchema(ctx); err != nil {
+		return nil, err
+	}
+	if err := accounts.EnsureFirstAdmin(ctx, localaccounts.FirstAdmin{Username: cfg.Admin.Username, Password: cfg.Admin.Password, DisplayName: cfg.Admin.DisplayName}); err != nil {
+		return nil, err
+	}
+	if cfg.Server.ClientIPHeader == "" {
+		log.Info("没配 MASTER_GATEWAY_CLIENT_IP_HEADER：认不准请求来自哪个地址，登录只按账号锁、不按来源锁")
+	}
+	return accounts, nil
+}
+
+func localAccountsConfig(cfg *config.AppConfig, db *database.DB, sessions localaccounts.Sessions) localaccounts.Config {
+	return localaccounts.Config{
+		DB: db.Conn, Users: db.LocalAccount, Sessions: sessions,
+		RootKey: cfg.Encryption.Key, PreviousRootKeys: cfg.Encryption.PreviousKeys,
+		SourceKnown: cfg.Server.ClientIPHeader != "", PublicURL: cfg.Server.PublicURL,
+	}
+}

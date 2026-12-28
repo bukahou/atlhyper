@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
@@ -26,12 +27,13 @@ func TestServiceAccountFlow(t *testing.T) {
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 
+	sessions := session.NewSessionManager(session.Config{Secret: "service-test-secret-placeholder", AccessTTL: 15 * time.Minute, IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour}, db.AuthSessions)
+	accounts := localaccountstest.New(t, db, sessions)
 	q := query.NewQueryService(query.QueryServiceDeps{
-		UserRepo: db.User, IdentityRepo: db.UserIdentity,
+		UserRepo: db.User, IdentityRepo: db.UserIdentity, LocalAccounts: accounts,
 		ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken,
 	})
-	sessions := session.NewSessionManager(session.Config{Secret: "service-test-secret-placeholder", AccessTTL: 15 * time.Minute, IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour}, db.AuthSessions)
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, sessions), nil, nil,
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, sessions, accounts), nil, nil,
 		operations.NewServiceAccountService(db.ServiceAccount, db.APIToken))
 	authenticator := apitoken.NewAuthenticator(svc, svc, time.Now)
 
@@ -48,7 +50,7 @@ func TestServiceAccountFlow(t *testing.T) {
 	if users, _ := svc.ListUsers(ctx); len(users) != 0 {
 		t.Errorf("用户列表不应含服务账号：%+v", users)
 	}
-	if user, _ := svc.GetUserByUsernameForPasswordLogin(ctx, "chatbot"); user != nil {
+	if user, _ := accounts.FindByLoginName(ctx, "chatbot"); user != nil {
 		t.Error("服务账号不能密码登录")
 	}
 
@@ -126,8 +128,8 @@ func TestServiceAccountFlow_HumanCannotUseAPIToken(t *testing.T) {
 	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: db.User, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken})
 	svc := service.NewService(q, nil, nil, nil, nil, nil, nil, nil, operations.NewServiceAccountService(db.ServiceAccount, db.APIToken))
 
-	human := &database.User{Username: "alice", PasswordHash: "placeholder-not-a-real-hash", Role: 2, Status: database.UserStatusActive}
-	if err := db.User.Create(ctx, human); err != nil {
+	human := &database.User{Username: "alice", Role: 2, Status: database.UserStatusActive}
+	if err := db.LocalAccount.Create(ctx, human); err != nil {
 		t.Fatal(err)
 	}
 	issued, err := apitoken.Generate()

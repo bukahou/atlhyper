@@ -6,6 +6,9 @@
  * - 换不到（rejected：登录已过期、退出、作废）→ 回到访客，onExpired 只调一次
  * - 暂时换不了（failed：服务端出错、网络断）→ 不算过期、不清登录，这次请求报 SessionUnavailableError
  * 判断只看刷新接口的结果种类，⛔ 不看报错文字。
+ *
+ * 拿现在的登录去换一条新的（确认是本人、改密码）走 exchange，和续期排同一个队：几个标签页共用一份 Cookie，
+ * 换的时候别的标签页不许正带着旧的那张去续期 —— 那张这时已经不算数，会把刚换上的登录当成失效清掉。
  */
 import type { components } from "@/types/api.gen";
 
@@ -46,6 +49,11 @@ export interface SessionToken {
   ensure(): Promise<string | null>;
   /** 不管还剩多久都换一次（请求被说成登录过期时、外部登录回来时） */
   renew(): Promise<string | null>;
+  /**
+   * 拿现在的访问令牌去换一条新的登录。换的时候本页别的请求等着、别的标签页的续期排在后面。
+   * run 没成时原来的登录不动，错误原样抛出；session 为 null = 事做成了，但这台没换上新的登录
+   */
+  exchange<T>(run: (accessToken: string) => Promise<{ result: T; session: SessionData | null }>): Promise<T>;
 }
 
 export function createSessionToken(deps: SessionTokenDeps): SessionToken {
@@ -92,5 +100,27 @@ export function createSessionToken(deps: SessionTokenDeps): SessionToken {
     return renew();
   };
 
-  return { set, clear, ensure, renew };
+  const exchange: SessionToken["exchange"] = async (run) => {
+    const current = await ensure(); // 先换好一张还能用一会儿的：拿着锁的时候不能再去续期（会等自己）
+    if (!current) throw new SessionUnavailableError(false);
+    const lock = deps.withLock ?? ((work) => work());
+    const exchanging = lock(() => run(current)).then(({ result, session }) => {
+      if (session) {
+        set(session.accessToken, session.expiresIn);
+        deps.onRenewed(session);
+      }
+      return result;
+    });
+    const settled = exchanging.then(
+      () => token,
+      () => token,
+    );
+    inflight = settled;
+    void settled.finally(() => {
+      if (inflight === settled) inflight = null;
+    });
+    return exchanging;
+  };
+
+  return { set, clear, ensure, renew, exchange };
 }

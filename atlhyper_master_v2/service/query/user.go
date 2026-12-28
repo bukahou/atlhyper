@@ -7,15 +7,30 @@ package query
 import (
 	"context"
 
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
-func (q *UserQuery) GetUserByID(ctx context.Context, id int64) (*database.User, error) {
-	return q.userRepo.GetByID(ctx, id)
+// UserQuery 用户与外部身份查询（满足 service.QueryUser）
+type UserQuery struct {
+	userRepo     database.UserRepository
+	identityRepo database.UserIdentityRepository
+	// localAccounts 本地账号的口令那一面（auth/localaccounts.LocalAccounts 满足）
+	localAccounts LocalAccountReader
 }
 
-func (q *UserQuery) GetUserByUsername(ctx context.Context, username string) (*database.User, error) {
-	return q.userRepo.GetByUsername(ctx, username)
+// NewUserQuery 创建 UserQuery
+func NewUserQuery(userRepo database.UserRepository, identityRepo database.UserIdentityRepository, localAccounts LocalAccountReader) *UserQuery {
+	return &UserQuery{userRepo: userRepo, identityRepo: identityRepo, localAccounts: localAccounts}
+}
+
+// LocalAccountReader 本地账号的口令那一面里，读得到的
+type LocalAccountReader interface {
+	States(ctx context.Context, users []*database.User) (map[int64]localaccounts.AccountState, error)
+}
+
+func (q *UserQuery) GetUserByID(ctx context.Context, id int64) (*database.User, error) {
+	return q.userRepo.GetByID(ctx, id)
 }
 
 // ListUsers 人的账号（用户管理只管人；服务账号另见 ListServiceAccounts）
@@ -23,9 +38,9 @@ func (q *UserQuery) ListUsers(ctx context.Context) ([]*database.User, error) {
 	return q.userRepo.ListPeople(ctx)
 }
 
-// GetUserByUsernameForPasswordLogin 密码登录专用：第三方账号与服务账号视为不存在
-func (q *UserQuery) GetUserByUsernameForPasswordLogin(ctx context.Context, username string) (*database.User, error) {
-	return q.userRepo.GetByUsernameForPasswordLogin(ctx, username)
+// LocalAccountStates 成员页要的：本地账号设没设过密码、锁到什么时候
+func (q *UserQuery) LocalAccountStates(ctx context.Context, users []*database.User) (map[int64]localaccounts.AccountState, error) {
+	return q.localAccounts.States(ctx, users)
 }
 
 // FindUserIDByIdentity 按外部身份（issuer + subject）查本地用户 ID

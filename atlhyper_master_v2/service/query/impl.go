@@ -194,17 +194,6 @@ func NewGitHubQuery(repos GitHubRepos) *GitHubQuery {
 	return &GitHubQuery{githubInstallRepo: repos.GitHubInstall, repoConfigRepo: repos.RepoConfig}
 }
 
-// UserQuery 用户与外部身份查询（满足 service.QueryUser）
-type UserQuery struct {
-	userRepo     database.UserRepository
-	identityRepo database.UserIdentityRepository
-}
-
-// NewUserQuery 创建 UserQuery
-func NewUserQuery(userRepo database.UserRepository, identityRepo database.UserIdentityRepository) *UserQuery {
-	return &UserQuery{userRepo: userRepo, identityRepo: identityRepo}
-}
-
 // ClusterRegistryQuery 集群管理页：注册表 + 在线状态 + 认证状态（满足 service.QueryClusterRegistry）
 type ClusterRegistryQuery struct {
 	store             datahub.Store
@@ -280,6 +269,8 @@ type QueryServiceDeps struct {
 	GitHubRepos  GitHubRepos                     // 必需（GitHub 集成）
 	UserRepo     database.UserRepository         // 必需（用户管理）
 	IdentityRepo database.UserIdentityRepository // 必需（外部身份）
+	// LocalAccounts 成员页写「设没设密码、锁着没有」用
+	LocalAccounts LocalAccountReader
 
 	ClusterRepo       ClusterRegistryReader // 必需（集群管理页）
 	ClusterAuthStatus ClusterAuthStatus     // 可选，nil = 认证状态一律显示为未认证
@@ -326,7 +317,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 		AdminQuery: NewAdminQuery(deps.EventRepo, deps.AdminRepos.Audit,
 			deps.AdminRepos.AIKey, deps.AdminRepos.AIProvider, deps.AdminRepos.AIModel, deps.AdminRepos.AIBudget),
 		GitHubQuery:          NewGitHubQuery(deps.GitHubRepos),
-		UserQuery:            NewUserQuery(deps.UserRepo, deps.IdentityRepo),
+		UserQuery:            NewUserQuery(deps.UserRepo, deps.IdentityRepo, deps.LocalAccounts),
 		ClusterRegistryQuery: NewClusterRegistryQuery(deps.Store, deps.ClusterRepo, deps.ClusterAuthStatus, deps.ClusterProtocol),
 		NotifyQuery:          NewNotifyQuery(deps.NotifyRepos, nil),
 		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),

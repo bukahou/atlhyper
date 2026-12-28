@@ -50,6 +50,7 @@ import (
 	aiopsincident "AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/codeframe"
@@ -106,6 +107,7 @@ type Master struct {
 	gateway      *gateway.Server
 	// externalLogin 外部登录；没启用时为 nil
 	externalLogin *externallogin.ExternalLogin
+	localAccounts *localaccounts.LocalAccounts
 	mcpEntry      *mcpserver.Server   // MCP 入口；MASTER_MCP_PORT 为 0 时不启用，为 nil
 	selfProfile   *selfprofile.Server // 自己的剖析端口；MASTER_PPROF_PORT 为 0 时不开
 	eventPersist  *sync.EventPersistService
@@ -178,7 +180,20 @@ func NewMaster() (*Master, error) {
 		return nil, err
 	}
 
-	// 3.1 种子 AI Provider（从环境变量自动创建，仅首次无数据时生效）
+	// 3.1 网页登录的会话：短期访问令牌 + 可轮换的刷新令牌（会话记在库里，退出、停用即时作废）；本地账号与配置里的第一个管理员
+	sessions := session.NewSessionManager(session.Config{
+		Secret: cfg.JWT.SecretKey, AccessTTL: cfg.Session.AccessTTL,
+		IdleTimeout: cfg.Session.IdleTimeout, MaxLifetime: cfg.Session.MaxLifetime,
+	}, db.AuthSessions)
+	log.Info("登录会话初始化完成", "accessTTL", cfg.Session.AccessTTL.String(),
+		"idleTimeout", cfg.Session.IdleTimeout.String(), "maxLifetime", cfg.Session.MaxLifetime.String())
+	localAccounts, err := newLocalAccounts(context.Background(), cfg, db, sessions)
+	if err != nil {
+		db.Conn.Close()
+		return nil, err
+	}
+
+	// 3.2 种子 AI Provider（从环境变量自动创建，仅首次无数据时生效）
 	if err := database.SeedAIProvider(context.Background(), db, &cfg.AI.Seed); err != nil {
 		log.Warn("AI Provider 种子初始化失败", "err", err)
 	}
@@ -425,7 +440,7 @@ func NewMaster() (*Master, error) {
 			RepoConfig:    db.RepoConfig,
 		},
 		UserRepo:     db.User,
-		IdentityRepo: db.UserIdentity,
+		IdentityRepo: db.UserIdentity, LocalAccounts: localAccounts,
 
 		ClusterRepo:       db.Cluster,
 		ClusterAuthStatus: agentAuthStatus,
@@ -447,16 +462,8 @@ func NewMaster() (*Master, error) {
 	// SLO、GitHub 集成的写入服务
 	sloOps, githubOps := operations.NewSLOService(db.SLO), operations.NewGitHubService(db.GitHubInstall)
 
-	// 网页登录的会话：短期访问令牌 + 可轮换的刷新令牌（会话记在库里，退出、停用即时作废）
-	sessions := session.NewSessionManager(session.Config{
-		Secret: cfg.JWT.SecretKey, AccessTTL: cfg.Session.AccessTTL,
-		IdleTimeout: cfg.Session.IdleTimeout, MaxLifetime: cfg.Session.MaxLifetime,
-	}, db.AuthSessions)
-	log.Info("登录会话初始化完成", "accessTTL", cfg.Session.AccessTTL.String(),
-		"idleTimeout", cfg.Session.IdleTimeout.String(), "maxLifetime", cfg.Session.MaxLifetime.String())
-
-	// 初始化用户写入服务（停用账号时作废其全部登录）
-	userOps := operations.NewUserService(db.User, sessions)
+	// 初始化成员管理的写入服务
+	userOps := operations.NewUserService(db.User, sessions, localAccounts)
 
 	// 初始化集群注册表写入服务（登记、签发 Agent 令牌）
 	clusterRegistryOps := operations.NewClusterRegistryService(db.Cluster)
@@ -679,6 +686,7 @@ func NewMaster() (*Master, error) {
 		AnalyzeTrigger:     aiopsEnricher,
 		GitHubClient:       ghClient,
 		ExternalLogin:      externalLogin,
+		LocalAccounts:      localAccounts,
 		NotifyTester:       alertMgr, // 接收人测试发送走网关（同一套权限与审计）
 		Planner:            planner,
 		Autonomy:           autonomy,
@@ -717,6 +725,7 @@ func NewMaster() (*Master, error) {
 		agentSDK:      agentServer,
 		gateway:       gw,
 		externalLogin: externalLogin,
+		localAccounts: localAccounts,
 		mcpEntry:      mcpEntry,
 		selfProfile:   selfprofile.NewSelfProfileServer(cfg.Server.PprofPort),
 		eventPersist:  eventPersist,

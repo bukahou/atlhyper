@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/agent"
@@ -149,15 +150,13 @@ type QueryGitHub interface {
 
 // QueryUser 用户读取能力。
 //
-// 密码校验、权限判定等业务逻辑保留在 handler —— service 层只负责
-// 数据存取，不承担认证语义（改动最小，且不把认证逻辑分散到两处）。
+// 登录、改密码在 auth/localaccounts，这里只读。
 type QueryUser interface {
 	GetUserByID(ctx context.Context, id int64) (*database.User, error)
-	GetUserByUsername(ctx context.Context, username string) (*database.User, error)
-	// GetUserByUsernameForPasswordLogin 密码登录专用：外部身份账号与服务账号视为不存在
-	GetUserByUsernameForPasswordLogin(ctx context.Context, username string) (*database.User, error)
 	// ListUsers 人的账号（不含服务账号）
 	ListUsers(ctx context.Context) ([]*database.User, error)
+	// LocalAccountStates 这几个人里的本地账号：设没设过密码、锁到什么时候（别的种类不在结果里）
+	LocalAccountStates(ctx context.Context, users []*database.User) (map[int64]localaccounts.AccountState, error)
 	// FindUserIDByIdentity 按外部身份（issuer + subject）查本地用户 ID
 	FindUserIDByIdentity(ctx context.Context, issuer, subject string) (int64, bool, error)
 }
@@ -278,12 +277,15 @@ type OpsGitHub interface {
 	DeleteGitHubInstallation(ctx context.Context) error
 }
 
-// OpsUser 用户写入能力。
+// OpsUser 成员管理的写入能力。by 是动手的人；能不能做由实现判（operations/user.go），没让做时的错误：
+// *model.ReauthRequired、*model.MemberProtected、database.ErrUserNotFound、database.ErrLastActiveAdmin，与身份内核带码的错误
 type OpsUser interface {
-	CreateUser(ctx context.Context, user *database.User) error
-	UpdateUser(ctx context.Context, user *database.User) error
-	DeleteUser(ctx context.Context, id int64) error
-	UpdateUserLastLogin(ctx context.Context, id int64, ip string) error
+	CreateMember(ctx context.Context, by model.Operator, n localaccounts.NewAccount) (id int64, code *localaccounts.SetupCode, err error)
+	IssueSetupCode(ctx context.Context, by model.Operator, userID int64, revokeNow bool) (*localaccounts.SetupCode, error)
+	ChangeUserRole(ctx context.Context, by model.Operator, userID int64, role int) error
+	ChangeUserStatus(ctx context.Context, by model.Operator, userID int64, status int) error
+	UnlockUser(ctx context.Context, by model.Operator, userID int64) error
+	DeleteUser(ctx context.Context, by model.Operator, userID int64) error
 }
 
 // ================================================================

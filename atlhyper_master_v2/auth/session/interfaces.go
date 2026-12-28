@@ -6,7 +6,8 @@
 //     ⛔ 不进响应体、localStorage、日志与审计。每次刷新换一张新的（轮换）
 //   - 会话的两个界限：闲置（默认 7 天，每次刷新往后推）与最长（默认 30 天，建会话时定下）
 //   - 用过的刷新令牌过了宽限期又出现 = 可能被盗：作废整条会话
-//   - 作废：退出登录作废当前这条；停用账号作废这个用户的全部
+//   - 作废：退出登录作废当前这条；停用账号作废这个用户的全部；换了口令作废别处的
+//   - 再确认一次身份（Replace）换成新的一条：以前签出的访问令牌跟着旧的一条作废，不会跟着变成「刚确认过」
 //
 // 对外只有 Manager（Facade）；库的读写经 database.AuthSessionRepository。
 package session
@@ -34,6 +35,8 @@ var (
 	ErrInvalidToken = errors.New("令牌无效或已过期")
 	// ErrSessionEnded 会话已作废，或过了闲置 / 最长界限
 	ErrSessionEnded = errors.New("登录已结束")
+	// ErrSessionReplaced 会话刚在同一个浏览器里换成了新的一条（本人又确认了一次身份，或改了密码）：浏览器手里已有、或马上就有新的刷新令牌
+	ErrSessionReplaced = errors.New("登录已换成新的一条")
 	// ErrTokenReused 用过的刷新令牌过了宽限期又出现：整条会话已作废
 	ErrTokenReused = errors.New("刷新令牌被重复使用，这次登录已作废")
 	// ErrUserInactive 账号已停用、已删除，或不是人的账号
@@ -74,8 +77,23 @@ type SignIn struct {
 	At time.Time
 }
 
+// Login 一条核对过的登录：哪个用户、哪一条会话、什么时候认证的
+type Login struct {
+	User      *database.User
+	SessionID string
+	// AuthenticatedAt 这次登录是什么时候认证的（登录、之后再确认过身份时）；零值 = 不知道（升级前的会话）
+	AuthenticatedAt time.Time
+}
+
+// RecentWindow 多久之内认证过算「刚确认过是本人」：能让别人变成某个人的操作（发设定码、给管理员等级）要它
+const RecentWindow = 10 * time.Minute
+
+// clockSkew 认证时刻允许比现在晚多少
+const clockSkew = time.Minute
+
 // Tokens 一次登录或刷新换来的令牌
 type Tokens struct {
+	SessionID   string
 	AccessToken string
 	// AccessTTL 访问令牌还能用多久（交给页面，页面按收到的时刻自己计时，不依赖两边时钟对齐）
 	AccessTTL time.Duration

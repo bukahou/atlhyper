@@ -106,6 +106,18 @@ func (d *authSessionDialect) RevokeUser(userID int64, at time.Time, reason strin
 	return `UPDATE auth_sessions SET revoked_at = ?, revoke_reason = ? WHERE user_id = ? AND revoked_at IS NULL`, []any{utcStamp(at), reason, userID}
 }
 
+func (d *authSessionDialect) RevokeSessionOf(userID int64, sessionID string, at time.Time, reason string) (string, []any) {
+	return `UPDATE auth_sessions SET revoked_at = ?, revoke_reason = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL`, []any{utcStamp(at), reason, sessionID, userID}
+}
+
+func (d *authSessionDialect) RevokeOthers(userID int64, keepID string, at time.Time, reason string) (string, []any) {
+	return `UPDATE auth_sessions SET revoked_at = ?, revoke_reason = ? WHERE user_id = ? AND id <> ? AND revoked_at IS NULL`, []any{utcStamp(at), reason, userID, keepID}
+}
+
+func (d *authSessionDialect) RevokeCreatedBefore(before, at time.Time, reason string) (string, []any) {
+	return `UPDATE auth_sessions SET revoked_at = ?, revoke_reason = ? WHERE created_at < ? AND revoked_at IS NULL`, []any{utcStamp(at), reason, utcStamp(before)}
+}
+
 // DeleteEndedBefore 结束 = 作废，或闲置界限、最长界限过了；按其中最早的那个时刻算
 func (d *authSessionDialect) DeleteEndedBefore(before time.Time) (string, []any) {
 	b := utcStamp(before)

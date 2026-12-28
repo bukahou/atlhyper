@@ -129,7 +129,7 @@ func (r *Router) registerRoutes() {
 	}
 
 	// 创建 Handlers — 管理 (package admin)
-	userH := adminHandler.NewUserHandler(r.service, r.service, r.sessions)
+	userH := adminHandler.NewUserHandler(r.service, r.service)
 	sessionH := handler.NewSessionHandler(r.sessions)
 	commandH := adminHandler.NewCommandHandler(r.service)
 	notifyH := adminHandler.NewNotifyHandler(r.service, r.service)
@@ -149,12 +149,7 @@ func (r *Router) registerRoutes() {
 	r.open(mGet, healthPath, r.healthCheck)
 	r.open(mGet, "/api/v2/auth/me", authMeH.Get)
 	r.open(mGet, "/api/v2/auth/permissions", handler.GetPermissionTable)
-	r.openAudited(mPost, "/api/v2/user/login", "login", "user", loginLimited(userH.Login)) // 记录成功 / 失败的登录尝试
-	// 登录的续期与退出：凭 Cookie 里的刷新令牌（路径只限这两个）。续期只在认出刷新令牌被重复使用时记审计，
-	// 退出只在确实作废了一条会话时记（不带会话的请求不写审计）；
-	// 不按登录的次数限（刷新令牌是 256 位随机数，没有可猜的；每次打开页面都要续一次），照全站的上限
-	r.openAuditedOnDemand(mPost, "/api/v2/auth/session/refresh", "revoke", "session", sessionH.Refresh)
-	r.openAuditedOnDemand(mPost, "/api/v2/auth/session/logout", "logout", "user", sessionH.Logout)
+	r.registerAccountRoutes(sessionH)
 
 	// 外部登录：providers 恒注册（未启用时返回空列表，登录页据此不显示按钮）。
 	// 按模块条件注册的组（这里、AI 对话、GitHub）在 FullRouteTable 与测试路由器里都要打开，否则规格与权限守卫看不到
@@ -446,11 +441,7 @@ func (r *Router) registerRoutes() {
 	// ================================================================
 	// 3 级：系统配置（写一律审计）
 	// ================================================================
-	r.route(mGet, pUserManage, "/api/v2/user/list", userH.List)
-	r.routeAudited(mPost, pUserManage, "/api/v2/user/register", "create", "user", userH.Register)
-	r.routeAudited(mPost, pUserManage, "/api/v2/user/update-role", "update", "user", userH.UpdateRole)
-	r.routeAudited(mPost, pUserManage, "/api/v2/user/update-status", "update", "user", userH.UpdateStatus)
-	r.routeAudited(mPost, pUserManage, "/api/v2/user/delete", "delete", "user", userH.Delete)
+	r.registerMemberRoutes(userH)
 
 	// 服务账号与访问令牌（与用户管理同一权限）。路径参数 {id}、{tokenId} 由 handler 用 PathValue 取出；
 	// 签发令牌的响应体带明文，审计只记请求体与状态码，不记响应体

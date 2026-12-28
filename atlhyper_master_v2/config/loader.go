@@ -61,6 +61,26 @@ func LoadDatabase() (DatabaseConfig, error) {
 	return cfg, nil
 }
 
+// AccountRecovery 给本地账号发设定码的子命令要的几组配置
+type AccountRecovery struct {
+	Database   DatabaseConfig
+	Encryption EncryptionConfig
+	// PublicURL 见 ServerConfig.PublicURL
+	PublicURL string `env:"MASTER_PUBLIC_URL"`
+}
+
+// LoadAccountRecovery 只读发设定码要的几组：库在哪、从哪把根密钥派生（要与主控用的是同一把）、地址的开头
+func LoadAccountRecovery() (AccountRecovery, error) {
+	cfg, err := env.ParseAs[AccountRecovery]()
+	if err != nil {
+		return AccountRecovery{}, withEnvKeys(err)
+	}
+	if len(cfg.Encryption.Key) < encryptionKeyMinBytes {
+		return AccountRecovery{}, fmt.Errorf("MASTER_ENCRYPTION_KEY: 过短（需 ≥ %d 字节）", encryptionKeyMinBytes)
+	}
+	return cfg, nil
+}
+
 // LoadConfig 加载配置到 GlobalConfig；配置无效时记日志并退出（启动入口用）
 func LoadConfig() {
 	cfg, err := Load()

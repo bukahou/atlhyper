@@ -93,6 +93,9 @@ func (m *Master) Run(ctx context.Context) error {
 		m.externalLogin.Start()
 	}
 
+	// 本地账号：后台定时清掉过期的计数、设定码
+	m.localAccounts.Start()
+
 	// 启动 Gateway
 	if err := m.gateway.Start(); err != nil {
 		return fmt.Errorf("failed to start gateway: %w", err)
@@ -143,6 +146,7 @@ func (m *Master) Stop() error {
 	if m.externalLogin != nil {
 		m.externalLogin.Stop()
 	}
+	m.localAccounts.Stop()
 
 	// 停止 AgentSDK：在 Gateway 之后，页面还在等的查询要靠它收结果
 	if err := m.agentSDK.Stop(); err != nil {

@@ -53,6 +53,7 @@ export const popsJa: typeof popsZh = {
   theme: "テーマ",
   dark: "ダーク",
   light: "ライト",
+  account: "マイアカウント →",
   members: "メンバーと権限 →",
   logout: "ログアウト",
   loggedOut: "ログアウトしました",
