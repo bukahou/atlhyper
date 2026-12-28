@@ -16,6 +16,7 @@ type auditNote struct {
 	clusterID string           // 改的是哪个集群的设置（变更时间线按集群列设置的修改）
 	keep      bool             // 按需审计的路由：处理函数说要记才记（见 KeepAuditRecord）
 	planGaps  string           // 批准方案那一刻缺的几项（JSON；空串 = 没记）
+	reason    string           // 没做成的原因代码（空 = 按状态码写）
 }
 
 type auditTargetNote struct {
@@ -95,6 +96,21 @@ func RecordAuditTarget(ctx context.Context, namespace, name string) {
 		note.target = &auditTargetNote{namespace: namespace, name: name}
 		note.mu.Unlock()
 	}
+}
+
+// RecordAuditReason 没做成的原因代码（如 account_locked）交给审计：状态码分不清「密码不对」与「锁住了」。没经过审计中间件时什么也不做
+func RecordAuditReason(ctx context.Context, code string) {
+	if note, ok := ctx.Value(auditNoteKey{}).(*auditNote); ok {
+		note.mu.Lock()
+		note.reason = code
+		note.mu.Unlock()
+	}
+}
+
+func (n *auditNote) failureReason() string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.reason
 }
 
 // KeepAuditRecord 按需审计的路由（AuditConfig.OnDemand）这一次要记一条。

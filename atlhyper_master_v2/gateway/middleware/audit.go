@@ -132,13 +132,12 @@ func (a *AuditRecorder) Record(config AuditConfig) func(http.HandlerFunc) http.H
 			}
 			commandID, planGaps := note.CommandID(), note.planGapsJSON()
 			subject, outcome, targetNote, clusterID := note.snapshot()
+			reason := note.failureReason()
 			target := auditTarget(r, config.Resource, targetNote)
 
 			var sanitizedBody string
-			if captured != nil {
-				if config.Credentials {
-					sanitizedBody = "[可能带着密码，未记录内容]"
-				} else if captured.overflow {
+			if captured != nil && !config.Credentials {
+				if captured.overflow {
 					sanitizedBody = "[请求体过大，未记录内容]"
 				} else {
 					sanitizedBody = sanitizeRequestBody(captured.buf.String())
@@ -186,6 +185,9 @@ func (a *AuditRecorder) Record(config AuditConfig) func(http.HandlerFunc) http.H
 				// 如果失败，记录错误信息（处理函数说没成、状态码却是 2xx 时，状态码的说法是「OK」，不写）
 				if !log.Success && (rw.statusCode < 200 || rw.statusCode >= 300) {
 					log.ErrorMessage = http.StatusText(rw.statusCode)
+				}
+				if !log.Success && reason != "" {
+					log.ErrorMessage = reason
 				}
 
 				if err := a.repo.Create(ctx, log); err != nil {

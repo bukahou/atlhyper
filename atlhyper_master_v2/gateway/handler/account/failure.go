@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 )
@@ -104,20 +105,26 @@ func WriteFailure(ctx context.Context, w http.ResponseWriter, err error, audienc
 		protected *model.MemberProtected
 		kept      *model.SetupCodesKept
 	)
+	fail := func(status int, code handler.ViewErrorCode, message string) {
+		middleware.RecordAuditReason(ctx, string(code))
+		handler.WriteViewError(w, status, code, message)
+	}
 	switch {
 	case errors.As(err, &reauth):
+		middleware.RecordAuditReason(ctx, string(handler.CodeReauthRequired))
 		handler.WriteJSON(w, http.StatusForbidden, ReauthFailure{Error: reauth.Error(), Code: handler.CodeReauthRequired, Method: reauth.Method, Provider: reauth.Provider})
 	case errors.As(err, &protected):
+		middleware.RecordAuditReason(ctx, string(handler.CodeMemberProtected))
 		handler.WriteJSON(w, http.StatusConflict, ProtectedFailure{Error: "不能对这个成员这样做", Code: handler.CodeMemberProtected, Reason: protected.Reason})
 	case errors.As(err, &kept):
 		log.ErrorContext(ctx, "改成管理员之后，没用掉的设定码没作废成", "err", kept.Err)
-		handler.WriteViewError(w, http.StatusServiceUnavailable, handler.CodeSetupCodesKept, "等级已经改了，但他手里没用掉的设定码没作废成，请再保存一次")
+		fail(http.StatusServiceUnavailable, handler.CodeSetupCodesKept, "等级已经改了，但他手里没用掉的设定码没作废成，请再保存一次")
 	case errors.Is(err, database.ErrLastActiveAdmin):
-		handler.WriteViewError(w, http.StatusConflict, handler.CodeLastAdmin, "这是最后一个启用中的管理员，不能删除、停用或降级")
+		fail(http.StatusConflict, handler.CodeLastAdmin, "这是最后一个启用中的管理员，不能删除、停用或降级")
 	case errors.Is(err, database.ErrUserNotFound):
-		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "用户不存在")
+		fail(http.StatusNotFound, handler.CodeNotFound, "用户不存在")
 	case errors.Is(err, session.ErrSessionEnded): // 这条登录真的不算数了（做到一半时在别处退出、改了密码）
-		handler.WriteViewError(w, http.StatusUnauthorized, handler.CodeSessionExpired, "登录已失效，请重新登录")
+		fail(http.StatusUnauthorized, handler.CodeSessionExpired, "登录已失效，请重新登录")
 	default:
 		writeKernelFailure(ctx, w, err, audience, rules)
 	}
@@ -139,9 +146,10 @@ func writeKernelFailure(ctx context.Context, w http.ResponseWriter, err error, a
 	if audience == SignedIn && rule.status == http.StatusUnauthorized {
 		rule.status = http.StatusForbidden
 	}
+	middleware.RecordAuditReason(ctx, string(rule.code))
 	switch kernel.Code {
 	case localaccount.CodeThrottled:
-		writeThrottled(w, kernel)
+		middleware.RecordAuditReason(ctx, string(writeThrottled(w, kernel)))
 	case localaccount.CodeInvalidCredentials:
 		handler.WriteJSON(w, rule.status, LoginFailure{Error: rule.message, Code: rule.code,
 			LockThreshold: rules.LockThreshold, MaxLockMinutes: minutes(rules.MaxLockout)})
@@ -156,8 +164,8 @@ func writeKernelFailure(ctx context.Context, w http.ResponseWriter, err error, a
 	}
 }
 
-// writeThrottled 429：锁住的是账号还是来的那个地址；都不是就是同时算密码的人太多
-func writeThrottled(w http.ResponseWriter, kernel *localaccount.Error) {
+// writeThrottled 429：锁住的是账号还是来的那个地址；都不是就是同时算密码的人太多。返回写出去的原因代码
+func writeThrottled(w http.ResponseWriter, kernel *localaccount.Error) handler.ViewErrorCode {
 	body := LoginFailure{Error: "现在太忙，请稍后再试", Code: handler.CodeRateLimited}
 	switch kernel.Dimension {
 	case localaccount.DimensionAccount:
@@ -172,6 +180,7 @@ func writeThrottled(w http.ResponseWriter, kernel *localaccount.Error) {
 	body.RetryAfterSeconds = int(math.Ceil(wait.Seconds()))
 	w.Header().Set("Retry-After", strconv.Itoa(body.RetryAfterSeconds))
 	handler.WriteJSON(w, http.StatusTooManyRequests, body)
+	return body.Code
 }
 
 // writeRejectedPassword 新密码不合要求：交第一个原因（内核按人先该改的排），页面照原因代码与参数说

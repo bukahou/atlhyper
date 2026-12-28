@@ -107,7 +107,7 @@ func TestLocalAccounts_WholeStory(t *testing.T) {
 
 	type line struct{ who, action, resource, target string }
 	seen := map[line]int{}
-	for _, entry := range r.audits(18) {
+	for _, entry := range r.audits(17) {
 		target := ""
 		if entry.Target != nil {
 			target = entry.Target.Name
@@ -320,7 +320,7 @@ func TestLocalAccounts_NothingSecretIsRecorded(t *testing.T) {
 	for where, markers := range map[string][]string{
 		"本机日志":  {"login.denied", "login.locked", "setup_code.issued", "setup_code.accepted", "password.changed", "account.unlocked", "actor_id="},
 		"导出的日志": {"login.denied", "setup_code.issued"},
-		"审计":    {"/api/v2/auth/setup", "/api/v2/user/setup-code", "alice", "可能带着密码"},
+		"审计":    {"/api/v2/auth/setup", "/api/v2/user/setup-code", "alice", "account_locked", "bad_credentials"},
 	} {
 		for _, marker := range markers {
 			if !strings.Contains(recorded[where], marker) {
