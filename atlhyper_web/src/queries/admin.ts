@@ -14,11 +14,14 @@ import {
   getAuditLogs,
   getPermissionTable,
   getUserList,
+  issueSetupCode,
   registerUser,
+  unlockUser,
   updateUserRole,
   updateUserStatus,
 } from "@/api/auth";
 import { getCommandStatus } from "@/api/commands";
+import type { components } from "@/types/api.gen";
 import { adminKeys, type AuditPageFilter } from "./keys";
 import { REFRESH } from "./refresh";
 import { listField } from "@/lib/unreadable";
@@ -50,19 +53,36 @@ function invalidateUserList(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: adminKeys.users() });
 }
 
-export interface NewUser {
-  username: string;
-  password: string;
-  displayName?: string;
-  email?: string;
-  role?: number;
-}
+export type SetupCode = components["schemas"]["SetupCode"];
 
-/** 新增用户 */
+/**
+ * 新增用户。设定码只经 deliver 交给调用方的本地状态，⛔ 不作为结果返回（结果会留在缓存里）；
+ * null = 账号建好了、码没发出来，在列表里再给他发一次
+ */
 export function registerUserMutation() {
   return mutationOptions({
-    mutationFn: (newUser: NewUser) => registerUser(newUser),
+    mutationFn: async ({ user, deliver }: { user: components["schemas"]["NewUserRequest"]; deliver: (code: SetupCode | null) => void }) => {
+      deliver((await registerUser(user)).data.data.setupCode);
+    },
     onSuccess: (_created, _newUser, _onMutateResult, context) => invalidateUserList(context.client),
+  });
+}
+
+/** 给一个本地账号发设定码；码同样只经 deliver 交出去 */
+export function issueSetupCodeMutation() {
+  return mutationOptions({
+    mutationFn: async ({ userId, revokeNow, deliver }: { userId: number; revokeNow: boolean; deliver: (code: SetupCode) => void }) => {
+      deliver((await issueSetupCode({ userId, revokeNow })).data.data);
+    },
+    onSuccess: (_issued, _request, _onMutateResult, context) => invalidateUserList(context.client),
+  });
+}
+
+/** 解开连续输错的锁定 */
+export function unlockUserMutation() {
+  return mutationOptions({
+    mutationFn: (userId: number) => unlockUser(userId),
+    onSuccess: (_unlocked, _userId, _onMutateResult, context) => invalidateUserList(context.client),
   });
 }
 
@@ -70,7 +90,8 @@ export function registerUserMutation() {
 export function updateUserRoleMutation() {
   return mutationOptions({
     mutationFn: (change: Parameters<typeof updateUserRole>[0]) => updateUserRole(change),
-    onSuccess: (_updated, _change, _onMutateResult, context) => invalidateUserList(context.client),
+    // 没成也重取：有一种没成是「等级改了，没用掉的设定码没作废」
+    onSettled: (_updated, _error, _change, _onMutateResult, context) => invalidateUserList(context.client),
   });
 }
 

@@ -1,5 +1,6 @@
 // atlhyper_master_v2/gateway/handler/admin/user.go
-// 成员管理：列表、建号、给设定码、解锁。能不能做由 service 判（operations/user.go），出错怎么回答在 account.WriteFailure
+// 成员管理：列表、建号。能不能做由 service 判（operations/user.go），出错怎么回答在 account.WriteFailure。
+// 给设定码与解锁见 user_setup_code.go，改等级、启停、删除见 user_account_change.go
 package admin
 
 import (
@@ -143,27 +144,6 @@ func activeAdminCount(users []*database.User) int {
 	return n
 }
 
-// SetupCodeView 刚发出来的设定码。⛔ 只在这一个响应里出现
-type SetupCodeView struct {
-	Username string `json:"username"`
-	Code     string `json:"code"`
-	// Link 直接打开就填好登录名与码的地址；没配 MASTER_PUBLIC_URL 时只有路径，页面补上自己的地址
-	Link      string `json:"link"`
-	ExpiresAt string `json:"expiresAt"`
-	// EndedSessions 按「怀疑被盗」重置时，他的登录退出了几条
-	EndedSessions int `json:"endedSessions"`
-}
-
-func setupCodeView(c *localaccounts.SetupCode) *SetupCodeView {
-	if c == nil {
-		return nil
-	}
-	return &SetupCodeView{Username: c.Username, Code: c.Code, Link: c.Link, ExpiresAt: c.ExpiresAt.UTC().Format(time.RFC3339), EndedSessions: c.EndedSessions}
-}
-
-// noStore 带着设定码的响应不许任何一层缓存
-func noStore(w http.ResponseWriter) { w.Header().Set("Cache-Control", "no-store") }
-
 // RegisterRequest 建号请求。没有密码：本人凭交回来的设定码自己设
 type RegisterRequest struct {
 	Username    string `json:"username"`
@@ -221,55 +201,6 @@ func validUsername(w http.ResponseWriter, name string) bool {
 		handler.WriteFieldProblem(w, "username", problem, map[string]any{}, "账号只能用小写字母、数字和 . _ -，以字母或数字开头")
 	}
 	return false
-}
-
-// SetupCodeRequest 给一个本地账号发设定码
-type SetupCodeRequest struct {
-	UserID int64 `json:"userId"`
-	// RevokeNow 必填：true = 怀疑被盗，旧密码当场作废、退出他的全部登录；false = 忘了密码，码用掉之前旧密码照样能登
-	RevokeNow *bool `json:"revokeNow"`
-}
-
-// IssueSetupCode 给一个本地账号发设定码（没设过密码的、忘了的、怀疑被盗的），以前发的作废
-// POST /api/v2/user/setup-code
-func (h *UserHandler) IssueSetupCode(w http.ResponseWriter, r *http.Request) {
-	noStore(w)
-	var req SetupCodeRequest
-	if !decode(w, r, &req) {
-		return
-	}
-	if req.RevokeNow == nil {
-		handler.WriteFieldError(w, "revokeNow", "revokeNow 必填")
-		return
-	}
-	if !h.auditTarget(w, r, req.UserID) {
-		return
-	}
-	code, err := h.opsSvc.IssueSetupCode(r.Context(), operatorOf(r), req.UserID, *req.RevokeNow)
-	if err != nil {
-		writeFailure(w, r, err)
-		return
-	}
-	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "设定码已发", "data": setupCodeView(code)})
-}
-
-// UserIDRequest 只带是哪个用户的请求
-type UserIDRequest struct {
-	UserID int64 `json:"userId"`
-}
-
-// Unlock 解开连续输错的锁定
-// POST /api/v2/user/unlock
-func (h *UserHandler) Unlock(w http.ResponseWriter, r *http.Request) {
-	var req UserIDRequest
-	if !decode(w, r, &req) || !h.auditTarget(w, r, req.UserID) {
-		return
-	}
-	if err := h.opsSvc.UnlockUser(r.Context(), operatorOf(r), req.UserID); err != nil {
-		writeFailure(w, r, err)
-		return
-	}
-	writeDone(w, "已解锁")
 }
 
 // auditTarget 审计「对象」：被改的那个账号（请求体里只有编号）。没填编号、没有这个用户（或是服务账号）时已写出响应并返回 false

@@ -47,6 +47,15 @@ const VIEW_ERROR_CODES = [
   "rate_limited",
   "login_required",
   "session_expired",
+  "source_locked",
+  "account_disabled",
+  "setup_code_invalid",
+  "reauth_required",
+  "member_protected",
+  "last_admin",
+  "username_taken",
+  "setup_codes_kept",
+  "session_replaced",
 ] as const satisfies readonly ViewErrorCode[];
 
 // 规格里新增的代码没加进上面的清单时编译不过（否则页面认不出它，出错时不说原因）

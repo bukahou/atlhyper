@@ -51,7 +51,7 @@ const hasPermission = (permission: string) =>
   (useAuthStore.getState().permissions as string[]).includes(permission);
 
 const guestMe = { user: null, level: 0, permissions: ["cluster.read", "logs.stats.read"] };
-const alice = { id: 7, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1 as const };
+const alice = { id: 7, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1 as const, kind: "local" as const };
 
 beforeEach(() => {
   mem.clear();
@@ -85,7 +85,7 @@ describe("refreshMe", () => {
 
   it("已登录：用后端的当前用户与权限覆盖本地（角色调整即时反映）", async () => {
     useAuthStore.setState({ user: alice, isAuthenticated: true });
-    const user = { id: 7, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1 as const };
+    const user = { id: 7, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1 as const, kind: "local" as const };
     getMe.mockResolvedValue({ data: { data: { user, level: 1, permissions: ["cluster.read", "logs.read"] } } });
     await useAuthStore.getState().refreshMe();
     expect(useAuthStore.getState().user?.role).toBe(1);

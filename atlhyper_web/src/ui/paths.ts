@@ -104,6 +104,10 @@ export const paths = {
     withQuery("/settings/code", { tab: tab && tab !== "services" ? tab : undefined, ns: service?.namespace, svc: service?.name, env: service ? service.env || undefined : undefined }),
   /** 登录页；next = 登录后回到哪（只认新界面里的地址） */
   login: (next?: string) => (next ? `${ui("/login")}?next=${encodeURIComponent(next)}` : ui("/login")),
+  /** 凭设定码设密码的页面（主控生成的地址也指着它，登录名与码在 # 后面） */
+  setPassword: () => ui("/set-password"),
+  /** 我的账号 */
+  account: () => ui("/account"),
   kit: () => ui("/kit"),
 };
 
@@ -131,11 +135,12 @@ export function isInternalPath(href: string): boolean {
 }
 
 /**
- * 登录后要回到的地址：只接受站内地址（防止开放跳转），登录页本身与其它一律回总览。
+ * 登录后要回到的地址：只接受站内地址（防止开放跳转），登录页、设密码的页面与其它一律回总览。
  */
 export function safeReturnPath(raw: string | null | undefined): string {
   if (!raw || !isInternalPath(raw)) return paths.home();
-  return raw === paths.login() || raw.startsWith(`${paths.login()}?`) || raw.startsWith(`${paths.login()}/`) ? paths.home() : raw;
+  const entrance = [paths.login(), paths.setPassword()].some((p) => raw === p || raw.startsWith(`${p}?`) || raw.startsWith(`${p}/`) || raw.startsWith(`${p}#`));
+  return entrance ? paths.home() : raw;
 }
 
 /** 「namespace/name」（集群级对象只有 name）→ 对象；空的返回 null。资源抽屉的地址参数与结论按钮的 ref 都是这个写法 */

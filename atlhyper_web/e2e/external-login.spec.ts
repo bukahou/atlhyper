@@ -61,9 +61,9 @@ for (const language of ["zh", "ja", "en"] as const) {
 
     test("第三方账号没有账号名：写邮箱，连邮箱都没有的写明；登录方式带上游名", async ({ page, app, backend, t }) => {
       const m = t.ui.members;
-      const social = (id: number, name: string, email: string) => ({ id, name, username: "", displayName: "", email, role: 0 as const, status: 1 as const, createdAt: ago(DAY), kind: "social" as const, upstream: "google", lastActiveAdmin: false });
+      const social = (id: number, name: string, email: string) => ({ id, name, username: "", displayName: "", email, role: 0 as const, status: 1 as const, createdAt: ago(DAY), kind: "social" as const, upstream: "google", lastActiveAdmin: false, passwordSet: false, canIssueSetupCode: false });
       backend.on("GET /api/v2/user/list", { message: "ok", data: [
-        { id: 1, name: "Admin", username: "admin", displayName: "Admin", email: "admin@example.com", role: 3, status: 1, createdAt: ago(DAY), kind: "local", lastActiveAdmin: true },
+        { id: 1, name: "Admin", username: "admin", displayName: "Admin", email: "admin@example.com", role: 3, status: 1, createdAt: ago(DAY), kind: "local", lastActiveAdmin: true, passwordSet: true, canIssueSetupCode: false },
         social(2, "admin (google)", "someone.with.a.rather.long.address@example.com"), social(3, "#3 (google)", ""),
       ] });
       await app.open(paths.settings("members"));

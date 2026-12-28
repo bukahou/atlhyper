@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -424,5 +425,12 @@ func TestDelete_LeavesNothingBehind(t *testing.T) {
 	}
 	if left(keep) == 0 {
 		t.Error("别人的不该动")
+	}
+}
+
+// 设定码的链接指着的页面，网页里真的有
+func TestSetPasswordPath_IsAPage(t *testing.T) {
+	if _, err := os.Stat("../../../atlhyper_web/src/app/(next)" + SetPasswordPath + "/page.tsx"); err != nil {
+		t.Error(err)
 	}
 }

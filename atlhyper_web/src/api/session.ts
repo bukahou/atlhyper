@@ -7,6 +7,7 @@
  * 这两个请求不走 axios 实例：那里的拦截器发请求前要先拿访问令牌，自己换令牌时不能再绕回去。
  * 访问令牌的内存保管与「同一时刻只换一次」见 lib/session-token。
  */
+import axios from "axios";
 import { env } from "@/config/env";
 import type { components, operations } from "@/types/api.gen";
 import { answeredByServer } from "@/lib/connection";
@@ -24,12 +25,23 @@ function postSession(path: string): Promise<Response> {
   return fetch(`${env.apiUrl}${path}`, { method: "POST", headers: SESSION_HEADERS, credentials: "same-origin" });
 }
 
+/** 登录刚在同一个浏览器里换成了新的一条（别的标签页改了密码、确认了身份）：新的 Cookie 可能还在路上 */
+const SESSION_REPLACED_CODE: components["schemas"]["ViewErrorCode"] = "session_replaced";
+/** 等新的 Cookie 到，最多再试几次、每次隔多久。都不行就是没收到（那一次的回答丢了）：当成登录失效 */
+const REPLACED_RETRIES = 3;
+const REPLACED_WAIT_MS = 700;
+
 /** 调刷新接口：401 + session_expired = 换不到（回到访客）；别的失败都算暂时换不了 */
-export async function requestSessionRefresh(): Promise<RefreshResult> {
+export async function requestSessionRefresh(retriesLeft = REPLACED_RETRIES): Promise<RefreshResult> {
   try {
     const res = await postSession("/api/v2/auth/session/refresh");
     const body = (await res.json().catch(() => null)) as (components["schemas"]["SessionResponse"] & components["schemas"]["ViewError"]) | null;
     if (res.ok && body?.data) return { kind: "ok", session: body.data };
+    if (res.status === 409 && body?.code === SESSION_REPLACED_CODE) {
+      if (retriesLeft === 0) return { kind: "rejected" };
+      await new Promise((resolve) => setTimeout(resolve, REPLACED_WAIT_MS));
+      return requestSessionRefresh(retriesLeft - 1);
+    }
     if (res.status === 401 && body?.code === SESSION_EXPIRED_CODE) return { kind: "rejected" };
     return { kind: "failed", unreachable: !answeredByServer(res.status, body) };
   } catch {
@@ -51,6 +63,28 @@ function inTabLock<T>(run: () => Promise<T>): Promise<T> {
   const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
   // request 的回调返回 Promise 时，结果是它兑现后的值（类型声明写成了 Promise<Promise<T>>）
   return locks ? (locks.request("atlhyper-session-refresh", run) as unknown as Promise<T>) : run();
+}
+
+/** 交密码、交设定码的请求等多久：码只能用一次，页面先放弃而服务端做完了的话，再交一次就成了「用过了」 */
+export const CREDENTIALS_TIMEOUT_MS = 30_000;
+
+/**
+ * 拿现在的登录换一条新的（确认是本人、改密码）。不走 axios 实例：那里的拦截器发请求前会去取令牌、遇到登录过期会去续期，
+ * 而这时续期正排在它后面。登录已失效时先换一次令牌再试一次
+ */
+export async function exchangeSession<T extends { data: SessionData | null }>(path: string, body: object): Promise<T> {
+  const send = () =>
+    session.exchange(async (accessToken) => {
+      const res = await axios.post<T>(`${env.apiUrl}${path}`, body, { timeout: CREDENTIALS_TIMEOUT_MS, headers: { Authorization: `Bearer ${accessToken}` } });
+      return { result: res.data, session: res.data.data };
+    });
+  try {
+    return await send();
+  } catch (error) {
+    const expired = axios.isAxiosError<{ code?: string }>(error) && error.response?.status === 401 && error.response.data?.code === SESSION_EXPIRED_CODE;
+    if (!expired || !(await session.renew().catch(() => null))) throw error;
+    return send();
+  }
 }
 
 /** 登录态由 authStore 接上（这里不引用 store，免得循环引用） */
@@ -75,7 +109,7 @@ export function onSessionExpired(listener: () => void): () => void {
 
 /** 全站唯一的访问令牌保管处 */
 export const session = createSessionToken({
-  requestRefresh: requestSessionRefresh,
+  requestRefresh: () => requestSessionRefresh(),
   now: () => Date.now(),
   isLoggedIn: () => hooks.isLoggedIn(),
   onRenewed: (s) => hooks.onRenewed(s),

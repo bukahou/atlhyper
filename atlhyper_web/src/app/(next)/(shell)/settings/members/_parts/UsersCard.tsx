@@ -3,9 +3,9 @@
 import { parseUserRole, type UserListItem, type UserRoleValue } from "@/types/auth";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
-import { ago } from "@/ui/format/time";
+import { ago, shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Btn, Switch } from "@/ui/primitives/basic";
+import { Btn, Switch, Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { LockedAction } from "@/ui/states/Locked";
@@ -13,6 +13,8 @@ import { LockedAction } from "@/ui/states/Locked";
 export interface UserHandlers {
   onRole: (u: UserListItem, role: UserRoleValue) => void;
   onEnabled: (u: UserListItem, enabled: boolean) => void;
+  onSetupCode: (u: UserListItem) => void;
+  onUnlock: (u: UserListItem) => void;
   onDelete: (u: UserListItem) => void;
 }
 
@@ -31,7 +33,7 @@ export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]
           { key: "level", header: m.colLevel, width: "minmax(130px,1fr)" },
           { key: "enabled", header: m.colEnabled, width: "50px" },
           { key: "last", header: m.colLastLogin, width: "minmax(100px,.9fr)" },
-          { key: "ops", header: "", width: "minmax(110px,auto)", align: "right" },
+          { key: "ops", header: "", width: "minmax(190px,auto)", align: "right" },
         ]}
         rows={users.map((u) => {
           const pinned = u.lastActiveAdmin;
@@ -50,7 +52,12 @@ export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]
                   <span>{m.loginSocial}</span>
                   <small className="mono">{u.upstream}</small>
                 </span>
-              ) : m.loginPassword,
+              ) : (
+                <span className="two">
+                  <span>{m.loginPassword}</span>
+                  {!u.passwordSet && <small>{m.passwordNotSet}</small>}
+                </span>
+              ),
               level: real ? (
                 <select className="input sel" value={u.role} disabled={pinned} title={pinned ? m.lastAdminHint : undefined} aria-label={`${m.colLevel}: ${u.name}`} onChange={(e) => {
                   const role = parseUserRole(e.target.value);
@@ -63,17 +70,36 @@ export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]
               ),
               enabled: <Switch on={u.status === 1} label={u.status === 1 ? t.ui.common.enabled : t.ui.common.disabled} disabled={pinned} onChange={real && !pinned ? (v) => h.onEnabled(u, v) : undefined} />,
               last: <span className="mut2">{u.lastLoginAt ? ago(u.lastLoginAt, now, t.ui.time.ago) : m.neverLoggedIn}</span>,
-              ops: pinned ? (
-                <span className="xs mut2" title={m.lastAdminHint}>{m.lastAdmin}</span>
-              ) : real ? (
-                <Btn small variant="ghost" onClick={() => h.onDelete(u)}>{t.ui.common.delete}</Btn>
-              ) : (
-                <LockedAction need="user.manage">{t.ui.common.delete}</LockedAction>
-              ),
+              ops: <UserOps user={u} real={real} now={now} {...h} />,
             },
           };
         })}
       />
     </Card>
+  );
+}
+
+/** 一行右边能做的：锁着的写到什么时候、能解开；能给设定码的给（没设过密码的、要重置的）；删除 */
+function UserOps({ user: u, real, now, ...h }: { user: UserListItem; real: boolean; now: Date } & UserHandlers) {
+  const { t } = useI18n();
+  const m = t.ui.members;
+  const setup = u.passwordSet ? m.resetPassword : m.giveSetupCode;
+  return (
+    <span className="row wrap end">
+      {u.lockedUntil && (
+        <>
+          <Tag tone="warn">{fill(m.lockedUntil, { time: shortDateTime(u.lockedUntil, now) })}</Tag>
+          {real ? <Btn small onClick={() => h.onUnlock(u)}>{m.unlock}</Btn> : <LockedAction need="user.manage">{m.unlock}</LockedAction>}
+        </>
+      )}
+      {u.canIssueSetupCode && (real ? <Btn small onClick={() => h.onSetupCode(u)}>{setup}</Btn> : <LockedAction need="user.manage">{setup}</LockedAction>)}
+      {u.lastActiveAdmin ? (
+        <span className="xs mut2" title={m.lastAdminHint}>{m.lastAdmin}</span>
+      ) : real ? (
+        <Btn small variant="ghost" onClick={() => h.onDelete(u)}>{t.ui.common.delete}</Btn>
+      ) : (
+        <LockedAction need="user.manage">{t.ui.common.delete}</LockedAction>
+      )}
+    </span>
   );
 }

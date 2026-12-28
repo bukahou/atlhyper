@@ -102,6 +102,7 @@ function Records({ items, real, openId, onToggle }: { items: AuditLogItem[]; rea
   const label = (map: Record<string, string>, key: string) => map[key] ?? key;
   // 做了什么：工具调用写工具名；集群操作写具体哪一种（调副本数、重启…）；其余照「动作 + 对象种类」
   const whatText = (log: AuditLogItem) => {
+    if (log.action === "confirm") return a.confirmedIdentity;
     if (log.tool && a.toolCall[log.resource]) return fill(a.toolCall[log.resource], { tool: t.ui.ask.tools[log.tool] ?? log.tool });
     const action = log.operation && a.operations[log.operation] ? a.operations[log.operation] : label(a.actions, log.action);
     return fill(a.what, { action, resource: label(a.resources, log.resource) }).trim();
@@ -124,7 +125,7 @@ function Records({ items, real, openId, onToggle }: { items: AuditLogItem[]; rea
         after: openId === log.id ? <AuditDetail log={log} real={real} /> : undefined,
         cells: {
           time: <span className="num">{shortDateTime(log.timestamp, now)}</span>,
-          who: log.username || <span className="mut2">{a.nobody}</span>,
+          who: log.username || <span className="mut2">{log.source === "cli" ? a.onServer : a.nobody}</span>,
           what: whatText(log),
           // 对象：命名空间 / 名字（类型已在「做了什么」里）；记不出来的写 —
           target: log.target ? <TargetCell target={log.target} named={log.targetName} subjectTypes={t.ui.incidents.subjectType} /> : <span className="mut2">—</span>,

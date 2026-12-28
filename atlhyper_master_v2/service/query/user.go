@@ -11,6 +11,19 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
+// UserQuery 用户与外部身份查询（满足 service.QueryUser）
+type UserQuery struct {
+	userRepo     database.UserRepository
+	identityRepo database.UserIdentityRepository
+	// localAccounts 本地账号的口令那一面（auth/localaccounts.LocalAccounts 满足）
+	localAccounts LocalAccountReader
+}
+
+// NewUserQuery 创建 UserQuery
+func NewUserQuery(userRepo database.UserRepository, identityRepo database.UserIdentityRepository, localAccounts LocalAccountReader) *UserQuery {
+	return &UserQuery{userRepo: userRepo, identityRepo: identityRepo, localAccounts: localAccounts}
+}
+
 // LocalAccountReader 本地账号的口令那一面里，读得到的
 type LocalAccountReader interface {
 	States(ctx context.Context, users []*database.User) (map[int64]localaccounts.AccountState, error)

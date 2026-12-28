@@ -233,6 +233,7 @@ export function UserPop({ anchor, onClose }: PopProps) {
       </div>
       {user ? (
         <>
+          <UiLink className="pl" href={paths.account()} onClick={onClose}>{s.account}</UiLink>
           <UiLink className="pl" href={paths.settings("members")} onClick={onClose}>{s.members}</UiLink>
           <button
             type="button"

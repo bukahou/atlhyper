@@ -19,8 +19,8 @@ export function AuditDetail({ log, real }: { log: AuditLogItem; real: boolean })
   const command = useQuery(commandStatusQuery(commandId, real));
   const duration = (ms: number) => (ms >= 1000 ? fill(a.seconds, { n: (ms / 1000).toFixed(1) }) : fill(a.ms, { n: ms }));
 
-  // AtlHyper 自己执行没做成的记的是原因代码；其余（与以前的）是原文
-  const errorText = (raw: string) => (t.ui.incidents.plans.held as Record<string, string>)[raw] ?? (t.ui.incidents.plans.errors as Record<string, string>)[raw] ?? raw;
+  // AtlHyper 自己执行没做成的、登录与成员管理没做成的，记的是原因代码；其余（与以前的）是原文
+  const errorText = (raw: string) => (t.ui.states.viewErrors as Record<string, string>)[raw] ?? (t.ui.incidents.plans.held as Record<string, string>)[raw] ?? (t.ui.incidents.plans.errors as Record<string, string>)[raw] ?? raw;
   const commandRows = (): [string, React.ReactNode][] => {
     if (!commandId) return [];
     const status: CommandStatus | null | undefined = real ? command.data : MOCK_COMMAND_STATUS;

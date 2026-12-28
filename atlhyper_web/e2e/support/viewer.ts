@@ -13,7 +13,7 @@ export type Viewer = "guest" | "viewer" | "operator" | "admin";
 type Permission = Schemas["Permission"];
 type Can = (permission: Permission) => boolean;
 
-const account = (id: number, name: string, role: Schemas["UserLevel"]): Schemas["AuthMeUser"] => ({ id, name, username: name.toLowerCase(), displayName: name, email: `${name.toLowerCase()}@example.com`, role });
+const account = (id: number, name: string, role: Schemas["UserLevel"]): Schemas["AuthMeUser"] => ({ id, name, username: name.toLowerCase(), displayName: name, email: `${name.toLowerCase()}@example.com`, role, kind: "local" });
 
 export const ACCOUNTS: Record<Viewer, Schemas["AuthMeUser"] | null> = {
   guest: null,
@@ -31,7 +31,7 @@ export function signInAs(backend: FakeBackend, viewer: Viewer): void {
   backend.on("POST /api/v2/auth/session/refresh", user ? { message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user } } : () => new Failure(401, { error: "session expired", code: "session_expired" }));
   backend.admit = (route) => {
     const need = permissionOf(route);
-    if (need === "public" || can(need as Permission)) return null;
+    if (need === "public" || (need === "signed-in" ? user !== null : can(need as Permission))) return null;
     return user ? new Failure(403, { error: "permission denied" }) : new Failure(401, { error: "login required", code: "login_required" });
   };
   backend.trim = (key, body) => trimFor(key, body, can);

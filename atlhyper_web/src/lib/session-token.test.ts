@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createSessionToken, SessionUnavailableError, type RefreshResult } from "./session-token";
 
-const user = { id: 7, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1 as const };
+const user = { id: 7, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1 as const, kind: "local" as const };
 
 function harness(opts: { loggedIn?: boolean; results?: RefreshResult[] } = {}) {
   let now = 1_000_000;
@@ -105,5 +105,58 @@ describe("访问令牌：只放内存，快到期就换", () => {
     h.s.set("a1", 900);
     h.s.clear();
     expect(await h.s.ensure()).toBeNull();
+  });
+});
+
+describe("exchange：拿现在的登录换一条新的（改密码、确认是本人）", () => {
+  const next = { accessToken: "b1", expiresIn: 900, user };
+
+  it("换好之后用新的；换的时候别的请求等着，不带着旧的出去，也不去续期", async () => {
+    const h = harness();
+    h.s.set("a1", 900);
+    let finish = () => {};
+    const run = vi.fn(async (token: string) => {
+      expect(token).toBe("a1");
+      await new Promise<void>((resolve) => (finish = resolve));
+      return { result: "done", session: next };
+    });
+    const exchanged = h.s.exchange(run);
+    await vi.waitFor(() => expect(run).toHaveBeenCalled());
+    const waiting = [h.s.ensure(), h.s.renew()];
+    finish();
+    expect(await exchanged).toBe("done");
+    expect(await Promise.all(waiting)).toEqual(["b1", "b1"]);
+    expect(h.requestRefresh).not.toHaveBeenCalled();
+    expect(h.onRenewed).toHaveBeenCalledWith(next);
+  });
+
+  it("没换成（如密码填错）：原来的登录不动，错误原样给出", async () => {
+    const h = harness();
+    h.s.set("a1", 900);
+    await expect(h.s.exchange(() => Promise.reject(new Error("wrong")))).rejects.toThrow("wrong");
+    expect(await h.s.ensure()).toBe("a1");
+    expect(h.onExpired).not.toHaveBeenCalled();
+  });
+
+  it("令牌快到期：先换好再去，不在拿着锁的时候续期（会等自己）", async () => {
+    let held = false;
+    const h = { results: [ok("a2")] };
+    const s = createSessionToken({
+      requestRefresh: async () => h.results.shift()!,
+      now: () => 0,
+      isLoggedIn: () => true,
+      onRenewed: () => {},
+      onExpired: () => {},
+      withLock: async (work) => {
+        expect(held).toBe(false);
+        held = true;
+        return work().finally(() => (held = false));
+      },
+    });
+    s.set("a1", 1);
+    const run = vi.fn(async () => ({ result: 1, session: next }));
+    await s.exchange(run);
+    expect(run).toHaveBeenCalledWith("a2");
+    expect(await s.ensure()).toBe("b1");
   });
 });

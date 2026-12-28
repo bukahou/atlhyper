@@ -194,19 +194,6 @@ func NewGitHubQuery(repos GitHubRepos) *GitHubQuery {
 	return &GitHubQuery{githubInstallRepo: repos.GitHubInstall, repoConfigRepo: repos.RepoConfig}
 }
 
-// UserQuery 用户与外部身份查询（满足 service.QueryUser）
-type UserQuery struct {
-	userRepo     database.UserRepository
-	identityRepo database.UserIdentityRepository
-	// localAccounts 本地账号的口令那一面（auth/localaccounts.LocalAccounts 满足）
-	localAccounts LocalAccountReader
-}
-
-// NewUserQuery 创建 UserQuery
-func NewUserQuery(userRepo database.UserRepository, identityRepo database.UserIdentityRepository, localAccounts LocalAccountReader) *UserQuery {
-	return &UserQuery{userRepo: userRepo, identityRepo: identityRepo, localAccounts: localAccounts}
-}
-
 // ClusterRegistryQuery 集群管理页：注册表 + 在线状态 + 认证状态（满足 service.QueryClusterRegistry）
 type ClusterRegistryQuery struct {
 	store             datahub.Store
