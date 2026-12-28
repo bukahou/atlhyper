@@ -712,17 +712,17 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | 变量 | 必填 | 默认值 | 说明 |
 |------|------|--------|------|
 | `MASTER_ADMIN_USERNAME` | 是 | - | 管理员用户名，首次启动时创建。3–32 个小写字母、数字和 `. _ -`，以字母或数字开头；不合时首次启动失败 |
-| `MASTER_ADMIN_PASSWORD` | 是 | - | 管理员密码 |
+| `MASTER_ADMIN_PASSWORD` | 是 | - | 管理员的密码，只在首次启动建这个账号时用。至少 12 个字符，不能是太常见的密码，否则首次启动失败。见[本地账号](#本地账号) |
 | `MASTER_JWT_SECRET` | 是 | - | 网页会话的签名密钥，至少 32 字节 |
 | `MASTER_ENCRYPTION_KEY` | 是 | - | 加密库中凭据（模型 API Key、通知设置）的密钥，至少 32 字节。库里存着用它加密的校验值：密钥与库对不上时启动失败。备份库时把密钥另外保存好 |
-| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | 否 | - | 逗号分隔的旧密钥，只在轮换 `MASTER_ENCRYPTION_KEY` 时用于解密；启动时用当前密钥重新加密 |
+| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | 否 | - | 逗号分隔的旧密钥，只在轮换 `MASTER_ENCRYPTION_KEY` 时用于解密；启动时用当前密钥重新加密。换完之后把旧密钥留一天：拿掉它，之前给出去的设密码地址就不能用了 |
 | `MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE` | 否 | - | 只在加密密钥丢了时用，平时不设。见[加密密钥丢了](#加密密钥丢了) |
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
 | `MASTER_AGENTSDK_PORT` | 否 | `8081` | Station 连接用的端口 |
 | `MASTER_DB_PATH` | 否 | `data/master.db` | SQLite 文件，相对工作目录（镜像里是 `/app/data/master.db`）；复发日志库 `incident-journal.db` 在同一目录 |
 | `MASTER_PUBLIC_URL` | 否 | - | 用户访问 AtlHyper 的地址（如 `https://atlhyper.example.com`），用于在通知里附上事件链接，以及算出[外部登录](#用外部账号登录)的重定向 URI |
 | `MASTER_TIMEZONE` | 否 | `UTC` | 通知里显示时间用的 IANA 时区；存储和接口一律用 UTC |
-| `MASTER_GATEWAY_CLIENT_IP_HEADER` | 否 | - | 最外层入口（如 CDN）写入真实客户端地址的头名。为空时取 TCP 对端地址。不要用 `X-Forwarded-For`，客户端可以伪造 |
+| `MASTER_GATEWAY_CLIENT_IP_HEADER` | 否 | - | 最外层入口（如 CDN）写入真实客户端地址的头名。为空时取 TCP 对端地址。不要用 `X-Forwarded-For`，客户端可以伪造。不设时登录只按账号限制，不按来源地址限制 |
 | `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`、`MASTER_GATEWAY_MAX_BODY_KB` | 否 | 见配置 | Web API 的请求限制 |
 | `MASTER_SESSION_ACCESS_TTL`、`MASTER_SESSION_IDLE_TIMEOUT`、`MASTER_SESSION_MAX_LIFETIME` | 否 | 见配置 | 网页会话的有效期。页面在后台用 `HttpOnly` Cookie 里的刷新令牌续期访问令牌。退出登录或停用账号会立即结束其会话 |
 | `MASTER_OIDC_ISSUER` | 否 | - | 启用通过 OpenID Connect 服务登录，见[用外部账号登录](#用外部账号登录)。设置后 `MASTER_OIDC_CLIENT_ID`、`MASTER_OIDC_CLIENT_SECRET`、`MASTER_OIDC_COOKIE_SECRET`（至少 32 字节）与 `MASTER_PUBLIC_URL` 为必填 |
@@ -759,6 +759,22 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `AGENT_PROBE_INTERVAL`、`AGENT_PROBE_TIMEOUT`、`AGENT_PROBE_CONFIG_INTERVAL` | 否 | 见配置 | 外部探测的时间设置；每个域名自己的间隔在网页上设定 |
 | `AGENT_HEALTH_ADDR` | 否 | `:8082` | 健康检查地址 |
 | `AGENT_LOG_LEVEL`、`AGENT_LOG_FORMAT` | 否 | `info`、`text` | 日志级别与格式 |
+
+### 本地账号
+
+**加一个人。** 在 **设置 → 成员** 点 **新建用户**，建好后显示一条地址，只显示这一次。把地址交给本人，他打开后自己设密码，设好就直接登录进来。地址只能用一次，24 小时内有效。密码至少 12 个字符，太常见的不收。每个人在 **我的账号** 里改自己的密码。
+
+**有人忘了密码。** 点他那一行的 **重置密码**，同样得到一条地址。AtlHyper 不为这件事发邮件，请当面或打电话转交。密码可能落到别人手里时选 **怀疑被盗**：旧密码马上作废，这个人的登录全部退出。拿到地址的人就能登录成那个人，所以给出地址之前会再问一次你自己的密码，也不给别的管理员的地址。
+
+**管理员自己忘了密码。** 能在这个命名空间里 `kubectl exec` 的人用下面的命令拿一条地址，主控开着时就能跑：
+
+```bash
+kubectl -n atlhyper exec deployment/atlhyper-controller -- ./atlhyper-controller reset-password admin
+```
+
+旧密码马上作废，这个账号的登录全部退出。改 `MASTER_ADMIN_PASSWORD` 没有用：它只在建这个账号的时候用。
+
+**输错太多次被锁住。** 连续输错几次密码，这个账号会锁住一段时间，最长大约一小时。已经登录着的人不受影响，以前登录过这个账号的浏览器也照样能登录。管理员可以在 **设置 → 成员** 里解锁。同一个地址错得太多时，那个地址也会锁住，但要主控认得真实的地址：前面有代理或 CDN 时设好 `MASTER_GATEWAY_CLIENT_IP_HEADER`。
 
 ### 用外部账号登录
 
@@ -812,7 +828,7 @@ issuer 要与那边的发现文档里写的逐字相同，末尾有斜杠就带�
 - 清空配置的密钥都解不开的凭据：模型 API Key、发件设置、通知接收人的配置（接收人的名字、类型与开关保留）。之后在设置里重新填写；
 - 用当前密钥重写校验值，并在启动日志里写明每个存储清空了几条（不写内容）。
 
-配置的密钥还解得开的凭据保留；别的数据（用户、事件、审计、其余设置）不动。指纹只对那一次有效：主控起来之后把这个变量去掉。留着也不起作用（主控会在日志里提醒），以后再有一次不匹配时指纹不同，不会被误清。不设这个变量或值不对时，对不上照旧拒绝启动，什么都不改。
+配置的密钥还解得开的凭据保留；别的数据（用户和他们的密码、事件、审计、其余设置）不动，只是之前给出去的设密码地址不能用了。指纹只对那一次有效：主控起来之后把这个变量去掉。留着也不起作用（主控会在日志里提醒），以后再有一次不匹配时指纹不同，不会被误清。不设这个变量或值不对时，对不上照旧拒绝启动，什么都不改。
 
 ---
 
@@ -920,7 +936,7 @@ Healthy ──▶ Warning ──▶ Incident ──▶ Recovery ──▶ Stable
 
 ### 其他措施
 
-- **登录** — 本地账号（bcrypt），或 OpenID Connect 服务。第一次用外部账号登录时建立 0 级成员，不会和本地账号对上。每个请求都从数据库读取当前的等级和账号状态，不信任令牌里的内容。登录尝试有频率限制并记入审计。
+- **登录** — 本地账号（密码只存 argon2id 哈希），或 OpenID Connect 服务。第一次用外部账号登录时建立 0 级成员，不会和本地账号对上。每个请求都从数据库读取当前的等级和账号状态，不信任令牌里的内容。登录尝试有频率限制并记入审计。给出能设别人密码的地址、新建用户、把人升成管理员之前，要管理员再确认一次是本人。
 - **Secret** — Secret 的值只在 Admin 请求时经 Station 读取，每次读取都写进审计日志。AtlHyper 自己的凭据哪一级都看不到，它自己的工作负载也不能在页面上换镜像、改副本数。
 - **审计** — 登录、操作、方案的批准、设置的改动以及敏感内容的读取都会记入审计。
 - **库中的凭据** — 模型 API Key 和通知用的凭据用 `MASTER_ENCRYPTION_KEY` 加密存储。集群令牌和服务账号令牌只存哈希，签发时只显示一次。
