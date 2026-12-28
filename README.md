@@ -714,8 +714,8 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `MASTER_ADMIN_USERNAME` | Yes | - | Admin username, created on first start. 3–32 lowercase letters, digits and `. _ -`, starting with a letter or digit; otherwise the first start fails |
-| `MASTER_ADMIN_PASSWORD` | Yes | - | Password of the admin, used only when the account is created on first start. At least 12 characters and not a common password; otherwise the first start fails. See [Local accounts](#local-accounts) |
+| `MASTER_ADMIN_USERNAME` | Yes | - | Username of the first admin, created at start only while no admin can sign in. 3–32 lowercase letters, digits and `. _ -`, starting with a letter or digit; otherwise that start fails |
+| `MASTER_ADMIN_PASSWORD` | Yes | - | Password of that admin, used only when the account is created. At least 12 characters and not a common password; otherwise that start fails. Once there is an admin, neither variable is used again: if you delete the first admin, it does not come back on the next start. See [Local accounts](#local-accounts) |
 | `MASTER_JWT_SECRET` | Yes | - | Signing key for web sessions; at least 32 bytes |
 | `MASTER_ENCRYPTION_KEY` | Yes | - | Key for encrypting stored credentials (model API keys, notification settings); at least 32 bytes. The database keeps a check value encrypted with it: starting with a key that does not match the database fails. Keep the key together with database backups |
 | `MASTER_ENCRYPTION_PREVIOUS_KEYS` | No | - | Comma-separated old keys, used only for decryption while rotating `MASTER_ENCRYPTION_KEY`; data is re-encrypted with the current key on startup. Keep the old key for a day after the change: links for setting a password that were given out before stop working when it is removed |

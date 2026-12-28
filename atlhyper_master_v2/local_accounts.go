@@ -9,7 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
-// newLocalAccounts 本地账号，核对它的表结构版本够，并建出配置里的第一个管理员（已经有的不动）；
+// newLocalAccounts 本地账号，核对它的表结构版本够，还没有管理员时建出配置里的第一个；
 // 口令换了之后连着的外部程序由 programs 断开
 func newLocalAccounts(ctx context.Context, cfg *config.AppConfig, db *database.DB, sessions localaccounts.Sessions, programs *programaccess.ProgramAccess) (*localaccounts.LocalAccounts, error) {
 	accounts, err := localaccounts.NewLocalAccounts(localAccountsConfig(cfg, db, sessions, programs))
@@ -19,7 +19,7 @@ func newLocalAccounts(ctx context.Context, cfg *config.AppConfig, db *database.D
 	if err := accounts.CheckSchema(ctx); err != nil {
 		return nil, err
 	}
-	if err := accounts.EnsureFirstAdmin(ctx, localaccounts.FirstAdmin{Username: cfg.Admin.Username, Password: cfg.Admin.Password, DisplayName: cfg.Admin.DisplayName}); err != nil {
+	if err := accounts.EnsureFirstAdmin(ctx, localaccounts.FirstAdmin{Username: cfg.Admin.Username, Password: cfg.Admin.Password, DisplayName: cfg.Admin.DisplayName}, db.User); err != nil {
 		return nil, err
 	}
 	if cfg.Server.ClientIPHeader == "" {

@@ -15,14 +15,14 @@ const adminPassword = "placeholder-admin-pass"
 func TestFirstAdmin_CreatedOnce(t *testing.T) {
 	r, ctx := newRig(t), context.Background()
 	admin := FirstAdmin{Username: "ops-admin", Password: adminPassword, DisplayName: "Ops"}
-	if err := r.EnsureFirstAdmin(ctx, admin); err != nil {
+	if err := r.EnsureFirstAdmin(ctx, admin, r.db.User); err != nil {
 		t.Fatal(err)
 	}
 	in := r.signIn("ops-admin", adminPassword, Client{})
 	if in.Tokens.User.Role != database.UserRoleAdmin || in.Tokens.User.DisplayName != "Ops" {
 		t.Errorf("%+v", in.Tokens.User)
 	}
-	if err := r.EnsureFirstAdmin(ctx, FirstAdmin{Username: "ops-admin", Password: "x"}); err != nil {
+	if err := r.EnsureFirstAdmin(ctx, FirstAdmin{Username: "ops-admin", Password: "x"}, r.db.User); err != nil {
 		t.Errorf("已经有了，配置里的口令合不合规则都不影响启动：%v", err)
 	}
 	r.signIn("ops-admin", adminPassword, Client{})
@@ -42,7 +42,7 @@ func TestFirstAdmin_ExistingIsLeftAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"Ops@Example.com", "ci-bot"} {
-		if err := r.EnsureFirstAdmin(ctx, FirstAdmin{Username: name, Password: "x"}); err != nil {
+		if err := r.EnsureFirstAdmin(ctx, FirstAdmin{Username: name, Password: "x"}, r.db.User); err != nil {
 			t.Errorf("%s：%v", name, err)
 		}
 	}
@@ -54,6 +54,40 @@ func TestFirstAdmin_ExistingIsLeftAlone(t *testing.T) {
 	}
 }
 
+// 已经有别的进得来的管理员：不再按配置建。最初的那个删掉了，重启之后不会带着配置里的初始口令回来；配置里换一个名字也不会多出一个。
+// 只剩还没设过密码的管理员时照样建：不然没有人进得来
+func TestFirstAdmin_NotWhenSomeoneElseIsAdmin(t *testing.T) {
+	r, ctx := newRig(t), context.Background()
+	configured := FirstAdmin{Username: "ops-admin", Password: adminPassword}
+	if err := r.EnsureFirstAdmin(ctx, configured, r.db.User); err != nil {
+		t.Fatal(err)
+	}
+	first, _ := r.db.User.GetByUsername(ctx, "ops-admin")
+	boss := r.member("boss", "correct horse battery")
+	if err := r.db.User.ChangeRole(ctx, boss, database.UserRoleAdmin); err != nil {
+		t.Fatal(err)
+	}
+	disable := func(ctx context.Context) error { return r.db.User.ChangeStatus(ctx, first.ID, database.UserStatusDisabled) }
+	if err := r.Delete(ctx, boss, first.ID, disable); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"ops-admin", "another-admin", "Not A Valid Name"} {
+		if err := r.EnsureFirstAdmin(ctx, FirstAdmin{Username: name, Password: "x"}, r.db.User); err != nil {
+			t.Errorf("%s：%v", name, err)
+		}
+	}
+	if people, _ := r.db.User.ListPeople(ctx); len(people) != 1 || people[0].ID != boss {
+		t.Errorf("应当只有 boss：%d 个", len(people))
+	}
+	if _, err := r.db.Conn.Exec(`DELETE FROM idp_local_passwords`); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.EnsureFirstAdmin(ctx, configured, r.db.User); err != nil {
+		t.Fatal(err)
+	}
+	r.signIn("ops-admin", adminPassword, Client{})
+}
+
 // 要新建而名字或初始口令不合规则：不建、返回错误（主控启动失败），写清是哪一条，⛔ 不写口令
 func TestFirstAdmin_RefusesBadInput(t *testing.T) {
 	r, ctx := newRig(t), context.Background()
@@ -62,7 +96,7 @@ func TestFirstAdmin_RefusesBadInput(t *testing.T) {
 		{"ops-admin", "short-pass", "至少 12 个字符"}, {"ops-admin", strings.Repeat("a", 200), "最多 128 个字符"}, {"ops-admin", "Password1234", "太常见"},
 		{"ops-admin-team", "ops-admin-team", "不能和账号一样"},
 	} {
-		err := r.EnsureFirstAdmin(ctx, FirstAdmin{Username: c.username, Password: c.password})
+		err := r.EnsureFirstAdmin(ctx, FirstAdmin{Username: c.username, Password: c.password}, r.db.User)
 		if err == nil || !strings.Contains(err.Error(), c.want) || c.password != c.username && strings.Contains(err.Error(), c.password) {
 			t.Errorf("%s / %s：%v", c.username, c.want, err)
 		}
@@ -77,7 +111,7 @@ func TestFirstAdmin_LogsExportUserIDOnly(t *testing.T) {
 	exported, local := loggertest.CaptureExport(t)
 	r, ctx := newRig(t), context.Background()
 	for range 2 {
-		if err := r.EnsureFirstAdmin(ctx, FirstAdmin{Username: "ops-admin", Password: adminPassword}); err != nil {
+		if err := r.EnsureFirstAdmin(ctx, FirstAdmin{Username: "ops-admin", Password: adminPassword}, r.db.User); err != nil {
 			t.Fatal(err)
 		}
 	}
