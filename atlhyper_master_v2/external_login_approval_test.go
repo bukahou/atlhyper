@@ -73,6 +73,9 @@ func TestApproval_ApplyThenApproved(t *testing.T) {
 	ops := r.tab()
 	ops.login("ops", opsPassword).want("登录", 200, "")
 	for i, want := range []string{"applied", "awaiting_approval", "awaiting_approval"} {
+		if _, err := r.db.Conn.Exec(`UPDATE users SET last_attempt_at = created_at, created_at = '2026-12-01T00:00:00Z' WHERE kind = 'social'`); err != nil {
+			t.Fatal(err)
+		}
 		r.wantRefused(fmt.Sprintf("第 %d 次来", i+1), r.newBrowser().signIn(aliceUpstream, "/slo"), want)
 	}
 	if n := r.count(`SELECT COUNT(*) FROM auth_sessions WHERE upstream IS NOT NULL`); n != 0 {
@@ -85,7 +88,7 @@ func TestApproval_ApplyThenApproved(t *testing.T) {
 		t.Fatalf("%+v", list.Data)
 	}
 	who := list.Data.Waiting[0]
-	if who.Name != "Alice (google)" || who.Email != aliceUpstream.Email || !who.EmailVerified || who.Upstream != "google" || who.AppliedAt == "" || who.LastAttemptAt < who.AppliedAt {
+	if who.Name != "Alice (google)" || who.Email != aliceUpstream.Email || !who.EmailVerified || who.Upstream != "google" || who.AppliedAt != "2026-12-01T00:00:00Z" || who.LastAttemptAt <= who.AppliedAt {
 		t.Errorf("待批准的一行 %+v", who)
 	}
 	if members := ops.members(); len(members) != 1 {
