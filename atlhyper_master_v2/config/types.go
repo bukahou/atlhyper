@@ -205,6 +205,14 @@ type OIDCConfig struct {
 // Enabled 是否启用
 func (c OIDCConfig) Enabled() bool { return c.Issuer != "" }
 
+// CurrentProvider 现在配的上游名；没开外部登录时为空
+func (c OIDCConfig) CurrentProvider() string {
+	if !c.Enabled() {
+		return ""
+	}
+	return c.ProviderID
+}
+
 // IdentityIssuer 记在外部身份上的签发方：没单独填 IdentityKey 就是 Issuer，原样（末尾的斜杠也不动，已有的外部身份是按原样存的）
 func (c OIDCConfig) IdentityIssuer() string { return cmp.Or(c.IdentityKey, c.Issuer) }
 

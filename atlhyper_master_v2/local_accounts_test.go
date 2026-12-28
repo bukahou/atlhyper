@@ -209,7 +209,8 @@ func TestLocalAccounts_ConfirmBeforeSensitiveThings(t *testing.T) {
 	stolen.post("/api/v2/auth/session/refresh", nil).want("以前的刷新令牌：浏览器里已经是新的，不清 Cookie", 409, "session_replaced")
 }
 
-// 用外部账号登录的管理员：确认的办法是去那边再走一趟；回来是一条刚认证过的登录
+// 用外部账号登录的管理员：确认的办法是去那边再走一趟；回来是一条刚认证过的登录。
+// 账号上记着的上游名可能是以前的（从旧版本升上来的是主机名、配置里改过名字），要去的是现在配的这一个
 func TestLocalAccounts_ExternalAdminConfirmsUpstream(t *testing.T) {
 	r := newLocalRig(t)
 	r.waitAvailable(true)
@@ -219,8 +220,10 @@ func TestLocalAccounts_ExternalAdminConfirmsUpstream(t *testing.T) {
 		t.Fatal(err)
 	}
 	access, _ := r.me(b.signIn(bobUpstream, ""))
-	if _, err := r.db.Conn.Exec(`UPDATE auth_sessions SET authenticated_at = '2026-01-01T00:00:00Z'`); err != nil {
-		t.Fatal(err)
+	for _, statement := range []string{`UPDATE auth_sessions SET authenticated_at = '2026-01-01T00:00:00Z'`, `UPDATE users SET upstream = 'sso.example.com' WHERE kind = 'social'`} {
+		if _, err := r.db.Conn.Exec(statement); err != nil {
+			t.Fatal(err)
+		}
 	}
 	bob := r.tab()
 	bob.access = access

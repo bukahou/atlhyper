@@ -88,7 +88,8 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 	}
 	r.accounts = accounts
 	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: r.db.User, IdentityRepo: r.db.UserIdentity, LocalAccounts: accounts, ServiceAccountRepo: r.db.ServiceAccount, APITokenRepo: r.db.APIToken})
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(r.db.User, sessions, accounts, programs, operations.NewRecentIdentity(sessions)), nil, nil, operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken, operations.NewRecentIdentity(sessions)))
+	identity := operations.NewRecentIdentity(sessions, r.config.OIDC.CurrentProvider())
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(r.db.User, sessions, accounts, programs, identity), nil, nil, operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken, identity))
 	external, err := newExternalLogin(r.config, r.db, svc, sessions)
 	if err != nil {
 		t.Fatal(err)

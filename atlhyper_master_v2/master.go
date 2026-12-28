@@ -465,8 +465,11 @@ func NewMaster() (*Master, error) {
 	// SLO、GitHub 集成的写入服务
 	sloOps, githubOps := operations.NewSLOService(db.SLO), operations.NewGitHubService(db.GitHubInstall)
 
+	// 能让别人变成某个人、多出一个管理员、留一条长期的路的几件事，动手前要刚确认过是本人
+	identity := operations.NewRecentIdentity(sessions, cfg.OIDC.CurrentProvider())
+
 	// 初始化成员管理的写入服务
-	userOps := operations.NewUserService(db.User, sessions, localAccounts, programs, operations.NewRecentIdentity(sessions))
+	userOps := operations.NewUserService(db.User, sessions, localAccounts, programs, identity)
 
 	// 初始化集群注册表写入服务（登记、签发 Agent 令牌）
 	clusterRegistryOps := operations.NewClusterRegistryService(db.Cluster)
@@ -478,7 +481,7 @@ func NewMaster() (*Master, error) {
 	})
 
 	// 初始化服务账号写入服务（新建、修改、删除账号，签发与吊销访问令牌）
-	serviceAccountOps := operations.NewServiceAccountService(db.ServiceAccount, db.APIToken, operations.NewRecentIdentity(sessions))
+	serviceAccountOps := operations.NewServiceAccountService(db.ServiceAccount, db.APIToken, identity)
 
 	// 组合统一 Service
 	svc := service.NewService(q, cmdOps, adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)

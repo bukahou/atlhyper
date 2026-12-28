@@ -103,7 +103,7 @@ func newServiceAccountServiceForTest() (*ServiceAccountService, *fakeServiceAcco
 		7: {ID: 7, Username: "chatbot", Kind: database.UserKindService, Status: database.UserStatusActive},
 	}}
 	tokens := &fakeAPITokenWriter{}
-	svc := NewServiceAccountService(accounts, tokens, NewRecentIdentity(justNow{}))
+	svc := NewServiceAccountService(accounts, tokens, NewRecentIdentity(justNow{}, "google"))
 	svc.now = func() time.Time { return serviceAccountOpsNow }
 	return svc, accounts, tokens
 }
