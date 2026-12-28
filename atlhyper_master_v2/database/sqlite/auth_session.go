@@ -15,7 +15,7 @@ type authSessionDialect struct{}
 // AuthSession 方言没有状态
 func (d *Dialect) AuthSession() database.AuthSessionDialect { return &authSessionDialect{} }
 
-const authSessionColumns = `id, user_id, method, created_at, last_used_at, idle_expires_at, expires_at, revoked_at, revoke_reason`
+const authSessionColumns = `id, user_id, method, authenticated_at, upstream, created_at, last_used_at, idle_expires_at, expires_at, revoked_at, revoke_reason`
 
 // prefixed 给逗号分隔的列名逐个加表别名
 func prefixed(alias, columns string) string {
@@ -27,8 +27,8 @@ func prefixed(alias, columns string) string {
 }
 
 func (d *authSessionDialect) InsertSession(s *database.AuthSession) (string, []any) {
-	return `INSERT INTO auth_sessions (` + authSessionColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, '')`,
-		[]any{s.ID, s.UserID, s.Method, utcStamp(s.CreatedAt), utcStamp(s.LastUsedAt), utcStamp(s.IdleExpiresAt), utcStamp(s.ExpiresAt)}
+	return `INSERT INTO auth_sessions (` + authSessionColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, '')`,
+		[]any{s.ID, s.UserID, s.Method, nullableStamp(s.AuthenticatedAt), nullString(s.Upstream), utcStamp(s.CreatedAt), utcStamp(s.LastUsedAt), utcStamp(s.IdleExpiresAt), utcStamp(s.ExpiresAt)}
 }
 
 func (d *authSessionDialect) InsertToken(t database.AuthRefreshToken) (string, []any) {
@@ -116,7 +116,7 @@ func (d *authSessionDialect) DeleteEndedBefore(before time.Time) (string, []any)
 type sessionColumnsRaw struct {
 	id, method, createdAt, lastUsedAt, idleExpiresAt, expiresAt, reason string
 	userID                                                              int64
-	revokedAt                                                           sql.NullString
+	revokedAt, authenticatedAt, upstream                                sql.NullString
 }
 
 func sessionScanTargets() (*database.AuthSession, *sessionColumnsRaw) {
@@ -125,11 +125,12 @@ func sessionScanTargets() (*database.AuthSession, *sessionColumnsRaw) {
 
 // dest 与 authSessionColumns 同序
 func (r *sessionColumnsRaw) dest() []any {
-	return []any{&r.id, &r.userID, &r.method, &r.createdAt, &r.lastUsedAt, &r.idleExpiresAt, &r.expiresAt, &r.revokedAt, &r.reason}
+	return []any{&r.id, &r.userID, &r.method, &r.authenticatedAt, &r.upstream, &r.createdAt, &r.lastUsedAt, &r.idleExpiresAt, &r.expiresAt, &r.revokedAt, &r.reason}
 }
 
 func (r *sessionColumnsRaw) fill(s *database.AuthSession) {
 	s.ID, s.UserID, s.Method = r.id, r.userID, r.method
+	s.AuthenticatedAt, s.Upstream = parseNullableStamp(r.authenticatedAt), r.upstream.String
 	s.CreatedAt, s.LastUsedAt = parseStamp(r.createdAt), parseStamp(r.lastUsedAt)
 	s.IdleExpiresAt, s.ExpiresAt = parseStamp(r.idleExpiresAt), parseStamp(r.expiresAt)
 	s.RevokedAt, s.RevokeReason = parseNullableStamp(r.revokedAt), r.reason

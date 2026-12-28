@@ -206,7 +206,7 @@ func (h *UserHandler) managedUser(w http.ResponseWriter, ctx context.Context, id
 		handler.WriteError(w, http.StatusInternalServerError, "查询用户失败")
 		return nil, false
 	}
-	if user == nil || user.IsServiceAccount() {
+	if user == nil || !user.IsPerson() {
 		handler.WriteError(w, http.StatusNotFound, "用户不存在")
 		return nil, false
 	}

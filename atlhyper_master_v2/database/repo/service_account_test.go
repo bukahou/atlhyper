@@ -100,11 +100,11 @@ func TestServiceAccount_ListsAreSeparatedByKind(t *testing.T) {
 		t.Errorf("服务账号列表应按账号名排序、只含服务账号：%+v", accounts)
 	}
 
-	humans, err := db.User.ListHumans(ctx)
+	humans, err := db.User.ListPeople(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(humans) != 1 || humans[0].Username != "alice" || humans[0].Kind != database.UserKindHuman {
+	if len(humans) != 1 || humans[0].Username != "alice" || humans[0].Kind != database.UserKindLocal {
 		t.Errorf("用户列表应只含人：%+v", humans)
 	}
 }
@@ -190,22 +190,15 @@ func TestUserWrites_OnlyAffectHumans(t *testing.T) {
 	}
 }
 
-// 建号走哪条路就是哪种：用户管理与外部身份登录建的都是人，调用方传的种类不作数
-func TestUserCreate_AlwaysHuman(t *testing.T) {
+// 用户管理建的都是本地账号，调用方传的种类不作数
+func TestUserCreate_AlwaysLocal(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()
-
 	local := &database.User{Username: "local", PasswordHash: "x", Status: 1, Kind: database.UserKindService}
 	if err := db.User.Create(ctx, local); err != nil {
 		t.Fatal(err)
 	}
-	federated := &database.User{Username: "ext", Status: 1, Kind: database.UserKindService}
-	if err := db.UserIdentity.CreateUserWithIdentity(ctx, federated, testIssuer, "sub-1"); err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []int64{local.ID, federated.ID} {
-		if got, _ := db.User.GetByID(ctx, id); got == nil || got.Kind != database.UserKindHuman {
-			t.Errorf("id %d 应为人：%+v", id, got)
-		}
+	if got, _ := db.User.GetByID(ctx, local.ID); got == nil || got.Kind != database.UserKindLocal || local.Kind != database.UserKindLocal {
+		t.Errorf("应为本地账号：%+v", got)
 	}
 }

@@ -26,7 +26,6 @@ type UserQuery interface {
 	GetUserByUsername(ctx context.Context, username string) (*database.User, error)
 	GetUserByUsernameForPasswordLogin(ctx context.Context, username string) (*database.User, error)
 	ListUsers(ctx context.Context) ([]*database.User, error)
-	ListFederatedUserIDs(ctx context.Context) (map[int64]bool, error)
 }
 
 type UserOps interface {
@@ -175,12 +174,6 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	federated, err := h.querySvc.ListFederatedUserIDs(r.Context())
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "获取用户列表失败")
-		return
-	}
-
 	// 转换为 UserDTO
 	activeAdmins := activeAdminCount(users)
 	result := make([]UserDTO, 0, len(users))
@@ -193,7 +186,7 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 			Role:        u.Role,
 			Status:      u.Status,
 			CreatedAt:   u.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-			Federated:   federated[u.ID],
+			Federated:   u.Kind == database.UserKindSocial,
 			// 与 keepsAnActiveAdmin 同一判据：它是启用中的管理员且只剩它一个
 			LastActiveAdmin: isActiveAdmin(u) && activeAdmins <= 1,
 		}

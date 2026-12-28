@@ -35,7 +35,7 @@ const (
 
 // SessionStarter 登录成功后建会话（auth/session.Manager 满足）
 type SessionStarter interface {
-	Start(ctx context.Context, user *database.User, method string) (*session.Tokens, error)
+	Start(ctx context.Context, user *database.User, in session.SignIn) (*session.Tokens, error)
 }
 
 // SessionAPI 刷新与退出所需的会话能力（auth/session.Manager 满足）
@@ -73,7 +73,7 @@ func WriteSession(w http.ResponseWriter, tokens *session.Tokens, message string,
 // StartSessionCookie 外部身份登录的回调用：建会话、刷新令牌写进 Cookie（回调一律 302，访问令牌由页面随后经刷新接口换）
 func StartSessionCookie(sessions SessionStarter, now func() time.Time) func(w http.ResponseWriter, r *http.Request, user *database.User) error {
 	return func(w http.ResponseWriter, r *http.Request, user *database.User) error {
-		tokens, err := sessions.Start(r.Context(), user, database.AuthMethodOIDC)
+		tokens, err := sessions.Start(r.Context(), user, session.SignIn{Method: database.AuthMethodOIDC})
 		if err != nil {
 			return err
 		}

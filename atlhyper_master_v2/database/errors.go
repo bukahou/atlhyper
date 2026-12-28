@@ -13,6 +13,8 @@ var (
 
 	// ErrIdentityExists 外部身份（issuer + subject）已关联到某个用户
 	ErrIdentityExists = errors.New("外部身份已存在")
+	// ErrInternalIDTaken 第三方账号的稳定键已属于别的账号
+	ErrInternalIDTaken = errors.New("稳定键已被占用")
 	// ErrUsernameTaken 用户名已被占用
 	ErrUsernameTaken = errors.New("用户名已被占用")
 	// ErrClusterExists 集群 ID 已登记

@@ -40,7 +40,7 @@ type raceRig struct {
 func newRaceRig(t *testing.T) *raceRig {
 	t.Helper()
 	first, db := setup(t)
-	carol := &database.User{Username: "carol", Role: 2, Status: 1, Kind: "human"}
+	carol := &database.User{Username: "carol", Role: 2, Status: 1, Kind: database.UserKindLocal}
 	if err := db.User.Create(context.Background(), carol); err != nil {
 		t.Fatal(err)
 	}

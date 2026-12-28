@@ -41,9 +41,9 @@ func (m *memUsers) UpdateUser(_ context.Context, u *database.User) error {
 
 func lastAdminFixture() *memUsers {
 	return &memUsers{users: map[int64]*database.User{
-		1: {ID: 1, Username: "ops-lead", Role: middleware.RoleAdmin, Status: 1},
-		2: {ID: 2, Username: "viewer", Role: middleware.RoleViewer, Status: 1},
-		3: {ID: 3, Username: "admin", Role: middleware.RoleAdmin, Status: 0}, // 名为 admin 但已禁用
+		1: {ID: 1, Username: "ops-lead", Role: middleware.RoleAdmin, Status: 1, Kind: database.UserKindLocal},
+		2: {ID: 2, Username: "viewer", Role: middleware.RoleViewer, Status: 1, Kind: database.UserKindSocial},
+		3: {ID: 3, Username: "admin", Role: middleware.RoleAdmin, Status: 0, Kind: database.UserKindLocal}, // 名为 admin 但已禁用
 	}}
 }
 

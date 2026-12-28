@@ -88,7 +88,7 @@ func newHarness(t *testing.T) *harness {
 	accounts := &fakeAccounts{
 		identities: map[string]int64{oauthtokentest.Issuer + "|" + oauthtokentest.Subject: memberID},
 		users: map[int64]*database.User{
-			memberID: {ID: memberID, Username: "member-placeholder", Role: 1, Status: database.UserStatusActive, Kind: database.UserKindHuman},
+			memberID: {ID: memberID, Username: "member-placeholder", Role: 1, Status: database.UserStatusActive, Kind: database.UserKindSocial},
 		},
 	}
 	auth, err := oauthtoken.NewAuthenticator(oauthtoken.Config{

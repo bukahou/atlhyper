@@ -150,7 +150,7 @@ func (s *Service) Release(ctx context.Context, incidentID string, actorID, seen 
 
 // Assignable 见 Owners
 func (s *Service) Assignable(ctx context.Context, except int64) ([]Assignee, error) {
-	users, err := s.users.ListHumans(ctx)
+	users, err := s.users.ListPeople(ctx)
 	if err != nil {
 		return nil, err
 	}

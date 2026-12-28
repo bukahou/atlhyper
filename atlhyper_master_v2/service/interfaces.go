@@ -160,8 +160,6 @@ type QueryUser interface {
 	ListUsers(ctx context.Context) ([]*database.User, error)
 	// FindUserIDByIdentity 按外部身份（issuer + subject）查本地用户 ID
 	FindUserIDByIdentity(ctx context.Context, issuer, subject string) (int64, bool, error)
-	// ListFederatedUserIDs 拥有外部身份的用户 ID 集合
-	ListFederatedUserIDs(ctx context.Context) (map[int64]bool, error)
 }
 
 // QueryClusterRegistry 集群管理页的读取能力

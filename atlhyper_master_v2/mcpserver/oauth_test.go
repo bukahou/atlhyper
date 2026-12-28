@@ -291,7 +291,7 @@ func TestOAuth_RequiresConfig(t *testing.T) {
 func TestOAuth_EndToEndWithSignedToken(t *testing.T) {
 	as := oauthtokentest.Start(t)
 	accounts := &memberAccounts{users: map[int64]*database.User{
-		51: {ID: 51, Username: "member-e2e", Role: 1, Status: database.UserStatusActive, Kind: database.UserKindHuman},
+		51: {ID: 51, Username: "member-e2e", Role: 1, Status: database.UserStatusActive, Kind: database.UserKindSocial},
 	}}
 	verifier, err := oauthtoken.NewAuthenticator(oauthtoken.Config{
 		Issuer: oauthtokentest.Issuer, JWKSURL: as.JWKSURL, Resource: oauthtokentest.Resource, RequiredScope: ScopeRead,

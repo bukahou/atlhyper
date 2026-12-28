@@ -44,7 +44,7 @@ func (d *serviceAccountDialect) ScanRow(rows *sql.Rows) (*database.User, error) 
 	return d.users.ScanRow(rows)
 }
 
-// IsDuplicateUsername users 表上只有用户名一个唯一约束（id 自增），唯一约束冲突即用户名被占
+// IsDuplicateUsername 服务账号会撞的唯一约束只有用户名（id 自增，稳定键只有第三方账号有）
 func (d *serviceAccountDialect) IsDuplicateUsername(err error) bool {
 	return violatesUnique(err)
 }

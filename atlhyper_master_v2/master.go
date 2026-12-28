@@ -455,7 +455,7 @@ func NewMaster() (*Master, error) {
 		"idleTimeout", cfg.Session.IdleTimeout.String(), "maxLifetime", cfg.Session.MaxLifetime.String())
 
 	// 初始化用户写入服务（停用账号时作废其全部登录）
-	userOps := operations.NewUserService(db.User, db.UserIdentity, sessions)
+	userOps := operations.NewUserService(db.User, db.SocialAccount, sessions)
 
 	// 初始化集群注册表写入服务（登记、签发 Agent 令牌）
 	clusterRegistryOps := operations.NewClusterRegistryService(db.Cluster)

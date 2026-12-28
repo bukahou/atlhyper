@@ -33,8 +33,8 @@ func (m *Manager) Limits() (accessTTL, idleTimeout, maxLifetime time.Duration) {
 }
 
 // Start 登录成功（密码或外部身份）后建一条会话
-func (m *Manager) Start(ctx context.Context, user *database.User, method string) (*Tokens, error) {
-	if !activeHuman(user) {
+func (m *Manager) Start(ctx context.Context, user *database.User, in SignIn) (*Tokens, error) {
+	if !activePerson(user) {
 		return nil, ErrUserInactive
 	}
 	refresh, err := opaquetoken.Generate(refreshTokenPrefix)
@@ -42,8 +42,12 @@ func (m *Manager) Start(ctx context.Context, user *database.User, method string)
 		return nil, err
 	}
 	now := m.now()
+	authenticatedAt := now
+	if !in.At.IsZero() {
+		authenticatedAt = in.At.UTC()
+	}
 	s := &database.AuthSession{
-		ID: uuid.NewString(), UserID: user.ID, Method: method,
+		ID: uuid.NewString(), UserID: user.ID, Method: in.Method, Upstream: in.Upstream, AuthenticatedAt: &authenticatedAt,
 		CreatedAt: now, LastUsedAt: now, ExpiresAt: now.Add(m.cfg.MaxLifetime),
 	}
 	s.IdleExpiresAt = earlier(now.Add(m.cfg.IdleTimeout), s.ExpiresAt)
@@ -72,7 +76,7 @@ func (m *Manager) Refresh(ctx context.Context, refreshToken string) (*Tokens, er
 		case s.RevokedAt != nil || !now.Before(s.ExpiresAt) || !now.Before(s.IdleExpiresAt):
 			refused = ErrSessionEnded
 			return database.RefreshDecision{}
-		case !activeHuman(use.User):
+		case !activePerson(use.User):
 			refused = ErrUserInactive
 			return database.RefreshDecision{Revoke: database.SessionRevokeUserInactive, Now: now}
 		case !use.FirstUse && use.Token.UsedAt != nil && now.Sub(*use.Token.UsedAt) > ReuseGrace:
@@ -133,7 +137,7 @@ func (m *Manager) VerifyAccessToken(ctx context.Context, raw string) (*database.
 	if s == nil || s.UserID != claims.UserID || s.RevokedAt != nil || !now.Before(s.ExpiresAt) || !now.Before(s.IdleExpiresAt) {
 		return nil, ErrSessionEnded
 	}
-	if !activeHuman(user) {
+	if !activePerson(user) {
 		return nil, ErrUserInactive
 	}
 	return user, nil
@@ -150,9 +154,9 @@ func (m *Manager) tokens(s *database.AuthSession, user *database.User, refresh s
 	return &Tokens{AccessToken: access, AccessTTL: accessExpires.Sub(now), RefreshToken: refresh, RefreshExpiresAt: ends, User: user}, nil
 }
 
-// activeHuman 启用中的人的账号（服务账号只凭访问令牌走对外入口，不是网页的登录主体）
-func activeHuman(u *database.User) bool {
-	return u != nil && u.Status == 1 && !u.IsServiceAccount()
+// activePerson 启用中的人的账号（服务账号只凭访问令牌走对外入口，不是网页的登录主体）
+func activePerson(u *database.User) bool {
+	return u != nil && u.Status == database.UserStatusActive && u.IsPerson()
 }
 
 func earlier(a, b time.Time) time.Time {

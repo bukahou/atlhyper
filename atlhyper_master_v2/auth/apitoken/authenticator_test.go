@@ -167,9 +167,9 @@ func TestAuthenticate_InvalidTokens(t *testing.T) {
 			token.UserID = 999
 		}},
 		{name: "账号是人不是服务账号", edit: func(_ *database.APIToken, account *database.User) {
-			account.Kind = database.UserKindHuman
+			account.Kind = database.UserKindLocal
 		}},
-		{name: "账号种类为空（按人处理）", edit: func(_ *database.APIToken, account *database.User) {
+		{name: "账号种类为空", edit: func(_ *database.APIToken, account *database.User) {
 			account.Kind = ""
 		}},
 		{name: "账号已停用", edit: func(_ *database.APIToken, account *database.User) {

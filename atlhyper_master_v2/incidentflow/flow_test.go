@@ -30,10 +30,10 @@ func setup(t *testing.T) (*Service, *database.DB) {
 		}
 	}
 	for _, u := range []*database.User{
-		{Username: "alice", DisplayName: "Alice", Role: 2, Status: 1, Kind: "human"},
-		{Username: "bob", Role: 2, Status: 1, Kind: "human"},
-		{Username: "viewer", Role: 1, Status: 1, Kind: "human"},
-		{Username: "gone", Role: 3, Status: 0, Kind: "human"},
+		{Username: "alice", DisplayName: "Alice", Role: 2, Status: 1, Kind: database.UserKindLocal},
+		{Username: "bob", Role: 2, Status: 1, Kind: database.UserKindLocal},
+		{Username: "viewer", Role: 1, Status: 1, Kind: database.UserKindLocal},
+		{Username: "gone", Role: 3, Status: 0, Kind: database.UserKindLocal},
 	} {
 		if err := db.User.Create(ctx, u); err != nil {
 			t.Fatal(err)

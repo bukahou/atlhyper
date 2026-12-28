@@ -1,17 +1,12 @@
 package admin
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 )
-
-func (m *memUsers) ListFederatedUserIDs(context.Context) (map[int64]bool, error) {
-	return map[int64]bool{2: true}, nil
-}
 
 // 用户列表带最近登录时间（UTC，没登录过不返回）与「最后一个启用中的管理员」标记（删除、禁用、降级都会被拒绝）
 func TestUserList_LastLoginAndLastActiveAdmin(t *testing.T) {

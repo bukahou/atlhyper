@@ -19,14 +19,14 @@ func TestUpdateUser_DisableRevokesAllSessions(t *testing.T) {
 	repo.Init(db, sqlite.NewDialect())
 	ctx := context.Background()
 	mgr := session.NewSessionManager(session.Config{Secret: "operations-test-secret-placeholder", AccessTTL: 15 * time.Minute, IdleTimeout: time.Hour, MaxLifetime: 24 * time.Hour}, db.AuthSessions)
-	users := NewUserService(db.User, db.UserIdentity, mgr)
+	users := NewUserService(db.User, db.SocialAccount, mgr)
 
 	u := &database.User{Username: "bob", PasswordHash: "placeholder-not-a-real-hash", Role: 1, Status: 1}
 	if err := users.CreateUser(ctx, u); err != nil {
 		t.Fatal(err)
 	}
-	a, _ := mgr.Start(ctx, u, database.AuthMethodPassword)
-	b, _ := mgr.Start(ctx, u, database.AuthMethodOIDC)
+	a, _ := mgr.Start(ctx, u, session.SignIn{Method: database.AuthMethodPassword})
+	b, _ := mgr.Start(ctx, u, session.SignIn{Method: database.AuthMethodOIDC})
 
 	u.Role = 2
 	if err := users.UpdateUser(ctx, u); err != nil {
