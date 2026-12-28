@@ -75,7 +75,7 @@ export default function SetPasswordPage() {
         <h1>{s.title}</h1>
         {accept.isSuccess && accept.data === null ? (
           <>
-            <Note icon="check">{`${s.done} ${a.changedSignInAgain}`}</Note>
+            <Note icon="check">{s.done + t.ui.join.sentence + a.changedSignInAgain}</Note>
             <Btn variant="primary" href={paths.login()}>{a.signIn}</Btn>
           </>
         ) : (
@@ -96,7 +96,7 @@ export default function SetPasswordPage() {
                 </Btn>
               </form>
               {accept.isError && (
-                <AccountFailureNote error={accept.error} extra={maybeDone && <>{a.maybeDone} <UiLink href={paths.login()}>{a.signIn}</UiLink></>} />
+                <AccountFailureNote error={accept.error} extra={maybeDone && <>{a.maybeDone + t.ui.join.sentence}<UiLink href={paths.login()}>{a.signIn}</UiLink></>} />
               )}
               <UiLink className="sm mut2 back" href={paths.login()}>{s.backToLogin}</UiLink>
             </>

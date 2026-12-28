@@ -83,9 +83,8 @@ function LoginForm() {
                   </Btn>
                 </form>
                 {signIn.isError && <AccountFailureNote error={signIn.error} wrong={l} extra={accountFailure(signIn.error).kind === "locked" && l.lockedHint} />}
-                <p className="xs mut2">
-                  {l.forgot} <UiLink href={paths.setPassword()}>{l.setupLink}</UiLink>
-                </p>
+                <p className="xs mut2">{l.forgot}</p>
+                <UiLink className="sm mut2 back" href={paths.setPassword()}>{l.setupLink}</UiLink>
               </>
             )}
             <UiLink className="sm mut2 back" href={paths.home()}>{l.asGuest}</UiLink>

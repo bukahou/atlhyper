@@ -11,30 +11,32 @@ import { fill } from "@/ui/format/template";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, CardBody, Empty, Kv, Note, PageHeader } from "@/ui/primitives/layout";
+import { useCrumbs } from "@/ui/shell/crumbs";
 import { ChangePasswordCard } from "./_parts/ChangePasswordCard";
 
 export default function AccountPage() {
   const { t } = useI18n();
   const a = t.ui.account;
+  useCrumbs([{ label: a.title }]);
   const user = useAuthStore((s) => s.user);
   const loginHref = useLoginHref();
   const hydrated = useHydrated(); // 登录态在 localStorage 里，水合之前不知道是谁
   return (
-    <>
-      <PageHeader title={a.title} />
+    <main className="content">
+      <PageHeader className="c12" title={a.title} />
       {hydrated &&
         (user ? (
-          <div className="col" style={{ gap: 14 }}>
+          <>
             <Profile user={user} />
             {user.kind === "local" && <ChangePasswordCard username={user.username} />}
-          </div>
+          </>
         ) : (
-          <Card>
+          <Card className="c12">
             <Empty>{a.notSignedIn}</Empty>
             <CardBody><Btn variant="primary" href={loginHref}>{a.signIn}</Btn></CardBody>
           </Card>
         ))}
-    </>
+    </main>
   );
 }
 
@@ -46,7 +48,7 @@ function Profile({ user }: { user: UserInfo }) {
   const providers = useQuery({ ...authProvidersQuery(), enabled: social }).data;
   const provider = providers?.find((p) => p.id === user.upstream)?.displayName ?? user.upstream ?? "";
   return (
-    <Card title={user.name}>
+    <Card className="c12" title={user.name}>
       <CardBody>
         <Kv
           rows={[

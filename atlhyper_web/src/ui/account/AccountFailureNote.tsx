@@ -18,7 +18,7 @@ export function AccountFailureNote({ error, wrong, extra }: { error: unknown; wr
   return (
     <Note tone="crit" icon="alert">
       {text}
-      {extra && <> {extra}</>}
+      {extra && <>{t.ui.join.sentence}{extra}</>}
     </Note>
   );
 }

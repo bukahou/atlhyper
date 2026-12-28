@@ -37,7 +37,7 @@ export function ChangePasswordCard({ username }: { username: string }) {
   };
   const done = change.data;
   return (
-    <Card title={a.changeTitle} aside={<span>{a.changeAside}</span>}>
+    <Card className="c12" title={a.changeTitle} aside={<span>{a.changeAside}</span>}>
       <CardBody>
         <form className="col" style={{ gap: 12, maxWidth: 380 }} onSubmit={submit}>
           {/* 给密码管理器认账号用，看不见 */}
@@ -54,7 +54,7 @@ export function ChangePasswordCard({ username }: { username: string }) {
           {done?.signedIn && <Note icon="check">{done.endedSessions > 0 ? fill(a.changedEnded, { n: done.endedSessions }) : a.changed}</Note>}
           {done && !done.signedIn && (
             <Note tone="warn">
-              {a.changedSignInAgain} <UiLink href={paths.login()} onClick={expire}>{a.signIn}</UiLink>
+              {a.changedSignInAgain + t.ui.join.sentence}<UiLink href={paths.login()} onClick={expire}>{a.signIn}</UiLink>
             </Note>
           )}
           {change.isError && <AccountFailureNote error={change.error} extra={accountFailure(change.error).kind === "noAnswer" && a.maybeDone} />}

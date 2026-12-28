@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Btn, Switch, Tag } from "@/ui/primitives/basic";
+import { Btn, Switch } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { LockedAction } from "@/ui/states/Locked";
@@ -28,12 +28,12 @@ export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]
       <Table
         label={m.users}
         columns={[
-          { key: "user", header: m.colUser, width: "minmax(150px,1.3fr)" },
-          { key: "login", header: m.colLogin, width: "108px" },
-          { key: "level", header: m.colLevel, width: "minmax(130px,1fr)" },
+          { key: "user", header: m.colUser, width: "minmax(130px,1.3fr)" },
+          { key: "login", header: m.colLogin, width: "minmax(100px,.9fr)" },
+          { key: "level", header: m.colLevel, width: "minmax(112px,1fr)" },
           { key: "enabled", header: m.colEnabled, width: "50px" },
-          { key: "last", header: m.colLastLogin, width: "minmax(100px,.9fr)" },
-          { key: "ops", header: "", width: "minmax(190px,auto)", align: "right" },
+          { key: "last", header: m.colLastLogin, width: "minmax(80px,.7fr)" },
+          { key: "ops", header: "", width: "minmax(150px,1.6fr)", align: "right" },
         ]}
         rows={users.map((u) => {
           const pinned = u.lastActiveAdmin;
@@ -56,6 +56,7 @@ export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]
                 <span className="two">
                   <span>{m.loginPassword}</span>
                   {!u.passwordSet && <small>{m.passwordNotSet}</small>}
+                  {u.lockedUntil && <small className="lockedat">{fill(m.lockedUntil, { time: shortDateTime(u.lockedUntil, now) })}</small>}
                 </span>
               ),
               level: real ? (
@@ -70,7 +71,7 @@ export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]
               ),
               enabled: <Switch on={u.status === 1} label={u.status === 1 ? t.ui.common.enabled : t.ui.common.disabled} disabled={pinned} onChange={real && !pinned ? (v) => h.onEnabled(u, v) : undefined} />,
               last: <span className="mut2">{u.lastLoginAt ? ago(u.lastLoginAt, now, t.ui.time.ago) : m.neverLoggedIn}</span>,
-              ops: <UserOps user={u} real={real} now={now} {...h} />,
+              ops: <UserOps user={u} real={real} {...h} />,
             },
           };
         })}
@@ -79,19 +80,14 @@ export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]
   );
 }
 
-/** 一行右边能做的：锁着的写到什么时候、能解开；能给设定码的给（没设过密码的、要重置的）；删除 */
-function UserOps({ user: u, real, now, ...h }: { user: UserListItem; real: boolean; now: Date } & UserHandlers) {
+/** 一行右边能做的：锁着的能解开；能给设定码的给（没设过密码的、要重置的）；删除 */
+function UserOps({ user: u, real, ...h }: { user: UserListItem; real: boolean } & UserHandlers) {
   const { t } = useI18n();
   const m = t.ui.members;
   const setup = u.passwordSet ? m.resetPassword : m.giveSetupCode;
   return (
     <span className="row wrap end">
-      {u.lockedUntil && (
-        <>
-          <Tag tone="warn">{fill(m.lockedUntil, { time: shortDateTime(u.lockedUntil, now) })}</Tag>
-          {real ? <Btn small onClick={() => h.onUnlock(u)}>{m.unlock}</Btn> : <LockedAction need="user.manage">{m.unlock}</LockedAction>}
-        </>
-      )}
+      {u.lockedUntil && (real ? <Btn small onClick={() => h.onUnlock(u)}>{m.unlock}</Btn> : <LockedAction need="user.manage">{m.unlock}</LockedAction>)}
       {u.canIssueSetupCode && (real ? <Btn small onClick={() => h.onSetupCode(u)}>{setup}</Btn> : <LockedAction need="user.manage">{setup}</LockedAction>)}
       {u.lastActiveAdmin ? (
         <span className="xs mut2" title={m.lastAdminHint}>{m.lastAdmin}</span>
