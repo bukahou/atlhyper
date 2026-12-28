@@ -849,7 +849,7 @@ master:
 - 网页版、桌面版、手机版 Claude：**Settings → Connectors → Add custom connector**，填上地址，再点 **Connect**。
 - Claude Code：`claude mcp add --transport http atlhyper https://atlhyper.example.com/mcp`，然后在 Claude Code 里输入 `/mcp`。
 
-接着登录 AtlHyper（本地账号、外部账号都行），会有一页写明是哪个程序、用的是哪个账号、它能看到什么。装在你自己电脑上的程序，每次连接都会问。
+接着登录 AtlHyper（本地账号、外部账号都行），会有一页写明是哪个程序、用的是哪个账号、它能看到什么。每次连接都会问。只有刚刚是你自己发起的连接才点允许：别人发来的这种地址，允许了就是把他的程序连到你的账号上。
 
 **它能看到什么**，由这个人当时的等级决定，每次调用都重新核对。程序改不了任何东西，也看不到 Secret 与 ConfigMap 的内容。
 

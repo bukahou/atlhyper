@@ -1759,7 +1759,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 外部程序来连接，允许页打开时：要问什么；以前允许过、还管用的不再问，直接给浏览器要去的地址 */
+        /** 外部程序来连接，允许页打开时：要问什么，以前允许过的也问；请求已经走不下去的，给浏览器要去的地址，由程序说明 */
         post: operations["continueProgramConnection"];
         delete?: never;
         options?: never;

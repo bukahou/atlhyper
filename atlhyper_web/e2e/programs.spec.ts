@@ -49,6 +49,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expect(page.getByText(c.kinds.commits, { exact: true }), "看不到的不写").toHaveCount(0);
         await expect(page.getByText(c.cannotBody)).toBeVisible();
         await expect(page.locator(".connect dd.mono")).toHaveText(connectPrompt.returnsTo);
+        await expect(page.getByText(c.onlyIfYou)).toBeVisible();
         await expectFits(page);
         backend.on("POST /api/v2/auth/connect/allow", { message: "ok", data: { redirectUrl: `${CALLBACK}?code=placeholder` } });
         await page.getByRole("button", { name: c.allow, exact: true }).click();
@@ -57,11 +58,12 @@ for (const language of ["zh", "ja", "en"] as const) {
         expect(backend.callsTo("POST /api/v2/auth/connect/allow").map((x) => x.body)).toEqual([{ ticket: connectPrompt.ticket, accountId: connectPrompt.account.id }]);
       });
 
-      test("结果送去本机的程序：多提醒一句；点拒绝也回到程序", async ({ page, app, backend, t }) => {
+      test("结果送去本机的程序：写明；点拒绝也回到程序", async ({ page, app, backend, t }) => {
         const c = t.ui.programs.connect;
         backend.on("POST /api/v2/auth/connect/request", { message: "ok", data: { prompt: { ...connectPrompt, returnsTo: "localhost:53682", returnsToThisComputer: true } } });
         await app.open(here);
         await expect(page.getByText(fill(c.thisComputer, { host: "localhost:53682" }))).toBeVisible();
+        await expect(page.getByText(c.onlyIfYou)).toBeVisible();
         await expectFits(page);
         backend.on("POST /api/v2/auth/connect/deny", { message: "ok", data: { redirectUrl: `${CALLBACK}?error=access_denied` } });
         await page.getByRole("button", { name: c.deny, exact: true }).click();
@@ -193,7 +195,7 @@ test("换一个账号：退出现在的登录，去登录页，带着这次连�
   expect(backend.callsTo("POST /api/v2/auth/session/logout")).toHaveLength(1);
 });
 
-test("以前允许过的不再问，直接回到程序", async ({ page, app, backend }) => {
+test("没有要问的（请求已经走不下去）：直接回到程序，由它说明", async ({ page, app, backend }) => {
   await answerCallback(page);
   backend.on("POST /api/v2/auth/connect/request", { message: "ok", data: { redirectUrl: `${CALLBACK}?code=again` } });
   await app.open(here).catch(() => {}); // 打开就跳走了

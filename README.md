@@ -850,7 +850,7 @@ The endpoint is `https://atlhyper.example.com/mcp`, on the same port and host na
 - Claude on the web, desktop and mobile: **Settings → Connectors → Add custom connector**, paste the address, then **Connect**.
 - Claude Code: `claude mcp add --transport http atlhyper https://atlhyper.example.com/mcp`, then `/mcp` in Claude Code.
 
-You sign in to AtlHyper, with a local or an external account, and a page shows which program is asking, which account is in use and what the program will see. A program that runs on your own computer is asked about every time.
+You sign in to AtlHyper, with a local or an external account, and a page shows which program is asking, which account is in use and what the program will see. AtlHyper asks every time a program connects. Allow it only if you started the connection yourself just now: a link to that page that somebody sends you would connect their program to your account.
 
 **What it can see** follows the current level of the person, checked on every call. A program can never change anything, and never sees what is in Secrets and ConfigMaps.
 

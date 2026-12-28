@@ -39,7 +39,7 @@ type ConnectPrompt struct {
 
 // ConnectStep 接着走的结果：两个恰好一个不为空
 type ConnectStep struct {
-	// RedirectURL 浏览器要去的地址：以前允许过、还管用的不再问
+	// RedirectURL 浏览器要去的地址：不用问了：请求已经走不下去，回到程序那边说明
 	RedirectURL string         `json:"redirectUrl,omitempty"`
 	Prompt      *ConnectPrompt `json:"prompt,omitempty"`
 }

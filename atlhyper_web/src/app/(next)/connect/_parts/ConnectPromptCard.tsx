@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 问的内容：哪个程序（主机名最显眼，自称的名字写明没核实过）、用的是哪个账号、它能看什么、不能做什么、允许之后回到哪里。
+ * 问的内容：哪个程序（主机名最显眼，自称的名字写明没核实过）、用的是哪个账号、它能看什么、不能做什么、允许之后回到哪里；
+ * 只有刚刚是自己发起的才点允许（别人能把他那边发起的连接地址发过来）。
  * 停太久、换了账号时后端要求重新看一遍：重新取一次，再问
  */
 import { useState } from "react";
@@ -78,7 +79,8 @@ export function ConnectPromptCard({ prompt, request, notice, askAgain }: Props) 
           </>
         )}
       </dl>
-      {prompt.returnsToThisComputer && <Note tone="warn" icon="alert">{fill(c.thisComputer, { host: prompt.returnsTo })}</Note>}
+      {prompt.returnsToThisComputer && <p className="sm mut">{fill(c.thisComputer, { host: prompt.returnsTo })}</p>}
+      <Note tone="warn" icon="alert">{c.onlyIfYou}</Note>
       {leaving ? (
         <p className="mut">{fill(c.leaving, { host: prompt.returnsTo })}</p>
       ) : (

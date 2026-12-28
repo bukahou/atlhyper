@@ -91,8 +91,9 @@ func TestPrograms_RoundTrip(t *testing.T) {
 	}
 }
 
-// 第一次问，之后网页版的不再问；送回本机的程序证明不了自己是谁，每次都问，页面要多提醒一句
-func TestPrograms_AskedOnceExceptOnThisComputer(t *testing.T) {
+// 每一次连接都问，以前允许过也一样：不然别人把自己那边发起的连接地址发过来，登录着的人一打开就替他连上了。
+// 送回本机的程序证明不了自己是谁，页面要写明
+func TestPrograms_AskedEveryTime(t *testing.T) {
 	r := newProgramRig(t)
 	alice, _ := r.local("alice")
 	count := func(p programaccesstest.Program) (asked int) {
@@ -119,7 +120,7 @@ func TestPrograms_AskedOnceExceptOnThisComputer(t *testing.T) {
 		}
 		return asked
 	}
-	if n := count(programaccesstest.Web); n != 1 {
+	if n := count(programaccesstest.Web); n != 2 {
 		t.Errorf("网页版的问了 %d 次", n)
 	}
 	if n := count(programaccesstest.Desktop); n != 2 {
