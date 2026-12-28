@@ -127,6 +127,7 @@ func testRouterWithStub(t *testing.T) (*Router, http.Handler, *stubRouterSvc) {
 	}}
 	r := NewRouter(svc, &database.DB{Audit: stubAudit{}}, stubAI{}, nil, stubGitHub{}, stubSessions{svc: svc})
 	r.SetExternalLogin(&externallogin.ExternalLogin{})
+	r.SetPrograms(programsOff{}, nil)
 	return r, r.Handler(), svc
 }
 
@@ -358,8 +359,8 @@ func TestRoutes_GuestCannotWrite(t *testing.T) {
 			t.Errorf("访客 %s = %d, want 401", key, got)
 		}
 	}
-	if signedIn != 2 {
-		t.Errorf("要登录、不看等级的写接口有 %d 个：只该是改自己的密码与确认是本人", signedIn)
+	if signedIn != 7 {
+		t.Errorf("要登录、不看等级的写接口有 %d 个：只该是改自己的密码、确认是本人，与自己的外部程序（问什么、允许、拒绝、断开一个、断开全部）", signedIn)
 	}
 }
 
@@ -384,8 +385,8 @@ func TestRoutes_PrivilegedNonGetAudited(t *testing.T) {
 		minLevel[g.Permission] = g.MinLevel
 	}
 	for _, s := range r.specs {
-		// 交口令、设定码的：一律审计，而且不记请求体
-		if key := s.method + " " + s.path; (s.signedIn || key == "POST /api/v2/user/login" || key == "POST /api/v2/auth/setup") && (!s.audited || !s.credentials) {
+		// 交口令、设定码、允许凭证的：一律审计，而且不记请求体。允许页「问什么」不改动什么，不审计
+		if key := s.method + " " + s.path; (s.signedIn && s.method != http.MethodGet && key != "POST /api/v2/auth/connect/request" || key == "POST /api/v2/user/login" || key == "POST /api/v2/auth/setup") && (!s.audited || !s.credentials) {
 			t.Errorf("要审计、不记请求体: %s", key)
 		}
 		if s.method == http.MethodGet || s.perm == "" {

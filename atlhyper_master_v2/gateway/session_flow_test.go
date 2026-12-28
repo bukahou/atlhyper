@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
+	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
@@ -40,7 +41,7 @@ func newSessionFlow(t *testing.T) *sessionFlow {
 		IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour, Now: func() time.Time { return f.now }}, db.AuthSessions)
 	accounts := localaccountstest.New(t, db, mgr, func(c *localaccounts.Config) { c.Now = func() time.Time { return f.now } })
 	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: db.User, IdentityRepo: db.UserIdentity, LocalAccounts: accounts, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken})
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, mgr, accounts), nil, nil,
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, mgr, accounts, programaccesstest.Off(t, db)), nil, nil,
 		operations.NewServiceAccountService(db.ServiceAccount, db.APIToken))
 	alice, err := db.User.GetByID(context.Background(), localaccountstest.Member(t, accounts, "alice", "placeholder-pass", 1))
 	if err != nil {
@@ -49,6 +50,7 @@ func newSessionFlow(t *testing.T) *sessionFlow {
 	f.alice = alice
 	router := NewRouter(svc, db, stubAI{}, nil, stubGitHub{}, mgr)
 	router.SetLocalAccounts(accounts)
+	router.SetPrograms(programaccesstest.Off(t, db), nil)
 	f.h = router.Handler()
 	return f
 }

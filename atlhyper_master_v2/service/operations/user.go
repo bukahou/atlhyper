@@ -6,7 +6,9 @@
 //  2. 不能发给自己、别的管理员、用外部账号登录的（没有密码）；服务账号不归这里管
 //  3. 有人成了管理员，他手里没用掉的设定码作废：发出去时他还不是
 //
-// 「至少留一个启用中的管理员」写在改库的语句里（database.UserRepository）
+// 「至少留一个启用中的管理员」写在改库的语句里（database.UserRepository）。
+//
+// 他连着的外部程序（经 MCP）不随网页登录一起失效，停用、重新启用、删除时在这里断开；没断干净是失败（ProgramsKept），可以再做一次
 package operations
 
 import (
@@ -37,6 +39,14 @@ type LocalAccounts interface {
 	Delete(ctx context.Context, actorID, userID int64, disable func(ctx context.Context) error) error
 }
 
+// MemberPrograms 成员连着的外部程序（auth/programaccess.ProgramAccess 满足）
+type MemberPrograms interface {
+	// DisconnectAll 断开他的全部程序，可以重复调；返回错误 = 可能没断干净
+	DisconnectAll(ctx context.Context, userID int64) error
+	// EraseUser 连同允许的记录一起清掉；账号要先停用
+	EraseUser(ctx context.Context, userID int64) error
+}
+
 var memberLog = logger.Module("Members")
 
 // UserService 成员管理的写入操作
@@ -44,11 +54,12 @@ type UserService struct {
 	users    database.UserRepository
 	sessions MemberSessions
 	accounts LocalAccounts
+	programs MemberPrograms
 }
 
 // NewUserService 创建 UserService
-func NewUserService(users database.UserRepository, sessions MemberSessions, accounts LocalAccounts) *UserService {
-	return &UserService{users: users, sessions: sessions, accounts: accounts}
+func NewUserService(users database.UserRepository, sessions MemberSessions, accounts LocalAccounts, programs MemberPrograms) *UserService {
+	return &UserService{users: users, sessions: sessions, accounts: accounts, programs: programs}
 }
 
 // CreateMember 建一个本地账号并发给他设口令的码（管理员不知道、也定不了他的口令）。
@@ -118,10 +129,10 @@ func (s *UserService) ChangeUserRole(ctx context.Context, by model.Operator, use
 	return nil
 }
 
-// ChangeUserStatus 启用或停用；停用时同时作废这个用户的全部网页登录，重新启用也不复活
+// ChangeUserStatus 启用或停用；停用时同时作废这个用户的全部网页登录、断开他连着的外部程序，重新启用也不复活
 func (s *UserService) ChangeUserStatus(ctx context.Context, by model.Operator, userID int64, status int) error {
 	if status == database.UserStatusActive {
-		return s.users.ChangeStatus(ctx, userID, status)
+		return s.enable(ctx, userID)
 	}
 	if userID == by.UserID {
 		return &model.MemberProtected{Reason: model.ProtectedSelf}
@@ -132,10 +143,27 @@ func (s *UserService) ChangeUserStatus(ctx context.Context, by model.Operator, u
 	if _, err := s.sessions.RevokeUser(ctx, userID, database.SessionRevokeUserDisabled); err != nil {
 		return fmt.Errorf("停用后作废登录: %w", err)
 	}
+	if err := s.programs.DisconnectAll(ctx, userID); err != nil { // 停用着的时候每次核对都会被拒；不断开的话，重新启用就又能用了
+		return &model.ProgramsKept{Err: err}
+	}
 	return nil
 }
 
-// DeleteUser 删除用户，连同它的全部登录。本地账号的口令与设定码一起清；第三方账号的外部身份一起删，
+// enable 停用着的，启用之前再断开一次：停用那一次可能没断干净，启用了它们就又能用了
+func (s *UserService) enable(ctx context.Context, userID int64) error {
+	target, err := s.member(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if target.Status != database.UserStatusActive {
+		if err := s.programs.DisconnectAll(ctx, userID); err != nil {
+			return &model.ProgramsKept{Err: err}
+		}
+	}
+	return s.users.ChangeStatus(ctx, userID, database.UserStatusActive)
+}
+
+// DeleteUser 删除用户，连同它的全部登录与连着的外部程序。本地账号的口令与设定码一起清；第三方账号的外部身份一起删，
 // 同一个外部身份之后再登录是一个新的 0 级账号。做到一半失败时账号停在停用，再删一次接着做
 func (s *UserService) DeleteUser(ctx context.Context, by model.Operator, userID int64) error {
 	if userID == by.UserID {
@@ -145,12 +173,25 @@ func (s *UserService) DeleteUser(ctx context.Context, by model.Operator, userID 
 	if err != nil {
 		return err
 	}
-	if target.Kind != database.UserKindLocal {
-		return s.users.Delete(ctx, userID)
+	retire := func(ctx context.Context) error { return s.retire(ctx, userID) }
+	if target.Kind == database.UserKindLocal {
+		return s.accounts.Delete(ctx, by.UserID, userID, retire)
 	}
-	return s.accounts.Delete(ctx, by.UserID, userID, func(ctx context.Context) error {
-		return s.users.ChangeStatus(ctx, userID, database.UserStatusDisabled)
-	})
+	if err := retire(ctx); err != nil {
+		return err
+	}
+	return s.users.Delete(ctx, userID)
+}
+
+// retire 删之前：先停用（带着「至少留一个管理员」的条件），再清掉他连着的程序 —— 反过来的话，清的同时程序又能连上来
+func (s *UserService) retire(ctx context.Context, userID int64) error {
+	if err := s.users.ChangeStatus(ctx, userID, database.UserStatusDisabled); err != nil {
+		return err
+	}
+	if err := s.programs.EraseUser(ctx, userID); err != nil {
+		return &model.ProgramsKept{Err: err}
+	}
+	return nil
 }
 
 // UnlockUser 解开一个本地账号连续输错的锁定

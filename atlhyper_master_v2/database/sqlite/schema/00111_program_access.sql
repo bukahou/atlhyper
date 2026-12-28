@@ -68,3 +68,10 @@ CREATE TABLE idp_mcp_consents (
 CREATE INDEX idp_mcp_consents_grant ON idp_mcp_consents (user_id, client_id, resource);
 INSERT INTO idp_schema_versions (component, version) VALUES ('mcpaccess', 1);
 -- kernel:end
+
+-- +goose Down
+DROP TABLE idp_mcp_consents;
+DROP TABLE idp_mcp_refresh_tokens;
+DROP TABLE idp_mcp_auth_codes;
+DROP TABLE idp_mcp_requests;
+DELETE FROM idp_schema_versions WHERE component = 'mcpaccess';

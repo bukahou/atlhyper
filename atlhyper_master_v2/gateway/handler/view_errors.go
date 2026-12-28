@@ -98,6 +98,16 @@ const (
 	CodeUsernameTaken ViewErrorCode = "username_taken"
 	// CodeSetupCodesKept 等级已经改了，但他手里没用掉的设定码没作废成：再做一次
 	CodeSetupCodesKept ViewErrorCode = "setup_codes_kept"
+	// CodeProgramsKept 他连着的外部程序没断干净，这件事停在了半路：再做一次
+	CodeProgramsKept ViewErrorCode = "programs_kept"
+	// CodeConnectExpired 外部程序的这次连接过期了（发起之后 10 分钟），或地址不对：回到程序里重新连接
+	CodeConnectExpired ViewErrorCode = "connect_expired"
+	// CodeConnectPromptChanged 在允许页上停了超过 5 分钟，或内容变了；CodeConnectAccountChanged 这期间换了账号：都要重新看一遍
+	CodeConnectPromptChanged  ViewErrorCode = "connect_prompt_changed"
+	CodeConnectAccountChanged ViewErrorCode = "connect_account_changed"
+	// CodeConnectInvalid 程序发来的请求不对，或不信任它；CodeConnectProgramUnavailable 读不到它的说明文件
+	CodeConnectInvalid            ViewErrorCode = "connect_invalid"
+	CodeConnectProgramUnavailable ViewErrorCode = "connect_program_unavailable"
 	// CodeRateLimited 同一件事刚做过、还没到下一次（如接入体检的立刻重查，同一服务 1 分钟一次），
 	// 或请求太多（同一调用者调会发 Agent 指令的接口太频繁、集群排着的查询满了）；响应头 Retry-After 给秒数
 	CodeRateLimited ViewErrorCode = "rate_limited"

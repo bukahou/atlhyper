@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"sync"
 	"syscall"
 	"time"
 
@@ -81,13 +80,6 @@ func (m *Master) Run(ctx context.Context) error {
 		return fmt.Errorf("failed to start agentsdk: %w", err)
 	}
 
-	// 启动 MCP 入口（未启用时跳过）：在网关之前，健康检查一能回就已经在监听
-	if m.mcpEntry != nil {
-		if err := m.mcpEntry.Start(); err != nil {
-			return fmt.Errorf("failed to start mcp entry: %w", err)
-		}
-	}
-
 	// 外部登录在后台取上游的发现文档：取不到只是暂时用不了它，不影响启动与健康检查
 	if m.externalLogin != nil {
 		m.externalLogin.Start()
@@ -95,6 +87,8 @@ func (m *Master) Run(ctx context.Context) error {
 
 	// 本地账号：后台定时清掉过期的计数、设定码
 	m.localAccounts.Start()
+	// 外部程序的连接：后台定时清掉过期的请求、授权码与令牌
+	m.programs.Start()
 
 	// 启动 Gateway
 	if err := m.gateway.Start(); err != nil {
@@ -109,7 +103,6 @@ func (m *Master) Run(ctx context.Context) error {
 	log.Info("Master 启动成功",
 		"gateway_port", config.GlobalConfig.Server.GatewayPort,
 		"agentsdk_port", config.GlobalConfig.Server.AgentSDKPort,
-		"mcp_port", config.GlobalConfig.MCP.Port,
 	)
 
 	// 等待退出信号
@@ -128,25 +121,15 @@ func (m *Master) Stop() error {
 		log.Error("停止剖析端口失败", "err", err)
 	}
 
-	// 停止 MCP 入口与 Gateway：互不相干，一起停（各自要等进行中的请求收尾）
-	var entries sync.WaitGroup
-	if m.mcpEntry != nil {
-		entries.Go(func() {
-			if err := m.mcpEntry.Stop(); err != nil {
-				log.Error("停止 MCP 入口失败", "err", err)
-			}
-		})
+	// 停止 Gateway（MCP 入口也在它的端口上）
+	if err := m.gateway.Stop(); err != nil {
+		log.Error("停止 Gateway 失败", "err", err)
 	}
-	entries.Go(func() {
-		if err := m.gateway.Stop(); err != nil {
-			log.Error("停止 Gateway 失败", "err", err)
-		}
-	})
-	entries.Wait()
 	if m.externalLogin != nil {
 		m.externalLogin.Stop()
 	}
 	m.localAccounts.Stop()
+	m.programs.Stop()
 
 	// 停止 AgentSDK：在 Gateway 之后，页面还在等的查询要靠它收结果
 	if err := m.agentSDK.Stop(); err != nil {

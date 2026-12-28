@@ -99,7 +99,8 @@ export function updateUserRoleMutation() {
 export function updateUserStatusMutation() {
   return mutationOptions({
     mutationFn: (change: Parameters<typeof updateUserStatus>[0]) => updateUserStatus(change),
-    onSuccess: (_updated, _change, _onMutateResult, context) => invalidateUserList(context.client),
+    // 没成也重取：有一种没成是「停用了，他连着的外部程序没断干净」
+    onSettled: (_updated, _error, _change, _onMutateResult, context) => invalidateUserList(context.client),
   });
 }
 
@@ -107,7 +108,7 @@ export function updateUserStatusMutation() {
 export function deleteUserMutation() {
   return mutationOptions({
     mutationFn: (userId: number) => deleteUser(userId),
-    onSuccess: (_deleted, _userId, _onMutateResult, context) => invalidateUserList(context.client),
+    onSettled: (_deleted, _error, _userId, _onMutateResult, context) => invalidateUserList(context.client),
   });
 }
 

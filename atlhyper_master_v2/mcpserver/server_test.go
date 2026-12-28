@@ -94,6 +94,7 @@ type harness struct {
 	clusters *fakeClusters
 	audit    *auditRecorder
 	auth     *fakeAuthenticator
+	programs *fakePrograms
 	seen     *[]string // 工具处理函数收到的「集群|参数」
 }
 
@@ -139,7 +140,8 @@ func newHarness(t *testing.T, mutate func(*Config)) *harness {
 			tokenLevel0: {UserID: 7, Username: "svc-zero", Level: 0, TokenName: "t0"},
 			tokenLevel1: {UserID: 8, Username: "svc-one", Level: 1, TokenName: "t1"},
 		}},
-		seen: &seen,
+		programs: &fakePrograms{users: map[string]*database.User{}},
+		seen:     &seen,
 	}
 	base, err := toolbase.NewToolBase(reg, h.audit, toolbase.Options{})
 	if err != nil {
@@ -150,6 +152,7 @@ func newHarness(t *testing.T, mutate func(*Config)) *harness {
 		Tools:          reg,
 		Base:           base,
 		Authenticator:  h.auth,
+		Programs:       h.programs,
 		Clusters:       h.clusters,
 		Audit:          h.audit,
 		Allowed:        testAllowed,
@@ -520,7 +523,7 @@ func TestNewServer_RejectsBadExposure(t *testing.T) {
 			t.Fatal(err)
 		}
 		return Config{
-			Tools: reg, Base: tb, Authenticator: &fakeAuthenticator{}, Clusters: &fakeClusters{},
+			Tools: reg, Base: tb, Authenticator: &fakeAuthenticator{}, Programs: &fakePrograms{}, Clusters: &fakeClusters{},
 			Audit: &auditRecorder{}, Allowed: testAllowed, Levels: []int{0},
 		}
 	}
@@ -551,6 +554,12 @@ func TestNewServer_RejectsBadExposure(t *testing.T) {
 	cfg.Authenticator = nil
 	if _, err := newServer(cfg, nil); err == nil {
 		t.Error("没有令牌校验器应失败")
+	}
+
+	cfg = base()
+	cfg.Programs = nil
+	if _, err := newServer(cfg, nil); err == nil {
+		t.Error("没有外部程序那一侧应失败")
 	}
 
 	cfg = base()

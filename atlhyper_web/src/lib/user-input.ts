@@ -32,7 +32,7 @@ export function newUserBody(draft: NewUserDraft): components["schemas"]["NewUser
   };
 }
 
-export type UserWriteFailure = "usernameTaken" | "lastAdmin" | "protected" | "disabled" | "codesKept" | "notFound" | "invalidInput" | "unknown";
+export type UserWriteFailure = "usernameTaken" | "lastAdmin" | "protected" | "disabled" | "codesKept" | "programsKept" | "notFound" | "invalidInput" | "unknown";
 
 const BY_CODE: Partial<Record<components["schemas"]["ViewErrorCode"], UserWriteFailure>> = {
   username_taken: "usernameTaken",
@@ -40,6 +40,7 @@ const BY_CODE: Partial<Record<components["schemas"]["ViewErrorCode"], UserWriteF
   member_protected: "protected",
   account_disabled: "disabled",
   setup_codes_kept: "codesKept",
+  programs_kept: "programsKept",
   not_found: "notFound",
 };
 

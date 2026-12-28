@@ -84,6 +84,11 @@ func Authenticate(verifier AccessVerifier) func(http.Handler) http.Handler {
 	}
 }
 
+// PrincipalNow 现在再认一次发请求的是谁（Authenticate 认人在读请求体之前，那之后登录可能已经被作废）
+func PrincipalNow(r *http.Request, verifier AccessVerifier) Principal {
+	return resolvePrincipal(r.Context(), verifier, r.Header.Get("Authorization"))
+}
+
 func resolvePrincipal(ctx context.Context, verifier AccessVerifier, authHeader string) Principal {
 	if authHeader == "" {
 		return Principal{Level: RoleMember}
@@ -118,11 +123,12 @@ func RequirePermission(perm Permission, next http.HandlerFunc) http.HandlerFunc 
 			writeAuthError(w, http.StatusForbidden, "", "权限不足")
 			return
 		}
-		writeGuestRefused(w, p)
+		WriteSignInRequired(w, p)
 	}
 }
 
-func writeGuestRefused(w http.ResponseWriter, p Principal) {
+// WriteSignInRequired 没登录、登录失效、暂时核对不了，各写各的回答；p 是访客
+func WriteSignInRequired(w http.ResponseWriter, p Principal) {
 	switch p.Rejected {
 	case "":
 		writeAuthError(w, http.StatusUnauthorized, CodeLoginRequired, "未登录，请先登录")
@@ -133,11 +139,11 @@ func writeGuestRefused(w http.ResponseWriter, p Principal) {
 	}
 }
 
-// RequireSignedIn 要登录、不看等级：只碰本人自己的账号的接口（改自己的密码、确认是本人）
+// RequireSignedIn 要登录、不看等级：只碰本人自己的账号的接口（改自己的密码、确认是本人、自己连着的外部程序）
 func RequireSignedIn(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if p := GetPrincipal(r.Context()); p.IsGuest() {
-			writeGuestRefused(w, p)
+			WriteSignInRequired(w, p)
 			return
 		}
 		next(w, r)

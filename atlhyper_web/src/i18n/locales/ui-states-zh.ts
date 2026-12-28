@@ -144,6 +144,12 @@ export const statesZh = {
     last_admin: "这是最后一个启用中的管理员",
     username_taken: "账号已被占用",
     setup_codes_kept: "等级已改，但以前的设定码没作废掉",
+    programs_kept: "以前连着的外部程序可能没断干净",
+    connect_expired: "这次连接已经过期",
+    connect_prompt_changed: "在允许页上停得太久",
+    connect_account_changed: "这期间换了账号",
+    connect_invalid: "程序发来的请求不对，或不信任它",
+    connect_program_unavailable: "读不到这个程序的说明",
     session_replaced: "登录刚换成新的一条，请再试一次",
   } satisfies Record<ViewErrorCode, string>,
 };

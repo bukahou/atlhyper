@@ -65,7 +65,7 @@ func newIncidentHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	server, err := newServer(Config{
-		Version: "test", Tools: reg, Base: base, Authenticator: h.auth, Clusters: h.clusters, Audit: h.audit,
+		Version: "test", Tools: reg, Base: base, Authenticator: h.auth, Programs: &fakePrograms{}, Clusters: h.clusters, Audit: h.audit,
 		Allowed: func(level int, permission string) bool {
 			return middleware.Allowed(level, middleware.Permission(permission))
 		},

@@ -88,7 +88,8 @@ func TestLoad_Defaults(t *testing.T) {
 		{"Session.AccessTTL", c.Session.AccessTTL, 15 * time.Minute},
 		{"Session.IdleTimeout", c.Session.IdleTimeout, 7 * 24 * time.Hour},
 		{"Session.MaxLifetime", c.Session.MaxLifetime, 30 * 24 * time.Hour},
-		{"MCP.Port", c.MCP.Port, 0},
+		{"MCP.Enabled", c.MCP.Enabled, false},
+		{"MCP.TrustedPrograms", len(c.MCP.TrustedPrograms), 0},
 		{"MCP.RateLimitPerMinute", c.MCP.RateLimitPerMinute, 120},
 		{"MCP.MaxResultChars", c.MCP.MaxResultChars, 20000},
 		{"Telemetry.OTLPEndpoint", c.Telemetry.OTLPEndpoint, ""},
@@ -149,7 +150,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_OIDC_CLIENT_SECRET": "secret-placeholder", "MASTER_OIDC_COOKIE_SECRET": "cookie-secret-placeholder-32-bytes-long",
 		"MASTER_OIDC_PROVIDER_ID": "example", "MASTER_OIDC_DISPLAY_NAME": "Example ID", "MASTER_OIDC_IDENTITY_KEY": "https://old.example.com/",
 		"MASTER_OIDC_ALLOWED_EMAILS": " Alice@Example.com, bob@example.org ,", "MASTER_OIDC_ALLOWED_DOMAINS": "Example.NET",
-		"MASTER_MCP_PORT": "8090", "MASTER_MCP_RATE_LIMIT_PER_MINUTE": "30", "MASTER_MCP_MAX_RESULT_CHARS": "5000",
+		"MASTER_MCP_ENABLED": "true", "MASTER_MCP_TRUSTED_PROGRAMS": "https://a.example.com/oauth/, https://b.example.com/", "MASTER_MCP_RATE_LIMIT_PER_MINUTE": "30", "MASTER_MCP_MAX_RESULT_CHARS": "5000",
 		"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector.example.com:4317", "OTEL_SERVICE_NAME": "atlhyper-test",
 		"POD_NAMESPACE": "atlhyper-qa", "POD_NAME": "atlhyper-controller-0",
 		"MASTER_ENCRYPTION_PREVIOUS_KEYS":         "old-key-placeholder-a, old-key-placeholder-b",
@@ -199,7 +200,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_AI_BEDROCK_REGION":                   {c.AI.BedrockRegion, "us-east-1"},
 		"MASTER_AI_GITHUB_PRIVATE_REPOS":             {[]string(c.AI.GitHubPrivateRepos), []string{"example-org/a", "example-org/b"}},
 		"MASTER_AI_SEED_*":                           {c.AI.Seed, AISeed{Provider: "ollama", Name: "local", APIKey: "key-placeholder", Model: "m", BaseURL: "http://ollama.example.com"}},
-		"MASTER_MCP_*":                               {c.MCP, MCPConfig{Port: 8090, RateLimitPerMinute: 30, MaxResultChars: 5000}},
+		"MASTER_MCP_*":                               {c.MCP, MCPConfig{Enabled: true, TrustedPrograms: CSVList{"https://a.example.com/oauth/", "https://b.example.com/"}, RateLimitPerMinute: 30, MaxResultChars: 5000}},
 		"MASTER_ENCRYPTION_PREVIOUS_KEYS":            {[]string(c.Encryption.PreviousKeys), []string{"old-key-placeholder-a", "old-key-placeholder-b"}},
 		"MASTER_ENCRYPTION_DISCARD_UNDECRYPTABLE":    {c.Encryption.DiscardUndecryptable, "0123456789abcdef"},
 		"GITHUB_APP_ID":                              {c.GitHub.AppID, int64(42)},
@@ -282,7 +283,7 @@ func TestLoad_ExternalLoginRequires(t *testing.T) {
 	}
 }
 
-// 不再读的两个变量还填着：照常启动，日志里各说一句现在怎么做
+// 不再读的变量还填着：照常启动，日志里各说一句现在怎么做
 func TestLoadConfig_MentionsRetiredVariables(t *testing.T) {
 	clearEnv(t)
 	setRequired(t)
@@ -295,8 +296,11 @@ func TestLoadConfig_MentionsRetiredVariables(t *testing.T) {
 	}
 	t.Setenv("MASTER_OIDC_REDIRECT_URL", "https://atlhyper.example.com/old")
 	t.Setenv("MASTER_OIDC_COOKIE_SECURE", "false")
+	t.Setenv("MASTER_MCP_PORT", "8090")
+	t.Setenv("MASTER_MCP_OAUTH_RESOURCE", "https://mcp.example.com/mcp")
 	LoadConfig()
-	for _, want := range []string{"MASTER_OIDC_REDIRECT_URL", "MASTER_OIDC_PROVIDER_ID", "MASTER_OIDC_COOKIE_SECURE"} {
+	for _, want := range []string{"MASTER_OIDC_REDIRECT_URL", "MASTER_OIDC_PROVIDER_ID", "MASTER_OIDC_COOKIE_SECURE",
+		"variable=MASTER_MCP_PORT", "MASTER_MCP_ENABLED=true", "variable=MASTER_MCP_OAUTH_RESOURCE"} {
 		if !strings.Contains(records.String(), want) {
 			t.Errorf("日志里应提到 %s：%s", want, records.String())
 		}
@@ -371,77 +375,41 @@ func TestLoad_EncryptionKeyTooShortFails(t *testing.T) {
 	}
 }
 
-// testMCPOAuth MCP 入口当资源服务器的三项（占位地址）
-var testMCPOAuth = map[string]string{
-	"MASTER_MCP_PORT":           "8090",
-	"MASTER_MCP_OAUTH_ISSUER":   "https://id.example.com",
-	"MASTER_MCP_OAUTH_JWKS_URL": "https://id.example.com/jwks",
-	"MASTER_MCP_OAUTH_RESOURCE": "https://mcp.example.com/mcp",
-}
-
-// 三项都不配 = 关闭；三项都配且合法 = 开启，值原样取到
-func TestLoad_MCPOAuth(t *testing.T) {
-	clearEnv(t)
-	setRequired(t)
-	if c := mustLoad(t); c.MCP.OAuth.Enabled() {
-		t.Fatalf("三项都不配时应关闭：%+v", c.MCP.OAuth)
+// 打开 MCP 入口时 MASTER_PUBLIC_URL 要是成员打开的 https 地址：没填、是 http（本机除外）、带路径都启动失败并写清；关着时不管它
+func TestLoad_MCPNeedsPublicURL(t *testing.T) {
+	load := func(enabled, address string) error {
+		clearEnv(t)
+		setRequired(t)
+		t.Setenv("MASTER_MCP_ENABLED", enabled)
+		t.Setenv("MASTER_PUBLIC_URL", address)
+		_, err := Load()
+		return err
 	}
-	for k, v := range testMCPOAuth {
-		t.Setenv(k, v)
+	for _, good := range []string{"https://atlhyper.example.com", "https://atlhyper.example.com/", "https://atlhyper.example.com:8443", "http://localhost:8080", "http://127.0.0.1:8080", "http://[::1]:8080"} {
+		if err := load("true", good); err != nil {
+			t.Errorf("%s 应能启动：%v", good, err)
+		}
 	}
-	c := mustLoad(t)
-	want := MCPOAuthConfig{Issuer: "https://id.example.com", JWKSURL: "https://id.example.com/jwks", Resource: "https://mcp.example.com/mcp"}
-	if !c.MCP.OAuth.Enabled() || c.MCP.OAuth != want {
-		t.Fatalf("MCP.OAuth = %+v, want %+v（开启）", c.MCP.OAuth, want)
+	for address, why := range map[string]string{
+		"":                                   "没有填",
+		"http://atlhyper.example.com":        "http",
+		"https://atlhyper.example.com/ops":   "路径",
+		"https://atlhyper.example.com?x=1":   "路径",
+		"https://alice@atlhyper.example.com": "路径",
+		"atlhyper.example.com":               "协议",
+		"http://localhost.example.com":       "http",
+	} {
+		err := load("true", address)
+		if err == nil || !strings.Contains(err.Error(), "MASTER_PUBLIC_URL") || !strings.Contains(err.Error(), "MASTER_MCP_ENABLED") || !strings.Contains(err.Error(), why) {
+			t.Errorf("%q 应启动失败、指出两个变量与原因（%s），实际 %v", address, why, err)
+		}
+		if err := load("false", address); err != nil {
+			t.Errorf("没打开时不管 %q：%v", address, err)
+		}
 	}
-}
-
-// 配了就要三项都配且格式合法；MCP 入口没开却配了也启动失败。错误里指出变量名
-func TestLoad_MCPOAuthInvalid(t *testing.T) {
-	cases := []struct {
-		name string
-		env  map[string]string
-		key  string
-	}{
-		{"只配签发方", map[string]string{"MASTER_MCP_OAUTH_JWKS_URL": "", "MASTER_MCP_OAUTH_RESOURCE": ""}, "MASTER_MCP_OAUTH_JWKS_URL"},
-		{"缺资源地址", map[string]string{"MASTER_MCP_OAUTH_RESOURCE": ""}, "MASTER_MCP_OAUTH_RESOURCE"},
-		{"资源地址结尾斜杠", map[string]string{"MASTER_MCP_OAUTH_RESOURCE": "https://mcp.example.com/mcp/"}, "MASTER_MCP_OAUTH_RESOURCE"},
-		{"资源地址只有主机加斜杠", map[string]string{"MASTER_MCP_OAUTH_RESOURCE": "https://mcp.example.com/"}, "MASTER_MCP_OAUTH_RESOURCE"},
-		{"资源地址带查询", map[string]string{"MASTER_MCP_OAUTH_RESOURCE": "https://mcp.example.com/mcp?x=1"}, "MASTER_MCP_OAUTH_RESOURCE"},
-		{"资源地址带片段", map[string]string{"MASTER_MCP_OAUTH_RESOURCE": "https://mcp.example.com/mcp#a"}, "MASTER_MCP_OAUTH_RESOURCE"},
-		{"资源地址路径里有特殊字符", map[string]string{"MASTER_MCP_OAUTH_RESOURCE": "https://mcp.example.com/m%20cp"}, "MASTER_MCP_OAUTH_RESOURCE"},
-		{"资源地址是 http", map[string]string{"MASTER_MCP_OAUTH_RESOURCE": "http://mcp.example.com/mcp"}, "MASTER_MCP_OAUTH_RESOURCE"},
-		{"签发方是 http", map[string]string{"MASTER_MCP_OAUTH_ISSUER": "http://id.example.com"}, "MASTER_MCP_OAUTH_ISSUER"},
-		{"签发方带查询", map[string]string{"MASTER_MCP_OAUTH_ISSUER": "https://id.example.com?x=1"}, "MASTER_MCP_OAUTH_ISSUER"},
-		{"签发方没有主机", map[string]string{"MASTER_MCP_OAUTH_ISSUER": "https:///path"}, "MASTER_MCP_OAUTH_ISSUER"},
-		{"签发方带用户名", map[string]string{"MASTER_MCP_OAUTH_ISSUER": "https://user@id.example.com"}, "MASTER_MCP_OAUTH_ISSUER"},
-		{"公钥地址是 http", map[string]string{"MASTER_MCP_OAUTH_JWKS_URL": "http://id.example.com/jwks"}, "MASTER_MCP_OAUTH_JWKS_URL"},
-		{"公钥地址不是网址", map[string]string{"MASTER_MCP_OAUTH_JWKS_URL": "id.example.com/jwks"}, "MASTER_MCP_OAUTH_JWKS_URL"},
-		{"MCP 入口没开", map[string]string{"MASTER_MCP_PORT": "0"}, "MASTER_MCP_PORT"},
+	if err := load("yes please", ""); err == nil || !strings.Contains(err.Error(), "MASTER_MCP_ENABLED") {
+		t.Errorf("开关写错应启动失败：%v", err)
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			clearEnv(t)
-			setRequired(t)
-			for k, v := range testMCPOAuth {
-				t.Setenv(k, v)
-			}
-			for k, v := range c.env {
-				t.Setenv(k, v)
-			}
-			_, err := Load()
-			if err == nil || !strings.Contains(err.Error(), c.key) {
-				t.Fatalf("应失败并指出 %s，实际 %v", c.key, err)
-			}
-		})
-	}
-	// 阳性对照：同一组变量不改时能启动
-	clearEnv(t)
-	setRequired(t)
-	for k, v := range testMCPOAuth {
-		t.Setenv(k, v)
-	}
-	mustLoad(t)
 }
 
 // 测试工具名单：不配 = 空（与没有这项时一样）；配了按逗号分隔取到；格式不对启动失败并指出变量名

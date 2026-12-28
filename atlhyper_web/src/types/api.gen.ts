@@ -1665,6 +1665,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/auth/account/programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人已连接的外部程序（Claude 这类 MCP 客户端）与在程序里填的地址。列的是允许过、还管用的，不等于它现在正连着 */
+        get: operations["listOwnPrograms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/account/programs/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 断开一个外部程序：它下一次调用就被拒 */
+        post: operations["disconnectOwnProgram"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/account/programs/disconnect-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 断开全部外部程序（改密码时没断干净，再来一次也用它） */
+        post: operations["disconnectAllOwnPrograms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/connect/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 外部程序来连接，允许页打开时：要问什么；以前允许过、还管用的不再问，直接给浏览器要去的地址 */
+        post: operations["continueProgramConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/connect/allow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 允许这个外部程序以本人的身份查看（只读） */
+        post: operations["allowProgram"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/connect/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 拒绝这个外部程序 */
+        post: operations["denyProgram"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/auth/session/confirm": {
         parameters: {
             query?: never;
@@ -3899,12 +4001,12 @@ export interface components {
          * @description 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
          * @enum {string}
          */
-        AuditActionName: "login" | "logout" | "create" | "update" | "delete" | "execute" | "read" | "revoke" | "preview" | "use" | "unlock" | "confirm";
+        AuditActionName: "login" | "logout" | "create" | "update" | "delete" | "execute" | "read" | "revoke" | "preview" | "use" | "unlock" | "confirm" | "allow" | "deny" | "disconnect";
         /**
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "password" | "setup_code" | "session" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
+        AuditResourceName: "user" | "password" | "setup_code" | "session" | "program" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -4148,7 +4250,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "new_usual_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "own_workload" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "source_locked" | "account_disabled" | "setup_code_invalid" | "reauth_required" | "member_protected" | "last_admin" | "username_taken" | "setup_codes_kept" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired" | "session_replaced";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "new_usual_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "own_workload" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "source_locked" | "account_disabled" | "setup_code_invalid" | "reauth_required" | "member_protected" | "last_admin" | "username_taken" | "setup_codes_kept" | "programs_kept" | "connect_expired" | "connect_prompt_changed" | "connect_account_changed" | "connect_invalid" | "connect_program_unavailable" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired" | "session_replaced";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "node_nic_down" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -5067,6 +5169,93 @@ export interface components {
             data: components["schemas"]["SessionData"] | null;
             /** @description 别处退出了几条登录 */
             endedSessions: number;
+            /** @description 连着的外部程序可能没断干净：密码已经换好了，再调一次 disconnectAllOwnPrograms */
+            programsKept: boolean;
+        };
+        /** @description 什么都不用写（发 {}） */
+        EmptyRequest: Record<string, never>;
+        /**
+         * @description 外部程序经 MCP 看得到的一样东西。incidents 事件与风险；cluster 节点、工作负载、配置与现在的状态；k8s_events K8s 事件；metrics CPU、内存、磁盘、网络； services 服务的请求量、耗时、错误；slo 入口的 SLO；logs 应用日志的正文；traces 链路的内容；env_values 环境变量的值；operations 做过的操作； commits 发布带进来的提交；container_logs 容器日志；investigations AI 调查的结论
+         * @enum {string}
+         */
+        MCPDataKind: "incidents" | "cluster" | "k8s_events" | "metrics" | "services" | "slo" | "logs" | "traces" | "env_values" | "operations" | "commits" | "container_logs" | "investigations";
+        ExternalProgram: {
+            /** @description 断开时交回来的编号（它说明文件的网址） */
+            id: string;
+            /** @description 它的主机名；告诉人「这是谁」的是它 */
+            host: string;
+            /** @description 它自称的名字，没有核实过，显示时要写明；没有时为空 */
+            claimedName: string;
+        };
+        ConnectedProgram: {
+            /** @description 同 ExternalProgram */
+            id: string;
+            host: string;
+            claimedName: string;
+            /**
+             * Format: date-time
+             * @description 什么时候允许的
+             */
+            connectedAt: string;
+            /**
+             * Format: date-time
+             * @description 最近一次连接或续期（一直在用的大约每小时更新一次，不是最近一次调用）；null = 允许了，程序还没来取令牌
+             */
+            lastUsedAt: string | null;
+        };
+        OwnProgramsResponse: {
+            message: string;
+            data: {
+                /** @description 这个安装打开了 MCP 入口；没打开时 endpoint 与 programs 都是空的 */
+                enabled: boolean;
+                /** @description 在程序里填的地址 */
+                endpoint: string;
+                /** @description 按连接的先后 */
+                programs: components["schemas"]["ConnectedProgram"][];
+            };
+        };
+        DisconnectProgramRequest: {
+            programId: string;
+        };
+        ConnectRequest: {
+            /** @description 允许页地址里带来的 request */
+            request: string;
+        };
+        ConnectDecision: {
+            /** @description ConnectPrompt 里的那一段，原样交回来 */
+            ticket: string;
+            /**
+             * Format: int64
+             * @description 页面上写的是哪个账号；这期间换了账号的要重新看一遍
+             */
+            accountId: number;
+        };
+        ConnectPrompt: {
+            /** @description 点了之后原样交回来。只对这个账号、这一次有效，5 分钟内点允许才算数 */
+            ticket: string;
+            program: components["schemas"]["ExternalProgram"];
+            /** @description 现在用的是哪个账号 */
+            account: {
+                /** Format: int64 */
+                id: number;
+                name: string;
+                level: number;
+            };
+            /** @description 以这个账号现在的等级，它看得到哪几样；看不到的不在里面 */
+            canSee: components["schemas"]["MCPDataKind"][];
+            /** @description 允许之后把结果送去哪个网站（主机，可能带端口） */
+            returnsTo: string;
+            /** @description 结果送去本人电脑上的一个程序：证明不了接收的就是它，页面要多提醒一句 */
+            returnsToThisComputer: boolean;
+        };
+        ConnectStepResponse: {
+            message: string;
+            /** @description 两个恰好给一个 */
+            data: {
+                /** @description 浏览器要去的地址（程序的回调地址，带着一次性的授权码或没成的原因；⛔ 不要记进日志） */
+                redirectUrl?: string;
+                prompt?: components["schemas"]["ConnectPrompt"];
+            };
         };
         ReauthFailure: {
             error: string;
@@ -5113,6 +5302,8 @@ export interface components {
             expiresAt: string;
             /** @description 按「怀疑被盗」重置时，他的登录退出了几条 */
             endedSessions: number;
+            /** @description 按「怀疑被盗」重置时，他连着的外部程序可能没断干净：再重置一次（会给一个新的码） */
+            programsKept: boolean;
         };
         SetupCodeResponse: {
             message: string;
@@ -18986,6 +19177,362 @@ export interface operations {
             };
         };
     };
+    listOwnPrograms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnProgramsResponse"];
+                };
+            };
+            /** @description 没登录，或登录已失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    disconnectOwnProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisconnectProgramRequest"];
+            };
+        };
+        responses: {
+            /** @description 已断开（本来就没有这个连接时也是） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description 没写断开哪一个 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没登录，或登录已失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 可能没断干净（code = programs_kept）：再断开一次。这时它可能已经不在列表里了 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    disconnectAllOwnPrograms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyRequest"];
+            };
+        };
+        responses: {
+            /** @description 已断开 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description 没登录，或登录已失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 可能没断干净（code = programs_kept）：再断开一次 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    continueProgramConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectRequest"];
+            };
+        };
+        responses: {
+            /** @description 问什么，或要去哪里 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectStepResponse"];
+                };
+            };
+            /** @description 程序发来的请求不对，或不信任它（code = connect_invalid） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没登录，或登录已失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个安装没有打开 MCP 入口（code = not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这次连接过期了（程序发起之后 10 分钟），或地址不对（code = connect_expired）：回到程序里重新连接 */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 读不到这个程序的说明文件（code = connect_program_unavailable），或暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    allowProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectDecision"];
+            };
+        };
+        responses: {
+            /** @description 浏览器要去的地址（程序的回调地址） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectStepResponse"];
+                };
+            };
+            /** @description 程序发来的请求不对，或不信任它（code = connect_invalid） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没登录，或登录已失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个安装没有打开 MCP 入口（code = not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 要重新看一遍再点：停了超过 5 分钟或内容变了（code = connect_prompt_changed）、这期间换了账号（code = connect_account_changed） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这次连接过期了（程序发起之后 10 分钟），或地址不对（code = connect_expired）：回到程序里重新连接 */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 读不到这个程序的说明文件（code = connect_program_unavailable），或暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    denyProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectDecision"];
+            };
+        };
+        responses: {
+            /** @description 浏览器要去的地址（程序的回调地址） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectStepResponse"];
+                };
+            };
+            /** @description 程序发来的请求不对，或不信任它（code = connect_invalid） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没登录，或登录已失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个安装没有打开 MCP 入口（code = not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 要重新看一遍再点：停了超过 5 分钟或内容变了（code = connect_prompt_changed）、这期间换了账号（code = connect_account_changed） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这次连接过期了（程序发起之后 10 分钟），或地址不对（code = connect_expired）：回到程序里重新连接 */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 读不到这个程序的说明文件（code = connect_program_unavailable），或暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
     confirmIdentity: {
         parameters: {
             query?: never;
@@ -19357,6 +19904,15 @@ export interface operations {
                     "application/json": components["schemas"]["MemberProtectedFailure"] | components["schemas"]["ViewError"];
                 };
             };
+            /** @description 他连着的外部程序可能没断干净（code = programs_kept）：再做一次；账号停用着的时候它们用不了 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     deleteUser: {
@@ -19406,6 +19962,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberProtectedFailure"] | components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 他连着的外部程序可能没断干净（code = programs_kept）：再做一次；账号停用着的时候它们用不了 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };

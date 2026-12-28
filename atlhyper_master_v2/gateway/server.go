@@ -1,5 +1,5 @@
 // atlhyper_master_v2/gateway/server.go
-// Gateway HTTP Server（Web API 与网页，分工见 front_door.go）
+// Gateway HTTP Server（Web API、网页与外部程序的几处，分工见 front_door.go）
 // Gateway 是外部访问层，禁止直接访问 DataHub
 // 读取通过 Service 统一接口
 //
@@ -30,12 +30,14 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
+	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	accountHandler "AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	adminHandler "AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master_v2/gateway/handler/aiops"
 	"AtlHyper/atlhyper_master_v2/github"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/atlhyper_master_v2/webui"
 	"AtlHyper/common/buildinfo"
@@ -70,7 +72,8 @@ type Server struct {
 	codeLocate         handler.CodeLocate
 	probes             probes.Probes
 	platform           handler.PlatformHealth
-	mcpEntry           ListenerState
+	mcp                MCPEntry
+	programs           accountHandler.Programs
 	entryPaths         entrypath.EntryPaths
 	postmortems        postmortem.Postmortems
 	incidentFlow       incidentflow.Owners
@@ -84,6 +87,13 @@ type Server struct {
 	ownAITools            genai.OwnTools
 	httpServer            *http.Server
 	router                *Router
+}
+
+// MCPEntry MCP 入口（mcpserver.Server 满足）
+type MCPEntry interface {
+	Handler() http.Handler
+	// VisibleTo 这一级经它看得到哪几样
+	VisibleTo(level int) []model.MCPDataKind
 }
 
 // Config Server 配置
@@ -112,12 +122,15 @@ type Config struct {
 	CodeLocate      handler.CodeLocate      // 可选，nil 表示定位到代码没有接上
 	Probes          probes.Probes           // 可选，nil 表示外部探测没有接上
 	PlatformHealth  handler.PlatformHealth  // 可选，nil 表示集群底层的检查没有接上
-	MCPEntry        ListenerState           // 可选，nil 表示没配 MCP 入口（健康检查不看它）
-	EntryPaths      entrypath.EntryPaths    // 可选，nil 表示入口路径没有接上
-	Postmortems     postmortem.Postmortems  // 可选，nil 表示复盘没有接上
-	NewUsuals       handler.NewUsuals       // 可选，nil 表示「就当新的平时」没有接上
-	IncidentFlow    incidentflow.Owners     // 可选，nil 表示事件处理流程没有接上
-	PodMetrics      podmetrics.PodMetrics   // 可选，nil 表示 Pod 的资源曲线没有接上
+	// MCP MCP 入口，与网页同一个端口；nil 表示没有打开
+	MCP MCPEntry
+	// Programs 成员连着的外部程序：授权的几个端点、允许页与「已连接的程序」（必填，没打开 MCP 入口时也要）
+	Programs     accountHandler.Programs
+	EntryPaths   entrypath.EntryPaths   // 可选，nil 表示入口路径没有接上
+	Postmortems  postmortem.Postmortems // 可选，nil 表示复盘没有接上
+	NewUsuals    handler.NewUsuals      // 可选，nil 表示「就当新的平时」没有接上
+	IncidentFlow incidentflow.Owners    // 可选，nil 表示事件处理流程没有接上
+	PodMetrics   podmetrics.PodMetrics  // 可选，nil 表示 Pod 的资源曲线没有接上
 	// AgentQueries 全 Master 共用的查询执行器（相同的查询只查一次）；nil = 可观测各页自己用一个
 	AgentQueries *agentquery.Runner
 	// ConformanceRecheck 可选，nil 表示接入体检的立刻重查没有接上
@@ -161,7 +174,8 @@ func NewServer(cfg Config) *Server {
 		codeLocate:         cfg.CodeLocate,
 		probes:             cfg.Probes,
 		platform:           cfg.PlatformHealth,
-		mcpEntry:           cfg.MCPEntry,
+		mcp:                cfg.MCP,
+		programs:           cfg.Programs,
 		entryPaths:         cfg.EntryPaths,
 		postmortems:        cfg.Postmortems,
 		incidentFlow:       cfg.IncidentFlow,
@@ -201,7 +215,13 @@ func (s *Server) Start() error {
 	router.SetCodeLocate(s.codeLocate)
 	router.SetProbes(s.probes)
 	router.SetPlatformHealth(s.platform)
-	router.SetMCPEntry(s.mcpEntry)
+	door := ProgramDoorConfig{Issuer: s.programs, ClientIPHeader: config.GlobalConfig.Server.ClientIPHeader}
+	if s.mcp != nil {
+		door.MCP = s.mcp.Handler()
+		router.SetPrograms(s.programs, s.mcp.VisibleTo)
+	} else {
+		router.SetPrograms(s.programs, nil)
+	}
 	router.SetEntryPaths(s.entryPaths)
 	router.SetPostmortems(s.postmortems)
 	router.SetIncidentFlow(s.incidentFlow)
@@ -215,10 +235,10 @@ func (s *Server) Start() error {
 
 	s.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.port),
-		Handler:           frontDoor(router.Handler(), pages),
+		Handler:           frontDoor(router.Handler(), newProgramDoor(door), pages),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
-		// 普通接口的写超时；AI 对话的流式响应在处理器里逐块续期，不受它截断
+		// 普通接口的写超时；AI 对话的流式响应在处理器里逐块续期、MCP 入口按工具的时限放宽，不受它截断
 		WriteTimeout: 60 * time.Second,
 		// 留着不用的连接比入口的代理留得久（常见的是 60 秒）：由代理先关。这边先关的话，代理正好拿它发来请求就会失败
 		IdleTimeout: 2 * time.Minute,

@@ -137,6 +137,12 @@ export const statesJa: typeof statesZh = {
     last_admin: "最後の有効な管理者です",
     username_taken: "このアカウントはすでに使われています",
     setup_codes_kept: "レベルは変更されましたが、以前の設定コードを無効にできませんでした",
+    programs_kept: "以前つながっていた外部プログラムを切断しきれていない可能性があります",
+    connect_expired: "この接続は期限切れです",
+    connect_prompt_changed: "許可のページを開いたまま時間が経ちました",
+    connect_account_changed: "この間にアカウントが変わりました",
+    connect_invalid: "プログラムからの要求が正しくないか、信頼されていません",
+    connect_program_unavailable: "プログラムの説明を読み取れません",
     session_replaced: "ログインが新しいものに切り替わりました。もう一度お試しください",
   } satisfies Record<ViewErrorCode, string>,
 };

@@ -56,6 +56,19 @@ func (r *Router) routeOwnAccount(method, path, action, resource string, h http.H
 		r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, Credentials: true})(middleware.RequireSignedIn(loginLimited(h))))
 }
 
+// routeOwnProgram 注册允许、拒绝、断开本人的外部程序：要登录、不看等级；审计不记请求体（里面是一次性的凭证），
+// 另外只收本站页面（与不是浏览器的客户端）发来的
+func (r *Router) routeOwnProgram(method, path, action string, h http.HandlerFunc) {
+	sameSite := http.NewCrossOriginProtection().Handler(middleware.RequireSignedIn(h)).ServeHTTP
+	r.handle(routeSpec{method: method, path: path, signedIn: true, audited: true, credentials: true, auditAction: action, auditResource: "program"},
+		r.audits.Record(middleware.AuditConfig{Action: action, Resource: "program", Credentials: true})(sameSite))
+}
+
+// routeOwn 注册只碰本人自己的账号、不改动什么的路由：要登录、不看等级，不审计；只收本站页面发来的
+func (r *Router) routeOwn(method, path string, h http.HandlerFunc) {
+	r.handle(routeSpec{method: method, path: path, signedIn: true}, http.NewCrossOriginProtection().Handler(middleware.RequireSignedIn(h)).ServeHTTP)
+}
+
 // routeAuditedOnDemand 注册需要权限、只在处理函数要求时才记审计的读路由（私有仓库的代码，见 middleware.KeepAuditRecord）
 // 顺序: Audit -> RequirePermission -> Handler（权限不够时处理函数没跑，不留记录）
 func (r *Router) routeAuditedOnDemand(method string, p perm, path, action, resource string, h http.HandlerFunc) {

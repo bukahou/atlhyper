@@ -23,6 +23,11 @@ var pagesStub = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, "page "+r.URL.Path)
 })
 
+// programsStub 代替外部程序那一侧
+var programsStub = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	_, _ = io.WriteString(w, "program "+r.URL.Path)
+})
+
 // chattingAI 对话答两句，第二句要等 release
 type chattingAI struct {
 	ai.AIService
@@ -40,10 +45,20 @@ func (c chattingAI) Chat(context.Context, *ai.ChatRequest) (<-chan *ai.ChatChunk
 	return ch, nil
 }
 
-// 同一个端口：/api/ 与 /health 归接口（网页改不了它们的规矩），其余归网页；两边都带固定的几个响应头
+// 同一个端口：/api/ 与 /health 归接口（网页改不了它们的规矩），程序直接来调的几处归它们自己那一侧（⛔ 网页接不走），其余归网页（允许页是网页的一页）；
+// 三边都带固定的几个响应头
 func TestFrontDoor_WhoAnswers(t *testing.T) {
-	h := frontDoor(testRouter(t), pagesStub)
+	h := frontDoor(testRouter(t), programsStub, pagesStub)
+	for _, path := range []string{"/mcp", "/mcp/", "/mcp/x", "/oauth/authorize", "/oauth/token", "/oauth/none", "/.well-known/oauth-authorization-server",
+		"/.well-known/oauth-protected-resource/mcp", "/.well-known/openid-configuration", "/.well-known/security.txt", "/%6dcp"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if !strings.HasPrefix(rec.Body.String(), "program ") || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+			t.Errorf("%s 应归外部程序那一侧，得到 %s", path, rec.Body)
+		}
+	}
 	for path, page := range map[string]bool{
+		"/connect": true, "/connect?request=x": true, "/mcpx": true, "/oauthx": true, "/well-known": true,
 		"/": true, "/services/shop/checkout": true, "/_next/static/a.js": true, "/apiary": true, "/api": true, "/healthz": true, "/health/x": true, "/web-version": true,
 		"/health": false, "/api/v2/auth/me": false, "/api/v2/no-such": false, "/api/github/connection": false, "/api/other": false, "/%61pi/v2/auth/me": false,
 	} {
@@ -63,7 +78,7 @@ func TestFrontDoor_PagesAreNotCounted(t *testing.T) {
 	old := config.GlobalConfig.Server.RateLimitPerMinute
 	config.GlobalConfig.Server.RateLimitPerMinute = 5
 	t.Cleanup(func() { config.GlobalConfig.Server.RateLimitPerMinute = old })
-	h := frontDoor(testRouter(t), pagesStub)
+	h := frontDoor(testRouter(t), programsStub, pagesStub)
 	status := func(path string) int {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
@@ -90,7 +105,7 @@ func TestFrontDoor_CompressesReplies(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{"text": strings.Repeat("checkout ", 500)})
 	})
-	h := frontDoor(big, pagesStub)
+	h := frontDoor(big, programsStub, pagesStub)
 	ask := func(encoding string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, "/api/v2/clusters", nil)
 		req.Header.Set("Accept-Encoding", encoding)
@@ -116,7 +131,7 @@ func TestFrontDoor_ChatArrivesSentenceBySentence(t *testing.T) {
 	_, _, svc := testRouterWithStub(t)
 	release := make(chan struct{})
 	r := NewRouter(svc, &database.DB{Audit: stubAudit{}}, chattingAI{release: release}, nil, stubGitHub{}, stubSessions{svc: svc})
-	srv := httptest.NewServer(frontDoor(r.Handler(), pagesStub))
+	srv := httptest.NewServer(frontDoor(r.Handler(), programsStub, pagesStub))
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)

@@ -4,13 +4,15 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
+	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
-// newLocalAccounts 本地账号，核对它的表结构版本够，并建出配置里的第一个管理员（已经有的不动）
-func newLocalAccounts(ctx context.Context, cfg *config.AppConfig, db *database.DB, sessions localaccounts.Sessions) (*localaccounts.LocalAccounts, error) {
-	accounts, err := localaccounts.NewLocalAccounts(localAccountsConfig(cfg, db, sessions))
+// newLocalAccounts 本地账号，核对它的表结构版本够，并建出配置里的第一个管理员（已经有的不动）；
+// 口令换了之后连着的外部程序由 programs 断开
+func newLocalAccounts(ctx context.Context, cfg *config.AppConfig, db *database.DB, sessions localaccounts.Sessions, programs *programaccess.ProgramAccess) (*localaccounts.LocalAccounts, error) {
+	accounts, err := localaccounts.NewLocalAccounts(localAccountsConfig(cfg, db, sessions, programs))
 	if err != nil {
 		return nil, err
 	}
@@ -26,10 +28,11 @@ func newLocalAccounts(ctx context.Context, cfg *config.AppConfig, db *database.D
 	return accounts, nil
 }
 
-func localAccountsConfig(cfg *config.AppConfig, db *database.DB, sessions localaccounts.Sessions) localaccounts.Config {
+func localAccountsConfig(cfg *config.AppConfig, db *database.DB, sessions localaccounts.Sessions, programs *programaccess.ProgramAccess) localaccounts.Config {
 	return localaccounts.Config{
 		DB: db.Conn, Users: db.LocalAccount, Sessions: sessions,
 		RootKey: cfg.Encryption.Key, PreviousRootKeys: cfg.Encryption.PreviousKeys,
 		SourceKnown: cfg.Server.ClientIPHeader != "", PublicURL: cfg.Server.PublicURL,
+		CredentialsReplaced: programs.DisconnectAll,
 	}
 }

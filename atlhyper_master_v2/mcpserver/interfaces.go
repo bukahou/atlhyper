@@ -1,21 +1,21 @@
 // Package mcpserver MCP 入口：把 AI 工具注册表里对外开放的工具，经 MCP（Streamable HTTP，无状态）
 // 提供给外部的 AI 客户端。
 //
-// 入口有自己的监听端口，与 Web API（gateway）、Agent 入口（agentsdk）并列。
-// 每个请求都要带访问令牌：服务账号的访问令牌，或（配了 OAuth 时）外部授权服务器签给本入口的访问令牌——
-// 后者按令牌里的人认出成员，入口同时提供资源元数据（RFC 9728），没带令牌时在 401 里指路。
+// 入口与网页在同一个端口上（挂在哪、按地址限次见 gateway/program_door.go）。每个请求都要带访问令牌：服务账号的访问令牌，
+// 或本系统签给某个程序的访问令牌（成员在允许页上点过允许，见 auth/programaccess）——后者按成员现在的等级。
 // 工具清单按调用者当前的角色等级过滤；调用经 AI 工具底座（ai/toolbase：再查一遍权限、带下发者、
 // 每次调用记审计），入口自己判定的失败（参数不是对象、集群不对）也按同一个审计构造函数记。
 package mcpserver
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
-	"AtlHyper/atlhyper_master_v2/auth/oauthtoken"
+	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/model_v3/agent"
 )
@@ -28,23 +28,15 @@ type TokenAuthenticator interface {
 
 var _ TokenAuthenticator = (*apitoken.Authenticator)(nil)
 
-// MemberAuthenticator 校验外部授权服务器签给本入口的访问令牌并认出成员（由 auth/oauthtoken.Authenticator 满足）。
-// 令牌无效 / 范围不够 / 没有可用的成员分别返回能用 errors.Is 认出 oauthtoken.ErrInvalidToken / ErrInsufficientScope / ErrNoMember 的错误；
-// 其他错误表示暂时无法校验（回 5xx）
-type MemberAuthenticator interface {
-	Authenticate(ctx context.Context, token string) (oauthtoken.Caller, error)
+// MemberPrograms 成员连着的外部程序（auth/programaccess.ProgramAccess 满足）
+type MemberPrograms interface {
+	// Protect 核对过令牌与账号才交给 next；没过的由它回答（带着去哪里授权的质询）
+	Protect(next http.Handler, maxBodyBytes int64) http.Handler
+	// CallerFrom 经 Protect 进来的这次调用是谁，等级是现在的
+	CallerFrom(ctx context.Context) (*programaccess.Caller, error)
 }
 
-var _ MemberAuthenticator = (*oauthtoken.Authenticator)(nil)
-
-// OAuthConfig 入口当 OAuth 资源服务器：提供资源元数据（RFC 9728），并认外部授权服务器签的访问令牌
-type OAuthConfig struct {
-	// Resource 本入口的资源地址（客户端连的 MCP 地址，逐字）：资源元数据的 resource；元数据的地址由它拼出
-	Resource string
-	// AuthorizationServer 授权服务器的签发方地址（资源元数据的 authorization_servers）
-	AuthorizationServer string
-	Authenticator       MemberAuthenticator
-}
+var _ MemberPrograms = (*programaccess.ProgramAccess)(nil)
 
 // ClusterLister 正在上报的集群
 type ClusterLister interface {
@@ -58,17 +50,17 @@ type AuditRecorder interface {
 
 // Config MCP 入口的配置与依赖
 type Config struct {
-	Port    int
 	Version string // 报给客户端的服务端版本；不填时取构建信息
 
 	// Tools 工具注册表（列每一级的清单用）；Base 是调工具的唯一门
 	Tools         *toolkit.Registry
 	Base          toolbase.Base
 	Authenticator TokenAuthenticator // 服务账号的访问令牌
-	// OAuth 认外部授权服务器签的访问令牌（可选）；nil = 只认服务账号令牌，也不提供资源元数据
-	OAuth    *OAuthConfig
-	Clusters ClusterLister
-	Audit    AuditRecorder
+	Programs      MemberPrograms     // 成员授权过的外部程序的访问令牌
+	Clusters      ClusterLister
+	Audit         AuditRecorder
+	// ClientIPHeader 审计里记来源地址时信任的头名，见 gateway/clientip
+	ClientIPHeader string
 	// Allowed 某一级是否拥有某项权限（网关的权限表）
 	Allowed func(level int, permission string) bool
 	// Levels 全部角色等级：启动时为每一级备好它看得到的工具清单
