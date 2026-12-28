@@ -47,6 +47,13 @@ export function rpsTiny(rps: number): boolean {
   return rps > 0 && rps < RPS_STEP / 2;
 }
 
+/** 百分比的数（不带百分号）：取 digits 位小数；有但取整会成 0 的留两位有效数字，再小写「<0.001」，不写成 0 */
+export function percentText(pct: number, digits = 1): string {
+  const rounded = Number(pct.toFixed(digits));
+  if (rounded !== 0 || pct <= 0) return String(rounded);
+  return pct < 0.001 ? "<0.001" : String(Number(pct.toPrecision(2)));
+}
+
 /** 毫秒：不到 1 秒写「286 毫秒」，有但不到 1 毫秒写「<1 毫秒」（不写成 0），否则「1.82 秒」（单位文字由调用方按语言给） */
 export function msText(ms: number, u: { ms: string; s: string }): string {
   if (msTiny(ms)) return fillCount(u.ms, `<${MS_STEP}`);
