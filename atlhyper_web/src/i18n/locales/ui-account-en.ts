@@ -13,7 +13,7 @@ export const accountEn: typeof accountZh = {
   email: "Email",
   managedElsewhere: "You sign in with {name}. Your password is managed there, so there is none to change here.",
   changeTitle: "Change password",
-  changeAside: "Other devices will have to sign in again. This one stays signed in",
+  changeAside: "Other devices will have to sign in again and external programs to connect again. This one stays signed in",
   current: "Current password",
   next: "New password",
   again: "New password again",

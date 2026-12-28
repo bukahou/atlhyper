@@ -91,3 +91,10 @@ export const codeSourceKeys = {
   list: (clusterId: string) => ["code-sources", "list", clusterId] as const,
   detail: (clusterId: string, namespace: string, name: string, env: string) => ["code-sources", "detail", clusterId, namespace, name, env] as const,
 };
+
+/** 外部程序的连接（本人的）；userId 进键：换了账号就是另一份 */
+export const programKeys = {
+  all: ["programs"] as const,
+  own: (userId: number) => ["programs", "own", userId] as const,
+  connect: (request: string, userId: number) => ["programs-connect", request, userId] as const,
+};

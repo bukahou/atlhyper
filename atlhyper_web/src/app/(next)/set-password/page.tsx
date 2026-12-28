@@ -14,6 +14,7 @@ import { accountFailure } from "@/lib/account-failure";
 import { acceptSetupCodeMutation, accountRulesQuery } from "@/queries/session";
 import { useAuthStore } from "@/store/authStore";
 import { AccountFailureNote } from "@/ui/account/AccountFailureNote";
+import { ProgramsKeptNote } from "@/ui/account/ProgramsKeptNote";
 import { NewPasswordFields, samePassword } from "@/ui/account/NewPasswordFields";
 import { fill } from "@/ui/format/template";
 import { Btn, UiLink } from "@/ui/primitives/basic";
@@ -54,10 +55,10 @@ export default function SetPasswordPage() {
     accept.mutate(
       { username: username.trim(), code: code.trim(), password: password.next },
       {
-        onSuccess: (session) => {
+        onSuccess: ({ session, programsKept }) => {
           if (!session) return;
           applyLogin(session);
-          router.replace(paths.home());
+          if (!programsKept) router.replace(paths.home()); // 没断干净的留在这一页说，断干净了再走
         },
         onError: (error) => {
           if (accountFailure(error).kind === "noAnswer") setUnanswered(true);
@@ -73,10 +74,11 @@ export default function SetPasswordPage() {
       <Brand />
       <section className="card pad">
         <h1>{s.title}</h1>
-        {accept.isSuccess && accept.data === null ? (
+        {accept.isSuccess && (accept.data.session === null || accept.data.programsKept) ? (
           <>
-            <Note icon="check">{s.done + t.ui.join.sentence + a.changedSignInAgain}</Note>
-            <Btn variant="primary" href={paths.login()}>{a.signIn}</Btn>
+            <Note icon="check">{accept.data.session ? s.done : s.done + t.ui.join.sentence + a.changedSignInAgain}</Note>
+            {accept.data.session && <ProgramsKeptNote />}
+            <Btn variant={accept.data.session ? "" : "primary"} href={accept.data.session ? paths.home() : paths.login()}>{accept.data.session ? t.ui.login.callback.backHome : a.signIn}</Btn>
           </>
         ) : (
           hydrated && (

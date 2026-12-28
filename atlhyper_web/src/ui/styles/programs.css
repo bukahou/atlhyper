@@ -1,0 +1,14 @@
+/* 允许外部程序连接 */
+.login.connect{padding:0 12px} .login.connect .card{width:min(520px,100%)}
+.connect h1{font-size:18px;font-weight:500} .connect .asker{display:block;font:600 24px/1.3 var(--f-mono);overflow-wrap:anywhere}
+.connect dl{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:13.5px}
+.connect dt{color:var(--fg3);font-size:12px;margin-top:8px} .connect dd{min-width:0;overflow-wrap:anywhere}
+.connect dd ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;padding-left:16px;list-style:disc}
+.connect dd small{display:block;color:var(--fg3);font-size:12px;margin-top:6px}
+.connect .answers .btn{flex:1}
+@media (max-width:560px){.connect dd ul{grid-template-columns:minmax(0,1fr)}}
+/* 我的账号：已连接的程序、怎么连 */
+.program{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.program:first-child{border-top:0;padding-top:0}
+.steps-text{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding-left:20px;list-style:decimal outside}
+.steps-text .row{margin-top:6px}

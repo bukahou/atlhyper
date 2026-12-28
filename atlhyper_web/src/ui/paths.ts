@@ -106,6 +106,8 @@ export const paths = {
   login: (next?: string) => (next ? `${ui("/login")}?next=${encodeURIComponent(next)}` : ui("/login")),
   /** 凭设定码设密码的页面（主控生成的地址也指着它，登录名与码在 # 后面） */
   setPassword: () => ui("/set-password"),
+  /** 允许外部程序连接的页面；request = 这次连接（授权端点给的，登录之后回来接着走） */
+  connect: (request?: string) => withQuery("/connect", { request }),
   /** 我的账号 */
   account: () => ui("/account"),
   kit: () => ui("/kit"),

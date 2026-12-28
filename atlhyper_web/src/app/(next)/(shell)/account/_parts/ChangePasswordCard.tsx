@@ -8,6 +8,7 @@ import { accountFailure } from "@/lib/account-failure";
 import { changeOwnPasswordMutation } from "@/queries/session";
 import { useAuthStore } from "@/store/authStore";
 import { AccountFailureNote } from "@/ui/account/AccountFailureNote";
+import { ProgramsKeptNote } from "@/ui/account/ProgramsKeptNote";
 import { NewPasswordFields, samePassword } from "@/ui/account/NewPasswordFields";
 import { fill } from "@/ui/format/template";
 import { Btn, UiLink } from "@/ui/primitives/basic";
@@ -57,6 +58,7 @@ export function ChangePasswordCard({ username }: { username: string }) {
               {a.changedSignInAgain + t.ui.join.sentence}<UiLink href={paths.login()} onClick={expire}>{a.signIn}</UiLink>
             </Note>
           )}
+          {done?.programsKept && <ProgramsKeptNote />}
           {change.isError && <AccountFailureNote error={change.error} extra={accountFailure(change.error).kind === "noAnswer" && a.maybeDone} />}
         </form>
       </CardBody>

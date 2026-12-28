@@ -33,10 +33,31 @@ export const conversations: Schemas["AIConversation"][] = [
   updatedAt: ago((i + 1) * 4 * HOUR),
 }));
 
+/** 允许页问的内容 */
+export const connectPrompt: Schemas["ConnectPrompt"] = {
+  ticket: "placeholder-ticket",
+  program: { id: "https://claude.ai/oauth/web", host: "claude.ai", claimedName: "Claude" },
+  account: { id: admin.id, name: admin.name, level: 3 },
+  canSee: ["incidents", "cluster", "k8s_events", "metrics", "services", "slo", "logs", "traces", "env_values", "container_logs"],
+  returnsTo: "claude.ai",
+  returnsToThisComputer: false,
+};
+
 export const sessionData = {
   "GET /api/v2/auth/me": me(admin),
   "POST /api/v2/auth/session/refresh": { message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user: admin } },
   "GET /api/v2/auth/account-rules": { message: "ok", data: { minPasswordLength: 12, maxPasswordLength: 128, setupCodeHours: 24, lockThreshold: 10, maxLockMinutes: 55 } },
+  "GET /api/v2/auth/account/programs": {
+    message: "ok",
+    data: {
+      enabled: true, endpoint: "https://atlhyper.example.com/mcp",
+      programs: [
+        { id: "https://claude.ai/oauth/web", host: "claude.ai", claimedName: "Claude", connectedAt: ago(9 * DAY), lastUsedAt: ago(20 * 60) },
+        { id: "https://observability-assistant.example.com/oauth/client-metadata.json", host: "observability-assistant.example.com", claimedName: "Example observability assistant for the platform team", connectedAt: ago(2 * HOUR), lastUsedAt: null },
+      ],
+    },
+  },
+  "POST /api/v2/auth/connect/request": { message: "ok", data: { prompt: connectPrompt } },
   "GET /api/v2/auth/providers": { message: "ok", data: [{ id: "google", displayName: "Google", available: true }] },
   "GET /api/v2/auth/permissions": {
     message: "ok",

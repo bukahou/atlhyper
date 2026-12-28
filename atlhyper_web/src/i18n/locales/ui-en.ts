@@ -19,6 +19,7 @@ import { incidentsEn } from "./ui-incidents-en";
 import { insightEn } from "./ui-insight-en";
 import { loginEn } from "./ui-login-en";
 import { accountEn } from "./ui-account-en";
+import { programsEn } from "./ui-programs-en";
 import { logsEn } from "./ui-logs-en";
 import { paletteEn } from "./ui-palette-en";
 import { podSeriesEn } from "./ui-podseries-en";
@@ -74,6 +75,7 @@ export const uiEn: UiTranslations = {
   code: codeEn,
   login: loginEn,
   account: accountEn,
+  programs: programsEn,
   infra: infraEn,
   platform: platformEn,
   resources: resourcesEn,

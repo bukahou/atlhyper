@@ -15,7 +15,7 @@ export const accountJa: typeof accountZh = {
   email: "メール",
   managedElsewhere: "{name} アカウントでログインしています。パスワードは {name} 側で管理されていて、ここには変更できるパスワードがありません。",
   changeTitle: "パスワードの変更",
-  changeAside: "変更すると、ほかの端末は再ログインが必要になります。この端末はそのまま使えます",
+  changeAside: "変更すると、ほかの端末は再ログイン、外部プログラムは再接続が必要になります。この端末はそのまま使えます",
   current: "現在のパスワード",
   next: "新しいパスワード",
   again: "新しいパスワード（もう一度）",

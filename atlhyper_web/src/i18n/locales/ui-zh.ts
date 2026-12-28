@@ -44,6 +44,7 @@ import { auditZh } from "./ui-audit-zh";
 import { aboutZh } from "./ui-about-zh";
 import { loginZh } from "./ui-login-zh";
 import { accountZh } from "./ui-account-zh";
+import { programsZh } from "./ui-programs-zh";
 import { kitZh } from "./ui-kit-zh";
 
 export const uiZh = {
@@ -126,6 +127,7 @@ export const uiZh = {
   about: aboutZh,
   login: loginZh,
   account: accountZh,
+  programs: programsZh,
   kit: kitZh,
   notFound: {
     title: "没有这个页面",

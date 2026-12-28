@@ -1,6 +1,6 @@
 "use client";
 
-/** 我的账号：名字、登录方式、等级；用密码登录的在这里改密码，用外部账号登录的写明密码在那边管 */
+/** 我的账号：名字、登录方式、等级；已连接的外部程序与怎么用 Claude 连；用密码登录的在这里改密码，用外部账号登录的写明密码在那边管 */
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useHydrated } from "@/hooks/useHydrated";
@@ -13,6 +13,8 @@ import { Btn } from "@/ui/primitives/basic";
 import { Card, CardBody, Empty, Kv, Note, PageHeader } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { ChangePasswordCard } from "./_parts/ChangePasswordCard";
+import { HowToConnectCard } from "./_parts/HowToConnectCard";
+import { ProgramsCard } from "./_parts/ProgramsCard";
 
 export default function AccountPage() {
   const { t } = useI18n();
@@ -29,6 +31,8 @@ export default function AccountPage() {
           <>
             <Profile user={user} />
             {user.kind === "local" && <ChangePasswordCard username={user.username} />}
+            <ProgramsCard userId={user.id} />
+            <HowToConnectCard userId={user.id} />
           </>
         ) : (
           <Card className="c12">

@@ -15,7 +15,7 @@ export const accountZh = {
   email: "邮箱",
   managedElsewhere: "你用 {name} 账号登录，密码在 {name} 那边管，这里没有密码可改。",
   changeTitle: "改密码",
-  changeAside: "改完之后，别的设备都要重新登录，这一台留着",
+  changeAside: "改完之后，别的设备都要重新登录、外部程序都要重新连，这一台留着",
   current: "现在的密码",
   next: "新密码",
   again: "再输一遍新密码",

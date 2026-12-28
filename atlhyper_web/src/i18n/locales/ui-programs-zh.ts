@@ -1,0 +1,96 @@
+/**
+ * 外部程序（Claude 这类）连 AtlHyper 的中文文案：允许页、我的账号里的「已连接的程序」与「怎么连」。日文在 ui-programs-ja.ts，英文在 ui-programs-en.ts。
+ */
+import type { MCPDataKind } from "@/api/programs";
+import type { ConnectFailure } from "@/lib/connect-failure";
+
+export const programsZh = {
+  /** 程序自称的名字没有人核实过 */
+  claimed: "它自称「{name}」，没有核实过",
+  connect: {
+    title: "想用你的账号查看 AtlHyper",
+    account: "用的是哪个账号",
+    switchAccount: "换一个账号",
+    switchFailed: "没退出成功，请再试一次",
+    canSee: "它能看到",
+    levelNote: "以你现在的等级为准；等级变了，它能看到的也跟着变",
+    cannot: "它不能做",
+    cannotBody: "改不了任何东西：不能重启、调副本数、改设置。Secret 与 ConfigMap 的内容也看不到。",
+    returns: "允许之后回到",
+    thisComputer: "允许之后，结果交给你这台电脑上的一个程序（{host}）。只有刚刚是你自己在这台电脑上发起连接的，才点允许。",
+    allow: "允许",
+    deny: "拒绝",
+    undo: "允许之后，随时能在「我的账号」里断开。",
+    checking: "正在核对这次连接……",
+    leaving: "正在回到 {host}……",
+    leavingBack: "正在回到刚才的程序……",
+    signingIn: "先登录，登录完接着连接……",
+    retry: "再试一次",
+    toAccount: "去我的账号",
+    failedTitle: "没有连上",
+    failures: {
+      expired: "这次连接已经过期，或地址不完整。请回到刚才的程序里，重新点一次连接。",
+      invalid: "这个程序发来的请求不对，或这里不信任它。请确认你用的是官方的程序；要连别的程序，由部署 AtlHyper 的人把它加进信任的名单。",
+      programUnavailable: "读不到这个程序的说明，认不出它是谁。过一会儿再从程序里重新连接。",
+      off: "这个 AtlHyper 没有打开 MCP 入口，外部程序连不上来。",
+      stale: "你在这一页停得太久了，请再看一遍再点。",
+      accountChanged: "这期间换了账号，请看清楚现在用的是哪个账号再点。",
+      signedOut: "登录已失效，请重新登录。",
+      kept: "登录在点允许的同时失效了，而刚允许的可能没收回来。请重新登录，到「我的账号」里看一眼，断开不认识的程序。",
+      noAnswer: "没收到回答，网络可能断了，请再点一次。",
+      unknown: "没有做成，请稍后再试。",
+    } satisfies Record<ConnectFailure, string>,
+    kinds: {
+      incidents: "事件与风险",
+      cluster: "集群里有什么、现在的状态",
+      k8s_events: "K8s 事件",
+      metrics: "CPU、内存、磁盘、网络",
+      services: "服务的请求量、耗时、错误",
+      slo: "入口的 SLO",
+      logs: "应用日志的正文",
+      traces: "链路的内容",
+      env_values: "环境变量的值",
+      operations: "谁做过什么操作",
+      commits: "发布带进来的提交",
+      container_logs: "容器日志",
+      investigations: "AI 调查的结论",
+    } satisfies Record<MCPDataKind, string>,
+  },
+  list: {
+    title: "已连接的程序",
+    aside: "列的是你允许过的，不等于它现在正连着",
+    empty: "还没有允许过哪个程序。",
+    allowedAt: "{time} 允许",
+    usedAt: "最近一次来是 {time}",
+    neverUsed: "还没来过",
+    disconnect: "断开",
+    again: "再断开一次",
+    disconnected: "已断开，它下一次来就会被拒",
+    kept: "可能没断干净，请再断开一次。",
+    loadFailed: "没取到已连接的程序，请稍后再试。",
+  },
+  /** 改密码、设密码之后连着的程序没断干净 */
+  afterPassword: {
+    kept: "密码已经换好，但以前连着的外部程序可能没断干净，它们也许还能看。",
+    disconnectAll: "断开全部程序",
+    done: "外部程序都断开了。",
+    stillKept: "还是没断干净，请再点一次。",
+  },
+  how: {
+    title: "用 Claude 连接",
+    aside: "让 Claude 直接查 AtlHyper；只能看，不能改",
+    endpoint: "地址",
+    copyFailed: "没复制上，请手动选中复制",
+    web: "网页版、桌面版、手机版 Claude",
+    webSteps: ["打开 Settings → Connectors，点 Add custom connector", "名字随便填，地址填上面这一条，点 Add", "在列表里点 Connect，会跳到这里；看清楚再点允许"],
+    code: "Claude Code",
+    codeSteps: ["在终端里跑下面这一条", "打开 Claude Code，输入 /mcp，选 atlhyper，登录并点允许"],
+    others: "别的程序要由部署 AtlHyper 的人先加进信任的名单；不能替人登录的（如聊天机器人）用服务账号的令牌。",
+    off: "这个 AtlHyper 没有打开 MCP 入口，现在连不了。部署的人把 MASTER_MCP_ENABLED 设成 true 之后，这里会写怎么连。",
+  },
+  /** 成员页服务账号那一块 */
+  serviceAccounts: {
+    endpoint: "这些令牌用在 {url}，请求里带上 Authorization: Bearer <令牌>。人用的 Claude 不需要令牌，自己登录就能连。",
+    off: "这个 AtlHyper 没有打开 MCP 入口，这些令牌现在用不了（MASTER_MCP_ENABLED）。",
+  },
+};
