@@ -134,6 +134,11 @@ func (e *engine) GetIncidentSignals(ctx context.Context, incidentID string) ([]a
 	return e.incidentStore.MemberSignals(ctx, incidentID)
 }
 
+// IncidentSegments 见 aiops.Engine
+func (e *engine) IncidentSegments(ctx context.Context, incidentID string) ([]aiops.IncidentSegment, error) {
+	return e.incidentStore.IncidentSegments(ctx, incidentID)
+}
+
 // GetIncidentStats 获取事件统计
 func (e *engine) GetIncidentStats(ctx context.Context, clusterID string, since time.Time) *aiops.IncidentStats {
 	return e.incidentStore.GetStats(ctx, clusterID, since)

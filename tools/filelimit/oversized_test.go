@@ -67,7 +67,6 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/service/query/chain/builder.go":         308,
 	"atlhyper_master_v2/service/query/chain/evidence.go":        320,
 	"atlhyper_master_v2/service/query/chain/history.go":         334,
-	"atlhyper_master_v2/service/query/chain/linked.go":          316,
 	"atlhyper_master_v2/service/query/changes.go":               370,
 	"atlhyper_master_v2/service/query/impl.go":                  376,
 	"atlhyper_master_v2/service/query/k8s.go":                   426,

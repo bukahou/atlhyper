@@ -132,37 +132,6 @@ func linkedMoment(ref aiops.IncidentLinkRef) time.Time {
 	return ref.StartedAt
 }
 
-// SignalsReader 读一起事件的成员信号（查询层传事件引擎的读法）
-type SignalsReader func(ctx context.Context, incidentID string) ([]aiops.MemberSignal, error)
-
-// WithLinkedOnsets 给源头与受影响的那几起补上 Onset（它们各自根因实体的信号开始变坏的时刻），
-// 故障链上这几行与本事件各环比的就是同一种时刻。返回补过的副本，不改传入的 detail；读不到的那一起留零值
-func WithLinkedOnsets(ctx context.Context, detail *aiops.IncidentDetail, read SignalsReader) *aiops.IncidentDetail {
-	if read == nil || (detail.Root == nil && len(detail.Impacted) == 0) {
-		return detail
-	}
-	cp := *detail
-	onsetOf := func(ref aiops.IncidentLinkRef) time.Time {
-		signals, err := read(ctx, ref.IncidentID)
-		if err != nil {
-			return time.Time{}
-		}
-		at, _ := rootOnset(signals, ref.RootCause)
-		return at
-	}
-	if detail.Root != nil {
-		root := *detail.Root
-		root.Onset = onsetOf(root)
-		cp.Root = &root
-	}
-	cp.Impacted = make([]aiops.IncidentLinkRef, len(detail.Impacted))
-	for i, ref := range detail.Impacted {
-		ref.Onset = onsetOf(ref)
-		cp.Impacted[i] = ref
-	}
-	return &cp
-}
-
 // affectedLane 一个被连带的对象的一行（服务 / 入口 / 域名）；那一行已在链上时不再加
 func affectedLane(a aiops.IncidentAffected, snap *cluster.ClusterSnapshot, n int, index func(time.Time) *int, taken map[string]bool) (model.ChainLane, bool) {
 	key := "lane-" + a.EntityKey

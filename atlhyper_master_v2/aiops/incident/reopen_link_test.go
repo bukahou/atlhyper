@@ -2,6 +2,7 @@ package incident
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -81,5 +82,16 @@ func TestApplyTransition_RecurrenceAtEpisodeStart(t *testing.T) {
 	if len(segs) != 2 || !segs[0].StartedAt.Equal(t0) || segs[0].EndedAt == nil || !segs[0].EndedAt.Equal(t0.Add(7*time.Minute)) ||
 		!segs[1].StartedAt.Equal(segment) || segs[1].EndedAt != nil {
 		t.Errorf("各段起止：%+v", segs)
+	}
+	if own, err := s.IncidentSegments(ctx, "inc-1"); err != nil || !reflect.DeepEqual(own, d.Segments) || !reflect.DeepEqual(own, segs) {
+		t.Errorf("别的事件的链上画它时读到的各段，与它自己详情里的同一份：%+v %v", own, err)
+	}
+	if none, err := s.IncidentSegments(ctx, "nope"); err != nil || none != nil {
+		t.Errorf("没有的事件：%+v %v", none, err)
+	}
+	openIncidentFor(t, s, "inc-root", "shop/deployment/api", t0)
+	s.ApplyLinks(ctx, []aiops.IncidentLink{{ClusterID: "c1", IncidentID: "inc-1", RootIncidentID: "inc-root", Path: []aiops.LinkPathStep{{EntityKey: podA}}, At: t0}})
+	if _, impacted := s.IncidentLinks(ctx, "c1", "inc-root"); len(impacted) != 1 || impacted[0].Recurrence != 1 {
+		t.Errorf("关联的摘要里带着它又坏过几次：%+v", impacted)
 	}
 }

@@ -1,6 +1,7 @@
 package chain
 
 import (
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -17,15 +18,41 @@ func isOwn(l *model.ChainLane, detail *aiops.IncidentDetail) bool {
 func ownParts(detail *aiops.IncidentDetail, onCurve []timeSpan, end time.Time) []timeSpan {
 	segments := []timeSpan{{detail.StartedAt, end}}
 	if first := max(detail.RoundFirstEpisode, 1); detail.Episodes > 1 && len(detail.Segments) >= first {
-		segments = segments[:0]
-		for _, seg := range detail.Segments[first-1:] {
-			one := timeSpan{seg.StartedAt, end}
-			if seg.EndedAt != nil {
-				one.to = *seg.EndedAt
-			}
-			segments = append(segments, one)
+		segments = spansOf(detail.Segments[first-1:], end)
+	}
+	return splitByCurve(segments, onCurve)
+}
+
+// linkedParts 牵连进来的那一起坏着的各段：坏过几次的照它自己记下的，时间轴之前就好了的不画；只坏过一次、读不到各段的是一整段
+func linkedParts(ref aiops.IncidentLinkRef, times []time.Time, end time.Time, live bool) ([]timeSpan, bool) {
+	if n := len(ref.Segments); n > 1 {
+		parts := slices.DeleteFunc(spansOf(ref.Segments, end), func(p timeSpan) bool {
+			return !p.to.After(p.from) || len(times) > 0 && !p.to.After(times[0])
+		})
+		if len(parts) > 0 {
+			return parts, live && ref.Segments[n-1].EndedAt == nil
 		}
 	}
+	if ref.EndedAt != nil {
+		return []timeSpan{{ref.StartedAt, *ref.EndedAt}}, false
+	}
+	return []timeSpan{{ref.StartedAt, end}}, live
+}
+
+// spansOf 记下的各段；还没好的那一段到 end 为止
+func spansOf(segments []aiops.IncidentSegment, end time.Time) []timeSpan {
+	out := make([]timeSpan, len(segments))
+	for i, seg := range segments {
+		out[i] = timeSpan{seg.StartedAt, end}
+		if seg.EndedAt != nil {
+			out[i].to = *seg.EndedAt
+		}
+	}
+	return out
+}
+
+// splitByCurve 记下的每一段里，曲线上中间好过的再分开；每一段的起止仍是记下的
+func splitByCurve(segments, onCurve []timeSpan) []timeSpan {
 	var out []timeSpan
 	for _, seg := range segments {
 		inside := len(out)
