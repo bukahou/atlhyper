@@ -5,7 +5,7 @@ import type { Translations } from "@/types/i18n";
 
 export const settingsGroupsEn: Pick<Translations, "roles" | "clusterRegistry" | "serviceAccounts"> = {
   roles: {
-    memberDescription: "Guests and newly registered members see the same: the state and shape of the cluster",
+    memberDescription: "Sees the same as a guest: the state and shape of the cluster",
     viewerDescription: "Also sees contents: log text, traces, env values and command history, and can ask AI",
     operatorDescription: "Also makes changes and sees content that may hold credentials: Secret keys, ConfigMap contents, Pod logs, cluster operations, audit log, AI analysis",
     adminDescription: "Manages the system and sees Secret contents: users (the only way to raise someone’s access), AI settings, GitHub connection",
