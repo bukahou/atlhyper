@@ -968,7 +968,7 @@ The server is the only source of permissions. Every API declares the permission 
 
 | Level | Who | Can see and do |
 |-------|-----|----------------|
-| 0 | Visitors who are not signed in, and new members | Cluster state and shape: resources, events, metrics, hardware, SLO, service aggregates, AIOps, log counts |
+| 0 | Visitors who are not signed in, and members an administrator lowered to it | Cluster state and shape: resources, events, metrics, hardware, SLO, service aggregates, AIOps, log counts |
 | 1 Viewer | Raised by an administrator | Plus content: the log entries of applications, traces, environment variable values, command history, profiles, code changes, the Ask page |
 | 2 Operator | Raised by an administrator | Plus changes and content that may hold credentials: which Secrets exist and their keys, ConfigMap contents, container logs, cluster operations, approving plans, starting investigations, incident handling and postmortems, notifications, SLO targets, audit log, AI settings (read), recorded LLM prompts |
 | 3 Admin | Raised by an administrator | Plus the contents of Secrets, and system settings: members and roles, AI settings, GitHub, cluster registry |
