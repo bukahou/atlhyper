@@ -16,7 +16,8 @@ export const membersEn: typeof membersZh = {
   noUsername: "No username",
   neverLoggedIn: "Never signed in",
   lastAdmin: "Last admin",
-  lastAdminHint: "At least one enabled admin has to stay, so this one can’t be deleted, disabled or lowered",
+  lastAdminHint: "At least one admin who can sign in has to stay, so this one can’t be deleted, disabled or lowered. Admins who have not set a password yet don’t count",
+  onlyExternalAdmins: "Every admin who can sign in uses an external account. If external sign-in stops working (turned off, or switched to another provider), nobody will be able to manage this installation. Keep one more admin with a password.",
   newUserTitle: "New user",
   username: "Username",
   displayName: "Display name",
@@ -77,7 +78,7 @@ export const membersEn: typeof membersZh = {
   },
   failures: {
     usernameTaken: "This username is taken",
-    lastAdmin: "This is the last enabled admin, so it can’t be deleted, disabled or lowered",
+    lastAdmin: "No other admin can sign in, so this one can’t be deleted, disabled or lowered. A new admin counts once the password is set",
     protected: "You can’t do this to this member",
     disabled: "This account is disabled. Enable it before giving a setup code",
     codesKept: "An earlier setup code could not be canceled. Do it once more",

@@ -34,7 +34,7 @@ type execer interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
-// guarded 执行一条带「至少留一个启用中的管理员」条件的写；一行都没改时说明是哪一种
+// guarded 执行一条带「至少留一个进得来的管理员」条件的写；一行都没改时说明是哪一种
 func (r *userRepo) guarded(ctx context.Context, on execer, id int64, query string, args []any) error {
 	n, err := affected(on.ExecContext(ctx, query, args...))
 	if err != nil || n > 0 {
@@ -99,6 +99,24 @@ func (r *userRepo) ListPeople(ctx context.Context) ([]*database.User, error) {
 		users = append(users, user)
 	}
 	return users, rows.Err()
+}
+
+func (r *userRepo) UsableAdmins(ctx context.Context) ([]int64, error) {
+	query, args := r.dialect.SelectUsableAdmins()
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 func (r *userRepo) queryOne(ctx context.Context, on execer, query string, args ...any) (*database.User, error) {

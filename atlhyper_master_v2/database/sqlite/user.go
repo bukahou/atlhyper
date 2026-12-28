@@ -7,6 +7,7 @@ package sqlite
 
 import (
 	"database/sql"
+	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -19,20 +20,25 @@ const isPerson = `kind IN ('` + database.UserKindLocal + `', '` + database.UserK
 
 const userColumns = `id, username, display_name, email, email_verified, role, status, kind, upstream, created_at, updated_at, last_login_at, last_login_ip`
 
-// keepsAnAdmin 条件：这一行不是「最后一个启用中的管理员」
-const keepsAnAdmin = `(NOT (role = ? AND status = ?) OR (SELECT COUNT(*) FROM users WHERE ` + isPerson + ` AND role = ? AND status = ?) > 1)`
+// usableAdmin 条件：a 这一行是进得来的管理员 —— 启用着，用外部账号登录的，或设过口令的本地账号。
+// 还没凭设定码设口令的不算：码丢了、过期了就没有人进得来
+var usableAdmin = fmt.Sprintf(`a.role = %d AND a.status = %d AND (a.kind = '%s' OR (a.kind = '%s' AND EXISTS (
+	SELECT 1 FROM idp_local_passwords p WHERE p.user_id = CAST(a.id AS TEXT) AND p.password_hash <> '')))`,
+	database.UserRoleAdmin, database.UserStatusActive, database.UserKindSocial, database.UserKindLocal)
 
-var activeAdmin = []any{database.UserRoleAdmin, database.UserStatusActive, database.UserRoleAdmin, database.UserStatusActive}
+// keepsAnAdmin 条件：这一行本来就不是启用中的管理员，或者另外还有进得来的管理员
+var keepsAnAdmin = fmt.Sprintf(`(NOT (role = %d AND status = %d) OR EXISTS (SELECT 1 FROM users a WHERE a.id <> users.id AND %s))`,
+	database.UserRoleAdmin, database.UserStatusActive, usableAdmin)
 
 // ChangeRole 改完仍是管理员的不用看还剩几个
 func (d *userDialect) ChangeRole(id int64, role int) (string, []any) {
 	return `UPDATE users SET role = ?, updated_at = ? WHERE id = ? AND ` + isPerson + ` AND (? = ? OR ` + keepsAnAdmin + `)`,
-		append([]any{role, utcStamp(time.Now()), id, role, database.UserRoleAdmin}, activeAdmin...)
+		[]any{role, utcStamp(time.Now()), id, role, database.UserRoleAdmin}
 }
 
 func (d *userDialect) ChangeStatus(id int64, status int) (string, []any) {
 	return `UPDATE users SET status = ?, updated_at = ? WHERE id = ? AND ` + isPerson + ` AND (? = ? OR ` + keepsAnAdmin + `)`,
-		append([]any{status, utcStamp(time.Now()), id, status, database.UserStatusActive}, activeAdmin...)
+		[]any{status, utcStamp(time.Now()), id, status, database.UserStatusActive}
 }
 
 func (d *userDialect) Delete(id int64) (string, []any) {
@@ -53,6 +59,10 @@ func (d *userDialect) SelectByUsername(username string) (string, []any) {
 
 func (d *userDialect) SelectPeople() (string, []any) {
 	return "SELECT " + userColumns + " FROM users WHERE " + isPerson + " ORDER BY id", nil
+}
+
+func (d *userDialect) SelectUsableAdmins() (string, []any) {
+	return "SELECT a.id FROM users a WHERE " + usableAdmin + " ORDER BY a.id", nil
 }
 
 func (d *userDialect) ScanRow(rows *sql.Rows) (*database.User, error) {

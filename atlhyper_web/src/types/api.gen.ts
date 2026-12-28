@@ -4972,7 +4972,7 @@ export interface components {
             upstream?: string;
             /** @description 最近一次登录（UTC RFC 3339）；没登录过不给 */
             lastLoginAt?: string;
-            /** @description 最后一个启用中的管理员：删除、禁用、降级都会被拒绝（409） */
+            /** @description 另外没有进得来的管理员了（启用着，设过密码或用外部账号登录的才算进得来）：对他删除、禁用、降级都会被拒绝（409） */
             lastActiveAdmin: boolean;
             /** @description 本地账号设过密码没有（没设过 = 还没用管理员给的码设，或被按「怀疑被盗」收回了）；第三方账号为 false */
             passwordSet: boolean;
@@ -4986,6 +4986,8 @@ export interface components {
         UserListResponse: {
             message: string;
             data: components["schemas"]["UserListItem"][];
+            /** @description 进得来的管理员都用外部账号登录：外部登录一旦用不了（关了、换了上游），就没有人进得来管理 */
+            onlyExternalAdmins: boolean;
         };
         UserRoleUpdate: {
             userId: number;
@@ -19987,7 +19989,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 这是最后一个启用中的管理员，不能降级（code = last_admin） */
+            /** @description 另外没有进得来的管理员了，不能降级（code = last_admin） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -20056,7 +20058,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 是自己（code = member_protected），或这是最后一个启用中的管理员（code = last_admin） */
+            /** @description 是自己（code = member_protected），或另外没有进得来的管理员了（code = last_admin） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -20116,7 +20118,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 是自己（code = member_protected），或这是最后一个启用中的管理员（code = last_admin） */
+            /** @description 是自己（code = member_protected），或另外没有进得来的管理员了（code = last_admin） */
             409: {
                 headers: {
                     [name: string]: unknown;

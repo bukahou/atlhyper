@@ -121,9 +121,10 @@ export default function MembersPage() {
       onRevoke={(a, tokenId) => setDialog({ kind: "revoke", account: a, tokenId })}
     />
   );
-  const usersView = (list: UserListItem[]) => (
+  const usersView = (list: UserListItem[], onlyExternalAdmins: boolean) => (
     <UsersCard
       users={list}
+      onlyExternalAdmins={onlyExternalAdmins}
       levels={levels}
       real={real}
       onRole={(u, role) => setUserDialog({ kind: "role", user: u, role })}
@@ -137,7 +138,7 @@ export default function MembersPage() {
 
   return (
     <SettingsFrame section="members" mode={mode} actions={actions}>
-      {real ? <QueryBlock query={users}>{usersView}</QueryBlock> : usersView(MOCK_USERS)}
+      {real ? <QueryBlock query={users}>{(d) => usersView(d.users, d.onlyExternalAdmins)}</QueryBlock> : usersView(MOCK_USERS, false)}
       {real ? <QueryBlock query={accounts}>{(d) => accountsView(d.accounts, d.limits)}</QueryBlock> : accountsView(MOCK_SERVICE_ACCOUNTS, MOCK_SERVICE_ACCOUNT_LIMITS)}
       <LevelsCard />
 

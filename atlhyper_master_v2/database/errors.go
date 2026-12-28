@@ -21,8 +21,8 @@ var (
 	ErrEmailTaken = errors.New("邮箱已被占用")
 	// ErrUserNotFound 没有这个人的账号（或该 id 是服务账号）
 	ErrUserNotFound = errors.New("用户不存在")
-	// ErrLastActiveAdmin 这是最后一个启用中的管理员：不能降级、停用、删除
-	ErrLastActiveAdmin = errors.New("这是最后一个启用中的管理员")
+	// ErrLastActiveAdmin 另外没有进得来的管理员了（还没设过密码的不算）：不能降级、停用、删除
+	ErrLastActiveAdmin = errors.New("另外没有进得来的管理员了")
 	// ErrClusterExists 集群 ID 已登记
 	ErrClusterExists = errors.New("集群已登记")
 	// ErrClusterNotFound 集群未登记

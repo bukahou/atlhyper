@@ -134,7 +134,7 @@ export const statesJa: typeof statesZh = {
     setup_code_invalid: "アカウントか設定コードが正しくないか、コードが無効です",
     reauth_required: "先に本人確認が必要です",
     member_protected: "このメンバーにはこの操作はできません",
-    last_admin: "最後の有効な管理者です",
+    last_admin: "ほかにログインできる管理者がいません",
     username_taken: "このアカウントはすでに使われています",
     setup_codes_kept: "以前の設定コードを無効にできませんでした",
     sessions_kept: "以前のログインを終了できませんでした",

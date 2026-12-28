@@ -128,7 +128,7 @@ export const statesEn: typeof statesZh = {
     setup_code_invalid: "Wrong username or setup code, or the code no longer works",
     reauth_required: "Confirm it’s you first",
     member_protected: "You can’t do this to this member",
-    last_admin: "This is the last enabled admin",
+    last_admin: "No other admin can sign in",
     username_taken: "This username is taken",
     setup_codes_kept: "An earlier setup code could not be canceled",
     sessions_kept: "Earlier sessions could not be signed out",

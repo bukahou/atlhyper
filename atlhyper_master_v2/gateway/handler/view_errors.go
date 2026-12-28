@@ -92,7 +92,7 @@ const (
 	CodeReauthRequired ViewErrorCode = "reauth_required"
 	// CodeMemberProtected 不许对这个成员这样做（是自己、是管理员、用外部账号登录的）
 	CodeMemberProtected ViewErrorCode = "member_protected"
-	// CodeLastAdmin 这是最后一个启用中的管理员：不能删除、停用、降级
+	// CodeLastAdmin 另外没有进得来的管理员了（还没设过密码的不算）：不能删除、停用、降级
 	CodeLastAdmin ViewErrorCode = "last_admin"
 	// CodeUsernameTaken 账号已被占用
 	CodeUsernameTaken ViewErrorCode = "username_taken"

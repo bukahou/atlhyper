@@ -18,7 +18,8 @@ export const membersJa: typeof membersZh = {
   noUsername: "アカウント名なし",
   neverLoggedIn: "未ログイン",
   lastAdmin: "最後の管理者",
-  lastAdminHint: "有効な管理者を最低 1 人残す必要があります。削除・無効化・降格はできません",
+  lastAdminHint: "ログインできる管理者を最低 1 人残す必要があるため、削除・無効化・降格はできません。まだパスワードを設定していない管理者は数えません",
+  onlyExternalAdmins: "今ログインできる管理者は全員、外部アカウントを使っています。外部ログインが使えなくなると（オフにした、提供元を変えたなど）、管理できる人がいなくなります。パスワードを設定した管理者をもう 1 人残しておくことをおすすめします。",
   newUserTitle: "ユーザーを作成",
   username: "アカウント",
   displayName: "表示名",
@@ -79,7 +80,7 @@ export const membersJa: typeof membersZh = {
   } as Record<string, Record<string, string>>,
   failures: {
     usernameTaken: "このアカウントはすでに使われています",
-    lastAdmin: "最後の有効な管理者のため、削除・無効化・降格はできません",
+    lastAdmin: "ほかにログインできる管理者がいないため、削除・無効化・降格はできません。新しい管理者は、パスワードを設定してから数えます",
     protected: "このメンバーにはこの操作はできません",
     disabled: "このアカウントは無効です。有効にしてから設定コードを発行してください",
     codesKept: "以前の設定コードを無効にできませんでした。もう一度実行してください",

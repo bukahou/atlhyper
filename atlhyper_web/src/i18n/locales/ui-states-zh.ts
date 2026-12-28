@@ -141,7 +141,7 @@ export const statesZh = {
     setup_code_invalid: "账号或设定码不对，或码已失效",
     reauth_required: "要先确认是本人",
     member_protected: "不能对这个成员这样做",
-    last_admin: "这是最后一个启用中的管理员",
+    last_admin: "另外没有进得来的管理员了",
     username_taken: "账号已被占用",
     setup_codes_kept: "以前的设定码没作废掉",
     sessions_kept: "以前的登录没退出成",

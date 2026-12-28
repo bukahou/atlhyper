@@ -128,7 +128,7 @@ func WriteFailure(ctx context.Context, w http.ResponseWriter, err error, audienc
 		log.ErrorContext(ctx, "外部程序没断干净", "err", programs.Err)
 		fail(http.StatusServiceUnavailable, handler.CodeProgramsKept, "连着的外部程序可能没断干净，请再做一次")
 	case errors.Is(err, database.ErrLastActiveAdmin):
-		fail(http.StatusConflict, handler.CodeLastAdmin, "这是最后一个启用中的管理员，不能删除、停用或降级")
+		fail(http.StatusConflict, handler.CodeLastAdmin, "另外没有进得来的管理员了，不能删除、停用或降级")
 	case errors.Is(err, database.ErrUserNotFound):
 		fail(http.StatusNotFound, handler.CodeNotFound, "用户不存在")
 	case errors.Is(err, session.ErrSessionEnded): // 这条登录真的不算数了（做到一半时在别处退出、改了密码）

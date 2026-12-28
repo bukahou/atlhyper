@@ -35,8 +35,8 @@ beforeEach(() => {
 describe("userListQuery / auditLogsQuery", () => {
 
   it("后端返回 null 时按空列表处理", async () => {
-    authApi.getUserList.mockResolvedValue({ data: { data: null } });
-    expect(await new QueryClient().fetchQuery(userListQuery(true))).toEqual([]);
+    authApi.getUserList.mockResolvedValue({ data: { data: null, onlyExternalAdmins: false } });
+    expect(await new QueryClient().fetchQuery(userListQuery(true))).toEqual({ users: [], onlyExternalAdmins: false });
   });
 });
 

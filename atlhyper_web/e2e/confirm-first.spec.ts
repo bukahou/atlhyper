@@ -25,7 +25,7 @@ for (const language of ["zh", "ja", "en"] as const) {
     test("重新启用一个管理员：先确认是本人，确认完接着启用；取消就不启用", async ({ page, app, backend, consoleErrors, t }) => {
       const m = t.ui.members;
       const r = t.ui.account.reauth;
-      backend.on("GET /api/v2/user/list", { message: "ok", data: [formerAdmin] });
+      backend.on("GET /api/v2/user/list", { message: "ok", data: [formerAdmin], onlyExternalAdmins: false });
       backend.on("POST /api/v2/user/update-status", reauth());
       await app.open(paths.settings("members"));
       const enable = page.getByRole("switch");
@@ -84,7 +84,7 @@ test.describe("用外部账号登录的管理员", () => {
   test("重新启用一个管理员：去那边再登录一次，回来点一下就启用", async ({ page, app, backend, consoleErrors, t }) => {
     const m = t.ui.members;
     const r = t.ui.account.reauth;
-    backend.on("GET /api/v2/user/list", { message: "ok", data: [formerAdmin] });
+    backend.on("GET /api/v2/user/list", { message: "ok", data: [formerAdmin], onlyExternalAdmins: false });
     backend.on("POST /api/v2/user/update-status", reauth({ method: "external", provider: "google" }));
     await app.open(paths.settings("members"));
     await page.getByRole("switch").click();

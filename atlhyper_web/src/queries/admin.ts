@@ -44,7 +44,10 @@ export function permissionTableQuery() {
 export function userListQuery(canManageUsers: boolean) {
   return queryOptions({
     queryKey: adminKeys.users(),
-    queryFn: async ({ signal }) => listField((await getUserList(signal)).data.data),
+    queryFn: async ({ signal }) => {
+      const { data, onlyExternalAdmins } = (await getUserList(signal)).data;
+      return { users: listField(data), onlyExternalAdmins };
+    },
     enabled: canManageUsers,
   });
 }

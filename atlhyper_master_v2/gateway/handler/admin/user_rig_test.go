@@ -51,6 +51,7 @@ func newMemberRig(t *testing.T) *memberRig {
 
 	ctx := context.Background()
 	r.ops = r.local(t, "ops", middleware.RoleAdmin)
+	localaccountstest.MarkPasswordSet(t, db, r.ops)
 	r.viewer = r.local(t, "viewer", middleware.RoleViewer)
 	dana := &database.SocialUser{InternalID: "k-dana", Status: 1, Upstream: "google", SocialProfile: database.SocialProfile{DisplayName: "Dana", Email: "dana@example.com"}}
 	if err := db.SocialAccount.CreateWithIdentity(ctx, dana, &database.SocialIdentity{Issuer: "https://id.example.com", Subject: "sub-dana"}); err != nil {

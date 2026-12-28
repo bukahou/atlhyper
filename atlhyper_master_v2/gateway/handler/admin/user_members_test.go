@@ -8,17 +8,20 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// 唯一启用中的管理员：不能删除、停用、降级；还有别的启用中的管理员时可以
+// 唯一进得来的管理员：不能删除、停用、降级；另外还有进得来的时可以
 func TestUserHandler_LastActiveAdminProtected(t *testing.T) {
 	r := newMemberRig(t)
 	other := r.local(t, "second", middleware.RoleAdmin)
 	r.operator.UserID = other // 由另一个管理员动手（对自己另有一条规则）
+	wantCode(t, "另一个还没设密码", r.post(r.UpdateStatus, fmt.Sprintf(`{"userId":%d,"status":0}`, r.ops)), http.StatusConflict, handler.CodeLastAdmin)
+	localaccountstest.MarkPasswordSet(t, r.db, other)
 	if rec := r.post(r.UpdateStatus, fmt.Sprintf(`{"userId":%d,"status":0}`, r.ops)); rec.Code != http.StatusOK {
 		t.Fatalf("还有别的管理员时能停用：%d %s", rec.Code, rec.Body)
 	}

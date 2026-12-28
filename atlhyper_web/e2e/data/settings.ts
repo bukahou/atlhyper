@@ -49,7 +49,7 @@ export const settingsData = {
   "GET /api/v2/ai/budgets": { message: "ok", data: mockBudgets },
   "GET /api/v2/ai/providers": mockProviderList,
   "GET /api/v2/ai/writing-language": mockWritingLanguage,
-  "GET /api/v2/user/list": { message: "ok", data: [user(1, admin.username, admin.displayName, 3), user(2, "ops-lead", "Ops Lead", 2), user(3, "", "SRE Viewer", 1, { name: "SRE Viewer (google)", kind: "social", upstream: "google", email: "sre.viewer@example.com", passwordSet: false, canIssueSetupCode: false }), user(4, "former-intern", "Former Intern", 0, { status: 0, canIssueSetupCode: false }), user(5, "night-shift", "Night Shift", 2, { lockedUntil: ago(-25 * MINUTE) }), user(6, "new-colleague", "New Colleague", 1, { passwordSet: false, lastLoginAt: undefined })] },
+  "GET /api/v2/user/list": { message: "ok", onlyExternalAdmins: false, data: [user(1, admin.username, admin.displayName, 3), user(2, "ops-lead", "Ops Lead", 2), user(3, "", "SRE Viewer", 1, { name: "SRE Viewer (google)", kind: "social", upstream: "google", email: "sre.viewer@example.com", passwordSet: false, canIssueSetupCode: false }), user(4, "former-intern", "Former Intern", 0, { status: 0, canIssueSetupCode: false }), user(5, "night-shift", "Night Shift", 2, { lockedUntil: ago(-25 * MINUTE) }), user(6, "new-colleague", "New Colleague", 1, { passwordSet: false, lastLoginAt: undefined })] },
   "GET /api/v2/admin/service-accounts": {
     message: "ok", total: 2, limits: { assignableRoles: [0, 1, 2], maxActiveTokens: 10, maxExpiresInDays: 3650, defaultExpiresInDays: 90 },
     data: [

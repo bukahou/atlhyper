@@ -6,7 +6,7 @@ import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Switch } from "@/ui/primitives/basic";
-import { Card } from "@/ui/primitives/layout";
+import { Card, CardBody, Note } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { LockedAction } from "@/ui/states/Locked";
 
@@ -19,13 +19,14 @@ export interface UserHandlers {
   onDelete: (u: UserListItem) => void;
 }
 
-export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]; levels: number[]; real: boolean } & UserHandlers) {
+export function UsersCard({ users, onlyExternalAdmins, levels, real, ...h }: { users: UserListItem[]; onlyExternalAdmins: boolean; levels: number[]; real: boolean } & UserHandlers) {
   const { t } = useI18n();
   const m = t.ui.members;
   const names = t.ui.levels.names as Record<number, string>;
   const now = useNow(60_000);
   return (
     <Card title={m.users} aside={<span>{fill(m.usersAside, { n: users.length })}</span>}>
+      {onlyExternalAdmins && <CardBody><Note tone="warn" icon="alert">{m.onlyExternalAdmins}</Note></CardBody>}
       <Table
         label={m.users}
         columns={[

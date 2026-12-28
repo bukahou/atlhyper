@@ -16,7 +16,8 @@ export const membersZh = {
   noUsername: "没有账号名",
   neverLoggedIn: "没登录过",
   lastAdmin: "最后一个管理员",
-  lastAdminHint: "系统里至少要留一个启用中的管理员：不能删除、停用或降级",
+  lastAdminHint: "至少要留一个进得来的管理员：不能删除、停用或降级。还没设过密码的管理员不算",
+  onlyExternalAdmins: "现在进得来的管理员都用外部账号登录。外部登录一旦用不了（关掉了、换了一家），就没有人能进来管理了：建议另外留一个设过密码的管理员。",
   newUserTitle: "新建用户",
   username: "账号",
   displayName: "显示名",
@@ -78,7 +79,7 @@ export const membersZh = {
   } as Record<string, Record<string, string>>,
   failures: {
     usernameTaken: "账号已被占用",
-    lastAdmin: "这是最后一个启用中的管理员，不能删除、停用或降级",
+    lastAdmin: "另外没有进得来的管理员了，不能删除、停用或降级。新建的管理员要先设好密码才算",
     protected: "不能对这个成员这样做",
     disabled: "这个账号停用着，先启用再给设定码",
     codesKept: "以前给他的设定码没作废掉，请再做一次",
