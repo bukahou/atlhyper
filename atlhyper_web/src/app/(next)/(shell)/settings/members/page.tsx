@@ -18,6 +18,7 @@ import { resumeStore } from "@/lib/reauth-resume";
 import { useAuthStore } from "@/store/authStore";
 import { MOCK_USERS } from "@/mock/users";
 import { MOCK_SERVICE_ACCOUNTS, MOCK_SERVICE_ACCOUNT_LIMITS } from "@/mock/service-accounts";
+import { useReauth } from "@/ui/account/useReauth";
 import { fill } from "@/ui/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
@@ -60,6 +61,7 @@ export default function MembersPage() {
     if (resumed) toast(resumedText, { id: "reauth-resumed" });
   }, [resumed, resumedText]);
 
+  const reauth = useReauth(paths.settings("members"));
   const setStatus = useMutation(updateUserStatusMutation());
   const unlock = useMutation(unlockUserMutation());
   const updateAccount = useMutation(updateServiceAccountMutation());
@@ -72,6 +74,17 @@ export default function MembersPage() {
     toast(text);
     close();
   };
+
+  /** 停用、启用。重新启用一个管理员时接口会要求先确认是本人 */
+  const setEnabled = (user: UserListItem, enabled: boolean) =>
+    void reauth
+      .guard(() => setStatus.mutateAsync({ userId: user.id, status: enabled ? 1 : 0 }), { kind: "enable", user } satisfies UserDialog)
+      .then((did) => {
+        if (!did) return;
+        toast(m.userSaved);
+        setUserDialog(null);
+      })
+      .catch(userFail);
 
   const actions = real ? (
     <>
@@ -106,7 +119,7 @@ export default function MembersPage() {
       levels={levels}
       real={real}
       onRole={(u, role) => setUserDialog({ kind: "role", user: u, role })}
-      onEnabled={(u, enabled) => setStatus.mutate({ userId: u.id, status: enabled ? 1 : 0 }, { onSuccess: () => toast(m.userSaved), onError: userFail })}
+      onEnabled={setEnabled}
       onSetupCode={(u) => setUserDialog({ kind: "requestCode", user: u, stolen: false })}
       onEndLogins={(u) => setUserDialog({ kind: "endLogins", user: u })}
       onUnlock={(u) => unlock.mutate(u.id, { onSuccess: () => toast(m.unlocked), onError: userFail })}
@@ -120,7 +133,7 @@ export default function MembersPage() {
       {real ? <QueryBlock query={accounts}>{(d) => accountsView(d.accounts, d.limits)}</QueryBlock> : accountsView(MOCK_SERVICE_ACCOUNTS, MOCK_SERVICE_ACCOUNT_LIMITS)}
       <LevelsCard />
 
-      {real && <UserDialogs dialog={userDialog} setDialog={setUserDialog} levels={levels} />}
+      {real && <UserDialogs dialog={userDialog} setDialog={setUserDialog} levels={levels} guard={reauth.guard} enable={{ pending: setStatus.isPending, run: (u) => setEnabled(u, true) }} />}
       {dialog?.kind === "account" && accounts.data && <AccountModal editing={dialog.editing} levels={accounts.data.limits.assignableRoles} onClose={close} />}
       {dialog?.kind === "issue" && accounts.data && (
         <IssueTokenModal account={dialog.account} maxExpiresInDays={accounts.data.limits.maxExpiresInDays} defaultExpiresInDays={accounts.data.limits.defaultExpiresInDays} onClose={close} />
@@ -138,6 +151,7 @@ export default function MembersPage() {
           </ConfirmModal>
         );
       })()}
+      {reauth.dialog /* 放最后：要盖得住上面的弹窗 */}
     </SettingsFrame>
   );
 }

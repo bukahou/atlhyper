@@ -119,8 +119,8 @@ func WriteFailure(ctx context.Context, w http.ResponseWriter, err error, audienc
 		middleware.RecordAuditReason(ctx, string(handler.CodeMemberProtected))
 		handler.WriteJSON(w, http.StatusConflict, ProtectedFailure{Error: "不能对这个成员这样做", Code: handler.CodeMemberProtected, Reason: protected.Reason})
 	case errors.As(err, &kept):
-		log.ErrorContext(ctx, "改成管理员之后，没用掉的设定码没作废成", "err", kept.Err)
-		fail(http.StatusServiceUnavailable, handler.CodeSetupCodesKept, "等级已经改了，但他手里没用掉的设定码没作废成，请再保存一次")
+		log.ErrorContext(ctx, "没用掉的设定码没作废成", "err", kept.Err)
+		fail(http.StatusServiceUnavailable, handler.CodeSetupCodesKept, "他手里没用掉的设定码没作废成，请再做一次")
 	case errors.As(err, &sessions):
 		log.ErrorContext(ctx, "网页登录没退出成", "err", sessions.Err)
 		fail(http.StatusServiceUnavailable, handler.CodeSessionsKept, "以前的登录没有退出成，可能还能用，请再做一次")

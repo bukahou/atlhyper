@@ -136,7 +136,7 @@ export const statesJa: typeof statesZh = {
     member_protected: "このメンバーにはこの操作はできません",
     last_admin: "最後の有効な管理者です",
     username_taken: "このアカウントはすでに使われています",
-    setup_codes_kept: "レベルは変更されましたが、以前の設定コードを無効にできませんでした",
+    setup_codes_kept: "以前の設定コードを無効にできませんでした",
     sessions_kept: "以前のログインを終了できませんでした",
     programs_kept: "以前つながっていた外部プログラムを切断しきれていない可能性があります",
     connect_expired: "この接続は期限切れです",

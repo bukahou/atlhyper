@@ -81,7 +81,7 @@ export const accountZh = {
   } satisfies Record<AccountFailureKind | "wrongWithLock", string>,
   reauth: {
     title: "先确认是你本人",
-    body: "这件事能让人登录进别人的账号，所以要再确认一次。确认之后 10 分钟内不再问。",
+    body: "这件事关系到谁能进来、能做什么，所以要再确认一次。确认之后 10 分钟内不再问。",
     password: "你的密码",
     confirm: "确认，接着做",
     external: "你用 {name} 账号登录：去那边再登录一次，回来接着做，填过的都留着。",

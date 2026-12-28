@@ -96,7 +96,7 @@ const (
 	CodeLastAdmin ViewErrorCode = "last_admin"
 	// CodeUsernameTaken 账号已被占用
 	CodeUsernameTaken ViewErrorCode = "username_taken"
-	// CodeSetupCodesKept 等级已经改了，但他手里没用掉的设定码没作废成：再做一次
+	// CodeSetupCodesKept 他手里没用掉的设定码没作废成（改成管理员、停用、重新启用时）：再做一次
 	CodeSetupCodesKept ViewErrorCode = "setup_codes_kept"
 	// CodeSessionsKept 以前的网页登录没退出成，可能还能用：再做一次
 	CodeSessionsKept ViewErrorCode = "sessions_kept"

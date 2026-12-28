@@ -2,9 +2,9 @@
 // OpsUser 实现 — 成员管理的写入
 //
 // 能给一个人发设定码，就等于能变成那个人。所以这几件一起守，都在这个文件里：
-//  1. 建号（会交回设定码）、发设定码、把别人改成管理员，动手的人要刚确认过是本人
+//  1. 建号（会交回设定码）、发设定码、把别人改成管理员、重新启用一个管理员，动手的人要刚确认过是本人
 //  2. 不能发给自己、别的管理员、用外部账号登录的（没有密码）；服务账号不归这里管
-//  3. 有人成了管理员，他手里没用掉的设定码作废：发出去时他还不是
+//  3. 有人成了管理员，他手里没用掉的设定码作废：发出去时他还不是。停用的也作废
 //
 // 「至少留一个启用中的管理员」写在改库的语句里（database.UserRepository）。
 //
@@ -15,6 +15,7 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -132,10 +133,10 @@ func (s *UserService) ChangeUserRole(ctx context.Context, by model.Operator, use
 	return nil
 }
 
-// ChangeUserStatus 启用或停用；停用时同时作废这个用户的全部网页登录、断开他连着的外部程序，重新启用也不复活
+// ChangeUserStatus 启用或停用；停用时把他手里的东西都收回，重新启用也不复活
 func (s *UserService) ChangeUserStatus(ctx context.Context, by model.Operator, userID int64, status int) error {
 	if status == database.UserStatusActive {
-		return s.enable(ctx, userID)
+		return s.enable(ctx, by, userID)
 	}
 	if userID == by.UserID {
 		return &model.MemberProtected{Reason: model.ProtectedSelf}
@@ -143,27 +144,44 @@ func (s *UserService) ChangeUserStatus(ctx context.Context, by model.Operator, u
 	if err := s.users.ChangeStatus(ctx, userID, status); err != nil {
 		return err
 	}
-	if _, err := s.sessions.RevokeUser(ctx, userID, database.SessionRevokeUserDisabled); err != nil {
-		return fmt.Errorf("停用后作废登录: %w", err)
-	}
-	if err := s.programs.DisconnectAll(ctx, userID); err != nil { // 停用着的时候每次核对都会被拒；不断开的话，重新启用就又能用了
-		return &model.ProgramsKept{Err: err}
-	}
-	return nil
+	return s.shutOut(ctx, userID)
 }
 
-// enable 停用着的，启用之前再断开一次：停用那一次可能没断干净，启用了它们就又能用了
-func (s *UserService) enable(ctx context.Context, userID int64) error {
+// enable 停用着的，启用之前再收回一次：停用那一次可能没做干净，停用的同时也可能刚好有一次登录写了进来，启用了它们就又能用了。
+// 启用一个管理员等于多出一个管理员，同给管理员等级一样要刚确认过是本人
+func (s *UserService) enable(ctx context.Context, by model.Operator, userID int64) error {
 	target, err := s.member(ctx, userID)
 	if err != nil {
 		return err
 	}
 	if target.Status != database.UserStatusActive {
-		if err := s.programs.DisconnectAll(ctx, userID); err != nil {
-			return &model.ProgramsKept{Err: err}
+		if target.Role == database.UserRoleAdmin {
+			if err := s.requireRecent(by); err != nil {
+				return err
+			}
+		}
+		if err := s.shutOut(ctx, userID); err != nil {
+			return err
 		}
 	}
 	return s.users.ChangeStatus(ctx, userID, database.UserStatusActive)
+}
+
+// shutOut 收回一个停用着的人手里的东西：网页登录、没用掉的设定码、连着的外部程序。停用着的时候它们都用不了，不收回的话，
+// 重新启用就又能用了。每一样都去做，没做成的一起报出来；不随请求取消
+func (s *UserService) shutOut(ctx context.Context, userID int64) error {
+	ctx = context.WithoutCancel(ctx)
+	var failed []error
+	if _, err := s.sessions.RevokeUser(ctx, userID, database.SessionRevokeUserDisabled); err != nil {
+		failed = append(failed, &model.SessionsKept{Err: err})
+	}
+	if err := s.accounts.DiscardSetupCodes(ctx, userID); err != nil {
+		failed = append(failed, &model.SetupCodesKept{Err: err})
+	}
+	if err := s.programs.DisconnectAll(ctx, userID); err != nil {
+		failed = append(failed, &model.ProgramsKept{Err: err})
+	}
+	return errors.Join(failed...)
 }
 
 // DeleteUser 删除用户，连同它的全部登录与连着的外部程序。本地账号的口令与设定码一起清；第三方账号的外部身份一起删，

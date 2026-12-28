@@ -1912,7 +1912,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 启用 / 禁用用户 */
+        /** 启用 / 禁用用户。停用时退出他的登录、作废没用掉的设定码、断开连着的外部程序，重新启用也不复活；重新启用一个管理员要先确认是本人 */
         post: operations["updateUserStatus"];
         delete?: never;
         options?: never;
@@ -20038,6 +20038,15 @@ export interface operations {
                     "application/json": components["schemas"]["FieldError"];
                 };
             };
+            /** @description 重新启用一个管理员，要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReauthFailure"];
+                };
+            };
             /** @description 没有这个用户 */
             404: {
                 headers: {
@@ -20056,7 +20065,7 @@ export interface operations {
                     "application/json": components["schemas"]["MemberProtectedFailure"] | components["schemas"]["ViewError"];
                 };
             };
-            /** @description 他连着的外部程序可能没断干净（code = programs_kept）：再做一次；账号停用着的时候它们用不了 */
+            /** @description 他以前的登录没退出成（code = sessions_kept）、没用掉的设定码没作废成（setup_codes_kept），或连着的外部程序可能没断干净 （programs_kept）。停用时账号已经停用，它们用不了；重新启用时没有启用。再做一次 */
             503: {
                 headers: {
                     [name: string]: unknown;

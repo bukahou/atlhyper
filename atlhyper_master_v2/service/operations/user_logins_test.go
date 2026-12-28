@@ -11,10 +11,21 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
+var sessionByPassword = session.SignIn{Method: database.AuthMethodPassword}
+
+// pendingCodes 他没用掉的设定码有几个
+func (m *members) pendingCodes(id int64) (n int) {
+	m.t.Helper()
+	if err := m.db.Conn.QueryRow(`SELECT COUNT(*) FROM idp_local_codes WHERE subject = CAST(? AS TEXT)`, id).Scan(&n); err != nil {
+		m.t.Fatal(err)
+	}
+	return n
+}
+
 // signedIn 这个人登录一次，返回会话编号
 func (m *members) signedIn(id int64) string {
 	m.t.Helper()
-	tokens, err := m.sessions.Start(context.Background(), m.get(id), session.SignIn{Method: database.AuthMethodPassword})
+	tokens, err := m.sessions.Start(context.Background(), m.get(id), sessionByPassword)
 	if err != nil {
 		m.t.Fatal(err)
 	}

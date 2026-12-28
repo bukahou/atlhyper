@@ -77,7 +77,7 @@ export const accountEn: typeof accountZh = {
   },
   reauth: {
     title: "Confirm it’s you",
-    body: "This can let someone sign in to another person’s account, so we check once more. You won’t be asked again for 10 minutes.",
+    body: "This affects who can get in and what they can do, so we check once more. You won’t be asked again for 10 minutes.",
     password: "Your password",
     confirm: "Confirm and continue",
     external: "You sign in with {name}. Sign in there once more, and you come back here with everything you filled in.",

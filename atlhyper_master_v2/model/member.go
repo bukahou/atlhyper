@@ -46,11 +46,11 @@ func (e *MemberProtected) Error() string {
 	return fmt.Sprintf("不许对这个成员这样做：%s", e.Reason)
 }
 
-// SetupCodesKept 等级已经改成管理员，但他手里没用掉的设定码没作废成：再做一次就行
+// SetupCodesKept 他手里没用掉的设定码没作废成（成了管理员、停用、重新启用时要作废）：再做一次就行
 type SetupCodesKept struct{ Err error }
 
 func (e *SetupCodesKept) Error() string {
-	return fmt.Sprintf("等级已经改了，没用掉的设定码没作废成: %v", e.Err)
+	return fmt.Sprintf("没用掉的设定码没作废成: %v", e.Err)
 }
 func (e *SetupCodesKept) Unwrap() error { return e.Err }
 
