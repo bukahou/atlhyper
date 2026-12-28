@@ -2,6 +2,7 @@
  * 外部程序的连接：已连接的程序、断开，与允许页
  */
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
+import { endOtherLogins } from "@/api/auth";
 import { allowProgram, continueConnection, denyProgram, disconnectAllOwnPrograms, disconnectOwnProgram, getOwnPrograms, type ConnectDecision } from "@/api/programs";
 import { programKeys } from "./keys";
 
@@ -27,7 +28,15 @@ export function disconnectProgramMutation() {
   });
 }
 
-/** 断开全部（改密码时没断干净，再来一次） */
+/** 退出别处的登录，这台留着；连着的外部程序一起断开（没断干净写在结果里） */
+export function endOtherLoginsMutation() {
+  return mutationOptions({
+    mutationFn: async () => (await endOtherLogins()).data.data,
+    onSettled: (_ended, _error, _none, _onMutateResult, context) => reload(context.client),
+  });
+}
+
+/** 断开全部（改密码、退出别处的登录时没断干净，再来一次） */
 export function disconnectAllProgramsMutation() {
   return mutationOptions({
     mutationFn: async () => void (await disconnectAllOwnPrograms()),

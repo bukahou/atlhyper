@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -49,8 +50,8 @@ func TestUserList(t *testing.T) {
 	if got := byName["Dana (google)"]; got["lastLoginAt"] != "2026-11-30T00:12:00Z" || got["passwordSet"] != false || got["upstream"] != "google" {
 		t.Errorf("经外部账号登录的：%v", got)
 	}
-	if got := byName["ops"]; got["lastActiveAdmin"] != true || got["passwordSet"] != false || got["lastLoginAt"] != nil || got["lockedUntil"] != nil {
-		t.Errorf("唯一启用中的管理员，没设过密码、没登录过、没锁：%v", got)
+	if got := byName["ops"]; got["lastActiveAdmin"] != true || got["passwordSet"] != true || got["lastLoginAt"] != nil || got["lockedUntil"] != nil {
+		t.Errorf("唯一启用中的管理员，设过密码、没登录过、没锁：%v", got)
 	}
 	if byName["off-admin"]["lastActiveAdmin"] != false {
 		t.Error("停用的管理员不标记")
@@ -60,4 +61,42 @@ func TestUserList(t *testing.T) {
 	if byName["viewer"]["passwordSet"] != true || err != nil || !at.After(time.Now()) || at.After(time.Now().Add(r.accounts.Rules().MaxLockout)) {
 		t.Errorf("设过密码、换着大小写连错到锁住的：%v", byName["viewer"])
 	}
+}
+
+// 哪个管理员动不得、要不要提醒「只剩用外部账号登录的」：只数进得来的管理员
+func TestUserList_UsableAdmins(t *testing.T) {
+	r := newMemberRig(t)
+	check := func(when string, wantOnlyExternal bool, wantPinned ...string) {
+		t.Helper()
+		var resp struct {
+			Data               []UserDTO `json:"data"`
+			OnlyExternalAdmins bool      `json:"onlyExternalAdmins"`
+		}
+		rec := httptest.NewRecorder()
+		r.List(rec, r.request(http.MethodGet, ""))
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		var pinned []string
+		for _, u := range resp.Data {
+			if u.LastActiveAdmin {
+				pinned = append(pinned, u.Name)
+			}
+		}
+		if !slices.Equal(pinned, wantPinned) || resp.OnlyExternalAdmins != wantOnlyExternal {
+			t.Errorf("%s：动不得的 %v，只剩外部账号 %v；应为 %v %v", when, pinned, resp.OnlyExternalAdmins, wantPinned, wantOnlyExternal)
+		}
+	}
+	check("一个管理员", false, "ops")
+	boss := r.local(t, "boss", middleware.RoleAdmin)
+	check("新管理员还没设密码：他自己动得，ops 动不得", false, "ops")
+	localaccountstest.MarkPasswordSet(t, r.db, boss)
+	check("他设好了", false)
+	ctx := context.Background()
+	for _, step := range []error{r.db.User.ChangeRole(ctx, r.dana, middleware.RoleAdmin), r.db.User.ChangeRole(ctx, boss, 0), r.db.User.ChangeRole(ctx, r.ops, 0)} {
+		if step != nil {
+			t.Fatal(step)
+		}
+	}
+	check("只剩用外部账号登录的", true, "Dana (google)")
 }

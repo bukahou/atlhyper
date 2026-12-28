@@ -105,6 +105,7 @@ func WriteFailure(ctx context.Context, w http.ResponseWriter, err error, audienc
 		protected *model.MemberProtected
 		kept      *model.SetupCodesKept
 		programs  *model.ProgramsKept
+		sessions  *model.SessionsKept
 	)
 	fail := func(status int, code handler.ViewErrorCode, message string) {
 		middleware.RecordAuditReason(ctx, string(code))
@@ -118,13 +119,16 @@ func WriteFailure(ctx context.Context, w http.ResponseWriter, err error, audienc
 		middleware.RecordAuditReason(ctx, string(handler.CodeMemberProtected))
 		handler.WriteJSON(w, http.StatusConflict, ProtectedFailure{Error: "不能对这个成员这样做", Code: handler.CodeMemberProtected, Reason: protected.Reason})
 	case errors.As(err, &kept):
-		log.ErrorContext(ctx, "改成管理员之后，没用掉的设定码没作废成", "err", kept.Err)
-		fail(http.StatusServiceUnavailable, handler.CodeSetupCodesKept, "等级已经改了，但他手里没用掉的设定码没作废成，请再保存一次")
+		log.ErrorContext(ctx, "没用掉的设定码没作废成", "err", kept.Err)
+		fail(http.StatusServiceUnavailable, handler.CodeSetupCodesKept, "他手里没用掉的设定码没作废成，请再做一次")
+	case errors.As(err, &sessions):
+		log.ErrorContext(ctx, "网页登录没退出成", "err", sessions.Err)
+		fail(http.StatusServiceUnavailable, handler.CodeSessionsKept, "以前的登录没有退出成，可能还能用，请再做一次")
 	case errors.As(err, &programs):
 		log.ErrorContext(ctx, "外部程序没断干净", "err", programs.Err)
 		fail(http.StatusServiceUnavailable, handler.CodeProgramsKept, "连着的外部程序可能没断干净，请再做一次")
 	case errors.Is(err, database.ErrLastActiveAdmin):
-		fail(http.StatusConflict, handler.CodeLastAdmin, "这是最后一个启用中的管理员，不能删除、停用或降级")
+		fail(http.StatusConflict, handler.CodeLastAdmin, "另外没有进得来的管理员了，不能删除、停用或降级")
 	case errors.Is(err, database.ErrUserNotFound):
 		fail(http.StatusNotFound, handler.CodeNotFound, "用户不存在")
 	case errors.Is(err, session.ErrSessionEnded): // 这条登录真的不算数了（做到一半时在别处退出、改了密码）

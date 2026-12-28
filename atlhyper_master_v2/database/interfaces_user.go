@@ -13,7 +13,7 @@ import (
 // users 表里三种账号共用（kind 区分）：按 id、按用户名读单个账号不分种类；修改、删除、列表只作用于人
 // （服务账号另见 ServiceAccountRepository）；本地账号由 LocalAccountRepository 建，第三方账号由 SocialAccountRepository 建。
 //
-// 改等级、改启停、删除各是一条带条件的语句，「至少留一个启用中的管理员」的判断写在条件里：两个管理员同时把对方降级也只成一个。
+// 改等级、改启停、删除各是一条带条件的语句，「至少留一个进得来的管理员」（同 UsableAdmins）的判断写在条件里：两个管理员同时把对方降级也只成一个。
 // 没改成时说明是哪一种：ErrUserNotFound（含 id 是服务账号）、ErrLastActiveAdmin
 type UserRepository interface {
 	ChangeRole(ctx context.Context, id int64, role int) error
@@ -26,6 +26,8 @@ type UserRepository interface {
 	GetByUsername(ctx context.Context, username string) (*User, error)
 	// ListPeople 人的账号（不含服务账号）
 	ListPeople(ctx context.Context) ([]*User, error)
+	// UsableAdmins 进得来的管理员的编号，按编号排：启用着，而且设过密码或用外部账号登录
+	UsableAdmins(ctx context.Context) ([]int64, error)
 }
 
 // UserIdentityRepository 外部身份（签发方 + 编号）→ 用户
@@ -120,7 +122,7 @@ type SignInCounter struct {
 
 // UserDialect 用户 SQL 方言
 type UserDialect interface {
-	// ChangeRole、ChangeStatus 改了之后就没有启用中的管理员时一行都不改
+	// ChangeRole、ChangeStatus 改了之后就没有进得来的管理员时一行都不改
 	ChangeRole(id int64, role int) (query string, args []any)
 	ChangeStatus(id int64, status int) (query string, args []any)
 	Delete(id int64) (query string, args []any)
@@ -129,6 +131,7 @@ type UserDialect interface {
 	SelectByID(id int64) (query string, args []any)
 	SelectByUsername(username string) (query string, args []any)
 	SelectPeople() (query string, args []any)
+	SelectUsableAdmins() (query string, args []any)
 	ScanRow(rows *sql.Rows) (*User, error)
 }
 

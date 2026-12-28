@@ -204,7 +204,7 @@ test("改密码时程序没断干净：照实说，再断开一次", async ({ pa
   const a = t.ui.account;
   const p = t.ui.programs.afterPassword;
   await app.open(paths.account());
-  backend.on("POST /api/v2/auth/account/password", { message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user: ACCOUNTS.admin! }, endedSessions: 0, programsKept: true });
+  backend.on("POST /api/v2/auth/account/password", { message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user: ACCOUNTS.admin! }, endedSessions: 0, sessionsKept: false, programsKept: true });
   await page.getByLabel(a.current).fill("the current one");
   await page.locator('input[autocomplete="new-password"]').nth(0).fill("a brand new password");
   await page.locator('input[autocomplete="new-password"]').nth(1).fill("a brand new password");
@@ -225,7 +225,7 @@ test("凭设定码设密码时程序没断干净：留在这一页说，断开�
   await app.open(`${paths.setPassword()}#code=7K2M-9QXD&username=alice`);
   await page.locator('input[autocomplete="new-password"]').nth(0).fill("a brand new password");
   await page.locator('input[autocomplete="new-password"]').nth(1).fill("a brand new password");
-  backend.on("POST /api/v2/auth/setup", { message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user: ACCOUNTS.admin! }, endedSessions: 0, programsKept: true });
+  backend.on("POST /api/v2/auth/setup", { message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user: ACCOUNTS.admin! }, endedSessions: 0, sessionsKept: false, programsKept: true });
   backend.on("POST /api/v2/auth/account/programs/disconnect-all", { message: "ok" });
   await page.getByRole("button", { name: s.submit }).click();
   await expect(page.getByText(t.ui.programs.afterPassword.kept)).toBeVisible();
@@ -238,7 +238,7 @@ test("凭设定码设密码时程序没断干净：留在这一页说，断开�
 test("成员页：停用、按被盗重置时程序没断干净，都照实说", async ({ page, app, backend, consoleErrors, t }) => {
   const m = t.ui.members;
   await app.open(paths.settings("members"));
-  const code: Schemas["SetupCode"] = { username: "alice", code: "7K2M-9QXD", link: "/set-password#code=7K2M-9QXD&username=alice", expiresAt: ago(-24 * HOUR), endedSessions: 1, programsKept: true };
+  const code: Schemas["SetupCode"] = { username: "alice", code: "7K2M-9QXD", link: "/set-password#code=7K2M-9QXD&username=alice", expiresAt: ago(-24 * HOUR), endedSessions: 1, sessionsKept: false, programsKept: true };
   backend.on("POST /api/v2/user/setup-code", { message: "ok", data: code });
   await page.getByRole("button", { name: m.resetPassword }).first().click();
   await page.getByText(m.stolen, { exact: true }).click();

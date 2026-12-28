@@ -33,7 +33,7 @@ const codeSource = MOCK_CODE_SOURCES.data[1];
 
 const audit = (id: number, over: Partial<Schemas["AuditLog"]>): Schemas["AuditLog"] => ({ id, timestamp: ago(id * 11 * MINUTE), userId: 1, username: "admin", role: 3, source: "web", action: "execute", resource: "deployment", method: "POST", path: "/api/v2/ops/deployments/restart", status: 200, success: true, ip: "192.0.2.44", durationMs: 120, target: { kind: "deployment", namespace: "shop", name: "checkout" }, ...over });
 
-const user = (id: number, username: string, displayName: string, role: Schemas["UserLevel"], over: Partial<Schemas["UserListItem"]> = {}): Schemas["UserListItem"] => ({ id, name: displayName, username, displayName, email: `${username}@example.com`, role, status: 1, createdAt: ago(90 * DAY), kind: "local", lastLoginAt: ago(id * HOUR), lastActiveAdmin: role === 3, passwordSet: true, canIssueSetupCode: role !== 3, ...over });
+const user = (id: number, username: string, displayName: string, role: Schemas["UserLevel"], over: Partial<Schemas["UserListItem"]> = {}): Schemas["UserListItem"] => ({ id, name: displayName, username, displayName, email: `${username}@example.com`, role, status: 1, createdAt: ago(90 * DAY), kind: "local", lastLoginAt: ago(id * HOUR), lastActiveAdmin: role === 3, passwordSet: true, canIssueSetupCode: role !== 3, canEndLogins: over.kind === "social", ...over });
 
 export const settingsData = {
   "GET /api/v2/notify/receivers": { message: "ok", data: MOCK_NOTIFY_RECEIVERS, total: MOCK_NOTIFY_RECEIVERS.length },
@@ -49,7 +49,7 @@ export const settingsData = {
   "GET /api/v2/ai/budgets": { message: "ok", data: mockBudgets },
   "GET /api/v2/ai/providers": mockProviderList,
   "GET /api/v2/ai/writing-language": mockWritingLanguage,
-  "GET /api/v2/user/list": { message: "ok", data: [user(1, admin.username, admin.displayName, 3), user(2, "ops-lead", "Ops Lead", 2), user(3, "", "SRE Viewer", 1, { name: "SRE Viewer (google)", kind: "social", upstream: "google", email: "sre.viewer@example.com", passwordSet: false, canIssueSetupCode: false }), user(4, "former-intern", "Former Intern", 0, { status: 0, canIssueSetupCode: false }), user(5, "night-shift", "Night Shift", 2, { lockedUntil: ago(-25 * MINUTE) }), user(6, "new-colleague", "New Colleague", 1, { passwordSet: false, lastLoginAt: undefined })] },
+  "GET /api/v2/user/list": { message: "ok", onlyExternalAdmins: false, data: [user(1, admin.username, admin.displayName, 3), user(2, "ops-lead", "Ops Lead", 2), user(3, "", "SRE Viewer", 1, { name: "SRE Viewer (google)", kind: "social", upstream: "google", email: "sre.viewer@example.com", passwordSet: false, canIssueSetupCode: false }), user(4, "former-intern", "Former Intern", 0, { status: 0, canIssueSetupCode: false }), user(5, "night-shift", "Night Shift", 2, { lockedUntil: ago(-25 * MINUTE) }), user(6, "new-colleague", "New Colleague", 1, { passwordSet: false, lastLoginAt: undefined })] },
   "GET /api/v2/admin/service-accounts": {
     message: "ok", total: 2, limits: { assignableRoles: [0, 1, 2], maxActiveTokens: 10, maxExpiresInDays: 3650, defaultExpiresInDays: 90 },
     data: [

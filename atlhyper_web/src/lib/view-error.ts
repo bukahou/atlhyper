@@ -55,6 +55,7 @@ const VIEW_ERROR_CODES = [
   "last_admin",
   "username_taken",
   "setup_codes_kept",
+  "sessions_kept",
   "programs_kept",
   "connect_expired",
   "connect_prompt_changed",

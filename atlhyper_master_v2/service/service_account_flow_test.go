@@ -34,8 +34,8 @@ func TestServiceAccountFlow(t *testing.T) {
 		UserRepo: db.User, IdentityRepo: db.UserIdentity, LocalAccounts: accounts,
 		ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken,
 	})
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, sessions, accounts, programaccesstest.Off(t, db)), nil, nil,
-		operations.NewServiceAccountService(db.ServiceAccount, db.APIToken))
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, sessions, accounts, programaccesstest.Off(t, db), operations.NewRecentIdentity(sessions, "google")), nil, nil,
+		operations.NewServiceAccountService(db.ServiceAccount, db.APIToken, operations.NewRecentIdentity(sessions, "google")))
 	authenticator := apitoken.NewAuthenticator(svc, svc, time.Now)
 
 	level := func(v int) *int { return &v }
@@ -56,7 +56,7 @@ func TestServiceAccountFlow(t *testing.T) {
 	}
 
 	// 2. 签发：校验器认得出，等级是账号当前的等级；最近使用时间被记下
-	issued, err := svc.IssueAPIToken(ctx, accountID, &model.IssueAPITokenRequest{Name: "prod"}, "admin")
+	issued, err := svc.IssueAPIToken(ctx, model.Operator{UserID: 1, Kind: database.UserKindLocal, AuthenticatedAt: time.Now()}, accountID, &model.IssueAPITokenRequest{Name: "prod"}, "admin")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestServiceAccountFlow(t *testing.T) {
 	}
 
 	// 6. 删除账号：另一枚令牌随之失效
-	second, err := svc.IssueAPIToken(ctx, accountID, &model.IssueAPITokenRequest{Name: "second"}, "admin")
+	second, err := svc.IssueAPIToken(ctx, model.Operator{UserID: 1, Kind: database.UserKindLocal, AuthenticatedAt: time.Now()}, accountID, &model.IssueAPITokenRequest{Name: "second"}, "admin")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestServiceAccountFlow_HumanCannotUseAPIToken(t *testing.T) {
 	db := sqlitetest.Open(t)
 	repo.Init(db, sqlite.NewDialect())
 	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: db.User, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken})
-	svc := service.NewService(q, nil, nil, nil, nil, nil, nil, nil, operations.NewServiceAccountService(db.ServiceAccount, db.APIToken))
+	svc := service.NewService(q, nil, nil, nil, nil, nil, nil, nil, operations.NewServiceAccountService(db.ServiceAccount, db.APIToken, operations.NewRecentIdentity(nil, "google")))
 
 	human := &database.User{Username: "alice", Role: 2, Status: database.UserStatusActive}
 	if err := db.LocalAccount.Create(ctx, human); err != nil {

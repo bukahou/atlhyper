@@ -2,6 +2,7 @@
 
 /**
  * 签发令牌：填名称与有效期 → 签发 → 同一个弹窗换成「只显示一次」的令牌。
+ * 要先确认是本人（guard，由页面给）：确认完接着签，填过的不动；要离开这一页去确认的，填过的留在 draft 里带回来。
  * 明文只经回调进本组件的状态，关掉即丢弃（不进查询缓存）。
  */
 import { useState } from "react";
@@ -17,12 +18,29 @@ import { Field, Note } from "@/ui/primitives/layout";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { TokenOnceModal } from "@/ui/overlays/TokenOnceModal";
 
-export function IssueTokenModal({ account, maxExpiresInDays, defaultExpiresInDays, onClose }: { account: ServiceAccountView; maxExpiresInDays: number; defaultExpiresInDays: number; onClose: () => void }) {
+/** 填到一半的：离开去确认身份之前留下，回来接着签 */
+export interface TokenDraft {
+  accountId: number;
+  name: string;
+  expiry: "days" | "never";
+  daysText: string;
+}
+
+interface Props {
+  account: ServiceAccountView;
+  draft?: TokenDraft;
+  maxExpiresInDays: number;
+  defaultExpiresInDays: number;
+  guard: (action: () => Promise<unknown>, draft: TokenDraft) => Promise<boolean>;
+  onClose: () => void;
+}
+
+export function IssueTokenModal({ account, draft, maxExpiresInDays, defaultExpiresInDays, guard, onClose }: Props) {
   const { t } = useI18n();
   const s = t.serviceAccounts;
-  const [name, setName] = useState("");
-  const [expiry, setExpiry] = useState<"days" | "never">("days");
-  const [daysText, setDaysText] = useState(String(defaultExpiresInDays));
+  const [name, setName] = useState(draft?.name ?? "");
+  const [expiry, setExpiry] = useState<TokenDraft["expiry"]>(draft?.expiry ?? "days");
+  const [daysText, setDaysText] = useState(draft?.daysText ?? String(defaultExpiresInDays));
   const [touched, setTouched] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const issue = useMutation(issueAPITokenMutation());
@@ -43,9 +61,9 @@ export function IssueTokenModal({ account, maxExpiresInDays, defaultExpiresInDay
   const submit = () => {
     setTouched(true);
     if (problem) return;
-    issue.mutate(
-      { accountId: account.id, request: days === null ? { name: name.trim() } : { name: name.trim(), expiresInDays: days }, deliverToken: setToken },
-      { onError: (e) => toast(`${t.ui.common.failedPrefix}${s.errors[serviceAccountFailure(e, "issue")]}`) },
+    const request = days === null ? { name: name.trim() } : { name: name.trim(), expiresInDays: days };
+    guard(() => issue.mutateAsync({ accountId: account.id, request, deliverToken: setToken }), { accountId: account.id, name, expiry, daysText }).catch((e: unknown) =>
+      toast(`${t.ui.common.failedPrefix}${s.errors[serviceAccountFailure(e, "issue")]}`),
     );
   };
   return (

@@ -44,7 +44,7 @@ func (s *stubRouterSvc) IssueClusterToken(_ context.Context, clusterID string) (
 	return &model.ClusterTokenIssued{Token: "atlk_placeholder-not-a-real-token", TokenPrefix: "atlk_pla"}, nil
 }
 
-func (s *stubRouterSvc) IssueAPIToken(_ context.Context, accountID int64, _ *model.IssueAPITokenRequest, issuedBy string) (*model.APITokenIssued, error) {
+func (s *stubRouterSvc) IssueAPIToken(_ context.Context, _ model.Operator, accountID int64, _ *model.IssueAPITokenRequest, issuedBy string) (*model.APITokenIssued, error) {
 	s.apiTokenIssuedFor = append(s.apiTokenIssuedFor, accountID)
 	s.apiTokenIssuedBy = issuedBy
 	return &model.APITokenIssued{Token: "atlp_placeholder-not-a-real-token", TokenPrefix: "atlp_pla"}, nil
@@ -359,8 +359,8 @@ func TestRoutes_GuestCannotWrite(t *testing.T) {
 			t.Errorf("访客 %s = %d, want 401", key, got)
 		}
 	}
-	if signedIn != 7 {
-		t.Errorf("要登录、不看等级的写接口有 %d 个：只该是改自己的密码、确认是本人，与自己的外部程序（问什么、允许、拒绝、断开一个、断开全部）", signedIn)
+	if signedIn != 8 {
+		t.Errorf("要登录、不看等级的写接口有 %d 个：只该是改自己的密码、确认是本人、退出别处的登录，与自己的外部程序（问什么、允许、拒绝、断开一个、断开全部）", signedIn)
 	}
 }
 

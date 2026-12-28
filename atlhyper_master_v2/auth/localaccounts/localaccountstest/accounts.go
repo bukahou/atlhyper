@@ -38,6 +38,14 @@ func Member(t testing.TB, accounts *localaccounts.LocalAccounts, username, passw
 	return id
 }
 
+// MarkPasswordSet 让这个账号算设过口令，不真的算一次哈希（登不进去）；只看「设没设过」的测试用
+func MarkPasswordSet(t testing.TB, db *database.DB, userID int64) {
+	t.Helper()
+	if _, err := db.Conn.Exec(`INSERT INTO idp_local_passwords (user_id, password_hash) VALUES (CAST(? AS TEXT), 'placeholder')`, userID); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // SetPassword 凭一个新发的设定码把口令设成 password
 func SetPassword(t testing.TB, accounts *localaccounts.LocalAccounts, userID int64, password string) {
 	t.Helper()

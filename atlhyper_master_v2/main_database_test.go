@@ -223,6 +223,53 @@ func TestOpenMainDatabase_RefusesUnfinishedRestore(t *testing.T) {
 	}
 }
 
+// 登录、外部程序几处的配置写错时，在打开库之前就报：库没有升级，改对了接着升，换回旧版本也行
+func TestOpenMainDatabase_WrongSignInConfigLeavesTheDatabaseAlone(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "main.db")
+	good := func() *config.AppConfig {
+		cfg := mainDBConfig(path, mainDBKeyA)
+		cfg.Server.PublicURL = "https://atlhyper.example.com"
+		cfg.MCP = config.MCPConfig{Enabled: true}
+		cfg.OIDC = config.OIDCConfig{Issuer: "https://id.example.com", ClientID: "atlhyper", ClientSecret: "placeholder", CookieSecret: externalCookieSecret, ProviderID: "google", DisplayName: "Google"}
+		return cfg
+	}
+	db, err := openMainDBForTest(t, good())
+	if err != nil {
+		t.Fatalf("对照：都写对了 %v", err)
+	}
+	latest := db.SchemaVersion
+	if err := db.Conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	sqlitetest.Downgrade(t, path, latest-1) // 上一版的库：打开它就会升级
+	for name, c := range map[string]struct {
+		change func(*config.AppConfig)
+		want   string
+	}{
+		"上游名有大写": {func(cfg *config.AppConfig) { cfg.OIDC.ProviderID = "Google" }, "MASTER_OIDC_"},
+		"对外地址带着路径": {func(cfg *config.AppConfig) {
+			cfg.MCP.Enabled, cfg.Server.PublicURL = false, "https://atlhyper.example.com/app"
+		}, "MASTER_PUBLIC_URL"},
+		"信任的程序不是一个网址": {func(cfg *config.AppConfig) { cfg.MCP.TrustedPrograms = config.CSVList{"claude"} }, "MASTER_MCP_TRUSTED_PROGRAMS"},
+	} {
+		cfg := good()
+		c.change(cfg)
+		if _, err := openMainDBForTest(t, cfg); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s：%v", name, err)
+		}
+		version, _, err := sqlitefile.LiveSchemaVersion(context.Background(), path)
+		if err != nil || version != latest-1 {
+			t.Errorf("%s：表结构已经到了第 %d 版（%v），应当没动", name, version, err)
+		}
+	}
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), "before-upgrade-*")); len(left) != 0 {
+		t.Errorf("什么都没做，不该留备份：%v", left)
+	}
+	if _, err := openMainDBForTest(t, good()); err != nil {
+		t.Errorf("改对之后：%v", err)
+	}
+}
+
 // 主控启动时要升级已有的库：先自动留一份备份；留不成就不升级、启动失败，写明缘由，库还是原来的版本
 func TestOpenMainDatabase_BacksUpBeforeUpgrade(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "master.db")

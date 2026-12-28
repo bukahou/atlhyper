@@ -26,6 +26,23 @@ export const accountZh = {
   changedEnded: "密码已改好，另外 {n} 处登录已退出。",
   changedSignInAgain: "密码已改好，但这台设备要用新密码重新登录。",
   forgot: "忘了现在的密码？找管理员要一个设定码。",
+  otherLogins: {
+    title: "别处的登录",
+    body: "忘了在哪台电脑上退出，或者怀疑有人在用你的账号时，点这里。除了这一台，别处的登录马上全部退出；连着的外部程序（如 Claude）也一起断开，要用时重新连一次。",
+    end: "退出别处的登录",
+    ended: "别处的 {n} 处登录已退出。",
+    none: "别处没有登录着的了。",
+    kept: "没退出成，别处的登录可能还能用。请再点一次。",
+    failed: "没做成，请稍后再试。",
+  },
+  // 密码换好了，以前的登录没退出成
+  sessionsKept: {
+    kept: "但以前的登录没有退出成，在别处登录着的可能还能用。",
+    again: "再退出一次",
+    still: "还是没退出成，请再点一次。",
+    done: "别处的登录都退出了。",
+    afterSignIn: "以前的登录或连着的外部程序可能没退干净：用新密码登录之后，在「我的账号」里点「退出别处的登录」。",
+  },
   // 交上去之后没收到回答：可能已经做成了
   maybeDone: "可能已经设好了，用新密码登录试试。",
   signIn: "去登录 →",
@@ -64,7 +81,7 @@ export const accountZh = {
   } satisfies Record<AccountFailureKind | "wrongWithLock", string>,
   reauth: {
     title: "先确认是你本人",
-    body: "这件事能让人登录进别人的账号，所以要再确认一次。确认之后 10 分钟内不再问。",
+    body: "这件事关系到谁能进来、能做什么，所以要再确认一次。确认之后 10 分钟内不再问。",
     password: "你的密码",
     confirm: "确认，接着做",
     external: "你用 {name} 账号登录：去那边再登录一次，回来接着做，填过的都留着。",

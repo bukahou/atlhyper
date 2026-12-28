@@ -94,8 +94,8 @@ type PasswordSet struct {
 	SignedIn *SignedIn
 	// EndedSessions 别处退出了几条登录
 	EndedSessions int
-	// ProgramsKept 他连着的外部程序没断干净，要再断一次
-	ProgramsKept bool
+	// SessionsKept 以前的登录没退出成，可能还能用，要再退一次；ProgramsKept 他连着的外部程序没断干净，要再断一次
+	SessionsKept, ProgramsKept bool
 }
 
 // SetupCode 一个刚发出来的设定码：⛔ 只在这一个响应里出现，不进日志与审计
@@ -104,9 +104,9 @@ type SetupCode struct {
 	Code      string
 	Link      string // 打开就填好登录名与码的地址；没配 PublicURL 时只有路径
 	ExpiresAt time.Time
-	// EndedSessions 按「怀疑被盗」重置时退出了几条登录；ProgramsKept 他连着的外部程序没断干净，要再重置一次
-	EndedSessions int
-	ProgramsKept  bool
+	// 下面三项只在按「怀疑被盗」重置时有：退出了几条登录；以前的登录没退出成，可能还能用；他连着的外部程序没断干净
+	EndedSessions              int
+	SessionsKept, ProgramsKept bool
 }
 
 // NewAccount 管理员建一个本地账号

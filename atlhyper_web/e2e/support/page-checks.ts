@@ -107,7 +107,8 @@ function installProbe() {
 
   /** 两段字互相压住（只比同一层里的；浮层盖住下面的不算） */
   const overlapping = () => {
-    const layer = (el: Element) => el.closest("[role=dialog], .top, .side, .pop, .drawer") ?? document.body;
+    // .skip（跳到正文）平时固定在窗口上方之外：滚动时正文会经过那个位置，看不见，不算叠在一起
+    const layer = (el: Element) => el.closest("[role=dialog], .top, .side, .pop, .drawer, .skip") ?? document.body;
     const boxes = [...texts()].flatMap(({ text, el, rects }) => rects.map((r) => ({ text, el, r: visiblePart(el, r), layer: layer(el) }))).filter(({ r }) => r.right > r.left && r.bottom > r.top);
     boxes.sort((a, b) => a.r.top - b.r.top);
     const found = new Set<string>();

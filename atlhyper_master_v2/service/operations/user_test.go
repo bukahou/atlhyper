@@ -29,6 +29,7 @@ type members struct {
 	db       *database.DB
 	sessions *session.Manager
 	accounts *localaccounts.LocalAccounts
+	kicks    *memberKicks
 	programs *memberPrograms
 	ops      model.Operator
 }
@@ -48,6 +49,26 @@ func (p *memberPrograms) do(what string, id int64) error {
 func (p *memberPrograms) DisconnectAll(_ context.Context, id int64) error { return p.do("断开", id) }
 func (p *memberPrograms) EraseUser(_ context.Context, id int64) error     { return p.do("清除", id) }
 
+// memberKicks 退出登录：err 非 nil 时没退成
+type memberKicks struct {
+	*session.Manager
+	err error
+}
+
+func (k *memberKicks) RevokeUser(ctx context.Context, id int64, reason string) (int64, error) {
+	if k.err != nil {
+		return 0, k.err
+	}
+	return k.Manager.RevokeUser(ctx, id, reason)
+}
+
+func (k *memberKicks) RevokeOthers(ctx context.Context, id int64, keep, reason string) (int64, error) {
+	if k.err != nil {
+		return 0, k.err
+	}
+	return k.Manager.RevokeOthers(ctx, id, keep, reason)
+}
+
 func newMembers(t *testing.T, wrap ...func(LocalAccounts) LocalAccounts) *members {
 	t.Helper()
 	db := sqlitetest.Open(t)
@@ -58,7 +79,7 @@ func newMembers(t *testing.T, wrap ...func(LocalAccounts) LocalAccounts) *member
 	for _, w := range wrap {
 		used = w(used)
 	}
-	m := &members{t: t, db: db, sessions: mgr, accounts: accounts}
+	m := &members{t: t, db: db, sessions: mgr, accounts: accounts, kicks: &memberKicks{Manager: mgr}}
 	m.programs = &memberPrograms{look: func(id int64) string {
 		if u := m.get(id); u == nil || u.Status == database.UserStatusActive {
 			return "账号启用着"
@@ -68,8 +89,9 @@ func newMembers(t *testing.T, wrap ...func(LocalAccounts) LocalAccounts) *member
 		}
 		return "账号停用了"
 	}}
-	m.UserService = NewUserService(db.User, mgr, used, m.programs)
+	m.UserService = NewUserService(db.User, m.kicks, used, m.programs, NewRecentIdentity(mgr, "google"))
 	m.ops = m.operator(m.local("ops", database.UserRoleAdmin))
+	localaccountstest.MarkPasswordSet(t, db, m.ops.UserID)
 	return m
 }
 
@@ -344,6 +366,10 @@ func TestMembers_TwoAdminsAtOnce(t *testing.T) {
 			create = m.social
 		}
 		y := m.operator(create("right-"+name, database.UserRoleAdmin))
+		localaccountstest.MarkPasswordSet(t, m.db, x.UserID)
+		if round%2 == 0 {
+			localaccountstest.MarkPasswordSet(t, m.db, y.UserID)
+		}
 		act := actions[round%3]
 		errs := make([]error, 2)
 		var wg sync.WaitGroup
@@ -381,12 +407,12 @@ func TestMembers_Delete(t *testing.T) {
 			t.Errorf("%s再删一次：%v", name, err)
 		}
 	}
-	if holders, _ := m.db.LocalAccount.PasswordHolders(ctx); len(holders) != 0 {
+	if holders, _ := m.db.LocalAccount.PasswordHolders(ctx); len(holders) != 1 || !holders[m.ops.UserID] {
 		t.Errorf("口令没清：%v", holders)
 	}
 	var passwords int
-	if err := m.db.Conn.QueryRow(`SELECT COUNT(*) FROM idp_local_passwords`).Scan(&passwords); err != nil || passwords != 0 {
-		t.Errorf("口令的表里还有 %d 行 %v", passwords, err)
+	if err := m.db.Conn.QueryRow(`SELECT COUNT(*) FROM idp_local_passwords`).Scan(&passwords); err != nil || passwords != 1 {
+		t.Errorf("口令的表里应当只剩动手的人，还有 %d 行 %v", passwords, err)
 	}
 	var protected *model.MemberProtected
 	if err := m.DeleteUser(ctx, m.ops, m.ops.UserID); !errors.As(err, &protected) {
@@ -448,6 +474,7 @@ func TestMembers_ProgramsAreCutToo(t *testing.T) {
 	}
 	// 最后一个管理员动不得：什么都不断
 	second := m.local("second", database.UserRoleAdmin)
+	localaccountstest.MarkPasswordSet(t, m.db, second)
 	if err := m.ChangeUserStatus(ctx, m.operator(second), m.ops.UserID, database.UserStatusDisabled); err != nil {
 		t.Fatal(err)
 	}

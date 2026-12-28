@@ -6,7 +6,7 @@ import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Switch } from "@/ui/primitives/basic";
-import { Card } from "@/ui/primitives/layout";
+import { Card, CardBody, Note } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { LockedAction } from "@/ui/states/Locked";
 
@@ -14,17 +14,19 @@ export interface UserHandlers {
   onRole: (u: UserListItem, role: UserRoleValue) => void;
   onEnabled: (u: UserListItem, enabled: boolean) => void;
   onSetupCode: (u: UserListItem) => void;
+  onEndLogins: (u: UserListItem) => void;
   onUnlock: (u: UserListItem) => void;
   onDelete: (u: UserListItem) => void;
 }
 
-export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]; levels: number[]; real: boolean } & UserHandlers) {
+export function UsersCard({ users, onlyExternalAdmins, levels, real, ...h }: { users: UserListItem[]; onlyExternalAdmins: boolean; levels: number[]; real: boolean } & UserHandlers) {
   const { t } = useI18n();
   const m = t.ui.members;
   const names = t.ui.levels.names as Record<number, string>;
   const now = useNow(60_000);
   return (
     <Card title={m.users} aside={<span>{fill(m.usersAside, { n: users.length })}</span>}>
+      {onlyExternalAdmins && <CardBody><Note tone="warn" icon="alert">{m.onlyExternalAdmins}</Note></CardBody>}
       <Table
         label={m.users}
         columns={[
@@ -80,7 +82,7 @@ export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]
   );
 }
 
-/** 一行右边能做的：锁着的能解开；能给设定码的给（没设过密码的、要重置的）；删除 */
+/** 一行右边能做的：锁着的能解开；能给设定码的给（没设过密码的、要重置的）；用外部账号登录的能退出他的登录；删除 */
 function UserOps({ user: u, real, ...h }: { user: UserListItem; real: boolean } & UserHandlers) {
   const { t } = useI18n();
   const m = t.ui.members;
@@ -89,6 +91,7 @@ function UserOps({ user: u, real, ...h }: { user: UserListItem; real: boolean } 
     <span className="row wrap end">
       {u.lockedUntil && (real ? <Btn small onClick={() => h.onUnlock(u)}>{m.unlock}</Btn> : <LockedAction need="user.manage">{m.unlock}</LockedAction>)}
       {u.canIssueSetupCode && (real ? <Btn small onClick={() => h.onSetupCode(u)}>{setup}</Btn> : <LockedAction need="user.manage">{setup}</LockedAction>)}
+      {u.canEndLogins && (real ? <Btn small onClick={() => h.onEndLogins(u)}>{m.endLogins}</Btn> : <LockedAction need="user.manage">{m.endLogins}</LockedAction>)}
       {u.lastActiveAdmin ? (
         <span className="xs mut2" title={m.lastAdminHint}>{m.lastAdmin}</span>
       ) : real ? (

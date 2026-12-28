@@ -38,6 +38,11 @@ func (q *UserQuery) ListUsers(ctx context.Context) ([]*database.User, error) {
 	return q.userRepo.ListPeople(ctx)
 }
 
+// UsableAdmins 进得来的管理员的编号
+func (q *UserQuery) UsableAdmins(ctx context.Context) ([]int64, error) {
+	return q.userRepo.UsableAdmins(ctx)
+}
+
 // LocalAccountStates 成员页要的：本地账号设没设过密码、锁到什么时候
 func (q *UserQuery) LocalAccountStates(ctx context.Context, users []*database.User) (map[int64]localaccounts.AccountState, error) {
 	return q.localAccounts.States(ctx, users)

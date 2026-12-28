@@ -73,7 +73,7 @@ func (s *stubServiceAccountSvc) DeleteServiceAccount(_ context.Context, id int64
 	return nil
 }
 
-func (s *stubServiceAccountSvc) IssueAPIToken(_ context.Context, accountID int64, req *model.IssueAPITokenRequest, issuedBy string) (*model.APITokenIssued, error) {
+func (s *stubServiceAccountSvc) IssueAPIToken(_ context.Context, _ model.Operator, accountID int64, req *model.IssueAPITokenRequest, issuedBy string) (*model.APITokenIssued, error) {
 	if s.opsErr != nil {
 		return nil, s.opsErr
 	}

@@ -92,12 +92,14 @@ const (
 	CodeReauthRequired ViewErrorCode = "reauth_required"
 	// CodeMemberProtected 不许对这个成员这样做（是自己、是管理员、用外部账号登录的）
 	CodeMemberProtected ViewErrorCode = "member_protected"
-	// CodeLastAdmin 这是最后一个启用中的管理员：不能删除、停用、降级
+	// CodeLastAdmin 另外没有进得来的管理员了（还没设过密码的不算）：不能删除、停用、降级
 	CodeLastAdmin ViewErrorCode = "last_admin"
 	// CodeUsernameTaken 账号已被占用
 	CodeUsernameTaken ViewErrorCode = "username_taken"
-	// CodeSetupCodesKept 等级已经改了，但他手里没用掉的设定码没作废成：再做一次
+	// CodeSetupCodesKept 他手里没用掉的设定码没作废成（改成管理员、停用、重新启用时）：再做一次
 	CodeSetupCodesKept ViewErrorCode = "setup_codes_kept"
+	// CodeSessionsKept 以前的网页登录没退出成，可能还能用：再做一次
+	CodeSessionsKept ViewErrorCode = "sessions_kept"
 	// CodeProgramsKept 他连着的外部程序没断干净，这件事停在了半路：再做一次
 	CodeProgramsKept ViewErrorCode = "programs_kept"
 	// CodeConnectExpired 外部程序的这次连接过期了（发起之后 10 分钟），或地址不对：回到程序里重新连接

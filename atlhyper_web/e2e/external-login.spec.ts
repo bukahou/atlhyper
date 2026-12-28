@@ -61,15 +61,16 @@ for (const language of ["zh", "ja", "en"] as const) {
 
     test("第三方账号没有账号名：写邮箱，连邮箱都没有的写明；登录方式带上游名", async ({ page, app, backend, t }) => {
       const m = t.ui.members;
-      const social = (id: number, name: string, email: string) => ({ id, name, username: "", displayName: "", email, role: 0 as const, status: 1 as const, createdAt: ago(DAY), kind: "social" as const, upstream: "google", lastActiveAdmin: false, passwordSet: false, canIssueSetupCode: false });
-      backend.on("GET /api/v2/user/list", { message: "ok", data: [
-        { id: 1, name: "Admin", username: "admin", displayName: "Admin", email: "admin@example.com", role: 3, status: 1, createdAt: ago(DAY), kind: "local", lastActiveAdmin: true, passwordSet: true, canIssueSetupCode: false },
+      const social = (id: number, name: string, email: string) => ({ id, name, username: "", displayName: "", email, role: 0 as const, status: 1 as const, createdAt: ago(DAY), kind: "social" as const, upstream: "google", lastActiveAdmin: false, passwordSet: false, canIssueSetupCode: false, canEndLogins: true });
+      backend.on("GET /api/v2/user/list", { message: "ok", onlyExternalAdmins: true, data: [
+        { id: 1, name: "Admin", username: "admin", displayName: "Admin", email: "admin@example.com", role: 3, status: 1, createdAt: ago(DAY), kind: "local", lastActiveAdmin: true, passwordSet: true, canIssueSetupCode: false, canEndLogins: false },
         social(2, "admin (google)", "someone.with.a.rather.long.address@example.com"), social(3, "#3 (google)", ""),
       ] });
       await app.open(paths.settings("members"));
       const row = (name: string) => page.getByRole("row").filter({ hasText: name });
       await expect(row("admin (google)")).toContainText("someone.with.a.rather.long.address@example.com");
       await expect(row("admin (google)")).toContainText(m.loginSocial);
+      await expect(page.getByText(m.onlyExternalAdmins)).toBeVisible();
       await expect(row("#3 (google)")).toContainText(m.noUsername);
       await expect(row("#3 (google)").getByRole("button", { name: t.ui.common.delete })).toBeVisible();
       await expectFits(page);

@@ -46,13 +46,27 @@ func (e *MemberProtected) Error() string {
 	return fmt.Sprintf("不许对这个成员这样做：%s", e.Reason)
 }
 
-// SetupCodesKept 等级已经改成管理员，但他手里没用掉的设定码没作废成：再做一次就行
+// SetupCodesKept 他手里没用掉的设定码没作废成（成了管理员、停用、重新启用时要作废）：再做一次就行
 type SetupCodesKept struct{ Err error }
 
 func (e *SetupCodesKept) Error() string {
-	return fmt.Sprintf("等级已经改了，没用掉的设定码没作废成: %v", e.Err)
+	return fmt.Sprintf("没用掉的设定码没作废成: %v", e.Err)
 }
 func (e *SetupCodesKept) Unwrap() error { return e.Err }
+
+// EndedLogins 退出登录的结果
+type EndedLogins struct {
+	// Sessions 退出了几条网页登录
+	Sessions int
+	// ProgramsKept 登录都退出了，但连着的外部程序可能没断干净：再做一次
+	ProgramsKept bool
+}
+
+// SessionsKept 网页登录没退出成：以前的登录可能还能用，再做一次
+type SessionsKept struct{ Err error }
+
+func (e *SessionsKept) Error() string { return fmt.Sprintf("网页登录没退出成: %v", e.Err) }
+func (e *SessionsKept) Unwrap() error { return e.Err }
 
 // ProgramsKept 他连着的外部程序没断干净，这件事停在了半路：再做一次就行。账号停用着的时候它们用不了
 type ProgramsKept struct{ Err error }

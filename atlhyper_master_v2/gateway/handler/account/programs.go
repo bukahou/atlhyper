@@ -133,12 +133,16 @@ func (h *ProgramsHandler) disconnected(w http.ResponseWriter, r *http.Request, e
 	handler.WriteJSON(w, http.StatusOK, map[string]string{"message": "已断开"})
 }
 
-// readThenIdentify 先读完请求体，再认一次人；没成时已经写出了回答
 func (h *ProgramsHandler) readThenIdentify(w http.ResponseWriter, r *http.Request, into any) (middleware.Principal, bool) {
+	return readThenIdentify(w, r, h.sessions, into)
+}
+
+// readThenIdentify 先读完请求体，再认一次人；没成时已经写出了回答
+func readThenIdentify(w http.ResponseWriter, r *http.Request, verifier middleware.AccessVerifier, into any) (middleware.Principal, bool) {
 	if !decode(w, r, into) {
 		return middleware.Principal{}, false
 	}
-	p := middleware.PrincipalNow(r, h.sessions)
+	p := middleware.PrincipalNow(r, verifier)
 	if p.IsGuest() {
 		middleware.WriteSignInRequired(w, p)
 		return p, false

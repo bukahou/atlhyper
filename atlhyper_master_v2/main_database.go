@@ -23,6 +23,9 @@ func openMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
+	if err := checkSignInConfig(cfg); err != nil {
+		return nil, "", err
+	}
 	dbPath := resolveDBPath(cfg.Database.Path)
 	if err := refuseUnfinishedRestore(dbPath); err != nil {
 		return nil, "", err

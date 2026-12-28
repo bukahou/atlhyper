@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/auth/accountname"
@@ -25,6 +26,7 @@ var log = logger.Module("UserHandler")
 type UserQuery interface {
 	GetUserByID(ctx context.Context, id int64) (*database.User, error)
 	ListUsers(ctx context.Context) ([]*database.User, error)
+	UsableAdmins(ctx context.Context) ([]int64, error)
 	LocalAccountStates(ctx context.Context, users []*database.User) (map[int64]localaccounts.AccountState, error)
 }
 
@@ -35,6 +37,7 @@ type UserOps interface {
 	ChangeUserStatus(ctx context.Context, by model.Operator, userID int64, status int) error
 	UnlockUser(ctx context.Context, by model.Operator, userID int64) error
 	DeleteUser(ctx context.Context, by model.Operator, userID int64) error
+	EndMemberLogins(ctx context.Context, by model.Operator, userID int64) (*model.EndedLogins, error)
 }
 
 // UserHandler 成员管理 Handler
@@ -78,7 +81,7 @@ type UserDTO struct {
 	Upstream string `json:"upstream,omitempty"`
 	// LastLoginAt 最近一次登录（UTC RFC 3339）；没登录过不返回
 	LastLoginAt string `json:"lastLoginAt,omitempty"`
-	// LastActiveAdmin 最后一个启用中的管理员：删除、禁用、降级都会被拒绝（409）
+	// LastActiveAdmin 另外没有进得来的管理员了：对他删除、禁用、降级都会被拒绝（409）
 	LastActiveAdmin bool `json:"lastActiveAdmin"`
 	// PasswordSet 本地账号设过密码没有（没设过 = 还没用管理员给的码设，或被按「怀疑被盗」收回了）；第三方账号为 false
 	PasswordSet bool `json:"passwordSet"`
@@ -86,12 +89,16 @@ type UserDTO struct {
 	LockedUntil string `json:"lockedUntil,omitempty"`
 	// CanIssueSetupCode 现在看列表的人能不能给他发设定码（自己、管理员、第三方账号、停用的不能）
 	CanIssueSetupCode bool `json:"canIssueSetupCode"`
+	// CanEndLogins 现在看列表的人要不要能退出他的全部登录：用外部账号登录的（自己、停用的除外）。本地账号怀疑被盗时用设定码，那会连密码一起收回
+	CanEndLogins bool `json:"canEndLogins"`
 }
 
 // userListResponse 用户列表
 type userListResponse struct {
 	Message string    `json:"message"`
 	Data    []UserDTO `json:"data"`
+	// OnlyExternalAdmins 进得来的管理员都用外部账号登录：外部登录一旦用不了，就没有人进得来管理
+	OnlyExternalAdmins bool `json:"onlyExternalAdmins"`
 }
 
 // List 获取用户列表
@@ -107,16 +114,22 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 		handler.WriteInternalError(w, "获取用户列表失败", err)
 		return
 	}
-	operator, activeAdmins := operatorOf(r).UserID, activeAdminCount(users)
+	admins, err := h.querySvc.UsableAdmins(r.Context())
+	if err != nil {
+		handler.WriteInternalError(w, "获取用户列表失败", err)
+		return
+	}
+	operator := operatorOf(r).UserID
 	result := make([]UserDTO, 0, len(users))
 	for _, u := range users {
 		dto := UserDTO{
 			ID: u.ID, Name: u.FriendlyLabel(), Username: u.Username, DisplayName: u.DisplayName, Email: u.Email,
 			Role: u.Role, Status: u.Status, Kind: u.Kind, Upstream: u.Upstream,
 			CreatedAt:         u.CreatedAt.Format(time.RFC3339),
-			LastActiveAdmin:   isActiveAdmin(u) && activeAdmins <= 1,
+			LastActiveAdmin:   isActiveAdmin(u) && !slices.ContainsFunc(admins, func(id int64) bool { return id != u.ID }),
 			PasswordSet:       states[u.ID].HasPassword,
 			CanIssueSetupCode: u.Status == database.UserStatusActive && localaccounts.RefuseSetupCode(operator, u) == "",
+			CanEndLogins:      u.Status == database.UserStatusActive && u.Kind == database.UserKindSocial && u.ID != operator,
 		}
 		if u.LastLoginAt != nil {
 			dto.LastLoginAt = u.LastLoginAt.UTC().Format(time.RFC3339)
@@ -126,22 +139,19 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 		}
 		result = append(result, dto)
 	}
-	handler.WriteJSON(w, http.StatusOK, userListResponse{Message: "获取成功", Data: result})
+	handler.WriteJSON(w, http.StatusOK, userListResponse{Message: "获取成功", Data: result, OnlyExternalAdmins: onlyExternal(users, admins)})
 }
 
-// isActiveAdmin、activeAdminCount 只为在列表里标出最后一个；真正拦住的是改库的语句
+// isActiveAdmin 只为在列表里标出动不得的那个；真正拦住的是改库的语句
 func isActiveAdmin(u *database.User) bool {
 	return u.Role == middleware.RoleAdmin && u.Status == database.UserStatusActive
 }
 
-func activeAdminCount(users []*database.User) int {
-	n := 0
-	for _, u := range users {
-		if isActiveAdmin(u) {
-			n++
-		}
-	}
-	return n
+// onlyExternal 进得来的管理员（admins）都用外部账号登录
+func onlyExternal(users []*database.User, admins []int64) bool {
+	return len(admins) > 0 && !slices.ContainsFunc(users, func(u *database.User) bool {
+		return u.Kind != database.UserKindSocial && slices.Contains(admins, u.ID)
+	})
 }
 
 // RegisterRequest 建号请求。没有密码：本人凭交回来的设定码自己设

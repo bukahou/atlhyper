@@ -68,8 +68,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return exitFailed
 	}
 	fmt.Fprint(stdout, text(code, cfg.PublicURL))
-	if code.ProgramsKept {
-		fmt.Fprintln(stderr, "没有做完：他连着的外部程序（经 MCP）可能没断干净。码可以用；请再跑一次这个命令，会给一个新的码，上面这个随之作废")
+	if left := unfinished(code); left != "" {
+		fmt.Fprintf(stderr, "没有做完：%s。码可以用；请再跑一次这个命令，会给一个新的码，上面这个随之作废\n", left)
 		return exitFailed
 	}
 	return exitOK
@@ -148,9 +148,24 @@ func auditRecord(user *database.User) *database.AuditLog {
 	}
 }
 
+// unfinished 哪一样没做成；都做成了为空
+func unfinished(code *localaccounts.SetupCode) string {
+	switch {
+	case code.SessionsKept:
+		return "他以前的网页登录没有退出成，可能还能用"
+	case code.ProgramsKept:
+		return "他连着的外部程序（经 MCP）可能没断干净"
+	}
+	return ""
+}
+
 func text(code *localaccounts.SetupCode, publicURL string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s 的旧密码已经作废，他的 %d 条登录都退出了。\n", code.Username, code.EndedSessions)
+	fmt.Fprintf(&b, "%s 的旧密码已经作废", code.Username)
+	if !code.SessionsKept {
+		fmt.Fprintf(&b, "，他的 %d 条登录都退出了", code.EndedSessions)
+	}
+	b.WriteString("。\n")
 	if !code.ProgramsKept {
 		b.WriteString("他连着的外部程序（经 MCP）也都断开了。\n")
 	}
