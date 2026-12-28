@@ -3,6 +3,7 @@ package incidentflow
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -131,5 +132,41 @@ func TestFlow_UnknownActorNamed(t *testing.T) {
 		if err == nil || err.Error() != "用户 999 不存在" {
 			t.Errorf("%s：%v", step, err)
 		}
+	}
+}
+
+// 第三方账号的名字是本人在上游填的：处理人、时间线、可转交的人里都带上游名，和同名的本地账号分得开
+func TestFlow_SocialAccountNames(t *testing.T) {
+	s, db := setup(t)
+	ctx := context.Background()
+	social := &database.SocialUser{InternalID: "k", Status: 1, Upstream: "google", SocialProfile: database.SocialProfile{DisplayName: "Alice", Email: "a@example.com"}}
+	if err := db.SocialAccount.CreateWithIdentity(ctx, social, &database.SocialIdentity{Issuer: "https://id.example.com", Subject: "s"}); err != nil {
+		t.Fatal(err)
+	}
+	u, err := db.User.GetByID(ctx, social.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Role = 2
+	if err := db.User.Update(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+
+	people, err := s.Assignable(ctx, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{}
+	for _, p := range people {
+		names = append(names, p.Name)
+	}
+	if want := []string{"Alice", "bob", "Alice (google)"}; !slices.Equal(names, want) {
+		t.Errorf("可转交的人 %v，want %v", names, want)
+	}
+	var published []aiops.IncidentActivity
+	s.SubscribeActivity(func(a aiops.IncidentActivity) { published = append(published, a) })
+	owner, err := s.Claim(ctx, "inc-live", social.ID, seenNow(t, db, "inc-live"))
+	if err != nil || owner.Name != "Alice (google)" || len(published) != 1 || published[0].Actor != "Alice (google)" {
+		t.Errorf("认领：%+v %v，发出 %+v", owner, err, published)
 	}
 }

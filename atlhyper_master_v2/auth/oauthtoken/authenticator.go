@@ -71,7 +71,7 @@ func (a *Authenticator) Authenticate(ctx context.Context, raw string) (Caller, e
 	}
 	return Caller{
 		UserID:    user.ID,
-		Username:  user.Username,
+		Name:      user.Label(),
 		Level:     user.Role,
 		ClientID:  token.ClientID,
 		Scopes:    token.Scopes,

@@ -25,7 +25,10 @@ globalThis.localStorage = {
 } as Storage;
 
 mem.set("token", "old-jwt-placeholder");
+mem.set("user", JSON.stringify({ id: 7, username: "alice", displayName: "", email: "", role: 1 }));
+vi.stubGlobal("window", {}); // 只有浏览器里才读存着的「是谁」
 const { useAuthStore } = await import("./authStore");
+vi.unstubAllGlobals();
 
 describe("旧版本留下的令牌", () => {
   it("加载时清掉 localStorage 里的旧令牌", () => {
@@ -35,13 +38,20 @@ describe("旧版本留下的令牌", () => {
 });
 
 const tokenAtImport = mem.has("token");
+const userAtImport = useAuthStore.getState().user;
+
+describe("旧版本存下的「是谁」", () => {
+  it("没有现成的称呼：先用它存着的显示名或账号名，侧栏不会空着或报错", () => {
+    expect(userAtImport).toMatchObject({ id: 7, name: "alice" });
+  });
+});
 
 /** 权限列表里有没有这一项（组件里用 useCan 读同一份列表） */
 const hasPermission = (permission: string) =>
   (useAuthStore.getState().permissions as string[]).includes(permission);
 
 const guestMe = { user: null, level: 0, permissions: ["cluster.read", "logs.stats.read"] };
-const alice = { id: 7, username: "alice", displayName: "Alice", email: "", role: 1 };
+const alice = { id: 7, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1 as const };
 
 beforeEach(() => {
   mem.clear();
@@ -75,7 +85,7 @@ describe("refreshMe", () => {
 
   it("已登录：用后端的当前用户与权限覆盖本地（角色调整即时反映）", async () => {
     useAuthStore.setState({ user: alice, isAuthenticated: true });
-    const user = { id: 7, username: "alice", displayName: "Alice", email: "", role: 1 };
+    const user = { id: 7, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1 as const };
     getMe.mockResolvedValue({ data: { data: { user, level: 1, permissions: ["cluster.read", "logs.read"] } } });
     await useAuthStore.getState().refreshMe();
     expect(useAuthStore.getState().user?.role).toBe(1);

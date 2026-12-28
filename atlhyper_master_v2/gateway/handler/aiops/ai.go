@@ -252,7 +252,7 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 		ConversationID: req.ConversationID,
 		ClusterID:      req.ClusterID,
 		UserID:         userID,
-		Username:       principal.Username,
+		Username:       principal.Name,
 		Level:          level,
 		Message:        req.Message,
 		Alerts:         req.Alerts,

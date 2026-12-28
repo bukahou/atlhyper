@@ -183,7 +183,7 @@ func boolQuery(v string) (bool, error) {
 }
 
 func actorOf(r *http.Request) string {
-	if name, ok := middleware.GetUsername(r.Context()); ok && name != "" {
+	if name, ok := middleware.GetActorName(r.Context()); ok && name != "" {
 		return name
 	}
 	return "unknown"
@@ -248,5 +248,5 @@ func redactPlan(r *http.Request, p *model.ActionPlan) *model.ActionPlan {
 // RequesterOf 登录主体作为 AI 调用的下发者（审计与指令历史里的「谁」）；没识别出用户时按 AtlHyper 自己记
 func RequesterOf(r *http.Request) toolbase.Actor {
 	p := middleware.GetPrincipal(r.Context())
-	return toolbase.UserActor(p.UserID, p.Username, p.Level)
+	return toolbase.UserActor(p.UserID, p.Name, p.Level)
 }

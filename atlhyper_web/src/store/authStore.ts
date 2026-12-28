@@ -38,7 +38,9 @@ const readStoredUser = (): UserInfo | null => {
   if (typeof window === "undefined") return null;
   try {
     const raw = localStorage.getItem(USER_KEY);
-    return raw && raw !== "undefined" && raw !== "null" ? (JSON.parse(raw) as UserInfo) : null;
+    const stored = raw && raw !== "undefined" && raw !== "null" ? (JSON.parse(raw) as UserInfo) : null;
+    // 以前的版本存的没有 name：先用它存着的显示名，取到当前主体后换成后端给的
+    return stored && !stored.name ? { ...stored, name: stored.displayName || stored.username || "" } : stored;
   } catch {
     return null;
   }

@@ -116,7 +116,7 @@ func (s *Server) verifyMemberToken(ctx context.Context, token string, r *http.Re
 		return nil, err
 	}
 	c := caller{
-		actor:   toolbase.UserActor(member.UserID, member.Username, member.Level),
+		actor:   toolbase.UserActor(member.UserID, member.Name, member.Level),
 		via:     toolbase.ViaOAuthClient(member.ClientID),
 		rateKey: "member:" + strconv.FormatInt(member.UserID, 10),
 	}

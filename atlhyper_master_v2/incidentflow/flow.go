@@ -80,7 +80,7 @@ func (s *Service) Claim(ctx context.Context, incidentID string, userID, seen int
 	if err != nil {
 		return nil, err
 	}
-	d := aiops.OwnerChangeDetail{Actor: displayName(u), Accepted: cur != nil && cur.Awaiting && cur.UserID == u.ID}
+	d := aiops.OwnerChangeDetail{Actor: u.FriendlyLabel(), Accepted: cur != nil && cur.Awaiting && cur.UserID == u.ID}
 	owner, err := s.setOwner(ctx, incidentID, seen, u, aiops.TimelineClaimed, d, false)
 	if err == nil {
 		s.publish(aiops.ActivityClaimed, incidentID, d)
@@ -116,7 +116,7 @@ func (s *Service) Handoff(ctx context.Context, incidentID string, actorID, toUse
 	if err != nil {
 		return nil, err
 	}
-	d := aiops.OwnerChangeDetail{Actor: displayName(actor), To: displayName(to), Note: note}
+	d := aiops.OwnerChangeDetail{Actor: actor.FriendlyLabel(), To: to.FriendlyLabel(), Note: note}
 	owner, err := s.setOwner(ctx, incidentID, seen, to, aiops.TimelineHandedOff, d, true)
 	if err == nil {
 		s.publish(aiops.ActivityHandedOff, incidentID, d)
@@ -135,7 +135,7 @@ func (s *Service) Release(ctx context.Context, incidentID string, actorID, seen 
 	if err != nil {
 		return err
 	}
-	d := aiops.OwnerChangeDetail{Actor: displayName(actor)}
+	d := aiops.OwnerChangeDetail{Actor: actor.FriendlyLabel()}
 	entry, err := s.timelineEntry(incidentID, aiops.TimelineReleased, d)
 	if err != nil {
 		return err
@@ -157,7 +157,7 @@ func (s *Service) Assignable(ctx context.Context, except int64) ([]Assignee, err
 	out := []Assignee{}
 	for _, u := range users {
 		if u.Status == 1 && s.canManage(u.Role) && u.ID != except {
-			out = append(out, Assignee{ID: u.ID, Name: displayName(u)})
+			out = append(out, Assignee{ID: u.ID, Name: u.FriendlyLabel()})
 		}
 	}
 	return out, nil
@@ -185,11 +185,11 @@ func (s *Service) setOwner(ctx context.Context, incidentID string, seen int64, u
 		return nil, err
 	}
 	// 核对、改处理人与记时间线同一个事务：任一步不成处理人不变，返回的失败与库里的状态一致
-	owner := &database.IncidentOwner{IncidentID: incidentID, UserID: u.ID, Name: displayName(u), ClaimedAt: now, Awaiting: awaiting}
+	owner := &database.IncidentOwner{IncidentID: incidentID, UserID: u.ID, Name: u.FriendlyLabel(), ClaimedAt: now, Awaiting: awaiting}
 	if err := s.owners.Change(ctx, database.OwnerChange{IncidentID: incidentID, Expected: seen, Owner: owner, Timeline: entry}); err != nil {
 		return nil, changeError(err)
 	}
-	return &aiops.IncidentOwner{UserID: u.ID, Name: displayName(u), ClaimedAt: now, Awaiting: awaiting}, nil
+	return &aiops.IncidentOwner{UserID: u.ID, Name: u.FriendlyLabel(), ClaimedAt: now, Awaiting: awaiting}, nil
 }
 
 // changeError 有条件的变更没成时，换成本包对外的错误（网关按它们回状态码与错误码）
@@ -222,11 +222,4 @@ func (s *Service) publish(kind aiops.ActivityKind, incidentID string, d aiops.Ow
 	for _, fn := range s.listeners {
 		fn(activity)
 	}
-}
-
-func displayName(u *database.User) string {
-	if u.DisplayName != "" {
-		return u.DisplayName
-	}
-	return u.Username
 }

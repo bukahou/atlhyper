@@ -62,7 +62,7 @@ func filledIncident() aiops.Incident {
 }
 
 func asOperator(r *http.Request) *http.Request {
-	return r.WithContext(middleware.WithPrincipal(r.Context(), middleware.Principal{UserID: 1, Username: "ops", Level: middleware.RoleOperator}))
+	return r.WithContext(middleware.WithPrincipal(r.Context(), middleware.Principal{UserID: 1, Name: "ops", Level: middleware.RoleOperator}))
 }
 
 func TestIncidentEndpoints_MatchSpec(t *testing.T) {

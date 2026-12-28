@@ -128,9 +128,9 @@ func TestAuthenticate_Valid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("有效令牌应通过: %v", err)
 	}
-	want := oauthtoken.Caller{UserID: memberID, Username: "member-placeholder", Level: 1, ClientID: oauthtokentest.ClientID,
+	want := oauthtoken.Caller{UserID: memberID, Name: "member-placeholder (external)", Level: 1, ClientID: oauthtokentest.ClientID,
 		Scopes: []string{"read"}, ExpiresAt: h.clock.Now().Add(time.Hour)}
-	if caller.UserID != want.UserID || caller.Username != want.Username || caller.Level != want.Level ||
+	if caller.UserID != want.UserID || caller.Name != want.Name || caller.Level != want.Level ||
 		caller.ClientID != want.ClientID || strings.Join(caller.Scopes, " ") != "read" || !caller.ExpiresAt.Equal(want.ExpiresAt) {
 		t.Errorf("caller = %+v, want %+v", caller, want)
 	}

@@ -70,7 +70,7 @@ type ChatRequest struct {
 	ConversationID int64  // 对话 ID
 	ClusterID      string // 目标集群
 	UserID         int64  // 用户 ID（只能续聊自己的会话）
-	Username       string // 用户名（审计里的「谁」）
+	Username       string // 怎么称呼提问的人（审计里的「谁」；database.User.Label）
 	Level          int    // 用户现在的等级（审计里的 Role）
 	Message        string // 用户消息（与 Alerts 二选一）
 	// Alerts 告警分析：用户在告警页选中的告警；用户消息由后端按 Language 拼（提示词属于后端）

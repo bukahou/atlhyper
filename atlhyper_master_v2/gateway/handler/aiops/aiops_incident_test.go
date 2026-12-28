@@ -214,7 +214,7 @@ func TestIncidentDetail_OwnerMine(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.HandleFunc(pattern, handle)
 		req := httptest.NewRequest(http.MethodGet, path, nil)
-		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: user, Username: "u", Level: middleware.RoleOperator}))
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: user, Name: "u", Level: middleware.RoleOperator}))
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		return rec.Body.String()

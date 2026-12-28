@@ -81,7 +81,7 @@ func (h *AIOpsAIHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) 
 	requester := handler.RequesterOf(r)
 	started := h.trigger.TriggerAnalysis(enricher.AnalysisRequest{
 		IncidentID: req.IncidentID, Trigger: enricher.TriggerManual,
-		RequestedBy: middleware.GetPrincipal(r.Context()).Username, Requester: &requester, Note: note,
+		RequestedBy: middleware.GetPrincipal(r.Context()).Name, Requester: &requester, Note: note,
 	})
 
 	msg := "分析已提交"

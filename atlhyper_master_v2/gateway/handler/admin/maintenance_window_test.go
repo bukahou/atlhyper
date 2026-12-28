@@ -34,7 +34,7 @@ func maintenanceHandler(t *testing.T, now time.Time) (*MaintenanceWindowHandler,
 
 func asOperator(handle http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		handle(w, r.WithContext(middleware.WithPrincipal(r.Context(), middleware.Principal{UserID: 1, Username: "alice", Level: middleware.RoleOperator})))
+		handle(w, r.WithContext(middleware.WithPrincipal(r.Context(), middleware.Principal{UserID: 1, Name: "alice", Level: middleware.RoleOperator})))
 	}
 }
 

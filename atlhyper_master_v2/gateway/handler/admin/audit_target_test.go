@@ -26,7 +26,7 @@ func auditedTarget(t *testing.T, resource, pattern, method, path, body string, h
 	mux := http.NewServeMux()
 	mux.HandleFunc(pattern, middleware.NewAuditRecorder(repo, "").Record(middleware.AuditConfig{Action: "create", Resource: resource})(h))
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
-	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Username: "ops-admin", Level: middleware.RoleAdmin}))
+	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Name: "ops-admin", Level: middleware.RoleAdmin}))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	if rec.Code >= 300 {

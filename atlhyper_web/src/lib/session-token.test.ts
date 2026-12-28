@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createSessionToken, SessionUnavailableError, type RefreshResult } from "./session-token";
 
-const user = { id: 7, username: "alice", displayName: "Alice", email: "", role: 1 as const };
+const user = { id: 7, name: "Alice", username: "alice", displayName: "Alice", email: "", role: 1 as const };
 
 function harness(opts: { loggedIn?: boolean; results?: RefreshResult[] } = {}) {
   let now = 1_000_000;

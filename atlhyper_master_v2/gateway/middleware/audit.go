@@ -147,7 +147,7 @@ func (a *AuditRecorder) Record(config AuditConfig) func(http.HandlerFunc) http.H
 				defer cancel()
 
 				userID, _ := GetUserID(r.Context())
-				username, _ := GetUsername(r.Context())
+				username, _ := GetActorName(r.Context())
 				role, _ := GetRole(r.Context())
 				if subject != nil {
 					userID, username, role = subject.userID, subject.username, subject.role

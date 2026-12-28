@@ -332,7 +332,7 @@ func (q *ChangeQuery) commandItem(ctx context.Context, c *database.CommandHistor
 	return item
 }
 
-// userName 用户编号 → 用户名（同一次查询里同一个人只查一次）；没有为空
+// userName 用户编号 → 怎么称呼（同一次查询里同一个人只查一次）；没有为空
 func (q *ChangeQuery) userName(ctx context.Context, id int64, names map[int64]string) string {
 	if id <= 0 || q.users == nil {
 		return ""
@@ -340,7 +340,7 @@ func (q *ChangeQuery) userName(ctx context.Context, id int64, names map[int64]st
 	name, ok := names[id]
 	if !ok {
 		if u, err := q.users.GetByID(ctx, id); err == nil && u != nil {
-			name = u.Username
+			name = u.Label()
 		}
 		names[id] = name
 	}

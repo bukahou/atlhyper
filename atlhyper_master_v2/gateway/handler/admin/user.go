@@ -54,14 +54,20 @@ func NewUserHandler(querySvc UserQuery, opsSvc UserOps, sessions handler.Session
 
 // UserDTO 用户详情（用于列表）
 type UserDTO struct {
-	ID          int64  `json:"id"`
+	ID int64 `json:"id"`
+	// Name 怎么称呼（现成的，页面直接用）
+	Name string `json:"name"`
+	// Username 用户名；第三方账号多半没有，为空串
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
 	Email       string `json:"email"`
 	Role        int    `json:"role"`
 	Status      int    `json:"status"` // 1=Active, 0=Disabled
 	CreatedAt   string `json:"createdAt"`
-	Federated   bool   `json:"federated"` // 经外部身份（OIDC）登录建立的账号
+	// Kind local = 凭口令登录，social = 经外部身份登录
+	Kind string `json:"kind"`
+	// Upstream 第三方账号经哪个上游登录；本地账号不返回
+	Upstream string `json:"upstream,omitempty"`
 	// LastLoginAt 最近一次登录（UTC RFC 3339）；没登录过不返回
 	LastLoginAt string `json:"lastLoginAt,omitempty"`
 	// LastActiveAdmin 最后一个启用中的管理员：删除、禁用、降级都会被拒绝（409）
@@ -180,13 +186,15 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 	for _, u := range users {
 		dto := UserDTO{
 			ID:          u.ID,
+			Name:        u.FriendlyLabel(),
 			Username:    u.Username,
 			DisplayName: u.DisplayName,
 			Email:       u.Email,
 			Role:        u.Role,
 			Status:      u.Status,
 			CreatedAt:   u.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-			Federated:   u.Kind == database.UserKindSocial,
+			Kind:        u.Kind,
+			Upstream:    u.Upstream,
 			// 与 keepsAnActiveAdmin 同一判据：它是启用中的管理员且只剩它一个
 			LastActiveAdmin: isActiveAdmin(u) && activeAdmins <= 1,
 		}

@@ -222,7 +222,7 @@ export function UserPop({ anchor, onClose }: PopProps) {
   const logout = useAuthStore((st) => st.logout);
   return (
     <Popover anchor={anchor} onClose={onClose}>
-      <h3>{user ? `${user.displayName || user.username} · ${t.ui.levels.names[(user.role as 0 | 1 | 2 | 3) ?? 0]}` : `${t.ui.levels.guest} · ${t.ui.shell.notLoggedIn}`}</h3>
+      <h3>{user ? `${user.name} · ${t.ui.levels.names[(user.role as 0 | 1 | 2 | 3) ?? 0]}` : `${t.ui.levels.guest} · ${t.ui.shell.notLoggedIn}`}</h3>
       <div className="pr">
         <span>{s.language}</span>
         <Seg label={s.language} value={language} onChange={setLanguage} options={LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] }))} />

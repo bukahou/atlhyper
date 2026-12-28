@@ -148,7 +148,7 @@ func (h *ServiceAccountHandler) IssueToken(w http.ResponseWriter, r *http.Reques
 	if !decodeServiceAccountBody(w, r, &req) {
 		return
 	}
-	issuedBy, _ := middleware.GetUsername(r.Context())
+	issuedBy, _ := middleware.GetActorName(r.Context())
 	issued, err := h.opsSvc.IssueAPIToken(r.Context(), id, &req, issuedBy)
 	if err != nil {
 		writeServiceAccountError(w, "签发访问令牌失败", err)

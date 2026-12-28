@@ -5,7 +5,7 @@ import { resetQueriesWhenIdentityChanges } from "./session-reset";
 
 describe("resetQueriesWhenIdentityChanges", () => {
   afterEach(() => useAuthStore.setState({ user: null }));
-  const alice = { id: 7, username: "alice", displayName: "", email: "", role: 1 };
+  const alice = { id: 7, name: "alice", username: "alice", displayName: "", email: "", role: 1 as const };
 
   it("身份变化（登录 / 登出 / 换人）时重置全部查询", () => {
     const queryClient = new QueryClient();

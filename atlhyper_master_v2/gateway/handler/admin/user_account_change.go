@@ -211,7 +211,7 @@ func (h *UserHandler) managedUser(w http.ResponseWriter, ctx context.Context, id
 		return nil, false
 	}
 	// 审计「对象」：被改的那个账号（请求体里只有编号）
-	middleware.RecordAuditTarget(ctx, "", user.Username)
+	middleware.RecordAuditTarget(ctx, "", user.Label())
 	return user, true
 }
 

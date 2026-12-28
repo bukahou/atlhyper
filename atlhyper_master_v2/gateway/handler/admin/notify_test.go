@@ -479,7 +479,7 @@ func TestSilenceEndpoints(t *testing.T) {
 	// 创建人取自当前登录的主体，不信任请求体
 	req := httptest.NewRequest(http.MethodPost, "/api/v2/notify/silences",
 		strings.NewReader(`{"clusterId":"prod","endsAt":"2026-11-15T12:00:00Z","comment":"数据库升级","createdBy":"someone-else"}`))
-	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 3, Username: "operator", Level: middleware.RoleOperator}))
+	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 3, Name: "operator", Level: middleware.RoleOperator}))
 	rec := httptest.NewRecorder()
 	h.CreateSilence(rec, req)
 	if rec.Code != http.StatusCreated || svc.silenceCreator != "operator" {

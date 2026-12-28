@@ -3808,6 +3808,7 @@ export interface components {
             /** Format: date-time */
             timestamp: string;
             userId: number;
+            /** @description 谁：本地账号与服务账号是用户名，第三方账号是名字加上游名（如 Alice (google)） */
             username: string;
             role: number;
             source: string;
@@ -4643,6 +4644,9 @@ export interface components {
         UserLevel: 0 | 1 | 2 | 3;
         AuthMeUser: {
             id: number;
+            /** @description 怎么称呼这个人（现成的，页面直接用）；第三方账号后面带上游名，如 Alice (google) */
+            name: string;
+            /** @description 用户名；第三方账号多半没有，为空串 */
             username: string;
             displayName: string;
             email: string;
@@ -4692,8 +4696,12 @@ export interface components {
         };
         UserListItem: {
             id: number;
+            /** @description 怎么称呼这个人（现成的，页面直接用）；第三方账号后面带上游名，如 Alice (google) */
+            name: string;
+            /** @description 用户名；第三方账号多半没有，为空串 */
             username: string;
             displayName: string;
+            /** @description 第三方账号的是上游的说法，本系统没有验证过 */
             email: string;
             role: components["schemas"]["UserLevel"];
             /**
@@ -4702,8 +4710,13 @@ export interface components {
              */
             status: 0 | 1;
             createdAt: string;
-            /** @description 经外部身份（OIDC）登录建立的账号 */
-            federated: boolean;
+            /**
+             * @description 怎么登录：local = 账号密码，social = 经外部身份（没有密码）
+             * @enum {string}
+             */
+            kind: "local" | "social";
+            /** @description 第三方账号经哪个上游登录（上游名，如 google）；本地账号不给 */
+            upstream?: string;
             /** @description 最近一次登录（UTC RFC 3339）；没登录过不给 */
             lastLoginAt?: string;
             /** @description 最后一个启用中的管理员：删除、禁用、降级都会被拒绝（409） */

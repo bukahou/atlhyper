@@ -5,7 +5,7 @@ import { ago, DAY, HOUR } from "./time";
 
 export const CLUSTER = "demo";
 
-export const admin: Schemas["AuthMeUser"] = { id: 1, username: "admin", displayName: "Admin", email: "admin@example.com", role: 3 };
+export const admin: Schemas["AuthMeUser"] = { id: 1, name: "Admin", username: "admin", displayName: "Admin", email: "admin@example.com", role: 3 };
 
 type Permission = Schemas["Permission"];
 const PERMISSION_TABLE = (PERMISSIONS as Permission[]).map((permission) => ({ permission, minLevel: minLevelOf(permission) }));

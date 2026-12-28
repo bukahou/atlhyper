@@ -75,7 +75,7 @@ func (h *EntryPathHandler) Declare(w http.ResponseWriter, r *http.Request) {
 	}
 	clusterID := r.PathValue(clusterIDPathParam)
 	middleware.RecordAuditCluster(r.Context(), clusterID)
-	actor, _ := middleware.GetUsername(r.Context())
+	actor, _ := middleware.GetActorName(r.Context())
 	v, err := h.svc.Declare(r.Context(), clusterID, in, actor)
 	if err != nil {
 		writeEntryPathError(w, err)

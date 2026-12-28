@@ -38,9 +38,10 @@ const (
 
 // Principal 本次请求的主体
 type Principal struct {
-	UserID   int64 // 0 = 未识别出用户（访客）
-	Username string
-	Level    int // 角色等级，访客为 RoleMember(0)
+	UserID int64 // 0 = 未识别出用户（访客）
+	// Name 怎么称呼这个人（database.User.Label）：审计、认领、方案里写的「谁」
+	Name  string
+	Level int // 角色等级，访客为 RoleMember(0)
 	// Rejected 带了令牌但身份不成立时的原因代码（CodeSessionExpired；核对不了时为内部值），没带令牌为空
 	Rejected string
 }
@@ -95,7 +96,7 @@ func resolvePrincipal(ctx context.Context, verifier AccessVerifier, authHeader s
 	case err != nil:
 		return expired
 	}
-	return Principal{UserID: user.ID, Username: user.Username, Level: user.Role}
+	return Principal{UserID: user.ID, Name: user.Label(), Level: user.Role}
 }
 
 // RequirePermission 检查当前主体是否拥有权限
@@ -138,10 +139,10 @@ func GetUserID(ctx context.Context) (int64, bool) {
 	return p.UserID, !p.IsGuest()
 }
 
-// GetUsername 从 context 获取用户名（访客返回 false）
-func GetUsername(ctx context.Context) (string, bool) {
+// GetActorName 从 context 取怎么称呼这个人（访客返回 false）
+func GetActorName(ctx context.Context) (string, bool) {
 	p := GetPrincipal(ctx)
-	return p.Username, !p.IsGuest()
+	return p.Name, !p.IsGuest()
 }
 
 // GetRole 从 context 获取角色等级（访客返回 RoleMember, false）
