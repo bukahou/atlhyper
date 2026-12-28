@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -71,6 +72,41 @@ func TestPrograms_OnlyOurOwnPagesCanPress(t *testing.T) {
 	alice.post("/api/v2/auth/account/programs/disconnect", account.DisconnectRequest{}).want("没写断开哪一个", 400, "invalid_params")
 	alice.post("/api/v2/auth/account/programs/disconnect", json.RawMessage(disconnect)).want("对照：本站页面发来的", 200, "")
 	con.wantCut("本站页面发来的", programaccesstest.Web)
+}
+
+// 程序直接来调的几处不在给网页用的跨站防护里面：从别的网站来的也由它们自己回答，不会得到一个说不清原因的 403
+func TestPrograms_TheirOwnDoorIsOutsideTheSiteGuard(t *testing.T) {
+	r := newProgramRig(t)
+	alice, _ := r.local("alice")
+	con := r.connect(alice, programaccesstest.Web)
+	send := func(path, contentType, body string, headers map[string]string) (*http.Response, string) {
+		req, _ := http.NewRequest(http.MethodPost, r.base+path, strings.NewReader(body))
+		req.Header.Set("Content-Type", contentType)
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("Sec-Fetch-Site", "cross-site")
+		for name, value := range headers {
+			req.Header.Set(name, value)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		return resp, string(raw)
+	}
+	form := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {"x"}, "client_id": {programaccesstest.Web.ID}}.Encode()
+	resp, body := send("/oauth/token", "application/x-www-form-urlencoded", form, map[string]string{"Origin": "https://inspector.example.test"})
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, `"error"`) || resp.Header.Get("Access-Control-Allow-Origin") == "" {
+		t.Errorf("令牌端点：%d %v %s", resp.StatusCode, resp.Header, body)
+	}
+	call := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_clusters","arguments":{}}}`
+	if resp, body := send("/mcp", "application/json", call, map[string]string{"Authorization": "Bearer " + con.wire.AccessToken()}); resp.StatusCode != http.StatusOK || resp.Header.Get("Mcp-Session-Id") != "" {
+		t.Errorf("MCP 地址：%d %v %s", resp.StatusCode, resp.Header, body)
+	}
+	if resp, _ := send("/mcp", "application/json", call, map[string]string{"Authorization": "Bearer " + con.wire.AccessToken(), "Origin": "https://evil.example.test"}); resp.StatusCode != http.StatusForbidden {
+		t.Errorf("别的网站的网页拿着令牌来：%d，应由内核拒绝", resp.StatusCode)
+	}
 }
 
 // 一次传得很慢的「允许」：人认过了、正文还没传完的时候，本人在别处改了密码。传完时那条登录已经不算数，不能让它点成
