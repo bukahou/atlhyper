@@ -403,7 +403,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 **不会变的。** 密钥与存储卷：安装包会读回现有的 Secret，读不到时渲染失败，不会生成新的。这几项第一次装完就不能改：安装名（存储卷与 Secret 用它起名）、`clusterId`、`admin.username`、`station.retention`、存储卷的 StorageClass。
 
-**改数据库之前先留一份备份。** 新版本要改表结构时，主控先往自己的卷里写一份备份，`/app/data/before-upgrade-v<旧的表结构版本>-<时刻>`，只留最近两份，[还原备份](#还原备份)认得它。放不下时，主控既不改库也不启动，报错里写明要多少空间。它不能代替你自己的[备份](#备份)：卷没了它也没了。
+**改数据库之前先留一份备份。** 新版本要改表结构时，主控先往自己的卷里写一份备份，`/app/data/before-upgrade-v<旧的表结构版本>-<时刻>`，7 天之内的都留着，更早的只留到一共两份，[还原备份](#还原备份)认得它。放不下时先删更早的几份（最近的一份不删）；还是放不下，主控既不改库也不启动，报错里写明要多少空间。它不能代替你自己的[备份](#备份)：卷没了它也没了。
 
 **用过 MCP 入口的**，它换了地方：不再有单独的端口（`MASTER_MCP_PORT`），也不再用外部的授权服务器（`MASTER_MCP_OAUTH_*`）。这几个变量不再起作用，还填着时主控的日志里会说一句。设 `MASTER_MCP_ENABLED=true` 与 `MASTER_PUBLIC_URL`，把客户端里的地址改成 `<MASTER_PUBLIC_URL>/mcp`。为原来的端口建的 Service、路由、域名可以去掉。以前经授权服务器连着的人要重新连一次，见[连接 Claude](#连接-claudemcp)；服务账号的令牌照旧能用。
 

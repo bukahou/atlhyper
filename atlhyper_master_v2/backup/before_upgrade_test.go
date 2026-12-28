@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -129,7 +130,7 @@ func TestKeepBeforeUpgrade_NothingToKeep(t *testing.T) {
 	}
 }
 
-// 只留最近两份；升级没成、反复启动时内容没变，不另留、不把更早的挤掉；别的目录不碰
+// 隔得久的只留最近两份；升级没成、反复启动时内容没变，不另留、不把更早的挤掉；别的目录不碰
 func TestKeepBeforeUpgrade_KeepsTwo(t *testing.T) {
 	path := oldDataDir(t, "one")
 	old := currentProgram(t).SchemaVersions[RoleMain] - 1
@@ -169,6 +170,92 @@ func TestKeepBeforeUpgrade_KeepsTwo(t *testing.T) {
 	if got := upgradeBackups(t, path); got != names("20261205T000000Z", "20261209T000000Z") {
 		t.Errorf("留着 %s", got)
 	}
+}
+
+// 7 天之内的都留着，不管几份：一天里连着升几次，退得回最早那一版；过了 7 天的才删，至少留两份
+func TestKeepBeforeUpgrade_KeepsAWeek(t *testing.T) {
+	path := oldDataDir(t, "one")
+	stamps := func() (out []string) {
+		kept, err := keptBeforeUpgrade(filepath.Dir(path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range kept {
+			_, stamp, _ := strings.Cut(strings.TrimPrefix(name, beforeUpgradePrefix), "-")
+			out = append(out, stamp)
+		}
+		return out
+	}
+	for _, step := range []struct {
+		at   string
+		want []string
+	}{
+		{"2026-12-28T02:00:00Z", []string{"20261228T020000Z"}},
+		{"2026-12-28T04:00:00Z", []string{"20261228T020000Z", "20261228T040000Z"}},
+		{"2026-12-29T01:00:00Z", []string{"20261228T020000Z", "20261228T040000Z", "20261229T010000Z"}},
+		{"2027-01-04T03:00:00Z", []string{"20261228T040000Z", "20261229T010000Z", "20270104T030000Z"}},
+		{"2027-06-01T00:00:00Z", []string{"20270104T030000Z", "20270601T000000Z"}},
+	} {
+		writeMarker(t, path, step.at)
+		if _, err := keeperAt(step.at).keep(context.Background(), path, currentProgram(t)); err != nil {
+			t.Fatal(err)
+		}
+		if got := stamps(); !slices.Equal(got, step.want) {
+			t.Errorf("%s 之后留着 %v，应为 %v", step.at, got, step.want)
+		}
+	}
+}
+
+// 放不下时先删最早的自动备份腾地方，够了就停，最近的一份一定留着；全删掉（除了最近一份）也不够时一份都不动，照样拒绝
+func TestKeepBeforeUpgrade_MakesRoom(t *testing.T) {
+	path := oldDataDir(t, "one")
+	dir := filepath.Dir(path)
+	keep := func(at string, volume int64) error {
+		t.Helper()
+		writeMarker(t, path, at)
+		k := keeperAt(at)
+		k.taker.freeBytes = func(string) (int64, error) { return volume - directorySize(t, dir), nil }
+		_, err := k.keep(context.Background(), path, currentProgram(t))
+		return err
+	}
+	const roomy = int64(1) << 40
+	for _, at := range []string{"2026-12-01T00:00:00Z", "2026-12-02T00:00:00Z", "2026-12-03T00:00:00Z"} {
+		if err := keep(at, roomy); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := upgradeBackups(t, path)
+	kept, _ := keptBeforeUpgrade(dir)
+	one := directorySize(t, filepath.Join(dir, kept[0]))
+	used := directorySize(t, dir)
+	need := func() int64 { // 现在再留一份要多少
+		_, size, err := realTaker().sourceDatabases(context.Background(), dataFilesOf(path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return size + spaceReserve
+	}()
+
+	err := keep("2026-12-04T00:00:00Z", used+need-3*one)
+	requireProblem(t, "两份都删也不够", err, CodeNoSpace, "")
+	if got := upgradeBackups(t, path); got != before {
+		t.Errorf("删了也不够时一份都不该动，留着 %s，原来 %s", got, before)
+	}
+	if err := keep("2026-12-04T00:00:00Z", used+need-one/2); err != nil {
+		t.Fatalf("删一份就够：%v", err)
+	}
+	if got := upgradeBackups(t, path); strings.Contains(got, "20261201T") || !strings.Contains(got, "20261202T") || !strings.Contains(got, "20261203T") || !strings.Contains(got, "20261204T") {
+		t.Errorf("应当只删最早的一份，留着 %s", got)
+	}
+}
+
+func directorySize(t *testing.T, dir string) int64 {
+	t.Helper()
+	total, err := directoryBytes(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return total
 }
 
 // 盘不够：什么都不留、返回错误并写清要多少、还剩多少；原来的几份还在
