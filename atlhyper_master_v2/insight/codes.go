@@ -368,7 +368,10 @@ const (
 // 容量页（scope capacity）
 const (
 	CodeCapacityNone           = "capacity.none"            // {}：还没算过或没有可预测的对象
-	CodeCapacityNothingSoon    = "capacity.nothing_soon"    // {}：照现在的涨法没有会用完的
+	CodeCapacityNothingSoon    = "capacity.nothing_soon"    // {}：照现在的涨法没有会用完的（估得出来的里面）
+	CodeCapacityNotEnoughData  = "capacity.not_enough_data" // {days, minDays, left}：一项都估不出来，数据最多的有几天、满几天才估、还差几天
+	CodeCapacityJustJumped     = "capacity.just_jumped"     // {}：一项都估不出来，都是刚跳上去、之后还没有数据
+	CodeCapacityNotCounted     = "capacity.not_counted"     // {count}：另有几项估不出来，没算进「没有会用完的」
 	CodeCapacityFirstVolume    = "capacity.first_volume"    // {namespace, name, pct, days}：最先用完的是这个存储卷
 	CodeCapacityFirstNode      = "capacity.first_node"      // {name, pct, days}：最先用完的是这个节点的内存
 	CodeCapacityFirstPods      = "capacity.first_pods"      // {pct, days}：最先用完的是集群可分配的内存（按申请量）
@@ -500,7 +503,7 @@ func AllCodes() []string {
 		CodeSLOExhaust, CodeSLOCertExpiring, CodeSLOBudgetExhausted, CodeSLOTooEarly, CodeSLOPartialData, CodeSLODomainTooEarly,
 		CodeSLODomainNone, CodeSLODomainNotCollected, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
 		CodeSLODomainBudgetLeft, CodeSLODomainBudgetExhausted, CodeSLODomainExhaust, CodeSLODomainLowTraffic, CodeSLODomainErrorsFrom,
-		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
+		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityNotEnoughData, CodeCapacityJustJumped, CodeCapacityNotCounted, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
 		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
 		CodeCapacityFirstDisk, CodeCapacityFullDisk,
 		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsFreshClient, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsOld, CodeErrorsTop, CodeErrorsClient,

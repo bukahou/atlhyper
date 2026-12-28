@@ -27326,6 +27326,9 @@ components:
       - slo.domain_errors_from
       - capacity.none
       - capacity.nothing_soon
+      - capacity.not_enough_data
+      - capacity.just_jumped
+      - capacity.not_counted
       - capacity.first_volume
       - capacity.first_node
       - capacity.first_pods

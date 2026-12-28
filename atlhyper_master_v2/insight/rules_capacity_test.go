@@ -3,6 +3,7 @@ package insight
 import (
 	"context"
 	"errors"
+	"maps"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -84,5 +85,37 @@ func TestBuildCapacity_NodeDisk(t *testing.T) {
 	if x, _ := buildCapacity(ctx, fakeCapacity{capacityList(full)}, Request{ClusterID: "c1"}); x.Tone != model.ToneCrit || x.Headline.Code != CodeCapacityFullDisk ||
 		x.Headline.Params["name"] != "node-06" || x.Headline.Params["mount"] != "/" {
 		t.Errorf("系统盘已经满了：%+v", x.Headline)
+	}
+}
+
+// 各项都还估不出来时不说「没有会用完的」：写数据还不够、最早哪天够；都是刚跳上去的写先不估。估得出一部分的，另写有几项没算进来
+func TestBuildCapacity_NotEnoughData(t *testing.T) {
+	item := func(state string, days int) model.CapacityForecast {
+		return model.CapacityForecast{Kind: model.CapacityKindVolume, Days: days, Eta: model.CapacityEta{State: state}}
+	}
+	const short, jumped, never = model.CapacityEtaInsufficient, model.CapacityEtaAfterJump, model.CapacityEtaNever
+	for name, c := range map[string]struct {
+		items  []model.CapacityForecast
+		tone   model.Tone
+		code   string
+		params map[string]any
+		detail string
+	}{
+		"都不够":         {[]model.CapacityForecast{item(short, 2), item(short, 5), item(short, 1)}, model.ToneUnknown, "capacity.not_enough_data", map[string]any{"days": 5, "minDays": 7, "left": 2}, ""},
+		"不够的与刚跳上去的":   {[]model.CapacityForecast{item(short, 3), item(jumped, 20)}, model.ToneUnknown, "capacity.not_enough_data", map[string]any{"days": 3, "minDays": 7, "left": 4}, ""},
+		"都是刚跳上去的":     {[]model.CapacityForecast{item(jumped, 20), item(jumped, 9)}, model.ToneUnknown, "capacity.just_jumped", map[string]any{}, ""},
+		"有的估得出、有的估不出": {[]model.CapacityForecast{item(never, 20), item(short, 3), item(jumped, 9)}, model.ToneOK, CodeCapacityNothingSoon, map[string]any{}, "capacity.not_counted"},
+		"都估得出":        {[]model.CapacityForecast{item(never, 20)}, model.ToneOK, CodeCapacityNothingSoon, map[string]any{}, ""},
+	} {
+		x, err := buildCapacity(context.Background(), fakeCapacity{&model.CapacityForecastList{ComputedAt: "2026-12-28T00:00:00Z", Items: c.items, Params: model.CapacityParams{MinDays: 7}}}, Request{ClusterID: "c1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if x.Tone != c.tone || x.Headline.Code != c.code || !maps.Equal(x.Headline.Params, c.params) {
+			t.Errorf("%s：%s %+v，应为 %s %s %v", name, x.Tone, x.Headline, c.tone, c.code, c.params)
+		}
+		if got := len(x.Detail) == 1; got != (c.detail != "") || got && (x.Detail[0].Code != c.detail || x.Detail[0].Params["count"] != 2) {
+			t.Errorf("%s 的补充：%+v", name, x.Detail)
+		}
 	}
 }
