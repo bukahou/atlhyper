@@ -28,12 +28,12 @@ export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]
       <Table
         label={m.users}
         columns={[
-          { key: "user", header: m.colUser, width: "minmax(130px,1.3fr)" },
-          { key: "login", header: m.colLogin, width: "minmax(100px,.9fr)" },
-          { key: "level", header: m.colLevel, width: "minmax(112px,1fr)" },
+          { key: "user", header: m.colUser, width: "minmax(130px,1.1fr)" },
+          { key: "login", header: m.colLogin, width: "minmax(104px,.8fr)" },
+          { key: "level", header: m.colLevel, width: "minmax(112px,.8fr)" },
           { key: "enabled", header: m.colEnabled, width: "50px" },
-          { key: "last", header: m.colLastLogin, width: "minmax(80px,.7fr)" },
-          { key: "ops", header: "", width: "minmax(150px,1.6fr)", align: "right" },
+          { key: "last", header: m.colLastLogin, width: "minmax(100px,.7fr)" },
+          { key: "ops", header: "", width: "minmax(200px,1.3fr)", align: "right" },
         ]}
         rows={users.map((u) => {
           const pinned = u.lastActiveAdmin;
@@ -56,7 +56,7 @@ export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]
                 <span className="two">
                   <span>{m.loginPassword}</span>
                   {!u.passwordSet && <small>{m.passwordNotSet}</small>}
-                  {u.lockedUntil && <small className="lockedat">{fill(m.lockedUntil, { time: shortDateTime(u.lockedUntil, now) })}</small>}
+                  {u.lockedUntil && <small style={{ color: "var(--warn)", whiteSpace: "normal" }}>{fill(m.lockedUntil, { time: shortDateTime(u.lockedUntil, now) })}</small>}
                 </span>
               ),
               level: real ? (

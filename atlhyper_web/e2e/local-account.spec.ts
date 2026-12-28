@@ -1,7 +1,7 @@
 /**
  * 本地账号的几处页面：登录没成的说法、凭设定码设密码、我的账号（改密码）、成员页给设定码与解锁、先确认是本人的小窗。
  */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { components } from "@/types/api.gen";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
@@ -36,6 +36,13 @@ async function expectFits(page: Page) {
 
 /** 新密码的两格（标签里连着规则，按顺序取） */
 const newPassword = (page: Page, nth: 0 | 1 = 0) => page.locator('input[autocomplete="new-password"]').nth(nth);
+
+/** 表格里的这段字被省略号截掉了没有 */
+const cutOff = (text: Locator) =>
+  text.evaluate((el) => {
+    for (let n: Element | null = el; n && !n.matches("[role=row]"); n = n.parentElement) if (n.clientWidth > 0 && n.scrollWidth > n.clientWidth) return true;
+    return false;
+  });
 
 /** 以 alice 登录好了：之后每个接口都把她当成登录着的人 */
 function becomes(backend: FakeBackend, user: Schemas["AuthMeUser"]) {
@@ -145,7 +152,11 @@ for (const language of ["zh", "ja", "en"] as const) {
         await app.open(paths.settings("members"));
         const row = (name: string) => page.getByRole("row").filter({ hasText: name });
         await expect(row("New Colleague")).toContainText(m.passwordNotSet);
-        if (width > 600) for (const button of await row("Night Shift").getByRole("button").all()) await expect(button, "按钮不被表格切掉").toBeInViewport({ ratio: 0.99 });
+        if (width > 600) {
+          for (const button of await row("Night Shift").getByRole("button").all()) await expect(button, "按钮不被表格切掉").toBeInViewport({ ratio: 0.99 });
+          expect(await cutOff(row("New Colleague").getByText(m.neverLoggedIn)), "「没登录过」写全").toBe(false);
+        }
+        expect(await cutOff(row("Night Shift").locator("small").last()), "锁到什么时候写全").toBe(false);
         await expect(row("New Colleague").getByRole("button", { name: m.giveSetupCode })).toBeVisible();
         await expect(row("SRE Viewer (google)").getByRole("button", { name: m.resetPassword })).toHaveCount(0);
         await row("Ops Lead").getByRole("button", { name: m.resetPassword }).click();
