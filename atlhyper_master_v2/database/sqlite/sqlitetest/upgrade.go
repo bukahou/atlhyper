@@ -22,7 +22,7 @@ func UpgradeFrom(t testing.TB, db *database.DB, version int64, asOld func(conn *
 	if err := db.Conn.QueryRow(`PRAGMA database_list`).Scan(&seq, &name, &path); err != nil {
 		t.Fatalf("读库文件路径：%v", err)
 	}
-	downgrade(t, path, version)
+	Downgrade(t, path, version)
 	if asOld != nil {
 		asOld(db.Conn)
 	}
@@ -37,8 +37,8 @@ func UpgradeFrom(t testing.TB, db *database.DB, version int64, asOld func(conn *
 	return upgraded
 }
 
-// downgrade 在一条不检查外键的连接上退回第 version 版：重建被别的表引用着的表时要这样，不然子表会被级联清空
-func downgrade(t testing.TB, path string, version int64) {
+// Downgrade 把 path 的库退回第 version 版的表结构，在一条不检查外键的连接上做：重建被别的表引用着的表时要这样，不然子表会被级联清空
+func Downgrade(t testing.TB, path string, version int64) {
 	t.Helper()
 	loose, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(0)")
 	if err != nil {

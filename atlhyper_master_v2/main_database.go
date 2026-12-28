@@ -6,6 +6,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/backup"
 	"AtlHyper/atlhyper_master_v2/config"
@@ -27,8 +28,9 @@ func openMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 		return nil, "", err
 	}
 	db, err := database.NewDatabase(database.Config{
-		Type: cfg.Database.Type,
-		Path: dbPath,
+		Type:          cfg.Database.Type,
+		Path:          dbPath,
+		BeforeMigrate: func() error { return backUpBeforeUpgrade(dbPath) },
 	}, dialect)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to init database: %w", err)
@@ -43,6 +45,27 @@ func openMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 	}
 	log.Info("数据库初始化完成", "type", cfg.Database.Type)
 	return db, dbPath, nil
+}
+
+// keepBeforeUpgrade 自动留备份的做法（测试里换掉）
+var keepBeforeUpgrade = backup.KeepBeforeUpgrade
+
+// backUpBeforeUpgrade 已有的库要升级表结构时先自动留一份备份；没留成就不升级（启动失败），错误里写明原因与怎么办
+func backUpBeforeUpgrade(dbPath string) error {
+	program, err := backup.CurrentProgram()
+	if err != nil {
+		return err
+	}
+	started := time.Now()
+	taken, err := keepBeforeUpgrade(context.Background(), dbPath, program)
+	if err != nil {
+		return fmt.Errorf("这一版要升级库的表结构，升级前先留一份备份，没留成，所以没有升级（库没有动过；给数据卷腾出空间后再启动，或换回原来的版本）: %w", err)
+	}
+	if taken != nil {
+		log.Info("升级表结构之前已备份库：要退回旧版本时先用它还原", "dir", taken.Dir, "size", backup.FormatBytes(taken.Manifest.TotalBytes()),
+			"schemaVersion", taken.Manifest.Files[0].SchemaVersion, "duration", time.Since(started).Round(time.Millisecond).String())
+	}
+	return nil
 }
 
 // refuseUnfinishedRestore 上次还原换到一半（被断电或强行杀掉）时启动失败：
