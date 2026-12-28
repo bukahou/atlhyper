@@ -725,8 +725,8 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_DB_PATH` | No | `data/master.db` | SQLite file, relative to the working directory (`/app/data/master.db` in the image). The incident journal `incident-journal.db` sits in the same directory |
 | `MASTER_PUBLIC_URL` | No | - | Address users open AtlHyper at (e.g. `https://atlhyper.example.com`); used for incident links in notifications, for the redirect URI of [external sign-in](#sign-in-with-an-external-account) and for the address of the [MCP endpoint](#connect-claude-mcp) |
 | `MASTER_TIMEZONE` | No | `UTC` | IANA time zone used to display times in notifications; storage and APIs always use UTC |
-| `MASTER_GATEWAY_CLIENT_IP_HEADER` | No | - | Header in which the outermost entry point (such as a CDN) writes the real client address. Empty means the TCP peer address is used. Do not use `X-Forwarded-For`; clients can forge it. When it is not set, sign-in is limited per account only, not per address |
-| `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_MAX_BODY_KB` | No | see config | Request limits of the web API |
+| `MASTER_GATEWAY_CLIENT_IP_HEADER` | No | - | Header in which the outermost entry point (such as a CDN) writes the real client address. Empty means the TCP peer address is used. Do not use `X-Forwarded-For`; clients can forge it. When it is not set, wrong passwords lock only the account, not the address, and the per-address request limits below are shared by everybody who comes through the same proxy |
+| `MASTER_GATEWAY_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_LOGIN_RATE_LIMIT_PER_MINUTE`, `MASTER_GATEWAY_MAX_BODY_KB` | No | `3000`, `20`, see config | Request limits of the web API. The first two count per client address; an IPv6 /64 network counts as one address. Above the sign-in limit even a correct password is refused until the minute is over. Without `MASTER_GATEWAY_CLIENT_IP_HEADER`, all people behind the same proxy share these numbers: 20 sign-in attempts a minute for everybody together |
 | `MASTER_SESSION_ACCESS_TTL`, `MASTER_SESSION_IDLE_TIMEOUT`, `MASTER_SESSION_MAX_LIFETIME` | No | see config | Web session lifetimes. The page renews the access token in the background with a refresh token in an `HttpOnly` cookie. Logging out or disabling an account ends its sessions immediately |
 | `MASTER_OIDC_ISSUER` | No | - | Enables sign-in through an OpenID Connect provider, see [Sign in with an external account](#sign-in-with-an-external-account). When set, `MASTER_OIDC_CLIENT_ID`, `MASTER_OIDC_CLIENT_SECRET`, `MASTER_OIDC_COOKIE_SECRET` (at least 32 bytes) and `MASTER_PUBLIC_URL` are required |
 | `MASTER_OIDC_PROVIDER_ID` | No | `sso` | Name of the provider in the redirect URI and behind the names of its accounts; lowercase letters, digits, `-` and `_` |
@@ -766,6 +766,10 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 ### Local accounts
 
 **Add a person.** **New user** in **Settings → Members** creates the account and shows a link, once. Give the link to the person: with it they set their own password and are signed in. It works once and for 24 hours. A password has at least 12 characters, and very common ones are refused. Everyone changes their own password under **My account**.
+
+**One administrator always stays.** The last administrator who can sign in cannot be deleted, disabled or lowered. One who has not set a password yet does not count. When the only administrators left use external accounts, **Settings → Members** says so: keep one with a password in case the provider stops working.
+
+**Sign out elsewhere.** **My account** has a button that ends every session except the one in this browser and disconnects your external programs. It is there for external accounts too.
 
 **Somebody forgot the password.** **Reset password** next to the person gives you such a link. AtlHyper sends no mail for this; hand the link over in person or by phone. If the password may be in the wrong hands, choose **May be stolen**: the old password stops working and all sessions of that person end at once. Whoever has the link can sign in as that person, so AtlHyper asks for your own password again before it gives you one, and does not give out links for other administrators.
 
@@ -818,6 +822,8 @@ The issuer has to be exactly the one in the provider's discovery document, inclu
 
 **Separate from local accounts.** An external account has no password here and is never merged with a local account, even when the email address is the same. Its name is whatever the person entered at the provider, so the audit log and the pages always add the provider, as in `Alice (google)`.
 
+**If an external account may be in the wrong hands**, **Sign them out** next to the person in **Settings → Members** ends all their sessions and disconnects their external programs. They can still sign in again, so have them change the password at the provider first, or disable the account.
+
 **When the provider cannot be reached**, only this way of signing in is affected: its button says so and works again by itself.
 
 **When the provider's issuer changes** but its users stay the same, set `MASTER_OIDC_IDENTITY_KEY` to the old issuer, so that existing accounts are still recognized. Otherwise leave it unset, and do not change it later.
@@ -844,7 +850,7 @@ You sign in to AtlHyper, with a local or an external account, and a page shows w
 
 **What it can see** follows the current level of the person, checked on every call. A program can never change anything, and never sees what is in Secrets and ConfigMaps.
 
-**Disconnect** a program under **My account**; it is refused on its next call. All programs of a person are disconnected when the password is changed or reset as possibly stolen, and when the account is disabled or deleted. A connection also ends after 90 days, or after 30 days without use.
+**Disconnect** a program under **My account**; it is refused on its next call. All programs of a person are disconnected when the password is changed or reset as possibly stolen, when they sign out elsewhere or an administrator signs them out, and when the account is disabled or deleted. Signing out in one browser does not disconnect them. A connection also ends after 90 days, or after 30 days without use.
 
 **Other programs** can connect when they identify themselves with a client metadata document (an `https` address) and that address is under a prefix in `MASTER_MCP_TRUSTED_PROGRAMS`.
 
@@ -967,7 +973,7 @@ Visitors who are not signed in have level 0. If that data should not be visible,
 
 ### Other measures
 
-- **Sign-in** — Local accounts (passwords are stored only as argon2id hashes) or an OpenID Connect provider. The first sign-in with an external account creates a level 0 member; it is never matched to a local account. The role and account status are read from the database on every request, not trusted from the token. Login attempts are rate-limited and audited. Giving out a link that sets somebody's password, creating a person and raising somebody to Admin ask for the administrator's own sign-in again.
+- **Sign-in** — Local accounts (passwords are stored only as hashes: argon2id, or bcrypt for an account from an earlier version until its next sign-in) or an OpenID Connect provider. The first sign-in with an external account creates a level 0 member; it is never matched to a local account. The role and account status are read from the database on every request, not trusted from the token. Login attempts are rate-limited; every attempt that is let through is audited, those refused by the limit are not. Giving out a link that sets somebody's password, creating a person, raising somebody to Admin, enabling a disabled Admin again and issuing a service account token ask for the administrator's own sign-in again.
 - **Secrets** — Secret values are read through the Station only when an Admin asks for them, and each read is written to the audit log. No level can see AtlHyper’s own credentials, or change the image or replica count of AtlHyper’s own workloads from the web UI.
 - **Audit** — Logins, operations, plan approvals, setting changes and reads of sensitive content are audited.
 - **Stored credentials** — Model API keys and notification credentials are encrypted in the database with `MASTER_ENCRYPTION_KEY`. Cluster tokens and service-account tokens are stored only as hashes and shown once when issued.

@@ -7,6 +7,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/service/operations"
 )
 
 // newLocalAccounts 本地账号，核对它的表结构版本够，还没有管理员时建出配置里的第一个；
@@ -35,4 +36,9 @@ func localAccountsConfig(cfg *config.AppConfig, db *database.DB, sessions locala
 		SourceKnown: cfg.Server.ClientIPHeader != "", PublicURL: cfg.Server.PublicURL,
 		CredentialsReplaced: programs.DisconnectAll,
 	}
+}
+
+// recentIdentity 能让别人变成某个人、多出一个管理员、留一条长期的路的几件事，动手前要刚确认过是本人
+func recentIdentity(cfg *config.AppConfig, sessions operations.SignInClock) operations.RecentIdentity {
+	return operations.NewRecentIdentity(sessions, cfg.OIDC.CurrentProvider())
 }
