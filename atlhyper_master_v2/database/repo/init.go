@@ -24,7 +24,10 @@ func SetEncryptionKeys(primary string, previous ...string) error {
 // Option 注入时另外交代的
 type Option func(*options)
 
-type options struct{ open database.OpenUpstreams }
+type options struct {
+	open database.OpenUpstreams
+	smtp *database.NotifySMTP // 见 WithDeployedNotifySMTP
+}
 
 // WithOpenUpstreams 现在开着哪几家外部登录（各自的签发方，一家都没开就不给）：「至少留一个进得来的管理员」照它判。
 // 管成员的程序（主控）一定要给；不给 = 当成都开着
@@ -56,6 +59,9 @@ func Init(db *database.DB, dialect database.Dialect, more ...Option) {
 	db.NotifyRule = newNotifyRuleRepo(db.Conn, dialect.NotifyRule())
 	db.NotifySilence = newNotifySilenceRepo(db.Conn, dialect.NotifySilence())
 	db.NotifySMTP = newNotifySMTPRepo(db.Conn, dialect.NotifySMTP())
+	if o.smtp != nil {
+		db.NotifySMTP = deployedNotifySMTP{settings: *o.smtp}
+	}
 	db.AccountMail = newAccountMailRepo(db.Conn, dialect.AccountMail())
 	db.NotifyNotice = newNotifyNoticeRepo(db.Conn, dialect.NotifyNotice())
 	db.ProbeTarget = newProbeTargetRepo(db.Conn, dialect.ProbeTarget())

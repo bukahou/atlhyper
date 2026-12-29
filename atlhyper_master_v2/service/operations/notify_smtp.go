@@ -16,12 +16,16 @@ import (
 //
 // 登录的验证码也从这里寄，换掉它就能收下任何人的码：by 要刚确认过是本人（*model.ReauthRequired）。
 // 密码留空 = 保持库里的原值；库里还没有密码、或换了服务器（主机、端口、加密方式）时必须填写。
+// 由部署配置给的改不了 → database.ErrNotifySMTPDeployed：先于别的核对，不让人确认完是本人才知道改不了。
 // 输入不合规 → model.ErrInvalidNotifyInput
 func (s *NotifyService) UpdateNotifySMTP(ctx context.Context, by model.Operator, req *model.UpdateNotifySMTPRequest) error {
+	existing, err := s.repos.SMTP.Get(ctx)
+	if existing != nil && existing.Deployed {
+		return database.ErrNotifySMTPDeployed
+	}
 	if err := s.identity.Require(by); err != nil {
 		return err
 	}
-	existing, err := s.repos.SMTP.Get(ctx)
 	if err != nil {
 		return err
 	}

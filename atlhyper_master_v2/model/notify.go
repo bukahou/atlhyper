@@ -123,14 +123,16 @@ type NotifyEmailConfig struct {
 
 // NotifySMTP 全局发件设置。⛔ 密码不在其中：只说明是否已配置
 type NotifySMTP struct {
-	Configured         bool    `json:"configured"` // 主机、端口、账号、密码都已配置
+	Configured bool `json:"configured"` // 主机、端口、账号、密码都已配置
+	// FromDeployment 由部署配置给（MASTER_SMTP_*）：在本系统里只能看，user 也不给出（有的邮件服务拿访问密钥的编号当用户名）
+	FromDeployment     bool    `json:"fromDeployment"`
 	Host               string  `json:"host"`
 	Port               int     `json:"port"`
-	User               string  `json:"user"`
+	User               string  `json:"user"` // 由部署配置给的为空串
 	TLS                bool    `json:"tls"`
 	FromAddress        string  `json:"fromAddress"` // 空 = 使用 user
 	PasswordConfigured bool    `json:"passwordConfigured"`
-	UpdatedAt          *string `json:"updatedAt"` // 从没保存过 = null
+	UpdatedAt          *string `json:"updatedAt"` // 从没保存过、由部署配置给的 = null
 	// AccountMails 最近给成员寄的信寄成没有，新的在前
 	AccountMails []AccountMail `json:"accountMails"`
 }

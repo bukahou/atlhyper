@@ -94,6 +94,8 @@ const (
 	CodeMailNotConfigured ViewErrorCode = "mail_not_configured"
 	// CodePasswordProofChanged 本人改密码，现在该凭的是另一样（验证码、现在的密码）：重读 /auth/me
 	CodePasswordProofChanged ViewErrorCode = "password_proof_changed"
+	// CodeMailServerDeployed 发件设置由部署配置给（MASTER_SMTP_*），在本系统里改不了
+	CodeMailServerDeployed ViewErrorCode = "mail_server_deployed"
 	// CodeEmailAlreadySet 自己的账号上已经有邮箱了，要换得找管理员
 	CodeEmailAlreadySet ViewErrorCode = "email_already_set"
 	// CodeReauthRequired 做这件事要先确认是本人（回答里写着怎么确认，见 ReauthFailure）；⛔ 不是登录失效

@@ -148,23 +148,26 @@ func AccountMailItems(src []database.AccountMail) []model.AccountMail {
 
 // NotifySMTPView 全局发件设置。src 为 nil（从没保存过）时返回空设置。AccountMails 由查询层填
 //
-// ⛔ 密码不写入结果，只用来判断「是否已配置」
+// ⛔ 密码不写入结果，只用来判断「是否已配置」；由部署配置给的，用户名也不写
 func NotifySMTPView(src *database.NotifySMTP) model.NotifySMTP {
 	if src == nil {
 		return model.NotifySMTP{AccountMails: []model.AccountMail{}}
 	}
-	updatedAt := formatUTC(src.UpdatedAt)
-	return model.NotifySMTP{
+	view := model.NotifySMTP{
 		Configured:         src.Configured(),
+		FromDeployment:     src.Deployed,
 		Host:               src.Host,
 		Port:               src.Port,
-		User:               src.User,
 		TLS:                src.TLS,
 		FromAddress:        src.FromAddress,
 		PasswordConfigured: src.Password != "",
-		UpdatedAt:          &updatedAt,
 		AccountMails:       []model.AccountMail{},
 	}
+	if !src.Deployed {
+		updatedAt := formatUTC(src.UpdatedAt)
+		view.User, view.UpdatedAt = src.User, &updatedAt
+	}
+	return view
 }
 
 // NotifyReceiverItems 批量转换

@@ -110,6 +110,7 @@ func TestLoad_Defaults(t *testing.T) {
 		{"OIDC.ProviderID", c.OIDC.ProviderID, "sso"},
 		{"OIDC.IdentityKey", c.OIDC.IdentityKey, ""},
 		{"OIDC.DisplayName", c.OIDC.DisplayName, "SSO"},
+		{"SMTP", c.SMTP, SMTPConfig{}},
 	}
 	for _, ck := range checks {
 		if !reflect.DeepEqual(ck.got, ck.want) {

@@ -39,7 +39,8 @@ master:
   publicURL: ""
   # IANA time zone used in notifications and investigation reports.
   timezone: UTC
-  # Further MASTER_* / GITHUB_* variables, as a Kubernetes env list (see the configuration reference in the README).
+  # Further MASTER_* / GITHUB_* variables, as a Kubernetes env list (see the configuration reference in the README), e.g. the mail
+  # server (MASTER_SMTP_*). Do not write passwords here: refer to a Secret of your own with valueFrom.secretKeyRef.
   extraEnv: []
   extraVolumes: []
   extraVolumeMounts: []

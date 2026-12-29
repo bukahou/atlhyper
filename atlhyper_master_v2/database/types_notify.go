@@ -193,6 +193,8 @@ type NotifySMTP struct {
 	TLS         bool      `json:"tls"`
 	FromAddress string    `json:"fromAddress"` // 空 = 使用 User
 	UpdatedAt   time.Time `json:"-"`
+	// Deployed 由部署配置给的（MASTER_SMTP_*），不是库里存的：在本系统里改不了，User 也算凭据
+	Deployed bool `json:"-"`
 }
 
 // Configured 主机、端口、账号、密码都已配置，才能发信

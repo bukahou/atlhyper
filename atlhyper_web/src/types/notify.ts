@@ -155,8 +155,10 @@ export interface NotifySMTPSettings {
 export interface NotifySMTP extends NotifySMTPSettings {
   /** 主机、端口、账号、密码都已配置 */
   configured: boolean;
+  /** 由部署配置给（MASTER_SMTP_*）：只能看，user 为空串 */
+  fromDeployment: boolean;
   passwordConfigured: boolean;
-  /** 从没保存过 = null（与本文件「没有用空串」的约定不同，以接口契约为准） */
+  /** 从没保存过、由部署配置给的 = null（与本文件「没有用空串」的约定不同，以接口契约为准） */
   updatedAt: string | null;
   /** 最近给成员寄的信（验证码、邮箱被改了的通知）寄成没有，新的在前 */
   accountMails: AccountMail[];

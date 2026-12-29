@@ -51,6 +51,8 @@ var (
 	ErrNotifyRuleOrderMismatch = errors.New("规则顺序必须恰好包含全部规则各一次")
 	// ErrNotifySilenceNotFound 静默不存在
 	ErrNotifySilenceNotFound = errors.New("静默不存在")
+	// ErrNotifySMTPDeployed 发件设置由部署配置给（MASTER_SMTP_*），不在库里改
+	ErrNotifySMTPDeployed = errors.New("发件设置由部署配置给（MASTER_SMTP_*），要到那里改")
 	// ErrNotifyEncryptionUnavailable 没有配置加密密钥，接收人的凭据无法落库（宁可拒绝，也不存明文）
 	ErrNotifyEncryptionUnavailable = errors.New("未配置加密密钥，无法保存接收人配置")
 	// ErrEncryptionUnavailable 没有加密器，敏感字段（如模型服务的 API Key）无法落库

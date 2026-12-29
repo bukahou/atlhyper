@@ -203,6 +203,7 @@ type AppConfig struct {
 	AI         AIConfig
 	GitHub     GitHubConfig
 	OIDC       OIDCConfig
+	SMTP       SMTPConfig
 	TestTools  TestToolsConfig
 }
 

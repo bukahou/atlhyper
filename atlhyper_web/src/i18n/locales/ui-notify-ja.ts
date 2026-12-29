@@ -165,6 +165,9 @@ export const notifyJa: typeof notifyZh = {
   smtpForCodes: "ログインの確認コードもここから送ります（はじめての設定、パスワード忘れ、パスワード変更）。",
   smtpMissingCodes: "設定するまで、メンバーは確認コードを受け取れません。パスワードを忘れた人は管理者に連絡するしかなく、メンバーを追加したときは登録用リンクを自分で渡す必要があります。",
   smtpAdminsOnly: "変更できるのは管理者だけです。ここを変えられる人は、ほかの人あての確認コードを受け取れてしまうためです。",
+  smtpDeployed: "デプロイ時の設定（MASTER_SMTP_*）で決まっているため、ここでは変更できません。変更するときはその設定を書き換えて、マスターを再起動してください。",
+  smtpDeployedAccountLabel: "アカウントとパスワード",
+  smtpDeployedAccount: "デプロイ時の設定にあり、ここには表示しません",
   smtpTypePasswordAgain: "入力したパスワードはページを離れるときに残していません。もう一度入力してください。",
   accountMails: {
     title: "最近メンバーに送ったメール",

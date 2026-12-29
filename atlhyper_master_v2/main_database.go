@@ -23,6 +23,10 @@ func openMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
+	options, err := repoOptions(cfg)
+	if err != nil {
+		return nil, "", err
+	}
 	if err := checkSignInConfig(cfg); err != nil {
 		return nil, "", err
 	}
@@ -38,7 +42,7 @@ func openMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to init database: %w", err)
 	}
-	if err := prepareStoredSecrets(cfg, db, dialect); err != nil {
+	if err := prepareStoredSecrets(cfg, db, dialect, options); err != nil {
 		db.Conn.Close()
 		return nil, "", err
 	}
@@ -47,6 +51,9 @@ func openMainDatabase(cfg *config.AppConfig) (*database.DB, string, error) {
 		return nil, "", err
 	}
 	log.Info("数据库初始化完成", "type", cfg.Database.Type)
+	if cfg.SMTP.Given() {
+		log.Info("发件设置由部署配置给（MASTER_SMTP_*），网页上只能看", "host", cfg.SMTP.Host, "port", cfg.SMTP.Port, "from", cfg.SMTP.From)
+	}
 	return db, dbPath, nil
 }
 
@@ -87,7 +94,7 @@ func refuseUnfinishedRestore(dbPath string) error {
 }
 
 // prepareStoredSecrets 设置加密密钥并注入仓库，再把旧密钥加密的（及历史明文的）凭据改用当前密钥重新加密
-func prepareStoredSecrets(cfg *config.AppConfig, db *database.DB, dialect database.Dialect) error {
+func prepareStoredSecrets(cfg *config.AppConfig, db *database.DB, dialect database.Dialect, options []repo.Option) error {
 	// 凭据加密：MASTER_ENCRYPTION_KEY 负责加密，旧密钥只用于解密。
 	// JWT 密钥排在最后一把旧密钥：此前的加密密钥由它派生，已存数据在重新加密前仍要能读出
 	previousKeys := append(append([]string{}, cfg.Encryption.PreviousKeys...), cfg.JWT.SecretKey)
@@ -95,7 +102,7 @@ func prepareStoredSecrets(cfg *config.AppConfig, db *database.DB, dialect databa
 		return fmt.Errorf("failed to set encryption keys: %w", err)
 	}
 
-	repo.Init(db, dialect, repo.WithOpenUpstreams(openUpstreams(cfg)...))
+	repo.Init(db, dialect, options...)
 
 	// 先核对密钥与库是否匹配（不匹配启动失败）：重新加密之前做，免得把旧密钥时代的凭据改用错的密钥加密
 	discard := cfg.Encryption.DiscardUndecryptable

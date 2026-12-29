@@ -38,16 +38,20 @@ const (
 const encryptionKeyMinBytes = 32
 
 // Load 从环境变量读取配置。
-// 格式写错、必填缺失都返回错误并指出变量名，⛔ 不静默用默认值；为空的变量按未设置处理（取默认值）。
+// 格式写错、必填缺失都返回错误并指出变量名，⛔ 不静默用默认值；为空的变量按未设置处理（取默认值；发件设置的几项例外，见 checkSMTPComplete）。
 func Load() (AppConfig, error) {
 	cfg, err := env.ParseAs[AppConfig]()
 	if err != nil {
 		return AppConfig{}, withEnvKeys(err, reflect.TypeFor[AppConfig](), "")
 	}
-	if err := cfg.OIDC.readProviders(env.ToMap(os.Environ())); err != nil {
+	environ := env.ToMap(os.Environ())
+	if err := cfg.OIDC.readProviders(environ); err != nil {
 		return AppConfig{}, err
 	}
-	cfg.Bootstrap = cfg.Bootstrap.trimmed()
+	if err := checkSMTPComplete(environ); err != nil {
+		return AppConfig{}, err
+	}
+	cfg.Bootstrap, cfg.SMTP = cfg.Bootstrap.trimmed(), cfg.SMTP.trimmed()
 	if err := cfg.validate(); err != nil {
 		return AppConfig{}, err
 	}
