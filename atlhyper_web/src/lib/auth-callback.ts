@@ -13,15 +13,16 @@ export type ExternalLoginFailure = components["schemas"]["ExternalLoginFailureRe
 /** 规格里的全部原因码（键由规格生成的类型核对，少一个、多一个都编译不过） */
 const REASONS: Record<ExternalLoginFailure, true> = {
   cancelled: true, state: true, upstream: true, unavailable: true, banned: true, not_admitted: true, internal: true,
-  applied: true, awaiting_approval: true, rejected: true, too_many_applicants: true,
+  not_listed: true, registered_with_password: true, registered_with_external: true, email_changed: true,
 };
 
-/** 账号是对的，只是还没进得来（等批准、没有通过）：页面另写明用的是哪个账号，手里常有几个 */
-export const heldForApproval = (reason: ExternalLoginFailure): boolean => reason === "applied" || reason === "awaiting_approval" || reason === "rejected";
+/** 登录本身是对的，没进来是因为名单（或停用）：页面可以写明用的是哪个账号，手里常有几个 */
+export const knowsAccount = (reason: ExternalLoginFailure): boolean =>
+  ["banned", "not_admitted", "not_listed", "registered_with_password", "registered_with_external", "email_changed"].includes(reason);
 
 export type AuthCallbackResult =
   | { kind: "success"; next: string }
-  | { kind: "error"; reason: ExternalLoginFailure; next: string };
+  | { kind: "error"; reason: ExternalLoginFailure; next: string; /** 这个邮箱当时用哪一家注册的（registered_with_external） */ registeredWith?: string };
 
 const isReason = (raw: string | null): raw is ExternalLoginFailure => raw !== null && Object.hasOwn(REASONS, raw);
 
@@ -31,5 +32,6 @@ export function parseAuthCallbackFragment(hash: string): AuthCallbackResult {
   const next = safeReturnPath(params.get("next"));
   if (params.get("ok") === "1") return { kind: "success", next };
   const reason = params.get("error");
-  return { kind: "error", reason: isReason(reason) ? reason : "internal", next };
+  const registeredWith = reason === "registered_with_external" ? params.get("registeredWith") : null;
+  return { kind: "error", reason: isReason(reason) ? reason : "internal", next, ...(registeredWith && { registeredWith }) };
 }

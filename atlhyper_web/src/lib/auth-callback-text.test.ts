@@ -2,11 +2,11 @@ import { describe, it, expect } from "vitest";
 import { uiEn } from "@/i18n/locales/ui-en";
 import { uiJa } from "@/i18n/locales/ui-ja";
 import { uiZh } from "@/i18n/locales/ui-zh";
-import { heldForApproval, parseAuthCallbackFragment } from "./auth-callback";
+import { knowsAccount, parseAuthCallbackFragment } from "./auth-callback";
 
 // 登录没完成时的那一句：按原因码取（⛔ 不比文案）；每种原因各有自己的一句，三种语言都有
 describe("外部登录没完成的说法", () => {
-  const codes = ["cancelled", "state", "upstream", "unavailable", "banned", "not_admitted", "internal", "applied", "awaiting_approval", "rejected", "too_many_applicants"];
+  const codes = ["cancelled", "state", "upstream", "unavailable", "banned", "not_admitted", "internal", "not_listed", "registered_with_password", "registered_with_external", "email_changed"] as const;
 
   it("每个原因码各有各的说法", () => {
     for (const ui of [uiZh, uiJa, uiEn]) {
@@ -27,11 +27,7 @@ describe("外部登录没完成的说法", () => {
     );
   });
 
-  it("申请这几种不说成「没登录上」：标题另写；写明用的是哪个账号的也是这几种", () => {
-    for (const ui of [uiZh, uiJa, uiEn]) {
-      const { titles, failed } = ui.login.callback;
-      expect(codes.filter((code) => titles[code as keyof typeof titles])).toEqual(codes.filter((code) => heldForApproval(code as Parameters<typeof heldForApproval>[0])));
-      expect(new Set([failed, ...Object.values(titles)]).size).toBe(4);
-    }
+  it("名单不放进来的几种都能写明用的是哪个账号：手里常有几个", () => {
+    expect(codes.filter(knowsAccount)).toEqual(["banned", "not_admitted", "not_listed", "registered_with_password", "registered_with_external", "email_changed"]);
   });
 });

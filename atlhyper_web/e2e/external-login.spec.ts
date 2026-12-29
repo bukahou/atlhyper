@@ -1,12 +1,11 @@
 /**
- * 用外部账号登录：按钮与它暂时用不了的样子、开着几家、该回那边确认一次的说清用哪一家、没登录上的每一种说法（申请与批准另见 approval.spec.ts）、已登录的人不再看到登录表单；成员页认得出是哪一种账号。
+ * 用外部账号登录：按钮与它暂时用不了的样子、开着几家、该回那边确认一次的说清用哪一家、没登录上的每一种说法与接下来怎么办、已登录的人不再看到登录表单。
  */
-import type { Page } from "@playwright/test";
-import type { ExternalLoginFailure } from "@/lib/auth-callback";
+import { knowsAccount, type ExternalLoginFailure } from "@/lib/auth-callback";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { me } from "./data/session";
-import { ago, DAY } from "./data/time";
+import { expectFits } from "./support/fits";
 import { addProbe } from "./support/page-checks";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
@@ -16,15 +15,6 @@ const google = (available: boolean) => ({ message: "ok", data: [{ id: "google", 
 
 const button = (id: string, displayName: string, available = true) => ({ id, displayName, available });
 const several = { message: "ok", data: [button("google", "Google"), button("corp", "Example Corporation", false), button("idp", "Example ID")] };
-
-/** 横着不滚、没有字被切掉、不互相盖住 */
-async function expectFits(page: Page) {
-  const layout = await page.evaluate(() => {
-    const p = window.pageProbe;
-    return { sideways: p.sideways(), cut: p.cut(), spilling: p.spilling(), overlapping: p.overlapping() };
-  });
-  expect.soft(layout, "放得下").toEqual({ sideways: [], cut: [], spilling: [], overlapping: [] });
-}
 
 for (const language of ["zh", "ja", "en"] as const) {
   for (const width of [1440, 400]) {
@@ -83,42 +73,60 @@ for (const language of ["zh", "ja", "en"] as const) {
         });
       }
 
-      test("没登录上：每种原因各有说法，再登录仍回到原来要去的页面", async ({ page, app, t }) => {
+      test("没登录上：每种原因各有说法；名单不放的几种写明用的是哪个账号，名字与邮箱不在地址里", async ({ page, app, backend, t }) => {
         const c = t.ui.login.callback;
+        backend.on("GET /api/v2/auth/providers", several);
         for (const [reason, text] of Object.entries(c.errors) as [ExternalLoginFailure, string][]) {
+          const listRefused = knowsAccount(reason);
+          backend.on("GET /api/v2/auth/refused-account", { message: "ok", data: listRefused ? { name: "Alice", email: "alice.with.a.rather.long.address@example.com", provider: "Google" } : null });
           // 只有片段不同的地址不会重新加载，所以带上一个各不相同的参数
-          await app.open(`/auth/callback?case=${reason}#error=${reason}&next=%2Fslo`);
-          await expect(page.getByText(text, { exact: true }), reason).toBeVisible();
-          await expect(page.getByRole("link", { name: c.tryAgain }), reason).toHaveAttribute("href", paths.login("/slo"));
-          expect(page.url(), "读完就从地址栏去掉").not.toContain("#");
+          await app.open(`/auth/callback?case=${reason}#error=${reason}&next=%2Fslo${reason === "registered_with_external" ? "&registeredWith=idp" : ""}`);
+          await expect(page.getByRole("heading", { name: c.failed, exact: true }), reason).toBeVisible();
+          await expect(page.getByText(fill(text, { provider: "Google", registered: "Example ID" }), { exact: true }), reason).toBeVisible();
+          await expect(page.getByText("alice.with.a.rather.long.address@example.com"), reason).toHaveCount(listRefused ? 1 : 0);
+          expect(page.url(), "读完就从地址栏去掉").not.toMatch(/#|alice/);
           await expectFits(page);
+          if (reason === "registered_with_external") continue; // 直接给那一家的按钮，另一条用例点它
+          const again = reason === "registered_with_password" ? c.withPassword : listRefused ? c.otherAccount : c.tryAgain;
+          await expect(page.getByRole("link", { name: again, exact: true }), reason).toHaveAttribute("href", paths.login("/slo"));
         }
       });
     });
   }
-
-  test.describe(`${language} · 成员页`, () => {
-    test.use({ language });
-    test.beforeEach(({ page }) => addProbe(page));
-
-    test("第三方账号没有账号名：写邮箱，连邮箱都没有的写明；登录方式带上游名", async ({ page, app, backend, t }) => {
-      const m = t.ui.members;
-      const social = (id: number, name: string, email: string) => ({ id, name, username: "", displayName: "", email, role: 0 as const, status: 1 as const, createdAt: ago(DAY), kind: "social" as const, upstream: "google", lastActiveAdmin: false, passwordSet: false, canIssueSetupCode: false, canEndLogins: true });
-      backend.on("GET /api/v2/user/list", { message: "ok", onlyExternalAdmins: true, data: [
-        { id: 1, name: "Admin", username: "admin", displayName: "Admin", email: "admin@example.com", role: 3, status: 1, createdAt: ago(DAY), kind: "local", lastActiveAdmin: true, passwordSet: true, canIssueSetupCode: false, canEndLogins: false },
-        social(2, "admin (google)", "someone.with.a.rather.long.address@example.com"), social(3, "#3 (google)", ""),
-      ] });
-      await app.open(paths.settings("members"));
-      const row = (name: string) => page.getByRole("table", { name: m.users }).getByRole("row").filter({ hasText: name });
-      await expect(row("admin (google)")).toContainText("someone.with.a.rather.long.address@example.com");
-      await expect(row("admin (google)")).toContainText(m.loginSocial);
-      await expect(page.getByText(m.onlyExternalAdmins)).toBeVisible();
-      await expect(row("#3 (google)")).toContainText(m.noUsername);
-      await expect(row("#3 (google)").getByRole("button", { name: t.ui.common.delete })).toBeVisible();
-      await expectFits(page);
-    });
-  });
 }
+
+test.describe("这个邮箱当时用另一家注册的", () => {
+  test.use({ viewer: "guest" });
+  const refusedBy = (provider: string) => ({ message: "ok", data: { name: "Alice", email: "alice@example.com", provider } });
+
+  test("直接给那一家的按钮，带着原来要去的页面", async ({ page, app, backend, t }) => {
+    backend.on("GET /api/v2/auth/providers", several);
+    backend.on("GET /api/v2/auth/refused-account", refusedBy("Google"));
+    let asked = "";
+    await page.route("**/api/v2/auth/federation/**", (route) => {
+      asked = new URL(route.request().url()).pathname + new URL(route.request().url()).search;
+      return route.fulfill({ contentType: "text/html", body: "<h1>upstream</h1>" });
+    });
+    await app.open("/auth/callback#error=registered_with_external&registeredWith=idp&next=%2Fslo");
+    await page.getByRole("button", { name: fill(t.ui.login.continueWith, { name: "Example ID" }) }).click();
+    await expect(page.getByRole("heading", { name: "upstream" })).toBeVisible();
+    expect(asked).toBe("/api/v2/auth/federation/idp/start?next=%2Fslo");
+  });
+
+  test("就是这一家的另一个账号：说清是另一个", async ({ page, app, backend, t }) => {
+    backend.on("GET /api/v2/auth/refused-account", refusedBy("Google"));
+    await app.open("/auth/callback#error=registered_with_external&registeredWith=google");
+    await expect(page.getByText(fill(t.ui.login.callback.registeredWithAnother, { registered: "Google" }))).toBeVisible();
+  });
+
+  test("那一家现在没开着：写它的代号，给登录页的入口；没取到用的是哪个账号也说得通", async ({ page, app, t }) => {
+    const c = t.ui.login.callback;
+    await app.open("/auth/callback#error=registered_with_external&registeredWith=corp");
+    await expect(page.getByText(fill(c.errors.registered_with_external, { registered: "corp", provider: c.anyProvider }))).toBeVisible();
+    await expect(page.getByRole("link", { name: c.otherAccount })).toHaveAttribute("href", paths.login("/"));
+    await expect(page.getByText(c.whichAccount)).toHaveCount(0);
+  });
+});
 
 test.describe("没登录的人", () => {
   test.use({ viewer: "guest" });
