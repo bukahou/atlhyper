@@ -558,6 +558,7 @@ func NewMaster() (*Master, error) {
 	}
 
 	// 11.1 注册 AI 工具（定义都在 ai/tools；可选依赖缺失的工具不注册，清单里也就没有它）
+	environmentCheck := newEnvironmentCheck(db, store, q, probeSvc) // 页面与 AI 的 query_environment 同一份
 	toolDeps := aitools.Deps{
 		EntryPaths:  entryPaths,
 		Clusters:    svc,
@@ -580,8 +581,7 @@ func NewMaster() (*Master, error) {
 		SLOView:  svc,
 		Errors:   errorGroups,
 		Capacity: capacitySvc,
-		Nodes:    svc,
-		Platform: platformHealth,
+		Nodes:    svc, Platform: platformHealth, Environment: environmentCheck,
 		Services: svc, ServiceHours: hourStats,
 		Incidents:         svc,
 		IncidentsOverview: svc,
@@ -672,7 +672,7 @@ func NewMaster() (*Master, error) {
 		Detectors:          detectors,
 		Probes:             probeSvc,
 		PlatformHealth:     platformHealth,
-		Environment:        newEnvironmentCheck(db, store, q, probeSvc),
+		Environment:        environmentCheck,
 		EntryPaths:         entryPaths,
 		Postmortems:        postmortems,
 		IncidentFlow:       incidentFlow,
