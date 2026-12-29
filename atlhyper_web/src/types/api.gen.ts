@@ -6280,8 +6280,8 @@ export interface components {
                 /** Format: date-time */
                 fullFrom: string | null;
             } | null;
-            /** @description 没有声音的是哪几台机器；其余为 null */
-            machines: components["schemas"]["SilentMachines"] | null;
+            /** @description 没有声音的是哪几台机器；别的事没有这一项 */
+            machines?: components["schemas"]["SilentMachines"];
             /** @description 告警条件过的线；不是条件开的、看的人没有权限看条件时为 null */
             condition: {
                 name: string;

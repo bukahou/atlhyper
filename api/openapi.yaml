@@ -14174,7 +14174,7 @@ components:
       type: object
       description: 「出了什么事」：用哪一种说法与要填的几个数，字在页面的语言文件里
       additionalProperties: false
-      required: [kind, signal, reason, host, number, operation, onlyOperation, replicas, services, behind, memory, machines, condition, days, at]
+      required: [kind, signal, reason, host, number, operation, onlyOperation, replicas, services, behind, memory, condition, days, at]
       properties:
         kind:
           type: string
@@ -14290,8 +14290,7 @@ components:
               format: date-time
               nullable: true
         machines:
-          nullable: true
-          description: 没有声音的是哪几台机器；其余为 null
+          description: 没有声音的是哪几台机器；别的事没有这一项
           allOf:
           - $ref: '#/components/schemas/SilentMachines'
         condition:

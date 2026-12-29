@@ -25,8 +25,8 @@ type IncidentWhat struct {
 	Behind *WhatObject `json:"behind"`
 	// Memory 内存到了上限、快到上限的几个数；其余为 null
 	Memory *WhatMemory `json:"memory"`
-	// Machines 没有声音的是哪几台机器；其余为 null
-	Machines *SilentMachines `json:"machines"`
+	// Machines 没有声音的是哪几台机器；别的事不带
+	Machines *SilentMachines `json:"machines,omitempty"`
 	// Condition 告警条件过的线；其余与看的人没有权限看条件的为 null
 	Condition *WhatCondition `json:"condition"`
 	// Days 证书还剩几天；其余为 0

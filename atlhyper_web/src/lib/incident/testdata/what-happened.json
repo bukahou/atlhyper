@@ -20,7 +20,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -55,7 +54,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -92,7 +90,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -129,7 +126,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -166,7 +162,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -198,7 +193,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -230,7 +224,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -262,7 +255,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -294,7 +286,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -326,7 +317,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -361,7 +351,6 @@
       ],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -393,7 +382,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -421,7 +409,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -449,7 +436,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -477,7 +463,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -505,7 +490,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -530,7 +514,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -558,7 +541,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -586,7 +568,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -618,7 +599,6 @@
         "limitBytes": 0,
         "fullFrom": null
       },
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -647,7 +627,6 @@
         "name": "web"
       },
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -672,7 +651,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 6,
       "at": "2026-01-08T04:40:00Z"
@@ -697,7 +675,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": {
         "name": "checkout P99",
         "value": 1240,
@@ -728,7 +705,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -756,7 +732,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -781,7 +756,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -806,7 +780,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -834,7 +807,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -871,7 +843,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -908,7 +879,6 @@
       "services": [],
       "behind": null,
       "memory": null,
-      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
