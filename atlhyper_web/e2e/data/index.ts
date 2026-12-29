@@ -7,6 +7,7 @@ import { errorsData } from "./errors";
 import { incidentsData } from "./incidents";
 import { infraData } from "./infra";
 import { insightsData } from "./insights";
+import { machinesData } from "./machines";
 import { servicesData } from "./services";
 import { sessionData } from "./session";
 import { settingsData } from "./settings";
@@ -23,6 +24,7 @@ export const defaultData: Handlers = {
   ...errorsData,
   ...telemetryData,
   ...infraData,
+  ...machinesData,
   ...sloData,
   ...aiData,
   ...settingsData,

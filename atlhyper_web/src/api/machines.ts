@@ -1,0 +1,66 @@
+/**
+ * 不在 K8s 里的机器（看要 metrics.read；登记、改、换令牌、吊销要 clusters.manage）
+ */
+import type { components } from "@/types/api.gen";
+import { withFields } from "@/lib/unreadable";
+import type { NicDropMark } from "./node-metrics";
+import type { Point } from "@/types/node-metrics";
+import { del, get, post, put } from "./request";
+
+export type Machine = components["schemas"]["MachineView"];
+export type MachineList = components["schemas"]["MachineList"];
+export type MachineDetail = components["schemas"]["MachineDetail"];
+export type MachineSilence = components["schemas"]["MachineSilence"];
+export type MachineAddInput = components["schemas"]["MachineAddInput"];
+
+/**
+ * 登记一台、换一枚令牌的结果。token 是明文，只在这一次响应里。
+ * ⛔ 不写进查询缓存、localStorage 或日志。
+ */
+export type MachineIssued = components["schemas"]["MachineIssued"];
+
+/** 与节点的历史同一个样子 */
+export interface MachineHistory {
+  series: Record<string, Point[]>;
+  diskIOUnavailable: "lvm_volume" | null;
+  nicDrops: NicDropMark[];
+}
+
+const machinePath = (id: string) => `/api/v2/machines/${encodeURIComponent(id)}`;
+
+/** GET /api/v2/machines */
+export function getMachines(clusterId: string, signal?: AbortSignal) {
+  return get<MachineList>("/api/v2/machines", { cluster_id: clusterId }, signal);
+}
+
+/** GET /api/v2/machines/{id} */
+export function getMachine(id: string, signal?: AbortSignal) {
+  return get<MachineDetail>(machinePath(id), undefined, signal);
+}
+
+/** GET /api/v2/machines/{id}/history */
+export async function getMachineHistory(id: string, hours: number, signal?: AbortSignal): Promise<MachineHistory> {
+  const { data } = await get<{ data: Record<string, Point[]> | null; diskIOUnavailable?: "lvm_volume"; nicDrops: NicDropMark[] | null }>(`${machinePath(id)}/history`, { hours }, signal);
+  const got = withFields(data, "data");
+  return { series: got.data ?? {}, diskIOUnavailable: got.diskIOUnavailable ?? null, nicDrops: got.nicDrops ?? [] };
+}
+
+/** POST /api/v2/machines（名字不行时 400，带 problem） */
+export function addMachine(input: MachineAddInput) {
+  return post<MachineIssued>("/api/v2/machines", input);
+}
+
+/** PUT /api/v2/machines/{id} */
+export function updateMachine(id: string, sometimesOff: boolean) {
+  return put<void>(machinePath(id), { sometimesOff });
+}
+
+/** POST /api/v2/machines/{id}/token：旧的当场作废 */
+export function rotateMachineToken(id: string) {
+  return post<MachineIssued>(`${machinePath(id)}/token`);
+}
+
+/** DELETE /api/v2/machines/{id} */
+export function removeMachine(id: string) {
+  return del<void>(machinePath(id));
+}

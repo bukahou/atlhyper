@@ -10,6 +10,8 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { nodeDetailQuery } from "@/queries/infra";
 import { insightQuery } from "@/queries/insight";
+import { nodeMetricsHistoryQuery } from "@/queries/observe-metrics";
+import { NodeCharts, useRangeHours } from "@/ui/infra/NodeCharts";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
@@ -17,7 +19,6 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { isNotFound } from "@/lib/view-error";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
-import { NodeCharts } from "./NodeCharts";
 import { NodeHeader } from "./NodeHeader";
 import { NodePodsCard } from "./NodePodsCard";
 import { NodeSystemCard } from "./NodeSystemCard";
@@ -30,6 +31,7 @@ export function NodePage() {
   const { clusterId } = useCurrentCluster();
   const detail = useQuery(nodeDetailQuery(clusterId, name));
   const insight = useQuery(insightQuery("node", clusterId, name));
+  const history = useQuery(nodeMetricsHistoryQuery(clusterId, name, useRangeHours()));
 
   if (detail.isError && !detail.data) {
     // 只有 404 才是「找不到这个节点」；其它错误按错误码说原因并给「重试」（与各块的出错同一个样子）
@@ -55,7 +57,7 @@ export function NodePage() {
     <main className="content">
       <NodeHeader name={name} detail={detail.data} />
       <InsightLine query={insight} />
-      <NodeCharts clusterId={clusterId} name={name} system={detail.data?.system} baselines={detail.data?.baselines} nic={detail.data?.node.nic} />
+      <NodeCharts history={history} size={detail.data?.system} baselines={detail.data?.baselines} nic={detail.data?.node.nic} />
       <NodePodsCard clusterId={clusterId} name={name} counts={detail.data?.node} />
       <NodeSystemCard query={detail} />
     </main>

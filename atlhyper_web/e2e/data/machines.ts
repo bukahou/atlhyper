@@ -1,0 +1,49 @@
+/** 不在 K8s 里的机器：正常的、有要看的、没有声音的、平时会关机的、登记了还没装的 */
+import type { Handlers, Schemas } from "../support/routes";
+import { Failure } from "../support/routes";
+import { nodes } from "./infra";
+import { ago, DAY, HOUR, MINUTE, NOW, wave } from "./time";
+
+const GIB = 1024 ** 3;
+export const MACHINE_TOKEN = "atlm_placeholder-not-a-real-token-000000000000";
+
+export const machine = (name: string, over: Partial<Schemas["MachineView"]> = {}): Schemas["MachineView"] => ({
+  id: `m-${name}`, name, os: "Ubuntu 24.04.1 LTS", cpuCores: 4, memoryBytes: 8 * GIB, cpuPct: 3.2, memoryPct: 28.4, diskPct: 61.3, state: "ok", status: { tone: "ok", code: "ok" },
+  lastSeenAt: ago(12), silentSince: null, sometimesOff: false, createdAt: ago(9 * DAY), createdBy: "Admin", tokenIssuedAt: ago(9 * DAY), ...over,
+});
+
+const quiet = { cpuPct: null, memoryPct: null } as const;
+export const SILENT = "edge-02";
+export const machines = [
+  machine("backup-01"),
+  machine("report-vm", { os: "Debian GNU/Linux 12 (bookworm)", cpuCores: 2, memoryBytes: 4 * GIB, cpuPct: 11.6, memoryPct: 91.2, diskPct: 38, status: { tone: "warn", code: "memory_tight" }, tokenIssuedAt: ago(2 * DAY) }),
+  machine(SILENT, { os: "Rocky Linux 9.4", ...quiet, diskPct: 72, state: "silent", lastSeenAt: ago(18 * MINUTE), silentSince: ago(18 * MINUTE) }),
+  machine("dev-desktop", { os: "Ubuntu 26.04 LTS", ...quiet, diskPct: 31, state: "off", lastSeenAt: ago(9 * HOUR), silentSince: ago(9 * HOUR), sometimesOff: true }),
+  machine("old-vm", { os: "", cpuCores: 0, memoryBytes: 0, ...quiet, diskPct: null, state: "waiting", lastSeenAt: null, createdAt: ago(27 * DAY), tokenIssuedAt: ago(27 * DAY) }),
+];
+
+export const machineList = (rows: Schemas["MachineView"][], over: Partial<Schemas["MachineList"]> = {}): Schemas["MachineList"] => ({
+  machines: rows, silent: rows.filter((m) => m.state === "silent").length, intake: "ready", publicUrl: "", silentAfterSeconds: 300, ...over,
+});
+
+const curve = (base: number, swing: number) => wave(60, base, swing).map((value, i) => ({ timestamp: ago((59 - i) * MINUTE), value }));
+
+export const machineDetail = (m: Schemas["MachineView"]): Schemas["MachineDetail"] => ({
+  machine: m, clusterId: "demo",
+  node: m.state === "ok" ? { ...nodes[0], nodeName: `machine/${m.name}`, nodeIP: "", role: "", pods: 0, finishedPods: 0 } : null,
+  silences: m.state === "silent"
+    ? [{ startedAt: m.silentSince!, endedAt: null, seconds: 18 * MINUTE }, { startedAt: ago(3 * DAY), endedAt: ago(3 * DAY - 23 * MINUTE), seconds: 23 * MINUTE }]
+    : [],
+});
+
+export const machinesData = {
+  "GET /api/v2/machines": machineList(machines),
+  "GET /api/v2/machines/{id}": ({ params }) => {
+    const found = machines.find((m) => m.id === params.id);
+    return found ? machineDetail(found) : new Failure(404, { error: "not found", code: "not_found" });
+  },
+  "GET /api/v2/machines/{id}/history": ({ params }) => ({
+    nodeName: params.id.replace("m-", "machine/"), start: ago(HOUR), end: NOW, nicDrops: [],
+    data: { cpu: curve(12, 4), memory: curve(38, 1), memPressure: curve(0.2, 0.1), diskIO: curve(90000, 40000), network: curve(150000, 60000), temp: curve(47, 2), disk: curve(61, 0.2) },
+  }),
+} satisfies Handlers;

@@ -1,0 +1,18 @@
+/** 设置里「外面的机器」的演示数据（没有 clusters.manage 时整页展示，均为虚构） */
+import type { Machine, MachineList } from "@/api/machines";
+
+const secondsAgo = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
+
+const machine = (name: string, createdAt: string, over: Partial<Machine>): Machine => ({
+  id: `demo-${name}`, name, os: "Ubuntu 24.04.1 LTS", cpuCores: 4, memoryBytes: 8 * 1024 ** 3, cpuPct: 12, memoryPct: 38, diskPct: 41, state: "ok", status: { tone: "ok", code: "ok" },
+  lastSeenAt: secondsAgo(12), silentSince: null, sometimesOff: false, createdAt, createdBy: "Demo Admin", tokenIssuedAt: createdAt, ...over,
+});
+
+export const MOCK_MACHINES: MachineList = {
+  machines: [
+    machine("demo-backup", "2026-12-02T03:00:00Z", {}),
+    machine("demo-report", "2026-11-20T03:00:00Z", { tokenIssuedAt: "2026-12-18T03:00:00Z", state: "silent", cpuPct: null, memoryPct: null, lastSeenAt: secondsAgo(18 * 60), silentSince: secondsAgo(18 * 60) }),
+    machine("demo-workstation", "2026-12-10T03:00:00Z", { state: "off", cpuPct: null, memoryPct: null, sometimesOff: true, lastSeenAt: secondsAgo(9 * 3600), silentSince: secondsAgo(9 * 3600) }),
+  ],
+  silent: 1, intake: "ready", publicUrl: "", silentAfterSeconds: 300,
+};

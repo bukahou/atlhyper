@@ -27,6 +27,7 @@ const PAGES: ParamPage[] = [
   { name: "服务详情", path: paths.service("shop", "checkout"), from: paths.services(), asks: ["GET /api/v2/observe/services/{namespace}/{name}", { namespace: "shop", name: "checkout" }] },
   { name: "错误详情", path: paths.error(NEW_ERROR), from: paths.errors(), asks: ["GET /api/v2/errors/{fingerprint}", { fingerprint: NEW_ERROR }] },
   { name: "节点详情", path: paths.node("node-2"), from: paths.infra(), asks: ["GET /api/v2/observe/metrics/nodes/{name}", { name: "node-2" }] },
+  { name: "外面的机器", path: paths.machine("backup-01"), from: paths.infra(), asks: ["GET /api/v2/machines/{id}", { id: "m-backup-01" }] },
   { name: "资源清单", path: paths.resources("pod"), from: paths.infra(), asks: ["GET /api/v2/pods", {}] },
   { name: "一条链路", path: paths.trace(TRACE_ID), from: paths.traces(), asks: ["GET /api/v2/observe/traces/{id}", { id: TRACE_ID }] },
   { name: "一次大模型调用", path: paths.aiCall(AI_CALL.traceId, AI_CALL.spanId, AI_CALL.service), from: paths.aiApps(), asks: ["GET /api/v2/genai/calls/{traceId}/{spanId}", { traceId: AI_CALL.traceId, spanId: AI_CALL.spanId }] },

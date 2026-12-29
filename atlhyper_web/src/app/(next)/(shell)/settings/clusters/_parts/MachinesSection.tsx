@@ -1,0 +1,97 @@
+"use client";
+
+/**
+ * 设置 · 集群 · 外面的机器：每台一行，谁什么时候登记的、令牌换过没有、最近一次数据，右边「⋯」管理。
+ * 与本页其余部分同一个权限（clusters.manage）：没有时用演示数据，按钮锁定。集群默认顶栏当前的那一个。
+ */
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { ClusterRegistryItem } from "@/api/cluster-registry";
+import type { Machine, MachineList } from "@/api/machines";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { useI18n } from "@/i18n/context";
+import { MOCK_MACHINES } from "@/mock/machines";
+import { machinesQuery } from "@/queries/machines";
+import { fill } from "@/ui/format/template";
+import { ago, shortDate } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { AddMachine } from "@/ui/machines/AddMachine";
+import { MachineMenu } from "@/ui/machines/MachineMenu";
+import { Btn, Tag } from "@/ui/primitives/basic";
+import { Card, Note } from "@/ui/primitives/layout";
+import { Table } from "@/ui/primitives/table";
+import { LockedAction } from "@/ui/states/Locked";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+
+export function MachinesSection({ clusters, real }: { clusters: ClusterRegistryItem[]; real: boolean }) {
+  const { t } = useI18n();
+  const s = t.ui.machines;
+  const { clusterId: current } = useCurrentCluster();
+  const [picked, setPicked] = useState("");
+  const [adding, setAdding] = useState(false);
+  const ids = clusters.map((c) => c.clusterId);
+  const clusterId = ids.includes(picked) ? picked : ids.includes(current) ? current : (ids[0] ?? "");
+  const query = useQuery(machinesQuery(real ? clusterId : ""));
+  const shown = real ? query.data : MOCK_MACHINES;
+
+  const aside = (
+    <span className="row wrap">
+      {shown && shown.machines.length > 0 && <span>{fill(s.count, { n: shown.machines.length })}</span>}
+      {clusters.length > 1 && (
+        <select className="input sel" value={clusterId} onChange={(e) => setPicked(e.target.value)} aria-label={s.settings.cluster}>
+          {clusters.map((c) => <option key={c.clusterId} value={c.clusterId}>{c.name || c.clusterId}</option>)}
+        </select>
+      )}
+      {real ? <Btn small icon="plus" disabled={clusterId === ""} onClick={() => setAdding(true)}>{s.add}</Btn> : <LockedAction need="clusters.manage">{s.add}</LockedAction>}
+    </span>
+  );
+  const body = (list: MachineList) => (
+    <>
+      <div className="card-bd">
+        <p className="sm mut">{s.settings.lead}</p>
+        {list.intake !== "ready" && <Note tone="warn">{s.intake[list.intake]}</Note>}
+      </div>
+      {list.machines.length === 0 ? <div className="empty">{s.settings.empty}</div> : <Machines machines={list.machines} clusterId={clusterId} real={real} />}
+    </>
+  );
+  return (
+    <Card title={s.settings.title} aside={aside}>
+      {!real ? body(MOCK_MACHINES) : clusterId === "" ? <div className="card-bd"><p className="sm mut">{s.settings.lead}</p></div> : <QueryBlock query={query}>{body}</QueryBlock>}
+      {adding && <AddMachine clusterId={clusterId} onClose={() => setAdding(false)} />}
+    </Card>
+  );
+}
+
+function Machines({ machines, clusterId, real }: { machines: Machine[]; clusterId: string; real: boolean }) {
+  const { t } = useI18n();
+  const s = t.ui.machines.settings;
+  const now = useNow();
+  return (
+    <Table
+      label={s.title}
+      columns={[
+        { key: "machine", header: s.cols.machine, width: "minmax(140px,1.2fr)" },
+        { key: "token", header: s.cols.token, width: "minmax(170px,1.4fr)" },
+        { key: "last", header: s.cols.last, width: "minmax(110px,1fr)" },
+        { key: "more", header: s.cols.more, width: "44px", align: "right" },
+      ]}
+      rows={machines.map((m) => {
+        const date = shortDate(m.createdAt, now);
+        return {
+          key: m.id,
+          cells: {
+            machine: <span className="row wrap"><b>{m.name}</b>{m.sometimesOff && <Tag line>{s.sometimesOff}</Tag>}</span>,
+            token: (
+              <span className="two">
+                <span>{m.createdBy ? fill(s.addedBy, { date, who: m.createdBy }) : fill(s.added, { date })}</span>
+                {m.tokenIssuedAt !== m.createdAt && <small>{fill(s.rotated, { date: shortDate(m.tokenIssuedAt, now) })}</small>}
+              </span>
+            ),
+            last: <span className="mut2">{ago(m.lastSeenAt, now, t.ui.time.ago) || s.never}</span>,
+            more: real ? <MachineMenu machine={m} clusterId={clusterId} /> : null,
+          },
+        };
+      })}
+    />
+  );
+}
