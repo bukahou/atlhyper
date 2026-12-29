@@ -96,6 +96,11 @@ func (m *outsideMachine) detail(t *testing.T) model.MachineDetail {
 	return out
 }
 
+// addMachine 登记一台；先只多收系统日志，Docker 与文件后面改收什么时再加
+func (m *outsideMachine) addMachine(name string, out any) error {
+	return m.post("/api/v2/machines", model.MachineAddInput{ClusterID: m.cluster, Name: name, Collect: model.MachineCollect{Logs: "warning", Files: []string{}}}, out)
+}
+
 func (m *outsideMachine) register(t *testing.T) {
 	eventually(t, 5*time.Minute, func() error {
 		list, err := m.list()
@@ -105,13 +110,13 @@ func (m *outsideMachine) register(t *testing.T) {
 		return err
 	})
 	var issued model.MachineIssued
-	if err := m.post("/api/v2/machines", model.MachineAddInput{ClusterID: m.cluster, Name: outside}, &issued); err != nil {
+	if err := m.addMachine(outside, &issued); err != nil {
 		t.Fatal(err)
 	}
 	m.id, m.token = issued.Machine.ID, issued.Token
 	node := kubectl(t, "get", "node", "--output", "jsonpath={.items[0].metadata.name}")
 	for _, taken := range []string{outside, node} {
-		if err := m.post("/api/v2/machines", model.MachineAddInput{ClusterID: m.cluster, Name: taken}, nil); err == nil || !strings.Contains(err.Error(), "409") {
+		if err := m.addMachine(taken, nil); err == nil || !strings.Contains(err.Error(), "409") {
 			t.Errorf("名字 %s 已经有了：%v", taken, err)
 		}
 	}
