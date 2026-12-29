@@ -28,7 +28,7 @@ type Environment struct {
 	Unread []string `json:"unread,omitempty"`
 	// ContainerLogs 收容器日志的情况；nil = 不知道（清单里没有告诉 Station，或没有装遥测）
 	ContainerLogs *ContainerLogSources `json:"containerLogs,omitempty"`
-	// Scrapes 采集器抓不抓 Cilium 的那两样；nil = 不知道（清单里没有告诉 Station）
+	// Scrapes 采集器主动去抓哪几样；nil = 不知道（清单里没有告诉 Station）
 	Scrapes *CollectorScrapes `json:"scrapes,omitempty"`
 	// Store 存监控数据的库占了多少；nil = 没有查到
 	Store *StoreUsage `json:"store,omitempty"`
@@ -51,9 +51,10 @@ type EnvironmentClass struct {
 	Default bool `json:"default,omitempty"`
 }
 
-// CollectorScrapes Station 的采集器去 Cilium 那里抓什么：开着而没有收到，与没有开，是两回事
+// CollectorScrapes Station 的采集器主动去抓什么：开着而没有收到，与没有开，是两回事
 type CollectorScrapes struct {
-	CiliumEnvoy bool `json:"ciliumEnvoy"` // 入口的请求
+	Ingress     bool `json:"ingress"`     // 入口的请求，认得出的几种都抓；只认得 Cilium 的旧版 Station 不带
+	CiliumEnvoy bool `json:"ciliumEnvoy"` // 其中 Cilium 的那一种
 	CiliumDrops bool `json:"ciliumDrops"` // 丢包
 }
 

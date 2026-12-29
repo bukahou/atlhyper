@@ -17,11 +17,12 @@ type StationParams struct {
 	Queue       QueueParams
 }
 
-// ScrapeParams 主动去抓的三样，各自可以不抓。
+// ScrapeParams 主动去抓的几样，各自可以不抓。
 // 不抓的那一样，只有它用到的接收、处理、扩展与管道一起不写：没有接收方的管道采集器拒绝启动
 type ScrapeParams struct {
 	Kubelet     bool // 各节点 kubelet 的 Pod、容器与存储卷用量
-	CiliumEnvoy bool // 入口的请求数与耗时（Cilium Gateway 底下的 Envoy）
+	Ingress     bool // 入口的请求数与耗时，认得出的几种都抓（见 ingressKinds）
+	CiliumEnvoy bool // Ingress 开着时有用：其中 Cilium Gateway 的那一种抓不抓
 	CiliumDrops bool // 丢包（Cilium 的 Hubble）
 }
 

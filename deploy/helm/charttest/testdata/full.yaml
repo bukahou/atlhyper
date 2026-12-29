@@ -279,9 +279,12 @@ rules:
   - apiGroups: [metrics.k8s.io]
     resources: [nodes, pods]
     verbs: [get, list]
-  # 下面两种集群里没装也没关系：路由（入口与外部探测）、Argo CD 应用（变更的来源、改动会不会被拉回去）
+  # 下面几种集群里没装也没关系：路由（入口与外部探测），后一条是 Traefik 自己的那种，新旧两个接口组；Argo CD 应用（变更的来源、改动会不会被拉回去）
   - apiGroups: [gateway.networking.k8s.io]
     resources: [httproutes, gateways, gatewayclasses]
+    verbs: [get, list]
+  - apiGroups: [traefik.io, traefik.containo.us]
+    resources: [ingressroutes]
     verbs: [get, list]
   - apiGroups: [argoproj.io]
     resources: [applications]
@@ -751,8 +754,10 @@ spec:
             # Pod、容器与存储卷的用量由每台节点上的 Agent 采
             - name: STATION_SCRAPE_KUBELET
               value: "false"
+            - name: STATION_SCRAPE_INGRESS
+              value: "true"
             - name: STATION_SCRAPE_CILIUM_ENVOY
-              value: "false"
+              value: "true"
             - name: STATION_SCRAPE_CILIUM_DROPS
               value: "false"
           volumeMounts:
@@ -790,9 +795,11 @@ spec:
             # 各台节点上的 Agent 收哪些命名空间的容器日志：环境体检据此分清是没有设、还是设了没收到。一个都没设写 -（空的变量等于没有告诉它）
             - name: AGENT_CONTAINER_LOG_NAMESPACES
               value: "-"
-            # 采集器抓不抓 Cilium 的那两样，与生成采集器配置的那一步同名同值：没收到数据时分得清是没有开、还是开了没抓到
+            # 与生成采集器配置的那一步同一份：没收到数据时分得清是没有开、还是开了没抓到
+            - name: STATION_SCRAPE_INGRESS
+              value: "true"
             - name: STATION_SCRAPE_CILIUM_ENVOY
-              value: "false"
+              value: "true"
             - name: STATION_SCRAPE_CILIUM_DROPS
               value: "false"
             # 各台节点上的 Agent 会送节点指标来：5 分钟还一次都没收到，就说是送不到，不当成没有装

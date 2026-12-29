@@ -65,12 +65,17 @@ func TestRender_StationWithoutSomeScrapes(t *testing.T) {
 		}
 		remove(t, sample, "service", "pipelines", "metrics/kubelet_volumes")
 	}
-	withoutJob := func(t *testing.T, sample map[string]any, job string) {
-		removeItem(t, at(t, sample, "receivers", "prometheus", "config"), "scrape_configs", jobNamed(job))
+	withoutCiliumEnvoy := func(t *testing.T, sample map[string]any) {
+		removeItem(t, at(t, sample, "receivers", "prometheus/ingress", "config"), "scrape_configs", jobNamed("cilium-envoy"))
+		groups := at(t, sample, "processors", "transform/ingress_normalize")["metric_statements"].([]any)
+		points, metrics := groups[0].(map[string]any), groups[1].(map[string]any)
+		points["statements"] = points["statements"].([]any)[:3]
+		metrics["statements"] = metrics["statements"].([]any)[:11]
 	}
 	withoutIngress := func(t *testing.T, sample map[string]any) {
+		remove(t, sample, "receivers", "prometheus/ingress")
 		remove(t, sample, "processors", "transform/ingress_normalize")
-		removeItem(t, at(t, sample, "service", "pipelines", "metrics"), "processors", is("transform/ingress_normalize"))
+		remove(t, sample, "service", "pipelines", "metrics/ingress")
 	}
 	withoutPrometheus := func(t *testing.T, sample map[string]any) {
 		remove(t, sample, "receivers", "prometheus")
@@ -81,19 +86,15 @@ func TestRender_StationWithoutSomeScrapes(t *testing.T) {
 		scrape ScrapeParams
 		change func(t *testing.T, sample map[string]any)
 	}{
-		{"不抓 kubelet", ScrapeParams{CiliumEnvoy: true, CiliumDrops: true}, withoutKubelet},
-		{"不抓入口", ScrapeParams{Kubelet: true, CiliumDrops: true}, func(t *testing.T, sample map[string]any) {
-			withoutJob(t, sample, "cilium-envoy")
-			withoutIngress(t, sample)
-		}},
-		{"不抓丢包", ScrapeParams{Kubelet: true, CiliumEnvoy: true}, func(t *testing.T, sample map[string]any) {
-			withoutJob(t, sample, "hubble-drop")
-		}},
+		{"不抓 kubelet", ScrapeParams{Ingress: true, CiliumEnvoy: true, CiliumDrops: true}, withoutKubelet},
+		{"不抓入口", ScrapeParams{Kubelet: true, CiliumEnvoy: true, CiliumDrops: true}, withoutIngress},
+		{"入口里不抓 Cilium 的那一种", ScrapeParams{Kubelet: true, Ingress: true, CiliumDrops: true}, withoutCiliumEnvoy},
+		{"不抓丢包", ScrapeParams{Kubelet: true, Ingress: true, CiliumEnvoy: true}, withoutPrometheus},
 		{"入口与丢包都不抓", ScrapeParams{Kubelet: true}, func(t *testing.T, sample map[string]any) {
 			withoutPrometheus(t, sample)
 			withoutIngress(t, sample)
 		}},
-		{"三样都不抓", ScrapeParams{}, func(t *testing.T, sample map[string]any) {
+		{"都不抓", ScrapeParams{}, func(t *testing.T, sample map[string]any) {
 			withoutKubelet(t, sample)
 			withoutPrometheus(t, sample)
 			withoutIngress(t, sample)
@@ -135,11 +136,11 @@ func stationSample(t *testing.T) map[string]any {
 	return parseTree(t, content)
 }
 
-// everyScrape 三样抓或不抓的全部组合
+// everyScrape 抓或不抓的全部组合
 func everyScrape() map[string]ScrapeParams {
 	out := map[string]ScrapeParams{}
-	for i := range 8 {
-		s := ScrapeParams{Kubelet: i&1 != 0, CiliumEnvoy: i&2 != 0, CiliumDrops: i&4 != 0}
+	for i := range 16 {
+		s := ScrapeParams{Kubelet: i&1 != 0, Ingress: i&2 != 0, CiliumEnvoy: i&4 != 0, CiliumDrops: i&8 != 0}
 		out[fmt.Sprintf("%+v", s)] = s
 	}
 	return out

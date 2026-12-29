@@ -7,37 +7,6 @@ import (
 	"testing"
 )
 
-// 入口：Gateway 在哪个命名空间里都认得，名字拆得出后端的命名空间、服务、端口；Envoy 自己的别的连接不要
-func TestIngress_GatewayInAnyNamespace(t *testing.T) {
-	keep := ciliumEnvoyJob().MetricRelabel
-	strip := regexp.MustCompile(`^replace_pattern\(attributes\["_cn"\], ("(?:\\.|[^"\\])*"), ""\)`)
-	var prefix *regexp.Regexp
-	for _, statement := range normalizeIngress().Metrics[0].Statements {
-		if m := strip.FindStringSubmatch(statement); m != nil {
-			prefix = regexp.MustCompile(ottlString(t, m[1]))
-		}
-	}
-	if prefix == nil {
-		t.Fatal("没有去掉前缀的那一句，这里的模拟要跟着改")
-	}
-	for cluster, want := range map[string]string{
-		"ingress/cilium-gateway-public/shop_checkout_8080":     "shop_checkout_8080",
-		"gateways/cilium-gateway-edge/billing_ledger-api_9000": "billing_ledger-api_9000",
-		"kube-system/cilium-gateway-a-b/shop_web_80":           "shop_web_80",
-		"kube-system/cilium-ingress/shop_web_80":               "", // Cilium 的 Ingress，不是 Gateway
-		"xds-grpc-cilium":                                      "",
-		"egress-cluster-tls":                                   "",
-	} {
-		got := kept(keep, map[string]string{labelMetricName: "envoy_cluster_upstream_rq_xx", "envoy_cluster_name": cluster})
-		if got != (want != "") {
-			t.Errorf("%s 留下 = %v", cluster, got)
-		}
-		if name := prefix.ReplaceAllString(cluster, ""); got && name != want {
-			t.Errorf("%s 去掉前缀是 %q，要 %q", cluster, name, want)
-		}
-	}
-}
-
 // 补 Pod 信息：两个命名空间里有同名的 Pod 时补自己的那一个；UID 最准，其次是命名空间加名字，最后才是只有名字
 func TestPodInfo_SameNameInAnotherNamespace(t *testing.T) {
 	saved := clusterPods

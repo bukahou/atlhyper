@@ -124,19 +124,20 @@ func TestLoad_InvalidDurationFails(t *testing.T) {
 	}
 }
 
-// 收哪些命名空间的容器日志、采集器抓不抓 Cilium 的那两样，经真的环境变量读：没设、没有告诉，是两回事
+// 收哪些命名空间的容器日志、采集器主动去抓哪几样，经真的环境变量读：没设、没有告诉，是两回事
 func TestLoad_CollectorSettings(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		env    map[string]string
-		logs   []string // nil = 不知道
-		cilium *cluster.CollectorScrapes
+		name    string
+		env     map[string]string
+		logs    []string // nil = 不知道
+		scrapes *cluster.CollectorScrapes
 	}{
 		{"清单里没有告诉", nil, nil, nil},
 		{"一个都没设", map[string]string{"AGENT_CONTAINER_LOG_NAMESPACES": NoLogNamespaces}, []string{}, nil},
 		{"设了两个", map[string]string{"AGENT_CONTAINER_LOG_NAMESPACES": "database, shop"}, []string{"database", "shop"}, nil},
-		{"两样都关着", map[string]string{"STATION_SCRAPE_CILIUM_ENVOY": "false", "STATION_SCRAPE_CILIUM_DROPS": "false"}, nil, &cluster.CollectorScrapes{}},
-		{"开了一样", map[string]string{"STATION_SCRAPE_CILIUM_ENVOY": "true", "STATION_SCRAPE_CILIUM_DROPS": "false"}, nil, &cluster.CollectorScrapes{CiliumEnvoy: true}},
+		{"都关着", map[string]string{"STATION_SCRAPE_INGRESS": "false", "STATION_SCRAPE_CILIUM_ENVOY": "true", "STATION_SCRAPE_CILIUM_DROPS": "false"}, nil, &cluster.CollectorScrapes{}},
+		{"入口开着，Cilium 的关着", map[string]string{"STATION_SCRAPE_INGRESS": "true", "STATION_SCRAPE_CILIUM_ENVOY": "false", "STATION_SCRAPE_CILIUM_DROPS": "false"}, nil, &cluster.CollectorScrapes{Ingress: true}},
+		{"没有写入口那一项：按默认的，抓", map[string]string{"STATION_SCRAPE_CILIUM_ENVOY": "true", "STATION_SCRAPE_CILIUM_DROPS": "false"}, nil, &cluster.CollectorScrapes{Ingress: true, CiliumEnvoy: true}},
 		{"只告诉了一样：不知道", map[string]string{"STATION_SCRAPE_CILIUM_ENVOY": "true"}, nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -149,8 +150,8 @@ func TestLoad_CollectorSettings(t *testing.T) {
 			if got := c.LogNamespaces(); !reflect.DeepEqual(got, tc.logs) {
 				t.Errorf("收日志的命名空间 %#v，应为 %#v", got, tc.logs)
 			}
-			if got := c.Scrapes(); !reflect.DeepEqual(got, tc.cilium) {
-				t.Errorf("抓 Cilium 的 %+v，应为 %+v", got, tc.cilium)
+			if got := c.Scrapes(); !reflect.DeepEqual(got, tc.scrapes) {
+				t.Errorf("抓的 %+v，应为 %+v", got, tc.scrapes)
 			}
 		})
 	}

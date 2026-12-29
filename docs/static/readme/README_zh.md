@@ -243,7 +243,7 @@ AtlHyper 能做到哪一步，由下面四个档位之一决定：
                                                  └── 都在 Station 里 ───┘
 ```
 
-Station 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指标按中立的名字查询（`ingress_request_total`、`ingress_request_duration_bucket`），由 Collector 把 Ingress 或网关的指标换成这两个名字；安装包目前只对 Cilium 的 Gateway API 做了这件事。服务之间的调用来自链路，因此不需要服务网格。容器日志只收你写明的命名空间。
+Station 读取 Collector 的 ClickHouse exporter 写入的标准表。入口指标按中立的名字查询（`ingress_request_total`、`ingress_request_duration_bucket`），由 Collector 把 Ingress 或网关的指标换成这两个名字；安装包对社区版 ingress-nginx、Traefik 与 Cilium 的 Gateway API 做了这件事。服务之间的调用来自链路，因此不需要服务网格。容器日志只收你写明的命名空间。
 
 ---
 
@@ -316,7 +316,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 
 | | 环境 | 要知道的 |
 |---|---|---|
-| **正式支持** | 自己装的 Kubernetes 与 k3s，1.29 或更新；amd64、arm64 的 Linux 节点；应用发 OpenTelemetry 的，或什么都不发的 | 这里出的问题算缺陷，请报给我们。入口的请求数、错误率、延迟目前只能从 Cilium Gateway API 取；用 ingress-nginx、Traefik 的看得到外部探测 |
+| **正式支持** | 自己装的 Kubernetes 与 k3s，1.29 或更新；amd64、arm64 的 Linux 节点；应用发 OpenTelemetry 的，或什么都不发的 | 这里出的问题算缺陷，请报给我们。入口的请求数、错误率、延迟从社区版 ingress-nginx、Traefik 与 Cilium 的 Gateway API 取，见[入口的请求](#入口的请求) |
 | **能用，会少几样** | EKS、GKE、AKS 的普通节点；Envoy Gateway、Istio、Linkerd；OpenShift；应用只有 Prometheus 指标的 | 托管集群的控制面看不到。别的网关与服务网格只有外部探测。OpenShift 要放行 Agent（用节点的网络与文件系统），它的 Route 不读。应用的 Prometheus 指标不收 |
 | **不支持** | Windows 节点；GKE Autopilot、EKS Fargate；只有 IPv6 的集群；F5 的 NGINX Ingress Controller 的请求数；不是 HTTP 的入口；集群外面的机器 | 混着 Windows 节点的集群里，那几台不装，别的照常。Autopilot 与 Fargate 不许装 Agent。接收数据的端口只听 IPv4 |
 
@@ -338,7 +338,8 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 | `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | 用已有的 node_exporter，见[下面](#用已有的-node_exporter) |
 | `agent.containerLogs.namespaces` | `[]` | 收哪些命名空间里容器打印的日志，见[下面](#收容器的日志) |
 | `agent.kubelet.enabled` | `true` | Pod 与容器用了多少 CPU、内存，存储卷用了多少，由每个 Agent 向自己那台节点的 kubelet 读；`false` 时不采，Agent 也就没有任何 Kubernetes 账号 |
-| `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用的入口指标；目前只支持 Cilium 的 Gateway API。Gateway 在哪个命名空间都行；Cilium 自己要装在 `kube-system`，Envoy 单独跑成一个 DaemonSet（`cilium-envoy`），指标端口是 9964，这些都是 Cilium 装出来的默认样子 |
+| `station.collector.scrape.ingress` | `true` | SLO 用的入口请求数、错误率与延迟。认得出哪几种、哪种要自己开，见[下面](#入口的请求) |
+| `station.collector.scrape.ciliumEnvoy` | `auto` | 只管其中 Cilium 的 Gateway API；`false` 是不要它 |
 | `station.collector.scrape.ciliumDrops` | `false` | 各节点丢了多少包、为什么，来自 Cilium 的 Hubble（要先打开它的 `drop` 指标）；只作参考，不会告警 |
 | `master.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如[用外部账号登录](#用外部账号登录)、[发件服务器](#成员与密码)。密码用 `valueFrom` 从自己的 Secret 里取 |
 
@@ -373,6 +374,44 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 - 打开之后，Agent 还会以只读方式挂上节点的 `/var/log/pods`，它的 Collector 会加进 root 组（这些文件归 root 组）。每台节点的 `/var/lib/atlhyper-agent` 下面会记着读到了哪里。
 
 再设一次会整个换掉原来的名单。`--set agent.containerLogs.namespaces=null` 重新关掉。
+
+#### 入口的请求
+
+SLO 页要的是入口的请求数、失败数与耗时。下面三种由 Station 自己找，在哪个命名空间都行；同时用几种的，几种都收：
+
+| 入口 | 要做什么 |
+|------|----------|
+| Traefik，包括 k3s 自带的那一个 | 不用做：它的指标默认就开着 |
+| 社区版 ingress-nginx，包括 RKE2 自带的那一个 | 把它的指标打开，见下面。另外它从 2026 年 3 月起没有人维护了 |
+| Cilium 的 Gateway API | 不用做：它里面 Envoy 的指标默认就开着 |
+
+ingress-nginx 装好时指标是关着的。用它的 Helm 安装包装的：
+
+```bash
+helm upgrade ingress-nginx ingress-nginx --repo https://kubernetes.github.io/ingress-nginx --version <version> \
+  --namespace ingress-nginx --reuse-values --set controller.metrics.enabled=true
+```
+
+直接应用清单装的，给 controller 的参数加上 `--enable-metrics=true`，再加一个名叫 `metrics`、号码是 10254 的容器端口。「环境体检」页给的命令已经填好你那边的名字。
+
+- 域名从 Ingress、HTTPRoute 与 Traefik 的 IngressRoute 里认。
+- Traefik 把后端写成一个由几段拼起来的名字，Station 拿它与集群里真的 Service、路由去对。一个都对不上、或对得上不止一个的，写成「认不出后端」，不判好坏。
+- 一个 Service 的 Pod 一个都不剩时，Traefik 直接回 503，不记在这个 Service 名下：错误率看不出来，要看外部探测。
+- gRPC 出错时状态码仍是 200，在入口这一层算成功。以链路算出来的服务错误率为准。
+- Traefik 的耗时只分四档（到 0.1、0.3、1.2、5 秒）。这时 P95 是估的，页面上会写明，也只在分档本身就能证明的时候才说这个入口慢。分得细一些就准了：用 Traefik 的 Helm 安装包装的设 `metrics.prometheus.buckets`，k3s 上应用下面这份：
+
+```yaml
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata: { name: traefik, namespace: kube-system }
+spec:
+  valuesContent: |-
+    metrics:
+      prometheus:
+        buckets: "0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10"
+```
+
+入口所在的命名空间有 NetworkPolicy 时，要放行 Station 的 Pod 访问它的指标端口。
 
 #### 大小
 
@@ -636,7 +675,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | 节点有指标，上面的 Pod 用了多少却没有 | 看 Agent 里 `collector` 的日志，找带 `kubeletstats` 的行。kubelet 要认服务账号的令牌（默认就认），并且听在 `agent.kubelet.port` 上 |
 | 有一段时间没有数据，或「数据有多新」说丢过数据 | ClickHouse 那时写不进去，或 Station 重启过。看 Station 里 `clickhouse` 的日志、它的卷用了多少，见[升级](#升级) |
 | 看不到某个存储卷用了多少 | 卷其实是节点磁盘上的一个目录时，它没有自己的大小，Kubernetes 不报它的用量。hostPath 和 local-path（k3s 默认的那种）都是这样。改看那台节点的磁盘 |
-| SLO 页是空的 | 入口指标默认不收，而且只支持 Cilium 的 Gateway API：`station.collector.scrape.ciliumEnvoy`。条件见设置那张表 |
+| SLO 页是空的 | 「环境体检」写着认出了哪种入口、缺什么；见[入口的请求](#入口的请求) |
 
 **Station 所在的节点坏了。** Station 带着一个同一时间只能给一台节点用的卷。节点断电或断网时，Kubernetes 不知道 Station 是不是还在那边跑，所以不会在别处再起一个。在节点恢复或有人处理之前，这个集群显示离线，也收不到遥测数据。
 

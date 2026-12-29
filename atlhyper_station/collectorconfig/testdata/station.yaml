@@ -10,34 +10,6 @@ receivers:
   prometheus:
     config:
       scrape_configs:
-      - job_name: cilium-envoy
-        scrape_interval: 15s
-        kubernetes_sd_configs:
-        - role: pod
-          namespaces:
-            names:
-            - kube-system
-        relabel_configs:
-        - source_labels:
-          - __meta_kubernetes_pod_label_k8s_app
-          regex: cilium-envoy
-          action: keep
-        - source_labels:
-          - __meta_kubernetes_pod_ip
-          target_label: __address__
-          replacement: $$1:9964
-        - source_labels:
-          - __meta_kubernetes_pod_node_name
-          target_label: node
-        metric_relabel_configs:
-        - source_labels:
-          - __name__
-          regex: envoy_cluster_upstream_rq_xx|envoy_cluster_upstream_rq_time_(bucket|count|sum)|envoy_cluster_upstream_rq_timeout
-          action: keep
-        - source_labels:
-          - envoy_cluster_name
-          regex: '[^/]+/cilium-gateway-.*'
-          action: keep
       - job_name: hubble-drop
         scrape_interval: 60s
         kubernetes_sd_configs:
@@ -58,6 +30,97 @@ receivers:
         - source_labels:
           - __name__
           regex: hubble_drop_total
+          action: keep
+  prometheus/ingress:
+    config:
+      scrape_configs:
+      - job_name: ingress-nginx
+        scrape_interval: 15s
+        kubernetes_sd_configs:
+        - role: pod
+          selectors:
+          - role: pod
+            label: app.kubernetes.io/name in (ingress-nginx, rke2-ingress-nginx)
+        relabel_configs:
+        - source_labels:
+          - __meta_kubernetes_pod_container_port_name
+          regex: metrics
+          action: keep
+        - source_labels:
+          - __meta_kubernetes_pod_node_name
+          target_label: node
+        metric_relabel_configs:
+        - source_labels:
+          - __name__
+          regex: nginx_ingress_controller_requests|nginx_ingress_controller_request_duration_seconds_(bucket|count|sum)|process_cpu_seconds_total
+          action: keep
+        - source_labels:
+          - __name__
+          - service
+          regex: nginx_.*;-?
+          action: drop
+      - job_name: traefik
+        scrape_interval: 15s
+        kubernetes_sd_configs:
+        - role: pod
+          selectors:
+          - role: pod
+            label: app.kubernetes.io/name in (traefik)
+        relabel_configs:
+        - source_labels:
+          - __meta_kubernetes_pod_container_port_name
+          regex: metrics
+          action: keep
+        - source_labels:
+          - __meta_kubernetes_pod_node_name
+          target_label: node
+        metric_relabel_configs:
+        - source_labels:
+          - __name__
+          regex: traefik_service_requests_total|traefik_service_request_duration_seconds_(bucket|count|sum)|process_cpu_seconds_total
+          action: keep
+        - source_labels:
+          - __name__
+          - protocol
+          regex: traefik_service_request_duration_seconds_(bucket|count|sum);(websocket|sse)
+          action: drop
+      - job_name: cilium-envoy
+        scrape_interval: 15s
+        kubernetes_sd_configs:
+        - role: pod
+          selectors:
+          - role: pod
+            label: k8s-app in (cilium-envoy, cilium)
+        relabel_configs:
+        - source_labels:
+          - __meta_kubernetes_pod_label_k8s_app
+          - __meta_kubernetes_pod_container_port_name
+          regex: cilium-envoy;.*|cilium;envoy-metrics
+          action: keep
+        - source_labels:
+          - __address__
+          target_label: __tmp_declared_address
+        - source_labels:
+          - __meta_kubernetes_pod_ip
+          target_label: __address__
+          replacement: $$1:9964
+        - source_labels:
+          - __meta_kubernetes_pod_container_port_name
+          - __tmp_declared_address
+          regex: envoy-metrics;(.+)
+          target_label: __address__
+          replacement: $$1
+        - source_labels:
+          - __meta_kubernetes_pod_node_name
+          target_label: node
+        metric_relabel_configs:
+        - source_labels:
+          - __name__
+          regex: envoy_cluster_upstream_rq_xx|envoy_cluster_upstream_rq_time_(bucket|count|sum)|envoy_cluster_upstream_rq_timeout
+          action: keep
+        - source_labels:
+          - envoy_cluster_name
+          regex: '[^/]+/cilium-gateway-.*'
           action: keep
   receiver_creator/kubeletstats:
     watch_observers:
@@ -125,6 +188,7 @@ processors:
     - span.start_time < Now() - Duration("168h")
     metric_conditions:
     - metric.type == METRIC_DATA_TYPE_NONE
+    - datapoint.flags == FLAG_NO_RECORDED_VALUE
     - datapoint.time < Now() - Duration("168h")
     log_conditions:
     - log.time_unix_nano != 0 and log.time < Now() - Duration("168h")
@@ -430,6 +494,9 @@ processors:
     metric_statements:
     - context: datapoint
       statements:
+      - set(attributes["status_class"], Substring(attributes["status"], 0, 1)) where metric.name == "nginx_ingress_controller_requests" and attributes["status"] != nil
+      - set(attributes["route"], attributes["ingress"]) where IsMatch(metric.name, "^nginx_ingress_controller_") and attributes["ingress"] != nil
+      - set(attributes["status_class"], Substring(attributes["code"], 0, 1)) where metric.name == "traefik_service_requests_total" and attributes["code"] != nil
       - set(attributes["_cn"], attributes["envoy_cluster_name"]) where attributes["envoy_cluster_name"] != nil
       - replace_pattern(attributes["_cn"], "^[^/]+/cilium-gateway-[^/]+/", "") where attributes["_cn"] != nil
       - set(attributes["namespace"], ExtractPatterns(attributes["_cn"], "^(?P<ns>[a-z0-9-]+)_")["ns"]) where attributes["_cn"] != nil
@@ -441,8 +508,22 @@ processors:
       - delete_key(attributes, "envoy_response_code_class")
     - context: metric
       statements:
-      - set(name, "ingress_request_total")           where name == "envoy_cluster_upstream_rq_xx"
-      - set(name, "ingress_request_timeout_total")   where name == "envoy_cluster_upstream_rq_timeout"
+      - aggregate_on_attributes("sum", ["namespace", "service", "route", "status_class"]) where name == "nginx_ingress_controller_requests"
+      - aggregate_on_attributes("sum", ["namespace", "service", "route"]) where name == "nginx_ingress_controller_request_duration_seconds"
+      - scale_metric(1000.0, "ms") where name == "nginx_ingress_controller_request_duration_seconds"
+      - set(name, "ingress_request_total") where name == "nginx_ingress_controller_requests"
+      - set(name, "ingress_request_duration_bucket") where name == "nginx_ingress_controller_request_duration_seconds"
+      - set(name, "ingress_seen_total") where name == "process_cpu_seconds_total"
+      - aggregate_on_attributes("sum", ["service", "status_class"]) where name == "traefik_service_requests_total"
+      - aggregate_on_attributes("sum", ["service"]) where name == "traefik_service_request_duration_seconds"
+      - scale_metric(1000.0, "ms") where name == "traefik_service_request_duration_seconds"
+      - set(name, "ingress_request_total") where name == "traefik_service_requests_total"
+      - set(name, "ingress_request_duration_bucket") where name == "traefik_service_request_duration_seconds"
+      - aggregate_on_attributes("sum", ["namespace", "service", "port", "status_class", "node"]) where name == "envoy_cluster_upstream_rq_xx"
+      - aggregate_on_attributes("sum", ["namespace", "service", "port", "node"]) where name == "envoy_cluster_upstream_rq_timeout"
+      - aggregate_on_attributes("sum", ["namespace", "service", "port", "node"]) where name == "envoy_cluster_upstream_rq_time"
+      - set(name, "ingress_request_total") where name == "envoy_cluster_upstream_rq_xx"
+      - set(name, "ingress_request_timeout_total") where name == "envoy_cluster_upstream_rq_timeout"
       - set(name, "ingress_request_duration_bucket") where name == "envoy_cluster_upstream_rq_time"
 exporters:
   clickhouse:
@@ -524,6 +605,15 @@ service:
       - transform/after_pod_info
       - transform/kubelet_as_is
       - transform/restore_instance
+      - resource
+      exporters:
+      - clickhouse/metrics
+    metrics/ingress:
+      receivers:
+      - prometheus/ingress
+      processors:
+      - memory_limiter
+      - filter/unwritable
       - transform/ingress_normalize
       - resource
       exporters:

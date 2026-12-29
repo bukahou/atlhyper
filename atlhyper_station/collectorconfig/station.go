@@ -17,7 +17,6 @@ const (
 	processorKubelet         = "filter/kubeletstats"
 	processorHealthSpans     = "filter/traces-health"
 	processorRestoreInstance = "transform/restore_instance"
-	processorIngress         = "transform/ingress_normalize"
 	processorOwnPod          = "resource/pod"
 	processorFromKubelet     = "resource/from_kubelet"
 	processorKubeletAsIs     = "transform/kubelet_as_is"
@@ -73,6 +72,9 @@ func (p StationParams) layout() config {
 		},
 	}
 	addMetrics(&c, p.Scrape)
+	if kinds := ingressKinds(p.Scrape); len(kinds) > 0 {
+		addIngress(&c, kinds)
+	}
 	addSelf(&c)
 	if p.Scrape.Kubelet {
 		addKubeletUsage(&c)
@@ -81,22 +83,13 @@ func (p StationParams) layout() config {
 	return c
 }
 
-// addMetrics 应用与各台机器上的采集器推来的指标，与按 opts 去抓的入口、丢包。
+// addMetrics 应用与各台机器上的采集器推来的指标，与按 opts 去抓的丢包（入口另走一条，见 addIngress）。
 // 应用推来的按连接对上 Pod；抓来的没有连接、也不带 Pod 名，对不上就原样通过
 func addMetrics(c *config, opts ScrapeParams) {
 	receivers := []string{receiverOTLP}
 	processors := []string{processorMemory, processorUnwritable, processorBeforePodInfo, processorPodInfo, processorAfterPodInfo, processorKubeletAsIs, processorRestoreInstance}
-	var jobs []scrapeJob
-	if opts.CiliumEnvoy {
-		jobs = append(jobs, ciliumEnvoyJob())
-		c.Processors[processorIngress] = normalizeIngress()
-		processors = append(processors, processorIngress)
-	}
 	if opts.CiliumDrops {
-		jobs = append(jobs, packetDropJob())
-	}
-	if len(jobs) > 0 {
-		c.Receivers[receiverPrometheus] = scrape(jobs...)
+		c.Receivers[receiverPrometheus] = scrape(packetDropJob())
 		receivers = append(receivers, receiverPrometheus)
 	}
 	c.Processors[processorKubeletAsIs] = keepKubeletAsIs()

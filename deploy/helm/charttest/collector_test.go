@@ -3,7 +3,6 @@ package charttest
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -61,13 +60,18 @@ func generated[P collectorconfig.Params](t *testing.T, ms manifests, component s
 	return c
 }
 
-// scrapeJob 按任务名取一段 Prometheus 抓取配置；没有时为 nil
+// scrapeJob 按任务名取一段 Prometheus 抓取配置，在哪个接收器里都行；没有时为 nil
 func (c collectorConfig) scrapeJob(name string) component {
-	config, _ := c.Receivers["prometheus"]["config"].(map[string]any)
-	jobs, _ := config["scrape_configs"].([]any)
-	for _, job := range jobs {
-		if j, ok := job.(map[string]any); ok && j["job_name"] == name {
-			return j
+	for id, receiver := range c.Receivers {
+		if id != "prometheus" && !strings.HasPrefix(id, "prometheus/") {
+			continue
+		}
+		config, _ := receiver["config"].(map[string]any)
+		jobs, _ := config["scrape_configs"].([]any)
+		for _, j := range jobs {
+			if job := j.(map[string]any); job["job_name"] == name {
+				return job
+			}
 		}
 	}
 	return nil
@@ -127,16 +131,30 @@ func TestCollector_SettingsReachTheConfig(t *testing.T) {
 	}
 
 	job, _, _ := query.PacketDropScrape()
+	const scrape = "station.collector.scrape."
 	for name, tc := range map[string]struct {
-		set            []string
-		ingress, drops bool
+		set                    []string
+		ingress, cilium, drops bool
 	}{
-		"默认": {nil, false, false},
-		"都开": {[]string{"station.collector.scrape.ciliumEnvoy=true", "station.collector.scrape.ciliumDrops=true"}, true, true},
+		"默认：入口认得出的都抓":         {nil, true, true, false},
+		"老的写法，打开 Cilium":      {[]string{scrape + "ciliumEnvoy=true", scrape + "ciliumDrops=true"}, true, true, true},
+		"老的写法，关掉 Cilium":      {[]string{scrape + "ciliumEnvoy=false"}, true, false, false},
+		"写着 auto":             {[]string{scrape + "ciliumEnvoy=auto"}, true, true, false},
+		"入口都不抓":               {[]string{scrape + "ingress=false", scrape + "ciliumEnvoy=true"}, false, false, false},
+		"旧版的默认值整个顶替新版的，没有这一项": {[]string{scrape + "ingress=null"}, true, true, false},
 	} {
-		c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t), set: tc.set}))
-		if ingress, drops := c.scrapeJob("cilium-envoy") != nil, c.scrapeJob(job) != nil; ingress != tc.ingress || drops != tc.drops {
-			t.Errorf("%s：抓入口、丢包 = %v %v，want %v %v", name, ingress, drops, tc.ingress, tc.drops)
+		ms := mustRender(t, render{cluster: newFakeCluster(t), set: tc.set})
+		c := collectorOf(t, ms)
+		nginx, traefik := c.scrapeJob(query.IngressJobNginx) != nil, c.scrapeJob(query.IngressJobTraefik) != nil
+		if cilium, drops := c.scrapeJob(query.IngressJobCilium) != nil, c.scrapeJob(job) != nil; nginx != tc.ingress || traefik != tc.ingress || cilium != tc.cilium || drops != tc.drops {
+			t.Errorf("%s：抓 nginx、Traefik、Cilium、丢包 = %v %v %v %v，want %v %v %v %v", name, nginx, traefik, cilium, drops, tc.ingress, tc.ingress, tc.cilium, tc.drops)
+		}
+		// Station 自己知道的与配置里的是同一份
+		render, own := containerEnv(t, ms, "station", "render-collector-config"), containerEnv(t, ms, "station", "station")
+		for _, key := range []string{"STATION_SCRAPE_INGRESS", "STATION_SCRAPE_CILIUM_ENVOY", "STATION_SCRAPE_CILIUM_DROPS"} {
+			if render[key] == "" || render[key] != own[key] {
+				t.Errorf("%s：%s 生成配置的是 %q，Station 的是 %q", name, key, render[key], own[key])
+			}
 		}
 	}
 }
@@ -189,21 +207,17 @@ func TestCollector_PasswordStaysInSecret(t *testing.T) {
 
 var quoted = regexp.MustCompile(`metric\.name != "([^"]+)"`)
 
-// 入口指标：归一化之后的名字正是 Agent 查的（从 Agent 的源码里取，那边是包内常量）
+// 入口指标：换成的名字正是 Agent 查的那几个
 func TestCollector_IngressNamesMatchAgent(t *testing.T) {
-	source, err := os.ReadFile(filepath.Join(repoRoot, "atlhyper_agent_v2/repository/ch/query/slo_ingress_query.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	names := regexp.MustCompile(`metricIngress\w+\s*=\s*"(ingress_\w+)"`).FindAllStringSubmatch(string(source), -1)
-	if len(names) < 2 {
-		t.Fatalf("没有从 Agent 的源码里认出入口指标的名字：%v", names)
-	}
-	normalize := fmt.Sprint(collectorOf(t, mustRender(t, variants(t)["exposed"])).Processors["transform/ingress_normalize"])
-	for _, name := range names {
-		if !strings.Contains(normalize, `set(name, "`+name[1]+`")`) {
-			t.Errorf("归一化里没有 %s", name[1])
+	c := collectorOf(t, mustRender(t, render{cluster: newFakeCluster(t)}))
+	normalize := fmt.Sprint(c.Processors["transform/ingress_normalize"])
+	for _, name := range []string{query.MetricIngressRequests, query.MetricIngressDuration, query.MetricIngressTimeouts, query.MetricIngressSeen} {
+		if !strings.Contains(normalize, `set(name, "`+name+`")`) {
+			t.Errorf("归一化里没有 %s", name)
 		}
+	}
+	if !slices.Contains(c.Service.Pipelines["metrics/ingress"].Processors, "transform/ingress_normalize") {
+		t.Errorf("没有接进流水线：%v", c.Service.Pipelines["metrics/ingress"])
 	}
 }
 

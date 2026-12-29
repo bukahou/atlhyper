@@ -97,7 +97,7 @@ func TestStation_DropsWhatCannotBeStored(t *testing.T) {
 	p := sampleParams()
 	p.ClickHouse.Retention = 48 * time.Hour
 	c := p.layout()
-	for _, id := range []string{"traces", "logs", "metrics"} {
+	for _, id := range []string{"traces", "logs", "metrics", "metrics/ingress"} {
 		if at := slices.Index(c.Service.Pipelines[id].Processors, processorUnwritable); at != 1 {
 			t.Errorf("%s 要一进来就滤（内存上限之后）：%v", id, c.Service.Pipelines[id].Processors)
 		}
@@ -107,7 +107,7 @@ func TestStation_DropsWhatCannotBeStored(t *testing.T) {
 	want := unwritableFilter{
 		ErrorMode: ignoreErrors,
 		Traces:    []string{`span.start_time` + old},
-		Metrics:   []string{`metric.type == METRIC_DATA_TYPE_NONE`, `datapoint.time` + old},
+		Metrics:   []string{`metric.type == METRIC_DATA_TYPE_NONE`, `datapoint.flags == FLAG_NO_RECORDED_VALUE`, `datapoint.time` + old},
 		Logs:      []string{`log.time_unix_nano != 0 and log.time` + old},
 	}
 	if !reflect.DeepEqual(got, want) {

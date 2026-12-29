@@ -116,11 +116,16 @@ type unwritableFilter struct {
 	Logs      []string `json:"log_conditions"`
 }
 
+// noReading 上一次有、这一次没有的序列补上的点
+const noReading = `datapoint.flags == FLAG_NO_RECORDED_VALUE`
+
 // oldestStorable 保留期再长，早于这么久的也不收
 const oldestStorable = 90 * 24 * time.Hour
 
 // dropUnwritable 会让整批写不进去的先滤掉，别的照写：
 //   - 没有类型的指标：里面没有数，写库的那一步遇到一个就把整批退回来。
+//   - 标着「没有读数」的点：数值是 0，入库后会被当成真的是 0。抓取失败一次，那个目标的每条序列都补一个这样的点，
+//     累积计数从 0 跳回原来的数，看着像一下子来了几十万个请求。
 //   - 早于保留期的：表按天分区，一次写入跨 100 天以上 ClickHouse 整批拒绝（应用补发很久以前的数据时会这样）；收下了也马上会被删掉。
 //     没写时刻的日志留着，库里用的是收到它的时刻。
 func dropUnwritable(retention time.Duration) unwritableFilter {
@@ -128,7 +133,7 @@ func dropUnwritable(retention time.Duration) unwritableFilter {
 	return unwritableFilter{
 		ErrorMode: ignoreErrors,
 		Traces:    []string{`span.start_time` + expired},
-		Metrics:   []string{`metric.type == METRIC_DATA_TYPE_NONE`, `datapoint.time` + expired},
+		Metrics:   []string{`metric.type == METRIC_DATA_TYPE_NONE`, noReading, `datapoint.time` + expired},
 		Logs:      []string{`log.time_unix_nano != 0 and log.time` + expired},
 	}
 }
@@ -149,7 +154,7 @@ func keepScraped(names []string) metricFilter {
 	}
 	return metricFilter{ErrorMode: ignoreErrors, Conditions: []string{
 		strings.Join(others, " and "),
-		`datapoint.flags == FLAG_NO_RECORDED_VALUE`,
+		noReading,
 	}}
 }
 
@@ -199,40 +204,6 @@ func restoreInstance() transform {
 		}},
 		{Context: "resource", Statements: []string{
 			`set(attributes["net.host.name"], attributes["server.address"]) where attributes["service.name"] == "` + nodeExporterJob + `"`,
-		}},
-	}}
-}
-
-// normalizeIngress 把入口的指标换成与实现无关的 ingress_* 一组，Agent 只认这一组：
-//
-//	ingress_request_total{namespace, service, port, status_class}
-//	ingress_request_duration_bucket{namespace, service, port}，桶的边界是毫秒
-//
-// 现在对的是 Cilium Gateway 的 Envoy。它的 envoy_cluster_name 形如
-// "<Gateway 所在的命名空间>/cilium-gateway-<网关>/<后端的命名空间>_<服务>_<端口>"，envoy_response_code_class 是 "2" 这样的一位数。
-// 换一种入口时在这里加一组带 where 的语句，不改 Agent。
-func normalizeIngress() transform {
-	return transform{ErrorMode: ignoreErrors, Metrics: []statementsGroup{
-		{Context: "datapoint", Statements: []string{
-			// 去掉前缀，剩下 <命名空间>_<服务>_<端口>
-			`set(attributes["_cn"], attributes["envoy_cluster_name"]) where attributes["envoy_cluster_name"] != nil`,
-			`replace_pattern(attributes["_cn"], "^[^/]+/cilium-gateway-[^/]+/", "") where attributes["_cn"] != nil`,
-			// 服务名自己可能带下划线，所以从两头认，中间剩下的是服务名
-			`set(attributes["namespace"], ExtractPatterns(attributes["_cn"], "^(?P<ns>[a-z0-9-]+)_")["ns"]) where attributes["_cn"] != nil`,
-			`set(attributes["port"], ExtractPatterns(attributes["_cn"], "_(?P<p>[0-9]+)$")["p"]) where attributes["_cn"] != nil`,
-			`set(attributes["service"], ExtractPatterns(attributes["_cn"], "^[a-z0-9-]+_(?P<svc>.+)_[0-9]+$")["svc"]) where attributes["_cn"] != nil`,
-			`set(attributes["status_class"], attributes["envoy_response_code_class"]) where attributes["envoy_response_code_class"] != nil`,
-			// 中间用的与实现专有的标签不带出去
-			`delete_key(attributes, "_cn")`,
-			`delete_key(attributes, "envoy_cluster_name")`,
-			`delete_key(attributes, "envoy_response_code_class")`,
-		}},
-		{Context: "metric", Statements: []string{
-			`set(name, "ingress_request_total") where name == "envoy_cluster_upstream_rq_xx"`,
-			`set(name, "ingress_request_timeout_total") where name == "envoy_cluster_upstream_rq_timeout"`,
-			// 抓取时 _bucket、_count、_sum 已经合成一个没有后缀的分布，所以按没有后缀的名字对。
-			// 桶的边界是毫秒：转换语句改不了边界那个数组，换算成秒由 Agent 的查询做
-			`set(name, "ingress_request_duration_bucket") where name == "envoy_cluster_upstream_rq_time"`,
 		}},
 	}}
 }

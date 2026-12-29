@@ -86,7 +86,13 @@ func inTable(table map[string]string, old string) string {
 func TestREADME_KeepOldTelemetry(t *testing.T) {
 	const old = "data-atlhyper-clickhouse-0" // v3 的 StatefulSet atlhyper-clickhouse 建的
 	for _, path := range readmes {
-		block := yamlBlock.FindStringSubmatch(installSection(t, path))
+		var block []string
+		for _, b := range yamlBlock.FindAllStringSubmatch(installSection(t, path), -1) {
+			if !strings.Contains(b[1], "apiVersion:") { // 带这一行的是给 K8s 应用的对象，不是安装包的设置
+				block = b
+				break
+			}
+		}
 		if block == nil {
 			t.Errorf("%s 没有写怎么接着用旧数据", path)
 			continue

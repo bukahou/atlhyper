@@ -28,8 +28,9 @@ type collectorEnv struct {
 	// ClickHouse 要登录时写账号；密码由采集器自己从环境变量 CLICKHOUSE_PASSWORD 读，生成配置时用不到
 	ClickHouseUsername string `env:"STATION_CLICKHOUSE_USERNAME"`
 
-	// 主动去抓的三样，false = 不抓。没装 Cilium 的集群关掉后两样
+	// 主动去抓的几样，false = 不抓。入口认得出的几种都抓，集群里没有的那几种不占资源；ScrapeCiliumEnvoy 只管其中 Cilium 的那一种
 	ScrapeKubelet     bool `env:"STATION_SCRAPE_KUBELET" envDefault:"true"`
+	ScrapeIngress     bool `env:"STATION_SCRAPE_INGRESS" envDefault:"true"`
 	ScrapeCiliumEnvoy bool `env:"STATION_SCRAPE_CILIUM_ENVOY" envDefault:"true"`
 	ScrapeCiliumDrops bool `env:"STATION_SCRAPE_CILIUM_DROPS" envDefault:"true"`
 }
@@ -52,7 +53,7 @@ func LoadCollectorParams() (collectorconfig.StationParams, error) {
 		ClickHouse: collectorconfig.ClickHouseParams{
 			Address: address, Database: cfg.ClickHouse.Database, Retention: cfg.Retention, Username: cfg.ClickHouseUsername,
 		},
-		Scrape: collectorconfig.ScrapeParams{Kubelet: cfg.ScrapeKubelet, CiliumEnvoy: cfg.ScrapeCiliumEnvoy, CiliumDrops: cfg.ScrapeCiliumDrops},
+		Scrape: collectorconfig.ScrapeParams{Kubelet: cfg.ScrapeKubelet, Ingress: cfg.ScrapeIngress, CiliumEnvoy: cfg.ScrapeCiliumEnvoy, CiliumDrops: cfg.ScrapeCiliumDrops},
 		Memory: collectorconfig.MemoryParams{LimitMiB: cfg.MemoryLimitMiB, SpikeLimitMiB: cfg.MemorySpikeMiB},
 		Queue:  collectorconfig.QueueParams{Size: cfg.QueueSize, Consumers: cfg.QueueConsumers},
 	}, nil

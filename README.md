@@ -244,7 +244,7 @@ Data that only exists in ClickHouse (single traces, log entries, long time range
                                                       └─── in the Station ───┘
 ```
 
-The Station reads the standard tables of the Collector's ClickHouse exporter. Ingress metrics are queried under neutral names (`ingress_request_total`, `ingress_request_duration_bucket`), so the Collector maps the metrics of the ingress or gateway onto those names; the Helm chart does this for the Cilium Gateway API so far. Calls between services come from traces, so no service mesh is required. Container logs are collected only for the namespaces you name.
+The Station reads the standard tables of the Collector's ClickHouse exporter. Ingress metrics are queried under neutral names (`ingress_request_total`, `ingress_request_duration_bucket`), so the Collector maps the metrics of the ingress or gateway onto those names; the Helm chart does this for the community ingress-nginx, Traefik and the Cilium Gateway API. Calls between services come from traces, so no service mesh is required. Container logs are collected only for the namespaces you name.
 
 ---
 
@@ -317,7 +317,7 @@ The chart always installs a Master together with one Station. It cannot yet inst
 
 | | Environments | What to know |
 |---|---|---|
-| **Supported** | Kubernetes you run yourself and k3s, 1.29 or later; Linux nodes on amd64 and arm64; applications that send OpenTelemetry, and applications that send nothing | A problem here is a bug, please report it. Requests, error rate and latency of the ingress come from the Cilium Gateway API only so far; with ingress-nginx and Traefik you see the external probes |
+| **Supported** | Kubernetes you run yourself and k3s, 1.29 or later; Linux nodes on amd64 and arm64; applications that send OpenTelemetry, and applications that send nothing | A problem here is a bug, please report it. Requests, error rate and latency of the ingress come from the community ingress-nginx, Traefik and the Cilium Gateway API, see [Requests at the ingress](#requests-at-the-ingress) |
 | **Works, with gaps** | EKS, GKE and AKS with ordinary nodes; Envoy Gateway, Istio, Linkerd; OpenShift; applications that only have Prometheus metrics | The control plane of a managed cluster cannot be seen. Other gateways and service meshes: external probes only. OpenShift must allow the Agents (host network, file system of the node), and its Routes are not read. Prometheus metrics of applications are not collected |
 | **Not supported** | Windows nodes; GKE Autopilot and EKS Fargate; clusters with IPv6 only; request figures of F5's NGINX Ingress Controller; ingress that is not HTTP; machines outside a cluster | Windows nodes in a mixed cluster are left alone, the rest works. Autopilot and Fargate do not allow the Agents. The telemetry ports listen on IPv4 |
 
@@ -339,7 +339,8 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 | `agent.nodeExporter.enabled`, `agent.nodeExporter.existingAddress` | `true`, - | Use the node_exporter you already have, see [below](#use-the-node_exporter-you-already-have) |
 | `agent.containerLogs.namespaces` | `[]` | Namespaces whose containers' output is collected as logs, see [below](#collect-the-logs-of-containers) |
 | `agent.kubelet.enabled` | `true` | How much CPU and memory Pods and containers use and how full volumes are, read by each Agent from the kubelet of its own node; `false` turns this off, and the Agents have no Kubernetes account at all |
-| `station.collector.scrape.ciliumEnvoy` | `false` | Ingress metrics for SLO; only the Cilium Gateway API is supported so far. The Gateway can be in any namespace; Cilium itself must be in `kube-system`, with Envoy as its own DaemonSet (`cilium-envoy`) and its metrics on port 9964, as Cilium installs them by default |
+| `station.collector.scrape.ingress` | `true` | Requests, error rate and latency at the ingress, for SLO. What is recognised and what you have to turn on: [below](#requests-at-the-ingress) |
+| `station.collector.scrape.ciliumEnvoy` | `auto` | Only the Cilium Gateway API among these; `false` leaves it out |
 | `station.collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
 | `master.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as [sign-in with an external account](#sign-in-with-an-external-account) or the [mail server](#members-and-passwords). Take passwords from a Secret of your own with `valueFrom` |
 
@@ -374,6 +375,44 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 - The Agents then also mount `/var/log/pods` of the node read-only, and their Collector gets the group root, which these files belong to. On every node they remember under `/var/lib/atlhyper-agent` how far they have read.
 
 The list replaces the previous one. `--set agent.containerLogs.namespaces=null` turns it off again.
+
+#### Requests at the ingress
+
+The SLO page needs the number of requests, the errors and the latency at the ingress. The Station finds these three by themselves, in any namespace, and collects from all of them if you use more than one:
+
+| Ingress | What you have to do |
+|---------|---------------------|
+| Traefik, also the one k3s brings along | Nothing: its metrics are on by default |
+| The community ingress-nginx, also the one of RKE2 | Turn its metrics on, see below. Note that it is no longer maintained since March 2026 |
+| Cilium, as the Gateway API | Nothing: the metrics of its Envoy are on by default |
+
+ingress-nginx is installed with its metrics off. When you installed it with its Helm chart:
+
+```bash
+helm upgrade ingress-nginx ingress-nginx --repo https://kubernetes.github.io/ingress-nginx --version <version> \
+  --namespace ingress-nginx --reuse-values --set controller.metrics.enabled=true
+```
+
+When you applied its manifest instead, add `--enable-metrics=true` to the arguments of the controller and a container port named `metrics` with the number 10254. The page Environment gives the command with your names filled in.
+
+- The domains come from Ingress, HTTPRoute and the IngressRoute of Traefik.
+- Traefik writes a backend as one name put together from several parts. The Station compares it with the Services and routes of the cluster. What fits none, or more than one, is listed as an unknown backend and is not judged.
+- When no Pod of a Service is left, Traefik answers 503 without counting the request for that Service. The error rate does not show it; the external probe does.
+- gRPC reports its errors with status 200, so at the ingress they count as successful. The error rate of the service, from traces, is right.
+- Traefik sorts latency into four classes only (up to 0.1, 0.3, 1.2 and 5 seconds). P95 is then an estimate, is marked as such, and an entry is called slow only when the classes prove it. Finer classes make it exact; with the Helm chart of Traefik set `metrics.prometheus.buckets`, on k3s apply:
+
+```yaml
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata: { name: traefik, namespace: kube-system }
+spec:
+  valuesContent: |-
+    metrics:
+      prometheus:
+        buckets: "0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10"
+```
+
+If a NetworkPolicy protects the namespace of the ingress, let the Pods of the Station reach its metrics port.
 
 #### Size
 
@@ -637,7 +676,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | Nodes have metrics, but not how much their Pods use | The log of `collector` in the Agents, lines with `kubeletstats`. The kubelet must accept service account tokens (the default) and listen on `agent.kubelet.port` |
 | Data is missing for a while, or the freshness display says data was lost | ClickHouse could not store it, or the Station was restarted. Look at the log of `clickhouse` in the Station and at how full its volume is; see [Upgrade](#upgrade) |
 | The use of a volume is not shown | A volume that is a directory on the disk of a node has no size of its own, and Kubernetes does not report it. This is the case for hostPath and for local-path, the default of k3s. Watch the disk of the node instead |
-| The SLO page is empty | Ingress metrics are off by default and are available only for the Cilium Gateway API: `station.collector.scrape.ciliumEnvoy`. See the conditions in the table of settings |
+| The SLO page is empty | The page Environment says which ingress was recognised and what is missing; see [Requests at the ingress](#requests-at-the-ingress) |
 
 **The node of the Station has failed.** The Station has a volume that only one node can use at a time. When its node loses power or the network, Kubernetes cannot know whether the Station still runs there, so it does not start it anywhere else. Until the node is back or you step in, the cluster is shown as offline and no telemetry is received.
 
