@@ -52,7 +52,7 @@ func (c *check) probes() {
 			c.attention(item(model.EnvironmentProbes, model.ToneWarn, say(model.EnvStateOff), say(model.EnvProbesNoExport), link(model.EnvironmentLinkTrouble), ""))
 		}
 		return
-	case !c.HostsKnown:
+	case !c.HostsKnown && len(c.Snapshot.EntryRoutes()) > 0:
 		c.unknown(model.EnvironmentProbes, say(model.EnvProbesUnread))
 		return
 	}

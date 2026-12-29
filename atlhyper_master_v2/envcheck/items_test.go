@@ -227,6 +227,7 @@ func TestProbesAndDrops(t *testing.T) {
 	runItems(t, keys, []itemCase{
 		{"没有问到：不当成没有域名", ciliumAllOn, func(f Facts) Facts { f.Hosts, f.HostsKnown = nil, false; return f },
 			"正常 packet_drops drops.ok\n不知道 probes probes.unread"},
+		{"没有域名：不用问", plain, func(f Facts) Facts { f.HostsKnown = false; return f }, "没有 probes probes.none\n没有 packet_drops drops.unknown"},
 		{"有域名，还没有结果", ciliumAllOn, func(f Facts) Facts { f.Hosts = nil; return f }, "正常 packet_drops drops.ok\n不知道 probes probes.unread"},
 		{"结果没有地方发", ciliumAllOn, change(func(s *cluster.ClusterSnapshot) { s.ProbeExport = cluster.ProbeExportNone }),
 			"留意 probes [state.off] probes.no_export → link  troubleshooting\n正常 packet_drops drops.ok"},
