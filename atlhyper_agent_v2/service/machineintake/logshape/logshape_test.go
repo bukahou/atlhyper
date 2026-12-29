@@ -9,12 +9,15 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	collogs "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	common "go.opentelemetry.io/proto/otlp/common/v1"
 	logs "go.opentelemetry.io/proto/otlp/logs/v1"
 	resource "go.opentelemetry.io/proto/otlp/resource/v1"
 	"google.golang.org/protobuf/proto"
+
+	"AtlHyper/model_v3/machine"
 )
 
 var now = time.Date(2027, 1, 2, 3, 4, 30, 0, time.UTC)
@@ -132,7 +135,7 @@ func TestRead_Bounds(t *testing.T) {
 		t.Fatalf("%d 条 %v", len(got.Records), err)
 	}
 	r := got.Records[0].log
-	if body := r.Body.GetStringValue(); len(body) > maxText || len(body) < maxText-3 || !strings.HasPrefix(long, body) {
+	if body := r.Body.GetStringValue(); len(body) > maxText || len(body) < maxText-3 || !strings.HasPrefix(long, body) || !utf8.ValidString(body) {
 		t.Errorf("正文截成 %d 字节", len(body))
 	}
 	if name := r.Attributes[1].Value.GetStringValue(); len(name) != maxWord {
@@ -152,15 +155,34 @@ func TestRead_Bounds(t *testing.T) {
 	}
 }
 
+// bomb 写得都对，只是解开之后太大
 func bomb(t *testing.T) []byte {
 	t.Helper()
-	var out bytes.Buffer
-	w := gzip.NewWriter(&out)
-	for range maxUnpacked>>20 + 1 {
-		_, _ = w.Write(make([]byte, 1<<20))
+	records := make([]*logs.LogRecord, maxUnpacked>>20+1)
+	for i := range records {
+		records[i] = fileRecord(strings.Repeat("x", 1<<20), "/var/log/a.log")
 	}
-	_ = w.Close()
-	return out.Bytes()
+	return packed(t, true, records...)
+}
+
+// 容器的输出只有两种，别的写法不要
+func TestRead_Stream(t *testing.T) {
+	path := "/var/lib/docker/containers/x/" + strings.Repeat("a", 64) + "-json.log"
+	for stream, want := range map[string]string{"stdout": "stdout", "stderr": "stderr", "<b>": ""} {
+		got, err := Read(packed(t, false, fileRecord("hi", path, "log.iostream", stream)), "", now)
+		if err != nil || len(got.Records) != 1 {
+			t.Fatal(got, err)
+		}
+		given := ""
+		for _, a := range got.Records[0].log.Attributes {
+			if a.Key == machine.AttrLogStream {
+				given = a.Value.GetStringValue()
+			}
+		}
+		if given != want {
+			t.Errorf("%q 写成 %q", stream, given)
+		}
+	}
 }
 
 // lines n 条，时刻都是 at，每条约 1 KB
@@ -238,5 +260,17 @@ func TestLimits_Pace(t *testing.T) {
 	huge := lines(now, 10000) // 比一分钟的还大的一批，不能永远收不下
 	if _, later := NewLimits().Admit("b", "b", &huge, now); later {
 		t.Error("一批就超过上限的，一直说晚点再送")
+	}
+}
+
+// 名字只是像的不当成容器的：编号要是 64 位的十六进制
+func TestRead_NotAContainer(t *testing.T) {
+	path := "/var/log/app-json.log"
+	got, err := Read(packed(t, false, fileRecord("hi", path)), "", now)
+	if err != nil || len(got.Records) != 1 {
+		t.Fatal(got, err)
+	}
+	if attrs := got.Records[0].log.Attributes; attrs[0].Value.GetStringValue() != machine.LogSourceFile || attrs[1].Value.GetStringValue() != path {
+		t.Errorf("%v", attrs)
 	}
 }
