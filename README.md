@@ -733,6 +733,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_OIDC_DISPLAY_NAME` | No | `SSO` | Name on the sign-in button |
 | `MASTER_OIDC_ALLOWED_EMAILS`, `MASTER_OIDC_ALLOWED_DOMAINS` | No | - | Comma-separated addresses and domains that may ask to get in with an external account; empty means everyone. An administrator still has to approve each person |
 | `MASTER_OIDC_IDENTITY_KEY` | No | the issuer | Issuer that external accounts are stored under. Only needed when the provider's issuer changes |
+| `MASTER_OIDC_PROVIDERS` | No | - | Names of several providers, comma-separated. Each has its own `MASTER_OIDC_<NAME>_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` (all required), `_DISPLAY_NAME`, `_IDENTITY_KEY`, `_TRUSTED_DOMAINS` and `_REAUTH_DAYS`. Not together with the single-provider variables above |
 | `MASTER_AGENT_AUTH_MODE` | No | `enforce` | Check of the token a Station sends: `off` / `warn` / `enforce`. Any other value fails startup |
 | `MASTER_BOOTSTRAP_CLUSTER_ID`, `MASTER_BOOTSTRAP_AGENT_TOKEN` | No | - | Register one cluster on first start, so its Station can connect without signing in first; used by the Helm chart. Set both or none. The token is `atlk_` followed by 43 or more letters, digits, `-` or `_`. Ignored once a cluster has been registered |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | No | see config | Maximum size of one snapshot |
@@ -831,6 +832,33 @@ The issuer has to be exactly the one in the provider's discovery document, inclu
 **When the provider cannot be reached**, only this way of signing in is affected: its button says so and works again by itself.
 
 **When the provider's issuer changes** but its users stay the same, set `MASTER_OIDC_IDENTITY_KEY` to the old issuer, so that existing accounts are still recognized. Otherwise leave it unset, and do not change it later.
+
+**More than one provider.** List their names in `MASTER_OIDC_PROVIDERS` and give each of them its own group of variables, `MASTER_OIDC_<NAME>_…`; `<NAME>` is the name in capital letters, with `_` for `-`. `MASTER_OIDC_COOKIE_SECRET` stays one for all, and the client secrets (`MASTER_OIDC_GOOGLE_CLIENT_SECRET` and so on) come from your Secret as before:
+
+```yaml
+    - { name: MASTER_OIDC_PROVIDERS, value: "google,microsoft" }
+    - { name: MASTER_OIDC_GOOGLE_ISSUER, value: "https://accounts.google.com" }
+    - { name: MASTER_OIDC_GOOGLE_DISPLAY_NAME, value: Google }
+    - { name: MASTER_OIDC_GOOGLE_CLIENT_ID, value: "<client-id>" }
+    - { name: MASTER_OIDC_MICROSOFT_ISSUER, value: "https://login.microsoftonline.com/<tenant-id>/v2.0" }
+    - { name: MASTER_OIDC_MICROSOFT_DISPLAY_NAME, value: Microsoft }
+    - { name: MASTER_OIDC_MICROSOFT_CLIENT_ID, value: "<client-id>" }
+    - { name: MASTER_OIDC_MICROSOFT_TRUSTED_DOMAINS, value: "example.com" }
+    - { name: MASTER_OIDC_MICROSOFT_REAUTH_DAYS, value: "7" }
+```
+
+Each provider has its own button and its own redirect URI (its name takes the place of `google` above), and one that cannot be reached does not affect the others. The same person has a separate account with each provider. You can change from the single-provider variables at any time: with the same name and issuer, people keep their accounts. The two ways cannot be mixed. A mistake here, such as a provider that is not on the list, stops the Master from starting, and the message names the variable. When you rename a provider or take it off the list, everybody who signed in with it has to sign in again.
+
+**Trust the addresses of a domain.** Some company identity systems do not say whether an email address is verified. `MASTER_OIDC_<NAME>_TRUSTED_DOMAINS` lists the domains (without their subdomains) whose addresses count as verified when they come from this provider. List only domains whose addresses are handed out by whoever runs the provider. They count even if the provider says one is not verified, because AtlHyper cannot tell that from saying nothing. When the list is empty, only addresses the provider calls verified count.
+
+**Go back to the provider every few days.** AtlHyper is not told when a company disables somebody's account. With `MASTER_OIDC_<NAME>_REAUTH_DAYS` set to `7`, people who signed in with this provider have to do so again after 7 days, and then return to the page they were on; whoever was disabled there no longer gets in. The external programs they connected stop as well, at most an hour later. A program that has already given up has to be connected again. `0`, the default, asks for nothing. A smaller number applies to existing sign-ins too.
+
+**Microsoft 365 (Entra ID).** It works as a standard OpenID Connect provider, but has not been tried against a real tenant yet. Four things to know:
+
+- The issuer contains the ID of your tenant, as above. `common` and `organizations` do not work.
+- Microsoft does not say whether an address is verified, so list your company's domains in `MASTER_OIDC_MICROSOFT_TRUSTED_DOMAINS`. Guests with an address elsewhere are then not trusted.
+- Keep the app registration. Microsoft gives every person a different ID for each registration, so with another one everybody comes back as a new person. Renew the client secret in the same registration when it expires.
+- Set `MASTER_OIDC_MICROSOFT_REAUTH_DAYS` to `7`, so that people who leave the company lose access within a week.
 
 ### Connect Claude (MCP)
 
@@ -977,7 +1005,7 @@ Visitors who are not signed in have level 0. If that data should not be visible,
 
 ### Other measures
 
-- **Sign-in** — Local accounts (passwords are stored only as hashes: argon2id, or bcrypt for an account from an earlier version until its next sign-in) or an OpenID Connect provider. The first sign-in with an external account is only a request: there is no session until an administrator approves it, unless the address was approved in advance and the provider has verified it. An external account is never matched to a local account. The role and account status are read from the database on every request, not trusted from the token. Login attempts are rate-limited; every attempt that is let through is audited, those refused by the limit are not. Giving out a link that sets somebody's password, creating a person, making somebody an Admin (also when approving them, or in advance), enabling a disabled Admin again and issuing a service account token ask for the administrator's own sign-in again.
+- **Sign-in** — Local accounts (passwords are stored only as hashes: argon2id, or bcrypt for an account from an earlier version until its next sign-in) or an OpenID Connect provider. The first sign-in with an external account is only a request: there is no session until an administrator approves it, unless the address was approved in advance and the provider has verified it (or its domain is one you trust for that provider). An external account is never matched to a local account. The role and account status are read from the database on every request, not trusted from the token. Login attempts are rate-limited; every attempt that is let through is audited, those refused by the limit are not. Giving out a link that sets somebody's password, creating a person, making somebody an Admin (also when approving them, or in advance), enabling a disabled Admin again and issuing a service account token ask for the administrator's own sign-in again.
 - **Secrets** — Secret values are read through the Station only when an Admin asks for them, and each read is written to the audit log. No level can see AtlHyper’s own credentials, or change the image or replica count of AtlHyper’s own workloads from the web UI.
 - **Audit** — Logins, operations, plan approvals, setting changes and reads of sensitive content are audited. When somebody who is not signed in keeps trying to change things, the first refusals of each minute are recorded one by one and the rest as one entry with their number.
 - **Stored credentials** — Model API keys and notification credentials are encrypted in the database with `MASTER_ENCRYPTION_KEY`. Cluster tokens and service-account tokens are stored only as hashes and shown once when issued.
