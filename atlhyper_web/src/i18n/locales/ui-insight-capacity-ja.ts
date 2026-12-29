@@ -1,0 +1,20 @@
+// 容量页的结论（代码见主控 insight 的 codes_capacity.go）
+export const capacityCodesJa = {
+  "capacity.none": "容量はまだ計算していないか、ノードのメモリとボリュームの使用量がまだ収集されていません。",
+  "capacity.nothing_soon": "今の増え方のままなら、使い切るものはありません。",
+  "capacity.not_enough_data": "データが足りず、いつ使い切るかはまだ見積もれません。いちばん長いもので {days} 日分です。{minDays} 日分そろうと見積もるので、あと {left} 日で最初の結果が出ます。",
+  "capacity.just_jumped": "使用量はどれも急に増えたばかりで、このまま増え続けるか分からないため、いつ使い切るかはまだ見積もりません。明日、その後のデータが入ってから確認してください。",
+  "capacity.not_counted": "ほかに {count} 件はデータが足りず、含めていません。",
+  "capacity.first_volume": "最初に使い切るのはボリューム {namespace}/{name} です。現在 {pct}%、今の増え方のままなら約 {days} 日で満杯になります。",
+  "capacity.first_node": "最初に使い切るのは {name} のメモリです。現在 {pct}%、今の増え方のままなら約 {days} 日で満杯になります。",
+  "capacity.first_pods": "最初に使い切るのはクラスターの割り当て可能なメモリです。要求済み {pct}%、今の増え方のままなら約 {days} 日で要求が上限に達します。",
+  "capacity.full_volume": "ボリューム {namespace}/{name} はすでに満杯です。",
+  "capacity.full_node": "{name} のメモリはすでに使い切っています。",
+  "capacity.full_pods": "クラスターの割り当て可能なメモリはすでに要求で埋まっており、新しい Pod を置けません。",
+  "capacity.first_disk": "最初に使い切るのは {name} のシステムディスク（{mount}）です。現在 {pct}%、今の増え方のままなら約 {days} 日で満杯ラインに達します。",
+  "capacity.full_disk": "{name} のシステムディスク（{mount}）はすでに満杯ラインに達しており、ノードが Pod の退避を始めます。",
+  "capacity.first_machine": "最初に使い切るのはマシン {name} のディスク（{mount}）です。現在 {pct}%、今の増え方のままなら約 {days} 日で満杯になります。",
+  "capacity.full_machine": "マシン {name} のディスク（{mount}）はすでに満杯です。",
+  "capacity.over_requested": "一方で、{services} 個のサービスが実際の使用量の 2 倍以上のメモリを要求しており、合計 {memBytes} を余分に確保しています。",
+  "capacity.under_requested": "{count} 個のワークロードは要求が足りないか、上限ぎりぎりで使われています。",
+};
