@@ -61,6 +61,12 @@ func TestOutsideMachine(t *testing.T) {
 	})
 }
 
+// memory 一个服务现在用了多少
+func memory(t *testing.T, unit string) string {
+	t.Helper()
+	return shell(t, `printf '%d MB 内存（其中文件缓存以外的 %d MB，最多时 %d MB）' $(($(systemctl show --property=MemoryCurrent --value `+unit+`) / 1048576)) $(($(awk '/^(anon|kernel) /{s+=$2} END{print s}' /sys/fs/cgroup/system.slice/`+unit+`/memory.stat) / 1048576)) $(($(cat /sys/fs/cgroup/system.slice/`+unit+`/memory.peak) / 1048576))`)
+}
+
 type outsideMachine struct {
 	*client
 	script, id, token string
@@ -229,12 +235,16 @@ func (m *outsideMachine) unprivileged(t *testing.T) {
 		if capabilities := shell(t, "grep CapEff /proc/"+pid+"/status"); !strings.HasSuffix(capabilities, "0000000000000000") {
 			t.Errorf("%s 还有特权：%s", unit, capabilities)
 		}
-		t.Logf("%s 用了 %s", unit, shell(t, `printf '%d MB 内存（其中文件缓存以外的 %d MB）' $(($(systemctl show --property=MemoryCurrent --value `+unit+`) / 1048576)) $(($(awk '/^(anon|kernel) /{s+=$2} END{print s}' /sys/fs/cgroup/system.slice/`+unit+`/memory.stat) / 1048576))`))
+		t.Logf("%s 用了 %s", unit, memory(t, unit))
 	}
 	t.Logf("磁盘：\n%s", shell(t, "sudo du -sh /opt/atlhyper-machine /etc/atlhyper-machine /var/lib/private/atlhyper-machine"))
 	if mode := shell(t, "stat --format='%a %U' /etc/atlhyper-machine/connection.env"); mode != "600 root" {
 		t.Errorf("写着令牌的文件是 %s", mode)
 	}
+	if writable := shell(t, "sudo find /opt/atlhyper-machine /etc/atlhyper-machine /etc/systemd/system/atlhyper-machine-*.service -perm /022"); writable != "" {
+		t.Errorf("别的用户改得了：\n%s", writable)
+	}
+	t.Logf("放程序的上一层目录带不带默认 ACL：\n%s", shell(t, "getfacl --absolute-names /opt || true"))
 	for _, where := range []string{"systemctl show " + collectorUnit + " " + exporterUnit, "sudo journalctl --no-pager --unit='atlhyper-machine-*'", "cat /etc/atlhyper-machine/collector.yaml /etc/systemd/system/atlhyper-machine-*", "ps -eo args"} {
 		if strings.Contains(shell(t, where), m.token) {
 			t.Errorf("%s 里看得到令牌", where)
@@ -317,6 +327,7 @@ func (m *outsideMachine) cutOff(t *testing.T) {
 		return i.State == string(aiops.StateRecovery) || i.State == string(aiops.StateStable)
 	})
 	m.complete(t, cut, back, 35) // 重启采集器的那一下会晚一次
+	t.Logf("存着没送的那几分钟补传完之后，采集器用了 %s", memory(t, collectorUnit))
 }
 
 // told 没有声音开一件事，说的是这一台，别的什么都不报

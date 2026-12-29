@@ -245,8 +245,18 @@ UNIT
 
 # ---------- from here on this machine is changed ----------
 
+# A directory with a default ACL decides the modes of what is made in it, whatever the umask is: set all of them here.
+# Nobody but root may change any of it, and only root may read the token
+set_modes() {
+  chmod 755 "$work/settings"
+  chmod 644 "$work/settings/collector.yaml" "$work/settings/port.env" "$work/$EXPORTER_UNIT" "$work/$COLLECTOR_UNIT"
+  chmod 600 "$work/settings/connection.env"
+  if [ -d "$work/new" ]; then chmod -R u=rwX,go=rX "$work/new"; fi
+}
+
 put_in_place() {
   say "Installing ..."
+  set_modes
   systemctl stop $COLLECTOR_UNIT $EXPORTER_UNIT 2>/dev/null || true
   if [ -f "$work/new/versions" ]; then
     rm -rf "$PROGRAMS"
