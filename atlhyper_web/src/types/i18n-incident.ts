@@ -263,4 +263,8 @@ export interface WorseCopy {
   operationNew: string;
   /** 同上，平时很少用、之前只来过 {times} 次 */
   operationSeldom: string;
+  /** 慢的只是一个接口：{name} {share} {what}（它的数） */
+  onlyOperation: string;
+  /** 接在上面那一句后面：整个服务看不出来 */
+  wholeServiceFine: string;
 }

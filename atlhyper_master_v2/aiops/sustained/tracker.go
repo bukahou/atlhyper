@@ -59,6 +59,7 @@ type clusterTrack struct {
 type resumed struct {
 	entity string
 	kind   Kind
+	told   *aiops.WorseThanUsual // 最近一次说的几个数；没有为 nil
 	since  time.Time
 }
 
@@ -77,8 +78,9 @@ func (t *Tracker) cluster(id string) *clusterTrack {
 	return c
 }
 
-// Resume 主控启动时放回还在进行的一起事件里的一种：从 since 起变差、还没好。之后照样和那之前的平时比
-func (t *Tracker) Resume(clusterID, entity, metric string, since time.Time) {
+// Resume 主控启动时放回还在进行的一起事件里的一种：从 since 起变差、还没好。之后照样和那之前的平时比。
+// told 是最近一次说的几个数（看是不是只有一个接口慢）；没有为 nil
+func (t *Tracker) Resume(clusterID, entity, metric string, told *aiops.WorseThanUsual, since time.Time) {
 	if t == nil || t.reader == nil {
 		return
 	}
@@ -90,7 +92,7 @@ func (t *Tracker) Resume(clusterID, entity, metric string, since time.Time) {
 	if !ok {
 		return
 	}
-	c.resumed = append(c.resumed, resumed{entity, kind, since})
+	c.resumed = append(c.resumed, resumed{entity, kind, told, since})
 }
 
 // Observe 收下一份快照，给出现在在持续变差的
@@ -203,13 +205,20 @@ func (c *clusterTrack) adopt() {
 		if tr == nil {
 			tr = c.track(one.entity, one.entity)
 		}
-		tr.put(one.kind, &episode{since: one.since, lastWorse: one.since, confirmed: true, held: true, told: true})
+		e := &episode{since: one.since, lastWorse: one.since, confirmed: true, held: true, told: true}
+		if one.told.Alone() != "" {
+			tr.resumeOperation(one.told.Operation, e)
+		} else {
+			e.put(&tr.kinds[one.kind])
+		}
 	}
 	c.resumed = nil
 }
 
 func (t *track) active() bool {
-	return slices.ContainsFunc(t.kinds[:], func(e *episode) bool { return e != nil })
+	any := false
+	t.each(func(*episode) { any = true })
+	return any
 }
 
 // empty 看得到的这一小时里一个请求都没有
@@ -259,7 +268,12 @@ func (c *clusterTrack) judge(r Round) {
 			if last.at.Before(r.At) && kind != KindLogs {
 				continue // 与上一份是同一次查询的
 			}
-			tr.kinds[kind] = c.follow(tr, kind, tr.kinds[kind], nil, now, r)
+			tr.kinds[kind] = c.follow(tr, kind, tr.kinds[kind], now, r)
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(c.tracks)) { // 整个服务的都判完才看各接口
+		if tr := c.tracks[key]; !tr.ring[len(tr.ring)-1].at.Before(r.At) {
+			c.followOperations(tr, r)
 		}
 	}
 	c.watchSampling(r)

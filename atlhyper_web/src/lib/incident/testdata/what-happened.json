@@ -15,6 +15,7 @@
         "times": 0
       },
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -45,6 +46,7 @@
         "times": 0
       },
       "operation": null,
+      "onlyOperation": false,
       "replicas": {
         "desired": 3,
         "down": 1
@@ -83,6 +85,7 @@
         "now": 40,
         "usual": 0.2
       },
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -118,6 +121,7 @@
         "now": 1890,
         "usual": 210
       },
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -153,6 +157,7 @@
         "now": 2400,
         "usual": null
       },
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -183,6 +188,7 @@
         "times": 0
       },
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -213,6 +219,7 @@
         "times": 0
       },
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -243,6 +250,7 @@
         "times": 0
       },
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -273,6 +281,7 @@
         "times": 0
       },
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -303,6 +312,7 @@
         "times": 0
       },
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -333,6 +343,7 @@
         "times": 13
       },
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [
         "checkout",
@@ -366,6 +377,7 @@
         "times": 0
       },
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -389,6 +401,7 @@
       "host": "",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": {
         "desired": 2,
         "down": 2
@@ -415,6 +428,7 @@
       "host": "",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": {
         "desired": 1,
         "down": 1
@@ -441,6 +455,7 @@
       "host": "",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": {
         "desired": 2,
         "down": 0
@@ -467,6 +482,7 @@
       "host": "",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": {
         "desired": 3,
         "down": 2
@@ -493,6 +509,7 @@
       "host": "",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -516,6 +533,7 @@
       "host": "",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": {
         "desired": 4,
         "down": 2
@@ -542,6 +560,7 @@
       "host": "",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": {
         "desired": 2,
         "down": 2
@@ -568,6 +587,7 @@
       "host": "",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -598,6 +618,7 @@
       "host": "shop.example.com",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": {
@@ -625,6 +646,7 @@
       "host": "shop.example.com",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -648,6 +670,7 @@
       "host": "",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -677,6 +700,7 @@
       "host": "",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -700,6 +724,7 @@
       "host": "",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": {
         "desired": 3,
         "down": 0
@@ -726,6 +751,7 @@
       "host": "",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -749,6 +775,7 @@
       "host": "shop.example.com",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": null,
       "services": [],
       "behind": null,
@@ -772,6 +799,7 @@
       "host": "",
       "number": null,
       "operation": null,
+      "onlyOperation": false,
       "replicas": {
         "desired": 3,
         "down": 0
@@ -787,6 +815,78 @@
       "en": "The new version can’t start, the old version is still serving requests; Container keeps crashing",
       "ja": "新しいバージョンが起動できません。旧バージョンはまだリクエストを受けています（コンテナ：強制終了の繰り返し）",
       "zh": "新版本起不来，旧版本还在接请求；容器反复被终止"
+    }
+  },
+  {
+    "name": "29 one slow endpoint",
+    "what": {
+      "kind": "slow",
+      "signal": "apm_latency",
+      "reason": "",
+      "host": "",
+      "number": {
+        "unit": "ms",
+        "now": 3600,
+        "usual": 1700,
+        "bound": "most",
+        "since": "2026-01-08T04:15:00Z",
+        "times": 0
+      },
+      "operation": {
+        "name": "POST /login",
+        "sharePercent": 4.2,
+        "now": 3600,
+        "usual": 1700
+      },
+      "onlyOperation": true,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "P95 3.6 s on endpoint POST /login (4% of requests), usually at most 1.7 s, for 25 min; the P95 of the whole service does not show it",
+      "ja": "エンドポイント POST /login（リクエストの 4%）の P95 3.6 秒、普段は最大 1.7 秒（25 分続いています）。サービス全体の P95 には表れていません",
+      "zh": "接口 POST /login（占请求的 4%）的 P95 3.6 秒，平时最多 1.7 秒，已经 25 分钟，整个服务的 P95 看不出变慢"
+    }
+  },
+  {
+    "name": "30 one slow endpoint, tiny share",
+    "what": {
+      "kind": "slow",
+      "signal": "apm_latency",
+      "reason": "",
+      "host": "",
+      "number": {
+        "unit": "ms",
+        "now": 820,
+        "usual": 390,
+        "bound": "most",
+        "since": "2026-01-08T04:15:00Z",
+        "times": 0
+      },
+      "operation": {
+        "name": "GET /export",
+        "sharePercent": 0.34,
+        "now": 820,
+        "usual": 390
+      },
+      "onlyOperation": true,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "P95 820 ms on endpoint GET /export (0.3% of requests), usually at most 390 ms, for 25 min; the P95 of the whole service does not show it",
+      "ja": "エンドポイント GET /export（リクエストの 0.3%）の P95 820 ms、普段は最大 390 ms（25 分続いています）。サービス全体の P95 には表れていません",
+      "zh": "接口 GET /export（占请求的 0.3%）的 P95 820 毫秒，平时最多 390 毫秒，已经 25 分钟，整个服务的 P95 看不出变慢"
     }
   }
 ]

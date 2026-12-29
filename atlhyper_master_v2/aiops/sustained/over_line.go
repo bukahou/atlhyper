@@ -16,7 +16,7 @@ func (c *clusterTrack) overErrors(tr *track, now time.Time) (f Finding, ok bool)
 	if over == nil || over.lately.IsZero() || now.Sub(over.lately) > overLately || len(tr.ring) == 0 {
 		return Finding{}, false
 	}
-	of := kindOfService{tr.key, KindErrors}
+	of := kindOfService{key: tr.key, kind: KindErrors}
 	v := tr.judgeErrors(c.hours.usualAt(tr.key, now, over.since, c.bad[of]...), tr.traffic(), nil)
 	if !v.ok {
 		return Finding{}, false
@@ -30,7 +30,7 @@ func (c *clusterTrack) acceptOver(tr *track, level *acceptedLevel, now time.Time
 	if over := c.over[failingKey(tr.entity)]; over != nil {
 		since = over.since
 	}
-	tr.put(KindErrors, &episode{since: since, lastWorse: now, judged: now, confirmed: true, told: true, accepted: level})
+	(&episode{since: since, lastWorse: now, judged: now, confirmed: true, told: true, accepted: level}).put(&tr.kinds[KindErrors])
 }
 
 const (

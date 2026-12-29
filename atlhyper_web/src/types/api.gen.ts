@@ -5883,6 +5883,8 @@ export interface components {
                 /** @description 平时很少用、说不出平时多少的（usual 为 null）：之前一共只来过几次；没见过、或说得出平时的没有这一项 */
                 seldom?: number;
             } | null;
+            /** @description 整个服务的 P95 没变，慢的只是 operation 这一个接口：number 是它的数，不是整个服务的 */
+            onlyOperation: boolean;
             /** @description 要几个副本、断了几个；不是工作负载、不知道为 null */
             replicas: {
                 desired: number;
@@ -6276,6 +6278,8 @@ export interface components {
                 /** @description 平时很少用、说不出平时多少的：之前一共只来过几次；没见过、或说得出平时的没有这一项 */
                 seldom?: number;
             };
+            /** @description 整个服务的 P95 没变，慢的只是 operation 这一个接口：now、sameTime、earlier 都是它的，不是整个服务的。没有这一项 = 说的是整个服务 */
+            onlyOperation?: boolean;
             /**
              * @description ms P95 毫秒；percent 错误率（百分数）；per_minute 每分钟请求数；per_5m 每 5 分钟的错误日志条数
              * @enum {string}
@@ -8843,6 +8847,12 @@ export interface components {
             worseLatencyTimes?: number;
             /** @description 持续变差：P95 至少慢这么多毫秒 */
             worseSlowerMs?: number;
+            /** @description 持续变差：整个服务的 P95 看不出来时，一个接口的 P95 到它自己平时的几倍 */
+            worseOperationTimes?: number;
+            /** @description 持续变差：那个接口最近 15 分钟至少几个请求才看 */
+            worseOperationRequests?: number;
+            /** @description 持续变差：那个接口一直这样多久才算 */
+            worseOperationHoldSeconds?: number;
             /** @description 持续变差：错误日志是平时的几倍 */
             worseLogTimes?: number;
             /** @description 持续变差：请求只剩平时的百分之几 */
@@ -18800,6 +18810,8 @@ export interface operations {
                     items: {
                         entityKey: string;
                         metric: string;
+                        /** @description 说的只是一个接口时（usual.onlyOperation）是哪一个 */
+                        operation?: string;
                         /** @description 看到的是多少（留在审计里；认下的是提交这一刻的数） */
                         now: number;
                     }[];

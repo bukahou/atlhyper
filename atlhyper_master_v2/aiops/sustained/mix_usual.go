@@ -13,7 +13,7 @@ func (s *hourStore) usualOperations(key string, hours []time.Time, now time.Time
 	out = map[string]*usualOperation{}
 	read := false
 	for _, hour := range hours {
-		rows, known, wait := s.operationsAt(hour, key, now)
+		rows, known, wait := s.operationsAt(hour, key, now, &s.operations.left)
 		if wait {
 			return nil, true
 		}

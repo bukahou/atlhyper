@@ -30,10 +30,11 @@ func AcceptedErrorLine(high float64) float64 {
 	return min(AcceptedTimes*high, max((1+high)/2, high+acceptedMinMore))
 }
 
-// kindOfService 一个服务的一种
+// kindOfService 一个服务的一种；operation 只说它的一个接口（slow_operation.go），空 = 整个服务
 type kindOfService struct {
-	key  string
-	kind Kind
+	key       string
+	kind      Kind
+	operation string
 }
 
 // span 一段时间
@@ -75,9 +76,23 @@ func (c *clusterTrack) level(serviceKey string, kind Kind) *acceptedLevel {
 	return nil
 }
 
-// put 把一段接到这一种最里面的空位上；已经有没认下的一段时不动
-func (t *track) put(kind Kind, e *episode) {
-	slot := &t.kinds[kind]
+// acceptedP99 人认下的延迟里最高的 P99（整个服务的与各接口的都算）；没认过为 0
+func (c *clusterTrack) acceptedP99(serviceKey string) (p99 float64) {
+	if level := c.level(serviceKey, KindLatency); level != nil {
+		p99 = level.p99
+	}
+	if tr := c.tracks[serviceKey]; tr != nil {
+		for _, op := range tr.slow {
+			if level := op.episode.top(); level != nil {
+				p99 = max(p99, level.p99)
+			}
+		}
+	}
+	return p99
+}
+
+// put 把这一段接到最里面的空位上；已经有没认下的一段时不动
+func (e *episode) put(slot **episode) {
 	for *slot != nil && (*slot).accepted != nil {
 		slot = &(*slot).beyond
 	}
@@ -93,22 +108,54 @@ func (t *track) each(fn func(e *episode)) {
 			fn(e)
 		}
 	}
+	for _, op := range t.slow {
+		for e := op.episode; e != nil; e = e.beyond {
+			fn(e)
+		}
+	}
 }
 
-// follow 一个服务的一种走一步。above 是人认下的水平（在它上面另看的那一段），nil = 和平时比
-func (c *clusterTrack) follow(tr *track, kind Kind, e *episode, above *acceptedLevel, now recentTraffic, r Round) *episode {
-	if e != nil && e.accepted != nil && r.At.Sub(e.accepted.at) >= aiops.NewUsualLasts {
-		c.ended = append(c.ended, Ended{ID: e.accepted.id, Reason: aiops.NewUsualExpired, At: r.At})
+// follow 一个服务的一种走一步
+func (c *clusterTrack) follow(tr *track, kind Kind, e *episode, now recentTraffic, r Round) *episode {
+	return c.layers(kindOfService{key: tr.key, kind: kind}, e, nil, r.At,
+		func(e *episode, above *acceptedLevel) verdict { return c.judgeKind(tr, kind, e, above, now, r) },
+		func(e *episode) bool {
+			return kind == KindRequests && e.accepted.value == 0 && tr.requestedSince(e.accepted.at)
+		})
+}
+
+// layers 一段变差与人认下的各层走一步。judge 判一层：above 是人认下的水平（在它上面另看的那一段），nil = 和平时比；
+// back 另说一段是不是已经回到了原来，nil = 只看它自己好没好
+func (c *clusterTrack) layers(of kindOfService, e *episode, above *acceptedLevel, now time.Time, judge func(e *episode, above *acceptedLevel) verdict, back func(e *episode) bool) *episode {
+	if e != nil && e.accepted != nil && now.Sub(e.accepted.at) >= aiops.NewUsualLasts {
+		c.ended = append(c.ended, Ended{ID: e.accepted.id, Reason: aiops.NewUsualExpired, At: now})
 		c.forgetExplained()
-		return c.follow(tr, kind, e.beyond, above, now, r)
+		return c.layers(of, e.beyond, above, now, judge, back)
 	}
-	u := c.usualOf(kindOfService{tr.key, kind}, e, r.At)
+	next := e.step(judge(e, above), now)
+	if e == nil || e.accepted == nil {
+		return next
+	}
+	if next == nil || back != nil && back(e) {
+		c.returned(of, e, now)
+		return nil
+	}
+	next.beyond = c.layers(of, e.beyond, e.accepted, now, judge, back)
+	return next
+}
+
+// judgeKind 一个服务的一种这一刻怎么样；above 见 layers
+func (c *clusterTrack) judgeKind(tr *track, kind Kind, e *episode, above *acceptedLevel, now recentTraffic, r Round) verdict {
+	u := c.usualOf(kindOfService{key: tr.key, kind: kind}, e, r.At)
 	var v verdict
 	switch kind {
 	case KindErrors:
 		v = tr.judgeErrors(u, now, above)
 	case KindLatency:
 		v = tr.judgeLatency(u, now, above)
+		if above == nil && v.ok {
+			tr.pace = pace{v.line, v.grown}
+		}
 	case KindLogs:
 		v = tr.judgeLogs(u, now, r.At, above)
 	case KindRequests:
@@ -142,16 +189,7 @@ func (c *clusterTrack) follow(tr *track, kind Kind, e *episode, above *acceptedL
 	if e != nil && v.ok && !v.byMix && v.usual.Operation == nil {
 		v.usual.Operation = c.stillBlamed(tr, kind, e.last.usual.Operation)
 	}
-	next := e.step(v, r.At)
-	if e == nil || e.accepted == nil {
-		return next
-	}
-	if next == nil || kind == KindRequests && e.accepted.value == 0 && tr.requestedSince(e.accepted.at) {
-		c.returned(tr.key, kind, e, r.At)
-		return nil
-	}
-	next.beyond = c.follow(tr, kind, e.beyond, e.accepted, now, r)
-	return next
+	return v
 }
 
 // requestedSince at 之后来过请求
@@ -164,9 +202,8 @@ func (t *track) requestedSince(at time.Time) bool {
 }
 
 // returned 自己回到了原来的水平：认下的（连同叠在上面的）都不算数了，差着的那一段也不当平时
-func (c *clusterTrack) returned(key string, kind Kind, e *episode, now time.Time) {
-	at := kindOfService{key, kind}
-	c.bad[at] = append(c.bad[at], span{e.since, now})
+func (c *clusterTrack) returned(of kindOfService, e *episode, now time.Time) {
+	c.bad[of] = append(c.bad[of], span{e.since, now})
 	for ; e != nil && e.accepted != nil; e = e.beyond {
 		c.ended = append(c.ended, Ended{ID: e.accepted.id, Reason: aiops.NewUsualReturned, At: now})
 	}
@@ -178,6 +215,11 @@ func (c *clusterTrack) forgetExplained() {
 		for kind, e := range tr.kinds {
 			if e != nil && e.explained && e.accepted == nil {
 				tr.kinds[kind] = nil
+			}
+		}
+		for _, op := range tr.slow {
+			if e := op.episode; e != nil && e.explained && e.accepted == nil {
+				op.episode = nil
 			}
 		}
 	}

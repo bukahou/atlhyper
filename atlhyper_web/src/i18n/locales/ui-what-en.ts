@@ -29,6 +29,8 @@ export const whatEn: typeof whatZh = {
   operation: "mostly endpoint {name}: {now} now, usually {usual}",
   operationNew: "mostly endpoint {name}: {now} now, not seen before",
   operationSeldom: "mostly endpoint {name}: {now} now, rarely used, only {times} requests before",
+  onlyOperation: "{what} on endpoint {name} ({share}% of requests)",
+  wholeServiceFine: "the P95 of the whole service does not show it",
   services: "mostly from {list}",
   container: "Container {reason}",
   restarted: "Container restarted",

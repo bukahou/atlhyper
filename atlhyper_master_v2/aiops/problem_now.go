@@ -98,11 +98,11 @@ func (u *WorseThanUsual) BriefIn(c *wording.Copy) string {
 	now := ""
 	switch {
 	case u.Now == nil:
-		return wording.Fill(t.WorseOnly, "item", t.WorseItem[unit])
+		return wording.Fill(t.WorseOnly, "item", u.whose(c, t.WorseItem[unit]))
 	case u.Unit == UsualPerMinute && *u.Now == 0:
 		now = c.Now.NoRequests
 	default:
-		now = u.Unit.levelIn(c, *u.Now)
+		now = u.whose(c, u.Unit.levelIn(c, *u.Now))
 	}
 	if !known {
 		return now
@@ -144,10 +144,14 @@ func (u *WorseThanUsual) usualBound() (float64, bool) {
 	return bound, known
 }
 
-// OperationIn 「主要是接口 GET /cart：现在 1400 毫秒，平时 180 毫秒」；说不出是哪个接口的为空串
+// OperationIn 「主要是接口 GET /cart：现在 1400 毫秒，平时 180 毫秒」；说不出是哪个接口的为空串。
+// 只有一个接口慢的，前面那一句说的就是它，这里说整个服务看不出来
 func (u *WorseThanUsual) OperationIn(c *wording.Copy) string {
 	if u == nil || u.Operation == nil {
 		return ""
+	}
+	if u.OnlyOperation {
+		return c.Now.WholeServiceFine
 	}
 	op := u.Operation
 	amount := func(v float64) string { return u.Unit.AmountIn(c, v) }

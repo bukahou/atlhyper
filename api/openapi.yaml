@@ -3655,6 +3655,9 @@ paths:
                         type: string
                       metric:
                         type: string
+                      operation:
+                        type: string
+                        description: 说的只是一个接口时（usual.onlyOperation）是哪一个
                       now:
                         type: number
                         description: 看到的是多少（留在审计里；认下的是提交这一刻的数）
@@ -13391,7 +13394,7 @@ components:
       type: object
       description: 「出了什么事」：用哪一种说法与要填的几个数，字在页面的语言文件里
       additionalProperties: false
-      required: [kind, signal, reason, host, number, operation, replicas, services, behind, memory, condition, days, at]
+      required: [kind, signal, reason, host, number, operation, onlyOperation, replicas, services, behind, memory, condition, days, at]
       properties:
         kind:
           type: string
@@ -13452,6 +13455,9 @@ components:
             seldom:
               type: integer
               description: 平时很少用、说不出平时多少的（usual 为 null）：之前一共只来过几次；没见过、或说得出平时的没有这一项
+        onlyOperation:
+          type: boolean
+          description: 整个服务的 P95 没变，慢的只是 operation 这一个接口：number 是它的数，不是整个服务的
         replicas:
           description: 要几个副本、断了几个；不是工作负载、不知道为 null
           nullable: true
@@ -14142,6 +14148,9 @@ components:
             seldom:
               type: integer
               description: 平时很少用、说不出平时多少的：之前一共只来过几次；没见过、或说得出平时的没有这一项
+        onlyOperation:
+          type: boolean
+          description: 整个服务的 P95 没变，慢的只是 operation 这一个接口：now、sameTime、earlier 都是它的，不是整个服务的。没有这一项 = 说的是整个服务
         unit:
           type: string
           enum: [ms, percent, per_minute, per_5m]
@@ -18761,6 +18770,15 @@ components:
         worseSlowerMs:
           type: number
           description: 持续变差：P95 至少慢这么多毫秒
+        worseOperationTimes:
+          type: number
+          description: 持续变差：整个服务的 P95 看不出来时，一个接口的 P95 到它自己平时的几倍
+        worseOperationRequests:
+          type: integer
+          description: 持续变差：那个接口最近 15 分钟至少几个请求才看
+        worseOperationHoldSeconds:
+          type: integer
+          description: 持续变差：那个接口一直这样多久才算
         worseLogTimes:
           type: number
           description: 持续变差：错误日志是平时的几倍

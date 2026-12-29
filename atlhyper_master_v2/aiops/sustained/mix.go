@@ -214,7 +214,7 @@ func (c *clusterTrack) blameMix(tr *track, kind Kind, e *episode, v *verdict, no
 	if e != nil {
 		before = e.since
 	}
-	bad := c.bad[kindOfService{tr.key, kind}]
+	bad := c.bad[kindOfService{key: tr.key, kind: kind}]
 	m := c.mixOf(tr, now, before, bad...)
 	if m == nil || !c.lookFurther(m, tr, now, before, bad) {
 		return
@@ -273,7 +273,7 @@ func (c *clusterTrack) logsByMix(tr *track, u *usual, e *episode, now recentTraf
 	if e != nil {
 		before = e.since
 	}
-	m := c.mixOf(tr, at, before, c.bad[kindOfService{tr.key, KindLogs}]...)
+	m := c.mixOf(tr, at, before, c.bad[kindOfService{key: tr.key, kind: KindLogs}]...)
 	if m == nil {
 		return 0
 	}

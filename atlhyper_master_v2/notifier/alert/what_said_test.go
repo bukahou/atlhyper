@@ -73,6 +73,10 @@ func whatCases() map[string]aiops.Happened {
 		"24 no own signal":    {At: at, Problem: nil, Serving: nil, Condition: nil, MemoryKill: &aiops.MemoryKill{}},
 		"25 rollout":          problem(aiops.IncidentProblem{Signal: aiops.SignalRolloutStuck, Rollout: &aiops.StuckRollout{Since: at.Add(-20 * time.Minute), Reason: aiops.RolloutImagePull, Container: "checkout", OldServing: true, Available: 3, Desired: 3}}),
 		"28 new version down": {At: at, Problem: &aiops.IncidentProblem{Signal: aiops.SignalContainerCrash, Reason: "CrashLoopBackOff"}, Serving: &aiops.WorkloadReplicas{Desired: 3, Available: 3, Updated: 1, NewVersionDown: true}},
+		"29 one slow endpoint": worse(aiops.SignalAPMLatency, aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: f64(3600), SameTime: f64(1700), Earlier: f64(1640), OnlyOperation: true,
+			Operation: &aiops.WorseOperation{Name: "POST /login", SharePercent: 4.2, Now: 3600, Usual: f64(1700)}}),
+		"30 one slow endpoint, tiny share": worse(aiops.SignalAPMLatency, aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: f64(820), SameTime: f64(390), OnlyOperation: true,
+			Operation: &aiops.WorseOperation{Name: "GET /export", SharePercent: 0.34, Now: 820, Usual: f64(390)}}),
 		"26 other signal":     problem(aiops.IncidentProblem{Signal: aiops.SignalClusterDNS, Reason: aiops.PlatformDNSAll}),
 	}
 }

@@ -22,8 +22,8 @@ func (t *Tracker) UsuallySlow(clusterID, serviceKey, entity string, p99Ms float6
 		if m := c.mixAt(serviceKey, now, before); ok && m != nil { // 平时就慢的接口多了
 			v = max(v, m.p99())
 		}
-		if level := c.level(serviceKey, KindLatency); level != nil {
-			return max(v, level.p99), true
+		if p99 := c.acceptedP99(serviceKey); p99 > 0 {
+			return max(v, p99), true
 		}
 		return v, ok
 	})

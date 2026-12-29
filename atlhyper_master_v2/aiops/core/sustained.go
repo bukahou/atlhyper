@@ -185,7 +185,7 @@ func (e *engine) resumeSustained(ctx context.Context, inc *aiops.Incident, since
 	}
 	for _, s := range signals {
 		if newest.Sub(s.LastSeen) <= 2*signalRecordInterval { // 早就不在了的不放回
-			e.sustained.Resume(inc.ClusterID, s.EntityKey, s.Metric, since)
+			e.sustained.Resume(inc.ClusterID, s.EntityKey, s.Metric, s.Usual, since)
 		}
 	}
 }

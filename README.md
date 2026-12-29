@@ -974,6 +974,7 @@ Services that only appear in traces or logs are part of the graph too. Jobs and 
 ### Baseline and signals
 
 - **Statistical** — Each entity's metrics (node usage and pressure, Pod restarts and readiness, service request rate, error rate and latency from traces, ingress error rate and latency, log counts) are compared with an exponential moving average and its spread, learned per entity.
+- **Worse than usual and staying that way** — A service's error rate, P95 latency, error logs or request volume, compared with the same time over the last 7 days and with the hours before it changed. Each endpoint is also compared with its own usual P95, so a slow endpoint with only a few percent of the requests is found even when the service as a whole looks fine.
 - **Deterministic** — Clear failures need no baseline: OOMKilled, CrashLoopBackOff, image pull and configuration errors, repeated container crashes, unavailable Deployments, failed Jobs, important Kubernetes events, sudden spikes of error logs.
 
 ### Risk scoring

@@ -37,6 +37,9 @@ export function amountText(unit: string, v: number, copy: WhatCopy): string {
   return fill(copy.amount[unit] ?? "{v}", { v: Number(v.toFixed(digits)) });
 }
 
+/** 占百分之几：不到 1 的写一位小数，其余写整数 */
+export const shareText = (percent: number) => String(Number(percent.toFixed(percent < 1 ? 1 : 0)));
+
 export const levelText = (unit: string, v: number, copy: WhatCopy) => fill(copy.level[unit] ?? "{v}", { v: amountText(unit, v, copy) });
 
 function usualText(w: IncidentWhat, copy: WhatCopy): string {
@@ -54,9 +57,16 @@ export function downText(r: IncidentWhat["replicas"], copy: WhatCopy): string {
   return fill(copy.down.some, { n: r.desired, down: r.down });
 }
 
+/** 慢的只是一个接口时，那个数前面写明是哪个接口、占请求的百分之几；说的是整个服务时原样 */
+function whoseText(w: IncidentWhat, now: string, copy: WhatCopy): string {
+  const op = w.operation;
+  return w.onlyOperation && op ? fill(copy.onlyOperation, { name: op.name, share: shareText(op.sharePercent), what: now }) : now;
+}
+
 function operationText(w: IncidentWhat, copy: WhatCopy): string {
   const op = w.operation;
   if (!op || !w.number) return "";
+  if (w.onlyOperation) return copy.wholeServiceFine;
   const amount = (v: number) => amountText(w.number!.unit, v, copy);
   if (op.usual === null && op.seldom) return fill(copy.operationSeldom, { name: op.name, now: amount(op.now), times: op.seldom });
   return op.usual === null ? fill(copy.operationNew, { name: op.name, now: amount(op.now) }) : fill(copy.operation, { name: op.name, now: amount(op.now), usual: amount(op.usual) });
@@ -114,7 +124,7 @@ export function sayWhat(w: IncidentWhat | null | undefined, who: string, live: b
   const extra = [operationText(w, c), w.services.length > 0 ? fill(c.services, { list: w.services.join(c.listSep) }) : ""];
   const n = w.number;
   if (n && (NUMBER_TITLES.has(w.kind) || w.kind === "no_requests")) {
-    const now = w.kind === "no_requests" ? c.noRequests : n.now === null ? (t.signals[w.signal] ?? "") : levelText(n.unit, n.now, c);
+    const now = w.kind === "no_requests" ? c.noRequests : n.now === null ? (t.signals[w.signal] ?? "") : whoseText(w, levelText(n.unit, n.now, c), c);
     if (w.kind === "failing") {
       const title = live && n.now !== null ? fill(c.title.failingLive, { who, v: amountText(n.unit, n.now, c) }) : fill(c.title.failing, { who, clause: now });
       const notes = [usual, down, ...extra].filter(Boolean);

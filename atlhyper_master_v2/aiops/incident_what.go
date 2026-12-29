@@ -15,6 +15,8 @@ type IncidentWhat struct {
 	Number *WhatNumber `json:"number"`
 	// Operation 主要是哪个接口（错误率、延迟）；说不出是哪一个为 null
 	Operation *WorseOperation `json:"operation"`
+	// OnlyOperation 整个服务的 P95 没变，慢的只是 Operation 这一个接口：Number 是它的
+	OnlyOperation bool `json:"onlyOperation"`
 	// Replicas 工作负载要几个副本、断了几个；不是工作负载、不知道为 null
 	Replicas *WhatReplicas `json:"replicas"`
 	// Services 集群错误日志主要来自哪几个服务
@@ -241,6 +243,7 @@ func (w *IncidentWhat) fromProblem(p *IncidentProblem) {
 		u := p.Usual
 		since := u.Since.UTC()
 		w.Number, w.Operation = &WhatNumber{Unit: u.Unit, Now: u.Now, Bound: UsualMost, Since: &since}, u.Operation
+		w.OnlyOperation = u.Alone() != ""
 		if usual, known := u.usualBound(); known {
 			w.Number.Usual = &usual
 		}

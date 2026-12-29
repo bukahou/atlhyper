@@ -111,6 +111,10 @@ type DetectorParams struct {
 	WorseHoldSeconds       int     `json:"worseHoldSeconds,omitempty"`       // 一直这样多久才算
 	WorseHoldManySeconds   int     `json:"worseHoldManySeconds,omitempty"`
 	WorseNoRequestSeconds  int     `json:"worseNoRequestSeconds,omitempty"` // 一个请求都没有时，多久就算
+	// 整个服务的 P95 看不出来时逐个接口和自己平时比：P95 到平时的几倍、最近 15 分钟至少几个请求、一直这样多久
+	WorseOperationTimes       float64 `json:"worseOperationTimes,omitempty"`
+	WorseOperationRequests    int     `json:"worseOperationRequests,omitempty"`
+	WorseOperationHoldSeconds int     `json:"worseOperationHoldSeconds,omitempty"`
 	// 容器出问题
 	Reasons            []string `json:"reasons,omitempty"`            // 算作出问题的容器状态代码
 	RecentCrashSeconds int      `json:"recentCrashSeconds,omitempty"` // 运行中但这么久内崩溃过也算

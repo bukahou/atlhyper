@@ -162,11 +162,13 @@ type IncidentMember struct {
 // MemberSignal 事件里一个成员的一个异常指标（按成员 × 指标，不合并）：故障链按它定每一环开始出问题的时刻
 type MemberSignal struct {
 	// Since 「持续变差」的从什么时候起一直这样（比第一次记下早）；别的信号为零值
-	Since     time.Time `json:"-"`
-	EntityKey string    `json:"entityKey"`
-	Metric    string    `json:"metric"`
-	FirstSeen time.Time `json:"firstSeen"`
-	LastSeen  time.Time `json:"lastSeen"`
-	Hits      int       `json:"hits"`
-	MaxScore  float64   `json:"maxScore"`
+	Since time.Time `json:"-"`
+	// Usual 「持续变差」最近一次说的几个数；别的信号为 nil
+	Usual     *WorseThanUsual `json:"-"`
+	EntityKey string          `json:"entityKey"`
+	Metric    string          `json:"metric"`
+	FirstSeen time.Time       `json:"firstSeen"`
+	LastSeen  time.Time       `json:"lastSeen"`
+	Hits      int             `json:"hits"`
+	MaxScore  float64         `json:"maxScore"`
 }

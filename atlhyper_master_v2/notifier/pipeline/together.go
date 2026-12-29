@@ -125,6 +125,9 @@ func hasNews(told, now *alert.SummaryFacts) bool {
 	if (told.Problem == nil) != (now.Problem == nil) || told.Problem != nil && (told.Problem.Signal != now.Problem.Signal || told.Problem.Reason != now.Problem.Reason) {
 		return true
 	}
+	if told.Problem != nil && told.Problem.Usual.Alone() != "" && now.Problem.Usual.Alone() == "" { // 先说的只是一个接口慢，现在整个服务都慢了
+		return true
+	}
 	if told.Serving != nil && now.Serving != nil && now.Serving.Available < told.Serving.Available {
 		return true
 	}
