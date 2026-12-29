@@ -72,7 +72,9 @@ case $entry in
   ingress-nginx)
     helm pull ingress-nginx --repo https://kubernetes.github.io/ingress-nginx --version "$nginx_version" --destination "$downloads"
     check "$downloads/ingress-nginx-$nginx_version.tgz" "$nginx_sha256"
-    helm install ingress-nginx "$downloads/ingress-nginx-$nginx_version.tgz" --namespace ingress-nginx --create-namespace --wait --timeout 5m
+    # 流水线机器上的 AppArmor 不让 nginx 给自己的进程发信号（kill 回 13），它重新加载不了配置、一直起不来：这个 Pod 不套
+    helm install ingress-nginx "$downloads/ingress-nginx-$nginx_version.tgz" --namespace ingress-nginx --create-namespace --wait --timeout 5m \
+      --set controller.podSecurityContext.appArmorProfile.type=Unconfined
     ;;
   cilium)
     crds=$(fetch "https://github.com/kubernetes-sigs/gateway-api/releases/download/$gateway_api_version/standard-install.yaml" "$gateway_api_sha256")
