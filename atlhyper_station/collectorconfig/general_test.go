@@ -55,7 +55,7 @@ func TestPodInfo_SameNameInAnotherNamespace(t *testing.T) {
 		"只有名字":      {map[string]string{"k8s.pod.name": "db-0"}, "billing-db"}, // 分不出来，照旧取一个
 	} {
 		resource := maps.Clone(tc.own)
-		attachPod(attachPodInfo(), resource)
+		attachPod(attachPodInfo(), resource, "")
 		if resource["k8s.statefulset.name"] != tc.want {
 			t.Errorf("%s：补成了 %v", name, resource)
 		}

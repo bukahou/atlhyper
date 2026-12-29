@@ -19,7 +19,8 @@ import (
 type flowPoint struct {
 	name            string
 	resource, attrs map[string]string
-	noValue         bool // FLAG_NO_RECORDED_VALUE
+	noValue         bool   // FLAG_NO_RECORDED_VALUE
+	connection      string // 连过来的是哪个 Pod；空 = 地址对不上任何 Pod（宿主机网络的）
 }
 
 // runPipeline 一批数据点从头到尾走一条管道，得到送出去的
@@ -31,7 +32,7 @@ func runPipeline(t *testing.T, c config, pipelineID string, points []flowPoint) 
 	}
 	out := make([]flowPoint, len(points))
 	for i, p := range points {
-		out[i] = flowPoint{name: p.name, noValue: p.noValue, resource: cloned(p.resource), attrs: cloned(p.attrs)}
+		out[i] = flowPoint{name: p.name, noValue: p.noValue, connection: p.connection, resource: cloned(p.resource), attrs: cloned(p.attrs)}
 	}
 	for _, id := range pl.Processors {
 		switch p := c.Processors[id].(type) {
@@ -56,7 +57,7 @@ func runPipeline(t *testing.T, c config, pipelineID string, points []flowPoint) 
 			}
 		case k8sAttributes:
 			for i := range out {
-				attachPod(p, out[i].resource)
+				attachPod(p, out[i].resource, out[i].connection)
 			}
 		case memoryLimiter, unwritableFilter: // 不改数据；这里的数据点都有类型、都是刚采的
 		default:
@@ -82,14 +83,16 @@ var clusterPods = []map[string]string{
 }
 
 // attachPod 第一条各项都有值的规则说了算：按它找不到 Pod 时不再试下一条。
-// 连接的来源地址一直有（机器的地址），对不上任何 Pod
-func attachPod(p k8sAttributes, resource map[string]string) {
+// 连接的来源地址一直有；connection 是它对上的 Pod，空的是机器的地址，对不上
+func attachPod(p k8sAttributes, resource map[string]string, connection string) {
+	byConnection := false
 	var identifiers []string
 	for _, association := range p.PodAssociation {
 		identifiers = nil
 		for _, source := range association.Sources {
 			if source.From == "connection" {
-				return
+				byConnection = true
+				break
 			}
 			if resource[source.Name] == "" {
 				identifiers = nil
@@ -97,12 +100,15 @@ func attachPod(p k8sAttributes, resource map[string]string) {
 			}
 			identifiers = append(identifiers, source.Name)
 		}
-		if identifiers != nil {
+		if identifiers != nil || byConnection {
 			break
 		}
 	}
 	for _, pod := range clusterPods {
-		if slices.ContainsFunc(identifiers, func(key string) bool { return pod[key] != resource[key] }) || len(identifiers) == 0 {
+		if byConnection && (connection == "" || pod["k8s.pod.name"] != connection) {
+			continue
+		}
+		if !byConnection && (len(identifiers) == 0 || slices.ContainsFunc(identifiers, func(key string) bool { return pod[key] != resource[key] })) {
 			continue
 		}
 		for key, value := range pod {
@@ -110,8 +116,18 @@ func attachPod(p k8sAttributes, resource map[string]string) {
 				resource[key] = value
 			}
 		}
-		if resource["k8s.container.name"] != "" && resource[attributeImageTag] == "" {
-			resource[attributeImageTag] = "1.2.3"
+		for _, label := range p.Extract.Labels {
+			if value := pod["label "+label.Key]; value != "" && resource[label.TagName] == "" {
+				resource[label.TagName] = value
+			}
+		}
+		if resource["k8s.container.name"] != "" || pod["containers"] == "1" { // 只有一个容器的 Pod 不用说是哪个容器
+			if resource[attributeImageTag] == "" {
+				resource[attributeImageTag] = "1.2.3"
+			}
+			if image := pod["image"]; image != "" && resource[attributeImageName] == "" {
+				resource[attributeImageName] = image
+			}
 		}
 		return
 	}
@@ -148,13 +164,19 @@ func dropped(t *testing.T, f metricFilter, p flowPoint) bool {
 
 func transformed(t *testing.T, tr transform, p flowPoint) flowPoint {
 	t.Helper()
-	for _, group := range tr.Metrics {
+	return transformedBy(t, tr.Metrics, p)
+}
+
+func transformedBy(t *testing.T, groups []statementsGroup, p flowPoint) flowPoint {
+	t.Helper()
+	for _, group := range groups {
 		attrs := p.attrs
 		if group.Context == "resource" {
 			attrs = p.resource
 		}
 		for _, statement := range group.Statements {
-			if m := copyAttr.FindStringSubmatch(statement); m != nil {
+			if group.Context == "resource" && resourceStatement(t, statement, attrs) {
+			} else if m := copyAttr.FindStringSubmatch(statement); m != nil {
 				if value, ok := attrs[m[2]]; ok {
 					attrs[m[1]] = value
 				}

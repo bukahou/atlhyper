@@ -42,7 +42,9 @@ func (p StationParams) layout() config {
 		Receivers: components{receiverOTLP: receiveOTLP()},
 		Processors: components{
 			processorMemory:          limitMemory(p.Memory),
+			processorBeforePodInfo:   rememberOwnPlace(),
 			processorPodInfo:         attachPodInfo(),
+			processorAfterPodInfo:    dropForwarderPlace(),
 			processorResource:        stampResource(p.ClusterName),
 			processorHealthSpans:     dropHealthSpans(),
 			processorUnwritable:      dropUnwritable(p.ClickHouse.Retention),
@@ -58,12 +60,12 @@ func (p StationParams) layout() config {
 			Pipelines: map[string]pipeline{
 				"traces": {
 					Receivers:  []string{receiverOTLP},
-					Processors: []string{processorMemory, processorUnwritable, processorPodInfo, processorResource, processorHealthSpans},
+					Processors: []string{processorMemory, processorUnwritable, processorBeforePodInfo, processorPodInfo, processorAfterPodInfo, processorResource, processorHealthSpans},
 					Exporters:  []string{exporterClickHouse},
 				},
 				"logs": {
 					Receivers:  []string{receiverOTLP},
-					Processors: []string{processorMemory, processorUnwritable, processorPodInfo, processorResource},
+					Processors: []string{processorMemory, processorUnwritable, processorBeforePodInfo, processorPodInfo, processorAfterPodInfo, processorResource},
 					Exporters:  []string{exporterClickHouse},
 				},
 			},
@@ -83,7 +85,7 @@ func (p StationParams) layout() config {
 // 应用推来的按连接对上 Pod；抓来的没有连接、也不带 Pod 名，对不上就原样通过
 func addMetrics(c *config, opts ScrapeParams) {
 	receivers := []string{receiverOTLP}
-	processors := []string{processorMemory, processorUnwritable, processorPodInfo, processorKubeletAsIs, processorRestoreInstance}
+	processors := []string{processorMemory, processorUnwritable, processorBeforePodInfo, processorPodInfo, processorAfterPodInfo, processorKubeletAsIs, processorRestoreInstance}
 	var jobs []scrapeJob
 	if opts.CiliumEnvoy {
 		jobs = append(jobs, ciliumEnvoyJob())

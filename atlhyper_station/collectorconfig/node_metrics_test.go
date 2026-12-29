@@ -57,6 +57,13 @@ func pushedNodeMetric(t *testing.T, agent, station config) (resource, point map[
 		case resourceProcessor:
 			applyResource(p, resource)
 		case transform:
+			if id == processorBeforePodInfo || id == processorAfterPodInfo {
+				for _, statement := range p.Metrics[0].Statements {
+					if !resourceStatement(t, statement, resource) {
+						t.Fatalf("不认识的语句，这里的模拟要跟着改：%s", statement)
+					}
+				}
+			}
 			if id == processorRestoreInstance {
 				applyRestoreInstance(t, p, resource, point)
 			}

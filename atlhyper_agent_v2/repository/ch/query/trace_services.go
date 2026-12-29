@@ -120,6 +120,7 @@ func (r *traceRepository) readServices(ctx context.Context, query string, args [
 	if result == nil {
 		result = []apm.APMService{}
 	}
+	apm.DropForwardedPlaces(result)
 	return result, rows.Err()
 }
 

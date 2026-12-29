@@ -109,6 +109,7 @@ func servicesOf(g *gathered, w span) ([]apm.APMService, error) {
 		out = append(out, *row)
 	}
 	slices.SortFunc(out, func(a, b apm.APMService) int { return compareRefs(a.Ref(), b.Ref()) })
+	apm.DropForwardedPlaces(out)
 	return out, nil
 }
 

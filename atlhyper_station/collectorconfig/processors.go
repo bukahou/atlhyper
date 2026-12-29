@@ -22,7 +22,8 @@ type k8sAttributes struct {
 }
 
 type k8sExtract struct {
-	Metadata []string `json:"metadata"`
+	Metadata []string   `json:"metadata"`
+	Labels   []podLabel `json:"labels"`
 }
 
 type podAssociation struct {
@@ -40,7 +41,7 @@ const attributeImageTag = "container.image.tag"
 //
 //   - 对 Pod 的办法依次是：数据自己带的 Pod UID、命名空间加 Pod 名、只有 Pod 名、Pod IP、连过来的地址。哪一种的几项都有值就按它对，
 //     对不上也不再试下一种。只有名字的排在后面：两个命名空间里可以有同名的 Pod（StatefulSet 常见）。
-//     最后一种要在排队攒批（见 storeInClickHouse）之前，之后就没有连接了。
+//     最后一种要在排队攒批（见 storeInClickHouse）之前，之后就没有连接了；认出来的可能是客户自己的采集器，见 forwarded.go。
 //   - ⛔ 不加 filter.node_from_env_var：那是每台节点一个采集器时的写法，只有一个时加了就只认得自己那台节点上的 Pod。
 //   - 三种工作负载的名字都要：Agent 认服务落在哪，是按工作负载对 K8s 对象的。
 func attachPodInfo() k8sAttributes {
@@ -50,7 +51,8 @@ func attachPodInfo() k8sAttributes {
 			"k8s.pod.name", "k8s.pod.uid", "k8s.deployment.name", "k8s.statefulset.name", "k8s.daemonset.name",
 			"k8s.namespace.name", "k8s.node.name", "k8s.pod.start_time",
 			attributeImageTag, // 由 stampResource 当成版本
-		}},
+			attributeImageName,
+		}, Labels: readForwarderLabels()},
 		PodAssociation: []podAssociation{
 			byAttributes("k8s.pod.uid"),
 			byAttributes("k8s.namespace.name", "k8s.pod.name"),
@@ -178,6 +180,7 @@ func dropHealthSpans() spanFilter {
 
 type transform struct {
 	ErrorMode string            `json:"error_mode,omitempty"`
+	Traces    []statementsGroup `json:"trace_statements,omitempty"`
 	Metrics   []statementsGroup `json:"metric_statements,omitempty"`
 	Logs      []statementsGroup `json:"log_statements,omitempty"`
 }
