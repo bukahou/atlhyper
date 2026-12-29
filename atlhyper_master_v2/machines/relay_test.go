@@ -151,7 +151,7 @@ func TestRelay_TakeWaits(t *testing.T) {
 func TestRelay_Reserve(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := newRelay(time.Now)
-		if _, err := r.reserve("c1", "m1", 1); !errors.Is(err, errNoStation) {
+		if _, err := r.reserve("c1", "m1", agentproto.SignalMetrics, 1); !errors.Is(err, errNoStation) {
 			t.Errorf("没有 Station 来取过：%v", err)
 		}
 		polled := func(cluster string) {
@@ -164,7 +164,7 @@ func TestRelay_Reserve(t *testing.T) {
 		}
 		mustReserve := func(cluster, machine string, size int64) func() {
 			t.Helper()
-			release, err := r.reserve(cluster, machine, size)
+			release, err := r.reserve(cluster, machine, agentproto.SignalMetrics, size)
 			if err != nil {
 				t.Fatalf("%s %s %d：%v", cluster, machine, size, err)
 			}
@@ -172,7 +172,7 @@ func TestRelay_Reserve(t *testing.T) {
 		}
 		refused := func(what, cluster, machine string, size int64) {
 			t.Helper()
-			if _, err := r.reserve(cluster, machine, size); !errors.Is(err, errTooMuchHeld) {
+			if _, err := r.reserve(cluster, machine, agentproto.SignalMetrics, size); !errors.Is(err, errTooMuchHeld) {
 				t.Errorf("%s：%v", what, err)
 			}
 		}
@@ -191,9 +191,60 @@ func TestRelay_Reserve(t *testing.T) {
 		refused("合计满了", "c3", "m9", 1)
 
 		time.Sleep(stationGoneAfter + time.Second)
-		if _, err := r.reserve("c3", "m1", 1); !errors.Is(err, errNoStation) {
+		if _, err := r.reserve("c3", "m1", agentproto.SignalMetrics, 1); !errors.Is(err, errNoStation) {
 			t.Errorf("Station 不来取了：%v", err)
 		}
+	})
+}
+
+// 日志再多，指标照样收得下、先被取走：一台机器上各占各的，一个集群与合计里日志只用得到一半
+func TestRelay_LogsDoNotCrowdOutMetrics(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		r := newRelay(time.Now)
+		for _, c := range []string{"c1", "c2", "c3"} {
+			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+			r.take(ctx, c)
+			cancel()
+		}
+		reserve := func(cluster, machine, signal string) error {
+			_, err := r.reserve(cluster, machine, signal, maxHeldPerMachine)
+			return err
+		}
+		full := maxHeldPerCluster / maxHeldPerMachine
+		for i := range full / 2 {
+			if err := reserve("c1", fmt.Sprint("m", i), agentproto.SignalLogs); err != nil {
+				t.Fatalf("第 %d 台的日志：%v", i, err)
+			}
+		}
+		if err := reserve("c1", "m9", agentproto.SignalLogs); !errors.Is(err, errTooMuchHeld) {
+			t.Errorf("日志占过了一个集群的一半：%v", err)
+		}
+		for i := range full / 2 {
+			if err := reserve("c1", fmt.Sprint("m", i), agentproto.SignalMetrics); err != nil {
+				t.Errorf("第 %d 台的指标收不下了：%v", i, err)
+			}
+		}
+		for i := range full / 2 {
+			if err := reserve("c2", fmt.Sprint("m", i), agentproto.SignalLogs); err != nil {
+				t.Fatalf("别的集群的日志：%v", err)
+			}
+		}
+		if err := reserve("c3", "m1", agentproto.SignalLogs); !errors.Is(err, errTooMuchHeld) {
+			t.Errorf("日志占过了合计的一半：%v", err)
+		}
+		if err := reserve("c3", "m1", agentproto.SignalMetrics); err != nil {
+			t.Errorf("指标收不下了：%v", err)
+		}
+
+		for i, signal := range []string{agentproto.SignalLogs, agentproto.SignalLogs, agentproto.SignalMetrics, agentproto.SignalMetrics} {
+			b := batchOf(fmt.Sprintf("b%d", i), "m1", 10)
+			b.Signal = signal
+			sending(t.Context(), r, "c1", b)
+		}
+		if got := ids(r.take(t.Context(), "c1")); got != "[b2 b3 b0 b1]" {
+			t.Errorf("取到 %s", got)
+		}
+		time.Sleep(time.Minute)
 	})
 }
 

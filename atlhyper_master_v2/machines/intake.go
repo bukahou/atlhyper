@@ -72,7 +72,7 @@ func (in *intake) receive(ctx context.Context, m Machine, up Upload) UploadResul
 	if size < 0 {
 		size = maxBatchBytes // 没写多大：先按最大的占着，读完就知道了
 	}
-	release, err := in.relay.reserve(m.ClusterID, m.ID, size)
+	release, err := in.relay.reserve(m.ClusterID, m.ID, up.Signal, size)
 	if errors.Is(err, errNoStation) {
 		return UploadNoStation
 	} else if err != nil {

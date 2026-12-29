@@ -190,7 +190,7 @@ func TestReceive(t *testing.T) {
 		if last.MachineID != m.ID || last.MachineName != "backup-01" || last.Signal != agentproto.SignalMetrics || last.ContentEncoding != "gzip" || string(last.Body) != "stored" {
 			t.Errorf("交给 Station 的：%+v", last)
 		}
-		if held := s.intake.relay.held; held != 0 {
+		if held := s.intake.relay.held; held.all != 0 {
 			t.Errorf("都回答完了还占着 %d 字节", held)
 		}
 	})
@@ -231,7 +231,7 @@ func TestReceive_Limits(t *testing.T) {
 			t.Errorf("同时来的太多：%v，记着 %d 个", got, s.intake.active.Load())
 		}
 		s.intake.active.Store(0)
-		if held := s.intake.relay.held; held != 0 {
+		if held := s.intake.relay.held; held.all != 0 {
 			t.Errorf("都回答完了还占着 %d 字节", held)
 		}
 	})
