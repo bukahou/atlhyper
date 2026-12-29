@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -80,7 +81,7 @@ type nodeForModel struct {
 	Name             string     `json:"name"`
 	Role             string     `json:"role"`
 	Status           string     `json:"status"`
-	CPUPct           float64    `json:"cpuPct"`
+	CPUPct           *float64   `json:"cpuPct"` // 不知道时为 null，⛔ 不给 0
 	CPULoadPerCore   *float64   `json:"cpuLoadPerCore"`
 	MemoryPct        float64    `json:"memoryPct"`
 	MemoryTotalBytes int64      `json:"memoryTotalBytes"`
@@ -92,6 +93,8 @@ type nodeForModel struct {
 	NIC nicForModel `json:"nic"`
 	// Unavailable 这一轮没采到的部分（cpu / memory / disk …）：对应的数不是真实读数
 	Unavailable []string `json:"unavailable,omitempty"`
+	// CPUPending CPU 用量还没有数（刚接上，要两次采样才算得出）：过一会儿再查就有
+	CPUPending bool `json:"cpuPending,omitempty"`
 }
 
 type nicForModel struct {
@@ -166,8 +169,11 @@ func queryNodes(ctx context.Context, src NodeMetricsReader, clusterID, name stri
 }
 
 func nodeOf(v *model.NodeMetricsView) nodeForModel {
-	n := nodeForModel{Name: v.NodeName, Role: v.Role, Status: v.Status.Code, CPUPct: v.CPU.UsagePct, CPULoadPerCore: v.CPULoadPerCore,
-		MemoryPct: v.Memory.UsagePct, MemoryTotalBytes: v.Memory.TotalBytes, CPUTempC: v.Temperature.CPUTempC, Pods: v.Pods, NIC: nicOf(v.NIC), Unavailable: v.Unavailable}
+	n := nodeForModel{Name: v.NodeName, Role: v.Role, Status: v.Status.Code, CPULoadPerCore: v.CPULoadPerCore,
+		MemoryPct: v.Memory.UsagePct, MemoryTotalBytes: v.Memory.TotalBytes, CPUTempC: v.Temperature.CPUTempC, Pods: v.Pods, NIC: nicOf(v.NIC), Unavailable: v.Unavailable, CPUPending: slices.Contains(v.Pending, metrics.SectionCPU)}
+	if v.HasRates(metrics.SectionCPU) {
+		n.CPUPct = &v.CPU.UsagePct
+	}
 	for i, d := range v.Disks {
 		disk := nodeDisk{Mount: d.MountPoint, UsagePct: d.UsagePct, TotalBytes: d.TotalBytes, AvailBytes: d.AvailBytes}
 		if v.PrimaryDiskIndex != nil && *v.PrimaryDiskIndex == i {

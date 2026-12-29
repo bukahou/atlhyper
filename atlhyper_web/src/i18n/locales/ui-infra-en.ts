@@ -31,6 +31,7 @@ export const infraEn: typeof infraZh = {
   stats: {
     cpu: "CPU",
     cpuNote: "{cores} {cores|core|cores} total, {pct}% requested",
+    cpuNotYet: "No value yet. Check back in 30 seconds",
     memory: "Memory",
     memoryNote: "{total} total, {pct}% requested",
     disk: "Disk",
@@ -50,6 +51,8 @@ export const infraEn: typeof infraZh = {
     empty: "No node metrics yet.",
     emptyUnheard: "No node metrics yet. Every node has an Agent, so most likely the Agents cannot reach the Station: check the collector log of any Agent.",
     noReading: "—",
+    /** 刚开始采，要两次采样才算得出 */
+    notYet: "No value yet",
   },
   nic: {
     tags: { dropped: "{n} {n|disconnect|disconnects}", down: "Disconnected", steady: "Steady", unlinked: "Not connected", unknown: "Unknown" },

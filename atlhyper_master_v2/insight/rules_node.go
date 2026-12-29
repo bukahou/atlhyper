@@ -70,7 +70,7 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 			out.Headline, nic = *nic, nil
 			out.Tone = model.ToneWarn
 		}
-		out.Detail = append(out.Detail, model.NewPhrase(CodeNodeUsage, map[string]any{"cpuPct": round1(node.CPU.UsagePct), "memoryPct": round1(node.Memory.UsagePct)}))
+		out.Detail = append(out.Detail, nodeUsagePhrase(node))
 	}
 
 	if nic != nil {
@@ -139,4 +139,17 @@ func nicPhrase(v model.NodeNICView) *model.Phrase {
 	}
 	p := model.NewPhrase(code, params)
 	return &p
+}
+
+// nodeUsagePhrase CPU、内存用了多少；CPU 还没有数、没采到时只说内存，⛔ 不写 0%
+func nodeUsagePhrase(node *model.NodeMetricsView) model.Phrase {
+	params := map[string]any{"memoryPct": round1(node.Memory.UsagePct)}
+	switch {
+	case node.HasRates(metrics.SectionCPU):
+		params["cpuPct"] = round1(node.CPU.UsagePct)
+		return model.NewPhrase(CodeNodeUsage, params)
+	case slices.Contains(node.Pending, metrics.SectionCPU):
+		return model.NewPhrase(CodeNodeUsageCPUPending, params)
+	}
+	return model.NewPhrase(CodeNodeMemoryUsage, params)
 }

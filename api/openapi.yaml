@@ -16271,7 +16271,11 @@ components:
       - pods
       - namespaces
       - nodeMetricsOverdue
+      - cpuPending
       properties:
+        cpuPending:
+          description: 各台节点的 CPU 用量都还没有数（刚开始采，要两次采样才算得出），这时 avgCpuPct、maxCpuPct 为 null
+          type: boolean
         nodeMetricsOverdue:
           description: 各台节点上装了 Agent、该送到了，却一台节点的读数都没有：多半是它们连不到 Station。没有装、旧版 Station 为 false
           type: boolean
@@ -27006,12 +27010,15 @@ components:
       - infra.nodes_no_reading
       - infra.no_readings
       - infra.agents_unheard
+      - infra.cpu_pending
       - node.memory_tight
       - node.pressure_from
       - node.disk
       - node.ok
       - node.no_reading
       - node.usage
+      - node.usage_cpu_pending
+      - node.memory_usage
       - node.pod_restarting
       - node.pod_restarted_at
       - node.others_restarted
@@ -28963,6 +28970,11 @@ components:
           type: string
         unavailable:
           description: 本次采集中查询失败的项（cpu / memory / disks / networks / hardware …）；列出的项一律按「无数据」显示，⛔ 不当作零值
+          items:
+            type: string
+          type: array
+        pending:
+          description: 还没有数的项（cpu / disks / networks / psi / vmstat）——里面靠两次采样算出来的（用量占比、每秒多少）还算不出，刚接上的头一分钟就是这样；写「还没有数」，⛔ 不当作零值。同一项里的瞬时值（负载、磁盘占用）照常。没有时不给
           items:
             type: string
           type: array

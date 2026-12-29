@@ -162,34 +162,6 @@ func ElevatedLogServices(results []*aiops.AnomalyResult) []string {
 	return keys
 }
 
-// extractEnhancedNodeMetrics 从 OTel MetricsNodes 提取深度 Node 指标（磁盘 + PSI）
-func extractEnhancedNodeMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
-	if otel == nil || len(otel.MetricsNodes) == 0 {
-		return nil
-	}
-
-	var points []aiops.MetricDataPoint
-	for i := range otel.MetricsNodes {
-		node := &otel.MetricsNodes[i]
-		key := aiops.EntityKey("_cluster", "node", node.NodeName)
-
-		// 磁盘使用率（主磁盘）
-		if disk := node.GetPrimaryDisk(); disk != nil {
-			points = append(points, aiops.MetricDataPoint{
-				EntityKey: key, MetricName: "disk_usage", Value: disk.UsagePct,
-			})
-		}
-
-		// PSI 指标
-		points = append(points,
-			aiops.MetricDataPoint{EntityKey: key, MetricName: "psi_cpu", Value: node.PSI.CPUSomePct},
-			aiops.MetricDataPoint{EntityKey: key, MetricName: "psi_memory", Value: node.PSI.MemSomePct},
-			aiops.MetricDataPoint{EntityKey: key, MetricName: "psi_io", Value: node.PSI.IOSomePct},
-		)
-	}
-	return points
-}
-
 // ==================== 确定性异常 ====================
 
 // ExtractOTelDeterministicAnomalies 从 OTelSnapshot 提取确定性异常

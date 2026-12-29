@@ -49,6 +49,19 @@ func TestNodeInsight_HardwareNotChecked(t *testing.T) {
 	}
 }
 
+// 头一分钟 CPU 还算不出来：只说内存，写明 CPU 还没有数，⛔ 不写「CPU 用了 0%」；没采到的不提
+func TestNodeInsight_CPUPending(t *testing.T) {
+	v := view("node-1", model.ToneOK, model.NodeStatusOK, 44)
+	v.Pending = []string{metrics.SectionCPU}
+	if d := nodeInsight(&v, nil, nil, testNow).Detail; d[0].Code != CodeNodeUsageCPUPending || asJSON(t, d[0].Params) != `{"memoryPct":44}` {
+		t.Errorf("还没有数：%s", asJSON(t, d))
+	}
+	v.Pending, v.Unavailable = nil, []string{metrics.SectionCPU}
+	if d := nodeInsight(&v, nil, nil, testNow).Detail; d[0].Code != CodeNodeMemoryUsage || asJSON(t, d[0].Params) != `{"memoryPct":44}` {
+		t.Errorf("没采到：%s", asJSON(t, d))
+	}
+}
+
 // 重启最多的点名之后：另外也重启过的单独说几个，其余没重启过的再说几个；已结束的 Pod 不算（与节点表的 Pod 数同一口径）
 func TestNodeInsight_OthersRestartedCounted(t *testing.T) {
 	v := view("node-4", model.ToneOK, model.NodeStatusOK, 44)

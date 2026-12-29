@@ -59,8 +59,10 @@ func buildHardwareRow(nm *metrics.NodeMetrics) model.HardwareRow {
 		ProfileLabel: th.label,
 		Sensors:      sensorCells(nm.Temperature.Sensors, th),
 	}
-	if !un[metrics.SectionCPU] {
+	if nm.HasRates(metrics.SectionCPU) {
 		row.CPUUsage = usageCell(nm.CPU.UsagePct)
+	}
+	if !un[metrics.SectionCPU] {
 		row.CPUFreq = freqCell(nm.CPU)
 	}
 	if !un[metrics.SectionMemory] {
@@ -80,8 +82,6 @@ func buildHardwareRow(nm *metrics.NodeMetrics) model.HardwareRow {
 	}
 	if !un[metrics.SectionHardware] {
 		row.Undervolt = undervoltCell(nm.Hardware)
-	}
-	if !un[metrics.SectionHardware] {
 		row.Fan = fanCell(nm.Hardware, row.CPUTemp)
 	}
 	// overall 覆盖矩阵里出现的每一列 —— 表里看得到 CPU 100%，overall 就不能是 good

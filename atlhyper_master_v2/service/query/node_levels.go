@@ -23,7 +23,7 @@ func (q *OTelQuery) ListNodeMetricsViews(_ context.Context, clusterID string) ([
 	return buildNodeViews(snap, readings), nil
 }
 
-// nodeMetricsView 单节点：采集项没采到的读数等级为 unknown，⛔ 不按零值判成正常
+// nodeMetricsView 单节点：采集项没采到、还没有数的读数等级为 unknown，⛔ 不按零值判成正常
 func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
 	un := unavailableSections(nm)
 	view := model.NodeMetricsView{NodeMetrics: withEmptyArrays(*nm), NIC: nodeNICView(nm)}
@@ -45,9 +45,11 @@ func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
 		FileFD: model.HardwareUnknown, Conntrack: model.HardwareUnknown,
 		ProcsBlocked: model.HardwareUnknown, TimeSync: model.HardwareUnknown, Entropy: model.HardwareUnknown,
 	}
-	if !un[metrics.SectionCPU] {
+	if nm.HasRates(metrics.SectionCPU) {
 		lv.CPU = model.ResourceLevel(nm.CPU.UsagePct)
 		lv.IOWait = model.WarnWhen(nm.CPU.IOWaitPct > iowaitWarnPct)
+	}
+	if !un[metrics.SectionCPU] {
 		if nm.CPU.Cores > 0 {
 			perCore := hwRound(nm.CPU.Load1/float64(nm.CPU.Cores), 2)
 			view.CPULoadPerCore = &perCore
@@ -69,17 +71,20 @@ func nodeMetricsView(nm *metrics.NodeMetrics) model.NodeMetricsView {
 		lv.Disks[i] = model.NodeDiskLevels{
 			Usage:  model.ResourceLevel(d.UsagePct),
 			Inode:  model.ResourceLevel(d.InodeUsagePct),
-			IOUtil: model.ResourceLevel(d.IOUtilPct),
+			IOUtil: model.HardwareUnknown,
+		}
+		if nm.HasRates(metrics.SectionDisks) {
+			lv.Disks[i].IOUtil = model.ResourceLevel(d.IOUtilPct)
 		}
 	}
-	if !un[metrics.SectionPSI] {
+	if nm.HasRates(metrics.SectionPSI) {
 		psi := func(v float64) model.HardwareStatus { return model.LevelByThreshold(v, psiWarnPct, psiCritPct) }
 		lv.PSI = model.NodePSILevels{
 			CPUSome: psi(nm.PSI.CPUSomePct), MemSome: psi(nm.PSI.MemSomePct), MemFull: psi(nm.PSI.MemFullPct),
 			IOSome: psi(nm.PSI.IOSomePct), IOFull: psi(nm.PSI.IOFullPct),
 		}
 	}
-	if !un[metrics.SectionVMStat] {
+	if nm.HasRates(metrics.SectionVMStat) {
 		// 有换页就值得看一眼（K8s 节点默认不开 swap）
 		lv.VMStat = model.NodeVMStatLevels{
 			MajorFaults: model.CritWhen(nm.VMStat.PgMajFaultPerSec > majorFaultCritPerSec),

@@ -8,8 +8,8 @@ import (
 	"AtlHyper/model_v3/metrics"
 )
 
-// fillNetworks 填充网络指标
-func (r *metricsRepository) fillNetworks(ctx context.Context, ip string, nm *metrics.NodeMetrics) error {
+// fillNetworks 填充网络指标；rated = 收发算得出来（要两次采样）
+func (r *metricsRepository) fillNetworks(ctx context.Context, ip string, nm *metrics.NodeMetrics) (rated bool, err error) {
 	skips := newScanSkips("fillNetworks")
 	defer skips.report()
 	// 网络状态 (gauge)
@@ -26,7 +26,7 @@ func (r *metricsRepository) fillNetworks(ctx context.Context, ip string, nm *met
 	`
 	rows, err := r.client.Query(ctx, query, ip)
 	if err != nil {
-		return err
+		return rated, err
 	}
 	defer rows.Close()
 
@@ -61,7 +61,7 @@ func (r *metricsRepository) fillNetworks(ctx context.Context, ip string, nm *met
 	`
 	rateRows, err := r.client.Query(ctx, rateQuery, ip)
 	if err != nil {
-		return err
+		return rated, err
 	}
 	defer rateRows.Close()
 
@@ -71,6 +71,7 @@ func (r *metricsRepository) fillNetworks(ctx context.Context, ip string, nm *met
 		if err := rateRows.Scan(&iface, &metricName, &rate); err != nil {
 			continue
 		}
+		rated = true
 		n, ok := ifMap[iface]
 		if !ok {
 			n = &metrics.NodeNetwork{Interface: iface}
@@ -100,5 +101,5 @@ func (r *metricsRepository) fillNetworks(ctx context.Context, ip string, nm *met
 	for _, n := range ifMap {
 		nm.Networks = append(nm.Networks, *n)
 	}
-	return nil
+	return rated, nil
 }

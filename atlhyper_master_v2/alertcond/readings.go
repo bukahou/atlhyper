@@ -223,7 +223,7 @@ func nodeValue(n *metrics.NodeMetrics, metric string) (float64, bool) {
 	missing := func(section string) bool { return slices.Contains(n.Unavailable, section) }
 	switch metric {
 	case "node.cpu":
-		return n.CPU.UsagePct, !missing(metrics.SectionCPU)
+		return n.CPU.UsagePct, n.HasRates(metrics.SectionCPU)
 	case "node.memory":
 		return n.Memory.UsagePct, !missing(metrics.SectionMemory)
 	case "node.disk":

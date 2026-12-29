@@ -1,6 +1,8 @@
 package query
 
 import (
+	"slices"
+
 	"AtlHyper/atlhyper_master_v2/model"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
@@ -88,6 +90,9 @@ func nodeUsage(snap *cluster.ClusterSnapshot, readings []metrics.NodeMetrics) *m
 			return &model.NodeUsage{TotalNodes: nodesInK8s(snap), OnlineNodes: nodesReady(snap)}
 		}
 		usage := model.NodeUsageOf(*snap.OTel.MetricsSummary)
+		if len(readings) > 0 && !slices.ContainsFunc(readings, func(n metrics.NodeMetrics) bool { return n.HasRates(metrics.SectionCPU) }) {
+			usage.AvgCPUPct, usage.MaxCPUPct = nil, nil // 一台都还不知道：不是 0%
+		}
 		return &usage
 	}
 	var measured []metrics.NodeMetrics
@@ -102,6 +107,18 @@ func nodeUsage(snap *cluster.ClusterSnapshot, readings []metrics.NodeMetrics) *m
 	usage := model.NodeUsageOf(*metrics.SummarizeNodes(measured))
 	usage.TotalNodes, usage.OnlineNodes = nodesInK8s(snap), nodesReady(snap)
 	return &usage
+}
+
+// cpuPending 各台的 CPU 都还没有数（刚装好的头一分钟）；有一台有数、或是没采到的不算
+func cpuPending(readings []metrics.NodeMetrics) bool {
+	waiting := false
+	for i := range readings {
+		if readings[i].HasRates(metrics.SectionCPU) {
+			return false
+		}
+		waiting = waiting || slices.Contains(readings[i].Pending, metrics.SectionCPU)
+	}
+	return waiting
 }
 
 // nodesInK8s K8s 里有几台节点；一台都没列到（这一轮没采到）时为 nil：不知道，不是 0 台

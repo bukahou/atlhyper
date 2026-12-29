@@ -41,7 +41,7 @@ func (r *metricsRepository) buildNodeMetrics(ctx context.Context, ip, nodeName s
 	// 「数据不完整，别信」优于「部分是真的但你分不清哪部分」。
 	var wg sync.WaitGroup
 	var mu sync.Mutex
-	var unavailable []string
+	var unavailable, pending []string
 
 	markFailed := func(err error, sections ...string) {
 		if err == nil {
@@ -52,12 +52,23 @@ func (r *metricsRepository) buildNodeMetrics(ctx context.Context, ip, nodeName s
 		mu.Unlock()
 	}
 
+	// 靠两次采样算的几类：查到了、但还算不出来的记下，不留着零值当 0
+	markRated := func(section string, rated bool, err error) {
+		markFailed(err, section)
+		if err == nil && !rated {
+			mu.Lock()
+			pending = append(pending, section)
+			mu.Unlock()
+		}
+	}
+
 	wg.Add(9) // TCP / System 已并入 fillScalarGauges
 
 	// CPU
 	go func() {
 		defer wg.Done()
-		markFailed(r.fillCPU(ctx, ip, nm), metrics.SectionCPU)
+		rated, err := r.fillCPU(ctx, ip, nm)
+		markRated(metrics.SectionCPU, rated, err)
 	}()
 
 	// 标量 gauge：内存 / TCP / 系统资源 / OOM / 欠压 / 开机时间
@@ -71,13 +82,15 @@ func (r *metricsRepository) buildNodeMetrics(ctx context.Context, ip, nodeName s
 	// Disk
 	go func() {
 		defer wg.Done()
-		markFailed(r.fillDisks(ctx, ip, nm), metrics.SectionDisks)
+		rated, err := r.fillDisks(ctx, ip, nm)
+		markRated(metrics.SectionDisks, rated, err)
 	}()
 
 	// Network
 	go func() {
 		defer wg.Done()
-		markFailed(r.fillNetworks(ctx, ip, nm), metrics.SectionNetworks)
+		rated, err := r.fillNetworks(ctx, ip, nm)
+		markRated(metrics.SectionNetworks, rated, err)
 	}()
 
 	// Temperature
@@ -95,13 +108,15 @@ func (r *metricsRepository) buildNodeMetrics(ctx context.Context, ip, nodeName s
 	// PSI
 	go func() {
 		defer wg.Done()
-		markFailed(r.fillPSI(ctx, ip, nm), metrics.SectionPSI)
+		rated, err := r.fillPSI(ctx, ip, nm)
+		markRated(metrics.SectionPSI, rated, err)
 	}()
 
 	// VMStat + Softnet
 	go func() {
 		defer wg.Done()
-		markFailed(r.fillVMStat(ctx, ip, nm), metrics.SectionVMStat)
+		rated, err := r.fillVMStat(ctx, ip, nm)
+		markRated(metrics.SectionVMStat, rated, err)
 	}()
 
 	// Uptime + Kernel + machine
@@ -116,6 +131,9 @@ func (r *metricsRepository) buildNodeMetrics(ctx context.Context, ip, nodeName s
 
 	nm.HardwareProfile = metrics.DetectHardwareProfile(machine, chipNames)
 	ensureNodeMetricsSlices(nm)
+
+	sort.Strings(pending)
+	nm.Pending = pending
 
 	// 采集失败显式声明（错误驱动，替代旧的零值启发式 detectMissingParts）。
 	// 消费方据此把缺失格渲染为「无数据」而非绿色 0.0%。

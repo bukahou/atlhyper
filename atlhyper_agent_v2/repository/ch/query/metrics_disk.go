@@ -30,13 +30,13 @@ const nodeDisksNowQuery = `
 		HAVING total > 0
 	`
 
-// fillDisks 填充磁盘指标
-func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metrics.NodeMetrics) error {
+// fillDisks 填充磁盘指标；rated = 读写算得出来（要两次采样）
+func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metrics.NodeMetrics) (rated bool, err error) {
 	skips := newScanSkips("fillDisks")
 	defer skips.report()
 	rows, err := r.client.Query(ctx, nodeDisksNowQuery, ip)
 	if err != nil {
-		return err
+		return rated, err
 	}
 	defer rows.Close()
 
@@ -83,7 +83,7 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 	`
 	ioRows, err := r.client.Query(ctx, ioQuery, ip)
 	if err != nil {
-		return err
+		return rated, err
 	}
 	defer ioRows.Close()
 
@@ -100,6 +100,7 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 		if err := ioRows.Scan(&device, &metricName, &rate); err != nil {
 			continue
 		}
+		rated = true
 		if !isWholeBlockDevice(device) {
 			continue // 分区级记录已包含在整盘行里
 		}
@@ -157,7 +158,7 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 	for _, d := range fsDisks {
 		nm.Disks = append(nm.Disks, *d)
 	}
-	return nil
+	return rated, nil
 }
 
 // normalizeBlockDevice 把文件系统的设备名归一到 diskstats 用的块设备名。

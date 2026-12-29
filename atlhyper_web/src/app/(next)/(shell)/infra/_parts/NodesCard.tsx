@@ -43,6 +43,7 @@ export function NodesCard({ query, summary }: { query: UseQueryResult<NodeMetric
             ]}
             rows={nodes.map((n) => {
               const missing = new Set(n.unavailable ?? []);
+              const cpuNotYet = n.pending?.includes("cpu"); // 刚接上：CPU 要两次采样才算得出
               const disk = n.primaryDiskIndex === null ? null : n.disks[n.primaryDiskIndex];
               const tone = toneOf(n.status.tone);
               const nic = nicTag(n.nic, t.ui.infra.nic);
@@ -58,7 +59,7 @@ export function NodesCard({ query, summary }: { query: UseQueryResult<NodeMetric
                     </span>
                   ),
                   role: <span className="mut2">{s.roles[n.role] ?? s.noReading}</span>,
-                  cpu: missing.has("cpu") ? s.noReading : <SparkValue values={n.series?.cpu ?? []}>{Math.round(n.cpu.usagePct)}%</SparkValue>,
+                  cpu: missing.has("cpu") ? s.noReading : cpuNotYet ? <span className="mut2">{s.notYet}</span> : <SparkValue values={n.series?.cpu ?? []}>{Math.round(n.cpu.usagePct)}%</SparkValue>,
                   memory: missing.has("memory") ? s.noReading : <SparkValue values={n.series?.memory ?? []} tone={memTone}>{Math.round(n.memory.usagePct)}%</SparkValue>,
                   disk: !disk || missing.has("disks") ? s.noReading : <MeterValue value={disk.usagePct} tone={n.status.code === "disk" ? tone : ""}>{Math.round(disk.usagePct)}%</MeterValue>,
                   temp: missing.has("temperature") ? s.noReading : <span className="num">{Math.round(n.temperature.cpuTempC)} °C</span>,
