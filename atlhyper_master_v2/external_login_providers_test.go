@@ -194,6 +194,34 @@ func TestExternalLogin_SwitchingToSeveralProvidersKeepsThePeople(t *testing.T) {
 	}
 }
 
+// 不说邮箱验证过没有的那一家：写了信任的域名，预先批准的人才直接进得来；没写就不信，等批准
+func TestExternalLogin_TrustedDomains(t *testing.T) {
+	for label, c := range map[string]struct {
+		trusted config.DomainList
+		email   string
+		want    string
+	}{
+		"信任的域名":       {config.DomainList{"example.com"}, "Alice@Example.com", ""},
+		"没写":          {nil, "alice@example.com", externallogin.ReasonApplied},
+		"别的域名":        {config.DomainList{"example.com"}, "alice@evil-example.com", externallogin.ReasonApplied},
+		"信任的是它的上一级域名": {config.DomainList{"example.com"}, "alice@sub.example.com", externallogin.ReasonApplied},
+	} {
+		t.Run(label, func(t *testing.T) {
+			up, front := fakeupstream.New(t), &unverifiedUpstream{}
+			front.unverified.Store(true)
+			corp := fakeProvider("corp", up)
+			corp.Issuer, corp.TrustedDomains = front.serve(t, up.URL), c.trusted
+			r := newExternalLoginRig(t, withProviders(corp))
+			r.waitButtons("corp Corp 能用")
+			r.preapprove(c.email, 2)
+			l := r.newBrowser().via("corp", up, conformance.TestUser{Key: "sub-alice", Email: c.email, Name: "Alice"}, "")
+			if l.Get("error") != c.want || (l.Get("ok") == "1") != (c.want == "") {
+				t.Fatalf("%v，want %q", l.Values, c.want)
+			}
+		})
+	}
+}
+
 // signedInAgo 他全部的登录与最近一次登录都是 d 之前的（真的等不了这么多天）
 func (r *externalLoginRig) signedInAgo(userID int64, d time.Duration) {
 	r.t.Helper()

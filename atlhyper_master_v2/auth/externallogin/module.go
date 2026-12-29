@@ -55,7 +55,7 @@ func NewExternalLogin(cfg Config) (*ExternalLogin, error) {
 		Secret:      cfg.CookieSecret,
 		Upstreams:   upstreams,
 		Accounts:    accountsOfUpstreams{&socialAccounts{repo: cfg.Accounts}, m.nameOfKey},
-		Policy:      account.Policy{Admit: cfg.Allowed.admit}, // 用户名用内核的默认：不起
+		Policy:      account.Policy{Admit: m.admit}, // 用户名用内核的默认：不起
 		AfterSignIn: m.succeeded,
 		Failed:      m.failed,
 		Pages:       errorPages{},

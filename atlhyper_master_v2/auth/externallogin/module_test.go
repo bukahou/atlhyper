@@ -156,7 +156,7 @@ func TestAllowList(t *testing.T) {
 		{list, "@example.com", true, false},
 		{list, "", true, false},
 	} {
-		if got := c.list.admit(context.Background(), account.UpstreamIdentity{Email: c.email, EmailVerified: c.verified}); got != c.want {
+		if got := (&ExternalLogin{cfg: Config{Allowed: c.list}}).admit(context.Background(), account.UpstreamIdentity{Email: c.email, EmailVerified: c.verified}); got != c.want {
 			t.Errorf("%q（验证过 = %v）= %v，want %v", c.email, c.verified, got, c.want)
 		}
 	}

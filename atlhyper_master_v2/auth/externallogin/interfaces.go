@@ -6,6 +6,7 @@
 // github.com/bukahou/akasha/pkg/idp/sociallogin；本包只做本系统自己的几件：
 //
 //   - accounts.go   第三方账号的存储（实现内核的 account.Store），只看得见第三方那一种
+//   - trusted_email.go 哪些邮箱信得过
 //   - admission.go  谁能来申请（允许名单）
 //   - approval.go   第一次来的人要管理员批准；预先批准的直接进
 //   - outcome.go    成功建登录会话、失败带原因码回页面
@@ -65,6 +66,8 @@ type Provider struct {
 	IdentityKey  string
 	ClientID     string
 	ClientSecret string
+	// TrustedDomains 上游没说验证过时，哪些域名的邮箱也算数（小写，不含子域名）；空 = 只认说验证过的
+	TrustedDomains []string
 }
 
 // Config 装配外部登录要的

@@ -52,7 +52,7 @@ func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externall
 	var providers []externallogin.Provider
 	for _, p := range cfg.OIDC.Providers() {
 		providers = append(providers, externallogin.Provider{ID: p.Name, DisplayName: p.DisplayName, Issuer: p.Issuer, IdentityKey: p.IdentityIssuer(),
-			ClientID: p.ClientID, ClientSecret: p.ClientSecret})
+			ClientID: p.ClientID, ClientSecret: p.ClientSecret, TrustedDomains: p.TrustedDomains})
 	}
 	return externallogin.Config{
 		PublicURL: cfg.Server.PublicURL, Providers: providers, CookieSecret: cfg.OIDC.CookieSecret,

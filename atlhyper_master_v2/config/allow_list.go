@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// EmailList、DomainList 外部登录的允许名单，逗号分隔、不分大小写。
-// 写了却一项都读不出来、或有一项不像邮箱 / 域名时报错：⛔ 不当成没填（没填 = 谁都能来申请）
+// EmailList、DomainList 一串邮箱、一串域名（外部登录的允许名单与信任的域名），逗号分隔、不分大小写。
+// 写了却一项都读不出来、或有一项不像邮箱 / 域名时报错：⛔ 不当成没填（允许名单没填 = 谁都能来申请）
 type (
 	EmailList  []string
 	DomainList []string
@@ -43,7 +43,7 @@ func allowList(text, want string, valid func(string) bool) ([]string, error) {
 		items = append(items, item)
 	}
 	if len(items) == 0 {
-		return nil, fmt.Errorf("里面一项都没有；要填%s，不限制就把这个变量去掉", want)
+		return nil, fmt.Errorf("里面一项都没有；要填%s，不用这一项就把这个变量去掉", want)
 	}
 	return items, nil
 }
