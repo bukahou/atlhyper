@@ -14,6 +14,7 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/model_v3/agentproto"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
@@ -49,4 +50,12 @@ type PlatformCheckService interface {
 	CheckOnce(ctx context.Context)
 	// Latest 最近一轮的结果（不可改）；还没查完第一轮时 CheckedAt 为零值
 	Latest() *cluster.PlatformChecks
+}
+
+// MachineIntakeService 不在 K8s 里的机器送来的数据交给采集器
+type MachineIntakeService interface {
+	// Ready 采集器现在有没有收它们的地方
+	Ready(ctx context.Context) bool
+	// Forward 几批都交出去，各自怎样了（次序与 batches 一样）
+	Forward(ctx context.Context, batches []agentproto.MachineBatch) []agentproto.MachineReceipt
 }

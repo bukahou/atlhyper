@@ -76,6 +76,9 @@ type Scheduler struct {
 	masterGw    gateway.MasterGateway
 	probeSvc    service.ProbeService         // 可选，nil = 不探测
 	platformSvc service.PlatformCheckService // 可选，nil = 不查集群底层
+	// 可选，nil = 不接不在 K8s 里的机器
+	machineSvc service.MachineIntakeService
+	machineGw  gateway.MachineBatchGateway
 
 	// 生命周期控制
 	ctx    context.Context
@@ -146,6 +149,10 @@ func (s *Scheduler) Start(ctx context.Context) error {
 	if s.platformSvc != nil {
 		s.wg.Add(1)
 		go s.runPlatformLoop() // 集群底层的检查
+	}
+	if s.machineSvc != nil {
+		s.wg.Add(1)
+		go s.runMachineLoop() // 不在 K8s 里的机器送来的数据
 	}
 
 	log.Info("调度器已启动")

@@ -33,11 +33,11 @@ func IsProtocolRejection(err error) bool {
 // 版本不合重试不会自己好（要升级一侧），五条通道照常发只会让两边每隔几秒记一条。
 // 被拒、仍被拒、恢复各记一条日志，暂停期间不记
 type protocolHoldGateway struct {
-	inner MasterGateway
+	inner MasterClient
 	hold  protocolHold
 }
 
-func withProtocolHold(inner MasterGateway, now func() time.Time) *protocolHoldGateway {
+func withProtocolHold(inner MasterClient, now func() time.Time) *protocolHoldGateway {
 	return &protocolHoldGateway{inner: inner, hold: protocolHold{now: now}}
 }
 

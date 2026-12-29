@@ -163,6 +163,7 @@ func TestReceive(t *testing.T) {
 	s := newService(t, repo)
 	m, _ := mustAdd(t, s, "c1", "backup-01")
 	synctest.Test(t, func(t *testing.T) {
+		s.intake.relay = newRelay(time.Now) // 通道要在里面建，时间才往前走
 		if got := s.Receive(t.Context(), m, upload("x")); got != UploadNoStation {
 			t.Errorf("没有 Station 在取：%v", got)
 		}
@@ -203,6 +204,7 @@ func TestReceive_Limits(t *testing.T) {
 	s := newService(t, openMachineRepo(t))
 	m, _ := mustAdd(t, s, "c1", "backup-01")
 	synctest.Test(t, func(t *testing.T) {
+		s.intake.relay = newRelay(time.Now)
 		ctx, stop := context.WithCancel(t.Context())
 		defer stop()
 		station(ctx, s, "c1", func(agentproto.MachineBatch) string { return agentproto.OutcomeStored })
