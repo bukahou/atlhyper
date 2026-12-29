@@ -7,8 +7,8 @@
  * - 暂时换不了（failed：服务端出错、网络断）→ 不算过期、不清登录，这次请求报 SessionUnavailableError
  * 判断只看刷新接口的结果种类，⛔ 不看报错文字。
  *
- * 拿现在的登录去换一条新的（确认是本人、改密码）走 exchange，和续期排同一个队：几个标签页共用一份 Cookie，
- * 换的时候别的标签页不许正带着旧的那张去续期 —— 那张这时已经不算数，会把刚换上的登录当成失效清掉。
+ * 会让现在的登录不再算数的两件事（确认是本人：换成新的一条；改密码：全部作废）走 exchange，和续期排同一个队：几个标签页共用一份 Cookie，
+ * 做的时候别的标签页不许正带着旧的那张去续期 —— 那张这时已经不算数，会把刚换上的登录当成失效清掉。
  */
 import type { components } from "@/types/api.gen";
 
@@ -32,7 +32,7 @@ export interface SessionTokenDeps {
   isLoggedIn: () => boolean;
   /** 换到了：更新显示的用户 */
   onRenewed: (session: SessionData) => void;
-  /** 换不到：清掉本地登录态并提示 */
+  /** 换不到，或登录就此结束：清掉本地登录态并提示 */
   onExpired: () => void;
   /** 跨标签页串行（同一浏览器几个标签页同时换时一个一个来）；没有时直接执行 */
   withLock?: <T>(run: () => Promise<T>) => Promise<T>;
@@ -47,11 +47,13 @@ export interface SessionToken {
   clear(): void;
   /** 发请求前取令牌：没登录为 null；快到期先换（与别的请求共用一次） */
   ensure(): Promise<string | null>;
-  /** 不管还剩多久都换一次（请求被说成登录过期时、外部登录回来时） */
+  /** 不管还剩多久都换一次（外部登录回来时本地还没记着谁，也换） */
   renew(): Promise<string | null>;
+  /** 请求被说成登录过期时换一次。发出之后这边已经回到访客的不换：换不到，还会多说一遍登录过期 */
+  recover(): Promise<string | null>;
   /**
-   * 拿现在的访问令牌去换一条新的登录。换的时候本页别的请求等着、别的标签页的续期排在后面。
-   * run 没成时原来的登录不动，错误原样抛出；session 为 null = 事做成了，但这台没换上新的登录
+   * 拿现在的访问令牌去做一件会让这条登录不再算数的事。做的时候本页别的请求等着、别的标签页的续期排在后面。
+   * run 没成时原来的登录不动，错误原样抛出；session 是换来的新登录，null = 登录就此结束（同换不到新令牌，走 onExpired）
    */
   exchange<T>(run: (accessToken: string) => Promise<{ result: T; session: SessionData | null }>): Promise<T>;
 }
@@ -93,6 +95,8 @@ export function createSessionToken(deps: SessionTokenDeps): SessionToken {
     return inflight;
   };
 
+  const recover = () => (inflight || deps.isLoggedIn() ? renew() : Promise.resolve(null));
+
   const ensure = async () => {
     if (inflight) return inflight;
     if (token && deps.now() < deadline - RENEW_MARGIN_MS) return token;
@@ -108,6 +112,9 @@ export function createSessionToken(deps: SessionTokenDeps): SessionToken {
       if (session) {
         set(session.accessToken, session.expiresIn);
         deps.onRenewed(session);
+      } else {
+        clear();
+        deps.onExpired();
       }
       return result;
     });
@@ -122,5 +129,5 @@ export function createSessionToken(deps: SessionTokenDeps): SessionToken {
     return exchanging;
   };
 
-  return { set, clear, ensure, renew, exchange };
+  return { set, clear, ensure, renew, recover, exchange };
 }

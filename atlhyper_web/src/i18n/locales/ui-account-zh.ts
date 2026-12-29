@@ -15,15 +15,19 @@ export const accountZh = {
   email: "邮箱",
   managedElsewhere: "你用 {name} 账号登录，密码在 {name} 那边管，这里没有密码可改。",
   changeTitle: "改密码",
-  changeAside: "改完之后，别的设备都要重新登录、外部程序都要重新连，这一台留着",
+  changeBody: "改完之后，所有设备都要用新密码重新登录，包括这一台；连着的外部程序（如 Claude）也要重新连。",
   current: "现在的密码",
   next: "新密码",
   again: "再输一遍新密码",
   rule: "至少 {min} 个字符，不要用太常见的",
   mismatch: "两遍输得不一样",
   change: "改密码",
-  changed: "密码已改好。",
-  changedEnded: "密码已改好，另外 {n} 处登录已退出。",
+  // 改完密码到了登录页上说的；没退干净时后面接着 sessionsKept.afterSignIn
+  changed: {
+    done: "密码已改好，所有登录都已退出，请用新密码登录。",
+    leftovers: "密码已改好，请用新密码登录。",
+    maybe: "刚才改密码没收到回答，可能已经改好了：用新密码登录试试，不行再用原来的。",
+  },
   changedSignInAgain: "密码已改好，但这台设备要用新密码重新登录。",
   forgot: "忘了现在的密码？找管理员要一个设定码。",
   otherLogins: {

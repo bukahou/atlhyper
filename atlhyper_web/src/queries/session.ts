@@ -2,8 +2,9 @@
  * 会话级数据的取数描述（全站只需要一份）
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { acceptSetupCode, changeOwnPassword, confirmIdentity, getAccountRules, getAuthProviders, login, takeRefusedAccount } from "@/api/auth";
+import { acceptSetupCode, confirmIdentity, getAccountRules, getAuthProviders, login, takeRefusedAccount } from "@/api/auth";
 import { getClusterList } from "@/api/cluster";
+import { useAuthStore } from "@/store/authStore";
 import type { LoginRequest } from "@/types/auth";
 
 // 外部登录的发起地址：只是拼一个地址（整页跳转用），不发请求。登录框从这里取，不直接碰 api 层
@@ -69,15 +70,9 @@ export function acceptSetupCodeMutation() {
   });
 }
 
-/** 改自己的密码。这台的登录已在内部换成新的一条；signedIn 为假时要用新密码重新登录 */
+/** 改自己的密码。改好了这台也回到访客，由根部带去登录页（app/providers 的 SessionExpiryNotice） */
 export function changeOwnPasswordMutation() {
-  return mutationOptions({
-    ...FORGET_AT_ONCE,
-    mutationFn: async (request: Parameters<typeof changeOwnPassword>[0]) => {
-      const answer = await changeOwnPassword(request);
-      return { endedSessions: answer.endedSessions, signedIn: answer.data !== null, sessionsKept: answer.sessionsKept, programsKept: answer.programsKept };
-    },
-  });
+  return mutationOptions({ ...FORGET_AT_ONCE, mutationFn: useAuthStore.getState().changePassword });
 }
 
 /** 确认是本人（再交一次密码） */

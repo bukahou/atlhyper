@@ -78,32 +78,11 @@ for (const language of ["zh", "ja", "en"] as const) {
         consoleErrors.length = 0;
       });
 
-      test("改密码：以前的登录没退出成时说清楚，再退出一次", async ({ page, app, backend, consoleErrors, t }) => {
-        const k = t.ui.account.sessionsKept;
-        await app.open(paths.account());
-        backend.on("POST /api/v2/auth/account/password", { message: "ok", data: signedIn, endedSessions: 0, sessionsKept: true, programsKept: true });
-        await page.getByLabel(t.ui.account.current).fill("the current one");
-        await newPassword(page);
-        await page.getByRole("button", { name: t.ui.account.change, exact: true }).click();
-        await expect(page.getByText(k.kept)).toBeVisible();
-        await expect(page.getByText(t.ui.programs.afterPassword.kept)).toBeHidden(); // 再退一次会连程序一起断，不用说两遍
-        backend.on("POST /api/v2/auth/account/end-other-logins", sessionsKept);
-        await page.getByRole("button", { name: k.again }).click();
-        await expect(page.getByText(k.still)).toBeVisible();
-        const layout = await page.evaluate(() => ({ sideways: window.pageProbe.sideways(), cut: window.pageProbe.cut() }));
-        expect(layout).toEqual({ sideways: [], cut: [] });
-        backend.on("POST /api/v2/auth/account/end-other-logins", ended(1, true));
-        await page.getByRole("button", { name: k.again }).click();
-        await expect(page.getByText(k.done)).toBeVisible();
-        await expect(page.getByText(t.ui.programs.afterPassword.kept)).toBeVisible();
-        consoleErrors.length = 0;
-      });
-
       test("凭设定码设密码：以前的登录没退出成、这台又没登录上时，说登录之后去哪里退", async ({ page, app, backend, t }) => {
         const k = t.ui.account.sessionsKept;
         await app.open(`${paths.setPassword()}#code=7K2M-9QXD&username=alice`);
         await newPassword(page);
-        backend.on("POST /api/v2/auth/setup", { message: "ok", data: null, endedSessions: 0, sessionsKept: true, programsKept: false });
+        backend.on("POST /api/v2/auth/setup", { message: "ok", data: null, sessionsKept: true, programsKept: false });
         await page.getByRole("button", { name: t.ui.account.setup.submit }).click();
         await expect(page.getByText(k.afterSignIn)).toBeVisible();
         await expect(page.getByRole("button", { name: k.again })).toBeHidden();
@@ -113,7 +92,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         const k = t.ui.account.sessionsKept;
         await app.open(`${paths.setPassword()}#code=7K2M-9QXD&username=alice`);
         await newPassword(page);
-        backend.on("POST /api/v2/auth/setup", { message: "ok", data: signedIn, endedSessions: 0, sessionsKept: true, programsKept: false });
+        backend.on("POST /api/v2/auth/setup", { message: "ok", data: signedIn, sessionsKept: true, programsKept: false });
         backend.on("POST /api/v2/auth/account/end-other-logins", ended(1));
         await page.getByRole("button", { name: t.ui.account.setup.submit }).click();
         await page.getByRole("button", { name: k.again }).click();

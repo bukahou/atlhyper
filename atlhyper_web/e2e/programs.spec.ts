@@ -1,5 +1,5 @@
 /**
- * 外部程序（Claude 这类）连上来的几处页面：允许页，我的账号里「已连接的程序」与「用 Claude 连接」，改密码、设密码、重置时没断干净的说法，
+ * 外部程序（Claude 这类）连上来的几处页面：允许页，我的账号里「已连接的程序」与「用 Claude 连接」，设密码、重置时没断干净的说法，
  * 成员页服务账号那一块的地址。
  */
 import type { Page } from "@playwright/test";
@@ -202,32 +202,12 @@ test("没有要问的（请求已经走不下去）：直接回到程序，由�
   await page.waitForURL(`${CALLBACK}?code=again`);
 });
 
-test("改密码时程序没断干净：照实说，再断开一次", async ({ page, app, backend, consoleErrors, t }) => {
-  const a = t.ui.account;
-  const p = t.ui.programs.afterPassword;
-  await app.open(paths.account());
-  backend.on("POST /api/v2/auth/account/password", { message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user: ACCOUNTS.admin! }, endedSessions: 0, sessionsKept: false, programsKept: true });
-  await page.getByLabel(a.current).fill("the current one");
-  await page.locator('input[autocomplete="new-password"]').nth(0).fill("a brand new password");
-  await page.locator('input[autocomplete="new-password"]').nth(1).fill("a brand new password");
-  await page.getByRole("button", { name: a.change, exact: true }).click();
-  await expect(page.getByText(a.changed)).toBeVisible();
-  await expect(page.getByText(p.kept)).toBeVisible();
-  backend.on("POST /api/v2/auth/account/programs/disconnect-all", refuse(503, "programs_kept"));
-  await page.getByRole("button", { name: p.disconnectAll }).click();
-  await expect(page.getByText(p.stillKept)).toBeVisible();
-  backend.on("POST /api/v2/auth/account/programs/disconnect-all", { message: "ok" });
-  await page.getByRole("button", { name: p.disconnectAll }).click();
-  await expect(page.getByText(p.done)).toBeVisible();
-  consoleErrors.length = 0;
-});
-
 test("凭设定码设密码时程序没断干净：留在这一页说，断开了再走", async ({ page, app, backend, t }) => {
   const s = t.ui.account.setup;
   await app.open(`${paths.setPassword()}#code=7K2M-9QXD&username=alice`);
   await page.locator('input[autocomplete="new-password"]').nth(0).fill("a brand new password");
   await page.locator('input[autocomplete="new-password"]').nth(1).fill("a brand new password");
-  backend.on("POST /api/v2/auth/setup", { message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user: ACCOUNTS.admin! }, endedSessions: 0, sessionsKept: false, programsKept: true });
+  backend.on("POST /api/v2/auth/setup", { message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user: ACCOUNTS.admin! }, sessionsKept: false, programsKept: true });
   backend.on("POST /api/v2/auth/account/programs/disconnect-all", { message: "ok" });
   await page.getByRole("button", { name: s.submit }).click();
   await expect(page.getByText(t.ui.programs.afterPassword.kept)).toBeVisible();

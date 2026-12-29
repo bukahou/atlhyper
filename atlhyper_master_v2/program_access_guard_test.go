@@ -137,6 +137,7 @@ func TestPrograms_SlowAllowAfterThePasswordChanged(t *testing.T) {
 		}
 		return ""
 	})
+	alice.login("alice", "a brand new password").want("用新密码登录", 200, "")
 	if list := alice.programs().Programs; len(list) != 0 {
 		t.Errorf("留下了 %+v", list)
 	}
@@ -164,6 +165,7 @@ func TestPrograms_AllowRacingThePasswordChange(t *testing.T) {
 		alice.post("/api/v2/auth/account/password", account.ChangePasswordRequest{CurrentPassword: password, NewPassword: next}).want("改密码", 200, "")
 		wg.Wait()
 		password = next
+		alice.login("alice", password).want("用新密码登录", 200, "")
 		if pressed.status != http.StatusOK {
 			continue
 		}

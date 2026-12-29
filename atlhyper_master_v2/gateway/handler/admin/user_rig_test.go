@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/auth/externallogin"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
@@ -46,7 +47,7 @@ func newMemberRig(t *testing.T) *memberRig {
 		UserRepo: db.User, IdentityRepo: db.UserIdentity, Applicants: db.Applicants, Preapproved: db.Preapproved, LocalAccounts: accounts, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken,
 	})
 	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, sessions, accounts, programaccesstest.Off(t, db), operations.NewRecentIdentity(sessions, "google")),
-		operations.NewApplicantService(db.Applicants, db.Preapproved, db.User, db.Audit, operations.NewRecentIdentity(sessions, "google")), nil, nil,
+		operations.NewApplicantService(db.Applicants, db.Preapproved, db.User, db.Audit, operations.NewRecentIdentity(sessions, "google"), externallogin.AllowList{}), nil, nil,
 		operations.NewServiceAccountService(db.ServiceAccount, db.APIToken, operations.NewRecentIdentity(sessions, "google")))
 	r := &memberRig{UserHandler: NewUserHandler(svc, svc), db: db, accounts: accounts, svc: svc}
 

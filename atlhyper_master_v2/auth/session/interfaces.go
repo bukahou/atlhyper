@@ -6,7 +6,7 @@
 //     ⛔ 不进响应体、localStorage、日志与审计。每次刷新换一张新的（轮换）
 //   - 会话的两个界限：闲置（默认 7 天，每次刷新往后推）与最长（默认 30 天，建会话时定下）
 //   - 用过的刷新令牌过了宽限期又出现 = 可能被盗：作废整条会话
-//   - 作废：退出登录作废当前这条；停用账号作废这个用户的全部；换了口令作废别处的
+//   - 作废：退出登录作废当前这条；停用账号、换了口令作废这个用户的全部
 //   - 再确认一次身份（Replace）换成新的一条：以前签出的访问令牌跟着旧的一条作废，不会跟着变成「刚确认过」
 //
 // 对外只有 Manager（Facade）；库的读写经 database.AuthSessionRepository。
@@ -35,7 +35,7 @@ var (
 	ErrInvalidToken = errors.New("令牌无效或已过期")
 	// ErrSessionEnded 会话已作废，或过了闲置 / 最长界限
 	ErrSessionEnded = errors.New("登录已结束")
-	// ErrSessionReplaced 会话刚在同一个浏览器里换成了新的一条（本人又确认了一次身份，或改了密码）：浏览器手里已有、或马上就有新的刷新令牌
+	// ErrSessionReplaced 会话刚在同一个浏览器里换成了新的一条（本人又确认了一次身份）：浏览器手里已有、或马上就有新的刷新令牌
 	ErrSessionReplaced = errors.New("登录已换成新的一条")
 	// ErrTokenReused 用过的刷新令牌过了宽限期又出现：整条会话已作废
 	ErrTokenReused = errors.New("刷新令牌被重复使用，这次登录已作废")

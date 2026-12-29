@@ -330,6 +330,35 @@ func TestApproval_AllowListIsNotApproval(t *testing.T) {
 	}
 }
 
+// 加名单时说这个邮箱进不来的，真的进不来；没这样说的都进得来，配置改之前就在等批准的人也是
+func TestApproval_PreapproveTellsWhoStaysOutside(t *testing.T) {
+	r := newLocalRig(t, func(c *config.AppConfig) { c.OIDC.AllowedDomains = config.DomainList{"example.com"} })
+	r.waitAvailable(true)
+	carol := conformance.TestUser{Key: "sub-carol", Email: "carol@example.org", Name: "Carol"}
+	waiting := &database.SocialUser{InternalID: "key-carol", Upstream: "google", SocialProfile: database.SocialProfile{DisplayName: carol.Name, Email: carol.Email, EmailVerified: true}}
+	if _, err := r.db.SocialAccount.CreateApplicant(context.Background(), waiting, &database.SocialIdentity{Issuer: r.up.URL, Subject: carol.Key}); err != nil {
+		t.Fatal(err)
+	}
+	ops := r.tab()
+	ops.login("ops", opsPassword).want("管理员", 200, "")
+	for _, c := range []struct {
+		who     conformance.TestUser
+		outside bool
+	}{{bobUpstream, true}, {aliceUpstream, false}, {carol, false}} {
+		var added struct{ Data model.PreapprovalAdded }
+		ops.post("/api/v2/user/preapproved/add", map[string]any{"email": c.who.Email, "role": 1}).want("加进名单", 200, "").into(&added)
+		if added.Data.OutsideAllowList != c.outside {
+			t.Errorf("%s：%+v", c.who.Email, added.Data)
+		}
+		landed := r.newBrowser().signIn(c.who, "/slo")
+		if c.outside {
+			r.wantRefused("说了进不来的", landed, "not_admitted")
+		} else if _, me := r.me(landed); me.Level != 1 {
+			t.Errorf("%s 进来是 %d 级", c.who.Email, me.Level)
+		}
+	}
+}
+
 // 没让进来的人看得到用的是哪个账号：只给他这一个浏览器、只给一次；名字与邮箱不在地址里、不在日志里
 func TestApproval_TellsWhichAccountOnce(t *testing.T) {
 	_, logs := loggertest.CaptureExport(t)

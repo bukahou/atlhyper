@@ -59,11 +59,17 @@ export function acceptSetupCode(data: components["schemas"]["SetupRequest"]) {
 }
 
 /**
- * 改自己的密码：别处的登录全部退出，这台换成新的一条
+ * 改自己的密码：他的登录全部退出，这台也是。onChanged 在这台回到访客之前调
  * POST /api/v2/auth/account/password
  */
-export function changeOwnPassword(data: { currentPassword: string; newPassword: string }) {
-  return exchangeSession((token) => postAs<components["schemas"]["PasswordSetResponse"]>("/api/v2/auth/account/password", data, token));
+export function changeOwnPassword(data: { currentPassword: string; newPassword: string }, onChanged: (answer: components["schemas"]["PasswordChangedResponse"]) => void) {
+  return exchangeSession(
+    (token) => postAs<components["schemas"]["PasswordChangedResponse"]>("/api/v2/auth/account/password", data, token),
+    (answer) => {
+      onChanged(answer);
+      return null;
+    },
+  );
 }
 
 /**
@@ -79,7 +85,10 @@ export function endOtherLogins() {
  * POST /api/v2/auth/session/confirm
  */
 export function confirmIdentity(password: string) {
-  return exchangeSession((token) => postAs<LoginApiResponse>("/api/v2/auth/session/confirm", { password }, token));
+  return exchangeSession(
+    (token) => postAs<LoginApiResponse>("/api/v2/auth/session/confirm", { password }, token),
+    (answer) => answer.data,
+  );
 }
 
 /**

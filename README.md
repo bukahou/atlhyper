@@ -765,7 +765,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 
 ### Local accounts
 
-**Add a person.** **New user** in **Settings → Members** creates the account and shows a link, once. Give the link to the person: with it they set their own password and are signed in. It works once and for 24 hours. A password has at least 12 characters, and very common ones are refused. Everyone changes their own password under **My account**.
+**Add a person.** **New user** in **Settings → Members** creates the account and shows a link, once. Give the link to the person: with it they set their own password and are signed in. It works once and for 24 hours. A password has at least 12 characters, and very common ones are refused. Everyone changes their own password under **My account**: that ends all their sessions, the one in this browser included, and disconnects their external programs, so they sign in again with the new password.
 
 **One administrator always stays.** The last administrator who can sign in cannot be deleted, disabled or lowered. One who has not set a password yet does not count. When the only administrators left use external accounts, **Settings → Members** says so: keep one with a password in case the provider stops working.
 
@@ -822,7 +822,7 @@ The issuer has to be exactly the one in the provider's discovery document, inclu
 
 **Approve people in advance.** Add their email address and a level under **Emails approved in advance** on the same page. Whoever signs in with that address, verified by the provider, gets in right away at that level, and the address is taken off the list.
 
-**Limit who can ask.** `MASTER_OIDC_ALLOWED_EMAILS` (addresses) and `MASTER_OIDC_ALLOWED_DOMAINS` (domains without their subdomains), both comma-separated, decide who may send a request at all; without them, anyone with an account at the provider can. Everybody else is refused and leaves no request. Being on these lists is not an approval, and the address must be verified by the provider. They are checked only when somebody signs in for the first time. To keep out a person who already has an account, disable it in **Settings → Members**.
+**Limit who can ask.** `MASTER_OIDC_ALLOWED_EMAILS` (addresses) and `MASTER_OIDC_ALLOWED_DOMAINS` (domains without their subdomains), both comma-separated, decide who may send a request at all; without them, anyone with an account at the provider can. Everybody else is refused and leaves no request. Being on these lists is not an approval, and the address must be verified by the provider. The other way round, an address approved in advance but not on these lists is still refused; the page says so when you add it. They are checked only when somebody signs in for the first time. To keep out a person who already has an account, disable it in **Settings → Members**.
 
 **Separate from local accounts.** An external account has no password here and is never merged with a local account, even when the email address is the same. Its name is whatever the person entered at the provider, so the audit log and the pages always add the provider, as in `Alice (google)`.
 

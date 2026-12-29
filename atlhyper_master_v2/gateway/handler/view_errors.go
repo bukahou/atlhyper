@@ -122,7 +122,7 @@ const (
 	// CodeLoginRequired 没登录；CodeSessionExpired 登录已失效（过期、退出、作废、停用）：认证中间件与刷新接口用，取值定义在中间件
 	CodeLoginRequired  ViewErrorCode = middleware.CodeLoginRequired
 	CodeSessionExpired ViewErrorCode = middleware.CodeSessionExpired
-	// CodeSessionReplaced 续期用的那张刷新令牌属于刚换掉的登录（同一个浏览器里又确认了一次身份，或改了密码）：
+	// CodeSessionReplaced 续期用的那张刷新令牌属于刚换掉的登录（同一个浏览器里又确认了一次身份）：
 	// 新的 Cookie 已经给出，页面稍等再续一次
 	CodeSessionReplaced ViewErrorCode = "session_replaced"
 )

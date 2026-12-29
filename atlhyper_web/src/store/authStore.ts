@@ -1,8 +1,18 @@
 import { create } from "zustand";
 import type { UserInfo, Permission } from "@/types/auth";
-import { getMe } from "@/api/auth";
+import { changeOwnPassword, getMe } from "@/api/auth";
 import { connectSession, logoutSession, session } from "@/api/session";
+import { accountFailure } from "@/lib/account-failure";
 import type { SessionData } from "@/lib/session-token";
+
+/** 改密码的结果，到登录页上交代 */
+export interface PasswordChange {
+  username: string;
+  /** maybe = 没收到回答，可能已经改好了 */
+  outcome: "done" | "maybe";
+  /** 以前的登录或外部程序没退干净，登录之后要再退一次 */
+  leftovers: boolean;
+}
 
 /**
  * 登录态：本地只记「是谁」（显示用，可以放 localStorage）；
@@ -18,6 +28,8 @@ interface AuthStore {
   meLoaded: boolean;
   /** 权限连着几次没取到；取到就归零 */
   meFailures: number;
+  /** 刚改过密码（或可能改了）；登录上、自己退出之后就没有了 */
+  passwordChange: PasswordChange | null;
 
   // Actions
   /** 登录成功（密码登录的响应、外部登录回来后换到的令牌） */
@@ -27,6 +39,10 @@ interface AuthStore {
   logout: () => Promise<void>;
   /** 登录已失效（换不到新令牌）：只清本地 */
   expire: () => void;
+  /** 改自己的密码：改好了就全部退出，这台也回到访客；没成时抛错、登录态不变 */
+  changePassword: (request: { currentPassword: string; newPassword: string }) => Promise<void>;
+  /** 同一浏览器的别的标签页退出了登录（本地不再记着是谁）：跟着回到访客，不等下一个请求被拒 */
+  followSignOut: () => void;
   /** 外部登录回来：登录已建在 Cookie 里，换一张访问令牌并取权限；换不到为 false */
   completeExternalLogin: () => Promise<boolean>;
   /** 整页从浏览器的缓存里恢复（按后退）：这一页停在没登录的样子、而本地已经记着有人登录时，换一张令牌跟上 */
@@ -34,7 +50,8 @@ interface AuthStore {
   refreshMe: () => Promise<void>;
 }
 
-const USER_KEY = "user";
+/** localStorage 里「是谁」放在这个键下 */
+export const USER_KEY = "user";
 
 const readStoredUser = (): UserInfo | null => {
   if (typeof window === "undefined") return null;
@@ -85,11 +102,12 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   permissions: [],
   meLoaded: false,
   meFailures: 0,
+  passwordChange: null,
 
   setSession: (data: SessionData) => {
     session.set(data.accessToken, data.expiresIn);
     storeUser(data.user);
-    set({ user: data.user, isAuthenticated: true, ...UNKNOWN_PERMISSIONS });
+    set({ user: data.user, isAuthenticated: true, passwordChange: null, ...UNKNOWN_PERMISSIONS });
     void get().refreshMe();
   },
 
@@ -100,6 +118,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
   logout: async () => {
     if (!(await logoutSession())) throw new LogoutFailedError();
+    set({ passwordChange: null });
     get().expire();
   },
 
@@ -110,9 +129,29 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     void get().refreshMe(); // 回到访客权限
   },
 
+  changePassword: async (request) => {
+    const tell = (outcome: PasswordChange["outcome"], leftovers: boolean) => set({ passwordChange: { username, outcome, leftovers } });
+    const username = get().user?.username ?? "";
+    set({ passwordChange: null });
+    try {
+      await changeOwnPassword(request, (answer) => tell("done", answer.sessionsKept || answer.programsKept));
+    } catch (error) {
+      if (accountFailure(error).kind === "noAnswer") {
+        tell("maybe", false);
+        void session.renew().catch(() => null); // 登录还在不在，续一次就知道：不在了就是改好了，去登录页说
+      }
+      throw error;
+    }
+  },
+
+  followSignOut: () => {
+    if (get().user && !readStoredUser()) get().expire(); // 按现在记着的看：等着处理时那边可能又登录了
+  },
+
   completeExternalLogin: async () => {
     const token = await session.renew().catch(() => null);
     if (!token) return false;
+    set({ passwordChange: null });
     await get().refreshMe();
     return true;
   },

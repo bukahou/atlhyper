@@ -18,15 +18,16 @@ type AllowList struct {
 	Domains []string
 }
 
-// admit 按名单判断时邮箱要上游说验证过：没验证过的可以是随便填的
-func (l AllowList) admit(_ context.Context, id account.UpstreamIdentity) bool {
-	if len(l.Emails) == 0 && len(l.Domains) == 0 {
-		return true
-	}
-	email := database.NormalizeEmail(id.Email)
+func (l AllowList) unlimited() bool { return len(l.Emails) == 0 && len(l.Domains) == 0 }
+
+// Allows 这个邮箱在不在里面；没有限制时谁都在
+func (l AllowList) Allows(email string) bool {
+	email = database.NormalizeEmail(email)
 	at := strings.LastIndexByte(email, '@')
-	if !id.EmailVerified || at <= 0 {
-		return false
-	}
-	return slices.Contains(l.Emails, email) || slices.Contains(l.Domains, email[at+1:])
+	return l.unlimited() || at > 0 && (slices.Contains(l.Emails, email) || slices.Contains(l.Domains, email[at+1:]))
+}
+
+// admit 有限制时邮箱要上游说验证过：没验证过的可以是随便填的
+func (l AllowList) admit(_ context.Context, id account.UpstreamIdentity) bool {
+	return l.unlimited() || id.EmailVerified && l.Allows(id.Email)
 }

@@ -40,13 +40,18 @@ func externalLoginProblem(err error) error {
 	return fmt.Errorf("初始化外部登录（MASTER_PUBLIC_URL 与 MASTER_OIDC_*）: %w", err)
 }
 
+// applyLimit 配置里限制的谁能来申请
+func applyLimit(cfg *config.AppConfig) externallogin.AllowList {
+	return externallogin.AllowList{Emails: cfg.OIDC.AllowedEmails, Domains: cfg.OIDC.AllowedDomains}
+}
+
 func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, applicants *operations.ApplicantService, sessions handler.SessionStarter) externallogin.Config {
 	o := cfg.OIDC
 	return externallogin.Config{
 		PublicURL: cfg.Server.PublicURL, ProviderID: o.ProviderID, DisplayName: o.DisplayName,
 		Issuer: o.Issuer, IdentityKey: o.IdentityIssuer(),
 		ClientID: o.ClientID, ClientSecret: o.ClientSecret, CookieSecret: o.CookieSecret,
-		Allowed:        externallogin.AllowList{Emails: o.AllowedEmails, Domains: o.AllowedDomains},
+		Allowed:        applyLimit(cfg),
 		ClientIPHeader: cfg.Server.ClientIPHeader,
 		Accounts:       db.SocialAccount, Applicants: db.Applicants, Users: users,
 		StartSession: handler.StartSessionCookie(sessions, time.Now),

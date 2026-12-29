@@ -77,12 +77,13 @@ func TestEndLogins_WhenThePasswordChangeCouldNot(t *testing.T) {
 	}
 	exec(`CREATE TRIGGER stuck BEFORE UPDATE ON auth_sessions WHEN NEW.revoke_reason = 'credentials' BEGIN SELECT RAISE(ABORT, 'stuck'); END`)
 
-	var changed account.PasswordSetResponse
+	var changed account.PasswordChangedResponse
 	const next = "a brand new password"
 	here.post("/api/v2/auth/account/password", account.ChangePasswordRequest{CurrentPassword: alicePassword, NewPassword: next}).want("改密码", 200, "").into(&changed)
-	if !changed.SessionsKept || changed.EndedSessions != 0 || here.me() != "alice" || there.me() != "alice" {
-		t.Errorf("改密码：%+v；那台是 %q", changed, there.me())
+	if !changed.SessionsKept || here.refresh != "" || there.me() != "alice" {
+		t.Errorf("改密码：%+v；这个浏览器的 Cookie 照样清掉，得到 %q；那台是 %q", changed, here.refresh, there.me())
 	}
+	here.login("alice", next).want("用新密码登录", 200, "")
 	here.post("/api/v2/auth/account/end-other-logins", struct{}{}).want("再退一次", 200, "")
 	if there.me() != "" || here.me() != "alice" {
 		t.Errorf("再退一次之后，那台是 %q，这台是 %q", there.me(), here.me())

@@ -24,7 +24,7 @@ func wantCode(t *testing.T, what string, err error, code localaccount.Code) {
 	}
 }
 
-// 从建号走到「怀疑被盗」：码只能用一次、重发的让旧的作废；口令不合要求时码还在；改口令时别处退出、这台换成新的一条；
+// 从建号走到「怀疑被盗」：码只能用一次、重发的让旧的作废；口令不合要求时码还在；改口令时登录全部退出，改的这台也是；
 // 按被盗重置时旧口令当场作废、登录全部退出。三处换口令都告诉外面
 func TestLifecycle(t *testing.T) {
 	r, ctx := newRig(t), context.Background()
@@ -65,24 +65,24 @@ func TestLifecycle(t *testing.T) {
 	wantCode(t, "用过的码", err, localaccount.CodeInvalidCode)
 
 	here, there := set.SignedIn, r.signIn("alice", "correct horse battery", Client{})
-	login := Login{UserID: id, SessionID: here.Tokens.SessionID}
-	_, err = r.ChangePassword(ctx, login, "not the password", "a brand new password", Client{})
+	_, err = r.ChangePassword(ctx, id, "not the password", "a brand new password", Client{})
 	wantCode(t, "原口令不对", err, localaccount.CodeInvalidCredentials)
-	_, err = r.ChangePassword(ctx, login, "correct horse battery", "correct horse battery", Client{})
+	_, err = r.ChangePassword(ctx, id, "correct horse battery", "correct horse battery", Client{})
 	wantCode(t, "和现在的一样", err, localaccount.CodePasswordRejected)
 	if !r.alive(here) || !r.alive(there) {
 		t.Error("没改成时谁都不该掉线")
 	}
-	changed, err := r.ChangePassword(ctx, login, "correct horse battery", "a brand new password", Client{})
-	if err != nil || changed.SignedIn == nil || changed.EndedSessions != 1 {
+	changed, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{})
+	if err != nil || changed.SessionsKept || changed.ProgramsKept || changed.Device == "" {
 		t.Fatalf("%+v %v", changed, err)
 	}
-	if r.alive(there) || r.alive(here) || !r.alive(changed.SignedIn) {
-		t.Error("别处的退出；这台留着，换成新的一条，以前签出的令牌不再算数")
+	if r.alive(there) || r.alive(here) {
+		t.Error("改完口令，以前的登录还在")
 	}
 
+	again := r.signIn("alice", "a brand new password", Client{})
 	stolen, err := r.IssueSetupCode(ctx, 0, id, true)
-	if err != nil || stolen.EndedSessions != 1 || r.alive(changed.SignedIn) {
+	if err != nil || stolen.EndedSessions != 1 || r.alive(again) {
 		t.Errorf("怀疑被盗：登录全部退出 %+v %v", stolen, err)
 	}
 	_, err = r.SignIn(ctx, "alice", "a brand new password", Client{})
@@ -115,15 +115,15 @@ func TestCredentialsReplaced_AfterTheOldSessionsAreGone(t *testing.T) {
 	}
 	r.replaced = nil
 	before = []*SignedIn{here, there}
-	changed, err := r.ChangePassword(ctx, Login{UserID: id, SessionID: here.Tokens.SessionID}, "correct horse battery", "a brand new password", Client{})
-	if err != nil || !changed.ProgramsKept || changed.SignedIn == nil || !r.alive(changed.SignedIn) {
+	changed, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{})
+	if err != nil || !changed.ProgramsKept || len(r.replaced) != 1 {
 		t.Fatalf("改口令：%+v %v", changed, err)
 	}
 	forgot, err := r.IssueSetupCode(ctx, 0, id, false)
 	if err != nil || forgot.ProgramsKept || len(r.replaced) != 1 {
 		t.Fatalf("忘了密码：%+v %v，断开了 %d 次", forgot, err, len(r.replaced))
 	}
-	before = []*SignedIn{changed.SignedIn}
+	before = []*SignedIn{r.signIn("alice", "a brand new password", Client{})}
 	set, err := r.AcceptSetupCode(ctx, "alice", forgot.Code, "yet another password", Client{})
 	if err != nil || !set.ProgramsKept || set.SignedIn == nil {
 		t.Fatalf("凭码设口令：%+v %v", set, err)
@@ -149,7 +149,7 @@ func TestSetupCode_ForgottenKeepsTheOldPassword(t *testing.T) {
 		t.Fatalf("%+v %v", code, err)
 	}
 	r.signIn("alice", "correct horse battery", Client{})
-	if _, err := r.ChangePassword(ctx, Login{UserID: id, SessionID: in.Tokens.SessionID}, "correct horse battery", "a brand new password", Client{}); err != nil {
+	if _, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{}); err != nil {
 		t.Fatal(err)
 	}
 	_, err = r.AcceptSetupCode(ctx, "alice", code.Code, "yet another password", Client{})
@@ -182,10 +182,11 @@ func TestLockout_KnownDeviceStillGetsIn(t *testing.T) {
 	}
 	in := r.signIn("alice", "correct horse battery", Client{Device: device})
 	r.at = r.at.Add(time.Minute)
-	changed, err := r.ChangePassword(ctx, Login{UserID: id, SessionID: in.Tokens.SessionID}, "correct horse battery", "a brand new password", Client{Device: in.Device})
-	if err != nil || changed.SignedIn == nil {
+	changed, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{Device: in.Device})
+	if err != nil {
 		t.Fatalf("锁着时本人登录过的设备改得了口令：%v", err)
 	}
+	r.signIn("alice", "a brand new password", Client{Device: changed.Device}) // 改的这台拿着换好的凭据，还锁着也登得回来
 	_, err = r.SignIn(ctx, "alice", "a brand new password", Client{Device: device})
 	wantCode(t, "换口令之前签的设备凭据不再认", err, localaccount.CodeThrottled)
 
@@ -317,41 +318,65 @@ func must[T any](v T, err error) T {
 	return v
 }
 
-// 登录与改口令并发很多轮：改完之后不留下旧口令登进来的会话
-func TestSignIn_RacingPasswordChange(t *testing.T) {
+// 登录、续期、确认是本人与改口令并发很多轮：改完之后，凭旧口令、旧登录得到的一条都不留
+func TestChangePassword_RacingTheOldLogins(t *testing.T) {
 	t.Parallel()
 	r, ctx := newRig(t), context.Background()
 	id := r.member("alice", "password-number-000")
-	in := r.signIn("alice", "password-number-000", Client{})
 	old := "password-number-000"
-	survived := 0
-	for round := range 40 {
+	in := r.signIn("alice", old, Client{})
+	survived := map[string]int{}
+	won := map[string]int{}
+	for round := range 24 {
 		next := "password-number-" + string(rune('a'+round/10)) + string(rune('0'+round%10)) + "x"
+		device, raced := Client{Device: in.Device}, map[string]*session.Tokens{}
+		var mu sync.Mutex
 		var wg sync.WaitGroup
-		raced := make([]*SignedIn, 2)
-		for i := range raced {
+		race := func(what string, get func() (*session.Tokens, error)) {
 			wg.Go(func() {
 				time.Sleep(time.Duration(round%8) * 5 * time.Millisecond)
-				raced[i], _ = r.SignIn(ctx, "alice", old, Client{Device: in.Device})
+				if tokens, err := get(); err == nil {
+					mu.Lock()
+					raced[what] = tokens
+					mu.Unlock()
+				}
 			})
 		}
-		changed, err := r.ChangePassword(ctx, Login{UserID: id, SessionID: in.Tokens.SessionID}, old, next, Client{Device: in.Device})
+		signIn := func() (*session.Tokens, error) {
+			got, err := r.SignIn(ctx, "alice", old, device)
+			if err != nil {
+				return nil, err
+			}
+			return got.Tokens, nil
+		}
+		race("登录", signIn)
+		race("又一次登录", signIn)
+		race("续期", func() (*session.Tokens, error) { return r.sessions.Refresh(ctx, in.Tokens.RefreshToken) })
+		race("确认是本人", func() (*session.Tokens, error) {
+			return r.ConfirmPassword(ctx, Login{UserID: id, SessionID: in.Tokens.SessionID}, old, device)
+		})
+		changed, err := r.ChangePassword(ctx, id, old, next, device)
 		wg.Wait()
-		if err != nil || changed.SignedIn == nil {
+		if err != nil || changed.SessionsKept {
 			t.Fatalf("第 %d 轮改口令：%+v %v", round, changed, err)
 		}
-		for _, s := range raced {
-			if s != nil && r.alive(s) {
-				survived++
+		for what, tokens := range raced {
+			won[what]++
+			if r.alive(&SignedIn{Tokens: tokens}) {
+				survived[what]++
 			}
 		}
-		in, old = changed.SignedIn, next
-		if !r.alive(in) {
-			t.Fatalf("第 %d 轮：改口令的这台掉线了", round)
+		if r.alive(in) {
+			survived["原来的"]++
 		}
+		old = next
+		in = r.signIn("alice", old, Client{Device: changed.Device})
 	}
-	if survived > 0 {
-		t.Errorf("改完口令之后，有 %d 条旧口令登进来的登录还活着", survived)
+	if len(survived) > 0 {
+		t.Errorf("改完口令之后还活着的：%v", survived)
+	}
+	if len(won) != 4 {
+		t.Errorf("四样都要有赶在前面做成的，不然没有比到：%v", won)
 	}
 }
 

@@ -43,29 +43,22 @@ func (a *LocalAccounts) AcceptSetupCode(ctx context.Context, username, code, pas
 	return out, nil
 }
 
-// ChangePassword 本人改口令（要交现在的口令）：别处的登录全部退出，手里这一条换成新的
-func (a *LocalAccounts) ChangePassword(ctx context.Context, login Login, current, next string, client Client) (*PasswordSet, error) {
+// ChangePassword 本人改口令（要交现在的口令）：他的登录全部作废，发起的这一条也是，不给新的；连着的外部程序一起断开。
+// 改口令多半是因为旧的可能被人知道了，凭旧口令得到的登录一条都不留
+func (a *LocalAccounts) ChangePassword(ctx context.Context, userID int64, current, next string, client Client) (*PasswordChanged, error) {
 	if current == next {
 		return nil, &localaccount.Error{Code: localaccount.CodePasswordRejected,
 			Problems: []localaccount.PasswordProblem{{Field: "password", Problem: localaccount.ProblemSameAsCurrent}}}
 	}
 	ctx, old := watchSessions(withSource(ctx, client.Address))
 	changed, err := a.kernel.Password.Change(ctx, localaccount.PasswordChange{
-		UserID: kernelID(login.UserID), Current: current, New: next, KeepSession: login.SessionID, Device: client.Device})
+		UserID: kernelID(userID), Current: current, New: next, Device: client.Device})
 	if err != nil {
 		return nil, err
 	}
 	ctx, cancel := settling(ctx)
 	defer cancel()
-	out := &PasswordSet{EndedSessions: changed.RevokedSessions, SessionsKept: old.kept}
-	tokens, err := a.replaceSession(ctx, login, session.SignIn{Method: database.AuthMethodPassword})
-	out.ProgramsKept = !a.disconnectPrograms(ctx, login.UserID) // 在换掉手里这一条之后：旧的那条也不能再点允许了
-	if err != nil {
-		log.WarnContext(ctx, "口令已经换好，但这台设备没换上新的登录，要用新口令登录", "user_id", login.UserID, "err", err)
-		return out, nil
-	}
-	out.SignedIn = &SignedIn{Tokens: tokens, Device: changed.Device}
-	return out, nil
+	return &PasswordChanged{Device: changed.Device, SessionsKept: old.kept, ProgramsKept: !a.disconnectPrograms(ctx, userID)}, nil
 }
 
 // ConfirmPassword 本人再交一次口令，确认是他：手里这一条换成新的，记下刚认证过。
@@ -83,15 +76,11 @@ func (a *LocalAccounts) ConfirmPassword(ctx context.Context, login Login, passwo
 	if err != nil {
 		return nil, err
 	}
-	return a.replaceSession(ctx, login, session.SignIn{Method: database.AuthMethodPassword, At: auth.At})
-}
-
-func (a *LocalAccounts) replaceSession(ctx context.Context, login Login, in session.SignIn) (*session.Tokens, error) {
-	user, err := a.user(ctx, kernelID(login.UserID))
+	user, err := a.user(ctx, auth.UserID)
 	if err != nil {
 		return nil, err
 	}
-	tokens, err := a.cfg.Sessions.Replace(ctx, login.SessionID, user, in)
+	tokens, err := a.cfg.Sessions.Replace(ctx, login.SessionID, user, session.SignIn{Method: database.AuthMethodPassword, At: auth.At})
 	switch {
 	case errors.Is(err, session.ErrSessionEnded):
 		return nil, err // 这期间这条登录被别处作废了：网关按「登录已失效」回

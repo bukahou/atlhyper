@@ -94,7 +94,8 @@ func setRefreshCookie(w http.ResponseWriter, token string, expires, now time.Tim
 	})
 }
 
-func clearRefreshCookie(w http.ResponseWriter) {
+// ClearSession 清掉浏览器里的登录 Cookie（⛔ 只清登录的：「登录过的设备」的凭据不是登录，退出、改密码都留着）
+func ClearSession(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{
 		Name: SessionCookieName, Value: "", Path: SessionCookiePath, MaxAge: -1,
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode,
@@ -130,7 +131,7 @@ func (h *SessionHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	}
 	cookie, err := r.Cookie(SessionCookieName)
 	if err != nil || cookie.Value == "" {
-		clearRefreshCookie(w)
+		// ⛔ 不写清 Cookie 的头：没有可清的，而这个回答可能比别的标签页刚登录上的那个晚到，写了就把新的登录清掉
 		WriteViewError(w, http.StatusUnauthorized, CodeSessionExpired, "登录已过期，请重新登录")
 		return
 	}
@@ -155,7 +156,7 @@ func (h *SessionHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 			middleware.KeepAuditRecord(r.Context())
 			sessionLog.Warn("刷新令牌被重复使用，这次登录已作废", "user_id", u.ID)
 		}
-		clearRefreshCookie(w)
+		ClearSession(w)
 		WriteViewError(w, http.StatusUnauthorized, CodeSessionExpired, "登录已过期，请重新登录")
 		return
 	}
@@ -183,6 +184,6 @@ func (h *SessionHandler) Logout(w http.ResponseWriter, r *http.Request) {
 			middleware.KeepAuditRecord(r.Context())
 		}
 	}
-	clearRefreshCookie(w)
+	ClearSession(w)
 	WriteJSON(w, http.StatusOK, map[string]string{"message": "已退出登录"})
 }

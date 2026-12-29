@@ -109,7 +109,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         await dialog.getByRole("button", { name: p.add }).click();
         await expect(dialog).toContainText(fill(p.failures.member, { name: "Robin (google)" }));
         await expectFits(page);
-        backend.on(PREAPPROVE, { message: "ok", data: { effect: "local_member", name: "robin" } });
+        backend.on(PREAPPROVE, { message: "ok", data: { effect: "local_member", name: "robin", outsideAllowList: false } });
         await dialog.getByRole("button", { name: p.add }).click();
         const told = page.getByRole("dialog", { name: p.added });
         await expect(told).toContainText(fill(p.effects.local_member, { name: "robin" }));
@@ -117,9 +117,22 @@ for (const language of ["zh", "ja", "en"] as const) {
         await told.getByRole("button", { name: t.ui.common.close }).last().click();
         await expect(told).toHaveCount(0);
 
+        // 配置限制了谁能来申请、他不在里面：加上了，说清楚还是进不来；库里有这个人的，两句都说
+        for (const [effect, name] of [["newcomer", ""], ["local_member", "robin"]] as const) {
+          await open.click();
+          await dialog.getByLabel(t.ui.members.email).fill("robin@example.com");
+          backend.on(PREAPPROVE, { message: "ok", data: { effect, name, outsideAllowList: true } });
+          await dialog.getByRole("button", { name: p.add }).click();
+          await expect(told).toContainText(p.outsideAllowList);
+          await expect(told.getByText(fill(p.effects[effect], { name }))).toHaveCount(effect === "newcomer" ? 0 : 1);
+          await expectFits(page);
+          await told.getByRole("button", { name: t.ui.common.close }).last().click();
+          await expect(told).toHaveCount(0);
+        }
+
         await open.click();
         await dialog.getByLabel(t.ui.members.email).fill(" New.Person@Example.com ");
-        backend.on(PREAPPROVE, { message: "ok", data: { effect: "newcomer", name: "" } });
+        backend.on(PREAPPROVE, { message: "ok", data: { effect: "newcomer", name: "", outsideAllowList: false } });
         await dialog.getByRole("button", { name: p.add }).click();
         await expect(page.getByText(p.added)).toBeVisible();
         await expect(dialog).toHaveCount(0);

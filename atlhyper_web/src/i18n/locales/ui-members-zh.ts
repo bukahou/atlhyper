@@ -114,6 +114,8 @@ export const membersZh = {
       waiting_unverified: "「{name}」正在等批准，填的是这个邮箱，但那边没说验证过，名单对他不起作用：要在「待批准」里直接批准。",
       local_member: "「{name}」已经是成员，用账号密码登录，也填了这个邮箱。他用外部账号登录进来会是另一个账号，两个互不相通。",
     },
+    // 照加，但配置挡着他
+    outsideAllowList: "配置里限制了谁能来申请，这个邮箱不在里面，加了也进不来。要让他进来，得把它写进 MASTER_OIDC_ALLOWED_EMAILS（或把域名写进 MASTER_OIDC_ALLOWED_DOMAINS）。",
     remove: "去掉",
     removeTitle: "从名单里去掉",
     removeBody: "去掉「{email}」之后，他第一次来要等批准。已经进来的人不受影响。",

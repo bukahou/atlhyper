@@ -41,12 +41,12 @@ const (
 	SessionRevokeReuse        = "reuse"         // 用过的刷新令牌过了宽限期又出现（可能被盗）
 	SessionRevokeUserDisabled = "user_disabled" // 账号被停用
 	SessionRevokeUserInactive = "user_inactive" // 刷新时发现账号已停用、已删或不是人的账号
-	// SessionRevokeCredentials 口令换了，或被管理员收回：别处的登录都不算数了
+	// SessionRevokeCredentials 口令换了，或被管理员收回：他的登录都不算数了
 	SessionRevokeCredentials = "credentials"
 	// SessionRevokeByOwner 本人退出了别处的登录；SessionRevokeByAdmin 管理员退出了他的全部登录
 	SessionRevokeByOwner = "ended_by_owner"
 	SessionRevokeByAdmin = "ended_by_admin"
-	// SessionRevokeReplaced 本人在这个浏览器里又确认了一次身份（或改了密码），换成了一条新的会话
+	// SessionRevokeReplaced 本人在这个浏览器里又确认了一次身份，换成了一条新的会话
 	SessionRevokeReplaced = "replaced"
 )
 

@@ -19,20 +19,12 @@ func (s *stuckSessions) RevokeUser(ctx context.Context, userID int64, reason str
 	return s.Sessions.RevokeUser(ctx, userID, reason)
 }
 
-func (s *stuckSessions) RevokeOthers(ctx context.Context, userID int64, keepID, reason string) (int64, error) {
-	if s.stuck {
-		return 0, errors.New("database is locked")
-	}
-	return s.Sessions.RevokeOthers(ctx, userID, keepID, reason)
-}
-
 // 口令换好了、以前的登录没退出成（内核只记一条事件，不报错）：三处都照实交出来，外部程序照样去断；退出成了的不说
 func TestSessionsKept_IsReported(t *testing.T) {
 	ctx, s := context.Background(), &stuckSessions{}
 	r := newRig(t, func(c *Config) { s.Sessions = c.Sessions; c.Sessions = s })
 	id := r.member("alice", "correct horse battery")
 	thief := r.signIn("alice", "correct horse battery", Client{})
-	here := r.signIn("alice", "correct horse battery", Client{})
 	check := func(what string, kept bool) {
 		t.Helper()
 		if kept != s.stuck || r.alive(thief) != s.stuck {
@@ -40,7 +32,7 @@ func TestSessionsKept_IsReported(t *testing.T) {
 		}
 	}
 	s.stuck, r.replaced = true, nil
-	changed, err := r.ChangePassword(ctx, Login{UserID: id, SessionID: here.Tokens.SessionID}, "correct horse battery", "a brand new password", Client{})
+	changed, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{})
 	if err != nil {
 		t.Fatal(err)
 	}

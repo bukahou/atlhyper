@@ -116,6 +116,7 @@ export const membersJa: typeof membersZh = {
       waiting_unverified: "「{name}」が承認待ちで、このメールを使っていますが、相手側で確認されていないため、一覧は効きません。「承認待ち」で直接承認してください。",
       local_member: "「{name}」はすでにメンバーで、パスワードでログインしており、同じメールを登録しています。外部アカウントでログインすると別のアカウントになり、2 つはつながりません。",
     },
+    outsideAllowList: "設定で申請できる人が限られていて、このメールアドレスは含まれていないため、追加しても入れません。入れるようにするには、MASTER_OIDC_ALLOWED_EMAILS にアドレスを（または MASTER_OIDC_ALLOWED_DOMAINS にドメインを）加えてください。",
     remove: "外す",
     removeTitle: "一覧から外す",
     removeBody: "「{email}」を外すと、本人の初回ログインは承認待ちになります。すでに入っている人には影響しません。",

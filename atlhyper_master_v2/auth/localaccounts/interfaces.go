@@ -42,7 +42,6 @@ type Sessions interface {
 	Replace(ctx context.Context, sessionID string, user *database.User, in session.SignIn) (*session.Tokens, error)
 	Revoke(ctx context.Context, sessionID, reason string) error
 	RevokeUser(ctx context.Context, userID int64, reason string) (int64, error)
-	RevokeOthers(ctx context.Context, userID int64, keepID, reason string) (int64, error)
 	RevokeCreatedBefore(ctx context.Context, before time.Time, reason string) (int64, error)
 }
 
@@ -88,12 +87,18 @@ type SignedIn struct {
 	Device localaccount.DeviceCredentials
 }
 
-// PasswordSet 口令已经换好
+// PasswordChanged 本人改好了口令：没有登录着的了，这台也要用新口令登录
+type PasswordChanged struct {
+	// Device 这台设备该存的凭据：换口令之前签的都不再认，不换的话它就不算登录过的了
+	Device localaccount.DeviceCredentials
+	// SessionsKept、ProgramsKept 同 PasswordSet
+	SessionsKept, ProgramsKept bool
+}
+
+// PasswordSet 凭设定码设好了口令
 type PasswordSet struct {
-	// SignedIn 这台设备登录好了；nil = 口令换好了，但这台没登录上，要用新口令登录
+	// SignedIn 这台设备登录好了；nil = 口令设好了，但这台没登录上，要用新口令登录
 	SignedIn *SignedIn
-	// EndedSessions 别处退出了几条登录
-	EndedSessions int
 	// SessionsKept 以前的登录没退出成，可能还能用，要再退一次；ProgramsKept 他连着的外部程序没断干净，要再断一次
 	SessionsKept, ProgramsKept bool
 }

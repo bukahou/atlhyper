@@ -467,7 +467,7 @@ func NewMaster() (*Master, error) {
 
 	// 初始化成员管理的写入服务
 	userOps := operations.NewUserService(db.User, sessions, localAccounts, programs, recentIdentity(cfg, sessions))
-	applicantOps := operations.NewApplicantService(db.Applicants, db.Preapproved, db.User, db.Audit, recentIdentity(cfg, sessions))
+	applicantOps := operations.NewApplicantService(db.Applicants, db.Preapproved, db.User, db.Audit, recentIdentity(cfg, sessions), applyLimit(cfg))
 
 	// 初始化集群注册表写入服务（登记、签发 Agent 令牌）
 	clusterRegistryOps := operations.NewClusterRegistryService(db.Cluster)

@@ -1,6 +1,6 @@
 "use client";
 
-/** 预先批准一个邮箱。加好之后，库里已经有用这个邮箱的人时写明对他意味着什么，看过再关 */
+/** 预先批准一个邮箱。加好之后，库里已经有用这个邮箱的人时写明对他意味着什么，配置挡着他时写明进不来，看过再关 */
 import { useState } from "react";
 import type { PreapprovalAdded } from "@/queries/admissions";
 import { admissionFailure } from "@/lib/admission-input";
@@ -23,7 +23,7 @@ interface Props {
   pending: boolean;
   /** 上一次没加成的原因 */
   error: unknown;
-  /** 加好了，而库里有用这个邮箱的人 */
+  /** 加好了，而有话要说 */
   added: PreapprovalAdded | null;
   onAdd: (draft: PreapproveDraft) => void;
   onClose: () => void;
@@ -40,10 +40,13 @@ export function PreapproveModal({ initial, roles, pending, error, added, onAdd, 
     setTouched(true);
     if (!invalid) onAdd({ ...draft, email: draft.email.trim() });
   };
-  if (added && added.effect !== "newcomer") {
+  if (added) {
     return (
       <Modal title={p.added} onClose={onClose} footer={<Btn variant="primary" onClick={onClose}>{t.ui.common.close}</Btn>}>
-        <Note tone={added.effect === "waiting" ? undefined : "warn"} icon={added.effect === "waiting" ? "check" : "alert"}>{fill(p.effects[added.effect], { name: added.name })}</Note>
+        {added.outsideAllowList && <Note tone="warn" icon="alert">{p.outsideAllowList}</Note>}
+        {added.effect !== "newcomer" && (
+          <Note tone={added.effect === "waiting" ? undefined : "warn"} icon={added.effect === "waiting" ? "check" : "alert"}>{fill(p.effects[added.effect], { name: added.name })}</Note>
+        )}
       </Modal>
     );
   }

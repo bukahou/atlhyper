@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const getMe = vi.fn();
-vi.mock("@/api/auth", () => ({ getMe: () => getMe() }));
+const changeOwnPassword = vi.fn();
+vi.mock("@/api/auth", () => ({ getMe: () => getMe(), changeOwnPassword: (...a: unknown[]) => changeOwnPassword(...a) }));
 const logoutSession = vi.fn();
 const sessionClear = vi.fn();
 const sessionSet = vi.fn();
@@ -59,7 +60,7 @@ beforeEach(() => {
   logoutSession.mockReset();
   sessionClear.mockReset();
   sessionSet.mockReset();
-  useAuthStore.setState({ user: null, isAuthenticated: false, permissions: [], meLoaded: false, meFailures: 0 });
+  useAuthStore.setState({ user: null, isAuthenticated: false, permissions: [], meLoaded: false, meFailures: 0, passwordChange: null });
 });
 
 describe("refreshMe", () => {
@@ -166,6 +167,91 @@ describe("登录态：令牌不进 localStorage", () => {
     hooks?.onExpired();
     expect(useAuthStore.getState().user).toBeNull();
     expect(hooks?.isLoggedIn()).toBe(false);
+  });
+});
+
+describe("改自己的密码", () => {
+  const request = { currentPassword: "x", newPassword: "y" };
+  const change = () => useAuthStore.getState().changePassword(request);
+  const told = () => useAuthStore.getState().passwordChange;
+  const noAnswer = () => Object.assign(new Error("network"), { isAxiosError: true });
+  /** 改好了：交代完，这台回到访客 */
+  const changes = (sessionsKept: boolean, programsKept: boolean) =>
+    changeOwnPassword.mockImplementation(async (_: unknown, onChanged: (a: unknown) => void) => {
+      onChanged({ sessionsKept, programsKept });
+      hooks?.onExpired();
+    });
+
+  beforeEach(() => {
+    getMe.mockResolvedValue({ data: { data: guestMe } });
+    sessionRenew.mockReset().mockResolvedValue(null);
+    changeOwnPassword.mockReset();
+    useAuthStore.setState({ user: alice, isAuthenticated: true });
+  });
+
+  it("改好了：回到访客，登录名与退没退干净留给登录页说；登录上就没有了", async () => {
+    for (const [sessionsKept, programsKept] of [[false, false], [true, false], [false, true]]) {
+      useAuthStore.setState({ user: alice, isAuthenticated: true });
+      changes(sessionsKept, programsKept);
+      await change();
+      expect(useAuthStore.getState().user).toBeNull();
+      expect(told()).toEqual({ username: "alice", outcome: "done", leftovers: sessionsKept || programsKept });
+    }
+    expect(changeOwnPassword.mock.calls[0][0]).toEqual(request);
+    useAuthStore.getState().setSession({ accessToken: "a", expiresIn: 900, user: alice });
+    expect(told()).toBeNull();
+  });
+
+  it("没改成（有回答）：抛错、登录态不变，没有要交代的，也不去续期", async () => {
+    useAuthStore.setState({ passwordChange: { username: "alice", outcome: "maybe", leftovers: false } }); // 上一次没收到回答
+    changeOwnPassword.mockRejectedValue(Object.assign(noAnswer(), { response: { status: 403, data: { code: "bad_credentials" } } }));
+    await expect(change()).rejects.toThrow();
+    expect(useAuthStore.getState().user).not.toBeNull();
+    expect(told()).toBeNull();
+    expect(sessionRenew).not.toHaveBeenCalled();
+  });
+
+  it("没收到回答：可能改好了，续一次期看登录还在不在", async () => {
+    changeOwnPassword.mockRejectedValue(noAnswer());
+    await expect(change()).rejects.toThrow("network");
+    expect(told()).toEqual({ username: "alice", outcome: "maybe", leftovers: false });
+    expect(sessionRenew).toHaveBeenCalledTimes(1);
+  });
+
+  it("之后自己退出、换外部账号登录：不再提改密码的事", async () => {
+    const maybe = { username: "alice", outcome: "maybe" as const, leftovers: false };
+    useAuthStore.setState({ passwordChange: maybe });
+    logoutSession.mockResolvedValue(true);
+    await useAuthStore.getState().logout();
+    expect(told()).toBeNull();
+    useAuthStore.setState({ passwordChange: maybe });
+    sessionRenew.mockResolvedValue("access-placeholder");
+    await useAuthStore.getState().completeExternalLogin();
+    expect(told()).toBeNull();
+  });
+});
+
+describe("别的标签页退出了", () => {
+  const follow = () => {
+    vi.stubGlobal("window", {});
+    useAuthStore.getState().followSignOut();
+    vi.unstubAllGlobals();
+  };
+
+  it("本地不再记着是谁：跟着回到访客", () => {
+    getMe.mockResolvedValue({ data: { data: guestMe } });
+    useAuthStore.setState({ user: alice, isAuthenticated: true });
+    follow();
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(sessionClear).toHaveBeenCalled();
+  });
+
+  it("轮到处理时那边已经又登录了：不动，⛔ 不把那边刚记下的删掉", () => {
+    useAuthStore.setState({ user: alice, isAuthenticated: true });
+    mem.set("user", JSON.stringify(alice));
+    follow();
+    expect(useAuthStore.getState().user).not.toBeNull();
+    expect(mem.has("user")).toBe(true);
   });
 });
 
