@@ -18,6 +18,7 @@ import { notifySMTPQuery, saveNotifySMTPMutation } from "./notify-smtp";
 const smtpKey = notifyKeys.smtp();
 const savedSMTP: NotifySMTP = {
   configured: true,
+  fromDeployment: false,
   host: "smtp.example.com",
   port: 587,
   user: "ops@example.com",

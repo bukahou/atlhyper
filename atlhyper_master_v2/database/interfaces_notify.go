@@ -66,7 +66,7 @@ type NotifyReceiverRepository interface {
 type NotifySMTPRepository interface {
 	// Get 库里还没有设置时返回 (nil, nil)；解不开（密钥换过、数据损坏）时也按没有设置处理
 	Get(ctx context.Context) (*NotifySMTP, error)
-	// Save 整体替换；加密器不可用时返回 ErrNotifyEncryptionUnavailable，不落明文
+	// Save 整体替换；加密器不可用时返回 ErrNotifyEncryptionUnavailable，不落明文；由部署配置给的返回 ErrNotifySMTPDeployed
 	Save(ctx context.Context, settings *NotifySMTP) error
 }
 

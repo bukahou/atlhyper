@@ -2,11 +2,13 @@ package convert
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 var notifyAt = time.Date(2026, 11, 15, 10, 0, 0, 0, time.FixedZone("JST", 9*3600))
@@ -122,6 +124,20 @@ func TestNotifySMTPView(t *testing.T) {
 	encoded, _ = json.Marshal(empty)
 	if empty.Configured || !strings.Contains(string(encoded), `"updatedAt":null`) {
 		t.Errorf("从没保存过应是空设置、updatedAt 为 null: %s", encoded)
+	}
+}
+
+// 由部署配置给的：写明是；用户名也不出去；没有「什么时候存的」。服务器、端口、发件地址照样看得到
+func TestNotifySMTPView_Deployed(t *testing.T) {
+	const user, password = "placeholder-smtp-user", "placeholder-smtp-password"
+	view := NotifySMTPView(&database.NotifySMTP{Host: "smtp.example.com", Port: 587, User: user, Password: password, TLS: true, FromAddress: "noreply@example.com", Deployed: true})
+	want := model.NotifySMTP{Configured: true, FromDeployment: true, Host: "smtp.example.com", Port: 587, TLS: true, FromAddress: "noreply@example.com", PasswordConfigured: true, AccountMails: []model.AccountMail{}}
+	if !reflect.DeepEqual(view, want) {
+		t.Errorf("%+v", view)
+	}
+	encoded, _ := json.Marshal(view)
+	if strings.Contains(string(encoded), user) || strings.Contains(string(encoded), password) {
+		t.Errorf("响应里有凭据：%s", encoded)
 	}
 }
 

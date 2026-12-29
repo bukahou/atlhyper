@@ -325,6 +325,21 @@ func TestNotifySMTP_GetAndUpdate(t *testing.T) {
 	}
 }
 
+// 由部署配置给的改不了：409，写明为什么；请求体不对的照旧先说请求体
+func TestNotifySMTP_DeployedIsRefused(t *testing.T) {
+	svc := newStubNotifyService()
+	h := NewNotifyHandler(svc, svc)
+	svc.opsErr = database.ErrNotifySMTPDeployed
+	rec := notifyCall(h.UpdateSMTP, http.MethodPut, "/api/v2/notify/smtp", "", `{"host":"smtp.example.com","port":587,"user":"placeholder-smtp-user","password":"placeholder-smtp-password","tls":true,"fromAddress":""}`)
+	if rec.Code != http.StatusConflict || notifyBody(t, rec)["code"] != "mail_server_deployed" || !strings.Contains(rec.Body.String(), "MASTER_SMTP_") {
+		t.Errorf("%d %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "placeholder") {
+		t.Errorf("把填的写进了响应：%s", rec.Body.String())
+	}
+	contract.AssertResponse(t, http.MethodPut, "/api/v2/notify/smtp", http.StatusConflict, rec.Body.Bytes())
+}
+
 // ==================== 接收人 ====================
 
 func TestCreateReceiver(t *testing.T) {
