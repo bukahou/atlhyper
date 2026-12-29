@@ -27,6 +27,9 @@ func TestUserList(t *testing.T) {
 	if _, err := r.db.Conn.Exec(`UPDATE users SET status = 0 WHERE username = 'off-admin'`); err != nil {
 		t.Fatal(err)
 	}
+	if err := r.db.LocalAccount.SetEmail(ctx, r.viewer, "viewer@example.com", false); err != nil { // 以前填的，没确认过
+		t.Fatal(err)
+	}
 	localaccountstest.SetPassword(t, r.accounts, r.viewer, "placeholder-pass-1")
 	for range r.accounts.Rules().LockThreshold {
 		_, _ = r.accounts.SignIn(ctx, "VIEWER", "wrong", localaccounts.Client{})
@@ -64,6 +67,9 @@ func TestUserList(t *testing.T) {
 	}
 	if byName["off-admin"]["lastActiveAdmin"] != false {
 		t.Error("停用的管理员不标记")
+	}
+	if issue := byName["viewer"]["signInIssue"]; issue != "email_unconfirmed" || byName["viewer"]["email"] != "viewer@example.com" || byName["ops"]["signInIssue"] != nil || added["signInIssue"] != nil {
+		t.Errorf("邮箱没确认过的写出来，没有邮箱的、还没注册的不写：%v %v %v", byName["viewer"], byName["ops"], added)
 	}
 	until, _ := byName["viewer"]["lockedUntil"].(string)
 	at, err := time.Parse(time.RFC3339, until)

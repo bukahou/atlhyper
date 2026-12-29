@@ -8,6 +8,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
 	"AtlHyper/atlhyper_master_v2/auth/accountmail"
+	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/wording"
@@ -18,15 +19,20 @@ type PasswordBy string
 
 const (
 	ByMailCode PasswordBy = "code"    // 寄到自己邮箱的验证码
-	ByCurrent  PasswordBy = "current" // 现在的口令：没有邮箱，或没有配发信
+	ByCurrent  PasswordBy = "current" // 现在的口令：没有证明过的邮箱，或没有配发信
 	ByNothing  PasswordBy = "none"    // 没有口令可改
 )
 
 // OwnAccount 本人能改自己账号上的哪几样
 type OwnAccount struct {
-	CanRename   bool
-	PasswordBy  PasswordBy
+	CanRename  bool
+	PasswordBy PasswordBy
+	// CanAddEmail 能不能自己补一个邮箱：没有的，或有而没证明过是他的；要配了发信
 	CanAddEmail bool
+	// EmailUnconfirmed 名单上记着的邮箱还没证明过是他的（database.User.EmailUnconfirmed）
+	EmailUnconfirmed bool
+	// SuggestedEmail 补的时候预先填好的：记着而没证明过的那个，要像个邮箱；没有为空
+	SuggestedEmail string
 }
 
 // OwnAccount 见 OwnAccount 类型；服务账号、用外部账号登录的什么都改不了
@@ -38,9 +44,12 @@ func (a *LocalAccounts) OwnAccount(ctx context.Context, user *database.User) (Ow
 	if err != nil {
 		return OwnAccount{}, unavailable("读发信设置", err)
 	}
-	own := OwnAccount{CanRename: true, PasswordBy: ByCurrent, CanAddEmail: mail && user.Email == ""}
-	if mail && user.Email != "" {
+	own := OwnAccount{CanRename: true, PasswordBy: ByCurrent, CanAddEmail: mail && mayAddEmail(user), EmailUnconfirmed: user.EmailUnconfirmed()}
+	if mail && !own.CanAddEmail {
 		own.PasswordBy = ByMailCode
+	}
+	if address, ok := membership.ParseEmail(user.Email); ok && own.EmailUnconfirmed {
+		own.SuggestedEmail = address
 	}
 	return own, nil
 }

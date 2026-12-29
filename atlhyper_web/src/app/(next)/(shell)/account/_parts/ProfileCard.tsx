@@ -18,19 +18,21 @@ export function ProfileCard({ user, account }: { user: UserInfo; account: OwnAcc
   const external = user.kind === "social";
   const provider = useProviderName(external)(user.upstream);
   const [renaming, setRenaming] = useState(false);
+  const unconfirmed = account?.emailUnconfirmed ?? false;
+  const emailNote = external ? fill(a.emailByProvider, { name: provider }) : unconfirmed ? a.emailUnconfirmed : a.emailByAdmin;
   const note = (text: string) => <small className="mut2">{fill(t.ui.join.paren, { text })}</small>;
   return (
     <Card
       className={external ? "c12" : "c6"} // 旁边是改密码；用外部账号登录的没有那一张
       title={memberLabel(user).name}
-      aside={<span>{external ? fill(a.withProvider, { name: provider }) : user.email ? a.withEmail : a.withUsername}</span>}
+      aside={<span>{external ? fill(a.withProvider, { name: provider }) : user.email && !unconfirmed ? a.withEmail : a.withUsername}</span>}
     >
       <CardBody>
         <div className="col" style={{ gap: 12 }}>
           <Kv
             rows={[
               ...(user.username ? [[a.username, <span className="mono" key="u">{user.username}</span>] as [string, React.ReactNode]] : []),
-              [a.email, user.email ? <span key="e" className="brk">{user.email}{note(external ? fill(a.emailByProvider, { name: provider }) : a.emailByAdmin)}</span> : <span key="e" className="mut2">{a.noEmail}</span>],
+              [a.email, user.email ? <span key="e" className="brk">{user.email}{note(emailNote)}</span> : <span key="e" className="mut2">{a.noEmail}</span>],
               [
                 a.name,
                 <span key="n">
@@ -42,7 +44,8 @@ export function ProfileCard({ user, account }: { user: UserInfo; account: OwnAcc
             ]}
           />
           {external && <Note icon="info">{fill(a.managedElsewhere, { name: provider })}</Note>}
-          {!external && !user.email && account && (account.canAddEmail ? <AddEmail userId={user.id} /> : <Note tone="warn" icon="alert">{a.addEmail.whyNoMail}</Note>)}
+          {account?.canAddEmail && <AddEmail userId={user.id} unconfirmed={unconfirmed} suggested={account.suggestedEmail} />}
+          {!external && account && !account.canAddEmail && (unconfirmed || !user.email) && <Note tone="warn" icon="alert">{unconfirmed ? a.addEmail.unconfirmedNoMail : a.addEmail.whyNoMail}</Note>}
         </div>
       </CardBody>
       {renaming && <RenameModal current={user.displayName} onClose={() => setRenaming(false)} />}

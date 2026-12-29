@@ -410,6 +410,8 @@ After `git pull` the chart installs the newer version. If you set `image.tag` yo
 
 **If people sign in through OpenID Connect**, versions with `MASTER_OIDC_PROVIDER_ID` use another redirect URI. Before the upgrade, add the new one at the provider and set `MASTER_PUBLIC_URL`, as described under [Sign in with an external account](#sign-in-with-an-external-account); until both are right, nobody can sign in that way, or the Master does not start. `MASTER_OIDC_REDIRECT_URL` and `MASTER_OIDC_COOKIE_SECURE` are no longer used. Existing accounts are recognized as long as the issuer stays the same, and are on the [list of members](#members-and-passwords). Addresses that were approved in advance are on it as well; people who were still waiting for approval are not, so add their addresses. `MASTER_OIDC_ALLOWED_EMAILS` and `MASTER_OIDC_ALLOWED_DOMAINS` no longer have an effect: the list alone decides.
 
+**Accounts with a username and a password** from before the [list of members](#members-and-passwords) keep both. An email address noted for them at that time was never checked, so it does not work for signing in or for codes yet: once there is a mail server, each of them confirms it, or enters another one, under **My account**. **Settings → Members** shows who has not done so.
+
 **A larger volume.** Volumes can grow when their StorageClass allows it, but never shrink. For the Master the value is `master.persistence.size`.
 
 ```bash

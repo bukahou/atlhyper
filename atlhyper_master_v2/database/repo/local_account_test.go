@@ -40,6 +40,13 @@ func TestLocalAccount_ConditionalWrites(t *testing.T) {
 		}
 	}
 
+	if err := db.LocalAccount.SetEmail(ctx, carol.ID, "n/a", false); err != nil { // 有了，但没证明过：补的那个换掉它
+		t.Fatal(err)
+	}
+	if err := db.LocalAccount.AddEmail(ctx, carol.ID, "carol@example.com"); err != nil || get(carol.ID).Email != "carol@example.com" || !get(carol.ID).EmailVerified {
+		t.Errorf("没证明过的：%v %+v", err, get(carol.ID))
+	}
+
 	if err := db.LocalAccount.SetEmail(ctx, bob.ID, "bob@new.example", false); err != nil {
 		t.Fatal(err)
 	}

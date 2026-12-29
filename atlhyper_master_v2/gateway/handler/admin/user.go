@@ -86,6 +86,8 @@ type UserDTO struct {
 	Kind string `json:"kind"`
 	// Upstream 用外部账号登录的，经哪个上游；别的不返回
 	Upstream string `json:"upstream,omitempty"`
+	// SignInIssue 他登录上有一件要留意的；没有不返回
+	SignInIssue model.SignInIssue `json:"signInIssue,omitempty"`
 	// LastLoginAt 最近一次登录（UTC RFC 3339）；没登录过不返回
 	LastLoginAt string `json:"lastLoginAt,omitempty"`
 	// LastActiveAdmin 另外没有进得来的管理员了：对他删除、禁用、降级都会被拒绝（409）
@@ -144,11 +146,19 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 		if !until.IsZero() {
 			dto.LockedUntil = until.UTC().Format(time.RFC3339)
 		}
+		dto.SignInIssue = signInIssueOf(u)
 		dto.Actions = memberActions(u, operator, dto.LastActiveAdmin, !until.IsZero(), givesCodes)
 		result = append(result, dto)
 	}
 	handler.WriteJSON(w, http.StatusOK, userListResponse{Message: "获取成功", Data: result, OnlyExternalAdmins: onlyExternal(users, admins),
 		AssignableRoles: model.MemberRoles(), DefaultRole: model.DefaultMemberRole, MaxPerAdd: model.MaxMembersPerAdd})
+}
+
+func signInIssueOf(u *database.User) model.SignInIssue {
+	if u.EmailUnconfirmed() {
+		return model.EmailUnconfirmed
+	}
+	return ""
 }
 
 // stampOf 没有为空串

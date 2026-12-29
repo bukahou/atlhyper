@@ -11,13 +11,24 @@ type Permission = Schemas["Permission"];
 const PERMISSION_TABLE = (PERMISSIONS as Permission[]).map((permission) => ({ permission, minLevel: minLevelOf(permission) }));
 export const permissionsAt = (level: Schemas["UserLevel"]) => PERMISSION_TABLE.filter((p) => p.minLevel <= level).map((p) => p.permission);
 
-/** 本人能改自己账号上的哪几样；mail = 配没配发信（后端的规矩在 service 里，这里照着它给） */
-const ownAccount = (user: Schemas["AuthMeUser"], mail: boolean): Schemas["OwnAccount"] =>
-  user.kind === "social" ? { canRename: false, passwordBy: "none", canAddEmail: false } : { canRename: true, passwordBy: mail && user.email ? "code" : "current", canAddEmail: mail && !user.email };
+interface OwnAccountCase {
+  /** 配没配发信 */
+  mail?: boolean;
+  /** 名单上的邮箱还没确认过；确认时预先填好 suggested */
+  unconfirmed?: boolean;
+  suggested?: string;
+}
 
-export const me = (user: Schemas["AuthMeUser"] | null, { mail = true } = {}): Schemas["AuthMeResponse"] => ({
+/** 本人能改自己账号上的哪几样（后端的规矩在 auth/localaccounts 里，这里照着它给） */
+function ownAccount(user: Schemas["AuthMeUser"], { mail = true, unconfirmed = false, suggested = "" }: OwnAccountCase): Schemas["OwnAccount"] {
+  if (user.kind === "social") return { canRename: false, passwordBy: "none", canAddEmail: false, emailUnconfirmed: false, suggestedEmail: "" };
+  const usable = user.email !== "" && !unconfirmed;
+  return { canRename: true, passwordBy: mail && usable ? "code" : "current", canAddEmail: mail && !usable, emailUnconfirmed: unconfirmed, suggestedEmail: suggested };
+}
+
+export const me = (user: Schemas["AuthMeUser"] | null, own: OwnAccountCase = {}): Schemas["AuthMeResponse"] => ({
   message: "ok",
-  data: { user, account: user && ownAccount(user, mail), level: user?.role ?? 0, permissions: permissionsAt(user?.role ?? 0) },
+  data: { user, account: user && ownAccount(user, own), level: user?.role ?? 0, permissions: permissionsAt(user?.role ?? 0) },
 });
 
 export const accountRules = (over: Partial<Schemas["AccountRules"]> = {}): Schemas["AccountRulesResponse"] => ({

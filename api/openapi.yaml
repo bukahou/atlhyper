@@ -12009,7 +12009,7 @@ components:
     OwnAccount:
       type: object
       additionalProperties: false
-      required: [canRename, passwordBy, canAddEmail]
+      required: [canRename, passwordBy, canAddEmail, emailUnconfirmed, suggestedEmail]
       description: 本人能改自己账号上的哪几样；页面照着显示，不自己算
       properties:
         canRename:
@@ -12019,11 +12019,17 @@ components:
           type: string
           enum: [code, current, none]
           description: >-
-            改密码凭什么：code 寄到自己邮箱的验证码（先 sendOwnPasswordCode）；current 现在的密码（没有邮箱，或没有配发信）；
+            改密码凭什么：code 寄到自己邮箱的验证码（先 sendOwnPasswordCode）；current 现在的密码（没有确认过的邮箱，或没有配发信）；
             none 没有密码可改（用外部账号登录）
         canAddEmail:
           type: boolean
-          description: 能不能补一个邮箱（startOwnEmail）：用密码登录、还没有邮箱、配了发信的才能
+          description: 能不能补一个邮箱（startOwnEmail）：用密码登录、还没有邮箱（或有而没确认过，见 emailUnconfirmed）、配了发信的才能
+        emailUnconfirmed:
+          type: boolean
+          description: 名单上记着的邮箱还没证明过是他的（有名单之前填的）：不能拿来登录、收验证码，用 startOwnEmail 确认它或换一个
+        suggestedEmail:
+          type: string
+          description: 确认时预先填好的：记着而没确认过的那个；它不像邮箱、或没有要确认的时为空串
     AuthMe:
       type: object
       additionalProperties: false
@@ -12183,6 +12189,12 @@ components:
         upstream:
           type: string
           description: 用外部账号登录的，经哪个上游（上游名，如 google）；别的不给
+        signInIssue:
+          type: string
+          enum: [email_unconfirmed]
+          description: >-
+            他登录上有一件要留意的；没有不给。email_unconfirmed 邮箱还没证明过是他的（有名单之前填的，照原样给，可能不是邮箱）：只能用账号名登录，收不了验证码，
+            等他在「我的账号」里确认一次
         lastLoginAt:
           type: string
           description: 最近一次登录（UTC RFC 3339）；没登录过不给

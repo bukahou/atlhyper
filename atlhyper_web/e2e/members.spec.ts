@@ -56,6 +56,20 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expectFits(page);
       });
 
+      test("用账号名登录的写出账号名；以前填的邮箱还没确认过的，照原样写着、写明收不了验证码", async ({ page, app, backend, t }) => {
+        const m = t.ui.members;
+        backend.on(LIST, memberList([
+          member(1, "Admin", "admin@example.com", 3, "self", { username: "admin" }),
+          member(2, "Erin L", "", 2, "member", { username: "erin" }),
+          member(3, "Old Ops", "n/a", 2, "member", { username: "old-ops", signInIssue: "email_unconfirmed" }),
+        ]));
+        await app.open(paths.settings("members"));
+        for (const text of [m.noEmail, m.loginUsername, fill(m.usernameIs, { name: "erin" })]) await expect(row(page, t, "Erin L")).toContainText(text);
+        for (const text of ["n/a", m.loginUsername, fill(m.usernameIs, { name: "old-ops" }), m.emailUnconfirmed]) await expect(row(page, t, "Old Ops")).toContainText(text);
+        await expect(row(page, t, "Old Ops")).not.toContainText(m.noCodeByMail);
+        await expectFits(page);
+      });
+
       test("「⋯」照后端给的画：没给的不出现；自己的指到我的账号，别的管理员写明先降级", async ({ page, app, t }) => {
         const m = t.ui.members.menu;
         await app.open(paths.settings("members"));

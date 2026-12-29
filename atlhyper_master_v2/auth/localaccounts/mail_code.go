@@ -19,8 +19,8 @@ import (
 
 // 凭寄到邮箱的验证码设口令。第一次来与忘了是同一条路：现在没有口令的走内核的注册，有的走内核的找回；两步用同一个判断（whoMaySet）选。
 //
-// 是谁、能不能，只看成员名单，而且在交给内核之前就看好：⛔ 不能省掉、也不能挪到内核发码之后。不在名单里的、停用的、用外部账号登录的，
-// 内核一次都不调 —— 不寄信，也不占任何人寄信的名额。
+// 是谁、能不能，只看成员名单，而且在交给内核之前就看好：⛔ 不能省掉、也不能挪到内核发码之后。不在名单里的、停用的、用外部账号登录的、
+// 邮箱还没证明过是他的，内核一次都不调 —— 不寄信，也不占任何人寄信的名额。
 //
 // 对外看不出这个邮箱是哪一种：第一步当场回答，查名单与发码都在请求之外；第二步凡是不能设的，都与码不对同一个回答
 
@@ -63,7 +63,7 @@ func (a *LocalAccounts) whoMaySet(ctx context.Context, email string) (byCode, er
 		return byCode{}, unavailable("查名单", err)
 	}
 	who := byCode{userID: standing.UserID, email: email}
-	if standing.Disabled || standing.Method == membership.External {
+	if standing.Disabled || standing.Unconfirmed || standing.Method == membership.External {
 		who.userID = 0
 	}
 	rec, err := a.passwords.LoadPassword(ctx, kernelID(who.userID))

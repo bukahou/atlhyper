@@ -61,7 +61,7 @@ func TestMailCode_Forgot(t *testing.T) {
 	base := newProgramRig(t)
 	r := withMail(base.externalLoginRig)
 	there, id := base.local("alice")
-	r.exec(`UPDATE users SET email = 'alice@example.com' WHERE id = ?`, id) // 有名单之前建的账号：邮箱没有证明过
+	r.exec(`UPDATE users SET email = 'alice@example.com', email_verified = 1 WHERE id = ?`, id) // 有名单之前建的账号，邮箱已经确认过
 	program := base.connect(there, programaccesstest.Web)
 
 	here := r.tab()
@@ -82,7 +82,7 @@ func TestMailCode_Forgot(t *testing.T) {
 	r.noMail("改好了不另寄通知")
 }
 
-// 名单外、停用、用外部账号、还没注册、注册过、注册过又停用：要码与交错码的回答逐字节一样，只有该收的人收到信
+// 名单外、停用、用外部账号、还没注册、注册过、注册过又停用、邮箱没确认过：要码与交错码的回答逐字节一样，只有该收的人收到信
 func TestMailCode_NobodyCanTell(t *testing.T) {
 	r := newMailRig(t)
 	r.waitAvailable(true)
@@ -91,12 +91,13 @@ func TestMailCode_NobodyCanTell(t *testing.T) {
 	membershiptest.Listed(t, r.db, "new@example.com", 1)
 	gone := membershiptest.Listed(t, r.db, "disabled@example.com", 1)
 	r.registered("bob@example.com")
+	r.noted("old", "old@example.com")
 	out := r.registered("stopped@example.com")
 	r.exec(`UPDATE users SET status = 0 WHERE id IN (?, ?)`, gone, out)
 	r.read = len(r.smtp.Mails())
 	r.anotherMinute()
 
-	who := []string{"nobody@example.com", "disabled@example.com", "alice@example.com", "stopped@example.com", "new@example.com", "bob@example.com"}
+	who := []string{"nobody@example.com", "disabled@example.com", "alice@example.com", "stopped@example.com", "old@example.com", "new@example.com", "bob@example.com"}
 	for step, do := range map[string]func(email string) answer{
 		"要码":       func(email string) answer { return r.tab().startPassword(email) },
 		"交错码":      func(email string) answer { return r.tab().finishPassword(email, "000000", newPassword) },

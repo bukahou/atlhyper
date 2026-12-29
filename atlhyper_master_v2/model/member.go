@@ -90,6 +90,14 @@ const (
 	MemberSetupCode   MemberAction = "setup_code" // 给他注册链接：没有配发信、他还没注册时才有
 )
 
+// SignInIssue 名单上的一个人，登录上有一件要留意的
+type SignInIssue string
+
+const (
+	// EmailUnconfirmed 邮箱还没证明过是他的（database.User.EmailUnconfirmed）：只能用账号名登录，收不了验证码
+	EmailUnconfirmed SignInIssue = "email_unconfirmed"
+)
+
 // 凭寄到邮箱的验证码设密码、改密码、补邮箱，与给注册链接时的几种不行
 var (
 	ErrMailNotConfigured = errors.New("没有配发信，寄不了验证码")

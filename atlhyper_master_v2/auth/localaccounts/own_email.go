@@ -12,7 +12,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/wording"
 )
 
-// 没有邮箱的账号（有成员名单之前建的）给自己补一个。已经有的不能自己换：邮箱是名单的一部分，归管理员
+// 没有邮箱的账号（有成员名单之前建的）给自己补一个；那时填过、没证明过是他的，确认它或换一个，走的是同一条路。
+// 证明过的不能自己换：邮箱是名单的一部分，归管理员
 
 type addingEmailKey struct{}
 
@@ -25,13 +26,15 @@ func addingEmailOf(ctx context.Context) string {
 // errOtherAddress 码是寄到别的邮箱的：在另一个页面上又要过一次，填的是别的邮箱
 var errOtherAddress = errors.New("码不是寄到这个邮箱的")
 
-// mayAddEmail 他能不能给自己补一个；不能时说为什么
-func (a *LocalAccounts) mayAddEmail(ctx context.Context, userID int64) error {
+func mayAddEmail(user *database.User) bool { return user.Email == "" || user.EmailUnconfirmed() }
+
+// refuseAddingEmail 他不能给自己补一个时，说为什么
+func (a *LocalAccounts) refuseAddingEmail(ctx context.Context, userID int64) error {
 	user, err := a.user(ctx, kernelID(userID))
 	switch {
 	case err != nil:
 		return err
-	case user.Email != "":
+	case !mayAddEmail(user):
 		return model.ErrEmailAlreadySet
 	}
 	return nil
@@ -43,7 +46,7 @@ func (a *LocalAccounts) MailOwnEmailCode(ctx context.Context, login Login, email
 	if err != nil {
 		return err
 	}
-	if err := a.mayAddEmail(ctx, login.UserID); err != nil {
+	if err := a.refuseAddingEmail(ctx, login.UserID); err != nil {
 		return err
 	}
 	if err := a.mailReady(ctx); err != nil {
@@ -56,7 +59,7 @@ func (a *LocalAccounts) MailOwnEmailCode(ctx context.Context, login Login, email
 	switch {
 	case err != nil:
 		return unavailable("查名单", err)
-	case standing.UserID != 0:
+	case standing.UserID != 0 && standing.UserID != login.UserID:
 		return database.ErrEmailTaken
 	}
 	if err := a.mailRoom(ctx, accountmail.AddEmail); err != nil {
@@ -75,7 +78,7 @@ func (a *LocalAccounts) AddOwnEmail(ctx context.Context, login Login, email, cod
 	if err != nil {
 		return model.ErrMailCodeInvalid
 	}
-	if err := a.mayAddEmail(ctx, login.UserID); err != nil {
+	if err := a.refuseAddingEmail(ctx, login.UserID); err != nil {
 		return err
 	}
 	ctx = context.WithValue(ctx, addingEmailKey{}, address)

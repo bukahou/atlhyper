@@ -33,7 +33,7 @@ func standingOf(user *database.User) Standing {
 	if user == nil {
 		return Standing{}
 	}
-	s := Standing{UserID: user.ID, Registered: user.RegisteredAt != nil, Disabled: user.Status != database.UserStatusActive}
+	s := Standing{UserID: user.ID, Registered: user.RegisteredAt != nil, Disabled: user.Status != database.UserStatusActive, Unconfirmed: user.EmailUnconfirmed()}
 	switch {
 	case user.Kind == database.UserKindSocial:
 		s.Method, s.Upstream = External, user.Upstream

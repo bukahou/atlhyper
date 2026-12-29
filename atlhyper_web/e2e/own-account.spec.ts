@@ -1,5 +1,5 @@
 /**
- * 我的账号：名字、邮箱、等级，改名字；没有邮箱的老账号补一个（先确认是本人，再凭验证码）。改密码在 change-password.spec.ts。
+ * 我的账号：名字、邮箱、等级，改名字；没有邮箱的老账号补一个（先确认是本人，再凭验证码），以前填的邮箱确认一次。改密码在 change-password.spec.ts。
  */
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
@@ -89,6 +89,32 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expectFits(page);
         consoleErrors.length = 0;
       });
+
+      test("以前填的邮箱还没确认过：写明现在用什么登录、改密码凭什么；预先填好，确认之后和别人一样", async ({ page, app, backend, t }) => {
+        const a = t.ui.account;
+        const old = { ...fallback, email: "lin@example.com" };
+        backend.on(ME, me(old, { unconfirmed: true, suggested: "lin@example.com" }));
+        backend.on(START, codeMailed);
+        await app.open(paths.account());
+        await expect(page.getByText(a.addEmail.unconfirmed)).toBeVisible();
+        await expect(page.getByText(a.withUsername)).toBeVisible();
+        await expect(page.getByText(a.byCurrent)).toBeVisible();
+        const profile = page.locator(".kv", { hasText: a.email }).first();
+        await expect(profile).toContainText(`lin@example.com${fill(t.ui.join.paren, { text: a.emailUnconfirmed })}`);
+        await expect(page.getByLabel(a.mail.address)).toHaveValue("lin@example.com");
+        await expectFits(page);
+        await page.getByRole("button", { name: a.mail.send }).click();
+        await page.locator('input[autocomplete="one-time-code"]').fill("482913");
+        backend.on(FINISH, () => {
+          backend.on(ME, me(old));
+          return { message: "ok" };
+        });
+        await page.getByRole("button", { name: a.addEmail.confirmIt }).click();
+        await expect(page.getByText(a.addEmail.confirmed)).toBeVisible();
+        await expect(page.getByText(a.addEmail.unconfirmed)).toHaveCount(0);
+        await expect(page.getByText(a.withEmail)).toBeVisible();
+        expect(backend.callsTo(FINISH).at(-1)?.body).toEqual({ email: "lin@example.com", code: "482913" });
+      });
     });
   }
 }
@@ -99,6 +125,19 @@ test("没有邮箱、也没配发信：不给填，写明忘了密码怎么办",
   backend.on("GET /api/v2/auth/account-rules", accountRules({ canMailCode: false }));
   await app.open(paths.account());
   await expect(page.getByText(a.addEmail.whyNoMail)).toBeVisible();
+  await expect(page.getByLabel(a.mail.address)).toHaveCount(0);
+});
+
+test("以前填的不是邮箱：照原样写出来、不预先填；没配发信时不给填，写明等配好了再确认", async ({ page, app, backend, t }) => {
+  const a = t.ui.account;
+  backend.on(ME, me({ ...fallback, email: "n/a" }, { unconfirmed: true }));
+  await app.open(paths.account());
+  await expect(page.getByText(`n/a${fill(t.ui.join.paren, { text: a.emailUnconfirmed })}`)).toBeVisible();
+  await expect(page.getByLabel(a.mail.address)).toHaveValue("");
+  backend.on(ME, me({ ...fallback, email: "n/a" }, { unconfirmed: true, mail: false }));
+  backend.on("GET /api/v2/auth/account-rules", accountRules({ canMailCode: false }));
+  await app.open(paths.account());
+  await expect(page.getByText(a.addEmail.unconfirmedNoMail)).toBeVisible();
   await expect(page.getByLabel(a.mail.address)).toHaveCount(0);
 });
 

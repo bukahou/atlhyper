@@ -5052,12 +5052,16 @@ export interface components {
             /** @description 能不能改名字（renameOwnAccount）；用外部账号登录的以那边的为准，改不了 */
             canRename: boolean;
             /**
-             * @description 改密码凭什么：code 寄到自己邮箱的验证码（先 sendOwnPasswordCode）；current 现在的密码（没有邮箱，或没有配发信）； none 没有密码可改（用外部账号登录）
+             * @description 改密码凭什么：code 寄到自己邮箱的验证码（先 sendOwnPasswordCode）；current 现在的密码（没有确认过的邮箱，或没有配发信）； none 没有密码可改（用外部账号登录）
              * @enum {string}
              */
             passwordBy: "code" | "current" | "none";
-            /** @description 能不能补一个邮箱（startOwnEmail）：用密码登录、还没有邮箱、配了发信的才能 */
+            /** @description 能不能补一个邮箱（startOwnEmail）：用密码登录、还没有邮箱（或有而没确认过，见 emailUnconfirmed）、配了发信的才能 */
             canAddEmail: boolean;
+            /** @description 名单上记着的邮箱还没证明过是他的（有名单之前填的）：不能拿来登录、收验证码，用 startOwnEmail 确认它或换一个 */
+            emailUnconfirmed: boolean;
+            /** @description 确认时预先填好的：记着而没确认过的那个；它不像邮箱、或没有要确认的时为空串 */
+            suggestedEmail: string;
         };
         AuthMe: {
             user: components["schemas"]["AuthMeUser"] | null;
@@ -5139,6 +5143,11 @@ export interface components {
             kind: "local" | "social";
             /** @description 用外部账号登录的，经哪个上游（上游名，如 google）；别的不给 */
             upstream?: string;
+            /**
+             * @description 他登录上有一件要留意的；没有不给。email_unconfirmed 邮箱还没证明过是他的（有名单之前填的，照原样给，可能不是邮箱）：只能用账号名登录，收不了验证码， 等他在「我的账号」里确认一次
+             * @enum {string}
+             */
+            signInIssue?: "email_unconfirmed";
             /** @description 最近一次登录（UTC RFC 3339）；没登录过不给 */
             lastLoginAt?: string;
             /** @description 另外没有进得来的管理员了（启用着、注册过的才算进得来）：对他删除、禁用、降级都会被拒绝（409） */

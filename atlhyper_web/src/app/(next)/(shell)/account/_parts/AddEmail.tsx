@@ -1,6 +1,6 @@
 "use client";
 
-/** 没有邮箱的账号补一个：填邮箱收验证码，再交验证码。寄之前要先确认是本人：接口说要才弹小窗，填过的不动 */
+/** 没有邮箱的账号补一个，与确认以前填的那个（预先填好，也可以换一个）：填邮箱收验证码，再交验证码。寄之前要先确认是本人：接口说要才弹小窗，填过的不动 */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -17,11 +17,11 @@ import { paths } from "@/ui/paths";
 import { Btn } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
 
-export function AddEmail({ userId }: { userId: number }) {
+export function AddEmail({ userId, unconfirmed, suggested }: { userId: number; /** 有一个还没确认过的 */ unconfirmed: boolean; suggested: string }) {
   const { t, language } = useI18n();
   const a = t.ui.account;
   const code = useMailedCode(`add-email:${userId}`);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(suggested);
   const [typed, setTyped] = useState("");
   const start = useMutation(startOwnEmailMutation());
   const finish = useMutation(finishOwnEmailMutation());
@@ -37,14 +37,14 @@ export function AddEmail({ userId }: { userId: number }) {
       .mutateAsync({ email: address, code: enteredCode(typed) })
       .then(() => {
         code.clear();
-        toast(a.addEmail.done);
+        toast(unconfirmed ? a.addEmail.confirmed : a.addEmail.done);
       })
       .catch(() => {}); // 同上
   const failed = [start, finish].find((m) => m.isError && !reauthNeeded(m.error));
   const mailed = code.mailed;
   return (
     <>
-      <Note tone="warn" icon="alert">{a.addEmail.why}</Note>
+      <Note tone="warn" icon="alert">{unconfirmed ? a.addEmail.unconfirmed : a.addEmail.why}</Note>
       <form
         className="col"
         style={{ gap: 12, maxWidth: 420 }}
@@ -60,7 +60,7 @@ export function AddEmail({ userId }: { userId: number }) {
             <Note tone="acc">{fill(a.addEmail.sent, { email: mailed.email, minutes: mailed.codeMinutes })}</Note>
             <CodeField value={typed} onChange={setTyped} />
             <span className="row wrap">
-              <Btn type="submit" variant="primary" disabled={finish.isPending || enteredCode(typed) === ""}>{finish.isPending ? t.ui.common.working : a.addEmail.confirm}</Btn>
+              <Btn type="submit" variant="primary" disabled={finish.isPending || enteredCode(typed) === ""}>{finish.isPending ? t.ui.common.working : unconfirmed ? a.addEmail.confirmIt : a.addEmail.confirm}</Btn>
               <ResendButton resendIn={code.resendIn} pending={start.isPending} onResend={() => send(mailed.email)} />
               <Btn variant="ghost" onClick={code.clear}>{a.mail.otherEmail}</Btn>
             </span>

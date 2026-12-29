@@ -37,6 +37,9 @@ type OwnAccountView struct {
 	// PasswordBy 改密码凭什么：code 寄到自己邮箱的验证码，current 现在的密码，none 没有密码可改
 	PasswordBy  string `json:"passwordBy"`
 	CanAddEmail bool   `json:"canAddEmail"`
+	// EmailUnconfirmed 名单上记着的邮箱还没证明过是他的：不能拿来登录、收验证码。SuggestedEmail 确认时预先填好的（像个邮箱的才有）
+	EmailUnconfirmed bool   `json:"emailUnconfirmed"`
+	SuggestedEmail   string `json:"suggestedEmail"`
 }
 
 // AuthMeResponse 当前主体：访客与身份无效者 user = null、account = null、level = 0
@@ -99,7 +102,8 @@ func (h *AuthMeHandler) Get(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			me := authMeUser(user)
-			resp.User, resp.Account = &me, &OwnAccountView{CanRename: own.CanRename, PasswordBy: string(own.PasswordBy), CanAddEmail: own.CanAddEmail}
+			resp.User, resp.Account = &me, &OwnAccountView{CanRename: own.CanRename, PasswordBy: string(own.PasswordBy), CanAddEmail: own.CanAddEmail,
+				EmailUnconfirmed: own.EmailUnconfirmed, SuggestedEmail: own.SuggestedEmail}
 		}
 	}
 

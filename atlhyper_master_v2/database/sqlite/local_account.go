@@ -56,7 +56,7 @@ func (localAccountDialect) UseEmailToSignIn(id int64, email string, now time.Tim
 }
 
 func (localAccountDialect) AddEmail(id int64, email string, now time.Time) (string, []any) {
-	return `UPDATE users SET email = ?, email_verified = 1, updated_at = ? WHERE id = ? AND email IS NULL AND ` + isLocal,
+	return `UPDATE users SET email = ?, email_verified = 1, updated_at = ? WHERE id = ? AND (email IS NULL OR email_verified = 0) AND ` + isLocal,
 		[]any{database.NormalizeEmail(email), utcStamp(now), id}
 }
 

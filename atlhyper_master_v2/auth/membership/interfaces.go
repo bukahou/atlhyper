@@ -51,6 +51,8 @@ type Standing struct {
 	Method     Method
 	Upstream   string
 	Disabled   bool
+	// Unconfirmed 注册过，而这个邮箱还没证明过是他的（database.User.EmailUnconfirmed）：收不了验证码
+	Unconfirmed bool
 }
 
 // Rejoined 上游给的邮箱换了，而名单里有新的那一行：并回到原来的账号上

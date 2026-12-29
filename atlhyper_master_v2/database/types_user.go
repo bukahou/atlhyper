@@ -32,7 +32,7 @@ type User struct {
 	DisplayName string
 	// Email 人的：成员名单上的邮箱，写法见 NormalizeEmail，人与人之间不重复；没有为空串。上游给的那个另看 SocialProfile
 	Email string
-	// EmailVerified 本地账号能不能拿这个邮箱登录
+	// EmailVerified 本地账号能不能拿这个邮箱登录、收验证码：本人证明过是他的，或它就是他唯一的登录名（没有账号名、凭注册链接来的）
 	EmailVerified bool
 	Role          int    // 0=Member（与访客同权）, 1=Viewer, 2=Operator, 3=Admin（数值越大权限越高）
 	Status        int    // UserStatus* 之一
@@ -62,6 +62,12 @@ func (u *User) IsPerson() bool {
 // CanSignIn 登得进来的人：启用着，而且注册过
 func (u *User) CanSignIn() bool {
 	return u.IsPerson() && u.Status == UserStatusActive && u.RegisteredAt != nil
+}
+
+// EmailUnconfirmed 注册过的本地账号，名单上记着的邮箱还没证明过是他的（有名单之前随手填的，可能填错、可能根本不是邮箱）：
+// 不能拿来登录、收验证码，等他自己确认一次。还没注册的不算：邮箱是加进名单时写的，他注册时就会证明
+func (u *User) EmailUnconfirmed() bool {
+	return u.Kind == UserKindLocal && u.RegisteredAt != nil && u.Email != "" && !u.EmailVerified
 }
 
 // APIToken 访问令牌（服务账号用）。库里只有哈希与显示用前缀，明文只在签发时返回一次

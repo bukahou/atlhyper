@@ -11,10 +11,13 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 )
 
-func wantAccount(t *testing.T, who string, got map[string]any, rename bool, passwordBy string, addEmail bool) {
+// wantAccount want 只写与「本地账号、别的都不能」不同的几样
+func wantAccount(t *testing.T, who string, got, want map[string]any) {
 	t.Helper()
-	if want := map[string]any{"canRename": rename, "passwordBy": passwordBy, "canAddEmail": addEmail}; !maps.Equal(got, want) {
-		t.Errorf("%s：%v，应为 %v", who, got, want)
+	all := map[string]any{"canRename": true, "canAddEmail": false, "emailUnconfirmed": false, "suggestedEmail": ""}
+	maps.Copy(all, want)
+	if !maps.Equal(got, all) {
+		t.Errorf("%s：%v，应为 %v", who, got, all)
 	}
 }
 
@@ -26,15 +29,15 @@ func TestOwnAccount_WhatCanBeChanged(t *testing.T) {
 	ops, bob, social := r.admin(), r.setByMailNew("bob@example.com"), r.tab()
 	social.refresh = r.newBrowser().signIn(aliceUpstream, "/").refresh
 	social.post("/api/v2/auth/session/refresh", nil).want("换访问令牌", 200, "")
-	wantAccount(t, "没有邮箱", ops.account(), true, "current", true)
-	wantAccount(t, "有邮箱", bob.account(), true, "code", false)
-	wantAccount(t, "外部账号", social.account(), false, "none", false)
+	wantAccount(t, "没有邮箱", ops.account(), map[string]any{"passwordBy": "current", "canAddEmail": true})
+	wantAccount(t, "有邮箱", bob.account(), map[string]any{"passwordBy": "code"})
+	wantAccount(t, "外部账号", social.account(), map[string]any{"passwordBy": "none", "canRename": false})
 	if got := r.tab().account(); got != nil {
 		t.Errorf("没登录：%v", got)
 	}
 	r.useMail(false)
-	wantAccount(t, "没有邮箱、没配发信", ops.account(), true, "current", false)
-	wantAccount(t, "有邮箱、没配发信", bob.account(), true, "current", false)
+	wantAccount(t, "没有邮箱、没配发信", ops.account(), map[string]any{"passwordBy": "current"})
+	wantAccount(t, "有邮箱、没配发信", bob.account(), map[string]any{"passwordBy": "current"})
 }
 
 // setByMailNew 名单上新来的一个人，设好密码、登录着
@@ -156,7 +159,7 @@ func TestOwnEmail(t *testing.T) {
 		t.Error("这台要留着")
 	}
 	there.send(http.MethodGet, "/api/v2/auth/account/programs", "").want("别处的退出", 401, "session_expired")
-	wantAccount(t, "补上之后", ops.account(), true, "code", false)
+	wantAccount(t, "补上之后", ops.account(), map[string]any{"passwordBy": "code"})
 	start(ops, "again@example.com").want("已经有了", 409, "email_already_set")
 	r.tab().login("ops@example.com", opsPassword).want("凭邮箱登录", 200, "")
 	r.tab().login("ops", opsPassword).want("账号名照样", 200, "")

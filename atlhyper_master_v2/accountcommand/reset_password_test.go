@@ -279,14 +279,14 @@ func TestResetPassword_ByEmail(t *testing.T) {
 			t.Errorf("%s：%d %q %s", email, exit, name, stderr)
 		}
 	}
-	// 有账号名、又有邮箱的：凭链接设好之后，两样都登得进来
+	// 有账号名的凭链接设好之后用账号名登录；邮箱没有证明过，等他自己确认
 	_, stdout, _ := run("carol")
 	name, code := linkIn(t, stdout)
 	if _, err := accounts.AcceptSetupCode(ctx, name, code, "a brand new password", localaccounts.Client{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, login := range []string{"carol", "Carol@example.com"} {
-		if _, err := accounts.SignIn(ctx, login, "a brand new password", localaccounts.Client{}); err != nil {
+	for login, want := range map[string]bool{"carol": true, "Carol@example.com": false} {
+		if _, err := accounts.SignIn(ctx, login, "a brand new password", localaccounts.Client{}); (err == nil) != want {
 			t.Errorf("用 %s 登录：%v", login, err)
 		}
 	}
