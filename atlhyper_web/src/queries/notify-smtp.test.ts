@@ -131,6 +131,14 @@ describe("saveNotifySMTPMutation", () => {
     expect(cached).not.toContain(PASSWORD_PLAINTEXT);
   });
 
+  it("改成由部署配置给了（409）：重取发件设置，那一块换成只能看的", async () => {
+    const client = new QueryClient();
+    client.setQueryData(smtpKey, savedSMTP);
+    api.updateNotifySMTP.mockRejectedValue({ response: { status: 409, data: { code: "mail_server_deployed" } } });
+    await expect(runMutation(client, saveNotifySMTPMutation(), { settings, takePassword: sealCredential("") })).rejects.toBeDefined();
+    expect(client.getQueryState(smtpKey)?.isInvalidated).toBe(true);
+  });
+
   it("保存失败（如第一次保存没填密码 400）不动缓存，错误原样抛给调用方", async () => {
     api.updateNotifySMTP.mockRejectedValue(new Error("bad request"));
     const client = new QueryClient();

@@ -1,4 +1,5 @@
-/** 设置 → 通知的发件设置：登录的验证码也用它寄，所以只有管理员能改、改之前先确认是本人；最近给成员寄的信寄成没有；没配时写明哪几件事做不了 */
+/** 设置 → 通知的发件设置：登录的验证码也用它寄，所以只有管理员能改、改之前先确认是本人；由部署配置给的只能看；最近给成员寄的信寄成没有；没配时写明哪几件事做不了 */
+import type { Page } from "@playwright/test";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { settingsData } from "./data/settings";
@@ -14,6 +15,8 @@ const SMTP = "GET /api/v2/notify/smtp";
 const SAVE = "PUT /api/v2/notify/smtp";
 const CONFIRM = "POST /api/v2/auth/session/confirm";
 const saved = settingsData[SMTP].data;
+const deployed: Schemas["NotifySMTP"] = { ...saved, fromDeployment: true, user: "", fromAddress: "noreply@example.com", updatedAt: null, accountMails: [] };
+const smtpCard = (page: Page, title: string) => page.locator(".card", { has: page.getByRole("heading", { name: title }) });
 const reauth = (over: Partial<Schemas["ReauthFailure"]> = {}) => () => new Failure(403, { error: "confirm first", code: "reauth_required", method: "password", ...over });
 const session = (user: Schemas["AuthMeUser"]) => ({ message: "ok", data: { accessToken: "placeholder-access-token", expiresIn: 900, user } });
 const mail = (minutes: number, kind: Schemas["AccountMail"]["kind"], errorKind: Schemas["AccountMail"]["errorKind"] = ""): Schemas["AccountMail"] => ({ sentAt: ago(minutes * MINUTE), kind, status: errorKind ? "failed" : "success", errorKind });
@@ -51,6 +54,21 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expectFits(page);
       });
 
+      test("由部署配置给的：看得到从哪里寄、寄成没有，写明网页上改不了，没有能点的「修改」", async ({ page, app, backend, t }) => {
+        const u = t.ui.notify;
+        backend.on(SMTP, { message: "ok", data: { ...deployed, accountMails: [mail(5, "first_password"), mail(9, "forgot_password", "auth")] } });
+        await app.open(paths.notify("recv"));
+        const card = smtpCard(page, t.notifications.smtp.title);
+        await expect(card).toContainText(`${deployed.host}:${deployed.port} · TLS`);
+        await expect(card.getByText(deployed.fromAddress)).toBeVisible();
+        await expect(card.getByText(u.smtpDeployed)).toBeVisible();
+        await expect(card.getByText(u.smtpDeployedAccount)).toBeVisible();
+        await expect(card.locator(".account-mails li")).toHaveCount(2);
+        await expect(card.getByText(u.modify, { exact: true })).toHaveCount(0);
+        await expect(card.getByText(u.smtpAdminsOnly)).toHaveCount(0);
+        await expectFits(page);
+      });
+
       test("改之前先确认是本人，确认完接着存，填过的不用重填", async ({ page, app, backend, consoleErrors, t }) => {
         const n = t.notifications.smtp;
         const r = t.ui.account.reauth;
@@ -82,15 +100,40 @@ for (const language of ["zh", "ja", "en"] as const) {
     test("看得到发件设置，改不了，写明为什么；接收人照样能改", async ({ page, app, t }) => {
       const u = t.ui.notify;
       await app.open(paths.notify("recv"));
-      const card = page.locator(".card", { has: page.getByRole("heading", { name: t.notifications.smtp.title }) });
+      const card = smtpCard(page, t.notifications.smtp.title);
       await expect(card.getByText(saved.host)).toBeVisible();
       await expect(card.getByText(u.smtpAdminsOnly)).toBeVisible();
       await expect(card.getByRole("button", { name: u.modify, exact: true })).toHaveCount(0);
       await expect(card.locator(".locked", { hasText: u.modify })).toHaveAttribute("title", fill(t.ui.states.lockedNeedDo, { level: t.ui.levels.names[3] }));
       await expect(page.getByRole("button", { name: t.notifications.receivers.test, exact: true }).first()).toBeEnabled();
     });
+
+    test("由部署配置给的：同样写明改不了，不说「只有管理员能改」", async ({ page, app, backend, t }) => {
+      const u = t.ui.notify;
+      backend.on(SMTP, { message: "ok", data: deployed });
+      await app.open(paths.notify("recv"));
+      const card = smtpCard(page, t.notifications.smtp.title);
+      await expect(card.getByText(u.smtpDeployed)).toBeVisible();
+      await expect(card.getByText(u.smtpAdminsOnly)).toHaveCount(0);
+      await expect(card.locator(".locked")).toHaveCount(0);
+    });
   });
 }
+
+test("填的时候改成由部署配置给了：写明为什么没存，弹窗收起，那一块换成只能看的", async ({ page, app, backend, consoleErrors, t }) => {
+  const u = t.ui.notify;
+  await app.open(paths.notify("recv"));
+  await page.getByRole("button", { name: u.modify, exact: true }).first().click();
+  const form = page.getByRole("dialog", { name: t.notifications.smtp.title });
+  await form.locator("input[type=password]").fill("placeholder-password");
+  backend.on(SAVE, () => new Failure(409, { error: "x", code: "mail_server_deployed" }));
+  backend.on(SMTP, { message: "ok", data: deployed });
+  await form.getByRole("button", { name: t.ui.common.save }).click();
+  await expect(page.getByText(t.ui.states.viewErrors.mail_server_deployed)).toBeVisible();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByText(u.smtpDeployed)).toBeVisible();
+  consoleErrors.length = 0; // 浏览器自己会报那次 409
+});
 
 test("用外部账号登录的管理员：去那边再登录一次，回来填过的还在，密码要重新填", async ({ page, app, backend, consoleErrors, t }) => {
   const n = t.notifications.smtp;

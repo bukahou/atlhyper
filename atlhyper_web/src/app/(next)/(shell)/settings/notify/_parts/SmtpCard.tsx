@@ -2,7 +2,7 @@
 
 /**
  * 发件设置：邮件接收人与登录的验证码共用。没配时写明哪几件事做不了；最近给成员寄的信寄成没有列在下面（配错了不会静静地坏掉）。
- * 验证码从它寄出去，所以只有管理员能改（mail.manage），别的人看得到、写明为什么改不了。
+ * 验证码从它寄出去，所以只有管理员能改（mail.manage），别的人看得到、写明为什么改不了；由部署配置给的谁都只能看。
  */
 import { useCan } from "@/hooks/useCan";
 import { useI18n } from "@/i18n/context";
@@ -32,7 +32,9 @@ export function SmtpCard({ smtp, real, onEdit }: { smtp: NotifySMTP; real: boole
                   rows={[
                     [u.smtpServer, <span className="mono" key="s">{smtp.host}<wbr />{`:${smtp.port} · ${smtp.tls ? "TLS" : n.tlsOff}`}</span>],
                     [n.fromAddress, <span className="mono" key="f">{smtp.fromAddress || fill(n.fromAddressUsesAccount, { user: smtp.user })}</span>],
-                    [n.password, <span className="mut2" key="p">{smtp.passwordConfigured ? u.secretKept : n.passwordNotConfigured}</span>],
+                    smtp.fromDeployment
+                      ? [u.smtpDeployedAccountLabel, <span className="mut2" key="p">{u.smtpDeployedAccount}</span>]
+                      : [n.password, <span className="mut2" key="p">{smtp.passwordConfigured ? u.secretKept : n.passwordNotConfigured}</span>],
                   ]}
                 />
                 <p className="sm mut">{u.smtpForCodes}</p>
@@ -43,9 +45,9 @@ export function SmtpCard({ smtp, real, onEdit }: { smtp: NotifySMTP; real: boole
                 <p className="sm mut">{n.notConfiguredHint}</p>
               </>
             )}
-            {!mayEdit && <p className="sm mut">{u.smtpAdminsOnly}</p>}
+            {smtp.fromDeployment ? <p className="sm mut">{u.smtpDeployed}</p> : !mayEdit && <p className="sm mut">{u.smtpAdminsOnly}</p>}
           </div>
-          {mayEdit ? <Btn small onClick={() => onEdit(smtp)}>{edit}</Btn> : <LockedAction need="mail.manage">{edit}</LockedAction>}
+          {!smtp.fromDeployment && (mayEdit ? <Btn small onClick={() => onEdit(smtp)}>{edit}</Btn> : <LockedAction need="mail.manage">{edit}</LockedAction>)}
         </div>
         <RecentMails mails={smtp.accountMails} />
       </CardBody>

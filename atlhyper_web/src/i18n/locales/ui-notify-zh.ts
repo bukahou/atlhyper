@@ -167,6 +167,9 @@ export const notifyZh = {
   smtpForCodes: "登录的验证码也用它寄：第一次来、忘了密码、改密码。",
   smtpMissingCodes: "没配时，成员收不了验证码：忘了密码只能找管理员，加了成员要自己把注册链接交给他们。",
   smtpAdminsOnly: "只有管理员能改：换了它的人，收得到寄给别人的验证码。",
+  smtpDeployed: "由部署配置给（MASTER_SMTP_*），网页上改不了。要改就去改部署配置，再重启主控。",
+  smtpDeployedAccountLabel: "账号与密码",
+  smtpDeployedAccount: "在部署配置里，不在这里显示",
   smtpTypePasswordAgain: "离开这一页时没有留下你填的密码，要重新填一次。",
   // 最近给成员寄的信寄成没有；不写寄给谁
   accountMails: {
