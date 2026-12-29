@@ -79,6 +79,16 @@ func TestWatch_SaysWhichTargetIsMissed(t *testing.T) {
 	if p := got["slow.example.com"][0].Params; p["p95Ms"] != 1840 || p["targetMs"] != 300 || p["overMs"] != 1540 {
 		t.Errorf("差多少：%v", p)
 	}
+
+	// 耗时只分很少几档的入口：P95 是估的，分档本身证明不了超了目标时不写慢；证明得了的照写
+	guessed := &s.domains[2]
+	guessed.TargetSummary.P95Estimated = true
+	for floor, want := range map[int][]string{0: nil, 1200: {CodeWatchSLOSlow}} {
+		guessed.TargetSummary.P95Floor = floor
+		if c := noteCodes(model.BriefWatchItem{Notes: sloNotes(guessed)}); !slices.Equal(c, want) {
+			t.Errorf("估出来的 P95，确定不低于 %d 毫秒：写的 %v，要写 %v", floor, c, want)
+		}
+	}
 }
 
 // 运行时的几项写出是哪一项、现在多少、平时多少，不笼统说「运行时异常」
