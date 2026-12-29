@@ -8,7 +8,7 @@ import "AtlHyper/atlhyper_agent_v2/repository/ch/query"
 // 一台机器上百个），而且不说是哪个 PVC。要它说出来就得多调 kubelet 的 /pods，在没有细粒度 kubelet 授权的版本上要 nodes/proxy，
 // 那等于能进任何 Pod。这里只要 nodes/metrics。
 //
-// kubelet 不报本机目录类的卷（hostPath 的 PV，local-path 之类的存储默认就是它）：它们没有自己的容量，看所在的盘。
+// kubelet 不报 hostPath 的卷（自己装的 local-path 默认建的就是它）；local 的卷（k3s 自带的 local-path 建的）报的是所在那块盘一共用了多少。
 
 const receiverKubeletVolumes = "prometheus/kubelet_volumes"
 

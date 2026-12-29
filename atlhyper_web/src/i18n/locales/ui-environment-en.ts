@@ -145,7 +145,6 @@ export const environmentEn: typeof environmentZh = {
     "environment.volumes.ok": "All {count}",
     "environment.volumes.some": "{got} of {total}",
     "environment.volumes.host": "{count} {count|volume is a directory|volumes are directories} on the machine. Kubernetes reports no usage for {count|it|them}; look at the disk of the machine",
-    "environment.volumes.host_k3s": "{count} {count|volume is a directory|volumes are directories} on the machine (as with the local storage that comes with k3s). Kubernetes reports no usage for {count|it|them}; look at the disk of the machine",
 
     "environment.nodes.ok": "{got} / {total} {total|machine|machines}",
     "environment.nodes.partly": "Nothing arrives from {nodes}. Check first whether the AtlHyper Agent runs there.",

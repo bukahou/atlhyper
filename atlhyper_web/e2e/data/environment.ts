@@ -64,7 +64,7 @@ export const FRESH_K3S: Schemas["EnvironmentCheck"] = {
     { key: "station", text: { code: "environment.station.ok", params: {} } },
   ],
   absent: [
-    { key: "volumes", text: { code: "environment.volumes.host_k3s", params: { count: 1 } } },
+    { key: "volumes", text: { code: "environment.volumes.host", params: { count: 1 } } },
     { key: "packet_drops", text: { code: "environment.drops.other", params: { network: "Flannel" } } },
     { key: "etcd", text: { code: "environment.etcd.datastore", params: {} } },
     { key: "temperature", text: { code: "environment.temperature.why", params: {} } },

@@ -120,7 +120,6 @@ const (
 	EnvVolumesOK      = "environment.volumes.ok"       // {count}
 	EnvVolumesSome    = "environment.volumes.some"     // {got, total}
 	EnvVolumesHost    = "environment.volumes.host"     // {count}：机器上的目录，K8s 不报
-	EnvVolumesHostK3s = "environment.volumes.host_k3s" // {count}：同上，k3s 自带的本地存储就是这样
 	EnvNodesOK        = "environment.nodes.ok"         // {got, total}
 	EnvNodesPartly    = "environment.nodes.partly"     // {nodes, count}
 	EnvNodesNone      = "environment.nodes.none"       // {}
@@ -186,7 +185,7 @@ func EnvironmentCodes() []string {
 		EnvIngressCiliumOnly, EnvIngressNotYet, EnvIngressUnknownKind, EnvIngressMixed, EnvIngressNone, EnvIngressUnread, EnvIngressOK, EnvIngressOKPlain, EnvIngressMissing,
 		EnvLogsOff, EnvLogsIdle, EnvLogsQuiet, EnvLogsNoSuch, EnvLogsUnread, EnvLogsContainers, EnvLogsApps, EnvLogsBoth, EnvLogsMissing, EnvLogsTwiceWhy,
 		EnvTracesNone, EnvTracesOK, EnvTracesQuiet, EnvTracesMissing, EnvSampledWhy, EnvSampledRawWhy, EnvNoPodInfoWhy,
-		EnvUsageNoServer, EnvUsageEmpty, EnvUsageUnread, EnvUsageOK, EnvUsageMissing, EnvVolumesOK, EnvVolumesSome, EnvVolumesHost, EnvVolumesHostK3s,
+		EnvUsageNoServer, EnvUsageEmpty, EnvUsageUnread, EnvUsageOK, EnvUsageMissing, EnvVolumesOK, EnvVolumesSome, EnvVolumesHost,
 		EnvNodesOK, EnvNodesPartly, EnvNodesNone, EnvNodesMissing, EnvWindowsWhy, EnvVirtualWhy, EnvTemperatureWhy, EnvTemperatureFew,
 		EnvProbesOK, EnvProbesNone, EnvProbesNoExport, EnvProbesUnread, EnvInsideWhy,
 		EnvDropsOK, EnvDropsOff, EnvDropsNothing, EnvDropsMissing, EnvDropsOther, EnvDropsUnknown, EnvDropsUnread,

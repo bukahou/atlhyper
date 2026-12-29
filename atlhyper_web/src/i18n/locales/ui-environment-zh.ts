@@ -150,7 +150,6 @@ export const environmentZh = {
     "environment.volumes.ok": "{count} 个都有",
     "environment.volumes.some": "{total} 个里有 {got} 个",
     "environment.volumes.host": "{count} 个卷是机器上的目录，K8s 不报它的用量，看机器的磁盘就行",
-    "environment.volumes.host_k3s": "{count} 个卷是机器上的目录（k3s 自带的本地存储就是这样），K8s 不报它的用量，看机器的磁盘就行",
 
     "environment.nodes.ok": "{got} / {total} 台",
     "environment.nodes.partly": "{nodes}没有送来。先看它上面 AtlHyper 的 Agent 在不在跑。",

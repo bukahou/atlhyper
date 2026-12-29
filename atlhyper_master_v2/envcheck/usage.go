@@ -88,12 +88,7 @@ func (c *check) volumes() {
 	default:
 		c.fine(model.EnvironmentVolumes, say(model.EnvVolumesSome, "got", n, "total", total))
 	}
-	if hostPath == 0 {
-		return
+	if hostPath > 0 {
+		c.none(model.EnvironmentVolumes, say(model.EnvVolumesHost, "count", hostPath))
 	}
-	why := model.EnvVolumesHost
-	if distributionOf(c.Snapshot) == string(cluster.DistributionK3s) {
-		why = model.EnvVolumesHostK3s
-	}
-	c.none(model.EnvironmentVolumes, say(why, "count", hostPath))
 }

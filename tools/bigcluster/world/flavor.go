@@ -34,12 +34,12 @@ type Flavor struct {
 var flavors = map[string]Flavor{
 	"k3s-nginx": {Kubelet: "v1.33.1+k3s1", NodeAnnotations: flannel, IngressClass: "nginx", IngressController: "k8s.io/ingress-nginx", Routes: true,
 		IngressLabels: map[string]string{"app.kubernetes.io/name": "ingress-nginx", "app.kubernetes.io/component": "controller", "app.kubernetes.io/instance": "ingress-nginx", "app.kubernetes.io/managed-by": "Helm", "helm.sh/chart": "ingress-nginx-4.15.1"},
-		APIGroups:     []string{"helm.cattle.io", "k3s.cattle.io"}, MetricsServer: true, HostPath: true},
+		APIGroups:     []string{"helm.cattle.io", "k3s.cattle.io"}, MetricsServer: true},
 	"k3s-traefik": {Kubelet: "v1.33.1+k3s1", NodeAnnotations: flannel, IngressClass: "traefik", IngressController: "traefik.io/ingress-controller", IngressDefault: true, Routes: true,
 		IngressLabels: map[string]string{"app.kubernetes.io/name": "traefik"}, IngressMetrics: true,
-		APIGroups: []string{"helm.cattle.io", "k3s.cattle.io", "traefik.io"}, MetricsServer: true, HostPath: true},
+		APIGroups: []string{"helm.cattle.io", "k3s.cattle.io", "traefik.io"}, MetricsServer: true},
 	"cilium": {Kubelet: "v1.32.4", Gateway: true, IngressLabels: map[string]string{"k8s-app": "cilium-envoy"}, IngressMetrics: true, APIGroups: []string{"cilium.io", "gateway.networking.k8s.io"}, MetricsServer: true},
-	"none":   {Kubelet: "v1.31.0"},
+	"none":   {Kubelet: "v1.31.0", HostPath: true},
 }
 
 var flannel = map[string]string{"flannel.alpha.coreos.com/backend-type": "vxlan", "k3s.io/hostname": "node"}

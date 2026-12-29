@@ -12117,7 +12117,6 @@ components:
       - environment.volumes.ok
       - environment.volumes.some
       - environment.volumes.host
-      - environment.volumes.host_k3s
       - environment.nodes.ok
       - environment.nodes.partly
       - environment.nodes.none

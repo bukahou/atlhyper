@@ -320,7 +320,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 | **能用，会少几样** | EKS、GKE、AKS 的普通节点；Envoy Gateway、Istio、Linkerd；OpenShift；应用只有 Prometheus 指标的 | 托管集群的控制面看不到。别的网关与服务网格只有外部探测。OpenShift 要放行 Agent（用节点的网络与文件系统），它的 Route 不读。应用的 Prometheus 指标不收 |
 | **不支持** | Windows 节点；GKE Autopilot、EKS Fargate；只有 IPv6 的集群；F5 的 NGINX Ingress Controller 的请求数；不是 HTTP 的入口；集群外面的机器 | 混着 Windows 节点的集群里，那几台不装，别的照常。Autopilot 与 Fargate 不许装 Agent。接收数据的端口只听 IPv4 |
 
-到现在为止，AtlHyper 只在 Kubernetes 1.32 加 Cilium 上跑过比较久。表里别的来自那些产品的文档，与不连真实集群的测试，和你看到的不一样时请告诉我们。
+到现在为止，AtlHyper 只在 Kubernetes 1.32 加 Cilium 上跑过比较久。另外，每次发布正式版之前，会在 GitHub 的机器上起三个单节点的 k3s 1.35，入口分别是 Traefik、社区版 ingress-nginx 与 Cilium 的 Gateway API，用 `size=small` 装上，发一批请求，核对页面上的数与发出去的一样。表里别的来自那些产品的文档，与不连真实集群的测试，和你看到的不一样时请告诉我们。
 
 #### 常用设置
 
@@ -674,7 +674,7 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | 某台节点没有指标，或没有容器日志 | 看那台节点上的 Agent。`Pending`，并且 `describe` 里有 “didn't have free ports”：那台节点上有别的 Pod 占了它的端口（19100、19133、19888），用 `agent.ports` 换成别的，写法见[装第二套](#同一个集群装第二套)。反复重启：看它的日志 |
 | 节点有指标，上面的 Pod 用了多少却没有 | 看 Agent 里 `collector` 的日志，找带 `kubeletstats` 的行。kubelet 要认服务账号的令牌（默认就认），并且听在 `agent.kubelet.port` 上 |
 | 有一段时间没有数据，或「数据有多新」说丢过数据 | ClickHouse 那时写不进去，或 Station 重启过。看 Station 里 `clickhouse` 的日志、它的卷用了多少，见[升级](#升级) |
-| 看不到某个存储卷用了多少 | 卷其实是节点磁盘上的一个目录时，它没有自己的大小，Kubernetes 不报它的用量。hostPath 和 local-path（k3s 默认的那种）都是这样。改看那台节点的磁盘 |
+| 看不到某个存储卷用了多少 | hostPath 的卷是节点磁盘上的一个目录，没有自己的大小，Kubernetes 不报它的用量；自己装的 local-path 默认建的也是这种。改看那台节点的磁盘。k3s 自带的 local-path 有数，但那是整块盘用了多少，不是这一个卷用了多少 |
 | SLO 页是空的 | 「环境体检」写着认出了哪种入口、缺什么；见[入口的请求](#入口的请求) |
 
 **Station 所在的节点坏了。** Station 带着一个同一时间只能给一台节点用的卷。节点断电或断网时，Kubernetes 不知道 Station 是不是还在那边跑，所以不会在别处再起一个。在节点恢复或有人处理之前，这个集群显示离线，也收不到遥测数据。

@@ -145,7 +145,6 @@ export const environmentJa: typeof environmentZh = {
     "environment.volumes.ok": "{count} 個すべて",
     "environment.volumes.some": "{total} 個のうち {got} 個",
     "environment.volumes.host": "{count} 個のボリュームはマシン上のディレクトリです。K8s は使用量を出さないので、マシンのディスクを見てください",
-    "environment.volumes.host_k3s": "{count} 個のボリュームはマシン上のディレクトリです（k3s 付属のローカルストレージがそうです）。K8s は使用量を出さないので、マシンのディスクを見てください",
 
     "environment.nodes.ok": "{got} / {total} 台",
     "environment.nodes.partly": "{nodes}から届いていません。まずそこで AtlHyper の Agent が動いているか確認してください。",

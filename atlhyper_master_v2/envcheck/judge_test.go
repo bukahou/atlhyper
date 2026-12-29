@@ -28,7 +28,7 @@ func TestJudge_K3sNginx(t *testing.T) {
 		正常 probes probes.ok{"count":2}
 		正常 store store.ok{"days":64,"used":419430400}
 		正常 station station.ok
-		没有 volumes volumes.host_k3s{"count":1}
+		没有 volumes volumes.host{"count":1}
 		没有 packet_drops drops.other{"network":"Flannel"}
 		没有 etcd etcd.datastore
 		没有 temperature temperature.why`)
