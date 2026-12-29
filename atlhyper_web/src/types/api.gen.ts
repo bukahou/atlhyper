@@ -1638,7 +1638,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 登录与密码的规则（密码几位、设定码管多久、错几次起锁），页面照着说 */
+        /** 登录与密码的规则（密码几位、设定码管多久、错几次起锁、能不能寄验证码），页面照着说 */
         get: operations["getAccountRules"];
         put?: never;
         post?: never;
@@ -1657,8 +1657,42 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 凭管理员转交的一次性设定码设密码，设好就登录进来（同登录接口）。密码不合要求时码还在，换一个再交； 没过一会儿又收到「码不对」多半是上一次其实已经设好了 */
+        /** 凭管理员转交的注册链接（或服务器上的命令给的）里的一次性设定码设密码，设好就登录进来（同登录接口）。密码不合要求时码还在，换一个再交； 没过一会儿又收到「码不对」多半是上一次其实已经设好了 */
         post: operations["acceptSetupCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/password/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 设密码的第一步，第一次来与忘了密码是同一条路：往这个邮箱寄一个验证码。⛔ 在不在成员名单里、停没停用、用哪种方式登录，回答都一样 （202、同一句话、同样的数据），寄没寄只有收信的人知道。没到能再寄的时候又来，照样是这个回答，上一封里的码还能用 */
+        post: operations["startPasswordByCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/password/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 设密码的第二步：交验证码与新密码，设好就登录进来（同登录接口）。以前的登录全部退出，连着的外部程序一起断开。 密码不合要求时码还在，换一个再交 */
+        post: operations["finishPasswordByCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1674,8 +1708,76 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 改自己的密码（要交现在的密码）。他的登录全部作废，发起的这一条也是：登录 Cookie 清掉，不给新的，要用新密码重新登录； 连着的外部程序一起断开。登录过的浏览器的凭据（HttpOnly Cookie）留着，换成新密码之后的一份 */
+        /** 改自己的密码。凭寄到自己邮箱的验证码，或凭现在的密码，两样恰好交一样；该交哪样看 getAuthMe 的 account.passwordBy。 他的登录全部作废，发起的这一条也是：登录 Cookie 清掉，不给新的，要用新密码重新登录； 连着的外部程序一起断开。登录过的浏览器的凭据（HttpOnly Cookie）留着，换成新密码之后的一份 */
         post: operations["changeOwnPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/account/password/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 本人改密码的第一步：往自己账号上的那个邮箱寄一个验证码（⛔ 不收地址） */
+        post: operations["sendOwnPasswordCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/account/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 改自己的名字（页面上怎么称呼）。用外部账号登录的改不了：名字以那边的为准 */
+        post: operations["renameOwnAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/account/email/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 没有邮箱的账号补一个，第一步：往这个邮箱寄一个验证码。要刚确认过是本人；已经有邮箱的要换，找管理员 */
+        post: operations["startOwnEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/account/email/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 没有邮箱的账号补一个，第二步：交验证码。补上之后也能拿它来登录、收改密码的验证码；这台留着，别处的登录退出 */
+        post: operations["finishOwnEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1861,7 +1963,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 给名单上一个还没注册的人发设密码的码，由管理员交给他，以前发的作废。要刚确认过是本人 */
+        /** 没有配发信时，给名单上一个还没注册的人一条一次性的注册链接，由管理员交给他，以前发的作废。要刚确认过是本人。 配了发信的不给：他自己在登录页收验证码 */
         post: operations["issueSetupCode"];
         delete?: never;
         options?: never;
@@ -4074,7 +4176,7 @@ export interface components {
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "application" | "preapproved_email" | "guest_write" | "password" | "setup_code" | "session" | "program" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
+        AuditResourceName: "user" | "application" | "preapproved_email" | "guest_write" | "password" | "setup_code" | "mail_code" | "session" | "program" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -4320,7 +4422,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "new_usual_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "own_workload" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "source_locked" | "account_disabled" | "setup_code_invalid" | "reauth_required" | "member_protected" | "last_admin" | "email_taken" | "username_taken" | "setup_codes_kept" | "sessions_kept" | "programs_kept" | "connect_expired" | "connect_prompt_changed" | "connect_account_changed" | "connect_invalid" | "connect_program_unavailable" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired" | "session_replaced";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "new_usual_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "own_workload" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "source_locked" | "account_disabled" | "setup_code_invalid" | "mail_code_invalid" | "mail_not_configured" | "mail_configured" | "password_proof_changed" | "email_already_set" | "reauth_required" | "member_protected" | "last_admin" | "email_taken" | "username_taken" | "setup_codes_kept" | "sessions_kept" | "programs_kept" | "connect_expired" | "connect_prompt_changed" | "connect_account_changed" | "connect_invalid" | "connect_program_unavailable" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired" | "session_replaced";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "node_nic_down" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -4945,8 +5047,22 @@ export interface components {
             expiresIn: number;
             user: components["schemas"]["AuthMeUser"];
         };
+        /** @description 本人能改自己账号上的哪几样；页面照着显示，不自己算 */
+        OwnAccount: {
+            /** @description 能不能改名字（renameOwnAccount）；用外部账号登录的以那边的为准，改不了 */
+            canRename: boolean;
+            /**
+             * @description 改密码凭什么：code 寄到自己邮箱的验证码（先 sendOwnPasswordCode）；current 现在的密码（没有邮箱，或没有配发信）； none 没有密码可改（用外部账号登录）
+             * @enum {string}
+             */
+            passwordBy: "code" | "current" | "none";
+            /** @description 能不能补一个邮箱（startOwnEmail）：用密码登录、还没有邮箱、配了发信的才能 */
+            canAddEmail: boolean;
+        };
         AuthMe: {
             user: components["schemas"]["AuthMeUser"] | null;
+            /** @description 没登录为 null */
+            account: components["schemas"]["OwnAccount"] | null;
             level: components["schemas"]["UserLevel"];
             permissions: components["schemas"]["Permission"][];
         };
@@ -5033,7 +5149,7 @@ export interface components {
             actions: components["schemas"]["MemberAction"][];
         };
         /**
-         * @description change_role 改等级（updateUserRole）；disable、enable 停用与启用（updateUserStatus）；change_email 改邮箱、reregister 让他重新注册 （都是 changeMemberEmail，后一个交他现在的邮箱）；end_logins 退出他的登录（endUserLogins）；unlock 解开锁定（unlockUser）； delete 删除（deleteUser）；setup_code 给他设第一个密码的码（issueSetupCode）
+         * @description change_role 改等级（updateUserRole）；disable、enable 停用与启用（updateUserStatus）；change_email 改邮箱、reregister 让他重新注册 （都是 changeMemberEmail，后一个交他现在的邮箱）；end_logins 退出他的登录（endUserLogins）；unlock 解开锁定（unlockUser）； delete 删除（deleteUser）；setup_code 给他注册链接（issueSetupCode）：没有配发信、他还没注册时才有
          * @enum {string}
          */
         MemberAction: "change_role" | "disable" | "enable" | "change_email" | "reregister" | "end_logins" | "unlock" | "delete" | "setup_code";
@@ -5273,6 +5389,14 @@ export interface components {
             lockThreshold: number;
             /** @description 最长锁几分钟 */
             maxLockMinutes: number;
+            /** @description 现在能不能寄验证码（发信设置里配没配发件服务器）；不能时登录页没有「第一次来，或忘了密码」 */
+            canMailCode: boolean;
+            /** @description 寄到邮箱的验证码是几位数字 */
+            codeDigits: number;
+            /** @description 验证码寄出之后管几分钟 */
+            codeMinutes: number;
+            /** @description 寄过之后隔几秒才能再寄 */
+            codeResendSeconds: number;
         };
         AccountRulesResponse: {
             message: string;
@@ -5283,6 +5407,49 @@ export interface components {
             /** @description 管理员转交的设定码；空格、连字符、大小写都不用在意 */
             code: string;
             password: string;
+        };
+        /**
+         * @description 信用哪种语言写：页面现在的语言
+         * @enum {string}
+         */
+        MailLanguage: "zh" | "ja" | "en";
+        MailLanguageRequest: {
+            language: components["schemas"]["MailLanguage"];
+        };
+        StartPasswordRequest: {
+            /** @description 不分大小写 */
+            email: string;
+            language: components["schemas"]["MailLanguage"];
+        };
+        FinishPasswordRequest: {
+            /** @description 第一步填的那个 */
+            email: string;
+            /** @description 邮箱里收到的验证码 */
+            code: string;
+            newPassword: string;
+        };
+        RenameAccountRequest: {
+            name: string;
+        };
+        StartOwnEmailRequest: {
+            /** @description 不分大小写 */
+            email: string;
+            language: components["schemas"]["MailLanguage"];
+        };
+        FinishOwnEmailRequest: {
+            /** @description 第一步填的那个 */
+            email: string;
+            /** @description 邮箱里收到的验证码 */
+            code: string;
+        };
+        MailCodeResponse: {
+            message: string;
+            data: {
+                /** @description 隔几秒才能再寄 */
+                resendAfterSeconds: number;
+                /** @description 验证码管几分钟 */
+                codeMinutes: number;
+            };
         };
         PasswordSetResponse: {
             message: string;
@@ -7228,6 +7395,27 @@ export interface components {
             fromAddress: string;
             passwordConfigured: boolean;
             updatedAt: string | null;
+            /** @description 最近给成员寄的信（验证码、邮箱被改了的通知）寄成没有，新的在前；⛔ 不写寄给谁、码是什么 */
+            accountMails: components["schemas"]["AccountMail"][];
+        };
+        AccountMail: {
+            /** @description UTC RFC 3339 */
+            sentAt: string;
+            /**
+             * @description 哪种信：first_password 第一次设密码的验证码；forgot_password 忘了密码的；change_password 本人改密码的；add_email 补邮箱的； email_changed 管理员改了他的邮箱（寄给旧邮箱的通知）
+             * @enum {string}
+             */
+            kind: "first_password" | "forgot_password" | "change_password" | "add_email" | "email_changed";
+            /**
+             * @description sending 正在寄（主控在这期间停了的，也留在这一种）
+             * @enum {string}
+             */
+            status: "sending" | "success" | "failed";
+            /**
+             * @description 没寄成的类别（同投递记录）；hourly_limit 这一个小时寄得太多，没有寄。没有失败为空串
+             * @enum {string}
+             */
+            errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "hourly_limit";
         };
         NotifySilence: {
             id: number;
@@ -19239,6 +19427,117 @@ export interface operations {
             };
         };
     };
+    startPasswordByCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description 收到了。这个邮箱在名单里、用密码登录或还没注册的话，验证码会寄过去 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailCodeResponse"];
+                };
+            };
+            /** @description 没填邮箱，或写得不像邮箱（field = email，problem = required、format） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个安装没有配发信（code = mail_not_configured）：忘了密码的找管理员 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 来得太勤，或现在太忙；同一地址请求太频繁时不给 code */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginFailure"];
+                };
+            };
+            /** @description 暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    finishPasswordByCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description 密码已设好；data 为 null 时这台设备没登录上，要用新密码登录 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordSetResponse"];
+                };
+            };
+            /** @description 验证码不对、已过期、已用过，或这个邮箱现在不能这样设密码（都是 code = mail_code_invalid，分不出是哪一种）；密码不合要求（FieldError，field = password） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 来的那个地址试得太多，或现在太忙 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginFailure"];
+                };
+            };
+            /** @description 暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
     changeOwnPassword: {
         parameters: {
             query?: never;
@@ -19249,7 +19548,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    currentPassword: string;
+                    /** @description 邮箱里收到的验证码（account.passwordBy = code 时交它） */
+                    code?: string;
+                    /** @description 现在的密码（account.passwordBy = current 时交它） */
+                    currentPassword?: string;
                     newPassword: string;
                 };
             };
@@ -19264,13 +19566,13 @@ export interface operations {
                     "application/json": components["schemas"]["PasswordChangedResponse"];
                 };
             };
-            /** @description 新密码不合要求（field = password） */
+            /** @description 新密码不合要求（field = password）、验证码不对或已过期（code = mail_code_invalid），或两样没有恰好交一样 */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FieldError"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ViewError"];
                 };
             };
             /** @description 没登录，或登录已失效 */
@@ -19291,7 +19593,145 @@ export interface operations {
                     "application/json": components["schemas"]["LoginFailure"];
                 };
             };
-            /** @description 用外部账号登录，没有密码（code = member_protected，reason = social） */
+            /** @description 用外部账号登录，没有密码（code = member_protected，reason = social），或现在该凭的是另一样（code = password_proof_changed：发信刚配上或刚去掉，重读 getAuthMe） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProtectedFailure"] | components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 错得太多，暂时锁住了，或现在太忙 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginFailure"];
+                };
+            };
+            /** @description 暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    sendOwnPasswordCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailLanguageRequest"];
+            };
+        };
+        responses: {
+            /** @description 寄出了（没寄成的只有管理员在发信设置里看得到） */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailCodeResponse"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没登录，或登录已失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 用外部账号登录，没有密码（code = member_protected，reason = social），或现在该凭的是另一样（code = password_proof_changed：发信刚配上或刚去掉，重读 getAuthMe） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProtectedFailure"] | components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 刚寄过，还没到能再寄的时候，或寄得太多了（code = rate_limited，带还要等几秒）；同一地址请求太频繁时不给 code */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginFailure"];
+                };
+            };
+            /** @description 暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    renameOwnAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description 改好了，重读 getAuthMe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description 名字不合格（field = name，problem = required、too_long（params.max）、format） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没登录，或登录已失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 用外部账号登录（code = member_protected，reason = social） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19300,7 +19740,163 @@ export interface operations {
                     "application/json": components["schemas"]["MemberProtectedFailure"];
                 };
             };
-            /** @description 错得太多，暂时锁住了，或现在太忙 */
+            /** @description 同一地址请求太频繁（不给 code） */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginFailure"];
+                };
+            };
+            /** @description 暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    startOwnEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartOwnEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description 寄出了 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailCodeResponse"];
+                };
+            };
+            /** @description 没填邮箱，或写得不像邮箱（field = email，problem = required、format） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没登录，或登录已失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReauthFailure"];
+                };
+            };
+            /** @description 用外部账号登录（code = member_protected，reason = social）、已经有邮箱了（email_already_set）、名单里已经有别人用这个邮箱（email_taken），或没有配发信（mail_not_configured） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProtectedFailure"] | components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 刚寄过，还没到能再寄的时候，或寄得太多了（code = rate_limited，带还要等几秒）；同一地址请求太频繁时不给 code */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginFailure"];
+                };
+            };
+            /** @description 暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    finishOwnEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishOwnEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description 补上了，重读 getAuthMe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description 验证码不对、已过期，或不是寄到这个邮箱的（code = mail_code_invalid） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没登录，或登录已失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReauthFailure"];
+                };
+            };
+            /** @description 用外部账号登录（code = member_protected，reason = social）、已经有邮箱了（email_already_set），或这期间名单里有了别人用这个邮箱（email_taken） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProtectedFailure"] | components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 同一地址请求太频繁（不给 code） */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -19949,13 +20545,13 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 不能发给这个成员（code = member_protected）：是自己、已经注册过、用外部账号登录 */
+            /** @description 不能发给这个成员（code = member_protected）：是自己、已经注册过、用外部账号登录；或配了发信，用不着（code = mail_configured） */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MemberProtectedFailure"];
+                    "application/json": components["schemas"]["MemberProtectedFailure"] | components["schemas"]["ViewError"];
                 };
             };
         };
