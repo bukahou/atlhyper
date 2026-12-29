@@ -48,15 +48,16 @@ func (t *track) settledUpTo(at time.Time) time.Time {
 // lateBy 请求晚多久才到得齐；一般的那几十秒不算，为 0
 func (t *track) lateBy(at time.Time) time.Duration { return at.Sub(t.settledUpTo(at)) }
 
-// ratePerSecond 现在每秒几个请求；总要晚到的，看到齐了的那几分钟
+// ratePerSecond 现在每秒一共几个请求（只送一部分链路的按比例乘回去）；总要晚到的，看到齐了的那几分钟
 func (t *track) ratePerSecond() float64 {
-	if last := t.ring[len(t.ring)-1].at; len(t.minutes) > 0 && t.lateBy(last) > 0 {
-		return t.settledRate(last)
+	last := t.ring[len(t.ring)-1]
+	if len(t.minutes) > 0 && t.lateBy(last.at) > 0 {
+		return t.settledRate(last.at) * last.per()
 	}
-	return t.traffic().perSecond
+	return t.traffic().total
 }
 
-// settledRate 按每分钟的数，最近 5 分钟（到齐了的）每秒几个
+// settledRate 按每分钟的数，最近 5 分钟（到齐了的）每秒收到几个
 func (t *track) settledRate(at time.Time) float64 {
 	settled := t.settledUpTo(at)
 	line, seconds := t.minutes.lately(settled)

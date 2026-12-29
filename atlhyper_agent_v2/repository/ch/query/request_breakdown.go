@@ -45,8 +45,8 @@ func breakdownValuesQuery(where string) string {
 	}
 	return fmt.Sprintf(`
 		SELECT fv.1 AS field, fv.2 AS value,
-		       count() AS requests,
-		       countIf(%s) AS errs,
+		       %s AS requests,
+		       %s AS errs,
 		       quantile(0.95)(Duration) / 1e6 AS p95Ms,
 		       max(Duration) / 1e6 AS maxMs
 		FROM otel_traces
@@ -56,7 +56,7 @@ func breakdownValuesQuery(where string) string {
 		ORDER BY requests DESC, value
 		LIMIT %d BY field
 		LIMIT %d
-	`, serverFailureCond(), strings.Join(pairs, ",\n\t\t    "), where, apm.BreakdownTopValues, apm.BreakdownTopValues*len(fields))
+	`, estimatedRows(), estimatedRowsIf(serverFailureCond()), strings.Join(pairs, ",\n\t\t    "), where, apm.BreakdownTopValues, apm.BreakdownTopValues*len(fields))
 }
 
 // breakdownCallersQuery 最近的 BreakdownCallerSample 个有上一段的请求，上一段是哪个服务。
@@ -106,7 +106,8 @@ func (r *traceRepository) GetRequestBreakdown(ctx context.Context, q repository.
 		return rows.Err()
 	}
 
-	totals := fmt.Sprintf("SELECT count() AS requests, countIf(%s) AS errs, countIf(ParentSpanId = '') AS noParent FROM otel_traces WHERE %s LIMIT 1", serverFailureCond(), where)
+	totals := fmt.Sprintf("SELECT %s AS requests, %s AS errs, %s AS noParent FROM otel_traces WHERE %s LIMIT 1",
+		estimatedRows(), estimatedRowsIf(serverFailureCond()), estimatedRowsIf("ParentSpanId = ''"), where)
 	if err := each(totals, args, func(scan func(...any) error) error { return scan(&out.Requests, &out.Errors, &out.NoParent) }); err != nil {
 		return nil, fmt.Errorf("请求从哪来，总数: %w", err)
 	}

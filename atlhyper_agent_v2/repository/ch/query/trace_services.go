@@ -44,7 +44,8 @@ func servicesQuery(sec int64, whereClause, minutes string) string {
 		       arrayElement(quantiles(0.50, 0.95, 0.99)(Duration), 1) / 1e6 AS p50Ms,
 		       arrayElement(quantiles(0.50, 0.95, 0.99)(Duration), 2) / 1e6 AS p95Ms,
 		       arrayElement(quantiles(0.50, 0.95, 0.99)(Duration), 3) / 1e6 AS p99Ms,
-		       count() / %d AS rps,
+		       `+estimatedCount("")+` AS estimated,
+		       estimated / %d AS rps,
 		       max(Timestamp) AS latestSpan,
 		       maxIf(Timestamp, Duration > %d) AS latestSlow%s
 		FROM otel_traces
@@ -87,9 +88,10 @@ func (r *traceRepository) readServices(ctx context.Context, query string, args [
 		var s apm.APMService
 		var latestSpan, latestSlow time.Time
 		var workloadRef string
+		var estimated float64
 		var minutes, minuteErrors, minuteNs, minuteBuckets, minuteCounts []uint64
 		dest := []any{&s.Name, &s.Namespace, &s.Environment, &s.Workload, &s.K8sNamespace, &workloadRef, &s.Pod, &s.SpanCount, &s.ErrorCount,
-			&s.SuccessRate, &s.AvgDurationMs, &s.P50Ms, &s.P95Ms, &s.P99Ms, &s.RPS, &latestSpan, &latestSlow}
+			&s.SuccessRate, &s.AvgDurationMs, &s.P50Ms, &s.P95Ms, &s.P99Ms, &estimated, &s.RPS, &latestSpan, &latestSlow}
 		if byMinute {
 			dest = append(dest, &minutes, &minuteErrors, &minuteNs, &minuteBuckets, &minuteCounts)
 		}
@@ -112,7 +114,7 @@ func (r *traceRepository) readServices(ctx context.Context, query string, args [
 		s.P50Ms = roundTo(s.P50Ms, 2)
 		s.P95Ms = roundTo(s.P95Ms, 2)
 		s.P99Ms = roundTo(s.P99Ms, 2)
-		s.RPS = roundRPS(s.RPS)
+		s.RPS, s.Weight = roundRPS(s.RPS), apm.WeightOf(s.SpanCount, estimated)
 		result = append(result, s)
 	}
 	if result == nil {
@@ -139,7 +141,8 @@ func listOperationsQuery(sec int64, whereClause string) string {
 		       qs[1] / 1e6 AS p50Ms,
 		       qs[2] / 1e6 AS p95Ms,
 		       qs[3] / 1e6 AS p99Ms,
-		       count() / %d AS rps
+		       `+estimatedCount("")+` AS estimated,
+		       estimated / %d AS rps
 		FROM otel_traces
 		WHERE %s
 		GROUP BY ServiceName, ns, env, operation
@@ -171,9 +174,10 @@ func (r *traceRepository) ListOperations(ctx context.Context, since time.Duratio
 	for rows.Next() {
 		var o apm.OperationStats
 		var qs []float64
+		var estimated float64
 		if err := rows.Scan(
 			&o.ServiceName, &o.Namespace, &o.Environment, &o.OperationName, &o.SpanCount, &o.ErrorCount,
-			&o.SuccessRate, &o.AvgDurationMs, &qs, &o.P50Ms, &o.P95Ms, &o.P99Ms, &o.RPS,
+			&o.SuccessRate, &o.AvgDurationMs, &qs, &o.P50Ms, &o.P95Ms, &o.P99Ms, &estimated, &o.RPS,
 		); err != nil {
 			skips.add(err)
 			continue
@@ -183,7 +187,7 @@ func (r *traceRepository) ListOperations(ctx context.Context, since time.Duratio
 		o.P50Ms = roundTo(o.P50Ms, 2)
 		o.P95Ms = roundTo(o.P95Ms, 2)
 		o.P99Ms = roundTo(o.P99Ms, 2)
-		o.RPS = roundRPS(o.RPS)
+		o.RPS, o.Weight = roundRPS(o.RPS), apm.WeightOf(o.SpanCount, estimated)
 		result = append(result, o)
 	}
 	if result == nil {

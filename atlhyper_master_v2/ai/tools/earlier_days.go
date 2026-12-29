@@ -76,6 +76,7 @@ func earlierDays(ctx context.Context, from, to time.Time, pick hourPick) ([]earl
 		back := time.Duration(day) * 24 * time.Hour
 		var latency apm.LatencyCounts
 		var requests, failed int64
+		total := 0.0
 		for h := first; h.Before(to); h = h.Add(time.Hour) {
 			rows, stored, err := pick(ctx, h.Add(-back))
 			if err != nil {
@@ -88,14 +89,14 @@ func earlierDays(ctx context.Context, from, to time.Time, pick hourPick) ([]earl
 				if err := latency.Add(r.Latency, r.MinNs, r.MaxNs); err != nil {
 					return nil, fmt.Errorf("读前几天同一时刻的耗时: %w", err)
 				}
-				requests, failed = requests+r.Count, failed+r.Errors
+				requests, failed, total = requests+r.Count, failed+r.Errors, total+r.Total()
 			}
 		}
 		if requests < aiops.MinServiceRequests {
 			continue
 		}
 		at := first.Add(-back)
-		out = append(out, earlierDay{at: at, From: at.Format(time.RFC3339), Requests: requests, P95Ms: apm.RoundTo(latency.QuantileMs(0.95), 2),
+		out = append(out, earlierDay{at: at, From: at.Format(time.RFC3339), Requests: int64(math.Round(total)), P95Ms: apm.RoundTo(latency.QuantileMs(0.95), 2),
 			ErrorPct: math.Round(float64(failed)/float64(requests)*10000) / 100})
 	}
 	return out, nil

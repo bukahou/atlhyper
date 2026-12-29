@@ -171,7 +171,7 @@ func mixtureOf(n float64, rows []*apm.OperationStats, usual map[string]*usualOpe
 }
 
 func operationReading(row *apm.OperationStats) reading {
-	return reading{n: float64(row.SpanCount), errs: float64(row.ErrorCount), meanMs: row.AvgDurationMs, p50: row.P50Ms, p95: row.P95Ms, p99: row.P99Ms}
+	return reading{n: float64(row.SpanCount), errs: float64(row.ErrorCount), weight: row.Weight, meanMs: row.AvgDurationMs, p50: row.P50Ms, p95: row.P95Ms, p99: row.P99Ms}
 }
 
 // noteOperations 这一份快照里各服务的各接口

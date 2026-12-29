@@ -4814,9 +4814,14 @@ export interface components {
             partial: boolean;
             /**
              * Format: int64
-             * @description 这段时间的请求数；为 0 时其余为 0（没有请求）
+             * @description 这段时间收到的请求数；为 0 时其余为 0（没有请求）
              */
             requests: number;
+            /**
+             * Format: int64
+             * @description 应用只送来一部分链路时，按比例估计一共几个（有它就显示它）；全送的没有这一项
+             */
+            estimatedRequests?: number;
             /** @description 错误率（0–100） */
             errorPct: number;
             /** @description 以前算好存下的没有这一项，为 0 */
@@ -11606,7 +11611,16 @@ export interface components {
                 critical: number;
             }[];
         };
+        /** @description 应用只送来一部分链路（采样） */
+        TraceSampling: {
+            /** @description 送来约百分之几 */
+            percent: number;
+            /** @description 比例写在链路里，请求数、失败数已经按比例乘回去；为假时是与应用自己数的请求对出来的，请求数是收到的，比真的少 */
+            scaled: boolean;
+        };
         TraceOverview: {
+            /** @description 应用只送来一部分链路时的说明；全送的、看不出来的为 null */
+            sampling: components["schemas"]["TraceSampling"] | null;
             service: string;
             namespace: string;
             /** @description 汇总的是哪个环境的那一行（没报环境为空串） */
@@ -11662,6 +11676,8 @@ export interface components {
             };
         };
         ServiceRow: {
+            /** @description 应用只送来一部分链路时的说明；全送的、看不出来的为 null */
+            sampling: components["schemas"]["TraceSampling"] | null;
             /** @description 最近 24 小时里最近一次发布之后变差了、现在还没好（state 为 still_worse）；没有变差、已经好了、看不出的为 null */
             release: components["schemas"]["ReleaseOutcome"] | null;
             /** @description 环境（deployment.environment.name，旧名 deployment.environment）；空串 = 未标环境。同一个服务在几个环境里有数据时列表上是几行；没有链路数据的服务为空串 */

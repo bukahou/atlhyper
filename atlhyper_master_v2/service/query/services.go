@@ -78,7 +78,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	}
 	rows := make([]ranked, 0, len(snap.OTel.APMServices))
 	nsCount, envCount := map[string]int{}, map[string]int{}
-	riskOf := newServiceRiskIndex(snap, risks)
+	riskOf, metered := newServiceRiskIndex(snap, risks), model.MeteredIndexOf(snap.OTel)
 	for i := range snap.OTel.APMServices {
 		a := &snap.OTel.APMServices[i]
 		envCount[a.Environment]++
@@ -88,7 +88,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		risk := riskOf.of(a.Namespace, a.Name, &a.Environment)
 		target := serviceresolve.Of(snap).ResolveServiceEnv(a.Namespace, a.Name, &a.Environment)
 		row := serviceRow(a.Namespace, a.Name, a, series[a.Ref()], servicePods(target.Pods), risk)
-		row.K8s = serviceK8sRef(target)
+		row.K8s, row.Sampling = serviceK8sRef(target), metered.SamplingOf(a)
 		row = withIncident(row, roots.idOf(snap, a.Namespace, a.Name, &a.Environment))
 		r := ranked{row: withRelease(row, releases.of(target, a.Namespace, a.Name, a.Environment))}
 		if risk != nil {

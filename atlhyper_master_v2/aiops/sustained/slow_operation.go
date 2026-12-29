@@ -48,7 +48,7 @@ func (c *clusterTrack) followOperations(tr *track, r Round) {
 		one := operationReading(row)
 		one.at = r.At
 		rows[row.OperationName] = one
-		if one.n < OperationRequests || tr.pace.line <= 0 || one.p95 < tr.pace.line {
+		if one.tooFew() || tr.pace.line <= 0 || one.p95 < tr.pace.line {
 			continue
 		}
 		if tr.slow == nil {
@@ -97,7 +97,7 @@ func (t *track) slowOperations() []*slowOperation {
 // judgeOperation 一个接口最近 15 分钟的 P95 与自己平时比。前几天这个时候没有它的（新接口、刚装上）不判
 func (c *clusterTrack) judgeOperation(tr *track, op *slowOperation, e *episode, above *acceptedLevel, now reading) verdict {
 	u := c.usualSpeed(tr, op, e, now.at)
-	if u == nil || now.n < OperationRequests {
+	if u == nil || now.tooFew() {
 		return verdict{}
 	}
 	peak := u.highest(func(h *hourOf) float64 { return h.p95 }, enoughRequests)

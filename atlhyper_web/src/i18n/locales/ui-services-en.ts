@@ -15,6 +15,11 @@ export const servicesEn: typeof servicesZh = {
   seriesStep: "one point per {step}",
   asOf: "Data up to {time}",
   empty: "No server traces in this period.",
+  sampling: {
+    tag: "Sampled {pct}%",
+    scaled: "Only about {pct}% of traces arrive. Request counts are scaled back up and are estimates; error rate and latency are not affected",
+    received: "Only about {pct}% of traces arrive. Request counts cover what arrived, so they are lower than the real numbers; error rate and latency are not affected",
+  },
   untraced: {
     title: "Services without traces",
     aside: "{count} · Pods, runtime, profiles and Kubernetes details available",

@@ -27,7 +27,7 @@ func (s otelStub) GetSnapshot(context.Context, string) (*cluster.ClusterSnapshot
 
 func TestTracesOverview_Snapshot(t *testing.T) {
 	otel := &cluster.OTelSnapshot{
-		APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", SpanCount: 412, SuccessRate: 0.66, P95Ms: 1820}},
+		APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", SpanCount: 412, SuccessRate: 0.66, P95Ms: 1820, Weight: 10}},
 		APMTopology: &apm.Topology{
 			Nodes: []apm.TopologyNode{{Id: "postgresql:inv", Name: "postgresql:inv", Type: "database"}},
 			Edges: []apm.TopologyEdge{{Source: "shop/checkout", Target: "postgresql:inv", TimeSharePct: 92}},
@@ -50,6 +50,9 @@ func TestTracesOverview_Snapshot(t *testing.T) {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
 		}
 		if name == "默认窗口读快照" {
+			if !strings.Contains(rec.Body.String(), `"requests":4120`) {
+				t.Errorf("只送来一成链路的，请求数要乘回去：%s", rec.Body)
+			}
 			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/traces/overview", http.StatusOK, rec.Body.Bytes())
 		}
 	}

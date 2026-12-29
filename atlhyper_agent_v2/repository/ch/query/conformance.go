@@ -144,7 +144,7 @@ func (r *conformanceRepository) CheckConformance(ctx context.Context, from, to t
 	if err := r.attachMetrics(ctx, from, to, names, byKey); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return r.attachMetered(ctx, from, to, byKey, out), nil
 }
 
 func (r *conformanceRepository) traceRows(ctx context.Context, from, to time.Time, service string) ([]conformanceKindRow, error) {

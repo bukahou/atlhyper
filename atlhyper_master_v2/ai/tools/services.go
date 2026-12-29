@@ -160,6 +160,9 @@ func serviceForModel(d *model.ServiceDetailView, window string) map[string]any {
 	switch {
 	case s.Traced:
 		out["rps"], out["errorPct"], out["p50Ms"], out["p95Ms"], out["p99Ms"] = s.RPS, s.ErrorPct, s.P50Ms, s.P95Ms, s.P99Ms
+		if note := samplingNote(s.Sampling); note != "" {
+			notes = append(notes, note)
+		}
 	case d.EnvironmentRequired:
 		names := make([]string, 0, len(d.Environments))
 		for _, e := range d.Environments {

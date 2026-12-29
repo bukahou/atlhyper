@@ -20,7 +20,7 @@ func topologyOf(g *gathered, w span) (*apm.Topology, error) {
 	topo := &apm.Topology{Nodes: []apm.TopologyNode{}, Edges: []apm.TopologyEdge{}, CallerEdges: []apm.CallerEdge{}, CallerSide: true, CallerK8s: true}
 	known, ownNs := map[string]bool{}, map[string]float64{}
 	for ref, t := range services {
-		node := apm.ServiceTopologyNode(ref, float64(t.count)/float64(sec), t.successRate(), t.latency.QuantileMs(0.95), t.latency.QuantileMs(0.99))
+		node := apm.ServiceTopologyNode(ref, t.estimated/float64(sec), t.successRate(), t.latency.QuantileMs(0.95), t.latency.QuantileMs(0.99))
 		topo.Nodes = append(topo.Nodes, node)
 		known[node.Id], ownNs[node.Id] = true, float64(t.sumNs)
 	}
@@ -34,7 +34,7 @@ func topologyOf(g *gathered, w span) (*apm.Topology, error) {
 			continue
 		}
 		topo.Edges = append(topo.Edges, apm.TopologyEdge{
-			Source: source, Target: target, CallCount: t.count, RPS: apm.RoundRPS(float64(t.count) / float64(sec)),
+			Source: source, Target: target, CallCount: t.count, RPS: apm.RoundRPS(t.estimated / float64(sec)),
 			AvgMs: apm.RoundTo(t.avgMs(), 2), P95Ms: t.pctMs(0.95), ErrorRate: apm.RoundTo(float64(t.errors)/float64(t.count), 4),
 			TimeSharePct: apm.TimeSharePct(float64(t.sumNs), ownNs[source]),
 		})
@@ -76,7 +76,7 @@ func (g *gathered) calls() (map[[2]apm.ServiceRef]*totals, []apm.ClientCallGroup
 	groups := make([]apm.ClientCallGroup, 0, len(clients))
 	for k, t := range clients {
 		groups = append(groups, apm.ClientCallGroup{ClientCallKey: k, Calls: t.count, ErrorSpans: errorSpans[k], Failures: t.errors,
-			P95Ms: t.latency.QuantileMs(0.95), P99Ms: t.latency.QuantileMs(0.99), DurationNs: float64(t.sumNs)})
+			P95Ms: t.latency.QuantileMs(0.95), P99Ms: t.latency.QuantileMs(0.99), DurationNs: float64(t.sumNs), Estimated: t.estimated})
 	}
 	slices.SortFunc(groups, func(a, b apm.ClientCallGroup) int {
 		return cmp.Or(cmp.Compare(b.Calls, a.Calls), compareClientKeys(a.ClientCallKey, b.ClientCallKey))

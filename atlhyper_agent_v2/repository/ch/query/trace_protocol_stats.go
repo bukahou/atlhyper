@@ -23,7 +23,7 @@ func httpStatsQuery(whereClause string) string {
 		SELECT toInt32OrZero(`+httpStatusExpr()+`) AS statusCode,
 		       `+spanAttrExpr(apm.AttrHTTPMethod)+` AS method,
 		       `+operationExpr()+` AS operation,
-		       count() AS cnt
+		       `+estimatedRows()+` AS cnt
 		FROM otel_traces
 		WHERE %s
 		GROUP BY statusCode, method, operation
@@ -39,7 +39,7 @@ func dbStatsQuery(whereClause string) string {
 		       `+spanAttrExpr(apm.AttrDBNamespace)+` AS dbName,
 		       `+spanAttrExpr(apm.AttrDBOperation)+` AS operation,
 		       `+spanAttrExpr(apm.AttrDBCollection)+` AS tableName,
-		       count() AS callCount,
+		       `+estimatedRows()+` AS callCount,
 		       avg(Duration) / 1e6 AS avgMs,
 		       quantile(0.99)(Duration) / 1e6 AS p99Ms,
 		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate

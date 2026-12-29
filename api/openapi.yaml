@@ -11474,7 +11474,11 @@ components:
         requests:
           type: integer
           format: int64
-          description: 这段时间的请求数；为 0 时其余为 0（没有请求）
+          description: 这段时间收到的请求数；为 0 时其余为 0（没有请求）
+        estimatedRequests:
+          type: integer
+          format: int64
+          description: 应用只送来一部分链路时，按比例估计一共几个（有它就显示它）；全送的没有这一项
         errorPct:
           type: number
           description: 错误率（0–100）
@@ -24029,11 +24033,27 @@ components:
                 type: integer
               critical:
                 type: integer
+    TraceSampling:
+      type: object
+      additionalProperties: false
+      description: 应用只送来一部分链路（采样）
+      required: [percent, scaled]
+      properties:
+        percent:
+          type: number
+          description: 送来约百分之几
+        scaled:
+          type: boolean
+          description: 比例写在链路里，请求数、失败数已经按比例乘回去；为假时是与应用自己数的请求对出来的，请求数是收到的，比真的少
     TraceOverview:
       type: object
       additionalProperties: false
-      required: [service, namespace, environment, requests, errorPct, p95Ms, slowest, services, environments]
+      required: [service, namespace, environment, requests, errorPct, p95Ms, sampling, slowest, services, environments]
       properties:
+        sampling:
+          description: 应用只送来一部分链路时的说明；全送的、看不出来的为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/TraceSampling'}]
         service:
           type: string
         namespace:
@@ -24148,8 +24168,12 @@ components:
     ServiceRow:
       type: object
       additionalProperties: false
-      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, k8s, series, status, errorsHigh, latencyHigh, incidentId, release, alsoServices]
+      required: [name, namespace, environment, distinguishBy, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, sampling, pods, k8s, series, status, errorsHigh, latencyHigh, incidentId, release, alsoServices]
       properties:
+        sampling:
+          description: 应用只送来一部分链路时的说明；全送的、看不出来的为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/TraceSampling'}]
         release:
           description: 最近 24 小时里最近一次发布之后变差了、现在还没好（state 为 still_worse）；没有变差、已经好了、看不出的为 null
           nullable: true

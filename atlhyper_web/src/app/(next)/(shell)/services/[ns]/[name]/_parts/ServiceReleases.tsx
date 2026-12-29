@@ -91,7 +91,7 @@ function ReleaseDetail({ release, limits, now }: { release: ServiceRelease; limi
   const verdict = releaseVerdictText(cmp, limits, r, units);
   const cell = (w: NonNullable<NonNullable<ServiceRelease["compare"]>["before"]>, pick: "requests" | "errorPct" | "p95Ms" | "p99Ms") => {
     if (w.requests === 0) return pick === "requests" ? "0" : "—";
-    if (pick === "requests") return String(w.requests);
+    if (pick === "requests") return String(w.estimatedRequests ?? w.requests);
     if (pick === "errorPct") return `${Number(w.errorPct.toFixed(2))}%`;
     return msText(pick === "p95Ms" ? w.p95Ms : w.p99Ms, units);
   };

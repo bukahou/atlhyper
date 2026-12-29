@@ -58,6 +58,7 @@ type ClientCallGroup struct {
 	P95Ms, P99Ms float64
 	MaxMs        float64 // 最慢的一次；由存下的小时合成的没有（0）
 	DurationNs   float64 // 时长之和
+	Estimated    float64 // 按采样的比例估计一共几个；没有采样时与 Calls 一样，或为 0
 }
 
 // FoldClientCalls 调用一侧的各组 → 数据库节点（一个库一个，取调用最多的那组的数）、服务 → 数据库的边（调用方是拓扑里的服务时）、调用一侧的边。
@@ -69,7 +70,7 @@ func FoldClientCalls(groups []ClientCallGroup, services map[string]bool, ownNs m
 		if c.Calls == 0 {
 			continue
 		}
-		rps := RoundRPS(float64(c.Calls) / float64(sec))
+		rps := RoundRPS(max(float64(c.Calls), c.Estimated) / float64(sec))
 		svcID := ServiceNodeID(c.Namespace, c.Service, c.Environment)
 		if c.DBSystem == "" {
 			callerEdges = append(callerEdges, CallerEdge{

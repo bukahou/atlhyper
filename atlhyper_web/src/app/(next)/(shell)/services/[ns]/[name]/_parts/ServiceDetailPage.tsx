@@ -35,6 +35,7 @@ import { ServiceRuntimeTab } from "./ServiceRuntime";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { ServiceAbnormal } from "./ServiceAbnormal";
 import { ServiceSlowTraces } from "./ServiceSlowTraces";
+import { SamplingTag } from "@/ui/services/SamplingTag";
 import { ServiceEnvironments } from "./ServiceEnvironments";
 import { ServiceK8sTag } from "./ServiceK8sTag";
 import { ServiceConformance } from "./ServiceConformance";
@@ -83,6 +84,7 @@ export function ServiceDetailPage() {
       {detail && !detail.service.traced && !detail.environmentRequired && <Tag>{detail.seenInTraces ? s.untraced.idleTag : s.untraced.tag}</Tag>}
       <Tag line>{shownNs}</Tag>
       {detail?.viaK8sService && <Tag line>{fill(s.k8s.via, { name: `${detail.viaK8sService.namespace}/${detail.viaK8sService.name}` })}</Tag>}
+      {detail && <SamplingTag sampling={detail.service.sampling} />}
       {detail && <ServiceEnvironments detail={detail} tab={tab} />}
       {detail && <ServiceK8sTag service={detail.service} />}
       {w && <Tag line>{fill(d.workloadTag, { kind: t.ui.resources.kinds[w.kind] ?? w.kind, ready: w.ready, desired: w.desired })}</Tag>}

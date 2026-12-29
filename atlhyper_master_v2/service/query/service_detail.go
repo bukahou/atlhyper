@@ -149,7 +149,7 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 	}
 	row := serviceRow(ns, name, a, ts, servicePods(target.Pods), risk)
 	row.Environment = pick.env
-	row.K8s = serviceK8sRef(target)
+	row.K8s, row.Sampling = serviceK8sRef(target), model.MeteredIndexOf(snap.OTel).SamplingOf(a)
 	out := &model.ServiceDetailView{
 		Service:             row,
 		SeenInTraces:        seen,

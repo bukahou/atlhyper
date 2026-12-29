@@ -130,7 +130,7 @@ type ranked struct {
 
 // cell 一格
 type cell struct {
-	n, errorRate, p95 float64
+	n, errorRate, p95 float64       // n 是收到的个数
 	long              time.Duration // 有多久落在断着的那一段里
 }
 
@@ -138,7 +138,7 @@ func cellsOf(series *cluster.APMServiceTimeSeries, from, back time.Time) (out []
 	step := max(series.StepSeconds, 1)
 	for _, p := range series.Points {
 		end := p.Timestamp.Add(time.Duration(step) * time.Second)
-		out = append(out, cell{n: math.Round(p.RPS * apm.BucketSeconds(p.Timestamp, step, from, back)), errorRate: 1 - p.SuccessRate, p95: p.P95Ms,
+		out = append(out, cell{n: math.Round(p.RPS * apm.BucketSeconds(p.Timestamp, step, from, back) / max(p.Weight, 1)), errorRate: 1 - p.SuccessRate, p95: p.P95Ms,
 			long: earlier(end, back).Sub(later(p.Timestamp, from))})
 	}
 	return out

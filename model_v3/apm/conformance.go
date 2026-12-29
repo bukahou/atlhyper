@@ -79,6 +79,8 @@ type ServiceConformance struct {
 
 	// Metrics 指标名与类型（在哪张表；按名字排序，最多 ConformanceKeysLimit 个）
 	Metrics []ConformanceMetric `json:"metrics"`
+	// Metered 应用自己数的请求与收到的链路；应用没有报请求指标、旧版 Station 不带
+	Metered *MeteredRequests `json:"metered,omitempty"`
 	// Truncated 有一组名字到了上限、没带全
 	Truncated bool `json:"truncated,omitempty"`
 }

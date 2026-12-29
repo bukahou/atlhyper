@@ -93,8 +93,8 @@ func (r *traceRepository) topology(ctx context.Context, since time.Duration, sta
 		edgeRowCount++
 		var e apm.TopologyEdge
 		var srcNs, srcName, srcEnv, dstNs, dstName, dstEnv string
-		var childNs float64
-		if err := edgeRows.Scan(&srcNs, &srcName, &srcEnv, &dstNs, &dstName, &dstEnv, &e.CallCount, &e.AvgMs, &e.P95Ms, &e.MaxMs, &e.ErrorRate, &childNs); err != nil {
+		var childNs, estimated float64
+		if err := edgeRows.Scan(&srcNs, &srcName, &srcEnv, &dstNs, &dstName, &dstEnv, &e.CallCount, &e.AvgMs, &e.P95Ms, &e.MaxMs, &e.ErrorRate, &childNs, &estimated); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -104,7 +104,7 @@ func (r *traceRepository) topology(ctx context.Context, since time.Duration, sta
 		}
 		e.Source = source
 		e.Target = target
-		e.RPS = roundRPS(float64(e.CallCount) / float64(sec))
+		e.RPS = roundRPS(estimated / float64(sec))
 		e.AvgMs = roundTo(e.AvgMs, 2)
 		e.P95Ms, e.MaxMs = roundTo(e.P95Ms, 2), roundTo(e.MaxMs, 2)
 		e.ErrorRate = roundTo(e.ErrorRate, 4)
@@ -139,7 +139,7 @@ func (r *traceRepository) topology(ctx context.Context, since time.Duration, sta
 			var minutes, minuteCalls, minuteErrors, minuteNs []uint64
 			var addresses []string
 			dest := []any{&c.Service, &c.Namespace, &c.Environment, &c.K8sNamespace, &c.DBSystem, &c.DBName, &c.PeerService, &c.PeerHost, &c.PeerPort,
-				&c.Calls, &c.ErrorSpans, &c.Failures, &c.P95Ms, &c.P99Ms, &c.MaxMs, &c.DurationNs}
+				&c.Calls, &c.ErrorSpans, &c.Failures, &c.P95Ms, &c.P99Ms, &c.MaxMs, &c.DurationNs, &c.Estimated}
 			if byMinute {
 				dest = append(dest, &minutes, &minuteCalls, &minuteErrors, &minuteNs, &addresses)
 			}
@@ -183,7 +183,7 @@ func topologyNodesQuery(sec int64, where string) string {
 		SELECT ServiceName,
 		       `+serviceNamespaceExpr("")+` AS ns,
 		       `+envExpr("")+` AS env,
-		       count() / %d AS rps,
+		       `+estimatedCount("")+` / %d AS rps,
 		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
 		       quantiles(0.95, 0.99)(Duration) AS qs,
 		       qs[1] / 1e6 AS p95Ms,
@@ -207,7 +207,8 @@ func topologyEdgesQuery(where string) string {
 		       quantile(0.95)(t2.Duration) / 1e6 AS p95Ms,
 		       max(t2.Duration) / 1e6 AS maxMs,
 		       countIf(t2.StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate,
-		       sum(t2.Duration) AS childNs
+		       sum(t2.Duration) AS childNs,
+		       `+estimatedCount("t2")+` AS estimated
 		FROM otel_traces t1
 		JOIN otel_traces t2 ON t1.SpanId = t2.ParentSpanId AND t1.TraceId = t2.TraceId
 		WHERE %s

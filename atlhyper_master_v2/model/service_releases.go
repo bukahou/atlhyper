@@ -100,12 +100,14 @@ type ReleaseWindow struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 	// Partial 发布后还不到 SideMinutes：只算到现在
-	Partial  bool    `json:"partial"`
-	Requests int64   `json:"requests"`
-	ErrorPct float64 `json:"errorPct"` // 0–100
-	P50Ms    float64 `json:"p50Ms"`    // 以前存下的没有这一项，为 0
-	P95Ms    float64 `json:"p95Ms"`
-	P99Ms    float64 `json:"p99Ms"`
+	Partial bool `json:"partial"`
+	// Requests 收到的个数：够不够比按它。EstimatedRequests 应用只送来一部分链路时估计一共几个，全送的没有这一项；页面有它就显示它
+	Requests          int64   `json:"requests"`
+	EstimatedRequests int64   `json:"estimatedRequests,omitempty"`
+	ErrorPct          float64 `json:"errorPct"` // 0–100
+	P50Ms             float64 `json:"p50Ms"`    // 以前存下的没有这一项，为 0
+	P95Ms             float64 `json:"p95Ms"`
+	P99Ms             float64 `json:"p99Ms"`
 	// Failed 失败了几个（主控内部用：两段相减得出换版那几分钟的，不随接口给、不存）
 	Failed int64 `json:"-"`
 }

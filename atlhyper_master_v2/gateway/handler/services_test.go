@@ -54,7 +54,7 @@ func TestServices_Responses(t *testing.T) {
 			K8s:    &model.ServiceK8sRef{Namespace: "shop-dev", Kind: "Deployment", Workload: "checkout", Basis: "pod"},
 			Series: model.ServiceSeries{RPS: []float64{1, 2}, P95Ms: []float64{70, 80}},
 			Status: model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceAffected}, AlsoServices: []string{}},
-			{Name: "batch", Namespace: "ops", Traced: true, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, AlsoServices: []string{}}},
+			{Name: "batch", Namespace: "ops", Traced: true, Sampling: &model.TraceSampling{Percent: 10, Scaled: true}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, AlsoServices: []string{}}},
 		Untraced: []model.ServiceRow{{Release: slowerAfterRelease(), Name: "controller", Namespace: "ops", Pods: &model.ServicePods{Ready: 1, Total: 1},
 			K8s:    &model.ServiceK8sRef{Namespace: "ops", Kind: "Deployment", Workload: "controller", Basis: "name"},
 			Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, AlsoServices: []string{"controller-metrics"}}},
@@ -76,7 +76,8 @@ func TestServices_Responses(t *testing.T) {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
 		}
 		if c.code == http.StatusOK {
-			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services", http.StatusOK, rec.Body.Bytes())
+			// 没有链路的服务说不上采样
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services", http.StatusOK, rec.Body.Bytes(), "untraced[].sampling.percent", "untraced[].sampling.scaled")
 		}
 	}
 }
@@ -118,7 +119,7 @@ func TestServiceDetail_Responses(t *testing.T) {
 		Abnormal:      []model.ServiceAbnormalMetric{{Metric: "apm_error_rate", Unit: "pct", Current: 5, Baseline: 0.1}},
 		Ranges:        []model.ServiceMetricRange{{Metric: "apm_error_rate", Unit: "pct", Baseline: 0.1, Low: 0, High: 0.4, Samples: 500, LearnAfter: 100}},
 		Release:       slowerAfterRelease(),
-		Service:       model.ServiceRow{Release: slowerAfterRelease(), Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, K8s: &model.ServiceK8sRef{Namespace: "shop", Kind: "StatefulSet", Workload: "checkout", Basis: "workload"}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, AlsoServices: []string{}},
+		Service:       model.ServiceRow{Release: slowerAfterRelease(), Sampling: &model.TraceSampling{Percent: 25}, Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, K8s: &model.ServiceK8sRef{Namespace: "shop", Kind: "StatefulSet", Workload: "checkout", Basis: "workload"}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, AlsoServices: []string{}},
 		Workload: &model.ServiceWorkload{Kind: "deployment", Name: "checkout", Ready: 3, Desired: 3,
 			Containers: []model.ServiceContainerSpec{{Name: "app", Image: "app:v1", CPURequest: "200m", MemoryLimit: "512Mi", Envs: []model.DetailEnv{{Name: "MODE", Value: "prod"}, {Name: "PASS", ValueFrom: "secret:db"}, {Name: "OWN", Withheld: true}}, EnvFromSecrets: []string{"checkout-secret"}}}, ConfigMaps: []string{"checkout-config"}, EnvCount: 6},
 		Series: model.ServiceDetailSeries{At: []string{"2026-12-01T00:00:00Z"}, RPS: []float64{1}, ErrorPct: []float64{0}, P50Ms: []float64{10}, P95Ms: []float64{20}, P99Ms: []float64{30},

@@ -2,8 +2,10 @@ package sustained
 
 import (
 	"math"
+	"slices"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -17,12 +19,15 @@ const (
 	readingEvery = 30 * time.Second
 	// readingGap 前后两份隔得超过它，中间的不能当成慢慢变过去的
 	readingGap = 2 * time.Minute
+	// resampledTimes 收到一个抵几个，前后差到这么多倍算改过采样的比例
+	resampledTimes = 1.5
 )
 
 // reading 一份 15 分钟的合计
 type reading struct {
 	at                    time.Time
-	n, errs               float64
+	n, errs               float64 // 收到的个数
+	weight                float64 // 平均收到一个抵几个请求（apm.APMService.Weight）；0 = 没有采样
 	meanMs, p50, p95, p99 float64
 	latest                int64         // 最新一个请求的时刻（Unix 纳秒，集群的钟）；没有请求、旧版 Agent 不带时为 0
 	shift                 time.Duration // 集群的钟加上它是主控的（clockdiff.Shift）
@@ -42,8 +47,15 @@ func readingOf(row *apm.APMService, at time.Time, shift time.Duration) reading {
 	if row == nil {
 		return reading{at: at}
 	}
-	return reading{at: at, n: float64(row.SpanCount), errs: float64(row.ErrorCount), meanMs: row.AvgDurationMs, p50: row.P50Ms, p95: row.P95Ms, p99: row.P99Ms, latest: row.LatestSpanUnixNano, shift: shift}
+	return reading{at: at, n: float64(row.SpanCount), errs: float64(row.ErrorCount), weight: row.Weight, meanMs: row.AvgDurationMs, p50: row.P50Ms, p95: row.P95Ms, p99: row.P99Ms, latest: row.LatestSpanUnixNano, shift: shift}
 }
+
+// per 平均收到一个抵几个请求；没有采样为 1
+func (r reading) per() float64 { return max(r.weight, 1) }
+
+// tooFew 这 15 分钟的请求太少，说不出好坏：估计一共不到 minWindow 个；应用只送一部分链路时，真正收到的还要够
+// aiops.MinServiceRequests 个，再少 P95 只是最慢的那一两个
+func (r reading) tooFew() bool { return r.n*r.per() < minWindow || r.n < aiops.MinServiceRequests }
 
 func (r reading) same(o reading) bool {
 	r.at, r.shift = o.at, o.shift
@@ -136,6 +148,15 @@ func (r ring) at(t time.Time, value func(reading) float64) (float64, bool) {
 		return here + (value(next)-here)*float64(t.Sub(r[i].at))/float64(gap), true
 	}
 	return 0, false
+}
+
+// resampled 送来的比例刚变过：15 分钟的合计里新旧两种混着，说不出最近几分钟一共有几个请求
+func (r ring) resampled() bool {
+	last := r[len(r)-1]
+	return slices.ContainsFunc(r, func(one reading) bool {
+		return one.n > 0 && last.n > 0 && last.at.Sub(one.at) <= apm.SnapshotWindow+recentSpan &&
+			(one.per() > resampledTimes*last.per() || last.per() > resampledTimes*one.per())
+	})
 }
 
 // stillFailing 最近一分半里每秒还至少来这么多个失败：窗口里只会因为新的进来而变多，多出来的都是新的

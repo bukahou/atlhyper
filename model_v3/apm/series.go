@@ -16,7 +16,8 @@ type TimePoint struct {
 	P50Ms       float64   `json:"p50Ms"`
 	P95Ms       float64   `json:"p95Ms"`
 	P99Ms       float64   `json:"p99Ms"`
-	ErrorCount  int64     `json:"errorCount"`
+	ErrorCount  int64     `json:"errorCount"` // 与 RPS 一样按采样的比例乘回去了
+	Weight      float64   `json:"weight,omitempty"`
 }
 
 // ServiceTimeSeries 一个服务按时间桶的统计：每个点是那一桶里的请求（不是滚动窗口），桶长 StepSeconds；
