@@ -73,6 +73,9 @@ func (c Config) CallbackURL() (string, error) {
 	return federation.CallbackURLAt(c.PublicURL, Mount, c.ProviderID)
 }
 
+// displayNameOf 上游名 → 按钮上的名字。现在只有一家：账号上记着以前的名字的也是它
+func (m *ExternalLogin) displayNameOf(string) string { return m.cfg.DisplayName }
+
 // Start 开始在后台取上游的发现文档：取到之前外部登录暂时不能用，取不到就一直重试；取到之后定期重取
 func (m *ExternalLogin) Start() {
 	m.warnAboutTrailingSlash()
