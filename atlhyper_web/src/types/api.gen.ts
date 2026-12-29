@@ -5369,7 +5369,7 @@ export interface components {
             /** @description 给人看的说明（程序看 code） */
             error: string;
             /**
-             * @description bad_credentials 密码不对；account_locked 这个账号锁住了；source_locked 来的那个地址锁住了；rate_limited 现在太忙。同一地址请求太频繁时不给
+             * @description bad_credentials 密码不对；account_locked 这个账号锁住了；source_locked 来的那个地址锁住了；rate_limited 现在太忙，或验证码寄得太勤。同一地址请求太频繁时不给
              * @enum {string}
              */
             code?: "bad_credentials" | "account_locked" | "source_locked" | "rate_limited";
