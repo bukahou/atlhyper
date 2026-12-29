@@ -16,7 +16,7 @@ func TestNewClient_ErrorsHidePassword(t *testing.T) {
 	passwords := slices.Collect(maps.Keys(parsable))
 	for _, password := range append(passwords, "placeholder%zz", "placeholder/x", "placeholder#x", "placeholder?x", "placeholder x", "placeholder[x", "placeholder\\x") {
 		t.Run(password, func(t *testing.T) {
-			client, err := NewClient("clickhouse://default:"+password+"@127.0.0.1:1", "atlhyper", time.Second)
+			client, err := NewClient("clickhouse://default:"+password+"@127.0.0.1:1", "atlhyper", time.Second, 0)
 			if err == nil {
 				_, err = client.Query(context.Background(), "SELECT 1")
 				_ = client.Close()

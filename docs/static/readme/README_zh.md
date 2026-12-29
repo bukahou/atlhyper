@@ -348,7 +348,15 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 #### 大小
 
-全套申请 1 核 CPU、2.7 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.3 核、192 MiB、1 GiB。
+全套申请 1 核 CPU、2.7 GiB 内存，每台节点再加 70m CPU、128 MiB，存储卷共 21 GiB；不装遥测时 0.3 核、192 MiB、1 GiB。加上 `size=small` 时申请 0.23 核、0.7 GiB 内存，每台节点再加 20m CPU、88 MiB；存储卷不变。
+
+| 你的机器 | 选哪一档 | 意思 |
+|----------|----------|------|
+| 一台或几台 4 到 8 GB 内存的，最多约 500 个 Pod、几十个服务 | `--set size=small` | 全装在一台机器上时，加起来最多用到 2.8 GiB |
+| 跑 Station 的那台有 16 GB 以上，最多 3,000 个 Pod | 默认的 | 光 Station 就最多可以用到 11.5 GiB，几乎都是给 ClickHouse 与采集器的 |
+| Pod 更多 | 默认的，再调高上限 | 看下面第二张表 |
+
+2 GB 的机器太小。在模拟的集群上，120 个 Pod、20 个服务在发链路时，主控最多用到 87 MB，`station` 容器 43 MB；500 个 Pod、50 个服务时是 90 与 107 MB。ClickHouse 与采集器还没有在这么小的机器上量过。`size=small` 只换你没有改过的那几项，`--set size=` 换回默认的。
 
 实际用多少要看应用发多少数据。在一个 4 台节点、约 180 个 Pod 的集群上，刚装好、还没有应用发数据时，各程序占的内存是：主控 38 MiB（那时网页还不由它给，现在约多 4 MiB）、Station 306 MiB、每个 Agent 42 MiB。后来接上 9 个应用服务，用 `kubectl top`（它把缓存的文件也算进去）看过一次：Station 约 620 MiB（`station` 56、`collector` 194、`clickhouse` 373），每个 Agent 50 到 70 MiB，其中还收着一个命名空间的容器日志。这些只是大概的数：Agent 读 kubelet 是在那之后才加的，估计每个再多 10 MiB。每秒几千个 span 时调高 `station.clickhouse.resources` 与 `station.collector.resources`。
 
@@ -762,6 +770,7 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `AGENT_KUBECONFIG` | 否 | - | kubeconfig 路径；为空时取 `KUBECONFIG`，再为空则用集群内配置 |
 | `AGENT_CLICKHOUSE_ENDPOINT` | 否 | - | ClickHouse 地址（如 `clickhouse://localhost:9000`）；为空时是纯 Kubernetes 模式 |
 | `AGENT_CLICKHOUSE_DATABASE` | 否 | `atlhyper` | ClickHouse 数据库 |
+| `AGENT_CLICKHOUSE_QUERY_MEMORY_MIB` | 否 | `4096` | 一条查询在 ClickHouse 里最多用多少内存，最多 4096。安装包按 ClickHouse 内存上限的一半设 |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | Station 发送外部探测结果的地址。不设时探测照常运行，但 SLO 没有外部视角的数据 |
 | `AGENT_PROBE_INTERVAL`、`AGENT_PROBE_TIMEOUT`、`AGENT_PROBE_CONFIG_INTERVAL` | 否 | 见配置 | 外部探测的时间设置；每个域名自己的间隔在网页上设定 |
 | `AGENT_HEALTH_ADDR` | 否 | `:8082` | 健康检查地址 |

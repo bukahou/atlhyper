@@ -124,7 +124,7 @@ func New() (*Agent, error) {
 	var chClient sdkpkg.ClickHouseClient
 	var store *chquery.StoreGate
 	if cfg.ClickHouse.Endpoint != "" {
-		chClient, err = chpkg.NewClient(cfg.ClickHouse.Endpoint, cfg.ClickHouse.Database, cfg.ClickHouse.Timeout)
+		chClient, err = chpkg.NewClient(cfg.ClickHouse.Endpoint, cfg.ClickHouse.Database, cfg.ClickHouse.Timeout, int64(cfg.ClickHouse.QueryMemoryMiB)<<20)
 		if err != nil {
 			log.Warn("ClickHouse 客户端初始化失败，OTel 不可用", "err", err)
 		} else {

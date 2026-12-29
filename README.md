@@ -349,7 +349,15 @@ The list replaces the previous one. `--set agent.containerLogs.namespaces=null` 
 
 #### Size
 
-The full installation requests 1 CPU and 2.7 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes; without telemetry 0.3 CPU, 192 MiB and 1 GiB.
+The full installation requests 1 CPU and 2.7 GiB of memory, plus 70m CPU and 128 MiB per node, and 21 GiB of volumes; without telemetry 0.3 CPU, 192 MiB and 1 GiB. With `size=small` it requests 0.23 CPU and 0.7 GiB of memory, plus 20m CPU and 88 MiB per node; the volumes stay the same.
+
+| Your machines | Choose | What it means |
+|---------------|--------|---------------|
+| One or a few with 4 to 8 GB of memory, up to about 500 Pods and a few dozen services | `--set size=small` | Everything together may use at most 2.8 GiB on the machine that runs all of it |
+| At least 16 GB on the machine that runs the Station, up to 3,000 Pods | the default | The Station alone may use up to 11.5 GiB, almost all of it for ClickHouse and the Collector |
+| More Pods | the default with higher limits | See the second table |
+
+Machines with 2 GB are too small. On a simulated cluster with 120 Pods and 20 services that send traces, the Master peaked at 87 MB and the `station` container at 43 MB; with 500 Pods and 50 services at 90 and 107 MB. ClickHouse and the Collector have not been measured on such a small machine yet. `size=small` replaces only the values you have not changed, and `--set size=` returns to the default.
 
 How much is really used depends on what your applications send. On a cluster with 4 nodes and about 180 Pods, shortly after the installation and before any application sent data, the programs held this much memory: Master 38 MiB (it did not serve the web UI yet, which adds about 4 MiB), Station 306 MiB and each Agent 42 MiB. Later, with 9 application services sending data, a single reading of `kubectl top`, which also counts cached files, showed about 620 MiB for the Station (`station` 56, `collector` 194, `clickhouse` 373) and 50 to 70 MiB for each Agent, which also collected the container logs of one namespace. Take these as rough figures: the Agents have read the kubelet only since then, which adds an estimated 10 MiB each. With thousands of spans per second raise `station.clickhouse.resources` and `station.collector.resources`.
 
@@ -763,6 +771,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `AGENT_KUBECONFIG` | No | - | kubeconfig path; falls back to `KUBECONFIG`, then to in-cluster configuration |
 | `AGENT_CLICKHOUSE_ENDPOINT` | No | - | ClickHouse address (e.g. `clickhouse://localhost:9000`); empty means Kubernetes-only mode |
 | `AGENT_CLICKHOUSE_DATABASE` | No | `atlhyper` | ClickHouse database |
+| `AGENT_CLICKHOUSE_QUERY_MEMORY_MIB` | No | `4096` | The most memory one query may use in ClickHouse, at most 4096. The chart sets half of the memory limit of ClickHouse |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | No | - | Where the Station sends external probe results. When unset, probes still run but SLO has no external view |
 | `AGENT_PROBE_INTERVAL`, `AGENT_PROBE_TIMEOUT`, `AGENT_PROBE_CONFIG_INTERVAL` | No | see config | External probe timing; each domain's own interval is set in the web UI |
 | `AGENT_HEALTH_ADDR` | No | `:8082` | Health check address |

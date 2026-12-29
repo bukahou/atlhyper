@@ -349,7 +349,15 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 #### サイズ
 
-全体で CPU 1 コア、メモリ 2.7 GiB を要求し、ノードごとに CPU 70m と 128 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.3 コア、192 MiB、1 GiB です。
+全体で CPU 1 コア、メモリ 2.7 GiB を要求し、ノードごとに CPU 70m と 128 MiB、ボリュームは合計 21 GiB です。テレメトリーなしでは 0.3 コア、192 MiB、1 GiB です。`size=small` を付けると、要求は CPU 0.23 コア、メモリ 0.7 GiB、ノードごとに CPU 20m と 88 MiB になります。ボリュームは変わりません。
+
+| お使いのマシン | 選ぶもの | 意味 |
+|----------------|----------|------|
+| メモリ 4〜8 GB のマシンが 1 台か数台。Pod は約 500、サービスは数十まで | `--set size=small` | すべてを 1 台で動かしても、使うのは合計で最大 2.8 GiB |
+| Station を動かすマシンに 16 GB 以上。Pod は 3,000 まで | 既定のまま | Station だけで最大 11.5 GiB まで使うことがあり、そのほとんどは ClickHouse と Collector の分 |
+| それより多い Pod | 既定のまま、上限を上げる | 下の 2 つ目の表を参照 |
+
+2 GB のマシンでは足りません。模擬クラスターで測ったところ、Pod 120・トレースを送るサービス 20 のとき、Master は最大 87 MB、`station` コンテナーは 43 MB でした。Pod 500・サービス 50 では 90 MB と 107 MB です。ClickHouse と Collector は、これほど小さなマシンではまだ測っていません。`size=small` が置き換えるのは、変更していない値だけです。`--set size=` で既定に戻ります。
 
 実際の使用量は、アプリケーションが送るデータの量で決まります。4 ノード、約 180 Pod のクラスターで、インストールして間もなく、アプリケーションがまだデータを送っていないとき、各プログラムのメモリは Master 38 MiB（当時はまだ Web UI を提供しておらず、いまは約 4 MiB 増えます）、Station 306 MiB、Agent は 1 つにつき 42 MiB でした。その後 9 つのアプリケーションのサービスをつないだ状態で `kubectl top`（ファイルのキャッシュも数えます）を 1 回見たところ、Station は約 620 MiB（`station` 56、`collector` 194、`clickhouse` 373）、Agent は 1 つの名前空間のコンテナのログも集めていて 50〜70 MiB でした。おおよその値と考えてください。Agent が kubelet を読むようになったのはこのあとで、1 つにつき 10 MiB ほど増える見込みです。毎秒数千スパンの場合は `station.clickhouse.resources` と `station.collector.resources` を増やしてください。
 
@@ -763,6 +771,7 @@ Master はユーザー 10001（グループ 10001）で動作し、このボリ�
 | `AGENT_KUBECONFIG` | いいえ | - | kubeconfig のパス。空なら `KUBECONFIG`、それも空ならクラスター内の設定を使います |
 | `AGENT_CLICKHOUSE_ENDPOINT` | いいえ | - | ClickHouse のアドレス（例 `clickhouse://localhost:9000`）。空なら Kubernetes のみのモード |
 | `AGENT_CLICKHOUSE_DATABASE` | いいえ | `atlhyper` | ClickHouse のデータベース |
+| `AGENT_CLICKHOUSE_QUERY_MEMORY_MIB` | いいえ | `4096` | 1 つのクエリが ClickHouse で使えるメモリの上限（最大 4096）。Helm チャートは ClickHouse のメモリ上限の半分を設定します |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | いいえ | - | Station が外形監視の結果を送る先。未設定でもプローブは動きますが、SLO に外からの視点のデータが出ません |
 | `AGENT_PROBE_INTERVAL`、`AGENT_PROBE_TIMEOUT`、`AGENT_PROBE_CONFIG_INTERVAL` | いいえ | 設定を参照 | 外形監視のタイミング。ドメインごとの間隔は Web 画面で設定します |
 | `AGENT_HEALTH_ADDR` | いいえ | `:8082` | ヘルスチェックのアドレス |

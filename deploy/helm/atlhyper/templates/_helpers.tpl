@@ -4,6 +4,7 @@
 */}}
 {{- define "atlhyper.fullname" -}}
 {{- include "atlhyper.rejectRenamedValues" . -}}
+{{- include "atlhyper.applySize" . -}}
 {{- if contains .Chart.Name .Release.Name -}}
 {{- .Release.Name | trunc 40 | trimSuffix "-" -}}
 {{- else -}}

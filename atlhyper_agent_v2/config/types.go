@@ -55,6 +55,8 @@ type ClickHouseConfig struct {
 	Endpoint string        `env:"AGENT_CLICKHOUSE_ENDPOINT"`                       // ClickHouse 地址，如 "clickhouse://localhost:9000"；为空则不连接（纯 K8s 模式）
 	Database string        `env:"AGENT_CLICKHOUSE_DATABASE" envDefault:"atlhyper"` // 数据库名
 	Timeout  time.Duration `env:"AGENT_CLICKHOUSE_TIMEOUT" envDefault:"10s"`       // 连接 / 查询超时
+	// QueryMemoryMiB 一条查询在 ClickHouse 上最多用多少内存，由安装包按 ClickHouse 自己的上限算；最多 4096
+	QueryMemoryMiB int `env:"AGENT_CLICKHOUSE_QUERY_MEMORY_MIB" envDefault:"4096"`
 	// ContractCheckDelay 存储就绪后隔多久第一次核对库里的数据与查询对不对得上。采集节点的部件比本程序晚起来时要隔一会儿，
 	// 不然会把「还没送到」报成「没有采」
 	ContractCheckDelay time.Duration `env:"AGENT_CONTRACT_CHECK_DELAY" envDefault:"0s"`

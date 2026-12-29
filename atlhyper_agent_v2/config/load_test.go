@@ -55,7 +55,7 @@ func TestLoad_Defaults(t *testing.T) {
 			HTTPClient: 90 * time.Second, SnapshotCollect: 30 * time.Second, CommandPoll: 60 * time.Second,
 			CommandExec: 60 * time.Second, CommandReport: 10 * time.Second, Heartbeat: 10 * time.Second,
 		},
-		ClickHouse: ClickHouseConfig{Endpoint: "", Database: "atlhyper", Timeout: 10 * time.Second},
+		ClickHouse: ClickHouseConfig{Endpoint: "", Database: "atlhyper", Timeout: 10 * time.Second, QueryMemoryMiB: 4096},
 		Probe:      ProbeConfig{Interval: 30 * time.Second, Timeout: 10 * time.Second, ConfigInterval: time.Minute},
 	}
 	if !reflect.DeepEqual(c, want) {
@@ -76,7 +76,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"AGENT_TIMEOUT_HTTP_CLIENT": "6s", "AGENT_TIMEOUT_SNAPSHOT_COLLECT": "7s", "AGENT_TIMEOUT_COMMAND_POLL": "8s",
 		"AGENT_TIMEOUT_COMMAND_EXEC": "9s", "AGENT_TIMEOUT_COMMAND_REPORT": "10s", "AGENT_TIMEOUT_HEARTBEAT": "11s",
 		"AGENT_CLICKHOUSE_ENDPOINT": "clickhouse://ch.example.com:9000", "AGENT_CLICKHOUSE_DATABASE": "otel",
-		"AGENT_CLICKHOUSE_TIMEOUT": "12s", "AGENT_CONTRACT_CHECK_DELAY": "16s",
+		"AGENT_CLICKHOUSE_TIMEOUT": "12s", "AGENT_CLICKHOUSE_QUERY_MEMORY_MIB": "768", "AGENT_CONTRACT_CHECK_DELAY": "16s",
 		"AGENT_PROBE_INTERVAL": "13s", "AGENT_PROBE_TIMEOUT": "14s", "AGENT_PROBE_CONFIG_INTERVAL": "15s",
 		"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector.example.com:4317",
 	} {
@@ -90,7 +90,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		Kubernetes: KubernetesConfig{KubeConfig: "/k/config"},
 		Scheduler:  SchedulerConfig{SnapshotInterval: time.Second, CommandPollInterval: 2 * time.Second, HeartbeatInterval: 3 * time.Second, OTelCacheTTL: 4 * time.Second, OTelDashboardTTL: 5 * time.Second},
 		Timeout:    TimeoutConfig{HTTPClient: 6 * time.Second, SnapshotCollect: 7 * time.Second, CommandPoll: 8 * time.Second, CommandExec: 9 * time.Second, CommandReport: 10 * time.Second, Heartbeat: 11 * time.Second},
-		ClickHouse: ClickHouseConfig{Endpoint: "clickhouse://ch.example.com:9000", Database: "otel", Timeout: 12 * time.Second, ContractCheckDelay: 16 * time.Second},
+		ClickHouse: ClickHouseConfig{Endpoint: "clickhouse://ch.example.com:9000", Database: "otel", Timeout: 12 * time.Second, QueryMemoryMiB: 768, ContractCheckDelay: 16 * time.Second},
 		Probe:      ProbeConfig{Interval: 13 * time.Second, Timeout: 14 * time.Second, ConfigInterval: 15 * time.Second, OTLPEndpoint: "http://collector.example.com:4317"},
 	}
 	if !reflect.DeepEqual(c, want) {

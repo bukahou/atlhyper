@@ -32,6 +32,15 @@ Station 自己的容器。装了遥测时排在存储前面、是 sidecar；没�
     {{- end }}
     - name: AGENT_CLICKHOUSE_DATABASE
       value: {{ .Values.station.clickhouse.database | quote }}
+    {{- if $clickhouse }}
+    {{- /* 一条查询最多用 ClickHouse 内存上限的一半：到了只有这一条失败，别的照常 */}}
+    {{- with ((.Values.station.clickhouse.resources).limits).memory }}
+    {{- with include "atlhyper.shareInMiB" (list . 0.5) }}
+    - name: AGENT_CLICKHOUSE_QUERY_MEMORY_MIB
+      value: {{ . | quote }}
+    {{- end }}
+    {{- end }}
+    {{- end }}
     # 隔这么久才第一次核对该采的采到了没有：每台节点上的 Agent 一台一台换，一启动就查会把还没送到的报成没有采
     - name: AGENT_CONTRACT_CHECK_DELAY
       value: 5m

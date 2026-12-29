@@ -31,7 +31,8 @@ type client struct {
 //   - endpoint: ClickHouse 地址，如 "clickhouse://localhost:9000"
 //   - database: 数据库名
 //   - timeout: 连接超时
-func NewClient(endpoint, database string, timeout time.Duration) (sdk.ClickHouseClient, error) {
+//   - queryMemory: 一条查询在 ClickHouse 上最多用多少内存（字节），再大也不超过 maxQueryMemory；0 = maxQueryMemory
+func NewClient(endpoint, database string, timeout time.Duration, queryMemory int64) (sdk.ClickHouseClient, error) {
 	db, err := openDatabase(dsnOf(endpoint, database, timeout))
 	if err != nil {
 		return nil, fmt.Errorf("open clickhouse: %w", err)
@@ -41,7 +42,7 @@ func NewClient(endpoint, database string, timeout time.Duration) (sdk.ClickHouse
 	db.SetMaxIdleConns(2)
 	db.SetConnMaxLifetime(10 * time.Minute)
 
-	return &client{db: db}, nil
+	return &client{db: db, limit: memoryLimit{perQuery: queryMemory}}, nil
 }
 
 // errAddressUnparsable 地址解析不了。⛔ 不带原因：解析出错的原文里有整串地址，密码也在里面
