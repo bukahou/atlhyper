@@ -235,6 +235,8 @@ spec:
         # 占住放账号凭据的目录，K8s 就不再往里挂：不访问 K8s 接口的容器拿不到 Station 的权限
         - name: no-token
           emptyDir: {}
+      nodeSelector:
+        kubernetes.io/os: linux
 ---
 # full 里有、这里没有：ConfigMap/atlhyper-clickhouse
 ---

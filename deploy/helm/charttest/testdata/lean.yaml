@@ -170,6 +170,8 @@ spec:
           persistentVolumeClaim: { claimName: atlhyper-controller-data }
         - name: tmp # SQLite 的大排序在这里写临时文件，根文件系统是只读的
           emptyDir: {}
+      nodeSelector:
+        kubernetes.io/os: linux
 ---
 # Source: atlhyper/templates/station/statefulset.yaml
 # 应用 ──OTLP──> collector ──写──> clickhouse <──查── station ──> 主控
@@ -253,6 +255,8 @@ spec:
             requests:
               cpu: 50m
               memory: 64Mi
+      nodeSelector:
+        kubernetes.io/os: linux
 ---
 # full 里有、这里没有：NetworkPolicy/atlhyper-station
 ---

@@ -62,6 +62,9 @@ spec:
       serviceAccountName: atlhyper-agent
       automountServiceAccountToken: false
       
+      # 有 Windows 节点的集群：那几台装不了，不限定的话 Pod 会一直卡在上面
+      nodeSelector:
+        kubernetes.io/os: linux
       # 每台节点都要有，控制面也在内
       tolerations:
         - operator: Exists

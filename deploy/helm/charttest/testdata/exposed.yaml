@@ -126,6 +126,9 @@ spec:
       
       imagePullSecrets:
         - name: registry
+      # 有 Windows 节点的集群：那几台装不了，不限定的话 Pod 会一直卡在上面
+      nodeSelector:
+        kubernetes.io/os: linux
       # 每台节点都要有，控制面也在内
       tolerations:
         - operator: Exists
@@ -333,6 +336,8 @@ spec:
         - name: github-key
           secret:
             secretName: github-key
+      nodeSelector:
+        kubernetes.io/os: linux
 ---
 # Source: atlhyper/templates/station/statefulset.yaml
 # 应用 ──OTLP──> collector ──写──> clickhouse <──查── station ──> 主控
@@ -562,9 +567,9 @@ spec:
           configMap: { name: atlhyper-clickhouse }
         - name: data
           persistentVolumeClaim: { claimName: old-data }
-      
       nodeSelector:
         disk: ssd
+        kubernetes.io/os: linux
       tolerations:
         - operator: Exists
 ---
