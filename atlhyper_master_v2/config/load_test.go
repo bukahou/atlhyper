@@ -109,7 +109,6 @@ func TestLoad_Defaults(t *testing.T) {
 		{"OIDC.Issuer", c.OIDC.Issuer, ""},
 		{"OIDC.ProviderID", c.OIDC.ProviderID, "sso"},
 		{"OIDC.IdentityKey", c.OIDC.IdentityKey, ""},
-		{"OIDC.AllowedEmails", len(c.OIDC.AllowedEmails) + len(c.OIDC.AllowedDomains), 0},
 		{"OIDC.DisplayName", c.OIDC.DisplayName, "SSO"},
 	}
 	for _, ck := range checks {
@@ -149,7 +148,6 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_OIDC_ISSUER":  "https://id.example.com", "MASTER_OIDC_CLIENT_ID": "cid",
 		"MASTER_OIDC_CLIENT_SECRET": "secret-placeholder", "MASTER_OIDC_COOKIE_SECRET": "cookie-secret-placeholder-32-bytes-long",
 		"MASTER_OIDC_PROVIDER_ID": "example", "MASTER_OIDC_DISPLAY_NAME": "Example ID", "MASTER_OIDC_IDENTITY_KEY": "https://old.example.com/",
-		"MASTER_OIDC_ALLOWED_EMAILS": " Alice@Example.com, bob@example.org ,", "MASTER_OIDC_ALLOWED_DOMAINS": "Example.NET",
 		"MASTER_MCP_ENABLED": "true", "MASTER_MCP_TRUSTED_PROGRAMS": "https://a.example.com/oauth/, https://b.example.com/", "MASTER_MCP_RATE_LIMIT_PER_MINUTE": "30", "MASTER_MCP_MAX_RESULT_CHARS": "5000",
 		"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector.example.com:4317", "OTEL_SERVICE_NAME": "atlhyper-test",
 		"POD_NAMESPACE": "atlhyper-qa", "POD_NAME": "atlhyper-controller-0",
@@ -208,8 +206,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"GITHUB_PRIVATE_KEY_PATH":                    {c.GitHub.PrivateKeyPath, "/k.pem"},
 		"GITHUB_CALLBACK_URL":                        {c.GitHub.CallbackURL, "https://example.com/cb"},
 		"MASTER_OIDC_*": {c.OIDC, OIDCConfig{Issuer: "https://id.example.com", ClientID: "cid", ClientSecret: "secret-placeholder",
-			CookieSecret: "cookie-secret-placeholder-32-bytes-long", ProviderID: "example", DisplayName: "Example ID", IdentityKey: "https://old.example.com/",
-			AllowedEmails: EmailList{"alice@example.com", "bob@example.org"}, AllowedDomains: DomainList{"example.net"}}},
+			CookieSecret: "cookie-secret-placeholder-32-bytes-long", ProviderID: "example", DisplayName: "Example ID", IdentityKey: "https://old.example.com/"}},
 	}
 	for name, pair := range want {
 		if !reflect.DeepEqual(pair[0], pair[1]) {
@@ -225,14 +222,11 @@ func TestLoad_InvalidValuesFail(t *testing.T) {
 		"MASTER_TIMEOUT_COMMAND_POLL":        {"MASTER_TIMEOUT_COMMAND_POLL": "60"},
 		"MASTER_AGENT_PARALLEL_PAGE_QUERIES": {"MASTER_AGENT_PARALLEL_PAGE_QUERIES": "0"},
 		"MASTER_AGENT_PARALLEL_AI_QUERIES":   {"MASTER_AGENT_PARALLEL_AI_QUERIES": "9"},
-		// 允许名单写了却读不出来：⛔ 不当成没填（没填 = 谁都能来申请）
-		"MASTER_OIDC_ALLOWED_EMAILS":        {"MASTER_OIDC_ALLOWED_EMAILS": " , "},
-		"MASTER_OIDC_ALLOWED_DOMAINS":       {"MASTER_OIDC_ALLOWED_DOMAINS": "@example.com"},
-		"MASTER_JWT_SECRET":                 {"MASTER_JWT_SECRET": ""},
-		"MASTER_ENCRYPTION_KEY":             {"MASTER_ENCRYPTION_KEY": ""},
-		"MASTER_ADMIN_PASSWORD":             {"MASTER_ADMIN_PASSWORD": ""},
-		"MASTER_AI_TOOL_TIMEOUT":            {"MASTER_AI_TOOL_TIMEOUT": "0s"},
-		"MASTER_AI_MAX_AUTO_INVESTIGATIONS": {"MASTER_AI_MAX_AUTO_INVESTIGATIONS": "0"},
+		"MASTER_JWT_SECRET":                  {"MASTER_JWT_SECRET": ""},
+		"MASTER_ENCRYPTION_KEY":              {"MASTER_ENCRYPTION_KEY": ""},
+		"MASTER_ADMIN_PASSWORD":              {"MASTER_ADMIN_PASSWORD": ""},
+		"MASTER_AI_TOOL_TIMEOUT":             {"MASTER_AI_TOOL_TIMEOUT": "0s"},
+		"MASTER_AI_MAX_AUTO_INVESTIGATIONS":  {"MASTER_AI_MAX_AUTO_INVESTIGATIONS": "0"},
 		// 登录的三个期限：格式写错、超出范围、互相矛盾都启动失败
 		"MASTER_SESSION_ACCESS_TTL":   {"MASTER_SESSION_ACCESS_TTL": "15"},
 		"MASTER_SESSION_IDLE_TIMEOUT": {"MASTER_SESSION_IDLE_TIMEOUT": "7d"},
@@ -298,9 +292,11 @@ func TestLoadConfig_MentionsRetiredVariables(t *testing.T) {
 	t.Setenv("MASTER_OIDC_COOKIE_SECURE", "false")
 	t.Setenv("MASTER_MCP_PORT", "8090")
 	t.Setenv("MASTER_MCP_OAUTH_RESOURCE", "https://mcp.example.com/mcp")
+	t.Setenv("MASTER_OIDC_ALLOWED_EMAILS", "/old@example.com")
+	t.Setenv("MASTER_OIDC_ALLOWED_DOMAINS", " , ") // 以前写成这样起不来，现在不看它
 	LoadConfig()
 	for _, want := range []string{"MASTER_OIDC_REDIRECT_URL", "MASTER_OIDC_PROVIDER_ID", "MASTER_OIDC_COOKIE_SECURE",
-		"variable=MASTER_MCP_PORT", "MASTER_MCP_ENABLED=true", "variable=MASTER_MCP_OAUTH_RESOURCE"} {
+		"variable=MASTER_OIDC_ALLOWED_EMAILS", "variable=MASTER_OIDC_ALLOWED_DOMAINS", "成员名单", "variable=MASTER_MCP_PORT", "MASTER_MCP_ENABLED=true", "variable=MASTER_MCP_OAUTH_RESOURCE"} {
 		if !strings.Contains(records.String(), want) {
 			t.Errorf("日志里应提到 %s：%s", want, records.String())
 		}

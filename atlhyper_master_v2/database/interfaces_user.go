@@ -103,6 +103,12 @@ type LocalAccountRepository interface {
 	// SetUsername、SetEmail 没有这个本地账号 → ErrUserNotFound；撞了 → ErrUsernameTaken / ErrEmailTaken
 	SetUsername(ctx context.Context, id int64, username string) error
 	SetEmail(ctx context.Context, id int64, email string, verified bool) error
+	// UseEmailToSignIn 名单上的邮箱还是 email、账号启用着时，标上能拿它登录；不是了返回 false
+	UseEmailToSignIn(ctx context.Context, id int64, email string) (bool, error)
+	// AddEmail 还没有邮箱的补上一个，当时就能拿来登录。已经有了、没有这个本地账号 → ErrUserNotFound；名单里已经有人用它 → ErrEmailTaken
+	AddEmail(ctx context.Context, id int64, email string) error
+	// SetDisplayName 没有这个本地账号 → ErrUserNotFound
+	SetDisplayName(ctx context.Context, id int64, name string) error
 	// Disable 停用；没有这个本地账号时什么都不做
 	Disable(ctx context.Context, id int64) error
 	// Delete 只删账号这一行（口令、设定码由身份内核先清掉）；没有时什么都不做
@@ -146,6 +152,9 @@ type LocalAccountDialect interface {
 	Insert(user *User, now time.Time) (query string, args []any)
 	SetUsername(id int64, username string, now time.Time) (query string, args []any)
 	SetEmail(id int64, email string, verified bool, now time.Time) (query string, args []any)
+	UseEmailToSignIn(id int64, email string, now time.Time) (query string, args []any)
+	AddEmail(id int64, email string, now time.Time) (query string, args []any)
+	SetDisplayName(id int64, name string, now time.Time) (query string, args []any)
 	Disable(id int64, now time.Time) (query string, args []any)
 	Delete(id int64) (query string, args []any)
 	RecordSignIn(id int64, ip string, now time.Time) (query string, args []any)

@@ -111,16 +111,19 @@ func LoadConfig() {
 const (
 	retiredMCPPort  = "MCP 入口现在在网页的端口上，用 MASTER_MCP_ENABLED=true 打开，地址是 MASTER_PUBLIC_URL 加上 /mcp"
 	retiredMCPOAuth = "MCP 入口不再用外部的授权服务器，由本系统自己签令牌；以前经它连着的程序要重新连一次"
+	retiredAllowed  = "谁能进来只看成员名单（设置 → 成员）：把他的邮箱加进去"
 )
 
 // retiredVariables 不再读的变量 → 现在怎么做；还填着时启动日志里说一句
 var retiredVariables = map[string]string{
-	"MASTER_OIDC_REDIRECT_URL":  "回调地址由 MASTER_PUBLIC_URL 与上游名（MASTER_OIDC_PROVIDER_ID，或 MASTER_OIDC_PROVIDERS 里的）算出",
-	"MASTER_OIDC_COOKIE_SECURE": "由 MASTER_PUBLIC_URL 是不是 https 决定",
-	"MASTER_MCP_PORT":           retiredMCPPort,
-	"MASTER_MCP_OAUTH_ISSUER":   retiredMCPOAuth,
-	"MASTER_MCP_OAUTH_JWKS_URL": retiredMCPOAuth,
-	"MASTER_MCP_OAUTH_RESOURCE": retiredMCPOAuth,
+	"MASTER_OIDC_ALLOWED_EMAILS":  retiredAllowed,
+	"MASTER_OIDC_ALLOWED_DOMAINS": retiredAllowed,
+	"MASTER_OIDC_REDIRECT_URL":    "回调地址由 MASTER_PUBLIC_URL 与上游名（MASTER_OIDC_PROVIDER_ID，或 MASTER_OIDC_PROVIDERS 里的）算出",
+	"MASTER_OIDC_COOKIE_SECURE":   "由 MASTER_PUBLIC_URL 是不是 https 决定",
+	"MASTER_MCP_PORT":             retiredMCPPort,
+	"MASTER_MCP_OAUTH_ISSUER":     retiredMCPOAuth,
+	"MASTER_MCP_OAUTH_JWKS_URL":   retiredMCPOAuth,
+	"MASTER_MCP_OAUTH_RESOURCE":   retiredMCPOAuth,
 }
 
 func warnRetiredVariables() {

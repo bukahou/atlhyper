@@ -13,7 +13,7 @@ import (
 // 没有名字的写编号「#12 (google)」「#12」。
 // ⛔ 不用邮箱代替名字：有的页面不登录也看得到
 func (u *User) Label() string {
-	name, number := readableName(u.DisplayName), "#"+strconv.FormatInt(u.ID, 10)
+	name, number := ReadableName(u.DisplayName), "#"+strconv.FormatInt(u.ID, 10)
 	if u.Kind != UserKindSocial {
 		switch {
 		case u.Username != "":
@@ -24,7 +24,7 @@ func (u *User) Label() string {
 		return number
 	}
 	if name == "" {
-		name = readableName(u.Username) // 以前建的第三方账号有用户名
+		name = ReadableName(u.Username) // 以前建的第三方账号有用户名
 	}
 	if name == "" {
 		name = number
@@ -38,7 +38,7 @@ func (u *User) Label() string {
 
 // FriendlyLabel 同 Label，本地账号与服务账号有显示名时用显示名（事件的处理人、成员列表、侧栏这些给人看的地方）
 func (u *User) FriendlyLabel() string {
-	if name := readableName(u.DisplayName); u.Kind != UserKindSocial && name != "" {
+	if name := ReadableName(u.DisplayName); u.Kind != UserKindSocial && name != "" {
 		return name
 	}
 	return u.Label()
@@ -53,11 +53,11 @@ func (u *User) ManagedLabel() string {
 	return u.Email
 }
 
-// readableName 去掉看不见的字符（控制字符、改变书写方向的、零宽的），两头的空白也去掉：
+// ReadableName 去掉看不见的字符（控制字符、换行、改变书写方向的、零宽的），两头的空白也去掉：
 // 名字是外人填的，这些字符能让后面的上游名看起来像在别处，或让名字看起来是空的
-func readableName(name string) string {
+func ReadableName(name string) string {
 	return strings.TrimSpace(strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) && r != zeroWidthJoiner {
+		if unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp) || unicode.Is(unicode.Cf, r) && r != zeroWidthJoiner {
 			return -1
 		}
 		return r

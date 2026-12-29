@@ -48,8 +48,9 @@ func (memberDialect) ClaimExternal(email string, u *database.SocialUser, now tim
 			stamp, stamp, database.NormalizeEmail(email)}
 }
 
-func (memberDialect) ClaimLocal(id int64, now time.Time) (string, []any) {
-	return `UPDATE users SET registered_at = COALESCE(registered_at, ?) WHERE id = ? AND ` + isLocal, []any{utcStamp(now), id}
+func (memberDialect) ClaimLocal(id int64, email string, now time.Time) (string, []any) {
+	return `UPDATE users SET registered_at = COALESCE(registered_at, ?) WHERE id = ? AND COALESCE(email, '') = ? AND status = 1 AND ` + isLocal,
+		[]any{utcStamp(now), id, database.NormalizeEmail(email)}
 }
 
 func (memberDialect) TakeUnregistered(email string) (string, []any) {
@@ -68,6 +69,11 @@ func (memberDialect) ResetSignIn(id int64, email string, now time.Time) (string,
 			upstream_email_verified = 0, avatar_url = NULL, updated_at = ?
 		WHERE id = ? AND role <> ? AND ` + isPerson,
 		[]any{database.UserKindLocal, nullString(database.NormalizeEmail(email)), utcStamp(now), id, database.UserRoleAdmin}
+}
+
+func (memberDialect) SwitchToLocal(id int64, now time.Time) (string, []any) {
+	return `UPDATE users SET kind = ?, email_verified = 0, internal_id = NULL, upstream = NULL, upstream_email = NULL, upstream_email_verified = 0, avatar_url = NULL, updated_at = ?
+		WHERE id = ? AND kind = ?`, []any{database.UserKindLocal, utcStamp(now), id, database.UserKindSocial}
 }
 
 func (memberDialect) DeleteIdentities(id int64) (string, []any) {

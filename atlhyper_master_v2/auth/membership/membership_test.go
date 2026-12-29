@@ -170,18 +170,53 @@ func TestRegisterExternal_OnlyOneWins(t *testing.T) {
 func TestRegisterLocal(t *testing.T) {
 	r := newRig(t)
 	id := membershiptest.Listed(t, r.db, "alice@example.com", 1)
-	if err := r.RegisterLocal(t.Context(), r.db.Conn, id); err != nil || r.user(id).RegisteredAt == nil {
+	if err := r.RegisterLocal(t.Context(), r.db.Conn, id, "Alice@example.com"); err != nil || r.user(id).RegisteredAt == nil {
 		t.Fatalf("%v %+v", err, r.user(id))
 	}
 	r.exec(`UPDATE users SET registered_at = '2026-01-02T00:00:00Z' WHERE id = ?`, id)
-	if err := r.RegisterLocal(t.Context(), r.db.Conn, id); err != nil || r.user(id).RegisteredAt.Year() != 2026 || r.user(id).RegisteredAt.Month() != 1 {
+	if err := r.RegisterLocal(t.Context(), r.db.Conn, id, "alice@example.com"); err != nil || r.user(id).RegisteredAt.Year() != 2026 || r.user(id).RegisteredAt.Month() != 1 {
 		t.Errorf("再设一次口令，注册时间变了：%v %+v", err, r.user(id))
 	}
 	if s, _ := r.Find(t.Context(), r.db.Conn, "alice@example.com"); s.Method != membership.Password || !s.Registered {
 		t.Errorf("%+v", s)
 	}
 	bob := membershiptest.External(t, r.db, membershiptest.ExternalMember{Subject: "bob"})
-	wantRefused(t, "外部账号占走了", r.RegisterLocal(t.Context(), r.db.Conn, bob), membership.RegisteredWithExternal, "")
+	wantRefused(t, "外部账号占走了", r.RegisterLocal(t.Context(), r.db.Conn, bob, "bob@example.com"), membership.RegisteredWithExternal, "google")
+
+	// 核对完码、口令写进去之前，管理员换了他的邮箱，或停用了他
+	carol := membershiptest.Listed(t, r.db, "carol@example.com", 1)
+	r.exec(`UPDATE users SET email = 'carol@new.example' WHERE id = ?`, carol)
+	wantRefused(t, "换了邮箱", r.RegisterLocal(t.Context(), r.db.Conn, carol, "carol@example.com"), membership.NotListed, "")
+	r.exec(`UPDATE users SET status = 0 WHERE id = ?`, carol)
+	wantRefused(t, "停用了", r.RegisterLocal(t.Context(), r.db.Conn, carol, "carol@new.example"), membership.Disabled, "")
+	if r.user(carol).RegisteredAt != nil {
+		t.Error("没占到就不该记成注册过")
+	}
+}
+
+// 用外部账号登录的改成用口令登录：外部身份没了、网页登录全退，编号、名字、邮箱、等级、注册时间都在；还没有口令时别人占不走这一行
+func TestSwitchToPassword(t *testing.T) {
+	r := newRig(t)
+	id := membershiptest.External(t, r.db, membershiptest.ExternalMember{Subject: "bob", Name: "Bob", Role: 3})
+	before := r.user(id)
+	switchTo := func(id int64) error {
+		return r.InTx(t.Context(), func(on database.Queryer) error { return r.SwitchToPassword(t.Context(), on, id) })
+	}
+	if err := switchTo(id); err != nil {
+		t.Fatal(err)
+	}
+	after := r.user(id)
+	if after.Kind != database.UserKindLocal || after.Email != before.Email || after.DisplayName != before.DisplayName || after.Role != 3 || after.Status != before.Status ||
+		after.RegisteredAt == nil || after.Upstream != "" || r.count(`SELECT COUNT(*) FROM user_identities`) != 0 {
+		t.Errorf("之前 %+v\n之后 %+v", before, after)
+	}
+	if err := switchTo(id); !errors.Is(err, database.ErrUserNotFound) {
+		t.Errorf("已经是本地账号：%v", err)
+	}
+	err := r.InTx(t.Context(), func(on database.Queryer) error {
+		return r.RegisterExternal(t.Context(), on, "bob@example.com", &database.SocialUser{InternalID: "again", Upstream: "google"}, &database.SocialIdentity{Issuer: "https://id.example.com", Subject: "bob"})
+	})
+	wantRefused(t, "那个外部账号再来", err, membership.RegisteredWithPassword, "")
 }
 
 func (r *rig) rejoin(id int64, email string) (*membership.Rejoined, error) {

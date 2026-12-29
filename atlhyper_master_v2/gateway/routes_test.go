@@ -331,7 +331,9 @@ func TestRoutes_GuestCannotWrite(t *testing.T) {
 		"POST /api/v2/user/login":           true,
 		"POST /api/v2/auth/session/refresh": true, // 凭 Cookie 里的刷新令牌，另有防跨站的请求头
 		"POST /api/v2/auth/session/logout":  true,
-		"POST /api/v2/auth/setup":           true, // 凭管理员转交的设定码设密码
+		"POST /api/v2/auth/setup":           true, // 凭管理员转交的注册链接设密码
+		"POST /api/v2/auth/password/start":  true, // 往名单里的邮箱寄验证码
+		"POST /api/v2/auth/password/finish": true, // 凭寄到邮箱的验证码设密码
 	}
 	signedIn := 0
 	for _, s := range r.specs {
@@ -359,8 +361,8 @@ func TestRoutes_GuestCannotWrite(t *testing.T) {
 			t.Errorf("访客 %s = %d, want 401", key, got)
 		}
 	}
-	if signedIn != 8 {
-		t.Errorf("要登录、不看等级的写接口有 %d 个：只该是改自己的密码、确认是本人、退出别处的登录，与自己的外部程序（问什么、允许、拒绝、断开一个、断开全部）", signedIn)
+	if signedIn != 12 {
+		t.Errorf("要登录、不看等级的写接口有 %d 个：只该是改自己的密码（要验证码、改）、名字，补邮箱（两步），确认是本人、退出别处的登录，与自己的外部程序（问什么、允许、拒绝、断开一个、断开全部）", signedIn)
 	}
 }
 
@@ -386,7 +388,7 @@ func TestRoutes_PrivilegedNonGetAudited(t *testing.T) {
 	}
 	for _, s := range r.specs {
 		// 交口令、设定码、允许凭证的：一律审计，而且不记请求体。允许页「问什么」不改动什么，不审计
-		if key := s.method + " " + s.path; (s.signedIn && s.method != http.MethodGet && key != "POST /api/v2/auth/connect/request" || key == "POST /api/v2/user/login" || key == "POST /api/v2/auth/setup") && (!s.audited || !s.credentials) {
+		if key := s.method + " " + s.path; (s.signedIn && s.method != http.MethodGet && key != "POST /api/v2/auth/connect/request" || key == "POST /api/v2/user/login" || key == "POST /api/v2/auth/setup" || key == "POST /api/v2/auth/password/finish") && (!s.audited || !s.credentials) {
 			t.Errorf("要审计、不记请求体: %s", key)
 		}
 		if s.method == http.MethodGet || s.perm == "" {

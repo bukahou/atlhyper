@@ -88,6 +88,15 @@ const (
 	CodeAccountDisabled ViewErrorCode = "account_disabled"
 	// CodeSetupCodeInvalid 登录名或设定码不对，或码已过期、已用过
 	CodeSetupCodeInvalid ViewErrorCode = "setup_code_invalid"
+	// CodeMailCodeInvalid 寄到邮箱的验证码不对、已过期、已用过，或这个邮箱现在不能这样设密码（分不出是哪一种）
+	CodeMailCodeInvalid ViewErrorCode = "mail_code_invalid"
+	// CodeMailNotConfigured 没有配发信，寄不了验证码；CodeMailConfigured 配了发信，不给注册链接
+	CodeMailNotConfigured ViewErrorCode = "mail_not_configured"
+	CodeMailConfigured    ViewErrorCode = "mail_configured"
+	// CodePasswordProofChanged 本人改密码，现在该凭的是另一样（验证码、现在的密码）：重读 /auth/me
+	CodePasswordProofChanged ViewErrorCode = "password_proof_changed"
+	// CodeEmailAlreadySet 自己的账号上已经有邮箱了，要换得找管理员
+	CodeEmailAlreadySet ViewErrorCode = "email_already_set"
 	// CodeReauthRequired 做这件事要先确认是本人（回答里写着怎么确认，见 ReauthFailure）；⛔ 不是登录失效
 	CodeReauthRequired ViewErrorCode = "reauth_required"
 	// CodeMemberProtected 不许对这个成员这样做（是自己、是管理员、用外部账号登录的、已经注册过的）

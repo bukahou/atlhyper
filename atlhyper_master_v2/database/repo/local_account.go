@@ -72,6 +72,22 @@ func (r *localAccountRepo) SetEmail(ctx context.Context, id int64, email string,
 	return r.mustChange(ctx, "", query, args)
 }
 
+func (r *localAccountRepo) UseEmailToSignIn(ctx context.Context, id int64, email string) (bool, error) {
+	query, args := r.dialect.UseEmailToSignIn(id, email, time.Now())
+	n, err := affected(r.db.ExecContext(ctx, query, args...))
+	return n > 0, err
+}
+
+func (r *localAccountRepo) AddEmail(ctx context.Context, id int64, email string) error {
+	query, args := r.dialect.AddEmail(id, email, time.Now())
+	return r.mustChange(ctx, "", query, args)
+}
+
+func (r *localAccountRepo) SetDisplayName(ctx context.Context, id int64, name string) error {
+	query, args := r.dialect.SetDisplayName(id, name, time.Now())
+	return r.mustChange(ctx, "", query, args)
+}
+
 func (r *localAccountRepo) mustChange(ctx context.Context, username, query string, args []any) error {
 	n, err := affected(r.db.ExecContext(ctx, query, args...))
 	switch {

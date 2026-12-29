@@ -81,15 +81,19 @@ func (m *Membership) RegisterExternal(ctx context.Context, on database.Queryer, 
 	return standing.refusal()
 }
 
-func (m *Membership) RegisterLocal(ctx context.Context, on database.Queryer, userID int64) error {
-	local, err := m.members.ClaimLocal(ctx, on, userID)
+func (m *Membership) RegisterLocal(ctx context.Context, on database.Queryer, userID int64, email string) error {
+	claimed, err := m.members.ClaimLocal(ctx, on, userID, email)
 	if err != nil {
 		return fmt.Errorf("记下注册的时间: %w", err)
 	}
-	if !local {
-		return &Refused{Reason: RegisteredWithExternal}
+	if claimed {
+		return nil
 	}
-	return nil
+	standing, err := m.Find(ctx, on, email)
+	if err != nil {
+		return err
+	}
+	return standing.refusal()
 }
 
 func (m *Membership) Rejoin(ctx context.Context, on database.Queryer, userID int64, email string) (*Rejoined, error) {
@@ -106,4 +110,8 @@ func (m *Membership) Rejoin(ctx context.Context, on database.Queryer, userID int
 
 func (m *Membership) ResetSignIn(ctx context.Context, on database.Queryer, userID int64, email string) error {
 	return m.members.ResetSignIn(ctx, on, userID, email)
+}
+
+func (m *Membership) SwitchToPassword(ctx context.Context, on database.Queryer, userID int64) error {
+	return m.members.SwitchToLocal(ctx, on, userID)
 }

@@ -51,17 +51,17 @@ func (a *LocalAccounts) IssueSetupCode(ctx context.Context, actorID, userID int6
 		ExpiresAt: issued.ExpiresAt, EndedSessions: issued.RevokedSessions, SessionsKept: old.kept, ProgramsKept: programsKept}, nil
 }
 
-// letEmailSignIn 没有账号名的人只能凭邮箱登录，而内核只按「能拿来登录」的邮箱找人：发码之前标上。
+// letEmailSignIn 名单上的邮箱都能拿来登录，而内核只按标着「能拿来登录」的找人：发码之前标上。
 // 邮箱是管理员写进名单的，码也由管理员交给他
 func (a *LocalAccounts) letEmailSignIn(ctx context.Context, userID int64) error {
 	user, err := a.cfg.Users.GetByID(ctx, userID)
 	if err != nil {
 		return unavailable("读账号", err)
 	}
-	if user == nil || user.Username != "" || user.Email == "" || user.EmailVerified {
+	if user == nil || user.Email == "" || user.EmailVerified {
 		return nil // 没有这个本地账号的，由内核说
 	}
-	if err := a.cfg.Users.SetEmail(ctx, userID, user.Email, true); err != nil {
+	if _, err := a.cfg.Users.UseEmailToSignIn(ctx, userID, user.Email); err != nil {
 		return unavailable("标上邮箱能拿来登录", err)
 	}
 	return nil

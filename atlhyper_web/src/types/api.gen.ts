@@ -5091,7 +5091,7 @@ export interface components {
             available: boolean;
         };
         /**
-         * @description 外部登录没成功的原因（在前端回调页的地址片段里）：cancelled 在那边取消或没被允许，state 往返状态失效（过期、用过、换了浏览器）， upstream 那边出错或给的不对，unavailable 暂时连不上那边，banned 账号已停用，not_admitted 那边没说这个邮箱验证过（或配置 MASTER_OIDC_ALLOWED_* 不许），internal 本系统出错； not_listed 邮箱不在成员名单里；registered_with_password、registered_with_external 这个邮箱已经注册过，当时用的是密码、是某个外部账号 （哪一家见地址片段里的 registeredWith，可能就是这一家的另一个账号）；email_changed 他在那边换了邮箱、新的不在名单里， 以前的登录全部退出、连着的外部程序都断了
+         * @description 外部登录没成功的原因（在前端回调页的地址片段里）：cancelled 在那边取消或没被允许，state 往返状态失效（过期、用过、换了浏览器）， upstream 那边出错或给的不对，unavailable 暂时连不上那边，banned 账号已停用，not_admitted 那边没说这个邮箱验证过，internal 本系统出错； not_listed 邮箱不在成员名单里；registered_with_password、registered_with_external 这个邮箱已经注册过，当时用的是密码、是某个外部账号 （哪一家见地址片段里的 registeredWith，可能就是这一家的另一个账号）；email_changed 他在那边换了邮箱、新的不在名单里， 以前的登录全部退出、连着的外部程序都断了
          * @enum {string}
          */
         ExternalLoginFailureReason: "cancelled" | "state" | "upstream" | "unavailable" | "banned" | "not_admitted" | "internal" | "not_listed" | "registered_with_password" | "registered_with_external" | "email_changed";
@@ -5369,7 +5369,7 @@ export interface components {
             /** @description 给人看的说明（程序看 code） */
             error: string;
             /**
-             * @description bad_credentials 密码不对；account_locked 这个账号锁住了；source_locked 来的那个地址锁住了；rate_limited 现在太忙。同一地址请求太频繁时不给
+             * @description bad_credentials 密码不对；account_locked 这个账号锁住了；source_locked 来的那个地址锁住了；rate_limited 现在太忙，或验证码寄得太勤。同一地址请求太频繁时不给
              * @enum {string}
              */
             code?: "bad_credentials" | "account_locked" | "source_locked" | "rate_limited";
@@ -19369,6 +19369,15 @@ export interface operations {
                     "application/json": components["schemas"]["AccountRulesResponse"];
                 };
             };
+            /** @description 读发信设置失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     acceptSetupCode: {
@@ -19880,15 +19889,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReauthFailure"];
                 };
             };
             /** @description 用外部账号登录（code = member_protected，reason = social）、已经有邮箱了（email_already_set），或这期间名单里有了别人用这个邮箱（email_taken） */

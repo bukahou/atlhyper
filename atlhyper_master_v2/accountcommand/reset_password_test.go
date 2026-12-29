@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
+	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 	"AtlHyper/atlhyper_master_v2/auth/session"
@@ -63,9 +65,8 @@ func TestResetPassword_WhileTheMasterRuns(t *testing.T) {
 	if exit != 0 || stderr != "" {
 		t.Fatalf("退出码 %d\n%s\n%s", exit, stdout, stderr)
 	}
-	_, rest, _ := strings.Cut(stdout, "设定码  ")
-	code, _, _ := strings.Cut(rest, "\n")
-	if !strings.Contains(stdout, "https://atlhyper.example.com/set-password#") || code == "" || !strings.Contains(stdout, "2 条登录都退出了") {
+	name, code := linkIn(t, stdout)
+	if name != "ops" || !strings.Contains(stdout, "旧密码已经作废") || !strings.Contains(stdout, "2 条登录都退出了") {
 		t.Fatalf("%s", stdout)
 	}
 	if strings.Contains(local.String(), code) {
@@ -86,7 +87,19 @@ func TestResetPassword_WhileTheMasterRuns(t *testing.T) {
 	}
 }
 
-// 以前的登录没退出成：码照给，但不说退出了，退出码与说明都写明没做完
+// linkIn 命令打出来的链接里的登录名与码
+func linkIn(t *testing.T, stdout string) (name, code string) {
+	t.Helper()
+	_, rest, found := strings.Cut(stdout, "https://atlhyper.example.com/set-password#")
+	fragment, _, _ := strings.Cut(rest, "\n")
+	values, err := url.ParseQuery(fragment)
+	if !found || err != nil || values.Get("code") == "" {
+		t.Fatalf("没有链接：%s", stdout)
+	}
+	return values.Get("username"), values.Get("code")
+}
+
+// 以前的登录没退出成：链接照给，但不说退出了，退出码与说明都写明没做完
 func TestResetPassword_SessionsKept(t *testing.T) {
 	db, _, accounts := runningMaster(t)
 	localaccountstest.Member(t, db, accounts, "ops", "the-forgotten-password", database.UserRoleAdmin)
@@ -94,12 +107,12 @@ func TestResetPassword_SessionsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	exit, stdout, stderr := run("ops")
-	if exit != exitFailed || !strings.Contains(stdout, "设定码  ") || strings.Contains(stdout, "登录都退出了") || !strings.Contains(stderr, "以前的网页登录没有退出成") {
+	if exit != exitFailed || !strings.Contains(stdout, "/set-password#") || strings.Contains(stdout, "登录都退出了") || !strings.Contains(stderr, "以前的网页登录没有退出成") {
 		t.Errorf("退出码 %d\n%s\n%s", exit, stdout, stderr)
 	}
 }
 
-// 他连着的外部程序也断开（另一个进程里的主控认令牌时看的是同一个库）；没断干净时码照给，退出码与说明都写明没做完
+// 他连着的外部程序也断开（另一个进程里的主控认令牌时看的是同一个库）；没断干净时链接照给，退出码与说明都写明没做完
 func TestResetPassword_CutsConnectedPrograms(t *testing.T) {
 	db, _, accounts := runningMaster(t)
 	ctx := context.Background()
@@ -146,7 +159,7 @@ func TestResetPassword_CutsConnectedPrograms(t *testing.T) {
 		t.Fatal(err)
 	}
 	exit, stdout, stderr := run("ops")
-	if exit != exitFailed || !strings.Contains(stdout, "设定码  ") || strings.Contains(stdout, "也都断开了") || !strings.Contains(stderr, "可能没断干净") {
+	if exit != exitFailed || !strings.Contains(stdout, "/set-password#") || strings.Contains(stdout, "也都断开了") || !strings.Contains(stderr, "可能没断干净") {
 		t.Errorf("退出码 %d\n%s\n%s", exit, stdout, stderr)
 	}
 }
@@ -171,10 +184,23 @@ func TestResetPassword_Refuses(t *testing.T) {
 		}
 	}
 	expect("没有这个账号", exitRefused, "没有", "nobody")
-	expect("用外部账号登录的", exitRefused, "没有", "dana")
+	expect("用外部账号登录的", exitRefused, "--switch-to-password", "dana")
+	expect("用外部账号登录的，写邮箱", exitRefused, "google", "dana@example.com")
+	if u, err := db.User.GetByID(ctx, dana); err != nil || u.Kind != database.UserKindSocial {
+		t.Errorf("没加参数就动了他：%+v %v", u, err)
+	}
+	if err := db.User.ChangeStatus(ctx, dana, database.UserStatusDisabled); err != nil {
+		t.Fatal(err)
+	}
+	expect("用外部账号登录、又停用了的", exitRefused, "停用", "dana", switchFlag)
+	if u, err := db.User.GetByID(ctx, dana); err != nil || u.Kind != database.UserKindSocial {
+		t.Errorf("停用着的也动了：%+v %v", u, err)
+	}
 	expect("停用了的", exitRefused, "停用", "former")
 	expect("没写账号", exitUsage, "用法")
-	expect("写了选项", exitUsage, "用法", "--help")
+	expect("写了别的选项", exitUsage, "用法", "--help")
+	expect("只写了选项", exitUsage, "用法", switchFlag)
+	expect("写了两个人", exitUsage, "用法", "former", "dana")
 	if _, err := db.Conn.Exec(`UPDATE goose_db_version SET version_id = 9999 WHERE version_id = (SELECT MAX(version_id) FROM goose_db_version)`); err != nil {
 		t.Fatal(err)
 	}
@@ -187,5 +213,84 @@ func TestResetPassword_Refuses(t *testing.T) {
 	expect("没有库", exitRefused, "没有主控的库", "former")
 	if _, err := os.Stat(missing); err == nil {
 		t.Error("不该顺手建一个空库")
+	}
+}
+
+// 唯一的管理员只有外部账号、那边登不上了：加上参数，改成用密码登录，给一条链接。旧登录与外部身份都不再认，等级、名字、邮箱都在；
+// 没设好密码之前那个外部账号也占不回来
+func TestResetPassword_SwitchFromExternal(t *testing.T) {
+	db, sessions, accounts := runningMaster(t)
+	ctx := context.Background()
+	id := membershiptest.External(t, db, membershiptest.ExternalMember{Subject: "alice", Name: "Alice", Role: database.UserRoleAdmin})
+	user, err := db.User.GetByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := sessions.Start(ctx, user, session.SignIn{Method: database.AuthMethodOIDC, Upstream: "google"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	exit, stdout, stderr := run("Alice@example.com", switchFlag)
+	if exit != 0 || stderr != "" || !strings.Contains(stdout, "不能再用 google 登录") {
+		t.Fatalf("退出码 %d\n%s\n%s", exit, stdout, stderr)
+	}
+	if _, err := sessions.VerifyAccessToken(ctx, in.AccessToken); err == nil {
+		t.Error("旧登录没退出")
+	}
+	if _, found, err := db.UserIdentity.FindUserID(ctx, "https://id.example.com", "alice"); found || err != nil {
+		t.Errorf("外部身份还认：%v", err)
+	}
+	roster := membership.NewMembership(db.Members)
+	err = roster.InTx(ctx, func(on database.Queryer) error {
+		return roster.RegisterExternal(ctx, on, "alice@example.com", &database.SocialUser{InternalID: "again", Upstream: "google"}, &database.SocialIdentity{Issuer: "https://id.example.com", Subject: "alice"})
+	})
+	if err == nil {
+		t.Error("外部账号又占回来了")
+	}
+	name, code := linkIn(t, stdout)
+	set, err := accounts.AcceptSetupCode(ctx, name, code, "a brand new password", localaccounts.Client{})
+	if err != nil || set.SignedIn == nil || name != "alice@example.com" {
+		t.Fatalf("凭链接设密码（%s）：%+v %v", name, set, err)
+	}
+	if u := set.SignedIn.Tokens.User; u.ID != id || u.Role != database.UserRoleAdmin || u.DisplayName != "Alice" || u.Kind != database.UserKindLocal {
+		t.Errorf("还该是他：%+v", u)
+	}
+	logs, err := db.Audit.List(ctx, database.AuditQueryOpts{Limit: 10})
+	if err != nil || len(logs) != 2 || logs[0].Source != "cli" || logs[1].Source != "cli" || logs[0].Resource == logs[1].Resource {
+		t.Errorf("改登录方式与给链接各记一条：%+v %v", logs, err)
+	}
+	if exit, stdout, stderr = run("alice@example.com", switchFlag); exit != 0 || strings.Contains(stdout, "google") {
+		t.Errorf("本来就用密码登录的，加不加参数一样：%d %s%s", exit, stdout, stderr)
+	}
+}
+
+// 名单上还没注册的、邮箱从没证明过的，写邮箱也认
+func TestResetPassword_ByEmail(t *testing.T) {
+	db, _, accounts := runningMaster(t)
+	ctx := context.Background()
+	id := localaccountstest.Member(t, db, accounts, "carol", "correct horse battery", 1)
+	if err := db.LocalAccount.SetEmail(ctx, id, "carol@example.com", false); err != nil {
+		t.Fatal(err)
+	}
+	membershiptest.Listed(t, db, "new@example.com", 1)
+	for email, want := range map[string]string{"carol@example.com": "carol", "new@example.com": "new@example.com"} {
+		exit, stdout, stderr := run(email)
+		if name, _ := linkIn(t, stdout); exit != 0 || name != want {
+			t.Errorf("%s：%d %q %s", email, exit, name, stderr)
+		}
+	}
+	// 有账号名、又有邮箱的：凭链接设好之后，两样都登得进来
+	_, stdout, _ := run("carol")
+	name, code := linkIn(t, stdout)
+	if _, err := accounts.AcceptSetupCode(ctx, name, code, "a brand new password", localaccounts.Client{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, login := range []string{"carol", "Carol@example.com"} {
+		if _, err := accounts.SignIn(ctx, login, "a brand new password", localaccounts.Client{}); err != nil {
+			t.Errorf("用 %s 登录：%v", login, err)
+		}
+	}
+	if _, stdout, _ := run("new@example.com"); strings.Contains(stdout, "旧密码") {
+		t.Errorf("他还没设过密码：%s", stdout)
 	}
 }

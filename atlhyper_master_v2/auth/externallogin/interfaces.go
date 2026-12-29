@@ -7,7 +7,7 @@
 //
 //   - accounts.go   第三方账号的存储（实现内核的 account.Store），只看得见第三方那一种
 //   - trusted_email.go 上游给的邮箱信不信
-//   - admission.go  配置里另外限制的谁能来
+//   - admission.go  第一次来的人，邮箱信不信得过
 //   - listed.go     进得来进不来只看成员名单：第一次来的占住自己那一行，以后每次登录都核对邮箱
 //   - outcome.go    成功建登录会话、失败带原因码回页面
 //   - refused.go    没让进来的人，告诉他用的是哪个账号（只给他本人看一次）
@@ -80,8 +80,6 @@ type Config struct {
 	// Providers 开着哪几家，登录页的按钮照这个次序
 	Providers    []Provider
 	CookieSecret string // 往返状态 cookie 的密钥派生源，≥ 32 字节，几家共用
-	// Allowed 配置里另外限制的谁能来；空 = 不限制。在里面不等于进得来，见 Members
-	Allowed AllowList
 	// ClientIPHeader 记录登录地址时信任的头名，见 gateway/clientip
 	ClientIPHeader string
 

@@ -2,8 +2,8 @@
 // OpsUser 实现 — 成员管理的写入
 //
 // 密码只归本人，管理员看不到、设不了、改不了。几件能变成别人、或多出一个管理员的事一起守：
-//  1. 发设定码、把别人改成管理员、重新启用一个管理员、加一个管理员、改别人的邮箱，动手的人要刚确认过是本人
-//  2. 设定码只发给还没注册的，不能发给自己；服务账号不归这里管
+//  1. 给注册链接（设定码）、把别人改成管理员、重新启用一个管理员、加一个管理员、改别人的邮箱，动手的人要刚确认过是本人
+//  2. 注册链接只在没有配发信时给，只给还没注册的，不能给自己；服务账号不归这里管
 //  3. 有人成了管理员，他手里没用掉的设定码作废：发出去时他还不是。停用的也作废
 //
 // 「至少留一个进得来的管理员」写在改库的语句里（database.UserRepository）。
@@ -57,16 +57,29 @@ type UserService struct {
 	programs MemberPrograms
 	identity RecentIdentity
 	roster   MemberRoster
-	notices  MemberNotices // nil = 没有发信
+	mail     MemberMail
 }
 
-// NewUserService 创建 UserService；notices 为 nil = 没有发信
-func NewUserService(users database.UserRepository, sessions MemberSessions, accounts LocalAccounts, programs MemberPrograms, identity RecentIdentity, roster MemberRoster, notices MemberNotices) *UserService {
-	return &UserService{users: users, sessions: sessions, accounts: accounts, programs: programs, identity: identity, roster: roster, notices: notices}
+// NewUserService 创建 UserService
+func NewUserService(users database.UserRepository, sessions MemberSessions, accounts LocalAccounts, programs MemberPrograms, identity RecentIdentity, roster MemberRoster, mail MemberMail) *UserService {
+	return &UserService{users: users, sessions: sessions, accounts: accounts, programs: programs, identity: identity, roster: roster, mail: mail}
 }
 
-// IssueSetupCode 给一个还没注册的人发设口令的码，由管理员交给他（没有别的办法把信送到他手里时用），以前发的作废
+// GivesSetupCodes 现在给不给注册链接：没有配发信时才给；配了的，他自己在登录页收验证码，不用经管理员的手
+func (s *UserService) GivesSetupCodes(ctx context.Context) (bool, error) {
+	configured, err := s.mail.Configured(ctx)
+	return !configured && err == nil, err
+}
+
+// IssueSetupCode 没有配发信时，给一个还没注册的人一条注册链接（一次性的设定码），由管理员交给他，以前发的作废
 func (s *UserService) IssueSetupCode(ctx context.Context, by model.Operator, userID int64) (*localaccounts.SetupCode, error) {
+	gives, err := s.GivesSetupCodes(ctx)
+	switch {
+	case err != nil:
+		return nil, err
+	case !gives:
+		return nil, model.ErrMailConfigured
+	}
 	if err := s.identity.Require(by); err != nil {
 		return nil, err
 	}

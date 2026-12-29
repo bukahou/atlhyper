@@ -173,16 +173,16 @@ func TestChangeMemberEmail_LoginInBetween(t *testing.T) {
 	}
 }
 
-// 告诉旧邮箱：改成了才说，说的是原来那个；没有邮箱的没处说
+// 告诉旧邮箱：改成了才说，说的是原来那个；没有邮箱的没处说，还没注册过的（多半是把写错的邮箱改对）、没配发信的不说
 func TestChangeMemberEmail_TellsTheOldAddress(t *testing.T) {
 	m, ctx := newMembers(t), context.Background()
-	told := &recordedNotices{}
-	m.UserService.notices = told
-	bob, old := m.social("bob", 1), m.local("old", 1)
+	told := &memberMail{configured: true}
+	m.UserService.mail = told
+	bob, old, typo := m.social("bob", 1), m.local("old", 1), m.listed("tpyo", 1)
 	if err := m.ChangeMemberEmail(ctx, m.ops, bob, "not an address"); err == nil || len(told.sent) != 0 {
 		t.Errorf("没改成：%v %v", err, told.sent)
 	}
-	for id, email := range map[int64]string{bob: "bob@new.example", old: "old@new.example"} {
+	for id, email := range map[int64]string{bob: "bob@new.example", old: "old@new.example", typo: "typo@example.com"} {
 		if err := m.ChangeMemberEmail(ctx, m.ops, id, email); err != nil {
 			t.Fatal(err)
 		}
@@ -190,12 +190,40 @@ func TestChangeMemberEmail_TellsTheOldAddress(t *testing.T) {
 	if !slices.Equal(told.sent, []string{"bob@example.com → bob@new.example"}) {
 		t.Errorf("%v", told.sent)
 	}
+	carol := m.social("carol", 1)
+	told.configured, told.sent = false, nil
+	if err := m.ChangeMemberEmail(ctx, m.ops, carol, "carol@new.example"); err != nil || len(told.sent) != 0 {
+		t.Errorf("没配发信：%v %v", err, told.sent)
+	}
 }
 
-type recordedNotices struct{ sent []string }
+// memberMail 配没配发信由测试定，记下寄给旧邮箱的
+type memberMail struct {
+	configured bool
+	sent       []string
+}
 
-func (r *recordedNotices) EmailChanged(_ context.Context, was, now string) {
-	r.sent = append(r.sent, was+" → "+now)
+func (m *memberMail) Configured(context.Context) (bool, error) { return m.configured, nil }
+
+func (m *memberMail) EmailChanged(_ context.Context, was, now string) {
+	m.sent = append(m.sent, was+" → "+now)
+}
+
+// 配了发信就不给注册链接，而且先说这个：不让他白确认一次是本人
+func TestIssueSetupCode_OnlyWithoutMail(t *testing.T) {
+	m, ctx := newMembers(t), context.Background()
+	bob := m.listed("bob", 1)
+	m.UserService.mail = &memberMail{configured: true}
+	if _, err := m.IssueSetupCode(ctx, m.ops, bob); !errors.Is(err, model.ErrMailConfigured) {
+		t.Errorf("配了发信：%v", err)
+	}
+	if gives, err := m.GivesSetupCodes(ctx); gives || err != nil {
+		t.Errorf("%v %v", gives, err)
+	}
+	m.UserService.mail = &memberMail{}
+	if _, err := m.IssueSetupCode(ctx, m.ops, bob); err != nil {
+		t.Errorf("没配发信：%v", err)
+	}
 }
 
 // 系统退出一个人的全部登录：两样都去做，哪一样没做成都报出来

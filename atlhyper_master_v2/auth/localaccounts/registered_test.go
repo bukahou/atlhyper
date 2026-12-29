@@ -56,12 +56,10 @@ func TestFirstPassword_LosesToExternalAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.cfg.Roster = rosterFunc(func(ctx context.Context, on database.Queryer, userID int64) error {
-		if _, err := r.db.Conn.Exec(`UPDATE users SET kind = 'social', registered_at = '2026-12-01T00:00:00Z' WHERE id = ?`, userID); err != nil {
-			return err
-		}
-		return membership.NewMembership(r.db.Members).RegisterLocal(ctx, on, userID)
-	})
+	r.cfg.Roster = justBefore{membership.NewMembership(r.db.Members), func(userID int64) error {
+		_, err := r.db.Conn.Exec(`UPDATE users SET kind = 'social', registered_at = '2026-12-01T00:00:00Z' WHERE id = ?`, userID)
+		return err
+	}}
 	racing := must(NewLocalAccounts(r.cfg))
 	_, err = racing.AcceptSetupCode(ctx, code.Username, code.Code, "correct horse battery", Client{})
 	wantCode(t, "给外部账号占走了", err, localaccount.CodeInvalidCode)
@@ -71,10 +69,17 @@ func TestFirstPassword_LosesToExternalAccount(t *testing.T) {
 	}
 }
 
-type rosterFunc func(ctx context.Context, on database.Queryer, userID int64) error
+// justBefore 口令已经写进去、占住那一行之前，另有人动了它
+type justBefore struct {
+	Roster
+	do func(userID int64) error
+}
 
-func (f rosterFunc) RegisterLocal(ctx context.Context, on database.Queryer, userID int64) error {
-	return f(ctx, on, userID)
+func (j justBefore) RegisterLocal(ctx context.Context, on database.Queryer, userID int64, email string) error {
+	if err := j.do(userID); err != nil {
+		return err
+	}
+	return j.Roster.RegisterLocal(ctx, on, userID, email)
 }
 
 // 注册的时间没记上（写到一半断了）：口令照样设好了，下一次登录时补上

@@ -29,6 +29,7 @@ type DB struct {
 	NotifyRule     NotifyRuleRepository
 	NotifySilence  NotifySilenceRepository
 	NotifySMTP     NotifySMTPRepository
+	AccountMail    AccountMailRepository    // 给成员寄的信寄成没有，接口定义见 interfaces_account_mail.go
 	NotifyNotice   NotifyNoticeRepository   // 说明类消息（认领、方案的结果），接口定义见 interfaces_notify_notice.go
 	NotifyDetector NotifyDetectorRepository // 系统自带检测的开关，接口定义见 interfaces_notify_detector.go
 	// MaintenanceWindows 维护时段（接口定义见 interfaces_maintenance_window.go）
@@ -133,6 +134,7 @@ type Dialect interface {
 	NotifyRule() NotifyRuleDialect
 	NotifySilence() NotifySilenceDialect
 	NotifySMTP() NotifySMTPDialect
+	AccountMail() AccountMailDialect
 	NotifyNotice() NotifyNoticeDialect
 	ProbeTarget() ProbeTargetDialect
 	ClusterWatch() ClusterWatchDialect

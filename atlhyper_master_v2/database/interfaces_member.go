@@ -43,14 +43,18 @@ type MemberRepository interface {
 	// ClaimExternal 占住 email 那一行（还没注册、启用着、没有口令）：改成第三方账号、绑上外部身份，回填两边的编号；要在事务里。
 	// 没有这样的一行返回 false。稳定键已被占 → ErrInternalIDTaken；身份已属于别人 → ErrIdentityExists（都要把事务退回）
 	ClaimExternal(ctx context.Context, on Queryer, email string, user *SocialUser, identity *SocialIdentity) (bool, error)
-	// ClaimLocal 本地账号刚设了第一个口令：没记过注册时间的记上。他已经不是本地账号了（同时有人用外部账号占住了这一行）返回 false
-	ClaimLocal(ctx context.Context, on Queryer, id int64) (bool, error)
+	// ClaimLocal 本地账号刚设了第一个口令：没记过注册时间的记上。他已经不是启用着的本地账号（同时有人用外部账号占住了这一行）、
+	// 名单上的邮箱已经不是 email（空 = 没有邮箱）时返回 false
+	ClaimLocal(ctx context.Context, on Queryer, id int64, email string) (bool, error)
 	// Absorb 把 email 那一行（还没注册、启用着、没有口令）并进 id 这个第三方账号：那一行删掉，邮箱、等级、谁加的搬过来；要在事务里。
 	// 返回并进来的那一行；没有这样的一行返回 (nil, nil)。只剩他一个进得来的管理员时，等级不往下改
 	Absorb(ctx context.Context, on Queryer, id int64, email string) (*User, error)
 	// ResetSignIn 换成 email（可以和原来的一样），回到还没注册：外部身份、口令、没用掉的码删掉，网页登录全部作废；编号、名字、等级、启停不动。
 	// 要在事务里。没有这个人 → ErrUserNotFound；是管理员 → ErrMemberIsAdmin；名单里已经有别人用它 → ErrEmailTaken
 	ResetSignIn(ctx context.Context, on Queryer, id int64, email string) error
+	// SwitchToLocal 第三方账号改成本地账号：外部身份删掉，网页登录全部作废；编号、名字、邮箱、等级、启停、注册时间不动，还没有口令。
+	// 要在事务里。没有这个第三方账号 → ErrUserNotFound
+	SwitchToLocal(ctx context.Context, on Queryer, id int64) error
 }
 
 // MemberDialect 成员名单的 SQL 方言
@@ -63,12 +67,13 @@ type MemberDialect interface {
 	Insert(m NewMember, now time.Time) (query string, args []any)
 	// ClaimExternal 返回占住的那一行的编号
 	ClaimExternal(email string, u *SocialUser, now time.Time) (query string, args []any)
-	ClaimLocal(id int64, now time.Time) (query string, args []any)
+	ClaimLocal(id int64, email string, now time.Time) (query string, args []any)
 	// TakeUnregistered 删掉还没注册的一行并返回它；AdoptRow 把 from 的邮箱、等级、谁加的写到 id 这个第三方账号上
 	TakeUnregistered(email string) (query string, args []any)
 	AdoptRow(id int64, from *User, now time.Time) (query string, args []any)
 	// ResetSignIn 不是人、是管理员时一行都不改
 	ResetSignIn(id int64, email string, now time.Time) (query string, args []any)
+	SwitchToLocal(id int64, now time.Time) (query string, args []any)
 	// DeleteIdentities、DeletePassword、DeleteCodes 删这个人的外部身份、口令、没用掉的码（后两样在身份内核的表里）
 	DeleteIdentities(id int64) (query string, args []any)
 	DeletePassword(id int64) (query string, args []any)

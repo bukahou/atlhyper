@@ -29,6 +29,8 @@ type QueryUser interface {
 type OpsUser interface {
 	AddMembers(ctx context.Context, by model.Operator, emails []string, role int) ([]model.MemberAdded, error)
 	ChangeMemberEmail(ctx context.Context, by model.Operator, userID int64, email string) error
+	// GivesSetupCodes 现在给不给注册链接：没有配发信时才给
+	GivesSetupCodes(ctx context.Context) (bool, error)
 	IssueSetupCode(ctx context.Context, by model.Operator, userID int64) (*localaccounts.SetupCode, error)
 	ChangeUserRole(ctx context.Context, by model.Operator, userID int64, role int) error
 	ChangeUserStatus(ctx context.Context, by model.Operator, userID int64, status int) error

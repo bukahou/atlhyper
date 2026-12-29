@@ -31,7 +31,7 @@ func checkSignInConfig(cfg *config.AppConfig) error {
 	if err != nil {
 		return err
 	}
-	if _, err := localaccounts.NewLocalAccounts(localAccountsConfig(cfg, db, session.NewSessionManager(session.Config{}, db.AuthSessions), programs)); err != nil {
+	if _, err := localaccounts.NewLocalAccounts(localAccountsConfig(cfg, db, session.NewSessionManager(session.Config{}, db.AuthSessions), programs, newAccountMail(cfg, db))); err != nil {
 		return err
 	}
 	if !cfg.OIDC.Enabled() {

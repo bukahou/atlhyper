@@ -59,7 +59,7 @@ func (s *stubNotifyService) GetNotifyPolicy(context.Context) (*model.NotifyPolic
 }
 func (s *stubNotifyService) GetNotifySMTP(context.Context) (*model.NotifySMTP, error) {
 	if s.smtp == nil {
-		return &model.NotifySMTP{}, nil
+		return &model.NotifySMTP{AccountMails: []model.AccountMail{}}, nil
 	}
 	return s.smtp, nil
 }
@@ -70,7 +70,7 @@ func (s *stubNotifyService) UpdateNotifySMTP(_ context.Context, req *model.Updat
 	s.smtpRequest = req
 	updatedAt := "2026-11-15T10:00:00Z"
 	s.smtp = &model.NotifySMTP{Configured: true, Host: req.Host, Port: req.Port, User: req.User, TLS: req.TLS,
-		FromAddress: req.FromAddress, PasswordConfigured: true, UpdatedAt: &updatedAt}
+		FromAddress: req.FromAddress, PasswordConfigured: true, UpdatedAt: &updatedAt, AccountMails: []model.AccountMail{}}
 	return nil
 }
 func (s *stubNotifyService) GetNotifyDeliveryMessage(_ context.Context, id int64) (*model.NotifyDeliveryMessage, error) {

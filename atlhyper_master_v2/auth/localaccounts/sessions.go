@@ -42,9 +42,10 @@ func (r kernelRevoker) RevokeUserSessions(ctx context.Context, id account.UserID
 	return int(n), err
 }
 
-// RevokeOtherSessions 内核要求有。换口令一律全部退出，⛔ 没有留下哪一条的
-func (r kernelRevoker) RevokeOtherSessions(ctx context.Context, id account.UserID, _ string) (int, error) {
-	return r.RevokeUserSessions(ctx, id)
+// RevokeOtherSessions 只有补邮箱时留下手里这一条；换口令一律全部退出，⛔ 不走这里
+func (r kernelRevoker) RevokeOtherSessions(ctx context.Context, id account.UserID, keep string) (int, error) {
+	n, err := r.sessions.RevokeOthers(ctx, accountID(id), keep, database.SessionRevokeCredentials)
+	return int(n), err
 }
 
 func (r kernelRevoker) RevokeSessionsCreatedBefore(ctx context.Context, before time.Time) (int, error) {

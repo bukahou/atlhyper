@@ -87,8 +87,8 @@ func (r *memberRepo) ClaimExternal(ctx context.Context, on database.Queryer, ema
 	return true, nil
 }
 
-func (r *memberRepo) ClaimLocal(ctx context.Context, on database.Queryer, id int64) (bool, error) {
-	query, args := r.dialect.ClaimLocal(id, time.Now())
+func (r *memberRepo) ClaimLocal(ctx context.Context, on database.Queryer, id int64, email string) (bool, error) {
+	query, args := r.dialect.ClaimLocal(id, email, time.Now())
 	n, err := affected(on.ExecContext(ctx, query, args...))
 	return n > 0, err
 }
@@ -126,6 +126,11 @@ func (r *memberRepo) ResetSignIn(ctx context.Context, on database.Queryer, id in
 	case n == 0:
 		return r.whyNotReset(ctx, on, id)
 	}
+	return r.clearSignIn(ctx, on, id, now)
+}
+
+// clearSignIn 外部身份、口令、没用掉的码删掉，网页登录全部作废
+func (r *memberRepo) clearSignIn(ctx context.Context, on database.Queryer, id int64, now time.Time) error {
 	revoke := func(id int64) (string, []any) {
 		return r.sessions.RevokeUser(id, now, database.SessionRevokeSignInReset)
 	}
@@ -136,6 +141,19 @@ func (r *memberRepo) ResetSignIn(ctx context.Context, on database.Queryer, id in
 		}
 	}
 	return nil
+}
+
+func (r *memberRepo) SwitchToLocal(ctx context.Context, on database.Queryer, id int64) error {
+	now := time.Now()
+	query, args := r.dialect.SwitchToLocal(id, now)
+	n, err := affected(on.ExecContext(ctx, query, args...))
+	switch {
+	case err != nil:
+		return fmt.Errorf("改成本地账号: %w", err)
+	case n == 0:
+		return database.ErrUserNotFound
+	}
+	return r.clearSignIn(ctx, on, id, now)
 }
 
 // whyNotReset 一行都没改：没有这个人，或他是管理员

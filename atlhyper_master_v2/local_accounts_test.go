@@ -396,13 +396,13 @@ func TestLocalAccounts_CrossSiteLoginRefused(t *testing.T) {
 func TestLocalAccounts_OldKernelSchemaStopsStartup(t *testing.T) {
 	r := newLocalRig(t)
 	sessions := session.NewSessionManager(session.Config{}, r.db.AuthSessions)
-	if _, err := newLocalAccounts(t.Context(), r.config, r.db, sessions, r.programs); err != nil {
+	if _, err := newLocalAccounts(t.Context(), r.config, r.db, sessions, r.programs, newAccountMail(r.config, r.db)); err != nil {
 		t.Fatalf("版本够：%v", err)
 	}
 	if _, err := r.db.Conn.Exec(`DELETE FROM idp_schema_versions`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := newLocalAccounts(t.Context(), r.config, r.db, sessions, r.programs); err == nil {
+	if _, err := newLocalAccounts(t.Context(), r.config, r.db, sessions, r.programs, newAccountMail(r.config, r.db)); err == nil {
 		t.Error("版本不够应当起不来")
 	}
 }
