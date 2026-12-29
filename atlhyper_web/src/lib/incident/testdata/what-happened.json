@@ -20,6 +20,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -54,6 +55,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -90,6 +92,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -126,6 +129,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -162,6 +166,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -193,6 +198,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -224,6 +230,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -255,6 +262,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -286,6 +294,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -317,6 +326,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -351,6 +361,7 @@
       ],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -382,6 +393,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -409,6 +421,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -436,6 +449,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -463,6 +477,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -490,6 +505,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -514,6 +530,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -541,6 +558,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -568,6 +586,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -599,6 +618,7 @@
         "limitBytes": 0,
         "fullFrom": null
       },
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -627,6 +647,7 @@
         "name": "web"
       },
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -651,6 +672,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 6,
       "at": "2026-01-08T04:40:00Z"
@@ -675,6 +697,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": {
         "name": "checkout P99",
         "value": 1240,
@@ -705,6 +728,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -732,6 +756,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -756,6 +781,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -780,6 +806,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -807,6 +834,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -843,6 +871,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -879,6 +908,7 @@
       "services": [],
       "behind": null,
       "memory": null,
+      "machines": null,
       "condition": null,
       "days": 0,
       "at": "2026-01-08T04:40:00Z"
@@ -887,6 +917,108 @@
       "en": "P95 820 ms on endpoint GET /export (0.3% of requests), usually at most 390 ms, for 25 min; the P95 of the whole service does not show it",
       "ja": "エンドポイント GET /export（リクエストの 0.3%）の P95 820 ms、普段は最大 390 ms（25 分続いています）。サービス全体の P95 には表れていません",
       "zh": "接口 GET /export（占请求的 0.3%）的 P95 820 毫秒，平时最多 390 毫秒，已经 25 分钟，整个服务的 P95 看不出变慢"
+    }
+  },
+  {
+    "name": "31 machine silent",
+    "what": {
+      "kind": "machine_silent",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "onlyOperation": false,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "machines": {
+        "names": [
+          "backup-01"
+        ],
+        "count": 1,
+        "all": false,
+        "since": "2026-01-08T04:35:00Z",
+        "lastSeenAt": "2026-01-08T04:35:00Z",
+        "diskPct": 72.4
+      },
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "the last data came at 01-08 04:35 UTC; that was 5 min ago; it may be switched off, cut off from the network, or its monitoring programs stopped; that can’t be told from here; its disk was 72% full at that time",
+      "ja": "最後のデータは 01-08 04:35 UTC。途絶えてから 5 分。停止、ネットワークの切断、監視プログラムの停止のどれかですが、ここからは区別できません。最後に届いたディスク使用率は 72%",
+      "zh": "最近一次数据在 01-08 04:35 UTC，已经 5 分钟，可能关机了、断网了，或监控程序停了，从这里分不出来，磁盘上一次是 72%"
+    }
+  },
+  {
+    "name": "32 some machines silent",
+    "what": {
+      "kind": "machine_silent",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "onlyOperation": false,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "machines": {
+        "names": [
+          "backup-01",
+          "edge-02",
+          "report-vm"
+        ],
+        "count": 5,
+        "all": false,
+        "since": "2026-01-08T04:33:00Z"
+      },
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "backup-01, edge-02, report-vm and others, 5 in all, stopped at about the same time; that was 7 min ago; most likely their network, or the way in to AtlHyper",
+      "ja": "backup-01、edge-02、report-vm など 5 台 がほぼ同時に途絶。途絶えてから 7 分。それらのネットワークか、AtlHyper への入口が原因の可能性が高いです",
+      "zh": "backup-01、edge-02、report-vm 等 5 台 差不多同时停的，已经 7 分钟，多半是它们那边的网络，或到 AtlHyper 的入口"
+    }
+  },
+  {
+    "name": "33 all machines silent",
+    "what": {
+      "kind": "machine_silent",
+      "signal": "",
+      "reason": "",
+      "host": "",
+      "number": null,
+      "operation": null,
+      "onlyOperation": false,
+      "replicas": null,
+      "services": [],
+      "behind": null,
+      "memory": null,
+      "machines": {
+        "names": [
+          "backup-01",
+          "edge-02",
+          "report-vm"
+        ],
+        "count": 3,
+        "all": true,
+        "since": "2026-01-08T04:33:00Z"
+      },
+      "condition": null,
+      "days": 0,
+      "at": "2026-01-08T04:40:00Z"
+    },
+    "notice": {
+      "en": "all 3 stopped at about the same time; that was 7 min ago; most likely the network or the way in, not the machines themselves",
+      "ja": "全 3 台がほぼ同時に途絶。途絶えてから 7 分。マシン自体ではなく、ネットワークか入口が原因の可能性が高いです",
+      "zh": "一共 3 台，差不多同时停的，已经 7 分钟，多半是网络或入口，不是机器自己"
     }
   }
 ]

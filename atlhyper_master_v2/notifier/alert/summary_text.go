@@ -93,6 +93,9 @@ func (f *SummaryFacts) Text(c *wording.Copy) string {
 	case SummaryConditionCleared:
 		return wording.Fill(t.ConditionCleared, "name", f.Condition.Name, "span", f.lasted(c))
 	case SummaryDetectorCleared:
+		if f.silentMachines() != nil {
+			return wording.Fill(c.Machine.Back, "time", c.Duration(time.Duration(f.LastedSeconds)*time.Second))
+		}
 		if certDetector(f.Detector) {
 			return wording.Fill(t.CertRenewed, "host", f.Detector.Target)
 		}

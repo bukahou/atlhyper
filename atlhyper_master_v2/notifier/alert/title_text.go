@@ -45,6 +45,14 @@ func (a *Alert) TitleText(c *wording.Copy) string {
 		return wording.Fill(t.ProbeUnreachable, "host", p["host"])
 	case TitleCertExpiring:
 		return wording.Fill(t.CertExpiring, "host", p["host"])
+	case TitleMachineSilent:
+		switch {
+		case p["all"] != "":
+			return c.Machine.TitleAll
+		case p["count"] != "":
+			return wording.Fill(c.Machine.TitleSome, "name", p["name"], "n", p["count"])
+		}
+		return wording.Fill(c.Machine.Title, "name", p["name"])
 	case TitleCoGroupProbeUnreachable:
 		return wording.Fill(t.GroupUnreachable, "n", p["count"])
 	case TitleCoGroupCertExpiring:

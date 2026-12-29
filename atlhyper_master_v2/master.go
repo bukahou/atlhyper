@@ -373,6 +373,7 @@ func NewMaster() (*Master, error) {
 	conditions.SetHistory(cmdOps, conditionHistoryTimeout) // 回放「过去 7 天会触发几次」经 Agent 查历史
 	conditions.SetProbes(probeSvc)                         // 探测条件：各域名的最新状态与回放用的分桶结果
 	conditions.SetExpected(aiopsEngine)                    // 要开事件时，先问是不是计划内的中断
+	conditions.SetMachines(outside)                        // 自带检测「机器没有声音了」
 	conditions.SetDetectors(detectors, store)              // 自带检测「从外面打不开」「证书快到期」：按路由里的域名各一条隐含的条件，开事件
 	// 7.3.1 容量（S6）：几小时算一次多久用完、申请的和实际用的；「生成方案」交给方案服务
 	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, aiopsEngine, capacity.Config{Params: model.DefaultCapacityParams()})

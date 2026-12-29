@@ -21,7 +21,7 @@ describe("deliveryTitleText", () => {
     expect(deliveryTitleText({ alertTitle: "x", title: { code: "k8s_event", params: { kind: "Pod", resource: "shop/api-1", reason: "New" } } }, t, params)).toBe("Pod shop/api-1 New");
   });
   it("知道出了什么事：与事件列表同一句，对象带命名空间；恢复的说当时；全集群的错误日志写全集群", () => {
-    const what = { kind: "slow", signal: "apm_latency", reason: "", host: "", number: { unit: "ms", now: 1240, usual: 230, bound: "most", since: null, times: 0 }, operation: null, onlyOperation: false, replicas: null, services: [], behind: null, memory: null, condition: null, days: 0, at: "2026-03-02T09:00:00Z" } as NonNullable<NotifyDelivery["what"]>;
+    const what = { kind: "slow", signal: "apm_latency", reason: "", host: "", number: { unit: "ms", now: 1240, usual: 230, bound: "most", since: null, times: 0 }, operation: null, onlyOperation: false, replicas: null, services: [], behind: null, memory: null, machines: null, condition: null, days: 0, at: "2026-03-02T09:00:00Z" } as NonNullable<NotifyDelivery["what"]>;
     const extras = { what: { copy: uiZh.what, reasons: {} as never, signals: { apm_latency: "链路延迟升高" } } };
     const said = (w: NonNullable<NotifyDelivery["what"]>, kind: NotifyDelivery["kind"], type = "service", target = "shop/checkout") => deliveryTitleText({ alertTitle: "x", title: { code: "incident_problem", params: { type, target, signal: "apm_latency", cause: "" } }, what: w, kind }, uiZh.notify.titles, {}, extras);
     expect(said(what, "firing")).toBe("shop/checkout 变慢：P95 1.24 秒，平时最多 230 毫秒");

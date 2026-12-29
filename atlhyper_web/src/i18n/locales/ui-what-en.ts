@@ -11,6 +11,7 @@ export const whatEn: typeof whatZh = {
     error_logs: "{who} logs more errors: {clause}",
     rollout: "{who} rollout is stuck: {clause}",
     cert_expiring: "{who} certificate: {clause}",
+    machine_silent: "Machine {who}: {clause}",
     plain: "{who}: {clause}",
     unknown: "{who} had a problem",
   },
@@ -50,6 +51,12 @@ export const whatEn: typeof whatZh = {
   certExpired: "its certificate has expired",
   behind: "{name} behind it has no ready replica",
   cert: "{n} {n|day|days} left",
+  machine: {
+    silent: "no data", some: "No data from {who} and others: {n} machines stopped at the same time", all: "No data from any of the machines outside the cluster",
+    why: "it may be switched off, cut off from the network, or its monitoring programs stopped; that can’t be told from here", disk: "its disk was {n}% full at that time",
+    together: "{names} stopped at about the same time", togetherAll: "all {n} stopped at about the same time", more: "{names} and others, {n} in all,",
+    sharedCause: "most likely their network, or the way in to AtlHyper", commonCause: "most likely the network or the way in, not the machines themselves",
+  },
   condition: "“{name}” crossed: now {v}",
   conditionHidden: "A custom alert condition was crossed",
   conditionLine: { gt: "above {v}", lt: "below {v}" },
@@ -80,6 +87,6 @@ export const whatEn: typeof whatZh = {
   draggedMore: "also hit: {names} and more, {n} in all",
   kinds: {
     new_version: "new version not starting", failing: "failing requests", slow: "slowness", no_requests: "no requests", few_requests: "fewer requests", requests_off: "odd request volume", error_logs: "more error logs", container: "container problems", restarted: "container restarts",
-    event: "problems K8s reported", node: "node problems", unavailable: "replicas down", no_pods: "no Pods", memory_killed: "memory at its limit", memory_filling: "memory filling up", unreachable: "sites that won’t open", cert_expiring: "expiring certificates", condition: "alert conditions", release: "release problems", together: "breaking at the same minute", entry: "a broken way in", dependency: "a slow or failing dependency",
+    event: "problems K8s reported", node: "node problems", unavailable: "replicas down", no_pods: "no Pods", memory_killed: "memory at its limit", memory_filling: "memory filling up", unreachable: "sites that won’t open", machine_silent: "Machine silent", cert_expiring: "expiring certificates", condition: "alert conditions", release: "release problems", together: "breaking at the same minute", entry: "a broken way in", dependency: "a slow or failing dependency",
   },
 };

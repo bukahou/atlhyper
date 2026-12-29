@@ -10,7 +10,7 @@ export const ACTIVE_INCIDENT = "inc-1001";
 
 /** 出了什么事：只写用得到的几样 */
 export const what = (kind: Schemas["IncidentWhat"]["kind"], over: Partial<Schemas["IncidentWhat"]> = {}): Schemas["IncidentWhat"] => ({
-  kind, signal: "", reason: "", host: "", number: null, operation: null, onlyOperation: false, replicas: null, services: [], behind: null, memory: null, condition: null, days: 0, at: NOW, ...over,
+  kind, signal: "", reason: "", host: "", number: null, operation: null, onlyOperation: false, replicas: null, services: [], behind: null, memory: null, machines: null, condition: null, days: 0, at: NOW, ...over,
 });
 
 const link = (incidentId: string, subjectType: string, subjectNamespace: string, subjectName: string, state: Incident["state"]): Schemas["AIOpsIncidentLinkRef"] => ({

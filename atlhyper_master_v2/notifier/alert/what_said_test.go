@@ -77,7 +77,13 @@ func whatCases() map[string]aiops.Happened {
 			Operation: &aiops.WorseOperation{Name: "POST /login", SharePercent: 4.2, Now: 3600, Usual: f64(1700)}}),
 		"30 one slow endpoint, tiny share": worse(aiops.SignalAPMLatency, aiops.WorseThanUsual{Unit: aiops.UsualMs, Now: f64(820), SameTime: f64(390), OnlyOperation: true,
 			Operation: &aiops.WorseOperation{Name: "GET /export", SharePercent: 0.34, Now: 820, Usual: f64(390)}}),
-		"26 other signal":     problem(aiops.IncidentProblem{Signal: aiops.SignalClusterDNS, Reason: aiops.PlatformDNSAll}),
+		"31 machine silent": {At: at, Detector: &aiops.DetectorTrigger{Key: aiops.DetectorMachineSilent, Target: "backup-01", Value: 1,
+			Silent: &aiops.SilentMachines{Names: []string{"backup-01"}, Count: 1, Since: at.Add(-5 * time.Minute), LastSeenAt: at.Add(-5 * time.Minute), DiskPct: f64(72.4)}}},
+		"32 some machines silent": {At: at, Detector: &aiops.DetectorTrigger{Key: aiops.DetectorMachineSilent, Target: "backup-01", Value: 5,
+			Silent: &aiops.SilentMachines{Names: []string{"backup-01", "edge-02", "report-vm"}, Count: 5, Since: at.Add(-7 * time.Minute)}}},
+		"33 all machines silent": {At: at, Detector: &aiops.DetectorTrigger{Key: aiops.DetectorMachineSilent, Target: "backup-01", Value: 3,
+			Silent: &aiops.SilentMachines{Names: []string{"backup-01", "edge-02", "report-vm"}, Count: 3, All: true, Since: at.Add(-7 * time.Minute)}}},
+		"26 other signal": problem(aiops.IncidentProblem{Signal: aiops.SignalClusterDNS, Reason: aiops.PlatformDNSAll}),
 	}
 }
 

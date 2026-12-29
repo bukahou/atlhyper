@@ -125,7 +125,7 @@ export const MOCK_NOTIFY_ALERTS: NotifyAlert[] = [
 /** 就绪检查没通过：3 个副本都不能接请求 */
 const notReady: NotifyDelivery["what"] = {
   kind: "container", signal: "not_ready", reason: "", host: "", number: null, operation: null, onlyOperation: false, replicas: { desired: 3, down: 3 },
-  services: [], behind: null, memory: null, condition: null, days: 0, at: minutesAgo(42),
+  services: [], behind: null, memory: null, machines: null, condition: null, days: 0, at: minutesAgo(42),
 };
 
 export const MOCK_NOTIFY_DELIVERIES: NotifyDelivery[] = [

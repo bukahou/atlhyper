@@ -36,12 +36,12 @@ type MachineQuery struct {
 	store     datahub.Store
 	registry  MachineRegistry
 	publicURL string
-	now       func() time.Time
+	clock     func() time.Time
 }
 
 // NewMachineQuery publicURL 是配置里写着的对外地址，可以为空
 func NewMachineQuery(store datahub.Store, registry MachineRegistry, publicURL string) *MachineQuery {
-	return &MachineQuery{store: store, registry: registry, publicURL: publicURL, now: time.Now}
+	return &MachineQuery{store: store, registry: registry, publicURL: publicURL, clock: time.Now}
 }
 
 // ListMachines 一个集群下面的机器，按名字排
@@ -82,7 +82,7 @@ func (q *MachineQuery) GetMachine(ctx context.Context, id string) (*model.Machin
 	out := &model.MachineDetail{ClusterID: m.ClusterID, Silences: []model.MachineSilence{}}
 	out.Machine, out.Node = q.view(m, snap)
 	for _, s := range silences {
-		end := q.now()
+		end := q.clock()
 		if s.EndedAt != nil {
 			end = *s.EndedAt
 		}

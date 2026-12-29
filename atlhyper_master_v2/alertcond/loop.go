@@ -234,7 +234,9 @@ func (s *Service) tick() {
 		}
 		progress = append(progress, st.toProgress(id, now))
 	}
-	builtin, kept, rest := s.stepBuiltins(ctx, views, hosts, s.builtinItems(views), now)
+	items := s.builtinItems(views)
+	s.machineItems(items)
+	builtin, kept, rest := s.stepBuiltins(ctx, views, hosts, items, now)
 	out = append(out, builtin...)
 	out = append(out, s.reviewExpected(ctx, append(round, rest...), now)...)
 	for _, id := range kept {

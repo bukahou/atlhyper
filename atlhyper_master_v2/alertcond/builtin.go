@@ -44,6 +44,9 @@ var builtinSpecs = []builtinSpec{
 }
 
 func specOf(key string) (builtinSpec, bool) {
+	if key == string(machineSpec.key) {
+		return machineSpec, true
+	}
 	for _, s := range builtinSpecs {
 		if string(s.key) == key {
 			return s, true
@@ -77,7 +80,8 @@ type builtinItem struct {
 	spec      builtinSpec
 	clusterID string
 	host      string
-	routed    bool // 还在路由里（不知道路由时为真：没有读数，计时断开）
+	routed    bool                  // 还在路由里（不知道路由时为真：没有读数，计时断开）
+	silent    *aiops.MachineSilence // 机器没有声音了的：现在的样子；都回来了为 nil
 }
 
 // builtinItems 这一轮要判的：在线集群现在路由里的域名（开关开着的项）∪ 还有进度的自带条件
@@ -118,7 +122,7 @@ func (s *Service) builtinItems(views *readingViews) map[string]builtinItem {
 			continue
 		}
 		spec, ok := specOf(st.detector.Key)
-		if !ok {
+		if !ok || spec.key == machineSpec.key {
 			continue
 		}
 		hosts, known := routed[st.clusterID]
@@ -185,7 +189,9 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 		}
 		st.severity = it.spec.severity
 		var v verdict
-		if it.routed {
+		if it.spec.key == machineSpec.key {
+			v = machineVerdict(it)
+		} else if it.routed {
 			v = views.builtinVerdict(it)
 		}
 		if it.spec.key == model.DetectorProbeUnreachable && len(v.breached) > 0 && s.entryExcused(it, views, int(v.worst.value)) {
@@ -196,6 +202,9 @@ func (s *Service) stepBuiltins(ctx context.Context, views *readingViews, hosts o
 		}
 		if v.has {
 			st.detector.Value = int(v.worst.value)
+			if it.silent != nil { // 都回来了之后留着最后一次的样子
+				st.detector.Silent = &it.silent.SilentMachines
+			}
 			if at, err := time.Parse(time.RFC3339, v.worst.certNotAfter); err == nil {
 				st.detector.NotAfter = at
 			}
@@ -245,6 +254,8 @@ func detectorSignalDetail(key string, value int) string {
 	switch model.DetectorKey(key) {
 	case model.DetectorProbeUnreachable:
 		return "自带检测「从外面打不开」：连续 " + strconv.Itoa(value) + " 次探测失败"
+	case model.DetectorMachineSilent:
+		return "自带检测「机器没有声音了」：" + strconv.Itoa(value) + " 台没有数据"
 	case model.DetectorCertExpiring:
 		return "自带检测「证书快到期」：证书还剩 " + strconv.Itoa(value) + " 天，没有续期的迹象"
 	}

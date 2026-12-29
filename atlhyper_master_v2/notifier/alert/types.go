@@ -85,6 +85,9 @@ const (
 	DetailProbeHost      = "probeHost"      // 外部探测的域名
 	DetailProbeFailures  = "probeFailures"  // 连续失败次数
 	DetailProbeError     = "probeError"     // 最近一次失败的类别（dns / connect / tls / timeout / other）或状态码
+	DetailMachine        = "machine"        // 没有声音的机器：领头的那一台
+	DetailMachineCount   = "machineCount"   // 一共几台；只有一台时不写
+	DetailMachineAll     = "machineAll"     // 有这一项 = 外面的机器全都没有声音
 	DetailCertDaysLeft   = "certDaysLeft"   // 证书还剩几天
 	DetailCertNotAfter   = "certNotAfter"   // 证书到期时间（RFC 3339）
 	// 事件告警的问题（标题按它写）：系统发现的是主证据的信号类型与原因码，告警条件开立 / 推进的是条件名

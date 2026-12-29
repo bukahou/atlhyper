@@ -12,6 +12,7 @@ export const whatZh = {
     error_logs: "{who} 的错误日志多了：{clause}",
     rollout: "{who} 发布卡住：{clause}",
     cert_expiring: "{who} 的证书{clause}",
+    machine_silent: "机器 {who} {clause}",
     plain: "{who} {clause}",
     /** 什么都没记下的旧事件 */
     unknown: "{who} 出了问题",
@@ -52,6 +53,13 @@ export const whatZh = {
   certExpired: "证书过期了",
   behind: "背后的 {name} 一个就绪的都没有",
   cert: "还剩 {n} 天",
+  /** 不在 K8s 里的机器没有声音了：标题里的一句，与后面接的几段（与通知同样的几段，不写多久） */
+  machine: {
+    silent: "没有声音了", some: "{who} 等 {n} 台机器同时没有声音了", all: "外面的机器都没有声音了",
+    why: "可能关机了、断网了，或监控程序停了，从这里分不出来", disk: "磁盘上一次是 {n}%",
+    together: "{names} 差不多同时停的", togetherAll: "一共 {n} 台，差不多同时停的", more: "{names} 等 {n} 台",
+    sharedCause: "多半是它们那边的网络，或到 AtlHyper 的入口", commonCause: "多半是网络或入口，不是机器自己",
+  },
   condition: "「{name}」过线：现在 {v}",
   conditionHidden: "过了一条自定的告警线",
   conditionLine: { gt: "高于 {v}", lt: "低于 {v}" } as Record<string, string>,
@@ -83,6 +91,6 @@ export const whatZh = {
   draggedMore: "牵连 {names} 等 {n} 个",
   kinds: {
     new_version: "新版本起不来", failing: "请求失败", slow: "变慢", no_requests: "没有请求", few_requests: "请求少了", requests_off: "请求量不对", error_logs: "错误日志多了", container: "容器出问题", restarted: "容器重启",
-    event: "K8s 报的问题", node: "节点出问题", unavailable: "副本断了", no_pods: "没有 Pod", memory_killed: "内存到上限", memory_filling: "内存快满", unreachable: "从外面打不开", cert_expiring: "证书快到期", condition: "告警条件过线", release: "发布时出的", together: "同一分钟一起坏的", entry: "进来的路断了", dependency: "数据库或外部地址带的",
+    event: "K8s 报的问题", node: "节点出问题", unavailable: "副本断了", no_pods: "没有 Pod", memory_killed: "内存到上限", memory_filling: "内存快满", unreachable: "从外面打不开", machine_silent: "机器没有声音", cert_expiring: "证书快到期", condition: "告警条件过线", release: "发布时出的", together: "同一分钟一起坏的", entry: "进来的路断了", dependency: "数据库或外部地址带的",
   } as Record<string, string>,
 };
