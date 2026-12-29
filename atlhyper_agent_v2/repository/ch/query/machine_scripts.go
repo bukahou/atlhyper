@@ -29,8 +29,9 @@ const (
 	scriptsPerMachine = 200
 	// runsPerScript 往回查时一个脚本最多带几次
 	runsPerScript = 1600
-	// triggerSettle 触发之后这么久之内抓到的状态可能还是上一次的
-	triggerSettle = 2 * time.Second
+	// triggerSettle 触发之后这么久之内抓到的状态可能还是上一次的：先读各单元的状态，再读上一次触发的时刻，触发正好落在中间。
+	// 不能长：每分钟一次的与一分钟一次的抓取对得上拍子，每次都落在里面就一直说不出成没成
+	triggerSettle = 500 * time.Millisecond
 )
 
 // scriptSamples 外面的机器在 since 之内的 metrics 这几样

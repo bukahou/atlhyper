@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -45,9 +46,11 @@ func TestOutsideMachine(t *testing.T) {
 		{"照页面给的命令装上", m.install},
 		{"指标到了，名字对，没有混进集群的节点", m.arrived},
 		{"低权限，令牌别的用户看不到", m.unprivileged},
+		{"脚本：定时器与 cron 的都认得出来，失败的各说一件，跑成功了就好了", m.scriptsRun},
 		{"断网之后说没有声音，放开之后补传的到了、没有算两遍", m.cutOff},
 		{"主控重启一次，数据不断", m.masterRestart},
 		{"再跑一次命令也行", m.again},
+		{"没按时跑的说得出来，又跑了就好了，没有说错的", m.scriptLate},
 		{"吊销之后送不进来", m.revoked},
 		{"拿掉之后什么都不剩", m.removed},
 	}
@@ -142,7 +145,7 @@ func (m *outsideMachine) refused(t *testing.T) {
 // leftovers 这台机器上不能有它的东西（下载下来的脚本除外）
 func leftovers(t *testing.T) {
 	t.Helper()
-	out, err := exec.Command("sudo", "find", "/etc", "/opt", "/var/lib", "/usr/local", "/run/systemd", "-name", "*atlhyper-machine*").CombinedOutput()
+	out, err := exec.Command("sudo", "find", "/etc", "/opt", "/var/lib", "/usr/local", "/run/systemd", "-name", "*atlhyper-machine*", "-o", "-name", "atlhyper-run*").CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
@@ -341,19 +344,24 @@ func (m *outsideMachine) cutOff(t *testing.T) {
 func (m *outsideMachine) told(t *testing.T, state func(incident) bool) {
 	t.Helper()
 	eventually(t, 4*time.Minute, func() error {
-		list := m.incidents(t)
+		list := slices.DeleteFunc(m.incidents(t), func(i incident) bool { // 说脚本的另看，见 scriptLate
+			_, kind, _ := aiops.SplitEntityKey(i.Subject)
+			return kind == aiops.EntityMachineScript
+		})
 		if len(list) != 1 || list[0].Subject != aiops.MachineEntityKey(outside) || list[0].Severity != string(severity.High) || !state(list[0]) {
 			return fmt.Errorf("现在的事件 %+v", list)
 		}
 		return nil
 	})
 	// 事件页要的几样：主体不是节点、也不是应用，都要答得出来
-	for _, part := range []string{"", "/chain", "/investigation", "/postmortem"} {
-		var got json.RawMessage
-		if err := m.get("/api/v2/aiops/incidents/"+m.incidents(t)[0].ID+part, &got); err != nil {
-			t.Errorf("事件%s：%v", part, err)
-		} else if part != "/postmortem" {
-			t.Logf("事件%s：%.1500s", part, got)
+	for _, i := range m.incidents(t) {
+		for _, part := range []string{"", "/chain", "/investigation", "/postmortem"} {
+			var got json.RawMessage
+			if err := m.get("/api/v2/aiops/incidents/"+i.ID+part, &got); err != nil {
+				t.Errorf("事件 %s%s：%v", i.Subject, part, err)
+			} else if part != "/postmortem" {
+				t.Logf("事件 %s%s：%.1500s", i.Subject, part, got)
+			}
 		}
 	}
 }
@@ -406,6 +414,9 @@ func (m *outsideMachine) revoked(t *testing.T) {
 }
 
 func (m *outsideMachine) removed(t *testing.T) {
+	said := shell(t, "sudo sh "+m.script+" --remove")
+	t.Log(said)
+	m.scriptsLeft(t, said)
 	t.Log(shell(t, "sudo sh "+m.script+" --remove"))
 	leftovers(t)
 	if out := shell(t, "sudo sh "+m.script+" --remove"); !strings.Contains(out, "Nothing of it is installed") {

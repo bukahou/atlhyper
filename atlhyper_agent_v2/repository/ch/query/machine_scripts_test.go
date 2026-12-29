@@ -24,7 +24,7 @@ func TestTimerResult(t *testing.T) {
 		"还在跑":          {"activating", "oneshot", time.Minute, machine.RunRunning},
 		"还在跑，simple 的": {"active", "simple", time.Minute, machine.RunRunning},
 		"失败了":          {"failed", "oneshot", time.Minute, machine.RunFailed},
-		"刚触发，状态可能还是上一次": {"failed", "oneshot", time.Second, machine.RunRunning},
+		"刚触发，状态可能还是上一次": {"failed", "oneshot", 200 * time.Millisecond, machine.RunRunning},
 		"触发的是别的单元":      {"", "", time.Minute, machine.RunUnknown},
 	} {
 		if got := timerResult(tc.service, tc.kind, start, start.Add(tc.after)); got != tc.want {
