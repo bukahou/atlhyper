@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuthStore } from "@/store/authStore";
+import { USER_KEY, useAuthStore } from "@/store/authStore";
 import { useConnectionStore } from "@/store/connectionStore";
 import { useClusterStore } from "@/store/clusterStore";
 import { clusterListQuery } from "@/queries/session";
@@ -30,8 +30,16 @@ export function useSessionBootstrap() {
     const onShow = (event: PageTransitionEvent) => {
       if (event.persisted) void useAuthStore.getState().resumeRestoredPage();
     };
+    // 别的标签页改了本地记着的「是谁」（这个事件只在别的标签页里触发）
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === USER_KEY) useAuthStore.getState().followSignOut();
+    };
     window.addEventListener("pageshow", onShow);
-    return () => window.removeEventListener("pageshow", onShow);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("pageshow", onShow);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   // 权限没取到：断线时等连上再取（见下），后端在就隔一会儿重取

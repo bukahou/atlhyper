@@ -25,7 +25,7 @@ function postSession(path: string): Promise<Response> {
   return fetch(`${env.apiUrl}${path}`, { method: "POST", headers: SESSION_HEADERS, credentials: "same-origin" });
 }
 
-/** 登录刚在同一个浏览器里换成了新的一条（别的标签页改了密码、确认了身份）：新的 Cookie 可能还在路上 */
+/** 登录刚在同一个浏览器里换成了新的一条（别的标签页确认了身份）：新的 Cookie 可能还在路上 */
 const SESSION_REPLACED_CODE: components["schemas"]["ViewErrorCode"] = "session_replaced";
 /** 等新的 Cookie 到，最多再试几次、每次隔多久。都不行就是没收到（那一次的回答丢了）：当成登录失效 */
 const REPLACED_RETRIES = 3;
@@ -74,14 +74,15 @@ export function postAs<T>(path: string, body: object, accessToken: string): Prom
 }
 
 /**
- * 拿现在的登录换一条新的（确认是本人、改密码）；request 用给它的访问令牌发请求。不走 axios 实例：那里的拦截器发请求前会去取令牌、
- * 遇到登录过期会去续期，而这时续期正排在它后面。登录已失效时先换一次令牌再试一次
+ * 做一件会让现在的登录不再算数的事（确认是本人、改密码）；request 用给它的访问令牌发请求，next 从回答里取出新的登录（null = 没有新的，
+ * 就此结束）。不走 axios 实例：那里的拦截器发请求前会去取令牌、遇到登录过期会去续期，而这时续期正排在它后面。
+ * 登录已失效时先换一次令牌再试一次
  */
-export async function exchangeSession<T extends { data: SessionData | null }>(request: (accessToken: string) => Promise<AxiosResponse<T>>): Promise<T> {
+export async function exchangeSession<T>(request: (accessToken: string) => Promise<AxiosResponse<T>>, next: (answer: T) => SessionData | null): Promise<T> {
   const send = () =>
     session.exchange(async (accessToken) => {
       const { data } = await request(accessToken);
-      return { result: data, session: data.data };
+      return { result: data, session: next(data) };
     });
   try {
     return await send();
@@ -106,7 +107,7 @@ export function connectSession(next: SessionHooks) {
   hooks = next;
 }
 
-/** 登录过期（换不到新令牌）时通知；返回取消订阅 */
+/** 登录结束（换不到新令牌、改了密码）时通知；返回取消订阅 */
 export function onSessionExpired(listener: () => void): () => void {
   expiredListeners.add(listener);
   return () => expiredListeners.delete(listener);

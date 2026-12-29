@@ -174,7 +174,7 @@ func TestPrograms_CutWhenTheyShouldBe(t *testing.T) {
 		do   func(tab *webTab, id int64)
 	}{
 		{"改密码", func(tab *webTab, _ int64) {
-			var set account.PasswordSetResponse
+			var set account.PasswordChangedResponse
 			tab.post("/api/v2/auth/account/password", account.ChangePasswordRequest{CurrentPassword: alicePassword, NewPassword: "a brand new password"}).want("改密码", 200, "").into(&set)
 			if set.ProgramsKept {
 				t.Error("说没断干净")
@@ -319,7 +319,7 @@ func TestPrograms_Off(t *testing.T) {
 		t.Errorf("MCP 地址：%d %q", status, challenge)
 	}
 	ops.post("/api/v2/auth/connect/request", account.ConnectRequest{Request: "x"}).want("允许页", 404, "not_found")
-	var set account.PasswordSetResponse
+	var set account.PasswordChangedResponse
 	ops.post("/api/v2/auth/account/password", account.ChangePasswordRequest{CurrentPassword: opsPassword, NewPassword: "a brand new password"}).want("改密码照常", 200, "").into(&set)
 	if set.ProgramsKept {
 		t.Error("说没断干净")

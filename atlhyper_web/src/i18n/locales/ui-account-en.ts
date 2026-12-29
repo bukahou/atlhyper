@@ -13,15 +13,19 @@ export const accountEn: typeof accountZh = {
   email: "Email",
   managedElsewhere: "You sign in with {name}. Your password is managed there, so there is none to change here.",
   changeTitle: "Change password",
-  changeAside: "Other devices will have to sign in again and external programs to connect again. This one stays signed in",
+  changeBody: "Afterwards every device, this one included, has to sign in again with the new password, and connected external programs (such as Claude) have to connect again.",
   current: "Current password",
   next: "New password",
   again: "New password again",
   rule: "At least {min} characters, and not a common one",
   mismatch: "The two don’t match",
   change: "Change password",
-  changed: "Password changed.",
-  changedEnded: "Password changed. {n} other {n|session was|sessions were} signed out.",
+  // Shown on the sign-in page after a password change; sessionsKept.afterSignIn follows when something is left over
+  changed: {
+    done: "Password changed, and you are signed out everywhere. Sign in with the new password.",
+    leftovers: "Password changed. Sign in with the new password.",
+    maybe: "There was no answer when you changed your password, but it may have been changed. Try the new password first, then the old one.",
+  },
   changedSignInAgain: "Password changed, but this device has to sign in again with the new one.",
   forgot: "Forgot your current password? Ask an admin for a setup code.",
   // The password was changed, but earlier sessions could not be signed out

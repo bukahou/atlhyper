@@ -1,5 +1,5 @@
 /**
- * 本地账号的几处页面：登录没成的说法、凭设定码设密码、我的账号（改密码）、成员页给设定码与解锁、先确认是本人的小窗。
+ * 本地账号的几处页面：登录没成的说法、凭设定码设密码、我的账号、成员页给设定码与解锁、先确认是本人的小窗（改密码在 change-password.spec.ts）。
  */
 import type { Locator, Page } from "@playwright/test";
 import type { components } from "@/types/api.gen";
@@ -108,7 +108,7 @@ for (const language of ["zh", "ja", "en"] as const) {
           await expectFits(page);
           backend.on("POST /api/v2/auth/setup", () => {
             becomes(backend, alice);
-            return { message: "ok", data: sessionOf(alice), endedSessions: 0, sessionsKept: false, programsKept: false };
+            return { message: "ok", data: sessionOf(alice), sessionsKept: false, programsKept: false };
           });
           await type("a brand new password", "a brand new password");
           await submit.click();
@@ -116,33 +116,6 @@ for (const language of ["zh", "ja", "en"] as const) {
           expect(backend.callsTo("POST /api/v2/auth/setup").at(-1)?.body).toEqual({ username: "alice", code: CODE, password: "a brand new password" });
           consoleErrors.length = 0;
         });
-      });
-
-      test("我的账号：改密码，填错说清规则，改好写明别处退出了几处", async ({ page, app, backend, consoleErrors, t }) => {
-        const a = t.ui.account;
-        if (width > 600) {
-          await app.open(paths.home());
-          await page.locator("button.user").first().click();
-          await page.getByRole("link", { name: t.ui.pops.account }).click();
-          await expect(page).toHaveURL(paths.account());
-        } else await app.open(paths.account());
-        await expect(page.getByText(a.withPassword)).toBeVisible();
-        await expectFits(page);
-        const send = async () => {
-          await page.getByLabel(a.current).fill("the current one");
-          await newPassword(page).fill("a brand new password");
-          await newPassword(page, 1).fill("a brand new password");
-          await page.getByRole("button", { name: a.change, exact: true }).click();
-        };
-        backend.on("POST /api/v2/auth/account/password", wrongPassword(403));
-        await send();
-        await expect(page.getByText(fill(a.failures.wrongWithLock, RULES))).toBeVisible();
-        backend.on("POST /api/v2/auth/account/password", { message: "ok", data: sessionOf(ACCOUNTS.admin!), endedSessions: 2, sessionsKept: false, programsKept: false });
-        await send();
-        await expect(page.getByText(fill(a.changedEnded, { n: 2 }))).toBeVisible();
-        await expect(page.getByLabel(a.current)).toHaveValue("");
-        await expectFits(page);
-        consoleErrors.length = 0;
       });
 
       test("成员页：锁着的、还没设密码的写出来；重置分两种；给出的地址只显示一次", async ({ page, app, backend, t }) => {

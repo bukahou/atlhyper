@@ -40,7 +40,7 @@ func newLocalRig(t *testing.T) *externalLoginRig {
 type created struct{ Data admin.CreatedUser }
 type issued struct{ Data admin.SetupCodeView }
 
-// 真的起主控的 HTTP 服务，从头走到尾：建号 → 码 → 本人设口令 → 登录 → 改密码（别处掉线、这台留着）→ 忘了密码 → 重置 → 怀疑被盗；
+// 真的起主控的 HTTP 服务，从头走到尾：建号 → 码 → 本人设口令 → 登录 → 改密码（全部退出，见 TestChangePassword_SignsOutEverywhere）→ 忘了密码 → 重置 → 怀疑被盗；
 // 审计里每一步都写得清是谁对谁
 func TestLocalAccounts_WholeStory(t *testing.T) {
 	r := newLocalRig(t)
@@ -65,20 +65,15 @@ func TestLocalAccounts_WholeStory(t *testing.T) {
 	}
 	r.tab().setPassword(made.Data.SetupCode, "somebody else's one").want("码只能用一次", 400, "setup_code_invalid")
 
-	elsewhere := r.tab()
-	elsewhere.login("alice", alicePassword).want("另一台", 200, "")
 	change := func(current, next string) answer {
 		return alice.post("/api/v2/auth/account/password", account.ChangePasswordRequest{CurrentPassword: current, NewPassword: next})
 	}
 	change("not it", "a brand new password").want("原密码不对也不掉线", 403, "bad_credentials")
-	before := alice.access
-	var changed account.PasswordSetResponse
-	change(alicePassword, "a brand new password").want("改密码", 200, "").into(&changed)
-	if changed.EndedSessions != 1 || changed.Data == nil || alice.me() != "Alice" || elsewhere.me() != "" || alice.access == before {
-		t.Errorf("别处掉线、这台留着（换成新的一条）：%+v", changed)
+	if alice.me() != "Alice" {
+		t.Error("没改成时不该掉线")
 	}
-	alice.post("/api/v2/auth/session/refresh", nil).want("这台接着续得了", 200, "")
-	elsewhere.post("/api/v2/auth/session/refresh", nil).want("别处续不了", 401, "session_expired")
+	change(alicePassword, "a brand new password").want("改密码", 200, "")
+	change("a brand new password", "yet another password").want("这台的登录已经不算数", 401, "session_expired")
 
 	reset := func(revoke bool) *admin.SetupCodeView {
 		var code issued
@@ -119,7 +114,7 @@ func TestLocalAccounts_WholeStory(t *testing.T) {
 	}
 	for want, times := range map[line]int{
 		{"ops", "login", "user", "ops"}: 1, {"ops", "create", "user", "alice"}: 1, {"alice", "use", "setup_code", "alice"}: 3,
-		{"alice", "login", "user", "alice"}: 2, {"alice", "update", "password", "alice"}: 1, {"ops", "create", "setup_code", "alice"}: 2, {"ops", "delete", "user", "alice"}: 1,
+		{"alice", "login", "user", "alice"}: 1, {"alice", "update", "password", "alice"}: 1, {"ops", "create", "setup_code", "alice"}: 2, {"ops", "delete", "user", "alice"}: 1,
 	} {
 		if seen[want] != times {
 			t.Errorf("审计 %+v 有 %d 条，应为 %d（全部 %+v）", want, seen[want], times, seen)

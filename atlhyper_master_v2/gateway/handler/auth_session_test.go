@@ -144,7 +144,8 @@ func TestSessionRefresh_CrossSiteRejected(t *testing.T) {
 	}
 }
 
-// 没有 Cookie、令牌被拒：401 + session_expired，并清掉 Cookie；库出错：503，不清 Cookie（不是身份无效）
+// 令牌被拒：401 + session_expired，并清掉 Cookie；没有 Cookie：同样 401，不写清 Cookie 的头（回答晚到时会清掉别的标签页刚登录上的）；
+// 库出错：503，不清 Cookie（不是身份无效）
 func TestSessionRefresh_Failures(t *testing.T) {
 	cases := []struct {
 		name, cookie string
@@ -152,7 +153,7 @@ func TestSessionRefresh_Failures(t *testing.T) {
 		code         string
 		cleared      bool
 	}{
-		{"没有 Cookie", "", http.StatusUnauthorized, "session_expired", true},
+		{"没有 Cookie", "", http.StatusUnauthorized, "session_expired", false},
 		{"不认识的令牌", "atlr_unknown-placeholder", http.StatusUnauthorized, "session_expired", true},
 		{"重用", "atlr_reused-placeholder", http.StatusUnauthorized, "session_expired", true},
 		{"库出错", "atlr_down-placeholder", http.StatusServiceUnavailable, "internal", false},

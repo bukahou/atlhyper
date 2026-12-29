@@ -95,9 +95,16 @@ describe("访问令牌：只放内存，快到期就换", () => {
   it("请求被说成登录过期（session_expired）：强制换一次，换到了照常", async () => {
     const h = harness({ results: [ok("a2")] });
     h.s.set("a1", 900);
-    const renewed = h.s.renew();
+    const renewed = h.s.recover();
     await h.answer();
     expect(await renewed).toBe("a2");
+  });
+
+  it("请求被说成登录过期、而这时已经回到访客（发出之后退出了、改了密码）：不去换，也不再提示一遍", async () => {
+    const h = harness({ loggedIn: false });
+    expect(await h.s.recover()).toBeNull();
+    expect(h.requestRefresh).not.toHaveBeenCalled();
+    expect(h.onExpired).not.toHaveBeenCalled();
   });
 
   it("清掉之后不再带令牌", async () => {
@@ -108,7 +115,7 @@ describe("访问令牌：只放内存，快到期就换", () => {
   });
 });
 
-describe("exchange：拿现在的登录换一条新的（改密码、确认是本人）", () => {
+describe("exchange：做一件会让现在的登录不再算数的事（确认是本人、改密码）", () => {
   const next = { accessToken: "b1", expiresIn: 900, user };
 
   it("换好之后用新的；换的时候别的请求等着，不带着旧的出去，也不去续期", async () => {
@@ -128,6 +135,25 @@ describe("exchange：拿现在的登录换一条新的（改密码、确认是�
     expect(await Promise.all(waiting)).toEqual(["b1", "b1"]);
     expect(h.requestRefresh).not.toHaveBeenCalled();
     expect(h.onRenewed).toHaveBeenCalledWith(next);
+  });
+
+  it("没有新的（改了密码）：登录就此结束，只提示一次；等着的请求按访客发，不带着旧的出去、不去续期", async () => {
+    const h = harness();
+    h.s.set("a1", 900);
+    let finish = () => {};
+    const run = vi.fn(async () => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      return { result: "changed", session: null };
+    });
+    const exchanged = h.s.exchange(run);
+    await vi.waitFor(() => expect(run).toHaveBeenCalled());
+    const waiting = [h.s.ensure(), h.s.recover()];
+    finish();
+    expect(await exchanged).toBe("changed");
+    expect(await Promise.all(waiting)).toEqual([null, null]);
+    expect(await h.s.ensure()).toBeNull();
+    expect(h.requestRefresh).not.toHaveBeenCalled();
+    expect(h.onExpired).toHaveBeenCalledTimes(1);
   });
 
   it("没换成（如密码填错）：原来的登录不动，错误原样给出", async () => {

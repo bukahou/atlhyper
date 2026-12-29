@@ -765,7 +765,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 
 ### Local accounts
 
-**Add a person.** **New user** in **Settings → Members** creates the account and shows a link, once. Give the link to the person: with it they set their own password and are signed in. It works once and for 24 hours. A password has at least 12 characters, and very common ones are refused. Everyone changes their own password under **My account**.
+**Add a person.** **New user** in **Settings → Members** creates the account and shows a link, once. Give the link to the person: with it they set their own password and are signed in. It works once and for 24 hours. A password has at least 12 characters, and very common ones are refused. Everyone changes their own password under **My account**: that ends all their sessions, the one in this browser included, and disconnects their external programs, so they sign in again with the new password.
 
 **One administrator always stays.** The last administrator who can sign in cannot be deleted, disabled or lowered. One who has not set a password yet does not count. When the only administrators left use external accounts, **Settings → Members** says so: keep one with a password in case the provider stops working.
 

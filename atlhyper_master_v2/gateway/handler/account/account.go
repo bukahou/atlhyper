@@ -22,7 +22,7 @@ type Rules = localaccounts.Rules
 type LocalAccounts interface {
 	SignIn(ctx context.Context, username, password string, client localaccounts.Client) (*localaccounts.SignedIn, error)
 	AcceptSetupCode(ctx context.Context, username, code, password string, client localaccounts.Client) (*localaccounts.PasswordSet, error)
-	ChangePassword(ctx context.Context, login localaccounts.Login, current, next string, client localaccounts.Client) (*localaccounts.PasswordSet, error)
+	ChangePassword(ctx context.Context, userID int64, current, next string, client localaccounts.Client) (*localaccounts.PasswordChanged, error)
 	ConfirmPassword(ctx context.Context, login localaccounts.Login, password string, client localaccounts.Client) (*session.Tokens, error)
 	// FindByLoginName 登录时填的名字对得上哪个本地账号；对不上返回 (nil, nil)
 	FindByLoginName(ctx context.Context, name string) (*database.User, error)
@@ -80,12 +80,10 @@ type SetupRequest struct {
 	Password string `json:"password"`
 }
 
-// PasswordSetResponse 密码已经换好。data 为 null = 这台设备没登录上，要用新密码登录
+// PasswordSetResponse 密码已经设好。data 为 null = 这台设备没登录上，要用新密码登录
 type PasswordSetResponse struct {
 	Message string               `json:"message"`
 	Data    *handler.SessionData `json:"data"`
-	// EndedSessions 别处退出了几条登录
-	EndedSessions int `json:"endedSessions"`
 	// SessionsKept 密码已经换好了，但以前的登录没退出成、可能还能用：再退出一次别处的登录（会连外部程序一起断）
 	SessionsKept bool `json:"sessionsKept"`
 	// ProgramsKept 连着的外部程序可能没断干净：密码已经换好了，再断开一次全部程序就行
@@ -105,7 +103,13 @@ func (h *Handler) AcceptSetupCode(w http.ResponseWriter, r *http.Request) {
 		WriteFailure(r.Context(), w, err, SigningIn, h.accounts.Rules())
 		return
 	}
-	h.writePasswordSet(w, set, "密码已设好")
+	resp := PasswordSetResponse{Message: "密码已设好", SessionsKept: set.SessionsKept, ProgramsKept: set.ProgramsKept}
+	if set.SignedIn != nil {
+		storeDevice(w, set.SignedIn.Device)
+		data := handler.StoreSession(w, set.SignedIn.Tokens, h.now())
+		resp.Data = &data
+	}
+	handler.WriteJSON(w, http.StatusOK, resp)
 }
 
 // ChangePasswordRequest 改自己的密码
@@ -114,7 +118,14 @@ type ChangePasswordRequest struct {
 	NewPassword     string `json:"newPassword"`
 }
 
-// ChangePassword 改自己的密码：别处的登录全部退出，这台留着
+// PasswordChangedResponse 密码已经改好，他的登录全部作废了，发起的这一条也是；两项的意思同 PasswordSetResponse，登录之后才处理得了
+type PasswordChangedResponse struct {
+	Message      string `json:"message"`
+	SessionsKept bool   `json:"sessionsKept"`
+	ProgramsKept bool   `json:"programsKept"`
+}
+
+// ChangePassword 改自己的密码：所有的登录都退出，这台也要用新密码重新登录
 // POST /api/v2/auth/account/password
 func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	var req ChangePasswordRequest
@@ -125,12 +136,14 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	set, err := h.accounts.ChangePassword(r.Context(), localaccounts.Login{UserID: p.UserID, SessionID: p.SessionID}, req.CurrentPassword, req.NewPassword, h.client(r))
+	changed, err := h.accounts.ChangePassword(r.Context(), p.UserID, req.CurrentPassword, req.NewPassword, h.client(r))
 	if err != nil {
 		WriteFailure(r.Context(), w, err, SignedIn, h.accounts.Rules())
 		return
 	}
-	h.writePasswordSet(w, set, "密码已改好")
+	handler.ClearSession(w)
+	storeDevice(w, changed.Device)
+	handler.WriteJSON(w, http.StatusOK, PasswordChangedResponse{Message: "密码已改好", SessionsKept: changed.SessionsKept, ProgramsKept: changed.ProgramsKept})
 }
 
 // passwordOwner 本人（审计的对象也是他）。用外部账号登录的没有密码，已写出 409 并返回 false
@@ -142,16 +155,6 @@ func passwordOwner(w http.ResponseWriter, r *http.Request) (middleware.Principal
 		return p, false
 	}
 	return p, true
-}
-
-func (h *Handler) writePasswordSet(w http.ResponseWriter, set *localaccounts.PasswordSet, message string) {
-	resp := PasswordSetResponse{Message: message, EndedSessions: set.EndedSessions, SessionsKept: set.SessionsKept, ProgramsKept: set.ProgramsKept}
-	if set.SignedIn != nil {
-		storeDevice(w, set.SignedIn.Device)
-		data := handler.StoreSession(w, set.SignedIn.Tokens, h.now())
-		resp.Data = &data
-	}
-	handler.WriteJSON(w, http.StatusOK, resp)
 }
 
 // ConfirmRequest 再交一次密码

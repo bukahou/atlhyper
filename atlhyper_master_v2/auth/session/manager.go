@@ -155,7 +155,7 @@ func (m *Manager) RevokeUser(ctx context.Context, userID int64, reason string) (
 	return insist(ctx, func() (int64, error) { return m.repo.RevokeUser(ctx, userID, m.now(), reason) })
 }
 
-// RevokeOthers 作废这个用户除 keepID 之外的会话（本人改了口令、退出别处的登录，留下手里这一条）；没做成时同 RevokeUser
+// RevokeOthers 作废这个用户除 keepID 之外的会话（本人退出别处的登录，留下手里这一条）；没做成时同 RevokeUser
 func (m *Manager) RevokeOthers(ctx context.Context, userID int64, keepID, reason string) (int64, error) {
 	return insist(ctx, func() (int64, error) { return m.repo.RevokeOthers(ctx, userID, keepID, m.now(), reason) })
 }

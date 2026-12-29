@@ -14,6 +14,7 @@ import { usePatientNavigation } from "@/hooks/usePatientNavigation";
 import { useSessionBootstrap } from "@/hooks/useSessionBootstrap";
 import { useUnreadableRecovery } from "@/hooks/useUnreadableRecovery";
 import { createQueryClient } from "@/queries/client";
+import { useAuthStore } from "@/store/authStore";
 import { UiThemeProvider, useUiTheme } from "@/ui/theme";
 
 /** 会话级数据（权限、集群列表）；要在 QueryClientProvider 之内 */
@@ -31,17 +32,19 @@ function DocumentLanguage() {
   return <meta name="description" content={ROOT_TEXTS[language].description} />;
 }
 
-/** 登录过期：后端不再认这个身份时提示一次，并给去登录的按钮（登录后回到当前页） */
+/** 登录结束：刚改过密码的去登录页，在那里交代；别的提示一次，给去登录的按钮（登录后回到当前页） */
 function SessionExpiryNotice() {
   const { t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const onExpired = useCallback(
-    () =>
+    () => {
+      if (useAuthStore.getState().passwordChange) return router.replace(paths.login(paths.account()));
       toast(t.ui.common.sessionExpired, {
         duration: Infinity,
         action: { label: t.ui.common.login, onClick: () => router.push(paths.login(pathname + window.location.search)) },
-      }),
+      });
+    },
     [t, router, pathname],
   );
   useSessionExpiry(onExpired);

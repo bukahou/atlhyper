@@ -84,7 +84,7 @@ request.interceptors.response.use(
     // 令牌失效：换一次再重发这个请求（只重发一次）
     if (status === 401 && error.response?.data?.code === SESSION_EXPIRED_CODE && config && !config.sessionRetried) {
       config.sessionRetried = true;
-      const token = await session.renew().catch(() => null);
+      const token = await session.recover().catch(() => null);
       if (token) return request(config);
     }
 

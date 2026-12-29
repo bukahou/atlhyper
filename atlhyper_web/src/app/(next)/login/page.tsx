@@ -2,6 +2,7 @@
 
 /**
  * 登录页（不在外壳里）。外部登录整页跳转；账号密码登录成功后回到 next（只认站内地址）。已经登录的人不显示登录的办法。
+ * 刚改过密码的先说改好了没有、退干净了没有，登录名填好。
  */
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -11,7 +12,7 @@ import { useApplyLogin } from "@/hooks/useApplyLogin";
 import { useHydrated } from "@/hooks/useHydrated";
 import { authProvidersQuery, loginMutation, externalLoginURL } from "@/queries/session";
 import { accountFailure } from "@/lib/account-failure";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore, type PasswordChange } from "@/store/authStore";
 import type { AuthProvider } from "@/types/auth";
 import { fill } from "@/ui/format/template";
 import { AccountFailureNote } from "@/ui/account/AccountFailureNote";
@@ -29,7 +30,8 @@ function LoginForm() {
   const providers = useQuery(authProvidersQuery()).data ?? [];
   const signIn = useMutation(loginMutation());
   const applyLogin = useApplyLogin();
-  const [username, setUsername] = useState("");
+  const passwordChange = useAuthStore((s) => s.passwordChange);
+  const [username, setUsername] = useState(passwordChange?.username ?? "");
   const [password, setPassword] = useState("");
 
   const submit = (e: React.FormEvent) => {
@@ -60,7 +62,7 @@ function LoginForm() {
           </>
         ) : (
           <>
-            <p className="mut sm">{l.desc}</p>
+            {passwordChange ? <PasswordChangeNote change={passwordChange} /> : <p className="mut sm">{l.desc}</p>}
             {hydrated && (
               <>
                 {providers.map((p) => (
@@ -95,6 +97,19 @@ function LoginForm() {
         )}
       </section>
     </main>
+  );
+}
+
+/** 刚改过密码：改好了没有，以前的登录与外部程序退干净了没有 */
+function PasswordChangeNote({ change }: { change: PasswordChange }) {
+  const { t } = useI18n();
+  const a = t.ui.account;
+  if (change.outcome === "maybe") return <Note tone="warn" icon="alert">{a.changed.maybe}</Note>;
+  return (
+    <>
+      <Note icon="check">{change.leftovers ? a.changed.leftovers : a.changed.done}</Note>
+      {change.leftovers && <Note tone="warn" icon="alert">{a.sessionsKept.afterSignIn}</Note>}
+    </>
   );
 }
 

@@ -1674,7 +1674,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 改自己的密码（要交现在的密码）；别处的登录全部退出，这台换成新的一条 */
+        /** 改自己的密码（要交现在的密码）。他的登录全部作废，发起的这一条也是：登录 Cookie 清掉，不给新的，要用新密码重新登录； 连着的外部程序一起断开。登录过的浏览器的凭据（HttpOnly Cookie）留着，换成新密码之后的一份 */
         post: operations["changeOwnPassword"];
         delete?: never;
         options?: never;
@@ -5423,11 +5423,16 @@ export interface components {
         PasswordSetResponse: {
             message: string;
             data: components["schemas"]["SessionData"] | null;
-            /** @description 别处退出了几条登录 */
-            endedSessions: number;
             /** @description 密码已经换好了，但以前的登录没退出成、可能还能用：再调一次 endOtherLogins */
             sessionsKept: boolean;
             /** @description 连着的外部程序可能没断干净：密码已经换好了，再调一次 disconnectAllOwnPrograms */
+            programsKept: boolean;
+        };
+        PasswordChangedResponse: {
+            message: string;
+            /** @description 密码已经改好了，但以前的登录没退出成、可能还能用：登录之后调 endOtherLogins */
+            sessionsKept: boolean;
+            /** @description 连着的外部程序可能没断干净：登录之后调 endOtherLogins 或 disconnectAllOwnPrograms */
             programsKept: boolean;
         };
         EndedLogins: {
@@ -19155,7 +19160,7 @@ export interface operations {
                     "application/json": components["schemas"]["SessionResponse"];
                 };
             };
-            /** @description 换不到（code = session_expired）：没有 Cookie、令牌不认识、登录已结束（退出、作废、过期）或账号已停用；Cookie 已清，页面回到访客 */
+            /** @description 换不到（code = session_expired）：没有 Cookie、令牌不认识、登录已结束（退出、作废、过期）或账号已停用；带来的 Cookie 已清，页面回到访客 */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -19173,7 +19178,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 带来的刷新令牌属于刚换掉的登录（code = session_replaced）：同一个浏览器里又确认了一次身份，或改了密码。Cookie 不动，页面稍等再续一次 */
+            /** @description 带来的刷新令牌属于刚换掉的登录（code = session_replaced）：同一个浏览器里又确认了一次身份。Cookie 不动，页面稍等再续一次 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19402,13 +19407,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 密码已改好；data 为 null 时这台设备没换上新的登录，要用新密码登录 */
+            /** @description 密码已改好，这台也要用新密码重新登录 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PasswordSetResponse"];
+                    "application/json": components["schemas"]["PasswordChangedResponse"];
                 };
             };
             /** @description 新密码不合要求（field = password） */

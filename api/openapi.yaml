@@ -3979,7 +3979,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/SessionResponse'
         '401':
-          description: 换不到（code = session_expired）：没有 Cookie、令牌不认识、登录已结束（退出、作废、过期）或账号已停用；Cookie 已清，页面回到访客
+          description: 换不到（code = session_expired）：没有 Cookie、令牌不认识、登录已结束（退出、作废、过期）或账号已停用；带来的 Cookie 已清，页面回到访客
           content:
             application/json:
               schema:
@@ -3991,7 +3991,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: 带来的刷新令牌属于刚换掉的登录（code = session_replaced）：同一个浏览器里又确认了一次身份，或改了密码。Cookie 不动，页面稍等再续一次
+          description: 带来的刷新令牌属于刚换掉的登录（code = session_replaced）：同一个浏览器里又确认了一次身份。Cookie 不动，页面稍等再续一次
           content:
             application/json:
               schema:
@@ -4152,7 +4152,9 @@ paths:
   /api/v2/auth/account/password:
     post:
       operationId: changeOwnPassword
-      summary: 改自己的密码（要交现在的密码）；别处的登录全部退出，这台换成新的一条
+      summary: >-
+        改自己的密码（要交现在的密码）。他的登录全部作废，发起的这一条也是：登录 Cookie 清掉，不给新的，要用新密码重新登录；
+        连着的外部程序一起断开。登录过的浏览器的凭据（HttpOnly Cookie）留着，换成新密码之后的一份
       x-permission: signed-in
       requestBody:
         required: true
@@ -4169,11 +4171,11 @@ paths:
                   type: string
       responses:
         '200':
-          description: 密码已改好；data 为 null 时这台设备没换上新的登录，要用新密码登录
+          description: 密码已改好，这台也要用新密码重新登录
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PasswordSetResponse'
+                $ref: '#/components/schemas/PasswordChangedResponse'
         '400':
           description: 新密码不合要求（field = password）
           content:
@@ -12533,7 +12535,7 @@ components:
     PasswordSetResponse:
       type: object
       additionalProperties: false
-      required: [message, data, endedSessions, sessionsKept, programsKept]
+      required: [message, data, sessionsKept, programsKept]
       properties:
         message:
           type: string
@@ -12541,16 +12543,25 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/SessionData'
-        endedSessions:
-          type: integer
-          minimum: 0
-          description: 别处退出了几条登录
         sessionsKept:
           type: boolean
           description: 密码已经换好了，但以前的登录没退出成、可能还能用：再调一次 endOtherLogins
         programsKept:
           type: boolean
           description: 连着的外部程序可能没断干净：密码已经换好了，再调一次 disconnectAllOwnPrograms
+    PasswordChangedResponse:
+      type: object
+      additionalProperties: false
+      required: [message, sessionsKept, programsKept]
+      properties:
+        message:
+          type: string
+        sessionsKept:
+          type: boolean
+          description: 密码已经改好了，但以前的登录没退出成、可能还能用：登录之后调 endOtherLogins
+        programsKept:
+          type: boolean
+          description: 连着的外部程序可能没断干净：登录之后调 endOtherLogins 或 disconnectAllOwnPrograms
     EndedLogins:
       type: object
       additionalProperties: false
