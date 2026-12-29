@@ -312,7 +312,7 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # 然后�
 | `agent.kubelet.enabled` | `true` | Pod 与容器用了多少 CPU、内存，存储卷用了多少，由每个 Agent 向自己那台节点的 kubelet 读；`false` 时不采，Agent 也就没有任何 Kubernetes 账号 |
 | `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用的入口指标；目前只支持 Cilium 的 Gateway API。Gateway 在哪个命名空间都行；Cilium 自己要装在 `kube-system`，Envoy 单独跑成一个 DaemonSet（`cilium-envoy`），指标端口是 9964，这些都是 Cilium 装出来的默认样子 |
 | `station.collector.scrape.ciliumDrops` | `false` | 各节点丢了多少包、为什么，来自 Cilium 的 Hubble（要先打开它的 `drop` 指标）；只作参考，不会告警 |
-| `master.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如[用外部账号登录](#用外部账号登录) |
+| `master.extraEnv` | `[]` | [配置参考](#配置参考)里的任何变量，如[用外部账号登录](#用外部账号登录)、[发件服务器](#成员与密码)。密码用 `valueFrom` 从自己的 Secret 里取 |
 
 #### 用已有的 node_exporter
 
@@ -735,6 +735,7 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 | `MASTER_OIDC_DISPLAY_NAME` | 否 | `SSO` | 登录按钮上的名字 |
 | `MASTER_OIDC_IDENTITY_KEY` | 否 | 与 issuer 相同 | 外部账号记在哪个签发方名下。只有那边换了 issuer 时才用填 |
 | `MASTER_OIDC_PROVIDERS` | 否 | - | 同时开几家时，它们的上游名，逗号分隔。每一家有自己的 `MASTER_OIDC_<名>_ISSUER`、`_CLIENT_ID`、`_CLIENT_SECRET`（三项必填）、`_DISPLAY_NAME`、`_IDENTITY_KEY`、`_TRUSTED_DOMAINS` 与 `_REAUTH_DAYS`。不能和上面只有一家时的变量一起用 |
+| `MASTER_SMTP_HOST`、`MASTER_SMTP_PORT`、`MASTER_SMTP_USERNAME`、`MASTER_SMTP_PASSWORD`、`MASTER_SMTP_FROM` | 否 | - | 寄验证码与通知用的发件服务器，代替 **设置 → 通知** 里的那一个，见[成员与密码](#成员与密码)。五项都写，或都不写：缺一项、有一项是空的或写得不对，主控起不来，并写明是哪一项。只在加密之后才寄：端口 `587` 用 STARTTLS，别的端口一连上就要是 TLS |
 | `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Station 令牌的校验：`off` / `warn` / `enforce`，其他值启动失败 |
 | `MASTER_BOOTSTRAP_CLUSTER_ID`、`MASTER_BOOTSTRAP_AGENT_TOKEN` | 否 | - | 首次启动时登记一个集群，它的 Station 不用先登录签发令牌就能连上；安装包用它。两个一起给，或都不给。令牌是 `atlk_` 后面至少 43 个字母、数字、`-` 或 `_`。登记过集群之后不再起作用 |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | 否 | 见配置 | 单份快照的大小上限 |
@@ -772,6 +773,27 @@ Master 以用户 10001（组 10001）运行，这个卷要让它写得进；以�
 **密码由本人自己设。** 第一次来与忘了密码是同一件事：在登录页点 **第一次来，或忘了密码**，邮箱会收到 6 位验证码，10 分钟内有效、只能用一次；填上它，设一个密码，就登录进来了。这个邮箱在不在名单里，页面上看到的都一样。密码至少 12 个字符，太常见的不收。设了新密码，这个人以前的登录全部退出，连着的外部程序也断开。在 **我的账号** 里改密码也凭寄到自己邮箱的验证码，改完正在用的这个浏览器也要重新登录。管理员看不到、设不了、改不了别人的密码。
 
 **寄验证码要有发件服务器。** 用的是 **设置 → 通知** 里的那一个，和通知邮件共用；最近寄的几封寄成没有，也在那一页看。它只有管理员能改，改之前会再确认一次是你本人：换了它的人，收得到寄给别人的验证码。每种信一个小时最多寄 60 封。还没注册的人收不到验证码、或验证码总说不对时，管理员可以在 **设置 → 成员** 里他那一行的「⋯」给一条链接，用来设第一个密码。没配发件服务器时只有这一条路，登录页也不提供验证码。链接只显示一次、只能用一次，24 小时内有效；拿到它的人就能登录成那个人，所以给出之前会再确认一次是你本人。没配发信时，在 **我的账号** 里改密码凭旧密码；忘了的，由管理员点 **让他重新注册**，再给他一条这样的链接，管理员自己忘了只能用下面的命令。没有邮箱的账号（比如最初的管理员）一直是这样；可以自己在 **我的账号** 里补一个邮箱，普通成员也可以由管理员填上。
+
+**发件服务器也可以由部署配置给**，账号就和别的密钥放在一起。用安装包时，用户名与密码放进自己的 Secret，其余写进 values：
+
+```bash
+kubectl -n atlhyper create secret generic atlhyper-smtp \
+  --from-literal=username='<用户名>' --from-literal=password='<密码>'
+```
+
+```yaml
+master:
+  extraEnv:
+    - { name: MASTER_SMTP_HOST, value: smtp.example.com }
+    - { name: MASTER_SMTP_PORT, value: "587" }
+    - { name: MASTER_SMTP_FROM, value: noreply@example.com }
+    - name: MASTER_SMTP_USERNAME
+      valueFrom: { secretKeyRef: { name: atlhyper-smtp, key: username } }
+    - name: MASTER_SMTP_PASSWORD
+      valueFrom: { secretKeyRef: { name: atlhyper-smtp, key: password } }
+```
+
+这时用的是它，不是 **设置 → 通知** 里的那一个。那一页照样看得到服务器、端口、发件地址与最近寄的几封，看不到用户名，谁都不能在那里改。以前在那里填过的留着，去掉这几个变量就又用回它。`MASTER_SMTP_FROM` 要是这个账号能用来发信的地址。主控只在启动时读这些，改了 Secret 之后要重启它。
 
 **有人换了邮箱。** 邮箱是名单的一部分，由管理员在名单里改，本人改不了。改完之后他在各处的登录全部退出，旧密码或原来的外部账号不能再用，要用新邮箱重新注册一次；账号、等级和记录都还在。旧邮箱会收到一封通知。管理员的邮箱不能由别人改，要先把他降级。
 
