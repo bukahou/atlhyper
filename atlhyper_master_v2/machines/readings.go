@@ -2,10 +2,15 @@ package machines
 
 import (
 	"sync"
+	"time"
 
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
+
+// readingWhileHeard 最近这么久之内还收到过它的数据，快照里的指标才当成它现在的。停下来之后 Station 还会列着它几分钟，
+// 只是各项按各自的回看时间一样样查不到了：那时的是残缺的，不能盖掉最后一次完整的
+const readingWhileHeard = time.Minute
 
 // readings 各台最近一次的指标：没有声音之后快照里就没有它了，还要说得出磁盘最后是多少。只在内存里
 type readings struct {
@@ -23,7 +28,11 @@ func (s *Service) EnrichSnapshot(clusterID string, snap *cluster.ClusterSnapshot
 	if s.readings.last == nil {
 		s.readings.last = map[string]*metrics.NodeMetrics{}
 	}
+	now := s.now()
 	for _, m := range s.registry.list(clusterID) {
+		if now.Sub(m.LastSeenAt) > readingWhileHeard {
+			continue
+		}
 		for i := range snap.OTel.Machines {
 			if snap.OTel.Machines[i].NodeName == m.Name {
 				reading := snap.OTel.Machines[i]
