@@ -74,13 +74,17 @@ func buildNodeViews(snap *cluster.ClusterSnapshot, readings []metrics.NodeMetric
 }
 
 // nodeUsage 有几台、平均与最高；还没有时为 nil。没有装遥测时平均只算量到用量的节点（一台都没有就是没有，不给 0%），在线按 K8s 的就绪数。
-// 装了而一台都没有读数时，报上来的是全零的概览：平均与最高给空，有几台、几台在线按 K8s 的
+// 装了而一台都没有读数时（报上来的是全零的概览，或存储还没就绪没查到）：平均与最高给空，有几台、几台在线按 K8s 的
 func nodeUsage(snap *cluster.ClusterSnapshot, readings []metrics.NodeMetrics) *model.NodeUsage {
 	if !snap.TelemetryNotInstalled() {
-		if snap == nil || snap.OTel == nil || snap.OTel.MetricsSummary == nil {
+		if snap == nil || snap.OTel == nil {
 			return nil
 		}
-		if snap.OTel.MetricsSummary.TotalNodes == 0 {
+		unread := snap.OTel.Unread(cluster.OTelSignalNodeMetrics)
+		if snap.OTel.MetricsSummary == nil && !unread {
+			return nil
+		}
+		if unread || snap.OTel.MetricsSummary.TotalNodes == 0 {
 			return &model.NodeUsage{TotalNodes: nodesInK8s(snap), OnlineNodes: nodesReady(snap)}
 		}
 		usage := model.NodeUsageOf(*snap.OTel.MetricsSummary)

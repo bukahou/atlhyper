@@ -61,7 +61,6 @@ export const statesEn: typeof statesZh = {
   },
   demoBanner: "This page shows demo data. {need}. {hint}",
   stale: "Stale data · last updated {time}",
-  staleNever: "Stale data · this source has never sent any",
   collection: {
     reused: "Not collected this round. Showing data from {time}.",
     reusedUnknown: "Not collected this round. Showing earlier data.",

@@ -3,8 +3,6 @@
 package core
 
 import (
-	"slices"
-
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/model_v3/cluster"
 )
@@ -19,11 +17,9 @@ func isK8sOnlyEntity(entityKey string) bool {
 	return false
 }
 
-// listsMissing 服务、入口、日志这几路里，这一轮有没有哪一路一份都没有（没查到，也没有上一份可沿用）：列表空着不等于它们都不在了
+// listsMissing 服务、入口、日志这几路里，这一轮有没有哪一路一份都没有：列表空着不等于它们都不在了
 func listsMissing(otel *cluster.OTelSnapshot) bool {
-	return slices.ContainsFunc(otel.StaleSignals, func(k cluster.StaleKind) bool {
-		return k.Unavailable && (k.Kind == cluster.OTelSignalAPMServices || k.Kind == cluster.OTelSignalIngressSLO || k.Kind == cluster.OTelSignalLogs)
-	})
+	return otel.Unread(cluster.OTelSignalAPMServices) || otel.Unread(cluster.OTelSignalIngressSLO) || otel.Unread(cluster.OTelSignalLogs)
 }
 
 // extractActiveEntityKeys 从快照中提取当前所有活跃实体的 entityKey 集合；

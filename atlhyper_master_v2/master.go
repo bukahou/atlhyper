@@ -404,7 +404,7 @@ func NewMaster() (*Master, error) {
 	q := query.NewQueryService(query.QueryServiceDeps{
 		AIToolView: toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
 		About:      query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
-		LogGaps:    logGaps, Clocks: clocks, ChangeEventRepo: db.ChangeEvents, WatchStart: db.ClusterWatch,
+		LogGaps:    logGaps, Clocks: clocks, Telemetry: telemetryGaps, ChangeEventRepo: db.ChangeEvents, WatchStart: db.ClusterWatch,
 		ActionPlanRepo: db.ActionPlans,
 
 		// 故障链证据在快照之外的几样数：探测、经 Agent 的接口与语句统计和日志、剖析、容量

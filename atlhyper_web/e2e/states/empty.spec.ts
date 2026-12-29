@@ -81,6 +81,22 @@ test("有一类数据从来没有过：说怎么才会有，不说成这段时�
   await expect(page.getByText(never.metrics).first()).toBeVisible();
 });
 
+test("存监控数据的库还没就绪：写连不上数据源，不说成没有服务、没接链路、集群还没上报；K8s 的照常", async ({ page, app, backend, t }) => {
+  const fresh = sessionData["GET /api/v2/observe/freshness"];
+  backend.on("GET /api/v2/observe/freshness", { ...fresh, data: { ...fresh.data, collectorHealthy: false, signals: fresh.data.signals.map((s) => (s.signal === "k8s" ? s : { ...s, status: "stale" as const, lastDataAt: undefined, lagSeconds: 0 })) } });
+  for (const key of ["GET /api/v2/observe/services", "GET /api/v2/observe/services/map", "GET /api/v2/observe/metrics/nodes", "GET /api/v2/observe/metrics/nodes/{name}"] satisfies RouteKey[]) {
+    backend.on(key, (() => new Failure(404, { error: "not ready", code: "no_snapshot" })) as never);
+  }
+  const wrong = [t.ui.states.noSnapshot, t.ui.services.empty, t.ui.services.untraced.empty, t.ui.states.never.traces, t.ui.states.never.metrics, t.ui.infra.node.notFound];
+  for (const path of [paths.services(), paths.infra(), paths.node("node-2")]) {
+    await app.open(path);
+    await expect(page.locator("#content").getByText(t.observeFailure.unavailable).first(), path).toBeVisible();
+    for (const text of wrong) await expect(page.locator("#content").getByText(text), `${path}：${text}`).toHaveCount(0);
+  }
+  await app.open(paths.resources("pod"));
+  await expect(page.locator("#content").getByText(t.observeFailure.unavailable)).toHaveCount(0);
+});
+
 /** 符合条件的请求回一份改过的（通常是空的），其余照旧 */
 function when<K extends RouteKey>(backend: FakeBackend, key: K, matches: (r: FakeRequest) => boolean, change: object) {
   const normal = defaultData[key] as object | ((r: FakeRequest) => object);

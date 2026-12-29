@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 一块内容没取到：说没取到（⛔ 不说成没有）、给原因与「重试」。断着时说连不上（连上后自己刷新），集群还没上报时说还没上报。
+ * 一块内容没取到：说没取到（⛔ 不说成没有）、给原因与「重试」。断着时说连不上（连上后自己刷新），集群还没上报时说还没上报；
+ * 集群在上报、是存监控数据的库断了的，说数据停在几点或连不上数据源。
  * QueryBlock 用它；不经 QueryBlock 画的块（图、列表、一行字）直接用，占一行的给 line。
  * 收到的内容和这一版对不上时照画不出来的块处理（登记着，好了就自己恢复）。
  */
@@ -16,6 +17,7 @@ import { Empty } from "@/ui/primitives/layout";
 import { Unreadable } from "./BlockBoundary";
 import { ConnectionLost } from "./Connection";
 import { NoTelemetry, useNoTelemetry } from "./NoTelemetry";
+import { useSignalStale } from "./Stale";
 
 /** 取数失败的那一份查询：要它的错误与重取 */
 export interface FailedQuery {
@@ -37,6 +39,7 @@ export function LoadFailed({ query, line, what }: { query: FailedQuery; line?: b
   const down = useConnectionStore((st) => st.down);
   const reason = useFailureReason(query.error);
   const noTelemetry = useNoTelemetry();
+  const stale = useSignalStale("metrics");
   const lineText = (title: string, retry: () => void) => (
     <span className="load-failed">
       {title} <button type="button" className="ed-link" onClick={retry}>{t.ui.common.retry}</button>
@@ -48,7 +51,7 @@ export function LoadFailed({ query, line, what }: { query: FailedQuery; line?: b
   if (observeFailureCode(query.error) === "not_configured" || (noTelemetry && noSnapshot)) {
     return line ? <span className="mut2">{s.noTelemetryShort}</span> : <NoTelemetry />;
   }
-  if (noSnapshot) return line ? <span className="mut2">{s.noSnapshot}</span> : <Empty>{s.noSnapshot}</Empty>;
+  if (noSnapshot) return line ? <span className="mut2">{stale ?? s.noSnapshot}</span> : <Empty>{stale ?? s.noSnapshot}</Empty>;
   if (line) return down ? <span className="load-failed">{s.connection.title}</span> : lineText(what ?? s.loadFailed, () => void query.refetch());
   if (down) return <div className="card-bd"><ConnectionLost /></div>;
   return (

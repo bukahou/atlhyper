@@ -4867,7 +4867,7 @@ export interface components {
             data: components["schemas"]["FreshnessResponse"];
         };
         /**
-         * @description live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据；clock_skew 数据时刻比主控现在还晚一分钟以上（来源时钟异常，不算新鲜）；silent 只用于日志：断流——超时、也超过这个集群日志平时（最近 24 小时）最长的空档，而链路还在来（有请求）；在平时的空档以内（本来就少打日志）、或主控启动后还没连续看满 24 小时时给 idle；not_installed 这个集群没有装遥测（采集器与存储），链路、日志、指标、SLO 本来就没有
+         * @description live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了，或存监控数据的库查不了；absent 从没有过数据；clock_skew 数据时刻比主控现在还晚一分钟以上（来源时钟异常，不算新鲜）；silent 只用于日志：断流——超时、也超过这个集群日志平时（最近 24 小时）最长的空档，而链路还在来（有请求）；在平时的空档以内（本来就少打日志）、或主控启动后还没连续看满 24 小时时给 idle；not_installed 这个集群没有装遥测（采集器与存储），链路、日志、指标、SLO 本来就没有
          * @enum {string}
          */
         FreshnessStatus: "live" | "idle" | "stale" | "absent" | "clock_skew" | "silent" | "not_installed";
@@ -4963,7 +4963,7 @@ export interface components {
             signals: {
                 /** @enum {string} */
                 signal: "metrics" | "traces" | "logs" | "slo" | "k8s";
-                /** @description RFC 3339；从未有数据时不给 */
+                /** @description RFC 3339；从未有数据、库查不了又不知道最后一条在什么时候时不给 */
                 lastDataAt?: string;
                 /** Format: int64 */
                 lagSeconds: number;
@@ -23258,7 +23258,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 这个集群还没有快照（有快照但没有链路数据时是 200 + 空列表） */
+            /** @description 这个集群还没有快照（有快照但没有链路数据时是 200 + 空列表）；存监控数据的库还没就绪、没查到时是 no_snapshot */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -23318,7 +23318,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 这个集群还没有快照（有快照但没有拓扑数据时是 200 + 空图） */
+            /** @description 这个集群还没有快照（有快照但没有拓扑数据时是 200 + 空图）；存监控数据的库还没就绪、没查到时是 no_snapshot */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { uiZh } from "@/i18n/locales/ui-zh";
 import { uiJa } from "@/i18n/locales/ui-ja";
+import { zh } from "@/i18n/locales/zh";
 
 type Status = "live" | "idle" | "stale" | "absent" | "clock_skew" | "silent" | "not_installed";
 const state = vi.hoisted(() => ({ ja: false, isError: false, data: undefined as unknown }));
@@ -120,6 +121,14 @@ describe.each([false, true])("顶栏与弹层（日文 %s）", (ja) => {
     const p = pop();
     expect(p).toContain(text.pops.quiet);
     expect(p).toContain(text.pops.logsSilent);
+  });
+  it("存储还没就绪、不知道最后是什么时候：写连不上数据源、标黄，不说成还没有数据", () => {
+    state.ja = ja;
+    state.data = { ...freshness("live", [{ signal: "metrics", status: "stale" }, { signal: "traces", status: "stale" }]), collectorHealthy: false };
+    const p = pop();
+    expect(p.split(zh.observeFailure.unavailable).length - 1).toBe(2);
+    expect(p).toContain("dot warn");
+    expect(p).not.toContain(`<em>${text.pops.freshNever}</em>`);
   });
   it("对照：K8s 正常：实时 · 多久前更新；指标在更新", () => {
     state.ja = ja;

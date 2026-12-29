@@ -35,12 +35,16 @@ func NewServicesQuery(store datahub.Store, aiopsEngine aiops.Engine) *ServicesQu
 	return &ServicesQuery{store: store, aiopsEngine: aiopsEngine}
 }
 
-// ListServiceRows 服务列表；集群还没有快照时返回 (nil, nil)，有快照但没有链路数据时是空列表（没有数据 ≠ 取数失败）。
+// ListServiceRows 服务列表；集群还没有快照时返回 (nil, nil)，有快照但没有链路数据时是空列表（没有数据 ≠ 取数失败），
+// 存储还没就绪、没查到时 model.ErrSnapshotNotReady。
 // env 为 nil = 全部环境；指向一个值 = 只列这个环境的行（空串 = 未标环境）
 func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow, env *string) (*model.ServiceListView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return nil, err
+	}
+	if apmUnread(snap, win, cluster.OTelSignalAPMServices) {
+		return nil, model.ErrSnapshotNotReady
 	}
 	window := apmDataWindow(snap, win)
 	snap = withAPMWindow(snap, win)

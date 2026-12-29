@@ -5,18 +5,19 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
 
 // ListNodeMetricsViews 节点指标附上派生值与等级（阈值见 metrics_thresholds.go）。
-// 集群还没有快照时返回 model.ErrSnapshotNotReady；在上报、只是一台节点都没有读数时是空的一张表。
+// 集群还没有快照、存储还没就绪时返回 model.ErrSnapshotNotReady；在上报、只是一台节点都没有读数时是空的一张表。
 func (q *OTelQuery) ListNodeMetricsViews(_ context.Context, clusterID string) ([]model.NodeMetricsView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil {
 		return nil, err
 	}
 	readings := nodeReadings(snap)
-	if readings == nil && (snap == nil || snap.OTel == nil) {
+	if readings == nil && (snap == nil || snap.OTel == nil || snap.OTel.Unread(cluster.OTelSignalNodeMetrics)) {
 		return nil, model.ErrSnapshotNotReady
 	}
 	return buildNodeViews(snap, readings), nil
