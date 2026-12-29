@@ -104,8 +104,8 @@ export const paths = {
     withQuery("/settings/code", { tab: tab && tab !== "services" ? tab : undefined, ns: service?.namespace, svc: service?.name, env: service ? service.env || undefined : undefined }),
   /** 登录页；next = 登录后回到哪（只认新界面里的地址） */
   login: (next?: string) => (next ? `${ui("/login")}?next=${encodeURIComponent(next)}` : ui("/login")),
-  /** 凭设定码设密码的页面（主控生成的地址也指着它，登录名与码在 # 后面） */
-  setPassword: () => ui("/set-password"),
+  /** 设密码：第一次来、忘了密码（主控生成的注册链接也指着它，登录名与码在 # 后面）；next 同上 */
+  setPassword: (next?: string) => withQuery("/set-password", { next }),
   /** 允许外部程序连接的页面；request = 这次连接（授权端点给的，登录之后回来接着走） */
   connect: (request?: string) => withQuery("/connect", { request }),
   /** 我的账号 */

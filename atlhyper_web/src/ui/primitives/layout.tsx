@@ -103,11 +103,11 @@ export function Tabs<T extends string>({ tabs, value, onChange, className }: { t
   );
 }
 
-/** 弹窗与说明里的提示：普通（锁）、要注意（三角）、出错 */
-export function Note({ tone = "", icon, children }: { tone?: "" | "warn" | "crit"; icon?: IconName; children: ReactNode }) {
+/** 弹窗与说明里的提示：普通（锁）、告诉一件事（淡蓝底）、要注意（三角）、出错 */
+export function Note({ tone = "", icon, children }: { tone?: "" | "acc" | "warn" | "crit"; icon?: IconName; children: ReactNode }) {
   return (
     <p className={`mnote ${tone}`}>
-      <Icon name={icon ?? (tone ? "alert" : "lock")} />
+      <Icon name={icon ?? (tone === "acc" ? "info" : tone ? "alert" : "lock")} />
       <span>{children}</span>
     </p>
   );

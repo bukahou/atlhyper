@@ -2,7 +2,9 @@
  * 会话级数据的取数描述（全站只需要一份）
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { acceptSetupCode, confirmIdentity, getAccountRules, getAuthProviders, login, takeRefusedAccount } from "@/api/auth";
+import {
+  acceptSetupCode, confirmIdentity, finishOwnEmail, finishPassword, getAccountRules, getAuthProviders, login, renameOwnAccount, sendOwnPasswordCode, startOwnEmail, startPassword, takeRefusedAccount,
+} from "@/api/auth";
 import { getClusterList } from "@/api/cluster";
 import { useAuthStore } from "@/store/authStore";
 import type { LoginRequest } from "@/types/auth";
@@ -47,27 +49,65 @@ export function refusedAccountQuery(enabled: boolean) {
   });
 }
 
-/** 登录与密码的规则（密码几位、设定码管多久、错几次起锁）：不随时间变 */
+/** 登录与密码的规则（密码几位、错几次起锁、能不能寄验证码）。管理员配好或去掉发信时会变，用到时隔一会儿就再问 */
 export function accountRulesQuery() {
   return queryOptions({
     queryKey: sessionKeys.accountRules(),
     queryFn: async ({ signal }) => (await getAccountRules(signal)).data.data,
-    staleTime: Infinity,
+    staleTime: REFRESH.slow,
   });
 }
 
 /** 交密码的几个：用完马上从缓存里丢掉（缓存留着提交的内容） */
 const FORGET_AT_ONCE = { gcTime: 0 } as const;
 
-/** 凭设定码设密码。session 为 null = 设好了，但这台没登录上，要用新密码登录 */
+type PasswordSet = Awaited<ReturnType<typeof acceptSetupCode>>;
+
+/** session 为 null = 设好了，但这台没登录上，要用新密码登录 */
+const passwordSet = ({ data: { data, sessionsKept, programsKept } }: PasswordSet) => ({ session: data, sessionsKept, programsKept });
+
+/** 凭注册链接里的码设密码 */
 export function acceptSetupCodeMutation() {
   return mutationOptions({
     ...FORGET_AT_ONCE,
-    mutationFn: async (request: Parameters<typeof acceptSetupCode>[0]) => {
-      const { data, sessionsKept, programsKept } = (await acceptSetupCode(request)).data;
-      return { session: data, sessionsKept, programsKept };
-    },
+    mutationFn: async (request: Parameters<typeof acceptSetupCode>[0]) => passwordSet(await acceptSetupCode(request)),
   });
+}
+
+/** 第一次来、忘了密码：往这个邮箱寄验证码。交回隔几秒能再寄、码管几分钟 */
+export function startPasswordMutation() {
+  return mutationOptions({ mutationFn: async (request: Parameters<typeof startPassword>[0]) => (await startPassword(request)).data.data });
+}
+
+/** 凭验证码设密码 */
+export function finishPasswordMutation() {
+  return mutationOptions({
+    ...FORGET_AT_ONCE,
+    mutationFn: async (request: Parameters<typeof finishPassword>[0]) => passwordSet(await finishPassword(request)),
+  });
+}
+
+/** 改自己的密码，先往自己的邮箱寄验证码 */
+export function sendOwnPasswordCodeMutation() {
+  return mutationOptions({ mutationFn: async (language: Parameters<typeof sendOwnPasswordCode>[0]) => (await sendOwnPasswordCode(language)).data.data });
+}
+
+/** 改了自己账号上的东西：重读是谁、还能改哪几样 */
+const reloadMe = () => useAuthStore.getState().refreshMe();
+
+/** 改自己的名字 */
+export function renameOwnAccountMutation() {
+  return mutationOptions({ mutationFn: async (name: string) => void (await renameOwnAccount(name)), onSuccess: reloadMe });
+}
+
+/** 没有邮箱的账号补一个：先往这个邮箱寄验证码 */
+export function startOwnEmailMutation() {
+  return mutationOptions({ mutationFn: async (request: Parameters<typeof startOwnEmail>[0]) => (await startOwnEmail(request)).data.data });
+}
+
+/** 再交验证码，补上 */
+export function finishOwnEmailMutation() {
+  return mutationOptions({ mutationFn: async (request: Parameters<typeof finishOwnEmail>[0]) => void (await finishOwnEmail(request)), onSuccess: reloadMe });
 }
 
 /** 改自己的密码。改好了这台也回到访客，由根部带去登录页（app/providers 的 SessionExpiryNotice） */
