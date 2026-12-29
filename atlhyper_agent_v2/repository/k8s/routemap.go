@@ -12,9 +12,10 @@
 //	   而指标标签是各实现自己决定的，等于把域名维度也绑死在实现上。
 //	② 完整：一个服务挂多域名时路由资源能全部表达，指标标签只能带一个。
 //
-// 支持两种标准路由资源，按集群实际使用情况择一或并存：
-//   - Gateway API HTTPRoute（当前集群使用）
+// 认三种路由资源，择一或并存：
+//   - Gateway API HTTPRoute
 //   - 原生 Ingress（Nginx / Traefik 等传统 ingress 控制器）
+//   - Traefik 自己的 IngressRoute（见 ingressroute.go）
 package k8s
 
 import (
@@ -29,7 +30,6 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/dynamic"
-	"k8s.io/client-go/rest"
 
 	"AtlHyper/model_v3/cluster"
 	slomodel "AtlHyper/model_v3/slo"
@@ -44,7 +44,7 @@ type RouteEntry struct {
 	Hostnames []string
 	// Backends 是后端服务标识，格式 "namespace/service"，与 SLO 的 serviceKey 一致。
 	Backends []string
-	// Parents HTTPRoute 挂在哪些 Gateway 上（Ingress 没有）；PlainHTTP 是 Ingress 没给这个域名写 tls 段。
+	// Parents HTTPRoute 挂在哪些 Gateway 上（别的没有）；PlainHTTP 是 Ingress 没给这个域名写 tls 段，或 IngressRoute 只挂在不加密的入口上。
 	// 两项都只用来判断声明里有没有 TLS（见 PlainHTTPHosts）
 	Parents   []GatewayRef
 	PlainHTTP bool
@@ -135,32 +135,39 @@ var httpRouteGVR = schema.GroupVersionResource{
 	Resource: "httproutes",
 }
 
-// FetchHTTPRoutes 列出全集群 HTTPRoute 并归约为 RouteEntry。
-//
-// 集群未安装 Gateway API 时返回空切片而非错误 —— 该情形下 ingress 多半由
-// 原生 Ingress 承担，调用方会退回 FetchIngressRoutes。
-func FetchHTTPRoutes(ctx context.Context, cfg *rest.Config) ([]RouteEntry, error) {
-	if cfg == nil {
-		return nil, nil
-	}
-	dyn, err := dynamic.NewForConfig(cfg)
-	if err != nil {
-		return nil, fmt.Errorf("create dynamic client: %w", err)
-	}
-
+// listHTTPRoutes 列出全集群 HTTPRoute；没装 Gateway API 时为空，不是错误
+func listHTTPRoutes(ctx context.Context, dyn dynamic.Interface) ([]unstructured.Unstructured, error) {
 	list, err := dyn.Resource(httpRouteGVR).Namespace("").List(ctx, metav1.ListOptions{})
 	if err != nil {
 		if apierrors.IsNotFound(err) || meta.IsNoMatchError(err) {
-			return nil, nil // 集群未装 Gateway API
+			return nil, nil
 		}
 		return nil, fmt.Errorf("list httproutes: %w", err)
 	}
+	return list.Items, nil
+}
 
-	entries := make([]RouteEntry, 0, len(list.Items))
-	for i := range list.Items {
-		entries = append(entries, httpRouteToEntry(&list.Items[i]))
+// backendsOfHTTPRoute 一条 HTTPRoute 各条规则里的后端，带着在那条规则里是第几个
+func backendsOfHTTPRoute(u *unstructured.Unstructured) httpRouteBackends {
+	out := httpRouteBackends{namespace: u.GetNamespace(), name: u.GetName()}
+	rules, _, _ := unstructured.NestedSlice(u.Object, "spec", "rules")
+	for _, r := range rules {
+		rule, ok := r.(map[string]any)
+		if !ok {
+			continue
+		}
+		refs, _, _ := unstructured.NestedSlice(rule, "backendRefs")
+		for i, b := range refs {
+			ref, ok := b.(map[string]any)
+			if !ok {
+				continue
+			}
+			if name, _, _ := unstructured.NestedString(ref, "name"); name != "" {
+				out.backends = append(out.backends, indexedBackend{namespace: refNamespace(ref, out.namespace), name: name, index: i})
+			}
+		}
 	}
-	return entries, nil
+	return out
 }
 
 // httpRouteToEntry 从 HTTPRoute 的 unstructured 形态抽取域名与后端。

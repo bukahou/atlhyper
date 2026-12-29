@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/config"
 	"AtlHyper/atlhyper_agent_v2/model"
+	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/testutil/mock"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
@@ -767,6 +768,9 @@ type fakeRoutes struct {
 
 func (f fakeRoutes) GetServiceHostMap(context.Context) (map[string]string, error) { return nil, nil }
 func (f fakeRoutes) ProbeHosts(context.Context) (map[string]bool, error)          { return nil, nil }
+func (f fakeRoutes) BackendNames(context.Context) (repository.BackendNames, error) {
+	return nil, nil
+}
 func (f fakeRoutes) GetHostBackends(context.Context) (map[string][]string, error) {
 	return f.hostBackends, nil
 }

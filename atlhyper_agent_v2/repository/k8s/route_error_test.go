@@ -27,11 +27,14 @@ func (failingIngresses) Get(context.Context, string, string) (*cluster.Ingress, 
 
 // 一类路由读失败：交出错误（调用方沿用上一次），不交一份少了一批域名的路由
 func TestRouteRepository_ReadFailureIsAnError(t *testing.T) {
-	r := NewRouteRepository(noRestClient{}, failingIngresses{})
+	r := NewRouteRepository(noRestClient{}, failingIngresses{}, nil)
 	if _, err := r.GetHostBackends(context.Background()); err == nil {
 		t.Error("Ingress 读失败时 GetHostBackends 应返回错误")
 	}
 	if _, err := r.GetServiceHostMap(context.Background()); err == nil {
 		t.Error("Ingress 读失败时 GetServiceHostMap 应返回错误")
+	}
+	if _, err := r.BackendNames(context.Background()); err == nil {
+		t.Error("Ingress 读失败时 BackendNames 应返回错误")
 	}
 }
