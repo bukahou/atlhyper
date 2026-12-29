@@ -34,7 +34,8 @@ func sendMachines(t *testing.T, now time.Time) {
 	for key, value := range map[string]any{"net.host.name": nodeName, "host.name": nodeName, "server.address": nodeName, "service.instance.id": nodeName, "service.name": "node-exporter"} {
 		claims[key] = value
 	}
-	const steps = 17 // 四分钟，每 15 秒一次，最后一次是刚才
+	now = now.Truncate(time.Minute) // 曲线按分钟分格：最后一格里只有一次采样，进了两遍的那台有两行
+	const steps = 17                // 四分钟，每 15 秒一次
 	for i := range steps {
 		at, n := now.Add(-time.Duration(steps-1-i)*15*time.Second), float64(i)
 		device, disk := map[string]any{"device": "eth0"}, map[string]any{"device": "sda"}

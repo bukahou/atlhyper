@@ -54,7 +54,7 @@ func diskFlushQuery() string {
 		)
 		WHERE TimeUnix >= last_at - INTERVAL %d SECOND
 		GROUP BY host, device, MetricName
-		HAVING count() >= 2 AND max(TimeUnix) >= now() - INTERVAL %d SECOND
+		HAVING `+TwoSamples+` AND max(TimeUnix) >= now() - INTERVAL %d SECOND
 		LIMIT %d`, gaugeCounterDelta, metricDiskFlushes, metricDiskFlushSeconds,
 		int64(diskFlushLookback/time.Second), int64(diskFlushWindow/time.Second)+1, int64(diskFlushStale/time.Second), maxDiskFlushRows)
 }
