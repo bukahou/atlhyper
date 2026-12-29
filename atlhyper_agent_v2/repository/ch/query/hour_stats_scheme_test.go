@@ -23,7 +23,7 @@ func TestHourStatsScheme(t *testing.T) {
 		got    string
 		want   map[int]string
 	}{
-		{"链路", apm.HourStatsScheme, print(hourServicesSQL("W"), hourOperationsSQL("W"), hourEdgesSQL("C", "P"), hourClientsSQL("W")), map[int]string{1: "c04c2ed6f1f5bcb4"}},
+		{"链路", apm.HourStatsScheme, print(hourServicesSQL("W"), hourOperationsSQL("W"), hourEdgesSQL("C", "P"), hourClientsSQL("W")), map[int]string{1: "6078a1e61a20f737"}},
 		{"日志", log.HourStatsScheme, print(hourLogLevelsSQL("W")), map[int]string{1: "90a7a1158d2043c1"}},
 	} {
 		if c.want[c.scheme] != c.got {

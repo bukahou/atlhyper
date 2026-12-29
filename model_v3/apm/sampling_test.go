@@ -37,13 +37,13 @@ func TestSpanWeight(t *testing.T) {
 // SQL 与 Go 认的是同一项；没有 tracestate 的不进那一串计算
 func TestSQLSpanWeight(t *testing.T) {
 	sql := SQLSpanWeight("t2.TraceState")
-	for _, want := range []string{"if(t2.TraceState = '', 1.,", "least(10000.,", "72057594037927936. / (72057594037927936 - ", "extract(concat(',', t2.TraceState), ',[ \t]*ot=([^,]*)')", "';th:([0-9a-f]{1,14})[; \t]')", ", 14, '0')"} {
+	for _, want := range []string{"if(t2.TraceState = '', 1.,", "least(10000.,", "72057594037927936. / (72057594037927936 - ", "extract(concat(',', t2.TraceState), ',[ \t]*ot=([^,]*)')", "';th:([0-9a-f]+)[; \t]')", ") > 14, 1.,", ", 14, '0')"} {
 		if !strings.Contains(sql, want) {
 			t.Errorf("SQL 里没有 %q：%s", want, sql)
 		}
 	}
-	if strings.ContainsAny(sql, `\?`) {
-		t.Errorf("SQL 里有反斜杠（ClickHouse 当成转义）或问号（驱动当成参数的位置）：%s", sql)
+	if strings.ContainsAny(sql, `\?{}`) {
+		t.Errorf("SQL 里有反斜杠（ClickHouse 当成转义）、问号（驱动当成参数的位置）或花括号（同一行里还有冒号时，驱动当成带名字的参数）：%s", sql)
 	}
 }
 

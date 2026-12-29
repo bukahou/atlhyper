@@ -22,9 +22,10 @@ const (
 	thresholdDigits = 14 // 56 位
 	thresholdRange  = 1 << 56
 	// otMember 在前面补一个逗号的 tracestate 里找 ot 那一项的值；threshold 再在前后各补一个分号的值里找 th。
-	// ClickHouse 与 Go 共用。⛔ 不写问号：查询的驱动把 SQL 里的每个问号都当成参数的位置，字符串里的也算
+	// ClickHouse 与 Go 共用。⛔ 不写问号：查询的驱动把 SQL 里的每个问号都当成参数的位置，字符串里的也算；
+	// ⛔ 也不写花括号：同一行里花括号中间有冒号，驱动就当成带名字的参数，整条查询失败。所以位数另外查
 	otMember  = ",[ \t]*ot=([^,]*)"
-	threshold = ";th:([0-9a-f]{1,14})[; \t]"
+	threshold = ";th:([0-9a-f]+)[; \t]"
 	// notSampled 抵的个数与 1 差不到这么多，当成没有采样
 	notSampled = 0.001
 )
@@ -38,7 +39,7 @@ func SpanWeight(traceState string) float64 {
 		return 1
 	}
 	digits := thresholdRegex.FindStringSubmatch(";" + ot[1] + ";")
-	if digits == nil {
+	if digits == nil || len(digits[1]) > thresholdDigits {
 		return 1
 	}
 	rejected, err := strconv.ParseUint(digits[1]+strings.Repeat("0", thresholdDigits-len(digits[1])), 16, 64)
@@ -53,7 +54,8 @@ func SpanWeight(traceState string) float64 {
 func SQLSpanWeight(column string) string {
 	digits := "extract(concat(';', extract(concat(',', " + column + "), '" + otMember + "'), ';'), '" + threshold + "')"
 	rejected := fmt.Sprintf("reinterpretAsUInt64(reverse(unhex(rightPad(%s, %d, '0'))))", digits, thresholdDigits)
-	return fmt.Sprintf("if(%s = '', 1., least(%d., %d. / (%d - %s)))", column, MaxSpanWeight, uint64(thresholdRange), uint64(thresholdRange), rejected)
+	return fmt.Sprintf("if(%s = '', 1., if(length(%s) > %d, 1., least(%d., %d. / (%d - %s))))",
+		column, digits, thresholdDigits, MaxSpanWeight, uint64(thresholdRange), uint64(thresholdRange), rejected)
 }
 
 // WeightOf 收到 received 个、估计一共 estimated 个：平均一个抵几个。没有采样为 0（不随数据传）

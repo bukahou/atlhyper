@@ -268,6 +268,9 @@ func (c *cannedClient) standIn(query string, args []any) (string, error) {
 }
 
 func (c *cannedClient) Query(ctx context.Context, query string, args ...any) (sdk.Rows, error) {
+	if err := refusedByDriver(query, args); err != nil {
+		return nil, err
+	}
 	standIn, err := c.standIn(query, args)
 	if err != nil {
 		return nil, err

@@ -28,6 +28,9 @@ type cannedRows struct {
 }
 
 func (c *cannedRows) Query(_ context.Context, q string, args ...any) (sdk.Rows, error) {
+	if err := refusedByDriver(q, args); err != nil {
+		return nil, err
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.queries, c.args = append(c.queries, q), append(c.args, args)
