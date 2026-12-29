@@ -6,8 +6,8 @@ import { fill, fillCount } from "@/ui/format/template";
 /** 新加一台时先选好的：系统日志警告以上、Docker 开着 */
 export const DEFAULT_COLLECT: MachineCollect = { logs: "warning", docker: true, files: [] };
 
-/** 看 Docker 要多装的那份程序多占多少（MB） */
-export const DOCKER_TAKES = { memory: 60, disk: 300 };
+/** 看 Docker 要换成大一些的程序、多跑一个，多占多少（MB） */
+export const DOCKER_TAKES = { memory: 45, disk: 150 };
 
 export function collectText(c: MachineCollect, t: Translations): string {
   const s = t.ui.machines.collect.said;

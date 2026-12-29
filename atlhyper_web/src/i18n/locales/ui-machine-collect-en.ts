@@ -9,7 +9,7 @@ export const machineCollectEn: typeof machineCollectZh = {
   logsHint: "The one systemd keeps, as shown by journalctl.",
   level: { warning: "Warnings and above", all: "Everything", off: "Off" },
   docker: "Docker containers, if the machine has any",
-  dockerHint: "Which ones there are, what they use, whether they stopped, and their logs. This reads the socket and the log files of Docker, which amounts to as much access as root has; leave it out if you don’t want that. It installs one more program that takes about {memory} MB of memory and {disk} MB of disk.",
+  dockerHint: "Which ones there are, what they use, whether they stopped, and their logs. This reads the socket and the log files of Docker, which amounts to as much access as root has; leave it out if you don’t want that. It installs a larger program and runs it a second time, which takes about {memory} MB more memory and {disk} MB more disk.",
   files: "Other log files",
   filesHint: "Absolute paths, one per line; * is allowed, for example /var/log/backup/*.log. The Collector runs as a user with few rights; what it cannot read is listed on the page of the machine.",
   problems: {

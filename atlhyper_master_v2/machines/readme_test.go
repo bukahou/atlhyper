@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// 说明书里说装了什么版本、要多少空闲、多久算没有声音、命令怎么写，与脚本、与这里的一样
+// 说明书里说装了什么版本、要多少空闲、多久算没有声音、几条命令怎么写，与脚本、与这里的一样
 func TestREADME_MatchesInstaller(t *testing.T) {
 	script := string(InstallScript())
 	setting := func(name string) string {
@@ -20,9 +20,9 @@ func TestREADME_MatchesInstaller(t *testing.T) {
 		return m[1]
 	}
 	facts := []string{
-		"node_exporter " + setting("NODE_EXPORTER_VERSION"), "OpenTelemetry Collector " + setting("COLLECTOR_VERSION"), setting("NEEDED_MB") + " MB",
+		"node_exporter " + setting("NODE_EXPORTER_VERSION"), "OpenTelemetry Collector " + setting("COLLECTOR_VERSION"), setting("NEEDED_MB") + " MB", setting("NEEDED_DOCKER_MB") + " MB",
 		"curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh && sudo sh atlhyper-machine.sh --to https://atlhyper.example.com --token atlm_",
-		"sudo sh atlhyper-machine.sh --remove",
+		"sudo sh atlhyper-machine.sh --remove", "sudo sh atlhyper-machine.sh --update", setting("RUN_COMMAND") + " sync-orders -- ", "sudo atlhyper-run --allow <",
 	}
 	minutes := map[string]string{"README.md": "After %d minutes", "docs/static/readme/README_zh.md": "满 %d 分钟", "docs/static/readme/README_ja.md": "%d 分たつと"}
 	for path, silent := range minutes {

@@ -9,7 +9,7 @@ export const machineCollectJa: typeof machineCollectZh = {
   logsHint: "systemd が保存しているもの（journalctl で見えるもの）です。",
   level: { warning: "警告以上", all: "すべて", off: "集めない" },
   docker: "Docker コンテナ（ある場合）",
-  dockerHint: "一覧、使用量、停止、ログ。Docker のソケットとログファイルを読むため、root と同じ大きさの権限を渡すことになります。気になる場合は外してください。プログラムがもう 1 つ入り、メモリ約 {memory} MB、ディスク約 {disk} MB が追加で必要です。",
+  dockerHint: "一覧、使用量、停止、ログ。Docker のソケットとログファイルを読むため、root と同じ大きさの権限を渡すことになります。気になる場合は外してください。大きめのプログラムに替わり、もう 1 つ起動するため、メモリ約 {memory} MB、ディスク約 {disk} MB が追加で必要です。",
   files: "ほかのログファイル",
   filesHint: "絶対パスを 1 行に 1 つ。* も使えます（例：/var/log/backup/*.log）。収集プログラムは権限の低いユーザーで動きます。読めないものはマシンのページに表示します。",
   problems: {
