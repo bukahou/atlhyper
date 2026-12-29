@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/database/repo"
+	"AtlHyper/atlhyper_master_v2/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -121,5 +123,25 @@ func TestUpdateNotifySMTP_ConfirmFirst(t *testing.T) {
 	}
 	if stored, _ := db.NotifySMTP.Get(t.Context()); stored != nil {
 		t.Errorf("不该存：%+v", stored)
+	}
+}
+
+// 由部署配置给的：谁来改、填得对不对都一样不给改，也不先要他确认是本人（确认了还是改不了）
+func TestUpdateNotifySMTP_DeployedIsRefused(t *testing.T) {
+	_, db := newNotifyTestService(t)
+	repo.Init(db, sqlite.NewDialect(), repo.WithDeployedNotifySMTP(&database.NotifySMTP{Host: "smtp.example.com", Port: 587, User: "placeholder-smtp-user", Password: notifyTestPassword, TLS: true, FromAddress: "noreply@example.com"}))
+	svc := NewNotifyService(NotifyRepos{SMTP: db.NotifySMTP}, NewRecentIdentity(justNow{}))
+	bad := smtpUpdateRequest("")
+	bad.Port = 0
+	for who, by := range map[string]model.Operator{"刚确认过": confirmedAdmin, "登录很久了": {UserID: 1, Kind: database.UserKindLocal, AuthenticatedAt: serviceAccountOpsNow.Add(-time.Hour)}} {
+		for _, req := range []*model.UpdateNotifySMTPRequest{smtpUpdateRequest("another-placeholder"), bad} {
+			if err := svc.UpdateNotifySMTP(t.Context(), by, req); !errors.Is(err, database.ErrNotifySMTPDeployed) {
+				t.Errorf("%s：%v", who, err)
+			}
+		}
+	}
+	var rows int
+	if err := db.Conn.QueryRow("SELECT COUNT(*) FROM notify_smtp").Scan(&rows); err != nil || rows != 0 {
+		t.Errorf("库里不该多出来：%d %v", rows, err)
 	}
 }

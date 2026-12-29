@@ -63,7 +63,7 @@ func NewReceiverNotifier(receiver *database.NotifyReceiver, smtpSettings *databa
 // ReceiverSender 把消息发给一个接收人：按它的类型与配置创建发送器并发送。
 // 邮件接收人每次发送时读一次全局发件设置（单行，读取很轻），改完设置立即生效。
 //
-// 返回的错误已经去掉凭据（Webhook 地址、SMTP 密码），可以直接写日志与送达记录；带着失败的类别（SendError）
+// 返回的错误已经去掉凭据（Webhook 地址、发件设置里的），可以直接写日志与送达记录；带着失败的类别（SendError）
 type ReceiverSender struct {
 	smtp SMTPSettingsReader
 }
@@ -88,10 +88,7 @@ func (s *ReceiverSender) Send(ctx context.Context, receiver *database.NotifyRece
 		return sendFailure(SendErrorConfig, err)
 	}
 	if err := notifier.Send(ctx, msg); err != nil {
-		secrets := ReceiverSecrets(receiver)
-		if smtpSettings != nil && smtpSettings.Password != "" {
-			secrets = append(secrets, smtpSettings.Password)
-		}
+		secrets := append(ReceiverSecrets(receiver), smtpSecrets(smtpSettings)...)
 		return sendFailure(ErrorKindOf(err), errors.New(ScrubSecrets(err.Error(), secrets...)))
 	}
 	return nil

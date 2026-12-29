@@ -66,6 +66,7 @@ export const MOCK_NOTIFY_RECEIVERS: NotifyReceiver[] = [
 /** 全局发件设置：已配置，发件地址留空（= 使用账号） */
 export const MOCK_NOTIFY_SMTP: NotifySMTP = {
   configured: true,
+  fromDeployment: false,
   host: "smtp.example.com",
   port: 587,
   user: "ops@example.com",

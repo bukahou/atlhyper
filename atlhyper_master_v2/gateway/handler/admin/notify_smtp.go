@@ -6,6 +6,9 @@ import (
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -20,7 +23,7 @@ func (h *NotifyHandler) GetSMTP(w http.ResponseWriter, r *http.Request) {
 	writeNotifyData(w, http.StatusOK, "获取成功", settings)
 }
 
-// UpdateSMTP 保存发件设置（整体替换；password 留空 = 保持原值）。要刚确认过是本人
+// UpdateSMTP 保存发件设置（整体替换；password 留空 = 保持原值）。要刚确认过是本人；由部署配置给的改不了（409）
 // PUT /api/v2/notify/smtp
 func (h *NotifyHandler) UpdateSMTP(w http.ResponseWriter, r *http.Request) {
 	var req model.UpdateNotifySMTPRequest
@@ -30,6 +33,13 @@ func (h *NotifyHandler) UpdateSMTP(w http.ResponseWriter, r *http.Request) {
 	err := h.opsSvc.UpdateNotifySMTP(r.Context(), operatorOf(r), &req)
 	if reauth := (*model.ReauthRequired)(nil); errors.As(err, &reauth) {
 		writeFailure(w, r, err)
+		return
+	}
+	if errors.Is(err, database.ErrNotifySMTPDeployed) {
+		// 审计照记想改成什么，不带用户名：这时它也算凭据
+		middleware.RecordAuditDetail(r.Context(), map[string]any{"host": req.Host, "port": req.Port, "tls": req.TLS, "fromAddress": req.FromAddress})
+		middleware.RecordAuditReason(r.Context(), string(handler.CodeMailServerDeployed))
+		handler.WriteViewError(w, http.StatusConflict, handler.CodeMailServerDeployed, err.Error())
 		return
 	}
 	if err != nil {

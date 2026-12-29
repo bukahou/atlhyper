@@ -313,7 +313,7 @@ All settings are explained in `deploy/helm/atlhyper/values.yaml`. To change one 
 | `agent.kubelet.enabled` | `true` | How much CPU and memory Pods and containers use and how full volumes are, read by each Agent from the kubelet of its own node; `false` turns this off, and the Agents have no Kubernetes account at all |
 | `station.collector.scrape.ciliumEnvoy` | `false` | Ingress metrics for SLO; only the Cilium Gateway API is supported so far. The Gateway can be in any namespace; Cilium itself must be in `kube-system`, with Envoy as its own DaemonSet (`cilium-envoy`) and its metrics on port 9964, as Cilium installs them by default |
 | `station.collector.scrape.ciliumDrops` | `false` | Packets dropped on each node and why, from Cilium's Hubble (its `drop` metric must be on); shown as evidence, never as an alert |
-| `master.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as [sign-in with an external account](#sign-in-with-an-external-account) |
+| `master.extraEnv` | `[]` | Any variable of the [configuration reference](#configuration-reference), such as [sign-in with an external account](#sign-in-with-an-external-account) or the [mail server](#members-and-passwords). Take passwords from a Secret of your own with `valueFrom` |
 
 #### Use the node_exporter you already have
 
@@ -736,6 +736,7 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 | `MASTER_OIDC_DISPLAY_NAME` | No | `SSO` | Name on the sign-in button |
 | `MASTER_OIDC_IDENTITY_KEY` | No | the issuer | Issuer that external accounts are stored under. Only needed when the provider's issuer changes |
 | `MASTER_OIDC_PROVIDERS` | No | - | Names of several providers, comma-separated. Each has its own `MASTER_OIDC_<NAME>_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET` (all required), `_DISPLAY_NAME`, `_IDENTITY_KEY`, `_TRUSTED_DOMAINS` and `_REAUTH_DAYS`. Not together with the single-provider variables above |
+| `MASTER_SMTP_HOST`, `MASTER_SMTP_PORT`, `MASTER_SMTP_USERNAME`, `MASTER_SMTP_PASSWORD`, `MASTER_SMTP_FROM` | No | - | Mail server for codes and notifications, instead of the one in **Settings → Notifications**, see [Members and passwords](#members-and-passwords). Set all five or none: when one is missing, empty or not valid, the Master does not start and names it. Mail is only sent encrypted: port `587` uses STARTTLS, any other port TLS from the start |
 | `MASTER_AGENT_AUTH_MODE` | No | `enforce` | Check of the token a Station sends: `off` / `warn` / `enforce`. Any other value fails startup |
 | `MASTER_BOOTSTRAP_CLUSTER_ID`, `MASTER_BOOTSTRAP_AGENT_TOKEN` | No | - | Register one cluster on first start, so its Station can connect without signing in first; used by the Helm chart. Set both or none. The token is `atlk_` followed by 43 or more letters, digits, `-` or `_`. Ignored once a cluster has been registered |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | No | see config | Maximum size of one snapshot |
@@ -773,6 +774,27 @@ Defaults not listed here (limits, retention periods, timeouts) are in `atlhyper_
 **Everyone sets their own password.** The first password and a forgotten one are the same thing: **First time here, or forgot your password** on the sign-in page sends a 6-digit code to the address. With the code, which works once and for 10 minutes, the person sets a password and is signed in. The page says the same whether or not the address is on the list. A password has at least 12 characters, and very common ones are refused. A new password ends all sessions the person had before and disconnects their external programs. Under **My account**, people change it with a code to their own address, and then sign in again in this browser too. Administrators cannot see, set or change anybody's password.
 
 **Codes need a mail server.** They go out through the one in **Settings → Notifications**, the same that sends notifications; that page also shows whether the latest of these mails were sent. Only administrators can change it, and AtlHyper asks for their own sign-in again first: whoever controls it can receive the codes of others. At most 60 of each kind are sent in an hour. For somebody who has not registered yet and gets no code, or whose codes keep being refused, an administrator can get a link to set the first password instead, from the ⋯ menu of that row in **Settings → Members**. While no mail server is set up, this is the only way, and the sign-in page does not offer codes. The link is shown once and works once, for 24 hours; whoever has it can sign in as that person, so the administrator has to sign in again here too. Without a mail server, a password under **My account** is changed with the current one. If it is forgotten, an administrator chooses **Have them register again** for that person and gives them such a link; for an administrator there is only the command below. An account without an email address, such as the first admin, always works this way. It can add an address under **My account**, or an administrator enters one for it.
+
+**The mail server can also come from the deployment**, so that its account stays with your other secrets. With the Helm chart, put the username and the password into a Secret of your own and the rest into your values:
+
+```bash
+kubectl -n atlhyper create secret generic atlhyper-smtp \
+  --from-literal=username='<username>' --from-literal=password='<password>'
+```
+
+```yaml
+master:
+  extraEnv:
+    - { name: MASTER_SMTP_HOST, value: smtp.example.com }
+    - { name: MASTER_SMTP_PORT, value: "587" }
+    - { name: MASTER_SMTP_FROM, value: noreply@example.com }
+    - name: MASTER_SMTP_USERNAME
+      valueFrom: { secretKeyRef: { name: atlhyper-smtp, key: username } }
+    - name: MASTER_SMTP_PASSWORD
+      valueFrom: { secretKeyRef: { name: atlhyper-smtp, key: password } }
+```
+
+It then takes the place of the one in **Settings → Notifications**. That page still shows the server, the port, the sender and the latest mails, but not the username, and nobody can change it there. A server entered there before is kept, and used again when the variables are gone. `MASTER_SMTP_FROM` has to be an address that this account may send from. The Master reads all of this only when it starts, so restart it after changing the Secret.
 
 **Somebody has a new address.** The address is part of the list, so an administrator changes it there, not the person. The person is signed out everywhere, the old password or external account no longer works, and they register once more with the new address; the account, its level and its history stay. The old address is told by mail. An administrator's address cannot be changed by others: lower the level first.
 

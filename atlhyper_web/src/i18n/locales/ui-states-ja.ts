@@ -133,6 +133,7 @@ export const statesJa: typeof statesZh = {
     setup_code_invalid: "リンクは使用済みか、期限が切れています",
     mail_code_invalid: "確認コードが違うか、期限切れか、使用済みです",
     mail_not_configured: "メール送信がまだ設定されていません",
+    mail_server_deployed: "送信設定はデプロイ時の設定で決まっているため、ここでは変更できません",
     password_proof_changed: "パスワードの変更に必要なものが変わりました",
     email_already_set: "このアカウントにはすでにメールがあります",
     reauth_required: "先に本人確認が必要です",

@@ -5,6 +5,7 @@ package channel
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -43,11 +44,14 @@ type EmailNotifier struct {
 	config       EmailConfig
 	dialTimeout  time.Duration
 	totalTimeout time.Duration
+	// startTLSPort 先明文连接再升级的端口；rootCAs 认哪些证书，nil = 系统的。测试里换掉
+	startTLSPort int
+	rootCAs      *x509.CertPool
 }
 
 // NewEmailNotifier 创建 Email 通知器
 func NewEmailNotifier(config EmailConfig) *EmailNotifier {
-	return &EmailNotifier{config: config, dialTimeout: smtpDialTimeout, totalTimeout: smtpTotalTimeout}
+	return &EmailNotifier{config: config, dialTimeout: smtpDialTimeout, totalTimeout: smtpTotalTimeout, startTLSPort: smtpSubmissionPort}
 }
 
 // Name 返回通知器名称
@@ -75,9 +79,9 @@ func (e *EmailNotifier) Send(ctx context.Context, msg *Message) error {
 // deliver 完成一次 SMTP 对话
 func (e *EmailNotifier) deliver(ctx context.Context, deadline time.Time, message string) error {
 	address := net.JoinHostPort(e.config.SMTPHost, strconv.Itoa(e.config.SMTPPort))
-	tlsConfig := &tls.Config{ServerName: e.config.SMTPHost, MinVersion: tls.VersionTLS12}
+	tlsConfig := &tls.Config{ServerName: e.config.SMTPHost, MinVersion: tls.VersionTLS12, RootCAs: e.rootCAs}
 	dialer := &net.Dialer{Timeout: e.dialTimeout}
-	implicitTLS := e.config.UseTLS && e.config.SMTPPort != smtpSubmissionPort
+	implicitTLS := e.config.UseTLS && e.config.SMTPPort != e.startTLSPort
 
 	var conn net.Conn
 	var err error

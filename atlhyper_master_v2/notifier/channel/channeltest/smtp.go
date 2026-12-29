@@ -3,9 +3,12 @@ package channeltest
 
 import (
 	"bufio"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"mime"
 	"net"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -20,23 +23,58 @@ type Mail struct {
 	Language string // Content-Language
 }
 
-// SMTPServer 只听本机、不加密（发信那一侧只在本机地址上才肯这样交密码）
+// SMTPServer 只听本机
 type SMTPServer struct {
 	listener net.Listener
+	startTLS *tls.Config // 连上之后可以用 STARTTLS 加密；nil = 不提供
 	mu       sync.Mutex
 	mails    []Mail
 	refusing bool
+	inClear  int
 	conns    sync.WaitGroup
 }
 
-// StartSMTP 测试结束时停掉
+// StartSMTP 不加密的（发信那一侧只在本机地址上才肯这样交密码）。测试结束时停掉
 func StartSMTP(t testing.TB) *SMTPServer {
+	t.Helper()
+	return start(t, &SMTPServer{listener: listenLocal(t)})
+}
+
+// StartSTARTTLS 连上之后用 STARTTLS 加密的；trust 是认得它的证书要的
+func StartSTARTTLS(t testing.TB) (s *SMTPServer, trust *x509.CertPool) {
+	t.Helper()
+	config, trust := localCertificate(t)
+	return start(t, &SMTPServer{listener: listenLocal(t), startTLS: config}), trust
+}
+
+// StartTLS 一连上就是 TLS 的；trust 同上
+func StartTLS(t testing.TB) (s *SMTPServer, trust *x509.CertPool) {
+	t.Helper()
+	config, trust := localCertificate(t)
+	return start(t, &SMTPServer{listener: tls.NewListener(listenLocal(t), config)}), trust
+}
+
+func listenLocal(t testing.TB) net.Listener {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &SMTPServer{listener: listener}
+	return listener
+}
+
+// localCertificate 给 127.0.0.1 的证书：借标准库测试服务器自带的那一张
+func localCertificate(t testing.TB) (*tls.Config, *x509.CertPool) {
+	t.Helper()
+	server := httptest.NewTLSServer(nil)
+	defer server.Close()
+	trust := x509.NewCertPool()
+	trust.AddCert(server.Certificate())
+	return &tls.Config{Certificates: server.TLS.Certificates}, trust
+}
+
+func start(t testing.TB, s *SMTPServer) *SMTPServer {
+	listener := s.listener
 	s.conns.Go(func() {
 		for {
 			conn, err := listener.Accept()
@@ -67,8 +105,15 @@ func (s *SMTPServer) Mails() []Mail {
 	return append([]Mail(nil), s.mails...)
 }
 
+// AuthsInClear 没加密就交过来的登录有几次
+func (s *SMTPServer) AuthsInClear() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.inClear
+}
+
 func (s *SMTPServer) serve(conn net.Conn) {
-	defer conn.Close()
+	defer func() { conn.Close() }()
 	_ = conn.SetDeadline(time.Now().Add(20 * time.Second))
 	reader := bufio.NewReader(conn)
 	say := func(line string) { _, _ = conn.Write([]byte(line + "\r\n")) }
@@ -82,8 +127,20 @@ func (s *SMTPServer) serve(conn net.Conn) {
 		switch verb, rest, _ := strings.Cut(strings.TrimSpace(line), " "); strings.ToUpper(verb) {
 		case "EHLO", "HELO":
 			say("250-fake")
+			if _, encrypted := conn.(*tls.Conn); s.startTLS != nil && !encrypted {
+				say("250-STARTTLS")
+			}
 			say("250 AUTH PLAIN")
+		case "STARTTLS":
+			say("220 go on")
+			conn = tls.Server(conn, s.startTLS)
+			reader = bufio.NewReader(conn)
 		case "AUTH":
+			if _, encrypted := conn.(*tls.Conn); !encrypted {
+				s.mu.Lock()
+				s.inClear++
+				s.mu.Unlock()
+			}
 			say("235 ok")
 		case "RCPT":
 			s.mu.Lock()

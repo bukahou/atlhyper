@@ -430,7 +430,7 @@ export interface paths {
         };
         /** 发件设置（密码只说有没有配置） */
         get: operations["getNotifySMTP"];
-        /** 改发件设置（只有管理员能改，要刚确认过是本人 —— 登录的验证码也从它寄；审计；密码留空 = 不改；换了主机、端口或加密方式时必须重新填，不填回 400 problem = secret_again） */
+        /** 改发件设置（只有管理员能改，要刚确认过是本人 —— 登录的验证码也从它寄；审计；密码留空 = 不改；换了主机、端口或加密方式时必须重新填，不填回 400 problem = secret_again；由部署配置给的改不了，回 409） */
         put: operations["updateNotifySMTP"];
         post?: never;
         delete?: never;
@@ -4422,7 +4422,7 @@ export interface components {
          */
         AIErrorCode: "ai_role_unassigned" | "ai_budget_exhausted" | "ai_config" | "ai_auth" | "ai_rate_limited" | "ai_timeout" | "ai_unreachable" | "ai_interrupted" | "ai_refused" | "ai_bad_request" | "ai_upstream" | "ai_no_report" | "ai_report_rejected" | "ai_cooldown" | "ai_background_busy" | "ai_output_truncated" | "ai_input_budget";
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "new_usual_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "own_workload" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "source_locked" | "account_disabled" | "setup_code_invalid" | "mail_code_invalid" | "mail_not_configured" | "password_proof_changed" | "email_already_set" | "reauth_required" | "member_protected" | "last_admin" | "email_taken" | "username_taken" | "setup_codes_kept" | "sessions_kept" | "programs_kept" | "connect_expired" | "connect_prompt_changed" | "connect_account_changed" | "connect_invalid" | "connect_program_unavailable" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired" | "session_replaced";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "history_unavailable" | "forbidden_field" | "code_not_readable" | "revision_unknown" | "environment_required" | "environment_unknown" | "file_too_large" | "code_host_limited" | "plan_state" | "owner_changed" | "new_usual_changed" | "plan_expired" | "plan_superseded" | "plan_incident_recovered" | "plan_incident_changed" | "plan_command_taken" | "plan_not_to_verify" | "target_busy" | "argo_managed" | "hpa_managed" | "own_workload" | "target_missing" | "target_replaced" | "suggestion_stale" | "lower_unproven" | "plan_result_pending" | "postmortem_state" | "postmortem_edited" | "drafting" | "internal" | "no_snapshot" | "not_collected" | "bad_credentials" | "account_locked" | "source_locked" | "account_disabled" | "setup_code_invalid" | "mail_code_invalid" | "mail_not_configured" | "mail_server_deployed" | "password_proof_changed" | "email_already_set" | "reauth_required" | "member_protected" | "last_admin" | "email_taken" | "username_taken" | "setup_codes_kept" | "sessions_kept" | "programs_kept" | "connect_expired" | "connect_prompt_changed" | "connect_account_changed" | "connect_invalid" | "connect_program_unavailable" | "analysis_not_configured" | "rate_limited" | "login_required" | "session_expired" | "session_replaced";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "node_nic_down" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed" | "pod_image_changed";
         /**
@@ -7401,12 +7401,16 @@ export interface components {
         };
         NotifySMTP: {
             configured: boolean;
+            /** @description 由部署配置给（MASTER_SMTP_*）：只能看，改它回 409（mail_server_deployed） */
+            fromDeployment: boolean;
             host: string;
             port: number;
+            /** @description 登录发件服务器的账号；由部署配置给的不给出，为空串 */
             user: string;
             tls: boolean;
             fromAddress: string;
             passwordConfigured: boolean;
+            /** @description 什么时候存的；从没存过、由部署配置给的为 null */
             updatedAt: string | null;
             /** @description 最近给成员寄的信（验证码、邮箱被改了的通知）寄成没有，新的在前；⛔ 不写寄给谁、码是什么 */
             accountMails: components["schemas"]["AccountMail"][];
@@ -15502,6 +15506,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReauthFailure"];
+                };
+            };
+            /** @description 发件设置由部署配置给（MASTER_SMTP_*），在这里改不了（code = mail_server_deployed）；要到部署配置里改，去掉那几项之后才能在这里改 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };

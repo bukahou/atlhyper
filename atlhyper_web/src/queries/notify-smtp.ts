@@ -6,6 +6,7 @@
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { getNotifySMTP, updateNotifySMTP } from "@/api/notify";
+import { viewErrorCode } from "@/lib/view-error";
 import { useAuthStore } from "@/store/authStore";
 import type { NotifySMTPBody, NotifySMTPSettings } from "@/types/notify";
 import { adminKeys, notifyKeys, sessionKeys } from "./keys";
@@ -51,6 +52,10 @@ export function saveNotifySMTPMutation() {
       void context.client.invalidateQueries({ queryKey: sessionKeys.accountRules() });
       void context.client.invalidateQueries({ queryKey: adminKeys.users() });
       void useAuthStore.getState().refreshMe();
+    },
+    // 主控换成了由部署配置给（网页上改不了）：手上这一份是旧的，重取
+    onError: (error, _save, _onMutateResult, context) => {
+      if (viewErrorCode(error) === "mail_server_deployed") void context.client.invalidateQueries({ queryKey: notifyKeys.smtp() });
     },
   });
 }

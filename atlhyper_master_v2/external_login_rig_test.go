@@ -69,7 +69,11 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 	for _, c := range configure {
 		c(r.config)
 	}
-	repo.Init(r.db, sqlite.NewDialect(), repo.WithOpenUpstreams(openUpstreams(r.config)...))
+	options, err := repoOptions(r.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo.Init(r.db, sqlite.NewDialect(), options...)
 
 	// 登录类入口的限次读全局配置；这里一个地址要试很多次，没写就放宽
 	previous := config.GlobalConfig.Server.LoginRateLimitPerMinute

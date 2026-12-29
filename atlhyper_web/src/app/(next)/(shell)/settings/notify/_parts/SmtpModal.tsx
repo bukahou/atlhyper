@@ -14,6 +14,7 @@ import { sealCredential } from "@/lib/notify-receiver-input";
 import { getSmtpPresets } from "@/lib/smtp-presets";
 import { fieldProblemOf } from "@/lib/field-problem";
 import { notifyFailureReason, notifyFailureText } from "@/lib/notify-failure";
+import { viewErrorCode } from "@/lib/view-error";
 import type { NotifySMTP } from "@/types/notify";
 import type { Reauth } from "@/ui/account/useReauth";
 import { Seg } from "@/ui/primitives/basic";
@@ -56,7 +57,12 @@ export function SmtpModal({ saved, resumed, guard, onClose }: Props) {
         toast(n.savedToast);
         onClose();
       })
-      .catch((e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, t.notifications.errors, t.ui.join.paren)}`));
+      .catch((e: unknown) => {
+        // 打开这个弹窗之后，主控换成了由部署配置给：再填也存不了
+        const deployed = viewErrorCode(e) === "mail_server_deployed";
+        toast(`${t.ui.common.failedPrefix}${deployed ? t.ui.states.viewErrors.mail_server_deployed : notifyFailureText(e, t.notifications.errors, t.ui.join.paren)}`);
+        if (deployed) onClose();
+      });
   };
   return (
     <Modal title={n.title} onClose={onClose} footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={t.ui.common.save} pending={save.isPending} />}>
