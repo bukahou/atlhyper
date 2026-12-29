@@ -9855,6 +9855,14 @@ paths:
         schema:
           type: string
         description: 服务名；不给时取请求最多的
+      - name: env
+        in: query
+        required: false
+        description: 只说这个环境的（带空值 env= 为未标环境）；不带 = 不分环境
+        allowEmptyValue: true
+        schema:
+          type: string
+          maxLength: 128
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - $ref: '#/components/parameters/InsightSince'

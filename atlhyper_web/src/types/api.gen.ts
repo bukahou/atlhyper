@@ -26713,6 +26713,8 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 /** @description 服务名；不给时取请求最多的 */
                 key?: string;
+                /** @description 只说这个环境的（带空值 env= 为未标环境）；不带 = 不分环境 */
+                env?: string;
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
