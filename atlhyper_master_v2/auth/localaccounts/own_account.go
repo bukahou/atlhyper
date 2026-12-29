@@ -3,7 +3,6 @@ package localaccounts
 import (
 	"context"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
@@ -160,13 +159,8 @@ func (a *LocalAccounts) Rename(ctx context.Context, userID int64, name string) e
 		return bad("required", nil, "名字不能为空")
 	case utf8.RuneCountInString(name) > MaxNameLength:
 		return bad("too_long", map[string]any{"max": MaxNameLength}, "名字太长")
-	case !utf8.ValidString(name) || strings.ContainsFunc(name, breaksText):
+	case database.ReadableName(name) != name:
 		return bad("format", nil, "名字里有不能用的字符")
 	}
 	return a.cfg.Users.SetDisplayName(ctx, userID, name)
-}
-
-// breaksText 换行、控制字符，与改变文字方向的：名字要和别的字写在同一行里，带着它们会把前后的字弄乱
-func breaksText(r rune) bool {
-	return unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp, unicode.Bidi_Control)
 }
