@@ -1,12 +1,11 @@
 /**
- * 退出登录：我的账号里退出别处的（两种账号都有），成员页退出一个用外部账号登录的成员的全部。没做成、没做干净时照实说，按钮留着再点一次。
+ * 退出登录：我的账号里退出别处的（两种账号都有），成员页退出一个成员的全部。没做成、没做干净时照实说，按钮留着再点一次。
  */
 import type { Page } from "@playwright/test";
 import type { components } from "@/types/api.gen";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { me } from "./data/session";
-import { ago, HOUR } from "./data/time";
 import { addProbe } from "./support/page-checks";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
@@ -53,14 +52,20 @@ for (const language of ["zh", "ja", "en"] as const) {
         consoleErrors.length = 0;
       });
 
-      test("成员页：用外部账号登录的给「退出他的登录」，没做干净时小窗留着再点一次", async ({ page, app, backend, consoleErrors, t }) => {
+      test("成员页：退出他的登录，写明他还能怎么再登录进来；没做干净时小窗留着再点一次", async ({ page, app, backend, consoleErrors, t }) => {
         const m = t.ui.members;
         await app.open(paths.settings("members"));
-        const open = page.getByRole("button", { name: m.endLogins });
-        await expect(open).toHaveCount(1); // 本地账号怀疑被盗时用设定码
-        await open.click();
-        const dialog = page.getByRole("dialog");
-        await expect(dialog).toContainText(fill(m.endLoginsTitle, { name: "SRE Viewer (google)" }));
+        const open = async (name: string) => {
+          await page.getByRole("button", { name: fill(m.menu.open, { name }) }).click();
+          await page.getByRole("button", { name: m.menu.end_logins }).click();
+        };
+        await open("Ops Lead");
+        const dialog = page.locator(".modal");
+        await expect(dialog).toContainText(m.endLoginsPassword);
+        await page.keyboard.press("Escape");
+        await open("SRE Viewer");
+        await expect(dialog).toContainText(fill(m.endLoginsTitle, { name: "SRE Viewer" }));
+        await expect(dialog).toContainText(fill(m.endLoginsExternal, { provider: "Google" }));
         const confirm = dialog.getByRole("button", { name: m.endAll });
         backend.on("POST /api/v2/user/end-logins", sessionsKept);
         await confirm.click();
@@ -78,7 +83,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         consoleErrors.length = 0;
       });
 
-      test("凭设定码设密码：以前的登录没退出成、这台又没登录上时，说登录之后去哪里退", async ({ page, app, backend, t }) => {
+      test("凭链接设密码：以前的登录没退出成、这台又没登录上时，说登录之后去哪里退", async ({ page, app, backend, t }) => {
         const k = t.ui.account.sessionsKept;
         await app.open(`${paths.setPassword()}#code=7K2M-9QXD&username=alice`);
         await newPassword(page);
@@ -88,7 +93,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expect(page.getByRole("button", { name: k.again })).toBeHidden();
       });
 
-      test("凭设定码设密码：以前的登录没退出成时留在这一页，再退出一次", async ({ page, app, backend, t }) => {
+      test("凭链接设密码：以前的登录没退出成时留在这一页，再退出一次", async ({ page, app, backend, t }) => {
         const k = t.ui.account.sessionsKept;
         await app.open(`${paths.setPassword()}#code=7K2M-9QXD&username=alice`);
         await newPassword(page);
@@ -97,26 +102,6 @@ for (const language of ["zh", "ja", "en"] as const) {
         await page.getByRole("button", { name: t.ui.account.setup.submit }).click();
         await page.getByRole("button", { name: k.again }).click();
         await expect(page.getByText(k.done)).toBeVisible();
-      });
-
-      test("成员页按被盗重置：以前的登录没退出成时，在给地址的小窗里再退一次，不用重新发码", async ({ page, app, backend, consoleErrors, t }) => {
-        const m = t.ui.members;
-        await app.open(paths.settings("members"));
-        backend.on("POST /api/v2/user/setup-code", { message: "ok", data: { username: "ops-lead", code: "7K2M-9QXD", link: "/set-password#code=7K2M-9QXD&username=ops-lead", expiresAt: ago(-24 * HOUR), endedSessions: 0, sessionsKept: true, programsKept: false } });
-        await page.getByRole("button", { name: m.resetPassword }).first().click();
-        await page.getByText(m.stolen, { exact: true }).click();
-        await page.getByRole("dialog").getByRole("button", { name: m.issue }).click();
-        const dialog = page.getByRole("dialog");
-        await expect(dialog).toContainText(m.setupCode.sessionsKept);
-        const again = dialog.getByRole("button", { name: m.setupCode.endAgain });
-        backend.on("POST /api/v2/user/end-logins", sessionsKept);
-        await again.click();
-        await expect(dialog).toContainText(m.setupCode.sessionsStillKept);
-        backend.on("POST /api/v2/user/end-logins", ({ body }) => (expect(body).toEqual({ userId: 2 }), ended(2)));
-        await again.click();
-        await expect(dialog).toContainText(m.setupCode.endedNow);
-        await expect(dialog).toContainText("7K2M-9QXD");
-        consoleErrors.length = 0;
       });
     });
   }

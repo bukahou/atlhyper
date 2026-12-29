@@ -9,21 +9,23 @@ import { post, get } from "./request";
 import { CREDENTIALS_TIMEOUT_MS, exchangeSession, postAs } from "./session";
 import type { LoginRequest } from "@/types/auth";
 
+type Schemas = components["schemas"];
+
 // ============================================================
 // Master V2 响应类型
 // ============================================================
 
 // 登录响应：访问令牌在响应体，刷新令牌在 HttpOnly Cookie 里（见 api/session）
-type LoginApiResponse = components["schemas"]["SessionResponse"];
+type LoginApiResponse = Schemas["SessionResponse"];
 
 // 当前主体响应
-type AuthMeApiResponse = components["schemas"]["AuthMeResponse"];
+type AuthMeApiResponse = Schemas["AuthMeResponse"];
 
-// 用户列表响应
-type UserListApiResponse = components["schemas"]["UserListResponse"];
+// 成员名单响应
+type UserListApiResponse = Schemas["UserListResponse"];
 
 // 审计日志响应
-type AuditLogsApiResponse = components["schemas"]["AuditLogListResponse"];
+type AuditLogsApiResponse = Schemas["AuditLogListResponse"];
 
 // 通用操作响应
 interface OperationResponse {
@@ -43,28 +45,55 @@ export function login(data: LoginRequest) {
 }
 
 /**
- * 登录与密码的规则（无需登录）：密码几位、设定码管多久、错几次起锁
+ * 登录与密码的规则（无需登录）：密码几位、错几次起锁、能不能寄验证码
  * GET /api/v2/auth/account-rules
  */
 export function getAccountRules(signal?: AbortSignal) {
-  return get<components["schemas"]["AccountRulesResponse"]>("/api/v2/auth/account-rules", undefined, signal);
+  return get<Schemas["AccountRulesResponse"]>("/api/v2/auth/account-rules", undefined, signal);
 }
 
 /**
- * 凭设定码设密码（无需登录），设好就登录进来
+ * 凭注册链接里的码设密码（无需登录），设好就登录进来
  * POST /api/v2/auth/setup
  */
-export function acceptSetupCode(data: components["schemas"]["SetupRequest"]) {
-  return post<components["schemas"]["PasswordSetResponse"]>("/api/v2/auth/setup", data, undefined, CREDENTIALS_TIMEOUT_MS);
+export function acceptSetupCode(data: Schemas["SetupRequest"]) {
+  return post<Schemas["PasswordSetResponse"]>("/api/v2/auth/setup", data, undefined, CREDENTIALS_TIMEOUT_MS);
 }
+
+/**
+ * 第一次来、忘了密码：往这个邮箱寄验证码（无需登录）。在不在名单里回答都一样
+ * POST /api/v2/auth/password/start
+ */
+export function startPassword(data: Schemas["StartPasswordRequest"]) {
+  return post<Schemas["MailCodeResponse"]>("/api/v2/auth/password/start", data, undefined, CREDENTIALS_TIMEOUT_MS);
+}
+
+/**
+ * 凭验证码设密码（无需登录），设好就登录进来
+ * POST /api/v2/auth/password/finish
+ */
+export function finishPassword(data: Schemas["FinishPasswordRequest"]) {
+  return post<Schemas["PasswordSetResponse"]>("/api/v2/auth/password/finish", data, undefined, CREDENTIALS_TIMEOUT_MS);
+}
+
+/**
+ * 改自己的密码，第一步：往自己的邮箱寄验证码
+ * POST /api/v2/auth/account/password/code
+ */
+export function sendOwnPasswordCode(language: Schemas["MailLanguage"]) {
+  return post<Schemas["MailCodeResponse"]>("/api/v2/auth/account/password/code", { language } satisfies Schemas["MailLanguageRequest"], undefined, CREDENTIALS_TIMEOUT_MS);
+}
+
+/** 凭验证码或现在的密码，恰好一样（该凭哪样见 getMe 的 account.passwordBy） */
+type OwnPasswordChange = { newPassword: string } & ({ code: string } | { currentPassword: string });
 
 /**
  * 改自己的密码：他的登录全部退出，这台也是。onChanged 在这台回到访客之前调
  * POST /api/v2/auth/account/password
  */
-export function changeOwnPassword(data: { currentPassword: string; newPassword: string }, onChanged: (answer: components["schemas"]["PasswordChangedResponse"]) => void) {
+export function changeOwnPassword(data: OwnPasswordChange, onChanged: (answer: Schemas["PasswordChangedResponse"]) => void) {
   return exchangeSession(
-    (token) => postAs<components["schemas"]["PasswordChangedResponse"]>("/api/v2/auth/account/password", data, token),
+    (token) => postAs<Schemas["PasswordChangedResponse"]>("/api/v2/auth/account/password", data, token),
     (answer) => {
       onChanged(answer);
       return null;
@@ -73,11 +102,35 @@ export function changeOwnPassword(data: { currentPassword: string; newPassword: 
 }
 
 /**
+ * 改自己的名字
+ * POST /api/v2/auth/account/name
+ */
+export function renameOwnAccount(name: string) {
+  return post<OperationResponse>("/api/v2/auth/account/name", { name } satisfies Schemas["RenameAccountRequest"]);
+}
+
+/**
+ * 没有邮箱的账号补一个，第一步：往这个邮箱寄验证码（要刚确认过是本人）
+ * POST /api/v2/auth/account/email/start
+ */
+export function startOwnEmail(data: Schemas["StartOwnEmailRequest"]) {
+  return post<Schemas["MailCodeResponse"]>("/api/v2/auth/account/email/start", data, undefined, CREDENTIALS_TIMEOUT_MS);
+}
+
+/**
+ * 第二步：交验证码，补上（同上）
+ * POST /api/v2/auth/account/email/finish
+ */
+export function finishOwnEmail(data: Schemas["FinishOwnEmailRequest"]) {
+  return post<OperationResponse>("/api/v2/auth/account/email/finish", data, undefined, CREDENTIALS_TIMEOUT_MS);
+}
+
+/**
  * 退出别处的登录，这台留着；连着的外部程序一起断开
  * POST /api/v2/auth/account/end-other-logins
  */
 export function endOtherLogins() {
-  return post<components["schemas"]["EndedLoginsResponse"]>("/api/v2/auth/account/end-other-logins", {});
+  return post<Schemas["EndedLoginsResponse"]>("/api/v2/auth/account/end-other-logins", {});
 }
 
 /**
@@ -104,7 +157,7 @@ export function getMe() {
  * GET /api/v2/auth/permissions
  */
 export function getPermissionTable(signal?: AbortSignal) {
-  return get<components["schemas"]["PermissionTableResponse"]>("/api/v2/auth/permissions", undefined, signal);
+  return get<Schemas["PermissionTableResponse"]>("/api/v2/auth/permissions", undefined, signal);
 }
 
 /**
@@ -112,7 +165,7 @@ export function getPermissionTable(signal?: AbortSignal) {
  * GET /api/v2/auth/providers
  */
 export function getAuthProviders(signal?: AbortSignal) {
-  return get<components["schemas"]["AuthProvidersResponse"]>("/api/v2/auth/providers", undefined, signal);
+  return get<Schemas["AuthProvidersResponse"]>("/api/v2/auth/providers", undefined, signal);
 }
 
 /**
@@ -123,15 +176,15 @@ export function externalLoginURL(provider: string, next: string) {
 }
 
 /**
- * 刚才没让进来的是哪个账号（等批准、没有通过；无需登录）：只给一次，没有时 data 为 null
+ * 刚才没让进来的是哪个账号（无需登录）：只给一次，没有时 data 为 null
  * GET /api/v2/auth/refused-account
  */
 export function takeRefusedAccount(signal?: AbortSignal) {
-  return get<components["schemas"]["RefusedAccountResponse"]>("/api/v2/auth/refused-account", undefined, signal);
+  return get<Schemas["RefusedAccountResponse"]>("/api/v2/auth/refused-account", undefined, signal);
 }
 
 /**
- * 获取用户列表（需要 user.manage）
+ * 成员名单（需要 user.manage）
  * GET /api/v2/user/list
  */
 export function getUserList(signal?: AbortSignal) {
@@ -153,19 +206,27 @@ export function getAuditLogs(
 }
 
 /**
- * 新建本地账号（需要 user.manage，且刚确认过是本人）：交回一次性的设定码
- * POST /api/v2/user/register
+ * 把几个邮箱加进成员名单，都是这一级（需要 user.manage；加管理员要刚确认过是本人）：逐个交回结果
+ * POST /api/v2/user/add
  */
-export function registerUser(data: components["schemas"]["NewUserRequest"]) {
-  return post<components["schemas"]["CreatedUserResponse"]>("/api/v2/user/register", data);
+export function addMembers(data: Schemas["AddMembersRequest"]) {
+  return post<Schemas["AddMembersResponse"]>("/api/v2/user/add", data);
 }
 
 /**
- * 给一个本地账号发设定码（同上）；revokeNow = 怀疑被盗
+ * 改一个人在名单上的邮箱：他的登录方式全部作废，要重新注册；邮箱与现在的一样 = 让他重新注册（同上，都要确认）
+ * POST /api/v2/user/change-email
+ */
+export function changeMemberEmail(data: Schemas["ChangeMemberEmailRequest"]) {
+  return post<OperationResponse>("/api/v2/user/change-email", data);
+}
+
+/**
+ * 没配发信时，给一个还没注册的人一条注册链接（同上）
  * POST /api/v2/user/setup-code
  */
-export function issueSetupCode(data: components["schemas"]["SetupCodeRequest"]) {
-  return post<components["schemas"]["SetupCodeResponse"]>("/api/v2/user/setup-code", data);
+export function issueSetupCode(id: number) {
+  return post<Schemas["SetupCodeResponse"]>("/api/v2/user/setup-code", { userId: id } satisfies Schemas["UserIDRequest"]);
 }
 
 /**
@@ -173,7 +234,7 @@ export function issueSetupCode(data: components["schemas"]["SetupCodeRequest"]) 
  * POST /api/v2/user/unlock
  */
 export function unlockUser(id: number) {
-  return post<OperationResponse>("/api/v2/user/unlock", { userId: id } satisfies components["schemas"]["UserIDRequest"]);
+  return post<OperationResponse>("/api/v2/user/unlock", { userId: id } satisfies Schemas["UserIDRequest"]);
 }
 
 /**
@@ -181,29 +242,29 @@ export function unlockUser(id: number) {
  * POST /api/v2/user/end-logins
  */
 export function endUserLogins(id: number) {
-  return post<components["schemas"]["EndedLoginsResponse"]>("/api/v2/user/end-logins", { userId: id } satisfies components["schemas"]["UserIDRequest"]);
+  return post<Schemas["EndedLoginsResponse"]>("/api/v2/user/end-logins", { userId: id } satisfies Schemas["UserIDRequest"]);
 }
 
 /**
  * 更新用户角色（需要 Admin 权限）
  * POST /api/v2/user/update-role
  */
-export function updateUserRole(data: components["schemas"]["UserRoleUpdate"]) {
+export function updateUserRole(data: Schemas["UserRoleUpdate"]) {
   return post<OperationResponse>("/api/v2/user/update-role", {
     userId: data.userId,
     role: data.role,
-  } satisfies components["schemas"]["UserRoleUpdate"]);
+  } satisfies Schemas["UserRoleUpdate"]);
 }
 
 /**
  * 更新用户状态（需要 Admin 权限）
  * POST /api/v2/user/update-status
  */
-export function updateUserStatus(data: components["schemas"]["UserStatusUpdate"]) {
+export function updateUserStatus(data: Schemas["UserStatusUpdate"]) {
   return post<OperationResponse>("/api/v2/user/update-status", {
     userId: data.userId,
     status: data.status,
-  } satisfies components["schemas"]["UserStatusUpdate"]);
+  } satisfies Schemas["UserStatusUpdate"]);
 }
 
 /**
@@ -211,5 +272,5 @@ export function updateUserStatus(data: components["schemas"]["UserStatusUpdate"]
  * POST /api/v2/user/delete
  */
 export function deleteUser(id: number) {
-  return post<OperationResponse>("/api/v2/user/delete", { userId: id } satisfies components["schemas"]["UserIDRequest"]);
+  return post<OperationResponse>("/api/v2/user/delete", { userId: id } satisfies Schemas["UserIDRequest"]);
 }

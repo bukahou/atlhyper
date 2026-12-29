@@ -5,7 +5,7 @@ const memory = new Map<string, string>();
 vi.stubGlobal("sessionStorage", { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v), removeItem: (k: string) => void memory.delete(k) });
 
 describe("离开去确认身份之前留下正在做的事", () => {
-  const doing = { kind: "newUser", draft: { username: "alice" } };
+  const doing = { kind: "addMembers", draft: { text: "alice@example.com", role: 3 } };
   beforeEach(() => memory.clear());
 
   it("同一个人回到同一页：取得到，只取得到一次", () => {

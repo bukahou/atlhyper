@@ -19,7 +19,6 @@ import { useAuthStore } from "@/store/authStore";
 import { AccessPending } from "@/ui/states/Connection";
 import { demoBannerParts, SECTION_PERMISSION } from "./demo-banner";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { WaitingBadge } from "@/ui/shell/WaitingBadge";
 
 const ICONS: Record<SettingsSection, IconName> = {
   notify: "bell", ai: "spark", members: "users", clusters: "server", code: "graph", audit: "list", about: "info",
@@ -60,7 +59,6 @@ export function SettingsFrame({ section, mode, actions, children }: { section: S
                 <Icon name={ICONS[sec]} />
                 {s.sections[sec].title}
               </span>
-              {sec === "members" && <WaitingBadge />}
             </UiLink>
           ))}
         </nav>

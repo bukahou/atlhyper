@@ -1,5 +1,5 @@
 /**
- * 管理类数据的取数与写操作描述（权限表、用户、审计、指令历史）
+ * 管理类数据的取数与写操作描述（权限表、成员、审计、指令历史）
  *
  * 这些页面没有 datasource：工厂直接调用 api 层。没有权限时页面整页显示演示数据
  * （由页面自己取，不经过这里），所以查询只在有权限时启用 ——
@@ -10,13 +10,14 @@
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import {
+  addMembers,
+  changeMemberEmail,
   deleteUser,
   endUserLogins,
   getAuditLogs,
   getPermissionTable,
   getUserList,
   issueSetupCode,
-  registerUser,
   unlockUser,
   updateUserRole,
   updateUserStatus,
@@ -37,54 +38,66 @@ export function permissionTableQuery() {
 }
 
 // ============================================================
-// 用户
+// 成员
 // ============================================================
 
-/** 用户列表（需要 user.manage） */
+/** 成员名单（需要 user.manage），连同加成员时可给的等级与一次最多几个 */
 export function userListQuery(canManageUsers: boolean) {
   return queryOptions({
     queryKey: adminKeys.users(),
     queryFn: async ({ signal }) => {
-      const { data, onlyExternalAdmins } = (await getUserList(signal)).data;
-      return { users: listField(data), onlyExternalAdmins };
+      const { data, onlyExternalAdmins, assignableRoles, defaultRole, maxPerAdd } = (await getUserList(signal)).data;
+      return { members: listField(data), onlyExternalAdmins, assignableRoles, defaultRole, maxPerAdd };
     },
     enabled: canManageUsers,
   });
 }
 
-/** 用户变了（新增 / 改角色 / 启停 / 删除），让用户列表重新取数 */
+/** 名单变了（加人、改等级、启停、删除……），让它重新取数 */
 function invalidateUserList(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: adminKeys.users() });
+}
+
+export type AddedMember = components["schemas"]["AddMembersResponse"]["data"][number];
+
+/** 把几个邮箱加进名单；交回逐个的结果 */
+export function addMembersMutation() {
+  return mutationOptions({
+    mutationFn: async (request: Parameters<typeof addMembers>[0]) => (await addMembers(request)).data.data,
+    onSuccess: (_added, _request, _onMutateResult, context) => invalidateUserList(context.client),
+  });
+}
+
+/** 改名单上的邮箱、让他重新注册（交他现在的邮箱） */
+export function changeMemberEmailMutation() {
+  return mutationOptions({
+    mutationFn: (change: Parameters<typeof changeMemberEmail>[0]) => changeMemberEmail(change),
+    // 没成也重取：有一种没成是「邮箱换了，连着的外部程序没断干净」
+    onSettled: (_changed, _error, _change, _onMutateResult, context) => invalidateUserList(context.client),
+  });
 }
 
 export type SetupCode = components["schemas"]["SetupCode"];
 
 /**
- * 新增用户。设定码只经 deliver 交给调用方的本地状态，⛔ 不作为结果返回（结果会留在缓存里）；
- * null = 账号建好了、码没发出来，在列表里再给他发一次
+ * 没配发信时，给一个还没注册的人一条注册链接。链接只经 deliver 交给调用方的本地状态，⛔ 不作为结果返回（结果会留在缓存里）。
+ * 没成也重取：可能是发信刚配上，用不着了
  */
-export function registerUserMutation() {
-  return mutationOptions({
-    mutationFn: async ({ user, deliver }: { user: components["schemas"]["NewUserRequest"]; deliver: (code: SetupCode | null) => void }) => {
-      deliver((await registerUser(user)).data.data.setupCode);
-    },
-    onSuccess: (_created, _newUser, _onMutateResult, context) => invalidateUserList(context.client),
-  });
-}
-
-/** 给一个本地账号发设定码；码同样只经 deliver 交出去 */
 export function issueSetupCodeMutation() {
   return mutationOptions({
-    mutationFn: async ({ userId, revokeNow, deliver }: { userId: number; revokeNow: boolean; deliver: (code: SetupCode) => void }) => {
-      deliver((await issueSetupCode({ userId, revokeNow })).data.data);
+    mutationFn: async ({ userId, deliver }: { userId: number; deliver: (code: SetupCode) => void }) => {
+      deliver((await issueSetupCode(userId)).data.data);
     },
-    onSuccess: (_issued, _request, _onMutateResult, context) => invalidateUserList(context.client),
+    onSettled: (_issued, _error, _request, _onMutateResult, context) => invalidateUserList(context.client),
   });
 }
 
 /** 退出一个成员的全部登录（账号不动） */
 export function endUserLoginsMutation() {
-  return mutationOptions({ mutationFn: async (userId: number) => (await endUserLogins(userId)).data.data });
+  return mutationOptions({
+    mutationFn: async (userId: number) => (await endUserLogins(userId)).data.data,
+    onSettled: (_ended, _error, _userId, _onMutateResult, context) => invalidateUserList(context.client),
+  });
 }
 
 /** 解开连续输错的锁定 */
@@ -95,16 +108,16 @@ export function unlockUserMutation() {
   });
 }
 
-/** 修改用户角色（唯一的提权入口） */
+/** 改一个成员的等级 */
 export function updateUserRoleMutation() {
   return mutationOptions({
     mutationFn: (change: Parameters<typeof updateUserRole>[0]) => updateUserRole(change),
-    // 没成也重取：有一种没成是「等级改了，没用掉的设定码没作废」
+    // 没成也重取：有一种没成是「等级改了，给过的链接没作废」
     onSettled: (_updated, _error, _change, _onMutateResult, context) => invalidateUserList(context.client),
   });
 }
 
-/** 启用 / 禁用用户 */
+/** 启用、停用一个成员 */
 export function updateUserStatusMutation() {
   return mutationOptions({
     mutationFn: (change: Parameters<typeof updateUserStatus>[0]) => updateUserStatus(change),
@@ -113,7 +126,7 @@ export function updateUserStatusMutation() {
   });
 }
 
-/** 删除用户 */
+/** 从名单里删除 */
 export function deleteUserMutation() {
   return mutationOptions({
     mutationFn: (userId: number) => deleteUser(userId),

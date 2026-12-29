@@ -34,6 +34,11 @@ export function shortDateTime(iso: string | null | undefined, now: Date): string
   return d.getFullYear() === now.getFullYear() ? md : `${d.getFullYear()}-${md}`;
 }
 
+/** 「11-30」：同一年不写年份 */
+export function shortDate(iso: string | null | undefined, now: Date): string {
+  return shortDateTime(iso, now).split(" ")[0];
+}
+
 /** 一段时长（秒）写成「3 分钟 / 5 小时 / 12 天」，取最大的整单位 */
 export function spanText(seconds: number, text: { minutes: string; hours: string; days: string }): string {
   const s = Math.max(0, Math.floor(seconds));

@@ -42,14 +42,14 @@ describe("resetQueriesWhenIdentityChanges", () => {
   });
 
   it("新身份看不了、界面跟着停用了的：不再去取", async () => {
-    const [services, applicants] = [await shown(queryClient, "services"), await shown(queryClient, "applicants")];
+    const [services, members] = [await shown(queryClient, "services"), await shown(queryClient, "members")];
     const stop = resetQueriesWhenIdentityChanges(queryClient);
-    const stopView = useAuthStore.subscribe(({ user }) => user === null && queueMicrotask(applicants.disable)); // 界面随后按新身份重画
+    const stopView = useAuthStore.subscribe(({ user }) => user === null && queueMicrotask(members.disable)); // 界面随后按新身份重画
     useAuthStore.setState({ user: null });
     await vi.waitFor(() => expect(services.fetched).toHaveBeenCalledTimes(1));
-    expect(applicants.fetched).not.toHaveBeenCalled();
-    expect(applicants.data()).toBeUndefined();
-    [stop, stopView, services.unsubscribe, applicants.unsubscribe].forEach((f) => f());
+    expect(members.fetched).not.toHaveBeenCalled();
+    expect(members.data()).toBeUndefined();
+    [stop, stopView, services.unsubscribe, members.unsubscribe].forEach((f) => f());
   });
 
   it("同一个人续期、改显示名、权限刷新都不重置；取消订阅后不再响应", async () => {

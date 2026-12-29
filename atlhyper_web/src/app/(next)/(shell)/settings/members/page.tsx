@@ -1,22 +1,22 @@
 "use client";
 
 /**
- * 设置 · 成员与权限：待批准的人与预先批准的邮箱、用户、服务账号、四个等级。需要 user.manage；没有时整页演示数据 + 横幅。
- * 等级的取值来自后端（权限表的 levels、服务账号的 assignableRoles），这里不写死。
+ * 设置 · 成员与权限：成员名单、服务账号、四个等级。需要 user.manage；没有时整页演示数据 + 横幅。
+ * 等级的取值来自后端（权限表的 levels、名单与服务账号各自的 assignableRoles），这里不写死。
  */
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { ServiceAccountView } from "@/api/service-accounts";
-import { UserRole, type UserListItem } from "@/types/auth";
+import type { MemberListItem } from "@/types/auth";
 import { useI18n } from "@/i18n/context";
 import { permissionTableQuery, unlockUserMutation, updateUserStatusMutation, userListQuery } from "@/queries/admin";
 import { deleteServiceAccountMutation, revokeAPITokenMutation, serviceAccountsQuery, updateServiceAccountMutation } from "@/queries/service-accounts";
 import { serviceAccountFailure } from "@/lib/service-account-input";
-import { userWriteFailure } from "@/lib/user-input";
+import { memberWriteFailure } from "@/lib/member-input";
 import { resumeStore } from "@/lib/reauth-resume";
 import { useAuthStore } from "@/store/authStore";
-import { MOCK_USERS } from "@/mock/users";
+import { MOCK_MEMBERS } from "@/mock/users";
 import { MOCK_SERVICE_ACCOUNTS, MOCK_SERVICE_ACCOUNT_LIMITS } from "@/mock/service-accounts";
 import { useReauth } from "@/ui/account/useReauth";
 import { fill } from "@/ui/format/template";
@@ -26,11 +26,11 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { LockedAction } from "@/ui/states/Locked";
 import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
 import { paths } from "@/ui/paths";
-import { AdmissionSection, resumedAdmission } from "./_parts/AdmissionSection";
-import { UsersCard } from "./_parts/UsersCard";
 import { AccountsCard } from "./_parts/AccountsCard";
 import { LevelsCard } from "./_parts/LevelsCard";
-import { resumedDialog, UserDialogs, type UserDialog } from "./_parts/UserDialogs";
+import { MemberDialogs, resumedDialog, type MemberDialog } from "./_parts/MemberDialogs";
+import { MembersCard } from "./_parts/MembersCard";
+import type { MenuAction } from "./_parts/MemberMenu";
 import { AccountModal } from "./_parts/AccountModal";
 import { IssueTokenModal, type TokenDraft } from "./_parts/IssueTokenModal";
 
@@ -45,7 +45,21 @@ function resumedToken(doing: unknown): Extract<Dialog, { kind: "issue" }> | null
   return (doing as { kind?: unknown } | null)?.kind === "issue" ? (doing as Extract<Dialog, { kind: "issue" }>) : null;
 }
 
-const NEW_USER = { username: "", displayName: "", email: "", role: UserRole.MEMBER };
+/** 「⋯」里点了就开弹窗的；解开锁定不用再问 */
+function dialogFor(action: Exclude<MenuAction, "unlock">, member: MemberListItem): MemberDialog {
+  switch (action) {
+    case "setup_code":
+      return { kind: "askLink", member };
+    case "change_email":
+      return { kind: "changeEmail", member, email: "" };
+    case "reregister":
+      return { kind: "reregister", member };
+    case "end_logins":
+      return { kind: "endLogins", member };
+    case "delete":
+      return { kind: "delete", member };
+  }
+}
 
 export default function MembersPage() {
   const { t } = useI18n();
@@ -53,19 +67,19 @@ export default function MembersPage() {
   const s = t.serviceAccounts;
   const mode = useSettingsMode("members");
   const real = mode === "real";
-  const users = useQuery(userListQuery(real));
+  const roster = useQuery(userListQuery(real));
   const accounts = useQuery(serviceAccountsQuery(real));
   const table = useQuery(permissionTableQuery());
   const levels = table.data?.levels ?? [];
   // 去外部登录那边确认过身份回来：把离开前开着的弹窗连同填过的内容打开
   const [resumedInto] = useState(() => {
     const doing = resumeStore.take(useAuthStore.getState().user?.id ?? 0, paths.settings("members"));
-    return { token: resumedToken(doing), user: resumedDialog(doing), admission: resumedAdmission(doing) };
+    return { token: resumedToken(doing), member: resumedDialog(doing) };
   });
   const [dialog, setDialog] = useState<Dialog | null>(resumedInto.token);
   const close = () => setDialog(null);
-  const [userDialog, setUserDialog] = useState<UserDialog | null>(resumedInto.user);
-  const resumed = resumedInto.token !== null || resumedInto.user !== null || resumedInto.admission !== null;
+  const [memberDialog, setMemberDialog] = useState<MemberDialog | null>(resumedInto.member);
+  const resumed = resumedInto.token !== null || resumedInto.member !== null;
   const resumedText = t.ui.account.reauth.resumed;
   useEffect(() => {
     if (resumed) toast(resumedText, { id: "reauth-resumed" });
@@ -78,7 +92,7 @@ export default function MembersPage() {
   const delAccount = useMutation(deleteServiceAccountMutation());
   const revoke = useMutation(revokeAPITokenMutation());
 
-  const userFail = (e: unknown) => toast(`${t.ui.common.failedPrefix}${m.failures[userWriteFailure(e)]}`);
+  const memberFail = (e: unknown) => toast(`${t.ui.common.failedPrefix}${m.failures[memberWriteFailure(e)]}`);
   const accountFail = (op: "update" | "delete" | "revoke") => (e: unknown) => toast(`${t.ui.common.failedPrefix}${s.errors[serviceAccountFailure(e, op)]}`);
   const done = (text: string) => () => {
     toast(text);
@@ -86,26 +100,20 @@ export default function MembersPage() {
   };
 
   /** 停用、启用。重新启用一个管理员时接口会要求先确认是本人 */
-  const setEnabled = (user: UserListItem, enabled: boolean) =>
+  const setEnabled = (member: MemberListItem, enabled: boolean) =>
     void reauth
-      .guard(() => setStatus.mutateAsync({ userId: user.id, status: enabled ? 1 : 0 }), { kind: "enable", user } satisfies UserDialog)
+      .guard(() => setStatus.mutateAsync({ userId: member.id, status: enabled ? 1 : 0 }), { kind: "enable", member } satisfies MemberDialog)
       .then((did) => {
         if (!did) return;
-        toast(m.userSaved);
-        setUserDialog(null);
+        toast(m.saved);
+        setMemberDialog(null);
       })
-      .catch(userFail);
+      .catch(memberFail);
 
   const actions = real ? (
-    <>
-      <Btn small icon="plus" onClick={() => setUserDialog({ kind: "newUser", draft: NEW_USER })} disabled={levels.length === 0}>{m.newUser}</Btn>
-      <Btn small variant="primary" icon="plus" onClick={() => setDialog({ kind: "account", editing: null })} disabled={!accounts.data}>{m.newServiceAccount}</Btn>
-    </>
+    <Btn small icon="plus" onClick={() => setDialog({ kind: "account", editing: null })} disabled={!accounts.data}>{m.newServiceAccount}</Btn>
   ) : (
-    <>
-      <LockedAction need="user.manage">{m.newUser}</LockedAction>
-      <LockedAction need="user.manage">{m.newServiceAccount}</LockedAction>
-    </>
+    <LockedAction need="user.manage">{m.newServiceAccount}</LockedAction>
   );
 
   const accountsView = (list: ServiceAccountView[], limits: typeof MOCK_SERVICE_ACCOUNT_LIMITS) => (
@@ -123,29 +131,36 @@ export default function MembersPage() {
       onRevoke={(a, tokenId) => setDialog({ kind: "revoke", account: a, tokenId })}
     />
   );
-  const usersView = (list: UserListItem[], onlyExternalAdmins: boolean) => (
-    <UsersCard
-      users={list}
+  const membersView = (members: MemberListItem[], onlyExternalAdmins: boolean, defaultRole: number) => (
+    <MembersCard
+      members={members}
       onlyExternalAdmins={onlyExternalAdmins}
       levels={levels}
       real={real}
-      onRole={(u, role) => setUserDialog({ kind: "role", user: u, role })}
+      onAdd={() => setMemberDialog({ kind: "add", draft: { text: "", role: defaultRole } })}
+      onRole={(member, role) => setMemberDialog({ kind: "role", member, role })}
       onEnabled={setEnabled}
-      onSetupCode={(u) => setUserDialog({ kind: "requestCode", user: u, stolen: false })}
-      onEndLogins={(u) => setUserDialog({ kind: "endLogins", user: u })}
-      onUnlock={(u) => unlock.mutate(u.id, { onSuccess: () => toast(m.unlocked), onError: userFail })}
-      onDelete={(u) => setUserDialog({ kind: "deleteUser", user: u })}
+      onAction={(member, action) =>
+        action === "unlock" ? unlock.mutate(member.id, { onSuccess: () => toast(m.unlocked), onError: memberFail }) : setMemberDialog(dialogFor(action, member))
+      }
     />
   );
 
   return (
     <SettingsFrame section="members" mode={mode} actions={actions}>
-      <AdmissionSection real={real} guard={reauth.guard} resumed={resumedInto.admission} />
-      {real ? <QueryBlock query={users}>{(d) => usersView(d.users, d.onlyExternalAdmins)}</QueryBlock> : usersView(MOCK_USERS, false)}
+      {real ? <QueryBlock query={roster}>{(d) => membersView(d.members, d.onlyExternalAdmins, d.defaultRole)}</QueryBlock> : membersView(MOCK_MEMBERS, false, 0)}
       {real ? <QueryBlock query={accounts}>{(d) => accountsView(d.accounts, d.limits)}</QueryBlock> : accountsView(MOCK_SERVICE_ACCOUNTS, MOCK_SERVICE_ACCOUNT_LIMITS)}
       <LevelsCard />
 
-      {real && <UserDialogs dialog={userDialog} setDialog={setUserDialog} levels={levels} guard={reauth.guard} enable={{ pending: setStatus.isPending, run: (u) => setEnabled(u, true) }} />}
+      {real && roster.data && (
+        <MemberDialogs
+          dialog={memberDialog}
+          setDialog={setMemberDialog}
+          adding={{ roles: roster.data.assignableRoles, max: roster.data.maxPerAdd }}
+          guard={reauth.guard}
+          enable={{ pending: setStatus.isPending, run: (member) => setEnabled(member, true) }}
+        />
+      )}
       {dialog?.kind === "account" && accounts.data && <AccountModal editing={dialog.editing} levels={accounts.data.limits.assignableRoles} onClose={close} />}
       {dialog?.kind === "issue" && (() => {
         const account = accounts.data?.accounts.find((a) => a.id === dialog.accountId);

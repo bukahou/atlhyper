@@ -1,1 +1,1 @@
-export { MOCK_ADMISSIONS, MOCK_USERS } from "./data";
+export { MOCK_MEMBERS } from "./data";

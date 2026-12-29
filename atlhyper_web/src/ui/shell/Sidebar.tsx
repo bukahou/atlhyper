@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 侧栏：品牌、集群切换、导航（事件带进行中的个数）、调查列表、设计规范（只在开发构建里）、设置（带等批准的人数，只给管得了成员的人）、账号。
+ * 侧栏：品牌、集群切换、导航（事件带进行中的个数）、调查列表、设计规范（只在开发构建里）、设置、账号。
  */
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -23,7 +23,6 @@ import { useAccessPendingText } from "@/ui/states/Connection";
 import { clusterLabel } from "./cluster-label";
 import { isCurrent, NAV } from "./nav";
 import { ClusterPop, UserPop } from "./pops";
-import { WaitingBadge } from "./WaitingBadge";
 import { LoadFailed } from "@/ui/states/LoadFailed";
 import { useLockText } from "@/ui/hooks/useLockText";
 
@@ -144,7 +143,6 @@ export function Sidebar() {
           <UiLink href={paths.settings()} className={inSettings ? "on" : undefined}>
             <Icon name="set" />
             {s.settings}
-            <WaitingBadge />
           </UiLink>
         </nav>
         {user ? (

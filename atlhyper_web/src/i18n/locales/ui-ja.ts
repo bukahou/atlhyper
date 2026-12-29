@@ -139,7 +139,7 @@ export const uiJa: UiTranslations = {
     sections: {
       notify: { title: "通知", desc: "いつ通知を出し、誰に、どう送るか" },
       ai: { title: "AI", desc: "モデル・用途・予算、そして AtlHyper にどこまで任せるか" },
-      members: { title: "メンバーと権限", desc: "誰が何を見られ、何をできるか" },
+      members: { title: "メンバーと権限", desc: "誰が入れて、何を見られ、何ができるか" },
       clusters: { title: "クラスター", desc: "接続しているクラスターとトークン" },
       code: { title: "コードの出どころ", desc: "各サービスのコードがどのリポジトリにあり、本番でどのコミットが動いているか" },
       audit: { title: "監査", desc: "誰がいつ何をし、結果はどうだったか" },

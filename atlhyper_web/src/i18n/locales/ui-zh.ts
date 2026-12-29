@@ -139,7 +139,7 @@ export const uiZh = {
     sections: {
       notify: { title: "通知", desc: "什么时候发通知、发给谁、怎么发" },
       ai: { title: "AI", desc: "模型、用途和预算，以及 AtlHyper 能做到哪一步" },
-      members: { title: "成员与权限", desc: "谁能看什么、做什么" },
+      members: { title: "成员与权限", desc: "谁能进来，能看什么、做什么" },
       clusters: { title: "集群", desc: "接入的集群和令牌" },
       code: { title: "代码来源", desc: "每个服务的代码在哪个仓库、线上跑的是哪个提交" },
       audit: { title: "审计", desc: "谁在什么时候做了什么，结果如何" },
