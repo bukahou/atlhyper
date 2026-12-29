@@ -69,6 +69,7 @@ func Init(db *database.DB, dialect database.Dialect, more ...Option) {
 	db.ProbeOpened = newProbeOpenedRepo(db.Conn, dialect.ProbeOpened())
 	db.ProbeAnswered = newProbeOpenedRepo(db.Conn, dialect.ProbeAnswered())
 	db.ProbeOutside = newProbeOutsideRepo(db.Conn, dialect.ProbeOutside())
+	db.EnvironmentDismissal = newEnvironmentDismissalRepo(db.Conn, dialect.EnvironmentDismissal())
 	db.EntryComponents = newEntryComponentRepo(db.Conn, dialect.EntryComponent())
 	db.NotifyDetector = newNotifyDetectorRepo(db.Conn, dialect.NotifyDetector())
 	db.MaintenanceWindows = newMaintenanceWindowRepo(db.Conn, dialect.MaintenanceWindow())

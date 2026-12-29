@@ -43,7 +43,9 @@ type DB struct {
 	ClusterWatch       ClusterWatchRepository      // 从什么时候开始看各个集群，接口定义见 interfaces_cluster_watch.go
 	ProbeAnswered      ProbeOpenedRepository       // 每个对外域名第一次有回应（哪怕是 4xx、5xx）的时刻
 	ProbeOutside       ProbeOutsideRepository      // 有人确认过从外面打得开的对外域名，接口定义见 interfaces_probe_outside.go
-	ProbeOpened        ProbeOpenedRepository       // 每个对外域名第一次打开成功的时刻，接口定义见 interfaces_probe_opened.go
+	// EnvironmentDismissal 谁对环境体检里的哪几样说过「先不管」，接口定义见 interfaces_environment_dismissal.go
+	EnvironmentDismissal EnvironmentDismissalRepository
+	ProbeOpened          ProbeOpenedRepository // 每个对外域名第一次打开成功的时刻，接口定义见 interfaces_probe_opened.go
 	// EntryComponents 入口路径上的共用组件（按集群的清单，接口定义见 interfaces_entry_component.go）
 	EntryComponents EntryComponentRepository
 	Cluster         ClusterRepository
@@ -143,6 +145,7 @@ type Dialect interface {
 	ProbeOpened() ProbeOpenedDialect
 	ProbeAnswered() ProbeOpenedDialect
 	ProbeOutside() ProbeOutsideDialect
+	EnvironmentDismissal() EnvironmentDismissalDialect
 	EntryComponent() EntryComponentDialect
 	NotifyDetector() NotifyDetectorDialect
 	MaintenanceWindow() MaintenanceWindowDialect

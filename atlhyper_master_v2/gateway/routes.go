@@ -234,6 +234,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/errors", sloH.DomainErrors)
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/latency", sloH.LatencyDistribution)
 
+	r.registerEnvironmentRoutes()
 	probesH := handler.NewProbesHandler(r.probes)
 	r.agentRoute(mGet, pSLORead, "/api/v2/probes", probesH.List)
 	r.route(mGet, pSLORead, "/api/v2/probes/config", probesH.Config)

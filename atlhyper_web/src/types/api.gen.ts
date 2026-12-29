@@ -38,6 +38,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/environment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 环境体检：认出了这个集群是什么样，每一样数据到没到，没到的为什么、怎么开、缺了影响什么。判断全在后端 */
+        get: operations["getEnvironmentCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/environment/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 别的页面用的那几句：总览最上面那一条，SLO、日志、服务三页空着时的原因。不向 Station 现查 */
+        get: operations["getEnvironmentBrief"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/environment/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 每个集群的环境体检有几样要做、几件要留意（设置 · 集群里的一格） */
+        get: operations["listEnvironmentClusters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/environment/dismissed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 总览最上面那一条里的这几样「先不管」，记在本人的账号上；以后缺了别的照样提醒 */
+        put: operations["dismissEnvironmentNotice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/platform": {
         parameters: {
             query?: never;
@@ -4193,7 +4261,7 @@ export interface components {
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "application" | "preapproved_email" | "guest_write" | "password" | "setup_code" | "mail_code" | "session" | "program" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
+        AuditResourceName: "user" | "environment_notice" | "application" | "preapproved_email" | "guest_write" | "password" | "setup_code" | "mail_code" | "session" | "program" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -4914,6 +4982,111 @@ export interface components {
             message: string;
             data: components["schemas"]["PlatformHealth"];
         };
+        EnvironmentCheck: {
+            clusterId: string;
+            /**
+             * Format: date-time
+             * @description 按哪一刻收到的快照判的（UTC）；还没有快照为 null
+             */
+            checkedAt: string | null;
+            summary: components["schemas"]["EnvironmentPhrase"];
+            /** @description 认出了什么：版本、几台机器、入口、网格…… */
+            tags: components["schemas"]["EnvironmentPhrase"][];
+            /** @description 要你做的：数据没收到，有一步可以做 */
+            todo: components["schemas"]["EnvironmentItem"][];
+            /** @description 要留意的 */
+            attention: components["schemas"]["EnvironmentItem"][];
+            /** @description 都正常 */
+            fine: components["schemas"]["EnvironmentRow"][];
+            /** @description 这个环境里本来就没有 */
+            absent: components["schemas"]["EnvironmentRow"][];
+            /** @description 现在还说不出来的（刚装好、没读到）：不算正常，也不算没有 */
+            unknown: components["schemas"]["EnvironmentRow"][];
+        };
+        EnvironmentItem: {
+            key: components["schemas"]["EnvironmentKey"];
+            /** @description 名字里用到的：count 几个、services 哪几个服务；没有的为空对象 */
+            about: {
+                [key: string]: unknown;
+            };
+            tag: components["schemas"]["EnvironmentPhrase"];
+            /**
+             * @description warn 要看一眼；unknown 只是说一声
+             * @enum {string}
+             */
+            tone: "warn" | "unknown";
+            why: components["schemas"]["EnvironmentPhrase"];
+            /** @description 怎么开；没有能做的为 null */
+            how: components["schemas"]["EnvironmentHow"] | null;
+            /** @description 缺了影响什么；不缺数据的为 null */
+            missing: components["schemas"]["EnvironmentPhrase"] | null;
+        };
+        EnvironmentHow: {
+            /**
+             * @description command 在终端里跑；setting 改安装用的值；env 写进应用的环境变量；link 只有说明；confirm_outside 等人从外面打开试一次
+             * @enum {string}
+             */
+            kind: "command" | "setting" | "env" | "link" | "confirm_outside";
+            /** @description 能复制的一行；没有为空串 */
+            code: string;
+            /**
+             * @description 说明在哪里；没有为空串
+             * @enum {string}
+             */
+            link: "" | "connect_apps" | "container_logs" | "metrics_server" | "upgrade" | "troubleshooting";
+            /** @description 等人确认「从外面打得开」的域名 */
+            hosts: string[];
+        };
+        EnvironmentRow: {
+            key: components["schemas"]["EnvironmentKey"];
+            text: components["schemas"]["EnvironmentPhrase"];
+        };
+        EnvironmentCluster: {
+            clusterId: string;
+            todo: number;
+            attention: number;
+            text: components["schemas"]["EnvironmentPhrase"];
+        };
+        EnvironmentBrief: {
+            /** @description 要做的里面，这个人还没说「先不管」的；没有为 null（那一条不出现） */
+            notice: {
+                items: components["schemas"]["EnvironmentKey"][];
+                /** @description 登录了才能「先不管」 */
+                canDismiss: boolean;
+            } | null;
+            /** @description 哪一页为什么没有数据；有数据的不在里面 */
+            reasons: {
+                slo?: components["schemas"]["EnvironmentReason"];
+                logs?: components["schemas"]["EnvironmentReason"];
+                services?: components["schemas"]["EnvironmentReason"];
+            };
+        };
+        EnvironmentReason: {
+            text: components["schemas"]["EnvironmentPhrase"];
+            /** @description 体检页上有怎么开 */
+            steps: boolean;
+        };
+        EnvironmentDismissInput: {
+            clusterId: string;
+            items: components["schemas"]["EnvironmentKey"][];
+        };
+        EnvironmentPhrase: {
+            code: components["schemas"]["EnvironmentCode"];
+            /** @description 字符串、数字或字符串数组；used、free 是字节，at 是时刻（RFC 3339，不知道为空串），percent 是百分数 */
+            params: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * @description 环境体检里的一样东西
+         * @enum {string}
+         */
+        EnvironmentKey: "ingress_requests" | "ingress_requests_other" | "logs" | "traces" | "container_usage" | "volumes" | "node_metrics" | "probes" | "packet_drops" | "store" | "station" | "k8s" | "telemetry" | "temperature" | "etcd" | "mesh" | "windows_nodes" | "virtual_nodes" | "ingress_nginx_retired" | "inside_blocked" | "sampled" | "sampled_raw" | "logs_twice" | "no_pod_info";
+        /**
+         * @description 环境体检说的话，句子模板在页面
+         * @enum {string}
+         */
+        EnvironmentCode: "environment.summary.ok" | "environment.summary.attention" | "environment.summary.todo" | "environment.summary.both" | "environment.summary.unknown" | "environment.summary.offline" | "environment.summary.waiting" | "environment.tag.version" | "environment.tag.nodes" | "environment.tag.ingress" | "environment.tag.ingress_unknown" | "environment.tag.no_ingress" | "environment.tag.mesh" | "environment.tag.mesh_unknown" | "environment.tag.no_mesh" | "environment.tag.network" | "environment.tag.apps" | "environment.tag.no_apps" | "environment.tag.argocd" | "environment.state.missing" | "environment.state.off" | "environment.state.not_yet" | "environment.state.partly" | "environment.state.look" | "environment.state.harmless" | "environment.state.sampled" | "environment.state.twice" | "environment.state.full" | "environment.state.stopped" | "environment.state.unreadable" | "environment.ingress.off" | "environment.ingress.nothing" | "environment.ingress.cilium_class" | "environment.ingress.not_yet" | "environment.ingress.unknown_kind" | "environment.ingress.mixed" | "environment.ingress.none" | "environment.ingress.unread" | "environment.ingress.ok" | "environment.ingress.missing" | "environment.logs.off" | "environment.logs.idle" | "environment.logs.quiet" | "environment.logs.no_such" | "environment.logs.unread" | "environment.logs.containers" | "environment.logs.apps" | "environment.logs.both" | "environment.logs.missing" | "environment.logs.twice" | "environment.traces.none" | "environment.traces.ok" | "environment.traces.quiet" | "environment.traces.missing" | "environment.sampled.scaled" | "environment.sampled.raw" | "environment.no_pod_info.why" | "environment.usage.no_server" | "environment.usage.empty" | "environment.usage.unread" | "environment.usage.ok" | "environment.usage.missing" | "environment.volumes.ok" | "environment.volumes.host" | "environment.nodes.ok" | "environment.nodes.partly" | "environment.nodes.none" | "environment.nodes.missing" | "environment.windows.why" | "environment.virtual.why" | "environment.temperature.why" | "environment.temperature.some" | "environment.probes.ok" | "environment.probes.none" | "environment.probes.no_export" | "environment.probes.unread" | "environment.inside.why" | "environment.drops.ok" | "environment.drops.off" | "environment.drops.nothing" | "environment.drops.missing" | "environment.drops.other" | "environment.drops.unknown" | "environment.drops.unread" | "environment.store.ok" | "environment.store.steady" | "environment.store.new" | "environment.store.full" | "environment.store.unread" | "environment.station.ok" | "environment.station.alone" | "environment.station.old" | "environment.k8s.ok" | "environment.k8s.unread" | "environment.starting" | "environment.telemetry.none" | "environment.telemetry.down" | "environment.telemetry.after" | "environment.etcd.datastore" | "environment.mesh.why" | "environment.mesh.unknown" | "environment.retired.why" | "environment.row.ok" | "environment.row.attention" | "environment.row.todo" | "environment.row.both" | "environment.row.waiting" | "environment.row.offline";
         PlatformHealth: {
             /** @description Agent 最近一轮检查的时刻（RFC 3339，UTC）；旧版 Agent、还没查完第一轮时为 null */
             checkedAt: string | null;
@@ -14391,6 +14564,168 @@ export interface operations {
                 };
             };
             /** @description 数据尚未就绪 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getEnvironmentCheck: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（还没有这个集群的快照时四类都是空的） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentCheck"];
+                };
+            };
+            /** @description 缺少 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这个集群，或环境体检没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getEnvironmentBrief: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentBrief"];
+                };
+            };
+            /** @description 缺少 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这个集群，或环境体检没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listEnvironmentClusters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        clusters: components["schemas"]["EnvironmentCluster"][];
+                    };
+                };
+            };
+            /** @description 环境体检没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    dismissEnvironmentNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvironmentDismissInput"];
+            };
+        };
+        responses: {
+            /** @description 已记下 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 缺字段、有不认识的一样，或请求体不是 JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没登录，或登录已失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这个集群，或环境体检没有接上 */
             404: {
                 headers: {
                     [name: string]: unknown;
