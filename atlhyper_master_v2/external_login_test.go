@@ -79,9 +79,7 @@ func TestExternalLogin_SignIn(t *testing.T) {
 
 // 没成功的几种：各带自己的原因码回页面，不建会话；审计记失败
 func TestExternalLogin_Failures(t *testing.T) {
-	r := newExternalLoginRig(t, func(c *config.AppConfig) {
-		c.OIDC.AllowedEmails, c.OIDC.AllowedDomains = config.EmailList{"dana@example.net"}, config.DomainList{"example.com"}
-	})
+	r := newExternalLoginRig(t)
 	r.member(aliceUpstream, 0)
 	r.waitAvailable(true)
 	want := func(what string, l landing, reason, next string) {
@@ -104,8 +102,7 @@ func TestExternalLogin_Failures(t *testing.T) {
 	want("旧的回调地址再打开一次", b.finish(used), "state", "")
 	want("别人拿到回调地址", r.newBrowser().finish(b.callbackAs(b.begin("/"), aliceUpstream)), "state", "")
 
-	membershiptest.Listed(t, r.db, bobUpstream.Email, 1)
-	want("配置不许的邮箱，在成员名单里也不行", r.newBrowser().signIn(bobUpstream, "/slo"), "not_admitted", "/slo")
+	want("不在成员名单里", r.newBrowser().signIn(bobUpstream, "/slo"), "not_listed", "/slo")
 	if n := r.count(`SELECT COUNT(*) FROM users WHERE registered_at IS NOT NULL`); n != 1 {
 		t.Errorf("没让进来的人也注册上了：%d 个", n)
 	}

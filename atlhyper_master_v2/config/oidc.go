@@ -25,7 +25,7 @@ const (
 //   - 几家：MASTER_OIDC_PROVIDERS=google,microsoft，每家一组 MASTER_OIDC_<名>_*（见 OIDCProvider）
 //   - 只有一家时也可以写成 MASTER_OIDC_ISSUER、MASTER_OIDC_CLIENT_ID……这一组不带名字的；没有信任的域名、隔几天确认这两项
 //
-// 两种混着写、写了某一家却没列进去的，启动失败
+// 两种混着写、写了某一家却没列进去的，启动失败。谁能进来不在这里配，只看成员名单
 type OIDCConfig struct {
 	ProviderNames ProviderNames `env:"MASTER_OIDC_PROVIDERS"`
 	// Named 按 ProviderNames 读出来的几家，由 Load 填
@@ -40,13 +40,6 @@ type OIDCConfig struct {
 	ProviderID   string `env:"MASTER_OIDC_PROVIDER_ID" envDefault:"sso"`
 	DisplayName  string `env:"MASTER_OIDC_DISPLAY_NAME" envDefault:"SSO"`
 	IdentityKey  string `env:"MASTER_OIDC_IDENTITY_KEY"`
-
-	// AllowedEmails、AllowedDomains 逗号分隔：只许这些邮箱、这些域名（不含子域名）的人来申请，邮箱要信得过（那边说验证过，或见
-	// OIDCProvider.TrustedDomains）；不在里面的直接拒绝、不建号。
-	// 都不填 = 谁都能来申请。在里面不等于批准：每个新来的人都要管理员批准，要直接进来，在成员页预先批准他的邮箱。
-	// 只管新来的人：已有账号的要挡在外面，在成员页停用他
-	AllowedEmails  EmailList  `env:"MASTER_OIDC_ALLOWED_EMAILS"`
-	AllowedDomains DomainList `env:"MASTER_OIDC_ALLOWED_DOMAINS"`
 }
 
 // OIDCProvider 其中一家；变量名是 MASTER_OIDC_<名>_ 加上标签里的，见 Variable

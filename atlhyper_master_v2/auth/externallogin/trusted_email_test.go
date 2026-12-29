@@ -41,9 +41,9 @@ func TestEmailTrusted(t *testing.T) {
 	}
 }
 
-// 准入名单要的是信得过的邮箱：信任的域名只对写了它的那一家有用
+// 第一次来的人只看邮箱信不信得过：信任的域名只对写了它的那一家有用
 func TestAdmit_TrustedDomainOfThatUpstreamOnly(t *testing.T) {
-	m := &ExternalLogin{cfg: Config{Allowed: AllowList{Domains: []string{"example.com"}}, Providers: []Provider{
+	m := &ExternalLogin{cfg: Config{Providers: []Provider{
 		{ID: "google", IdentityKey: "https://accounts.google.com"},
 		{ID: "corp", IdentityKey: "https://id.example.com", TrustedDomains: []string{"example.com"}},
 	}}}

@@ -12089,7 +12089,7 @@ components:
       type: string
       description: >-
         外部登录没成功的原因（在前端回调页的地址片段里）：cancelled 在那边取消或没被允许，state 往返状态失效（过期、用过、换了浏览器），
-        upstream 那边出错或给的不对，unavailable 暂时连不上那边，banned 账号已停用，not_admitted 那边没说这个邮箱验证过（或配置 MASTER_OIDC_ALLOWED_* 不许），internal 本系统出错；
+        upstream 那边出错或给的不对，unavailable 暂时连不上那边，banned 账号已停用，not_admitted 那边没说这个邮箱验证过，internal 本系统出错；
         not_listed 邮箱不在成员名单里；registered_with_password、registered_with_external 这个邮箱已经注册过，当时用的是密码、是某个外部账号
         （哪一家见地址片段里的 registeredWith，可能就是这一家的另一个账号）；email_changed 他在那边换了邮箱、新的不在名单里，
         以前的登录全部退出、连着的外部程序都断了

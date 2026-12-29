@@ -1,7 +1,6 @@
 package externallogin
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -139,36 +138,6 @@ func TestAccountsOfUpstreams_KernelContract(t *testing.T) {
 		store.members = listedFirst{membership.NewMembership(db.Members), db, &atomic.Int64{}}
 		return accounttest.Env{Store: accountsOfUpstreams{store, func(string) string { return "example" }}, Tag: "t", NoUsernames: true}
 	})
-}
-
-// 第一次来的人：邮箱要上游说验证过；配置限制了的，邮箱要在里面、或域名在里面（不含子域名）
-func TestAdmit(t *testing.T) {
-	list := AllowList{Emails: []string{"alice@example.org"}, Domains: []string{"example.com"}}
-	for _, c := range []struct {
-		list     AllowList
-		email    string
-		verified bool
-		want     bool
-	}{
-		{AllowList{}, "anyone@example.net", true, true},
-		{AllowList{}, "anyone@example.net", false, false},
-		{list, "alice@example.org", true, true},
-		{list, "Alice@Example.ORG", true, true},
-		{list, "alice@example.org", false, false},
-		{list, "bob@example.org", true, false},
-		{list, "bob@example.com", true, true},
-		{list, "bob@example.com", false, false},
-		{list, "bob@sub.example.com", true, false},
-		{list, "bob@notexample.com", true, false},
-		{list, "bob@example.com@evil.example.net", true, false},
-		{list, "@example.com", true, false},
-		{list, "", true, false},
-	} {
-		m := &ExternalLogin{cfg: Config{Allowed: c.list}}
-		if got := m.admit(context.Background(), account.UpstreamIdentity{Email: c.email, EmailVerified: c.verified}); got != c.want {
-			t.Errorf("%+v %q（验证过 = %v）= %v，want %v", c.list, c.email, c.verified, got, c.want)
-		}
-	}
 }
 
 // 以前的账号记着的签发方只差末尾的斜杠：启动时提醒；一样的、完全不相干的不提

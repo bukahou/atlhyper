@@ -31,8 +31,7 @@ func newExternalLogin(cfg *config.AppConfig, db *database.DB, users externallogi
 			return nil, fmt.Errorf("算外部登录的回调地址: %w", err)
 		}
 		log.Info("外部登录已启用：回调地址要与在那边登记的逐字一致", "provider", p.Name, "issuer", p.Issuer, "callback", callback,
-			"trustedDomains", len(p.TrustedDomains), "reauthDays", p.ReauthDays,
-			"allowedEmails", len(cfg.OIDC.AllowedEmails), "allowedDomains", len(cfg.OIDC.AllowedDomains))
+			"trustedDomains", len(p.TrustedDomains), "reauthDays", p.ReauthDays)
 	}
 	return module, nil
 }
@@ -54,11 +53,6 @@ func reconfirmSchedule(cfg *config.AppConfig) *reconfirm.Schedule {
 	return reconfirm.NewSchedule(every)
 }
 
-// applyLimit 配置里另外限制的谁能来
-func applyLimit(cfg *config.AppConfig) externallogin.AllowList {
-	return externallogin.AllowList{Emails: cfg.OIDC.AllowedEmails, Domains: cfg.OIDC.AllowedDomains}
-}
-
 func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externallogin.UserReader, signOut externallogin.SignOut, sessions handler.SessionStarter) externallogin.Config {
 	var providers []externallogin.Provider
 	for _, p := range cfg.OIDC.Providers() {
@@ -67,7 +61,6 @@ func externalLoginConfig(cfg *config.AppConfig, db *database.DB, users externall
 	}
 	return externallogin.Config{
 		PublicURL: cfg.Server.PublicURL, Providers: providers, CookieSecret: cfg.OIDC.CookieSecret,
-		Allowed:        applyLimit(cfg),
 		ClientIPHeader: cfg.Server.ClientIPHeader,
 		Accounts:       db.SocialAccount, Members: membership.NewMembership(db.Members), SignOut: signOut, Users: users,
 		StartSession: handler.StartSessionCookie(sessions, time.Now),
