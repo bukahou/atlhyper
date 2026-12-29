@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/slo"
 )
 
 // ExtractMetrics 从快照和 OTelSnapshot 中提取所有实体指标
@@ -406,6 +407,9 @@ const mostlyFailedPercent = 50
 func extractIngressMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	var points []aiops.MetricDataPoint
 	for _, ing := range otel.SLOIngress {
+		if !slo.KnownBackend(ing.ServiceKey) {
+			continue // 入口自己写的名字，对不上集群里的服务：说不出是谁坏了，也连不上别的对象
+		}
 		key := aiops.IngressEntityKey(ing.ServiceKey)
 		// 错误率已是 0-100 范围
 		points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "error_rate", Value: ing.ErrorRate, TooFew: ing.TotalRequests > 0 && ing.TotalErrors < aiops.MinFailures})

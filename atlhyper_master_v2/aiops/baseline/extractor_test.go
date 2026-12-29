@@ -911,19 +911,36 @@ func TestExtractIngressMetrics_ErrorRateRange(t *testing.T) {
 	// IngressSLO.ErrorRate 已是 0-100 范围，不应再乘 100
 	otel := &cluster.OTelSnapshot{
 		SLOIngress: []slo.IngressSLO{
-			{ServiceKey: "web@docker", ErrorRate: 2.5, AvgMs: 150},
-			{ServiceKey: "api@docker", ErrorRate: 0.0, AvgMs: 50},
+			{ServiceKey: "shop/web", ErrorRate: 2.5, AvgMs: 150},
+			{ServiceKey: "shop/api", ErrorRate: 0.0, AvgMs: 50},
 		},
 	}
 
 	points := extractIngressMetrics(otel)
 
-	// web@docker: errorRate 应为 2.5（直接透传），不是 250
-	webMetrics := indexPoints(points, "_cluster/ingress/web@docker")
+	// shop/web: errorRate 应为 2.5（直接透传），不是 250
+	webMetrics := indexPoints(points, aiops.IngressEntityKey("shop/web"))
 	assertMetricApprox(t, webMetrics, "error_rate", 2.5)
 	assertMetric(t, webMetrics, "avg_latency", 150)
 
-	// api@docker: errorRate = 0
-	apiMetrics := indexPoints(points, "_cluster/ingress/api@docker")
+	// shop/api: errorRate = 0
+	apiMetrics := indexPoints(points, aiops.IngressEntityKey("shop/api"))
 	assertMetricApprox(t, apiMetrics, "error_rate", 0.0)
+}
+
+// 入口自己写的名字对不上集群里的服务：不拿它判好坏，有命名空间的照旧
+func TestExtractIngress_UnknownBackendNotJudged(t *testing.T) {
+	otel := &cluster.OTelSnapshot{SLOIngress: []slo.IngressSLO{
+		{ServiceKey: "legacy@file", TotalRequests: 100, TotalErrors: 100, ErrorRate: 100},
+		{ServiceKey: "shop/web", TotalRequests: 100, TotalErrors: 40, ErrorRate: 40},
+	}}
+	points := extractIngressMetrics(otel)
+	if len(points) == 0 {
+		t.Fatal("认得出的照旧要判")
+	}
+	for _, p := range points {
+		if p.EntityKey != aiops.IngressEntityKey("shop/web") {
+			t.Errorf("认不出后端的也判了：%+v", p)
+		}
+	}
 }
