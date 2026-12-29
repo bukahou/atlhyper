@@ -121,3 +121,14 @@ func TestLoad_InvalidDurationFails(t *testing.T) {
 		t.Fatalf("应返回指出 AGENT_SNAPSHOT_INTERVAL 的错误，实际 %v", err)
 	}
 }
+
+// 采集器抓不抓 Cilium 的那两样：与生成采集器配置的那一步同名的变量；有一个没告诉就是不知道
+func TestScrapes(t *testing.T) {
+	on, off := true, false
+	if got := (ClickHouseConfig{ScrapeCiliumEnvoy: &on, ScrapeCiliumDrops: &off}).Scrapes(); got == nil || !got.CiliumEnvoy || got.CiliumDrops {
+		t.Errorf("%+v", got)
+	}
+	if got := (ClickHouseConfig{ScrapeCiliumEnvoy: &on}).Scrapes(); got != nil {
+		t.Errorf("只告诉了一个：%+v", got)
+	}
+}

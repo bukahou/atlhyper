@@ -18,6 +18,7 @@ type EnvironmentWatcher struct {
 	data repository.StoredDataRepository // nil = 没有装遥测
 	// logNamespaces 设了要收容器日志的命名空间；nil = 安装的清单没有告诉本程序
 	logNamespaces []string
+	scrapes       *cluster.CollectorScrapes // 采集器抓不抓 Cilium 的那两样；nil = 不知道
 	now           func() time.Time
 
 	mu       sync.Mutex
@@ -25,12 +26,18 @@ type EnvironmentWatcher struct {
 	storedAt time.Time // 上次查库的时刻
 }
 
+// CollectorSettings 安装的清单告诉本程序的：收哪些命名空间的容器日志、采集器抓不抓 Cilium 的那两样；没有告诉的为 nil
+type CollectorSettings struct {
+	LogNamespaces []string
+	Scrapes       *cluster.CollectorScrapes
+}
+
 // NewEnvironmentWatcher now 为 nil 用 time.Now（测试换成固定时钟）
-func NewEnvironmentWatcher(k8s repository.EnvironmentRepository, data repository.StoredDataRepository, logNamespaces []string, now func() time.Time) *EnvironmentWatcher {
+func NewEnvironmentWatcher(k8s repository.EnvironmentRepository, data repository.StoredDataRepository, settings CollectorSettings, now func() time.Time) *EnvironmentWatcher {
 	if now == nil {
 		now = time.Now
 	}
-	return &EnvironmentWatcher{k8s: k8s, data: data, logNamespaces: logNamespaces, now: now}
+	return &EnvironmentWatcher{k8s: k8s, data: data, logNamespaces: settings.LogNamespaces, scrapes: settings.Scrapes, now: now}
 }
 
 // WithEnvironment 快照带上这个集群是什么样
@@ -58,6 +65,7 @@ func (w *EnvironmentWatcher) CheckOnce(ctx context.Context) {
 	defer cancel()
 	next := w.k8s.ReadEnvironment(ctx)
 	next.CheckedAt = w.now().UTC()
+	next.Scrapes = w.scrapes
 	previous := w.Latest()
 	if w.logNamespaces != nil {
 		next.ContainerLogs = &cluster.ContainerLogSources{Namespaces: w.logNamespaces}

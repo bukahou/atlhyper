@@ -28,6 +28,8 @@ type Environment struct {
 	Unread []string `json:"unread,omitempty"`
 	// ContainerLogs 收容器日志的情况；nil = 不知道（清单里没有告诉 Station，或没有装遥测）
 	ContainerLogs *ContainerLogSources `json:"containerLogs,omitempty"`
+	// Scrapes 采集器抓不抓 Cilium 的那两样；nil = 不知道（清单里没有告诉 Station）
+	Scrapes *CollectorScrapes `json:"scrapes,omitempty"`
 	// Store 存监控数据的库占了多少；nil = 没有查到
 	Store *StoreUsage `json:"store,omitempty"`
 }
@@ -47,6 +49,12 @@ type EnvironmentClass struct {
 	Controller string `json:"controller"`
 	// Default 没写用哪一种的 Ingress 归它（ingressclass.kubernetes.io/is-default-class）
 	Default bool `json:"default,omitempty"`
+}
+
+// CollectorScrapes Station 的采集器去 Cilium 那里抓什么：开着而没有收到，与没有开，是两回事
+type CollectorScrapes struct {
+	CiliumEnvoy bool `json:"ciliumEnvoy"` // 入口的请求
+	CiliumDrops bool `json:"ciliumDrops"` // 丢包
 }
 
 // ContainerLogSources 收哪些命名空间的容器日志，最近实际从哪几个工作负载收到

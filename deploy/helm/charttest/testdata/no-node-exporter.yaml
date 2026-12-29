@@ -283,6 +283,11 @@ spec:
             # 各台节点上的 Agent 收哪些命名空间的容器日志：环境体检据此分清是没有设、还是设了没收到
             - name: AGENT_CONTAINER_LOG_NAMESPACES
               value: ""
+            # 采集器抓不抓 Cilium 的那两样，与生成采集器配置的那一步同名同值：没收到数据时分得清是没有开、还是开了没抓到
+            - name: STATION_SCRAPE_CILIUM_ENVOY
+              value: "false"
+            - name: STATION_SCRAPE_CILIUM_DROPS
+              value: "false"
             # 外部探测的结果发给同一个 Pod 里的采集器
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://127.0.0.1:4317

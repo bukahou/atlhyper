@@ -5,6 +5,8 @@ package config
 import (
 	"strings"
 	"time"
+
+	"AtlHyper/model_v3/cluster"
 )
 
 // SchedulerConfig 调度器配置
@@ -66,6 +68,10 @@ type ClickHouseConfig struct {
 	// ContainerLogNamespaces 各台节点上的 Agent 收哪些命名空间的容器日志（逗号隔开），由安装包告诉本程序：环境体检据此分清是没有设、还是设了没收到。
 	// 空串 = 一个都没设；变量没有 = 不知道，见 LogNamespaces
 	ContainerLogNamespaces *string `env:"AGENT_CONTAINER_LOG_NAMESPACES"`
+	// ScrapeCiliumEnvoy / ScrapeCiliumDrops 采集器抓不抓 Cilium 的入口请求、丢包：与同一个 Pod 里生成采集器配置的那一步读同名的变量。
+	// 变量没有 = 不知道，见 Scrapes
+	ScrapeCiliumEnvoy *bool `env:"STATION_SCRAPE_CILIUM_ENVOY"`
+	ScrapeCiliumDrops *bool `env:"STATION_SCRAPE_CILIUM_DROPS"`
 	// NodeAgents 各台节点上装了往这里送节点指标的 Agent，由安装包告诉本程序：一直没收到时才说得出是送不到，而不是没有装
 	NodeAgents bool `env:"AGENT_NODE_AGENTS_INSTALLED" envDefault:"false"`
 }
@@ -82,6 +88,14 @@ func (c ClickHouseConfig) LogNamespaces() []string {
 		}
 	}
 	return out
+}
+
+// Scrapes 采集器抓不抓 Cilium 的那两样；有一项没有告诉本程序时为 nil
+func (c ClickHouseConfig) Scrapes() *cluster.CollectorScrapes {
+	if c.ScrapeCiliumEnvoy == nil || c.ScrapeCiliumDrops == nil {
+		return nil
+	}
+	return &cluster.CollectorScrapes{CiliumEnvoy: *c.ScrapeCiliumEnvoy, CiliumDrops: *c.ScrapeCiliumDrops}
 }
 
 // NodeAgentsSince 从 now 起等各台节点上的 Agent；没有装时为零值

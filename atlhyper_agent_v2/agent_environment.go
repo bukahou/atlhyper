@@ -15,5 +15,7 @@ func newEnvironmentWatcher(cfg *config.AppConfig, k8sClient sdk.K8sClient, chCli
 	if chClient != nil {
 		data = chquery.NewStoredDataRepository(chClient)
 	}
-	return snapshotsvc.NewEnvironmentWatcher(k8srepo.NewEnvironmentRepository(k8sClient), data, cfg.ClickHouse.LogNamespaces(), nil)
+	return snapshotsvc.NewEnvironmentWatcher(k8srepo.NewEnvironmentRepository(k8sClient), data, snapshotsvc.CollectorSettings{
+		LogNamespaces: cfg.ClickHouse.LogNamespaces(), Scrapes: cfg.ClickHouse.Scrapes(),
+	}, nil)
 }
