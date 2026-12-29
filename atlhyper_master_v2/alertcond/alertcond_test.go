@@ -119,6 +119,15 @@ func TestReadings_ServiceErrorRateWithFewRequests(t *testing.T) {
 	}
 }
 
+// 头一分钟 CPU 还算不出来：没有读数，不按 0% 判（「低于 N%」的条件会误报，「高于」的会当成好了）
+func TestReadings_NodeCPUPending(t *testing.T) {
+	snap := snapWith(0)
+	snap.OTel.MetricsNodes[0].Pending = []string{metrics.SectionCPU}
+	if rs := readings(snap, model.ConditionTarget{Kind: "node"}, "node.cpu"); len(rs) != 1 || rs[0].name != "n2" {
+		t.Errorf("只有 n2 有 CPU 读数：%+v", rs)
+	}
+}
+
 func TestReadings(t *testing.T) {
 	snap := snapWith(6)
 	if rs := readings(snap, model.ConditionTarget{Kind: "service", Namespace: "shop", Name: "checkout"}, "service.error_rate"); len(rs) != 1 || rs[0].value < 5.99 || rs[0].value > 6.01 || rs[0].entityKey != "shop/service/checkout" {

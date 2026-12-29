@@ -17,6 +17,11 @@ func isK8sOnlyEntity(entityKey string) bool {
 	return false
 }
 
+// listsMissing 服务、入口、日志这几路里，这一轮有没有哪一路一份都没有：列表空着不等于它们都不在了
+func listsMissing(otel *cluster.OTelSnapshot) bool {
+	return otel.Unread(cluster.OTelSignalAPMServices) || otel.Unread(cluster.OTelSignalIngressSLO) || otel.Unread(cluster.OTelSignalLogs)
+}
+
 // extractActiveEntityKeys 从快照中提取当前所有活跃实体的 entityKey 集合；
 // K8s Service 按 names 换成它并到的链路名实体（与依赖图同一拼法），服务闲着时链路名实体也一直在
 func extractActiveEntityKeys(snap *cluster.ClusterSnapshot, otel *cluster.OTelSnapshot, names aiops.ServiceEntityNames) map[string]bool {

@@ -12,7 +12,7 @@ const (
 	FreshnessLive FreshnessStatus = "live"
 	// FreshnessIdle 超过阈值，但采集链路是好的 —— 就是没有请求；日志另含「链路还在来、但没超过平时最长的空档」（本来就少打日志）
 	FreshnessIdle FreshnessStatus = "idle"
-	// FreshnessStale 采集异常：连拉取式的 metrics 都停了
+	// FreshnessStale 采集异常：连拉取式的 metrics 都停了，或存监控数据的库查不了（不知道最后一条在什么时候的没有 lastDataAt）
 	FreshnessStale FreshnessStatus = "stale"
 	// FreshnessAbsent 从未有过数据（新集群，或该信号未接入）
 	FreshnessAbsent FreshnessStatus = "absent"
@@ -28,7 +28,7 @@ const (
 // SignalFreshnessItem 单个信号的新鲜度
 type SignalFreshnessItem struct {
 	Signal     string          `json:"signal"`               // metrics / traces / logs / slo / k8s
-	LastDataAt string          `json:"lastDataAt,omitempty"` // RFC3339；从未有数据时为空
+	LastDataAt string          `json:"lastDataAt,omitempty"` // RFC3339；从未有数据、库查不了又不知道最后一条在什么时候时为空
 	LagSeconds int64           `json:"lagSeconds"`
 	Status     FreshnessStatus `json:"status"`
 	// SilentServices 只在日志一项、且日志整体还在来（live）时给：超过 15 分钟、也超过这个服务平时最长的空档没来日志的服务

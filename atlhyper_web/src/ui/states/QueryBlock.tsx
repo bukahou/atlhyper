@@ -24,7 +24,7 @@ import { LoadFailed, useFailureReason } from "./LoadFailed";
 import { LoadingLines } from "./LoadingLines";
 import { NoMatch } from "./NoMatch";
 import { NoTelemetry, useNoTelemetry } from "./NoTelemetry";
-import { StaleMark, useSignalNever } from "./Stale";
+import { StaleMark, useSignalNever, useSignalStale } from "./Stale";
 import { NoCluster } from "./NoCluster";
 
 interface QueryBlockProps<T> {
@@ -60,6 +60,7 @@ function QueryStates<T>({ query, need, requireCluster = false, isEmpty, empty, o
   const down = useConnectionStore((st) => st.down);
   const reason = useFailureReason(query.error);
   const never = useSignalNever(signal);
+  const stale = useSignalStale(signal);
   const noTelemetry = useNoTelemetry() && signal !== undefined && signal !== "k8s";
   if (need && !can(need)) return <div className="card-bd"><Locked need={need} /></div>;
 
@@ -87,8 +88,8 @@ function QueryStates<T>({ query, need, requireCluster = false, isEmpty, empty, o
     return <LoadingLines lines={skeletonLines} range={range} />;
   }
   if (state === "empty" && onClearFilters) return <NoMatch onClear={onClearFilters} />;
-  // 这个来源从来没有过数据：说怎么才会有，不说成「这段时间没有」
-  if (state === "empty") return <Empty>{signal && never ? s.never[signal] : empty}</Empty>;
+  // 这个来源从来没有过数据：说怎么才会有，不说成「这段时间没有」；断了的说断了，不说成没有、都正常
+  if (state === "empty") return <Empty>{signal && never ? s.never[signal] : (stale ?? empty)}</Empty>;
   return (
     <>
       {/* 断着时由顶上那一条统一说数据停在几点，不在每一块各写一遍 */}

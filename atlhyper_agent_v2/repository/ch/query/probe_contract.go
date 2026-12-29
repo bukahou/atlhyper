@@ -19,7 +19,7 @@ func RunProbeContractChecks(ctx context.Context, client sdk.ClickHouseClient, in
 	if client == nil {
 		return
 	}
-	// 第一轮探测要等目标读到、发出一次，启动时先等一个窗口的零头
+	// 第一轮探测要等目标读到、发出一次，先等一个窗口的零头
 	select {
 	case <-ctx.Done():
 		return

@@ -265,6 +265,7 @@ type QueryServiceDeps struct {
 	AIOpsAI      *enricher.Enricher              // 可选，nil = AI 增强禁用
 	LogGaps      LogGapReader                    // 可选，nil = 日志新鲜度不判断流
 	Clocks       ClockReader                     // 可选，nil = 不看集群的时钟差多少
+	Telemetry    TelemetryGapReader              // 可选，nil = 存储还没就绪时说不出最后一条数据在什么时候
 	AdminRepos   AdminRepos                      // 必需（管理查询）
 	GitHubRepos  GitHubRepos                     // 必需（GitHub 集成）
 	UserRepo     database.UserRepository         // 必需（用户管理）
@@ -361,6 +362,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.startedAt = deps.About.StartedAt
 	q.AIOpsQuery.toolView = deps.AIToolView
 	q.AIOpsQuery.errorNames = deps.ErrorGroupNames
-	q.OTelQuery.logGaps, q.OTelQuery.clocks = deps.LogGaps, deps.Clocks
+	q.OTelQuery.logGaps, q.OTelQuery.clocks, q.OTelQuery.telemetry = deps.LogGaps, deps.Clocks, deps.Telemetry
 	return q
 }

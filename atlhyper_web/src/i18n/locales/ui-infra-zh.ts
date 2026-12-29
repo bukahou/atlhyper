@@ -31,6 +31,7 @@ export const infraZh = {
   stats: {
     cpu: "CPU",
     cpuNote: "共 {cores} 核，已申请 {pct}%",
+    cpuNotYet: "还没有数，再等半分钟",
     memory: "内存",
     memoryNote: "共 {total}，已申请 {pct}%",
     disk: "磁盘",
@@ -51,6 +52,8 @@ export const infraZh = {
     /** 各台节点上装着 Agent，却一直没送到（后端判） */
     emptyUnheard: "还没有节点的指标。各台节点上都装着 Agent，多半是它们连不到 Station：看任意一个 Agent 的 collector 日志。",
     noReading: "—",
+    /** 刚开始采，要两次采样才算得出 */
+    notYet: "还没有数",
   },
   // 物理网卡最近断过没有（状态、次数、时刻由后端给）：节点表的一格（tags）与节点页网络那一块的一句（lines）
   nic: {

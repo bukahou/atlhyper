@@ -105,6 +105,10 @@ func TestCalm_FiveStates(t *testing.T) {
 		"失联又读不到事件":  {func(s *calmStub) { s.fresh, s.ovErr = freshness(model.FreshnessStale, model.FreshnessStale), broken }, model.BriefPillLost, CodeBriefLost},
 		"监控断了":      {func(s *calmStub) { s.fresh = freshness(model.FreshnessLive, model.FreshnessStale) }, model.BriefPillBlind, CodeBriefBlind},
 		"监控一直没有来":   {func(s *calmStub) { s.fresh = freshness(model.FreshnessLive, model.FreshnessAbsent) }, model.BriefPillBlind, CodeBriefBlindNever},
+		"存储查不了、不知道最后是什么时候": {func(s *calmStub) {
+			s.fresh, s.ov.WatchedSince = freshness(model.FreshnessLive, model.FreshnessStale), &since
+			s.fresh.Signals[0].LastDataAt = ""
+		}, model.BriefPillBlind, CodeBriefBlindNever},
 		"刚接上、监控还没来算在学": {func(s *calmStub) {
 			s.fresh, s.ov.WatchedSince = freshness(model.FreshnessLive, model.FreshnessAbsent), &since
 		}, model.BriefPillLearning, CodeBriefCalmLearning},

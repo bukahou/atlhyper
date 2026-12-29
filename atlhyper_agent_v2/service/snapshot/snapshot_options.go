@@ -3,8 +3,6 @@
 package snapshot
 
 import (
-	"time"
-
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/service"
 	"AtlHyper/model_v3/cluster"
@@ -63,9 +61,14 @@ func WithPacketDrops(repo repository.PacketDropRepository) SnapshotOption {
 	return func(s *snapshotService) { s.packetDrops = repo }
 }
 
-// WithNodeAgents 各台节点上装了往这里送节点指标的 Agent，从 since 起等它们；零值 = 没有装
-func WithNodeAgents(since time.Time) SnapshotOption {
-	return func(s *snapshotService) { s.nodeAgentsSince = since }
+// WithNodeAgents 各台节点上装没装往这里送节点指标的 Agent
+func WithNodeAgents(installed bool) SnapshotOption {
+	return func(s *snapshotService) { s.nodeAgents = installed }
+}
+
+// WithStore 存监控数据的库从启动起就绪过没有（query.StoreGate）：没就绪过时各路标成没查到，不一条条去查
+func WithStore(store storeReadiness) SnapshotOption {
+	return func(s *snapshotService) { s.store = store }
 }
 
 // WithTelemetryIntake 每轮带上采集器收与写的情况（页面上说有没有丢过数据）

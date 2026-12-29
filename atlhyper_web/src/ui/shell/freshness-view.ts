@@ -37,7 +37,7 @@ const losingData = (data: FreshnessResponse) => !!data.intake && (data.intake.re
 export type SignalRowView =
   | { kind: "unknown"; warn: true }
   | { kind: "not_installed"; warn: false; note: null }
-  | { kind: "clock_ahead" | "never"; warn: boolean; note: SignalNote }
+  | { kind: "clock_ahead" | "never" | "unreadable"; warn: boolean; note: SignalNote }
   | { kind: "ago"; at: string; warn: boolean; note: SignalNote };
 type SignalNote = "quiet" | "silent" | null;
 
@@ -47,6 +47,8 @@ export function signalRowView(isError: boolean, sig: SignalFreshness): SignalRow
   const warn = sig.status === "stale" || sig.status === "absent" || sig.status === "clock_skew" || sig.status === "silent";
   const note: SignalNote = sig.status === "idle" ? "quiet" : sig.status === "silent" ? "silent" : null;
   if (sig.status === "clock_skew") return { kind: "clock_ahead", warn, note };
+  // 断了又不知道最后是什么时候：存监控数据的库现在查不了，不是从来没有过
+  if (sig.status === "stale" && !sig.lastDataAt) return { kind: "unreadable", warn, note };
   return sig.lastDataAt ? { kind: "ago", at: sig.lastDataAt, warn, note } : { kind: "never", warn, note };
 }
 

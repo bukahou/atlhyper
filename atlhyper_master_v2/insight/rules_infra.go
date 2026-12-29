@@ -62,8 +62,11 @@ func infraInsight(in infraInput) *model.Insight {
 	attention := append(platformPhrase, hardwarePhrases(in.health)...)
 
 	noReadings := CodeInfraNoReadings
-	if in.summary.NodeMetricsOverdue {
+	switch {
+	case in.summary.NodeMetricsOverdue:
 		noReadings = CodeInfraAgentsUnheard
+	case in.summary.CPUPending:
+		noReadings = CodeInfraCPUPending
 	}
 
 	switch {

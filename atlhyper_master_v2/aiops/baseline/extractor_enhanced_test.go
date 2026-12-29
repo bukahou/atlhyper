@@ -501,3 +501,12 @@ func TestExtractRuntimeMetrics(t *testing.T) {
 		t.Error("有一个池占满就触线")
 	}
 }
+
+// 压力还没有数（刚接上，或内核没开）的不给点：0 会被学成平时
+func TestExtractEnhancedNodeMetrics_PendingPSI(t *testing.T) {
+	points := extractEnhancedNodeMetrics(&cluster.OTelSnapshot{MetricsNodes: []metrics.NodeMetrics{{NodeName: "node-1",
+		Disks: []metrics.NodeDisk{{MountPoint: "/", UsagePct: 30}}, Pending: []string{metrics.SectionPSI}}}})
+	if len(points) != 1 || points[0].MetricName != "disk_usage" {
+		t.Errorf("只该有磁盘占用：%+v", points)
+	}
+}

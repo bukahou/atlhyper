@@ -2,7 +2,6 @@ package filelimit
 
 // oversized 已经超过 300 行的源文件与它们的行数。只删不加、数只改小；要加或改大的，见 violations 里的说法。
 var oversized = map[string]int{
-	"atlhyper_agent_v2/agent.go":                                342,
 	"atlhyper_agent_v2/concentrator/concentrator.go":            349,
 	"atlhyper_agent_v2/gateway/master_gateway.go":               305,
 	"atlhyper_agent_v2/repository/ch/query/conformance.go":      361,
@@ -26,7 +25,6 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/ai/tools/workload_describe.go":          490,
 	"atlhyper_master_v2/ai/tools/workload_lookup.go":            347,
 	"atlhyper_master_v2/aiops/baseline/extractor.go":            526,
-	"atlhyper_master_v2/aiops/baseline/extractor_enhanced.go":   323,
 	"atlhyper_master_v2/aiops/cogroup/cogroup.go":               450,
 	"atlhyper_master_v2/aiops/enricher/analysis.go":             333,
 	"atlhyper_master_v2/aiops/enricher/links_context.go":        319,
@@ -73,7 +71,6 @@ var oversized = map[string]int{
 	"atlhyper_master_v2/service/query/metrics_hardware.go":      430,
 	"atlhyper_master_v2/service/query/overview.go":              431,
 	"atlhyper_master_v2/service/query/resource_detail.go":       430,
-	"atlhyper_master_v2/service/query/services.go":              312,
 	"atlhyper_master_v2/service/query/sloview/domains.go":       336,
 	"model_v3/apm/semconv.go":                                   304,
 	"model_v3/cluster/snapshot.go":                              331,

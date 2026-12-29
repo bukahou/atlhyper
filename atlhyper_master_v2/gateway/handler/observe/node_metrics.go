@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/metrics"
 )
 
 // NodeMetricsHandler 节点指标处理器
@@ -138,7 +139,7 @@ func buildNodeHistoryFromTimeline(entries []cluster.OTelEntry, nodeName string) 
 			continue
 		}
 		for _, node := range e.Snapshot.MetricsNodes {
-			if node.NodeName == nodeName {
+			if node.NodeName == nodeName && node.HasRates(metrics.SectionCPU) { // 与预聚合同一个规则：CPU 还不知道的那一份不画成 0
 				ts := e.Timestamp.UTC().Format(time.RFC3339)
 				data["cpu"] = append(data["cpu"], model.TimeSeriesPoint{Timestamp: ts, Value: node.CPU.UsagePct})
 				data["memory"] = append(data["memory"], model.TimeSeriesPoint{Timestamp: ts, Value: node.Memory.UsagePct})

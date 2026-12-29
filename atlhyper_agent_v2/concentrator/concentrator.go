@@ -53,6 +53,9 @@ func (c *Concentrator) Ingest(
 	// 节点指标（25 字段）
 	for i := range nodes {
 		node := &nodes[i]
+		if !node.HasRates(metrics.SectionCPU) {
+			continue // 一个点里有一样还不知道就不给这个点，不拿 0 充数
+		}
 		ring, ok := c.nodeRings[node.NodeName]
 		if !ok {
 			ring = &nodeMetricsRing{}

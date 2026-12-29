@@ -67,7 +67,6 @@ export const statesJa: typeof statesZh = {
   // {need}：要哪一级才能看（useLockText）；{hint}：登录 / 请管理员开通
   demoBanner: "このページはデモデータです：{need}。{hint}",
   stale: "データが古くなっています · 最終 {time}",
-  staleNever: "データが古くなっています · このデータ源にはまだデータがありません",
   collection: {
     reused: "今回は収集できませんでした。{time} に収集したものを表示しています",
     reusedUnknown: "今回は収集できませんでした。以前に収集したものを表示しています",

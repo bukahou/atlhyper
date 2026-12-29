@@ -19,6 +19,8 @@ type OTelQuery struct {
 	logGaps LogGapReader
 	// clocks 各集群的时钟与主控差多少；nil = 不知道，照快照里写的时刻
 	clocks ClockReader
+	// telemetry 各集群监控数据断没断（存储还没就绪时，最后一条数据在什么时候只有它知道）；nil = 不知道
+	telemetry TelemetryGapReader
 }
 
 // GetOTelSnapshot 从内存快照中读取 OTel 数据

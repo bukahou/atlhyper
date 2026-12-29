@@ -25,6 +25,11 @@ type ClockReader interface {
 	ShiftOf(clusterID string) time.Duration
 }
 
+// TelemetryGapReader 各集群监控数据断没断、最后一条在什么时候（telemetrygap.Memory 满足）
+type TelemetryGapReader interface {
+	Current(clusterID string) (telemetrygap.State, bool)
+}
+
 // 各信号的陈旧阈值。
 //
 // metrics 是 Collector 主动拉取的（15 秒一轮），超过 5 分钟没数据只能是链路出问题；
@@ -69,12 +74,44 @@ func (q *OTelQuery) GetSignalFreshness(ctx context.Context, clusterID string) (*
 	if q.logGaps != nil {
 		usual = q.logGaps.UsualGap(clusterID, now)
 	}
+	var shift time.Duration
 	if q.clocks != nil {
-		if shift := q.clocks.ShiftOf(clusterID); shift != 0 { // 快照里的时刻是集群的钟：按它的钟判，写出去的换成主控的
-			return shiftFreshness(freshnessOf(snap, now.Add(-shift), usual), shift), nil
+		shift = q.clocks.ShiftOf(clusterID) // 快照里的时刻是集群的钟：按它的钟判，写出去的换成主控的
+	}
+	resp := freshnessOf(snap, now.Add(-shift), usual)
+	if q.telemetry != nil {
+		if gap, ok := q.telemetry.Current(clusterID); ok && !gap.NeverRead {
+			rememberLastMetric(resp, gap.There(gap.LastDataAt), now.Add(-shift))
 		}
 	}
-	return freshnessOf(snap, now, usual), nil
+	if shift != 0 {
+		return shiftFreshness(resp, shift), nil
+	}
+	return resp, nil
+}
+
+// rememberLastMetric 存储还没就绪时 Station 说不出最后一条数据在什么时候：主控以前看到过的写上
+func rememberLastMetric(resp *model.FreshnessResponse, at, now time.Time) {
+	for i := range resp.Signals {
+		if s := &resp.Signals[i]; s.Signal == "metrics" && s.Status == model.FreshnessStale && s.LastDataAt == "" && !at.IsZero() {
+			s.LastDataAt, s.LagSeconds = at.UTC().Format(time.RFC3339), int64(now.Sub(at).Seconds())
+		}
+	}
+}
+
+// signalKinds 各信号在快照里是哪一路（cluster.OTelSignal*）；K8s 不在里面
+var signalKinds = map[string]string{"metrics": cluster.OTelSignalNodeMetrics, "traces": cluster.OTelSignalAPMServices,
+	"logs": cluster.OTelSignalLogs, "slo": cluster.OTelSignalIngressSLO}
+
+// unreadSignals 这一轮查询失败的几路（cluster.OTelSignal*）→ 最后一次查到的时刻（一次都没查成过为零）
+func unreadSignals(otel *cluster.OTelSnapshot) map[string]time.Time {
+	out := map[string]time.Time{}
+	if otel != nil {
+		for _, k := range otel.StaleSignals {
+			out[k.Kind] = k.LastSuccessAt
+		}
+	}
+	return out
 }
 
 // shiftFreshness 响应里的各时刻换成主控的钟，并写上两边差多少
@@ -115,12 +152,21 @@ func freshnessOf(snap *cluster.ClusterSnapshot, now time.Time, usual loggap.Base
 		f = *otel.Freshness
 	}
 
+	// 查不了的时候各信号的时刻也读不出来：按这一路最后一次查到的时刻算
+	unread := unreadSignals(otel)
+	lastAt := func(signal string, at time.Time) time.Time {
+		if at.IsZero() {
+			return unread[signalKinds[signal]]
+		}
+		return at
+	}
+
 	// 先判 metrics：它决定了另外几个由请求触发的信号「超时」该解释为没流量还是采集异常。
 	// 它自己传 collectorHealthy=false —— metrics 是拉取式的，它超时没有「没人访问」
 	// 这种解释，只能是链路出了问题。K8s 快照是定时推送的，同理。
-	metrics := buildFreshnessItem("metrics", f.MetricsAt, now, metricsStaleAfter, false)
+	metrics := buildFreshnessItem("metrics", lastAt("metrics", f.MetricsAt), now, metricsStaleAfter, false)
 	collectorHealthy := metrics.Status == model.FreshnessLive
-	traces := buildFreshnessItem("traces", f.TracesAt, now, eventStaleAfter, collectorHealthy)
+	traces := buildFreshnessItem("traces", lastAt("traces", f.TracesAt), now, eventStaleAfter, collectorHealthy)
 	var fetchedAt time.Time
 	if snap != nil {
 		fetchedAt = snap.FetchedAt
@@ -144,19 +190,21 @@ func freshnessOf(snap *cluster.ClusterSnapshot, now time.Time, usual loggap.Base
 		Signals: []model.SignalFreshnessItem{
 			metrics,
 			traces,
-			logsFreshness(f.LogsAt, now, collectorHealthy, traces.Status == model.FreshnessLive, usual),
-			buildFreshnessItem("slo", latestSLOTraffic(otel), now, eventStaleAfter, collectorHealthy),
+			logsFreshness(lastAt("logs", f.LogsAt), now, collectorHealthy, traces.Status == model.FreshnessLive, usual),
+			buildFreshnessItem("slo", lastAt("slo", latestSLOTraffic(otel)), now, eventStaleAfter, collectorHealthy),
 			k8s,
 		},
 		CollectorHealthy: collectorHealthy,
 		Headline:         headline,
 		Intake:           intakeOf(otel, now),
 	}
-	if snap.TelemetryNotInstalled() {
-		for i := range resp.Signals {
-			if s := &resp.Signals[i]; s.Signal != k8s.Signal {
-				s.Status = model.FreshnessNotInstalled
-			}
+	for i := range resp.Signals {
+		s := &resp.Signals[i]
+		if _, failed := unread[signalKinds[s.Signal]]; failed && s.Status == model.FreshnessAbsent {
+			s.Status = model.FreshnessStale // 一次都没查成过：是查不了，不是从来没有过数据
+		}
+		if s.Signal != k8s.Signal && snap.TelemetryNotInstalled() {
+			s.Status = model.FreshnessNotInstalled
 		}
 	}
 	return resp

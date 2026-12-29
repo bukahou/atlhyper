@@ -591,7 +591,8 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 
 | What you see | Where to look |
 |--------------|---------------|
-| The whole cluster is shown as offline | The Station. Its containers start one after the other: with the status `Init:1/3` it waits for ClickHouse, with `Init:2/3` for the Collector. As long as ClickHouse cannot start, for example because its volume is full, the whole cluster stays offline, not just its telemetry. For a full volume see "A larger volume" under [Upgrade](#upgrade) |
+| The whole cluster is shown as offline | The Station: the log of `station`. If its Pod does not start at all, `describe` says why, for example that its volume cannot be attached |
+| Resources are shown, but for traces, logs and metrics the page says that the data source (ClickHouse) is unreachable | ClickHouse in the Station. The status of the Pod is `Init:2/3` while ClickHouse starts, and `Init:CrashLoopBackOff` when it cannot, for example because its volume is full: see "A larger volume" under [Upgrade](#upgrade). With `Running` and `2/3` ready, look at the log of `collector` |
 | Traces, logs or metrics of an application are missing | The address the application sends to, then the log of `collector` in the Station |
 | The metrics or container logs of one node are missing | The Agent on that node. `Pending` with "didn't have free ports" in `describe`: another Pod uses one of its ports (19100, 19133, 19888) on that node; choose others with `agent.ports`, as for a [second installation](#a-second-installation-in-the-same-cluster). Restarting again and again: its log |
 | Nodes have metrics, but not how much their Pods use | The log of `collector` in the Agents, lines with `kubeletstats`. The kubelet must accept service account tokens (the default) and listen on `agent.kubelet.port` |

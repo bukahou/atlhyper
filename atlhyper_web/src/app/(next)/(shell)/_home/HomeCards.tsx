@@ -134,10 +134,10 @@ export function HomeNodes({ clusterId, className }: { clusterId: string; classNa
   const n = t.ui.infra.nodes;
   const query = useQuery(infraNodesQuery(clusterId));
   const win = query.data ? t.ui.home.win.now : "";
-  const meter = (label: string, pct: number | null, tone: Tone) => (
+  const meter = (label: string, pct: number | null, tone: Tone, none = n.noReading) => (
     <div className={`mt${tone ? ` ${tone}` : ""}`}>
       <span>{label}</span>
-      {pct === null ? <span>{n.noReading}</span> : <Meter value={pct} tone={tone} />}
+      {pct === null ? <span>{none}</span> : <Meter value={pct} tone={tone} />}
       <em>{pct === null ? "" : `${Math.round(pct)}%`}</em>
     </div>
   );
@@ -150,6 +150,7 @@ export function HomeNodes({ clusterId, className }: { clusterId: string; classNa
           <div className={`node-grid${nodes.length === 4 || nodes.length === 2 ? " two-col" : ""}`}>
             {nodes.map((x) => {
               const missing = new Set(x.unavailable ?? []);
+              const notYet = x.pending?.includes("cpu") ?? false; // 刚接上：CPU 要两次采样才算得出
               const tone = toneOf(x.status.tone);
               const disk = x.primaryDiskIndex === null ? null : x.disks[x.primaryDiskIndex];
               return (
@@ -159,7 +160,7 @@ export function HomeNodes({ clusterId, className }: { clusterId: string; classNa
                     <b>{x.nodeName}</b>
                     <span>{n.roles[x.role] ?? ""}</span>
                   </div>
-                  {meter(h.cpu, missing.has("cpu") ? null : x.cpu.usagePct, "")}
+                  {meter(h.cpu, missing.has("cpu") || notYet ? null : x.cpu.usagePct, "", notYet ? n.notYet : undefined)}
                   {meter(h.mem, missing.has("memory") ? null : x.memory.usagePct, x.status.code === "memory_tight" ? tone : "")}
                   {meter(h.disk, !disk || missing.has("disks") ? null : disk.usagePct, x.status.code === "disk" ? tone : "")}
                   <div className="node-f">

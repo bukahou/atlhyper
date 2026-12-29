@@ -26,12 +26,12 @@ export function useSignalNever(signal?: FreshnessSignal): boolean {
   return useSignalFreshness(signal)?.status === "absent";
 }
 
-/** 这个信号断了时给那句「数据旧了 · 最后是…」；没断、没传信号、还没取到时为 null */
+/** 这个信号断了时给那句「数据旧了 · 最后是…」，不知道最后是什么时候的（存储还没就绪）写连不上数据源；没断、没传信号、还没取到时为 null */
 export function useSignalStale(signal?: FreshnessSignal): string | null {
   const { t } = useI18n();
   const sig = useSignalFreshness(signal);
   if (sig?.status !== "stale") return null;
-  return sig.lastDataAt ? fill(t.ui.states.stale, { time: shortDateTime(sig.lastDataAt, new Date()) }) : t.ui.states.staleNever;
+  return sig.lastDataAt ? fill(t.ui.states.stale, { time: shortDateTime(sig.lastDataAt, new Date()) }) : t.observeFailure.unavailable;
 }
 
 /** 断了时在内容上方写一句，内容变淡；没断照常显示 */

@@ -51,8 +51,9 @@ data:
 # Source: atlhyper/templates/station/statefulset.yaml
 # 应用 ──OTLP──> collector ──写──> clickhouse <──查── station ──> 主控
 #
-# 起：生成采集器的配置 → ClickHouse → 采集器 → Station。前一个的启动探针过了才起下一个，所以采集器建表时 ClickHouse 已经能用、Station 查的时候表已经在。
-# 停：倒着来，Station 停完了采集器才停，它把手里的数据写完 ClickHouse 才停
+# 起：生成采集器的配置 → Station → ClickHouse → 采集器（主容器）。Station 在存储前面：存储起不来时 K8s 的状态照样上报，
+# 集群不会从页面上掉线；链路、日志、指标等存储好了自己就有。ClickHouse 的启动探针过了才起采集器，它建表时 ClickHouse 已经能用。
+# 停：主容器先停，再倒着停 sidecar。采集器把手里的数据写完，ClickHouse 才停，Station 最后
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -137,48 +138,10 @@ spec:
           resources:
             requests: { cpu: 10m, memory: 32Mi }
             limits: { memory: 128Mi }
-        - name: collector
-          image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
-          restartPolicy: Always
-          args: [--config=/conf/collector.yaml]
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities: { drop: [ALL] }
-          ports:
-            - { name: otlp-grpc, containerPort: 4317 }
-            - { name: otlp-http, containerPort: 4318 }
-          env:
-            - name: CLICKHOUSE_PASSWORD
-              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: CLICKHOUSE_PASSWORD } }
-            - name: GOMEMLIMIT
-              value: 2764MiB
-            - name: GOMAXPROCS
-              valueFrom: { resourceFieldRef: { resource: limits.cpu } }
-          volumeMounts:
-            - { name: collector-config, mountPath: /conf, readOnly: true }
-          # 13133 答应了就是各部分都起来了，表也建好了
-          startupProbe:
-            httpGet: { path: /, port: 13133 }
-            periodSeconds: 2
-            failureThreshold: 60
-          livenessProbe:
-            httpGet: { path: /, port: 13133 }
-            periodSeconds: 15
-          readinessProbe:
-            httpGet: { path: /, port: 13133 }
-            periodSeconds: 10
-          resources:
-            limits:
-              cpu: "3"
-              memory: 3Gi
-            requests:
-              cpu: 200m
-              memory: 512Mi
-      containers:
         - name: station
           image: ghcr.io/bukahou/atlhyper-station:v1.0.0-abc1234
           imagePullPolicy: IfNotPresent
+          restartPolicy: Always # sidecar。⛔ 不加启动探针：没过之前后面的都不起，Station 出一点问题就会挡住存储
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -228,6 +191,44 @@ spec:
             requests:
               cpu: 50m
               memory: 64Mi
+      containers:
+        - name: collector
+          image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
+          args: [--config=/conf/collector.yaml]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          ports:
+            - { name: otlp-grpc, containerPort: 4317 }
+            - { name: otlp-http, containerPort: 4318 }
+          env:
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom: { secretKeyRef: { name: atlhyper-secrets, key: CLICKHOUSE_PASSWORD } }
+            - name: GOMEMLIMIT
+              value: 2764MiB
+            - name: GOMAXPROCS
+              valueFrom: { resourceFieldRef: { resource: limits.cpu } }
+          volumeMounts:
+            - { name: collector-config, mountPath: /conf, readOnly: true }
+          # 13133 答应了就是各部分都起来了，表也建好了
+          startupProbe:
+            httpGet: { path: /, port: 13133 }
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /, port: 13133 }
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: { path: /, port: 13133 }
+            periodSeconds: 10
+          resources:
+            limits:
+              cpu: "3"
+              memory: 3Gi
+            requests:
+              cpu: 200m
+              memory: 512Mi
       volumes:
         - name: collector-config
           emptyDir: {}

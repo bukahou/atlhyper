@@ -72,7 +72,7 @@ func buildTraces(ctx context.Context, src ResourceSource, req Request) (*model.I
 	if err != nil {
 		return nil, err
 	}
-	if snap == nil {
+	if snap == nil || req.APM == nil && snap.OTel.Unread(cluster.OTelSignalAPMServices) {
 		return nil, model.ErrSnapshotNotReady
 	}
 	out, err := tracesInsight(req.APM.Apply(snap), req.Key, req.Env)

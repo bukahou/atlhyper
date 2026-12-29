@@ -88,9 +88,9 @@ func calmState(out *model.OverviewBrief, in calmInput, fresh *model.FreshnessRes
 		say(model.BriefPillUnknown, model.ToneWarn, model.NewPhrase(CodeBriefIncidentsUnknown, nil), model.NewPhrase(CodeBriefUnknownThen, nil))
 	case fresh == nil || in.sig.Nodes == 0 && in.sig.Basis == nil:
 		say(model.BriefPillUnknown, model.ToneWarn, model.NewPhrase(CodeBriefDataUnknown, nil), model.NewPhrase(CodeBriefUnknownThen, nil))
-	case telemetry.Status == model.FreshnessStale:
+	case telemetry.Status == model.FreshnessStale && telemetry.LastDataAt != "":
 		say(model.BriefPillBlind, model.ToneWarn, model.NewPhrase(CodeBriefBlind, map[string]any{"at": telemetry.LastDataAt}), model.NewPhrase(CodeBriefBlindThen, nil))
-	case telemetry.Status == model.FreshnessAbsent && !learning:
+	case telemetry.Status == model.FreshnessStale, telemetry.Status == model.FreshnessAbsent && !learning:
 		say(model.BriefPillBlind, model.ToneWarn, model.NewPhrase(CodeBriefBlindNever, nil), model.NewPhrase(CodeBriefBlindThen, nil))
 	case learning:
 		say(model.BriefPillLearning, model.ToneOK, model.NewPhrase(CodeBriefCalmLearning, map[string]any{"at": *in.ov.WatchedSince}), scopePhrases(in, telemetry, true)...)

@@ -61,6 +61,22 @@ test("各台节点上装着 Agent、却一直没送到：节点表空着的地�
   await expect(p.getByText(t.ui.infra.nodes.emptyUnheard)).toBeVisible();
 });
 
+test("刚装好的头一分钟：CPU 写还没有数，不写 0%；内存、磁盘照常", async ({ page: p, app, backend, t }) => {
+  const summary = infraData["GET /api/v2/observe/metrics/summary"];
+  const nodes = infraData["GET /api/v2/observe/metrics/nodes"];
+  backend.on("GET /api/v2/observe/metrics/summary", { ...summary, data: { ...summary.data, avgCpuPct: null, maxCpuPct: null, cpuPending: true } });
+  backend.on("GET /api/v2/observe/metrics/nodes", { ...nodes, data: nodes.data.map((n) => ({ ...n, cpu: { ...n.cpu, usagePct: 0 }, pending: ["cpu", "disks", "networks"] })) });
+  await app.open(paths.infra());
+  const s = t.ui.infra;
+  const cpu = p.locator(".card.stat", { hasText: s.stats.cpu }).first();
+  await expect(cpu).toContainText(s.stats.cpuNotYet);
+  await expect(cpu).not.toContainText("0%");
+  const card = p.locator(".card", { has: p.getByRole("heading", { name: s.nodes.title, exact: true }) }).first();
+  await expect(card.getByText(s.nodes.notYet, { exact: true })).toHaveCount(nodes.data.length);
+  await app.open(paths.home());
+  await expect(p.locator(".node-grid").getByText(s.nodes.notYet, { exact: true }).first()).toBeVisible();
+});
+
 test("命名空间很多：先列 12 个，另外的点开", async ({ page: p, app, backend, t }) => {
   const summary = infraData["GET /api/v2/observe/metrics/summary"];
   const namespaces = Array.from({ length: 25 }, (_, i) => ({ name: `team-${i}`, pods: 3, cpuPct: 4, memoryPct: 5 }));

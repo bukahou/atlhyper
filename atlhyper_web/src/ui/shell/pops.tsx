@@ -99,7 +99,7 @@ export function FreshPop({ anchor, onClose }: PopProps) {
               {s.signals[sig.signal]}
             </span>
             <em>
-              {row.kind === "unknown" ? s.signalUnknown : row.kind === "not_installed" ? s.notInstalled : row.kind === "clock_ahead" ? s.clockAhead : row.kind === "ago" ? ago(row.at, now, agoText) : s.freshNever}
+              {row.kind === "unknown" ? s.signalUnknown : row.kind === "not_installed" ? s.notInstalled : row.kind === "clock_ahead" ? s.clockAhead : row.kind === "ago" ? ago(row.at, now, agoText) : row.kind === "unreadable" ? t.observeFailure.unavailable : s.freshNever}
               {row.kind !== "unknown" && row.note && ` · ${row.note === "quiet" ? s.quiet : s.logsSilent}`}
             </em>
             {/* 日志整体还在来、但有服务超过它平时最长的空档没来（后端判）；请求失败时不说 */}
