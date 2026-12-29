@@ -48,6 +48,9 @@ func said(spans []toldSpan) string {
 
 // 一个接口比自己平时慢了几倍，整个服务的 P95 看不出来：满二十分钟说，写明是哪个接口；好了十来分钟之内不再说，也不再说回来
 func TestSlowOperation_AgainstItself(t *testing.T) {
+	if withoutRace.Rerun(t, "TestSlowOperation_AgainstItself") {
+		return
+	}
 	for _, tc := range []struct {
 		name         string
 		share        float64
@@ -249,6 +252,9 @@ func TestSlowOperation_AlreadySlowAtStart(t *testing.T) {
 
 // 平时有百分之四点四没命中缓存、慢十几倍，P95 刚好卡在快的那一头；多到百分之七，P95 一下跳高好几倍，其实只多了一点点：不说。多到一成多才说，说了就一直说着
 func TestSlowOperation_OnTheEdge(t *testing.T) {
+	if withoutRace.Rerun(t, "TestSlowOperation_OnTheEdge") {
+		return
+	}
 	for _, tc := range []struct {
 		rare float64
 		told bool
@@ -406,6 +412,9 @@ func TestSlowOperation_AfterRestart(t *testing.T) {
 
 // 就当新的平时：认下那个接口现在的快慢，不再说；比认下的又慢一倍才另说；撤回接着说；自己回到原来的就不算数了
 func TestSlowOperation_AcceptedAsUsual(t *testing.T) {
+	if withoutRace.Rerun(t, "TestSlowOperation_AcceptedAsUsual") {
+		return
+	}
 	start := func(t *testing.T) (*simCluster, *simShop, aiops.NewUsual) {
 		t.Helper()
 		shop := shopWithLogin(0.04)
@@ -567,6 +576,9 @@ func TestSlowOperation_StaysWhenWholeServiceIsDragged(t *testing.T) {
 
 // 平时怎样的都有：零散慢得厉害的、九十五分位刚好卡在快慢之间的，两天里一个都没变，一个都不说
 func TestSlowOperation_NothingChanged(t *testing.T) {
+	if withoutRace.Rerun(t, "TestSlowOperation_NothingChanged") {
+		return
+	}
 	var ops []*simOperation
 	for i := range 40 {
 		sigma := []float64{0.35, 0.7, 1, 1.3}[i%4]

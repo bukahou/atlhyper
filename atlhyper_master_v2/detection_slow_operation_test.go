@@ -119,6 +119,9 @@ var slowOperationScenes = []detectionScenario{
 
 // 通知里写得清是哪个接口、占请求的百分之几、现在与平时多少；一起事件里先说接口、后来换成说整个服务
 func TestSlowOperation_ToldWhichOne(t *testing.T) {
+	if withoutRace.Rerun(t, "TestSlowOperation_ToldWhichOne") {
+		return
+	}
 	scene := func(name string) detectionScenario {
 		for _, sc := range slowOperationScenes {
 			if sc.name == name {
