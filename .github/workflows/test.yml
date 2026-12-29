@@ -17,7 +17,7 @@
 ## 跑多少（FULL）：
 ##   - 轻的：编译、vet、go test -short、接口对账、类型与 lint、前端单测、页面导出并编得进主控
 ##   - 全部：Go 测试改成带竞态检测，另加重的 Go 测试（模拟集群、数据库一版一版升级）与浏览器测试，都拆成几份同时跑；
-##     再加真的环境里跑的：查询在真的 ClickHouse 上各跑一遍
+##     再加真的环境里跑的：查询在真的 ClickHouse 上各跑一遍；三种入口各起一个真的 k3s，装上现在这份代码，对数
 ##   go test -short 跳过的正好是 tools/checkplan heavy 跑的那些，没有哪个两边都不跑（tools/checkplan 的测试核对）
 ##
 ## Go 的缓存只由 go 那个 job 存（它编的最全）；别的 job 用 setup-go 时键相同，已经有了就不再存。
@@ -52,9 +52,9 @@ on:
         type: string
         default: ""
       real:
-        description: 只在真的环境里跑这一种；空 = 照常跑测试
+        description: 只在真的环境里跑这一种（clusters = 三种入口的 k3s 都跑）；空 = 照常跑测试
         type: choice
-        options: ["", clickhouse]
+        options: ["", clickhouse, clusters, traefik, ingress-nginx, cilium]
         default: ""
 
 env:
@@ -94,7 +94,7 @@ jobs:
 
       # 真的环境里跑的那几份带着标签，平常不编译：在这里先看编得过
       - name: Vet tests for real environments
-        run: go vet -tags realstore ./atlhyper_agent_v2/repository/ch/storetest
+        run: go vet -tags realstore,realcluster ./atlhyper_agent_v2/repository/ch/storetest ./tools/realcluster
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -249,6 +249,88 @@ jobs:
         env:
           IMAGE: ${{ matrix.clickhouse }}
         run: go test -tags realstore -count=1 -timeout 15m -v ./atlhyper_agent_v2/repository/ch/storetest -clickhouse "${IMAGE}"
+
+  # 三种入口的 k3s 用的镜像：与发布用同一份 Dockerfile，只存成文件交给下面，不推到任何地方
+  cluster-images:
+    name: images for real clusters (${{ matrix.service }})
+    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [controller, station]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile.${{ matrix.service }}
+          build-args: |
+            VERSION=ci
+            COMMIT=${{ github.sha }}
+          provenance: false
+          tags: example.test/atlhyper-${{ matrix.service }}:ci
+          outputs: type=docker,dest=${{ runner.temp }}/atlhyper-${{ matrix.service }}.tar
+          cache-from: type=gha,scope=${{ matrix.service }}-amd64 # 只取不存
+
+      - name: Upload image
+        uses: actions/upload-artifact@v4
+        with:
+          name: cluster-image-${{ matrix.service }}
+          path: ${{ runner.temp }}/atlhyper-${{ matrix.service }}.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  # 真的 k3s 上装一遍：发一批请求，从主控的接口核对请求数、错误率、耗时、后端、环境体检、有没有误报（说明见 tools/realcluster）
+  clusters:
+    name: real k3s with ${{ matrix.entry }}
+    needs: cluster-images
+    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        entry: ${{ fromJSON((!inputs.real || inputs.real == 'clusters') && '["traefik","ingress-nginx","cilium"]' || format('["{0}"]', inputs.real)) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Download images
+        uses: actions/download-artifact@v4
+        with:
+          pattern: cluster-image-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/images
+
+      - name: Build shop
+        run: |
+          CGO_ENABLED=0 go build -o tools/realcluster/shop/shop ./tools/realcluster/shop
+          docker build --quiet --tag example.test/shop:ci tools/realcluster/shop
+          docker save --output "$RUNNER_TEMP/images/shop.tar" example.test/shop:ci
+
+      - name: Cluster up
+        run: tools/realcluster/up.sh ${{ matrix.entry }} "$RUNNER_TEMP/images"
+
+      - name: Compare with what was sent
+        env:
+          KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+        run: go test -tags realcluster -count=1 -timeout 45m -v ./tools/realcluster -entry ${{ matrix.entry }}
+
+      - name: State of the cluster
+        if: failure()
+        run: tools/realcluster/state.sh
 
   web:
     name: web types, lint & unit tests

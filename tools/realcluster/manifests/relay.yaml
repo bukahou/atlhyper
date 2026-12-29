@@ -1,0 +1,44 @@
+# 客户自己的采集器：收下应用的链路，原样转给 AtlHyper，没有补上 Pod 的名字。
+# 镜像由 up.sh 换成安装包里写着的那一个
+apiVersion: v1
+kind: Namespace
+metadata: { name: relay }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: relay, namespace: relay }
+data:
+  config.yaml: |
+    receivers:
+      otlp: { protocols: { grpc: { endpoint: 0.0.0.0:4317 } } }
+    exporters:
+      otlp: { endpoint: atlhyper-otel-collector.atlhyper:4317, tls: { insecure: true } }
+    service:
+      telemetry: { metrics: { level: none } }
+      pipelines:
+        traces: { receivers: [otlp], exporters: [otlp] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: relay, namespace: relay, labels: { app: relay } }
+spec:
+  selector: { matchLabels: { app: relay } }
+  template:
+    metadata: { labels: { app: relay } }
+    spec:
+      containers:
+        - name: collector
+          image: COLLECTOR_IMAGE
+          args: [--config=/etc/relay/config.yaml]
+          ports: [{ name: otlp, containerPort: 4317 }]
+          readinessProbe: { tcpSocket: { port: otlp } }
+          resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { memory: 256Mi } }
+          volumeMounts: [{ name: config, mountPath: /etc/relay }]
+      volumes: [{ name: config, configMap: { name: relay } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: relay, namespace: relay }
+spec:
+  selector: { app: relay }
+  ports: [{ name: otlp, port: 4317, targetPort: otlp }]
