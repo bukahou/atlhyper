@@ -36,8 +36,11 @@ func (c *check) telemetry() {
 	case reachNone:
 		c.attention(item(model.EnvironmentTelemetry, model.ToneWarn, say(model.EnvStateOff), say(model.EnvTelemetryNone), link(model.EnvironmentLinkUpgrade), ""))
 	case reachDown:
-		c.attention(item(model.EnvironmentTelemetry, model.ToneWarn, say(model.EnvStateStopped),
-			say(model.EnvTelemetryDown, "at", signalOf(c.Freshness, "metrics").LastDataAt), link(model.EnvironmentLinkTrouble), ""))
+		why := say(model.EnvTelemetryStore) // 不知道最后一条在什么时候：存数据的库还没起来，或查不了
+		if at := signalOf(c.Freshness, "metrics").LastDataAt; at != "" {
+			why = say(model.EnvTelemetryDown, "at", at)
+		}
+		c.attention(item(model.EnvironmentTelemetry, model.ToneWarn, say(model.EnvStateStopped), why, link(model.EnvironmentLinkTrouble), ""))
 	}
 }
 

@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import type { ClusterRegistryItem } from "@/api/cluster-registry";
 import { useI18n } from "@/i18n/context";
 import { clusterRegistryQuery, issueClusterTokenMutation, unregisterClusterMutation } from "@/queries/cluster-registry";
+import { environmentClustersQuery } from "@/queries/environment";
 import { clusterWriteFailure } from "@/lib/cluster-registry-input";
 import { MOCK_CLUSTER_REGISTRY } from "@/mock/cluster-registry";
 import { fill } from "@/ui/format/template";
@@ -38,6 +39,7 @@ export default function ClustersPage() {
   const mode = useSettingsMode("clusters");
   const real = mode === "real";
   const registry = useQuery(clusterRegistryQuery(real));
+  const checks = useQuery(environmentClustersQuery(real));
   const issue = useMutation(issueClusterTokenMutation());
   const unregister = useMutation(unregisterClusterMutation());
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -58,6 +60,7 @@ export default function ClustersPage() {
       <ClusterCards
         clusters={list}
         real={real}
+        checks={checks.data ?? []}
         onRegister={(cl) => setDialog({ kind: "register", cluster: cl })}
         onToken={(cl) => (cl.tokenIssued ? setDialog({ kind: "rotate", cluster: cl }) : issueFor(cl))}
         onEdit={(cl) => setDialog({ kind: "edit", cluster: cl })}

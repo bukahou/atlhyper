@@ -100,7 +100,7 @@ func TestIngress(t *testing.T) {
 			"不知道 ingress_requests ingress.unread"},
 		{"旧版 Station 不带", plain, change(func(s *cluster.ClusterSnapshot) { s.Environment = nil }), "不知道 ingress_requests station.old"},
 		{"数据到了，认不出从哪来", ciliumAllOn, change(func(s *cluster.ClusterSnapshot) { s.Environment.GatewayClasses = nil }),
-			`正常 ingress_requests ingress.ok{"backends":2,"kinds":[]}`},
+			`正常 ingress_requests ingress.ok_plain{"backends":2}`},
 	})
 }
 
@@ -118,6 +118,11 @@ func TestLogs(t *testing.T) {
 			f.Snapshot.Environment.ContainerLogs.Received = empty
 			return f
 		}, `留意 logs [state.missing] logs.quiet{"namespaces":["shop"]} → link  container_logs 缺了 logs.missing`},
+		{"一个写错了，别的也没收到：先说写错的", plain, func(f Facts) Facts {
+			f = received([]string{"shop", "shpo"})(f)
+			f.Snapshot.Environment.ContainerLogs.Received = empty
+			return f
+		}, `留意 logs [state.look] logs.no_such{"namespaces":["shpo"]} → link  container_logs`},
 		{"有的到了，另一个写错了", plain, received([]string{"shop", "shpo"}, cluster.LogSource{Namespace: "shop", Workload: "Deployment/web", Container: 40}),
 			`留意 logs [state.look] logs.no_such{"namespaces":["shpo"]} → link  container_logs` + "\n" + `正常 logs logs.containers{"namespaces":["shop"]}`},
 		{"应用自己发，容器的没有收：不算缺", plain, received([]string{}, cluster.LogSource{Namespace: "shop", Workload: "Deployment/web", App: 40}),
@@ -264,6 +269,12 @@ func TestTelemetryLayer(t *testing.T) {
 			"留意 telemetry [state.off] telemetry.none → link  upgrade"},
 		{"断了", k3sNginx, func(f Facts) Facts { return signal(f, "metrics", model.FreshnessStale, ago(time.Hour)) },
 			`留意 telemetry [state.stopped] telemetry.down{"at":"` + ago(time.Hour) + `"} → link  troubleshooting
+			不知道 ingress_requests telemetry.after
+			不知道 logs telemetry.after
+			不知道 traces telemetry.after
+			不知道 node_metrics telemetry.after`},
+		{"存数据的库查不了", plain, func(f Facts) Facts { return signal(f, "metrics", model.FreshnessStale, "") },
+			`留意 telemetry [state.stopped] telemetry.unavailable → link  troubleshooting
 			不知道 ingress_requests telemetry.after
 			不知道 logs telemetry.after
 			不知道 traces telemetry.after

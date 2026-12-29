@@ -81,6 +81,7 @@ const (
 	EnvIngressNone        = "environment.ingress.none"         // {}
 	EnvIngressUnread      = "environment.ingress.unread"       // {}
 	EnvIngressOK          = "environment.ingress.ok"           // {backends, kinds}
+	EnvIngressOKPlain     = "environment.ingress.ok_plain"     // {backends}：到了，说不出从哪一种来
 	EnvIngressMissing     = "environment.ingress.missing"      // {}：缺了影响什么
 
 	EnvLogsIdle       = "environment.logs.idle"        // {at}：应用自己发，最近没有新的
@@ -136,19 +137,20 @@ const (
 	EnvStoreFull   = "environment.store.full"   // {used, free, days, keep}：等不到开始删旧的就满了
 	EnvStoreUnread = "environment.store.unread" // {}
 
-	EnvStationOK     = "environment.station.ok"      // {}：Station 与 Agent 都在跑
-	EnvStationAlone  = "environment.station.alone"   // {}：Station 在跑（没有每台机器上的 Agent 那一层）
-	EnvStationOld    = "environment.station.old"     // {}：旧版，不带这些
-	EnvK8sOK         = "environment.k8s.ok"          // {seconds}
-	EnvK8sUnread     = "environment.k8s.unread"      // {kinds}
-	EnvStarting      = "environment.starting"        // {}：刚装好，第一批还没到
-	EnvTelemetryNone = "environment.telemetry.none"  // {}：没有装收数据的那一层
-	EnvTelemetryDown = "environment.telemetry.down"  // {at}；at 不知道为空串
-	EnvTelemetryGone = "environment.telemetry.after" // {}：监控数据断着，说不出这一样
-	EnvEtcdDatastore = "environment.etcd.datastore"  // {}
-	EnvMeshWhy       = "environment.mesh.why"        // {kinds}
-	EnvMeshUnknown   = "environment.mesh.unknown"    // {}
-	EnvRetiredWhy    = "environment.retired.why"     // {}
+	EnvStationOK      = "environment.station.ok"            // {}：Station 与 Agent 都在跑
+	EnvStationAlone   = "environment.station.alone"         // {}：Station 在跑（没有每台机器上的 Agent 那一层）
+	EnvStationOld     = "environment.station.old"           // {}：旧版，不带这些
+	EnvK8sOK          = "environment.k8s.ok"                // {seconds}
+	EnvK8sUnread      = "environment.k8s.unread"            // {kinds}
+	EnvStarting       = "environment.starting"              // {}：刚装好，第一批还没到
+	EnvTelemetryNone  = "environment.telemetry.none"        // {}：没有装收数据的那一层
+	EnvTelemetryDown  = "environment.telemetry.down"        // {at}：从这一刻起没有新的
+	EnvTelemetryStore = "environment.telemetry.unavailable" // {}：存数据的库查不了
+	EnvTelemetryGone  = "environment.telemetry.after"       // {}：监控数据断着，说不出这一样
+	EnvEtcdDatastore  = "environment.etcd.datastore"        // {}
+	EnvMeshWhy        = "environment.mesh.why"              // {kinds}
+	EnvMeshUnknown    = "environment.mesh.unknown"          // {}
+	EnvRetiredWhy     = "environment.retired.why"           // {}
 
 	// 设置 · 集群里的一格
 	EnvRowOK        = "environment.row.ok"        // {}
@@ -167,7 +169,7 @@ func EnvironmentCodes() []string {
 		EnvTagApps, EnvTagNoApps, EnvTagArgoCD,
 		EnvStateMissing, EnvStateOff, EnvStateNotYet, EnvStatePartly, EnvStateLook, EnvStateHarmless, EnvStateSampled, EnvStateTwice, EnvStateFull,
 		EnvStateStopped, EnvStateNotReadIt,
-		EnvIngressOff, EnvIngressNothing, EnvIngressCiliumOnly, EnvIngressNotYet, EnvIngressUnknownKind, EnvIngressMixed, EnvIngressNone, EnvIngressUnread, EnvIngressOK, EnvIngressMissing,
+		EnvIngressOff, EnvIngressNothing, EnvIngressCiliumOnly, EnvIngressNotYet, EnvIngressUnknownKind, EnvIngressMixed, EnvIngressNone, EnvIngressUnread, EnvIngressOK, EnvIngressOKPlain, EnvIngressMissing,
 		EnvLogsOff, EnvLogsIdle, EnvLogsQuiet, EnvLogsNoSuch, EnvLogsUnread, EnvLogsContainers, EnvLogsApps, EnvLogsBoth, EnvLogsMissing, EnvLogsTwiceWhy,
 		EnvTracesNone, EnvTracesOK, EnvTracesQuiet, EnvTracesMissing, EnvSampledWhy, EnvSampledRawWhy, EnvNoPodInfoWhy,
 		EnvUsageNoServer, EnvUsageEmpty, EnvUsageUnread, EnvUsageOK, EnvUsageMissing, EnvVolumesOK, EnvVolumesHost,
@@ -175,7 +177,7 @@ func EnvironmentCodes() []string {
 		EnvProbesOK, EnvProbesNone, EnvProbesNoExport, EnvProbesUnread, EnvInsideWhy,
 		EnvDropsOK, EnvDropsOff, EnvDropsNothing, EnvDropsMissing, EnvDropsOther, EnvDropsUnknown, EnvDropsUnread,
 		EnvStoreOK, EnvStoreSteady, EnvStoreNew, EnvStoreFull, EnvStoreUnread,
-		EnvStationOK, EnvStationAlone, EnvStationOld, EnvK8sOK, EnvK8sUnread, EnvStarting, EnvTelemetryNone, EnvTelemetryDown, EnvTelemetryGone,
+		EnvStationOK, EnvStationAlone, EnvStationOld, EnvK8sOK, EnvK8sUnread, EnvStarting, EnvTelemetryNone, EnvTelemetryDown, EnvTelemetryStore, EnvTelemetryGone,
 		EnvEtcdDatastore, EnvMeshWhy, EnvMeshUnknown, EnvRetiredWhy,
 		EnvRowOK, EnvRowAttention, EnvRowTodo, EnvRowBoth, EnvRowWaiting, EnvRowOffline,
 	}

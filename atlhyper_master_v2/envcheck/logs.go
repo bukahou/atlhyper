@@ -71,7 +71,7 @@ func (c *check) logsNotArriving(src *cluster.ContainerLogSources, arrived []stri
 		c.attention(item(model.EnvironmentLogs, model.ToneWarn, say(model.EnvStateLook), say(model.EnvLogsNoSuch, "namespaces", firstFew(wrong)),
 			link(model.EnvironmentLinkContainerLogs), ""))
 	}
-	if len(quiet) > 0 && len(arrived) == 0 {
+	if len(quiet) > 0 && len(arrived) == 0 && len(wrong) == 0 { // 有写错的先说写错的
 		c.attention(item(model.EnvironmentLogs, model.ToneUnknown, say(model.EnvStateMissing), say(model.EnvLogsQuiet, "namespaces", firstFew(quiet)),
 			link(model.EnvironmentLinkContainerLogs), model.EnvLogsMissing))
 	}

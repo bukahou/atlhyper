@@ -12072,6 +12072,7 @@ components:
       - environment.ingress.none
       - environment.ingress.unread
       - environment.ingress.ok
+      - environment.ingress.ok_plain
       - environment.ingress.missing
       - environment.logs.off
       - environment.logs.idle
@@ -12130,6 +12131,7 @@ components:
       - environment.starting
       - environment.telemetry.none
       - environment.telemetry.down
+      - environment.telemetry.unavailable
       - environment.telemetry.after
       - environment.etcd.datastore
       - environment.mesh.why

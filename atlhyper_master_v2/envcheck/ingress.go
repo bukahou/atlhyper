@@ -17,12 +17,12 @@ func (c *check) ingress() {
 	others := slices.DeleteFunc(slices.Clone(entries), entry.collectable)
 
 	if backends := ingressBackends(c.otel); backends > 0 {
-		kinds := []string{}
-		if cilium {
-			kinds = append(kinds, networkCilium)
-			c.otherIngress(model.EnvironmentIngressOther, others)
+		if !cilium { // 说不出是从哪一种来的：别的几种采不采得到也就不说了
+			c.fine(model.EnvironmentIngress, say(model.EnvIngressOKPlain, "backends", backends))
+			return
 		}
-		c.fine(model.EnvironmentIngress, say(model.EnvIngressOK, "backends", backends, "kinds", kinds))
+		c.fine(model.EnvironmentIngress, say(model.EnvIngressOK, "backends", backends, "kinds", []string{networkCilium}))
+		c.otherIngress(model.EnvironmentIngressOther, others)
 		return
 	}
 	switch {

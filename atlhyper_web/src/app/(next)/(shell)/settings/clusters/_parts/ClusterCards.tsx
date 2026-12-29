@@ -1,6 +1,7 @@
 "use client";
 
 import type { ClusterRegistryItem } from "@/api/cluster-registry";
+import type { EnvironmentCluster } from "@/types/environment";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
@@ -8,6 +9,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { Btn, Dot, Tag } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { LockedAction } from "@/ui/states/Locked";
+import { EnvironmentLine } from "./EnvironmentLine";
 
 export interface ClusterHandlers {
   onRegister: (c: ClusterRegistryItem) => void;
@@ -25,7 +27,7 @@ function ProtocolRejected({ rejection: r, since }: { rejection: Rejection; since
   return <p className="sm t-warn">{text}</p>;
 }
 
-export function ClusterCards({ clusters, real, ...h }: { clusters: ClusterRegistryItem[]; real: boolean } & ClusterHandlers) {
+export function ClusterCards({ clusters, real, checks, ...h }: { clusters: ClusterRegistryItem[]; real: boolean; checks: EnvironmentCluster[] } & ClusterHandlers) {
   const { t } = useI18n();
   const c = t.ui.clusters;
   const now = useNow(30_000);
@@ -50,6 +52,7 @@ export function ClusterCards({ clusters, real, ...h }: { clusters: ClusterRegist
             {cl.name && cl.name !== cl.clusterId && <p className="sm mono mut2">{cl.clusterId}</p>}
             {cl.description && <p className="sm mut">{cl.description}</p>}
             {cl.nodeCount !== null && cl.podCount !== null && <p className="sm num">{fill(t.ui.shell.clusterCounts, { nodes: cl.nodeCount, pods: cl.podCount })}</p>}
+            <EnvironmentLine check={checks.find((x) => x.clusterId === cl.clusterId)} />
             <p className="sm mut2">
               {!cl.lastSeen ? c.agentNever : fill(cl.agentVersion ? c.agentReport : c.agentNoVersion, { version: cl.agentVersion, time: since(cl.lastSeen) })}
               {cl.agentProtocolVersion !== null && ` · ${fill(c.agentProtocol, { version: cl.agentProtocolVersion })}`}

@@ -292,7 +292,11 @@ kubectl -n atlhyper get secret atlhyper-secrets -o jsonpath='{.data.MASTER_ADMIN
 kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://localhost:8080 を開く
 ```
 
+続いて**環境チェック**を開きます（足りないデータがあるときは概要の一番上にリンクが出ます。⌘K からはいつでも開けます）。クラスターについて分かったこと、届いているデータ、届いていないものを有効にする方法が書かれています。
+
 デフォルトでは Web UI と API にはクラスター内からしかアクセスできません。Ingress、NodePort、LoadBalancer は作成しません。Web UI を公開するには `ingress.*` または `gateway.*`（Gateway API）を使い、HTTPS で提供してください。ブラウザーがサインインを保持するのは HTTPS か localhost のときだけです。
+
+#### アプリからデータを送る
 
 アプリケーションはトレース・ログ・メトリクス（OTLP）を `http://atlhyper-otel-collector.atlhyper.svc:4317`（gRPC）または `:4318`（HTTP）に送ります。ヘルスチェックのトレースは保存しません：`/actuator/health`、`/healthz`、`/livez`、`/readyz`、`/health`、`/-/healthy`、`/-/ready`。
 

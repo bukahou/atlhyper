@@ -68,6 +68,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
         : [];
     const pages: Item[] = [
       ...NAV.filter((n) => n.href).map((n) => ({ key: n.key, label: t.ui.shell.nav[n.key], hint: s.page, icon: n.icon, href: n.href as string })),
+      { key: "environment", label: t.ui.environment.title, hint: s.page, icon: "check", href: paths.environment() },
       { key: "settings", label: t.ui.shell.settings, hint: s.page, icon: "set", href: paths.settings() },
       ...SETTINGS_SECTIONS.map((sec) => {
         const title = t.ui.settings.sections[sec].title;

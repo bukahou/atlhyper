@@ -12,7 +12,9 @@ import { useConnectionStore } from "@/store/connectionStore";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { resolveViewState } from "@/lib/query-view-state";
 import type { Permission } from "@/types/auth";
+import type { EnvironmentPage } from "@/types/environment";
 import type { FreshnessSignal } from "@/types/observe";
+import { MissingReason } from "@/ui/environment/MissingReason";
 import { fill } from "@/ui/format/template";
 import type { UiRange } from "@/ui/hooks/useUiRange";
 import { Icon } from "@/ui/primitives/icons";
@@ -26,6 +28,9 @@ import { NoMatch } from "./NoMatch";
 import { NoTelemetry, useNoTelemetry } from "./NoTelemetry";
 import { StaleMark, useSignalNever, useSignalStale } from "./Stale";
 import { NoCluster } from "./NoCluster";
+
+/** 这几路从来没有过数据时，后端（环境体检）说得出是为什么、怎么开 */
+const REASON_PAGE: Partial<Record<FreshnessSignal, EnvironmentPage>> = { slo: "slo", logs: "logs", traces: "services" };
 
 interface QueryBlockProps<T> {
   query: UseQueryResult<T>;
@@ -89,7 +94,12 @@ function QueryStates<T>({ query, need, requireCluster = false, isEmpty, empty, o
   }
   if (state === "empty" && onClearFilters) return <NoMatch onClear={onClearFilters} />;
   // 这个来源从来没有过数据：说怎么才会有，不说成「这段时间没有」；断了的说断了，不说成没有、都正常
-  if (state === "empty") return <Empty>{signal && never ? s.never[signal] : (stale ?? empty)}</Empty>;
+  if (state === "empty" && signal && never) {
+    const page = REASON_PAGE[signal];
+    const generic = <Empty>{s.never[signal]}</Empty>;
+    return page ? <MissingReason page={page} otherwise={generic} /> : generic;
+  }
+  if (state === "empty") return <Empty>{stale ?? empty}</Empty>;
   return (
     <>
       {/* 断着时由顶上那一条统一说数据停在几点，不在每一块各写一遍 */}

@@ -22,6 +22,8 @@ export const clustersEn: typeof clustersZh = {
   rotate: "Rotate token",
   issue: "Issue token",
   editProfile: "Edit details",
+  /** 环境体检那一行后面 */
+  openEnvironment: "Open",
   remove: "Delete",
   registerHere: "Register",
   howto: "How to connect a new cluster",

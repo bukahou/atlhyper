@@ -24,6 +24,8 @@ export const clustersJa: typeof clustersZh = {
   rotate: "トークンを再発行",
   issue: "トークンを発行",
   editProfile: "メモを変更",
+  /** 环境体检那一行后面 */
+  openEnvironment: "開く",
   remove: "削除",
   registerHere: "登録",
   howto: "新しいクラスターを接続するには",
