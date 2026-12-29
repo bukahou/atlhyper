@@ -1,6 +1,6 @@
 "use client";
 
-/** 没有邮箱的账号补一个：填邮箱收验证码，再交验证码。要先确认是本人：接口说要才弹小窗，填过的不动 */
+/** 没有邮箱的账号补一个：填邮箱收验证码，再交验证码。寄之前要先确认是本人：接口说要才弹小窗，填过的不动 */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -33,13 +33,13 @@ export function AddEmail({ userId }: { userId: number }) {
       .catch(() => {}); // 没寄成的原因写在下面
   };
   const confirm = (address: string) =>
-    void reauth
-      .guard(async () => {
-        await finish.mutateAsync({ email: address, code: enteredCode(typed) });
+    void finish
+      .mutateAsync({ email: address, code: enteredCode(typed) })
+      .then(() => {
         code.clear();
         toast(a.addEmail.done);
-      }, null)
-      .catch(() => {});
+      })
+      .catch(() => {}); // 同上
   const failed = [start, finish].find((m) => m.isError && !reauthNeeded(m.error));
   const mailed = code.mailed;
   return (

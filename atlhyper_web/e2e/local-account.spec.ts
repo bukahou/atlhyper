@@ -4,10 +4,10 @@
 import type { components } from "@/types/api.gen";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
-import { accountRules, me } from "./data/session";
+import { accountRules, codeMailed, me } from "./data/session";
 import { expectFits } from "./support/fits";
 import { addProbe } from "./support/page-checks";
-import { Failure } from "./support/routes";
+import { Broken, Failure } from "./support/routes";
 import { expect, test } from "./support/test";
 import { ACCOUNTS, signInAs } from "./support/viewer";
 
@@ -140,6 +140,25 @@ test.describe("用外部账号登录的管理员", () => {
     await expect(resumed).toHaveCount(0);
     expect(backend.callsTo("POST /api/v2/user/update-role").at(-1)?.body).toEqual({ userId: 2, role: 3 });
     expect(await page.evaluate(() => sessionStorage.length), "取出来就删").toBe(0);
+    consoleErrors.length = 0;
+  });
+});
+
+test.describe("没取到登录的规则", () => {
+  test.use({ viewer: "guest" });
+
+  test("照常能登录；第一次来的入口留着，不说成没配发信；去了照常能寄", async ({ page, app, backend, consoleErrors, t }) => {
+    const l = t.ui.login;
+    backend.on("GET /api/v2/auth/account-rules", () => new Broken());
+    await app.open(paths.login());
+    await expect(page.getByText(l.forgotAskAdmin)).toHaveCount(0);
+    await expect(page.getByLabel(l.password)).toBeVisible();
+    await page.getByRole("link", { name: l.firstOrForgot }).click();
+    await expect(page).toHaveURL(paths.setPassword());
+    backend.on("POST /api/v2/auth/password/start", codeMailed);
+    await page.getByLabel(t.ui.account.mail.address).fill("chen@example.com");
+    await page.getByRole("button", { name: t.ui.account.mail.send }).click();
+    await expect(page.getByLabel(t.ui.account.mail.anyCode, { exact: true })).toBeVisible();
     consoleErrors.length = 0;
   });
 });

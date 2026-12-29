@@ -103,7 +103,7 @@ function LoginForm() {
   );
 }
 
-/** 第一次来，或忘了密码：能寄验证码的去设密码那一页，填过的邮箱带过去；寄不了的写找谁。还不知道能不能寄时先不说 */
+/** 第一次来，或忘了密码：能寄验证码的去设密码那一页，填过的邮箱带过去；寄不了的写找谁。没取到能不能寄时入口留着（寄的时候会说），⛔ 不当成寄不了 */
 function FirstOrForgot({ loginName, next }: { loginName: string; next: string }) {
   const { t } = useI18n();
   const l = t.ui.login;
