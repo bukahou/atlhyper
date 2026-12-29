@@ -76,6 +76,7 @@ var reasonTables = map[string]reasonTable{
 	SignalPodNetwork:     {platformReasons, allOwnCode},
 	SignalDiskSlow:       {platformReasons, allOwnCode},
 	SignalEtcd:           {platformReasons, allOwnCode},
+	SignalDatastore:      {platformReasons, allOwnCode},
 	SignalClusterDNS:     {platformReasons, allOwnCode},
 	SignalAPMErrors:      {usualReasons, allOwnCode},
 	SignalAPMLatency:     {usualReasons, allOwnCode},

@@ -11759,7 +11759,8 @@ components:
       properties:
         key:
           type: string
-          enum: [node_network, disk_write, etcd, dns]
+          enum: [node_network, disk_write, etcd, datastore, dns]
+          description: datastore 与 etcd 是同一行：k3s 不用 etcd 时叫集群数据库
         tone:
           type: string
           enum: [ok, warn, crit, unknown]
@@ -11824,6 +11825,13 @@ components:
       - platform.etcd.no_endpoints
       - platform.etcd.forbidden
       - platform.etcd.never_answered
+      - platform.datastore.ok
+      - platform.datastore.pending
+      - platform.datastore.failed
+      - platform.datastore.slow
+      - platform.datastore.api_unhealthy
+      - platform.datastore.majority
+      - platform.datastore.node_down
       - platform.dns.ok
       - platform.dns.pending
       - platform.dns.one_pod
@@ -14021,7 +14029,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, datastore, cluster_dns, other]
         reason:
           type: string
         affectedMembers:
@@ -14224,7 +14232,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, cluster_dns, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, request_drop, request_volume, alert_condition, runtime, job_failed, rollout_stuck, memory_filling, node_down, pod_network, disk_slow, etcd, datastore, cluster_dns, other]
         reason:
           type: string
         affectedMembers:

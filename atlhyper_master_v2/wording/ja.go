@@ -15,7 +15,7 @@ var japanese = Copy{
 			"not_ready": "コンテナ未準備", "resource": "リソース使用量の異常", "node_pressure": "ノード圧迫", "apm_errors": "トレースのエラー率上昇",
 			"apm_latency": "トレースのレイテンシ上昇", "log_errors": "エラーログ急増", "request_drop": "リクエストの大幅な減少", "request_volume": "リクエスト量が普段と違う", "alert_condition": "アラート条件",
 			"runtime": "ランタイムの異常", "job_failed": "Job の失敗", "rollout_stuck": "ロールアウトの停滞", "memory_filling": "メモリが上限に近づいています", "node_down": "ノードの NotReady・再起動",
-			"pod_network": "Pod ネットワークの不通", "disk_slow": "ディスク書き込みの遅延", "etcd": "etcd の異常", "cluster_dns": "クラスタ DNS の異常",
+			"pod_network": "Pod ネットワークの不通", "disk_slow": "ディスク書き込みの遅延", "etcd": "etcd の異常", "datastore": "クラスタのデータベースの異常", "cluster_dns": "クラスタ DNS の異常",
 			"other": "その他の指標異常",
 		},
 		ContainerReasons: map[string]string{
@@ -33,8 +33,8 @@ var japanese = Copy{
 		NodeDownReasons: map[string]string{"not_ready": "NotReady", "rebooted": "再起動あり"},
 		PlatformReasons: map[string]string{
 			"pods_unreachable": "ノード自体には届くが、その上の Pod に接続できない", "node_isolated": "ほかのノードとの間が不通",
-			"write_slow": "書き込みが遅い", "write_stalled": "書き込みがほぼ停止", "etcd_failed": "応答なし", "etcd_slow": "応答が遅い",
-			"api_unreachable": "API server に接続できない", "api_unhealthy": "API server が異常（etcd 以外）",
+			"write_slow": "書き込みが遅い", "write_stalled": "書き込みがほぼ停止", "etcd_failed": "応答なし", "etcd_slow": "応答が遅い", "datastore_failed": "応答なし", "datastore_slow": "応答が遅い",
+			"api_unreachable": "API server に接続できない", "api_unhealthy": "API server が異常（etcd 以外）", "api_not_datastore": "API server が異常（クラスタのデータベース以外）",
 			"dns_one_pod": "一部の Pod が正しく応答しない", "dns_all": "すべて正しく応答しない", "dns_slow": "応答が遅い", "dns_service": "Service のアドレスが応答しない",
 			"dns_on_bad_node": "応答しない Pod がこのノード上にある", "api_beyond_break": "ほかのノードの API server にも接続できない",
 		},

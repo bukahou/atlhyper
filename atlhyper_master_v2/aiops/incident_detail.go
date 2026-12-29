@@ -103,6 +103,7 @@ const (
 	SignalPodNetwork = "pod_network" // 一台节点上的 Pod 从别的节点连不上
 	SignalDiskSlow   = "disk_slow"   // 一台节点的盘写入太慢
 	SignalEtcd       = "etcd"        // 一个 API server 背后的 etcd 不答或太慢
+	SignalDatastore  = "datastore"   // 同一项，k3s 不用 etcd 的：存 K8s 自己数据的那个数据库不答或太慢
 	SignalClusterDNS = "cluster_dns" // 集群 DNS 不答
 	SignalOther      = "other"
 )

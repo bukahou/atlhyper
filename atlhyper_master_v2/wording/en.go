@@ -15,7 +15,7 @@ var english = Copy{
 			"not_ready": "Container not ready", "resource": "Unusual resource usage", "node_pressure": "Node pressure", "apm_errors": "Higher trace error rate",
 			"apm_latency": "Higher trace latency", "log_errors": "Spike in error logs", "request_drop": "Far fewer requests than usual", "request_volume": "Unusual request volume", "alert_condition": "Alert condition",
 			"runtime": "Runtime problem", "job_failed": "Job failed", "rollout_stuck": "Stuck rollout", "memory_filling": "Memory about to reach its limit", "node_down": "Node not ready / rebooted",
-			"pod_network": "Pod network down", "disk_slow": "Very slow disk writes", "etcd": "etcd problem", "cluster_dns": "Cluster DNS problem",
+			"pod_network": "Pod network down", "disk_slow": "Very slow disk writes", "etcd": "etcd problem", "datastore": "Cluster database problem", "cluster_dns": "Cluster DNS problem",
 			"other": "Other unusual metric",
 		},
 		ContainerReasons: map[string]string{
@@ -33,8 +33,8 @@ var english = Copy{
 		NodeDownReasons: map[string]string{"not_ready": "not ready", "rebooted": "rebooted"},
 		PlatformReasons: map[string]string{
 			"pods_unreachable": "the node is reachable but its Pods aren’t", "node_isolated": "can’t reach other nodes",
-			"write_slow": "writes slowed down", "write_stalled": "writes almost stopped", "etcd_failed": "no answer", "etcd_slow": "very slow answers",
-			"api_unreachable": "can’t reach the API server", "api_unhealthy": "the API server has a problem, not etcd",
+			"write_slow": "writes slowed down", "write_stalled": "writes almost stopped", "etcd_failed": "no answer", "etcd_slow": "very slow answers", "datastore_failed": "no answer", "datastore_slow": "very slow answers",
+			"api_unreachable": "can’t reach the API server", "api_unhealthy": "the API server has a problem, not etcd", "api_not_datastore": "the API server has a problem, not the cluster database",
 			"dns_one_pod": "some Pods don’t answer correctly", "dns_all": "none of the Pods answer correctly", "dns_slow": "very slow answers", "dns_service": "the Service address doesn’t answer",
 			"dns_on_bad_node": "the Pod that doesn’t answer is on this node", "api_beyond_break": "the API server on other nodes can’t be reached either",
 		},

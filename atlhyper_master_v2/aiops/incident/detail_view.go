@@ -43,6 +43,8 @@ func SignalOf(metric string) string {
 		return aiops.SignalDiskSlow
 	case metric == aiops.MetricEtcd:
 		return aiops.SignalEtcd
+	case metric == aiops.MetricDatastore:
+		return aiops.SignalDatastore
 	case metric == aiops.MetricClusterDNS:
 		return aiops.SignalClusterDNS
 	case metric == "deployment_impact" || metric == aiops.MetricNoPods:

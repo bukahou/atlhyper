@@ -69,7 +69,8 @@ func TestReasonWords_EveryBackendCode(t *testing.T) {
 		aiops.SignalContainerCrash: detectorCodes(),
 		aiops.SignalRolloutStuck:   {aiops.RolloutImagePull, aiops.RolloutCrashing, aiops.RolloutCannotStart, aiops.RolloutUnschedulable, aiops.RolloutNotReady, aiops.RolloutNoPods, aiops.RolloutStarting},
 		aiops.SignalPodNetwork: {aiops.PlatformPodsUnreachable, aiops.PlatformNodeIsolated, aiops.PlatformWriteSlow, aiops.PlatformWriteStalled, aiops.PlatformEtcdFailed, aiops.PlatformEtcdSlow,
-			aiops.PlatformAPIUnreachable, aiops.PlatformAPIUnhealthy, aiops.PlatformDNSOnePod, aiops.PlatformDNSAll, aiops.PlatformDNSSlow, aiops.PlatformDNSService, aiops.PlatformDNSOnBadNode, aiops.PlatformAPIBeyondBreak},
+			aiops.PlatformAPIUnreachable, aiops.PlatformAPIUnhealthy, aiops.PlatformDNSOnePod, aiops.PlatformDNSAll, aiops.PlatformDNSSlow, aiops.PlatformDNSService, aiops.PlatformDNSOnBadNode, aiops.PlatformAPIBeyondBreak,
+			aiops.PlatformDatastoreFailed, aiops.PlatformDatastoreSlow, aiops.PlatformAPINotDatastore},
 		aiops.SignalRequestDrop: {aiops.ReasonAboveUsual, aiops.ReasonNoRequests, aiops.ReasonFewRequests},
 	}
 	for _, lang := range wording.Languages() {

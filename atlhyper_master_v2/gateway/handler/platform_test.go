@@ -60,7 +60,7 @@ func TestPlatformCodes_MatchSpec(t *testing.T) {
 	if !slices.Equal(inSpec, inCode) {
 		t.Errorf("规格 %v\n代码 %v", inSpec, inCode)
 	}
-	if got := enum(spec.Components.Schemas["PlatformRow"].Value.Properties["key"].Value.Enum); !slices.Equal(got, model.PlatformRowKeys) {
+	if got := enum(spec.Components.Schemas["PlatformRow"].Value.Properties["key"].Value.Enum); !slices.Equal(slices.DeleteFunc(got, func(k string) bool { return k == model.PlatformRowDatastore }), model.PlatformRowKeys) || len(got) != len(model.PlatformRowKeys)+1 {
 		t.Errorf("各行的键：规格 %v，代码 %v", got, model.PlatformRowKeys)
 	}
 }

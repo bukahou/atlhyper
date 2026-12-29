@@ -37,6 +37,8 @@ type clusterState struct {
 	dnsSubject string
 	// answered 见 round.answered；只留现在还在的地址
 	answered map[string]bool
+	// datastore 见 round.datastore
+	datastore bool
 }
 
 // noteAnswered 记下答过的地址
@@ -85,7 +87,10 @@ func (t *Tracker) Observe(clusterID string, snap *cluster.ClusterSnapshot, recov
 		}
 	}
 	r := newRound(snap, recovering, now)
-	r.dnsSubject, r.answered = st.dnsSubject, st.answered
+	if len(snap.Nodes) > 0 { // 节点列表这一轮没采到时照上一次认的
+		st.datastore = cluster.UsesDatastore(snap.Nodes)
+	}
+	r.dnsSubject, r.answered, r.datastore = st.dnsSubject, st.answered, st.datastore
 	network, etcd, dns := judgeChecks(r)
 	var measured map[string]bool
 	if snap.OTel != nil {
@@ -99,7 +104,7 @@ func (t *Tracker) Observe(clusterID string, snap *cluster.ClusterSnapshot, recov
 	if snap.Platform == nil { // 旧版 Agent：磁盘慢只写在页面上，事件检测的结果与以前一样
 		disk = verdict{unknown: true}
 	}
-	return st.advance(map[string]verdict{aiops.MetricPodNetwork: network, aiops.MetricDiskWrite: disk, aiops.MetricEtcd: etcd, aiops.MetricClusterDNS: dns}, now)
+	return st.advance(map[string]verdict{aiops.MetricPodNetwork: network, aiops.MetricDiskWrite: disk, r.names().metric: etcd, aiops.MetricClusterDNS: dns}, now)
 }
 
 // advance 用这一轮的判断更新正在出事的几处，返回这一轮的（查不到、接着用上一次的标 Held）

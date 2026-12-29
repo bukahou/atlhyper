@@ -4939,8 +4939,11 @@ export interface components {
             lines: components["schemas"]["PlatformPhrase"][];
         };
         PlatformRow: {
-            /** @enum {string} */
-            key: "node_network" | "disk_write" | "etcd" | "dns";
+            /**
+             * @description datastore 与 etcd 是同一行：k3s 不用 etcd 时叫集群数据库
+             * @enum {string}
+             */
+            key: "node_network" | "disk_write" | "etcd" | "datastore" | "dns";
             /** @enum {string} */
             tone: "ok" | "warn" | "crit" | "unknown";
             text: components["schemas"]["PlatformPhrase"];
@@ -4960,7 +4963,7 @@ export interface components {
          * @description 每个代码一个句子模板；platform.unknown.* 哪一行都可能用
          * @enum {string}
          */
-        PlatformCode: "platform.unknown.no_snapshot" | "platform.unknown.old_agent" | "platform.unknown.starting" | "platform.unknown.stale" | "platform.unknown.path" | "platform.network.ok" | "platform.network.pending" | "platform.network.broken" | "platform.network.broken_more" | "platform.network.isolated" | "platform.network.node_unreachable" | "platform.network.node_away" | "platform.network.no_target" | "platform.network.never_connected" | "platform.network.one_namespace" | "platform.network.one_workload" | "platform.network.blocked" | "platform.network.unclear" | "platform.network.unknown_self" | "platform.network.single_node" | "platform.disk.ok" | "platform.disk.idle" | "platform.disk.pending" | "platform.disk.slow" | "platform.disk.slow_more" | "platform.disk.lost" | "platform.disk.partial" | "platform.disk.no_data" | "platform.etcd.ok" | "platform.etcd.pending" | "platform.etcd.failed" | "platform.etcd.slow" | "platform.etcd.api_unreachable" | "platform.etcd.api_unhealthy" | "platform.etcd.majority" | "platform.etcd.node_down" | "platform.etcd.no_endpoints" | "platform.etcd.forbidden" | "platform.etcd.never_answered" | "platform.dns.ok" | "platform.dns.pending" | "platform.dns.one_pod" | "platform.dns.all" | "platform.dns.service" | "platform.dns.slow" | "platform.dns.on_bad_node" | "platform.dns.no_endpoints" | "platform.dns.no_domain" | "platform.dns.never_answered" | "platform.drops.ok" | "platform.drops.more" | "platform.drops.new" | "platform.drops.learning" | "platform.drops.partial" | "platform.drops.no_data";
+        PlatformCode: "platform.unknown.no_snapshot" | "platform.unknown.old_agent" | "platform.unknown.starting" | "platform.unknown.stale" | "platform.unknown.path" | "platform.network.ok" | "platform.network.pending" | "platform.network.broken" | "platform.network.broken_more" | "platform.network.isolated" | "platform.network.node_unreachable" | "platform.network.node_away" | "platform.network.no_target" | "platform.network.never_connected" | "platform.network.one_namespace" | "platform.network.one_workload" | "platform.network.blocked" | "platform.network.unclear" | "platform.network.unknown_self" | "platform.network.single_node" | "platform.disk.ok" | "platform.disk.idle" | "platform.disk.pending" | "platform.disk.slow" | "platform.disk.slow_more" | "platform.disk.lost" | "platform.disk.partial" | "platform.disk.no_data" | "platform.etcd.ok" | "platform.etcd.pending" | "platform.etcd.failed" | "platform.etcd.slow" | "platform.etcd.api_unreachable" | "platform.etcd.api_unhealthy" | "platform.etcd.majority" | "platform.etcd.node_down" | "platform.etcd.no_endpoints" | "platform.etcd.forbidden" | "platform.etcd.never_answered" | "platform.datastore.ok" | "platform.datastore.pending" | "platform.datastore.failed" | "platform.datastore.slow" | "platform.datastore.api_unhealthy" | "platform.datastore.majority" | "platform.datastore.node_down" | "platform.dns.ok" | "platform.dns.pending" | "platform.dns.one_pod" | "platform.dns.all" | "platform.dns.service" | "platform.dns.slow" | "platform.dns.on_bad_node" | "platform.dns.no_endpoints" | "platform.dns.no_domain" | "platform.dns.never_answered" | "platform.drops.ok" | "platform.drops.more" | "platform.drops.new" | "platform.drops.learning" | "platform.drops.partial" | "platform.drops.no_data";
         /** @description 最近一天里有没有收不下、写不进库的数据，由 Station 的采集器自己报。库写不进去的那段时间里它也进不来，恢复之后才补上 */
         TelemetryIntake: {
             /** @description 收下了、一直没能写进库、最后丢掉的 */
@@ -6193,7 +6196,7 @@ export interface components {
         };
         AIOpsIncidentEvidence: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "request_volume" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "memory_filling" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "request_volume" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "memory_filling" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "datastore" | "cluster_dns" | "other";
             reason: string;
             affectedMembers: number;
             /** @description 最近一次的原文；signal = alert_condition 且看的人没有 notify.manage 时为空串（原文带条件名与阈值） */
@@ -6320,7 +6323,7 @@ export interface components {
         };
         AIOpsIncidentHeadline: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "request_volume" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "memory_filling" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "cluster_dns" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "request_drop" | "request_volume" | "alert_condition" | "runtime" | "job_failed" | "rollout_stuck" | "memory_filling" | "node_down" | "pod_network" | "disk_slow" | "etcd" | "datastore" | "cluster_dns" | "other";
             reason: string;
             affectedMembers: number;
             totalMembers: number;

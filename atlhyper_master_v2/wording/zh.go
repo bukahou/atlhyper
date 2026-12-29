@@ -16,7 +16,7 @@ var chinese = Copy{
 			"not_ready": "容器未就绪", "resource": "资源使用异常", "node_pressure": "节点压力", "apm_errors": "链路错误率升高",
 			"apm_latency": "链路延迟升高", "log_errors": "错误日志激增", "request_drop": "请求比平时少很多", "request_volume": "请求量和平时不一样", "alert_condition": "告警条件",
 			"runtime": "运行时异常", "job_failed": "Job 失败", "rollout_stuck": "发布卡住", "memory_filling": "内存快到上限", "node_down": "节点不就绪 / 重启",
-			"pod_network": "Pod 网络不通", "disk_slow": "磁盘写入很慢", "etcd": "etcd 不正常", "cluster_dns": "集群 DNS 不正常",
+			"pod_network": "Pod 网络不通", "disk_slow": "磁盘写入很慢", "etcd": "etcd 不正常", "datastore": "集群数据库不正常", "cluster_dns": "集群 DNS 不正常",
 			"other": "其他指标异常",
 		},
 		ContainerReasons: map[string]string{
@@ -34,8 +34,8 @@ var chinese = Copy{
 		NodeDownReasons: map[string]string{"not_ready": "不就绪", "rebooted": "重启过"},
 		PlatformReasons: map[string]string{
 			"pods_unreachable": "节点本身是通的，上面的 Pod 连不上", "node_isolated": "和其他节点之间不通",
-			"write_slow": "写入变慢", "write_stalled": "写入几乎卡住", "etcd_failed": "没答", "etcd_slow": "答得很慢",
-			"api_unreachable": "API server 连不上", "api_unhealthy": "API server 不正常，不是 etcd",
+			"write_slow": "写入变慢", "write_stalled": "写入几乎卡住", "etcd_failed": "没答", "etcd_slow": "答得很慢", "datastore_failed": "没答", "datastore_slow": "答得很慢",
+			"api_unreachable": "API server 连不上", "api_unhealthy": "API server 不正常，不是 etcd", "api_not_datastore": "API server 不正常，不是集群数据库",
 			"dns_one_pod": "有的 Pod 答不上来", "dns_all": "全都答不上来", "dns_slow": "答得很慢", "dns_service": "Service 地址不答",
 			"dns_on_bad_node": "不答的 Pod 在这台节点上", "api_beyond_break": "别的节点上的 API server 也连不上",
 		},

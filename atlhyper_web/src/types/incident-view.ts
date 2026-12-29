@@ -35,6 +35,7 @@ export type IncidentSignal =
   | "pod_network"
   | "disk_slow"
   | "etcd"
+  | "datastore"
   | "cluster_dns"
   | "other";
 
