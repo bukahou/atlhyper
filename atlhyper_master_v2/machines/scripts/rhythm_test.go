@@ -223,10 +223,22 @@ func TestManualRuns(t *testing.T) {
 	if r := p.rhythm(); r.every != day {
 		t.Errorf("平时每 %s 一次", r.every)
 	}
-	// 该跑的那一次没跑，人手工补了：不算晚了，下一次从补的那一次算
-	p.ran(begin.Add(4*day + 11*time.Hour + 27*time.Second))
-	if e := p.expect(begin.Add(4*day + 12*time.Hour)); e.late {
-		t.Error("补跑过了还说晚了")
+}
+
+// 该跑的那一次没跑，人手工补了：不算晚了，下一次从补的那一次算
+func TestManualRun_MakesUp(t *testing.T) {
+	p := &player{since: begin}
+	for d := range 4 {
+		p.ran(begin.Add(time.Duration(d)*day + 3*time.Hour + time.Second))
+	}
+	friday := begin.Add(4 * day) // 上午 10 点以后算周末，不判
+	missed, now := *p, friday.Add(9*time.Hour+50*time.Minute)
+	if e := missed.expect(now); !e.late {
+		t.Errorf("没有补跑的要说晚了：%+v", e)
+	}
+	p.ran(friday.Add(5*time.Hour + 27*time.Second))
+	if e := p.expect(now); e.late {
+		t.Errorf("补跑过了还说晚了：%+v", e)
 	}
 }
 
