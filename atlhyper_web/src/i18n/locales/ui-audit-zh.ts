@@ -49,6 +49,8 @@ export const auditZh = {
     // 只有以前的记录里才有的几种
     applied: "提交了申请", awaiting_approval: "还没有批准", rejected: "申请没有通过", too_many_applicants: "等批准的人满了，没有记下申请",
   } satisfies Record<ExternalLoginFailure | "applied" | "awaiting_approval" | "rejected" | "too_many_applicants", string>,
+  /** 加成员一个都没加上的原因 */
+  addMembers: { member_listed: "已经在名单里，没有动他", member_email_invalid: "不是邮箱" } as Record<string, string>,
   detail: {
     request: "请求",
     body: "请求内容",

@@ -46,6 +46,8 @@ export const auditEn: typeof auditZh = {
     // 只有以前的记录里才有的几种
     applied: "Request sent", awaiting_approval: "Not approved yet", rejected: "The request was rejected", too_many_applicants: "Too many people are waiting for approval, so the request wasn’t recorded",
   },
+  /** 加成员一个都没加上的原因 */
+  addMembers: { member_listed: "Already on the member list; nothing changed", member_email_invalid: "Not an email address" } as Record<string, string>,
   detail: {
     request: "Request",
     body: "Request body",

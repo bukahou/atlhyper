@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // AddMembersRequest 把几个邮箱加进名单，都是这一级
@@ -27,12 +28,42 @@ func (h *UserHandler) Add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), "", emailsLabel(req.Emails))
-	added, err := h.opsSvc.AddMembers(r.Context(), operatorOf(r), req.Emails, req.Role)
+	results, err := h.opsSvc.AddMembers(r.Context(), operatorOf(r), req.Emails, req.Role)
 	if err != nil {
 		writeFailure(w, r, err)
 		return
 	}
-	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "加好了", "data": added})
+	auditAdded(r.Context(), results)
+	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "加好了", "data": results})
+}
+
+// 一个都没加上的原因代码（审计页有各自的说法）
+const (
+	reasonMemberListed       = "member_listed"        // 都已经在名单里（或另有几个不是邮箱）
+	reasonMemberEmailInvalid = "member_email_invalid" // 都不是邮箱
+)
+
+// auditAdded 审计的对象只写真的加上了的，照名单上的写法；一个都没加上的记成没做成，对象是想加的那几个。
+// 响应总是 200：逐个的结果在里面，从状态码看不出加上了没有
+func auditAdded(ctx context.Context, results []model.MemberAdded) {
+	var added, tried []string
+	reason := reasonMemberEmailInvalid
+	for _, one := range results {
+		tried = append(tried, one.Email)
+		switch one.Result {
+		case model.MemberAddedNew:
+			added = append(added, one.Email)
+		case model.MemberAlreadyListed:
+			reason = reasonMemberListed
+		}
+	}
+	if len(added) == 0 {
+		middleware.RecordAuditTarget(ctx, "", emailsLabel(tried))
+		middleware.RecordAuditOutcome(ctx, false)
+		middleware.RecordAuditReason(ctx, reason)
+		return
+	}
+	middleware.RecordAuditTarget(ctx, "", emailsLabel(added))
 }
 
 // emailsLabel 审计的对象：第一个，与另外还有几个（全部的在请求内容里）

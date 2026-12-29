@@ -45,6 +45,8 @@ export const auditJa: typeof auditZh = {
     // 只有以前的记录里才有的几种
     applied: "申請しました", awaiting_approval: "まだ承認されていません", rejected: "申請は却下されています", too_many_applicants: "承認待ちが上限に達しているため、申請を受け付けませんでした",
   },
+  /** 加成员一个都没加上的原因 */
+  addMembers: { member_listed: "すでにメンバー一覧にあります（変更はしていません）", member_email_invalid: "メールアドレスではありません" } as Record<string, string>,
   detail: {
     request: "リクエスト",
     body: "リクエスト内容",
