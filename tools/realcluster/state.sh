@@ -11,5 +11,6 @@ for namespace in atlhyper shop relay ingress-nginx kube-system; do
     kubectl --namespace "$namespace" logs "$pod" --all-containers --prefix --tail=40 | grep -v "msg=request" | cut -c1-600
   done
 done
+sudo journalctl --unit='atlhyper-machine-*' --no-pager --lines=60 | cut -c1-600
 sudo journalctl --unit=k3s --no-pager --lines=60 | cut -c1-400
 exit 0

@@ -15,6 +15,7 @@ const saveSeenEvery = 30 * time.Second
 type Service struct {
 	registry *registry
 	intake   *intake
+	readings readings
 	now      func() time.Time
 	cancel   context.CancelFunc
 	done     chan struct{}
@@ -104,7 +105,11 @@ func (s *Service) RotateToken(ctx context.Context, id string) (Machine, string, 
 
 // Revoke 吊销并从列表拿掉，返回拿掉的那一台
 func (s *Service) Revoke(ctx context.Context, id string) (Machine, error) {
-	return s.registry.revoke(ctx, id)
+	m, err := s.registry.revoke(ctx, id)
+	if err == nil {
+		s.forgetReading(m) // 再登记一台同名的，不拿这一台的数说
+	}
+	return m, err
 }
 
 // ==================== 机器来（网关的 /ingest/） ====================

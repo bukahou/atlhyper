@@ -1,0 +1,93 @@
+package model
+
+// 不在 K8s 里的机器：设置页的登记、基础设施页的那张表、一台的详情
+
+// MachineState 一台机器现在怎样
+type MachineState string
+
+const (
+	MachineWaiting MachineState = "waiting" // 登记了，还没有收到过它的数据
+	MachineOK      MachineState = "ok"      // 有数据
+	MachineSilent  MachineState = "silent"  // 没有声音
+	MachineOff     MachineState = "off"     // 没有声音，但它平时就会关机
+	MachineUnknown MachineState = "unknown" // 这个集群的 Station 没有来取，说不出它有没有声音
+)
+
+// MachineIntake 一个集群现在接不接得了外面的机器
+type MachineIntake string
+
+const (
+	MachineIntakeReady       MachineIntake = "ready"
+	MachineIntakeOffline     MachineIntake = "station_offline"  // Station 没连着
+	MachineIntakeOutdated    MachineIntake = "station_outdated" // Station 是旧版，要升级
+	MachineIntakeNoTelemetry MachineIntake = "no_telemetry"     // 没有装遥测，没有地方存
+)
+
+// MachineView 一台机器：表里的一行
+type MachineView struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	OS   string `json:"os"` // 如 Ubuntu 24.04.1 LTS；不知道为空
+
+	CPUCores    int   `json:"cpuCores"` // 0 = 不知道
+	MemoryBytes int64 `json:"memoryBytes"`
+	// 用量（百分比）；没有读数为 null。没有声音时 CPU、内存没有，磁盘是最后一次的
+	CPUPct    *float64 `json:"cpuPct"`
+	MemoryPct *float64 `json:"memoryPct"`
+	DiskPct   *float64 `json:"diskPct"`
+
+	State MachineState `json:"state"`
+	// Status 有数据时与节点同一套：memory_tight / disk / ok / unknown
+	Status       ViewStatus `json:"status"`
+	LastSeenAt   *string    `json:"lastSeenAt"`  // 最近一次收到数据；从来没有为 null
+	SilentSince  *string    `json:"silentSince"` // 从什么时候起没有声音；有声音为 null
+	SometimesOff bool       `json:"sometimesOff"`
+
+	CreatedAt     string `json:"createdAt"`
+	CreatedBy     string `json:"createdBy"` // 看不了「谁做的」的人为空
+	TokenIssuedAt string `json:"tokenIssuedAt"`
+}
+
+// MachineList 一个集群下面的机器
+type MachineList struct {
+	Machines []MachineView `json:"machines"`
+	Silent   int           `json:"silent"` // 几台没有声音；平时会关机的不算
+	Intake   MachineIntake `json:"intake"`
+	// PublicURL 主控配置里写着的对外地址；没写为空，命令里用打开网页的那个
+	PublicURL          string `json:"publicUrl"`
+	SilentAfterSeconds int    `json:"silentAfterSeconds"` // 多久没有数据算没有声音
+}
+
+// MachineIssued 登记一台、换一枚令牌的结果
+type MachineIssued struct {
+	Machine MachineView `json:"machine"`
+	Token   string      `json:"token"` // 只给这一次
+}
+
+// MachineDetail 一台机器的详情
+type MachineDetail struct {
+	Machine   MachineView `json:"machine"`
+	ClusterID string      `json:"clusterId"`
+	// Node 现在的指标，与节点同一个样子；没有读数为 null
+	Node     *NodeMetricsView `json:"node"`
+	Silences []MachineSilence `json:"silences"` // 最近几次没有声音，新的在前
+}
+
+// MachineSilence 一次没有声音
+type MachineSilence struct {
+	StartedAt string  `json:"startedAt"`
+	EndedAt   *string `json:"endedAt"` // 还没有声音为 null
+	Seconds   int64   `json:"seconds"` // 一共多久；还没有声音的到现在为止
+}
+
+// MachineAddInput 登记一台
+type MachineAddInput struct {
+	ClusterID    string `json:"clusterId"`
+	Name         string `json:"name"`
+	SometimesOff bool   `json:"sometimesOff"`
+}
+
+// MachineUpdateInput 改一台；必填，缺了不当成关
+type MachineUpdateInput struct {
+	SometimesOff *bool `json:"sometimesOff"`
+}

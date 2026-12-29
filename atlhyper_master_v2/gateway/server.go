@@ -76,7 +76,7 @@ type Server struct {
 	platform           handler.PlatformHealth
 	environment        envcheck.Checker
 	mcp                MCPEntry
-	machines           machines.Intake
+	machines           Machines
 	programs           accountHandler.Programs
 	entryPaths         entrypath.EntryPaths
 	postmortems        postmortem.Postmortems
@@ -98,6 +98,12 @@ type MCPEntry interface {
 	Handler() http.Handler
 	// VisibleTo 这一级经它看得到哪几样
 	VisibleTo(level int) []model.MCPDataKind
+}
+
+// Machines 不在 K8s 里的机器（machines.Service 满足）：设置页的登记，与机器自己来的那一侧
+type Machines interface {
+	handler.MachineOps
+	machines.Intake
 }
 
 // Config Server 配置
@@ -130,7 +136,7 @@ type Config struct {
 	// MCP MCP 入口，与网页同一个端口；nil 表示没有打开
 	MCP MCPEntry
 	// Machines 不在 K8s 里的机器：安装脚本与收它们送来的，与网页同一个端口（必填）
-	Machines machines.Intake
+	Machines Machines
 	// Programs 成员连着的外部程序：授权的几个端点、允许页与「已连接的程序」（必填，没打开 MCP 入口时也要）
 	Programs     accountHandler.Programs
 	EntryPaths   entrypath.EntryPaths   // 可选，nil 表示入口路径没有接上
@@ -233,6 +239,7 @@ func (s *Server) Start() error {
 		router.SetPrograms(s.programs, nil)
 	}
 	router.SetEntryPaths(s.entryPaths)
+	router.SetMachines(s.machines)
 	router.SetPostmortems(s.postmortems)
 	router.SetIncidentFlow(s.incidentFlow)
 	router.SetNewUsuals(s.newUsuals)

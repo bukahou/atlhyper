@@ -1,0 +1,20 @@
+package gateway
+
+import (
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	observeHandler "AtlHyper/atlhyper_master_v2/gateway/handler/observe"
+)
+
+// registerMachineRoutes 不在 K8s 里的机器。看的权限与节点的指标同一档；登记、改、换令牌、吊销要管理员。
+// 机器自己来送数据、要配置的那几处不在这里，见 machine_door.go
+func (r *Router) registerMachineRoutes(nodeMetricsH *observeHandler.NodeMetricsHandler) {
+	h := handler.NewMachinesHandler(r.service, r.machines)
+	r.route(mGet, pMetricsRead, "/api/v2/machines", h.List)
+	r.route(mGet, pMetricsRead, "/api/v2/machines/{id}", h.Get)
+	r.agentRoute(mGet, pMetricsRead, "/api/v2/machines/{id}/history", nodeMetricsH.MachineHistory)
+	r.routeAudited(mPost, pClustersManage, "/api/v2/machines", "create", database.AuditResourceMachine, h.Add)
+	r.routeAudited(mPut, pClustersManage, "/api/v2/machines/{id}", "update", database.AuditResourceMachine, h.Update)
+	r.routeAudited(mPost, pClustersManage, "/api/v2/machines/{id}/token", "create", database.AuditResourceMachineToken, h.RotateToken)
+	r.routeAudited(mDelete, pClustersManage, "/api/v2/machines/{id}", "delete", database.AuditResourceMachine, h.Remove)
+}

@@ -47,8 +47,11 @@ func connect(t *testing.T, cluster string) *client {
 		}
 		return string(raw)
 	}
-	c := &client{http: &http.Client{Timeout: 5 * time.Minute}, master: address("atlhyper", "atlhyper-controller"), load: address("shop", "load"),
+	c := &client{http: &http.Client{Timeout: 5 * time.Minute}, master: address("atlhyper", "atlhyper-controller"),
 		cluster: cluster, user: "admin", password: secret("MASTER_ADMIN_PASSWORD")}
+	if *entry != "machine" {
+		c.load = address("shop", "load")
+	}
 	eventually(t, 3*time.Minute, c.signIn)
 	return c
 }
@@ -109,8 +112,11 @@ func (c *client) call(method, path string, body []byte, out any) error {
 	if err != nil {
 		return err
 	}
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode >= http.StatusMultipleChoices {
 		return fmt.Errorf("%s %s 回了 %d：%.300s", method, path, resp.StatusCode, raw)
+	}
+	if out == nil {
+		return nil
 	}
 	return json.Unmarshal(raw, out)
 }

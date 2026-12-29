@@ -106,6 +106,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 不在 K8s 里、归在这个集群下面看的机器：现在的用量、有没有声音 */
+        get: operations["listMachines"];
+        put?: never;
+        /** 登记一台机器。令牌只在这一次响应里，只能送它自己的数据 */
+        post: operations["addMachine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/machines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        /** 一台机器：现在的指标（与节点同一个样子）、最近几次没有声音 */
+        get: operations["getMachine"];
+        /** 改它平时会不会关机 */
+        put: operations["updateMachine"];
+        post?: never;
+        /** 吊销它的令牌并从列表拿掉；已经存下的数据留到过期 */
+        delete: operations["removeMachine"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/machines/{id}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 换一枚令牌，旧的当场作废；新的只在这一次响应里 */
+        post: operations["rotateMachineToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/machines/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        /** 一台机器的指标历史，与节点的同一个样子 */
+        get: operations["getMachineHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/platform": {
         parameters: {
             query?: never;
@@ -4261,7 +4338,7 @@ export interface components {
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "environment_notice" | "application" | "preapproved_email" | "guest_write" | "password" | "setup_code" | "mail_code" | "session" | "program" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
+        AuditResourceName: "user" | "environment_notice" | "machine" | "machine_token" | "application" | "preapproved_email" | "guest_write" | "password" | "setup_code" | "mail_code" | "session" | "program" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_key" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "maintenance_window" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_new_usual" | "incident_postmortem" | "error_group" | "probe_target" | "entry_component" | "profile" | "github" | "github_repo_services" | "code_registration" | "code_snippet" | "code_commit" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -4981,6 +5058,85 @@ export interface components {
         PlatformHealthEnvelope: {
             message: string;
             data: components["schemas"]["PlatformHealth"];
+        };
+        MachineView: {
+            id: string;
+            name: string;
+            /** @description 如 Ubuntu 24.04.1 LTS；不知道为空 */
+            os: string;
+            /** @description 0 = 不知道 */
+            cpuCores: number;
+            /** Format: int64 */
+            memoryBytes: number;
+            cpuPct: number | null;
+            memoryPct: number | null;
+            /** @description 没有声音时是最后一次的 */
+            diskPct: number | null;
+            /**
+             * @description waiting 登记了还没有收到过；ok 有数据；silent 没有声音；off 没有声音，但它平时就会关机；unknown 这个集群的 Station 没有来取，说不出来
+             * @enum {string}
+             */
+            state: "waiting" | "ok" | "silent" | "off" | "unknown";
+            status: components["schemas"]["ViewStatus"];
+            /** Format: date-time */
+            lastSeenAt: string | null;
+            /** Format: date-time */
+            silentSince: string | null;
+            /** @description 平时会关机：没有声音只记，不通知 */
+            sometimesOff: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description 看不了「谁做的」的人为空 */
+            createdBy: string;
+            /** Format: date-time */
+            tokenIssuedAt: string;
+        };
+        MachineList: {
+            machines: components["schemas"]["MachineView"][];
+            /** @description 几台没有声音；平时会关机的不算 */
+            silent: number;
+            /**
+             * @description 这个集群现在接不接得了：ready 可以；station_offline Station 没连着；station_outdated Station 是旧版，要升级；no_telemetry 没有装遥测，没有地方存
+             * @enum {string}
+             */
+            intake: "ready" | "station_offline" | "station_outdated" | "no_telemetry";
+            /** @description 主控配置里写着的对外地址；没写为空，命令里用打开网页的那个 */
+            publicUrl: string;
+            silentAfterSeconds: number;
+        };
+        MachineIssued: {
+            machine: components["schemas"]["MachineView"];
+            /** @description 只给这一次 */
+            token: string;
+        };
+        MachineDetail: {
+            machine: components["schemas"]["MachineView"];
+            clusterId: string;
+            node: components["schemas"]["NodeMetricsView"] | null;
+            silences: components["schemas"]["MachineSilence"][];
+        };
+        MachineSilence: {
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description 还没有声音为 null
+             */
+            endedAt: string | null;
+            /**
+             * Format: int64
+             * @description 一共多久；还没有声音的到现在为止
+             */
+            seconds: number;
+        };
+        MachineAddInput: {
+            clusterId: string;
+            /** @description 小写字母、数字、- 和 .，最长 63 个字符 */
+            name: string;
+            sometimesOff: boolean;
+        };
+        MachineUpdateInput: {
+            sometimesOff: boolean;
         };
         EnvironmentCheck: {
             clusterId: string;
@@ -14105,6 +14261,8 @@ export interface components {
             networks: components["schemas"]["NodeNetwork"][];
             nodeIP: string;
             nodeName: string;
+            /** @description 是哪个系统；只有不在 K8s 里的机器带，节点的看 K8s 报的 */
+            os?: string;
             /** @description 主磁盘在 disks 里的下标（根分区所在的盘，否则取最大的已挂载盘）；没有可用的盘为 null */
             primaryDiskIndex: number | null;
             psi: components["schemas"]["NodePSI"];
@@ -14452,6 +14610,7 @@ export interface components {
     parameters: {
         /** @description 上游名（MASTER_OIDC_PROVIDERS 里的一个，或 MASTER_OIDC_PROVIDER_ID；见 listAuthProviders 的 id） */
         ExternalLoginProvider: string;
+        MachineId: string;
         /** @description 集群 ID */
         ClusterId: string;
         /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
@@ -14731,6 +14890,264 @@ export interface operations {
             };
             /** @description 没有这个集群，或环境体检没有接上 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listMachines: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineList"];
+                };
+            };
+            /** @description 缺少 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    addMachine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MachineAddInput"];
+            };
+        };
+        responses: {
+            /** @description 已登记 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineIssued"];
+                };
+            };
+            /** @description 请求体读不懂，或名字不合规矩（problem = invalid） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            /** @description 没有这个集群 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 名字已经有了（problem = taken，别的机器或集群里的节点），或到了上限（too_many） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+        };
+    };
+    getMachine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineDetail"];
+                };
+            };
+            /** @description 没有这台机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    updateMachine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MachineUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description 已改 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 请求体读不懂，或缺字段 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这台机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    removeMachine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已吊销 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 没有这台机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    rotateMachineToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已换 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineIssued"];
+                };
+            };
+            /** @description 没有这台机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getMachineHistory: {
+        parameters: {
+            query?: {
+                hours?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["MachineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NMNodeMetricsHistoryResponse"];
+                };
+            };
+            /** @description 没有这台机器 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Station 没有答上来 */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

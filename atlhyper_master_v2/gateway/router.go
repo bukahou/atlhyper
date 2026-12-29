@@ -76,6 +76,7 @@ type Router struct {
 	platform     handler.PlatformHealth // 可选，nil = 集群底层接口 404
 	environment  envcheck.Checker       // 可选，nil = 环境体检接口 404
 	entryPaths   entrypath.EntryPaths   // 可选，nil = 入口路径接口 503
+	machines     handler.MachineOps     // 不在 K8s 里的机器：登记、改、吊销
 	postmortems  postmortem.Postmortems
 	incidentFlow incidentflow.Owners
 	newUsuals    handler.NewUsuals
@@ -157,6 +158,9 @@ func (r *Router) SetPrograms(p accountHandler.Programs, visibleTo func(level int
 
 // SetEntryPaths 注入入口路径（设置 → 集群 → 入口路径）；nil = 接口 503
 func (r *Router) SetEntryPaths(p entrypath.EntryPaths) { r.entryPaths = p }
+
+// SetMachines 注入不在 K8s 里的机器的登记
+func (r *Router) SetMachines(m handler.MachineOps) { r.machines = m }
 
 // SetPostmortems 注入复盘（A4）；nil = 复盘接口 404
 func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }

@@ -110,6 +110,9 @@ const (
 	AuditResourceDetector       = "notify_detector" // 自带检测的开关（不分集群）
 	// AuditResourceEnvironmentNotice 自己账号上，总览里「还有几样数据没收到」那一条的「先不管」（按集群）
 	AuditResourceEnvironmentNotice = "environment_notice"
+	// AuditResourceMachine 一台不在 K8s 里的机器（登记、改、吊销）；AuditResourceMachineToken 它的令牌（换一枚）
+	AuditResourceMachine      = "machine"
+	AuditResourceMachineToken = "machine_token"
 	AuditResourceAIAutonomy        = "ai_autonomy" // AI 能做到哪一步（不分集群）
 	// AuditResourceAIWritingLanguage 后台调查与复盘的写作语言（不分集群）
 	AuditResourceAIWritingLanguage = "ai_writing_language"

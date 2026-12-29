@@ -48,7 +48,7 @@ func (seriesQuery) ServiceUsualRanges(context.Context, string, string, string, *
 
 func nodeHistory(t *testing.T, src NodeChanges) model.NodeMetricsHistoryResponse {
 	t.Helper()
-	h := NewNodeMetricsHandler(seriesQuery{}, nil, src)
+	h := NewNodeMetricsHandler(seriesQuery{}, nil, src, nil)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v2/node-metrics/{name}/history", h.History)
 	rec := httptest.NewRecorder()

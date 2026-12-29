@@ -22,7 +22,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-var entry = flag.String("entry", "", "集群里装的是哪一种入口：traefik、ingress-nginx、cilium")
+var entry = flag.String("entry", "", "集群里装的是哪一种入口：traefik、ingress-nginx、cilium；machine 是没有入口、测外面的机器的那一种（machine_test.go）")
 
 // 发出去的请求：每个域名几个，其中几个慢的（0.7 秒）、几个失败的（500）
 var sent = map[string]struct{ count, slow, fail int }{
@@ -43,6 +43,9 @@ var kinds = map[string]struct {
 }
 
 func TestRealCluster(t *testing.T) {
+	if *entry == "machine" {
+		t.Skip("这一个集群给 TestOutsideMachine 用")
+	}
 	kind, ok := kinds[*entry]
 	if !ok {
 		t.Fatalf("-entry %q 不认得", *entry)

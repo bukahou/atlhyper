@@ -358,6 +358,15 @@ type Query interface {
 	QueryServices
 	QuerySLOView
 	QueryConformance
+	QueryMachines
+}
+
+// QueryMachines 不在 K8s 里的机器
+type QueryMachines interface {
+	// ListMachines 一个集群下面的，按名字排
+	ListMachines(ctx context.Context, clusterID string) (*model.MachineList, error)
+	// GetMachine 一台的详情；没有这台时为 nil
+	GetMachine(ctx context.Context, id string) (*model.MachineDetail, error)
 }
 
 // QuerySLOView SLO 入口页的组装（门面上组合 OTel 与 SLO 两个小服务）

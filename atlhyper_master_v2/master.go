@@ -278,7 +278,7 @@ func NewMaster() (*Master, error) {
 	proc := processor.NewProcessor(processor.Config{
 		Store: store,
 		// 链路服务名对应、接入体检的完整结果（只带摘要的那几份补成记下的）
-		Enricher: processor.ChainEnrichers(serviceWorkloads, conformanceMemory, logGaps, clocks, nodeAgents),
+		Enricher: processor.ChainEnrichers(serviceWorkloads, conformanceMemory, logGaps, clocks, nodeAgents, outside),
 		OnSnapshotReceived: func(clusterID string) {
 			// 同步事件到数据库
 			if err := eventPersist.Sync(clusterID); err != nil {
@@ -406,6 +406,7 @@ func NewMaster() (*Master, error) {
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
 	q := query.NewQueryService(query.QueryServiceDeps{
+		Machines:   query.MachineDeps{Registry: outside, PublicURL: cfg.Server.PublicURL},
 		AIToolView: toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
 		About:      query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
 		LogGaps:    logGaps, Clocks: clocks, Telemetry: telemetryGaps, ChangeEventRepo: db.ChangeEvents, WatchStart: db.ClusterWatch,

@@ -1,0 +1,185 @@
+package query
+
+import (
+	"context"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/datahub"
+	"AtlHyper/atlhyper_master_v2/machines"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/agent"
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
+)
+
+// shownSilences 详情里列最近几次没有声音
+const shownSilences = 10
+
+// MachineRegistry 登记着的机器与它们有没有声音（machines.Service 满足）
+type MachineRegistry interface {
+	List(clusterID string) []machines.Machine
+	Get(id string) (machines.Machine, bool)
+	StationReady(clusterID string) bool
+	Silences(ctx context.Context, id string, limit int) ([]database.MachineSilence, error)
+	LastReading(m machines.Machine) *metrics.NodeMetrics
+}
+
+// MachineDeps MachineQuery 要的
+type MachineDeps struct {
+	Registry  MachineRegistry
+	PublicURL string // 配置里写着的对外地址；没写为空
+}
+
+// MachineQuery 不在 K8s 里的机器（满足 service.QueryMachines）
+type MachineQuery struct {
+	store     datahub.Store
+	registry  MachineRegistry
+	publicURL string
+	now       func() time.Time
+}
+
+// NewMachineQuery publicURL 是配置里写着的对外地址，可以为空
+func NewMachineQuery(store datahub.Store, registry MachineRegistry, publicURL string) *MachineQuery {
+	return &MachineQuery{store: store, registry: registry, publicURL: publicURL, now: time.Now}
+}
+
+// ListMachines 一个集群下面的机器，按名字排
+func (q *MachineQuery) ListMachines(_ context.Context, clusterID string) (*model.MachineList, error) {
+	snap, err := q.store.GetSnapshot(clusterID)
+	if err != nil {
+		return nil, err
+	}
+	intake, err := q.intake(clusterID, snap)
+	if err != nil {
+		return nil, err
+	}
+	out := &model.MachineList{Machines: []model.MachineView{}, Intake: intake, PublicURL: q.publicURL, SilentAfterSeconds: int(machines.SilentAfter.Seconds())}
+	for _, m := range q.registry.List(clusterID) {
+		view, _ := q.view(m, snap)
+		if view.State == model.MachineSilent {
+			out.Silent++
+		}
+		out.Machines = append(out.Machines, view)
+	}
+	return out, nil
+}
+
+// GetMachine 一台的详情；没有这台时为 nil
+func (q *MachineQuery) GetMachine(ctx context.Context, id string) (*model.MachineDetail, error) {
+	m, ok := q.registry.Get(id)
+	if !ok {
+		return nil, nil
+	}
+	snap, err := q.store.GetSnapshot(m.ClusterID)
+	if err != nil {
+		return nil, err
+	}
+	silences, err := q.registry.Silences(ctx, id, shownSilences)
+	if err != nil {
+		return nil, err
+	}
+	out := &model.MachineDetail{ClusterID: m.ClusterID, Silences: []model.MachineSilence{}}
+	out.Machine, out.Node = q.view(m, snap)
+	for _, s := range silences {
+		end := q.now()
+		if s.EndedAt != nil {
+			end = *s.EndedAt
+		}
+		out.Silences = append(out.Silences, model.MachineSilence{StartedAt: stampOf(s.StartedAt), EndedAt: optionalStamp(s.EndedAt), Seconds: int64(end.Sub(s.StartedAt).Seconds())})
+	}
+	return out, nil
+}
+
+// view 一台现在怎样；node 是它现在的指标，没有读数为 nil
+func (q *MachineQuery) view(m machines.Machine, snap *cluster.ClusterSnapshot) (view model.MachineView, node *model.NodeMetricsView) {
+	view = model.MachineView{ID: m.ID, Name: m.Name, SometimesOff: m.SometimesOff, State: q.state(m), Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.NodeStatusUnknown},
+		CreatedAt: stampOf(m.CreatedAt), CreatedBy: m.CreatedBy, TokenIssuedAt: stampOf(m.TokenIssuedAt)}
+	if !m.LastSeenAt.IsZero() {
+		view.LastSeenAt = optionalStamp(&m.LastSeenAt)
+	}
+	if !m.SilentSince.IsZero() {
+		view.SilentSince = optionalStamp(&m.SilentSince)
+	}
+	reading := machineReading(snap, m.Name)
+	if reading != nil && m.SilentSince.IsZero() {
+		v := nodeMetricsView(reading)
+		v.Status = nodeStatus(&v)
+		node, view.Status = &v, v.Status
+		if reading.HasRates(metrics.SectionCPU) {
+			view.CPUPct = &v.CPU.UsagePct
+		}
+		if !unavailableSections(reading)[metrics.SectionMemory] {
+			view.MemoryPct = &v.Memory.UsagePct
+		}
+	} else {
+		reading = q.registry.LastReading(m)
+	}
+	if reading == nil {
+		return view, node
+	}
+	view.OS, view.CPUCores, view.MemoryBytes = reading.OS, reading.CPU.Cores, reading.Memory.TotalBytes
+	if d := reading.GetPrimaryDisk(); d != nil && !unavailableSections(reading)[metrics.SectionDisks] {
+		used := d.UsagePct
+		view.DiskPct = &used
+	}
+	return view, node
+}
+
+func (q *MachineQuery) state(m machines.Machine) model.MachineState {
+	switch {
+	case m.LastSeenAt.IsZero():
+		return model.MachineWaiting
+	case !m.SilentSince.IsZero() && m.SometimesOff:
+		return model.MachineOff
+	case !m.SilentSince.IsZero():
+		return model.MachineSilent
+	case !q.registry.StationReady(m.ClusterID):
+		return model.MachineUnknown
+	}
+	return model.MachineOK
+}
+
+// intake 这个集群现在接不接得了；接不了时说得出为什么
+func (q *MachineQuery) intake(clusterID string, snap *cluster.ClusterSnapshot) (model.MachineIntake, error) {
+	if q.registry.StationReady(clusterID) {
+		return model.MachineIntakeReady, nil
+	}
+	agents, err := q.store.ListAgents()
+	if err != nil {
+		return "", err
+	}
+	for _, a := range agents {
+		if a.ClusterID != clusterID || a.Status == agent.StatusOffline {
+			continue
+		}
+		if snap.TelemetryNotInstalled() {
+			return model.MachineIntakeNoTelemetry, nil
+		}
+		return model.MachineIntakeOutdated, nil
+	}
+	return model.MachineIntakeOffline, nil
+}
+
+// machineReading 快照里这台机器现在的指标；没有为 nil
+func machineReading(snap *cluster.ClusterSnapshot, name string) *metrics.NodeMetrics {
+	if snap == nil || snap.OTel == nil {
+		return nil
+	}
+	for i := range snap.OTel.Machines {
+		if snap.OTel.Machines[i].NodeName == name {
+			return &snap.OTel.Machines[i]
+		}
+	}
+	return nil
+}
+
+func stampOf(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
+func optionalStamp(t *time.Time) *string {
+	if t == nil {
+		return nil
+	}
+	s := stampOf(*t)
+	return &s
+}

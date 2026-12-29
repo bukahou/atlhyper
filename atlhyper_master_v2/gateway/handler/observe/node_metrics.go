@@ -7,6 +7,7 @@
 package observe
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -28,15 +29,22 @@ type NodeMetricsHandler struct {
 	querySvc ObserveQuery
 	ops      ObserveOps
 	changes  NodeChanges
+	machines MachineReader
 	queries  *commandQuery
 }
 
+// MachineReader 按编号认一台不在 K8s 里的机器
+type MachineReader interface {
+	GetMachine(ctx context.Context, id string) (*model.MachineDetail, error)
+}
+
 // NewNodeMetricsHandler 创建节点指标处理器
-func NewNodeMetricsHandler(querySvc ObserveQuery, ops ObserveOps, changes NodeChanges) *NodeMetricsHandler {
+func NewNodeMetricsHandler(querySvc ObserveQuery, ops ObserveOps, changes NodeChanges, machines MachineReader) *NodeMetricsHandler {
 	return &NodeMetricsHandler{
 		querySvc: querySvc,
 		ops:      ops,
 		changes:  changes,
+		machines: machines,
 		queries:  newCommandQuery(ops),
 	}
 }
