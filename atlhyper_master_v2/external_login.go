@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
+	"AtlHyper/atlhyper_master_v2/auth/reconfirm"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
@@ -41,6 +42,15 @@ func externalLoginProblem(err error) error {
 		return nil
 	}
 	return fmt.Errorf("初始化外部登录（MASTER_PUBLIC_URL 与 MASTER_OIDC_*）: %w", err)
+}
+
+// reconfirmSchedule 用外部账号登录的人隔几天要回那边确认一次，照配置里的天数
+func reconfirmSchedule(cfg *config.AppConfig) *reconfirm.Schedule {
+	every := map[string]time.Duration{}
+	for _, p := range cfg.OIDC.Providers() {
+		every[p.Name] = time.Duration(p.ReauthDays) * 24 * time.Hour
+	}
+	return reconfirm.NewSchedule(every)
 }
 
 // applyLimit 配置里限制的谁能来申请

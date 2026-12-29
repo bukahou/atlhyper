@@ -8,6 +8,7 @@
 //   - limits.go      授权端点：一个请求多长、一共留几个等人点允许的
 //   - ask_every_time.go 授权端点：每次连接都要人点允许，允许过的也一样
 //   - request.go     允许页：接着走、允许、拒绝
+//   - reconfirm.go   用外部账号登录的成员该回那边确认了：连着的程序也不续
 //   - connections.go 我的账号里的「已连接的程序」、断开；改口令、停用、删人时断开全部
 //
 // 权限只有「只读」一种；看得到多少由成员当时的等级决定。令牌只存哈希，每次调用都查库：断开、停用、降级下一次调用就生效。
@@ -20,6 +21,7 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/mcpaccess"
 
+	"AtlHyper/atlhyper_master_v2/auth/reconfirm"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
@@ -65,6 +67,8 @@ type Config struct {
 	// TrustedPrograms 默认的之外再信任哪些程序：它们说明文件的网址的前缀
 	TrustedPrograms []string
 	Transport       DocumentTransport
+	// Reconfirm 用外部账号登录的成员，隔几天要回那边确认一次；nil = 不管
+	Reconfirm *reconfirm.Schedule
 }
 
 // Caller 一次调用是谁

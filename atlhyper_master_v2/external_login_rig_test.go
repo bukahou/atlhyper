@@ -22,7 +22,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
-	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
@@ -77,8 +76,9 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 	config.GlobalConfig.Server.LoginRateLimitPerMinute = cmp.Or(r.config.Server.LoginRateLimitPerMinute, 1000)
 	t.Cleanup(func() { config.GlobalConfig.Server.LoginRateLimitPerMinute = previous })
 
-	sessions := session.NewSessionManager(session.Config{Secret: "external-login-test-secret-placeholder", AccessTTL: 15 * time.Minute,
-		IdleTimeout: time.Hour, MaxLifetime: 24 * time.Hour}, r.db.AuthSessions)
+	r.config.JWT.SecretKey = "external-login-test-secret-placeholder"
+	r.config.Session = config.SessionConfig{AccessTTL: 15 * time.Minute, IdleTimeout: time.Hour, MaxLifetime: 24 * time.Hour}
+	sessions := newSessions(r.config, r.db)
 	r.config.AI.ToolTimeout = 5 * time.Second
 	programs, err := newProgramAccess(context.Background(), r.config, r.db, programaccesstest.ServeDocuments(t))
 	if err != nil {

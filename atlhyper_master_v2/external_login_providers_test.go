@@ -14,9 +14,11 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/conformance/fakeupstream"
 
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
+	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/sqlite/sqlitetest"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -230,6 +232,66 @@ func (r *externalLoginRig) signedInAgo(userID int64, d time.Duration) {
 		if _, err := r.db.Conn.Exec(query, at, userID); err != nil {
 			r.t.Fatal(err)
 		}
+	}
+}
+
+// 到了天数：网页的续期被拒，说得出要用哪一家重新登录，Cookie 清掉；连着的外部程序也续不了。重新登录一次，两样都恢复。
+// 另一家不要确认的、用密码登录的不受影响
+func TestExternalLogin_ConfirmAgainAfterSomeDays(t *testing.T) {
+	google, corp := fakeupstream.New(t), fakeupstream.New(t)
+	weekly := fakeProvider("corp", corp)
+	weekly.ReauthDays = 7
+	r := newProgramRig(t, withProviders(fakeProvider("google", google), weekly))
+	r.waitButtons("google Google 能用", "corp Corp 能用")
+	refresh := func(tab *webTab) answer { return tab.post("/api/v2/auth/session/refresh", nil) }
+	type person struct {
+		tab     *webTab
+		program *connection
+	}
+	people := map[string]person{}
+	for name, up := range map[string]*fakeupstream.Server{"google": google, "corp": corp} {
+		id := r.memberOf(name, up, aliceUpstream, 1)
+		tab := r.tabOf(r.newBrowser().via(name, up, aliceUpstream, ""))
+		people[name] = person{tab, r.connect(tab, programaccesstest.Web)}
+		r.signedInAgo(id, 6*24*time.Hour)
+		refresh(tab).want(name+" 第 6 天", 200, "")
+		if status, reason := people[name].program.renew(programaccesstest.Web); status != http.StatusOK {
+			t.Fatalf("%s 的程序第 6 天：%d %s", name, status, reason)
+		}
+		people[name] = person{tab, r.connect(tab, programaccesstest.Web)}
+		r.signedInAgo(id, 7*24*time.Hour+time.Minute)
+	}
+
+	refresh(people["google"].tab).want("不要确认的那一家", 200, "")
+	if status, reason := people["google"].program.renew(programaccesstest.Web); status != http.StatusOK {
+		t.Errorf("不要确认的那一家的程序：%d %s", status, reason)
+	}
+	refresh(r.ops).want("密码登录的", 200, "")
+
+	alice := people["corp"]
+	var ended handler.SessionEndedFailure
+	refused := refresh(alice.tab).want("到了天数", 401, "session_expired").into(&ended)
+	if ended.SignInAgain == nil || ended.SignInAgain.Provider != "corp" {
+		t.Errorf("要去哪一家没说清：%s", refused.raw)
+	}
+	if alice.tab.refresh != "" {
+		t.Error("登录的 Cookie 应当清掉")
+	}
+	if alice.tab.me() != "" {
+		t.Error("手里的访问令牌也不算数了")
+	}
+	if status, reason := alice.program.renew(programaccesstest.Web); status != http.StatusBadRequest || reason != "invalid_grant" {
+		t.Errorf("程序的续期：%d %s", status, reason)
+	}
+	alice.program.wantAlive("程序手里那张用到它自己到期")
+
+	back := r.newBrowser().via("corp", corp, aliceUpstream, "/incidents?state=open")
+	if back.Get("next") != "/incidents?state=open" {
+		t.Errorf("登完回到 %q", back.Get("next"))
+	}
+	refresh(r.tabOf(back)).want("重新登录之后", 200, "")
+	if status, reason := alice.program.renew(programaccesstest.Web); status != http.StatusOK {
+		t.Errorf("本人重新登录之后，程序接着能续：%d %s", status, reason)
 	}
 }
 

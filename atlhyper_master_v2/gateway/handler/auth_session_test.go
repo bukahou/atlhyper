@@ -58,6 +58,8 @@ func newSessionFixture() *fakeSessions {
 		refuse: map[string]error{
 			"atlr_down-placeholder":    fmt.Errorf("%w: db", session.ErrUnavailable),
 			"atlr_reused-placeholder":  &session.Refused{Err: session.ErrTokenReused, User: alice},
+			"atlr_weekly-placeholder":  &session.Refused{Err: session.ErrReconfirm, User: alice, SignInWith: "corp"},
+			"atlr_gone-placeholder":    &session.Refused{Err: session.ErrReconfirm, User: alice},
 			"atlr_swapped-placeholder": &session.Refused{Err: session.ErrSessionReplaced, User: alice},
 		},
 	}
@@ -167,13 +169,31 @@ func TestSessionRefresh_Failures(t *testing.T) {
 		if rec.Code != c.status || string(body.Code) != c.code {
 			t.Errorf("%s：%d %+v", c.name, rec.Code, body)
 		}
-		contract.AssertResponse(t, http.MethodPost, "/api/v2/auth/session/refresh", c.status, rec.Body.Bytes())
+		contract.AssertResponse(t, http.MethodPost, "/api/v2/auth/session/refresh", c.status, rec.Body.Bytes(), "signInAgain", "signInAgain.provider")
 		cleared := false
 		for _, ck := range rec.Result().Cookies() {
 			cleared = cleared || (ck.Name == SessionCookieName && ck.MaxAge < 0 && ck.Path == SessionCookiePath)
 		}
 		if cleared != c.cleared {
 			t.Errorf("%s：清 Cookie = %v", c.name, cleared)
+		}
+	}
+}
+
+// 该回上游那边确认一次了：说得出用哪一家重新登录，那一家不在了时为空；别的原因结束的不带这一项
+func TestSessionRefresh_SaysWhereToSignInAgain(t *testing.T) {
+	for cookie, want := range map[string]string{
+		"atlr_weekly-placeholder": `"signInAgain":{"provider":"corp"}`, "atlr_gone-placeholder": `"signInAgain":{"provider":""}`,
+		"atlr_reused-placeholder": "", "atlr_unknown-placeholder": "",
+	} {
+		rec := httptest.NewRecorder()
+		NewSessionHandler(newSessionFixture()).Refresh(rec, sessionRequest("/api/v2/auth/session/refresh", cookie, nil))
+		contract.AssertValid(t, http.MethodPost, "/api/v2/auth/session/refresh", http.StatusUnauthorized, rec.Body.Bytes())
+		if body := rec.Body.String(); rec.Code != http.StatusUnauthorized || !strings.Contains(body, want) || strings.Contains(body, "signInAgain") != (want != "") {
+			t.Errorf("%s：%d %s", cookie, rec.Code, body)
+		}
+		if c := refreshCookieOf(t, rec); c.MaxAge >= 0 {
+			t.Errorf("%s：Cookie 应清掉", cookie)
 		}
 	}
 }
