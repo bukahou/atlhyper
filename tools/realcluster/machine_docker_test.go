@@ -138,7 +138,9 @@ func (m *outsideMachine) logsArrive(t *testing.T) {
 			"file " + demoLogs + "/group.log other " + demoWord + " group", "file " + demoLogs + "/open.log other " + demoWord + " open"}
 		journal := slices.DeleteFunc(slices.Clone(got), func(line string) bool { return !strings.HasPrefix(line, "journal ") })
 		others := slices.DeleteFunc(slices.Clone(got), func(line string) bool { return strings.HasPrefix(line, "journal ") })
-		if !slices.Equal(others, want) || len(journal) != 2 || !strings.HasSuffix(journal[1], "info "+demoWord+" second") {
+		// logger 写完就退，系统日志有时来得及认出它是哪个单元的，有时来不及：从哪来的不核对
+		second := slices.ContainsFunc(journal, func(line string) bool { return strings.HasSuffix(line, " info "+demoWord+" second") })
+		if !slices.Equal(others, want) || len(journal) != 2 || !second {
 			return fmt.Errorf("到了的\n%s", strings.Join(got, "\n"))
 		}
 		return nil
