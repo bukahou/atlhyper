@@ -545,6 +545,8 @@ processors:
       - context: datapoint
         statements:
           - delete_matching_keys(attributes, "^k8s\\.")
+          - truncate_all(attributes, 256)
+          - limit(attributes, 16, [])
   resource/machines:
     attributes:
       - key: service.name

@@ -56,6 +56,9 @@ func restoreMissingFromPrev(fresh, prev *cluster.OTelSnapshot) RestoredSignals {
 	if fresh.Machines == nil {
 		fresh.Machines = prev.Machines
 	}
+	if fresh.MachineScripts == nil {
+		fresh.MachineScripts = prev.MachineScripts
+	}
 	if fresh.VolumesNow == nil {
 		fresh.VolumesNow = prev.VolumesNow
 	}

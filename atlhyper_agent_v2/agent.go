@@ -137,7 +137,7 @@ func New() (*Agent, error) {
 			logQueryRepo = chquery.NewLogQueryRepository(chClient)
 			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
 			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, repos.node)
-			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithMachines(metricsQueryRepo), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
+			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithMachines(metricsQueryRepo), snapshotsvc.WithMachineScripts(chquery.NewMachineScriptRepository(chClient)), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient, routeRepo)
 			runtimeRepo := chquery.NewRuntimeQueryRepository(chClient)
 			conformance = snapshotsvc.NewConformanceChecker(chquery.NewConformanceRepository(chClient), nil)

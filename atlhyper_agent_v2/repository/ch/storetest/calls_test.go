@@ -80,6 +80,7 @@ func constructors(client sdk.ClickHouseClient) map[string]repo {
 	return map[string]repo{
 		"NewSLOQueryRepository":        as(query.NewSLOQueryRepository(client, traefikBackends{})),
 		"NewServiceWorkloadRepository": as(query.NewServiceWorkloadRepository(client)),
+		"NewMachineScriptRepository":   as(query.NewMachineScriptRepository(client)),
 		"NewMetricsQueryRepository":    as(query.NewMetricsQueryRepository(client, nodes())),
 		"NewConformanceRepository":     as(query.NewConformanceRepository(client)),
 		"NewLogQueryRepository":        as(query.NewLogQueryRepository(client)),
@@ -291,7 +292,10 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 
 		"NewMetricsQueryRepository.ListAllNodeMetrics": one(func(ctx context.Context) (any, error) { return anyOf(metric.ListAllNodeMetrics(ctx)) }),
 		"NewMetricsQueryRepository.ListMachineMetrics": one(func(ctx context.Context) (any, error) { return anyOf(metric.ListMachineMetrics(ctx)) }),
-		"NewMetricsQueryRepository.GetNodeMetrics":     one(func(ctx context.Context) (any, error) { return anyOf(metric.GetNodeMetrics(ctx, nodeName)) }),
+		"NewMachineScriptRepository.ListMachineScripts": one(func(ctx context.Context) (any, error) {
+			return anyOf(query.NewMachineScriptRepository(client).ListMachineScripts(ctx))
+		}),
+		"NewMetricsQueryRepository.GetNodeMetrics": one(func(ctx context.Context) (any, error) { return anyOf(metric.GetNodeMetrics(ctx, nodeName)) }),
 		"NewMetricsQueryRepository.GetNodeMetricsSeries": {
 			{run: func(ctx context.Context) (any, error) {
 				return anyOf(metric.GetNodeMetricsSeries(ctx, nodeName, "node_load1", lastHour))

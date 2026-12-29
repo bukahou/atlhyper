@@ -1,12 +1,15 @@
 package collectorconfig
 
 import (
+	"fmt"
 	"maps"
 	"net"
+	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_agent_v2/service/machineintake"
 	"AtlHyper/model_v3/machine"
+	"AtlHyper/model_v3/metrics"
 )
 
 // 一台机器自称是集群里的节点、Pod，还夹带别的指标：入库的只有它自己的节点指标，写着主控按令牌认的名字
@@ -36,6 +39,28 @@ func TestMachines_ClaimsAreIgnored(t *testing.T) {
 	}
 	if len(got[0].attrs) != 0 || got[1].attrs["pretty_name"] != "Ubuntu 24.04" {
 		t.Errorf("数据点上的属性 %v %v", got[0].attrs, got[1].attrs)
+	}
+}
+
+// 脚本的几样收得进来；名字、标签写得再长再多，进库的都有上限
+func TestMachines_ScriptMetrics(t *testing.T) {
+	headers := map[string]string{machineintake.HeaderHost: machine.HostID("backup-01"), machineintake.HeaderName: "backup-01", machineintake.HeaderID: "m1"}
+	many := map[string]string{"script": strings.Repeat("x", 5000)}
+	for i := range 40 {
+		many[fmt.Sprintf("y%02d", i)] = "1"
+	}
+	var points []flowPoint
+	for _, name := range metrics.ScriptMetrics() {
+		points = append(points, flowPoint{name: name, attrs: many})
+	}
+	got := runPipelineFrom(t, sampleParams().layout(), "metrics/machines", headers, append(points, flowPoint{name: "atlhyper_script_anything", attrs: many}))
+	if len(got) != len(points) {
+		t.Fatalf("留下 %d 样，要 %d 样", len(got), len(points))
+	}
+	for _, p := range got {
+		if len(p.attrs) != 16 || len(p.attrs["script"]) != 256 {
+			t.Errorf("%s 还有 %d 个标签，名字 %d 个字", p.name, len(p.attrs), len(p.attrs["script"]))
+		}
 	}
 }
 

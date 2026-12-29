@@ -5,6 +5,7 @@ import (
 
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/log"
+	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 	"AtlHyper/model_v3/slo"
 )
@@ -129,6 +130,8 @@ type OTelSnapshot struct {
 	// Machines 不在 K8s 里、归在这个集群下面看的机器，NodeName 是它登记的名字。⛔ 不混进 MetricsNodes：那里的都是集群的节点，
 	// 算进集群的合计；没有这样的机器时不带
 	Machines []metrics.NodeMetrics `json:"machines,omitempty"`
+	// MachineScripts 它们上面的脚本：systemd 定时器，与 cron 里加了 atlhyper-run 的
+	MachineScripts []machine.Script `json:"machineScripts,omitempty"`
 	// VolumesNow 各 PVC 现在的用量（kubelet 统计，最近几分钟），告警条件按它判存储卷用量；旧版 Agent 不带
 	VolumesNow []metrics.VolumeUsageNow `json:"volumesNow,omitempty"`
 	// PacketDrops 各节点的网络层最近丢了多少包、为什么（只作证据，不进检测）；nil = 还没查到过，或旧版 Agent

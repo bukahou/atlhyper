@@ -61,6 +61,11 @@ func WithMachines(repo repository.MachineMetricsRepository) SnapshotOption {
 	return func(s *snapshotService) { s.machines = repo }
 }
 
+// WithMachineScripts 每轮带上那些机器上的脚本
+func WithMachineScripts(repo repository.MachineScriptRepository) SnapshotOption {
+	return func(s *snapshotService) { s.scripts = repo }
+}
+
 // WithPacketDrops 每轮带上各节点的网络层丢了多少包、为什么（只给事件与调查作证据）
 func WithPacketDrops(repo repository.PacketDropRepository) SnapshotOption {
 	return func(s *snapshotService) { s.packetDrops = repo }

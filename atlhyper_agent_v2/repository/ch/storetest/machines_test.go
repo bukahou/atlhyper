@@ -5,6 +5,7 @@ package storetest
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -52,6 +53,9 @@ func sendMachines(t *testing.T, now time.Time) {
 			sum("node_disk_written_bytes_total", 30000*n, at, disk), sum("node_disk_writes_completed_total", 15*n, at, disk), sum("node_disk_write_time_seconds_total", 0.03*n, at, disk),
 			sum("traefik_service_requests_total", 1e6*n, at, map[string]any{"service": "shop-checkout-80@kubernetes", "code": "500"}),
 			sum("ingress_requests_total", 1e6*n, at, map[string]any{"service": "shop/checkout", "status": "500"}),
+		}
+		if i%4 == 0 { // 脚本的一分钟抓一次
+			list = append(list, scriptSamples(now, at, i)...)
 		}
 		body, err := json.Marshal(object{"resourceMetrics": []object{metricsOf(claims, list)}})
 		if err != nil {
@@ -113,6 +117,7 @@ func checkMachines(t *testing.T, client sdk.ClickHouseClient) {
 		t.Errorf("进了两遍的算出来不一样：\n%+v\n%+v", once, twice)
 	}
 	sameHistory(t, repo)
+	checkScripts(t, client)
 
 	daily, err := query.NewCapacityQueryRepository(client, nodes()).CapacityDaily(ctx, 24*time.Hour)
 	if err != nil {
@@ -127,6 +132,68 @@ func checkMachines(t *testing.T, client sdk.ClickHouseClient) {
 	}
 	if len(disks)%2 != 0 || len(disks) == 0 || !slices.Equal(disks[:len(disks)/2], disks[len(disks)/2:]) || disks[0].MaxPct != 60 {
 		t.Errorf("容量的原料：%+v", disks)
+	}
+}
+
+// scriptSamples 第 i 次抓取时脚本的几样。report 每天 26 小时前跑过一次、两分半前又触发了一次并失败；tidy 停着；fresh 还没有触发过；
+// backup 由 cron 跑，前一次失败、最近一次成功；stuck 还没有跑完
+func scriptSamples(now, at time.Time, i int) []object {
+	unit := func(name, kind, state string) object {
+		return gauge(metrics.MetricUnitState, 1, at, map[string]any{"name": name, "state": state, "type": kind})
+	}
+	second := i >= 8 // 从第 8 次抓取起是后一次
+	trigger, state, start, code := now.Add(-25*time.Hour), "inactive", now.Add(-20*time.Minute), 3.0
+	if second {
+		trigger, state, start, code = now.Add(-150*time.Second), "failed", now.Add(-3*time.Minute), 0
+	}
+	cron := map[string]any{"script": "backup", "user": "root"}
+	stuck := map[string]any{"script": "stuck", "user": "app"}
+	return []object{
+		gauge(metrics.MetricTimerLastTrigger, float64(trigger.Unix()), at, map[string]any{"name": "report.timer"}),
+		gauge(metrics.MetricTimerLastTrigger, float64(now.Add(-time.Hour).Unix()), at, map[string]any{"name": "tidy.timer"}),
+		gauge(metrics.MetricTimerLastTrigger, 0, at, map[string]any{"name": "fresh.timer"}),
+		unit("report.timer", "", "active"), unit("report.service", "oneshot", state),
+		unit("tidy.timer", "", "inactive"), unit("tidy.service", "oneshot", "inactive"),
+		unit("fresh.timer", "", "active"), unit("fresh.service", "oneshot", "inactive"), unit("sshd.service", "notify", "active"),
+		gauge(metrics.MetricScriptStarted, float64(start.Unix()), at, cron), gauge(metrics.MetricScriptRunStart, float64(start.Unix()), at, cron),
+		gauge(metrics.MetricScriptFinished, float64(start.Add(12*time.Second).Unix()), at, cron),
+		gauge(metrics.MetricScriptDuration, 12, at, cron), gauge(metrics.MetricScriptExitCode, code, at, cron),
+		gauge(metrics.MetricScriptStarted, float64(now.Add(-30*time.Minute).Unix()), at, stuck),
+	}
+}
+
+func checkScripts(t *testing.T, client sdk.ClickHouseClient) {
+	t.Helper()
+	list, err := query.NewMachineScriptRepository(client).ListMachineScripts(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, s := range list {
+		if s.Machine != machineTwice { // 每一批都进了两遍的那台，要与进一遍的一样
+			continue
+		}
+		line := string(s.Kind) + " " + s.Name + " " + s.User
+		if s.Paused {
+			line += " paused"
+		}
+		for _, run := range s.Runs {
+			line += " " + string(run.Result)
+			if run.ExitCode != nil {
+				line += fmt.Sprintf("(%d,%ds)", *run.ExitCode, *run.Seconds)
+			}
+		}
+		if s.At.IsZero() || slices.ContainsFunc(s.Runs, func(r machine.ScriptRun) bool { return r.Start.IsZero() }) {
+			t.Errorf("%s 少了时刻：%+v", s.Name, s)
+		}
+		got = append(got, line)
+	}
+	want := []string{"cron backup root failed(3,12s) ok(0,12s)", "cron stuck app running", "timer fresh ", "timer report  ok failed", "timer tidy  paused ok"}
+	if !slices.Equal(got, want) {
+		t.Errorf("脚本\n%q\n要\n%q", got, want)
+	}
+	if once := slices.DeleteFunc(slices.Clone(list), func(s machine.Script) bool { return s.Machine != machineOnce }); len(once) != len(want) {
+		t.Errorf("另一台 %d 个", len(once))
 	}
 }
 

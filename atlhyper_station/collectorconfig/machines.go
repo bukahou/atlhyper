@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"AtlHyper/atlhyper_agent_v2/service/machineintake"
+	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -42,10 +43,14 @@ func addMachines(c *config) {
 	}}
 	c.Processors[processorDropClaims] = transform{ErrorMode: ignoreErrors, Metrics: []statementsGroup{
 		{Context: "resource", Statements: []string{`keep_keys(attributes, [])`}},
-		{Context: "datapoint", Statements: []string{`delete_matching_keys(attributes, "^k8s\\.")`}},
+		{Context: "datapoint", Statements: []string{
+			`delete_matching_keys(attributes, "^k8s\\.")`,
+			// 名字、标签都是机器上写的，可以是任何东西：太长的截掉，太多的不要
+			`truncate_all(attributes, 256)`, `limit(attributes, 16, [])`,
+		}},
 	}}
 	c.Processors[processorMachineStamp] = resourceProcessor{Attributes: []attributeAction{
-		{Key: "service.name", Value: "machine", Action: "upsert"},
+		{Key: "service.name", Value: machine.ServiceName, Action: "upsert"},
 		{Key: "net.host.name", FromContext: fromHeader(machineintake.HeaderHost), Action: "upsert"}, // 查询按它认是哪台，与节点同一列
 		{Key: "host.name", FromContext: fromHeader(machineintake.HeaderName), Action: "upsert"},
 		{Key: "host.id", FromContext: fromHeader(machineintake.HeaderID), Action: "upsert"},

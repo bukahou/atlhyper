@@ -4,6 +4,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -158,18 +159,20 @@ func attachPod(p k8sAttributes, resource map[string]string, connection string) {
 }
 
 var (
-	onlyNamed  = regexp.MustCompile(`^not IsMatch\(metric\.name, ("(?:\\.|[^"\\])*")\)$`)
-	deleteKeys = regexp.MustCompile(`^delete_matching_keys\(attributes, ("(?:\\.|[^"\\])*")\)$`)
-	notNamed   = regexp.MustCompile(`metric\.name != "([^"]+)"`)
-	copyAttr   = regexp.MustCompile(`^set\(attributes\["([^"]+)"\], attributes\["([^"]+)"\]\)$`)
-	deleteAttr = regexp.MustCompile(`^delete_key\(attributes, "([^"]+)"\)$`)
-	rename     = regexp.MustCompile(`^set\(name, "([^"]+)"\) +where name == "([^"]+)"$`)
-	keepKeys   = regexp.MustCompile(`^keep_keys\(attributes, \[([^\]]*)\]\)(?: where attributes\["([^"]+)"\] == "([^"]+)")?$`)
-	setFrom    = regexp.MustCompile(`^set\(attributes\["([^"]+)"\], resource\.attributes\["([^"]+)"\]\) where resource\.attributes\["([^"]+)"\] != nil$`)
-	setWhere   = regexp.MustCompile(`^set\(attributes\["([^"]+)"\], attributes\["([^"]+)"\]\) where attributes\["([^"]+)"\] (==|!=) (nil|"[^"]*")$`)
-	extractTo  = regexp.MustCompile(`^set\(attributes\["([^"]+)"\], ExtractPatterns\(attributes\["([^"]+)"\], ("(?:\\.|[^"\\])*")\)\["([^"]+)"\]\)$`)
-	scales     = regexp.MustCompile(`^scale_metric\([0-9.]+, "[^"]+"\) where name == "[^"]+"$`) // 只改数值
-	onlyFor    = regexp.MustCompile(` where attributes\["([^"]+)"\] != nil$`)
+	onlyNamed   = regexp.MustCompile(`^not IsMatch\(metric\.name, ("(?:\\.|[^"\\])*")\)$`)
+	deleteKeys  = regexp.MustCompile(`^delete_matching_keys\(attributes, ("(?:\\.|[^"\\])*")\)$`)
+	notNamed    = regexp.MustCompile(`metric\.name != "([^"]+)"`)
+	copyAttr    = regexp.MustCompile(`^set\(attributes\["([^"]+)"\], attributes\["([^"]+)"\]\)$`)
+	deleteAttr  = regexp.MustCompile(`^delete_key\(attributes, "([^"]+)"\)$`)
+	rename      = regexp.MustCompile(`^set\(name, "([^"]+)"\) +where name == "([^"]+)"$`)
+	keepKeys    = regexp.MustCompile(`^keep_keys\(attributes, \[([^\]]*)\]\)(?: where attributes\["([^"]+)"\] == "([^"]+)")?$`)
+	setFrom     = regexp.MustCompile(`^set\(attributes\["([^"]+)"\], resource\.attributes\["([^"]+)"\]\) where resource\.attributes\["([^"]+)"\] != nil$`)
+	setWhere    = regexp.MustCompile(`^set\(attributes\["([^"]+)"\], attributes\["([^"]+)"\]\) where attributes\["([^"]+)"\] (==|!=) (nil|"[^"]*")$`)
+	extractTo   = regexp.MustCompile(`^set\(attributes\["([^"]+)"\], ExtractPatterns\(attributes\["([^"]+)"\], ("(?:\\.|[^"\\])*")\)\["([^"]+)"\]\)$`)
+	scales      = regexp.MustCompile(`^scale_metric\([0-9.]+, "[^"]+"\) where name == "[^"]+"$`) // 只改数值
+	truncateAll = regexp.MustCompile(`^truncate_all\(attributes, ([0-9]+)\)$`)
+	limitKeys   = regexp.MustCompile(`^limit\(attributes, ([0-9]+), \[\]\)$`)
+	onlyFor     = regexp.MustCompile(` where attributes\["([^"]+)"\] != nil$`)
 )
 
 func dropped(t *testing.T, f metricFilter, p flowPoint) bool {
@@ -235,6 +238,18 @@ func transformedBy(t *testing.T, groups []statementsGroup, p flowPoint) flowPoin
 				maps.DeleteFunc(attrs, func(key, _ string) bool { return pattern.MatchString(key) })
 			} else if m := deleteAttr.FindStringSubmatch(statement); m != nil {
 				delete(attrs, m[1])
+			} else if m := truncateAll.FindStringSubmatch(statement); m != nil {
+				longest, _ := strconv.Atoi(m[1])
+				for key, value := range attrs {
+					attrs[key] = value[:min(len(value), longest)]
+				}
+			} else if m := limitKeys.FindStringSubmatch(statement); m != nil {
+				most, _ := strconv.Atoi(m[1])
+				for i, key := range slices.Sorted(maps.Keys(attrs)) {
+					if i >= most {
+						delete(attrs, key)
+					}
+				}
 			} else if m := rename.FindStringSubmatch(statement); m != nil && group.Context == "metric" {
 				if p.name == m[2] {
 					p.name = m[1]
