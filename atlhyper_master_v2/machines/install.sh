@@ -1,19 +1,23 @@
 #!/bin/sh
-# Sends the metrics of this machine to AtlHyper.
+# Sends the metrics of this machine to AtlHyper, and which of its scripts ran.
 #
-#   install, or update after a change:  sudo sh atlhyper-machine.sh --to https://atlhyper.example.com --token atlm_...
-#   remove everything again:            sudo sh atlhyper-machine.sh --remove
+#   install:                  sudo sh atlhyper-machine.sh --to https://atlhyper.example.com --token atlm_...
+#   update, or fetch changed settings, with the address and token it has:  sudo sh atlhyper-machine.sh --update
+#   remove everything again:  sudo sh atlhyper-machine.sh --remove
 #
 # Two official programs are installed as systemd services, each under a user of its own without any privileges:
-#   node_exporter                 reads CPU, memory, disks, network and temperatures; listens on 127.0.0.1 only
+#   node_exporter                 reads CPU, memory, disks, network, temperatures and the timers of systemd; listens on 127.0.0.1 only
 #   the OpenTelemetry Collector   sends them to the address above, and keeps them on disk while it cannot be reached
-# Nothing can connect to this machine because of them. Everything is in the four places below.
+# Nothing can connect to this machine because of them. A small command, atlhyper-run, notes the runs of scripts started by cron.
+# Everything is in the places below.
 set -eu
 umask 022
 
 PROGRAMS=/opt/atlhyper-machine
 SETTINGS=/etc/atlhyper-machine
 STATE=/var/lib/atlhyper-machine # what has not been sent yet
+RUNS=/var/lib/atlhyper-machine-runs # what atlhyper-run notes, one directory per user
+RUN_COMMAND=/usr/local/bin/atlhyper-run
 UNITS=/etc/systemd/system
 EXPORTER_UNIT=atlhyper-machine-node-exporter.service
 COLLECTOR_UNIT=atlhyper-machine-collector.service
@@ -30,7 +34,7 @@ COLLECTOR_SHA256_arm64=70273fc5c0dbfcaa98960f241656c2616030db8221430680e758d80a0
 NEEDED_MB=800     # programs, their download, and up to 200 MB that has not been sent
 FIRST_PORT=19110  # of node_exporter, on 127.0.0.1; the next free one is used when it is taken
 
-to='' token='' remove='' work=''
+to='' token='' update='' remove='' work=''
 
 say() { printf '%s\n' "$*"; }
 
@@ -41,13 +45,14 @@ fail() {
   exit 1
 }
 
-usage() { sed -n '2,11s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '2,13s/^# \{0,1\}//p' "$0"; }
 
 parse_arguments() {
   while [ $# -gt 0 ]; do
     case $1 in
       --to) [ $# -ge 2 ] || fail "--to needs an address"; to=$2; shift ;;
       --token) [ $# -ge 2 ] || fail "--token needs a token"; token=$2; shift ;;
+      --update) update=yes ;;
       --remove) remove=yes ;;
       -h | --help) usage; exit 0 ;;
       *) fail "unknown option $1" "See: sh $0 --help" ;;
@@ -87,6 +92,12 @@ check_tools() {
 }
 
 check_arguments() {
+  if [ -n "$update" ]; then
+    [ -r "$SETTINGS/connection.env" ] || fail "nothing of it is installed on this machine, so there is no address and token to use" \
+      "Copy the whole command from the web UI: Settings, Clusters, Add a machine."
+    [ -n "$to" ] || to=$(sed -n 's/^ATLHYPER_TO=//p' "$SETTINGS/connection.env")
+    [ -n "$token" ] || token=$(sed -n 's/^ATLHYPER_TOKEN=//p' "$SETTINGS/connection.env")
+  fi
   [ -n "$to" ] && [ -n "$token" ] || fail "--to and --token are both needed" \
     "Copy the whole command from the web UI: Settings, Clusters, Add a machine."
   to=${to%/}
@@ -204,7 +215,7 @@ write_settings() {
 Description=AtlHyper: reads the metrics of this machine (node_exporter)
 
 [Service]
-ExecStart=$PROGRAMS/bin/node_exporter --web.listen-address=127.0.0.1:$port --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)(\$\$|/) --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)\$\$
+ExecStart=$PROGRAMS/bin/node_exporter --web.listen-address=127.0.0.1:$port --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)(\$\$|/) --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)\$\$ --collector.systemd --collector.systemd.unit-include=.+[.](service|timer) --collector.textfile.directory=$RUNS/*
 DynamicUser=yes
 NoNewPrivileges=yes
 CapabilityBoundingSet=
@@ -243,6 +254,12 @@ WantedBy=multi-user.target
 UNIT
 }
 
+write_run_command() {
+  cat >"$work/atlhyper-run" <<'ATLHYPER_RUN'
+@atlhyper-run.sh@
+ATLHYPER_RUN
+}
+
 # ---------- from here on this machine is changed ----------
 
 # A directory with a default ACL decides the modes of what is made in it, whatever the umask is: set all of them here.
@@ -251,6 +268,7 @@ set_modes() {
   chmod 755 "$work/settings"
   chmod 644 "$work/settings/collector.yaml" "$work/settings/port.env" "$work/$EXPORTER_UNIT" "$work/$COLLECTOR_UNIT"
   chmod 600 "$work/settings/connection.env"
+  chmod 755 "$work/atlhyper-run"
   if [ -d "$work/new" ]; then chmod -R u=rwX,go=rX "$work/new"; fi
 }
 
@@ -265,9 +283,12 @@ put_in_place() {
   rm -rf "$SETTINGS"
   mv "$work/settings" "$SETTINGS"
   mv "$work/$EXPORTER_UNIT" "$work/$COLLECTOR_UNIT" "$UNITS/"
+  mkdir -p "$RUNS/root" "${RUN_COMMAND%/*}"
+  chmod 755 "$RUNS" "$RUNS/root"
+  mv "$work/atlhyper-run" "$RUN_COMMAND"
   # with SELinux, what was moved here keeps the label of where it was made
   if command -v restorecon >/dev/null 2>&1; then
-    restorecon -R "$PROGRAMS" "$SETTINGS" "$UNITS/$EXPORTER_UNIT" "$UNITS/$COLLECTOR_UNIT" 2>/dev/null || true
+    restorecon -R "$PROGRAMS" "$SETTINGS" "$RUNS" "$RUN_COMMAND" "$UNITS/$EXPORTER_UNIT" "$UNITS/$COLLECTOR_UNIT" 2>/dev/null || true
   fi
   systemctl daemon-reload
   systemctl enable --quiet $EXPORTER_UNIT $COLLECTOR_UNIT
@@ -295,18 +316,39 @@ wait_for_first() {
 
 # ---------- removing ----------
 
+# in_use lists the files in which scripts are started through atlhyper-run
+in_use() {
+  grep -rlsIw atlhyper-run /etc/crontab /etc/anacrontab /etc/cron.d /etc/cron.hourly /etc/cron.daily /etc/cron.weekly /etc/cron.monthly \
+    /var/spool/cron "$UNITS" || true
+}
+
+# Without atlhyper-run the scripts started through it would silently stop running, so it stays until nothing uses it
+remove_run_command() {
+  [ -e "$RUN_COMMAND" ] || return 0
+  files=$(in_use)
+  if [ -z "$files" ]; then
+    rm -f "$RUN_COMMAND"
+    return
+  fi
+  say ""
+  say "Kept: $RUN_COMMAND. The scripts in these files are started through it and would not run without it:"
+  for file in $files; do say "  $file"; done
+  say "It only runs them now and notes nothing. Take \"$RUN_COMMAND <name> --\" out of those lines, then run this again."
+}
+
 remove_everything() {
   if [ ! -e "$PROGRAMS" ] && [ ! -e "$SETTINGS" ] && [ ! -e "$UNITS/$COLLECTOR_UNIT" ]; then
-    say "Nothing of it is installed on this machine."
+    if [ ! -e "$RUN_COMMAND" ]; then say "Nothing of it is installed on this machine."; else remove_run_command; fi
     return
   fi
   systemctl disable --now $COLLECTOR_UNIT $EXPORTER_UNIT >/dev/null 2>&1 || true
   rm -f "${UNITS:?}/$COLLECTOR_UNIT" "${UNITS:?}/$EXPORTER_UNIT"
-  rm -rf "$PROGRAMS" "$SETTINGS" "$STATE" "${STATE%/*}/private/${STATE##*/}"
+  rm -rf "$PROGRAMS" "$SETTINGS" "$STATE" "${STATE%/*}/private/${STATE##*/}" "$RUNS"
   systemctl daemon-reload
   systemctl reset-failed $COLLECTOR_UNIT $EXPORTER_UNIT >/dev/null 2>&1 || true
   say "Removed: the two programs, their settings, and what had not been sent yet."
   say "The machine stays in the list of AtlHyper until it is removed there as well."
+  remove_run_command
 }
 
 main() {
@@ -325,6 +367,7 @@ main() {
   choose_port
   get_programs
   write_settings
+  write_run_command
   put_in_place
   wait_for_first
 }

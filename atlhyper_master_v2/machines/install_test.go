@@ -75,16 +75,6 @@ func TestCollectorConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	var c struct {
-		Receivers struct {
-			Prometheus struct {
-				Config struct {
-					ScrapeConfigs []struct {
-						Interval      string    `json:"scrape_interval"`
-						MetricRelabel []relabel `json:"metric_relabel_configs"`
-					} `json:"scrape_configs"`
-				} `json:"config"`
-			} `json:"prometheus"`
-		} `json:"receivers"`
 		Exporters struct {
 			OTLP struct {
 				Endpoint string            `json:"endpoint"`
@@ -108,18 +98,41 @@ func TestCollectorConfig(t *testing.T) {
 	if q := c.Exporters.OTLP.Queue; q["storage"] != "file_storage" || q["num_consumers"] != 1.0 || q["batch"] != nil {
 		t.Errorf("要存在磁盘上、一批一批按先后、不攒批：%v", q)
 	}
-	job := c.Receivers.Prometheus.Config.ScrapeConfigs[0]
+	job := scrapeJobs(t)[0]
 	keep := job.MetricRelabel[len(job.MetricRelabel)-1]
-	matches := func(rule relabel, value string) bool {
-		return regexp.MustCompile("^(?:" + rule.Regex + ")$").MatchString(value)
-	}
-	if keep.Action != "keep" || !matches(keep, metrics.MetricOSInfo) || !matches(keep, "node_load1") || matches(keep, "go_goroutines") {
+	if keep.Action != "keep" || !relabelMatches(keep, metrics.MetricOSInfo) || !relabelMatches(keep, "node_load1") || relabelMatches(keep, "go_goroutines") {
 		t.Errorf("只留用得到的：%+v", keep)
 	}
-	if !slices.ContainsFunc(job.MetricRelabel, func(r relabel) bool { return r.Action == "drop" && matches(r, "node_network_up;docker0") }) {
+	if !slices.ContainsFunc(job.MetricRelabel, func(r relabel) bool { return r.Action == "drop" && relabelMatches(r, "node_network_up;docker0") }) {
 		t.Error("容器的虚拟网卡不送")
 	}
 	if !strings.Contains(string(InstallScript()), "STATE="+machineStateDir+" ") {
 		t.Error("脚本与配置说的不是同一个目录")
 	}
+}
+
+// scrapeJobs 配置里的几份抓取
+func scrapeJobs(t *testing.T) []scrapeJob {
+	t.Helper()
+	content, err := renderCollectorConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c struct {
+		Receivers struct {
+			Prometheus struct {
+				Config struct {
+					Jobs []scrapeJob `json:"scrape_configs"`
+				} `json:"config"`
+			} `json:"prometheus"`
+		} `json:"receivers"`
+	}
+	if err := yaml.Unmarshal(content, &c); err != nil {
+		t.Fatal(err)
+	}
+	return c.Receivers.Prometheus.Config.Jobs
+}
+
+func relabelMatches(rule relabel, value string) bool {
+	return regexp.MustCompile("^(?:" + rule.Regex + ")$").MatchString(value)
 }

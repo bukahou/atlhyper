@@ -120,7 +120,28 @@ func NodeExporterKeepRegex() string { return strings.Join(NodeExporterMetrics, "
 // MetricOSInfo 是哪个系统：节点的由 K8s 报，不在 K8s 里的机器靠它
 const MetricOSInfo = "node_os_info"
 
-// MachineMetrics 不在 K8s 里的机器送来的只收这些：在 NodeExporterMetrics 之外多一样系统名
-func MachineMetrics() []string {
+// MachineHardwareMetrics 不在 K8s 里的机器自己怎样：在 NodeExporterMetrics 之外多一样系统名
+func MachineHardwareMetrics() []string {
 	return append(append([]string{}, NodeExporterMetrics...), MetricOSInfo)
 }
+
+// 脚本跑没跑、成没成
+const (
+	// systemd 的定时器：node-exporter 的 systemd 采集项。每个单元、每种状态各一条，现在是那种状态的为 1
+	MetricTimerLastTrigger = "node_systemd_timer_last_trigger_seconds" // 标签 name；开机之后没有触发过为 0
+	MetricUnitState        = "node_systemd_unit_state"                 // 标签 name、state、type
+	// cron 的：机器上的小命令 atlhyper-run 写的（atlhyper_master_v2/machines/atlhyper-run.sh）；标签 script、user
+	MetricScriptStarted  = "atlhyper_script_started_timestamp_seconds"   // 最近一次什么时候开始
+	MetricScriptFinished = "atlhyper_script_finished_timestamp_seconds"  // 最近跑完的那一次什么时候跑完；下面三样都是它的
+	MetricScriptRunStart = "atlhyper_script_run_start_timestamp_seconds" // 什么时候开始
+	MetricScriptDuration = "atlhyper_script_run_duration_seconds"
+	MetricScriptExitCode = "atlhyper_script_run_exit_code"
+)
+
+// ScriptMetrics 看脚本用的几样
+func ScriptMetrics() []string {
+	return []string{MetricTimerLastTrigger, MetricUnitState, MetricScriptStarted, MetricScriptFinished, MetricScriptRunStart, MetricScriptDuration, MetricScriptExitCode}
+}
+
+// MachineMetrics 不在 K8s 里的机器送来的指标只收这些
+func MachineMetrics() []string { return append(MachineHardwareMetrics(), ScriptMetrics()...) }
