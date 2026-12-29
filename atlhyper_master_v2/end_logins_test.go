@@ -6,6 +6,7 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/conformance"
 
+	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
 	"AtlHyper/atlhyper_master_v2/auth/programaccess/programaccesstest"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
@@ -100,5 +101,17 @@ func TestEndLogins_WhenThePasswordChangeCouldNot(t *testing.T) {
 	r.ops.post("/api/v2/user/change-email", reset).want("再做一次", 200, "")
 	if here.me() != "" || r.count(`SELECT COUNT(*) FROM idp_local_passwords WHERE user_id = CAST(? AS TEXT)`, id) != 0 {
 		t.Error("再做一次之后还登录着，或密码还在")
+	}
+}
+
+// 改邮箱撞了名单里别人的：什么都没改，他也不该被退出
+func TestChangeMemberEmail_TakenLeavesHimSignedIn(t *testing.T) {
+	r := newProgramRig(t)
+	membershiptest.Listed(t, r.db, "taken@example.com", 1)
+	tab, id := r.local("alice")
+	program := r.connect(tab, programaccesstest.Web)
+	r.ops.post("/api/v2/user/change-email", admin.ChangeEmailRequest{UserID: id, Email: "Taken@example.com"}).want("撞了别人的", 409, "email_taken")
+	if status, _ := program.status(); tab.me() != "alice" || status != http.StatusOK {
+		t.Errorf("没改成：现在是 %q，程序 %d", tab.me(), status)
 	}
 }

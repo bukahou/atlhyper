@@ -19,6 +19,7 @@ var ErrBadMemberInput = errors.New("成员的内容不合格")
 // MemberRoster 成员名单里管理员要的几样（auth/membership.Membership 满足）
 type MemberRoster interface {
 	InTx(ctx context.Context, do func(on database.Queryer) error) error
+	Find(ctx context.Context, on database.Queryer, email string) (membership.Standing, error)
 	Add(ctx context.Context, on database.Queryer, members []database.NewMember) ([]bool, error)
 	ResetSignIn(ctx context.Context, on database.Queryer, userID int64, email string) error
 }
@@ -79,8 +80,8 @@ func (s *UserService) AddMembers(ctx context.Context, by model.Operator, emails 
 // ChangeMemberEmail 改一个人的邮箱：他现在的登录方式全部不算数，要用新邮箱重新注册一次，记录与等级都留着。
 // email 和原来一样 = 让他重新注册。不能对自己、对管理员（先把他降下来）。
 //
-// 次序：先退出登录、断开程序（没做成就停在这里，别的都没动），再在一个事务里清掉口令与外部身份、换邮箱、把登录再作废一次，最后再断一次程序。
-// 停在哪一步都不会出现「旧密码作废了，旧登录还能用」；后一次断程序管的是两步之间恰好又连上来的
+// 次序：先看新邮箱有没有人用（有就停在这里；这之后才被人占走的，由名单的唯一约束拦下）；再退出登录、断开程序（没做成就停在这里，
+// 别的都没动）；再在一个事务里清掉口令与外部身份、换邮箱、把登录再作废一次；最后再断一次程序。停在哪一步都不会出现「旧密码作废了，旧登录还能用」；后一次断程序管的是两步之间恰好又连上来的
 func (s *UserService) ChangeMemberEmail(ctx context.Context, by model.Operator, userID int64, email string) error {
 	if err := s.identity.Require(by); err != nil {
 		return err
@@ -98,6 +99,9 @@ func (s *UserService) ChangeMemberEmail(ctx context.Context, by model.Operator, 
 	if !ok {
 		return model.NewInputProblem(ErrBadMemberInput, "email", "format", nil, "邮箱格式不对")
 	}
+	if err := s.refuseTaken(ctx, normalized, userID); err != nil {
+		return err
+	}
 	ctx = context.WithoutCancel(ctx)
 	if err := s.endEverything(ctx, userID); err != nil {
 		return err
@@ -114,6 +118,17 @@ func (s *UserService) ChangeMemberEmail(ctx context.Context, by model.Operator, 
 		return &model.ProgramsKept{Err: err}
 	}
 	return nil
+}
+
+// refuseTaken 名单里有别人用着 email
+func (s *UserService) refuseTaken(ctx context.Context, email string, userID int64) error {
+	return s.roster.InTx(ctx, func(on database.Queryer) error {
+		standing, err := s.roster.Find(ctx, on, email)
+		if err == nil && standing.UserID != 0 && standing.UserID != userID {
+			err = database.ErrEmailTaken
+		}
+		return err
+	})
 }
 
 // tellOldAddress 他的账号被动过，寄到旧邮箱说一声。还没注册过的不寄：没有登录可退、没有密码作废，多半是把写错的邮箱改对，
