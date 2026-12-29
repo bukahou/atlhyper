@@ -3,6 +3,7 @@
 package channel
 
 import (
+	"encoding/base64"
 	"net/url"
 	"sort"
 	"strings"
@@ -36,12 +37,25 @@ func ScrubSecrets(text string, secrets ...string) string {
 //
 // Slack 的 Webhook 地址整体就是凭据；除完整地址外，主机与路径也单独列出 ——
 // 底层网络库的报错常常只带其中一段（如 "lookup <主机>"、"dial tcp <主机:端口>"）。
-// 邮件接收人自身没有凭据：SMTP 密码在全局发件设置里，由 ReceiverSender 发送时一并去掉
+// 邮件接收人自身没有凭据：它们在全局发件设置里（见 smtpSecrets），由 ReceiverSender 发送时一并去掉
 func ReceiverSecrets(receiver *database.NotifyReceiver) []string {
 	if receiver.Slack != nil && receiver.Slack.WebhookURL != "" {
 		return webhookSecrets(receiver.Slack.WebhookURL)
 	}
 	return nil
+}
+
+// smtpSecrets 发件设置里不得外泄的串：密码，与登录那一步发出去的编码（里面就是用户名与密码，有的服务器会把收到的那一行写进报错）；
+// 由部署配置给的，用户名也算
+func smtpSecrets(settings *database.NotifySMTP) []string {
+	if settings == nil || settings.Password == "" {
+		return nil
+	}
+	secrets := []string{settings.Password, base64.StdEncoding.EncodeToString([]byte("\x00" + settings.User + "\x00" + settings.Password))}
+	if settings.Deployed {
+		secrets = append(secrets, settings.User)
+	}
+	return secrets
 }
 
 // webhookSecrets Webhook 地址及其各段
