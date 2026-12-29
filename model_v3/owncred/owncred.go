@@ -23,6 +23,8 @@ var variables = []string{
 	"MASTER_OIDC_CLIENT_SECRET",
 	"MASTER_OIDC_COOKIE_SECRET",
 	"MASTER_AI_SEED_API_KEY",
+	"MASTER_SMTP_USERNAME", // 有的邮件服务拿访问密钥的编号当用户名
+	"MASTER_SMTP_PASSWORD",
 	// Station
 	"AGENT_MASTER_TOKEN",
 }
