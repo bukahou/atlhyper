@@ -141,7 +141,7 @@ func (r *Router) registerRoutes() {
 	clusterRegistryH := adminHandler.NewClusterRegistryHandler(r.service, r.service)
 	serviceAccountAdminH := adminHandler.NewServiceAccountHandler(r.service, r.service)
 
-	authMeH := handler.NewAuthMeHandler(r.service)
+	authMeH := handler.NewAuthMeHandler(r.service, r.localAccounts)
 
 	// ================================================================
 	// 无需主体

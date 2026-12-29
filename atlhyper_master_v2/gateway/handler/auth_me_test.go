@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
@@ -22,9 +23,15 @@ func (s *stubUserReader) GetUserByID(_ context.Context, id int64) (*database.Use
 	return s.users[id], nil
 }
 
+type stubOwnAccount struct{}
+
+func (stubOwnAccount) OwnAccount(context.Context, *database.User) (localaccounts.OwnAccount, error) {
+	return localaccounts.OwnAccount{CanRename: true, PasswordBy: localaccounts.ByMailCode}, nil
+}
+
 func callAuthMe(t *testing.T, p middleware.Principal, users map[int64]*database.User) AuthMeResponse {
 	t.Helper()
-	h := NewAuthMeHandler(&stubUserReader{users: users})
+	h := NewAuthMeHandler(&stubUserReader{users: users}, stubOwnAccount{})
 	req := httptest.NewRequest(http.MethodGet, "/api/v2/auth/me", nil)
 	rec := httptest.NewRecorder()
 	h.Get(rec, req.WithContext(middleware.WithPrincipal(req.Context(), p)))
@@ -86,13 +93,13 @@ func TestAuthMe_MatchesSpecAndFailsLoudly(t *testing.T) {
 	} {
 		req := httptest.NewRequest(http.MethodGet, "/api/v2/auth/me", nil)
 		rec := httptest.NewRecorder()
-		NewAuthMeHandler(&stubUserReader{users: users}).Get(rec, req.WithContext(middleware.WithPrincipal(req.Context(), p)))
+		NewAuthMeHandler(&stubUserReader{users: users}, stubOwnAccount{}).Get(rec, req.WithContext(middleware.WithPrincipal(req.Context(), p)))
 		contract.AssertValid(t, http.MethodGet, "/api/v2/auth/me", rec.Code, rec.Body.Bytes())
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v2/auth/me", nil)
 	rec := httptest.NewRecorder()
-	NewAuthMeHandler(failingUserReader{}).Get(rec, req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 7, Level: middleware.RoleOperator})))
+	NewAuthMeHandler(failingUserReader{}, stubOwnAccount{}).Get(rec, req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 7, Level: middleware.RoleOperator})))
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("读库失败应 500，得到 %d %s", rec.Code, rec.Body)
 	}

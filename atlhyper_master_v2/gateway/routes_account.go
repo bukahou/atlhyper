@@ -8,14 +8,21 @@ import (
 	adminHandler "AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 )
 
-// registerAccountRoutes 登录、凭设定码设密码、续期与退出，与本人自己的账号
+// registerAccountRoutes 登录、设密码、续期与退出，与本人自己的账号
 func (r *Router) registerAccountRoutes(sessionH *handler.SessionHandler) {
 	accountH := accountHandler.NewAccountHandler(r.localAccounts, config.GlobalConfig.Server.ClientIPHeader)
 	r.open(mGet, "/api/v2/auth/account-rules", accountH.GetRules)
 	r.openCredentials(mPost, "/api/v2/user/login", "login", "user", accountH.Login)               // 成功、失败、锁住都记
-	r.openCredentials(mPost, "/api/v2/auth/setup", "use", "setup_code", accountH.AcceptSetupCode) // 凭设定码设密码
+	r.openCredentials(mPost, "/api/v2/auth/setup", "use", "setup_code", accountH.AcceptSetupCode) // 凭注册链接里的设定码设密码
+	// 凭寄到邮箱的验证码设密码：第一次来与忘了密码是同一条路
+	r.openMailCode("/api/v2/auth/password/start", accountH.StartPassword)
+	r.openCredentials(mPost, "/api/v2/auth/password/finish", "use", "mail_code", accountH.FinishPassword)
 	// 本人自己的账号：要登录、不看等级
 	r.routeOwnAccount(mPost, "/api/v2/auth/account/password", "update", "password", accountH.ChangePassword)
+	r.routeOwnAccount(mPost, "/api/v2/auth/account/password/code", "create", "mail_code", accountH.SendOwnPasswordCode)
+	r.routeOwnAccount(mPost, "/api/v2/auth/account/name", "update", "user", accountH.Rename)
+	r.routeOwnAccount(mPost, "/api/v2/auth/account/email/start", "create", "mail_code", accountH.StartOwnEmail)
+	r.routeOwnAccount(mPost, "/api/v2/auth/account/email/finish", database.AuditActionChangeEmail, "user", accountH.FinishOwnEmail)
 	r.routeOwnAccount(mPost, "/api/v2/auth/session/confirm", "confirm", "user", accountH.Confirm)
 	r.routeOwnAction(mPost, "/api/v2/auth/account/end-other-logins", "revoke", "session", accountHandler.NewLoginsHandler(r.service, r.sessions).EndOthers)
 	programsH := accountHandler.NewProgramsHandler(r.programs, r.sessions, r.mcpVisibleTo)

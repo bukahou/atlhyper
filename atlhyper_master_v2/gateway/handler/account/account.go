@@ -12,7 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/clientip"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
-	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/wording"
 )
 
 // Rules 页面照着说的几个数
@@ -22,11 +22,29 @@ type Rules = localaccounts.Rules
 type LocalAccounts interface {
 	SignIn(ctx context.Context, username, password string, client localaccounts.Client) (*localaccounts.SignedIn, error)
 	AcceptSetupCode(ctx context.Context, username, code, password string, client localaccounts.Client) (*localaccounts.PasswordSet, error)
-	ChangePassword(ctx context.Context, userID int64, current, next string, client localaccounts.Client) (*localaccounts.PasswordChanged, error)
+	// 凭寄到邮箱的验证码设密码的两步
+	MailPasswordCode(ctx context.Context, email string, language wording.Language, client localaccounts.Client) error
+	SetPasswordByCode(ctx context.Context, email, code, password string, client localaccounts.Client) (*localaccounts.PasswordSet, error)
+	// FindListed 名单上这个邮箱是哪个本地账号；没有返回 (nil, nil)
+	FindListed(ctx context.Context, email string) (*database.User, error)
+	OwnSettings
 	ConfirmPassword(ctx context.Context, login localaccounts.Login, password string, client localaccounts.Client) (*session.Tokens, error)
 	// FindByLoginName 登录时填的名字对得上哪个本地账号；对不上返回 (nil, nil)
 	FindByLoginName(ctx context.Context, name string) (*database.User, error)
 	Rules() Rules
+}
+
+// OwnSettings 登录着的人改自己的账号
+type OwnSettings interface {
+	// OwnAccount 他能改哪几样
+	OwnAccount(ctx context.Context, user *database.User) (localaccounts.OwnAccount, error)
+	MailOwnPasswordCode(ctx context.Context, userID int64, language wording.Language, client localaccounts.Client) error
+	ChangePassword(ctx context.Context, userID int64, proof localaccounts.PasswordProof, next string, client localaccounts.Client) (*localaccounts.PasswordChanged, error)
+	Rename(ctx context.Context, userID int64, name string) error
+	MailOwnEmailCode(ctx context.Context, login localaccounts.Login, email string, language wording.Language, client localaccounts.Client) error
+	AddOwnEmail(ctx context.Context, login localaccounts.Login, email, code string) error
+	// CanMailCode 现在能不能寄验证码
+	CanMailCode(ctx context.Context) (bool, error)
 }
 
 // Handler 本人的账号
@@ -73,7 +91,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	handler.WriteSession(w, signedIn.Tokens, "登录成功", h.now())
 }
 
-// SetupRequest 凭设定码设密码
+// SetupRequest 凭注册链接里的设定码设密码
 type SetupRequest struct {
 	Username string `json:"username"`
 	Code     string `json:"code"`
@@ -103,6 +121,10 @@ func (h *Handler) AcceptSetupCode(w http.ResponseWriter, r *http.Request) {
 		WriteFailure(r.Context(), w, err, SigningIn, h.accounts.Rules())
 		return
 	}
+	h.writePasswordSet(w, set)
+}
+
+func (h *Handler) writePasswordSet(w http.ResponseWriter, set *localaccounts.PasswordSet) {
 	resp := PasswordSetResponse{Message: "密码已设好", SessionsKept: set.SessionsKept, ProgramsKept: set.ProgramsKept}
 	if set.SignedIn != nil {
 		storeDevice(w, set.SignedIn.Device)
@@ -110,51 +132,6 @@ func (h *Handler) AcceptSetupCode(w http.ResponseWriter, r *http.Request) {
 		resp.Data = &data
 	}
 	handler.WriteJSON(w, http.StatusOK, resp)
-}
-
-// ChangePasswordRequest 改自己的密码
-type ChangePasswordRequest struct {
-	CurrentPassword string `json:"currentPassword"`
-	NewPassword     string `json:"newPassword"`
-}
-
-// PasswordChangedResponse 密码已经改好，他的登录全部作废了，发起的这一条也是；两项的意思同 PasswordSetResponse，登录之后才处理得了
-type PasswordChangedResponse struct {
-	Message      string `json:"message"`
-	SessionsKept bool   `json:"sessionsKept"`
-	ProgramsKept bool   `json:"programsKept"`
-}
-
-// ChangePassword 改自己的密码：所有的登录都退出，这台也要用新密码重新登录
-// POST /api/v2/auth/account/password
-func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
-	var req ChangePasswordRequest
-	if !decode(w, r, &req) {
-		return
-	}
-	p, ok := passwordOwner(w, r)
-	if !ok {
-		return
-	}
-	changed, err := h.accounts.ChangePassword(r.Context(), p.UserID, req.CurrentPassword, req.NewPassword, h.client(r))
-	if err != nil {
-		WriteFailure(r.Context(), w, err, SignedIn, h.accounts.Rules())
-		return
-	}
-	handler.ClearSession(w)
-	storeDevice(w, changed.Device)
-	handler.WriteJSON(w, http.StatusOK, PasswordChangedResponse{Message: "密码已改好", SessionsKept: changed.SessionsKept, ProgramsKept: changed.ProgramsKept})
-}
-
-// passwordOwner 本人（审计的对象也是他）。用外部账号登录的没有密码，已写出 409 并返回 false
-func passwordOwner(w http.ResponseWriter, r *http.Request) (middleware.Principal, bool) {
-	p := middleware.GetPrincipal(r.Context())
-	middleware.RecordAuditTarget(r.Context(), "", p.Name)
-	if p.Kind != database.UserKindLocal {
-		WriteFailure(r.Context(), w, &model.MemberProtected{Reason: model.ProtectedSocial}, SignedIn, Rules{})
-		return p, false
-	}
-	return p, true
 }
 
 // ConfirmRequest 再交一次密码
@@ -188,15 +165,26 @@ type RulesView struct {
 	SetupCodeHours    int `json:"setupCodeHours"`
 	LockThreshold     int `json:"lockThreshold"`
 	MaxLockMinutes    int `json:"maxLockMinutes"`
+	// CanMailCode 现在能不能往邮箱寄验证码（发信设置里配没配发件服务器）；CodeDigits 码几位、CodeMinutes 管几分钟、CodeResendSeconds 隔几秒才能再寄
+	CanMailCode       bool `json:"canMailCode"`
+	CodeDigits        int  `json:"codeDigits"`
+	CodeMinutes       int  `json:"codeMinutes"`
+	CodeResendSeconds int  `json:"codeResendSeconds"`
 }
 
 // GetRules 登录与密码的规则（不用登录：设密码的页面也要）
 // GET /api/v2/auth/account-rules
-func (h *Handler) GetRules(w http.ResponseWriter, _ *http.Request) {
+func (h *Handler) GetRules(w http.ResponseWriter, r *http.Request) {
 	rules := h.accounts.Rules()
+	canMail, err := h.accounts.CanMailCode(r.Context())
+	if err != nil {
+		handler.WriteInternalError(w, "读取登录的规则失败", err)
+		return
+	}
 	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": RulesView{
 		MinPasswordLength: rules.MinPasswordLength, MaxPasswordLength: rules.MaxPasswordLength,
 		SetupCodeHours: int(rules.SetupCodeTTL / time.Hour), LockThreshold: rules.LockThreshold, MaxLockMinutes: minutes(rules.MaxLockout),
+		CanMailCode: canMail, CodeDigits: rules.CodeDigits, CodeMinutes: minutes(rules.CodeTTL), CodeResendSeconds: seconds(rules.CodeResend),
 	}})
 }
 
@@ -204,6 +192,10 @@ func (h *Handler) GetRules(w http.ResponseWriter, _ *http.Request) {
 // 对不上的什么都不记 —— 那可能是误填的密码
 func (h *Handler) auditByName(ctx context.Context, name string) {
 	user, err := h.accounts.FindByLoginName(ctx, name)
+	auditPerson(ctx, user, err)
+}
+
+func auditPerson(ctx context.Context, user *database.User, err error) {
 	if err != nil {
 		log.WarnContext(ctx, "审计要的账号没读出来", "err", err)
 		return

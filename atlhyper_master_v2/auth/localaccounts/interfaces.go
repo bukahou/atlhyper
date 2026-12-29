@@ -1,13 +1,15 @@
-// Package localaccounts 本地账号：账号密码登录、凭设定码设口令、改口令、确认是本人，与管理员的发码、解锁、删除。
+// Package localaccounts 本地账号：账号密码登录，凭寄到邮箱的验证码或注册链接设口令，改口令、改名字、补邮箱，确认是本人，与管理员的发链接、解锁、删除。
 //
-// 规则（口令哈希与要求、连续输错锁定、登录过的设备、设定码）都在身份内核 github.com/bukahou/akasha/pkg/idp/localaccount；
+// 规则（口令哈希与要求、连续输错锁定、登录过的设备、验证码与设定码）都在身份内核 github.com/bukahou/akasha/pkg/idp/localaccount；
 // 谁能来只看成员名单（auth/membership）。本包把内核装起来，再做本系统自己的几件：
 //
 //   - module.go     装配：策略、密钥、存储、后台清理
 //   - users.go      本地账号的读写（交给内核的几个小接口），只看得见本地那一种
 //   - passwords.go  记下一次登录比对的是哪一份口令；第一次设口令时占住名单里的那一行
 //   - sessions.go   登录成功建我们自己的会话，之后再比一次口令；内核要踢会话时踢的也是它
-//   - sign_in.go    登录、凭设定码设口令、改口令、确认是本人
+//   - sign_in.go    登录、凭设定码设口令、确认是本人
+//   - mail_code.go  凭寄到邮箱的验证码设口令：第一次来与忘了是同一条路
+//   - own_account.go、own_email.go 本人的账号：能改哪几样，改口令、改名字、没有邮箱的补一个
 //   - admin.go      管理员那一面；谁能对谁做，由调用方（service/operations）先判
 //   - first_admin.go 启动时建第一个管理员
 //   - lockout.go    成员页要的「设没设密码、锁到什么时候」
@@ -23,6 +25,8 @@ import (
 
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 
+	"AtlHyper/atlhyper_master_v2/auth/accountmail"
+	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
 )
@@ -42,12 +46,28 @@ type Sessions interface {
 	Replace(ctx context.Context, sessionID string, user *database.User, in session.SignIn) (*session.Tokens, error)
 	Revoke(ctx context.Context, sessionID, reason string) error
 	RevokeUser(ctx context.Context, userID int64, reason string) (int64, error)
+	RevokeOthers(ctx context.Context, userID int64, keepID, reason string) (int64, error)
+	ConfirmedRecently(at time.Time) bool
 	RevokeCreatedBefore(ctx context.Context, before time.Time, reason string) (int64, error)
 }
 
-// Roster 成员名单里设口令要的那一样（auth/membership.Membership 满足）
+// Roster 成员名单里设口令要的（auth/membership.Membership 满足）
 type Roster interface {
-	RegisterLocal(ctx context.Context, on database.Queryer, userID int64) error
+	Find(ctx context.Context, on database.Queryer, email string) (membership.Standing, error)
+	RegisterLocal(ctx context.Context, on database.Queryer, userID int64, email string) error
+}
+
+// Mail 给成员寄信（auth/accountmail.Mailer 满足）
+type Mail interface {
+	localaccount.MessageSender
+	localaccount.MessageAvailability
+	// Configured 配齐了发件服务器没有
+	Configured(ctx context.Context) (bool, error)
+	// HasRoom 这种信这一个小时还寄不寄得了
+	HasRoom(ctx context.Context, kind accountmail.Kind) (bool, error)
+	// Later 放到请求之外做；Wait 等它们做完
+	Later(ctx context.Context, what string, job func(ctx context.Context) error)
+	Wait(ctx context.Context) error
 }
 
 // Config 装配本地账号要的
@@ -56,8 +76,10 @@ type Config struct {
 	DB       *sql.DB
 	Users    database.LocalAccountRepository
 	Sessions Sessions
-	// Roster 成员名单：设了第一个口令就算注册过
+	// Roster 成员名单：谁能凭寄到邮箱的码设口令；设了第一个口令就算注册过
 	Roster Roster
+	// Mail 寄验证码；nil = 这个进程不寄信（命令行），与没配发件服务器一样
+	Mail Mail
 	// RootKey 派生设定码与设备凭据的密钥用的根密钥（MASTER_ENCRYPTION_KEY），PreviousRootKeys 轮换时的旧密钥（MASTER_ENCRYPTION_PREVIOUS_KEYS）：
 	// 旧的还留着时，换之前发出去的设定码与登录过的设备照旧认；拿掉之后，没用掉的设定码作废、每台设备要重新登录一次才又算登录过的
 	RootKey          string
@@ -86,6 +108,8 @@ type Client struct {
 type Login struct {
 	UserID    int64
 	SessionID string
+	// AuthenticatedAt 这次登录是什么时候认证的（补邮箱时看是不是刚确认过是本人）；零值 = 不知道
+	AuthenticatedAt time.Time
 }
 
 // SignedIn 登录好了：会话的令牌，与这台设备该存的凭据
@@ -102,7 +126,7 @@ type PasswordChanged struct {
 	SessionsKept, ProgramsKept bool
 }
 
-// PasswordSet 凭设定码设好了口令
+// PasswordSet 凭码设好了口令
 type PasswordSet struct {
 	// SignedIn 这台设备登录好了；nil = 口令设好了，但这台没登录上，要用新口令登录
 	SignedIn *SignedIn
@@ -129,6 +153,9 @@ type Rules struct {
 	// LockThreshold 连续错几次起暂时锁住，MaxLockout 最长锁多久
 	LockThreshold int
 	MaxLockout    time.Duration
+	// CodeDigits 寄到邮箱的验证码几位，CodeTTL 管多久，CodeResend 寄过之后隔多久能再寄
+	CodeDigits          int
+	CodeTTL, CodeResend time.Duration
 }
 
 // AccountState 成员页上一个本地账号的两样

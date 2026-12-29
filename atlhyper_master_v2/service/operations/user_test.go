@@ -91,7 +91,7 @@ func newMembers(t *testing.T, wrap ...func(LocalAccounts) LocalAccounts) *member
 		}
 		return "账号停用了"
 	}}
-	m.UserService = NewUserService(db.User, m.kicks, used, m.programs, NewRecentIdentity(mgr, "google"), membership.NewMembership(db.Members), nil)
+	m.UserService = NewUserService(db.User, m.kicks, used, m.programs, NewRecentIdentity(mgr, "google"), membership.NewMembership(db.Members), &memberMail{})
 	m.ops = m.operator(m.local("ops", database.UserRoleAdmin))
 	localaccountstest.MarkPasswordSet(t, db, m.ops.UserID)
 	return m

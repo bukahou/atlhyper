@@ -58,6 +58,11 @@ type NotifySMTPReader interface {
 	Get(ctx context.Context) (*database.NotifySMTP, error)
 }
 
+// AccountMailReader 给成员寄的信的记录
+type AccountMailReader interface {
+	ListRecent(ctx context.Context, limit int) ([]database.AccountMail, error)
+}
+
 // NotifyRepos 通知查询所需的仓库集合，对应 QueryNotify 接口
 type NotifyRepos struct {
 	Policy     NotifyPolicyReader
@@ -67,7 +72,9 @@ type NotifyRepos struct {
 	Rules      NotifyRuleReader
 	Silences   NotifySilenceReader
 	SMTP       NotifySMTPReader
-	Windows    MaintenanceWindowReader
+	// AccountMails 给成员寄的信（验证码）寄成没有
+	AccountMails AccountMailReader
+	Windows      MaintenanceWindowReader
 }
 
 // GetNotifyPolicy 当前的通知策略
@@ -80,15 +87,23 @@ func (q *NotifyQuery) GetNotifyPolicy(ctx context.Context) (*model.NotifyPolicy,
 	return &item, nil
 }
 
-// GetNotifySMTP 全局发件设置（不含密码）。从没保存过时返回空设置
+// GetNotifySMTP 全局发件设置（不含密码），与最近给成员寄的信寄成没有。从没保存过时返回空设置
 func (q *NotifyQuery) GetNotifySMTP(ctx context.Context) (*model.NotifySMTP, error) {
 	settings, err := q.notify.SMTP.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 	view := convert.NotifySMTPView(settings)
+	mails, err := q.notify.AccountMails.ListRecent(ctx, recentAccountMails)
+	if err != nil {
+		return nil, fmt.Errorf("读给成员寄的信: %w", err)
+	}
+	view.AccountMails = convert.AccountMailItems(mails)
 	return &view, nil
 }
+
+// recentAccountMails 发信设置里带最近几封给成员的信
+const recentAccountMails = 20
 
 // ListNotifyDeliveries 送达记录（新的在前）与符合条件的总数
 func (q *NotifyQuery) ListNotifyDeliveries(ctx context.Context, opts model.NotifyDeliveryQuery) ([]model.NotifyDelivery, int, error) {

@@ -68,11 +68,14 @@ type Roster interface {
 	Add(ctx context.Context, on database.Queryer, members []database.NewMember) ([]bool, error)
 	// RegisterExternal 第一次用外部账号登录：占住 email 那一行、绑上身份，回填两边的编号；要在事务里。不行 → *Refused
 	RegisterExternal(ctx context.Context, on database.Queryer, email string, user *database.SocialUser, identity *database.SocialIdentity) error
-	// RegisterLocal 刚给这个人存下第一个口令：记成注册过。这一行同时被外部账号占走了 → *Refused，调用方要把刚存的口令去掉
-	RegisterLocal(ctx context.Context, on database.Queryer, userID int64) error
+	// RegisterLocal 刚给这个人存下第一个口令：记成注册过。email 是他凭着来的那个邮箱（没有邮箱的账号为空）。
+	// 这期间那一行被外部账号占走了、换了邮箱、停用了、删了 → *Refused，调用方要把刚存的口令去掉
+	RegisterLocal(ctx context.Context, on database.Queryer, userID int64, email string) error
 	// Rejoin 一个第三方账号的上游邮箱换成了 email：名单里有还没注册的这一行就并过来。没有返回 (nil, nil)；要在事务里
 	Rejoin(ctx context.Context, on database.Queryer, userID int64, email string) (*Rejoined, error)
 	// ResetSignIn 换成 email（可以和原来一样）、回到还没注册：外部身份、口令、没用掉的码、网页登录一起没；要在事务里。
 	// 错误见 database.MemberRepository。连着的外部程序不在这里断
 	ResetSignIn(ctx context.Context, on database.Queryer, userID int64, email string) error
+	// SwitchToPassword 用外部账号登录的改成用口令登录（还没有口令，要另给他一条设口令的路）：那个外部身份从此不认；要在事务里
+	SwitchToPassword(ctx context.Context, on database.Queryer, userID int64) error
 }

@@ -19878,15 +19878,6 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 要先确认是本人（code = reauth_required，写着怎么确认）；⛔ 不是登录失效 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReauthFailure"];
-                };
-            };
             /** @description 用外部账号登录（code = member_protected，reason = social）、已经有邮箱了（email_already_set），或这期间名单里有了别人用这个邮箱（email_taken） */
             409: {
                 headers: {

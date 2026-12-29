@@ -32,7 +32,7 @@ func TestSessionsKept_IsReported(t *testing.T) {
 		}
 	}
 	s.stuck, r.replaced = true, nil
-	changed, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{})
+	changed, err := r.ChangePassword(ctx, id, PasswordProof{Current: "correct horse battery"}, "a brand new password", Client{})
 	if err != nil {
 		t.Fatal(err)
 	}

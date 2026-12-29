@@ -84,13 +84,15 @@ func newRigOn(t *testing.T, db *database.DB, configure ...func(*config.AppConfig
 		t.Fatal(err)
 	}
 	r.programs = programs
-	accounts, err := newLocalAccounts(context.Background(), r.config, r.db, sessions, programs)
+	mail := newAccountMail(r.config, r.db)
+	accounts, err := newLocalAccounts(context.Background(), r.config, r.db, sessions, programs, mail)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.accounts = accounts
-	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: r.db.User, IdentityRepo: r.db.UserIdentity, LocalAccounts: accounts, ServiceAccountRepo: r.db.ServiceAccount, APITokenRepo: r.db.APIToken})
-	userOps := newMemberService(r.config, r.db, sessions, accounts, programs)
+	q := query.NewQueryService(query.QueryServiceDeps{UserRepo: r.db.User, IdentityRepo: r.db.UserIdentity, LocalAccounts: accounts, ServiceAccountRepo: r.db.ServiceAccount, APITokenRepo: r.db.APIToken,
+		NotifyRepos: query.NotifyRepos{SMTP: r.db.NotifySMTP, AccountMails: r.db.AccountMail}})
+	userOps := newMemberService(r.config, r.db, sessions, accounts, programs, mail)
 	svc := service.NewService(q, nil, nil, nil, nil, userOps, nil, nil, operations.NewServiceAccountService(r.db.ServiceAccount, r.db.APIToken, recentIdentity(r.config, sessions)))
 	r.service = svc
 	external, err := newExternalLogin(r.config, r.db, svc, userOps.SignOutEverywhere, sessions)

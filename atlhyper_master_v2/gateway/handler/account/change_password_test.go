@@ -23,7 +23,7 @@ type passwordChanger struct {
 	err     error
 }
 
-func (p passwordChanger) ChangePassword(context.Context, int64, string, string, localaccounts.Client) (*localaccounts.PasswordChanged, error) {
+func (p passwordChanger) ChangePassword(context.Context, int64, localaccounts.PasswordProof, string, localaccounts.Client) (*localaccounts.PasswordChanged, error) {
 	return p.changed, p.err
 }
 

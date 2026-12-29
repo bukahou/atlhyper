@@ -137,12 +137,21 @@ func NotifyReceiverItem(src *database.NotifyReceiver) model.NotifyReceiver {
 	return item
 }
 
-// NotifySMTPView 全局发件设置。src 为 nil（从没保存过）时返回空设置。
+// AccountMailItems 给成员寄的信寄成没有
+func AccountMailItems(src []database.AccountMail) []model.AccountMail {
+	out := make([]model.AccountMail, len(src))
+	for i, m := range src {
+		out[i] = model.AccountMail{SentAt: formatUTC(m.SentAt), Kind: m.Kind, Status: m.Status, ErrorKind: m.ErrorKind}
+	}
+	return out
+}
+
+// NotifySMTPView 全局发件设置。src 为 nil（从没保存过）时返回空设置。AccountMails 由查询层填
 //
 // ⛔ 密码不写入结果，只用来判断「是否已配置」
 func NotifySMTPView(src *database.NotifySMTP) model.NotifySMTP {
 	if src == nil {
-		return model.NotifySMTP{}
+		return model.NotifySMTP{AccountMails: []model.AccountMail{}}
 	}
 	updatedAt := formatUTC(src.UpdatedAt)
 	return model.NotifySMTP{
@@ -154,6 +163,7 @@ func NotifySMTPView(src *database.NotifySMTP) model.NotifySMTP {
 		FromAddress:        src.FromAddress,
 		PasswordConfigured: src.Password != "",
 		UpdatedAt:          &updatedAt,
+		AccountMails:       []model.AccountMail{},
 	}
 }
 

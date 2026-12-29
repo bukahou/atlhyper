@@ -61,7 +61,7 @@ func (a *LocalAccounts) letEmailSignIn(ctx context.Context, userID int64) error 
 	if user == nil || user.Username != "" || user.Email == "" || user.EmailVerified {
 		return nil // 没有这个本地账号的，由内核说
 	}
-	if err := a.cfg.Users.SetEmail(ctx, userID, user.Email, true); err != nil {
+	if _, err := a.cfg.Users.UseEmailToSignIn(ctx, userID, user.Email); err != nil {
 		return unavailable("标上邮箱能拿来登录", err)
 	}
 	return nil

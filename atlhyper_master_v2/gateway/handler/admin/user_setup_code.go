@@ -1,4 +1,4 @@
-// user_setup_code.go 给设定码与解锁：帮进不来的人进来。
+// user_setup_code.go 给注册链接（一次性的设定码）与解锁：帮进不来的人进来。
 
 package admin
 
@@ -27,7 +27,7 @@ func setupCodeView(c *localaccounts.SetupCode) SetupCodeView {
 // noStore 带着设定码的响应不许任何一层缓存
 func noStore(w http.ResponseWriter) { w.Header().Set("Cache-Control", "no-store") }
 
-// IssueSetupCode 给一个还没注册的人发设定码，由管理员交给他，以前发的作废
+// IssueSetupCode 没有配发信时，给一个还没注册的人一条注册链接，由管理员交给他，以前发的作废
 // POST /api/v2/user/setup-code
 func (h *UserHandler) IssueSetupCode(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
@@ -40,7 +40,7 @@ func (h *UserHandler) IssueSetupCode(w http.ResponseWriter, r *http.Request) {
 		writeFailure(w, r, err)
 		return
 	}
-	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "设定码已发", "data": setupCodeView(code)})
+	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "注册链接已生成", "data": setupCodeView(code)})
 }
 
 // UserIDRequest 只带是哪个用户的请求

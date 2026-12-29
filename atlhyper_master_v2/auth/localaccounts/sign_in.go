@@ -24,41 +24,37 @@ func (a *LocalAccounts) SignIn(ctx context.Context, username, password string, c
 // AcceptSetupCode 凭设定码设口令，设好就登录进来。口令不合要求（password_rejected）时码还在，换一个再交；
 // 码不对、过期、用过了，与账号不在是同一个回答（invalid_code）
 func (a *LocalAccounts) AcceptSetupCode(ctx context.Context, username, code, password string, client Client) (*PasswordSet, error) {
+	user, err := a.FindByLoginName(ctx, username)
+	if err != nil {
+		return nil, unavailable("读账号", err)
+	}
+	var email string
+	if user != nil {
+		email = user.Email
+	}
+	ctx, _ = watchRegistration(ctx, email)
 	ctx, checked := watchPassword(withSource(ctx, client.Address))
 	ctx, old := watchSessions(ctx)
 	step, err := a.kernel.Registration.AcceptSetup(ctx, localaccount.SetupAcceptance{Identifier: username, Code: code, Password: password, Device: client.Device})
 	if err != nil {
 		return nil, err
 	}
-	// 口令已经设好、码也用掉了：之后的不随请求取消；没登录上不算失败，不然会让人拿同一个码再试一遍
+	return a.passwordSet(ctx, step, checked, old, client), nil
+}
+
+// passwordSet 口令已经设好、码也用掉了：断开他连着的外部程序，给这台设备登录。之后的不随请求取消；
+// 没登录上不算失败，不然会让人拿同一个码再试一遍
+func (a *LocalAccounts) passwordSet(ctx context.Context, step *localaccount.Step, checked *checkedPassword, old *keptSessions, client Client) *PasswordSet {
 	ctx, cancel := settling(ctx)
 	defer cancel()
 	out := &PasswordSet{SessionsKept: old.kept, ProgramsKept: step.Done != nil && !a.disconnectPrograms(ctx, accountID(step.Done.UserID))}
 	signedIn, err := a.startSession(ctx, step, checked, client)
 	if err != nil {
 		log.WarnContext(ctx, "口令已经设好，但这台设备没登录上，要用新口令登录", "err", err)
-		return out, nil
+		return out
 	}
 	out.SignedIn = signedIn
-	return out, nil
-}
-
-// ChangePassword 本人改口令（要交现在的口令）：他的登录全部作废，发起的这一条也是，不给新的；连着的外部程序一起断开。
-// 改口令多半是因为旧的可能被人知道了，凭旧口令得到的登录一条都不留
-func (a *LocalAccounts) ChangePassword(ctx context.Context, userID int64, current, next string, client Client) (*PasswordChanged, error) {
-	if current == next {
-		return nil, &localaccount.Error{Code: localaccount.CodePasswordRejected,
-			Problems: []localaccount.PasswordProblem{{Field: "password", Problem: localaccount.ProblemSameAsCurrent}}}
-	}
-	ctx, old := watchSessions(withSource(ctx, client.Address))
-	changed, err := a.kernel.Password.Change(ctx, localaccount.PasswordChange{
-		UserID: kernelID(userID), Current: current, New: next, Device: client.Device})
-	if err != nil {
-		return nil, err
-	}
-	ctx, cancel := settling(ctx)
-	defer cancel()
-	return &PasswordChanged{Device: changed.Device, SessionsKept: old.kept, ProgramsKept: !a.disconnectPrograms(ctx, userID)}, nil
+	return out
 }
 
 // ConfirmPassword 本人再交一次口令，确认是他：手里这一条换成新的，记下刚认证过。

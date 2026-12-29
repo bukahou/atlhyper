@@ -9,8 +9,10 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/auth/externallogin"
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/notifier/channel"
 )
 
 // 规格里的权限枚举与权限表一致（前端的权限类型由规格生成）
@@ -83,5 +85,23 @@ func TestAPISpec_ExternalLoginReasonsMatchCode(t *testing.T) {
 	}
 	if !slices.Equal(inSpec, externallogin.Reasons()) {
 		t.Errorf("规格 %v\n代码 %v", inSpec, externallogin.Reasons())
+	}
+}
+
+// 规格里「给成员寄的信」的几种取值就是代码会写的那几种（页面的说法按规格生成的类型写齐）
+func TestAPISpec_AccountMailMatchesCode(t *testing.T) {
+	spec, err := contract.Spec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for field, want := range map[string][]any{
+		"kind":   {database.AccountMailFirstPassword, database.AccountMailForgotPassword, database.AccountMailChangePassword, database.AccountMailAddEmail, database.AccountMailEmailChanged},
+		"status": {database.AccountMailSending, database.AccountMailSuccess, database.AccountMailFailed},
+		"errorKind": {"", channel.SendErrorTimeout, channel.SendErrorUnreachable, channel.SendErrorRejected, channel.SendErrorAuth, channel.SendErrorConfig, channel.SendErrorOther,
+			database.AccountMailHourlyLimit},
+	} {
+		if got := spec.Components.Schemas["AccountMail"].Value.Properties[field].Value.Enum; !slices.Equal(got, want) {
+			t.Errorf("%s：规格 %v\n代码 %v", field, got, want)
+		}
 	}
 }

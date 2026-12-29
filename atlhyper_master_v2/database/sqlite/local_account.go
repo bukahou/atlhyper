@@ -51,6 +51,19 @@ func (localAccountDialect) SetEmail(id int64, email string, verified bool, now t
 		[]any{nullString(database.NormalizeEmail(email)), boolToInt(verified), utcStamp(now), id}
 }
 
+func (localAccountDialect) UseEmailToSignIn(id int64, email string, now time.Time) (string, []any) {
+	return `UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ? AND email = ? AND status = 1 AND ` + isLocal, []any{utcStamp(now), id, database.NormalizeEmail(email)}
+}
+
+func (localAccountDialect) AddEmail(id int64, email string, now time.Time) (string, []any) {
+	return `UPDATE users SET email = ?, email_verified = 1, updated_at = ? WHERE id = ? AND email IS NULL AND ` + isLocal,
+		[]any{database.NormalizeEmail(email), utcStamp(now), id}
+}
+
+func (localAccountDialect) SetDisplayName(id int64, name string, now time.Time) (string, []any) {
+	return `UPDATE users SET display_name = ?, updated_at = ? WHERE id = ? AND ` + isLocal, []any{name, utcStamp(now), id}
+}
+
 func (localAccountDialect) Disable(id int64, now time.Time) (string, []any) {
 	return `UPDATE users SET status = ?, updated_at = ? WHERE id = ? AND ` + isLocal, []any{database.UserStatusDisabled, utcStamp(now), id}
 }

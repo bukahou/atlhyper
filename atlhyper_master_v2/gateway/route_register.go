@@ -52,6 +52,12 @@ func (r *Router) openCredentials(method, path, action, resource string, h http.H
 		loginLimited(r.audits.Record(middleware.AuditConfig{Action: action, Resource: resource, Credentials: true})(sameSite)))
 }
 
+// openMailCode 注册无需主体、往填的邮箱寄验证码的路由：同 openCredentials 一样按登录的限次、只收本站页面发来的，不审计 ——
+// 它不改动什么，而写得出是谁就看得出这个邮箱在不在名单里；寄成没有另有记录（auth/accountmail）
+func (r *Router) openMailCode(path string, h http.HandlerFunc) {
+	r.handle(routeSpec{method: mPost, path: path}, loginLimited(http.NewCrossOriginProtection().Handler(h).ServeHTTP))
+}
+
 // routeOwnAccount 注册只碰本人自己的账号的路由：要登录、不看等级；按登录的限次，审计不记请求体
 func (r *Router) routeOwnAccount(method, path, action, resource string, h http.HandlerFunc) {
 	r.handle(routeSpec{method: method, path: path, signedIn: true, audited: true, credentials: true, auditAction: action, auditResource: resource},

@@ -10,6 +10,7 @@ import (
 	"github.com/bukahou/akasha/pkg/idp/localaccount"
 	"github.com/bukahou/akasha/pkg/idp/localaccount/sqlstore"
 
+	"AtlHyper/atlhyper_master_v2/auth/accountmail"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/common/logger"
 )
@@ -53,11 +54,16 @@ func NewLocalAccounts(cfg Config) (*LocalAccounts, error) {
 	}
 	a := &LocalAccounts{cfg: cfg, passwords: watchedPasswords{store, cfg.Roster, cfg.DB}, codes: store, now: now}
 	users := localUsers{cfg.Users}
+	var mail localaccount.MessageSender // ⛔ 没有时要是真的 nil：装着空指针的接口会被内核当成配了
+	if cfg.Mail != nil {
+		mail = cfg.Mail
+	}
 	a.kernel, err = localaccount.NewAccounts(localaccount.Config{
 		Users: users, Identifiers: users, Creator: users, Eraser: users, Passwords: a.passwords,
 		// 都放库里：设定码管一天，计数与流程重启之后也要在
 		Flows: store, LoginCounters: store, Codes: store, Epochs: store,
 		Revoker: kernelRevoker{cfg.Sessions}, SessionsCheckedPerRequest: true,
+		Messages: mail, Admission: localaccount.AdmissionFunc(onlyFromRoster),
 		Policy: policy(cfg.SourceKnown), Keys: keys, SourceKey: sourceFrom,
 		Events: observe, Logger: log.Slog(), Clock: now,
 	})
@@ -67,18 +73,25 @@ func NewLocalAccounts(cfg Config) (*LocalAccounts, error) {
 	return a, nil
 }
 
+// mailsPerSource 同一个来源一个小时最多让我们寄几封验证码：一个人用不完全站的（accountmail.HourlyLimit），
+// 几十个人从同一个办公室第一次来也够用
+const mailsPerSource = accountmail.HourlyLimit / 2
+
 // policy 登录名认账号名，也认能拿来登录的邮箱。没写的都用内核的默认：连错 10 次起锁、越错越久（最长 55 分钟，每 5 分钟减一次），同一来源合计 50 次，设定码管 24 小时，
-// 太常见的口令与登录名一样的口令不收
+// 太常见的口令与登录名一样的口令不收；验证码 6 位、管 10 分钟、试错 5 次作废，同一个邮箱隔一分钟才再寄、10 分钟 3 封、一天 10 封。
+//
+// 「自助注册」开着，是名单上的人凭验证码设第一个口令用的；能不能用由名单定（onlyFromRoster），不是谁都能注册
 func policy(sourceKnown bool) localaccount.Policy {
 	p := localaccount.Policy{
-		Identifiers:      []localaccount.IdentifierKind{localaccount.IdentifierUsername, localaccount.IdentifierEmail},
-		UsernameRequired: true,
-		Registration:     localaccount.RegistrationAdminOnly,
-		Password:         localaccount.PasswordPolicy{MinLength: MinPasswordLength, HashConcurrency: hashConcurrency},
-		ReauthWindow:     session.RecentWindow,
+		Identifiers:  []localaccount.IdentifierKind{localaccount.IdentifierUsername, localaccount.IdentifierEmail},
+		Registration: localaccount.RegistrationOpen,
+		Password:     localaccount.PasswordPolicy{MinLength: MinPasswordLength, HashConcurrency: hashConcurrency},
+		Send:         localaccount.SendPolicy{PerSource: localaccount.SendWindow{Limit: mailsPerSource, Window: time.Hour}},
+		ReauthWindow: session.RecentWindow,
 	}
-	if !sourceKnown {
+	if !sourceKnown { // 看到的多半是入口代理的地址，所有人都一样
 		p.Login.SourceDimension = localaccount.SourceDimensionOff
+		p.Send.PerSource = localaccount.SendWindow{Limit: -1}
 	}
 	return p
 }
@@ -120,8 +133,16 @@ func (a *LocalAccounts) Start() {
 	a.done.Go(func() { _ = a.kernel.RunMaintenance(ctx) }) // 只在 ctx 取消时返回，总是 nil
 }
 
-// Stop 停掉后台清理，等它退出
+// mailTimeout 停机时在途的验证码最多等多久：没寄出去的，本人再要一次就好
+const mailTimeout = 10 * time.Second
+
+// Stop 等在途的验证码寄完，停掉后台清理、等它退出。要在停止接请求之后调
 func (a *LocalAccounts) Stop() {
+	ctx, cancel := context.WithTimeout(context.Background(), mailTimeout)
+	defer cancel()
+	if err := a.WaitMail(ctx); err != nil {
+		log.Warn("停机时还有验证码没寄完", "err", err)
+	}
 	if a.stop == nil {
 		return
 	}
@@ -129,9 +150,21 @@ func (a *LocalAccounts) Stop() {
 	a.done.Wait()
 }
 
+// WaitMail 等请求之外的寄信都做完：先是我们自己放出去的那几件（查名单、发码），它们再引出内核的投递
+func (a *LocalAccounts) WaitMail(ctx context.Context) error {
+	if a.cfg.Mail == nil {
+		return nil
+	}
+	if err := a.cfg.Mail.Wait(ctx); err != nil {
+		return err
+	}
+	return a.kernel.WaitDeliveries(ctx)
+}
+
 // Rules 页面照着说的几个数，取自内核生效的策略
 func (a *LocalAccounts) Rules() Rules {
 	p, throttle := a.kernel.Policy(), a.kernel.ThrottleRules()
 	return Rules{MinPasswordLength: p.Password.MinLength, MaxPasswordLength: p.Password.MaxLength, SetupCodeTTL: p.Codes.SetupTTL,
-		LockThreshold: throttle.Threshold, MaxLockout: throttle.MaxLockout}
+		LockThreshold: throttle.Threshold, MaxLockout: throttle.MaxLockout,
+		CodeDigits: codeDigits, CodeTTL: p.Codes.TTL, CodeResend: p.Send.PerAddress.Cooldown}
 }

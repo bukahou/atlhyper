@@ -1,4 +1,4 @@
-// Package account 本人的账号：账号密码登录、凭设定码设密码、改密码、确认是本人；与这几件事（含成员管理）出错时怎么回答
+// Package account 本人的账号：账号密码登录，凭验证码或注册链接设密码，改密码、改名字、补邮箱，确认是本人；与这几件事（含成员管理）出错时怎么回答
 package account
 
 import (
@@ -30,8 +30,8 @@ var log = logger.Module("Account")
 type Audience int
 
 const (
-	SigningIn Audience = iota // 还没登录：登录、凭设定码设密码
-	SignedIn                  // 已登录：改密码、确认是本人、成员管理
+	SigningIn Audience = iota // 还没登录：登录、设密码
+	SignedIn                  // 已登录：改自己的账号、确认是本人、成员管理
 )
 
 type failureRule struct {
@@ -136,6 +136,16 @@ func WriteFailure(ctx context.Context, w http.ResponseWriter, err error, audienc
 		fail(http.StatusConflict, handler.CodeLastAdmin, "另外没有进得来的管理员了，不能删除、停用或降级")
 	case errors.Is(err, database.ErrUserNotFound):
 		fail(http.StatusNotFound, handler.CodeNotFound, "用户不存在")
+	case errors.Is(err, model.ErrMailCodeInvalid):
+		fail(http.StatusBadRequest, handler.CodeMailCodeInvalid, "验证码不对，或已经用过、已过期")
+	case errors.Is(err, model.ErrMailNotConfigured):
+		fail(http.StatusConflict, handler.CodeMailNotConfigured, "没有配发信，寄不了验证码")
+	case errors.Is(err, model.ErrMailConfigured):
+		fail(http.StatusConflict, handler.CodeMailConfigured, "配了发信：他自己在登录页收验证码，不用给链接")
+	case errors.Is(err, model.ErrPasswordProofChanged):
+		fail(http.StatusConflict, handler.CodePasswordProofChanged, "现在改密码该凭的是另一样，刷新后再改")
+	case errors.Is(err, model.ErrEmailAlreadySet):
+		fail(http.StatusConflict, handler.CodeEmailAlreadySet, "已经有邮箱了，要换得找管理员")
 	case errors.Is(err, session.ErrSessionEnded): // 这条登录真的不算数了（做到一半时在别处退出、改了密码）
 		fail(http.StatusUnauthorized, handler.CodeSessionExpired, "登录已失效，请重新登录")
 	default:
@@ -185,6 +195,8 @@ func writeThrottled(w http.ResponseWriter, kernel *localaccount.Error) handler.V
 		body.Error, body.Code = "账号暂时锁住了", handler.CodeAccountLocked
 	case localaccount.DimensionSource:
 		body.Error, body.Code = "从这个地址来的失败太多，暂时锁住了", handler.CodeSourceLocked
+	case localaccount.DimensionAddress:
+		body.Error = "寄得太勤，稍等一会儿再寄"
 	}
 	wait := kernel.RetryAfter
 	if wait <= 0 {

@@ -60,14 +60,14 @@ func TestLifecycle(t *testing.T) {
 	wantCode(t, "用过的码", err, localaccount.CodeInvalidCode)
 
 	here, there := set.SignedIn, r.signIn("alice", "correct horse battery", Client{})
-	_, err = r.ChangePassword(ctx, id, "not the password", "a brand new password", Client{})
+	_, err = r.ChangePassword(ctx, id, PasswordProof{Current: "not the password"}, "a brand new password", Client{})
 	wantCode(t, "原口令不对", err, localaccount.CodeInvalidCredentials)
-	_, err = r.ChangePassword(ctx, id, "correct horse battery", "correct horse battery", Client{})
+	_, err = r.ChangePassword(ctx, id, PasswordProof{Current: "correct horse battery"}, "correct horse battery", Client{})
 	wantCode(t, "和现在的一样", err, localaccount.CodePasswordRejected)
 	if !r.alive(here) || !r.alive(there) {
 		t.Error("没改成时谁都不该掉线")
 	}
-	changed, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{})
+	changed, err := r.ChangePassword(ctx, id, PasswordProof{Current: "correct horse battery"}, "a brand new password", Client{})
 	if err != nil || changed.SessionsKept || changed.ProgramsKept || changed.Device == "" {
 		t.Fatalf("%+v %v", changed, err)
 	}
@@ -110,7 +110,7 @@ func TestCredentialsReplaced_AfterTheOldSessionsAreGone(t *testing.T) {
 	}
 	r.replaced = nil
 	before = []*SignedIn{here, there}
-	changed, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{})
+	changed, err := r.ChangePassword(ctx, id, PasswordProof{Current: "correct horse battery"}, "a brand new password", Client{})
 	if err != nil || !changed.ProgramsKept || len(r.replaced) != 1 {
 		t.Fatalf("改口令：%+v %v", changed, err)
 	}
@@ -144,7 +144,7 @@ func TestSetupCode_ForgottenKeepsTheOldPassword(t *testing.T) {
 		t.Fatalf("%+v %v", code, err)
 	}
 	r.signIn("alice", "correct horse battery", Client{})
-	if _, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{}); err != nil {
+	if _, err := r.ChangePassword(ctx, id, PasswordProof{Current: "correct horse battery"}, "a brand new password", Client{}); err != nil {
 		t.Fatal(err)
 	}
 	_, err = r.AcceptSetupCode(ctx, "alice", code.Code, "yet another password", Client{})
@@ -177,7 +177,7 @@ func TestLockout_KnownDeviceStillGetsIn(t *testing.T) {
 	}
 	in := r.signIn("alice", "correct horse battery", Client{Device: device})
 	r.at = r.at.Add(time.Minute)
-	changed, err := r.ChangePassword(ctx, id, "correct horse battery", "a brand new password", Client{Device: in.Device})
+	changed, err := r.ChangePassword(ctx, id, PasswordProof{Current: "correct horse battery"}, "a brand new password", Client{Device: in.Device})
 	if err != nil {
 		t.Fatalf("锁着时本人登录过的设备改得了口令：%v", err)
 	}
@@ -347,7 +347,7 @@ func TestChangePassword_RacingTheOldLogins(t *testing.T) {
 		race("确认是本人", func() (*session.Tokens, error) {
 			return r.ConfirmPassword(ctx, Login{UserID: id, SessionID: in.Tokens.SessionID}, old, device)
 		})
-		changed, err := r.ChangePassword(ctx, id, old, next, device)
+		changed, err := r.ChangePassword(ctx, id, PasswordProof{Current: old}, next, device)
 		wg.Wait()
 		if err != nil || changed.SessionsKept {
 			t.Fatalf("第 %d 轮改口令：%+v %v", round, changed, err)

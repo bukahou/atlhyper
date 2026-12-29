@@ -4,10 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/mail"
 	"slices"
-	"strings"
 
+	"AtlHyper/atlhyper_master_v2/auth/membership"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -24,9 +23,11 @@ type MemberRoster interface {
 	ResetSignIn(ctx context.Context, on database.Queryer, userID int64, email string) error
 }
 
-// MemberNotices 名单上的事要告诉本人的。没有发信的安装是 nil
-type MemberNotices interface {
-	// EmailChanged 管理员把他的邮箱从 was 换成了 now（两个一样 = 让他重新注册）：寄到 was，免得他不知道自己的账号被动过
+// MemberMail 给成员寄信那一面（auth/accountmail.Mailer 满足）
+type MemberMail interface {
+	// Configured 配没配发信
+	Configured(ctx context.Context) (bool, error)
+	// EmailChanged 管理员把他的邮箱从 was 换成了 now（两个一样 = 让他重新注册）：寄到 was，免得他不知道自己的账号被动过。没配发信时不要调
 	EmailChanged(ctx context.Context, was, now string)
 }
 
@@ -52,7 +53,7 @@ func (s *UserService) AddMembers(ctx context.Context, by model.Operator, emails 
 	var members []database.NewMember
 	var at []int // members 各是第几个
 	for i, email := range emails {
-		normalized, ok := memberEmail(email)
+		normalized, ok := membership.ParseEmail(email)
 		if !ok {
 			results[i] = model.MemberAdded{Email: email, Result: model.MemberEmailInvalid}
 			continue
@@ -75,16 +76,6 @@ func (s *UserService) AddMembers(ctx context.Context, by model.Operator, emails 
 	return results, nil
 }
 
-// maxEmailBytes 邮箱最长多少字节（RFC 5321 的路径上限）
-const maxEmailBytes = 254
-
-// memberEmail 名单上的写法；不是一个邮箱（带着名字的、域名里没有点的也不算）时 ok 为假
-func memberEmail(raw string) (email string, ok bool) {
-	email = database.NormalizeEmail(raw)
-	parsed, err := mail.ParseAddress(email)
-	return email, err == nil && parsed.Address == email && len(email) <= maxEmailBytes && strings.Contains(email[strings.LastIndexByte(email, '@'):], ".")
-}
-
 // ChangeMemberEmail 改一个人的邮箱：他现在的登录方式全部不算数，要用新邮箱重新注册一次，记录与等级都留着。
 // email 和原来一样 = 让他重新注册。不能对自己、对管理员（先把他降下来）。
 //
@@ -103,7 +94,7 @@ func (s *UserService) ChangeMemberEmail(ctx context.Context, by model.Operator, 
 	case target.Role == database.UserRoleAdmin:
 		return &model.MemberProtected{Reason: model.ProtectedAdmin}
 	}
-	normalized, ok := memberEmail(email)
+	normalized, ok := membership.ParseEmail(email)
 	if !ok {
 		return model.NewInputProblem(ErrBadMemberInput, "email", "format", nil, "邮箱格式不对")
 	}
@@ -118,13 +109,26 @@ func (s *UserService) ChangeMemberEmail(ctx context.Context, by model.Operator, 
 	case err != nil:
 		return fmt.Errorf("换邮箱: %w", err)
 	}
-	if s.notices != nil && target.Email != "" {
-		s.notices.EmailChanged(ctx, target.Email, normalized)
-	}
+	s.tellOldAddress(ctx, target, normalized)
 	if err := s.programs.DisconnectAll(ctx, userID); err != nil {
 		return &model.ProgramsKept{Err: err}
 	}
 	return nil
+}
+
+// tellOldAddress 他的账号被动过，寄到旧邮箱说一声。还没注册过的不寄：没有登录可退、没有密码作废，多半是把写错的邮箱改对，
+// 旧的那个是别人的
+func (s *UserService) tellOldAddress(ctx context.Context, was *database.User, now string) {
+	if was.Email == "" || was.RegisteredAt == nil {
+		return
+	}
+	configured, err := s.mail.Configured(ctx)
+	if err != nil {
+		memberLog.ErrorContext(ctx, "换了他的邮箱，不知道能不能寄信，没给旧邮箱通知", "user_id", was.ID, "err", err)
+	}
+	if configured {
+		s.mail.EmailChanged(ctx, was.Email, now)
+	}
 }
 
 func (s *UserService) endEverything(ctx context.Context, userID int64) error {
