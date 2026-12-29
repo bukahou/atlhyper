@@ -10,7 +10,6 @@ package query
 import (
 	"context"
 	"math"
-	"sort"
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -33,23 +32,9 @@ func (q *OTelQuery) GetHardwareHealth(ctx context.Context, clusterID string) (*m
 	for i := range otel.MetricsNodes {
 		resp.Rows = append(resp.Rows, buildHardwareRow(&otel.MetricsNodes[i]))
 	}
-	resp.Summary = buildHardwareSummary(otel.MetricsNodes, resp.Rows)
+	resp.Summary, resp.Machines = buildHardwareSummary(otel.MetricsNodes, resp.Rows), machineHardware(otel.Machines)
 	resp.Issues, resp.Checks = hardwareIssues(resp.Rows)
-	resp.Machines = machineHardware(otel.Machines)
 	return resp, nil
-}
-
-// machineHardware 不在 K8s 里的机器的硬件。一台一台判：它们彼此没有关系，温度不拿来互相比
-func machineHardware(list []metrics.NodeMetrics) model.HardwareFindings {
-	out := model.HardwareFindings{Issues: []model.HardwareIssue{}}
-	for i := range list {
-		issues, checks := hardwareIssues([]model.HardwareRow{buildHardwareRow(&list[i])})
-		out.Issues, out.Checks = append(out.Issues, issues...), out.Checks+checks
-	}
-	sort.SliceStable(out.Issues, func(i, j int) bool {
-		return out.Issues[i].Status == model.HardwareCrit && out.Issues[j].Status != model.HardwareCrit
-	})
-	return out
 }
 
 // buildHardwareRow 判定单节点的每一格

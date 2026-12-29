@@ -80,26 +80,6 @@ const (
 	advClose           // 观察期满：关闭
 )
 
-// exitRule 事件进行中怎样算回到线内
-type exitRule struct {
-	hold time.Duration // 回到线内持续多久进入恢复观察
-	// dirty 没过线、但这一刻（或两轮之间）有过一次不正常：严格恢复的指标不算回到线内，重新计时
-	dirty bool
-}
-
-// recoveryOf 事件进行中回到线内多久进入恢复观察；strict = 这段时间里每一次都要正常，不只是没过线。
-// 看探测连续失败（高于线）的：每一次都打得开满 ProbeRecoverSeconds（成功一次连续失败就清零，只看过没过线时
-// 时好时坏会被当成反复恢复）；机器没有声音了的满 machineBackHold；其余回到线内满 clearHold
-func recoveryOf(metric, op string) (time.Duration, bool) {
-	if metric == MetricProbeFailures && op != model.ConditionOpBelow {
-		return time.Duration(model.ProbeRecoverSeconds) * time.Second, true
-	}
-	if metric == metricMachineSilent {
-		return machineBackHold, false
-	}
-	return clearHold, false
-}
-
 // tick 持续与复发的判断（实时与回放共用这一个函数）：按这一刻有没有读数、过没过线推进计时与阶段。
 // since 是这次读数代表的那段时间的起点：实时 = now（一刻的读数）；回放 = 这一格的开头（一格的平均过线，算整格都过线）。
 // exit 是事件进行中怎样算回到线内。第二个返回值为真表示这条状态可以丢掉了
