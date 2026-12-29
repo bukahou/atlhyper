@@ -6,6 +6,7 @@ import type { getTranslations } from "@/i18n";
 import { installCommand, REMOVE_COMMAND } from "@/lib/machine-command";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
+import { infraData } from "./data/infra";
 import { machine, machineDetail, machineList, machines, MACHINE_TOKEN, SILENT } from "./data/machines";
 import { ago, NOW } from "./data/time";
 import { addProbe } from "./support/page-checks";
@@ -135,6 +136,18 @@ test("表里：没有声音的写多久了、不写 CPU 与内存；平时会关
   await expect(row("old-vm")).toContainText(s.state.waiting);
   // 节点表里没有它们，三台节点还是三台
   await expect(table(page, t.ui.infra.nodes.title).getByRole("link")).toHaveCount(3);
+});
+
+test("硬件健康：外面的机器要注意的也列出来，项数一起算", async ({ page, app, backend, t }) => {
+  const HARDWARE = "GET /api/v2/observe/metrics/hardware";
+  const given = infraData[HARDWARE];
+  backend.on(HARDWARE, { ...given, data: { ...given.data, machines: { checks: 5, issues: [{ nodeName: "report-vm", part: "disk_await", status: "warn", value: 124, unit: "ms", device: "vda", aboveOthers: null }] } } });
+  await app.open(paths.infra());
+  const h = t.ui.infra.hardware;
+  await expect(page.getByText(fill(h.aside, { checks: 26, count: 2 }))).toBeVisible();
+  await expect(table(page, h.title).getByRole("row").filter({ hasText: "report-vm" })).toContainText(h.parts.disk_await);
+  await app.open(paths.machine("report-vm"));
+  await expect(page.locator("dl.kv")).toContainText(h.parts.disk_await);
 });
 
 test("详情：没有声音时说清楚，没有封锁这一类节点的操作；几次没有声音列得出来", async ({ page, app, t }) => {

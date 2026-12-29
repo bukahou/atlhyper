@@ -432,7 +432,7 @@ curl -fsSLo atlhyper-machine.sh https://atlhyper.example.com/machines/install.sh
 | | |
 |---|---|
 | 装了什么 | node_exporter 1.8.2 与 OpenTelemetry Collector 0.151.0（`otelcol-k8s` 那一种），从它们在 GitHub 的官方发布下载，核对写死的校验和。两个都是 systemd 服务，各用一个没有任何特权的用户 |
-| 占多少 | 下载约 65 MB，磁盘约 230 MB，内存约 60 MB。连不上主控时，等着送的最多再占 200 MB，约够半天。装的时候那台机器要有 800 MB 空闲 |
+| 占多少 | 下载约 65 MB，磁盘约 230 MB，刚装好时内存约 30 MB，补传时会多一些，最多不超过 500 MB。连不上主控时，等着送的最多再占 200 MB，约够半天。装的时候那台机器要有 800 MB 空闲 |
 | 送什么 | node_exporter 读到的，每 15 秒一次：都是数字，和系统、磁盘、网卡的名字。没有进程、没有文件、没有日志 |
 | 要什么 | 带 systemd 235 或更新的 Linux，amd64 或 arm64；安装时连得到 GitHub；时钟要准 |
 | 不支持 | Windows、macOS，和没有 systemd 的 Linux，如 Alpine |

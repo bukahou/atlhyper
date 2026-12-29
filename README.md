@@ -433,7 +433,7 @@ The address in the command is the one AtlHyper is open at in your browser, or `M
 | | |
 |---|---|
 | What is installed | node_exporter 1.8.2 and the OpenTelemetry Collector 0.151.0 (its `otelcol-k8s` build), downloaded from their official releases on GitHub and compared with fixed checksums. Both are systemd services, each under a user of its own without any privileges |
-| What it takes | About 65 MB of download, 230 MB of disk and 60 MB of memory. While the Master cannot be reached, up to 200 MB more for what waits, enough for about half a day. The machine must have 800 MB free for the installation |
+| What it takes | About 65 MB of download, 230 MB of disk and, shortly after the installation, 30 MB of memory; more while it sends what waited, but never over 500 MB. While the Master cannot be reached, up to 200 MB more for what waits, enough for about half a day. The machine must have 800 MB free for the installation |
 | What is sent | What node_exporter reads, every 15 seconds: figures, and the names of the system, disks and network cards. No processes, no files, no logs |
 | What it needs | Linux with systemd 235 or later on amd64 or arm64, access to GitHub for the installation, and a clock that is right |
 | Not supported | Windows, macOS, and Linux without systemd, such as Alpine |
