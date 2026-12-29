@@ -2,7 +2,7 @@
 @media(max-width:1380px){.setnav{grid-column:1/-1;display:flex;gap:2px;overflow-x:auto;padding:6px;scrollbar-width:none} .setnav h3{display:none} .setnav a{flex:none} .setnav + .c9{grid-column:1/-1}}
 /* 成员名单：停用的那一行字暗一点（用浅一级的字色，⛔ 不用透明度：小字会看不清）；一行右边的「⋯」与它的菜单 */
 .tr.dim b,.tr.dim .two span,.tr.dim .input.sel{color:var(--fg3)}
-.members .tr:not(.th){padding-block:6px} .members .two small.long{white-space:normal} .members .two .warn{color:var(--warn);white-space:normal}
+.members .tr:not(.th){padding-block:6px} .members .two .warn{color:var(--warn);white-space:normal}
 @media(max-width:900px){.members .tbl{min-width:720px}} /* 几列加起来的最小宽度：窄屏上横着滚时每一行都画到头 */
 /* 横着滚时第一列（是谁）留在左边；撑满整行的高，不让滚过来的几列从上下露出来 */
 @media(max-width:900px){.members .tr > :first-child{position:sticky;left:0;z-index:1;align-self:stretch;display:grid;align-content:center;margin-left:-16px;padding-left:16px;background:var(--surface)}}

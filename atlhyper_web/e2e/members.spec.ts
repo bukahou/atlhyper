@@ -34,13 +34,37 @@ const choose = async (page: Page, t: Texts, name: string, action: keyof Texts["u
 };
 const added = (results: [string, Schemas["AddMembersResponse"]["data"][number]["result"]][]): Schemas["AddMembersResponse"] => ({ message: "ok", data: results.map(([email, result]) => ({ email, result })) });
 
+/** 登录方式那一格最多四行：账号密码、账号名、改密码凭什么、锁到什么时候。每行都放得下，不折成两行 */
+for (const language of ["zh", "ja", "en"] as const) {
+  for (const width of [1400, 1568]) {
+    test.describe(`${language} · ${width} 宽 · 登录方式那一格`, () => {
+      test.use({ language, viewport: { width, height: 1000 } });
+      test("每一行都不折", async ({ page, app, backend, t }) => {
+        const m = t.ui.members;
+        backend.on(LIST, memberList([
+          member(1, "Admin", "admin@example.com", 3, "self", { username: "admin" }),
+          member(2, "Erin L", "", 2, "member", { username: "erin" }),
+          member(3, "Old Ops", "n/a", 2, "member", { username: "old-ops", signInIssue: "email_unconfirmed" }),
+        ]));
+        await app.open(paths.settings("members"));
+        for (const [name, note] of [["Erin L", m.noCodeByMail], ["Old Ops", m.emailUnconfirmed]] as const) {
+          const cell = row(page, t, name).locator(".two").filter({ hasText: note });
+          await expect(cell).toBeVisible();
+          const lines = await cell.locator(":scope > *").evaluateAll((items) => items.map((x) => ({ text: x.textContent, high: x.getBoundingClientRect().height, line: parseFloat(getComputedStyle(x).lineHeight), cut: x.scrollWidth > x.clientWidth + 1 })));
+          for (const x of lines) expect(x.high < 1.6 * x.line && !x.cut, `${x.text}：高 ${x.high}，一行 ${x.line}，截断 ${x.cut}`).toBe(true);
+        }
+      });
+    });
+  }
+}
+
 for (const language of ["zh", "ja", "en"] as const) {
   for (const width of [1440, 400]) {
     test.describe(`${language} · ${width} 宽`, () => {
       test.use({ language, viewport: { width, height: 1000 } });
       test.beforeEach(({ page }) => addProbe(page));
 
-      test("一行一个人：怎么登录、什么时候注册的、还没注册的是谁加的；锁着的、收不到验证码的写出来", async ({ page, app, t }) => {
+      test("一行一个人：怎么登录、什么时候注册的、还没注册的是谁加的；锁着的、只能凭旧密码改密码的写出来", async ({ page, app, t }) => {
         const m = t.ui.members;
         await app.open(paths.settings("members"));
         const day = (iso: string) => shortDate(iso, now);
@@ -56,7 +80,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expectFits(page);
       });
 
-      test("用账号名登录的写出账号名；以前填的邮箱还没确认过的，照原样写着、写明收不了验证码；用外部账号而进不来的写明为什么", async ({ page, app, backend, t }) => {
+      test("用账号名登录的写出账号名；以前填的邮箱还没确认过的，照原样写着、写明还没确认；用外部账号而进不来的写明为什么", async ({ page, app, backend, t }) => {
         const m = t.ui.members;
         backend.on(LIST, memberList([
           member(1, "Admin", "admin@example.com", 3, "self", { username: "admin" }),
