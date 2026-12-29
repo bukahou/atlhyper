@@ -407,7 +407,7 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 
 **用过 MCP 入口的**，它换了地方：不再有单独的端口（`MASTER_MCP_PORT`），也不再用外部的授权服务器（`MASTER_MCP_OAUTH_*`）。这几个变量不再起作用，还填着时主控的日志里会说一句。设 `MASTER_MCP_ENABLED=true` 与 `MASTER_PUBLIC_URL`，把客户端里的地址改成 `<MASTER_PUBLIC_URL>/mcp`。为原来的端口建的 Service、路由、域名可以去掉。以前经授权服务器连着的人要重新连一次，见[连接 Claude](#连接-claudemcp)；服务账号的令牌照旧能用。
 
-**用 OpenID Connect 登录的**，有 `MASTER_OIDC_PROVIDER_ID` 的版本换了重定向 URI。升级之前先在那边加上新的，并设好 `MASTER_PUBLIC_URL`，做法见[用外部账号登录](#用外部账号登录)；两样没弄对之前，这种登录用不了，或主控起不来。`MASTER_OIDC_REDIRECT_URL` 与 `MASTER_OIDC_COOKIE_SECURE` 不再使用。issuer 没变的，以前的账号照旧认得出来，都在[成员名单](#成员与密码)里。预先批准过的邮箱也在；升级时还在等批准的不在，要把他们的邮箱加进去。`MASTER_OIDC_ALLOWED_EMAILS` 与 `MASTER_OIDC_ALLOWED_DOMAINS` 不再起作用，谁能进来只看名单。
+**用 OpenID Connect 登录的**，有 `MASTER_OIDC_PROVIDER_ID` 的版本换了重定向 URI。升级之前先在那边加上新的，并设好 `MASTER_PUBLIC_URL`，做法见[用外部账号登录](#用外部账号登录)；两样没弄对之前，这种登录用不了，或主控起不来。`MASTER_OIDC_REDIRECT_URL` 与 `MASTER_OIDC_COOKIE_SECURE` 不再使用。issuer 没变的，以前的账号照旧认得出来，都在[成员名单](#成员与密码)里。预先批准过的邮箱也在；升级时还在等批准的不在，要把他们的邮箱加进去。几个账号同一个邮箱的，只有一个留得住它：外部账号先于用密码的，再看谁最近登录过。`MASTER_OIDC_ALLOWED_EMAILS` 与 `MASTER_OIDC_ALLOWED_DOMAINS` 不再起作用，谁能进来只看名单。
 
 **以前用账号名和密码登录的**，[成员名单](#成员与密码)之前建的账号照旧这样登录。那时给他们填的邮箱没有人核对过，所以先不能拿来登录、收验证码：配好发信之后，各人在 **我的账号** 里确认一次，或换一个。谁还没确认，**设置 → 成员** 看得到。
 

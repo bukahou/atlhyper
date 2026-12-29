@@ -74,15 +74,20 @@ func TestMigrateMembers_KeepsEverything(t *testing.T) {
 	}
 }
 
-// 两个账号同一个邮箱（大小写、两头的空白不算不同）：不合并、不删人；外部账号的留着，都是同一种的先建的留着。
-// 让出来的写一行日志，只写编号
+// 两个账号同一个邮箱（大小写、两头的空白不算不同）：不合并、不删人；外部账号的留着，都是同一种的看启用着没有、
+// 最近登录过没有，都一样的先建的留着。让出来的写一行日志，只写编号
 func TestMigrateMembers_SharedEmails(t *testing.T) {
 	db := openBeforeMembers(t)
 	mustExec(t, db,
 		`UPDATE users SET email = ' Dana@Example.com' WHERE id = 1`, // 本地账号先建，外部账号后建
 		`INSERT INTO users (id, kind, username, password_hash, email, email_verified, status, created_at, updated_at) VALUES (6, 'local', 'eve2', '', 'eve@example.com', 1, 1, '2026-12-05T00:00:00Z', '')`,
-		`INSERT INTO users (id, kind, password_hash, email, status, created_at, updated_at) VALUES (7, 'social', '', 'BOB@example.com', 1, '2026-12-05T00:00:00Z', '')`,
-		`INSERT INTO users (id, kind, username, password_hash, email, status, created_at, updated_at) VALUES (8, 'local', 'blank', '', '  ', 1, '2026-12-05T00:00:00Z', '')`)
+		`INSERT INTO users (id, kind, password_hash, email, status, created_at, updated_at) VALUES (7, 'social', '', 'BOB@example.com', 1, '2026-12-05T00:00:00Z', '')`, // 2 号 bob 停用着
+		`INSERT INTO users (id, kind, username, password_hash, email, status, created_at, updated_at) VALUES (8, 'local', 'blank', '', '  ', 1, '2026-12-05T00:00:00Z', '')`,
+		// 同一个人的四个外部账号：早就不用的、正在用的、批准之后没登录过的、停用了的
+		`INSERT INTO users (id, kind, password_hash, email, status, created_at, updated_at, last_login_at) VALUES (31, 'social', '', 'lin@example.com', 1, '2026-01-01T00:00:00Z', '', '2026-06-01T00:00:00Z')`,
+		`INSERT INTO users (id, kind, password_hash, email, status, created_at, updated_at, last_login_at) VALUES (32, 'social', '', 'Lin@example.com', 1, '2026-12-05T00:00:00Z', '', '2026-12-28T00:00:00Z')`,
+		`INSERT INTO users (id, kind, password_hash, email, status, created_at, updated_at) VALUES (33, 'social', '', 'lin@example.com', 1, '2025-12-01T00:00:00Z', '')`,
+		`INSERT INTO users (id, kind, password_hash, email, status, created_at, updated_at, last_login_at) VALUES (34, 'social', '', 'lin@example.com', 0, '2025-12-01T00:00:00Z', '', '2026-12-29T00:00:00Z')`)
 	before := dump(t, db, `SELECT id, kind, username, role, status FROM users ORDER BY id`)
 	sessions, identities := dump(t, db, `SELECT * FROM auth_sessions ORDER BY id`), dump(t, db, `SELECT * FROM user_identities ORDER BY id`)
 	_, logs := loggertest.CaptureExport(t)
@@ -96,13 +101,13 @@ func TestMigrateMembers_SharedEmails(t *testing.T) {
 		t.Error("登录或外部身份变了")
 	}
 	if got := scalar(t, db, `SELECT group_concat(id || '=' || COALESCE(email, '-'), ' ') FROM (SELECT * FROM users WHERE kind <> 'service' ORDER BY id)`); got !=
-		"1=- 2=bob@example.com 4=eve@example.com 5=dana@example.com 6=- 7=- 8=-" {
+		"1=- 2=- 4=eve@example.com 5=dana@example.com 6=- 7=bob@example.com 8=- 31=- 32=lin@example.com 33=- 34=-" {
 		t.Errorf("邮箱归谁：%s", got)
 	}
 	if got := scalar(t, db, `SELECT upstream_email FROM users WHERE id = 7`); got != "BOB@example.com" {
 		t.Errorf("上游给的邮箱照原样留着：%q", got)
 	}
-	if text := logs.String(); !strings.Contains(text, "user_ids=\"[1 6 7]\"") || strings.Contains(strings.ToLower(text), "dana@") {
+	if text := logs.String(); !strings.Contains(text, "user_ids=\"[1 2 6 31 33 34]\"") || strings.Contains(strings.ToLower(text), "dana@") {
 		t.Errorf("日志要写明让出邮箱的是哪几个编号，不写邮箱：%s", text)
 	}
 }

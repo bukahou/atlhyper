@@ -53,7 +53,8 @@ CREATE TABLE users_rebuilt (
 	CHECK (kind = 'social' OR username IS NOT NULL OR (kind = 'local' AND email IS NOT NULL))
 );
 
--- 同一个邮箱有几个账号时只留一个有邮箱：外部账号先于本地的（它每次登录都要核对邮箱），再按先建的；⛔ 不合并、不删人
+-- 同一个邮箱有几个账号时只留一个有邮箱：外部账号先于本地的（它每次登录都要核对邮箱），启用的先于停用的，
+-- 再按最近登录过的（没登录过的在后），再按先建的；⛔ 不合并、不删人
 INSERT INTO users_rebuilt (id, kind, username, password_hash, display_name, email, email_verified, upstream, upstream_email, upstream_email_verified,
 	avatar_url, internal_id, role, status, registered_at, created_at, updated_at, last_login_at, last_login_ip)
 SELECT u.id, u.kind, u.username, u.password_hash, u.display_name,
@@ -69,8 +70,8 @@ SELECT u.id, u.kind, u.username, u.password_hash, u.display_name,
 	u.created_at, u.updated_at, u.last_login_at, u.last_login_ip
 FROM users u
 LEFT JOIN (
-	SELECT id, address, ROW_NUMBER() OVER (PARTITION BY address ORDER BY kind = 'social' DESC, created_at, id) AS place
-	FROM (SELECT id, kind, created_at, NULLIF(lower(trim(email)), '') AS address FROM users WHERE kind IN ('local', 'social'))
+	SELECT id, address, ROW_NUMBER() OVER (PARTITION BY address ORDER BY kind = 'social' DESC, status = 1 DESC, last_login_at DESC, created_at, id) AS place
+	FROM (SELECT id, kind, status, last_login_at, created_at, NULLIF(lower(trim(email)), '') AS address FROM users WHERE kind IN ('local', 'social'))
 	WHERE address IS NOT NULL
 ) k ON k.id = u.id AND k.place = 1;
 
