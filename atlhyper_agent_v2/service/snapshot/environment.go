@@ -45,6 +45,17 @@ func WithEnvironment(w *EnvironmentWatcher) SnapshotOption {
 	return func(s *snapshotService) { s.environment = w }
 }
 
+// attachWatched 在自己的循环里查的几样（集群底层、这个集群是什么样）：快照只取最近一轮的结果
+func (s *snapshotService) attachWatched(snapshot *cluster.ClusterSnapshot) {
+	if s.environment != nil {
+		snapshot.Environment = s.environment.Latest()
+	}
+	if s.platform != nil {
+		s.platform.UpdateTargets(snapshot)
+		snapshot.Platform = s.platform.Latest()
+	}
+}
+
 // Run 立即看一次，之后每 cluster.EnvironmentEvery 一次，直到 ctx 结束
 func (w *EnvironmentWatcher) Run(ctx context.Context) {
 	ticker := time.NewTicker(cluster.EnvironmentEvery)

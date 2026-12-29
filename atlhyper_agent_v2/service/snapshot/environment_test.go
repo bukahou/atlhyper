@@ -65,3 +65,17 @@ func TestEnvironmentWatcher_Unknown(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+// 快照带上最近一次看到的；没有接上时不带（主控按旧版处理）
+func TestAttachWatched(t *testing.T) {
+	w := NewEnvironmentWatcher(&fakeEnvironment{version: "v1.32.0"}, nil, CollectorSettings{}, nil)
+	w.CheckOnce(context.Background())
+	s := &snapshotService{}
+	WithEnvironment(w)(s)
+	var with, without cluster.ClusterSnapshot
+	s.attachWatched(&with)
+	(&snapshotService{}).attachWatched(&without)
+	if with.Environment == nil || with.Environment.Version != "v1.32.0" || without.Environment != nil {
+		t.Errorf("接上 %+v，没接上 %+v", with.Environment, without.Environment)
+	}
+}

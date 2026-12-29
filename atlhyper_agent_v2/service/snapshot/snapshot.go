@@ -274,13 +274,7 @@ func (s *snapshotService) Collect(ctx context.Context) (*cluster.ClusterSnapshot
 	// 统计每个 Namespace 的资源数量
 	s.calculateNamespaceResources(snapshot)
 
-	if s.environment != nil { // 同下，在自己的循环里看
-		snapshot.Environment = s.environment.Latest()
-	}
-	if s.platform != nil { // 检查在自己的循环里做，这里只取最近一轮的结果
-		s.platform.UpdateTargets(snapshot)
-		snapshot.Platform = s.platform.Latest()
-	}
+	s.attachWatched(snapshot)
 
 	// 生成摘要
 	snapshot.Summary = snapshot.GenerateSummary()
