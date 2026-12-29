@@ -21,12 +21,14 @@ const StaleAfter = 5 * time.Minute
 
 // State 一个集群此刻的判断
 type State struct {
-	// Broken 断着：来过指标，而最新一条数据超过 StaleAfter 了
+	// Broken 断着：来过指标，而最新一条数据超过 StaleAfter 了；或者一次都没查成过，这样超过 StaleAfter 了
 	Broken bool
 	// QueryFailed 断着是因为库查不了（假 = 查得到，只是没有新数据）
 	QueryFailed bool
-	// LastDataAt 知道的最新一条数据的时刻；不知道为零
+	// LastDataAt 知道的最新一条数据的时刻；不知道为零。NeverRead 时是从什么时候起查不了
 	LastDataAt time.Time
+	// NeverRead 库查不了，也不知道以前来没来过数据（存储一直没就绪，主控又刚启动）
+	NeverRead bool
 	// Since 从什么时候起一直是现在这个结论；中间有一阵没收到快照的（Agent 不在、主控刚启动）从重新收到算起
 	Since time.Time
 	// JudgedAt 最近一次判的时刻：太久以前的（没有新快照）不作数，见 Fresh
@@ -37,6 +39,8 @@ type State struct {
 	metricsSeen bool // 来过指标
 	// newest 最新一条数据的时刻，照集群自己的钟（LastDataAt 是换成主控的钟之后的）
 	newest time.Time
+	// failingFrom 从什么时候起一直查不了，照集群自己的钟；查得了为零
+	failingFrom time.Time
 }
 
 // Fresh 到 now 为止这个判断还作不作数：之后一直没收到快照的（Agent 失联、停推）不知道数据断没断
@@ -94,7 +98,7 @@ func judge(prev State, snap *cluster.ClusterSnapshot, now time.Time) State {
 	if snap.TelemetryNotInstalled() {
 		return State{NotInstalled: true}
 	}
-	s := State{newest: prev.newest, metricsSeen: prev.metricsSeen}
+	s := State{newest: prev.newest, metricsSeen: prev.metricsSeen, failingFrom: prev.failingFrom}
 	shift := time.Duration(0)
 	if snap != nil {
 		shift = clockdiff.Shift(snap.FetchedAt, now)
@@ -103,10 +107,13 @@ func judge(prev State, snap *cluster.ClusterSnapshot, now time.Time) State {
 	if snap != nil && snap.OTel != nil {
 		s.see(snap.OTel, there)
 	}
-	if !s.newest.IsZero() {
-		s.LastDataAt = s.newest.Add(shift)
-	}
 	s.Broken = s.metricsSeen && there.Sub(s.newest) > StaleAfter
+	switch {
+	case !s.newest.IsZero():
+		s.LastDataAt = s.newest.Add(shift)
+	case s.QueryFailed:
+		s.NeverRead, s.LastDataAt, s.Broken = true, s.failingFrom.Add(shift), there.Sub(s.failingFrom) > StaleAfter
+	}
 	s.QueryFailed = s.QueryFailed && s.Broken
 	return s
 }
@@ -121,7 +128,7 @@ func (s *State) see(otel *cluster.OTelSnapshot, now time.Time) {
 		}
 	}
 	if f := otel.Freshness; f != nil && !f.MetricsAt.IsZero() {
-		s.metricsSeen = true
+		s.metricsSeen, s.failingFrom = true, time.Time{}
 		latest(f.MetricsAt)
 		latest(f.TracesAt)
 		latest(f.LogsAt)
@@ -129,12 +136,16 @@ func (s *State) see(otel *cluster.OTelSnapshot, now time.Time) {
 	}
 	if i := slices.IndexFunc(otel.StaleSignals, func(k cluster.StaleKind) bool { return k.Kind == cluster.OTelSignalNodeMetrics }); i >= 0 {
 		s.QueryFailed = true
+		if s.failingFrom.IsZero() {
+			s.failingFrom = now
+		}
 		if at := otel.StaleSignals[i].LastSuccessAt; !at.IsZero() { // 主控重启之后靠它知道从什么时候起查不了
 			s.metricsSeen = true
 			latest(at)
 		}
 		return
 	}
+	s.failingFrom = time.Time{}
 	// 没报各信号的时刻（旧版 Agent、没有读系统表的权限）：节点指标与别的信号同时都没了才当没有新数据
 	s.metricsSeen = s.metricsSeen || len(otel.MetricsNodes) > 0
 	if len(otel.MetricsNodes) > 0 || len(otel.APMServices) > 0 || len(otel.RuntimeNow) > 0 || (otel.LogsSummary != nil && len(otel.LogsSummary.SeverityCounts) > 0) {

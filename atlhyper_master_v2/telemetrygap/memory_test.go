@@ -47,7 +47,13 @@ func TestObserve(t *testing.T) {
 		{"采集器停了", func(time.Time) *cluster.ClusterSnapshot { return dataAt(t0, t0.Add(-time.Minute)) }, true, false, t0},
 		{"指标停了，链路还在来", func(now time.Time) *cluster.ClusterSnapshot { return dataAt(t0, now) }, false, false, time.Time{}},
 		{"库查不了", func(time.Time) *cluster.ClusterSnapshot { return queriesFail(t0.Add(-20 * time.Second)) }, true, true, t0.Add(-20 * time.Second)},
-		{"库从一开始就查不了，从没来过数据", func(time.Time) *cluster.ClusterSnapshot { return queriesFail(time.Time{}) }, false, false, time.Time{}},
+		{"存储一直没就绪，也不知道以前来没来过数据", func(time.Time) *cluster.ClusterSnapshot { return queriesFail(time.Time{}) }, true, true, t0},
+		{"存储过了四分钟才就绪，还没有数据", func(now time.Time) *cluster.ClusterSnapshot {
+			if now.Before(t0.Add(4 * time.Minute)) {
+				return queriesFail(time.Time{})
+			}
+			return dataAt(time.Time{}, time.Time{})
+		}, false, false, time.Time{}},
 		{"刚装好，还没有数据", func(time.Time) *cluster.ClusterSnapshot { return dataAt(time.Time{}, time.Time{}) }, false, false, time.Time{}},
 		{"没有装遥测", func(time.Time) *cluster.ClusterSnapshot {
 			return &cluster.ClusterSnapshot{Telemetry: cluster.TelemetryNone}
@@ -83,6 +89,25 @@ func TestObserve(t *testing.T) {
 				t.Errorf("得 %+v，要断 = %v、查不了 = %v、最新一条 %v", got, tc.broken, tc.query, tc.lastData)
 			}
 		})
+	}
+}
+
+// 存储一直没就绪：以前来过数据的照旧写最后一条的时刻；不知道来没来过的说清楚这不是数据的时刻。查得了以后从头算
+func TestObserve_NeverRead(t *testing.T) {
+	down := func(time.Time) *cluster.ClusterSnapshot { return queriesFail(time.Time{}) }
+	m := NewMemory()
+	m.Observe("east", dataAt(t0, t0), t0)
+	if got := play(m, t0.Add(30*time.Second), 8*time.Minute, down); !got.Broken || got.NeverRead || !got.LastDataAt.Equal(t0) {
+		t.Errorf("以前来过数据的，得 %+v", got)
+	}
+	m = NewMemory()
+	if got := play(m, t0, 4*time.Minute, down); got.Broken || !got.NeverRead {
+		t.Errorf("还没满 %v 不算断，得 %+v", StaleAfter, got)
+	}
+	back := t0.Add(5 * time.Minute)
+	m.Observe("east", dataAt(time.Time{}, time.Time{}), back)
+	if got := play(m, back.Add(30*time.Second), 4*time.Minute, down); got.Broken || !got.LastDataAt.Equal(back.Add(30*time.Second)) {
+		t.Errorf("中间查得了一次，之后重新算起，得 %+v", got)
 	}
 }
 
