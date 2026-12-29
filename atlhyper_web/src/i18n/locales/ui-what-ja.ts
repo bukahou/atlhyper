@@ -29,6 +29,8 @@ export const whatJa: typeof whatZh = {
   operation: "主にエンドポイント {name}：現在 {now}、普段は {usual}",
   operationNew: "主にエンドポイント {name}：現在 {now}、これまで見たことのないエンドポイントです",
   operationSeldom: "主にエンドポイント {name}：現在 {now}、普段はほとんど使われず、これまで {times} 回だけです",
+  onlyOperation: "エンドポイント {name}（リクエストの {share}%）の {what}",
+  wholeServiceFine: "サービス全体の P95 には表れていません",
   services: "主に {list}",
   container: "コンテナ：{reason}",
   restarted: "コンテナが再起動しました",

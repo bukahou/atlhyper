@@ -18,6 +18,14 @@ type usual struct {
 // usualAt 一个服务在 now 这个时刻平时的样子；只用 before 之前就过完的小时（出事之后的坏值不当平时），
 // 不用 bad 那几段里的
 func (s *hourStore) usualAt(key string, now, before time.Time, bad ...span) *usual {
+	return usualFrom(func(h time.Time) (*hourOf, bool) {
+		t := s.table(h, now)
+		return t[key], t != nil
+	}, now, before, bad...)
+}
+
+// usualFrom 同 usualAt；at 给一个整点小时，known 为假 = 那个小时还没备好
+func usualFrom(at func(hour time.Time) (one *hourOf, known bool), now, before time.Time, bad ...span) *usual {
 	u, hour := &usual{above: map[int]float64{}}, now.UTC().Truncate(time.Hour)
 	inBad := func(h time.Time) bool { return slices.ContainsFunc(bad, func(s span) bool { return s.covers(h) }) }
 	for day := 1; day <= CompareDays; day++ {
@@ -27,12 +35,12 @@ func (s *hourStore) usualAt(key string, now, before time.Time, bad ...span) *usu
 			if h.Add(time.Hour).After(before) || inBad(h) {
 				continue
 			}
-			t := s.table(h, now)
-			if t == nil {
+			one, known := at(h)
+			if !known {
 				continue
 			}
 			read++
-			if one := t[key]; one != nil {
+			if one != nil {
 				group = append(group, one)
 			}
 		}
@@ -49,8 +57,8 @@ func (s *hourStore) usualAt(key string, now, before time.Time, bad ...span) *usu
 		if inBad(h) {
 			continue
 		}
-		if t := s.table(h, now); t != nil {
-			u.earlier = append(u.earlier, t[key])
+		if one, known := at(h); known {
+			u.earlier = append(u.earlier, one)
 		}
 	}
 	return u
@@ -165,6 +173,19 @@ func (u *usual) moreSlow(ms float64, since, until time.Time) (count func(reading
 		need = max(need, sum)
 	}
 	return func(r reading) float64 { return r.slower(ms) - usually*r.n }, need
+}
+
+// slowerShare 平时那几个小时合起来，比 ms 毫秒慢的占几成
+func (u *usual) slowerShare(ms float64) float64 {
+	slow, all := 0.0, 0.0
+	for _, day := range append(slices.Clone(u.sameTime), u.earlier) {
+		for _, h := range day {
+			if h != nil && enoughRequests(h) {
+				slow, all = slow+h.slower(ms), all+float64(h.stats.Count)
+			}
+		}
+	}
+	return slow / max(all, 1)
 }
 
 func enoughRequests(h *hourOf) bool { return h.stats.Count >= minHour }

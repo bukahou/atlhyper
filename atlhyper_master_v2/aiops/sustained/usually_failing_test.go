@@ -37,7 +37,7 @@ func TestUsuallyFailing(t *testing.T) {
 		}
 	}
 	restarted := NewTracker(hours)
-	restarted.Resume("c1", reportKey, aiops.MetricAPMHighErrorRate, broke)
+	restarted.Resume("c1", reportKey, aiops.MetricAPMHighErrorRate, nil, broke)
 	if restarted.UsuallyFailing("c1", reportKey, reportKey, 60, 18, broke.Add(5*time.Hour)) {
 		t.Error("重启后要接着和出事之前的平时比")
 	}

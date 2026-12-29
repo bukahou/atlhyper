@@ -121,13 +121,14 @@ function HowTheySignIn({ member: x, now }: { member: MemberListItem; now: Date }
   if (!x.registeredAt) return <Tag line>{m.notRegistered}</Tag>;
   const external = x.kind === "social";
   const unconfirmed = x.signInIssue === "email_unconfirmed";
-  const noCode = unconfirmed ? m.emailUnconfirmed : !external && !x.email ? m.noCodeByMail : null;
+  // 这一格最多四行，每行都要放得下：缘由鼠标停上去看
+  const noCode = unconfirmed ? { text: m.emailUnconfirmed, why: m.emailUnconfirmedWhy } : !external && !x.email ? { text: m.noCodeByMail, why: m.noCodeByMailWhy } : null;
   const shutOut = x.signInIssue === "email_changed" ? fill(m.emailChanged, { provider: providerName(x.upstream) }) : x.signInIssue === "provider_removed" ? m.providerRemoved : null;
   return (
     <span className="two">
       <span>{external ? providerName(x.upstream) : x.email && !unconfirmed ? m.loginEmail : m.loginUsername}</span>
       {!external && x.username && <small className="brk">{fill(m.usernameIs, { name: x.username })}</small>}
-      {shutOut ? <small className="warn">{shutOut}</small> : noCode ? <small className="long">{noCode}</small> : <small>{fill(m.registeredOn, { date: shortDate(x.registeredAt, now) })}</small>}
+      {shutOut ? <small className="warn">{shutOut}</small> : noCode ? <small title={noCode.why}>{noCode.text}</small> : <small>{fill(m.registeredOn, { date: shortDate(x.registeredAt, now) })}</small>}
       {x.lockedUntil && <small className="warn">{fill(m.lockedUntil, { time: shortDateTime(x.lockedUntil, now) })}</small>}
     </span>
   );

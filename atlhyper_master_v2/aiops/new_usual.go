@@ -111,10 +111,13 @@ type NewUsualDetail struct {
 type NewUsualKey struct {
 	EntityKey string `json:"entityKey"`
 	Metric    string `json:"metric"`
+	Operation string `json:"operation,omitempty"` // 说的只是一个接口时是哪一个（WorseThanUsual.Alone）
 }
 
 // Key 这一项是哪一项
-func (i NewUsualItem) Key() NewUsualKey { return NewUsualKey{EntityKey: i.EntityKey, Metric: i.Metric} }
+func (i NewUsualItem) Key() NewUsualKey {
+	return NewUsualKey{EntityKey: i.EntityKey, Metric: i.Metric, Operation: i.Usual.Alone()}
+}
 
 // SeenAll 现在的几项提交的人是不是都看到过（后来又多出来的不能替他认）
 func SeenAll(now []NewUsualItem, seen []NewUsualKey) bool {

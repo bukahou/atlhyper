@@ -109,7 +109,7 @@ func (r HappenedRecord) Seen(h *Happened) (HappenedRecord, bool) {
 // keepOperation 这一轮说不出主要是哪个接口（数在线上下晃、主控刚重启）、上一次说得出的：沿用上一次的
 func (h *Happened) keepOperation(was *Happened) {
 	if h.Problem == nil || h.Problem.Usual == nil || h.Problem.Usual.Operation != nil || was.Problem == nil || was.Problem.Usual == nil ||
-		was.Problem.Usual.Operation == nil || was.Problem.Signal != h.Problem.Signal {
+		was.Problem.Usual.Operation == nil || was.Problem.Signal != h.Problem.Signal || was.Problem.Usual.OnlyOperation != h.Problem.Usual.OnlyOperation {
 		return
 	}
 	problem, usual := *h.Problem, *h.Problem.Usual
@@ -125,13 +125,17 @@ func (h *Happened) sameKind(o *Happened) bool {
 	return a.Kind == b.Kind && a.Signal == b.Signal && (a.Number == nil) == (b.Number == nil) && (a.Number == nil || a.Number.Unit == b.Number.Unit)
 }
 
-// worseThan 同一种问题里这一份更重：断的副本更多；一样多时数更坏（请求量是越少越坏）
+// worseThan 同一种问题里这一份更重：断的副本更多；整个服务都慢了比只有一个接口慢更重（两边的数不是同一样东西的，不拿来比）；
+// 都一样时数更坏（请求量是越少越坏）
 func (h *Happened) worseThan(o *Happened) bool {
 	if h == nil || o == nil {
 		return h != nil
 	}
 	if left, was := h.left(), o.left(); left != was {
 		return left < was
+	}
+	if one, other := WhatOf(h).OnlyOperation, WhatOf(o).OnlyOperation; one != other {
+		return other
 	}
 	a, b := WhatOf(h).Number, WhatOf(o).Number
 	if a == nil || b == nil || a.Now == nil || b.Now == nil || a.Unit != b.Unit {

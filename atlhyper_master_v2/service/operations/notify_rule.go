@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/common/logger"
 )
 
 // ==================== 路由规则 ====================
@@ -112,7 +113,7 @@ func (s *NotifyService) CreateNotifySilence(ctx context.Context, req *model.Crea
 	if err := s.repos.Silences.Create(ctx, silence); err != nil {
 		return 0, err
 	}
-	notifyLog.Info("静默已创建", "id", silence.ID, "cluster", silence.ClusterID, "createdBy", createdBy)
+	notifyLog.Info("静默已创建", "id", silence.ID, "cluster", silence.ClusterID, logger.KeyActor, createdBy)
 	return silence.ID, nil
 }
 

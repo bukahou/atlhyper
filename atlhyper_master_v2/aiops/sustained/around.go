@@ -111,14 +111,14 @@ func (a *arrival) quietSince(last, now time.Time) time.Duration {
 // moved 少掉的请求有一半以上出现在同一个命名空间里别的服务上（切到了新版本的服务）
 func (c *clusterTrack) moved(tr *track, now time.Time) bool {
 	id, _ := aiops.ParseServiceKey(tr.key)
-	usually, _ := c.usualOf(kindOfService{tr.key, KindRequests}, tr.kinds[KindRequests], now).before()
+	usually, _ := c.usualOf(kindOfService{key: tr.key, kind: KindRequests}, tr.kinds[KindRequests], now).before()
 	lost, gained := usually-tr.ratePerSecond(), 0.0
 	for _, key := range slices.Sorted(maps.Keys(c.tracks)) { // 小数按同样的次序加
 		other := c.tracks[key]
 		if oid, _ := aiops.ParseServiceKey(key); key == tr.key || oid.Namespace != id.Namespace || len(other.ring) == 0 {
 			continue
 		}
-		busiest, rate := c.usualOf(kindOfService{key, KindRequests}, nil, now).busiest(), other.traffic().perSecond
+		busiest, rate := c.usualOf(kindOfService{key: key, kind: KindRequests}, nil, now).busiest(), other.traffic().perSecond
 		if rate >= movedTimes*busiest {
 			gained += rate - busiest
 		}
@@ -151,8 +151,11 @@ func (c *clusterTrack) explain(r Round) {
 				below = func(callee *track, kind Kind) *episode { return callee.kinds[kind].open() }
 			}
 			switch Kind(kind) {
-			case KindErrors, KindLatency:
-				e.explained = c.fromCallee(tr, e, Kind(kind), r, below)
+			case KindErrors:
+				e.explained = c.fromCallee(tr, e, KindErrors, r, below)
+			case KindLatency:
+				// 被调用的只有一个接口慢，那个接口看满了时间才算它带的：它要等得更久，不能为了等它晚说调用方；已经说过的也不收回
+				e.explained = c.fromCallee(tr, e, KindLatency, r, below) || !e.told && c.fromCallee(tr, e, KindLatency, r, slowOperationOf)
 			case KindLogs:
 				e.explained = c.loggingCallee(tr, e, r, below)
 			case KindRequests:
@@ -163,7 +166,27 @@ func (c *clusterTrack) explain(r Round) {
 				}
 			}
 		}
+		for _, op := range tr.slowOperations() {
+			if e := op.episode.open(); e != nil { // 说过的不收回：收掉会写成已恢复
+				e.explained = !e.told && c.fromCallee(tr, e, KindLatency, r, slowSomewhere)
+			}
+		}
 	}
+}
+
+// slowOperationOf 被调用的服务里看满了时间的那个慢接口；没有为 nil
+func slowOperationOf(callee *track, _ Kind) *episode {
+	_, e := callee.slowest(func(e *episode) bool { return e.confirmed && !e.quiet })
+	return e
+}
+
+// slowSomewhere 被调用的服务慢了：整个都慢的那一段，没有的话是慢得最多的那个接口
+func slowSomewhere(callee *track, _ Kind) *episode {
+	if e := callee.kinds[KindLatency].open(); e != nil {
+		return e
+	}
+	_, e := callee.slowest(func(*episode) bool { return true })
+	return e
 }
 
 // explains 被调用方的这一段（below，可以为 nil）是不是与调用方的 e 同一回事：没有比它晚开始多久，现在还差着或刚好不久

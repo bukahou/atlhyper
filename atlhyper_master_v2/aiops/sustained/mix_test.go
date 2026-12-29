@@ -145,9 +145,35 @@ func TestOperationHours_ReadInPieces(t *testing.T) {
 	if u := all["GET /items/1"]; u == nil || u.requests != 2400 || m.asked != 24 {
 		t.Errorf("二十四个小时合起来：得 %+v，问过 %d 次", u, m.asked)
 	}
+	// 各接口和自己平时比的那一份另算，不占上面的
+	h.operations.nextRound(now)
+	for back := range operationHoursPerRound {
+		if _, _, waiting := h.operationsAt(simEpoch.Add(time.Duration(back)*time.Hour), keyOf("app-1"), now, &h.operations.ownLeft); waiting {
+			t.Fatalf("第 %d 个就不让读了", back)
+		}
+	}
+	if h.operations.left != operationHoursPerRound || h.operations.ownLeft != 0 {
+		t.Errorf("还能读 %d、%d 个", h.operations.left, h.operations.ownLeft)
+	}
 	h.operations.nextRound(now.Add(time.Hour))
 	if len(h.operations.hours) != 0 {
 		t.Errorf("一个小时没人用，还留着 %d 个小时", len(h.operations.hours))
+	}
+}
+
+// 刚过去的那个小时还没备好：过一分钟再问，备好了就用得上；没备好的不占份额
+func TestOperationHours_AsksAgain(t *testing.T) {
+	c := newSimCluster(t, shopWithLogin(0.04))
+	h, hour := newHourStore("east", c), c.now.Truncate(time.Hour)
+	c.now = hour.Add(time.Hour + 5*time.Minute)
+	h.operations.nextRound(c.now)
+	if _, known, _ := h.operationsAt(hour, keyOf("cart"), c.now, &h.operations.left); known || h.operations.left != operationHoursPerRound {
+		t.Errorf("还没备好：known=%v，还能读 %d 个", known, h.operations.left)
+	}
+	c.now = c.now.Add(6 * time.Minute)
+	h.operations.nextRound(c.now)
+	if rows, known, _ := h.operationsAt(hour, keyOf("cart"), c.now, &h.operations.left); !known || len(rows) != 3 {
+		t.Errorf("备好了：known=%v，%d 行", known, len(rows))
 	}
 }
 

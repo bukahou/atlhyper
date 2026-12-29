@@ -26,7 +26,7 @@ type Finding struct {
 	P99Ms       float64 // 现在的 P99（毫秒）
 	// OwnFault 它调用的早就坏着、没再变差，它晚了一刻钟以上才坏：不是那一处带的，是它自己的事
 	OwnFault bool
-	// ByMinute 按每分钟的数看着的：真的从哪一刻坏起、好没好都知道（BadSpan）
+	// ByMinute 真的从哪一刻坏起、好没好都知道（BadSpan）：按每分钟的数看着的，与单独慢的那个接口（按前后几份合计推的）
 	ByMinute bool
 }
 
@@ -40,6 +40,16 @@ func (c *clusterTrack) findings() []Finding {
 			}
 			e.told = true
 			out = append(out, tr.finding(Kind(kind), e))
+		}
+		if slices.ContainsFunc(out, func(f Finding) bool { return f.Service == tr.key && f.Kind == KindLatency }) {
+			continue // 整个服务都慢了：说整个服务
+		}
+		// 整个服务刚好的时候，各接口那一刻钟里还留着前面慢的那些：没说过的要有新证据才说
+		if _, e := tr.slowest(func(e *episode) bool {
+			return e.confirmed && !e.quiet && !e.explained && (e.told || !e.held && !e.easing)
+		}); e != nil {
+			e.told = true
+			out = append(out, tr.finding(KindLatency, e))
 		}
 	}
 	slices.SortFunc(out, compareFindings)

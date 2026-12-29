@@ -102,7 +102,7 @@ func (h *PlansHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	// 对象在请求体里：与容量页建方案（路径上的命名空间 + 类型/名字）同一种写法交给审计
 	middleware.RecordAuditTarget(r.Context(), in.Change.Target.Namespace, strings.ToLower(in.Change.Target.Kind)+"/"+in.Change.Target.Name)
-	plan, err := h.planner.ProposeChange(r.Context(), in.ClusterID, model.PlanSourceManual, in.Change, actorOf(r))
+	plan, err := h.planner.ProposeChange(r.Context(), in.ClusterID, model.PlanSourceManual, in.Change, recordedActor(r))
 	if errors.Is(err, model.ErrPlanInvalid) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 		return
@@ -129,7 +129,7 @@ func (h *PlansHandler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *PlansHandler) Approve(w http.ResponseWriter, r *http.Request) {
 	h.reply(w, r, func(id string) (*model.ActionPlan, error) {
 		p := middleware.GetPrincipal(r.Context())
-		plan, err := h.planner.Approve(r.Context(), id, model.PlanActor{UserID: p.UserID, Name: actorOf(r)})
+		plan, err := h.planner.Approve(r.Context(), id, model.PlanActor{UserID: p.UserID, Name: recordedActor(r)})
 		if err == nil && plan.ApprovalGaps != nil {
 			if b, merr := json.Marshal(plan.ApprovalGaps); merr == nil {
 				middleware.RecordAuditPlanGaps(r.Context(), string(b)) // 批准那一刻缺的几项（人批准照常执行）
@@ -150,12 +150,14 @@ func (h *PlansHandler) Approve(w http.ResponseWriter, r *http.Request) {
 
 // Keep POST /api/v2/plans/{id}/keep：只要方案，不执行
 func (h *PlansHandler) Keep(w http.ResponseWriter, r *http.Request) {
-	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Keep(r.Context(), id, actorOf(r)) })
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Keep(r.Context(), id, recordedActor(r)) })
 }
 
 // Withdraw POST /api/v2/plans/{id}/withdraw：撤回批准了、指令还没被 Agent 取走的方案；已被取走时 409 plan_command_taken
 func (h *PlansHandler) Withdraw(w http.ResponseWriter, r *http.Request) {
-	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Withdraw(r.Context(), id, actorOf(r)) })
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) {
+		return h.planner.Withdraw(r.Context(), id, recordedActor(r))
+	})
 }
 
 // maxPlanVerifyBody 核实的请求体上限
@@ -171,7 +173,9 @@ func (h *PlansHandler) Verify(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格（要 outcome 与 note）")
 		return
 	}
-	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Verify(r.Context(), id, actorOf(r), in) })
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) {
+		return h.planner.Verify(r.Context(), id, recordedActor(r), in)
+	})
 }
 
 // boolQuery 布尔的查询参数；不带为 false
@@ -182,9 +186,18 @@ func boolQuery(v string) (bool, error) {
 	return strconv.ParseBool(v)
 }
 
+// actorOf 页面上才看得到的「谁」（设置是谁改的、复盘是谁确认的）。会给到模型、通知的用 recordedActor
 func actorOf(r *http.Request) string {
 	if name, ok := middleware.GetActorName(r.Context()); ok && name != "" {
 		return name
+	}
+	return "unknown"
+}
+
+// recordedActor 记进库里、之后会给到模型与通知的「谁」（方案、调查）：没有名字的人是编号，网页的接口交出去时换成邮箱
+func recordedActor(r *http.Request) string {
+	if p := middleware.GetPrincipal(r.Context()); !p.IsGuest() && p.OutsideName != "" {
+		return p.OutsideName
 	}
 	return "unknown"
 }
@@ -242,7 +255,7 @@ func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id 
 
 // redactPlan 按看的人的权限裁掉操作人、AI 写的标题与理由、抓剖析的结论（含函数名）
 func redactPlan(r *http.Request, p *model.ActionPlan) *model.ActionPlan {
-	return p.Redacted(CanSeeOperators(r), CanSeeAIReasoning(r), callerCan(r, middleware.PermProfilesRead))
+	return p.WithOperatorNames(middleware.NamesForPages(r.Context())).Redacted(CanSeeOperators(r), CanSeeAIReasoning(r), callerCan(r, middleware.PermProfilesRead))
 }
 
 // RequesterOf 登录主体作为 AI 调用的下发者（审计与指令历史里的「谁」）；没识别出用户时按 AtlHyper 自己记

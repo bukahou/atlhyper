@@ -68,3 +68,38 @@ func TestNameReserved(t *testing.T) {
 		}
 	}
 }
+
+// 名字就是一个邮箱的（有的登录服务把邮箱当名字给）、写得像编号的，当成没有名字：外面写自己的编号，里面写自己的邮箱
+func TestUserLabel_NameThatIsNotAName(t *testing.T) {
+	for name, display := range map[string]string{"自己的邮箱": "dana@example.com", "大小写不同": "Dana@Example.com", "另一个邮箱": "d.lee@corp.example", "别人的编号": "#1"} {
+		u := &User{ID: 12, Kind: UserKindSocial, DisplayName: display, Upstream: "google", Email: "dana@example.com"}
+		if u.Label() != "#12 (google)" || u.FriendlyLabel() != "#12 (google)" || u.LabelInside() != "dana@example.com (google)" {
+			t.Errorf("%s：外面 %q、里面 %q", name, u.Label(), u.LabelInside())
+		}
+	}
+	old := &User{ID: 12, Kind: UserKindSocial, Username: "dana@example.com", Upstream: "google", Email: "dana@example.com"}
+	if old.Label() != "#12 (google)" {
+		t.Errorf("以前建的、用户名就是邮箱的：%q", old.Label())
+	}
+	local := &User{ID: 12, Kind: UserKindLocal, DisplayName: "dana@example.com", Email: "dana@example.com"}
+	if local.Label() != "#12" || local.FriendlyLabel() != "#12" || local.LabelInside() != "dana@example.com" {
+		t.Errorf("本地账号：%q %q %q", local.Label(), local.FriendlyLabel(), local.LabelInside())
+	}
+	if at := (&User{ID: 12, Kind: UserKindSocial, DisplayName: "Dana @ Ops", Upstream: "google"}).Label(); at != "Dana @ Ops (google)" {
+		t.Errorf("名字里只是有个 @：%q", at)
+	}
+}
+
+// 记进库里的编号认得回是谁；别的写法不是编号
+func TestNumberedLabel(t *testing.T) {
+	for _, u := range []*User{{ID: 12, Kind: UserKindLocal, Email: "a@example.com"}, {ID: 7, Kind: UserKindSocial, Upstream: "google"}, {ID: 7, Kind: UserKindSocial}} {
+		if id, ok := NumberedLabel(u.Label()); !ok || id != u.ID {
+			t.Errorf("%q：得 %d %v", u.Label(), id, ok)
+		}
+	}
+	for _, label := range []string{"", "alice", "Alice (#12)", "Alice (google)", "atlhyper", "#", "#12 on call", "#12 (a) (b)", "#99999999999999999999"} {
+		if id, ok := NumberedLabel(label); ok {
+			t.Errorf("%q 不是编号，得 %d", label, id)
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package sustained
 
 import (
+	"cmp"
 	"slices"
 	"time"
 
@@ -8,6 +9,9 @@ import (
 )
 
 // accepting.go 认下、撤回，与主控重启之后放回来
+
+// mostOperations 一次最多认几个接口（拖累最多的几个）：一起里能认的一共 16 项
+const mostOperations = 8
 
 // Current 一个实体现在在变差的几种，含看出来是被调用的服务带的、错误率过了固定的线的
 func (t *Tracker) Current(clusterID, entity string, now time.Time) []Finding {
@@ -28,6 +32,18 @@ func (t *Tracker) Current(clusterID, entity string, now time.Time) []Finding {
 		for kind, e := range tr.kinds {
 			if e = e.open(); e != nil && e.confirmed && !e.quiet && e.last.usual.Now != nil {
 				out = append(out, tr.finding(Kind(kind), e))
+			}
+		}
+		if e := tr.kinds[KindLatency].open(); e == nil || !e.confirmed || e.quiet { // 整个服务没变慢：慢的几个接口各是一项
+			var slow []*episode
+			for _, op := range tr.slowOperations() {
+				if e := op.episode.open(); e != nil && e.confirmed && !e.quiet && e.last.usual.Now != nil {
+					slow = append(slow, e)
+				}
+			}
+			slices.SortStableFunc(slow, func(a, b *episode) int { return cmp.Compare(b.last.extra, a.last.extra) })
+			for _, e := range slow[:min(len(slow), mostOperations)] {
+				out = append(out, tr.finding(KindLatency, e))
 			}
 		}
 		if e := tr.kinds[KindErrors]; e == nil || !e.confirmed && e.accepted == nil {
@@ -55,8 +71,15 @@ func (t *Tracker) Accept(rows []aiops.NewUsual) {
 		if !ok || tr == nil {
 			continue
 		}
-		if e := tr.kinds[kind].open(); e != nil && e.confirmed {
+		if name := row.Numbers.Alone(); name != "" {
+			if op := tr.slow[name]; op != nil && op.episode.open() != nil {
+				op.episode.open().accepted = levelOf(row)
+			}
+		} else if e := tr.kinds[kind].open(); e != nil && e.confirmed {
 			e.accepted = levelOf(row)
+			if kind == KindLatency {
+				tr.forgetOperations()
+			}
 		} else if kind == KindErrors {
 			c.acceptOver(tr, levelOf(row), row.AcceptedAt)
 		}
@@ -66,6 +89,17 @@ func (t *Tracker) Accept(rows []aiops.NewUsual) {
 		case KindLatency:
 			delete(c.over, row.EntityKey)
 		}
+	}
+}
+
+// forgetOperations 整个服务的快慢被认下了：各接口在变慢的几段放下，从现在起按最近这几天的样子重新看 —— 那里头已经有认下的水平了
+func (t *track) forgetOperations() {
+	for _, op := range t.slow {
+		slot := &op.episode
+		for *slot != nil && (*slot).accepted != nil {
+			slot = &(*slot).beyond
+		}
+		*slot = nil
 	}
 }
 
@@ -124,7 +158,7 @@ func (t *Tracker) LoadAccepted(rows []aiops.NewUsual) {
 		case "":
 			c.accepted = append(c.accepted, row)
 		case aiops.NewUsualReturned:
-			at := kindOfService{row.ServiceKey, kind}
+			at := kindOfService{row.ServiceKey, kind, row.Numbers.Alone()}
 			c.bad[at] = append(c.bad[at], span{row.Numbers.Since, row.EndedAt})
 		}
 	}
@@ -155,7 +189,12 @@ func (c *clusterTrack) adoptAccepted() {
 		if tr == nil {
 			tr = c.track(row.ServiceKey, row.EntityKey)
 		}
-		tr.put(kind, &episode{since: row.Numbers.Since, lastWorse: row.Numbers.Since, confirmed: true, held: true, told: true, accepted: levelOf(row)})
+		e := &episode{since: row.Numbers.Since, lastWorse: row.Numbers.Since, confirmed: true, held: true, told: true, accepted: levelOf(row)}
+		if row.Numbers.Alone() != "" {
+			tr.resumeOperation(row.Numbers.Operation, e)
+		} else {
+			e.put(&tr.kinds[kind])
+		}
 	}
 	c.accepted = nil
 }

@@ -51,3 +51,23 @@ func TestSpread_OwnRowSaysTheRecordedTimes(t *testing.T) {
 		}
 	}
 }
+
+// 慢的只是一个接口：整个服务的曲线看不出来，画起止、不画曲线，也不拿那个接口平时的数当整个服务的平时
+func TestSpread_OnlyOneEndpointSlow(t *testing.T) {
+	usual := 1700.0
+	what := &aiops.IncidentWhat{Kind: aiops.WhatSlow, Signal: aiops.SignalAPMLatency, OnlyOperation: true, Operation: &aiops.WorseOperation{Name: "POST /login", Now: 3600, Usual: &usual},
+		Number: &aiops.WhatNumber{Unit: aiops.UsualMs, Usual: &usual, Bound: aiops.UsualMost}}
+	build := func(only bool) *model.IncidentChain {
+		w := *what
+		w.OnlyOperation = only
+		c := spreadChain(40, serviceLane("user", model.ChainRoleRoot, model.ChainHealthProblem, curve(40, 45, 8, 420, 1170, 980, 45, 45, 45, 45, 900, 640)))
+		WithSpread(c, &aiops.IncidentDetail{Incident: aiops.Incident{TimesReal: true, State: aiops.StateIncident, StartedAt: spreadStart, CreatedAt: spreadStart, SubjectName: "user", SubjectType: "service", What: &w}}, SpreadFacts{Now: spreadStart.Add(time.Hour)})
+		return c
+	}
+	if row := build(true).Spread.Rows[0]; row.Shape != model.SpreadBand || row.Metric != nil || row.Usual != nil {
+		t.Errorf("只有一个接口慢：%+v", row)
+	}
+	if row := build(false).Spread.Rows[0]; row.Metric == nil {
+		t.Errorf("整个服务慢的照旧画曲线：%+v", row)
+	}
+}

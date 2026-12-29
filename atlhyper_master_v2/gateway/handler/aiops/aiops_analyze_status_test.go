@@ -58,11 +58,11 @@ func TestAnalyzeHandler_AlreadyRunning(t *testing.T) {
 	}
 }
 
-// 补充说明后重新调查：说明去掉首尾空白后交给分析，带上登录的人；超长、多余字段、空编号一律 400，不起分析
+// 补充说明后重新调查：说明去掉首尾空白后交给分析，带上登录的人（写进提示词，没有名字的是编号；审计里照旧写邮箱）；超长、多余字段、空编号一律 400，不起分析
 func TestAnalyzeHandler_Note(t *testing.T) {
 	serve := func(f *fakeTrigger, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/api/v2/aiops/ai/analyze", strings.NewReader(body))
-		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 3, Name: "alice", Level: middleware.RoleOperator}))
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 3, Name: "alice@example.com", OutsideName: "#3", Level: middleware.RoleOperator}))
 		rec := httptest.NewRecorder()
 		newTriggerHandler(f).AnalyzeHandler(rec, req)
 		return rec
@@ -71,11 +71,11 @@ func TestAnalyzeHandler_Note(t *testing.T) {
 	if rec := serve(f, `{"incidentId":"inc-1","note":"  这是测试对象，dd 是故意的  "}`); rec.Code != http.StatusOK {
 		t.Fatalf("带说明：%d %s", rec.Code, rec.Body)
 	}
-	if f.last.Requester == nil || *f.last.Requester != toolbase.UserActor(3, "alice", middleware.RoleOperator) {
+	if f.last.Requester == nil || *f.last.Requester != toolbase.UserActor(3, "alice@example.com", middleware.RoleOperator) {
 		t.Errorf("发起的人（下发者）：%+v", f.last.Requester)
 	}
 	f.last.Requester = nil
-	if f.last != (enricher.AnalysisRequest{IncidentID: "inc-1", Trigger: enricher.TriggerManual, RequestedBy: "alice", Note: "这是测试对象，dd 是故意的"}) {
+	if f.last != (enricher.AnalysisRequest{IncidentID: "inc-1", Trigger: enricher.TriggerManual, RequestedBy: "#3", Note: "这是测试对象，dd 是故意的"}) {
 		t.Errorf("交给分析的：%+v", f.last)
 	}
 	ok := strings.Repeat("长", enricher.MaxAnalysisNote)

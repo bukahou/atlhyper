@@ -171,6 +171,8 @@ func tellsBroken(l *model.ChainLane, w *aiops.IncidentWhat) bool {
 	switch l.Type {
 	case "external":
 		return false
+	case "service": // 慢的只是一个接口时，整个服务的曲线看不出来
+		return w == nil || !w.OnlyOperation || l.Linked != nil || spreadRole(l) != model.SpreadSource
 	case "pod":
 		return w != nil && (w.Kind == aiops.WhatMemoryKilled || w.Kind == aiops.WhatMemoryFilling || w.Signal == aiops.SignalResource)
 	case "node":

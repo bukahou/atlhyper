@@ -31,6 +31,8 @@ export const whatZh = {
   operation: "主要是接口 {name}：现在 {now}，平时 {usual}",
   operationNew: "主要是接口 {name}：现在 {now}，以前没见过这个接口",
   operationSeldom: "主要是接口 {name}：现在 {now}，平时很少用，之前只来过 {times} 次",
+  onlyOperation: "接口 {name}（占请求的 {share}%）的 {what}",
+  wholeServiceFine: "整个服务的 P95 看不出变慢",
   services: "主要来自 {list}",
   container: "容器{reason}",
   restarted: "容器重启了",

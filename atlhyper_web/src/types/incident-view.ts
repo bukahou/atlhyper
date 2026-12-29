@@ -94,6 +94,8 @@ export interface WorseThanUsual {
   since: string;
   /** 主要是哪个接口比它自己平时差（占请求几成、现在、它自己平时）；说不出是哪个时没有 */
   operation?: components["schemas"]["AIOpsWorseThanUsual"]["operation"] | null;
+  /** 整个服务的 P95 没变，慢的只是 operation 这一个接口：几个数都是它的 */
+  onlyOperation?: boolean;
 }
 
 /** 成员：与 entities 一一对应，补上当前快照里的状态 */

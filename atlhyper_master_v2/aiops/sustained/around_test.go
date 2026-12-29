@@ -191,7 +191,7 @@ func TestWorse_IsNotLearnedAsUsual(t *testing.T) {
 		}
 	}
 	w.tracker = NewTracker(w.tracker.reader) // 主控重启
-	w.tracker.Resume("east", keyOf("orders"), aiops.MetricSustainedLatency, since)
+	w.tracker.Resume("east", keyOf("orders"), aiops.MetricSustainedLatency, nil, since)
 	want(t, "重启后第一轮", w.pass(simSlot), "map[orders:[1]]")
 	want(t, "重启一小时后", w.pass(time.Hour), "map[orders:[1]]")
 	w.ms["orders"] = 100

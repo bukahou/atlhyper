@@ -11,7 +11,7 @@ import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { levelText, newUsualText, worseText } from "@/lib/incident/worse-than-usual";
+import { aloneOf, levelText, newUsualText, worseText } from "@/lib/incident/worse-than-usual";
 import { incidentNewUsualMutation } from "@/queries/aiops";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -64,7 +64,7 @@ export function NewUsualItem({ x, now }: { x: IncidentDetail; now: Date }) {
               pending={m.isPending}
               onConfirm={() =>
                 m.mutate(
-                  { kind: "accept", items: v.items.map((i) => ({ entityKey: i.entityKey, metric: i.metric, now: i.usual.now ?? 0 })) },
+                  { kind: "accept", items: v.items.map((i) => ({ entityKey: i.entityKey, metric: i.metric, operation: aloneOf(i.usual)?.name, now: i.usual.now ?? 0 })) },
                   {
                     onSuccess: () => {
                       toast(s.done);
@@ -80,7 +80,7 @@ export function NewUsualItem({ x, now }: { x: IncidentDetail; now: Date }) {
           <p>{s.confirm.items}</p>
           <ul>
             {v.items.map((i) => (
-              <li key={`${i.entityKey}|${i.metric}`}>{worseText(i.usual, worse, units, time(i.usual.since))}</li>
+              <li key={`${i.entityKey}|${i.metric}|${aloneOf(i.usual)?.name ?? ""}`}>{worseText(i.usual, worse, units, time(i.usual.since))}</li>
             ))}
           </ul>
           <p>{s.confirm.rules}</p>

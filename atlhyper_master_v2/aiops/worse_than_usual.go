@@ -69,6 +69,8 @@ type WorseThanUsual struct {
 	Accepted *float64 `json:"accepted,omitempty"`
 	// Operation 主要是哪个接口比自己平时差（错误率、延迟）；说不出是哪一个时为 nil
 	Operation *WorseOperation `json:"operation,omitempty"`
+	// OnlyOperation 整个服务的 P95 没变，慢的只是 Operation 这一个接口：上面几个数都是它的，不是整个服务的
+	OnlyOperation bool `json:"onlyOperation,omitempty"`
 }
 
 // WorseOperation 一个比自己平时差的接口；Now、Usual 的单位同上面那几个数
@@ -81,6 +83,14 @@ type WorseOperation struct {
 	Usual *float64 `json:"usual"`
 	// Seldom 平时很少用、说不出平时多少的：之前一共只来过几次；没见过为 0
 	Seldom int `json:"seldom,omitempty"`
+}
+
+// Alone 慢的只是一个接口时是哪一个（OnlyOperation）；说的是整个服务、没有时为空串
+func (u *WorseThanUsual) Alone() string {
+	if u == nil || !u.OnlyOperation || u.Operation == nil {
+		return ""
+	}
+	return u.Operation.Name
 }
 
 // JSON 存库用；nil 为空串
@@ -133,10 +143,10 @@ func (u *WorseThanUsual) Words() string { return u.WordsIn(wording.Of(wording.De
 func (u *WorseThanUsual) WordsIn(c *wording.Copy) string {
 	t, unit := &c.Summary, string(u.Unit)
 	if u.Now == nil {
-		return wording.Fill(t.WorseOnly, "item", t.WorseItem[unit])
+		return wording.Fill(t.WorseOnly, "item", u.whose(c, t.WorseItem[unit]))
 	}
 	amount := func(v float64) string { return wording.Fill(t.WorseAmount[unit], "v", u.number(v)) }
-	now := wording.Fill(t.WorseNow[unit], "v", u.number(*u.Now))
+	now := u.whose(c, wording.Fill(t.WorseNow[unit], "v", u.number(*u.Now)))
 	if u.Accepted != nil {
 		return wording.Fill(t.WorseThan, "now", now, "usual", wording.Fill(t.WorseAccepted, "v", amount(*u.Accepted)))
 	}
@@ -165,9 +175,27 @@ func (u *WorseThanUsual) usualWords(c *wording.Copy) string {
 func (u *WorseThanUsual) LevelIn(c *wording.Copy) string {
 	t, unit := &c.Summary, string(u.Unit)
 	if u.Now == nil {
-		return t.WorseItem[unit]
+		return u.whose(c, t.WorseItem[unit])
 	}
-	return wording.Fill(t.WorseNow[unit], "v", u.number(*u.Now))
+	return u.whose(c, wording.Fill(t.WorseNow[unit], "v", u.number(*u.Now)))
+}
+
+// whose 说的只是一个接口时，写明是哪个接口、占请求的百分之几；说的是整个服务时原样
+func (u *WorseThanUsual) whose(c *wording.Copy, what string) string {
+	name := u.Alone()
+	if name == "" {
+		return what
+	}
+	return wording.Fill(c.Now.OnlyOperation, "operation", name, "share", shareNumber(u.Operation.SharePercent), "what", what)
+}
+
+// shareNumber 占百分之几：不到 1 的写一位小数，其余写整数（与页面同一套位数）
+func shareNumber(percent float64) string {
+	digits := 0
+	if percent < 1 {
+		digits = 1
+	}
+	return strings.TrimSuffix(fmt.Sprintf("%.*f", digits, percent), ".0")
 }
 
 // AsOfThen 一句话后面写明说的是什么时候的情况；numbersAt 为零值时原样

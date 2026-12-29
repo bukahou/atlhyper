@@ -192,7 +192,7 @@ func (r *Router) Handler() http.Handler {
 	r.registerRoutes()
 	limitBody := middleware.LimitBody(maxRequestBodyBytes())
 	rateLimit := middleware.RateLimitByClientIP(positiveOr(config.GlobalConfig.Server.RateLimitPerMinute, 3000), config.GlobalConfig.Server.ClientIPHeader)
-	return middleware.Logging(limitBody(rateLimit(middleware.Authenticate(r.sessions)(r.mux))))
+	return middleware.Logging(limitBody(rateLimit(middleware.Authenticate(r.sessions)(middleware.WithPeopleNames(r.service)(r.mux)))))
 }
 
 func positiveOr(v, def int) int {

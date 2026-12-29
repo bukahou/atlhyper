@@ -55,7 +55,9 @@ func (h *OverviewBriefHandler) Brief(w http.ResponseWriter, r *http.Request) {
 func incidentFor(r *http.Request, inc *aiops.Incident) *aiops.Incident {
 	viewer, _ := middleware.GetUserID(r.Context())
 	inc = inc.ForViewer(viewer)
-	if !CanSeeOperators(r) {
+	if CanSeeOperators(r) {
+		inc = inc.WithOperatorNames(middleware.NamesForPages(r.Context()))
+	} else {
 		inc = inc.WithoutOperators()
 	}
 	if !CanSeeConditionSpecifics(r) {

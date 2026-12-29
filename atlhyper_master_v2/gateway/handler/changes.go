@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/changes"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 )
@@ -46,6 +47,12 @@ func (h *ChangesHandler) List(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		WriteInternalError(w, "读取变更失败", err)
 		return
+	}
+	names := middleware.NamesForPages(r.Context())
+	for i := range out.Rows {
+		for j := range out.Rows[i].Items {
+			out.Rows[i].Items[j].Actor = names(out.Rows[i].Items[j].Actor)
+		}
 	}
 	out.Window = model.WindowBetween(in.From, in.To)
 	writeJSON(w, http.StatusOK, out)

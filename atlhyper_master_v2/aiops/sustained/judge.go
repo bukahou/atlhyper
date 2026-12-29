@@ -61,7 +61,10 @@ type track struct {
 	canTell    bool       // 这一份里说得出请求少没少
 	loss       *loss      // 请求少了的这一段；没少为 nil（upstream.go）
 	mixes      []usualMix // 各接口平时的样子（mix.go）；没过过线为 nil
-	mixLogs    float64    // 最近 5 分钟的错误日志里，平时就失败多的接口多了带来的那些（过了线时才算）
+	pace       pace       // 整个服务最近一次判得了的快慢
+	// slow 比整个服务的线还慢的几个接口，各自和自己平时比（slow_operation.go）；没有为 nil
+	slow    map[string]*slowOperation
+	mixLogs float64 // 最近 5 分钟的错误日志里，平时就失败多的接口多了带来的那些（过了线时才算）
 }
 
 // recentTraffic 现在的请求：看 5 分钟还是 15 分钟、每秒几个

@@ -37,6 +37,7 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 		model.DetectorSustained: {
 			WorseDays: sustained.CompareDays, WorseErrorPercent: sustained.MinErrorPercent, WorseErrorTimes: sustained.ErrorTimes, WorseManyErrorsPercent: sustained.ManyErrorsPercent,
 			WorseLatencyTimes: sustained.LatencyTimes, WorseSlowerMs: sustained.MinSlowerMs, WorseLogTimes: sustained.LogTimes, WorseRequestsPercent: sustained.RequestsLeftPercent,
+			WorseOperationTimes: sustained.OperationTimes, WorseOperationRequests: sustained.OperationRequests, WorseOperationHoldSeconds: int(sustained.OperationHold.Seconds()),
 			WorseHoldSeconds: int(sustained.Hold.Seconds()), WorseHoldManySeconds: int(sustained.HoldMany.Seconds()), WorseNoRequestSeconds: int(sustained.NoRequestFor.Seconds()),
 		},
 		model.DetectorContainer: {

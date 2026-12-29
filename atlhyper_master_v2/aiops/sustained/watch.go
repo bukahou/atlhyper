@@ -217,15 +217,23 @@ func (t *Tracker) BadSpan(clusterID, entity string) (l Look, ok bool) {
 		return l, false
 	}
 	l.Settled = true
+	add := func(one Look) {
+		if l.From.IsZero() || one.From.Before(l.From) {
+			l.From = one.From
+		}
+		l.To, l.Going, l.Settled, ok = later(l.To, one.To), l.Going || one.Going, l.Settled && one.Settled, true
+	}
 	for _, tr := range c.tracks {
 		if tr.entity != entity {
 			continue
 		}
 		for _, w := range tr.watches {
-			if l.From.IsZero() || w.look.From.Before(l.From) {
-				l.From = w.look.From
+			add(w.look)
+		}
+		for _, op := range tr.slow {
+			if one, said := op.look(op.at); said {
+				add(one)
 			}
-			l.To, l.Going, l.Settled, ok = later(l.To, w.look.To), l.Going || w.look.Going, l.Settled && w.look.Settled, true
 		}
 	}
 	return l, ok

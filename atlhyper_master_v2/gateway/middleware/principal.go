@@ -39,9 +39,9 @@ const (
 // Principal 本次请求的主体
 type Principal struct {
 	UserID int64 // 0 = 未识别出用户（访客）
-	// Name 怎么称呼这个人（database.User.LabelInside）：审计、认领、方案里写的「谁」。⛔ 没有名字的人是邮箱：不发到外面
+	// Name 怎么称呼这个人（database.User.LabelInside）：审计与只有页面用的「谁」。⛔ 没有名字的人是邮箱：不发到外面、不给模型
 	Name string
-	// OutsideName 同上，写在不登录也看得到的地方的（database.User.Label）
+	// OutsideName 同上，没有名字的写编号（database.User.Label）：会给到通知、模型与外部程序的（方案、调查、认作新的平时是谁做的）
 	OutsideName string
 	Level       int // 角色等级，访客为 RoleMember(0)
 	// Kind 哪一种账号（database.UserKind*），Upstream 第三方账号经哪个上游登录；访客都为空

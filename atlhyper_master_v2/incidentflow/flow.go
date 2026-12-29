@@ -5,6 +5,8 @@
 // 期间别人改过处理人时按 ErrOwnerChanged 拒绝，不写时间线、不发活动。
 // 转交只是指派：对方点「我来处理」才算接手（接手那一刻记进时间线，复盘的「接手」按它算）。
 // 事件关闭后处理人保留（列表里显示「谁处理的」）。
+//
+// 时间线与处理人里的「谁」会给到模型与通知：没有名字的人记编号（database.User.FriendlyLabel），网页的接口交出去时才换成邮箱。
 package incidentflow
 
 import (
@@ -81,7 +83,7 @@ func (s *Service) Claim(ctx context.Context, incidentID string, userID, seen int
 	if err != nil {
 		return nil, err
 	}
-	d := aiops.OwnerChangeDetail{Actor: u.FriendlyLabelInside(), Accepted: cur != nil && cur.Awaiting && cur.UserID == u.ID}
+	d := aiops.OwnerChangeDetail{Actor: u.FriendlyLabel(), Accepted: cur != nil && cur.Awaiting && cur.UserID == u.ID}
 	owner, err := s.setOwner(ctx, incidentID, seen, u, aiops.TimelineClaimed, d, false)
 	if err == nil {
 		s.publish(aiops.ActivityClaimed, incidentID, u, nil, "")
@@ -117,7 +119,7 @@ func (s *Service) Handoff(ctx context.Context, incidentID string, actorID, toUse
 	if err != nil {
 		return nil, err
 	}
-	d := aiops.OwnerChangeDetail{Actor: actor.FriendlyLabelInside(), To: to.FriendlyLabelInside(), Note: note}
+	d := aiops.OwnerChangeDetail{Actor: actor.FriendlyLabel(), To: to.FriendlyLabel(), Note: note}
 	owner, err := s.setOwner(ctx, incidentID, seen, to, aiops.TimelineHandedOff, d, true)
 	if err == nil {
 		s.publish(aiops.ActivityHandedOff, incidentID, actor, to, note)
@@ -136,7 +138,7 @@ func (s *Service) Release(ctx context.Context, incidentID string, actorID, seen 
 	if err != nil {
 		return err
 	}
-	d := aiops.OwnerChangeDetail{Actor: actor.FriendlyLabelInside()}
+	d := aiops.OwnerChangeDetail{Actor: actor.FriendlyLabel()}
 	entry, err := s.timelineEntry(incidentID, aiops.TimelineReleased, d)
 	if err != nil {
 		return err
@@ -193,11 +195,11 @@ func (s *Service) setOwner(ctx context.Context, incidentID string, seen int64, u
 		return nil, err
 	}
 	// 核对、改处理人与记时间线同一个事务：任一步不成处理人不变，返回的失败与库里的状态一致
-	owner := &database.IncidentOwner{IncidentID: incidentID, UserID: u.ID, Name: u.FriendlyLabelInside(), ClaimedAt: now, Awaiting: awaiting}
+	owner := &database.IncidentOwner{IncidentID: incidentID, UserID: u.ID, Name: u.FriendlyLabel(), ClaimedAt: now, Awaiting: awaiting}
 	if err := s.owners.Change(ctx, database.OwnerChange{IncidentID: incidentID, Expected: seen, Owner: owner, Timeline: entry}); err != nil {
 		return nil, changeError(err)
 	}
-	return &aiops.IncidentOwner{UserID: u.ID, Name: u.FriendlyLabelInside(), ClaimedAt: now, Awaiting: awaiting}, nil
+	return &aiops.IncidentOwner{UserID: u.ID, Name: u.FriendlyLabel(), ClaimedAt: now, Awaiting: awaiting}, nil
 }
 
 // changeError 有条件的变更没成时，换成本包对外的错误（网关按它们回状态码与错误码）
@@ -224,7 +226,7 @@ func (s *Service) timelineEntry(incidentID, kind string, d aiops.OwnerChangeDeta
 	return &database.AIOpsIncidentTimeline{IncidentID: incidentID, Timestamp: s.now().UTC(), EventType: kind, Detail: string(b)}, nil
 }
 
-// publish 把这一步交给各监听者。会发到外面（通知），所以人的写法与记进时间线的不同：不带邮箱
+// publish 把这一步交给各监听者（通知模块）
 func (s *Service) publish(kind aiops.ActivityKind, incidentID string, actor, to *database.User, note string) {
 	activity := aiops.IncidentActivity{Kind: kind, IncidentID: incidentID, At: s.now().UTC(), Actor: actor.FriendlyLabel(), Note: note}
 	if to != nil {

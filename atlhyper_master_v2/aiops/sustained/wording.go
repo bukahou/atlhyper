@@ -19,7 +19,9 @@ func describe(f *Finding) {
 	}
 	f.Detail = fmt.Sprintf("%s；从 %s UTC 起一直没好", f.Usual.Words(), f.Since.UTC().Format("15:04"))
 	f.ModelDetail = fmt.Sprintf("%s（现在的数取最近 %d 分钟以内的；平时的数取自按整点小时的统计）", f.Detail, int(apm.SnapshotWindow.Minutes()))
-	if op := f.Usual.Operation; op != nil {
+	if f.Usual.OnlyOperation {
+		f.ModelDetail += "；慢的只是这一个接口：上面几个数都是它的，和它自己平时比，整个服务的 P95 没过线"
+	} else if op := f.Usual.Operation; op != nil {
 		unit := map[aiops.UsualUnit]string{aiops.UsualMs: "P95 %.0f 毫秒", aiops.UsualPercent: "错误率 %.1f%%"}[f.Usual.Unit]
 		usual := "没见过这个接口"
 		if op.Seldom > 0 {
@@ -34,7 +36,7 @@ func describe(f *Finding) {
 
 // finding 一段写成要报的样子
 func (t *track) finding(kind Kind, e *episode) Finding {
-	f := Finding{Service: t.key, Entity: t.entity, Kind: kind, Since: e.begun(), Held: e.held || e.easing, Risk: riskFloor, Usual: e.last.usual, OwnFault: e.ownFault, ByMinute: t.watches[watchKey(kind.Metric())] != nil}
+	f := Finding{Service: t.key, Entity: t.entity, Kind: kind, Since: e.begun(), Held: e.held || e.easing, Risk: riskFloor, Usual: e.last.usual, OwnFault: e.ownFault, ByMinute: t.watches[watchKey(kind.Metric())] != nil || e.last.usual.OnlyOperation}
 	if len(t.ring) > 0 {
 		f.P99Ms = t.ring[len(t.ring)-1].p99
 	}

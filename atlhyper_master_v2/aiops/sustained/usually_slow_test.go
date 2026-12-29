@@ -81,7 +81,7 @@ func TestUsuallySlow_BadHoursAreNotUsual(t *testing.T) {
 	}
 	after := broke.Add(5 * time.Hour)
 	restarted := NewTracker(hours)
-	restarted.Resume("c1", appKey, aiops.MetricAPMHighP99Latency, broke)
+	restarted.Resume("c1", appKey, aiops.MetricAPMHighP99Latency, nil, broke)
 	if restarted.UsuallySlow("c1", appKey, appKey, 8000, after) {
 		t.Error("重启后要接着和出事之前的平时比")
 	}

@@ -37,6 +37,11 @@ describe("标题", () => {
     expect(said.title).toBe("checkout 变慢：P95 1.17 秒，平时最多 44 毫秒");
     expect(said.notes).toEqual(["主要是接口 GET /cart：现在 1.89 秒，平时 210 毫秒"]);
   });
+  it("慢的只是一个接口：标题里写明是哪个接口、占请求的百分之几，不当成整个服务的", () => {
+    const said = sayWhat(by("29 "), "cart", false, texts(zh));
+    expect(said.title).toBe("cart 变慢：接口 POST /login（占请求的 4%）的 P95 3.6 秒，平时最多 1.7 秒");
+    expect(said.notes).toEqual(["整个服务的 P95 看不出变慢"]);
+  });
   it("容器出问题的写断了几个副本", () => {
     expect(sayWhat(by("13 "), "checkout", false, texts(zh)).title).toBe("checkout 容器反复被终止，2 个副本全断了");
   });

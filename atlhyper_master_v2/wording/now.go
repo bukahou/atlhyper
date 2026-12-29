@@ -32,6 +32,8 @@ type NowCopy struct {
 	Operation        string // {operation} {now} {usual}
 	OperationNew     string // {operation} {now}
 	OperationSeldom  string // {operation} {now} {times}
+	OnlyOperation    string // {operation} {share} {what}：慢的只是这一个接口，what 是它的数
+	WholeServiceFine string // 接在上面那一句后面：整个服务看不出来
 	Lasting          string // {what} {span}
 	StillBad         string // {what} {span}：重复提醒
 	LogServices      string // {services}
@@ -100,6 +102,8 @@ var zhNow = NowCopy{
 	Operation:        "主要是接口 {operation}：现在 {now}，平时 {usual}",
 	OperationNew:     "主要是接口 {operation}：现在 {now}，以前没见过这个接口",
 	OperationSeldom:  "主要是接口 {operation}：现在 {now}，平时很少用，之前只来过 {times} 次",
+	OnlyOperation:    "接口 {operation}（占请求的 {share}%）的 {what}",
+	WholeServiceFine: "整个服务的 P95 看不出变慢",
 	Lasting:          "{what}，已经 {span}",
 	StillBad:         "还没好，已经 {span}：{what}",
 	LogServices:      "主要来自 {services}",
@@ -168,6 +172,8 @@ var jaNow = NowCopy{
 	Operation:        "主にエンドポイント {operation}：現在 {now}、普段は {usual}",
 	OperationNew:     "主にエンドポイント {operation}：現在 {now}、これまで見たことのないエンドポイントです",
 	OperationSeldom:  "主にエンドポイント {operation}：現在 {now}、普段はほとんど使われず、これまで {times} 回だけです",
+	OnlyOperation:    "エンドポイント {operation}（リクエストの {share}%）の {what}",
+	WholeServiceFine: "サービス全体の P95 には表れていません",
 	Lasting:          "{what}（{span}続いています）",
 	StillBad:         "まだ直っていません（{span}経過）：{what}",
 	LogServices:      "主に {services}",
@@ -236,6 +242,8 @@ var enNow = NowCopy{
 	Operation:        "mostly endpoint {operation}: {now} now, usually {usual}",
 	OperationSeldom:  "mostly endpoint {operation}: {now} now, rarely used, only {times} requests before",
 	OperationNew:     "mostly endpoint {operation}: {now} now, not seen before",
+	OnlyOperation:    "{what} on endpoint {operation} ({share}% of requests)",
+	WholeServiceFine: "the P95 of the whole service does not show it",
 	Lasting:          "{what}, for {span}",
 	StillBad:         "Still not fixed after {span}: {what}",
 	LogServices:      "mostly from {services}",

@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts"
 	"AtlHyper/atlhyper_master_v2/auth/localaccounts/localaccountstest"
 	"AtlHyper/atlhyper_master_v2/auth/membership/membershiptest"
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
@@ -215,4 +217,36 @@ func TestUserHandler_SetupCode(t *testing.T) {
 	}
 	off := r.off(t, membershiptest.Listed(t, r.db, "off@example.com", 1))
 	wantCode(t, "停用的", r.post(r.IssueSetupCode, fmt.Sprintf(`{"userId":%d}`, off)), http.StatusForbidden, handler.CodeAccountDisabled)
+}
+
+// 审计的对象只写真的加上了的，照名单上的写法；一个都没加上的记成没做成，写明为什么，对象是想加的那几个
+func TestUserHandler_AddAudited(t *testing.T) {
+	r := newMemberRig(t)
+	audits := middleware.NewAuditRecorder(r.db.Audit, "")
+	add := audits.Record(middleware.AuditConfig{Action: "create", Resource: "user"})(r.Add)
+	for _, c := range []struct {
+		emails, target, reason string
+		success                bool
+	}{
+		{`"Zhao@Example.com","not an address"`, "zhao@example.com", "", true},
+		{`"nope","Qian@example.com","dana@example.com","Sun@example.com"`, "qian@example.com +1", "", true},
+		{`"DANA@example.com"`, "dana@example.com", "member_listed", false},
+		{`"nope","dana@example.com"`, "nope +1", "member_listed", false},
+		{`"nope"`, "nope", "member_email_invalid", false},
+	} {
+		if rec := r.post(add, `{"emails":[`+c.emails+`],"role":1}`); rec.Code != http.StatusOK {
+			t.Fatalf("%s：%d %s", c.emails, rec.Code, rec.Body)
+		}
+		if err := audits.Drain(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := r.db.Audit.List(t.Context(), database.AuditQueryOpts{Limit: 100})
+		if err != nil || len(rows) == 0 {
+			t.Fatalf("%s：%+v %v", c.emails, rows, err)
+		}
+		last := slices.MaxFunc(rows, func(a, b *database.AuditLog) int { return cmp.Compare(a.ID, b.ID) })
+		if got := last; got.Target.Name != c.target || got.Success != c.success || got.ErrorMessage != c.reason {
+			t.Errorf("%s：对象 %q、成功 %v、原因 %q；应为 %q、%v、%q", c.emails, got.Target.Name, got.Success, got.ErrorMessage, c.target, c.success, c.reason)
+		}
+	}
 }

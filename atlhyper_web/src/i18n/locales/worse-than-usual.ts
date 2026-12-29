@@ -33,6 +33,8 @@ export const worseZh: WorseCopy = {
   operation: "主要是接口 {name}（占请求的 {share}%）：现在 {now}，平时 {usual}",
   operationNew: "主要是接口 {name}（占请求的 {share}%）：现在 {now}，以前没见过这个接口",
   operationSeldom: "主要是接口 {name}（占请求的 {share}%）：现在 {now}，平时很少用，之前只来过 {times} 次",
+  onlyOperation: "接口 {name}（占请求的 {share}%）的 {what}",
+  wholeServiceFine: "整个服务的 P95 看不出变慢",
 };
 
 export const worseJa: WorseCopy = {
@@ -47,6 +49,8 @@ export const worseJa: WorseCopy = {
   operation: "主にエンドポイント {name}（リクエストの {share}%）：現在 {now}、普段は {usual}",
   operationNew: "主にエンドポイント {name}（リクエストの {share}%）：現在 {now}、これまで見たことのないエンドポイントです",
   operationSeldom: "主にエンドポイント {name}（リクエストの {share}%）：現在 {now}、普段はほとんど使われず、これまで {times} 回だけです",
+  onlyOperation: "エンドポイント {name}（リクエストの {share}%）の {what}",
+  wholeServiceFine: "サービス全体の P95 には表れていません",
 };
 
 export const worseEn: WorseCopy = {
@@ -61,4 +65,6 @@ export const worseEn: WorseCopy = {
   operation: "Mostly endpoint {name} ({share}% of requests): {now} now, usually {usual}",
   operationNew: "Mostly endpoint {name} ({share}% of requests): {now} now, not seen before",
   operationSeldom: "Mostly endpoint {name} ({share}% of requests): {now} now, rarely used, only {times} requests before",
+  onlyOperation: "{what} on endpoint {name} ({share}% of requests)",
+  wholeServiceFine: "The P95 of the whole service does not show it",
 };
