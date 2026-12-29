@@ -81,3 +81,20 @@ func nodeMetrics(i int, now time.Time) metrics.NodeMetrics {
 func wave(i int, at time.Time) float64 {
 	return 1 + 0.2*math.Sin(float64(at.Unix())/900+float64(i))
 }
+
+// Installed 用安装包刚装好时的遥测：各台机器的指标都到了，services 个服务在报链路（0 = 应用什么都没接）
+func Installed(w *world.World, services int, now time.Time) *cluster.OTelSnapshot {
+	out := Build(w, services, now)
+	out.NodeAgentsInstalled = true
+	out.Freshness = &cluster.SignalFreshness{MetricsAt: now, EarliestAt: now.Add(-24 * time.Hour)}
+	if services > 0 {
+		out.Freshness.TracesAt = now
+	}
+	if !w.Flavor.HostPath { // 机器目录做的卷，K8s 不报用量
+		_, claims := w.Volumes()
+		for _, c := range claims {
+			out.VolumesNow = append(out.VolumesNow, metrics.VolumeUsageNow{Namespace: c.Namespace, PVC: c.Name, UsedBytes: 4 << 30, CapacityBytes: 20 << 30})
+		}
+	}
+	return out
+}

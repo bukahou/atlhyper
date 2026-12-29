@@ -4,7 +4,10 @@
 //	go build -o /tmp/bigcluster ./tools/bigcluster
 //	/tmp/bigcluster run -nodes 100 -pods-per-node 30 -traced 200
 //
-// run 会把自己再起两份（agent、master），环境变量只给要用的那几个。
+//	/tmp/bigcluster environment -flavor k3s-nginx
+//
+// environment 造一种环境（k3s 加 nginx、没有入口……），给出主控对它的环境体检。
+// run 与 environment 会把自己再起两份（agent、master），环境变量只给要用的那几个。
 package main
 
 import (
@@ -21,12 +24,14 @@ func main() {
 	switch mode {
 	case "run":
 		err = run(os.Args[2:])
+	case "environment":
+		err = runEnvironment(os.Args[2:])
 	case "agent":
 		err = runAgent()
 	case "master":
 		err = runMaster()
 	default:
-		err = fmt.Errorf("用法：bigcluster run [选项]（-h 看选项）")
+		err = fmt.Errorf("用法：bigcluster run [选项]，或 bigcluster environment -flavor <哪一种>（-h 看选项）")
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

@@ -35,7 +35,9 @@ type limits struct {
 
 type options struct {
 	size              world.Size
-	traced            int // 有几个服务在报链路；0 = 不带遥测
+	flavor            world.Flavor
+	agentEnv          []string // 另给 Agent 的环境变量
+	traced            int      // 有几个服务在报链路；0 = 不带遥测
 	warmup, measure   time.Duration
 	interval          time.Duration
 	agent, controller limits
@@ -106,7 +108,7 @@ type runner struct {
 
 func (r *runner) start() error {
 	began := time.Now()
-	r.world = world.New(r.size, began)
+	r.world = world.New(r.size, r.flavor, began)
 	r.api = kubeapi.NewServer(r.world)
 	fmt.Printf("造好集群用了 %s\n", time.Since(began).Round(time.Millisecond))
 	ports, err := freePorts(5)
@@ -132,22 +134,26 @@ func (r *runner) start() error {
 		return err
 	}
 	var extra func(time.Time) *cluster.OTelSnapshot
-	if r.traced > 0 {
+	switch {
+	case r.flavor.Name != "":
+		extra = func(now time.Time) *cluster.OTelSnapshot { return telemetry.Installed(r.world, r.traced, now) }
+	case r.traced > 0:
 		extra = func(now time.Time) *cluster.OTelSnapshot { return telemetry.Build(r.world, r.traced, now) }
 	}
 	target, _ := url.Parse("http://" + sdk)
 	r.relay = newRelay(r.api, target, extra)
+	r.relay.stored = r.flavor.Name != ""
 	apiServer, relayServer := httptest.NewServer(r.api), httptest.NewServer(r.relay)
 	r.servers = []*httptest.Server{apiServer, relayServer}
 	kubeconfig := filepath.Join(r.outDir, "kubeconfig")
 	if err := os.WriteFile(kubeconfig, fmt.Appendf(nil, "apiVersion: v1\nkind: Config\nclusters: [{name: fake, cluster: {server: %q}}]\ncontexts: [{name: fake, context: {cluster: fake, user: fake}}]\ncurrent-context: fake\nusers: [{name: fake, user: {}}]\n", apiServer.URL), 0o600); err != nil {
 		return err
 	}
-	r.agentProc, err = startChild("agent", filepath.Join(r.outDir, "agent.log"), []string{
+	r.agentProc, err = startChild("agent", filepath.Join(r.outDir, "agent.log"), append([]string{
 		"AGENT_KUBECONFIG=" + kubeconfig, "KUBECONFIG=" + kubeconfig, "AGENT_MASTER_URL=" + relayServer.URL, "AGENT_MASTER_TOKEN=" + placeholder, "AGENT_CLUSTER_ID=" + clusterID,
 		"AGENT_HEALTH_ADDR=" + ports[4], "AGENT_PROBE_INTERVAL=24h", "AGENT_SNAPSHOT_INTERVAL=" + r.interval.String(),
 		debugAddrEnv + "=" + ports[3], "HOME=" + r.outDir,
-	}, r.agent)
+	}, r.agentEnv...), r.agent)
 	if err != nil {
 		return err
 	}

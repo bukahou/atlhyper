@@ -79,13 +79,21 @@ func (w *World) Traffic() (services []*corev1.Service, slices []*discoveryv1.End
 				Conditions: discoveryv1.EndpointConditions{Ready: ptr(true), Serving: ptr(true), Terminating: ptr(false)}, TargetRef: &corev1.ObjectReference{Kind: "Pod", Namespace: o.namespace, Name: s.name(), UID: types.UID(uid(1, first[at]+n, s.generation))}})
 		}
 		slices = append(slices, slice)
-		if i%10 == 9 {
-			route := networkingv1.IngressSpec{IngressClassName: ptr("nginx"), Rules: []networkingv1.IngressRule{{Host: name + ".invalid", IngressRuleValue: networkingv1.IngressRuleValue{HTTP: &networkingv1.HTTPIngressRuleValue{Paths: []networkingv1.HTTPIngressPath{
+		if class, ok := w.ingressClass(); ok && i%10 == 9 {
+			route := networkingv1.IngressSpec{IngressClassName: ptr(class), Rules: []networkingv1.IngressRule{{Host: name + ".invalid", IngressRuleValue: networkingv1.IngressRuleValue{HTTP: &networkingv1.HTTPIngressRuleValue{Paths: []networkingv1.HTTPIngressPath{
 				{Path: "/", PathType: ptr(networkingv1.PathTypePrefix), Backend: networkingv1.IngressBackend{Service: &networkingv1.IngressServiceBackend{Name: name, Port: networkingv1.ServiceBackendPort{Number: 80}}}}}}}}}}
 			ingresses = append(ingresses, &networkingv1.Ingress{ObjectMeta: w.meta(32, o.namespace, name, i, o.labels(), route), Spec: route})
 		}
 	}
 	return services, slices, ingresses
+}
+
+// ingressClass Ingress 写的是哪一种；这种环境里没有对外的域名时 ok 为假
+func (w *World) ingressClass() (class string, ok bool) {
+	if w.Flavor.Name == "" {
+		return "nginx", true
+	}
+	return w.Flavor.IngressClass, w.Flavor.Routes
 }
 
 // Volumes 每个 StatefulSet 的副本一块盘
@@ -97,8 +105,12 @@ func (w *World) Volumes() (volumes []*corev1.PersistentVolume, claims []*corev1.
 			pvc := &corev1.PersistentVolumeClaim{ObjectMeta: w.meta(33, o.namespace, claim, i, o.labels(), nil), Spec: corev1.PersistentVolumeClaimSpec{AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce}, StorageClassName: ptr("standard"), VolumeName: "pvc-" + uid(33, i, 0), Resources: corev1.VolumeResourceRequirements{Requests: size}},
 				Status: corev1.PersistentVolumeClaimStatus{Phase: corev1.ClaimBound, Capacity: size}}
 			claims = append(claims, pvc)
-			volumes = append(volumes, &corev1.PersistentVolume{ObjectMeta: w.meta(34, "", pvc.Spec.VolumeName, i, nil, nil), Spec: corev1.PersistentVolumeSpec{Capacity: size, AccessModes: pvc.Spec.AccessModes, StorageClassName: "standard", PersistentVolumeReclaimPolicy: corev1.PersistentVolumeReclaimDelete,
-				ClaimRef: &corev1.ObjectReference{Kind: "PersistentVolumeClaim", Namespace: o.namespace, Name: claim}}, Status: corev1.PersistentVolumeStatus{Phase: corev1.VolumeBound}})
+			pv := &corev1.PersistentVolume{ObjectMeta: w.meta(34, "", pvc.Spec.VolumeName, i, nil, nil), Spec: corev1.PersistentVolumeSpec{Capacity: size, AccessModes: pvc.Spec.AccessModes, StorageClassName: "standard", PersistentVolumeReclaimPolicy: corev1.PersistentVolumeReclaimDelete,
+				ClaimRef: &corev1.ObjectReference{Kind: "PersistentVolumeClaim", Namespace: o.namespace, Name: claim}}, Status: corev1.PersistentVolumeStatus{Phase: corev1.VolumeBound}}
+			if w.Flavor.HostPath {
+				pv.Spec.HostPath = &corev1.HostPathVolumeSource{Path: "/var/lib/rancher/k3s/storage/" + pvc.Spec.VolumeName}
+			}
+			volumes = append(volumes, pv)
 		}
 	}
 	return volumes, claims

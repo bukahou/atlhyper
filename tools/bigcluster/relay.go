@@ -34,6 +34,7 @@ type relay struct {
 	master    *url.URL
 	forward   *httputil.ReverseProxy
 	telemetry func(now time.Time) *cluster.OTelSnapshot // nil = 不接
+	stored    bool                                      // 环境里要查库的那两样也补上（这里没有库，Agent 查不到）
 
 	mu     sync.Mutex
 	pushes []push
@@ -94,6 +95,11 @@ func (r *relay) addTelemetry(body []byte, p *push) ([]byte, error) {
 		return nil, err
 	}
 	p.PlainBytes = len(plain)
+	if r.stored {
+		if plain, err = withStoredFacts(plain); err != nil {
+			return nil, err
+		}
+	}
 	extra, err := json.Marshal(struct {
 		Telemetry string                `json:"telemetry"`
 		OTel      *cluster.OTelSnapshot `json:"otel"`
@@ -132,4 +138,29 @@ func (r *relay) take() []push {
 	out := r.pushes
 	r.pushes = nil
 	return out
+}
+
+// withStoredFacts 补上环境里要查库的两样：最近没有收到日志，库里存了一天的数
+func withStoredFacts(plain []byte) ([]byte, error) {
+	var snapshot map[string]json.RawMessage
+	if err := json.Unmarshal(plain, &snapshot); err != nil {
+		return nil, err
+	}
+	var env *cluster.Environment
+	if err := json.Unmarshal(snapshot["environment"], &env); len(snapshot["environment"]) > 0 && err != nil {
+		return nil, err
+	}
+	if env == nil {
+		return plain, nil // Agent 还没认完第一次
+	}
+	env.Store = &cluster.StoreUsage{UsedBytes: 420 << 20, FreeBytes: 19 << 30, TotalBytes: 20 << 30, DayBytes: 310 << 20}
+	if env.ContainerLogs != nil {
+		env.ContainerLogs.Received = []cluster.LogSource{}
+	}
+	raw, err := json.Marshal(env)
+	if err != nil {
+		return nil, err
+	}
+	snapshot["environment"] = raw
+	return json.Marshal(snapshot)
 }
