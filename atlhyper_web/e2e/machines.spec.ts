@@ -11,7 +11,6 @@ import { ago, NOW } from "./data/time";
 import { addProbe } from "./support/page-checks";
 import { Failure } from "./support/routes";
 import { expect, test } from "./support/test";
-import { signInAs } from "./support/viewer";
 
 type Texts = ReturnType<typeof getTranslations>;
 
@@ -100,13 +99,8 @@ for (const language of ["zh", "ja", "en"] as const) {
         await expect(command(page)).toContainText(MACHINE_TOKEN);
         // 换之前就有数据：不能马上说收到了
         await expect(dialog.getByRole("status")).toContainText(fill(s.install.waitingAgain, { name: "backup-01" }));
+        expect(await layoutOf(page)).toEqual(CLEAN);
         await dialog.getByRole("button", { name: t.ui.common.close }).click();
-
-        backend.on("PUT /api/v2/machines/{id}", () => undefined as never);
-        await openMenu(page, t, "backup-01");
-        await page.getByRole("button", { name: s.menu.markOff, exact: true }).click();
-        await expect(page.getByText(fill(s.marked.on, { name: "backup-01" }))).toBeVisible();
-        expect(backend.callsTo("PUT /api/v2/machines/{id}").at(-1)).toMatchObject({ params: { id: "m-backup-01" }, body: { sometimesOff: true } });
 
         backend.on("DELETE /api/v2/machines/{id}", () => undefined as never);
         await openMenu(page, t, "old-vm");
@@ -117,6 +111,12 @@ for (const language of ["zh", "ja", "en"] as const) {
         await dialog.getByRole("button", { name: s.revoke.confirm }).click();
         await expect(rows).toHaveCount(machines.length);
         expect(backend.callsTo("DELETE /api/v2/machines/{id}").map((c) => c.params.id)).toEqual(["m-old-vm"]);
+
+        backend.on("PUT /api/v2/machines/{id}", () => undefined as never);
+        await openMenu(page, t, "backup-01");
+        await page.getByRole("button", { name: s.menu.markOff, exact: true }).click();
+        await expect(page.getByText(fill(s.marked.on, { name: "backup-01" }))).toBeVisible();
+        expect(backend.callsTo("PUT /api/v2/machines/{id}").at(-1)).toMatchObject({ params: { id: "m-backup-01" }, body: { sometimesOff: true } });
       });
     });
   }
@@ -151,7 +151,9 @@ test("详情：没有声音时说清楚，没有封锁这一类节点的操作�
 test("配置里写着对外地址的，命令用它", async ({ page, app, backend, t }) => {
   const s = t.ui.machines;
   backend.on(LIST, machineList([], { publicUrl: "https://atlhyper.example.com" }));
-  backend.on(ADD, { machine: machine("backup-02", { state: "waiting", lastSeenAt: null }), token: MACHINE_TOKEN });
+  const added = machine("backup-02", { state: "waiting", lastSeenAt: null });
+  backend.on(ADD, { machine: added, token: MACHINE_TOKEN });
+  backend.on(ONE, machineDetail(added));
   await app.open(paths.infra());
   await expect(page.getByText(s.empty)).toBeVisible();
   await page.getByRole("button", { name: s.add }).click();
@@ -170,13 +172,15 @@ test("Station 接不了时写明原因", async ({ page, app, backend, t }) => {
 });
 
 for (const viewer of ["guest", "viewer", "operator"] as const) {
-  test(`${viewer}：看得到机器，加不了、管不了`, async ({ page, app, backend, t }) => {
-    signInAs(backend, viewer);
-    const s = t.ui.machines;
-    await app.open(paths.infra());
-    await expect(table(page, s.title)).toContainText("backup-01");
-    await expect(page.getByRole("button", { name: s.add })).toHaveCount(0);
-    await app.open(paths.machine("backup-01"));
-    await expect(page.getByRole("button", { name: fill(s.menu.open, { name: "backup-01" }) })).toHaveCount(0);
+  test.describe(viewer, () => {
+    test.use({ viewer });
+    test("看得到机器，加不了、管不了", async ({ page, app, t }) => {
+      const s = t.ui.machines;
+      await app.open(paths.infra());
+      await expect(table(page, s.title)).toContainText("backup-01");
+      await expect(page.getByRole("button", { name: s.add })).toHaveCount(0);
+      await app.open(paths.machine("backup-01"));
+      await expect(page.getByRole("button", { name: fill(s.menu.open, { name: "backup-01" }) })).toHaveCount(0);
+    });
   });
 }

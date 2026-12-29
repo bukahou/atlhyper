@@ -8,7 +8,7 @@ import { formatBytes } from "@/lib/format";
 import { AskButton } from "@/ui/ask/AskButton";
 import { fill } from "@/ui/format/template";
 import { useNow } from "@/ui/hooks/useNow";
-import { MachineMenu } from "@/ui/machines/MachineMenu";
+import { useMachineMenu } from "@/ui/machines/MachineMenu";
 import { machineState } from "@/ui/machines/state-text";
 import { Pill, Tag } from "@/ui/primitives/basic";
 import { PageHeader } from "@/ui/primitives/layout";
@@ -16,6 +16,7 @@ import { PageHeader } from "@/ui/primitives/layout";
 export function MachineHeader({ machine: m, clusterId, onRemoved }: { machine: Machine; clusterId: string; onRemoved: () => void }) {
   const { t } = useI18n();
   const canManage = useCan()("clusters.manage");
+  const { menu, dialogs } = useMachineMenu(clusterId, onRemoved);
   const state = machineState(m, useNow(), t);
   const title = (
     <span className="row wrap">
@@ -26,15 +27,18 @@ export function MachineHeader({ machine: m, clusterId, onRemoved }: { machine: M
     </span>
   );
   return (
-    <PageHeader
-      className="c12"
-      title={title}
-      actions={
-        <span className="row wrap">
-          <AskButton>{t.ui.infra.node.ask}</AskButton>
-          {canManage && <MachineMenu machine={m} clusterId={clusterId} onRemoved={onRemoved} />}
-        </span>
-      }
-    />
+    <>
+      {dialogs}
+      <PageHeader
+        className="c12"
+        title={title}
+        actions={
+          <span className="row wrap">
+            <AskButton>{t.ui.infra.node.ask}</AskButton>
+            {canManage && menu(m)}
+          </span>
+        }
+      />
+    </>
   );
 }

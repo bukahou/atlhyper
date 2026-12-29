@@ -16,7 +16,7 @@ import { fill } from "@/ui/format/template";
 import { ago, shortDate } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { AddMachine } from "@/ui/machines/AddMachine";
-import { MachineMenu } from "@/ui/machines/MachineMenu";
+import { useMachineMenu } from "@/ui/machines/MachineMenu";
 import { Btn, Tag } from "@/ui/primitives/basic";
 import { Card, Note } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
@@ -47,11 +47,11 @@ export function MachinesSection({ clusters, real }: { clusters: ClusterRegistryI
   );
   const body = (list: MachineList) => (
     <>
-      <div className="card-bd">
-        <p className="sm mut">{s.settings.lead}</p>
-        {list.intake !== "ready" && <Note tone="warn">{s.intake[list.intake]}</Note>}
-      </div>
-      {list.machines.length === 0 ? <div className="empty">{s.settings.empty}</div> : <Machines machines={list.machines} clusterId={clusterId} real={real} />}
+        <div className="card-bd">
+          <p className="sm mut">{s.settings.lead}</p>
+          {list.intake !== "ready" && <Note tone="warn">{s.intake[list.intake]}</Note>}
+        </div>
+        {list.machines.length === 0 ? <div className="empty">{s.settings.empty}</div> : <Machines machines={list.machines} clusterId={clusterId} real={real} />}
     </>
   );
   return (
@@ -66,32 +66,36 @@ function Machines({ machines, clusterId, real }: { machines: Machine[]; clusterI
   const { t } = useI18n();
   const s = t.ui.machines.settings;
   const now = useNow();
+  const { menu, dialogs } = useMachineMenu(clusterId);
   return (
-    <Table
-      label={s.title}
-      columns={[
-        { key: "machine", header: s.cols.machine, width: "minmax(140px,1.2fr)" },
-        { key: "token", header: s.cols.token, width: "minmax(170px,1.4fr)" },
-        { key: "last", header: s.cols.last, width: "minmax(110px,1fr)" },
-        { key: "more", header: s.cols.more, width: "44px", align: "right" },
-      ]}
-      rows={machines.map((m) => {
-        const date = shortDate(m.createdAt, now);
-        return {
-          key: m.id,
-          cells: {
-            machine: <span className="row wrap"><b>{m.name}</b>{m.sometimesOff && <Tag line>{s.sometimesOff}</Tag>}</span>,
-            token: (
-              <span className="two">
-                <span>{m.createdBy ? fill(s.addedBy, { date, who: m.createdBy }) : fill(s.added, { date })}</span>
-                {m.tokenIssuedAt !== m.createdAt && <small>{fill(s.rotated, { date: shortDate(m.tokenIssuedAt, now) })}</small>}
-              </span>
-            ),
-            last: <span className="mut2">{ago(m.lastSeenAt, now, t.ui.time.ago) || s.never}</span>,
-            more: real ? <MachineMenu machine={m} clusterId={clusterId} /> : null,
-          },
-        };
-      })}
-    />
+    <>
+      {dialogs}
+      <Table
+        label={s.title}
+        columns={[
+          { key: "machine", header: s.cols.machine, width: "minmax(140px,1.2fr)" },
+          { key: "token", header: s.cols.token, width: "minmax(170px,1.4fr)" },
+          { key: "last", header: s.cols.last, width: "minmax(110px,1fr)" },
+          { key: "more", header: s.cols.more, width: "44px", align: "right" },
+        ]}
+        rows={machines.map((m) => {
+          const date = shortDate(m.createdAt, now);
+          return {
+            key: m.id,
+            cells: {
+              machine: <span className="row wrap"><b>{m.name}</b>{m.sometimesOff && <Tag line>{s.sometimesOff}</Tag>}</span>,
+              token: (
+                <span className="two">
+                  <span>{m.createdBy ? fill(s.addedBy, { date, who: m.createdBy }) : fill(s.added, { date })}</span>
+                  {m.tokenIssuedAt !== m.createdAt && <small>{fill(s.rotated, { date: shortDate(m.tokenIssuedAt, now) })}</small>}
+                </span>
+              ),
+              last: <span className="mut2">{ago(m.lastSeenAt, now, t.ui.time.ago) || s.never}</span>,
+              more: real ? menu(m) : null,
+            },
+          };
+        })}
+      />
+    </>
   );
 }
