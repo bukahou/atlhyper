@@ -51,7 +51,7 @@ func TestExposedTools_AnalyzeIncidentStaysOut(t *testing.T) {
 	}
 }
 
-// 新开放的 7 个只读查询都在名单里；读代码的 github_* 与会调大模型的 analyze_incident 不在
+// 新开放的几个只读查询都在名单里；读代码的 github_* 与会调大模型的 analyze_incident 不在
 func TestExposedTools_ReadOnlyQueriesOpenedCodeAndAnalysisStayOut(t *testing.T) {
 	for _, name := range openedReadOnly {
 		if !slices.Contains(exposedTools, name) {
@@ -65,16 +65,16 @@ func TestExposedTools_ReadOnlyQueriesOpenedCodeAndAnalysisStayOut(t *testing.T) 
 	}
 }
 
-// openedReadOnly 变更、错误分组、节点、容量、集群底层、外部探测、入口与服务名的对应、服务详情
-var openedReadOnly = []string{"list_changes", "query_errors", "query_nodes", "query_capacity", "query_platform", "query_probes", "query_routing", "query_service"}
+// openedReadOnly 变更、错误分组、节点、容量、集群底层、环境体检、外部探测、入口与服务名的对应、服务详情
+var openedReadOnly = []string{"list_changes", "query_errors", "query_nodes", "query_capacity", "query_platform", "query_environment", "query_probes", "query_routing", "query_service"}
 
-// 真实的目录、开放名单与权限表：每一级的清单按等级（0 级没有链路、日志正文与 K8s 实时对象），新开放的 8 个每一级都有；
+// 真实的目录、开放名单与权限表：每一级的清单按等级（0 级没有链路、日志正文与 K8s 实时对象），新开放的 9 个每一级都有；
 // 各级拿到的说明、参数说明（含 cluster_id）与用法说明里点名的工具都在这一级的清单上。
 // 阳性对照：往 0 级的说明里塞一句点名 query_traces，核对要报出来
 func TestMCP_ListsByLevelAndNamesOnlyListedTools(t *testing.T) {
 	h := newIncidentHarness(t)
 	level0 := []string{"get_cluster_overview", "get_cluster_risk", "get_entity_detail", "get_event_history", "get_incident", "get_recent_incidents",
-		"list_changes", "list_clusters", "query_capacity", "query_errors", "query_nodes", "query_platform", "query_probes", "query_routing", "query_service", "query_slo"}
+		"list_changes", "list_clusters", "query_capacity", "query_environment", "query_errors", "query_nodes", "query_platform", "query_probes", "query_routing", "query_service", "query_slo"}
 	upper := slices.Sorted(slices.Values(append(slices.Clone(level0), "query_cluster", "query_logs", "query_traces")))
 	registry, _ := catalogBase(t)
 	names := registry.Names()

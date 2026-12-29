@@ -77,6 +77,7 @@ func TestService_Check(t *testing.T) {
 	}
 	w.probeErr = errors.New("超时")
 	w.facts["shop-k3s"].Snapshot.StaleKinds = []cluster.StaleKind{{Kind: "secrets", Unavailable: true}}
+	w.facts["shop-k3s"].Snapshot.Environment.IngressScrapes = []cluster.IngressScrape{{Kind: cluster.IngressNginx, Failed: 1}}
 	out, err := s.Check(context.Background(), "shop-k3s")
 	if err != nil || !slices.ContainsFunc(out.Unknown, func(r model.EnvironmentRow) bool { return r.Key == model.EnvironmentProbes }) {
 		t.Errorf("%v %+v", err, out)
@@ -108,8 +109,8 @@ func TestService_Brief(t *testing.T) {
 		user          int64
 		want          string
 	}{
-		{"没登录", "shop-k3s", 0, `{"items":["logs","traces"],"canDismiss":false}`},
-		{"登录了", "shop-k3s", 1, `{"items":["logs","traces"],"canDismiss":true}`},
+		{"没登录", "shop-k3s", 0, `{"items":["ingress_requests","logs","traces"],"canDismiss":false}`},
+		{"登录了", "shop-k3s", 1, `{"items":["ingress_requests","logs","traces"],"canDismiss":true}`},
 		{"没有要做的", "edge", 1, `null`},
 		{"断着", "gone", 1, `null`},
 	} {
@@ -120,13 +121,13 @@ func TestService_Brief(t *testing.T) {
 	if err := s.Dismiss(ctx, 1, "shop-k3s", []string{model.EnvironmentLogs}); err != nil || !w.savedAt.Equal(now) {
 		t.Fatal(err)
 	}
-	if got := notice("shop-k3s", 1); got != `{"items":["traces"],"canDismiss":true}` {
+	if got := notice("shop-k3s", 1); got != `{"items":["ingress_requests","traces"],"canDismiss":true}` {
 		t.Errorf("说过先不管的还在提：%s", got)
 	}
-	if got := notice("shop-k3s", 2); got != `{"items":["logs","traces"],"canDismiss":true}` {
+	if got := notice("shop-k3s", 2); got != `{"items":["ingress_requests","logs","traces"],"canDismiss":true}` {
 		t.Errorf("别人的不受影响：%s", got)
 	}
-	_ = s.Dismiss(ctx, 1, "shop-k3s", []string{model.EnvironmentTraces})
+	_ = s.Dismiss(ctx, 1, "shop-k3s", []string{model.EnvironmentIngress, model.EnvironmentTraces})
 	if got := notice("shop-k3s", 1); got != `null` {
 		t.Errorf("都先不管了：%s", got)
 	}
@@ -147,7 +148,7 @@ func TestService_Reasons(t *testing.T) {
 	nginx, _ := s.Brief(context.Background(), "shop-k3s", 0)
 	got, _ := json.Marshal(nginx.Reasons)
 	if want := `{"logs":{"text":{"code":"environment.logs.off","params":{}},"steps":true},"services":{"text":{"code":"environment.traces.none","params":{}},"steps":true},` +
-		`"slo":{"text":{"code":"environment.ingress.not_yet","params":{"kinds":["ingress-nginx"]}},"steps":false}}`; string(got) != want {
+		`"slo":{"text":{"code":"environment.ingress.no_metrics","params":{"kinds":["ingress-nginx"]}},"steps":true}}`; string(got) != want {
 		t.Errorf("%s\n应为 %s", got, want)
 	}
 	if edge, _ := s.Brief(context.Background(), "edge", 0); len(edge.Reasons) != 0 {

@@ -90,8 +90,12 @@ station:
     # The contrib distribution: the ClickHouse exporter is not in the core one. Also used by the Agent.
     image: docker.io/otel/opentelemetry-collector-contrib:0.151.0
     scrape:
-      # Ingress metrics for SLO, from the Envoy of the Cilium Gateway API. Other gateways are not supported yet: the SLO page then has no ingress data.
-      ciliumEnvoy: false
+      # Requests, errors and latency at the ingress, for SLO. The community ingress-nginx, Traefik and the Cilium Gateway API are recognised by
+      # themselves, in any namespace; the ones that are not there cost nothing. ingress-nginx is installed with its metrics off: the page
+      # "Environment" gives the command that turns them on. false: collect none.
+      ingress: true
+      # Only the Cilium Gateway API among these. auto or true: with the others; false: leave it out.
+      ciliumEnvoy: auto
       # Packets dropped on each node and why, from Cilium's Hubble (its "drop" metric must be on). Shown with node and ingress incidents.
       ciliumDrops: false
     # The Collector's own limits (memory_limiter, GOMEMLIMIT, GOMAXPROCS) follow the limits here.

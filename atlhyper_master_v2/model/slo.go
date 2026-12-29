@@ -27,20 +27,6 @@ type SLOBudget struct {
 	ExhaustHours *float64 `json:"exhaustHours"`
 }
 
-// SLOMetrics SLO 指标
-type SLOMetrics struct {
-	Availability   float64 `json:"availability"`
-	P95Latency     int     `json:"p95Latency"`
-	P99Latency     int     `json:"p99Latency"`
-	ErrorRate      float64 `json:"errorRate"`
-	RequestsPerSec float64 `json:"requestsPerSec"`
-	TotalRequests  int64   `json:"totalRequests"`
-	// GoodRequests / BadRequests 把分子分母摆出来。低流量时百分比极具误导性：
-	// 10 个请求错 1 个，可用率 90% 看着像事故，其实什么都没发生。
-	GoodRequests int64 `json:"goodRequests"`
-	BadRequests  int64 `json:"badRequests"`
-}
-
 // ==================== V2 API 响应类型（按真实域名分组）====================
 
 // DomainSLOResponseV2 域名级别的 SLO 响应 (V2)
@@ -239,15 +225,17 @@ type StatusCodeBreakdown struct {
 
 // LatencyDistributionResponse 延迟分布响应
 type LatencyDistributionResponse struct {
-	Domain        string                `json:"domain"`
-	TotalRequests int64                 `json:"totalRequests"`
-	P50LatencyMs  int                   `json:"p50LatencyMs"`
-	P95LatencyMs  int                   `json:"p95LatencyMs"`
-	P99LatencyMs  int                   `json:"p99LatencyMs"`
-	AvgLatencyMs  int                   `json:"avgLatencyMs"`
-	Buckets       []LatencyBucket       `json:"buckets"`
-	Methods       []MethodBreakdown     `json:"methods"`
-	StatusCodes   []StatusCodeBreakdown `json:"statusCodes"`
+	Domain        string `json:"domain"`
+	TotalRequests int64  `json:"totalRequests"`
+	P50LatencyMs  int    `json:"p50LatencyMs"`
+	P95LatencyMs  int    `json:"p95LatencyMs"`
+	P99LatencyMs  int    `json:"p99LatencyMs"`
+	AvgLatencyMs  int    `json:"avgLatencyMs"`
+	// Estimated 入口的耗时只分很少几档：分位数是估的，平均不受影响
+	Estimated   bool                  `json:"estimated"`
+	Buckets     []LatencyBucket       `json:"buckets"`
+	Methods     []MethodBreakdown     `json:"methods"`
+	StatusCodes []StatusCodeBreakdown `json:"statusCodes"`
 	// Backends 这个域名背后各后端服务的请求与 5xx（SLO 按后端服务记，能拆开）；5xx 多的在前
 	Backends []SLOBackendErrors `json:"backends"`
 }

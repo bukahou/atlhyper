@@ -55,12 +55,15 @@ func readGate(t *testing.T, file string) (jobs map[string]gateJob, triggers map[
 	return w.Jobs, w.On, string(b)
 }
 
-// 推开发分支什么都不跑；推 dev 只跑轻的；推 main、PR 到 main 全部都跑
+// 推开发分支什么都不跑；推 dev 只跑轻的（真的环境里跑的不在内）；推 main、PR 到 main 全部都跑
 func TestGate_WhatRunsWhen(t *testing.T) {
 	const (
-		always = "${{ !inputs.seeds }}"
-		full   = "${{ !inputs.seeds && (github.event_name == 'pull_request' || inputs.full == true) }}"
-		light  = "${{ !inputs.seeds && github.event_name != 'pull_request' && inputs.full != true }}"
+		always = "${{ !inputs.seeds && !inputs.real }}"
+		full   = "${{ !inputs.seeds && !inputs.real && (github.event_name == 'pull_request' || inputs.full == true) }}"
+		light  = "${{ !inputs.seeds && !inputs.real && github.event_name != 'pull_request' && inputs.full != true }}"
+		// 真的环境里跑的：全部都跑时跑，也能单独选
+		store    = "${{ !inputs.seeds && (inputs.real == 'clickhouse' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}"
+		clusters = "${{ !inputs.seeds && inputs.real != 'clickhouse' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}"
 	)
 	release, _, _ := readGate(t, "release.yml")
 	if test := release["test"]; test.Uses != "./.github/workflows/test.yml" || test.With["full"] != "${{ github.ref == 'refs/heads/main' }}" {
@@ -77,14 +80,17 @@ func TestGate_WhatRunsWhen(t *testing.T) {
 		when string
 		runs []string
 	}{
-		"go":      {always, []string{"go build ./...", "go vet ./...", "go run ./tools/apireconcile -check"}},
-		"web":     {always, []string{"npm run api:gen", "npm run lint", "npm test"}},
-		"pages":   {always, []string{"npm run build", "go test -count=1 -tags webui ./atlhyper_master_v2/webui"}},
-		"light":   {light, []string{"go test -short -count=1 "}},
-		"race":    {full, []string{"go test -race -short -count=1 "}},
-		"heavy":   {full, []string{"go run ./tools/checkplan heavy "}},
-		"browser": {full, []string{"npx playwright test "}},
-		"seeds":   {"${{ inputs.seeds }}", []string{"go test ./atlhyper_master_v2 "}},
+		"go":             {always, []string{"go build ./...", "go vet ./...", "go vet -tags realstore,realcluster ./atlhyper_agent_v2/repository/ch/storetest ./tools/realcluster", "go run ./tools/apireconcile -check"}},
+		"web":            {always, []string{"npm run api:gen", "npm run lint", "npm test"}},
+		"pages":          {always, []string{"npm run build", "go test -count=1 -tags webui ./atlhyper_master_v2/webui"}},
+		"light":          {light, []string{"go test -short -count=1 "}},
+		"race":           {full, []string{"go test -race -short -count=1 "}},
+		"heavy":          {full, []string{"go run ./tools/checkplan heavy "}},
+		"browser":        {full, []string{"npx playwright test "}},
+		"store":          {store, []string{"go test -tags realstore -count=1 "}},
+		"cluster-images": {clusters, nil},
+		"clusters":       {clusters, []string{"tools/realcluster/up.sh ${{ matrix.entry }} ", "go test -tags realcluster -count=1 "}},
+		"seeds":          {"${{ inputs.seeds }}", []string{"go test ./atlhyper_master_v2 "}},
 	}
 	if len(jobs) != len(want) {
 		t.Errorf("门禁有 %d 个 job，这里核对了 %d 个", len(jobs), len(want))

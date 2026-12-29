@@ -30,10 +30,25 @@ func siteRows() *cannedRows {
 			counts = append(counts, []any{siteMinute(m), "shop", "cart", "2", 54.0}, []any{siteMinute(m), "shop", "cart", "5", 6.0})
 		}
 		buckets = append(buckets,
-			[]any{siteMinute(m), "envoy-1", "shop", "checkout", siteBounds, []uint64{fast, 0, 0, 0}},
-			[]any{siteMinute(m), "envoy-2", "shop", "cart", siteBounds, []uint64{0, 0, slow, 0}})
+			snapshotRow(siteMinute(m), "node-1", "checkout", siteBounds, []uint64{fast, 0, 0, 0}, 0),
+			snapshotRow(siteMinute(m), "node-2", "cart", siteBounds, []uint64{0, 0, slow, 0}, 0))
 	}
-	return &cannedRows{byText: map[string][][]any{metricIngressRequestTotal: counts, metricIngressDurationBucket: buckets}}
+	return &cannedRows{byText: map[string][][]any{countRows: counts, durationRows: buckets}}
+}
+
+// 两种查询各自才有的一段
+const (
+	countRows    = "HAVING requests > 0"
+	durationRows = "ExplicitBounds AS bounds"
+)
+
+// snapshotRow 一条累积计数器在一格里：只有一份样本，最晚的、最早的、最多的是同一份
+func snapshotRow(at time.Time, instance, service string, bounds []float64, counts []uint64, born uint8) []any {
+	var total uint64
+	for _, n := range counts {
+		total += n
+	}
+	return []any{at, instance, "shop", service, "", "", bounds, counts, counts, counts, float64(total), float64(total), float64(total), total, total, total, born}
 }
 
 // 每分钟一个点，看的是它之前 5 分钟：与快照里「现在」的读数同一段、同一个算法
@@ -66,12 +81,12 @@ func TestSiteHistory_RollingWindow(t *testing.T) {
 func TestSiteHistory_CounterResets(t *testing.T) {
 	client := siteRows()
 	bucket := func(m int, instance string, n uint64) []any {
-		return []any{siteMinute(m), instance, "shop", "checkout", siteBounds, []uint64{n, 0, 0, 0}}
+		return snapshotRow(siteMinute(m), instance, "checkout", siteBounds, []uint64{n, 0, 0, 0}, 0)
 	}
-	client.byText[metricIngressRequestTotal] = [][]any{{siteMinute(3), "shop", "checkout", "2", 30.0}}
-	client.byText[metricIngressDurationBucket] = [][]any{
-		bucket(1, "envoy-1", 5000), bucket(3, "envoy-1", 20), // 重启过：从 0 数起
-		bucket(3, "envoy-9", 9000), // 刚见到的实例：第一份只作底
+	client.byText[countRows] = [][]any{{siteMinute(3), "shop", "checkout", "2", 30.0}}
+	client.byText[durationRows] = [][]any{
+		bucket(1, "node-1", 5000), bucket(3, "node-1", 20), // 重启过：从 0 数起
+		bucket(3, "node-9", 9000), // 刚见到的实例：第一份只作底
 	}
 	points, err := NewSiteHistoryRepository(client).SiteHistory(context.Background(), siteMinute(4), 5)
 	if err != nil {
@@ -82,35 +97,26 @@ func TestSiteHistory_CounterResets(t *testing.T) {
 	}
 }
 
-// 各入口的桶边界不一样：不能相加，这几个点不给 P95（请求量照给）
+// 几种入口同时在用，桶边界不一样：照样合成一条，落在两种各自的读数之间
 func TestSiteHistory_DifferentBounds(t *testing.T) {
 	client := siteRows()
-	for i, row := range client.byText[metricIngressDurationBucket] {
+	for i, row := range client.byText[durationRows] {
 		if row[3] == "cart" {
-			client.byText[metricIngressDurationBucket][i][4] = []float64{5, 25, 125}
+			client.byText[durationRows][i][6] = []float64{5, 25, 125} // 第三格是 25–125
 		}
 	}
 	points, err := NewSiteHistoryRepository(client).SiteHistory(context.Background(), siteMinute(9), 6)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if points[0].P95Ms == nil || points[5].P95Ms != nil || points[5].RPS != 2 {
-		t.Errorf("得到 %+v … %+v", points[0], points[5])
+	last := points[5]
+	if points[0].P95Ms == nil || *points[0].P95Ms > 10 || last.RPS != 2 || last.P95Ms == nil || *last.P95Ms < 25 || *last.P95Ms > 125 {
+		t.Errorf("得到 %+v … %+v", points[0], last)
 	}
 }
 
 func TestSiteHistory_FailureIsNotEmpty(t *testing.T) {
 	if _, err := NewSiteHistoryRepository(&cannedRows{fail: errors.New("timeout")}).SiteHistory(context.Background(), siteStart, 60); err == nil {
 		t.Error("查失败了却当成没有数据")
-	}
-}
-
-// 累积计数按入口实例分开取，⛔ 不混着做差；不出现具体入口程序的名字
-func TestSiteBucketQuery(t *testing.T) {
-	sql := buildSiteBucketQuery()
-	for _, want := range []string{"GROUP BY ts, inst, ns, svc", labelInstance, "TimeUnix >= ? AND TimeUnix < ?"} {
-		if !strings.Contains(sql, want) {
-			t.Errorf("缺 %s：%s", want, sql)
-		}
 	}
 }

@@ -107,7 +107,7 @@ func sloDomainInsight(d *model.DomainSLOResponseV2) *model.Insight {
 
 	// 没达标按次数判（与入口状态同一个判法），不按四舍五入过的可用性
 	below := target.Availability > 0 && slo.AvailabilityBelow(s.TotalRequests, s.BadRequests, target.Availability)
-	slow := target.P95Latency > 0 && s.P95Latency > target.P95Latency
+	slow := target.P95Latency > 0 && s.JudgedP95() > target.P95Latency
 	belowPhrase := model.NewPhrase(CodeSLODomainBelow, map[string]any{"availability": floor2(s.Availability), "target": target.Availability, ParamSpan: span})
 	slowPhrase := model.NewPhrase(CodeSLODomainSlow, map[string]any{"p95Ms": s.P95Latency, "targetMs": target.P95Latency, ParamSpan: span})
 	switch {

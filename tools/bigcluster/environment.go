@@ -25,7 +25,7 @@ const (
 // runEnvironment 造一种环境，等主控收到它是什么样，把环境体检原样打出来（JSON）
 func runEnvironment(args []string) error {
 	o := options{size: world.Size{Nodes: 1, PodsPerNode: 80}, interval: 5 * time.Second, agent: limits{goMB: 1000}, controller: limits{goMB: 1000},
-		agentEnv: []string{"POD_NAMESPACE=" + world.OwnNamespace, "AGENT_CONTAINER_LOG_NAMESPACES=" + agentconfig.NoLogNamespaces, "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:9", "STATION_SCRAPE_CILIUM_ENVOY=false", "STATION_SCRAPE_CILIUM_DROPS=false"}}
+		agentEnv: []string{"POD_NAMESPACE=" + world.OwnNamespace, "AGENT_CONTAINER_LOG_NAMESPACES=" + agentconfig.NoLogNamespaces, "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:9", "STATION_SCRAPE_CILIUM_ENVOY=true", "STATION_SCRAPE_CILIUM_DROPS=false"}}
 	f := flag.NewFlagSet("environment", flag.ContinueOnError)
 	name := f.String("flavor", "", "哪一种："+strings.Join(world.FlavorNames(), "、"))
 	f.IntVar(&o.size.Nodes, "nodes", o.size.Nodes, "节点数")

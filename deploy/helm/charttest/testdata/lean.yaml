@@ -48,9 +48,12 @@ rules:
   - apiGroups: [metrics.k8s.io]
     resources: [nodes, pods]
     verbs: [get, list]
-  # 下面两种集群里没装也没关系：路由（入口与外部探测）、Argo CD 应用（变更的来源、改动会不会被拉回去）
+  # 下面几种集群里没装也没关系：路由（入口与外部探测），后一条是 Traefik 自己的那种，新旧两个接口组；Argo CD 应用（变更的来源、改动会不会被拉回去）
   - apiGroups: [gateway.networking.k8s.io]
     resources: [httproutes, gateways, gatewayclasses]
+    verbs: [get, list]
+  - apiGroups: [traefik.io, traefik.containo.us]
+    resources: [ingressroutes]
     verbs: [get, list]
   - apiGroups: [argoproj.io]
     resources: [applications]

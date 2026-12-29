@@ -13,9 +13,12 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/envcheck"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/slo"
 	"AtlHyper/model_v3/testtools"
 )
 
@@ -36,6 +39,7 @@ var hiddenCoverageCalls = map[string]string{
 	"query_errors":           `{"action":"list"}`,
 	"query_capacity":         `{}`,
 	"query_nodes":            `{}`,
+	"query_environment":      `{}`,
 	"query_slo":              `{}`,
 	"query_service":          `{"namespace":"shop","name":"gateway"}`,
 	"query_routing":          `{}`,
@@ -114,6 +118,50 @@ func (a hiddenAIOps) GetEntityRisk(_, key string) *aiops.EntityRiskDetail {
 		d.Propagation = []*aiops.PropagationPath{{From: hiddenNS + "/pod/tool-a", To: key, EdgeType: "calls"}}
 	}
 	return d
+}
+
+// hiddenEnvironment 环境体检：真的那份判断，事实里混进名单命名空间的日志、工作负载、入口后端、域名（withHidden 时）
+func hiddenEnvironment(withHidden bool) *envcheck.Service {
+	w := environmentWorld{withHidden}
+	return envcheck.NewEnvironmentService(envcheck.Sources{Store: w, Freshness: w, Probes: w}, nil)
+}
+
+type environmentWorld struct{ withHidden bool }
+
+func (w environmentWorld) ListAgents() ([]agent.AgentInfo, error) {
+	return []agent.AgentInfo{{ClusterID: "c1", Status: agent.StatusOnline}}, nil
+}
+
+func (w environmentWorld) GetSnapshot(string) (*cluster.ClusterSnapshot, error) {
+	doubled := func(namespace, name string) cluster.LogSource {
+		return cluster.LogSource{Namespace: namespace, Workload: "Deployment/" + name, Container: 100, App: 100}
+	}
+	logs := &cluster.ContainerLogSources{Namespaces: []string{"shop"}, Received: []cluster.LogSource{doubled("shop", "web")}}
+	env := &cluster.Environment{ContainerLogs: logs, IngressClasses: []cluster.EnvironmentClass{{Name: "traefik", Controller: "traefik.io/ingress-controller"}},
+		Scrapes: &cluster.CollectorScrapes{Ingress: true}, IngressScrapes: []cluster.IngressScrape{{Kind: cluster.IngressTraefik, Reached: 1, Backends: 1}}}
+	otel := &cluster.OTelSnapshot{SLOIngress: []slo.IngressSLO{{ServiceKey: "shop/web", TotalRequests: 9}}}
+	snap := &cluster.ClusterSnapshot{ClusterID: "c1", FetchedAt: coverageSeen, Environment: env, OTel: otel,
+		Namespaces: []cluster.Namespace{{Summary: cluster.NamespaceSummary{Name: "shop"}}},
+		Routes:     []cluster.HostRoute{{Host: "shop.example.com", Backends: []string{"shop/web"}}}}
+	if w.withHidden {
+		logs.Namespaces, logs.Received = append(logs.Namespaces, hiddenNS), append(logs.Received, doubled(hiddenNS, "tool-a"))
+		otel.SLOIngress = append(otel.SLOIngress, slo.IngressSLO{ServiceKey: hiddenNS + "/tool-a", TotalRequests: 9})
+		snap.Namespaces = append(snap.Namespaces, cluster.Namespace{Summary: cluster.NamespaceSummary{Name: hiddenNS}})
+		snap.Routes = append(snap.Routes, cluster.HostRoute{Host: hiddenNS + ".example.com", Backends: []string{hiddenNS + "/tool-a"}})
+	}
+	return snap, nil
+}
+
+func (w environmentWorld) GetSignalFreshness(context.Context, string) (*model.FreshnessResponse, error) {
+	return nil, nil
+}
+
+func (w environmentWorld) ProbeStatuses(context.Context, string) ([]model.ProbeHostStatus, error) {
+	out := []model.ProbeHostStatus{{Host: "shop.example.com", Known: true, InsideBlocked: true}}
+	if w.withHidden {
+		out = append(out, model.ProbeHostStatus{Host: hiddenNS + ".example.com", Known: true, InsideBlocked: true})
+	}
+	return out, nil
 }
 
 type hiddenChanges struct{ withHidden bool }
@@ -220,16 +268,17 @@ func hiddenCoverageRegistry(f *questionFixture, agent *hiddenAgent) *toolkit.Reg
 	withHidden := len(f.incidents) > len(newQuestionFixture().incidents)
 	reg := toolkit.NewRegistry()
 	Register(reg, Deps{
-		Overview:  fakeOverviewReader{overviews: map[string]*cluster.ClusterOverview{"c1": f.overview}},
-		Snapshots: fakeSnaps{f.snapshot},
-		SLORoutes: fakeSLORoutes{},
-		AIOps:     hiddenAIOps{fixtureAIOps{f.incidents}, withHidden},
-		SLOView:   fixturePages{f},
-		Errors:    &fixtureErrors{f: f},
-		Capacity:  fixturePages{f},
-		Nodes:     fixturePages{f},
-		Services:  fixturePages{f},
-		Incidents: fixturePages{f},
+		Overview:    fakeOverviewReader{overviews: map[string]*cluster.ClusterOverview{"c1": f.overview}},
+		Snapshots:   fakeSnaps{f.snapshot},
+		SLORoutes:   fakeSLORoutes{},
+		AIOps:       hiddenAIOps{fixtureAIOps{f.incidents}, withHidden},
+		SLOView:     fixturePages{f},
+		Errors:      &fixtureErrors{f: f},
+		Capacity:    fixturePages{f},
+		Nodes:       fixturePages{f},
+		Environment: hiddenEnvironment(withHidden),
+		Services:    fixturePages{f},
+		Incidents:   fixturePages{f},
 		// 事件汇总与列表同一个夹具
 		IncidentsOverview: fixturePages{f},
 		Changes:           hiddenChanges{withHidden},

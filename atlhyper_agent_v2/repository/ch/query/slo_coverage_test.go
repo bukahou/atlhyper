@@ -13,7 +13,7 @@ func TestIngressCountQuery_KeepsZeroDeltaRows(t *testing.T) {
 	if q := buildIngressCountQuery("AND 1"); strings.Contains(q, "HAVING") {
 		t.Errorf("计数查询不该滤掉增量为 0 的行：\n%s", q)
 	}
-	if q := buildIngressHistoryQuery("AND 1", 60); !strings.Contains(q, "HAVING delta > 0") {
+	if q := buildIngressHistoryQuery("AND 1", 60); !strings.Contains(q, "HAVING requests > 0") {
 		t.Errorf("按时间的分布照旧只要有增量的格：\n%s", q)
 	}
 }

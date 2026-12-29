@@ -19,6 +19,7 @@ export function HowTo({ how, clusterId }: { how: EnvironmentHow; clusterId: stri
   return (
     <>
       {how.kind === "setting" && <p className="mut2">{e.settingHint}</p>}
+      {how.kind === "argument" && <p className="mut2">{e.argumentHint}</p>}
       {how.code !== "" && <CopyLine text={how.code} failed={e.copyFailed} />}
       {how.link !== "" && <UiLink href={environmentLink(how.link, language)} className="env-link">{e.links[how.link]}</UiLink>}
     </>

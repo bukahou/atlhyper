@@ -16,7 +16,7 @@ func TestIngressHistoryQuery_KeepsIncrementsAcrossBuckets(t *testing.T) {
 		"快照的历史": buildIngressHistoryQuery("AND TimeUnix >= now() - INTERVAL 3600 SECOND", 300),
 		"按起止取":  buildIngressHistoryQuery(ingressSeriesTimeFilter, 300),
 	} {
-		idx := strings.Index(q, "PARTITION BY")
+		idx := strings.Index(q, "(PARTITION BY ResourceAttributes")
 		if idx < 0 {
 			t.Fatalf("%s：没有 PARTITION BY", name)
 		}

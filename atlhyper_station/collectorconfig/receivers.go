@@ -73,6 +73,13 @@ type scrapeTLS struct {
 type k8sDiscovery struct {
 	Role       string           `json:"role"`
 	Namespaces *namespaceFilter `json:"namespaces,omitempty"`
+	// Selectors 由 K8s 那边挑：不写时整个范围里的对象都放在内存里
+	Selectors []k8sSelector `json:"selectors,omitempty"`
+}
+
+type k8sSelector struct {
+	Role  string `json:"role"`
+	Label string `json:"label"`
 }
 
 // staticTarget 写死的目标，与给它们带的标签
@@ -151,33 +158,8 @@ func scrape(jobs ...scrapeJob) prometheusReceiver {
 	return prometheusReceiver{Config: prometheusConfig{ScrapeConfigs: jobs}}
 }
 
-// ciliumNamespace Cilium 装在这里。这一个、单独跑成一组 Pod 的 Envoy（k8s-app=cilium-envoy）、它的指标端口 9964 都是 Cilium 的默认，
-// 改过的集群抓不到，README 写明了
+// ciliumNamespace Cilium 的代理装在这里，是它的默认；改过的集群抓不到丢包，README 写明了
 const ciliumNamespace = "kube-system"
-
-// ciliumEnvoyJob 入口的请求数与耗时，来自 Cilium Gateway 底下的 Envoy。
-//
-// 与入口的实现有关的只有这里与 normalizeIngress：Agent 只认 ingress_* 这一组名字，换一种入口（Nginx、Traefik、
-// Envoy Gateway）只改这两处。每台节点都有一个 Envoy，但只有拿着入口地址的那台有请求，其余的抓到的是零，合计时不影响。
-func ciliumEnvoyJob() scrapeJob {
-	return scrapeJob{
-		JobName:   "cilium-envoy",
-		Interval:  "15s",
-		Discovery: podsIn(ciliumNamespace),
-		Relabel: []relabelRule{
-			keepMatching("cilium-envoy", labelPodApp),
-			// 指标端口固定 9964，是 Cilium 内置的，Pod 的声明里没有
-			{SourceLabels: []string{labelPodIP}, TargetLabel: labelAddress, Replacement: "$$1:9964"},
-			copyLabel(labelPodNode, "node"),
-		},
-		MetricRelabel: []relabelRule{
-			// 只留算 SLO 要的三类：按状态码分的请求数、耗时分布、超时
-			keepMatching("envoy_cluster_upstream_rq_xx|envoy_cluster_upstream_rq_time_(bucket|count|sum)|envoy_cluster_upstream_rq_timeout", labelMetricName),
-			// 只要 Gateway 的后端，写法见 normalizeIngress。不要 Envoy 自己的：管理面、取配置的连接、网络策略用的出口
-			keepMatching("[^/]+/cilium-gateway-.*", "envoy_cluster_name"),
-		},
-	}
-}
 
 // packetDropJob 丢包：每台节点上 cilium 代理自己数的（Hubble），只留这一项。
 // 任务名会成为 service.name，任务名、指标名与节点标签都由查询那一端给：两边对不上时丢包一栏静默空白

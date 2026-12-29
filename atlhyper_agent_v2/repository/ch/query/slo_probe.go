@@ -51,14 +51,24 @@ func matchProbeHost(items []slo.IngressSLO, host string, hostBackends map[string
 	return match
 }
 
-// LatencyBounds 入口延迟桶的边界（不含超出的那一桶）；条目之间边界不一致时取第一个有桶的条目的
-func LatencyBounds(items []slo.IngressSLO) []float64 {
-	for _, it := range items {
-		if b := bucketBounds(it.LatencyBuckets); len(b) > 0 {
-			return b
+// LatencyBounds 要按哪些边界问探测的耗时：这些条目与历史各段用到的边界合起来（不含超出的那一桶），从小到大。
+// 几种入口分的档不一样，各自的边界都在里面，扣的时候按各自的档合回去
+func LatencyBounds(items []slo.IngressSLO, history []slo.SLOHistoryPoint) []float64 {
+	var out []float64
+	add := func(buckets []slo.LatencyBucket) {
+		for _, b := range bucketBounds(buckets) {
+			if i, found := slices.BinarySearch(out, b); !found {
+				out = slices.Insert(out, i, b)
+			}
 		}
 	}
-	return nil
+	for i := range items {
+		add(items[i].LatencyBuckets)
+	}
+	for i := range history {
+		add(history[i].LatencyBuckets)
+	}
+	return out
 }
 
 func bucketBounds(buckets []slo.LatencyBucket) []float64 {
@@ -71,10 +81,36 @@ func bucketBounds(buckets []slo.LatencyBucket) []float64 {
 	return out
 }
 
-// subtractBuckets 按桶扣掉探测（夹到 0）；桶的边界与探测的边界对不上时不扣，返回 false
-func subtractBuckets(buckets []slo.LatencyBucket, probe []int64) bool {
+// regroup 探测的耗时合到这几档里（最后一格是超出的）；有一个边界没有按它问过时说不出，返回 nil
+func regroup(probe repository.ProbeDurations, bounds []float64) []int64 {
+	if len(bounds) == 0 || len(probe.Buckets) != len(probe.Bounds)+1 {
+		return nil
+	}
+	out := make([]int64, 0, len(bounds)+1)
+	next := 0
+	for _, bound := range bounds {
+		at := slices.Index(probe.Bounds, bound)
+		if at < next {
+			return nil
+		}
+		out = append(out, sumOf(probe.Buckets[next:at+1]))
+		next = at + 1
+	}
+	return append(out, sumOf(probe.Buckets[next:]))
+}
+
+func sumOf(counts []int64) (total int64) {
+	for _, n := range counts {
+		total += n
+	}
+	return total
+}
+
+// subtractBuckets 按桶扣掉探测（夹到 0）；探测没有按这几个边界问过时不扣，返回 false
+func subtractBuckets(buckets []slo.LatencyBucket, durations repository.ProbeDurations) bool {
 	bounds := bucketBounds(buckets)
-	if len(probe) != len(bounds)+1 {
+	probe := regroup(durations, bounds)
+	if probe == nil {
 		return false
 	}
 	i := 0
@@ -117,7 +153,7 @@ func subtractLatency(it *slo.IngressSLO, d repository.ProbeDurations) {
 	for _, b := range it.LatencyBuckets {
 		before += b.Count
 	}
-	if !subtractBuckets(it.LatencyBuckets, d.Buckets) {
+	if !subtractBuckets(it.LatencyBuckets, d) {
 		return
 	}
 	p := percentilesOf(it.LatencyBuckets, 0.50, 0.90, 0.95, 0.99)
@@ -172,7 +208,7 @@ func SubtractProbeHistory(points []slo.SLOHistoryPoint, items []slo.IngressSLO, 
 		if sec := bucket.Seconds(); sec > 0 {
 			pt.RPS = roundRPS(float64(pt.TotalRequests) / sec)
 		}
-		if d, ok := durations[slot]; ok && subtractBuckets(pt.LatencyBuckets, d.Buckets) {
+		if d, ok := durations[slot]; ok && subtractBuckets(pt.LatencyBuckets, d) {
 			p := percentilesOf(pt.LatencyBuckets, 0.95, 0.99)
 			pt.P95Ms, pt.P99Ms = p[0], p[1]
 		}

@@ -142,7 +142,7 @@ func sloNotes(d *model.DomainSLOResponseV2) (notes []model.Phrase) {
 	case d.Status == string(model_v3.HealthStatusCritical): // 按失败的次数判的：四舍五入后和目标一样
 		notes = append(notes, model.NewPhrase(CodeWatchSLOBudget, map[string]any{ParamSpan: span}))
 	}
-	if target.P95Latency > 0 && now.P95Latency > target.P95Latency {
+	if target.P95Latency > 0 && now.JudgedP95() > target.P95Latency {
 		notes = append(notes, model.NewPhrase(CodeWatchSLOSlow, map[string]any{"p95Ms": now.P95Latency, "targetMs": target.P95Latency, "overMs": now.P95Latency - target.P95Latency, ParamSpan: span}))
 	}
 	return notes

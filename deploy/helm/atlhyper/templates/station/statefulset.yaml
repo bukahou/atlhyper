@@ -74,12 +74,7 @@ spec:
             # Pod、容器与存储卷的用量由每台节点上的 Agent 采
             - name: STATION_SCRAPE_KUBELET
               value: "false"
-            {{- with .Values.station.collector.scrape }}
-            - name: STATION_SCRAPE_CILIUM_ENVOY
-              value: {{ .ciliumEnvoy | quote }}
-            - name: STATION_SCRAPE_CILIUM_DROPS
-              value: {{ .ciliumDrops | quote }}
-            {{- end }}
+            {{- include "atlhyper.scrapeEnv" . | nindent 12 }}
           volumeMounts:
             - { name: collector-config, mountPath: /conf }
             - { name: no-token, mountPath: {{ $tokenDir }}, readOnly: true }

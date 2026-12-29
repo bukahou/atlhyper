@@ -82,7 +82,7 @@ station:
   extraEnv: [{ name: AGENT_LOG_LEVEL, value: debug }]
   nodeSelector: { disk: ssd }
   tolerations: [{ operator: Exists }]
-  collector: { scrape: { ciliumEnvoy: true } }
+  collector: { scrape: { ingress: false, ciliumDrops: true } }
   clickhouse: { persistence: { existingClaim: old-data } }
 agent:
   nodeExporter: { enabled: false, existingAddress: "$(NODE_IP):9100" }

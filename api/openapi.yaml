@@ -9855,6 +9855,14 @@ paths:
         schema:
           type: string
         description: 服务名；不给时取请求最多的
+      - name: env
+        in: query
+        required: false
+        description: 只说这个环境的（带空值 env= 为未标环境）；不带 = 不分环境
+        allowEmptyValue: true
+        schema:
+          type: string
+          maxLength: 128
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - $ref: '#/components/parameters/InsightSince'
@@ -11901,14 +11909,14 @@ components:
       properties:
         kind:
           type: string
-          enum: [command, setting, env, link, confirm_outside]
-          description: command 在终端里跑；setting 改安装用的值；env 写进应用的环境变量；link 只有说明；confirm_outside 等人从外面打开试一次
+          enum: [command, setting, argument, env, link, confirm_outside]
+          description: command 在终端里跑；setting 改安装用的值；argument 给直接应用清单装的入口加的启动参数；env 写进应用的环境变量；link 只有说明；confirm_outside 等人从外面打开试一次
         code:
           type: string
           description: 能复制的一行；没有为空串
         link:
           type: string
-          enum: ['', connect_apps, container_logs, metrics_server, upgrade, troubleshooting]
+          enum: ['', connect_apps, container_logs, ingress, metrics_server, upgrade, troubleshooting]
           description: 说明在哪里；没有为空串
         hosts:
           type: array
@@ -12007,6 +12015,8 @@ components:
       enum:
       - ingress_requests
       - ingress_requests_other
+      - ingress_backends
+      - ingress_coarse
       - logs
       - traces
       - container_usage
@@ -12063,8 +12073,16 @@ components:
       - environment.state.full
       - environment.state.stopped
       - environment.state.unreadable
+      - environment.state.estimated
       - environment.ingress.off
-      - environment.ingress.nothing
+      - environment.ingress.no_metrics
+      - environment.ingress.blocked
+      - environment.ingress.no_pods
+      - environment.ingress.waiting
+      - environment.ingress.quiet
+      - environment.ingress.scrapes_unread
+      - environment.ingress.backends
+      - environment.ingress.coarse
       - environment.ingress.cilium_class
       - environment.ingress.not_yet
       - environment.ingress.unknown_kind
@@ -12097,6 +12115,7 @@ components:
       - environment.usage.ok
       - environment.usage.missing
       - environment.volumes.ok
+      - environment.volumes.some
       - environment.volumes.host
       - environment.nodes.ok
       - environment.nodes.partly
@@ -15547,7 +15566,7 @@ components:
     SLOV2LatencyDistributionResponse:
       type: object
       additionalProperties: false
-      required: [domain, totalRequests, p50LatencyMs, p95LatencyMs, p99LatencyMs, avgLatencyMs, buckets, methods, statusCodes, backends]
+      required: [domain, totalRequests, p50LatencyMs, p95LatencyMs, p99LatencyMs, avgLatencyMs, estimated, buckets, methods, statusCodes, backends]
       properties:
         domain:
           type: string
@@ -15561,6 +15580,9 @@ components:
           type: integer
         avgLatencyMs:
           type: integer
+        estimated:
+          type: boolean
+          description: 入口的耗时只分很少几档：分位数是估的，平均不受影响
         buckets:
           type: array
           items:
@@ -15838,7 +15860,7 @@ components:
     SLOV2SLOMetrics:
       type: object
       additionalProperties: false
-      required: [availability, p95Latency, p99Latency, errorRate, requestsPerSec, totalRequests, goodRequests, badRequests]
+      required: [availability, p95Latency, p99Latency, p95Estimated, errorRate, requestsPerSec, totalRequests, goodRequests, badRequests]
       properties:
         availability:
           type: number
@@ -15846,6 +15868,9 @@ components:
           type: integer
         p99Latency:
           type: integer
+        p95Estimated:
+          type: boolean
+          description: 入口的耗时只分很少几档：两个分位是估的，只有分档本身就能证明超了目标时才判慢
         errorRate:
           type: number
         requestsPerSec:

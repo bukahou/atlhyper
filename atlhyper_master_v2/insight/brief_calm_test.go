@@ -199,6 +199,17 @@ func TestCalm_KPIs(t *testing.T) {
 		t.Errorf("四个数：%+v", b.Calm.KPIs)
 	}
 
+	// 涨了一大截：说变慢；耗时只分很少几档的只是估的，不说
+	s.sig.P95Ms = with(80, 400)
+	if k := kpiOf(t, s.brief(t), "p95"); k.Tone != model.ToneWarn {
+		t.Errorf("P95 涨了：%+v", k)
+	}
+	s.sig.P95Estimated = true
+	if k := kpiOf(t, s.brief(t), "p95"); k.Tone == model.ToneWarn || k.Note.Code != CodeKPIHourMs {
+		t.Errorf("估出来的 P95 不拿来说变慢：%+v", k)
+	}
+	s.sig.P95Estimated = false
+
 	// 变得多：写这一小时多在多少，不算百分比；本来就接近 0 的不比
 	s.sig.RPS = with(2, 9)
 	if k := kpiOf(t, s.brief(t), "rps"); k.Note.Code != CodeKPIHourRPS || k.Note.Params["low"] != 2.0 || k.Note.Params["high"] != 2.0 {

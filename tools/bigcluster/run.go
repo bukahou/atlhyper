@@ -142,7 +142,9 @@ func (r *runner) start() error {
 	}
 	target, _ := url.Parse("http://" + sdk)
 	r.relay = newRelay(r.api, target, extra)
-	r.relay.stored = r.flavor.Name != ""
+	if r.flavor.Name != "" {
+		r.relay.stored = &r.flavor
+	}
 	apiServer, relayServer := httptest.NewServer(r.api), httptest.NewServer(r.relay)
 	r.servers = []*httptest.Server{apiServer, relayServer}
 	kubeconfig := filepath.Join(r.outDir, "kubeconfig")

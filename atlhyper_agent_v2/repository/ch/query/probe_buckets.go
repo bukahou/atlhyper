@@ -181,7 +181,7 @@ func (r *probeRepository) Durations(ctx context.Context, since time.Duration, pr
 		if bucket <= 0 {
 			slot.At = time.Time{}
 		}
-		out[slot] = repository.ProbeDurations{Buckets: perBucket(cum, total), Sum: sum}
+		out[slot] = repository.ProbeDurations{Bounds: bounds, Buckets: perBucket(cum, total), Sum: sum}
 	}
 	return out, rows.Err()
 }

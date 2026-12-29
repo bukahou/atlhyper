@@ -46,6 +46,7 @@ func overviewSignals(snap *cluster.ClusterSnapshot) *model.OverviewSignals {
 	for _, in := range otel.SLOIngress {
 		*out.Failed += in.TotalErrors
 		out.Requests += in.TotalRequests
+		out.P95Estimated = out.P95Estimated || in.LatencyCoarse && in.TotalRequests > 0
 		name := in.DisplayName
 		if name == "" {
 			name = in.ServiceKey

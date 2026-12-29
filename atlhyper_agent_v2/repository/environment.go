@@ -18,4 +18,6 @@ type StoredDataRepository interface {
 	// LogSources 最近 window 里收到容器日志的工作负载，与它们自己用 OpenTelemetry 发来的条数；没有时为空切片
 	LogSources(ctx context.Context, window time.Duration) ([]cluster.LogSource, error)
 	StoreUsage(ctx context.Context) (*cluster.StoreUsage, error)
+	// IngressScrapes 最近 window 里采集器从各种入口抓得怎么样；一种都没有找到时为空切片
+	IngressScrapes(ctx context.Context, window time.Duration) ([]cluster.IngressScrape, error)
 }

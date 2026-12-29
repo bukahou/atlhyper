@@ -41,6 +41,8 @@ export const sloJa: typeof sloZh = {
   status: { healthy: "達成", warning: "未達成", critical: "未達成", unknown: "データなし" },
   barsAria: "{host} の直近 7 日間、6 時間ごとの状態",
   barsAria24h: "{host} の直近 24 時間、1 時間ごとの状態",
+  /** 入口的耗时只分很少几档时，P95 是估的 */
+  estimated: { value: "約 {ms}", note: "この入口は応答時間をごく少ない段階にしか分けていないため、P95 は推定値です。段階だけで証明できるときに限り、遅いと判定します。", how: "段階を細かくする方法" },
   coverage: {
     observed: "{scope}の値は観測できた {included} 個のバックエンドだけのものです（本来は {expected} 個）。入口全体が正常とは言えません —— {missing}。",
     partial: "{scope}の値は {included} 個のバックエンドで集計しています（本来は {expected} 個、残りはこの間リクエストなし）—— {missing}。",

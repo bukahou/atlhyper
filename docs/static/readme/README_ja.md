@@ -244,7 +244,7 @@ ClickHouse にしかないデータ（個々のトレース、ログ本文、長
                                                               └──── Station の中 ────┘
 ```
 
-Station は Collector の ClickHouse exporter が書く標準のテーブルを読みます。入口のメトリクスは特定の実装に依存しない名前（`ingress_request_total`、`ingress_request_duration_bucket`）でクエリし、Ingress やゲートウェイのメトリクスは Collector がこの名前に揃えます。Helm チャートがこれを行うのは、いまのところ Cilium の Gateway API だけです。サービス間の呼び出しはトレースから得るため、サービスメッシュは不要です。コンテナのログは、指定した Namespace のものだけを集めます。
+Station は Collector の ClickHouse exporter が書く標準のテーブルを読みます。入口のメトリクスは特定の実装に依存しない名前（`ingress_request_total`、`ingress_request_duration_bucket`）でクエリし、Ingress やゲートウェイのメトリクスは Collector がこの名前に揃えます。Helm チャートは、コミュニティ版の ingress-nginx、Traefik、Cilium の Gateway API についてこれを行います。サービス間の呼び出しはトレースから得るため、サービスメッシュは不要です。コンテナのログは、指定した Namespace のものだけを集めます。
 
 ---
 
@@ -317,11 +317,11 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 
 | | 環境 | 知っておくこと |
 |---|---|---|
-| **正式対応** | 自分で運用する Kubernetes と k3s（1.29 以降）。amd64・arm64 の Linux ノード。OpenTelemetry を送るアプリケーションと、何も送らないアプリケーション | ここでの問題は不具合です。ご報告ください。入口のリクエスト数・エラー率・レイテンシは、いまのところ Cilium Gateway API からのみ取得します。ingress-nginx と Traefik では外部プローブが見られます |
+| **正式対応** | 自分で運用する Kubernetes と k3s（1.29 以降）。amd64・arm64 の Linux ノード。OpenTelemetry を送るアプリケーションと、何も送らないアプリケーション | ここでの問題は不具合です。ご報告ください。入口のリクエスト数・エラー率・レイテンシは、コミュニティ版の ingress-nginx、Traefik、Cilium の Gateway API から取得します。[入口のリクエスト](#入口のリクエスト)を参照してください |
 | **使えるが一部は見られない** | 通常ノードの EKS・GKE・AKS。Envoy Gateway、Istio、Linkerd。OpenShift。Prometheus メトリクスしかないアプリケーション | マネージドクラスターのコントロールプレーンは見えません。ほかのゲートウェイとサービスメッシュは外部プローブだけです。OpenShift では Agent（ノードのネットワークとファイルシステムを使います）を許可する必要があり、Route は読みません。アプリケーションの Prometheus メトリクスは収集しません |
 | **非対応** | Windows ノード。GKE Autopilot と EKS Fargate。IPv6 のみのクラスター。F5 の NGINX Ingress Controller のリクエスト数。HTTP 以外の入口。クラスターの外のマシン | Windows ノードが混ざったクラスターでは、そのノードには何も置かず、ほかは普段どおり動きます。Autopilot と Fargate では Agent を動かせません。テレメトリーを受け取るポートは IPv4 で待ち受けます |
 
-これまで AtlHyper を長く動かしたのは、Kubernetes 1.32 と Cilium の組み合わせだけです。表のほかの部分は、各製品のドキュメントと、実際のクラスターを使わないテストに基づきます。違いがあればお知らせください。
+これまで AtlHyper を長く動かしたのは、Kubernetes 1.32 と Cilium の組み合わせだけです。このほか、リリースの前には毎回、GitHub のマシンで 1 ノードの k3s 1.35 を 3 つ起動し（入口はそれぞれ Traefik、コミュニティ版 ingress-nginx、Cilium の Gateway API）、`size=small` で入れてリクエストを送り、画面の数字が送った数と合うかを確かめています。表のほかの部分は、各製品のドキュメントと、実際のクラスターを使わないテストに基づきます。違いがあればお知らせください。
 
 #### よく使う設定
 
@@ -339,7 +339,8 @@ kubectl -n atlhyper port-forward svc/atlhyper-controller 8080:8080    # http://l
 | `agent.nodeExporter.enabled`、`agent.nodeExporter.existingAddress` | `true`、- | すでにある node_exporter を使います（[下](#すでにある-node_exporter-を使う)を参照） |
 | `agent.containerLogs.namespaces` | `[]` | コンテナの出力をログとして集める Namespace（[下](#コンテナのログを集める)を参照） |
 | `agent.kubelet.enabled` | `true` | Pod とコンテナの CPU・メモリの使用量、ボリュームの使用量。各 Agent が自分のノードの kubelet から読み取ります。`false` にすると収集せず、Agent は Kubernetes のアカウントを一切持ちません |
-| `station.collector.scrape.ciliumEnvoy` | `false` | SLO 用の入口メトリクス。現在は Cilium の Gateway API だけに対応しています。Gateway はどの名前空間にあってもかまいません。Cilium 本体は `kube-system` にあり、Envoy が独立した DaemonSet（`cilium-envoy`）で動き、メトリクスのポートが 9964 であることが条件です。いずれも Cilium のデフォルトです |
+| `station.collector.scrape.ingress` | `true` | SLO に使う入口のリクエスト数・エラー率・レイテンシ。認識できるものと、有効にする必要があるものは[下記](#入口のリクエスト)を参照 |
+| `station.collector.scrape.ciliumEnvoy` | `auto` | そのうち Cilium の Gateway API だけの設定。`false` で除外します |
 | `station.collector.scrape.ciliumDrops` | `false` | 各ノードで破棄されたパケットの数と理由。Cilium の Hubble から取得します（`drop` メトリクスを有効にしておく必要があります）。参考情報として表示するだけで、通知はしません |
 | `master.extraEnv` | `[]` | [設定リファレンス](#設定リファレンス)の任意の変数（[外部アカウントでのログイン](#外部アカウントでのログイン)や[メールサーバー](#メンバーとパスワード)など）。パスワードは `valueFrom` で自分の Secret から渡します |
 
@@ -374,6 +375,44 @@ helm upgrade atlhyper ./deploy/helm/atlhyper --namespace atlhyper --reset-then-r
 - 有効にすると、Agent はノードの `/var/log/pods` も読み取り専用でマウントし、その Collector は root グループに入ります（これらのファイルが root グループのものだからです）。どこまで読んだかは、各ノードの `/var/lib/atlhyper-agent` に記録します。
 
 もう一度設定すると、前の一覧は置き換わります。`--set agent.containerLogs.namespaces=null` でまた無効になります。
+
+#### 入口のリクエスト
+
+SLO のページには、入口でのリクエスト数・エラー・レイテンシが必要です。次の 3 種類は Station が自分で見つけます。どの名前空間にあってもかまいません。複数を使っている場合は、すべてから集めます。
+
+| 入口 | 必要な作業 |
+|------|------------|
+| Traefik（k3s に付属するものを含む） | なし。メトリクスはデフォルトで有効です |
+| コミュニティ版の ingress-nginx（RKE2 に付属するものを含む） | メトリクスを有効にします（下記）。なお、2026 年 3 月以降はメンテナンスされていません |
+| Cilium の Gateway API | なし。内部の Envoy のメトリクスはデフォルトで有効です |
+
+ingress-nginx はメトリクスが無効の状態でインストールされます。Helm チャートでインストールした場合：
+
+```bash
+helm upgrade ingress-nginx ingress-nginx --repo https://kubernetes.github.io/ingress-nginx --version <version> \
+  --namespace ingress-nginx --reuse-values --set controller.metrics.enabled=true
+```
+
+マニフェストを直接適用した場合は、controller の引数に `--enable-metrics=true` を加え、名前が `metrics`、番号が 10254 のコンテナポートを追加します。「環境チェック」のページには、実際の名前を入れたコマンドが表示されます。
+
+- ドメインは Ingress、HTTPRoute、Traefik の IngressRoute から読み取ります。
+- Traefik はバックエンドを、いくつかの部分をつなげた 1 つの名前で記録します。Station はそれをクラスターの Service とルートに照らし合わせます。どれにも合わないもの、複数に合うものは「不明なバックエンド」と表示し、良し悪しは判定しません。
+- Service の Pod が 1 つも残っていないとき、Traefik はその Service に数えずに 503 を返します。エラー率には表れないので、外部プローブを見てください。
+- gRPC はエラーのときもステータスが 200 なので、入口では成功と数えられます。トレースから計算したサービスのエラー率が正しい値です。
+- Traefik のレイテンシは 4 段階（0.1、0.3、1.2、5 秒まで）だけです。この場合の P95 は推定値で、ページにもそう表示します。段階だけで証明できるときに限り、遅いと判定します。段階を細かくすると正確になります。Traefik の Helm チャートでは `metrics.prometheus.buckets` を設定し、k3s では次を適用します：
+
+```yaml
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata: { name: traefik, namespace: kube-system }
+spec:
+  valuesContent: |-
+    metrics:
+      prometheus:
+        buckets: "0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10"
+```
+
+入口の名前空間に NetworkPolicy がある場合は、Station の Pod からメトリクスのポートへの通信を許可してください。
 
 #### サイズ
 
@@ -636,8 +675,8 @@ kubectl -n atlhyper logs deployment/atlhyper-controller
 | あるノードのメトリクスやコンテナのログがない | そのノードの Agent。`Pending` で、`describe` に「didn't have free ports」とある場合は、そのノードの別の Pod が同じポート（19100、19133、19888）を使っています。`agent.ports` で別のポートにしてください（書き方は[もう 1 つインストールする](#同じクラスターにもう-1-つインストールする)を参照）。再起動を繰り返す場合はログを見ます |
 | ノードのメトリクスはあるのに、Pod の使用量がない | Agent の `collector` のログで `kubeletstats` を含む行を見ます。kubelet がサービスアカウントのトークンを受け付け（デフォルト）、`agent.kubelet.port` で待ち受けている必要があります |
 | しばらくデータがない、またはデータの新しさの表示に「失われた」と出る | ClickHouse が書き込めなかったか、Station が再起動しています。Station の `clickhouse` のログと、ボリュームの空きを確認します（[アップグレード](#アップグレード)を参照） |
-| ボリュームの使用量が出ない | 実体がノードのディスク上のディレクトリであるボリュームには自分のサイズがなく、Kubernetes は使用量を報告しません。hostPath と local-path（k3s のデフォルト）がこれに当たります。代わりにそのノードのディスクを見てください |
-| SLO のページが空 | 入口メトリクスはデフォルトで無効で、対応しているのは Cilium の Gateway API だけです：`station.collector.scrape.ciliumEnvoy`。条件は設定の表にあります |
+| ボリュームの使用量が出ない | hostPath のボリュームはノードのディスク上のディレクトリで、自分のサイズがなく、Kubernetes は使用量を報告しません。自分で入れた local-path が作るボリュームも、既定ではこれです。代わりにそのノードのディスクを見てください。k3s 付属の local-path では数字が出ますが、そのボリュームだけでなくディスク全体の使用量です |
+| SLO のページが空 | 「環境チェック」に、認識した入口の種類と足りないものが表示されます。[入口のリクエスト](#入口のリクエスト)を参照してください |
 
 **Station のノードが故障したとき。** Station には、同時に 1 つのノードでしか使えないボリュームがあります。ノードの電源やネットワークが切れると、Kubernetes には Station がまだそこで動いているかどうかが分からないため、別の場所では起動しません。ノードが戻るか、人が対処するまで、クラスターはオフラインと表示され、テレメトリーも受け取れません。
 

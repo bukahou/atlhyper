@@ -58,3 +58,48 @@ func TestMergeIngress(t *testing.T) {
 		t.Errorf("%+v", m)
 	}
 }
+
+// 耗时只分很少几档的入口：P95 是估的，不拿它说慢；分档本身就能证明超了目标的照说
+func TestCoarseLatency_NotJudgedByEstimate(t *testing.T) {
+	coarse := func(counts ...int64) slomodel.IngressSLO {
+		it := slomodel.IngressSLO{ServiceKey: "shop/web", LatencyCoarse: true}
+		var bounds []float64
+		var each []uint64
+		for i, le := range []float64{100, 300, 1200, 5000} {
+			it.LatencyBuckets = append(it.LatencyBuckets, slomodel.LatencyBucket{LE: le, Count: counts[i]})
+			it.TotalRequests += counts[i]
+			bounds, each = append(bounds, le), append(each, uint64(counts[i]))
+		}
+		it.P95Ms = slomodel.HistogramPercentile(bounds, append(each, 0), 0.95)
+		return it
+	}
+	const target = 200
+	for name, tc := range map[string]struct {
+		item      slomodel.IngressSLO
+		status    string
+		estimated bool
+	}{
+		"估出来 290，落在 100–300 这一档：不知道超没超": {coarse(10, 990, 0, 0), statusHealthy, true},
+		"落在 300–1200 这一档：至少 300，超了":     {coarse(10, 10, 980, 0), statusWarning, true},
+		"都在 100 以内": {coarse(1000, 0, 0, 0), statusHealthy, true},
+		"分得够细的照读数判": {slomodel.IngressSLO{ServiceKey: "shop/web", TotalRequests: 1000, P95Ms: 290}, statusWarning, false},
+	} {
+		if tc.estimated && tc.item.P95Ms <= 0 {
+			t.Fatalf("%s：没有估出 P95", name)
+		}
+		judge := NewEntryJudge([]slomodel.IngressSLO{tc.item}, []model.SLOTargetResponse{{Host: "shop.example.com", AvailabilityTarget: 99, P95LatencyTarget: target, WindowDays: 7}})
+		if got := judge.Status("shop.example.com", []string{"shop/web"}); got != tc.status {
+			t.Errorf("%s：%s，要 %s", name, got, tc.status)
+		}
+		for what, m := range map[string]*model.SLOMetrics{"一个后端": ingressToSLOMetrics(tc.item), "合起来": mergeIngress([]slomodel.IngressSLO{tc.item})} {
+			if m.P95Estimated != tc.estimated {
+				t.Errorf("%s，%s：估的 = %v", name, what, m.P95Estimated)
+			}
+		}
+	}
+	// 两种入口的分档混在一起：证明不了，也不说慢
+	fine := slomodel.IngressSLO{ServiceKey: "shop/api", TotalRequests: 10, LatencyBuckets: []slomodel.LatencyBucket{{LE: 50, Count: 10}}}
+	if m := mergeIngress([]slomodel.IngressSLO{coarse(0, 0, 1000, 0), fine}); !m.P95Estimated || m.JudgedP95() != 0 {
+		t.Errorf("混着的：%+v", m)
+	}
+}

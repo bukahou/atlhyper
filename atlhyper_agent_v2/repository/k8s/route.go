@@ -9,24 +9,30 @@ import (
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/model_v3/cluster"
+
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/client-go/dynamic"
 )
 
 // routeRepository 路由映射仓库实现
 type routeRepository struct {
-	client      sdk.K8sClient
-	ingressRepo repository.IngressRepository
-	gateways    gatewayLister
+	client        sdk.K8sClient
+	ingressRepo   repository.IngressRepository
+	serviceRepo   repository.ServiceRepository
+	ingressRoutes *ingressRouteReader
+	gateways      gatewayLister
+	*backendNameSource
 }
 
-// NewRouteRepository 创建路由映射仓库
-func NewRouteRepository(client sdk.K8sClient, ingressRepo repository.IngressRepository) repository.RouteRepository {
-	return &routeRepository{client: client, ingressRepo: ingressRepo}
+// NewRouteRepository 创建路由映射仓库；serviceRepo 只在对入口后端的名字时用
+func NewRouteRepository(client sdk.K8sClient, ingressRepo repository.IngressRepository, serviceRepo repository.ServiceRepository) repository.RouteRepository {
+	r := &routeRepository{client: client, ingressRepo: ingressRepo, serviceRepo: serviceRepo, ingressRoutes: newIngressRouteReader()}
+	r.backendNameSource = newBackendNameSource(r.readBackendNames)
+	return r
 }
 
-// GetServiceHostMap 汇总两类标准路由资源，产出 serviceKey → 域名。
-//
-// 优先 Gateway API HTTPRoute（本集群使用），未装则退回原生 Ingress。
-// 两者并存时合并 —— 迁移过渡期可能同时存在。
+// GetServiceHostMap 汇总三类路由资源（HTTPRoute、Ingress、Traefik 的 IngressRoute），产出 serviceKey → 域名。
+// 几类并存时合并 —— 换入口的过渡期会同时存在。
 func (r *routeRepository) GetServiceHostMap(ctx context.Context) (map[string]string, error) {
 	entries, err := r.entries(ctx)
 	if err != nil {
@@ -35,7 +41,7 @@ func (r *routeRepository) GetServiceHostMap(ctx context.Context) (map[string]str
 	return BuildRouteMap(entries), nil
 }
 
-// GetHostBackends 域名 → 后端（两类路由资源合并，与 GetServiceHostMap 同一份来源）
+// GetHostBackends 域名 → 后端（几类路由资源合并，与 GetServiceHostMap 同一份来源）
 func (r *routeRepository) GetHostBackends(ctx context.Context) (map[string][]string, error) {
 	entries, err := r.entries(ctx)
 	if err != nil {
@@ -69,20 +75,68 @@ func (r *routeRepository) ListGateways(ctx context.Context) ([]cluster.Gateway, 
 	return r.gateways.list(ctx, r.client.RestConfig())
 }
 
-// entries 两类路由资源合并（没装 Gateway API 不算出错）。任一类查询出错就返回错误：
+// routes 集群里的各类路由，原样
+type routes struct {
+	http      []unstructured.Unstructured
+	ingresses []cluster.Ingress
+	traefik   []ingressRoute
+}
+
+// readRoutes 几类都读（没装的为空，不算出错）。任一类查询出错就返回错误：
 // 少了一类的路由是不完整的，交出去会让探测目标、路由映射少掉一批域名；调用方各自沿用上一次
-func (r *routeRepository) entries(ctx context.Context) ([]RouteEntry, error) {
-	httpRoutes, err := FetchHTTPRoutes(ctx, r.client.RestConfig())
-	if err != nil {
-		return nil, fmt.Errorf("读 HTTPRoute: %w", err)
-	}
-	entries := append([]RouteEntry{}, httpRoutes...)
-	if r.ingressRepo != nil {
-		ingresses, err := r.ingressRepo.List(ctx, "", model.ListOptions{})
+func (r *routeRepository) readRoutes(ctx context.Context) (routes, error) {
+	var out routes
+	var err error
+	if cfg := r.client.RestConfig(); cfg != nil {
+		dyn, err := dynamic.NewForConfig(cfg)
 		if err != nil {
-			return nil, fmt.Errorf("读 Ingress: %w", err)
+			return out, fmt.Errorf("create dynamic client: %w", err)
 		}
-		entries = append(entries, IngressesToRouteEntries(ingresses)...)
+		if out.http, err = listHTTPRoutes(ctx, dyn); err != nil {
+			return out, fmt.Errorf("读 HTTPRoute: %w", err)
+		}
+		if out.traefik, err = r.ingressRoutes.list(ctx, dyn); err != nil {
+			return out, fmt.Errorf("读 IngressRoute: %w", err)
+		}
+	}
+	if r.ingressRepo != nil {
+		if out.ingresses, err = r.ingressRepo.List(ctx, "", model.ListOptions{}); err != nil {
+			return out, fmt.Errorf("读 Ingress: %w", err)
+		}
+	}
+	return out, nil
+}
+
+// entries 几类路由归成一种形态
+func (r *routeRepository) entries(ctx context.Context) ([]RouteEntry, error) {
+	all, err := r.readRoutes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]RouteEntry, 0, len(all.http))
+	for i := range all.http {
+		entries = append(entries, httpRouteToEntry(&all.http[i]))
+	}
+	entries = append(entries, IngressesToRouteEntries(all.ingresses)...)
+	for _, route := range all.traefik {
+		entries = append(entries, route.entries()...)
 	}
 	return entries, nil
+}
+
+// readBackendNames 见 repository.BackendNameSource
+func (r *routeRepository) readBackendNames(ctx context.Context) (repository.BackendNames, error) {
+	all, err := r.readRoutes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	services, err := r.serviceRepo.List(ctx, "", model.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("读 Service: %w", err)
+	}
+	http := make([]httpRouteBackends, 0, len(all.http))
+	for i := range all.http {
+		http = append(http, backendsOfHTTPRoute(&all.http[i]))
+	}
+	return newTraefikNames(services, all.ingresses, all.traefik, http), nil
 }

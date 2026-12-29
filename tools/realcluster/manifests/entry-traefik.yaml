@@ -1,0 +1,23 @@
+# web、search、relayed 走标准的 Ingress；api 走 Traefik 自己的 IngressRoute
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: shop, namespace: shop }
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: web.shop.test
+      http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: web, port: { name: http } } } }] }
+    - host: search.shop.test
+      http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: search, port: { number: 80 } } } }] }
+    - host: relayed.shop.test
+      http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: relayed, port: { number: 80 } } } }] }
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata: { name: api, namespace: shop }
+spec:
+  entryPoints: [web]
+  routes:
+    - match: Host(`api.shop.test`)
+      kind: Rule
+      services: [{ name: api, port: 8080 }]

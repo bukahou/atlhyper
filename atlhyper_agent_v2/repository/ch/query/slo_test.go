@@ -27,9 +27,9 @@ var vendorNames = []string{
 func TestIngressSQL_NoVendorNames(t *testing.T) {
 	queries := map[string]string{
 		"count":   buildIngressCountQuery("AND TimeUnix > now() - INTERVAL 5 MINUTE"),
-		"latency": buildIngressLatencyQuery("AND TimeUnix > now() - INTERVAL 5 MINUTE"),
+		"latency": buildIngressLatencyQuery("AND TimeUnix > now() - INTERVAL 5 MINUTE", 60),
 		"history": buildIngressHistoryQuery("AND TimeUnix > now() - INTERVAL 1 DAY", 300),
-		"summary": buildIngressSummaryQuery(),
+		"summary": buildIngressTotalsQuery("AND TimeUnix > now() - INTERVAL 5 MINUTE"),
 	}
 	for name, q := range queries {
 		lower := strings.ToLower(q)
@@ -52,12 +52,12 @@ func TestIngressSQL_UsesContractNames(t *testing.T) {
 		{
 			"计数查询",
 			buildIngressCountQuery(""),
-			[]string{metricIngressRequestTotal, "status_class", "namespace", "service"},
+			[]string{MetricIngressRequests, "status_class", "namespace", "service"},
 		},
 		{
 			"延迟查询",
-			buildIngressLatencyQuery(""),
-			[]string{metricIngressDurationBucket, "namespace", "service"},
+			buildIngressLatencyQuery("", 60),
+			[]string{MetricIngressDuration, "namespace", "service"},
 		},
 	}
 	for _, tt := range tests {
@@ -83,15 +83,12 @@ func TestIngressSQL_UsesContractNames(t *testing.T) {
 
 // TestHistToLatency_BucketsAreMilliseconds 锁定单位约定。
 //
-// 回归背景：Traefik 的直方图桶单位是秒，旧实现在 histToLatency 里乘了 1000。
-// ingress_* 契约的桶来自 Envoy，单位已是毫秒 —— 若沿用 *1000，P99 会放大一千倍
+// 秒的那几种入口在采集那一侧就换成了毫秒：这里再 ×1000 的话 P99 会放大一千倍
 // （65ms 显示成 65000ms），而这不会导致任何报错，只是数字离谱。
 func TestHistToLatency_BucketsAreMilliseconds(t *testing.T) {
 	// 桶边界 [0.5, 1, 5, 10, 25, 50] 毫秒，全部请求落在 (10, 25] 这一桶
-	hist := &svcHistogram{
-		bounds: []float64{0.5, 1, 5, 10, 25, 50},
-		counts: []uint64{0, 0, 0, 0, 100, 0, 0},
-	}
+	hist := &svcHistogram{}
+	hist.buckets.Add([]float64{0.5, 1, 5, 10, 25, 50}, []uint64{0, 0, 0, 0, 100, 0, 0})
 	p50, _, _, p99, buckets := histToLatency(hist)
 
 	if p50 < 10 || p50 > 25 {
@@ -160,41 +157,6 @@ func TestHistAvgMs(t *testing.T) {
 	}
 }
 
-// TestAddHistogramDelta_AccumulatesSumCount 验证多行聚合时 Sum/Count 也做 delta 累加。
-//
-// 同一服务在窗口内可能有多个系列（不同 status_class），各自是独立累积计数器，
-// 必须逐系列取 delta 再相加 —— 直接用最新值会把历史总量算进来。
-func TestAddHistogramDelta_AccumulatesSumCount(t *testing.T) {
-	h := &svcHistogram{}
-	// 系列 A：count 100→150 (delta 50)，sum 1000→1600 (delta 600)
-	addHistogramDelta(h, []float64{1, 5}, []uint64{10, 20}, []uint64{5, 10}, 1600, 1000, 150, 100)
-	// 系列 B：count 20→30 (delta 10)，sum 200→400 (delta 200)
-	addHistogramDelta(h, []float64{1, 5}, []uint64{8, 12}, []uint64{4, 6}, 400, 200, 30, 20)
-
-	if h.count != 60 {
-		t.Errorf("count = %d, want 60 (50+10)", h.count)
-	}
-	if h.sum != 800 {
-		t.Errorf("sum = %v, want 800 (600+200)", h.sum)
-	}
-	if got := histAvgMs(h); got != roundTo(800.0/60.0, 2) {
-		t.Errorf("avgMs = %v, want %v", got, roundTo(800.0/60.0, 2))
-	}
-}
-
-// TestAddHistogramDelta_CounterReset 验证 Sum/Count 的 counter reset 处理。
-func TestAddHistogramDelta_CounterReset(t *testing.T) {
-	h := &svcHistogram{}
-	// latest < earliest 表示窗口内发生了 reset，delta 取 latest 本身
-	addHistogramDelta(h, []float64{1}, []uint64{5}, []uint64{100}, 50, 900, 5, 90)
-	if h.count != 5 {
-		t.Errorf("reset 后 count = %d, want 5 (取 latest)", h.count)
-	}
-	if h.sum != 50 {
-		t.Errorf("reset 后 sum = %v, want 50 (取 latest)", h.sum)
-	}
-}
-
 // ──────────────────────────────────────────────────────────────
 // 多实例聚合
 // ──────────────────────────────────────────────────────────────
@@ -210,7 +172,7 @@ func TestIngressSQL_PartitionsByInstance(t *testing.T) {
 	cases := map[string]string{
 		"count":   buildIngressCountQuery("AND 1=1"),
 		"history": buildIngressHistoryQuery("AND 1=1", 60),
-		"latency": buildIngressLatencyQuery("AND 1=1"),
+		"latency": buildIngressLatencyQuery("AND 1=1", 60),
 	}
 	for name, q := range cases {
 		if !strings.Contains(q, labelInstance) {
@@ -225,7 +187,7 @@ func TestIngressSQL_InstanceInPartitionClause(t *testing.T) {
 		"count":   buildIngressCountQuery("AND 1=1"),
 		"history": buildIngressHistoryQuery("AND 1=1", 60),
 	} {
-		idx := strings.Index(q, "PARTITION BY")
+		idx := strings.Index(q, "(PARTITION BY ResourceAttributes") // 取前一个样本的那一处
 		if idx < 0 {
 			t.Fatalf("%s 查询没有 PARTITION BY", name)
 		}
@@ -233,41 +195,19 @@ func TestIngressSQL_InstanceInPartitionClause(t *testing.T) {
 		if end < 0 {
 			t.Fatalf("%s 的 PARTITION BY 后没有 ORDER BY", name)
 		}
-		if !strings.Contains(q[idx:idx+end], labelInstance) {
-			t.Errorf("%s 的 PARTITION BY 子句里没有实例维度:\n%s", name, q[idx:idx+end])
+		// 端口与路由也是：少一个，两条各自累积的计数器会混在一起做差
+		for _, label := range []string{labelInstance, "'namespace'", "'service'", "'port'", "'route'", "'status_class'"} {
+			if !strings.Contains(q[idx:idx+end], label) {
+				t.Errorf("%s 的 PARTITION BY 子句里没有 %s:\n%s", name, label, q[idx:idx+end])
+			}
 		}
-	}
-}
-
-// 直方图按实例分组后会返回多行（实例数 × 服务数），Go 侧必须累加而非覆盖。
-// addHistogramDelta 已经是累加语义，这里锁住这个行为不被改坏。
-func TestAddHistogramDelta_MultipleInstancesAccumulate(t *testing.T) {
-	bounds := []float64{10, 50, 100}
-	hist := &svcHistogram{}
-
-	// 实例 A：窗口内 5 个请求
-	addHistogramDelta(hist, bounds, []uint64{3, 5, 6, 6}, []uint64{1, 2, 3, 3}, 500, 100, 20, 15)
-	// 实例 B：窗口内 4 个请求
-	addHistogramDelta(hist, bounds, []uint64{10, 12, 14, 14}, []uint64{9, 11, 12, 13}, 800, 700, 44, 40)
-
-	// 桶计数应为两个实例 delta 之和
-	want := []uint64{2 + 1, 3 + 1, 3 + 2, 3 + 1}
-	for i, w := range want {
-		if hist.counts[i] != w {
-			t.Errorf("桶 %d = %d，期望 %d（两实例 delta 之和）", i, hist.counts[i], w)
-		}
-	}
-	if hist.count != (20-15)+(44-40) {
-		t.Errorf("count = %d，期望 9", hist.count)
-	}
-	if hist.sum != (500-100)+(800-700) {
-		t.Errorf("sum = %v，期望 500", hist.sum)
 	}
 }
 
 // 超出最后一个边界的那一桶标 inf（上界取最后一个边界），不再写成 LE 0（会排到最前面、显示成「≤0 毫秒」）
 func TestHistToLatency_OverflowBucket(t *testing.T) {
-	hist := &svcHistogram{bounds: []float64{10, 50}, counts: []uint64{1, 2, 7}}
+	hist := &svcHistogram{}
+	hist.buckets.Add([]float64{10, 50}, []uint64{1, 2, 7})
 	_, _, _, _, buckets := histToLatency(hist)
 	last := buckets[len(buckets)-1]
 	if len(buckets) != 3 || !last.Inf || last.LE != 50 || last.Count != 7 || buckets[0].Inf {

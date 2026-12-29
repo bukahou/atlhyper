@@ -120,7 +120,7 @@ func assessDomain(host string, tls bool, services []model.ServiceSLO, target *mo
 		}
 		items = append(items, ing)
 		s.TargetSummary = ingressToSLOMetrics(ing)
-		s.Status = slo.DetermineStatus(s.TargetSummary.TotalRequests, s.TargetSummary.BadRequests, target.Availability, s.TargetSummary.P95Latency, target.P95Latency)
+		s.Status = slo.DetermineStatus(s.TargetSummary.TotalRequests, s.TargetSummary.BadRequests, target.Availability, s.TargetSummary.JudgedP95(), target.P95Latency)
 		s.ErrorBudget = budgetLeft(s.TargetSummary, target)
 		s.Budget = buildBudget(otel, []string{s.ServiceKey}, s.TargetSummary, target)
 		d.Status = worseStatus(d.Status, s.Status)

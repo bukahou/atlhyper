@@ -15,7 +15,7 @@ func buckets(counts ...int64) []LatencyBucket {
 	return out
 }
 
-// 全站 = 各入口的桶相加后取分位（不是各入口 P95 的加权平均）；桶边界不一样时算不出，P95Known = false
+// 全站 = 各入口的桶相加后取分位（不是各入口 P95 的加权平均）；桶边界不一样的也合得起来
 func TestSiteNow(t *testing.T) {
 	items := []IngressSLO{
 		{RPS: 9, ErrorRate: 0, SuccessRate: 100, P95Ms: 10, LatencyBuckets: buckets(90, 0, 0, 0)},
@@ -29,9 +29,9 @@ func TestSiteNow(t *testing.T) {
 	if s.P95Ms != 75 {
 		t.Errorf("全站 P95 = %v，应为 75（加权平均会是 19）", s.P95Ms)
 	}
-	items[1].LatencyBuckets = []LatencyBucket{{LE: 20, Count: 10}}
-	if s := SiteNow(items); s.P95Known {
-		t.Errorf("桶边界不一样：算不出 %+v", s)
+	items[1].LatencyBuckets = []LatencyBucket{{LE: 20, Count: 0}, {LE: 80, Count: 10}}
+	if s := SiteNow(items); !s.P95Known || s.P95Ms <= 20 || s.P95Ms > 80 {
+		t.Errorf("桶边界不一样：第 95 个落在 20–80 之间 %+v", s)
 	}
 	items[1].LatencyBuckets = nil
 	if s := SiteNow(items); s.P95Known {

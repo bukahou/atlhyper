@@ -13,6 +13,7 @@ import (
 	"AtlHyper/common"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/tools/bigcluster/kubeapi"
+	"AtlHyper/tools/bigcluster/world"
 )
 
 // push 一轮：从 Agent 要第一个列表到快照推到、主控收下
@@ -34,7 +35,7 @@ type relay struct {
 	master    *url.URL
 	forward   *httputil.ReverseProxy
 	telemetry func(now time.Time) *cluster.OTelSnapshot // nil = 不接
-	stored    bool                                      // 环境里要查库的那两样也补上（这里没有库，Agent 查不到）
+	stored    *world.Flavor                             // 环境里要查库的那几样照这一种环境补上（这里没有库，Agent 查不到）；nil = 不补
 
 	mu     sync.Mutex
 	pushes []push
@@ -95,8 +96,8 @@ func (r *relay) addTelemetry(body []byte, p *push) ([]byte, error) {
 		return nil, err
 	}
 	p.PlainBytes = len(plain)
-	if r.stored {
-		if plain, err = withStoredFacts(plain); err != nil {
+	if r.stored != nil {
+		if plain, err = withStoredFacts(plain, r.stored); err != nil {
 			return nil, err
 		}
 	}
@@ -140,8 +141,8 @@ func (r *relay) take() []push {
 	return out
 }
 
-// withStoredFacts 补上环境里要查库的两样：最近没有收到日志，库里存了一天的数
-func withStoredFacts(plain []byte) ([]byte, error) {
+// withStoredFacts 补上环境里要查库的几样：最近没有收到日志，库里存了一天的数，开了指标的入口连得上、还没有请求
+func withStoredFacts(plain []byte, flavor *world.Flavor) ([]byte, error) {
 	var snapshot map[string]json.RawMessage
 	if err := json.Unmarshal(plain, &snapshot); err != nil {
 		return nil, err
@@ -156,6 +157,14 @@ func withStoredFacts(plain []byte) ([]byte, error) {
 	env.Store = &cluster.StoreUsage{UsedBytes: 420 << 20, FreeBytes: 19 << 30, TotalBytes: 20 << 30, DayBytes: 310 << 20}
 	if env.ContainerLogs != nil {
 		env.ContainerLogs.Received = []cluster.LogSource{}
+	}
+	env.IngressScrapes = []cluster.IngressScrape{}
+	if flavor.IngressMetrics {
+		kind := cluster.IngressTraefik
+		if flavor.Gateway {
+			kind = cluster.IngressCilium
+		}
+		env.IngressScrapes = append(env.IngressScrapes, cluster.IngressScrape{Kind: kind, Reached: 1})
 	}
 	raw, err := json.Marshal(env)
 	if err != nil {

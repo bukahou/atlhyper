@@ -21,7 +21,7 @@ func sampleParams() StationParams {
 	return StationParams{
 		ClusterName: "cluster-1",
 		ClickHouse:  ClickHouseParams{Address: "127.0.0.1:9000", Database: "atlhyper", Retention: 168 * time.Hour},
-		Scrape:      ScrapeParams{Kubelet: true, CiliumEnvoy: true, CiliumDrops: true},
+		Scrape:      ScrapeParams{Kubelet: true, Ingress: true, CiliumEnvoy: true, CiliumDrops: true},
 		Memory:      MemoryParams{LimitMiB: 2200, SpikeLimitMiB: 500},
 		Queue:       QueueParams{Size: 1000, Consumers: 20},
 	}

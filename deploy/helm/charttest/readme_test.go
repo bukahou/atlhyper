@@ -44,6 +44,9 @@ var (
 	shComment  = regexp.MustCompile(`\s+#.*`)
 )
 
+// otherCharts 说明书里提到的别人安装包的设置
+var otherCharts = []string{"controller.metrics.enabled", "metrics.prometheus.buckets"}
+
 // 三种语言写的命令一样（只有注释不同）；命令里的参数、建 Secret 的键安装包都认；提到的设置都真的有
 func TestREADME_CommandsMatchChart(t *testing.T) {
 	var defaults map[string]any
@@ -68,6 +71,9 @@ func TestREADME_CommandsMatchChart(t *testing.T) {
 		}
 		mentioned := valueName.FindAllStringSubmatch(section, -1)
 		old := oldNames(t, path) // 对照表里 v3 的名字，另有测试核对
+		for _, name := range otherCharts {
+			old[name] = true
+		}
 		for _, m := range append(mentioned, setFlag.FindAllStringSubmatch(section, -1)...) {
 			if !hasValue(defaults, strings.Split(m[1], ".")) && !old[m[1]] && !slices.Contains(apm.RequestDurationMetrics, m[1]) {
 				t.Errorf("%s 提到的 %s 不在 values.yaml 里", path, m[1])

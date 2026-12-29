@@ -2,35 +2,38 @@ package model
 
 // 环境体检里的各样东西（EnvironmentItem.Key / EnvironmentRow.Key），名字在页面
 const (
-	EnvironmentIngress        = "ingress_requests"
-	EnvironmentIngressOther   = "ingress_requests_other" // 几种入口里有一种采得到时，采不到的那几种
-	EnvironmentLogs           = "logs"
-	EnvironmentTraces         = "traces"
-	EnvironmentContainerUsage = "container_usage"
-	EnvironmentVolumes        = "volumes"
-	EnvironmentNodeMetrics    = "node_metrics"
-	EnvironmentProbes         = "probes"
-	EnvironmentDrops          = "packet_drops"
-	EnvironmentStore          = "store"
-	EnvironmentStation        = "station"
-	EnvironmentK8s            = "k8s"
-	EnvironmentTelemetry      = "telemetry"
-	EnvironmentTemperature    = "temperature"
-	EnvironmentEtcd           = "etcd"
-	EnvironmentMesh           = "mesh"
-	EnvironmentWindowsNodes   = "windows_nodes"
-	EnvironmentVirtualNodes   = "virtual_nodes"
-	EnvironmentIngressRetired = "ingress_nginx_retired"
-	EnvironmentInsideBlocked  = "inside_blocked"
-	EnvironmentSampled        = "sampled"
-	EnvironmentSampledRaw     = "sampled_raw"
-	EnvironmentLogsTwice      = "logs_twice"
-	EnvironmentNoPodInfo      = "no_pod_info"
+	EnvironmentIngress      = "ingress_requests"
+	EnvironmentIngressOther = "ingress_requests_other" // 几种入口同时在用时，前一条说了一种，后面的那几种
+	// EnvironmentIngressBackends 认不出是哪个服务的后端；EnvironmentIngressCoarse 耗时只分很少几档
+	EnvironmentIngressBackends = "ingress_backends"
+	EnvironmentIngressCoarse   = "ingress_coarse"
+	EnvironmentLogs            = "logs"
+	EnvironmentTraces          = "traces"
+	EnvironmentContainerUsage  = "container_usage"
+	EnvironmentVolumes         = "volumes"
+	EnvironmentNodeMetrics     = "node_metrics"
+	EnvironmentProbes          = "probes"
+	EnvironmentDrops           = "packet_drops"
+	EnvironmentStore           = "store"
+	EnvironmentStation         = "station"
+	EnvironmentK8s             = "k8s"
+	EnvironmentTelemetry       = "telemetry"
+	EnvironmentTemperature     = "temperature"
+	EnvironmentEtcd            = "etcd"
+	EnvironmentMesh            = "mesh"
+	EnvironmentWindowsNodes    = "windows_nodes"
+	EnvironmentVirtualNodes    = "virtual_nodes"
+	EnvironmentIngressRetired  = "ingress_nginx_retired"
+	EnvironmentInsideBlocked   = "inside_blocked"
+	EnvironmentSampled         = "sampled"
+	EnvironmentSampledRaw      = "sampled_raw"
+	EnvironmentLogsTwice       = "logs_twice"
+	EnvironmentNoPodInfo       = "no_pod_info"
 )
 
 // EnvironmentKeys 全部（核对规格用；页面的名字表按规格生成的类型写全）
 func EnvironmentKeys() []string {
-	return []string{EnvironmentIngress, EnvironmentIngressOther, EnvironmentLogs, EnvironmentTraces, EnvironmentContainerUsage, EnvironmentVolumes,
+	return []string{EnvironmentIngress, EnvironmentIngressOther, EnvironmentIngressBackends, EnvironmentIngressCoarse, EnvironmentLogs, EnvironmentTraces, EnvironmentContainerUsage, EnvironmentVolumes,
 		EnvironmentNodeMetrics, EnvironmentProbes, EnvironmentDrops, EnvironmentStore, EnvironmentStation, EnvironmentK8s, EnvironmentTelemetry,
 		EnvironmentTemperature, EnvironmentEtcd, EnvironmentMesh, EnvironmentWindowsNodes, EnvironmentVirtualNodes, EnvironmentIngressRetired,
 		EnvironmentInsideBlocked, EnvironmentSampled, EnvironmentSampledRaw, EnvironmentLogsTwice, EnvironmentNoPodInfo}
@@ -55,7 +58,7 @@ const (
 	EnvTagMeshUnknown    = "environment.tag.mesh_unknown"    // {}：有网格的标准接口，认不出是哪一种
 	EnvTagNoMesh         = "environment.tag.no_mesh"         // {}
 	EnvTagNetwork        = "environment.tag.network"         // {kind}
-	EnvTagApps           = "environment.tag.apps"            // {count}
+	EnvTagApps           = "environment.tag.apps"            // {count}：最近七天里见过的
 	EnvTagNoApps         = "environment.tag.no_apps"         // {}
 	EnvTagArgoCD         = "environment.tag.argocd"          // {}
 
@@ -71,18 +74,26 @@ const (
 	EnvStateFull      = "environment.state.full"       // {days}
 	EnvStateStopped   = "environment.state.stopped"    // 断了
 	EnvStateNotReadIt = "environment.state.unreadable" // 没有读到
+	EnvStateEstimated = "environment.state.estimated"  // P95 是估的
 
-	EnvIngressOff         = "environment.ingress.off"          // {}：Cilium 的 Gateway，安装包里那一项没开
-	EnvIngressNothing     = "environment.ingress.nothing"      // {}：开着，没有抓到
-	EnvIngressCiliumOnly  = "environment.ingress.cilium_class" // {}：Cilium 自己的 Ingress，只认 Gateway API
-	EnvIngressNotYet      = "environment.ingress.not_yet"      // {kinds}
-	EnvIngressUnknownKind = "environment.ingress.unknown_kind" // {controllers}
-	EnvIngressMixed       = "environment.ingress.mixed"        // {kinds, controllers}
-	EnvIngressNone        = "environment.ingress.none"         // {}
-	EnvIngressUnread      = "environment.ingress.unread"       // {}
-	EnvIngressOK          = "environment.ingress.ok"           // {backends, kinds}
-	EnvIngressOKPlain     = "environment.ingress.ok_plain"     // {backends}：到了，说不出从哪一种来
-	EnvIngressMissing     = "environment.ingress.missing"      // {}：缺了影响什么
+	EnvIngressOff           = "environment.ingress.off"            // {kinds}：我们这边没有抓
+	EnvIngressNoMetrics     = "environment.ingress.no_metrics"     // {kinds}：它自己没有开指标
+	EnvIngressBlocked       = "environment.ingress.blocked"        // {kinds}：找到了指标端口，连不上
+	EnvIngressNoPods        = "environment.ingress.no_pods"        // {kinds}：装着，没有找到它的 Pod
+	EnvIngressWaiting       = "environment.ingress.waiting"        // {kinds}：刚打开，还没有抓过
+	EnvIngressQuiet         = "environment.ingress.quiet"          // {kinds}：连上了，还没有请求经过
+	EnvIngressScrapesUnread = "environment.ingress.scrapes_unread" // {}：没有查到抓得怎么样
+	EnvIngressBackendsWhy   = "environment.ingress.backends"       // {names, count}：对不上集群里的任何一个服务
+	EnvIngressCoarseWhy     = "environment.ingress.coarse"         // {}：耗时只分很少几档
+	EnvIngressCiliumOnly    = "environment.ingress.cilium_class"   // {}：Cilium 自己的 Ingress，只认 Gateway API
+	EnvIngressNotYet        = "environment.ingress.not_yet"        // {kinds}
+	EnvIngressUnknownKind   = "environment.ingress.unknown_kind"   // {controllers}
+	EnvIngressMixed         = "environment.ingress.mixed"          // {kinds, controllers}
+	EnvIngressNone          = "environment.ingress.none"           // {}
+	EnvIngressUnread        = "environment.ingress.unread"         // {}
+	EnvIngressOK            = "environment.ingress.ok"             // {backends, kinds}
+	EnvIngressOKPlain       = "environment.ingress.ok_plain"       // {backends}：到了，说不出从哪一种来
+	EnvIngressMissing       = "environment.ingress.missing"        // {}：缺了影响什么
 
 	EnvLogsIdle       = "environment.logs.idle"        // {at}：应用自己发，最近没有新的
 	EnvLogsOff        = "environment.logs.off"         // {}
@@ -95,7 +106,7 @@ const (
 	EnvLogsMissing    = "environment.logs.missing"     // {}
 	EnvLogsTwiceWhy   = "environment.logs.twice"       // {workloads, count}
 	EnvTracesNone     = "environment.traces.none"      // {}
-	EnvTracesOK       = "environment.traces.ok"        // {count}
+	EnvTracesOK       = "environment.traces.ok"        // {count, known}：最近 15 分钟几个；七天里见过几个
 	EnvTracesQuiet    = "environment.traces.quiet"     // {count}：最近没有请求
 	EnvTracesMissing  = "environment.traces.missing"   // {}
 	EnvSampledWhy     = "environment.sampled.scaled"   // {services, count}
@@ -107,7 +118,8 @@ const (
 	EnvUsageOK        = "environment.usage.ok"         // {got, total}
 	EnvUsageMissing   = "environment.usage.missing"    // {}
 	EnvVolumesOK      = "environment.volumes.ok"       // {count}
-	EnvVolumesHost    = "environment.volumes.host"     // {count}
+	EnvVolumesSome    = "environment.volumes.some"     // {got, total}
+	EnvVolumesHost    = "environment.volumes.host"     // {count}：机器上的目录，K8s 不报
 	EnvNodesOK        = "environment.nodes.ok"         // {got, total}
 	EnvNodesPartly    = "environment.nodes.partly"     // {nodes, count}
 	EnvNodesNone      = "environment.nodes.none"       // {}
@@ -168,11 +180,12 @@ func EnvironmentCodes() []string {
 		EnvTagVersion, EnvTagNodes, EnvTagIngress, EnvTagIngressUnknown, EnvTagNoIngress, EnvTagMesh, EnvTagMeshUnknown, EnvTagNoMesh, EnvTagNetwork,
 		EnvTagApps, EnvTagNoApps, EnvTagArgoCD,
 		EnvStateMissing, EnvStateOff, EnvStateNotYet, EnvStatePartly, EnvStateLook, EnvStateHarmless, EnvStateSampled, EnvStateTwice, EnvStateFull,
-		EnvStateStopped, EnvStateNotReadIt,
-		EnvIngressOff, EnvIngressNothing, EnvIngressCiliumOnly, EnvIngressNotYet, EnvIngressUnknownKind, EnvIngressMixed, EnvIngressNone, EnvIngressUnread, EnvIngressOK, EnvIngressOKPlain, EnvIngressMissing,
+		EnvStateStopped, EnvStateNotReadIt, EnvStateEstimated,
+		EnvIngressOff, EnvIngressNoMetrics, EnvIngressBlocked, EnvIngressNoPods, EnvIngressWaiting, EnvIngressQuiet, EnvIngressScrapesUnread, EnvIngressBackendsWhy, EnvIngressCoarseWhy,
+		EnvIngressCiliumOnly, EnvIngressNotYet, EnvIngressUnknownKind, EnvIngressMixed, EnvIngressNone, EnvIngressUnread, EnvIngressOK, EnvIngressOKPlain, EnvIngressMissing,
 		EnvLogsOff, EnvLogsIdle, EnvLogsQuiet, EnvLogsNoSuch, EnvLogsUnread, EnvLogsContainers, EnvLogsApps, EnvLogsBoth, EnvLogsMissing, EnvLogsTwiceWhy,
 		EnvTracesNone, EnvTracesOK, EnvTracesQuiet, EnvTracesMissing, EnvSampledWhy, EnvSampledRawWhy, EnvNoPodInfoWhy,
-		EnvUsageNoServer, EnvUsageEmpty, EnvUsageUnread, EnvUsageOK, EnvUsageMissing, EnvVolumesOK, EnvVolumesHost,
+		EnvUsageNoServer, EnvUsageEmpty, EnvUsageUnread, EnvUsageOK, EnvUsageMissing, EnvVolumesOK, EnvVolumesSome, EnvVolumesHost,
 		EnvNodesOK, EnvNodesPartly, EnvNodesNone, EnvNodesMissing, EnvWindowsWhy, EnvVirtualWhy, EnvTemperatureWhy, EnvTemperatureFew,
 		EnvProbesOK, EnvProbesNone, EnvProbesNoExport, EnvProbesUnread, EnvInsideWhy,
 		EnvDropsOK, EnvDropsOff, EnvDropsNothing, EnvDropsMissing, EnvDropsOther, EnvDropsUnknown, EnvDropsUnread,

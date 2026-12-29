@@ -1,3 +1,15 @@
+{{/* 采集器主动去抓哪几样。ciliumEnvoy 写 auto 与 true 一样：入口那一项开着时，集群里没有的几种不占资源 */}}
+{{- define "atlhyper.scrapeEnv" -}}
+{{- with .Values.station.collector.scrape -}}
+- name: STATION_SCRAPE_INGRESS
+  value: {{ ne (toString .ingress) "false" | quote }}
+- name: STATION_SCRAPE_CILIUM_ENVOY
+  value: {{ ne (toString .ciliumEnvoy) "false" | quote }}
+- name: STATION_SCRAPE_CILIUM_DROPS
+  value: {{ .ciliumDrops | quote }}
+{{- end -}}
+{{- end }}
+
 {{/*
 Station 自己的容器。装了遥测时排在存储前面、是 sidecar；没有装时 Pod 里只有它，是主容器
 */}}
@@ -47,13 +59,8 @@ Station 自己的容器。装了遥测时排在存储前面、是 sidecar；没�
     # 各台节点上的 Agent 收哪些命名空间的容器日志：环境体检据此分清是没有设、还是设了没收到。一个都没设写 -（空的变量等于没有告诉它）
     - name: AGENT_CONTAINER_LOG_NAMESPACES
       value: {{ join "," .Values.agent.containerLogs.namespaces | default "-" | quote }}
-    # 采集器抓不抓 Cilium 的那两样，与生成采集器配置的那一步同名同值：没收到数据时分得清是没有开、还是开了没抓到
-    {{- with .Values.station.collector.scrape }}
-    - name: STATION_SCRAPE_CILIUM_ENVOY
-      value: {{ .ciliumEnvoy | quote }}
-    - name: STATION_SCRAPE_CILIUM_DROPS
-      value: {{ .ciliumDrops | quote }}
-    {{- end }}
+    # 与生成采集器配置的那一步同一份：没收到数据时分得清是没有开、还是开了没抓到
+    {{- include "atlhyper.scrapeEnv" . | nindent 4 }}
     {{- if include "atlhyper.hasNodeExporter" . }}
     # 各台节点上的 Agent 会送节点指标来：5 分钟还一次都没收到，就说是送不到，不当成没有装
     - name: AGENT_NODE_AGENTS_INSTALLED

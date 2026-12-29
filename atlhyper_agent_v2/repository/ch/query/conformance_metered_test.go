@@ -39,7 +39,7 @@ func TestAttachMetered(t *testing.T) {
 	if s.Metered == nil || *s.Metered != (apm.MeteredRequests{Requests: 1000, Spans: 100}) {
 		t.Fatalf("对出来的：%+v", s.Metered)
 	}
-	if len(client.queries) != 2 || !strings.Contains(client.queries[0], "max(Count) - min(Count)") || !strings.Contains(client.queries[0], "StartTimeUnix") {
+	if len(client.queries) != 2 || !strings.Contains(client.queries[0], "toInt64(max(Count)) - toInt64(min(Count))") || !strings.Contains(client.queries[0], "StartTimeUnix") {
 		t.Errorf("查了 %d 条：%v", len(client.queries), client.queries)
 	}
 	for _, q := range client.queries {

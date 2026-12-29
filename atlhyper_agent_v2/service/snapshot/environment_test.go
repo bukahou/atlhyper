@@ -23,6 +23,9 @@ type fakeStoredData struct {
 func (f *fakeStoredData) LogSources(context.Context, time.Duration) ([]cluster.LogSource, error) {
 	return []cluster.LogSource{{Namespace: "shop", Workload: "Deployment/cart", Container: 9}}, f.err
 }
+func (f *fakeStoredData) IngressScrapes(context.Context, time.Duration) ([]cluster.IngressScrape, error) {
+	return []cluster.IngressScrape{{Kind: cluster.IngressTraefik, Reached: 1}}, f.err
+}
 func (f *fakeStoredData) StoreUsage(context.Context) (*cluster.StoreUsage, error) {
 	f.reads++
 	if f.err != nil {
@@ -40,13 +43,13 @@ func TestEnvironmentWatcher(t *testing.T) {
 		t.Error("还没看过")
 	}
 	w.CheckOnce(context.Background())
-	if got := w.Latest(); got.Version != "v1.32.0" || got.Scrapes == nil || !got.Scrapes.CiliumDrops || got.Store != nil || got.ContainerLogs == nil || got.ContainerLogs.Received != nil {
+	if got := w.Latest(); got.Version != "v1.32.0" || got.Scrapes == nil || !got.Scrapes.CiliumDrops || got.Store != nil || got.ContainerLogs == nil || got.ContainerLogs.Received != nil || got.IngressScrapes != nil {
 		t.Errorf("库没起来：%+v", got)
 	}
 	data.err = nil
 	now = now.Add(cluster.EnvironmentEvery)
 	w.CheckOnce(context.Background())
-	if got := w.Latest(); got.Store == nil || len(got.ContainerLogs.Received) != 1 {
+	if got := w.Latest(); got.Store == nil || len(got.ContainerLogs.Received) != 1 || len(got.IngressScrapes) != 1 {
 		t.Errorf("库起来了：%+v", got)
 	}
 	k8s.version = "v1.33.0"

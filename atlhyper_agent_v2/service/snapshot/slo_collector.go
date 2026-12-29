@@ -13,6 +13,7 @@ package snapshot
 import (
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"context"
+	"slices"
 	"time"
 
 	chquery "AtlHyper/atlhyper_agent_v2/repository/ch/query"
@@ -145,7 +146,7 @@ func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig
 		log.Warn("读路由失败，SLO 没扣探测请求", "window", wc.key, "err", err)
 		return history
 	}
-	bounds := chquery.LatencyBounds(current)
+	bounds := chquery.LatencyBounds(slices.Concat(current, previous), history)
 	// 历史用当前窗口的条目对域名：先扣历史（条目的 ServiceKey 不会变，扣次数不影响对应关系）
 	if slotCounts, err := s.probeCounter.ResponsesBySlot(ctx, wc.since, wc.bucket); err != nil {
 		log.Warn("查各段的探测次数失败，SLO 历史没扣探测请求", "window", wc.key, "err", err)

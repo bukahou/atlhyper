@@ -76,7 +76,9 @@ type Deps struct {
 	Capacity CapacityReader    // 容量页：什么多久会满
 	Nodes    NodeMetricsReader // 基础设施页：节点的 CPU、内存、磁盘、温度
 	Platform PlatformReader    // 基础设施页「集群底层」：节点之间、磁盘写入、etcd、集群 DNS
-	Releases ReleaseReader     // 服务详情页「发布前后」，另给接口级的对比；为 nil 时调用报没接上
+	// Environment 环境体检页：哪样数据到没到、为什么、怎么开
+	Environment EnvironmentReader
+	Releases    ReleaseReader // 服务详情页「发布前后」，另给接口级的对比；为 nil 时调用报没接上
 	// ServiceHours 各服务（与各接口，满足 aiops.OperationHourReader 时）按整点小时的统计：比前几天同一时刻用；为 nil 时不比
 	ServiceHours aiops.ServiceHourReader
 	Services     ServiceDetailReader // 服务详情页：P95、时间花在哪个下游、最慢的接口、对应的工作负载

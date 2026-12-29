@@ -79,6 +79,8 @@ type OverviewSignals struct {
 	RPS      []*float64
 	ErrorPct []*float64
 	P95Ms    []*float64
+	// P95Estimated 有入口的耗时只分很少几档：P95 是估的，不拿它说变慢
+	P95Estimated bool
 	// Ingresses 各入口最近的请求量与 P95
 	Ingresses []IngressNow
 	// EntryHosts 入口的 service key → 对应的域名（对不上的不在里面）

@@ -42,9 +42,13 @@ What the Station has received until then stays in the volume {{ include "atlhype
 To delete the old volume with its data: kubectl -n {{ .Release.Namespace }} delete pvc {{ $unused }}
 {{- end }}
 {{- end }}
-{{- if not .Values.station.collector.scrape.ciliumEnvoy }}
+{{- if eq (toString .Values.station.collector.scrape.ingress) "false" }}
 
-Ingress metrics (the SLO page) are off. They are available for the Cilium Gateway API: station.collector.scrape.ciliumEnvoy=true
+Ingress metrics (the SLO page) are off: station.collector.scrape.ingress=true
+{{- else }}
+
+What was recognised in this cluster, what arrives and how to turn on the rest is on the page "Environment". The community ingress-nginx,
+for example, is installed with its metrics off: that page gives the command.
 {{- end }}
 {{- else }}
 Installed without telemetry: resources, events, changes and operations work; traces, logs, metrics and SLO are not available.

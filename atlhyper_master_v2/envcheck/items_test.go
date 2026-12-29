@@ -10,6 +10,7 @@ import (
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model_v3/slo"
 )
 
 // about 结果里说这几样的那几行
@@ -59,39 +60,100 @@ func signal(f Facts, name string, status model.FreshnessStatus, at string) Facts
 
 const missingIngress = " 缺了 ingress.missing"
 
+const howIngress = " ingress" // 做法后面跟着的说明
+
 func TestIngress(t *testing.T) {
 	gateway := []cluster.EnvironmentClass{{Name: "cilium", Controller: "io.cilium/gateway-controller"}}
-	runItems(t, []string{model.EnvironmentIngress, model.EnvironmentIngressOther, model.EnvironmentIngressRetired}, []itemCase{
-		{"Cilium 没有开", plain, change(func(s *cluster.ClusterSnapshot) { s.Environment.GatewayClasses = gateway }),
-			"要做 ingress_requests [state.missing] ingress.off → command " + upgrade + "station.collector.scrape.ciliumEnvoy=true" + missingIngress},
-		{"不知道开没开：照没有开说", plain, change(func(s *cluster.ClusterSnapshot) { s.Environment.GatewayClasses, s.Environment.Scrapes = gateway, nil }),
-			"要做 ingress_requests [state.missing] ingress.off → command " + upgrade + "station.collector.scrape.ciliumEnvoy=true" + missingIngress},
-		{"开着，没有抓到", plain, change(func(s *cluster.ClusterSnapshot) {
-			s.Environment.GatewayClasses, s.Environment.Scrapes = gateway, &cluster.CollectorScrapes{CiliumEnvoy: true}
-		}), "留意 ingress_requests [state.missing] ingress.nothing → link  troubleshooting" + missingIngress},
-		{"由 Argo CD 照清单装的：给那一项怎么写，不给会被改回去的命令", plain, change(func(s *cluster.ClusterSnapshot) {
-			s.Environment.GatewayClasses = gateway
+	cilium := func(s *cluster.ClusterSnapshot) {
+		s.Environment.GatewayClasses = gateway
+		s.Pods = append(s.Pods, ingressPod("cilium-envoy-1", envoyLabels))
+	}
+	scraped := func(s *cluster.ClusterSnapshot, list ...cluster.IngressScrape) { s.Environment.IngressScrapes = list }
+	const retired = "\n留意 ingress_nginx_retired [state.harmless] retired.why"
+	keys := []string{model.EnvironmentIngress, model.EnvironmentIngressOther, model.EnvironmentIngressRetired, model.EnvironmentIngressBackends, model.EnvironmentIngressCoarse}
+	runItems(t, keys, []itemCase{
+		{"我们这边没有开着抓", plain, change(func(s *cluster.ClusterSnapshot) {
+			withTraefik(s, "metrics")
+			s.Environment.Scrapes = &cluster.CollectorScrapes{}
+		}), `要做 ingress_requests [state.off] ingress.off{"kinds":["Traefik"]} → command ` + upgrade + "station.collector.scrape.ingress=true" + missingIngress},
+		{"只关了 Cilium 的那一种", plain, change(func(s *cluster.ClusterSnapshot) {
+			cilium(s)
+			s.Environment.Scrapes.CiliumEnvoy = false
+		}), `要做 ingress_requests [state.off] ingress.off{"kinds":["Cilium"]} → command ` + upgrade + "station.collector.scrape.ciliumEnvoy=auto" + missingIngress},
+		{"我们这一套由 Argo CD 照清单装：给那一项怎么写，不给会被改回去的命令", plain, change(func(s *cluster.ClusterSnapshot) {
+			cilium(s)
+			s.Environment.Scrapes.CiliumEnvoy = false
 			s.ArgoApps = []cluster.ArgoApp{{Name: "atlhyper"}}
-		}), "要做 ingress_requests [state.missing] ingress.off → setting station.collector.scrape.ciliumEnvoy=true" + missingIngress},
-		{"不是用安装包装的", plain, change(func(s *cluster.ClusterSnapshot) { s.Environment.GatewayClasses, s.StatefulSets = gateway, nil }),
-			"要做 ingress_requests [state.missing] ingress.off → setting station.collector.scrape.ciliumEnvoy=true" + missingIngress},
+		}), `要做 ingress_requests [state.off] ingress.off{"kinds":["Cilium"]} → setting station.collector.scrape.ciliumEnvoy=auto` + missingIngress},
+
+		{"nginx 没开指标，用它的安装包装的：给能跑的命令，钉住现在的版本", plain, change(func(s *cluster.ClusterSnapshot) { withNginx(s, "http", "https") }),
+			`要做 ingress_requests [state.missing] ingress.no_metrics{"kinds":["ingress-nginx"]} → command ` + nginxCommand + howIngress + missingIngress + retired},
+		{"nginx 没开指标，归 Argo CD 管", plain, change(func(s *cluster.ClusterSnapshot) {
+			withNginx(s, "http", "https")
+			s.ArgoApps = []cluster.ArgoApp{{Name: "edge-nginx"}}
+		}), `要做 ingress_requests [state.missing] ingress.no_metrics{"kinds":["ingress-nginx"]} → setting controller.metrics.enabled=true` + howIngress + missingIngress + retired},
+		{"nginx 没开指标，直接应用清单装的：没有安装包，给启动参数", plain, change(func(s *cluster.ClusterSnapshot) {
+			withNginx(s, "http", "https")
+			s.Deployments[len(s.Deployments)-1].Labels = map[string]string{"app.kubernetes.io/name": "ingress-nginx", "app.kubernetes.io/component": "controller", "app.kubernetes.io/instance": "ingress-nginx"}
+		}), `要做 ingress_requests [state.missing] ingress.no_metrics{"kinds":["ingress-nginx"]} → argument --enable-metrics=true` + howIngress + missingIngress + retired},
+		{"RKE2 自带的 nginx：不给 helm 命令，会被它改回去", plain, change(func(s *cluster.ClusterSnapshot) {
+			s.Environment.IngressClasses = []cluster.EnvironmentClass{{Name: "nginx", Controller: "k8s.io/ingress-nginx"}}
+			labels := map[string]string{"app.kubernetes.io/name": "rke2-ingress-nginx", "app.kubernetes.io/component": "controller", "app.kubernetes.io/instance": "rke2-ingress-nginx",
+				"app.kubernetes.io/managed-by": "Helm", "helm.sh/chart": "rke2-ingress-nginx-4.13.400"}
+			s.DaemonSets = []cluster.DaemonSet{{Summary: cluster.DaemonSetSummary{Name: "rke2-ingress-nginx-controller", Namespace: "kube-system"}, Labels: labels}}
+			s.Pods = append(s.Pods, ingressPod("rke2-ingress-nginx-controller-1", labels, "http"))
+		}), `要做 ingress_requests [state.missing] ingress.no_metrics{"kinds":["ingress-nginx"]} → setting controller.metrics.enabled=true` + howIngress + missingIngress + retired},
+		{"刚照命令打开，还没有抓过", plain, change(func(s *cluster.ClusterSnapshot) { withNginx(s, "http", "metrics") }),
+			strings.TrimPrefix(retired, "\n") + "\n" + `不知道 ingress_requests ingress.waiting{"kinds":["ingress-nginx"]}`},
+		{"开了，抓不到", plain, change(func(s *cluster.ClusterSnapshot) {
+			withNginx(s, "http", "metrics")
+			scraped(s, cluster.IngressScrape{Kind: cluster.IngressNginx, Failed: 1})
+		}), `留意 ingress_requests [state.missing] ingress.blocked{"kinds":["ingress-nginx"]} → link ` + howIngress + missingIngress + retired},
+		{"连上了，还没有请求", plain, change(func(s *cluster.ClusterSnapshot) {
+			withTraefik(s, "metrics")
+			scraped(s, cluster.IngressScrape{Kind: cluster.IngressTraefik, Reached: 1})
+		}), `正常 ingress_requests ingress.quiet{"kinds":["Traefik"]}`},
+		{"装着，没有找到它的 Pod（标签改过）", plain, change(func(s *cluster.ClusterSnapshot) {
+			s.Environment.IngressClasses = []cluster.EnvironmentClass{{Name: "traefik", Controller: "traefik.io/ingress-controller"}}
+		}), `留意 ingress_requests [state.missing] ingress.no_pods{"kinds":["Traefik"]} → link ` + howIngress + missingIngress},
+		{"Traefik 把指标关了", plain, change(func(s *cluster.ClusterSnapshot) { withTraefik(s, "web", "websecure") }),
+			`要做 ingress_requests [state.missing] ingress.no_metrics{"kinds":["Traefik"]} → setting metrics.prometheus.entryPoint=metrics` + howIngress + missingIngress},
+		{"Cilium 的 Envoy 放在代理里、没有声明指标端口", plain, change(func(s *cluster.ClusterSnapshot) {
+			s.Environment.GatewayClasses = gateway
+			s.Pods = append(s.Pods, ingressPod("cilium-1", map[string]string{"k8s-app": "cilium"}, "prometheus"))
+		}), `要做 ingress_requests [state.missing] ingress.no_metrics{"kinds":["Cilium"]} → setting envoy.prometheus.enabled=true` + howIngress + missingIngress},
+
+		{"收到了，有认不出的后端，耗时分得很粗", plain, change(func(s *cluster.ClusterSnapshot) {
+			withTraefik(s, "metrics")
+			scraped(s, cluster.IngressScrape{Kind: cluster.IngressTraefik, Reached: 1, Backends: 2})
+			s.OTel.SLOIngress = []slo.IngressSLO{{ServiceKey: "shop/web", LatencyCoarse: true}, {ServiceKey: "legacy@file"}}
+		}), `留意 ingress_backends [state.look] ingress.backends{"count":1,"names":["legacy@file"]} → link ` + howIngress + "\n" +
+			`留意 ingress_coarse [state.estimated] ingress.coarse → link ` + howIngress + "\n" + `正常 ingress_requests ingress.ok{"backends":2,"kinds":["Traefik"]}`},
+		{"k3s 自带的 Traefik 到了，路由写的 nginx 没开指标：两种各说各的", plain, change(func(s *cluster.ClusterSnapshot) {
+			withTraefik(s, "metrics")
+			withNginx(s, "http")
+			s.Ingresses = []cluster.Ingress{{Summary: cluster.IngressSummary{IngressClass: "nginx"}}}
+			scraped(s, cluster.IngressScrape{Kind: cluster.IngressTraefik, Reached: 1, Backends: 1})
+			s.OTel.SLOIngress = []slo.IngressSLO{{ServiceKey: "shop/web"}}
+		}), `要做 ingress_requests [state.missing] ingress.no_metrics{"kinds":["ingress-nginx"]} → command ` + nginxCommand + howIngress + missingIngress + retired + "\n" +
+			`正常 ingress_requests_other ingress.ok{"backends":1,"kinds":["Traefik"]}`},
+		{"没有写入口类，数照样到了", plain, change(func(s *cluster.ClusterSnapshot) {
+			scraped(s, cluster.IngressScrape{Kind: cluster.IngressNginx, Reached: 1, Backends: 1})
+			s.OTel.SLOIngress = []slo.IngressSLO{{ServiceKey: "shop/web"}}
+		}), `正常 ingress_requests ingress.ok{"backends":1,"kinds":["ingress-nginx"]}`},
+
 		{"Cilium 自己的 Ingress：只认 Gateway", plain, change(func(s *cluster.ClusterSnapshot) {
 			s.Environment.IngressClasses = []cluster.EnvironmentClass{{Name: "cilium", Controller: "cilium.io/ingress-controller"}}
 		}), "留意 ingress_requests [state.not_yet] ingress.cilium_class" + missingIngress},
 		{"认不出是哪一种：照它写的给，不猜", plain, change(func(s *cluster.ClusterSnapshot) {
 			s.Environment.IngressClasses = []cluster.EnvironmentClass{{Name: "nginx", Controller: "example.com/edge"}}
 		}), `留意 ingress_requests [state.not_yet] ingress.unknown_kind{"controllers":["example.com/edge"]}` + missingIngress},
-		{"k3s 自带的 Traefik 还在，路由写的是 nginx：两种都算", plain, change(func(s *cluster.ClusterSnapshot) {
-			s.Environment.IngressClasses = []cluster.EnvironmentClass{{Name: "traefik", Controller: "traefik.io/ingress-controller", Default: true}, {Name: "nginx", Controller: "k8s.io/ingress-nginx"}}
-			s.Ingresses = []cluster.Ingress{{Summary: cluster.IngressSummary{IngressClass: "nginx"}}}
-		}), `留意 ingress_requests [state.not_yet] ingress.not_yet{"kinds":["Traefik","ingress-nginx"]}` + missingIngress + "\n留意 ingress_nginx_retired [state.harmless] retired.why"},
-		{"一种认得出、一种认不出", plain, change(func(s *cluster.ClusterSnapshot) {
-			s.Environment.IngressClasses = []cluster.EnvironmentClass{{Name: "a", Controller: "traefik.io/ingress-controller"}, {Name: "b", Controller: "example.com/edge"}}
-		}), `留意 ingress_requests [state.not_yet] ingress.mixed{"controllers":["example.com/edge"],"kinds":["Traefik"]}` + missingIngress},
+		{"F5 的 nginx：还采不到，不教人去开", plain, change(func(s *cluster.ClusterSnapshot) {
+			s.Environment.IngressClasses = []cluster.EnvironmentClass{{Name: "nginx", Controller: "nginx.org/ingress-controller"}, {Name: "b", Controller: "example.com/edge"}}
+		}), `留意 ingress_requests [state.not_yet] ingress.mixed{"controllers":["example.com/edge"],"kinds":["F5 NGINX"]}` + missingIngress},
 		{"Cilium 到了，另有一种采不到的", ciliumAllOn, change(func(s *cluster.ClusterSnapshot) {
-			s.Environment.IngressClasses = []cluster.EnvironmentClass{{Name: "nginx", Controller: "k8s.io/ingress-nginx", Default: true}}
-		}), `留意 ingress_requests_other [state.not_yet] ingress.not_yet{"kinds":["ingress-nginx"]}` + missingIngress + "\n留意 ingress_nginx_retired [state.harmless] retired.why\n" +
-			`正常 ingress_requests ingress.ok{"backends":2,"kinds":["Cilium"]}`},
+			s.Environment.IngressClasses = []cluster.EnvironmentClass{{Name: "kong", Controller: "ingress-controllers.konghq.com/kong", Default: true}}
+		}), `留意 ingress_requests [state.not_yet] ingress.not_yet{"kinds":["Kong"]}` + missingIngress + "\n" + `正常 ingress_requests_other ingress.ok{"backends":2,"kinds":["Cilium"]}`},
 		{"装着的类没有用到：说用到的那一种", plain, change(func(s *cluster.ClusterSnapshot) {
 			s.Environment.GatewayClasses = append(slices.Clone(gateway), cluster.EnvironmentClass{Name: "istio", Controller: "istio.io/gateway-controller"}, cluster.EnvironmentClass{Name: "istio-waypoint", Controller: "istio.io/mesh-controller"})
 			s.Gateways = []cluster.Gateway{{ClassName: "istio"}}
@@ -99,9 +161,25 @@ func TestIngress(t *testing.T) {
 		{"没有读到有哪几种", plain, change(func(s *cluster.ClusterSnapshot) { s.Environment.Unread = []string{cluster.EnvironmentIngressClasses} }),
 			"不知道 ingress_requests ingress.unread"},
 		{"旧版 Station 不带", plain, change(func(s *cluster.ClusterSnapshot) { s.Environment = nil }), "不知道 ingress_requests station.old"},
-		{"数据到了，认不出从哪来", ciliumAllOn, change(func(s *cluster.ClusterSnapshot) { s.Environment.GatewayClasses = nil }),
+		{"没有查到抓得怎么样", plain, change(func(s *cluster.ClusterSnapshot) {
+			withTraefik(s, "metrics")
+			s.Environment.IngressScrapes = nil
+		}), "不知道 ingress_requests ingress.scrapes_unread"},
+		{"旧一点的 Station：数到了，说不出是哪一种来的", ciliumAllOn, change(func(s *cluster.ClusterSnapshot) { s.Environment.IngressScrapes = nil }),
 			`正常 ingress_requests ingress.ok_plain{"backends":2}`},
 	})
+}
+
+// 安装包的标签拆成名字与版本；名字里可以有横线，版本后面可以带后缀
+func TestCutVersion(t *testing.T) {
+	for label, want := range map[string][2]string{
+		"ingress-nginx-4.15.1": {"ingress-nginx", "4.15.1"}, "ingress-nginx-4.13.0-beta.1": {"ingress-nginx", "4.13.0-beta.1"},
+		"rke2-ingress-nginx-4.13.400": {"rke2-ingress-nginx", "4.13.400"}, "ingress-nginx": {"ingress-nginx", ""}, "": {"", ""},
+	} {
+		if chart, version := cutVersion(label); chart != want[0] || version != want[1] {
+			t.Errorf("%s 拆成 %q %q，要 %q", label, chart, version, want)
+		}
+	}
 }
 
 func TestLogs(t *testing.T) {
@@ -146,11 +224,11 @@ func TestTraces(t *testing.T) {
 		}), `正常 traces traces.quiet{"count":1}`},
 		{"没有说是哪个 Pod 发的", plain, change(func(s *cluster.ClusterSnapshot) {
 			s.OTel.APMServices = []apm.APMService{{Name: "web", Namespace: "shop"}, service("checkout")}
-		}), `留意 no_pod_info [state.look] no_pod_info.why{"count":1,"services":["web"]} → link  connect_apps` + "\n" + `正常 traces traces.ok{"count":2}`},
+		}), `留意 no_pod_info [state.look] no_pod_info.why{"count":1,"services":["web"]} → link  connect_apps` + "\n" + `正常 traces traces.ok{"count":2,"known":2}`},
 		{"只送来一部分、比例认不出", plain, change(func(s *cluster.ClusterSnapshot) {
 			s.OTel.APMServices = []apm.APMService{service("web")}
 			s.OTel.Conformance = &apm.ConformanceReport{Services: []apm.ServiceConformance{{Namespace: "shop", Name: "web", Metered: &apm.MeteredRequests{Requests: 1000, Spans: 200}}}}
-		}), `留意 sampled_raw [state.sampled{"percent":20}] sampled.raw{"count":1,"services":["web"]} → link  connect_apps` + "\n" + `正常 traces traces.ok{"count":1}`},
+		}), `留意 sampled_raw [state.sampled{"percent":20}] sampled.raw{"count":1,"services":["web"]} → link  connect_apps` + "\n" + `正常 traces traces.ok{"count":1,"known":1}`},
 	})
 }
 
@@ -300,7 +378,7 @@ func TestOffline(t *testing.T) {
 	f := signal(k3sNginx(), "metrics", model.FreshnessStale, ago(time.Hour))
 	f.Online, f.HostsKnown, f.Hosts = false, false, nil
 	got := Judge(f)
-	if got.Summary.Code != model.EnvSummaryOffline || got.Summary.Params["at"] != ago(12*time.Second) || len(got.Todo) != 2 {
+	if got.Summary.Code != model.EnvSummaryOffline || got.Summary.Params["at"] != ago(12*time.Second) || len(got.Todo) != 3 {
 		t.Errorf("%s", lines(got))
 	}
 	if about(f, model.EnvironmentK8s, model.EnvironmentStation) != "" {

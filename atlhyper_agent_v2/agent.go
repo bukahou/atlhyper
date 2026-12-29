@@ -97,6 +97,7 @@ func New() (*Agent, error) {
 
 	// 3. 初始化 Repository (数据访问层)
 	repos := initRepositories(k8sClient)
+	routeRepo := k8srepo.NewRouteRepository(k8sClient, repos.ingress, repos.service)
 	platformSvc, err := newPlatformChecks(k8sClient, cfg.Agent)
 	if err != nil {
 		return nil, err
@@ -136,7 +137,7 @@ func New() (*Agent, error) {
 			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
 			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, repos.node)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo), snapshotsvc.WithPacketDrops(chquery.NewPacketDropRepository(chClient)), snapshotsvc.WithSiteHistory(chquery.NewSiteHistoryRepository(chClient)), snapshotsvc.WithNodeHistory(metricsQueryRepo), snapshotsvc.WithNodeAgents(cfg.ClickHouse.NodeAgents), snapshotsvc.WithStore(store))
-			sloQueryRepo = chquery.NewSLOQueryRepository(chClient)
+			sloQueryRepo = chquery.NewSLOQueryRepository(chClient, routeRepo)
 			runtimeRepo := chquery.NewRuntimeQueryRepository(chClient)
 			conformance = snapshotsvc.NewConformanceChecker(chquery.NewConformanceRepository(chClient), nil)
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithRuntimeNow(runtimeRepo),
@@ -166,7 +167,6 @@ func New() (*Agent, error) {
 	}
 
 	// 4. 初始化 Service (业务逻辑层)
-	routeRepo := k8srepo.NewRouteRepository(k8sClient, repos.ingress)
 	snapshotSvc := snapshotsvc.NewSnapshotService(
 		cfg.Agent.ClusterID,
 		repos.pod, repos.node, repos.deployment,

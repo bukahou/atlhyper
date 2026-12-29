@@ -86,6 +86,10 @@ func NewServer(w *world.World) *Server {
 		station, collector := w.OwnObjects()
 		s.lists["/apis/apps/v1/statefulsets"] = newCollection("apps/v1", "StatefulSetList", append(w.StatefulSets(), station))
 		s.lists["/api/v1/services"] = newCollection("v1", "ServiceList", append(services, collector))
+		if deployment, pod := w.IngressWorkload(); deployment != nil {
+			s.lists["/apis/apps/v1/deployments"] = newCollection("apps/v1", "DeploymentList", append(w.Deployments(), deployment))
+			podList.replace(append(pods, pod))
+		}
 		if !w.Flavor.MetricsServer {
 			delete(s.lists, "/apis/metrics.k8s.io/v1beta1/pods")
 			delete(s.lists, "/apis/metrics.k8s.io/v1beta1/nodes")

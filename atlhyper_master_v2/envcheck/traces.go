@@ -15,7 +15,7 @@ func (c *check) traces() {
 	now, known := c.services()
 	switch {
 	case now > 0:
-		c.fine(model.EnvironmentTraces, say(model.EnvTracesOK, "count", now))
+		c.fine(model.EnvironmentTraces, say(model.EnvTracesOK, "count", now, "known", max(now, known)))
 	case known > 0:
 		c.fine(model.EnvironmentTraces, say(model.EnvTracesQuiet, "count", known))
 	default:

@@ -10,12 +10,14 @@
 ## 触发：
 ##   - PR 到 main                   （dev → main 那一步的守门人）
 ##   - 被 release.yml 调用          （push dev / main：两边都过了才发布镜像）
-##   - 手动触发                     （full 选跑全部还是只跑轻的；给 seeds 时只放这几段随机生成的故障情形，把分数写进日志）
+##   - 手动触发                     （full 选跑全部还是只跑轻的；给 seeds 时只放这几段随机生成的故障情形，把分数写进日志；
+##                                    给 real 时只在真的环境里跑这一种）
 ##   ⚠️ 推开发分支不触发
 ##
 ## 跑多少（FULL）：
 ##   - 轻的：编译、vet、go test -short、接口对账、类型与 lint、前端单测、页面导出并编得进主控
-##   - 全部：Go 测试改成带竞态检测，另加重的 Go 测试（模拟集群、数据库一版一版升级）与浏览器测试，都拆成几份同时跑
+##   - 全部：Go 测试改成带竞态检测，另加重的 Go 测试（模拟集群、数据库一版一版升级）与浏览器测试，都拆成几份同时跑；
+##     再加真的环境里跑的：查询在真的 ClickHouse 上各跑一遍；三种入口各起一个真的 k3s，装上现在这份代码，对数
 ##   go test -short 跳过的正好是 tools/checkplan heavy 跑的那些，没有哪个两边都不跑（tools/checkplan 的测试核对）
 ##
 ## Go 的缓存只由 go 那个 job 存（它编的最全）；别的 job 用 setup-go 时键相同，已经有了就不再存。
@@ -36,6 +38,9 @@ on:
       seeds:
         type: string
         default: ""
+      real:
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       full:
@@ -46,6 +51,11 @@ on:
         description: '只放随机故障情形的这几段种子，如 ["1-100","101-200"]；空 = 照常跑测试'
         type: string
         default: ""
+      real:
+        description: 只在真的环境里跑这一种（clusters = 三种入口的 k3s 都跑）；空 = 照常跑测试
+        type: choice
+        options: ["", clickhouse, clusters, traefik, ingress-nginx, cilium]
+        default: ""
 
 env:
   # PR 总是全部；被调用与手动触发时看给的 full。整个 job 只在全部里或只在轻的里跑的写不了 env，照抄这一句
@@ -53,13 +63,13 @@ env:
 
 concurrency:
   # 被 release.yml 调用时 github.workflow 是调用方的名字，与单独触发的门禁分成两组，互不取消；只跑轻的与全部都跑也各算各的
-  group: test-${{ github.workflow }}-${{ github.ref }}-${{ inputs.full }}-${{ inputs.seeds }}
+  group: test-${{ github.workflow }}-${{ github.ref }}-${{ inputs.full }}-${{ inputs.seeds }}-${{ inputs.real }}
   cancel-in-progress: true # 门禁可以取消：只关心最后一次的结果
 
 jobs:
   go:
     name: go build, vet & API reconcile
-    if: ${{ !inputs.seeds }}
+    if: ${{ !inputs.seeds && !inputs.real }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -82,6 +92,10 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      # 真的环境里跑的那几份带着标签，平常不编译：在这里先看编得过
+      - name: Vet tests for real environments
+        run: go vet -tags realstore,realcluster ./atlhyper_agent_v2/repository/ch/storetest ./tools/realcluster
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -102,7 +116,7 @@ jobs:
   # 轻的 Go 测试，按包分两份同时跑（怎么分见 tools/releaseplan/race_packages.sh）。全部都跑的时候由下面带竞态检测的代替
   light:
     name: go test -short (${{ matrix.part }})
-    if: ${{ !inputs.seeds && github.event_name != 'pull_request' && inputs.full != true }}
+    if: ${{ !inputs.seeds && !inputs.real && github.event_name != 'pull_request' && inputs.full != true }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false # 一份失败时别的照样跑完，一次看全
@@ -132,7 +146,7 @@ jobs:
   # -timeout 20m：go test 默认每个包 10 分钟，用 SQLite 的几个包带竞态检测时接近这个数，到点会被当成失败
   race:
     name: go test -race (${{ matrix.part }})
-    if: ${{ !inputs.seeds && (github.event_name == 'pull_request' || inputs.full == true) }}
+    if: ${{ !inputs.seeds && !inputs.real && (github.event_name == 'pull_request' || inputs.full == true) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -166,7 +180,7 @@ jobs:
   # 重的 Go 测试：登记在 common/norace 的那些。登记的有一个没跑到、被跳过，也算失败
   heavy:
     name: heavy go tests (${{ matrix.shard }}/3)
-    if: ${{ !inputs.seeds && (github.event_name == 'pull_request' || inputs.full == true) }}
+    if: ${{ !inputs.seeds && !inputs.real && (github.event_name == 'pull_request' || inputs.full == true) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -211,9 +225,116 @@ jobs:
           set -o pipefail
           go test ./atlhyper_master_v2 -count=1 -timeout 30m -run 'TestRandomScenarios$' -seeds "${RANGE}" -show -v 2>&1 | grep -avE '^(time=|=== )'
 
+  # 查 ClickHouse 的每个方法在真的库上跑一遍：表由真的采集器建，数据由它写（说明见 storetest 包）。
+  # 安装包里写着的版本与准备换成的长期支持版各一次；镜像只在这台机器上用
+  store:
+    name: queries on real ClickHouse (${{ matrix.clickhouse || 'chart default' }})
+    if: ${{ !inputs.seeds && (inputs.real == 'clickhouse' || (!inputs.real && (github.event_name == 'pull_request' || inputs.full == true))) }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        clickhouse: ["", "docker.io/clickhouse/clickhouse-server:26.8"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Queries
+        env:
+          IMAGE: ${{ matrix.clickhouse }}
+        run: go test -tags realstore -count=1 -timeout 15m -v ./atlhyper_agent_v2/repository/ch/storetest -clickhouse "${IMAGE}"
+
+  # 三种入口的 k3s 用的镜像：与发布用同一份 Dockerfile，只存成文件交给下面，不推到任何地方
+  cluster-images:
+    name: images for real clusters (${{ matrix.service }})
+    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [controller, station]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile.${{ matrix.service }}
+          build-args: |
+            VERSION=ci
+            COMMIT=${{ github.sha }}
+          provenance: false
+          tags: example.test/atlhyper-${{ matrix.service }}:ci
+          outputs: type=docker,dest=${{ runner.temp }}/atlhyper-${{ matrix.service }}.tar
+          cache-from: type=gha,scope=${{ matrix.service }}-amd64 # 只取不存
+
+      - name: Upload image
+        uses: actions/upload-artifact@v4
+        with:
+          name: cluster-image-${{ matrix.service }}
+          path: ${{ runner.temp }}/atlhyper-${{ matrix.service }}.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  # 真的 k3s 上装一遍：发一批请求，从主控的接口核对请求数、错误率、耗时、后端、环境体检、有没有误报（说明见 tools/realcluster）
+  clusters:
+    name: real k3s with ${{ matrix.entry }}
+    needs: cluster-images
+    if: ${{ !inputs.seeds && inputs.real != 'clickhouse' && (inputs.real || github.event_name == 'pull_request' || inputs.full == true) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        entry: ${{ fromJSON((!inputs.real || inputs.real == 'clusters') && '["traefik","ingress-nginx","cilium"]' || format('["{0}"]', inputs.real)) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Download images
+        uses: actions/download-artifact@v4
+        with:
+          pattern: cluster-image-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/images
+
+      - name: Build shop
+        run: |
+          CGO_ENABLED=0 go build -o tools/realcluster/shop/shop ./tools/realcluster/shop
+          docker build --quiet --tag example.test/shop:ci tools/realcluster/shop
+          docker save --output "$RUNNER_TEMP/images/shop.tar" example.test/shop:ci
+
+      - name: Cluster up
+        run: tools/realcluster/up.sh ${{ matrix.entry }} "$RUNNER_TEMP/images"
+
+      - name: Compare with what was sent
+        env:
+          KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+        run: go test -tags realcluster -count=1 -timeout 45m -v ./tools/realcluster -entry ${{ matrix.entry }}
+
+      - name: State of the cluster
+        if: failure()
+        run: tools/realcluster/state.sh
+
   web:
     name: web types, lint & unit tests
-    if: ${{ !inputs.seeds }}
+    if: ${{ !inputs.seeds && !inputs.real }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -250,7 +371,7 @@ jobs:
   # 页面只在这里构建一次：先核对编得进主控；全部都跑的时候再编出带页面的主控，交给几份浏览器测试共用
   pages:
     name: pages built into the master
-    if: ${{ !inputs.seeds }}
+    if: ${{ !inputs.seeds && !inputs.real }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -314,7 +435,7 @@ jobs:
   browser:
     name: browser tests (${{ matrix.shard }}/3)
     needs: pages
-    if: ${{ !inputs.seeds && (github.event_name == 'pull_request' || inputs.full == true) }}
+    if: ${{ !inputs.seeds && !inputs.real && (github.event_name == 'pull_request' || inputs.full == true) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

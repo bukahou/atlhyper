@@ -1,0 +1,137 @@
+# 五个小应用。web 调 api；search 的链路十个里只送一个，并写明比例；relayed 的链路先发给 relay 里的采集器再转过来；
+# load 发请求（tools/realcluster 的测试让它发）
+apiVersion: v1
+kind: Namespace
+metadata: { name: shop }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: web, namespace: shop, labels: { app: web } }
+spec:
+  replicas: 2 # 两个副本：入口按后端数，不按 Pod
+  selector: { matchLabels: { app: web } }
+  template:
+    metadata: { labels: { app: web } }
+    spec:
+      containers:
+        - name: web
+          image: example.test/shop:ci
+          imagePullPolicy: Never
+          ports: [{ name: http, containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /healthz, port: http } }
+          resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+          env:
+            - { name: OTEL_SERVICE_NAME, value: web }
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://atlhyper-otel-collector.atlhyper:4317" }
+            - { name: NEXT, value: "http://api:8080" }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: web, namespace: shop }
+spec:
+  selector: { app: web }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: api, namespace: shop, labels: { app: api } }
+spec:
+  selector: { matchLabels: { app: api } }
+  template:
+    metadata: { labels: { app: api } }
+    spec:
+      containers:
+        - name: api
+          image: example.test/shop:ci
+          imagePullPolicy: Never
+          ports: [{ name: http, containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /healthz, port: http } }
+          resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+          env:
+            - { name: OTEL_SERVICE_NAME, value: api }
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://atlhyper-otel-collector.atlhyper:4317" }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: api, namespace: shop }
+spec:
+  selector: { app: api }
+  ports: [{ name: http, port: 8080, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: search, namespace: shop, labels: { app: search } }
+spec:
+  selector: { matchLabels: { app: search } }
+  template:
+    metadata: { labels: { app: search } }
+    spec:
+      containers:
+        - name: search
+          image: example.test/shop:ci
+          imagePullPolicy: Never
+          ports: [{ name: http, containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /healthz, port: http } }
+          resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+          env:
+            - { name: OTEL_SERVICE_NAME, value: search }
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://atlhyper-otel-collector.atlhyper:4317" }
+            - { name: SAMPLE_ONE_IN, value: "10" }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: search, namespace: shop }
+spec:
+  selector: { app: search }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: relayed, namespace: shop, labels: { app: relayed } }
+spec:
+  selector: { matchLabels: { app: relayed } }
+  template:
+    metadata: { labels: { app: relayed } }
+    spec:
+      containers:
+        - name: relayed
+          image: example.test/shop:ci
+          imagePullPolicy: Never
+          ports: [{ name: http, containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /healthz, port: http } }
+          resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+          env:
+            - { name: OTEL_SERVICE_NAME, value: relayed }
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://relay.relay:4317" }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: relayed, namespace: shop }
+spec:
+  selector: { app: relayed }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: load, namespace: shop, labels: { app: load } }
+spec:
+  selector: { matchLabels: { app: load } }
+  template:
+    metadata: { labels: { app: load } }
+    spec:
+      containers:
+        - name: load
+          image: example.test/shop:ci
+          imagePullPolicy: Never
+          ports: [{ name: http, containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /healthz, port: http } }
+          resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+          env:
+            - { name: LOAD_LISTEN, value: ":8080" }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: load, namespace: shop }
+spec:
+  selector: { app: load }
+  ports: [{ name: http, port: 8080, targetPort: http }]

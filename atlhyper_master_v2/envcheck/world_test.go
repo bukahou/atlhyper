@@ -45,8 +45,8 @@ func installed(kubelet string) Facts {
 			Environment: &cluster.Environment{
 				Version: kubelet, APIGroups: []string{"apps", "metrics.k8s.io"},
 				ContainerLogs: &cluster.ContainerLogSources{Namespaces: []string{}, Received: []cluster.LogSource{}},
-				Scrapes:       &cluster.CollectorScrapes{},
-				Store:         &cluster.StoreUsage{UsedBytes: 400 << 20, FreeBytes: 19 << 30, TotalBytes: 20 << 30, DayBytes: 300 << 20},
+				Scrapes:       &cluster.CollectorScrapes{Ingress: true, CiliumEnvoy: true}, IngressScrapes: []cluster.IngressScrape{},
+				Store: &cluster.StoreUsage{UsedBytes: 400 << 20, FreeBytes: 19 << 30, TotalBytes: 20 << 30, DayBytes: 300 << 20},
 			},
 		},
 	}
@@ -69,11 +69,43 @@ func hostPathVolume(f Facts) {
 	f.Snapshot.PersistentVolumeClaims = []cluster.PersistentVolumeClaim{{CommonMeta: model_v3.CommonMeta{Name: "data", Namespace: "shop"}, VolumeName: "pvc-1"}}
 }
 
-// k3sNginx 样稿第一幅：k3s 单机，入口换成了 nginx，应用什么都没接，有一个域名从里面打不开
+// ingressPod 入口的一个 Pod：带官方安装包写的标签；ports 是声明了的端口名
+func ingressPod(name string, labels map[string]string, ports ...string) cluster.Pod {
+	p := cluster.Pod{Summary: cluster.PodSummary{Name: name, Namespace: "edge"}, Status: cluster.PodStatus{Phase: "Running", CPUUsage: "5m"}, Labels: labels}
+	c := cluster.PodContainerDetail{Name: "controller"}
+	for i, port := range ports {
+		c.Ports = append(c.Ports, cluster.ContainerPort{Name: port, ContainerPort: int32(8000 + i)})
+	}
+	p.Containers = []cluster.PodContainerDetail{c}
+	return p
+}
+
+var (
+	nginxLabels = map[string]string{"app.kubernetes.io/name": "ingress-nginx", "app.kubernetes.io/component": "controller", "app.kubernetes.io/instance": "edge-nginx",
+		"app.kubernetes.io/managed-by": "Helm", "helm.sh/chart": "ingress-nginx-4.15.1"}
+	traefikLabels = map[string]string{"app.kubernetes.io/name": "traefik"}
+	envoyLabels   = map[string]string{"k8s-app": "cilium-envoy"}
+)
+
+const nginxCommand = "helm upgrade edge-nginx ingress-nginx --repo https://kubernetes.github.io/ingress-nginx --version 4.15.1 --namespace edge --reuse-values --set controller.metrics.enabled=true"
+
+// withNginx 用它的安装包装了社区版 ingress-nginx；ports 里有 metrics 就是开了指标
+func withNginx(s *cluster.ClusterSnapshot, ports ...string) {
+	s.Environment.IngressClasses = append(s.Environment.IngressClasses, cluster.EnvironmentClass{Name: "nginx", Controller: "k8s.io/ingress-nginx"})
+	s.Deployments = append(s.Deployments, cluster.Deployment{Summary: cluster.DeploymentSummary{Name: "edge-nginx-controller", Namespace: "edge"}, Labels: nginxLabels})
+	s.Pods = append(s.Pods, ingressPod("edge-nginx-1", nginxLabels, ports...))
+}
+
+func withTraefik(s *cluster.ClusterSnapshot, ports ...string) {
+	s.Environment.IngressClasses = append(s.Environment.IngressClasses, cluster.EnvironmentClass{Name: "traefik", Controller: "traefik.io/ingress-controller", Default: true})
+	s.Pods = append(s.Pods, ingressPod("traefik-1", traefikLabels, ports...))
+}
+
+// k3sNginx 样稿第一幅：k3s 单机，入口换成了 nginx（指标没有开），应用什么都没接，有一个域名从里面打不开
 func k3sNginx() Facts {
 	f := installed("v1.33.1+k3s1")
 	s := f.Snapshot
-	s.Environment.IngressClasses = []cluster.EnvironmentClass{{Name: "nginx", Controller: "k8s.io/ingress-nginx"}}
+	withNginx(s, "http", "https", "webhook")
 	s.Environment.NodeAnnotations = []string{"flannel.alpha.coreos.com", "k3s.io"}
 	s.Ingresses = []cluster.Ingress{{Summary: cluster.IngressSummary{Name: "web", Namespace: "shop"}, Spec: cluster.IngressSpec{IngressClassName: "nginx"}}}
 	s.Routes = []cluster.HostRoute{{Host: "shop.example.com", Backends: []string{"shop/web"}}, {Host: "app.example.com", Backends: []string{"shop/web"}}}
@@ -90,7 +122,8 @@ func ciliumAllOn() Facts {
 	s.OTel.MetricsNodes = []metrics.NodeMetrics{warm("node-1"), warm("node-2")}
 	s.Environment.GatewayClasses = []cluster.EnvironmentClass{{Name: "cilium", Controller: "io.cilium/gateway-controller"}}
 	s.Environment.APIGroups = append(s.Environment.APIGroups, "cilium.io", "argoproj.io")
-	s.Environment.Scrapes = &cluster.CollectorScrapes{CiliumEnvoy: true, CiliumDrops: true}
+	s.Environment.Scrapes = &cluster.CollectorScrapes{Ingress: true, CiliumEnvoy: true, CiliumDrops: true}
+	s.Environment.IngressScrapes = []cluster.IngressScrape{{Kind: cluster.IngressCilium, Reached: 2, Backends: 2}}
 	s.Environment.ContainerLogs = &cluster.ContainerLogSources{Namespaces: []string{"database"},
 		Received: []cluster.LogSource{{Namespace: "database", Workload: "StatefulSet/db", Container: 900}, {Namespace: "shop", Workload: "Deployment/checkout", App: 300}}}
 	s.Namespaces = append(s.Namespaces, namespace("database"))

@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/agent"
+	"AtlHyper/model_v3/cluster"
 )
 
 var log = logger.Module("EnvCheck")
@@ -81,6 +82,12 @@ func (s *Service) agentOf(clusterID string) (*agent.AgentInfo, error) {
 
 // Check 见 Checker
 func (s *Service) Check(ctx context.Context, clusterID string) (*model.EnvironmentCheck, error) {
+	return s.CheckAs(ctx, clusterID, nil)
+}
+
+// CheckAs 与 Check 同一份判断，只是先用 view 把快照换一份：不该让看的人看到的对象拿掉之后再判，
+// 点到的名字与各处的个数才都和「集群里没有它们」一样。view 为 nil 时就是 Check
+func (s *Service) CheckAs(ctx context.Context, clusterID string, view func(*cluster.ClusterSnapshot) *cluster.ClusterSnapshot) (*model.EnvironmentCheck, error) {
 	a, err := s.agentOf(clusterID)
 	if err != nil {
 		return nil, err
@@ -89,8 +96,26 @@ func (s *Service) Check(ctx context.Context, clusterID string) (*model.Environme
 	if err != nil {
 		return nil, err
 	}
+	if view != nil && f.Snapshot != nil {
+		seen := view(f.Snapshot)
+		f.Hosts = hostsStillServed(f.Hosts, f.Snapshot, seen)
+		f.Snapshot = seen
+	}
 	out := Judge(f)
 	return &out, nil
+}
+
+// hostsStillServed 去掉这样的域名：原来有后端，换过之后一个也不剩（它只转给被拿掉的那些服务）
+func hostsStillServed(hosts []model.ProbeHostStatus, before, after *cluster.ClusterSnapshot) []model.ProbeHostStatus {
+	backends := map[string]int{}
+	for _, r := range after.EntryRoutes() {
+		backends[r.Host] = len(r.Backends)
+	}
+	gone := map[string]bool{}
+	for _, r := range before.EntryRoutes() {
+		gone[r.Host] = len(r.Backends) > 0 && backends[r.Host] == 0
+	}
+	return slices.DeleteFunc(slices.Clone(hosts), func(h model.ProbeHostStatus) bool { return gone[h.Host] })
 }
 
 // Brief 见 Checker

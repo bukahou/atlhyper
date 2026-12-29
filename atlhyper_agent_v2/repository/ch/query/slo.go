@@ -31,12 +31,13 @@ const CounterRateExpr = gaugeCounterDelta + ` /
 
 // sloRepository SLO 查询仓库
 type sloRepository struct {
-	client sdk.ClickHouseClient
+	client   sdk.ClickHouseClient
+	backends repository.BackendNameSource // nil = 没有接上：没带命名空间的后端名都认不出
 }
 
-// NewSLOQueryRepository 创建 SLO 查询仓库
-func NewSLOQueryRepository(client sdk.ClickHouseClient) repository.SLOQueryRepository {
-	return &sloRepository{client: client}
+// NewSLOQueryRepository 创建 SLO 查询仓库；backends 把入口写成一个拼起来的名字的后端对回服务
+func NewSLOQueryRepository(client sdk.ClickHouseClient, backends repository.BackendNameSource) repository.SLOQueryRepository {
+	return &sloRepository{client: client, backends: backends}
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -72,7 +73,7 @@ func (r *sloRepository) sampleSpan(ctx context.Context, timeFilter string) (firs
 	return &from, &to, nil
 }
 
-// ListIngressSLOPrevious 查询上一周期的 Traefik 入口 SLO
+// ListIngressSLOPrevious 查询上一周期的入口 SLO
 // since 表示窗口大小，查询 [now-2*since, now-since) 的数据
 func (r *sloRepository) ListIngressSLOPrevious(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error) {
 	sec := sinceSeconds(since)
@@ -89,18 +90,7 @@ func (r *sloRepository) ListIngressSLOPrevious(ctx context.Context, since time.D
 func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, windowSec int64) ([]slo.IngressSLO, *slo.SLOWindowCoverage, error) {
 	skips := newScanSkips("queryIngressSLO")
 	defer skips.report()
-	// ── 请求计数：按 {svc, code, method} 三维分组 ──
-	// 每个组合是独立的累积计数器，必须在最细粒度计算 delta。
-	//
-	// 算法等价于 Prometheus rate()/increase() 的 counterCorrection 逻辑：
-	// 用 lagInFrame 取相邻前一样本，对每对相邻样本：
-	//   - v[i] >= v[i-1]: 正常递增，delta = v[i] - v[i-1]
-	//   - v[i] <  v[i-1]: counter reset，delta = v[i]（reset 后从 0 开始）
-	// 最后 sum 得到窗口内的总增量，正确处理任意次数的 reset。
-	// lagInFrame 第三参数 Value 让首行 prevValue = 自身，首行 delta = 0。
-	countQuery := buildIngressCountQuery(timeFilter)
-
-	rows, err := r.client.Query(ctx, countQuery)
+	rows, err := r.client.Query(ctx, buildIngressCountQuery(timeFilter))
 	if err != nil {
 		return nil, nil, fmt.Errorf("query ingress counts: %w", err)
 	}
@@ -110,8 +100,8 @@ func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, 
 		totalReqs   int64
 		totalErrors int64
 		codes       map[string]int64
-		methods     map[string]int64
 	}
+	keys := r.backendKeys(ctx)
 	svcMap := make(map[string]*svcData)
 	sampled := make(map[string]bool) // 这段时间有样本的后端（含请求数没增加的）
 
@@ -122,7 +112,10 @@ func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, 
 			skips.add(err)
 			continue
 		}
-		svcKey := slo.ServiceKey(ns, svc)
+		svcKey, err := keys.of(ns, svc)
+		if err != nil {
+			return nil, nil, err
+		}
 		if svcKey == "" {
 			continue
 		}
@@ -133,7 +126,7 @@ func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, 
 		}
 		d, ok := svcMap[svcKey]
 		if !ok {
-			d = &svcData{codes: make(map[string]int64), methods: make(map[string]int64)}
+			d = &svcData{codes: make(map[string]int64)}
 			svcMap[svcKey] = d
 		}
 		d.totalReqs += cnt
@@ -145,37 +138,19 @@ func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, 
 		}
 	}
 
-	// ── Histogram: 按 {svc, code, method} 分组，计算 delta 桶 ──
-	// argMax/argMin(BucketCounts, TimeUnix) 取窗口内最新/最旧快照做差
-	latencyQuery := buildIngressLatencyQuery(timeFilter)
-
 	histMap := make(map[string]*svcHistogram)
-	latencyRows, lerr := r.client.Query(ctx, latencyQuery)
-	if lerr == nil && latencyRows != nil {
-		defer latencyRows.Close()
-		for latencyRows.Next() {
-			// 每个 {实例, 服务} 一行；同一服务的多行由 addHistogramDelta 累加
-			var inst, ns, svc string
-			var bounds []float64
-			var latest, earliest []uint64
-			var sumLatest, sumEarliest float64
-			var cntLatest, cntEarliest uint64
-			if err := latencyRows.Scan(&inst, &ns, &svc, &bounds, &latest, &earliest,
-				&sumLatest, &sumEarliest, &cntLatest, &cntEarliest); err != nil {
-				continue
-			}
-			_ = inst
-			svcKey := slo.ServiceKey(ns, svc)
-			if svcKey == "" {
-				continue
-			}
-			hist, ok := histMap[svcKey]
-			if !ok {
-				hist = &svcHistogram{}
-				histMap[svcKey] = hist
-			}
-			addHistogramDelta(hist, bounds, latest, earliest, sumLatest, sumEarliest, cntLatest, cntEarliest)
+	if err := readIngressHistograms(ctx, r.client, buildIngressLatencyQuery(timeFilter, latencySlot(windowSec)), nil, func(d durationIncrement) error {
+		svcKey, err := keys.of(d.ns, d.svc)
+		if err != nil || svcKey == "" {
+			return err
 		}
+		if histMap[svcKey] == nil {
+			histMap[svcKey] = &svcHistogram{}
+		}
+		histMap[svcKey].add(d)
+		return nil
+	}); err != nil {
+		sloLog.Warn("查入口的耗时分布失败，这一次只有请求数", "err", err)
 	}
 
 	// ── 组装结果 ──
@@ -196,13 +171,11 @@ func (r *sloRepository) queryIngressSLO(ctx context.Context, timeFilter string, 
 		for code, cnt := range d.codes {
 			item.StatusCodes = append(item.StatusCodes, slo.StatusCodeCount{Code: code, Count: cnt})
 		}
-		for method, cnt := range d.methods {
-			item.Methods = append(item.Methods, slo.MethodCount{Method: method, Count: cnt})
-		}
 		if hist, ok := histMap[key]; ok {
 			item.P50Ms, item.P90Ms, item.P95Ms, item.P99Ms, item.LatencyBuckets = histToLatency(hist)
 			// 均值取自 Sum/Count（精确），而非从桶估算（受桶宽限制只能近似）
 			item.AvgMs = histAvgMs(hist)
+			item.LatencyCoarse = hist.buckets.Coarse()
 		}
 		result = append(result, item)
 	}

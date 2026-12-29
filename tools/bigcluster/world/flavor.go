@@ -19,6 +19,9 @@ type Flavor struct {
 	// IngressClass 装着的 IngressClass 与它的控制器；没有为空串
 	IngressClass, IngressController string
 	IngressDefault                  bool
+	// IngressLabels 入口的 Pod 带的标签；IngressMetrics 它开没开指标（容器声明了 metrics 端口，Station 也抓得到）
+	IngressLabels  map[string]string
+	IngressMetrics bool
 	// Routes 有没有对外的域名（用上面那个 IngressClass）
 	Routes bool
 	// Gateway 用的是 Cilium 的 Gateway API
@@ -30,11 +33,13 @@ type Flavor struct {
 
 var flavors = map[string]Flavor{
 	"k3s-nginx": {Kubelet: "v1.33.1+k3s1", NodeAnnotations: flannel, IngressClass: "nginx", IngressController: "k8s.io/ingress-nginx", Routes: true,
-		APIGroups: []string{"helm.cattle.io", "k3s.cattle.io"}, MetricsServer: true, HostPath: true},
+		IngressLabels: map[string]string{"app.kubernetes.io/name": "ingress-nginx", "app.kubernetes.io/component": "controller", "app.kubernetes.io/instance": "ingress-nginx", "app.kubernetes.io/managed-by": "Helm", "helm.sh/chart": "ingress-nginx-4.15.1"},
+		APIGroups:     []string{"helm.cattle.io", "k3s.cattle.io"}, MetricsServer: true},
 	"k3s-traefik": {Kubelet: "v1.33.1+k3s1", NodeAnnotations: flannel, IngressClass: "traefik", IngressController: "traefik.io/ingress-controller", IngressDefault: true, Routes: true,
-		APIGroups: []string{"helm.cattle.io", "k3s.cattle.io", "traefik.io"}, MetricsServer: true, HostPath: true},
-	"cilium": {Kubelet: "v1.32.4", Gateway: true, APIGroups: []string{"cilium.io", "gateway.networking.k8s.io"}, MetricsServer: true},
-	"none":   {Kubelet: "v1.31.0"},
+		IngressLabels: map[string]string{"app.kubernetes.io/name": "traefik"}, IngressMetrics: true,
+		APIGroups: []string{"helm.cattle.io", "k3s.cattle.io", "traefik.io"}, MetricsServer: true},
+	"cilium": {Kubelet: "v1.32.4", Gateway: true, IngressLabels: map[string]string{"k8s-app": "cilium-envoy"}, IngressMetrics: true, APIGroups: []string{"cilium.io", "gateway.networking.k8s.io"}, MetricsServer: true},
+	"none":   {Kubelet: "v1.31.0", HostPath: true},
 }
 
 var flannel = map[string]string{"flannel.alpha.coreos.com/backend-type": "vxlan", "k3s.io/hostname": "node"}
@@ -97,6 +102,30 @@ func (w *World) Documents() map[string]any {
 
 // OwnNamespace Station 在哪个命名空间
 const OwnNamespace = "atlhyper"
+
+// ingressNamespace 入口装在哪个命名空间
+const ingressNamespace = "ingress"
+
+// IngressWorkload 入口自己：一个 Deployment 与它的一个 Pod；这种环境没有入口时为 nil
+func (w *World) IngressWorkload() (*appsv1.Deployment, *corev1.Pod) {
+	labels := w.Flavor.IngressLabels
+	if labels == nil {
+		return nil, nil
+	}
+	container := corev1.Container{Name: "controller", Image: "registry.example.com/ingress:1.0.0", Ports: []corev1.ContainerPort{{Name: "http", ContainerPort: 80}}}
+	if w.Flavor.IngressMetrics {
+		container.Ports = append(container.Ports, corev1.ContainerPort{Name: "metrics", ContainerPort: 9100})
+	}
+	born := metav1.NewTime(w.born)
+	spec := corev1.PodSpec{NodeName: w.Nodes()[0].Name, Containers: []corev1.Container{container}}
+	deployment := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "ingress-controller", Namespace: ingressNamespace, Labels: labels, UID: "ingress-deployment", CreationTimestamp: born},
+		Spec:   appsv1.DeploymentSpec{Replicas: ptr(int32(1)), Selector: &metav1.LabelSelector{MatchLabels: labels}, Template: corev1.PodTemplateSpec{ObjectMeta: metav1.ObjectMeta{Labels: labels}, Spec: spec}},
+		Status: appsv1.DeploymentStatus{Replicas: 1, ReadyReplicas: 1, UpdatedReplicas: 1, AvailableReplicas: 1}}
+	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "ingress-controller-1", Namespace: ingressNamespace, Labels: labels, UID: "ingress-pod", CreationTimestamp: born}, Spec: spec,
+		Status: corev1.PodStatus{Phase: corev1.PodRunning, StartTime: &born, Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue, LastTransitionTime: born}},
+			ContainerStatuses: []corev1.ContainerStatus{{Name: "controller", Ready: true, Image: container.Image, State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{StartedAt: born}}}}}}
+	return deployment, pod
+}
 
 // OwnObjects 用安装包装好的 Station 与它的采集器入口：体检按它们给出能直接跑的命令
 func (w *World) OwnObjects() (*appsv1.StatefulSet, *corev1.Service) {

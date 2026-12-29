@@ -20,7 +20,7 @@ func TestHistorySeriesQueries_Bounded(t *testing.T) {
 	}{
 		"服务之间": {edgeSeriesServiceQuery(300, t1, t2), 2*len(args) + 2},
 		"调用一侧": {edgeSeriesClientQuery(300, conds), len(args) + 2},
-		"入口":   {buildIngressHistoryQuery(ingressSeriesTimeFilter, 300), 2},
+		"入口":   {buildIngressHistoryQuery(ingressSeriesTimeFilter, 300), len(twice(start, end))},
 	}
 	for name, q := range queries {
 		if !strings.Contains(q.sql, "INTERVAL 300 SECOND") {

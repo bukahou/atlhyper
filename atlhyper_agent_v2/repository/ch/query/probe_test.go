@@ -1,6 +1,7 @@
 package query
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -85,7 +86,7 @@ func TestSubtractProbeResponses_Latency(t *testing.T) {
 	}}
 	counts := map[string]repository.ProbeResponses{"shop.example.com": {Class2: 20}}
 	// 探测 20 次：都落在 50~100 之间（客户端总耗时偏长），另有 3 次超出（多于入口那一桶，夹到 0 不出负数）
-	durations := map[string]repository.ProbeDurations{"shop.example.com": {Buckets: []int64{0, 0, 17, 3}, Sum: 20 * 80}}
+	durations := map[string]repository.ProbeDurations{"shop.example.com": {Bounds: []float64{10, 50, 100}, Buckets: []int64{0, 0, 17, 3}, Sum: 20 * 80}}
 	SubtractProbeResponses(items, counts, durations, nil, time.Hour)
 	it := items[0]
 	got := []int64{it.LatencyBuckets[0].Count, it.LatencyBuckets[1].Count, it.LatencyBuckets[2].Count, it.LatencyBuckets[3].Count}
@@ -100,6 +101,36 @@ func TestSubtractProbeResponses_Latency(t *testing.T) {
 	}
 }
 
+// 几种入口同时在用，各自分的档不一样：每个条目按自己的档扣，边界是问了一次的全部边界里挑出来的
+func TestSubtractProbeResponses_EachIngressHasItsOwnBuckets(t *testing.T) {
+	coarse := []slo.LatencyBucket{{LE: 100, Count: 50}, {LE: 300, Count: 0}, {LE: 300, Inf: true}}
+	fine := []slo.LatencyBucket{{LE: 5, Count: 30}, {LE: 50, Count: 20}, {LE: 50, Inf: true, Count: 10}}
+	items := []slo.IngressSLO{
+		{ServiceKey: "shop/web", TotalRequests: 50, LatencyBuckets: coarse},
+		{ServiceKey: "shop/api", TotalRequests: 60, LatencyBuckets: fine},
+	}
+	bounds := LatencyBounds(items, nil)
+	if !slices.Equal(bounds, []float64{5, 50, 100, 300}) {
+		t.Fatalf("要问的边界：%v", bounds)
+	}
+	// 每个域名各探测 10 次：4 次在 5 毫秒以内，3 次 5~50，2 次 50~100，1 次超过 300
+	each := repository.ProbeDurations{Bounds: bounds, Buckets: []int64{4, 3, 2, 0, 1}, Sum: 600}
+	counts := map[string]repository.ProbeResponses{"www.example.com": {Class2: 10}, "api.example.com": {Class2: 10}}
+	SubtractProbeResponses(items, counts, map[string]repository.ProbeDurations{"www.example.com": each, "api.example.com": each},
+		map[string][]string{"www.example.com": {"shop/web"}, "api.example.com": {"shop/api"}}, time.Hour)
+	if got := []int64{coarse[0].Count, coarse[1].Count, coarse[2].Count}; !slices.Equal(got, []int64{41, 0, 0}) {
+		t.Errorf("粗的那一种：%v", got)
+	}
+	if got := []int64{fine[0].Count, fine[1].Count, fine[2].Count}; !slices.Equal(got, []int64{26, 17, 7}) {
+		t.Errorf("细的那一种：%v", got)
+	}
+	// 个数一样、边界不一样：问过的边界里没有它的，不扣
+	other := []slo.LatencyBucket{{LE: 7, Count: 9}, {LE: 70, Count: 9}, {LE: 700, Count: 9}, {LE: 7000, Count: 9}, {LE: 7000, Inf: true, Count: 9}}
+	if subtractBuckets(other, each) || other[0].Count != 9 {
+		t.Errorf("边界对不上时不该扣：%v", other)
+	}
+}
+
 // 历史每一段同样扣：次数、错误率、每秒请求，延迟桶扣完重算 P95
 func TestSubtractProbeHistory(t *testing.T) {
 	t0 := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
@@ -111,7 +142,7 @@ func TestSubtractProbeHistory(t *testing.T) {
 	slot := repository.ProbeSlot{Host: "shop.example.com", At: t0}
 	points = SubtractProbeHistory(points, items,
 		map[repository.ProbeSlot]repository.ProbeResponses{slot: {Class2: 18, Class5: 2}},
-		map[repository.ProbeSlot]repository.ProbeDurations{slot: {Buckets: []int64{0, 20, 0}}},
+		map[repository.ProbeSlot]repository.ProbeDurations{slot: {Bounds: []float64{10, 100}, Buckets: []int64{0, 20, 0}}},
 		nil, time.Hour)
 	p := points[0]
 	if p.TotalRequests != 20 || p.TotalErrors != 2 || p.ErrorRate != 10 || p.Availability != 90 || p.P95Ms > 10 {
