@@ -4107,6 +4107,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AccountRulesResponse'
+        '500':
+          description: 读发信设置失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/auth/setup:
     post:
       operationId: acceptSetupCode

@@ -139,7 +139,9 @@ func TestOwnEmail(t *testing.T) {
 	start(ops, "taken@example.com").want("名单里别人的", 409, "email_taken")
 	start(ops, "nonsense").want("不像邮箱", 400, "invalid_params")
 	r.exec(`UPDATE auth_sessions SET authenticated_at = '2026-01-01T00:00:00Z'`)
-	start(ops, "ops@example.com").want("登录很久了", 403, "reauth_required")
+	if stale := start(ops, "ops@example.com").want("登录很久了", 403, "reauth_required"); !strings.Contains(stale.raw, `"method":"password"`) {
+		t.Errorf("要写明怎么确认：%s", stale.raw)
+	}
 	ops.post("/api/v2/auth/session/confirm", map[string]any{"password": opsPassword}).want("确认是本人", 200, "")
 	start(ops, "Ops@Example.com").want("要码", 202, "")
 	mail := r.nextMail("补邮箱")

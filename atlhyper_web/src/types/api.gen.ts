@@ -19365,6 +19365,15 @@ export interface operations {
                     "application/json": components["schemas"]["AccountRulesResponse"];
                 };
             };
+            /** @description 读发信设置失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     acceptSetupCode: {

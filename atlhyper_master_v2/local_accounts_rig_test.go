@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/account"
 	"AtlHyper/atlhyper_master_v2/gateway/handler/admin"
@@ -95,11 +96,26 @@ func (w *webTab) send(method, path, body string) answer {
 			w.device = c.Value
 		}
 	}
+	if checkedAgainstSpec(path, resp.StatusCode) {
+		contract.AssertValid(w.r.t, method, path, resp.StatusCode, raw)
+	}
 	var session handler.SessionResponse
 	if json.Unmarshal(raw, &session) == nil && session.Data.AccessToken != "" {
 		w.access = session.Data.AccessToken
 	}
 	return answer{t: w.r.t, status: resp.StatusCode, header: resp.Header, raw: string(raw)}
+}
+
+// checkedAgainstSpec 登录与自己的账号、成员这两组接口，每个回答都与规格对一遍；路径里带编号与参数的、外部登录的回跳不对，
+// 成员那一组没登录时的 401 是权限中间件统一给的，规格里不逐个写
+func checkedAgainstSpec(path string, status int) bool {
+	switch {
+	case strings.ContainsAny(strings.TrimPrefix(path, "/api/v2/"), "0123456789?") || strings.Contains(path, "/federation/"):
+		return false
+	case strings.HasPrefix(path, "/api/v2/user/"):
+		return status != http.StatusUnauthorized
+	}
+	return strings.HasPrefix(path, "/api/v2/auth/")
 }
 
 const clientIPHeaderForTest = "CF-Connecting-IP"

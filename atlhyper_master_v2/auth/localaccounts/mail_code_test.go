@@ -24,6 +24,8 @@ type mailbox struct {
 	sent  []messages.Message
 	later []func(ctx context.Context) error
 	full  bool // 这一个小时寄得太多
+	// waited 停机时等过它
+	waited bool
 }
 
 func (m *mailbox) SendMessage(_ context.Context, msg messages.Message) error {
@@ -35,7 +37,7 @@ func (m *mailbox) SendMessage(_ context.Context, msg messages.Message) error {
 func (*mailbox) MessageAvailable(context.Context) bool                     { return true }
 func (*mailbox) Configured(context.Context) (bool, error)                  { return true, nil }
 func (m *mailbox) HasRoom(context.Context, accountmail.Kind) (bool, error) { return !m.full, nil }
-func (*mailbox) Wait(context.Context) error                                { return nil }
+func (m *mailbox) Wait(context.Context) error                              { m.waited = true; return nil }
 func (m *mailbox) Later(ctx context.Context, _ string, job func(ctx context.Context) error) {
 	m.later = append(m.later, func(context.Context) error { return job(context.WithoutCancel(ctx)) })
 }
@@ -246,10 +248,85 @@ func TestSetPasswordByCode_SomethingKept(t *testing.T) {
 	}
 	r.at = r.at.Add(2 * time.Minute)
 	code := r.codeFor(m, "alice@example.com")
-	r.onReplaced = func(int64) error { return errors.New("db locked") }
+	r.onReplaced = func(int64) error { return errors.New("db locked") } // 登录没退出成的见 TestSessionsKept_SetByMailCode
 	r.replaced = nil
 	set, err := r.SetPasswordByCode(t.Context(), "alice@example.com", code, "another brand new one", Client{})
 	if err != nil || !set.ProgramsKept || set.SessionsKept || set.SignedIn == nil || !slices.Equal(r.replaced, []int64{id}) {
 		t.Errorf("%+v %v %v", set, err, r.replaced)
+	}
+}
+
+// afterFind 查完名单之后、内核接手之前，另有人动了那一行
+type afterFind struct {
+	Roster
+	do func()
+}
+
+func (a *afterFind) Find(ctx context.Context, on database.Queryer, email string) (membership.Standing, error) {
+	standing, err := a.Roster.Find(ctx, on, email)
+	if a.do != nil {
+		do := a.do
+		a.do = nil
+		do()
+	}
+	return standing, err
+}
+
+// 交码的那一刻，查完名单他才被停用、删掉、换了邮箱、被外部账号占走：同样是「码不对」那一个回答，那一行不动、不留口令
+func TestSetPasswordByCode_ChangedWhileSetting(t *testing.T) {
+	for registered, changes := range map[bool]map[string]string{
+		false: {"停用": `UPDATE users SET status = 0`, "删掉": `DELETE FROM users`, "换了邮箱": `UPDATE users SET email = 'alice@new.example'`,
+			"外部账号占走": `UPDATE users SET kind = 'social', registered_at = '2026-12-01T00:00:00Z'`},
+		true: {"停用": `UPDATE users SET status = 0`, "换了邮箱": `UPDATE users SET email = 'alice@new.example'`,
+			"重新注册": `UPDATE users SET registered_at = NULL; DELETE FROM idp_local_passwords; DELETE FROM idp_local_codes`},
+	} {
+		for what, change := range changes {
+			roster, m := &afterFind{}, &mailbox{}
+			r := newRig(t, func(c *Config) { roster.Roster, c.Roster, c.Mail = c.Roster, roster, m })
+			membershiptest.Listed(t, r.db, "alice@example.com", 1)
+			code := r.codeFor(m, "alice@example.com")
+			if registered {
+				if _, err := r.SetPasswordByCode(t.Context(), "alice@example.com", code, "correct horse battery", Client{}); err != nil {
+					t.Fatal(err)
+				}
+				r.at = r.at.Add(2 * time.Minute)
+				code = r.codeFor(m, "alice@example.com")
+			}
+			var before string
+			roster.do = func() {
+				if _, err := r.db.Conn.Exec(change); err != nil {
+					t.Fatal(err)
+				}
+				before = r.leftovers()
+			}
+			set, err := r.SetPasswordByCode(t.Context(), "alice@example.com", code, "a brand new password", Client{})
+			if !errors.Is(err, model.ErrMailCodeInvalid) {
+				t.Errorf("注册过 %v，%s：%+v %v", registered, what, set, err)
+			}
+			if after := r.leftovers(); before == "" || after != before {
+				t.Errorf("注册过 %v，%s：%q → %q", registered, what, before, after)
+			}
+		}
+	}
+}
+
+// leftovers 名单与口令现在的样子
+func (r *rig) leftovers() string {
+	r.t.Helper()
+	var out string
+	if err := r.db.Conn.QueryRow(`SELECT COALESCE((SELECT kind || '/' || status || '/' || email || '/' || email_verified || '/' || COALESCE(registered_at, '') FROM users), 'gone')
+		|| '/' || COALESCE((SELECT password_hash FROM idp_local_passwords WHERE password_hash <> ''), 'none')`).Scan(&out); err != nil {
+		r.t.Fatal(err)
+	}
+	return out
+}
+
+// 停机时先等在途的验证码
+func TestStop_WaitsForMail(t *testing.T) {
+	r, m := newMailRig(t)
+	r.Start()
+	r.Stop()
+	if !m.waited {
+		t.Error("没有等")
 	}
 }
