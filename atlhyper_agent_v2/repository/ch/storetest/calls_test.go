@@ -335,8 +335,9 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 		"NewCollectorIntakeRepository.RecentTelemetryIntake": one(func(ctx context.Context) (any, error) {
 			return anyOf(repos["NewCollectorIntakeRepository"].value.(repository.TelemetryIntakeRepository).RecentTelemetryIntake(ctx))
 		}),
-		"NewStoredDataRepository.LogSources": one(func(ctx context.Context) (any, error) { return anyOf(stored.LogSources(ctx, lastHour)) }),
-		"NewStoredDataRepository.StoreUsage": one(func(ctx context.Context) (any, error) { return anyOf(stored.StoreUsage(ctx)) }),
+		"NewStoredDataRepository.LogSources":     one(func(ctx context.Context) (any, error) { return anyOf(stored.LogSources(ctx, lastHour)) }),
+		"NewStoredDataRepository.IngressScrapes": one(func(ctx context.Context) (any, error) { return anyOf(stored.IngressScrapes(ctx, lastHour)) }),
+		"NewStoredDataRepository.StoreUsage":     one(func(ctx context.Context) (any, error) { return anyOf(stored.StoreUsage(ctx)) }),
 		"NewFreshnessQueryRepository.GetSignalFreshness": one(func(ctx context.Context) (any, error) {
 			return anyOf(repos["NewFreshnessQueryRepository"].value.(repository.FreshnessQueryRepository).GetSignalFreshness(ctx))
 		}),

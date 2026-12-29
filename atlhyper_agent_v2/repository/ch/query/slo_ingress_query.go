@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/model_v3/cluster"
 )
 
 // ──────────────────────────────────────────────────────────────
@@ -34,9 +35,9 @@ const (
 
 // 抓各种入口的任务名（会成为 service.name）：环境体检按它说抓到了哪一种
 const (
-	IngressJobNginx   = "ingress-nginx"
-	IngressJobTraefik = "traefik"
-	IngressJobCilium  = "cilium-envoy"
+	IngressJobNginx   = cluster.IngressNginx
+	IngressJobTraefik = cluster.IngressTraefik
+	IngressJobCilium  = cluster.IngressCilium
 )
 
 // 契约 label

@@ -18,7 +18,7 @@ type EnvironmentWatcher struct {
 	data repository.StoredDataRepository // nil = 没有装遥测
 	// logNamespaces 设了要收容器日志的命名空间；nil = 安装的清单没有告诉本程序
 	logNamespaces []string
-	scrapes       *cluster.CollectorScrapes // 采集器抓不抓 Cilium 的那两样；nil = 不知道
+	scrapes       *cluster.CollectorScrapes // 采集器主动去抓哪几样；nil = 不知道
 	now           func() time.Time
 
 	mu       sync.Mutex
@@ -26,7 +26,7 @@ type EnvironmentWatcher struct {
 	storedAt time.Time // 上次查库的时刻
 }
 
-// CollectorSettings 安装的清单告诉本程序的：收哪些命名空间的容器日志、采集器抓不抓 Cilium 的那两样；没有告诉的为 nil
+// CollectorSettings 安装的清单告诉本程序的：收哪些命名空间的容器日志、采集器主动去抓哪几样；没有告诉的为 nil
 type CollectorSettings struct {
 	LogNamespaces []string
 	Scrapes       *cluster.CollectorScrapes
@@ -85,6 +85,14 @@ func (w *EnvironmentWatcher) CheckOnce(ctx context.Context) {
 		next.Store = previous.Store
 		if next.ContainerLogs != nil && previous.ContainerLogs != nil {
 			next.ContainerLogs.Received = previous.ContainerLogs.Received
+		}
+	}
+	if w.data != nil {
+		// 每次都查：照体检页给的命令打开之后，一两分钟就该看得到
+		if scrapes, err := w.data.IngressScrapes(ctx, cluster.EnvironmentIngressWindow); err != nil {
+			log.Warn("认环境：入口抓得怎么样没查到", "err", err)
+		} else {
+			next.IngressScrapes = scrapes
 		}
 	}
 	if w.data != nil && w.now().Sub(w.storedAt) >= cluster.EnvironmentStoreEvery {

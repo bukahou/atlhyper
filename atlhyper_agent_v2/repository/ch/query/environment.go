@@ -53,6 +53,47 @@ func (r *storedDataRepository) LogSources(ctx context.Context, window time.Durat
 	return out, rows.Err()
 }
 
+// ingressStillThere 一个实例多久没有抓过就不算还在：换了 Pod 之后，原来那个的最后一次留在库里
+const ingressStillThere = 2 * time.Minute
+
+// ingressScrapesQuery 各种入口找到了几个实例、现在抓不抓得到，与有几个后端的请求数。up 是抓取自己附带的：抓到为 1，抓不到为 0
+func ingressScrapesQuery(window time.Duration) string {
+	jobs := "'" + strings.Join([]string{IngressJobNginx, IngressJobTraefik, IngressJobCilium}, "', '") + "'"
+	return fmt.Sprintf(`
+		SELECT job, toInt64(countIf(up = 1)) AS reached, toInt64(countIf(up != 1)) AS failed, toInt64(max(backends)) AS backends
+		FROM (
+		    SELECT ServiceName AS job, ResourceAttributes['%[1]s'] AS inst, argMax(Value, TimeUnix) AS up
+		    FROM otel_metrics_gauge
+		    WHERE ServiceName IN (%[2]s) AND MetricName = 'up' AND TimeUnix >= now() - INTERVAL %[3]d SECOND
+		    GROUP BY job, inst
+		) AS instances
+		LEFT JOIN (
+		    SELECT ServiceName AS job, uniqExact(Attributes['%[4]s'], Attributes['%[5]s']) AS backends
+		    FROM otel_metrics_sum
+		    WHERE ServiceName IN (%[2]s) AND MetricName = '%[6]s' AND TimeUnix >= now() - INTERVAL %[7]d SECOND
+		    GROUP BY job
+		) AS requests USING (job)
+		GROUP BY job
+		ORDER BY job`, labelInstance, jobs, int64(ingressStillThere/time.Second), labelNamespace, labelService, MetricIngressRequests, int64(window/time.Second))
+}
+
+func (r *storedDataRepository) IngressScrapes(ctx context.Context, window time.Duration) ([]cluster.IngressScrape, error) {
+	rows, err := r.client.Query(ctx, ingressScrapesQuery(window))
+	if err != nil {
+		return nil, fmt.Errorf("查入口抓得怎么样: %w", err)
+	}
+	defer rows.Close()
+	out := []cluster.IngressScrape{}
+	for rows.Next() {
+		var s cluster.IngressScrape
+		if err := rows.Scan(&s.Kind, &s.Reached, &s.Failed, &s.Backends); err != nil {
+			return nil, fmt.Errorf("读入口抓得怎么样: %w", err)
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
 // storeUsageQuery 只读系统表里的元数据；子查询的结果可以为空，不换成 0 就读不进来。最近一整天写进多少按昨天的分区算：各表按天分区
 var storeUsageQuery = strings.TrimSpace(`
 		SELECT toInt64(ifNull((SELECT sum(bytes_on_disk) FROM system.parts WHERE active AND database = currentDatabase()), 0)) AS used,

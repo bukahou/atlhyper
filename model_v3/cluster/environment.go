@@ -30,6 +30,8 @@ type Environment struct {
 	ContainerLogs *ContainerLogSources `json:"containerLogs,omitempty"`
 	// Scrapes 采集器主动去抓哪几样；nil = 不知道（清单里没有告诉 Station）
 	Scrapes *CollectorScrapes `json:"scrapes,omitempty"`
+	// IngressScrapes 采集器从各种入口抓得怎么样，只列找到了的；nil = 没有查到（旧版 Station 不带），空 = 一种都没有找到
+	IngressScrapes []IngressScrape `json:"ingressScrapes"`
 	// Store 存监控数据的库占了多少；nil = 没有查到
 	Store *StoreUsage `json:"store,omitempty"`
 }
@@ -56,6 +58,26 @@ type CollectorScrapes struct {
 	Ingress     bool `json:"ingress"`     // 入口的请求，认得出的几种都抓；只认得 Cilium 的旧版 Station 不带
 	CiliumEnvoy bool `json:"ciliumEnvoy"` // 其中 Cilium 的那一种
 	CiliumDrops bool `json:"ciliumDrops"` // 丢包
+}
+
+// 采集器认得出的几种入口
+const (
+	IngressNginx   = "ingress-nginx"
+	IngressTraefik = "traefik"
+	IngressCilium  = "cilium-envoy"
+)
+
+// EnvironmentIngressWindow 看最近多久从入口抓到了什么
+const EnvironmentIngressWindow = 10 * time.Minute
+
+// IngressScrape 采集器从一种入口抓得怎么样（最近 EnvironmentIngressWindow）
+type IngressScrape struct {
+	Kind string `json:"kind"`
+	// Reached / Failed 找到了几个实例：抓得到的、抓不到的（连不上、超时）
+	Reached int `json:"reached"`
+	Failed  int `json:"failed"`
+	// Backends 有几个后端的请求数；没有请求的也算（数还在，没有增加）
+	Backends int `json:"backends"`
 }
 
 // ContainerLogSources 收哪些命名空间的容器日志，最近实际从哪几个工作负载收到
