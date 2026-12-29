@@ -37,12 +37,14 @@ func TestQueriesOnRealStore(t *testing.T) {
 		return err == nil && total >= 447
 	})
 	sendMetrics(t, time.Now().Add(time.Minute)) // 只看最近一两分钟的那几个查询：再送一份刚采的
+	sendMachines(t, time.Now().Add(time.Minute))
 	time.Sleep(20 * time.Second)
 	now := time.Now()
 	t.Run("入口", func(t *testing.T) {
 		checkIngress(t, slo, now)
 		checkIngressScrapes(t, query.NewStoredDataRepository(noted))
 	})
+	t.Run("不在 K8s 里的机器", func(t *testing.T) { checkMachines(t, noted) })
 	t.Run("采样与转发", func(t *testing.T) { checkSampling(t, noted, now) })
 
 	listed := calls(noted, now)

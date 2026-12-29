@@ -74,7 +74,7 @@ func (r *summaryRepository) GetMetricsSummary(ctx context.Context) (monitoredNod
 		WITH cpu_rate AS (
 		    SELECT ResourceAttributes['net.host.name'] AS ip, Attributes['mode'] AS mode, ` + query.CounterRateExpr + ` AS rate
 		    FROM otel_metrics_sum
-		    WHERE MetricName = 'node_cpu_seconds_total' AND TimeUnix >= now() - INTERVAL 5 MINUTE
+		    WHERE MetricName = 'node_cpu_seconds_total' AND TimeUnix >= now() - INTERVAL 5 MINUTE AND ` + query.ClusterNodesOnly + `
 		    GROUP BY ip, Attributes['cpu'], mode HAVING count() >= 2
 		)
 		SELECT count(DISTINCT ip), avg(usage) * 100, max(usage) * 100
@@ -97,7 +97,7 @@ func (r *summaryRepository) GetMetricsSummary(ctx context.Context) (monitoredNod
 		           argMaxIf(Value, TimeUnix, MetricName='node_memory_MemAvailable_bytes') AS avail
 		    FROM otel_metrics_gauge
 		    WHERE MetricName IN ('node_memory_MemTotal_bytes', 'node_memory_MemAvailable_bytes')
-		      AND TimeUnix >= now() - INTERVAL 2 MINUTE
+		      AND TimeUnix >= now() - INTERVAL 2 MINUTE AND ` + query.ClusterNodesOnly + `
 		    GROUP BY ip
 		)
 	`

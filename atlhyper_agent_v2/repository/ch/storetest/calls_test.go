@@ -290,6 +290,7 @@ func calls(client sdk.ClickHouseClient, now time.Time) map[string][]call {
 		"NewRuntimeQueryRepository.LatestRuntimeByService": one(func(ctx context.Context) (any, error) { return anyOf(runtime.LatestRuntimeByService(ctx)) }),
 
 		"NewMetricsQueryRepository.ListAllNodeMetrics": one(func(ctx context.Context) (any, error) { return anyOf(metric.ListAllNodeMetrics(ctx)) }),
+		"NewMetricsQueryRepository.ListMachineMetrics": one(func(ctx context.Context) (any, error) { return anyOf(metric.ListMachineMetrics(ctx)) }),
 		"NewMetricsQueryRepository.GetNodeMetrics":     one(func(ctx context.Context) (any, error) { return anyOf(metric.GetNodeMetrics(ctx, nodeName)) }),
 		"NewMetricsQueryRepository.GetNodeMetricsSeries": {
 			{run: func(ctx context.Context) (any, error) {

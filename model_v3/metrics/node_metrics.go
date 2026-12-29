@@ -32,6 +32,8 @@ type NodeMetrics struct {
 
 	Kernel string `json:"kernel,omitempty"`
 	Uptime int64  `json:"uptime,omitempty"`
+	// OS 是哪个系统（如 Ubuntu 24.04.1 LTS）；只有不在 K8s 里的机器带，节点的看 K8s 报的
+	OS string `json:"os,omitempty"`
 
 	// 硬件健康（Phase 1a）。Hardware 为 nil 表示上报方（旧版 Agent）不采集，
 	// Master 判定时按「无数据」处理，不得视为正常。

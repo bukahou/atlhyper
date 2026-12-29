@@ -88,7 +88,7 @@ func NodeMetricsDue(since, now time.Time) bool {
 const nodeMetricsNever = "[契约自检] 跳过：还没有收到过任何节点指标（没有装采集节点的部件，或它还没有送到）"
 
 // nodeMetricsEverQuery 保留期里有没有过节点指标。按一个指标名查：表的排序键里有指标名，不用整表扫
-const nodeMetricsEverQuery = "SELECT MetricName FROM otel_metrics_gauge WHERE MetricName = 'node_load1' LIMIT 1"
+const nodeMetricsEverQuery = "SELECT MetricName FROM otel_metrics_gauge WHERE MetricName = 'node_load1' AND " + ClusterNodesOnly + " LIMIT 1"
 
 func nodeMetricsEverCollected(ctx context.Context, client sdk.ClickHouseClient) (bool, error) {
 	rows, err := client.Query(ctx, nodeMetricsEverQuery)
@@ -106,8 +106,8 @@ func recentMetricNames(ctx context.Context, client sdk.ClickHouseClient, table s
 	defer skips.report()
 	// table 来自本文件白名单，非外部输入。
 	q := fmt.Sprintf(
-		"SELECT DISTINCT MetricName FROM %s WHERE MetricName LIKE 'node_%%' AND TimeUnix > now() - INTERVAL %s",
-		table, metricsCollectedWindow)
+		"SELECT DISTINCT MetricName FROM %s WHERE MetricName LIKE 'node_%%' AND TimeUnix > now() - INTERVAL %s AND %s",
+		table, metricsCollectedWindow, ClusterNodesOnly)
 	rows, err := client.Query(ctx, q)
 	if err != nil {
 		return nil, err

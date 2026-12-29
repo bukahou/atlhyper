@@ -2,12 +2,6 @@ package metrics
 
 import "strings"
 
-// 磁盘刷写的两个指标：内核太旧（5.5 之前）时没有
-const (
-	MetricDiskFlushes      = "node_disk_flush_requests_total"
-	MetricDiskFlushSeconds = "node_disk_flush_requests_time_seconds_total"
-)
-
 // 抓 node-exporter 时丢掉的序列，写成「指标名;device 标签」的正则
 const (
 	// NodeExporterContainerNICs 容器的虚拟网卡：每个 Pod、容器一块，数量跟着它们涨，机器的网络只看物理网卡
@@ -39,11 +33,11 @@ var NodeExporterMetrics = []string{
 	"node_disk_reads_completed_total",
 	"node_disk_writes_completed_total",
 	"node_disk_io_time_seconds_total",
-	"node_disk_read_time_seconds_total",        // ÷ reads_completed = 平均读延迟
-	"node_disk_write_time_seconds_total",       // ÷ writes_completed = 平均写延迟
-	"node_disk_io_time_weighted_seconds_total", // 速率 = 平均队列深度
-	MetricDiskFlushes,                          // 刷写次数
-	MetricDiskFlushSeconds,                     // ÷ 刷写次数 = 平均刷写耗时
+	"node_disk_read_time_seconds_total",           // ÷ reads_completed = 平均读延迟
+	"node_disk_write_time_seconds_total",          // ÷ writes_completed = 平均写延迟
+	"node_disk_io_time_weighted_seconds_total",    // 速率 = 平均队列深度
+	"node_disk_flush_requests_total",              // 刷写次数
+	"node_disk_flush_requests_time_seconds_total", // ÷ 刷写次数 = 平均刷写耗时
 	"node_filesystem_size_bytes",
 	"node_filesystem_avail_bytes",
 	"node_filesystem_files",      // inode 总数

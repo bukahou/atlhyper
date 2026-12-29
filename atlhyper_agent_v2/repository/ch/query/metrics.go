@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/model_v3/machine"
 	"AtlHyper/model_v3/metrics"
 )
 
@@ -59,48 +60,58 @@ func (r *metricsRepository) ListAllNodeMetrics(ctx context.Context) ([]metrics.N
 	}
 
 	// 获取所有有数据的节点的主机标识
-	ips, err := r.listActiveHostIDs(ctx)
+	ids, err := r.listActiveHostIDs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list active nodes: %w", err)
 	}
-	r.rememberHostIDs(ips)
+	r.rememberHostIDs(ids)
 
+	ipByName := nodeIPByName(ipMap)
+	names := map[string]string{} // 主机标识 → 节点名
+	for _, id := range ids {
+		if _, outside := machine.NameOfHost(id); !outside {
+			names[id] = nodeNameOfHost(id, ipMap)
+		}
+	}
+	result := r.metricsOfHosts(ctx, names)
+	for i := range result {
+		// host 标识是主机名，真实 IP 从 K8s 节点信息反查；查不到留空
+		//（空可在前端隐藏，错值会误导）
+		result[i].NodeIP = ipByName[result[i].NodeName]
+	}
+	return result, nil
+}
+
+// metricsOfHosts 几台（主机标识 → 名字）各自的指标快照，按名字排；查不出来的不在里面
+func (r *metricsRepository) metricsOfHosts(ctx context.Context, names map[string]string) []metrics.NodeMetrics {
 	// 节点间并行采集（限并发 4）。
 	// 旧实现串行迭代且共享一个 context 超时：ClickHouse 一慢，
 	// 排在后面的节点全部被 deadline 取消（2026-08-29 压测实况：
 	// 7 节点里前 2 个有数据、后 5 个全零）。并行后所有节点公平
 	// 分享同一个时间窗，慢也是一起慢，不再有位置歧视。
-	ipByName := nodeIPByName(ipMap)
 	sem := make(chan struct{}, 4)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
-	result := make([]metrics.NodeMetrics, 0, len(ips))
-	for _, ip := range ips {
-		nodeName := ipMap[ip]
-		if nodeName == "" {
-			nodeName = ip
-		}
+	result := make([]metrics.NodeMetrics, 0, len(names))
+	for id, name := range names {
 		wg.Add(1)
-		go func(ip, nodeName string) {
+		go func(id, name string) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			nm, err := r.buildNodeMetrics(ctx, ip, nodeName)
+			nm, err := r.buildNodeMetrics(ctx, id, name)
 			if err != nil || nm == nil {
 				return
 			}
-			// host 标识是主机名，真实 IP 从 K8s 节点信息反查；查不到留空
-			//（空可在前端隐藏，错值会误导）
-			nm.NodeIP = ipByName[nodeName]
 			mu.Lock()
 			result = append(result, *nm)
 			mu.Unlock()
-		}(ip, nodeName)
+		}(id, name)
 	}
 	wg.Wait()
 	// 并发完成顺序不定，按节点名排序保证输出稳定
 	sort.Slice(result, func(i, j int) bool { return result[i].NodeName < result[j].NodeName })
-	return result, nil
+	return result
 }
 
 // GetNodeMetrics 获取单节点指标快照

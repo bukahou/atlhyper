@@ -318,6 +318,8 @@ type FreshnessQueryRepository interface {
 
 // MetricsQueryRepository Metrics 查询仓库（按需查询）
 type MetricsQueryRepository interface {
+	MachineMetricsRepository
+	// ListAllNodeMetrics 集群里的各台节点；不在 K8s 里的机器不在其中
 	ListAllNodeMetrics(ctx context.Context) ([]metrics.NodeMetrics, error)
 	GetNodeMetrics(ctx context.Context, nodeName string) (*metrics.NodeMetrics, error)
 	GetNodeMetricsSeries(ctx context.Context, nodeName string, metric string, since time.Duration) ([]metrics.Point, error)
@@ -357,6 +359,12 @@ type PodSeriesQueryRepository interface {
 // =============================================================================
 // Dashboard 信号域子接口 — 按 Metrics/APM/SLO/Logs 拆分
 // =============================================================================
+
+// MachineMetricsRepository 不在 K8s 里的机器现在的指标
+type MachineMetricsRepository interface {
+	// ListMachineMetrics NodeName 是它登记的名字；一台都没有时是空的
+	ListMachineMetrics(ctx context.Context) ([]metrics.NodeMetrics, error)
+}
 
 // MetricsDashboardRepository Metrics Dashboard 数据采集
 type MetricsDashboardRepository interface {
