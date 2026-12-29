@@ -21,9 +21,10 @@ type ProbeSlot struct {
 	At   time.Time
 }
 
-// ProbeDurations 探测的总耗时（毫秒）：Buckets 与入口延迟桶的边界对齐（长度 = 边界数 + 1，最后一格是超出最后边界的），
-// Sum 是这些耗时的和（扣平均延迟用）
+// ProbeDurations 探测的总耗时（毫秒）：Bounds 是按哪些边界数的，从小到大；Buckets 每两个边界之间几次（长度 = 边界数 + 1，
+// 最后一格是超出最后边界的）；Sum 是这些耗时的和（扣平均延迟用）
 type ProbeDurations struct {
+	Bounds  []float64
 	Buckets []int64
 	Sum     float64
 }
