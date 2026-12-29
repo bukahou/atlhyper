@@ -26,9 +26,9 @@ export const auditEn: typeof auditZh = {
   folded: "Refused {n} more {n|change|changes} without signing in",
   operations: { scale: "Scaled", restart: "Restarted", image: "Changed image of", cordon: "Cordoned", uncordon: "Uncordoned", logs: "Read logs of", data: "Read" },
   toolCall: { ai_tool: "AI read · {tool}", mcp_tool: "MCP call · {tool}" },
-  actions: { login: "Sign-in by", logout: "Sign-out by", create: "Created", update: "Changed", delete: "Deleted", execute: "Ran", read: "Read", revoke: "Revoked", preview: "Replayed", use: "Used", unlock: "Unlocked", confirm: "Confirmed", allow: "Allowed", deny: "Denied", disconnect: "Disconnected", apply: "Sent", approve: "Approved", reject: "Rejected", expire: "Cleared", refuse: "Refused" },
+  actions: { login: "Sign-in by", logout: "Sign-out by", create: "Created", update: "Changed", delete: "Deleted", execute: "Ran", read: "Read", revoke: "Revoked", preview: "Replayed", use: "Used", unlock: "Unlocked", confirm: "Confirmed", allow: "Allowed", deny: "Denied", disconnect: "Disconnected", change_email: "Changed a member’s email", apply: "Sent", approve: "Approved", reject: "Rejected", expire: "Cleared", refuse: "Refused" },
   resources: {
-    user: "user", application: "access request", preapproved_email: "email approved in advance", guest_write: "changes without signing in", password: "password", setup_code: "setup code", session: "sign-in session", program: "external program", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", pod: "Pod", node: "node", secret: "Secret contents", configmap: "ConfigMap contents",
+    user: "user", application: "access request", preapproved_email: "email approved in advance", guest_write: "changes without signing in", password: "password", setup_code: "password link", mail_code: "email code", session: "sign-in session", program: "external program", deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", pod: "Pod", node: "node", secret: "Secret contents", configmap: "ConfigMap contents",
     cluster: "cluster registration", cluster_token: "cluster token", service_account: "service account", api_token: "access token",
     ai_provider: "AI model", ai_key: "AI model key", ai_budget: "AI role settings", ai_settings: "AI settings", ai_conversation: "AI conversation",
     ai_analysis: "AI analysis", ai_recommendation: "AI suggestion", ai_summary: "AI summary", ai_report: "AI report",
@@ -41,7 +41,10 @@ export const auditEn: typeof auditZh = {
   sources: { web: "Web", mcp: "MCP", api: "API", ai: "AtlHyper", cli: "Command line", system: "AtlHyper" },
   externalLogin: {
     cancelled: "Canceled at the provider, or not allowed there", state: "This sign-in was no longer valid (too slow, already used, or another browser)", upstream: "The identity provider returned an error", unavailable: "The identity provider can’t be reached", banned: "The account is disabled",
-    not_admitted: "Not on the list of people allowed to sign in", internal: "Server error", applied: "Request sent", awaiting_approval: "Not approved yet", rejected: "The request was rejected", too_many_applicants: "Too many people are waiting for approval, so the request wasn’t recorded",
+    not_admitted: "The provider didn’t say this email is verified, or it isn’t on the list of people allowed to sign in", internal: "Server error",
+    not_listed: "The email isn’t on the member list", registered_with_password: "This email is already registered with a password", registered_with_external: "This email is already registered with another external account", email_changed: "The email changed at the provider, and the new one isn’t on the member list",
+    // 只有以前的记录里才有的几种
+    applied: "Request sent", awaiting_approval: "Not approved yet", rejected: "The request was rejected", too_many_applicants: "Too many people are waiting for approval, so the request wasn’t recorded",
   },
   detail: {
     request: "Request",
