@@ -36,6 +36,9 @@ const (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if line := os.Getenv("LOG_LINE"); line != "" {
+		go repeat(ctx, line)
+	}
 	if addr := os.Getenv("LOAD_LISTEN"); addr != "" {
 		serve(ctx, addr, newLoad())
 		return
@@ -49,6 +52,20 @@ func main() {
 	defer cancel()
 	if err := shutdown(flush); err != nil {
 		log.Print(err)
+	}
+}
+
+// repeat 往标准错误写同一行，每五秒一次：看容器的日志收不收得到
+func repeat(ctx context.Context, line string) {
+	tick := time.NewTicker(5 * time.Second)
+	defer tick.Stop()
+	for {
+		fmt.Fprintln(os.Stderr, line)
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
 	}
 }
 

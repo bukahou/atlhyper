@@ -46,11 +46,17 @@ func TestOutsideMachine(t *testing.T) {
 		{"照页面给的命令装上", m.install},
 		{"指标到了，名字对，没有混进集群的节点", m.arrived},
 		{"低权限，令牌别的用户看不到", m.unprivileged},
+		{"系统日志：警告以上的到了，别的不收", m.journalArrives},
+		{"起几个容器，先不看 Docker", m.startContainers},
 		{"脚本：定时器与 cron 的都认得出来，失败的各说一件，跑成功了就好了", m.scriptsRun},
 		{"断网之后说没有声音，放开之后补传的到了、没有算两遍", m.cutOff},
 		{"主控重启一次，数据不断", m.masterRestart},
 		{"再跑一次命令也行", m.again},
+		{"改了收什么，再跑一次命令就照新的来；读不了的说得出来", m.collectMore},
+		{"三种日志都到了，机器对，没有混进集群的日志", m.logsArrive},
+		{"容器：在跑的看得到，停下来的几个各是哪一种", m.containersRun},
 		{"没按时跑的说得出来，又跑了就好了，没有说错的", m.scriptLate},
+		{"平时开着的容器停了说得出来，别的不说；又起来了就好了", m.containerStopped},
 		{"吊销之后送不进来", m.revoked},
 		{"拿掉之后什么都不剩", m.removed},
 	}
@@ -354,7 +360,7 @@ func (m *outsideMachine) told(t *testing.T, state func(incident) bool) {
 	eventually(t, 4*time.Minute, func() error {
 		list := slices.DeleteFunc(m.incidents(t), func(i incident) bool { // 说脚本的另看，见 scriptLate
 			_, kind, _ := aiops.SplitEntityKey(i.Subject)
-			return kind == aiops.EntityMachineScript
+			return kind == aiops.EntityMachineScript || kind == aiops.EntityMachineContainer
 		})
 		if len(list) != 1 || list[0].Subject != aiops.MachineEntityKey(outside) || list[0].Severity != string(severity.High) || !state(list[0]) {
 			return fmt.Errorf("现在的事件 %+v", list)
@@ -422,6 +428,7 @@ func (m *outsideMachine) revoked(t *testing.T) {
 }
 
 func (m *outsideMachine) removed(t *testing.T) {
+	defer shell(t, "docker rm --force $(docker ps --all --quiet --filter label=atlhyper-demo) >/dev/null; sudo rm -rf "+demoLogs)
 	said := shell(t, "sudo sh "+m.script+" --remove")
 	t.Log(said)
 	m.scriptsLeft(t, said)
