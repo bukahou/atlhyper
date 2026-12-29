@@ -15336,7 +15336,7 @@ export interface operations {
                     "application/json": components["schemas"]["MachineIssued"];
                 };
             };
-            /** @description 请求体读不懂，或名字不合规矩（problem = invalid） */
+            /** @description 请求体读不懂，名字不合规矩（field = name，problem = invalid），或收什么写得不对（field = collect，problem 同改收什么时的） */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15418,13 +15418,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 请求体读不懂，或缺字段 */
+            /** @description 请求体读不懂、缺字段（ViewError），或收什么写得不对（FieldError：field = collect，problem 为 file_path / file_not_log / too_many_files / log_level） */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["FieldError"];
                 };
             };
             /** @description 没有这台机器 */

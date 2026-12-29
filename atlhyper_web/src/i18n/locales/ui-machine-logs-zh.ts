@@ -2,7 +2,7 @@
 import type { MachineLogEntry } from "@/api/machines";
 
 export const machineLogsZh = {
-  of: { label: "看哪里的日志", cluster: "集群里的应用", machine: "机器 {name}" },
+  of: { label: "看哪里的日志", cluster: "集群里的应用", machine: "机器 {name}", failed: "外面的机器有哪几台没取到" },
   desc: "{name} 自己的日志：系统日志、Docker 容器的、点名的文件。它不在集群里，所以没有服务名和链路。",
   sources: { journal: "系统日志", container: "Docker 容器", file: "日志文件" } satisfies Record<MachineLogEntry["source"], string>,
   all: "全部",

@@ -84,7 +84,7 @@ for (const language of ["zh", "ja", "en"] as const) {
         consoleErrors.length = 0;
       });
 
-      test("设置：谁登记的、令牌换过没有、最近一次；「⋯」里换令牌、标平时会关机、吊销", async ({ page, app, backend, t }) => {
+      test("设置：谁登记的、令牌换过没有、最近一次；「⋯」里换令牌、标平时会关机、吊销", async ({ page, app, backend, consoleErrors, t }) => {
         const s = t.ui.machines;
         await app.open(paths.settings("clusters"));
         const rows = table(page, s.settings.title).getByRole("row");
@@ -121,16 +121,18 @@ for (const language of ["zh", "ja", "en"] as const) {
         await openMenu(page, t, "backup-01");
         await page.getByRole("button", { name: s.collect.menu, exact: true }).click();
         await dialog.locator("textarea").fill("a.log");
-        await dialog.getByRole("button", { name: s.collect.save }).click();
+        await dialog.getByRole("button", { name: s.collect.save, exact: true }).click();
         await expect(dialog).toContainText(fill(s.collect.problems.file_path, { path: "a.log" }));
+        await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 8_000 }); // 上一步的提示还盖着一块
         expect(await layoutOf(page)).toEqual(CLEAN);
+        consoleErrors.length = 0;
         backend.on(UPDATE, () => undefined as never);
         await dialog.locator("textarea").fill("/var/log/a.log");
-        await dialog.getByRole("button", { name: s.collect.save }).click();
+        await dialog.getByRole("button", { name: s.collect.save, exact: true }).click();
         await expect(command(page)).toHaveText(updateCommand(new URL(page.url()).origin));
         expect(backend.callsTo(UPDATE).at(-1)?.body).toEqual({ collect: { logs: "warning", docker: true, files: ["/var/log/a.log"] } });
         expect(await layoutOf(page)).toEqual(CLEAN);
-        await dialog.getByRole("button", { name: t.ui.common.close }).click();
+        await dialog.locator("footer").getByRole("button", { name: t.ui.common.close }).click();
 
         await openMenu(page, t, "backup-01");
         await page.getByRole("button", { name: s.menu.markOff, exact: true }).click();

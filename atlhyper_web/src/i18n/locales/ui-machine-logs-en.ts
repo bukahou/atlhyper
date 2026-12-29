@@ -2,7 +2,7 @@
 import type { machineLogsZh } from "./ui-machine-logs-zh";
 
 export const machineLogsEn: typeof machineLogsZh = {
-  of: { label: "Whose logs to show", cluster: "Applications in the cluster", machine: "Machine {name}" },
+  of: { label: "Whose logs to show", cluster: "Applications in the cluster", machine: "Machine {name}", failed: "The machines outside the cluster could not be loaded" },
   desc: "The logs of {name} itself: the system log, Docker containers and the files you named. It is outside the cluster, so there are no service names or traces.",
   sources: { journal: "System log", container: "Docker container", file: "Log file" },
   all: "all",

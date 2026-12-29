@@ -5,16 +5,20 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useI18n } from "@/i18n/context";
+import { notFetched } from "@/lib/view-error";
 import { machinesQuery } from "@/queries/machines";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
+import { LoadFailed } from "@/ui/states/LoadFailed";
 
 export function LogsOf({ machine }: { machine: string }) {
   const { t } = useI18n();
   const s = t.ui.machines.logs.of;
   const router = useRouter();
   const { clusterId } = useCurrentCluster();
-  const list = useQuery(machinesQuery(clusterId)).data?.machines ?? [];
+  const query = useQuery(machinesQuery(clusterId));
+  if (notFetched(query)) return <LoadFailed line query={query} what={s.failed} />;
+  const list = query.data?.machines ?? [];
   if (list.length === 0 && machine === "") return null;
   const names = list.map((m) => m.name);
   return (

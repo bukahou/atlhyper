@@ -153,6 +153,8 @@ func TestMachines_Refusals(t *testing.T) {
 		{"没有这个集群", "POST", "/api/v2/machines", add, machines.ErrNoCluster, 404, ""},
 		{"多了不认识的字段", "POST", "/api/v2/machines", `{"clusterId":"c1","name":"x","token":"y"}`, nil, 400, ""},
 		{"缺 sometimesOff", "PUT", "/api/v2/machines/m1", `{}`, nil, 400, ""},
+		{"登记时收什么写得不对", "POST", "/api/v2/machines", add, &machines.CollectError{Path: "/proc/1/environ", Err: machines.ErrFileNotForLog}, 400, "file_not_log"},
+		{"改的收什么写得不对", "PUT", "/api/v2/machines/m1", `{"collect":{"logs":"off","docker":false,"files":["a.log"]}}`, &machines.CollectError{Path: "a.log", Err: machines.ErrFilePath}, 400, "file_path"},
 		{"没有这一台", "PUT", "/api/v2/machines/m1", `{"sometimesOff":true}`, database.ErrMachineNotFound, 404, ""},
 		{"吊销没有的", "DELETE", "/api/v2/machines/m1", "", database.ErrMachineNotFound, 404, ""},
 		{"库坏了", "POST", "/api/v2/machines", add, errors.New("disk I/O error"), 500, ""},
@@ -167,6 +169,9 @@ func TestMachines_Refusals(t *testing.T) {
 		}
 		if c.err == nil && f.asked != "" {
 			t.Errorf("%s：还是去做了 %q", c.name, f.asked)
+		}
+		if collect := (*machines.CollectError)(nil); errors.As(c.err, &collect) { // 页面要知道是哪一条
+			contract.AssertResponse(t, c.method, strings.Replace(c.path, "/m1", "/{id}", 1), c.status, rec.Body.Bytes())
 		}
 	}
 	f := filledMachines(t)

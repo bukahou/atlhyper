@@ -2,7 +2,7 @@
 import type { machineLogsZh } from "./ui-machine-logs-zh";
 
 export const machineLogsJa: typeof machineLogsZh = {
-  of: { label: "どこのログを見るか", cluster: "クラスター内のアプリ", machine: "マシン {name}" },
+  of: { label: "どこのログを見るか", cluster: "クラスター内のアプリ", machine: "マシン {name}", failed: "クラスター外のマシンの一覧を取得できませんでした" },
   desc: "{name} のログ：システムログ、Docker コンテナ、指定したファイル。クラスターの外にあるため、サービス名とトレースはありません。",
   sources: { journal: "システムログ", container: "Docker コンテナ", file: "ログファイル" },
   all: "すべて",
