@@ -108,7 +108,7 @@ type runner struct {
 
 func (r *runner) start() error {
 	began := time.Now()
-	r.world = world.New(r.size, r.flavor, began)
+	r.world = world.NewFlavored(r.size, r.flavor, began)
 	r.api = kubeapi.NewServer(r.world)
 	fmt.Printf("造好集群用了 %s\n", time.Since(began).Round(time.Millisecond))
 	ports, err := freePorts(5)
